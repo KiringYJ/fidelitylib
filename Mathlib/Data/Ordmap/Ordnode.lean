@@ -733,7 +733,7 @@ nth {a, b, c, d} 5 = none
 def nth : Ordnode α → ℕ → Option α
   | nil, _ => none
   | node _ l x r, i =>
-    match Nat.psub' i (size l) with
+    match Nat.psub i (size l) with
     | none => nth l i
     | some 0 => some x
     | some (j + 1) => nth r j
@@ -747,7 +747,7 @@ remove_nth {a, b, c, d} 5 = {a, b, c, d}
 def removeNth : Ordnode α → ℕ → Ordnode α
   | nil, _ => nil
   | node _ l x r, i =>
-    match Nat.psub' i (size l) with
+    match Nat.psub i (size l) with
     | none => balanceR (removeNth l i) x r
     | some 0 => glue l r
     | some (j + 1) => balanceL l x (removeNth r j)
@@ -764,7 +764,7 @@ def takeAux : Ordnode α → ℕ → Ordnode α
   | node _ l x r, i =>
     if i = 0 then nil
     else
-      match Nat.psub' i (size l) with
+      match Nat.psub i (size l) with
       | none => takeAux l i
       | some 0 => l
       | some (j + 1) => link l x (takeAux r j)
@@ -790,7 +790,7 @@ def dropAux : Ordnode α → ℕ → Ordnode α
   | t@(node _ l x r), i =>
     if i = 0 then t
     else
-      match Nat.psub' i (size l) with
+      match Nat.psub i (size l) with
       | none => link (dropAux l i) x r
       | some 0 => insertMin x r
       | some (j + 1) => dropAux r j
@@ -816,7 +816,7 @@ def splitAtAux : Ordnode α → ℕ → Ordnode α × Ordnode α
   | t@(node _ l x r), i =>
     if i = 0 then (nil, t)
     else
-      match Nat.psub' i (size l) with
+      match Nat.psub i (size l) with
       | none =>
         let (l₁, l₂) := splitAtAux l i
         (l₁, link l₂ x r)

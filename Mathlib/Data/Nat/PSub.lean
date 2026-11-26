@@ -14,10 +14,10 @@ public import Mathlib.Data.Nat.Monus
 # Partial predecessor and partial subtraction on the natural numbers
 
 `Nat.ppred` is the partial inverse of `Nat.succ` and returns `none` at zero.
-`Nat.psub m n` and its efficient implementation `Nat.psub' m n` return `some k`
-when `k + n = m` and `none` when `m < n`.
+`Nat.psub m n` returns `some k` when `k + n = m` and `none` when `m < n`.
 Defaulting an absent result to zero gives `m ∸ 1` for `Nat.ppred m`
 and `m ∸ n` for `Nat.psub m n`.
+Compiled calls to `Nat.psub` use an order check followed by monus.
 -/
 
 @[expose] public section
@@ -93,22 +93,26 @@ theorem psub_add (m n k) :
     | zero => simp
     | succ n ih => simp only [ih, add_succ, psub_succ, bind_assoc]
 
-/-- Same as `psub`, but with a more efficient implementation. -/
-@[inline]
-def psub' (m n : ℕ) : Option ℕ :=
-  if n ≤ m then some (m ∸ n) else none
-
-theorem psub'_eq_psub (m n) : psub' m n = psub m n := by
-  rw [psub']
-  split_ifs with h
-  · exact (psub_eq_some_monus h).symm
-  · exact (psub_eq_none.2 (not_le.1 h)).symm
-
 /-- Defaulting an absent partial difference to zero gives monus. -/
 theorem monus_eq_psub_getD (m n : ℕ) : m ∸ n = (psub m n).getD 0 := by
-  rw [← psub'_eq_psub, psub']
+  by_cases h : n ≤ m
+  · rw [psub_eq_some_monus h]
+    rfl
+  · have hlt := lt_of_not_ge h
+    rw [psub_eq_none.2 hlt]
+    exact Nat.monus_eq_zero_iff_le.2 (le_of_lt hlt)
+
+/-- Efficient implementation of `Nat.psub` used by the compiler. -/
+@[inline]
+def Internal.psubFast (m n : ℕ) : Option ℕ :=
+  if n ≤ m then some (m ∸ n) else none
+
+@[csimp]
+theorem Internal.psub_eq_psubFast : @psub = @Internal.psubFast := by
+  funext m n
+  rw [Internal.psubFast]
   split_ifs with h
-  · rfl
-  · exact Nat.monus_eq_zero_iff_le.2 (le_of_lt (lt_of_not_ge h))
+  · exact psub_eq_some_monus h
+  · exact psub_eq_none.2 (lt_of_not_ge h)
 
 end Nat
