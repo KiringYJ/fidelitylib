@@ -4369,6 +4369,9 @@ public import Mathlib.Data.Nat.Log
 public import Mathlib.Data.Nat.MaxPowDiv
 public import Mathlib.Data.Nat.MaxPrimeFac
 public import Mathlib.Data.Nat.ModEq
+public import Mathlib.Data.Nat.Monus
+public import Mathlib.Data.Nat.Monus.Defs
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Multiplicity
 public import Mathlib.Data.Nat.Notation
 public import Mathlib.Data.Nat.Nth
@@ -6395,6 +6398,7 @@ public import Mathlib.Order.Monotone.Monovary
 public import Mathlib.Order.Monotone.MonovaryOrder
 public import Mathlib.Order.Monotone.Odd
 public import Mathlib.Order.Monotone.Union
+public import Mathlib.Order.Monus
 public import Mathlib.Order.Nat
 public import Mathlib.Order.NonemptyFiniteChains
 public import Mathlib.Order.Northcott
