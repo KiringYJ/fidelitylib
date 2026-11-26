@@ -8,19 +8,16 @@ module
 public import Mathlib.Algebra.Group.Basic
 public import Mathlib.Algebra.Group.Nat.Defs
 public import Mathlib.Data.Nat.Basic
+public import Mathlib.Data.Nat.Monus
 
 /-!
 # Partial predecessor and partial subtraction on the natural numbers
 
-The usual definition of natural number subtraction (`Nat.sub`) returns 0 as a "garbage value" for
-`a - b` when `a < b`. Similarly, `Nat.pred 0` is defined to be `0`. The functions in this file
-wrap the result in an `Option` type instead:
-
-## Main definitions
-
-- `Nat.ppred`: a partial predecessor operation
-- `Nat.psub`: a partial subtraction operation
-
+`Nat.ppred` is the partial inverse of `Nat.succ` and returns `none` at zero.
+`Nat.psub m n` and its efficient implementation `Nat.psub' m n` return `some k`
+when `k + n = m` and `none` when `m < n`.
+Defaulting an absent result to zero gives `m ∸ 1` for `Nat.ppred m`
+and `m ∸ n` for `Nat.psub m n`.
 -/
 
 @[expose] public section
@@ -39,24 +36,6 @@ theorem ppred_zero : ppred 0 = none := rfl
 @[simp]
 theorem ppred_succ {n : ℕ} : ppred (succ n) = some n := rfl
 
-/-- Partial subtraction operation. Returns `psub m n = some k`
-  if `m = n + k`, otherwise `none`. -/
-def psub (m : ℕ) : ℕ → Option ℕ
-  | 0 => some m
-  | n + 1 => psub m n >>= ppred
-
-@[simp]
-theorem psub_zero {m : ℕ} : psub m 0 = some m := rfl
-
-@[simp]
-theorem psub_succ {m n : ℕ} : psub m (succ n) = psub m n >>= ppred := rfl
-
-theorem pred_eq_ppred (n : ℕ) : pred n = (ppred n).getD 0 := by cases n <;> rfl
-
-theorem sub_eq_psub (m : ℕ) : ∀ n, m - n = (psub m n).getD 0
-  | 0 => rfl
-  | n + 1 => (pred_eq_ppred (m - n)).trans <| by rw [sub_eq_psub m n, psub]; cases psub m n <;> rfl
-
 @[simp]
 theorem ppred_eq_some {m : ℕ} : ∀ {n}, ppred n = some m ↔ succ m = n
   | 0 => by constructor <;> intro h <;> contradiction
@@ -66,6 +45,28 @@ theorem ppred_eq_some {m : ℕ} : ∀ {n}, ppred n = some m ↔ succ m = n
 theorem ppred_eq_none : ∀ {n : ℕ}, ppred n = none ↔ n = 0
   | 0 => by simp
   | n + 1 => by constructor <;> intro <;> contradiction
+
+/-- Defaulting the absent predecessor to zero gives monus by one. -/
+theorem monus_one_eq_ppred_getD (n : ℕ) : n ∸ 1 = (ppred n).getD 0 := by
+  cases n <;> rfl
+
+/-- A positive natural number has a predecessor given by monus by one. -/
+theorem ppred_eq_some_monus_one {n : ℕ} (h : 0 < n) : ppred n = some (n ∸ 1) := by
+  cases n with
+  | zero => simp at h
+  | succ n => rfl
+
+/-- Partial subtraction operation. Returns `psub m n = some k`
+  if `k + n = m`, otherwise `none`. -/
+def psub (m : ℕ) : ℕ → Option ℕ
+  | 0 => some m
+  | n + 1 => psub m n >>= ppred
+
+@[simp]
+theorem psub_zero {m : ℕ} : psub m 0 = some m := rfl
+
+@[simp]
+theorem psub_succ {m n : ℕ} : psub m (succ n) = psub m n >>= ppred := rfl
 
 theorem psub_eq_some {m : ℕ} : ∀ {n k}, psub m n = some k ↔ k + n = m
   | 0, k => by simp [eq_comm]
@@ -82,11 +83,9 @@ theorem psub_eq_none {m n : ℕ} : psub m n = none ↔ m < n := by
     injection s.symm.trans (psub_eq_some.2 <| (add_comm _ _).trans e)
   · grind [psub_eq_some]
 
-theorem ppred_eq_pred {n} (h : 0 < n) : ppred n = some (pred n) :=
-  ppred_eq_some.2 <| succ_pred_eq_of_pos h
-
-theorem psub_eq_sub {m n} (h : n ≤ m) : psub m n = some (m - n) :=
-  psub_eq_some.2 <| Nat.sub_add_cancel h
+/-- When the subtrahend is at most the minuend, the partial difference is their monus. -/
+theorem psub_eq_some_monus {m n : ℕ} (h : n ≤ m) : psub m n = some (m ∸ n) :=
+  psub_eq_some.2 (Nat.monus_add_cancel_of_le h)
 
 theorem psub_add (m n k) :
     psub m (n + k) = (do psub (← psub m n) k) := by
@@ -97,12 +96,19 @@ theorem psub_add (m n k) :
 /-- Same as `psub`, but with a more efficient implementation. -/
 @[inline]
 def psub' (m n : ℕ) : Option ℕ :=
-  if n ≤ m then some (m - n) else none
+  if n ≤ m then some (m ∸ n) else none
 
 theorem psub'_eq_psub (m n) : psub' m n = psub m n := by
   rw [psub']
   split_ifs with h
-  · exact (psub_eq_sub h).symm
+  · exact (psub_eq_some_monus h).symm
   · exact (psub_eq_none.2 (not_le.1 h)).symm
+
+/-- Defaulting an absent partial difference to zero gives monus. -/
+theorem monus_eq_psub_getD (m n : ℕ) : m ∸ n = (psub m n).getD 0 := by
+  rw [← psub'_eq_psub, psub']
+  split_ifs with h
+  · rfl
+  · exact Nat.monus_eq_zero_iff_le.2 (le_of_lt (lt_of_not_ge h))
 
 end Nat
