@@ -5,6 +5,7 @@ Authors: Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Field.Pointwise
 public import Mathlib.Analysis.Normed.Module.Ball.RadialEquiv
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
@@ -141,8 +142,8 @@ to the product of `μ.toSphere` and `MeasureTheory.Measure.volumeIoiPow (dim E -
 where `dim E = Module.finrank ℝ E` is the dimension of `E`. -/
 theorem measurePreserving_homeomorphUnitSphereProd :
     MeasurePreserving (homeomorphUnitSphereProd E) (μ.comap (↑))
-      (μ.toSphere.prod (volumeIoiPow (dim E - 1))) := by
-  rw [prod_eq_productBySections μ.toSphere (volumeIoiPow (dim E - 1))]
+      (μ.toSphere.prod (volumeIoiPow (dim E ∸ 1))) := by
+  rw [prod_eq_productBySections μ.toSphere (volumeIoiPow (dim E ∸ 1))]
   nontriviality E
   refine ⟨(homeomorphUnitSphereProd E).measurable, .symm ?_⟩
   refine productBySections_eq_generateFrom (SigmaAlgebra.generateFrom_self _)
@@ -153,13 +154,13 @@ theorem measurePreserving_homeomorphUnitSphereProd :
   have : Ioo (0 : ℝ) r = r.1 • Ioo (0 : ℝ) 1 := by simp [LinearOrderedField.smul_Ioo r.2.out]
   have hpos : 0 < dim E := Module.finrank_pos
   have hdim : (0 : ℝ) < dim E := Nat.cast_pos.mpr hpos
-  have hdiv : (r.1 ^ dim E : ℝ) / ((↑(dim E - 1) : ℝ) + 1) =
+  have hdiv : (r.1 ^ dim E : ℝ) / ((↑(dim E ∸ 1) : ℝ) + 1) =
       r.1 ^ dim E / (dim E : ℝ) := by
     apply div_eq_div_iff.2
-    rw [Nat.cast_pred hpos, sub_add_cancel]
+    rw [Nat.cast_monus_one hpos, sub_add_cancel]
   rw [(Homeomorph.measurableEmbedding _).map_apply, toSphere_apply' _ hs, volumeIoiPow_apply_Iio,
     comap_subtype_coe_apply (measurableSet_singleton _).compl, toSphere_apply_aux, this,
-    smul_assoc, μ.addHaar_smul_of_nonneg r.2.out.le, Nat.sub_add_cancel hpos, hdiv,
+    smul_assoc, μ.addHaar_smul_of_nonneg r.2.out.le, Nat.monus_add_cancel_of_le hpos, hdiv,
     mul_right_comm, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul hdim.le, mul_div_cancel₀]
 
 /-- An auxiliary lemma for `toSphereBallBound_mul_measure_unitBall_le_toSphere_ball`.
@@ -258,10 +259,10 @@ variable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
   [Nontrivial E] (μ : Measure E) [FiniteDimensional ℝ E] [BorelSpace E] [μ.IsAddHaarMeasure]
 
 lemma integrable_fun_norm_addHaar {f : ℝ → F} :
-    Integrable (f ‖·‖) μ ↔ IntegrableOn (fun y : ℝ ↦ y ^ (dim E - 1) • f y) (Ioi 0) := by
+    Integrable (f ‖·‖) μ ↔ IntegrableOn (fun y : ℝ ↦ y ^ (dim E ∸ 1) • f y) (Ioi 0) := by
   have := μ.measurePreserving_homeomorphUnitSphereProd.integrable_comp_emb (g := f ∘ (↑) ∘ Prod.snd)
     (Homeomorph.measurableEmbedding _)
-  rw [Measure.prod_eq_productBySections μ.toSphere (.volumeIoiPow (dim E - 1))] at this
+  rw [Measure.prod_eq_productBySections μ.toSphere (.volumeIoiPow (dim E ∸ 1))] at this
   simp only [comp_def, homeomorphUnitSphereProd_apply_snd_coe] at this
   rw [← restrict_compl_singleton (μ := μ) 0, ← IntegrableOn,
     integrableOn_iff_comap_subtypeVal (by measurability), comp_def, this,
@@ -278,44 +279,44 @@ lemma integrable_fun_norm_addHaar {f : ℝ → F} :
 
 lemma integrableOn_fun_norm_addHaar {f : ℝ → F} {r : ℝ} :
     IntegrableOn (fun x : E => f ‖x‖) (ball (0 : E) r) μ ↔
-    IntegrableOn (fun y ↦ y ^ (Module.finrank ℝ E - 1) • f y) (Ioo 0 r) := by
+    IntegrableOn (fun y ↦ y ^ (Module.finrank ℝ E ∸ 1) • f y) (Ioo 0 r) := by
   calc
     _ ↔ Integrable (fun x ↦ (Iio r).indicator f ‖x‖) μ := by
       rw [← integrable_indicator_iff measurableSet_ball]
       apply integrable_congr
       filter_upwards with x
       simp [indicator]
-    _ ↔ IntegrableOn ((Ioo 0 r).indicator fun y ↦ y ^ (Module.finrank ℝ E - 1) • f y) (Ioi 0) := by
+    _ ↔ IntegrableOn ((Ioo 0 r).indicator fun y ↦ y ^ (Module.finrank ℝ E ∸ 1) • f y) (Ioi 0) := by
       rw [integrable_fun_norm_addHaar μ (f := indicator (Iio r) f),
         integrableOn_congr_fun _ measurableSet_Ioi]
       intro x (hx : 0 < x)
       by_cases hxr : x < r <;> simp [hxr, hx]
-    _ ↔ Integrable ((Ioo 0 r).indicator fun y ↦ y ^ (Module.finrank ℝ E - 1) • f y) := by
+    _ ↔ Integrable ((Ioo 0 r).indicator fun y ↦ y ^ (Module.finrank ℝ E ∸ 1) • f y) := by
       rw [MeasureTheory.integrableOn_iff_integrable_of_support_subset]
       intro x hx
       simp only [support_indicator, mem_inter_iff, mem_Ioo, Function.mem_support, ne_eq,
         smul_eq_zero, pow_eq_zero_iff', not_or, not_and, Decidable.not_not] at hx
       refine mem_Ioi.mpr hx.1.1
-    _ ↔ IntegrableOn (fun y ↦ y ^ (Module.finrank ℝ E - 1) • f y) (Ioo 0 r) volume := by
+    _ ↔ IntegrableOn (fun y ↦ y ^ (Module.finrank ℝ E ∸ 1) • f y) (Ioo 0 r) volume := by
       rw [← integrable_indicator_iff measurableSet_Ioo, ← integrableOn_univ]
 
 lemma integral_fun_norm_addHaar (f : ℝ → F) :
-    ∫ x, f (‖x‖) ∂μ = dim E • μ.real (ball 0 1) • ∫ y in Ioi (0 : ℝ), y ^ (dim E - 1) • f y :=
+    ∫ x, f (‖x‖) ∂μ = dim E • μ.real (ball 0 1) • ∫ y in Ioi (0 : ℝ), y ^ (dim E ∸ 1) • f y :=
   calc
     ∫ x, f (‖x‖) ∂μ = ∫ x : ({(0)}ᶜ : Set E), f (‖x.1‖) ∂(μ.comap (↑)) := by
       rw [integral_subtype_comap (measurableSet_singleton _).compl fun x ↦ f (‖x‖),
         restrict_compl_singleton]
-    _ = ∫ x, f x.2 ∂μ.toSphere.prod (.volumeIoiPow (dim E - 1)) := by
+    _ = ∫ x, f x.2 ∂μ.toSphere.prod (.volumeIoiPow (dim E ∸ 1)) := by
       simpa using μ.measurePreserving_homeomorphUnitSphereProd.integral_comp
         (Homeomorph.measurableEmbedding _) (f ∘ Subtype.val ∘ Prod.snd)
-    _ = μ.toSphere.real univ • ∫ x : Ioi (0 : ℝ), f x ∂.volumeIoiPow (dim E - 1) := by
-      rw [Measure.prod_eq_productBySections μ.toSphere (.volumeIoiPow (dim E - 1))]
+    _ = μ.toSphere.real univ • ∫ x : Ioi (0 : ℝ), f x ∂.volumeIoiPow (dim E ∸ 1) := by
+      rw [Measure.prod_eq_productBySections μ.toSphere (.volumeIoiPow (dim E ∸ 1))]
       exact integral_fun_snd (f ∘ Subtype.val)
     _ = _ := by
       simp only [Measure.volumeIoiPow, ENNReal.ofReal]
       rw [integral_withDensity_eq_integral_smul, μ.toSphere_real_apply_univ,
         ← nsmul_eq_mul, smul_assoc,
-        integral_subtype_comap measurableSet_Ioi fun a ↦ Real.toNNReal (a ^ (dim E - 1)) • f a,
+        integral_subtype_comap measurableSet_Ioi fun a ↦ Real.toNNReal (a ^ (dim E ∸ 1)) • f a,
         setIntegral_congr_fun measurableSet_Ioi fun x hx ↦ ?_]
       · rw [NNReal.smul_def, Real.coe_toNNReal _ (pow_nonneg hx.out.le _)]
       · exact (measurable_subtype_coe.pow_const _).real_toNNReal

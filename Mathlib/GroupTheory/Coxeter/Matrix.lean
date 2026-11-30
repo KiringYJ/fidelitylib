@@ -5,6 +5,7 @@ Authors: Newell Jensen, Mitchell Lee
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.LinearAlgebra.Matrix.Notation
 public import Mathlib.LinearAlgebra.Matrix.Symmetric
 
@@ -125,7 +126,7 @@ The corresponding Coxeter-Dynkin diagram is:
 protected def B : CoxeterMatrix (Fin n) where
   M := Matrix.of fun i j : Fin n ↦
     if i = j then 1
-      else (if i = n - 1 ∧ j = n - 2 ∨ j = n - 1 ∧ i = n - 2 then 4
+      else (if i = n ∸ 1 ∧ j = n ∸ 2 ∨ j = n ∸ 1 ∧ i = n ∸ 2 then 4
         else (if (j : ℕ) + 1 = i ∨ (i : ℕ) + 1 = j then 3 else 2))
   isSymm := by unfold Matrix.IsSymm; aesop
   diagonal := by simp
@@ -147,7 +148,7 @@ The corresponding Coxeter-Dynkin diagram is:
 protected def D : CoxeterMatrix (Fin n) where
   M := Matrix.of fun i j : Fin n ↦
     if i = j then 1
-      else (if i = n - 1 ∧ j = n - 3 ∨ j = n - 1 ∧ i = n - 3 then 3
+      else (if i = n ∸ 1 ∧ j = n ∸ 3 ∨ j = n ∸ 1 ∧ i = n ∸ 3 then 3
         else (if (j : ℕ) + 1 = i ∨ (i : ℕ) + 1 = j then 3 else 2))
   isSymm := by unfold Matrix.IsSymm; aesop
   diagonal := by simp

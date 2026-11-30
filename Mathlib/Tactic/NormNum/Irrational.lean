@@ -205,7 +205,7 @@ structure NotPowerCertificate (m n : Q(ℕ)) where
 def findNotPowerCertificateCore (m n : ℕ) : Option ℕ := Id.run do
   let mut left := 0
   let mut right := m + 1
-  while right - left > 1 do
+  while right ∸ left > 1 do
     let middle := Nat.euclideanDiv (left + right) 2
     if middle ^ n ≤ m then
       left := middle

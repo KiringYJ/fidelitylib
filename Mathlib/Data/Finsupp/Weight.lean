@@ -121,9 +121,9 @@ theorem NonTorsionWeight.ne_zero [Nontrivial R] [NonTorsionWeight R w] (s : σ) 
   exact NonTorsionWeight.eq_zero_of_smul_eq_zero h
 
 variable {w} in
-lemma weight_sub_single_add {f : σ →₀ ℕ} {i : σ} (hi : f i ≠ 0) :
-    (f - single i 1).weight w + w i = f.weight w := by
-  conv_rhs => rw [← sub_add_single_one_cancel hi, weight_apply]
+lemma weight_monus_single_add {f : σ →₀ ℕ} {i : σ} (hi : f i ≠ 0) :
+    (f ∸ single i 1).weight w + w i = f.weight w := by
+  conv_rhs => rw [← monus_add_single_one_cancel hi, weight_apply]
   rw [sum_add_index', sum_single_index, one_smul, weight_apply]
   exacts [zero_smul .., fun _ ↦ zero_smul .., fun _ _ _ ↦ add_smul ..]
 
@@ -194,11 +194,10 @@ theorem finite_of_nat_weight_le [Finite σ] (w : σ → ℕ) (hw : ∀ x, w x �
   rw [hfg]
   simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe,
     Finset.mem_antidiagonal, Prod.exists, exists_and_right, exists_eq_right]
-  use Finsupp.equivFunOnFinite.symm (Function.const σ n) - d
-  ext x
-  dsimp at hd
-  grw [← le_weight _ (hw x)] at hd
-  simp [*]
+  have hle : d ≤ Finsupp.equivFunOnFinite.symm (Function.const σ n) :=
+    fun x => (le_weight w (hw x) d).trans hd
+  obtain ⟨e, he⟩ := exists_add_of_le hle
+  exact ⟨e, he.symm⟩
 
 theorem finite_of_nat_weight_lt [Finite σ] (w : σ → ℕ) (hw : ∀ x, w x ≠ 0) (n : ℕ) :
     {d : σ →₀ ℕ | weight w d < n}.Finite :=

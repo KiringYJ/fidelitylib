@@ -17,7 +17,7 @@ for all natural numbers `n`.
 ## Main theorems
 
 - `Nat.coprime_fermatNumber_fermatNumber`: two distinct Fermat numbers are coprime.
-- `Nat.pepin_primality`: For 0 < n, Fermat number Fₙ is prime if `3 ^ (2 ^ (2 ^ n - 1)) = -1 mod Fₙ`
+- `Nat.pepin_primality`: For 0 < n, Fermat number Fₙ is prime if `3 ^ (2 ^ (2 ^ n ∸ 1)) = -1 mod Fₙ`
 - `fermat_primeFactors_one_lt`: For 1 < n, Prime factors the Fermat number Fₙ are of
   form `k * 2 ^ (n + 2) + 1`.
 -/
@@ -53,43 +53,49 @@ lemma fermatNumber_ne_one (n : ℕ) : fermatNumber n ≠ 1 := by have := three_l
 theorem odd_fermatNumber (n : ℕ) : Odd (fermatNumber n) :=
   (even_two.pow_of_ne_zero (pow_pos two_pos n).ne').add_one
 
-theorem prod_fermatNumber (n : ℕ) : ∏ k ∈ range n, fermatNumber k = fermatNumber n - 2 := by
-  induction n with | zero => rfl | succ n hn =>
-  rw [prod_range_succ, hn, fermatNumber, fermatNumber, mul_comm,
-    (show 2 ^ 2 ^ n + 1 - 2 = 2 ^ 2 ^ n - 1 by lia), ← sq_sub_sq]
-  ring_nf
-  lia
+theorem prod_fermatNumber (n : ℕ) : ∏ k ∈ range n, fermatNumber k = fermatNumber n ∸ 2 := by
+  have hstep (a : ℕ) : a + 1 ∸ 2 = a ∸ 1 := by
+    simpa only [Nat.add_monus_cancel_right] using (Nat.monus_monus (a + 1) 1 1).symm
+  induction n with
+  | zero => rfl
+  | succ n hn =>
+    rw [prod_range_succ, hn, fermatNumber, fermatNumber, mul_comm, hstep, hstep,
+      ← Nat.sq_monus_sq, one_pow]
+    congr 1
+    rw [pow_succ (2 : ℕ) n, pow_mul]
 
 theorem fermatNumber_eq_prod_add_two (n : ℕ) :
     fermatNumber n = ∏ k ∈ range n, fermatNumber k + 2 := by
-  rw [prod_fermatNumber, Nat.sub_add_cancel]
+  rw [prod_fermatNumber, Nat.monus_add_cancel_of_le]
   exact le_of_lt <| two_lt_fermatNumber _
 
-theorem fermatNumber_succ (n : ℕ) : fermatNumber (n + 1) = (fermatNumber n - 1) ^ 2 + 1 := by
-  rw [fermatNumber, pow_succ, mul_comm, pow_mul', fermatNumber, add_tsub_cancel_right]
+theorem fermatNumber_succ (n : ℕ) : fermatNumber (n + 1) = (fermatNumber n ∸ 1) ^ 2 + 1 := by
+  rw [fermatNumber, pow_succ, mul_comm, pow_mul', fermatNumber, Nat.add_monus_cancel_right]
 
 theorem two_mul_fermatNumber_sub_one_sq_le_fermatNumber_sq (n : ℕ) :
-    2 * (fermatNumber n - 1) ^ 2 ≤ (fermatNumber (n + 1)) ^ 2 := by
-  simp only [fermatNumber, add_tsub_cancel_right]
+    2 * (fermatNumber n ∸ 1) ^ 2 ≤ (fermatNumber (n + 1)) ^ 2 := by
+  simp only [fermatNumber, Nat.add_monus_cancel_right]
   have : 0 ≤ 1 + 2 ^ (2 ^ n * 4) := le_add_left _ _
   ring_nf
   lia
 
 theorem fermatNumber_eq_fermatNumber_sq_sub_two_mul_fermatNumber_sub_one_sq (n : ℕ) :
-    fermatNumber (n + 2) = (fermatNumber (n + 1)) ^ 2 - 2 * (fermatNumber n - 1) ^ 2 := by
-  simp only [fermatNumber, add_sub_self_right]
-  rw [← add_sub_self_right (2 ^ 2 ^ (n + 2) + 1) <| 2 * 2 ^ 2 ^ (n + 1)]
-  ring_nf
+    fermatNumber (n + 2) = (fermatNumber (n + 1)) ^ 2 ∸ 2 * (fermatNumber n ∸ 1) ^ 2 := by
+  symm
+  apply Nat.monus_eq_of_eq_add
+  simp only [fermatNumber, Nat.add_monus_cancel_right]
+  ring
 
 end Nat
 
 open Nat
 
 theorem Int.fermatNumber_eq_fermatNumber_sq_sub_two_mul_fermatNumber_sub_one_sq (n : ℕ) :
-    (fermatNumber (n + 2) : ℤ) = (fermatNumber (n + 1)) ^ 2 - 2 * (fermatNumber n - 1) ^ 2 := by
+    (fermatNumber (n + 2) : ℤ) =
+      (fermatNumber (n + 1) : ℤ) ^ 2 - 2 * ((fermatNumber n : ℤ) - 1) ^ 2 := by
   rw [Nat.fermatNumber_eq_fermatNumber_sq_sub_two_mul_fermatNumber_sub_one_sq,
-    Nat.cast_sub <| two_mul_fermatNumber_sub_one_sq_le_fermatNumber_sq n]
-  simp only [fermatNumber, push_cast, add_tsub_cancel_right]
+    Nat.intCast_monus_of_le <| two_mul_fermatNumber_sub_one_sq_le_fermatNumber_sq n]
+  simp only [fermatNumber, Nat.add_monus_cancel_right, push_cast, add_sub_cancel_right]
 
 namespace Nat
 
@@ -127,29 +133,35 @@ theorem pow_of_pow_add_prime {a n : ℕ} (ha : 1 < a) (hn : n ≠ 0) (hP : (a ^ 
   rw [one_pow, hP.dvd_iff_eq (Nat.lt_add_right 1 ha).ne', add_left_inj, pow_eq_self_iff ha] at h
   rw [h, mul_one]
 
-/-- `Fₙ = 2^(2^n)+1` is prime if `3^(2^(2^n-1)) = -1 mod Fₙ` (**Pépin's test**). -/
-lemma pepin_primality (n : ℕ) (h : 3 ^ (2 ^ (2 ^ n - 1)) = (-1 : ZMod (fermatNumber n))) :
+/-- `Fₙ = 2^(2^n)+1` is prime if `3^(2^(2^n ∸ 1)) = -1 mod Fₙ` (**Pépin's test**). -/
+lemma pepin_primality (n : ℕ) (h : 3 ^ (2 ^ (2 ^ n ∸ 1)) = (-1 : ZMod (fermatNumber n))) :
     (fermatNumber n).Prime := by
   have := Fact.mk (two_lt_fermatNumber n)
   unfold fermatNumber at h this
-  have key : 2 ^ n = 2 ^ n - 1 + 1 := (Nat.sub_add_cancel Nat.one_le_two_pow).symm
+  have key : 2 ^ n = 2 ^ n ∸ 1 + 1 := (Nat.monus_add_cancel_of_le Nat.one_le_two_pow).symm
   apply lucas_primality (p := 2 ^ (2 ^ n) + 1) (a := 3)
-  · rw [Nat.add_sub_cancel, key, pow_succ, pow_mul, ← pow_succ, ← key, h, neg_one_sq]
+  · change (3 : ZMod (2 ^ (2 ^ n) + 1)) ^ ((2 ^ (2 ^ n) + 1) ∸ 1) = 1
+    rw [Nat.add_monus_cancel_right, key, pow_succ, pow_mul, ← pow_succ, ← key, h, neg_one_sq]
   · intro p hp1 hp2
+    change p ∣ (2 ^ (2 ^ n) + 1) ∸ 1 at hp2
+    rw [Nat.add_monus_cancel_right] at hp2
     obtain rfl := (Nat.prime_dvd_prime_iff_eq hp1 prime_two).mp (hp1.dvd_of_dvd_pow hp2)
-    rw [Nat.add_sub_cancel, key, pow_succ, Nat.euclideanDiv_mul_right_cancel, ← pow_succ, ← key, h]
+    change (3 : ZMod (2 ^ (2 ^ n) + 1)) ^
+      Nat.euclideanDiv ((2 ^ (2 ^ n) + 1) ∸ 1) 2 hp1.ne_zero ≠ 1
+    rw [Nat.add_monus_cancel_right, key, pow_succ, Nat.euclideanDiv_mul_right_cancel,
+      ← pow_succ, ← key, h]
     exact neg_one_ne_one
 
-/-- `Fₙ = 2^(2^n)+1` is prime if `3^((Fₙ - 1)/2) = -1 mod Fₙ` (**Pépin's test**). -/
+/-- `Fₙ = 2^(2^n)+1` is prime if `3^((Fₙ ∸ 1)/2) = -1 mod Fₙ` (**Pépin's test**). -/
 lemma pepin_primality' (n : ℕ)
-    (h : 3 ^ Nat.euclideanDiv (fermatNumber n - 1) 2 = (-1 : ZMod (fermatNumber n))) :
+    (h : 3 ^ Nat.euclideanDiv (fermatNumber n ∸ 1) 2 = (-1 : ZMod (fermatNumber n))) :
     (fermatNumber n).Prime := by
   apply pepin_primality
   rw [← h]
   congr
-  have hpow : 2 ^ (2 ^ n) = 2 * 2 ^ (2 ^ n - 1) := by
-    rw [← pow_succ', Nat.succ_eq_add_one, Nat.sub_add_cancel Nat.one_le_two_pow]
-  rw [fermatNumber, add_tsub_cancel_right, hpow, Nat.euclideanDiv_mul_left_cancel]
+  have hpow : 2 ^ (2 ^ n) = 2 * 2 ^ (2 ^ n ∸ 1) := by
+    rw [← pow_succ', Nat.succ_monus_one_of_pos (pow_pos two_pos n)]
+  rw [fermatNumber, Nat.add_monus_cancel_right, hpow, Nat.euclideanDiv_mul_left_cancel]
 
 
 /-- Prime factors of `a ^ (2 ^ n) + 1` are of form `k * 2 ^ (n + 1) + 1`. -/
@@ -170,7 +182,8 @@ lemma pow_pow_add_primeFactors_one_lt {a n p : ℕ} (hp : p.Prime) (hp2 : p ≠ 
     · rw [ha1]
       exact neg_one_ne_one
     · rw [pow_succ, pow_mul, ha1, neg_one_sq]
-  simpa [ha, dvd_def, Nat.sub_eq_iff_eq_add hp.one_le, mul_comm] using orderOf_dvd_card_sub_one ha0
+  simpa [ha, dvd_def, Nat.monus_eq_iff_eq_add_right hp.one_le, mul_comm]
+    using orderOf_dvd_card_sub_one ha0
 
 -- Prime factors of `Fₙ = 2 ^ (2 ^ n) + 1`, `1 < n`, are of form `k * 2 ^ (n + 2) + 1`. -/
 lemma fermat_primeFactors_one_lt (n p : ℕ) (hn : 1 < n) (hp : p.Prime)
@@ -194,28 +207,29 @@ lemma fermat_primeFactors_one_lt (n p : ℕ) (hn : 1 < n) (hp : p.Prime)
 
 -- TODO: move to NumberTheory.Mersenne, once we have that.
 /-!
-### Primality of Mersenne numbers `Mₙ = a ^ n - 1`
+### Primality of Mersenne numbers `Mₙ = a ^ n ∸ 1`
 -/
 
-/-- Prime `a ^ n - 1` implies `a = 2` and prime `n`. -/
-theorem prime_of_pow_sub_one_prime {a n : ℕ} (hn1 : n ≠ 1) (hP : (a ^ n - 1).Prime) :
+/-- Prime `a ^ n ∸ 1` implies `a = 2` and prime `n`. -/
+theorem prime_of_pow_sub_one_prime {a n : ℕ} (hn1 : n ≠ 1) (hP : (a ^ n ∸ 1).Prime) :
     a = 2 ∧ n.Prime := by
-  have han1 : 1 < a ^ n := tsub_pos_iff_lt.mp hP.pos
+  have han1 : 1 < a ^ n := Nat.monus_pos_iff_lt.mp hP.pos
   have hn0 : n ≠ 0 := fun h ↦ (h ▸ han1).ne' rfl
   have ha1 : 1 < a := (Nat.one_lt_pow_iff hn0).mp han1
   have ha0 : 0 < a := one_pos.trans ha1
   have ha2 : a = 2 := by
     contrapose! hn1
-    let h := Nat.sub_dvd_pow_sub_pow a 1 n
-    rw [one_pow, hP.dvd_iff_eq (mt (Nat.sub_eq_iff_eq_add ha1.le).mp hn1), eq_comm] at h
-    exact (pow_eq_self_iff ha1).mp (Nat.sub_one_cancel ha0 (pow_pos ha0 n) h).symm
+    let h := Nat.monus_dvd_pow_monus_pow a 1 n
+    rw [one_pow, hP.dvd_iff_eq (mt (Nat.monus_eq_iff_eq_add_right ha1.le).mp hn1), eq_comm] at h
+    exact (pow_eq_self_iff ha1).mp (Nat.monus_one_cancel ha0 (pow_pos ha0 n) h).symm
   subst ha2
   refine ⟨rfl, Nat.prime_def.mpr ⟨(two_le_iff n).mpr ⟨hn0, hn1⟩, fun d hdn ↦ ?_⟩⟩
-  have hinj : ∀ x y, 2 ^ x - 1 = 2 ^ y - 1 → x = y :=
-    fun x y h ↦ Nat.pow_right_injective le_rfl (sub_one_cancel (pow_pos ha0 x) (pow_pos ha0 y) h)
+  have hinj : ∀ x y, 2 ^ x ∸ 1 = 2 ^ y ∸ 1 → x = y :=
+    fun x y h ↦
+      Nat.pow_right_injective le_rfl (Nat.monus_one_cancel (pow_pos ha0 x) (pow_pos ha0 y) h)
   obtain ⟨e, he⟩ := hdn
-  have h := Nat.sub_dvd_pow_sub_pow (2 ^ d) 1 e
+  have h := Nat.monus_dvd_pow_monus_pow (2 ^ d) 1 e
   rw [one_pow, ← pow_mul, ← he] at h
-  exact (hP.eq_one_or_self_of_dvd (2 ^ d - 1) h).imp (hinj d 1) (hinj d n)
+  exact (hP.eq_one_or_self_of_dvd (2 ^ d ∸ 1) h).imp (hinj d 1) (hinj d n)
 
 end Nat

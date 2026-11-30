@@ -210,7 +210,7 @@ theorem MeromorphicOn.logDeriv_finprod_zpow_eventuallyEq {ι : Type*} {F : ι �
   intro i _
   rw [← sub_mul]
   congr 1
-  have hi : (pos i : ℤ) - neg i = d i := by dsimp [pos, neg]; omega
+  have hi : (pos i : ℤ) - (neg i : _root_.Int) = d i := by dsimp [pos, neg]; omega
   simpa only [Int.cast_sub, Int.cast_natCast] using congrArg (Int.cast : ℤ → 𝕜') hi
 
 /-- The weighted-product rule for meromorphic functions on the entire field. -/

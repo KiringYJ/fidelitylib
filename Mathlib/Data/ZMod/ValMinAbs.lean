@@ -5,6 +5,7 @@ Authors: Chris Hughes
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.ZMod.Basic
 public import Mathlib.Tactic.Linarith
 
@@ -22,12 +23,12 @@ variable {n : ℕ} {a b : ZMod n}
 The result will be in the interval `(-n/2, n/2]`. -/
 def valMinAbs : ∀ {n : ℕ}, ZMod n → ℤ
   | 0, x => x
-  | n@(_ + 1), x => if x.val ≤ n.euclideanDiv 2 then x.val else (x.val : ℤ) - n
+  | n@(_ + 1), x => if x.val ≤ n.euclideanDiv 2 then x.val else (x.val : ℤ) - (n : ℤ)
 
 @[simp] lemma valMinAbs_def_zero (x : ZMod 0) : valMinAbs x = x := rfl
 
 lemma valMinAbs_def_pos : ∀ {n : ℕ} [NeZero n] (x : ZMod n),
-    valMinAbs x = if x.val ≤ n.euclideanDiv 2 then (x.val : ℤ) else x.val - n
+    valMinAbs x = if x.val ≤ n.euclideanDiv 2 then (x.val : ℤ) else (x.val : ℤ) - (n : ℤ)
   | 0, _, x => by cases NeZero.ne 0 rfl
   | n + 1, _, x => rfl
 
@@ -113,7 +114,7 @@ lemma valMinAbs_eq_zero (x : ZMod n) : x.valMinAbs = 0 ↔ x = 0 :=
 
 lemma natCast_natAbs_valMinAbs [NeZero n] (a : ZMod n) :
     (a.valMinAbs.natAbs : ZMod n) = if a.val ≤ n.euclideanDiv 2 then a else -a := by
-  have : (a.val : ℤ) - n ≤ 0 := by
+  have : (a.val : ℤ) - (n : ℤ) ≤ 0 := by
     rw [sub_nonpos, Int.ofNat_le]
     exact a.val_le
   rw [valMinAbs_def_pos]
@@ -164,12 +165,12 @@ lemma prime_ne_zero (p q : ℕ) [hp : Fact p.Prime] [hq : Fact q.Prime] (hpq : p
 variable {n a : ℕ}
 
 lemma valMinAbs_natAbs_eq_min [hpos : NeZero n] (a : ZMod n) :
-    a.valMinAbs.natAbs = min a.val (n - a.val) := by
+    a.valMinAbs.natAbs = min a.val (n ∸ a.val) := by
   rw [valMinAbs_def_pos]
   have := a.val_lt
   split_ifs with h <;> rw [Nat.le_euclideanDiv_iff_mul_le (by decide : (2 : ℕ) ≠ 0)] at h
   · rw [Int.natAbs_natCast, min_eq_left (by omega)]
-  · rw [← Int.natAbs_neg, neg_sub, ← Int.natCast_sub a.val_le, Int.natAbs_natCast,
+  · rw [← Int.natAbs_neg, neg_sub, ← Nat.intCast_monus_of_le a.val_le, Int.natAbs_natCast,
       min_eq_right (by omega)]
 
 set_option backward.isDefEq.respectTransparency false in
@@ -181,7 +182,7 @@ lemma valMinAbs_natCast_of_le_half (ha : a ≤ n.euclideanDiv 2) : (a : ZMod n).
       ha]
 
 lemma valMinAbs_natCast_of_half_lt (ha : n.euclideanDiv 2 < a) (ha' : a < n) :
-    (a : ZMod n).valMinAbs = a - n := by
+    (a : ZMod n).valMinAbs = (a : ℤ) - (n : ℤ) := by
   cases n
   · cases not_lt_bot ha'
   · simp [valMinAbs_def_pos, val_natCast, Nat.mod_eq_of_lt ha', ha.not_ge]

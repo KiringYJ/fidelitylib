@@ -5,6 +5,7 @@ Authors: Leonardo de Moura, Jeremy Avigad
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.Finset.Image
 public import Mathlib.Data.Finset.Lattice.Lemmas
@@ -147,9 +148,9 @@ distinct. -/
 theorem card_triple_eq_three_iff : #{a, b, c} = 3 ↔ a ≠ b ∧ a ≠ c ∧ b ≠ c := by
   aesop (add simp card_insert_eq_ite)
 
-/-- $\#(s \setminus \{a\}) = \#s - 1$ if $a \in s$. -/
+/-- Erasing a member of `s` leaves `#s ∸ 1` elements. -/
 @[simp, grind =]
-theorem card_erase_of_mem : a ∈ s → #(s.erase a) = #s - 1 :=
+theorem card_erase_of_mem : a ∈ s → #(s.erase a) = #s ∸ 1 :=
   Multiset.card_erase_of_mem
 
 -- @[simp] -- removed because LHS is not in simp normal form
@@ -162,10 +163,13 @@ theorem card_erase_lt_of_mem : a ∈ s → #(s.erase a) < #s :=
 theorem card_erase_le : #(s.erase a) ≤ #s :=
   Multiset.card_erase_le
 
-theorem pred_card_le_card_erase : #s - 1 ≤ #(s.erase a) := by grind
+theorem pred_card_le_card_erase : #s ∸ 1 ≤ #(s.erase a) := by
+  by_cases ha : a ∈ s
+  · rw [card_erase_of_mem ha]
+  · simpa only [erase_eq_of_notMem ha] using Nat.monus_le s.card 1
 
 /-- If `a ∈ s` is known, see also `Finset.card_erase_of_mem` and `Finset.erase_eq_of_notMem`. -/
-theorem card_erase_eq_ite : #(s.erase a) = if a ∈ s then #s - 1 else #s :=
+theorem card_erase_eq_ite : #(s.erase a) = if a ∈ s then #s ∸ 1 else #s :=
   Multiset.card_erase_eq_ite
 
 end InsertErase
@@ -583,9 +587,11 @@ grind_pattern card_union_add_card_inter => #(s ∩ t), #t
 theorem card_inter_add_card_union (s t : Finset α) :
     #(s ∩ t) + #(s ∪ t) = #s + #t := by grind
 
-lemma card_union (s t : Finset α) : #(s ∪ t) = #s + #t - #(s ∩ t) := by grind
+lemma card_union (s t : Finset α) : #(s ∪ t) = #s + #t ∸ #(s ∩ t) := by
+  rw [← card_union_add_card_inter, Nat.add_monus_cancel_right]
 
-lemma card_inter (s t : Finset α) : #(s ∩ t) = #s + #t - #(s ∪ t) := by grind
+lemma card_inter (s t : Finset α) : #(s ∩ t) = #s + #t ∸ #(s ∪ t) := by
+  rw [← card_inter_add_card_union, Nat.add_monus_cancel_right]
 
 theorem card_union_le (s t : Finset α) : #(s ∪ t) ≤ #s + #t := by grind
 
@@ -595,34 +601,39 @@ lemma card_union_eq_card_add_card : #(s ∪ t) = #s + #t ↔ Disjoint s t := by
 @[simp] alias ⟨_, card_union_of_disjoint⟩ := card_union_eq_card_add_card
 
 @[grind =]
-theorem card_sdiff_of_subset (h : s ⊆ t) : #(t \ s) = #t - #s := by
-  suffices #(t \ s) = #(t \ s ∪ s) - #s by rwa [sdiff_union_of_subset h] at this
-  rw [card_union_of_disjoint sdiff_disjoint, Nat.add_sub_cancel_right]
+theorem card_sdiff_of_subset (h : s ⊆ t) : #(t \ s) = #t ∸ #s := by
+  suffices #(t \ s) = #(t \ s ∪ s) ∸ #s by rwa [sdiff_union_of_subset h] at this
+  rw [card_union_of_disjoint sdiff_disjoint, Nat.add_monus_cancel_right]
 
 @[grind =]
-theorem card_sdiff : #(t \ s) = #t - #(s ∩ t) := by
+theorem card_sdiff : #(t \ s) = #t ∸ #(s ∩ t) := by
   rw [← card_sdiff_of_subset] <;> grind
 
-theorem card_sdiff_add_card_eq_card (h : s ⊆ t) : #(t \ s) + #s = #t := by grind
+theorem card_sdiff_add_card_eq_card (h : s ⊆ t) : #(t \ s) + #s = #t := by
+  rw [card_sdiff_of_subset h, Nat.monus_add_cancel_of_le (card_le_card h)]
 
-lemma card_sub_card_eq (s t : Finset α) : #t - #s = #(t \ s) - #(s \ t) :=
-  calc
-    #t - #s = #t - #(s ∩ t) - #(s \ t) := by grind
-    _ = #(t \ (s ∩ t)) - #(s \ t) := by grind
-    _ = #(t \ s) - #(s \ t) := by grind
+lemma card_sub_card_eq (s t : Finset α) : #t ∸ #s = #(t \ s) ∸ #(s \ t) := by
+  rw [card_sdiff, card_sdiff, inter_comm t s]
+  have hl : #(s ∩ t) ≤ #s := card_le_card inter_subset_left
+  have hr : #(s ∩ t) ≤ #t := card_le_card inter_subset_right
+  lia
 
-theorem le_card_sdiff (s t : Finset α) : #t - #s ≤ #(t \ s) := by grind
+theorem le_card_sdiff (s t : Finset α) : #t ∸ #s ≤ #(t \ s) := by
+  rw [card_sub_card_eq]
+  exact Nat.monus_le _ _
 
 grind_pattern le_card_sdiff => #(t \ s), #t
 grind_pattern le_card_sdiff => #(t \ s), #s
 
-theorem card_le_card_sdiff_add_card : #s ≤ #(s \ t) + #t := by grind
+theorem card_le_card_sdiff_add_card : #s ≤ #(s \ t) + #t := by
+  rw [Nat.add_comm]
+  exact Nat.monus_le_iff.mp (le_card_sdiff t s)
 
 theorem card_sdiff_add_card (s t : Finset α) : #(s \ t) + #t = #(s ∪ t) := by
   rw [← card_union_of_disjoint sdiff_disjoint, sdiff_union_self_eq_union]
 
 theorem sdiff_nonempty_of_card_lt_card (h : #s < #t) : (t \ s).Nonempty := by
-  grind
+  exact card_pos.mp <| Nat.lt_of_lt_of_le (Nat.monus_pos_of_lt h) (le_card_sdiff s t)
 
 omit [DecidableEq α] in
 theorem exists_mem_notMem_of_card_lt_card (h : #s < #t) : ∃ e, e ∈ t ∧ e ∉ s := by
@@ -672,7 +683,9 @@ lemma exists_subsuperset_card_eq (hst : s ⊆ t) (hsn : #s ≤ n) (hnt : n ≤ #
   refine Nat.decreasingInduction' ?_ hnt ⟨t, by simp [hst]⟩
   intro k _ hnk ⟨u, hu₁, hu₂, hu₃⟩
   obtain ⟨a, ha⟩ : (u \ s).Nonempty := by grind
-  exact ⟨u.erase a, by grind⟩
+  have hmem := mem_sdiff.mp ha
+  refine ⟨u.erase a, subset_erase.mpr ⟨hu₁, hmem.2⟩, (erase_subset _ _).trans hu₂, ?_⟩
+  rw [card_erase_of_mem hmem.1, hu₃, Nat.add_one_monus_one]
 
 /-- We can shrink a set to any smaller size. -/
 lemma exists_subset_card_eq (hns : n ≤ #s) : ∃ t ⊆ s, #t = n := by
@@ -767,7 +780,8 @@ theorem existsUnique_notMem_image_of_injOn_of_card_eq_add_one
     (hf : Set.InjOn f s) (hf' : Set.MapsTo f s t) (h : #t = #s + 1) :
     ∃! x, x ∈ t ∧ x ∉ s.image f := by
   have : #(t \ s.image f) = 1 := by
-    grind [card_sdiff_of_subset hf'.finsetImage_subset, card_image_of_injOn hf]
+    rw [card_sdiff_of_subset hf'.finsetImage_subset, card_image_of_injOn hf, h,
+      Nat.add_monus_cancel_left]
   simpa [card_eq_one_iff_existsUnique] using this
 
 /-- If a Finset in a Pi type is nontrivial (has at least two elements), then
@@ -795,7 +809,7 @@ theorem card_eq_succ : #s = n + 1 ↔ ∃ a t, a ∉ t ∧ insert a t = s ∧ #t
   ⟨fun h =>
     let ⟨a, has⟩ := card_pos.mp (h.symm ▸ Nat.zero_lt_succ _ : 0 < #s)
     ⟨a, s.erase a, s.notMem_erase a, insert_erase has, by
-      simp only [h, card_erase_of_mem has, Nat.add_sub_cancel_right]⟩,
+      simp only [h, card_erase_of_mem has, Nat.add_monus_cancel_right]⟩,
     fun ⟨_, _, hat, s_eq, n_eq⟩ => s_eq ▸ n_eq ▸ card_insert_of_notMem hat⟩
 
 theorem card_eq_two : #s = 2 ↔ ∃ x y, x ≠ y ∧ s = {x, y} := by
@@ -914,9 +928,9 @@ def strongDownwardInduction {p : Finset α → Sort*} {n : ℕ}
   | s =>
     H s fun {t} ht h =>
       have := Finset.card_lt_card h
-      have : n - #t < n - #s := by lia
+      have : n ∸ #t < n ∸ #s := by lia
       strongDownwardInduction H t ht
-  termination_by s => n - #s
+  termination_by s => n ∸ #s
 
 theorem strongDownwardInduction_eq {p : Finset α → Sort*}
     (H : ∀ t₁, (∀ {t₂ : Finset α}, #t₂ ≤ n → t₁ ⊂ t₂ → p t₂) → #t₁ ≤ n → p t₁)
@@ -964,17 +978,23 @@ theorem image_iterate_stabilises_lt_card [DecidableEq α] {f : α → α} {s : F
     (hs : Set.MapsTo f s s) (hs₀ : s.Nonempty) :
     ∃ n < #s, ∀ m, n ≤ m → s.image f^[m] = s.image f^[n] := by
   let g (i : ℕ) : Finset α := s.image f^[i]
-  have (i : ℕ) : 0 < #(g i) := (hs₀.image _).card_pos
+  have hgpos (i : ℕ) : 0 < #(g i) := (hs₀.image _).card_pos
   have hg : Antitone g := antitone_nat_of_succ_le <| fun i ↦ by
     simp_rw [g, Function.iterate_succ, ← image_image]
     grw [hs.finsetImage_subset]
-  have eq_iff (i j : ℕ) : #(g i) - 1 = #(g j) - 1 ↔ g i = g j := by
+  have eq_iff (i j : ℕ) : #(g i) ∸ 1 = #(g j) ∸ 1 ↔ g i = g j := by
     wlog hij : j ≤ i generalizing i j
     · grind
-    exact ⟨fun h ↦ eq_of_subset_of_card_le (hg hij) (by grind), by grind⟩
-  have hG : Antitone (fun i ↦ #(g i) - 1) := fun i j h ↦ by dsimp; gcongr #?_ - 1; exact hg h
+    exact ⟨fun h ↦ eq_of_subset_of_card_le (hg hij)
+      (Nat.le_of_monus_le_monus_right (hgpos i) h.ge), fun h ↦ by rw [h]⟩
+  have hG : Antitone (fun i ↦ #(g i) ∸ 1) :=
+    fun _ _ h ↦ Nat.monus_le_monus_right (card_le_card (hg h)) 1
   rcases Nat.stabilises_of_antitone hG (by grind [=_ image_image, iterate_succ']) with ⟨n, hn, hn'⟩
-  exact ⟨n, by grind⟩
+  refine ⟨n, ?_, fun m hm ↦ (eq_iff m n).mp (hn' m hm)⟩
+  have h₀ : g 0 = s := by simp [g]
+  change n ≤ #(g 0) ∸ 1 at hn
+  rw [h₀] at hn
+  exact Nat.lt_of_le_of_lt hn (Nat.monus_lt hs₀.card_pos Nat.zero_lt_one)
 
 /--
 Given a function `f` which sends the finite set `s` to itself, the sequence of images of `s` under

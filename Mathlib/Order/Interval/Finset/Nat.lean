@@ -6,6 +6,7 @@ Authors: Yaël Dillies
 module
 
 public import Mathlib.Algebra.Group.Embedding
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Order.Interval.Multiset
 
 /-!
@@ -32,10 +33,10 @@ namespace Nat
 
 set_option backward.isDefEq.respectTransparency false in
 instance instLocallyFiniteOrder : LocallyFiniteOrder ℕ where
-  finsetIcc a b := ⟨List.range' a (b + 1 - a), List.nodup_range'⟩
-  finsetIco a b := ⟨List.range' a (b - a), List.nodup_range'⟩
-  finsetIoc a b := ⟨List.range' (a + 1) (b - a), List.nodup_range'⟩
-  finsetIoo a b := ⟨List.range' (a + 1) (b - a - 1), List.nodup_range'⟩
+  finsetIcc a b := ⟨List.range' a (b + 1 ∸ a), List.nodup_range'⟩
+  finsetIco a b := ⟨List.range' a (b ∸ a), List.nodup_range'⟩
+  finsetIoc a b := ⟨List.range' (a + 1) (b ∸ a), List.nodup_range'⟩
+  finsetIoo a b := ⟨List.range' (a + 1) (b ∸ a ∸ 1), List.nodup_range'⟩
   finset_mem_Icc a b x := by rw [Finset.mem_mk, Multiset.mem_coe, List.mem_range'_1]; lia
   finset_mem_Ico a b x := by rw [Finset.mem_mk, Multiset.mem_coe, List.mem_range'_1]; lia
   finset_mem_Ioc a b x := by rw [Finset.mem_mk, Multiset.mem_coe, List.mem_range'_1]; lia
@@ -45,20 +46,20 @@ instance : Unique (Iic 0) where
   default := ⟨0, by simp⟩
   uniq a := Subtype.ext (Nat.le_zero.1 (mem_Iic.1 a.2))
 
-theorem Icc_eq_range' : Icc a b = ⟨List.range' a (b + 1 - a), List.nodup_range'⟩ :=
+theorem Icc_eq_range' : Icc a b = ⟨List.range' a (b + 1 ∸ a), List.nodup_range'⟩ :=
   rfl
 
-theorem Ico_eq_range' : Ico a b = ⟨List.range' a (b - a), List.nodup_range'⟩ :=
+theorem Ico_eq_range' : Ico a b = ⟨List.range' a (b ∸ a), List.nodup_range'⟩ :=
   rfl
 
-theorem Ioc_eq_range' : Ioc a b = ⟨List.range' (a + 1) (b - a), List.nodup_range'⟩ :=
+theorem Ioc_eq_range' : Ioc a b = ⟨List.range' (a + 1) (b ∸ a), List.nodup_range'⟩ :=
   rfl
 
-theorem Ioo_eq_range' : Ioo a b = ⟨List.range' (a + 1) (b - a - 1), List.nodup_range'⟩ :=
+theorem Ioo_eq_range' : Ioo a b = ⟨List.range' (a + 1) (b ∸ a ∸ 1), List.nodup_range'⟩ :=
   rfl
 
 theorem uIcc_eq_range' :
-    uIcc a b = ⟨List.range' (min a b) (max a b + 1 - min a b), List.nodup_range'⟩ := rfl
+    uIcc a b = ⟨List.range' (min a b) (max a b + 1 ∸ min a b), List.nodup_range'⟩ := rfl
 
 theorem Iio_eq_range : Iio a = range a := by
   grind
@@ -67,33 +68,38 @@ theorem Iio_eq_range : Iio a = range a := by
 theorem Ico_zero_eq_range : Ico 0 a = range a := by
   rw [← Nat.bot_eq_zero, ← Iio_eq_Ico, Iio_eq_range]
 
-lemma range_eq_Icc_zero_sub_one (n : ℕ) (hn : n ≠ 0) : range n = Icc 0 (n - 1) := by
-  grind
+lemma range_eq_Icc_zero_monus_one (n : ℕ) (hn : n ≠ 0) : range n = Icc 0 (n ∸ 1) := by
+  ext x
+  simp only [mem_range, mem_Icc, Nat.zero_le, true_and]
+  rw [← Nat.lt_succ_iff, Nat.succ_monus_one_of_ne_zero hn]
 
 theorem _root_.Finset.range_eq_Ico : range a = Ico 0 a :=
   (Ico_zero_eq_range a).symm
 
 theorem range_succ_eq_Icc_zero (n : ℕ) : range (n + 1) = Icc 0 n := by
-  rw [range_eq_Icc_zero_sub_one _ (Nat.add_one_ne_zero _), Nat.add_sub_cancel_right]
+  rw [range_eq_Icc_zero_monus_one _ (Nat.add_one_ne_zero _), Nat.add_monus_cancel_right]
 
 theorem range_succ_eq_Iic (n : ℕ) : range (n + 1) = Iic n := by
   rw [range_succ_eq_Icc_zero]
   rfl
 
-@[simp] lemma card_Icc : #(Icc a b) = b + 1 - a := List.length_range' ..
-@[simp] lemma card_Ico : #(Ico a b) = b - a := List.length_range' ..
-@[simp] lemma card_Ioc : #(Ioc a b) = b - a := List.length_range' ..
-@[simp] lemma card_Ioo : #(Ioo a b) = b - a - 1 := List.length_range' ..
+@[simp] lemma card_Icc : #(Icc a b) = b + 1 ∸ a := List.length_range' ..
+@[simp] lemma card_Ico : #(Ico a b) = b ∸ a := List.length_range' ..
+@[simp] lemma card_Ioc : #(Ioc a b) = b ∸ a := List.length_range' ..
+@[simp] lemma card_Ioo : #(Ioo a b) = b ∸ a ∸ 1 := List.length_range' ..
 
 @[simp]
-theorem card_uIcc : #(uIcc a b) = (b - a : ℤ).natAbs + 1 :=
-  (card_Icc _ _).trans <| by rw [← Int.natCast_inj, Int.ofNat_sub] <;> omega
+theorem card_uIcc : #(uIcc a b) = ((b : ℤ) - (a : ℤ)).natAbs + 1 :=
+  (card_Icc _ _).trans <| by
+    have h : min a b ≤ max a b + 1 := by omega
+    rw [← Int.natCast_inj, Nat.intCast_monus_of_le h]
+    omega
 
 @[simp]
-lemma card_Iic : #(Iic b) = b + 1 := by rw [Iic_eq_Icc, card_Icc, Nat.bot_eq_zero, Nat.sub_zero]
+lemma card_Iic : #(Iic b) = b + 1 := by rw [Iic_eq_Icc, card_Icc, Nat.bot_eq_zero, Nat.monus_zero]
 
 @[simp]
-theorem card_Iio : #(Iio b) = b := by rw [Iio_eq_Ico, card_Ico, Nat.bot_eq_zero, Nat.sub_zero]
+theorem card_Iio : #(Iio b) = b := by rw [Iio_eq_Ico, card_Ico, Nat.bot_eq_zero, Nat.monus_zero]
 
 -- TODO: Generalise the following series of lemmas.
 
@@ -101,7 +107,7 @@ theorem card_Iio : #(Iio b) = b := by rw [Iio_eq_Ico, card_Ico, Nat.bot_eq_zero,
 theorem Ico_succ_singleton : Ico a (a + 1) = {a} := by grind
 
 @[simp]
-theorem Ico_pred_singleton {a : ℕ} (h : 0 < a) : Ico (a - 1) a = {a - 1} := by
+theorem Ico_monus_one_singleton {a : ℕ} (h : 0 < a) : Ico (a ∸ 1) a = {a ∸ 1} := by
   ext x
   rw [mem_Ico, mem_singleton]
   lia
@@ -116,19 +122,19 @@ lemma mem_Ioc_succ : a ∈ Ioc b (b + 1) ↔ a = b + 1 := by simp
 lemma mem_Ioc_succ' (a : Ioc b (b + 1)) : a = ⟨b + 1, mem_Ioc.2 (by lia)⟩ :=
   Subtype.val_inj.1 (mem_Ioc_succ.1 a.2)
 
-theorem image_sub_const_Ico (h : c ≤ a) :
-    ((Ico a b).image fun x => x - c) = Ico (a - c) (b - c) := by
+theorem image_monus_const_Ico (h : c ≤ a) :
+    ((Ico a b).image fun x => x ∸ c) = Ico (a ∸ c) (b ∸ c) := by
   ext x
   simp_rw [mem_image, mem_Ico]
   refine ⟨?_, fun h ↦ ⟨x + c, by lia⟩⟩
   rintro ⟨x, hx, rfl⟩
   lia
 
-theorem Ico_image_const_sub_eq_Ico (hac : a ≤ c) :
-    ((Ico a b).image fun x => c - x) = Ico (c + 1 - b) (c + 1 - a) := by
+theorem Ico_image_const_monus_eq_Ico (hac : a ≤ c) :
+    ((Ico a b).image fun x => c ∸ x) = Ico (c + 1 ∸ b) (c + 1 ∸ a) := by
   ext x
   simp_rw [mem_image, mem_Ico]
-  refine ⟨?_, fun h ↦ ⟨c - x, by lia⟩⟩
+  refine ⟨?_, fun h ↦ ⟨c ∸ x, by lia⟩⟩
   rintro ⟨x, hx, rfl⟩
   lia
 
@@ -209,12 +215,14 @@ end List
 
 namespace Finset
 
-theorem range_image_pred_top_sub (n : ℕ) :
-    ((Finset.range n).image fun j => n - 1 - j) = Finset.range n := by
-  cases n
-  · rw [range_zero, image_empty]
-  · rw [Finset.range_eq_Ico, Nat.Ico_image_const_sub_eq_Ico (Nat.zero_le _)]
-    simp_rw [succ_sub_succ, Nat.sub_zero, Nat.sub_self]
+theorem range_image_monus_one_monus (n : ℕ) :
+    ((Finset.range n).image fun j => n ∸ 1 ∸ j) = Finset.range n := by
+  cases n with
+  | zero => rw [range_zero, image_empty]
+  | succ n =>
+    simp only [Nat.succ_monus_one]
+    rw [Finset.range_eq_Ico, Nat.Ico_image_const_monus_eq_Ico (Nat.zero_le _)]
+    simp only [Nat.monus_zero, Nat.monus_self]
 
 theorem range_add_eq_union : range (a + b) = range a ∪ (range b).map (addLeftEmbedding a) := by
   simp_rw [Finset.range_eq_Ico, map_eq_image]
@@ -224,7 +232,7 @@ theorem range_add_eq_union : range (a + b) = range a ∪ (range b).map (addLeftE
   constructor
   · lia
   · rintro h
-    exact ⟨x - a, by lia⟩
+    exact ⟨x ∸ a, by lia⟩
 
 end Finset
 

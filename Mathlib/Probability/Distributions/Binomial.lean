@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Etienne Marion
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Probability.Distributions.Bernoulli
 public import Mathlib.Probability.Distributions.SetBernoulli
 
@@ -83,26 +84,26 @@ lemma ae_le_of_hasLaw_binomial {X : Ω → ℕ} (hX : HasLaw X Bin(n, p) P) : �
   simpa using ncard_le_ncard hs
 
 lemma binomial_real_singleton (n k : ℕ) (p : I) :
-    Bin(n, p).real {k} = (n.choose k) * p ^ k * (1 - p) ^ (n - k) := by
+    Bin(n, p).real {k} = (n.choose k) * p ^ k * (1 - p) ^ (n ∸ k) := by
   rw [binomial, map_ncard_setBernoulli_real_singleton (finite_Iio n), ncard_Iio_nat]
 
 lemma binomial_singleton (n k : ℕ) (p : I) :
-    Bin(n, p) {k} = ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n - k)) := by
+    Bin(n, p) {k} = ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n ∸ k)) := by
   rw [← ENNReal.ofReal_toReal (a := Bin(n, p) _) (by simp), ← measureReal_def,
     binomial_real_singleton]
 
 lemma map_cast_binomial_real_singleton [MeasurableSingletonClass R] [CharZero R] (n k : ℕ) (p : I) :
-    Bin(R, n, p).real {(k : R)} = (n.choose k) * p ^ k * (1 - p) ^ (n - k) := by
+    Bin(R, n, p).real {(k : R)} = (n.choose k) * p ^ k * (1 - p) ^ (n ∸ k) := by
   rw [map_measureReal_apply (by fun_prop) (by measurability)]
   convert binomial_real_singleton n k p
   ext; simp
 
 @[simp]
-lemma binomial_nonneg {k : ℕ} : (0 : ℝ) ≤ (n.choose k) * p ^ k * (1 - p) ^ (n - k) :=
+lemma binomial_nonneg {k : ℕ} : (0 : ℝ) ≤ (n.choose k) * p ^ k * (1 - p) ^ (n ∸ k) :=
     mul_nonneg (mul_nonneg (by positivity) (pow_nonneg (by grind) _)) (pow_nonneg (by grind) _)
 
 lemma map_cast_binomial_singleton [MeasurableSingletonClass R] [CharZero R] (n k : ℕ) (p : I) :
-    Bin(R, n, p) {(k : R)} = ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n - k)) := by
+    Bin(R, n, p) {(k : R)} = ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n ∸ k)) := by
   rw [← ENNReal.ofReal_toReal (a := Bin(R, n, p) _) (by simp), ← measureReal_def,
     map_cast_binomial_real_singleton]
 
@@ -134,7 +135,7 @@ lemma binomial_one_eq_bernoulliMeasure (p : I) :
 
 lemma binomial_eq_sum_dirac (n : ℕ) (p : I) :
     Bin(n, p) =
-      ∑ k ∈ Finset.Iic n, ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n - k)) • dirac k := by
+      ∑ k ∈ Finset.Iic n, ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n ∸ k)) • dirac k := by
   refine ext_of_singleton fun k ↦ ?_
   rw [binomial_singleton, finsetSum_apply, Finset.sum_eq_single k]
   · simp
@@ -143,21 +144,21 @@ lemma binomial_eq_sum_dirac (n : ℕ) (p : I) :
 
 lemma map_cast_binomial_eq_sum_dirac [MeasurableSingletonClass R] (n : ℕ) (p : I) :
     Bin(R, n, p) =
-      ∑ k ∈ Finset.Iic n, ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n - k)) •
+      ∑ k ∈ Finset.Iic n, ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n ∸ k)) •
         dirac (k : R) := by
   calc
     Bin(R, n, p) =
         (∑ k ∈ Finset.Iic n,
-          ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n - k)) • dirac k).map
+          ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n ∸ k)) • dirac k).map
             (Nat.cast : ℕ → R) Measurable.of_discrete.aemeasurable := by
       exact congrArg
         (fun μ : Measure ℕ ↦ μ.map (Nat.cast : ℕ → R) Measurable.of_discrete.aemeasurable)
         (binomial_eq_sum_dirac n p)
     _ = ∑ i : Finset.Iic n,
-        ENNReal.ofReal ((n.choose i) * p ^ (i : ℕ) * (1 - p) ^ (n - i)) • dirac (i : R) := by
+        ENNReal.ofReal ((n.choose i) * p ^ (i : ℕ) * (1 - p) ^ (n ∸ (i : ℕ))) • dirac (i : R) := by
       rw [Measure.map_finset_sum
         (m := fun k ↦
-          ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n - k)) • dirac k)
+          ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n ∸ k)) • dirac k)
         (s := Finset.Iic n)
         (Measurable.of_discrete.aemeasurable :
           AEMeasurable (Nat.cast : ℕ → R) _)]
@@ -166,9 +167,9 @@ lemma map_cast_binomial_eq_sum_dirac [MeasurableSingletonClass R] (n : ℕ) (p :
         (Measurable.of_discrete.aemeasurable :
           AEMeasurable (Nat.cast : ℕ → R) (dirac (i : ℕ))), map_dirac]
     _ = ∑ k ∈ Finset.Iic n,
-        ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n - k)) • dirac (k : R) :=
+        ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n ∸ k)) • dirac (k : R) :=
       Finset.sum_coe_sort (Finset.Iic n) fun k ↦
-        ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n - k)) • dirac (k : R)
+        ENNReal.ofReal ((n.choose k) * p ^ k * (1 - p) ^ (n ∸ k)) • dirac (k : R)
 
 section Integral
 
@@ -186,14 +187,14 @@ variable [NormedSpace ℝ E] [CompleteSpace E]
 
 lemma integral_binomial (f : ℕ → E) :
     ∫ x, f x ∂Bin(n, p) =
-      ∑ k ∈ Finset.Iic n, (n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n - k)) • f k := by
+      ∑ k ∈ Finset.Iic n, (n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n ∸ k)) • f k := by
   rw [binomial_eq_sum_dirac, integral_finsetSum_measure]
   · simp
   exact fun _ _ ↦ (integrable_dirac (by simp)).smul_measure (by simp)
 
 lemma integral_map_cast_binomial [MeasurableSingletonClass R] (f : R → E) :
     ∫ x, f x ∂Bin(R, n, p) =
-      ∑ k ∈ Finset.Iic n, (n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n - k)) • f k := by
+      ∑ k ∈ Finset.Iic n, (n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n ∸ k)) • f k := by
   rw [integral_map .of_discrete (integrable_map_cast_binomial f).aestronglyMeasurable,
     integral_binomial]
 
@@ -211,12 +212,12 @@ theorem integral_of_hasLaw_binomial (hX : HasLaw X Bin(ℝ, n, p) P) : ∫ x, X 
   cases n with norm_num | succ n
   calc
     _ = p * ∑ x ∈ Finset.range (n + 1), (n + 1).choose (x + 1) * (x + 1) *
-        p.val ^ x * (1 - p) ^ (n - x) := by grind [Finset.mul_sum]
-    _ = p * ∑ x ∈ Finset.range (n + 1), n.choose x * (n + 1) * p.val ^ x * (1 - p) ^ (n - x) := by
-      congrm p * ∑ x ∈ Finset.range (n + 1), ?_ * p.val ^ x * (1 - p) ^ (n - x)
+        p.val ^ x * (1 - p) ^ (n ∸ x) := by grind [Finset.mul_sum]
+    _ = p * ∑ x ∈ Finset.range (n + 1), n.choose x * (n + 1) * p.val ^ x * (1 - p) ^ (n ∸ x) := by
+      congrm p * ∑ x ∈ Finset.range (n + 1), ?_ * p.val ^ x * (1 - p) ^ (n ∸ x)
       norm_cast
       rw [← Nat.add_one_mul_choose_eq n x, mul_comm]
-    _ = p * (n + 1) * ∑ x ∈ Finset.range (n + 1), n.choose x * p.val ^ x * (1 - p) ^ (n - x) := by
+    _ = p * (n + 1) * ∑ x ∈ Finset.range (n + 1), n.choose x * p.val ^ x * (1 - p) ^ (n ∸ x) := by
       rw [mul_assoc, Finset.mul_sum (a := (n : ℝ) + 1)]
       group
     _ = p * (n + 1) := by grind [add_pow p.val (1 - p) n, one_pow]

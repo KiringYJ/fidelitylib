@@ -5,6 +5,7 @@ Authors: Thomas Browning
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Mirror
 public import Mathlib.Data.Int.Order.Units
 public import Mathlib.RingTheory.Coprime.Basic
@@ -109,14 +110,14 @@ theorem trinomial_monic (hkm : k < m) (hmn : m < n) : (trinomial k m n u v 1).Mo
   exact trinomial_leadingCoeff hkm hmn one_ne_zero
 
 theorem trinomial_mirror (hkm : k < m) (hmn : m < n) (hu : u ≠ 0) (hw : w ≠ 0) :
-    (trinomial k m n u v w).mirror = trinomial k (n - m + k) n w v u := by
+    (trinomial k m n u v w).mirror = trinomial k (n ∸ m + k) n w v u := by
   rw [mirror_of_ne_zero (trinomial_ne_zero hkm hmn hu), trinomial_natTrailingDegree hkm hmn hu,
     reverse, trinomial_natDegree hkm hmn hw,
     trinomial_def, reflect_add, reflect_add, reflect_C_mul_X_pow, reflect_C_mul_X_pow,
     reflect_C_mul_X_pow, revAt_le (hkm.trans hmn).le, revAt_le hmn.le, revAt_le le_rfl, add_mul,
     add_mul, mul_assoc, mul_assoc, mul_assoc, ← pow_add, ← pow_add, ← pow_add,
-    Nat.sub_add_cancel (hkm.trans hmn).le, Nat.sub_self, zero_add, add_comm, add_comm (C u * X ^ n),
-    ← add_assoc, ← trinomial_def]
+    Nat.monus_add_cancel_of_le (hkm.trans hmn).le, Nat.monus_self, zero_add, add_comm,
+    add_comm (C u * X ^ n), ← add_assoc, ← trinomial_def]
 
 theorem trinomial_support (hkm : k < m) (hmn : m < n) (hu : u ≠ 0) (hv : v ≠ 0) (hw : w ≠ 0) :
     (trinomial k m n u v w).support = {k, m, n} :=
@@ -217,9 +218,10 @@ namespace IsUnitTrinomial
 
 theorem irreducible_aux1 {k m n : ℕ} (hkm : k < m) (hmn : m < n) (u v w : Units ℤ)
     (hp : p = trinomial k m n (u : ℤ) v w) :
-    C (v : ℤ) * (C (u : ℤ) * X ^ (m + n) + C (w : ℤ) * X ^ (n - m + k + n)) =
+    C (v : ℤ) * (C (u : ℤ) * X ^ (m + n) + C (w : ℤ) * X ^ (n ∸ m + k + n)) =
       ⟨.ofCoeff <| (p * p.mirror).toFinsupp.coeff.filter (· ∈ Set.Ioo (k + n) (n + n))⟩ := by
-  have key : n - m + k < n := by rwa [← lt_tsub_iff_right, tsub_lt_tsub_iff_left_of_le hmn.le]
+  have key : n ∸ m + k < n := by
+    rwa [← Nat.lt_monus_iff_add_lt, Nat.monus_lt_monus_iff_left_of_le hmn.le]
   rw [hp, trinomial_mirror hkm hmn u.ne_zero w.ne_zero]
   simp_rw [trinomial_def, C_mul_X_pow_eq_monomial, add_mul, mul_add, monomial_mul_monomial,
     toFinsupp_add, toFinsupp_monomial, AddMonoidAlgebra.coeff_add, Finsupp.filter_add,
@@ -229,13 +231,13 @@ theorem irreducible_aux1 {k m n : ℕ} (hkm : k < m) (hmn : m < n) (u v w : Unit
     Finsupp.filter_single_of_neg, Finsupp.filter_single_of_pos, Finsupp.filter_single_of_neg]
   · simp only [add_zero, zero_add, AddMonoidAlgebra.ofCoeff_add, ofFinsupp_add,
       AddMonoidAlgebra.ofCoeff_single, ofFinsupp_single, C_mul_monomial, C_mul_monomial,
-      mul_comm (v : ℤ) w, add_comm (n - m + k) n]
+      mul_comm (v : ℤ) w, add_comm (n ∸ m + k) n]
   · simp
   · refine ⟨?_, by gcongr⟩
-    rwa [add_comm, add_lt_add_iff_left, lt_add_iff_pos_left, tsub_pos_iff_lt]
+    rwa [add_comm, add_lt_add_iff_left, lt_add_iff_pos_left, Nat.monus_pos_iff_lt]
   · exact fun h => h.1.ne (add_comm k n)
   · constructor <;> gcongr
-  · rw [← add_assoc, add_tsub_cancel_of_le hmn.le, add_comm]
+  · rw [← add_assoc, Nat.add_monus_cancel_of_le hmn.le, add_comm]
     exact fun h => h.1.ne rfl
   · grind
   · exact fun h => h.1.ne rfl
@@ -284,8 +286,9 @@ theorem irreducible_aux3 {k m m' n : ℕ} (hkm : k < m) (hmn : m < n) (hkm' : k 
     rw [mul_comm q, ← q.mirror_mirror, q.mirror.mirror_mirror] at h
     rw [← mirror_inj, or_comm, ← mirror_eq_iff]
     exact
-      irreducible_aux2 hkm hmn (lt_add_of_pos_left k (tsub_pos_of_lt hmn'))
-        (lt_tsub_iff_right.mp ((tsub_lt_tsub_iff_left_of_le hmn'.le).mpr hkm')) u v w hp hq h
+      irreducible_aux2 hkm hmn (lt_add_of_pos_left k (Nat.monus_pos_of_lt hmn'))
+        (Nat.lt_monus_iff_add_lt.mp ((Nat.monus_lt_monus_iff_left_of_le hmn'.le).mpr hkm'))
+        u v w hp hq h
 
 theorem irreducible_of_coprime (hp : p.IsUnitTrinomial)
     (h : IsRelPrime p p.mirror) : Irreducible p := by

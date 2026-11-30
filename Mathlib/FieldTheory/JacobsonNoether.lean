@@ -5,6 +5,7 @@ Authors: Filippo A. E. Nuccio, Huanyu Zheng, Sihan Wu, Wanyi He, Weichen Jiao, Y
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Central.Defs
 public import Mathlib.Algebra.CharP.LinearMaps
 public import Mathlib.Algebra.CharP.Subring
@@ -101,7 +102,7 @@ lemma exist_pow_eq_zero_of_le (p : ℕ) [hchar : ExpChar D p]
       pow_mulLeft, mulLeft_apply, pow_mulRight, mulRight_apply, Pi.zero_apply,
       Subring.mem_center_iff.1 hm.2 x]
     exact sub_eq_zero_of_eq rfl
-  rw [(Nat.sub_eq_iff_eq_add hn).1 rfl, Function.iterate_add, inter, Pi.comp_zero,
+  rw [(Nat.monus_eq_iff_eq_add_right hn).1 rfl, Function.iterate_add, inter, Pi.comp_zero,
     iterate_map_zero, Function.const_zero]
 
 variable (D) in
@@ -130,13 +131,13 @@ theorem exists_separable_and_not_isCentral (H : k ≠ (⊤ : Subring D)) :
       ⟨expChar_pow_pos D p m, by rw [hm2 (p ^ m + 1) (Nat.le_add_right _ _), Pi.zero_apply]⟩⟩
     classical
     refine ⟨Nat.find h_exist, ⟨(Nat.find_spec h_exist).1, ?_, (Nat.find_spec h_exist).2⟩⟩
-    set t := (Nat.find h_exist - 1 : ℕ) with ht
+    set t := (Nat.find h_exist ∸ 1 : ℕ) with ht
     by_cases! h_pos : 0 < t
     · convert! (ne_eq _ _) ▸ not_and.mp (Nat.find_min h_exist (m := t) (by lia)) h_pos
       lia
     · suffices h_find : Nat.find h_exist = 1 by
         rwa [h_find]
-      rw [Nat.le_zero, ht, Nat.sub_eq_zero_iff_le] at h_pos
+      rw [Nat.le_zero, ht, Nat.monus_eq_zero_iff_le] at h_pos
       linarith [(Nat.find_spec h_exist).1]
   -- We define `c` to be the value that we proved above to be non-zero.
   set c := (ad k D a)^[n] b with hc_def
@@ -149,15 +150,15 @@ theorem exists_separable_and_not_isCentral (H : k ≠ (⊤ : Subring D)) :
       rw [← this]; simp [LieRing.of_associative_ring_bracket]
     rw [← Function.iterate_succ_apply' (ad k D a) n b, hb.2]
   -- We now make some computation to obtain the final equation.
-  set d := c⁻¹ * a * (ad k D a)^[n - 1] b with hd_def
+  set d := c⁻¹ * a * (ad k D a)^[n ∸ 1] b with hd_def
   have hc' : c⁻¹ * a = a * c⁻¹ := by
     apply_fun (c⁻¹ * · * c⁻¹) at hc
     rw [mul_assoc, mul_assoc, mul_inv_cancel₀, mul_one, ← mul_assoc,
       inv_mul_cancel₀, one_mul] at hc
     exact hc
-  have c_eq : a * (ad k D a)^[n - 1] b - (ad k D a)^[n - 1] b * a = c := by
-    rw [hc_def, ← Nat.sub_add_cancel hn, Function.iterate_succ_apply' (ad k D a) _ b]; rfl
-  have eq1 : c⁻¹ * a * (ad k D a)^[n - 1] b - c⁻¹ * (ad k D a)^[n - 1] b * a = 1 := by
+  have c_eq : a * (ad k D a)^[n ∸ 1] b - (ad k D a)^[n ∸ 1] b * a = c := by
+    rw [hc_def, ← Nat.monus_add_cancel_of_le hn, Function.iterate_succ_apply' (ad k D a) _ b]; rfl
+  have eq1 : c⁻¹ * a * (ad k D a)^[n ∸ 1] b - c⁻¹ * (ad k D a)^[n ∸ 1] b * a = 1 := by
     simp_rw [mul_assoc, (mul_sub_left_distrib c⁻¹ _ _).symm, c_eq, inv_mul_cancel₀]
   -- We show that `a` commutes with `d`.
   have deq : a * d - d * a = a := by

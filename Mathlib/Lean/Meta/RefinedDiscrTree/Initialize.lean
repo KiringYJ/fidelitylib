@@ -226,7 +226,7 @@ where
       go (start+1) stop tree data mstate cstate
     else
       toInitResults data tree
-  termination_by stop - start
+  termination_by stop ∸ start
 
 private def getChildNgen : CoreM NameGenerator := do
   let ngen ← getNGen
@@ -269,7 +269,7 @@ def createImportedDiscrTree (ngen : NameGenerator) (env : Environment)
           pure (tasks.push t)
         else
           pure tasks
-    termination_by env.header.moduleData.size - idx
+    termination_by env.header.moduleData.size ∸ idx
   let tasks ← go ngen #[] 0 0 0
   let r : InitResults α := tasks.foldl (init := {}) (· ++ ·.get)
   r.errors.forM logImportFailure

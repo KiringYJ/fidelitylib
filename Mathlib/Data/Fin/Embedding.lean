@@ -142,18 +142,24 @@ def succAboveEmb (p : Fin (n + 1)) : Fin n ↪ Fin (n + 1) := ⟨p.succAbove, su
 
 /-- `Fin.natAdd_castLEEmb` as an `Embedding` from `Fin n` to `Fin m`, by appending the former
 at the end of the latter.
-`natAdd_castLEEmb hmn i` maps `i : Fin m` to `i + (m - n) : Fin n` by adding `m - n` to `i` -/
+`natAdd_castLEEmb hmn i` maps `i : Fin n` to the element of `Fin m` with value `i + (m ∸ n)`. -/
 @[simps!]
 def natAdd_castLEEmb (hmn : n ≤ m) : Fin n ↪ Fin m :=
-  (addNatEmb (m - n)).trans (finCongr (by lia)).toEmbedding
+  (addNatEmb (m ∸ n)).trans (finCongr (Nat.add_monus_cancel_of_le hmn)).toEmbedding
 
 lemma range_natAdd_castLEEmb {n m : ℕ} (hmn : n ≤ m) :
-    Set.range (natAdd_castLEEmb hmn) = {i | m - n ≤ i.1} := by
-  simp only [natAdd_castLEEmb, Nat.sub_le_iff_le_add]
+    Set.range (natAdd_castLEEmb hmn) = {i | m ∸ n ≤ i.val} := by
   ext y
-  exact ⟨fun ⟨x, hx⟩ ↦ by simp [← hx]; lia,
-    fun xin ↦ ⟨subNat (m - n) (y.cast (Nat.add_sub_of_le hmn).symm)
-    (Nat.sub_le_of_le_add xin), by simp⟩⟩
+  constructor
+  · rintro ⟨x, rfl⟩
+    exact Nat.le_add_left _ _
+  · intro hy
+    have hle : m ∸ n ≤ y.val := hy
+    refine ⟨⟨y.val ∸ (m ∸ n), ?_⟩, Fin.ext ?_⟩
+    · apply (Nat.monus_lt_iff_lt_add hle).mpr
+      rw [Nat.add_monus_cancel_of_le hmn]
+      exact y.isLt
+    · exact Nat.monus_add_cancel_of_le hle
 
 end SuccAbove
 

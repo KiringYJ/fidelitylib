@@ -32,9 +32,9 @@ variable {n : ℕ} {k : Fin n}
 theorem even_succAbove_add_predAbove (i : Fin (n + 1)) (j : Fin n) :
     Even (i.succAbove j + j.predAbove i : ℕ) ↔ Odd (i + j : ℕ) := by
   rcases lt_or_ge j.castSucc i with hji | hij
-  · have : 1 ≤ (i : ℕ) := (Nat.zero_le j).trans_lt hji
-    simp [succAbove_of_castSucc_lt _ _ hji, predAbove_of_castSucc_lt _ _ hji, this, iff_comm,
-      parity_simps]
+  · have hi : 1 ≤ i.val := (Nat.zero_le j).trans_lt hji
+    rw [succAbove_of_castSucc_lt _ _ hji, predAbove_of_castSucc_lt _ _ hji, val_pred_eq_monus_one]
+    simp [Nat.even_monus' hi, iff_comm, parity_simps]
   · simp [succAbove_of_le_castSucc _ _ hij, predAbove_of_le_castSucc _ _ hij,
       ← Nat.not_even_iff_odd, not_iff, not_iff_comm, parity_simps]
 
@@ -69,7 +69,10 @@ lemma even_iff_of_even (hn : Even n) : Even k ↔ Even k.val := by
   refine ⟨?_, even_of_val⟩
   rintro ⟨l, rfl⟩
   rw [val_add_eq_ite]
-  split_ifs with h <;> simp [Nat.even_sub, *]
+  split_ifs with h
+  · rw [Nat.even_monus' h]
+    simp [← Nat.not_even_iff_odd]
+  · exact ⟨l.val, rfl⟩
 
 lemma odd_iff_of_even [NeZero n] (hn : Even n) : Odd k ↔ Odd k.val := by
   rcases hn with ⟨n, rfl⟩

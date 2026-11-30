@@ -5,6 +5,7 @@ Authors: Alastair Irving, Terry Tao, Ruben Van de Velde
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Floor.Semifield
 public import Mathlib.Analysis.SpecialFunctions.Log.InvLog
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
@@ -435,18 +436,18 @@ theorem psi_eq_sum_theta {x : ℝ} (hx : 0 ≤ x) :
   psi_eq_sum_theta' hx (le_refl _)
 
 theorem psi_eq_theta_add_sum_theta' {x : ℝ} (hx : 2 ≤ x) {N : ℕ} (hN : ⌊log x / log 2⌋₊ ≤ N) :
-    ψ x = θ x + ∑ n ∈ range (N - 1), θ (x ^ ((n : ℝ) + 2)⁻¹) := by
+    ψ x = θ x + ∑ n ∈ range (N ∸ 1), θ (x ^ ((n : ℝ) + 2)⁻¹) := by
   have hN_pos : 1 ≤ N := by
     apply le_trans _ hN
     rw [le_floor_iff' one_ne_zero, le_div_iff₀ (by positivity), cast_one, one_mul]
     gcongr
   obtain ⟨N, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : N ≠ 0)
   rw [psi_eq_sum_theta' (by linarith) hN, sum_range_succ', add_comm]
-  simp only [cast_zero, zero_add, inv_one₀, rpow_one, Nat.succ_sub_one, cast_succ, add_assoc]
+  simp only [cast_zero, zero_add, inv_one₀, rpow_one, Nat.succ_monus_one, cast_succ, add_assoc]
   norm_num
 
 theorem psi_eq_theta_add_sum_theta {x : ℝ} (hx : 2 ≤ x) :
-    ψ x = θ x + ∑ n ∈ range (⌊log x / log 2⌋₊ - 1), θ (x ^ ((n : ℝ) + 2)⁻¹) :=
+    ψ x = θ x + ∑ n ∈ range (⌊log x / log 2⌋₊ ∸ 1), θ (x ^ ((n : ℝ) + 2)⁻¹) :=
   psi_eq_theta_add_sum_theta' hx (le_refl _)
 
 theorem theta_le_psi (x : ℝ) : θ x ≤ ψ x := by
@@ -466,7 +467,7 @@ theorem abs_psi_sub_theta_le_sqrt_mul_log {x : ℝ} (hx : 1 ≤ x) :
   rw [psi_eq_theta_add_sum_theta hx, add_sub_cancel_left]
   apply le_trans <| abs_sum_le_sum_abs ..
   simp_rw [abs_of_nonneg <| theta_nonneg _]
-  trans ∑ i ∈ range (⌊log x / log 2⌋₊ - 1), log 4 * x.sqrt
+  trans ∑ i ∈ range (⌊log x / log 2⌋₊ ∸ 1), log 4 * x.sqrt
   · gcongr with i
     apply le_trans (theta_le_log4_mul_x (rpow_nonneg (by linarith) _))
     rw [sqrt_eq_rpow, one_div₀]
@@ -476,13 +477,7 @@ theorem abs_psi_sub_theta_le_sqrt_mul_log {x : ℝ} (hx : 1 ≤ x) :
   calc
   _ ≤ (log x / log 2) * (log 4 * √x) := by
     gcongr
-    rw [cast_sub]
-    · trans ↑⌊log x / log 2⌋₊
-      · linarith
-      · exact floor_le (by bound)
-    apply le_floor
-    norm_cast
-    apply one_le_div _ |>.mpr <;> bound
+    exact le_trans (Nat.cast_le.mpr (Nat.monus_le _ 1)) (floor_le (by bound))
   _ = (log 4 / log 2) * x.sqrt * x.log := by field
   _ = _ := by
     congr

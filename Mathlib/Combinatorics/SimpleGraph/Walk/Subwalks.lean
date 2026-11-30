@@ -5,6 +5,7 @@ Authors: Rida Hamadani
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Combinatorics.SimpleGraph.Walk.Maps
 public import Mathlib.Combinatorics.SimpleGraph.Walk.Operations
 public import Mathlib.Combinatorics.SimpleGraph.Maps
@@ -125,23 +126,70 @@ theorem isSubwalk_iff_support_isInfix {v w v' w' : V} {p₁ : G.Walk v w} {p₂ 
     apply ext_support
     simp only [← h, support_append, support_copy, support_take,
       List.take_append, drop_support_eq_support_drop_min, List.tail_drop]
-    rw [Nat.min_eq_left (by grind), List.drop_append, List.drop_append,
-      List.drop_eq_nil_of_le (by lia), List.drop_eq_nil_of_le (by grind), ← p₁.cons_tail_support]
+    have hdrop : (s ++ p₁.support ++ t).drop (s.length + p₁.length + 1) = t := by
+      rw [Nat.add_assoc, ← p₁.length_support, ← List.length_append, List.drop_append_length]
+    rw [Nat.min_eq_left (by grind), hdrop, ← p₁.cons_tail_support]
     simp +arith [-cons_tail_support]
 
 theorem isSubwalk_iff_darts_isInfix {p₁ : G.Walk u v} {p₂ : G.Walk u' v'} (hnil : ¬p₁.Nil) :
     p₁.IsSubwalk p₂ ↔ p₁.darts <:+: p₂.darts := by
   rw [isSubwalk_iff_support_isInfix, List.infix_iff_getElem?, List.infix_iff_getElem?]
-  refine ⟨fun ⟨k, hk, h⟩ ↦ ⟨k, by grind, fun i hi ↦ ?_⟩,
-    fun ⟨k, hk, h⟩ ↦ ⟨k, by grind, fun i hi ↦ ?_⟩⟩
-  · rw [getElem?_pos _ _ <| by grind, Option.some_inj]
-    ext <;> grind [fst_darts_getElem, snd_darts_getElem]
-  · rw [getElem?_pos _ _ <| by grind, Option.some_inj]
-    by_cases hi' : i = p₁.length
-    · have := h <| i - 1
-      grind [not_nil_iff_lt_length, snd_darts_getElem]
-    have := h i
-    grind [fst_darts_getElem]
+  constructor
+  · rintro ⟨k, hk, h⟩
+    simp only [length_support] at hk
+    have hk' : p₁.length + k ≤ p₂.length := by
+      simpa only [Nat.add_right_comm p₁.length 1 k, Nat.add_le_add_iff_right] using hk
+    refine ⟨k, by simpa only [length_darts] using hk', ?_⟩
+    intro i hi
+    have hi' : i < p₁.length := p₁.length_darts ▸ hi
+    have hik : i + k < p₂.length := (Nat.add_lt_add_right hi' k).trans_le hk'
+    have hi₂ : i + k < p₂.darts.length := p₂.length_darts.symm ▸ hik
+    rw [getElem?_pos p₂.darts (i + k) hi₂, Option.some_inj]
+    have hf := h i (p₁.length_support.symm ▸ Nat.lt_succ_of_lt hi')
+    have hs := h (i + 1) (p₁.length_support.symm ▸ Nat.succ_lt_succ hi')
+    rw [Nat.add_right_comm i 1 k] at hs
+    rw [getElem?_pos p₂.support _ (p₂.length_support.symm ▸ Nat.lt_succ_of_lt hik),
+      Option.some_inj] at hf
+    rw [getElem?_pos p₂.support _ (p₂.length_support.symm ▸ Nat.succ_lt_succ hik),
+      Option.some_inj] at hs
+    rw [darts_getElem_eq_getVert _ hi₂, darts_getElem_eq_getVert _ hi]
+    ext
+    · change p₂.getVert (i + k) = p₁.getVert i
+      rw [p₂.getVert_eq_support_getElem hik.le, p₁.getVert_eq_support_getElem hi'.le]
+      exact hf
+    · change p₂.getVert (i + k + 1) = p₁.getVert (i + 1)
+      rw [p₂.getVert_eq_support_getElem hik, p₁.getVert_eq_support_getElem hi']
+      exact hs
+  · rintro ⟨k, hk, h⟩
+    have hk' : p₁.length + k ≤ p₂.length := by simpa only [length_darts] using hk
+    have hdarts (j : Nat) (hj : j < p₁.length) :
+        p₂.darts[j + k]'(p₂.length_darts.symm ▸ (Nat.add_lt_add_right hj k).trans_le hk') =
+          p₁.darts[j]'(p₁.length_darts.symm ▸ hj) := by
+      have hjk : j + k < p₂.length := (Nat.add_lt_add_right hj k).trans_le hk'
+      have heq := h j (p₁.length_darts.symm ▸ hj)
+      rw [getElem?_pos p₂.darts _ (p₂.length_darts.symm ▸ hjk), Option.some_inj] at heq
+      exact heq
+    refine ⟨k, ?_, ?_⟩
+    · simpa only [length_support, Nat.add_right_comm p₁.length 1 k] using Nat.add_le_add_right hk' 1
+    intro i hi
+    have hi' : i ≤ p₁.length :=
+      Nat.le_of_lt_succ (show i < p₁.length + 1 from p₁.length_support ▸ hi)
+    have hik : i + k ≤ p₂.length := (Nat.add_le_add_right hi' k).trans hk'
+    rw [getElem?_pos p₂.support _ (p₂.length_support.symm ▸ Nat.lt_succ_of_le hik),
+      Option.some_inj]
+    rcases hi'.lt_or_eq with hi' | rfl
+    · have e := congrArg (·.fst) (hdarts i hi')
+      simp only [darts_getElem_eq_getVert] at e
+      change p₂.getVert (i + k) = p₁.getVert i at e
+      rwa [p₂.getVert_eq_support_getElem hik, p₁.getVert_eq_support_getElem hi'.le] at e
+    · obtain ⟨j, hj⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (not_nil_iff_lt_length.mp hnil))
+      change p₁.length = j + 1 at hj
+      have hj' : j < p₁.length := hj.symm ▸ Nat.lt_succ_self j
+      have e := congrArg (·.snd) (hdarts j hj')
+      simp only [darts_getElem_eq_getVert] at e
+      change p₂.getVert (j + k + 1) = p₁.getVert (j + 1) at e
+      rw [Nat.add_right_comm j k 1, ← hj] at e
+      rwa [p₂.getVert_eq_support_getElem hik, p₁.getVert_eq_support_getElem le_rfl] at e
 
 @[simp]
 theorem isSubwalk_nil_iff_mem_support (p : G.Walk u v) :

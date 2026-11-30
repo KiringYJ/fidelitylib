@@ -5,6 +5,7 @@ Authors: Michael Stoll
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Complex.Convex
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 public import Mathlib.Analysis.Calculus.Deriv.Shift
@@ -78,22 +79,22 @@ lemma log_inv_eq_integral {z : ℂ} (hz : 1 - z ∈ slitPlane) :
 /-- The `n`th Taylor polynomial of `log` at `1`, as a function `ℂ → ℂ` -/
 noncomputable
 def logTaylor (n : ℕ) : ℂ → ℂ :=
-  fun z ↦ ∑ j ∈ Finset.range (n - 1), (-1) ^ (j + 2) * z ^ (j + 1) / ((j : ℂ) + 1)
+  fun z ↦ ∑ j ∈ Finset.range (n ∸ 1), (-1) ^ (j + 2) * z ^ (j + 1) / ((j : ℂ) + 1)
 
 lemma logTaylor_zero : logTaylor 0 = fun _ ↦ 0 := by
   funext
-  simp only [logTaylor, Nat.zero_sub, Finset.range_zero, Finset.sum_empty]
+  simp only [logTaylor, Nat.zero_monus, Finset.range_zero, Finset.sum_empty]
 
 lemma logTaylor_one : logTaylor 1 = fun _ ↦ 0 := by
   funext
-  simp only [logTaylor, Nat.sub_self, Finset.range_zero, Finset.sum_empty]
+  simp only [logTaylor, Nat.monus_self, Finset.range_zero, Finset.sum_empty]
 
 lemma logTaylor_succ {n : ℕ} (hn : n ≠ 0) :
     logTaylor (n + 1) = logTaylor n + (fun z : ℂ ↦ (-1) ^ (n + 1) * z ^ n / (n : ℂ)) := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn
   funext z
-  simpa only [logTaylor, Nat.succ_eq_add_one, Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one,
-    Pi.add_apply] using
+  simpa only [logTaylor, Nat.succ_eq_add_one, Nat.add_monus_cancel_right, Nat.cast_add,
+    Nat.cast_one, Pi.add_apply] using
     Finset.sum_range_succ (fun j ↦ (-1 : ℂ) ^ (j + 2) * z ^ (j + 1) / ((j : ℂ) + 1)) k
 
 lemma logTaylor_at_zero (n : ℕ) : logTaylor n 0 = 0 := by
@@ -107,7 +108,7 @@ lemma hasDerivAt_logTaylor (n : ℕ) (z : ℂ) :
     have hn : IsUnit ((n : ℂ) + 1) := (Nat.cast_add_one_ne_zero n).isUnit
     have hp : HasDerivAt (fun x : ℂ ↦ x ^ (n + 1) / ((n : ℂ) + 1)) (z ^ n) z := by
       convert (hasDerivAt_pow (n + 1) z).div_const ((n : ℂ) + 1) (hd := hn) using 1
-      simp only [Nat.cast_add, Nat.cast_one, Nat.add_sub_cancel]
+      simp only [Nat.cast_add, Nat.cast_one, Nat.add_monus_cancel_right]
       rw [mul_comm, mul_div_cancel_right₀]
     have hsign : (-1 : ℂ) ^ (n + 1 + 1) = (-1) ^ n := by
       rw [show n + 1 + 1 = n + 2 by omega, pow_add]
@@ -307,7 +308,7 @@ lemma hasSum_taylorSeries_log {z : ℂ} (hz : ‖z‖ < 1) :
         exact mul_le_of_le_one_right (pow_nonneg (norm_nonneg z) n) hz.le
   · have hsum (n : ℕ) :
         (∑ j ∈ Finset.range n, (-1 : ℂ) ^ (j + 2) * z ^ (j + 1) / ((j : ℂ) + 1)) =
-          logTaylor (n + 1) z := by simp only [logTaylor, Nat.add_sub_cancel]
+          logTaylor (n + 1) z := by simp only [logTaylor, Nat.add_monus_cancel_right]
     simp_rw [hsum]
     rw [← tendsto_sub_nhds_zero_iff, tendsto_zero_iff_norm_tendsto_zero]
     refine squeeze_zero (g := fun n : ℕ ↦ ‖z‖ ^ (n + 1) * (1 - ‖z‖)⁻¹)

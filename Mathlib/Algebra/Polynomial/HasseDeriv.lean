@@ -5,6 +5,7 @@ Authors: Johan Commelin
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.Algebra.Polynomial.Derivative
 public import Mathlib.Data.Nat.Choose.Cast
@@ -57,10 +58,10 @@ variable {R : Type*} [Semiring R] (k : ℕ) (f : R[X])
 /-- The `k`th Hasse derivative of a polynomial `∑ a_i X^i` is `∑ (i.choose k) a_i X^(i-k)`.
 It satisfies `k! * (hasse_deriv k f) = derivative^[k] f`. -/
 def hasseDeriv (k : ℕ) : R[X] →ₗ[R] R[X] :=
-  lsum fun i => monomial (i - k) ∘ₗ DistribSMul.toLinearMap R R (i.choose k)
+  lsum fun i => monomial (i ∸ k) ∘ₗ DistribSMul.toLinearMap R R (i.choose k)
 
 theorem hasseDeriv_apply :
-    hasseDeriv k f = f.sum fun i r => monomial (i - k) (↑(i.choose k) * r) := by
+    hasseDeriv k f = f.sum fun i r => monomial (i ∸ k) (↑(i.choose k) * r) := by
   dsimp [hasseDeriv]
   simp
 
@@ -80,7 +81,8 @@ theorem hasseDeriv_coeff (n : ℕ) :
     simp only [notMem_support_iff.mp h, monomial_zero_right, mul_zero, coeff_zero]
 
 theorem hasseDeriv_zero' : hasseDeriv 0 f = f := by
-  simp only [hasseDeriv_apply, Nat.sub_zero, choose_zero_right, cast_one, one_mul, sum_monomial_eq]
+  simp only [hasseDeriv_apply, Nat.monus_zero, choose_zero_right, cast_one, one_mul,
+    sum_monomial_eq]
 
 @[simp]
 theorem hasseDeriv_zero : @hasseDeriv R _ 0 = LinearMap.id :=
@@ -102,14 +104,14 @@ theorem hasseDeriv_one : @hasseDeriv R _ 1 = derivative :=
 
 @[simp]
 theorem hasseDeriv_monomial (n : ℕ) (r : R) :
-    hasseDeriv k (monomial n r) = monomial (n - k) (↑(n.choose k) * r) := by
+    hasseDeriv k (monomial n r) = monomial (n ∸ k) (↑(n.choose k) * r) := by
   ext i
   simp only [hasseDeriv_coeff, coeff_monomial]
   by_cases hnik : n = i + k
   · grind
   · rw [ite_eq_right hnik, mul_zero]
     by_cases! hkn : k ≤ n
-    · rw [← tsub_eq_iff_eq_add_of_le hkn] at hnik
+    · rw [← Nat.monus_eq_iff_eq_add_right hkn] at hnik
       rw [ite_eq_right hnik]
     · rw [Nat.choose_eq_zero_of_lt hkn, Nat.cast_zero, zero_mul, ite_self]
 
@@ -149,14 +151,14 @@ theorem factorial_smul_hasseDeriv : ⇑(k ! • @hasseDeriv R _ k) = (@derivativ
   have : n + k + 1 = n + (k + 1) := by apply add_assoc
   rw [← choose_symm_of_eq_add this, choose_succ_right_eq, mul_comm]
   congr
-  rw [add_assoc, add_tsub_cancel_left]
+  rw [add_assoc, Nat.add_monus_cancel_left]
 
 theorem hasseDeriv_comp (k l : ℕ) :
     (@hasseDeriv R _ k).comp (hasseDeriv l) = (k + l).choose k • hasseDeriv (k + l) := by
   ext i : 2
   simp only [LinearMap.smul_apply, comp_apply, LinearMap.coe_comp, smul_monomial, hasseDeriv_apply,
     mul_one, monomial_eq_zero_iff, sum_monomial_index, mul_zero, ←
-    tsub_add_eq_tsub_tsub, add_comm l k]
+    Nat.monus_add_eq, add_comm l k]
   rw_mod_cast [nsmul_eq_mul]
   rw [← Nat.cast_mul]
   congr 2
@@ -164,41 +166,41 @@ theorem hasseDeriv_comp (k l : ℕ) :
   · rw [choose_eq_zero_of_lt hikl, mul_zero]
     by_cases! hil : i < l
     · rw [choose_eq_zero_of_lt hil, mul_zero]
-    · rw [← tsub_lt_iff_right hil] at hikl
+    · rw [← Nat.monus_lt_iff_lt_add hil] at hikl
       rw [choose_eq_zero_of_lt hikl, zero_mul]
   apply @cast_injective ℚ
   have h1 : l ≤ i := le_of_add_le_right hikl
-  have h2 : k ≤ i - l := le_tsub_of_add_le_right hikl
+  have h2 : k ≤ i ∸ l := Nat.le_monus_of_add_le hikl
   have h3 : k ≤ k + l := le_self_add
   push_cast
   rw [cast_choose ℚ h1, cast_choose ℚ h2, cast_choose ℚ h3, cast_choose ℚ hikl]
-  simp only [show i - (k + l) = i - l - k by rw [add_comm]; apply tsub_add_eq_tsub_tsub]
-  simp only [add_tsub_cancel_left]
+  simp only [show i ∸ (k + l) = i ∸ l ∸ k by rw [add_comm]; apply Nat.monus_add_eq]
+  simp only [Nat.add_monus_cancel_left]
   field
 
 theorem natDegree_hasseDeriv_le (p : R[X]) (n : ℕ) :
-    natDegree (hasseDeriv n p) ≤ natDegree p - n := by
+    natDegree (hasseDeriv n p) ≤ natDegree p ∸ n := by
   classical
     rw [hasseDeriv_apply, sum_def]
     refine (natDegree_sum_le _ _).trans ?_
     simp_rw [Function.comp, natDegree_monomial]
     rw [Finset.fold_ite, Finset.fold_const]
     · simp only [ite_self, max_eq_right, zero_le, Finset.fold_max_le, true_and, and_imp,
-        tsub_le_iff_right, mem_support_iff, Ne, Finset.mem_filter]
+        Nat.monus_le_iff_le_add, mem_support_iff, Ne, Finset.mem_filter]
       intro x hx hx'
       have hxp : x ≤ p.natDegree := le_natDegree_of_ne_zero hx
       grind
     · simp
 
 theorem hasseDeriv_natDegree_eq_C : f.hasseDeriv f.natDegree = C f.leadingCoeff := by
-  have : _ ≤ 0 := Nat.sub_self f.natDegree ▸ natDegree_hasseDeriv_le ..
+  have : _ ≤ 0 := Nat.monus_self f.natDegree ▸ natDegree_hasseDeriv_le ..
   rw [eq_C_of_natDegree_le_zero this, hasseDeriv_coeff, zero_add, Nat.choose_self,
     Nat.cast_one, one_mul, leadingCoeff]
 
 theorem natDegree_hasseDeriv [IsAddTorsionFree R] (p : R[X]) (n : ℕ) :
-    natDegree (hasseDeriv n p) = natDegree p - n := by
+    natDegree (hasseDeriv n p) = natDegree p ∸ n := by
   classical
-  refine map_natDegree_eq_sub (fun h => hasseDeriv_eq_zero_of_lt_natDegree _ _) ?_
+  refine map_natDegree_eq_monus (fun h => hasseDeriv_eq_zero_of_lt_natDegree _ _) ?_
   simp only [Ne, hasseDeriv_monomial, natDegree_monomial, ite_eq_right_iff]
   simp +contextual [← nsmul_eq_mul, Nat.choose_eq_zero_iff, le_of_lt]
 
@@ -225,8 +227,8 @@ theorem hasseDeriv_mul (f g : R[X]) :
   have aux :
     ∀ x : ℕ × ℕ,
       x ∈ antidiagonal k →
-        monomial (m - x.1 + (n - x.2)) (↑(m.choose x.1) * r * (↑(n.choose x.2) * s)) =
-          monomial (m + n - k) (↑(m.choose x.1) * ↑(n.choose x.2) * (r * s)) := by
+        monomial (m ∸ x.1 + (n ∸ x.2)) (↑(m.choose x.1) * r * (↑(n.choose x.2) * s)) =
+          monomial (m + n ∸ k) (↑(m.choose x.1) * ↑(n.choose x.2) * (r * s)) := by
     intro x hx
     rw [mem_antidiagonal] at hx
     subst hx
@@ -236,7 +238,7 @@ theorem hasseDeriv_mul (f g : R[X]) :
     by_cases! hn : n < x.2
     · simp only [Nat.choose_eq_zero_of_lt hn, Nat.cast_zero, zero_mul,
                  mul_zero, monomial_zero_right]
-    rw [tsub_add_eq_add_tsub hm, ← add_tsub_assoc_of_le hn, ← tsub_add_eq_tsub_tsub,
+    rw [Nat.monus_add_eq_add_monus hm, ← Nat.add_monus_assoc hn, ← Nat.monus_add_eq,
       add_comm x.2 x.1, mul_assoc, ← mul_assoc r, ← (Nat.cast_commute _ r).eq, mul_assoc, mul_assoc]
   rw [Finset.sum_congr rfl aux]
   rw [← map_sum, ← Finset.sum_mul]

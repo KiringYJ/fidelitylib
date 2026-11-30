@@ -6,6 +6,7 @@ Authors: Kyle Miller
 module
 
 public import Mathlib.Algebra.Order.Group.Multiset
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Setoid.Basic
 public import Mathlib.Data.Vector.Basic
 public import Mathlib.Tactic.ApplyFun
@@ -200,13 +201,13 @@ theorem sound {a b : List.Vector α n} (h : a.val ~ b.val) : (↑a : Sym α n) =
 /-- `erase s a h` is the sym that subtracts 1 from the
   multiplicity of `a` if `a` is present in the sym. -/
 def erase [DecidableEq α] (s : Sym α (n + 1)) (a : α) (h : a ∈ s) : Sym α n :=
-  ⟨s.val.erase a, (Multiset.card_erase_of_mem h).trans <| s.property.symm ▸ n.pred_succ⟩
+  ⟨s.val.erase a, Nat.add_right_cancel ((Multiset.card_erase_add_one h).trans s.property)⟩
 
 @[simp]
 theorem erase_mk [DecidableEq α] (m : Multiset α)
     (hc : Multiset.card m = n + 1) (a : α) (h : a ∈ m) :
     (mk m hc).erase a h = mk (m.erase a)
-        (by rw [Multiset.card_erase_of_mem h, hc, Nat.add_one, Nat.pred_succ]) :=
+        (Nat.add_right_cancel ((Multiset.card_erase_add_one h).trans hc)) :=
   rfl
 
 @[simp]
@@ -488,28 +489,28 @@ def oneEquiv : α ≃ Sym α 1 where
       exact List.eq_of_mem_singleton (List.Perm.mem_iff perm |>.mp <| List.head_mem _)
   right_inv := by rintro ⟨⟨l⟩, h⟩; obtain ⟨a, rfl⟩ := List.length_eq_one_iff.mp h; rfl
 
-/-- Fill a term `m : Sym α (n - i)` with `i` copies of `a` to obtain a term of `Sym α n`.
+/-- Fill a term `m : Sym α (n ∸ i.val)` with `i` copies of `a` to obtain a term of `Sym α n`.
 This is a convenience wrapper for `m.append (replicate i a)` that adjusts the term using
 `Sym.cast`. -/
-def fill (a : α) (i : Fin (n + 1)) (m : Sym α (n - i)) : Sym α n :=
-  Sym.cast (Nat.sub_add_cancel i.is_le) (m.append (replicate i a))
+def fill (a : α) (i : Fin (n + 1)) (m : Sym α (n ∸ i.val)) : Sym α n :=
+  Sym.cast (Nat.monus_add_cancel_of_le i.is_le) (m.append (replicate i a))
 
-theorem coe_fill {a : α} {i : Fin (n + 1)} {m : Sym α (n - i)} :
+theorem coe_fill {a : α} {i : Fin (n + 1)} {m : Sym α (n ∸ i.val)} :
     (fill a i m : Multiset α) = m + replicate i a :=
   rfl
 
-theorem mem_fill_iff {a b : α} {i : Fin (n + 1)} {s : Sym α (n - i)} :
+theorem mem_fill_iff {a b : α} {i : Fin (n + 1)} {s : Sym α (n ∸ i.val)} :
     a ∈ Sym.fill b i s ↔ (i : ℕ) ≠ 0 ∧ a = b ∨ a ∈ s := by
   rw [fill, mem_cast, mem_append_iff, or_comm, mem_replicate]
 
 open Multiset
 
 /-- Remove every `a` from a given `Sym α n`.
-Yields the number of copies `i` and a term of `Sym α (n - i)`. -/
-def filterNe [DecidableEq α] (a : α) (m : Sym α n) : Σ i : Fin (n + 1), Sym α (n - i) :=
+Yields the number of copies `i` and a term of `Sym α (n ∸ i.val)`. -/
+def filterNe [DecidableEq α] (a : α) (m : Sym α n) : Σ i : Fin (n + 1), Sym α (n ∸ i.val) :=
   ⟨⟨m.1.count a, (count_le_card _ _).trans_lt <| by rw [m.2, Nat.lt_succ_iff]⟩,
     m.1.filter (a ≠ ·),
-    Nat.eq_sub_of_add_eq <|
+    Nat.eq_monus_of_add_eq <|
       Eq.trans
         (by
           rw [← countP_eq_card_filter, add_comm]
@@ -517,12 +518,12 @@ def filterNe [DecidableEq α] (a : α) (m : Sym α n) : Σ i : Fin (n + 1), Sym 
           rw [← card_eq_countP_add_countP _ _])
         m.2⟩
 
-theorem sigma_sub_ext {m₁ m₂ : Σ i : Fin (n + 1), Sym α (n - i)} (h : (m₁.2 : Multiset α) = m₂.2) :
-    m₁ = m₂ :=
+theorem sigma_sub_ext {m₁ m₂ : Σ i : Fin (n + 1), Sym α (n ∸ i.val)}
+    (h : (m₁.2 : Multiset α) = m₂.2) : m₁ = m₂ :=
   Sigma.subtype_ext
     (Fin.ext <| by
-      rw [← Nat.sub_sub_self (Nat.le_of_lt_succ m₁.1.is_lt), ← m₁.2.2, val_eq_coe, h,
-        ← val_eq_coe, m₂.2.2, Nat.sub_sub_self (Nat.le_of_lt_succ m₂.1.is_lt)])
+      rw [← Nat.monus_monus_cancel_of_le m₁.1.is_le, ← m₁.2.2, val_eq_coe, h,
+        ← val_eq_coe, m₂.2.2, Nat.monus_monus_cancel_of_le m₂.1.is_le])
     h
 
 theorem fill_filterNe [DecidableEq α] (a : α) (m : Sym α n) :
@@ -537,7 +538,7 @@ theorem fill_filterNe [DecidableEq α] (a : α) (m : Sym α n) :
       · rw [ite_eq_left h, ite_eq_right h, add_zero])
 
 theorem filter_ne_fill
-    [DecidableEq α] (a : α) (m : Σ i : Fin (n + 1), Sym α (n - i)) (h : a ∉ m.2) :
+    [DecidableEq α] (a : α) (m : Σ i : Fin (n + 1), Sym α (n ∸ i.val)) (h : a ∉ m.2) :
     (m.2.fill a m.1).filterNe a = m :=
   sigma_sub_ext
     (by
@@ -548,12 +549,12 @@ theorem filter_ne_fill
         exact hb.2 hb.1.2.symm
       · exact fun a ha ha' => h <| ha'.symm ▸ ha)
 
-theorem count_coe_fill_self_of_notMem [DecidableEq α] {a : α} {i : Fin (n + 1)} {s : Sym α (n - i)}
-    (hx : a ∉ s) :
+theorem count_coe_fill_self_of_notMem [DecidableEq α] {a : α} {i : Fin (n + 1)}
+    {s : Sym α (n ∸ i.val)} (hx : a ∉ s) :
     count a (fill a i s : Multiset α) = i := by
   simp [coe_fill, coe_replicate, hx]
 
-theorem count_coe_fill_of_ne [DecidableEq α] {a x : α} {i : Fin (n + 1)} {s : Sym α (n - i)}
+theorem count_coe_fill_of_ne [DecidableEq α] {a x : α} {i : Fin (n + 1)} {s : Sym α (n ∸ i.val)}
     (hx : x ≠ a) :
     count x (fill a i s : Multiset α) = count x s := by
   suffices x ∉ Multiset.replicate i a by simp [coe_fill, coe_replicate, this]

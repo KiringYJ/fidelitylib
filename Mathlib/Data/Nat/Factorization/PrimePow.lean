@@ -5,6 +5,7 @@ Authors: Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.IsPrimePow
 public import Mathlib.Data.Nat.Factorization.Basic
 public import Mathlib.Data.Nat.Prime.Pow
@@ -155,15 +156,15 @@ def Nat.Primes.prodNatEquiv : Nat.Primes × ℕ ≃ {n : ℕ // IsPrimePow n} wh
     ⟨pk.1 ^ (pk.2 + 1), ⟨pk.1, pk.2 + 1, prime_iff.mp pk.1.prop, pk.2.add_one_pos, rfl⟩⟩
   invFun n :=
     (⟨n.val.minFac n.prop.ne_one, minFac_prime n.prop.ne_one⟩,
-      n.val.factorization (n.val.minFac n.prop.ne_one) - 1)
+      n.val.factorization (n.val.minFac n.prop.ne_one) ∸ 1)
   left_inv := fun (p, k) ↦ by
     simp only [p.prop.pow_minFac k.add_one_ne_zero, Subtype.coe_eta, factorization_pow, p.prop,
       Prime.factorization, Finsupp.smul_single, smul_eq_mul, mul_one, Finsupp.single_add,
-      Finsupp.coe_add, Pi.add_apply, Finsupp.single_eq_same, add_tsub_cancel_right]
+      Finsupp.coe_add, Pi.add_apply, Finsupp.single_eq_same, Nat.add_monus_cancel_right]
   right_inv n := by
     ext1
     dsimp only
-    rw [sub_one_add_one (Nat.factorization_minFac_ne_zero n.prop.one_lt),
+    rw [Nat.monus_one_add_one (Nat.factorization_minFac_ne_zero n.prop.one_lt),
       n.prop.minFac_pow_factorization_eq]
 
 @[simp]
@@ -179,7 +180,7 @@ lemma Nat.Primes.coe_prodNatEquiv_apply (p : Nat.Primes) (k : ℕ) :
 @[simp]
 lemma Nat.Primes.prodNatEquiv_symm_apply {n : ℕ} (hn : IsPrimePow n) :
     prodNatEquiv.symm ⟨n, hn⟩ =
-      (⟨n.minFac hn.ne_one, minFac_prime hn.ne_one⟩, n.factorization (n.minFac hn.ne_one) - 1) :=
+      (⟨n.minFac hn.ne_one, minFac_prime hn.ne_one⟩, n.factorization (n.minFac hn.ne_one) ∸ 1) :=
   rfl
 
 namespace Nat

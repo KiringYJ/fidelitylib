@@ -5,6 +5,7 @@ Authors: Damiano Testa
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Int.Even
 public import Mathlib.Data.Nat.Cast.Basic
 public import Mathlib.Data.Nat.Cast.Commute
@@ -295,11 +296,14 @@ lemma even_add' : Even (m + n) ↔ (Odd m ↔ Odd n) := by grind
 
 lemma not_even_two_mul_add_one (n : ℕ) : ¬ Even (2 * n + 1) := by grind
 
-lemma even_sub' (h : n ≤ m) : Even (m - n) ↔ (Odd m ↔ Odd n) := by grind
+lemma even_monus' (h : n ≤ m) : Even (m ∸ n) ↔ (Odd m ↔ Odd n) := by
+  have := Nat.monus_add_cancel_of_le h
+  grind
 
-lemma Odd.sub_odd (hm : Odd m) (hn : Odd n) : Even (m - n) := by grind
+lemma Odd.monus_odd (hm : Odd m) (hn : Odd n) : Even (m ∸ n) := by
+  rcases Nat.monus_cases m n with ⟨_, hz⟩ | ⟨_, he⟩ <;> grind
 
-alias _root_.Odd.tsub_odd := Nat.Odd.sub_odd
+alias _root_.Odd.monus_odd := Nat.Odd.monus_odd
 
 lemma odd_mul : Odd (m * n) ↔ Odd m ∧ Odd n := by grind
 
@@ -336,13 +340,19 @@ lemma odd_add' : Odd (m + n) ↔ (Odd n ↔ Even m) := by grind
 
 lemma ne_of_odd_add (h : Odd (m + n)) : m ≠ n := by grind
 
-@[parity_simps] lemma odd_sub (h : n ≤ m) : Odd (m - n) ↔ (Odd m ↔ Even n) := by grind
+@[parity_simps] lemma odd_monus (h : n ≤ m) : Odd (m ∸ n) ↔ (Odd m ↔ Even n) := by
+  have := Nat.monus_add_cancel_of_le h
+  grind
 
-lemma Odd.sub_even (h : n ≤ m) (hm : Odd m) (hn : Even n) : Odd (m - n) := by grind
+lemma Odd.monus_even (h : n ≤ m) (hm : Odd m) (hn : Even n) : Odd (m ∸ n) :=
+  (odd_monus h).mpr (iff_of_true hm hn)
 
-lemma odd_sub' (h : n ≤ m) : Odd (m - n) ↔ (Odd n ↔ Even m) := by grind
+lemma odd_monus' (h : n ≤ m) : Odd (m ∸ n) ↔ (Odd n ↔ Even m) := by
+  have := Nat.monus_add_cancel_of_le h
+  grind
 
-lemma Even.sub_odd (h : n ≤ m) (hm : Even m) (hn : Odd n) : Odd (m - n) := by grind
+lemma Even.monus_odd (h : n ≤ m) (hm : Even m) (hn : Odd n) : Odd (m ∸ n) :=
+  (odd_monus' h).mpr (iff_of_true hn hm)
 
 lemma two_mul_div_two_add_one_of_odd (h : Odd n) : 2 * Nat.euclideanDiv n 2 + 1 = n := by
   simpa only [odd_iff.mp h] using Nat.euclideanDiv_mul_add_mod n 2 (by decide)
@@ -358,14 +368,14 @@ lemma one_add_div_two_mul_two_of_odd (h : Odd n) : 1 + Nat.euclideanDiv n 2 * 2 
 lemma two_dvd_mul_add_one (k : ℕ) : 2 ∣ k * (k + 1) :=
   even_iff_two_dvd.mp (even_mul_succ_self k)
 
-lemma two_dvd_mul_sub_one (k : ℕ) : 2 ∣ k * (k - 1) := by
+lemma two_dvd_mul_monus_one (k : ℕ) : 2 ∣ k * (k ∸ 1) := by
   rcases k with rfl | k; · simp
   simpa [mul_comm (k + 1)] using k.two_dvd_mul_add_one
 
-lemma eight_dvd_sq_sub_one_of_odd {k : ℕ} (hk : Odd k) : 8 ∣ k ^ 2 - 1 := by
+lemma eight_dvd_sq_monus_one_of_odd {k : ℕ} (hk : Odd k) : 8 ∣ k ^ 2 ∸ 1 := by
   obtain ⟨m, rfl⟩ := hk
   obtain ⟨c, hc⟩ := two_dvd_mul_add_one m
-  exact ⟨c, by grind⟩
+  exact ⟨c, Nat.monus_eq_of_eq_add (by grind)⟩
 
 -- Here are examples of how `parity_simps` can be used with `Nat`.
 example (m n : ℕ) (h : Even m) : ¬Even (n + 3) ↔ Even (m ^ 2 + m + n) := by

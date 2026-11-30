@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Logic.Function.Iterate
 public import Mathlib.Tactic.ApplyFun
 public import Mathlib.Data.List.GetD
@@ -55,9 +56,9 @@ theorem BlankExtends.trans {Γ} [Inhabited Γ] {l₁ l₂ l₃ : List Γ} :
 
 theorem BlankExtends.below_of_le {Γ} [Inhabited Γ] {l l₁ l₂ : List Γ} :
     BlankExtends l l₁ → BlankExtends l l₂ → l₁.length ≤ l₂.length → BlankExtends l₁ l₂ := by
-  rintro ⟨i, rfl⟩ ⟨j, rfl⟩ h; use j - i
+  rintro ⟨i, rfl⟩ ⟨j, rfl⟩ h; use j ∸ i
   simp only [List.length_append, Nat.add_le_add_iff_left, List.length_replicate] at h
-  simp only [← List.replicate_add, Nat.add_sub_cancel' h, List.append_assoc]
+  simp only [← List.replicate_add, Nat.add_monus_cancel_of_le h, List.append_assoc]
 
 /-- Any two extensions by blank `l₁,l₂` of `l` have a common join (which can be taken to be the
 longer of `l₁` and `l₂`). -/
@@ -68,9 +69,9 @@ def BlankExtends.above {Γ} [Inhabited Γ] {l l₁ l₂ : List Γ} (h₁ : Blank
 
 theorem BlankExtends.above_of_le {Γ} [Inhabited Γ] {l l₁ l₂ : List Γ} :
     BlankExtends l₁ l → BlankExtends l₂ l → l₁.length ≤ l₂.length → BlankExtends l₁ l₂ := by
-  rintro ⟨i, rfl⟩ ⟨j, e⟩ h; use i - j
+  rintro ⟨i, rfl⟩ ⟨j, e⟩ h; use i ∸ j
   refine List.append_cancel_right (e.symm.trans ?_)
-  rw [List.append_assoc, ← List.replicate_add, Nat.sub_add_cancel]
+  rw [List.append_assoc, ← List.replicate_add, Nat.monus_add_cancel_of_le]
   apply_fun List.length at e
   simp only [List.length_append, List.length_replicate] at e
   rwa [← Nat.add_le_add_iff_left, e, Nat.add_le_add_iff_right]
@@ -245,9 +246,9 @@ theorem ListBlank.ext {Γ} [i : Inhabited Γ] {L₁ L₂ : ListBlank Γ} :
   · cases le_total l₁.length l₂.length <;> [skip; symm] <;> apply this <;> try assumption
     intro
     rw [H]
-  refine Quotient.sound' (Or.inl ⟨l₂.length - l₁.length, ?_⟩)
+  refine Quotient.sound' (Or.inl ⟨l₂.length ∸ l₁.length, ?_⟩)
   refine List.ext_getElem ?_ fun i h h₂ ↦ Eq.symm ?_
-  · simp only [Nat.add_sub_cancel' h, List.length_append, List.length_replicate]
+  · simp only [Nat.add_monus_cancel_of_le h, List.length_append, List.length_replicate]
   simp only [ListBlank.nth_mk] at H
   rcases lt_or_ge i l₁.length with h' | h'
   · simp [h', List.getElem_append h₂, ← List.getI_eq_getElem _ h, ← List.getI_eq_getElem _ h', H]

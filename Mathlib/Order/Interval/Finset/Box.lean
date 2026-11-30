@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Disjointed
 public import Mathlib.Algebra.Order.Ring.Int
 public import Mathlib.Algebra.Order.Ring.Prod
@@ -75,7 +76,7 @@ variable {α β : Type*} [Ring α] [PartialOrder α] [IsOrderedRing α]
 
 @[simp] lemma card_box_succ (n : ℕ) :
     #(box (n + 1) : Finset (α × β)) =
-      #(Icc (-n.succ : α) n.succ) * #(Icc (-n.succ : β) n.succ) -
+      #(Icc (-n.succ : α) n.succ) * #(Icc (-n.succ : β) n.succ) ∸
         #(Icc (-n : α) n) * #(Icc (-n : β) n) := by
   rw [box_succ_eq_sdiff, card_sdiff_of_subset (Icc_neg_mono n.le_succ), Finset.card_Icc_prod,
     Finset.card_Icc_prod]
@@ -95,7 +96,7 @@ lemma card_box : ∀ {n}, n ≠ 0 → #(box n : Finset (ℤ × ℤ)) = 8 * n
   | n + 1, _ => by
     simp_rw [Prod.card_box_succ, card_Icc, sub_neg_eq_add]
     norm_cast
-    refine tsub_eq_of_eq_add ?_
+    refine Nat.monus_eq_of_eq_add ?_
     zify
     ring
 

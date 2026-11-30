@@ -5,6 +5,7 @@ Authors: Floris van Doorn, Leonardo de Moura, Jeremy Avigad, Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Group.Even
 public import Mathlib.Algebra.Group.Nat.Defs
 public import Mathlib.Data.Nat.Sqrt
@@ -54,9 +55,9 @@ lemma succ_mod_two_eq_one_iff : (m + 1) % 2 = 1 ↔ m % 2 = 0 := by lia
 
 lemma two_not_dvd_two_mul_add_one (n : ℕ) : ¬2 ∣ 2 * n + 1 := by lia
 
-lemma two_not_dvd_two_mul_sub_one {n} : 0 < n → ¬2 ∣ 2 * n - 1 := by lia
+lemma two_not_dvd_two_mul_sub_one {n} : 0 < n → ¬2 ∣ 2 * n ∸ 1 := by lia
 
-@[parity_simps] lemma even_sub (h : n ≤ m) : Even (m - n) ↔ (Even m ↔ Even n) := by grind
+@[parity_simps] lemma even_sub (h : n ≤ m) : Even (m ∸ n) ↔ (Even m ↔ Even n) := by grind
 
 @[parity_simps, grind =] lemma even_mul : Even (m * n) ↔ Even m ∨ Even n := by
   rcases mod_two_eq_zero_or_one m with h₁ | h₁ <;> rcases mod_two_eq_zero_or_one n with h₂ | h₂ <;>
@@ -71,7 +72,7 @@ lemma even_pow' (h : n ≠ 0) : Even (m ^ n) ↔ Even m := by grind
 
 lemma even_mul_succ_self (n : ℕ) : Even (n * (n + 1)) := by grind
 
-lemma even_mul_pred_self (n : ℕ) : Even (n * (n - 1)) := by grind
+lemma even_mul_pred_self (n : ℕ) : Even (n * (n ∸ 1)) := by grind
 
 lemma two_mul_div_two_of_even : Even n → 2 * Nat.euclideanDiv n 2 = n := fun h ↦ by
   simpa only [even_iff.mp h, Nat.add_zero] using Nat.euclideanDiv_mul_add_mod n 2 (by decide)

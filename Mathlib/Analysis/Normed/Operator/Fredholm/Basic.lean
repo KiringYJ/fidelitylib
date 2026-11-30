@@ -138,7 +138,7 @@ noncomputable def index (u : E →L[𝕜] F) (u_fred : IsFredholm u) : ℤ :=
   (u : E →ₗ[𝕜] F).index u_fred.toLinearMap
 
 lemma index_eq_finrank_sub {u : E →L[𝕜] F} (u_fred : IsFredholm u) :
-    u.index u_fred = Module.finrank 𝕜 u.ker - Module.finrank 𝕜 (F ⧸ u.range) :=
+    u.index u_fred = (Module.finrank 𝕜 u.ker : ℤ) - (Module.finrank 𝕜 (F ⧸ u.range) : ℤ) :=
   LinearMap.index_eq_finrank_sub u_fred.toLinearMap
 
 variable [CompleteSpace 𝕜] [IsTopologicalAddGroup F] [ContinuousSMul 𝕜 F] in

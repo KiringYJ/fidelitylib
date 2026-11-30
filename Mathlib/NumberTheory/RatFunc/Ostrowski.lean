@@ -186,8 +186,8 @@ lemma exists_zpow_uniformizingPolynomial {f : RatFunc K} (hf : f ≠ 0) :
   have h0 : v πᵥ ≠ 0 := by simpa using uniformizingPolynomial_ne_zero hle
   induction f using RatFunc.induction_on with
   | f p q hq =>
-    use (Associates.mk (Pᵥ).asIdeal).count (Associates.mk (Ideal.span {p})).factors -
-      (Associates.mk (Pᵥ).asIdeal).count (Associates.mk (Ideal.span {q})).factors
+    use ((Associates.mk (Pᵥ).asIdeal).count (Associates.mk (Ideal.span {p})).factors : _root_.Int) -
+      ((Associates.mk (Pᵥ).asIdeal).count (Associates.mk (Ideal.span {q})).factors : _root_.Int)
     simp only [map_div₀, map_pow, zpow_sub₀ h0, zpow_natCast₀,
       valuation_eq_valuation_uniformizingPolynomial_pow_of_valuation_X_le_one hle hq,
       valuation_eq_valuation_uniformizingPolynomial_pow_of_valuation_X_le_one hle

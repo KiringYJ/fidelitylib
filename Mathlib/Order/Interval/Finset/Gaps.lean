@@ -5,6 +5,7 @@ Authors: Yizheng Zhu
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Finset.Sort
 public import Mathlib.Data.Prod.Lex
 
@@ -76,9 +77,9 @@ theorem intervalGapsWithin_succ_fst_of_lt (hj : j < k) :
   have : (j.succ : Fin (k + 1)) = (⟨j, hj⟩ : Fin k).succ := by ext; simp [hj]
   grind [intervalGapsWithin, intervalGapsWithin.fst]
 
-theorem intervalGapsWithin_fst_of_lt_lt (hj₁ : 0 < j) (hj₂ : j - 1 < k) :
-    (F.intervalGapsWithin h a b j).1 = (F.orderEmbOfFin (α := α ×ₗ α) h ⟨j - 1, hj₂⟩).2 := by
-  convert! F.intervalGapsWithin_succ_fst_of_lt h a b (j - 1) hj₂
+theorem intervalGapsWithin_fst_of_lt_lt (hj₁ : 0 < j) (hj₂ : j ∸ 1 < k) :
+    (F.intervalGapsWithin h a b j).1 = (F.orderEmbOfFin (α := α ×ₗ α) h ⟨j ∸ 1, hj₂⟩).2 := by
+  convert! F.intervalGapsWithin_succ_fst_of_lt h a b (j ∸ 1) hj₂
   omega
 
 @[simp]
@@ -127,8 +128,8 @@ theorem intervalGapsWithin_le_fst {a b : α} (hFab : ∀ ⦃z⦄, z ∈ F → a 
   · grind [cast_val_eq_self]
   by_cases hj : j = 0
   · simp [hj]
-  · have := hFab (F.intervalGapsWithin_mapsTo h a b (x := j - 1) (by grind))
-    have hj₀ : j - 1 + 1 = j := by lia
+  · have := hFab (F.intervalGapsWithin_mapsTo h a b (x := j ∸ 1) (Set.mem_Iio.mpr (by lia)))
+    have hj₀ : j ∸ 1 + 1 = j := by lia
     simp only [Nat.succ_eq_add_one, hj₀] at this
     grind
 
@@ -154,22 +155,24 @@ theorem intervalGapsWithin_fst_le_snd {a b : α} (hab : a ≤ b)
     · simp only [natCast_zero, intervalGapsWithin_zero_fst]
       simp [show 0 = last k by grind, hab]
     · exact hFab (F.intervalGapsWithin_mapsTo h a b (x := 0) (by grind)) |>.left
-  have hk : k - 1 + 1 = k := by omega
+  have hk : k ∸ 1 + 1 = k := by omega
   by_cases hj₂ : j = k
   · simp only [hj₂, natCast_eq_last, intervalGapsWithin_last_snd, ge_iff_le]
-    convert! hFab (F.intervalGapsWithin_mapsTo h a b (x := j - 1) (by grind)) |>.right.right using 1
+    convert! hFab
+      (F.intervalGapsWithin_mapsTo h a b (x := j ∸ 1) (Set.mem_Iio.mpr (by lia))) |>.right.right
+      using 1
     simp [hj₂, hk]
   rw [intervalGapsWithin_fst_of_lt_lt (hj₁ := by omega) (hj₂ := by omega),
       intervalGapsWithin_snd_of_lt (hj := by omega)]
-  have hj₃ : (⟨j - 1, by omega⟩ : Fin k) ≠ ⟨j, by omega⟩ := by grind
+  have hj₃ : (⟨j ∸ 1, by omega⟩ : Fin k) ≠ ⟨j, by omega⟩ := by grind
   set G := F.orderEmbOfFin (α := α ×ₗ α) h
   have := hF (by simp [G, F.orderEmbOfFin_mem (α := α ×ₗ α)])
     (by simp [G, F.orderEmbOfFin_mem (α := α ×ₗ α)]) (G.injective.ne (hj₃))
   contrapose! this
   simp only [Set.not_disjoint_iff, Set.mem_Icc]
   use (G ⟨j, by omega⟩).1
-  have hG : (G ⟨j - 1, by omega⟩).1 ≤ (G ⟨j, by omega⟩).1 :=
-    Prod.Lex.le_iff'.mp (G.monotone (by simp [le_iff_val_le_val])) |>.left
+  have hG : (G ⟨j ∸ 1, by omega⟩).1 ≤ (G ⟨j, by omega⟩).1 :=
+    Prod.Lex.le_iff'.mp (G.monotone (by exact Nat.monus_le _ _)) |>.left
   have hFabi := hFab (z := G ⟨j, by omega⟩) (by simp [G, F.orderEmbOfFin_mem (α := α ×ₗ α)])
   simp [hFabi, this.le, hG]
 
@@ -183,8 +186,8 @@ theorem intervalGapsWithin_pairwiseDisjoint_Ioc {a b : α}
   · exact (this hj' hj hjj'.symm (by omega)).symm
   rw [Function.onFun, Set.disjoint_iff_inter_eq_empty]
   suffices (F.intervalGapsWithin h a b j).2 ≤ (F.intervalGapsWithin h a b j').1 by grind
-  have hj'₀ : j' - 1 + 1 = j' := by omega
-  have := hFab (F.intervalGapsWithin_mapsTo h a b (x := j' - 1) (by grind)) |>.right.left
+  have hj'₀ : j' ∸ 1 + 1 = j' := by omega
+  have := hFab (F.intervalGapsWithin_mapsTo h a b (x := j' ∸ 1) (by grind)) |>.right.left
   simp only [Nat.succ_eq_add_one, hj'₀] at this
   grw [← this]
   rw [intervalGapsWithin_snd_of_lt (hj := by omega),

@@ -71,11 +71,11 @@ def emax :=
 
 @[nolint docBlame]
 def emin : ℤ :=
-  1 - C.emax
+  1 - (C.emax : ℤ)
 
 @[nolint docBlame]
 def ValidFinite (e : ℤ) (m : ℕ) : Prop :=
-  emin ≤ e + prec - 1 ∧ e + prec - 1 ≤ emax ∧ e = max (e + m.size - prec) emin
+  emin ≤ e + prec - 1 ∧ e + prec - 1 ≤ emax ∧ e = max (e + m.size - (prec : ℤ)) emin
 deriving Decidable
 
 @[nolint docBlame]
@@ -150,7 +150,7 @@ def divNatLtTwoPow (n d : ℕ) : ℤ → Bool
 -- TODO(Mario): Prove these and drop 'unsafe'
 @[nolint docBlame]
 unsafe def ofPosRatDn (n : ℕ+) (d : ℕ+) : Float × Bool := by
-  let e₁ : ℤ := n.1.size - d.1.size - prec
+  let e₁ : ℤ := (n.1.size : ℤ) - (d.1.size : ℤ) - (prec : ℤ)
   obtain ⟨d₁, n₁⟩ := Int.shift2 d.1 n.1 (e₁ + prec)
   let e₂ := if n₁ < d₁ then e₁ - 1 else e₁
   let e₃ := max e₂ emin

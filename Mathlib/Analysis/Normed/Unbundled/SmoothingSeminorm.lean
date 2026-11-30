@@ -5,6 +5,7 @@ Authors: María Inés de Frutos-Fernández
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.GroupWithZero.Bounds
 public import Mathlib.Analysis.Normed.Unbundled.RingSeminorm
 public import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
@@ -184,11 +185,11 @@ theorem isNonarchimedean_smoothingFun (hμ1 : μ 1 ≤ 1) (hna : IsNonarchimedea
   have hbound (n : ℕ) : μ ((x + y) ^ n) ≤ Cx * Cy * r ^ n := by
     obtain ⟨m, hm, hxy⟩ := hna.add_pow_le x y n (map_mul_le_mul μ)
     calc
-      μ ((x + y) ^ n) ≤ μ (x ^ m) * μ (y ^ (n - m)) := hxy
-      _ ≤ (Cx * r ^ m) * (Cy * r ^ (n - m)) :=
-        mul_le_mul (hxbound m) (hybound (n - m)) (apply_nonneg μ _) (by positivity)
-      _ = Cx * Cy * (r ^ m * r ^ (n - m)) := by ring
-      _ = Cx * Cy * r ^ n := by rw [← pow_add, Nat.add_sub_of_le (Nat.lt_succ_iff.mp hm)]
+      μ ((x + y) ^ n) ≤ μ (x ^ m) * μ (y ^ (n ∸ m)) := hxy
+      _ ≤ (Cx * r ^ m) * (Cy * r ^ (n ∸ m)) :=
+        mul_le_mul (hxbound m) (hybound (n ∸ m)) (apply_nonneg μ _) (by positivity)
+      _ = Cx * Cy * (r ^ m * r ^ (n ∸ m)) := by ring
+      _ = Cx * Cy * r ^ n := by rw [← pow_add, Nat.add_monus_cancel_of_le (Nat.lt_succ_iff.mp hm)]
   have hC : 0 < Cx * Cy := mul_pos (zero_lt_one.trans_le hCx) (zero_lt_one.trans_le hCy)
   have hle := le_of_tendsto_of_tendsto' (tendsto_smoothingFun_of_map_one_le_one μ hμ1 (x + y))
     (tendsto_const_rpow_one_div_index_mul hC r)

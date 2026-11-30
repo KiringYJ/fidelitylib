@@ -5,6 +5,7 @@ Authors: Frédéric Dupuis
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Computability.AkraBazzi.GrowsPolynomially
 public import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
 
@@ -149,7 +150,7 @@ lemma dist_r_b' : ∀ᶠ n : LogNat in comap Subtype.val atTop, ∀ i,
 lemma eventually_b_le_r : ∀ᶠ n : LogNat in comap Subtype.val atTop, ∀ i,
     b i * n.val - logError n ≤ r i n.val := by
   filter_upwards [R.dist_r_b'] with n hn i
-  have hb := le_abs_self (b i * n.val - r i n.val)
+  have hb := le_abs_self (b i * n.val - (r i n.val : _root_.Real))
   rw [abs_sub_comm, ← Real.norm_eq_abs] at hb
   linarith [hn i]
 
@@ -582,7 +583,7 @@ private lemma mem_sumTransformIndices {p : ℝ} {n₀ n : ℕ}
   mem_preimage.trans mem_Ico
 
 private lemma card_sumTransformIndices {p : ℝ} {n₀ n : ℕ} (hn₀ : 0 < n₀) :
-    #(sumTransformIndices p n₀ n) = n - n₀ := by
+    #(sumTransformIndices p n₀ n) = n ∸ n₀ := by
   classical
   rw [sumTransformIndices, card_preimage, filter_eq_self.2 ?_, Nat.card_Ico]
   intro u hu
@@ -708,7 +709,7 @@ lemma eventually_atTop_sumTransform_le :
       (div_le_div_of_nonneg_left hg hden (rpow_bounds hc.1 hn' hseg.1 hseg.2 q).1)
   have hcard : (#(sumTransformIndices (p a b) (r i n) n) : ℝ) ≤ n := by
     rw [card_sumTransformIndices (hrpos i)]
-    exact_mod_cast Nat.sub_le n (r i n)
+    exact_mod_cast Nat.monus_le n (r i n)
   calc
     sumTransform (p a b) g (r i n) n ≤
         n ^ p a b * (#(sumTransformIndices (p a b) (r i n) n) *
@@ -749,7 +750,7 @@ lemma eventually_atTop_sumTransform_ge :
     exact (div_le_div_of_nonneg_left hg hu_pos (rpow_bounds hc.1 hn' hseg.1 hseg.2 q).2).trans
       (div_le_div_of_nonneg_right (hgn _ hseg) hu_pos.le)
   have hcard : (n : ℝ) * (1 - b') ≤ #(sumTransformIndices (p a b) (r i n) n) := by
-    rw [card_sumTransformIndices (hrpos i), Nat.cast_sub (hrlt i).le]
+    rw [card_sumTransformIndices (hrpos i), Nat.cast_monus (hrlt i).le]
     have h := hnhi i
     rw [mul_sub, mul_one, mul_comm (n : ℝ) b']
     exact sub_le_sub_left h _

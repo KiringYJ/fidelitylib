@@ -5,6 +5,7 @@ Authors: Michael Stoll, Ralf Stephan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.NumberTheory.Height.Basic
 public import Mathlib.NumberTheory.Height.Northcott
 public import Mathlib.NumberTheory.NumberField.ProductFormula
@@ -310,7 +311,7 @@ private lemma relIndex_span_span_eq_relIndex_span_span {m n : ℕ} (hm : m ≠ 0
 open Module AddSubgroup LinearMap in
 lemma exists_nat_ne_zero_exists_integer_mul_eq_and_absNorm_span_eq_pow (x : K) :
     ∃ n : ℕ, n ≠ 0 ∧ ∃ a : 𝓞 K, n * x = a ∧
-      (span {(n : 𝓞 K), a}).absNorm = n ^ (Module.finrank ℚ K - 1) := by
+      (span {(n : 𝓞 K), a}).absNorm = n ^ (Module.finrank ℚ K ∸ 1) := by
   have hx : IsAlgebraic ℤ x := IsFractionRing.isAlgebraic_iff ℤ _ _ |>.mpr (.of_finite ℚ x)
   obtain ⟨m, r, hm, hmr⟩ := hx.exists_nsmul_eq (𝓞 K)
   rw [← RingOfIntegers.coe_eq_algebraMap r] at hmr
@@ -361,8 +362,8 @@ lemma exists_nat_le_mulHeight₁ (x : K) :
   have hnK : IsUnit (n : K) := (Nat.cast_ne_zero.mpr hn).isUnit
   rw [← mul_div_cancel_left₀ x (ha := hnK), ha₁, mulHeight₁_div_eq_mulHeight,
     mulHeight_eq (by simp [hn])]
-  refine le_of_mul_le_mul_left ?_ (show (0 : ℝ) < n ^ (totalWeight K - 1) by positivity)
-  have : n ^ (totalWeight K - 1) * ∏ᶠ (v : FinitePlace K), ⨆ i, v (![(a : K), n] i) = 1 := by
+  refine le_of_mul_le_mul_left ?_ (show (0 : ℝ) < n ^ (totalWeight K ∸ 1) by positivity)
+  have : n ^ (totalWeight K ∸ 1) * ∏ᶠ (v : FinitePlace K), ⨆ i, v (![(a : K), n] i) = 1 := by
     simpa [ha₂, hv] using absNorm_mul_finprod_finitePlace_eq_one (show ![a, n] ≠ 0 by simp [hn])
   rw [pow_sub_one_mul (totalWeight_pos K).ne', mul_left_comm, this, mul_one,
     totalWeight_eq_sum_mult, ← prod_pow_eq_pow_sum univ]
@@ -378,21 +379,21 @@ lemma natDenominator_le_mulHeight₁ (x : K) : Algebra.natDenominator x ≤ mulH
 
 private lemma pow_totalWeight_sub_one_eq [DecidableEq (InfinitePlace K)] {n : ℕ} (hn : n ≠ 0)
     (v : InfinitePlace K) :
-    (n ^ (totalWeight K - 1) : ℝ) = (∏ w ∈ univ.erase v, (n ^ w.mult : ℝ)) * n ^ (v.mult - 1) := by
+    (n ^ (totalWeight K ∸ 1) : ℝ) = (∏ w ∈ univ.erase v, (n ^ w.mult : ℝ)) * n ^ (v.mult ∸ 1) := by
   refine mul_right_cancel₀ (b := (n : ℝ)) (mod_cast hn) ?_
   rw [pow_sub_one_mul (totalWeight_pos K).ne', totalWeight_eq_sum_mult, ← prod_pow_eq_pow_sum,
     ← prod_erase_mul _ _ (mem_univ v), ← pow_sub_one_mul v.mult_ne_zero, ← mul_assoc]
 
 private lemma infinitePlace_apply_le_of_prod_le {n : ℕ} (hn : n ≠ 0) (B : ℝ) {x : 𝓞 K}
     (h : ∏ v : InfinitePlace K, (⨆ i, v (![(x : K), n] i)) ^ v.mult ≤ B) (v : InfinitePlace K) :
-    v x ≤ B / (n : ℝ) ^ (totalWeight K - 1) := by
+    v x ≤ B / (n : ℝ) ^ (totalWeight K ∸ 1) := by
   classical
   rw [le_div_iff₀' (by positivity)]
   calc
-    _ ≤ n ^ (totalWeight K - 1) * ⨆ i, v (![(x : K), n] i) := by
+    _ ≤ n ^ (totalWeight K ∸ 1) * ⨆ i, v (![(x : K), n] i) := by
       gcongr; exact Finite.le_ciSup_of_le 0 le_rfl
     _ ≤ (∏ v' ∈ univ.erase v, (⨆ i, v' (![↑x, ↑n] i)) ^ v'.mult) *
-         (⨆ i, v (![↑x, ↑n] i)) ^ (v.mult - 1) * ⨆ i, v (![(x : K), n] i) := by
+         (⨆ i, v (![↑x, ↑n] i)) ^ (v.mult ∸ 1) * ⨆ i, v (![(x : K), n] i) := by
       rw [pow_totalWeight_sub_one_eq hn]
       gcongr
       · exact Real.iSup_nonneg_of_nonnegHomClass ..
@@ -405,7 +406,7 @@ end withFinset
 
 lemma finite_setOfPred_prod_infinitePlace_iSup_le {n : ℕ} (hn : n ≠ 0) (B : ℝ) :
     {x : 𝓞 K | ∏ v : InfinitePlace K, (⨆ i, v (![(x : K), n] i)) ^ v.mult ≤ B}.Finite := by
-  set B' := B / (n : ℝ) ^ (totalWeight K - 1)
+  set B' := B / (n : ℝ) ^ (totalWeight K ∸ 1)
   suffices Set.BijOn ((↑) : 𝓞 K → K) {x | ∀ (v : InfinitePlace K), v x ≤ B'}
       {x | IsIntegral ℤ x ∧ ∀ (φ : K →+* ℂ), ‖φ x‖ ≤ B'} from
     this.finite_iff_finite.mpr (Embeddings.finite_of_norm_le K ℂ B') |>.subset
@@ -469,8 +470,8 @@ theorem finite_setOfPred_mulHeight₁_le (B : ℝ) : {x : K | mulHeight₁ x ≤
     ext x : 1
     obtain ⟨n, hn₀, hn₁, hn⟩ := exists_nat_le_mulHeight₁ x
     simp only [Set.mem_ofPred_eq, Set.mem_iUnion, exists_and_right, iff_and_self]
-    refine fun h ↦ ⟨⟨n - 1, by grind [Nat.le_floor <| hn₁.trans h]⟩, ?_⟩
-    rwa [← Nat.cast_add_one, Nat.sub_one_add_one hn₀]
+    refine fun h ↦ ⟨⟨n ∸ 1, by grind [Nat.le_floor <| hn₁.trans h]⟩, ?_⟩
+    rwa [← Nat.cast_add_one, Nat.monus_one_add_one hn₀]
   rw [H]
   exact Set.finite_iUnion fun n ↦
     mod_cast finite_setOfPred_isIntegral_nat_mul_and_mulHeight₁_le K (Nat.zero_ne_add_one n).symm B

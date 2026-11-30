@@ -114,7 +114,7 @@ private lemma triangle_removal_aux (hε : 0 < ε) (hε₁ : ε ≤ 1) (hP₁ : P
 
 lemma regularityReduced_edges_card_aux [Nonempty α] (hε : 0 < ε) (hP : P.IsEquipartition)
     (hPε : P.IsUniform G (ε / 8)) (hP' : 4 / ε ≤ #P.parts) :
-    2 * (#G.edgeFinset - #(G.regularityReduced P (ε / 8) (ε / 4)).edgeFinset : ℝ)
+    2 * ((#G.edgeFinset : ℝ) - (#(G.regularityReduced P (ε / 8) (ε / 4)).edgeFinset : ℝ) : ℝ)
       < 2 * ε * (card α ^ 2 : ℕ) := by
   let A := (P.nonUniforms G (ε / 8)).biUnion fun (U, V) ↦ U ×ˢ V
   let B := P.parts.biUnion offDiag
@@ -166,7 +166,8 @@ then they can all be removed by removing a few edges (on the order of `(card α)
 lemma triangle_removal {hε : 0 < ε}
     (hG : #(G.cliqueFinset 3) < triangleRemovalBound ε * card α ^ 3) :
     ∃ G' ≤ G, ∃ _ : DecidableRel G'.Adj,
-      (#G.edgeFinset - #G'.edgeFinset : ℝ) < ε * (card α ^ 2 : ℕ) ∧ G'.CliqueFree 3 := by
+      ((#G.edgeFinset : ℝ) - (#G'.edgeFinset : ℝ) : ℝ) < ε * (card α ^ 2 : ℕ) ∧
+        G'.CliqueFree 3 := by
   by_contra! h
   refine hG.not_ge (farFromTriangleFree_iff.2 ?_).le_card_cliqueFinset
   intro G' _ hG hG'

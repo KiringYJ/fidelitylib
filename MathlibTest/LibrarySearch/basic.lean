@@ -1,5 +1,6 @@
 import Mathlib.Algebra.Order.Ring.Canonical
 import Mathlib.Basic.Real.Basic
+import Mathlib.Data.Nat.Monus.Lemmas
 import Mathlib.Data.Nat.Prime.Defs
 import Mathlib.Data.Quot
 import Mathlib.Util.AssertNoSorry
@@ -108,18 +109,18 @@ example (a b : ℕ) : a + b = b + a := by
 
 /--
 info: Try this:
-  [apply] exact Nat.mul_sub_left_distrib n m k
+  [apply] exact Nat.mul_monus n m k
 -/
 #guard_msgs in
-example (n m k : ℕ) : n * (m - k) = n * m - n * k := by
+example (n m k : ℕ) : n * (m ∸ k) = n * m ∸ n * k := by
   apply?
 
 /--
 info: Try this:
-  [apply] exact Eq.symm (Nat.mul_sub_left_distrib n m k)
+  [apply] exact Eq.symm (Nat.mul_monus n m k)
 -/
 #guard_msgs in
-example (n m k : ℕ) : n * m - n * k = n * (m - k) := by
+example (n m k : ℕ) : n * m ∸ n * k = n * (m ∸ k) := by
   apply?
 
 /- info: Try this: exact eq_comm -/

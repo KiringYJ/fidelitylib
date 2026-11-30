@@ -13,8 +13,8 @@ section docs
 /-! These are the examples from the tactic documentation -/
 
 example {a b c d : ℕ} :
-    Nat.pred a.succ * (d + (c + a.pred)) = Nat.pred b.succ * (b + (c + d.pred)) := by
-  congrm Nat.pred (Nat.succ ?h1) * (?h2 + ?h3)
+    (a.succ ∸ 1) * (d + (c + (a ∸ 1))) = (b.succ ∸ 1) * (b + (c + (d ∸ 1))) := by
+  congrm (Nat.succ ?h1 ∸ 1) * (?h2 + ?h3)
   case h1 =>
     guard_target = a = b
     exact test_sorry
@@ -22,7 +22,7 @@ example {a b c d : ℕ} :
     guard_target = d = b
     exact test_sorry
   case h3 =>
-    guard_target = c + a.pred = c + d.pred
+    guard_target = c + (a ∸ 1) = c + (d ∸ 1)
     exact test_sorry
 
 example {a b : ℕ} (h : a = b) : (fun _y : ℕ => ∀ z, a + a = z) = (fun _x => ∀ z, b + a = z) := by

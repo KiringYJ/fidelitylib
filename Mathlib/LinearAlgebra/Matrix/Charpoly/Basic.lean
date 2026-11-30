@@ -5,6 +5,7 @@ Authors: Kim Morrison
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Eval.SMul
 public import Mathlib.LinearAlgebra.Matrix.Adjugate
 public import Mathlib.LinearAlgebra.Matrix.Block
@@ -257,7 +258,7 @@ theorem charpoly_mul_comm' (A : Matrix m n R) (B : Matrix n m R) :
     ring
   have hdet_NM : (N * M).det = (-1 : R[X]) ^ (Fintype.card m + Fintype.card n) *
       (X ^ Fintype.card m * (scalar n X - (B * A).map C).det) := by
-    rw [hNM, det_fromBlocks_zero₂₁, ← neg_sub, det_neg (_ - _)]
+    rw [hNM, det_fromBlocks_zero₂₁, ← neg_sub, det_neg (scalar n X - (B * A).map C)]
     simp
     ring
   dsimp only [charpoly, charmatrix, RingHom.mapMatrix_apply]
@@ -265,21 +266,22 @@ theorem charpoly_mul_comm' (A : Matrix m n R) (B : Matrix n m R) :
 
 theorem charpoly_mul_comm_of_le
     (A : Matrix m n R) (B : Matrix n m R) (hle : Fintype.card n ≤ Fintype.card m) :
-    (A * B).charpoly = X ^ (Fintype.card m - Fintype.card n) * (B * A).charpoly := by
+    (A * B).charpoly = X ^ (Fintype.card m ∸ Fintype.card n) * (B * A).charpoly := by
   rw [← (isRegular_X_pow _).left.eq_iff, ← mul_assoc, ← pow_add,
-    Nat.add_sub_cancel' hle, charpoly_mul_comm']
+    Nat.add_monus_cancel_of_le hle, charpoly_mul_comm']
 
 /-- A version of `charpoly_mul_comm'` for square matrices. -/
 theorem charpoly_mul_comm (A B : Matrix n n R) : (A * B).charpoly = (B * A).charpoly :=
   (isRegular_X_pow _).left.eq_iff.mp <| charpoly_mul_comm' A B
 
 theorem charpoly_vecMulVec (u v : n → R) :
-    (vecMulVec u v).charpoly = X ^ Fintype.card n - (u ⬝ᵥ v) • X ^ (Fintype.card n - 1) := by
+    (vecMulVec u v).charpoly = X ^ Fintype.card n - (u ⬝ᵥ v) • X ^ (Fintype.card n ∸ 1) := by
   cases isEmpty_or_nonempty n
   · simp
   · have h : 1 ≤ Fintype.card n := NeZero.one_le
     rw [vecMulVec_eq (ι := Unit), charpoly_mul_comm_of_le (n := Unit) _ _ h, charpoly, charmatrix]
-    simp [-Matrix.map_mul, mul_sub, ← pow_succ, h, dotProduct_comm, smul_eq_C_mul]
+    simp [-Matrix.map_mul, mul_sub, ← pow_succ, Nat.monus_add_cancel_of_le h,
+      dotProduct_comm, smul_eq_C_mul]
 
 @[simp]
 theorem charpoly_units_conj (M : (Matrix n n R)ˣ) (N : Matrix n n R) :

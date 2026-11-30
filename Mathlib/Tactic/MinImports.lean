@@ -228,7 +228,9 @@ def getAllImports (cmd id : Syntax) (dbg? : Bool := false) :
   let env ← getEnv
   -- We collect the implied declaration names, the `SyntaxNodeKinds` and the attributes.
   let ts ← getAllDependencies cmd id
-  if dbg? then dbg_trace "{ts.toArray.qsort Name.lt}"
+  if dbg? then
+    let names := ts.toArray
+    dbg_trace "{names.qsort (hi := names.size) Name.lt}"
   let mut hm : Std.HashMap Nat Name := {}
   for imp in env.header.moduleNames do
     hm := hm.insert ((env.getModuleIdx? imp).getD default) imp
@@ -260,7 +262,8 @@ It is used to provide the internally generated name for "nameless" `instance`s.
 -/
 def minImpsCore (stx id : Syntax) : CommandElabM Unit := do
     let tot := getIrredundantImports (← getEnv) (← getAllImports stx id)
-    let fileNames := (tot.toArray.filter (!isInitImport ·)).qsort Name.lt
+    let fileNames := tot.toArray.filter (!isInitImport ·)
+    let fileNames := fileNames.qsort (hi := fileNames.size) Name.lt
     logInfoAt (← getRef) m!"{"\n".intercalate (fileNames.map (s!"public import {·}")).toList}"
 
 /-- `#min_imports in cmd` scans the syntax `cmd` and the declaration obtained by elaborating `cmd`

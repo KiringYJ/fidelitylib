@@ -8,6 +8,7 @@ module
 public meta import Lean.Elab.Tactic.Simp
 public meta import Lean.Elab.Tactic.Conv.Basic
 public meta import Lean.Elab.Tactic.Rewrite
+public meta import Mathlib.Data.Nat.Monus.Defs
 public import Mathlib.Init
 public import Lean.Elab.ConfigEval
 public meta import Lean.Elab.ConfigEval.Basic
@@ -138,11 +139,12 @@ def canUseCache (cacheOcc dCacheOcc currOcc : Nat) : Occurrences → Bool
   | .pos l | .neg l => Id.run do
     let mut prevOccs := #[]
     let mut currOccs := #[]
-    for p in l.toArray.qsort do
+    let positions := l.toArray
+    for p in positions.qsort (hi := positions.size ∸ 1) do
       if cacheOcc ≤ p && p < cacheOcc + dCacheOcc then
-        prevOccs := prevOccs.push (p - cacheOcc)
+        prevOccs := prevOccs.push (p ∸ cacheOcc)
       if currOcc ≤ p && p < currOcc + dCacheOcc then
-        currOccs := currOccs.push (p - currOcc)
+        currOccs := currOccs.push (p ∸ currOcc)
     return prevOccs == currOccs
 
 /-- Monad for computing `dabstract`.
@@ -308,7 +310,7 @@ partial def visit (e : Expr) (et? : Option Expr) : M Expr :=
       return eup
   let initOccs ← get
   let eup ← visitInner e et?
-  MonadCache.cache { val := e : ExprStructEq } (eup, initOccs, (← get) - initOccs)
+  MonadCache.cache { val := e : ExprStructEq } (eup, initOccs, (← get) ∸ initOccs)
   return eup
 
 -- TODO(WN): further speedup might come from returning whether anything

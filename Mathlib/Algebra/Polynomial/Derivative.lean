@@ -8,6 +8,7 @@ module
 public import Mathlib.Algebra.Polynomial.Degree.Domain
 public import Mathlib.Algebra.Polynomial.Degree.Support
 public import Mathlib.Algebra.Polynomial.Eval.Coeff
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.GroupTheory.GroupAction.Ring
 
 /-!
@@ -44,7 +45,7 @@ variable [Semiring R] {p : R[X]}
 
 /-- `derivative p` is the formal derivative of the polynomial `p` -/
 def derivative : R[X] →ₗ[R] R[X] where
-  toFun p := p.sum fun n a => C (a * n) * X ^ (n - 1)
+  toFun p := p.sum fun n a => C (a * n) * X ^ (n ∸ 1)
   map_add' p q := by
     rw [sum_add_index] <;>
       simp only [add_mul, forall_const, map_add, zero_mul, map_zero]
@@ -52,7 +53,7 @@ def derivative : R[X] →ₗ[R] R[X] where
     dsimp; rw [sum_smul_index] <;>
       simp only [mul_sum, ← C_mul', mul_assoc, map_mul, forall_const, zero_mul, map_zero, sum]
 
-theorem derivative_apply (p : R[X]) : derivative p = p.sum fun n a => C (a * n) * X ^ (n - 1) :=
+theorem derivative_apply (p : R[X]) : derivative p = p.sum fun n a => C (a * n) * X ^ (n ∸ 1) :=
   rfl
 
 theorem coeff_derivative (p : R[X]) (n : ℕ) :
@@ -60,13 +61,13 @@ theorem coeff_derivative (p : R[X]) (n : ℕ) :
   rw [derivative_apply]
   simp only [coeff_X_pow, coeff_sum, coeff_C_mul]
   rw [sum, Finset.sum_eq_single (n + 1)]
-  · simp only [Nat.add_succ_sub_one, add_zero, mul_one, ite_true]; norm_cast
+  · simp only [Nat.add_succ_monus_one, add_zero, mul_one, ite_true]; norm_cast
   · intro b
     cases b
     · intros
       rw [Nat.cast_zero, mul_zero, zero_mul]
     · intro _ H
-      rw [Nat.add_one_sub_one, ite_eq_right (mt (congr_arg Nat.succ) H.symm), mul_zero]
+      rw [Nat.add_one_monus_one, ite_eq_right (mt (congr_arg Nat.succ) H.symm), mul_zero]
   · simp_all
 
 @[simp]
@@ -80,26 +81,26 @@ theorem iterate_derivative_zero {k : ℕ} : derivative^[k] (0 : R[X]) = 0 :=
   iterate_map_zero derivative k
 
 theorem derivative_monomial (a : R) (n : ℕ) :
-    derivative (monomial n a) = monomial (n - 1) (a * n) := by
+    derivative (monomial n a) = monomial (n ∸ 1) (a * n) := by
   rw [derivative_apply, sum_monomial_index, C_mul_X_pow_eq_monomial]
   simp
 
 @[simp]
 theorem derivative_monomial_succ (a : R) (n : ℕ) :
     derivative (monomial (n + 1) a) = monomial n (a * (n + 1)) := by
-  rw [derivative_monomial, add_tsub_cancel_right, Nat.cast_add, Nat.cast_one]
+  rw [derivative_monomial, Nat.add_monus_cancel_right, Nat.cast_add, Nat.cast_one]
 
 theorem derivative_C_mul_X (a : R) : derivative (C a * X) = C a := by
   simp [C_mul_X_eq_monomial, mul_one]
 
 theorem derivative_C_mul_X_pow (a : R) (n : ℕ) :
-    derivative (C a * X ^ n) = C (a * n) * X ^ (n - 1) := by
+    derivative (C a * X ^ n) = C (a * n) * X ^ (n ∸ 1) := by
   rw [C_mul_X_pow_eq_monomial, C_mul_X_pow_eq_monomial, derivative_monomial]
 
 theorem derivative_C_mul_X_sq (a : R) : derivative (C a * X ^ 2) = C (a * 2) * X := by
-  rw [derivative_C_mul_X_pow, Nat.cast_two, pow_one]
+  rw [derivative_C_mul_X_pow, Nat.cast_two, show (2 : ℕ) ∸ 1 = 1 from rfl, pow_one]
 
-theorem derivative_X_pow (n : ℕ) : derivative (X ^ n : R[X]) = C (n : R) * X ^ (n - 1) := by
+theorem derivative_X_pow (n : ℕ) : derivative (X ^ n : R[X]) = C (n : R) * X ^ (n ∸ 1) := by
   convert! derivative_C_mul_X_pow (1 : R) n <;> simp
 
 @[simp]
@@ -108,7 +109,7 @@ theorem derivative_X_pow_succ (n : ℕ) :
   simp [derivative_X_pow]
 
 theorem derivative_X_sq : derivative (X ^ 2 : R[X]) = C 2 * X := by
-  rw [derivative_X_pow, Nat.cast_two, pow_one]
+  rw [derivative_X_pow, Nat.cast_two, show (2 : ℕ) ∸ 1 = 1 from rfl, pow_one]
 
 @[simp]
 theorem derivative_C {a : R} : derivative (C a) = 0 := by simp [derivative_apply]
@@ -180,18 +181,18 @@ theorem natDegree_derivative_lt {p : R[X]} (hp : p.natDegree ≠ 0) :
   · rw [natDegree_lt_natDegree_iff hp']
     exact degree_derivative_lt fun h => hp (h.symm ▸ natDegree_zero)
 
-theorem natDegree_derivative_le (p : R[X]) : p.derivative.natDegree ≤ p.natDegree - 1 := by
+theorem natDegree_derivative_le (p : R[X]) : p.derivative.natDegree ≤ p.natDegree ∸ 1 := by
   by_cases p0 : p.natDegree = 0
   · simp [p0, derivative_of_natDegree_zero]
-  · exact Nat.le_sub_one_of_lt (natDegree_derivative_lt p0)
+  · exact Nat.le_monus_one_of_lt (natDegree_derivative_lt p0)
 
 theorem natDegree_iterate_derivative (p : R[X]) (k : ℕ) :
-    (derivative^[k] p).natDegree ≤ p.natDegree - k := by
+    (derivative^[k] p).natDegree ≤ p.natDegree ∸ k := by
   induction k with
-  | zero => rw [Function.iterate_zero_apply, Nat.sub_zero]
+  | zero => rw [Function.iterate_zero_apply, Nat.monus_zero]
   | succ d hd =>
-      rw [Function.iterate_succ_apply', Nat.sub_succ']
-      exact (natDegree_derivative_le _).trans <| Nat.sub_le_sub_right hd 1
+      rw [Function.iterate_succ_apply', Nat.monus_succ]
+      exact (natDegree_derivative_le _).trans <| Nat.monus_le_monus_right hd 1
 
 @[simp]
 theorem derivative_natCast {n : ℕ} : derivative (n : R[X]) = 0 := by
@@ -241,10 +242,12 @@ theorem derivative_mul {f g : R[X]} : derivative (f * g) = derivative f * g + f 
   | succ m =>
   cases n with
   | zero => simp only [add_zero, Nat.cast_zero, mul_zero, map_zero]
-  | succ n => grind
+  | succ n =>
+    simp only [Nat.succ_monus_one, Nat.add_succ_monus_one]
+    grind
 
 theorem derivative_eval (p : R[X]) (x : R) :
-    p.derivative.eval x = p.sum fun n a => a * n * x ^ (n - 1) := by
+    p.derivative.eval x = p.sum fun n a => a * n * x ^ (n ∸ 1) := by
   simp_rw [derivative_apply, eval_sum, eval_mul_X_pow, eval_C]
 
 @[simp]
@@ -287,7 +290,7 @@ theorem coeff_iterate_derivative {k} (p : R[X]) (m : ℕ) :
         _ = ((m + 1) * Nat.descFactorial (Nat.succ (m + k)) k) • p.coeff (m + k.succ) := by
           rw [← Nat.cast_add_one, ← nsmul_eq_mul', smul_smul]
         _ = Nat.descFactorial (m.succ + k) k.succ • p.coeff (m + k.succ) := by
-          rw [← Nat.succ_add, Nat.descFactorial_succ, add_tsub_cancel_right]
+          rw [← Nat.succ_add, Nat.descFactorial_succ, Nat.add_monus_cancel_right]
         _ = Nat.descFactorial (m + k.succ) k.succ • p.coeff (m + k.succ) := by
           rw [Nat.succ_add_eq_add_succ]
 
@@ -308,7 +311,7 @@ theorem iterate_derivative_eq_factorial_smul_sum (p : R[X]) (k : ℕ) :
 
 theorem iterate_derivative_mul {n} (p q : R[X]) :
     derivative^[n] (p * q) =
-      ∑ k ∈ range n.succ, (n.choose k • (derivative^[n - k] p * derivative^[k] q)) := by
+      ∑ k ∈ range n.succ, (n.choose k • (derivative^[n ∸ k] p * derivative^[k] q)) := by
   induction n with
   | zero =>
     simp [Finset.range]
@@ -316,32 +319,32 @@ theorem iterate_derivative_mul {n} (p q : R[X]) :
     calc
       derivative^[n + 1] (p * q) =
           derivative (∑ k ∈ range n.succ,
-              n.choose k • (derivative^[n - k] p * derivative^[k] q)) := by
+              n.choose k • (derivative^[n ∸ k] p * derivative^[k] q)) := by
         rw [Function.iterate_succ_apply', IH]
       _ = (∑ k ∈ range n.succ,
-            n.choose k • (derivative^[n - k + 1] p * derivative^[k] q)) +
+            n.choose k • (derivative^[n ∸ k + 1] p * derivative^[k] q)) +
           ∑ k ∈ range n.succ,
-            n.choose k • (derivative^[n - k] p * derivative^[k + 1] q) := by
+            n.choose k • (derivative^[n ∸ k] p * derivative^[k + 1] q) := by
         simp only [Nat.succ_eq_add_one, nsmul_eq_mul, derivative_mul, derivative_natCast, zero_mul,
           derivative_sum, zero_add, Function.iterate_succ', Function.comp_apply]
         simp_rw [mul_add, sum_add_distrib]
       _ = (∑ k ∈ range n.succ,
-                n.choose k.succ • (derivative^[n - k] p * derivative^[k + 1] q)) +
+                n.choose k.succ • (derivative^[n ∸ k] p * derivative^[k + 1] q)) +
               1 • (derivative^[n + 1] p * derivative^[0] q) +
-            ∑ k ∈ range n.succ, n.choose k • (derivative^[n - k] p * derivative^[k + 1] q) :=
+            ∑ k ∈ range n.succ, n.choose k • (derivative^[n ∸ k] p * derivative^[k + 1] q) :=
         ?_
-      _ = ((∑ k ∈ range n.succ, n.choose k • (derivative^[n - k] p * derivative^[k + 1] q)) +
+      _ = ((∑ k ∈ range n.succ, n.choose k • (derivative^[n ∸ k] p * derivative^[k + 1] q)) +
               ∑ k ∈ range n.succ,
-                n.choose k.succ • (derivative^[n - k] p * derivative^[k + 1] q)) +
+                n.choose k.succ • (derivative^[n ∸ k] p * derivative^[k + 1] q)) +
             1 • (derivative^[n + 1] p * derivative^[0] q) := by
         rw [add_comm, add_assoc]
       _ = (∑ i ∈ range n.succ,
-              (n + 1).choose (i + 1) • (derivative^[n + 1 - (i + 1)] p * derivative^[i + 1] q)) +
+              (n + 1).choose (i + 1) • (derivative^[n + 1 ∸ (i + 1)] p * derivative^[i + 1] q)) +
             1 • (derivative^[n + 1] p * derivative^[0] q) := by
-        simp_rw [Nat.choose_succ_succ, Nat.succ_sub_succ, add_smul, sum_add_distrib]
+        simp_rw [Nat.choose_succ_succ, Nat.succ_monus_succ, add_smul, sum_add_distrib]
       _ = ∑ k ∈ range n.succ.succ,
-            n.succ.choose k • (derivative^[n.succ - k] p * derivative^[k] q) := by
-        rw [sum_range_succ' _ n.succ, Nat.choose_zero_right, tsub_zero]
+            n.succ.choose k • (derivative^[n.succ ∸ k] p * derivative^[k] q) := by
+        rw [sum_range_succ' _ n.succ, Nat.choose_zero_right, Nat.monus_zero]
     congr
     refine (sum_range_succ' _ _).trans (congr_arg₂ (· + ·) ?_ ?_)
     · rw [sum_range_succ, Nat.choose_succ_self, zero_smul, add_zero]
@@ -349,7 +352,7 @@ theorem iterate_derivative_mul {n} (p q : R[X]) :
       rw [mem_range] at hk
       congr
       lia
-    · rw [Nat.choose_zero_right, tsub_zero]
+    · rw [Nat.choose_zero_right, Nat.monus_zero]
 
 /--
 Iterated derivatives as a finite support function.
@@ -407,24 +410,24 @@ lemma mem_support_derivative : n ∈ (derivative p).support ↔ n + 1 ∈ p.supp
   simp only [Nat.succ_ne_zero, false_or]
 
 @[simp]
-lemma degree_derivative (hp : p.natDegree ≠ 0) : degree (derivative p) = ↑(natDegree p - 1) := by
+lemma degree_derivative (hp : p.natDegree ≠ 0) : degree (derivative p) = ↑(natDegree p ∸ 1) := by
   apply le_antisymm
   · rw [derivative_apply]
     apply le_trans (degree_sum_le _ _) (Finset.sup_le _)
     intro n hn
-    apply le_trans (degree_C_mul_X_pow_le _ _) (WithBot.coe_le_coe.2 (tsub_le_tsub_right _ _))
+    apply le_trans (degree_C_mul_X_pow_le _ _) (WithBot.coe_le_coe.2 (Nat.monus_le_monus_right _ _))
     apply le_natDegree_of_mem_supp _ hn
   · refine le_sup ?_
-    rw [mem_support_derivative, tsub_add_cancel_of_le (by lia), mem_support_iff,
+    rw [mem_support_derivative, Nat.monus_add_cancel_of_le (by lia), mem_support_iff,
       coeff_natDegree, leadingCoeff_ne_zero]
     rintro rfl
     simp at hp
 
 @[simp]
-lemma natDegree_derivative (p : R[X]) : p.derivative.natDegree = p.natDegree - 1 := by
+lemma natDegree_derivative (p : R[X]) : p.derivative.natDegree = p.natDegree ∸ 1 := by
   by_cases hp : p.natDegree = 0
-  · grind [natDegree_derivative_le]
-  · simp [natDegree, degree_derivative hp]
+  · rw [derivative_of_natDegree_zero hp, natDegree_zero, hp, Nat.zero_monus]
+  · exact congrArg (WithBot.unbotD 0) (degree_derivative hp)
 
 @[simp] lemma derivative_eq_zero : p.derivative = 0 ↔ p.natDegree = 0 where
   mp hp := by
@@ -433,8 +436,8 @@ lemma natDegree_derivative (p : R[X]) : p.derivative.natDegree = p.natDegree - 1
     rw [natDegree_eq_zero_iff_degree_le_zero]
     by_contra! f_nat_degree_pos
     rw [← natDegree_pos_iff_degree_pos] at f_nat_degree_pos
-    let m := p.natDegree - 1
-    have hm : m + 1 = p.natDegree := tsub_add_cancel_of_le (by lia)
+    let m := p.natDegree ∸ 1
+    have hm : m + 1 = p.natDegree := Nat.monus_add_cancel_of_le (by lia)
     have h2 := coeff_derivative p m
     rw [Polynomial.ext_iff] at hp
     rw [hp m, coeff_zero, ← Nat.cast_add_one, ← nsmul_eq_mul', eq_comm, smul_eq_zero] at h2
@@ -461,7 +464,7 @@ lemma eq_C_of_derivative_eq_zero (h : derivative p = 0) : p = C (p.coeff 0) :=
 
 @[deprecated degree_derivative (since := "2026-06-03")]
 lemma degree_derivative_eq (p : R[X]) (hp : 0 < natDegree p) :
-    degree (derivative p) = (natDegree p - 1 : ℕ) :=
+    degree (derivative p) = (natDegree p ∸ 1 : ℕ) :=
   degree_derivative (by lia)
 
 end IsAddTorsionFree
@@ -478,29 +481,30 @@ theorem derivative_pow_succ (p : R[X]) (n : ℕ) :
       add_mul, add_mul, pow_succ, ← mul_assoc, C_1, one_mul]; simp [add_mul]
 
 theorem derivative_pow (p : R[X]) (n : ℕ) :
-    derivative (p ^ n) = C (n : R) * p ^ (n - 1) * derivative p :=
+    derivative (p ^ n) = C (n : R) * p ^ (n ∸ 1) * derivative p :=
   Nat.casesOn n (by simp) fun n ↦
-    by rw [p.derivative_pow_succ n, Nat.add_one_sub_one, n.cast_succ]
+    by rw [p.derivative_pow_succ n, Nat.add_one_monus_one, n.cast_succ]
 
 theorem derivative_sq (p : R[X]) : derivative (p ^ 2) = C 2 * p * derivative p := by
   rw [derivative_pow_succ, Nat.cast_one, one_add_one_eq_two, pow_one]
 
-theorem pow_sub_one_dvd_derivative_of_pow_dvd {p q : R[X]} {n : ℕ}
-    (dvd : q ^ n ∣ p) : q ^ (n - 1) ∣ derivative p := by
+theorem pow_monus_one_dvd_derivative_of_pow_dvd {p q : R[X]} {n : ℕ}
+    (dvd : q ^ n ∣ p) : q ^ (n ∸ 1) ∣ derivative p := by
   obtain ⟨r, rfl⟩ := dvd
   rw [derivative_mul, derivative_pow]
-  exact (((dvd_mul_left _ _).mul_right _).mul_right _).add ((pow_dvd_pow q n.pred_le).mul_right _)
+  exact (((dvd_mul_left _ _).mul_right _).mul_right _).add
+    ((pow_dvd_pow q (Nat.monus_one_le n)).mul_right _)
 
-theorem pow_sub_dvd_iterate_derivative_of_pow_dvd {p q : R[X]} {n : ℕ} (m : ℕ)
-    (dvd : q ^ n ∣ p) : q ^ (n - m) ∣ derivative^[m] p := by
+theorem pow_monus_dvd_iterate_derivative_of_pow_dvd {p q : R[X]} {n : ℕ} (m : ℕ)
+    (dvd : q ^ n ∣ p) : q ^ (n ∸ m) ∣ derivative^[m] p := by
   induction m generalizing p with
   | zero => simpa
   | succ m ih =>
-    rw [Nat.sub_succ, Function.iterate_succ']
-    exact pow_sub_one_dvd_derivative_of_pow_dvd (ih dvd)
+    rw [Nat.monus_succ, Function.iterate_succ']
+    exact pow_monus_one_dvd_derivative_of_pow_dvd (ih dvd)
 
-theorem pow_sub_dvd_iterate_derivative_pow (p : R[X]) (n m : ℕ) :
-    p ^ (n - m) ∣ derivative^[m] (p ^ n) := pow_sub_dvd_iterate_derivative_of_pow_dvd m dvd_rfl
+theorem pow_monus_dvd_iterate_derivative_pow (p : R[X]) (n m : ℕ) :
+    p ^ (n ∸ m) ∣ derivative^[m] (p ^ n) := pow_monus_dvd_iterate_derivative_of_pow_dvd m dvd_rfl
 
 theorem dvd_iterate_derivative_pow (f : R[X]) (n : ℕ) {m : ℕ} (c : R) (hm : m ≠ 0) :
     (n : R) ∣ eval c (derivative^[m] (f ^ n)) := by
@@ -510,45 +514,45 @@ theorem dvd_iterate_derivative_pow (f : R[X]) (n : ℕ) {m : ℕ} (c : R) (hm : 
   exact dvd_mul_right _ _
 
 theorem iterate_derivative_X_pow_eq_natCast_mul (n k : ℕ) :
-    derivative^[k] (X ^ n : R[X]) = ↑(Nat.descFactorial n k : R[X]) * X ^ (n - k) := by
+    derivative^[k] (X ^ n : R[X]) = ↑(Nat.descFactorial n k : R[X]) * X ^ (n ∸ k) := by
   induction k with
   | zero =>
-    rw [Function.iterate_zero_apply, tsub_zero, Nat.descFactorial_zero, Nat.cast_one, one_mul]
+    rw [Function.iterate_zero_apply, Nat.monus_zero, Nat.descFactorial_zero, Nat.cast_one, one_mul]
   | succ k ih =>
     rw [Function.iterate_succ_apply', ih, derivative_natCast_mul, derivative_X_pow, C_eq_natCast,
-      Nat.descFactorial_succ, Nat.sub_sub, Nat.cast_mul]
+      Nat.descFactorial_succ, Nat.monus_monus, Nat.cast_mul]
     simp [mul_assoc, mul_left_comm]
 
 theorem iterate_derivative_X_pow_eq_C_mul (n k : ℕ) :
-    derivative^[k] (X ^ n : R[X]) = C (Nat.descFactorial n k : R) * X ^ (n - k) := by
+    derivative^[k] (X ^ n : R[X]) = C (Nat.descFactorial n k : R) * X ^ (n ∸ k) := by
   rw [iterate_derivative_X_pow_eq_natCast_mul n k, C_eq_natCast]
 
 theorem iterate_derivative_X_pow_eq_smul (n : ℕ) (k : ℕ) :
-    derivative^[k] (X ^ n : R[X]) = (Nat.descFactorial n k : R) • X ^ (n - k) := by
+    derivative^[k] (X ^ n : R[X]) = (Nat.descFactorial n k : R) • X ^ (n ∸ k) := by
   rw [iterate_derivative_X_pow_eq_C_mul n k, smul_eq_C_mul]
 
 theorem derivative_X_add_C_pow (c : R) (m : ℕ) :
-    derivative ((X + C c) ^ m) = C (m : R) * (X + C c) ^ (m - 1) := by
+    derivative ((X + C c) ^ m) = C (m : R) * (X + C c) ^ (m ∸ 1) := by
   rw [derivative_pow, derivative_X_add_C, mul_one]
 
 theorem derivative_X_add_C_sq (c : R) : derivative ((X + C c) ^ 2) = C 2 * (X + C c) := by
   rw [derivative_sq, derivative_X_add_C, mul_one]
 
 theorem iterate_derivative_X_add_pow (n k : ℕ) (c : R) :
-    derivative^[k] ((X + C c) ^ n) = Nat.descFactorial n k • (X + C c) ^ (n - k) := by
+    derivative^[k] ((X + C c) ^ n) = Nat.descFactorial n k • (X + C c) ^ (n ∸ k) := by
   induction k with
   | zero => simp
   | succ k IH =>
-      simp [Nat.sub_succ', Function.iterate_succ_apply', IH, derivative_X_add_C_pow]
+      simp [Nat.monus_succ, Function.iterate_succ_apply', IH, derivative_X_add_C_pow]
       ring
 
 theorem iterate_derivative_mul_X_pow (n m : ℕ) (p : R[X]) :
     derivative^[n] (p * X ^ m) =
       ∑ k ∈ range (min m n).succ,
-        (n.choose k * m.descFactorial k) • (derivative^[n - k] p * X ^ (m - k)) := by
+        (n.choose k * m.descFactorial k) • (derivative^[n ∸ k] p * X ^ (m ∸ k)) := by
   have hsum : derivative^[n] (p * X ^ m) =
       ∑ k ∈ range n.succ,
-        (n.choose k * m.descFactorial k) • (derivative^[n - k] p * X ^ (m - k)) := by
+        (n.choose k * m.descFactorial k) • (derivative^[n ∸ k] p * X ^ (m ∸ k)) := by
     simp_rw [iterate_derivative_mul, iterate_derivative_X_pow_eq_smul, mul_smul]
     congr! 2 with k hk
     norm_cast
@@ -561,7 +565,7 @@ theorem iterate_derivative_mul_X_pow (n m : ℕ) (p : R[X]) :
   · simp [Nat.descFactorial_eq_zero_iff_lt.mpr hkm]
 
 theorem iterate_derivative_mul_X {n : ℕ} (p : R[X]) :
-    derivative^[n] (p * X) = (derivative^[n] p) * X + n • derivative^[n - 1] p := by
+    derivative^[n] (p * X) = (derivative^[n] p) * X + n • derivative^[n ∸ 1] p := by
   convert! p.iterate_derivative_mul_X_pow n 1; · simp
   rcases n with rfl | n <;> simp [sum_range_succ]
 
@@ -573,7 +577,7 @@ theorem iterate_derivative_derivative_mul_X {n : ℕ} (p : R[X]) :
 theorem iterate_derivative_derivative_mul_X_sq {n : ℕ} (p : R[X]) :
     derivative^[n] (derivative^[2] p * X ^ 2) =
       (derivative^[n + 2] p) * X ^ 2 + (2 * n) • (derivative^[n + 1] p) * X +
-        (n * (n - 1)) • derivative^[n] p := by
+        (n * (n ∸ 1)) • derivative^[n] p := by
   convert! (derivative^[2] p).iterate_derivative_mul_X_pow n 2
   rcases n with rfl | n; · simp
   rcases n with rfl | n; · simp [sum_range_succ, ← mul_assoc]
@@ -687,19 +691,19 @@ theorem eval_multiset_prod_X_sub_C_derivative [DecidableEq R]
   simpa using this
 
 theorem derivative_X_sub_C_pow (c : R) (m : ℕ) :
-    derivative ((X - C c) ^ m) = C (m : R) * (X - C c) ^ (m - 1) := by
+    derivative ((X - C c) ^ m) = C (m : R) * (X - C c) ^ (m ∸ 1) := by
   rw [derivative_pow, derivative_X_sub_C, mul_one]
 
 theorem derivative_X_sub_C_sq (c : R) : derivative ((X - C c) ^ 2) = C 2 * (X - C c) := by
   rw [derivative_sq, derivative_X_sub_C, mul_one]
 
 theorem iterate_derivative_X_sub_pow (n k : ℕ) (c : R) :
-    derivative^[k] ((X - C c) ^ n) = n.descFactorial k • (X - C c) ^ (n - k) := by
+    derivative^[k] ((X - C c) ^ n) = n.descFactorial k • (X - C c) ^ (n ∸ k) := by
   rw [sub_eq_add_neg, ← C_neg, iterate_derivative_X_add_pow]
 
 theorem iterate_derivative_X_sub_pow_self (n : ℕ) (c : R) :
     derivative^[n] ((X - C c) ^ n) = n.factorial := by
-  rw [iterate_derivative_X_sub_pow, n.sub_self, pow_zero, nsmul_one, n.descFactorial_self]
+  rw [iterate_derivative_X_sub_pow, Nat.monus_self, pow_zero, nsmul_one, n.descFactorial_self]
 
 theorem iterate_derivative_eq_zero_of_degree_lt {k : ℕ} {P : R[X]} (h : P.degree < k) :
     derivative^[k] P = 0 := by
@@ -721,33 +725,35 @@ theorem iterate_derivative_eq_zero_of_degree_lt {k : ℕ} {P : R[X]} (h : P.degr
 
 theorem iterate_derivative_prod_X_sub_C {k : ℕ} {S : Finset R} (hk : k ≤ #S) :
     derivative^[k] (∏ a ∈ S, (X - C a)) =
-    k.factorial * ∑ T ∈ S.powersetCard (#S - k), ∏ a ∈ T, (X - C a) := by
+    k.factorial * ∑ T ∈ S.powersetCard (#S ∸ k), ∏ a ∈ T, (X - C a) := by
   classical
   induction k
   case zero => simp
   case succ k ind =>
     specialize ind (Nat.le_of_succ_le hk)
+    have hk₁ := Nat.monus_add_cancel_of_le hk
+    have hk₀ := Nat.monus_add_cancel_of_le (Nat.le_of_succ_le hk)
     nth_rewrite 1 [add_comm]
     rw [Function.iterate_add_apply, Function.iterate_one, ind, ← nsmul_eq_mul, derivative_smul,
       nsmul_eq_mul, derivative_sum, Nat.factorial_succ, mul_comm (k + 1), Nat.cast_mul, mul_assoc]
     congr 1
     calc
-      ∑ T ∈ S.powersetCard (#S - k), derivative (∏ a ∈ T, (X - C a)) =
-      ∑ T ∈ S.powersetCard (#S - k), ∑ i ∈ T, ∏ a ∈ T.erase i, (X - C a) := by
+      ∑ T ∈ S.powersetCard (#S ∸ k), derivative (∏ a ∈ T, (X - C a)) =
+      ∑ T ∈ S.powersetCard (#S ∸ k), ∑ i ∈ T, ∏ a ∈ T.erase i, (X - C a) := by
         congr! with T hT
         simp_rw [derivative_prod_finset, derivative_X_sub_C, mul_one]
-      _ = ∑ (T ∈ S.powersetCard (#S - k)) (i ∈ S) with i ∈ T, ∏ a ∈ T.erase i, (X - C a) := by
+      _ = ∑ (T ∈ S.powersetCard (#S ∸ k)) (i ∈ S) with i ∈ T, ∏ a ∈ T.erase i, (X - C a) := by
         rw [← sum_finset_product']
         grind
-      _ = ∑ (T ∈ S.powersetCard (#S - (k + 1))) (i ∈ S) with i ∉ T, ∏ a ∈ T, (X - C a) := by
+      _ = ∑ (T ∈ S.powersetCard (#S ∸ (k + 1))) (i ∈ S) with i ∉ T, ∏ a ∈ T, (X - C a) := by
         apply sum_bij' (fun ⟨T, i⟩ _ => ⟨T.erase i, i⟩) (fun ⟨T, i⟩ _ => ⟨insert i T, i⟩)
         · intro r hr; dsimp at hr ⊢; congr 1; grind
         · intro r hr; dsimp at hr ⊢; congr 1; grind
         all_goals grind
-      _ = ∑ T ∈ S.powersetCard (#S - (k + 1)), ∑ i ∈ S \ T, ∏ a ∈ T, (X - C a) := by
+      _ = ∑ T ∈ S.powersetCard (#S ∸ (k + 1)), ∑ i ∈ S \ T, ∏ a ∈ T, (X - C a) := by
         rw [← sum_finset_product']
         grind
-      _ = (k + 1) * ∑ T ∈ S.powersetCard (#S - (k + 1)), ∏ a ∈ T, (X - C a) := by
+      _ = (k + 1) * ∑ T ∈ S.powersetCard (#S ∸ (k + 1)), ∏ a ∈ T, (X - C a) := by
         rw [mul_sum]
         congr! 1 with T hT
         simp [sum_const, show #(S \ T) = k + 1 by grind]

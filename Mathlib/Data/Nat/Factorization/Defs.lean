@@ -286,8 +286,8 @@ theorem prod_pow_dvd_of_le_factorization (hf : f ≤ n.factorization) : f.prod (
 
 theorem dvd_prod_pow_of_factorization_le (hn : n ≠ 0) (hf : n.factorization ≤ f) :
     n ∣ f.prod (· ^ ·) := by
-  rw [← add_tsub_cancel_of_le hf, Finsupp.prod_add_index' (by simp) Nat.pow_add,
-    prod_factorization_pow_eq_self hn]
+  obtain ⟨g, rfl⟩ := exists_add_of_le hf
+  rw [Finsupp.prod_add_index' (by simp) Nat.pow_add, prod_factorization_pow_eq_self hn]
   apply n.dvd_mul_right
 
 theorem dvd_iff_exists_le_factorization {d : ℕ} (hd : d ≠ 0) (hn : n ≠ 0) :

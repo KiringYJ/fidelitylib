@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Combinatorics.Additive.PluenneckeRuzsa
 public import Mathlib.Data.Fin.VecNotation
@@ -38,7 +39,7 @@ variable {G : Type*} [DecidableEq G] [Group G] {A : Finset G} {k K : ℝ} {m : �
 private lemma inductive_claim_mul (hm : 3 ≤ m)
     (h : ∀ ε : Fin 3 → ℤ, (∀ i, |ε i| = 1) → #((finRange 3).map fun i ↦ A ^ ε i).prod ≤ k * #A)
     (ε : Fin m → ℤ) (hε : ∀ i, |ε i| = 1) :
-    #((finRange m).map fun i ↦ A ^ ε i).prod ≤ k ^ (m - 2) * #A := by
+    #((finRange m).map fun i ↦ A ^ ε i).prod ≤ k ^ (m ∸ 2) * #A := by
   induction m, hm using Nat.le_induction with
   | base => simpa using h ε hε
   | succ m hm ih =>
@@ -61,7 +62,7 @@ private lemma inductive_claim_mul (hm : 3 ≤ m)
       _ ≤ #(A * V) * #(A * W) := by norm_cast; exact ruzsa_triangle_inequality_invMul_mul_mul ..
       _ = #(π ![1, -ε 1, -ε 0]) * #(π <| Fin.cons 1 <| tail <| tail ε) := by
         simp [π, V, W, List.finRange_succ, Fin.tail, Function.comp_def]
-      _ ≤ (k * #A) * (k ^ (m - 1) * #A) := by
+      _ ≤ (k * #A) * (k ^ (m ∸ 1) * #A) := by
         gcongr
         · exact h ![1, -ε 1, -ε 0] fun i ↦ by fin_cases i <;> simp [hε]
         · exact ih (Fin.cons 1 <| tail <| tail ε) <| Fin.cons (by simp) (by simp [hε, Fin.tail])
@@ -136,7 +137,7 @@ When `A` is symmetric (`-A = A`), the base of the exponential can be lowered fro
 where `K` is the tripling constant. See `Finset.small_nsmul_of_small_tripling`. -/]
 lemma small_alternating_pow_of_small_tripling (hm : 3 ≤ m) (hA : #(A ^ 3) ≤ K * #A) (ε : Fin m → ℤ)
     (hε : ∀ i, |ε i| = 1) :
-    #((finRange m).map fun i ↦ A ^ ε i).prod ≤ K ^ (3 * (m - 2)) * #A := by
+    #((finRange m).map fun i ↦ A ^ ε i).prod ≤ K ^ (3 * (m ∸ 2)) * #A := by
   have hm₀ : m ≠ 0 := by positivity
   have hε₀ i : ε i ≠ 0 := fun h ↦ by simpa [h] using hε i
   obtain rfl | hA₀ := A.eq_empty_or_nonempty
@@ -175,12 +176,12 @@ in the sense that `|m • A|` is at most `|A|` times a constant exponential in `
 See also `Finset.small_alternating_nsmul_of_small_tripling` for a version with a weaker constant but
 which encompasses non-symmetric sets. -/]
 lemma small_pow_of_small_tripling (hm : 3 ≤ m) (hA : #(A ^ 3) ≤ K * #A) (hAsymm : A⁻¹ = A) :
-    #(A ^ m) ≤ K ^ (m - 2) * #A := by
+    #(A ^ m) ≤ K ^ (m ∸ 2) * #A := by
   have (ε : ℤ) (hε : |ε| = 1) : A ^ ε = A := by
     obtain rfl | rfl := eq_or_eq_neg_of_abs_eq hε <;> simp [hAsymm]
   calc
     (#(A ^ m) : ℝ) = #((finRange m).map fun i ↦ A ^ 1).prod := by simp
-    _ ≤ K ^ (m - 2) * #A :=
+    _ ≤ K ^ (m ∸ 2) * #A :=
       inductive_claim_mul hm (fun δ hδ ↦ by simpa [this _ (hδ _), pow_succ'] using hA) _ (by simp)
 
 end Finset

@@ -5,6 +5,7 @@ Authors: Beibei Xiong, Yu Shao, Weijie Jiang, Zhengfeng Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Data.Nat.Factorial.Basic
 public import Mathlib.Data.Nat.Choose.Basic
@@ -73,13 +74,13 @@ theorem stirlingFirst_succ_zero (n : ℕ) : stirlingFirst (succ n) 0 = 0 :=
   rfl
 
 theorem stirlingFirst_succ_left (n k : ℕ) (hk : k ≠ 0) :
-    stirlingFirst (n + 1) k = n * stirlingFirst n k + stirlingFirst n (k - 1) := by
+    stirlingFirst (n + 1) k = n * stirlingFirst n k + stirlingFirst n (k ∸ 1) := by
   obtain ⟨l, rfl⟩ := Nat.exists_eq_add_of_le' (Nat.pos_of_ne_zero hk)
   rfl
 
 theorem stirlingFirst_succ_right (n k : ℕ) (hn : n ≠ 0) :
     stirlingFirst n (k + 1) =
-      (n - 1) * stirlingFirst (n - 1) (k + 1) + stirlingFirst (n - 1) k := by
+      (n ∸ 1) * stirlingFirst (n ∸ 1) (k + 1) + stirlingFirst (n ∸ 1) k := by
   obtain ⟨l, rfl⟩ := Nat.exists_eq_add_of_le' (Nat.pos_of_ne_zero hn)
   rfl
 
@@ -137,13 +138,13 @@ theorem stirlingSecond_succ_zero (n : ℕ) : stirlingSecond (succ n) 0 = 0 :=
   rfl
 
 theorem stirlingSecond_succ_left (n k : ℕ) (hk : k ≠ 0) :
-    stirlingSecond (n + 1) k = k * stirlingSecond n k + stirlingSecond n (k - 1) := by
+    stirlingSecond (n + 1) k = k * stirlingSecond n k + stirlingSecond n (k ∸ 1) := by
   obtain ⟨l, rfl⟩ := Nat.exists_eq_add_of_le' (Nat.pos_of_ne_zero hk)
   rfl
 
 theorem stirlingSecond_succ_right (n k : ℕ) (hn : n ≠ 0) :
     stirlingSecond n (k + 1) =
-      (k + 1) * stirlingSecond (n - 1) (k + 1) + stirlingSecond (n - 1) k := by
+      (k + 1) * stirlingSecond (n ∸ 1) (k + 1) + stirlingSecond (n ∸ 1) k := by
   obtain ⟨l, rfl⟩ := Nat.exists_eq_add_of_le' (Nat.pos_of_ne_zero hn)
   rfl
 

@@ -5,6 +5,7 @@ Authors: Chris Hughes
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.CharP.Basic
 public import Mathlib.Algebra.GroupWithZero.Units.Fintype
 public import Mathlib.Algebra.Ring.Prod
@@ -271,7 +272,7 @@ theorem intCast_cast (i : ZMod n) : ((cast i : ℤ) : R) = cast i :=
 
 theorem cast_add_eq_ite {n : ℕ} (a b : ZMod n) :
     (cast (a + b) : ℤ) =
-      if (n : ℤ) ≤ cast a + cast b then (cast a + cast b - n : ℤ) else cast a + cast b := by
+      if (n : ℤ) ≤ cast a + cast b then cast a + cast b - (n : ℤ) else cast a + cast b := by
   rcases n with - | n
   · simp; rfl
   change Fin (n + 1) at a b
@@ -279,7 +280,7 @@ theorem cast_add_eq_ite {n : ℕ} (a b : ZMod n) :
   simp only [Fin.val_add_eq_ite, Int.natCast_succ]
   norm_cast
   split_ifs with h
-  · rw [Nat.cast_sub h]
+  · rw [Nat.cast_monus h]
     congr
   · rfl
 
@@ -301,7 +302,7 @@ theorem cast_one (h : m ∣ n) : (cast (1 : ZMod n) : R) = 1 := by
     subsingleton [CharP.CharOne.subsingleton]
   rw [Nat.mod_eq_of_lt]
   · exact Nat.cast_one
-  exact Nat.lt_of_sub_eq_succ rfl
+  exact Nat.lt_of_monus_eq_succ rfl
 
 set_option backward.isDefEq.respectTransparency false in
 @[simp]
@@ -310,9 +311,9 @@ theorem cast_add (h : m ∣ n) (a b : ZMod n) : (cast (a + b : ZMod n) : R) = ca
   · apply Int.cast_add
   symm
   dsimp [ZMod, ZMod.cast, ZMod.val]
-  rw [← Nat.cast_add, Fin.val_add, ← sub_eq_zero, ← Nat.cast_sub (Nat.mod_le _ _),
+  rw [← Nat.cast_add, Fin.val_add, ← sub_eq_zero, ← Nat.cast_monus (Nat.mod_le _ _),
     @CharP.cast_eq_zero_iff R _ m]
-  exact h.trans (Nat.dvd_sub_mod _)
+  exact h.trans (Nat.dvd_monus_mod _)
 
 set_option backward.isDefEq.respectTransparency false in
 @[simp]
@@ -321,9 +322,9 @@ theorem cast_mul (h : m ∣ n) (a b : ZMod n) : (cast (a * b : ZMod n) : R) = ca
   · apply Int.cast_mul
   symm
   dsimp [ZMod, ZMod.cast, ZMod.val]
-  rw [← Nat.cast_mul, Fin.val_mul, ← sub_eq_zero, ← Nat.cast_sub (Nat.mod_le _ _),
+  rw [← Nat.cast_mul, Fin.val_mul, ← sub_eq_zero, ← Nat.cast_monus (Nat.mod_le _ _),
     @CharP.cast_eq_zero_iff R _ m]
-  exact h.trans (Nat.dvd_sub_mod _)
+  exact h.trans (Nat.dvd_monus_mod _)
 
 /-- The canonical ring homomorphism from `ZMod n` to a ring of characteristic dividing `n`.
 
@@ -553,7 +554,7 @@ theorem val_neg_one (n : ℕ) : (-1 : ZMod n.succ).val = n := by
 
 set_option backward.isDefEq.respectTransparency false in
 /-- `-1 : ZMod n` lifts to `n - 1 : R`. This avoids the characteristic assumption in `cast_neg`. -/
-theorem cast_neg_one {R : Type*} [Ring R] (n : ℕ) : cast (-1 : ZMod n) = (n - 1 : R) := by
+theorem cast_neg_one {R : Type*} [Ring R] (n : ℕ) : cast (-1 : ZMod n) = (n : R) - 1 := by
   rcases n with - | n
   · dsimp [ZMod, ZMod.cast]; simp
   · rw [← natCast_val, val_neg_one, Nat.cast_succ, add_sub_cancel_right]
@@ -567,10 +568,9 @@ theorem cast_sub_one {R : Type*} [Ring R] {n : ℕ} (k : ZMod n) :
     · dsimp [ZMod, ZMod.cast]
       rw [Int.cast_sub, Int.cast_one]
     · dsimp [ZMod, ZMod.cast, ZMod.val]
-      rw [Fin.coe_sub_one, ite_eq_right]
-      · rw [Nat.cast_sub, Nat.cast_one]
-        rwa [Fin.ext_iff, Fin.val_zero, ← Ne, ← Nat.one_le_iff_ne_zero] at hk
-      · exact hk
+      have hval : Fin.val (k - 1) = Fin.val k ∸ 1 := Fin.val_sub_one_of_ne_zero hk
+      rw [hval, Nat.cast_monus, Nat.cast_one]
+      rwa [Fin.ext_iff, Fin.val_zero, ← Ne, ← Nat.one_le_iff_ne_zero] at hk
 
 theorem natCast_eq_iff (p : ℕ) (n : ℕ) (z : ZMod p) [NeZero p] :
     ↑n = z ↔ ∃ k, n = z.val + p * k := by
@@ -666,9 +666,9 @@ theorem val_add_val_of_le {n : ℕ} [NeZero n] {a b : ZMod n} (h : n ≤ a.val +
   rwa [Nat.mod_eq_of_lt (val_lt _), Nat.mod_eq_of_lt (val_lt _)]
 
 theorem val_add_of_le {n : ℕ} [NeZero n] {a b : ZMod n} (h : n ≤ a.val + b.val) :
-    (a + b).val = a.val + b.val - n := by
+    (a + b).val = a.val + b.val ∸ n := by
   rw [val_add_val_of_le h]
-  exact eq_tsub_of_add_eq rfl
+  exact Nat.eq_monus_of_add_eq rfl
 
 theorem val_add_le {n : ℕ} (a b : ZMod n) : (a + b).val ≤ a.val + b.val := by
   cases n
@@ -971,33 +971,33 @@ theorem val_cast_zmod_lt {m : ℕ} [NeZero m] (n : ℕ) [NeZero n] (a : ZMod m) 
     apply lt_of_le_of_lt (Nat.le_of_lt_succ (ZMod.val_lt a)) h
   · apply lt_of_lt_of_le (ZMod.val_lt _) (le_trans h (Nat.le_succ m))
 
-theorem neg_val' {n : ℕ} [NeZero n] (a : ZMod n) : (-a).val = (n - a.val) % n :=
+theorem neg_val' {n : ℕ} [NeZero n] (a : ZMod n) : (-a).val = (n ∸ a.val) % n :=
   calc
     (-a).val = val (-a) % n := by rw [Nat.mod_eq_of_lt (-a).val_lt]
-    _ = (n - val a) % n :=
+    _ = (n ∸ val a) % n :=
       Nat.ModEq.add_right_cancel' (val a)
         (by
-          rw [Nat.ModEq, ← val_add, neg_add_cancel, tsub_add_cancel_of_le a.val_le, Nat.mod_self,
-            val_zero])
+          rw [Nat.ModEq, ← val_add, neg_add_cancel, Nat.monus_add_cancel_of_le a.val_le,
+            Nat.mod_self, val_zero])
 
-theorem neg_val {n : ℕ} [NeZero n] (a : ZMod n) : (-a).val = if a = 0 then 0 else n - a.val := by
+theorem neg_val {n : ℕ} [NeZero n] (a : ZMod n) : (-a).val = if a = 0 then 0 else n ∸ a.val := by
   rw [neg_val']
-  by_cases h : a = 0; · rw [ite_eq_left h, h, val_zero, tsub_zero, Nat.mod_self]
+  by_cases h : a = 0; · rw [ite_eq_left h, h, val_zero, Nat.monus_zero, Nat.mod_self]
   rw [ite_eq_right h]
   apply Nat.mod_eq_of_lt
-  exact Nat.sub_lt (NeZero.pos n) (val_pos.mpr h)
+  exact Nat.monus_lt (NeZero.pos n) (val_pos.mpr h)
 
 theorem val_neg_of_ne_zero {n : ℕ} [nz : NeZero n] (a : ZMod n) [na : NeZero a] :
-    (-a).val = n - a.val := by simp_all [neg_val a, na.out]
+    (-a).val = n ∸ a.val := by simp_all [neg_val a, na.out]
 
 theorem val_sub {n : ℕ} [NeZero n] {a b : ZMod n} (h : b.val ≤ a.val) :
-    (a - b).val = a.val - b.val := by
+    (a - b).val = a.val ∸ b.val := by
   by_cases hb : b = 0
   · cases hb; simp
   · have : NeZero b := ⟨hb⟩
-    rw [sub_eq_add_neg, val_add, val_neg_of_ne_zero, ← Nat.add_sub_assoc (le_of_lt (val_lt _)),
-      add_comm, Nat.add_sub_assoc h, Nat.add_mod_left]
-    apply Nat.mod_eq_of_lt (tsub_lt_of_lt (val_lt _))
+    rw [sub_eq_add_neg, val_add, val_neg_of_ne_zero, ← Nat.add_monus_assoc (le_of_lt (val_lt _)),
+      add_comm, Nat.add_monus_assoc h, Nat.add_mod_left]
+    apply Nat.mod_eq_of_lt (Nat.monus_lt_of_lt (val_lt _))
 
 theorem val_cast_eq_val_of_lt {m n : ℕ} [nzm : NeZero m] {a : ZMod m}
     (h : a.val < n) : (a.cast : ZMod n).val = a.val := by

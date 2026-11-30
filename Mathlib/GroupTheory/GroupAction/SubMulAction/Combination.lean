@@ -6,6 +6,7 @@ Authors: Antoine Chambert-Loir
 
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Set.PowersetCard
 public import Mathlib.GroupTheory.SpecificGroups.Alternating.MaximalSubgroups
 
@@ -279,13 +280,13 @@ that is, when `n = 0` or `Nat.card α ≤ n`. -/
 theorem isPretransitive_alternatingGroup [Fintype α] (hα : 3 ≤ Nat.card α) :
     IsPretransitive (alternatingGroup α) (powersetCard α n) := by
   wlog! hn : 2 * n ≤ Nat.card α
-  · have : IsPretransitive (alternatingGroup α) (powersetCard α (Nat.card α - n)) := by
+  · have : IsPretransitive (alternatingGroup α) (powersetCard α (Nat.card α ∸ n)) := by
       apply this hα
       grind
     by_cases hn' : n ≤ Nat.card α
     · apply IsPretransitive.of_surjective_map
         (mulActionHom_compl_bijective (alternatingGroup α) α _).surjective this
-      aesop
+      simpa only [Nat.card_eq_fintype_card] using Nat.add_monus_cancel_of_le hn'
     · suffices Subsingleton (powersetCard α n) by infer_instance
       rw [not_le] at hn'
       rw [← Finite.card_le_one_iff_subsingleton, powersetCard.card,
@@ -298,7 +299,7 @@ theorem isPretransitive_alternatingGroup [Fintype α] (hα : 3 ≤ Nat.card α) 
   · rw [is_one_pretransitive_iff]
     exact alternatingGroup.isPretransitive_of_three_le_card α hα
   have := alternatingGroup.isMultiplyPretransitive α
-  apply isMultiplyPretransitive_of_le (n := Nat.card α - 2) <;> grind
+  apply isMultiplyPretransitive_of_le (n := Nat.card α ∸ 2) <;> grind
 
 set_option backward.isDefEq.respectTransparency false in
 /-- The action of `alternatingGroup α` on `Set.powersetCard α n` is preprimitive

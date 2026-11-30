@@ -28,7 +28,7 @@ def measureImport (choice : Choice) : MetaM (Nat × PreDiscrTrees) := do
   let (tasks, _) ← foldImportedDecls {} { transparency := .reducible, proj := .no }
     (Entries.addConst choice (← getEnv))
   let pre : PreDiscrTrees ← MonadExcept.ofExcept <| tasks.foldlM (·.append <$> ·.get) {}
-  return ((← IO.monoMsNow) - t0, pre)
+  return ((← IO.monoMsNow) ∸ t0, pre)
 
 run_meta
   let (all, _) ← measureImport { rw := true, grw := true, app := true, appAt := true }

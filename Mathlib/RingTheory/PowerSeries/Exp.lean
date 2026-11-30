@@ -5,6 +5,7 @@ Authors: Yuma Mizuno, Ralf Stephan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Algebra.Rat
 public import Mathlib.Data.Nat.Cast.Field
 public import Mathlib.RingTheory.PowerSeries.Derivative
@@ -129,14 +130,14 @@ theorem exp_mul_exp_eq_exp_add [Algebra ℚ A] (a b : A) :
   apply sum_congr rfl
   rintro x hx
   suffices
-    a ^ x * b ^ (n - x) *
-        (algebraMap ℚ A (1 / ↑x.factorial) * algebraMap ℚ A (1 / ↑(n - x).factorial)) =
-      a ^ x * b ^ (n - x) * (↑(n.choose x) * (algebraMap ℚ A) (1 / ↑n.factorial))
+    a ^ x * b ^ (n ∸ x) *
+        (algebraMap ℚ A (1 / ↑x.factorial) * algebraMap ℚ A (1 / ↑(n ∸ x).factorial)) =
+      a ^ x * b ^ (n ∸ x) * (↑(n.choose x) * (algebraMap ℚ A) (1 / ↑n.factorial))
     by convert! this using 1 <;> ring
   congr 1
   rw [← map_natCast (algebraMap ℚ A) (n.choose x), ← map_mul, ← map_mul]
   refine RingHom.congr_arg _ ?_
-  have h : ((n.choose x : ℕ) : ℚ) * (x ! : ℚ) * ((n - x)! : ℚ) = (n ! : ℚ) := by
+  have h : ((n.choose x : ℕ) : ℚ) * (x ! : ℚ) * ((n ∸ x)! : ℚ) = (n ! : ℚ) := by
     exact_mod_cast Nat.choose_mul_factorial_mul_factorial (mem_range_succ_iff.1 hx)
   field_simp
   rw [← h]

@@ -6,6 +6,7 @@ Authors: Yi-Jing Tseng
 module
 
 public import Init.Data.Int.DivMod.Lemmas
+public import Mathlib.Data.Nat.Monus.Defs
 public meta import Lean.Elab.Tactic.Omega
 import Mathlib.Tactic.Linter.Header
 
@@ -26,7 +27,7 @@ undetermined.
 
 The natural quotient is computed from a remainder. Set `c = a + 1` and
 `s = (c * a + a) % (c * b + 1)`. If `a = b * q + r` with `r < b` and `b ≠ 0`, then `q ≤ a`
-and `s = c * r + (a - q)`. Hence `a - s % c = q`. The reconstruction proof uses induction
+and `s = c * r + (a ∸ q)`. Hence `a ∸ s % c = q`. The reconstruction proof uses induction
 on the remainder algorithm.
 
 ## References
@@ -65,37 +66,44 @@ computed from its complement modulo one more than the dividend. -/
 @[expose] def euclideanDiv (a b : Nat) (hb : b ≠ 0 := by checked_native_nonzero) : Nat :=
   have _ := hb
   let c := a + 1
-  a - ((c * a + a) % (c * b + 1)) % c
+  a ∸ ((c * a + a) % (c * b + 1)) % c
 
 private theorem euclideanDiv_eq_of_mul_add_eq (a b q r : Nat) (hq : q ≤ a) (hr : r < b)
     (he : b * q + r = a) :
     euclideanDiv a b (Nat.ne_of_gt (Nat.lt_of_le_of_lt (Nat.zero_le r) hr)) = q := by
   let c := a + 1
-  have hsmall : a - q < c := Nat.lt_succ_of_le (Nat.sub_le ..)
-  have hbound : c * r + (a - q) < c * b + 1 := by
+  have hsmall : a ∸ q < c := Nat.lt_succ_of_le (Nat.sub_le a q)
+  have hcancel : (a ∸ q) + q = a := Nat.sub_add_cancel hq
+  have hbound : c * r + (a ∸ q) < c * b + 1 := by
     have h := Nat.mul_le_mul_left c hr
     rw [Nat.mul_succ] at h
     omega
-  have hrepr : (c * b + 1) * q + (c * r + (a - q)) = c * a + a := by
+  have hrepr : (c * b + 1) * q + (c * r + (a ∸ q)) = c * a + a := by
     have h := congrArg (c * ·) he
     simp only [Nat.mul_add, ← Nat.mul_assoc] at h
     rw [Nat.add_mul, Nat.one_mul]
     omega
-  change a - ((c * a + a) % (c * b + 1)) % c = q
+  have hcomp : a ∸ (a ∸ q) = q := Nat.sub_sub_self hq
+  change a ∸ ((c * a + a) % (c * b + 1)) % c = q
   rw [← hrepr, Nat.mul_add_mod_self_left, Nat.mod_eq_of_lt hbound, Nat.mul_add_mod_self_left,
-    Nat.mod_eq_of_lt hsmall, Nat.sub_sub_self hq]
+    Nat.mod_eq_of_lt hsmall, hcomp]
 
 private theorem exists_mul_add_mod (a b : Nat) (hb : b ≠ 0) :
     ∃ q ≤ a, b * q + a % b = a := by
-  induction a, b using Nat.mod.inductionOn with
-  | base a b h =>
+  let P (a b : Nat) := b ≠ 0 → ∃ q ≤ a, b * q + a % b = a
+  have step (a b : Nat) (h : 0 < b ∧ b ≤ a) (ih : P (a ∸ b) b) : P a b := by
+    intro hb
+    obtain ⟨q, hq, he⟩ := ih hb
+    have hlt : a ∸ b < a := Nat.sub_lt (Nat.lt_of_lt_of_le h.1 h.2) h.1
+    have hmod : a % b = (a ∸ b) % b := Nat.mod_eq_sub_mod h.2
+    have hcancel : (a ∸ b) + b = a := Nat.sub_add_cancel h.2
+    refine ⟨q + 1, Nat.succ_le_of_lt (Nat.lt_of_le_of_lt hq hlt), ?_⟩
+    rw [hmod, Nat.mul_succ, Nat.add_right_comm, he, hcancel]
+  have base (a b : Nat) (h : ¬ (0 < b ∧ b ≤ a)) : P a b := by
+    intro hb
     have hab : a < b := Nat.lt_of_not_ge fun hab => h ⟨Nat.pos_of_ne_zero hb, hab⟩
     exact ⟨0, Nat.zero_le _, by rw [Nat.mul_zero, Nat.zero_add, Nat.mod_eq_of_lt hab]⟩
-  | ind a b h ih =>
-    obtain ⟨q, hq, he⟩ := ih hb
-    have hlt := Nat.sub_lt (Nat.lt_of_lt_of_le h.1 h.2) h.1
-    refine ⟨q + 1, Nat.succ_le_of_lt (Nat.lt_of_le_of_lt hq hlt), ?_⟩
-    rw [Nat.mod_eq_sub_mod h.2, Nat.mul_succ, Nat.add_right_comm, he, Nat.sub_add_cancel h.2]
+  exact Nat.mod.inductionOn (motive := P) a b step base hb
 
 /-- A nonzero divisor times its quotient, plus the remainder, recovers the dividend. -/
 theorem euclideanDiv_mul_add_mod (a b : Nat) (hb : b ≠ 0) :
@@ -207,7 +215,8 @@ theorem euclideanDiv_add (a c : Nat) {b : Nat} (hb : b ≠ 0) :
   have hrc := Nat.mod_lt c (Nat.pos_of_ne_zero hb)
   by_cases h : b ≤ a % b + c % b
   · rw [ite_eq_left h]
-    refine euclideanDiv_eq_of_remainder (r := a % b + c % b - b) hb ?_ (by omega)
+    have hcancel : (a % b + c % b ∸ b) + b = a % b + c % b := Nat.sub_add_cancel h
+    refine euclideanDiv_eq_of_remainder (r := a % b + c % b ∸ b) hb ?_ (by omega)
     simp only [Nat.mul_add, Nat.mul_one]
     omega
   · rw [ite_eq_right h, Nat.add_zero]

@@ -31,13 +31,13 @@ section DivisionSemiring
 variable [DivisionSemiring K] [CharZero K]
 
 theorem cast_choose {a b : ℕ} (h : a ≤ b) :
-    (b.choose a : K) = Checked.div (b ! : K) ((a ! : K) * ((b - a)! : K)) := by
+    (b.choose a : K) = Checked.div (b ! : K) ((a ! : K) * ((b ∸ a)! : K)) := by
   rw [eq_div_iff_mul_eq]
   rw_mod_cast [← mul_assoc, choose_mul_factorial_mul_factorial h]
 
 theorem cast_add_choose {a b : ℕ} :
     ((a + b).choose a : K) = Checked.div ((a + b)! : K) ((a ! : K) * (b ! : K)) := by
-  simpa only [Nat.add_sub_cancel_left] using cast_choose K (le_add_right a b)
+  simpa only [Nat.add_monus_cancel_left] using cast_choose K (le_add_right a b)
 
 end DivisionSemiring
 

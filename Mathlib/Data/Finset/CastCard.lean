@@ -37,16 +37,16 @@ variable [DecidableEq α] [AddGroupWithOne R]
   This result is casted to any additive group with 1,
   so that we don't have to work with `ℕ`-subtraction. -/
 -- @[simp] -- removed because LHS is not in simp normal form
-theorem cast_card_erase_of_mem (hs : a ∈ s) : (#(s.erase a) : R) = #s - 1 := by
+theorem cast_card_erase_of_mem (hs : a ∈ s) : (#(s.erase a) : R) = (#s : R) - 1 := by
   rw [← card_erase_add_one hs, cast_add, cast_one, eq_sub_iff_add_eq]
 
-lemma cast_card_inter : (#(s ∩ t) : R) = #s + #t - #(s ∪ t) := by
+lemma cast_card_inter : (#(s ∩ t) : R) = (#s : R) + (#t : R) - (#(s ∪ t) : R) := by
   rw [eq_sub_iff_add_eq, ← cast_add, card_inter_add_card_union, cast_add]
 
-lemma cast_card_union : (#(s ∪ t) : R) = #s + #t - #(s ∩ t) := by
+lemma cast_card_union : (#(s ∪ t) : R) = (#s : R) + (#t : R) - (#(s ∩ t) : R) := by
   rw [eq_sub_iff_add_eq, ← cast_add, card_union_add_card_inter, cast_add]
 
-lemma cast_card_sdiff (h : s ⊆ t) : (#(t \ s) : R) = #t - #s := by
-  rw [card_sdiff_of_subset h, Nat.cast_sub (card_mono h)]
+lemma cast_card_sdiff (h : s ⊆ t) : (#(t \ s) : R) = (#t : R) - (#s : R) := by
+  rw [card_sdiff_of_subset h, Nat.cast_monus (card_mono h)]
 
 end Finset

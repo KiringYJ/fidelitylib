@@ -5,6 +5,7 @@ Authors: Johannes Hölzl, Jeremy Avigad, Yury Kudryashov, Patrick Massot
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Order.Filter.Bases.Basic
 public import Mathlib.Order.Filter.AtTopBot.Tendsto
 public import Mathlib.Order.Nat
@@ -321,17 +322,17 @@ theorem tendsto_comp_val_Ici_atTop [Preorder α] [IsDirectedOrder α]
   rw [← map_val_Ici_atTop a, tendsto_map'_iff, Function.comp_def]
 
 theorem map_add_atTop_eq_nat (k : ℕ) : map (fun a => a + k) atTop = atTop :=
-  map_atTop_eq_of_gc (· - k) k (fun _ _ h => Nat.add_le_add_right h k)
-    (fun _ _ h => (Nat.le_sub_iff_add_le h).symm) fun a h => by rw [Nat.sub_add_cancel h]
+  map_atTop_eq_of_gc (· ∸ k) k (fun _ _ h => Nat.add_le_add_right h k)
+    (fun _ _ h => (Nat.le_monus_iff_add_le h).symm) fun a h => by rw [Nat.monus_add_cancel_of_le h]
 
-theorem map_sub_atTop_eq_nat (k : ℕ) : map (fun a => a - k) atTop = atTop :=
-  map_atTop_eq_of_gc (· + k) 0 (fun _ _ h => Nat.sub_le_sub_right h _)
-    (fun _ _ _ => Nat.sub_le_iff_le_add) fun b _ => by rw [Nat.add_sub_cancel_right]
+theorem map_sub_atTop_eq_nat (k : ℕ) : map (fun a => a ∸ k) atTop = atTop :=
+  map_atTop_eq_of_gc (· + k) 0 (fun _ _ h => Nat.monus_le_monus_right h _)
+    (fun _ _ _ => Nat.monus_le_iff_le_add) fun b _ => by rw [Nat.add_monus_cancel_right]
 
 theorem tendsto_add_atTop_nat (k : ℕ) : Tendsto (fun a => a + k) atTop atTop :=
   le_of_eq (map_add_atTop_eq_nat k)
 
-theorem tendsto_sub_atTop_nat (k : ℕ) : Tendsto (fun a => a - k) atTop atTop :=
+theorem tendsto_sub_atTop_nat (k : ℕ) : Tendsto (fun a => a ∸ k) atTop atTop :=
   le_of_eq (map_sub_atTop_eq_nat k)
 
 theorem tendsto_add_atTop_iff_nat {f : ℕ → α} {l : Filter α} (k : ℕ) :
@@ -341,7 +342,7 @@ theorem tendsto_add_atTop_iff_nat {f : ℕ → α} {l : Filter α} (k : ℕ) :
 
 theorem map_div_atTop_eq_nat (k : ℕ) (hk : 0 < k) :
     map (fun a => Nat.euclideanDiv a k hk.ne') atTop = atTop := by
-  refine map_atTop_eq_of_gc (fun b => k * b + (k - 1)) 1 ?_ ?_ ?_
+  refine map_atTop_eq_of_gc (fun b => k * b + (k ∸ 1)) 1 ?_ ?_ ?_
   · intro a b hab
     apply (Nat.le_euclideanDiv_iff_mul_le hk.ne').2
     exact ((Nat.le_euclideanDiv_iff_mul_le hk.ne').1 le_rfl).trans hab

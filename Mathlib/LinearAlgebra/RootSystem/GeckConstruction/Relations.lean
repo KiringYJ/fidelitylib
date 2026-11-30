@@ -102,7 +102,7 @@ private lemma lie_e_f_same_aux (k : ι) (hki : k ≠ i) (hki' : k ≠ P.reflecti
               (P.chainBotCoeff i x + 1 : R) * (P.chainTopCoeff i k + 1) else 0) -
             (∑ x, if P.root k = P.root x - P.root i then
               (P.chainTopCoeff i x + 1 : R) * (P.chainBotCoeff i k + 1) else 0) =
-      P.chainBotCoeff i k - P.chainTopCoeff i k by
+      (P.chainBotCoeff i k : R) - (P.chainTopCoeff i k : R) by
     have aux (x : ι) : P.root x = P.root k - P.root i ↔ P.root k = P.root i + P.root x := by
       rw [eq_sub_iff_add_eq', eq_comm]
     have aux' (x : ι) : P.root x = P.root i + P.root k ↔ P.root k = P.root x - P.root i := by

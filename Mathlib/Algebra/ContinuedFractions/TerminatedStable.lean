@@ -65,7 +65,7 @@ theorem convs'Aux_stable_of_terminated {s : Stream'.Seq <| Pair K} (n_le_m : n �
 theorem conts_stable_of_terminated (n_le_m : n ≤ m) (terminatedAt_n : g.TerminatedAt n) :
     g.conts m = g.conts n := by
   simp only [nth_cont_eq_succ_nth_contAux,
-    contsAux_stable_of_terminated (Nat.pred_le_iff.mp n_le_m) terminatedAt_n]
+    contsAux_stable_of_terminated (Nat.succ_le_succ n_le_m) terminatedAt_n]
 
 theorem nums_stable_of_terminated (n_le_m : n ≤ m) (terminatedAt_n : g.TerminatedAt n) :
     g.nums m = g.nums n := by

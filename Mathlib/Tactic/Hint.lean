@@ -101,7 +101,8 @@ If one tactic succeeds and closes the goal, we don't look at subsequent tactics.
 -- TODO With widget support, could we run the tactics in parallel
 --      and do live updates of the widget as results come in?
 def hint (stx : Syntax) : TacticM Unit := withMainContext do
-  let tacs := (← getHints).toArray.qsort (·.1 > ·.1) |>.toList.map (·.2)
+  let hints := (← getHints).toArray
+  let tacs := hints.qsort (hi := hints.size ∸ 1) (·.1 > ·.1) |>.toList.map (·.2)
   let tacs := Nondet.ofList tacs
   let results := tacs.filterMapM fun t : TSyntax `tactic => do
     if let some { msgs, trees, .. } ← observing? (withResetServerInfo (evalTactic t)) then
@@ -112,7 +113,7 @@ def hint (stx : Syntax) : TacticM Unit := withMainContext do
     else
       return none
   let results ← (results.toMLList.takeUpToFirst fun r => r.1.1.isEmpty).asArray
-  let results := results.qsort (·.1.1.length < ·.1.1.length)
+  let results := results.qsort (hi := results.size ∸ 1) (·.1.1.length < ·.1.1.length)
   addSuggestions stx (results.map (·.1.2))
   match results.find? (·.1.1.isEmpty) with
   | some r =>

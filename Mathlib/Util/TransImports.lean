@@ -38,7 +38,8 @@ elab_rules : command
       | some str =>
         let imps := imports.filterMap fun (i : Name) =>
           if i.toString.startsWith str.getString then some i else none
-        m!"\n\n{imps.size} starting with {str}:\n{imps.qsort (·.toString < ·.toString)}"
+        let sorted := imps.qsort (hi := imps.size ∸ 1) (·.toString < ·.toString)
+        m!"\n\n{imps.size} starting with {str}:\n{sorted}"
   match le with
     | none => logInfo m!"{currMod}{imports.size} transitive imports{rest}"
     | some bd =>

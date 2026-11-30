@@ -5,6 +5,7 @@ Authors: Joseph Myers
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.Sort
 public import Mathlib.LinearAlgebra.AffineSpace.Independent
 public import Mathlib.LinearAlgebra.AffineSpace.Restrict
@@ -136,8 +137,8 @@ lemma points_mem_affineSpan_face [Nontrivial k] {n : ℕ} (s : Simplex k P n)
   exact s.independent.mem_affineSpan_iff i fs
 
 /-- The face of a simplex with all but one point. -/
-def faceOpposite {n : ℕ} [NeZero n] (s : Simplex k P n) (i : Fin (n + 1)) : Simplex k P (n - 1) :=
-  s.face (fs := {i}ᶜ) (by simp [card_compl, NeZero.one_le])
+def faceOpposite {n : ℕ} [NeZero n] (s : Simplex k P n) (i : Fin (n + 1)) : Simplex k P (n ∸ 1) :=
+  s.face (fs := {i}ᶜ) (by simp [card_compl, Nat.monus_one_add_one (NeZero.ne n)])
 
 @[simp] lemma range_faceOpposite_points {n : ℕ} [NeZero n] (s : Simplex k P n) (i : Fin (n + 1)) :
     Set.range (s.faceOpposite i).points = s.points '' {i}ᶜ := by
@@ -159,15 +160,16 @@ lemma points_notMem_affineSpan_faceOpposite [Nontrivial k] {n : ℕ} [NeZero n] 
   simp
 
 lemma faceOpposite_point_eq_point_succAbove {n : ℕ} [NeZero n] (s : Simplex k P n)
-    (i : Fin (n + 1)) (j : Fin (n - 1 + 1)) :
+    (i : Fin (n + 1)) (j : Fin (n ∸ 1 + 1)) :
     (s.faceOpposite i).points j =
-      s.points (Fin.succAbove i (Fin.cast (Nat.sub_one_add_one (NeZero.ne _)) j)) := by
+      s.points (Fin.succAbove i (Fin.cast (Nat.monus_one_add_one (NeZero.ne _)) j)) := by
   simp_rw [faceOpposite, face, comp_apply, Finset.orderEmbOfFin_compl_singleton_apply]
 
 lemma faceOpposite_point_eq_point_rev (s : Simplex k P 1) (i : Fin 2) (n : Fin 1) :
     (s.faceOpposite i).points n = s.points i.rev := by
   have h : i.rev = Fin.succAbove i n := by decide +revert
-  simp [h, faceOpposite_point_eq_point_succAbove]
+  rw [h]
+  exact s.faceOpposite_point_eq_point_succAbove i n
 
 @[simp] lemma faceOpposite_point_eq_point_one (s : Simplex k P 1) (n : Fin 1) :
     (s.faceOpposite 0).points n = s.points 1 :=

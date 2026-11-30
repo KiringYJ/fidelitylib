@@ -5,6 +5,7 @@ Authors: Johan Commelin
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Factorization.LCM
 public import Mathlib.Algebra.Group.TypeTags.Finite
 public import Mathlib.RingTheory.RootsOfUnity.Basic
@@ -120,7 +121,7 @@ theorem pow_eq_one_iff_dvd (h : IsPrimitiveRoot ζ k) (l : ℕ) : ζ ^ l = 1 ↔
     rintro ⟨i, rfl⟩; simp only [pow_mul, h.pow_eq_one, one_pow]⟩
 
 theorem isUnit (h : IsPrimitiveRoot ζ k) (h0 : k ≠ 0) : IsUnit ζ :=
-  .of_mul_eq_one (ζ ^ (k - 1)) <| by rw [← pow_succ', Nat.sub_one_add_one h0, h.pow_eq_one]
+  .of_mul_eq_one (ζ ^ (k ∸ 1)) <| by rw [← pow_succ', Nat.monus_one_add_one h0, h.pow_eq_one]
 
 /- Evidence rule: an element that a local hypothesis states to be a primitive root of unity of
 nonzero order (from a hypothesis or a `NeZero` instance) is a unit. -/
@@ -144,11 +145,11 @@ theorem pow_inj (h : IsPrimitiveRoot ζ k) ⦃i j : ℕ⦄ (hi : i < k) (hj : j 
   wlog hij : i ≤ j generalizing i j
   · exact (this hj hi H.symm (le_of_not_ge hij)).symm
   apply le_antisymm hij
-  rw [← tsub_eq_zero_iff_le]
-  apply Nat.eq_zero_of_dvd_of_lt _ (lt_of_le_of_lt tsub_le_self hj)
+  rw [← Nat.monus_eq_zero_iff_le]
+  apply Nat.eq_zero_of_dvd_of_lt _ (lt_of_le_of_lt Nat.monus_le_self hj)
   apply h.dvd_of_pow_eq_one
   rw [← ((h.isUnit (Nat.ne_zero_of_lt hi)).pow i).mul_left_inj, ← pow_add,
-    tsub_add_cancel_of_le hij, H, one_mul]
+    Nat.monus_add_cancel_of_le hij, H, one_mul]
 
 theorem one : IsPrimitiveRoot (1 : M) 1 :=
   { pow_eq_one := pow_one _
@@ -468,11 +469,11 @@ theorem isRoot_geom_sum [IsDomain R] {ζ : R} (hζ : IsPrimitiveRoot ζ k) (hk :
     (∑ i ∈ range k, X ^ i).IsRoot ζ := by
   simp [geom_sum_eq_zero hζ hk]
 
-/-- If `1 < k`, then `ζ ^ k.pred = -(∑ i ∈ range k.pred, ζ ^ i)`. -/
+/-- If `1 < k`, then `ζ ^ (k ∸ 1) = -(∑ i ∈ range (k ∸ 1), ζ ^ i)`. -/
 theorem pow_sub_one_eq [IsDomain R] {ζ : R} (hζ : IsPrimitiveRoot ζ k) (hk : 1 < k) :
-    ζ ^ k.pred = -∑ i ∈ range k.pred, ζ ^ i := by
+    ζ ^ (k ∸ 1) = -∑ i ∈ range (k ∸ 1), ζ ^ i := by
   rw [eq_neg_iff_add_eq_zero, add_comm, ← sum_range_succ, ← Nat.succ_eq_add_one,
-    Nat.succ_pred_eq_of_pos (pos_of_gt hk), hζ.geom_sum_eq_zero hk]
+    Nat.succ_monus_one_of_pos (pos_of_gt hk), hζ.geom_sum_eq_zero hk]
 
 set_option backward.isDefEq.respectTransparency false in
 /-- The (additive) monoid equivalence between `ZMod k`

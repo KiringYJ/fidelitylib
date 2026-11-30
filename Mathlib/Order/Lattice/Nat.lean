@@ -5,6 +5,7 @@ Authors: Johannes Hölzl, Floris van Doorn, Gabriel Ebner, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Order.ConditionallyCompleteLattice.Finset
 public import Mathlib.Order.Interval.Finset.Nat
 
@@ -182,8 +183,8 @@ theorem sInf_add {n : ℕ} {p : ℕ → Prop} (hn : n ≤ sInf { m | p m }) :
   · rw [h, Nat.sInf_empty, zero_add]
     obtain hnp | hnp := hn.eq_or_lt
     · exact hnp
-    suffices hp : p (sInf { m | p m } - n + n) from (h.subset hp).elim
-    rw [Nat.sub_add_cancel hn]
+    suffices hp : p (sInf { m | p m } ∸ n + n) from (h.subset hp).elim
+    rw [Nat.monus_add_cancel_of_le hn]
     exact csInf_mem (nonempty_of_pos_sInf <| n.zero_le.trans_lt hnp)
   · have hp : ∃ n, n ∈ { m | p m } := ⟨_, hm⟩
     rw [Nat.sInf_def ⟨m, hm⟩, Nat.sInf_def hp]
@@ -191,17 +192,17 @@ theorem sInf_add {n : ℕ} {p : ℕ → Prop} (hn : n ≤ sInf { m | p m }) :
     exact find_add hn
 
 theorem sInf_add' {n : ℕ} {p : ℕ → Prop} (h : 0 < sInf { m | p m }) :
-    sInf { m | p m } + n = sInf { m | p (m - n) } := by
-  suffices h₁ : n ≤ sInf {m | p (m - n)} by
+    sInf { m | p m } + n = sInf { m | p (m ∸ n) } := by
+  suffices h₁ : n ≤ sInf {m | p (m ∸ n)} by
     convert! sInf_add h₁
-    simp_rw [Nat.add_sub_cancel_right]
+    simp_rw [Nat.add_monus_cancel_right]
   obtain ⟨m, hm⟩ := nonempty_of_pos_sInf h
   refine
     le_csInf ⟨m + n, ?_⟩ fun b hb ↦
       le_of_not_gt fun hbn ↦
-        ne_of_mem_of_not_mem ?_ (notMem_of_lt_sInf h) (Nat.sub_eq_zero_of_le hbn.le)
+        ne_of_mem_of_not_mem ?_ (notMem_of_lt_sInf h) (Nat.monus_eq_zero_of_le hbn.le)
   · dsimp
-    rwa [Nat.add_sub_cancel_right]
+    rwa [Nat.add_monus_cancel_right]
   · exact hb
 
 section

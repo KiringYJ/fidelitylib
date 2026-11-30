@@ -126,7 +126,7 @@ macro_rules
               _zsmul_neg_trick, _neg_zsmul_trick, _neg_neg_trick,
               _add_zsmul_neg_trick, _add_neg_zsmul_trick, _add_neg_neg_trick,
               add_neg_cancel_right, neg_add_cancel_right,
-              tsub_self, sub_self, add_neg_cancel, neg_add_cancel]
+              Nat.monus_self, tsub_self, sub_self, add_neg_cancel, neg_add_cancel]
             $[$loc]?
           <;> ring_nf (ifUnchanged := .silent) $[$loc]?)
     | fail "`add_group` made no progress")

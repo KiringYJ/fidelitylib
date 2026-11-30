@@ -11,6 +11,7 @@ public import Mathlib.Algebra.Order.Monoid.Unbundled.WithTop
 public import Mathlib.Algebra.Order.Sub.Unbundled.Basic
 public import Mathlib.Algebra.Order.SuccPred
 public import Mathlib.Data.Fin.Basic
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Order.Nat
 public import Mathlib.Order.SuccPred.Archimedean
 public import Mathlib.Order.SuccPred.WithBot
@@ -35,8 +36,8 @@ instance instSuccOrder : SuccOrder ℕ :=
 instance instSuccAddOrder : SuccAddOrder ℕ := ⟨fun _ => rfl⟩
 
 instance instPredOrder : PredOrder ℕ where
-  pred := pred
-  pred_le := pred_le
+  pred n := n ∸ 1
+  pred_le n := Nat.monus_le_iff.mpr (Nat.le_add_left n 1)
   min_of_le_pred {a} ha := by
     cases a
     · exact isMin_bot
@@ -46,24 +47,22 @@ instance instPredOrder : PredOrder ℕ where
     · exact (a.not_lt_zero h).elim
     · exact le_of_succ_le_succ h
 
-instance instPredSubOrder : PredSubOrder ℕ := ⟨fun _ => rfl⟩
-
 @[simp]
 theorem succ_eq_succ : Order.succ = succ :=
   rfl
 
 @[simp]
-theorem pred_eq_pred : Order.pred = pred :=
+theorem pred_eq_monus (n : ℕ) : Order.pred n = n ∸ 1 :=
   rfl
 
 protected theorem succ_iterate (a : ℕ) : ∀ n, succ^[n] a = a + n :=
   Order.succ_iterate a
 
-protected theorem pred_iterate (a : ℕ) : ∀ n, pred^[n] a = a - n
+protected theorem pred_iterate (a : ℕ) : ∀ n, Order.pred^[n] a = a ∸ n
   | 0 => rfl
   | n + 1 => by
-    rw [Function.iterate_succ', sub_succ]
-    exact congr_arg _ (Nat.pred_iterate a n)
+    rw [Function.iterate_succ', Nat.monus_succ]
+    exact congrArg (fun k => k ∸ 1) (Nat.pred_iterate a n)
 
 /-- A special case of `Order.covBy_iff_add_one_eq` for use by simp. -/
 @[simp] lemma covBy_iff_add_one_eq : m ⋖ n ↔ m + 1 = n := Order.covBy_iff_add_one_eq
@@ -71,10 +70,10 @@ protected theorem pred_iterate (a : ℕ) : ∀ n, pred^[n] a = a - n
 lemma le_succ_iff_eq_or_le : m ≤ n.succ ↔ m = n.succ ∨ m ≤ n := Order.le_succ_iff_eq_or_le
 
 instance : IsSuccArchimedean ℕ :=
-  ⟨fun {a} {b} h => ⟨b - a, by rw [succ_eq_succ, Nat.succ_iterate, add_tsub_cancel_of_le h]⟩⟩
+  ⟨fun {a} {b} h => ⟨b ∸ a, by rw [succ_eq_succ, Nat.succ_iterate, Nat.add_monus_cancel_of_le h]⟩⟩
 
 instance : IsPredArchimedean ℕ :=
-  ⟨fun {a} {b} h => ⟨b - a, by rw [pred_eq_pred, Nat.pred_iterate, tsub_tsub_cancel_of_le h]⟩⟩
+  ⟨fun {a} {b} h => ⟨b ∸ a, by rw [Nat.pred_iterate, Nat.monus_monus_cancel_of_le h]⟩⟩
 
 lemma forall_ne_zero_iff (P : ℕ → Prop) :
     (∀ i, i ≠ 0 → P i) ↔ (∀ i, P (i + 1)) :=

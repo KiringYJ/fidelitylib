@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SetFamily.Shadow
 
 /-!
@@ -269,7 +270,7 @@ theorem card_compress (huv : #u = #v) (a : Finset α) : #(compress u v a) = #a :
   unfold compress
   split_ifs with h
   · rw [card_sdiff_of_subset (h.2.trans le_sup_left), sup_eq_union,
-      card_union_of_disjoint h.1.symm, huv, add_tsub_cancel_right]
+      card_union_of_disjoint h.1.symm, huv, Nat.add_monus_cancel_right]
   · rfl
 
 lemma _root_.Set.Sized.uvCompression (huv : #u = #v) (h𝒜 : (𝒜 : Set (Finset α)).Sized r) :

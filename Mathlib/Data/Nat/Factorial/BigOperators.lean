@@ -57,7 +57,7 @@ lemma Prime.dvd_ascFactorial_iff {p k n : ℕ} (hp : p.Prime) :
     p ∣ k.ascFactorial n ↔ ∃ i < n, p ∣ k + i := by
   simp [Nat.ascFactorial_eq_prod_range, hp.prime.dvd_finsetProd_iff]
 
-theorem descFactorial_eq_prod_range (n : ℕ) : ∀ k, n.descFactorial k = ∏ i ∈ range k, (n - i)
+theorem descFactorial_eq_prod_range (n : ℕ) : ∀ k, n.descFactorial k = ∏ i ∈ range k, (n ∸ i)
   | 0 => rfl
   | k + 1 => by rw [descFactorial, prod_range_succ_comm, descFactorial_eq_prod_range n k]
 

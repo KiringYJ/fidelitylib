@@ -5,6 +5,7 @@ Authors: Chris Birkbeck
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Complex.SummableUniformlyOn
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Cotangent
 public import Mathlib.NumberTheory.LSeries.Dirichlet
@@ -338,9 +339,9 @@ private lemma tsum_nonzeroLattice_partition {f : {v : Fin 2 → ℤ // v ≠ 0} 
 lemma tsum_eisSummand_eq_tsum_sigma_mul_cexp_pow {k : ℕ} (hk : 3 ≤ k) (hk2 : Even k) (z : ℍ) :
     (∑' v : {v : Fin 2 → ℤ // v ≠ 0}, eisSummand k v z (fun _ ↦ v.property)) =
       2 * riemannZeta k (hs := by exact_mod_cast (by omega : k ≠ 1)) +
-      2 * Checked.div ((-2 * π * I) ^ k) ((k - 1)! : ℂ)
-        (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k - 1))).isUnit *
-        ∑' (n : ℕ+), σ (k - 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
+      2 * Checked.div ((-2 * π * I) ^ k) ((k ∸ 1)! : ℂ)
+        (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k ∸ 1))).isUnit *
+        ∑' (n : ℕ+), σ (k ∸ 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
   let f (v : {v : Fin 2 → ℤ // v ≠ 0}) := eisSummand (k : ℤ) v z (fun _ ↦ v.property)
   let g (c : {c : ℤ // c ≠ 0}) (d : ℤ) := eisSummand (k : ℤ) ![c.val, d] z
     (fun _ ↦ eisensteinPair_ne_zero (.inl c.property))
@@ -371,16 +372,16 @@ lemma tsum_eisSummand_eq_tsum_sigma_mul_cexp_pow {k : ℕ} (hk : 3 ≤ k) (hk2 :
     rw [← hadd, ← tsum_mul_left]
     refine tsum_congr fun n ↦ ?_
     rw [hneg, two_mul]
-  have hshift : k - 1 + 1 = k := by omega
-  let A := Checked.div ((-2 * π * I) ^ k) ((k - 1)! : ℂ)
-    (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k - 1))).isUnit
+  have hshift : k ∸ 1 + 1 = k := by omega
+  let A := Checked.div ((-2 * π * I) ^ k) ((k ∸ 1)! : ℂ)
+    (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k ∸ 1))).isUnit
   have hrow (m : ℕ+) : (∑' d, g (pos m) d) =
-      A * ∑' n : ℕ+, (n : ℂ) ^ (k - 1) * cexp (2 * π * I * z) ^ (m * n : ℕ) := by
+      A * ∑' n : ℕ+, (n : ℂ) ^ (k ∸ 1) * cexp (2 * π * I * z) ^ (m * n : ℕ) := by
     let w : ℍ := ⟨m * z, by simpa using z.2⟩
-    have H := qExpansion_identity_pnat (k := k - 1) (by omega) w
+    have H := qExpansion_identity_pnat (k := k ∸ 1) (by omega) w
     simp only [hshift, one_div₀] at H
     calc
-      _ = A * ∑' n : ℕ+, (n : ℂ) ^ (k - 1) * cexp (2 * π * I * w) ^ (n : ℕ) := by
+      _ = A * ∑' n : ℕ+, (n : ℂ) ^ (k ∸ 1) * cexp (2 * π * I * w) ^ (n : ℕ) := by
         simpa only [g, pos, eisSummand_nat_eq, Matrix.cons_val_zero, Matrix.cons_val_one,
           Matrix.cons_val_fin_one, Int.cast_natCast, w, A] using H
       _ = _ := congrArg (A * ·) (tsum_congr fun n ↦ by
@@ -389,9 +390,9 @@ lemma tsum_eisSummand_eq_tsum_sigma_mul_cexp_pow {k : ℕ} (hk : 3 ≤ k) (hk2 :
         push_cast
         ring)
   have hrows : (∑' m : ℕ+, ∑' d, g (pos m) d) =
-      A * ∑' n : ℕ+, σ (k - 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
+      A * ∑' n : ℕ+, σ (k ∸ 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
     simp only [hrow, tsum_mul_left,
-      tsum_prod_pow_eq_tsum_sigma (k - 1) (norm_exp_two_pi_I_lt_one z)]
+      tsum_prod_pow_eq_tsum_sigma (k ∸ 1) (norm_exp_two_pi_I_lt_one z)]
   change (∑' v, f v) = _
   rw [hsum, hzero, hpair, hrows, ← mul_assoc (2 : ℂ) A]
 
@@ -473,48 +474,49 @@ lemma bernoulli_nat_isUnit {k : ℕ} (hk : k ≠ 0) (he : Even k) :
 zeta value. -/
 lemma EisensteinSeries.q_expansion_riemannZeta {k : ℕ} (hk : 3 ≤ k) (hk2 : Even k) (z : ℍ) :
     E hk z = 1 + Checked.div ((-2 * π * I) ^ k)
-      (riemannZeta k (hs := by exact_mod_cast (by omega : k ≠ 1)) * ((k - 1)! : ℂ))
+      (riemannZeta k (hs := by exact_mod_cast (by omega : k ≠ 1)) * ((k ∸ 1)! : ℂ))
       ((riemannZeta_nat_isUnit (by omega : 1 < k)).mul
-        (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k - 1))).isUnit) *
-      ∑' n : ℕ+, σ (k - 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
+        (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k ∸ 1))).isUnit) *
+      ∑' n : ℕ+, σ (k ∸ 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
   rw [show E hk z = (1 / 2 : ℂ) • eisensteinSeriesSIF (N := 1) 0 k z from rfl,
     smul_eq_mul, eisensteinSeriesSIF_apply]
   have h := (tsum_eisSummand_eq_riemannZeta_mul_eisensteinSeries hk z).symm.trans
     (tsum_eisSummand_eq_tsum_sigma_mul_cexp_pow hk hk2 z)
   have hz := (riemannZeta_nat_isUnit (by omega : 1 < k)).ne_zero
-  have hfn : ((k - 1)! : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k - 1))
+  have hfn : ((k ∸ 1)! : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k ∸ 1))
   field_simp at h ⊢
   linear_combination h
 
 private lemma eisensteinSeries_coeff_identity {k : ℕ} (hk : 1 < k) (hk2 : Even k) :
     Checked.div ((-2 * π * I) ^ k)
-      (riemannZeta k (hs := by exact_mod_cast hk.ne') * ((k - 1)! : ℂ))
+      (riemannZeta k (hs := by exact_mod_cast hk.ne') * ((k ∸ 1)! : ℂ))
       ((riemannZeta_nat_isUnit hk).mul
-        (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k - 1))).isUnit) =
+        (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k ∸ 1))).isUnit) =
         -Checked.div (2 * k : ℂ) (bernoulli k : ℂ) (bernoulli_nat_isUnit (by omega) hk2) := by
   obtain ⟨m, rfl⟩ := even_iff_exists_two_mul.mp hk2
   have hmpos : 0 < m := by omega
-  have hsucc : 2 * m - 1 + 1 = 2 * m := Nat.sub_add_cancel (by omega)
-  have hfact : ((2 * m)! : ℂ) = ((2 * m : ℕ) : ℂ) * ((2 * m - 1)! : ℂ) := by
-    exact_mod_cast (show (2 * m)! = (2 * m) * (2 * m - 1)! from
+  have hsucc : 2 * m ∸ 1 + 1 = 2 * m := Nat.monus_add_cancel_of_le (by omega)
+  have hfact : ((2 * m)! : ℂ) = ((2 * m : ℕ) : ℂ) * ((2 * m ∸ 1)! : ℂ) := by
+    exact_mod_cast (show (2 * m)! = (2 * m) * (2 * m ∸ 1)! from
       (congrArg Nat.factorial hsucc.symm).trans (by rw [Nat.factorial_succ, hsucc]))
   let Z := riemannZeta ((2 * m : ℕ) : ℂ) (hs := by exact_mod_cast hk.ne')
   have hZ : Z * ((2 * m)! : ℂ) =
-      (-1) ^ (m + 1) * (2 : ℂ) ^ (2 * m - 1) * π ^ (2 * m) * bernoulli (2 * m) := by
+      (-1) ^ (m + 1) * (2 : ℂ) ^ (2 * m ∸ 1) * π ^ (2 * m) * bernoulli (2 * m) := by
     apply (eq_div_iff (hb := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (2 * m))).isUnit)).mp
-    simpa only [Z, Nat.cast_mul, Nat.cast_two] using riemannZeta_two_mul_nat hmpos.ne'
+    simp only [Z, Nat.cast_mul, Nat.cast_two]
+    exact riemannZeta_two_mul_nat hmpos.ne'
   have hpow : (-2 * π * I : ℂ) ^ (2 * m) =
       (-1) ^ m * (2 : ℂ) ^ (2 * m) * π ^ (2 * m) := by
     have he : Even (2 * m) := ⟨m, by omega⟩
     rw [mul_pow, mul_pow, he.neg_pow, pow_mul I, I_sq]
     ring
-  have htwo : (2 : ℂ) ^ (2 * m) = 2 * 2 ^ (2 * m - 1) := by
+  have htwo : (2 : ℂ) ^ (2 * m) = 2 * 2 ^ (2 * m ∸ 1) := by
     calc
-      (2 : ℂ) ^ (2 * m) = 2 ^ (2 * m - 1 + 1) := by rw [hsucc]
+      (2 : ℂ) ^ (2 * m) = 2 ^ (2 * m ∸ 1 + 1) := by rw [hsucc]
       _ = _ := by rw [pow_succ']
   rw [← neg_div₀, div_eq_div_iff]
   change (-2 * π * I : ℂ) ^ (2 * m) * bernoulli (2 * m) =
-    -(2 * ((2 * m : ℕ) : ℂ)) * (Z * ((2 * m - 1)! : ℂ))
+    -(2 * ((2 * m : ℕ) : ℂ)) * (Z * ((2 * m ∸ 1)! : ℂ))
   calc
     _ = -(2 : ℂ) * (Z * ((2 * m)! : ℂ)) := by
       rw [hpow, htwo, hZ, pow_succ]
@@ -525,7 +527,7 @@ private lemma eisensteinSeries_coeff_identity {k : ℕ} (hk : 1 < k) (hk2 : Even
 number. -/
 lemma EisensteinSeries.q_expansion_bernoulli {k : ℕ} (hk : 3 ≤ k) (hk2 : Even k) (z : ℍ) :
     E hk z = 1 - Checked.div (2 * k : ℂ) (bernoulli k : ℂ) (bernoulli_nat_isUnit (by omega) hk2) *
-      ∑' n : ℕ+, σ (k - 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
+      ∑' n : ℕ+, σ (k ∸ 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
   rw [q_expansion_riemannZeta hk hk2 z, eisensteinSeries_coeff_identity (by omega) hk2,
     neg_mul, ← sub_eq_add_neg]
 
@@ -536,13 +538,13 @@ open ModularFormClass
 
 /-- Summability of the divisor-sum q-expansion series `∑ σ_{k-1}(n) q^n`. -/
 lemma EisensteinSeries.summable_sigma_mul_cexp_pow {k : ℕ} (hk : 1 ≤ k) (z : ℍ) :
-    Summable fun n : ℕ ↦ (σ (k - 1) n : ℂ) * cexp (2 * π * I * z) ^ n := by
+    Summable fun n : ℕ ↦ (σ (k ∸ 1) n : ℂ) * cexp (2 * π * I * z) ^ n := by
   apply Summable.of_norm_bounded
     (summable_norm_pow_mul_geometric_of_norm_lt_one k (norm_exp_two_pi_I_lt_one z))
   intro n
   simp only [norm_mul, Complex.norm_natCast, norm_pow]
   gcongr
-  exact_mod_cast (ArithmeticFunction.sigma_le_pow_succ (k - 1) n).trans_eq (by congr 1; omega)
+  exact_mod_cast (ArithmeticFunction.sigma_le_pow_succ (k ∸ 1) n).trans_eq (by congr 1; omega)
 
 /-- The q-expansion coefficients of the normalised Eisenstein series `E k`: the constant term is
 `1` and for `m ≥ 1` the `m`-th coefficient is `-(2k / B_k) * σ_{k-1}(m)` where `B_k` is the
@@ -551,20 +553,20 @@ lemma EisensteinSeries.E_qExpansion_coeff {k : ℕ} (hk : 3 ≤ k) (hk2 : Even k
     (qExpansion 1 (E hk)).coeff m =
     if m = 0 then 1 else
       -Checked.div (2 * k : ℂ) (bernoulli k : ℂ) (bernoulli_nat_isUnit (by omega) hk2) *
-        (σ (k - 1) m) := by
+        (σ (k ∸ 1) m) := by
   set β : ℂ := -Checked.div (2 * k : ℂ) (bernoulli k : ℂ) (bernoulli_nat_isUnit (by omega) hk2)
-  set c : ℕ → ℂ := fun m ↦ if m = 0 then 1 else β * ↑(σ (k - 1) m)
+  set c : ℕ → ℂ := fun m ↦ if m = 0 then 1 else β * ↑(σ (k ∸ 1) m)
   suffices ∀ τ : ℍ, HasSum (fun m ↦ c m • Function.Periodic.qParam (1 : ℝ) τ ^ m) (E hk τ) from
     (ModularFormClass.qExpansion_coeff_unique one_pos one_mem_strictPeriods_SL this m).symm
   intro τ
-  have hS : Summable fun n : ℕ ↦ (σ (k - 1) (n + 1) : ℂ) * cexp (2 * π * I * τ) ^ (n + 1) :=
+  have hS : Summable fun n : ℕ ↦ (σ (k ∸ 1) (n + 1) : ℂ) * cexp (2 * π * I * τ) ^ (n + 1) :=
     (summable_nat_add_iff 1).mpr (summable_sigma_mul_cexp_pow (by omega) τ)
   rw [← hasSum_nat_add_iff' 1]
   simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte, smul_eq_mul, Finset.range_one,
     ite_mul, one_mul, Finset.sum_singleton, pow_zero, c]
-  have hval : E hk τ - 1 = β * ∑' n : ℕ, (σ (k - 1) (n + 1)) * cexp (2 * π * I * τ) ^ (n + 1) := by
+  have hval : E hk τ - 1 = β * ∑' n : ℕ, (σ (k ∸ 1) (n + 1)) * cexp (2 * π * I * τ) ^ (n + 1) := by
     have := q_expansion_bernoulli hk hk2 τ
-    rw [this, ← tsum_pnat_eq_tsum_succ (f := fun n ↦ (σ (k - 1) n : ℂ) * cexp (2 * π * I * τ) ^ n)]
+    rw [this, ← tsum_pnat_eq_tsum_succ (f := fun n ↦ (σ (k ∸ 1) n : ℂ) * cexp (2 * π * I * τ) ^ n)]
     ring
   rw [hval]
   convert! (hS.mul_left β).hasSum using 1

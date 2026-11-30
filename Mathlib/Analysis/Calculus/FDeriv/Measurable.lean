@@ -5,6 +5,7 @@ Authors: Sébastien Gouëzel, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Calculus.Deriv.Basic
 public import Mathlib.Analysis.Calculus.Deriv.Slope
 public import Mathlib.Analysis.Normed.Operator.BoundedLinearMaps
@@ -319,9 +320,9 @@ theorem D_subset_differentiable_set {K : Set (E →L[𝕜] F)} (hK : IsComplete 
       have : ((1 : ℝ) / 2) ^ (k + 1) < (1 / 2) ^ (n e + 1) := lt_trans hk y_lt
       rw [pow_lt_pow_iff_right_of_lt_one₀ (by norm_num : (0 : ℝ) < 1 / 2) (by norm_num)] at this
       lia
-    set m := k - 1
-    have m_ge : n e ≤ m := Nat.le_sub_one_of_lt k_gt
-    have km : k = m + 1 := (Nat.succ_pred_eq_of_pos k_gt.pos).symm
+    set m := k ∸ 1
+    have m_ge : n e ≤ m := Nat.le_monus_one_of_lt k_gt
+    have km : k = m + 1 := (Nat.succ_monus_one_of_pos k_gt.pos).symm
     rw [km] at hk h'k
     -- `f` is well approximated by `L e (n e) k` at the relevant scale
     -- (in fact, we use `m = k - 1` instead of `k` because of the precise definition of `A`).
@@ -648,9 +649,9 @@ theorem D_subset_differentiable_set {K : Set F} (hK : IsComplete K) :
       have : ((1 : ℝ) / 2) ^ (k + 1) < (1 / 2) ^ (n e + 1) := lt_of_lt_of_le hk y_le
       rw [pow_lt_pow_iff_right_of_lt_one₀ (by norm_num : (0 : ℝ) < 1 / 2) (by norm_num)] at this
       lia
-    set m := k - 1
-    have m_ge : n e ≤ m := Nat.le_sub_one_of_lt k_gt
-    have km : k = m + 1 := (Nat.succ_pred_eq_of_pos k_gt.pos).symm
+    set m := k ∸ 1
+    have m_ge : n e ≤ m := Nat.le_monus_one_of_lt k_gt
+    have km : k = m + 1 := (Nat.succ_monus_one_of_pos k_gt.pos).symm
     rw [km] at hk h'k
     -- `f` is well approximated by `L e (n e) k` at the relevant scale
     -- (in fact, we use `m = k - 1` instead of `k` because of the precise definition of `A`).

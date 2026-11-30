@@ -5,6 +5,7 @@ Authors: Kevin Buzzard, Ines Wright, Joachim Breitner
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.GroupTheory.Solvable
 public import Mathlib.GroupTheory.Sylow
 public import Mathlib.Algebra.Group.Subgroup.Order
@@ -344,31 +345,33 @@ theorem nilpotent_iff_finite_ascending_central_series :
 
 @[to_additive]
 theorem is_descending_rev_series_of_is_ascending {H : ℕ → Subgroup G} {n : ℕ} (hn : H n = ⊤)
-    (hasc : IsAscendingCentralSeries H) : IsDescendingCentralSeries fun m : ℕ => H (n - m) := by
+    (hasc : IsAscendingCentralSeries H) : IsDescendingCentralSeries fun m : ℕ => H (n ∸ m) := by
   obtain ⟨h0, hH⟩ := hasc
   refine ⟨hn, fun x m hx g => ?_⟩
   dsimp at hx
   by_cases! hm : n ≤ m
-  · rw [tsub_eq_zero_of_le hm, h0, Subgroup.mem_bot] at hx
+  · rw [Nat.monus_eq_zero_of_le hm, h0, Subgroup.mem_bot] at hx
     subst hx
     rw [commutatorElement_one_left]
     exact Subgroup.one_mem _
   · apply hH
     convert! hx using 1
-    rw [tsub_add_eq_add_tsub (Nat.succ_le_of_lt hm), Nat.succ_eq_add_one, Nat.add_sub_add_right]
+    rw [Nat.monus_add_eq_add_monus (Nat.succ_le_of_lt hm), Nat.succ_eq_add_one,
+      Nat.add_monus_add_right]
 
 @[to_additive]
 theorem is_ascending_rev_series_of_is_descending {H : ℕ → Subgroup G} {n : ℕ} (hn : H n = ⊥)
-    (hdesc : IsDescendingCentralSeries H) : IsAscendingCentralSeries fun m : ℕ => H (n - m) := by
+    (hdesc : IsDescendingCentralSeries H) : IsAscendingCentralSeries fun m : ℕ => H (n ∸ m) := by
   obtain ⟨h0, hH⟩ := hdesc
   refine ⟨hn, fun x m hx g => ?_⟩
   dsimp only at hx ⊢
   by_cases! hm : n ≤ m
-  · have hnm : n - m = 0 := tsub_eq_zero_iff_le.mpr hm
+  · have hnm : n ∸ m = 0 := Nat.monus_eq_zero_iff_le.mpr hm
     rw [hnm, h0]
     exact mem_top _
   · convert! hH x _ hx g using 1
-    rw [tsub_add_eq_add_tsub (Nat.succ_le_of_lt hm), Nat.succ_eq_add_one, Nat.add_sub_add_right]
+    rw [Nat.monus_add_eq_add_monus (Nat.succ_le_of_lt hm), Nat.succ_eq_add_one,
+      Nat.add_monus_add_right]
 
 /-- A group `G` is nilpotent iff there exists a descending central series which reaches the
 trivial group in a finite time. -/
@@ -379,14 +382,14 @@ theorem nilpotent_iff_finite_descending_central_series :
   rw [nilpotent_iff_finite_ascending_central_series]
   constructor
   · rintro ⟨n, H, hH, hn⟩
-    refine ⟨n, fun m => H (n - m), is_descending_rev_series_of_is_ascending G hn hH, ?_⟩
+    refine ⟨n, fun m => H (n ∸ m), is_descending_rev_series_of_is_ascending G hn hH, ?_⟩
     dsimp only
-    rw [tsub_self]
+    rw [Nat.monus_self]
     exact hH.1
   · rintro ⟨n, H, hH, hn⟩
-    refine ⟨n, fun m => H (n - m), is_ascending_rev_series_of_is_descending G hn hH, ?_⟩
+    refine ⟨n, fun m => H (n ∸ m), is_ascending_rev_series_of_is_descending G hn hH, ?_⟩
     dsimp only
-    rw [tsub_self]
+    rw [Nat.monus_self]
     exact hH.1
 
 variable {G}
@@ -585,14 +588,14 @@ theorem least_descending_central_series_length_eq_nilpotencyClass :
   rw [← least_ascending_central_series_length_eq_nilpotencyClass]
   refine le_antisymm (Nat.find_mono ?_) (Nat.find_mono ?_)
   · rintro n ⟨H, ⟨hH, hn⟩⟩
-    refine ⟨fun m => H (n - m), is_descending_rev_series_of_is_ascending G hn hH, ?_⟩
+    refine ⟨fun m => H (n ∸ m), is_descending_rev_series_of_is_ascending G hn hH, ?_⟩
     dsimp only
-    rw [tsub_self]
+    rw [Nat.monus_self]
     exact hH.1
   · rintro n ⟨H, ⟨hH, hn⟩⟩
-    refine ⟨fun m => H (n - m), is_ascending_rev_series_of_is_descending G hn hH, ?_⟩
+    refine ⟨fun m => H (n ∸ m), is_ascending_rev_series_of_is_descending G hn hH, ?_⟩
     dsimp only
-    rw [tsub_self]
+    rw [Nat.monus_self]
     exact hH.1
 
 open scoped Classical in
@@ -870,10 +873,10 @@ theorem of_quotient_center_nilpotent (h : IsNilpotent (G ⧸ center G)) : IsNilp
 /-- Quotienting the `center G` reduces the nilpotency class by 1. -/
 @[to_additive /-- Quotienting the `center G` reduces the nilpotency class by 1. -/]
 theorem nilpotencyClass_quotient_center [IsNilpotent G] :
-    Group.nilpotencyClass (G ⧸ center G) = Group.nilpotencyClass G - 1 := by
+    Group.nilpotencyClass (G ⧸ center G) = Group.nilpotencyClass G ∸ 1 := by
   generalize hn : Group.nilpotencyClass G = n
   rcases n with (rfl | n)
-  · simp only [nilpotencyClass_zero_iff_subsingleton, zero_tsub] at *
+  · simp only [nilpotencyClass_zero_iff_subsingleton, Nat.zero_monus] at *
     exact Quotient.instSubsingletonQuotient (leftRel (center G))
   · suffices Group.nilpotencyClass (G ⧸ center G) = n by simpa
     apply le_antisymm
@@ -1038,7 +1041,7 @@ theorem Group.IsNilpotent.inf_center_ne_bot_of_normal [Group.IsNilpotent G]
   have hk : ∃ n, H ⊓ lowerCentralSeries ⊤ n ≠ ⊥ ∧ H ⊓ lowerCentralSeries ⊤ (n + 1) = ⊥ := by
     have : H ⊓ lowerCentralSeries ⊤ 0 ≠ ⊥ := by simpa
     have key : ∃ k, H ⊓ lowerCentralSeries ⊤ k = ⊥ := ⟨nilpotencyClass G, by simp⟩
-    exact ⟨Nat.find key - 1, by grind [Nat.find_min key]⟩
+    exact ⟨Nat.find key ∸ 1, by grind [Nat.find_min key]⟩
   obtain ⟨k, k_min, k_spec⟩ := hk
   refine ne_bot_of_le_ne_bot k_min (le_inf inf_le_left ?_)
   rw [← commutator_top_right_eq_bot_iff_le_center, eq_bot_iff, ← k_spec, lowerCentralSeries_succ]

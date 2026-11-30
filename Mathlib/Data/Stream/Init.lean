@@ -5,6 +5,7 @@ Authors: Leonardo de Moura
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Stream.Defs
 public import Mathlib.Logic.Function.Basic
 public import Mathlib.Data.Nat.Basic
@@ -543,10 +544,10 @@ theorem getElem?_take_succ (n : ℕ) (s : Stream' α) :
   getElem?_take (Nat.lt_succ_self n)
 
 @[simp] theorem dropLast_take {n : ℕ} {xs : Stream' α} :
-    (Stream'.take n xs).dropLast = Stream'.take (n - 1) xs := by
+    (Stream'.take n xs).dropLast = Stream'.take (n ∸ 1) xs := by
   cases n with
   | zero => simp
-  | succ n => rw [take_succ', List.dropLast_concat, Nat.add_one_sub_one]
+  | succ n => rw [take_succ', List.dropLast_concat, Nat.add_one_monus_one]
 
 @[simp]
 theorem append_take_drop (n : ℕ) (s : Stream' α) : appendStream' (take n s) (drop n s) = s := by

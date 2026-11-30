@@ -5,6 +5,7 @@ Authors: Rémy Degenne, David Ledvinka
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 public import Mathlib.Order.CompletePartialOrder
 
@@ -136,14 +137,14 @@ lemma card_le_logSizeRadius_le_pow_logSizeRadius (ha : 1 < a) :
   exact (Nat.find_spec (exists_radius_le t V ha c)).2
 
 lemma pow_logSizeRadius_le_card_le_logSizeRadius (ha : 1 < a) (ht : t ∈ V) :
-    a ^ (logSizeRadius t V a c - 1)
+    a ^ (logSizeRadius t V a c ∸ 1)
       ≤ #(V.filter fun x ↦ edist t x ≤ ENNReal.monus (logSizeRadius t V a c) 1 * c) := by
   by_cases h_one : logSizeRadius t V a c = 1
   · simp only [h_one, tsub_self, pow_zero, Nat.cast_one, ENNReal.monus_self, zero_mul,
       nonpos_iff_eq_zero, Nat.one_le_cast, Finset.one_le_card]
     exact ⟨t, by simpa⟩
   rw [logSizeRadius, dite_eq_left ha] at h_one ⊢
-  have : Nat.find (exists_radius_le t V ha c) - 1 < Nat.find (exists_radius_le t V ha c) := by
+  have : Nat.find (exists_radius_le t V ha c) ∸ 1 < Nat.find (exists_radius_le t V ha c) := by
     simp
   have h := Nat.find_min (exists_radius_le t V ha c) this
   simp only [ENNReal.natCast_monus, Nat.cast_one, not_and, not_le] at h
@@ -281,7 +282,7 @@ lemma card_finset_logSizeBallSeq_add_one_lt (hJ : J.Nonempty) (i : ℕ)
   simp [Finset.card_lt_card, finset_logSizeBallSeq_add_one_ssubset hJ i h]
 
 lemma card_finset_logSizeBallSeq_le (hJ : J.Nonempty) (i : ℕ) :
-    #(logSizeBallSeq J hJ a c i).finset ≤ #J - i := by
+    #(logSizeBallSeq J hJ a c i).finset ≤ #J ∸ i := by
   induction i with
   | zero => simp [finset_logSizeBallSeq_zero]
   | succ i ih =>
@@ -294,7 +295,7 @@ lemma card_finset_logSizeBallSeq_le (hJ : J.Nonempty) (i : ℕ) :
 
 lemma card_finset_logSizeBallSeq_card_eq_zero (hJ : J.Nonempty) :
     #(logSizeBallSeq J hJ a c #J).finset = 0 := by
-  rw [← Nat.le_zero, ← tsub_self #J]
+  rw [← Nat.le_zero, ← Nat.monus_self #J]
   exact card_finset_logSizeBallSeq_le hJ #J
 
 lemma disjoint_smallBall_logSizeBallSeq (hJ : J.Nonempty) {i j : ℕ} (hij : i ≠ j) :
@@ -347,7 +348,7 @@ lemma card_pairSetSeq_le_logSizeRadius_mul (hJ : J.Nonempty) (i : ℕ) (ha : 1 <
 
 lemma logSizeRadius_le_card_smallBall (hJ : J.Nonempty) (i : ℕ) (ha : 1 < a) :
     (if (logSizeBallSeq J hJ a c i).finset.Nonempty then 1 else 0) *
-    a ^ ((logSizeBallSeq J hJ a c i).radius - 1) ≤ #((logSizeBallSeq J hJ a c i).smallBall c) := by
+    a ^ ((logSizeBallSeq J hJ a c i).radius ∸ 1) ≤ #((logSizeBallSeq J hJ a c i).smallBall c) := by
   match i with
   | 0 =>
     simpa [finset_logSizeBallSeq_zero, hJ, logSizeBallStruct.smallBall, radius_logSizeBallSeq_zero]
@@ -366,7 +367,7 @@ lemma card_pairSet_le (ha : 1 < a) : #(pairSet J a c) ≤ a * #J := by
   unfold pairSet
   grw [Finset.card_biUnion_le, Nat.cast_sum,
     Finset.sum_le_sum fun i _ ↦ card_pairSetSeq_le_logSizeRadius_mul hJ i ha,
-    Finset.sum_le_sum fun _ _ ↦ mul_le_mul_right (pow_le_pow_right₀ ha.le le_tsub_add) _]
+    Finset.sum_le_sum fun _ _ ↦ mul_le_mul_right (pow_le_pow_right₀ ha.le Nat.le_monus_add) _]
   conv_lhs => enter [2]; ext _; rw [pow_add, pow_one, ← mul_assoc, mul_comm]
   grw [← Finset.mul_sum]
   gcongr
@@ -401,24 +402,24 @@ lemma iSup_edist_pairSet {E : Type*} [TopologicalSpace E] [WeakPseudoEMetricSpac
   rw [iSup_le_iff]; rintro ⟨⟨t, ht⟩, hst⟩
   have hJ : J.Nonempty := ⟨s, hs⟩
   let P (l : ℕ) := s ∈ (logSizeBallSeq J hJ a c l).finset ∧ t ∈ (logSizeBallSeq J hJ a c l).finset
-  let l := Nat.findGreatest P (#J - 1)
+  let l := Nat.findGreatest P (#J ∸ 1)
   obtain ⟨hsV, htV⟩ : P l := by
     apply Nat.findGreatest_spec zero_le
     simpa [P, finset_logSizeBallSeq_zero] using ⟨hs, ht⟩
   wlog h : s ∉ (logSizeBallSeq J hJ a c (l + 1)).finset generalizing s t
   · have h' : t ∉ (logSizeBallSeq J hJ a c (l + 1)).finset := by
-      have hl : l < #J - 1 := by
+      have hl : l < #J ∸ 1 := by
         by_contra hl
         simp only [not_lt, tsub_le_iff_right] at hl
         have hlJ : l + 1 = #J := by
           refine Nat.le_antisymm_iff.mpr ⟨?_, hl⟩
           dsimp [l]
-          grw [← Nat.sub_add_cancel <| Order.one_le_iff_pos.mpr (Finset.card_pos.mpr hJ),
+          grw [← Nat.monus_add_cancel_of_le <| Order.one_le_iff_pos.mpr (Finset.card_pos.mpr hJ),
             Nat.findGreatest_le]
           rfl
         apply h
         suffices h_emp : (logSizeBallSeq J hJ a c (l + 1)).finset = ∅ from by simp [h_emp]
-        rw [← Finset.card_eq_zero, ← Nat.le_zero, ← Nat.sub_self #J, hlJ]
+        rw [← Finset.card_eq_zero, ← Nat.le_zero, ← Nat.monus_self #J, hlJ]
         apply card_finset_logSizeBallSeq_le
       simp only [Decidable.not_not] at h
       have hP := Nat.findGreatest_is_greatest (lt_add_one l) (Nat.add_one_le_of_lt hl)
@@ -454,8 +455,8 @@ lemma iSup_edist_pairSet {E : Type*} [TopologicalSpace E] [WeakPseudoEMetricSpac
     apply le_iSup_of_le
     · exact le_rfl
     refine Finset.mem_biUnion.mpr ⟨l, ?_, hxy⟩
-    refine Finset.mem_range.mpr <| lt_of_le_of_lt (Nat.findGreatest_le (#J - 1)) ?_
-    exact Nat.sub_lt (Finset.card_pos.mpr hJ) zero_lt_one
+    refine Finset.mem_range.mpr <| lt_of_le_of_lt (Nat.findGreatest_le (#J ∸ 1)) ?_
+    exact Nat.monus_lt (Finset.card_pos.mpr hJ) zero_lt_one
   rw [two_mul]
   apply le_trans (edist_triangle _ (f (logSizeBallSeq J hJ a c l).point) _)
   rw [edist_comm]

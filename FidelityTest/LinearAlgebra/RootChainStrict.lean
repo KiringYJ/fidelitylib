@@ -33,10 +33,10 @@ example (i : ι) : 2 ≤ P.chainBotCoeff i i := by
 
 /-! The reflection identity `q - p = ⟨β, α^∨⟩` holds for every pair of roots. -/
 
-example (i j : ι) : P.chainBotCoeff i j - P.chainTopCoeff i j = P.pairingIn ℤ j i :=
+example (i j : ι) : (P.chainBotCoeff i j : _root_.Int) - (P.chainTopCoeff i j : _root_.Int) = P.pairingIn ℤ j i :=
   P.chainBotCoeff_sub_chainTopCoeff
 
-example (i : ι) : (P.chainBotCoeff i i : ℤ) - P.chainTopCoeff i i = 2 := by
+example (i : ι) : (P.chainBotCoeff i i : ℤ) - (P.chainTopCoeff i i : _root_.Int) = 2 := by
   rw [P.chainBotCoeff_sub_chainTopCoeff, pairingIn_same]
 
 /-! For linearly independent roots the chain is unbroken. -/

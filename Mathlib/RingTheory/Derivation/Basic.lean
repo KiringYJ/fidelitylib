@@ -5,6 +5,7 @@ Authors: Nicolò Cavalleri, Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.AlgebraMap
 public import Mathlib.Algebra.Polynomial.Derivative
 
@@ -136,15 +137,15 @@ theorem map_natCast (n : ℕ) : D (n : A) = 0 := by
   rw [← nsmul_one, D.map_smul_of_tower n, map_one_eq_zero, smul_zero]
 
 @[simp]
-theorem leibniz_pow (n : ℕ) : D (a ^ n) = n • a ^ (n - 1) • D a := by
+theorem leibniz_pow (n : ℕ) : D (a ^ n) = n • a ^ (n ∸ 1) • D a := by
   induction n with
   | zero => rw [pow_zero, map_one_eq_zero, zero_smul]
   | succ n ihn =>
     rcases eq_zero_or_pos n with (rfl | hpos)
     · simp
-    · have : a * a ^ (n - 1) = a ^ n := by rw [← pow_succ', Nat.sub_add_cancel hpos]
+    · have : a * a ^ (n ∸ 1) = a ^ n := by rw [← pow_succ', Nat.monus_add_cancel_of_le hpos]
       simp only [pow_succ', leibniz, ihn, smul_comm a n (_ : M), smul_smul a, add_smul, this,
-        Nat.add_succ_sub_one, add_zero, one_nsmul]
+        Nat.add_succ_monus_one, add_zero, one_nsmul]
 
 open Polynomial in
 @[simp]
@@ -509,15 +510,15 @@ lemma leibniz_zpow (a : K) (n : ℤ) (ha : n ≤ 0 → a ≠ 0) :
       n • Checked.zpow a (n - 1) (fun hn ↦ (ha (by lia)).isUnit) • D a := by
   rcases lt_or_ge 0 n with hn | hn
   · obtain ⟨m, rfl⟩ : ∃ m : ℕ, n = (m + 1 : ℕ) := ⟨(n - 1).toNat, by lia⟩
-    have e : ((m + 1 : ℕ) - 1 : ℤ) = m := by lia
-    simp only [e, zpow_natCast₀, leibniz_pow, natCast_zsmul, Nat.add_sub_cancel]
+    have e : (((m + 1 : ℕ) : _root_.Int) - 1 : ℤ) = m := by lia
+    simp only [e, zpow_natCast₀, leibniz_pow, natCast_zsmul, Nat.add_monus_cancel_right]
   · have ha0 : a ≠ 0 := ha hn
     obtain ⟨m, rfl⟩ : ∃ m : ℕ, n = -m := ⟨n.natAbs, by lia⟩
-    have hc : -(a ^ m)⁻¹ ^ 2 * (m : K) * a ^ (m - 1) =
+    have hc : -(a ^ m)⁻¹ ^ 2 * (m : K) * a ^ (m ∸ 1) =
         ((-(m : ℤ) : ℤ) : K) * ((a ^ m)⁻¹ * a⁻¹) := by
       rcases m with _ | k
       · simp
-      · rw [Nat.add_sub_cancel]
+      · rw [Nat.add_monus_cancel_right]
         push_cast
         have key : (a ^ (k + 1))⁻¹ * a ^ k = a⁻¹ :=
           eq_inv_of_mul_eq_one_left₀ (by rw [mul_assoc, ← pow_succ, inv_mul_cancel₀])
@@ -525,7 +526,7 @@ lemma leibniz_zpow (a : K) (n : ℤ) (ha : n ≤ 0 → a ≠ 0) :
         ring
     calc D (a ^ (-(m : ℤ)))
         = D ((a ^ m)⁻¹) := by simp only [zpow_neg₀ ha0, zpow_natCast₀]
-      _ = (-(a ^ m)⁻¹ ^ 2 * (m : K) * a ^ (m - 1)) • D a := by
+      _ = (-(a ^ m)⁻¹ ^ 2 * (m : K) * a ^ (m ∸ 1)) • D a := by
           rw [leibniz_inv, leibniz_pow, ← Nat.cast_smul_eq_nsmul K, smul_smul, smul_smul]
       _ = (((-(m : ℤ) : ℤ) : K) * ((a ^ m)⁻¹ * a⁻¹)) • D a := by rw [hc]
       _ = (-(m : ℤ)) • a ^ (-(m : ℤ) - 1) • D a := by

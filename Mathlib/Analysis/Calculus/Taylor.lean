@@ -5,6 +5,7 @@ Authors: Moritz Doll
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Polynomial.Module.Basic
 public import Mathlib.Analysis.Calculus.ContDiff.Operations
 public import Mathlib.Analysis.Calculus.Deriv.MeanValue
@@ -228,7 +229,7 @@ theorem hasDerivAt_taylorWithinEval_succ {x₀ x : ℝ} {s : Set ℝ} (f : ℝ �
   change HasDerivAt (fun x ↦ taylorWithinEval f _ s x₀ x) _ _
   simp_rw [taylor_within_apply]
   have : ∀ (i : ℕ) {c : ℝ} {c' : E},
-      HasDerivAt (fun x ↦ (c * (x - x₀) ^ i) • c') ((c * (i * (x - x₀) ^ (i - 1) * 1)) • c') x :=
+      HasDerivAt (fun x ↦ (c * (x - x₀) ^ i) • c') ((c * (i * (x - x₀) ^ (i ∸ 1) * 1)) • c') x :=
     fun _ _ ↦ hasDerivAt_id _ |>.sub_const _ |>.pow _ |>.const_mul _ |>.smul_const _
   apply HasDerivAt.fun_sum (fun i _ => this i) |>.congr_deriv
   rw [Finset.sum_range_succ', Nat.cast_zero, zero_mul, zero_mul, mul_zero, zero_smul, add_zero]

@@ -5,6 +5,7 @@ Authors: Johan Commelin, Robert Y. Lewis
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.MvPolynomial.Counit
 public import Mathlib.Algebra.MvPolynomial.Invertible
 public import Mathlib.RingTheory.WittVector.Defs
@@ -306,13 +307,13 @@ theorem pow_dvd_ghostComponent_of_dvd_coeff {x : 𝕎 R} {n : ℕ}
   intro i hi
   simp only [Finset.mem_range] at hi
   have : (MvPolynomial.aeval x.coeff) ((MvPolynomial.monomial (R := ℤ)
-      (Finsupp.single i (p ^ (n - i)))) (p ^ i)) = ((p : R) ^ i) * (x.coeff i) ^ (p ^ (n - i)) := by
+      (Finsupp.single i (p ^ (n ∸ i)))) (p ^ i)) = ((p : R) ^ i) * (x.coeff i) ^ (p ^ (n ∸ i)) := by
     simp [MvPolynomial.aeval_monomial, map_pow]
-  rw [this, show n + 1 = (n - i) + 1 + i by lia, pow_add, mul_comm]
+  rw [this, show n + 1 = (n ∸ i) + 1 + i by lia, pow_add, mul_comm]
   gcongr
   · exact hx i (Nat.le_of_lt_succ hi)
-  · exact ((n - i).lt_two_pow_self).succ_le.trans
-        (pow_left_mono (n - i) (Nat.Prime.two_le Fact.out))
+  · exact ((n ∸ i).lt_two_pow_self).succ_le.trans
+        (pow_left_mono (n ∸ i) (Nat.Prime.two_le Fact.out))
 
 @[simp]
 theorem ghostMap_apply (x : 𝕎 R) (n : ℕ) : ghostMap x n = ghostComponent n x :=

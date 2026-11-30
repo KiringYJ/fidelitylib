@@ -5,6 +5,7 @@ Authors: Jireh Loreaux, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.GroupWithZero.Commute
 public import Mathlib.Algebra.Order.Monoid.Submonoid
 public import Mathlib.Algebra.Order.Ring.Abs
@@ -30,16 +31,16 @@ namespace NNRat
   refine (eq_top_iff' _).2 fun x ↦ ?_
   have hd : (x.den : ℚ≥0) ≠ 0 := Nat.cast_ne_zero.mpr x.den_ne_zero
   let u := Units.mk0 (x.den : ℚ≥0) hd
-  suffices x = (x.num * x.den ^ (n - 1)) • u.inv ^ n by
+  suffices x = (x.num * x.den ^ (n ∸ 1)) • u.inv ^ n by
     rw [this]
     exact nsmul_mem (subset_closure <| mem_range_self _) _
   simp only [nsmul_eq_mul, Nat.cast_mul, Nat.cast_pow]
   apply mul_right_cancel₀ (pow_ne_zero n hd)
   have hu : u.inv * (x.den : ℚ≥0) = 1 := u.inv_mul
   rw [mul_assoc, ← mul_pow, hu, one_pow, mul_one]
-  have hpow : (x.den : ℚ≥0) ^ n = (x.den : ℚ≥0) * (x.den : ℚ≥0) ^ (n - 1) := by
-    simpa only [Nat.sub_add_cancel (Nat.one_le_iff_ne_zero.mpr hn₀)] using
-      pow_succ' (x.den : ℚ≥0) (n - 1)
+  have hpow : (x.den : ℚ≥0) ^ n = (x.den : ℚ≥0) * (x.den : ℚ≥0) ^ (n ∸ 1) := by
+    simpa only [Nat.monus_add_cancel_of_le (Nat.one_le_iff_ne_zero.mpr hn₀)] using
+      pow_succ' (x.den : ℚ≥0) (n ∸ 1)
   rw [hpow, ← mul_assoc, NNRat.mul_den_eq_num]
 
 @[simp] lemma addSubmonoid_closure_range_mul_self : closure (range fun x : ℚ≥0 ↦ x * x) = ⊤ := by

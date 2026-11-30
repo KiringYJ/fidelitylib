@@ -5,6 +5,7 @@ Authors: Kenny Lau
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Algebra.Operations
 public import Mathlib.Algebra.Module.BigOperators
 public import Mathlib.Data.Fintype.Lattice
@@ -801,7 +802,7 @@ def radical (I : Ideal R) : Ideal R where
   carrier := { r | ∃ n : ℕ, r ^ n ∈ I }
   zero_mem' := ⟨1, (pow_one (0 : R)).symm ▸ I.zero_mem⟩
   add_mem' := fun {_ _} ⟨m, hxmi⟩ ⟨n, hyni⟩ =>
-    ⟨m + n - 1, add_pow_add_pred_mem_of_pow_mem I hxmi hyni⟩
+    ⟨m + n ∸ 1, add_pow_add_pred_mem_of_pow_mem I hxmi hyni⟩
   smul_mem' {r s} := fun ⟨n, h⟩ ↦ ⟨n, (mul_pow r s n).symm ▸ I.mul_mem_left (r ^ n) h⟩
 
 theorem mem_radical_iff {r : R} : r ∈ I.radical ↔ ∃ n : ℕ, r ^ n ∈ I := Iff.rfl

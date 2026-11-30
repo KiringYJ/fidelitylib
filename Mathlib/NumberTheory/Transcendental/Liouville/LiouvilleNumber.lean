@@ -178,10 +178,11 @@ theorem partialSum_eq_rat {m : ℕ} (hm : 0 < m) (k : ℕ) :
       Nat.factorial_zero, pow_one]⟩
   | succ k h =>
     rcases h with ⟨p_k, h_k⟩
-    use p_k * m ^ ((k + 1)! - k !) + 1
+    use p_k * m ^ ((k + 1)! ∸ k !) + 1
     rw [partialSum_succ, h_k, div_add_div, div_eq_div_iff, add_mul]
     · norm_cast
-      rw [add_mul, one_mul, Nat.factorial_succ, add_mul, one_mul, add_tsub_cancel_right, pow_add]
+      rw [add_mul, one_mul, Nat.factorial_succ, add_mul, one_mul, Nat.add_monus_cancel_right,
+        pow_add]
       simp [mul_assoc]
 
 end LiouvilleNumber

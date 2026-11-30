@@ -5,6 +5,7 @@ Authors: Dexin Zhang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.GroupTheory.Finiteness
 public import Mathlib.LinearAlgebra.LinearIndependent.Defs
 
@@ -356,15 +357,15 @@ lemma IsLinearSet.isProperSemilinearSet [IsCancelAdd M] (hs : IsLinearSet s) :
       subst hn
       by_cases! hfg : ∀ j ∈ t', f j ≤ g j
       · convert!
-        ih' (g i - f i) (Nat.sub_lt_self hfi (hfg i hi))
-          (fun j => if j ∈ t' then g j - f j else g j + f j) (by simp [hi]) using 1
+        ih' (g i ∸ f i) (Nat.monus_lt_of_pos_le hfi (hfg i hi))
+          (fun j => if j ∈ t' then g j ∸ f j else g j + f j) (by simp [hi]) using 1
         conv_lhs => rw [← Finset.union_sdiff_of_subset ht']
         simp_rw [vadd_eq_add, add_left_cancel_iff, Finset.sum_union Finset.sdiff_disjoint.symm,
           ite_smul, Finset.sum_ite, Finset.filter_mem_eq_inter, Finset.inter_eq_right.2 ht',
           Finset.filter_notMem_eq_sdiff, add_smul, Finset.sum_add_distrib, ← heq, ← add_assoc,
           add_right_comm, ← Finset.sum_add_distrib]
         congr! 2 with j hj
-        rw [← add_smul, tsub_add_cancel_of_le (hfg j hj)]
+        rw [← add_smul, Nat.monus_add_cancel_of_le (hfg j hj)]
       · rcases hfg with ⟨j, hj, hgj⟩
         simp only [mem_iUnion, Finset.mem_range, mem_vadd_set, SetLike.mem_coe, vadd_eq_add]
         refine ⟨j, hj, g j, hgj, ∑ k ∈ t.erase j, g k • k,
@@ -444,12 +445,12 @@ theorem Nat.isSemilinearSet_iff_ultimately_periodic {s : Set ℕ} :
       by_cases hx' : x < k
       · exact Or.inl ⟨hx, hx'⟩
       · rw [not_lt] at hx'
-        let r := (x - k) % p
-        let q := Nat.euclideanDiv (x - k) p (Nat.ne_of_gt hp)
+        let r := (x ∸ k) % p
+        let q := Nat.euclideanDiv (x ∸ k) p (Nat.ne_of_gt hp)
         have hrec : k + r + q * p = x := by
           rw [Nat.add_assoc, Nat.add_comm r, Nat.mul_comm q p,
-            show p * q + r = x - k from Nat.euclideanDiv_mul_add_mod (x - k) p (Nat.ne_of_gt hp)]
-          exact Nat.add_sub_of_le hx'
+            show p * q + r = x ∸ k from Nat.euclideanDiv_mul_add_mod (x ∸ k) p (Nat.ne_of_gt hp)]
+          exact Nat.add_monus_cancel_of_le hx'
         have hperiod (m : ℕ) : k + r ∈ s ↔ k + r + m * p ∈ s := by
           induction m with
           | zero => simp

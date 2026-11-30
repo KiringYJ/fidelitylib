@@ -213,16 +213,15 @@ protected theorem iterate (hf : Conservative f μ) (n : ℕ) : Conservative f^[n
     with ⟨x, _, hx⟩
   /- We take a point `x ∈ s` such that `f^[k] x ∈ s` for infinitely many values of `k`,
     then we choose two of these values `k < l` such that `k ≡ l [MOD (n + 1)]`.
-    Then `f^[k] x ∈ s` and `f^[n + 1]^[(l - k) / (n + 1)] (f^[k] x) = f^[l] x ∈ s`. -/
+    A positive iterate of `f^[n + 1]` sends `f^[k] x` to `f^[l] x`, both in `s`. -/
   rw [Nat.frequently_atTop_iff_infinite] at hx
   rcases Nat.exists_lt_modEq_of_infinite hx n.succ_pos with ⟨k, hk, l, hl, hkl, hn⟩
   obtain ⟨m, hm⟩ := (Nat.modEq_iff_dvd' hkl.le).1 hn
   refine ⟨f^[k] x, hk, m, ?_, ?_⟩
   · intro hzero
-    rw [hzero, mul_zero, tsub_eq_zero_iff_le] at hm
+    rw [hzero, mul_zero, Nat.monus_eq_zero_iff_le] at hm
     exact hm.not_gt hkl
-  · rwa [← iterate_mul, ← hm, ← iterate_add_apply, tsub_add_cancel_of_le]
-    exact hkl.le
+  · rwa [← iterate_mul, ← hm, ← iterate_add_apply, Nat.monus_add_cancel_of_le hkl.le]
 
 end Conservative
 

@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.Sort
 public import Mathlib.Logic.Equiv.Multiset
 
@@ -64,7 +65,7 @@ variable [Denumerable α]
 `lower' [a₁, a₂, a₃, ...] n = [a₁ - n, a₂ - a₁ - 1, a₃ - a₂ - 1, ...]`. -/
 def lower' : List ℕ → ℕ → List ℕ
   | [], _ => []
-  | m :: l, n => (m - n) :: lower' l (m + 1)
+  | m :: l, n => (m ∸ n) :: lower' l (m + 1)
 
 /-- Outputs the list of partial sums plus one of the input list, that is
 `raise [a₁, a₂, a₃, ...] n = [n + a₁, n + a₁ + a₂ + 1, n + a₁ + a₂ + a₃ + 2, ...]`. Adding one each
@@ -81,7 +82,7 @@ theorem raise_lower' : ∀ {l n}, (∀ m ∈ l, n ≤ m) → List.SortedLT l →
   | [], _, _, _ => rfl
   | m :: l, n, h₁, h₂ => by
     have : n ≤ m := h₁ _ List.mem_cons_self
-    simp [raise', lower', Nat.sub_add_cancel this,
+    simp [raise', lower', Nat.monus_add_cancel_of_le this,
       raise_lower' (fun _ => List.rel_of_pairwise_cons h₂.pairwise : ∀ a ∈ l, m < a)
       h₂.pairwise.of_cons.sortedLT]
 

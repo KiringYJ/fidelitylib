@@ -5,6 +5,7 @@ Authors: Junyan Xu
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.MvPolynomial.Symmetric.Defs
 public import Mathlib.RingTheory.MvPolynomial.Tower
 public import Mathlib.Data.Finsupp.Notation
@@ -71,7 +72,7 @@ section accumulate
 
 /-- The `i`th entry of `invAccumulate n m s` is `s i - s (i+1)`, where `s j = 0` if `j ≥ m`. -/
 def invAccumulate (n m : ℕ) (s : Fin m → ℕ) (i : Fin n) : ℕ :=
-  (if hi : i < m then s ⟨i, hi⟩ else 0) - (if hi : i + 1 < m then s ⟨i + 1, hi⟩ else 0)
+  (if hi : i < m then s ⟨i, hi⟩ else 0) ∸ (if hi : i + 1 < m then s ⟨i + 1, hi⟩ else 0)
 
 lemma accumulate_rec {i n m : ℕ} (hin : i < n) (him : i + 1 < m) (t : Fin n → ℕ) :
     accumulate n m t ⟨i, Nat.lt_of_succ_lt him⟩ = t ⟨i, hin⟩ + accumulate n m t ⟨i + 1, him⟩ := by
@@ -104,19 +105,19 @@ lemma accumulate_injective {n m} (hnm : n ≤ m) : Function.Injective (accumulat
 
 lemma accumulate_invAccumulate {n m} (hmn : m ≤ n) {s : Fin m → ℕ} (hs : Antitone s) :
     accumulate n m (invAccumulate n m s) = s := funext <| fun ⟨i, hi⟩ ↦ by
-  have := Nat.le_sub_one_of_lt hi
+  have := Nat.le_monus_one_of_lt hi
   revert hi
   refine Nat.decreasingInduction' (fun i hi _ ih him ↦ ?_) this fun hm ↦ ?_
-  · rw [← Nat.pred_eq_sub_one, Nat.lt_pred_iff, Nat.succ_eq_add_one] at hi
+  · rw [Nat.lt_monus_one_iff, Nat.succ_eq_add_one] at hi
     rw [accumulate_rec (him.trans_le hmn) hi, ih hi, invAccumulate, dite_eq_left him,
       dite_eq_left hi]
     simp only
-    exact Nat.sub_add_cancel (hs i.le_succ)
-  · have := (Nat.sub_one_add_one <| Nat.ne_zero_of_lt hm).symm
+    exact Nat.monus_add_cancel_of_le (hs i.le_succ)
+  · have := (Nat.monus_one_add_one <| Nat.ne_zero_of_lt hm).symm
     rw [accumulate_last (hm.trans_le hmn) this, invAccumulate, dite_eq_left hm,
-      dite_eq_right this.not_gt, Nat.sub_zero]
+      dite_eq_right this.not_gt, Nat.monus_zero]
     intro j hj
-    rw [invAccumulate, dite_eq_right hj.not_gt, Nat.zero_sub]
+    rw [invAccumulate, dite_eq_right hj.not_gt, Nat.zero_monus]
 
 end accumulate
 

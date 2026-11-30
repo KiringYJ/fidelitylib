@@ -5,6 +5,7 @@ Authors: Bhavik Mehta, Alena Gusakov, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.Grade
 public import Mathlib.Data.Finset.Sups
 public import Mathlib.Logic.Function.Iterate
@@ -115,7 +116,7 @@ See also `Finset.mem_shadow_iff_exists_sdiff`. -/
 lemma mem_shadow_iff_exists_mem_card_add_one : t ∈ ∂ 𝒜 ↔ ∃ s ∈ 𝒜, t ⊆ s ∧ #s = #t + 1 := by
   refine mem_shadow_iff_exists_sdiff.trans <| exists_congr fun t ↦ and_congr_right fun _ ↦
     and_congr_right fun hst ↦ ?_
-  rw [card_sdiff_of_subset hst, tsub_eq_iff_eq_add_of_le, add_comm]
+  rw [card_sdiff_of_subset hst, Nat.monus_eq_iff_eq_add_right, add_comm]
   exact card_mono hst
 
 lemma mem_shadow_iterate_iff_exists_card :
@@ -145,22 +146,22 @@ lemma mem_shadow_iterate_iff_exists_mem_card_add :
     t ∈ ∂^[k] 𝒜 ↔ ∃ s ∈ 𝒜, t ⊆ s ∧ #s = #t + k := by
   refine mem_shadow_iterate_iff_exists_sdiff.trans <| exists_congr fun t ↦ and_congr_right fun _ ↦
     and_congr_right fun hst ↦ ?_
-  rw [card_sdiff_of_subset hst, tsub_eq_iff_eq_add_of_le, add_comm]
+  rw [card_sdiff_of_subset hst, Nat.monus_eq_iff_eq_add_right, add_comm]
   exact card_mono hst
 
 /-- The shadow of a family of `r`-sets is a family of `r - 1`-sets. -/
 protected theorem _root_.Set.Sized.shadow (h𝒜 : (𝒜 : Set (Finset α)).Sized r) :
-    (∂ 𝒜 : Set (Finset α)).Sized (r - 1) := by
+    (∂ 𝒜 : Set (Finset α)).Sized (r ∸ 1) := by
   intro A h
   obtain ⟨A, hA, i, hi, rfl⟩ := mem_shadow_iff.1 h
   rw [card_erase_of_mem hi, h𝒜 hA]
 
 /-- The `k`-th shadow of a family of `r`-sets is a family of `r - k`-sets. -/
 lemma _root_.Set.Sized.shadow_iterate (h𝒜 : (𝒜 : Set (Finset α)).Sized r) :
-    (∂^[k] 𝒜 : Set (Finset α)).Sized (r - k) := by
+    (∂^[k] 𝒜 : Set (Finset α)).Sized (r ∸ k) := by
   simp_rw [Set.Sized, mem_coe, mem_shadow_iterate_iff_exists_sdiff]
   rintro t ⟨s, hs, hts, rfl⟩
-  rw [card_sdiff_of_subset hts, ← h𝒜 hs, Nat.sub_sub_self (card_le_card hts)]
+  rw [card_sdiff_of_subset hts, ← h𝒜 hs, Nat.monus_monus_cancel_of_le (card_le_card hts)]
 
 theorem sized_shadow_iff (h : ∅ ∉ 𝒜) :
     (∂ 𝒜 : Set (Finset α)).Sized r ↔ (𝒜 : Set (Finset α)).Sized (r + 1) := by
@@ -226,7 +227,7 @@ lemma mem_upShadow_iff_exists_mem_card_add_one :
     t ∈ ∂⁺ 𝒜 ↔ ∃ s ∈ 𝒜, s ⊆ t ∧ #t = #s + 1 := by
   refine mem_upShadow_iff_exists_sdiff.trans <| exists_congr fun t ↦ and_congr_right fun _ ↦
     and_congr_right fun hst ↦ ?_
-  rw [card_sdiff_of_subset hst, tsub_eq_iff_eq_add_of_le, add_comm]
+  rw [card_sdiff_of_subset hst, Nat.monus_eq_iff_eq_add_right, add_comm]
   exact card_mono hst
 
 lemma mem_upShadow_iterate_iff_exists_card :
@@ -261,7 +262,7 @@ lemma mem_upShadow_iterate_iff_exists_mem_card_add :
     t ∈ ∂⁺^[k] 𝒜 ↔ ∃ s ∈ 𝒜, s ⊆ t ∧ #t = #s + k := by
   refine mem_upShadow_iterate_iff_exists_sdiff.trans <| exists_congr fun t ↦ and_congr_right fun _ ↦
     and_congr_right fun hst ↦ ?_
-  rw [card_sdiff_of_subset hst, tsub_eq_iff_eq_add_of_le, add_comm]
+  rw [card_sdiff_of_subset hst, Nat.monus_eq_iff_eq_add_right, add_comm]
   exact card_mono hst
 
 /-- The upper shadow of a family of `r`-sets is a family of `r + 1`-sets. -/

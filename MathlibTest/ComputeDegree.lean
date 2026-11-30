@@ -10,7 +10,7 @@ section native_mathlib4_tests
 variable {n : ℕ} {z : ℤ} {f : ℤ[X]} (hn : natDegree f ≤ 5) (hd : degree f ≤ 5)
 
 /--  Flows through all the matches in `compute_degree`, with a `natDegree _ ≤ _` goal. -/
-example : natDegree (- C z * X ^ 5 + (monomial 2 5) ^ 2 - 0 + 1 + IntCast.intCast 1 +
+example : natDegree (- C z * X ^ 5 + (monomial 2 5) ^ 2 - (0 : ℤ[X]) + 1 + IntCast.intCast 1 +
     NatCast.natCast 1 + (z : ℤ[X]) + (n : ℤ[X]) + f) ≤ 5 := by
   compute_degree!
 
@@ -18,20 +18,20 @@ example [Semiring R] : natDegree (OfNat.ofNat (OfNat.ofNat 0) : R[X]) ≤ 0 := b
   compute_degree
 
 /--  Flows through all the matches in `compute_degree`, with a `degree _ ≤ _` goal. -/
-example : degree (- C z * X ^ 5 + (C 0 + monomial 2 5) ^ 2 - 0 + 1 + IntCast.intCast 1 +
+example : degree (- C z * X ^ 5 + (C 0 + monomial 2 5) ^ 2 - (0 : ℤ[X]) + 1 + IntCast.intCast 1 +
     NatCast.natCast 1 + (z : ℤ[X]) + (n : ℤ[X]) + f) ≤ 5 := by
   set k := f with _h₀
   compute_degree!
 
 /--  Flows through all the matches in `compute_degree`, with a `natDegree _ = _` goal. -/
-example : natDegree (- C 1 * X ^ 5 + (C 0 + monomial 2 5) ^ 2 - 0 + 1 + IntCast.intCast 1 +
-    NatCast.natCast 1 + (z : ℤ[X]) + (n : ℤ[X])) = 5 := by
+example : natDegree (- C (1 : ℤ) * X ^ 5 + (C 0 + monomial 2 5) ^ 2 - (0 : ℤ[X]) + 1 +
+    IntCast.intCast 1 + NatCast.natCast 1 + (z : ℤ[X]) + (n : ℤ[X])) = 5 := by
   set k := f with _h₀
   compute_degree!
 
 /--  Flows through all the matches in `compute_degree`, with a `degree _ = _` goal. -/
-example : degree (- C 1 * X ^ 5 + (C 0 + monomial 2 5) ^ 2 - 0 + 1 + IntCast.intCast 1 +
-    NatCast.natCast 1 + (z : ℤ[X]) + (n : ℤ[X])) = 5 := by
+example : degree (- C (1 : ℤ) * X ^ 5 + (C 0 + monomial 2 5) ^ 2 - (0 : ℤ[X]) + 1 +
+    IntCast.intCast 1 + NatCast.natCast 1 + (z : ℤ[X]) + (n : ℤ[X])) = 5 := by
   set k := f with _h₀
   compute_degree!
 
@@ -43,15 +43,16 @@ example : degree
 example [Semiring R] [Nontrivial R] {n : ℕ} : degree (X ^ n : R[X]) = n := by compute_degree!
 
 example [Nontrivial R] [Ring R] : degree
-    (1 + X + X ^ 2 - X ^ 5 - X ^ 6 - 2 * X ^ 7 - X ^ 8 - X ^ 9 + X ^ 12 + X ^ 13 + X ^ 14 +
+    (1 + X + X ^ 2 - X ^ 5 - X ^ 6 - (2 : R[X]) * X ^ 7 - X ^ 8 - X ^ 9 + X ^ 12 + X ^ 13 + X ^ 14 +
         X ^ 15 + X ^ 16 + X ^ 17 - X ^ 20 - X ^ 22 - X ^ 24 - X ^ 26 - X ^ 28 + X ^ 31 + X ^ 32 +
-        X ^ 33 + X ^ 34 + X ^ 35 + X ^ 36 - X ^ 39 - X ^ 40 - 2 * X ^ 41 - X ^ 42 - X ^ 43 +
-        X ^ 46 + X ^ 47 + X ^ 48 : R[X]) = 48 := by
+        X ^ 33 + X ^ 34 + X ^ 35 + X ^ 36 - X ^ 39 - X ^ 40 - (2 : R[X]) * X ^ 41 - X ^ 42 -
+        X ^ 43 + X ^ 46 + X ^ 47 + X ^ 48 : R[X]) = 48 := by
   compute_degree!
 
 /--  Flows through all the matches in `compute_degree`, with a `degree _ ≤ _` goal. -/
-example [Ring R] (g : R[X]) (hg : degree g ≤ 5) : degree (- C (z : R) * X ^ 5 + (monomial 2 5) ^ 2
-    - 0 + 1 + IntCast.intCast 1 + NatCast.natCast 1 + (z : R[X]) + (n : R[X]) + g) ≤ 5 := by
+example [Ring R] (g : R[X]) (hg : degree g ≤ 5) :
+    degree (- C (z : R) * X ^ 5 + (monomial 2 5) ^ 2 - (0 : R[X]) + 1 + IntCast.intCast 1 +
+      NatCast.natCast 1 + (z : R[X]) + (n : R[X]) + g) ≤ 5 := by
   set k := g with _h₀
   compute_degree!
 

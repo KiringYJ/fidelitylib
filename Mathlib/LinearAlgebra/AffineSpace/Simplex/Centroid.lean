@@ -5,6 +5,7 @@ Authors: Joseph Myers, Chu Zheng
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.LinearAlgebra.AffineSpace.Simplex.Basic
 public import Mathlib.LinearAlgebra.AffineSpace.Centroid
 
@@ -234,7 +235,7 @@ variable [NeZero n]
 /-- The faceOppositeCentroid is the centroid of the face opposite to the vertex indexed by `i`. -/
 def faceOppositeCentroid (s : Affine.Simplex k P n) (i : Fin (n + 1))
     (hn : (n : k) ≠ 0 := by checked_nonzero) : P :=
-  (s.faceOpposite i).centroid (by simpa only [Nat.sub_add_cancel (NeZero.one_le)] using hn)
+  (s.faceOpposite i).centroid (by simpa only [Nat.monus_add_cancel_of_le (NeZero.one_le)] using hn)
 
 /-- The centroid of the face opposite a vertex lies in the affine span of that face. -/
 theorem faceOppositeCentroid_mem_affineSpan_face [CharZero k] (s : Simplex k P n)
@@ -247,12 +248,9 @@ weights `1/n`. -/
 theorem faceOppositeCentroid_eq_affineCombination (s : Affine.Simplex k P n) (i : Fin (n + 1))
     {hn : (n : k) ≠ 0} :
     s.faceOppositeCentroid i hn = ((affineCombination k {i}ᶜ s.points) fun _ ↦ (↑n)⁻¹) := by
-  unfold faceOppositeCentroid
-  have : s.faceOpposite i = s.face (fs := {i}ᶜ) (by simp [card_compl, NeZero.one_le]) := by rfl
-  rw [this]
-  unfold centroid
+  unfold faceOppositeCentroid faceOpposite centroid
   rw [face_centroid_eq_centroid, centroid_def, centroidWeights_eq_const]
-  simp only [card_compl, Fintype.card_fin, card_singleton, add_tsub_cancel_right]
+  simp only [card_compl, Fintype.card_fin, card_singleton, Nat.add_monus_cancel_right]
   rfl
 
 /-- The vector from a vertex to the corresponding `faceOppositeCentroid` equals the average of the
@@ -268,7 +266,7 @@ theorem faceOppositeCentroid_vsub_point_eq_smul_sum_vsub [CharZero k] (s : Affin
       rw [← Finset.sum_compl_add_sum {i}]
       simp
     rw [h i, smul_sum]
-  · simp only [sum_const, card_compl, Fintype.card_fin, card_singleton, add_tsub_cancel_right,
+  · simp only [sum_const, card_compl, Fintype.card_fin, card_singleton, Nat.add_monus_cancel_right,
       nsmul_eq_mul]
     rw [mul_inv_cancel₀]
 
@@ -531,7 +529,7 @@ theorem eq_centroid_of_forall_mem_median [CharZero k] (s : Simplex k P n) {hn : 
   have he : ∃ i j : s', i ≠ j := by
     simp only [ne_eq, Subtype.exists, Subtype.mk.injEq, exists_prop]
     have hcard : s'.card = n := by
-      rw [Finset.card_compl, Fintype.card_fin, card_singleton, add_tsub_cancel_right]
+      rw [Finset.card_compl, Fintype.card_fin, card_singleton, Nat.add_monus_cancel_right]
     have hcard' : 1 < #s' := by grind
     rw [Finset.one_lt_card_iff] at hcard'
     tauto

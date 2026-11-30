@@ -5,6 +5,7 @@ Authors: Jeremy Avigad, Robert Y. Lewis, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Monoid.Unbundled.Basic
 public import Mathlib.Algebra.Order.Monoid.Unbundled.OrderDual
 public import Mathlib.Tactic.Lift
@@ -118,7 +119,7 @@ theorem Right.pow_lt_one_of_lt {n : ℕ} {x : M} (hn : 0 < n) (h : x < 1) : x ^ 
 @[to_additive
 /-- This lemma is useful in non-cancellative monoids, like sets under pointwise operations. -/]
 lemma pow_le_pow_mul_of_sq_le_mul [MulLeftMono M] {a b : M} (hab : a ^ 2 ≤ b * a) :
-    ∀ {n}, n ≠ 0 → a ^ n ≤ b ^ (n - 1) * a
+    ∀ {n}, n ≠ 0 → a ^ n ≤ b ^ (n ∸ 1) * a
   | 1, _ => by simp
   | n + 2, _ => by
     calc

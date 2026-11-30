@@ -277,7 +277,7 @@ example (h₁ : 1 = a ^ 2 + b ^ 2) (h₂ : 1 - a ≠ 0) :
   have h₃ : IsUnit (b ^ 2 + (1 - a) ^ 2) :=
     (add_pos_of_nonneg_of_pos (sq_nonneg b) (sq_pos_of_ne_zero h₂)).ne'.isUnit
   linear_combination (norm := skip)
-    (h₁ * Checked.inv (b ^ 2 + (1 - a) ^ 2) h₃) • (y + (a - 1) • x)
+    (h₁ * Checked.inv (b ^ 2 + (1 - a) ^ 2) h₃) • (y + (a - (1 : K)) • x)
   match_scalars
   · field_simp
     ring

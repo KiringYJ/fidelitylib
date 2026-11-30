@@ -5,6 +5,7 @@ Authors: Eric Wieser
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Field.Defs
 public import Mathlib.Algebra.Order.Floor.Semiring
 public import Mathlib.Data.Nat.Log
@@ -109,7 +110,7 @@ theorem lt_zpow_succ_log_self {b : ℕ} (hb : 1 < b) {r : R} (hr : 0 < r) :
     have hcri : 1 < r⁻¹ := (one_lt_inv₀ hr).2 hr1
     have : 1 ≤ Nat.clog b ⌈r⁻¹⌉₊ :=
       Nat.succ_le_of_lt (Nat.clog_pos hb <| Nat.one_lt_cast.1 <| hcri.trans_le (Nat.le_ceil _))
-    have he : -(Nat.clog b ⌈r⁻¹⌉₊ : ℤ) + 1 = -((Nat.clog b ⌈r⁻¹⌉₊ - 1 : ℕ) : ℤ) := by omega
+    have he : -(Nat.clog b ⌈r⁻¹⌉₊ : ℤ) + 1 = -((Nat.clog b ⌈r⁻¹⌉₊ ∸ 1 : ℕ) : ℤ) := by omega
     simp only [he]
     rw [zpow_neg₀ (Nat.cast_ne_zero.mpr (by omega))]
     simp only [zpow_natCast₀]

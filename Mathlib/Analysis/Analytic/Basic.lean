@@ -5,6 +5,7 @@ Authors: Sébastien Gouëzel, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.Analytic.ConvergenceRadius
 public import Mathlib.Topology.Algebra.InfiniteSum.Module
 
@@ -780,14 +781,14 @@ theorem HasFPowerSeriesWithinOnBall.tendsto_partialSum_prod {D : Type*}
   simp only [dist_eq_norm, sub_zero] at hz ⊢
   have I (w : E) (hw : ‖w‖₊ < r') : ‖∑ i ∈ Ico k n, p i (fun _ ↦ w)‖ ≤ ε / 4 := calc
     ‖∑ i ∈ Ico k n, p i (fun _ ↦ w)‖
-    _ = ‖∑ i ∈ range (n - k), p (i + k) (fun _ ↦ w)‖ := by
+    _ = ‖∑ i ∈ range (n ∸ k), p (i + k) (fun _ ↦ w)‖ := by
         rw [sum_Ico_eq_sum_range]
         congr with i
         rw [add_comm k]
-    _ ≤ ∑ i ∈ range (n - k), ‖p (i + k) (fun _ ↦ w)‖ := norm_sum_le _ _
-    _ ≤ ∑ i ∈ range (n - k), ‖p (i + k)‖ * ‖w‖ ^ (i + k) := by
+    _ ≤ ∑ i ∈ range (n ∸ k), ‖p (i + k) (fun _ ↦ w)‖ := norm_sum_le _ _
+    _ ≤ ∑ i ∈ range (n ∸ k), ‖p (i + k)‖ * ‖w‖ ^ (i + k) := by
         gcongr with i _hi; exact ((p (i + k)).le_opNorm _).trans_eq (by simp)
-    _ ≤ ∑ i ∈ range (n - k), ‖p (i + k)‖ * ↑r' ^ (i + k) := by
+    _ ≤ ∑ i ∈ range (n ∸ k), ‖p (i + k)‖ * ↑r' ^ (i + k) := by
         gcongr with i _hi; simpa [← coe_nnnorm] using hw.le
     _ ≤ ∑' i, ‖p (i + k)‖ * ↑r' ^ (i + k) := by
         apply Summable.sum_le_tsum _ (fun i _hi ↦ by positivity)

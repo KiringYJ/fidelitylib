@@ -5,6 +5,7 @@ Authors: Johannes Hölzl
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Bool.Set
 public import Mathlib.Data.Nat.Set
 public import Mathlib.Order.CompleteLattice.Basic
@@ -65,9 +66,9 @@ theorem sup_eq_iSup (x y : α) : x ⊔ y = ⨆ b : Bool, cond b x y := by
 @[to_dual]
 theorem iSup_ge_eq_iSup_nat_add (u : ℕ → α) (n : ℕ) : ⨆ i ≥ n, u i = ⨆ i, u (i + n) := by
   apply le_antisymm <;> simp only [iSup_le_iff]
-  · refine fun i hi => le_sSup ⟨i - n, ?_⟩
+  · refine fun i hi => le_sSup ⟨i ∸ n, ?_⟩
     dsimp only
-    rw [Nat.sub_add_cancel hi]
+    rw [Nat.monus_add_cancel_of_le hi]
   · exact fun i => le_sSup ⟨i + n, iSup_pos (Nat.le_add_left _ _)⟩
 
 -- `to_dual` cannot translate between `Monotone` and `Antitone`.

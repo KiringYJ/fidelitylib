@@ -5,6 +5,7 @@ Authors: Sébastien Gouëzel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Order.Interval.Set.ProjIcc
 public import Mathlib.Data.Finset.Sort
 public import Mathlib.Tactic.Finiteness
@@ -291,7 +292,7 @@ theorem add_point (f : α → E) {s : Set α} {x : α} (hx : x ∈ s) (u : ℕ �
   have exists_N : ∃ N, N ≤ n ∧ x < u N := ⟨n, le_rfl, h⟩
   let N := Nat.find exists_N
   have hN : N ≤ n ∧ x < u N := Nat.find_spec exists_N
-  let w : ℕ → α := fun i => if i < N then u i else if i = N then x else u (i - 1)
+  let w : ℕ → α := fun i => if i < N then u i else if i = N then x else u (i ∸ 1)
   have hw : Monotone w := by
     apply monotone_nat_of_le_succ fun i => ?_
     rcases lt_trichotomy (i + 1) N with (hi | hi | hi)
@@ -314,33 +315,33 @@ theorem add_point (f : α → E) {s : Set α} {x : α} (hx : x ∈ s) (u : ℕ �
         exact zero_le_one
   · calc
       (∑ i ∈ Finset.range n, edist (f (u (i + 1))) (f (u i))) =
-          ((∑ i ∈ Finset.Ico 0 (N - 1), edist (f (u (i + 1))) (f (u i))) +
-              ∑ i ∈ Finset.Ico (N - 1) N, edist (f (u (i + 1))) (f (u i))) +
+          ((∑ i ∈ Finset.Ico 0 (N ∸ 1), edist (f (u (i + 1))) (f (u i))) +
+              ∑ i ∈ Finset.Ico (N ∸ 1) N, edist (f (u (i + 1))) (f (u i))) +
             ∑ i ∈ Finset.Ico N n, edist (f (u (i + 1))) (f (u i)) := by
         rw [Finset.sum_Ico_consecutive, Finset.sum_Ico_consecutive, Finset.range_eq_Ico] <;> grind
-      _ = (∑ i ∈ Finset.Ico 0 (N - 1), edist (f (w (i + 1))) (f (w i))) +
-              edist (f (u N)) (f (u (N - 1))) +
+      _ = (∑ i ∈ Finset.Ico 0 (N ∸ 1), edist (f (w (i + 1))) (f (w i))) +
+              edist (f (u N)) (f (u (N ∸ 1))) +
             ∑ i ∈ Finset.Ico N n, edist (f (w (1 + i + 1))) (f (w (1 + i))) := by
         congr 1
         · congr 1
           · grind [Finset.sum_congr]
-          · have A : N - 1 + 1 = N := Nat.succ_pred_eq_of_pos Npos
-            have : Finset.Ico (N - 1) N = {N - 1} := by rw [← Nat.Ico_succ_singleton, A]
+          · have A : N ∸ 1 + 1 = N := Nat.succ_monus_one_of_pos Npos
+            have : Finset.Ico (N ∸ 1) N = {N ∸ 1} := by rw [← Nat.Ico_succ_singleton, A]
             simp only [this, A, Finset.sum_singleton]
         · grind [Finset.sum_congr]
-      _ = (∑ i ∈ Finset.Ico 0 (N - 1), edist (f (w (i + 1))) (f (w i))) +
-              edist (f (w (N + 1))) (f (w (N - 1))) +
+      _ = (∑ i ∈ Finset.Ico 0 (N ∸ 1), edist (f (w (i + 1))) (f (w i))) +
+              edist (f (w (N + 1))) (f (w (N ∸ 1))) +
             ∑ i ∈ Finset.Ico (N + 1) (n + 1), edist (f (w (i + 1))) (f (w i)) := by
         congr 1
         · grind
         · exact Finset.sum_Ico_add (fun i => edist (f (w (i + 1))) (f (w i))) N n 1
-      _ ≤ ((∑ i ∈ Finset.Ico 0 (N - 1), edist (f (w (i + 1))) (f (w i))) +
-              ∑ i ∈ Finset.Ico (N - 1) (N + 1), edist (f (w (i + 1))) (f (w i))) +
+      _ ≤ ((∑ i ∈ Finset.Ico 0 (N ∸ 1), edist (f (w (i + 1))) (f (w i))) +
+              ∑ i ∈ Finset.Ico (N ∸ 1) (N + 1), edist (f (w (i + 1))) (f (w i))) +
             ∑ i ∈ Finset.Ico (N + 1) (n + 1), edist (f (w (i + 1))) (f (w i)) := by
         refine add_le_add (add_le_add le_rfl ?_) le_rfl
-        have A : N - 1 + 1 = N := Nat.succ_pred_eq_of_pos Npos
-        have B : N - 1 + 1 < N + 1 := A.symm ▸ N.lt_succ_self
-        have C : N - 1 < N + 1 := lt_of_le_of_lt N.pred_le N.lt_succ_self
+        have A : N ∸ 1 + 1 = N := Nat.succ_monus_one_of_pos Npos
+        have B : N ∸ 1 + 1 < N + 1 := A.symm ▸ N.lt_succ_self
+        have C : N ∸ 1 < N + 1 := lt_of_le_of_lt N.pred_le N.lt_succ_self
         rw [Finset.sum_eq_sum_Ico_succ_bot C, Finset.sum_eq_sum_Ico_succ_bot B, A, Finset.Ico_self,
           Finset.sum_empty, add_zero, add_comm (edist _ _)]
         exact edist_triangle _ _ _
@@ -364,7 +365,7 @@ theorem add_le_union (f : α → E) {s t : Set α} (h : ∀ x ∈ s, ∀ y ∈ t
     sequence `w` along `s ∪ t` by juxtaposing them. Its variation is larger than the sum of the
     variations. -/
   rintro ⟨n, ⟨u, hu, us⟩⟩ ⟨m, ⟨v, hv, vt⟩⟩
-  let w i := if i ≤ n then u i else v (i - (n + 1))
+  let w i := if i ≤ n then u i else v (i ∸ (n + 1))
   calc
     ((∑ i ∈ Finset.range n, edist (f (u (i + 1))) (f (u i))) +
           ∑ i ∈ Finset.range m, edist (f (v (i + 1))) (f (v i))) =
@@ -476,8 +477,8 @@ private theorem _root_.BoundedVariationOn.of_finset {E} [PseudoMetricSpace E] (f
   obtain rfl | hne := s.eq_empty_or_nonempty
   · simp [BoundedVariationOn]
   have := s.card_pos.2 hne
-  let u : ℕ → α := fun n ↦ s.orderEmbOfFin rfl ⟨min n (s.card - 1), by grind⟩
-  have : s = u '' Iic (s.card - 1) := by
+  let u : ℕ → α := fun n ↦ s.orderEmbOfFin rfl ⟨min n (s.card ∸ 1), by grind⟩
+  have : s = u '' Iic (s.card ∸ 1) := by
     ext
     simp only [← s.range_orderEmbOfFin rfl, mem_image, mem_Iic, mem_range, u]
     constructor
@@ -510,7 +511,8 @@ theorem comp_le_of_antitoneOn (f : α → E) {s : Set α} {t : Set β} (φ : β 
   rintro ⟨n, u, hu, ut⟩
   rw [← Finset.sum_range_reflect]
   refine (Finset.sum_congr rfl fun x hx => ?_).trans_le <| le_iSup_of_le
-    ⟨n, fun i => φ (u <| n - i), fun x y xy => hφ (ut _) (ut _) (hu <| Nat.sub_le_sub_left xy n),
+    ⟨n, fun i => φ (u <| n ∸ i),
+      fun x y xy => hφ (ut _) (ut _) (hu <| Nat.monus_le_monus_left xy n),
       fun i => φst (ut _)⟩
     le_rfl
   rw [Finset.mem_range] at hx

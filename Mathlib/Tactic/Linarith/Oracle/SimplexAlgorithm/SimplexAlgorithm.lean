@@ -5,6 +5,7 @@ Authors: Vasily Nesterov
 -/
 module
 
+public meta import Mathlib.Data.Nat.Monus.Defs
 public meta import Mathlib.Tactic.Linarith.Oracle.SimplexAlgorithm.Datatypes
 public import Mathlib.Tactic.Linarith.Oracle.SimplexAlgorithm.Datatypes
 
@@ -69,7 +70,7 @@ Check if the solution is found: the objective function is positive and all basic
 nonnegative.
 -/
 def checkSuccess : SimplexAlgorithmM matType Bool := do
-  let lastIdx := (← get).free.size - 1
+  let lastIdx := (← get).free.size ∸ 1
   return (← get).mat[(0, lastIdx)]! > 0 &&
     (← (← get).basic.size.allM (fun i _ => do return (← get).mat[(i, lastIdx)]! ≥ 0))
 
@@ -80,7 +81,7 @@ function, the one with the smallest index (in the initial indexing).
 def chooseEnteringVar : SimplexAlgorithmM matType Nat := do
   let mut enterIdxOpt : Option Nat := none -- index of entering variable in the `free` array
   let mut minIdx := 0
-  for i in [:(← get).free.size - 1] do
+  for i in [:(← get).free.size ∸ 1] do
     if (← get).mat[(0, i)]! > 0 &&
         (enterIdxOpt.isNone || (← get).free[i]! < minIdx) then
       enterIdxOpt := i
@@ -103,7 +104,7 @@ def chooseExitingVar (enterIdx : Nat) : SimplexAlgorithmM matType Nat := do
     let s ← get
     let pivot := s.mat[(i, enterIdx)]!
     if hp : pivot < 0 then
-      let lastIdx := s.free.size - 1
+      let lastIdx := s.free.size ∸ 1
       let coef := Rat.quotient (-s.mat[(i, lastIdx)]!) pivot (Rat.ne_of_lt hp)
       if exitIdxOpt.isNone || coef < minCoef ||
           (coef == minCoef && s.basic[i]! < minIdx) then

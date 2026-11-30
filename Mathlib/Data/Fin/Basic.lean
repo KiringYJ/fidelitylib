@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Data.Int.DivMod
 public import Mathlib.Data.Nat.Init
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Logic.Equiv.Defs
 public import Mathlib.Tactic.Common
 public import Batteries.Data.Fin.Basic
@@ -93,8 +94,8 @@ lemma ne_last_of_ne_last_of_le {a b : Fin (n + 1)} (hb : b ≠ last n) (hab : a 
 
 lemma val_sub_lt_of_lt_of_le {a b : Fin n} (ha : a.val < m) (hab : b ≤ a) :
     (a - b).val < m := by
-  rw [Fin.sub_val_of_le hab]
-  exact sub_lt_of_lt ha
+  rw [show (a - b).val = a.val ∸ b.val from Fin.sub_val_of_le hab]
+  exact Nat.monus_lt_of_lt ha
 
 lemma sub_ne_last_of_ne_last_of_le {a b : Fin (n + 1)} (ha : a ≠ last n) (hab : b ≤ a) :
     a - b ≠ last n := by
@@ -233,8 +234,11 @@ end Order
 open Int
 
 theorem coe_int_sub_eq_ite {n : Nat} (u v : Fin n) :
-    ((u - v : Fin n) : Int) = if v ≤ u then (u - v : Int) else (u - v : Int) + n := by
-  rw [Fin.sub_def]
+    ((u - v : Fin n) : Int) =
+      if v ≤ u then (u : Int) - (v : Int) else (u : Int) - (v : Int) + n := by
+  have hval : (u - v).val = ((n ∸ v.val) + u.val) % n := rfl
+  change ((u - v).val : Int) = _
+  rw [hval]
   split
   · rw [natCast_emod, Int.emod_eq_sub_self_emod, Int.emod_eq_of_lt] <;> omega
   · rw [natCast_emod, Int.emod_eq_of_lt] <;> omega
@@ -247,7 +251,8 @@ theorem coe_int_sub_eq_mod {n : Nat} (u v : Fin n) :
   · rw [Int.emod_eq_add_self_emod, Int.emod_eq_of_lt] <;> omega
 
 theorem coe_int_add_eq_ite {n : Nat} (u v : Fin n) :
-    ((u + v : Fin n) : Int) = if (u + v : ℕ) < n then (u + v : Int) else (u + v : Int) - n := by
+    ((u + v : Fin n) : Int) =
+      if (u + v : ℕ) < n then (u + v : Int) else (u + v : Int) - (n : Int) := by
   rw [Fin.add_def]
   split
   · rw [natCast_emod, Int.emod_eq_of_lt] <;> lia
@@ -258,7 +263,7 @@ theorem coe_int_add_eq_mod {n : Nat} (u v : Fin n) :
   omega
 
 -- Write `a + b` as `if (a + b : ℕ) < n then (a + b : ℤ) else (a + b : ℤ) - n` and
--- similarly `a - b` as `if (b : ℕ) ≤ a then (a - b : ℤ) else (a - b : ℤ) + n`.
+-- similarly `a - b` as `if (b : ℕ) ≤ a then (a : ℤ) - (b : ℤ) else (a : ℤ) - (b : ℤ) + n`.
 attribute [fin_omega] coe_int_sub_eq_ite coe_int_add_eq_ite
 
 -- Rewrite inequalities in `Fin` to inequalities in `ℕ`
@@ -322,9 +327,10 @@ theorem default_eq_zero (n : ℕ) [NeZero n] : (default : Fin n) = 0 :=
 end Monoid
 
 theorem val_add_eq_ite {n : ℕ} (a b : Fin n) :
-    (↑(a + b) : ℕ) = if n ≤ a + b then a + b - n else a + b := by
+    (a + b).val = if n ≤ a.val + b.val then a.val + b.val ∸ n else a.val + b.val := by
   rw [Fin.val_add, Nat.add_mod_eq_ite, Nat.mod_eq_of_lt (show ↑a < n from a.2),
     Nat.mod_eq_of_lt (show ↑b < n from b.2)]
+  rfl
 
 theorem val_add_eq_of_add_lt {n : ℕ} {a b : Fin n} (huv : a.val + b.val < n) :
     (a + b).val = a.val + b.val := by
@@ -332,18 +338,19 @@ theorem val_add_eq_of_add_lt {n : ℕ} {a b : Fin n} (huv : a.val + b.val < n) :
   simp [Nat.mod_eq_of_lt huv]
 
 lemma intCast_val_sub_eq_sub_add_ite {n : ℕ} (a b : Fin n) :
-    ((a - b).val : ℤ) = a.val - b.val + if b ≤ a then 0 else n := by
+    ((a - b).val : ℤ) = (a.val : ℤ) - (b.val : ℤ) + if b ≤ a then 0 else n := by
   split <;> fin_omega
 
-lemma sub_val_lt_sub {n : ℕ} {i j : Fin n} (hij : i ≤ j) : (j - i).val < n - i.val := by
-  simp [sub_val_of_le hij, Nat.sub_lt_sub_right hij j.isLt]
+lemma sub_val_lt_monus {n : ℕ} {i j : Fin n} (hij : i ≤ j) : (j - i).val < n ∸ i.val := by
+  rw [show (j - i).val = j.val ∸ i.val from Fin.sub_val_of_le hij]
+  exact Nat.monus_lt_monus_right hij j.isLt
 
 lemma castLT_sub_nezero {n : ℕ} {i j : Fin n} (hij : i < j) :
-    haveI : NeZero (n - i.1) := neZero_iff.mpr (by lia)
-    (j - i).castLT (sub_val_lt_sub (Fin.le_of_lt hij)) ≠ 0 := by
-  refine Ne.symm (ne_of_val_ne ?_)
-  simp [coe_sub_iff_le.mpr (Fin.le_of_lt hij)]
-  lia
+    haveI : NeZero (n ∸ i.1) := ⟨Nat.monus_ne_zero_of_lt i.isLt⟩
+    (j - i).castLT (sub_val_lt_monus (Fin.le_of_lt hij)) ≠ 0 := by
+  refine ne_of_val_ne ?_
+  rw [val_castLT, Fin.sub_val_of_le (Fin.le_of_lt hij), val_zero]
+  exact Nat.monus_ne_zero_of_lt hij
 
 lemma one_le_of_ne_zero {n : ℕ} {k : Fin n} :
     haveI := k.neZero
@@ -357,12 +364,13 @@ lemma one_le_of_ne_zero {n : ℕ} {k : Fin n} :
 
 lemma val_sub_one_of_ne_zero {i : Fin n} :
     haveI := i.neZero
-    (hi : i ≠ 0) → (i - 1).val = i - 1 := by
+    (hi : i ≠ 0) → (i - 1).val = i.val ∸ 1 := by
   have := i.neZero
   intro hi
   obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (NeZero.ne n)
   rw [Fin.sub_val_of_le (one_le_of_ne_zero hi), Fin.val_one', Nat.mod_eq_of_lt
     (Nat.succ_le_iff.mpr (nontrivial_iff_two_le.mp <| nontrivial_of_ne i 0 hi))]
+  rfl
 
 section OfNatCoe
 
@@ -465,12 +473,12 @@ theorem modNat_rev (i : Fin (m * n)) : i.rev.modNat = i.modNat.rev := by
     exact Nat.euclideanDiv_mul_add_mod i.val n hn
   simp only [val_rev]
   calc
-    (m * n - (i + 1)) % n = (m * n - (q * n + i % n + 1)) % n := by rw [hq]
-    _ = ((m - q - 1) * n + (n - (i % n + 1))) % n := by
-      rw [Nat.mul_sub_right_distrib, Nat.one_mul, Nat.sub_add_sub_cancel _ H₁,
-        Nat.mul_sub_right_distrib, Nat.sub_sub, Nat.add_assoc]
-      exact Nat.le_mul_of_pos_left _ <| Nat.le_sub_of_add_le' H₂
-    _ = n - (i % n + 1) := by
+    (m * n ∸ (i + 1)) % n = (m * n ∸ (q * n + i % n + 1)) % n := by rw [hq]
+    _ = ((m ∸ q ∸ 1) * n + (n ∸ (i % n + 1))) % n := by
+      rw [Nat.monus_mul, Nat.one_mul, Nat.monus_add_monus_cancel _ H₁,
+        Nat.monus_mul, Nat.monus_monus, Nat.add_assoc]
+      exact Nat.le_mul_of_pos_left _ <| Nat.le_monus_of_add_le' H₂
+    _ = n ∸ (i % n + 1) := by
       rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt]; exact i.modNat.rev.is_lt
 
 end DivMod
@@ -514,13 +522,15 @@ lemma eq_one_of_ne_zero (i : Fin 2) (hi : i ≠ 0) : i = 1 := by lia
 
 @[simp]
 theorem coe_neg_one : ↑(-1 : Fin (n + 1)) = n := by
-  cases n
-  · simp
-  rw [Fin.val_neg', Fin.val_one, Nat.add_one_sub_one, Nat.mod_eq_of_lt]
-  constructor
+  cases n with
+  | zero => simp
+  | succ n =>
+    rw [Fin.val_neg', Fin.val_one]
+    change (n.succ + 1 ∸ 1) % (n.succ + 1) = _
+    rw [Nat.add_one_monus_one, Nat.mod_eq_of_lt (Nat.lt_succ_self _)]
 
 theorem last_sub (i : Fin (n + 1)) : last n - i = Fin.rev i :=
-  Fin.ext <| by rw [coe_sub_iff_le.2 i.le_last, val_last, val_rev, Nat.succ_sub_succ_eq_sub]
+  Fin.ext <| (Fin.sub_val_of_le i.le_last).trans (Nat.succ_monus_succ n i.val).symm
 
 theorem add_one_le_of_lt {n : ℕ} {a b : Fin (n + 1)} (h : a < b) : a + 1 ≤ b := by
   cases n <;> fin_omega

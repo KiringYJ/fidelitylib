@@ -7,7 +7,7 @@ module
 
 public import Batteries.Logic
 public import Mathlib.Data.Int.Notation
-public import Mathlib.Data.Nat.Notation
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Lean.Elab.NativeDivision
 public import Mathlib.Tactic.DepRewrite
 
@@ -59,8 +59,9 @@ lemma neg_nat_succ (n : ℕ) : -(Nat.succ n : ℤ) = pred (-n) := neg_succ n
 
 lemma succ_neg_natCast_succ (n : ℕ) : succ (-Nat.succ n) = -n := succ_neg_succ n
 
-@[norm_cast] lemma natCast_pred_of_pos {n : ℕ} (h : 0 < n) : ((n - 1 : ℕ) : ℤ) = (n : ℤ) - 1 := by
-  grind
+@[norm_cast] lemma natCast_monus_one_of_pos {n : ℕ} (h : 0 < n) :
+    ((n ∸ 1 : ℕ) : ℤ) = (n : ℤ) - 1 :=
+  Nat.intCast_monus_of_le h
 
 lemma lt_succ_self (a : ℤ) : a < succ a := by unfold succ; lia
 
@@ -372,9 +373,9 @@ lemma eq_mul_div_of_mul_eq_mul_of_dvd_left (hb : b ≠ 0) (hbc : b ∣ c) (h : b
   exact h
 
 lemma ofNat_add_negSucc_of_ge {m n : ℕ} (h : n.succ ≤ m) :
-    ofNat m + -[n+1] = ofNat (m - n.succ) := by
+    ofNat m + -[n+1] = ofNat (m ∸ n.succ) := by
   rw [negSucc_eq, ofNat_eq_natCast, ofNat_eq_natCast, ← Int.natCast_one, ← Int.natCast_add,
-    ← Int.sub_eq_add_neg, ← Int.natCast_sub h]
+    ← Int.sub_eq_add_neg, ← Nat.intCast_monus_of_le h]
 
 /-! ### Divisibility and ordering -/
 
@@ -391,17 +392,10 @@ lemma sign_add_eq_of_sign_eq : ∀ {m n : ℤ}, m.sign = n.sign → (m + n).sign
 
 /-! ### toNat -/
 
-/-
-The following lemma is non-confluent with
-```
-simp only [*, @Int.lt_toNat, CharP.cast_eq_zero, @Nat.cast_pred, Int.ofNat_toNat]
-```
-from the default simp set, which simplifies the LHS to `max i 0 - 1`.
-Therefore we mark this lemma as `@[simp high]`.
--/
 @[simp high]
-lemma toNat_pred_coe_of_pos {i : ℤ} (h : 0 < i) : ((i.toNat - 1 : ℕ) : ℤ) = i - 1 := by
-  simp only [lt_toNat, Int.cast_ofNat_Int, h, natCast_pred_of_pos, Int.le_of_lt h, toNat_of_nonneg]
+lemma toNat_monus_one_coe_of_pos {i : ℤ} (h : 0 < i) : ((i.toNat ∸ 1 : ℕ) : ℤ) = i - 1 := by
+  simp only [lt_toNat, Int.cast_ofNat_Int, h, natCast_monus_one_of_pos, Int.le_of_lt h,
+    toNat_of_nonneg]
 
 lemma toNat_lt_of_ne_zero {n : ℕ} (hn : n ≠ 0) : m.toNat < n ↔ m < n := by lia
 

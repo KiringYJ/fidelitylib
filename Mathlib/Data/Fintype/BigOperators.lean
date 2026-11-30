@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
 public import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 public import Mathlib.Algebra.BigOperators.Option
@@ -177,7 +178,7 @@ lemma card_filter_piFinset_eq_of_mem [∀ i, DecidableEq (α i)]
     _ = _ := by simp [prod_update_of_mem, erase_eq]
 
 lemma card_filter_piFinset_const_eq_of_mem (s : Finset κ) (i : ι) {x : κ} (hx : x ∈ s) :
-    #{f ∈ piFinset fun _ ↦ s | f i = x} = #s ^ (card ι - 1) :=
+    #{f ∈ piFinset fun _ ↦ s | f i = x} = #s ^ (card ι ∸ 1) :=
   (card_filter_piFinset_eq_of_mem _ _ hx).trans <| by
     rw [prod_const #s, card_erase_of_mem (mem_univ _), card_univ]
 
@@ -188,7 +189,7 @@ lemma card_filter_piFinset_eq [∀ i, DecidableEq (α i)] (s : ∀ i, Finset (α
   · rw [filter_piFinset_of_notMem _ _ _ h, Finset.card_empty]
 
 lemma card_filter_piFinset_const (s : Finset κ) (i : ι) (j : κ) :
-    #{f ∈ piFinset fun _ ↦ s | f i = j} = if j ∈ s then #s ^ (card ι - 1) else 0 :=
+    #{f ∈ piFinset fun _ ↦ s | f i = j} = if j ∈ s then #s ^ (card ι ∸ 1) else 0 :=
   (card_filter_piFinset_eq _ _ _).trans <| by
     rw [prod_const #s, card_erase_of_mem (mem_univ _), card_univ]
 

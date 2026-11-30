@@ -257,18 +257,22 @@ theorem range_sin : Set.range sin = Set.univ :=
   sin_surjective.range_eq
 
 theorem sin_mul_sum_sin (n : ℕ) (a b : ℂ) :
-    sin (a / 2) * ∑ i ∈ range n, sin (a * i + b) = sin (n * a / 2) * sin ((n - 1) * a / 2 + b) := by
+    sin (a / 2) * ∑ i ∈ range n, sin (a * i + b) =
+      sin (n * a / 2) * sin (((n : _root_.Complex) - 1) * a / 2 + b) := by
   apply mul_left_cancel₀ (show (-2 : ℂ) ≠ 0 by simp)
   simp_rw [← mul_assoc, mul_sum]
   calc
     ∑ i ∈ range n, -2 * sin (a / 2) * sin (a * i + b)
-      = ∑ x ∈ range n, (cos (a * (↑(x + 1) - 1 / 2) + b) - cos (-(a * (x - 1 / 2) + b))) := by
+      = ∑ x ∈ range n,
+          (cos (a * (↑(x + 1) - 1 / 2) + b) -
+            cos (-(a * ((x : _root_.Complex) - 1 / 2) + b))) := by
       congr! 1 with x hx
       rw [cos_sub_cos]
       push_cast
       ring_nf
-    _ = -2 * sin (n * a / 2) * sin ((n - 1) * a / 2 + b) := by
-      simp_rw [cos_neg, sum_range_sub (fun i ↦ cos (a * (i - 1 / 2) + b)), cos_sub_cos]
+    _ = -2 * sin (n * a / 2) * sin (((n : _root_.Complex) - 1) * a / 2 + b) := by
+      simp_rw [cos_neg, sum_range_sub (fun i ↦ cos (a * ((i : _root_.Complex) - 1 / 2) + b)),
+        cos_sub_cos]
       ring_nf
 
 theorem sin_half_ne_zero_of_ne {a : ℂ} (h : ∀ k : ℤ, a ≠ k * (2 * π)) : sin (a / 2) ≠ 0 :=
@@ -278,28 +282,31 @@ theorem sin_half_ne_zero_of_ne {a : ℂ} (h : ∀ k : ℤ, a ≠ k * (2 * π)) :
 
 theorem sum_sin (n : ℕ) {a : ℂ} (h : ∀ k : ℤ, a ≠ k * (2 * π)) (b : ℂ) :
     ∑ i ∈ range n, sin (a * i + b) =
-      Checked.div (sin (n * a / 2) * sin ((n - 1) * a / 2 + b)) (sin (a / 2))
+      Checked.div (sin (n * a / 2) * sin (((n : _root_.Complex) - 1) * a / 2 + b)) (sin (a / 2))
         (sin_half_ne_zero_of_ne h).isUnit := by
   rw [eq_div_iff_mul_eq, mul_comm _ (sin (a / 2)), sin_mul_sum_sin]
 
 theorem sin_mul_sum_cos (n : ℕ) (a b : ℂ) :
-    sin (a / 2) * ∑ i ∈ range n, cos (a * i + b) = sin (n * a / 2) * cos ((n - 1) * a / 2 + b) := by
+    sin (a / 2) * ∑ i ∈ range n, cos (a * i + b) =
+      sin (n * a / 2) * cos (((n : _root_.Complex) - 1) * a / 2 + b) := by
   apply mul_left_cancel₀ (show (2 : ℂ) ≠ 0 by simp)
   simp_rw [← mul_assoc, mul_sum]
   calc
     ∑ i ∈ range n, 2 * sin (a / 2) * cos (a * i + b)
-      = ∑ x ∈ range n, (sin (a * (↑(x + 1) - 1 / 2) + b) - sin (a * (x - 1 / 2) + b)) := by
+      = ∑ x ∈ range n,
+          (sin (a * (↑(x + 1) - 1 / 2) + b) -
+            sin (a * ((x : _root_.Complex) - 1 / 2) + b)) := by
       congr! 1 with x hx
       rw [sin_sub_sin]
       push_cast
       ring_nf
-    _ = 2 * sin (n * a / 2) * cos ((n - 1) * a / 2 + b) := by
-      simp_rw [sum_range_sub (fun i ↦ sin (a * (i - 1 / 2) + b)), sin_sub_sin]
+    _ = 2 * sin (n * a / 2) * cos (((n : _root_.Complex) - 1) * a / 2 + b) := by
+      simp_rw [sum_range_sub (fun i ↦ sin (a * ((i : _root_.Complex) - 1 / 2) + b)), sin_sub_sin]
       ring_nf
 
 theorem sum_cos (n : ℕ) {a : ℂ} (h : ∀ k : ℤ, a ≠ k * (2 * π)) (b : ℂ) :
     ∑ i ∈ range n, cos (a * i + b) =
-      Checked.div (sin (n * a / 2) * cos ((n - 1) * a / 2 + b)) (sin (a / 2))
+      Checked.div (sin (n * a / 2) * cos (((n : _root_.Complex) - 1) * a / 2 + b)) (sin (a / 2))
         (sin_half_ne_zero_of_ne h).isUnit := by
   rw [eq_div_iff_mul_eq, mul_comm _ (sin (a / 2)), sin_mul_sum_cos]
 
@@ -436,7 +443,8 @@ theorem sin_eq_two_mul_tan_half_div_one_add_tan_half_sq (x : ℝ) (h : cos (x / 
   ring
 
 theorem sin_mul_sum_sin (n : ℕ) (a b : ℝ) :
-    sin (a / 2) * ∑ i ∈ range n, sin (a * i + b) = sin (n * a / 2) * sin ((n - 1) * a / 2 + b) := by
+    sin (a / 2) * ∑ i ∈ range n, sin (a * i + b) =
+      sin (n * a / 2) * sin (((n : ℝ) - 1) * a / 2 + b) := by
   have h := Complex.sin_mul_sum_sin n a b
   norm_cast at h
   have h' := congrArg Complex.re h
@@ -450,12 +458,13 @@ theorem sin_half_ne_zero_of_ne {a : ℝ} (h : ∀ k : ℤ, a ≠ k * (2 * π)) :
 
 theorem sum_sin (n : ℕ) {a : ℝ} (h : ∀ k : ℤ, a ≠ k * (2 * π)) (b : ℝ) :
     ∑ i ∈ range n, sin (a * i + b) =
-      Checked.div (sin (n * a / 2) * sin ((n - 1) * a / 2 + b)) (sin (a / 2))
+      Checked.div (sin (n * a / 2) * sin (((n : _root_.Real) - 1) * a / 2 + b)) (sin (a / 2))
         (sin_half_ne_zero_of_ne h).isUnit := by
   rw [eq_div_iff_mul_eq, mul_comm _ (sin (a / 2)), sin_mul_sum_sin]
 
 theorem sin_mul_sum_cos (n : ℕ) (a b : ℝ) :
-    sin (a / 2) * ∑ i ∈ range n, cos (a * i + b) = sin (n * a / 2) * cos ((n - 1) * a / 2 + b) := by
+    sin (a / 2) * ∑ i ∈ range n, cos (a * i + b) =
+      sin (n * a / 2) * cos (((n : ℝ) - 1) * a / 2 + b) := by
   have h := Complex.sin_mul_sum_cos n a b
   norm_cast at h
   have h' := congrArg Complex.re h
@@ -466,7 +475,7 @@ theorem sin_mul_sum_cos (n : ℕ) (a b : ℝ) :
 
 theorem sum_cos (n : ℕ) {a : ℝ} (h : ∀ k : ℤ, a ≠ k * (2 * π)) (b : ℝ) :
     ∑ i ∈ range n, cos (a * i + b) =
-      Checked.div (sin (n * a / 2) * cos ((n - 1) * a / 2 + b)) (sin (a / 2))
+      Checked.div (sin (n * a / 2) * cos (((n : _root_.Real) - 1) * a / 2 + b)) (sin (a / 2))
         (sin_half_ne_zero_of_ne h).isUnit := by
   rw [eq_div_iff_mul_eq, mul_comm _ (sin (a / 2)), sin_mul_sum_cos]
 

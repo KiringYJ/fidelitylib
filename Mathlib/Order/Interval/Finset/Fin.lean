@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.Fin
 public import Mathlib.Order.Interval.Finset.Nat
 public import Mathlib.Order.Interval.Set.Fin
@@ -861,28 +862,32 @@ end rev
 section card
 
 @[simp]
-lemma card_Icc : #(Icc a b) = b + 1 - a := by rw [← Nat.card_Icc, ← map_valEmbedding_Icc, card_map]
+lemma card_Icc : #(Icc a b) = b.val + 1 ∸ a.val := by
+  rw [← Nat.card_Icc, ← map_valEmbedding_Icc, card_map]
 
 @[simp]
-lemma card_Ico : #(Ico a b) = b - a := by rw [← Nat.card_Ico, ← map_valEmbedding_Ico, card_map]
+lemma card_Ico : #(Ico a b) = b.val ∸ a.val := by
+  rw [← Nat.card_Ico, ← map_valEmbedding_Ico, card_map]
 
 @[simp]
-lemma card_Ioc : #(Ioc a b) = b - a := by rw [← Nat.card_Ioc, ← map_valEmbedding_Ioc, card_map]
+lemma card_Ioc : #(Ioc a b) = b.val ∸ a.val := by
+  rw [← Nat.card_Ioc, ← map_valEmbedding_Ioc, card_map]
 
 @[simp]
-lemma card_Ioo : #(Ioo a b) = b - a - 1 := by rw [← Nat.card_Ioo, ← map_valEmbedding_Ioo, card_map]
+lemma card_Ioo : #(Ioo a b) = b.val ∸ a.val ∸ 1 := by
+  rw [← Nat.card_Ioo, ← map_valEmbedding_Ioo, card_map]
 
 @[simp]
-theorem card_uIcc : #(uIcc a b) = (b - a : ℤ).natAbs + 1 := by
+theorem card_uIcc : #(uIcc a b) = ((b.val : ℤ) - (a.val : ℤ)).natAbs + 1 := by
   rw [← Nat.card_uIcc, ← map_valEmbedding_uIcc, card_map]
 
 @[simp]
-theorem card_Ici : #(Ici a) = n - a := by
+theorem card_Ici : #(Ici a) = n ∸ a := by
   rw [← attachFin_Ico_eq_Ici, card_attachFin, Nat.card_Ico]
 
 @[simp]
-theorem card_Ioi : #(Ioi a) = n - 1 - a := by
-  rw [← card_map, map_valEmbedding_Ioi, Nat.card_Ioo, Nat.sub_right_comm]
+theorem card_Ioi : #(Ioi a) = n ∸ 1 ∸ a := by
+  rw [← card_map, map_valEmbedding_Ioi, Nat.card_Ioo, Nat.monus_right_comm]
 
 @[simp]
 theorem card_Iic : #(Iic b) = b + 1 := by rw [← Nat.card_Iic b, ← map_valEmbedding_Iic, card_map]
@@ -911,7 +916,11 @@ lemma Iio_add_one_eq_Iic {n : ℕ} {b : Fin n} (hb : b + 1 < n) :
 lemma Iic_sub_one_eq_Iio {n : ℕ} {b : Fin n} :
     haveI := b.neZero
     (hb : 0 < b) → Iic (b - 1) = Iio b := by
-  grind [= Fin.val_sub_one_of_ne_zero]
+  intro hb
+  ext x
+  simp only [mem_Iic, mem_Iio, Fin.le_def, Fin.lt_def, Fin.val_sub_one_of_ne_zero hb.ne']
+  have h : 0 < b.val := hb
+  lia
 
 lemma Ici_add_one_eq_Ioi {n : ℕ} {a : Fin n} (ha : a + 1 < n) :
     haveI := a.neZero
@@ -921,12 +930,20 @@ lemma Ici_add_one_eq_Ioi {n : ℕ} {a : Fin n} (ha : a + 1 < n) :
 lemma Ioi_sub_one_eq_Ici {n : ℕ} {a : Fin n} :
     haveI := a.neZero
     (ha : 0 < a) → Ioi (a - 1) = Ici a := by
-  grind [= Fin.lt_def, = Fin.le_def, = Fin.val_sub_one_of_ne_zero]
+  intro ha
+  ext x
+  simp only [mem_Ioi, mem_Ici, Fin.le_def, Fin.lt_def, Fin.val_sub_one_of_ne_zero ha.ne']
+  have h : 0 < a.val := ha
+  lia
 
 lemma Ioc_sub_one_eq_Icc {n : ℕ} {a b : Fin n} :
     haveI := a.neZero
     (ha : 0 < a) → Ioc (a - 1) b = Icc a b := by
-  grind [= Fin.lt_def, = Fin.le_def, = Fin.val_sub_one_of_ne_zero]
+  intro ha
+  ext x
+  simp only [mem_Ioc, mem_Icc, Fin.le_def, Fin.lt_def, Fin.val_sub_one_of_ne_zero ha.ne']
+  have h : 0 < a.val := ha
+  lia
 
 lemma Icc_add_one_eq_Ioc {n : ℕ} {a b : Fin n} (ha : a + 1 < n) :
     haveI := a.neZero
@@ -936,7 +953,11 @@ lemma Icc_add_one_eq_Ioc {n : ℕ} {a b : Fin n} (ha : a + 1 < n) :
 lemma Ioo_sub_one_eq_Ico {n : ℕ} {a b : Fin n} :
     haveI := a.neZero
     (ha : 0 < a) → Ioo (a - 1) b = Ico a b := by
-  grind [= Fin.lt_def, = Fin.le_def, = Fin.val_sub_one_of_ne_zero]
+  intro ha
+  ext x
+  simp only [mem_Ioo, mem_Ico, Fin.le_def, Fin.lt_def, Fin.val_sub_one_of_ne_zero ha.ne']
+  have h : 0 < a.val := ha
+  lia
 
 lemma Ico_add_one_eq_Ioo {n : ℕ} {a b : Fin n} (ha : a + 1 < n) :
     haveI := a.neZero
@@ -946,7 +967,11 @@ lemma Ico_add_one_eq_Ioo {n : ℕ} {a b : Fin n} (ha : a + 1 < n) :
 lemma Icc_sub_one_eq_Ico {n : ℕ} {a b : Fin n} :
     haveI := a.neZero
     (hb : 0 < b) → Icc a (b - 1) = Ico a b := by
-  grind [= Fin.lt_def, = Fin.le_def, = Fin.val_sub_one_of_ne_zero]
+  intro hb
+  ext x
+  simp only [mem_Icc, mem_Ico, Fin.le_def, Fin.lt_def, Fin.val_sub_one_of_ne_zero hb.ne']
+  have h : 0 < b.val := hb
+  lia
 
 lemma Ico_add_one_eq_Icc {n : ℕ} {a b : Fin n} (hb : b + 1 < n) :
     haveI := a.neZero
@@ -956,7 +981,11 @@ lemma Ico_add_one_eq_Icc {n : ℕ} {a b : Fin n} (hb : b + 1 < n) :
 lemma Ioc_sub_one_eq_Ioo {n : ℕ} {a b : Fin n} :
     haveI := a.neZero
     (hb : 0 < b) → Ioc a (b - 1) = Ioo a b := by
-  grind [= Fin.lt_def, = Fin.le_def, = Fin.val_sub_one_of_ne_zero]
+  intro hb
+  ext x
+  simp only [mem_Ioc, mem_Ioo, Fin.le_def, Fin.lt_def, Fin.val_sub_one_of_ne_zero hb.ne']
+  have h : 0 < b.val := hb
+  lia
 
 lemma Ioo_add_one_eq_Ioc {n : ℕ} {a b : Fin n} (hb : b + 1 < n) :
     haveI := a.neZero

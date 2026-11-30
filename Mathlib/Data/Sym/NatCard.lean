@@ -5,6 +5,7 @@ Authors: Eric Wieser
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Set.Card
 public import Mathlib.Data.Sym.Basic
 public import Mathlib.Data.Sym.Sym2
@@ -39,7 +40,7 @@ theorem natCard_sym_eq_multichoose (k : ℕ) :
 
 /-- A version of `card_sym_eq_choose` that does not need finiteness. -/
 theorem natCard_sym_eq_choose (k : ℕ) :
-    Nat.card (Sym α k) = (Nat.card α + k - 1).choose k := by
+    Nat.card (Sym α k) = (Nat.card α + k ∸ 1).choose k := by
   rw [natCard_sym_eq_multichoose, Nat.multichoose_eq]
 
 end Sym

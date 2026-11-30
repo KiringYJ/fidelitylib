@@ -5,6 +5,7 @@ Authors: Johannes Hölzl, Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.MeasureTheory.OuterMeasure.Defs
 public import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
 
@@ -194,8 +195,8 @@ theorem iUnion_nat_of_monotone_of_tsum_ne_top (m : OuterMeasure α) {s : ℕ →
   clear hx i
   rcases le_or_gt j n with hjn | hnj
   · exact Or.inl (h' hjn hj)
-  have : j - (n + 1) + n + 1 = j := by lia
-  refine Or.inr (mem_iUnion.2 ⟨j - (n + 1), ?_, hlt _ ?_⟩)
+  have : j ∸ (n + 1) + n + 1 = j := by lia
+  refine Or.inr (mem_iUnion.2 ⟨j ∸ (n + 1), ?_, hlt _ ?_⟩)
   · rwa [this]
   · rw [← Nat.succ_le_iff, Nat.succ_eq_add_one, this]
 

@@ -5,6 +5,7 @@ Authors: Jeremy Tan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Polynomial.Basic
 public import Mathlib.RingTheory.Polynomial.Content
 
@@ -37,11 +38,11 @@ namespace Imo2002Q3
 variable {m n : ℕ} (hm : 3 ≤ m) (hn : 3 ≤ n)
 
 include hm in
-lemma natDegree_numerpol : (X ^ m + X - 1 : ℤ[X]).natDegree = m := by
+lemma natDegree_numerpol : (X ^ m + X - (1 : ℤ[X])).natDegree = m := by
   compute_degree <;> grind
 
 include hm in
-lemma monic_numerpol : (X ^ m + X - 1 : ℤ[X]).Monic := by
+lemma monic_numerpol : (X ^ m + X - (1 : ℤ[X])).Monic := by
   apply Monic.sub_of_left
   · apply monic_X_pow_add
     rw [degree_X, Nat.one_lt_cast]
@@ -53,11 +54,11 @@ lemma monic_numerpol : (X ^ m + X - 1 : ℤ[X]).Monic := by
       lia
 
 include hn in
-lemma natDegree_denompol : (X ^ n + X ^ 2 - 1 : ℤ[X]).natDegree = n := by
+lemma natDegree_denompol : (X ^ n + X ^ 2 - (1 : ℤ[X])).natDegree = n := by
   compute_degree <;> grind
 
 include hn in
-lemma monic_denompol : (X ^ n + X ^ 2 - 1 : ℤ[X]).Monic := by
+lemma monic_denompol : (X ^ n + X ^ 2 - (1 : ℤ[X])).Monic := by
   apply Monic.sub_of_left
   · apply monic_X_pow_add
     rw [degree_X_pow, Nat.cast_lt]
@@ -71,30 +72,30 @@ lemma monic_denompol : (X ^ n + X ^ 2 - 1 : ℤ[X]).Monic := by
 include hm hn in
 lemma proof_body (h : {a : ℤ | 0 < a ∧ a ^ n + a ^ 2 - 1 ∣ a ^ m + a - 1}.Infinite) :
     m = 5 ∧ n = 3 := by
-  replace h : (X ^ n + X ^ 2 - 1 : ℤ[X]) ∣ X ^ m + X - 1 :=
+  replace h : X ^ n + X ^ 2 - (1 : ℤ[X]) ∣ X ^ m + X - (1 : ℤ[X]) :=
     dvd_of_infinite_eval_dvd_eval (monic_denompol hn) (h.mono (by simp))
   -- Algebraic part: `n ≤ m - n + 1`
   have db := natDegree_le_of_dvd h (monic_numerpol hm).ne_zero
   rw [natDegree_numerpol hm, natDegree_denompol hn] at db
   replace h := dvd_sub_self_right.mpr (dvd_mul_of_dvd_left h (X + 1))
-  have rearr : ((X ^ m + X - 1) * (X + 1) - (X ^ n + X ^ 2 - 1) : ℤ[X]) =
-      X ^ n * (X ^ (m - n + 1) + X ^ (m - n) - 1) := by
-    nth_rw 1 [← Nat.sub_add_cancel db]
+  have rearr : (X ^ m + X - (1 : ℤ[X])) * (X + 1) - (X ^ n + X ^ 2 - (1 : ℤ[X])) =
+      X ^ n * (X ^ (m ∸ n + 1) + X ^ (m ∸ n) - (1 : ℤ[X])) := by
+    nth_rw 1 [← Nat.monus_add_cancel_of_le db]
     ring
   rw [rearr] at h
-  replace h : (X ^ n + X ^ 2 - 1 : ℤ[X]) ∣ X ^ (m - n + 1) + X ^ (m - n) - 1 := by
+  replace h : X ^ n + X ^ 2 - (1 : ℤ[X]) ∣ X ^ (m ∸ n + 1) + X ^ (m ∸ n) - (1 : ℤ[X]) := by
     refine (IsRelPrime.pow_right ?_).dvd_of_dvd_mul_left h
     nth_rw 1 [isRelPrime_comm, irreducible_X.isRelPrime_iff_not_dvd,
       show (X : ℤ[X]) = X - C 0 by simp, dvd_iff_isRoot]
     simp [show n ≠ 0 by lia]
-  have de : (X ^ (m - n + 1) + X ^ (m - n) - 1 : ℤ[X]).natDegree = m - n + 1 := by
+  have de : (X ^ (m ∸ n + 1) + X ^ (m ∸ n) - (1 : ℤ[X])).natDegree = m ∸ n + 1 := by
     compute_degree <;> lia
   have db₂ := natDegree_le_of_dvd h (ne_zero_of_natDegree_gt (n := 0) (by lia))
   rw [natDegree_denompol hn, de] at db₂
   -- Analytic part: given the above, `m - n ≤ 2`
-  suffices m - n ≤ 2 by lia
+  suffices m ∸ n ≤ 2 by lia
   let hom := Int.castRingHom ℝ
-  obtain ⟨r, br, hr⟩ : ∃ r ∈ Set.Ioo 0 1, (X ^ n + X ^ 2 - 1 : ℤ[X]).eval₂ hom r = 0 := by
+  obtain ⟨r, br, hr⟩ : ∃ r ∈ Set.Ioo 0 1, (X ^ n + X ^ 2 - (1 : ℤ[X])).eval₂ hom r = 0 := by
     simp only [eval₂_sub, eval₂_add, eval₂_X_pow, eval₂_one]
     let f (r : ℝ) := r ^ n + r ^ 2 - 1
     have cf : ContinuousOn f (Set.Icc 0 1) := by fun_prop
@@ -107,7 +108,7 @@ lemma proof_body (h : {a : ℤ | 0 < a ∧ a ^ n + a ^ 2 - 1 ∣ a ^ m + a - 1}.
   simp only [eval₂_sub, eval₂_add, eval₂_X_pow, eval₂_one] at hr hr₂
   rw [hr, zero_dvd_iff, ← hr, sub_left_inj] at hr₂
   rw [← pow_le_pow_iff_right_of_lt_one₀ br.1 br.2] at db₂
-  have fin : r ^ 2 ≤ r ^ (m - n) := by linarith
+  have fin : r ^ 2 ≤ r ^ (m ∸ n) := by linarith
   rwa [pow_le_pow_iff_right_of_lt_one₀ br.1 br.2] at fin
 
 include hm hn in

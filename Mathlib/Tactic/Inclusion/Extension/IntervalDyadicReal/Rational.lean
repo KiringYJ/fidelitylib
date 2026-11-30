@@ -60,8 +60,8 @@ private theorem toRat_ofIntWithPrec_eq_fraction (i p : ℤ) :
   · simp_all [Rat.fraction]
   rw [hodd, Rat.fraction, Rat.fraction, Rat.normalize_eq_iff]
   simp only [Int.natCast_shiftLeft, Int.cast_ofNat_Int, Int.shiftLeft_mul_shiftLeft, Int.mul_one]
-  have : (-(p - i.trailingZeros) : ℤ).toNat + p.toNat =
-      i.trailingZeros + ((-p).toNat + (p - i.trailingZeros).toNat) := by omega
+  have : (-(p - (i.trailingZeros : _root_.Int)) : ℤ).toNat + p.toNat =
+      i.trailingZeros + ((-p).toNat + (p - (i.trailingZeros : _root_.Int)).toNat) := by omega
   rw [this, Int.shiftLeft_add, Int.shiftRight_shiftLeft_cancel]
   exact Int.two_pow_trailingZeros_dvd ‹_›
 

@@ -5,6 +5,7 @@ Authors: Antoine Chambert-Loir, María-Inés de Frutos—Fernández
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.RingTheory.PowerSeries.Basic
 public import Mathlib.Combinatorics.Enumerative.Bell
 public import Mathlib.Data.Nat.Choose.Multinomial
@@ -173,7 +174,7 @@ variable {A : Type*} [CommSemiring A] {I : Ideal A} {a b : A}
 
 /-- Variant of `DividedPowers.dpow_add` with a sum on `range (n + 1)` -/
 theorem dpow_add' (hI : DividedPowers I) {n : ℕ} (ha : a ∈ I) (hb : b ∈ I) :
-    hI.dpow n (a + b) = (range (n + 1)).sum fun k ↦ hI.dpow k a * hI.dpow (n - k) b := by
+    hI.dpow n (a + b) = (range (n + 1)).sum fun k ↦ hI.dpow k a * hI.dpow (n ∸ k) b := by
   rw [hI.dpow_add ha hb, sum_antidiagonal_eq_sum_range_succ_mk]
 
 /-- The exponential series of an element in the context of divided powers,
@@ -230,10 +231,10 @@ by some nonzero integer `n`, then its `n`th power is zero.
 Proposition 1.2.7 of [Berthelot-1974], part (i). -/
 theorem nilpotent_of_mem_dpIdeal {n : ℕ} (hn : n ≠ 0) (hnI : ∀ {y}, y ∈ I → n • y = 0)
     (hI : DividedPowers I) (ha : a ∈ I) : a ^ n = 0 := by
-  have h_fac : (n ! : A) * hI.dpow n a = n • ((n - 1)! : A) * hI.dpow n a := by
+  have h_fac : (n ! : A) * hI.dpow n a = n • ((n ∸ 1)! : A) * hI.dpow n a := by
     rw [nsmul_eq_mul, ← cast_mul, mul_factorial_pred hn]
   rw [← hI.factorial_mul_dpow_eq_pow ha, h_fac, smul_mul_assoc]
-  exact hnI (I.mul_mem_left ((n - 1)! : A) (hI.dpow_mem hn ha))
+  exact hnI (I.mul_mem_left ((n ∸ 1)! : A) (hI.dpow_mem hn ha))
 
 /-- If J is another ideal of A with divided powers,
 then the divided powers of I and J coincide on I • J
@@ -355,7 +356,7 @@ theorem dpow_linearCombination {S : Type*} [CommSemiring S] [Algebra A S] {J : I
   for all `n : ℕ`. -/
 theorem dpow_prod {ι : Type*} {r : ι → A} {s : Finset ι} (hs : s.Nonempty)
     (hs' : ∀ i ∈ s, r i ∈ I) {n : ℕ} :
-    hI.dpow n (∏ i ∈ s, r i) = n.factorial ^ (s.card - 1) • (∏ i ∈ s, hI.dpow n (r i)) := by
+    hI.dpow n (∏ i ∈ s, r i) = n.factorial ^ (s.card ∸ 1) • (∏ i ∈ s, hI.dpow n (r i)) := by
   classical
   induction s using Finset.induction with
   | empty => simp_all
@@ -363,11 +364,11 @@ theorem dpow_prod {ι : Type*} {r : ι → A} {s : Finset ι} (hs : s.Nonempty)
     rw [Finset.prod_insert has]
     by_cases h : s.Nonempty
     · rw [dpow_mul]
-      · simp only [Finset.card_insert_of_notMem has, add_tsub_cancel_right, nsmul_eq_mul,
+      · simp only [Finset.card_insert_of_notMem has, Nat.add_monus_cancel_right, nsmul_eq_mul,
           Nat.cast_pow, Finset.prod_insert has,
           hrec h (fun i hi ↦ hs' i (mem_insert_of_mem hi)), ← mul_assoc]
         apply congr_arg₂ _ _ rfl
-        have : #s = #s - 1 + 1 := by grind
+        have : #s = #s ∸ 1 + 1 := by grind
         nth_rewrite 2 [this]
         rw [mul_comm, pow_succ, mul_assoc, hI.factorial_mul_dpow_eq_pow]
         exact hs' a (mem_insert_self a s)

@@ -91,11 +91,15 @@ example : ∀ a b : Nat, a = b → ∀ c, b = c → a = c := by
 syntax (name := introv) "introv" (ppSpace colGt binderIdent)* : tactic
 @[tactic introv] partial def evalIntrov : Tactic := fun stx ↦ do
   match stx with
-  | `(tactic| introv)                     => introsDep
-  | `(tactic| introv $h:ident $hs:binderIdent*) =>
-    evalTactic (← `(tactic| introv; intro $h:ident; introv $hs:binderIdent*))
-  | `(tactic| introv _%$tk $hs:binderIdent*) =>
-    evalTactic (← `(tactic| introv; intro _%$tk; introv $hs:binderIdent*))
+  | `(tactic| introv $args:binderIdent*) => do
+    let some (first : TSyntax ``binderIdent) := args[0]? | introsDep
+    let hs := args.extract 1 args.size
+    match first with
+    | `(binderIdent| $h:ident) =>
+      evalTactic (← `(tactic| introv; intro $h:ident; introv $hs:binderIdent*))
+    | `(binderIdent| _%$tk) =>
+      evalTactic (← `(tactic| introv; intro _%$tk; introv $hs:binderIdent*))
+    | _ => throwUnsupportedSyntax
   | _ => throwUnsupportedSyntax
 where
   introsDep : TacticM Unit := do

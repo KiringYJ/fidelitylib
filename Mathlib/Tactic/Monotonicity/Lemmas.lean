@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Order.Group.Defs
 public import Mathlib.Algebra.Order.Group.Unbundled.Abs
 public import Mathlib.Algebra.Order.Ring.Unbundled.Basic
 public import Mathlib.Algebra.Order.Sub.Unbundled.Basic
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Set.Lattice.Bounded
 
 /-! # Lemmas for the `mono` tactic
@@ -40,7 +41,9 @@ attribute [mono] add_le_add mul_le_mul neg_le_neg
         --  imp_imp_imp
         --  le_imp_le_of_le_of_le
          tsub_lt_tsub_left_of_le tsub_lt_tsub_right_of_le
-         tsub_le_tsub abs_le_abs sup_le_sup
+         tsub_le_tsub Nat.monus_le_monus Nat.monus_lt_monus_left Nat.monus_lt_monus_right
+         Mathlib.Tactic.GCongr.natMonus_le Mathlib.Tactic.GCongr.natMonus_lt_left
+         Mathlib.Tactic.GCongr.natMonus_lt_right abs_le_abs sup_le_sup
          inf_le_inf
 -- attribute [mono left] add_lt_add_of_le_of_lt mul_lt_mul'
 -- attribute [mono right] add_lt_add_of_lt_of_le mul_lt_mul

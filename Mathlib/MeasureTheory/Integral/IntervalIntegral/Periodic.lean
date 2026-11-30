@@ -304,14 +304,14 @@ theorem intervalIntegrable {t : ℝ} (h₁f : Function.Periodic f T)
       _ ≤ max (t - n₁ * T) (t + n₂ * T) := by apply le_max_right
   apply IntervalIntegrable.mono_set _ this
   -- Suffices to show integrability over shifted periods
-  let a : ℕ → ℝ := fun n ↦ t + (n - n₁) * T
+  let a : ℕ → ℝ := fun n ↦ t + ((n : _root_.Real) - (n₁ : _root_.Real)) * T
   rw [(by ring : t - n₁ * T = a 0), (by simp [a] : t + n₂ * T = a (n₁ + n₂))]
   apply IntervalIntegrable.trans_iterate
   -- Show integrability over a shifted period
   intro k hk
-  convert! (IntervalIntegrable.comp_sub_right h₂f ((k - n₁) * T) enorm_ne_top) using 1
+  convert! (IntervalIntegrable.comp_sub_right h₂f (((k : ℝ) - (n₁ : ℝ)) * T) enorm_ne_top) using 1
   · funext x
-    simpa using (h₁f.sub_int_mul_eq (k - n₁)).symm
+    simpa using (h₁f.sub_int_mul_eq ((k : _root_.Int) - (n₁ : _root_.Int))).symm
   · simp [a, Nat.cast_add]
     ring
 

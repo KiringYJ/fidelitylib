@@ -5,6 +5,7 @@ Authors: Anne Baanen, Alex J. Best
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Algebra.Polynomial.FieldDivision
 
@@ -29,7 +30,7 @@ theorem Monic.irreducible_iff_roots_eq_zero_of_degree_le_three {p : R[X]} (hp : 
   have hp1 : p ≠ 1 := by rintro rfl; rw [natDegree_one] at hp2; cases hp2
   rw [hp.irreducible_iff_lt_natDegree_lt hp1]
   have hhalf : Nat.euclideanDiv p.natDegree 2 = 1 :=
-    Nat.euclideanDiv_eq_of_remainder (r := p.natDegree - 2) (by decide) (by omega) (by omega)
+    Nat.euclideanDiv_eq_of_remainder (r := p.natDegree ∸ 2) (by decide) (by omega) (by omega)
   simp_rw [hhalf,
     show Finset.Ioc 0 1 = {1} from rfl,
     Finset.mem_singleton, Multiset.eq_zero_iff_forall_notMem, mem_roots hp0, ← dvd_iff_isRoot]

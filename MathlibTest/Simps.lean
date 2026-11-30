@@ -202,7 +202,7 @@ def nested1 : MyProd ℕ <| MyProd ℤ ℕ :=
 
 @[simps -isSimp]
 def nested2 : ℕ × MyProd ℕ ℕ :=
-  ⟨2, MyProd.map Nat.succ Nat.pred ⟨1, 2⟩⟩
+  ⟨2, MyProd.map Nat.succ (· ∸ 1) ⟨1, 2⟩⟩
 
 end CountNested
 
@@ -227,7 +227,7 @@ run_cmd liftTermElabM do
 
 -- testing with arguments
 @[simps] def bar {_ : Type _} (n m : ℕ) : ℕ × ℤ :=
-⟨n - m, n + m⟩
+⟨n ∸ m, n + m⟩
 
 structure EquivPlusData (α β) extends α ≃ β where
   P : (α → β) → Prop

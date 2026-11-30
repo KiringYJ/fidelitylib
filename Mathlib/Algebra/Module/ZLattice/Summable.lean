@@ -5,6 +5,7 @@ Authors: Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Module.ZLattice.Basic
 public import Mathlib.Algebra.Order.BigOperators.Group.LocallyFinite
 public import Mathlib.Analysis.PSeries
@@ -110,7 +111,7 @@ lemma sum_piFinset_Icc_rpow_le {ι : Type*} [Fintype ι] [DecidableEq ι]
     (b : Basis ι ℤ L) {d : ℕ} (hd : d = Fintype.card ι)
     (n : ℕ) (r : ℝ) (hr : r < -d) :
     ∑ p ∈ (Fintype.piFinset fun _ : ι ↦ Icc (-n : ℤ) n).erase 0, ‖∑ i, p i • b i‖ ^ r ≤
-      2 * d * 3 ^ (d - 1) * normBound b ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ (d - 1 + r) := by
+      2 * d * 3 ^ (d ∸ 1) * normBound b ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((d : ℝ) - 1 + r) := by
   let s (n : ℕ) := Fintype.piFinset fun i : ι ↦ Icc (-n : ℤ) n
   subst hd
   set d := Fintype.card ι
@@ -123,6 +124,10 @@ lemma sum_piFinset_Icc_rpow_le {ι : Type*} [Fintype ι] [DecidableEq ι]
     change (∑ p ∈ (s n).erase 0, ‖∑ i, p i • b i‖ ^ r) ≤ _
     simp only [hzero, Finset.sum_empty, hd, Nat.cast_zero, mul_zero, zero_mul, le_refl]
   replace hd : 1 ≤ d := by rwa [Nat.one_le_iff_ne_zero]
+  have hd_cast : ((d ∸ 1 : ℕ) : ℝ) = (d : ℝ) - 1 := by
+    apply eq_sub_of_add_eq
+    rw [show (1 : ℝ) = ((1 : ℕ) : ℝ) from Nat.cast_one.symm, ← Nat.cast_add,
+      Nat.monus_add_cancel_of_le hd]
   have hs0 : s 0 = {0} := by ext; simp [s, funext_iff]
   have hs {a b : ℕ} (ha : a ≤ b) : s a ⊆ s b := by grind
   have hse : Monotone fun n ↦ (s n).erase 0 := fun _ _ h ↦ erase_subset_erase _ (hs h)
@@ -133,10 +138,24 @@ lemma sum_piFinset_Icc_rpow_le {ι : Type*} [Fintype ι] [DecidableEq ι]
     · subst p
       simp [s]
     · simp [h]
-  have (k : ℕ) : #(s (k + 1) \ s k) ≤ 2 * d * (2 * k + 3) ^ (d - 1) := by
-    simp only [le_add_iff_nonneg_right, zero_le, hs, card_sdiff_of_subset, s, Fintype.card_piFinset,
-      Int.card_Icc, prod_const]
-    grind [abs_pow_sub_pow_le (α := ℤ) (2 * k + 3) (2 * k + 1) d]
+  have (k : ℕ) : #(s (k + 1) \ s k) ≤ 2 * d * (2 * k + 3) ^ (d ∸ 1) := by
+    have hcard (j : ℕ) : #(s j) = (2 * j + 1) ^ d := by
+      have hside : (j : ℤ) + 1 - -(j : ℤ) = ((2 * j + 1 : ℕ) : ℤ) := by push_cast; ring
+      simp only [s, Fintype.card_piFinset, Int.card_Icc, hside, Int.toNat_natCast, prod_const,
+        card_univ, d]
+    have hnext : 2 * (k + 1) + 1 = 2 * k + 3 := by omega
+    have hle : (2 * k + 1) ^ d ≤ (2 * k + 3) ^ d := Nat.pow_le_pow_left (by omega) d
+    rw [card_sdiff_of_subset (hs (Nat.le_succ k)), hcard, hcard, hnext]
+    change (2 * k + 3) ^ d ∸ (2 * k + 1) ^ d ≤ _
+    rw [← Int.ofNat_le, Nat.intCast_monus_of_le hle]
+    push_cast
+    have hpow := abs_pow_sub_pow_le (α := ℤ) (2 * k + 3) (2 * k + 1) d
+    have hle' : (2 * (k : ℤ) + 1) ^ d ≤ (2 * (k : ℤ) + 3) ^ d := by exact_mod_cast hle
+    have hgap : (2 * (k : ℤ) + 3) - (2 * (k : ℤ) + 1) = 2 := by omega
+    simpa only [abs_of_nonneg (sub_nonneg.mpr hle'), hgap, abs_of_nonneg (by decide : (0 : ℤ) ≤ 2),
+      abs_of_nonneg (by positivity : 0 ≤ 2 * (k : ℤ) + 3),
+      abs_of_nonneg (by positivity : 0 ≤ 2 * (k : ℤ) + 1),
+      max_eq_left (by omega : 2 * (k : ℤ) + 1 ≤ 2 * (k : ℤ) + 3)] using! hpow
   let ε := normBound b
   have hε : 0 < ε := normBound_pos b
   calc ∑ p ∈ (s n).erase 0, ‖∑ i, p i • b i‖ ^ r
@@ -152,34 +171,35 @@ lemma sum_piFinset_Icc_rpow_le {ι : Type*} [Fintype ι] [DecidableEq ι]
         by_contra! H
         rw [Int.lt_add_one_iff, abs_le, ← Finset.mem_Icc] at H
         exact hj H
-    _ ≤ ∑ k ∈ range n, ↑(2 * d * (3 * (k + 1)) ^ (d - 1)) * ((k + 1) * ε) ^ r := by
+    _ ≤ ∑ k ∈ range n, ↑(2 * d * (3 * (k + 1)) ^ (d ∸ 1)) * ((k + 1) * ε) ^ r := by
         simp only [sum_const, nsmul_eq_mul]
         gcongr with k hk
         refine (this _).trans ?_
         gcongr
         lia
-    _ = 2 * d * 3 ^ (d - 1) * ε ^ r * ∑ k ∈ range n, (k + 1) ^ (d - 1) * (k + 1 : ℝ) ^ r := by
+    _ = 2 * d * 3 ^ (d ∸ 1) * ε ^ r * ∑ k ∈ range n, (k + 1) ^ (d ∸ 1) * (k + 1 : ℝ) ^ r := by
         simp_rw [Finset.mul_sum]
         congr with k
         push_cast
         rw [Real.mul_rpow (by positivity) (by positivity), mul_pow]
         group
-    _ = 2 * d * 3 ^ (d - 1) * ε ^ r * ∑ k ∈ range n, (↑(k + 1) : ℝ) ^ (d - 1 + r) := by
+    _ = 2 * d * 3 ^ (d ∸ 1) * ε ^ r * ∑ k ∈ range n, (↑(k + 1) : ℝ) ^ ((d : ℝ) - 1 + r) := by
         congr with k
-        rw [← Real.rpow_natCast, ← Real.rpow_add (by positivity), Nat.cast_sub hd]
+        rw [← Real.rpow_natCast, ← Real.rpow_add (by positivity), hd_cast]
         norm_cast
-    _ ≤ 2 * d * 3 ^ (d - 1) * ε ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ (d - 1 + r) := by
+    _ ≤ 2 * d * 3 ^ (d ∸ 1) * ε ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((d : ℝ) - 1 + r) := by
         simp_rw [Nat.cast_add, Nat.cast_one]
         gcongr
         refine Summable.sum_le_tsum _ (fun _ _ ↦ by positivity) ?_
         simpa only [Nat.cast_add, Nat.cast_one] using
-          (summable_nat_add_iff 1).mpr (Real.summable_nat_rpow.mpr (by linarith : d - 1 + r < -1))
+          (summable_nat_add_iff 1).mpr
+            (Real.summable_nat_rpow.mpr (by linarith : (d : ℝ) - 1 + r < -1))
 
 variable (L)
 
 lemma exists_finsetSum_norm_rpow_le_tsum :
     ∃ A > (0 : ℝ), ∀ r < (-Module.finrank ℤ L : ℝ), ∀ s : Finset L, 0 ∉ s →
-      ∑ z ∈ s, ‖z‖ ^ r ≤ A ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ (Module.finrank ℤ L - 1 + r) := by
+      ∑ z ∈ s, ‖z‖ ^ r ≤ A ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((Module.finrank ℤ L : ℝ) - 1 + r) := by
   cases subsingleton_or_nontrivial L
   · refine ⟨1, zero_lt_one, fun r hr s ↦ ?_⟩
     intro hs
@@ -188,7 +208,7 @@ lemma exists_finsetSum_norm_rpow_le_tsum :
       intro z hz
       exact hs (Subsingleton.elim z 0 ▸ hz)
     simpa [hs'] using tsum_nonneg (g := fun k : ℕ ↦ ((k : ℝ) + 1) ^
-      (Module.finrank ℤ L - 1 + r)) fun _ ↦ by positivity
+      ((Module.finrank ℤ L : ℝ) - 1 + r)) fun _ ↦ by positivity
   classical
   let I : Type _ := Module.Free.ChooseBasisIndex ℤ L
   have : Fintype I := inferInstance
@@ -199,8 +219,8 @@ lemma exists_finsetSum_norm_rpow_le_tsum :
   let ε := normBound b
   obtain ⟨A, hA, B, hB, H⟩ : ∃ A > (0 : ℝ), ∃ B > (0 : ℝ), ∀ r < (-d : ℝ),
       ∀ s : Finset L, 0 ∉ s →
-        ∑ z ∈ s, ‖z‖ ^ r ≤ A * B ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ (d - 1 + r) := by
-    refine ⟨2 * d * 3 ^ (d - 1), by positivity, ε, normBound_pos b, fun r hr u h₀ ↦ ?_⟩
+        ∑ z ∈ s, ‖z‖ ^ r ≤ A * B ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((d : ℝ) - 1 + r) := by
+    refine ⟨2 * d * 3 ^ (d ∸ 1), by positivity, ε, normBound_pos b, fun r hr u h₀ ↦ ?_⟩
     let e : (I → ℤ) ≃ₗ[ℤ] L := (b.repr ≪≫ₗ Finsupp.linearEquivFunOnFinite _ _ _).symm
     obtain ⟨u, rfl⟩ : ∃ u' : Finset _, u = u'.image e.toEmbedding :=
       ⟨u.image e.symm.toEmbedding, Finset.coe_injective
@@ -251,13 +271,13 @@ lemma tsumNormRPowBound_pos : 0 < tsumNormRPowBound L :=
 lemma tsumNormRPowBound_spec (r : ℝ) (h : r < -Module.finrank ℤ L) (s : Finset L)
     (hs : 0 ∉ s) :
     ∑ z ∈ s, ‖z‖ ^ r ≤
-      tsumNormRPowBound L ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ (Module.finrank ℤ L - 1 + r) :=
+      tsumNormRPowBound L ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((Module.finrank ℤ L : ℝ) - 1 + r) :=
   (exists_finsetSum_norm_rpow_le_tsum L).choose_spec.2 r h s hs
 
 private lemma sum_norm_rpow_le (r : ℝ) (h : r < -Module.finrank ℤ L)
     (s : Finset {z : L // (z : E) ≠ 0}) :
     ∑ z ∈ s, ‖(z.1 : E)‖ ^ r ≤
-      tsumNormRPowBound L ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ (Module.finrank ℤ L - 1 + r) := by
+      tsumNormRPowBound L ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((Module.finrank ℤ L : ℝ) - 1 + r) := by
   let e : {z : L // (z : E) ≠ 0} ↪ L := ⟨Subtype.val, Subtype.val_injective⟩
   have hs : (0 : L) ∉ s.map e := by
     intro hs
@@ -277,7 +297,7 @@ lemma summable_norm_rpow (r : ℝ) (hr : r < -Module.finrank ℤ L) :
 /-- The sum over the nonzero lattice points is bounded by the scaled positive-index `p`-series. -/
 lemma tsum_norm_rpow_le (r : ℝ) (hr : r < -Module.finrank ℤ L) :
     ∑' z : {z : L // (z : E) ≠ 0}, ‖(z.1 : E)‖ ^ r ≤
-      tsumNormRPowBound L ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ (Module.finrank ℤ L - 1 + r) :=
+      tsumNormRPowBound L ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((Module.finrank ℤ L : ℝ) - 1 + r) :=
   Summable.tsum_le_of_sum_le (summable_norm_rpow L r hr) (sum_norm_rpow_le L r hr)
 
 set_option backward.isDefEq.respectTransparency false in

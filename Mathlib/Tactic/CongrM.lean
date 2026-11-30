@@ -36,12 +36,12 @@ If the placeholders have names, such as `?m`, then the new goals are given tags 
 Examples:
 ```lean
 example {a b c d : ℕ} :
-    Nat.pred a.succ * (d + (c + a.pred)) = Nat.pred b.succ * (b + (c + d.pred)) := by
-  congrm Nat.pred (Nat.succ ?h1) * (?h2 + ?h3)
+    (a.succ ∸ 1) * (d + (c + (a ∸ 1))) = (b.succ ∸ 1) * (b + (c + (d ∸ 1))) := by
+  congrm (Nat.succ ?h1 ∸ 1) * (?h2 + ?h3)
   /-  Goals left:
   case h1 ⊢ a = b
   case h2 ⊢ d = b
-  case h3 ⊢ c + a.pred = c + d.pred
+  case h3 ⊢ c + (a ∸ 1) = c + (d ∸ 1)
   -/
   sorry
   sorry

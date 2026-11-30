@@ -5,6 +5,7 @@ Authors: Dhruv Gupta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Combinatorics.SetFamily.Shatter
 public import Mathlib.Data.Fin.Embedding
 public import Mathlib.Data.Fintype.BigOperators
@@ -159,7 +160,7 @@ This is the Finset-level form of the standard statement
 Matoušek, *Lectures on Discrete Geometry*, §10.3 Lemma 10.3.3). -/
 theorem vcDim_dualFamily_le (𝒜 : Finset (Finset α)) (X : Finset α)
     {d : ℕ} (hvc : 𝒜.vcDim ≤ d) :
-    (𝒜.dualFamily X).vcDim ≤ 2 ^ (d + 1) - 1 := by
+    (𝒜.dualFamily X).vcDim ≤ 2 ^ (d + 1) ∸ 1 := by
   by_contra hlt
   push Not at hlt
   have hge : 2 ^ (d + 1) ≤ (𝒜.dualFamily X).vcDim := by lia

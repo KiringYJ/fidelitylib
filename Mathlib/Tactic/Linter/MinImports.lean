@@ -5,6 +5,7 @@ Authors: Damiano Testa
 -/
 module
 
+public meta import Mathlib.Data.Nat.Monus.Defs
 public meta import ImportGraph.Imports.ImportGraph
 public meta import ImportGraph.Graph.TransitiveClosure
 public import Mathlib.Tactic.MinImports
@@ -141,7 +142,8 @@ def minImportsLinter : Linter where run := withSetOptionIn fun stx ↦ do
       -- if the linter found new imports that should be added (likely to *reduce* the dependencies)
       if !newImps.isEmpty then
         -- format the imports prepending `import ` to each module name
-        let withImport := (newImps.toArray.qsort Name.lt).map (s!"import {·}")
+        let newImps := newImps.toArray
+        let withImport := (newImps.qsort (hi := newImps.size ∸ 1) Name.lt).map (s!"import {·}")
         -- log a warning at the first `import`, if there is one.
         logWarningAt ((impMods.raw.find? (·.isOfKind `import)).getD default)
           m!"-- missing imports\n{"\n".intercalate withImport.toList}"
@@ -150,9 +152,11 @@ def minImportsLinter : Linter where run := withSetOptionIn fun stx ↦ do
     let tot := (newImports.append importsSoFar)
     let redundant := env.findRedundantImports tot.toArray
     let currImports := tot \ redundant
-    let currImpArray := currImports.toArray.qsort Name.lt
+    let currImpArray := currImports.toArray
+    let currImpArray := currImpArray.qsort (hi := currImpArray.size ∸ 1) Name.lt
     if currImpArray != #[] &&
-       currImpArray ≠ importsSoFar.toArray.qsort Name.lt then
+       (let previous := importsSoFar.toArray
+        currImpArray ≠ previous.qsort (hi := previous.size ∸ 1) Name.lt) then
       let newCumulImps := -- We should always be in the situation where `getD` finds something
         (importsBelow (impState.transClosure.getD env.importGraph.transitiveClosure) tot).size
       minImportsRef.modify ({· with minImports := currImports, importSize := newCumulImps})
@@ -161,7 +165,7 @@ def minImportsLinter : Linter where run := withSetOptionIn fun stx ↦ do
       -- to make `test` files more stable, we suppress the exact count of import changes if
       -- the `linter.minImports.increases` option is `false`
       let byCount :=  if getLinterValue linter.minImports.increases (← getLinterOptions) then
-                      m!"by {newCumulImps - oldCumulImps} "
+                      m!"by {newCumulImps ∸ oldCumulImps} "
                     else
                       m!""
       Linter.logLint linter.minImports stx <|

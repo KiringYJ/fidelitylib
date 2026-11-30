@@ -6,6 +6,7 @@ Authors: Kenny Lau
 
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.LinearAlgebra.SModEq.Basic
 public import Mathlib.RingTheory.Ideal.Operations
 public import Mathlib.Algebra.Ring.GeomSum
@@ -26,7 +27,7 @@ theorem pow_mul_of_le {x y : R} (h : x ≡ y [SMOD J]) (hJI : J ≤ I) :
   refine Ideal.mul_mem_mul h ?_
   have h₂ : (p : R ⧸ I) = 0 := by simpa using Ideal.Quotient.eq_zero_iff_mem.mpr hpI
   simp only [← Ideal.Quotient.eq_zero_iff_mem, map_sum, map_mul, map_pow, h₁, ← pow_add]
-  trans ∑ x ∈ Finset.range p, Ideal.Quotient.mk I y ^ (p - 1)
+  trans ∑ x ∈ Finset.range p, Ideal.Quotient.mk I y ^ (p ∸ 1)
   · exact Finset.sum_congr rfl fun _ _ ↦ by grind
   simp [h₂]
 

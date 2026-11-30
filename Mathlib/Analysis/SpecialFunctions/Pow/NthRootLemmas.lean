@@ -75,9 +75,10 @@ private theorem nthRoot.lt_pow_go_succ_aux0 (hb : b ≠ 0) :
   ```
   -/
   zify
-  have h := pow_add_mul_le_add_pow_of_sq_nonneg (a := (b : ℤ)) (b := (a : ℤ) - b)
+  have h := pow_add_mul_le_add_pow_of_sq_nonneg (a := (b : ℤ)) (b := (a : ℤ) - (b : ℤ))
     (ha := by positivity) (Hsq := by positivity) (Hsq' := by positivity) (H := by omega)
     (n := n + 1)
+  rw [Nat.add_monus_cancel_right] at h
   rw [← sub_nonneg] at h ⊢
   convert! h using 1
   rw [pow_succ]; push_cast; ring1

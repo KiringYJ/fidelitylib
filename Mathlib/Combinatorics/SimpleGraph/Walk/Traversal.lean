@@ -5,6 +5,7 @@ Authors: Kyle Miller, Daniel Weber
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Walk.Basic
 
 /-!
@@ -76,9 +77,9 @@ lemma getVert_cons_succ {u v w n} (p : G.Walk v w) (h : G.Adj u v) :
     (p.cons h).getVert (n + 1) = p.getVert n := rfl
 
 lemma getVert_cons {u v w n} (p : G.Walk v w) (h : G.Adj u v) (hn : n ≠ 0) :
-    (p.cons h).getVert n = p.getVert (n - 1) := by
+    (p.cons h).getVert n = p.getVert (n ∸ 1) := by
   obtain ⟨n, rfl⟩ := Nat.exists_eq_add_one_of_ne_zero hn
-  rw [getVert_cons_succ, Nat.add_sub_cancel]
+  rw [getVert_cons_succ, Nat.add_monus_cancel_right]
 
 @[simp]
 theorem getVert_mem_support {u v : V} (p : G.Walk u v) (i : ℕ) : p.getVert i ∈ p.support := by
@@ -92,8 +93,8 @@ lemma getVert_eq_support_getElem {u v : V} {n : ℕ} (p : G.Walk u v) (h : n ≤
   | cons => cases n with
     | zero => simp
     | succ n =>
-      simp_rw [support_cons, getVert_cons _ _ n.zero_ne_add_one.symm, List.getElem_cons]
-      exact getVert_eq_support_getElem _ (Nat.sub_le_of_le_add h)
+      simp_rw [support_cons, getVert_cons_succ, List.getElem_cons_succ]
+      exact getVert_eq_support_getElem _ (Nat.le_of_succ_le_succ h)
 
 /-- Use `getVert_eq_support_getElem` to rewrite in the reverse direction. -/
 lemma support_getElem_eq_getVert {u v : V} {n : ℕ} (p : G.Walk u v) (h) :
@@ -126,8 +127,18 @@ theorem range_getVert_eq_range_support_getElem {u v : V} (p : G.Walk u v) :
 
 theorem darts_getElem_eq_getVert {u v : V} {p : G.Walk u v} (n : ℕ) (h : n < p.darts.length) :
     p.darts[n] = ⟨⟨p.getVert n, p.getVert (n + 1)⟩, p.adj_getVert_succ (p.length_darts ▸ h)⟩ := by
-  rw [p.length_darts] at h
-  ext <;> simp [p.getVert_eq_support_getElem (le_of_lt h), p.getVert_eq_support_getElem h]
+  have hn : n < p.length := p.length_darts ▸ h
+  ext
+  · have hd : n < p.support.dropLast.length := p.length_dropLast_support.symm ▸ hn
+    calc
+      p.darts[n].fst = p.support.dropLast[n]'hd := fst_darts_getElem h
+      _ = p.support[n]'(p.length_support.symm ▸ Nat.lt_succ_of_lt hn) := List.getElem_dropLast hd
+      _ = p.getVert n := (p.getVert_eq_support_getElem hn.le).symm
+  · have ht : n < p.support.tail.length := p.length_tail_support.symm ▸ hn
+    calc
+      p.darts[n].snd = p.support.tail[n]'ht := snd_darts_getElem h
+      _ = p.support[n + 1]'(p.length_support.symm ▸ Nat.succ_lt_succ hn) := List.getElem_tail ht
+      _ = p.getVert (n + 1) := (p.getVert_eq_support_getElem hn).symm
 
 theorem getElem_edges {p : G.Walk u v} {i : ℕ} (h : i < p.edges.length) :
     p.edges[i] = s(p.getVert i, p.getVert (i + 1)) := by
@@ -135,15 +146,27 @@ theorem getElem_edges {p : G.Walk u v} {i : ℕ} (h : i < p.edges.length) :
 
 theorem mk_mem_edges_iff_exists {u' v' : V} (p : G.Walk u v) :
     s(u', v') ∈ p.edges ↔ ∃ i < p.length, s(p.getVert i, p.getVert (i + 1)) = s(u', v') := by
-  constructor <;> grind [getElem_edges, List.mem_iff_getElem]
+  constructor
+  · intro h
+    obtain ⟨i, hi, e⟩ := List.getElem_of_mem h
+    exact ⟨i, p.length_edges ▸ hi, (getElem_edges hi).symm.trans e⟩
+  · rintro ⟨i, hi, e⟩
+    have hi' : i < p.edges.length := p.length_edges.symm ▸ hi
+    rw [← e, ← getElem_edges hi']
+    exact List.getElem_mem hi'
 
 theorem adj_of_infix_support {u v u' v'} {p : G.Walk u v} (h : [u', v'] <:+: p.support) :
     G.Adj u' v' := by
   have ⟨k, hk, h⟩ := List.infix_iff_getElem?.mp h
   have h₀ := Nat.zero_add _ ▸ h 0 Nat.zero_lt_two
   have h₁ := Nat.add_comm .. ▸ h 1 Nat.one_lt_two
-  rw [← getVert_eq_support_getElem? _ <| by grind, Option.some.injEq] at h₀ h₁
-  exact h₀ ▸ h₁ ▸ p.adj_getVert_succ (i := k) <| by grind
+  have hk' : 2 + k ≤ p.length + 1 := p.length_support ▸ hk
+  have hstep : k < p.length := by omega
+  rw [← p.getVert_eq_support_getElem? hstep.le, Option.some.injEq] at h₀
+  rw [← p.getVert_eq_support_getElem? hstep, Option.some.injEq] at h₁
+  have h₀' : p.getVert k = u' := h₀
+  have h₁' : p.getVert (k + 1) = v' := h₁
+  simpa only [h₀', h₁'] using p.adj_getVert_succ hstep
 
 /-- The second vertex of a walk, or the only vertex in a nil walk. -/
 abbrev snd (p : G.Walk u v) : V := p.getVert 1
@@ -169,7 +192,7 @@ lemma snd_eq_support_getElem_one {p : G.Walk u v} (hnil : ¬p.Nil) :
   support_getElem_one _ |>.symm
 
 /-- The penultimate vertex of a walk, or the only vertex in a nil walk. -/
-abbrev penultimate (p : G.Walk u v) : V := p.getVert (p.length - 1)
+abbrev penultimate (p : G.Walk u v) : V := p.getVert (p.length ∸ 1)
 
 @[simp]
 lemma penultimate_nil : (@nil _ G v).penultimate = v := rfl
@@ -191,13 +214,21 @@ lemma adj_penultimate {p : G.Walk v w} (hp : ¬ p.Nil) : G.Adj p.penultimate w :
 
 lemma penultimate_mem_dropLast_support {p : G.Walk u v} (h : ¬p.Nil) :
     p.penultimate ∈ p.support.dropLast := by
-  have := adj_penultimate h |>.ne
-  grind [getVert_mem_support, List.dropLast_concat_getLast, getLast_support]
+  have hp := not_nil_iff_lt_length.mp h
+  have hi : p.length ∸ 1 < p.support.dropLast.length :=
+    p.length_dropLast_support.symm ▸ Nat.monus_lt hp Nat.zero_lt_one
+  have heq : p.support.dropLast[p.length ∸ 1]'hi = p.penultimate := calc
+    _ = p.support[p.length ∸ 1]'(p.length_support.symm ▸ Nat.monus_lt_add_one _ _) :=
+      List.getElem_dropLast hi
+    _ = _ := (p.getVert_eq_support_getElem (Nat.monus_le _ _)).symm
+  exact heq ▸ List.getElem_mem hi
 
 @[simp]
 lemma support_getElem_length_sub_one_eq_penultimate {p : G.Walk u v} :
-    p.support[p.length - 1] = p.penultimate := by
-  grind [getVert_eq_support_getElem]
+    p.support[p.length ∸ 1]'(by
+      rw [length_support]
+      exact Nat.monus_lt_add_one _ _) = p.penultimate :=
+  (p.getVert_eq_support_getElem (Nat.monus_le p.length 1)).symm
 
 /-- The first dart of a walk. -/
 @[simps]
@@ -224,7 +255,7 @@ theorem firstDart_eq {p : G.Walk v w} (h₁ : ¬ p.Nil) (h₂ : 0 < p.darts.leng
   simp [Dart.ext_iff, firstDart_toProd, darts_getElem_eq_getVert]
 
 theorem lastDart_eq {p : G.Walk v w} (h₁ : ¬ p.Nil) (h₂ : 0 < p.darts.length) :
-    p.lastDart h₁ = p.darts[p.darts.length - 1] := by
+    p.lastDart h₁ = p.darts[p.darts.length ∸ 1] := by
   simp (disch := grind) [Dart.ext_iff, lastDart_toProd, darts_getElem_eq_getVert,
     p.getVert_of_length_le]
 
@@ -246,11 +277,14 @@ theorem firstDart_mem_darts {p : G.Walk v w} (hnil : ¬p.Nil) : p.firstDart hnil
 @[simp]
 theorem getLast_darts_eq_lastDart {p : G.Walk v w} (hnil : p.darts ≠ []) :
     p.darts.getLast hnil = p.lastDart (darts_eq_nil.not.mp hnil) := by
-  grind [lastDart_eq, not_nil_iff_lt_length]
+  have hp := darts_eq_nil.not.mp hnil
+  have hd : 0 < p.darts.length := p.length_darts.symm ▸ not_nil_iff_lt_length.mp hp
+  have hlast := List.get_length_monus_one (Nat.monus_lt hd Nat.zero_lt_one)
+  exact ((p.lastDart_eq hp hd).trans hlast).symm
 
 theorem lastDart_eq_getLast_darts {p : G.Walk v w} (hnil : ¬p.Nil) :
-    p.lastDart hnil = p.darts.getLast (darts_eq_nil.not.mpr hnil) := by
-  grind [lastDart_eq, not_nil_iff_lt_length]
+    p.lastDart hnil = p.darts.getLast (darts_eq_nil.not.mpr hnil) :=
+  (getLast_darts_eq_lastDart _).symm
 
 @[simp]
 theorem lastDart_mem_darts {p : G.Walk v w} (hnil : ¬p.Nil) : p.lastDart hnil ∈ p.darts :=

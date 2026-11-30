@@ -39,13 +39,13 @@ protected lemma IsWeightedHomogeneous.pderiv [AddCancelCommMonoid M] {w : σ →
     by_cases hi : m i = 0
     · rw [hi, Nat.cast_zero, monomial_zero]; apply isWeightedHomogeneous_zero
     convert! isWeightedHomogeneous_monomial ..
-    rw [← add_right_cancel_iff (a := w i), h', ← hm, weight_sub_single_add hi]
+    rw [← add_right_cancel_iff (a := w i), h', ← hm, weight_monus_single_add hi]
   · rw [map_zero]; apply isWeightedHomogeneous_zero
   · rw [map_add]; exact hp.add hq
   · rw [(pderiv i).map_smul]; exact (weightedHomogeneousSubmodule ..).smul_mem _ h
 
 protected lemma IsHomogeneous.pderiv {n : ℕ} {i : σ} (h : φ.IsHomogeneous n) :
-    (pderiv i φ).IsHomogeneous (n - 1) := by
+    (pderiv i φ).IsHomogeneous (n ∸ 1) := by
   obtain _ | n := n
   · rw [← totalDegree_zero_iff_isHomogeneous, totalDegree_eq_zero_iff_eq_C] at h
     rw [h, pderiv_C]; apply isHomogeneous_zero

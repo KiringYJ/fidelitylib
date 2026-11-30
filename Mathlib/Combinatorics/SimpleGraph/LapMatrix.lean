@@ -5,6 +5,7 @@ Authors: Adrian Wüthrich
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.AdjMatrix
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Finite
 public import Mathlib.LinearAlgebra.Eigenspace.Matrix
@@ -110,7 +111,7 @@ theorem degMatrix_bot [AddMonoidWithOne R] : (⊥ : SimpleGraph V).degMatrix R =
 variable (R) in
 @[simp]
 theorem degMatrix_top [AddMonoidWithOne R] :
-    (⊤ : SimpleGraph V).degMatrix R = (Fintype.card V - 1 : ℕ) :=
+    (⊤ : SimpleGraph V).degMatrix R = (Fintype.card V ∸ 1 : ℕ) :=
   IsRegularOfDegree.top.degMatrix_eq R
 
 variable (R) in
@@ -158,10 +159,10 @@ theorem lapMatrix_bot [AddGroupWithOne R] : (⊥ : SimpleGraph V).lapMatrix R = 
 variable (R) in
 @[simp]
 theorem lapMatrix_top [AddGroupWithOne R] :
-    (⊤ : SimpleGraph V).lapMatrix R = Fintype.card V - .of 1 := by
+    (⊤ : SimpleGraph V).lapMatrix R = (Fintype.card V : Matrix V V R) - .of 1 := by
   ext i j
   rcases eq_or_ne i j with rfl | h
-  · simp [lapMatrix, Nat.cast_pred <| Fintype.card_pos_iff.mpr ⟨i⟩, sub_eq_add_neg]
+  · simp [lapMatrix, Nat.cast_monus_one <| Fintype.card_pos_iff.mpr ⟨i⟩, sub_eq_add_neg]
   · simp [lapMatrix, Matrix.natCast_apply, h]
 
 theorem dotProduct_mulVec_degMatrix [CommSemiring R] (x : V → R) :

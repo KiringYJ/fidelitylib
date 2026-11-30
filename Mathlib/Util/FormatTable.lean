@@ -31,8 +31,8 @@ def String.justify (s : String) (a : Alignment) (width : Nat) : String :=
   | Alignment.left => s.rightpad width
   | Alignment.right => s.leftpad width
   | Alignment.center =>
-    let pad := Nat.euclideanDiv (width - s.length) 2
-    String.replicate pad ' ' ++ s ++ String.replicate (width - s.length - pad) ' '
+    let pad := Nat.euclideanDiv (width ∸ s.length) 2
+    String.replicate pad ' ' ++ s ++ String.replicate (width ∸ s.length ∸ pad) ' '
 
 /--
 Render a two-dimensional array of `String`s into a markdown-compliant table.
@@ -67,9 +67,9 @@ def formatTable (headers : Array String) (table : Array (Array String))
               match w, a with
               | 0, _ => ""
               | 1, _ => "-"
-              | _ + 2, Alignment.left => ":" ++ String.replicate (w-1) '-'
-              | _ + 2, Alignment.right => String.replicate (w-1) '-' ++ ":"
-              | _ + 2, Alignment.center => ":" ++ String.replicate (w-2) '-' ++ ":"
+              | _ + 2, Alignment.left => ":" ++ String.replicate (w∸1) '-'
+              | _ + 2, Alignment.right => String.replicate (w∸1) '-' ++ ":"
+              | _ + 2, Alignment.center => ":" ++ String.replicate (w∸2) '-' ++ ":"
               ).toList)
     ++ " |"
   let rowLines := paddedTable.map (fun row => "| " ++ String.intercalate " | " (row.toList) ++ " |")

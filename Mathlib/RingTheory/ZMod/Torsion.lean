@@ -5,6 +5,7 @@ Authors: Yakov Pechersky
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.RingTheory.RootsOfUnity.EnoughRootsOfUnity
 public import Mathlib.FieldTheory.Finite.Basic
 
@@ -20,15 +21,14 @@ public section
 namespace ZMod
 
 lemma rootsOfUnity_eq_top {p : ℕ} [Fact p.Prime] :
-    (rootsOfUnity (p - 1) (ZMod p)) = ⊤ := by
+    (rootsOfUnity (p ∸ 1) (ZMod p)) = ⊤ := by
   ext
   simpa [Units.ext_iff] using pow_card_sub_one_eq_one (Units.ne_zero _)
 
-instance {p : ℕ} [Fact p.Prime] : HasEnoughRootsOfUnity (ZMod p) (p - 1) := by
-  have : NeZero (p - 1) := ⟨by have : 2 ≤ p := Nat.Prime.two_le Fact.out; grind⟩
+instance {p : ℕ} [Fact p.Prime] : HasEnoughRootsOfUnity (ZMod p) (p ∸ 1) := by
+  have : NeZero (p ∸ 1) := ⟨by have : 2 ≤ p := Nat.Prime.two_le Fact.out; grind⟩
   refine HasEnoughRootsOfUnity.of_card_le ?_
   have := Nat.card_congr (MulEquiv.subgroupCongr (ZMod.rootsOfUnity_eq_top (p := p))).toEquiv
-  rw [this]
-  simp [Fintype.card_units]
+  rw [this, Nat.card_congr Subgroup.topEquiv.toEquiv, Nat.card_eq_fintype_card, ZMod.card_units]
 
 end ZMod

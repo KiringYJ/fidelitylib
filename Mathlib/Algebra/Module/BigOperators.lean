@@ -5,6 +5,7 @@ Authors: Chris Hughes, Yury Kudryashov, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.BigOperators.GroupWithZero.Action
 public import Mathlib.Algebra.Module.Defs
 public import Mathlib.Data.Fintype.BigOperators
@@ -56,7 +57,7 @@ namespace Fintype
 variable [DecidableEq ι] [Fintype ι] [AddCommMonoid α]
 
 lemma sum_piFinset_apply (f : κ → α) (s : Finset κ) (i : ι) :
-    ∑ g ∈ piFinset fun _ : ι ↦ s, f (g i) = #s ^ (card ι - 1) • ∑ b ∈ s, f b := by
+    ∑ g ∈ piFinset fun _ : ι ↦ s, f (g i) = #s ^ (card ι ∸ 1) • ∑ b ∈ s, f b := by
   classical
   rw [Finset.sum_comp]
   simp only [eval_image_piFinset_const, card_filter_piFinset_const s, ite_smul, zero_smul, smul_sum,

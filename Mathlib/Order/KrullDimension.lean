@@ -5,6 +5,7 @@ Authors: Jujian Zhang, Fangming Li, Joachim Breitner
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Group.Int
 public import Mathlib.Algebra.Order.SuccPred.WithBot
 public import Mathlib.Data.ENat.Lattice
@@ -199,16 +200,14 @@ lemma length_le_height {p : LTSeries α} {x : α} (hlast : p.last ≤ x) :
   by_cases hlen0 : p.length ≠ 0
   · let p' := p.eraseLast.snoc x (by
       apply lt_of_lt_of_le
-      · apply p.step ⟨p.length - 1, by lia⟩
+      · apply p.step ⟨p.length ∸ 1, by lia⟩
       · convert! hlast
         simp only [Fin.succ_mk, RelSeries.last, Fin.last]
         congr; lia)
     suffices p'.length ≤ height x by
-      simp only [RelSeries.snoc_length, RelSeries.eraseLast_length, Nat.cast_add, ENat.natCast_sub,
-        Nat.cast_one, p'] at this
-      convert! this
-      norm_cast
-      lia
+      have hlen : p'.length = p.length :=
+        Nat.monus_add_cancel_of_le (Nat.one_le_iff_ne_zero.mpr hlen0)
+      rwa [hlen] at this
     refine le_iSup₂_of_le p' ?_ le_rfl
     simp [p']
   · simp_all
@@ -377,13 +376,13 @@ lemma exists_series_of_le_height (a : α) {n : ℕ} (h : n ≤ height a) :
     rintro m ⟨⟨p, rfl⟩, hp⟩
     simp only at hp
     by_contra! hnm
-    apply ha (p.drop ⟨m-n, by lia⟩) (by simp) (by simp; lia)
+    apply ha (p.drop ⟨m∸n, by lia⟩) (by simp) (by simp; lia)
   | coe m =>
     rw [ha, Nat.cast_le] at h
     rw [height_eq_iSup_last_eq, iSup_subtype'] at ha
     obtain ⟨⟨p, hlast⟩, hlen⟩ := exists_eq_iSup_of_iSup_eq_coe ha
     simp only [Nat.cast_inj] at hlen
-    use p.drop ⟨m-n, by lia⟩
+    use p.drop ⟨m∸n, by lia⟩
     constructor
     · simp [hlast]
     · simp [hlen]; lia
@@ -533,7 +532,7 @@ lemma coheight_eq_coe_add_one_iff {x : α} {n : ℕ} :
 
 lemma height_eq_coe_iff {x : α} {n : ℕ} :
     height x = n ↔
-      height x < ⊤ ∧ (n = 0 ∨ ∃ y < x, height y = n - 1) ∧ (∀ y < x, height y < n) := by
+      height x < ⊤ ∧ (n = 0 ∨ ∃ y < x, height y = (n : ℕ∞) - 1) ∧ (∀ y < x, height y < n) := by
   wlog hfin : height x < ⊤
   · simp_all
   simp only [hfin, true_and]
@@ -549,7 +548,7 @@ lemma height_eq_coe_iff {x : α} {n : ℕ} :
 
 lemma coheight_eq_coe_iff {x : α} {n : ℕ} :
     coheight x = n ↔
-      coheight x < ⊤ ∧ (n = 0 ∨ ∃ y > x, coheight y = n - 1) ∧ (∀ y > x, coheight y < n) :=
+      coheight x < ⊤ ∧ (n = 0 ∨ ∃ y > x, coheight y = (n : ℕ∞) - 1) ∧ (∀ y > x, coheight y < n) :=
   height_eq_coe_iff (α := αᵒᵈ)
 
 /-- The elements of finite height `n` are the minimal elements among those of height `≥ n`. -/
@@ -1004,7 +1003,7 @@ set_option backward.isDefEq.respectTransparency false in
     · simp_all
     -- essentially p' := (p.drop 1).map unbot
     let p' : LTSeries α := {
-      length := p.length - 1
+      length := p.length ∸ 1
       toFun := fun ⟨i, hi⟩ => (p ⟨i+1, by lia⟩).unbot (by
         apply ne_bot_of_gt (b := p.head)
         apply p.strictMono
@@ -1116,14 +1115,15 @@ lemma height_le_of_krullDim_preimage_le (x : α) :
   cases n with | top => simp | coe n =>
     induction n using Nat.strong_induction_on generalizing x with | h n ih =>
     refine height_le_iff.mpr fun p hp ↦ le_of_not_gt fun h_len ↦ ?_
-    let i : Fin (p.length + 1) := ⟨p.length - (m + 1), Nat.sub_lt_succ p.length _⟩
+    let i : Fin (p.length + 1) := ⟨p.length ∸ (m + 1),
+      Nat.lt_succ_of_le (Nat.monus_le_iff.mpr (Nat.le_add_left _ _))⟩
     suffices h'' : f (p i) < f x by
       obtain ⟨n', hn'⟩ : ∃ (n' : ℕ), n' = height (f (p i)) := ENat.ne_top_iff_exists.mp
         ((height_mono h''.le).trans_lt (h' ▸ ENat.natCast_lt_top _)).ne
       have h_lt : n' < n := ENat.natCast_lt_natCast.mp
         (h' ▸ hn' ▸ height_strictMono h'' (hn' ▸ ENat.natCast_lt_top _))
       have := (length_le_height_last (p := p.take i)).trans <| ih n' h_lt (p i) hn'.symm
-      rw [RelSeries.take_length, ENat.natCast_sub, Nat.cast_add, Nat.cast_one, tsub_le_iff_right,
+      rw [RelSeries.take_length, ENat.natCast_monus, Nat.cast_add, Nat.cast_one, tsub_le_iff_right,
         add_assoc, add_comm _ (_ + 1), ← add_assoc, ← mul_add_one] at this
       refine not_lt_of_ge ?_ (h_len.trans_le this)
       gcongr
@@ -1135,7 +1135,9 @@ lemma height_le_of_krullDim_preimage_le (x : α) :
       (le_trans (b := f q'.head) (p.head_drop _ ▸ h'')
         (f.monotone (q'.monotone (Fin.zero_le _))))⟩, fun i ↦ q'.step i⟩
     have := (LTSeries.length_le_krullDim q).trans (h (f x))
-    simp only [RelSeries.drop_length, Nat.cast_le, tsub_le_iff_right, q', i, q] at this
+    simp only [Nat.cast_le] at this
+    change p.length ∸ (p.length ∸ (m + 1)) ≤ m at this
+    rw [Nat.monus_le_iff] at this
     have : p.length > m := ENat.natCast_lt_natCast.mp ((le_add_left le_rfl).trans_lt h_len)
     lia
 

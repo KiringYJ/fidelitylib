@@ -5,6 +5,7 @@ Authors: Rémy Degenne, Kexing Ying
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.MeasureTheory.Function.Egorov
 public import Mathlib.MeasureTheory.Function.LpSpace.Complete
 
@@ -302,7 +303,7 @@ theorem TendstoInMeasure.exists_seq_tendsto_ae (hfg : TendstoInMeasure μ f atTo
       Set.mem_iUnion, Set.mem_iInter, Set.mem_compl_iff, Set.mem_ofPred_eq, not_le] at hx
     obtain ⟨N, hNx⟩ := hx
     obtain ⟨k, hk_lt_ε⟩ := h_lt_ε_real ε hε
-    refine ⟨max N (k - 1), fun n hn_ge => lt_of_le_of_lt ?_ hk_lt_ε⟩
+    refine ⟨max N (k ∸ 1), fun n hn_ge => lt_of_le_of_lt ?_ hk_lt_ε⟩
     specialize hNx n ((le_max_left _ _).trans hn_ge)
     have h_inv_n_le_k : (2 : ℝ≥0∞)⁻¹ ^ n ≤ 2 * (2 : ℝ≥0∞)⁻¹ ^ k := by
       nth_rw 2 [← pow_one (2 : ℝ≥0∞)]

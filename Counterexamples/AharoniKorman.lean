@@ -5,6 +5,7 @@ Authors: Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Field.Basic
 public import Mathlib.Algebra.Order.Field.Rat
 public import Mathlib.Data.Setoid.Partition
@@ -63,9 +64,9 @@ aim of reaching a contradiction (as then, no such partition can exist). We may f
   if `a + b = c + d` then `f (a, b, n) = f (c, d, n)` (`apply_eq_of_line_eq`).
 * No element of `S \ (C ∩ level n)` can be mapped into `level (n + 1)` (`not_S_hits_next`). This
   step vitally uses the previous two facts.
-* If all of `S \ (C ∩ level n)` is mapped into `level (n - 1)`, then we have a contradiction
+* If all of `S \ (C ∩ level n)` is mapped into `level (n ∸ 1)`, then we have a contradiction
   (`not_S_mapsTo_previous`).
-* But as `f` maps each element of `S \ (C ∩ level n)` to `level (n - 1) ∪ level n ∪ level (n + 1)`,
+* But as `f` maps each element of `S \ (C ∩ level n)` to `level (n ∸ 1) ∪ level n ∪ level (n + 1)`,
   we have a contradiction (`no_spinalMap`), and therefore show that no spinal map exists.
 -/
 
@@ -588,7 +589,7 @@ lemma image_chainBetween_isChain {a b c d n : ℕ} :
 
 open Finset in
 lemma card_chainBetween {a b c d : ℕ} (hac : a ≤ c) (hbd : b ≤ d) :
-    #(chainBetween a b c d) = c + d + 1 - (a + b) := by
+    #(chainBetween a b c d) = c + d + 1 ∸ (a + b) := by
   rw [chainBetween, ite_eq_left ⟨hac, hbd⟩, card_union_of_disjoint, Finset.card_Icc_prod]
   · simp only [Icc_self, card_singleton, Nat.card_Icc]
     rw [← Finset.Ico_map_sectR, card_map, Nat.card_Ico]
@@ -617,7 +618,7 @@ lemma mapsTo_Icc_image (hC : IsChain (· ≤ ·) C) {a b c d n : ℕ}
 open Classical Finset in
 /--
 The collection of points between `(xl, yl, n)` and `(xh, yh, n)` that are also in `C` has at least
-`xh + yh + 1 - (xl + yl)` elements.
+`xh + yh + 1 ∸ (xl + yl)` elements.
 In other words, this collection must be a maximal chain relative to the interval it is contained in.
 Note `card_C_inter_Icc_eq` strengthens this to an equality.
 -/
@@ -625,7 +626,7 @@ lemma C_inter_Icc_large (f : SpinalMap C) {n : ℕ} {xl yl xh yh : ℕ}
     (hC : IsChain (· ≤ ·) C)
     (hx : xl ≤ xh) (hy : yl ≤ yh)
     (hlo : h(xl, yl, n) ∈ C) (hhi : h(xh, yh, n) ∈ C) :
-    xh + yh + 1 - (xl + yl) ≤ #{x ∈ (Icc (xl, yl) (xh, yh)).image (embed n) | x ∈ C} := by
+    xh + yh + 1 ∸ (xl + yl) ≤ #{x ∈ (Icc (xl, yl) (xh, yh)).image (embed n) | x ∈ C} := by
   set int : Finset Hollom := (Icc (xl, yl) (xh, yh)).image (embed n)
   set I : Finset Hollom := {x ∈ int | x ∈ C}
   let D : Finset Hollom := (chainBetween xl yl xh yh).image (embed n)
@@ -634,7 +635,7 @@ lemma C_inter_Icc_large (f : SpinalMap C) {n : ℕ} {xl yl xh yh : ℕ}
     simp only [I, Finset.coe_filter]
     exact ((mapsTo_Icc_image hC hlo hhi).mono_left hD).inter (by simp [Set.MapsTo])
   have f_inj : Set.InjOn f D := f.injOn_of_isChain image_chainBetween_isChain
-  have : #D = xh + yh + 1 - (xl + yl) := by
+  have : #D = xh + yh + 1 ∸ (xl + yl) := by
     simp [D, Finset.card_image_of_injective, (embed n).injective, card_chainBetween hx hy]
   rw [← this]
   exact Finset.card_le_card_of_injOn f D_maps f_inj
@@ -642,7 +643,7 @@ lemma C_inter_Icc_large (f : SpinalMap C) {n : ℕ} {xl yl xh yh : ℕ}
 open Classical Finset in
 /--
 The collection of points between `(xl, yl, n)` and `(xh, yh, n)` that are also in `C` has exactly
-`xh + yh + 1 - (xl + yl)` elements.
+`xh + yh + 1 ∸ (xl + yl)` elements.
 In other words, this collection must be a maximal chain relative to the interval it is contained in.
 Alternatively speaking, it has the same size as any maximal chain in that interval.
 -/
@@ -650,7 +651,7 @@ theorem card_C_inter_Icc_eq (f : SpinalMap C) {n : ℕ} {xl yl xh yh : ℕ}
     (hC : IsChain (· ≤ ·) C)
     (hx : xl ≤ xh) (hy : yl ≤ yh)
     (hlo : h(xl, yl, n) ∈ C) (hhi : h(xh, yh, n) ∈ C) :
-    #{x ∈ (Icc (xl, yl) (xh, yh)).image (embed n) | x ∈ C} = xh + yh + 1 - (xl + yl) := by
+    #{x ∈ (Icc (xl, yl) (xh, yh)).image (embed n) | x ∈ C} = xh + yh + 1 ∸ (xl + yl) := by
   set int : Finset Hollom := (Icc (xl, yl) (xh, yh)).image (embed n)
   set I : Finset Hollom := {x ∈ int | x ∈ C}
   have int_eq : int = Set.Icc h(xl, yl, n) h(xh, yh, n) := by
@@ -662,8 +663,9 @@ theorem card_C_inter_Icc_eq (f : SpinalMap C) {n : ℕ} {xl yl xh yh : ℕ}
     exact line_mapsTo rfl
   replace this : Set.MapsTo line I (Icc (xl + yl) (xh + yh)) := this.mono_left (filter_subset _ _)
   refine le_antisymm ?_ (C_inter_Icc_large f hC hx hy hlo hhi)
-  rw [← Nat.card_Icc]
-  exact card_le_card_of_injOn _ this (line_injOn _ hI hIn)
+  calc
+    #I ≤ #(Icc (xl + yl) (xh + yh)) := card_le_card_of_injOn _ this (line_injOn _ hI hIn)
+    _ = xh + yh + 1 ∸ (xl + yl) := Nat.card_Icc _ _
 
 open Finset in
 /--
@@ -686,7 +688,7 @@ lemma apply_eq_of_line_eq_step (f : SpinalMap C) {n xl yl xh yh : ℕ}
   set int : Finset Hollom := (Icc (xl, yl) (xh, yh)).image (embed n)
   set I : Finset Hollom := {x ∈ int | x ∈ C}
   -- Previous results give an exact expression for `#I`.
-  have cI : #I = xh + yh + 1 - (xl + yl) := card_C_inter_Icc_eq f hC hx hy hlo hhi
+  have cI : #I = xh + yh + 1 ∸ (xl + yl) := card_C_inter_Icc_eq f hC hx hy hlo hhi
   have int_eq : int = Set.Icc h(xl, yl, n) h(xh, yh, n) := by
     simp only [coe_image, coe_Icc, int, embed_image_Icc]
   -- Write `B` for the union of chains `(xl, yl, n)` to `(x, y, n)` and `(x + 1, y + 1, n)`
@@ -700,7 +702,7 @@ lemma apply_eq_of_line_eq_step (f : SpinalMap C) {n xl yl xh yh : ℕ}
     exact ⟨f.mapsTo_Icc_self hC hlo hhi ⟨h₁l, h₁h⟩, f.mapsTo_Icc_self hC hlo hhi ⟨h₂l, h₂h⟩⟩
   simp only [toHollom_le_toHollom_iff_fixed_right] at h₁l h₂l h₁h h₂h
   -- and we can give an exact expression for `#B`, which is exactly one less than `#I`.
-  have cB : #B = xh + yh - (xl + yl) := by
+  have cB : #B = xh + yh ∸ (xl + yl) := by
     rw [card_image_of_injective _ (embed n).injective, card_union_of_disjoint,
       card_chainBetween h₂l.1 h₁l.2, card_chainBetween h₁h.1 h₂h.2]
     · lia
@@ -1057,8 +1059,8 @@ theorem not_S_hits_next (f : SpinalMap C) (hC : IsChain (· ≤ ·) C)
     obtain ⟨ha, hb⟩ : x0 n C ≤ a ∧ y0 n C ≤ b := by simpa using x0_y0_min hC hp.1
     -- Either `C ∩ level (n + 1)` stretches far left or far right: both cases are symmetric
     obtain (rbias | lbias) := left_or_right_bias (x0 n C) (y0 n C) (fun x y ↦ x0_y0_min hC) h
-    · obtain ⟨j, hjCn, hj⟩ := rbias (a + b - x0 n C)
-      -- If it goes to the right, take `j ∈ C` such that `(x0, a + b - x0, n + 1) ≤ j`
+    · obtain ⟨j, hjCn, hj⟩ := rbias (a + b ∸ x0 n C)
+      -- If it goes to the right, take `j ∈ C` such that `(x0, a + b ∸ x0, n + 1) ≤ j`
       -- Then we have `(a, b, n + 1) ≤ j`...
       have hj' : h(a, b, n + 1) ≤ j := by
         induction hjCn.2 using induction_on_level with | h c d =>
@@ -1069,17 +1071,17 @@ theorem not_S_hits_next (f : SpinalMap C) (hC : IsChain (· ≤ ·) C)
         lia
       -- ...and `(x0, y0, n + 1) ≤ j`.
       have h0j : h(x0 n C, y0 n C, n + 1) ≤ j := hj'.trans' (by simp [ha, hb])
-      have : line h(a, b, n + 1) = line h(x0 n C, a + b - x0 n C, n + 1) := by simp; lia
-      -- Then we have `f(a, b, n + 1) = f(x0, a + b - x0, n + 1)` since they are at the same line
-      have : f h(a, b, n + 1) = f h(x0 n C, a + b - x0 n C, n + 1) := apply_eq_of_line_eq f hC
+      have : line h(a, b, n + 1) = line h(x0 n C, a + b ∸ x0 n C, n + 1) := by simp; lia
+      -- Then we have `f(a, b, n + 1) = f(x0, a + b ∸ x0, n + 1)` since they are at the same line
+      have : f h(a, b, n + 1) = f h(x0 n C, a + b ∸ x0 n C, n + 1) := apply_eq_of_line_eq f hC
         ⟨x0_y0_mem h.nonempty, by simp⟩ hjCn ‹_› this (x0_y0_min hC hp.1) (by simp; lia) hj' hj
-      -- so `f(x, y, n) = (a, b, n + 1) = f(a, b, n + 1) = f(x0, a + b - x0, n + 1)`
-      have : f h(x, y, n) = f h(x0 n C, a + b - x0 n C, n + 1) := by
+      -- so `f(x, y, n) = (a, b, n + 1) = f(a, b, n + 1) = f(x0, a + b ∸ x0, n + 1)`
+      have : f h(x, y, n) = f h(x0 n C, a + b ∸ x0 n C, n + 1) := by
         rw [← this, ← hfp, f.eq_self_of_mem hp.1]
-      -- But `(x0 n C, a + b - x0 n C, n + 1) ≤ (x, y, n)` since `(x, y, n)` is in `S`, giving
+      -- But `(x0 n C, a + b ∸ x0 n C, n + 1) ≤ (x, y, n)` since `(x, y, n)` is in `S`, giving
       -- a contradiction since they are in the same fibre.
       exact f.not_le_of_eq this.symm (by simp) (.next_min (hx.2.trans' (by simp)))
-    · obtain ⟨j, hjCn, hj⟩ := lbias (a + b - y0 n C)
+    · obtain ⟨j, hjCn, hj⟩ := lbias (a + b ∸ y0 n C)
       -- The left case is exactly symmetric
       have hj' : h(a, b, n + 1) ≤ j := by
         induction hjCn.2 using induction_on_level with | h c d =>
@@ -1089,16 +1091,16 @@ theorem not_S_hits_next (f : SpinalMap C) (hC : IsChain (· ≤ ·) C)
         simp only [toHollom_le_toHollom_iff_fixed_right] at hj
         lia
       have h0j : h(x0 n C, y0 n C, n + 1) ≤ j := hj'.trans' (by simp [ha, hb])
-      have : line h(a, b, n + 1) = line h(a + b - y0 n C, y0 n C, n + 1) := by simp; lia
+      have : line h(a, b, n + 1) = line h(a + b ∸ y0 n C, y0 n C, n + 1) := by simp; lia
       have := apply_eq_of_line_eq f hC ⟨x0_y0_mem h.nonempty, by simp⟩ hjCn ‹_› this
         (x0_y0_min hC hp.1) (by simp; lia) hj' hj
-      have : f h(x, y, n) = f h(a + b - y0 n C, y0 n C, n + 1) := by
+      have : f h(x, y, n) = f h(a + b ∸ y0 n C, y0 n C, n + 1) := by
         rw [← this, ← hfp, f.eq_self_of_mem hp.1]
       exact f.not_le_of_eq this.symm (by simp) (.next_min (hx.2.trans' (by simp)))
 
-/-- Every element of `S \ (C ∩ level n)` must be mapped into `C ∩ level (n - 1)`. -/
+/-- Every element of `S \ (C ∩ level n)` must be mapped into `C ∩ level (n ∸ 1)`. -/
 lemma S_mapsTo_previous (f : SpinalMap C) (hC : IsChain (· ≤ ·) C) (hn : n ≠ 0) :
-    ∀ x ∈ S n C \ (C ∩ level n), f x ∈ C ∩ level (n - 1) := by
+    ∀ x ∈ S n C \ (C ∩ level n), f x ∈ C ∩ level (n ∸ 1) := by
   -- Clearly it must be mapped into `C`
   intro x hx
   refine ⟨f.mem _, ?_⟩
@@ -1136,16 +1138,16 @@ lemma S_mapsTo_previous (f : SpinalMap C) (hC : IsChain (· ≤ ·) C) (hn : n �
     have := f.eq_of_le hp' (.twice h)
     simp only [Prod.mk.injEq, Hollom.ext_iff] at this
     lia
-  -- So the only remaining option is that `m = n - 1`.
+  -- So the only remaining option is that `m = n ∸ 1`.
   lia
 
 open Finset in
 /--
-Supposing that all of `S \ (C ∩ level n)` is sent to `C ∩ level (n - 1)`, we deduce a contradiction.
+Supposing that all of `S \ (C ∩ level n)` is sent to `C ∩ level (n ∸ 1)`, we deduce a contradiction.
 -/
 theorem not_S_mapsTo_previous (hC : IsChain (· ≤ ·) C)
     (hCn : (C ∩ level n).Finite) (hn : n ≠ 0)
-    (h : ∀ x ∈ S n C \ (C ∩ level n), f x ∈ C ∩ level (n - 1)) :
+    (h : ∀ x ∈ S n C \ (C ∩ level n), f x ∈ C ∩ level (n ∸ 1)) :
     False := by
   -- Take `a` such that `{(x, y, n) | x ≥ a ∧ y ≥ a} ⊆ S \ (C ∩ level n)`...
   obtain ⟨a, ha⟩ := (square_subset_S hCn).exists
@@ -1163,14 +1165,14 @@ theorem not_S_mapsTo_previous (hC : IsChain (· ≤ ·) C)
     rw [Finset.card_image_of_injective _ (embed n).injective,
       card_chainBetween (by lia) (by simp)]
     lia
-  let T := {x ∈ C ∩ level (n - 1) | line x < 2 * a}
-  -- Therefore, the image of `F` is within `C ∩ level (n - 1)`, and each of its points must be
-  -- within `{(x, y, n - 1) | x + y < 2 * a}`. That is, the image of `F` under `f` is within `T`.
+  let T := {x ∈ C ∩ level (n ∸ 1) | line x < 2 * a}
+  -- Therefore, the image of `F` is within `C ∩ level (n ∸ 1)`, and each of its points must be
+  -- within `{(x, y, n ∸ 1) | x + y < 2 * a}`. That is, the image of `F` under `f` is within `T`.
   have F_mapsTo : Set.MapsTo f F T := by
     intro x hx
     refine ⟨h _ (F_subs hx), ?_⟩
     set c := f x with hc
-    have hc' : c ∈ C ∩ level (n - 1) := h _ (F_subs hx)
+    have hc' : c ∈ C ∩ level (n ∸ 1) := h _ (F_subs hx)
     clear_value c
     rw [coe_image, chainBetween, Ico_self, ite_eq_left (by lia), empty_union, ← Icc_map_sectL] at hx
     simp only [embed_apply, coe_map, Function.Embedding.sectL_apply, coe_Icc,
@@ -1179,12 +1181,12 @@ theorem not_S_mapsTo_previous (hC : IsChain (· ≤ ·) C)
     induction hc'.2 using induction_on_level with | h u v =>
     simp only [line_toHollom]
     by_contra!
-    have le : h(b, a, n) ≤ h(u, v, n - 1) := by
+    have le : h(b, a, n) ≤ h(u, v, n ∸ 1) := by
       match n, hn with
       | n + 1, _ =>
-          simp only [add_tsub_cancel_right]
+          simp only [Nat.add_monus_cancel_right]
           apply HollomOrder.next_add (by lia)
-    have : f h(u, v, n - 1) = f h(b, a, n) := by rw [f.eq_self_of_mem hc'.1, hc]
+    have : f h(u, v, n ∸ 1) = f h(b, a, n) := by rw [f.eq_self_of_mem hc'.1, hc]
     have := le_of_toHollom_le_toHollom (f.eq_of_le this.symm le).ge
     lia
   -- And `f` acts injectively on `F`, as it is a chain.
@@ -1195,7 +1197,7 @@ theorem not_S_mapsTo_previous (hC : IsChain (· ≤ ·) C)
     simpa using hx
   -- and it does so injectively, as `T` is a chain.
   have line_inj : Set.InjOn line T :=
-    line_injOn (n - 1)
+    line_injOn (n ∸ 1)
       (hC.mono (by simp +contextual [Set.subset_def, T]))
       (by simp +contextual [Set.subset_def, T])
   -- Therefore `line ∘ f` sends `F` to `[0, 2a)` injectively

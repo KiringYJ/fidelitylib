@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.Card
 public import Mathlib.Data.Finset.Lattice.Union
 public import Mathlib.Data.Multiset.Powerset
@@ -217,7 +218,7 @@ theorem card_powersetCard (n : ℕ) (s : Finset α) :
 subsets of `t \ s`, unioned with `s`. -/
 theorem filter_powersetCard_subset [DecidableEq α] (s t : Finset α) (n : ℕ)
     (hst : s ⊆ t) (hsn : #s ≤ n) :
-    (t.powersetCard n).filter (s ⊆ ·) = ((t \ s).powersetCard (n - #s)).image (· ∪ s) := by
+    (t.powersetCard n).filter (s ⊆ ·) = ((t \ s).powersetCard (n ∸ #s)).image (· ∪ s) := by
   ext x
   simp only [mem_filter, mem_powersetCard, mem_image]
   constructor
@@ -230,11 +231,11 @@ theorem filter_powersetCard_subset [DecidableEq α] (s t : Finset α) (n : ℕ)
     lia
 
 /-- The number of `n`-element subsets of `t` containing `s` equals
-`Nat.choose (#t - #s) (n - #s)`. -/
+`Nat.choose (#t ∸ #s) (n ∸ #s)`. -/
 lemma card_filter_powersetCard_subset [DecidableEq α] (s t : Finset α) (n : ℕ)
     (hst : s ⊆ t) (hsn : #s ≤ n) :
-    #((t.powersetCard n).filter (s ⊆ ·)) = Nat.choose (#t - #s) (n - #s) := by
-  have hinj : Set.InjOn (· ∪ s) ↑((t \ s).powersetCard (n - #s)) := fun a ha b hb hab =>
+    #((t.powersetCard n).filter (s ⊆ ·)) = Nat.choose (#t ∸ #s) (n ∸ #s) := by
+  have hinj : Set.InjOn (· ∪ s) ↑((t \ s).powersetCard (n ∸ #s)) := fun a ha b hb hab =>
     (union_sdiff_cancel_right
       (disjoint_of_subset_left (mem_powersetCard.mp ha).1 disjoint_sdiff_self_left)).symm.trans
     ((congrArg (· \ s) hab).trans
@@ -345,7 +346,7 @@ theorem powersetCard_sup [DecidableEq α] (u : Finset α) (n : ℕ) (hn : n < u.
     intro x hx
     simp only [mem_biUnion, id]
     obtain ⟨t, ht⟩ : ∃ t, t ∈ powersetCard n (u.erase x) := powersetCard_nonempty.2
-      (le_trans (Nat.le_sub_one_of_lt hn) pred_card_le_card_erase)
+      (le_trans (Nat.le_monus_one_of_lt hn) pred_card_le_card_erase)
     refine ⟨insert x t, ?_, mem_insert_self _ _⟩
     rw [← insert_erase hx, powersetCard_succ_insert (notMem_erase _ _)]
     exact mem_union_right _ (mem_image_of_mem _ ht)

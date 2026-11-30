@@ -5,6 +5,7 @@ Authors: María Inés de Frutos-Fernández
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Normed.Operator.BoundedLinearMaps
 public import Mathlib.Analysis.Normed.Unbundled.InvariantExtension
 public import Mathlib.Analysis.Normed.Unbundled.IsPowMulFaithful
@@ -100,12 +101,12 @@ variable [SeminormedRing R]
   `n < p.natDegree`, or to `0` otherwise. -/
 def spectralValueTerms (p : R[X]) : ℕ → ℝ := fun n : ℕ ↦
   if hn : n < p.natDegree then
-    ‖p.coeff n‖ ^ Checked.div 1 (p.natDegree - n : ℝ)
+    ‖p.coeff n‖ ^ Checked.div 1 ((p.natDegree : _root_.Real) - (n : _root_.Real) : ℝ)
       (sub_pos.mpr (Nat.cast_lt.mpr hn)).ne'.isUnit
   else 0
 
 theorem spectralValueTerms_of_lt_natDegree (p : R[X]) {n : ℕ} (hn : n < p.natDegree) :
-    spectralValueTerms p n = ‖p.coeff n‖ ^ Checked.div 1 (p.natDegree - n : ℝ)
+    spectralValueTerms p n = ‖p.coeff n‖ ^ Checked.div 1 ((p.natDegree : ℝ) - (n : ℝ) : ℝ)
       (sub_pos.mpr (Nat.cast_lt.mpr hn)).ne'.isUnit := by
   rw [spectralValueTerms, dite_eq_left hn]
 
@@ -165,7 +166,7 @@ theorem spectralValue_X_pow (n : ℕ) : spectralValue (X ^ n : R[X]) = 0 := by
   have hterm (m : ℕ) : spectralValueTerms (X ^ n : R[X]) m = 0 := by
     by_cases hmn : m < (X ^ n : R[X]).natDegree
     · have hmn' : m < n := by simpa only [natDegree_X_pow] using hmn
-      have hpos : 0 < ((X ^ n : R[X]).natDegree - m : ℝ) :=
+      have hpos : 0 < (((X ^ n : R[X]).natDegree : _root_.Real) - (m : _root_.Real) : ℝ) :=
         sub_pos.mpr (Nat.cast_lt.mpr hmn)
       rw [spectralValueTerms_of_lt_natDegree _ hmn, coeff_X_pow,
         ite_eq_right (_root_.ne_of_lt hmn'), norm_zero, zero_rpow (one_div_pos.mpr hpos).ne']
@@ -241,11 +242,11 @@ theorem norm_root_le_spectralValue {f : AlgebraNorm K L} (hf_pm : IsPowMul f)
   by_cases hx0 : f x = 0
   · rw [hx0]; exact spectralValue_nonneg p
   · by_contra h_ge
-    have hn_lt (n : ℕ) (hn : n < p.natDegree) : ‖p.coeff n‖ < f x ^ (p.natDegree - n) := by
-      have hpos : 0 < (p.natDegree - n : ℝ) := sub_pos.mpr (Nat.cast_lt.mpr hn)
-      have hprod : (1 / (p.natDegree - n : ℝ)) * ((p.natDegree - n : ℕ) : ℝ) = 1 := by
-        rw [Nat.cast_sub hn.le, div_mul_cancel₀]
-      have hexp : spectralValueTerms p n ^ (p.natDegree - n) = ‖p.coeff n‖ := by
+    have hn_lt (n : ℕ) (hn : n < p.natDegree) : ‖p.coeff n‖ < f x ^ (p.natDegree ∸ n) := by
+      have hpos : 0 < ((p.natDegree : ℝ) - (n : ℝ) : ℝ) := sub_pos.mpr (Nat.cast_lt.mpr hn)
+      have hprod : (1 / ((p.natDegree : ℝ) - (n : ℝ) : ℝ)) * ((p.natDegree ∸ n : ℕ) : ℝ) = 1 := by
+        rw [Nat.cast_monus hn.le, div_mul_cancel₀]
+      have hexp : spectralValueTerms p n ^ (p.natDegree ∸ n) = ‖p.coeff n‖ := by
         rw [spectralValueTerms_of_lt_natDegree _ hn, ← rpow_natCast, ← rpow_mul (norm_nonneg _),
           hprod, Real.rpow_one]
       have h_base : spectralValueTerms p n < f x := by
@@ -254,16 +255,17 @@ theorem norm_root_le_spectralValue {f : AlgebraNorm K L} (hf_pm : IsPowMul f)
         exact h_ge _ ⟨n, rfl⟩
       rw [← hexp, ← rpow_natCast, ← rpow_natCast]
       exact Real.rpow_lt_rpow (spectralValueTerms_nonneg _ _) h_base
-        (Nat.cast_pos.mpr (tsub_pos_of_lt hn))
+        (Nat.cast_pos.mpr (Nat.monus_pos_of_lt hn))
     have h_deg : 0 < p.natDegree := natDegree_pos_of_monic_of_aeval_eq_zero hp hx
     have h_lt : f ((Finset.range p.natDegree).sum fun i : ℕ ↦ p.coeff i • x ^ i) <
         f (x ^ p.natDegree) := by
       have hn' (n : ℕ) (hn : n < p.natDegree) : f (p.coeff n • x ^ n) < f (x ^ p.natDegree) := by
         by_cases hn0 : n = 0
         · rw [hn0, pow_zero, map_smul_eq_mul, hf_pm _ (succ_le_iff.mpr h_deg),
-            ← Nat.sub_zero p.natDegree, ← hn0]
+            ← Nat.monus_zero p.natDegree, ← hn0]
           exact (mul_le_of_le_one_right (norm_nonneg _) hf_pm.map_one_le_one).trans_lt (hn_lt n hn)
-        · have : p.natDegree = p.natDegree - n + n := by rw [Nat.sub_add_cancel (le_of_lt hn)]
+        · have : p.natDegree = p.natDegree ∸ n + n := by
+            rw [Nat.monus_add_cancel_of_le (le_of_lt hn)]
           rw [map_smul_eq_mul, hf_pm _ (succ_le_iff.mp (pos_iff_ne_zero.mpr hn0)),
             hf_pm _ (succ_le_iff.mpr h_deg), this, pow_add]
           gcongr
@@ -309,9 +311,9 @@ theorem max_norm_root_eq_spectralValue [DecidableEq L] {f : AlgebraNorm K L} (hf
   · apply ciSup_le (fun m ↦ ?_)
     by_cases hm : m < p.natDegree
     · rw [spectralValueTerms_of_lt_natDegree _ hm]
-      have h : 0 < (p.natDegree - m : ℝ) := by rw [sub_pos, Nat.cast_lt]; exact hm
+      have h : 0 < ((p.natDegree : ℝ) - (m : ℝ) : ℝ) := by rw [sub_pos, Nat.cast_lt]; exact hm
       rw [← rpow_le_rpow_iff (rpow_nonneg (norm_nonneg _) _) h_le h, ← rpow_mul (norm_nonneg _),
-        one_div_mul_cancel (ha := h.ne'.isUnit), rpow_one, ← Nat.cast_sub (le_of_lt hm),
+        one_div_mul_cancel (ha := h.ne'.isUnit), rpow_one, ← Nat.cast_monus (le_of_lt hm),
         rpow_natCast]
       have hps : card s = p.natDegree := by
         rw [← natDegree_map (algebraMap K L), ← mapAlg_eq_map, hp,
@@ -319,13 +321,13 @@ theorem max_norm_root_eq_spectralValue [DecidableEq L] {f : AlgebraNorm K L} (hf
       have hc : ‖p.coeff m‖ = f (((mapAlg K L) p).coeff m) := by
         rw [← AlgebraNorm.extends_norm hf1, mapAlg_eq_map, coeff_map]
       rw [hc, hp, prod_X_sub_C_coeff s (hps ▸ le_of_lt hm)]
-      have h : f ((-1) ^ (card s - m) * s.esymm (card s - m)) = f (s.esymm (card s - m)) := by
-        rcases neg_one_pow_eq_or L (card s - m) with h1 | hn1
+      have h : f ((-1) ^ (card s ∸ m) * s.esymm (card s ∸ m)) = f (s.esymm (card s ∸ m)) := by
+        rcases neg_one_pow_eq_or L (card s ∸ m) with h1 | hn1
         · rw [h1, one_mul]
         · rw [hn1, neg_mul, one_mul, map_neg_eq_map]
       rw [h, esymm]
-      obtain ⟨t, ht_card, hts, ht_ge⟩ : ∃ t : Multiset L, card t = card s - m ∧
-          (∀ x : L, x ∈ t → x ∈ s) ∧ f (map prod (powersetCard (card s - m) s)).sum ≤ f t.prod :=
+      obtain ⟨t, ht_card, hts, ht_ge⟩ : ∃ t : Multiset L, card t = card s ∸ m ∧
+          (∀ x : L, x ∈ t → x ∈ s) ∧ f (map prod (powersetCard (card s ∸ m) s)).sum ≤ f t.prod :=
         hf_na.multiset_powerset_image_add m s
       apply le_trans ht_ge
       have h_pr : f t.prod ≤ (t.map f).prod := le_prod_of_submultiplicative_of_nonneg f
@@ -339,14 +341,14 @@ theorem max_norm_root_eq_spectralValue [DecidableEq L] {f : AlgebraNorm K L} (hf
         toFinset_nonempty.mp (Finset.card_pos.mp hpos)
       obtain ⟨y, hyx, hy_max⟩ : ∃ y : L, y ∈ s ∧ ∀ z : L, z ∈ s → f z ≤ f y :=
         exists_max_image f hs_ne
-      have : (map f t).prod ≤ f y ^ (p.natDegree - m) := by
+      have : (map f t).prod ≤ f y ^ (p.natDegree ∸ m) := by
         set g : L → NNReal := fun x ↦ ⟨f x, apply_nonneg f x⟩
-        have h_card : p.natDegree - m = card (t.map g) := by rw [card_map, ht_card, ← hps]
+        have h_card : p.natDegree ∸ m = card (t.map g) := by rw [card_map, ht_card, ← hps]
         have hx_le : ∀ x : NNReal, x ∈ map g t → x ≤ g y := by
           intro r hr
           obtain ⟨_, hzt, hzr⟩ := mem_map.mp hr
           exact hzr ▸ hy_max _ (hts _ hzt)
-        have : (map g t).prod ≤ g y ^ (p.natDegree - m) := h_card ▸ prod_le_pow_card _ _ hx_le
+        have : (map g t).prod ≤ g y ^ (p.natDegree ∸ m) := h_card ▸ prod_le_pow_card _ _ hx_le
         simpa [g, ← NNReal.coe_le_coe, NNReal.coe_pow, NNReal.coe_mk, NNReal.coe_multiset_prod,
           map_map, Function.comp_apply, NNReal.coe_mk] using! this
       have h_bdd : BddAbove (Set.range fun x : L ↦ ite (x ∈ s) (f x) 0) := by

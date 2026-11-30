@@ -10,6 +10,7 @@ public import Mathlib.Algebra.Order.Group.Nat
 public import Mathlib.Algebra.Order.Module.Defs
 public import Mathlib.Algebra.Order.Sub.Basic
 public import Mathlib.Data.Finsupp.SMulWithZero
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Lean.Elab.NativeDivision
 public import Mathlib.Order.Preorder.Finsupp
 
@@ -182,15 +183,17 @@ instance instFloorDiv : FloorDiv ℕ ℕ where
       (Nat.le_euclideanDiv_iff_mul_le (a := y) (k := x) ha.ne').symm
 
 instance instCeilDiv : CeilDiv ℕ ℕ where
-  ceilDiv a b hb := Nat.euclideanDiv (a + b - 1) b hb.ne'
+  ceilDiv a b hb := Nat.euclideanDiv (a + b ∸ 1) b hb.ne'
   ceilDiv_gc a ha b c := by
-    change Nat.euclideanDiv (b + a - 1) a ha.ne' ≤ c ↔ b ≤ a * c
+    change Nat.euclideanDiv (b + a ∸ 1) a ha.ne' ≤ c ↔ b ≤ a * c
+    have h : 1 ≤ b + a := Nat.le_trans ha (Nat.le_add_left a b)
     rw [← Nat.not_lt, ← Nat.succ_le_iff, Nat.le_euclideanDiv_iff_mul_le ha.ne', Nat.mul_add_one]
-    omega
+    rw [Nat.not_le, Nat.monus_lt_iff_lt_add h, Nat.add_right_comm (a * c) a 1,
+      Nat.add_lt_add_iff_right, Nat.lt_succ_iff]
 
 @[simp] lemma floorDiv_eq_div (a b : ℕ) (hb : 0 < b) : a ⌊/⌋ b = Nat.euclideanDiv a b hb.ne' := rfl
 lemma ceilDiv_eq_add_pred_div (a b : ℕ) (hb : 0 < b) :
-    a ⌈/⌉ b = Nat.euclideanDiv (a + b - 1) b hb.ne' := rfl
+    a ⌈/⌉ b = Nat.euclideanDiv (a + b ∸ 1) b hb.ne' := rfl
 
 end Nat
 

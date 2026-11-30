@@ -5,6 +5,7 @@ Authors: Alex Kontorovich, David Loeffler, Heather Macbeth, Sébastien Gouëzel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Calculus.FDeriv.Analytic
 public import Mathlib.Analysis.Fourier.AddCircle
 public import Mathlib.Analysis.Fourier.FourierTransform
@@ -362,7 +363,7 @@ lemma norm_iteratedFDeriv_fourierPowSMulRight
   let T : (W →L[ℝ] ℝ) [×n]→L[ℝ] (W [×n]→L[ℝ] ℝ) :=
     compContinuousLinearMapLRight (ContinuousMultilinearMap.mkPiAlgebra ℝ (Fin n) ℝ)
   have I₁ m : ‖iteratedFDeriv ℝ m T (fun _ ↦ L v)‖ ≤
-      n.descFactorial m * 1 * (‖L‖ * ‖v‖) ^ (n - m) := by
+      n.descFactorial m * 1 * (‖L‖ * ‖v‖) ^ (n ∸ m) := by
     have : ‖T‖ ≤ 1 := by
       apply (norm_compContinuousLinearMapLRight_le _ _).trans
       simp only [norm_mkPiAlgebra, le_refl]
@@ -372,7 +373,7 @@ lemma norm_iteratedFDeriv_fourierPowSMulRight
     refine (pi_norm_le_iff_of_nonneg (by positivity)).mpr (fun _ ↦ ?_)
     exact ContinuousLinearMap.le_opNorm _ _
   have I₂ m : ‖iteratedFDeriv ℝ m (T ∘ (ContinuousLinearMap.pi (fun (_ : Fin n) ↦ L))) v‖ ≤
-      (n.descFactorial m * 1 * (‖L‖ * ‖v‖) ^ (n - m)) * ‖L‖ ^ m := by
+      (n.descFactorial m * 1 * (‖L‖ * ‖v‖) ^ (n ∸ m)) * ‖L‖ ^ m := by
     rw [ContinuousLinearMap.iteratedFDeriv_comp_right _ (ContinuousMultilinearMap.contDiff _)
       _ (mod_cast le_top)]
     apply (norm_compContinuousLinearMap_le _ _).trans
@@ -381,10 +382,10 @@ lemma norm_iteratedFDeriv_fourierPowSMulRight
     · exact I₁ m
     · exact ContinuousLinearMap.norm_pi_le_of_le (fun _ ↦ le_rfl) (norm_nonneg L)
   have I₃ m : ‖iteratedFDeriv ℝ m (T ∘ (ContinuousLinearMap.pi (fun (_ : Fin n) ↦ L))) v‖ ≤
-      n.descFactorial m * ‖L‖ ^ n * ‖v‖ ^ (n - m) := by
+      n.descFactorial m * ‖L‖ ^ n * ‖v‖ ^ (n ∸ m) := by
     apply (I₂ m).trans (le_of_eq _)
     rcases le_or_gt m n with hm | hm
-    · rw [show ‖L‖ ^ n = ‖L‖ ^ (m + (n - m)) by rw [Nat.add_sub_cancel' hm], pow_add]
+    · rw [show ‖L‖ ^ n = ‖L‖ ^ (m + (n ∸ m)) by rw [Nat.add_monus_cancel_of_le hm], pow_add]
       ring
     · simp only [Nat.descFactorial_eq_zero_iff_lt.mpr hm, CharP.cast_eq_zero, mul_one, zero_mul]
   -- second step: factor out the `(2 * π) ^ n` factor, and cancel it on both sides.
@@ -404,14 +405,14 @@ lemma norm_iteratedFDeriv_fourierPowSMulRight
   calc
   ∑ i ∈ Finset.range (k + 1),
     k.choose i * ‖iteratedFDeriv ℝ i (fun (y : V) ↦ T (fun _ ↦ L y)) v‖ *
-      ‖iteratedFDeriv ℝ (k - i) f v‖
+      ‖iteratedFDeriv ℝ (k ∸ i) f v‖
     ≤ ∑ i ∈ Finset.range (k + 1),
-      k.choose i * (n.descFactorial i * ‖L‖ ^ n * ‖v‖ ^ (n - i)) *
-        ‖iteratedFDeriv ℝ (k - i) f v‖ := by
+      k.choose i * (n.descFactorial i * ‖L‖ ^ n * ‖v‖ ^ (n ∸ i)) *
+        ‖iteratedFDeriv ℝ (k ∸ i) f v‖ := by
     gcongr with i _hi
     exact I₃ i
   _ = ∑ i ∈ Finset.range (k + 1), (k.choose i * n.descFactorial i * ‖L‖ ^ n) *
-        (‖v‖ ^ (n - i) * ‖iteratedFDeriv ℝ (k - i) f v‖) := by
+        (‖v‖ ^ (n ∸ i) * ‖iteratedFDeriv ℝ (k ∸ i) f v‖) := by
     congr with i
     ring
   _ ≤ ∑ i ∈ Finset.range (k + 1), (k.choose i * (n + 1 : ℕ) ^ k * ‖L‖ ^ n) * C := by

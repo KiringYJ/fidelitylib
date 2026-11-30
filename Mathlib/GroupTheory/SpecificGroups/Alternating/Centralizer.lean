@@ -5,6 +5,7 @@ Authors: Antoine Chambert-Loir
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.GroupTheory.Perm.Centralizer
 public import Mathlib.GroupTheory.SpecificGroups.Alternating
 
@@ -87,7 +88,7 @@ variable (α) in
 /-- The cardinality of even permutations of given `cycleType` -/
 theorem card_of_cycleType_mul_eq (m : Multiset ℕ) :
     #{g : alternatingGroup α |  g.val.cycleType = m} *
-        ((Fintype.card α - m.sum)! * m.prod * (∏ n ∈ m.toFinset, (m.count n)!)) =
+        ((Fintype.card α ∸ m.sum)! * m.prod * (∏ n ∈ m.toFinset, (m.count n)!)) =
           if ((m.sum ≤ Fintype.card α ∧ ∀ a ∈ m, 2 ≤ a) ∧ Even (m.sum + Multiset.card m))
           then (Fintype.card α)!
           else 0 := by
@@ -102,13 +103,13 @@ theorem card_of_cycleType (m : Multiset ℕ) :
     #{g : alternatingGroup α | (g : Equiv.Perm α).cycleType = m} =
       if hm : (m.sum ≤ Fintype.card α ∧ ∀ a ∈ m, 2 ≤ a) ∧ Even (m.sum + Multiset.card m) then
         Nat.euclideanDiv (Fintype.card α)!
-          ((Fintype.card α - m.sum)! * (m.prod * (∏ n ∈ m.toFinset, (m.count n)!))) (by
+          ((Fintype.card α ∸ m.sum)! * (m.prod * (∏ n ∈ m.toFinset, (m.count n)!))) (by
           have : 0 < m.prod := Multiset.prod_pos fun a ha => zero_lt_two.trans_le (hm.1.2 a ha)
           positivity)
       else 0 := by
   split_ifs with hm
   · have h := card_of_cycleType_mul_eq α m
-    rw [ite_eq_left hm, mul_assoc (Fintype.card α - m.sum)!] at h
+    rw [ite_eq_left hm, mul_assoc (Fintype.card α ∸ m.sum)!] at h
     rw [← h, Nat.euclideanDiv_mul_right_cancel]
   · rw [← Finset.card_map, map_subtype_of_cycleType, apply_ite Finset.card, Finset.card_empty]
     split_ifs with heven
@@ -119,7 +120,7 @@ open Fintype in
 /-- The number of cycles of given length -/
 lemma card_of_cycleType_singleton {n : ℕ} (hn : 2 ≤ n) (hα : n ≤ card α) :
     #{g : alternatingGroup α | g.val.cycleType = {n}} =
-      if Odd n then (n - 1)! * (choose (card α) n) else 0 := by
+      if Odd n then (n ∸ 1)! * (choose (card α) n) else 0 := by
   rw [← card_map, map_subtype_of_cycleType, apply_ite Finset.card]
   simp only [Multiset.sum_singleton, Multiset.card_singleton, Finset.card_empty]
   simp_rw [← Nat.not_odd_iff_even, Nat.odd_add_one, not_not,
@@ -140,7 +141,7 @@ theorem card_le_of_centralizer_le_alternating (h : Subgroup.centralizer {g} ≤ 
     suffices sign (kerParam g ⟨swap a b, 1⟩) ≠ 1 from
       this (h (kerParam_range_le_centralizer (Set.mem_range_self _)))
     simp [sign_kerParam_apply_apply, hab]
-  rwa [card_fixedPoints g, Nat.lt_iff_add_one_le, Nat.le_sub_iff_add_le]
+  rwa [card_fixedPoints g, Nat.lt_iff_add_one_le, Nat.le_monus_iff_add_le]
   rw [sum_cycleType]
   exact Finset.card_le_univ _
 

@@ -180,7 +180,7 @@ partial def completeBinders' (maxSteps : Nat) (gas : Nat)
           Current variable command:{indentD (← `(command| variable $binders'*))}\n\n\
           Local context for the unsatisfied dependency:{goalMsg}"
       let binders := binders.insertIdx i binder'
-      completeBinders' maxSteps (gas - 1) checkRedundant binders toOmit i
+      completeBinders' maxSteps (gas ∸ 1) checkRedundant binders toOmit i
     else
       let lctx ← getLCtx
       let linst ← getLocalInstances

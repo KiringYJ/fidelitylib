@@ -5,6 +5,7 @@ Authors: Yi-Jing Tseng
 -/
 import Mathlib.Data.EReal.Operations
 import Mathlib.Basic.ENNReal.Inv
+import Mathlib.Data.Nat.Monus
 
 open scoped ENNReal NNReal
 
@@ -99,7 +100,7 @@ example (a b : ℝ) (h : a < b) : (a : EReal) - (b : EReal) < 0 :=
   (EReal.sub_neg (by simp [EReal.SubDomain])).2 (by exact_mod_cast h)
 
 example (u v : ℝ≥0∞) (hv : v ≠ ⊤) (huv : v ≤ u) :
-    (ENNReal.monus u v : EReal) = (u : EReal) - (v : EReal) :=
+    ((u ∸ v : ℝ≥0∞) : EReal) = (u : EReal) - (v : EReal) :=
   ENNReal.toEReal_sub hv huv
 
 example (u v : ℝ≥0∞) : EReal.SubDomain u.toEReal v.toEReal ↔ u ≠ ⊤ ∨ v ≠ ⊤ :=
@@ -108,10 +109,14 @@ example (u v : ℝ≥0∞) : EReal.SubDomain u.toEReal v.toEReal ↔ u ≠ ⊤ �
 example (a b q : ℝ≥0∞) : ENNReal.monus a b ≤ q ↔ a ≤ q + b :=
   ENNReal.monus_le_iff
 
-example (a b : ℝ≥0∞) : ENNReal.monus a b = sInf {q | a ≤ q + b} :=
-  ENNReal.monus_eq_sInf
+example (a b q : ℝ≥0∞) : a ∸ b ≤ q ↔ a ≤ b + q := Monus.monus_le_iff a b q
 
-example : ENNReal.monus ∞ ∞ = 0 := ENNReal.monus_top
+example (a b : ℝ≥0∞) : a ∸ b = sInf {q | a ≤ q + b} := ENNReal.monus_eq_sInf
+
+example : (∞ : ℝ≥0∞) ∸ ∞ = 0 := by simp
+
+example (a b : ℕ) : ((a ∸ b : ℕ) : ℝ≥0∞) = (a : ℝ≥0∞) ∸ (b : ℝ≥0∞) :=
+  ENNReal.natCast_monus a b
 
 example (a b : WithTop ℝ≥0) : a - b = WithTop.sub a b := rfl
 

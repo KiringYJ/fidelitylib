@@ -5,6 +5,7 @@ Authors: Aaron Anderson
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
 public import Mathlib.Algebra.Squarefree.Basic
 public import Mathlib.Data.Nat.Factorization.Basic
@@ -111,7 +112,7 @@ def minSqFacAux : ℕ → ℕ → Option ℕ
   | n, k =>
     if h : n < k * k then none
     else
-      have : Nat.sqrt n - k < Nat.sqrt n + 2 - k := by
+      have : Nat.sqrt n ∸ k < Nat.sqrt n + 2 ∸ k := by
         exact Nat.minFac_lemma n k h
       if hk : k ∣ n then
         if hkk : k * k ∣ n then some k
@@ -123,10 +124,11 @@ def minSqFacAux : ℕ → ℕ → Option ℕ
               n' = 1 * n' := (Nat.one_mul _).symm
               _ ≤ k * n' := Nat.mul_le_mul_right _ (Nat.pos_of_ne_zero hk₀)
               _ = n := Nat.mul_euclideanDiv_cancel hk₀ hk
-          have : Nat.sqrt n' - k < Nat.sqrt n + 2 - k := lt_of_le_of_lt (by gcongr) this
+          have : Nat.sqrt n' ∸ k < Nat.sqrt n + 2 ∸ k :=
+            lt_of_le_of_lt (Nat.monus_le_monus_right (sqrt_le_sqrt hle) k) this
           minSqFacAux n' (k + 2)
       else minSqFacAux n (k + 2)
-termination_by n k => sqrt n + 2 - k
+termination_by n k => sqrt n + 2 ∸ k
 
 /-- Returns the smallest prime factor `p` of `n` such that `p^2 ∣ n`, or `none` if there is no
   such `p` (that is, `n` is squarefree). See also `Nat.squarefree_iff_minSqFac`. -/
@@ -174,8 +176,8 @@ theorem minSqFacAux_has_prop {n : ℕ} (k) (n0 : 0 < n) (i) (e : k = 2 * i + 3)
     intro n' nd' nk
     have hn' := le_of_dvd n0 nd'
     refine
-      have : Nat.sqrt n' - k < Nat.sqrt n + 2 - k :=
-        lt_of_le_of_lt (by gcongr) (Nat.minFac_lemma n k h)
+      have : Nat.sqrt n' ∸ k < Nat.sqrt n + 2 ∸ k :=
+        lt_of_le_of_lt (Nat.monus_le_monus_right (sqrt_le_sqrt hn') k) (Nat.minFac_lemma n k h)
       @minSqFacAux_has_prop n' (k + 2) (pos_of_dvd_of_pos nd' n0) (i + 1)
         (by simp [e, left_distrib]) fun m m2 d => ?_
     rcases Nat.eq_or_lt_of_le (ih m m2 (dvd_trans d nd')) with rfl | ml
@@ -197,7 +199,7 @@ theorem minSqFacAux_has_prop {n : ℕ} (k) (n0 : 0 < n) (i) (e : k = 2 * i + 3)
     · exact ⟨k, (Nat.mul_euclideanDiv_cancel (pk dk).ne_zero dk).symm.trans (Nat.mul_comm _ _)⟩
     · exact mt (dvd_euclideanDiv_iff_mul_dvd (pk dk).ne_zero dk).1 dkk
   · exact IH n (dvd_refl _) dk
-termination_by n.sqrt + 2 - k
+termination_by n.sqrt + 2 ∸ k
 
 theorem minSqFac_has_prop (n : ℕ) : MinSqFacProp n (minSqFac n) := by
   dsimp only [minSqFac]; split_ifs with d2 d4
@@ -334,7 +336,7 @@ theorem sq_mul_squarefree_of_pos {n : ℕ} (hn : 0 < n) :
 theorem sq_mul_squarefree_of_pos' {n : ℕ} (h : 0 < n) :
     ∃ a b : ℕ, (b + 1) ^ 2 * (a + 1) = n ∧ Squarefree (a + 1) := by
   obtain ⟨a₁, b₁, ha₁, hb₁, hab₁, hab₂⟩ := sq_mul_squarefree_of_pos h
-  refine ⟨a₁.pred, b₁.pred, ?_, ?_⟩ <;> simpa only [add_one, succ_pred_eq_of_pos, ha₁, hb₁]
+  refine ⟨a₁ ∸ 1, b₁ ∸ 1, ?_, ?_⟩ <;> simpa only [add_one, Nat.succ_monus_one_of_pos, ha₁, hb₁]
 
 /-- `Squarefree` is multiplicative. Note that the → direction does not require `hmn`
 and generalizes to arbitrary commutative monoids. See `Squarefree.of_mul_left` and

@@ -85,9 +85,9 @@ partial def collect (c : Name) : StateT State MetaM Unit := do
       Meta.forEachExpr' e fun e => do
         if e.isSorry then
           if let some _ := isLabeledSorry? e then
-            visitSorry <| e.getBoundedAppFn (e.getAppNumArgs - 3)
+            visitSorry <| e.getBoundedAppFn (e.getAppNumArgs ∸ 3)
           else
-            visitSorry <| e.getBoundedAppFn (e.getAppNumArgs - 2)
+            visitSorry <| e.getBoundedAppFn (e.getAppNumArgs ∸ 2)
           return false
         else
           -- Otherwise continue visiting subexpressions

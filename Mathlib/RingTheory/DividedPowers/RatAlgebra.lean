@@ -5,6 +5,7 @@ Authors: Antoine Chambert-Loir, María Inés de Frutos-Fernández
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Factorial.NatCast
 public import Mathlib.RingTheory.DividedPowers.Basic
 
@@ -65,38 +66,38 @@ variable {A : Type*} [CommSemiring A] (I : Ideal A) [DecidablePred (fun x ↦ x 
 `ℕ → A → A` given by `x^m/m!` for `x ∈ I` and `m < n` (so that `m!` is invertible), and by `0`
 otherwise. When `I^n = 0`, it is the divided power structure of Proposition 1.2.7 of [B74],
 part (ii). -/
-noncomputable def dpow {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) : ℕ → A → A := fun m x =>
+noncomputable def dpow {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) : ℕ → A → A := fun m x =>
   if h : x ∈ I ∧ m < n then Checked.inv (m ! : A) (hn_fac.natCast_factorial_of_lt h.2) * x ^ m
   else 0
 
 variable {I}
 
-theorem dpow_eq_of_mem {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m : ℕ} (hmn : m < n) {x : A}
+theorem dpow_eq_of_mem {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) {m : ℕ} (hmn : m < n) {x : A}
     (hx : x ∈ I) :
     dpow I hn_fac m x = Checked.inv (m ! : A) (hn_fac.natCast_factorial_of_lt hmn) * x ^ m :=
   dite_eq_left ⟨hx, hmn⟩
 
-theorem dpow_eq_zero_of_le {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m : ℕ} (hnm : n ≤ m)
+theorem dpow_eq_zero_of_le {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) {m : ℕ} (hnm : n ≤ m)
     (x : A) : dpow I hn_fac m x = 0 :=
   dite_eq_right fun h ↦ (h.2.trans_le hnm).false
 
-theorem dpow_eq_of_not_mem {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m : ℕ} {x : A}
+theorem dpow_eq_of_not_mem {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) {m : ℕ} {x : A}
     (hx : x ∉ I) : dpow I hn_fac m x = 0 :=
   dite_eq_right fun h ↦ hx h.1
 
-theorem dpow_null {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m : ℕ} {x : A} (hx : x ∉ I) :
+theorem dpow_null {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) {m : ℕ} {x : A} (hx : x ∉ I) :
     dpow I hn_fac m x = 0 :=
   dpow_eq_of_not_mem hn_fac hx
 
-theorem dpow_zero {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) (hn : 0 < n) {x : A} (hx : x ∈ I) :
+theorem dpow_zero {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) (hn : 0 < n) {x : A} (hx : x ∈ I) :
     dpow I hn_fac 0 x = 1 := by
   simp [dpow_eq_of_mem hn_fac hn hx]
 
-theorem dpow_one {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) (hn : 1 < n) {x : A} (hx : x ∈ I) :
+theorem dpow_one {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) (hn : 1 < n) {x : A} (hx : x ∈ I) :
     dpow I hn_fac 1 x = x := by
   simp [dpow_eq_of_mem hn_fac hn hx]
 
-theorem dpow_mem {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m : ℕ} (hm : m ≠ 0) {x : A}
+theorem dpow_mem {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) {m : ℕ} (hm : m ≠ 0) {x : A}
     (hx : x ∈ I) : dpow I hn_fac m x ∈ I := by
   by_cases! hmn : m < n
   · rw [dpow_eq_of_mem hn_fac hmn hx]
@@ -104,7 +105,7 @@ theorem dpow_mem {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m : ℕ} (hm : m �
   · rw [dpow_eq_zero_of_le hn_fac hmn]
     exact I.zero_mem
 
-theorem dpow_add_of_lt {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m : ℕ} (hmn : m < n)
+theorem dpow_add_of_lt {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) {m : ℕ} (hmn : m < n)
     {x y : A} (hx : x ∈ I) (hy : y ∈ I) :
     dpow I hn_fac m (x + y) =
       (Finset.antidiagonal m).sum (fun k ↦ dpow I hn_fac k.1 x * dpow I hn_fac k.2 y) := by
@@ -118,7 +119,7 @@ theorem dpow_add_of_lt {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m : ℕ} (hmn
     castChoose_eq (hn_fac.natCast_factorial_of_lt hmn) hk]
   ring
 
-theorem dpow_add {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) (hnI : I ^ n = 0) {m : ℕ} {x : A}
+theorem dpow_add {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) (hnI : I ^ n = 0) {m : ℕ} {x : A}
     (hx : x ∈ I) {y : A} (hy : y ∈ I) :
     dpow I hn_fac m (x + y) =
       (Finset.antidiagonal m).sum fun k ↦ dpow I hn_fac k.1 x * dpow I hn_fac k.2 y := by
@@ -137,14 +138,14 @@ theorem dpow_add {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) (hnI : I ^ n = 0) {m
     rw [← Finset.mem_antidiagonal.mp hk, pow_add]
     exact Ideal.mul_mem_mul (Ideal.pow_mem_pow hx _) (Ideal.pow_mem_pow hy _)
 
-theorem dpow_mul {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m : ℕ} {a x : A} (hx : x ∈ I) :
+theorem dpow_mul {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) {m : ℕ} {a x : A} (hx : x ∈ I) :
     dpow I hn_fac m (a * x) = a ^ m * dpow I hn_fac m x := by
   by_cases! hmn : m < n
   · rw [dpow_eq_of_mem hn_fac hmn (Ideal.mul_mem_left I _ hx), dpow_eq_of_mem hn_fac hmn hx,
       mul_pow, ← mul_assoc, mul_comm _ (a ^ m), mul_assoc]
   · rw [dpow_eq_zero_of_le hn_fac hmn, dpow_eq_zero_of_le hn_fac hmn, mul_zero]
 
-theorem dpow_mul_of_add_lt {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m k : ℕ}
+theorem dpow_mul_of_add_lt {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) {m k : ℕ}
     (hkm : m + k < n) {x : A} (hx : x ∈ I) :
     dpow I hn_fac m x * dpow I hn_fac k x = ↑((m + k).choose m) * dpow I hn_fac (m + k) x := by
   have hm : m < n := lt_of_le_of_lt le_self_add hkm
@@ -157,7 +158,7 @@ theorem dpow_mul_of_add_lt {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m k : ℕ
   norm_cast; apply congr_arg
   rw [← Nat.add_choose_mul_factorial_mul_factorial, mul_comm, mul_comm _ (m !), Nat.choose_symm_add]
 
-theorem mul_dpow {n : ℕ} (hn_fac : IsUnit ((n - 1).factorial : A)) (hnI : I ^ n = 0)
+theorem mul_dpow {n : ℕ} (hn_fac : IsUnit ((n ∸ 1).factorial : A)) (hnI : I ^ n = 0)
     {m k : ℕ} {x : A} (hx : x ∈ I) :
     dpow I hn_fac m x * dpow I hn_fac k x = ↑((m + k).choose m) * dpow I hn_fac (m + k) x := by
   by_cases! hkm : m + k < n
@@ -170,7 +171,7 @@ theorem mul_dpow {n : ℕ} (hn_fac : IsUnit ((n - 1).factorial : A)) (hnI : I ^ 
     rw [dpow_eq_of_mem hn_fac hm hx, dpow_eq_of_mem hn_fac hk hx, mul_mul_mul_comm, ← pow_add,
       Ideal.pow_eq_zero_of_mem hnI hkm hx, mul_zero]
 
-theorem dpow_comp_of_mul_lt {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m k : ℕ} (hk : k ≠ 0)
+theorem dpow_comp_of_mul_lt {n : ℕ} (hn_fac : IsUnit ((n ∸ 1)! : A)) {m k : ℕ} (hk : k ≠ 0)
     (hkm : m * k < n) {x : A} (hx : x ∈ I) :
     dpow I hn_fac m (dpow I hn_fac k x) = ↑(uniformBell m k) * dpow I hn_fac (m * k) x := by
   have hmn : m < n := lt_of_le_of_lt (Nat.le_mul_of_pos_right _ (Nat.pos_of_ne_zero hk)) hkm
@@ -185,7 +186,7 @@ theorem dpow_comp_of_mul_lt {n : ℕ} (hn_fac : IsUnit ((n - 1)! : A)) {m k : �
     push_cast
     ring_nf
 
-theorem dpow_comp {n : ℕ} (hn_fac : IsUnit ((n - 1).factorial : A)) (hnI : I ^ n = 0)
+theorem dpow_comp {n : ℕ} (hn_fac : IsUnit ((n ∸ 1).factorial : A)) (hnI : I ^ n = 0)
     {m k : ℕ} (hk : k ≠ 0) {x : A} (hx : x ∈ I) :
     dpow I hn_fac m (dpow I hn_fac k x) = ↑(uniformBell m k) * dpow I hn_fac (m * k) x := by
   by_cases! hmk : m * k < n
@@ -205,7 +206,7 @@ theorem dpow_comp {n : ℕ} (hn_fac : IsUnit ((n - 1).factorial : A)) (hnI : I ^
 set_option linter.style.whitespace false in -- manual alignment is not recognised
 /-- If `(n-1)!` is invertible in `A` and `I^n = 0`, then `I` admits a divided power structure.
   Proposition 1.2.7 of [B74], part (ii). -/
-noncomputable def dividedPowers {n : ℕ} (hn_fac : IsUnit ((n - 1).factorial : A))
+noncomputable def dividedPowers {n : ℕ} (hn_fac : IsUnit ((n ∸ 1).factorial : A))
     (hnI : I ^ n = 0) : DividedPowers I where
   dpow            := dpow I hn_fac
   dpow_null hx    := dpow_null hn_fac hx
@@ -224,7 +225,7 @@ noncomputable def dividedPowers {n : ℕ} (hn_fac : IsUnit ((n - 1).factorial : 
   mul_dpow hx     := mul_dpow hn_fac hnI hx
   dpow_comp hk hx := dpow_comp hn_fac hnI hk hx
 
-lemma dpow_apply {n : ℕ} (hn_fac : IsUnit ((n - 1).factorial : A)) (hnI : I ^ n = 0)
+lemma dpow_apply {n : ℕ} (hn_fac : IsUnit ((n ∸ 1).factorial : A)) (hnI : I ^ n = 0)
     {m : ℕ} {x : A} :
   (dividedPowers hn_fac hnI).dpow m x =
     if h : x ∈ I ∧ m < n then
@@ -257,11 +258,11 @@ variable {A : Type*} [CommRing A] {p : ℕ} [Fact (Nat.Prime p)] (hp : IsNilpote
   `I^p = 0`, then `I` admits a divided power structure. -/
 noncomputable def dividedPowers : DividedPowers I :=
   OfInvertibleFactorial.dividedPowers (n := p)
-    (IsUnit.natCast_factorial_of_isNilpotent hp (Nat.sub_one_lt (NeZero.ne' p).symm)) hIp
+    (IsUnit.natCast_factorial_of_isNilpotent hp (Nat.monus_one_lt (NeZero.ne' p).symm)) hIp
 
 theorem dpow_of_prime_le {n : ℕ} (hn : p ≤ n) (a : A) : (dividedPowers hp hIp) n a = 0 :=
   OfInvertibleFactorial.dpow_eq_zero_of_le
-    (IsUnit.natCast_factorial_of_isNilpotent hp (Nat.sub_one_lt (NeZero.ne' p).symm)) hn a
+    (IsUnit.natCast_factorial_of_isNilpotent hp (Nat.monus_one_lt (NeZero.ne' p).symm)) hn a
 
 end IsNilpotent
 
@@ -301,7 +302,7 @@ theorem dpow_eq_of_mem (n : ℕ) {x : R} (hx : x ∈ I) :
 `OfInvertibleFactorial.dpow`. -/
 private theorem dpow_eq_ofInvertibleFactorial_dpow {n m : ℕ} (hmn : m < n) (x : R) :
     dpow I m x =
-      OfInvertibleFactorial.dpow I (IsUnit.natCast_factorial_of_algebra ℚ (n - 1)) m x := by
+      OfInvertibleFactorial.dpow I (IsUnit.natCast_factorial_of_algebra ℚ (n ∸ 1)) m x := by
   by_cases hx : x ∈ I
   · rw [dpow_eq_of_mem m hx, OfInvertibleFactorial.dpow_eq_of_mem _ hmn hx]
   · rw [dpow, ite_eq_right hx, OfInvertibleFactorial.dpow_null _ hx]

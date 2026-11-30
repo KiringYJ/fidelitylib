@@ -500,7 +500,7 @@ def findProjectionIndices (strName projName : Name) : MetaM (List Nat) := do
   let some pathToField := getPathToBaseStructure? env baseStr strName |
     throwError "no such field {projName}"
   let allProjs := pathToField ++ [fullProjName]
-  return allProjs.map (env.getProjectionFnInfo? · |>.get!.i)
+  return allProjs.map fun name => ((env.getProjectionFnInfo? name).map (·.i)).get!
 
 /--
 A variant of `Substring.dropPrefix?` that does not consider `toFoo` to be a prefix to `toFoo_1`.
@@ -703,6 +703,10 @@ Implementation note: getting rid of TermElabM is tricky, since `Expr.mkAppOptM` 
 keep metavariables around, which are necessary for `OutParam`. -/
 def findAutomaticProjectionsAux (str : Name) (proj : ParsedProjectionData) (args : Array Expr) :
     TermElabM <| Option (Expr × Name) := do
+  let freshConst (name : Name) : TermElabM Expr := do
+    Term.checkDeprecatedCore name
+    let info ← getConstVal name
+    return Lean.mkConst name (← mkFreshLevelMVars info.levelParams.length)
   if let some ⟨className, isNotation, findArgs⟩ :=
     notationClassAttr.find? (← getEnv) proj.strName then
     let findArgs ← unsafe evalConst findArgType findArgs
@@ -719,7 +723,7 @@ def findAutomaticProjectionsAux (str : Name) (proj : ParsedProjectionData) (args
     let projName := className ++ projName
     let eStr := mkAppN (← mkConstWithLevelParams str) args
     let eInstType ←
-      try withoutErrToSorry (elabAppArgs (← Term.mkConst className) #[] classArgs none true false)
+      try withoutErrToSorry (elabAppArgs (← freshConst className) #[] classArgs none true false)
       catch ex =>
         trace[simps.debug] "Projection doesn't have the right type for the automatic projection:\n\
           {ex.toMessageData}"
@@ -730,7 +734,7 @@ def findAutomaticProjectionsAux (str : Name) (proj : ParsedProjectionData) (args
       catch ex =>
         trace[simps.debug] "Didn't find instance:\n{ex.toMessageData}"
         return none
-      let projExpr ← elabAppArgs (← Term.mkConst projName) #[] (classArgs.push <| .expr eInst)
+      let projExpr ← elabAppArgs (← freshConst projName) #[] (classArgs.push <| .expr eInst)
         none true false
       let projExpr ← mkLambdaFVars (if isNotation then args.push instStr else args) projExpr
       let projExpr ← instantiateMVars projExpr

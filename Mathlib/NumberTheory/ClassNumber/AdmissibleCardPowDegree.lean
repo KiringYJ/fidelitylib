@@ -5,6 +5,7 @@ Authors: Anne Baanen
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Degree.CardPowDegree
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 public import Mathlib.NumberTheory.ClassNumber.AdmissibleAbsoluteValue
@@ -60,7 +61,7 @@ there is a pair of elements in `A` (with different indices but not necessarily
 distinct), such that their difference has small degree. -/
 theorem exists_approx_polynomial_aux [Ring Fq] {d : ℕ} {m : ℕ} (hm : Fintype.card Fq ^ d ≤ m)
     (b : Fq[X]) (A : Fin m.succ → Fq[X]) (hA : ∀ i, degree (A i) < degree b) :
-    ∃ i₀ i₁, i₀ ≠ i₁ ∧ degree (A i₁ - A i₀) < ↑(natDegree b - d) := by
+    ∃ i₀ i₁, i₀ ≠ i₁ ∧ degree (A i₁ - A i₀) < ↑(natDegree b ∸ d) := by
   have hb : b ≠ 0 := by
     rintro rfl
     specialize hA 0
@@ -70,7 +71,7 @@ theorem exists_approx_polynomial_aux [Ring Fq] {d : ℕ} {m : ℕ} (hm : Fintype
   -- there must be two elements of A with the same coefficients at
   -- `degree b - 1`, ... `degree b - d`.
   -- In other words, the following map is not injective:
-  set f : Fin m.succ → Fin d → Fq := fun i j => (A i).coeff (natDegree b - j.succ)
+  set f : Fin m.succ → Fin d → Fq := fun i j => (A i).coeff (natDegree b ∸ (j.succ : _root_.Nat))
   have : Fintype.card (Fin d → Fq) < Fintype.card (Fin m.succ) := by
     simpa using lt_of_le_of_lt hm (Nat.lt_succ_self m)
   -- Therefore, the differences have all coefficients higher than `deg b - d` equal.
@@ -85,14 +86,14 @@ theorem exists_approx_polynomial_aux [Ring Fq] {d : ℕ} {m : ℕ} (hm : Fintype
   rw [coeff_sub, sub_eq_zero]
   rw [degree_eq_natDegree hb] at hbj
   have hbj : j < natDegree b := (@WithBot.coe_lt_coe _ _ _).mp hbj
-  have hj : natDegree b - j.succ < d := by
+  have hj : natDegree b ∸ j.succ < d := by
     by_cases! hd : natDegree b < d
-    · exact lt_of_le_of_lt tsub_le_self hd
+    · exact lt_of_le_of_lt Nat.monus_le_self hd
     · have := lt_of_le_of_lt hj (Nat.lt_succ_self j)
       rwa [tsub_lt_iff_tsub_lt hd hbj] at this
-  have : j = b.natDegree - (natDegree b - j.succ).succ := by
-    rw [← Nat.succ_sub hbj, Nat.succ_sub_succ, tsub_tsub_cancel_of_le hbj.le]
-  convert! congr_fun i_eq.symm ⟨natDegree b - j.succ, hj⟩
+  have : j = b.natDegree ∸ (natDegree b ∸ j.succ).succ := by
+    rw [← Nat.succ_monus hbj, Nat.succ_monus_succ, Nat.monus_monus_cancel_of_le hbj.le]
+  convert! congr_fun i_eq.symm ⟨natDegree b ∸ j.succ, hj⟩
 
 variable [Field Fq]
 
@@ -141,7 +142,7 @@ theorem exists_approx_polynomial {b : Fq[X]} (hb : b ≠ 0) {ε : ℝ} (hε : 0 
   swap
   · convert deg_lt
     rw [degree_eq_natDegree h']; rfl
-  rw [← sub_neg_eq_add, neg_div₀', Nat.cast_id, Nat.cast_sub le_b.le]
+  rw [← sub_neg_eq_add, neg_div₀', Nat.cast_id, Nat.cast_monus le_b.le]
   grw [← Nat.le_ceil]
 
 /-- If `x` is close to `y` and `y` is close to `z`, then `x` and `z` are at least as close. -/

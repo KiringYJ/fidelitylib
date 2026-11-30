@@ -337,7 +337,7 @@ theorem sub_conj (z : K) : z - conj z = 2 * im z * I :=
 @[rclike_simps]
 theorem conj_smul (r : ℝ) (z : K) : conj (r • z) = r • conj z := by
   rw [conj_eq_re_sub_im, conj_eq_re_sub_im, smul_re, smul_im, ofReal_mul, ofReal_mul,
-    real_smul_eq_coe_mul r (_ - _), mul_sub, mul_assoc]
+    real_smul_eq_coe_mul, mul_sub, mul_assoc]
 
 theorem add_conj (z : K) : z + conj z = 2 * re z :=
   calc

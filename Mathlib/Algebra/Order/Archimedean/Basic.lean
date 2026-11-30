@@ -8,6 +8,7 @@ module
 public import Mathlib.Algebra.Field.Defs
 public import Mathlib.Algebra.Order.Archimedean.Defs
 public import Mathlib.Algebra.Order.Floor.Semiring
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Order.Directed
 public import Mathlib.Data.Rat.Floor
 
@@ -202,9 +203,9 @@ theorem exists_nat_pow_near (hx : 1 ≤ x) (hy : 1 < y) : ∃ n : ℕ, y ^ n ≤
       have hn : x < y ^ n := Nat.find_spec h
       have hnp : 0 < n :=
         pos_iff_ne_zero.2 fun hn0 => by rw [hn0, pow_zero] at hn; exact not_le_of_gt hn hx
-      have hnsp : Nat.pred n + 1 = n := Nat.succ_pred_eq_of_pos hnp
-      have hltn : Nat.pred n < n := Nat.pred_lt (ne_of_gt hnp)
-      ⟨Nat.pred n, le_of_not_gt (Nat.find_min h hltn), by rwa [hnsp]⟩
+      have hnsp : (n ∸ 1) + 1 = n := Nat.monus_add_cancel_of_le hnp
+      have hltn : n ∸ 1 < n := (Nat.lt_succ_self (n ∸ 1)).trans_eq hnsp
+      ⟨n ∸ 1, le_of_not_gt (Nat.find_min h hltn), by rwa [hnsp]⟩
 
 end LinearOrderedSemiring
 
@@ -281,8 +282,10 @@ lemma exists_pow_btwn_of_lt_mul {a b c : K} (h : a < b * c) (hb₀ : 0 < b) (hb�
     intro hf
     simp only [hf, pow_zero] at H
     exact (H.trans <| (mul_lt_of_lt_one_right hb₀ hc₁).trans_le hb₁).false
-  rw [(Nat.succ_pred_eq_of_ne_zero hn).symm, pow_succ, mul_lt_mul_iff_left₀ hc₀] at H
-  exact Nat.find_min this (Nat.sub_one_lt hn) H
+  have hnsp : (Nat.find this ∸ 1) + 1 = Nat.find this :=
+    Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero hn)
+  rw [← hnsp, pow_succ, mul_lt_mul_iff_left₀ hc₀] at H
+  exact Nat.find_min this ((Nat.lt_succ_self (Nat.find this ∸ 1)).trans_eq hnsp) H
 
 /-- If `a < b * c`, `b` is positive and `0 < c < 1`, then there is a power `c ^ n` with `n : ℤ`
 strictly between `a` and `b`. -/
@@ -393,8 +396,10 @@ theorem exists_pow_btwn {n : ℕ} (hn : n ≠ 0) {x y : K} (h : x < y) (hy : 0 <
     · exact (le_add_of_nonneg_left <| by positivity).trans hm
   let m := Nat.find ex
   have m_pos : 0 < m := (Nat.find_pos _).mpr <| by simpa [zero_pow hn] using hy
-  let q := m.pred * δ
-  have qny : q ^ n < y := lt_of_not_ge (Nat.find_min ex <| Nat.pred_lt m_pos.ne')
+  let q := (↑(m ∸ 1) : K) * δ
+  have hmsp : (m ∸ 1) + 1 = m := Nat.monus_add_cancel_of_le m_pos
+  have qny : q ^ n < y :=
+    lt_of_not_ge (Nat.find_min ex ((Nat.lt_succ_self (m ∸ 1)).trans_eq hmsp))
   have q1y : |q| < max 1 y := (abs_eq_self.mpr <| by positivity).trans_lt <| lt_max_iff.mpr
     (or_iff_not_imp_left.mpr fun q1 ↦ (le_self_pow₀ (le_of_not_gt q1) hn).trans_lt qny)
   have xqn : max x 0 < q ^ n :=
@@ -402,7 +407,7 @@ theorem exists_pow_btwn {n : ℕ} (hn : n ≠ 0) {x y : K} (h : x < y) (hy : 0 <
       _ ≤ (m * δ) ^ n - (y - max x 0) := sub_le_sub_right (Nat.find_spec ex) _
       _ < (m * δ) ^ n - ((m * δ) ^ n - q ^ n) := by
         refine sub_lt_sub_left ((le_abs_self _).trans_lt <| cont _ _ q1y.le ?_) _
-        rw [← Nat.succ_pred_eq_of_pos m_pos, Nat.cast_succ, ← sub_mul,
+        rw [← hmsp, Nat.cast_add, Nat.cast_one, ← sub_mul,
           add_sub_cancel_left, one_mul, abs_eq_self.mpr (by positivity)]
       _ = q ^ n := sub_sub_cancel ..
   exact ⟨q, lt_of_le_of_ne (by positivity) fun q0 ↦

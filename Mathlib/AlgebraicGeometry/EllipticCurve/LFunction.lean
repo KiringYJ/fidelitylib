@@ -149,7 +149,7 @@ equation, is `1 - a T + q T ^ 2`, where `q` is the size of the residue field and
 for the number `N` of points of the reduction. -/
 theorem localPolynomial_of_hasGoodReduction [h : W.HasGoodReduction R] :
     W.localPolynomial R = 1 - C ((Nat.card (IsLocalRing.ResidueField R) : ℤ) + 1 -
-      Nat.card (W.reduction R).toAffine.Point) * X +
+      (Nat.card (W.reduction R).toAffine.Point : _root_.Int)) * X +
         C (Nat.card (IsLocalRing.ResidueField R) : ℤ) * X ^ 2 := by
   rw [localPolynomial_eq_of_isMinimal, ite_eq_left h]
 

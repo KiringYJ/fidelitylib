@@ -205,7 +205,7 @@ def FunctionData.peeloffArgDecomposition (fData : FunctionData) : MetaM Decompos
   withLCtx fData.lctx fData.insts do
     let n := fData.args.size
     let x := fData.mainVar
-    let yₙ := fData.args[n-1]!
+    let yₙ := fData.args[n∸1]!
 
     if yₙ.expr.containsFVar x.fvarId! then
       return .failed
@@ -214,7 +214,7 @@ def FunctionData.peeloffArgDecomposition (fData : FunctionData) : MetaM Decompos
        fData.mainVar == fData.fn then
       return .failed
 
-    let gBody' := Mor.mkAppN fData.fn fData.args[:n-1]
+    let gBody' := Mor.mkAppN fData.fn fData.args[:n∸1]
     let gBody' := if let some coe := yₙ.coe then coe.app gBody' else gBody'
     let g' ← mkLambdaFVars #[x] gBody'
     let f' := Expr.lam `f (← inferType gBody') (.app (.bvar 0) (yₙ.expr)) default

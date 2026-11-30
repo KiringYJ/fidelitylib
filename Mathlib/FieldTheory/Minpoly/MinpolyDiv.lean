@@ -5,6 +5,7 @@ Authors: Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.FieldTheory.Minpoly.Finite
 public import Mathlib.FieldTheory.Minpoly.IsIntegrallyClosed
 public import Mathlib.FieldTheory.PrimitiveElement
@@ -133,7 +134,7 @@ lemma minpolyDiv_eq_of_isIntegrallyClosed [IsDomain R] [IsIntegrallyClosed R] [I
     ← minpoly.isIntegrallyClosed_eq_field_fractions' _ hx]
 
 lemma coeff_minpolyDiv_sub_pow_mem_span {i} (hi : i ≤ natDegree (minpolyDiv R x)) :
-    coeff (minpolyDiv R x) (natDegree (minpolyDiv R x) - i) - x ^ i ∈
+    coeff (minpolyDiv R x) (natDegree (minpolyDiv R x) ∸ i) - x ^ i ∈
       Submodule.span R ((x ^ ·) '' Set.Iio i) := by
   induction i with
   | zero => simp [(minpolyDiv_monic hx).leadingCoeff]
@@ -143,7 +144,7 @@ lemma coeff_minpolyDiv_sub_pow_mem_span {i} (hi : i ≤ natDegree (minpolyDiv R 
     · apply Submodule.smul_mem
       apply Submodule.subset_span
       exact ⟨0, Nat.zero_lt_succ _, pow_zero _⟩
-    · rw [← tsub_tsub, tsub_add_cancel_of_le (le_tsub_of_add_le_left (b := 1) hi)]
+    · rw [← Nat.monus_monus, Nat.monus_add_cancel_of_le (Nat.le_monus_of_add_le' (b := 1) hi)]
       apply SetLike.le_def.mp ?_
         (Submodule.mul_mem_mul (IH ((Nat.le_succ _).trans hi))
           (Submodule.mem_span_singleton_self x))
@@ -151,7 +152,7 @@ lemma coeff_minpolyDiv_sub_pow_mem_span {i} (hi : i ≤ natDegree (minpolyDiv R 
       apply Submodule.span_mono
       rintro _ ⟨j, hj, rfl⟩
       rw [Set.mem_Iio] at hj
-      exact ⟨j + 1, Nat.add_lt_of_lt_sub hj, pow_succ x j⟩
+      exact ⟨j + 1, Nat.add_lt_of_lt_monus hj, pow_succ x j⟩
 
 lemma span_coeff_minpolyDiv :
     Submodule.span R (Set.range (coeff (minpolyDiv R x))) =
@@ -167,7 +168,7 @@ lemma span_coeff_minpolyDiv :
     intro i
     induction i using Nat.strongRecOn with | ind i hi => ?_
     intro hi'
-    have : coeff (minpolyDiv R x) (natDegree (minpolyDiv R x) - i) ∈
+    have : coeff (minpolyDiv R x) (natDegree (minpolyDiv R x) ∸ i) ∈
         Submodule.span R (Set.range (coeff (minpolyDiv R x))) :=
       Submodule.subset_span (Set.mem_range_self _)
     rw [Set.mem_preimage, SetLike.mem_coe, ← Submodule.sub_mem_iff_right _ this]
@@ -180,7 +181,7 @@ lemma span_coeff_minpolyDiv :
 end IsIntegral
 
 lemma natDegree_minpolyDiv :
-    natDegree (minpolyDiv R x) = natDegree (minpoly R x) - 1 := by
+    natDegree (minpolyDiv R x) = natDegree (minpoly R x) ∸ 1 := by
   nontriviality S
   by_cases hx : IsIntegral R x
   · rw [← natDegree_minpolyDiv_succ hx]; rfl

@@ -67,7 +67,7 @@ theorem constant_descent_vieta_jumping (x y : ℕ) {claim : Prop} {H : ℕ → �
     (H_quad : ∀ {x y}, H x y ↔ (y : ℤ) * y - B x * y + C x = 0) (H_symm : ∀ {x y}, H x y ↔ H y x)
     (H_zero : ∀ {x}, H x 0 → claim) (H_diag : ∀ {x}, H x x → claim)
     (H_desc : ∀ {x y}, 0 < x → x < y → ¬base x y → H x y →
-      ∀ y', y' * y' - B x * y' + C x = 0 → y' = B x - y → y' * y = C x → 0 ≤ y' ∧ y' ≤ x)
+      ∀ y', y' * y' - B x * y' + C x = 0 → y' = B x - (y : ℤ) → y' * y = C x → 0 ≤ y' ∧ y' ≤ x)
     (H_base : ∀ {x y}, H x y → base x y → claim) : claim := by
   -- First of all, we may assume that x ≤ y.
   -- We justify this using H_symm.
@@ -152,7 +152,7 @@ theorem constant_descent_vieta_jumping (x y : ℕ) {claim : Prop} {H : ℕ → �
   -- We find the other root of the equation, and Vieta's formulas.
   rcases vieta_formula_quadratic h_quad with ⟨c, h_root, hV₁, hV₂⟩
   -- Now we rewrite Vieta's formulas a bit, and apply the descent step.
-  replace hV₁ : c = B mx - my := eq_sub_of_add_eq' hV₁
+  replace hV₁ : c = B mx - (my : _root_.Int) := eq_sub_of_add_eq' hV₁
   rw [mul_comm] at hV₂
   have Hc := H_desc hmx mx_lt_my h_base hHm c h_root hV₁ hV₂
   -- This means that we may assume that c ≥ 0 and c ≤ m_x.
@@ -198,7 +198,7 @@ theorem imo1988_q6 {a b : ℕ} (h : a * b + 1 ∣ a ^ 2 + b ^ 2) :
   rw [hk, Nat.euclideanDiv_mul_left_cancel]
   simp only [sq] at hk
   apply constant_descent_vieta_jumping a b (H := fun a b => a * a + b * b = (a * b + 1) * k)
-      hk (fun x => k * x) (fun x => x * x - k) fun _ _ => False <;>
+      hk (fun x => k * x) (fun x => (x : ℤ) * (x : ℤ) - (k : ℤ)) fun _ _ => False <;>
     clear hk a b
   · -- We will now show that the fibers of the solution set are described by a quadratic equation.
     intro x y
@@ -242,7 +242,7 @@ theorem imo1988_q6 {a b : ℕ} (h : a * b + 1 ∣ a ^ 2 + b ^ 2) :
       apply ne_of_gt
       calc
         z * y > x * x := by apply mul_lt_mul' <;> lia
-        _ ≥ x * x - k := sub_le_self _ (Int.natCast_nonneg k)
+        _ ≥ (x : ℤ) * (x : ℤ) - (k : ℤ) := sub_le_self _ (Int.natCast_nonneg k)
   · -- There is no base case in this application of Vieta jumping.
     simp
 

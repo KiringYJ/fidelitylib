@@ -5,6 +5,7 @@ Authors: Neil Strickland
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Ring.Opposite
@@ -62,49 +63,49 @@ lemma op_geom_sum (x : R) (n : ℕ) : op (∑ i ∈ range n, x ^ i) = ∑ i ∈ 
   simp
 
 @[simp]
-lemma op_geom_sum₂ (x y : R) (n : ℕ) : ∑ i ∈ range n, op y ^ (n - 1 - i) * op x ^ i =
-    ∑ i ∈ range n, op y ^ i * op x ^ (n - 1 - i) := by
+lemma op_geom_sum₂ (x y : R) (n : ℕ) : ∑ i ∈ range n, op y ^ (n ∸ 1 ∸ i) * op x ^ i =
+    ∑ i ∈ range n, op y ^ i * op x ^ (n ∸ 1 ∸ i) := by
   rw [← sum_range_reflect]
   refine sum_congr rfl fun j j_in => ?_
-  grind
+  rw [Nat.monus_monus_cancel_of_le (Nat.le_monus_one_of_lt (mem_range.mp j_in))]
 
 lemma geom_sum₂_with_one (x : R) (n : ℕ) :
-    ∑ i ∈ range n, x ^ i * 1 ^ (n - 1 - i) = ∑ i ∈ range n, x ^ i :=
+    ∑ i ∈ range n, x ^ i * 1 ^ (n ∸ 1 ∸ i) = ∑ i ∈ range n, x ^ i :=
   sum_congr rfl fun i _ => by rw [one_pow, mul_one]
 
 /-- $x^n-y^n = (x-y) \sum x^ky^{n-1-k}$ reformulated without `-` signs. -/
 protected lemma Commute.geom_sum₂_mul_add {x y : R} (h : Commute x y) (n : ℕ) :
-    (∑ i ∈ range n, (x + y) ^ i * y ^ (n - 1 - i)) * x + y ^ n = (x + y) ^ n := by
-  let f : ℕ → ℕ → R := fun m i : ℕ => (x + y) ^ i * y ^ (m - 1 - i)
+    (∑ i ∈ range n, (x + y) ^ i * y ^ (n ∸ 1 ∸ i)) * x + y ^ n = (x + y) ^ n := by
+  let f : ℕ → ℕ → R := fun m i : ℕ => (x + y) ^ i * y ^ (m ∸ 1 ∸ i)
   change (∑ i ∈ range n, (f n) i) * x + y ^ n = (x + y) ^ n
   induction n with
   | zero => rw [range_zero, sum_empty, zero_mul, zero_add, pow_zero, pow_zero]
   | succ n ih =>
     have f_last : f (n + 1) n = (x + y) ^ n := by
       dsimp only [f]
-      rw [← tsub_add_eq_tsub_tsub, Nat.add_comm, tsub_self, pow_zero, mul_one]
+      rw [← Nat.monus_add_eq, Nat.add_comm, Nat.monus_self, pow_zero, mul_one]
     have f_succ : ∀ i, i ∈ range n → f (n + 1) i = y * f n i := fun i hi => by
       dsimp only [f]
       have : Commute y ((x + y) ^ i) := (h.symm.add_right (Commute.refl y)).pow_right i
-      rw [← mul_assoc, this.eq, mul_assoc, ← pow_succ' y (n - 1 - i), add_tsub_cancel_right,
-        ← tsub_add_eq_tsub_tsub, add_comm 1 i]
-      have : i + 1 + (n - (i + 1)) = n := add_tsub_cancel_of_le (mem_range.mp hi)
+      rw [← mul_assoc, this.eq, mul_assoc, ← pow_succ' y (n ∸ 1 ∸ i), Nat.add_monus_cancel_right,
+        ← Nat.monus_add_eq, add_comm 1 i]
+      have : i + 1 + (n ∸ (i + 1)) = n := Nat.add_monus_cancel_of_le (mem_range.mp hi)
       rw [add_comm (i + 1)] at this
-      rw [← this, add_tsub_cancel_right, add_comm i 1, ← add_assoc, add_tsub_cancel_right]
+      rw [← this, Nat.add_monus_cancel_right, add_comm i 1, ← add_assoc, Nat.add_monus_cancel_right]
     rw [pow_succ' (x + y), add_mul, sum_range_succ_comm, add_mul, f_last, add_assoc,
       (((Commute.refl x).add_right h).pow_right n).eq, sum_congr rfl f_succ, ← mul_sum,
       pow_succ' y, mul_assoc, ← mul_add y, ih]
 
-lemma geom_sum₂_self (x : R) (n : ℕ) : ∑ i ∈ range n, x ^ i * x ^ (n - 1 - i) = n * x ^ (n - 1) :=
+lemma geom_sum₂_self (x : R) (n : ℕ) : ∑ i ∈ range n, x ^ i * x ^ (n ∸ 1 ∸ i) = n * x ^ (n ∸ 1) :=
   calc
-    ∑ i ∈ Finset.range n, x ^ i * x ^ (n - 1 - i) =
-        ∑ i ∈ Finset.range n, x ^ (i + (n - 1 - i)) := by
+    ∑ i ∈ Finset.range n, x ^ i * x ^ (n ∸ 1 ∸ i) =
+        ∑ i ∈ Finset.range n, x ^ (i + (n ∸ 1 ∸ i)) := by
       simp_rw [← pow_add]
-    _ = ∑ _i ∈ Finset.range n, x ^ (n - 1) :=
+    _ = ∑ _i ∈ Finset.range n, x ^ (n ∸ 1) :=
       Finset.sum_congr rfl fun _ hi =>
-        congr_arg _ <| add_tsub_cancel_of_le <| Nat.le_sub_one_of_lt <| Finset.mem_range.1 hi
-    _ = #(range n) • x ^ (n - 1) := sum_const _
-    _ = n * x ^ (n - 1) := by rw [Finset.card_range, nsmul_eq_mul]
+        congr_arg _ <| Nat.add_monus_cancel_of_le <| Nat.le_monus_one_of_lt <| Finset.mem_range.1 hi
+    _ = #(range n) • x ^ (n ∸ 1) := sum_const _
+    _ = n * x ^ (n ∸ 1) := by rw [Finset.card_range, nsmul_eq_mul]
 
 lemma geom_sum_mul_add (x : R) (n : ℕ) : (∑ i ∈ range n, (x + 1) ^ i) * x + 1 = (x + 1) ^ n := by
   have := (Commute.one_right x).geom_sum₂_mul_add n
@@ -112,19 +113,20 @@ lemma geom_sum_mul_add (x : R) (n : ℕ) : (∑ i ∈ range n, (x + 1) ^ i) * x 
   exact this
 
 protected lemma Commute.geom_sum₂_comm (n : ℕ) (h : Commute x y) :
-    ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i) = ∑ i ∈ range n, y ^ i * x ^ (n - 1 - i) := by
+    ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i) = ∑ i ∈ range n, y ^ i * x ^ (n ∸ 1 ∸ i) := by
   cases n; · simp
-  simp only [Nat.add_sub_cancel]
+  simp only [Nat.add_monus_cancel_right]
   rw [← Finset.sum_flip]
   refine Finset.sum_congr rfl fun i hi => ?_
-  simpa [Nat.sub_sub_self (Nat.succ_le_succ_iff.mp (Finset.mem_range.mp hi))] using! h.pow_pow _ _
+  simpa [Nat.monus_monus_cancel_of_le (Nat.succ_le_succ_iff.mp (Finset.mem_range.mp hi))] using!
+    h.pow_pow _ _
 
 -- TODO: for consistency, the next two lemmas should be moved to the root namespace
 lemma RingHom.map_geom_sum (x : R) (n : ℕ) (f : R →+* S) :
     f (∑ i ∈ range n, x ^ i) = ∑ i ∈ range n, f x ^ i := by simp [map_sum f]
 
 lemma RingHom.map_geom_sum₂ (x y : R) (n : ℕ) (f : R →+* S) :
-    f (∑ i ∈ range n, x ^ i * y ^ (n - 1 - i)) = ∑ i ∈ range n, f x ^ i * f y ^ (n - 1 - i) := by
+    f (∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i)) = ∑ i ∈ range n, f x ^ i * f y ^ (n ∸ 1 ∸ i) := by
   simp [map_sum f]
 
 end Semiring
@@ -134,23 +136,23 @@ variable [CommSemiring R]
 
 /-- $x^n-y^n = (x-y) \sum x^ky^{n-1-k}$ reformulated without `-` signs. -/
 lemma geom_sum₂_mul_add (x y : R) (n : ℕ) :
-    (∑ i ∈ range n, (x + y) ^ i * y ^ (n - 1 - i)) * x + y ^ n = (x + y) ^ n :=
+    (∑ i ∈ range n, (x + y) ^ i * y ^ (n ∸ 1 ∸ i)) * x + y ^ n = (x + y) ^ n :=
   (Commute.all x y).geom_sum₂_mul_add n
 
 lemma geom_sum₂_comm (x y : R) (n : ℕ) :
-    ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i) = ∑ i ∈ range n, y ^ i * x ^ (n - 1 - i) :=
+    ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i) = ∑ i ∈ range n, y ^ i * x ^ (n ∸ 1 ∸ i) :=
   (Commute.all x y).geom_sum₂_comm n
 
 variable [PartialOrder R] [AddLeftReflectLE R] [AddLeftMono R] [ExistsAddOfLE R] [Sub R]
   [OrderedSub R] {x y : R}
 
 lemma geom_sum₂_mul_of_ge (hxy : y ≤ x) (n : ℕ) :
-    (∑ i ∈ range n, x ^ i * y ^ (n - 1 - i)) * (x - y) = x ^ n - y ^ n := by
+    (∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i)) * (x - y) = x ^ n - y ^ n := by
   apply eq_tsub_of_add_eq
   simpa only [tsub_add_cancel_of_le hxy] using geom_sum₂_mul_add (x - y) y n
 
 lemma geom_sum₂_mul_of_le (hxy : x ≤ y) (n : ℕ) :
-    (∑ i ∈ range n, x ^ i * y ^ (n - 1 - i)) * (y - x) = y ^ n - x ^ n := by
+    (∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i)) * (y - x) = y ^ n - x ^ n := by
   rw [← Finset.sum_range_reflect]
   convert! geom_sum₂_mul_of_ge hxy n using 3
   simp_all only [Finset.mem_range]
@@ -180,19 +182,19 @@ lemma neg_one_geom_sum {n : ℕ} : ∑ i ∈ range n, (-1 : R) ^ i = if Even n t
     · rw [(Nat.not_even_iff_odd.1 h).neg_one_pow, neg_add_cancel]
 
 protected lemma Commute.geom_sum₂_mul (h : Commute x y) (n : ℕ) :
-    (∑ i ∈ range n, x ^ i * y ^ (n - 1 - i)) * (x - y) = x ^ n - y ^ n := by
+    (∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i)) * (x - y) = x ^ n - y ^ n := by
   have := (h.sub_left (Commute.refl y)).geom_sum₂_mul_add n
   rw [sub_add_cancel] at this
   rw [← this, add_sub_cancel_right]
 
 lemma Commute.mul_neg_geom_sum₂ (h : Commute x y) (n : ℕ) :
-    ((y - x) * ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i)) = y ^ n - x ^ n := by
+    ((y - x) * ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i)) = y ^ n - x ^ n := by
   apply op_injective
   simp only [op_mul, op_sub, op_pow]
   simp [(Commute.op h.symm).geom_sum₂_mul n]
 
 lemma Commute.mul_geom_sum₂ (h : Commute x y) (n : ℕ) :
-    ((x - y) * ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i)) = x ^ n - y ^ n := by
+    ((x - y) * ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i)) = x ^ n - y ^ n := by
   rw [← neg_sub (y ^ n), ← h.mul_neg_geom_sum₂, ← neg_mul, neg_sub]
 
 lemma Commute.sub_dvd_pow_sub_pow (h : Commute x y) (n : ℕ) : x - y ∣ x ^ n - y ^ n :=
@@ -223,11 +225,12 @@ theorem dvd_pow_pow_sub_self_of_dvd {r : R} {p a b : ℕ} (h : a ∣ b) :
     have ha₀ : a ≠ 0 := by rintro rfl; rw [zero_dvd_iff] at h; tauto
     rw [hp₀, zero_pow ha₀, zero_pow hb₀]
   have hp (c) : 1 ≤ p ^ c := Nat.pow_pos <| pos_of_ne_zero hp₀
-  rw [← Nat.sub_add_cancel (hp a), ← Nat.sub_add_cancel (hp b), pow_succ', pow_succ',
-    ← mul_sub_one, ← mul_sub_one]
+  rw [← Nat.monus_add_cancel_of_le (hp a), ← Nat.monus_add_cancel_of_le (hp b),
+    pow_succ', pow_succ', ← mul_sub_one, ← mul_sub_one]
   refine mul_dvd_mul_left _ <| dvd_pow_sub_one_of_dvd <| Int.natCast_dvd_natCast.mp ?_
-  push_cast [hp a, hp b]
-  exact dvd_pow_sub_one_of_dvd h
+  rw [Nat.intCast_monus_of_le (hp a), Nat.intCast_monus_of_le (hp b)]
+  push_cast
+  exact dvd_pow_sub_one_of_dvd (r := (p : ℤ)) h
 
 lemma geom_sum_mul (x : R) (n : ℕ) : (∑ i ∈ range n, x ^ i) * (x - 1) = x ^ n - 1 := by
   have := (Commute.one_right x).geom_sum₂_mul n
@@ -247,41 +250,41 @@ lemma mul_neg_geom_sum (x : R) (n : ℕ) : ((1 - x) * ∑ i ∈ range n, x ^ i) 
 
 protected lemma Commute.mul_geom_sum₂_Ico (h : Commute x y) {m n : ℕ}
     (hmn : m ≤ n) :
-    ((x - y) * ∑ i ∈ Finset.Ico m n, x ^ i * y ^ (n - 1 - i)) = x ^ n - x ^ m * y ^ (n - m) := by
+    ((x - y) * ∑ i ∈ Finset.Ico m n, x ^ i * y ^ (n ∸ 1 ∸ i)) = x ^ n - x ^ m * y ^ (n ∸ m) := by
   rw [sum_Ico_eq_sub _ hmn]
   have :
-    ∑ k ∈ range m, x ^ k * y ^ (n - 1 - k) =
-      ∑ k ∈ range m, x ^ k * (y ^ (n - m) * y ^ (m - 1 - k)) := by
+    ∑ k ∈ range m, x ^ k * y ^ (n ∸ 1 ∸ k) =
+      ∑ k ∈ range m, x ^ k * (y ^ (n ∸ m) * y ^ (m ∸ 1 ∸ k)) := by
     refine sum_congr rfl fun j j_in => ?_
     rw [← pow_add]
     congr
     rw [mem_range] at j_in
     lia
   rw [this]
-  simp_rw [pow_mul_comm y (n - m) _]
+  simp_rw [pow_mul_comm y (n ∸ m) _]
   simp_rw [← mul_assoc]
   rw [← sum_mul, mul_sub, h.mul_geom_sum₂, ← mul_assoc, h.mul_geom_sum₂, sub_mul, ← pow_add,
-    add_tsub_cancel_of_le hmn, sub_sub_sub_cancel_right (x ^ n) (x ^ m * y ^ (n - m)) (y ^ n)]
+    Nat.add_monus_cancel_of_le hmn, sub_sub_sub_cancel_right (x ^ n) (x ^ m * y ^ (n ∸ m)) (y ^ n)]
 
 protected lemma Commute.geom_sum₂_succ_eq (h : Commute x y) {n : ℕ} :
-    ∑ i ∈ range (n + 1), x ^ i * y ^ (n - i) =
-      x ^ n + y * ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i) := by
-  simp_rw [mul_sum, sum_range_succ_comm, tsub_self, pow_zero, mul_one, add_right_inj, ← mul_assoc,
-    (h.symm.pow_right _).eq, mul_assoc, ← pow_succ']
+    ∑ i ∈ range (n + 1), x ^ i * y ^ (n ∸ i) =
+      x ^ n + y * ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i) := by
+  simp_rw [mul_sum, sum_range_succ_comm, Nat.monus_self, pow_zero, mul_one, add_right_inj,
+    ← mul_assoc, (h.symm.pow_right _).eq, mul_assoc, ← pow_succ']
   refine sum_congr rfl fun i hi => ?_
-  suffices n - 1 - i + 1 = n - i by rw [this]
+  suffices n ∸ 1 ∸ i + 1 = n ∸ i by rw [this]
   rw [Finset.mem_range] at hi
   lia
 
 protected lemma Commute.geom_sum₂_Ico_mul (h : Commute x y) {m n : ℕ}
     (hmn : m ≤ n) :
-    (∑ i ∈ Finset.Ico m n, x ^ i * y ^ (n - 1 - i)) * (x - y) = x ^ n - y ^ (n - m) * x ^ m := by
+    (∑ i ∈ Finset.Ico m n, x ^ i * y ^ (n ∸ 1 ∸ i)) * (x - y) = x ^ n - y ^ (n ∸ m) * x ^ m := by
   apply op_injective
   simp only [op_sub, op_mul, op_pow, op_sum]
-  have : (∑ k ∈ Ico m n, MulOpposite.op y ^ (n - 1 - k) * MulOpposite.op x ^ k) =
-      ∑ k ∈ Ico m n, MulOpposite.op x ^ k * MulOpposite.op y ^ (n - 1 - k) := by
+  have : (∑ k ∈ Ico m n, MulOpposite.op y ^ (n ∸ 1 ∸ k) * MulOpposite.op x ^ k) =
+      ∑ k ∈ Ico m n, MulOpposite.op x ^ k * MulOpposite.op y ^ (n ∸ 1 ∸ k) := by
     refine sum_congr rfl fun k _ => ?_
-    have hp := Commute.pow_pow (Commute.op h.symm) (n - 1 - k) k
+    have hp := Commute.pow_pow (Commute.op h.symm) (n ∸ 1 ∸ k) k
     simpa [Commute, SemiconjBy] using hp
   simp only [this]
   convert! (Commute.op h).mul_geom_sum₂_Ico hmn
@@ -304,7 +307,7 @@ theorem pow_sub_one_mul_geom_sum_eq_pow_sub_one_mul_geom_sum {x : R} {m n : ℕ}
   grind [geom_sum_mul]
 
 lemma geom_sum₂_mul (x y : R) (n : ℕ) :
-    (∑ i ∈ range n, x ^ i * y ^ (n - 1 - i)) * (x - y) = x ^ n - y ^ n :=
+    (∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i)) * (x - y) = x ^ n - y ^ n :=
   (Commute.all x y).geom_sum₂_mul n
 
 lemma sub_dvd_pow_sub_pow (x y : R) (n : ℕ) : x - y ∣ x ^ n - y ^ n :=
@@ -316,11 +319,11 @@ lemma Odd.add_dvd_pow_add_pow (x y : R) {n : ℕ} (h : Odd n) : x + y ∣ x ^ n 
   exact Dvd.intro_left _ h₁
 
 lemma geom_sum₂_succ_eq (x y : R) {n : ℕ} :
-    ∑ i ∈ range (n + 1), x ^ i * y ^ (n - i) = x ^ n + y * ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i) :=
+    ∑ i ∈ range (n + 1), x ^ i * y ^ (n ∸ i) = x ^ n + y * ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i) :=
   (Commute.all x y).geom_sum₂_succ_eq
 
 lemma mul_geom_sum₂_Ico (x y : R) {m n : ℕ} (hmn : m ≤ n) :
-    ((x - y) * ∑ i ∈ Finset.Ico m n, x ^ i * y ^ (n - 1 - i)) = x ^ n - x ^ m * y ^ (n - m) :=
+    ((x - y) * ∑ i ∈ Finset.Ico m n, x ^ i * y ^ (n ∸ 1 ∸ i)) = x ^ n - x ^ m * y ^ (n ∸ m) :=
   (Commute.all x y).mul_geom_sum₂_Ico hmn
 
 end CommRing
@@ -328,21 +331,23 @@ end CommRing
 namespace Nat
 variable {m k : ℕ} (x y n : ℕ)
 
-protected lemma sub_dvd_pow_sub_pow : x - y ∣ x ^ n - y ^ n := by
+protected lemma monus_dvd_pow_monus_pow : x ∸ y ∣ x ^ n ∸ y ^ n := by
   rcases le_or_gt y x with h | h
-  · have : y ^ n ≤ x ^ n := Nat.pow_le_pow_left h _
-    exact mod_cast sub_dvd_pow_sub_pow (x : ℤ) (↑y) n
+  · apply Int.natCast_dvd_natCast.mp
+    rw [Nat.intCast_monus_of_le h, Nat.intCast_monus_of_le (Nat.pow_le_pow_left h n),
+      Nat.cast_pow, Nat.cast_pow]
+    exact _root_.sub_dvd_pow_sub_pow (x : ℤ) (↑y) n
   · have : x ^ n ≤ y ^ n := Nat.pow_le_pow_left h.le _
-    exact (Nat.sub_eq_zero_of_le this).symm ▸ dvd_zero (x - y)
+    exact (Nat.monus_eq_zero_of_le this).symm ▸ dvd_zero (x ∸ y)
 
-lemma sub_one_dvd_pow_sub_one : x - 1 ∣ x ^ n - 1 := by
-  simpa using x.sub_dvd_pow_sub_pow 1 n
+lemma monus_one_dvd_pow_monus_one : x ∸ 1 ∣ x ^ n ∸ 1 := by
+  simpa using x.monus_dvd_pow_monus_pow 1 n
 
-lemma pow_sub_pow_dvd_pow_sub_pow (hmk : m ∣ k) : x ^ m - y ^ m ∣ x ^ k - y ^ k := by
-  obtain ⟨n, rfl⟩ := hmk; simpa [pow_mul] using (x ^ m).sub_dvd_pow_sub_pow (y ^ m) n
+lemma pow_monus_pow_dvd_pow_monus_pow (hmk : m ∣ k) : x ^ m ∸ y ^ m ∣ x ^ k ∸ y ^ k := by
+  obtain ⟨n, rfl⟩ := hmk; simpa [pow_mul] using (x ^ m).monus_dvd_pow_monus_pow (y ^ m) n
 
-lemma pow_sub_one_dvd_pow_sub_one (hmk : m ∣ k) : x ^ m - 1 ∣ x ^ k - 1 := by
-  simpa using pow_sub_pow_dvd_pow_sub_pow x 1 hmk
+lemma pow_monus_one_dvd_pow_monus_one (hmk : m ∣ k) : x ^ m ∸ 1 ∣ x ^ k ∸ 1 := by
+  simpa using pow_monus_pow_dvd_pow_monus_pow x 1 hmk
 
 lemma _root_.Odd.nat_add_dvd_pow_add_pow {n : ℕ} (h : Odd n) : x + y ∣ x ^ n + y ^ n :=
   mod_cast Odd.add_dvd_pow_add_pow (x : ℤ) (↑y) h
@@ -350,11 +355,11 @@ lemma _root_.Odd.nat_add_dvd_pow_add_pow {n : ℕ} (h : Odd n) : x + y ∣ x ^ n
 /-- Value of a geometric sum over the naturals. Note: see `geom_sum_mul_add` for a formulation
 that avoids division and subtraction. -/
 lemma geomSum_eq (hm : 2 ≤ m) (n : ℕ) :
-    ∑ k ∈ range n, m ^ k = Nat.euclideanDiv (m ^ n - 1) (m - 1) (by omega) := by
+    ∑ k ∈ range n, m ^ k = Nat.euclideanDiv (m ^ n ∸ 1) (m ∸ 1) (by lia) := by
   symm
-  refine Nat.euclideanDiv_eq_of_remainder (r := 0) (by omega) ?_ (by omega)
+  refine Nat.euclideanDiv_eq_of_remainder (r := 0) (by lia) ?_ (by lia)
   rw [Nat.add_zero, Nat.mul_comm]
-  refine tsub_eq_of_eq_add ?_
-  simpa only [tsub_add_cancel_of_le (by lia : 1 ≤ m), eq_comm] using geom_sum_mul_add (m - 1) n
+  refine Nat.monus_eq_of_eq_add ?_
+  simpa only [Nat.monus_add_cancel_of_le (by lia : 1 ≤ m), eq_comm] using geom_sum_mul_add (m ∸ 1) n
 
 end Nat

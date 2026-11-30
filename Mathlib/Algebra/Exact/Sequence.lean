@@ -82,8 +82,8 @@ private lemma sum_neg_one_pow_finrank_eq_zero_of_exact_six_aux {V₀ V₁ V₂ V
     (exact₃ : Exact f₂ f₃)
     (exact₄ : Exact f₃ f₄)
     (surj : Surjective f₄) :
-    (finrank k V₀ : ℤ) - finrank k V₁ + finrank k V₂ -
-      finrank k V₃ + finrank k V₄ - finrank k V₅ = 0 := by
+    (finrank k V₀ : ℤ) - (finrank k V₁ : _root_.Int) + finrank k V₂ -
+      (finrank k V₃ : _root_.Int) + finrank k V₄ - (finrank k V₅ : _root_.Int) = 0 := by
   let Vs := ![V₀, V₁, V₂, V₃, V₄, V₅]
   let (i : Fin 6) : AddCommGroup (Vs i) := match i with
   | 0 => ‹_› | 1 => ‹_› | 2 => ‹_› | 3 => ‹_› | 4 => ‹_› | 5 => ‹_›
@@ -116,8 +116,8 @@ public lemma sum_neg_one_pow_finrank_eq_zero_of_exact_six
     (exact₃ : Exact f₂ f₃)
     (exact₄ : Exact f₃ f₄)
     (surj : Surjective f₄) :
-    (finrank k V₀ : ℤ) - finrank k V₁ + finrank k V₂ -
-      finrank k V₃ + finrank k V₄ - finrank k V₅ = 0 := by
+    (finrank k V₀ : ℤ) - (finrank k V₁ : _root_.Int) + finrank k V₂ -
+      (finrank k V₃ : _root_.Int) + finrank k V₄ - (finrank k V₅ : _root_.Int) = 0 := by
   let W₀ := ULift.{max u₀ u₁ u₂ u₃ u₄ u₅} V₀
   let W₁ := ULift.{max u₀ u₁ u₂ u₃ u₄ u₅} V₁
   let W₂ := ULift.{max u₀ u₁ u₂ u₃ u₄ u₅} V₂

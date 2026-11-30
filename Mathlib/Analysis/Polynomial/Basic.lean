@@ -148,12 +148,12 @@ omit [OrderTopology 𝕜] in
 private theorem isEquivalent_div_lead {ι : Type*} {l : Filter ι} {u : ι → 𝕜}
     {hQ : IsUnit Q.leadingCoeff} (hu : ∀ᶠ x in l, IsUnit (u x))
     (hq : ∀ x, Q.eval (u x) ≠ 0)
-    (hz : ∀ x, (P.natDegree : ℤ) - Q.natDegree < 0 → IsUnit (u x))
+    (hz : ∀ x, (P.natDegree : ℤ) - (Q.natDegree : _root_.Int) < 0 → IsUnit (u x))
     (hp' : (fun x ↦ P.eval (u x)) ~[l] fun x ↦ P.leadingCoeff * u x ^ P.natDegree)
     (hq' : (fun x ↦ Q.eval (u x)) ~[l] fun x ↦ Q.leadingCoeff * u x ^ Q.natDegree) :
     (fun x ↦ Checked.div (P.eval (u x)) (Q.eval (u x)) (hq x).isUnit) ~[l]
       fun x ↦ P.leadingCoeff / Q.leadingCoeff *
-        Checked.zpow (u x) ((P.natDegree : ℤ) - Q.natDegree) (hz x) := by
+        Checked.zpow (u x) ((P.natDegree : ℤ) - (Q.natDegree : _root_.Int)) (hz x) := by
   let v := (Subtype.val : {x // IsUnit (u x)} → ι)
   have hr : Set.range v ∈ l := hu.mono fun x hx ↦ ⟨⟨x, hx⟩, rfl⟩
   rw [← map_comap_of_mem hr, isEquivalent_map]
@@ -167,20 +167,20 @@ private theorem isEquivalent_div_lead {ι : Type*} {l : Filter ι} {u : ι → �
 /-- At infinity the quotient is equivalent to the ratio of the leading monomials,
 on the common domain of the quotient and the integer power. -/
 theorem isEquivalent_atTop_div {hQ : IsUnit Q.leadingCoeff} :
-    (fun x : {x : 𝕜 // Q.eval x ≠ 0 ∧ ((P.natDegree : ℤ) - Q.natDegree < 0 → IsUnit x)} ↦
+    (fun x : {x : 𝕜 // Q.eval x ≠ 0 ∧ ((P.natDegree : ℤ) - (Q.natDegree : ℤ) < 0 → IsUnit x)} ↦
       Checked.div (P.eval x.val) (Q.eval x.val) x.2.1.isUnit) ~[comap Subtype.val atTop]
       fun x ↦ P.leadingCoeff / Q.leadingCoeff *
-        Checked.zpow (x : 𝕜) ((P.natDegree : ℤ) - Q.natDegree) x.2.2 :=
+        Checked.zpow (x : 𝕜) ((P.natDegree : ℤ) - (Q.natDegree : _root_.Int)) x.2.2 :=
   isEquivalent_div_lead P Q (tendsto_comap.eventually ((eventually_gt_atTop 0).mono
     fun _ hx ↦ hx.ne'.isUnit)) (fun x ↦ x.2.1) (fun x ↦ x.2.2)
     (P.isEquivalent_atTop_lead.comp_tendsto tendsto_comap)
     (Q.isEquivalent_atTop_lead.comp_tendsto tendsto_comap)
 
 theorem isEquivalent_atBot_div {hQ : IsUnit Q.leadingCoeff} :
-    (fun x : {x : 𝕜 // Q.eval x ≠ 0 ∧ ((P.natDegree : ℤ) - Q.natDegree < 0 → IsUnit x)} ↦
+    (fun x : {x : 𝕜 // Q.eval x ≠ 0 ∧ ((P.natDegree : ℤ) - (Q.natDegree : ℤ) < 0 → IsUnit x)} ↦
       Checked.div (P.eval x.val) (Q.eval x.val) x.2.1.isUnit) ~[comap Subtype.val atBot]
       fun x ↦ P.leadingCoeff / Q.leadingCoeff *
-        Checked.zpow (x : 𝕜) ((P.natDegree : ℤ) - Q.natDegree) x.2.2 :=
+        Checked.zpow (x : 𝕜) ((P.natDegree : ℤ) - (Q.natDegree : _root_.Int)) x.2.2 :=
   isEquivalent_div_lead P Q (tendsto_comap.eventually ((eventually_lt_atBot 0).mono
     fun _ hx ↦ hx.ne.isUnit)) (fun x ↦ x.2.1) (fun x ↦ x.2.2)
     (P.isEquivalent_atBot_lead.comp_tendsto tendsto_comap)
@@ -206,7 +206,7 @@ private theorem div_tendsto_atTop_iff_lead {hQ : IsUnit Q.leadingCoeff} {L : Fil
     Tendsto (fun x : {x // Q.eval x ≠ 0} ↦ Checked.div (P.eval x.val) (Q.eval x.val) x.2.isUnit)
       (comap Subtype.val atTop) L ↔
     Tendsto (fun x : {x : 𝕜 // IsUnit x} ↦ P.leadingCoeff / Q.leadingCoeff *
-      Checked.zpow (x : 𝕜) ((P.natDegree : ℤ) - Q.natDegree) fun _ ↦ x.2)
+      Checked.zpow (x : 𝕜) ((P.natDegree : ℤ) - (Q.natDegree : _root_.Int)) fun _ ↦ x.2)
       (comap Subtype.val atTop) L := by
   have hr : ∀ᶠ x in atTop, Q.eval x ≠ 0 ∧ IsUnit x :=
     (Q.eventually_atTop_not_isRoot (leadingCoeff_ne_zero.mp hQ.ne_zero)).and

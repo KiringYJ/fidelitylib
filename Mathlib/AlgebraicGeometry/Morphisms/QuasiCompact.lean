@@ -5,6 +5,7 @@ Authors: Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.AlgebraicGeometry.Morphisms.UnderlyingMap
 public import Mathlib.Topology.Spectral.Hom
 public import Mathlib.AlgebraicGeometry.Limits
@@ -291,11 +292,11 @@ theorem exists_pow_mul_eq_zero_of_res_basicOpen_eq_zero_of_isCompact (X : Scheme
     apply this
   intro i
   replace hn :=
-    congr_arg (fun x => X.presheaf.map (homOfLE (h₁ i)).op (f ^ (Finset.univ.sup n - n i)) * x)
+    congr_arg (fun x => X.presheaf.map (homOfLE (h₁ i)).op (f ^ (Finset.univ.sup n ∸ n i)) * x)
       (hn i)
   dsimp at hn
   simp only [← map_mul, ← map_pow] at hn
-  rwa [mul_zero, ← mul_assoc, ← pow_add, tsub_add_cancel_of_le] at hn
+  rwa [mul_zero, ← mul_assoc, ← pow_add, Nat.monus_add_cancel_of_le] at hn
   apply Finset.le_sup (Finset.mem_univ i)
 
 /-- A section over a compact open of a scheme is nilpotent if and only if its associated

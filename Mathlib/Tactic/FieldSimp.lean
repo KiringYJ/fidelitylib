@@ -226,8 +226,8 @@ private partial def splitFactors : Factors M → Factors M → Factors M × Fact
     else
       let (a, b, c) := splitFactors xt yt
       let k := min x.degree y.degree
-      (if k < x.degree then {x with degree := x.degree - k} :: a else a,
-       if k < y.degree then {y with degree := y.degree - k} :: b else b,
+      (if k < x.degree then {x with degree := x.degree ∸ k} :: a else a,
+       if k < y.degree then {y with degree := y.degree ∸ k} :: b else b,
        {x with degree := k} :: c)
 
 private def collectAtom (iM : Q(CommGroupWithZero $M)) (e : Q($M)) (visit := true) :
@@ -363,7 +363,7 @@ private def denominatorUnits (iM : Q(CommGroupWithZero $M)) (u : Q($Mˣ)) :
   for tail in xs.tails do
     if let x :: rest := tail then
       let hx ← mkAppM ``unit_of_power_factor
-        #[x.base, product iM rest, mkRawNatLit (x.degree - 1), unitProof]
+        #[x.base, product iM rest, mkRawNatLit (x.degree ∸ 1), unitProof]
       units := (x.index, hx) :: units
       unitProof ← mkAppM ``isUnit_of_mul_isUnit_right #[unitProof]
   return units
@@ -408,7 +408,7 @@ private def cancelComparisonFactors (disch : ∀ {u : Level} (type : Q(Sort u)),
     if let some (degree, proof) := factor? then
       factors := {x with degree} :: factors
       proofs := proof :: proofs
-      if degree < x.degree then retained := {x with degree := x.degree - degree} :: retained
+      if degree < x.degree then retained := {x with degree := x.degree ∸ degree} :: retained
     else
       retained := x :: retained
   let plain : MetaM Simp.Result := do

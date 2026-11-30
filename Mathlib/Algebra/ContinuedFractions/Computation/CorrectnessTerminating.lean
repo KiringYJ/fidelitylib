@@ -5,6 +5,7 @@ Authors: Kevin Kappelmann
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.ContinuedFractions.Computation.Translations
 public import Mathlib.Algebra.ContinuedFractions.TerminatedStable
 public import Mathlib.Algebra.ContinuedFractions.ContinuantsRecurrence
@@ -209,7 +210,7 @@ open GenContFract (of_terminatedAt_n_iff_succ_nth_intFractPair_stream_eq_none)
 exactly `v` if the `IntFractPair.stream` of the corresponding continued fraction terminated at
 step `n`. -/
 theorem of_correctness_of_nth_stream_eq_none (nth_stream_eq_none : IntFractPair.stream v n = none) :
-    ∃ hB : IsUnit ((of v).dens (n - 1)), v = (of v).convs (n - 1) hB := by
+    ∃ hB : IsUnit ((of v).dens (n ∸ 1)), v = (of v).convs (n ∸ 1) hB := by
   induction n with
   | zero => contradiction
   -- IntFractPair.stream v 0 ≠ none
@@ -225,8 +226,8 @@ theorem of_correctness_of_nth_stream_eq_none (nth_stream_eq_none : IntFractPair.
           of_terminatedAt_n_iff_succ_nth_intFractPair_stream_eq_none.2 nth_stream_eq_none
         obtain ⟨hB, h⟩ := IH nth_stream_eq_none
         have hd := dens_stable_of_terminated n'.le_succ terminatedAt_n'
-        refine ⟨by rw [Nat.add_sub_cancel, hd]; exact hB, ?_⟩
-        simp only [Nat.add_sub_cancel] at h ⊢
+        refine ⟨by rw [Nat.add_monus_cancel_right, hd]; exact hB, ?_⟩
+        simp only [Nat.add_monus_cancel_right] at h ⊢
         rw [convs_stable_of_terminated n'.le_succ terminatedAt_n']
         exact h
     · have := (compExactValue_correctness_of_stream_eq_some nth_stream_eq).symm

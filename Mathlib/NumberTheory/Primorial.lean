@@ -68,7 +68,7 @@ theorem primorial_dvd_primorial {m n : ℕ} (h : m ≤ n) : m# ∣ n# :=
 theorem primorial_succ {n : ℕ} (hn1 : n ≠ 1) (hn : Odd n) : (n + 1)# = n# := by
   refine prod_congr ?_ fun _ _ ↦ rfl
   rw [range_add_one, filter_insert, ite_eq_right fun h ↦ not_even_iff_odd.2 hn _]
-  exact fun h ↦ h.even_sub_one <| mt succ.inj hn1
+  exact fun h ↦ h.even_monus_one <| mt succ.inj hn1
 
 theorem primorial_add (m n : ℕ) :
     (m + n)# = m# * ∏ p ∈ Ico (m + 1) (m + n + 1) with p.Prime, p := by
@@ -105,16 +105,17 @@ lemma Squarefree.dvd_primorial {n : ℕ} (hn : Squarefree n) : n ∣ n# := by
   rwa [Nat.prod_primeFactors_of_squarefree hn] at this
 
 lemma lt_primorial_self {n : ℕ} (hn : 2 < n) : n < n# := by
-  have : 3 ≤ n# := single_le_prod (f := id) (by grind [→ Prime.pos]) (by grind [prime_three])
-  let q := (n# - 1).minFac
-  have hq : q.Prime := minFac_prime (by lia)
-  have hqd : q ∣ n# - 1 := minFac_dvd _ (by lia)
-  have : n < q := by
-    by_contra! h1
-    replace h1 : q ∣ n# := hq.dvd_primorial_iff.2 h1
-    grind [hq.ne_one, dvd_one, dvd_sub_iff_right]
-  have : q ≤ n# - 1 := Nat.minFac_le (by lia)
-  lia
+  have hthree : 3 ≤ n# := single_le_prod (f := id) (by grind [→ Prime.pos]) (by grind [prime_three])
+  have hlt : 1 < n# ∸ 1 := Nat.lt_monus_iff_add_lt.mpr hthree
+  let q := (n# ∸ 1).minFac
+  have hq : q.Prime := minFac_prime (Nat.ne_of_gt hlt)
+  have hqd : q ∣ n# ∸ 1 := minFac_dvd _ (Nat.ne_of_gt hlt)
+  have hnq : n < q := by
+    by_contra! hle
+    have hdiv : q ∣ n# := hq.dvd_primorial_iff.2 hle
+    have hsum : (n# ∸ 1) + 1 = n# := Nat.monus_add_cancel_of_le (primorial_pos _)
+    exact hq.ne_one (Nat.dvd_one.mp ((Nat.dvd_add_right hqd).mp (hsum.symm ▸ hdiv)))
+  exact (hnq.trans_le (Nat.minFac_le hlt)).trans (Nat.monus_one_lt_self (primorial_pos _))
 
 lemma le_primorial_self {n : ℕ} : n ≤ n# := by
   obtain hn | hn := le_or_gt n 2

@@ -5,6 +5,7 @@ Authors: Aaron Anderson, Alex J. Best, Johan Commelin, Eric Rodriguez, Ruben Van
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Algebra.ZMod
 public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.RingTheory.Norm.Transitivity
@@ -227,9 +228,9 @@ section norm
 variable [Algebra K K'] [Finite K']
 
 theorem algebraMap_norm_eq_pow {x : K'} :
-    algebraMap K K' (Algebra.norm K x) = x ^ Nat.euclideanDiv (Nat.card K' - 1) (Nat.card K - 1) (by
+    algebraMap K K' (Algebra.norm K x) = x ^ Nat.euclideanDiv (Nat.card K' ∸ 1) (Nat.card K ∸ 1) (by
       have := Finite.of_injective _ (algebraMap K K').injective
-      exact (Nat.sub_pos_of_lt Finite.one_lt_card).ne') := by
+      exact (Nat.monus_pos_of_lt Finite.one_lt_card).ne') := by
   have := Finite.of_injective _ (algebraMap K K').injective
   have := Fintype.ofFinite K
   have := Fintype.ofFinite K'
@@ -248,8 +249,8 @@ theorem unitsMap_norm_surjective : Function.Surjective (Units.map <| Algebra.nor
     have := Fintype.ofFinite K'ˣ
     convert!
       IsCyclic.card_pow_eq_one_le (α := K'ˣ) <|
-        Nat.euclideanDiv_pos (Nat.sub_pos_of_lt Finite.one_lt_card).ne'
-          (Nat.sub_le_sub_right (Nat.card_le_card_of_injective _ (algebraMap K K').injective) _)
+        Nat.euclideanDiv_pos (Nat.monus_pos_of_lt Finite.one_lt_card).ne'
+          (Nat.monus_le_monus_right (Nat.card_le_card_of_injective _ (algebraMap K K').injective) _)
     rw [← Set.ncard_coe_finset, ← SetLike.coe_sort_coe, Nat.card_coe_set_eq]; congr 1; ext
     simp [Units.ext_iff, ← (algebraMap K K').injective.eq_iff, algebraMap_norm_eq_pow]
 

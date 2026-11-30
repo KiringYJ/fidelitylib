@@ -5,6 +5,7 @@ Authors: Alex J. Best, Riccardo Brasca, Eric Rodriguez
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Factorization.LCM
 public import Mathlib.Data.Nat.Factorization.PrimePow
 public import Mathlib.Data.PNat.Prime
@@ -395,16 +396,16 @@ for similar results. -/
 theorem norm_pow_sub_one_of_prime_pow_ne_two {k s : ℕ} (hζ : IsPrimitiveRoot ζ (p ^ (k + 1)))
     [hpri : Fact p.Prime] [IsCyclotomicExtension {p ^ (k + 1)} K L]
     (hirr : Irreducible (cyclotomic (p ^ (k + 1)) K)) (hs : s ≤ k)
-    (htwo : p ^ (k - s + 1) ≠ 2) : norm K (ζ ^ p ^ s - 1) = (p : K) ^ p ^ s := by
-  have hirr₁ : Irreducible (cyclotomic (p ^ (k - s + 1)) K) :=
+    (htwo : p ^ (k ∸ s + 1) ≠ 2) : norm K (ζ ^ p ^ s - 1) = (p : K) ^ p ^ s := by
+  have hirr₁ : Irreducible (cyclotomic (p ^ (k ∸ s + 1)) K) :=
     cyclotomic_irreducible_pow_of_irreducible_pow hpri.1 (by lia) hirr
   set η := ζ ^ p ^ s - 1
   let η₁ : K⟮η⟯ := IntermediateField.AdjoinSimple.gen K η
-  have hη : IsPrimitiveRoot (η + 1) (p ^ (k + 1 - s)) := by
+  have hη : IsPrimitiveRoot (η + 1) (p ^ (k + 1 ∸ s)) := by
     rw [sub_add_cancel]
     refine IsPrimitiveRoot.pow (pos_of_neZero (p ^ (k + 1))) hζ ?_
-    rw [← pow_add, add_comm s, Nat.sub_add_cancel (le_trans hs (Nat.le_succ k))]
-  have : IsCyclotomicExtension {p ^ (k - s + 1)} K K⟮η⟯ := by
+    rw [← pow_add, add_comm s, Nat.monus_add_cancel_of_le (le_trans hs (Nat.le_succ k))]
+  have : IsCyclotomicExtension {p ^ (k ∸ s + 1)} K K⟮η⟯ := by
     have HKη : K⟮η⟯ = K⟮η + 1⟯ := by
       refine le_antisymm ?_ ?_
       all_goals rw [IntermediateField.adjoin_simple_le_iff]
@@ -416,13 +417,13 @@ theorem norm_pow_sub_one_of_prime_pow_ne_two {k s : ℕ} (hζ : IsPrimitiveRoot 
       ((integral {p ^ (k + 1)} K L).isIntegral (η + 1)).isAlgebraic
     refine IsCyclotomicExtension.equiv _ _ _ (h := ?_) (.refl : K⟮η + 1⟯.toSubalgebra ≃ₐ[K] _)
     rw [H]
-    have hη' : IsPrimitiveRoot (η + 1) (p ^ (k + 1 - s)) := by simpa using hη
+    have hη' : IsPrimitiveRoot (η + 1) (p ^ (k + 1 ∸ s)) := by simpa using hη
     convert! hη'.adjoin_isCyclotomicExtension K using 1
-    rw [Nat.sub_add_comm hs]
-  replace hη : IsPrimitiveRoot (η₁ + 1) (p ^ (k - s + 1)) := by
+    rw [Nat.monus_add_comm hs]
+  replace hη : IsPrimitiveRoot (η₁ + 1) (p ^ (k ∸ s + 1)) := by
     apply coe_submonoidClass_iff.1
     convert! hη using 1
-    rw [Nat.sub_add_comm hs]
+    rw [Nat.monus_add_comm hs]
   have := IsCyclotomicExtension.finiteDimensional {p ^ (k + 1)} K L
   have := IsCyclotomicExtension.isGalois {p ^ (k + 1)} K L
   rw [norm_eq_norm_adjoin K]
@@ -435,12 +436,12 @@ theorem norm_pow_sub_one_of_prime_pow_ne_two {k s : ℕ} (hζ : IsPrimitiveRoot 
     exact Nat.succ_ne_zero _
   have := Module.finrank_mul_finrank K K⟮η⟯ L
   rw [IsCyclotomicExtension.finrank L hirr, IsCyclotomicExtension.finrank K⟮η⟯ hirr₁,
-    Nat.totient_prime_pow hpri.out (k - s).succ_pos, Nat.totient_prime_pow hpri.out k.succ_pos,
-    mul_comm _ (p - 1), mul_assoc, mul_comm (p ^ (k.succ - 1))] at this
-  replace this := mul_left_cancel₀ (tsub_pos_iff_lt.2 hpri.out.one_lt).ne' this
-  have Hex : k.succ - 1 = (k - s).succ - 1 + s := by
-    simp only [Nat.succ_sub_succ_eq_sub, tsub_zero]
-    exact (Nat.sub_add_cancel hs).symm
+    Nat.totient_prime_pow hpri.out (k ∸ s).succ_pos, Nat.totient_prime_pow hpri.out k.succ_pos,
+    mul_comm _ (p ∸ 1), mul_assoc, mul_comm (p ^ (k.succ ∸ 1))] at this
+  replace this := mul_left_cancel₀ (Nat.monus_pos_of_lt hpri.out.one_lt).ne' this
+  have Hex : k.succ ∸ 1 = (k ∸ s).succ ∸ 1 + s := by
+    simp only [Nat.succ_monus_succ, Nat.monus_zero]
+    exact (Nat.monus_add_cancel_of_le hs).symm
   rw [Hex, pow_add] at this
   exact mul_left_cancel₀ (pow_ne_zero _ hpri.out.ne_zero) this
 
@@ -453,7 +454,7 @@ theorem norm_pow_sub_one_of_prime_ne_two {k : ℕ} (hζ : IsPrimitiveRoot ζ (p 
   refine hζ.norm_pow_sub_one_of_prime_pow_ne_two hirr hs fun h => ?_
   rw [← pow_one 2] at h
   replace h :=
-    eq_of_prime_pow_eq (prime_iff.1 hpri.out) (prime_iff.1 Nat.prime_two) (k - s).succ_pos h
+    eq_of_prime_pow_eq (prime_iff.1 hpri.out) (prime_iff.1 Nat.prime_two) (k ∸ s).succ_pos h
   exact hodd h
 
 /-- If `Irreducible (cyclotomic (p ^ (k + 1)) K)` (in particular for `K = ℚ`) and `p` is an odd
@@ -490,7 +491,7 @@ theorem norm_pow_sub_one_two {k : ℕ} (hζ : IsPrimitiveRoot ζ (2 ^ (k + 1)))
   replace hirr : Irreducible (cyclotomic (2 ^ (k + 1)) K) := by simp [hirr]
   rw [this.eq_neg_one_of_two_right, H, Algebra.norm_algebraMap,
     IsCyclotomicExtension.finrank L hirr, totient_prime_pow Nat.prime_two (zero_lt_succ k),
-    succ_sub_succ_eq_sub, tsub_zero]
+    Nat.succ_monus_succ, Nat.monus_zero]
   simp
 
 /-- If `Irreducible (cyclotomic (2 ^ k) K)` (in particular for `K = ℚ`) and `k` is at least `2`,
@@ -512,10 +513,10 @@ theorem norm_pow_sub_one_eq_prime_pow_of_ne_zero {k s : ℕ} (hζ : IsPrimitiveR
     [hpri : Fact p.Prime] [hcycl : IsCyclotomicExtension {p ^ (k + 1)} K L]
     (hirr : Irreducible (cyclotomic (p ^ (k + 1)) K)) (hs : s ≤ k) (hk : k ≠ 0) :
     norm K (ζ ^ p ^ s - 1) = (p : K) ^ p ^ s := by
-  by_cases htwo : p ^ (k - s + 1) = 2
+  by_cases htwo : p ^ (k ∸ s + 1) = 2
   · obtain ⟨hp, hks⟩ := (Nat.prime_two.pow_eq_iff).1 htwo
     simp only [add_eq_right] at hks
-    replace hs : s = k := le_antisymm hs (Nat.sub_eq_zero_iff_le.mp hks)
+    replace hs : s = k := le_antisymm hs (Nat.monus_eq_zero_iff_le.mp hks)
     simp only [hp, hs] at hζ hirr hcycl ⊢
     obtain ⟨k₁, hk₁⟩ := Nat.exists_eq_succ_of_ne_zero hk
     rw [hζ.norm_pow_sub_one_two hirr, hk₁, _root_.pow_succ', pow_mul, neg_eq_neg_one_mul,
@@ -552,7 +553,7 @@ if `p ^ (k - s + 1) ≠ 2`. -/
 theorem norm_zeta_pow_sub_one_of_prime_pow_ne_two {k : ℕ} [Fact p.Prime]
     [IsCyclotomicExtension {p ^ (k + 1)} K L]
     (hirr : Irreducible (cyclotomic (p ^ (k + 1)) K)) {s : ℕ} (hs : s ≤ k)
-    (htwo : p ^ (k - s + 1) ≠ 2) :
+    (htwo : p ^ (k ∸ s + 1) ≠ 2) :
     norm K (zeta (p ^ (k + 1)) K L ^ p ^ s - 1) = (p : K) ^ p ^ s :=
   (zeta_spec _ K L).norm_pow_sub_one_of_prime_pow_ne_two hirr hs htwo
 

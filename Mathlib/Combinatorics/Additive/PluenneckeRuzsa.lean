@@ -5,6 +5,7 @@ Authors: Yaël Dillies, George Shakan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Pointwise.Finset.Basic
 public import Mathlib.Algebra.Order.Field.Rat
 public import Mathlib.Algebra.Order.GroupWithZero.Basic
@@ -141,19 +142,19 @@ theorem pluennecke_petridis_inequality_mul (C : Finset G)
     have h₂ : {x} * A' * B ⊆ {x} * A * B := by gcongr; exact inter_subset_left
     calc
       #(C' * A * B) * #A
-      _ ≤ (#(C * A * B) + #(A * B) - #(A' * B)) * #A := by
+      _ ≤ (#(C * A * B) + #(A * B) ∸ #(A' * B)) * #A := by
         gcongr
         rw [h₁]
         refine (card_union_le _ _).trans_eq ?_
-        rw [card_sdiff_of_subset h₂, ← add_tsub_assoc_of_le (card_le_card h₂), mul_assoc {_},
+        rw [card_sdiff_of_subset h₂, ← Nat.add_monus_assoc (card_le_card h₂), mul_assoc {_},
           mul_assoc {_}, card_singleton_mul, card_singleton_mul]
-      _ = #(C * A * B) * #A + #(A * B) * #A - #(A' * B) * #A := by rw [tsub_mul, add_mul]
-      _ ≤ #(A * B) * #(C * A) + #(A * B) * #A - #(A * B) * #(A ∩ ({x}⁻¹ * C * A)) := by
-        gcongr ?_ + _ - ?_; exact hA _ inter_subset_left
+      _ = #(C * A * B) * #A + #(A * B) * #A ∸ #(A' * B) * #A := by rw [Nat.monus_mul, add_mul]
+      _ ≤ #(A * B) * #(C * A) + #(A * B) * #A ∸ #(A * B) * #(A ∩ ({x}⁻¹ * C * A)) := by
+        exact Nat.monus_le_monus (Nat.add_le_add_right ih _) (hA A' inter_subset_left)
       _ = #(A * B) * #(C' * A) := by
-        rw [← mul_add, ← mul_tsub, ← hA', hC', insert_eq, union_mul, ← card_singleton_mul x A,
+        rw [← mul_add, ← Nat.mul_monus, ← hA', hC', insert_eq, union_mul, ← card_singleton_mul x A,
           ← card_singleton_mul x A', add_comm #_, h₀,
-          eq_tsub_of_add_eq (card_union_add_card_inter _ _)]
+          Nat.eq_monus_of_add_eq (card_union_add_card_inter _ _)]
 
 end Group
 

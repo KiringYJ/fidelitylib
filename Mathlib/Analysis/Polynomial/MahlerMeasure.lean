@@ -5,6 +5,7 @@ Authors: Fabrizio Barroero, Kevin H. Wilson
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.Analytic.Polynomial
 public import Mathlib.Analysis.Complex.Polynomial.Basic
 public import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Multiset
@@ -373,7 +374,7 @@ theorem norm_coeff_le_choose_mul_mahlerMeasure (n : ℕ) (p : ℂ[X]) :
     Finset.sum_multiset_map_count]
   apply le_trans <| norm_sum_le _ _
   simp_rw [nsmul_eq_mul, norm_mul, _root_.norm_natCast]
-  let S := powersetCard (p.natDegree - n) p.roots
+  let S := powersetCard (p.natDegree ∸ n) p.roots
   --to be used later in the calc block:
   have (x : Multiset ℂ) (hx : x ∈ S.toFinset) : ∏ x_1 ∈ x.toFinset, ‖x_1‖ ^ count x_1 x
       ≤ ∏ m ∈ p.roots.toFinset, max 1 ‖m‖ ^ count m p.roots := by

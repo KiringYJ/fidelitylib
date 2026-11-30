@@ -19,7 +19,7 @@ namespace Int
 
 /-- Auxiliary for `Int.fib_succ_mul_fib_pred_sub_fib_sq` -/
 lemma fib_natCast_succ_mul_fib_natCast_pred_sub_fib_natCast_sq (n : ℕ) :
-    fib (n + 1) * fib (n - 1) - fib n ^ 2 = (-1) ^ n := by
+    fib (n + 1) * fib ((n : _root_.Int) - 1) - fib n ^ 2 = (-1) ^ n := by
   induction n with
   | zero => simp
   | succ _ _ => grind [fib_add_two]

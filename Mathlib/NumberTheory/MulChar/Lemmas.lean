@@ -5,6 +5,7 @@ Authors: Michael Stoll
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.NumberTheory.MulChar.Basic
 public import Mathlib.RingTheory.RootsOfUnity.Complex
 
@@ -140,13 +141,13 @@ variable {R : Type*} [CommRing R]
 
 /-- There is a character of order `n` on `F` if `#F ≡ 1 mod n` and the target contains
 a primitive `n`th root of unity. -/
-lemma exists_mulChar_orderOf {n : ℕ} (h : n ∣ Fintype.card F - 1) {ζ : R}
+lemma exists_mulChar_orderOf {n : ℕ} (h : n ∣ Fintype.card F ∸ 1) {ζ : R}
     (hζ : IsPrimitiveRoot ζ n) :
     ∃ χ : MulChar F R, orderOf χ = n := by
   classical
   have hn₀ : 0 < n := by
     refine Nat.pos_of_ne_zero fun hn ↦ ?_
-    simp only [hn, zero_dvd_iff, Nat.sub_eq_zero_iff_le] at h
+    simp only [hn, zero_dvd_iff, Nat.monus_eq_zero_iff_le] at h
     exact (Fintype.one_lt_card.trans_le h).false
   let e := MulChar.equiv_rootsOfUnity F R
   let ζ' : Rˣ := (hζ.isUnit hn₀.ne').unit
@@ -163,7 +164,7 @@ lemma exists_mulChar_orderOf {n : ℕ} (h : n ∣ Fintype.card F - 1) {ζ : R}
     exact ((Nat.le_of_dvd hm₀ <| hζ.dvd_of_pow_eq_one _ h).trans_lt hm).false
 
 /-- If there is a multiplicative character of order `n` on `F`, then `#F ≡ 1 mod n`. -/
-lemma orderOf_dvd_card_sub_one (χ : MulChar F R) : orderOf χ ∣ Fintype.card F - 1 := by
+lemma orderOf_dvd_card_sub_one (χ : MulChar F R) : orderOf χ ∣ Fintype.card F ∸ 1 := by
   classical
   rw [← Fintype.card_units]
   exact orderOf_dvd_of_pow_eq_one χ.pow_card_eq_one

@@ -215,7 +215,8 @@ theorem toIcoDiv_add_zsmul' (a b : α) (m : ℤ) :
   simpa using sub_toIcoDiv_zsmul_mem_Ico hp a b
 
 @[simp]
-theorem toIcoDiv_add_nsmul' (a b : α) (m : ℕ) : toIcoDiv hp (a + m • p) b = toIcoDiv hp a b - m :=
+theorem toIcoDiv_add_nsmul' (a b : α) (m : ℕ) :
+    toIcoDiv hp (a + m • p) b = toIcoDiv hp a b - (m : ℤ) :=
   mod_cast toIcoDiv_add_zsmul' hp a b m
 
 @[simp]
@@ -235,7 +236,8 @@ theorem toIocDiv_add_zsmul' (a b : α) (m : ℤ) :
   simpa using sub_toIocDiv_zsmul_mem_Ioc hp a b
 
 @[simp]
-theorem toIocDiv_add_nsmul' (a b : α) (m : ℕ) : toIocDiv hp (a + m • p) b = toIocDiv hp a b - m :=
+theorem toIocDiv_add_nsmul' (a b : α) (m : ℕ) :
+    toIocDiv hp (a + m • p) b = toIocDiv hp a b - (m : ℤ) :=
   mod_cast toIocDiv_add_zsmul' hp a b m
 
 @[simp]
@@ -265,7 +267,8 @@ theorem toIcoDiv_sub_zsmul (a b : α) (m : ℤ) : toIcoDiv hp a (b - m • p) = 
   rw [sub_eq_add_neg, ← neg_smul, toIcoDiv_add_zsmul, sub_eq_add_neg]
 
 @[simp]
-theorem toIcoDiv_sub_nsmul (a b : α) (m : ℕ) : toIcoDiv hp a (b - m • p) = toIcoDiv hp a b - m :=
+theorem toIcoDiv_sub_nsmul (a b : α) (m : ℕ) :
+    toIcoDiv hp a (b - m • p) = toIcoDiv hp a b - (m : ℤ) :=
   mod_cast toIcoDiv_sub_zsmul hp a b m
 
 @[simp]
@@ -282,7 +285,8 @@ theorem toIocDiv_sub_zsmul (a b : α) (m : ℤ) : toIocDiv hp a (b - m • p) = 
   rw [sub_eq_add_neg, ← neg_smul, toIocDiv_add_zsmul, sub_eq_add_neg]
 
 @[simp]
-theorem toIocDiv_sub_nsmul (a b : α) (m : ℕ) : toIocDiv hp a (b - m • p) = toIocDiv hp a b - m :=
+theorem toIocDiv_sub_nsmul (a b : α) (m : ℕ) :
+    toIocDiv hp a (b - m • p) = toIocDiv hp a b - (m : ℤ) :=
   mod_cast toIocDiv_sub_zsmul hp a b m
 
 @[simp]
@@ -1026,7 +1030,7 @@ theorem toIcoDiv_add_intCast_mul' (a b : R) (m : ℤ) :
 
 @[simp]
 theorem toIcoDiv_add_natCast_mul' (a b : R) (m : ℕ) :
-    toIcoDiv hp (a + m * p) b = toIcoDiv hp a b - m :=
+    toIcoDiv hp (a + m * p) b = toIcoDiv hp a b - (m : _root_.Int) :=
   mod_cast toIcoDiv_add_intCast_mul' hp a b m
 
 @[simp]
@@ -1056,7 +1060,7 @@ theorem toIocDiv_add_intCast_mul' (a b : R) (m : ℤ) :
 
 @[simp]
 theorem toIocDiv_add_natCast_mul' (a b : R) (m : ℕ) :
-    toIocDiv hp (a + m * p) b = toIocDiv hp a b - m :=
+    toIocDiv hp (a + m * p) b = toIocDiv hp a b - (m : _root_.Int) :=
   mod_cast toIocDiv_add_intCast_mul' hp a b m
 
 @[simp]
@@ -1105,7 +1109,7 @@ theorem toIcoDiv_sub_intCast_mul (a b : R) (m : ℤ) :
 
 @[simp]
 theorem toIcoDiv_sub_natCast_mul (a b : R) (m : ℕ) :
-    toIcoDiv hp a (b - m * p) = toIcoDiv hp a b - m :=
+    toIcoDiv hp a (b - m * p) = toIcoDiv hp a b - (m : _root_.Int) :=
   mod_cast toIcoDiv_sub_intCast_mul hp a b m
 
 @[simp]
@@ -1135,7 +1139,7 @@ theorem toIocDiv_sub_intCast_mul (a b : R) (m : ℤ) :
 
 @[simp]
 theorem toIocDiv_sub_natCast_mul (a b : R) (m : ℕ) :
-    toIocDiv hp a (b - m * p) = toIocDiv hp a b - m :=
+    toIocDiv hp a (b - m * p) = toIocDiv hp a b - (m : _root_.Int) :=
   mod_cast toIocDiv_sub_intCast_mul hp a b m
 
 @[simp]

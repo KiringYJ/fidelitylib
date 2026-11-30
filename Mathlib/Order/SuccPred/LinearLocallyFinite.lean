@@ -5,6 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Group.Nat
 public import Mathlib.Basic.Countable.Basic
 public import Mathlib.Data.Finset.Max
@@ -77,7 +78,7 @@ instance (priority := 100) isPredArchimedean_of_isSuccArchimedean [IsSuccArchime
     | zero => simp only [Function.iterate_zero, id]
     | succ n =>
       rw [pred_succ_iterate_of_not_isMax]
-      rw [Nat.succ_sub_succ_eq_sub, tsub_zero]
+      rw [Nat.succ_monus_succ, Nat.monus_zero]
       suffices succ^[n] i < succ^[n.succ] i from not_isMax_of_lt this
       refine lt_of_le_of_ne ?_ ?_
       · rw [Function.iterate_succ_apply']

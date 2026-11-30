@@ -31,8 +31,8 @@ theorem hasIteratedDerivWithinAt_zpow_iff (m : ℤ) (k : ℕ) (hs : IsOpen s)
       (fun y : {y : 𝕜 // y ∈ s ∧ (m < 0 → IsUnit y)} ↦ Checked.zpow y.val m y.property.2)
       d x Subtype.val ↔
       d = if hpol : 0 ≤ m ∧ m < (k : ℤ) then 0 else
-        (∏ i ∈ Finset.range k, ((m : 𝕜) - i)) *
-          Checked.zpow x.val (m - k) (fun h ↦ x.property.2 (by omega)) := by
+        (∏ i ∈ Finset.range k, ((m : 𝕜) - (i : 𝕜))) *
+          Checked.zpow x.val (m - (k : _root_.Int)) (fun h ↦ x.property.2 (by omega)) := by
   let q : {y : 𝕜 // y ∈ s ∧ (m < 0 → IsUnit y)} → {y : 𝕜 // m < 0 → IsUnit y} :=
     fun y ↦ ⟨y.val, y.property.2⟩
   have hq : Continuous q := continuous_subtype_val.subtype_mk _

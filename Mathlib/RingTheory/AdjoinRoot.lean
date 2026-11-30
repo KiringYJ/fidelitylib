@@ -365,12 +365,12 @@ end deprecated
 section AdjoinInv
 
 @[simp]
-theorem root_isInv (r : R) : of _ r * root (C r * X - 1) = 1 := by
-  convert! sub_eq_zero.1 ((eval₂_sub _).symm.trans <| eval₂_root <| C r * X - 1) <;>
+theorem root_isInv (r : R) : of _ r * root (C r * X - (1 : R[X])) = 1 := by
+  convert! sub_eq_zero.1 ((eval₂_sub _).symm.trans <| eval₂_root <| C r * X - (1 : R[X])) <;>
     simp only [eval₂_mul, eval₂_C, eval₂_X, eval₂_one]
 
 theorem algHom_subsingleton {S : Type*} [CommRing S] [Algebra R S] {r : R} :
-    Subsingleton (AdjoinRoot (C r * X - 1) →ₐ[R] S) :=
+    Subsingleton (AdjoinRoot (C r * X - (1 : R[X])) →ₐ[R] S) :=
   ⟨fun f g =>
     algHom_ext
       (@inv_unique _ _ (algebraMap R S r) _ _

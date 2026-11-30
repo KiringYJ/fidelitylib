@@ -5,6 +5,7 @@ Authors: Henry Swanson, Patrick Massot
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Field
 public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Combinatorics.Derangements.Finite
@@ -49,7 +50,7 @@ theorem numDerangements_tendsto_inv_e :
   refine Finset.sum_congr (refl _) ?_
   intro k hk
   have h_le : k ≤ n := Finset.mem_range_succ_iff.mp hk
-  rw [Nat.ascFactorial_eq_div, add_tsub_cancel_of_le h_le]
+  rw [Nat.ascFactorial_eq_div, Nat.add_monus_cancel_of_le h_le]
   field_simp
   rw [← Nat.cast_mul, mul_comm (_ : ℕ) (Nat.factorial k),
     Nat.mul_euclideanDiv_cancel (Nat.factorial_ne_zero _) (Nat.factorial_dvd_factorial h_le)]

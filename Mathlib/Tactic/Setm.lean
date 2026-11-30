@@ -103,10 +103,10 @@ complicated subexpression appearing in the goal or a hypothesis.
 
 Examples:
 ```lean
-example : ∃ n, n = 2 ^ 10 - 1 := by
+example : ∃ n, n = 2 ^ 10 ∸ 1 := by
   setm ∃ _, _ = ?a
   /-
-  a := 2 ^ 10 - 1
+  a := 2 ^ 10 ∸ 1
   ⊢ ∃ n, n = a
   -/
   exact .intro a rfl

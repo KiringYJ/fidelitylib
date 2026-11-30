@@ -240,15 +240,15 @@ theorem coeff_X_pow_mul (p : R[X]) (n d : ℕ) :
   rw [(commute_X_pow p n).eq, coeff_mul_X_pow]
 
 theorem coeff_mul_X_pow' (p : R[X]) (n d : ℕ) :
-    (p * X ^ n).coeff d = ite (n ≤ d) (p.coeff (d - n)) 0 := by
+    (p * X ^ n).coeff d = ite (n ≤ d) (p.coeff (d ∸ n)) 0 := by
   split_ifs with h
-  · rw [← tsub_add_cancel_of_le h, coeff_mul_X_pow, add_tsub_cancel_right]
+  · rw [← Nat.monus_add_cancel_of_le h, coeff_mul_X_pow, Nat.add_monus_cancel_right]
   · refine (coeff_mul _ _ _).trans (Finset.sum_eq_zero fun x hx => ?_)
     rw [coeff_X_pow, ite_eq_right, mul_zero]
     exact ((le_of_add_le_right (mem_antidiagonal.mp hx).le).trans_lt <| not_le.mp h).ne
 
 theorem coeff_X_pow_mul' (p : R[X]) (n d : ℕ) :
-    (X ^ n * p).coeff d = ite (n ≤ d) (p.coeff (d - n)) 0 := by
+    (X ^ n * p).coeff d = ite (n ≤ d) (p.coeff (d ∸ n)) 0 := by
   rw [(commute_X_pow p n).eq, coeff_mul_X_pow']
 
 @[simp]
@@ -290,7 +290,7 @@ theorem isRegular_X_pow (n : ℕ) : IsRegular (X ^ n : R[X]) := by
 @[simp] theorem isRegular_X : IsRegular (X : R[X]) := pow_one (X : R[X]) ▸ isRegular_X_pow 1
 
 theorem coeff_X_add_C_pow (r : R) (n k : ℕ) :
-    ((X + C r) ^ n).coeff k = r ^ (n - k) * (n.choose k : R) := by
+    ((X + C r) ^ n).coeff k = r ^ (n ∸ k) * (n.choose k : R) := by
   rw [(commute_X (C r : R[X])).add_pow, ← lcoeff_apply, map_sum]
   simp only [lcoeff_apply, ← C_eq_natCast, ← C_pow, coeff_mul_C]
   rw [Finset.sum_eq_single k, coeff_X_pow_self, one_mul]

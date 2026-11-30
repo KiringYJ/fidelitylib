@@ -5,6 +5,7 @@ Authors: Nailin Guan, Yongle Hu
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.Flat.TorsionFree
 public import Mathlib.RingTheory.KrullDimension.Module
 public import Mathlib.RingTheory.Regular.RegularSequence
@@ -60,17 +61,18 @@ theorem supportDim_le_supportDim_quotSMulTop_succ_of_mem_jacobson {x : R}
     exact WithBot.coe_le_coe.mpr zero_le
   -- Let `q' i := q (i + 1)`, then `q'` is a chain of prime ideals in `Supp(M/xM)`.
   let q' : LTSeries (support R (QuotSMulTop x M)) := {
-    length := p.length - 1
+    length := p.length ∸ 1
     toFun := by
       intro ⟨i, hi⟩
       have hi : i + 1 < q.length + 1 :=
-        Nat.succ_lt_succ (hi.trans_eq ((Nat.sub_add_cancel (Nat.pos_of_ne_zero hp0)).trans hq))
+        Nat.succ_lt_succ
+          (hi.trans_eq ((Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero hp0)).trans hq))
       exact ⟨q ⟨i + 1, hi⟩, by simpa using!
         ⟨mem_support_mono (by simpa [h0] using! q.monotone (Fin.zero_le _)) p.head.2, q.monotone
           ((Fin.natCast_eq_mk (Nat.lt_of_add_left_lt hi)).trans_le (Nat.le_add_left 1 i)) hxq⟩⟩
     step := by exact fun _ ↦ q.strictMono (by simp)
   }
-  grw [le_tsub_add (b := p.length) (a := 1), Nat.cast_add_one, supportDim, Order.krullDim,
+  grw [Nat.le_monus_add (b := p.length) (a := 1), Nat.cast_add_one, supportDim, Order.krullDim,
     ← le_iSup _ q']
 
 set_option backward.isDefEq.respectTransparency.types false in

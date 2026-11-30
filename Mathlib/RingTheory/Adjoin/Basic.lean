@@ -5,6 +5,7 @@ Authors: Kenny Lau
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Algebra.Subalgebra.Prod
 public import Mathlib.Algebra.Algebra.Subalgebra.Tower
 public import Mathlib.LinearAlgebra.Basis.Basic
@@ -153,7 +154,7 @@ theorem pow_smul_mem_of_smul_subset_of_mem_adjoin [CommSemiring B] [Algebra R B]
   intro a ha
   have : n ≥ n₁ a := le_trans (Finset.le_sup ha) hn
   dsimp only
-  rw [← tsub_add_cancel_of_le this, pow_add, ← smul_smul, ←
+  rw [← Nat.monus_add_cancel_of_le this, pow_add, ← smul_smul, ←
     IsScalarTower.algebraMap_smul A (l a) (a : B), smul_smul (r ^ n₁ a), mul_comm, ← smul_smul,
     smul_def, map_pow, IsScalarTower.algebraMap_smul]
   apply Subalgebra.mul_mem _ (Subalgebra.pow_mem _ hr _) _

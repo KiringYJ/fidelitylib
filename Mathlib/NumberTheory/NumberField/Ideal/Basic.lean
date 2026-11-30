@@ -5,6 +5,7 @@ Authors: Xavier Roblot
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.NumberTheory.NumberField.Cyclotomic.Ideal
 public import Mathlib.NumberTheory.NumberField.Units.Basic
 
@@ -159,7 +160,7 @@ theorem Ideal.torsionMapQuot_injective' {P : Ideal (𝓞 K)} [hP : P.IsPrime]
   suffices 1 < P.ramificationIdx ℤ by
     rwa [P.ramificationIdx_eq_one ℤ, lt_self_iff_false] at this
   refine lt_of_lt_of_le ?_ <| ramificationIdx_below_le (P.under (𝓞 F)) P
-  rwa [IsCyclotomicExtension.Rat.ramificationIdx_eq_of_prime p F, Nat.lt_sub_iff_add_lt']
+  rwa [IsCyclotomicExtension.Rat.ramificationIdx_eq_of_prime p F, Nat.lt_monus_iff]
 
 theorem Ideal.torsionMapQuot_inj' {P : Ideal (𝓞 K)} [hP : P.IsPrime]
     (hP₁ : Algebra.IsUnramifiedAt ℤ P) (hP₂ : 2 < absNorm (under ℤ P)) {x y : torsion K} :
@@ -175,7 +176,7 @@ by `P` being unramified over `ℤ`.
 -/
 theorem NumberField.torsionOrder_dvd_absNorm_sub_one {P : Ideal (𝓞 K)} (hP₀ : P ≠ ⊥)
     (hP₁ : P.IsPrime) (hP₂ : (absNorm P).Coprime (torsionOrder K)) :
-    torsionOrder K ∣ absNorm P - 1 := by
+    torsionOrder K ∣ absNorm P ∸ 1 := by
   have : P.IsMaximal := Ring.DimensionLEOne.maximalOfPrime hP₀ hP₁
   let _ := Ideal.Quotient.field P
   have hP₃ : absNorm P ≠ 1 := absNorm_eq_one_iff.not.mpr <| IsPrime.ne_top hP₁
@@ -191,12 +192,12 @@ assumed coprime with `torsionOrder K`.
 -/
 theorem NumberField.torsionOrder_dvd_absNorm_sub_one' {P : Ideal (𝓞 K)} [hP : P.IsPrime]
     (hP₁ : Algebra.IsUnramifiedAt ℤ P) (hP₂ : absNorm (under ℤ P) ≠ 2) :
-    torsionOrder K ∣ absNorm P - 1 := by
+    torsionOrder K ∣ absNorm P ∸ 1 := by
   obtain hP₂ | hP₂ := Nat.lt_or_gt.mp hP₂
   · obtain hP₂ | hP₂ := Nat.lt_succ_iff_lt_or_eq.mp hP₂
     · have : P.LiesOver (⊥ : Ideal ℤ) := by
         rwa [liesOver_iff, eq_comm, ← absNorm_eq_zero_iff, ← Nat.lt_one_iff]
-      rw [eq_bot_of_liesOver_bot ℤ P, absNorm_bot, Nat.zero_sub_one]
+      rw [eq_bot_of_liesOver_bot ℤ P, absNorm_bot, Nat.zero_monus_one]
       exact Nat.dvd_zero _
     · rw [absNorm_eq_one_iff, comap_eq_top_iff, ← absNorm_eq_one_iff] at hP₂
       simp [hP₂]

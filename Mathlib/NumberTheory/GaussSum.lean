@@ -5,6 +5,7 @@ Authors: Michael Stoll
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.NumberTheory.LegendreSymbol.AddCharacter
 public import Mathlib.NumberTheory.LegendreSymbol.ZModChar
 public import Mathlib.Algebra.CharP.CharAndCard
@@ -203,10 +204,10 @@ theorem gaussSum_mul_gaussSum_eq_card {χ : MulChar R R'} (hχ : χ ≠ 1) {ψ :
 then `g(χ) * g(χ^(n-1)) = χ(-1)*#F` -/
 lemma gaussSum_mul_gaussSum_pow_orderOf_sub_one {χ : MulChar R R'} {ψ : AddChar R R'}
     (hχ : χ ≠ 1) (hψ : ψ.IsPrimitive) :
-    gaussSum χ ψ * gaussSum (χ ^ (orderOf χ - 1)) ψ = χ (-1) * Fintype.card R := by
-  have h : χ ^ (orderOf χ - 1) = χ⁻¹ := by
+    gaussSum χ ψ * gaussSum (χ ^ (orderOf χ ∸ 1)) ψ = χ (-1) * Fintype.card R := by
+  have h : χ ^ (orderOf χ ∸ 1) = χ⁻¹ := by
     refine (inv_eq_of_mul_eq_one_right ?_).symm
-    rw [← pow_succ', Nat.sub_one_add_one_eq_of_pos χ.orderOf_pos, pow_orderOf_eq_one]
+    rw [← pow_succ', Nat.monus_one_add_one_eq_of_pos χ.orderOf_pos, pow_orderOf_eq_one]
   rw [h, ← mul_gaussSum_inv_eq_gaussSum χ⁻¹, mul_left_comm, gaussSum_mul_gaussSum_eq_card hχ hψ,
     MulChar.inv_apply χ _ (ha := isUnit_one.neg), inv_neg_one₀]
 

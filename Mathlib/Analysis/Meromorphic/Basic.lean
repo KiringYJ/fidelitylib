@@ -5,6 +5,7 @@ Authors: David Loeffler, Stefan Kebekus
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.Analytic.Order
 public import Mathlib.Analysis.Calculus.Deriv.Mul
 public import Mathlib.Analysis.Calculus.LogDeriv.Basic
@@ -352,7 +353,7 @@ theorem of_hasDerivAt [CompleteSpace E] {f f' : 𝕜 → E} (hf : MeromorphicAt 
     (hd : ∀ᶠ y in 𝓝[≠] x, HasDerivAt f (f' y) y) : MeromorphicAt f' x := by
   obtain ⟨n, hg⟩ := iff_exists_analyticAt_pow_smul.mp hf
   let c : 𝕜 → 𝕜 := fun y ↦ (y - x) ^ n
-  let c' : 𝕜 → 𝕜 := fun y ↦ n * (y - x) ^ (n - 1)
+  let c' : 𝕜 → 𝕜 := fun y ↦ n * (y - x) ^ (n ∸ 1)
   let g : 𝕜 → E := c • f
   have hc (y : 𝕜) : AnalyticAt 𝕜 c y := (analyticAt_id.sub analyticAt_const).pow n
   have hc' : AnalyticAt 𝕜 c' x := analyticAt_const.mul ((analyticAt_id.sub analyticAt_const).pow _)

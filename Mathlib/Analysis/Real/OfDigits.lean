@@ -5,6 +5,7 @@ Authors: Vasilii Nesterov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Normed.Group.FunctionSeries
 public import Mathlib.Analysis.SpecificLimits.Normed
 public import Mathlib.Tactic.Rify
@@ -46,7 +47,7 @@ theorem ofDigitsTerm_nonneg {b : ℕ} {digits : ℕ → Fin b} {n : ℕ} :
 private lemma b_pos {b : ℕ} (digits : ℕ → Fin b) : 0 < b := Fin.pos (digits 0)
 
 theorem ofDigitsTerm_le {b : ℕ} {digits : ℕ → Fin b} {n : ℕ} :
-    ofDigitsTerm digits n ≤ (b - 1) * Checked.inv ((b : ℝ) ^ (n + 1))
+    ofDigitsTerm digits n ≤ ((b : _root_.Real) - 1) * Checked.inv ((b : ℝ) ^ (n + 1))
       ((Nat.cast_ne_zero.mpr (Fin.pos (digits 0)).ne').isUnit.pow _) := by
   obtain ⟨c, rfl⟩ := Nat.exists_add_one_eq.mpr (b_pos digits)
   unfold ofDigitsTerm
@@ -190,8 +191,8 @@ theorem ofDigits_const_last_eq_one (b : ℕ) [NeZero b] :
 
 /-- A generalization of the identity `0.(9) = 1` to arbitrary positional numeral systems. -/
 theorem ofDigits_const_last_eq_one' {b : ℕ} (hb : 1 < b) :
-    ofDigits (fun _ ↦ (⟨b - 1, Nat.sub_one_lt_of_lt hb⟩ : Fin b)) = 1 := by
-  convert! ofDigits_const_last_eq_one (b - 1)
+    ofDigits (fun _ ↦ (⟨b ∸ 1, Nat.monus_one_lt_of_lt hb⟩ : Fin b)) = 1 := by
+  convert! ofDigits_const_last_eq_one (b ∸ 1)
   · grind
   · constructor
     grind

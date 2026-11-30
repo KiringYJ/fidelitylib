@@ -5,6 +5,7 @@ Authors: Thomas Browning
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.GCDMonoid.Multiset
 public import Mathlib.Algebra.GCDMonoid.Nat
 public import Mathlib.Algebra.Group.TypeTags.Finite
@@ -153,7 +154,7 @@ theorem sum_cycleType_le (σ : Perm α) : σ.cycleType.sum ≤ Fintype.card α :
   σ.sum_cycleType ▸ Finset.card_le_univ σ.support
 
 theorem card_fixedPoints (σ : Equiv.Perm α) :
-    Fintype.card (Function.fixedPoints σ) = Fintype.card α - σ.cycleType.sum := by
+    Fintype.card (Function.fixedPoints σ) = Fintype.card α ∸ σ.cycleType.sum := by
   rw [Equiv.Perm.sum_cycleType, ← Finset.card_compl, Fintype.card_ofFinset]
   congr; aesop
 
@@ -204,8 +205,8 @@ theorem two_dvd_card_support {σ : Perm α} (hσ : σ ^ 2 = 1) : 2 ∣ #σ.suppo
 
 theorem cycleType_prime_order {σ : Perm α} (hσ : (orderOf σ).Prime) :
     ∃ n : ℕ, σ.cycleType = Multiset.replicate (n + 1) (orderOf σ) := by
-  refine ⟨Multiset.card σ.cycleType - 1, eq_replicate.2 ⟨?_, fun n hn ↦ ?_⟩⟩
-  · rw [tsub_add_cancel_of_le]
+  refine ⟨Multiset.card σ.cycleType ∸ 1, eq_replicate.2 ⟨?_, fun n hn ↦ ?_⟩⟩
+  · rw [Nat.monus_add_cancel_of_le]
     rw [Nat.succ_le_iff, card_cycleType_pos, Ne, ← orderOf_eq_one_iff]
     exact hσ.ne_one
   · exact (hσ.eq_one_or_self_of_dvd n (dvd_of_mem_cycleType hn)).resolve_left
@@ -340,17 +341,17 @@ theorem cycleType_of_card_le_mem_cycleType_add_two {n : ℕ} {g : Perm α}
 theorem sign_of_cycleType_eq_replicate {σ : Perm α} {n : ℕ} (hn : 0 < n)
     (hσ : σ.cycleType = Multiset.replicate σ.cycleType.card n) :
     sign σ = if Odd n then 1 else
-      (-1) ^ (Fintype.card α - Fintype.card (Function.fixedPoints σ)).euclideanDiv n hn.ne' := by
+      (-1) ^ (Fintype.card α ∸ Fintype.card (Function.fixedPoints σ)).euclideanDiv n hn.ne' := by
   rw [sign_of_cycleType', hσ, Multiset.map_replicate, Multiset.prod_replicate]
   obtain h | h := Nat.even_or_odd n
   · rw [ite_eq_right (Nat.not_odd_iff_even.mpr h), h.neg_one_pow, σ.card_fixedPoints,
-      Nat.sub_sub_self σ.sum_cycleType_le,
+      Nat.monus_monus_cancel_of_le σ.sum_cycleType_le,
       show σ.cycleType.sum = σ.cycleType.card * n by rw [hσ]; simp,
         Nat.euclideanDiv_mul_right_cancel _ hn.ne']
   · rw [ite_eq_left h, h.neg_one_pow, neg_neg, one_pow]
 
 theorem sign_of_pow_two_eq_one {σ : Perm α} (hσ : σ ^ 2 = 1) :
-    sign σ = (-1) ^ (Fintype.card α - Fintype.card (Function.fixedPoints σ)).euclideanDiv 2 := by
+    sign σ = (-1) ^ (Fintype.card α ∸ Fintype.card (Function.fixedPoints σ)).euclideanDiv 2 := by
   rw [sign_of_cycleType_eq_replicate zero_lt_two (cycleType_of_pow_prime_eq_one hσ),
     ite_eq_right (Nat.not_odd_iff.mpr rfl)]
 
@@ -373,7 +374,7 @@ and the set's cardinality have the same residue modulo `p`, where `p` is a prime
 theorem card_fixedPoints_modEq [DecidableEq α] {f : Function.End α} {p n : ℕ}
     [hp : Fact p.Prime] (hf : f ^ p ^ n = 1) :
     Fintype.card α ≡ Fintype.card f.fixedPoints [MOD p] := by
-  let σ : α ≃ α := ⟨f, f ^ (p ^ n - 1),
+  let σ : α ≃ α := ⟨f, f ^ (p ^ n ∸ 1),
     leftInverse_iff_comp.mpr ((pow_sub_mul_pow f (Nat.one_le_pow n p hp.out.pos)).trans hf),
     leftInverse_iff_comp.mpr ((pow_mul_pow_sub f (Nat.one_le_pow n p hp.out.pos)).trans hf)⟩
   have hσ : σ ^ p ^ n = 1 := by
@@ -450,25 +451,24 @@ def vectorEquiv : List.Vector G n ≃ vectorsProdEqOne G (n + 1) where
     rw [mem_iff, Vector.toList_cons, List.prod_cons, inv_mul_cancel]⟩
   invFun v := v.1.tail
   left_inv v := v.tail_cons v.toList.prod⁻¹
-  right_inv v := Subtype.ext <|
-    calc
-      v.1.tail.toList.prod⁻¹ ::ᵥ v.1.tail = v.1.head ::ᵥ v.1.tail :=
-        congr_arg (· ::ᵥ v.1.tail) <| Eq.symm <| eq_inv_of_mul_eq_one_left <| by
-          rw [← List.prod_cons, ← Vector.toList_cons, v.1.cons_head_tail]
-          exact v.2
-      _ = v.1 := v.1.cons_head_tail
+  right_inv v := Subtype.ext <| by
+    have hhead : v.1.tail.toList.prod⁻¹ = v.1.head :=
+      Eq.symm <| eq_inv_of_mul_eq_one_left <| by
+        rw [← List.prod_cons, ← Vector.toList_cons, v.1.cons_head_tail]
+        exact v.2
+    exact (congr_arg (· ::ᵥ v.1.tail) hhead).trans v.1.cons_head_tail
 
-/-- Given a vector `v` of length `n` whose product is 1, make a vector of length `n - 1`,
+/-- Given a vector `v` of length `n` whose product is 1, make a vector of length `n ∸ 1`,
 by deleting the last entry of `v`. -/
-def equivVector : ∀ n, vectorsProdEqOne G n ≃ List.Vector G (n - 1)
+def equivVector : ∀ n, vectorsProdEqOne G n ≃ List.Vector G (n ∸ 1)
   | 0 => (ofUnique (vectorsProdEqOne G 0) (vectorsProdEqOne G 1)).trans (vectorEquiv G 0).symm
   | (n + 1) => (vectorEquiv G n).symm
 
 instance [Fintype G] : Fintype (vectorsProdEqOne G n) :=
-  Fintype.ofEquiv (List.Vector G (n - 1)) (equivVector G n).symm
+  Fintype.ofEquiv (List.Vector G (n ∸ 1)) (equivVector G n).symm
 
-theorem card [Fintype G] : Fintype.card (vectorsProdEqOne G n) = Fintype.card G ^ (n - 1) :=
-  (Fintype.card_congr (equivVector G n)).trans (card_vector (n - 1))
+theorem card [Fintype G] : Fintype.card (vectorsProdEqOne G n) = Fintype.card G ^ (n ∸ 1) :=
+  (Fintype.card_congr (equivVector G n)).trans (card_vector (n ∸ 1))
 
 variable {G n}
 variable (v : vectorsProdEqOne G n) (j k : ℕ)
@@ -493,10 +493,10 @@ end VectorsProdEqOne
 `p` in `G`. This is known as Cauchy's theorem. -/
 theorem _root_.exists_prime_orderOf_dvd_card {G : Type*} [Group G] [Fintype G] (p : ℕ)
     [hp : Fact p.Prime] (hdvd : p ∣ Fintype.card G) : ∃ x : G, orderOf x = p := by
-  have hp' : p - 1 ≠ 0 := mt tsub_eq_zero_iff_le.mp (not_le_of_gt hp.out.one_lt)
+  have hp' : p ∸ 1 ≠ 0 := mt Nat.monus_eq_zero_iff_le.mp (not_le_of_gt hp.out.one_lt)
   have Scard :=
     calc
-      p ∣ Fintype.card G ^ (p - 1) := hdvd.trans (dvd_pow (dvd_refl _) hp')
+      p ∣ Fintype.card G ^ (p ∸ 1) := hdvd.trans (dvd_pow (dvd_refl _) hp')
       _ = Fintype.card (vectorsProdEqOne G p) := (VectorsProdEqOne.card G p).symm
   let f : ℕ → vectorsProdEqOne G p → vectorsProdEqOne G p := fun k v =>
     VectorsProdEqOne.rotate v k
@@ -505,8 +505,9 @@ theorem _root_.exists_prime_orderOf_dvd_card {G : Type*} [Group G] [Fintype G] (
     VectorsProdEqOne.rotate_rotate v j k
   have hf3 : ∀ v, f p v = v := VectorsProdEqOne.rotate_length
   let σ :=
-    Equiv.mk (f 1) (f (p - 1)) (fun s => by rw [hf2, add_tsub_cancel_of_le hp.out.one_lt.le, hf3])
-      fun s => by rw [hf2, tsub_add_cancel_of_le hp.out.one_lt.le, hf3]
+    Equiv.mk (f 1) (f (p ∸ 1))
+      (fun s => by rw [hf2, Nat.add_monus_cancel_of_le hp.out.one_lt.le, hf3])
+      fun s => by rw [hf2, Nat.monus_add_cancel_of_le hp.out.one_lt.le, hf3]
   have hσ : ∀ k v, (σ ^ k) v = f k v := fun k =>
     Nat.rec (fun v => (hf1 v).symm) (fun k hk v => by
       rw [pow_succ, Perm.mul_apply, hk (σ v), Nat.succ_eq_one_add, ← hf2 1 k]
@@ -565,17 +566,17 @@ variable [DecidableEq α]
 
 /-- The partition corresponding to a permutation -/
 def partition (σ : Perm α) : (Fintype.card α).Partition where
-  parts := σ.cycleType + Multiset.replicate (Fintype.card α - #σ.support) 1
+  parts := σ.cycleType + Multiset.replicate (Fintype.card α ∸ #σ.support) 1
   parts_pos {n hn} := by
     rcases mem_add.mp hn with hn | hn
     · exact zero_lt_one.trans (one_lt_of_mem_cycleType hn)
     · exact lt_of_lt_of_le zero_lt_one (ge_of_eq (Multiset.eq_of_mem_replicate hn))
   parts_sum := by
     rw [sum_add, sum_cycleType, Multiset.sum_replicate, nsmul_eq_mul, Nat.cast_id, mul_one,
-      add_tsub_cancel_of_le σ.support.card_le_univ]
+      Nat.add_monus_cancel_of_le σ.support.card_le_univ]
 
 theorem parts_partition {σ : Perm α} :
-    σ.partition.parts = σ.cycleType + Multiset.replicate (Fintype.card α - #σ.support) 1 :=
+    σ.partition.parts = σ.cycleType + Multiset.replicate (Fintype.card α ∸ #σ.support) 1 :=
   rfl
 
 theorem filter_parts_partition_eq_cycleType {σ : Perm α} :

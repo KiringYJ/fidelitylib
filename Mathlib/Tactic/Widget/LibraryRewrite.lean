@@ -260,7 +260,7 @@ def checkAndSortRewriteLemmas (e : Expr) (rewrites : Array RewriteLemma) :
     (compare a.2.toString.length b.2.toString.length).then <|
     (compare a.1.stringLength b.1.stringLength).then <|
     (Name.cmp a.2 b.2)
-  return rewrites.qsort lt
+  return rewrites.qsort (hi := rewrites.size ∸ 1) lt
 
 /-- Return all applicable library rewrites of `e`.
 Note that the result may contain duplicate rewrites. These can be removed with `filterRewrites`. -/

@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Computability.PartrecCode
 public import Mathlib.Data.Set.Subsingleton
 
@@ -108,13 +109,13 @@ theorem comp₁ {n} (f : ℕ →. ℕ) {g : List.Vector ℕ n → ℕ} (hf : @Pa
 theorem rfindOpt {n} {f : List.Vector ℕ (n + 1) → ℕ} (hf : @Partrec' (n + 1) f) :
     @Partrec' n fun v => Nat.rfindOpt fun a => ofNat (Option ℕ) (f (a ::ᵥ v)) :=
   ((rfind <|
-        (of_prim (Primrec.nat_sub.comp (_root_.Primrec.const 1) Primrec.vector_head)).comp₁
-          (fun n => Part.some (1 - n)) hf).bind
-    ((prim Nat.Primrec'.pred).comp₁ Nat.pred hf)).of_eq
+        (of_prim (Primrec.nat_monus.comp (_root_.Primrec.const 1) Primrec.vector_head)).comp₁
+          (fun n => Part.some (1 ∸ n)) hf).bind
+    ((prim Nat.Primrec'.pred).comp₁ (fun n => Part.some (n ∸ 1)) hf)).of_eq
     fun v =>
     Part.ext fun b => by
-      simp only [Nat.rfindOpt, Nat.sub_eq_zero_iff_le, PFun.coe_val, Part.mem_bind_iff,
-        Part.mem_some_iff, Option.mem_def, Part.mem_coe]
+      simp only [Nat.rfindOpt, Nat.monus_eq_zero_iff_le, Part.mem_bind_iff,
+        Option.mem_def, Part.mem_coe]
       refine
         exists_congr fun a => (and_congr (iff_of_eq ?_) Iff.rfl).trans (and_congr_right fun h => ?_)
       · congr
@@ -124,8 +125,9 @@ theorem rfindOpt {n} {f : List.Vector ℕ (n + 1) → ℕ} (hf : @Partrec' (n + 
         simp only [Part.coe_some, Part.mem_some_iff] at this
         revert this; rcases f (a ::ᵥ v) with - | c <;> intro this
         · cases this
-        rw [← Option.some_inj, eq_comm]
-        rfl
+        simp only [Nat.succ_monus_one, Part.mem_some_iff]
+        change b = c ↔ some c = some b
+        exact eq_comm.trans Option.some_inj.symm
 
 open Nat.Partrec.Code
 

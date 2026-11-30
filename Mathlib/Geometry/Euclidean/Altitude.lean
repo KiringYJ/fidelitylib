@@ -5,6 +5,7 @@ Authors: Joseph Myers
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Geometry.Euclidean.Projection
 public import Mathlib.Analysis.InnerProductSpace.Projection.FiniteDimensional
 public import Mathlib.Analysis.InnerProductSpace.Affine
@@ -125,11 +126,11 @@ theorem finrank_direction_altitude {n : ℕ} [NeZero n] (s : Simplex ℝ P n) (i
   rw [direction_altitude]
   have h := Submodule.finrank_add_inf_finrank_orthogonal
     (vectorSpan_mono ℝ (Set.image_subset_range s.points {i}ᶜ))
-  have hn : (n - 1) + 1 = n := by
+  have hn : (n ∸ 1) + 1 = n := by
     have := NeZero.ne n
     cases n <;> lia
-  have hc : #({i}ᶜ) = (n - 1) + 1 := by
-    rw [card_compl, card_singleton, Fintype.card_fin, hn, add_tsub_cancel_right]
+  have hc : #({i}ᶜ) = (n ∸ 1) + 1 := by
+    rw [card_compl, card_singleton, Fintype.card_fin, hn, Nat.add_monus_cancel_right]
   refine add_left_cancel (_root_.trans h ?_)
   classical
   rw [s.independent.finrank_vectorSpan (Fintype.card_fin _), ← Finset.coe_singleton,
@@ -230,7 +231,7 @@ lemma altitudeFoot_mem_altitude {n : ℕ} [NeZero n] (s : Simplex ℝ P n) (i : 
 
 @[simp] lemma altitudeFoot_eq_point_rev (s : Simplex ℝ P 1) (i : Fin 2) :
     s.altitudeFoot i = s.points i.rev := by
-  simp [altitudeFoot, faceOpposite_point_eq_point_rev]
+  exact s.orthogonalProjectionSpan_faceOpposite_eq_point_rev i (s.points i)
 
 /-- Through a point on the altitude of a simplex, draw the perpendicular plane and restrict it to
 the affine span of the simplex. This is the same as shifting the base towards the vertex. -/

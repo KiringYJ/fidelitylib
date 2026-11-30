@@ -47,11 +47,12 @@ instance : Ord ApplyKey where
     (compare a.4 b.4)
 
 /-- Whether the two suggestions are duplicates of each other. -/
-def ApplyKey.isDuplicate (a b : ApplyKey) : MetaM Bool :=
-  pure (a.newGoals.size == b.newGoals.size) <&&>
-  a.newGoals.size.allM fun i _ =>
-    pure (a.newGoals[i]!.mvars.size == b.newGoals[i]!.mvars.size)
-      <&&> isExplicitEq a.newGoals[i]!.expr b.newGoals[i]!.expr
+def ApplyKey.isDuplicate (a b : ApplyKey) : MetaM Bool := do
+  unless a.newGoals.size == b.newGoals.size do return false
+  for x in a.newGoals, y in b.newGoals do
+    unless x.mvars.size == y.mvars.size do return false
+    unless ← isExplicitEq x.expr y.expr do return false
+  return true
 
 /-- Return the `apply` tactic that performs the application. -/
 private def tacticSyntax (lemmaName : Premise) (proof : Expr) (isClosing justLemmaName : Bool) :

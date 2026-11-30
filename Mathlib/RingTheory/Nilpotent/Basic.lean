@@ -5,6 +5,7 @@ Authors: Oliver Nash
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Finprod
 public import Mathlib.Algebra.FiniteSupport.Defs
 public import Mathlib.Algebra.GroupWithZero.Action.Defs
@@ -156,8 +157,8 @@ theorem add_pow_eq_zero_of_add_le_succ_of_pow_eq_zero (h_comm : Commute x y) {m 
 
 theorem add_pow_add_eq_zero_of_pow_eq_zero (h_comm : Commute x y) {m n : ℕ}
     (hx : x ^ m = 0) (hy : y ^ n = 0) :
-    (x + y) ^ (m + n - 1) = 0 :=
-  h_comm.add_pow_eq_zero_of_add_le_succ_of_pow_eq_zero hx hy <| by rw [← Nat.sub_le_iff_le_add]
+    (x + y) ^ (m + n ∸ 1) = 0 :=
+  h_comm.add_pow_eq_zero_of_add_le_succ_of_pow_eq_zero hx hy <| by rw [← Nat.monus_le_iff_le_add]
 
 theorem isNilpotent_add (h_comm : Commute x y) (hx : IsNilpotent x) (hy : IsNilpotent y) :
     IsNilpotent (x + y) := by

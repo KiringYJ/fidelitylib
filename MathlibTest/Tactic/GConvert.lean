@@ -69,14 +69,14 @@ example (p q : Nat → Prop) (h : ∃ y, p y) (h₁ : ∀ z, p z → q z) : ∃ 
   exact h₁ a h
 
 example (x y : ℝ) (h : ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x + n = y + ε) :
-    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - n := by
+    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - (n : ℝ) := by
   gconvert h using 5 with ε hε N n hn h_peel
-  guard_target =ₐ x - ε = y - n
+  guard_target =ₐ x - ε = y - (n : ℝ)
   linarith
 
 set_option linter.unusedTactic false in
 example (x y : ℝ) (h : ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x + n = y + ε) :
-    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - n := by
+    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - (n : ℝ) := by
   gconvert h using 5
   fail_if_success gconvert this using 0
   linarith
@@ -94,7 +94,7 @@ example (p q : ℝ → ℝ → Prop) (h : ∀ ε > 0, ∃ δ > 0, p ε δ)
   gconvert h with ε hε δ hδ h; exact hpq ε δ hε hδ h
 
 example (x y : ℝ) : (∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x + n = y + ε) ↔
-    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - n := by
+    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - (n : ℝ) := by
   congr! 6
   constructor
   all_goals
@@ -121,15 +121,15 @@ example : (∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, 1 / (n + 1 : ℚ) < ε) ↔
 /-! ## Use with `↔` goals -/
 
 example (x y : ℚ) (h : ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x + n = y + ε) :
-    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - n := by
+    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - (n : ℚ) := by
   intro ε hε
   gconvert (h ε hε) using 3
   guard_hyp this : x + ↑n = y + ε
-  guard_target =ₐ x - ε = y - n
+  guard_target =ₐ x - ε = y - (n : ℚ)
   linarith
 
 example (x y : ℝ) : (∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x + n = y + ε) ↔
-    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - n := by
+    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - (n : ℝ) := by
   congr! 6 with ε hε N n hn
   constructor
   all_goals
@@ -271,12 +271,12 @@ example (p q : ℝ → ℝ → Prop) (h : ∀ ε > 0, ∃ δ > 0, p ε δ)
   exact hpq ε δ hε hδ
 
 example (x y : ℚ) (h : ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x + n = y + ε) :
-    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - n := by
+    ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N, x - ε = y - (n : ℚ) := by
   revert h
   gcongr ∀ ε > 0, ∃ N, ∀ n ≥ _, ?_ with ε hε _ n hn
   intro this
   guard_hyp this : x + ↑n = y + ε
-  guard_target =ₐ x - ε = y - n
+  guard_target =ₐ x - ε = y - (n : ℚ)
   linarith
 
 example {f : ℝ → ℝ} (h : ∀ x : ℝ, ∀ᶠ y in 𝓝 x, |f y - f x| ≤ |y - x|) :

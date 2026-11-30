@@ -81,8 +81,8 @@ theorem succ_mul_centralBinom_succ (n : ℕ) :
     (n + 1) * (2 * (n + 1)).choose (n + 1) = (2 * n + 2).choose (n + 1) * (n + 1) := mul_comm _ _
     _ = (2 * n + 1).choose n * (2 * n + 2) := by rw [choose_succ_right_eq, choose_mul_succ_eq]
     _ = 2 * ((2 * n + 1).choose n * (n + 1)) := by ring
-    _ = 2 * ((2 * n + 1).choose n * (2 * n + 1 - n)) := by rw [two_mul n, add_assoc,
-                                                               Nat.add_sub_cancel_left]
+    _ = 2 * ((2 * n + 1).choose n * (2 * n + 1 ∸ n)) := by
+      rw [two_mul n, add_assoc, Nat.add_monus_cancel_left]
     _ = 2 * ((2 * n).choose n * (2 * n + 1)) := by rw [choose_mul_succ_eq]
     _ = 2 * (2 * n + 1) * (2 * n).choose n := by rw [mul_assoc, mul_comm (2 * n + 1)]
 
@@ -139,8 +139,8 @@ theorem two_dvd_centralBinom_succ (n : ℕ) : 2 ∣ centralBinom (n + 1) := by
       choose_succ_succ' (n + 1 + n) n, choose_symm_add, ← two_mul]
 
 theorem two_dvd_centralBinom_of_one_le {n : ℕ} (h : 0 < n) : 2 ∣ centralBinom n := by
-  rw [← Nat.succ_pred_eq_of_pos h]
-  exact two_dvd_centralBinom_succ n.pred
+  rw [← Nat.succ_monus_one_of_pos h]
+  exact two_dvd_centralBinom_succ (n ∸ 1)
 
 /-- A crucial lemma to ensure that Catalan numbers can be defined via their explicit formula
   `catalan n = n.centralBinom / (n + 1)`. -/

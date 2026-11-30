@@ -206,7 +206,7 @@ theorem modEq_iff_zsmul : a ≡ b [PMOD p] ↔ ∃ m : ℤ, m • p = b - a := b
   rw [modEq_iff_nsmul]
   constructor
   · rintro ⟨m, n, h⟩
-    use m - n
+    use (m : ℤ) - (n : ℤ)
     rw [sub_zsmul, ← sub_eq_add_neg, sub_eq_sub_iff_add_eq_add, add_comm b]
     exact mod_cast h
   · rintro ⟨m, h⟩

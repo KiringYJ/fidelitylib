@@ -5,6 +5,7 @@ Authors: María Inés de Frutos-Fernández, Fabrizio Barroero
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Module.NatInt
 public import Mathlib.Data.Nat.Choose.Sum
 
@@ -181,13 +182,13 @@ theorem multiset_image_add [Nonempty β] (s : Multiset β) (f_zero_le : ∀ x, f
     exact ⟨b, fun _ ↦ hb1, hb2⟩
 
 theorem multiset_powerset_image_add (n : ℕ) [CommMonoid α] (s : Multiset α) :
-    ∃ t : Multiset α, card t = card s - n ∧ (∀ x : α, x ∈ t → x ∈ s) ∧
-    f (map prod (powersetCard (card s - n) s)).sum ≤ f t.prod := by
+    ∃ t : Multiset α, card t = card s ∸ n ∧ (∀ x : α, x ∈ t → x ∈ s) ∧
+    f (map prod (powersetCard (card s ∸ n) s)).sum ≤ f t.prod := by
   set g := fun t : Multiset α ↦ t.prod
-  have hne : powersetCard (card s - n) s ≠ 0 := card_pos.mp
-    (card_powersetCard (s.card - n) s ▸ Nat.choose_pos ((card s).sub_le n))
+  have hne : powersetCard (card s ∸ n) s ≠ 0 := card_pos.mp
+    (card_powersetCard (s.card ∸ n) s ▸ Nat.choose_pos ((card s).sub_le n))
   obtain ⟨b, hb_in, hb_le⟩ := hna.multiset_image_add_of_nonempty g hne
-  have hb : b ≤ s ∧ card b = card s - n := by
+  have hb : b ≤ s ∧ card b = card s ∸ n := by
     rw [← mem_powersetCard]
     exact hb_in
   exact ⟨b, hb.2, fun x hx ↦ mem_of_le hb.left hx, hb_le⟩
@@ -234,8 +235,8 @@ lemma finset_image_add [Nonempty β] (f_zero_le : ∀ x, f 0 ≤ f x) :
     exact ⟨b, by simp, by simpa using f_zero_le (g b)⟩
   · exact (fun ⟨i, h, h'⟩ => ⟨i, fun _ ↦ h, h'⟩) <| hna.finset_image_add_of_nonempty g hs
 
-theorem finset_powerset_image_add [CommMonoid α] : ∃ u : s.powersetCard (s.card - n),
-    f ((s.powersetCard (s.card - n)).sum fun t ↦ ∏ i ∈ t, g i) ≤ f (∏ i ∈ u.val, g i) := by
+theorem finset_powerset_image_add [CommMonoid α] : ∃ u : s.powersetCard (s.card ∸ n),
+    f ((s.powersetCard (s.card ∸ n)).sum fun t ↦ ∏ i ∈ t, g i) ≤ f (∏ i ∈ u.val, g i) := by
   obtain ⟨b, hb_in, hb⟩ := hna.finset_image_add_of_nonempty (fun t ↦ ∏ i ∈ t, g i)
     (powersetCard_nonempty.mpr (s.card.sub_le n))
   exact ⟨⟨b, hb_in⟩, hb⟩
@@ -262,9 +263,9 @@ variable (a b n) in
   `n : ℕ` and `a b : α` we can find `m : ℕ` such that `m ≤ n` and
   `f ((a + b) ^ n) ≤ (f (a ^ m)) * (f (b ^ (n - m)))`. -/
 theorem add_pow_le [Mul R] [CommSemiring α] (f_mul : ∀ x y, f (x * y) ≤ f x * f y)
-    (hna : IsNonarchimedean f) : ∃ m < n + 1, f ((a + b) ^ n) ≤ f (a ^ m) * f (b ^ (n - m)) := by
+    (hna : IsNonarchimedean f) : ∃ m < n + 1, f ((a + b) ^ n) ≤ f (a ^ m) * f (b ^ (n ∸ m)) := by
   obtain ⟨m, hm_lt, hM⟩ := hna.finset_image_add_of_nonempty
-    (fun m => a ^ m * b ^ (n - m) * ↑(n.choose m)) (s := Finset.range (n + 1)) (by simp)
+    (fun m => a ^ m * b ^ (n ∸ m) * ↑(n.choose m)) (s := Finset.range (n + 1)) (by simp)
   simp only [Finset.mem_range] at hm_lt
   refine ⟨m, hm_lt, ?_⟩
   simp only [← add_pow] at hM

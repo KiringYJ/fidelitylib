@@ -55,12 +55,12 @@ public structure IsFredholm (f : M →ₗ[k] N) : Prop where
 /-- The index of a Fredholm linear map with sign convention `index = dim ker - dim coker`. -/
 @[nolint unusedArguments]
 public def index (f : M →ₗ[k] N) (_hf : f.IsFredholm) : ℤ :=
-  finrank k f.ker - finrank k (N ⧸ f.range)
+  (finrank k f.ker : _root_.Int) - (finrank k (N ⧸ f.range) : _root_.Int)
 
 variable {f : M →ₗ[k] N}
 
 public lemma index_eq_finrank_sub (hf : f.IsFredholm) :
-    f.index hf = finrank k f.ker - finrank k (N ⧸ f.range) := by
+    f.index hf = (finrank k f.ker : _root_.Int) - (finrank k (N ⧸ f.range) : _root_.Int) := by
   rfl
 
 public lemma IsFredholm.of_finiteDimensional [FiniteDimensional k M] [FiniteDimensional k N]
@@ -68,7 +68,7 @@ public lemma IsFredholm.of_finiteDimensional [FiniteDimensional k M] [FiniteDime
   ⟨inferInstance, inferInstance⟩
 
 @[simp] public lemma index_zero (h : (0 : M →ₗ[k] N).IsFredholm) :
-    (0 : M →ₗ[k] N).index h = finrank k M - finrank k N := by
+    (0 : M →ₗ[k] N).index h = (finrank k M : _root_.Int) - (finrank k N : _root_.Int) := by
   rw [index_eq_finrank_sub, ker_zero, range_zero]
   simpa using (Submodule.quotEquivOfEqBot _ rfl).finrank_eq
 
@@ -129,7 +129,7 @@ public lemma IsFredholm.neg (hf : f.IsFredholm) : (-f).IsFredholm := by
   rw [index_eq_finrank_sub, index_eq_finrank_sub, ker_neg, range_neg]
 
 public lemma index_eq_of_finiteDimensional [FiniteDimensional k M] [FiniteDimensional k N]
-    (h : f.IsFredholm) : f.index h = finrank k M - finrank k N := by
+    (h : f.IsFredholm) : f.index h = (finrank k M : _root_.Int) - (finrank k N : _root_.Int) := by
   -- `0 → f.ker → M → N → f.coker → 0`
   rw [index_eq_finrank_sub]
   have h₁ := f.range.finrank_quotient_add_finrank

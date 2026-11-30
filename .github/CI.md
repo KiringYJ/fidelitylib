@@ -61,6 +61,17 @@ declarations and ownership of proof uses and fails if traversal is incomplete.
 Review the report against the
 [official Lean boundary](../FORK_DESIGN.md#official-lean-and-operator-fidelity).
 
+For natural monus, the audit checks the primitive implementation of `Nat.monus`.
+Lean's `Nat.sub_le_iff_le_add'` proves its order law. `Nat.sub_eq_zero_of_le` and
+`Nat.add_sub_cancel'` establish the two linear arithmetic cases, and `Int.ofNat_sub`
+proves the signed cast formula under `b ≤ a`. The natural quotient proof uses
+`Nat.mod.inductionOn`, whose proof step is stated in the fork using monus. These
+official dependencies establish monus or quotient laws in the proof terms.
+`Nat.nextPowerOfTwo_eq_iff` specifies the least power of two above its input, with equality
+allowed. Subtraction in its termination measure is recorded as a proof dependency.
+The tactic scope also records `instSubNat` in Lean's elaboration and proof routines and
+`Substring.Raw.bsize`, which computes the byte distance between a substring's endpoints.
+
 After building the companion packages, Fidelity CI runs
 `python3 scripts/operator_fidelity_packages.py` to audit `Archive`,
 `Counterexamples`, `Wanted`, `MathlibTest`, and `FidelityTest`. A failed package

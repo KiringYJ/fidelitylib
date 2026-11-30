@@ -5,6 +5,7 @@ Authors: Nailin Guan, Jiedong Jiang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.LinearAlgebra.Quotient.Basic
 public import Mathlib.RingTheory.Ideal.Quotient.Defs
 public import Mathlib.Algebra.Algebra.Operations
@@ -57,8 +58,8 @@ lemma Ideal.Quotient.factor_ker (H : I ≤ J) [I.IsTwoSided] [J.IsTwoSided] :
 lemma Submodule.eq_factor_of_eq_factor_succ {p : ℕ → Submodule R M}
     (hp : Antitone p) (x : (n : ℕ) → M ⧸ (p n)) (h : ∀ m, x m = factor (hp m.le_succ) (x (m + 1)))
     {m n : ℕ} (g : m ≤ n) : x m = factor (hp g) (x n) := by
-  have : n = m + (n - m) := (Nat.add_sub_of_le g).symm
-  induction hmn : n - m generalizing m n with
+  have : n = m + (n ∸ m) := (Nat.add_monus_cancel_of_le g).symm
+  induction hmn : n ∸ m generalizing m n with
   | zero =>
     rw [hmn, Nat.add_zero] at this
     subst this
@@ -178,8 +179,8 @@ lemma factorPowSucc.isUnit_of_isUnit_image {n : ℕ} (npos : n > 0) {a : R ⧸ I
     _ = 1 := by
       rw [← eq, mul_sub, mul_one, sub_add_sub_cancel', sub_eq_self, ← map_mul,
         Ideal.Quotient.eq_zero_iff_mem, pow_add]
-      apply Ideal.mul_mem_mul hc (Ideal.mul_le_right (I := I ^ (n - 1)) _)
-      simpa only [← pow_add, Nat.sub_add_cancel npos] using! hc
+      apply Ideal.mul_mem_mul hc (Ideal.mul_le_right (I := I ^ (n ∸ 1)) _)
+      simpa only [← pow_add, Nat.monus_add_cancel_of_le npos] using! hc
 
 section powSMulQuotInclusion
 

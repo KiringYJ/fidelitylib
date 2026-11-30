@@ -5,6 +5,7 @@ Authors: Mario Carneiro, Floris van Doorn, Violeta Hernández Palacios
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.GroupWithZero.Divisibility
 public import Mathlib.Data.Nat.SuccPred
 public import Mathlib.Order.SuccPred.InitialSeg
@@ -843,10 +844,10 @@ theorem natCast_mul (m : ℕ) : ∀ n : ℕ, ((m * n : ℕ) : Ordinal) = m * n
   | n + 1 => by rw [Nat.mul_succ, Nat.cast_add, natCast_mul m n, Nat.cast_succ, mul_add_one]
 
 @[simp, norm_cast]
-theorem natCast_sub (m n : ℕ) : ((m - n : ℕ) : Ordinal) = m - n := by
+theorem natCast_sub (m n : ℕ) : ((m ∸ n : ℕ) : Ordinal) = (m : Ordinal) - (n : Ordinal) := by
   rcases le_total m n with h | h
-  · rw [tsub_eq_zero_iff_le.2 h, Ordinal.sub_eq_zero_iff_le.2 (Nat.cast_le.2 h), Nat.cast_zero]
-  · rw [← add_left_cancel_iff (a := ↑n), ← Nat.cast_add, add_tsub_cancel_of_le h,
+  · rw [Nat.monus_eq_zero_of_le h, Ordinal.sub_eq_zero_iff_le.2 (Nat.cast_le.2 h), Nat.cast_zero]
+  · rw [← add_left_cancel_iff (a := ↑n), ← Nat.cast_add, Nat.add_monus_cancel_of_le h,
       Ordinal.add_sub_cancel_of_le (Nat.cast_le.2 h)]
 
 @[simp, norm_cast]

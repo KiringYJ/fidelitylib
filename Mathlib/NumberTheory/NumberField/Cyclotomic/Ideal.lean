@@ -5,6 +5,7 @@ Authors: Xavier Roblot
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.NumberTheory.NumberField.Cyclotomic.Basic
 public import Mathlib.NumberTheory.NumberField.Ideal.KummerDedekind
 public import Mathlib.RingTheory.Polynomial.Cyclotomic.Factorization
@@ -24,7 +25,7 @@ In this file, we prove results about ideals in cyclotomic extensions of `ℚ`.
   above `p` in `ℚ(ζ_pᵏ)` is `1`.
 
 * `IsCyclotomicExtension.Rat.ramificationIdxIn_eq_of_prime_pow`: the ramification index of the prime
-  ideal above `p` in `ℚ(ζ_pᵏ)` is `p ^ (k - 1) * (p - 1)`.
+  ideal above `p` in `ℚ(ζ_pᵏ)` is `p ^ (k ∸ 1) * (p ∸ 1)`.
 
 * `IsCyclotomicExtension.Rat.inertiaDegIn_eq_of_not_dvd`: if the prime `p` does not divide `m`, then
   the inertia degree of `p` in `ℚ(ζₘ)` is the order of `p` modulo `m`.
@@ -36,7 +37,7 @@ In this file, we prove results about ideals in cyclotomic extensions of `ℚ`.
   not divide `m`, then the inertia degree of `p` in `ℚ(ζₙ)` is the order of `p` modulo `m`.
 
 * `IsCyclotomicExtension.Rat.ramificationIdxIn_eq`: write `n = p ^ (k + 1) * m` where the prime `p`
-  does not divide `m`, then the ramification index of `p` in `ℚ(ζₙ)` is `p ^ k * (p - 1)`.
+  does not divide `m`, then the ramification index of `p` in `ℚ(ζₙ)` is `p ^ k * (p ∸ 1)`.
 
 -/
 
@@ -122,7 +123,7 @@ theorem map_eq_span_zeta_sub_one_pow :
     ← Nat.card_eq_fintype_card, IsGalois.card_aut_eq_finrank]
 
 theorem ramificationIdx_span_zeta_sub_one :
-    ramificationIdx (span {hζ.toInteger - 1}) ℤ = p ^ k * (p - 1) := by
+    ramificationIdx (span {hζ.toInteger - 1}) ℤ = p ^ k * (p ∸ 1) := by
   have h := isPrime_span_zeta_sub_one p k hζ
   have hp0 : 𝒑 ≠ ⊥ := by simpa using hp.out.ne_zero
   rw [← Nat.totient_prime_pow_succ hp.out, ← finrank _ K,
@@ -161,7 +162,7 @@ theorem inertiaDeg_eq_of_prime_pow (P : Ideal (𝓞 K)) [hP₁ : P.IsPrime] [hP�
 
 include hK in
 theorem ramificationIdx_eq_of_prime_pow (P : Ideal (𝓞 K)) [hP₁ : P.IsPrime] [hP₂ : P.LiesOver 𝒑] :
-    ramificationIdx P ℤ = p ^ k * (p - 1) := by
+    ramificationIdx P ℤ = p ^ k * (p ∸ 1) := by
   rw [eq_span_zeta_sub_one_of_liesOver p k K hK.zeta_spec P, ramificationIdx_span_zeta_sub_one]
 
 include hK in
@@ -173,7 +174,7 @@ theorem inertiaDegIn_eq_of_prime_pow :
 
 include hK in
 theorem ramificationIdxIn_eq_of_prime_pow :
-    𝒑.ramificationIdxIn (𝓞 K) = p ^ k * (p - 1) := by
+    𝒑.ramificationIdxIn (𝓞 K) = p ^ k * (p ∸ 1) := by
   have : IsGalois ℚ K := isGalois {p ^ (k + 1)} ℚ K
   rw [ramificationIdxIn_eq_ramificationIdx 𝒑 (span {hK.zeta_spec.toInteger - 1}) Gal(K/ℚ),
     ramificationIdx_span_zeta_sub_one]
@@ -204,10 +205,10 @@ lemma associated_sub_one_of_isPrimitiveRoot [NeZero p] {η : K} (hη : IsPrimiti
 
 omit [NumberField K] hK in
 open Polynomial in
-/-- `(ζ - 1) ^ (p - 1)` is associated to `p`, where `ζ` is a primitive `p`-th root of unity and
+/-- `(ζ - 1) ^ (p ∸ 1)` is associated to `p`, where `ζ` is a primitive `p`-th root of unity and
 `p` is prime. -/
 theorem associated_zeta_sub_one_pow_prime :
-    Associated ((hζ.toInteger - 1) ^ (p - 1)) (p : 𝓞 K) := by
+    Associated ((hζ.toInteger - 1) ^ (p ∸ 1)) (p : 𝓞 K) := by
   rw [← eval_one_cyclotomic_prime (R := 𝓞 K) (p := p),
     cyclotomic_eq_prod_X_sub_primitiveRoots hζ.toInteger_isPrimitiveRoot, eval_prod]
   simp only [eval_sub, eval_X, eval_C]
@@ -224,7 +225,7 @@ theorem isCoprime_of_not_zeta_sub_one_dvd {x : 𝓞 K} (hx : ¬ hζ.toInteger - 
     IsCoprime (p : 𝓞 K) x := by
   rwa [← isCoprime_span_singleton_iff,  ← span_singleton_eq_span_singleton.mpr
     (associated_zeta_sub_one_pow_prime p hζ), ← span_singleton_pow,
-    IsCoprime.pow_left_iff (by grind [hp.out.one_lt]), isCoprime_iff_gcd,
+    IsCoprime.pow_left_iff (Nat.monus_pos_of_lt hp.out.one_lt), isCoprime_iff_gcd,
     (prime_span_singleton_iff.mpr
     hζ.zeta_sub_one_prime').irreducible.gcd_eq_one_iff, dvd_span_singleton, mem_span_singleton]
 
@@ -233,7 +234,7 @@ theorem inertiaDeg_span_zeta_sub_one' : inertiaDeg (span {hζ.toInteger - 1}) �
   exact inertiaDeg_span_zeta_sub_one p 0 hζ
 
 theorem ramificationIdx_span_zeta_sub_one' :
-    ramificationIdx (span {hζ.toInteger - 1}) ℤ = p - 1 := by
+    ramificationIdx (span {hζ.toInteger - 1}) ℤ = p ∸ 1 := by
   rw [← pow_one p] at hK hζ
   rw [ramificationIdx_span_zeta_sub_one p 0 hζ, pow_zero, one_mul]
 
@@ -264,7 +265,7 @@ theorem inertiaDeg_eq_of_prime (P : Ideal (𝓞 K)) [hP₁ : P.IsPrime] [hP₂ :
 
 include hK in
 theorem ramificationIdx_eq_of_prime (P : Ideal (𝓞 K)) [hP₁ : P.IsPrime] [hP₂ : P.LiesOver 𝒑] :
-    ramificationIdx P ℤ = p - 1 := by
+    ramificationIdx P ℤ = p ∸ 1 := by
   rw [eq_span_zeta_sub_one_of_liesOver' p K hK.zeta_spec P, ramificationIdx_span_zeta_sub_one']
 
 include hK in
@@ -275,7 +276,7 @@ theorem inertiaDegIn_eq_of_prime :
 
 include hK in
 theorem ramificationIdxIn_eq_of_prime :
-    𝒑.ramificationIdxIn (𝓞 K) = p - 1 := by
+    𝒑.ramificationIdxIn (𝓞 K) = p ∸ 1 := by
   rw [← pow_one p] at hK
   rw [ramificationIdxIn_eq_of_prime_pow p 0, pow_zero, one_mul]
 
@@ -348,7 +349,7 @@ variable {m p k} [IsCyclotomicExtension {n} ℚ K]
 open IntermediateField in
 private theorem inertiaDegIn_ramificationIdxIn_aux (hn : n = p ^ (k + 1) * m) (hm : ¬ p ∣ m) :
     𝒑.inertiaDegIn (𝓞 K) = orderOf (p : ZMod m) ∧
-      𝒑.ramificationIdxIn (𝓞 K) = p ^ k * (p - 1) := by
+      𝒑.ramificationIdxIn (𝓞 K) = p ^ k * (p ∸ 1) := by
   have : IsAbelianGalois ℚ K := IsCyclotomicExtension.isAbelianGalois {n} ℚ K
   have : NeZero m := ⟨fun h ↦ by simp [h] at hm⟩
   have : NeZero n := ⟨hn ▸ NeZero.ne (p ^ (k + 1) * m)⟩
@@ -407,10 +408,10 @@ theorem inertiaDegIn_eq (hn : n = p ^ (k + 1) * m) (hm : ¬ p ∣ m) :
 
 /--
 Write `n = p ^ (k + 1) * m` where the prime `p` does not divide `m`, then the ramification index
-of `p` in `ℚ(ζₙ)` is `p ^ k * (p - 1)`.
+of `p` in `ℚ(ζₙ)` is `p ^ k * (p ∸ 1)`.
 -/
 theorem ramificationIdxIn_eq (hn : n = p ^ (k + 1) * m) (hm : ¬ p ∣ m) :
-    𝒑.ramificationIdxIn (𝓞 K) = p ^ k * (p - 1) :=
+    𝒑.ramificationIdxIn (𝓞 K) = p ^ k * (p ∸ 1) :=
   (inertiaDegIn_ramificationIdxIn_aux n K hn hm).2
 
 theorem inertiaDeg_eq (hn : n = p ^ (k + 1) * m) (hm : ¬ p ∣ m) :
@@ -419,7 +420,7 @@ theorem inertiaDeg_eq (hn : n = p ^ (k + 1) * m) (hm : ¬ p ∣ m) :
   rw [← inertiaDegIn_eq_inertiaDeg 𝒑 P Gal(K/ℚ), inertiaDegIn_eq n K hn hm]
 
 theorem ramificationIdx_eq (hn : n = p ^ (k + 1) * m) (hm : ¬ p ∣ m) :
-    ramificationIdx P ℤ = p ^ k * (p - 1) := by
+    ramificationIdx P ℤ = p ^ k * (p ∸ 1) := by
   have : IsGalois ℚ K := isGalois {n} ℚ K
   rw [← ramificationIdxIn_eq_ramificationIdx 𝒑 P Gal(K/ℚ), ramificationIdxIn_eq n K hn hm]
 

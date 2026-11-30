@@ -60,7 +60,7 @@ def newNames (old new : Environment) : Array Name := Id.run do
   for (c, _) in new.constants.map₂.toList do
     unless old.constants.map₂.contains c do
       diffs := diffs.push c
-  pure <| diffs.qsort (·.toString < ·.toString)
+  pure <| diffs.qsort (hi := diffs.size ∸ 1) (·.toString < ·.toString)
 
 variable (newName : TSyntax `ident) in
 /--

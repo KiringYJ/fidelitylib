@@ -839,17 +839,17 @@ Such behaviour can be invoked in the new implementation by running `simp` with t
 simprocs and a discharger.
 -/
 
-example (m n : ℕ) (h : m ≤ n) (hm : (2 : ℚ) < n - m) :
-    (n : ℚ) / ((n : ℚ) - m) = (Checked.div 1 ((n - m : ℕ) : ℚ) (by
-    rw [Nat.cast_sub h]
+example (m n : ℕ) (h : m ≤ n) (hm : (2 : ℚ) < (n : ℚ) - (m : ℚ)) :
+    (n : ℚ) / ((n : ℚ) - (m : ℚ)) = (Checked.div 1 ((n ∸ m : ℕ) : ℚ) (by
+    rw [Nat.cast_monus h]
     exact (lt_trans (by norm_num) hm).ne'.isUnit)) * n := by
   simp [field]
-  guard_target = ((n - m : ℕ) : ℚ) = (n : ℚ) - m ∨ n = 0
-  exact Or.inl (Nat.cast_sub h)
+  guard_target = ((n ∸ m : ℕ) : ℚ) = (n : ℚ) - (m : ℚ) ∨ n = 0
+  exact Or.inl (Nat.cast_monus h)
 
-example (m n : ℕ) (h : m ≤ n) (hm : (2 : ℚ) < n - m) :
-    (n : ℚ) / ((n : ℚ) - m) = (Checked.div 1 ((n - m : ℕ) : ℚ) (by
-    rw [Nat.cast_sub h]
+example (m n : ℕ) (h : m ≤ n) (hm : (2 : ℚ) < (n : ℚ) - (m : ℚ)) :
+    (n : ℚ) / ((n : ℚ) - (m : ℚ)) = (Checked.div 1 ((n ∸ m : ℕ) : ℚ) (by
+    rw [Nat.cast_monus h]
     exact (lt_trans (by norm_num) hm).ne'.isUnit)) * n := by
   simp (disch := assumption) [field, div_eq_inv_mul₀]
 

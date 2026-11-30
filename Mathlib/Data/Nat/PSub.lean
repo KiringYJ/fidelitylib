@@ -76,12 +76,13 @@ theorem psub_eq_some {m : ℕ} : ∀ {n k}, psub m n = some k ↔ k + n = m
     simp [add_comm, add_left_comm]
 
 theorem psub_eq_none {m n : ℕ} : psub m n = none ↔ m < n := by
-  rcases s : psub m n
+  rcases s : psub m n with _ | k
   · simp only [true_iff]
     refine lt_of_not_ge fun h => ?_
     obtain ⟨k, e⟩ := le.dest h
     injection s.symm.trans (psub_eq_some.2 <| (add_comm _ _).trans e)
-  · grind [psub_eq_some]
+  · have hle : n ≤ m := (psub_eq_some.1 s) ▸ Nat.le_add_left n k
+    simp [not_lt.2 hle]
 
 /-- When the subtrahend is at most the minuend, the partial difference is their monus. -/
 theorem psub_eq_some_monus {m n : ℕ} (h : n ≤ m) : psub m n = some (m ∸ n) :=

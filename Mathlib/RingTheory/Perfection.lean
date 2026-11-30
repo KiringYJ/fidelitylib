@@ -5,6 +5,7 @@ Authors: Kenny Lau
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.CharP.Frobenius
 public import Mathlib.Algebra.CharP.Pi
 public import Mathlib.Algebra.CharP.Quotient
@@ -146,8 +147,8 @@ theorem coeffMonoidHom_iterate_powMonoidHom (f : Perfection M p) (n m : ℕ) :
     rw [Function.iterate_succ_apply', Nat.add_succ, coeffMonoidHom_powMonoidHom, ih]
 
 theorem coeffMonoidHom_iterate_powMonoidHom' (f : Perfection M p) (n m : ℕ) (hmn : m ≤ n) :
-    coeffMonoidHom M p n ((powMonoidHom p)^[m] f) = coeffMonoidHom M p (n - m) f := by
-  rw [← coeffMonoidHom_iterate_powMonoidHom f (n - m) m, Nat.sub_add_cancel hmn]
+    coeffMonoidHom M p n ((powMonoidHom p)^[m] f) = coeffMonoidHom M p (n ∸ m) f := by
+  rw [← coeffMonoidHom_iterate_powMonoidHom f (n ∸ m) m, Nat.monus_add_cancel_of_le hmn]
 
 set_option backward.isDefEq.respectTransparency.types false in
 /-- Given monoids `M` and `N`, with `M` being perfect,
@@ -278,7 +279,7 @@ theorem coeff_iterate_frobenius (f : Perfection R p) (n m : ℕ) :
   coeffMonoidHom_iterate_powMonoidHom ..
 
 theorem coeff_iterate_frobenius' (f : Perfection R p) (n m : ℕ) (hmn : m ≤ n) :
-    coeff R p n ((frobenius _ p)^[m] f) = coeff R p (n - m) f :=
+    coeff R p n ((frobenius _ p)^[m] f) = coeff R p (n ∸ m) f :=
   coeffMonoidHom_iterate_powMonoidHom' _ _ _ hmn
 
 theorem pthRoot_frobenius : (pthRoot R p).comp (frobenius _ p) = RingHom.id _ := by
@@ -300,7 +301,7 @@ theorem coeff_ne_zero_of_le {f : Perfection R p} {m n : ℕ} (hfm : coeff R p m 
 theorem coeff_surjective (h : Function.Surjective (frobenius R p)) (n : ℕ) :
     Function.Surjective (Perfection.coeff R p n) := by
   intro x
-  refine ⟨⟨fun m ↦ if h : n ≤ m then ?_ else x ^ p ^ (n - m), ?_⟩, ?_⟩
+  refine ⟨⟨fun m ↦ if h : n ≤ m then ?_ else x ^ p ^ (n ∸ m), ?_⟩, ?_⟩
   · induction h using Nat.leRec with
     | refl =>
       exact x
@@ -315,7 +316,7 @@ theorem coeff_surjective (h : Function.Surjective (frobenius R p)) (n : ℕ) :
     · subst h1
       simp [← frobenius_def]
     · have h1' : ¬ n ≤ m := by lia
-      have : n - m = (n - (m + 1)) + 1 := by lia
+      have : n ∸ m = (n ∸ (m + 1)) + 1 := by lia
       simp [h1, h1', this, pow_succ, pow_mul]
   · simp
 
@@ -672,7 +673,7 @@ theorem coeff_iterate_frobenius (m n : ℕ) (x : PreTilt O p) :
 
 /-- A variant of `PreTilt.coeff_iterate_frobenius` using `m-n` and `n`. -/
 theorem coeff_iterate_frobenius' (x : PreTilt O p) {m n : ℕ} (hmn : m ≤ n) :
-    coeff n ((frobenius _ p)^[m] x) = coeff (n - m) x :=
+    coeff n ((frobenius _ p)^[m] x) = coeff (n ∸ m) x :=
   Perfection.coeff_iterate_frobenius' _ _ _ hmn
 
 @[simp]

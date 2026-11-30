@@ -5,6 +5,7 @@ Authors: Johannes Hölzl, Floris van Doorn, Sébastien Gouëzel, Alex J. Best
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Divisibility.Basic
 public import Mathlib.Algebra.Group.Hom.Defs
 public import Mathlib.Algebra.BigOperators.Group.List.Defs
@@ -403,8 +404,8 @@ theorem headI_le_sum (L : List ℕ) : L.headI ≤ L.sum :=
   Nat.le.intro (headI_add_tail_sum L)
 
 /-- This relies on `default ℕ = 0`. -/
-theorem tail_sum (L : List ℕ) : L.tail.sum = L.sum - L.headI := by
-  rw [← headI_add_tail_sum L, add_comm, Nat.add_sub_cancel_right]
+theorem tail_sum (L : List ℕ) : L.tail.sum = L.sum ∸ L.headI := by
+  rw [← headI_add_tail_sum L, add_comm, Nat.add_monus_cancel_right]
 
 section Alternating
 

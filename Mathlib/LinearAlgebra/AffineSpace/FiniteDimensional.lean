@@ -5,6 +5,7 @@ Authors: Joseph Myers
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.FieldTheory.Finiteness
 public import Mathlib.LinearAlgebra.AffineSpace.Basis
 public import Mathlib.LinearAlgebra.AffineSpace.Simplex.Basic
@@ -163,7 +164,7 @@ theorem AffineIndependent.finrank_vectorSpan_image_finset [DecidableEq P]
     at hi'
   have hc : #(((s.image p).erase p₁).image (· -ᵥ p₁)) = n := by
     rw [Finset.card_image_of_injective _ (vsub_left_injective _), Finset.card_erase_of_mem hp₁]
-    exact Nat.pred_eq_of_eq_succ hc'
+    exact Nat.monus_one_eq_of_eq_succ hc'
   rwa [vectorSpan_eq_span_vsub_finset_right_ne k hp₁, finrank_span_finset_eq_card, hc]
 
 /-- The `vectorSpan` of a finite affinely independent family has
@@ -179,7 +180,7 @@ theorem AffineIndependent.finrank_vectorSpan [Fintype ι] {p : ι → P} (hi : A
 cardinality. -/
 lemma AffineIndependent.finrank_vectorSpan_add_one [Fintype ι] [Nonempty ι] {p : ι → P}
     (hi : AffineIndependent k p) : finrank k (vectorSpan k (Set.range p)) + 1 = Fintype.card ι := by
-  rw [hi.finrank_vectorSpan (tsub_add_cancel_of_le _).symm, tsub_add_cancel_of_le] <;>
+  rw [hi.finrank_vectorSpan (Nat.monus_add_cancel_of_le _).symm, Nat.monus_add_cancel_of_le] <;>
     exact Fintype.card_pos
 
 /-- The `vectorSpan` of a finite affinely independent family whose
@@ -214,7 +215,7 @@ theorem finrank_vectorSpan_image_finset_le [DecidableEq P] (p : ι → P) (s : F
   rw [vectorSpan_eq_span_vsub_finset_right_ne k hp₁]
   refine le_trans (finrank_span_finset_le_card (((s.image p).erase p₁).image fun p => p -ᵥ p₁)) ?_
   rw [Finset.card_image_of_injective _ (vsub_left_injective p₁), Finset.card_erase_of_mem hp₁,
-    tsub_le_iff_right, ← hc]
+    Nat.monus_le_iff_le_add, ← hc]
   apply Finset.card_image_le
 
 lemma affineSpan_image_ne_top_of_encard_le_finrank {s : Set ι} (hsfin : s.Finite)
@@ -251,8 +252,9 @@ theorem finrank_vectorSpan_range_le [Fintype ι] (p : ι → P) {n : ℕ} (hc : 
 /-- The `vectorSpan` of an indexed family of `n + 1` points has dimension at most `n`. -/
 lemma finrank_vectorSpan_range_add_one_le [Fintype ι] [Nonempty ι] (p : ι → P) :
     finrank k (vectorSpan k (Set.range p)) + 1 ≤ Fintype.card ι :=
-  (le_tsub_iff_right <| Nat.succ_le_iff.2 Fintype.card_pos).1 <| finrank_vectorSpan_range_le _ _
-    (tsub_add_cancel_of_le <| Nat.succ_le_iff.2 Fintype.card_pos).symm
+  (Nat.le_monus_iff_add_le <| Nat.succ_le_iff.2 Fintype.card_pos).1 <|
+    finrank_vectorSpan_range_le _ _
+    (Nat.monus_add_cancel_of_le <| Nat.succ_le_iff.2 Fintype.card_pos).symm
 
 /-- `n + 1` points are affinely independent if and only if their
 `vectorSpan` has dimension `n`. -/
@@ -300,9 +302,9 @@ lemma AffineIndependent.card_le_finrank_succ [Fintype ι] {p : ι → P} (hp : A
     Fintype.card ι ≤ Module.finrank k (vectorSpan k (Set.range p)) + 1 := by
   cases isEmpty_or_nonempty ι
   · simp [Fintype.card_eq_zero]
-  rw [← tsub_le_iff_right]
+  rw [← Nat.monus_le_iff_le_add]
   exact (affineIndependent_iff_le_finrank_vectorSpan _ _
-    (tsub_add_cancel_of_le <| Nat.one_le_iff_ne_zero.2 Fintype.card_ne_zero).symm).1 hp
+    (Nat.monus_add_cancel_of_le <| Nat.one_le_iff_ne_zero.2 Fintype.card_ne_zero).symm).1 hp
 
 open Finset in
 /-- If an affine independent finset is contained in the affine span of another finset, then its
@@ -398,9 +400,9 @@ theorem AffineIndependent.affineSpan_eq_top_iff_card_eq_finrank_add_one [FiniteD
     affineSpan k (Set.range p) = ⊤ ↔ Fintype.card ι = finrank k V + 1 := by
   constructor
   · intro h_tot
-    let n := Fintype.card ι - 1
+    let n := Fintype.card ι ∸ 1
     have hn : Fintype.card ι = n + 1 :=
-      (Nat.succ_pred_eq_of_pos (card_pos_of_affineSpan_eq_top k V P h_tot)).symm
+      (Nat.succ_monus_one_of_pos (card_pos_of_affineSpan_eq_top k V P h_tot)).symm
     rw [hn, ← finrank_top, ← (vectorSpan_eq_top_of_affineSpan_eq_top k V P) h_tot,
       ← hi.finrank_vectorSpan hn]
   · intro hc

@@ -5,6 +5,7 @@ Authors: Mitchell Horner
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Field
 public import Mathlib.Analysis.Convex.Deriv
 public import Mathlib.Analysis.Convex.Piecewise
@@ -49,15 +50,15 @@ theorem continuous_descPochhammer_eval : Continuous (descPochhammer 𝕜 n).eval
 
 lemma deriv_descPochhammer_eval_eq_sum_prod_range_erase (n : ℕ) (k : 𝕜) :
     deriv (descPochhammer 𝕜 n).eval k
-      = ∑ i ∈ Finset.range n, ∏ j ∈ (Finset.range n).erase i, (k - j) := by
-  have hd (j : ℕ) : HasDerivAt (fun x : 𝕜 ↦ x - j) 1 k := (hasDerivAt_id k).sub_const _
+      = ∑ i ∈ Finset.range n, ∏ j ∈ (Finset.range n).erase i, (k - (j : 𝕜)) := by
+  have hd (j : ℕ) : HasDerivAt (fun x : 𝕜 ↦ x - (j : 𝕜)) 1 k := (hasDerivAt_id k).sub_const _
   simp only [descPochhammer_eval_eq_prod_range]
   rw [deriv_fun_finsetProd (fun i _ ↦ (hd i).differentiableAt)]
   simp only [(hd _).deriv, smul_eq_mul, mul_one]
 
 /-- `deriv (descPochhammer ℝ n)` is monotone on `(n-1, ∞)`. -/
 lemma monotoneOn_deriv_descPochhammer_eval (n : ℕ) :
-    MonotoneOn (deriv (descPochhammer ℝ n).eval) (Set.Ioi (n - 1 : ℝ)) := by
+    MonotoneOn (deriv (descPochhammer ℝ n).eval) (Set.Ioi ((n : _root_.Real) - 1 : ℝ)) := by
   induction n with
   | zero => simp [monotoneOn_const]
   | succ n ih =>
@@ -68,43 +69,44 @@ lemma monotoneOn_deriv_descPochhammer_eval (n : ℕ) :
     intro j hj
     rw [Finset.mem_erase, Finset.mem_range] at hj
     apply sub_nonneg_of_le
-    exact ha.le.trans' (mod_cast Nat.le_pred_of_lt hj.2)
+    exact ha.le.trans' (mod_cast Nat.le_monus_one_of_lt hj.2)
 
 /-- `descPochhammer ℝ n` is convex on `[n-1, ∞)`. -/
 theorem convexOn_descPochhammer_eval (n : ℕ) :
-    ConvexOn ℝ (Set.Ici (n - 1 : ℝ)) (descPochhammer ℝ n).eval := by
+    ConvexOn ℝ (Set.Ici ((n : _root_.Real) - 1 : ℝ)) (descPochhammer ℝ n).eval := by
   rcases n.eq_zero_or_pos with h_eq | _
   · simp [h_eq, convexOn_const, convex_Ici]
-  · apply MonotoneOn.convexOn_of_deriv (convex_Ici (n - 1 : ℝ))
+  · apply MonotoneOn.convexOn_of_deriv (convex_Ici ((n : _root_.Real) - 1 : ℝ))
       continuous_descPochhammer_eval.continuousOn
       differentiable_descPochhammer_eval.differentiableOn
     rw [interior_Ici]
     exact monotoneOn_deriv_descPochhammer_eval n
 
 private lemma piecewise_Ici_descPochhammer_eval_zero_eq_descFactorial (k n : ℕ) :
-    (Set.Ici (n - 1 : ℝ)).piecewise (descPochhammer ℝ n).eval 0 k
+    (Set.Ici ((n : _root_.Real) - 1 : ℝ)).piecewise (descPochhammer ℝ n).eval 0 k
       = k.descFactorial n := by
   rw [Set.piecewise, descPochhammer_eval_eq_descFactorial, ite_eq_left_iff, Set.mem_Ici, not_le,
     eq_comm, Pi.zero_apply, Nat.cast_eq_zero, Nat.descFactorial_eq_zero_iff_lt, ← @Nat.cast_lt ℝ]
   exact (sub_lt_self (n : ℝ) zero_lt_one).trans'
 
 private lemma convexOn_piecewise_Ici_descPochhammer_eval_zero (hn : n ≠ 0) :
-    ConvexOn ℝ Set.univ ((Set.Ici (n - 1 : ℝ)).piecewise (descPochhammer ℝ n).eval 0) := by
+    ConvexOn ℝ Set.univ ((Set.Ici ((n : ℝ) - 1 : ℝ)).piecewise (descPochhammer ℝ n).eval 0) := by
   rw [← Nat.pos_iff_ne_zero] at hn
   apply convexOn_univ_piecewise_Ici_of_monotoneOn_Ici_antitoneOn_Iic
-    (convexOn_descPochhammer_eval n) (convexOn_const 0 (convex_Iic (n - 1 : ℝ)))
+    (convexOn_descPochhammer_eval n) (convexOn_const 0 (convex_Iic ((n : _root_.Real) - 1 : ℝ)))
     (monotoneOn_descPochhammer_eval n) antitoneOn_const
-  simpa [← Nat.cast_pred hn] using descPochhammer_eval_coe_nat_of_lt (Nat.sub_one_lt_of_lt hn)
+  simpa [← Nat.cast_monus_one hn] using
+    descPochhammer_eval_coe_nat_of_lt (Nat.monus_one_lt_of_lt hn)
 
 /-- Special case of **Jensen's inequality** for `Nat.descFactorial`. -/
 theorem descPochhammer_eval_le_sum_descFactorial
     (hn : n ≠ 0) {ι : Type*} {t : Finset ι} (p : ι → ℕ) (w : ι → ℝ)
-    (h₀ : ∀ i ∈ t, 0 ≤ w i) (h₁ : ∑ i ∈ t, w i = 1) (h_avg : n - 1 ≤ ∑ i ∈ t, w i * p i) :
+    (h₀ : ∀ i ∈ t, 0 ≤ w i) (h₁ : ∑ i ∈ t, w i = 1) (h_avg : (n : ℝ) - 1 ≤ ∑ i ∈ t, w i * p i) :
     (descPochhammer ℝ n).eval (∑ i ∈ t, w i * p i)
       ≤ ∑ i ∈ t, w i * (p i).descFactorial n := by
-  let f : ℝ → ℝ := (Set.Ici (n - 1 : ℝ)).piecewise (descPochhammer ℝ n).eval 0
+  let f : ℝ → ℝ := (Set.Ici ((n : _root_.Real) - 1 : ℝ)).piecewise (descPochhammer ℝ n).eval 0
   suffices h_jensen : f (∑ i ∈ t, w i • p i) ≤ ∑ i ∈ t, w i • f (p i) by
-    simpa only [smul_eq_mul, f, Set.piecewise_eq_of_mem (Set.Ici (n - 1 : ℝ)) _ _ h_avg,
+    simpa only [smul_eq_mul, f, Set.piecewise_eq_of_mem (Set.Ici ((n : ℝ) - 1 : ℝ)) _ _ h_avg,
       piecewise_Ici_descPochhammer_eval_zero_eq_descFactorial] using h_jensen
   exact ConvexOn.map_sum_le (p := fun i ↦ (p i : ℝ))
     (convexOn_piecewise_Ici_descPochhammer_eval_zero hn) h₀ h₁ (by simp) (by simp)
@@ -112,7 +114,7 @@ theorem descPochhammer_eval_le_sum_descFactorial
 /-- Special case of **Jensen's inequality** for `Nat.choose`. -/
 theorem descPochhammer_eval_div_factorial_le_sum_choose
     (hn : n ≠ 0) {ι : Type*} {t : Finset ι} (p : ι → ℕ) (w : ι → ℝ)
-    (h₀ : ∀ i ∈ t, 0 ≤ w i) (h₁ : ∑ i ∈ t, w i = 1) (h_avg : n - 1 ≤ ∑ i ∈ t, w i * p i) :
+    (h₀ : ∀ i ∈ t, 0 ≤ w i) (h₁ : ∑ i ∈ t, w i = 1) (h_avg : (n : ℝ) - 1 ≤ ∑ i ∈ t, w i * p i) :
     (descPochhammer ℝ n).eval (∑ i ∈ t, w i * p i) / (n.factorial : ℝ)
       ≤ ∑ i ∈ t, w i * (p i).choose n := by
   simp_rw [Nat.cast_choose_eq_descPochhammer_div,

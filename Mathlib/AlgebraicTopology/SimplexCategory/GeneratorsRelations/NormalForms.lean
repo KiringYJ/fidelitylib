@@ -5,6 +5,7 @@ Authors: Robin Carlier
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.AlgebraicTopology.SimplexCategory.GeneratorsRelations.EpiMono
 /-! # Normal forms for morphisms in `SimplexCategoryGenRel`.
 
@@ -218,7 +219,7 @@ are junk values. -/
 def simplicialEvalσ (L : List ℕ) : ℕ → ℕ :=
   fun j ↦ match L with
   | [] => j
-  | a :: L => if a < simplicialEvalσ L j then simplicialEvalσ L j - 1 else simplicialEvalσ L j
+  | a :: L => if a < simplicialEvalσ L j then simplicialEvalσ L j ∸ 1 else simplicialEvalσ L j
 
 @[grind ←]
 lemma simplicialEvalσ_of_le_mem (j : ℕ) (hj : ∀ k ∈ L, j ≤ k) : simplicialEvalσ L j = j := by
@@ -246,7 +247,7 @@ lemma simplicialEvalσ_of_isAdmissible
     subst hk
     set a₀ := hL.head
     have aux (t : Fin (m₂ + 2)) :
-        (a₀.predAbove t : ℕ) = if a < ↑t then (t : ℕ) - 1 else ↑t := by
+        (a₀.predAbove t : ℕ) = if a < ↑t then (t : ℕ) ∸ 1 else ↑t := by
       simp only [Fin.predAbove, a₀]
       split_ifs with h₁ h₂ h₂
       · rfl

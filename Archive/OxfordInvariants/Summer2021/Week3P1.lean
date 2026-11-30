@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
@@ -94,7 +95,7 @@ theorem OxfordInvariants.Week3P1 (n : ℕ) (a : ℕ → ℕ) (a_pos : ∀ i ≤ 
   rsuffices ⟨b, hb, -⟩ :
     ∃ b : ℕ,
       (b : α) = ∑ i : Fin (n + 1), week3Summand a a_pos i ∧
-        a (n + 1) ∣ a n * b - a 0
+        a (n + 1) ∣ a n * b ∸ a 0
   · exact ⟨b, hb⟩
   induction n with
   | zero =>
@@ -117,30 +118,30 @@ theorem OxfordInvariants.Week3P1 (n : ℕ) (a : ℕ → ℕ) (a_pos : ∀ i ≤ 
           (mul_nonneg (Nat.cast_nonneg _) (Nat.cast_nonneg _))) (Finset.mem_univ (Fin.last n))
     have hden : a (n + 1) ≠ 0 := (a_prev _ le_rfl).ne'
     let q := Nat.euclideanDiv (a n + a (n + 2)) (a (n + 1)) hden
-    let r := Nat.euclideanDiv (a n * b - a 0) (a (n + 1)) hden
+    let r := Nat.euclideanDiv (a n * b ∸ a 0) (a (n + 1)) hden
     have hq : a (n + 1) * q = a n + a (n + 2) := by
       simpa only [q, Nat.mod_eq_zero_of_dvd hdiv, Nat.add_zero] using
         Nat.euclideanDiv_mul_add_mod (a n + a (n + 2)) (a (n + 1)) hden
-    have hr : a (n + 1) * r = a n * b - a 0 := by
+    have hr : a (n + 1) * r = a n * b ∸ a 0 := by
       simpa only [r, Nat.mod_eq_zero_of_dvd han, Nat.add_zero] using
-        Nat.euclideanDiv_mul_add_mod (a n * b - a 0) (a (n + 1)) hden
-    refine ⟨q * b - r, ?_, ?_⟩
+        Nat.euclideanDiv_mul_add_mod (a n * b ∸ a 0) (a (n + 1)) hden
+    refine ⟨q * b ∸ r, ?_, ?_⟩
     · calc
-        ((q * b - r : ℕ) : α) =
+        ((q * b ∸ r : ℕ) : α) =
             ((a n : α) + a (n + 2)) / (a (n + 1) : α) * b -
-              (a n * (b : α) - a 0) / (a (n + 1) : α) := by
+              (a n * (b : α) - (a 0 : α)) / (a (n + 1) : α) := by
           have hle : r ≤ q * b := by
-            change Nat.euclideanDiv (a n * b - a 0) (a (n + 1)) hden ≤ q * b
-            have hbnd : a n * b - a 0 ≤ a (n + 1) * (q * b) := by
+            change Nat.euclideanDiv (a n * b ∸ a 0) (a (n + 1)) hden ≤ q * b
+            have hbnd : a n * b ∸ a 0 ≤ a (n + 1) * (q * b) := by
               rw [← mul_assoc, hq, add_mul]
-              exact tsub_le_self.trans (Nat.le_add_right _ _)
+              exact Nat.monus_le_self.trans (Nat.le_add_right _ _)
             apply Nat.le_of_lt_succ ((Nat.euclideanDiv_lt_iff_lt_mul hden).2 ?_)
             rw [Nat.mul_succ]
             exact hbnd.trans_lt (Nat.lt_add_of_pos_right (Nat.pos_of_ne_zero hden))
-          rw [Nat.cast_sub hle, Nat.cast_mul]
+          rw [Nat.cast_monus hle, Nat.cast_mul]
           dsimp only [q, r]
           rw [Nat.cast_div hdiv hmid, Nat.cast_div han hmid,
-            Nat.cast_add, Nat.cast_sub ha₀, Nat.cast_mul]
+            Nat.cast_add, Nat.cast_monus ha₀, Nat.cast_mul]
         _ = (a (n + 2) : α) / (a (n + 1) : α) * b + (a 0 : α) / (a (n + 1) : α) := by
           rw [add_div, add_mul, sub_div, mul_div_right_comm₀, add_sub_sub_cancel]
         _ = ∑ i : Fin (n + 2), week3Summand a a_pos i := by
@@ -152,6 +153,6 @@ theorem OxfordInvariants.Week3P1 (n : ℕ) (a : ℕ → ℕ) (a_pos : ∀ i ≤ 
             rw [← mul_div_assoc₀, ← mul_div_right_comm₀, ← mul_assoc, mul_div_cancel_right₀,
               mul_comm (a (n + 2) : α) (a 0 : α)]
           · exact (mul_div_mul_right _ _).symm
-    · rw [Nat.mul_sub, ← mul_assoc, hq, add_mul, hr,
-        add_tsub_tsub_cancel ha₀, add_tsub_cancel_right]
+    · rw [Nat.mul_monus, ← mul_assoc, hq, add_mul, hr,
+        Nat.add_monus_monus_cancel ha₀, Nat.add_monus_cancel_right]
       exact dvd_mul_right _ _

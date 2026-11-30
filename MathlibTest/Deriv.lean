@@ -7,8 +7,10 @@ open Real
 
 @[local simp] private theorem deriv_real_fun_pow (f : ℝ → ℝ) (x : ℝ)
     (hf : DifferentiableAt ℝ f x id) (n : ℕ) :
-    deriv (fun y ↦ f y ^ n) x id = n * f x ^ (n - 1) * deriv f x id := by
-  simpa only [Pi.pow_def] using deriv_pow hf n
+    deriv (fun y ↦ f y ^ n) x id = n * f x ^ (n ∸ 1) * deriv f x id := by
+  have h := deriv_pow hf n
+  simp only [Pi.pow_def] at h
+  exact h
 
 attribute [local simp] deriv_const_add_id
 

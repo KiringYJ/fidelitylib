@@ -6,6 +6,7 @@ Authors: Geoffrey Irving
 module
 
 public import Aesop
+public import Mathlib.Data.Nat.Monus.Lemmas
 public meta import Mathlib.Tactic.Bound.Attribute
 public meta import Mathlib.Tactic.NormNum.Core
 public import Mathlib.Tactic.Bound.Attribute
@@ -122,16 +123,22 @@ that do not require additional imports within this file.
 attribute [bound] le_refl
 
 -- 0 ≤, 0 <
+/-- A strict inequality gives a positive named natural monus. -/
+@[bound] theorem natMonus_pos_of_lt {a b : Nat} (h : a < b) : 0 < Nat.monus b a :=
+  Nat.monus_pos_of_lt h
+
 attribute [bound] sq_nonneg Nat.cast_nonneg abs_nonneg Nat.zero_lt_succ pow_pos pow_nonneg
   sub_nonneg_of_le sub_pos_of_lt inv_nonneg_of_nonneg inv_pos_of_pos tsub_pos_of_lt mul_pos
-  mul_nonneg div_pos div_nonneg add_nonneg
+  mul_nonneg div_pos div_nonneg add_nonneg Nat.monus_pos_of_lt
 
 -- 1 ≤, ≤ 1
 attribute [bound] Nat.one_le_cast_of_le one_le_mul_of_one_le_of_one_le
 
 -- ≤
 attribute [bound] le_abs_self neg_abs_le neg_le_neg tsub_le_tsub_right mul_le_mul_of_nonneg_left
-  mul_le_mul_of_nonneg_right le_add_of_nonneg_right le_add_of_nonneg_left le_mul_of_one_le_right
+  Nat.monus_le_monus GCongr.natMonus_le mul_le_mul_of_nonneg_right
+  le_add_of_nonneg_right le_add_of_nonneg_left
+  le_mul_of_one_le_right
   mul_le_of_le_one_right sub_le_sub add_le_add mul_le_mul
 
 -- <

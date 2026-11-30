@@ -179,7 +179,7 @@ end Binet
 -- literal is skipped, without an error; the ℝ rank is then evaluated by recognizing the
 -- identity matrix
 example :
-    Matrix.rank (R := ℤ) !![1, 2; 2, 4] = Matrix.rank (R := ℝ) !![1, 0; 0, 1] - 1 := by
+    Matrix.rank (R := ℤ) !![1, 2; 2, 4] = Matrix.rank (R := ℝ) !![1, 0; 0, 1] ∸ 1 := by
   simp only [norm_rank]
   simp [← Matrix.one_fin_two, Matrix.rank_one]
 

@@ -5,6 +5,7 @@ Authors: Jeremy Avigad, Leonardo de Moura
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Nat.Units
 public import Mathlib.Algebra.GroupWithZero.Divisibility
 public import Mathlib.Algebra.GroupWithZero.Nat
@@ -48,7 +49,8 @@ theorem gcd_gcd_gcd_left (a b c : ℕ) : (c.gcd a).gcd (c.gcd b) = c.gcd (a.gcd 
 /-! Lemmas where one argument consists of addition of a multiple of the other -/
 
 @[simp]
-theorem pow_sub_one_mod_pow_sub_one (a b c : ℕ) : (a ^ c - 1) % (a ^ b - 1) = a ^ (c % b) - 1 := by
+theorem pow_monus_one_mod_pow_monus_one (a b c : ℕ) :
+    (a ^ c ∸ 1) % (a ^ b ∸ 1) = a ^ (c % b) ∸ 1 := by
   rcases eq_zero_or_pos a with rfl | ha0
   · simp [zero_pow_eq]; split_ifs <;> simp
   rcases Nat.eq_or_lt_of_le ha0 with rfl | ha1
@@ -57,20 +59,22 @@ theorem pow_sub_one_mod_pow_sub_one (a b c : ℕ) : (a ^ c - 1) % (a ^ b - 1) = 
   · simp
   rcases lt_or_ge c b with h | h
   · rw [mod_eq_of_lt, mod_eq_of_lt h]
-    rwa [Nat.sub_lt_sub_iff_right (one_le_pow c a ha0), Nat.pow_lt_pow_iff_right ha1]
-  · suffices a ^ (c - b + b) - 1 = a ^ (c - b) * (a ^ b - 1) + (a ^ (c - b) - 1) by
-      rw [← Nat.sub_add_cancel h, add_mod_right, this, add_mod, mul_mod, mod_self,
-        mul_zero, zero_mod, zero_add, mod_mod, pow_sub_one_mod_pow_sub_one]
-    rw [← Nat.add_sub_assoc (one_le_pow (c - b) a ha0), ← mul_add_one, pow_add,
-      Nat.sub_add_cancel (one_le_pow b a ha0)]
+    rwa [Nat.monus_lt_monus_iff_right (one_le_pow c a ha0), Nat.pow_lt_pow_iff_right ha1]
+  · suffices a ^ (c ∸ b + b) ∸ 1 = a ^ (c ∸ b) * (a ^ b ∸ 1) + (a ^ (c ∸ b) ∸ 1) by
+      rw [← Nat.monus_add_cancel_of_le h, add_mod_right, this, add_mod, mul_mod, mod_self,
+        mul_zero, zero_mod, zero_add, mod_mod, pow_monus_one_mod_pow_monus_one]
+    rw [← Nat.add_monus_assoc (one_le_pow (c ∸ b) a ha0), ← mul_add_one, pow_add,
+      Nat.monus_add_cancel_of_le (one_le_pow b a ha0)]
+termination_by c
+decreasing_by exact Nat.monus_lt (Nat.lt_of_lt_of_le hb0 h) hb0
 
 @[simp]
-theorem pow_sub_one_gcd_pow_sub_one (a b c : ℕ) :
-    gcd (a ^ b - 1) (a ^ c - 1) = a ^ gcd b c - 1 := by
+theorem pow_monus_one_gcd_pow_monus_one (a b c : ℕ) :
+    gcd (a ^ b ∸ 1) (a ^ c ∸ 1) = a ^ gcd b c ∸ 1 := by
   rcases eq_zero_or_pos b with rfl | hb
   · simp
   replace hb : c % b < b := mod_lt c hb
-  rw [gcd_rec, pow_sub_one_mod_pow_sub_one, pow_sub_one_gcd_pow_sub_one, ← gcd_rec]
+  rw [gcd_rec, pow_monus_one_mod_pow_monus_one, pow_monus_one_gcd_pow_monus_one, ← gcd_rec]
 
 /-! ### `lcm` and divisibility -/
 
@@ -181,20 +185,22 @@ lemma Coprime.of_dvd (ha : a₁ ∣ a₂) (hb : b₁ ∣ b₂) (h : Coprime a₂
   (h.of_dvd_left ha).of_dvd_right hb
 
 @[simp]
-theorem coprime_sub_self_left {m n : ℕ} (h : m ≤ n) : Coprime (n - m) m ↔ Coprime n m := by
-  rw [Coprime, Coprime, gcd_sub_self_left h]
+theorem coprime_monus_self_left {m n : ℕ} (h : m ≤ n) : Coprime (n ∸ m) m ↔ Coprime n m := by
+  conv_rhs => rw [← Nat.monus_add_cancel_of_le h]
+  simp
 
 @[simp]
-theorem coprime_sub_self_right {m n : ℕ} (h : m ≤ n) : Coprime m (n - m) ↔ Coprime m n := by
-  rw [Coprime, Coprime, gcd_sub_self_right h]
+theorem coprime_monus_self_right {m n : ℕ} (h : m ≤ n) : Coprime m (n ∸ m) ↔ Coprime m n := by
+  conv_rhs => rw [← Nat.monus_add_cancel_of_le h]
+  simp
 
 @[simp]
-theorem coprime_self_sub_left {m n : ℕ} (h : m ≤ n) : Coprime (n - m) n ↔ Coprime m n := by
-  rw [Coprime, Coprime, gcd_self_sub_left h]
+theorem coprime_self_monus_left {m n : ℕ} (h : m ≤ n) : Coprime (n ∸ m) n ↔ Coprime m n := by
+  rw [Coprime, Coprime, gcd_self_monus_left h]
 
 @[simp]
-theorem coprime_self_sub_right {m n : ℕ} (h : m ≤ n) : Coprime n (n - m) ↔ Coprime n m := by
-  rw [Coprime, Coprime, gcd_self_sub_right h]
+theorem coprime_self_monus_right {m n : ℕ} (h : m ≤ n) : Coprime n (n ∸ m) ↔ Coprime n m := by
+  rw [Coprime, Coprime, gcd_self_monus_right h]
 
 @[simp]
 theorem coprime_pow_left_iff {n : ℕ} (hn : 0 < n) (a b : ℕ) :

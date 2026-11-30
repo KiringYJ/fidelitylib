@@ -126,7 +126,8 @@ open Mathlib.MoveAdd
 
 #guard
   (let dat := [(0, true), (1, false), (2, true)]
-   #[0, 1, 2, 3, 4].qsort (weight dat · ≤ weight dat ·) = #[0, 2, 3, 4, 1])
+   let xs := #[0, 1, 2, 3, 4]
+   xs.qsort (hi := xs.size ∸ 1) (weight dat · ≤ weight dat ·) = #[0, 2, 3, 4, 1])
 
 #guard false = ( reorderUsing [0, 1, 2] [(0, false)] = [1, 2, 0] &&
                  reorderUsing [0, 1, 2] [(1, true)] = [1, 0, 2] &&

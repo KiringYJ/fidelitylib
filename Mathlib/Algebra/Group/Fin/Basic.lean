@@ -5,6 +5,7 @@ Authors: Yakov Pechersky
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Basic
 public import Mathlib.Algebra.NeZero
 public import Mathlib.Data.Nat.Cast.Defs
@@ -68,9 +69,9 @@ instance addCommGroup (n : ℕ) [NeZero n] : AddCommGroup (Fin n) where
   __ := addCommMonoid n
   __ := neg n
   neg_add_cancel := fun ⟨a, ha⟩ ↦
-    Fin.ext <| (Nat.mod_add_mod _ _ _).trans <| by
-      rw [Fin.val_zero, Nat.sub_add_cancel, Nat.mod_self]
-      exact Nat.le_of_lt ha
+    Fin.ext <| by
+      change ((n ∸ a) % n + a) % n = 0
+      rw [Nat.mod_add_mod, Nat.monus_add_cancel_of_le (Nat.le_of_lt ha), Nat.mod_self]
   sub := Fin.sub
   sub_eq_add_neg := fun ⟨a, ha⟩ ⟨b, hb⟩ ↦
     Fin.ext <| by simp [Fin.sub_def, Fin.neg_def, Fin.add_def, Nat.add_comm]
@@ -101,7 +102,7 @@ theorem intCast_def' {n : Nat} [NeZero n] (x : Int) :
     (x : Fin n) = if 0 ≤ x then ↑x.natAbs else -↑x.natAbs :=
   Fin.intCast_def _
 
-lemma coe_sub_one (a : Fin (n + 1)) : ↑(a - 1) = if a = 0 then n else a - 1 := by
+lemma coe_sub_one (a : Fin (n + 1)) : ↑(a - 1) = if a = 0 then n else a ∸ 1 := by
   cases n
   · simp
   split_ifs with h

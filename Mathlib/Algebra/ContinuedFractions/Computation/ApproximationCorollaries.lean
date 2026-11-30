@@ -5,6 +5,7 @@ Authors: Kevin Kappelmann
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.ContinuedFractions.Computation.Approximations
 public import Mathlib.Algebra.ContinuedFractions.ConvergentsEquiv
 public import Mathlib.Algebra.Order.Archimedean.Basic
@@ -112,7 +113,7 @@ theorem of_convergence_epsilon :
     have nB_ineq : (fib (n + 2) : K) ≤ nB :=
       succ_nth_fib_le_of_nth_den (Or.inr not_terminatedAt_n)
     have B_ineq : (fib (n + 1) : K) ≤ B :=
-      haveI : ¬g.TerminatedAt (n - 1) := mt (terminated_stable n.pred_le) not_terminatedAt_n
+      haveI : ¬g.TerminatedAt (n ∸ 1) := mt (terminated_stable n.pred_le) not_terminatedAt_n
       succ_nth_fib_le_of_nth_den (Or.inr this)
     have zero_lt_B : 0 < B := B_ineq.trans_lt' <| mod_cast fib_pos.2 n.succ_pos
     have nB_pos : 0 < nB := nB_ineq.trans_lt' <| mod_cast fib_pos.2 <| succ_pos _

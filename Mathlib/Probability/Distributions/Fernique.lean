@@ -5,6 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.SpecificLimits.ArithmeticGeometric
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.ContinuousLinearMap
 public import Mathlib.MeasureTheory.Function.L1Space.Integrable
@@ -89,7 +90,7 @@ lemma StrictMono.exists_between_of_tendsto_atTop {β : Type*} [LinearOrder β] {
     exact ht_tendsto x
   have h' m := Nat.find_min h (m := m)
   simp only [not_le] at h'
-  exact ⟨Nat.find h - 1, h' _ (by simp [hx]), by simp [Nat.find_spec h, hx]⟩
+  exact ⟨Nat.find h ∸ 1, h' _ (by simp [hx]), by simp [Nat.find_spec h, hx]⟩
 
 end Aux
 

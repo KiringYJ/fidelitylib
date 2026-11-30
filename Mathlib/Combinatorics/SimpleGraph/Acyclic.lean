@@ -5,6 +5,7 @@ Authors: Kyle Miller
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Bipartite
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Subgraph
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.EdgeConnectivity
@@ -301,7 +302,7 @@ lemma IsTree.card_edgeFinset [Fintype V] [Fintype G.edgeSet] (hG : G.IsTree) :
   inhabit V
   classical
   have : Finset.card ({default} : Finset V)ᶜ + 1 = Fintype.card V := by
-    rw [Finset.card_compl, Finset.card_singleton, Nat.sub_add_cancel Fintype.card_pos]
+    rw [Finset.card_compl, Finset.card_singleton, Nat.monus_add_cancel_of_le Fintype.card_pos]
   rw [← this, add_left_inj]
   choose f hf hf' using (hG.existsUnique_path · default)
   refine Eq.symm <| Finset.card_bij
@@ -553,7 +554,7 @@ lemma Connected.induce_compl_singleton_of_degree_eq_one (hconn : G.Connected) {v
   subst_vars
   refine List.nodup_iff_forall_not_duplicate.mp (pwu.append pux).toPath.nodup_support u ?_
   rw [p_eq_pwzx, support_append, List.duplicate_iff_two_le_count, List.count_append]
-  have := List.one_le_count_iff.mpr (pwz.getVert_mem_support (pwz.length - 1))
+  have := List.one_le_count_iff.mpr (pwz.getVert_mem_support (pwz.length ∸ 1))
   simp only [hu _ (pwz.adj_penultimate (not_nil_of_ne (by aesop))).symm] at this
   have := List.one_le_count_iff.mpr (pzx.snd_mem_tail_support (not_nil_of_ne (by aesop)))
   rw [hu _ (pzx.adj_snd (not_nil_of_ne (by aesop)))] at this

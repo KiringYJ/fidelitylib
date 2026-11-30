@@ -158,7 +158,7 @@ variable (P : HasPrimitiveVectorWith t m μ)
 include P
 
 lemma lie_h_pow_toEnd_f (n : ℕ) :
-    ⁅h, ψ n⁆ = (μ - 2 * n) • ψ n := by
+    ⁅h, ψ n⁆ = (μ - 2 * (n : R)) • ψ n := by
   induction n with
   | zero => simpa using P.lie_h
   | succ n ih =>
@@ -168,7 +168,7 @@ lemma lie_h_pow_toEnd_f (n : ℕ) :
     ring
 
 lemma lie_e_pow_succ_toEnd_f (n : ℕ) :
-    ⁅e, ψ (n + 1)⁆ = ((n + 1) * (μ - n)) • ψ n := by
+    ⁅e, ψ (n + 1)⁆ = ((n + 1) * (μ - (n : R))) • ψ n := by
   induction n with
   | zero =>
       simp only [zero_add, pow_one, toEnd_apply_apply, Nat.cast_zero, sub_zero, one_mul,
@@ -191,11 +191,11 @@ lemma exists_nat [IsNoetherian R M] [IsTorsionFree R M] [IsDomain R] [CharZero R
     have := lie_e_pow_succ_toEnd_f P n
     rw [hn₂, lie_zero, eq_comm, smul_eq_zero_iff_left hn₁, mul_eq_zero, sub_eq_zero] at this
     exact this.resolve_left <| Nat.cast_add_one_ne_zero n
-  have hs : (range <| fun (n : ℕ) ↦ μ - 2 * n).Infinite := by
+  have hs : (range <| fun (n : ℕ) ↦ μ - 2 * (n : R)).Infinite := by
     rw [infinite_range_iff (fun n m ↦ by simp)]; infer_instance
   by_contra! contra
   exact hs ((toEnd R L M h).eigenvectors_linearIndependent
-    {μ - 2 * n | n : ℕ}
+    {μ - 2 * (n : R) | n : ℕ}
     (fun ⟨s, hs⟩ ↦ ψ Classical.choose hs)
     (fun ⟨r, hr⟩ ↦ by simp [lie_h_pow_toEnd_f P, Classical.choose_spec hr, contra,
       Module.End.hasEigenvector_iff])).finite
@@ -206,7 +206,7 @@ lemma pow_toEnd_f_ne_zero_of_eq_nat [CharZero R] [IsDomain R] [IsTorsionFree R M
   induction i
   · exact P.ne_zero (by simpa using H)
   · next i IH =>
-    have : ((i + 1) * (n - i) : ℤ) • (toEnd R L M f ^ i) m = 0 := by
+    have : ((i + 1) * ((n : _root_.Int) - (i : _root_.Int)) : ℤ) • (toEnd R L M f ^ i) m = 0 := by
       have := congr_arg (⁅e, ·⁆) H
       simpa [← Int.cast_smul_eq_zsmul R, P.lie_e_pow_succ_toEnd_f, hn] using this
     rw [← Int.cast_smul_eq_zsmul R, smul_eq_zero, Int.cast_eq_zero, mul_eq_zero, sub_eq_zero,
@@ -217,7 +217,7 @@ lemma pow_toEnd_f_ne_zero_of_eq_nat [CharZero R] [IsDomain R] [IsTorsionFree R M
 lemma pow_toEnd_f_eq_zero_of_eq_nat [IsDomain R] [CharZero R] [IsNoetherian R M] [IsTorsionFree R M]
     {n : ℕ} (hn : μ = n) : (ψ (n + 1)) = 0 := by
   by_contra h
-  have : t.HasPrimitiveVectorWith (ψ (n + 1)) (n - 2 * (n + 1) : R) :=
+  have : t.HasPrimitiveVectorWith (ψ (n + 1)) ((n : R) - 2 * ((n : R) + 1)) :=
     { ne_zero := h
       lie_h := (P.lie_h_pow_toEnd_f _).trans (by simp [hn])
       lie_e := (P.lie_e_pow_succ_toEnd_f _).trans (by simp [hn]) }

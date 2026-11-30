@@ -5,6 +5,7 @@ Authors: Yael Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Set.Card
 
 import Mathlib.Order.Interval.Finset.Nat
@@ -19,19 +20,19 @@ public section
 
 namespace Set
 
-@[simp] lemma ncard_Icc_nat (a b : ℕ) : (Icc a b).ncard = b + 1 - a := by
+@[simp] lemma ncard_Icc_nat (a b : ℕ) : (Icc a b).ncard = b + 1 ∸ a := by
   simpa [← Set.ncard_coe_finset] using Nat.card_Icc a b
 
-@[simp] lemma ncard_Ico_nat (a b : ℕ) : (Ico a b).ncard = b - a := by
+@[simp] lemma ncard_Ico_nat (a b : ℕ) : (Ico a b).ncard = b ∸ a := by
   simpa [← Set.ncard_coe_finset] using Nat.card_Ico a b
 
-@[simp] lemma ncard_Ioc_nat (a b : ℕ) : (Ioc a b).ncard = b - a := by
+@[simp] lemma ncard_Ioc_nat (a b : ℕ) : (Ioc a b).ncard = b ∸ a := by
   simpa [← Set.ncard_coe_finset] using Nat.card_Ioc a b
 
-@[simp] lemma ncard_Ioo_nat (a b : ℕ) : (Ioo a b).ncard = b - a - 1 := by
+@[simp] lemma ncard_Ioo_nat (a b : ℕ) : (Ioo a b).ncard = b ∸ a ∸ 1 := by
   simpa [← Set.ncard_coe_finset] using Nat.card_Ioo a b
 
-@[simp] lemma ncard_uIcc_nat (a b : ℕ) : (uIcc a b).ncard = (b - a : ℤ).natAbs + 1 := by
+@[simp] lemma ncard_uIcc_nat (a b : ℕ) : (uIcc a b).ncard = ((b : ℤ) - (a : ℤ) : ℤ).natAbs + 1 := by
   simpa [← Set.ncard_coe_finset] using Nat.card_uIcc a b
 
 @[simp] lemma ncard_Iic_nat (b : ℕ) : (Iic b).ncard = b + 1 := by

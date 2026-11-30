@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Anne Baanen
 -/
 module
+public import Mathlib.Data.Nat.Monus
 import Mathlib.Tactic.ReduceModChar
 
 /-!
@@ -25,10 +26,10 @@ example : (4 * X + 3 : (ZMod 4)[X]) = 3 := by reduce_mod_char
 example : (5 * X ^ 2 + 4 * X + 3 : (ZMod 4)[X]) = X ^ 2 + 3 := by reduce_mod_char
 
 -- Negation:
-example : (X ^ 2 - 3 : (ZMod 4)[X]) = X ^ 2 + 1 := by reduce_mod_char
+example : X ^ 2 - (3 : (ZMod 4)[X]) = X ^ 2 + 1 := by reduce_mod_char
 
 -- Cleaning up `1 * X` and `X + 0`:
-example : (5 * X ^ 2 - 3 * X + 4 : (ZMod 4)[X]) = X ^ 2 + X := by reduce_mod_char
+example : 5 * X ^ 2 - 3 * X + (4 : (ZMod 4)[X]) = X ^ 2 + X := by reduce_mod_char
 
 -- Exponentiation:
 example : (11 : ZMod 987654319) ^ 987654318 = 1 := by reduce_mod_char
@@ -52,23 +53,23 @@ abbrev p : Nat := 0xb10b8f96a080e01dde92de5eae5d54ec52c99fbcfb06a3c69a6a9dca52d2
 set_option linter.style.longLine false in
 abbrev g : Nat := 0xa4d1cbd5c3fd34126765a442efb99905f8104dd258ac507fd6406cff14266d31266fea1e5c41564b777e690f5504f213160217b4b01b886a5e91547f9e2749f4d7fbd7d3b9a92ee1909d0d2263f80a76a6a24c087a091f531dbf0a0169b6a28ad662a4d18e73afa32d779d5918d08bc8858f4dcef97c2a24855e6eeb22b3b2e5
 
-example : (g : ZMod p) ^ (p - 1) = 1 := by reduce_mod_char
+example : (g : ZMod p) ^ (p ∸ 1) = 1 := by reduce_mod_char
 
 -- The 20th Mersenne prime
-abbrev q : Nat := 2 ^ 4423 - 1
+abbrev q : Nat := 2 ^ 4423 ∸ 1
 
 -- This takes a little time but the 21st Mersenne prime is too large
 set_option exponentiation.threshold 10000 in
-example : (3 : ZMod q) ^ (q - 1) = 1 := by reduce_mod_char
+example : (3 : ZMod q) ^ (q ∸ 1) = 1 := by reduce_mod_char
 
 -- We don't unfold semi-reducible definitions
 def q' := 2
 /--
 error: unsolved goals
-⊢ 3 ^ (q' - 1) = 1
+⊢ 3 ^ (q' ∸ 1) = 1
 -/
 #guard_msgs in
-example : (3 : ZMod q') ^ (q' - 1) = 1 := by reduce_mod_char
+example : (3 : ZMod q') ^ (q' ∸ 1) = 1 := by reduce_mod_char
 
 -- Rewriting hypotheses:
 example (a : ZMod 7) (h : a + 7 = 2) : a = 2 := by

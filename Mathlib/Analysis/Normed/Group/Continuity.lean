@@ -5,6 +5,7 @@ Authors: Patrick Massot, Johannes Hölzl, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.Normed.Group.Basic
 public import Mathlib.Topology.Algebra.Ring.Real
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
@@ -350,13 +351,14 @@ theorem controlled_prod_of_mem_closure {s : Subgroup E} (hg : a ∈ closure (s :
     lim_z.cauchySeq.subseq_mem mem_𝓤
   set w : ℕ → E := z ∘ φ
   have hw : Tendsto w atTop (𝓝 a) := lim_z.comp φ_extr.tendsto_atTop
-  set v : ℕ → E := fun i => if i = 0 then w 0 else (w (i - 1))⁻¹ * w i
+  set v : ℕ → E := fun i => if i = 0 then w 0 else (w (i ∸ 1))⁻¹ * w i
   refine ⟨v, ?_, ?_, hn₀ _ (n₀.le_add_left _), ?_⟩
   · apply hw.congr (fun n ↦ ?_)
     rw [Finset.prod_range_succ']
     have : ∏ k ∈ range n, v (k + 1) = (v 0)⁻¹ * w n := by
       apply prod_range_induction _ _ (by simp [v]) _ (fun k hk ↦ ?_)
-      simp only [↓reduceIte, Nat.add_eq_zero_iff, one_ne_zero, and_false, add_tsub_cancel_right, v]
+      simp only [↓reduceIte, Nat.add_eq_zero_iff, one_ne_zero, and_false,
+        Nat.add_monus_cancel_right, v]
       group
     simp [this]
   · rintro ⟨⟩
@@ -366,7 +368,7 @@ theorem controlled_prod_of_mem_closure {s : Subgroup E} (hg : a ∈ closure (s :
   · intro l hl
     obtain ⟨k, rfl⟩ : ∃ k, l = k + 1 := Nat.exists_eq_succ_of_ne_zero hl.ne'
     rw [← norm_inv']
-    simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte, add_tsub_cancel_right,
+    simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte, Nat.add_monus_cancel_right,
       mul_inv_rev, inv_inv, v]
     apply hφ
 

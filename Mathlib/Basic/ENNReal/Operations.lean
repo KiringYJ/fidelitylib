@@ -305,7 +305,7 @@ theorem monus_ne_top (ha : a ≠ ∞) : monus a b ≠ ∞ :=
   monus_ne_top_iff.2 (.inl ha)
 
 @[simp, norm_cast] theorem natCast_monus (m n : ℕ) :
-    (↑(m - n) : ℝ≥0∞) = monus m n := by
+    (↑(m ∸ n) : ℝ≥0∞) = monus m n := by
   rw [← coe_natCast, Nat.cast_tsub, coe_monus, coe_natCast, coe_natCast]
 
 theorem monus_eq_zero_iff_le : monus a b = 0 ↔ a ≤ b := by

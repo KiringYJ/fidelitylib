@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Multiset.Count
 public import Mathlib.Data.List.Count
 
@@ -236,7 +237,8 @@ theorem erase_le_iff_le_cons {s t : Multiset α} {a : α} : s.erase a ≤ t ↔ 
     else le_trans (erase_le _ _) ((le_cons_of_notMem m).1 h)⟩
 
 @[simp]
-theorem card_erase_of_mem {a : α} {s : Multiset α} : a ∈ s → card (s.erase a) = pred (card s) :=
+theorem card_erase_of_mem {a : α} {s : Multiset α} :
+    a ∈ s → card (s.erase a) = card s ∸ 1 :=
   Quot.inductionOn s fun _l => length_erase_of_mem
 
 -- @[simp] -- removed because LHS is not in simp normal form
@@ -250,13 +252,13 @@ theorem card_erase_le {a : α} {s : Multiset α} : card (s.erase a) ≤ card s :
   card_le_card (erase_le a s)
 
 theorem card_erase_eq_ite {a : α} {s : Multiset α} :
-    card (s.erase a) = if a ∈ s then pred (card s) else card s := by
+    card (s.erase a) = if a ∈ s then card s ∸ 1 else card s := by
   by_cases h : a ∈ s
   · rwa [card_erase_of_mem h, ite_eq_left]
   · rwa [erase_of_notMem h, ite_eq_right]
 
 @[simp]
-theorem count_erase_self (a : α) (s : Multiset α) : count a (erase s a) = count a s - 1 :=
+theorem count_erase_self (a : α) (s : Multiset α) : count a (erase s a) = count a s ∸ 1 :=
   Quotient.inductionOn s fun l => by
     convert! List.count_erase_self (a := a) (l := l) <;> rw [← coe_count] <;> simp
 
@@ -300,11 +302,11 @@ protected lemma zero_sub (t : Multiset α) : 0 - t = 0 :=
 
 @[simp]
 lemma countP_sub {s t : Multiset α} :
-    t ≤ s → ∀ (p : α → Prop) [DecidablePred p], countP p (s - t) = countP p s - countP p t :=
+    t ≤ s → ∀ (p : α → Prop) [DecidablePred p], countP p (s - t) = countP p s ∸ countP p t :=
   Quotient.inductionOn₂ s t fun _l₁ _l₂ hl _ _ ↦ List.countP_diff hl _
 
 @[simp]
-lemma count_sub (a : α) (s t : Multiset α) : count a (s - t) = count a s - count a t :=
+lemma count_sub (a : α) (s t : Multiset α) : count a (s - t) = count a s ∸ count a t :=
   Quotient.inductionOn₂ s t <| by simp [List.count_diff]
 
 /-- This is a special case of `tsub_le_iff_right`, which should be used instead of this.
@@ -323,15 +325,15 @@ protected theorem sub_le_self (s t : Multiset α) : s - t ≤ s := by
   exact le_add_right _ _
 
 protected lemma add_sub_assoc (hut : u ≤ t) : s + t - u = s + (t - u) := by
-  ext a; simp [Nat.add_sub_assoc <| count_le_of_le _ hut]
+  ext a; simp [Nat.add_monus_assoc <| count_le_of_le _ hut]
 
 protected lemma add_sub_cancel (hts : t ≤ s) : s - t + t = s := by
-  ext a; simp [Nat.sub_add_cancel <| count_le_of_le _ hts]
+  ext a; simp [Nat.monus_add_cancel_of_le <| count_le_of_le _ hts]
 
 protected lemma sub_add_cancel (hts : t ≤ s) : s - t + t = s := by
-  ext a; simp [Nat.sub_add_cancel <| count_le_of_le _ hts]
+  ext a; simp [Nat.monus_add_cancel_of_le <| count_le_of_le _ hts]
 
-protected lemma sub_add_eq_sub_sub : s - (t + u) = s - t - u := by ext; simp [Nat.sub_add_eq]
+protected lemma sub_add_eq_sub_sub : s - (t + u) = s - t - u := by ext; simp [Nat.monus_add_eq]
 
 protected lemma le_sub_add : s ≤ s - t + t := Multiset.sub_le_iff_le_add.1 le_rfl
 protected lemma le_add_sub : s ≤ t + (s - t) := Multiset.sub_le_iff_le_add'.1 le_rfl
@@ -348,8 +350,8 @@ lemma cons_sub_of_le (a : α) {s t : Multiset α} (h : t ≤ s) : a ::ₘ s - t 
   rw [← singleton_add, ← singleton_add, Multiset.add_sub_assoc h]
 
 @[simp]
-lemma card_sub {s t : Multiset α} (h : t ≤ s) : card (s - t) = card s - card t :=
-  Nat.eq_sub_of_add_eq <| by rw [← card_add, Multiset.sub_add_cancel h]
+lemma card_sub {s t : Multiset α} (h : t ≤ s) : card (s - t) = card s ∸ card t :=
+  Nat.eq_monus_of_add_eq <| by rw [← card_add, Multiset.sub_add_cancel h]
 
 @[simp] theorem sub_singleton (a : α) (s : Multiset α) : s - {a} = s.erase a := by
   ext
@@ -358,7 +360,7 @@ lemma card_sub {s t : Multiset α} (h : t ≤ s) : card (s - t) = card s - card 
 
 theorem mem_sub {a : α} {s t : Multiset α} :
     a ∈ s - t ↔ t.count a < s.count a := by
-  rw [← count_pos, count_sub, Nat.sub_pos_iff_lt]
+  rw [← count_pos, count_sub, Nat.monus_pos_iff_lt]
 
 end sub
 
@@ -411,7 +413,7 @@ theorem mem_sub_of_nodup [DecidableEq α] {a : α} {s t : Multiset α} (d : Nodu
   ⟨fun h =>
     ⟨mem_of_le (Multiset.sub_le_self ..) h, fun h' => by
       refine count_eq_zero.1 ?_ h
-      rw [count_sub a s t, Nat.sub_eq_zero_iff_le]
+      rw [count_sub a s t, Nat.monus_eq_zero_iff_le]
       exact le_trans (nodup_iff_count_le_one.1 d _) (count_pos.2 h')⟩,
     fun ⟨h₁, h₂⟩ => Or.resolve_right (mem_add.1 <| mem_of_le Multiset.le_sub_add h₁) h₂⟩
 

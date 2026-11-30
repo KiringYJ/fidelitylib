@@ -5,6 +5,7 @@ Authors: Chris Hughes, Thomas Browning
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Archimedean.Basic
 public import Mathlib.Data.SetLike.Fintype
 public import Mathlib.GroupTheory.PGroup
@@ -687,13 +688,14 @@ theorem exists_subgroup_card_pow_prime_le [Finite G] (p : ℕ) :
     (lt_or_eq_of_le hnm).elim
       (fun hnm : n < m =>
         have h0m : 0 < m := lt_of_le_of_lt n.zero_le hnm
-        have hnm1 : n ≤ m - 1 := le_tsub_of_add_le_right hnm
+        have hnm1 : n ≤ m ∸ 1 := Nat.le_monus_of_add_le hnm
         let ⟨K, hK⟩ :=
-          @exists_subgroup_card_pow_prime_le _ _ n (m - 1) _
-            (Nat.pow_dvd_of_le_of_pow_dvd tsub_le_self hdvd) H hH hnm1
-        have hdvd' : p ^ (m - 1 + 1) ∣ Nat.card G := by rwa [tsub_add_cancel_of_le h0m.nat_succ_le]
+          @exists_subgroup_card_pow_prime_le _ _ n (m ∸ 1) _
+            (Nat.pow_dvd_of_le_of_pow_dvd Nat.monus_le_self hdvd) H hH hnm1
+        have hdvd' : p ^ (m ∸ 1 + 1) ∣ Nat.card G := by
+          rwa [Nat.monus_add_cancel_of_le h0m.nat_succ_le]
         let ⟨K', hK'⟩ := @exists_subgroup_card_pow_succ _ _ _ _ _ _ hdvd' K hK.1
-        ⟨K', by rw [hK'.1, tsub_add_cancel_of_le h0m.nat_succ_le], le_trans hK.2 hK'.2⟩)
+        ⟨K', by rw [hK'.1, Nat.monus_add_cancel_of_le h0m.nat_succ_le], le_trans hK.2 hK'.2⟩)
       fun hnm : n = m => ⟨H, by simp [hH, hnm]⟩
 
 theorem exists_subgroup_card_pow_prime_le_le {p : ℕ} (hp : p.Prime) {n : ℕ}
@@ -848,7 +850,8 @@ theorem _root_.Group.card_dvd_prod_orderOf [Fintype G] : Nat.card G ∣ ∏ g : 
     have ⟨hg, hg1⟩ : g ∈ H ∧ g ≠ 1 := by simpa using hg
     simpa using IsPGroup.of_card hH |>.dvd_orderOf (g := ⟨g, hg⟩) <| by simpa
   grw [← prod_dvd_prod_of_subset _ _ _ (H \ {1} : Set G).toFinset.subset_univ,
-    ← prod_dvd_prod_of_dvd _ _ this, prod_const, k.le_sub_one_of_lt <| k.lt_pow_self hp.one_lt]
+    ← prod_dvd_prod_of_dvd _ _ this, prod_const,
+    Nat.le_monus_one_of_lt <| k.lt_pow_self hp.one_lt]
   simp [Finset.card_sdiff, ← Nat.card_eq_fintype_card, hH]
 
 /-- If `G` has a normal Sylow `p`-subgroup, then it is the only Sylow `p`-subgroup. -/

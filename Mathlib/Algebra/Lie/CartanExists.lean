@@ -5,6 +5,7 @@ Authors: Johan Commelin
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Lie.CartanSubalgebra
 public import Mathlib.Algebra.Lie.Rank
 
@@ -267,13 +268,13 @@ lemma engel_isBot_of_isMin (hLK : finrank K L ≤ #K) (U : LieSubalgebra K L)
     -- Let `t` denote the set of roots of `constantCoeff ψ`.
     let t := (constantCoeff ψ).roots.toFinset
     -- We show that `t` has cardinality at most `finrank K L - r`.
-    have ht : t.card ≤ finrank K L - r := by
+    have ht : t.card ≤ finrank K L ∸ r := by
       refine (Multiset.toFinset_card_le _).trans ?_
       refine (card_roots' _).trans ?_
       rw [constantCoeff_apply]
       -- Indeed, `constantCoeff ψ` has degree at most `finrank K Q = finrank K L - r`.
       apply lieCharpoly_coeff_natDegree
-      suffices finrank K Q + r = finrank K L by rw [← this, zero_add, Nat.add_sub_cancel]
+      suffices finrank K Q + r = finrank K L by rw [← this, zero_add, Nat.add_monus_cancel_right]
       apply Submodule.finrank_quotient_add_finrank
     -- Hence there exists a subset of size `≥ r` in the complement of `t`,
     -- and `constantCoeff ψ` takes non-zero values on all of this subset.
@@ -291,10 +292,10 @@ lemma engel_isBot_of_isMin (hLK : finrank K L ≤ #K) (U : LieSubalgebra K L)
     -- We need to show that `natDegree (coeff χ i) < s.card`
     -- Which follows from our assumptions `i < r` and `r ≤ s.card`
     -- and the fact that the degree of `coeff χ i` is less than or equal to `r - i`.
-    apply lt_of_le_of_lt (lieCharpoly_coeff_natDegree _ _ _ _ i (r - i) _)
+    apply lt_of_le_of_lt (lieCharpoly_coeff_natDegree _ _ _ _ i (r ∸ i) _)
     · omega
     · dsimp only [r] at hi ⊢
-      rw [Nat.add_sub_cancel' hi.le]
+      rw [Nat.add_monus_cancel_of_le hi.le]
   -- We need to show that for all `α ∈ s`, the polynomial `coeff χ i` evaluates to zero at `α`.
   intro α hα
   -- Once again, we are left with showing that `⁅y, _⁆` acts nilpotently on `E`.

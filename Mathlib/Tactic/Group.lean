@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Algebra.Group.Commutator  -- shake: keep (tactic dependency)
 public import Mathlib.Algebra.Order.Sub.Basic  -- shake: keep (tactic dependency)
+public import Mathlib.Data.Nat.Monus  -- shake: keep (tactic dependency)
 public import Mathlib.Tactic.FailIfNoProgress
 public import Mathlib.Tactic.Ring
 
@@ -82,7 +83,7 @@ macro_rules
             ← mul_assoc,
             ← zpow_add, ← zpow_add_one, ← zpow_one_add,
             _zpow_trick, _zpow_trick_one, _zpow_trick_one',
-            tsub_self, sub_self, add_neg_cancel, neg_add_cancel]
+            Nat.monus_self, tsub_self, sub_self, add_neg_cancel, neg_add_cancel]
           $[$loc]?
         <;> ring_nf (ifUnchanged := .silent) $[$loc]?)
     | fail "`group` made no progress")

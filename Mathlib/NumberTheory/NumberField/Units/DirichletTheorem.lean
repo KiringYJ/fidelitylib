@@ -5,6 +5,7 @@ Authors: Xavier Roblot
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.LinearAlgebra.Dimension.Torsion.Basic
 public import Mathlib.LinearAlgebra.Matrix.Gershgorin
 public import Mathlib.NumberTheory.NumberField.CanonicalEmbedding.ConvexBody
@@ -352,7 +353,7 @@ variable [NumberField K]
 open dirichletUnitTheorem Module
 
 /-- The unit rank of the number field `K`, it is equal to `card (InfinitePlace K) - 1`. -/
-def rank : ℕ := Fintype.card (InfinitePlace K) - 1
+def rank : ℕ := Fintype.card (InfinitePlace K) ∸ 1
 
 instance instDiscrete_unitLattice : DiscreteTopology (unitLattice K) := by
   classical

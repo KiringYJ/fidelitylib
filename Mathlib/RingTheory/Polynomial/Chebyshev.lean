@@ -5,6 +5,7 @@ Authors: Johan Commelin, Julian Kuelshammer, Heather Macbeth, Mitchell Lee
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.AlgebraMap
 public import Mathlib.Algebra.Polynomial.Derivative
 public import Mathlib.Algebra.Polynomial.Degree.Lemmas
@@ -134,7 +135,7 @@ theorem T_neg_one : T R (-1) = X := by
   ring
 
 
-theorem T_two : T R 2 = 2 * X ^ 2 - 1 := by
+theorem T_two : T R 2 = 2 * (X : R[X]) ^ 2 - 1 := by
   unfold T; simp [pow_two, mul_assoc]
 
 @[simp]
@@ -154,15 +155,15 @@ theorem T_neg (n : ℤ) : T R (-n) = T R n := by
 theorem T_natAbs (n : ℤ) : T R n.natAbs = T R n := by
   obtain h | h := Int.natAbs_eq n <;> nth_rw 2 [h]; simp
 
-theorem T_neg_two : T R (-2) = 2 * X ^ 2 - 1 := by simp [T_two]
+theorem T_neg_two : T R (-2) = 2 * (X : R[X]) ^ 2 - 1 := by simp [T_two]
 
 @[simp]
 theorem T_eval_one (n : ℤ) : (T R n).eval 1 = 1 := by
   induction n using Polynomial.Chebyshev.induct with
   | zero => simp
   | one => simp
-  | add_two n ih1 ih2 => simp [T_add_two, ih1, ih2]; norm_num
-  | neg_add_one n ih1 ih2 => simp [T_sub_one, -T_neg, ih1, ih2]; norm_num
+  | add_two n ih1 ih2 => simp [T_add_two, ih1, ih2]; ring
+  | neg_add_one n ih1 ih2 => simp [T_sub_one, -T_neg, ih1, ih2]; ring
 
 theorem T_eval_neg_one (n : ℤ) : (T R n).eval (-1) = n.negOnePow := by
   induction n using Polynomial.Chebyshev.induct with
@@ -233,7 +234,7 @@ theorem natDegree_T [IsDomain R] [NeZero (2 : R)] (n : ℤ) : (T R n).natDegree 
 
 @[simp]
 theorem leadingCoeff_T [IsDomain R] [NeZero (2 : R)] (n : ℤ) :
-    (T R n).leadingCoeff = 2 ^ (n.natAbs - 1) := by
+    (T R n).leadingCoeff = 2 ^ (n.natAbs ∸ 1) := by
   induction n using Chebyshev.induct' with
   | zero => simp
   | one => simp
@@ -304,7 +305,7 @@ theorem U_one : U R 1 = 2 * X := by simp [U]
 @[simp]
 theorem U_neg_one : U R (-1) = 0 := by simpa using U_sub_one R 0
 
-theorem U_two : U R 2 = 4 * X ^ 2 - 1 := by
+theorem U_two : U R 2 = 4 * (X : R[X]) ^ 2 - 1 := by
   have := U_add_two R 0
   simp only [zero_add, U_one, U_zero] at this
   linear_combination this
@@ -416,7 +417,7 @@ theorem degree_U_neg_one : (U R (-1)).degree = ⊥ := by simp
 theorem natDegree_U_neg_one : (U R (-1)).natDegree = 0 := by simp
 
 theorem degree_U_of_ne_neg_one [IsDomain R] [NeZero (2 : R)] (n : ℤ) (hn : n ≠ -1) :
-    (U R n).degree = ↑((n + 1).natAbs - 1) := by
+    (U R n).degree = ↑((n + 1).natAbs ∸ 1) := by
   obtain ⟨m, rfl | rfl⟩ := n.eq_nat_or_neg
   case inl => rw [degree_U_natCast R m]; norm_cast
   case inr =>
@@ -432,7 +433,7 @@ theorem degree_U_of_ne_neg_one [IsDomain R] [NeZero (2 : R)] (n : ℤ) (hn : n �
         · rw [degree_U_natCast R m]; norm_cast
 
 theorem natDegree_U [IsDomain R] [NeZero (2 : R)] (n : ℤ) :
-    (U R n).natDegree = (n + 1).natAbs - 1 := by
+    (U R n).natDegree = (n + 1).natAbs ∸ 1 := by
   by_cases n = -1
   case pos hn => subst hn; simp
   case neg hn => exact natDegree_eq_of_degree_eq_some (degree_U_of_ne_neg_one R n hn)
@@ -493,14 +494,15 @@ theorem U_eq_X_mul_U_add_T (n : ℤ) : U R (n + 1) = X * U R n + T R (n + 1) := 
 theorem T_eq_U_sub_X_mul_U (n : ℤ) : T R n = U R n - X * U R (n - 1) := by
   linear_combination (norm := ring_nf) - U_eq_X_mul_U_add_T R (n - 1)
 
-theorem T_eq_X_mul_T_sub_pol_U (n : ℤ) : T R (n + 2) = X * T R (n + 1) - (1 - X ^ 2) * U R n := by
+theorem T_eq_X_mul_T_sub_pol_U (n : ℤ) :
+    T R (n + 2) = X * T R (n + 1) - ((1 : R[X]) - X ^ 2) * U R n := by
   have h₁ := U_eq_X_mul_U_add_T R n
   have h₂ := U_eq_X_mul_U_add_T R (n + 1)
   have h₃ := U_add_two R n
   linear_combination (norm := ring_nf) h₃ - h₂ + (X : R[X]) * h₁
 
 theorem one_sub_X_sq_mul_U_eq_pol_in_T (n : ℤ) :
-    (1 - X ^ 2) * U R n = X * T R (n + 1) - T R (n + 2) := by
+    ((1 : R[X]) - X ^ 2) * U R n = X * T R (n + 1) - T R (n + 2) := by
   linear_combination T_eq_X_mul_T_sub_pol_U R n
 
 theorem T_eq_X_mul_U_sub_U (n : ℤ) : T R (n + 2) = X * U R (n + 1) - U R n := by
@@ -566,7 +568,7 @@ theorem C_neg_one : C R (-1) = X := by
   suffices X * 2 - X = X by simpa
   ring
 
-theorem C_two : C R 2 = X ^ 2 - 2 := by
+theorem C_two : C R 2 = (X : R[X]) ^ 2 - 2 := by
   simpa [pow_two, mul_assoc] using C_add_two R 0
 
 @[simp]
@@ -586,7 +588,7 @@ theorem C_neg (n : ℤ) : C R (-n) = C R n := by
 theorem C_natAbs (n : ℤ) : C R n.natAbs = C R n := by
   obtain h | h := Int.natAbs_eq n <;> nth_rw 2 [h]; simp
 
-theorem C_neg_two : C R (-2) = X ^ 2 - 2 := by simp [C_two]
+theorem C_neg_two : C R (-2) = (X : R[X]) ^ 2 - 2 := by simp [C_two]
 
 theorem C_comp_two_mul_X (n : ℤ) : (C R n).comp (2 * X) = 2 * T R n := by
   induction n using Polynomial.Chebyshev.induct with
@@ -604,8 +606,8 @@ theorem C_eval_two (n : ℤ) : (C R n).eval 2 = 2 := by
   induction n using Polynomial.Chebyshev.induct with
   | zero => simp
   | one => simp
-  | add_two n ih1 ih2 => simp [C_add_two, ih1, ih2]; norm_num
-  | neg_add_one n ih1 ih2 => simp [C_sub_one, -C_neg, ih1, ih2]; norm_num
+  | add_two n ih1 ih2 => simp [C_add_two, ih1, ih2]; ring
+  | neg_add_one n ih1 ih2 => simp [C_sub_one, -C_neg, ih1, ih2]; ring
 
 @[simp]
 theorem C_eval_neg_two (n : ℤ) : (C R n).eval (-2) = 2 * n.negOnePow := by
@@ -673,7 +675,7 @@ theorem S_one : S R 1 = X := by simp [S]
 @[simp]
 theorem S_neg_one : S R (-1) = 0 := by simpa using S_sub_one R 0
 
-theorem S_two : S R 2 = X ^ 2 - 1 := by
+theorem S_two : S R 2 = (X : R[X]) ^ 2 - 1 := by
   have := S_add_two R 0
   simp only [zero_add, S_one, S_zero] at this
   linear_combination this
@@ -751,7 +753,7 @@ theorem S_sq_add_S_sq (n : ℤ) : S R n ^ 2 + S R (n + 1) ^ 2 - X * S R n * S R 
     linear_combination (norm := ring_nf) (S R (2 + n) - S R n) * h₁ + ih
   | pred n ih =>
     have h₁ := S_sub_one R (-n)
-    linear_combination (norm := ring_nf) (S R (-1 - n) - S R (1 - n)) * h₁ + ih
+    linear_combination (norm := ring_nf) (S R (-1 - (n : ℤ)) - S R (1 - (n : ℤ))) * h₁ + ih
 
 theorem S_eq_U_comp_half_mul_X [Invertible (2 : R)] (n : ℤ) :
     S R n = (U R n).comp (Polynomial.C ⅟2 * X) := by
@@ -887,27 +889,33 @@ theorem T_derivative_mem_span_T (n : ℕ) :
   · simp [hn]
   rw [T_derivative_eq_U, ← smul_eq_mul]; norm_cast
   refine Submodule.smul_of_tower_mem _ n ?_
-  convert! U_mem_span_T R (n - 1) using 2 <;> grind
+  have := Nat.monus_one_add_one hn
+  convert! U_mem_span_T R (n ∸ 1) using 2 <;> grind
 
 theorem T_iterate_derivative_mem_span_T (n k : ℕ) :
-    derivative^[k] (T R n) ∈ Submodule.span ℕ ((fun m : ℕ => T R m) '' Set.Icc 0 (n - k)) := by
+    derivative^[k] (T R n) ∈ Submodule.span ℕ ((fun m : ℕ => T R m) '' Set.Icc 0 (n ∸ k)) := by
   induction k
   case zero =>
     rw [Function.iterate_zero_apply]
     exact Submodule.mem_span_of_mem ⟨n, by simp⟩
   case succ k ih =>
     rw [Function.iterate_succ_apply']
-    suffices Submodule.span ℕ ((fun m : ℕ => derivative (T R m)) '' Set.Icc 0 (n - k)) ≤
-      Submodule.span ℕ ((fun m : ℕ => T R m) '' Set.Icc 0 (n - (k + 1))) by
+    suffices Submodule.span ℕ ((fun m : ℕ => derivative (T R m)) '' Set.Icc 0 (n ∸ k)) ≤
+      Submodule.span ℕ ((fun m : ℕ => T R m) '' Set.Icc 0 (n ∸ (k + 1))) by
       apply this
       convert! Submodule.apply_mem_span_image_of_mem_span (derivative.restrictScalars ℕ) ih using 2
       simp [Set.image]
     refine Submodule.span_le.mpr (fun x hx => ?_)
     obtain ⟨m, hm, rfl⟩ := hx
-    refine (Submodule.span_mono (by grind)) (T_derivative_mem_span_T (R := R) m)
+    apply Submodule.span_mono (Set.image_mono ?_) (T_derivative_mem_span_T (R := R) m)
+    intro j hj
+    have hjm := hj.2
+    have hm' := hm.2
+    exact ⟨hj.1, by lia⟩
 
 theorem one_sub_X_sq_mul_derivative_T_eq_poly_in_T (n : ℤ) :
-    (1 - X ^ 2) * derivative (T R (n + 1)) = (n + 1 : R[X]) * (T R n - X * T R (n + 1)) := by
+    ((1 : R[X]) - X ^ 2) * derivative (T R (n + 1)) =
+      (n + 1 : R[X]) * (T R n - X * T R (n + 1)) := by
   have H₁ := one_sub_X_sq_mul_U_eq_pol_in_T R n
   have H₂ := T_derivative_eq_U (R := R) (n + 1)
   have h₁ := T_add_two R n
@@ -915,10 +923,10 @@ theorem one_sub_X_sq_mul_derivative_T_eq_poly_in_T (n : ℤ) :
     (-n - 1) * h₁ + (-(X : R[X]) ^ 2 + 1) * H₂ + (n + 1) * H₁
 
 theorem add_one_mul_T_eq_poly_in_U (n : ℤ) :
-    ((n : R[X]) + 1) * T R (n + 1) = X * U R n - (1 - X ^ 2) * derivative (U R n) := by
+    ((n : R[X]) + 1) * T R (n + 1) = X * U R n - ((1 : R[X]) - X ^ 2) * derivative (U R n) := by
   have h₁ := congr_arg derivative <| T_eq_X_mul_T_sub_pol_U R n
-  simp only [derivative_sub, derivative_mul, derivative_X, derivative_one, derivative_X_pow,
-    T_derivative_eq_U, C_eq_natCast] at h₁
+  simp only [derivative_sub, derivative_mul, derivative_X, derivative_one, derivative_X_sq,
+    T_derivative_eq_U, C_ofNat] at h₁
   have h₂ := T_eq_U_sub_X_mul_U R (n + 1)
   linear_combination (norm := (push_cast; ring_nf))
     h₁ + (n + 2) * h₂
@@ -932,28 +940,29 @@ theorem add_one_mul_self_mul_T_eq_poly_in_T (n : ℤ) :
     (n + 1) * n * h
 
 theorem one_sub_X_sq_mul_derivative_derivative_T_eq_poly_in_T (n : ℤ) :
-    (1 - X ^ 2) * derivative^[2] (T R n) = X * derivative (T R n) - (n ^ 2 : R[X]) * T R n := by
+    ((1 : R[X]) - X ^ 2) * derivative^[2] (T R n) =
+      X * derivative (T R n) - (n ^ 2 : R[X]) * T R n := by
   have h₁ := congr_arg derivative <| one_sub_X_sq_mul_derivative_T_eq_poly_in_T (R := R) (n - 1)
-  simp only [derivative_sub, derivative_mul, derivative_X, derivative_one, derivative_X_pow,
-    C_eq_natCast, sub_add_cancel, Int.cast_sub, Int.cast_one, derivative_intCast] at h₁
+  simp only [derivative_sub, derivative_mul, derivative_X, derivative_one, derivative_X_sq,
+    C_ofNat, sub_add_cancel, Int.cast_sub, Int.cast_one, derivative_intCast] at h₁
   have h₂ := add_one_mul_self_mul_T_eq_poly_in_T (R := R) (n - 1)
   rw [Function.iterate_succ, Function.iterate_one, Function.comp_apply]
   linear_combination (norm := (push_cast; ring_nf))
     h₁ + h₂
 
 theorem one_sub_X_sq_mul_derivative_derivative_U_eq_poly_in_U (n : ℤ) :
-    (1 - X ^ 2) * derivative^[2] (U R n) =
+    ((1 : R[X]) - X ^ 2) * derivative^[2] (U R n) =
       3 * X * derivative (U R n) - ((n + 2) * n : R[X]) * U R n := by
   have h := congr_arg derivative <| add_one_mul_T_eq_poly_in_U (R := R) n
   simp only [derivative_add, derivative_sub, derivative_mul, derivative_X, derivative_one,
-    derivative_X_pow, derivative_intCast, C_eq_natCast, T_derivative_eq_U] at h
+    derivative_X_sq, derivative_intCast, C_ofNat, T_derivative_eq_U] at h
   rw [Function.iterate_succ, Function.iterate_one, Function.comp_apply]
   linear_combination (norm := (push_cast; ring_nf)) h
 
 theorem one_sub_X_sq_mul_iterate_derivative_T_eq_poly_in_T (n : ℤ) (k : ℕ) :
-    (1 - X ^ 2) * derivative^[k + 2] (T R n) =
+    ((1 : R[X]) - X ^ 2) * derivative^[k + 2] (T R n) =
       (2 * k + 1 : R[X]) * X * derivative^[k + 1] (T R n) -
-      (n ^ 2 - k ^ 2 : R[X]) * derivative^[k] (T R n) := by
+      ((n : R[X]) ^ 2 - (k : R[X]) ^ 2) * derivative^[k] (T R n) := by
   have h := congr_arg derivative^[k] <| one_sub_X_sq_mul_derivative_derivative_T_eq_poly_in_T
     (R := R) n
   norm_cast at h
@@ -961,12 +970,12 @@ theorem one_sub_X_sq_mul_iterate_derivative_T_eq_poly_in_T (n : ℤ) (k : ℕ) :
     iterate_derivative_sub, mul_comm X, iterate_derivative_intCast_mul,
     iterate_derivative_derivative_mul_X_sq, iterate_derivative_derivative_mul_X] at h
   linear_combination (norm := (push_cast; ring_nf)) h
-  cases k <;> grind
+  cases k <;> grind [= Nat.add_one_monus_one]
 
 theorem one_sub_X_sq_mul_iterate_derivative_U_eq_poly_in_U (n : ℤ) (k : ℕ) :
-    (1 - X ^ 2) * derivative^[k + 2] (U R n) =
+    ((1 : R[X]) - X ^ 2) * derivative^[k + 2] (U R n) =
       (2 * k + 3 : R[X]) * X * derivative^[k + 1] (U R n) -
-      ((n + 1) ^ 2 - (k + 1) ^ 2 : R[X]) * derivative^[k] (U R n) := by
+      (((n : R[X]) + 1) ^ 2 - ((k : R[X]) + 1) ^ 2) * derivative^[k] (U R n) := by
   have h := congr_arg derivative^[k] <| one_sub_X_sq_mul_derivative_derivative_U_eq_poly_in_U
     (R := R) n
   norm_cast at h
@@ -975,12 +984,12 @@ theorem one_sub_X_sq_mul_iterate_derivative_U_eq_poly_in_U (n : ℤ) (k : ℕ) :
     mul_comm X, iterate_derivative_intCast_mul, iterate_derivative_derivative_mul_X_sq,
     iterate_derivative_derivative_mul_X] at h
   linear_combination (norm := (push_cast; ring_nf)) h
-  cases k <;> grind
+  cases k <;> grind [= Nat.add_one_monus_one]
 
 theorem one_sub_X_sq_mul_iterate_derivative_T_eval (n : ℤ) (k : ℕ) (x : R) :
     (1 - x ^ 2) * (derivative^[k + 2] (T R n)).eval x =
       (2 * k + 1) * x * (derivative^[k + 1] (T R n)).eval x -
-      (n ^ 2 - k ^ 2) * (derivative^[k] (T R n)).eval x := by
+      ((n : R) ^ 2 - (k : R) ^ 2) * (derivative^[k] (T R n)).eval x := by
   have h := congr_arg (fun (p : R[X]) => p.eval x) <|
     one_sub_X_sq_mul_iterate_derivative_T_eq_poly_in_T n k
   simp only [eval_mul, eval_sub, eval_one, eval_pow,
@@ -990,7 +999,7 @@ theorem one_sub_X_sq_mul_iterate_derivative_T_eval (n : ℤ) (k : ℕ) (x : R) :
 theorem one_sub_X_sq_mul_iterate_derivative_U_eval (n : ℤ) (k : ℕ) (x : R) :
     (1 - x ^ 2) * (derivative^[k + 2] (U R n)).eval x =
       (2 * k + 3) * x * (derivative^[k + 1] (U R n)).eval x -
-      ((n + 1) ^ 2 - (k + 1) ^ 2) * (derivative^[k] (U R n)).eval x := by
+      (((n : R) + 1) ^ 2 - ((k : R) + 1) ^ 2) * (derivative^[k] (U R n)).eval x := by
   have h := congr_arg (fun (p : R[X]) => p.eval x) <|
     one_sub_X_sq_mul_iterate_derivative_U_eq_poly_in_U n k
   simp only [eval_mul, eval_sub, eval_one, eval_pow,
@@ -999,52 +1008,54 @@ theorem one_sub_X_sq_mul_iterate_derivative_U_eval (n : ℤ) (k : ℕ) (x : R) :
 
 theorem iterate_derivative_T_eval_one_recurrence (n : ℤ) (k : ℕ) :
     (2 * k + 1) * (derivative^[k + 1] (T R n)).eval 1 =
-      (n ^ 2 - k ^ 2) * (derivative^[k] (T R n)).eval 1 := by
+      ((n : R) ^ 2 - (k : R) ^ 2) * (derivative^[k] (T R n)).eval 1 := by
   have h := one_sub_X_sq_mul_iterate_derivative_T_eval (R := R) n k 1
   rw [one_pow, sub_self, zero_mul, mul_one] at h
   exact sub_eq_zero.mp h.symm
 
 theorem iterate_derivative_U_eval_one_recurrence (n : ℤ) (k : ℕ) :
     (2 * k + 3) * (derivative^[k + 1] (U R n)).eval 1 =
-      ((n + 1) ^ 2 - (k + 1) ^ 2) * (derivative^[k] (U R n)).eval 1 := by
+      (((n : R) + 1) ^ 2 - ((k : R) + 1) ^ 2) * (derivative^[k] (U R n)).eval 1 := by
   have h := one_sub_X_sq_mul_iterate_derivative_U_eval (R := R) n k 1
   rw [one_pow, sub_self, zero_mul, mul_one] at h
   exact sub_eq_zero.mp h.symm
 
 theorem iterate_derivative_T_eval_zero_recurrence (n : ℤ) (k : ℕ) :
     (derivative^[k + 2] (T R n)).eval 0 =
-      -(n ^ 2 - k ^ 2) * (derivative^[k] (T R n)).eval 0 := by
+      -((n : R) ^ 2 - (k : R) ^ 2) * (derivative^[k] (T R n)).eval 0 := by
   have h := one_sub_X_sq_mul_iterate_derivative_T_eval (R := R) n k 0
   rw [zero_pow two_ne_zero, sub_zero, one_mul, mul_zero, zero_mul, zero_sub] at h
   linear_combination (norm := (push_cast; ring_nf)) h
 
 theorem iterate_derivative_U_eval_zero_recurrence (n : ℤ) (k : ℕ) :
     (derivative^[k + 2] (U R n)).eval 0 =
-      -((n + 1) ^ 2 - (k + 1) ^ 2) * (derivative^[k] (U R n)).eval 0 := by
+      -(((n : R) + 1) ^ 2 - ((k : R) + 1) ^ 2) * (derivative^[k] (U R n)).eval 0 := by
   have h := one_sub_X_sq_mul_iterate_derivative_U_eval (R := R) n k 0
   rw [zero_pow two_ne_zero, sub_zero, one_mul, mul_zero, zero_mul, zero_sub] at h
   linear_combination (norm := (push_cast; ring_nf)) h
 
 theorem iterate_derivative_T_eval_one (n : ℤ) (k : ℕ) :
     (∏ l ∈ Finset.range k, (2 * l + 1)) * (derivative^[k] (T R n)).eval 1 =
-      ∏ l ∈ Finset.range k, (n ^ 2 - l ^ 2) := by
+      ∏ l ∈ Finset.range k, (n ^ 2 - (l : ℤ) ^ 2) := by
   induction k
   case zero => simp
   case succ k ih =>
     push_cast at ih ⊢
     rw [Finset.range_add_one, Finset.prod_insert Finset.notMem_range_self, mul_comm (2 * _ + 1),
-      mul_assoc, iterate_derivative_T_eval_one_recurrence, ← mul_assoc, mul_comm _ (_ ^ 2 - _ ^ 2),
+      mul_assoc, iterate_derivative_T_eval_one_recurrence, ← mul_assoc,
+      mul_comm _ ((n : R) ^ 2 - (k : R) ^ 2),
       mul_assoc, ih, Finset.prod_insert Finset.notMem_range_self]
 
 theorem iterate_derivative_U_eval_one (n : ℤ) (k : ℕ) :
     (∏ l ∈ Finset.range k, (2 * l + 3)) * (derivative^[k] (U R n)).eval 1 =
-      (∏ l ∈ Finset.range k, ((n + 1) ^ 2 - (l + 1) ^ 2 : ℤ)) * (n + 1) := by
+      (∏ l ∈ Finset.range k, ((n + 1) ^ 2 - ((l : ℤ) + 1) ^ 2 : ℤ)) * (n + 1) := by
   induction k
   case zero => simp
   case succ k ih =>
     push_cast at ih ⊢
     rw [Finset.range_add_one, Finset.prod_insert Finset.notMem_range_self, mul_comm (2 * _ + 3),
-      mul_assoc, iterate_derivative_U_eval_one_recurrence, ← mul_assoc, mul_comm _ (_ ^ 2 - _ ^ 2),
+      mul_assoc, iterate_derivative_U_eval_one_recurrence, ← mul_assoc,
+      mul_comm _ (((n : R) + 1) ^ 2 - ((k : R) + 1) ^ 2),
       mul_assoc, ih, Finset.prod_insert Finset.notMem_range_self, mul_assoc]
 
 theorem derivative_T_eval_one (n : ℤ) :
@@ -1063,7 +1074,7 @@ theorem iterate_derivative_T_eval_one_eq_div [CharZero 𝔽] (n : ℤ) (k : ℕ)
     haveI : ((∏ l ∈ Finset.range k, (2 * l + 1) : ℕ) : 𝔽) ≠ 0 :=
       Nat.cast_ne_zero.mpr (Finset.prod_ne_zero_iff.mpr fun _ _ => by positivity)
     (derivative^[k] (T 𝔽 n)).eval 1 =
-      ((∏ l ∈ Finset.range k, (n ^ 2 - l ^ 2) : ℤ) : 𝔽) /
+      ((∏ l ∈ Finset.range k, (n ^ 2 - (l : ℤ) ^ 2) : ℤ) : 𝔽) /
         ((∏ l ∈ Finset.range k, (2 * l + 1) : ℕ) : 𝔽) := by
   rw [eq_div_iff, mul_comm, iterate_derivative_T_eval_one]
 
@@ -1071,19 +1082,20 @@ theorem iterate_derivative_U_eval_one_eq_div [CharZero 𝔽] (n : ℤ) (k : ℕ)
     haveI : ((∏ l ∈ Finset.range k, (2 * l + 3) : ℕ) : 𝔽) ≠ 0 :=
       Nat.cast_ne_zero.mpr (Finset.prod_ne_zero_iff.mpr fun _ _ => by positivity)
     (derivative^[k] (U 𝔽 n)).eval 1 =
-      (((∏ l ∈ Finset.range k, ((n + 1) ^ 2 - (l + 1) ^ 2) : ℤ) * (n + 1) : ℤ) : 𝔽) /
+      (((∏ l ∈ Finset.range k, ((n + 1) ^ 2 - ((l : ℤ) + 1) ^ 2) : ℤ) * (n + 1) : ℤ) : 𝔽) /
         ((∏ l ∈ Finset.range k, (2 * l + 3) : ℕ) : 𝔽) := by
   rw [eq_div_iff, mul_comm, iterate_derivative_U_eval_one]
   push_cast
   rfl
 
 theorem iterate_derivative_T_eval_one_dvd (n : ℤ) (k : ℕ) :
-    ((∏ l ∈ Finset.range k, (2 * l + 1) : ℕ) : 𝔽) ∣ (∏ l ∈ Finset.range k, (n ^ 2 - l ^ 2) : ℤ) :=
+    ((∏ l ∈ Finset.range k, (2 * l + 1) : ℕ) : 𝔽) ∣
+      (∏ l ∈ Finset.range k, (n ^ 2 - (l : ℤ) ^ 2) : ℤ) :=
   dvd_of_mul_right_eq _ <| iterate_derivative_T_eval_one n k
 
 theorem iterate_derivative_U_eval_one_dvd (n : ℤ) (k : ℕ) :
     ((∏ l ∈ Finset.range k, (2 * l + 3) : ℕ) : 𝔽) ∣
-      ((∏ l ∈ Finset.range k, ((n + 1) ^ 2 - (l + 1) ^ 2) : ℤ) * (n + 1)) :=
+      ((∏ l ∈ Finset.range k, ((n + 1) ^ 2 - ((l : ℤ) + 1) ^ 2) : ℤ) * (n + 1)) :=
   dvd_of_mul_right_eq _ <| iterate_derivative_U_eval_one n k
 
 theorem derivative_U_eval_one_eq_div [neZero3 : NeZero (3 : 𝔽)] (n : ℤ) :
@@ -1105,7 +1117,7 @@ theorem T_mul_T (m k : ℤ) : 2 * T R m * T R k = T R (m + k) + T R (m - k) := b
   | one => rw [T_add_one, T_one]; ring
   | add_two k ih1 ih2 =>
     have h₁ := T_add_two R (m + k)
-    have h₂ := T_sub_two R (m - k)
+    have h₂ := T_sub_two R (m - (k : ℤ))
     have h₃ := T_add_two R k
     linear_combination (norm := ring_nf) 2 * T R m * h₃ - h₂ - h₁ - ih2 + 2 * (X : R[X]) * ih1
   | neg_add_one k ih1 ih2 =>
@@ -1122,7 +1134,7 @@ theorem C_mul_C (m k : ℤ) : C R m * C R k = C R (m + k) + C R (m - k) := by
   | one => rw [C_add_one, C_one]; ring
   | add_two k ih1 ih2 =>
     have h₁ := C_add_two R (m + k)
-    have h₂ := C_sub_two R (m - k)
+    have h₂ := C_sub_two R (m - (k : ℤ))
     have h₃ := C_add_two R k
     linear_combination (norm := ring_nf) C R m * h₃ - h₂ - h₁ - ih2 + (X : R[X]) * ih1
   | neg_add_one k ih1 ih2 =>

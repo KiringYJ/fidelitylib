@@ -20,9 +20,16 @@ import Mathlib.Data.Nat.Cast.Order.Basic
 
 deriving instance
   AddMonoidWithOne, CommSemiring, LinearOrderedAddCommMonoidWithTop,
-  OrderedSub, CanonicallyOrderedAdd, IsOrderedRing,
+  CanonicallyOrderedAdd, IsOrderedRing,
   CharZero, NoZeroDivisors
   for ENat
+
+instance instOrderedSubENat : OrderedSub ℕ∞ where
+  tsub_le_iff_right a b c := by
+    cases b <;> cases a <;> cases c <;> try (solve | simp [← ENat.natCast_monus])
+    rename_i b a c
+    change (↑(a ∸ b) : ℕ∞) ≤ ↑c ↔ (↑a : ℕ∞) ≤ ↑(c + b)
+    rw [ENat.natCast_le_natCast, ENat.natCast_le_natCast, Nat.monus_le_iff, Nat.add_comm]
 
 namespace ENat
 

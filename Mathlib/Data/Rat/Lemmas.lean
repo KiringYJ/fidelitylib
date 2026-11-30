@@ -136,10 +136,10 @@ theorem add_natCast_den (q : ℚ) (n : ℕ) : (q + n).den = q.den := mod_cast ad
 theorem natCast_add_den (n : ℕ) (q : ℚ) : (n + q).den = q.den := mod_cast intCast_add_den n q
 
 @[simp]
-theorem sub_natCast_den (q : ℚ) (n : ℕ) : (q - n).den = q.den := mod_cast sub_intCast_den q n
+theorem sub_natCast_den (q : ℚ) (n : ℕ) : (q - (n : ℚ)).den = q.den := mod_cast sub_intCast_den q n
 
 @[simp]
-theorem natCast_sub_den (n : ℕ) (q : ℚ) : (n - q).den = q.den := mod_cast intCast_sub_den n q
+theorem natCast_sub_den (n : ℕ) (q : ℚ) : ((n : ℚ) - q).den = q.den := mod_cast intCast_sub_den n q
 
 @[simp] theorem add_ofNat_den (q : ℚ) (n : ℕ) : (q + ofNat(n)).den = q.den := add_natCast_den q n
 @[simp] theorem ofNat_add_den (n : ℕ) (q : ℚ) : (ofNat(n) + q).den = q.den := natCast_add_den n q

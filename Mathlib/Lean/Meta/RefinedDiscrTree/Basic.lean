@@ -110,10 +110,9 @@ where
     if nargs == 0 then
       return f
     else do
-      let mut r := m!""
-      for _ in [:nargs] do
-        r := r ++ Format.line ++ (← go)
-      r := f ++ .nest 2 r
+      let r ← nargs.foldRevM (init := m!"") fun _ _ r => do
+        return r ++ Format.line ++ (← go)
+      let r := f ++ .nest 2 r
       if paren then
         return .paren r
       else

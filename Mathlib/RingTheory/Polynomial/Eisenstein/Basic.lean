@@ -5,6 +5,7 @@ Authors: Riccardo Brasca
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.Ideal.BigOperators
 public import Mathlib.RingTheory.Polynomial.Eisenstein.Criterion
 public import Mathlib.RingTheory.Polynomial.ScaleRoots
@@ -172,7 +173,7 @@ theorem scaleRoots.isWeaklyEisensteinAt (p : R[X]) {x : R} {P : Ideal R} (hP : x
     (scaleRoots p x).IsWeaklyEisensteinAt P := by
   refine ⟨fun i => ?_⟩
   rw [coeff_scaleRoots]
-  rw [natDegree_scaleRoots, ← tsub_pos_iff_lt] at i
+  rw [natDegree_scaleRoots, ← Nat.monus_pos_iff_lt] at i
   exact Ideal.mul_mem_left _ _ (Ideal.pow_mem_of_mem P hP _ i)
 
 theorem dvd_pow_natDegree_of_eval₂_eq_zero {f : R →+* A} (hf : Function.Injective f) {p : R[X]}

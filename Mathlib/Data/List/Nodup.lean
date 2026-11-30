@@ -124,7 +124,17 @@ theorem not_nodup_of_get_eq_of_ne (xs : List α) (n m : Fin xs.length)
 
 lemma Nodup.head_eq_getLast_iff (hne : l ≠ []) (hnd : l.Nodup) :
     l.head hne = l.getLast hne ↔ ∃ x, l = [x] := by
-  cases l <;> grind
+  constructor
+  · intro h
+    cases l with
+    | nil => contradiction
+    | cons a l =>
+      by_cases hl : l = []
+      · exact ⟨a, by simp [hl]⟩
+      · rw [head_cons, getLast_cons hl] at h
+        exact ((nodup_cons.mp hnd).1 (h.symm ▸ getLast_mem hl)).elim
+  · rintro ⟨x, rfl⟩
+    rfl
 
 -- This is incorrectly named and should be `idxOf_get`;
 -- this already exists, so will require a deprecation dance.
@@ -263,7 +273,11 @@ lemma Nodup.eq_of_head_mem_of_suffix (h : l₁ <:+ l₂) {hne : l₂ ≠ []} (hl
 
 lemma Nodup.eq_of_getLast_mem_of_prefix (h : l₁ <+: l₂) {hne : l₂ ≠ []} (hl : l₂.getLast hne ∈ l₁)
     (hnd : l₂.Nodup) : l₁ = l₂ := by
-  grind [List.IsPrefix]
+  obtain ⟨l, rfl⟩ := h
+  by_cases hl' : l = []
+  · simp [hl']
+  · rw [getLast_append_right hl'] at hl
+    exact (hnd.disjoint hl (getLast_mem hl')).elim
 
 lemma Nodup.prefix_of_head_mem_of_infix (h : l₁ <:+: l₂) {hne : l₂ ≠ []} (hl : l₂.head hne ∈ l₁)
     (hnd : l₂.Nodup) : l₁ <+: l₂ := by
@@ -271,11 +285,17 @@ lemma Nodup.prefix_of_head_mem_of_infix (h : l₁ <:+: l₂) {hne : l₂ ≠ []}
 
 lemma Nodup.suffix_of_getLast_mem_of_infix (h : l₁ <:+: l₂) {hne : l₂ ≠ []}
     (hl : l₂.getLast hne ∈ l₁) (hnd : l₂.Nodup) : l₁ <:+ l₂ := by
-  grind [List.IsInfix]
+  obtain ⟨l, r, rfl⟩ := h
+  have hr : r = [] := by
+    by_contra hn
+    rw [getLast_append_right hn] at hl
+    exact hnd.disjoint (mem_append.mpr (Or.inr hl)) (getLast_mem hn)
+  subst r
+  simpa only [append_nil] using suffix_append l l₁
 
 lemma Nodup.eq_of_head_mem_of_getLast_mem_of_infix (h : l₁ <:+: l₂) {hne : l₂ ≠ []}
-    (hlh : l₂.head hne ∈ l₁) (hlg : l₂.getLast hne ∈ l₁) (hnd : l₂.Nodup) : l₁ = l₂ := by
-  grind [List.IsInfix]
+    (hlh : l₂.head hne ∈ l₁) (hlg : l₂.getLast hne ∈ l₁) (hnd : l₂.Nodup) : l₁ = l₂ :=
+  Nodup.eq_of_getLast_mem_of_prefix (Nodup.prefix_of_head_mem_of_infix h hlh hnd) hlg hnd
 
 theorem Nodup.erase_getElem [BEq α] [LawfulBEq α] {l : List α} (hl : l.Nodup)
     (i : Nat) (h : i < l.length) : l.erase l[i] = l.eraseIdx ↑i := by

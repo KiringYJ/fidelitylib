@@ -5,6 +5,7 @@ Authors: Newell Jensen, Mitchell Lee, Óscar Álvarez
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Subgroup.Pointwise
 public import Mathlib.Algebra.Ring.Int.Parity
 public import Mathlib.GroupTheory.Coxeter.Matrix
@@ -494,11 +495,11 @@ theorem prod_alternatingWord_eq_mul_pow (i i' : B) (m : ℕ) :
       simp [hm, h₁, h₂, ← pow_succ', ← mul_assoc]
 
 theorem prod_alternatingWord_eq_prod_alternatingWord_sub (i i' : B) (m : ℕ) (hm : m ≤ M i i' * 2) :
-    π (alternatingWord i i' m) = π (alternatingWord i' i (M i i' * 2 - m)) := by
+    π (alternatingWord i i' m) = π (alternatingWord i' i (M i i' * 2 ∸ m)) := by
   simp_rw [prod_alternatingWord_eq_mul_pow, ← Int.even_coe_nat]
   /- Rewrite everything in terms of an integer m' which is equal to m.
   The resulting equation holds for all integers m'. -/
-  simp_rw [← zpow_natCast, Int.natCast_euclideanDiv, Int.ofNat_sub hm]
+  simp_rw [← zpow_natCast, Int.natCast_euclideanDiv, Nat.intCast_monus_of_le hm]
   generalize (m : ℤ) = m'
   clear hm
   push_cast
@@ -511,7 +512,7 @@ theorem prod_alternatingWord_eq_prod_alternatingWord_sub (i i' : B) (m : ℕ) (h
   · have : ¬Even (2 * k + 1) := Int.not_even_iff_odd.2 ⟨k, rfl⟩
     rw [ite_eq_right this]
     have : ¬Even (↑(M i i') * 2 - (2 * k + 1)) :=
-      Int.not_even_iff_odd.2 ⟨↑(M i i') - k - 1, by ring⟩
+      Int.not_even_iff_odd.2 ⟨(M i i' : ℤ) - k - 1, by ring⟩
     rw [ite_eq_right this]
     rw [(by ring : ↑(M i i') * 2 - (2 * k + 1) = -1 + 2 * (-k + ↑(M i i'))),
       (by ring : 2 * k + 1 = 1 + 2 * k)]
@@ -528,7 +529,7 @@ theorem wordProd_braidWord_eq (i i' : B) :
     π (braidWord M i i') = π (braidWord M i' i) := by
   have := cs.prod_alternatingWord_eq_prod_alternatingWord_sub i i' (M i i')
     (Nat.le_mul_of_pos_right _ (by simp))
-  rw [tsub_eq_of_eq_add (mul_two (M i i'))] at this
+  rw [Nat.monus_eq_of_eq_add (mul_two (M i i'))] at this
   nth_rw 2 [M.symmetric i i'] at this
   exact this
 

@@ -5,6 +5,7 @@ Authors: Kyle Miller, Adam Topaz, Rémi Bottinelli, Junyan Xu
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Topology.Category.TopCat.Limits.Konig
 
 /-!
@@ -326,11 +327,11 @@ theorem eventually_injective [Nonempty J] [Finite F.sections] :
   have : Fintype F.sections := Fintype.ofFinite F.sections
   have card_le : ∀ j, Fintype.card (F.obj j) ≤ Fintype.card F.sections :=
     fun j => Fintype.card_le_of_surjective _ (F.eval_section_surjective_of_surjective Fsur j)
-  let fn j := Fintype.card F.sections - Fintype.card (F.obj j)
+  let fn j := Fintype.card F.sections ∸ Fintype.card (F.obj j)
   refine ⟨fn.argmin,
     fun i f => ((Fintype.bijective_iff_surjective_and_card _).2
       ⟨Fsur f, le_antisymm ?_ (Fintype.card_le_of_surjective _ <| Fsur f)⟩).1⟩
-  rw [← Nat.sub_le_sub_iff_left (card_le i)]
+  rw [← Nat.monus_le_monus_iff_left (card_le i)]
   apply fn.argmin_le
 
 end FiniteCofilteredSystem

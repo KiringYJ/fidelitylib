@@ -45,7 +45,7 @@ example : (6:ℝ) < 10 := by norm_num1
 example : (7:ℝ)/2 > 3 := by norm_num1
 example : (4:ℝ)⁻¹ < 1 := by norm_num1
 example : ((1:ℝ) / 2)⁻¹ = 2 := by norm_num1
-example : 2 ^ 17 - 1 = 131071 := by norm_num1
+example : 2 ^ 17 ∸ 1 = 131071 := by norm_num1
 example : (3 : ℝ) ^ (-2 : ℤ) = 1/9 := by norm_num1
 example : (-3 : ℝ) ^ (0 : ℤ) = 1 := by norm_num1
 example : (-3 : ℝ) ^ (-1 : ℤ) = -1/3 := by norm_num1
@@ -414,7 +414,7 @@ example : (210485987642382937847263 : ℚ) ≤ (11048512347462382937847262 : ℚ
 example : (2 * 12868 + 25705) * 11621 ^ 2 ≤ 23235 ^ 2 * 12868 := by norm_num1
 
 -- example (x : ℕ) : ℕ := by
---   let n : ℕ := by apply_normed (2^32 - 71)
+--   let n : ℕ := by apply_normed (2^32 ∸ 71)
 --   exact n
 
 set_option linter.unusedVariables false in
@@ -432,19 +432,19 @@ example : True := by norm_num1
 ## Nat operations
 -/
 
-section Nat.sub
+section Nat.monus
 
-example : 10 - 1 = 9 := by norm_num1
-example : 12 - 5 = 3 + 4 := by norm_num1
-example : 5 - 20 = 0 := by norm_num1
-example : 0 - 2 = 0 := by norm_num1
-example : 4 - (5 - 10) = 2 + (3 - 1) := by norm_num1
-example : 0 - 0 = 0 := by norm_num1
-example : 100 - 100 = 0 := by norm_num1
-example : 5 * (2 - 3) = 0 := by norm_num1
-example : 10 - 5 * 5 + (7 - 3) * 6 = 27 - 3 := by norm_num1
+example : 10 ∸ 1 = 9 := by norm_num1
+example : 12 ∸ 5 = 3 + 4 := by norm_num1
+example : 5 ∸ 20 = 0 := by norm_num1
+example : 0 ∸ 2 = 0 := by norm_num1
+example : 4 ∸ (5 ∸ 10) = 2 + (3 ∸ 1) := by norm_num1
+example : Nat.monus 0 0 = 0 := by norm_num1
+example : 100 ∸ 100 = 0 := by norm_num1
+example : 5 * (2 ∸ 3) = 0 := by norm_num1
+example : 10 ∸ 5 * 5 + (7 ∸ 3) * 6 = 27 ∸ 3 := by norm_num1
 
-end Nat.sub
+end Nat.monus
 
 section Nat.mod
 
@@ -580,8 +580,8 @@ end
 #guard_msgs in #norm_num 1 = 1
 example : 1 = 1 := by norm_num1
 /-- info: True -/
-#guard_msgs in #norm_num 2^4-1 ∣ 2^16-1
-example : 2^4-1 ∣ 2^16-1 := by norm_num1
+#guard_msgs in #norm_num 2^4 ∸ 1 ∣ 2^16 ∸ 1
+example : 2^4 ∸ 1 ∣ 2^16 ∸ 1 := by norm_num1
 -- #norm_num (3 : Real) ^ (-2 : ℤ) = 1/9
 -- example : (3 : Real) ^ (-2 : ℤ) = 1/9 := by norm_num1
 

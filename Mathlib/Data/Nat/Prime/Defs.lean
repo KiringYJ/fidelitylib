@@ -5,6 +5,7 @@ Authors: Leonardo de Moura, Jeremy Avigad, Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Nat.Units
 public import Mathlib.Algebra.GroupWithZero.Nat
 public import Mathlib.Algebra.Prime.Defs
@@ -195,8 +196,8 @@ theorem Prime.not_dvd_one {p : ℕ} (pp : Prime p) : ¬p ∣ 1 :=
 
 section MinFac
 
-theorem minFac_lemma (n k : ℕ) (h : ¬n < k * k) : sqrt n - k < sqrt n + 2 - k :=
-  (Nat.sub_lt_sub_right <| le_sqrt.2 <| le_of_not_gt h) <| Nat.lt_add_of_pos_right (by decide)
+theorem minFac_lemma (n k : ℕ) (h : ¬n < k * k) : sqrt n ∸ k < sqrt n + 2 ∸ k :=
+  (Nat.monus_lt_monus_right <| le_sqrt.2 <| le_of_not_gt h) <| Nat.lt_add_of_pos_right (by decide)
 
 /--
 If `n < k * k`, then `minFacAux n k = n`, if `k | n`, then `minFacAux n k = k`.
@@ -213,7 +214,7 @@ def minFacAux (n : ℕ) : ℕ → ℕ
       if k ∣ n then k
       else
         minFacAux n (k + 2)
-termination_by k => sqrt n + 2 - k
+termination_by k => sqrt n + 2 ∸ k
 decreasing_by simp_wf; apply minFac_lemma n k; assumption
 
 open Lean Elab Tactic in
@@ -285,7 +286,7 @@ private theorem minFacAux_has_prop {n : ℕ} (n2 : 2 ≤ n) :
       have := a _ le_rfl (dvd_of_mul_right_dvd d')
       rw [e] at this
       exact absurd this (by contradiction)
-  termination_by k => sqrt n + 2 - k
+  termination_by k => sqrt n + 2 ∸ k
 
 private theorem minFac_has_prop {n : ℕ} (n1 : n ≠ 1) : minFacProp n (minFac n) := by
   by_cases n0 : n = 0

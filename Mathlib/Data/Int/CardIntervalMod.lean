@@ -119,7 +119,7 @@ include hr
 if `a ≤ b`. `Nat` version of `Int.Ico_filter_modEq_card`. -/
 theorem Ico_filter_modEq_card (v : ℕ) :
     #{x ∈ Ico a b | x ≡ v [MOD r]} =
-      max (⌈((b : ℚ) - v) / (r : ℚ)⌉ - ⌈((a : ℚ) - v) / (r : ℚ)⌉) 0 := by
+      max (⌈((b : ℚ) - (v : ℚ)) / (r : ℚ)⌉ - ⌈((a : ℚ) - (v : ℚ)) / (r : ℚ)⌉) 0 := by
   simp_rw [← Ico_filter_modEq_cast _ _ ▸ card_map _,
     Int.Ico_filter_modEq_card _ _ (cast_lt.mpr hr), Int.cast_natCast]
 
@@ -127,7 +127,7 @@ theorem Ico_filter_modEq_card (v : ℕ) :
 if `a ≤ b`. `Nat` version of `Int.Ioc_filter_modEq_card`. -/
 theorem Ioc_filter_modEq_card (v : ℕ) :
     #{x ∈ Ioc a b | x ≡ v [MOD r]} =
-      max (⌊((b : ℚ) - v) / (r : ℚ)⌋ - ⌊((a : ℚ) - v) / (r : ℚ)⌋) 0 := by
+      max (⌊((b : ℚ) - (v : ℚ)) / (r : ℚ)⌋ - ⌊((a : ℚ) - (v : ℚ)) / (r : ℚ)⌋) 0 := by
   simp_rw [← Ioc_filter_modEq_cast _ _ ▸ card_map _,
     Int.Ioc_filter_modEq_card _ _ (cast_lt.mpr hr), Int.cast_natCast]
 
@@ -156,9 +156,10 @@ theorem count_modEq_card (v : ℕ) :
       mul_div_cancel_left₀ _, add_comm, Int.ceil_add_natCast, add_comm]
   rw [add_right_inj]
   split_ifs with h
-  · rw [← cast_sub h.le, Int.ceil_eq_iff, div_le_iff₀ hr', lt_div_iff₀ hr', cast_one, Int.cast_one,
-      sub_self, zero_mul, cast_pos, tsub_pos_iff_lt, one_mul, cast_le, tsub_le_iff_right]
-    exact ⟨h, ((mod_lt _ hr).trans_le (by simp)).le⟩
+  · rw [Int.ceil_eq_iff, div_le_iff₀ hr', lt_div_iff₀ hr', cast_one, Int.cast_one,
+      sub_self, zero_mul, one_mul]
+    exact ⟨sub_pos.mpr (Nat.cast_lt.mpr h),
+      (sub_le_self _ (Nat.cast_nonneg _)).trans (Nat.cast_le.mpr (Nat.le_of_lt (mod_lt _ hr)))⟩
   · rw [cast_zero, ceil_eq_zero_iff, Set.mem_Ioc, div_le_iff₀ hr', lt_div_iff₀ hr', zero_mul,
       tsub_nonpos, ← neg_eq_neg_one_mul, neg_lt_sub_iff_lt_add, ← cast_add, cast_lt, cast_le]
     exact ⟨(mod_lt _ hr).trans_le (by simp), not_lt.mp h⟩

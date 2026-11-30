@@ -5,6 +5,7 @@ Authors: Snir Broshi
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.GCDMonoid.FinsetLemmas
 public import Mathlib.NumberTheory.ArithmeticFunction.Defs
 public import Mathlib.RingTheory.ZMod.UnitsCyclic
@@ -125,28 +126,31 @@ theorem carmichael_two_pow_of_le_two_eq_totient {n : ℕ} (hn : n ≤ 2) :
   rw [carmichael_eq_exponent', ← ZMod.card_units_eq_totient, Fintype.card_eq_nat_card]
   exact IsCyclic.iff_exponent_eq_card.mp <| ZMod.isCyclic_units_two_pow_iff n |>.mpr hn
 
-/-- Note that `2 ^ (n - 1) = 1` when `n = 0`. -/
+/-- Note that `2 ^ (n ∸ 1) = 1` when `n = 0`. -/
 @[simp]
 theorem carmichael_two_pow_of_le_two {n : ℕ} (hn : n ≤ 2) :
-    carmichael (2 ^ n) = 2 ^ (n - 1) := by
+    carmichael (2 ^ n) = 2 ^ (n ∸ 1) := by
   rw [carmichael_two_pow_of_le_two_eq_totient hn]
   interval_cases n <;> decide
 
-/-- Note that `2 ^ (n - 2) = 1` when `n ≤ 1`. -/
+/-- Note that `2 ^ (n ∸ 2) = 1` when `n ≤ 1`. -/
 @[simp]
 theorem carmichael_two_pow_of_ne_two {n : ℕ} (hn : n ≠ 2) :
-    carmichael (2 ^ n) = 2 ^ (n - 2) := by
+    carmichael (2 ^ n) = 2 ^ (n ∸ 2) := by
   by_cases hn' : n ≤ 2
-  · grind [carmichael_two_pow_of_le_two]
+  · rw [carmichael_two_pow_of_le_two hn']
+    congr 1
+    lia
   refine carmichael_eq_exponent' _ |>.trans <| dvd_antisymm ?_ ?_
-  · have hcard : Nat.card (ZMod (2 ^ n))ˣ = 2 ^ (n - 1) := by
+  · have hcard : Nat.card (ZMod (2 ^ n))ˣ = 2 ^ (n ∸ 1) := by
       rw [card_eq_fintype_card, ZMod.card_units_eq_totient, totient_prime_pow prime_two <| by lia,
-        Nat.add_one_sub_one, mul_one]
+        Nat.add_one_monus_one, mul_one]
     have ⟨k, hk, h⟩ := dvd_prime_pow prime_two |>.mp <| hcard ▸ Group.exponent_dvd_nat_card
     have := IsCyclic.iff_exponent_eq_card.not.mp <| ZMod.isCyclic_units_two_pow_iff n |>.not.mpr hn'
-    exact h ▸ Nat.pow_dvd_pow 2 (by grind)
+    have hne : k ≠ n ∸ 1 := fun he ↦ this (h.trans ((congrArg (2 ^ ·) he).trans hcard.symm))
+    exact h ▸ Nat.pow_dvd_pow 2 (by lia)
   · let five : (ZMod (2 ^ n))ˣ := ZMod.unitOfCoprime 5 <| gcd_pow_right_of_gcd_eq_one rfl
-    rw [← ZMod.orderOf_five (n - 2), show n - 2 + 2 = n by lia,
+    rw [← ZMod.orderOf_five (n ∸ 2), show n ∸ 2 + 2 = n by lia,
       show (5 : ZMod (2 ^ n)) = five by rfl, orderOf_units]
     exact order_dvd_exponent five
 
@@ -166,13 +170,13 @@ theorem carmichael_pow_of_prime_ne_two {p : ℕ} (n : ℕ) (hp : p.Prime) (hp₂
 
 @[simp]
 theorem carmichael_one : carmichael 1 = 1 := by
-  rw [← pow_zero 2, carmichael_two_pow_of_le_two (zero_le 2), pow_zero]
+  rw [← pow_zero 2, carmichael_two_pow_of_le_two (zero_le 2), Nat.zero_monus, pow_zero]
 
 @[simp]
 theorem carmichael_two : carmichael 2 = 1 := by
-  rw [← pow_one 2, carmichael_two_pow_of_le_two one_le_two, tsub_self, pow_zero]
+  rw [← pow_one 2, carmichael_two_pow_of_le_two one_le_two, Nat.monus_self, pow_zero]
 
-theorem carmichael_of_prime {n : ℕ} (hn : n.Prime) : carmichael n = n - 1 := by
+theorem carmichael_of_prime {n : ℕ} (hn : n.Prime) : carmichael n = n ∸ 1 := by
   by_cases ne_two : n = 2
   · simp [ne_two]
   · rw [← Nat.totient_prime hn, ← pow_one n, ← carmichael_pow_of_prime_ne_two 1 hn ne_two]

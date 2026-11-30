@@ -55,11 +55,14 @@ open scoped Fin.IntCast Fin.NatCast
   rw [Fin.intCast_def']
   split <;> rename_i h
   · simp [Int.emod_natAbs_of_nonneg h]
-  · simp only [Fin.val_neg, Fin.natCast_eq_zero, Fin.val_natCast]
+  · have hneg (y : Fin n) : (-y).val = if y = 0 then 0 else n ∸ y.val := Fin.val_neg y
+    simp only [hneg, Fin.natCast_eq_zero, Fin.val_natCast]
     split <;> rename_i h
     · rw [← Int.natCast_dvd] at h
       rw [Int.emod_eq_zero_of_dvd h, Int.toNat_zero]
-    · rw [Int.emod_natAbs_of_neg (by lia) (NeZero.ne n),
+    · have habs : x.natAbs % n = if (n : Int) ∣ x then 0 else n ∸ (x % n).toNat :=
+        Int.emod_natAbs_of_neg (by lia) (NeZero.ne n)
+      rw [habs,
         ite_eq_right (by rwa [← Int.natCast_dvd] at h)]
       have : x % n < n := Int.emod_lt_of_pos x (by have := NeZero.ne n; lia)
       lia

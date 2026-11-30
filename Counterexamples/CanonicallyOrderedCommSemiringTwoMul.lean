@@ -5,6 +5,7 @@ Authors: Damiano Testa
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Ring.Subsemiring.Order
 public import Mathlib.Data.ZMod.Basic
 
@@ -170,8 +171,8 @@ theorem exists_add_of_le : ∀ a b : L, a ≤ b → ∃ c, b = a + c := by
   rintro a ⟨b, _⟩ (⟨rfl, rfl⟩ | h)
   · exact ⟨0, (add_zero _).symm⟩
   · exact
-      ⟨⟨b - a.1, fun H => (tsub_pos_of_lt h).ne' (Prod.mk_inj.1 H).1⟩,
-        Subtype.ext <| Prod.ext (add_tsub_cancel_of_le h.le).symm (add_sub_cancel _ _).symm⟩
+      ⟨⟨(b.1 ∸ a.1.1, b.2 - a.1.2), fun H => (Nat.monus_pos_of_lt h).ne' (Prod.mk_inj.1 H).1⟩,
+        Subtype.ext <| Prod.ext (Nat.add_monus_cancel_of_le h.le).symm (add_sub_cancel _ _).symm⟩
 
 theorem le_self_add : ∀ a b : L, a ≤ a + b := by
   rintro a ⟨⟨bn, b2⟩, hb⟩

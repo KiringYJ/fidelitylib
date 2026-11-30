@@ -57,7 +57,7 @@ theorem hasStrictDerivAt_zpow (m : ℤ) (x : {x : 𝕜 // m < 0 → IsUnit x}) :
   | ofNat n =>
     have hp : HasStrictDerivAt
         (fun y : {y : 𝕜 // (n : ℤ) < 0 → IsUnit y} ↦ y.val ^ n)
-        ((n : 𝕜) * x.val ^ (n - 1)) x Subtype.val := by
+        ((n : 𝕜) * x.val ^ (n ∸ 1)) x Subtype.val := by
       exact (hasStrictDerivAt_pow n x.val).hasStrictFDerivAt.comp_tendsto Subtype.val
         (continuous_subtype_val.continuousAt.tendsto.prodMap_nhds
           continuous_subtype_val.continuousAt.tendsto)
@@ -85,7 +85,7 @@ theorem hasStrictDerivAt_zpow (m : ℤ) (x : {x : 𝕜 // m < 0 → IsUnit x}) :
       have hp := (hasStrictDerivAt_pow (n + 1) x.val).hasStrictFDerivAt.comp_tendsto Subtype.val
           (continuous_subtype_val.continuousAt.tendsto.prodMap_nhds
             continuous_subtype_val.continuousAt.tendsto)
-      rw [Nat.add_sub_cancel] at hp
+      rw [Nat.add_monus_cancel_right] at hp
       exact hp
     have hunit : HasStrictFDerivAt ((fun z : 𝕜ˣ ↦ (z : 𝕜)) ∘ u)
         (ContinuousLinearMap.toSpanSingleton 𝕜 (((n + 1 : ℕ) : 𝕜) * x.val ^ n))
@@ -185,8 +185,8 @@ theorem derivWithin_zpow (m : ℤ) (x : {x : 𝕜 // m < 0 → IsUnit x})
     Topology.IsEmbedding.subtypeVal hxs
 
 private lemma fallingProduct_succ (z : 𝕜) (k : ℕ) :
-    (∏ i ∈ Finset.range (k + 1), (z - i)) =
-      z * ∏ i ∈ Finset.range k, (z - 1 - i) := by
+    (∏ i ∈ Finset.range (k + 1), (z - (i : 𝕜))) =
+      z * ∏ i ∈ Finset.range k, (z - 1 - (i : 𝕜)) := by
   rw [Finset.prod_range_succ']
   simp only [Nat.cast_zero, sub_zero]
   rw [mul_comm]
@@ -200,20 +200,21 @@ private lemma fallingProduct_succ (z : 𝕜) (k : ℕ) :
 The natural exponent in the formula never requires an inverse. -/
 theorem hasIteratedDerivAt_pow (n : ℕ) (x : 𝕜) (k : ℕ) :
     HasIteratedDerivAt k (fun y : 𝕜 ↦ y ^ n)
-      ((∏ i ∈ Finset.range k, ((n : 𝕜) - i)) * x ^ (n - k)) x := by
+      ((∏ i ∈ Finset.range k, ((n : 𝕜) - (i : 𝕜))) * x ^ (n ∸ k)) x := by
   induction k generalizing n with
-  | zero => simp only [HasIteratedDerivAt.zero, Finset.prod_range_zero, one_mul, Nat.sub_zero]
+  | zero => simp only [HasIteratedDerivAt.zero, Finset.prod_range_zero, one_mul, Nat.monus_zero]
   | succ k ih =>
-    refine ⟨fun y ↦ (n : 𝕜) * y ^ (n - 1), hasDerivAt_pow n x,
+    refine ⟨fun y ↦ (n : 𝕜) * y ^ (n ∸ 1), hasDerivAt_pow n x,
       Or.inr (Filter.Eventually.of_forall fun y ↦ hasDerivAt_pow n y), ?_⟩
-    have hn := (ih (n - 1)).const_smul (n : 𝕜)
+    have hn := (ih (n ∸ 1)).const_smul (n : 𝕜)
     simp only [smul_eq_mul] at hn
     convert hn using 1
-    have he : n - (k + 1) = (n - 1) - k := by omega
+    have he : n ∸ (k + 1) = n ∸ 1 ∸ k := by
+      rw [Nat.monus_monus, Nat.add_comm k 1]
     rw [he, fallingProduct_succ]
     cases n with
     | zero => simp
-    | succ n => simp only [Nat.succ_sub_one, Nat.cast_succ, add_sub_cancel_right, mul_assoc]
+    | succ n => simp only [Nat.succ_monus_one, Nat.cast_succ, add_sub_cancel_right, mul_assoc]
 
 private lemma hasDerivAt_units_zpow (m : ℤ) (x : 𝕜ˣ) :
     HasDerivAt (fun y : 𝕜ˣ ↦ (↑(y ^ m) : 𝕜))
@@ -246,7 +247,7 @@ private lemma hasDerivAt_units_zpow (m : ℤ) (x : 𝕜ˣ) :
 
 private lemma hasIteratedDerivAt_units_zpow (m : ℤ) (x : 𝕜ˣ) (k : ℕ) :
     HasIteratedDerivAt k (fun y : 𝕜ˣ ↦ (↑(y ^ m) : 𝕜))
-      ((∏ i ∈ Finset.range k, ((m : 𝕜) - i)) * (↑(x ^ (m - k)) : 𝕜)) x Units.val := by
+      ((∏ i ∈ Finset.range k, ((m : 𝕜) - (i : 𝕜))) * (↑(x ^ (m - (k : ℤ))) : 𝕜)) x Units.val := by
   induction k generalizing m with
   | zero => simp only [HasIteratedDerivAt.zero, Finset.prod_range_zero, one_mul,
       Nat.cast_zero, sub_zero]
@@ -256,7 +257,7 @@ private lemma hasIteratedDerivAt_units_zpow (m : ℤ) (x : 𝕜ˣ) (k : ℕ) :
     have hm := (ih (m - 1)).const_smul (m : 𝕜)
     simp only [smul_eq_mul] at hm
     convert hm using 1
-    have he : m - (k + 1 : ℕ) = m - 1 - k := by omega
+    have he : m - ((k + 1 : ℕ) : ℤ) = m - 1 - (k : ℤ) := by omega
     rw [he, fallingProduct_succ]
     simp only [Int.cast_sub, Int.cast_one, mul_assoc]
 
@@ -266,20 +267,21 @@ theorem hasIteratedDerivAt_zpow (m : ℤ) (x : {x : 𝕜 // m < 0 → IsUnit x})
     HasIteratedDerivAt k
       (fun y : {y : 𝕜 // m < 0 → IsUnit y} ↦ Checked.zpow y.val m y.property)
       (if hpol : 0 ≤ m ∧ m < (k : ℤ) then 0 else
-        (∏ i ∈ Finset.range k, ((m : 𝕜) - i)) *
-          Checked.zpow x.val (m - k) (fun h ↦ x.property (by omega))) x Subtype.val := by
+        (∏ i ∈ Finset.range k, ((m : 𝕜) - (i : 𝕜))) *
+          Checked.zpow x.val (m - (k : ℤ)) (fun h ↦ x.property (by omega))) x Subtype.val := by
   by_cases hm : 0 ≤ m
   · lift m to ℕ using hm
     have hp := (hasIteratedDerivAt_pow m x.val k).comp_domain
       (g := Subtype.val) continuous_subtype_val
     by_cases hmk : m < k
     · have hpol : 0 ≤ (m : ℤ) ∧ (m : ℤ) < k := by omega
-      have hzero : (∏ i ∈ Finset.range k, ((m : 𝕜) - i)) = 0 :=
+      have hzero : (∏ i ∈ Finset.range k, ((m : 𝕜) - (i : 𝕜))) = 0 :=
         Finset.prod_eq_zero (Finset.mem_range.mpr hmk) (sub_self _)
       simpa only [Function.comp_def, id_eq, zpow_natCast₀, Int.cast_natCast,
         dite_eq_left hpol, hzero, zero_mul] using hp
     · have hpol : ¬(0 ≤ (m : ℤ) ∧ (m : ℤ) < k) := by omega
-      have he : (m : ℤ) - k = ((m - k : ℕ) : ℤ) := by omega
+      have he : (m : ℤ) - (k : ℤ) = ((m ∸ k : ℕ) : ℤ) :=
+        (Nat.intCast_monus_of_le (show k ≤ m by omega)).symm
       simpa only [Function.comp_def, id_eq, zpow_natCast₀, Int.cast_natCast,
         dite_eq_right hpol, he] using hp
   · have hm' : m < 0 := by omega
@@ -297,7 +299,7 @@ theorem hasIteratedDerivAt_zpow (m : ℤ) (x : {x : 𝕜 // m < 0 → IsUnit x})
       exact (y.property hm').unit_spec.symm
 
 private lemma fallingProduct_neg_one (k : ℕ) :
-    (∏ i ∈ Finset.range k, ((-1 : 𝕜) - i)) = (-1) ^ k * k ! := by
+    (∏ i ∈ Finset.range k, ((-1 : 𝕜) - (i : 𝕜))) = (-1) ^ k * k ! := by
   simp only [← neg_add', Finset.prod_neg, ← Finset.prod_Ico_id_eq_factorial,
     Finset.prod_Ico_eq_prod_range]
   simp
@@ -333,8 +335,8 @@ private lemma hasIteratedDerivAt_affine_units_zpow (c d : 𝕜) (m : ℤ)
     (x : {x : 𝕜 // IsUnit (c * x + d)}) (k : ℕ) :
     HasIteratedDerivAt k (fun y : {y : 𝕜 // IsUnit (c * y + d)} ↦
       (↑(y.property.unit ^ m) : 𝕜))
-      (c ^ k * (∏ i ∈ Finset.range k, ((m : 𝕜) - i)) *
-        (↑(x.property.unit ^ (m - k)) : 𝕜)) x Subtype.val := by
+      (c ^ k * (∏ i ∈ Finset.range k, ((m : 𝕜) - (i : 𝕜))) *
+        (↑(x.property.unit ^ (m - (k : ℤ))) : 𝕜)) x Subtype.val := by
   induction k generalizing m with
   | zero => simp only [HasIteratedDerivAt.zero, pow_zero, Finset.prod_range_zero,
       one_mul, Nat.cast_zero, sub_zero]
@@ -345,7 +347,7 @@ private lemma hasIteratedDerivAt_affine_units_zpow (c d : 𝕜) (m : ℤ)
     have hm := (ih (m - 1)).const_smul (c * (m : 𝕜))
     simp only [smul_eq_mul] at hm
     convert hm using 1
-    have he : m - (k + 1 : ℕ) = m - 1 - k := by omega
+    have he : m - ((k + 1 : ℕ) : ℤ) = m - 1 - (k : ℤ) := by omega
     rw [he, fallingProduct_succ, pow_succ]
     simp only [Int.cast_sub, Int.cast_one]
     ring

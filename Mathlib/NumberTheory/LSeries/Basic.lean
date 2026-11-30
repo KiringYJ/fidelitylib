@@ -5,6 +5,7 @@ Authors: Aaron Anderson, Michael Stoll
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.PSeriesComplex
 
 /-!
@@ -390,8 +391,8 @@ lemma LSeriesSummable_of_isBigO_rpow {f : ℕ → ℂ} {x : ℝ} {s : ℂ} (hs :
   · have hn' : 0 < n := Nat.pos_of_ne_zero hn₀
     refine (div_le_iff₀ <| rpow_pos_of_pos (cast_pos.mpr hn') _).mp ?_
     refine (le_max' _ _ <| mem_insert_of_mem ?_).trans <| le_max_right ..
-    refine mem_image.mpr ⟨n - 1, mem_range.mpr (by omega), ?_⟩
-    simp only [← Nat.cast_add_one, Nat.sub_add_cancel (Nat.one_le_iff_ne_zero.mpr hn₀)]
+    refine mem_image.mpr ⟨n ∸ 1, mem_range.mpr (by omega), ?_⟩
+    simp only [← Nat.cast_add_one, Nat.monus_add_cancel_of_le (Nat.one_le_iff_ne_zero.mpr hn₀)]
 
 /-- If `f` is bounded, then its `LSeries` is summable at `s` when `re s > 1`. -/
 theorem LSeriesSummable_of_bounded_of_one_lt_re {f : ℕ → ℂ} {m : ℝ}

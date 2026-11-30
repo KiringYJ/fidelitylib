@@ -5,6 +5,7 @@ Authors: Scott Carnahan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Algebra.Rat
 public import Mathlib.Algebra.Group.Torsion
 public import Mathlib.Algebra.Module.Rat
@@ -204,7 +205,7 @@ theorem ascPochhammer_smeval_eq_eval [Semiring R] (r : R) (n : ℕ) :
 variable [NonAssocRing R] [Pow R ℕ] [NatPowAssoc R]
 
 theorem descPochhammer_smeval_eq_ascPochhammer (r : R) (n : ℕ) :
-    (descPochhammer ℤ n).smeval r = (ascPochhammer ℕ n).smeval (r - n + 1) := by
+    (descPochhammer ℤ n).smeval r = (ascPochhammer ℕ n).smeval (r - (n : R) + 1) := by
   induction n with
   | zero => simp only [descPochhammer_zero, ascPochhammer_zero, smeval_one, npow_zero]
   | succ n ih =>
@@ -223,7 +224,7 @@ theorem descPochhammer_smeval_eq_descFactorial (n k : ℕ) :
       smeval_sub, smeval_X, smeval_natCast, npow_one, npow_zero, nsmul_one]
     by_cases! h : n < k
     · simp only [Nat.descFactorial_eq_zero_iff_lt.mpr h, Nat.cast_zero, zero_mul]
-    · rw [Nat.cast_sub h]
+    · rw [Nat.cast_monus h]
 
 theorem ascPochhammer_smeval_neg_eq_descPochhammer (r : R) (k : ℕ) :
     (ascPochhammer ℕ k).smeval (-r) = Int.negOnePow k • (descPochhammer ℤ k).smeval r := by
@@ -253,7 +254,7 @@ instance Nat.instBinomialRing : BinomialRing ℕ where
 /-- The multichoose function for integers. -/
 def Int.multichoose (n : ℤ) (k : ℕ) : ℤ :=
   match n with
-  | ofNat n => (Nat.choose (n + k - 1) k : ℤ)
+  | ofNat n => (Nat.choose (n + k ∸ 1) k : ℤ)
   | negSucc n => Int.negOnePow k * Nat.choose (n + 1) k
 
 instance Int.instBinomialRing : BinomialRing ℤ where
@@ -320,7 +321,7 @@ theorem smeval_ascPochhammer_neg_add (n : ℕ) : ∀ k : ℕ,
 @[simp]
 theorem smeval_ascPochhammer_neg_of_lt {n k : ℕ} (h : n < k) :
     smeval (ascPochhammer ℕ k) (-n : ℤ) = 0 := by
-  rw [show k = n + (k - n - 1) + 1 by lia, smeval_ascPochhammer_neg_add]
+  rw [show k = n + (k ∸ n ∸ 1) + 1 by lia, smeval_ascPochhammer_neg_add]
 
 theorem smeval_ascPochhammer_nat_cast {R} [NonAssocSemiring R] [Pow R ℕ] [NatPowAssoc R] (n k : ℕ) :
     smeval (ascPochhammer ℕ k) (n : R) = smeval (ascPochhammer ℕ k) n := by
@@ -378,7 +379,7 @@ section
 /-- The binomial coefficient `choose r n` generalizes the natural number `Nat.choose` function,
   interpreted in terms of choosing without replacement. -/
 def choose [AddCommGroupWithOne R] [Pow R ℕ] [BinomialRing R] (r : R) (n : ℕ) : R :=
-  multichoose (r - n + 1) n
+  multichoose (r - (n : R) + 1) n
 
 variable [NonAssocRing R] [Pow R ℕ] [BinomialRing R]
 
@@ -391,7 +392,7 @@ theorem descPochhammer_eq_factorial_smul_choose [NatPowAssoc R] (r : R) (n : ℕ
     (descPochhammer ℤ n).smeval r = n.factorial • choose r n := by
   rw [choose, factorial_nsmul_multichoose_eq_ascPochhammer, descPochhammer_eq_ascPochhammer,
     smeval_comp, add_comm_sub, smeval_add, smeval_X, npow_one]
-  have h : smeval (1 - n : Polynomial ℤ) r = 1 - n := by
+  have h : smeval (1 - (n : ℤ[X]) : ℤ[X]) r = 1 - (n : R) := by
     rw [← C_eq_natCast, ← C_1, ← C_sub, smeval_C]
     simp only [npow_zero, zsmul_one, Int.cast_sub, Int.cast_one, Int.cast_natCast]
   rw [h, ascPochhammer_smeval_cast, add_comm_sub]
@@ -417,7 +418,7 @@ theorem choose_zero_succ (R) [NonAssocRing R] [Pow R ℕ] [NatPowAssoc R] [Binom
 
 theorem choose_zero_pos (R) [NonAssocRing R] [Pow R ℕ] [NatPowAssoc R] [BinomialRing R]
     {k : ℕ} (h_pos : 0 < k) : choose (0 : R) k = 0 := by
-  rw [← Nat.succ_pred_eq_of_pos h_pos, choose_zero_succ]
+  rw [← Nat.succ_monus_one_of_pos h_pos, choose_zero_succ]
 
 theorem choose_zero_ite (R) [NonAssocRing R] [Pow R ℕ] [NatPowAssoc R] [BinomialRing R]
     (k : ℕ) : choose (0 : R) k = if k = 0 then 1 else 0 := by
@@ -437,7 +438,7 @@ theorem choose_neg [NatPowAssoc R] (r : R) (n : ℕ) :
   apply (nsmul_right_inj (Nat.factorial_ne_zero n)).mp
   rw [← descPochhammer_eq_factorial_smul_choose, smul_comm,
     ← descPochhammer_eq_factorial_smul_choose, descPochhammer_smeval_eq_ascPochhammer,
-    show (-r - n + 1) = -(r + n - 1) by abel, ascPochhammer_smeval_neg_eq_descPochhammer]
+    show (-r - (n : R) + 1) = -(r + n - 1) by abel, ascPochhammer_smeval_neg_eq_descPochhammer]
 
 theorem choose_neg' [NatPowAssoc R] (r : R) (n : ℕ) :
     choose (-r) n = Int.negOnePow n • multichoose r n := by
@@ -462,19 +463,19 @@ theorem choose_succ_succ [NatPowAssoc R] (r : R) (k : ℕ) :
     ← descPochhammer_eq_factorial_smul_choose r, descPochhammer_succ_succ_smeval r k]
 
 theorem choose_smul_choose [NatPowAssoc R] (r : R) {n k : ℕ} (hkn : k ≤ n) :
-    (Nat.choose n k) • choose r n = choose r k * choose (r - k) (n - k) := by
+    (Nat.choose n k) • choose r n = choose r k * choose (r - (k : R)) (n ∸ k) := by
   rw [← nsmul_right_inj (Nat.factorial_ne_zero n),
     nsmul_left_comm, ← descPochhammer_eq_factorial_smul_choose,
     ← Nat.choose_mul_factorial_mul_factorial hkn, ← smul_mul_smul_comm,
     ← descPochhammer_eq_factorial_smul_choose, mul_nsmul',
     ← descPochhammer_eq_factorial_smul_choose, smul_mul_assoc]
-  nth_rw 2 [← Nat.sub_add_cancel hkn]
+  nth_rw 2 [← Nat.monus_add_cancel_of_le hkn]
   rw [add_comm, ← descPochhammer_mul, smeval_mul, smeval_comp, smeval_sub, smeval_X,
     ← C_eq_natCast, smeval_C, npow_one, npow_zero, zsmul_one, Int.cast_natCast, nsmul_eq_mul]
 
 theorem choose_add_smul_choose [NatPowAssoc R] (r : R) (n k : ℕ) :
     (Nat.choose (n + k) k) • choose (r + k) (n + k) = choose (r + k) k * choose r n := by
-  rw [choose_smul_choose (r + k) (Nat.le_add_left k n), Nat.add_sub_cancel,
+  rw [choose_smul_choose (r + k) (Nat.le_add_left k n), Nat.add_monus_cancel_right,
     add_sub_cancel_right]
 
 end
@@ -523,7 +524,7 @@ theorem add_choose_eq [Ring R] [BinomialRing R] {r s : R} (k : ℕ) (h : Commute
   refine sum_congr rfl ?_
   intro x hx
   rw [← Nat.choose_mul_factorial_mul_factorial (HasAntidiagonal.antidiagonal.fst_le hx),
-    tsub_eq_of_eq_add_rev (List.Nat.mem_antidiagonal.mp hx).symm, mul_assoc, nsmul_eq_mul,
+    Nat.monus_eq_of_eq_add' (List.Nat.mem_antidiagonal.mp hx).symm, mul_assoc, nsmul_eq_mul,
     Nat.cast_mul, Nat.cast_mul, ← mul_assoc _ (x.1.factorial : R), mul_assoc _ (x.2.factorial : R),
     ← mul_assoc (x.2.factorial : R), Nat.cast_commute x.2.factorial,
     mul_assoc _ (x.2.factorial : R), ← nsmul_eq_mul x.2.factorial]
@@ -532,7 +533,7 @@ theorem add_choose_eq [Ring R] [BinomialRing R] {r s : R} (k : ℕ) (h : Commute
 lemma map_choose {R S F : Type*} [Ring R] [Ring S] [BinomialRing R] [BinomialRing S]
     [FunLike F R S] [RingHomClass F R S] (f : F) (a : R) (n : ℕ) :
     f (Ring.choose a n) = Ring.choose (f a) n := by
-  simpa using! Ring.map_multichoose f (a - n + 1) n
+  simpa using! Ring.map_multichoose f (a - (n : R) + 1) n
 
 end Ring
 

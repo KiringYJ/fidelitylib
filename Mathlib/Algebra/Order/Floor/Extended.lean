@@ -197,10 +197,10 @@ lemma ceil_add_ofNat (r : ℝ≥0∞) (n : ℕ) [n.AtLeastTwo] : ⌈r + ofNat(n)
     norm_cast
     exact Nat.ceil_sub_natCast r n
 
-@[simp] lemma floor_monus_natCast (r : ℝ≥0∞) (n : ℕ) : ⌊ENNReal.monus r n⌋ₑ = ⌊r⌋ₑ - n :=
+@[simp] lemma floor_monus_natCast (r : ℝ≥0∞) (n : ℕ) : ⌊ENNReal.monus r n⌋ₑ = ⌊r⌋ₑ - (n : ℕ∞) :=
   floor_monus_toENNReal r n
 
-@[simp] lemma ceil_monus_natCast (r : ℝ≥0∞) (n : ℕ) : ⌈ENNReal.monus r n⌉ₑ = ⌈r⌉ₑ - n :=
+@[simp] lemma ceil_monus_natCast (r : ℝ≥0∞) (n : ℕ) : ⌈ENNReal.monus r n⌉ₑ = ⌈r⌉ₑ - (n : ℕ∞) :=
   ceil_monus_toENNReal r n
 
 @[simp] lemma floor_monus_one (r : ℝ≥0∞) : ⌊ENNReal.monus r 1⌋ₑ = ⌊r⌋ₑ - 1 :=

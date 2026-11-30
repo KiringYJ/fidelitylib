@@ -330,7 +330,7 @@ theorem xor_one_of_even {n : ℕ} (h : Even n) : n ^^^ 1 = n + 1 := by
     simp [bit]
 
 @[simp]
-theorem xor_one_of_odd {n : ℕ} (h : Odd n) : n ^^^ 1 = n - 1 := by
+theorem xor_one_of_odd {n : ℕ} (h : Odd n) : n ^^^ 1 = n ∸ 1 := by
   cases n using bitCasesOn with
   | bit b n =>
     have hb : b = true := by cases b <;> simp_all [odd_iff]

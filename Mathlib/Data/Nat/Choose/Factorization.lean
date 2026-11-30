@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Order.Ring.GeomSum
 public import Mathlib.Data.Nat.Choose.Central
 public import Mathlib.Data.Nat.Digits.Lemmas
 public import Mathlib.Data.Nat.Factorization.Basic
+public import Mathlib.Data.Nat.Monus.Lemmas
 
 /-!
 # Factorization of Binomial Coefficients
@@ -62,16 +63,16 @@ theorem factorization_factorial {p : ℕ} (hp : p.Prime) :
         intro i hi
         exact (Nat.euclideanDiv_succ n (pow_ne_zero i hp.ne_zero)).symm
 
-/-- For a prime number `p`, taking `(p - 1)` times the factorization of `p` in `n!` equals `n` minus
+/-- For a prime number `p`, taking `(p ∸ 1)` times the factorization of `p` in `n!` equals `n` minus
 the sum of base `p` digits of `n`. -/
-theorem sub_one_mul_factorization_factorial {n p : ℕ} (hp : p.Prime) :
-    (p - 1) * (n)!.factorization p = n - (p.digits n).sum := by
+theorem monus_one_mul_factorization_factorial {n p : ℕ} (hp : p.Prime) :
+    (p ∸ 1) * (n)!.factorization p = n ∸ (p.digits n).sum := by
   rcases eq_or_ne n 0 with rfl | hn
   · simp
   simp only [factorization_factorial hp <| (lt_pow_succ_log_self hp.one_lt hn).trans_le <|
       Nat.pow_le_pow_right hp.pos (le_succ _),
-    ← Finset.sum_Ico_add' _ 0 _ 1, Ico_zero_eq_range,
-    ← sub_one_mul_sum_log_div_pow_eq_sub_sum_digits hp.one_lt hn]
+    ← Finset.sum_Ico_add' _ 0 _ 1, Ico_zero_eq_range]
+  exact sub_one_mul_sum_log_div_pow_eq_sub_sum_digits hp.one_lt hn
 
 /-- The factorization of `p` in `(p * (n + 1))!` is one more than the sum of the factorizations of
 `p` in `(p * n)!` and `n + 1`. -/
@@ -101,26 +102,26 @@ theorem factorization_factorial_mul {n p : ℕ} (hp : p.Prime) :
       factorization_mul (zero_ne_add_one n).symm (factorial_ne_zero n)]
     ring
 
-theorem factorization_factorial_le_div_pred {p : ℕ} (hp : p.Prime) (n : ℕ) :
+theorem factorization_factorial_le_div_monus_one {p : ℕ} (hp : p.Prime) (n : ℕ) :
     (n)!.factorization p ≤
-      Nat.euclideanDiv n (p - 1) (Nat.ne_of_gt (Nat.sub_pos_of_lt hp.one_lt)) := by
+      Nat.euclideanDiv n (p ∸ 1) (Nat.ne_of_gt (Nat.monus_pos_of_lt hp.one_lt)) := by
   rw [factorization_factorial hp (Nat.lt_pow_self hp.one_lt)]
   exact Nat.geom_sum_Ico_le hp.two_le n n
 
 lemma multiplicity_choose_aux {p n b k : ℕ} (hp : p.Prime) (hkn : k ≤ n) :
     ∑ i ∈ Finset.Ico 1 b, Nat.euclideanDiv n (p ^ i) (pow_ne_zero _ hp.ne_zero) =
       ((∑ i ∈ Finset.Ico 1 b, Nat.euclideanDiv k (p ^ i) (pow_ne_zero _ hp.ne_zero)) +
-        ∑ i ∈ Finset.Ico 1 b, Nat.euclideanDiv (n - k) (p ^ i) (pow_ne_zero _ hp.ne_zero)) +
-        #{i ∈ Ico 1 b | p ^ i ≤ k % p ^ i + (n - k) % p ^ i} :=
+        ∑ i ∈ Finset.Ico 1 b, Nat.euclideanDiv (n ∸ k) (p ^ i) (pow_ne_zero _ hp.ne_zero)) +
+        #{i ∈ Ico 1 b | p ^ i ≤ k % p ^ i + (n ∸ k) % p ^ i} :=
   calc
     ∑ i ∈ Finset.Ico 1 b, Nat.euclideanDiv n (p ^ i) (pow_ne_zero _ hp.ne_zero) =
         ∑ i ∈ Finset.Ico 1 b,
-          Nat.euclideanDiv (k + (n - k)) (p ^ i) (pow_ne_zero _ hp.ne_zero) := by
-      simp only [add_tsub_cancel_of_le hkn]
+          Nat.euclideanDiv (k + (n ∸ k)) (p ^ i) (pow_ne_zero _ hp.ne_zero) := by
+      simp only [Nat.add_monus_cancel_of_le hkn]
     _ = ∑ i ∈ Finset.Ico 1 b,
           (Nat.euclideanDiv k (p ^ i) (pow_ne_zero _ hp.ne_zero) +
-            Nat.euclideanDiv (n - k) (p ^ i) (pow_ne_zero _ hp.ne_zero) +
-            if p ^ i ≤ k % p ^ i + (n - k) % p ^ i then 1 else 0) := by
+            Nat.euclideanDiv (n ∸ k) (p ^ i) (pow_ne_zero _ hp.ne_zero) +
+            if p ^ i ≤ k % p ^ i + (n ∸ k) % p ^ i then 1 else 0) := by
       simp only [Nat.euclideanDiv_add]
     _ = _ := by simp [sum_add_distrib, sum_boole]
 
@@ -131,22 +132,24 @@ theorem factorization_choose' {p n k b : ℕ} (hp : p.Prime) (hnb : n + k < p ^ 
     (choose (n + k) k).factorization p = #{i ∈ Ico 1 b | p ^ i ≤ k % p ^ i + n % p ^ i} := by
   have h₁ : (choose (n + k) k).factorization p + (k ! * n !).factorization p
     = #{i ∈ Ico 1 b | p ^ i ≤ k % p ^ i + n % p ^ i} + (k ! * n !).factorization p := by
-    have h2 := (add_tsub_cancel_right n k) ▸ choose_mul_factorial_mul_factorial (le_add_left k n)
+    have h2 := (Nat.add_monus_cancel_right n k) ▸
+      choose_mul_factorial_mul_factorial (le_add_left k n)
     rw [← Pi.add_apply, ← coe_add, ← factorization_mul (ne_of_gt <| choose_pos (le_add_left k n))
       (by positivity), ← mul_assoc, h2,
       factorization_factorial hp hnb, factorization_mul (factorial_ne_zero k) (factorial_ne_zero n),
       coe_add, Pi.add_apply, factorization_factorial hp ((le_add_left k n).trans_lt hnb),
       factorization_factorial hp ((le_add_right n k).trans_lt hnb),
       multiplicity_choose_aux hp (le_add_left k n)]
-    simp only [add_tsub_cancel_right, add_comm]
+    simp only [Nat.add_monus_cancel_right, add_comm]
   exact Nat.add_right_cancel h₁
 
-/-- The factorization of `p` in `choose n k` is the number of carries when `k` and `n - k`
+/-- The factorization of `p` in `choose n k` is the number of carries when `k` and `n ∸ k`
 are added in base `p`. The set is expressed by filtering `Ico 1 b` where `b`
 is any exponent with `n < p ^ b`. -/
 theorem factorization_choose {p n k b : ℕ} (hp : p.Prime) (hkn : k ≤ n) (hnb : n < p ^ b) :
-    (choose n k).factorization p = #{i ∈ Ico 1 b | p ^ i ≤ k % p ^ i + (n - k) % p ^ i} := by
-  rw [← factorization_choose' hp ((Nat.sub_add_cancel hkn).symm ▸ hnb), Nat.sub_add_cancel hkn]
+    (choose n k).factorization p = #{i ∈ Ico 1 b | p ^ i ≤ k % p ^ i + (n ∸ k) % p ^ i} := by
+  rw [← factorization_choose' hp ((Nat.monus_add_cancel_of_le hkn).symm ▸ hnb),
+    Nat.monus_add_cancel_of_le hkn]
 
 /-- Modified version of `emultiplicity_le_emultiplicity_of_dvd_right`
 but for factorization. -/
@@ -173,7 +176,7 @@ variable {p n k : ℕ}
 theorem factorization_choose_prime_pow_add_factorization (hp : p.Prime) (hkn : k ≤ p ^ n)
     (hk0 : k ≠ 0) : (choose (p ^ n) k).factorization p + k.factorization p = n := by
   apply le_antisymm
-  · have hdisj : Disjoint {i ∈ Ico 1 n.succ | p ^ i ≤ k % p ^ i + (p ^ n - k) % p ^ i}
+  · have hdisj : Disjoint {i ∈ Ico 1 n.succ | p ^ i ≤ k % p ^ i + (p ^ n ∸ k) % p ^ i}
         {i ∈ Ico 1 n.succ | p ^ i ∣ k} := by
       simp +contextual [Finset.disjoint_right, dvd_iff_mod_eq_zero, Nat.mod_lt _ (pow_pos hp.pos _)]
     rw [factorization_choose hp hkn (Nat.pow_lt_pow_succ hp.one_lt),
@@ -181,15 +184,15 @@ theorem factorization_choose_prime_pow_add_factorization (hp : p.Prime) (hkn : k
         (lt_of_le_of_lt hkn <| Nat.pow_lt_pow_succ hp.one_lt),
       ← card_union_of_disjoint hdisj, filter_union_right]
     have filter_le_Ico := (Ico 1 n.succ).card_filter_le
-      fun x => p ^ x ≤ k % p ^ x + (p ^ n - k) % p ^ x ∨ p ^ x ∣ k
+      fun x => p ^ x ≤ k % p ^ x + (p ^ n ∸ k) % p ^ x ∨ p ^ x ∣ k
     rwa [card_Ico 1 n.succ] at filter_le_Ico
   · nth_rewrite 1 [← factorization_pow_self (n := n) hp]
     exact factorization_le_factorization_choose_add hkn hk0
 
 theorem factorization_choose_prime_pow {p n k : ℕ} (hp : p.Prime) (hkn : k ≤ p ^ n) (hk0 : k ≠ 0) :
-    (choose (p ^ n) k).factorization p = n - k.factorization p := by
+    (choose (p ^ n) k).factorization p = n ∸ k.factorization p := by
   nth_rewrite 2 [← factorization_choose_prime_pow_add_factorization hp hkn hk0]
-  rw [Nat.add_sub_cancel_right]
+  rw [Nat.add_monus_cancel_right]
 
 end Nat
 
@@ -227,7 +230,7 @@ theorem factorization_choose_le_one (p_large : n < p ^ 2) : (choose n k).factori
   exact (factorization_choose_le_log hp hn0).trans
     (Nat.lt_succ_iff.1 (log_lt_of_lt_pow hp hn0 p_large))
 
-theorem factorization_choose_of_lt_three_mul (hp' : p ≠ 2) (hk : p ≤ k) (hk' : p ≤ n - k)
+theorem factorization_choose_of_lt_three_mul (hp' : p ≠ 2) (hk : p ≤ k) (hk' : p ≤ n ∸ k)
     (hn : n < 3 * p) : (choose n k).factorization p = 0 := by
   rcases em' p.Prime with hp | hp
   · exact factorization_eq_zero_of_not_prime (choose n k) hp
@@ -243,9 +246,9 @@ theorem factorization_choose_of_lt_three_mul (hp' : p ≠ 2) (hk : p ≤ k) (hk'
         (add_le_add
           (add_le_add_left (le_mul_of_one_le_right' (Nat.euclideanDiv_pos hp.ne_zero hk)) (k % p))
           (add_le_add_left (le_mul_of_one_le_right' (Nat.euclideanDiv_pos hp.ne_zero hk'))
-            ((n - k) % p)))
+            ((n ∸ k) % p)))
         (by rwa [Nat.euclideanDiv_mul_add_mod, Nat.euclideanDiv_mul_add_mod,
-          add_tsub_cancel_of_le hkn])
+          Nat.add_monus_cancel_of_le hkn])
   · replace hn : n < p ^ i := by
       have : 3 ≤ p := lt_of_le_of_ne hp.two_le hp'.symm
       calc
@@ -253,8 +256,8 @@ theorem factorization_choose_of_lt_three_mul (hp' : p ≠ 2) (hk : p ≤ k) (hk'
         _ ≤ p * p := by gcongr
         _ = p ^ 2 := (sq p).symm
         _ ≤ p ^ i := pow_right_mono₀ hp.one_lt.le hi
-    rwa [mod_eq_of_lt (lt_of_le_of_lt hkn hn), mod_eq_of_lt (lt_of_le_of_lt tsub_le_self hn),
-      add_tsub_cancel_of_le hkn]
+    rwa [mod_eq_of_lt (lt_of_le_of_lt hkn hn), mod_eq_of_lt (lt_of_le_of_lt Nat.monus_le_self hn),
+      Nat.add_monus_cancel_of_le hkn]
 
 /-- Primes greater than about `2 * n / 3` and less than `n` do not appear in the factorization of
 `centralBinom n`. -/
@@ -262,7 +265,7 @@ theorem factorization_centralBinom_of_two_mul_self_lt_three_mul (n_big : 2 < n) 
     (big : 2 * n < 3 * p) : (centralBinom n).factorization p = 0 := by
   refine factorization_choose_of_lt_three_mul ?_ p_le_n (p_le_n.trans ?_) big
   · lia
-  · rw [two_mul, add_tsub_cancel_left]
+  · rw [two_mul, Nat.add_monus_cancel_left]
 
 theorem factorization_factorial_eq_zero_of_lt (h : n < p) : (factorial n).factorization p = 0 := by
   induction n with
@@ -275,8 +278,8 @@ theorem factorization_choose_eq_zero_of_lt (h : n < p) : (choose n k).factorizat
   by_cases! hnk : n < k; · simp [choose_eq_zero_of_lt hnk]
   rw [choose_eq_factorial_div_factorial hnk,
     factorization_div (factorial_mul_factorial_dvd_factorial hnk)
-      (mul_ne_zero (factorial_ne_zero _) (factorial_ne_zero _)), Finsupp.coe_tsub,
-    Pi.sub_apply, factorization_factorial_eq_zero_of_lt h, zero_tsub]
+      (mul_ne_zero (factorial_ne_zero _) (factorial_ne_zero _)), Finsupp.monus_apply,
+    factorization_factorial_eq_zero_of_lt h, Nat.zero_monus]
 
 /-- If a prime `p` has positive multiplicity in the `n`th central binomial coefficient,
 `p` is no more than `2 * n` -/

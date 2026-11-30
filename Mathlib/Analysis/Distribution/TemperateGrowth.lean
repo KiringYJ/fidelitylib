@@ -5,6 +5,7 @@ Authors: Moritz Doll, Anatole Dedecker, Sébastien Gouëzel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.Calculus.ContDiff.FTaylorSeries
 public import Mathlib.Analysis.Calculus.ContDiff.Defs
 public import Mathlib.Analysis.InnerProductSpace.Defs
@@ -248,12 +249,13 @@ theorem _root_.ContinuousLinearMap.bilinear_hasTemperateGrowth [NormedSpace 𝕜
   use k1 + k2
   have estimate (x : D) : ‖iteratedFDeriv ℝ n (fun x ↦ B (f x) (g x)) x‖ ≤
       ‖B‖ * ∑ i ∈ Finset.range (n + 1), (n.choose i) *
-        ‖iteratedFDeriv ℝ i f x‖ * ‖iteratedFDeriv ℝ (n - i) g x‖ :=
+        ‖iteratedFDeriv ℝ i f x‖ * ‖iteratedFDeriv ℝ (n ∸ i) g x‖ :=
     (B.bilinearRestrictScalars ℝ).norm_iteratedFDeriv_le_of_bilinear hf.1 hg.1 x (mod_cast le_top)
   refine (IsBigO.of_norm_le estimate).trans (.const_mul_left (.fun_sum fun i hi ↦ ?_) _)
   simp_rw [mul_assoc, pow_add]
-  refine .const_mul_left (.mul (h1 i ?_).norm_left (h2 (n - i) ?_).norm_left) _ <;>
-  grind
+  exact .const_mul_left
+    (.mul (h1 i (Finset.mem_range_succ_iff.1 hi)).norm_left
+      (h2 (n ∸ i) (Nat.monus_le n i)).norm_left) _
 
 lemma HasTemperateGrowth.id : Function.HasTemperateGrowth (id : E → E) := by
   apply Function.HasTemperateGrowth.of_fderiv (k := 1) (C := 1)
@@ -347,9 +349,9 @@ theorem hasTemperateGrowth_one_add_norm_sq_rpow (r : ℝ) :
   /- Since `x ^ r` for negative `r` blows up near the origin (and we can't take
   `t := {y : ℝ | 1 / 2 < y}`), we have to choose `k` later than `N - r` times some factor depending
   on `t`. -/
-  obtain ⟨k, hk⟩ := exists_nat_ge (max r <| (N - r) * Real.log 2 / (Real.log (3 / 2)))
+  obtain ⟨k, hk⟩ := exists_nat_ge (max r <| ((N : ℝ) - r) * Real.log 2 / (Real.log (3 / 2)))
   have hk₁ : r ≤ k := le_sup_left.trans hk
-  have hk₂ : Real.log 2 * (N - r) ≤ (Real.log (3 / 2)) * k := by
+  have hk₂ : Real.log 2 * ((N : ℝ) - r) ≤ (Real.log (3 / 2)) * k := by
     have hlog : 0 < Real.log (3 / 2) := Real.log_pos (by norm_num)
     simpa only [mul_comm ((N : ℝ) - r) (Real.log 2)] using
       (div_le_iff₀' hlog).mp (le_sup_right.trans hk)
@@ -370,26 +372,26 @@ theorem hasTemperateGrowth_one_add_norm_sq_rpow (r : ℝ) :
   simp only [Real.norm_eq_abs]
   apply (Real.abs_rpow_le_abs_rpow _ _).trans
   -- We consider the two cases `n ≤ r` and `r < n`.
-  by_cases! h : 0 ≤ r - n
-  · have : r - n ≤ k := by simpa using hk₁.trans (by simp)
+  by_cases! h : 0 ≤ r - (n : ℝ)
+  · have : r - (n : ℝ) ≤ k := by simpa using hk₁.trans (by simp)
     rw [← Real.rpow_natCast]
     exact (Real.rpow_le_rpow (by positivity) (by simp) h).trans
       (Real.rpow_le_rpow_of_exponent_le (by simp) this)
-  have h : 0 < n - r := by grind
+  have h : 0 < (n : ℝ) - r := by grind
   calc
     /- In the case `0 < n - r`, we need the factor `Real.log 2 / (Real.log (3 / 2))` to control
     the growth near `‖x‖ = 1/2`. -/
-    _ = x ^ (-(n - r)) := by
+    _ = x ^ (-((n : ℝ) - r)) := by
       rw [neg_sub]
       congr
       simpa using hx''.le
-    _ ≤ (2 : ℝ) ^ (n - r) := by
+    _ ≤ (2 : ℝ) ^ ((n : ℝ) - r) := by
       have hhalf : (2 : ℝ)⁻¹ < x := by
         simpa only [div_eq_mul_inv₀, one_mul] using hx'
       rw [Real.rpow_neg_eq_inv_rpow _ _ (hx := hx''.ne'.isUnit)]
       exact Real.rpow_le_rpow (by positivity)
         ((inv_lt_comm₀ hx'' (by norm_num : 0 < (2 : ℝ))).mpr hhalf).le h.le
-    _ = Real.exp (Real.log 2 * (n - r)) := by
+    _ = Real.exp (Real.log 2 * ((n : ℝ) - r)) := by
       rw [Real.rpow_def_of_pos]
       norm_num
     _ ≤ Real.exp (Real.log (3 / 2) * k) := by

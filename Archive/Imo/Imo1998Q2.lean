@@ -5,6 +5,7 @@ Authors: Oliver Nash
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.Order.Field.Basic
 public import Mathlib.Algebra.Order.Field.Rat
@@ -143,8 +144,8 @@ theorem A_fibre_over_judgePair_card {p : JudgePair J} (h : p.Distinct) :
 
 theorem A_card_upper_bound {k : ℕ}
     (hk : ∀ p : JudgePair J, p.Distinct → (agreedContestants r p).card ≤ k) :
-    (A r).card ≤ k * (Fintype.card J * Fintype.card J - Fintype.card J) := by
-  change _ ≤ k * (Finset.card _ * Finset.card _ - Finset.card _)
+    (A r).card ≤ k * (Fintype.card J * Fintype.card J ∸ Fintype.card J) := by
+  change _ ≤ k * (Finset.card _ * Finset.card _ ∸ Finset.card _)
   classical
   rw [← Finset.offDiag_card]
   apply Finset.card_le_mul_card_image_of_maps_to (A_maps_to_offDiag_judgePair r)
@@ -197,7 +198,7 @@ theorem distinct_judge_pairs_card_lower_bound {z : ℕ} (hJ : Fintype.card J = 2
       aesop
   have hst' : (s \ t).card = 2 * z + 1 := by rw [hst, Finset.diag_card, ← hJ, Finset.card_univ]
   rw [Finset.filter_and, ← Finset.sdiff_sdiff_self_left s t, Finset.card_sdiff_of_subset]
-  · rw [hst']; rw [add_assoc] at hs; apply le_tsub_of_add_le_right hs
+  · rw [hst']; rw [add_assoc] at hs; apply Nat.le_monus_of_add_le hs
   · apply Finset.sdiff_subset
 
 theorem A_card_lower_bound [Fintype C] {z : ℕ} (hJ : Fintype.card J = 2 * z + 1) :
@@ -212,7 +213,7 @@ theorem A_card_lower_bound [Fintype C] {z : ℕ} (hJ : Fintype.card J = 2 * z + 
 end
 
 theorem clear_denominators {a b k : ℕ} (ha : 0 < a) (hb : 0 < b) :
-    ((b : ℚ) - 1) / (2 * (b : ℚ)) ≤ (k : ℚ) / (a : ℚ) ↔ ((b : ℕ) - 1) * a ≤ k * (2 * b) := by
+    ((b : ℚ) - 1) / (2 * (b : ℚ)) ≤ (k : ℚ) / (a : ℚ) ↔ ((b : ℕ) ∸ 1) * a ≤ k * (2 * b) := by
   rw [div_le_div_iff₀]
   on_goal 1 => convert! Nat.cast_le (α := ℚ)
   all_goals simp [ha, hb]
@@ -226,15 +227,15 @@ open Imo1998Q2
 theorem imo1998_q2 [Fintype J] [Fintype C] (a b k : ℕ) (hC : Fintype.card C = a)
     (hJ : Fintype.card J = b) (ha : 0 < a) (hb : Odd b)
     (hk : ∀ p : JudgePair J, p.Distinct → (agreedContestants r p).card ≤ k) :
-    Checked.div (b - 1 : ℚ) (2 * (b : ℚ))
+    Checked.div ((b : _root_.Rat) - 1 : ℚ) (2 * (b : ℚ))
         (mul_ne_zero two_ne_zero (Nat.cast_ne_zero.mpr hb.pos.ne')).isUnit ≤ (k : ℚ) / (a : ℚ) := by
   rw [clear_denominators ha hb.pos]
   obtain ⟨z, hz⟩ := hb; rw [hz] at hJ; rw [hz]
   have h := le_trans (A_card_lower_bound r hJ) (A_card_upper_bound r hk)
   rw [hC, hJ] at h
   -- We are now essentially done; we just need to bash `h` into exactly the right shape.
-  have hl : k * ((2 * z + 1) * (2 * z + 1) - (2 * z + 1)) = k * (2 * (2 * z + 1)) * z := by
-    simp only [add_mul, one_mul, add_tsub_cancel_right]
+  have hl : k * ((2 * z + 1) * (2 * z + 1) ∸ (2 * z + 1)) = k * (2 * (2 * z + 1)) * z := by
+    simp only [add_mul, one_mul, Nat.add_monus_cancel_right]
     ring
   have hr : 2 * z * z * a = 2 * z * a * z := by ring
   rw [hl, hr] at h

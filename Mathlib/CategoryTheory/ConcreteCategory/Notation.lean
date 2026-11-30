@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Init
 public meta import Lean.PrettyPrinter.Delaborator.Builtins
 
@@ -97,7 +98,7 @@ elab_rules : term <= expectedType
     let some (ofName, num) ← findOf? ty |
       throwError "`↧` failed: no bundling map found for the expected type{indentExpr ty}\n\
         Expected a type whose head constant `FooCat` has an associated declaration `FooCat.of`."
-    let holes ← (Array.range (num - 1)).mapM fun _ => `(_)
+    let holes ← (Array.range (num ∸ 1)).mapM fun _ => `(_)
     elabTerm (← `($(mkCIdent ofName) $holes* $x)) expectedType
 
 /-- Delaborate `FooCat.of … X` to `↧X`.

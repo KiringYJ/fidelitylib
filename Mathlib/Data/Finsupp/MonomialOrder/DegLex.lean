@@ -206,8 +206,8 @@ noncomputable def degLex :
     by_cases! ha : a.degree < b.degree
     · exact Or.inl ha
     · refine Or.inr ⟨le_antisymm ?_ ha, toLex_monotone h⟩
-      rw [← add_tsub_cancel_of_le h, map_add]
-      exact Nat.le_add_right a.degree (b - a).degree
+      rw [← Finsupp.monus_add_cancel_of_le h, map_add]
+      exact Nat.le_add_left a.degree (b ∸ a).degree
 
 theorem degLex_le_iff {a b : σ →₀ ℕ} :
     a ≼[degLex] b ↔ toDegLex a ≤ toDegLex b :=

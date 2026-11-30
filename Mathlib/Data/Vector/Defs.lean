@@ -5,6 +5,7 @@ Authors: Leonardo de Moura
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.List.Defs
 public import Mathlib.Tactic.Common
 public import Mathlib.Tactic.Attr.Core
@@ -73,9 +74,9 @@ theorem head_cons (a : α) : ∀ v : Vector α n, head (cons a v) = a
   | ⟨_, _⟩ => rfl
 
 /-- The tail of a vector, with an empty vector having empty tail. -/
-def tail : Vector α n → Vector α (n - 1)
-  | ⟨[], h⟩ => ⟨[], congrArg pred h⟩
-  | ⟨_ :: v, h⟩ => ⟨v, congrArg pred h⟩
+def tail : Vector α n → Vector α (n ∸ 1)
+  | ⟨[], h⟩ => ⟨[], congrArg (fun n : ℕ ↦ n ∸ 1) h⟩
+  | ⟨_ :: v, h⟩ => ⟨v, congrArg (fun n : ℕ ↦ n ∸ 1) h⟩
 
 /-- The tail of a vector obtained by prepending is the vector prepended. to -/
 @[simp, grind =]
@@ -144,16 +145,19 @@ def replicate (n : ℕ) (a : α) : Vector α n :=
   ⟨List.replicate n a, List.length_replicate⟩
 
 /-- Drop `i` elements from a vector of length `n`; we can have `i > n`. -/
-def drop (i : ℕ) : Vector α n → Vector α (n - i)
-  | ⟨l, p⟩ => ⟨List.drop i l, by simp [*]⟩
+def drop (i : ℕ) : Vector α n → Vector α (n ∸ i)
+  | ⟨l, p⟩ => ⟨List.drop i l, p ▸ List.length_drop⟩
 
 /-- Take `i` elements from a vector of length `n`; we can have `i > n`. -/
 def take (i : ℕ) : Vector α n → Vector α (min i n)
   | ⟨l, p⟩ => ⟨List.take i l, by simp [*]⟩
 
 /-- Remove the element at position `i` from a vector of length `n`. -/
-def eraseIdx (i : Fin n) : Vector α n → Vector α (n - 1)
-  | ⟨l, p⟩ => ⟨List.eraseIdx l i.1, by rw [l.length_eraseIdx_of_lt] <;> rw [p]; exact i.2⟩
+def eraseIdx (i : Fin n) : Vector α n → Vector α (n ∸ 1)
+  | ⟨l, p⟩ => ⟨List.eraseIdx l i.1, by
+      have hi : i.1 < l.length := p.symm ▸ i.2
+      have h : (l.eraseIdx i.1).length = l.length ∸ 1 := l.length_eraseIdx_of_lt hi
+      simpa only [p] using h⟩
 
 /-- Vector of length `n` from a function on `Fin n`. -/
 def ofFn : ∀ {n}, (Fin n → α) → Vector α n
@@ -192,12 +196,12 @@ section Shift
 /-- `shiftLeftFill v i` is the vector obtained by left-shifting `v` `i` times and padding with the
     `fill` argument. If `v.length < i` then this will return `replicate n fill`. -/
 def shiftLeftFill (v : Vector α n) (i : ℕ) (fill : α) : Vector α n :=
-  Vector.congr (by simp) (drop i v ++ replicate (min n i) fill)
+  Vector.congr (Nat.monus_add_min_cancel n i) (drop i v ++ replicate (min n i) fill)
 
 /-- `shiftRightFill v i` is the vector obtained by right-shifting `v` `i` times and padding with the
     `fill` argument. If `v.length < i` then this will return `replicate n fill`. -/
 def shiftRightFill (v : Vector α n) (i : ℕ) (fill : α) : Vector α n :=
-  Vector.congr (by omega) (replicate (min n i) fill ++ take (n - i) v)
+  Vector.congr (by omega) (replicate (min n i) fill ++ take (n ∸ i) v)
 
 end Shift
 

@@ -5,6 +5,7 @@ Authors: Aaron Anderson, Jalex Stark
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Algebra.Defs
 public import Mathlib.Algebra.Polynomial.Monic
 public import Mathlib.LinearAlgebra.LinearIndependent.Defs
@@ -265,7 +266,7 @@ theorem prod_X_sub_C_nextCoeff {s : Finset ι} (f : ι → R) :
   simpa using multiset_prod_X_sub_C_nextCoeff (s.1.map f)
 
 theorem multiset_prod_X_sub_C_coeff_card_pred (t : Multiset R) (ht : 0 < Multiset.card t) :
-    (t.map fun x => X - C x).prod.coeff ((Multiset.card t) - 1) = -t.sum := by
+    (t.map fun x => X - C x).prod.coeff ((Multiset.card t) ∸ 1) = -t.sum := by
   nontriviality R
   convert! multiset_prod_X_sub_C_nextCoeff (by assumption)
   rw [nextCoeff, ite_eq_right]
@@ -281,7 +282,7 @@ theorem multiset_prod_X_sub_C_coeff_card_pred (t : Multiset R) (ht : 0 < Multise
   congr; rw [natDegree_multiset_prod_of_monic] <;> · simp [monic_X_sub_C]
 
 theorem prod_X_sub_C_coeff_card_pred (s : Finset ι) (f : ι → R) (hs : 0 < #s) :
-    (∏ i ∈ s, (X - C (f i))).coeff (#s - 1) = -∑ i ∈ s, f i := by
+    (∏ i ∈ s, (X - C (f i))).coeff (#s ∸ 1) = -∑ i ∈ s, f i := by
   simpa using multiset_prod_X_sub_C_coeff_card_pred (s.1.map f) (by simpa using hs)
 
 lemma degree_sum_eq_of_linearIndepOn {A : Type*} [CommRing A] [Algebra R A] {f : ι → R[X]}

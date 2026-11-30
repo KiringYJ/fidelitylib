@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Fin.Fin2
 public import Mathlib.Data.PFun
 public import Mathlib.Data.Vector3
@@ -561,12 +562,12 @@ theorem ne_dioph {f g : (α → ℕ) → ℕ} (df : DiophFn f) (dg : DiophFn g) 
 
 /-- Diophantine functions are closed under subtraction. -/
 theorem sub_dioph {f g : (α → ℕ) → ℕ} (df : DiophFn f) (dg : DiophFn g) :
-    DiophFn fun v ↦ f v - g v :=
+    DiophFn fun v ↦ f v ∸ g v :=
   diophFn_comp2 df dg <|
     (diophFn_vec _).2 <|
       ext (D&1 D= D&0 D+ D&2 D∨ D&1 D≤ D&2 D∧ D&0 D= D.0) <|
         (vectorAll_iff_forall _).1 fun x y z ↦
-          show y = x + z ∨ y ≤ z ∧ x = 0 ↔ y - z = x by grind
+          show y = x + z ∨ y ≤ z ∧ x = 0 ↔ y ∸ z = x by grind
 
 local infixl:80 " D- " => Dioph.sub_dioph
 
@@ -631,9 +632,9 @@ theorem pell_dioph :
     1 < v &0 ∧ v &1 ≤ v &3 ∧
     (v &2 = 1 ∧ v &3 = 0 ∨
     ∃ u w s t b : ℕ,
-      v &2 * v &2 - (v &0 * v &0 - 1) * v &3 * v &3 = 1 ∧
-      u * u - (v &0 * v &0 - 1) * w * w = 1 ∧
-      s * s - (b * b - 1) * t * t = 1 ∧
+      v &2 * v &2 ∸ (v &0 * v &0 ∸ 1) * v &3 * v &3 = 1 ∧
+      u * u ∸ (v &0 * v &0 ∸ 1) * w * w = 1 ∧
+      s * s ∸ (b * b ∸ 1) * t * t = 1 ∧
       1 < b ∧ b ≡ 1 [MOD 4 * v &3] ∧ b ≡ v &0 [MOD u] ∧
       0 < w ∧ v &3 * v &3 ∣ w ∧
       s ≡ v &2 [MOD u] ∧
@@ -665,10 +666,10 @@ theorem pow_dioph {f g : (α → ℕ) → ℕ} (df : DiophFn f) (dg : DiophFn g)
     (v &1 = 0 ∧ v &0 = 0 ∨ 0 < v &1 ∧
     ∃ w a t z x y : ℕ,
       (∃ a1 : 1 < a, xn a1 (v &2) = x ∧ yn a1 (v &2) = y) ∧
-      x ≡ y * (a - v &1) + v &0 [MOD t] ∧
+      x ≡ y * (a ∸ v &1) + v &0 [MOD t] ∧
       2 * a * v &1 = t + (v &1 * v &1 + 1) ∧
       v &0 < t ∧ v &1 ≤ w ∧ v &2 ≤ w ∧
-      a * a - ((w + 1) * (w + 1) - 1) * (w * z) * (w * z) = 1)} :=
+      a * a ∸ ((w + 1) * (w + 1) ∸ 1) * (w * z) * (w * z) = 1)} :=
   (D&2 D= D.0 D∧ D&0 D= D.1) D∨ (D.0 D< D&2 D∧
     ((D&1 D= D.0 D∧ D&0 D= D.0) D∨ (D.0 D< D&1 D∧
     ((D∃) 3 <| (D∃) 4 <| (D∃) 5 <| (D∃) 6 <| (D∃) 7 <| (D∃) 8 <|

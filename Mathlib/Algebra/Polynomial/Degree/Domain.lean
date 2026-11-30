@@ -85,7 +85,7 @@ lemma not_dvd_of_natDegree_lt (h0 : q ≠ 0) (hl : q.natDegree < p.natDegree) :
 /-- This lemma is useful for working with the `intDegree` of a rational function. -/
 lemma natDegree_sub_eq_of_prod_eq {p₁ p₂ q₁ q₂ : R[X]} (hp₁ : p₁ ≠ 0) (hq₁ : q₁ ≠ 0)
     (hp₂ : p₂ ≠ 0) (hq₂ : q₂ ≠ 0) (h_eq : p₁ * q₂ = p₂ * q₁) :
-    (p₁.natDegree : ℤ) - q₁.natDegree = (p₂.natDegree : ℤ) - q₂.natDegree := by
+    (p₁.natDegree : ℤ) - (q₁.natDegree : ℤ) = (p₂.natDegree : ℤ) - (q₂.natDegree : ℤ) := by
   rw [sub_eq_sub_iff_add_eq_add]
   norm_cast
   rw [← natDegree_mul hp₁ hq₂, ← natDegree_mul hp₂ hq₁, h_eq]

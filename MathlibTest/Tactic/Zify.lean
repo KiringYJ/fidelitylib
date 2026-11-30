@@ -38,9 +38,9 @@ example (a b : ℕ) (h : (a : ℤ) ≤ b) : a ≤ b := by
   -- Preorder for `ℤ` is missing
   exact ne_of_lt hb ha -/
 
-example (a b c : ℕ) (h : a - b < c) (hab : b ≤ a) : True := by
+example (a b c : ℕ) (h : a ∸ b < c) (hab : b ≤ a) : True := by
   zify [hab] at h
-  guard_hyp h : (a : ℤ) - b < c
+  guard_hyp h : (a : ℤ) - (b : ℤ) < (c : ℤ)
   trivial
 
 example (a b c : ℕ) (h : a + b ≠ c) : True := by
@@ -48,7 +48,7 @@ example (a b c : ℕ) (h : a + b ≠ c) : True := by
   guard_hyp h : (a + b : ℤ) ≠ c
   trivial
 
-example (a b c : ℕ) (h : a - b ∣ c) (h2 : b ≤ a) : True := by
+example (a b c : ℕ) (h : a ∸ b ∣ c) (h2 : b ≤ a) : True := by
   zify [h2] at h
-  guard_hyp h : (a : ℤ) - b ∣ c
+  guard_hyp h : (a : ℤ) - (b : ℤ) ∣ (c : ℤ)
   trivial

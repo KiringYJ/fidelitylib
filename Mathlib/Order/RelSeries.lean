@@ -5,6 +5,7 @@ Authors: Jujian Zhang, Fangming Li
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.GroupWithZero.Nat
 public import Mathlib.Algebra.Order.Group.Nat
 public import Mathlib.Algebra.Order.Monoid.NatCast
@@ -116,8 +117,8 @@ lemma toList_ne_nil (x : RelSeries r) : x.toList ≠ [] := fun m =>
 /-- Every nonempty list satisfying the chain condition gives a relation series -/
 @[simps]
 def fromListIsChain (x : List α) (x_ne_nil : x ≠ []) (hx : x.IsChain (· ~[r] ·)) : RelSeries r where
-  length := x.length - 1
-  toFun i := x[Fin.cast (Nat.succ_pred_eq_of_pos <| List.length_pos_iff.mpr x_ne_nil) i]
+  length := x.length ∸ 1
+  toFun i := x[Fin.cast (Nat.succ_monus_one_of_pos <| List.length_pos_iff.mpr x_ne_nil) i]
   step i := List.isChain_iff_getElem.mp hx i _
 
 /-- Relation series of `r` and nonempty list of `α` satisfying `r`-chain condition bijectively
@@ -128,7 +129,7 @@ protected def Equiv : RelSeries r ≃ {x : List α | x ≠ [] ∧ x.IsChain (· 
   left_inv x := ext (by simp [toList]) <| by ext; dsimp; apply List.get_ofFn
   right_inv x := by
     refine Subtype.ext (List.ext_get ?_ fun n hn1 _ => by dsimp; apply List.get_ofFn)
-    have := Nat.succ_pred_eq_of_pos <| List.length_pos_iff.mpr x.2.1
+    have := Nat.succ_monus_one_of_pos <| List.length_pos_iff.mpr x.2.1
     simp_all [toList]
 
 lemma toList_injective : Function.Injective (RelSeries.toList (r := r)) :=
@@ -270,8 +271,8 @@ lemma head_fromListIsChain (l : List α) (l_ne_nil : l ≠ []) (hl : l.IsChain (
   simp [← apply_zero, List.getElem_zero_eq_head]
 
 @[simp]
-lemma getLast_toList (p : RelSeries r) : p.toList.getLast (by simp [toList]) = p.last := by
-  grind [length_toList, last, Fin.last, toList_getElem]
+lemma getLast_toList (p : RelSeries r) : p.toList.getLast (by simp [toList]) = p.last :=
+  List.getLast_ofFn_succ p
 
 end
 
@@ -295,20 +296,20 @@ def append (p q : RelSeries r) (connect : p.last ~[r] q.head) : RelSeries r wher
       · convert! Fin.append_right p q _; rfl
     · set x := _; set y := _
       change Fin.append p q x ~[r] Fin.append p q y
-      have hx : x = Fin.natAdd _ ⟨i - (p.length + 1), Nat.sub_lt_left_of_lt_add hi <|
+      have hx : x = Fin.natAdd _ ⟨i ∸ (p.length + 1), Nat.monus_lt_left_of_lt_add hi <|
           i.2.trans <| by lia⟩ := by
-        ext; dsimp [x, y]; rw [Nat.add_sub_cancel']; exact hi
-      have hy : y = Fin.natAdd _ ⟨i - p.length, Nat.sub_lt_left_of_lt_add (le_of_lt hi)
+        ext; dsimp [x, y]; rw [Nat.add_monus_cancel_of_le]; exact hi
+      have hy : y = Fin.natAdd _ ⟨i ∸ p.length, Nat.monus_lt_left_of_lt_add (le_of_lt hi)
           (by exact i.2)⟩ := by
         ext
         dsimp
         conv_rhs => rw [Nat.add_comm p.length 1, add_assoc,
-          Nat.add_sub_cancel' <| le_of_lt (show p.length < i.1 from hi), add_comm]
+          Nat.add_monus_cancel_of_le <| le_of_lt (show p.length < i.1 from hi), add_comm]
         rfl
       rw [hx, Fin.append_right, hy, Fin.append_right]
-      convert! q.step ⟨i - (p.length + 1), Nat.sub_lt_left_of_lt_add hi <| by lia⟩
-      rw [Fin.succ_mk, Nat.sub_eq_iff_eq_add (le_of_lt hi : p.length ≤ i),
-        Nat.add_assoc _ 1, add_comm 1, Nat.sub_add_cancel]
+      convert! q.step ⟨i ∸ (p.length + 1), Nat.monus_lt_left_of_lt_add hi <| by lia⟩
+      rw [Fin.succ_mk, Nat.monus_eq_iff_eq_add_right (le_of_lt hi : p.length ≤ i),
+        Nat.add_assoc _ 1, add_comm 1, Nat.monus_add_cancel_of_le]
       exact hi
 
 set_option backward.defeqAttrib.useBackward true in
@@ -416,11 +417,15 @@ def reverse (p : RelSeries r) : RelSeries r.inv where
   step i := by
     rw [Function.comp_apply, Function.comp_apply, SetRel.mem_inv]
     have hi : i.1 + 1 ≤ p.length := by lia
-    convert! p.step ⟨p.length - (i.1 + 1), Nat.sub_lt_self (by lia) hi⟩
-    · ext; simp
+    convert! p.step ⟨p.length ∸ (i.1 + 1), Nat.monus_lt_of_pos_le (by lia) hi⟩
     · ext
       simp only [Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
-      lia
+      change (p.length + 1) ∸ (i.1 + 1 + 1) = p.length ∸ (i.1 + 1)
+      exact Nat.succ_monus_succ _ _
+    · ext
+      simp only [Fin.val_rev, Fin.val_castSucc, Fin.val_succ]
+      change (p.length + 1) ∸ (i.1 + 1) = (p.length ∸ (i.1 + 1)) + 1
+      exact Nat.succ_monus hi
 
 @[simp] lemma reverse_apply (p : RelSeries r) (i : Fin (p.length + 1)) :
     p.reverse i = p i.rev := rfl
@@ -459,7 +464,10 @@ set_option backward.isDefEq.respectTransparency false in
 set_option backward.isDefEq.respectTransparency false in
 lemma cons_cast_succ (s : RelSeries r) (a : α) (h : a ~[r] s.head) (i : Fin (s.length + 1)) :
     (s.cons a h) (.cast (by simp) (.succ i)) = s i := by
-  simp [cons, Fin.append, Fin.addCases, Fin.subNat]
+  unfold cons
+  rw [append_toFun, Function.comp_apply]
+  convert Fin.append_right (singleton r a) s i using 2
+  exact Fin.ext (Nat.add_comm _ _)
 
 @[simp]
 lemma append_singleton_left (p : RelSeries r) (x : α) (hx : x ~[r] p.head) :
@@ -533,9 +541,9 @@ If a series `a₀ -r→ a₁ -r→ ...` has positive length, then `a₁ -r→ ..
 -/
 @[simps]
 def tail (p : RelSeries r) (len_pos : p.length ≠ 0) : RelSeries r where
-  length := p.length - 1
-  toFun := Fin.tail p ∘ (Fin.cast <| Nat.succ_pred_eq_of_pos <| Nat.pos_of_ne_zero len_pos)
-  step i := p.step ⟨i.1 + 1, Nat.lt_pred_iff.mp i.2⟩
+  length := p.length ∸ 1
+  toFun := Fin.tail p ∘ (Fin.cast <| Nat.succ_monus_one_of_pos <| Nat.pos_of_ne_zero len_pos)
+  step i := p.step ⟨i.1 + 1, Nat.lt_monus_one_iff.mp i.2⟩
 
 @[simp] lemma head_tail (p : RelSeries r) (len_pos : p.length ≠ 0) :
     (p.tail len_pos).head = p 1 := by
@@ -552,7 +560,7 @@ def tail (p : RelSeries r) (len_pos : p.length ≠ 0) : RelSeries r where
   congr
   ext
   simp only [Fin.val_succ, Fin.val_last]
-  exact Nat.succ_pred_eq_of_pos (by simpa [Nat.pos_iff_ne_zero] using len_pos)
+  exact Nat.succ_monus_one_of_pos (by simpa [Nat.pos_iff_ne_zero] using len_pos)
 
 set_option backward.defeqAttrib.useBackward true in
 set_option backward.isDefEq.respectTransparency false in
@@ -614,31 +622,41 @@ If a series ``a₀ -r→ a₁ -r→ ... -r→ aₙ``, then `a₀ -r→ a₁ -r�
 another series -/
 @[simps]
 def eraseLast (p : RelSeries r) : RelSeries r where
-  length := p.length - 1
-  toFun i := p ⟨i, lt_of_lt_of_le i.2 (Nat.succ_le_succ (Nat.sub_le _ _))⟩
-  step i := p.step ⟨i, lt_of_lt_of_le i.2 (Nat.sub_le _ _)⟩
+  length := p.length ∸ 1
+  toFun i := p ⟨i, lt_of_lt_of_le i.2 (Nat.succ_le_succ (Nat.monus_le _ _))⟩
+  step i := p.step ⟨i, lt_of_lt_of_le i.2 (Nat.monus_le _ _)⟩
 
 @[simp] lemma head_eraseLast (p : RelSeries r) : p.eraseLast.head = p.head := rfl
 
 @[simp] lemma last_eraseLast (p : RelSeries r) :
-    p.eraseLast.last = p ⟨p.length.pred, Nat.lt_succ_iff.2 (Nat.pred_le _)⟩ := rfl
+    p.eraseLast.last = p ⟨p.length ∸ 1, Nat.lt_succ_iff.2 (Nat.monus_one_le _)⟩ := rfl
 
 set_option backward.isDefEq.respectTransparency.types false in
 /-- In a non-trivial series `p`, the last element of `p.eraseLast` is related to `p.last` -/
 lemma eraseLast_last_rel_last (p : RelSeries r) (h : p.length ≠ 0) :
     p.eraseLast.last ~[r] p.last := by
   simp only [last, Fin.last, eraseLast_length, eraseLast_toFun]
-  convert! p.step ⟨p.length - 1, by lia⟩
+  convert! p.step ⟨p.length ∸ 1, by lia⟩
   simp only [Fin.succ_mk]; lia
 
 set_option backward.isDefEq.respectTransparency.types false in
 @[simp]
 lemma toList_eraseLast (p : RelSeries r) (hp : p.length ≠ 0) :
     p.eraseLast.toList = p.toList.dropLast := by
+  have hdrop : p.toList.dropLast.length = p.toList.length ∸ 1 := List.length_dropLast
   apply List.ext_getElem
-  · simpa using Nat.succ_pred_eq_of_ne_zero hp
+  · rw [length_toList] at hdrop
+    calc
+      p.eraseLast.toList.length = p.length := by
+        rw [length_toList, eraseLast_length]
+        exact Nat.succ_monus_one_of_ne_zero hp
+      _ = p.toList.dropLast.length := (hdrop.trans (Nat.add_monus_cancel_right _ _)).symm
   · intro i hi h2
-    simp
+    have hip : i < p.toList.length :=
+      h2.trans_le (hdrop.trans_le (Nat.monus_one_le _))
+    have helem : p.toList.dropLast[i]'h2 = p.toList[i]'hip := List.getElem_dropLast h2
+    rw [helem, toList_getElem, toList_getElem]
+    rfl
 
 lemma snoc_self_eraseLast (p : RelSeries r) (h : p.length ≠ 0) :
     p.eraseLast.snoc p.last (p.eraseLast_last_rel_last h) = p := by
@@ -740,7 +758,7 @@ lemma last_take (p : RelSeries r) (i : Fin (p.length + 1)) :
 /-- Given the series `a₀ -r→ … -r→ aᵢ -r→ … -r→ aₙ`, the series `aᵢ₊₁ -r→ … -r→ aₙ`. -/
 @[simps! length]
 def drop (p : RelSeries r) (i : Fin (p.length + 1)) : RelSeries r where
-  length := p.length - i
+  length := p.length ∸ i
   toFun := fun ⟨j, h⟩ => p.toFun ⟨j+i, by lia⟩
   step := fun ⟨j, h⟩ => by
     convert! p.step ⟨j + i.1, by lia⟩

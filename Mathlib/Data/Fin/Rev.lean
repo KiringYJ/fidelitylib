@@ -5,6 +5,7 @@ Authors: Eric Rodriguez, Joel Riou, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Fin.SuccPred
 public import Mathlib.Logic.Equiv.Basic
 
@@ -32,7 +33,7 @@ variable {n m : ℕ}
 theorem rev_involutive : Involutive (rev : Fin n → Fin n) := rev_rev
 
 /-- `Fin.rev` as an `Equiv.Perm`, the antitone involution `Fin n → Fin n` given by
-`i ↦ n-(i+1)`. -/
+`i ↦ n ∸ (i + 1)`. -/
 @[simps! apply]
 def revPerm : Equiv.Perm (Fin n) :=
   Involutive.toPerm rev rev_involutive
@@ -71,7 +72,7 @@ theorem lt_rev_iff {i j : Fin n} : i < rev j ↔ j < rev i := by
 theorem le_rev_iff {i j : Fin n} : i ≤ rev j ↔ j ≤ rev i := by
   rw [← rev_le_rev, rev_rev]
 
-theorem val_rev_zero [NeZero n] : ((rev 0 : Fin n) : ℕ) = n.pred := rfl
+theorem val_rev_zero [NeZero n] : ((rev 0 : Fin n) : ℕ) = (n ∸ 1) := rfl
 
 theorem rev_pred {i : Fin (n + 1)} (h : i ≠ 0) (h' := rev_ne_iff.mpr ((rev_last _).symm ▸ h)) :
     rev (pred i h) = castPred (rev i) h' := by
@@ -115,7 +116,10 @@ lemma rev_predAbove {n : ℕ} (p : Fin n) (i : Fin (n + 1)) :
 
 lemma add_rev_cast (j : Fin (n + 1)) : j.1 + j.rev.1 = n := by
   obtain ⟨j, hj⟩ := j
-  simp [Nat.add_sub_cancel' <| le_of_lt_succ hj]
+  rw [val_rev]
+  change j + ((n + 1) ∸ (j + 1)) = n
+  rw [Nat.succ_monus_succ]
+  exact Nat.add_monus_cancel_of_le (le_of_lt_succ hj)
 
 lemma rev_add_cast (j : Fin (n + 1)) : j.rev.1 + j.1 = n := by
   rw [Nat.add_comm, j.add_rev_cast]

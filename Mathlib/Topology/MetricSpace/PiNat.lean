@@ -5,6 +5,7 @@ Authors: Sébastien Gouëzel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Normed.Group.FunctionSeries
 public import Mathlib.Topology.Algebra.MetricSpace.Lipschitz
 public import Mathlib.Topology.MetricSpace.HausdorffDistance
@@ -511,11 +512,11 @@ theorem shortestPrefixDiff_pos {s : Set (∀ n, E n)} (hs : IsClosed s) (hne : s
 `longestPrefix x s` if the largest `n` for which there is an element of `s` having the same
 prefix of length `n` as `x`. If there is no such `n`, use `0` by convention. -/
 def longestPrefix {E : ℕ → Type*} (x : ∀ n, E n) (s : Set (∀ n, E n)) : ℕ :=
-  shortestPrefixDiff x s - 1
+  shortestPrefixDiff x s ∸ 1
 
 theorem firstDiff_le_longestPrefix {s : Set (∀ n, E n)} (hs : IsClosed s) {x y : ∀ n, E n}
     (hx : x ∉ s) (hy : y ∈ s) : firstDiff x y ≤ longestPrefix x s := by
-  rw [longestPrefix, le_tsub_iff_right]
+  rw [longestPrefix, Nat.le_monus_iff_add_le]
   · exact firstDiff_lt_shortestPrefixDiff hs hx hy
   · exact shortestPrefixDiff_pos hs ⟨y, hy⟩ hx
 
@@ -525,10 +526,10 @@ theorem inter_cylinder_longestPrefix_nonempty {s : Set (∀ n, E n)} (hs : IsClo
   · exact ⟨x, hx, self_mem_cylinder _ _⟩
   have A := exists_disjoint_cylinder hs hx
   have B : longestPrefix x s < shortestPrefixDiff x s :=
-    Nat.pred_lt (shortestPrefixDiff_pos hs hne hx).ne'
+    Nat.monus_one_lt (shortestPrefixDiff_pos hs hne hx).ne'
   rw [longestPrefix, shortestPrefixDiff, dite_eq_left A] at B ⊢
   classical
-  obtain ⟨y, ys, hy⟩ : ∃ y : ∀ n : ℕ, E n, y ∈ s ∧ x ∈ cylinder y (Nat.find A - 1) := by
+  obtain ⟨y, ys, hy⟩ : ∃ y : ∀ n : ℕ, E n, y ∈ s ∧ x ∈ cylinder y (Nat.find A ∸ 1) := by
     simpa only [not_disjoint_iff, mem_cylinder_comm] using Nat.find_min A B
   refine ⟨y, ys, ?_⟩
   rw [mem_cylinder_iff_eq] at hy ⊢
@@ -719,7 +720,7 @@ theorem exists_nat_nat_continuous_surjective_of_completeSpace (α : Type*) [Metr
     · simp
     have hne' : x.1 ≠ y.1 := Subtype.coe_injective.ne hne
     have dist' : dist x y = dist x.1 y.1 := rfl
-    let n := firstDiff x.1 y.1 - 1
+    let n := firstDiff x.1 y.1 ∸ 1
     have diff_pos : 0 < firstDiff x.1 y.1 := by
       by_contra! h
       apply apply_firstDiff_ne hne'
@@ -727,9 +728,9 @@ theorem exists_nat_nat_continuous_surjective_of_completeSpace (α : Type*) [Metr
       apply apply_eq_of_dist_lt _ le_rfl
       rw [pow_zero]
       exact hxy
-    have hn : firstDiff x.1 y.1 = n + 1 := (Nat.succ_pred_eq_of_pos diff_pos).symm
+    have hn : firstDiff x.1 y.1 = n + 1 := (Nat.succ_monus_one_of_pos diff_pos).symm
     rw [dist', dist_eq_of_ne hne', hn]
-    have B : x.1 n = y.1 n := mem_cylinder_firstDiff x.1 y.1 n (Nat.pred_lt diff_pos.ne')
+    have B : x.1 n = y.1 n := mem_cylinder_firstDiff x.1 y.1 n (Nat.monus_one_lt diff_pos.ne')
     calc
       dist (g x) (g y) ≤ dist (g x) (u (x.1 n)) + dist (g y) (u (x.1 n)) :=
         dist_triangle_right _ _ _

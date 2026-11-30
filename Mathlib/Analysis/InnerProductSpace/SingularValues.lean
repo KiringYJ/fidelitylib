@@ -5,6 +5,7 @@ Authors: Niels Voss, Arnav Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.InnerProductSpace.Positive
 public import Mathlib.LinearAlgebra.Eigenspace.Zero
 
@@ -179,7 +180,7 @@ theorem card_support_singularValues : T.singularValues.support.card = finrank �
     ext i; simp [T.singularValues_fin, T.isPositive_adjoint_comp_self.nonneg_eigenvalues]
   rw [← T.singularValues.support.card_attachFin hS, this, Finset.card_compl, Fintype.card_fin,
     hT.card_filter_eigenvalues_eq rfl 0, Module.End.eigenspace_zero,
-    ← (T.adjoint ∘ₗ T).finrank_range_add_finrank_ker, add_tsub_cancel_right,
+    ← (T.adjoint ∘ₗ T).finrank_range_add_finrank_ker, Nat.add_monus_cancel_right,
     T.range_adjoint_comp_self, finrank_range_adjoint]
 
 theorem isLowerSet_support_singularValues : IsLowerSet (T.singularValues.support : Set ℕ) := by

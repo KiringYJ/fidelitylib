@@ -127,7 +127,7 @@ theorem pentagonalSeries_eq_tsum [T2Space R] :
 are ordered by strictly increasing exponent `pentagonal k` for `k = 0, 1, -1, 2, -2, 3, ...`,
 and every two terms are grouped together. -/
 theorem hasSum_pow_pentagonal_sub_pentagonalSeries :
-    HasSum (fun k : ℕ ↦ (-1) ^ k * (X ^ pentagonal (-k) - X ^ pentagonal (k + 1)))
+    HasSum (fun k : ℕ ↦ (-1) ^ k * ((X : R⟦X⟧) ^ pentagonal (-k) - X ^ pentagonal (k + 1)))
       (pentagonalSeries R) := by
   have h := hasSum_pentagonalSeries R
   rw [← neg_injective.hasSum_iff (fun x hx ↦ by absurd hx; use -x; simp)] at h
@@ -137,13 +137,14 @@ theorem hasSum_pow_pentagonal_sub_pentagonalSeries :
   ring
 
 theorem pentagonalSeries_eq_tsum_pow_pentagonal_sub [T2Space R] :
-    pentagonalSeries R = ∑' (k : ℕ), (-1) ^ k * (X ^ pentagonal (-k) - X ^ pentagonal (k + 1)) :=
+    pentagonalSeries R =
+      ∑' (k : ℕ), (-1) ^ k * ((X : R⟦X⟧) ^ pentagonal (-k) - X ^ pentagonal (k + 1)) :=
   (hasSum_pow_pentagonal_sub_pentagonalSeries R).tsum_eq.symm
 
 /-- See the public version `PowerSeries.WithPiTopology.tprod_one_sub_X_pow` that removes
 `IsTopologicalRing`. -/
 private theorem tprod_one_sub_X_pow' [IsTopologicalRing R] [T2Space R] :
-    ∏' n, (1 - X ^ (n + 1) : R⟦X⟧) = pentagonalSeries R := by
+    ∏' n, ((1 : R⟦X⟧) - X ^ (n + 1)) = pentagonalSeries R := by
   nontriviality R
   rw [pentagonalSeries_eq_tsum_pow_pentagonal_sub]
   refine Pentagonal.tprod_one_sub_pow ?_ ?_ ?_ ?_ ?_
@@ -168,7 +169,8 @@ end WithPiTopology
 /-- **Pentagonal number theorem** for power series, expressed as the statement that the coefficients
 of the product `∏ n, 1 - X ^ (n + 1)` are eventually constants as `(pentagonalSeries R).coeff`. -/
 theorem coeff_prod_one_sub_X_pow_eventually_eq (n : ℕ) :
-    ∀ᶠ s in atTop, (∏ n ∈ s, (1 - X ^ (n + 1) : R⟦X⟧)).coeff n = (pentagonalSeries R).coeff n := by
+    ∀ᶠ s in atTop,
+      (∏ n ∈ s, ((1 : R⟦X⟧) - X ^ (n + 1))).coeff n = (pentagonalSeries R).coeff n := by
   let : TopologicalSpace R := ⊥
   have : DiscreteTopology R := ⟨rfl⟩
   have h := (multipliable_one_sub_X_pow R).hasProd
@@ -182,13 +184,13 @@ variable [TopologicalSpace R]
 `PowerSeries.WithPiTopology.hasSum_pentagonalSeries` that expresses `pentagonalSeries` as an
 infinite sum. -/
 theorem hasProd_one_sub_X_pow :
-    HasProd (fun n ↦ (1 - X ^ (n + 1) : R⟦X⟧)) (pentagonalSeries R) := by
+    HasProd (fun n ↦ ((1 : R⟦X⟧) - X ^ (n + 1))) (pentagonalSeries R) := by
   rw [HasProd, tendsto_iff_coeff_tendsto]
   intro n
   apply tendsto_nhds_of_eventually_eq
   simpa using coeff_prod_one_sub_X_pow_eventually_eq R n
 
-theorem tprod_one_sub_X_pow [T2Space R] : ∏' n, (1 - X ^ (n + 1) : R⟦X⟧) = pentagonalSeries R :=
+theorem tprod_one_sub_X_pow [T2Space R] : ∏' n, ((1 : R⟦X⟧) - X ^ (n + 1)) = pentagonalSeries R :=
   (hasProd_one_sub_X_pow R).tprod_eq
 
 end WithPiTopology

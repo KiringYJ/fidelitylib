@@ -403,7 +403,7 @@ def addGCongrLemma (declName : Name) (stx : Syntax) (kind : AttributeKind) : Met
   -- If the conclusion is a free variable, it is a lemma like `imp_imp_imp` or `forall_imp`,
   -- so we revert the last two variables.
   if type.getAppFn.isFVar then
-    let type ← mkForallFVars xs[(xs.size-2)...xs.size] type
+    let type ← mkForallFVars xs[(xs.size∸2)...xs.size] type
     gcongrExt.add (← makeGCongrLemma xs.pop.pop type declName prio strict forGrw) kind
     return
   try
@@ -469,7 +469,7 @@ where
       let type ← mkForallFVars #[xs[i]] type
       let xs' :=  xs.eraseIdx i i.isLt
       let gcongrLemma ← makeGCongrLemma xs' type declName prio strict forGrw
-      if i == xs.size - 1 then
+      if i == xs.size ∸ 1 then
         -- The argument order is already correct.
         gcongrExt.add gcongrLemma kind
       else

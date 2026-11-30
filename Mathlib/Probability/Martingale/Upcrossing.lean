@@ -5,6 +5,7 @@ Authors: Kexing Ying
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Order.Interval.Set.Monotone
 public import Mathlib.Probability.Notation
 public import Mathlib.Probability.Process.HittingTime
@@ -299,11 +300,11 @@ theorem upperCrossingTime_bound_eq (f : ℕ → Ω → ℝ) (N : ℕ) (ω : Ω) 
   by_cases hN' : N < Nat.find (exists_upperCrossingTime_eq f N ω hab)
   · refine le_antisymm upperCrossingTime_le ?_
     have hmono : StrictMonoOn (fun n => upperCrossingTime a b f N n ω)
-        (Set.Iic (Nat.find (exists_upperCrossingTime_eq f N ω hab)).pred) := by
+        (Set.Iic ((Nat.find (exists_upperCrossingTime_eq f N ω hab)) ∸ 1)) := by
       refine strictMonoOn_Iic_of_lt_succ fun m hm => upperCrossingTime_lt_succ hab ?_
-      rw [Nat.lt_pred_iff] at hm
+      rw [Nat.lt_monus_one_iff] at hm
       convert! Nat.find_min _ hm
-    convert! StrictMonoOn.Iic_id_le hmono N (Nat.le_sub_one_of_lt hN')
+    convert! StrictMonoOn.Iic_id_le hmono N (Nat.le_monus_one_of_lt hN')
   · rw [not_lt] at hN'
     exact upperCrossingTime_stabilize hN' (Nat.find_spec (exists_upperCrossingTime_eq f N ω hab))
 
@@ -746,7 +747,7 @@ theorem upcrossingsBefore_eq_sum (hab : a < b) : upcrossingsBefore a b f N ω =
     simp only [Set.mem_ofPred_eq, not_lt]
     exact (upperCrossingTime_eq_of_upcrossingsBefore_lt hab hk.1).symm.le
   rw [Finset.sum_congr rfl h₁, Finset.sum_congr rfl h₂, Finset.sum_const, Finset.sum_const,
-    smul_eq_mul, mul_one, smul_eq_mul, mul_zero, Nat.card_Ico, Nat.add_succ_sub_one,
+    smul_eq_mul, mul_one, smul_eq_mul, mul_zero, Nat.card_Ico, Nat.add_succ_monus_one,
     add_zero, add_zero]
 
 theorem StronglyAdapted.measurable_upcrossingsBefore (hf : StronglyAdapted ℱ f) (hab : a < b) :

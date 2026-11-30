@@ -5,6 +5,7 @@ Authors: Moritz Doll
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.Calculus.IteratedDeriv.Defs
 public import Mathlib.Analysis.Distribution.TemperateGrowth
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
@@ -721,7 +722,7 @@ def bilinLeftCLM (B : E →L[𝕜] F →L[𝕜] G) {g : D → F} (hg : g.HasTemp
   swap
   · norm_cast
     exact i.choose_le_middle n
-  specialize hgrowth (n - i) (by simp only [tsub_le_self]) x
+  specialize hgrowth (n ∸ i) (by simp only [tsub_le_self]) x
   grw [hgrowth]
   move_mul [C]
   gcongr ?_ * C
@@ -873,16 +874,16 @@ def smulRightCLM (L : E →L[ℝ] G →L[ℝ] ℝ) : 𝓢(E, F) →L[𝕜] 𝓢(
     (by intro c g x; ext v; simpa using smul_comm (L x v) c (g x))
     (by fun_prop) <| by
       intro ⟨k, n⟩
-      use {(k + 1, n), (k, n - 1)}, 2 * ‖L‖ * (max 1 n), by positivity
+      use {(k + 1, n), (k, n ∸ 1)}, 2 * ‖L‖ * (max 1 n), by positivity
       intro f x
       calc
         _ ≤ ‖x‖ ^ k * ∑ i ∈ Finset.range (n + 1), (n.choose i) *
-            ‖iteratedFDeriv ℝ i L x‖ * ‖iteratedFDeriv ℝ (n - i) f x‖ := by
+            ‖iteratedFDeriv ℝ i L x‖ * ‖iteratedFDeriv ℝ (n ∸ i) f x‖ := by
           gcongr 1
           exact norm_iteratedFDeriv_le_of_bilinear_of_le_one (smulRightL ℝ G F)
             (by fun_prop) (f.smooth ⊤) x (mod_cast le_top) norm_smulRightL_le
         _ ≤ ‖x‖ ^ k *
-            (‖L x‖ * ‖iteratedFDeriv ℝ n f x‖ + n * ‖L‖ * ‖iteratedFDeriv ℝ (n - 1) f x‖) := by
+            (‖L x‖ * ‖iteratedFDeriv ℝ n f x‖ + n * ‖L‖ * ‖iteratedFDeriv ℝ (n ∸ 1) f x‖) := by
           gcongr 1
           rw [Finset.sum_range_succ', add_comm]
           cases n with
@@ -890,22 +891,22 @@ def smulRightCLM (L : E →L[ℝ] G →L[ℝ] ℝ) : 𝓢(E, F) →L[𝕜] 𝓢(
           | succ n =>
             have : ∑ k ∈ Finset.range n,
                 (((n + 1).choose (k + 1 + 1)) : ℝ) * ‖iteratedFDeriv ℝ (k + 1 + 1) L x‖ *
-                ‖iteratedFDeriv ℝ (n + 1 - (k + 1 + 1)) f x‖ = 0 := by
+                ‖iteratedFDeriv ℝ (n + 1 ∸ (k + 1 + 1)) f x‖ = 0 := by
               apply Finset.sum_eq_zero
               simp [iteratedFDeriv_succ_eq_comp_right, iteratedFDeriv_succ_const,
                 LinearIsometryEquiv.map_zero]
             simp [Finset.sum_range_succ', this]
         _ = ‖x‖ ^ k * ‖L x‖ * ‖iteratedFDeriv ℝ n f x‖ +
-              ‖x‖ ^ k * n * ‖L‖ * ‖iteratedFDeriv ℝ (n - 1) f x‖ := by ring
+              ‖x‖ ^ k * n * ‖L‖ * ‖iteratedFDeriv ℝ (n ∸ 1) f x‖ := by ring
         _ ≤ ‖L‖ * 1 * (SchwartzMap.seminorm 𝕜 (k + 1) n) f +
-              ‖L‖ * n * (SchwartzMap.seminorm 𝕜 k (n - 1) f) := by
-          grw [le_opNorm, ← le_seminorm 𝕜 (k + 1) n f x, ← le_seminorm 𝕜 k (n - 1) f x]
+              ‖L‖ * n * (SchwartzMap.seminorm 𝕜 k (n ∸ 1) f) := by
+          grw [le_opNorm, ← le_seminorm 𝕜 (k + 1) n f x, ← le_seminorm 𝕜 k (n ∸ 1) f x]
           apply le_of_eq
           ring
         _ ≤ ‖L‖ * max 1 n *
-            max ((SchwartzMap.seminorm 𝕜 (k + 1) n) f) ((SchwartzMap.seminorm 𝕜 k (n - 1)) f) +
+            max ((SchwartzMap.seminorm 𝕜 (k + 1) n) f) ((SchwartzMap.seminorm 𝕜 k (n ∸ 1)) f) +
             ‖L‖ * max 1 n *
-            max ((SchwartzMap.seminorm 𝕜 (k + 1) n) f) ((SchwartzMap.seminorm 𝕜 k (n - 1)) f) := by
+            max ((SchwartzMap.seminorm 𝕜 (k + 1) n) f) ((SchwartzMap.seminorm 𝕜 k (n ∸ 1)) f) := by
           gcongr <;> simp
         _ = _ := by
           simp only [Finset.sup_insert, schwartzSeminormFamily_apply, Finset.sup_singleton,

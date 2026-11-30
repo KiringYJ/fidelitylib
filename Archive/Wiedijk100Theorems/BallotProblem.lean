@@ -5,6 +5,7 @@ Authors: Bhavik Mehta, Kexing Ying
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Probability.UniformOn
 
 /-!
@@ -117,16 +118,18 @@ theorem counted_succ_succ (p q : ℕ) :
     obtain hlast | hlast := hl₂ (l.head hlnil) (List.head_mem hlnil)
     · refine Or.inl ⟨l.tail, ⟨?_, ?_, ?_⟩, ?_⟩
       · rw [List.count_tail, hl₀, List.head?_eq_some_head hlnil, hlast, beq_self_eq_true,
-          ite_eq_left rfl, Nat.add_sub_cancel]
-      · rw [List.count_tail, hl₁, List.head?_eq_some_head hlnil, hlast, ite_eq_right (by decide),
-          Nat.sub_zero]
+          ite_eq_left rfl]
+        exact Nat.add_monus_cancel_right p 1
+      · rw [List.count_tail, hl₁, List.head?_eq_some_head hlnil, hlast, ite_eq_right (by decide)]
+        exact Nat.monus_zero (q + 1)
       · exact fun x hx => hl₂ x (List.mem_of_mem_tail hx)
       · rw [← hlast, List.cons_head_tail]
     · refine Or.inr ⟨l.tail, ⟨?_, ?_, ?_⟩, ?_⟩
-      · rw [List.count_tail, hl₀, List.head?_eq_some_head hlnil, hlast, ite_eq_right (by decide),
-          Nat.sub_zero]
+      · rw [List.count_tail, hl₀, List.head?_eq_some_head hlnil, hlast, ite_eq_right (by decide)]
+        exact Nat.monus_zero (p + 1)
       · rw [List.count_tail, hl₁, List.head?_eq_some_head hlnil, hlast, beq_self_eq_true,
-          ite_eq_left rfl, Nat.add_sub_cancel]
+          ite_eq_left rfl]
+        exact Nat.add_monus_cancel_right q 1
       · exact fun x hx => hl₂ x (List.mem_of_mem_tail hx)
       · rw [← hlast, List.cons_head_tail]
   · rintro (⟨t, ⟨ht₀, ht₁, ht₂⟩, rfl⟩ | ⟨t, ⟨ht₀, ht₁, ht₂⟩, rfl⟩)
@@ -157,7 +160,8 @@ theorem countedSequence_nonempty : ∀ p q : ℕ, (countedSequence p q).Nonempty
     exact Or.inl (countedSequence_nonempty _ _)
 
 theorem sum_of_mem_countedSequence {p q} {l : List ℤ} (hl : l ∈ countedSequence p q) :
-    l.sum = p - q := by simp [(mem_countedSequence_iff_perm.1 hl).sum_eq, sub_eq_add_neg]
+    l.sum = (p : ℤ) - (q : ℤ) := by
+  simp [(mem_countedSequence_iff_perm.1 hl).sum_eq, sub_eq_add_neg]
 
 theorem disjoint_bits (p q : ℕ) :
     Disjoint (List.cons 1 '' countedSequence p (q + 1))
@@ -356,7 +360,7 @@ private theorem ballot_toReal_div (s : ℝ≥0∞) (p q : ℕ) (h : 0 < p + q) :
 private theorem ballot_ratio_ind :
     ∀ q p : ℕ, q < p → ∀ u : IsUnit ((p : ℝ) + q),
       (uniformOn (countedSequence p q) (isConditionable_countedSequence p q)
-        staysPositive).toReal = ((p : ℝ) - q) / ((p : ℝ) + q) := by
+        staysPositive).toReal = ((p : ℝ) - (q : _root_.Real)) / ((p : ℝ) + q) := by
   apply Nat.diag_induction
   · intro p u
     rw [ballot_same]
@@ -383,7 +387,7 @@ private theorem ballot_ratio_ind :
 
 theorem ballot_problem' (q p : ℕ) (qp : q < p) :
     (uniformOn (countedSequence p q) (isConditionable_countedSequence p q) staysPositive).toReal =
-      Checked.div ((p : ℝ) - q) ((p : ℝ) + q) (by
+      Checked.div ((p : ℝ) - (q : _root_.Real)) ((p : ℝ) + q) (by
         apply isUnit_iff_ne_zero.2
         exact_mod_cast (show p + q ≠ 0 by omega)) :=
   ballot_ratio_ind q p qp (ballot_den_unit p q (by omega))
@@ -392,19 +396,19 @@ theorem ballot_problem' (q p : ℕ) (qp : q < p) :
 theorem ballot_problem :
     ∀ (q p : ℕ) (qp : q < p),
       uniformOn (countedSequence p q) (isConditionable_countedSequence p q) staysPositive =
-        ENNReal.div (p - q : ℕ) ((p : ℝ≥0∞) + q) (ballot_div_domain _ p q (by omega)) := by
+        ENNReal.div (p ∸ q : ℕ) ((p : ℝ≥0∞) + q) (ballot_div_domain _ p q (by omega)) := by
   intro q p qp
   have hd : 0 < p + q := by omega
   have hden := ballot_total_isUnit p q hd
-  have hs : ((p - q : ℕ) : ℝ≥0∞).toReal = (p : ℝ) - q := by
-    rw [ENNReal.toReal_natCast, Nat.cast_sub qp.le]
+  have hs : ((p ∸ q : ℕ) : ℝ≥0∞).toReal = (p : ℝ) - (q : _root_.Real) := by
+    rw [ENNReal.toReal_natCast, Nat.cast_monus qp.le]
   have he :
       (uniformOn (countedSequence p q) (isConditionable_countedSequence p q)
         staysPositive).toReal =
-        ((↑(p - q : ℕ) : ℝ≥0∞) / ((p : ℝ≥0∞) + q)).toReal := by
+        ((↑(p ∸ q : ℕ) : ℝ≥0∞) / ((p : ℝ≥0∞) + q)).toReal := by
     rw [ballot_toReal_div _ p q hd]
     simpa only [hs] using ballot_problem' q p qp
-  have hnum : ((p - q : ℕ) : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
+  have hnum : ((p ∸ q : ℕ) : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
   exact (ENNReal.toReal_eq_toReal_iff' (measure_lt_top _ _).ne
     (ENNReal.div_ne_top hnum hden.ne_zero)).mp he
 

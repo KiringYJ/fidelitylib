@@ -390,7 +390,7 @@ lemma tsum_symmetricIco_linear_sub_linear_add_one_eq_zero (z : ℍ) (m : ℤ) :
   have hp (b : ℕ+) : (b : ℤ) ≠ 0 := by exact_mod_cast b.pos.ne'
   have hA (b : ℕ+) : IsUnit ((m : ℂ) * z + (b : ℕ)) := by
     simpa using boundaryUnit z m _ (hp b)
-  have hB (b : ℕ+) : IsUnit ((m : ℂ) * z - (b : ℕ)) := by
+  have hB (b : ℕ+) : IsUnit ((m : ℂ) * z - ((b : ℕ) : _root_.Complex)) := by
     simpa [sub_eq_add_neg] using
       boundaryUnit z m _ (neg_ne_zero.mpr (hp b))
   have ht : Tendsto (fun b : ℕ+ ↦ (b : ℕ)) atTop atTop := PNat.tendsto_comp_val_iff.mpr tendsto_id

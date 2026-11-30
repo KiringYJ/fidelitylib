@@ -449,7 +449,7 @@ theorem Int.mod_nat_eq_sub_mul_floor_rat_div {n : ℤ} {d : ℕ} {hd : IsUnit (d
 theorem Nat.coprime_sub_mul_floor_rat_div_of_coprime {n d : ℕ} {hd : IsUnit (d : ℚ)}
     (n_coprime_d : n.Coprime d) :
     ((n : ℤ) - d * ⌊(n : ℚ) / (d : ℚ)⌋).natAbs.Coprime d := by
-  have : (n : ℤ) % d = n - d * ⌊(n : ℚ) / (d : ℚ)⌋ := Int.mod_nat_eq_sub_mul_floor_rat_div
+  have : (n : ℤ) % d = (n : ℤ) - d * ⌊(n : ℚ) / (d : ℚ)⌋ := Int.mod_nat_eq_sub_mul_floor_rat_div
   rw [← this]
   have : d.Coprime n := n_coprime_d.symm
   rwa [Nat.Coprime, Nat.gcd_rec] at this

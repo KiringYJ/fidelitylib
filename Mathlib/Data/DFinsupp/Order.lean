@@ -243,6 +243,15 @@ theorem single_le_iff {f : Π₀ i, α i} {i : ι} {a : α i} :
 
 end LE
 
+variable (α) in
+instance instCanonicallyOrderedAddOfAddLeftMono : CanonicallyOrderedAdd (Π₀ i, α i) where
+  exists_add_of_le {f g} h := by
+    choose w hw using fun i => exists_add_of_le (h i)
+    refine ⟨⟨w, g.support'.map fun s => ⟨s.1, fun i => (s.2 i).imp_right fun hz => ?_⟩⟩, ext hw⟩
+    exact (add_eq_zero.mp ((hw i).symm.trans hz)).2
+  le_add_self := fun _ _ _ ↦ le_add_self
+  le_self_add := fun _ _ _ ↦ le_self_add
+
 variable (α) [∀ i, Sub (α i)] [∀ i, OrderedSub (α i)] {f g : Π₀ i, α i} {i : ι} {a b : α i}
 
 /-- This is called `tsub` for truncated subtraction, to distinguish it with subtraction in an
@@ -264,15 +273,6 @@ variable (α)
 
 instance : OrderedSub (Π₀ i, α i) :=
   ⟨fun _ _ _ ↦ forall_congr' fun _ ↦ tsub_le_iff_right⟩
-
-instance [∀ i, AddLeftMono (α i)] : CanonicallyOrderedAdd (Π₀ i, α i) where
-  exists_add_of_le := by
-    intro f g h
-    exists g - f
-    ext i
-    exact (add_tsub_cancel_of_le <| h i).symm
-  le_add_self := fun _ _ _ ↦ le_add_self
-  le_self_add := fun _ _ _ ↦ le_self_add
 
 variable {α} [DecidableEq ι]
 

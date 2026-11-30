@@ -67,7 +67,7 @@ theorem pderiv_def [DecidableEq σ] (i : σ) : pderiv i = mkDerivation R (Pi.sin
 
 @[simp]
 theorem pderiv_monomial {i : σ} :
-    pderiv i (monomial s a) = monomial (s - single i 1) (a * s i) := by
+    pderiv i (monomial s a) = monomial (s ∸ single i 1) (a * s i) := by
   classical
   simp only [pderiv_def, mkDerivation_monomial, Finsupp.smul_sum, smul_eq_mul, ← smul_mul_assoc,
     ← (monomial _).map_smul]
@@ -81,7 +81,7 @@ lemma X_mul_pderiv_monomial {i : σ} {m : σ →₀ ℕ} {r : R} :
   rw [pderiv_monomial, X, monomial_mul_monomial, smul_monomial]
   by_cases h : m i = 0
   · simp_rw [h, Nat.cast_zero, mul_zero, zero_smul, monomial_zero]
-  rw [one_mul, mul_comm, nsmul_eq_mul, add_comm, sub_add_single_one_cancel h]
+  rw [one_mul, mul_comm, nsmul_eq_mul, add_comm, monus_add_single_one_cancel h]
 
 theorem pderiv_C {i : σ} : pderiv i (C a) = 0 :=
   derivation_C _ _
@@ -105,15 +105,15 @@ theorem pderiv_eq_zero_of_notMem_vars {i : σ} {f : MvPolynomial σ R} (h : i �
   derivation_eq_zero_of_forall_mem_vars fun _ hj => pderiv_X_of_ne <| ne_of_mem_of_not_mem hj h
 
 theorem pderiv_monomial_single {i : σ} {n : ℕ} : pderiv i (monomial (single i n) a) =
-    monomial (single i (n - 1)) (a * n) := by simp
+    monomial (single i (n ∸ 1)) (a * n) := by simp
 
 theorem pderiv_mul {i : σ} {f g : MvPolynomial σ R} :
     pderiv i (f * g) = pderiv i f * g + f * pderiv i g := by
   simp only [(pderiv i).leibniz f g, smul_eq_mul, mul_comm, add_comm]
 
 theorem pderiv_pow {i : σ} {f : MvPolynomial σ R} {n : ℕ} :
-    pderiv i (f ^ n) = n * f ^ (n - 1) * pderiv i f := by
-  rw [(pderiv i).leibniz_pow f n, nsmul_eq_mul, smul_eq_mul, mul_assoc]
+    pderiv i (f ^ n) = n * f ^ (n ∸ 1) * pderiv i f := by
+  simpa only [nsmul_eq_mul, smul_eq_mul, mul_assoc] using! (pderiv i).leibniz_pow f n
 
 theorem pderiv_C_mul {f : MvPolynomial σ R} {i : σ} : pderiv i (C a * f) = C a * pderiv i f := by
   rw [C_mul', Derivation.map_smul, C_mul']
@@ -131,7 +131,7 @@ theorem coeff_pderiv {i : σ} (p : MvPolynomial σ R) (m : σ →₀ ℕ) :
     by_cases hn : n i = 0
     · simp [hn]
     apply ite_eq_right
-    rwa [tsub_eq_iff_eq_add_of_le (fun _ ↦ by grind)]
+    rwa [Finsupp.monus_eq_iff_eq_add_of_le (single_le_iff.mpr (Nat.one_le_iff_ne_zero.mpr hn))]
 
 theorem pderiv_map {S} [CommSemiring S] {φ : R →+* S} {f : MvPolynomial σ R} {i : σ} :
     pderiv i (map φ f) = map φ (pderiv i f) := by

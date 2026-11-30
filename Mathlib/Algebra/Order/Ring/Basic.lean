@@ -5,6 +5,7 @@ Authors: Jeremy Avigad, Robert Y. Lewis
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Ring.Defs
 public import Mathlib.Algebra.Ring.Parity
 public import Mathlib.Tactic.Bound.Attribute
@@ -122,7 +123,7 @@ lemma add_sq_le : (a + b) ^ 2 ≤ 2 * (a ^ 2 + b ^ 2) := by
   · exact mul_add_mul_le_mul_add_mul' ‹_› ‹_›
 
 -- TODO: Use `gcongr`, `positivity`, `ring` once those tactics are made available here
-lemma add_pow_le (ha : 0 ≤ a) (hb : 0 ≤ b) : ∀ n, (a + b) ^ n ≤ 2 ^ (n - 1) * (a ^ n + b ^ n)
+lemma add_pow_le (ha : 0 ≤ a) (hb : 0 ≤ b) : ∀ n, (a + b) ^ n ≤ 2 ^ (n ∸ 1) * (a ^ n + b ^ n)
   | 0 => by simp
   | 1 => by simp
   | n + 2 => by
@@ -142,20 +143,20 @@ lemma add_pow_le (ha : 0 ≤ a) (hb : 0 ≤ b) : ∀ n, (a + b) ^ n ≤ 2 ^ (n -
       _ = _ := by simp only [← pow_succ, ← two_mul, ← mul_assoc]; rfl
 
 protected lemma Even.add_pow_le (hn : Even n) :
-    (a + b) ^ n ≤ 2 ^ (n - 1) * (a ^ n + b ^ n) := by
+    (a + b) ^ n ≤ 2 ^ (n ∸ 1) * (a ^ n + b ^ n) := by
   obtain ⟨n, rfl⟩ := hn
   rw [← two_mul, pow_mul]
   calc
     _ ≤ (2 * (a ^ 2 + b ^ 2)) ^ n := pow_le_pow_left₀ (sq_nonneg _) add_sq_le _
     _ = 2 ^ n * (a ^ 2 + b ^ 2) ^ n := by -- TODO: Should be `Nat.cast_commute`
         rw [Commute.mul_pow]; simp [Commute, SemiconjBy, two_mul, mul_two]
-    _ ≤ 2 ^ n * (2 ^ (n - 1) * ((a ^ 2) ^ n + (b ^ 2) ^ n)) := mul_le_mul_of_nonneg_left
+    _ ≤ 2 ^ n * (2 ^ (n ∸ 1) * ((a ^ 2) ^ n + (b ^ 2) ^ n)) := mul_le_mul_of_nonneg_left
           (add_pow_le (sq_nonneg _) (sq_nonneg _) _) <| pow_nonneg (zero_le_two (α := R)) _
     _ = _ := by
       simp only [← mul_assoc, ← pow_add, ← pow_mul]
       cases n
       · rfl
-      · simp [Nat.two_mul]
+      · simp [Nat.two_mul, ← Nat.add_assoc]
 
 lemma Even.pow_pos (hn : Even n) (ha : a ≠ 0) : 0 < a ^ n :=
   (hn.pow_nonneg _).lt_of_ne' (pow_ne_zero _ ha)

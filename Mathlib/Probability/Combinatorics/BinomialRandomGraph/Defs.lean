@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Sym.Card
 public import Mathlib.MeasureTheory.Constructions.SimpleGraph
 public import Mathlib.Probability.Distributions.SetBernoulli
@@ -86,7 +87,7 @@ end Countable
 variable (p) in
 @[simp] lemma binomialRandom_singleton [Finite V] (G : SimpleGraph V) :
     G(V, p) {G} = toNNReal p ^ G.edgeSet.ncard *
-      toNNReal (σ p) ^ ((Nat.card V).choose 2 - G.edgeSet.ncard) := by
+      toNNReal (σ p) ^ ((Nat.card V).choose 2 ∸ G.edgeSet.ncard) := by
   classical
   cases nonempty_fintype V
   simp only [binomialRandom, measurableEmbedding_edgeSet.comap_apply, Set.image_singleton,

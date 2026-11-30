@@ -5,6 +5,7 @@ Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, M
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Batteries.Data.List.Perm
 public import Mathlib.Tactic.Common
 public import Batteries.Data.List.Lemmas
@@ -38,19 +39,24 @@ variable [BEq α] [LawfulBEq α] {l l₁ l₂ : List α}
 theorem count_lt_length_iff {a : α} : l.count a < l.length ↔ ∃ b ∈ l, b ≠ a := by simp [count]
 
 lemma countP_erase (p : α → Bool) (l : List α) (a : α) :
-    countP p (l.erase a) = countP p l - if a ∈ l ∧ p a then 1 else 0 := by
-  grind [countP_eq_length_filter]
+    countP p (l.erase a) = countP p l ∸ if a ∈ l ∧ p a then 1 else 0 := by
+  have hlen (l : List α) (a : α) :
+      (l.erase a).length = if a ∈ l then l.length ∸ 1 else l.length := length_erase
+  rw [countP_eq_length_filter, ← erase_filter, countP_eq_length_filter, hlen]
+  simp only [mem_filter]
+  split_ifs <;> simp
 
 lemma count_diff (a : α) (l₁ : List α) :
-    ∀ l₂, count a (l₁.diff l₂) = count a l₁ - count a l₂
+    ∀ l₂, count a (l₁.diff l₂) = count a l₁ ∸ count a l₂
   | [] => rfl
   | b :: l₂ => by
-    simp only [diff_cons, count_diff, count_erase, beq_iff_eq, Nat.sub_right_comm, count_cons,
-      Nat.sub_add_eq]
+    have hcount : count a (l₁.erase b) = count a l₁ ∸ (if b == a then 1 else 0) := count_erase
+    simp only [diff_cons, count_diff, hcount, beq_iff_eq, Nat.monus_right_comm, count_cons,
+      Nat.monus_add_eq]
 
 lemma countP_diff (hl : l₂ <+~ l₁) (p : α → Bool) :
-    countP p (l₁.diff l₂) = countP p l₁ - countP p l₂ := by
-  refine (Nat.sub_eq_of_eq_add ?_).symm
+    countP p (l₁.diff l₂) = countP p l₁ ∸ countP p l₂ := by
+  refine (Nat.monus_eq_of_eq_add ?_).symm
   rw [← countP_append]
   exact ((subperm_append_diff_self_of_count_le <| subperm_ext_iff.1 hl).symm.trans
     perm_append_comm).countP_eq _

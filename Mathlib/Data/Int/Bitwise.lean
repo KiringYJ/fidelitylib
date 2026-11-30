@@ -366,12 +366,13 @@ theorem shiftRight_add' : ∀ (m : ℤ) (n k : ℕ), m >>> (n + k : ℤ) = (m >>
 /-- Connection of `HShiftLeft Int Int Int` and `HShiftLeft Int Nat Int`. -/
 lemma shiftLeft_natCast_right (m : ℤ) (n : ℕ) :
     m <<< (n : ℤ) = m <<< n := by
-  rw [Int.shiftLeft_eq']
-  unfold_projs; cases m <;> simp only [Nat.shiftLeft'_false, natCast_shiftLeft, ofNat_eq_natCast,
-    Nat.pow_eq, Int.natCast_pow, Nat.cast_ofNat, mul_def]
-  · grind [Int.shiftLeft_eq']
-  · simp only [negSucc_eq, ← natCast_add_one, Nat.shiftLeft'_true_eq_mul_pow]
-    grind
+  cases m with
+  | ofNat m => exact shiftLeft_natCast m n
+  | negSucc m =>
+    change negSucc (Nat.shiftLeft' true m n) = negSucc (((m + 1) <<< n) ∸ 1)
+    apply congrArg negSucc
+    rw [Nat.shiftLeft_eq]
+    exact Nat.eq_monus_of_add_eq (Nat.shiftLeft'_true_eq_mul_pow m n)
 
 /-- Connection of `HShiftRight Int Int Int` and `HShiftRight Int Nat Int`. -/
 lemma shiftRight_natCast_right (m : ℤ) (n : ℕ) :
@@ -387,19 +388,19 @@ theorem shiftLeft_add' : ∀ (m : ℤ) (n : ℕ) (k : ℤ), m <<< (n + k) = (m <
       (fun (i n : ℕ) => by simp [← Nat.shiftLeft_sub _])
       fun i n => by
         simp_rw [negSucc_eq, shiftLeft_neg, Nat.shiftLeft'_false, Nat.shiftRight_add,
-          ← Nat.shiftLeft_sub _ le_rfl, Nat.sub_self, Nat.shiftLeft_zero, ← shiftRight_natCast,
+          ← Nat.shiftLeft_sub _ le_rfl, Nat.monus_self, Nat.shiftLeft_zero, ← shiftRight_natCast,
           ← shiftRight_add', Nat.cast_one]
   | -[m+1], n, -[k+1] =>
     subNatNat_elim n k.succ
       (fun n k i => -[m+1] <<< i = -[(Nat.shiftLeft' true m n) >>> k+1])
       (fun i n =>
         congr_arg negSucc <| by
-          rw [← Nat.shiftLeft'_sub, Nat.add_sub_cancel_left]; apply Nat.le_add_right)
+          rw [← Nat.shiftLeft'_sub, Nat.add_monus_cancel_left]; apply Nat.le_add_right)
       fun i n =>
       congr_arg negSucc <| by rw [add_assoc, Nat.shiftRight_add, ← Nat.shiftLeft'_sub _ _ le_rfl,
-          Nat.sub_self, Nat.shiftLeft']
+          Nat.monus_self, Nat.shiftLeft']
 
-theorem shiftLeft_sub (m : ℤ) (n : ℕ) (k : ℤ) : m <<< (n - k) = (m <<< (n : ℤ)) >>> k :=
+theorem shiftLeft_sub (m : ℤ) (n : ℕ) (k : ℤ) : m <<< ((n : ℤ) - k) = (m <<< (n : ℤ)) >>> k :=
   shiftLeft_add' _ _ _
 
 theorem shiftLeft_eq_mul_pow : ∀ (m : ℤ) (n : ℕ), m <<< (n : ℤ) = m * (2 ^ n : ℕ)

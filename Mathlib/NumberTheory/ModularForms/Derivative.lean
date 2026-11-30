@@ -5,6 +5,7 @@ Authors: Seewoo Lee
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.Complex.Liouville
 public import Mathlib.NumberTheory.ModularForms.EisensteinSeries.E2.MDifferentiable
 public import Mathlib.NumberTheory.ModularForms.EisensteinSeries.E2.Transform
@@ -112,7 +113,7 @@ theorem normalizedDerivOfComplex_mul (F G : ℍ → ℂ) (hF : MDiff F) (hG : MD
 
 @[simp]
 theorem normalizedDerivOfComplex_pow (F : ℍ → ℂ) (n : ℕ) (hF : MDiff F) :
-    D (F ^ n) = n * F ^ (n - 1) * D F := by
+    D (F ^ n) = n * F ^ (n ∸ 1) * D F := by
   ext z
   have hFz := UpperHalfPlane.mdifferentiableAt_iff.mp (hF z)
   simp only [normalizedDerivOfComplex, Pi.mul_apply, Pi.pow_apply]

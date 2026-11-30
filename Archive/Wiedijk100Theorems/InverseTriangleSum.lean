@@ -32,7 +32,7 @@ public theorem Theorems100.inverse_triangle_sum (n : ℕ) :
       2 - (2 : ℚ) / ((n : ℚ) + 1) := by
   have h (k : ℕ) : (2 : ℚ) / (((k : ℚ) + 1) * ((k : ℚ) + 2)) =
       (2 : ℚ) / ((k : ℚ) + 1) - 2 / ((k : ℚ) + 2) := by
-    rw [div_sub_div, show (2 : ℚ) * (k + 2) - (k + 1) * 2 = 2 by ring]
+    rw [div_sub_div, show (2 : ℚ) * ((k : ℚ) + 2) - ((k : ℚ) + 1) * 2 = 2 by ring]
   induction n with
   | zero => norm_num
   | succ n ih =>

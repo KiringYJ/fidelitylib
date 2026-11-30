@@ -5,6 +5,7 @@ Authors: Frédéric Dupuis
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Computability.AkraBazzi.SumTransform
 import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
 
@@ -202,7 +203,8 @@ include R
 
 lemma isBigO_apply_r_sub_b (q : ℝ → ℝ) (hq_diff : DifferentiableOn ℝ q (Set.Ioi 1))
     (hq_poly : GrowsPolynomially fun x => ‖deriv q x‖) (i : α) :
-    (fun n => q (r i n) - q (b i * n)) =O[atTop] fun n => (deriv q n) * (r i n - b i * n) := by
+    (fun n => q (r i n) - q (b i * n)) =O[atTop]
+      fun n => (deriv q n) * ((r i n : ℝ) - b i * n) := by
   let b' := b (min_bi b) / 2
   have hb_pos : 0 < b' := by have := R.b_pos (min_bi b); positivity
   have hb_lt_one : b' < 1 := calc b (min_bi b) / 2
@@ -375,15 +377,15 @@ private lemma isBigO_logNat_induction {F G : LogNat → ℝ}
       refine ⟨C₀, (hshift.eventually hn₀).mono fun n hn C hC hind ↦ ?_⟩
       refine hn (lift n).2 C hC fun m hm hdom ↦ ?_
       obtain ⟨hmlo, hmhi⟩ := mem_Ico.mp hm
-      have he : lift (m - k) = ⟨m, hdom⟩ := Subtype.ext (Nat.sub_add_cancel (by omega))
-      simpa only [Function.comp_apply, he] using hind (m - k) (mem_Ico.mpr ⟨by omega, by omega⟩)
+      have he : lift (m ∸ k) = ⟨m, hdom⟩ := Subtype.ext (Nat.monus_add_cancel_of_le (by omega))
+      simpa only [Function.comp_apply, he] using hind (m ∸ k) (mem_Ico.mpr ⟨by omega, by omega⟩)
   obtain ⟨C, hC⟩ := isBigO_iff.mp h
   refine IsBigO.of_bound C (eventually_comap.2 ?_)
   obtain ⟨N, hN⟩ := eventually_atTop.mp hC
   apply eventually_atTop.mpr
   refine ⟨N + k, fun n hn m hm ↦ ?_⟩
-  have he : lift (n - k) = m := Subtype.ext ((Nat.sub_add_cancel (by omega)).trans hm.symm)
-  simpa only [Function.comp_apply, he] using hN (n - k) (by omega)
+  have he : lift (n ∸ k) = m := Subtype.ext ((Nat.monus_add_cancel_of_le (by omega)).trans hm.symm)
+  simpa only [Function.comp_apply, he] using hN (n ∸ k) (by omega)
 
 omit R [Nonempty α] in
 private lemma asympBound_sub_sumTransform {m n : ℕ} (h : m ≤ n) :

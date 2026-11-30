@@ -5,6 +5,7 @@ Authors: Emilie Uthaiwat, Oliver Nash
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.AlgebraMap
 public import Mathlib.Algebra.Polynomial.Div
 public import Mathlib.Algebra.Polynomial.Identities
@@ -95,9 +96,9 @@ protected lemma isNilpotent_iff :
     IsNilpotent (reflect N P) ↔ IsNilpotent P := by
   simp only [Polynomial.isNilpotent_iff]
   refine ⟨fun h i ↦ ?_, fun h i ↦ ?_⟩ <;> rcases le_or_gt i N with hi | hi
-  · simpa [tsub_tsub_cancel_of_le hi] using h (N - i)
+  · simpa [revAt_le (Nat.monus_le N i), Nat.monus_monus_cancel_of_le hi] using h (N ∸ i)
   · simp [coeff_eq_zero_of_natDegree_lt <| lt_of_le_of_lt hN hi]
-  · simpa [hi, revAt_le] using h (N - i)
+  · simpa [hi, revAt_le] using h (N ∸ i)
   · simpa [revAt_eq_self_of_lt hi] using h i
 
 @[simp] lemma isNilpotent_reverse_iff :
@@ -119,7 +120,7 @@ theorem isUnit_of_coeff_isUnit_isNilpotent (hunit : IsUnit (P.coeff 0))
     rw [← eraseLead_add_monomial_natDegree_leadingCoeff P, ← C_mul_X_pow_eq_monomial, ← hP₁]
     refine IsNilpotent.isUnit_add_left_of_commute ?_ this (Commute.all _ _)
     exact isNilpotent_C_mul_pow_X_of_isNilpotent _ (hnil _ hdeg)
-  have hdeg₂ := lt_of_le_of_lt P.eraseLead_natDegree_le (Nat.sub_lt
+  have hdeg₂ := lt_of_le_of_lt P.eraseLead_natDegree_le (Nat.monus_lt
     (Nat.pos_of_ne_zero hdeg) zero_lt_one)
   refine hind P₁.natDegree ?_ ?_ (fun i hi => ?_) rfl
   · simp_rw [P₁, ← h, hdeg₂]

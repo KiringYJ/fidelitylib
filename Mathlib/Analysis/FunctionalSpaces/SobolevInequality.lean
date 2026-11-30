@@ -91,13 +91,13 @@ operation on a function `f` which is constant along the co-ordinates in `sᶜ` i
 to type-theoretic nonsense) the same thing as the universe-grid-lines operation on the associated
 function on the "lower-dimensional" space `Π i : s, A i`. -/
 def T (p : ℝ) (f : (∀ i, A i) → ℝ≥0∞) (s : Finset ι) : (∀ i, A i) → ℝ≥0∞ :=
-  ∫⋯∫⁻_s, f ^ (1 - (s.card - 1 : ℝ) * p) * ∏ i ∈ s, (∫⋯∫⁻_{i}, f ∂μ) ^ p ∂μ
+  ∫⋯∫⁻_s, f ^ (1 - ((s.card : _root_.Real) - 1 : ℝ) * p) * ∏ i ∈ s, (∫⋯∫⁻_{i}, f ∂μ) ^ p ∂μ
 
 variable {p : ℝ}
 
 @[simp] lemma T_univ [Fintype ι] [∀ i, SigmaFinite (μ i)] (f : (∀ i, A i) → ℝ≥0∞) (x : ∀ i, A i) :
     T μ p f univ x =
-    ∫⁻ (x : ∀ i, A i), (f x ^ (1 - (#ι - 1 : ℝ) * p)
+    ∫⁻ (x : ∀ i, A i), (f x ^ (1 - ((#ι : _root_.Real) - 1 : ℝ) * p)
     * ∏ i : ι, (∫⁻ t : A i, f (update x i t) ∂(μ i)) ^ p) ∂(.pi μ) := by
   simp [T, lmarginal_singleton]
 
@@ -198,7 +198,7 @@ theorem T_insert_le_T_lmarginal_singleton [∀ i, SigmaFinite (μ i)] (hp₀ : 0
               · ring
               · exact hp₀
               · exact hk'
-    _ ≤ (∫⋯∫⁻_{i}, f ∂μ) x ^ (1 - (s.card - 1 : ℝ) * p) *
+    _ ≤ (∫⋯∫⁻_{i}, f ∂μ) x ^ (1 - ((s.card : _root_.Real) - 1 : ℝ) * p) *
           ∏ j ∈ s, (∫⋯∫⁻_{j}, (∫⋯∫⁻_{i}, f ∂μ) ∂μ) x ^ p := by
               -- identify the result with the RHS integrand
               congr! 2 with j hj
@@ -217,7 +217,7 @@ type indexed by `ι`, and a set `s` in `ι`, consider partially integrating over
 variables `s`.  This theorem states that this operation decreases as the number of grid-lines taken
 increases. -/
 theorem T_lmarginal_antitone [Fintype ι] [∀ i, SigmaFinite (μ i)]
-    (hp₀ : 0 ≤ p) (hp : (#ι - 1 : ℝ) * p ≤ 1) {f : (∀ i, A i) → ℝ≥0∞} (hf : Measurable f) :
+    (hp₀ : 0 ≤ p) (hp : ((#ι : ℝ) - 1 : ℝ) * p ≤ 1) {f : (∀ i, A i) → ℝ≥0∞} (hf : Measurable f) :
     Antitone (fun s ↦ T μ p (∫⋯∫⁻_sᶜ, f ∂μ) s) := by
   -- Reformulate (by induction): a function is decreasing on `Finset ι` if it decreases under the
   -- insertion of any element to any set.
@@ -258,8 +258,8 @@ This lemma bounds the Lebesgue integral of the grid-lines quantity by a power of
 integral of `f`. -/
 theorem lintegral_mul_prod_lintegral_pow_le
     [Fintype ι] [∀ i, SigmaFinite (μ i)] {p : ℝ} (hp₀ : 0 ≤ p)
-    (hp : (#ι - 1 : ℝ) * p ≤ 1) {f : (∀ i : ι, A i) → ℝ≥0∞} (hf : Measurable f) :
-    ∫⁻ x, f x ^ (1 - (#ι - 1 : ℝ) * p) * ∏ i, (∫⁻ xᵢ, f (update x i xᵢ) ∂μ i) ^ p ∂.pi μ
+    (hp : ((#ι : _root_.Real) - 1 : ℝ) * p ≤ 1) {f : (∀ i : ι, A i) → ℝ≥0∞} (hf : Measurable f) :
+    ∫⁻ x, f x ^ (1 - ((#ι : ℝ) - 1 : ℝ) * p) * ∏ i, (∫⁻ xᵢ, f (update x i xᵢ) ∂μ i) ^ p ∂.pi μ
     ≤ (∫⁻ x, f x ∂.pi μ) ^ (1 + p) := by
   cases isEmpty_or_nonempty (∀ i, A i)
   · simp
@@ -272,17 +272,17 @@ exponent `p = (#ι - 1)⁻¹`. -/
 theorem lintegral_prod_lintegral_pow_le [Fintype ι] [∀ i, SigmaFinite (μ i)]
     {p : ℝ} (hp : Real.HolderConjugate #ι p)
     {f} (hf : Measurable f) :
-    ∫⁻ x, ∏ i, (∫⁻ xᵢ, f (update x i xᵢ) ∂μ i) ^ ((1 : ℝ) / (#ι - 1 : ℝ)) ∂.pi μ
+    ∫⁻ x, ∏ i, (∫⁻ xᵢ, f (update x i xᵢ) ∂μ i) ^ ((1 : ℝ) / ((#ι : _root_.Real) - 1 : ℝ)) ∂.pi μ
     ≤ (∫⁻ x, f x ∂.pi μ) ^ p := by
   have : Nontrivial ι :=
     Fintype.one_lt_card_iff_nontrivial.mp (by exact_mod_cast hp.lt)
   have h0 : (1 : ℝ) < #ι := by norm_cast; exact Fintype.one_lt_card
-  have h1 : (0 : ℝ) < #ι - 1 := by linarith
-  have h2 : 0 ≤ ((1 : ℝ) / (#ι - 1 : ℝ)) := by positivity
-  have h3 : (#ι - 1 : ℝ) * ((1 : ℝ) / (#ι - 1 : ℝ)) = 1 := mul_div_cancel₀ _
+  have h1 : (0 : ℝ) < (#ι : _root_.Real) - 1 := by linarith
+  have h2 : 0 ≤ ((1 : ℝ) / ((#ι : _root_.Real) - 1 : ℝ)) := by positivity
+  have h3 : ((#ι : ℝ) - 1 : ℝ) * ((1 : ℝ) / ((#ι : ℝ) - 1 : ℝ)) = 1 := mul_div_cancel₀ _
   have h4 : p = 1 + 1 / ((#ι : ℝ) - 1) := by
     calc
-      p = ((#ι - 1 : ℝ) + 1) / ((#ι : ℝ) - 1) := by rw [sub_add_cancel]; exact hp.conjugate_eq
+      p = (((#ι : ℝ) - 1 : ℝ) + 1) / ((#ι : ℝ) - 1) := by rw [sub_add_cancel]; exact hp.conjugate_eq
       _ = 1 + 1 / ((#ι : ℝ) - 1) := by rw [add_div, div_self]
   simpa only [h3, sub_self, ENNReal.rpow_zero, one_mul, ← h4] using
     lintegral_mul_prod_lintegral_pow_le μ h2 h3.le hf
@@ -316,17 +316,17 @@ theorem lintegral_pow_le_pow_lintegral_fderiv_aux [Fintype ι]
     have hι : (2 : ℝ) ≤ #ι := by exact_mod_cast hp.lt
     linarith
   calc ∫⁻ x, ‖u x‖ₑ ^ p
-      = ∫⁻ x, (‖u x‖ₑ ^ (1 / (#ι - 1 : ℝ))) ^ (#ι : ℝ) := by
+      = ∫⁻ x, (‖u x‖ₑ ^ (1 / ((#ι : _root_.Real) - 1 : ℝ))) ^ (#ι : ℝ) := by
         -- a little algebraic manipulation of the exponent
         congr! 2 with x
         rw [← ENNReal.rpow_mul, one_div_mul_eq_div₀]
         exact congrArg (fun r : ℝ ↦ ‖u x‖ₑ ^ r) hp.conjugate_eq
-    _ = ∫⁻ x, ∏ _i : ι, ‖u x‖ₑ ^ (1 / (#ι - 1 : ℝ)) := by
+    _ = ∫⁻ x, ∏ _i : ι, ‖u x‖ₑ ^ (1 / ((#ι : _root_.Real) - 1 : ℝ)) := by
         -- express the left-hand integrand as a product of identical factors
         congr! 2 with x
         simp_rw [prod_const]
         norm_cast
-    _ ≤ ∫⁻ x, ∏ i, (∫⁻ xᵢ, ‖fderiv ℝ u (update x i xᵢ) id‖ₑ) ^ ((1 : ℝ) / (#ι - 1 : ℝ)) := ?_
+    _ ≤ ∫⁻ x, ∏ i, (∫⁻ xᵢ, ‖fderiv ℝ u (update x i xᵢ) id‖ₑ) ^ ((1 : ℝ) / ((#ι : ℝ) - 1 : ℝ)) := ?_
     _ ≤ (∫⁻ x, ‖fderiv ℝ u x id‖ₑ) ^ p := by
         -- apply the grid-lines lemma
         rw [volume_pi]
@@ -477,7 +477,7 @@ def eLpNormLESNormFDerivOfEqInnerConst (p : ℝ) (hn : 1 < finrank ℝ E)
   let n' := NNReal.conjExponent n h₀
   let hc : NNReal.HolderConjugate n n' := .conjExponent h₀
   eLpNormLESNormFDerivOneConst μ n' hc.coe.symm.pos.ne' *
-    (Checked.div (p * (n - 1)) (n - p) (sub_ne_zero.mpr hp.symm).isUnit).toNNReal
+    (Checked.div (p * ((n : ℝ) - 1)) ((n : ℝ) - p) (sub_ne_zero.mpr hp.symm).isUnit).toNNReal
 
 variable {F' : Type*} [NormedAddCommGroup F'] [InnerProductSpace ℝ F']
 
@@ -509,8 +509,8 @@ theorem eLpNorm_le_eLpNorm_fderiv_of_eq_inner {u : E → F'}
   have hn : NNReal.HolderConjugate n n' := .conjExponent h1n
   have h0p : p ≠ 0 := (zero_lt_one.trans_le hp).ne'
   have h0n : 0 < (n : ℝ) := hn.coe.pos
-  have h2n : (0 : ℝ) < n - 1 := hn.coe.sub_one_pos
-  have hnp : (0 : ℝ) < n - p := sub_pos.mpr (NNReal.coe_lt_coe.mpr h2p)
+  have h2n : (0 : ℝ) < (n : _root_.Real) - 1 := hn.coe.sub_one_pos
+  have hnp : (0 : ℝ) < (n : _root_.Real) - p := sub_pos.mpr (NNReal.coe_lt_coe.mpr h2p)
   have hp'R : (p' : ℝ) = (p : ℝ) * n / ((n : ℝ) - p) := by
     apply eq_div_iff.mpr
     have h := hp'

@@ -267,7 +267,8 @@ theorem stream_succ_nth_fr_num_lt_nth_fr_num_rat {ifp_n ifp_succ_n : IntFractPai
 
 theorem stream_nth_fr_num_le_fr_num_sub_n_rat :
     ∀ {ifp_n : IntFractPair ℚ},
-      IntFractPair.stream q n = some ifp_n → ifp_n.fr.num ≤ (IntFractPair.of q).fr.num - n := by
+      IntFractPair.stream q n = some ifp_n →
+        ifp_n.fr.num ≤ (IntFractPair.of q).fr.num - (n : ℤ) := by
   induction n with
   | zero =>
     intro ifp_zero stream_zero_eq
@@ -275,7 +276,7 @@ theorem stream_nth_fr_num_le_fr_num_sub_n_rat :
     simp [this.symm]
   | succ n IH =>
     intro ifp_succ_n stream_succ_nth_eq
-    suffices ifp_succ_n.fr.num + 1 ≤ (IntFractPair.of q).fr.num - n by
+    suffices ifp_succ_n.fr.num + 1 ≤ (IntFractPair.of q).fr.num - (n : _root_.Int) by
       rw [Int.natCast_succ, sub_add_eq_sub_sub]
       solve_by_elim [le_sub_right_of_add_le]
     rcases succ_nth_stream_eq_some_iff.mp stream_succ_nth_eq with ⟨ifp_n, stream_nth_eq, -⟩
@@ -289,9 +290,9 @@ theorem exists_nth_stream_eq_none_of_rat (q : ℚ) : ∃ n : ℕ, IntFractPair.s
   · use n, stream_nth_eq
   · -- arrive at a contradiction since the numerator decreased num + 1 times but every fractional
     -- value is nonnegative.
-    have ifp_fr_num_le_q_fr_num_sub_n : ifp.fr.num ≤ fract_q_num - n :=
+    have ifp_fr_num_le_q_fr_num_sub_n : ifp.fr.num ≤ fract_q_num - (n : _root_.Int) :=
       stream_nth_fr_num_le_fr_num_sub_n_rat stream_nth_eq
-    have : fract_q_num - n = -1 := by
+    have : fract_q_num - (n : _root_.Int) = -1 := by
       have : 0 ≤ fract_q_num := Rat.num_nonneg.mpr (Int.fract_nonneg q)
       simp only [n, Nat.cast_add, Int.natAbs_of_nonneg this, Nat.cast_one,
         sub_add_eq_sub_sub_swap, sub_right_comm, sub_self, zero_sub]

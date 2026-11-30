@@ -64,11 +64,11 @@ private lemma coe_inv_of_value_two (u : ℚˣ) (hu : (u : ℚ) = 2) :
   exact Units.val_inv_eq_inv_val₀ _
 
 private lemma isUnit_derivative_one :
-    IsUnit (aeval (1 : ℚ) (derivative (X ^ 2 - 2 : ℚ[X]))) := by
+    IsUnit (aeval (1 : ℚ) (derivative (X ^ 2 - (2 : ℚ[X])))) := by
   simp
 
-example : newtonMap (X ^ 2 - 2 : ℚ[X]) (1 : ℚ) isUnit_derivative_one = 3 / 2 := by
-  have h : aeval (1 : ℚ) (derivative (X ^ 2 - 2 : ℚ[X])) = 2 := by simp; norm_num
+example : newtonMap (X ^ 2 - (2 : ℚ[X])) (1 : ℚ) isUnit_derivative_one = 3 / 2 := by
+  have h : aeval (1 : ℚ) (derivative (X ^ 2 - (2 : ℚ[X]))) = 2 := by simp; norm_num
   rw [newtonMap_apply, coe_inv_of_value_two _ ((IsUnit.unit_spec _).trans h)]
   norm_num
 

@@ -35,12 +35,6 @@ instance instCanonicallyOrderedAdd : CanonicallyOrderedAdd ℕ where
   le_self_add := Nat.le_add_right
   exists_add_of_le := Nat.exists_eq_add_of_le
 
-instance instOrderedSub : OrderedSub ℕ := by
-  refine ⟨fun m n k ↦ ?_⟩
-  induction n generalizing k with
-  | zero => simp
-  | succ n ih => simp only [sub_succ, pred_le_iff, ih, succ_add, add_succ]
-
 /-! ### Miscellaneous lemmas -/
 
 variable {α : Type*} {n : ℕ} {f : α → ℕ}

@@ -248,7 +248,7 @@ lemma exists_leadingCoeff_pow_smul_mem_conductor
   rw [← AlgHom.map_adjoin_singleton, adjoin_X, Algebra.map_top, Algebra.smul_mul_assoc]
   induction hs.ge (Set.mem_univ x) using Submodule.span_induction with
   | mem x h =>
-    rw [← Nat.sub_add_cancel (s.le_sup h), pow_add, mul_smul]
+    rw [← Nat.monus_add_cancel_of_le (s.le_sup h), pow_add, mul_smul]
     exact Subalgebra.smul_mem _ (hn _) _
   | zero => simp
   | add x y _ _ hx hy => simpa only [mul_add, smul_add] using add_mem hx hy
@@ -615,7 +615,7 @@ private lemma ZariskisMainProperty.of_algHom_mvPolynomial
         · convert! isIntegral_algebraMap (x := MvPolynomial.X i)
           simp [RingHom.algebraMap_toAlgebra, f', MvPolynomial.finSuccEquiv,
             MvPolynomial.optionEquivLeft]
-        · rw [← Nat.sub_add_cancel (s.le_sup has), pow_add, mul_assoc]
+        · rw [← Nat.monus_add_cancel_of_le (s.le_sup has), pow_add, mul_assoc]
           exact (hr.pow _).mul (hm _)
       · refine .of_comp_finiteType (f := algebraMap R _) ?_
         rw [AlgHom.toRingHom_eq_coe, φ.comp_algebraMap, RingHom.finiteType_algebraMap]

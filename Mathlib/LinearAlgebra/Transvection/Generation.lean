@@ -6,6 +6,7 @@ Authors: Antoine Chambert-Loir
 
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.LinearAlgebra.Center
 public import Mathlib.LinearAlgebra.Transvection.Basic
 
@@ -216,7 +217,7 @@ at most `finrank K (V ⧸ e.fixedSubmodule) - 1` transvections and one dilatrans
 This is the first non-exceptional case in Dieudonné's theorem. -/
 theorem mem_transvections_pow_mul_dilatransvections_of_fixedReduce_eq_one
     {e : V ≃ₗ[K] V} (he : e.fixedReduce = 1) :
-    e ∈ transvections K V ^ (finrank K (V ⧸ e.fixedSubmodule) - 1) * dilatransvections K V := by
+    e ∈ transvections K V ^ (finrank K (V ⧸ e.fixedSubmodule) ∸ 1) * dilatransvections K V := by
   induction h : finrank K (V ⧸ e.fixedSubmodule) generalizing e he with
   | zero => simp [mem_dilatransvections_iff_finrank_quotient, h]
   | succ n hind =>
@@ -224,8 +225,8 @@ theorem mem_transvections_pow_mul_dilatransvections_of_fixedReduce_eq_one
     | 0 => simp [mem_dilatransvections_iff_finrank_quotient, h]
     | n + 1 =>
       simp only [add_assoc, Nat.reduceAdd] at h
-      simp only [add_tsub_cancel_right] at hind
-      simp only [add_tsub_cancel_right, pow_succ', mul_assoc, Set.mem_mul]
+      simp only [Nat.add_monus_cancel_right] at hind
+      simp only [Nat.add_monus_cancel_right, pow_succ', mul_assoc, Set.mem_mul]
       /- We construct a linear form `f` which vanishes on `e.fixedSubmodule`,
         and a vector `v` such that `f v = 1`.
         Consider the transvection `t = transvection f v`.
@@ -418,14 +419,14 @@ This is the second non-exceptional case in Dieudonné's theorem. -/
 theorem mem_transvections_pow_mul_dilatransvections_of_fixedReduce_ne_smul_id
     {e : V ≃ₗ[K] V}
     (he : ∀ a : K, ∃ x, e.fixedReduce x ≠ a • x) :
-    e ∈ transvections K V ^ (finrank K (V ⧸ e.fixedSubmodule) - 1) * dilatransvections K V := by
+    e ∈ transvections K V ^ (finrank K (V ⧸ e.fixedSubmodule) ∸ 1) * dilatransvections K V := by
   induction h : finrank K (V ⧸ e.fixedSubmodule) generalizing e he with
   | zero => simp [mem_dilatransvections_iff_finrank_quotient, h]
   | succ n hind =>
     match n with
     | 0 => simp [mem_dilatransvections_iff_finrank_quotient, h]
     | n + 1 =>
-      simp only [ne_eq, add_tsub_cancel_right] at hind ⊢
+      simp only [ne_eq, Nat.add_monus_cancel_right] at hind ⊢
       simp only [add_assoc, Nat.reduceAdd] at h
       rw [pow_succ', mul_assoc, Set.mem_mul]
       /- The strategy is similar to the first non-exceptional case:
@@ -487,11 +488,11 @@ then it is the product of at most `finrank K (V ⧸ e.fixedSubmodule)` dilatrans
 This is the non-exceptional case in Dieudonné's theorem. -/
 theorem mem_transvections_pow_mul_dilatransvections_of_not_isExceptional
     {e : V ≃ₗ[K] V} (he : ¬ IsExceptional e) :
-    e ∈ transvections K V ^ (finrank K (V ⧸ e.fixedSubmodule) - 1) * dilatransvections K V := by
+    e ∈ transvections K V ^ (finrank K (V ⧸ e.fixedSubmodule) ∸ 1) * dilatransvections K V := by
   simp only [not_and_or] at he
   push Not at he
   rcases he with he | he | he
-  · simpa [Nat.sub_eq_zero_of_le he, mem_dilatransvections_iff_finrank_quotient] using he
+  · simpa [Nat.monus_eq_zero_of_le he, mem_dilatransvections_iff_finrank_quotient] using he
   · exact mem_transvections_pow_mul_dilatransvections_of_fixedReduce_eq_one he
   · exact mem_transvections_pow_mul_dilatransvections_of_fixedReduce_ne_smul_id he
 

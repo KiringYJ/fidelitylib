@@ -149,20 +149,20 @@ lemma pow_boole (P : Prop) [Decidable P] (a : M) :
     (a ^ if P then 1 else 0) = if P then a else 1 := by simp only [pow_ite, pow_one, pow_zero]
 
 @[to_additive nsmul_add_sub_nsmul]
-lemma pow_mul_pow_sub (a : M) (h : m ≤ n) : a ^ m * a ^ (n - m) = a ^ n := by
-  rw [← pow_add, Nat.add_comm, Nat.sub_add_cancel h]
+lemma pow_mul_pow_sub (a : M) (h : m ≤ n) : a ^ m * a ^ (n ∸ m) = a ^ n := by
+  rw [← pow_add, Nat.add_monus_cancel_of_le h]
 
 @[to_additive sub_nsmul_nsmul_add]
-lemma pow_sub_mul_pow (a : M) (h : m ≤ n) : a ^ (n - m) * a ^ m = a ^ n := by
-  rw [← pow_add, Nat.sub_add_cancel h]
+lemma pow_sub_mul_pow (a : M) (h : m ≤ n) : a ^ (n ∸ m) * a ^ m = a ^ n := by
+  rw [← pow_add, Nat.monus_add_cancel_of_le h]
 
 @[to_additive sub_one_nsmul_add]
-lemma mul_pow_sub_one (hn : n ≠ 0) (a : M) : a * a ^ (n - 1) = a ^ n := by
-  rw [← pow_succ', Nat.sub_add_cancel <| Nat.one_le_iff_ne_zero.2 hn]
+lemma mul_pow_sub_one (hn : n ≠ 0) (a : M) : a * a ^ (n ∸ 1) = a ^ n := by
+  rw [← pow_succ', Nat.monus_add_cancel_of_le <| Nat.one_le_iff_ne_zero.2 hn]
 
 @[to_additive add_sub_one_nsmul]
-lemma pow_sub_one_mul (hn : n ≠ 0) (a : M) : a ^ (n - 1) * a = a ^ n := by
-  rw [← pow_succ, Nat.sub_add_cancel <| Nat.one_le_iff_ne_zero.2 hn]
+lemma pow_sub_one_mul (hn : n ≠ 0) (a : M) : a ^ (n ∸ 1) * a = a ^ n := by
+  rw [← pow_succ, Nat.monus_add_cancel_of_le <| Nat.one_le_iff_ne_zero.2 hn]
 
 /-- If `x ^ n = 1`, then `x ^ m` is the same as `x ^ (m % n)` -/
 @[to_additive nsmul_eq_mod_nsmul /-- If `n • x = 0`, then `m • x` is the same as `(m % n) • x` -/]
@@ -886,11 +886,11 @@ theorem leftInverse_inv_mul_mul_right (c : G) :
 lemma pow_natAbs_eq_one : a ^ n.natAbs = 1 ↔ a ^ n = 1 := by cases n <;> simp
 
 @[to_additive sub_nsmul]
-lemma pow_sub (a : G) {m n : ℕ} (h : n ≤ m) : a ^ (m - n) = a ^ m * (a ^ n)⁻¹ :=
-  eq_mul_inv_of_mul_eq <| by rw [← pow_add, Nat.sub_add_cancel h]
+lemma pow_sub (a : G) {m n : ℕ} (h : n ≤ m) : a ^ (m ∸ n) = a ^ m * (a ^ n)⁻¹ :=
+  eq_mul_inv_of_mul_eq <| by rw [← pow_add, Nat.monus_add_cancel_of_le h]
 
 @[to_additive sub_nsmul_neg]
-theorem inv_pow_sub (a : G) {m n : ℕ} (h : n ≤ m) : a⁻¹ ^ (m - n) = (a ^ m)⁻¹ * a ^ n := by
+theorem inv_pow_sub (a : G) {m n : ℕ} (h : n ≤ m) : a⁻¹ ^ (m ∸ n) = (a ^ m)⁻¹ * a ^ n := by
   rw [pow_sub a⁻¹ h, inv_pow, inv_pow, inv_inv]
 
 @[to_additive add_one_zsmul]
@@ -929,15 +929,15 @@ lemma mul_zpow_self (a : G) (n : ℤ) : a ^ n * a = a ^ (n + 1) := (zpow_add_one
   rw [Int.sub_eq_add_neg, zpow_add, zpow_neg]
 
 @[to_additive natCast_sub_natCast_zsmul]
-lemma zpow_natCast_sub_natCast (a : G) (m n : ℕ) : a ^ (m - n : ℤ) = a ^ m / a ^ n := by
+lemma zpow_natCast_sub_natCast (a : G) (m n : ℕ) : a ^ ((m : ℤ) - (n : ℤ)) = a ^ m / a ^ n := by
   simpa [div_eq_mul_inv] using zpow_sub a m n
 
 @[to_additive natCast_sub_one_zsmul]
-lemma zpow_natCast_sub_one (a : G) (n : ℕ) : a ^ (n - 1 : ℤ) = a ^ n / a := by
+lemma zpow_natCast_sub_one (a : G) (n : ℕ) : a ^ ((n : ℤ) - 1) = a ^ n / a := by
   simpa [div_eq_mul_inv] using zpow_sub a n 1
 
 @[to_additive one_sub_natCast_zsmul]
-lemma zpow_one_sub_natCast (a : G) (n : ℕ) : a ^ (1 - n : ℤ) = a / a ^ n := by
+lemma zpow_one_sub_natCast (a : G) (n : ℕ) : a ^ (1 - (n : ℤ)) = a / a ^ n := by
   simpa [div_eq_mul_inv] using zpow_sub a 1 n
 
 @[to_additive] lemma zpow_mul_comm (a : G) (m n : ℤ) : a ^ m * a ^ n = a ^ n * a ^ m := by

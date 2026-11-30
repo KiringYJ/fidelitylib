@@ -115,7 +115,7 @@ def evalOrdinalLT : NormNumExt where
 #norm_num (12 : Ordinal.{0}) - 5
 
 lemma isNat_ordinalSub.{u} : ∀ {a b : Ordinal.{u}} {an bn rn : ℕ},
-    IsNat a an → IsNat b bn → an - bn = rn → IsNat (a - b) rn
+    IsNat a an → IsNat b bn → an ∸ bn = rn → IsNat (a - b) rn
   | _, _, _, _, _, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨Eq.symm <| natCast_sub ..⟩
 
 /-- The `norm_num` extension for subtraction on ordinals. -/
@@ -129,8 +129,8 @@ def evalOrdinalSub : NormNumExt where
       let i : Q(AddMonoidWithOne Ordinal.{u'}) := q(inferInstance)
       let ⟨an, pa⟩ ← deriveNat a i
       let ⟨bn, pb⟩ ← deriveNat b i
-      have rn : Q(ℕ) := mkRawNatLit (an.natLit! - bn.natLit!)
-      have : ($an - $bn) =Q $rn := ⟨⟩
+      have rn : Q(ℕ) := mkRawNatLit (an.natLit! ∸ bn.natLit!)
+      have : ($an ∸ $bn) =Q $rn := ⟨⟩
       pure (.isNat i rn q(isNat_ordinalSub $pa $pb (.refl $rn)))
     | _, _ => throwError "not subtration on ordinals"
 

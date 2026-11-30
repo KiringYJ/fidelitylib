@@ -5,6 +5,7 @@ Authors: Michael Stoll
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.NumberTheory.GaussSum
 public import Mathlib.NumberTheory.MulChar.Lemmas
 public import Mathlib.RingTheory.RootsOfUnity.Lemmas
@@ -79,7 +80,7 @@ lemma jacobiSum_eq_sum_sdiff (χ ψ : MulChar F R) :
     mul_one, forall_eq, add_neg_cancel, ψ.map_zero, mul_zero, and_self]
 
 private lemma jacobiSum_eq_aux (χ ψ : MulChar F R) :
-    jacobiSum χ ψ = ∑ x : F, χ x + ∑ x : F, ψ x - Fintype.card F +
+    jacobiSum χ ψ = ∑ x : F, χ x + ∑ x : F, ψ x - (Fintype.card F : R) +
                       ∑ x ∈ univ \ {0, 1}, (χ x - 1) * (ψ (1 - x) - 1) := by
   rw [jacobiSum]
   conv =>
@@ -88,9 +89,9 @@ private lemma jacobiSum_eq_aux (χ ψ : MulChar F R) :
   rw [sum_add_distrib, sum_sub_distrib, sum_add_distrib]
   conv => enter [1, 1, 1, 2, 2, x]; rw [← Equiv.subLeft_apply 1]
   rw [(Equiv.subLeft 1).sum_comp ψ, Fintype.card_eq_sum_ones, Nat.cast_sum, Nat.cast_one,
-    sum_sdiff_eq_sub (subset_univ _), ← sub_zero (_ - _ + _), add_sub_assoc]
-  congr
-  rw [sum_pair zero_ne_one, sub_zero, ψ.map_one, χ.map_one, sub_self, mul_zero, zero_mul, add_zero]
+    sum_sdiff_eq_sub (subset_univ _)]
+  rw [sum_pair zero_ne_one, sub_zero, ψ.map_one, χ.map_one, sub_self, mul_zero, zero_mul, add_zero,
+    sub_zero]
 
 end CommRing
 
@@ -101,7 +102,7 @@ variable {F R : Type*} [Field F] [Fintype F] [CommRing R]
 /-- The Jacobi sum of twice the trivial multiplicative character on a finite field `F`
 equals `#F-2`. -/
 theorem jacobiSum_trivial_trivial :
-    jacobiSum (MulChar.trivial F R) (MulChar.trivial F R) = Fintype.card F - 2 := by
+    jacobiSum (MulChar.trivial F R) (MulChar.trivial F R) = (Fintype.card F : R) - 2 := by
   classical
   rw [jacobiSum_eq_sum_sdiff]
   have : ∀ x ∈ univ \ {0, 1}, (MulChar.trivial F R) x * (MulChar.trivial F R) (1 - x) = 1 := by
@@ -112,12 +113,12 @@ theorem jacobiSum_trivial_trivial :
   calc ∑ x ∈ univ \ {0, 1}, (MulChar.trivial F R) x * (MulChar.trivial F R) (1 - x)
   _ = ∑ _ ∈ univ \ {0, 1}, 1 := sum_congr rfl this
   _ = #(univ \ {0, 1}) := (cast_card _).symm
-  _ = Fintype.card F - 2 := by
+  _ = (Fintype.card F : R) - 2 := by
     rw [card_sdiff_of_subset (subset_univ _), card_univ, card_pair zero_ne_one,
-      Nat.cast_sub <| Nat.add_one_le_of_lt Fintype.one_lt_card, Nat.cast_two]
+      Nat.cast_monus <| Nat.add_one_le_of_lt Fintype.one_lt_card, Nat.cast_two]
 
 /-- If `1` is the trivial multiplicative character on a finite field `F`, then `J(1,1) = #F-2`. -/
-theorem jacobiSum_one_one : jacobiSum (1 : MulChar F R) 1 = Fintype.card F - 2 :=
+theorem jacobiSum_one_one : jacobiSum (1 : MulChar F R) 1 = (Fintype.card F : R) - 2 :=
   jacobiSum_trivial_trivial
 
 variable [IsDomain R] -- needed for `MulChar.sum_eq_zero_of_ne_one`
@@ -292,11 +293,11 @@ with values in an integral domain `R` and `μ` is a primitive `n`th root of unit
 then `J(χ,ψ) = -1 + z*(μ - 1)^2` for some `z ∈ ℤ[μ] ⊆ R`. (We assume that `#F ≡ 1 mod n`.)
 Note that we do not state this as a divisibility in `R`, as this would give a weaker statement. -/
 lemma exists_jacobiSum_eq_neg_one_add {n : ℕ} (hn : 2 < n) {χ ψ : MulChar F R}
-    {μ : R} (hχ : χ ^ n = 1) (hψ : ψ ^ n = 1) (hn' : n ∣ Fintype.card F - 1)
+    {μ : R} (hχ : χ ^ n = 1) (hψ : ψ ^ n = 1) (hn' : n ∣ Fintype.card F ∸ 1)
     (hμ : IsPrimitiveRoot μ n) :
     ∃ z ∈ ℤ[μ], jacobiSum χ ψ = -1 + z * (μ - 1) ^ 2 := by
   obtain ⟨q, hq⟩ := hn'
-  rw [Nat.sub_eq_iff_eq_add NeZero.one_le] at hq
+  rw [Nat.monus_eq_iff_eq_add_right NeZero.one_le] at hq
   obtain ⟨z₁, hz₁, Hz₁⟩ := hμ.self_sub_one_pow_dvd_order hn
   by_cases hχ₀ : χ = 1 <;> by_cases hψ₀ : ψ = 1
   · rw [hχ₀, hψ₀, jacobiSum_one_one]
@@ -347,10 +348,10 @@ then `g(χ)^n = χ(-1) * #F * J(χ,χ) * J(χ,χ²) * ... * J(χ,χⁿ⁻²)`. -
 theorem gaussSum_pow_eq_prod_jacobiSum {χ : MulChar F R} {ψ : AddChar F R} (hχ : 2 ≤ orderOf χ)
     (hψ : ψ.IsPrimitive) :
     gaussSum χ ψ ^ orderOf χ =
-      χ (-1) * Fintype.card F * ∏ i ∈ Ico 1 (orderOf χ - 1), jacobiSum χ (χ ^ i) := by
-  have := gaussSum_pow_eq_prod_jacobiSum_aux χ ψ (n := orderOf χ - 1) (by lia) (by lia)
+      χ (-1) * Fintype.card F * ∏ i ∈ Ico 1 (orderOf χ ∸ 1), jacobiSum χ (χ ^ i) := by
+  have := gaussSum_pow_eq_prod_jacobiSum_aux χ ψ (n := orderOf χ ∸ 1) (by lia) (by lia)
   apply_fun (gaussSum χ ψ * ·) at this
-  rw [← pow_succ', Nat.sub_one_add_one_eq_of_pos (by lia)] at this
+  rw [← pow_succ', Nat.monus_one_add_one_eq_of_pos (by lia)] at this
   have hχ₁ : χ ≠ 1 :=
     fun h ↦ ((orderOf_one (G := MulChar F R) ▸ h ▸ hχ).trans_lt Nat.one_lt_two).false
   rw [this, ← mul_assoc, gaussSum_mul_gaussSum_pow_orderOf_sub_one hχ₁ hψ]

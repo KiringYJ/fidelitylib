@@ -28,12 +28,12 @@ theorem dvd_choose_add (hp : Prime p) (hap : a < p) (hbp : b < p) (h : p ≤ a +
     hp.dvd_factorial, hp.dvd_factorial] at h₁
   exact (h₁.resolve_right hbp.not_ge).resolve_right hap.not_ge
 
-lemma dvd_choose (hp : Prime p) (ha : a < p) (hab : b - a < p) (h : p ≤ b) : p ∣ choose b a :=
-  have : a + (b - a) = b := Nat.add_sub_of_le (ha.le.trans h)
+lemma dvd_choose (hp : Prime p) (ha : a < p) (hab : b ∸ a < p) (h : p ≤ b) : p ∣ choose b a :=
+  have : a + (b ∸ a) = b := Nat.add_monus_cancel_of_le (ha.le.trans h)
   this ▸ hp.dvd_choose_add ha hab (this.symm ▸ h)
 
 lemma dvd_choose_self (hp : Prime p) (hk : k ≠ 0) (hkp : k < p) : p ∣ choose p k :=
-  hp.dvd_choose hkp (sub_lt ((zero_le _).trans_lt hkp) <| zero_lt_of_ne_zero hk) le_rfl
+  hp.dvd_choose hkp (Nat.monus_lt ((zero_le _).trans_lt hkp) <| zero_lt_of_ne_zero hk) le_rfl
 
 lemma coprime_choose_of_lt (hp : p.Prime) (hb : b < p) (ha : a ≤ b) :
     p.Coprime (b.choose a) := by

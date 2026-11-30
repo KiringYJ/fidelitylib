@@ -5,6 +5,7 @@ Authors: Antoine Chambert-Loir
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Multiset
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.GroupTheory.NoncommCoprod
@@ -580,7 +581,7 @@ theorem kerParam_range_le_centralizer :
   exact map_subtype_le (toPermHom g).ker
 
 theorem kerParam_range_card (g : Equiv.Perm α) :
-    Fintype.card (kerParam g).range = (Fintype.card α - g.cycleType.sum)! * g.cycleType.prod := by
+    Fintype.card (kerParam g).range = (Fintype.card α ∸ g.cycleType.sum)! * g.cycleType.prod := by
   rw [Fintype.card_coeSort_range (kerParam_injective g)]
   rw [Fintype.card_prod, Fintype.card_perm, Fintype.card_pi, card_fixedPoints]
   apply congr_arg
@@ -635,14 +636,14 @@ variable (g : Perm α)
 /-- Cardinality of the centralizer in `Equiv.Perm α` of a permutation given `cycleType` -/
 theorem nat_card_centralizer :
     Nat.card (centralizer {g}) =
-      (Fintype.card α - g.cycleType.sum)! * g.cycleType.prod *
+      (Fintype.card α ∸ g.cycleType.sum)! * g.cycleType.prod *
         (∏ n ∈ g.cycleType.toFinset, (g.cycleType.count n)!) := by
   rw [← (toPermHom g).ker.card_mul_index, index_ker, nat_card_range_toPermHom,
     ← kerParam_range_card, ← Nat.card_eq_fintype_card, kerParam_range_eq, card_subtype]
 
 theorem card_isConj_mul_eq :
     Nat.card {h : Perm α | IsConj g h} *
-      ((Fintype.card α - g.cycleType.sum)! *
+      ((Fintype.card α ∸ g.cycleType.sum)! *
       g.cycleType.prod *
       (∏ n ∈ g.cycleType.toFinset, (g.cycleType.count n)!)) =
     (Fintype.card α)! := by
@@ -658,7 +659,7 @@ theorem card_isConj_mul_eq :
 theorem card_isConj_eq :
     Nat.card {h : Perm α | IsConj g h} =
       Nat.euclideanDiv (Fintype.card α)!
-        ((Fintype.card α - g.cycleType.sum)! * g.cycleType.prod *
+        ((Fintype.card α ∸ g.cycleType.sum)! * g.cycleType.prod *
           (∏ n ∈ g.cycleType.toFinset, (g.cycleType.count n)!)) (by
           rw [← nat_card_centralizer g]
           exact Nat.card_pos.ne') := by
@@ -675,7 +676,7 @@ theorem card_of_cycleType_eq_zero_iff {m : Multiset ℕ} :
 
 theorem card_of_cycleType_mul_eq (m : Multiset ℕ) :
     #({g | g.cycleType = m} : Finset (Perm α)) *
-      ((Fintype.card α - m.sum)! * m.prod * (∏ n ∈ m.toFinset, (m.count n)!)) =
+      ((Fintype.card α ∸ m.sum)! * m.prod * (∏ n ∈ m.toFinset, (m.count n)!)) =
       if (m.sum ≤ Fintype.card α ∧ ∀ a ∈ m, 2 ≤ a) then (Fintype.card α)! else 0 := by
   split_ifs with hm
   · -- nonempty case
@@ -692,7 +693,7 @@ theorem card_of_cycleType (m : Multiset ℕ) :
     #({g | g.cycleType = m} : Finset (Perm α)) =
       if hm : m.sum ≤ Fintype.card α ∧ ∀ a ∈ m, 2 ≤ a then
         Nat.euclideanDiv (Fintype.card α)!
-          ((Fintype.card α - m.sum)! * m.prod * (∏ n ∈ m.toFinset, (m.count n)!)) (by
+          ((Fintype.card α ∸ m.sum)! * m.prod * (∏ n ∈ m.toFinset, (m.count n)!)) (by
           have : 0 < m.prod := Multiset.prod_pos fun a ha => zero_lt_two.trans_le (hm.2 a ha)
           positivity)
       else 0 := by
@@ -707,9 +708,9 @@ open Fintype in
 variable {α} in
 /-- The number of cycles of given length -/
 lemma card_of_cycleType_singleton {n : ℕ} (hn' : 2 ≤ n) (hα : n ≤ card α) :
-    #({g | g.cycleType = {n}} : Finset (Perm α)) = (n - 1)! * (choose (card α) n) := by
+    #({g | g.cycleType = {n}} : Finset (Perm α)) = (n ∸ 1)! * (choose (card α) n) := by
   have hn₀ : n ≠ 0 := by lia
-  have aux : n ! = (n - 1)! * n := by rw [mul_comm, mul_factorial_pred hn₀]
+  have aux : n ! = (n ∸ 1)! * n := by rw [mul_comm, mul_factorial_pred hn₀]
   rw [mul_comm, ← Nat.mul_left_inj hn₀, mul_assoc, ← aux, ← Nat.mul_left_inj (factorial_ne_zero _),
     Nat.choose_mul_factorial_mul_factorial hα, mul_assoc]
   simpa [ite_and, ite_eq_left hα, ite_eq_left hn', mul_comm _ n, mul_assoc]

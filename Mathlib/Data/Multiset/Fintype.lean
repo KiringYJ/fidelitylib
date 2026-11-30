@@ -5,6 +5,7 @@ Authors: Kyle Miller
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Fintype.Card
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
@@ -127,15 +128,15 @@ theorem prod_map_eq_prod_toEnumFinset {M : Type*} [CommMonoid M] (m : Multiset �
   obtain ha | ha := (s.1.filter fun x ↦ a = x.1).card.eq_zero_or_pos
   · rw [ha]
     exact Nat.zero_le _
-  obtain ⟨n, han, hn⟩ : ∃ n ≥ card (s.1.filter fun x ↦ a = x.1) - 1, (a, n) ∈ s := by
+  obtain ⟨n, han, hn⟩ : ∃ n ≥ card (s.1.filter fun x ↦ a = x.1) ∸ 1, (a, n) ∈ s := by
     by_contra! h
-    replace h : {x ∈ s | x.1 = a} ⊆ {a} ×ˢ .range (card (s.1.filter fun x ↦ a = x.1) - 1) := by
+    replace h : {x ∈ s | x.1 = a} ⊆ {a} ×ˢ .range (card (s.1.filter fun x ↦ a = x.1) ∸ 1) := by
       simpa +contextual [forall_comm (β := _ = a), Finset.subset_iff,
-        imp_not_comm, not_le, Nat.lt_sub_iff_add_lt] using h
-    have : card (s.1.filter fun x ↦ a = x.1) ≤ card (s.1.filter fun x ↦ a = x.1) - 1 := by
+        imp_not_comm, not_le, Nat.lt_monus_iff_add_lt] using h
+    have : card (s.1.filter fun x ↦ a = x.1) ≤ card (s.1.filter fun x ↦ a = x.1) ∸ 1 := by
       simpa [Finset.card, eq_comm] using Finset.card_mono h
     lia
-  exact Nat.le_of_pred_lt (han.trans_lt <| by simpa using hsm hn)
+  exact Nat.le_of_monus_one_lt (han.trans_lt <| by simpa using hsm hn)
 
 @[gcongr, mono]
 theorem toEnumFinset_mono {m₁ m₂ : Multiset α} (h : m₁ ≤ m₂) :

@@ -5,6 +5,7 @@ Authors: María Inés de Frutos-Fernández, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 public import Mathlib.Analysis.Normed.Field.Lemmas
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
@@ -165,7 +166,7 @@ variable [CommRing R] (p : RingSeminorm R)
 
 theorem exists_index_pow_le (hna : IsNonarchimedean p) (x y : R) (n : ℕ+) :
     ∃ (m : ℕ), m < (n : ℕ) + 1 ∧ p ((x + y) ^ (n : ℕ)) ^ (1 / (n : ℝ)) ≤
-      (p (x ^ m) * p (y ^ (n - m : ℕ))) ^ (1 / (n : ℝ)) := by
+      (p (x ^ m) * p (y ^ ((n : _root_.Nat) ∸ m : ℕ))) ^ (1 / (n : ℝ)) := by
   obtain ⟨m, hm_lt, hm⟩ := hna.add_pow_le x y n (map_mul_le_mul p)
   exact ⟨m, hm_lt, by gcongr⟩
 

@@ -81,9 +81,18 @@ lemma triplewise_iff_getElem : l.Triplewise p ↔ ∀ i j k (hij : i < j) (hjk :
     simp only [triplewise_cons, length_cons, pairwise_iff_getElem, ih]
     refine ⟨fun ⟨hh, ht⟩ i j k hij hjk hk ↦ ?_,
             fun h ↦ ⟨fun i j hi hj hij ↦ ?_, fun i j k hij hjk hk ↦ ?_⟩⟩
-    · grind
-    · simpa using! h 0 (i + 1) (j + 1) (by lia) (by lia) (by lia)
-    · simpa using! h (i + 1) (j + 1) (k + 1) (by lia) (by lia) (by lia)
+    · obtain ⟨j, rfl⟩ :=
+        Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (Nat.zero_lt_of_lt hij))
+      obtain ⟨k, rfl⟩ :=
+        Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (Nat.zero_lt_of_lt hjk))
+      have hjk' := Nat.lt_of_succ_lt_succ hjk
+      have hk' := Nat.lt_of_succ_lt_succ hk
+      cases i with
+      | zero => exact hh j k (Nat.lt_trans hjk' hk') hk' hjk'
+      | succ i => exact ht i j k (Nat.lt_of_succ_lt_succ hij) hjk' hk'
+    · exact h 0 i.succ j.succ (Nat.zero_lt_succ _) (Nat.succ_lt_succ hij) (Nat.succ_lt_succ hj)
+    · exact h i.succ j.succ k.succ
+        (Nat.succ_lt_succ hij) (Nat.succ_lt_succ hjk) (Nat.succ_lt_succ hk)
 
 lemma triplewise_append : (l₁ ++ l₂).Triplewise p ↔ l₁.Triplewise p ∧ l₂.Triplewise p ∧
     (∀ a ∈ l₁, l₂.Pairwise (p a)) ∧ ∀ a ∈ l₂, l₁.Pairwise fun x y ↦ p x y a := by

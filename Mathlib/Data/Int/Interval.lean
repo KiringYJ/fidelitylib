@@ -139,7 +139,8 @@ theorem card_fintype_Ioc_of_le (h : a ≤ b) : (Fintype.card (Set.Ioc a b) : ℤ
   simp [h]
 
 theorem card_fintype_Ioo_of_lt (h : a < b) : (Fintype.card (Set.Ioo a b) : ℤ) = b - a - 1 := by
-  simp [h]
+  rw [Fintype.card_ofFinset (p := Set.Ioo a b) (Ioo a b) fun _ => Finset.mem_Ioo]
+  exact card_Ioo_of_lt a b h
 
 theorem image_Ico_emod (n a : ℤ) (h : 0 ≤ a) : (Ico n (n + a)).image (· % a) = Ico 0 a := by
   obtain rfl | ha := eq_or_lt_of_le h

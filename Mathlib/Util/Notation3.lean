@@ -47,26 +47,31 @@ macro_rules
     `(expand_binders% ($x => $term) ($y:extBinder), $res)
   | `(expand_binders% ($_ => $_), $res) => pure res
 macro_rules
-  | `(expand_binders% ($x => $term) ($y:ident $[: $ty]?) $binders*, $res) => do
-    let ty := ty.getD (← `(_))
-    term.replaceM fun x' ↦ do
-      unless x == x' do return none
-      `(fun $y:ident : $ty ↦ expand_binders% ($x => $term) $[$binders]*, $res)
-  | `(expand_binders% ($x => $term) (_%$ph $[: $ty]?) $binders*, $res) => do
-    let ty := ty.getD (← `(_))
-    term.replaceM fun x' ↦ do
-      unless x == x' do return none
-      `(fun _%$ph : $ty ↦ expand_binders% ($x => $term) $[$binders]*, $res)
-  | `(expand_binders% ($x => $term) ($y:binderIdent $pred:binderPred) $binders*, $res) => do
-    let y ←
-      match y with
-      | `(binderIdent| $y:ident) => pure y
-      | `(binderIdent| _)        => Term.mkFreshIdent y
-      | _                        => Macro.throwUnsupported
-    term.replaceM fun x' ↦ do
-      unless x == x' do return none
-      `(fun $y:ident ↦ expand_binders% ($x => $term) (h : satisfies_binder_pred% $y $pred)
-        $[$binders]*, $res)
+  | `(expand_binders% ($x => $term) $args:extBinderParenthesized*, $res) => do
+    let some (first : TSyntax ``extBinderParenthesized) := args[0]? | Macro.throwUnsupported
+    let binders := args.extract 1 args.size
+    match first with
+    | `(extBinderParenthesized|($y:ident $[: $ty]?)) => do
+      let ty := ty.getD (← `(_))
+      term.replaceM fun x' ↦ do
+        unless x == x' do return none
+        `(fun $y:ident : $ty ↦ expand_binders% ($x => $term) $[$binders]*, $res)
+    | `(extBinderParenthesized|(_%$ph $[: $ty]?)) => do
+      let ty := ty.getD (← `(_))
+      term.replaceM fun x' ↦ do
+        unless x == x' do return none
+        `(fun _%$ph : $ty ↦ expand_binders% ($x => $term) $[$binders]*, $res)
+    | `(extBinderParenthesized|($y:binderIdent $pred:binderPred)) => do
+      let y ←
+        match y with
+        | `(binderIdent| $y:ident) => pure y
+        | `(binderIdent| _)        => Term.mkFreshIdent y
+        | _                        => Macro.throwUnsupported
+      term.replaceM fun x' ↦ do
+        unless x == x' do return none
+        `(fun $y:ident ↦ expand_binders% ($x => $term) (h : satisfies_binder_pred% $y $pred)
+          $[$binders]*, $res)
+    | _ => Macro.throwUnsupported
 
 macro (name := expandFoldl) "expand_foldl% "
   "(" x:ident ppSpace y:ident " => " term:term ") " init:term:max " [" args:term,* "]" : term =>

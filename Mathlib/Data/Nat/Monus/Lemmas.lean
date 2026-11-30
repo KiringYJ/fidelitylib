@@ -258,66 +258,80 @@ theorem gcd_self_monus_right {m n : ℕ} (h : n ≤ m) : m.gcd (m ∸ n) = m.gcd
 
 /-! ### Monus by one -/
 
-theorem zero_monus_one : (0 : ℕ) ∸ 1 = 0 := Nat.zero_sub_one
+theorem zero_monus_one : (0 : ℕ) ∸ 1 = 0 := zero_monus 1
 
-theorem add_one_monus_one (n : ℕ) : n + 1 ∸ 1 = n := Nat.add_one_sub_one n
+theorem add_one_monus_one (n : ℕ) : n + 1 ∸ 1 = n := succ_monus_one n
 
-theorem add_succ_monus_one (m n : ℕ) : m + n.succ ∸ 1 = m + n := Nat.add_succ_sub_one m n
+theorem add_succ_monus_one (m n : ℕ) : m + n.succ ∸ 1 = m + n := by
+  rw [Nat.add_succ, succ_monus_one]
 
-theorem succ_add_monus_one (n m : ℕ) : m.succ + n ∸ 1 = m + n := Nat.succ_add_sub_one n m
+theorem succ_add_monus_one (n m : ℕ) : m.succ + n ∸ 1 = m + n := by
+  rw [Nat.succ_add, succ_monus_one]
 
-theorem succ_monus_one_of_pos {n : ℕ} (h : 0 < n) : (n ∸ 1).succ = n := Nat.succ_pred_eq_of_pos h
+theorem succ_monus_one_of_pos {n : ℕ} (h : 0 < n) : (n ∸ 1).succ = n := monus_add_cancel_of_le h
 
-theorem succ_monus_one_of_ne_zero {a : ℕ} (h : a ≠ 0) : (a ∸ 1).succ = a := Nat.succ_pred h
+theorem succ_monus_one_of_ne_zero {a : ℕ} (h : a ≠ 0) : (a ∸ 1).succ = a :=
+  succ_monus_one_of_pos (Nat.pos_of_ne_zero h)
 
-theorem monus_one_add_one {a : ℕ} (h : a ≠ 0) : a ∸ 1 + 1 = a := Nat.sub_one_add_one h
+theorem monus_one_add_one {a : ℕ} (h : a ≠ 0) : a ∸ 1 + 1 = a := succ_monus_one_of_ne_zero h
 
 theorem monus_one_add_one_eq_of_pos {n : ℕ} (h : 0 < n) : n ∸ 1 + 1 = n :=
-  Nat.sub_one_add_one_eq_of_pos h
+  succ_monus_one_of_pos h
 
-theorem monus_one_eq_of_eq_succ {m n : ℕ} (H : m = n.succ) : m ∸ 1 = n := Nat.pred_eq_of_eq_succ H
+theorem monus_one_eq_of_eq_succ {m n : ℕ} (H : m = n.succ) : m ∸ 1 = n := monus_eq_of_eq_add H
 
-@[simp] theorem monus_one_eq_succ_iff {n m : ℕ} : n ∸ 1 = m + 1 ↔ n = m + 2 := Nat.pred_eq_succ_iff
+@[simp] theorem monus_one_eq_succ_iff {n m : ℕ} : n ∸ 1 = m + 1 ↔ n = m + 2 := by
+  cases n with
+  | zero => simp
+  | succ n => rw [succ_monus_one, Nat.succ.injEq]
 
-theorem monus_one_eq_self {n : ℕ} : n ∸ 1 = n ↔ n = 0 := Nat.sub_one_eq_self
+theorem monus_one_eq_self {n : ℕ} : n ∸ 1 = n ↔ n = 0 := by
+  cases n <;> simp
 
-theorem monus_one_ne_self {a : ℕ} (h : a ≠ 0) : a ∸ 1 ≠ a := Nat.sub_one_ne_self h
+theorem monus_one_ne_self {a : ℕ} (h : a ≠ 0) : a ∸ 1 ≠ a := fun h' => h (monus_one_eq_self.mp h')
 
 theorem monus_one_cancel {a b : ℕ} (h₁ : 0 < a) (h₂ : 0 < b) (h₃ : a ∸ 1 = b ∸ 1) : a = b :=
-  Nat.sub_one_cancel h₁ h₂ h₃
+  calc
+    a = a ∸ 1 + 1 := (monus_one_add_one_eq_of_pos h₁).symm
+    _ = b ∸ 1 + 1 := congrArg (· + 1) h₃
+    _ = b := monus_one_add_one_eq_of_pos h₂
 
-theorem monus_one_lt {n : ℕ} (h : n ≠ 0) : n ∸ 1 < n := Nat.sub_one_lt h
+theorem monus_one_lt {n : ℕ} (h : n ≠ 0) : n ∸ 1 < n :=
+  monus_lt (Nat.pos_of_ne_zero h) Nat.zero_lt_one
 
-theorem monus_one_lt_self {a : ℕ} (h : 0 < a) : a ∸ 1 < a := Nat.pred_lt_self h
+theorem monus_one_lt_self {a : ℕ} (h : 0 < a) : a ∸ 1 < a := monus_lt h Nat.zero_lt_one
 
-theorem monus_one_lt_of_lt {n m : ℕ} (h : m < n) : n ∸ 1 < n := Nat.sub_one_lt_of_lt h
+theorem monus_one_lt_of_lt {n m : ℕ} (h : m < n) : n ∸ 1 < n :=
+  monus_one_lt_self (Nat.lt_of_le_of_lt (Nat.zero_le m) h)
 
 theorem monus_one_lt_of_le {a b : ℕ} (h₀ : 0 < a) (h₁ : a ≤ b) : a ∸ 1 < b :=
-  Nat.sub_one_lt_of_le h₀ h₁
+  Nat.lt_of_lt_of_le (monus_one_lt_self h₀) h₁
 
-theorem monus_one_le (n : ℕ) : n ∸ 1 ≤ n := Nat.pred_le n
+theorem monus_one_le (n : ℕ) : n ∸ 1 ≤ n := monus_le n 1
 
-theorem monus_one_le_monus_one {n m : ℕ} (h : n ≤ m) : n ∸ 1 ≤ m ∸ 1 := Nat.pred_le_pred h
+theorem monus_one_le_monus_one {n m : ℕ} (h : n ≤ m) : n ∸ 1 ≤ m ∸ 1 := monus_le_monus_right h 1
 
 theorem monus_one_lt_monus_one {n m : ℕ} (h₁ : n ≠ 0) (h₂ : n < m) : n ∸ 1 < m ∸ 1 :=
-  Nat.pred_lt_pred h₁ h₂
+  (monus_lt_monus_iff_right (Nat.pos_of_ne_zero h₁)).mpr h₂
 
-theorem monus_one_le_iff {n m : ℕ} : n ∸ 1 ≤ m ↔ n ≤ m.succ := Nat.pred_le_iff
+theorem monus_one_le_iff {n m : ℕ} : n ∸ 1 ≤ m ↔ n ≤ m.succ := monus_le_iff_le_add
 
-theorem monus_one_le_of_le_succ {n m : ℕ} (h : n ≤ m.succ) : n ∸ 1 ≤ m := Nat.pred_le_of_le_succ h
+theorem monus_one_le_of_le_succ {n m : ℕ} (h : n ≤ m.succ) : n ∸ 1 ≤ m := monus_one_le_iff.mpr h
 
-theorem le_monus_one_of_lt {a b : ℕ} (h : a < b) : a ≤ b ∸ 1 := Nat.le_sub_one_of_lt h
+theorem le_monus_one_of_lt {a b : ℕ} (h : a < b) : a ≤ b ∸ 1 := le_monus_of_add_le h
 
-theorem le_monus_one_iff_lt {m n : ℕ} (h : 0 < m) : n ≤ m ∸ 1 ↔ n < m := Nat.le_sub_one_iff_lt h
+theorem le_monus_one_iff_lt {m n : ℕ} (h : 0 < m) : n ≤ m ∸ 1 ↔ n < m := le_monus_iff_add_le h
 
-theorem lt_monus_one_iff {n m : ℕ} : n < m ∸ 1 ↔ n.succ < m := Nat.lt_pred_iff
+theorem lt_monus_one_iff {n m : ℕ} : n < m ∸ 1 ↔ n.succ < m := lt_monus_iff_add_lt
 
-theorem lt_monus_one_of_succ_lt {n m : ℕ} (h : n.succ < m) : n < m ∸ 1 := Nat.lt_pred_of_succ_lt h
+theorem lt_monus_one_of_succ_lt {n m : ℕ} (h : n.succ < m) : n < m ∸ 1 := lt_monus_one_iff.mpr h
 
-theorem le_of_monus_one_lt {n m : ℕ} (h : m ∸ 1 < n) : m ≤ n := Nat.le_of_pred_lt h
+theorem le_of_monus_one_lt {n m : ℕ} (h : m ∸ 1 < n) : m ≤ n :=
+  Nat.not_lt.mp fun h' => Nat.not_lt_of_ge (le_monus_one_of_lt h') h
 
-theorem lt_iff_le_monus_one {m n : ℕ} (h : 0 < n) : m < n ↔ m ≤ n ∸ 1 := Nat.lt_iff_le_pred h
+theorem lt_iff_le_monus_one {m n : ℕ} (h : 0 < n) : m < n ↔ m ≤ n ∸ 1 :=
+  (le_monus_one_iff_lt h).symm
 
-theorem monus_one_monus (n m : ℕ) : n ∸ 1 ∸ m = (n ∸ m) ∸ 1 := Nat.pred_sub n m
+theorem monus_one_monus (n m : ℕ) : n ∸ 1 ∸ m = (n ∸ m) ∸ 1 := monus_right_comm n 1 m
 
 end Nat

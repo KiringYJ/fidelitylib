@@ -5,6 +5,7 @@ Authors: Alena Gusakov, Arthur Paulino, Kyle Miller, Pim Otte
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Combinatorics.SimpleGraph.Clique
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Finite
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Subgraph
@@ -501,7 +502,7 @@ private lemma IsCycles.reachable_sdiff_toSubgraph_spanningCoe_aux [Finite V] {v 
     exact hnpvw' h.symm
   use (((hcyc.reachable_sdiff_toSubgraph_spanningCoe_aux
     (p.cons hw'2.symm) hp'p).some).mapLe hle).append this.toWalk
-termination_by Nat.card V + 1 - p.length
+termination_by Nat.card V + 1 ∸ p.length
 decreasing_by
   have := Fintype.ofFinite V
   simp_wf

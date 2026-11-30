@@ -5,6 +5,7 @@ Authors: Kyle Miller, Vincent Beffara, Rida Hamadani, Nelson Spence
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
 public import Mathlib.Data.ENat.Lattice
 
@@ -283,7 +284,7 @@ theorem dist_eq_one_iff_adj (h : G.Reachable u v) : G.dist u v h = 1 ↔ G.Adj u
 theorem Adj.diff_dist_adj (hadj : G.Adj v w) (huv : G.Reachable u v) :
     G.dist u w (huv.trans hadj.reachable) = G.dist u v huv ∨
       G.dist u w (huv.trans hadj.reachable) = G.dist u v huv + 1 ∨
-      G.dist u w (huv.trans hadj.reachable) = G.dist u v huv - 1 := by
+      G.dist u w (huv.trans hadj.reachable) = G.dist u v huv ∸ 1 := by
   have : G.dist v w hadj.reachable = 1 := (dist_eq_one_iff_adj _).mpr hadj
   have : G.dist w v hadj.reachable.symm = 1 := (dist_eq_one_iff_adj _).mpr hadj.symm
   have := dist_triangle huv hadj.reachable

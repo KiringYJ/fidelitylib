@@ -24,22 +24,18 @@ def Char.isAscii (c : Char) : Bool := c.toNat < 0x80
 
 namespace String
 
-/-- Pad `s : String` with repeated occurrences of `c : Char` until it's of length `n`.
-  If `s` is initially larger than `n`, just return `s`. -/
-def leftpad (n : Nat) (c : Char := ' ') (s : String) : String :=
-  ofList (List.leftpad n c s.toList)
-
 /-- Construct the string consisting of `n` copies of the character `c`. -/
 def replicate (n : Nat) (c : Char) : String :=
   ofList (List.replicate n c)
 
--- TODO bring this definition in line with the above, either by:
--- adding `List.rightpad` to Batteries and changing the definition of `rightpad` here to match
--- or by changing the definition of `leftpad` above to match this
+/-- Pad `s` with copies of `c` on the left until its length is at least `n`. -/
+def leftpad (n : Nat) (c : Char := ' ') (s : String) : String :=
+  String.replicate (n ∸ s.length) c ++ s
+
 /-- Pad `s : String` with repeated occurrences of `c : Char` on the right until it's of length `n`.
   If `s` is initially larger than `n`, just return `s`. -/
 def rightpad (n : Nat) (c : Char := ' ') (s : String) : String :=
-  s ++ String.replicate (n - s.length) c
+  s ++ String.replicate (n ∸ s.length) c
 
 /-- `s.IsPrefix t` checks if the string `s` is a prefix of the string `t`. -/
 def IsPrefix : String → String → Prop
@@ -51,8 +47,8 @@ def IsSuffix : String → String → Prop
 
 /-- `String.mapTokens c f s` tokenizes `s : string` on `c : char`, maps `f` over each token, and
 then reassembles the string by intercalating the separator token `c` over the mapped tokens. -/
-def mapTokens (c : Char) (f : String → String) : String → String :=
-  intercalate (singleton c) ∘ List.map f ∘ (·.splitToList (· = c))
+def mapTokens (c : Char) (f : String → String) (s : String) : String :=
+  (String.singleton c).intercalate ((s.toList.splitOnP (· = c)).map fun t => f (String.ofList t))
 
 /-- Produce the head character from the string `s`, if `s` is not empty, otherwise `'A'`. -/
 def head (s : String) : Char :=

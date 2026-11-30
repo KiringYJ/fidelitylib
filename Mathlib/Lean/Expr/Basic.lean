@@ -9,6 +9,7 @@ module
 -- Import this linter explicitly to ensure that
 -- this file has a valid copyright header and module docstring.
 import Mathlib.Tactic.Linter.Header  -- shake: keep
+public import Mathlib.Data.Nat.Monus.Defs
 public import Lean.Meta.AppBuilder
 public import Lean.Meta.Match.MatcherInfo
 public import Lean.Meta.Transform
@@ -190,7 +191,7 @@ def bvarIdx? : Expr → Option Nat
 
 /-- Invariant: `i : ℕ` should be less than the size of `as : Array Expr`. -/
 private def getAppAppsAux : Expr → Array Expr → Nat → Array Expr
-  | .app f a, as, i => getAppAppsAux f (as.set! i (.app f a)) (i-1)
+  | .app f a, as, i => getAppAppsAux f (as.set! i (.app f a)) (i ∸ 1)
   | _,       as, _ => as
 
 /-- Given `f a b c`, return `#[f a, f a b, f a b c]`.
@@ -200,7 +201,7 @@ and this array has the same length as the one returned by `Lean.Expr.getAppArgs`
 def getAppApps (e : Expr) : Array Expr :=
   let dummy := mkSort .zero
   let nargs := e.getAppNumArgs
-  getAppAppsAux e (.replicate nargs dummy) (nargs-1)
+  getAppAppsAux e (.replicate nargs dummy) (nargs ∸ 1)
 
 /-- Erase proofs in an expression by replacing them with `sorry`s.
 
@@ -333,7 +334,7 @@ partial def numeral? (e : Expr) : Option Nat :=
     else
       let fName := f.constName!
       if fName == ``Nat.succ && e.getAppNumArgs == 1 then (numeral? e.appArg!).map Nat.succ
-      else if fName == ``OfNat.ofNat && e.getAppNumArgs == 3 then numeral? (e.getArg! 1)
+      else if fName == ``OfNat.ofNat && e.getAppNumArgs == 3 then numeral? (e.getRevArg! 1)
       else if fName == ``Nat.zero && e.getAppNumArgs == 0 then some 0
       else none
 
@@ -401,7 +402,7 @@ def modifyRevArg (modifier : Expr → Expr) : Nat → Expr → Expr
 /-- Given `f a₀ a₁ ... aₙ₋₁`, runs `modifier` on the `i`th argument or
 returns the original expression if out of bounds. -/
 def modifyArg (modifier : Expr → Expr) (e : Expr) (i : Nat) (n := e.getAppNumArgs) : Expr :=
-  modifyRevArg modifier (n - i - 1) e
+  modifyRevArg modifier (n ∸ i ∸ 1) e
 
 /-- Given `f a₀ a₁ ... aₙ₋₁`, sets the argument on the `i`th argument to `x` or
 returns the original expression if out of bounds. -/
@@ -415,7 +416,7 @@ def getRevArg? : Expr → Nat → Option Expr
 
 /-- Given `f a₀ a₁ ... aₙ₋₁`, returns the `i`th argument or none if out of bounds. -/
 def getArg? (e : Expr) (i : Nat) (n := e.getAppNumArgs) : Option Expr :=
-  getRevArg? e (n - i - 1)
+  getRevArg? e (n ∸ i ∸ 1)
 
 /-- Given `f a₀ a₁ ... aₙ₋₁`, runs `modifier` on the `i`th argument.
 An argument `n` may be provided which says how many arguments we are expecting `e` to have. -/
@@ -478,18 +479,17 @@ For example, given `Prod.fst (x, y)`, returns `some x`. -/
 def reduceProjStruct? (e : Expr) : MetaM (Option Expr) := do
   let .const cname _ := e.getAppFn | return none
   let some pinfo ← getProjectionFnInfo? cname | return none
-  let args := e.getAppArgs
-  if ha : args.size = pinfo.numParams + 1 then
-    -- The last argument of a projection is the structure.
-    let sarg := args[pinfo.numParams]'(ha ▸ pinfo.numParams.lt_succ_self)
+  -- The final argument to a fully applied projection is the structure.
+  let .app params sarg := e | return none
+  if params.getAppNumArgs == pinfo.numParams then
     -- Check that the structure is a constructor expression.
     unless sarg.getAppFn.isConstOf pinfo.ctorName do
       return none
-    let sfields := sarg.getAppArgs
+    let fieldCount := sarg.getAppNumArgs
     -- The ith projection extracts the ith field of the constructor
     let sidx := pinfo.numParams + pinfo.i
-    if hs : sidx < sfields.size then
-      return some (sfields[sidx]'hs)
+    if sidx < fieldCount then
+      return sarg.getArg? sidx fieldCount
     else
       throwError m!"ill-formed expression, {cname} is the {pinfo.i + 1}-th projection function \
         but {sarg} does not have enough arguments"

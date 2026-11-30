@@ -5,6 +5,7 @@ Authors: Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.Data.Fintype.Perm
 public import Mathlib.Dynamics.FixedPoints.Basic
@@ -46,7 +47,7 @@ def fixedPointsEquiv : { σx : α × Perm α // σx.2 σx.1 = σx.1 } ≃ Σ x :
     _ ≃ Σ x : α, Perm ({x}ᶜ : Set α) := sigmaCongrRight fun x => by apply Equiv.Set.compl
 
 theorem card_fixed_points :
-    card { σx : α × Perm α // σx.2 σx.1 = σx.1 } = card α * (card α - 1)! := by
+    card { σx : α × Perm α // σx.2 σx.1 = σx.1 } = card α * (card α ∸ 1)! := by
   simp only [card_congr (fixedPointsEquiv α), card_sigma, card_perm]
   have h (x : α) : ({x}ᶜ : Set α) = Finset.univ.erase x := by
     ext; simp
@@ -87,13 +88,13 @@ def fixedPointsEquiv' :
   right_inv := fun ⟨⟨x, σ⟩, h⟩ => rfl
 
 /-- Main statement for any `(α : Type*) [Fintype α]`. -/
-theorem main_fintype : ∑ k ∈ range (card α + 1), k * p α k = card α * (card α - 1)! := by
+theorem main_fintype : ∑ k ∈ range (card α + 1), k * p α k = card α * (card α ∸ 1)! := by
   have A : ∀ (k) (σ : fiber α k), card (fixedPoints (↑σ : Perm α)) = k := fun k σ => σ.2
   simpa [A, ← Fin.sum_univ_eq_sum_range, -card_ofFinset, Finset.card_univ, card_fixed_points,
     mul_comm] using! card_congr (fixedPointsEquiv' α)
 
 /-- Main statement for permutations of `Fin n`, a version that works for `n = 0`. -/
-theorem main₀ (n : ℕ) : ∑ k ∈ range (n + 1), k * p (Fin n) k = n * (n - 1)! := by
+theorem main₀ (n : ℕ) : ∑ k ∈ range (n + 1), k * p (Fin n) k = n * (n ∸ 1)! := by
   simpa using main_fintype (Fin n)
 
 /-- Main statement for permutations of `Fin n`. -/

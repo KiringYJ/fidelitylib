@@ -5,6 +5,7 @@ Authors: Kevin Kappelmann
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.ContinuedFractions.Determinant
 public import Mathlib.Algebra.ContinuedFractions.Computation.CorrectnessTerminating
 public import Mathlib.Algebra.Order.Ring.Basic
@@ -201,7 +202,7 @@ denominators `Bₙ` are bounded from below by the fibonacci sequence `Nat.fib`. 
 open Nat
 
 theorem fib_le_of_contsAux_b :
-    n ≤ 1 ∨ ¬(of v).TerminatedAt (n - 2) → (fib n : K) ≤ ((of v).contsAux n).b :=
+    n ≤ 1 ∨ ¬(of v).TerminatedAt (n ∸ 2) → (fib n : K) ≤ ((of v).contsAux n).b :=
   Nat.strong_induction_on n
     (by
       intro n IH hyp
@@ -222,10 +223,10 @@ theorem fib_le_of_contsAux_b :
         -- make use of the fact that `gp.a = 1`
         suffices (fib n : K) + fib (n + 1) ≤ ppconts.b + gp.b * pconts.b by
           simpa [of_partNum_eq_one <| partNum_eq_s_a s_ppred_nth_eq]
-        have not_terminatedAt_pred_n : ¬g.TerminatedAt (n - 1) :=
-          mt (terminated_stable <| Nat.sub_le n 1) not_terminatedAt_n
-        have not_terminatedAt_ppred_n : ¬TerminatedAt g (n - 2) :=
-          mt (terminated_stable <| Nat.sub_le n 2) not_terminatedAt_n
+        have not_terminatedAt_pred_n : ¬g.TerminatedAt (n ∸ 1) :=
+          mt (terminated_stable <| Nat.monus_le n 1) not_terminatedAt_n
+        have not_terminatedAt_ppred_n : ¬TerminatedAt g (n ∸ 2) :=
+          mt (terminated_stable <| Nat.monus_le n 2) not_terminatedAt_n
         -- use the IH to get the inequalities for `pconts` and `ppconts`
         have ppred_nth_fib_le_ppconts_B : (fib n : K) ≤ ppconts.b :=
           IH n (lt_trans (Nat.lt_add_one n) <| Nat.lt_add_one <| n + 1)
@@ -240,10 +241,10 @@ theorem fib_le_of_contsAux_b :
 
 /-- Shows that the `n`th denominator is greater than or equal to the `n + 1`th fibonacci number,
 that is `Nat.fib (n + 1) ≤ Bₙ`. -/
-theorem succ_nth_fib_le_of_nth_den (hyp : n = 0 ∨ ¬(of v).TerminatedAt (n - 1)) :
+theorem succ_nth_fib_le_of_nth_den (hyp : n = 0 ∨ ¬(of v).TerminatedAt (n ∸ 1)) :
     (fib (n + 1) : K) ≤ (of v).dens n := by
   rw [den_eq_conts_b, nth_cont_eq_succ_nth_contAux]
-  have : n + 1 ≤ 1 ∨ ¬(of v).TerminatedAt (n - 1) := by
+  have : n + 1 ≤ 1 ∨ ¬(of v).TerminatedAt (n ∸ 1) := by
     cases n with
     | zero => exact Or.inl <| le_refl 1
     | succ n => exact Or.inr (Or.resolve_left hyp n.succ_ne_zero)
@@ -257,7 +258,7 @@ theorem zero_le_of_contsAux_b : 0 ≤ ((of v).contsAux n).b := by
   induction n with
   | zero => rfl
   | succ n IH =>
-    rcases Decidable.em <| g.TerminatedAt (n - 1) with terminated | not_terminated
+    rcases Decidable.em <| g.TerminatedAt (n ∸ 1) with terminated | not_terminated
     · -- terminating case
       rcases n with - | n
       · simp
@@ -353,7 +354,7 @@ theorem sub_convs_eq {ifp : IntFractPair K}
     obtain ⟨hD, hv⟩ :=
       (compExactValue_eq_some_iff_of_ne_zero ifp_fr_eq_zero).1 g_finite_correctness
     -- To continue, we need use the determinant equality. So let's derive the needed hypothesis.
-    have n_eq_zero_or_not_terminatedAt_pred_n : n = 0 ∨ ¬(of v).TerminatedAt (n - 1) := by
+    have n_eq_zero_or_not_terminatedAt_pred_n : n = 0 ∨ ¬(of v).TerminatedAt (n ∸ 1) := by
       rcases n with - | n'
       · simp
       · have : IntFractPair.stream v (n' + 1) ≠ none := by simp [stream_nth_eq]
@@ -367,7 +368,7 @@ theorem sub_convs_eq {ifp : IntFractPair K}
       | n' + 1 =>
         subst n
         simp only [succ_ne_zero, false_or] at n_eq_zero_or_not_terminatedAt_pred_n
-        rw [add_tsub_cancel_right] at n_eq_zero_or_not_terminatedAt_pred_n
+        rw [Nat.add_monus_cancel_right] at n_eq_zero_or_not_terminatedAt_pred_n
         exact (SimpContFract.of v).determinant n_eq_zero_or_not_terminatedAt_pred_n
     -- the remaining computation, stated for arbitrary values of the continuants
     have key : ∀ (A B pA pB r : K) {hB : IsUnit B} {hD : IsUnit (r * B + pB)}

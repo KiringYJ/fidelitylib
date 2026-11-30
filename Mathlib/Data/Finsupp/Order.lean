@@ -11,6 +11,7 @@ public import Mathlib.Algebra.Order.Pi
 public import Mathlib.Algebra.Order.Sub.Basic
 public import Mathlib.Data.Finsupp.Basic
 public import Mathlib.Data.Finsupp.SMulWithZero
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Order.Preorder.Finsupp
 
 /-!
@@ -211,6 +212,26 @@ instance instSMulPosReflectLT [SMulPosReflectLT α β] : SMulPosReflectLT α (ι
 
 end SMulWithZero
 
+section Monus
+
+variable [AddZeroClass α] [PartialOrder α] [Monus α]
+
+/-- Pointwise monus of finitely supported functions is the residual of pointwise addition. -/
+instance : Monus (ι →₀ α) where
+  monus := zipWith (· ∸ ·) (by
+    apply le_antisymm
+    · exact (Monus.monus_le_iff 0 0 0).mpr (by simp)
+    · simpa only [zero_add] using (Monus.monus_le_iff (0 : α) 0 (0 ∸ 0)).mp le_rfl)
+  monus_le_iff _ _ _ := forall_congr' fun _ => Monus.monus_le_iff ..
+
+@[simp] theorem monus_apply (f g : ι →₀ α) (i : ι) : (f ∸ g) i = f i ∸ g i := rfl
+
+@[simp] theorem single_monus (i : ι) (a b : α) :
+    single i (a ∸ b) = single i a ∸ single i b :=
+  (zipWith_single_single _ _ _ _ _).symm
+
+end Monus
+
 section PartialOrder
 
 variable [AddCommMonoid α] [PartialOrder α] {f g : ι →₀ α}
@@ -257,6 +278,19 @@ instance decidableLT [DecidableLE α] : DecidableLT (ι →₀ α) :=
 theorem single_le_iff {i : ι} {x : α} {f : ι →₀ α} : single i x ≤ f ↔ x ≤ f i :=
   (le_iff' _ _ support_single_subset).trans <| by simp
 
+instance instCanonicallyOrderedAddOfAddLeftMono : CanonicallyOrderedAdd (ι →₀ α) where
+  exists_add_of_le {f g} h := by
+    choose w hw using fun i => exists_add_of_le (h i)
+    refine ⟨onFinset g.support w ?_, ext hw⟩
+    intro i hi
+    apply mem_support_iff.mpr
+    intro hz
+    exact hi (add_eq_zero.mp ((hw i).symm.trans hz)).2
+  le_add_self _ _ _ := le_add_self
+  le_self_add := fun _f _g _x => le_self_add
+
+section OrderedSub
+
 variable [Sub α] [OrderedSub α] {f g : ι →₀ α} {i : ι} {a b : α}
 
 /-- This is called `tsub` for truncated subtraction, to distinguish it with subtraction in an
@@ -266,11 +300,6 @@ instance tsub : Sub (ι →₀ α) :=
 
 instance orderedSub : OrderedSub (ι →₀ α) :=
   ⟨fun _n _m _k => forall_congr' fun _x => tsub_le_iff_right⟩
-
-instance [AddLeftMono α] : CanonicallyOrderedAdd (ι →₀ α) where
-  exists_add_of_le := fun {f g} h => ⟨g - f, ext fun x => (add_tsub_cancel_of_le <| h x).symm⟩
-  le_add_self _ _ _ := le_add_self
-  le_self_add := fun _f _g _x => le_self_add
 
 @[simp, norm_cast] lemma coe_tsub (f g : ι →₀ α) : ⇑(f - g) = f - g := rfl
 
@@ -303,6 +332,8 @@ lemma mapDomain_tsub {f : ι → κ} (h : f.Injective) (f1 f2 : ι →₀ α) :
 lemma embDomain_tsub (f : ι ↪ κ) (f1 f2 : ι →₀ α) :
     (f1 - f2).embDomain f = f1.embDomain f - f2.embDomain f := by
   simp_rw [embDomain_eq_mapDomain, mapDomain_tsub f.injective]
+
+end OrderedSub
 
 /-- The support of a sum is the union of the supports, when the coefficients satisfy
 `CanonicallyOrderedAdd`.
@@ -340,17 +371,41 @@ end LinearOrder
 
 section Nat
 
-theorem sub_single_one_add {a : ι} {u u' : ι →₀ ℕ} (h : u a ≠ 0) :
-    u - single a 1 + u' = u + u' - single a 1 :=
-  tsub_add_eq_add_tsub <| single_le_iff.mpr <| Nat.one_le_iff_ne_zero.mpr h
+variable {u v w : ι →₀ ℕ}
 
-theorem add_sub_single_one {a : ι} {u u' : ι →₀ ℕ} (h : u' a ≠ 0) :
-    u + (u' - single a 1) = u + u' - single a 1 :=
-  (add_tsub_assoc_of_le (single_le_iff.mpr <| Nat.one_le_iff_ne_zero.mpr h) _).symm
+@[simp] theorem monus_self (u : ι →₀ ℕ) : u ∸ u = 0 := ext fun i => Nat.monus_self (u i)
 
-lemma sub_add_single_one_cancel {u : ι →₀ ℕ} {i : ι} (h : u i ≠ 0) :
-    u - single i 1 + single i 1 = u := by
-  rw [sub_single_one_add h, add_tsub_cancel_right]
+@[simp] theorem zero_monus (u : ι →₀ ℕ) : 0 ∸ u = 0 := ext fun i => Nat.zero_monus (u i)
+
+@[simp] theorem add_monus_cancel_right (u v : ι →₀ ℕ) : (u + v) ∸ v = u :=
+  ext fun i => Nat.add_monus_cancel_right (u i) (v i)
+
+@[simp] theorem add_monus_cancel_left (u v : ι →₀ ℕ) : (u + v) ∸ u = v :=
+  ext fun i => Nat.add_monus_cancel_left (u i) (v i)
+
+theorem monus_add_cancel_of_le (h : v ≤ u) : u ∸ v + v = u :=
+  ext fun i => Nat.monus_add_cancel_of_le (h i)
+
+theorem monus_eq_iff_eq_add_of_le (h : v ≤ u) : u ∸ v = w ↔ u = w + v := by
+  constructor
+  · rintro rfl
+    exact (monus_add_cancel_of_le h).symm
+  · rintro rfl
+    exact add_monus_cancel_right _ _
+
+theorem add_monus_assoc_of_le (h : w ≤ v) (u : ι →₀ ℕ) : (u + v) ∸ w = u + (v ∸ w) := by
+  obtain ⟨v', rfl⟩ := exists_add_of_le h
+  rw [add_monus_cancel_left, add_comm w, ← add_assoc, add_monus_cancel_right]
+
+theorem monus_single_one_add {a : ι} (h : u a ≠ 0) : u ∸ single a 1 + v = (u + v) ∸ single a 1 := by
+  rw [add_comm u, add_monus_assoc_of_le (single_le_iff.mpr (Nat.one_le_iff_ne_zero.mpr h)),
+    add_comm]
+
+theorem add_monus_single_one {a : ι} (h : v a ≠ 0) : u + (v ∸ single a 1) = (u + v) ∸ single a 1 :=
+  (add_monus_assoc_of_le (single_le_iff.mpr (Nat.one_le_iff_ne_zero.mpr h)) _).symm
+
+lemma monus_add_single_one_cancel {i : ι} (h : u i ≠ 0) : u ∸ single i 1 + single i 1 = u :=
+  monus_add_cancel_of_le (single_le_iff.mpr (Nat.one_le_iff_ne_zero.mpr h))
 
 theorem isLowerSet_range_embDomain (f : α ↪ β) :
     IsLowerSet ((Set.range (embDomain f)) : Set (β →₀ ℕ)) := by

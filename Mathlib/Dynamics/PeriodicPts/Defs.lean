@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Group.Action.Defs
 public import Mathlib.Algebra.Order.Group.Nat
 public import Mathlib.Algebra.Order.Sub.Basic
 public import Mathlib.Data.List.Cycle
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.PNat.Notation
 public import Mathlib.Dynamics.FixedPoints.Basic
 
@@ -111,12 +112,12 @@ theorem right_of_add (hn : IsPeriodicPt f (n + m) x) (hm : IsPeriodicPt f n x) :
   rw [add_comm] at hn
   exact hn.left_of_add hm
 
-protected theorem sub (hm : IsPeriodicPt f m x) (hn : IsPeriodicPt f n x) :
-    IsPeriodicPt f (m - n) x := by
+protected theorem monus (hm : IsPeriodicPt f m x) (hn : IsPeriodicPt f n x) :
+    IsPeriodicPt f (m ∸ n) x := by
   rcases le_total n m with h | h
   · refine left_of_add ?_ hn
-    rwa [tsub_add_cancel_of_le h]
-  · rw [tsub_eq_zero_iff_le.mpr h]
+    rwa [Nat.monus_add_cancel_of_le h]
+  · rw [Nat.monus_eq_zero_of_le h]
     apply isPeriodicPt_zero
 
 protected theorem mul_const (hm : IsPeriodicPt f m x) (n : ℕ) : IsPeriodicPt f (m * n) x := by
@@ -170,7 +171,7 @@ protected theorem gcd (hm : IsPeriodicPt f m x) (hn : IsPeriodicPt f n x) :
 then `x = y`. For a similar statement about points of different periods see `eq_of_apply_eq`. -/
 theorem eq_of_apply_eq_same (hx : IsPeriodicPt f n x) (hy : IsPeriodicPt f n y) (hn : 0 < n)
     (h : f x = f y) : x = y := by
-  rw [← hx.eq, ← hy.eq, ← iterate_pred_comp_of_pos f hn, comp_apply, comp_apply, h]
+  rw [← hx.eq, ← hy.eq, ← iterate_monus_one_comp_of_pos f hn, comp_apply, comp_apply, h]
 
 /-- If `f` sends two periodic points `x` and `y` of positive periods to the same point,
 then `x = y`. -/
@@ -196,8 +197,8 @@ theorem bijOn_ptsOfPeriod (f : α → α) {n : ℕ} (hn : 0 < n) :
     BijOn f (ptsOfPeriod f n) (ptsOfPeriod f n) :=
   ⟨(Commute.refl f).mapsTo_ptsOfPeriod n, fun _ hx _ hy hxy => hx.eq_of_apply_eq_same hy hn hxy,
     fun x hx =>
-    ⟨f^[n.pred] x, hx.apply_iterate _, by
-      rw [← comp_apply (f := f), comp_iterate_pred_of_pos f hn, hx.eq]⟩⟩
+    ⟨f^[n ∸ 1] x, hx.apply_iterate _, by
+      rw [← comp_apply (f := f), comp_iterate_monus_one_of_pos f hn, hx.eq]⟩⟩
 
 /-- The set of periodic points of a map `f : α → α`. -/
 def periodicPts (f : α → α) : Set α :=
@@ -212,11 +213,8 @@ theorem mem_periodicPts : x ∈ periodicPts f ↔ ∃ n > 0, IsPeriodicPt f n x 
 theorem periodicPts_subset_range : periodicPts f ⊆ range f := by
   intro x h
   rw [mem_periodicPts] at h
-  rcases h with ⟨n, _, h⟩
-  use f^[n - 1] x
-  nth_rw 1 [← iterate_one f]
-  rw [← iterate_add_apply, Nat.add_sub_cancel' (by lia)]
-  exact h
+  rcases h with ⟨n, hn, h⟩
+  exact ⟨f^[n ∸ 1] x, (congrFun (comp_iterate_monus_one_of_pos f hn) x).trans h.eq⟩
 
 theorem isPeriodicPt_of_mem_periodicPts_of_isPeriodicPt_iterate (hx : x ∈ periodicPts f)
     (hm : IsPeriodicPt f m (f^[n] x)) : IsPeriodicPt f m x := by
@@ -224,8 +222,8 @@ theorem isPeriodicPt_of_mem_periodicPts_of_isPeriodicPt_iterate (hx : x ∈ peri
   let q := Nat.euclideanDiv n r hr.ne'
   suffices n ≤ (q + 1) * r by
     unfold IsPeriodicPt IsFixedPt
-    convert! (hm.apply_iterate ((q + 1) * r - n)).eq <;>
-      rw [← iterate_add_apply, Nat.sub_add_cancel this, iterate_mul, (hr'.iterate _).eq]
+    convert! (hm.apply_iterate ((q + 1) * r ∸ n)).eq <;>
+      rw [← iterate_add_apply, Nat.monus_add_cancel_of_le this, iterate_mul, (hr'.iterate _).eq]
   change n ≤ (Nat.euclideanDiv n r hr.ne' + 1) * r
   rw [Nat.mul_comm]
   exact ((Nat.euclideanDiv_lt_iff_lt_mul hr.ne').mp (Nat.lt_succ_self _)).le
@@ -346,10 +344,10 @@ theorem minimalPeriod_apply (hx : x ∈ periodicPts f) :
 theorem le_of_lt_minimalPeriod_of_iterate_eq {m n : ℕ} (hx : x ∈ periodicPts f)
     (hm : m < minimalPeriod f x) (hmn : f^[m] x = f^[n] x) : m ≤ n := by
   by_contra! hmn'
-  rw [← Nat.add_sub_of_le hmn'.le, add_comm, iterate_add_apply] at hmn
-  exact ((IsPeriodicPt.minimalPeriod_le (tsub_pos_of_lt hmn')
+  rw [← Nat.monus_add_cancel_of_le hmn'.le, iterate_add_apply] at hmn
+  exact ((IsPeriodicPt.minimalPeriod_le (Nat.monus_pos_of_lt hmn')
     (isPeriodicPt_of_mem_periodicPts_of_isPeriodicPt_iterate hx hmn)).trans
-      (Nat.sub_le m n)).not_gt hm
+      (Nat.monus_le m n)).not_gt hm
 
 theorem iterate_injOn_Iio_minimalPeriod (hx : x ∈ periodicPts f) :
     (Iio <| minimalPeriod f x).InjOn (f^[·] x) :=
@@ -506,7 +504,7 @@ theorem periodicOrbit_apply_eq (hx : x ∈ periodicPts f) :
 theorem periodicOrbit_chain (r : α → α → Prop) {f : α → α} {x : α} (hx : x ∈ periodicPts f) :
     (periodicOrbit f x).Chain r ↔ ∀ n < minimalPeriod f x, r (f^[n] x) (f^[n + 1] x) := by
   have hx' := minimalPeriod_pos hx
-  have hM := Nat.sub_add_cancel (succ_le_iff.2 hx')
+  have hM := Nat.monus_one_add_one_eq_of_pos hx'
   rw [periodicOrbit, ← Cycle.map_coe, Cycle.chain_map, ← hM, Cycle.chain_range_succ]
   refine ⟨?_, fun H => ⟨?_, fun m hm => H _ (hm.trans (Nat.lt_succ_self _))⟩⟩
   · rintro ⟨hr, H⟩ n hn

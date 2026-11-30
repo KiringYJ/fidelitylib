@@ -5,6 +5,7 @@ Authors: Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.RingTheory.IntegralClosure.Algebra.Basic
 
 /-!
@@ -48,12 +49,12 @@ attribute [local instance] Polynomial.algebra in
 lemma exists_monic_aeval_eq_zero_forall_mem_pow_of_isIntegral
     {I : Ideal R} {x : S}
     (hx : IsIntegral (Algebra.adjoin R { C r * X | r ∈ I }) (C x * X)) :
-    ∃ p : R[X], p.Monic ∧ aeval x p = 0 ∧ ∀ i, p.coeff i ∈ I ^ (p.natDegree - i) := by
+    ∃ p : R[X], p.Monic ∧ aeval x p = 0 ∧ ∀ i, p.coeff i ∈ I ^ (p.natDegree ∸ i) := by
   cases subsingleton_or_nontrivial R
   · use 0; simp [Monic, Subsingleton.elim (α := R) 0 1]
   obtain ⟨p, hp, e⟩ := hx
   let q : R[X] := ∑ i ∈ Finset.range (p.natDegree + 1),
-    C ((p.coeff i).1.coeff (p.natDegree - i)) * X ^ i
+    C ((p.coeff i).1.coeff (p.natDegree ∸ i)) * X ^ i
   have hq : q.natDegree = p.natDegree := by
     refine natDegree_eq_of_le_of_coeff_ne_zero (natDegree_sum_le_of_forall_le _ _ ?_) ?_
     · exact fun i hi ↦ (natDegree_C_mul_X_pow_le _ _).trans (by simpa [Nat.lt_succ_iff] using! hi)
@@ -72,7 +73,7 @@ lemma exists_monic_aeval_eq_zero_forall_mem_pow_of_isIntegral
 
 lemma exists_monic_aeval_eq_zero_forall_mem_pow_of_mem_map [Algebra.IsIntegral R S]
     {I : Ideal R} {x : S} (hx : x ∈ I.map (algebraMap R S)) :
-    ∃ p : R[X], p.Monic ∧ aeval x p = 0 ∧ ∀ i, p.coeff i ∈ I ^ (p.natDegree - i) := by
+    ∃ p : R[X], p.Monic ∧ aeval x p = 0 ∧ ∀ i, p.coeff i ∈ I ^ (p.natDegree ∸ i) := by
   let A : Subalgebra R R[X] := Algebra.adjoin R { C r * X | r ∈ I }
   let := Polynomial.algebra R S
   refine exists_monic_aeval_eq_zero_forall_mem_pow_of_isIntegral ?_

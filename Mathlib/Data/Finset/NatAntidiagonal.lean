@@ -5,6 +5,7 @@ Authors: Johan Commelin
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Antidiag.Prod
 public import Mathlib.Algebra.Order.Group.Nat
 public import Mathlib.Data.Multiset.NatAntidiagonal
@@ -42,22 +43,22 @@ instance instHasAntidiagonal : HasAntidiagonal ℕ where
     rw [mem_def, Multiset.Nat.mem_antidiagonal]
 
 lemma antidiagonal_eq_map (n : ℕ) :
-    antidiagonal n = (range (n + 1)).map ⟨fun i ↦ (i, n - i), fun _ _ h ↦ (Prod.ext_iff.1 h).1⟩ :=
+    antidiagonal n = (range (n + 1)).map ⟨fun i ↦ (i, n ∸ i), fun _ _ h ↦ (Prod.ext_iff.1 h).1⟩ :=
   rfl
 
 lemma antidiagonal_eq_map' (n : ℕ) :
     antidiagonal n =
-      (range (n + 1)).map ⟨fun i ↦ (n - i, i), fun _ _ h ↦ (Prod.ext_iff.1 h).2⟩ := by
+      (range (n + 1)).map ⟨fun i ↦ (n ∸ i, i), fun _ _ h ↦ (Prod.ext_iff.1 h).2⟩ := by
   rw [← map_swap_antidiagonal, antidiagonal_eq_map, map_map]; rfl
 
 set_option backward.isDefEq.respectTransparency false in
 lemma antidiagonal_eq_image (n : ℕ) :
-    antidiagonal n = (range (n + 1)).image fun i ↦ (i, n - i) := by
+    antidiagonal n = (range (n + 1)).image fun i ↦ (i, n ∸ i) := by
   simp only [antidiagonal_eq_map, map_eq_image, Function.Embedding.coeFn_mk]
 
 set_option backward.isDefEq.respectTransparency false in
 lemma antidiagonal_eq_image' (n : ℕ) :
-    antidiagonal n = (range (n + 1)).image fun i ↦ (n - i, i) := by
+    antidiagonal n = (range (n + 1)).image fun i ↦ (n ∸ i, i) := by
   simp only [antidiagonal_eq_map', map_eq_image, Function.Embedding.coeFn_mk]
 
 /-- The cardinality of the antidiagonal of `n` is `n + 1`. -/
@@ -108,23 +109,22 @@ theorem antidiagonal.snd_lt {n : ℕ} {kl : ℕ × ℕ} (hlk : kl ∈ antidiagon
 
 @[simp] lemma antidiagonal_filter_snd_le_of_le {n k : ℕ} (h : k ≤ n) :
     {a ∈ antidiagonal n | a.snd ≤ k} = (antidiagonal k).map
-      (Embedding.prodMap ⟨_, add_left_injective (n - k)⟩ (Embedding.refl ℕ)) := by
+      (Embedding.prodMap ⟨_, add_left_injective (n ∸ k)⟩ (Embedding.refl ℕ)) := by
   ext ⟨i, j⟩
-  suffices i + j = n ∧ j ≤ k ↔ ∃ a, a + j = k ∧ a + (n - k) = i by simpa
-  refine ⟨fun hi ↦ ⟨k - j, tsub_add_cancel_of_le hi.2, ?_⟩, ?_⟩
-  · rw [add_comm, tsub_add_eq_add_tsub h, ← hi.1, add_assoc, Nat.add_sub_of_le hi.2,
-      add_tsub_cancel_right]
+  suffices i + j = n ∧ j ≤ k ↔ ∃ a, a + j = k ∧ a + (n ∸ k) = i by simpa
+  refine ⟨fun hi ↦ ⟨k ∸ j, Nat.monus_add_cancel_of_le hi.2, ?_⟩, ?_⟩
+  · lia
   · rintro ⟨l, hl, rfl⟩
     refine ⟨?_, hl ▸ Nat.le_add_left j l⟩
     rw [add_assoc, add_comm, add_assoc, add_comm j l, hl]
-    exact Nat.sub_add_cancel h
+    exact Nat.monus_add_cancel_of_le h
 
 @[simp] lemma antidiagonal_filter_fst_le_of_le {n k : ℕ} (h : k ≤ n) :
     {a ∈ antidiagonal n | a.fst ≤ k} = (antidiagonal k).map
-      (Embedding.prodMap (Embedding.refl ℕ) ⟨_, add_left_injective (n - k)⟩) := by
+      (Embedding.prodMap (Embedding.refl ℕ) ⟨_, add_left_injective (n ∸ k)⟩) := by
   have aux₁ : fun a ↦ a.fst ≤ k = (fun a ↦ a.snd ≤ k) ∘ (Equiv.prodComm ℕ ℕ).symm := rfl
-  have aux₂ : ∀ i j, (∃ a b, a + b = k ∧ b = i ∧ a + (n - k) = j) ↔
-                      ∃ a b, a + b = k ∧ a = i ∧ b + (n - k) = j :=
+  have aux₂ : ∀ i j, (∃ a b, a + b = k ∧ b = i ∧ a + (n ∸ k) = j) ↔
+                      ∃ a b, a + b = k ∧ a = i ∧ b + (n ∸ k) = j :=
     fun i j ↦ by rw [exists_comm]; exact exists₂_congr (fun a b ↦ by rw [add_comm])
   rw [← map_prodComm_antidiagonal]
   simp_rw [aux₁, ← map_filter, antidiagonal_filter_snd_le_of_le h, map_map]
@@ -132,23 +132,23 @@ theorem antidiagonal.snd_lt {n : ℕ} {kl : ℕ × ℕ} (hlk : kl ∈ antidiagon
   simpa using aux₂ i j
 
 @[simp] lemma antidiagonal_filter_le_fst_of_le {n k : ℕ} (h : k ≤ n) :
-    {a ∈ antidiagonal n | k ≤ a.fst} = (antidiagonal (n - k)).map
+    {a ∈ antidiagonal n | k ≤ a.fst} = (antidiagonal (n ∸ k)).map
       (Embedding.prodMap ⟨_, add_left_injective k⟩ (Embedding.refl ℕ)) := by
   ext ⟨i, j⟩
-  suffices i + j = n ∧ k ≤ i ↔ ∃ a, a + j = n - k ∧ a + k = i by simpa
-  refine ⟨fun hi ↦ ⟨i - k, ?_, tsub_add_cancel_of_le hi.2⟩, ?_⟩
-  · rw [← Nat.sub_add_comm hi.2, hi.1]
+  suffices i + j = n ∧ k ≤ i ↔ ∃ a, a + j = n ∸ k ∧ a + k = i by simpa
+  refine ⟨fun hi ↦ ⟨i ∸ k, ?_, Nat.monus_add_cancel_of_le hi.2⟩, ?_⟩
+  · rw [← Nat.monus_add_comm hi.2, hi.1]
   · rintro ⟨l, hl, rfl⟩
     refine ⟨?_, Nat.le_add_left k l⟩
     rw [add_right_comm, hl]
-    exact tsub_add_cancel_of_le h
+    exact Nat.monus_add_cancel_of_le h
 
 @[simp] lemma antidiagonal_filter_le_snd_of_le {n k : ℕ} (h : k ≤ n) :
-    {a ∈ antidiagonal n | k ≤ a.snd} = (antidiagonal (n - k)).map
+    {a ∈ antidiagonal n | k ≤ a.snd} = (antidiagonal (n ∸ k)).map
       (Embedding.prodMap (Embedding.refl ℕ) ⟨_, add_left_injective k⟩) := by
   have aux₁ : fun a ↦ k ≤ a.snd = (fun a ↦ k ≤ a.fst) ∘ (Equiv.prodComm ℕ ℕ).symm := rfl
-  have aux₂ : ∀ i j, (∃ a b, a + b = n - k ∧ b = i ∧ a + k = j) ↔
-                      ∃ a b, a + b = n - k ∧ a = i ∧ b + k = j :=
+  have aux₂ : ∀ i j, (∃ a b, a + b = n ∸ k ∧ b = i ∧ a + k = j) ↔
+                      ∃ a b, a + b = n ∸ k ∧ a = i ∧ b + k = j :=
     fun i j ↦ by rw [exists_comm]; exact exists₂_congr (fun a b ↦ by rw [add_comm])
   rw [← map_prodComm_antidiagonal]
   simp_rw [aux₁, ← map_filter, antidiagonal_filter_le_fst_of_le h,
@@ -160,8 +160,8 @@ theorem antidiagonal.snd_lt {n : ℕ} {kl : ℕ × ℕ} (hlk : kl ∈ antidiagon
 @[simps]
 def antidiagonalEquivFin (n : ℕ) : antidiagonal n ≃ Fin (n + 1) where
   toFun := fun ⟨⟨i, _⟩, h⟩ ↦ ⟨i, antidiagonal.fst_lt h⟩
-  invFun := fun ⟨i, h⟩ ↦ ⟨⟨i, n - i⟩, by
-    rw [mem_antidiagonal, add_comm, Nat.sub_add_cancel]
+  invFun := fun ⟨i, h⟩ ↦ ⟨⟨i, n ∸ i⟩, by
+    rw [mem_antidiagonal, add_comm, Nat.monus_add_cancel_of_le]
     exact Nat.le_of_lt_succ h⟩
 
 end Nat

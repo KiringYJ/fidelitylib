@@ -5,6 +5,7 @@ Authors: Eric Wieser
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.Group.Fin.Tuple
 public import Mathlib.Data.Finset.NatAntidiagonal
@@ -124,13 +125,13 @@ theorem antidiagonalTuple_zero_right : ∀ k, antidiagonalTuple k 0 = [0]
 @[simp]
 theorem antidiagonalTuple_one (n : ℕ) : antidiagonalTuple 1 n = [![n]] := by
   simp_rw [antidiagonalTuple, antidiagonal, List.range_succ, List.map_append, List.map_singleton,
-    Nat.sub_self, List.flatMap_append, List.flatMap_singleton, List.flatMap_map]
+    Nat.monus_self, List.flatMap_append, List.flatMap_singleton, List.flatMap_map]
   conv_rhs => rw [← List.nil_append [![n]]]
   congr 1
   simp_rw [List.flatMap_eq_nil_iff, List.mem_range, List.map_eq_nil_iff]
   intro x hx
   obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_lt hx
-  rw [add_assoc, add_tsub_cancel_left, antidiagonalTuple_zero_succ]
+  rw [add_assoc, Nat.add_monus_cancel_left, antidiagonalTuple_zero_succ]
 
 theorem antidiagonalTuple_two (n : ℕ) :
     antidiagonalTuple 2 n = (antidiagonal n).map fun i => ![i.1, i.2] := by

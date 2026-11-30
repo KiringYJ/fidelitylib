@@ -18,11 +18,11 @@ example : 1 + 2 = 3 := by
 
 -- Docstring examples:
 /--
-trace: a : Nat := 2 ^ 10 - 1
+trace: a : Nat := 2 ^ 10 ∸ 1
 ⊢ ∃ x, x = a
 -/
 #guard_msgs in
-example : ∃ n, n = 2 ^ 10 - 1 := by
+example : ∃ n, n = 2 ^ 10 ∸ 1 := by
   setm ∃ _, _ = ?a
   trace_state
   exact .intro a rfl

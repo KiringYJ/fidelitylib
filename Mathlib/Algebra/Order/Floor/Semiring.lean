@@ -5,6 +5,7 @@ Authors: Mario Carneiro, Kevin Kappelmann
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Floor.Defs
 public import Mathlib.Order.Interval.Set.Defs
 
@@ -187,16 +188,16 @@ theorem ceil_mono : Monotone (ceil : R → ℕ) :=
 @[simp]
 theorem ceil_eq_zero : ⌈a⌉₊ = 0 ↔ a ≤ 0 := by rw [← Nat.le_zero, ceil_le, Nat.cast_zero]
 
-theorem ceil_eq_iff (hn : n ≠ 0) : ⌈a⌉₊ = n ↔ ↑(n - 1) < a ∧ a ≤ n := by
+theorem ceil_eq_iff (hn : n ≠ 0) : ⌈a⌉₊ = n ↔ ↑(n ∸ 1) < a ∧ a ≤ n := by
   rw [← ceil_le, ← not_le, ← ceil_le, not_le,
-    tsub_lt_iff_right (Nat.add_one_le_iff.2 (pos_iff_ne_zero.2 hn)), Nat.lt_add_one_iff,
+    Nat.monus_lt_iff_lt_add (Nat.add_one_le_iff.2 (pos_iff_ne_zero.2 hn)), Nat.lt_add_one_iff,
     le_antisymm_iff, and_comm]
 
 @[simp]
 theorem preimage_ceil_zero : (Nat.ceil : R → ℕ) ⁻¹' {0} = Iic 0 :=
   ext fun _ => ceil_eq_zero
 
-theorem preimage_ceil_of_ne_zero (hn : n ≠ 0) : (Nat.ceil : R → ℕ) ⁻¹' {n} = Ioc (↑(n - 1) : R) n :=
+theorem preimage_ceil_of_ne_zero (hn : n ≠ 0) : (Nat.ceil : R → ℕ) ⁻¹' {n} = Ioc (↑(n ∸ 1) : R) n :=
   ext fun _ => ceil_eq_iff hn
 
 @[bound]
@@ -319,22 +320,24 @@ theorem floor_add_ofNat (ha : 0 ≤ a) (n : ℕ) [n.AtLeastTwo] :
 
 @[simp]
 theorem floor_sub_natCast [Sub R] [OrderedSub R] [ExistsAddOfLE R] (a : R) (n : ℕ) :
-    ⌊a - n⌋₊ = ⌊a⌋₊ - n := by
+    ⌊a - (n : R)⌋₊ = ⌊a⌋₊ ∸ n := by
   obtain ha | ha := le_total a 0
-  · rw [floor_of_nonpos ha, floor_of_nonpos (tsub_nonpos_of_le (ha.trans n.cast_nonneg)), zero_tsub]
+  · rw [floor_of_nonpos ha, floor_of_nonpos (tsub_nonpos_of_le (ha.trans n.cast_nonneg)),
+      Nat.zero_monus]
   rcases le_total a n with h | h
-  · rw [floor_of_nonpos (tsub_nonpos_of_le h), eq_comm, tsub_eq_zero_iff_le]
+  · rw [floor_of_nonpos (tsub_nonpos_of_le h), eq_comm, Nat.monus_eq_zero_iff_le]
     exact Nat.cast_le.1 ((Nat.floor_le ha).trans h)
-  · rw [eq_tsub_iff_add_eq_of_le (le_floor h), ← floor_add_natCast _, tsub_add_cancel_of_le h]
+  · refine Nat.eq_monus_of_add_eq ?_
+    rw [← floor_add_natCast _, tsub_add_cancel_of_le h]
     exact le_tsub_of_add_le_left ((add_zero _).trans_le h)
 
 @[simp]
-theorem floor_sub_one [Sub R] [OrderedSub R] [ExistsAddOfLE R] (a : R) : ⌊a - 1⌋₊ = ⌊a⌋₊ - 1 :=
+theorem floor_sub_one [Sub R] [OrderedSub R] [ExistsAddOfLE R] (a : R) : ⌊a - 1⌋₊ = ⌊a⌋₊ ∸ 1 :=
   mod_cast floor_sub_natCast a 1
 
 @[simp]
 theorem floor_sub_ofNat [Sub R] [OrderedSub R] [ExistsAddOfLE R] (a : R) (n : ℕ) [n.AtLeastTwo] :
-    ⌊a - ofNat(n)⌋₊ = ⌊a⌋₊ - ofNat(n) :=
+    ⌊a - ofNat(n)⌋₊ = ⌊a⌋₊ ∸ ofNat(n) :=
   floor_sub_natCast a n
 
 theorem ceil_add_natCast (ha : 0 ≤ a) (n : ℕ) : ⌈a + n⌉₊ = ⌈a⌉₊ + n :=
@@ -365,16 +368,16 @@ theorem ceil_add_le (a b : R) : ⌈a + b⌉₊ ≤ ⌈a⌉₊ + ⌈b⌉₊ := by
 
 variable [Sub R] [OrderedSub R] [ExistsAddOfLE R]
 
-@[simp] lemma ceil_sub_natCast (a : R) (n : ℕ) : ⌈a - n⌉₊ = ⌈a⌉₊ - n := by
+@[simp] lemma ceil_sub_natCast (a : R) (n : ℕ) : ⌈a - (n : R)⌉₊ = ⌈a⌉₊ ∸ n := by
   obtain han | hna := le_total a n
-  · rwa [ceil_eq_zero.2 (tsub_nonpos_of_le han), eq_comm, tsub_eq_zero_iff_le, Nat.ceil_le]
-  · refine eq_tsub_of_add_eq ?_
+  · rwa [ceil_eq_zero.2 (tsub_nonpos_of_le han), eq_comm, Nat.monus_eq_zero_iff_le, Nat.ceil_le]
+  · refine Nat.eq_monus_of_add_eq ?_
     rw [← ceil_add_natCast, tsub_add_cancel_of_le hna]
     exact le_tsub_of_add_le_left ((add_zero _).trans_le hna)
 
-@[simp] lemma ceil_sub_one (a : R) : ⌈a - 1⌉₊ = ⌈a⌉₊ - 1 := by simpa using ceil_sub_natCast a 1
+@[simp] lemma ceil_sub_one (a : R) : ⌈a - 1⌉₊ = ⌈a⌉₊ ∸ 1 := by simpa using ceil_sub_natCast a 1
 
-@[simp] lemma ceil_sub_ofNat (a : R) (n : ℕ) [n.AtLeastTwo] : ⌈a - ofNat(n)⌉₊ = ⌈a⌉₊ - ofNat(n) :=
+@[simp] lemma ceil_sub_ofNat (a : R) (n : ℕ) [n.AtLeastTwo] : ⌈a - ofNat(n)⌉₊ = ⌈a⌉₊ ∸ ofNat(n) :=
   ceil_sub_natCast a n
 
 end LinearOrderedSemiring
@@ -387,26 +390,26 @@ variable [Ring R] [LinearOrder R] [IsStrictOrderedRing R] [FloorSemiring R]
 theorem sub_one_lt_floor (a : R) : a - 1 < ⌊a⌋₊ :=
   sub_lt_iff_lt_add.2 <| lt_floor_add_one a
 
-lemma self_sub_floor_lt_one (a : R) : a - ⌊a⌋₊ < 1 :=
+lemma self_sub_floor_lt_one (a : R) : a - (⌊a⌋₊ : R) < 1 :=
   sub_lt_iff_lt_add'.mpr <| lt_floor_add_one a
 
-lemma zero_le_self_sub_floor {a : R} (ha : 0 ≤ a) : 0 ≤ a - ⌊a⌋₊ :=
+lemma zero_le_self_sub_floor {a : R} (ha : 0 ≤ a) : 0 ≤ a - (⌊a⌋₊ : R) :=
   sub_nonneg.mpr <| Nat.floor_le ha
 
-lemma abs_sub_floor_le {a : R} (ha : 0 ≤ a) : |a - ⌊a⌋₊| ≤ 1 := by
+lemma abs_sub_floor_le {a : R} (ha : 0 ≤ a) : |a - (⌊a⌋₊ : R)| ≤ 1 := by
   refine abs_le.mpr ⟨?_, ?_⟩
   · simpa using (floor_le ha).trans (le_add_of_nonneg_right zero_le_one)
   · simpa [add_comm] using (lt_floor_add_one a).le
 
-lemma abs_floor_sub_le {a : R} (ha : 0 ≤ a) : |⌊a⌋₊ - a| ≤ 1 :=
+lemma abs_floor_sub_le {a : R} (ha : 0 ≤ a) : |(⌊a⌋₊ : R) - a| ≤ 1 :=
   abs_sub_comm a ⌊a⌋₊ ▸ abs_sub_floor_le ha
 
-lemma abs_sub_ceil_le {a : R} (ha : 0 ≤ a) : |a - ⌈a⌉₊| ≤ 1 := by
+lemma abs_sub_ceil_le {a : R} (ha : 0 ≤ a) : |a - (⌈a⌉₊ : R)| ≤ 1 := by
   refine abs_le.mpr ⟨?_, ?_⟩
   · simpa using (ceil_lt_add_one ha).le
   · simpa using (le_ceil a).trans (le_add_of_nonneg_left zero_le_one)
 
-lemma abs_ceil_sub_le {a : R} (ha : 0 ≤ a) : |⌈a⌉₊ - a| ≤ 1 :=
+lemma abs_ceil_sub_le {a : R} (ha : 0 ≤ a) : |(⌈a⌉₊ : R) - a| ≤ 1 :=
   abs_sub_comm a ⌈a⌉₊ ▸ abs_sub_ceil_le ha
 
 end LinearOrderedRing

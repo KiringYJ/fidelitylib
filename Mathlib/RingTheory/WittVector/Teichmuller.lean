@@ -5,6 +5,7 @@ Authors: Johan Commelin
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.WittVector.Basic
 
 /-!
@@ -62,7 +63,7 @@ satisfy the ring axioms.
 private theorem ghostComponent_teichmullerFun (r : R) (n : ℕ) :
     ghostComponent n (teichmullerFun p r) = r ^ p ^ n := by
   rw [ghostComponent_apply, aeval_wittPolynomial, Finset.sum_eq_single 0, pow_zero, one_mul,
-    tsub_zero]
+    Nat.monus_zero]
   · rfl
   · intro i _ h0
     simp [teichmullerFun, h0, hp.1.ne_zero]

@@ -5,6 +5,7 @@ Authors: Sébastien Gouëzel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Data.Finset.Sort
@@ -308,8 +309,8 @@ In the next definition `index` we use `Nat.find` to produce the minimal such ind
 -/
 theorem index_exists {j : ℕ} (h : j < n) : ∃ i : ℕ, j < c.sizeUpTo (i + 1) ∧ i < c.length := by
   have length_pos := length_pos_of_sum_pos (blocks c) (h.pos.trans_eq c.blocks_sum.symm)
-  refine ⟨_, ?_, Nat.pred_lt length_pos.ne'⟩
-  have : c.length - 1 + 1 = c.length := Nat.succ_pred_eq_of_pos length_pos
+  refine ⟨_, ?_, Nat.monus_one_lt length_pos.ne'⟩
+  have : c.length ∸ 1 + 1 = c.length := Nat.succ_monus_one_of_pos length_pos
   simp [this, h]
 
 /-- `c.index j` is the index of the block in the composition `c` containing `j`. -/
@@ -326,28 +327,29 @@ theorem sizeUpTo_index_le (j : Fin n) : c.sizeUpTo (c.index j) ≤ j := by
     by_contra! i_pos
     revert H
     simp [nonpos_iff_eq_zero.1 i_pos, c.sizeUpTo_zero]
-  let i₁ := (i : ℕ).pred
-  have i₁_lt_i : i₁ < i := Nat.pred_lt (ne_of_gt i_pos)
-  have i₁_succ : i₁ + 1 = i := Nat.succ_pred_eq_of_pos i_pos
+  let i₁ := (i : ℕ) ∸ 1
+  have i₁_lt_i : i₁ < i := Nat.monus_one_lt (ne_of_gt i_pos)
+  have i₁_succ : i₁ + 1 = i := Nat.succ_monus_one_of_pos i_pos
   have := Nat.find_min (c.index_exists j.2) i₁_lt_i
   simp_all [lt_trans i₁_lt_i (c.index j).2]
 
 /-- Mapping an element `j` of `Fin n` to the element in the block containing it, identified with
 `Fin (c.blocksFun (c.index j))` through the canonical increasing bijection. -/
 def invEmbedding (j : Fin n) : Fin (c.blocksFun (c.index j)) :=
-  ⟨j - c.sizeUpTo (c.index j), by
-    rw [tsub_lt_iff_right, add_comm, ← sizeUpTo_succ']
+  ⟨(j : _root_.Nat) ∸ c.sizeUpTo (c.index j), by
+    rw [Nat.monus_lt_iff_lt_add, add_comm, ← sizeUpTo_succ']
     · exact lt_sizeUpTo_index_succ _ _
     · exact sizeUpTo_index_le _ _⟩
 
 @[simp]
-theorem coe_invEmbedding (j : Fin n) : (c.invEmbedding j : ℕ) = j - c.sizeUpTo (c.index j) :=
+theorem coe_invEmbedding (j : Fin n) :
+    (c.invEmbedding j : ℕ) = (j : ℕ) ∸ c.sizeUpTo (c.index j) :=
   rfl
 
 @[simp]
 theorem embedding_comp_inv (j : Fin n) : c.embedding (c.index j) (c.invEmbedding j) = j := by
   rw [Fin.ext_iff]
-  apply add_tsub_cancel_of_le (c.sizeUpTo_index_le j)
+  apply Nat.add_monus_cancel_of_le (c.sizeUpTo_index_le j)
 
 theorem mem_range_embedding_iff {j : Fin n} {i : Fin c.length} :
     j ∈ Set.range (c.embedding i) ↔ c.sizeUpTo i ≤ j ∧ (j : ℕ) < c.sizeUpTo (i : ℕ).succ := by
@@ -360,12 +362,12 @@ theorem mem_range_embedding_iff {j : Fin n} {i : Fin c.length} :
     simp [sizeUpTo_succ', k.is_lt]
   · intro h
     apply Set.mem_range.2
-    refine ⟨⟨j - c.sizeUpTo i, ?_⟩, ?_⟩
-    · rw [tsub_lt_iff_left, ← sizeUpTo_succ']
+    refine ⟨⟨(j : _root_.Nat) ∸ c.sizeUpTo i, ?_⟩, ?_⟩
+    · rw [Nat.monus_lt_iff_lt_add', ← sizeUpTo_succ']
       · exact h.2
       · exact h.1
     · rw [Fin.ext_iff]
-      exact add_tsub_cancel_of_le h.1
+      exact Nat.add_monus_cancel_of_le h.1
 
 /-- The embeddings of different blocks of a composition are disjoint. -/
 theorem disjoint_range {i₁ i₂ : Fin c.length} (h : i₁ ≠ i₂) :
@@ -407,7 +409,7 @@ theorem index_embedding (i : Fin c.length) (j : Fin (c.blocksFun i)) :
 
 theorem invEmbedding_comp (i : Fin c.length) (j : Fin (c.blocksFun i)) :
     (c.invEmbedding (c.embedding i j) : ℕ) = j := by
-  simp_rw [coe_invEmbedding, index_embedding, coe_embedding, add_tsub_cancel_left]
+  simp_rw [coe_invEmbedding, index_embedding, coe_embedding, Nat.add_monus_cancel_left]
 
 /-- Equivalence between the disjoint union of the blocks (each of them seen as
 `Fin (c.blocksFun i)`) with `Fin n`. -/
@@ -761,7 +763,8 @@ theorem getElem_splitWrtCompositionAux (l : List α) (ns : List ℕ) {i : ℕ}
     · simp
     · simp only [splitWrtCompositionAux, getElem_cons_succ, IH, take,
           sum_cons, splitAt_eq, drop_take, drop_drop]
-      rw [Nat.add_sub_add_left]
+      congr 1
+      exact (Nat.add_monus_add_left n _ _).symm
 
 /-- The `i`-th sublist in the splitting of a list `l` along a composition `c`, is the slice of `l`
 between the indices `c.sizeUpTo i` and `c.sizeUpTo (i+1)`, i.e., the indices in the `i`-th
@@ -785,7 +788,8 @@ theorem flatten_splitWrtCompositionAux {ns : List ℕ} :
     simp only [splitWrtCompositionAux_cons]; dsimp
     rw [IH]
     · simp
-    · rw [length_drop, ← h, add_tsub_cancel_left]
+    · rw [length_drop, ← h]
+      exact (Nat.add_monus_cancel_left n ns.sum).symm
 
 /-- If one splits a list along a composition, and then flattens the sublists, one gets back the
 original list. -/
@@ -815,14 +819,14 @@ Combinatorial viewpoints on compositions, seen as finite subsets of `Fin (n+1)` 
 set_option backward.isDefEq.respectTransparency false in
 /-- Bijection between compositions of `n` and subsets of `{0, ..., n-2}`, defined by
 considering the restriction of the subset to `{1, ..., n-1}` and shifting to the left by one. -/
-def compositionAsSetEquiv (n : ℕ) : CompositionAsSet n ≃ Finset (Fin (n - 1)) where
+def compositionAsSetEquiv (n : ℕ) : CompositionAsSet n ≃ Finset (Fin (n ∸ 1)) where
   toFun c :=
-    { i : Fin (n - 1) |
+    { i : Fin (n ∸ 1) |
         (⟨1 + (i : ℕ), by lia⟩ : Fin n.succ) ∈ c.boundaries }.toFinset
   invFun s :=
     { boundaries :=
         { i : Fin n.succ |
-            i = 0 ∨ i = Fin.last n ∨ ∃ (j : Fin (n - 1)) (_hj : j ∈ s), (i : ℕ) = j + 1 }.toFinset
+            i = 0 ∨ i = Fin.last n ∨ ∃ (j : Fin (n ∸ 1)) (_hj : j ∈ s), (i : ℕ) = j + 1 }.toFinset
       zero_mem := by simp
       getLast_mem := by simp }
   left_inv := by
@@ -853,8 +857,8 @@ def compositionAsSetEquiv (n : ℕ) : CompositionAsSet n ≃ Finset (Fin (n - 1)
 instance compositionAsSetFintype (n : ℕ) : Fintype (CompositionAsSet n) :=
   Fintype.ofEquiv _ (compositionAsSetEquiv n).symm
 
-theorem compositionAsSet_card (n : ℕ) : Fintype.card (CompositionAsSet n) = 2 ^ (n - 1) := by
-  have : Fintype.card (Finset (Fin (n - 1))) = 2 ^ (n - 1) := by simp
+theorem compositionAsSet_card (n : ℕ) : Fintype.card (CompositionAsSet n) = 2 ^ (n ∸ 1) := by
+  have : Fintype.card (Finset (Fin (n ∸ 1))) = 2 ^ (n ∸ 1) := by simp
   rw [← this]
   exact Fintype.card_congr (compositionAsSetEquiv n)
 
@@ -870,17 +874,17 @@ theorem card_boundaries_pos : 0 < Finset.card c.boundaries :=
 
 /-- Number of blocks in a `CompositionAsSet`. -/
 def length : ℕ :=
-  Finset.card c.boundaries - 1
+  Finset.card c.boundaries ∸ 1
 
 theorem card_boundaries_eq_succ_length : c.boundaries.card = c.length + 1 :=
-  (tsub_eq_iff_eq_add_of_le (Nat.succ_le_of_lt c.card_boundaries_pos)).mp rfl
+  (Nat.monus_eq_iff_eq_add_right (Nat.succ_le_of_lt c.card_boundaries_pos)).mp rfl
 
 theorem length_lt_card_boundaries : c.length < c.boundaries.card := by
   rw [c.card_boundaries_eq_succ_length]
   exact Nat.lt_add_one _
 
 theorem lt_length (i : Fin c.length) : (i : ℕ) + 1 < c.boundaries.card :=
-  lt_tsub_iff_right.mp i.2
+  Nat.lt_monus_iff_add_lt.mp i.2
 
 theorem lt_length' (i : Fin c.length) : (i : ℕ) < c.boundaries.card :=
   lt_of_le_of_lt (Nat.le_succ i) (c.lt_length i)
@@ -901,12 +905,12 @@ theorem boundary_length : c.boundary ⟨c.length, c.length_lt_card_boundaries⟩
 
 /-- Size of the `i`-th block in a `CompositionAsSet`, seen as a function on `Fin c.length`. -/
 def blocksFun (i : Fin c.length) : ℕ :=
-  c.boundary ⟨(i : ℕ) + 1, c.lt_length i⟩ - c.boundary ⟨i, c.lt_length' i⟩
+  (c.boundary ⟨(i : ℕ) + 1, c.lt_length i⟩ : ℕ) ∸ (c.boundary ⟨i, c.lt_length' i⟩ : ℕ)
 
 theorem blocksFun_pos (i : Fin c.length) : 0 < c.blocksFun i :=
   haveI : (⟨i, c.lt_length' i⟩ : Fin c.boundaries.card) < ⟨i + 1, c.lt_length i⟩ :=
     Nat.lt_succ_self _
-  lt_tsub_iff_left.mpr ((c.boundaries.orderEmbOfFin rfl).strictMono this)
+  Nat.monus_pos_of_lt ((c.boundaries.orderEmbOfFin rfl).strictMono this)
 
 /-- List of the sizes of the blocks in a `CompositionAsSet`. -/
 def blocks (c : CompositionAsSet n) : List ℕ :=
@@ -925,9 +929,11 @@ theorem blocks_partial_sum {i : ℕ} (h : i < c.boundaries.card) :
     have A : i < c.blocks.length := by
       rw [c.card_boundaries_eq_succ_length] at h
       simp [blocks, Nat.lt_of_succ_lt_succ h]
-    have B : i < c.boundaries.card := lt_of_lt_of_le A (by simp [blocks, length])
+    have B : i < c.boundaries.card := lt_of_lt_of_le A (by simp [blocks, length, Nat.monus_le])
     rw [sum_take_succ _ _ A, IH B]
-    simp [blocks, blocksFun]
+    simp only [blocks, List.getElem_ofFn, blocksFun]
+    exact Nat.add_monus_cancel_of_le
+      (c.boundary.monotone (show (⟨i, B⟩ : Fin c.boundaries.card) ≤ ⟨i + 1, h⟩ from Nat.le_succ i))
 
 theorem mem_boundaries_iff_exists_blocks_sum_take_eq {j : Fin (n + 1)} :
     j ∈ c.boundaries ↔ ∃ i < c.boundaries.card, (c.blocks.take i).sum = j := by
@@ -1030,6 +1036,6 @@ def compositionEquiv (n : ℕ) : Composition n ≃ CompositionAsSet n where
 instance compositionFintype (n : ℕ) : Fintype (Composition n) :=
   Fintype.ofEquiv _ (compositionEquiv n).symm
 
-theorem composition_card (n : ℕ) : Fintype.card (Composition n) = 2 ^ (n - 1) := by
+theorem composition_card (n : ℕ) : Fintype.card (Composition n) = 2 ^ (n ∸ 1) := by
   rw [← compositionAsSet_card n]
   exact Fintype.card_congr (compositionEquiv n)

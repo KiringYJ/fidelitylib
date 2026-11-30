@@ -302,7 +302,7 @@ theorem unpair : Computable Nat.unpair :=
 theorem succ : Computable Nat.succ :=
   Primrec.succ.to_comp
 
-theorem pred : Computable Nat.pred :=
+theorem pred : Computable (fun n : ℕ => n ∸ 1) :=
   Primrec.pred.to_comp
 
 theorem nat_bodd : Computable Nat.bodd :=
@@ -509,7 +509,7 @@ theorem rfindOpt {f : α → ℕ → Option σ} (hf : Computable₂ f) :
 theorem nat_casesOn_right {f : α → ℕ} {g : α → σ} {h : α → ℕ →. σ} (hf : Computable f)
     (hg : Computable g) (hh : Partrec₂ h) : Partrec fun a => (f a).casesOn (some (g a)) (h a) :=
   (nat_rec hf hg (hh.comp fst (pred.comp <| hf.comp fst)).to₂).of_eq fun a => by
-    simp only [PFun.coe_val, Nat.pred_eq_sub_one]
+    simp only [PFun.coe_val]
     rcases f a with - | n
     · simp
     · refine ext fun b => ⟨fun H => ?_, fun H => ?_⟩

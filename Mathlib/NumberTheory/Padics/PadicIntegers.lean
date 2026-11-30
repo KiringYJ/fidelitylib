@@ -5,6 +5,7 @@ Authors: Robert Y. Lewis, Mario Carneiro, Johan Commelin
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.NumberTheory.Padics.PadicNumbers
 public import Mathlib.RingTheory.DiscreteValuationRing.Basic
 
@@ -244,7 +245,7 @@ lemma one_le_norm_iff {x : ℤ_[p]} :
 
 @[simp]
 lemma norm_natCast_p_sub_one :
-    ‖((p - 1 : ℕ) : ℤ_[p])‖ = 1 := by
+    ‖((p ∸ 1 : ℕ) : ℤ_[p])‖ = 1 := by
   simp [norm_def]
 
 private def cauSeq_to_rat_cauSeq (f : CauSeq ℤ_[p] norm) : CauSeq ℚ_[p] fun a => ‖a‖ :=

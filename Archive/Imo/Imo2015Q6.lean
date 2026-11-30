@@ -5,6 +5,7 @@ Authors: Jeremy Tan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.Order.Group.Abs
 public import Mathlib.Algebra.Order.Group.Int.Sum
@@ -146,7 +147,8 @@ lemma zero_mem_pool : 0 ∈ pool a t := by
 
 include ht in
 /-- The key observation, one term of the telescoping sum for the problem's expression. -/
-lemma sum_sub_sum_eq_sub : ∑ x ∈ pool a (t + 1), x - ∑ x ∈ pool a t, x = a t - b := by
+lemma sum_sub_sum_eq_sub :
+    ∑ x ∈ pool a (t + 1), x - ∑ x ∈ pool a t, x = a t - (b : ℤ) := by
   simp_rw [pool, sum_map, Equiv.coe_toEmbedding, Equiv.subRight_apply]
   have nms : a t ∉ (pool a t).erase 0 := by
     rw [mem_erase, not_and_or]; exact .inr (notMem_pool_self ha)
@@ -156,7 +158,7 @@ lemma sum_sub_sum_eq_sub : ∑ x ∈ pool a (t + 1), x - ∑ x ∈ pool a t, x =
 
 /-- The telescoping sum giving the part of the problem's expression within the modulus signs. -/
 lemma sum_telescope {m n : ℕ} (hm : N ≤ m) (hn : m < n) :
-    ∑ j ∈ Ico m n, (a j - b) = ∑ x ∈ pool a n, x - ∑ x ∈ pool a m, x :=
+    ∑ j ∈ Ico m n, (a j - (b : _root_.Int)) = ∑ x ∈ pool a n, x - ∑ x ∈ pool a m, x :=
   calc
     _ = ∑ j ∈ Ico m n, (∑ x ∈ pool a (j + 1), x - ∑ x ∈ pool a j, x) := by
       congr! 1 with j hj; rw [sum_sub_sum_eq_sub ha hbN]; simp at hj; lia
@@ -169,7 +171,7 @@ lemma le_sum_pool : ∑ i ∈ range b, (i : ℤ) ≤ ∑ x ∈ pool a t, x := by
   · rw [zero_add]
 
 include ht in
-lemma sum_pool_le : ∑ x ∈ pool a t, x ≤ ∑ i ∈ range (b - 1), (2014 - i : ℤ) := by
+lemma sum_pool_le : ∑ x ∈ pool a t, x ≤ ∑ i ∈ range (b ∸ 1), (2014 - (i : _root_.Int) : ℤ) := by
   have zmp := zero_mem_pool ha hbN ht
   rw [← insert_erase zmp, sum_insert (notMem_erase _ _), zero_add]
   convert! sum_le_sum_range fun x mx ↦ ?_
@@ -184,18 +186,19 @@ theorem result (ha : Condition a) :
   have bp := b_pos ha hbN
   use b, Int.natCast_pos.mpr bp, N; intro m hm n hn; rw [sum_telescope ha hbN hm hn]
   calc
-    _ ≤ ∑ i ∈ range (b - 1), (2014 - i : ℤ) - ∑ i ∈ range b, (i : ℤ) :=
+    _ ≤ ∑ i ∈ range (b ∸ 1), (2014 - (i : _root_.Int) : ℤ) - ∑ i ∈ range b, (i : ℤ) :=
       abs_sub_le_of_le_of_le (le_sum_pool ha hbN (hm.trans hn.le))
         (sum_pool_le ha hbN (hm.trans hn.le)) (le_sum_pool ha hbN hm) (sum_pool_le ha hbN hm)
-    _ = (b - 1) * (2015 - b) := by
-      nth_rw 2 [← Nat.sub_one_add_one_eq_of_pos bp]
-      rw [← sum_flip, sum_range_succ, tsub_self, Nat.cast_zero, add_zero, ← sum_sub_distrib]
-      have sc : ∀ x ∈ range (b - 1), (2014 - x - (b - 1 - x : ℕ)) = (2015 - b : ℤ) := fun x mx ↦ by
-        rw [mem_range] at mx; lia
-      rw [sum_congr rfl sc, sum_const, card_range, nsmul_eq_mul, Nat.cast_pred bp]
+    _ = ((b : _root_.Int) - 1) * (2015 - (b : _root_.Int)) := by
+      nth_rw 2 [← Nat.monus_one_add_one_eq_of_pos bp]
+      rw [← sum_flip, sum_range_succ, Nat.monus_self, Nat.cast_zero, add_zero, ← sum_sub_distrib]
+      have sc : ∀ x ∈ range (b ∸ 1), 2014 - (x : ℤ) - ((b ∸ 1 ∸ x : ℕ) : ℤ) = 2015 - (b : ℤ) :=
+        fun x mx ↦ by
+          rw [mem_range] at mx; lia
+      rw [sum_congr rfl sc, sum_const, card_range, nsmul_eq_mul, Nat.cast_monus_one bp]
     _ ≤ _ := by
       rw [← mul_le_mul_iff_right₀ zero_lt_four, ← mul_assoc,
-        show 4 * 1007 ^ 2 = ((b - 1 : ℤ) + (2015 - b)) ^ 2 by simp]
+        show 4 * 1007 ^ 2 = (((b : _root_.Int) - 1 : ℤ) + (2015 - (b : _root_.Int))) ^ 2 by simp]
       exact four_mul_le_sq_add ..
 
 end Imo2015Q6

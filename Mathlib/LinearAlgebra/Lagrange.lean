@@ -5,6 +5,7 @@ Authors: Kenny Lau, Wrenna Robson
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Group.Finset.Pi
 public import Mathlib.Algebra.Polynomial.FieldDivision
 public import Mathlib.LinearAlgebra.Vandermonde
@@ -246,13 +247,13 @@ theorem eval_basis_of_ne {hvi : ∀ ⦃k⦄, k ∈ s → v i = v k → i = k} (h
 
 @[simp]
 theorem natDegree_basis {hvi : ∀ ⦃j⦄, j ∈ s → v i = v j → i = j} (hi : i ∈ s) :
-    (Lagrange.basis s v i hvi).natDegree = #s - 1 := by
+    (Lagrange.basis s v i hvi).natDegree = #s ∸ 1 := by
   rw [Lagrange.basis, natDegree_C_mul inv_ne_zero,
     natDegree_prod_of_monic (h := fun j _ => monic_X_sub_C (v j))]
   simp only [natDegree_X_sub_C, sum_const, smul_eq_mul, mul_one, card_erase_of_mem hi]
 
 theorem degree_basis {hvi : ∀ ⦃j⦄, j ∈ s → v i = v j → i = j} (hi : i ∈ s) :
-    (Lagrange.basis s v i hvi).degree = ↑(#s - 1) := by
+    (Lagrange.basis s v i hvi).degree = ↑(#s ∸ 1) := by
   rw [degree_eq_natDegree basis_ne_zero, natDegree_basis hi]
 
 theorem sum_basis (hvs : Set.InjOn v s) (hs : s.Nonempty) :
@@ -261,7 +262,7 @@ theorem sum_basis (hvs : Set.InjOn v s) (hs : s.Nonempty) :
   · rw [Nat.cast_withBot, Finset.sup_lt_iff (WithBot.bot_lt_coe #s)]
     intro i _
     rw [degree_basis i.2, Nat.cast_withBot, WithBot.coe_lt_coe]
-    exact Nat.pred_lt (card_ne_zero_of_mem i.2)
+    exact Nat.monus_one_lt (card_ne_zero_of_mem i.2)
   · rw [degree_one, ← WithBot.coe_zero, Nat.cast_withBot, WithBot.coe_lt_coe]
     exact Nonempty.card_pos hs
   · intro i hi
@@ -330,7 +331,7 @@ theorem eval_interpolate_at_node {hvs : Set.InjOn v s} (hi : i ∈ s) :
   rw [eval_basis_of_ne (fun h => ne_of_mem_erase H (Subtype.ext h)) hi, mul_zero]
 
 theorem degree_interpolate_le {hvs : Set.InjOn v s} :
-    (interpolate s v hvs r).degree ≤ ↑(#s - 1) := by
+    (interpolate s v hvs r).degree ≤ ↑(#s ∸ 1) := by
   refine (degree_sum_le _ _).trans ?_
   rw [Finset.sup_le_iff]
   intro i _
@@ -346,10 +347,10 @@ theorem degree_interpolate_lt {hvs : Set.InjOn v s} : (interpolate s v hvs r).de
     exact WithBot.bot_lt_coe _
   · refine lt_of_le_of_lt (degree_interpolate_le _) ?_
     rw [Nat.cast_withBot, WithBot.coe_lt_coe]
-    exact Nat.sub_lt (Nonempty.card_pos h) zero_lt_one
+    exact Nat.monus_lt (Nonempty.card_pos h) zero_lt_one
 
 theorem degree_interpolate_erase_lt {hvs : Set.InjOn v (s.erase i)} (hi : i ∈ s) :
-    (interpolate (s.erase i) v hvs r).degree < ↑(#s - 1) := by
+    (interpolate (s.erase i) v hvs r).degree < ↑(#s ∸ 1) := by
   rw [← Finset.card_erase_of_mem hi]
   exact degree_interpolate_lt _
 
@@ -418,11 +419,11 @@ theorem interpolate_eq_sum_interpolate_insert_sdiff {hvt : Set.InjOn v t} (hs : 
     intro i _
     have hs : 1 ≤ #s := Nonempty.card_pos ⟨_, i.2⟩
     have hst' : #s ≤ #t := card_le_card hst
-    have H : #t = 1 + (#t - #s) + (#s - 1) := by
-      rw [add_assoc, tsub_add_tsub_cancel hst' hs, ← add_tsub_assoc_of_le (hs.trans hst'),
-        Nat.succ_add_sub_one, zero_add]
+    have H : #t = 1 + (#t ∸ #s) + (#s ∸ 1) := by
+      rw [add_assoc, Nat.monus_add_monus_cancel hst' hs, ← Nat.add_monus_assoc (hs.trans hst'),
+        Nat.succ_add_monus_one, zero_add]
     rw [degree_basis i.2, H, WithBot.coe_add, Nat.cast_withBot,
-      WithBot.add_lt_add_iff_right (@WithBot.coe_ne_bot _ (#s - 1))]
+      WithBot.add_lt_add_iff_right (@WithBot.coe_ne_bot _ (#s ∸ 1))]
     convert! degree_interpolate_lt _
     rw [card_insert_of_notMem (notMem_sdiff_of_mem_right i.2), card_sdiff_of_subset hst, add_comm]
   · simp_rw [eval_finsetSum, eval_mul]
@@ -473,7 +474,7 @@ theorem iterate_derivative_interpolate {hvs : Set.InjOn v s} {k : ℕ} (hk : k <
     derivative^[k] (interpolate s v hvs r) =
       k.factorial * ∑ i : s,
         C (Checked.div (r i) (∏ j ∈ s.erase i, (v i - v j)) (isUnit_prod_sub (hvs i.2))) *
-          ∑ t ∈ (s.erase i).powersetCard (#s - (k + 1)), ∏ a ∈ t, (X - C (v a)) := by
+          ∑ t ∈ (s.erase i).powersetCard (#s ∸ (k + 1)), ∏ a ∈ t, (X - C (v a)) := by
   classical
   simp_rw [interpolate_eq_sum, iterate_derivative_sum, iterate_derivative_C_mul,
     mul_sum (univ : Finset s), ← mul_assoc, mul_comm (k.factorial : F[X]), mul_assoc]
@@ -483,10 +484,10 @@ theorem iterate_derivative_interpolate {hvs : Set.InjOn v s} {k : ℕ} (hk : k <
   calc
     derivative^[k] (∏ j ∈ s.erase i, (X - C (v j))) =
     derivative^[k] (∏ vj ∈ (s.erase i).image v, (X - C vj)) := by rw [Finset.prod_image hvs']
-    _ = k.factorial * ∑ t ∈ ((s.erase i).image v).powersetCard (#s - (k + 1)),
+    _ = k.factorial * ∑ t ∈ ((s.erase i).image v).powersetCard (#s ∸ (k + 1)),
           ∏ va ∈ t, (X - C va) := by
         grind [iterate_derivative_prod_X_sub_C]
-    _ = k.factorial * ∑ t ∈ (s.erase i).powersetCard (#s - (k + 1)), ∏ a ∈ t, (X - C (v a)) := by
+    _ = k.factorial * ∑ t ∈ (s.erase i).powersetCard (#s ∸ (k + 1)), ∏ a ∈ t, (X - C (v a)) := by
         rw [powersetCard_eq_filter, powerset_image, eq_comm]
         congrm k.factorial * ?_
         refine sum_nbij (·.image v) (fun a ha ↦ ?hi) ?i_inj (fun t ht ↦ ?i_surj) fun a ha ↦ ?h
@@ -500,13 +501,13 @@ theorem eval_iterate_derivative_eq_sum (hvs : Set.InjOn v s) {P : Polynomial F} 
     (derivative^[k] P).eval x =
       k.factorial * ∑ i : s,
         Checked.div (P.eval (v i)) (∏ j ∈ s.erase i, (v i - v j)) (isUnit_prod_sub (hvs i.2)) *
-          ∑ t ∈ (s.erase i).powersetCard (#s - (k + 1)), ∏ a ∈ t, (x - v a) := by
+          ∑ t ∈ (s.erase i).powersetCard (#s ∸ (k + 1)), ∏ a ∈ t, (x - v a) := by
   nth_rewrite 1 [eq_interpolate hvs hP, iterate_derivative_interpolate _ hk]
   simp [eval_finsetSum, eval_prod]
 
 theorem coeff_eq_sum
     (hvs : Set.InjOn v s) {P : Polynomial F} (hP : P.degree < #s) :
-    P.coeff (#s - 1) = ∑ i : s,
+    P.coeff (#s ∸ 1) = ∑ i : s,
       Checked.div (P.eval (v i)) (∏ j ∈ s.erase i, (v i - v j)) (isUnit_prod_sub (hvs i.2)) := by
   nth_rewrite 1 [eq_interpolate hvs hP, interpolate_apply, finsetSum_coeff]
   congr! with i hi
@@ -520,7 +521,7 @@ theorem leadingCoeff_eq_sum
   lift P.degree to ℕ using (by contrapose! hP; simp [hP]) with deg hdeg
   rw [← WithBot.coe_one, ← WithBot.coe_add] at hP
   replace hP : #s = deg + 1 := WithBot.coe_eq_coe.mp hP
-  have hdegree : P.degree = ↑(#s - 1) := hdeg.symm.trans (WithBot.coe_eq_coe.mpr (by grind))
+  have hdegree : P.degree = ↑(#s ∸ 1) := hdeg.symm.trans (WithBot.coe_eq_coe.mpr (by grind))
   rw [leadingCoeff, natDegree_eq_of_degree_eq_some hdegree]
   exact coeff_eq_sum hvs (by rw [hdegree]; norm_cast; lia)
 

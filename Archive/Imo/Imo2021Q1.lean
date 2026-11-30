@@ -5,6 +5,7 @@ Authors: Mantas Bakšys
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Order.Interval.Finset.Nat
 public import Mathlib.Tactic.IntervalCases
 public import Mathlib.Tactic.Linarith
@@ -57,8 +58,8 @@ lemma exists_numbers_in_interval {n : ℕ} (hn : 100 ≤ n) :
   have h₃ : 10 ≤ (n + 1).sqrt := by
     rw [Nat.le_sqrt]
     lia
-  rw [← Nat.sub_add_cancel hn'] at h₁ h₂ h₃
-  set l := (n + 1).sqrt - 1
+  rw [← Nat.monus_add_cancel_of_le hn'] at h₁ h₂ h₃
+  set l := (n + 1).sqrt ∸ 1
   refine ⟨l, ?_, ?_⟩
   · calc n + 4 * l ≤ (l ^ 2 + 4 * l + 2) + 4 * l := by linarith only [h₂]
       _ ≤ 2 * l ^ 2 := by nlinarith only [h₃]
@@ -71,8 +72,8 @@ lemma exists_triplet_summing_to_squares {n : ℕ} (hn : 100 ≤ n) :
   have hl : 1 < l := by contrapose! hl1; interval_cases l <;> linarith
   have h₁ : 4 * l ≤ 2 * l ^ 2 := by lia
   have h₂ : 1 ≤ 2 * l := by lia
-  refine ⟨2 * l ^ 2 - 4 * l, 2 * l ^ 2 + 1, 2 * l ^ 2 + 4 * l, ?_, ?_, ?_,
-    ⟨?_, ⟨2 * l - 1, ?_⟩, ⟨2 * l, ?_⟩, 2 * l + 1, ?_⟩⟩
+  refine ⟨2 * l ^ 2 ∸ 4 * l, 2 * l ^ 2 + 1, 2 * l ^ 2 + 4 * l, ?_, ?_, ?_,
+    ⟨?_, ⟨2 * l ∸ 1, ?_⟩, ⟨2 * l, ?_⟩, 2 * l + 1, ?_⟩⟩
   all_goals zify [h₁, h₂]; linarith
 
 -- Since it will be more convenient to work with sets later on, we will translate the above claim

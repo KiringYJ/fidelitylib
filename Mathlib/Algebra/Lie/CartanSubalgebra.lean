@@ -76,7 +76,8 @@ theorem isCartanSubalgebra_iff_isUcsLimit : H.IsCartanSubalgebra ↔ H.toLieSubm
       le_antisymm hk
         (LieSubmodule.ucs_le_of_normalizer_eq_self H.normalizer_eq_self_of_isCartanSubalgebra k)
     refine ⟨k, fun l hl => ?_⟩
-    rw [← Nat.sub_add_cancel hl, LieSubmodule.ucs_add, ← hk,
+    obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hl
+    rw [Nat.add_comm k d, LieSubmodule.ucs_add, ← hk,
       LieSubalgebra.ucs_eq_self_of_isCartanSubalgebra]
   · rintro ⟨k, hk⟩
     exact

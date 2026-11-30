@@ -191,7 +191,7 @@ theorem volume_Iio {a : ℝ} : volume (Iio a) = ∞ :=
   top_unique <|
     le_of_tendsto' ENNReal.tendsto_nat_nhds_top fun n =>
       calc
-        (n : ℝ≥0∞) = volume (Ioo (a - n) a) := by simp
+        (n : ℝ≥0∞) = volume (Ioo (a - (n : _root_.Real)) a) := by simp
         _ ≤ volume (Iio a) := measure_mono Ioo_subset_Iio_self
 
 @[simp]

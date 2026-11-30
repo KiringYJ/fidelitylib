@@ -588,10 +588,12 @@ lemma totalDegree_coeff_optionEquivLeft_add_le
   classical
   by_cases hpi : (optionEquivLeft R S₁ p).coeff i = 0
   · rw [hpi]; simpa
-  rw [totalDegree, add_comm, Finset.add_sup (by simpa only [support_nonempty]), Finset.sup_le_iff]
+  have hmono : Monotone (fun d : ℕ ↦ d + i) := fun _ _ h ↦ Nat.add_le_add_right h i
+  rw [totalDegree, Finset.apply_sup_eq_sup_comp_of_nonempty hmono (support_nonempty.mpr hpi),
+    Finset.sup_le_iff]
   intro σ hσ
   refine le_trans ?_ (Finset.le_sup (b := σ.embDomain .some + .single .none i) ?_)
-  · simp [Finsupp.sum_add_index, Finsupp.sum_embDomain, add_comm i]
+  · simp [Finsupp.sum_add_index, Finsupp.sum_embDomain]
   · simpa [mem_support_iff, ← optionEquivLeft_coeff_some_coeff_none R S₁] using hσ
 
 set_option backward.isDefEq.respectTransparency false in

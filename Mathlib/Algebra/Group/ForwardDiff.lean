@@ -5,6 +5,7 @@ Authors: Giulio Caflisch, David Loeffler, Yu Shao, Weijie Jiang, BeiBei Xiong
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.BigOperators.Pi
 public import Mathlib.Algebra.Group.AddChar
 public import Mathlib.Algebra.Module.Submodule.LinearMap
@@ -145,7 +146,7 @@ Express the `n`-th forward difference of `f` at `y` in terms of the values `f (y
 `0 ≤ k ≤ n`.
 -/
 theorem fwdDiff_iter_eq_sum_shift (f : M → G) (n : ℕ) (y : M) :
-    Δ_[h]^[n] f y = ∑ k ∈ range (n + 1), ((-1 : ℤ) ^ (n - k) * n.choose k) • f (y + k • h) := by
+    Δ_[h]^[n] f y = ∑ k ∈ range (n + 1), ((-1 : ℤ) ^ (n ∸ k) * n.choose k) • f (y + k • h) := by
   -- rewrite in terms of `(shiftₗ - 1) ^ n`
   have : fwdDiffₗ M G h = shiftₗ M G h - 1 := by simp only [shiftₗ, add_sub_cancel_right]
   rw [← coe_fwdDiffₗ, this, ← Module.End.pow_apply]
@@ -155,8 +156,8 @@ theorem fwdDiff_iter_eq_sum_shift (f : M → G) (n : ℕ) (y : M) :
   · simp only [sub_eq_add_neg]
   · rw [LinearMap.sum_apply, sum_apply]
     congr 1 with k
-    have : ((-1) ^ (n - k) * n.choose k : Module.End ℤ (M → G))
-              = ↑((-1) ^ (n - k) * n.choose k : ℤ) := by norm_cast
+    have : ((-1) ^ (n ∸ k) * n.choose k : Module.End ℤ (M → G))
+              = ↑((-1) ^ (n ∸ k) * n.choose k : ℤ) := by norm_cast
     rw [mul_assoc, Module.End.mul_apply, this, Module.End.intCast_apply, map_smul,
       Pi.smul_apply, shiftₗ_pow_apply]
 

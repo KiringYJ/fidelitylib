@@ -475,7 +475,7 @@ theorem exists_le_iSup_basicOpen_and_smul_eq_smul_and_eq_const
     · module
     · module
     have : n i j + 1 ≤ N := (t ×ˢ t).le_sup (f := fun x ↦ n x.1 x.2 + 1) (b := ⟨_, _⟩) (by simp)
-    rw [← Nat.sub_add_cancel this, pow_add, mul_smul, mul_smul]
+    rw [← Nat.monus_add_cancel_of_le this, pow_add, mul_smul, mul_smul]
     congr 1
     have h := (hn i j).symm
     module_nf at h ⊢

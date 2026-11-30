@@ -5,6 +5,7 @@ Authors: Julian Kuelshammer
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.CharP.Algebra
 public import Mathlib.Algebra.CharP.Invertible
 public import Mathlib.Algebra.CharP.Lemmas
@@ -61,19 +62,19 @@ variable {R S : Type*} [CommRing R] [CommRing S] (k : ℕ) (a : R)
 /-- `dickson` is the `n`-th (generalised) Dickson polynomial of the `k`-th kind associated to the
 element `a ∈ R`. -/
 noncomputable def dickson : ℕ → R[X]
-  | 0 => 3 - k
+  | 0 => 3 - (k : R[X])
   | 1 => X
   | n + 2 => X * dickson (n + 1) - C a * dickson n
 
 @[simp]
-theorem dickson_zero : dickson k a 0 = 3 - k :=
+theorem dickson_zero : dickson k a 0 = 3 - (k : R[X]) :=
   rfl
 
 @[simp]
 theorem dickson_one : dickson k a 1 = X :=
   rfl
 
-theorem dickson_two : dickson k a 2 = X ^ 2 - C a * (3 - k : R[X]) := by
+theorem dickson_two : dickson k a 2 = X ^ 2 - C a * (3 - (k : R[X])) := by
   simp only [dickson, sq]
 
 @[simp]
@@ -81,7 +82,7 @@ theorem dickson_add_two (n : ℕ) :
     dickson k a (n + 2) = X * dickson k a (n + 1) - C a * dickson k a n := by rw [dickson]
 
 theorem dickson_of_two_le {n : ℕ} (h : 2 ≤ n) :
-    dickson k a n = X * dickson k a (n - 1) - C a * dickson k a (n - 2) := by
+    dickson k a n = X * dickson k a (n ∸ 1) - C a * dickson k a (n ∸ 2) := by
   obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le h
   rw [add_comm]
   exact dickson_add_two k a n
@@ -122,7 +123,8 @@ There is exactly one other Lambda structure on `ℤ[X]` in terms of binomial pol
 theorem dickson_one_one_eval_add_inv (x y : R) (h : x * y = 1) :
     ∀ n, (dickson 1 (1 : R) n).eval (x + y) = x ^ n + y ^ n
   | 0 => by
-    simp only [pow_zero, dickson_zero]; norm_num
+    simp only [pow_zero, dickson_zero]
+    norm_num
   | 1 => by simp only [eval_X, dickson_one, pow_one]
   | n + 2 => by
     simp only [eval_sub, eval_mul, dickson_one_one_eval_add_inv x y h _, eval_X, dickson_add_two,
@@ -240,7 +242,7 @@ theorem dickson_one_one_zmod_p (p : ℕ) [Fact p.Prime] : dickson 1 (1 : ZMod p)
       refine h.biUnion fun x _ => ?_
       -- The following quadratic polynomial has as solutions the nonzero `y` for which
       -- `x = y + y⁻¹`.
-      let φ : K[X] := X ^ 2 - C x * X + 1
+      let φ : K[X] := (X : K[X]) ^ 2 - C x * X + (1 : K[X])
       have hφ : φ ≠ 0 := by
         intro H
         have : φ.eval 0 = 0 := by rw [H, eval_zero]

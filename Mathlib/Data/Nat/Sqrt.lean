@@ -116,10 +116,10 @@ lemma sqrt_mul_sqrt_lt_succ' (n : ℕ) : sqrt n ^ 2 < n + 1 :=
   Nat.lt_succ_iff.mpr (sqrt_le' _)
 
 lemma succ_le_succ_sqrt (n : ℕ) : n + 1 ≤ (sqrt n + 1) * (sqrt n + 1) :=
-  le_of_pred_lt (lt_succ_sqrt _)
+  Nat.succ_le_of_lt (lt_succ_sqrt n)
 
 lemma succ_le_succ_sqrt' (n : ℕ) : n + 1 ≤ (sqrt n + 1) ^ 2 :=
-  le_of_pred_lt (lt_succ_sqrt' _)
+  Nat.succ_le_of_lt (lt_succ_sqrt' n)
 
 /-- There are no perfect squares strictly between m² and (m+1)² -/
 lemma not_exists_sq (hl : m * m < n) (hr : n < (m + 1) * (m + 1)) : ¬∃ t, t * t = n := by

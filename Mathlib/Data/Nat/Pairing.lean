@@ -6,6 +6,7 @@ Authors: Leonardo de Moura, Mario Carneiro
 module
 
 public import Mathlib.Algebra.Notation.Prod
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Nat.Sqrt
 public import Mathlib.Data.Set.Lattice.Image
 
@@ -21,8 +22,8 @@ This file defines a pairing function for the naturals as follows:
 20 21 22 23 24
 ```
 
-It has the advantage of being monotone in both directions and sending `⟦0, n^2 - 1⟧` to
-`⟦0, n - 1⟧²`.
+It has the advantage of being monotone in both directions and sending `⟦0, n^2 ∸ 1⟧` to
+`⟦0, n ∸ 1⟧²`.
 -/
 
 @[expose] public section
@@ -42,17 +43,18 @@ def pair (a b : ℕ) : ℕ :=
 @[pp_nodot]
 def unpair (n : ℕ) : ℕ × ℕ :=
   let s := sqrt n
-  if n - s * s < s then (n - s * s, s) else (s, n - s * s - s)
+  let r := n ∸ s * s
+  if r < s then (r, s) else (s, r ∸ s)
 
 @[simp]
 theorem pair_unpair (n : ℕ) : pair (unpair n).1 (unpair n).2 = n := by
   dsimp only [unpair]; let s := sqrt n
-  have sm : s * s + (n - s * s) = n := Nat.add_sub_cancel' (sqrt_le _)
+  have sm : s * s + (n ∸ s * s) = n := Nat.add_monus_cancel_of_le (sqrt_le _)
   split_ifs with h
   · simp [s, pair, h, sm]
-  · have hl : n - s * s - s ≤ s := Nat.sub_le_iff_le_add.2
-      (Nat.sub_le_iff_le_add'.2 <| by rw [← Nat.add_assoc]; apply sqrt_le_add)
-    simp [s, pair, hl.not_gt, Nat.add_assoc, Nat.add_sub_cancel' (le_of_not_gt h), sm]
+  · have hl : n ∸ s * s ∸ s ≤ s := Nat.monus_le_iff.2
+      (Nat.monus_le_iff.2 <| by rw [← Nat.add_assoc]; apply sqrt_le_add)
+    simp [s, pair, hl.not_gt, Nat.add_assoc, Nat.add_monus_cancel_of_le (le_of_not_gt h), sm]
 
 theorem pair_eq_of_unpair_eq {n a b} (H : unpair n = (a, b)) : pair a b = n := by
   simpa [H] using pair_unpair n
@@ -62,12 +64,12 @@ theorem unpair_pair (a b : ℕ) : unpair (pair a b) = (a, b) := by
   dsimp only [pair]; split_ifs with h
   · show unpair (b * b + a) = (a, b)
     have be : sqrt (b * b + a) = b := sqrt_add_eq _ (le_trans (le_of_lt h) (Nat.le_add_left _ _))
-    simp [unpair, be, Nat.add_sub_cancel_left, h]
+    simp [unpair, be, h]
   · show unpair (a * a + a + b) = (a, b)
     have ae : sqrt (a * a + (a + b)) = a := by
       rw [sqrt_add_eq]
       exact Nat.add_le_add_left (le_of_not_gt h) _
-    simp [unpair, ae, Nat.add_assoc, Nat.add_sub_cancel_left]
+    simp [unpair, ae, Nat.add_assoc]
 
 /-- An equivalence between `ℕ × ℕ` and `ℕ`. -/
 @[simps -fullyApplied]
@@ -84,11 +86,11 @@ theorem pair_eq_pair {a b c d : ℕ} : pair a b = pair c d ↔ a = c ∧ b = d :
 theorem unpair_lt {n : ℕ} (n1 : 1 ≤ n) : (unpair n).1 < n := by
   let s := sqrt n
   simp only [unpair]
-  by_cases h : n - s * s < s <;> simp only [h, ↓reduceIte, gt_iff_lt, s]
+  by_cases h : n ∸ s * s < s <;> simp only [h, ↓reduceIte, gt_iff_lt, s]
   · exact lt_of_lt_of_le h (sqrt_le_self _)
   · simp only [not_lt] at h
     have s0 : 0 < s := sqrt_pos.2 n1
-    exact lt_of_le_of_lt h (Nat.sub_lt n1 (Nat.mul_pos s0 s0))
+    exact lt_of_le_of_lt h (Nat.monus_lt n1 (Nat.mul_pos s0 s0))
 
 @[simp]
 theorem unpair_zero : unpair 0 = 0 := by

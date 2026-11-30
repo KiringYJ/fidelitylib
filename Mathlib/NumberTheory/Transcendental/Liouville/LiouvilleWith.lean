@@ -251,10 +251,10 @@ theorem sub_int (h : LiouvilleWith p x) (m : ℤ) : LiouvilleWith p (x - m) :=
   sub_int_iff.2 h
 
 @[simp]
-theorem sub_nat_iff : LiouvilleWith p (x - n) ↔ LiouvilleWith p x := by
+theorem sub_nat_iff : LiouvilleWith p (x - (n : ℝ)) ↔ LiouvilleWith p x := by
   rw [← Rat.cast_natCast, sub_rat_iff]
 
-theorem sub_nat (h : LiouvilleWith p x) (n : ℕ) : LiouvilleWith p (x - n) :=
+theorem sub_nat (h : LiouvilleWith p x) (n : ℕ) : LiouvilleWith p (x - (n : ℝ)) :=
   sub_nat_iff.2 h
 
 @[simp]
@@ -270,9 +270,9 @@ theorem int_sub (h : LiouvilleWith p x) (m : ℤ) : LiouvilleWith p (m - x) :=
   int_sub_iff.2 h
 
 @[simp]
-theorem nat_sub_iff : LiouvilleWith p (n - x) ↔ LiouvilleWith p x := by simp [sub_eq_add_neg]
+theorem nat_sub_iff : LiouvilleWith p ((n : ℝ) - x) ↔ LiouvilleWith p x := by simp [sub_eq_add_neg]
 
-theorem nat_sub (h : LiouvilleWith p x) (n : ℕ) : LiouvilleWith p (n - x) :=
+theorem nat_sub (h : LiouvilleWith p x) (n : ℕ) : LiouvilleWith p ((n : ℝ) - x) :=
   nat_sub_iff.2 h
 
 theorem ne_cast_int (h : LiouvilleWith p x) (hp : 1 < p) (m : ℤ) : x ≠ m := by

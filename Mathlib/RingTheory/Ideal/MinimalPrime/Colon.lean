@@ -6,6 +6,7 @@ Authors: Thomas Browning
 
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.RingTheory.Finiteness.Ideal
 public import Mathlib.RingTheory.Ideal.MinimalPrime.Noetherian
 public import Mathlib.RingTheory.Noetherian.Basic
@@ -52,14 +53,16 @@ theorem exists_eq_colon_of_mem_minimalPrimes [IsNoetherianRing R]
   obtain ⟨hn0, J, hJ, hJI⟩ := Nat.find_spec key
   -- let `n` be minimal such that there exists an ideal `J` with `I ^ n * J ≤ ann` and `¬ J ≠ I`
   set n := Nat.find key
-  -- the minimality of `n` will allow us to pick `x'` from the ideal `K = I ^ (n - 1) * J`
-  let K := I ^ (n - 1) * J
+  -- the minimality of `n` will allow us to pick `x'` from the ideal `K = I ^ (n ∸ 1) * J`
+  let K := I ^ (n ∸ 1) * J
   -- we want `I = colon N {x'}`, and we have `I ≤ colon N {y • x}` for every `y ∈ K` (uses `n ≠ 0`)
   have step1 : ∀ y ∈ K, I ≤ colon N {y • x} := by
     intro y hy p hp
     rw [mem_colon_singleton, smul_smul, ← mem_colon_singleton]
     apply hJ
-    simpa [K, ← mul_assoc, mul_pow_sub_one hn0] using mul_mem_mul hp hy
+    have hpow : I * I ^ (n ∸ 1) = I ^ n := by
+      rw [← pow_succ', Nat.monus_add_cancel_of_le (Nat.one_le_iff_ne_zero.mpr hn0)]
+    simpa [K, ← mul_assoc, hpow] using mul_mem_mul hp hy
   clear hn0
   -- so it suffices to find a single `y ∈ K` with `colon N {y • x} ≤ I`
   suffices step2 : ∃ y : K, colon N {y • x} ≤ I by
@@ -88,11 +91,11 @@ theorem exists_eq_colon_of_mem_minimalPrimes [IsNoetherianRing R]
     rw [mul_comm, Ideal.span_singleton_mul_le_iff]
     intro i hi
     simpa only [ann, mem_colon_singleton, mul_comm, mul_smul] using hz' hi
-  -- but now `K = I ^ (n - 1) * J` contradicts the minimality of `n`
-  have hK : I ^ (n - 1) * (J * Ideal.span {z}) ≤ ann ∧ ¬ J * Ideal.span {z} ≤ I := by
+  -- but now `K = I ^ (n ∸ 1) * J` contradicts the minimality of `n`
+  have hK : I ^ (n ∸ 1) * (J * Ideal.span {z}) ≤ ann ∧ ¬ J * Ideal.span {z} ≤ I := by
     rw [← mul_assoc, hI.isPrime.mul_le, not_or, Ideal.span_singleton_le_iff_mem]
     exact ⟨hz', hJI, hz⟩
-  by_cases hn' : n - 1 = 0
+  by_cases hn' : n ∸ 1 = 0
   · simp [K, show n = 1 by grind] at hz'
     exact (hK.2 (hz'.trans hI.le)).elim
   · grind [Nat.find_min' key ⟨hn', J * Ideal.span {z}, hK⟩]

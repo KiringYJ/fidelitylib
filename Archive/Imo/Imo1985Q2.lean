@@ -5,6 +5,7 @@ Authors: Jeremy Tan, David Renshaw
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Ring.Canonical
 public import Mathlib.Algebra.Order.Star.Basic
 public import Mathlib.Data.Int.NatAbs
@@ -43,7 +44,8 @@ open Nat
 /-- The conditions on the problem's coloring `C`.
 Although its domain is all of `ℕ`, we only care about its values in `Set.Ico 1 n`. -/
 def Condition (n j : ℕ) (C : ℕ → Fin 2) : Prop :=
-  (∀ i ∈ Set.Ico 1 n, C i = C (n - i)) ∧ (∀ i ∈ Set.Ico 1 n, i ≠ j → C i = C (j - i : ℤ).natAbs)
+  (∀ i ∈ Set.Ico 1 n, C i = C (n ∸ i)) ∧
+    (∀ i ∈ Set.Ico 1 n, i ≠ j → C i = C ((j : ℤ) - (i : ℤ)).natAbs)
 
 /-- For `1 ≤ k < n`, `k * j % n` has the same color as `j`. -/
 lemma C_mul_mod {n j : ℕ} (hn : 3 ≤ n) (hj : j ∈ Set.Ico 1 n) (cpj : Nat.Coprime n j)
@@ -65,16 +67,19 @@ lemma C_mul_mod {n j : ℕ} (hn : 3 ≤ n) (hj : j ∈ Set.Ico 1 n) (cpj : Nat.C
     rw [← ih ⟨hk₁, Nat.lt_of_succ_lt hk.2⟩, hC.2 _ b₁ nej]
     rcases nej.lt_or_gt with h | h
     · rw [Int.natAbs_natCast_sub_natCast_of_ge h.le]
-      have b₂ : j - (k + 1) * j % n ∈ Set.Ico 1 n :=
-        ⟨Nat.sub_pos_iff_lt.mpr h, (Nat.sub_le ..).trans_lt hj.2⟩
-      have q : n - (j - (k + 1) * j % n) = (k + 1) * j % n + (n - j) % n := by
-        rw [tsub_tsub_eq_add_tsub_of_le h.le, add_comm, Nat.add_sub_assoc hj.2.le,
-          Nat.mod_eq_of_lt (show n - j < n by lia)]
-      rw [hC.1 _ b₂, q, ← Nat.add_mod_of_add_mod_lt (by lia), ← Nat.add_sub_assoc hj.2.le,
-        add_comm, Nat.add_sub_assoc (Nat.le_mul_of_pos_left _ hk.1), ← tsub_one_mul,
-        Nat.add_mod_left, add_tsub_cancel_right]
-    · rw [Int.natAbs_natCast_sub_natCast_of_le h.le, Nat.mod_sub_of_le h.le]
-      rw [add_mul, one_mul, add_tsub_cancel_right]
+      change C (j ∸ (k + 1) * j % n) = C (k * j % n)
+      have b₂ : j ∸ (k + 1) * j % n ∈ Set.Ico 1 n :=
+        ⟨Nat.monus_pos_iff_lt.mpr h, (Nat.monus_le ..).trans_lt hj.2⟩
+      have q : n ∸ (j ∸ (k + 1) * j % n) = (k + 1) * j % n + (n ∸ j) % n := by
+        rw [Nat.monus_monus_assoc hj.2.le h.le, Nat.mod_eq_of_lt (show n ∸ j < n by lia),
+          add_comm]
+      rw [hC.1 _ b₂, q, ← Nat.add_mod_of_add_mod_lt (by lia), ← Nat.add_monus_assoc hj.2.le,
+        add_comm, Nat.add_monus_assoc (Nat.le_mul_of_pos_left _ hk.1), ← Nat.monus_one_mul,
+        Nat.add_mod_left, Nat.add_monus_cancel_right]
+    · rw [Int.natAbs_natCast_sub_natCast_of_le h.le]
+      change C ((k + 1) * j % n ∸ j) = C (k * j % n)
+      rw [Nat.mod_sub_of_le h.le]
+      rw [add_mul, one_mul, Nat.add_monus_cancel_right]
 
 theorem result {n j : ℕ} (hn : 3 ≤ n) (hj : j ∈ Set.Ico 1 n) (cpj : Coprime n j)
     {C : ℕ → Fin 2} (hC : Condition n j C) {i : ℕ} (hi : i ∈ Set.Ico 1 n) :

@@ -110,7 +110,7 @@ lemma rpow_sub_intCast (hx : x ≠ 0) (y : ℝ) (n : ℤ) : x ^ (y - n) = x ^ y 
   simpa only [coe_rpow, NNReal.coe_div, NNReal.coe_zpow] using
     Real.rpow_sub_intCast (x := (x : ℝ)) (by simpa using hx) y n
 
-lemma rpow_sub_natCast (hx : x ≠ 0) (y : ℝ) (n : ℕ) : x ^ (y - n) = x ^ y / x ^ n := by
+lemma rpow_sub_natCast (hx : x ≠ 0) (y : ℝ) (n : ℕ) : x ^ (y - (n : ℝ)) = x ^ y / x ^ n := by
   apply NNReal.eq
   simpa only [coe_rpow, NNReal.coe_div, NNReal.coe_pow] using
     Real.rpow_sub_natCast (x := (x : ℝ)) (by simpa using hx) y n
@@ -133,7 +133,7 @@ lemma rpow_sub_intCast' {n : ℤ} (x : ℝ≥0) {hx : n < 0 → IsUnit x}
       (hxn := by simpa only [NNReal.coe_toRealHom, NNReal.coe_zpow] using! hxn.map NNReal.toRealHom)
 
 lemma rpow_sub_natCast' {n : ℕ} (x : ℝ≥0) {hxn : IsUnit (x ^ n)} :
-    x ^ (y - n) = x ^ y / x ^ n := by
+    x ^ (y - (n : _root_.Real)) = x ^ y / x ^ n := by
   apply NNReal.eq
   simpa only [coe_rpow, NNReal.coe_div, NNReal.coe_pow] using!
     Real.rpow_sub_natCast' (y := y) (n := n) x.2

@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Fib.Basic
 
 /-!
@@ -59,12 +60,12 @@ lemma IsZeckendorfRep.sum_fib_lt : ∀ {n l}, IsZeckendorfRep l → (∀ a ∈ (
   | _, [], _, hn => fib_pos.2 <| hn _ rfl
   | n, a :: l, hl, hn => by
     simp only [IsZeckendorfRep, cons_append, isChain_iff_pairwise, pairwise_cons] at hl
-    have : ∀ b, b ∈ head? (l ++ [0]) → b < a - 1 :=
-      fun b hb ↦ lt_tsub_iff_right.2 <| hl.1 _ <| mem_of_mem_head? hb
+    have : ∀ b, b ∈ head? (l ++ [0]) → b < a ∸ 1 :=
+      fun b hb ↦ Nat.lt_monus_iff_add_lt.2 <| hl.1 _ <| mem_of_mem_head? hb
     simp only [mem_append, mem_singleton, ← isChain_iff_pairwise, or_imp, forall_and, forall_eq,
       zero_add] at hl
     calc
-      fib a + (map fib l).sum < fib a + fib (a - 1) := by gcongr; exact sum_fib_lt hl.2 this
+      fib a + (map fib l).sum < fib a + fib (a ∸ 1) := by gcongr; exact sum_fib_lt hl.2 this
       _ ≤ fib n := by
         rw [add_comm, ← fib_add_one (hl.1.2.trans_lt' zero_lt_two).ne']; exact fib_mono (hn _ rfl)
 
@@ -105,15 +106,15 @@ lemma greatestFib_ne_zero : greatestFib n ≠ 0 ↔ n ≠ 0 := greatestFib_eq_ze
 @[simp] lemma greatestFib_pos : 0 < greatestFib n ↔ 0 < n := by simp [pos_iff_ne_zero]
 
 lemma greatestFib_sub_fib_greatestFib_le_greatestFib (hn : n ≠ 0) :
-    greatestFib (n - fib (greatestFib n)) ≤ greatestFib n - 2 := by
-  rw [← Nat.lt_succ_iff, greatestFib_lt, tsub_lt_iff_right n.fib_greatestFib_le, Nat.sub_succ,
-    succ_pred, ← fib_add_one]
+    greatestFib (n ∸ fib (greatestFib n)) ≤ greatestFib n ∸ 2 := by
+  rw [← Nat.lt_succ_iff, greatestFib_lt, Nat.monus_lt_iff_lt_add n.fib_greatestFib_le,
+    Nat.monus_succ, Nat.succ_monus_one_of_ne_zero, ← fib_add_one]
   · exact n.lt_fib_greatestFib_add_one
   · simpa
-  · simpa [← succ_le_iff, tsub_eq_zero_iff_le] using hn.bot_lt
+  · simpa [← succ_le_iff, Nat.monus_eq_zero_iff_le] using hn.bot_lt
 
-private lemma zeckendorf_aux (hm : 0 < m) : m - fib (greatestFib m) < m :=
-tsub_lt_self hm <| fib_pos.2 <| findGreatest_pos.2 ⟨1, zero_lt_one, le_add_self, hm⟩
+private lemma zeckendorf_aux (hm : 0 < m) : m ∸ fib (greatestFib m) < m :=
+  Nat.monus_lt hm <| fib_pos.2 <| findGreatest_pos.2 ⟨1, zero_lt_one, le_add_self, hm⟩
 
 /-- The Zeckendorf representation of a natural number.
 
@@ -123,16 +124,21 @@ def zeckendorf : ℕ → List ℕ
   | 0 => []
   | m@(_ + 1) =>
     letI a := greatestFib m
-    a :: zeckendorf (m - fib a)
+    a :: zeckendorf (m ∸ fib a)
+termination_by m => m
+decreasing_by
+  simp_wf
+  subst_vars
+  exact zeckendorf_aux (Nat.succ_pos _)
 
 @[simp] lemma zeckendorf_zero : zeckendorf 0 = [] := zeckendorf.eq_1 ..
 
 @[simp] lemma zeckendorf_succ (n : ℕ) :
-    zeckendorf (n + 1) = greatestFib (n + 1) :: zeckendorf (n + 1 - fib (greatestFib (n + 1))) :=
+    zeckendorf (n + 1) = greatestFib (n + 1) :: zeckendorf (n + 1 ∸ fib (greatestFib (n + 1))) :=
   zeckendorf.eq_2 ..
 
 @[simp] lemma zeckendorf_of_pos : ∀ {n}, 0 < n →
-    zeckendorf n = greatestFib n :: zeckendorf (n - fib (greatestFib n))
+    zeckendorf n = greatestFib n :: zeckendorf (n ∸ fib (greatestFib n))
   | _n + 1, _ => zeckendorf_succ _
 
 lemma isZeckendorfRep_zeckendorf : ∀ n, (zeckendorf n).IsZeckendorfRep
@@ -140,14 +146,16 @@ lemma isZeckendorfRep_zeckendorf : ∀ n, (zeckendorf n).IsZeckendorfRep
   | n + 1 => by
     rw [zeckendorf_succ, IsZeckendorfRep, List.cons_append]
     refine (isZeckendorfRep_zeckendorf _).cons (fun a ha ↦ ?_)
-    obtain h | h := eq_zero_or_pos (n + 1 - fib (greatestFib (n + 1)))
+    obtain h | h := eq_zero_or_pos (n + 1 ∸ fib (greatestFib (n + 1)))
     · simp only [h, zeckendorf_zero, nil_append, head?_cons, Option.mem_some_iff] at ha
       subst ha
       exact le_greatestFib.2 le_add_self
     rw [zeckendorf_of_pos h, cons_append, head?_cons, Option.mem_some_iff] at ha
     subst a
-    exact add_le_of_le_tsub_right_of_le (le_greatestFib.2 le_add_self)
+    exact Nat.add_le_of_le_monus (le_greatestFib.2 le_add_self)
       (greatestFib_sub_fib_greatestFib_le_greatestFib n.succ_ne_zero)
+termination_by n => n
+decreasing_by exact zeckendorf_aux (Nat.succ_pos _)
 
 lemma zeckendorf_sum_fib : ∀ {l}, IsZeckendorfRep l → zeckendorf (l.map fib).sum = l
   | [], _ => by simp only [map_nil, List.sum_nil, zeckendorf_zero]
@@ -159,7 +167,7 @@ lemma zeckendorf_sum_fib : ∀ {l}, IsZeckendorfRep l → zeckendorf (l.map fib)
     have ha : 0 < a := hl.1.2.trans_lt' zero_lt_two
     suffices h : greatestFib (fib a + sum (map fib l)) = a by
       simp only [map, List.sum_cons, add_pos_iff, fib_pos.2 ha, true_or, zeckendorf_of_pos, h,
-      add_tsub_cancel_left, zeckendorf_sum_fib hl.2]
+      Nat.add_monus_cancel_left, zeckendorf_sum_fib hl.2]
     simp only [add_comm, add_assoc, greatestFib, findGreatest_eq_iff, ne_eq, ha.ne',
       not_false_eq_true, le_add_iff_nonneg_left, _root_.zero_le, forall_true_left, not_le, true_and]
     refine ⟨le_add_of_le_right <| le_fib_add_one _, fun n hn _ ↦ ?_⟩
@@ -167,7 +175,7 @@ lemma zeckendorf_sum_fib : ∀ {l}, IsZeckendorfRep l → zeckendorf (l.map fib)
     exact hl'.sum_fib_lt (by simpa)
 
 @[simp] lemma sum_zeckendorf_fib (n : ℕ) : (n.zeckendorf.map fib).sum = n := by
-  induction n using zeckendorf.induct <;> simp_all [fib_greatestFib_le]
+  induction n using zeckendorf.induct <;> simp_all [Nat.add_monus_cancel_of_le, fib_greatestFib_le]
 
 /-- **Zeckendorf's Theorem** as an equivalence between natural numbers and Zeckendorf
 representations. Every natural number can be written uniquely as a sum of non-consecutive Fibonacci

@@ -5,6 +5,7 @@ Authors: Kim Morrison
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Field
 public import Mathlib.Analysis.Convex.Gauge
 public import Mathlib.Analysis.Normed.Order.Lattice
@@ -63,7 +64,7 @@ def bernstein (n ν : ℕ) : C(I, ℝ) :=
   (bernsteinPolynomial ℝ n ν).toContinuousMapOn I
 
 theorem bernstein_apply (n ν : ℕ) (x : I) :
-    bernstein n ν x = (n.choose ν : ℝ) * (x : ℝ) ^ ν * (1 - (x : ℝ)) ^ (n - ν) := by
+    bernstein n ν x = (n.choose ν : ℝ) * (x : ℝ) ^ ν * (1 - (x : ℝ)) ^ (n ∸ ν) := by
   dsimp [bernstein, Polynomial.toContinuousMapOn, Polynomial.toContinuousMap, bernsteinPolynomial]
   simp
 
@@ -166,7 +167,7 @@ theorem apply_zero (n : {n : ℕ // n ≠ 0}) (f : C(I, E)) : bernsteinApproxima
 
 @[simp]
 theorem apply_one (n : {n : ℕ // n ≠ 0}) (f : C(I, E)) : bernsteinApproximation n f 1 = f 1 := by
-  simp [apply, Fin.sum_univ_castSucc, bernstein_apply, Nat.sub_eq_zero_iff_le]
+  simp [apply, Fin.sum_univ_castSucc, bernstein_apply, Nat.monus_eq_zero_iff_le]
 
 end bernsteinApproximation
 

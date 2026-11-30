@@ -639,13 +639,13 @@ theorem le_arch (a : ℤ√d) : ∃ n : ℕ, a ≤ n := by
     | ⟨-[x+1], Int.ofNat y⟩ => ⟨x + 1, 0, by simp [Int.negSucc_eq, add_assoc, Nonneg, Nonnegg]⟩
     | ⟨-[x+1], -[y+1]⟩ => ⟨x + 1, y + 1, by simp [Int.negSucc_eq, add_assoc, Nonneg, Nonnegg]⟩
   refine ⟨x + d * y, h.trans ?_⟩
-  change Nonneg ⟨↑x + d * y - ↑x, 0 - ↑y⟩
+  change Nonneg ⟨(x : ℤ) + d * y - (x : ℤ), (0 : ℤ) - (y : ℤ)⟩
   rcases y with - | y
   · simp only [Nat.cast_zero, mul_zero, add_zero, sub_self]
     trivial
   have h : ∀ y, SqLe y d (d * y) 1 := fun y => by
     simpa [SqLe, mul_comm, mul_left_comm] using Nat.mul_le_mul_right (y * y) (Nat.le_mul_self d)
-  rw [show (x : ℤ) + d * Nat.succ y - x = d * Nat.succ y by simp]
+  rw [show (x : ℤ) + d * Nat.succ y - (x : ℤ) = d * Nat.succ y by simp]
   exact h (y + 1)
 
 theorem nonneg_smul {a : ℤ√d} {n : ℕ} (ha : Nonneg a) : Nonneg ((n : ℤ√d) * a) := by

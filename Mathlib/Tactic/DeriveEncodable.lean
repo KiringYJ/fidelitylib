@@ -8,6 +8,7 @@ module
 public meta import Lean.Meta.Transform
 public meta import Lean.Elab.Deriving.Util  -- shake: keep (???)
 import Mathlib.Logic.Encodable.Basic
+import Mathlib.Data.Nat.Monus
 import Mathlib.Data.Nat.Pairing
 import Aesop.BuiltinRules
 
@@ -98,7 +99,7 @@ private def S.decode (n : ℕ) : S :=
     have : p.1 ≤ n := Nat.unpair_left_le n
     have := Nat.unpair_lt (by lia : 1 ≤ n)
     have := nat_unpair_lt_2 h
-    S.cons (S.decode (p.1 - 1)) (S.decode p.2)
+    S.cons (S.decode (p.1 ∸ 1)) (S.decode p.2)
 
 private def S_equiv : S ≃ ℕ where
   toFun := S.encode
@@ -121,7 +122,7 @@ private def S_equiv : S ≃ ℕ where
       rw [← h, Nat.pair_unpair]
     next h =>
       unfold S.encode
-      rw [ih, ih, Nat.sub_add_cancel, Nat.pair_unpair]
+      rw [ih, ih, Nat.monus_add_cancel_of_le, Nat.pair_unpair]
       · rwa [Nat.one_le_iff_ne_zero]
       · exact nat_unpair_lt_2 h
       · obtain _ | n' := n
@@ -254,7 +255,7 @@ private def mkFromSFuns (ctx : Deriving.Context) (fromSFunNames : Array Name) :
     let header ← mkHeader ``Encodable 1 indVal
     let body ← mkFromSMatch ctx indVal fromSFunNames
     -- Last binder is for the target
-    let binders := header.binders[0:header.binders.size - 1]
+    let binders := header.binders[0:header.binders.size ∸ 1]
     res := res.push <| ← `(
       private def $(mkIdent fromNatFnName):ident $binders:bracketedBinder* :
         $(mkCIdent ``S) → Option $header.targetType := $body:term

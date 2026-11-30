@@ -5,6 +5,7 @@ Authors: Johan Commelin
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.MvPolynomial.Expand
 public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
@@ -60,7 +61,7 @@ variable [Fintype K] [Fintype σ]
 
 /-- Over a field, this is the indicator function as an `MvPolynomial`. -/
 def indicator [CommRing K] (a : σ → K) : MvPolynomial σ K :=
-  ∏ n, (1 - (X n - C (a n)) ^ (Fintype.card K - 1))
+  ∏ n, ((1 : MvPolynomial σ K) - (X n - C (a n)) ^ (Fintype.card K ∸ 1))
 
 section CommRing
 
@@ -68,12 +69,12 @@ variable [CommRing K]
 
 theorem eval_indicator_apply_eq_one (a : σ → K) : eval a (indicator a) = 1 := by
   nontriviality
-  have : 0 < Fintype.card K - 1 := tsub_pos_of_lt Fintype.one_lt_card
+  have : 0 < Fintype.card K ∸ 1 := Nat.monus_pos_of_lt Fintype.one_lt_card
   simp only [indicator, map_prod, map_sub, map_one, map_pow, eval_X, eval_C, sub_self,
     zero_pow this.ne', sub_zero, Finset.prod_const_one]
 
 theorem degrees_indicator (c : σ → K) :
-    degrees (indicator c) ≤ ∑ s : σ, (Fintype.card K - 1) • {s} := by
+    degrees (indicator c) ≤ ∑ s : σ, (Fintype.card K ∸ 1) • {s} := by
   rw [indicator]
   classical
   refine degrees_prod_le.trans <| Finset.sum_le_sum fun s _ ↦ degrees_sub_le.trans ?_
@@ -84,7 +85,7 @@ theorem degrees_indicator (c : σ → K) :
   exact degrees_X' _
 
 theorem indicator_mem_restrictDegree (c : σ → K) :
-    indicator c ∈ restrictDegree σ K (Fintype.card K - 1) := by
+    indicator c ∈ restrictDegree σ K (Fintype.card K ∸ 1) := by
   classical
   rw [mem_restrictDegree_iff_sup, indicator]
   intro n
@@ -125,7 +126,7 @@ def evalₗ [CommSemiring K] : MvPolynomial σ K →ₗ[K] (σ → K) → K wher
 
 variable [Field K] [Fintype K] [Finite σ]
 
-theorem map_restrict_dom_evalₗ : (restrictDegree σ K (Fintype.card K - 1)).map (evalₗ K σ) = ⊤ := by
+theorem map_restrict_dom_evalₗ : (restrictDegree σ K (Fintype.card K ∸ 1)).map (evalₗ K σ) = ⊤ := by
   cases nonempty_fintype σ
   refine top_unique (SetLike.le_def.2 fun e _ => mem_map.2 ?_)
   classical
@@ -154,21 +155,21 @@ variable (σ : Type u) (K : Type u) [Fintype K]
 /-- The submodule of multivariate polynomials whose degree of each variable is strictly less
 than the cardinality of K. -/
 def R [CommRing K] : Type u :=
-  restrictDegree σ K (Fintype.card K - 1)
+  restrictDegree σ K (Fintype.card K ∸ 1)
 -- The `AddCommGroup, Module K, Inhabited` instances should be constructed by a deriving handler.
 
 noncomputable instance [CommRing K] : AddCommGroup (R σ K) :=
-  inferInstanceAs (AddCommGroup (restrictDegree σ K (Fintype.card K - 1)))
+  inferInstanceAs (AddCommGroup (restrictDegree σ K (Fintype.card K ∸ 1)))
 
 noncomputable instance [CommRing K] : Module K (R σ K) :=
-  inferInstanceAs (Module K (restrictDegree σ K (Fintype.card K - 1)))
+  inferInstanceAs (Module K (restrictDegree σ K (Fintype.card K ∸ 1)))
 
 noncomputable instance [CommRing K] : Inhabited (R σ K) :=
-  inferInstanceAs (Inhabited (restrictDegree σ K (Fintype.card K - 1)))
+  inferInstanceAs (Inhabited (restrictDegree σ K (Fintype.card K ∸ 1)))
 
 /-- Evaluation in the `MvPolynomial.R` subtype. -/
 noncomputable def evalᵢ [CommRing K] : R σ K →ₗ[K] (σ → K) → K :=
-  (evalₗ K σ).comp (restrictDegree σ K (Fintype.card K - 1)).subtype
+  (evalₗ K σ).comp (restrictDegree σ K (Fintype.card K ∸ 1)).subtype
 
 -- TODO: would be nice to replace this by suitable decidability assumptions
 open scoped Classical in
@@ -182,13 +183,13 @@ open scoped Classical in
 theorem rank_R [Fintype σ] : Module.rank K (R σ K) = Fintype.card (σ → K) :=
   calc
     Module.rank K (R σ K) =
-        Module.rank K (↥{ s : σ →₀ ℕ | ∀ n : σ, s n ≤ Fintype.card K - 1 } →₀ K) :=
+        Module.rank K (↥{ s : σ →₀ ℕ | ∀ n : σ, s n ≤ Fintype.card K ∸ 1 } →₀ K) :=
       LinearEquiv.rank_eq
-        (AddMonoidAlgebra.supportedEquivFinsupp { s : σ →₀ ℕ | ∀ n : σ, s n ≤ Fintype.card K - 1 })
-    _ = #{ s : σ →₀ ℕ | ∀ n : σ, s n ≤ Fintype.card K - 1 } := by rw [rank_finsupp_self']
+        (AddMonoidAlgebra.supportedEquivFinsupp { s : σ →₀ ℕ | ∀ n : σ, s n ≤ Fintype.card K ∸ 1 })
+    _ = #{ s : σ →₀ ℕ | ∀ n : σ, s n ≤ Fintype.card K ∸ 1 } := by rw [rank_finsupp_self']
     _ = #{ s : σ → ℕ | ∀ n : σ, s n < Fintype.card K } := by
       refine Quotient.sound ⟨Equiv.subtypeEquiv Finsupp.equivFunOnFinite fun f => ?_⟩
-      refine forall_congr' fun n => le_tsub_iff_right ?_
+      refine forall_congr' fun n => Nat.le_monus_iff_add_le ?_
       exact Fintype.card_pos_iff.2 ⟨0⟩
     _ = #(σ → { n // n < Fintype.card K }) :=
       (@Equiv.subtypePiEquivPi σ (fun _ => ℕ) fun _ n => n < Fintype.card K).cardinal_eq
@@ -218,7 +219,7 @@ theorem ker_evalₗ [Finite σ] : ker (evalᵢ σ K) = ⊥ := by
   rw [Module.finrank_fintype_fun_eq_card, finrank_R]
 
 theorem eq_zero_of_eval_eq_zero [Finite σ] (p : MvPolynomial σ K) (h : ∀ v : σ → K, eval v p = 0)
-    (hp : p ∈ restrictDegree σ K (Fintype.card K - 1)) : p = 0 :=
+    (hp : p ∈ restrictDegree σ K (Fintype.card K ∸ 1)) : p = 0 :=
   let p' : R σ K := ⟨p, hp⟩
   have : p' ∈ ker (evalᵢ σ K) := funext h
   show p'.1 = (0 : R σ K).1 from congr_arg _ <| by rwa [ker_evalₗ, mem_bot] at this

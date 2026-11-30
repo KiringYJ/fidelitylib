@@ -5,6 +5,7 @@ Authors: Sébastien Gouëzel, Yury Kudryashov, Heather Macbeth, Patrick Massot
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Topology.Algebra.Module.Alternating.Topology
 public import Mathlib.Analysis.Normed.Module.Multilinear.Basic
 
@@ -138,7 +139,7 @@ See `AlternatingMap.norm_image_sub_le_of_bound'` for a more precise but less usa
 The bound is `‖f m - f m'‖ ≤ C * card ι * ‖m - m'‖ * (max ‖m‖ ‖m'‖) ^ (card ι - 1)`. -/
 theorem norm_image_sub_le_of_bound (f : E [⋀^ι]→ₗ[𝕜] F) {C : ℝ} (hC : 0 ≤ C)
     (H : ∀ m, ‖f m‖ ≤ C * ∏ i, ‖m i‖) (m₁ m₂ : ι → E) :
-    ‖f m₁ - f m₂‖ ≤ C * (Fintype.card ι) * (max ‖m₁‖ ‖m₂‖) ^ (Fintype.card ι - 1) * ‖m₁ - m₂‖ :=
+    ‖f m₁ - f m₂‖ ≤ C * (Fintype.card ι) * (max ‖m₁‖ ‖m₂‖) ^ (Fintype.card ι ∸ 1) * ‖m₁ - m₂‖ :=
   f.toMultilinearMap.norm_image_sub_le_of_bound hC H m₁ m₂
 
 /-- If an alternating map satisfies an inequality `‖f m‖ ≤ C * ∏ i, ‖m i‖`,
@@ -384,7 +385,7 @@ less precise version.
 For a more precise but less usable version, see `norm_image_sub_le'`.
 The bound is `‖f m - f m'‖ ≤ ‖f‖ * card ι * ‖m - m'‖ * (max ‖m‖ ‖m'‖) ^ (card ι - 1)`. -/
 theorem norm_image_sub_le (f : E [⋀^ι]→L[𝕜] F) (m₁ m₂ : ι → E) :
-    ‖f m₁ - f m₂‖ ≤ ‖f‖ * (Fintype.card ι) * (max ‖m₁‖ ‖m₂‖) ^ (Fintype.card ι - 1) * ‖m₁ - m₂‖ :=
+    ‖f m₁ - f m₂‖ ≤ ‖f‖ * (Fintype.card ι) * (max ‖m₁‖ ‖m₂‖) ^ (Fintype.card ι ∸ 1) * ‖m₁ - m₂‖ :=
   f.1.norm_image_sub_le m₁ m₂
 
 end ContinuousAlternatingMap
@@ -513,7 +514,7 @@ def fderivCompContinuousLinearMapCLM (g : E →L[𝕜] F) :
        map_add' f₁ f₂ := by ext; simp [Finset.sum_add_distrib]
        map_smul' c f := by ext; simp [Finset.smul_sum] } :
       (F [⋀^ι]→L[𝕜] G) →ₗ[𝕜] (E →L[𝕜] F) →L[𝕜] E [⋀^ι]→L[𝕜] G)
-    (Fintype.card ι * ‖g‖ ^ (Fintype.card ι - 1))
+    (Fintype.card ι * ‖g‖ ^ (Fintype.card ι ∸ 1))
     fun f ↦ by
       refine ContinuousLinearMap.opNorm_le_bound _ (by positivity) fun dg ↦ ?_
       refine opNorm_le_bound _ (by positivity) fun v ↦ ?_
@@ -527,7 +528,9 @@ def fderivCompContinuousLinearMapCLM (g : E →L[𝕜] F) :
       simp only [Fintype.prod_eq_mul_prod_compl i, Function.update_self, mul_left_comm (‖g‖ ^ _)]
       grw [dg.le_opNorm, mul_assoc]
       gcongr
-      rw [← Finset.card_singleton i, ← Finset.card_compl, ← Finset.prod_const,
+      have hcard : #({i}ᶜ : Finset ι) = Fintype.card ι ∸ #({i} : Finset ι) :=
+        Finset.card_compl {i}
+      rw [← Finset.card_singleton i, ← hcard, ← Finset.prod_const,
         ← Finset.prod_mul_distrib]
       gcongr with j hj
       simpa [Function.update_of_ne (by simpa using hj)] using g.le_opNorm _

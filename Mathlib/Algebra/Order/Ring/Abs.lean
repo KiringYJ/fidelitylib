@@ -5,6 +5,7 @@ Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Group.Abs
 public import Mathlib.Algebra.Order.Ring.Basic
 public import Mathlib.Algebra.Order.Ring.Int
@@ -187,9 +188,9 @@ private theorem pow_sub_pow_eq_sub_mul_geomSum :
     sub_mul, sub_mul, ← pow_succ, ← pow_succ', mul_comm, sub_add_sub_cancel]
 
 theorem abs_pow_sub_pow_le [IsOrderedRing α] :
-    |a ^ n - b ^ n| ≤ |a - b| * n * max |a| |b| ^ (n - 1) := by
+    |a ^ n - b ^ n| ≤ |a - b| * n * max |a| |b| ^ (n ∸ 1) := by
   obtain _ | n := n; · simp
-  rw [Nat.add_sub_cancel, pow_sub_pow_eq_sub_mul_geomSum, abs_mul, mul_assoc, Nat.cast_succ]
+  rw [Nat.add_monus_cancel_right, pow_sub_pow_eq_sub_mul_geomSum, abs_mul, mul_assoc, Nat.cast_succ]
   gcongr
   · exact abs_nonneg _
   · exact abs_geomSum_le ..
@@ -256,7 +257,7 @@ variable {m n a : ℕ}
 
 /-- If `a` is even, then `n` is odd iff `n % a` is odd. -/
 lemma Odd.mod_even_iff (ha : Even a) : Odd (n % a) ↔ Odd n :=
-  ((even_sub' <| mod_le n a).mp <|
+  ((even_monus' <| mod_le n a).mp <|
       even_iff_two_dvd.mpr <| (even_iff_two_dvd.mp ha).trans <| dvd_sub_mod n).symm
 
 /-- If `a` is even, then `n` is even iff `n % a` is even. -/

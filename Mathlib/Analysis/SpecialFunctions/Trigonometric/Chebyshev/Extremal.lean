@@ -5,6 +5,7 @@ Authors: Yuval Filmus
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.Polynomial.Chebyshev
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Chebyshev.Basic
@@ -181,7 +182,7 @@ private theorem sumNodes_eq_coeff {n : ℕ} {P : ℝ[X]} (hP : P.degree ≤ n) :
   simpa [sumNodes, leadingCoeffC, div_eq_mul_inv₀, Finset.sum_subtype] using h.symm
 
 private theorem sumNodes_T_eq (n : ℕ) :
-    sumNodes n (leadingCoeffC n) (T ℝ n) = 2 ^ (n - 1) := by
+    sumNodes n (leadingCoeffC n) (T ℝ n) = 2 ^ (n ∸ 1) := by
   rw [sumNodes_eq_coeff (by simp)]
   trans (T ℝ n).leadingCoeff
   · simp [leadingCoeff]
@@ -197,14 +198,14 @@ private theorem negOnePow_mul_leadingCoeffC_pos {n : ℕ} (i : Fin (n + 1)) :
 
 theorem coeff_le_of_forall_abs_le_one {n : ℕ} {P : ℝ[X]}
     (hPdeg : P.degree ≤ n) (hPbnd : ∀ x ∈ Set.Icc (-1) 1, |P.eval x| ≤ 1) :
-    P.coeff n ≤ 2 ^ (n - 1) := by
+    P.coeff n ≤ 2 ^ (n ∸ 1) := by
   convert! sumNodes_le_sumNodes_T (fun i => le_of_lt <| negOnePow_mul_leadingCoeffC_pos i) hPbnd
   · rw [sumNodes_eq_coeff hPdeg]
   · rw [sumNodes_T_eq]
 
 theorem leadingCoeff_le_of_forall_abs_le_one {n : ℕ} {P : ℝ[X]}
     (hPdeg : P.degree ≤ n) (hPbnd : ∀ x ∈ Set.Icc (-1) 1, |P.eval x| ≤ 1) :
-    P.leadingCoeff ≤ 2 ^ (n - 1) := by
+    P.leadingCoeff ≤ 2 ^ (n ∸ 1) := by
   by_cases P = 0
   case pos hP => simp [hP]
   case neg hP =>
@@ -216,14 +217,14 @@ theorem leadingCoeff_le_of_forall_abs_le_one {n : ℕ} {P : ℝ[X]}
 
 theorem coeff_eq_iff_of_forall_abs_le_one {n : ℕ} {P : ℝ[X]}
     (hPdeg : P.degree ≤ n) (hPbnd : ∀ x ∈ Set.Icc (-1) 1, |P.eval x| ≤ 1) :
-    P.coeff n = 2 ^ (n - 1) ↔ P = T ℝ n := by
+    P.coeff n = 2 ^ (n ∸ 1) ↔ P = T ℝ n := by
   convert! sumNodes_eq_sumNodes_T_iff (fun i => negOnePow_mul_leadingCoeffC_pos i) hPdeg hPbnd
   · rw [sumNodes_eq_coeff hPdeg]
   · rw [sumNodes_T_eq]
 
 theorem leadingCoeff_eq_iff_of_forall_abs_le_one {n : ℕ} {P : ℝ[X]} (hn : 2 ≤ n)
     (hPdeg : P.degree ≤ n) (hPbnd : ∀ x ∈ Set.Icc (-1) 1, |P.eval x| ≤ 1) :
-    P.leadingCoeff = 2 ^ (n - 1) ↔ P = T ℝ n := by
+    P.leadingCoeff = 2 ^ (n ∸ 1) ↔ P = T ℝ n := by
   refine ⟨fun hP => ?_, fun hP => by simp [hP]⟩
   apply (coeff_eq_iff_of_forall_abs_le_one hPdeg hPbnd).mp
   suffices hPdeg' : n ≤ P.degree by
@@ -235,15 +236,15 @@ theorem leadingCoeff_eq_iff_of_forall_abs_le_one {n : ℕ} {P : ℝ[X]} (hn : 2 
     positivity
   replace hP := ge_of_eq hP
   contrapose! hP
-  have : d - 1 < n - 1 := by grind [Nat.cast_withBot, WithBot.coe_le_coe, WithBot.coe_lt_coe]
-  calc P.leadingCoeff ≤ 2 ^ (d - 1) := leadingCoeff_le_of_forall_abs_le_one (le_of_eq hd.symm) hPbnd
-  _ < 2 ^ (n - 1) := by gcongr; norm_num
+  have : d ∸ 1 < n ∸ 1 := by grind [Nat.cast_withBot, WithBot.coe_le_coe, WithBot.coe_lt_coe]
+  calc P.leadingCoeff ≤ 2 ^ (d ∸ 1) := leadingCoeff_le_of_forall_abs_le_one (le_of_eq hd.symm) hPbnd
+  _ < 2 ^ (n ∸ 1) := by gcongr; norm_num
 
 /-- Coefficients used to compute the iterated derivative of a polynomial given its values on the
 Chebyshev nodes. -/
 private noncomputable def iterateDerivativeC (n k : ℕ) (x : ℝ) (i : Fin (n + 1)) :=
   k.factorial * leadingCoeffC n i *
-    ∑ t ∈ (Finset.univ.erase i).powersetCard (n - k), ∏ a ∈ t, (x - gridNode n a)
+    ∑ t ∈ (Finset.univ.erase i).powersetCard (n ∸ k), ∏ a ∈ t, (x - gridNode n a)
 
 private theorem sumNodes_eq_eval_iterate_derivative {n k : ℕ} (hk : k ≤ n) (x : ℝ)
     {P : ℝ[X]} (hP : P.degree ≤ n) :
@@ -254,7 +255,7 @@ private theorem sumNodes_eq_eval_iterate_derivative {n k : ℕ} (hk : k ≤ n) (
     (strictAntiOn_node n).injective.injOn hdeg (by simpa using Nat.lt_succ_of_le hk) x
   rw [h, Finset.mul_sum]
   simp only [sumNodes, iterateDerivativeC, leadingCoeffC, div_eq_mul_inv₀,
-    Finset.card_univ, Fintype.card_fin, Nat.add_sub_add_right]
+    Finset.card_univ, Fintype.card_fin, Nat.add_monus_add_right]
   let e : Fin (n + 1) ≃ (Finset.univ : Finset (Fin (n + 1))) :=
     ⟨fun i ↦ ⟨i, Finset.mem_univ _⟩, Subtype.val, fun _ ↦ rfl, fun _ ↦ rfl⟩
   refine Fintype.sum_equiv e _ _ fun i ↦ ?_
@@ -277,10 +278,10 @@ private theorem negOnePow_mul_iterateDerivativeC_pos {n k : ℕ} (hk₁ : 0 < k)
     (negOnePow_mul_leadingCoeffC_pos i))
   refine Finset.sum_pos' (fun t _ ↦ Finset.prod_nonneg fun a _ ↦
     sub_nonneg.mpr (node_mem_Icc.2.trans hx)) ?_
-  have hc : n - k ≤ ((Finset.univ.erase i).erase (0 : Fin (n + 1))).card := by
+  have hc : n ∸ k ≤ ((Finset.univ.erase i).erase (0 : Fin (n + 1))).card := by
     have h := Finset.pred_card_le_card_erase (s := Finset.univ.erase i) (a := (0 : Fin (n + 1)))
     simp only [Finset.card_erase_of_mem (Finset.mem_univ i), Finset.card_univ, Fintype.card_fin,
-      Nat.add_sub_cancel] at h
+      Nat.add_monus_cancel_right] at h
     omega
   obtain ⟨t, ht, hcard⟩ := Finset.exists_subset_card_eq hc
   refine ⟨t, Finset.mem_powersetCard.mpr ⟨fun a ha ↦ Finset.mem_of_mem_erase (ht ha), hcard⟩,

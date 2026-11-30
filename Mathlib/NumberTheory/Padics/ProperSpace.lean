@@ -51,7 +51,8 @@ theorem totallyBounded_univ : TotallyBounded (Set.univ : Set ℤ_[p]) := by
   simp only [PadicInt, Set.mem_iUnion, Metric.mem_ball, exists_prop, Set.exists_mem_image]
   refine ⟨z.appr k, ?_, ?_⟩
   · simpa only [Finset.mem_coe, Finset.mem_range] using z.appr_lt k
-  · exact (((z - z.appr k).norm_le_pow_iff_mem_span_pow k).mpr (z.appr_spec k)).trans_lt hk
+  · exact (((z - (z.appr k : ℤ_[p])).norm_le_pow_iff_mem_span_pow k).mpr
+      (z.appr_spec k)).trans_lt hk
 
 /-- The set of p-adic integers `ℤ_[p]` is a compact topological space. -/
 instance compactSpace : CompactSpace ℤ_[p] := by

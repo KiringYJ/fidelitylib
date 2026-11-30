@@ -5,6 +5,7 @@ Authors: Yuyang Zhao
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.MvPolynomial.Symmetric.FundamentalTheorem
 public import Mathlib.Algebra.Polynomial.Splits
 
@@ -116,16 +117,16 @@ theorem esymm_map_smul_aroots_mem_range_algebraMap [IsDomain A] {q : S[X]} {r : 
   obtain hlc | hlc := eq_or_ne (algebraMap S A q.leadingCoeff) 0
   · simp [Algebra.smul_def, map_pow, hlc, zero_pow hr0]
   have : q.leadingCoeff ^ r • (q.aroots A).esymm r =
-      q.leadingCoeff ^ (r - 1) • ((-1) ^ r * (q.map (algebraMap S A)).coeff (q.natDegree - r)) := by
-    have : (-1) ^ r * (q.map (algebraMap S A)).coeff (q.natDegree - r) =
+      q.leadingCoeff ^ (r ∸ 1) • ((-1) ^ r * (q.map (algebraMap S A)).coeff (q.natDegree ∸ r)) := by
+    have : (-1) ^ r * (q.map (algebraMap S A)).coeff (q.natDegree ∸ r) =
         (q.map (algebraMap S A)).leadingCoeff * (q.aroots A).esymm r := by
       rw [Polynomial.coeff_eq_esymm_roots_of_card (hsplit.natDegree_eq_card_roots hq).symm,
         Polynomial.natDegree_map_of_leadingCoeff_ne_zero _ hlc,
         Polynomial.leadingCoeff_map_of_leadingCoeff_ne_zero _ hlc,
-        tsub_tsub_cancel_of_le hr,
+        Nat.monus_monus_cancel_of_le hr,
         ← mul_assoc, mul_left_comm, ← mul_pow, ← pow_two, neg_one_sq, one_pow, mul_one]
       rw [Polynomial.natDegree_map_of_leadingCoeff_ne_zero _ hlc]
-      exact Nat.sub_le _ _
+      exact Nat.monus_le _ _
     rw [this, Polynomial.leadingCoeff_map_of_leadingCoeff_ne_zero _ hlc,
       ← Algebra.smul_def, smul_smul, pow_sub_one_mul hr0]
   rw [this]

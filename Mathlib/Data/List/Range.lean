@@ -5,6 +5,7 @@ Authors: Mario Carneiro, Kenny Lau, Kim Morrison
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.List.Chain
 
 /-!
@@ -32,11 +33,11 @@ theorem getElem_range'_1 {n m} (i) (H : i < (range' n m).length) :
     (range' n m)[i] = n + i := by simp
 
 theorem isChain_range (r : ℕ → ℕ → Prop) (n : ℕ) :
-    IsChain r (range n) ↔ ∀ m < n - 1, r m m.succ := by
+    IsChain r (range n) ↔ ∀ m < n ∸ 1, r m m.succ := by
   induction n with
   | zero => simp
   | succ n hn =>
-    simp only [range_succ, Nat.add_one_sub_one, Nat.lt_sub_iff_add_lt] at hn ⊢
+    simp only [range_succ, Nat.add_one_monus_one, Nat.lt_monus_iff_add_lt] at hn ⊢
     cases n with
     | zero => simp
     | succ n =>
@@ -46,7 +47,7 @@ theorem isChain_range (r : ℕ → ℕ → Prop) (n : ℕ) :
 
 theorem isChain_range_succ (r : ℕ → ℕ → Prop) (n : ℕ) :
     IsChain r (range n.succ) ↔ ∀ m < n, r m m.succ := by
-  rw [isChain_range, succ_eq_add_one, Nat.add_one_sub_one]
+  rw [isChain_range, succ_eq_add_one, Nat.add_one_monus_one]
 
 theorem isChain_cons_range_succ (r : ℕ → ℕ → Prop) (n a : ℕ) :
     IsChain r (a :: range n.succ) ↔ r a 0 ∧ ∀ m < n, r m m.succ := by

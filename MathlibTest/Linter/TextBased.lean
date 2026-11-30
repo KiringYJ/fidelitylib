@@ -315,7 +315,7 @@ def foo : Bool := by
   let _f : ℕ → ℕ := λ _ ↦ 0
   exact true
 
-example : ℕ → ℕ := fun n ↦ n - 1
+example : ℕ → ℕ := fun n ↦ n ∸ 1
 
 /--
 warning: Please use 'fun' and not 'λ' to define anonymous functions.

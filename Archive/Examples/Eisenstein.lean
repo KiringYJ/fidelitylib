@@ -26,9 +26,9 @@ namespace Polynomial
 
 open Ideal.Quotient Ideal RingHom
 
-example : Irreducible (X ^ 4 - 10 * X ^ 2 + 1 : ℤ[X]) := by
+example : Irreducible (X ^ 4 - (10 : ℤ[X]) * X ^ 2 + (1 : ℤ[X]) : ℤ[X]) := by
   -- We will apply the generalized Eisenstein criterion with `q = X ^ 2 + 1` and `K = ZMod 3`.
-  set f : ℤ[X] := X ^ 4 - 10 * X ^ 2 + 1 with hf_eq
+  set f : ℤ[X] := X ^ 4 - (10 : ℤ[X]) * X ^ 2 + (1 : ℤ[X]) with hf_eq
   have hdeg_f : f.natDegree = 4 := by unfold f; compute_degree!
   have hf_lC : f.leadingCoeff = 1 := by
     simp only [f, leadingCoeff, hdeg_f]; compute_degree!

@@ -5,6 +5,7 @@ Authors: Robert Y. Lewis, Chris Hughes, Daniel Weber
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.GroupWithZero.Associated
 public import Mathlib.Algebra.Ring.Divisibility.Basic
 public import Mathlib.Algebra.Ring.Int.Defs
@@ -645,28 +646,28 @@ theorem finiteMultiplicity_mul_aux {p : α} (hp : Prime p) {a b : α} :
       (fun ⟨x, hx⟩ =>
         have hn0 : 0 < n :=
           Nat.pos_of_ne_zero fun hn0 => by simp [hx, hn0] at ha
-        have hpx : ¬p ^ (n - 1 + 1) ∣ x := fun ⟨y, hy⟩ =>
+        have hpx : ¬p ^ (n ∸ 1 + 1) ∣ x := fun ⟨y, hy⟩ =>
           ha (hx.symm ▸ ⟨y, mul_right_cancel₀ hp.1 <| by
-            rw [tsub_add_cancel_of_le (succ_le_of_lt hn0)] at hy
+            rw [Nat.monus_add_cancel_of_le (succ_le_of_lt hn0)] at hy
             simp [hy, pow_add, mul_comm, mul_left_comm]⟩)
         have : 1 ≤ n + m := le_trans hn0 (Nat.le_add_right n m)
         finiteMultiplicity_mul_aux hp hpx hb
           ⟨s, mul_right_cancel₀ hp.1 (by
-                rw [tsub_add_eq_add_tsub (succ_le_of_lt hn0), tsub_add_cancel_of_le this]
+                rw [Nat.monus_add_eq_add_monus (succ_le_of_lt hn0), Nat.monus_add_cancel_of_le this]
                 simp_all [mul_comm, mul_left_comm, pow_add])⟩)
       fun ⟨x, hx⟩ =>
         have hm0 : 0 < m :=
           Nat.pos_of_ne_zero fun hm0 => by simp [hx, hm0] at hb
-        have hpx : ¬p ^ (m - 1 + 1) ∣ x := fun ⟨y, hy⟩ =>
+        have hpx : ¬p ^ (m ∸ 1 + 1) ∣ x := fun ⟨y, hy⟩ =>
           hb
             (hx.symm ▸
               ⟨y,
                 mul_right_cancel₀ hp.1 <| by
-                  rw [tsub_add_cancel_of_le (succ_le_of_lt hm0)] at hy
+                  rw [Nat.monus_add_cancel_of_le (succ_le_of_lt hm0)] at hy
                   simp [hy, pow_add, mul_comm, mul_left_comm]⟩)
         finiteMultiplicity_mul_aux hp ha hpx
         ⟨s, mul_right_cancel₀ hp.1 (by
-              rw [add_assoc, tsub_add_cancel_of_le (succ_le_of_lt hm0)]
+              rw [add_assoc, Nat.monus_add_cancel_of_le (succ_le_of_lt hm0)]
               simp_all [mul_comm, mul_left_comm, pow_add])⟩
 
 theorem Prime.finiteMultiplicity_mul {p a b : α} (hp : Prime p) :

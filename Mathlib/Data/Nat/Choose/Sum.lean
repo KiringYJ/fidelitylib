@@ -9,6 +9,7 @@ public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.BigOperators.NatAntidiagonal
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Ring
 
@@ -32,11 +33,11 @@ variable [Semiring R] {x y : R}
 
 /-- A version of the **binomial theorem** for commuting elements in noncommutative semirings. -/
 theorem add_pow (h : Commute x y) (n : ℕ) :
-    (x + y) ^ n = ∑ m ∈ range (n + 1), x ^ m * y ^ (n - m) * n.choose m := by
-  let t : ℕ → ℕ → R := fun n m ↦ x ^ m * y ^ (n - m) * n.choose m
+    (x + y) ^ n = ∑ m ∈ range (n + 1), x ^ m * y ^ (n ∸ m) * n.choose m := by
+  let t : ℕ → ℕ → R := fun n m ↦ x ^ m * y ^ (n ∸ m) * n.choose m
   change (x + y) ^ n = ∑ m ∈ range (n + 1), t n m
   have h_first : ∀ n, t n 0 = y ^ n := fun n ↦ by
-    simp only [t, choose_zero_right, pow_zero, cast_one, mul_one, one_mul, Nat.sub_zero]
+    simp only [t, choose_zero_right, pow_zero, cast_one, mul_one, one_mul, Nat.monus_zero]
   have h_last : ∀ n, t n n.succ = 0 := fun n ↦ by
     simp only [t, choose_succ_self, cast_zero, mul_zero]
   have h_middle :
@@ -46,45 +47,47 @@ theorem add_pow (h : Commute x y) (n : ℕ) :
     dsimp only [t]
     rw [choose_succ_succ, cast_add, mul_add]
     congr 1
-    · rw [pow_succ' x, succ_sub_succ, mul_assoc, mul_assoc, mul_assoc]
+    · rw [pow_succ' x, Nat.succ_monus_succ, mul_assoc, mul_assoc, mul_assoc]
     · rw [← mul_assoc y, ← mul_assoc y, (h.symm.pow_right i.succ).eq]
       by_cases h_eq : i = n
       · rw [h_eq, choose_succ_self, cast_zero, mul_zero, mul_zero]
-      · rw [succ_sub (lt_of_le_of_ne h_le h_eq)]
+      · rw [Nat.succ_monus (lt_of_le_of_ne h_le h_eq)]
         rw [pow_succ' y, mul_assoc, mul_assoc, mul_assoc, mul_assoc]
   induction n with
   | zero =>
-    rw [pow_zero, sum_range_succ, range_zero, sum_empty, zero_add]
-    dsimp only [t]
-    rw [pow_zero, pow_zero, choose_self, cast_one, mul_one, mul_one]
+    rw [pow_zero, sum_range_succ, range_zero, sum_empty, zero_add, h_first, pow_zero]
   | succ n ih =>
     rw [sum_range_succ', h_first, sum_congr rfl (h_middle n), sum_add_distrib, add_assoc,
       pow_succ' (x + y), ih, add_mul, mul_sum, mul_sum]
     congr 1
     rw [sum_range_succ', sum_range_succ, h_first, h_last, mul_zero, add_zero, _root_.pow_succ']
 
-/-- A version of `Commute.add_pow` that avoids ℕ-subtraction by summing over the antidiagonal and
+/-- A version of `Commute.add_pow` that avoids natural monus by summing over the antidiagonal and
 also with the binomial coefficient applied via scalar action of ℕ. -/
 theorem add_pow' (h : Commute x y) (n : ℕ) :
     (x + y) ^ n = ∑ m ∈ antidiagonal n, n.choose m.1 • (x ^ m.1 * y ^ m.2) := by
-  simp_rw [Nat.sum_antidiagonal_eq_sum_range_succ fun m p ↦ n.choose m • (x ^ m * y ^ p),
-    nsmul_eq_mul, cast_comm, h.add_pow]
+  have hsum :
+      (∑ m ∈ antidiagonal n, n.choose m.1 • (x ^ m.1 * y ^ m.2)) =
+        ∑ m ∈ range n.succ, n.choose m • (x ^ m * y ^ (n ∸ m)) :=
+    Nat.sum_antidiagonal_eq_sum_range_succ (fun m p ↦ n.choose m • (x ^ m * y ^ p)) n
+  rw [hsum]
+  simpa only [nsmul_eq_mul, cast_comm] using h.add_pow n
 
 end Commute
 
 /-- The **binomial theorem** -/
 theorem add_pow [CommSemiring R] (x y : R) (n : ℕ) :
-    (x + y) ^ n = ∑ m ∈ range (n + 1), x ^ m * y ^ (n - m) * n.choose m :=
+    (x + y) ^ n = ∑ m ∈ range (n + 1), x ^ m * y ^ (n ∸ m) * n.choose m :=
   (Commute.all x y).add_pow n
 
 /-- A special case of the **binomial theorem** -/
 theorem sub_pow [CommRing R] (x y : R) (n : ℕ) :
-    (x - y) ^ n = ∑ m ∈ range (n + 1), (-1) ^ (m + n) * x ^ m * y ^ (n - m) * n.choose m := by
+    (x - y) ^ n = ∑ m ∈ range (n + 1), (-1) ^ (m + n) * x ^ m * y ^ (n ∸ m) * n.choose m := by
   rw [sub_eq_add_neg, add_pow]
   congr! 1 with m hm
-  have : (-1 : R) ^ (n - m) = (-1) ^ (n + m) := by
-    rw [mem_range] at hm
-    simp [show n + m = n - m + 2 * m by lia, pow_add]
+  have : (-1 : R) ^ (n ∸ m) = (-1) ^ (n + m) := by
+    have hmn := Nat.monus_add_cancel_of_le (mem_range_succ_iff.mp hm)
+    simp [show n + m = n ∸ m + 2 * m by omega, pow_add]
   rw [neg_pow, this]
   ring
 
@@ -96,19 +99,21 @@ theorem sum_range_choose (n : ℕ) : (∑ m ∈ range (n + 1), n.choose m) = 2 ^
   simpa [one_add_one_eq_two] using this
 
 theorem sum_range_choose_halfway (m : ℕ) : (∑ i ∈ range (m + 1), (2 * m + 1).choose i) = 4 ^ m :=
-  have : (∑ i ∈ range (m + 1), (2 * m + 1).choose (2 * m + 1 - i)) =
+  have : (∑ i ∈ range (m + 1), (2 * m + 1).choose (2 * m + 1 ∸ i)) =
       ∑ i ∈ range (m + 1), (2 * m + 1).choose i :=
     sum_congr rfl fun i hi ↦ choose_symm <| by linarith [mem_range.1 hi]
   mul_right_injective₀ two_ne_zero <|
     calc
       (2 * ∑ i ∈ range (m + 1), (2 * m + 1).choose i) =
           (∑ i ∈ range (m + 1), (2 * m + 1).choose i) +
-            ∑ i ∈ range (m + 1), (2 * m + 1).choose (2 * m + 1 - i) := by rw [two_mul, this]
+            ∑ i ∈ range (m + 1), (2 * m + 1).choose (2 * m + 1 ∸ i) := by rw [two_mul, this]
       _ = (∑ i ∈ range (m + 1), (2 * m + 1).choose i) +
             ∑ i ∈ Ico (m + 1) (2 * m + 2), (2 * m + 1).choose i := by
-        rw [range_eq_Ico, sum_Ico_reflect _ _ (by lia)]
-        congr
-        lia
+        have hreflect : (∑ i ∈ Ico 0 (m + 1), (2 * m + 1).choose (2 * m + 1 ∸ i)) =
+            ∑ i ∈ Ico (2 * m + 2 ∸ (m + 1)) (2 * m + 2 ∸ 0), (2 * m + 1).choose i :=
+          sum_Ico_reflect _ _ (by omega)
+        have hmid : 2 * m + 2 ∸ (m + 1) = m + 1 := Nat.monus_eq_of_eq_add (by omega)
+        rw [range_eq_Ico, hreflect, hmid, Nat.monus_zero]
       _ = ∑ i ∈ range (2 * m + 2), (2 * m + 1).choose i := sum_range_add_sum_Ico _ (by lia)
       _ = 2 ^ (2 * m + 1) := sum_range_choose (2 * m + 1)
       _ = 2 * 4 ^ m := by rw [pow_succ, pow_mul, mul_comm]; rfl
@@ -134,7 +139,7 @@ Summing `(i + k).choose k` for `i ∈ [0, n]` gives `(n + k + 1).choose (k + 1)`
 Combinatorial interpretation: `(i + k).choose k` is the number of decompositions of `[0, i)` in
 `k + 1` (possibly empty) intervals (this follows from a stars and bars description). In particular,
 `(n + k + 1).choose (k + 1)` corresponds to decomposing `[0, n)` into `k + 2` intervals.
-By putting away the last interval (of some length `n - i`),
+By putting away the last interval (of some length `n ∸ i`),
 we have to decompose the remaining interval `[0, i)` into `k + 1` intervals, hence the sum. -/
 lemma sum_range_add_choose (n k : ℕ) :
     ∑ i ∈ Finset.range (n + 1), (i + k).choose k = (n + k + 1).choose (k + 1) := by
@@ -142,35 +147,41 @@ lemma sum_range_add_choose (n k : ℕ) :
   convert! (sum_map _ (addRightEmbedding k) (·.choose k)).symm using 2
   rw [map_add_right_Ico, zero_add, add_right_comm, Ico_add_one_right_eq_Icc]
 
-/-- Summing `i * (n.choose i)` for `i ∈ [0, n]` gives `n * 2 ^ (n - 1)`. -/
+/-- Summing `i * (n.choose i)` for `i ∈ [0, n]` gives `n * 2 ^ (n ∸ 1)`. -/
 theorem sum_range_mul_choose (n : ℕ) :
-    ∑ i ∈ Finset.range (n + 1), i * (n.choose i) = n * 2 ^ (n - 1) := by
+    ∑ i ∈ Finset.range (n + 1), i * (n.choose i) = n * 2 ^ (n ∸ 1) := by
   by_cases h : n = 0
   · simp [h]
   apply (mul_right_inj' two_ne_zero).1
   calc
     2 * ∑ i ∈ Finset.range (n + 1), i * n.choose i
-      = ∑ i ∈ Finset.range (n + 1), (n - i) * n.choose (n - i)
+      = ∑ i ∈ Finset.range (n + 1), (n ∸ i) * n.choose (n ∸ i)
         + ∑ i ∈ Finset.range (n + 1), i * n.choose i := by
-      rw [two_mul, ← sum_flip]
-    _ = ∑ i ∈ Finset.range (n + 1), (n - i) * n.choose i
+      rw [two_mul]
+      congr 1
+      exact (sum_flip (n := n) (fun i ↦ i * n.choose i)).symm
+    _ = ∑ i ∈ Finset.range (n + 1), (n ∸ i) * n.choose i
         + ∑ i ∈ Finset.range (n + 1), i * n.choose i := by
       congr! 2 with _ h'
       rw [choose_symm (mem_range_succ_iff.mp h')]
     _ = ∑ i ∈ Finset.range (n + 1), n * n.choose i := by
       rw [← sum_add_distrib]
       congr! 1 with _ h'
-      rw [← add_mul, Nat.sub_add_cancel (mem_range_succ_iff.mp h')]
+      rw [← add_mul, Nat.monus_add_cancel_of_le (mem_range_succ_iff.mp h')]
     _ = n * 2 ^ n := by
       rw [← mul_sum, Nat.sum_range_choose]
-    _ = 2 * (n * 2 ^ (n - 1)) := by
-      rw [← mul_assoc, mul_comm 2 n, mul_assoc, mul_pow_sub_one h]
+    _ = 2 * (n * 2 ^ (n ∸ 1)) := by
+      rw [← mul_assoc, mul_comm 2 n, mul_assoc, ← pow_succ', Nat.succ_monus_one_of_ne_zero h]
 
 lemma sum_range_multichoose (n k : ℕ) :
     ∑ i ∈ Finset.range (n + 1), k.multichoose i = (n + k).choose k := by
   cases k with
   | zero => simp [Finset.sum_range_succ']
-  | succ k => grind [multichoose_eq, choose_symm_of_eq_add, sum_range_add_choose]
+  | succ k =>
+    rw [← Nat.add_assoc n k 1, ← sum_range_add_choose]
+    refine sum_congr rfl fun i _ ↦ ?_
+    rw [multichoose_eq, Nat.add_right_comm k 1 i, Nat.add_one_monus_one, Nat.add_comm i k]
+    exact choose_symm_add.symm
 
 end Nat
 
@@ -222,11 +233,11 @@ variable [NonAssocSemiring R]
 
 @[to_additive sum_choose_succ_nsmul]
 theorem prod_pow_choose_succ {M : Type*} [CommMonoid M] (f : ℕ → ℕ → M) (n : ℕ) :
-    (∏ i ∈ range (n + 2), f i (n + 1 - i) ^ (n + 1).choose i) =
-      (∏ i ∈ range (n + 1), f i (n + 1 - i) ^ n.choose i) *
-        ∏ i ∈ range (n + 1), f (i + 1) (n - i) ^ n.choose i := by
-  have A : (∏ i ∈ range (n + 1), f (i + 1) (n - i) ^ (n.choose (i + 1))) * f 0 (n + 1) =
-      ∏ i ∈ range (n + 1), f i (n + 1 - i) ^ (n.choose i) := by
+    (∏ i ∈ range (n + 2), f i (n + 1 ∸ i) ^ (n + 1).choose i) =
+      (∏ i ∈ range (n + 1), f i (n + 1 ∸ i) ^ n.choose i) *
+        ∏ i ∈ range (n + 1), f (i + 1) (n ∸ i) ^ n.choose i := by
+  have A : (∏ i ∈ range (n + 1), f (i + 1) (n ∸ i) ^ (n.choose (i + 1))) * f 0 (n + 1) =
+      ∏ i ∈ range (n + 1), f i (n + 1 ∸ i) ^ (n.choose i) := by
     rw [prod_range_succ, prod_range_succ']; simp
   rw [prod_range_succ']
   simpa [choose_succ_succ, pow_add, prod_mul_distrib, A, mul_assoc] using mul_comm _ _
@@ -236,20 +247,23 @@ theorem prod_antidiagonal_pow_choose_succ {M : Type*} [CommMonoid M] (f : ℕ �
     (∏ ij ∈ antidiagonal (n + 1), f ij.1 ij.2 ^ (n + 1).choose ij.1) =
       (∏ ij ∈ antidiagonal n, f ij.1 (ij.2 + 1) ^ n.choose ij.1) *
         ∏ ij ∈ antidiagonal n, f (ij.1 + 1) ij.2 ^ n.choose ij.2 := by
-  simp only [Nat.prod_antidiagonal_eq_prod_range_succ_mk, prod_pow_choose_succ]
+  have hprod (g : ℕ × ℕ → M) (d : ℕ) :
+      (∏ ij ∈ antidiagonal d, g ij) = ∏ i ∈ range d.succ, g (i, d ∸ i) :=
+    Nat.prod_antidiagonal_eq_prod_range_succ_mk g d
+  simp only [hprod, prod_pow_choose_succ]
   have : ∀ i ∈ range (n + 1), i ≤ n := fun i hi ↦ by simpa [Nat.lt_succ_iff] using hi
   congr 1
   · refine prod_congr rfl fun i hi ↦ ?_
-    rw [tsub_add_eq_add_tsub (this _ hi)]
+    rw [Nat.monus_add_eq_add_monus (this _ hi)]
   · refine prod_congr rfl fun i hi ↦ ?_
     rw [choose_symm (this _ hi)]
 
-/-- The sum of `(n+1).choose i * f i (n+1-i)` can be split into two sums at rank `n`,
-respectively of `n.choose i * f i (n+1-i)` and `n.choose i * f (i+1) (n-i)`. -/
+/-- The sum of `(n+1).choose i * f i (n + 1 ∸ i)` can be split into two sums at rank `n`,
+respectively of `n.choose i * f i (n + 1 ∸ i)` and `n.choose i * f (i+1) (n ∸ i)`. -/
 theorem sum_choose_succ_mul (f : ℕ → ℕ → R) (n : ℕ) :
-    (∑ i ∈ range (n + 2), ((n + 1).choose i : R) * f i (n + 1 - i)) =
-      (∑ i ∈ range (n + 1), (n.choose i : R) * f i (n + 1 - i)) +
-        ∑ i ∈ range (n + 1), (n.choose i : R) * f (i + 1) (n - i) := by
+    (∑ i ∈ range (n + 2), ((n + 1).choose i : R) * f i (n + 1 ∸ i)) =
+      (∑ i ∈ range (n + 1), (n.choose i : R) * f i (n + 1 ∸ i)) +
+        ∑ i ∈ range (n + 1), (n.choose i : R) * f (i + 1) (n ∸ i) := by
   simpa only [nsmul_eq_mul] using sum_choose_succ_nsmul f n
 
 /-- The sum along the antidiagonal of `(n+1).choose i * f i j` can be split into two sums along the

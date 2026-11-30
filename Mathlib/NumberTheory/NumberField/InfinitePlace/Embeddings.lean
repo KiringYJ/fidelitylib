@@ -5,6 +5,7 @@ Authors: Alex J. Best, Xavier Roblot
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Algebra.Hom.Rat
 public import Mathlib.Analysis.Complex.Polynomial.Basic
 public import Mathlib.NumberTheory.NumberField.Basic
@@ -133,8 +134,8 @@ theorem pow_eq_one_of_norm_le_one {x : K} (hx₀ : x ≠ 0) (hxi : IsIntegral �
       (finite_of_norm_le K A (1 : ℝ))
   wlog hlt : b < a
   · exact this K A hx₀ hxi hx b a habne.symm h.symm (habne.lt_or_gt.resolve_right hlt)
-  refine ⟨a - b, tsub_pos_of_lt hlt, ?_⟩
-  rw [← Nat.sub_add_cancel hlt.le, pow_add, mul_left_eq_self₀] at h
+  refine ⟨a ∸ b, Nat.monus_pos_of_lt hlt, ?_⟩
+  rw [← Nat.monus_add_cancel_of_le hlt.le, pow_add, mul_left_eq_self₀] at h
   refine h.resolve_right fun hp ↦ hx₀ (eq_zero_of_pow_eq_zero hp)
 
 /-- An algebraic integer whose conjugates are all of norm one is a root of unity. -/

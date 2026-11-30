@@ -5,6 +5,7 @@ Authors: Bhavik Mehta, Rishi Mehta, Linus Sommer, Yue Sun
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
 
 import Mathlib.Combinatorics.SimpleGraph.Connectivity.EdgeConnectivity
@@ -93,8 +94,8 @@ theorem IsHamiltonian.setOfPred_support (hp : p.IsHamiltonian) : {v | v ∈ p.su
 alias IsHamiltonian.setOf_support := IsHamiltonian.setOfPred_support
 
 /-- The length of a Hamiltonian path is one less than the number of vertices of the graph. -/
-lemma IsHamiltonian.length_eq (hp : p.IsHamiltonian) : p.length = Fintype.card α - 1 :=
-  eq_tsub_of_add_eq <| by
+lemma IsHamiltonian.length_eq (hp : p.IsHamiltonian) : p.length = Fintype.card α ∸ 1 :=
+  Nat.eq_monus_of_add_eq <| by
     rw [← length_support, ← List.sum_toFinset_count_eq_length, Finset.sum_congr rfl fun _ _ ↦ hp _,
       ← card_eq_sum_ones, hp.toFinset_support, card_univ]
 
@@ -134,14 +135,14 @@ theorem IsHamiltonian.injective_of_isPath_map (hp : p.IsHamiltonian) (h : (p.map
   exact h.injOn_support_of_isPath_map
 
 lemma isHamiltonian_iff_isPath_and_length_eq [Fintype α] :
-    p.IsHamiltonian ↔ p.IsPath ∧ p.length = Fintype.card α - 1 := by
+    p.IsHamiltonian ↔ p.IsPath ∧ p.length = Fintype.card α ∸ 1 := by
   by_cases! h : IsEmpty α
   · exact h.elim' a
   refine ⟨fun h ↦ ⟨h.isPath, h.length_eq⟩, fun ⟨hp, h⟩ ↦ ?_⟩
   have := p.isPath_iff_injective_get_support.mp hp
   refine isHamiltonian_iff_support_get_bijective.mpr ⟨this, this.surjective_of_finite ?_⟩
   refine (Fintype.equivFinOfCardEq ?_).symm
-  simp_rw [length_support, h, Nat.sub_one_add_one Fintype.card_ne_zero]
+  simp_rw [length_support, h, Nat.monus_one_add_one Fintype.card_ne_zero]
 
 @[simp]
 theorem isHamiltonian_transfer [Finite α] {H : SimpleGraph α} (h) :
@@ -197,7 +198,7 @@ lemma IsHamiltonianCycle.mem_support (hp : p.IsHamiltonianCycle) (b : α) :
 /-- The length of a Hamiltonian cycle is the number of vertices. -/
 lemma IsHamiltonianCycle.length_eq [Fintype α] (hp : p.IsHamiltonianCycle) :
     p.length = Fintype.card α := by
-  rw [← length_tail_add_one hp.not_nil, hp.isHamiltonian_tail.length_eq, Nat.sub_add_cancel]
+  rw [← length_tail_add_one hp.not_nil, hp.isHamiltonian_tail.length_eq, Nat.monus_add_cancel_of_le]
   rw [Nat.succ_le_iff, Fintype.card_pos_iff]
   exact ⟨a⟩
 

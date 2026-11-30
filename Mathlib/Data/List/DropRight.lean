@@ -5,6 +5,7 @@ Authors: Yakov Pechersky
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.List.Induction
 public import Mathlib.Data.List.TakeWhile
 
@@ -28,7 +29,7 @@ Taking or removing element from the tail end of a list
 The two predicate-based methods operate by performing the regular "from-left" operation on
 `List.reverse`, followed by another `List.reverse`, so they are not the most performant.
 The other two rely on `List.length l` so they still traverse the list twice. One could construct
-another function that takes a `L : ℕ` and use `L - n`. Under a proof condition that
+another function that takes a `L : ℕ` and use `L ∸ n`. Under a proof condition that
 `L = l.length`, the function would do the right thing.
 
 -/
@@ -44,7 +45,7 @@ namespace List
 
 /-- Drop `n` elements from the tail end of a list. -/
 def rdrop : List α :=
-  l.take (l.length - n)
+  l.take (l.length ∸ n)
 
 @[simp]
 theorem rdrop_nil : rdrop ([] : List α) n = [] := by simp [rdrop]
@@ -52,14 +53,8 @@ theorem rdrop_nil : rdrop ([] : List α) n = [] := by simp [rdrop]
 @[simp]
 theorem rdrop_zero : rdrop l 0 = l := by simp [rdrop]
 
-theorem rdrop_eq_reverse_drop_reverse : l.rdrop n = reverse (l.reverse.drop n) := by
-  rw [rdrop]
-  induction l using List.reverseRecOn generalizing n with
-  | nil => simp
-  | append_singleton xs x IH =>
-    cases n
-    · simp [take_length_add_append]
-    · simp [take_append, IH]
+theorem rdrop_eq_reverse_drop_reverse : l.rdrop n = reverse (l.reverse.drop n) :=
+  ((congrArg reverse (drop_reverse (xs := l) (i := n))).trans (reverse_reverse _)).symm
 
 @[simp]
 theorem rdrop_concat_succ (x : α) : rdrop (l ++ [x]) (n + 1) = rdrop l n := by
@@ -67,7 +62,7 @@ theorem rdrop_concat_succ (x : α) : rdrop (l ++ [x]) (n + 1) = rdrop l n := by
 
 /-- Take `n` elements from the tail end of a list. -/
 def rtake : List α :=
-  l.drop (l.length - n)
+  l.drop (l.length ∸ n)
 
 @[simp]
 theorem rtake_nil : rtake ([] : List α) n = [] := by simp [rtake]
@@ -75,14 +70,8 @@ theorem rtake_nil : rtake ([] : List α) n = [] := by simp [rtake]
 @[simp]
 theorem rtake_zero : rtake l 0 = [] := by simp [rtake]
 
-theorem rtake_eq_reverse_take_reverse : l.rtake n = reverse (l.reverse.take n) := by
-  rw [rtake]
-  induction l using List.reverseRecOn generalizing n with
-  | nil => simp
-  | append_singleton xs x IH =>
-    cases n
-    · exact drop_length
-    · simp [drop_append, IH]
+theorem rtake_eq_reverse_take_reverse : l.rtake n = reverse (l.reverse.take n) :=
+  ((congrArg reverse (take_reverse (xs := l) (i := n))).trans (reverse_reverse _)).symm
 
 @[simp]
 theorem rtake_concat_succ (x : α) : rtake (l ++ [x]) (n + 1) = rtake l n ++ [x] := by

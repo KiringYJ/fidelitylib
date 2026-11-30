@@ -77,7 +77,7 @@ example {n : ℕ} {k : ℤ} (hn : 8 ≤ n) (hk : 2 * k ≤ n + 2) :
   linarith
 
 -- Extra hypotheses allow `push_cast` to do more work.
-example (a b c : ℕ) (h : a - b < c) (hab : b ≤ a) : a < b + c := by
+example (a b c : ℕ) (h : a ∸ b < c) (hab : b ≤ a) : a < b + c := by
   rify [hab] at h ⊢ -- Here `zify` or `qify` would have also worked.
   linarith
 

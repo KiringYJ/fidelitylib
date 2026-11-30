@@ -5,6 +5,7 @@ Authors: Antoine Chambert-Loir
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.GroupTheory.GroupAction.Primitive
 public import Mathlib.GroupTheory.SpecificGroups.Alternating
 public import Mathlib.GroupTheory.GroupAction.SubMulAction.OfFixingSubgroup
@@ -439,7 +440,7 @@ theorem IsMultiplyPretransitive.index_of_fixingSubgroup_mul
     [Finite α]
     {k : ℕ} (Hk : IsMultiplyPretransitive G α k)
     {s : Set α} (hs : s.ncard = k) :
-    (fixingSubgroup G s).index * (Nat.card α - k).factorial =
+    (fixingSubgroup G s).index * (Nat.card α ∸ k).factorial =
       (Nat.card α).factorial := by
   induction k generalizing G α with
   | zero =>
@@ -481,9 +482,9 @@ theorem IsMultiplyPretransitive.index_of_fixingSubgroup_mul
       apply hb
       simp only [← hb', Set.mem_singleton_iff]
     suffices (fixingSubgroup (stabilizer G a) t).index *
-      (Nat.card α - 1 - k).factorial =
-        (Nat.card α - 1).factorial by
-      rw [add_comm k, Nat.mul_right_comm, ← Nat.sub_sub, this, mul_comm,
+      (Nat.card α ∸ 1 ∸ k).factorial =
+        (Nat.card α ∸ 1).factorial by
+      rw [add_comm k, Nat.mul_right_comm, ← Nat.monus_monus, this, mul_comm,
         index_stabilizer_of_transitive G a]
       exact Nat.mul_factorial_pred (card_ne_zero.mpr ⟨⟨a⟩, inferInstance⟩)
     convert! hrec (ofStabilizer.isMultiplyPretransitive.mp Hk) htcard
@@ -530,10 +531,10 @@ instance : IsPreprimitive (Perm α) α :=
 -- This is optimal, `AlternatingGroup α` is `Nat.card α - 2`-pretransitive.
 /-- A subgroup of `Perm α` is `⊤` if(f) it is `(Nat.card α - 1)`-pretransitive. -/
 theorem eq_top_of_isMultiplyPretransitive [Finite α] {G : Subgroup (Equiv.Perm α)}
-    (hmt : IsMultiplyPretransitive G α (Nat.card α - 1)) : G = ⊤ := by
+    (hmt : IsMultiplyPretransitive G α (Nat.card α ∸ 1)) : G = ⊤ := by
   have := Fintype.ofFinite α
   simp only [Nat.card_eq_fintype_card] at hmt
-  let j : Fin (Fintype.card α - 1) ↪ Fin (Fintype.card α) :=
+  let j : Fin (Fintype.card α ∸ 1) ↪ Fin (Fintype.card α) :=
     (Fin.castLEEmb ((Fintype.card α).sub_le 1))
   rw [eq_top_iff]
   intro k _
@@ -545,14 +546,14 @@ theorem eq_top_of_isMultiplyPretransitive [Finite α] {G : Subgroup (Equiv.Perm 
     apply Function.Bijective.surjective
     rw [Fintype.bijective_iff_injective_and_card]
     exact ⟨EmbeddingLike.injective x, Fintype.card_fin (Fintype.card α)⟩
-  have hgk' (i : Fin (Fintype.card α)) (hi : i.val < Fintype.card α - 1) :
+  have hgk' (i : Fin (Fintype.card α)) (hi : i.val < Fintype.card α ∸ 1) :
       (g • x) i = (k • x) i :=
     Function.Embedding.ext_iff.mp hg' ⟨i.val, hi⟩
   have hgk (i : Fin (Fintype.card α)) : (g • x) i = (k • x) i := by
-    rcases lt_or_eq_of_le (le_sub_one_of_lt i.prop) with hi | hi
+    rcases lt_or_eq_of_le (Nat.le_monus_one_of_lt i.prop) with hi | hi
     · exact hgk' i hi
     · obtain ⟨j, hxj : (k • x) j = (g • x) i⟩ := hx (k • x) ((g • x) i)
-      rcases lt_or_eq_of_le (le_sub_one_of_lt j.prop) with hj | hj
+      rcases lt_or_eq_of_le (Nat.le_monus_one_of_lt j.prop) with hj | hj
       · suffices i = j by
           rw [← this, ← hi] at hj
           exact (lt_irrefl _ hj).elim
@@ -575,13 +576,13 @@ variable (α : Type*) [Fintype α] [DecidableEq α]
 
 /-- The `alternatingGroup` on `α` is `(Nat.card α - 2)`-pretransitive. -/
 theorem isMultiplyPretransitive :
-    IsMultiplyPretransitive (alternatingGroup α) α (Nat.card α - 2) := by
+    IsMultiplyPretransitive (alternatingGroup α) α (Nat.card α ∸ 2) := by
   rcases lt_or_ge (Nat.card α) 2 with h2 | h2
-  · rw [Nat.sub_eq_zero_of_le (le_of_lt h2)]
+  · rw [Nat.monus_eq_zero_of_le (le_of_lt h2)]
     apply is_zero_pretransitive
-  have h2le : Nat.card α - 2 ≤ Nat.card α := sub_le (Nat.card α) 2
+  have h2le : Nat.card α ∸ 2 ≤ Nat.card α := Nat.monus_le (Nat.card α) 2
   have := Equiv.Perm.isMultiplyPretransitive α (Nat.card α)
-  have : IsMultiplyPretransitive (Equiv.Perm α) α (Nat.card α - 2) :=
+  have : IsMultiplyPretransitive (Equiv.Perm α) α (Nat.card α ∸ 2) :=
     MulAction.isMultiplyPretransitive_of_le h2le le_rfl
   refine ⟨fun x y ↦ ?_⟩
   obtain ⟨g, hg⟩ := exists_smul_eq (Equiv.Perm α) x y
@@ -589,7 +590,7 @@ theorem isMultiplyPretransitive :
   · exact ⟨⟨g, h⟩, hg⟩
   · have : (Finset.univ.image x)ᶜ.card = 2 := by
       rw [Finset.card_compl, Finset.univ.card_image_of_injective (by exact x.2), Finset.card_univ,
-        ← Nat.card_eq_fintype_card, Fintype.card_fin, tsub_tsub_cancel_of_le h2]
+        ← Nat.card_eq_fintype_card, Fintype.card_fin, Nat.monus_monus_cancel_of_le h2]
     obtain ⟨a, b, hab, hs⟩ := Finset.card_eq_two.mp this
     refine ⟨⟨g * Equiv.swap a b, by simp [h, hab]⟩, ?_⟩
     ext i
@@ -601,7 +602,7 @@ theorem isMultiplyPretransitive :
 contains `alternatingGroup α`. -/
 theorem _root_.IsMultiplyPretransitive.alternatingGroup_le
     (G : Subgroup (Equiv.Perm α))
-    (hmt : IsMultiplyPretransitive G α (Nat.card α - 2)) :
+    (hmt : IsMultiplyPretransitive G α (Nat.card α ∸ 2)) :
     alternatingGroup α ≤ G := by
   rcases Nat.lt_or_ge (Nat.card α) 2 with hα1 | hα
   · -- Nat.card α  < 2
@@ -611,12 +612,12 @@ theorem _root_.IsMultiplyPretransitive.alternatingGroup_le
   apply Equiv.Perm.alternatingGroup_le_of_index_le_two
   -- one picks up a set of cardinality (card α - 2)
   obtain ⟨s, _, hs⟩ :=
-    Set.exists_subset_card_eq (s := (Set.univ : Set α)) (n := Nat.card α - 2)
-      (by rw [Set.ncard_univ]; exact sub_le (Nat.card α) 2)
+    Set.exists_subset_card_eq (s := (Set.univ : Set α)) (n := Nat.card α ∸ 2)
+      (by rw [Set.ncard_univ]; exact Nat.monus_le (Nat.card α) 2)
   rw [← hs] at hmt
   -- The index of (fixingSubgroup G s) is (card α)!/2
   have := hmt.index_of_fixingSubgroup_mul rfl
-  rw [hs, Nat.sub_sub_self hα, factorial_two] at this
+  rw [hs, Nat.monus_monus_cancel_of_le hα, factorial_two] at this
   -- conclude
   rw [← mul_le_mul_iff_of_pos_left (a := Nat.card G) card_pos,
     Subgroup.card_mul_index, ← (fixingSubgroup G s).index_mul_card,
@@ -629,8 +630,8 @@ theorem isPretransitive_of_three_le_card (h : 3 ≤ Nat.card α) :
     IsPretransitive (alternatingGroup α) α := by
   rw [← is_one_pretransitive_iff]
   let := isMultiplyPretransitive α
-  apply isMultiplyPretransitive_of_le (n := Nat.card α - 2) _ (sub_le _ _)
-  rwa [← add_le_add_iff_right 2, Nat.sub_add_cancel (le_trans (by norm_num) h)]
+  apply isMultiplyPretransitive_of_le (n := Nat.card α ∸ 2) _ (Nat.monus_le _ _)
+  rwa [← add_le_add_iff_right 2, Nat.monus_add_cancel_of_le (le_trans (by norm_num) h)]
 
 /-- The action of the alternating group has trivial blocks.
 
@@ -650,8 +651,8 @@ theorem isTrivialBlock_of_isBlock {B : Set α} (hB : IsBlock (alternatingGroup �
     apply IsPreprimitive.isTrivialBlock_of_isBlock hB
   apply isPreprimitive_of_is_two_pretransitive
   let := isMultiplyPretransitive α
-  apply isMultiplyPretransitive_of_le (n := Nat.card α - 2) _ (sub_le _ _)
-  rwa [← add_le_add_iff_right 2, Nat.sub_add_cancel (le_of_lt h2)]
+  apply isMultiplyPretransitive_of_le (n := Nat.card α ∸ 2) _ (Nat.monus_le _ _)
+  rwa [← add_le_add_iff_right 2, Nat.monus_add_cancel_of_le (le_of_lt h2)]
 
 /-- The alternating group on 3 letters or more acts primitively -/
 theorem isPreprimitive_of_three_le_card (h : 3 ≤ Nat.card α) :

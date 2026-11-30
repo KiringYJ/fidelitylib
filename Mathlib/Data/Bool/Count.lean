@@ -5,6 +5,7 @@ Authors: Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Group.Nat
 public import Mathlib.Algebra.Order.Monoid.NatCast
 public import Mathlib.Data.List.Chain
@@ -89,7 +90,7 @@ theorem two_mul_count_bool_of_even (hl : IsChain (· ≠ ·) l) (h2 : Even (leng
 theorem two_mul_count_bool_eq_ite (hl : IsChain (· ≠ ·) l) (b : Bool) :
     2 * count b l =
       if Even (length l) then length l else
-      if Option.some b == l.head? then length l + 1 else length l - 1 := by
+      if Option.some b == l.head? then length l + 1 else length l ∸ 1 := by
   by_cases h2 : Even (length l)
   · rw [ite_eq_left h2, hl.two_mul_count_bool_of_even h2]
   · rcases l with - | ⟨x, l⟩
@@ -97,7 +98,7 @@ theorem two_mul_count_bool_eq_ite (hl : IsChain (· ≠ ·) l) (b : Bool) :
     grind [hl.tail.two_mul_count_bool_of_even]
 
 theorem length_sub_one_le_two_mul_count_bool (hl : IsChain (· ≠ ·) l) (b : Bool) :
-    length l - 1 ≤ 2 * count b l := by
+    length l ∸ 1 ≤ 2 * count b l := by
   grind [hl.two_mul_count_bool_eq_ite]
 
 theorem length_div_two_le_count_bool (hl : IsChain (· ≠ ·) l) (b : Bool) :

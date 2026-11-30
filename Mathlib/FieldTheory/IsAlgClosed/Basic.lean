@@ -5,6 +5,7 @@ Authors: Kenny Lau
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Ring.Hom.InjSurj
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 public import Mathlib.FieldTheory.Extension
@@ -569,7 +570,7 @@ theorem Polynomial.isRoot_of_isRoot_iff_dvd_derivative_mul {K : Type*} [Field K]
     rw [derivative_rootMultiplicity_of_root haf hf0]
     intro h
     calc rootMultiplicity a f
-        = rootMultiplicity a f - 1 + 1 := (Nat.sub_add_cancel (Nat.succ_le_iff.1 h0)).symm
-      _ ≤ rootMultiplicity a f - 1 + rootMultiplicity a g := add_le_add le_rfl (Nat.succ_le_iff.1
+        = rootMultiplicity a f ∸ 1 + 1 := (Nat.monus_add_cancel_of_le (Nat.succ_le_iff.1 h0)).symm
+      _ ≤ rootMultiplicity a f ∸ 1 + rootMultiplicity a g := add_le_add le_rfl (Nat.succ_le_iff.1
         ((rootMultiplicity_pos hg0).2 (h haf)))
   · simp [haf, rootMultiplicity_eq_zero haf]

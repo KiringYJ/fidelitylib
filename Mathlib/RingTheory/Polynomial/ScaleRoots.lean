@@ -5,6 +5,7 @@ Authors: Anne Baanen, Devon Tuma
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Splits
 
 /-!
@@ -27,16 +28,16 @@ variable [Semiring R] [Semiring S]
 
 /-- `scaleRoots p s` is a polynomial with root `r * s` for each root `r` of `p`. -/
 noncomputable def scaleRoots (p : R[X]) (s : R) : R[X] :=
-  ∑ i ∈ p.support, monomial i (p.coeff i * s ^ (p.natDegree - i))
+  ∑ i ∈ p.support, monomial i (p.coeff i * s ^ (p.natDegree ∸ i))
 
 @[simp]
 theorem coeff_scaleRoots (p : R[X]) (s : R) (i : ℕ) :
-    (scaleRoots p s).coeff i = coeff p i * s ^ (p.natDegree - i) := by
+    (scaleRoots p s).coeff i = coeff p i * s ^ (p.natDegree ∸ i) := by
   simp +contextual [scaleRoots, coeff_monomial]
 
 theorem coeff_scaleRoots_natDegree (p : R[X]) (s : R) :
     (scaleRoots p s).coeff p.natDegree = p.leadingCoeff := by
-  rw [leadingCoeff, coeff_scaleRoots, tsub_self, pow_zero, mul_one]
+  rw [leadingCoeff, coeff_scaleRoots, Nat.monus_self, pow_zero, mul_one]
 
 @[simp]
 theorem zero_scaleRoots (s : R) : scaleRoots 0 s = 0 := by
@@ -60,7 +61,7 @@ theorem support_scaleRoots_eq (p : R[X]) {s : R} (hs : s ∈ nonZeroDivisors R) 
     (by intro i
         simp only [coeff_scaleRoots, Polynomial.mem_support_iff]
         intro p_ne_zero ps_zero
-        have := (pow_mem hs (p.natDegree - i)).2 _ ps_zero
+        have := (pow_mem hs (p.natDegree ∸ i)).2 _ ps_zero
         contradiction)
 
 @[simp]
@@ -103,7 +104,7 @@ lemma scaleRoots_one (p : R[X]) :
 lemma scaleRoots_zero (p : R[X]) :
     p.scaleRoots 0 = p.leadingCoeff • X ^ p.natDegree := by
   ext n
-  simp only [coeff_scaleRoots, tsub_eq_zero_iff_le, zero_pow_eq, mul_ite,
+  simp only [coeff_scaleRoots, Nat.monus_eq_zero_iff_le, zero_pow_eq, mul_ite,
     mul_one, mul_zero, coeff_smul, coeff_X_pow, smul_eq_mul]
   split_ifs with h₁ h₂ h₂
   · subst h₂; rfl
@@ -131,18 +132,18 @@ theorem scaleRoots_eval₂_mul_of_commute {p : S[X]} (f : S →+* A) (a : A) (s 
     eval₂ f (f s * a) (scaleRoots p s) = f s ^ p.natDegree * eval₂ f a p := by
   calc
     _ = (scaleRoots p s).support.sum fun i =>
-          f (coeff p i * s ^ (p.natDegree - i)) * (f s * a) ^ i := by
+          f (coeff p i * s ^ (p.natDegree ∸ i)) * (f s * a) ^ i := by
       simp [eval₂_eq_sum, sum_def]
-    _ = p.support.sum fun i => f (coeff p i * s ^ (p.natDegree - i)) * (f s * a) ^ i :=
+    _ = p.support.sum fun i => f (coeff p i * s ^ (p.natDegree ∸ i)) * (f s * a) ^ i :=
       (Finset.sum_subset (support_scaleRoots_le p s) fun i _hi hi' => by
-        let : coeff p i * s ^ (p.natDegree - i) = 0 := by simpa using hi'
+        let : coeff p i * s ^ (p.natDegree ∸ i) = 0 := by simpa using hi'
         simp [this])
-    _ = p.support.sum fun i : ℕ => f (p.coeff i) * f s ^ (p.natDegree - i + i) * a ^ i :=
+    _ = p.support.sum fun i : ℕ => f (p.coeff i) * f s ^ (p.natDegree ∸ i + i) * a ^ i :=
       (Finset.sum_congr rfl fun i _hi => by
         simp_rw [f.map_mul, f.map_pow, pow_add, hsa.mul_pow, mul_assoc])
     _ = p.support.sum fun i : ℕ => f s ^ p.natDegree * (f (p.coeff i) * a ^ i) :=
       Finset.sum_congr rfl fun i hi => by
-        rw [mul_assoc, ← map_pow, (hf _ _).left_comm, map_pow, tsub_add_cancel_of_le]
+        rw [mul_assoc, ← map_pow, (hf _ _).left_comm, map_pow, Nat.monus_add_cancel_of_le]
         exact le_natDegree_of_ne_zero (Polynomial.mem_support_iff.mp hi)
     _ = f s ^ p.natDegree * eval₂ f a p := by simp [← Finset.mul_sum, eval₂_eq_sum, sum_def]
 
@@ -191,16 +192,16 @@ lemma scaleRoots_mul (p : R[X]) (r s) :
 /-- Multiplication and `scaleRoots` commute up to a power of `r`. The factor disappears if we
 assume that the product of the leading coeffs does not vanish. See `Polynomial.mul_scaleRoots'`. -/
 lemma mul_scaleRoots (p q : R[X]) (r : R) :
-    r ^ (natDegree p + natDegree q - natDegree (p * q)) • (p * q).scaleRoots r =
+    r ^ (natDegree p + natDegree q ∸ natDegree (p * q)) • (p * q).scaleRoots r =
       p.scaleRoots r * q.scaleRoots r := by
   ext n; simp only [coeff_scaleRoots, coeff_smul, smul_eq_mul]
   trans (∑ x ∈ Finset.antidiagonal n, coeff p x.1 * coeff q x.2) *
-    r ^ (natDegree p + natDegree q - n)
+    r ^ (natDegree p + natDegree q ∸ n)
   · rw [← coeff_mul]
     cases lt_or_ge (natDegree (p * q)) n with
     | inl h => simp only [coeff_eq_zero_of_natDegree_lt h, zero_mul, mul_zero]
     | inr h =>
-      rw [mul_comm, mul_assoc, ← pow_add, add_comm, tsub_add_tsub_cancel natDegree_mul_le h]
+      rw [mul_comm, mul_assoc, ← pow_add, add_comm, Nat.monus_add_monus_cancel natDegree_mul_le h]
   · rw [coeff_mul, Finset.sum_mul]
     apply Finset.sum_congr rfl
     simp only [Finset.mem_antidiagonal, coeff_scaleRoots, Prod.forall]
@@ -211,12 +212,13 @@ lemma mul_scaleRoots (p q : R[X]) (r : R) :
       cases lt_or_ge (natDegree q) b with
       | inl h => simp only [coeff_eq_zero_of_natDegree_lt h, zero_mul, mul_zero]
       | inr hb =>
-        simp only [← e, mul_assoc, mul_comm (r ^ (_ - a)), ← pow_add]
-        rw [add_comm (_ - _), tsub_add_tsub_comm ha hb]
+        simp only [← e, mul_assoc, mul_comm (r ^ (_ ∸ a)), ← pow_add]
+        rw [show p.natDegree + q.natDegree ∸ (a + b) = (q.natDegree ∸ b) + (p.natDegree ∸ a) by
+          lia]
 
 lemma mul_scaleRoots' (p q : R[X]) (r : R) (h : leadingCoeff p * leadingCoeff q ≠ 0) :
     (p * q).scaleRoots r = p.scaleRoots r * q.scaleRoots r := by
-  rw [← mul_scaleRoots, natDegree_mul' h, tsub_self, pow_zero, one_smul]
+  rw [← mul_scaleRoots, natDegree_mul' h, Nat.monus_self, pow_zero, one_smul]
 
 lemma mul_scaleRoots_of_noZeroDivisors (p q : R[X]) (r : R) [NoZeroDivisors R] :
     (p * q).scaleRoots r = p.scaleRoots r * q.scaleRoots r := by
@@ -244,7 +246,7 @@ lemma pow_scaleRoots_of_isReduced [IsReduced R] (p : R[X]) (r : R) (n : ℕ) :
   exact pow_scaleRoots' _ _ _ (by simp_all)
 
 lemma add_scaleRoots_of_natDegree_eq (p q : R[X]) (r : R) (h : natDegree p = natDegree q) :
-    r ^ (natDegree p - natDegree (p + q)) • (p + q).scaleRoots r =
+    r ^ (natDegree p ∸ natDegree (p + q)) • (p + q).scaleRoots r =
       p.scaleRoots r + q.scaleRoots r := by
   ext n; simp only [coeff_smul, coeff_scaleRoots, coeff_add, smul_eq_mul,
     mul_comm (r ^ _), ← h, ← add_mul]
@@ -255,12 +257,13 @@ lemma add_scaleRoots_of_natDegree_eq (p q : R[X]) (r : R) (h : natDegree p = nat
   cases lt_or_ge (natDegree (p + q)) n with
   | inl hn => simp only [← coeff_add, coeff_eq_zero_of_natDegree_lt hn, zero_mul]
   | inr hn =>
-      rw [add_comm (_ - n), tsub_add_tsub_cancel (natDegree_add_le_of_degree_le le_rfl h.ge) hn]
+      rw [add_comm (_ ∸ n),
+        Nat.monus_add_monus_cancel (natDegree_add_le_of_degree_le le_rfl h.ge) hn]
 
 lemma scaleRoots_dvd' (p q : R[X]) {r : R} (hr : IsUnit r)
     (hpq : p ∣ q) : p.scaleRoots r ∣ q.scaleRoots r := by
   obtain ⟨a, rfl⟩ := hpq
-  rw [← ((hr.pow (natDegree p + natDegree a - natDegree (p * a))).map
+  rw [← ((hr.pow (natDegree p + natDegree a ∸ natDegree (p * a))).map
     (algebraMap R R[X])).dvd_mul_left, ← Algebra.smul_def, mul_scaleRoots]
   exact dvd_mul_right (scaleRoots p r) (scaleRoots a r)
 
@@ -284,11 +287,11 @@ lemma isCoprime_scaleRoots (p q : R[X]) (r : R) (hr : IsUnit r) (h : IsCoprime p
   have : natDegree (a * p) = natDegree (b * q) := by
     apply natDegree_eq_of_natDegree_add_eq_zero
     rw [e, natDegree_one]
-  use s ^ natDegree (a * p) • s ^ (natDegree a + natDegree p - natDegree (a * p)) • a.scaleRoots r
-  use s ^ natDegree (a * p) • s ^ (natDegree b + natDegree q - natDegree (b * q)) • b.scaleRoots r
+  use s ^ natDegree (a * p) • s ^ (natDegree a + natDegree p ∸ natDegree (a * p)) • a.scaleRoots r
+  use s ^ natDegree (a * p) • s ^ (natDegree b + natDegree q ∸ natDegree (b * q)) • b.scaleRoots r
   simp only [smul_smul, smul_mul_assoc, ← mul_scaleRoots, mul_assoc, ← mul_pow, IsUnit.val_inv_mul,
     one_pow, mul_one, ← smul_add, ← add_scaleRoots_of_natDegree_eq _ _ _ this, e, natDegree_one,
-    Nat.sub_zero, one_scaleRoots, one_smul, s]
+    Nat.monus_zero, one_scaleRoots, one_smul, s]
 
 alias _root_.IsCoprime.scaleRoots := isCoprime_scaleRoots
 

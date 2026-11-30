@@ -213,13 +213,13 @@ lemma zpow_sub₀ (ha : a ≠ 0) (m n : ℤ) : a ^ (m - n) = ((a ^ m) / (a ^ n))
   simp only [Int.sub_eq_add_neg, zpow_add₀ ha, zpow_neg₀ ha, div_eq_mul_inv₀]
 
 lemma zpow_natCast_sub_natCast₀ (ha : a ≠ 0) (m n : ℕ) :
-    a ^ (m - n : ℤ) = Checked.div (a ^ m) (a ^ n) := by
+    a ^ ((m : ℤ) - (n : ℤ)) = Checked.div (a ^ m) (a ^ n) := by
   simp only [zpow_sub₀ ha, zpow_natCast₀]
 
-lemma zpow_natCast_sub_one₀ (ha : a ≠ 0) (n : ℕ) : a ^ (n - 1 : ℤ) = ((a ^ n) / a) := by
+lemma zpow_natCast_sub_one₀ (ha : a ≠ 0) (n : ℕ) : a ^ ((n : ℤ) - 1) = ((a ^ n) / a) := by
   simp only [zpow_sub₀ ha, zpow_natCast₀, zpow_one₀]
 
-lemma zpow_one_sub_natCast₀ (ha : a ≠ 0) (n : ℕ) : a ^ (1 - n : ℤ) = (a / (a ^ n)) := by
+lemma zpow_one_sub_natCast₀ (ha : a ≠ 0) (n : ℕ) : a ^ (1 - (n : ℤ)) = (a / (a ^ n)) := by
   simp only [zpow_sub₀ ha, zpow_natCast₀, zpow_one₀]
 
 lemma zpow_neg_mul_zpow_self (n : ℤ) (ha : a ≠ 0) : a ^ (-n) * a ^ n = 1 := by
@@ -237,11 +237,11 @@ lemma zpow_mul₀' (ha : a ≠ 0) (m n : ℤ) : a ^ (m * n) = (a ^ n) ^ m := by
   rw [← zpow_mul₀ ha n m]
   simp only [Int.mul_comm]
 
-lemma pow_sub₀ (a : G₀) (ha : a ≠ 0) (h : n ≤ m) : a ^ (m - n) = a ^ m * (a ^ n)⁻¹ := by
+lemma pow_sub₀ (a : G₀) (ha : a ≠ 0) (h : n ≤ m) : a ^ (m ∸ n) = a ^ m * (a ^ n)⁻¹ := by
   have hn : IsUnit (a ^ n) := (GroupWithZero.isUnit_of_ne_zero ha).pow n
-  rw [eq_mul_inv_iff_mul_eq₀, ← pow_add, Nat.sub_add_cancel h]
+  rw [eq_mul_inv_iff_mul_eq₀, ← pow_add, Nat.monus_add_cancel_of_le h]
 
-lemma inv_pow_sub₀ (ha : a ≠ 0) (h : n ≤ m) : a⁻¹ ^ (m - n) = (a ^ m)⁻¹ * a ^ n := by
+lemma inv_pow_sub₀ (ha : a ≠ 0) (h : n ≤ m) : a⁻¹ ^ (m ∸ n) = (a ^ m)⁻¹ * a ^ n := by
   have hu := GroupWithZero.isUnit_of_ne_zero ha
   rw [pow_sub₀ a⁻¹ inv_ne_zero h]
   simp only [inv_pow₀, inv_inv₀]

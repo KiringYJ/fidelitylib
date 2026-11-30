@@ -53,7 +53,7 @@ lemma IsIntegral.isAlmostIntegral_of_exists_smul_mem_range
       ∃ b ∈ R⁰, ∀ i < (minpoly R s).natDegree, (b • s ^ i) ∈ (algebraMap R S).range := by
     obtain ⟨t, ht, ht'⟩ := h
     refine ⟨t ^ (minpoly R s).natDegree, pow_mem ht _, fun i hi ↦ ?_⟩
-    rw [← Nat.sub_add_cancel hi.le, pow_add, mul_smul, ← smul_pow]
+    rw [← Nat.monus_add_cancel_of_le hi.le, pow_add, mul_smul, ← smul_pow]
     exact (AlgHom.range (Algebra.ofId _ _)).smul_mem (Subalgebra.pow_mem _ ht' _) _
   refine ⟨b, hb', fun n ↦ ?_⟩
   induction n using Nat.strong_induction_on with | h n IH =>
@@ -62,7 +62,8 @@ lemma IsIntegral.isAlmostIntegral_of_exists_smul_mem_range
   have := minpoly.aeval R s
   rw [Polynomial.aeval_eq_sum_range, Finset.sum_range_succ, add_eq_zero_iff_eq_neg',
     Polynomial.coeff_natDegree, minpoly.monic H, one_smul] at this
-  rw [← Nat.sub_add_cancel hn, pow_add, this, mul_neg, smul_neg, Finset.mul_sum, Finset.smul_sum]
+  rw [← Nat.monus_add_cancel_of_le hn, pow_add, this, mul_neg, smul_neg,
+    Finset.mul_sum, Finset.smul_sum]
   simp_rw [mul_smul_comm, ← pow_add, smul_comm b]
   refine neg_mem (sum_mem fun i hi ↦ (AlgHom.range (Algebra.ofId _ _)).smul_mem (IH _ ?_) _)
   simp only [Finset.mem_range] at hi

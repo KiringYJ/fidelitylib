@@ -267,9 +267,13 @@ section Pred
 ### pred
 -/
 
+theorem val_pred_eq_monus_one (i : Fin (n + 1)) (hi : i ≠ 0) : (i.pred hi).val = i.val ∸ 1 :=
+  rfl
+
 theorem pred_one' [NeZero n] (h := (zero_ne_one' (n := n)).symm) :
     Fin.pred (1 : Fin (n + 1)) h = 0 := by
-  simp_rw [Fin.ext_iff, val_pred, val_one', val_zero, Nat.sub_eq_zero_iff_le, Nat.mod_le]
+  rw [Fin.ext_iff, val_pred_eq_monus_one, val_one', val_zero]
+  exact Nat.monus_eq_zero_iff_le.mpr (Nat.mod_le _ _)
 
 theorem pred_last (h := Fin.ext_iff.not.2 (Nat.ne_of_gt last_pos')) :
     pred (last (n + 1)) h = last n := by simp_rw [← succ_last, pred_succ]
@@ -465,11 +469,13 @@ theorem sub_castLT_eq_castLT_sub_of_le {a b : Fin m} (ha : a.val < n) (h : b ≤
   exact val_sub_castLT_of_le ha h
 
 theorem val_sub_castLT_of_lt {a b : Fin m} (hb : b < n) (h : a < b) :
-    (a.castLT (Nat.lt_trans h hb) - b.castLT hb).val = (a - b).val + n - m := by
-  simp only [val_sub, val_castLT]
-  repeat rw [Nat.mod_eq_of_lt (by omega)]
+    (a.castLT (Nat.lt_trans h hb) - b.castLT hb).val = (a - b).val + n ∸ m := by
+  change (n ∸ b.val + a.val) % n = (m ∸ b.val + a.val) % m + n ∸ m
+  have hb' : b.val < n := hb
   have h' : a.val < b.val := h
-  omega
+  have hb_m := b.isLt
+  rw [Nat.mod_eq_of_lt (by lia), Nat.mod_eq_of_lt (by lia)]
+  lia
 
 theorem val_sub_castPred_of_le {a b : Fin (n + 1)} (ha : a ≠ last n)
     (h : b ≤ a) :
@@ -484,10 +490,13 @@ theorem sub_castPred_eq_castPred_sub_of_le {a b : Fin (n + 1)} (ha : a ≠ last 
 
 theorem val_sub_castPred_of_ge {a b : Fin (n + 1)} (hb : b ≠ last n)
     (h : a ≤ b) :
-    (a.castPred (ne_last_of_ne_last_of_le hb h) - b.castPred hb).val = (a - b).val - 1 := by
+    (a.castPred (ne_last_of_ne_last_of_le hb h) - b.castPred hb).val = (a - b).val ∸ 1 := by
   obtain (rfl | h') := Fin.eq_or_lt_of_le h
-  · simp [val_sub, Nat.sub_add_cancel a.is_le]
-  grind [castPred, val_sub_castLT_of_lt]
+  · have : NeZero n := (a.castPred hb).neZero
+    simp
+  · change (a.castLT _ - b.castLT _).val = _
+    rw [val_sub_castLT_of_lt (n := n) (lt_last_iff_ne_last.mpr hb) h', Nat.monus_add_eq,
+      Nat.add_monus_cancel_right]
 
 end CastPred
 
@@ -941,8 +950,8 @@ theorem succAbove_succAbove_succAbove_predAbove {n : ℕ}
   by saying that both functions are strictly monotone and have the same range `{i, i.succAbove j}ᶜ`,
   we give a direct proof by case analysis to avoid extra dependencies. -/
   ext
-  simp only [succAbove, predAbove, lt_def, val_castSucc, apply_dite Fin.val, val_pred, coe_castPred,
-    dite_eq_ite, apply_ite Fin.val, val_succ]
+  simp only [succAbove, predAbove, lt_def, val_castSucc, apply_dite Fin.val, val_pred_eq_monus_one,
+    coe_castPred, dite_eq_ite, apply_ite Fin.val, val_succ]
   split_ifs <;> lia
 
 end PredAbove

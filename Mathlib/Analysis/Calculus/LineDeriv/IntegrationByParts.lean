@@ -5,6 +5,7 @@ Authors: Sébastien Gouëzel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Calculus.LineDeriv.Basic
 public import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 public import Mathlib.MeasureTheory.Measure.Prod
@@ -139,9 +140,10 @@ theorem integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable
     simp [Hf', Hg']
   have : Nontrivial E := nontrivial_iff.2 ⟨v, 0, hv⟩
   let n := finrank ℝ E
-  let E' := Fin (n - 1) → ℝ
+  let E' := Fin (n ∸ 1) → ℝ
   obtain ⟨L, hL⟩ : ∃ L : E ≃L[ℝ] (E' × ℝ), L v = (0, 1) := by
-    have : finrank ℝ (E' × ℝ) = n := by simpa [this, E'] using Nat.sub_add_cancel finrank_pos
+    have : finrank ℝ (E' × ℝ) = n := by
+      simpa [this, E'] using Nat.monus_add_cancel_of_le finrank_pos
     have L₀ : E ≃L[ℝ] (E' × ℝ) := (ContinuousLinearEquiv.ofFinrankEq this).symm
     obtain ⟨M, hM⟩ : ∃ M : (E' × ℝ) ≃L[ℝ] (E' × ℝ), M (L₀ v) = (0, 1) := by
       apply SeparatingDual.exists_continuousLinearEquiv_apply_eq

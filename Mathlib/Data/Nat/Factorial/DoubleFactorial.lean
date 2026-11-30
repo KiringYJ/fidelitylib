@@ -45,7 +45,7 @@ lemma doubleFactorial_pos : ∀ n, 0 < n‼
 theorem doubleFactorial_add_two (n : ℕ) : (n + 2)‼ = (n + 2) * n‼ :=
   rfl
 
-theorem doubleFactorial_add_one (n : ℕ) : (n + 1)‼ = (n + 1) * (n - 1)‼ := by cases n <;> rfl
+theorem doubleFactorial_add_one (n : ℕ) : (n + 1)‼ = (n + 1) * (n ∸ 1)‼ := by cases n <;> rfl
 
 theorem factorial_eq_mul_doubleFactorial : ∀ n : ℕ, (n + 1)! = (n + 1)‼ * n‼
   | 0 => rfl

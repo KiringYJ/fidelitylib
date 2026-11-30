@@ -103,7 +103,7 @@ private partial def extractS (e : Expr) : TermElabM (Option (SRec × Expr)) :=
     let .const n _ := f | return none
     let mut args := e.getAppArgs
     let mut info := (← getFunInfoNArgs f args.size).paramInfo
-    for _ in [0 : args.size - 1] do
+    for _ in [0 : args.size ∸ 1] do
       if info.back!.isInstImplicit then
         args := args.pop
         info := info.pop

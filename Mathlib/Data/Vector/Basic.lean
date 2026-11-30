@@ -53,7 +53,7 @@ theorem cons_val (a : α) : ∀ v : Vector α n, (a ::ᵥ v).val = a :: v.val
 theorem eq_cons_iff (a : α) (v : Vector α n.succ) (v' : Vector α n) :
     v = a ::ᵥ v' ↔ v.head = a ∧ v.tail = v' :=
   ⟨fun h => h.symm ▸ ⟨head_cons a v', tail_cons a v'⟩, fun h =>
-    _root_.trans (cons_head_tail v).symm (by rw [h.1, h.2])⟩
+    (cons_head_tail v).symm.trans (congrArg₂ (fun x (w : Vector α n) ↦ x ::ᵥ w) h.1 h.2)⟩
 
 theorem ne_cons_iff (a : α) (v : Vector α n.succ) (v' : Vector α n) :
     v ≠ a ::ᵥ v' ↔ v.head ≠ a ∨ v.tail ≠ v' := by rw [Ne, eq_cons_iff a v v', not_and_or]
@@ -100,8 +100,9 @@ theorem head_map {β : Type*} (v : Vector α (n + 1)) (f : α → β) : (v.map f
 @[simp]
 theorem tail_map {β : Type*} (v : Vector α (n + 1)) (f : α → β) :
     (v.map f).tail = v.tail.map f := by
-  obtain ⟨a, v', h⟩ := Vector.exists_eq_cons v
-  rw [h, map_cons, tail_cons, tail_cons]
+  obtain ⟨a, v', rfl⟩ := Vector.exists_eq_cons v
+  cases v'
+  rfl
 
 @[simp]
 theorem getElem_map {β : Type*} (v : Vector α n) (f : α → β) {i : ℕ} (hi : i < n) :
@@ -117,17 +118,23 @@ theorem toList_pmap {p : α → Prop} (f : (a : α) → p a → β) (v : Vector 
 theorem head_pmap {p : α → Prop} (f : (a : α) → p a → β) (v : Vector α (n + 1))
     (hp : ∀ x ∈ v.toList, p x) :
     (v.pmap f hp).head = f v.head (hp _ <| by
-      rw [← cons_head_tail v, toList_cons, head_cons, List.mem_cons]; exact .inl rfl) := by
-  obtain ⟨a, v', h⟩ := Vector.exists_eq_cons v
-  simp_rw [h, pmap_cons, head_cons]
+      obtain ⟨a, v', rfl⟩ := Vector.exists_eq_cons v
+      rw [toList_cons, head_cons, List.mem_cons]
+      exact .inl rfl) := by
+  obtain ⟨a, v', rfl⟩ := Vector.exists_eq_cons v
+  cases v'
+  rfl
 
 @[simp]
 theorem tail_pmap {p : α → Prop} (f : (a : α) → p a → β) (v : Vector α (n + 1))
     (hp : ∀ x ∈ v.toList, p x) :
     (v.pmap f hp).tail = v.tail.pmap f (fun x hx ↦ hp _ <| by
-      rw [← cons_head_tail v, toList_cons, List.mem_cons]; exact .inr hx) := by
-  obtain ⟨a, v', h⟩ := Vector.exists_eq_cons v
-  simp_rw [h, pmap_cons, tail_cons]
+      obtain ⟨a, v', rfl⟩ := Vector.exists_eq_cons v
+      cases v'
+      exact List.mem_cons_of_mem _ hx) := by
+  obtain ⟨a, v', rfl⟩ := Vector.exists_eq_cons v
+  cases v'
+  rfl
 
 @[simp]
 theorem getElem_pmap {p : α → Prop} (f : (a : α) → p a → β) (v : Vector α n)
@@ -180,7 +187,7 @@ theorem get_tail (x : Vector α n) (i) : x.tail.get i = x.get ⟨i.1 + 1, by lia
 
 @[simp]
 theorem get_tail_succ : ∀ (v : Vector α n.succ) (i : Fin n), get (tail v) i = get v i.succ
-  | ⟨a :: l, e⟩, ⟨i, h⟩ => by simp [get_eq_get_toList]; rfl
+  | ⟨_ :: _, _⟩, ⟨_, _⟩ => rfl
 
 @[simp]
 theorem tail_val : ∀ v : Vector α n.succ, v.tail.val = v.val.tail
@@ -215,9 +222,9 @@ theorem toList_empty (v : Vector α 0) : v.toList = [] :=
 /-- The list that makes up a `Vector` made up of a single element,
 retrieved via `toList`, is equal to the list of that single element. -/
 @[simp]
-theorem toList_singleton (v : Vector α 1) : v.toList = [v.head] := by
-  rw [← v.cons_head_tail]
-  simp only [toList_cons, toList_nil, head_cons, singleton_tail]
+theorem toList_singleton (v : Vector α 1) : v.toList = [v.head] :=
+  match v with
+  | ⟨[_], _⟩ => rfl
 
 @[simp]
 theorem empty_toList_eq_ff (v : Vector α (n + 1)) : v.toList.isEmpty = false :=
@@ -272,7 +279,8 @@ theorem get_cons_nil : ∀ {ix : Fin 1} (x : α), get (x ::ᵥ nil) ix = x
 
 @[simp]
 theorem get_cons_succ (a : α) (v : Vector α n) (i : Fin n) : get (a ::ᵥ v) i.succ = get v i := by
-  rw [← get_tail_succ, tail_cons]
+  cases v
+  rfl
 
 /-- The last element of a `Vector`, given that the vector is at least one element. -/
 def last (v : Vector α (n + 1)) : α :=
@@ -337,8 +345,8 @@ and the mapped `f b x : β` as the last value.
 -/
 @[simp]
 theorem scanl_singleton (v : Vector α 1) : scanl f b v = b ::ᵥ f b v.head ::ᵥ nil := by
-  rw [← cons_head_tail v]
-  simp only [scanl_cons, scanl_nil, head_cons, singleton_tail]
+  obtain ⟨a, w, rfl⟩ := Vector.exists_eq_cons (n := 0) v
+  rw [Subsingleton.elim w nil, scanl_cons, scanl_nil, head_cons]
 
 /-- The first element of `scanl` of a vector `v : Vector α n`,
 retrieved via `head`, is the starting value `b : β`.
@@ -348,8 +356,8 @@ theorem scanl_head : (scanl f b v).head = b := by
   cases n
   · have : v = nil := by simp only [eq_iff_true_of_subsingleton]
     simp only [this, scanl_nil, head_cons]
-  · rw [← cons_head_tail v]
-    simp [← get_zero, get_eq_get_toList]
+  · obtain ⟨a, v', rfl⟩ := Vector.exists_eq_cons v
+    rw [scanl_cons, head_cons]
 
 /-- For an index `i : Fin n`, the nth element of `scanl` of a
 vector `v : Vector α n` at `i.succ`, is equal to the application
@@ -368,7 +376,8 @@ theorem scanl_get (i : Fin n) :
     have i0 : i = 0 := Fin.eq_zero _
     simp [scanl_singleton, i0, get_zero]; simp [get_eq_get_toList]
   | succ n hn =>
-    rw [← cons_head_tail v, scanl_cons, get_cons_succ]
+    obtain ⟨a, v', rfl⟩ := Vector.exists_eq_cons v
+    rw [scanl_cons, get_cons_succ]
     refine Fin.cases ?_ ?_ i
     · simp
     · intro i'

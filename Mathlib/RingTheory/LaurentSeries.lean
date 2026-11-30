@@ -118,7 +118,7 @@ section HasseDeriv
 def hasseDeriv (R : Type*) {V : Type*} [AddCommGroup V] [Semiring R] [Module R V] (k : ℕ) :
     V⸨X⸩ →ₗ[R] V⸨X⸩ where
   toFun f := HahnSeries.ofSuppBddBelow (fun n ↦ Ring.choose (n + k) k • f.coeff (n + k)) <| by
-    refine ⟨f.order - k, fun x h ↦ ?_⟩
+    refine ⟨f.order - (k : _root_.Int), fun x h ↦ ?_⟩
     contrapose! h
     rw [Function.notMem_support, coeff_eq_zero_of_lt_order <| lt_sub_iff_add_lt.mp h, smul_zero]
   map_add' f g := by
@@ -150,7 +150,7 @@ theorem hasseDeriv_single_add (k : ℕ) (n : ℤ) (x : V) :
 
 @[simp]
 theorem hasseDeriv_single (k : ℕ) (n : ℤ) (x : V) :
-    hasseDeriv R k (single n x) = single (n - k) ((Ring.choose n k) • x) := by
+    hasseDeriv R k (single n x) = single (n - (k : _root_.Int)) ((Ring.choose n k) • x) := by
   rw [← Int.sub_add_cancel n k, hasseDeriv_single_add, Int.sub_add_cancel n k]
 
 theorem hasseDeriv_comp_coeff (k l : ℕ) (f : LaurentSeries V) (n : ℤ) :
@@ -567,8 +567,8 @@ theorem coeff_zero_of_lt_valuation {n D : ℤ} {f : K⸨X⸩}
       ← ofPowerSeries_X_pow s, PowerSeries.coe_pow, valuation_X_pow K s]
     gcongr
   · obtain ⟨s, hs⟩ := Int.exists_eq_neg_ofNat (Int.neg_nonpos_of_nonneg (le_of_lt ord_nonpos))
-    obtain ⟨m, hm⟩ := Int.eq_ofNat_of_zero_le (a := n - s) (by grind)
-    obtain ⟨d, hd⟩ := Int.eq_ofNat_of_zero_le (a := D - s) (by lia)
+    obtain ⟨m, hm⟩ := Int.eq_ofNat_of_zero_le (a := n - (s : _root_.Int)) (by grind)
+    obtain ⟨d, hd⟩ := Int.eq_ofNat_of_zero_le (a := D - (s : _root_.Int)) (by lia)
     rw [sub_eq_iff_eq_add.mp hm, add_comm, ← neg_neg (s : ℤ), ← hs, neg_neg,
       ← powerSeriesPart_coeff]
     apply (intValuation_le_iff_coeff_lt_eq_zero K F).mp _ m (by linarith)

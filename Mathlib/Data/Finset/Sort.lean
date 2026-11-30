@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.Max
 public import Mathlib.Data.Fintype.EquivFin
 public import Mathlib.Data.List.Pairwise
@@ -155,29 +156,29 @@ theorem min'_eq_sorted_zero {s : Finset α} {h : s.Nonempty} :
   (sorted_zero_eq_min'_aux _ _ _).symm
 
 theorem sorted_last_eq_max'_aux (s : Finset α)
-    (h : s.sort.length - 1 < s.sort.length) (H : s.Nonempty) :
-    s.sort[s.sort.length - 1] = s.max' H := by
+    (h : s.sort.length ∸ 1 < s.sort.length) (H : s.Nonempty) :
+    s.sort[s.sort.length ∸ 1] = s.max' H := by
   let l := s.sort
   apply le_antisymm
-  · have : l.get ⟨s.sort.length - 1, h⟩ ∈ s :=
+  · have : l.get ⟨s.sort.length ∸ 1, h⟩ ∈ s :=
       (s.mem_sort (· ≤ ·)).1 (List.get_mem l _)
     exact s.le_max' _ this
   · have : s.max' H ∈ l := (s.mem_sort (· ≤ ·)).mpr (s.max'_mem H)
     obtain ⟨i, hi⟩ : ∃ i, l.get i = s.max' H := List.mem_iff_get.1 this
     rw [← hi]
-    exact (s.pairwise_sort (· ≤ ·)).rel_get_of_le (Nat.le_sub_one_of_lt i.prop)
+    exact (s.pairwise_sort (· ≤ ·)).rel_get_of_le (Nat.le_monus_one_of_lt i.prop)
 
 theorem sorted_last_eq_max' {s : Finset α}
-    {h : s.sort.length - 1 < s.sort.length} :
-    s.sort[s.sort.length - 1] =
+    {h : s.sort.length ∸ 1 < s.sort.length} :
+    s.sort[s.sort.length ∸ 1] =
       s.max' (by rw [length_sort] at h; exact card_pos.1 (lt_of_le_of_lt bot_le h)) :=
   sorted_last_eq_max'_aux _ h _
 
 theorem max'_eq_sorted_last {s : Finset α} {h : s.Nonempty} :
     s.max' h =
-      s.sort[s.sort.length - 1]'
-        (by simpa using Nat.sub_lt (card_pos.mpr h) Nat.zero_lt_one) :=
-  (sorted_last_eq_max'_aux _ (by simpa using Nat.sub_lt (card_pos.mpr h) Nat.zero_lt_one) _).symm
+      s.sort[s.sort.length ∸ 1]'
+        (by simpa using Nat.monus_lt (card_pos.mpr h) Nat.zero_lt_one) :=
+  (sorted_last_eq_max'_aux _ (by simpa using Nat.monus_lt (card_pos.mpr h) Nat.zero_lt_one) _).symm
 
 /-- Given a finset `s` of cardinality `k` in a linear order `α`, the map `orderIsoOfFin s h`
 is the increasing bijection between `Fin k` and `s` as an `OrderIso`. Here, `h` is a proof that
@@ -244,7 +245,7 @@ theorem orderEmbOfFin_zero {s : Finset α} {k : ℕ} (h : s.card = k) (hz : 0 < 
 
 /-- The bijection `orderEmbOfFin s h` sends `k-1` to the maximum of `s`. -/
 theorem orderEmbOfFin_last {s : Finset α} {k : ℕ} (h : s.card = k) (hz : 0 < k) :
-    orderEmbOfFin s h ⟨k - 1, Nat.sub_lt hz (Nat.succ_pos 0)⟩ =
+    orderEmbOfFin s h ⟨k ∸ 1, Nat.monus_lt hz (Nat.succ_pos 0)⟩ =
       s.max' (card_pos.mp (h.symm ▸ hz)) := by
   simp [orderEmbOfFin_apply, max'_eq_sorted_last, h]
 

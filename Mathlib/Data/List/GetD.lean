@@ -6,6 +6,7 @@ Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Basic.Logic.Basic
 public import Mathlib.Data.List.Defs
 
@@ -47,8 +48,10 @@ theorem getD_eq_default {n : ℕ} (hn : l.length ≤ n) : l.getD n d = d := by
   grind
 
 theorem getD_reverse {l : List α} (i) (h : i < length l) :
-    getD l.reverse i = getD l (l.length - 1 - i) := by
-  grind
+    getD l.reverse i = getD l (l.length ∸ 1 ∸ i) := by
+  funext d
+  have hindex : l.reverse[i]? = l[l.length ∸ 1 ∸ i]? := getElem?_reverse h
+  simpa only [getD_eq_getElem?_getD] using congrArg (·.getD d) hindex
 
 /-- An empty list can always be decidably checked for the presence of an element.
 Not an instance because it would clash with `DecidableEq α`. -/
@@ -58,7 +61,7 @@ def decidableGetDNilNe (a : α) : DecidablePred fun i : ℕ => getD ([] : List �
 
 @[simp]
 theorem getElem?_getD_singleton_default_eq (n : ℕ) : [d][n]?.getD d = d := by
-  grind
+  cases n <;> rfl
 
 @[simp]
 theorem getElem?_getD_replicate_default_eq (r n : ℕ) : (replicate r d)[n]?.getD d = d := by
@@ -72,8 +75,9 @@ theorem getD_append (l l' : List α) (d : α) (n : ℕ) (h : n < l.length) :
   grind
 
 theorem getD_append_right (l l' : List α) (d : α) (n : ℕ) (h : l.length ≤ n) :
-    (l ++ l').getD n d = l'.getD (n - l.length) d := by
-  grind
+    (l ++ l').getD n d = l'.getD (n ∸ l.length) d := by
+  have hindex : (l ++ l')[n]? = l'[n ∸ l.length]? := getElem?_append_right h
+  simpa only [getD_eq_getElem?_getD] using congrArg (·.getD d) hindex
 
 theorem getD_surjective_iff {l : List α} {d : α} :
     (l.getD · d).Surjective ↔ (∀ x, x = d ∨ x ∈ l) := by
@@ -117,7 +121,7 @@ theorem getI_append (l l' : List α) (n : ℕ) (h : n < l.length) :
     (l ++ l').getI n = l.getI n := getD_append _ _ _ _ h
 
 theorem getI_append_right (l l' : List α) (n : ℕ) (h : l.length ≤ n) :
-    (l ++ l').getI n = l'.getI (n - l.length) :=
+    (l ++ l').getI n = l'.getI (n ∸ l.length) :=
   getD_append_right _ _ _ _ h
 
 theorem getI_eq_getElem?_getD (n : ℕ) : l.getI n = (l[n]?).getD default := by

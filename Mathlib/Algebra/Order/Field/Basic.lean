@@ -5,6 +5,7 @@ Authors: Robert Y. Lewis, Leonardo de Moura, Mario Carneiro, Floris van Doorn
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Field.Basic
 public import Mathlib.Algebra.GroupWithZero.Units.Lemmas
 public import Mathlib.Algebra.Order.GroupWithZero.OrderIso
@@ -712,9 +713,9 @@ theorem uniform_continuous_npow_on_bounded (B : α) {ε : α} (hε : 0 < ε) (n 
   wlog! B_pos : 0 < B generalizing B
   · have ⟨δ, δ_pos, cont⟩ := this 1 zero_lt_one
     exact ⟨δ, δ_pos, fun q r hr ↦ cont q r (hr.trans (B_pos.trans zero_le_one))⟩
-  have pos : 0 < 1 + ↑n * (B + 1) ^ (n - 1) := zero_lt_one.trans_le <| le_add_of_nonneg_right <|
+  have pos : 0 < 1 + ↑n * (B + 1) ^ (n ∸ 1) := zero_lt_one.trans_le <| le_add_of_nonneg_right <|
     mul_nonneg n.cast_nonneg (pow_pos (B_pos.trans <| lt_add_of_pos_right _ zero_lt_one) _).le
-  refine ⟨min 1 (ε / (1 + n * (B + 1) ^ (n - 1))), lt_min zero_lt_one (div_pos hε pos),
+  refine ⟨min 1 (ε / (1 + n * (B + 1) ^ (n ∸ 1))), lt_min zero_lt_one (div_pos hε pos),
     fun q r hr hqr ↦ (abs_pow_sub_pow_le ..).trans_lt ?_⟩
   rw [le_inf_iff, le_div_iff₀ pos, mul_one_add, ← mul_assoc] at hqr
   obtain h | h := (abs_nonneg (q - r)).eq_or_lt

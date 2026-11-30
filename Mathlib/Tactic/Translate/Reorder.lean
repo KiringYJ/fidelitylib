@@ -367,7 +367,7 @@ def elabArgStx (stx : TSyntax [`ident, `num]) (argNames : Array Name) (fvars : A
         throwErrorAt stx "invalid index `{stx}`, arguments are counted starting from 1."
       if n.getNat > fvars.size then
         throwErrorAt stx "index `{stx}` is out of bounds, there are only `{fvars.size}` arguments"
-      pure (n.getNat - 1)
+      pure (n.getNat ∸ 1)
     | _ => throwUnsupportedSyntax
   Elab.Term.addTermInfo' stx fvars[n]! |>.run'
   return n
@@ -404,9 +404,9 @@ partial def elabReorder (stx : TSyntax `translateReorder) (argNames : Array Name
         "Please remove the duplicate entries from the disjoint cycle representation.\n\
         See the docstring of `reorder` for how to specify reorders."
       return s
-    argReorders := argReorders.qsort (·.1 < ·.1)
+    argReorders := argReorders.qsort (hi := argReorders.size ∸ 1) (·.1 < ·.1)
     -- check that the `argReorders` aren't duplicated.
-    for h : i in *...(argReorders.size - 1) do
+    for h : i in *...(argReorders.size ∸ 1) do
       let arg₀ := argReorders[i]; let arg₁ := argReorders[i + 1]
       if arg₀.1 == arg₁.1 then
         throwError "The reorder within argument {arg₀.1 + 1} has been set to both \

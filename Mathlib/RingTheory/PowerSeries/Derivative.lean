@@ -5,6 +5,7 @@ Authors: Richard M. Hill, Ralf Stephan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Polynomial.Derivation
 public import Mathlib.RingTheory.MvPowerSeries.Derivative
 public import Mathlib.RingTheory.PowerSeries.Substitution
@@ -97,12 +98,12 @@ theorem trunc_derivative (f : R⟦X⟧) (n : ℕ) :
     rw [Polynomial.coeff_derivative, coeff_trunc, ite_eq_right this, zero_mul]
 
 theorem trunc_derivative' (f : R⟦X⟧) (n : ℕ) :
-    trunc (n - 1) (d⁄dX f) = Polynomial.derivative (trunc n f) := by
+    trunc (n ∸ 1) (d⁄dX f) = Polynomial.derivative (trunc n f) := by
   cases n <;> simp [trunc_derivative]
 
 /-- The derivative of `g^n` equals `n * g^(n-1) * g'`. -/
 theorem derivative_pow (g : R⟦X⟧) (n : ℕ) :
-    d⁄dX (g ^ n) = n * g ^ (n - 1) * d⁄dX g :=
+    d⁄dX (g ^ n) = n * g ^ (n ∸ 1) * d⁄dX g :=
   MvPowerSeries.pderiv_pow g n
 
 end CommutativeSemiring

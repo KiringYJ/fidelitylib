@@ -5,6 +5,7 @@ Authors: Iván Renison, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Hasse
 
 /-!
@@ -91,9 +92,10 @@ theorem pathGraph_le_cycleGraph {n : ℕ} : pathGraph n ≤ cycleGraph n := by
     intro u v h
     rw [pathGraph_adj] at h
     rw [cycleGraph_adj']
-    cases h with
-    | inl h | inr h =>
-      simp [Fin.coe_sub_iff_le.mpr (Nat.lt_of_succ_le h.le).le, Nat.eq_sub_of_add_eq' h]
+    have step {a b : Fin (n + 2)} (hab : a.val + 1 = b.val) : (b - a).val = 1 :=
+      (Fin.coe_sub_iff_le.mpr (Nat.lt_of_succ_le hab.le).le).trans
+        (Nat.eq_monus_of_add_eq' hab).symm
+    exact h.elim (fun huv ↦ Or.inr (step huv)) (fun hvu ↦ Or.inl (step hvu))
 
 theorem cycleGraph_preconnected {n : ℕ} : (cycleGraph n).Preconnected :=
   (pathGraph_preconnected n).mono pathGraph_le_cycleGraph
@@ -137,14 +139,19 @@ theorem cycleGraph.length_cycle : (cycleGraph.cycle n).length = n + 3 := by
   simp [cycleGraph.length_cycle_cons]
 
 private theorem cycleGraph.getVert_cycleCons (m : Fin (n + 3)) (i : ℕ) (hi : i ≤ m.val) :
-    (cycleGraph.cycleCons n m).getVert i = (m - i) % (n + 3) := by
+    (cycleGraph.cycleCons n m).getVert i = ((m : _root_.Nat) ∸ i) % (n + 3) := by
   obtain ⟨m, hm⟩ := m
-  induction i generalizing m
-  · simp [Nat.mod_eq_of_lt hm]
-  · cases m <;> grind +locals [getVert_cons_succ]
+  induction i generalizing m with
+  | zero => simp [Nat.mod_eq_of_lt hm]
+  | succ i ih =>
+    cases m with
+    | zero => cases hi
+    | succ m =>
+      simpa only [cycleGraph.cycleCons, getVert_cons_succ, Fin.val_mk, Nat.succ_monus_succ] using
+        ih m (Nat.lt_of_succ_lt hm) (Nat.le_of_succ_le_succ hi)
 
 theorem cycleGraph.getVert_cycle {m : ℕ} (hm : m ≤ n + 3) :
-    (cycleGraph.cycle n).getVert m = ⟨(n + 3 - m) % (n + 3), Nat.mod_lt _ (by lia)⟩ := by
+    (cycleGraph.cycle n).getVert m = ⟨(n + 3 ∸ m) % (n + 3), Nat.mod_lt _ (by lia)⟩ := by
   cases m
   · simp
   · grind +locals [getVert_cons_succ, cycleGraph.getVert_cycleCons]
@@ -166,7 +173,7 @@ variable {V : Type*} {G : SimpleGraph V}
 
 lemma cycleGraph_isContained_iff {n : ℕ} (hn : 2 < n) :
     cycleGraph n ⊑ G ↔ ∃ (v : V) (p : G.Walk v v), p.IsCycle ∧ p.length = n := by
-  have hn' : n - 3 + 3 = n := by lia
+  have hn' : n ∸ 3 + 3 = n := by lia
   refine ⟨fun ⟨h⟩ ↦ ⟨_, _, cycleGraph.isCycle_cycle.map (hn' ▸ h).injective, by simp [hn']⟩, ?_⟩
   intro ⟨a, p, hp₁, hp₂⟩
   refine ⟨⟨fun n ↦ p.support[n.succ]'(by grind [not_nil_iff_lt_length]), ?_⟩, ?_⟩
@@ -178,7 +185,7 @@ lemma cycleGraph_isContained_iff {n : ℕ} (hn : 2 < n) :
     · simp_rw [show x = y + 1 by grind [Fin.sub_val_of_le]]
       exact p.isChain_adj_support.getElem _ _ |>.symm
     · rw [Fin.coe_sub_iff_lt.mpr hle] at hab
-      simp_rw [show x = n - 1 by lia, show y = 0 by lia, Fin.succ_mk, show n - 1 + 1 = n by lia]
+      simp_rw [show x = n ∸ 1 by lia, show y = 0 by lia, Fin.succ_mk, show n ∸ 1 + 1 = n by lia]
       simp [← hp₂, hp₁.not_nil]
   · have hlen : p.tail.support.length = n := by grind [length_tail_add_one]
     have (m : Fin n) : p.support[m.succ]'(by grind) = p.tail.support[m] := by simp [hp₁.not_nil]

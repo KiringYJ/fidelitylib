@@ -5,6 +5,7 @@ Authors: Jz Pan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Fintype.Pigeonhole
 public import Mathlib.GroupTheory.OreLocalization.Basic
 public import Mathlib.SetTheory.Cardinal.Arithmetic
@@ -40,11 +41,11 @@ theorem oreDiv_one_surjective_of_finite_left [Finite S] :
   obtain ⟨i, j, hne, heq⟩ := Finite.exists_ne_map_eq_of_infinite (α := ℕ) (s ^ ·)
   wlog! hlt : j < i generalizing i j
   · exact this j i hne.symm heq.symm (hne.lt_of_le hlt)
-  use s ^ (i - (j + 1)) • x
+  use s ^ (i ∸ (j + 1)) • x
   rw [oreDiv_eq_iff]
   refine ⟨s ^ j, (s ^ (j + 1)).1, ?_, ?_⟩
-  · change s ^ j • x = s ^ (j + 1) • s ^ (i - (j + 1)) • x
-    rw [← mul_smul, ← pow_add, Nat.add_sub_cancel' hlt, heq]
+  · change s ^ j • x = s ^ (j + 1) • s ^ (i ∸ (j + 1)) • x
+    rw [← mul_smul, ← pow_add, Nat.add_monus_cancel_of_le hlt, heq]
   · simp_rw [SubmonoidClass.coe_pow, OneMemClass.coe_one, mul_one, pow_succ]
 
 @[to_additive]
@@ -54,11 +55,11 @@ theorem oreDiv_one_surjective_of_finite_right [Finite X] :
   obtain ⟨i, j, hne, heq⟩ := Finite.exists_ne_map_eq_of_infinite (α := ℕ) (s ^ · • x)
   wlog! hlt : j < i generalizing i j
   · exact this j i hne.symm heq.symm (hne.lt_of_le hlt)
-  use s ^ (i - (j + 1)) • x
+  use s ^ (i ∸ (j + 1)) • x
   rw [oreDiv_eq_iff]
   refine ⟨s ^ j, (s ^ (j + 1)).1, ?_, ?_⟩
-  · change s ^ j • x = s ^ (j + 1) • s ^ (i - (j + 1)) • x
-    rw [← mul_smul, ← pow_add, Nat.add_sub_cancel' hlt, heq]
+  · change s ^ j • x = s ^ (j + 1) • s ^ (i ∸ (j + 1)) • x
+    rw [← mul_smul, ← pow_add, Nat.add_monus_cancel_of_le hlt, heq]
   · simp_rw [SubmonoidClass.coe_pow, OneMemClass.coe_one, mul_one, pow_succ]
 
 @[to_additive]

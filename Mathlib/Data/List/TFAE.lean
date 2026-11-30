@@ -5,6 +5,7 @@ Authors: Johan Commelin, Simon Hudon
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Batteries.Tactic.Alias
 public import Mathlib.Init
 
@@ -53,8 +54,8 @@ theorem tfae_of_forall (h : ∀ a ∈ l, a ↔ b) : TFAE l :=
 statements, yields a proof of `Pᵢ ↔ Pⱼ`. Indices therefore must be greater than `0`. This
 convention matches the statement numbering in `tfae` tactics. -/
 theorem TFAE.out {l} (h : TFAE l) (i j : Nat) {a b}
-    (h₁ : l[i - 1]? = some a := by rfl)
-    (h₂ : l[j - 1]? = some b := by rfl)
+    (h₁ : l[i ∸ 1]? = some a := by rfl)
+    (h₂ : l[j ∸ 1]? = some b := by rfl)
     (_ : i ≠ 0 := by first | decide +kernel | fail "TFAE indices start at 1.")
     (_ : j ≠ 0 := by first | decide +kernel | fail "TFAE indices start at 1.") :
     a ↔ b :=

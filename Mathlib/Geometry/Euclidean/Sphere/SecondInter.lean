@@ -257,7 +257,7 @@ lemma Sphere.sOppSide_faceOpposite_secondInter_of_mem_interior_faceOpposite {s :
     (Set.mem_of_mem_of_subset hp ((sx.faceOpposite i).interior_subset_closedInterior.trans
       (sx.faceOpposite i).closedInterior_subset_affineSpan))
 
-attribute [local instance] Nat.AtLeastTwo.neZero_sub_one
+attribute [local instance] Nat.AtLeastTwo.neZero_monus_one
 
 /-- If the point passed to `secondInter` is a vertex of a simplex, lying on the sphere, and all
 vertices lie on or inside the sphere, and the vector passed to `secondInter` is given by a

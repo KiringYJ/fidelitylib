@@ -5,6 +5,7 @@ Authors: Alex J. Best, Riccardo Brasca
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.RingTheory.RootsOfUnity.PrimitiveRoots
 
 /-!
@@ -142,9 +143,9 @@ lemma nthRootsFinset_pairwise_associated_sub_one_sub_of_prime (hζ : IsPrimitive
   obtain ⟨j, hj, rfl⟩ := hζ.eq_pow_of_pow_eq_one ((Polynomial.mem_nthRootsFinset hp.pos 1).1 hη₂)
   wlog hij : j ≤ i
   · simpa using (this hζ ‹_› ‹_› _ hj ‹_› _ hi ‹_› e.symm (by lia)).neg_right
-  have H : (i - j).Coprime p := (coprime_of_lt_prime (by grind) (by grind) hp).symm
+  have H : (i ∸ j).Coprime p := (coprime_of_lt_prime (by grind) (by grind) hp).symm
   obtain ⟨u, h⟩ := hζ.associated_pow_add_sub_sub_one hp.two_le j H
-  simp only [hij, add_tsub_cancel_of_le] at h
+  simp only [Nat.add_monus_cancel_of_le hij] at h
   rw [← h, associated_mul_unit_right_iff]
 
 @[deprecated (since := "2026-06-23")]

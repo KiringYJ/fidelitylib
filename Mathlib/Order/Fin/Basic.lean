@@ -5,6 +5,7 @@ Authors: Robert Y. Lewis, Keeley Hoek
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.IsBotOne
 public import Mathlib.Data.Fin.Embedding
 public import Mathlib.Data.Fin.Rev
@@ -65,7 +66,7 @@ instance instLinearOrder : LinearOrder (Fin n) :=
 
 instance instBoundedOrder [NeZero n] : BoundedOrder (Fin n) where
   top := rev 0
-  le_top i := Nat.le_pred_of_lt i.is_lt
+  le_top i := Nat.le_monus_one_of_lt i.is_lt
   bot := 0
   bot_le := Fin.zero_le
 
@@ -110,7 +111,7 @@ theorem succ_top (n : ℕ) [NeZero n] : (⊤ : Fin n).succ = ⊤ := by
   rw [← rev_zero_eq_top, ← rev_zero_eq_top, ← rev_castSucc, castSucc_zero']
 
 @[simp]
-theorem val_top (n : ℕ) [NeZero n] : ((⊤ : Fin n) : ℕ) = n - 1 := rfl
+theorem val_top (n : ℕ) [NeZero n] : ((⊤ : Fin n) : ℕ) = n ∸ 1 := rfl
 
 @[simp]
 theorem zero_eq_top {n : ℕ} [NeZero n] : (0 : Fin n) = ⊤ ↔ n = 1 := by
@@ -242,24 +243,30 @@ theorem castLE_le_castLE_iff {i j : Fin n} (h : n ≤ m) : i.castLE h ≤ j.cast
 theorem castLE_lt_castLE_iff {i j : Fin n} (h : n ≤ m) : i.castLE h < j.castLE h ↔ i < j := .rfl
 
 lemma predAbove_right_monotone (p : Fin n) : Monotone p.predAbove := fun a b H => by
-  dsimp [predAbove]
-  split_ifs with ha hb hb
-  all_goals simp only [le_iff_val_le_val, val_pred]
-  · exact pred_le_pred H
-  · calc
-      _ ≤ _ := Nat.pred_le _
-      _ ≤ _ := H
-  · exact le_pred_of_lt ((not_lt.mp ha).trans_lt hb)
-  · exact H
+  rcases le_or_gt a p.castSucc with ha | ha <;> rcases le_or_gt b p.castSucc with hb | hb
+  · rw [predAbove_of_le_castSucc _ _ ha, predAbove_of_le_castSucc _ _ hb]
+    exact H
+  · rw [predAbove_of_le_castSucc _ _ ha, predAbove_of_castSucc_lt _ _ hb]
+    change a.val ≤ (b.pred (ne_zero_of_lt hb)).val
+    rw [val_pred_eq_monus_one]
+    exact Nat.le_monus_of_add_le (Nat.succ_le_of_lt (ha.trans_lt hb))
+  · rw [predAbove_of_castSucc_lt _ _ ha, predAbove_of_le_castSucc _ _ hb]
+    change (a.pred (ne_zero_of_lt ha)).val ≤ b.val
+    rw [val_pred_eq_monus_one]
+    exact (Nat.monus_one_le a.val).trans H
+  · rw [predAbove_of_castSucc_lt _ _ ha, predAbove_of_castSucc_lt _ _ hb]
+    exact pred_le_pred_iff.mpr H
 
 lemma predAbove_left_monotone (i : Fin (n + 1)) : Monotone fun p ↦ predAbove p i := fun a b H ↦ by
-  dsimp [predAbove]
-  split_ifs with ha hb hb
-  · rfl
-  · exact pred_le _
-  · have : b < a := castSucc_lt_castSucc_iff.mpr (hb.trans_le (le_of_not_gt ha))
-    exact absurd H this.not_ge
-  · rfl
+  change a.predAbove i ≤ b.predAbove i
+  rcases le_or_gt i a.castSucc with ha | ha <;> rcases le_or_gt i b.castSucc with hb | hb
+  · rw [predAbove_of_le_castSucc _ _ ha, predAbove_of_le_castSucc _ _ hb]
+  · exact (hb.not_ge (ha.trans (castSucc_le_castSucc_iff.mpr H))).elim
+  · rw [predAbove_of_castSucc_lt _ _ ha, predAbove_of_le_castSucc _ _ hb]
+    change (i.pred (ne_zero_of_lt ha)).val ≤ i.val
+    rw [val_pred_eq_monus_one]
+    exact Nat.monus_one_le i.val
+  · rw [predAbove_of_castSucc_lt _ _ ha, predAbove_of_castSucc_lt _ _ hb]
 
 @[gcongr]
 lemma predAbove_le_predAbove {p q : Fin n} (hpq : p ≤ q) {i j : Fin (n + 1)} (hij : i ≤ j) :

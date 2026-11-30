@@ -5,6 +5,7 @@ Authors: Yi-Jing Tseng
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Analytic.Order
 public import Mathlib.Analysis.Meromorphic.Germ
 
@@ -102,7 +103,8 @@ def order (s : MeromorphicGerm z) : WithTop ℤ :=
         simp only [AnalyticGerm.order_mul, ← hna, ← hnb, ← hnc, ← hnd, ← Nat.cast_add,
           Nat.cast_inj] at ho
         simp only [← hna, ← hnb, ← hnc, ← hnd, ENat.map_natCast, WithTop.checked_sub_coe]
-        exact congrArg ((↑) : ℤ → WithTop ℤ) (show (na : ℤ) - nb = nc - nd by omega))
+        exact congrArg ((↑) : ℤ → WithTop ℤ)
+          (show (na : ℤ) - (nb : ℤ) = (nc : ℤ) - (nd : ℤ) by omega))
 
 /-- The order of an analytic fraction is independent of its presentation. -/
 theorem order_div (a b : AnalyticGerm z) (hb : b ≠ 0) :
@@ -139,7 +141,8 @@ private theorem order_mk (a : AnalyticGerm z) (b : nonZeroDivisors (AnalyticGerm
       | coe m =>
         simp only [← Nat.cast_add, ENat.map_natCast, ← WithTop.coe_add]
         exact congrArg ((↑) : ℤ → WithTop ℤ)
-          (show ((n + m : ℕ) : ℤ) - ((i + j : ℕ) : ℤ) = (n : ℤ) - i + ((m : ℤ) - j) by omega)
+          (show ((n + m : ℕ) : ℤ) - ((i + j : ℕ) : ℤ) =
+            (n : ℤ) - (i : ℤ) + ((m : ℤ) - (j : ℤ)) by omega)
 @[simp] theorem order_one : order (1 : MeromorphicGerm z) = 0 := by
   have h := order_div (1 : AnalyticGerm z) 1 one_ne_zero
   have ho : (1 : AnalyticGerm z).order = 0 :=
@@ -209,14 +212,14 @@ theorem mem_regularSubring_iff_order_nonneg (q : MeromorphicGerm z) :
         omega
       obtain ⟨u, hu⟩ := AnalyticGerm.exists_unit_of_order_eq hn.symm
       obtain ⟨v, hv⟩ := AnalyticGerm.exists_unit_of_order_eq hm.symm
-      refine ⟨AnalyticGerm.coordinate z ^ (n - m) * u * (↑v⁻¹ : AnalyticGerm z), eq_div_iff.mpr ?_⟩
+      refine ⟨AnalyticGerm.coordinate z ^ (n ∸ m) * u * (↑v⁻¹ : AnalyticGerm z), eq_div_iff.mpr ?_⟩
       rw [← map_mul]
       apply congrArg ofAnalytic
       rw [hu, hv]
       calc
-        _ = (AnalyticGerm.coordinate z ^ (n - m) * AnalyticGerm.coordinate z ^ m) * u *
+        _ = (AnalyticGerm.coordinate z ^ (n ∸ m) * AnalyticGerm.coordinate z ^ m) * u *
             ((↑v⁻¹ : AnalyticGerm z) * v) := by ac_rfl
         _ = _ := by rw [show (↑v⁻¹ : AnalyticGerm z) * v = 1 from v.inv_val, mul_one,
-          ← pow_add, Nat.sub_add_cancel hmn]
+          ← pow_add, Nat.monus_add_cancel_of_le hmn]
 
 end MeromorphicGerm

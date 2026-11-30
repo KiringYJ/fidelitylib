@@ -5,6 +5,7 @@ Authors: Monica Omar
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Int.Even
 public import Mathlib.Data.Nat.Fib.Basic
 
@@ -71,12 +72,14 @@ theorem fib_add_two (n : ℤ) : fib (n + 2) = fib n + fib (n + 1) := by
       add_assoc, reduceAdd, add_neg_cancel_comm_assoc, fib_neg_natCast]
     if hn0 : n = 0 then simp [hn0] else
     symm
-    calc _ = (-1) ^ (n + 1) * ((n.fib - (n + 1).fib : ℤ)) := by grind
+    calc _ = (-1) ^ (n + 1) * ((n.fib : ℤ) - ((n + 1).fib : ℤ)) := by grind
       _ = _ := by
-        have : -(n : ℤ) + 1 = -((n - 1 : ℕ) : ℤ) := by grind
+        have : -(n : ℤ) + 1 = -((n ∸ 1 : ℕ) : ℤ) := by
+          rw [Nat.intCast_monus_of_le (Nat.pos_of_ne_zero hn0)]
+          omega
         obtain (⟨n, rfl⟩ | ⟨n, rfl⟩) := n.even_or_odd
         · rw [Nat.fib_add_one hn0, this, fib_neg_natCast, pow_add, ← two_mul,
-            Nat.sub_add_cancel (by grind)]
+            Nat.monus_add_cancel_of_le (by grind)]
           simp
         · rw [Nat.fib_add_one hn0, this, fib_neg_natCast, pow_add]
           simp
@@ -93,14 +96,14 @@ theorem fib_add_one (n : ℤ) : fib (n + 1) = fib (n + 2) - fib n := by
 
 -- auxiliary for `fib_add`
 private theorem fib_natCast_add :
-    ∀ (m : ℕ) (n : ℤ), fib (m + n) = fib (m - 1) * fib n + fib m * fib (n + 1)
+    ∀ (m : ℕ) (n : ℤ), fib (m + n) = fib ((m : _root_.Int) - 1) * fib n + fib m * fib (n + 1)
   | 0, _ => by simp
   | 1, _ => by simp [add_comm]
   | m + 2, n => by
     calc _ = fib (m + n) + fib (m + n + 1) := by grind [fib_add_two]
-      _ = fib (m - 1) * fib n + fib m * fib (n + 1) + fib ((m + 1 : ℕ) + n) := by
+      _ = fib ((m : _root_.Int) - 1) * fib n + fib m * fib (n + 1) + fib ((m + 1 : ℕ) + n) := by
         rw [fib_natCast_add]; grind
-      _ = fib (m - 1) * fib n + fib m * fib (n + 1) + fib m * fib n +
+      _ = fib ((m : _root_.Int) - 1) * fib n + fib m * fib (n + 1) + fib m * fib n +
           fib (m + 1) * fib (n + 1) := by rw [fib_natCast_add]; grind
       _ = _ := by grind [fib_add_two]
 
@@ -111,9 +114,9 @@ private theorem fib_add_natCast :
   | _, 1 => by grind [fib_add_two, fib_two, fib_one]
   | n, m + 2 =>
     calc _ = fib (m + n) + fib (m + n + 1) := by grind [fib_add_two]
-      _ = fib (m - 1) * fib n + fib m * fib (n + 1) + fib ((m + 1 : ℕ) + n) := by
+      _ = fib ((m : _root_.Int) - 1) * fib n + fib m * fib (n + 1) + fib ((m + 1 : ℕ) + n) := by
         rw [fib_natCast_add]; grind
-      _ = fib (m - 1) * fib n + fib m * fib (n + 1) + fib m * fib n +
+      _ = fib ((m : _root_.Int) - 1) * fib n + fib m * fib (n + 1) + fib m * fib n +
           fib (m + 1) * fib (n + 1) := by rw [fib_natCast_add]; grind
       _ = _ := by grind [fib_add_two]
 

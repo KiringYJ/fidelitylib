@@ -5,6 +5,7 @@ Authors: Anne Baanen
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.LinearAlgebra.Dimension.DivisionRing
 public import Mathlib.NumberTheory.RamificationInertia.Inertia
 public import Mathlib.NumberTheory.RamificationInertia.Ramification
@@ -450,16 +451,16 @@ theorem rank_pow_quot_aux [IsDedekindDomain S] [p.IsMaximal] [P.IsPrime] (hP0 : 
 theorem rank_pow_quot [IsDedekindDomain S] [p.IsMaximal] [P.IsPrime] (hP0 : P ≠ ⊥)
     (i : ℕ) (hi : i ≤ e) :
     Module.rank (R ⧸ p) (Ideal.map (Ideal.Quotient.mk (P ^ e)) (P ^ i)) =
-      (e - i) • Module.rank (R ⧸ p) (S ⧸ P) := by
+      (e ∸ i) • Module.rank (R ⧸ p) (S ⧸ P) := by
   let Q : ℕ → Prop :=
     fun i => Module.rank (R ⧸ p) { x // x ∈ map (Quotient.mk (P ^ e)) (P ^ i) }
-      = (e - i) • Module.rank (R ⧸ p) (S ⧸ P)
+      = (e ∸ i) • Module.rank (R ⧸ p) (S ⧸ P)
   refine Nat.decreasingInduction' (P := Q) (fun j lt_e _le_j ih => ?_) hi ?_
   · dsimp only [Q]
-    rwa [rank_pow_quot_aux p P _ lt_e, ih, ← succ_nsmul', Nat.sub_succ, ← Nat.succ_eq_add_one,
-      Nat.succ_pred_eq_of_pos (Nat.sub_pos_of_lt lt_e)]
+    rwa [rank_pow_quot_aux p P _ lt_e, ih, ← succ_nsmul', Nat.monus_succ, ← Nat.succ_eq_add_one,
+      Nat.succ_monus_one_of_pos (Nat.monus_pos_of_lt lt_e)]
   · dsimp only [Q]
-    rw [Nat.sub_self, zero_nsmul, map_quotient_self]
+    rw [Nat.monus_self, zero_nsmul, map_quotient_self]
     exact rank_bot (R ⧸ p) (S ⧸ P ^ e)
 
 end
@@ -476,7 +477,7 @@ theorem rank_prime_pow_ramificationIdx [IsDedekindDomain S] [p.IsMaximal] [P.IsP
             @Quotient.algebraQuotientOfRamificationIdxNeZero _ _ _ _ _ _ _ ⟨he⟩) := by
   let : NeZero e := ⟨he⟩
   have := rank_pow_quot p P hP0 0 (Nat.zero_le e)
-  rw [pow_zero, Nat.sub_zero, Ideal.one_eq_top, Ideal.map_top] at this
+  rw [pow_zero, Nat.monus_zero, Ideal.one_eq_top, Ideal.map_top] at this
   exact (rank_top (R ⧸ p) _).symm.trans this
 
 /-- If `p` is a maximal ideal of `R`, `S` extends `R` and `P^e` lies over `p`,

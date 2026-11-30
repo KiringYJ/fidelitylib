@@ -5,6 +5,7 @@ Authors: David Loeffler
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.NumberTheory.BernoulliPolynomials
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 public import Mathlib.Analysis.Calculus.ContDiff.Polynomial
@@ -84,7 +85,7 @@ end Evaluation
 section Calculus
 
 theorem hasDerivAt_bernoulliFun (k : ℕ) (x : ℝ) :
-    HasDerivAt (bernoulliFun k) (k * bernoulliFun (k - 1) x) x := by
+    HasDerivAt (bernoulliFun k) (k * bernoulliFun (k ∸ 1) x) x := by
   convert! ((Polynomial.bernoulli k).map <| algebraMap ℚ ℝ).hasDerivAt x using 1
   simp only [bernoulliFun, Polynomial.derivative_map, Polynomial.derivative_bernoulli k,
     Polynomial.map_mul, Polynomial.map_natCast, Polynomial.eval_mul, Polynomial.eval_natCast]
@@ -102,14 +103,14 @@ theorem intervalIntegrable_bernoulliFun (a b : ℝ) :
   (continuous_bernoulliFun k).intervalIntegrable a b
 
 theorem deriv_bernoulliFun :
-    deriv (bernoulliFun k) = fun x ↦ k * bernoulliFun (k - 1) x := by
+    deriv (bernoulliFun k) = fun x ↦ k * bernoulliFun (k ∸ 1) x := by
   ext x
   exact (hasDerivAt_bernoulliFun _ _).deriv
 
 /-- The derivative of the Bernoulli polynomial of index `k` at `x`. -/
 @[simp]
 theorem deriv_bernoulliFun_apply (x : ℝ) :
-    deriv (bernoulliFun k) x = k * bernoulliFun (k - 1) x :=
+    deriv (bernoulliFun k) x = k * bernoulliFun (k ∸ 1) x :=
   congrFun (deriv_bernoulliFun k) x
 
 theorem antideriv_bernoulliFun (k : ℕ) (x : ℝ) :
@@ -170,6 +171,7 @@ theorem bernoulliFun_mul (k : ℕ) {m : ℕ} (m0 : m ≠ 0) (x : ℝ) :
         simp only [mul_assoc, ← Nat.cast_add_one]
         have hd := (hasDerivAt_bernoulliFun (k + 1) (x + (i : ℝ) / (m : ℝ))).comp
           (coord' := id) x ((hasDerivAt_id' x).add_const ((i : ℝ) / (m : ℝ)))
+        simp only [Nat.add_one_monus_one] at hd
         apply (hd.const_mul ((m : ℝ) ^ k)).congr_deriv
         push_cast
         field
@@ -239,7 +241,7 @@ theorem bernoulliFourierCoeff_recurrence (k : ℕ) {n : ℤ} (hn : n ≠ 0) :
     bernoulliFourierCoeff k n =
       Checked.div 1 (-2 * π * I * n)
         (by convert (isUnit_fourierFrequency hn).neg using 1; ring) *
-        (ite (k = 1) 1 0 - k * bernoulliFourierCoeff (k - 1) n) := by
+        (ite (k = 1) 1 0 - k * bernoulliFourierCoeff (k ∸ 1) n) := by
   unfold bernoulliFourierCoeff
   rw [fourierCoeffOn_of_hasDerivAt zero_lt_one hn
       (fun x _ => (hasDerivAt_bernoulliFun k x).ofReal_comp)
@@ -271,11 +273,11 @@ theorem bernoulliFourierCoeff_eq {k : ℕ} (hk : k ≠ 0) (n : ℤ) (hn : n ≠ 
   have hfreq := isUnit_fourierFrequency hn
   refine Nat.le_induction ?_ (fun k hk h'k => ?_) k (Nat.one_le_iff_ne_zero.mpr hk)
   · rw [bernoulliFourierCoeff_recurrence 1 hn]
-    simp only [Nat.cast_one, tsub_self, one_mul, ite_true, Nat.factorial_one, pow_one,
+    simp only [Nat.cast_one, Nat.monus_self, one_mul, ite_true, Nat.factorial_one, pow_one,
       bernoulli_zero_fourier_coeff hn, sub_zero, mul_one]
     field
   · rw [bernoulliFourierCoeff_recurrence (k + 1) hn, ite_eq_right (by omega),
-      Nat.add_sub_cancel k 1, h'k]
+      Nat.add_monus_cancel_right k 1, h'k]
     simp only [Nat.factorial_succ, zero_sub, Nat.cast_mul, Nat.cast_succ, pow_succ]
     field
 
@@ -476,18 +478,18 @@ theorem hasSum_one_div_nat_pow_mul_sin {k : ℕ} (hk : k ≠ 0) {x : ℝ} (hx : 
 
 theorem hasSum_zeta_nat {k : ℕ} (hk : k ≠ 0) :
     HasSum (fun n : ℕ+ ↦ 1 / (n : ℝ) ^ (2 * k))
-      ((-1 : ℝ) ^ (k + 1) * (2 : ℝ) ^ (2 * k - 1) * π ^ (2 * k) *
+      ((-1 : ℝ) ^ (k + 1) * (2 : ℝ) ^ (2 * k ∸ 1) * π ^ (2 * k) *
         bernoulli (2 * k) / ((2 * k)! : ℝ)) := by
   convert! hasSum_one_div_nat_pow_mul_cos hk (left_mem_Icc.mpr zero_le_one) using 1
   · ext1 n; rw [mul_zero, Real.cos_zero, mul_one]
   rw [Polynomial.eval_zero_map, Polynomial.bernoulli_eval_zero, eq_ratCast]
-  have : (2 : ℝ) ^ (2 * k - 1) = (2 : ℝ) ^ (2 * k) / 2 := by
+  have : (2 : ℝ) ^ (2 * k ∸ 1) = (2 : ℝ) ^ (2 * k) / 2 := by
     rw [eq_div_iff]
     conv_lhs =>
       congr
       · skip
       · rw [← pow_one (2 : ℝ)]
-    rw [← pow_add, Nat.sub_add_cancel]
+    rw [← pow_add, Nat.monus_add_cancel_of_le]
     lia
   rw [this, mul_pow]
   ring
@@ -504,7 +506,7 @@ theorem hasSum_zeta_two : HasSum (fun n : ℕ+ ↦ (1 : ℝ) / (n : ℝ) ^ 2) (�
 
 theorem hasSum_zeta_four : HasSum (fun n : ℕ+ ↦ (1 : ℝ) / (n : ℝ) ^ 4) (π ^ 4 / 90) := by
   convert! hasSum_zeta_nat two_ne_zero using 1
-  simp only [Nat.reduceAdd, Nat.reduceMul, Nat.add_one_sub_one]
+  simp only [Nat.reduceAdd, Nat.reduceMul, Nat.add_one_monus_one]
   rw [bernoulli_eq_bernoulli'_of_ne_one, bernoulli'_four]
   · simp [Nat.factorial]; ring
   · decide

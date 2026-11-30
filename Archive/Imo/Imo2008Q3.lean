@@ -5,6 +5,7 @@ Authors: Manuel Candales
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.Nat.Prime.Defs
@@ -50,17 +51,17 @@ theorem p_lemma (p : ℕ) (hpp : Nat.Prime p) (hp_mod_4_eq_1 : p ≡ 1 [MOD 4]) 
     rw [pow_two, ← hy]; exact neg_add_cancel 1
   have hnat₂ : n ≤ Nat.euclideanDiv p 2 := ZMod.natAbs_valMinAbs_le y
   have hnat₃ : 2 * n ≤ p := (Nat.le_euclideanDiv_iff_mul_le (by decide)).1 hnat₂
-  set k : ℕ := p - 2 * n with hnat₄
+  set k : ℕ := p ∸ 2 * n with hnat₄
   have hnat₅ : p ∣ k ^ 2 + 4 := by
     obtain ⟨x, hx⟩ := hnat₁
     have : (p : ℤ) ∣ (k : ℤ) ^ 2 + 4 := by
       use (p : ℤ) - 4 * n + 4 * x
-      have hcast₁ : (k : ℤ) = p - 2 * n := by assumption_mod_cast
+      have hcast₁ : (k : ℤ) = (p : _root_.Int) - 2 * n := by assumption_mod_cast
       have hcast₂ : (n : ℤ) ^ 2 + 1 = p * x := by assumption_mod_cast
       linear_combination ((k : ℤ) + p - 2 * n) * hcast₁ + 4 * hcast₂
     assumption_mod_cast
   have hnat₆ : p ≤ k ^ 2 + 4 := Nat.le_of_dvd (k ^ 2 + 3).succ_pos hnat₅
-  have hreal₁ : (k : ℝ) = p - 2 * n := by assumption_mod_cast
+  have hreal₁ : (k : ℝ) = (p : _root_.Real) - 2 * n := by assumption_mod_cast
   have hreal₂ : 20 < (p : ℝ) := by assumption_mod_cast
   have hreal₃ : p ≤ (k : ℝ) ^ 2 + 4 := by assumption_mod_cast
   have hreal₅ : 4 < (k : ℝ) := by

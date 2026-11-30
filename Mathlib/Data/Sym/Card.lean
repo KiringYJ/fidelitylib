@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta, Huỳnh Trần Khanh, Stuart Presnell
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.Sym
 public import Mathlib.Data.Fintype.Sum
 public import Mathlib.Data.Fintype.Prod
@@ -111,7 +112,7 @@ theorem card_sym_eq_multichoose (α : Type*) (k : ℕ) [Fintype α] [Fintype (Sy
 /-- The *stars and bars* lemma: the cardinality of `Sym α k` is equal to
 `Nat.choose (card α + k - 1) k`. -/
 theorem card_sym_eq_choose {α : Type*} [Fintype α] (k : ℕ) [Fintype (Sym α k)] :
-    card (Sym α k) = (card α + k - 1).choose k := by
+    card (Sym α k) = (card α + k ∸ 1).choose k := by
   rw [card_sym_eq_multichoose, Nat.multichoose_eq]
 
 end Sym
@@ -140,7 +141,7 @@ This is because every element `s(x, y)` of `Sym2 α` not on the diagonal comes f
 pairs: `(x, y)` and `(y, x)`. -/
 theorem card_image_offDiag (s : Finset α) :
     #(s.offDiag.image Sym2.mk.uncurry) = (#s).choose 2 := by
-  rw [Nat.choose_two_right, Nat.mul_sub_left_distrib, mul_one, ← offDiag_card,
+  rw [Nat.choose_two_right, Nat.mul_monus, mul_one, ← offDiag_card,
     ← two_mul_card_image_offDiag s, Nat.euclideanDiv_mul_left_cancel]
 
 theorem card_subtype_diag [Fintype α] : card { a : Sym2 α // a.IsDiag } = card α :=

@@ -5,6 +5,7 @@ Authors: Michael Lee
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Algebra.Subalgebra.Basic
 public import Mathlib.Algebra.MvPolynomial.Rename
 public import Mathlib.Data.Fintype.Basic
@@ -97,7 +98,7 @@ private lemma mem_pairs (k : ℕ) (t : Finset σ × σ) :
   simp [pairs]
 
 private def weight (k : ℕ) (t : Finset σ × σ) : MvPolynomial σ R :=
-  (-1) ^ #t.1 * ((∏ a ∈ t.fst, X a) * X t.snd ^ (k - #t.1))
+  (-1) ^ #t.1 * ((∏ a ∈ t.fst, X a) * X t.snd ^ (k ∸ #t.1))
 
 private theorem pairMap_mem_pairs {k : ℕ} (t : Finset σ × σ) (h : t ∈ pairs σ k) :
     pairMap σ t ∈ pairs σ k := by
@@ -105,12 +106,12 @@ private theorem pairMap_mem_pairs {k : ℕ} (t : Finset σ × σ) (h : t ∈ pai
   rcases (em (t.snd ∈ t.fst)) with h1 | h1
   · rw [pairMap_of_snd_mem_fst σ h1]
     simp only [h1, implies_true, and_true] at h
-    simp only [card_erase_of_mem h1, tsub_le_iff_right, mem_erase, ne_eq, h1]
+    simp only [card_erase_of_mem h1, Nat.monus_le_iff_le_add, mem_erase, ne_eq, h1]
     refine ⟨le_succ_of_le h, ?_⟩
     by_contra h2
     simp only [not_true_eq_false, and_true, not_forall, not_false_eq_true, exists_prop] at h2
     rw [← h2] at h
-    exact not_le_of_gt (sub_lt (card_pos.mpr ⟨t.snd, h1⟩) zero_lt_one) h
+    exact not_le_of_gt (Nat.monus_lt (card_pos.mpr ⟨t.snd, h1⟩) zero_lt_one) h
   · rw [pairMap_of_snd_notMem_fst σ h1]
     simp only [h1] at h
     simp only [card_cons, mem_cons, true_or, implies_true, and_true]
@@ -129,14 +130,15 @@ private theorem weight_add_weight_pairMap {k : ℕ} (t : Finset σ × σ) (h : t
     nth_rewrite 1 [← pow_one (X t.snd)]
     simp only [← pow_add, add_comm]
     have h3 : 1 ≤ #t.1 := lt_iff_add_one_le.mp (card_pos.mpr ⟨t.snd, h1⟩)
-    rw [← tsub_tsub_assoc h.left h3, ← neg_neg ((-1 : MvPolynomial σ R) ^ (#t.1 - 1)),
-      h2 (#t.1 - 1), Nat.sub_add_cancel h3]
+    rw [← Nat.monus_monus_assoc h.left h3, ← neg_neg ((-1 : MvPolynomial σ R) ^ (#t.1 ∸ 1)),
+      h2 (#t.1 ∸ 1), Nat.monus_add_cancel_of_le h3]
     simp
   · rw [pairMap_of_snd_notMem_fst σ h1]
     simp only [mul_comm, mul_assoc (∏ a ∈ t.fst, X a), card_cons, prod_cons]
     nth_rewrite 2 [← pow_one (X t.snd)]
-    simp only [← pow_add, ← Nat.add_sub_assoc (Nat.lt_of_le_of_ne h.left (mt h.right h1)), add_comm,
-      Nat.succ_eq_add_one, Nat.add_sub_add_right]
+    simp only [← pow_add, ← Nat.add_monus_assoc (Nat.lt_of_le_of_ne h.left (mt h.right h1)),
+      add_comm,
+      Nat.succ_eq_add_one, Nat.add_monus_add_right]
     rw [← neg_neg ((-1 : MvPolynomial σ R) ^ #t.1), h2]
     simp
 
@@ -172,8 +174,8 @@ private theorem sum_filter_pairs_eq_sum_filter_antidiagonal_powersetCard_sum (k 
     ∑ t ∈ pairs σ k with #t.1 < k, f t =
       ∑ a ∈ antidiagonal k with a.fst < k, ∑ A ∈ powersetCard a.fst univ, ∑ j, f (A, j) := by
   rw [filter_pairs_lt, sum_product, sum_disjiUnion]
-  refine sum_nbij' (fun n ↦ (n, k - n)) Prod.fst ?_ ?_ ?_ ?_ ?_ <;>
-    simp +contextual [@eq_comm _ _ k, le_of_lt]
+  refine sum_nbij' (fun n ↦ (n, k ∸ n)) Prod.fst ?_ ?_ ?_ ?_ ?_ <;>
+    simp +contextual [@eq_comm _ _ k, Nat.add_monus_cancel_of_le, Nat.le_of_lt]
 
 private theorem disjoint_filter_pairs_lt_filter_pairs_eq (k : ℕ) :
     Disjoint {t ∈ pairs σ k | #t.1 < k} {t ∈ pairs σ k | #t.1 = k} := by
@@ -207,7 +209,7 @@ private theorem esymm_mul_psum_summand_to_weight (k : ℕ) (a : ℕ × ℕ) (ha 
   refine sum_congr rfl fun x _ ↦ ?_
   rw [sum_mul]
   refine sum_congr rfl fun s hs ↦ ?_
-  rw [mem_powersetCard_univ.mp hs, ← mem_antidiagonal.mp ha, add_sub_self_left]
+  rw [mem_powersetCard_univ.mp hs, ← mem_antidiagonal.mp ha, Nat.add_monus_cancel_left]
 
 private theorem esymm_mul_psum_to_weight [DecidableEq σ] (k : ℕ) :
     ∑ a ∈ antidiagonal k with a.fst < k, (-1) ^ a.fst * esymm σ R a.fst * psum σ R a.snd =

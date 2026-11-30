@@ -20,7 +20,7 @@ example (a b : ℚ≥0) : (a : ℚ) < b ↔ a < b := by qify
 example (a b : ℚ≥0) : (a : ℚ) = b ↔ a = b := by qify
 example (a b : ℚ≥0) : (a : ℚ) ≠ b ↔ a ≠ b := by qify
 
-example (a b c : ℕ) (h : a - b = c) (hab : b ≤ a) : a = c + b := by
+example (a b c : ℕ) (h : a ∸ b = c) (hab : b ≤ a) : a = c + b := by
   qify [hab] at h ⊢ -- `zify` does the same thing here.
   exact sub_eq_iff_eq_add.1 h
 

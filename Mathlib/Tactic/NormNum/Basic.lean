@@ -11,6 +11,7 @@ public import Mathlib.Algebra.Ring.Defs
 public import Mathlib.Algebra.Ring.Int.Defs
 public import Mathlib.Data.Nat.Cast.Basic
 public import Mathlib.Data.Nat.Cast.Commute
+public import Mathlib.Data.Nat.Monus
 public meta import Mathlib.Lean.Elab.NativeDivision
 public import Mathlib.Tactic.HaveI
 public import Mathlib.Tactic.NormNum.Inv.Basic
@@ -23,7 +24,7 @@ This file adds `norm_num` plugins for
 * constructors and constants
 * `Nat.cast` and `Int.cast`
 * `+`, `-`, `*`, and `/`
-* `Nat.succ`, `Nat.sub`, `Nat.mod`, and checked natural division.
+* `Nat.succ`, natural monus, `Nat.mod`, and checked natural division.
 
 See other files in this directory for many more plugins.
 -/
@@ -652,24 +653,22 @@ such that `norm_num` successfully recognises `a`. -/
   haveI' : $nc =Q ($na).succ := ⟨⟩
   return .isNat sℕ nc q(isNat_natSucc $pa (.refl $nc))
 
-theorem isNat_natSub : {a b : ℕ} → {a' b' c : ℕ} →
-    IsNat a a' → IsNat b b' → Nat.sub a' b' = c → IsNat (a - b) c
+theorem isNat_natMonus : {a b : ℕ} → {a' b' c : ℕ} →
+    IsNat a a' → IsNat b b' → Nat.monus a' b' = c → IsNat (a ∸ b) c
   | _, _, _, _, _, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨by simp⟩
 
-/-- The `norm_num` extension which identifies expressions of the form `Nat.sub a b`,
-such that `norm_num` successfully recognises both `a` and `b`. -/
-@[norm_num (_ : ℕ) - _] def evalNatSub :
+/-- Evaluate natural monus when `norm_num` recognises both operands. -/
+@[norm_num (_ : ℕ) ∸ _, Nat.monus _ _] def evalNatMonus :
     NormNumExt where eval {u α} e := do
   let .app (.app f (a : Q(ℕ))) (b : Q(ℕ)) ← whnfR e | failure
-  -- We assert that the default instance for `HSub` is `Nat.sub` when the first parameter is `ℕ`.
-  guard <|← withNewMCtxDepth <| isDefEq f q(HSub.hSub (α := ℕ))
+  guard <| ← withNewMCtxDepth <| isDefEq f q(Nat.monus)
   haveI' : u =QL 0 := ⟨⟩; haveI' : $α =Q ℕ := ⟨⟩
-  haveI' : $e =Q $a - $b := ⟨⟩
+  haveI' : $e =Q $a ∸ $b := ⟨⟩
   let sℕ : Q(AddMonoidWithOne ℕ) := q(Nat.instAddMonoidWithOne)
   let ⟨na, pa⟩ ← deriveNat a sℕ; let ⟨nb, pb⟩ ← deriveNat b sℕ
-  have nc : Q(ℕ) := mkRawNatLit (na.natLit! - nb.natLit!)
-  haveI' : Nat.sub $na $nb =Q $nc := ⟨⟩
-  return .isNat sℕ nc q(isNat_natSub $pa $pb (.refl $nc))
+  have nc : Q(ℕ) := mkRawNatLit (na.natLit! ∸ nb.natLit!)
+  haveI' : Nat.monus $na $nb =Q $nc := ⟨⟩
+  return .isNat sℕ nc q(isNat_natMonus $pa $pb (.refl $nc))
 
 theorem isNat_natMod : {a b : ℕ} → {a' b' c : ℕ} →
     IsNat a a' → IsNat b b' → Nat.mod a' b' = c → IsNat (a % b) c

@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Order.Group.Unbundled.Abs
 public import Mathlib.Algebra.Order.Ring.Nat
 public import Mathlib.Algebra.Order.Sub.Basic
 public import Mathlib.Data.Nat.Cast.Order.Basic
+public import Mathlib.Data.Nat.Monus.Lemmas
 
 /-!
 # Cast of natural numbers: lemmas about bundled ordered semirings
@@ -71,16 +72,16 @@ end Nontrivial
 
 end AddMonoidWithOne
 
-/-- A version of `Nat.cast_sub` that works for `ℝ≥0` and `ℚ≥0`. Note that this proof doesn't work
-for `ℕ∞` and `ℝ≥0∞`, so we use type-specific lemmas for these types. -/
+/-- The cast of natural monus is ordered subtraction in targets such as `ℝ≥0` and `ℚ≥0`.
+For extended targets such as `ℕ∞` and `ℝ≥0∞`, use the corresponding type-specific lemmas. -/
 @[simp, norm_cast]
 theorem cast_tsub [CommSemiring α] [PartialOrder α] [IsOrderedRing α] [CanonicallyOrderedAdd α]
-    [Sub α] [OrderedSub α] [AddLeftReflectLE α] (m n : ℕ) : ↑(m - n) = (m - n : α) := by
+    [Sub α] [OrderedSub α] [AddLeftReflectLE α] (m n : ℕ) : ↑(m ∸ n) = (m : α) - (n : α) := by
   rcases le_total m n with h | h
-  · rw [Nat.sub_eq_zero_of_le h, cast_zero, tsub_eq_zero_of_le]
+  · rw [Nat.monus_eq_zero_of_le h, cast_zero, tsub_eq_zero_of_le]
     exact mono_cast h
-  · rcases le_iff_exists_add'.mp h with ⟨m, rfl⟩
-    rw [add_tsub_cancel_right, cast_add, add_tsub_cancel_right]
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le h
+    rw [Nat.add_monus_cancel_left, cast_add, add_tsub_cancel_left]
 
 section Lattice
 variable [Ring R] [Lattice R] [IsOrderedRing R]

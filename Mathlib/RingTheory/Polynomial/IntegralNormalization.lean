@@ -5,6 +5,7 @@ Authors: Chris Hughes, Johannes Hölzl, Kim Morrison, Jens Wagemaker, Andrew Yan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Degree.Lemmas
 public import Mathlib.RingTheory.Polynomial.ScaleRoots
 
@@ -38,7 +39,7 @@ Moreover, `integralNormalization 0 = 0`.
 -/
 noncomputable def integralNormalization (p : R[X]) : R[X] :=
   p.sum fun i a ↦
-    monomial i (if p.degree = i then 1 else a * p.leadingCoeff ^ (p.natDegree - 1 - i))
+    monomial i (if p.degree = i then 1 else a * p.leadingCoeff ^ (p.natDegree ∸ 1 ∸ i))
 
 @[simp]
 theorem integralNormalization_zero : integralNormalization (0 : R[X]) = 0 := by
@@ -52,7 +53,7 @@ variable {p : R[X]}
 
 theorem integralNormalization_coeff {i : ℕ} :
     (integralNormalization p).coeff i =
-      if p.degree = i then 1 else coeff p i * p.leadingCoeff ^ (p.natDegree - 1 - i) := by
+      if p.degree = i then 1 else coeff p i * p.leadingCoeff ^ (p.natDegree ∸ 1 ∸ i) := by
   have : p.coeff i = 0 → p.degree ≠ i := fun hc hd => coeff_ne_zero_of_eq_degree hd hc
   simp +contextual [sum_def, integralNormalization, coeff_monomial, this,
     mem_support_iff]
@@ -70,11 +71,11 @@ theorem integralNormalization_coeff_natDegree (hp : p ≠ 0) :
   integralNormalization_coeff_degree (degree_eq_natDegree hp)
 
 theorem integralNormalization_coeff_degree_ne {i : ℕ} (hi : p.degree ≠ i) :
-    coeff (integralNormalization p) i = coeff p i * p.leadingCoeff ^ (p.natDegree - 1 - i) := by
+    coeff (integralNormalization p) i = coeff p i * p.leadingCoeff ^ (p.natDegree ∸ 1 ∸ i) := by
   rw [integralNormalization_coeff, ite_eq_right hi]
 
 theorem integralNormalization_coeff_ne_natDegree {i : ℕ} (hi : i ≠ natDegree p) :
-    coeff (integralNormalization p) i = coeff p i * p.leadingCoeff ^ (p.natDegree - 1 - i) :=
+    coeff (integralNormalization p) i = coeff p i * p.leadingCoeff ^ (p.natDegree ∸ 1 ∸ i) :=
   integralNormalization_coeff_degree_ne (degree_ne_of_natDegree_ne hi.symm)
 
 @[simp]
@@ -100,15 +101,15 @@ theorem monic_integralNormalization (hp : p ≠ 0) : Monic (integralNormalizatio
 
 theorem integralNormalization_coeff_mul_leadingCoeff_pow (i : ℕ) (hp : 1 ≤ natDegree p) :
     (integralNormalization p).coeff i * p.leadingCoeff ^ i =
-      p.coeff i * p.leadingCoeff ^ (p.natDegree - 1) := by
+      p.coeff i * p.leadingCoeff ^ (p.natDegree ∸ 1) := by
   rw [integralNormalization_coeff]
   split_ifs with h
   · simp [natDegree_eq_of_degree_eq_some h, leadingCoeff,
-      ← pow_succ', tsub_add_cancel_of_le (natDegree_eq_of_degree_eq_some h ▸ hp)]
+      ← pow_succ', Nat.monus_add_cancel_of_le (natDegree_eq_of_degree_eq_some h ▸ hp)]
   · simp only [mul_assoc, ← pow_add]
     by_cases h' : i < p.degree
-    · rw [tsub_add_cancel_of_le]
-      rw [le_tsub_iff_right hp, Nat.succ_le_iff]
+    · rw [Nat.monus_add_cancel_of_le]
+      rw [Nat.le_monus_iff_add_le hp, Nat.succ_le_iff]
       exact coe_lt_degree.mp h'
     · simp [coeff_eq_zero_of_degree_lt (lt_of_le_of_ne (le_of_not_gt h') h)]
 
@@ -120,8 +121,8 @@ theorem integralNormalization_mul_C_leadingCoeff (p : R[X]) :
   · simp [natDegree_eq_of_degree_eq_some h, leadingCoeff]
   · simp only [coeff_scaleRoots]
     by_cases h' : i < p.degree
-    · rw [mul_assoc, ← pow_succ, tsub_right_comm, tsub_add_cancel_of_le]
-      rw [le_tsub_iff_left (coe_lt_degree.mp h').le, Nat.succ_le_iff]
+    · rw [mul_assoc, ← pow_succ, Nat.monus_right_comm, Nat.monus_add_cancel_of_le]
+      rw [Nat.le_monus_iff_add_le' (coe_lt_degree.mp h').le, Nat.succ_le_iff]
       exact coe_lt_degree.mp h'
     · simp [coeff_eq_zero_of_degree_lt (lt_of_le_of_ne (le_of_not_gt h') h)]
 
@@ -134,7 +135,7 @@ theorem leadingCoeff_smul_integralNormalization (p : S[X]) :
 theorem integralNormalization_eval₂_leadingCoeff_mul_of_commute (h : 1 ≤ p.natDegree) (f : R →+* A)
     (x : A) (h₁ : Commute (f p.leadingCoeff) x) (h₂ : ∀ {r r'}, Commute (f r) (f r')) :
     (integralNormalization p).eval₂ f (f p.leadingCoeff * x) =
-      f p.leadingCoeff ^ (p.natDegree - 1) * p.eval₂ f x := by
+      f p.leadingCoeff ^ (p.natDegree ∸ 1) * p.eval₂ f x := by
   rw [eval₂_eq_sum_range, eval₂_eq_sum_range, Finset.mul_sum]
   apply Finset.sum_congr
   · rw [natDegree_eq_of_degree_eq p.degree_integralNormalization]
@@ -144,13 +145,13 @@ theorem integralNormalization_eval₂_leadingCoeff_mul_of_commute (h : 1 ≤ p.n
 
 theorem integralNormalization_eval₂_leadingCoeff_mul (h : 1 ≤ p.natDegree) (f : R →+* S) (x : S) :
     (integralNormalization p).eval₂ f (f p.leadingCoeff * x) =
-      f p.leadingCoeff ^ (p.natDegree - 1) * p.eval₂ f x :=
+      f p.leadingCoeff ^ (p.natDegree ∸ 1) * p.eval₂ f x :=
   integralNormalization_eval₂_leadingCoeff_mul_of_commute h _ _ (.all _ _) (.all _ _)
 
 lemma integralNormalization_aeval_smul {R} [CommSemiring R] [Algebra R S] {p : R[X]}
     (h : 1 ≤ p.natDegree) (x : S) :
     p.integralNormalization.aeval (p.leadingCoeff • x) =
-      p.leadingCoeff ^ (p.natDegree - 1) • p.aeval x := by
+      p.leadingCoeff ^ (p.natDegree ∸ 1) • p.aeval x := by
   simp_rw [Algebra.smul_def, map_pow]
   exact integralNormalization_eval₂_leadingCoeff_mul h _ _
 

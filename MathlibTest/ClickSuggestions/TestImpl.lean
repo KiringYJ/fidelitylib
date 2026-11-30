@@ -5,6 +5,7 @@ Authors: Jovan Gerbscheid
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Tactic.ClickSuggestions
 public import ProofWidgets.Component.HtmlDisplay
 
@@ -58,7 +59,7 @@ def trimWhitespace (string : String) : String :=
 
 elab "click_test" onGoal?:(num)? hyp?:(ident)? pos?:(str)? "=>" expecteds:str+ : tactic => do
   let goals ← Elab.Tactic.getGoals
-  let onGoal := onGoal?.map (·.getNat - 1)
+  let onGoal := onGoal?.map (·.getNat ∸ 1)
   let some goal := goals[onGoal.getD 0]? | throwError "there is no goal number {onGoal}"
   goal.withContext do
   let hyp? ← hyp?.mapM fun hyp ↦ return (← getLocalDeclFromUserName hyp.getId).fvarId

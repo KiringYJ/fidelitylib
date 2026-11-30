@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Finset.Grade
 public import Mathlib.Data.Finset.Powerset
 public import Mathlib.Order.Interval.Finset.Basic
@@ -86,27 +87,27 @@ theorem Ico_eq_image_ssubsets (h : s ⊆ t) : Ico s t = (t \ s).ssubsets.image (
     exact ⟨le_sup_left, sup_lt_of_lt_sdiff_left hv h⟩
 
 /-- Cardinality of a non-empty `Icc` of finsets. -/
-theorem card_Icc_finset (h : s ⊆ t) : (Icc s t).card = 2 ^ (t.card - s.card) := by
+theorem card_Icc_finset (h : s ⊆ t) : (Icc s t).card = 2 ^ (t.card ∸ s.card) := by
   unfold Finset.Icc instLocallyFiniteOrder LocallyFiniteOrder.ofIcc
   simp [h, card_sdiff_of_subset]
 
 /-- Cardinality of an `Ico` of finsets. -/
-theorem card_Ico_finset (h : s ⊆ t) : (Ico s t).card = 2 ^ (t.card - s.card) - 1 := by
+theorem card_Ico_finset (h : s ⊆ t) : (Ico s t).card = 2 ^ (t.card ∸ s.card) ∸ 1 := by
   rw [card_Ico_eq_card_Icc_sub_one, card_Icc_finset h]
 
 /-- Cardinality of an `Ioc` of finsets. -/
-theorem card_Ioc_finset (h : s ⊆ t) : (Ioc s t).card = 2 ^ (t.card - s.card) - 1 := by
+theorem card_Ioc_finset (h : s ⊆ t) : (Ioc s t).card = 2 ^ (t.card ∸ s.card) ∸ 1 := by
   rw [card_Ioc_eq_card_Icc_sub_one, card_Icc_finset h]
 
 /-- Cardinality of an `Ioo` of finsets. -/
-theorem card_Ioo_finset (h : s ⊆ t) : (Ioo s t).card = 2 ^ (t.card - s.card) - 2 := by
+theorem card_Ioo_finset (h : s ⊆ t) : (Ioo s t).card = 2 ^ (t.card ∸ s.card) ∸ 2 := by
   rw [card_Ioo_eq_card_Icc_sub_two, card_Icc_finset h]
 
 /-- Cardinality of an `Iic` of finsets. -/
 theorem card_Iic_finset : (Iic s).card = 2 ^ s.card := by rw [Iic_eq_powerset, card_powerset]
 
 /-- Cardinality of an `Iio` of finsets. -/
-theorem card_Iio_finset : (Iio s).card = 2 ^ s.card - 1 := by
+theorem card_Iio_finset : (Iio s).card = 2 ^ s.card ∸ 1 := by
   rw [Iio_eq_ssubsets, ssubsets, card_erase_of_mem (mem_powerset_self _), card_powerset]
 
 end Decidable

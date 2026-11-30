@@ -409,7 +409,7 @@ def certBirdDet : CertM rα (Cert rα) := do
   else
     -- The non-zero `BirdDet.birdDet_eq` branch matches `k + 1`
     -- so we set k := `ctx.dimension - 1`.
-    let k := dim - 1
+    let k := dim ∸ 1
     let cs ← certBirdSign k
     let ci ← certIterStepEntry k 0 0
     let cm ← certMul cs ci

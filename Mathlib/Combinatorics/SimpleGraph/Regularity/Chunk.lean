@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Regularity.Bound
 public import Mathlib.Combinatorics.SimpleGraph.Regularity.Equitabilise
 public import Mathlib.Combinatorics.SimpleGraph.Regularity.Uniform
@@ -67,7 +68,7 @@ contained in the corresponding witness of non-uniformity.
 /-- The portion of `SzemerediRegularity.increment` which partitions `U`. -/
 noncomputable def chunk : Finpartition U :=
   if hUcard : #U = m * 4 ^ #P.parts +
-      (Nat.euclideanDiv (card α) #P.parts (card_ne_zero_of_mem hU) - m * 4 ^ #P.parts) then
+      (Nat.euclideanDiv (card α) #P.parts (card_ne_zero_of_mem hU) ∸ m * 4 ^ #P.parts) then
     (atomise U <| P.nonuniformWitnesses G ε U (P.nonempty_of_mem_parts hU)).equitabilise <|
       card_aux₁ ⟨U, hU⟩ hUcard
   else (atomise U <| P.nonuniformWitnesses G ε U (P.nonempty_of_mem_parts hU)).equitabilise <|
@@ -101,7 +102,7 @@ theorem star_subset_chunk : star hP G ε hU V ⊆ (chunk hP G ε hU).parts :=
 
 private theorem card_nonuniformWitness_sdiff_biUnion_star (hV : V ∈ P.parts) (hUV : U ≠ V)
     (h₂ : ¬G.IsUniform ε U V) :
-    #(G.nonuniformWitness ε U V \ (star hP G ε hU V).biUnion id) ≤ 2 ^ (#P.parts - 1) * m := by
+    #(G.nonuniformWitness ε U V \ (star hP G ε hU V).biUnion id) ≤ 2 ^ (#P.parts ∸ 1) * m := by
   have hX : G.nonuniformWitness ε U V ∈ P.nonuniformWitnesses G ε U :=
     nonuniformWitness_mem_nonuniformWitnesses h₂ hV hUV
   have q : G.nonuniformWitness ε U V \ (star hP G ε hU V).biUnion id ⊆
@@ -160,13 +161,13 @@ private theorem one_sub_eps_mul_card_nonuniformWitness_le_card_star (hV : V ∈ 
   calc
     (↑1 - ε / 10) * #(G.nonuniformWitness ε U V) ≤
         (↑1 - (2 : ℝ) ^ #P.parts * m / (#U * ε)) * #(G.nonuniformWitness ε U V) := by gcongr
-    _ = #(G.nonuniformWitness ε U V) -
+    _ = (#(G.nonuniformWitness ε U V) : _root_.Real) -
         (2 : ℝ) ^ #P.parts * m / (#U * ε) * #(G.nonuniformWitness ε U V) := by
       rw [sub_mul, one_mul]
-    _ ≤ #(G.nonuniformWitness ε U V) - ↑2 ^ (#P.parts - 1) * m := by
+    _ ≤ (#(G.nonuniformWitness ε U V) : _root_.Real) - ↑2 ^ (#P.parts ∸ 1) * m := by
       refine sub_le_sub_left ?_ _
-      have : (2 : ℝ) ^ #P.parts = ↑2 ^ (#P.parts - 1) * 2 := by
-        rw [← _root_.pow_succ, tsub_add_cancel_of_le (succ_le_iff.2 hP₁)]
+      have : (2 : ℝ) ^ #P.parts = ↑2 ^ (#P.parts ∸ 1) * 2 := by
+        rw [← _root_.pow_succ, Nat.monus_add_cancel_of_le (succ_le_iff.2 hP₁)]
       rw [← mul_div_right_comm₀, this, mul_right_comm _ (2 : ℝ), mul_assoc, le_div_iff₀]
       · gcongr _ * ?_
         exact (G.le_card_nonuniformWitness hunif).trans
@@ -185,10 +186,10 @@ private theorem one_sub_eps_mul_card_nonuniformWitness_le_card_star (hV : V ∈ 
 theorem card_chunk (hm : m ≠ 0) : #(chunk hP G ε hU).parts = 4 ^ #P.parts := by
   unfold chunk
   split_ifs
-  · rw [card_parts_equitabilise _ _ hm, tsub_add_cancel_of_le]
+  · rw [card_parts_equitabilise _ _ hm, Nat.monus_add_cancel_of_le]
     exact le_of_lt (a_add_one_le_four_pow_parts_card ⟨U, hU⟩)
   · rw [card_parts_equitabilise _ _ hm,
-      tsub_add_cancel_of_le (a_add_one_le_four_pow_parts_card ⟨U, hU⟩)]
+      Nat.monus_add_cancel_of_le (a_add_one_le_four_pow_parts_card ⟨U, hU⟩)]
 
 theorem card_eq_of_mem_parts_chunk (hs : s ∈ (chunk hP G ε hU).parts) :
     #s = m ∨ #s = m + 1 := by

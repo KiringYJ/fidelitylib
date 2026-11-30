@@ -5,6 +5,7 @@ Authors: Bolton Bailey
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Field.ZMod
 public import Mathlib.RingTheory.IntegralDomain
 
@@ -36,8 +37,8 @@ public section
 is prime. This is true because `a` has order `p-1` in the multiplicative group mod `p`, so this
 group must itself have order `p-1`, which only happens when `p` is prime.
 -/
-theorem lucas_primality (p : ℕ) (a : ZMod p) (ha : a ^ (p - 1) = 1)
-    (hd : ∀ (q : ℕ) (hq : q.Prime), q ∣ p - 1 → a ^ Nat.euclideanDiv (p - 1) q hq.ne_zero ≠ 1) :
+theorem lucas_primality (p : ℕ) (a : ZMod p) (ha : a ^ (p ∸ 1) = 1)
+    (hd : ∀ (q : ℕ) (hq : q.Prime), q ∣ p ∸ 1 → a ^ Nat.euclideanDiv (p ∸ 1) q hq.ne_zero ≠ 1) :
     p.Prime := by
   have h : p ≠ 0 ∧ p ≠ 1 := by
     constructor <;> rintro rfl <;>
@@ -46,8 +47,10 @@ theorem lucas_primality (p : ℕ) (a : ZMod p) (ha : a ^ (p - 1) = 1)
   have : NeZero p := ⟨h.1⟩
   rw [Nat.prime_iff_card_units]
   apply (Nat.card_units_zmod_lt_sub_one hp1).antisymm
-  let a' : (ZMod p)ˣ := Units.mkOfMulEqOne a _ (by rwa [← pow_succ', tsub_add_eq_add_tsub hp1])
-  calc p - 1 = orderOf a := (orderOf_eq_of_pow_and_pow_div_prime (tsub_pos_of_lt hp1) ha hd).symm
+  let a' : (ZMod p)ˣ := Units.mkOfMulEqOne a _ <| by
+    rwa [← pow_succ', Nat.monus_add_eq_add_monus hp1]
+  calc p ∸ 1 = orderOf a :=
+      (orderOf_eq_of_pow_and_pow_div_prime (Nat.monus_pos_of_lt hp1) ha hd).symm
     _ = orderOf a' := orderOf_injective (Units.coeHom _) Units.val_injective a'
     _ ≤ Fintype.card (ZMod p)ˣ := orderOf_le_card_univ
 
@@ -57,14 +60,14 @@ The multiplicative group mod `p` is cyclic, so `a` can be any generator of the g
 (which must have order `p-1`).
 -/
 theorem reverse_lucas_primality (p : ℕ) (hP : p.Prime) :
-    ∃ a : ZMod p, a ^ (p - 1) = 1 ∧
-      ∀ (q : ℕ) (hq : q.Prime), q ∣ p - 1 → a ^ Nat.euclideanDiv (p - 1) q hq.ne_zero ≠ 1 := by
+    ∃ a : ZMod p, a ^ (p ∸ 1) = 1 ∧
+      ∀ (q : ℕ) (hq : q.Prime), q ∣ p ∸ 1 → a ^ Nat.euclideanDiv (p ∸ 1) q hq.ne_zero ≠ 1 := by
   have : Fact p.Prime := ⟨hP⟩
   obtain ⟨g, hg⟩ := IsCyclic.exists_generator (α := (ZMod p)ˣ)
-  have h1 : orderOf g = p - 1 := by
+  have h1 : orderOf g = p ∸ 1 := by
     rwa [orderOf_eq_card_of_forall_mem_zpowers hg, Nat.card_eq_fintype_card,
       ← Nat.prime_iff_card_units]
-  have h2 := tsub_pos_iff_lt.2 hP.one_lt
+  have h2 := Nat.monus_pos_of_lt hP.one_lt
   rw [← orderOf_injective (Units.coeHom _) Units.val_injective _, orderOf_eq_iff h2] at h1
   refine ⟨g, h1.1, fun q hq hqd ↦ ?_⟩
   exact h1.2 _ (Nat.euclideanDiv_lt_self h2 hq.one_lt)
@@ -74,6 +77,6 @@ theorem reverse_lucas_primality (p : ℕ) (hP : p.Prime) :
 `a^(p-1) = 1 mod p` and `a^((p-1)/q) ≠ 1 mod p` for all prime factors `q` of `p-1`.
 -/
 theorem lucas_primality_iff (p : ℕ) : p.Prime ↔
-    ∃ a : ZMod p, a ^ (p - 1) = 1 ∧
-      ∀ (q : ℕ) (hq : q.Prime), q ∣ p - 1 → a ^ Nat.euclideanDiv (p - 1) q hq.ne_zero ≠ 1 :=
+    ∃ a : ZMod p, a ^ (p ∸ 1) = 1 ∧
+      ∀ (q : ℕ) (hq : q.Prime), q ∣ p ∸ 1 → a ^ Nat.euclideanDiv (p ∸ 1) q hq.ne_zero ≠ 1 :=
   ⟨reverse_lucas_primality p, fun ⟨a, ⟨ha, hb⟩⟩ ↦ lucas_primality p a ha hb⟩

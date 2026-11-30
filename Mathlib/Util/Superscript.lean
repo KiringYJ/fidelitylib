@@ -109,7 +109,7 @@ def partitionPoint (lo := 0) (hi := as.size) : Nat :=
     else
       partitionPoint lo m
   else lo
-termination_by hi - lo
+termination_by hi ∸ lo
 decreasing_by
   all_goals
     have hlo : lo ≤ Nat.euclideanDiv (lo + hi) 2 := by
@@ -149,15 +149,15 @@ partial def scriptFnNoAntiquot (m : Mapping) (errorMsg : String) (p : ParserFn)
         if ch.utf8Size != ch'.utf8Size then
           aligns := aligns.push (newStr.rawEndPos, pos)
       newStr := newStr.push ' '
-      if stopWs.1 - stopTk.1 != 1 then
+      if stopWs.1 ∸ stopTk.1 != 1 then
         aligns := aligns.push (newStr.rawEndPos, stopWs)
     let ictx := mkInputContext newStr "<superscript>"
     let s' := p.run ictx c.toParserModuleContext c.tokens (mkParserState newStr)
     let rec /-- Applies the alignment mapping to a position. -/
     align (pos : String.Pos.Raw) :=
       let i := partitionPoint aligns (·.1 ≤ pos)
-      let (a, b) := aligns[i - 1]!
-      pos.unoffsetBy a |>.offsetBy b
+      let (a, b) := aligns[i ∸ 1]!
+      (⟨pos.byteIdx ∸ a.byteIdx⟩ : String.Pos.Raw).offsetBy b
     let s := { s with pos := align s'.pos, errorMsg := s'.errorMsg }
     if s.hasError then return s
     let rec
@@ -199,7 +199,8 @@ partial def scriptFnNoAntiquot (m : Mapping) (errorMsg : String) (p : ParserFn)
 -/
 def scriptParser (m : Mapping) (antiquotName errorMsg : String) (p : Parser)
     (many := true) (kind : SyntaxNodeKind := by exact decl_name%) : Parser :=
-  let tokens := "$" :: (m.toNormal.toArray.map (·.1.toString) |>.qsort (·<·)).toList
+  let tokens := m.toNormal.toArray.map (·.1.toString)
+  let tokens := "$" :: (tokens.qsort (hi := tokens.size ∸ 1) (·<·)).toList
   let antiquotP := mkAntiquot antiquotName `term (isPseudoKind := true)
   let p := Superscript.scriptFnNoAntiquot m errorMsg p.fn many
   node kind {

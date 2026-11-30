@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta, Doga Can Sertbas
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic
 public import Mathlib.Algebra.Order.Ring.Abs
 public import Mathlib.Data.Nat.ModEq
@@ -102,8 +103,9 @@ lemma schnirelmannDensity_le_of_notMem {k : ℕ} {hkUnit : IsUnit (k : ℝ)} (hk
   apply schnirelmannDensity_le_of_le k hk'.ne'
   rw [← one_div₀, one_sub_div]
   gcongr
-  rw [← Nat.cast_pred hk', Nat.cast_le]
-  suffices {a ∈ Ioc 0 k | a ∈ A} ⊆ Ioo 0 k from (card_le_card this).trans_eq (by simp)
+  rw [← Nat.cast_monus_one hk', Nat.cast_le]
+  suffices {a ∈ Ioc 0 k | a ∈ A} ⊆ Ioo 0 k from
+    (card_le_card this).trans_eq (Nat.card_Ioo 0 k)
   rw [← Ioo_insert_right hk', filter_insert, ite_eq_right hk]
   exact filter_subset _ _
 
@@ -130,7 +132,9 @@ lemma schnirelmannDensity_eq_one_iff : schnirelmannDensity A = 1 ↔ {0}ᶜ ⊆ 
     simpa only [sub_lt_self_iff, inv_pos, Nat.cast_pos, pos_iff_ne_zero] using hx0
   · intro h
     refine le_ciInf fun ⟨n, hn⟩ => ?_
-    rw [one_le_div (Nat.cast_pos.2 hn), Nat.cast_le, filter_true_of_mem, Nat.card_Ioc, Nat.sub_zero]
+    have hcard : #(Ioc (0 : ℕ) n) = n := by
+      simpa only [Nat.monus_zero] using! (show #(Ioc (0 : ℕ) n) = n ∸ 0 from Nat.card_Ioc 0 n)
+    rw [one_le_div (Nat.cast_pos.2 hn), Nat.cast_le, filter_true_of_mem, hcard]
     rintro x hx
     exact h (mem_Ioc.1 hx).1.ne'
 
@@ -254,22 +258,26 @@ lemma schnirelmannDensity_setOfPred_mod_eq_one {m : ℕ} {hmUnit : IsUnit (m : �
   rw [le_schnirelmannDensity_iff]
   intro n hn
   simp only [Set.mem_ofPred_eq]
-  have : (Icc 0 (Nat.euclideanDiv (n - 1) m hm'.ne')).image (· * m + 1) ⊆
+  have : (Icc 0 (Nat.euclideanDiv (n ∸ 1) m hm'.ne')).image (· * m + 1) ⊆
       {x ∈ Ioc 0 n | x % m = 1} := by
     simp only [subset_iff, mem_image, forall_exists_index, mem_filter, mem_Ioc, mem_Icc, and_imp]
     rintro _ y _ hy' rfl
     have hm : 2 ≤ m := hm.lt_of_le' hm'
     simp only [Nat.mul_add_mod', Nat.mod_eq_of_lt hm, add_pos_iff, or_true, and_true, true_and,
-      ← Nat.le_sub_iff_add_le hn, zero_lt_one]
+      ← Nat.le_monus_iff_add_le hn, zero_lt_one]
     simpa only [Nat.mul_comm] using (Nat.le_euclideanDiv_iff_mul_le hm'.ne').1 hy'
   rw [le_div_iff₀ (Nat.cast_pos.2 hn), mul_comm, ← div_eq_mul_inv₀]
   apply (Nat.cast_le.2 (card_le_card this)).trans'
-  rw [card_image_of_injective, Nat.card_Icc, Nat.sub_zero, div_le_iff₀ (Nat.cast_pos.2 hm'),
+  have hcard : #(Icc 0 (Nat.euclideanDiv (n ∸ 1) m hm'.ne')) =
+      Nat.euclideanDiv (n ∸ 1) m hm'.ne' + 1 :=
+    (show _ = (Nat.euclideanDiv (n ∸ 1) m hm'.ne' + 1) ∸ 0 from Nat.card_Icc 0 _).trans
+      (Nat.monus_zero _)
+  rw [card_image_of_injective, hcard, div_le_iff₀ (Nat.cast_pos.2 hm'),
     ← Nat.cast_mul, Nat.cast_le, add_one_mul (α := ℕ)]
   · have h := (Nat.euclideanDiv_lt_iff_lt_mul hm'.ne').mp
-        (Nat.lt_succ_self (Nat.euclideanDiv (n - 1) m hm'.ne'))
-    rw [Nat.mul_comm, Nat.succ_mul, ← Nat.succ_le_iff, Nat.sub_one,
-      Nat.succ_pred hn.ne'] at h
+        (Nat.lt_succ_self (Nat.euclideanDiv (n ∸ 1) m hm'.ne'))
+    rw [Nat.mul_comm, Nat.succ_mul, ← Nat.succ_le_iff,
+      Nat.succ_monus_one_of_ne_zero hn.ne'] at h
     exact h
   intro a b
   simp [hm'.ne']
@@ -316,17 +324,40 @@ theorem add_eq_univ_of_one_le_schirelmannDensity_add_schnirelmannDensity {A B : 
   · exact ⟨0, hA, n, ⟨hnB, by simp⟩⟩
   let f : ℕ ⊕ ℕ → ℕ
     | .inl x => x
-    | .inr y => n - y
+    | .inr y => n ∸ y
   let sA := {a ∈ Ioc 0 n | a ∈ A}
   let sB := {b ∈ Ioc 0 n | b ∈ B}
   have hc : #(image f (disjSum sA sB)) < #(disjSum sA sB) := calc
-    #(image f (disjSum sA sB)) ≤ #(Ioo 0 n) := by gcongr; grind [mem_disjSum]
-    _ < n := by simp [Nat.card_Ioo, n]
+    #(image f (disjSum sA sB)) ≤ #(Ioo 0 n) := by
+      apply card_le_card
+      intro y hy
+      rcases Finset.mem_image.mp hy with ⟨a | b, hx, rfl⟩
+      · simp only [sA, inl_mem_disjSum, mem_filter, mem_Ioc] at hx
+        exact mem_Ioo.mpr ⟨hx.1.1, lt_of_le_of_ne hx.1.2 (fun hEq ↦ hnA (hEq ▸ hx.2))⟩
+      · simp only [sB, inr_mem_disjSum, mem_filter, mem_Ioc] at hx
+        have hlt := lt_of_le_of_ne hx.1.2 (fun hEq ↦ hnB (hEq ▸ hx.2))
+        exact mem_Ioo.mpr ⟨Nat.monus_pos_of_lt hlt, Nat.monus_lt (Nat.zero_lt_of_lt hlt) hx.1.1⟩
+    _ < n := by
+      have hcard : #(Ioo (0 : ℕ) n) = n ∸ 0 ∸ 1 := Nat.card_Ioo 0 n
+      rw [hcard, Nat.monus_zero]
+      exact Nat.monus_lt (by simp [n]) Nat.zero_lt_one
     _ ≤ #(disjSum sA sB) := by
       rw [card_disjSum]
       rify
       nlinarith [@schnirelmannDensity_mul_le_card_filter A _ n,
         @schnirelmannDensity_mul_le_card_filter B _ n]
-  obtain ⟨a | b, ha, a | b, hb, _, hxy⟩ := exists_ne_map_eq_of_card_image_lt hc <;>
-  simp only [sA, sB, inl_mem_disjSum, mem_filter, mem_Ioc, inr_mem_disjSum] at ha hb <;>
-  first | grind [inr_mem_disjSum] | exact ⟨a, by simp [*], b, by simp [*], by grind⟩
+  obtain ⟨a | b, ha, c | d, hb, hne, hxy⟩ := exists_ne_map_eq_of_card_image_lt hc <;>
+    simp only [sA, sB, inl_mem_disjSum, mem_filter, mem_Ioc, inr_mem_disjSum] at ha hb
+  · exact (hne (congrArg Sum.inl hxy)).elim
+  · change a = n ∸ d at hxy
+    refine ⟨a, ha.2, d, hb.2, ?_⟩
+    change a + d = n
+    rw [hxy, Nat.monus_add_cancel_of_le hb.1.2]
+  · change n ∸ b = c at hxy
+    refine ⟨c, hb.2, b, ha.2, ?_⟩
+    change c + b = n
+    rw [← hxy, Nat.monus_add_cancel_of_le ha.1.2]
+  · have h₁ := Nat.monus_add_cancel_of_le ha.1.2
+    have h₂ := Nat.monus_add_cancel_of_le hb.1.2
+    change n ∸ b = n ∸ d at hxy
+    exact (hne (congrArg Sum.inr (show b = d by lia))).elim

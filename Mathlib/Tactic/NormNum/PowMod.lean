@@ -82,12 +82,12 @@ partial def evalNatPowMod (a b m : Q(ℕ)) : (c : Q(ℕ)) × Q(Nat.mod (Nat.pow 
       haveI : $m =Q 0 := ⟨⟩
       ⟨q(nat_lit 1), q(natPow_zero_natMod_zero)⟩
     else
-      have m' : Q(ℕ) := mkRawNatLit (m.natLit! - 1)
+      have m' : Q(ℕ) := mkRawNatLit (m.natLit! ∸ 1)
       if m'.natLit! = 0 then -- a ^ 0 % 1 = 0
         haveI : $m =Q 1 := ⟨⟩
         ⟨q(nat_lit 0), q(natPow_zero_natMod_one)⟩
       else -- a ^ 0 % m = 1
-        have m'' : Q(ℕ) := mkRawNatLit (m'.natLit! - 1)
+        have m'' : Q(ℕ) := mkRawNatLit (m'.natLit! ∸ 1)
         haveI : $m =Q Nat.succ (Nat.succ $m'') := ⟨⟩
         ⟨q(nat_lit 1), q(natPow_zero_natMod_succ_succ)⟩
   else if b.natLit! = 1 then -- a ^ 1 % m = a % m
@@ -123,7 +123,7 @@ where
     else
       let d := depth >>> 1
       have hi : Q(ℕ) := mkRawNatLit (b' >>> d)
-      let ⟨c1, p1⟩ := go (depth - d) a m b₀ c₀ hi p (by exact hp)
+      let ⟨c1, p1⟩ := go (depth ∸ d) a m b₀ c₀ hi p (by exact hp)
       let ⟨c2, p2⟩ := go d a m hi c1 b q(Nat.mod (Nat.pow $a $hi) $m = $c1) ⟨⟩
       ⟨c2, q(($p1).trans $p2)⟩
 end NormNum

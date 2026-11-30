@@ -5,6 +5,7 @@ Authors: Yi Yuan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Probability.Distributions.Poisson.Basic
 public import Mathlib.Probability.Distributions.Binomial
 
@@ -68,7 +69,7 @@ lemma tendsto_choose_mul_pow_atTop (hr : Tendsto (fun n => n * p n) atTop (𝓝 
 `(n.choose k) * (p n)^k * (1 - p n)^(n - k) → exp (-r) * r^k / k!`.
 -/
 theorem tendsto_choose_mul_pow_of_tendsto_mul_atTop (hr : Tendsto (fun n => n * p n) atTop (𝓝 r)) :
-    Tendsto (fun n => n.choose k * (p n) ^ k * (1 - p n) ^ (n - k))
+    Tendsto (fun n => n.choose k * (p n) ^ k * (1 - p n) ^ (n ∸ k))
     atTop (𝓝 (Real.exp (-r) * (r ^ k) / (k.factorial : ℝ))) := by
   rw [mul_div_assoc₀, mul_comm]
   refine (tendsto_choose_mul_pow_atTop k hr).mul ?_
@@ -96,7 +97,7 @@ theorem tendsto_choose_mul_pow_of_tendsto_mul_atTop (hr : Tendsto (fun n => n * 
   refine hquot.congr' ?_
   filter_upwards [tendsto_comap.eventually (eventually_ge_atTop k)] with n hn
   apply div_eq_iff.2
-  rw [← pow_add, Nat.sub_add_cancel hn]
+  rw [← pow_add, Nat.monus_add_cancel_of_le hn]
 
 /--
 Another version of Poisson Limit Theorem: convergence of `PMF.binomial` to `poissonPMF` in `ℝ≥0∞`
@@ -106,7 +107,7 @@ under the natural hypotheses (`∀ n, p n ≤ 1` and `r ≥ 0`).
 lemma binomial_tendsto_poissonPMFReal_atTop {r : ℝ≥0} {p : ℕ → unitInterval}
     (hr : Tendsto (fun n => n * (p n : ℝ)) atTop (𝓝 r)) :
     Tendsto (fun n ↦ Bin(n, p n) {k}) atTop (𝓝 (poissonMeasure r {k})) := by
-  have t1 : Tendsto (fun n => (ENNReal.ofReal (n.choose k * (p n) ^ k * (1 - p n) ^ (n - k) : ℝ)))
+  have t1 : Tendsto (fun n => (ENNReal.ofReal (n.choose k * (p n) ^ k * (1 - p n) ^ (n ∸ k) : ℝ)))
       atTop (𝓝 (poissonMeasure r {k})) := by
     simp_rw [poissonMeasure_singleton]
     exact tendsto_ofReal

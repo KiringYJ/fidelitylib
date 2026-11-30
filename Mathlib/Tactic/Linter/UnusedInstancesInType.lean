@@ -105,13 +105,10 @@ def collectFVarsOutsideOfProofs (e : Expr) : StateRefT FVarIdSet MetaM Unit :=
       fvar", but fvars are atomic anyway) -/
       return false
 
-/-- The information we keep track of when encountering a binder for an instance of concern. -/
-structure InstanceOfConcern where
-  /-- The `FVarId` of the instance of concern within the current telescope. -/
-  fvarId : FVarId
-  /-- The index of the binder that this instance came from. The first binder is `0`, and we do not
-  increment this index when seeing through `let`s. -/
-  idx : Nat
+/-- Enumerate all forall slots, retaining the positions of unused instances of concern. -/
+def unusedSlotIndices (slots : Array (Option FVarId)) (used : FVarIdSet) : Array Nat :=
+  (slots.toList.zipIdx.filterMap fun (slot, i) =>
+    if slot.any (fun id => !used.contains id) then some i else none).toArray
 
 /--
 Gets the indices `i` (in ascending order) of the binders of a nested `.forallE`,
@@ -127,8 +124,8 @@ The indices start at 0, and do not count `let`s.
 -/
 partial def _root_.Lean.Expr.collectUnnecessaryInstanceBinderIdxsWhere (p : Expr → Bool)
     (e : Expr) : MetaM (Array Nat) := do
-  let (instances, fvarIdSet) ← go e 0 #[] |>.run {}
-  return instances.filterMap fun i => if fvarIdSet.contains i.fvarId then none else some i.idx
+  let (slots, used) ← go e #[] |>.run {}
+  return unusedSlotIndices slots used
 where
   /-- Enter foralls recursively, creating a telescope for binders which are instances of concern
   and instantiating all other bvars with `sorry`. The only free variables therefore arise from
@@ -139,10 +136,9 @@ where
   that do not contain a free variable for an instance of concern, which helps performance.
 
   Used fvarIds (i.e., instances of concern) are recorded in the `StateRefT`'s `FVarIdSet`; the
-  returned `Array InstanceOfConcern` records all instances of concern that have been introduced,
-  used or not. -/
-  go (e : Expr) (currentBinderIdx : Nat) (currentFVars : Array InstanceOfConcern) :
-      StateRefT FVarIdSet MetaM (Array InstanceOfConcern) := do
+  returned array has one slot per forall and contains the IDs of instances of concern. -/
+  go (e : Expr) (slots : Array (Option FVarId)) :
+      StateRefT FVarIdSet MetaM (Array (Option FVarId)) := do
     let e := e.cleanupAnnotations
     if h : e.isForall then
       -- Collect instances in the forall domain.
@@ -151,14 +147,14 @@ where
         -- This forall introduces an instance of concern; make it an fvar.
         forallBoundedTelescope e (some 1) fun fvar e => do
           let fvarId := fvar[0]!.fvarId!
-          go e (currentBinderIdx + 1) (currentFVars.push { fvarId, idx := currentBinderIdx })
+          go e (slots.push (some fvarId))
       else
         -- This forall does not introduce a binder of concern. Instantiate the bvar with `sorry`.
         /- Perf note: Could possibly do better by taking a `forallTelescope`-like approach and going
         as many foralls forward as possible before instantiating, and instantiating the binding
         domains separately along the way. Not worth the complexity yet. -/
         let e := (e.forallBody h).instantiate1 (← mkSorry (e.forallDomain h) false)
-        go e (currentBinderIdx + 1) currentFVars
+        go e (slots.push none)
     else
       match e with
       | .letE _ type value body _ =>
@@ -171,10 +167,10 @@ where
         this metadata in `collectFVarsOutsideOfProofs`. -/
         let e := body.instantiate1 (← mkSorry type false)
         -- do not increment binder index, to retain compatibility with `forallTelescope` and friends
-        go e currentBinderIdx currentFVars
+        go e slots
       | e =>
         collectFVarsOutsideOfProofs e
-        return currentFVars
+        return slots
 
 /--
 Gathers instance hypotheses in the type of `decl` that are unused in the remainder of the type and

@@ -5,6 +5,7 @@ Authors: Mario Carneiro, Ralf Stephan, Neil Strickland, Ruben Van de Velde
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.GroupWithZero.Divisibility
 public import Mathlib.Algebra.Order.Positive.Ring
 public import Mathlib.Algebra.Order.Ring.Nat
@@ -31,14 +32,14 @@ instance instCancelCommMonoid : CancelCommMonoid ℕ+ where
 
 @[simp]
 theorem one_add_natPred (n : ℕ+) : 1 + n.natPred = n := by
-  rw [natPred, add_tsub_cancel_iff_le.mpr <| show 1 ≤ (n : ℕ) from n.2]
+  exact Nat.add_monus_cancel_of_le n.2
 
 @[simp]
 theorem natPred_add_one (n : ℕ+) : n.natPred + 1 = n :=
   (add_comm _ _).trans n.one_add_natPred
 
 @[gcongr, mono]
-theorem natPred_strictMono : StrictMono natPred := fun m _ h => Nat.pred_lt_pred m.2.ne' h
+theorem natPred_strictMono : StrictMono natPred := fun m _ h => Nat.monus_one_lt_monus_one m.2.ne' h
 
 @[gcongr, mono]
 theorem natPred_monotone : Monotone natPred :=
@@ -232,32 +233,32 @@ theorem lt_succ_self (a : ℕ+) : a < succPNat a := Nat.lt_add_one a
   a > b, and by a - b = 1 if a ≤ b.
 -/
 instance instSub : Sub ℕ+ :=
-  ⟨fun a b => toPNat' (a - b : ℕ)⟩
+  ⟨fun a b => toPNat' (a ∸ b : ℕ)⟩
 
-theorem sub_coe (a b : ℕ+) : ((a - b : ℕ+) : ℕ) = ite (b < a) (a - b : ℕ) 1 := by
+theorem sub_coe (a b : ℕ+) : ((a - b : ℕ+) : ℕ) = ite (b < a) (a ∸ b : ℕ) 1 := by
   change (toPNat' _ : ℕ) = ite _ _ _
   split_ifs with h
-  · exact toPNat'_coe (tsub_pos_of_lt h)
-  · rw [tsub_eq_zero_iff_le.mpr (le_of_not_gt h : (a : ℕ) ≤ b)]
+  · exact toPNat'_coe (Nat.monus_pos_of_lt h)
+  · rw [Nat.monus_eq_zero_iff_le.mpr (le_of_not_gt h : (a : ℕ) ≤ b)]
     rfl
 
 theorem sub_le (a b : ℕ+) : a - b ≤ a := by
   rw [← coe_le_coe, sub_coe]
   split_ifs with h
-  · exact Nat.sub_le a b
+  · exact Nat.monus_le a b
   · exact a.2
 
 theorem le_sub_one_of_lt {a b : ℕ+} (hab : a < b) : a ≤ b - (1 : ℕ+) := by
   rw [← coe_le_coe, sub_coe]
   split_ifs with h
-  · exact Nat.le_pred_of_lt hab
+  · exact Nat.le_monus_one_of_lt hab
   · exact hab.le.trans (le_of_not_gt h)
 
 theorem add_sub_of_lt {a b : ℕ+} : a < b → a + (b - a) = b :=
   fun h =>
     PNat.eq <| by
       rw [add_coe, sub_coe, ite_eq_left h]
-      exact add_tsub_cancel_of_le h.le
+      exact Nat.add_monus_cancel_of_le h.le
 
 theorem sub_add_of_lt {a b : ℕ+} (h : b < a) : a - b + b = a := by
   rw [add_comm, add_sub_of_lt h]
@@ -277,8 +278,8 @@ theorem modDivAux_spec :
       ((modDivAux k r q).1 : ℕ) + k * (modDivAux k r q).2 = r + k * q
   | _, 0, 0, h => (h ⟨rfl, rfl⟩).elim
   | k, 0, q + 1, _ => by
-    change (k : ℕ) + (k : ℕ) * (q + 1).pred = 0 + (k : ℕ) * (q + 1)
-    rw [Nat.pred_succ, Nat.mul_succ, zero_add, add_comm]
+    change (k : ℕ) + (k : ℕ) * ((q + 1) ∸ 1) = 0 + (k : ℕ) * (q + 1)
+    rw [Nat.succ_monus_one, Nat.mul_succ, zero_add, add_comm]
   | _, _ + 1, _, _ => rfl
 
 theorem mod_add_div (m k : ℕ+) : (mod m k + k * div m k : ℕ) = m := by

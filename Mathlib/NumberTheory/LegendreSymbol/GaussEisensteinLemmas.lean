@@ -69,7 +69,7 @@ private theorem gauss_lemma_aux₁ (p : ℕ) [Fact p.Prime] {a : ℤ} (hap : (a 
     (a ^ (p.euclideanDiv 2) * (p.euclideanDiv 2)! : ZMod p) =
         ∏ x ∈ Ico 1 (p.euclideanDiv 2).succ, a * x := by
       rw [prod_mul_distrib, ← prod_natCast, prod_Ico_id_eq_factorial, prod_const, card_Ico,
-        Nat.add_one_sub_one]; simp
+        Nat.add_one_monus_one]; simp
     _ = ∏ x ∈ Ico 1 (p.euclideanDiv 2).succ, ↑((a * x : ZMod p).val) := by simp
     _ = ∏ x ∈ Ico 1 (p.euclideanDiv 2).succ,
         (if (a * x : ZMod p).val ≤ p.euclideanDiv 2 then (1 : ZMod p) else -1) *
@@ -232,7 +232,7 @@ theorem sum_mul_div_add_sum_mul_div_eq_mul (p q : ℕ) [hp : Fact p.Prime] (hq0 
   rw [sum_Ico_eq_card_lt hp.1.ne_zero, sum_Ico_eq_card_lt hq,
     hswap, ← card_union_of_disjoint hdisj, hunion,
     card_product]
-  simp only [card_Ico, succ_sub_succ_eq_sub, Nat.sub_zero]
+  simp only [card_Ico, Nat.succ_monus_succ, Nat.monus_zero]
 
 /-- **Eisenstein's lemma** -/
 theorem eisenstein_lemma {p : ℕ} [Fact p.Prime] (hp : p ≠ 2) {a : ℕ} (ha1 : a % 2 = 1)

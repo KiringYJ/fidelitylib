@@ -47,7 +47,7 @@ theorem MeromorphicAt.exists_analytic_factor {D : Type*} {coord : D → 𝕜} {f
     exact h (by simpa [ht] using hfOrder)
   obtain ⟨n, hn⟩ := ENat.ne_top_iff_exists.mp hfin
   obtain ⟨g, hg, hgx, hag⟩ := ha.analyticOrderAt_eq_natCast.mp hn.symm
-  have ho : (meromorphicOrderAt f x hf).untop h = (n : ℤ) - m := by
+  have ho : (meromorphicOrderAt f x hf).untop h = (n : ℤ) - (m : _root_.Int) := by
     apply WithTop.coe_injective
     rw [WithTop.coe_untop, hfOrder, ← hn, ENat.map_natCast, sub_eq_add_neg, WithTop.coe_add]
   refine ⟨g, hg, hgx, ?_⟩
@@ -56,7 +56,7 @@ theorem MeromorphicAt.exists_analytic_factor {D : Type*} {coord : D → 𝕜} {f
   let u := (sub_ne_zero.mpr hy).isUnit.unit
   rw [ho, (sub_ne_zero.mpr hy).isUnit.zpow_eq_val_unit_zpow]
   rw [← smul_right_inj (u ^ (m : ℤ)).ne_zero, ← mul_smul, ← Units.val_mul, ← zpow_add,
-    show (m : ℤ) + (n - m) = n by omega]
+    show (m : ℤ) + ((n : _root_.Int) - (m : _root_.Int)) = n by omega]
   simpa only [zpow_natCast, Units.val_pow_eq_pow_val, u, IsUnit.unit_spec] using hya.trans hyg
 
 /--

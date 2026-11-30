@@ -5,6 +5,7 @@ Authors: Thomas Browning
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.Hall.Basic
 public import Mathlib.LinearAlgebra.Matrix.Rank
 public import Mathlib.LinearAlgebra.Projectivization.Constructions
@@ -139,9 +140,10 @@ theorem Nondegenerate.exists_injective_of_card_le [Nondegenerate P L] [Fintype P
       exact Finset.card_ne_zero_of_mem (Set.mem_toFinset.mpr hl)
     suffices #(s.biUnion t)ᶜ ≤ #sᶜ by
       -- Rephrase in terms of complements (uses `h`)
-      rw [Finset.card_compl, Finset.card_compl, tsub_le_iff_left] at this
+      rw [Finset.card_compl, Finset.card_compl, Nat.monus_le_iff] at this
       replace := h.trans this
-      rwa [← add_tsub_assoc_of_le s.card_le_univ, le_tsub_iff_left (le_add_left s.card_le_univ),
+      rwa [← Nat.add_monus_assoc s.card_le_univ,
+        Nat.le_monus_iff_add_le' (le_add_left s.card_le_univ),
         add_le_add_iff_right] at this
     have hs₂ : #(s.biUnion t)ᶜ ≤ 1 := by
       -- At most one line through two points of `s`
@@ -153,7 +155,7 @@ theorem Nondegenerate.exists_injective_of_card_le [Nondegenerate P L] [Fintype P
       exact (eq_or_eq (hp₁ l₁ hl₁) (hp₂ l₁ hl₁) (hp₁ l₂ hl₂) (hp₂ l₂ hl₂)).resolve_right hl₃
     by_cases hs₃ : #sᶜ = 0
     · rw [hs₃, Nat.le_zero]
-      rw [Finset.card_compl, tsub_eq_zero_iff_le, (Finset.card_le_univ _).ge_iff_eq', eq_comm,
+      rw [Finset.card_compl, Nat.monus_eq_zero_iff_le, (Finset.card_le_univ _).ge_iff_eq', eq_comm,
         Finset.card_eq_iff_eq_univ] at hs₃ ⊢
       rw [hs₃]
       rw [Finset.eq_univ_iff_forall] at hs₃ ⊢
@@ -348,7 +350,7 @@ instance : ProjectivePlane (Dual L) (Dual P) :=
 /-- The order of a projective plane is one less than the number of lines through an arbitrary point.
 Equivalently, it is one less than the number of points on an arbitrary line. -/
 noncomputable def order : ℕ :=
-  lineCount L (Classical.choose (@exists_config P L _ _)) - 1
+  lineCount L (Classical.choose (@exists_config P L _ _)) ∸ 1
 
 theorem card_points_eq_card_lines [Fintype P] [Fintype L] : Fintype.card P = Fintype.card L :=
   le_antisymm (HasLines.card_le P L) (HasPoints.card_le P L)
@@ -393,7 +395,7 @@ theorem lineCount_eq_pointCount [Finite P] [Finite L] (p : P) (l : L) :
 variable (P L)
 
 theorem Dual.order [Finite P] [Finite L] : order (Dual L) (Dual P) = order P L :=
-  congr_arg (fun n => n - 1) (lineCount_eq_pointCount _ _)
+  congr_arg (fun n => n ∸ 1) (lineCount_eq_pointCount _ _)
 
 variable {P}
 
@@ -401,7 +403,7 @@ theorem lineCount_eq [Finite P] [Finite L] (p : P) : lineCount L p = order P L +
   obtain ⟨q, -, -, l, -, -, -, -, h, -⟩ := Classical.choose_spec (@exists_config P L _ _)
   cases nonempty_fintype { l : L // q ∈ l }
   rw [order, lineCount_eq_lineCount L p q, lineCount_eq_lineCount L (Classical.choose _) q,
-    lineCount, Nat.card_eq_fintype_card, Nat.sub_add_cancel]
+    lineCount, Nat.card_eq_fintype_card, Nat.monus_add_cancel_of_le]
   exact Fintype.card_pos_iff.mpr ⟨⟨l, h⟩⟩
 
 variable (P) {L}
@@ -448,14 +450,15 @@ theorem card_points [Fintype P] [Finite L] : Fintype.card P = order P L ^ 2 + or
           rfl }
   classical
     have h1 : Fintype.card { q // q ≠ p } + 1 = Fintype.card P := by
-      apply (eq_tsub_iff_add_eq_of_le (Nat.succ_le_of_lt (Fintype.card_pos_iff.mpr ⟨p⟩))).mp
-      convert! (Fintype.card_subtype_compl _).trans (congr_arg _ (Fintype.card_subtype_eq p))
+      have hc : Fintype.card { q // q ≠ p } = Fintype.card P ∸ 1 := by
+        convert! (Fintype.card_subtype_compl _).trans (congr_arg _ (Fintype.card_subtype_eq p))
+      rw [hc, Nat.monus_add_cancel_of_le (Nat.succ_le_of_lt (Fintype.card_pos_iff.mpr ⟨p⟩))]
     have h2 : ∀ l : { l : L // p ∈ l }, Fintype.card { q // q ∈ l.1 ∧ q ≠ p } = order P L := by
       intro l
       rw [← Fintype.card_congr (Equiv.subtypeSubtypeEquivSubtypeInter (· ∈ l.val) (· ≠ p)),
         Fintype.card_subtype_compl fun x : Subtype (· ∈ l.val) => x.val = p, ←
         Nat.card_eq_fintype_card]
-      refine tsub_eq_of_eq_add ((pointCount_eq P l.1).trans ?_)
+      refine Nat.monus_eq_of_eq_add ((pointCount_eq P l.1).trans ?_)
       rw [← Fintype.card_subtype_eq (⟨p, l.2⟩ : { q : P // q ∈ l.1 })]
       simp_rw [Subtype.ext_iff]
     simp_rw [← h1, Fintype.card_congr ϕ, Fintype.card_sigma, h2, Finset.sum_const, Finset.card_univ]

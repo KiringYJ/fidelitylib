@@ -6,8 +6,25 @@ Authors: Yi-Jing Tseng
 module
 
 public import Mathlib.Tactic.Linter.OperatorFidelity
+import all Mathlib.Tactic.Linter.OperatorFidelity
+import Mathlib.Lean.ContextInfo
 public import Mathlib.Algebra.GroupWithZero.Units.Basic
 public import Mathlib.Data.Rat.Defs
+public import Mathlib.Data.Nat.Monus
+public import Mathlib.Lean.Expr.Basic
+public import Init.Data.String.Lemmas.Pattern.Memcmp
+import Mathlib.Util.AtomM
+import Mathlib.Tactic.ClickSuggestions.SectionState
+import all Std.Data.HashSet.Basic
+import all Lean.Expr
+import all Lean.Util.Sorry
+import all Mathlib.Lean.Elab.Tactic.Meta
+import all Lean.Elab.Tactic.Meta
+import all Lean.Elab.Term.TermElabM
+import all Lean.Meta.Basic
+import all Lean.CoreM
+import all Init.System.ST
+import all Init.System.IO
 
 /-!
 # Tests for the operator-fidelity linter
@@ -214,7 +231,7 @@ private structure CompilerResult where
 private abbrev CompilerM := StateT Unit MetaM
 
 private partial def recursiveCompiler (a b n : Nat) : CompilerM CompilerResult :=
-  if n == 0 then pure ⟨mkNatLit (Nat.div a b)⟩ else recursiveCompiler a b (n - 1)
+  if n == 0 then pure ⟨mkNatLit (Nat.div a b)⟩ else recursiveCompiler a b (n ∸ 1)
 
 end
 
@@ -321,7 +338,7 @@ elab "#guard_operator_fidelity" : command => do
     if result.hasActionableFinding || !(result.proofUses.any (fun use => use.root == ``Nat.div)) then
       throwError "expected a complete proof-only finding for {name}, found {reprStr result.proofUses}"
   for name in #[``tacticWithRetiredComputation, ``checkerWithRetiredComputation,
-      ``checkerWithRetiredDefault, ``checksSyntaxWithRetiredComputation,
+      ``checkerWithRetiredDefault,
       ``tacticReturningSyntax, ``tacticReturningSyntaxPair] do
     let result ← liftTermElabM <| auditDeclaration name
     if result.hasActionableFinding || !result.proofUses.any (fun use =>
@@ -331,7 +348,8 @@ elab "#guard_operator_fidelity" : command => do
   assertContains tacticSignature.statementRoots ``Nat.div "retired operator in a tactic signature"
   let dataDefault ← liftTermElabM <| auditDeclaration ``dataWithRetiredDefault
   assertContains dataDefault.statementRoots ``Nat.div "retired operator in a mathematical default"
-  for name in #[``tacticReturningData, ``tacticReturningMixedData, ``tacticReturningMixedPair,
+  for name in #[``checksSyntaxWithRetiredComputation, ``tacticReturningData,
+      ``tacticReturningMixedData, ``tacticReturningMixedPair,
       ``tacticReturningMixedAlias, ``tacticWithMathematicalState, ``emittedQuotient] do
     let result ← liftTermElabM <| auditDeclaration name
     assertContains result.dataRoots ``Nat.div s!"retired operator in data produced by {name}"
@@ -476,3 +494,556 @@ elab "#guard_operator_fidelity" : command => do
 #guard_operator_fidelity
 
 end OperatorFidelityTest
+
+open Lean Elab Command Mathlib.Linter.OperatorFidelity
+
+namespace NatMonusAuditTest
+
+private def direct := Nat.sub
+private def partialApplication (a : Nat) := Nat.sub a
+private def beforeCast (a b : Nat) : Int := (Nat.sub a b : Nat)
+private abbrev oldInstance := instSubNat
+private def fromSub (a b : Nat) := @Sub.sub Nat oldInstance a b
+private def fromHSub (a b : Nat) := @HSub.hSub Nat Nat Nat (@instHSub Nat oldInstance) a b
+
+@[instance_reducible] private def ownMonus : Monus Nat where
+  monus := Nat.sub
+  monus_le_iff _ _ _ := Nat.sub_le_iff_le_add'
+private def fromOwnMonus (a b : Nat) := @Monus.monus _ _ _ ownMonus a b
+private def monusNotation (a b : Nat) := a ∸ b
+private def badArgument (a b : Nat) := Nat.monus (Nat.pred a) b
+private def discarded (a b : Nat) := ((1, Nat.sub a b) : Nat × Nat).1
+private def selected (a b : Nat) := ((1, Nat.sub a b) : Nat × Nat).2
+private def rawPredicate (a b : Nat) : Prop := Nat.pred a = b
+private opaque consumeProof {P : Prop} : P → True
+private theorem proofOfPred (a : Nat) : True := consumeProof (Nat.pred_le a)
+private theorem proofOfSub (a : Nat) : True := consumeProof (Nat.sub_self a)
+
+private def signed (a b : Nat) := (a : Int) - (b : Int)
+private def guardedDivision (a b : Nat) (hb : 0 < b) :=
+  Nat.div.go b hb a.succ a (Nat.lt_succ_self _)
+private def arithmetic (a b : Nat) (i j : Int) := (a.gcd b, a % b, i + j, i % j)
+private def indexes (a b : Fin 7) := (a - b, -b, a.rev)
+private def indexPred (a : Fin 7) (h : a ≠ 0) := a.pred h
+private def shifted (a : Fin (n + m)) (h : m ≤ a) := a.subNat m h
+private def words (a b : UInt32) (x y : BitVec 3) := (a - b, x - y)
+private def suffix (s : String.Slice) (n : Nat) := s.drop n
+private def badSuffix (s : String.Slice) (n : Nat) := s.drop (Nat.pred n)
+private def slice (a : Array Nat) (i j : Nat) := a.extract i j
+private def badSlice (a : Array Nat) (i j : Nat) := a.extract (Nat.sub i j) j
+private def badWord (a : Nat) (x : BitVec 4) := BitVec.ofNat 4 (Nat.pred a) - x
+private def badRemainder (a b : Nat) := Nat.sub a b % b
+private def customHSub (_ : Unit) := @HSub.hSub Nat Nat Nat ⟨Nat.add⟩
+
+set_option maxHeartbeats 0 in
+run_elab
+  for name in #[``Nat.monus, ``monusNotation, ``discarded, ``signed, ``guardedDivision,
+      ``arithmetic, ``indexes, ``indexPred, ``shifted, ``words, ``slice, ``suffix, ``customHSub] do
+    let r ← auditDeclaration name
+    if r.hasActionableFinding then
+      throwError "{name}: expected lawful data, found {r.dataRoots}, {r.statementRoots}, \
+        {r.incompleteReason}"
+  for name in #[``direct, ``partialApplication, ``beforeCast, ``fromSub, ``fromHSub, ``ownMonus,
+      ``fromOwnMonus, ``selected, ``badSlice, ``badRemainder] do
+    let r ← auditDeclaration name
+    unless r.dataRoots.contains ``Nat.sub && !r.incomplete do
+      throwError "{name}: expected a data dependency on Nat.sub"
+  for name in #[``badArgument, ``badWord, ``badSuffix] do
+    let r ← auditDeclaration name
+    unless r.dataRoots.contains ``Nat.pred && !r.incomplete do
+      throwError "{name}: expected a data dependency on Nat.pred"
+  let pred ← auditDeclaration ``rawPredicate
+  unless pred.statementRoots.contains ``Nat.pred && !pred.incomplete do
+    throwError "expected a natural predecessor in the predicate"
+  for (name, root) in #[(``proofOfPred, ``Nat.pred), (``proofOfSub, ``Nat.sub)] do
+    let r ← auditDeclaration name
+    if r.hasActionableFinding || !r.proofUses.any
+        (fun u => u.root == root && u.ownership == .officialToolchain) then
+      throwError "{name}: expected an official proof dependency on {root}"
+  let some eqns ← Lean.Meta.getEqnsFor? ``Nat.monus | throwError "missing natural monus equations"
+  for eqn in eqns do
+    let r ← auditDeclaration eqn
+    if r.hasActionableFinding then throwError "implementation equation {eqn} flagged as data"
+
+end NatMonusAuditTest
+
+open Lean Meta Elab Command Mathlib.Linter.OperatorFidelity
+
+namespace NatMetadataAuditTest
+
+private meta def keepExpr {p : Prop} (_ : p) (e : Expr) := e
+
+private meta def recursiveExpr (tag : Name) (e : Expr) : Nat → Option Expr
+  | 0 => if tag.isAnonymous then some e else none
+  | n + 1 => if e.isApp then recursiveExpr tag e n else some (keepExpr (Nat.sub_self n) e)
+
+private meta def recursiveNat (extra : Nat) (e : Expr) : Nat → Nat
+  | 0 => Nat.sub extra 1
+  | n + 1 => if e.isApp then recursiveNat (extra + 1) e n else n
+
+private meta def numericResult (n : Nat) : StateRefT NameSet MetaM Nat := pure (Nat.sub n 1)
+
+private meta def numericState (n : Nat) : StateRefT Nat MetaM Expr := do
+  set (Nat.sub n 1)
+  pure (mkNatLit n)
+
+private meta def numericQuestion (n m : Nat) : StateT AuditResult MetaM Bool :=
+  pure (Nat.sub n m == 0)
+
+private meta opaque codeActionsFor : Nat → Server.RequestM (Array Server.LazyCodeAction) :=
+  fun _ => pure #[]
+
+private meta def unregisteredProvider : Server.CodeActionProvider := fun params _ =>
+  codeActionsFor (Nat.sub params.range.start.line 1)
+
+set_option maxHeartbeats 0 in
+run_elab
+  let metadataWorker := (``recursiveExpr).str "_f"
+  let r ← auditDeclaration metadataWorker
+  if r.hasActionableFinding || !r.proofUses.any
+      (fun u => u.root == ``Nat.sub && u.ownership == .officialToolchain) then
+    throwError "{metadataWorker}: expected elaboration code with an official subtraction proof"
+  for numeric in #[(``recursiveNat).str "_f", ``numericResult, ``numericState, ``numericQuestion,
+      ``unregisteredProvider] do
+    let r ← auditDeclaration numeric
+    unless !r.incomplete && r.dataRoots.contains ``Nat.sub do
+      throwError "{numeric}: missing subtraction in mathematical data"
+
+private def asList (f : Array Nat → Array Nat) (n m : Nat) := (f #[Nat.sub n m]).toList
+private def unchanged (f : Array Nat → Array Nat) (xs : Array Nat) := (f xs).toList
+private def unrelated (n m : Nat) := ((#[1], Nat.sub n m) : Array Nat × Nat).1.toList
+
+private def cleanFilter (xs : Array Nat) := xs.filter (fun n => n == 0)
+private def badFilter (xs : Array Nat) (m : Nat) := xs.filter (fun n => Nat.sub n m == 0)
+private def badFilterBound (xs : Array Nat) (n m : Nat) := xs.filter (· == 0) (Nat.sub n m)
+
+private def syntheticInput (f : Nat → Expr) (n : Nat) := (f (Nat.sub n 1)).isSyntheticSorry
+private def rawExprHash (e : Expr) := hash e
+
+private def spineInput (f : Nat → Expr) (n : Nat) := (f (Nat.sub n 1)).getAppArgs
+
+private def powerOfTwoSize (n : Nat) := n.nextPowerOfTwo
+private def badPowerOfTwoSize (n : Nat) := (Nat.sub n 1).nextPowerOfTwo
+
+@[instance_reducible] private def subtractingMonad : Monad (StateM Nat) :=
+  { (inferInstance : Monad (StateM Nat)) with pure := fun a s => (a, Nat.sub s 1) }
+
+private def badForIn (xs : Array Nat) : Nat := Id.run <|
+  xs.forIn' 0 fun x _ a => pure (.yield (Nat.sub a x))
+
+private def badLast (n : Nat) := #[Nat.sub n 1].back?
+
+private def foldWithMonad (xs : Array Nat) : StateM Nat Nat :=
+  @Array.foldlM Nat Nat (StateM Nat) subtractingMonad (fun a b s => (a + b, s)) 0 xs 0 xs.size
+
+private def replaceWithArgument (mk : Nat → String) (n : Nat) (s : String) :=
+  s.replace (mk (Nat.sub n 1)) " "
+
+private def partiallyAppliedReplace (s p r : String) :=
+  let replace : String → String := s.replace p
+  replace r
+
+private def offsetFold (n m : Nat) (xs : Lean.PersistentArray Nat) :=
+  xs.foldl (· + ·) 0 (Nat.sub n m)
+
+private def persistentEntries (xs : Lean.PersistentArray Nat) := xs.toList
+private def badText (n m : Nat) := String.ofList (List.replicate (Nat.sub n m) 'π')
+private def decoded (n m : Nat) := (badText n m).toList
+private def byteLength (n m : Nat) := (badText n m).toSlice.utf8ByteSize
+private def compared (n m : Nat) :=
+  String.Slice.Pattern.Internal.memcmpStr (badText n m) "" 0 0 0
+    (by exact Nat.zero_le _) (by decide)
+private def splitWithSub (s : String) (n m : Nat) :=
+  s.splitToList (fun _ => Nat.sub n m == 0)
+private def parseWithSub (f : Nat → String) (n m : Nat) := (f (Nat.sub n m)).toNat?
+private def positionWithSub (map : FileMap) (n m : Nat) :=
+  (map.ofPosition ⟨Nat.sub n m, 0⟩).byteIdx
+private def mapWithSub (n m : Nat) : Std.HashMap Nat Nat :=
+  ({} : Std.HashMap Nat Nat).insert (Nat.sub n m) 0
+private def alterWithSub (n m : Nat) : Std.HashMap Nat Nat :=
+  ({} : Std.HashMap Nat Nat).alter 0 fun _ => some (Nat.sub n m)
+private def searchWithSub (xs : Array Nat) (n m : Nat) : Bool :=
+  Id.run <| xs.anyM fun _ => pure (Nat.sub n m == 0)
+private def mapWithHashSub (n m : Nat) : Nat :=
+  letI : Hashable Nat := ⟨fun k => UInt64.ofNat (Nat.sub (n + k) m)⟩
+  (({} : Std.HashMap Nat Nat).insert 0 0).size
+private def inRange (r : Std.Legacy.Range) (i : Nat) : Prop := i ∈ r
+private def inRangeWithSub (r : Std.Legacy.Range) (n m : Nat) : Prop := Nat.sub n m ∈ r
+private def messageWithSub (f : Nat → Expr) (n m : Nat) : MessageData :=
+  MessageData.ofExpr (f (Nat.sub n m))
+private def looseVarInput (f : Nat → Expr) (n m : Nat) : Bool :=
+  (f (Nat.sub n m)).hasLooseBVars
+private def positionPairWithSub (map : FileMap) (stop : String.Pos.Raw) (n m : Nat) : MessageData :=
+  toMessageData (map.toPosition ⟨Nat.sub n m⟩, map.toPosition stop)
+private def setWithSub (n m : Nat) : Std.HashSet Nat :=
+  ({} : Std.HashSet Nat).insert (Nat.sub n m)
+private def zipWithSub (xs ys : Array Nat) : Array Nat :=
+  xs.zipWith (fun a b => Nat.sub a b) ys
+private def arrayOfFnWithSub (n m : Nat) : Array Nat :=
+  Array.ofFn (n := n) fun i => Nat.sub i.val m
+private def pushInfoWithSub (trees : PersistentArray InfoTree) (f : Nat → InfoTree)
+    (n m : Nat) : PersistentArray InfoTree :=
+  trees.push (f (Nat.sub n m))
+private def projectionIndexWithSub (info : StructureInfo) (n m : Nat) : Option Name :=
+  info.getProjFn? (Nat.sub n m)
+private meta def traceActionWithSub (n m : Nat) : MetaM Nat :=
+  withTraceNode `traceTest (fun _ => pure .nil) (pure (Nat.sub n m))
+private meta def traceMessageWithSub (f : Nat → Expr) (n m : Nat) : MetaM Nat :=
+  withTraceNode `traceTest (fun _ => pure (MessageData.ofExpr (f (Nat.sub n m)))) (pure 0)
+private meta def postprocessWithSub (goal : MVarId) (f : Nat → Expr) (n m : Nat) : MetaM Nat := do
+  postprocessAppMVars `apply goal #[f (Nat.sub n m)] #[.default]
+  pure 0
+private def foldNatWithSub (bound n m : Nat) : Nat :=
+  Id.run <| Nat.foldM bound (fun i _ acc => pure (acc + Nat.sub (n + i) m)) 0
+private meta def localDeclWithSub (f : Nat → Expr) (n m : Nat) : MetaM Nat :=
+  withLocalDeclD `x (f (Nat.sub n m)) fun _ => pure 0
+private meta def coercionWithSub (f : Nat → Expr) (type : Expr) (n m : Nat) : MetaM Nat := do
+  discard <| coerceSimple? (f (Nat.sub n m)) type
+  pure 0
+private meta def appWithSub (f : Nat → Expr) (n m : Nat) : Term.TermElabM Nat := do
+  discard <| Term.elabAppArgs (f (Nat.sub n m)) #[] #[] none
+    (explicit := false) (ellipsis := false) (resultIsOutParamSupport := false)
+  pure 0
+private def infoTreesWithSub (f : Nat → PersistentArray InfoTree) (n m : Nat) :=
+  (f (Nat.sub n m)).append default
+private meta def simpWithSubConfig (n m : Nat) : MetaM Simp.Context :=
+  Simp.mkContext { maxSteps := Nat.sub n m }
+private meta def simpWithSubDefinition := SimpTheorems.addConst {} ``Nat.sub
+private meta def simpWithPredProof := SimpTheorems.addConst {} ``Nat.pred_le
+private def badKey (n m : Nat) := Name.num `key (Nat.sub n m)
+private def registryStructure (env : Environment) (n m : Nat) := getStructureInfo? env (badKey n m)
+private def registryField (env : Environment) (n m : Nat) := getFieldInfo? env ``Prod (badKey n m)
+private def registryTag (ext : TagDeclarationExtension) (env : Environment) (n m : Nat) :=
+  ext.isTagged env (badKey n m)
+private def registryMap (ext : MapDeclarationExtension Nat) (env : Environment) (n m : Nat) :=
+  ext.contains env (badKey n m)
+private def unknownEnvironment (f : Nat → Environment) (n m : Nat) :=
+  getStructureInfo? (f (Nat.sub n m)) ``Prod
+private def unknownTag (f : Nat → TagDeclarationExtension) (env : Environment) (n m : Nat) :=
+  (f (Nat.sub n m)).isTagged env ``Prod (asyncMode := .mainOnly)
+private def registryMatcher (env : Environment) (n m : Nat) :=
+  Meta.getMatcherInfoCore? env (badKey n m)
+private meta def registrySimp (n m : Nat) : CoreM Nat :=
+  return if (← getSimpExtension? (Name.num `key (Nat.sub n m))).isSome then 1 else 0
+
+set_option maxHeartbeats 0 in
+run_elab
+  for n in #[``unchanged, ``unrelated, ``cleanFilter, ``powerOfTwoSize, ``persistentEntries,
+      ``partiallyAppliedReplace, ``inRange, ``Lean.Name.isBlackListed, ``Lean.getFieldsToParents,
+      Compiler.mkUnsafeRecName ``Expr.numeral?] do
+    let r ← auditDeclaration n
+    if r.hasActionableFinding then
+      throwError "{n} produced a spurious finding: {r.dataRoots}, {r.incompleteReason}"
+  for n in #[``asList, ``spineInput, ``syntheticInput, ``rawExprHash, ``badFilter, ``badFilterBound,
+      ``badPowerOfTwoSize, ``looseVarInput,
+      ``badForIn, ``badLast, ``foldWithMonad,
+      ``replaceWithArgument, ``offsetFold, ``decoded, ``byteLength, ``compared,
+      ``splitWithSub, ``parseWithSub, ``positionWithSub, ``mapWithSub, ``mapWithHashSub,
+      ``alterWithSub, ``searchWithSub, ``messageWithSub, ``infoTreesWithSub,
+      ``positionPairWithSub, ``setWithSub, ``zipWithSub, ``traceActionWithSub, ``traceMessageWithSub,
+      ``postprocessWithSub, ``arrayOfFnWithSub, ``pushInfoWithSub, ``projectionIndexWithSub,
+      ``foldNatWithSub, ``localDeclWithSub, ``coercionWithSub, ``appWithSub,
+      ``simpWithSubConfig, ``simpWithSubDefinition,
+      ``registryStructure, ``registryField, ``registryTag, ``registryMap, ``registryMatcher,
+      ``registrySimp, ``unknownEnvironment, ``unknownTag] do
+    let r ← auditDeclaration n
+    unless !r.incomplete && r.dataRoots.contains ``Nat.sub do
+      throwError "{n} lost an argument dependency: {r.dataRoots}, {r.incompleteReason}"
+  let membership ← auditDeclaration ``inRangeWithSub
+  unless !membership.incomplete && membership.statementRoots.contains ``Nat.sub do
+    throwError "range membership lost its subject's dependency"
+  let result ← auditDeclaration ``simpWithPredProof
+  unless !result.hasActionableFinding && result.proofUses.any (fun use =>
+      use.sourceDeclaration == ``Nat.pred_le && use.ownership == .officialToolchain) do
+    throwError "the named simp theorem lost its official proof dependency"
+
+example (r : Std.Legacy.Range) (n : Nat) :
+    n ∈ r ↔ ∃ k : Nat, r.start + r.step * k = n ∧ n < r.stop := by
+  change (r.start ≤ n ∧ n < r.stop ∧ (n ∸ r.start) % r.step = 0) ↔ _
+  constructor
+  · rintro ⟨hstart, hstop, hmod⟩
+    obtain ⟨k, hk⟩ := Nat.dvd_iff_mod_eq_zero.mpr hmod
+    exact ⟨k, by rw [← hk, Nat.add_monus_cancel_of_le hstart], hstop⟩
+  · rintro ⟨k, rfl, hstop⟩
+    refine ⟨Nat.le_add_right _ _, hstop, ?_⟩
+    rw [Nat.add_monus_cancel_left, Nat.mul_mod_right]
+
+-- Every application of arity three has the same second argument from either end.
+example (e : Expr) (h : e.getAppNumArgs = 3) : e.getArg! 1 = e.getRevArg! 1 := by
+  simp only [Expr.getArg!, h]
+
+example (xs : Array α) : xs.back? = xs.toList.getLast? := (Array.getLast?_toList xs).symm
+
+example [Monad m] (xs : Array α) (b : β) (f : (x : α) → x ∈ xs → β → m (ForInStep β)) :
+    xs.forIn' b f = forIn' xs.toList b (fun x h a => f x (Array.mem_toList_iff.mp h) a) := by
+  rw [Array.forIn'_toList]
+  rfl
+
+example (xs : Array α) : xs.reverse.toList = xs.toList.reverse := Array.toList_reverse
+example (xs : Array α) (p : α → Bool) : xs.find? p = xs.toList.find? p := Array.find?_toList.symm
+example [BEq α] [Hashable α] (s : Std.HashSet α) (p : α → Bool) :
+    s.all p = s.inner.toList.all (fun e => p e.1) :=
+  (Std.HashMap.all_toList (m := s.inner) (p := fun k _ => p k)).symm
+
+example (xs : Array Nat) : xs.toList.toArray = xs := Array.toArray_toList
+example (n m : Nat) : n.nextPowerOfTwo = m ↔
+    n ≤ m ∧ m.isPowerOfTwo ∧ ∀ k, n ≤ k → k.isPowerOfTwo → m ≤ k := Nat.nextPowerOfTwo_eq_iff
+example : Nat.nextPowerOfTwo 0 = 1 :=
+  Nat.nextPowerOfTwo_eq_iff.mpr
+    ⟨Nat.zero_le _, Nat.isPowerOfTwo_one, fun _ _ h => Nat.pos_of_isPowerOfTwo h⟩
+example [Monad m] (f : β → α → m β) (xs : Array α) (b : β) (i j : Nat) :
+    xs.foldlM f b i j = (xs.extract i j).toList.foldlM f b := by
+  rw [Array.foldlM_start_stop (start := i) (stop := j), Array.foldlM_toList]
+example (s : String) : String.ofList s.toList = s := String.ofList_toList
+example (s : String.Slice) : s.utf8ByteSize = s.copy.toByteArray.size :=
+  String.Slice.utf8ByteSize_eq_size_toByteArray_copy
+
+example (xs : Array Nat) (p : Nat → Bool) (i j : Nat) :
+    (xs.filter p i j).toList = (xs.extract i j).toList.filter p := by
+  calc
+    _ = ((xs.extract i j).filter p).toList := by
+      unfold Array.filter Array.foldl
+      rw [Array.foldlM_start_stop (start := i) (stop := j)]
+    _ = _ := Array.toList_filter
+
+structure Parent where
+  value : Nat
+
+structure Child extends Parent where
+  marker : Bool
+
+private def localMatch (x : Option Nat) (f : Nat → Nat) : Nat :=
+  match x with
+  | some a => f a
+  | none => 0
+
+run_meta
+  let env ← getEnv
+  unless auxRecExt.isTagged env ``Nat.recOn && !auxRecExt.isTagged env ``Nat.add do
+    throwError "incorrect imported tag"
+  unless noConfusionExt.contains env ``Nat.noConfusion && !noConfusionExt.contains env ``Nat.add do
+    throwError "incorrect imported declaration-map membership"
+  unless auxRecExt.isTagged (auxRecExt.tag env ``localMatch) ``localMatch do
+    throwError "incorrect local tag"
+  unless docStringExt.contains (docStringExt.insert env ``localMatch "sample") ``localMatch do
+    throwError "incorrect local declaration-map membership"
+  let info ← getConstInfo ``localMatch
+  unless info.value!.getUsedConstants.any (fun n =>
+      (Meta.getMatcherInfoCore? env n).any (·.altInfos.size == 2)) do
+    throwError "the two-alternative matcher was not found"
+  unless getFieldsToParents env ``Child == #[`toParent] do throwError "wrong embedded parent"
+  let some parent := getFieldInfo? env ``Child `toParent | throwError "missing registered field"
+  unless parent.subobject? == some ``Parent do throwError "incorrect registered parent"
+  unless (getFieldInfo? env ``Prod `fst).isSome && (getFieldInfo? env ``Prod `missing).isNone do
+    throwError "incorrect lookup in an imported structure"
+  unless (getStructureInfo? env `NotDeclaredHere).isNone do throwError "unknown structure"
+  unless (Meta.getMatcherInfoCore? env ``Nat.add).isNone do throwError "incorrect matcher lookup"
+  let pair ← mkAppM ``Prod.mk #[mkNatLit 4, mkNatLit 7]
+  let fst ← mkAppM ``Prod.fst #[pair]
+  let snd ← mkAppM ``Prod.snd #[pair]
+  unless (← fst.reduceProjStruct?) == some (mkNatLit 4) &&
+      (← snd.reduceProjStruct?) == some (mkNatLit 7) do throwError "incorrect projected field"
+  for e in #[fst.appFn!, mkApp snd (mkNatLit 2), mkApp fst.appFn! (mkNatLit 3)] do
+    unless (← e.reduceProjStruct?).isNone do throwError "unexpected reduced projection"
+  let missing := mkApp snd.appFn! pair.appFn!
+  let failed ← try
+    discard <| missing.reduceProjStruct?
+    pure false
+  catch ex =>
+    pure ((← ex.toMessageData.toString).contains "does not have enough arguments")
+  unless failed do throwError "missing constructor field was accepted"
+  let wrapped := mkApp3 (mkConst ``OfNat.ofNat [.zero]) (mkConst ``Nat) (mkNatLit 17) (mkNatLit 0)
+  unless wrapped.numeral? == some 17 && wrapped.appFn!.numeral?.isNone do
+    throwError "incorrect numeral argument"
+
+end NatMetadataAuditTest
+
+namespace ContextTransportAuditTest
+
+open Lean Meta Elab Command Mathlib.Linter.OperatorFidelity
+
+private theorem metaMapBind {α β γ : Type} (f : β → γ) (p : MetaM α) (g : α → MetaM β) :
+    f <$> (p >>= g) = (p >>= fun a => f <$> g a) := by
+  funext mc ms cc cs w
+  change ((p mc ms cc cs >>= (fun a => g a mc ms cc cs)) >>= fun b => pure (f b)) w =
+    (p mc ms cc cs >>= fun a => (g a mc ms cc cs >>= fun b => pure (f b))) w
+  change EST.bind (EST.bind (p mc ms cc cs) (fun a => g a mc ms cc cs))
+      (fun b => EST.pure (f b)) w =
+    EST.bind (p mc ms cc cs) (fun a => EST.bind (g a mc ms cc cs)
+      (fun b => EST.pure (f b))) w
+  unfold EST.bind
+  cases h : p mc ms cc cs w <;> rfl
+
+example (mvarId : MVarId) (tacticCode : Syntax) (ctx : Term.Context) (s : Term.State) :
+    Lean.Elab.runTactic' mvarId tacticCode ctx s =
+      Prod.fst <$> Lean.Elab.runTactic mvarId tacticCode ctx s := by
+  unfold Lean.Elab.runTactic' Lean.Elab.runTactic Term.TermElabM.run'
+  rw [metaMapBind]
+
+
+example {α : Type u} {β : Type v} (b₁ b₂ : BEq α) (h₁ h₂ : Hashable α)
+    (r : PersistentHashMap.Node α β) :
+    @PersistentHashMap.root α β b₁ h₁ (@PersistentHashMap.mk α β b₁ h₁ r) =
+      @PersistentHashMap.root α β b₂ h₂ (@PersistentHashMap.mk α β b₂ h₂ r) := rfl
+
+private meta def laterAction (n : Nat) : CommandElabM Nat := do
+  let x ← pure n
+  return Nat.pred x
+
+private meta def numericGoal (f : Nat → MVarId) (n : Nat) : MetaM MetavarDecl :=
+  (f (Nat.pred n)).getDecl
+
+private meta def customBind (n : Nat) (k : Nat → CommandElabM Nat) : CommandElabM Nat :=
+  let inst : Bind CommandElabM := ⟨fun x y => if Nat.pred n == 0 then x >>= y else x >>= y⟩
+  @Bind.bind CommandElabM inst Nat Nat (pure n) k
+
+private meta def nonemptyCache (key : Expr) (f : Nat → MessageData) (n : Nat) :
+    PersistentHashMap Expr MessageData := ⟨.entries #[.entry key (f (Nat.pred n))]⟩
+
+private meta def atomPair (n : Nat) : Mathlib.Tactic.AtomM (Nat × Expr) :=
+  pure (Nat.pred n, mkNatLit 0)
+
+private meta def namedText (n : Nat) : MetaM (Name × String) :=
+  pure (`answer, toString (Nat.pred n))
+
+private meta def booleanArithmetic (_e : Expr) (n : Nat) : MetaM Bool :=
+  pure (Nat.pred n == 0)
+
+private meta def compilerKey (env : Environment) (n : Nat) : Bool :=
+  (Compiler.getImplementedBy? env (.num `key (Nat.pred n))).isSome
+
+private meta def initializerKey (env : Environment) (n : Nat) : Bool :=
+  (getInitFnNameFor? env (.num `key (Nat.pred n))).isSome
+
+private meta def sortingKey {α : Type} (n : Nat) (k : Nat → α) :
+    MetaM (Mathlib.Tactic.ClickSuggestions.Result α) :=
+  pure { filtered := none, unfiltered := default, key := k (Nat.pred n), pattern := default }
+
+private meta def syntaxSortingKey (n : Nat) : MetaM (Mathlib.Tactic.ClickSuggestions.Result Expr) :=
+  pure { filtered := none, unfiltered := default, key := mkNatLit (Nat.pred n), pattern := default }
+
+private meta def concreteTransport {α : Type} (_e : Expr) (n : Nat)
+    (k : Nat → CommandElabM α) : CommandElabM α :=
+  k (Nat.pred n)
+
+private meta def polymorphicTransport {m : Type → Type} [Monad m] [MonadLiftT MetaM m]
+    [MonadControlT MetaM m] {α : Type} (_e : Expr) (n : Nat) (k : Nat → m α) : m α :=
+  k (Nat.pred n)
+
+set_option maxHeartbeats 0 in
+run_elab
+  for n in #[``laterAction, ``numericGoal, ``customBind, ``nonemptyCache,
+      ``concreteTransport, ``polymorphicTransport, ``booleanArithmetic, ``atomPair, ``namedText,
+      ``initializerKey, ``compilerKey, ``sortingKey] do
+    let r ← auditDeclaration n
+    unless !r.incomplete && r.dataRoots.contains ``Nat.pred do
+      throwError "{n}: missing arithmetic in the supplied action, dictionary, or operand"
+  let metadata ← auditDeclaration ``syntaxSortingKey
+  if metadata.hasActionableFinding || !metadata.proofUses.any (·.root == ``Nat.pred) then
+    throwError "expected the expression sorting key to carry elaboration metadata"
+
+private meta def numericalPostprocessor (ctx : Elab.ContextInfo) (info : TacticInfo) (goal : MVarId)
+    (code : Syntax) (n : Nat) : CommandElabM (List Nat) :=
+  ctx.runTacticCode info goal code ⟨Nat, fun _ => pure (Nat.pred n)⟩
+
+/--
+error: Operator-fidelity semantic audit failed:
+
+      numericalPostprocessor: data: Nat.pred
+-/
+#guard_msgs (whitespace := lax) in
+set_option maxHeartbeats 0 in
+run_cmd do
+  let env ← getEnv
+  let ds ← liftCoreM <| Batteries.Tactic.Lint.getDeclsInPackage `Mathlib.Lean.ContextInfo
+  let imports := ds.filter fun n => (env.getModuleIdxFor? n).isSome
+  enforceSemanticAudit (imports.push ``numericalPostprocessor)
+
+end ContextTransportAuditTest
+
+namespace Lean.Expr
+
+private def appSpineArgs : Expr → List Expr
+  | .app f a => appSpineArgs f ++ [a]
+  | _ => []
+
+private theorem appNumAux_eq (e : Expr) (n : Nat) :
+    getAppNumArgsAux e n = (appSpineArgs e).length + n := by
+  induction e generalizing n with
+  | app f a ihf _ =>
+    rw [getAppNumArgsAux, ihf, appSpineArgs, List.length_append]
+    simp only [List.length_cons, List.length_nil]
+    omega
+  | _ => simp [getAppNumArgsAux, appSpineArgs]
+
+private theorem fillArgs_eq (e : Expr) (as : Array Expr)
+    (h : (appSpineArgs e).length ≤ as.size) :
+    (getAppArgsAux e as ((appSpineArgs e).length ∸ 1)).toList =
+      appSpineArgs e ++ as.toList.drop (appSpineArgs e).length := by
+  induction e generalizing as with
+  | app f a ihf _ =>
+    simp only [appSpineArgs, List.length_append, List.length_cons, List.length_nil,
+      Nat.zero_add] at h ⊢
+    rw [show (appSpineArgs f).length + 1 ∸ 1 = (appSpineArgs f).length by omega,
+      getAppArgsAux]
+    change (getAppArgsAux f (as.set! (appSpineArgs f).length a)
+      ((appSpineArgs f).length ∸ 1)).toList = _
+    rw [ihf _ (by rw [Array.size_set!]; omega), Array.toList_set!, List.drop_set]
+    simp only [Nat.lt_irrefl, ite_false]
+    change f.appSpineArgs ++ (as.toList.drop f.appSpineArgs.length).set
+      (f.appSpineArgs.length ∸ f.appSpineArgs.length) a = _
+    rw [Nat.monus_self]
+    rw [List.drop_eq_getElem_cons (l := as.toList)
+      (by simpa only [Array.length_toList] using Nat.lt_of_succ_le h)]
+    simp [List.append_assoc]
+  | _ => simp [getAppArgsAux, appSpineArgs]
+
+private theorem getAppArgs_toList_eq (e : Expr) : e.getAppArgs.toList = appSpineArgs e := by
+  unfold getAppArgs getAppNumArgs
+  rw [appNumAux_eq, Nat.add_zero]
+  change (getAppArgsAux e (.replicate (appSpineArgs e).length (mkSort Level.zero))
+    ((appSpineArgs e).length ∸ 1)).toList = _
+  rw [fillArgs_eq _ _ (by simp)]
+  simp
+
+example (f a : Expr) :
+    (Expr.app f a).getAppArgs = f.getAppArgs.push a := by
+  apply Array.ext'
+  simp [getAppArgs_toList_eq, appSpineArgs]
+
+end Lean.Expr
+
+namespace Lean.Expr
+private def revArgs : Expr → List Expr
+  | .app f a => a :: revArgs f
+  | _ => []
+
+private theorem arityAux (e : Expr) (n : Nat) :
+    getAppNumArgsAux e n = (revArgs e).length + n := by
+  induction e generalizing n <;> simp [getAppNumArgsAux, revArgs, *, Nat.add_assoc, Nat.add_comm]
+
+private theorem revArgs_lookup (e : Expr) (i : Nat) (h : i < (revArgs e).length) :
+    e.getRevArg! i = (revArgs e)[i] := by
+  induction e generalizing i <;> simp [revArgs] at h
+  case app f a ih _ =>
+    cases i with
+    | zero => rfl
+    | succ j =>
+      exact ih j (by simpa using h)
+
+example (e : Expr) : e.isSyntheticSorry =
+    (e.isAppOf ``sorryAx && ((revArgs e).reverse[1]?).any (·.isConstOf ``Bool.true)) := by
+  have ar : e.getAppNumArgs = (revArgs e).length := by simp [getAppNumArgs, arityAux]
+  by_cases h : 2 ≤ (revArgs e).length
+  · have h₁ : 1 < (revArgs e).reverse.length := by rw [List.length_reverse]; omega
+    have h₂ : (revArgs e).length ∸ 1 ∸ 1 < (revArgs e).length := by omega
+    have ha : e.getArg! 1 (revArgs e).length = (revArgs e).reverse[1] := by
+      rw [getArg!]
+      change e.getRevArg! ((revArgs e).length ∸ 1 ∸ 1) = _
+      rw [revArgs_lookup e _ h₂, List.getElem_reverse]
+      rfl
+    simp only [isSyntheticSorry, ar, h, decide_true, Bool.and_true,
+      getElem?_pos (revArgs e).reverse 1 h₁, Option.any_some, ha]
+  · have h₁ : ¬ 1 < (revArgs e).reverse.length := by rw [List.length_reverse]; omega
+    simp [isSyntheticSorry, ar, h, getElem?_neg (revArgs e).reverse 1 h₁]
+end Lean.Expr

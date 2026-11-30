@@ -38,7 +38,7 @@ def proveNatSqrt (ex : Q(ℕ)) : (ey : Q(ℕ)) × Q(Nat.sqrt $ex = $ey) :=
   | x =>
     let y := Nat.sqrt x
     have ey : Q(ℕ) := mkRawNatLit y
-    have er : Q(ℕ) := mkRawNatLit (x - y * y)
+    have er : Q(ℕ) := mkRawNatLit (x ∸ y * y)
     have hr : Q($ey * $ey + $er = $ex) := (q(Eq.refl $ex) : Expr)
     have hle : Q(Nat.ble $er (2 * $ey)) := (q(Eq.refl true) : Expr)
     ⟨ey, q(nat_sqrt_helper $hr $hle)⟩

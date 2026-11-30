@@ -5,6 +5,7 @@ Authors: Peter Nelson
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.SetTheory.Cardinal.Finite
 public import Mathlib.Data.Set.Finite.Powerset
 
@@ -754,10 +755,10 @@ theorem ncard_sdiff_singleton_add_one {a : α} (h : a ∈ s)
 alias ncard_diff_singleton_add_one := ncard_sdiff_singleton_add_one
 
 @[simp] theorem ncard_sdiff_singleton_of_mem {a : α} (h : a ∈ s) :
-    (s \ {a}).ncard = s.ncard - 1 := by
+    (s \ {a}).ncard = s.ncard ∸ 1 := by
   rcases s.infinite_or_finite with hs | hs
   · simp_all [ncard, Infinite.sdiff hs (finite_singleton a)]
-  · exact eq_tsub_of_add_eq (ncard_sdiff_singleton_add_one h hs)
+  · exact Nat.eq_monus_of_add_eq (ncard_sdiff_singleton_add_one h hs)
 
 @[deprecated (since := "2026-06-03")]
 alias ncard_diff_singleton_of_mem := ncard_sdiff_singleton_of_mem
@@ -778,11 +779,11 @@ theorem ncard_sdiff_singleton_le (s : Set α) (a : α) : (s \ {a}).ncard ≤ s.n
 @[deprecated (since := "2026-06-03")] alias ncard_diff_singleton_le := ncard_sdiff_singleton_le
 
 theorem pred_ncard_le_ncard_sdiff_singleton (s : Set α) (a : α) :
-    s.ncard - 1 ≤ (s \ {a}).ncard := by
+    s.ncard ∸ 1 ≤ (s \ {a}).ncard := by
   by_cases h : a ∈ s
   · rw [ncard_sdiff_singleton_of_mem h]
   rw [sdiff_singleton_eq_self h]
-  apply Nat.pred_le
+  apply Nat.monus_one_le
 
 @[deprecated (since := "2026-06-03")]
 alias pred_ncard_le_ncard_diff_singleton := pred_ncard_le_ncard_sdiff_singleton
@@ -1054,23 +1055,23 @@ alias ncard_diff_add_ncard_of_subset := ncard_sdiff_add_ncard_of_subset
 
 /-- This is the same as `ncard_sdiff` but we require `t` to be finite instead. -/
 theorem ncard_sdiff' (hst : s ⊆ t) (ht : t.Finite := by toFinite_tac) :
-    (t \ s).ncard = t.ncard - s.ncard := by
-  rw [← ncard_sdiff_add_ncard_of_subset hst ht, add_tsub_cancel_right]
+    (t \ s).ncard = t.ncard ∸ s.ncard := by
+  rw [← ncard_sdiff_add_ncard_of_subset hst ht, Nat.add_monus_cancel_right]
 
 @[deprecated (since := "2026-06-03")] alias ncard_diff' := ncard_sdiff'
 
 /-- This is the same as `ncard_sdiff'` but we require `s` to be finite instead. -/
 theorem ncard_sdiff (hst : s ⊆ t) (hs : s.Finite := by toFinite_tac) :
-    (t \ s).ncard = t.ncard - s.ncard := by
+    (t \ s).ncard = t.ncard ∸ s.ncard := by
   obtain ht | ht := t.finite_or_infinite
   · exact ncard_sdiff' hst ht
-  · rw [ht.ncard, Nat.zero_sub, (ht.sdiff hs).ncard]
+  · rw [ht.ncard, Nat.zero_monus, (ht.sdiff hs).ncard]
 
 @[deprecated (since := "2026-06-03")] alias ncard_diff := ncard_sdiff
 
 lemma cast_ncard_sdiff {R : Type*} [AddGroupWithOne R] (hst : s ⊆ t) (ht : t.Finite) :
-    ((t \ s).ncard : R) = t.ncard - s.ncard := by
-  rw [ncard_sdiff hst (ht.subset hst), Nat.cast_sub (ncard_le_ncard hst ht)]
+    ((t \ s).ncard : R) = (t.ncard : R) - (s.ncard : R) := by
+  rw [ncard_sdiff hst (ht.subset hst), Nat.cast_monus (ncard_le_ncard hst ht)]
 
 theorem ncard_le_ncard_sdiff_add_ncard (s t : Set α) (ht : t.Finite := by toFinite_tac) :
     s.ncard ≤ (s \ t).ncard + t.ncard := by
@@ -1085,8 +1086,8 @@ theorem ncard_le_ncard_sdiff_add_ncard (s t : Set α) (ht : t.Finite := by toFin
 alias ncard_le_ncard_diff_add_ncard := ncard_le_ncard_sdiff_add_ncard
 
 theorem le_ncard_sdiff (s t : Set α) (hs : s.Finite := by toFinite_tac) :
-    t.ncard - s.ncard ≤ (t \ s).ncard :=
-  tsub_le_iff_left.mpr (by rw [add_comm]; apply ncard_le_ncard_sdiff_add_ncard _ _ hs)
+    t.ncard ∸ s.ncard ≤ (t \ s).ncard :=
+  Nat.monus_le_iff_le_add.mpr (ncard_le_ncard_sdiff_add_ncard t s hs)
 
 @[deprecated (since := "2026-06-03")] alias le_ncard_diff := le_ncard_sdiff
 
@@ -1150,8 +1151,8 @@ theorem ncard_compl_add_ncard (s : Set α) (hs : s.Finite := by toFinite_tac)
   rw [add_comm, ncard_add_ncard_compl s hs hsc]
 
 theorem ncard_compl (s : Set α) (hs : s.Finite := by toFinite_tac)
-    (hsc : sᶜ.Finite := by toFinite_tac) : sᶜ.ncard = Nat.card α - s.ncard := by
-  rw [← ncard_add_ncard_compl s hs hsc, Nat.add_sub_cancel_left]
+    (hsc : sᶜ.Finite := by toFinite_tac) : sᶜ.ncard = Nat.card α ∸ s.ncard := by
+  rw [← ncard_add_ncard_compl s hs hsc, Nat.add_monus_cancel_left]
 
 theorem ncard_compl_of_ncard_eq_add [Finite α] (s : Set α) {n : ℕ}
     (h : Nat.card α = n + s.ncard) :
@@ -1223,10 +1224,10 @@ theorem Infinite.exists_subset_ncard_eq {s : Set α} (hs : s.Infinite) (k : ℕ)
 
 theorem Infinite.exists_superset_ncard_eq {s t : Set α} (ht : t.Infinite) (hst : s ⊆ t)
     (hs : s.Finite) {k : ℕ} (hsk : s.ncard ≤ k) : ∃ s', s ⊆ s' ∧ s' ⊆ t ∧ s'.ncard = k := by
-  obtain ⟨s₁, hs₁, hs₁fin, hs₁card⟩ := (ht.sdiff hs).exists_subset_ncard_eq (k - s.ncard)
+  obtain ⟨s₁, hs₁, hs₁fin, hs₁card⟩ := (ht.sdiff hs).exists_subset_ncard_eq (k ∸ s.ncard)
   refine ⟨s ∪ s₁, subset_union_left, union_subset hst (hs₁.trans sdiff_subset), ?_⟩
   rwa [ncard_union_eq (disjoint_of_subset_right hs₁ disjoint_sdiff_right) hs hs₁fin, hs₁card,
-    add_tsub_cancel_of_le]
+    Nat.add_monus_cancel_of_le]
 
 theorem exists_subset_or_subset_of_two_mul_lt_ncard {n : ℕ} (hst : 2 * n < (s ∪ t).ncard) :
     ∃ r : Set α, n < r.ncard ∧ (r ⊆ s ∨ r ⊆ t) := by

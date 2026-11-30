@@ -5,6 +5,7 @@ Authors: Kyle Miller, Pim Otte, Daniel Weber, Rida Hamadani
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Walk.Traversal
 public import Mathlib.Data.List.Zip
 
@@ -243,26 +244,26 @@ protected theorem length_reverseAux {u v w : V} (p : G.Walk u v) (q : G.Walk u w
 theorem length_reverse {u v : V} (p : G.Walk u v) : p.reverse.length = p.length := by simp [reverse]
 
 theorem getVert_append {u v w : V} (p : G.Walk u v) (q : G.Walk v w) (i : ℕ) :
-    (p.append q).getVert i = if i < p.length then p.getVert i else q.getVert (i - p.length) := by
+    (p.append q).getVert i = if i < p.length then p.getVert i else q.getVert (i ∸ p.length) := by
   induction p generalizing i <;> cases i <;> simp [*]
 
 /-- This uses `p` instead of `q` when `i = p.length` unlike the unprimed version. -/
 theorem getVert_append' (p : G.Walk u v) (q : G.Walk v w) (i : ℕ) :
-    (p.append q).getVert i = if i ≤ p.length then p.getVert i else q.getVert (i - p.length) := by
+    (p.append q).getVert i = if i ≤ p.length then p.getVert i else q.getVert (i ∸ p.length) := by
   induction p generalizing i <;> cases i <;> simp [*]
 
 theorem getVert_reverse {u v : V} (p : G.Walk u v) (i : ℕ) :
-    p.reverse.getVert i = p.getVert (p.length - i) := by
+    p.reverse.getVert i = p.getVert (p.length ∸ i) := by
   induction p with
   | nil => rfl
   | cons h p ih =>
     simp only [reverse_cons, getVert_append, length_reverse, ih, length_cons]
     split_ifs
-    next hi => simp [Nat.succ_sub hi.le]
+    next hi => simp [Nat.succ_monus hi.le]
     next hi =>
       obtain rfl | hi' := eq_or_gt_of_not_lt hi
       · simp
-      · rw [Nat.eq_add_of_sub_eq (Nat.sub_pos_of_lt hi') rfl, Nat.sub_eq_zero_of_le hi']
+      · rw [Nat.eq_add_of_monus_eq (Nat.monus_pos_of_lt hi') rfl, Nat.monus_eq_zero_of_le hi']
         simp
 
 section ConcatRec
@@ -516,9 +517,9 @@ theorem edges_nodup_of_support_nodup {u v : V} {p : G.Walk u v} (h : p.support.N
 theorem nodup_tail_support_reverse {u : V} {p : G.Walk u u} :
     p.reverse.support.tail.Nodup ↔ p.support.tail.Nodup := by
   refine p.support_reverse ▸ p.support.nodup_tail_reverse ?_
-  rw [← getVert_eq_support_getElem? _ (by lia), List.getLast?_eq_getElem?,
-    ← getVert_eq_support_getElem? _ (by rw [Walk.length_support]; lia)]
-  simp
+  rw [List.getElem?_eq_getElem (List.length_pos_iff.mpr p.support_ne_nil),
+    List.getLast?_eq_some_getLast p.support_ne_nil, List.getElem_zero,
+    p.head_support, p.getLast_support]
 
 @[simp]
 lemma edgeSet_reverse {u v : V} (p : G.Walk u v) : p.reverse.edgeSet = p.edgeSet := by ext; simp
@@ -555,7 +556,7 @@ def drop {u v : V} (p : G.Walk u v) (n : ℕ) : G.Walk (p.getVert n) v :=
   | .cons _ q, (n + 1) => q.drop n
 
 @[simp]
-lemma drop_length (p : G.Walk u v) (n : ℕ) : (p.drop n).length = p.length - n := by
+lemma drop_length (p : G.Walk u v) (n : ℕ) : (p.drop n).length = p.length ∸ n := by
   induction p generalizing n <;> cases n <;> simp [*, drop]
 
 set_option backward.isDefEq.respectTransparency false in
@@ -577,7 +578,7 @@ lemma nil_drop_iff (p : G.Walk u v) (n : ℕ) : (p.drop n).Nil ↔ p.length ≤ 
   induction p generalizing n <;> cases n <;> simp [*, drop]
 
 lemma drop_cons_eq (h : G.Adj u v) (p : G.Walk v w) (n : ℕ) (hn : n ≠ 0) :
-    (cons h p).drop n = (p.drop (n - 1)).copy (p.getVert_cons h hn).symm rfl := by
+    (cons h p).drop n = (p.drop (n ∸ 1)).copy (p.getVert_cons h hn).symm rfl := by
   apply ext_support
   obtain ⟨_, rfl⟩ := Nat.exists_add_one_eq.mpr (Nat.ne_zero_iff_zero_lt.mp hn)
   conv_lhs => unfold drop
@@ -648,7 +649,7 @@ lemma take_of_length_le {u v n} {p : G.Walk u v} (h : p.length ≤ n) :
     simp [take, ih h]
 
 lemma take_cons_eq (h : G.Adj u v) (p : G.Walk v w) (n : ℕ) (hn : n ≠ 0) :
-    (cons h p).take n = cons h ((p.take <| n - 1).copy rfl (p.getVert_cons h hn).symm) := by
+    (cons h p).take n = cons h ((p.take <| n ∸ 1).copy rfl (p.getVert_cons h hn).symm) := by
   apply ext_support
   grind [support_copy, support_take]
 
@@ -688,7 +689,7 @@ lemma drop_zero {u v} (p : G.Walk u v) :
 
 lemma nil_drop_of_length_le {u v n} {p : G.Walk u v} (h : p.length ≤ n) :
     (p.drop n).Nil := by
-  rw [← length_eq_zero_iff, drop_length, Nat.sub_eq_zero_of_le h]
+  rw [← length_eq_zero_iff, drop_length, Nat.monus_eq_zero_of_le h]
 
 @[simp]
 lemma drop_support_eq_support_drop_min {u v} (p : G.Walk u v) (n : ℕ) :
@@ -713,7 +714,7 @@ theorem append_take_drop_eq (p : G.Walk u v) (n : ℕ) : (p.take n).append (p.dr
     simp [h]
 
 /-- The walk obtained by removing the last dart of a walk. A nil walk stays nil. -/
-def dropLast (p : G.Walk u v) : G.Walk u p.penultimate := p.take (p.length - 1)
+def dropLast (p : G.Walk u v) : G.Walk u p.penultimate := p.take (p.length ∸ 1)
 
 @[simp]
 lemma tail_nil : (@nil _ G v).tail = .nil := rfl
@@ -742,11 +743,13 @@ lemma dropLast_cons_of_not_nil (h : G.Adj u v) (p : G.Walk v w) (hp : ¬ p.Nil) 
 
 @[simp]
 theorem darts_dropLast {p : G.Walk u v} : p.dropLast.darts = p.darts.dropLast := by
-  simp [dropLast, darts_take, List.dropLast_eq_take]
+  have hdrop : p.darts.dropLast = p.darts.take (p.darts.length ∸ 1) := List.dropLast_eq_take
+  simp [dropLast, darts_take, hdrop]
 
 @[simp]
 theorem edges_dropLast {p : G.Walk u v} : p.dropLast.edges = p.edges.dropLast := by
-  simp [dropLast, edges_take, List.dropLast_eq_take]
+  have hdrop : p.edges.dropLast = p.edges.take (p.edges.length ∸ 1) := List.dropLast_eq_take
+  simp [dropLast, edges_take, hdrop]
 
 @[simp]
 lemma dropLast_concat {t u v} (p : G.Walk u v) (h : G.Adj v t) :
@@ -789,7 +792,7 @@ theorem support_dropLast {p : G.Walk u v} (hp : ¬p.Nil) :
   simp [← support_dropLast_concat hp]
 
 @[simp]
-theorem length_tail (p : G.Walk u v) : p.tail.length = p.length - 1 := by
+theorem length_tail (p : G.Walk u v) : p.tail.length = p.length ∸ 1 := by
   cases p <;> simp
 
 lemma length_tail_add_one {p : G.Walk u v} (hp : ¬ p.Nil) :
@@ -801,12 +804,19 @@ lemma length_dropLast_add_one {p : G.Walk u v} (hp : ¬p.Nil) :
   rw [← length_concat _ <| p.adj_penultimate hp, concat_dropLast]
 
 @[simp]
-lemma length_dropLast (p : G.Walk u v) : p.dropLast.length = p.length - 1 := by
+lemma length_dropLast (p : G.Walk u v) : p.dropLast.length = p.length ∸ 1 := by
   cases p <;> simp [← length_dropLast_add_one not_nil_cons]
 
 theorem getVert_dropLast {n} {p : G.Walk u v} (h : n < p.length) :
     p.dropLast.getVert n = p.getVert n := by
-  grind [getVert_eq_support_getElem, length_dropLast, support_dropLast]
+  have hdrop : n ≤ p.dropLast.length := p.length_dropLast.symm ▸ Nat.le_monus_one_of_lt h
+  have hp := not_nil_iff_lt_length.mpr (Nat.zero_lt_of_lt h)
+  have hd : n < p.support.dropLast.length := p.length_dropLast_support.symm ▸ h
+  have heq :
+      p.support.dropLast[n]'hd = p.support[n]'(p.length_support.symm ▸ Nat.lt_succ_of_lt h) :=
+    List.getElem_dropLast hd
+  rw [p.dropLast.getVert_eq_support_getElem hdrop, p.getVert_eq_support_getElem h.le]
+  simpa only [support_dropLast hp] using heq
 
 @[simp]
 theorem reverse_tail (p : G.Walk u v) :

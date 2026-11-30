@@ -5,6 +5,7 @@ Authors: Jeremy Tan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Data.Int.Interval
 public import Mathlib.GroupTheory.Perm.Fin
@@ -71,13 +72,13 @@ lemma sum_range_modEq_sum_of_contra (hS : ¬∃ a b, a ≠ b ∧ (n ! : ℤ) ∣
   rw [Ico_eq, sum_map, Function.Embedding.coeFn_mk, ← Nat.cast_sum]
   apply (Int.exactQuotient_eq_iff _ (by decide)).2
   have hsum := congrArg (Nat.cast : ℕ → ℤ) (sum_range_id_mul_two (n !))
-  simpa only [Nat.cast_mul, Nat.cast_ofNat, Nat.cast_pred (Nat.factorial_pos n), mul_comm]
+  simpa only [Nat.cast_mul, Nat.cast_ofNat, Nat.cast_monus_one (Nat.factorial_pos n), mul_comm]
     using hsum
 
 /-- The sum over all permutations of `Icc 1 n` of the entry at any fixed position is
 `(n - 1)! * (n * (n + 1) / 2)`. -/
 lemma sum_perm_add_one {i : Fin n} (hn : 1 ≤ n) :
-    ∑ a : Perm (Fin n), ((a i).1 + 1) = (n - 1)! * Nat.euclideanDiv (n * (n + 1)) 2 := by
+    ∑ a : Perm (Fin n), ((a i).1 + 1) = (n ∸ 1)! * Nat.euclideanDiv (n * (n + 1)) 2 := by
   rw [le_iff_exists_add'] at hn; obtain ⟨n, rfl⟩ := hn
   rw [← sum_comp (Equiv.mulRight (swap i 0))]
   simp_rw [coe_mulRight, Perm.coe_mul, Function.comp_apply, swap_apply_left, univ_perm_fin_succ,
@@ -86,7 +87,7 @@ lemma sum_perm_add_one {i : Fin n} (hn : 1 ≤ n) :
   congr
   have es := sum_range_add id 1 (n + 1)
   simp_rw [id_eq, sum_range_one, zero_add, add_comm 1] at es
-  rw [Fin.sum_univ_eq_sum_range (· + 1), ← es, sum_range_id, add_tsub_cancel_right, mul_comm]
+  rw [Fin.sum_univ_eq_sum_range (· + 1), ← es, sum_range_id, Nat.add_monus_cancel_right, mul_comm]
 
 /-- For odd `n`, the sum of `S` over all permutations is divisible by `n!`. -/
 lemma sum_modEq_zero_of_odd (hn : Odd n) : ∑ a, S c a ≡ 0 [ZMOD n !] := by
@@ -94,7 +95,7 @@ lemma sum_modEq_zero_of_odd (hn : Odd n) : ∑ a, S c a ≡ 0 [ZMOD n !] := by
   conv_lhs => enter [2, i, 2, a]; rw [← Nat.cast_one, ← Nat.cast_add]
   simp_rw [← mul_sum, ← Nat.cast_sum]
   have eqv : ∀ i, c i * ↑(∑ a : Perm (Fin n), ((a i).1 + 1)) =
-      c i * ((n - 1)! * Nat.euclideanDiv (n * (n + 1)) 2 : ℕ) := fun i ↦ by
+      c i * ((n ∸ 1)! * Nat.euclideanDiv (n * (n + 1)) 2 : ℕ) := fun i ↦ by
     rw [sum_perm_add_one hn.pos]
   obtain ⟨k, hk⟩ := (hn.add_odd odd_one).two_dvd
   have hquotient : Nat.euclideanDiv (n * (n + 1)) 2 = n * k := by

@@ -5,6 +5,7 @@ Authors: Joseph Myers
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Sub.Basic
 public import Mathlib.Algebra.Ring.Parity
 public import Mathlib.Data.Fintype.Pigeonhole
@@ -40,7 +41,7 @@ namespace Imo2024Q3
 indices starting from 0, rather than from 1 as in the informal statement (but `N` remains as the
 index of the last term for which `a n` is not defined in terms of previous terms). -/
 def Condition (a : ℕ → ℕ) (N : ℕ) : Prop :=
-  (∀ i, 0 < a i) ∧ ∀ n, N < n → a n = #{i ∈ Finset.range n | a i = a (n - 1)}
+  (∀ i, 0 < a i) ∧ ∀ n, N < n → a n = #{i ∈ Finset.range n | a i = a (n ∸ 1)}
 
 /-- The property of a sequence being eventually periodic. -/
 def EventuallyPeriodic (b : ℕ → ℕ) : Prop := ∃ p M, 0 < p ∧ ∀ m, M ≤ m → b (m + p) = b m
@@ -89,7 +90,7 @@ lemma map_add_one_range (p : ℕ → Prop) [DecidablePred p] (n : ℕ) (h0 : ¬ 
   constructor
   · aesop
   · intro hx
-    use x - 1
+    use x ∸ 1
     cases x <;> simp_all
 
 namespace Condition
@@ -107,7 +108,7 @@ protected lemma pos (n : ℕ) : 0 < a n := hc.1 n
 lemma one_le_apply (n : ℕ) : 1 ≤ a n :=
   Nat.one_le_iff_ne_zero.2 (hc.apply_ne_zero n)
 
-lemma apply_eq_card {n : ℕ} (h : N < n) : a n = #{i ∈ Finset.range n | a i = a (n - 1)} :=
+lemma apply_eq_card {n : ℕ} (h : N < n) : a n = #{i ∈ Finset.range n | a i = a (n ∸ 1)} :=
   hc.2 n h
 
 lemma apply_add_one_eq_card {n : ℕ} (h : N ≤ n) :
@@ -119,14 +120,14 @@ lemma apply_add_one_eq_card {n : ℕ} (h : N ≤ n) :
   convert! Nat.nth_false _ with i
   simp only [(hc.pos i).ne']
 
-lemma nth_apply_add_one_eq {n : ℕ} (h : N ≤ n) : Nat.nth (a · = a n) (a (n + 1) - 1) = n := by
+lemma nth_apply_add_one_eq {n : ℕ} (h : N ≤ n) : Nat.nth (a · = a n) (a (n + 1) ∸ 1) = n := by
   rw [hc.apply_add_one_eq_card h]
   nth_rw 5 [← Nat.nth_count (p := (a · = a n)) rfl]
   simp [Finset.range_add_one, Finset.filter_insert, Nat.count_eq_card_filter_range]
 
 lemma apply_nth_add_one_eq {m n : ℕ} (hfc : ∀ hf : {i | a i = m}.Finite, n < #hf.toFinset)
     (hn : N ≤ Nat.nth (a · = m) n) : a (Nat.nth (a · = m) n + 1) = n + 1 := by
-  rw [hc.apply_eq_card (Nat.lt_add_one_of_le hn), add_tsub_cancel_right,
+  rw [hc.apply_eq_card (Nat.lt_add_one_of_le hn), Nat.add_monus_cancel_right,
     ← Nat.count_eq_card_filter_range, Nat.nth_mem n hfc, Nat.count_nth_succ hfc]
 
 lemma apply_nth_add_one_eq_of_infinite {m n : ℕ} (hi : {i | a i = m}.Infinite)
@@ -141,8 +142,8 @@ lemma apply_nth_add_one_eq_of_lt {m n : ℕ} (hn : N < Nat.nth (a · = m) n) :
   lia
 
 lemma lt_toFinset_card {j : ℕ} (h : M a N ≤ a (j + 1)) (hf : {i | a i = a j}.Finite) :
-    M a N - 1 < #hf.toFinset := by
-  rw [Nat.sub_lt_iff_lt_add' (M_pos _ _), Nat.lt_one_add_iff]
+    M a N ∸ 1 < #hf.toFinset := by
+  rw [Nat.monus_lt_iff_lt_add' (M_pos _ _), Nat.lt_one_add_iff]
   exact (hc.apply_eq_card (N_lt_of_M_le_apply h) ▸ h).trans (Finset.card_le_card (by simp))
 
 lemma nth_ne_zero_of_M_le_of_lt {i k : ℕ} (hi : M a N ≤ a i) (hk : k < a (i + 1)) :
@@ -244,18 +245,18 @@ lemma empty_consecutive_apply_ge_M : {i | M a N ≤ a i ∧ M a N ≤ a (i + 1)}
     · simp only [Finset.subset_iff, Finset.mem_image, Finset.mem_Ico, forall_exists_index, and_imp,
                  forall_apply_eq_imp_iff₂]
       exact fun j hj ↦ ⟨hc.pos _, htM j hj⟩
-    · simpa using M_pos a N
+    · simpa only [Nat.card_Ico] using Nat.monus_one_lt (M_pos a N).ne'
   lia
 
 lemma card_lt_M_of_M_le {n : ℕ} (h : M a N ≤ n) :
     ∃ hf : {i | a i = n}.Finite, #hf.toFinset < M a N := by
   have := empty_consecutive_apply_ge_M hc
   contrapose! this with hin
-  use Nat.nth (a · = n) (M a N - 1)
-  have hin' := fun hf ↦ Nat.sub_one_lt_of_le (M_pos a N) (hin hf)
-  have ha : M a N ≤ a (Nat.nth (a · = n) (M a N - 1)) := (Nat.nth_mem _ hin').symm ▸ h
+  use Nat.nth (a · = n) (M a N ∸ 1)
+  have hin' := fun hf ↦ Nat.monus_one_lt_of_le (M_pos a N) (hin hf)
+  have ha : M a N ≤ a (Nat.nth (a · = n) (M a N ∸ 1)) := (Nat.nth_mem _ hin').symm ▸ h
   refine ⟨ha, ?_⟩
-  suffices H : a (Nat.nth (fun x ↦ a x = n) (M a N - 1) + 1) = M a N from Nat.le_of_eq H.symm
+  suffices H : a (Nat.nth (fun x ↦ a x = n) (M a N ∸ 1) + 1) = M a N from Nat.le_of_eq H.symm
   convert! hc.apply_nth_add_one_eq hin' (N_lt_of_M_le_apply ha).le using 1
 
 lemma bddAbove_setOfPred_infinite_setOfPred_apply_eq : BddAbove {m | {i | a i = m}.Infinite} := by
@@ -279,19 +280,19 @@ lemma infinite_setOfPred_apply_eq_anti {j k : ℕ} (hj : 0 < j) (hk : {i | a i =
     · rintro ⟨j, rfl, rfl⟩
       simp
     · rintro ⟨rfl, h⟩
-      exact ⟨i - 1, by simp [(by lia : i - 1 + 1 = i)]⟩
-  have hinj : Set.InjOn (fun x ↦ Nat.nth (a · = a x) (j - 1) + 1)
+      exact ⟨i ∸ 1, by simp [Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero h)]⟩
+  have hinj : Set.InjOn (fun x ↦ Nat.nth (a · = a x) (j ∸ 1) + 1)
       ({i | a (i + 1) = k} \ Set.Ico 0 N) := by
     intro x hx y hy h
     simp only [Set.mem_sdiff, Set.mem_ofPred_eq, Set.mem_Ico, zero_le, true_and, not_lt] at hx hy
     rcases hx with ⟨hxk, hNx⟩
     rcases hy with ⟨hyk, hNy⟩
     simp only [add_left_inj] at h
-    have hxk' : Nat.nth (a · = a x) (k - 1) = x := by rw [← hxk, hc.nth_apply_add_one_eq hNx]
-    have hyk' : Nat.nth (a · = a y) (k - 1) = y := by rw [← hyk, hc.nth_apply_add_one_eq hNy]
-    have hjk' : j - 1 ≤ k - 1 := by lia
+    have hxk' : Nat.nth (a · = a x) (k ∸ 1) = x := by rw [← hxk, hc.nth_apply_add_one_eq hNx]
+    have hyk' : Nat.nth (a · = a y) (k ∸ 1) = y := by rw [← hyk, hc.nth_apply_add_one_eq hNy]
+    have hjk' : j ∸ 1 ≤ k ∸ 1 := by lia
     apply_fun a at hxk' hyk'
-    have hyj : a (Nat.nth (a · = a y) (j - 1)) = a y :=
+    have hyj : a (Nat.nth (a · = a y) (j ∸ 1)) = a y :=
       Nat.nth_mem_anti (p := (a · = a y)) hjk' hyk'
     rw [← h, Nat.nth_mem_anti (p := (a · = a x)) hjk' hxk'] at hyj
     by_contra hxy
@@ -302,7 +303,7 @@ lemma infinite_setOfPred_apply_eq_anti {j k : ℕ} (hj : 0 < j) (hk : {i | a i =
   simp only [Set.mem_image, Set.mem_sdiff, Set.mem_ofPred_eq, Set.mem_Ico, zero_le, true_and,
     not_lt] at hi
   rcases hi with ⟨⟨x, -, rfl⟩, _⟩
-  rw [Set.mem_ofPred_eq, hc.apply_nth_add_one_eq_of_lt (by lia), Nat.sub_add_cancel hj]
+  rw [Set.mem_ofPred_eq, hc.apply_nth_add_one_eq_of_lt (by lia), Nat.monus_add_cancel_of_le hj]
 
 @[deprecated (since := "2026-07-09")]
 alias infinite_setOf_apply_eq_anti := infinite_setOfPred_apply_eq_anti
@@ -560,32 +561,32 @@ lemma small_apply_N'_add_iff_even {n : ℕ} : Small a (a (N' a N + n)) ↔ Even 
 
 lemma small_apply_add_two_mul_iff_small {n : ℕ} (m : ℕ) (hN' : N' a N ≤ n) :
     Small a (a (n + 2 * m)) ↔ Small a (a n) := by
-  rw [show n = N' a N + (n - N' a N) by lia, add_assoc, hc.small_apply_N'_add_iff_even,
+  rw [show n = N' a N + (n ∸ N' a N) by lia, add_assoc, hc.small_apply_N'_add_iff_even,
     hc.small_apply_N'_add_iff_even]
   simp [Nat.even_add]
 
 lemma apply_sub_one_small_of_apply_big_of_N'_le {i : ℕ} (h : Big a (a i)) (hN' : N' a N ≤ i) :
-    Small a (a (i - 1)) := by
+    Small a (a (i ∸ 1)) := by
   have h0i : 1 ≤ i := by
     have := hc.N_lt_N'
     lia
-  have h' : N' a N ≤ i - 1 := by
+  have h' : N' a N ≤ i ∸ 1 := by
     by_contra hi
     have hi' : i = N' a N := by lia
     exact hc.not_small_of_big (hi' ▸ h) hc.small_apply_N'
   exact (hc.small_or_big_of_N'_le h').elim id fun hb ↦
-    False.elim (hc.not_small_of_big h (Nat.sub_add_cancel h0i ▸
+    False.elim (hc.not_small_of_big h (Nat.monus_add_cancel_of_le h0i ▸
       (hc.apply_add_one_small_of_apply_big_of_N'_le hb h')))
 
 lemma apply_sub_one_big_of_apply_small_of_N'_lt {i : ℕ} (h : Small a (a i)) (hN' : N' a N < i) :
-    Big a (a (i - 1)) := by
+    Big a (a (i ∸ 1)) := by
   have h0i : 1 ≤ i := by lia
-  have h' : N' a N ≤ i - 1 := by lia
+  have h' : N' a N ≤ i ∸ 1 := by lia
   exact (hc.small_or_big_of_N'_le h').elim (fun hs ↦ False.elim (hc.not_small_of_big
-    (Nat.sub_add_cancel h0i ▸ hc.apply_add_one_big_of_apply_small_of_N'_le hs h') h)) id
+    (Nat.monus_add_cancel_of_le h0i ▸ hc.apply_add_one_big_of_apply_small_of_N'_le hs h') h)) id
 
 lemma apply_sub_two_small_of_apply_small_of_N'_lt {i : ℕ} (h : Small a (a i)) (hN' : N' a N < i) :
-    Small a (a (i - 2)) := by
+    Small a (a (i ∸ 2)) := by
   convert!
     hc.apply_sub_one_small_of_apply_big_of_N'_le
       (hc.apply_sub_one_big_of_apply_small_of_N'_lt h hN') (by lia) using 1
@@ -599,21 +600,21 @@ lemma N_add_one_lt_apply_of_apply_big_of_N'_le {i : ℕ} (h : Big a (a i)) (hN' 
   exact hc.not_small_of_big ((by lia : i = N' a N) ▸ h) hc.small_apply_N'
 
 lemma setOfPred_apply_eq_of_apply_big_of_N'_le {i : ℕ} (h : Big a (a i)) (hN' : N' a N ≤ i) :
-    {j | a j = a i} = {j | N < j ∧ Small a (a (j - 1)) ∧
-      a i = #{t ∈ Finset.range j | a t = a (j - 1)}} := by
-  have hs : {j | N < j ∧ Small a (a (j - 1)) ∧ a i = #{t ∈ Finset.range j | a t = a (j - 1)}} ⊆
+    {j | a j = a i} = {j | N < j ∧ Small a (a (j ∸ 1)) ∧
+      a i = #{t ∈ Finset.range j | a t = a (j ∸ 1)}} := by
+  have hs : {j | N < j ∧ Small a (a (j ∸ 1)) ∧ a i = #{t ∈ Finset.range j | a t = a (j ∸ 1)}} ⊆
       {j | a j = a i} := by
     rintro _ ⟨hNj, -, hj⟩
     exact hj ▸ hc.apply_eq_card hNj
   rcases hc.exists_card_le_of_big h with ⟨hf, hck⟩
-  have hf' : {j | N < j ∧ Small a (a (j - 1)) ∧
-    a i = #{t ∈ Finset.range j | a t = a (j - 1)}}.Finite := hf.subset hs
+  have hf' : {j | N < j ∧ Small a (a (j ∸ 1)) ∧
+    a i = #{t ∈ Finset.range j | a t = a (j ∸ 1)}}.Finite := hf.subset hs
   suffices hf.toFinset = hf'.toFinset by simpa using this
   rw [← Set.Finite.toFinset_subset_toFinset (hs := hf') (ht := hf)] at hs
   refine (Finset.eq_of_subset_of_card_le hs (hck.trans ?_)).symm
-  have hs : #((Finset.Icc 1 (k a)).image (fun t ↦ Nat.nth (a · = t) (a i - 1) + 1)) = k a := by
+  have hs : #((Finset.Icc 1 (k a)).image (fun t ↦ Nat.nth (a · = t) (a i ∸ 1) + 1)) = k a := by
     convert! Finset.card_image_of_injOn fun t ht u hu htu ↦ ?_
-    · simp only [Nat.card_Icc, add_tsub_cancel_right]
+    · simp only [Nat.card_Icc, Nat.add_monus_cancel_right]
     · simp only [add_left_inj] at htu
       simp only [Finset.coe_Icc, Set.mem_Icc] at ht hu
       rw [← Small, ← hc.infinite_setOfPred_apply_eq_iff_small (by lia)] at ht hu
@@ -623,10 +624,10 @@ lemma setOfPred_apply_eq_of_apply_big_of_N'_le {i : ℕ} (h : Big a (a i)) (hN' 
   simp only [Set.Finite.mem_toFinset, Set.mem_ofPred_eq]
   simp only [Finset.mem_image, Finset.mem_Icc] at hj
   rcases hj with ⟨t, ⟨ht1, htk⟩, rfl⟩
-  have hN1 : N < a i - 1 := by
+  have hN1 : N < a i ∸ 1 := by
     have := hc.N_add_one_lt_apply_of_apply_big_of_N'_le h hN'
     lia
-  simp only [add_tsub_cancel_right]
+  simp only [Nat.add_monus_cancel_right]
   rw [← Small] at htk
   have htki := htk
   rw [← hc.infinite_setOfPred_apply_eq_iff_small (by lia)] at htki
@@ -646,7 +647,7 @@ lemma N_lt_of_apply_eq_of_apply_big_of_N'_le {i j : ℕ} (hj : a j = a i) (h : B
   (hc.setOfPred_apply_eq_of_apply_big_of_N'_le h hN' ▸ hj').1
 
 lemma small_apply_sub_one_of_apply_eq_of_apply_big_of_N'_le {i j : ℕ} (hj : a j = a i)
-    (h : Big a (a i)) (hN' : N' a N ≤ i) : Small a (a (j - 1)) :=
+    (h : Big a (a i)) (hN' : N' a N ≤ i) : Small a (a (j ∸ 1)) :=
   have hj' : j ∈ {t | a t = a i} := by simpa using hj
   (hc.setOfPred_apply_eq_of_apply_big_of_N'_le h hN' ▸ hj').2.1
 
@@ -656,18 +657,18 @@ lemma small_apply_sub_one_of_apply_eq_of_apply_big_of_N'_le {i j : ℕ} (hj : a 
 lemma apply_add_one_eq_card_small_le_card_eq {i : ℕ} (hi : N' a N < i) (hib : Big a (a i)) :
     a (i + 1) = #{m ∈ Finset.range (k a + 1) | a i ≤ #{j ∈ Finset.range i | a j = m}} := by
   rw [hc.apply_add_one_eq_card (hc.N_lt_N'.trans hi).le]
-  convert! Finset.card_image_of_injOn (f := fun j ↦ Nat.nth (a · = j) (a i - 1) + 1) ?_ using 1
+  convert! Finset.card_image_of_injOn (f := fun j ↦ Nat.nth (a · = j) (a i ∸ 1) + 1) ?_ using 1
   · congr
     ext j
     simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_image]
-    refine ⟨fun ⟨hj, hji⟩ ↦ ⟨a (j - 1), hji ▸ ?_⟩, fun ⟨t, ⟨hts, htr⟩, ht⟩ ↦ ?_⟩
+    refine ⟨fun ⟨hj, hji⟩ ↦ ⟨a (j ∸ 1), hji ▸ ?_⟩, fun ⟨t, ⟨hts, htr⟩, ht⟩ ↦ ?_⟩
     · have hjN : N < j := hc.N_lt_of_apply_eq_of_apply_big_of_N'_le hji hib hi.le
       refine ⟨⟨Nat.lt_add_one_iff.mpr (hc.small_apply_sub_one_of_apply_eq_of_apply_big_of_N'_le
         hji hib hi.le), ?_⟩, ?_⟩
       · rw [hc.apply_eq_card hjN]
         have : j ≤ i := by lia
         gcongr
-      · have hj1 : j = j - 1 + 1 := by lia
+      · have hj1 : j = j ∸ 1 + 1 := by lia
         nth_rw 2 [hj1]
         rw [hc.nth_apply_add_one_eq (by lia), hj1.symm]
     · subst ht
@@ -679,9 +680,9 @@ lemma apply_add_one_eq_card_small_le_card_eq {i : ℕ} (hi : N' a N < i) (hib : 
       rw [← Nat.count_eq_card_filter_range] at htr
       constructor
       · rwa [add_lt_add_iff_right, ← Nat.lt_nth_iff_count_lt hts,
-          Nat.sub_lt_iff_lt_add' (hc.one_le_apply _), Nat.lt_one_add_iff]
+          Nat.monus_lt_iff_lt_add' (hc.one_le_apply _), Nat.lt_one_add_iff]
       · rw [hc.apply_nth_add_one_eq_of_infinite hts]
-        · exact Nat.sub_add_cancel (hc.one_le_apply _)
+        · exact Nat.monus_add_cancel_of_le (hc.one_le_apply _)
         · refine (Nat.le_nth fun hf ↦ absurd hf hts).trans ((Nat.nth_le_nth hts).2 ?_)
           have := hc.N_add_one_lt_apply_of_apply_big_of_N'_le hib hi.le
           lia
@@ -706,9 +707,9 @@ lemma apply_add_one_eq_card_small_le_card_eq {i : ℕ} (hi : N' a N < i) (hib : 
 and considering a range one larger (the form needed for Lemma 2). -/
 lemma apply_eq_card_small_le_card_eq_of_small {i : ℕ} (hi : N' a N + 1 < i)
     (his : Small a (a i)) :
-    a i = #{m ∈ Finset.range (k a + 1) | a (i - 1) ≤ #{j ∈ Finset.range i | a j = m}} := by
-  have hib : Big a (a (i - 1)) := hc.apply_sub_one_big_of_apply_small_of_N'_lt his (by lia)
-  nth_rw 1 [show i = i - 1 + 1 by lia]
+    a i = #{m ∈ Finset.range (k a + 1) | a (i ∸ 1) ≤ #{j ∈ Finset.range i | a j = m}} := by
+  have hib : Big a (a (i ∸ 1)) := hc.apply_sub_one_big_of_apply_small_of_N'_lt his (by lia)
+  nth_rw 1 [show i = i ∸ 1 + 1 by lia]
   rw [hc.apply_add_one_eq_card_small_le_card_eq (by lia) hib]
   congr 1
   ext j
@@ -720,7 +721,7 @@ lemma apply_eq_card_small_le_card_eq_of_small {i : ℕ} (hi : N' a N + 1 < i)
   simp only [Finset.mem_filter, Finset.mem_range]
   refine ⟨fun ⟨hti, rfl⟩ ↦ ⟨?_, rfl⟩, fun ⟨_, rfl⟩ ↦ ⟨by lia, rfl⟩⟩
   by_contra hti1
-  have htieq : t = i - 1 := by lia
+  have htieq : t = i ∸ 1 := by lia
   subst htieq
   exact hc.not_small_of_big hib (Nat.lt_add_one_iff.mp hj)
 
@@ -728,9 +729,9 @@ lemma apply_eq_card_small_le_card_eq_of_small {i : ℕ} (hi : N' a N + 1 < i)
 lemma exists_apply_sub_two_eq_of_apply_eq {i j : ℕ} (hi : N' a N + 2 < i) (hijlt : i < j)
     (his : Small a (a i)) (hijeq : a i = a j)
     (hij1 : ∀ t, Small a t → #{x ∈ Finset.Ico i j | a x = t} ≤ 1) :
-    ∃ t, t ∈ Finset.Ico i j ∧ a (i - 2) = a t := by
-  let I : Finset ℕ := {t ∈ Finset.range (k a + 1) | a (i - 1) ≤ #{u ∈ Finset.range i | a u = t}}
-  let J : Finset ℕ := {t ∈ Finset.range (k a + 1) | a (j - 1) ≤ #{u ∈ Finset.range j | a u = t}}
+    ∃ t, t ∈ Finset.Ico i j ∧ a (i ∸ 2) = a t := by
+  let I : Finset ℕ := {t ∈ Finset.range (k a + 1) | a (i ∸ 1) ≤ #{u ∈ Finset.range i | a u = t}}
+  let J : Finset ℕ := {t ∈ Finset.range (k a + 1) | a (j ∸ 1) ≤ #{u ∈ Finset.range j | a u = t}}
   have hIc : a i = #I := hc.apply_eq_card_small_le_card_eq_of_small (by lia) his
   have hJc : a j = #J := hc.apply_eq_card_small_le_card_eq_of_small (by lia) (hijeq ▸ his)
   have hIJc : #I = #J := hIc ▸ hJc ▸ hijeq
@@ -738,47 +739,47 @@ lemma exists_apply_sub_two_eq_of_apply_eq {i j : ℕ} (hi : N' a N + 2 < i) (hij
   have hiju : Finset.range i ∪ Finset.Ico i j = Finset.range j := by
     rw [Finset.range_eq_Ico, Finset.Ico_union_Ico' (by lia) (by lia)]
     simp [hijlt.le]
-  have hi2s : a (i - 2) < k a + 1 :=
+  have hi2s : a (i ∸ 2) < k a + 1 :=
     Nat.lt_add_one_iff.mpr (hc.apply_sub_two_small_of_apply_small_of_N'_lt his (by lia))
-  have hiI : a (i - 2) ∈ I := by
+  have hiI : a (i ∸ 2) ∈ I := by
     simp only [I, Finset.mem_filter, Finset.mem_range, hi2s, true_and]
-    rw [hc.apply_eq_card (by lia), show i - 1 - 1 = i - 2 by lia]
-    exact Finset.card_le_card (Finset.filter_subset_filter _ (by simp))
-  have hj2s : a (j - 2) < k a + 1 :=
+    rw [hc.apply_eq_card (by lia), show i ∸ 1 ∸ 1 = i ∸ 2 by lia]
+    exact Finset.card_le_card (Finset.filter_subset_filter _ (by simp [Nat.monus_le_self]))
+  have hj2s : a (j ∸ 2) < k a + 1 :=
     Nat.lt_add_one_iff.mpr (hc.apply_sub_two_small_of_apply_small_of_N'_lt (hijeq ▸ his) (by lia))
-  have hjJ : a (j - 2) ∈ J := by
+  have hjJ : a (j ∸ 2) ∈ J := by
     simp only [J, Finset.mem_filter, Finset.mem_range, hj2s, true_and]
-    rw [hc.apply_eq_card (by lia), show j - 1 - 1 = j - 2 by lia]
-    exact Finset.card_le_card (Finset.filter_subset_filter _ (by simp))
-  have hjI : a (j - 2) ∈ I := by
+    rw [hc.apply_eq_card (by lia), show j ∸ 1 ∸ 1 = j ∸ 2 by lia]
+    exact Finset.card_le_card (Finset.filter_subset_filter _ (by simp [Nat.monus_le_self]))
+  have hjI : a (j ∸ 2) ∈ I := by
     by_contra hjI
     have hjIf := hjI
     simp only [Finset.mem_filter, Finset.mem_range, hj2s, true_and, not_le, I,
       Nat.lt_iff_add_one_le] at hjIf
-    have hjI' : a (j - 1) ≤ a (i - 1) := by
-      calc a (j - 1) ≤ #{u ∈ Finset.range j | a u = a (j - 2)} :=
+    have hjI' : a (j ∸ 1) ≤ a (i ∸ 1) := by
+      calc a (j ∸ 1) ≤ #{u ∈ Finset.range j | a u = a (j ∸ 2)} :=
             (Finset.mem_filter.mp hjJ).2
-        _ = #{u ∈ Finset.range i ∪ Finset.Ico i j | a u = a (j - 2)} := by rw [hiju]
-        _ ≤ #{u ∈ Finset.range i | a u = a (j - 2)} + #{u ∈ Finset.Ico i j | a u = a (j - 2)} := by
+        _ = #{u ∈ Finset.range i ∪ Finset.Ico i j | a u = a (j ∸ 2)} := by rw [hiju]
+        _ ≤ #{u ∈ Finset.range i | a u = a (j ∸ 2)} + #{u ∈ Finset.Ico i j | a u = a (j ∸ 2)} := by
             rw [Finset.filter_union]
             exact Finset.card_union_le _ _
-        _ ≤ #{u ∈ Finset.range i | a u = a (j - 2)} + 1 := by
+        _ ≤ #{u ∈ Finset.range i | a u = a (j ∸ 2)} + 1 := by
             gcongr
             exact hij1 _ (by rwa [Nat.lt_add_one_iff, ← Small] at hj2s)
-        _ ≤ a (i - 1) := hjIf
+        _ ≤ a (i ∸ 1) := hjIf
     refine hjI (Finset.eq_of_subset_of_card_le (fun x hxI ↦ ?_) hIJc.symm.le ▸ hjJ)
     simp only [Finset.mem_filter, I, J] at *
     refine ⟨hxI.1, ?_⟩
-    calc a (j - 1) ≤ a (i - 1) := hjI'
+    calc a (j ∸ 1) ≤ a (i ∸ 1) := hjI'
       _ ≤ #{u ∈ Finset.range i | a u = x} := hxI.2
       _ ≤ #{u ∈ Finset.range j | a u = x} :=
         Finset.card_le_card (Finset.filter_subset_filter _ (by simp [hijlt.le]))
-  have hi1j1 : a (i - 1) + 1 ≤ a (j - 1) := by
-    calc a (i - 1) + 1 ≤ #{u ∈ Finset.range i | a u = a (j - 2)} + 1 := by grind
-      _ ≤ #{u ∈ Finset.range i | a u = a (j - 2)} + #{u ∈ Finset.Ico i j | a u = a (j - 2)} := by
+  have hi1j1 : a (i ∸ 1) + 1 ≤ a (j ∸ 1) := by
+    calc a (i ∸ 1) + 1 ≤ #{u ∈ Finset.range i | a u = a (j ∸ 2)} + 1 := by grind
+      _ ≤ #{u ∈ Finset.range i | a u = a (j ∸ 2)} + #{u ∈ Finset.Ico i j | a u = a (j ∸ 2)} := by
           gcongr
           simp only [Finset.one_le_card]
-          refine ⟨j - 2, ?_⟩
+          refine ⟨j ∸ 2, ?_⟩
           simp only [Finset.mem_filter, Finset.mem_Ico, and_true]
           refine ⟨?_, by lia⟩
           by_contra hj
@@ -786,23 +787,23 @@ lemma exists_apply_sub_two_eq_of_apply_eq {i j : ℕ} (hi : N' a N + 2 < i) (hij
           subst hj'
           exact hc.not_small_of_big (hc.apply_add_one_big_of_apply_small_of_N'_le his (by lia))
             (hijeq ▸ his)
-      _ = #({u ∈ Finset.range i | a u = a (j - 2)} ∪ {u ∈ Finset.Ico i j | a u = a (j - 2)}) := by
+      _ = #({u ∈ Finset.range i | a u = a (j ∸ 2)} ∪ {u ∈ Finset.Ico i j | a u = a (j ∸ 2)}) := by
           refine (Finset.card_union_of_disjoint ?_).symm
           simp only [Finset.disjoint_iff_ne, Finset.mem_filter, Finset.mem_range, Finset.mem_Ico,
             and_imp]
           rintro t hti - u hiu - -
           lia
-      _ = #{u ∈ Finset.range j | a u = a (j - 2)} := by
+      _ = #{u ∈ Finset.range j | a u = a (j ∸ 2)} := by
           rw [← Finset.filter_union, hiju]
-      _ = a (j - 1) := by
-          rw [hc.apply_eq_card (show N < j - 1 by lia)]
+      _ = a (j ∸ 1) := by
+          rw [hc.apply_eq_card (show N < j ∸ 1 by lia)]
           congr 1
           ext t
           simp only [Finset.mem_filter, Finset.mem_range]
           refine ⟨fun ⟨htj, htj'⟩ ↦ ⟨?_, by convert! htj' using 1⟩,
             fun ⟨htj, htj'⟩ ↦ ⟨by lia, by convert! htj' using 1⟩⟩
           by_contra htj''
-          have ht1 : t = j - 1 := by lia
+          have ht1 : t = j ∸ 1 := by lia
           subst ht1
           exact hc.not_small_of_big (htj' ▸ hc.apply_sub_one_big_of_apply_small_of_N'_lt
             (hijeq ▸ his) (by lia)) (hc.apply_sub_two_small_of_apply_small_of_N'_lt
@@ -811,7 +812,7 @@ lemma exists_apply_sub_two_eq_of_apply_eq {i j : ℕ} (hi : N' a N + 2 < i) (hij
     refine (Finset.eq_of_subset_of_card_le (Finset.subset_iff.mp fun x hxJ ↦ ?_) hIJc.le).symm
     simp only [Finset.mem_filter, Finset.mem_range, I, J, Nat.lt_add_one_iff] at *
     refine ⟨hxJ.1, (add_le_add_iff_right 1).mp ?_⟩
-    calc a (i - 1) + 1 ≤ a (j - 1) := hi1j1
+    calc a (i ∸ 1) + 1 ≤ a (j ∸ 1) := hi1j1
        _ ≤ #{u ∈ Finset.range j | a u = x} := hxJ.2
        _ = #({u ∈ Finset.range i | a u = x} ∪ {u ∈ Finset.Ico i j | a u = x}) := by
            rw [← Finset.filter_union, hiju]
@@ -822,14 +823,14 @@ lemma exists_apply_sub_two_eq_of_apply_eq {i j : ℕ} (hi : N' a N + 2 < i) (hij
            exact hij1 _ hxJ.1
   simp only [hIJ, J, Finset.mem_filter] at hiI
   have hiI' := hi1j1.trans hiI.2
-  rw [hc.apply_eq_card (by lia), show i - 1 - 1 = i - 2 by lia, Nat.add_one_le_iff,
+  rw [hc.apply_eq_card (by lia), show i ∸ 1 ∸ 1 = i ∸ 2 by lia, Nat.add_one_le_iff,
      ← not_le] at hiI'
   rcases Finset.not_subset.mp (mt Finset.card_le_card hiI') with ⟨t, htj, hti⟩
   simp only [Finset.mem_filter, Finset.mem_range] at htj hti
-  simp only [htj.2, and_true, not_lt, tsub_le_iff_right] at hti
+  simp only [htj.2, and_true, not_lt, Nat.monus_le_iff_le_add] at hti
   refine ⟨t, Finset.mem_Ico.mpr ⟨?_, htj.1⟩, htj.2.symm⟩
   by_contra
-  have hti' : t = i - 1 := by lia
+  have hti' : t = i ∸ 1 := by lia
   subst hti'
   exact hc.not_small_of_big (hc.apply_sub_one_big_of_apply_small_of_N'_lt his (by lia)) (htj.2 ▸
     (hc.apply_sub_two_small_of_apply_small_of_N'_lt his (by lia)))
@@ -849,7 +850,7 @@ variable {a}
 lemma nonempty_pSet (n : ℕ) : (pSet a n).Nonempty := by
   rcases hc.infinite_setOfPred_apply_eq_one.exists_gt n with ⟨i, hi1, hni⟩
   rcases hc.infinite_setOfPred_apply_eq_one.exists_gt i with ⟨j, hj1, hij⟩
-  refine ⟨j - n, ?_⟩
+  refine ⟨j ∸ n, ?_⟩
   simp only [pSet, Finset.mem_Ico, Set.mem_ofPred_eq]
   exact ⟨i, ⟨hni.le, by lia⟩, hi1 ▸ ⟨hc.small_one, hj1 ▸ (by congr; lia)⟩⟩
 
@@ -871,12 +872,12 @@ lemma card_filter_apply_eq_Ico_add_p_le_one (n : ℕ) {j : ℕ} (hjs : Small a j
   intro x y hx hy
   simp only [Finset.mem_filter, Finset.mem_Ico] at hx hy
   rcases lt_trichotomy x y with hxy | rfl | hxy
-  · replace h := h.2 (y - n) x hx.1.1 (by lia) (hx.2 ▸ hjs)
-    rw [show n + (y - n) = y by lia, hx.2, hy.2] at h
+  · replace h := h.2 (y ∸ n) x hx.1.1 (by lia) (hx.2 ▸ hjs)
+    rw [show n + (y ∸ n) = y by lia, hx.2, hy.2] at h
     lia
   · rfl
-  · replace h := h.2 (x - n) y hy.1.1 (by lia) (hy.2 ▸ hjs)
-    rw [show n + (x - n) = x by lia, hx.2, hy.2] at h
+  · replace h := h.2 (x ∸ n) y hy.1.1 (by lia) (hy.2 ▸ hjs)
+    rw [show n + (x ∸ n) = x by lia, hx.2, hy.2] at h
     lia
 
 lemma apply_add_p_eq {n : ℕ} (hn : N' a N + 2 < n) (hs : Small a (a n)) : a (n + p a n) = a n := by
@@ -896,14 +897,14 @@ lemma apply_add_p_eq {n : ℕ} (hn : N' a N + 2 < n) (hs : Small a (a n)) : a (n
   simp only [imp_false, not_le, Finset.one_lt_card_iff, Finset.mem_filter, Finset.mem_Ico, ne_eq,
     exists_and_left]
   simp only [Finset.mem_Ico] at hti
-  refine ⟨i - 2, ⟨⟨?_, by lia⟩, hi2t⟩, t, by lia⟩
+  refine ⟨i ∸ 2, ⟨⟨?_, by lia⟩, hi2t⟩, t, by lia⟩
   by_contra hi2
-  have hi1 : n = i - 1 := by lia
+  have hi1 : n = i ∸ 1 := by lia
   subst hi1
   exact hc.not_small_of_big (hc.apply_sub_one_big_of_apply_small_of_N'_lt his (by lia)) hs
 
 lemma even_p {n : ℕ} (hn : N' a N + 2 < n) (hs : Small a (a n)) : Even (p a n) := by
-  have hna : n = N' a N + (n - (N' a N)) := by lia
+  have hna : n = N' a N + (n ∸ (N' a N)) := by lia
   have hs' := hc.apply_add_p_eq hn hs ▸ hs
   rw [hna, hc.small_apply_N'_add_iff_even] at hs
   nth_rw 1 [hna] at hs'
@@ -929,22 +930,22 @@ lemma p_le_two_mul_k {n : ℕ} (hn : N' a N + 2 < n) (hs : Small a (a n)) : p a 
   exact ⟨n + 2 * x, by lia, n + 2 * y, by lia⟩
 
 lemma p_apply_sub_two_le_p_apply {n : ℕ} (hn : N' a N + 4 < n) (hs : Small a (a n)) :
-    p a (n - 2) ≤ p a n := by
+    p a (n ∸ 2) ≤ p a n := by
   obtain ⟨t, hti, _⟩ := hc.exists_apply_sub_two_eq_of_apply_eq (j := n + p a n) (by lia)
     ((lt_add_iff_pos_right n).mpr (hc.p_pos n)) hs
     (hc.apply_add_p_eq (by lia) hs).symm (fun _ ↦ hc.card_filter_apply_eq_Ico_add_p_le_one _)
   by_contra
   have hn2 := (hc.apply_sub_two_small_of_apply_small_of_N'_lt hs (by lia))
-  have : p a n ≤ p a (n - 2) - 2 := by
+  have : p a n ≤ p a (n ∸ 2) ∸ 2 := by
     obtain ⟨_, _⟩ := hc.even_p (by lia) hs
     obtain ⟨_, _⟩ := hc.even_p (by lia) hn2
     lia
-  have h := hc.card_filter_apply_eq_Ico_add_p_le_one (n - 2) hn2
+  have h := hc.card_filter_apply_eq_Ico_add_p_le_one (n ∸ 2) hn2
   revert h
   simp only [imp_false, not_le, Finset.one_lt_card_iff, Finset.mem_filter, Finset.mem_Ico,
     ne_eq, exists_and_left]
   simp only [Finset.mem_Ico] at hti
-  exact ⟨n - 2, ⟨⟨le_rfl, by lia⟩, rfl⟩, t, by lia⟩
+  exact ⟨n ∸ 2, ⟨⟨le_rfl, by lia⟩, rfl⟩, t, by lia⟩
 
 lemma p_apply_le_p_apply_add_two {n : ℕ} (hn : N' a N + 2 < n) (hs : Small a (a n)) :
     p a n ≤ p a (n + 2) :=
@@ -973,7 +974,7 @@ lemma exists_p_eq : ∃ b c, ∀ n, b < n → p a (N' a N + 2 * n) = c := by
           simp
         convert! hc.p_apply_le_p_apply_add_two (by lia) hs using 1
   refine ⟨1 + t, c, fun n hn ↦ ?_⟩
-  rw [show n = 2 + t + (n - (2 + t)) by lia]
+  rw [show n = 2 + t + (n ∸ (2 + t)) by lia]
   exact heqc _
 
 lemma exists_a_apply_add_eq : ∃ b c, 0 < c ∧ ∀ n, b < n →
@@ -995,8 +996,8 @@ theorem result {a : ℕ → ℕ} {N : ℕ} (h : Condition a N) :
   obtain ⟨b, c, hc, hbc⟩ := h.exists_a_apply_add_eq a N
   obtain ⟨t, _⟩ | ⟨t, _⟩ := Nat.even_or_odd (Condition.N' a N)
   · refine .inl ⟨c, t + b + 1, hc, fun m hm ↦ ?_⟩
-    convert hbc (m - t) (by lia) <;> lia
+    convert hbc (m ∸ t) (by lia) <;> lia
   · refine .inr ⟨c, t + b + 1, hc, fun m hm ↦ ?_⟩
-    convert hbc (m - t) (by lia) using 2 <;> lia
+    convert hbc (m ∸ t) (by lia) using 2 <;> lia
 
 end Imo2024Q3

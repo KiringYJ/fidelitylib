@@ -5,6 +5,7 @@ Authors: Bhavik Mehta, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.Colex
 public import Mathlib.Combinatorics.SetFamily.Compression.UV
 public import Mathlib.Combinatorics.SetFamily.Intersecting
@@ -64,7 +65,8 @@ lemma shadow_initSeg [Fintype α] (hs : s.Nonempty) :
   -- First show that if t ∪ a ≤ s, then t ≤ s - min s
   · rintro ⟨a, ha, hst, hts⟩
     constructor
-    · rw [card_erase_of_mem (min'_mem _ _), hst, card_insert_of_notMem ha, add_tsub_cancel_right]
+    · rw [card_erase_of_mem (min'_mem _ _), hst, card_insert_of_notMem ha,
+        Nat.add_monus_cancel_right]
     · simpa [ha] using erase_le_erase_min' hts hst.ge (mem_insert_self _ _)
   -- Now show that if t ≤ s - min s, there is j such that t ∪ j ≤ s
   -- We choose j as the smallest thing not in t
@@ -104,7 +106,7 @@ lemma shadow_initSeg [Fintype α] (hs : s.Nonempty) :
     rwa [mem_compl]
 
 /-- The shadow of an initial segment is also an initial segment. -/
-protected lemma IsInitSeg.shadow [Finite α] (h₁ : IsInitSeg 𝒜 r) : IsInitSeg (∂ 𝒜) (r - 1) := by
+protected lemma IsInitSeg.shadow [Finite α] (h₁ : IsInitSeg 𝒜 r) : IsInitSeg (∂ 𝒜) (r ∸ 1) := by
   cases nonempty_fintype α
   obtain rfl | hr := Nat.eq_zero_or_pos r
   · have : 𝒜 ⊆ {∅} := fun s hs ↦ by rw [mem_singleton, ← Finset.card_eq_zero]; exact h₁.1 hs
@@ -157,15 +159,16 @@ private lemma compression_improved (𝒜 : Finset (Finset α)) (h₁ : UsefulCom
   refine card_shadow_compression_le _ _ fun x Hx ↦ ⟨min' V hV, min'_mem _ _, ?_⟩
   obtain hU' | hU' := eq_or_lt_of_le (succ_le_iff.2 hU.card_pos)
   · rw [← hU'] at same_size
-    have : erase U x = ∅ := by rw [← Finset.card_eq_zero, card_erase_of_mem Hx, ← hU']
+    have : erase U x = ∅ := by
+      rw [← Finset.card_eq_zero, card_erase_of_mem Hx, ← hU', Nat.succ_monus_one]
     have : erase V (min' V hV) = ∅ := by
-      rw [← Finset.card_eq_zero, card_erase_of_mem (min'_mem _ _), ← same_size]
+      rw [← Finset.card_eq_zero, card_erase_of_mem (min'_mem _ _), ← same_size, Nat.succ_monus_one]
     rw [‹erase U x = ∅›, ‹erase V (min' V hV) = ∅›]
     exact isCompressed_self _ _
   refine h₂ ⟨UVd.mono (erase_subset ..) (erase_subset ..), ?_, ?_, ?_, ?_⟩ (card_erase_lt_of_mem Hx)
   · rw [card_erase_of_mem (min'_mem _ _), card_erase_of_mem Hx, same_size]
-  · rwa [← card_pos, card_erase_of_mem Hx, tsub_pos_iff_lt]
-  · rwa [← Finset.card_pos, card_erase_of_mem (min'_mem _ _), ← same_size, tsub_pos_iff_lt]
+  · rwa [← card_pos, card_erase_of_mem Hx, Nat.monus_pos_iff_lt]
+  · rwa [← Finset.card_pos, card_erase_of_mem (min'_mem _ _), ← same_size, Nat.monus_pos_iff_lt]
   · exact (Finset.max'_subset _ <| erase_subset _ _).trans_lt (max_lt.trans_le <| le_max' _ _ <|
       mem_erase.2 ⟨(min'_lt_max'_of_card _ (by rwa [← same_size])).ne', max'_mem _ _⟩)
 
@@ -300,14 +303,14 @@ the subsets of `{0, ..., k - 1}` of size `r - i`, so the `i`-th iterated shadow 
 `k.choose (r - i)` elements. -/
 theorem kruskal_katona_lovasz_form (hir : i ≤ r) (hrk : r ≤ k) (hkn : k ≤ n)
     (h₁ : (𝒜 : Set (Finset (Fin n))).Sized r) (h₂ : k.choose r ≤ #𝒜) :
-    k.choose (r - i) ≤ #(∂^[i] 𝒜) := by
+    k.choose (r ∸ i) ≤ #(∂^[i] 𝒜) := by
   set range'k : Finset (Fin n) :=
     attachFin (range k) fun m ↦ by rw [mem_range]; apply forall_lt_iff_le.2 hkn
   set 𝒞 : Finset (Finset (Fin n)) := powersetCard r range'k
   have : (𝒞 : Set (Finset (Fin n))).Sized r := Set.sized_powersetCard _ _
   calc
-    k.choose (r - i)
-    _ = #(powersetCard (r - i) range'k) := by rw [card_powersetCard, card_attachFin, card_range]
+    k.choose (r ∸ i)
+    _ = #(powersetCard (r ∸ i) range'k) := by rw [card_powersetCard, card_attachFin, card_range]
     _ = #(∂^[i] 𝒞) := by
       congr!
       ext B
@@ -315,14 +318,14 @@ theorem kruskal_katona_lovasz_form (hir : i ≤ r) (hrk : r ≤ k) (hkn : k ≤ 
       constructor
       · rintro ⟨hBk, hB⟩
         have := exists_subsuperset_card_eq hBk (Nat.le_add_left _ i) <| by
-          rwa [hB, card_attachFin, card_range, ← Nat.add_sub_assoc hir, Nat.add_sub_cancel_left]
+          rwa [hB, card_attachFin, card_range, ← Nat.add_monus_assoc hir, Nat.add_monus_cancel_left]
         obtain ⟨C, BsubC, hCrange, hcard⟩ := this
-        rw [hB, ← Nat.add_sub_assoc hir, Nat.add_sub_cancel_left] at hcard
+        rw [hB, ← Nat.add_monus_assoc hir, Nat.add_monus_cancel_left] at hcard
         refine ⟨C, mem_powersetCard.2 ⟨hCrange, hcard⟩, BsubC, ?_⟩
-        rw [card_sdiff_of_subset BsubC, hcard, hB, Nat.sub_sub_self hir]
+        rw [card_sdiff_of_subset BsubC, hcard, hB, Nat.monus_monus_cancel_of_le hir]
       · rintro ⟨A, Ah, hBA, card_sdiff_i⟩
         rw [mem_powersetCard] at Ah
-        refine ⟨hBA.trans Ah.1, eq_tsub_of_add_eq ?_⟩
+        refine ⟨hBA.trans Ah.1, Nat.eq_monus_of_add_eq ?_⟩
         rw [← Ah.2, ← card_sdiff_i, add_comm, card_sdiff_add_card_eq_card hBA]
     _ ≤ #(∂^[i] 𝒜) := by
       refine iterated_kk h₁ ?_ ⟨‹_›, ?_⟩
@@ -347,7 +350,7 @@ The maximum size of an intersecting family in `α` where all sets have size `r` 
 theorem erdos_ko_rado {𝒜 : Finset (Finset (Fin n))} {r : ℕ}
     (h𝒜 : (𝒜 : Set (Finset (Fin n))).Intersecting) (h₂ : (𝒜 : Set (Finset (Fin n))).Sized r)
     (h₃ : r ≤ n.euclideanDiv 2) :
-    #𝒜 ≤ (n - 1).choose (r - 1) := by
+    #𝒜 ≤ (n ∸ 1).choose (r ∸ 1) := by
   have hnr := (Nat.le_euclideanDiv_iff_mul_le (by decide)).1 h₃
   -- Take care of the r=0 case first: it's not very interesting.
   rcases Nat.eq_zero_or_pos r with b | h1r
@@ -359,28 +362,30 @@ theorem erdos_ko_rado {𝒜 : Finset (Finset (Fin n))} {r : ℕ}
   refine le_of_not_gt fun size ↦ ?_
   -- Consider 𝒜ᶜˢ = {sᶜ | s ∈ 𝒜}
   -- Its iterated shadow (∂^[n-2k] 𝒜ᶜˢ) is disjoint from 𝒜 by intersecting-ness
-  have : Disjoint 𝒜 (∂^[n - 2 * r] 𝒜ᶜˢ) := disjoint_right.2 fun A hAbar hA ↦ by
+  have : Disjoint 𝒜 (∂^[n ∸ 2 * r] 𝒜ᶜˢ) := disjoint_right.2 fun A hAbar hA ↦ by
     simp only [mem_shadow_iterate_iff_exists_sdiff, mem_compls] at hAbar
     obtain ⟨C, hC, hAC, _⟩ := hAbar
     exact h𝒜 hA hC (disjoint_of_subset_left hAC disjoint_compl_right)
   have : r ≤ n := by omega
   have : 1 ≤ n := ‹1 ≤ r›.trans ‹r ≤ n›
   -- We know the size of 𝒜ᶜˢ since it's the same size as 𝒜
-  have z : (n - 1).choose (n - r) < #𝒜ᶜˢ := by
-    rwa [card_compls, choose_symm_of_eq_add (tsub_add_tsub_cancel ‹r ≤ n› ‹1 ≤ r›).symm]
+  have z : (n ∸ 1).choose (n ∸ r) < #𝒜ᶜˢ := by
+    rwa [card_compls, choose_symm_of_eq_add (Nat.monus_add_monus_cancel ‹r ≤ n› ‹1 ≤ r›).symm]
   -- and everything in 𝒜ᶜˢ has size n-r.
-  have h𝒜bar : (𝒜ᶜˢ : Set (Finset (Fin n))).Sized (n - r) := by simpa using h₂.compls
+  have h𝒜bar : (𝒜ᶜˢ : Set (Finset (Fin n))).Sized (n ∸ r) := by
+    have hcompl : (𝒜ᶜˢ : Set (Finset (Fin n))).Sized (Fintype.card (Fin n) ∸ r) := h₂.compls
+    simpa only [Fintype.card_fin] using hcompl
   -- We can use the Lovasz form of Kruskal-Katona to get |∂^[n-2k] 𝒜ᶜˢ| ≥ (n-1) choose r
-  have kk := kruskal_katona_lovasz_form (i := n - 2 * r) (by lia)
-    ((tsub_le_tsub_iff_left ‹1 ≤ n›).2 h1r) tsub_le_self h𝒜bar z.le
-  have : n - r - (n - 2 * r) = r := by lia
+  have kk := kruskal_katona_lovasz_form (i := n ∸ 2 * r) (by lia)
+    ((Nat.monus_le_monus_iff_left ‹1 ≤ n›).2 h1r) Nat.monus_le_self h𝒜bar z.le
+  have : n ∸ r ∸ (n ∸ 2 * r) = r := by lia
   rw [this] at kk
   -- But this gives a contradiction: `n choose r < |𝒜| + |∂^[n-2k] 𝒜ᶜˢ|`
   have := calc
-    n.choose r = (n - 1).choose (r - 1) + (n - 1).choose r := by
-      convert! Nat.choose_succ_succ _ _ using 3 <;> rwa [Nat.sub_one, Nat.succ_pred_eq_of_pos]
-    _ < #𝒜 + #(∂^[n - 2 * r] 𝒜ᶜˢ) := add_lt_add_of_lt_of_le size kk
-    _ = #(𝒜 ∪ ∂^[n - 2 * r] 𝒜ᶜˢ) := by rw [card_union_of_disjoint ‹_›]
+    n.choose r = (n ∸ 1).choose (r ∸ 1) + (n ∸ 1).choose r := by
+      convert! Nat.choose_succ_succ _ _ using 3 <;> rwa [Nat.succ_monus_one_of_pos]
+    _ < #𝒜 + #(∂^[n ∸ 2 * r] 𝒜ᶜˢ) := add_lt_add_of_lt_of_le size kk
+    _ = #(𝒜 ∪ ∂^[n ∸ 2 * r] 𝒜ᶜˢ) := by rw [card_union_of_disjoint ‹_›]
   apply this.not_ge
   convert! Set.Sized.card_le _
   · rw [Fintype.card_fin]

@@ -228,35 +228,55 @@ protected theorem mul_zero : φ * 0 = 0 :=
   ext fun n => by classical simp [coeff_mul]
 
 theorem coeff_monomial_mul (a : R) :
-    coeff m (monomial n a * φ) = if n ≤ m then a * coeff (m - n) φ else 0 := by
+    coeff m (monomial n a * φ) = if n ≤ m then a * coeff (m ∸ n) φ else 0 := by
   classical
-  have :
-    ∀ p ∈ antidiagonal m,
-      coeff (p : (σ →₀ ℕ) × (σ →₀ ℕ)).1 (monomial n a) * coeff p.2 φ ≠ 0 → p.1 = n :=
-    fun p _ hp => eq_of_coeff_monomial_ne_zero (left_ne_zero_of_mul hp)
-  rw [coeff_mul, ← Finset.sum_filter_of_ne this, Finset.HasAntidiagonal.filter_fst_eq_antidiagonal
-    _ n, Finset.sum_ite_index]
-  simp only [Finset.sum_singleton, coeff_monomial_same, Finset.sum_empty]
+  rw [coeff_mul]
+  split_ifs with h
+  · obtain ⟨k, rfl⟩ := exists_add_of_le h
+    rw [Finsupp.add_monus_cancel_left,
+      Finset.sum_eq_single_of_mem (n, k) (mem_antidiagonal.mpr rfl)]
+    · rw [coeff_monomial_same]
+    · rintro ⟨i, j⟩ hij hne
+      have hi : i ≠ n := by
+        rintro rfl
+        exact hne (Prod.ext rfl (add_left_cancel (mem_antidiagonal.mp hij)))
+      rw [coeff_monomial_ne hi, zero_mul]
+  · apply Finset.sum_eq_zero
+    rintro ⟨i, j⟩ hij
+    have hi : i ≠ n := by
+      rintro rfl
+      exact h ((mem_antidiagonal.mp hij) ▸ le_self_add)
+    rw [coeff_monomial_ne hi, zero_mul]
 
 theorem coeff_mul_monomial (a : R) :
-    coeff m (φ * monomial n a) = if n ≤ m then coeff (m - n) φ * a else 0 := by
+    coeff m (φ * monomial n a) = if n ≤ m then coeff (m ∸ n) φ * a else 0 := by
   classical
-  have :
-    ∀ p ∈ antidiagonal m,
-      coeff (p : (σ →₀ ℕ) × (σ →₀ ℕ)).1 φ * coeff p.2 (monomial n a) ≠ 0 → p.2 = n :=
-    fun p _ hp => eq_of_coeff_monomial_ne_zero (right_ne_zero_of_mul hp)
-  rw [coeff_mul, ← Finset.sum_filter_of_ne this, Finset.HasAntidiagonal.filter_snd_eq_antidiagonal
-    _ n, Finset.sum_ite_index]
-  simp only [Finset.sum_singleton, coeff_monomial_same, Finset.sum_empty]
+  rw [coeff_mul]
+  split_ifs with h
+  · obtain ⟨k, rfl⟩ := exists_add_of_le h
+    rw [Finsupp.add_monus_cancel_left,
+      Finset.sum_eq_single_of_mem (k, n) (mem_antidiagonal.mpr (add_comm k n))]
+    · rw [coeff_monomial_same]
+    · rintro ⟨i, j⟩ hij hne
+      have hj : j ≠ n := by
+        rintro rfl
+        exact hne (Prod.ext (add_right_cancel ((mem_antidiagonal.mp hij).trans (add_comm _ _))) rfl)
+      rw [coeff_monomial_ne hj, mul_zero]
+  · apply Finset.sum_eq_zero
+    rintro ⟨i, j⟩ hij
+    have hj : j ≠ n := by
+      rintro rfl
+      exact h ((mem_antidiagonal.mp hij) ▸ le_add_self)
+    rw [coeff_monomial_ne hj, mul_zero]
 
 theorem coeff_add_monomial_mul (a : R) :
     coeff (m + n) (monomial m a * φ) = a * coeff n φ := by
-  rw [coeff_monomial_mul, ite_eq_left, add_tsub_cancel_left]
+  rw [coeff_monomial_mul, ite_eq_left, Finsupp.add_monus_cancel_left]
   exact le_add_right le_rfl
 
 theorem coeff_add_mul_monomial (a : R) :
     coeff (m + n) (φ * monomial n a) = coeff m φ * a := by
-  rw [coeff_mul_monomial, ite_eq_left, add_tsub_cancel_right]
+  rw [coeff_mul_monomial, ite_eq_left, Finsupp.add_monus_cancel_right]
   exact le_add_left le_rfl
 
 @[simp]
@@ -322,9 +342,9 @@ theorem monomial_mul_monomial (m n : σ →₀ ℕ) (a b : R) :
   ext k
   simp only [coeff_mul_monomial, coeff_monomial]
   split_ifs with h₁ h₂ h₃ h₃ h₂ <;> try rfl
-  · rw [← h₂, tsub_add_cancel_of_le h₁] at h₃
+  · rw [← h₂, Finsupp.monus_add_cancel_of_le h₁] at h₃
     exact (h₃ rfl).elim
-  · rw [h₃, add_tsub_cancel_right] at h₂
+  · rw [h₃, Finsupp.add_monus_cancel_right] at h₂
     exact (h₂ rfl).elim
   · exact zero_mul b
   · rw [h₂] at h₁
@@ -618,8 +638,8 @@ theorem X_pow_dvd_iff {s : σ} {n : ℕ} {φ : MvPowerSeries σ R} :
   · intro h
     refine ⟨fun m => coeff (m + single s n) φ, ?_⟩
     ext m
-    by_cases H : m - single s n + single s n = m
-    · rw [coeff_mul, Finset.sum_eq_single (single s n, m - single s n)]
+    by_cases H : m ∸ single s n + single s n = m
+    · rw [coeff_mul, Finset.sum_eq_single (single s n, m ∸ single s n)]
       · rw [coeff_X_pow, ite_eq_left rfl, one_mul]
         simpa using! congr_arg (fun m : σ →₀ ℕ => coeff m φ) H.symm
       · rintro ⟨i, j⟩ hij hne
@@ -631,7 +651,7 @@ theorem X_pow_dvd_iff {s : σ} {n : ℕ} {φ : MvPowerSeries σ R} :
           rw [← hij, ← hi, Prod.mk_inj]
           refine ⟨rfl, ?_⟩
           ext t
-          simp only [add_tsub_cancel_left]
+          simp only [Finsupp.add_monus_cancel_left]
         · exact zero_mul _
       · intro hni
         exfalso
@@ -645,14 +665,13 @@ theorem X_pow_dvd_iff {s : σ} {n : ℕ} {φ : MvPowerSeries σ R} :
         · exfalso
           apply H
           rw [← hij, hi]
-          ext
-          rw [coe_add, coe_add, Pi.add_apply, Pi.add_apply, add_tsub_cancel_left, add_comm]
+          rw [Finsupp.add_monus_cancel_left, add_comm]
         · exact zero_mul _
       · contrapose! H
         ext t
         by_cases hst : s = t
         · subst t
-          simpa using! tsub_add_cancel_of_le H
+          simpa using! Nat.monus_add_cancel_of_le H
         · simp [hst]
 
 theorem X_dvd_iff {s : σ} {φ : MvPowerSeries σ R} :

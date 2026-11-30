@@ -5,6 +5,7 @@ Authors: Tom Kranz
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.FinEnum
 public import Mathlib.Logic.Equiv.Fin.Basic
 
@@ -93,14 +94,14 @@ theorem recEmptyOption_of_card_pos {P : Type u → Sort v}
     (option : {α : Type u} → FinEnum α → P α → P (Option α))
     (α : Type u) [FinEnum α] (h : 0 < card α) :
     recEmptyOption finChoice congr empty option α =
-      congr (insertNone _ <| finChoice (card α - 1)) ‹_›
-        (congrArg (· + 1) card_fin |>.trans <| (card α).succ_pred_eq_of_pos h).symm
+      congr (insertNone _ <| finChoice (card α ∸ 1)) ‹_›
+        (congrArg (· + 1) card_fin |>.trans <| Nat.succ_monus_one_of_pos h).symm
         (option ULift.instFinEnum <|
-          recEmptyOption finChoice congr empty option (ULift.{u} <| Fin (card α - 1))) := by
+          recEmptyOption finChoice congr empty option (ULift.{u} <| Fin (card α ∸ 1))) := by
   conv => lhs; unfold recEmptyOption
   split
   · exact absurd (‹_› ▸ h) (card α).lt_irrefl
-  · rcases Nat.succ.inj <| (card α).succ_pred_eq_of_pos h |>.trans ‹_› with rfl; rfl
+  · rcases Nat.succ.inj <| Nat.succ_monus_one_of_pos h |>.trans ‹_› with rfl; rfl
 
 /-- A recursor principle for finite-and-enumerable types, analogous to `Nat.recOn`.
 It effectively says that every `FinEnum` is either `Empty` or `Option α`, up to an `Equiv` mediated

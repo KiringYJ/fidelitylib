@@ -5,6 +5,7 @@ Authors: Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.AlgebraicGeometry.Morphisms.Constructors
 public import Mathlib.AlgebraicGeometry.Morphisms.QuasiCompact
 public import Mathlib.CategoryTheory.Limits.Shapes.Pullback.Equalizer
@@ -308,7 +309,7 @@ theorem exists_eq_pow_mul_of_is_compact_of_quasi_separated_space_aux (X : Scheme
       exact inf_le_inf h₂ le_rfl
   use n
   intro m hm
-  rw [← tsub_add_cancel_of_le hm]
+  rw [← Nat.monus_add_cancel_of_le hm]
   simp only [TopCat.Presheaf.restrictOpenCommRingCat_apply,
     pow_add, map_pow, map_mul, mul_assoc, ← Functor.map_comp, ← op_comp, homOfLE_comp,
     ← CommRingCat.comp_apply] at e ⊢

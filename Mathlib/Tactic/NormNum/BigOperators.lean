@@ -127,7 +127,7 @@ partial def List.proveNilOrCons {u : Level} {α : Q(Type u)} (s : Q(List $α)) :
       haveI' : $nn =Q 0 := ⟨⟩
       return .nil q(List.range_zero' $pn)
     else
-      have n' : Q(ℕ) := mkRawNatLit (nnL - 1)
+      have n' : Q(ℕ) := mkRawNatLit (nnL ∸ 1)
       have : $nn =Q .succ $n' := ⟨⟩
       return .cons _ _ q(List.range_succ_eq_map' $pn (.refl $nn))
   | (_, ``List.finRange, #[(n : Q(ℕ))]) =>
@@ -209,7 +209,7 @@ partial def Multiset.proveZeroOrCons {α : Q(Type u)} (s : Q(Multiset $α)) :
       haveI' : $nn =Q 0 := ⟨⟩
       return .zero q(Multiset.range_zero' $pn)
     else
-      have n' : Q(ℕ) := mkRawNatLit (nnL - 1)
+      have n' : Q(ℕ) := mkRawNatLit (nnL ∸ 1)
       haveI' : $nn =Q ($n').succ := ⟨⟩
       return .cons _ _ q(Multiset.range_succ' $pn rfl)
   | (fn, args) =>
@@ -286,7 +286,7 @@ partial def Finset.proveEmptyOrCons {α : Q(Type u)} (s : Q(Finset $α)) :
       haveI : $nn =Q 0 := ⟨⟩
       return .empty q(Finset.range_zero' $pn)
     else
-      have n' : Q(ℕ) := mkRawNatLit (nnL - 1)
+      have n' : Q(ℕ) := mkRawNatLit (nnL ∸ 1)
       haveI' : $nn =Q ($n').succ := ⟨⟩
       return .cons n' _ _ q(Finset.range_succ' $pn (.refl $nn))
   | (``Finset.univ, #[_, (instFT : Q(Fintype $α))]) => do

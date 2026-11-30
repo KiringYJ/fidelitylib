@@ -202,7 +202,7 @@ theorem meromorphicOrderAt_eq {d : 𝕜 → ℤ} (hd : d.support.Finite) (x : �
     ha.meromorphicOrderAt_eq, hb.meromorphicOrderAt_eq, analyticOrderAt_numerator,
     analyticOrderAt_denominator, ENat.map_natCast, WithTop.checked_sub_coe] at h
   exact h.trans (congrArg ((↑) : ℤ → WithTop ℤ)
-    (show ((d x).toNat : ℤ) - (-d x).toNat = d x by omega))
+    (show ((d x).toNat : ℤ) - ((-d x).toNat : _root_.Int) = d x by omega))
 
 /-- A factorized rational function realizes its prescribed finite divisor. -/
 theorem divisor {U : Set 𝕜} {d : locallyFinsuppWithin U ℤ} (hd : d.support.Finite)
@@ -298,7 +298,7 @@ theorem log_norm_leadingValue {d : 𝕜 → ℤ} (hd : d.support.Finite) (x : �
   intro u _
   rw [← sub_mul]
   congr 1
-  exact_mod_cast (show ((d u).toNat : ℤ) - (-d u).toNat = d u by omega)
+  exact_mod_cast (show ((d u).toNat : ℤ) - ((-d u).toNat : _root_.Int) = d u by omega)
 
 /-- The logarithmic norm of the trailing coefficient is the finite sum of the prescribed
 multiplicities times the logarithmic distances. -/

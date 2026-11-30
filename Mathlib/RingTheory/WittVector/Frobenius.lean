@@ -5,6 +5,7 @@ Authors: Johan Commelin
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Algebra.ZMod
 public import Mathlib.Data.Nat.Multiplicity
 public import Mathlib.FieldTheory.Perfect
@@ -82,19 +83,20 @@ This makes it easy to show that `frobeniusPoly p n` is congruent to `X n ^ p`
 modulo `p`. -/
 noncomputable def frobeniusPolyAux : ℕ → MvPolynomial ℕ ℤ
   | n => X (n + 1) - ∑ i : Fin n, have _ := i.is_lt
-      ∑ j ∈ range (p ^ (n - i)),
-        (((X (i : ℕ) ^ p) ^ (p ^ (n - (i : ℕ)) - (j + 1)) : MvPolynomial ℕ ℤ) *
+      ∑ j ∈ range (p ^ (n ∸ (i : ℕ))),
+        (((X (i : ℕ) ^ p) ^ (p ^ (n ∸ (i : ℕ)) ∸ (j + 1)) : MvPolynomial ℕ ℤ) *
         (frobeniusPolyAux i) ^ (j + 1)) *
-        C ((Nat.euclideanDiv ((p ^ (n - i)).choose (j + 1)) (p ^ (n - i - v p (j + 1)))
-          (pow_ne_zero _ hp.1.ne_zero) * p ^ (j - v p (j + 1)) : ℕ) : ℤ)
+        C ((Nat.euclideanDiv ((p ^ (n ∸ (i : ℕ))).choose (j + 1))
+          (p ^ (n ∸ (i : ℕ) ∸ v p (j + 1)))
+          (pow_ne_zero _ hp.1.ne_zero) * p ^ (j ∸ v p (j + 1)) : ℕ) : ℤ)
 
 theorem frobeniusPolyAux_eq (n : ℕ) :
     frobeniusPolyAux p n =
       X (n + 1) - ∑ i ∈ range n,
-          ∑ j ∈ range (p ^ (n - i)),
-            (X i ^ p) ^ (p ^ (n - i) - (j + 1)) * frobeniusPolyAux p i ^ (j + 1) *
-              C ((Nat.euclideanDiv ((p ^ (n - i)).choose (j + 1)) (p ^ (n - i - v p (j + 1)))
-                (pow_ne_zero _ hp.1.ne_zero) * p ^ (j - v p (j + 1)) : ℕ) : ℤ) := by
+          ∑ j ∈ range (p ^ (n ∸ i)),
+            (X i ^ p) ^ (p ^ (n ∸ i) ∸ (j + 1)) * frobeniusPolyAux p i ^ (j + 1) *
+              C ((Nat.euclideanDiv ((p ^ (n ∸ i)).choose (j + 1)) (p ^ (n ∸ i ∸ v p (j + 1)))
+                (pow_ne_zero _ hp.1.ne_zero) * p ^ (j ∸ v p (j + 1)) : ℕ) : ℤ) := by
   rw [frobeniusPolyAux, ← Fin.sum_univ_eq_sum_range]
 
 /-- The polynomials that give the coefficients of `frobenius x`,
@@ -113,18 +115,16 @@ and then using the following two key facts at the right point.
 -/
 /-- A key divisibility fact for the proof of `WittVector.map_frobeniusPoly`. -/
 theorem map_frobeniusPoly.key₁ (n j : ℕ) (hj : j < p ^ n) :
-    p ^ (n - v p (j + 1)) ∣ (p ^ n).choose (j + 1) := by
+    p ^ (n ∸ v p (j + 1)) ∣ (p ^ n).choose (j + 1) := by
   apply pow_dvd_of_le_emultiplicity
   rw [hp.out.emultiplicity_choose_prime_pow hj j.succ_ne_zero, padicValNat_def]
 
 /-- A key numerical identity needed for the proof of `WittVector.map_frobeniusPoly`. -/
-theorem map_frobeniusPoly.key₂ {n i j : ℕ} (hi : i ≤ n) (hj : j < p ^ (n - i)) :
-    j - v p (j + 1) + n = i + j + (n - i - v p (j + 1)) := by
+theorem map_frobeniusPoly.key₂ {n i j : ℕ} (hi : i ≤ n) (hj : j < p ^ (n ∸ i)) :
+    j ∸ v p (j + 1) + n = i + j + (n ∸ i ∸ v p (j + 1)) := by
   generalize h : v p (j + 1) = m
-  rsuffices ⟨h₁, h₂⟩ : m ≤ n - i ∧ m ≤ j
-  · rw [tsub_add_eq_add_tsub h₂, add_comm i j, add_tsub_assoc_of_le (h₁.trans (Nat.sub_le n i)),
-      add_assoc, tsub_right_comm, add_comm i,
-      tsub_add_cancel_of_le (le_tsub_of_add_le_right ((le_tsub_iff_left hi).mp h₁))]
+  rsuffices ⟨h₁, h₂⟩ : m ≤ n ∸ i ∧ m ≤ j
+  · lia
   have hle : p ^ m ≤ j + 1 := h ▸ Nat.le_of_dvd j.succ_pos pow_padicValNat_dvd
   exact ⟨(Nat.pow_le_pow_iff_right hp.1.one_lt).1 (hle.trans hj),
      Nat.le_of_lt_succ ((m.lt_pow_self hp.1.one_lt).trans_le hle)⟩
@@ -139,7 +139,8 @@ theorem map_frobeniusPoly (n : ℕ) :
   simp only [map_sum, map_sub, map_mul, map_pow (bind₁ _), bind₁_C_right]
   have h1 : (p : ℚ) ^ n * ⅟(p : ℚ) ^ n = 1 := by rw [← mul_pow, mul_invOf_self, one_pow]
   rw [bind₁_X_right, Function.comp_apply, wittPolynomial_eq_sum_C_mul_X_pow, sum_range_succ,
-    sum_range_succ, tsub_self, add_tsub_cancel_left, pow_zero, pow_one, pow_one, sub_mul, add_mul,
+    sum_range_succ, Nat.monus_self, Nat.add_monus_cancel_left, pow_zero, pow_one, pow_one, sub_mul,
+    add_mul,
     add_mul, mul_right_comm, mul_right_comm (C ((p : ℚ) ^ (n + 1))), ← C_mul, ← C_mul, pow_succ',
     mul_assoc (p : ℚ) ((p : ℚ) ^ n), h1, mul_one, C_1, one_mul, add_comm _ (X n ^ p), add_assoc,
     ← add_sub, add_right_inj, frobeniusPolyAux_eq, map_sub, map_X, mul_sub, sub_eq_add_neg,
@@ -151,9 +152,9 @@ theorem map_frobeniusPoly (n : ℕ) :
   rw [mem_range] at hi
   rw [← IH i hi]
   clear IH
-  rw [add_comm (X i ^ p), add_pow, sum_range_succ', pow_zero, tsub_zero, Nat.choose_zero_right,
-    one_mul, Nat.cast_one, mul_one, mul_add, add_mul, Nat.succ_sub (le_of_lt hi),
-    Nat.succ_eq_add_one (n - i), pow_succ', pow_mul, add_sub_cancel_right, mul_sum, sum_mul]
+  rw [add_comm (X i ^ p), add_pow, sum_range_succ', pow_zero, Nat.monus_zero, Nat.choose_zero_right,
+    one_mul, Nat.cast_one, mul_one, mul_add, add_mul, Nat.succ_monus (le_of_lt hi),
+    Nat.succ_eq_add_one (n ∸ i), pow_succ', pow_mul, add_sub_cancel_right, mul_sum, sum_mul]
   apply sum_congr rfl
   intro j hj
   rw [mem_range] at hj
@@ -168,10 +169,10 @@ theorem map_frobeniusPoly (n : ℕ) :
   rw [C_inj]
   simp only [invOf_eq_inv, eq_intCast, Int.cast_natCast, Nat.cast_mul, Int.cast_mul]
   rw [Rat.natCast_div _ _ (hb := (Nat.cast_ne_zero.2 (pow_ne_zero _ hp.1.ne_zero)).isUnit)
-    (map_frobeniusPoly.key₁ p (n - i) j hj)]
+    (map_frobeniusPoly.key₁ p (n ∸ i) j hj)]
   push_cast
-  linear_combination (norm := skip) -(p : ℚ) / (p : ℚ) ^ n / (p : ℚ) ^ (n - i - v p (j + 1))
-    * (p ^ (n - i)).choose (j + 1) * congr((p : ℚ) ^ $(map_frobeniusPoly.key₂ p hi.le hj))
+  linear_combination (norm := skip) -(p : ℚ) / (p : ℚ) ^ n / (p : ℚ) ^ (n ∸ i ∸ v p (j + 1))
+    * (p ^ (n ∸ i)).choose (j + 1) * congr((p : ℚ) ^ $(map_frobeniusPoly.key₂ p hi.le hj))
   field [hp.1.ne_zero]
 
 theorem frobeniusPoly_zmod (n : ℕ) :

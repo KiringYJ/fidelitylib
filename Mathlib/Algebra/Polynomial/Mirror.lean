@@ -5,6 +5,7 @@ Authors: Thomas Browning
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.NatAntidiagonal
 public import Mathlib.Algebra.Polynomial.Reverse
 
@@ -59,7 +60,7 @@ theorem mirror_monomial (n : ℕ) (a : R) : (monomial n a).mirror = monomial n a
     · rw [ha, monomial_zero_right, mirror_zero]
     · rw [mirror_of_ne_zero (by simpa using ha), reverse, natDegree_monomial n a, ite_eq_right ha,
         natTrailingDegree_monomial ha, ← C_mul_X_pow_eq_monomial, reflect_C_mul_X_pow,
-        revAt_le (le_refl n), tsub_self, pow_zero, mul_one]
+        revAt_le (le_refl n), Nat.monus_self, pow_zero, mul_one]
 
 theorem mirror_C (a : R) : (C a).mirror = C a :=
   mirror_monomial 0 a
@@ -72,7 +73,7 @@ theorem mirror_natDegree : p.mirror.natDegree = p.natDegree := by
   · rw [hp, mirror_zero]
   nontriviality R
   rw [mirror_of_ne_zero hp, natDegree_mul', reverse_natDegree p hp, natDegree_X_pow,
-    tsub_add_cancel_of_le (p.natTrailingDegree_le_natDegree (hp := hp))]
+    Nat.monus_add_cancel_of_le (p.natTrailingDegree_le_natDegree (hp := hp))]
   rwa [leadingCoeff_X_pow, mul_one, reverse_leadingCoeff, Ne, trailingCoeff_eq_zero]
 
 theorem mirror_natTrailingDegree (hp : p ≠ 0) {h : p.mirror ≠ 0} :
@@ -87,15 +88,16 @@ theorem coeff_mirror (hp : p ≠ 0) (n : ℕ) :
   · rw [coeff_eq_zero_of_natDegree_lt (by rwa [mirror_natDegree])]
     by_cases h1 : n ≤ p.natDegree + p.natTrailingDegree
     · rw [revAt_le h1, coeff_eq_zero_of_lt_natTrailingDegree (hp := hp)]
-      grw [h2, add_tsub_cancel_left]
+      have := Nat.monus_add_cancel_of_le h1
+      omega
     · rw [← revAtFun_eq, revAtFun, ite_eq_right h1, coeff_eq_zero_of_natDegree_lt h2]
   rw [not_lt] at h2
   rw [revAt_le (h2.trans (Nat.le_add_right _ _))]
   by_cases h3 : p.natTrailingDegree ≤ n
-  · rw [← tsub_add_eq_add_tsub h2, ← tsub_tsub_assoc h2 h3, mirror_of_ne_zero hp,
-      coeff_mul_X_pow', ite_eq_left h3, coeff_reverse, revAt_le (tsub_le_self.trans h2)]
+  · rw [← Nat.monus_add_eq_add_monus h2, ← Nat.monus_monus_assoc h2 h3, mirror_of_ne_zero hp,
+      coeff_mul_X_pow', ite_eq_left h3, coeff_reverse, revAt_le (Nat.monus_le_self.trans h2)]
   rw [not_le] at h3
-  rw [coeff_eq_zero_of_natDegree_lt (lt_tsub_iff_right.mpr (Nat.add_lt_add_left h3 _))]
+  rw [coeff_eq_zero_of_natDegree_lt (Nat.lt_monus_iff_add_lt.mpr (Nat.add_lt_add_left h3 _))]
   exact coeff_eq_zero_of_lt_natTrailingDegree (hp := mirror_ne_zero hp)
     (by rwa [mirror_natTrailingDegree p hp])
 
@@ -109,7 +111,7 @@ theorem mirror_eval_one : p.mirror.eval 1 = p.eval 1 := by
   · intro n hn hpn
     rw [Finset.mem_range_succ_iff] at *
     rw [revAt_le (hn.trans (Nat.le_add_right _ _))]
-    rw [tsub_le_iff_tsub_le, add_comm, add_tsub_cancel_right,
+    rw [Nat.monus_le_iff_monus_le, add_comm, Nat.add_monus_cancel_right,
       ← mirror_natTrailingDegree p hp (h := mirror_ne_zero hp)]
     exact natTrailingDegree_le_of_ne_zero hpn
   · exact fun n₁ _ _ _ _ _ h => by rw [← @revAt_invol _ n₁, h, revAt_invol]
@@ -118,7 +120,7 @@ theorem mirror_eval_one : p.mirror.eval 1 = p.eval 1 := by
     refine ⟨?_, ?_, revAt_invol⟩
     · rw [Finset.mem_range_succ_iff] at *
       rw [revAt_le (hn.trans (Nat.le_add_right _ _))]
-      rw [tsub_le_iff_tsub_le, add_comm, add_tsub_cancel_right]
+      rw [Nat.monus_le_iff_monus_le, add_comm, Nat.add_monus_cancel_right]
       exact natTrailingDegree_le_of_ne_zero hpn
     · change p.mirror.coeff _ ≠ 0
       rwa [coeff_mirror p hp, revAt_invol]
@@ -154,7 +156,7 @@ theorem mirror_trailingCoeff : p.mirror.trailingCoeff = p.leadingCoeff := by
   by_cases hp : p = 0
   · simp [hp]
   rw [leadingCoeff, trailingCoeff_of_ne_zero (mirror_ne_zero hp), mirror_natTrailingDegree p hp,
-    coeff_mirror p hp, revAt_le (Nat.le_add_left _ _), add_tsub_cancel_right]
+    coeff_mirror p hp, revAt_le (Nat.le_add_left _ _), Nat.add_monus_cancel_right]
 
 @[simp]
 theorem mirror_leadingCoeff : p.mirror.leadingCoeff = p.trailingCoeff := by

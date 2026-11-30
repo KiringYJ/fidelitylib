@@ -5,6 +5,7 @@ Authors: Riccardo Brasca
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Choose.Dvd
 public import Mathlib.RingTheory.IntegralClosure.IntegrallyClosed
 public import Mathlib.RingTheory.Norm.Transitivity
@@ -64,7 +65,7 @@ theorem cyclotomic_comp_X_add_one_isEisensteinAt [hp : Fact p.Prime] :
       rw [lcoeff_apply, ← C_eq_natCast, C_mul_X_pow_eq_monomial, coeff_monomial]
     rw [natDegree_comp, show (X + 1 : ℤ[X]) = X + C 1 by simp, natDegree_X_add_C, mul_one,
       natDegree_cyclotomic, Nat.totient_prime hp.out] at hi
-    simp only [hi.trans_le (Nat.sub_le _ _), sum_ite_eq', mem_range, ite_true,
+    simp only [hi.trans_le (Nat.monus_le _ _), sum_ite_eq', mem_range, ite_true,
       Ideal.submodule_span_eq, Ideal.mem_span_singleton, Int.natCast_dvd_natCast]
     exact hp.out.dvd_choose_self i.succ_ne_zero (lt_tsub_iff_right.1 hi)
   · rw [coeff_zero_eq_eval_zero, eval_comp, cyclotomic_prime, eval_add, eval_X, eval_one, zero_add,
@@ -99,7 +100,8 @@ theorem cyclotomic_prime_pow_comp_X_add_one_isEisensteinAt [hp : Fact p.Prime] (
       · simp only [ite_eq_right_iff]
         rintro ⟨k, hk⟩
         rw [natDegree_comp, show (X + 1 : ℤ[X]) = X + C 1 by simp, natDegree_X_add_C, mul_one,
-          natDegree_cyclotomic, Nat.totient_prime_pow hp.out (Nat.succ_pos _), Nat.add_one_sub_one]
+          natDegree_cyclotomic, Nat.totient_prime_pow hp.out (Nat.succ_pos _),
+          Nat.add_one_monus_one]
           at hn hi
         rw [hk, pow_succ', mul_assoc] at hi
         rw [hk, mul_comm, Nat.euclideanDiv_mul_right_cancel _ hp.out.ne_zero]
@@ -270,10 +272,10 @@ theorem mem_adjoin_of_smul_prime_smul_of_minpoly_isEisensteinAt {B : PowerBasis 
       (lt_of_lt_of_le
         (lt_of_le_of_lt (Nat.lt_iff_add_one_le.1 (Nat.lt_of_succ_lt_succ (mem_range.1 hj)))
           (lt_succ_self _)) (Nat.lt_iff_add_one_le.1 ((natDegree_lt_natDegree_iff hQzero).2 H)))
-    have Hj : Q.natDegree + 1 = j + 1 + (Q.natDegree - j) := by
+    have Hj : Q.natDegree + 1 = j + 1 + (Q.natDegree ∸ j) := by
       rw [← add_comm 1, ← add_comm 1, add_assoc, add_right_inj,
-        ← Nat.add_sub_assoc (Nat.lt_of_succ_lt_succ (mem_range.1 hj)).le, add_comm,
-        Nat.add_sub_cancel]
+        ← Nat.add_monus_assoc (Nat.lt_of_succ_lt_succ (mem_range.1 hj)).le, add_comm,
+        Nat.add_monus_cancel_right]
     -- By induction hypothesis we can find `g : ℕ → R` such that
     -- `k ∈ range (j + 1) → Q.coeff k • B.gen ^ k = (algebraMap R L) p * g k • B.gen ^ k`-
     choose! g hg using hind
@@ -291,14 +293,15 @@ theorem mem_adjoin_of_smul_prime_smul_of_minpoly_isEisensteinAt {B : PowerBasis 
     choose! f hf using
       IsWeaklyEisensteinAt.exists_mem_adjoin_mul_eq_pow_natDegree_le (minpoly.aeval R B.gen)
         (minpoly.monic hBint) hei.isWeaklyEisensteinAt
-    have hf₁ : ∀ k ∈ (range (Q.natDegree - j)).erase 0,
-        Q.coeff (j + 1 + k) • B.gen ^ (j + 1 + k) * B.gen ^ (P.natDegree - (j + 2)) =
-        (algebraMap R L) p * Q.coeff (j + 1 + k) • f (k + P.natDegree - 1) := by
+    have hf₁ : ∀ k ∈ (range (Q.natDegree ∸ j)).erase 0,
+        Q.coeff (j + 1 + k) • B.gen ^ (j + 1 + k) * B.gen ^ (P.natDegree ∸ (j + 2)) =
+        (algebraMap R L) p * Q.coeff (j + 1 + k) • f (k + P.natDegree ∸ 1) := by
       intro k hk
-      rw [smul_mul_assoc, ← pow_add, ← Nat.add_sub_assoc H, add_comm (j + 1) 1,
-        add_assoc (j + 1), add_comm _ (k + P.natDegree), Nat.add_sub_add_right,
-        ← (hf (k + P.natDegree - 1) _).2, mul_smul_comm]
-      rw [(minpoly.monic hBint).natDegree_map, add_comm, Nat.add_sub_assoc, le_add_iff_nonneg_right]
+      rw [smul_mul_assoc, ← pow_add, ← Nat.add_monus_assoc H, add_comm (j + 1) 1,
+        add_assoc (j + 1), add_comm _ (k + P.natDegree), Nat.add_monus_add_right,
+        ← (hf (k + P.natDegree ∸ 1) _).2, mul_smul_comm]
+      rw [(minpoly.monic hBint).natDegree_map, add_comm, Nat.add_monus_assoc,
+        le_add_iff_nonneg_right]
       · exact Nat.zero_le _
       · refine one_le_iff_ne_zero.2 fun h => ?_
         rw [h] at hk
@@ -307,13 +310,13 @@ theorem mem_adjoin_of_smul_prime_smul_of_minpoly_isEisensteinAt {B : PowerBasis 
     -- if `p^n.succ` divides the following multiple of `Q.coeff (succ j)^n.succ`:
     suffices
         p ^ n.succ ∣ Q.coeff (succ j) ^ n.succ *
-          (minpoly R B.gen).coeff 0 ^ (succ j + (P.natDegree - (j + 2))) by
+          (minpoly R B.gen).coeff 0 ^ (succ j + (P.natDegree ∸ (j + 2))) by
       convert! this
-      rw [Nat.succ_eq_add_one, add_assoc, ← Nat.add_sub_assoc H, add_comm (j + 1),
-        Nat.add_sub_add_left, ← Nat.add_sub_assoc, Nat.add_sub_add_left, hP, ←
+      rw [Nat.succ_eq_add_one, add_assoc, ← Nat.add_monus_assoc H, add_comm (j + 1),
+        Nat.add_monus_add_left, ← Nat.add_monus_assoc, Nat.add_monus_add_left, hP, ←
         (minpoly.monic hBint).natDegree_map (algebraMap R K), ←
         minpoly.isIntegrallyClosed_eq_field_fractions' K hBint, natDegree_minpoly, hn, Nat.sub_one,
-        Nat.pred_succ]
+        Nat.succ_monus_one]
       lia
     -- Using `hQ : aeval B.gen Q = p • z`, we write `p • z` as a sum of terms of degree less than
     -- `j+1`, that are multiples of `p` by induction, and terms of degree at least `j+1`.
@@ -321,7 +324,7 @@ theorem mem_adjoin_of_smul_prime_smul_of_minpoly_isEisensteinAt {B : PowerBasis 
       sum_congr rfl hg, add_comm] at hQ
     -- We multiply this equality by `B.gen ^ (P.natDegree-(j+2))`, so we can use `hf₁` on the terms
     -- we didn't know were multiples of `p`, and we take the norm on both sides.
-    replace hQ := congr_arg (fun x => x * B.gen ^ (P.natDegree - (j + 2))) hQ
+    replace hQ := congr_arg (fun x => x * B.gen ^ (P.natDegree ∸ (j + 2))) hQ
     simp_rw [sum_map, addLeftEmbedding_apply, add_mul, sum_mul, mul_assoc] at hQ
     rw [← insert_erase
       (mem_range.2 (tsub_pos_iff_lt.2 <| Nat.lt_of_succ_lt_succ <| mem_range.1 hj)),
@@ -330,16 +333,16 @@ theorem mem_adjoin_of_smul_prime_smul_of_minpoly_isEisensteinAt {B : PowerBasis 
     replace hQ := congr_arg (norm K) (eq_sub_of_add_eq hQ)
     -- We obtain an equality of elements of `K`, but everything is integral, so we can move to `R`
     -- and simplify `hQ`.
-    have hintsum : IsIntegral R (z * B.gen ^ (P.natDegree - (j + 2)) -
-        (∑ x ∈ (range (Q.natDegree - j)).erase 0,
-          Q.coeff (j + 1 + x) • f (x + P.natDegree - 1) +
-            ∑ x ∈ range (j + 1), g x • B.gen ^ x * B.gen ^ (P.natDegree - (j + 2)))) := by
+    have hintsum : IsIntegral R (z * B.gen ^ (P.natDegree ∸ (j + 2)) -
+        (∑ x ∈ (range (Q.natDegree ∸ j)).erase 0,
+          Q.coeff (j + 1 + x) • f (x + P.natDegree ∸ 1) +
+            ∑ x ∈ range (j + 1), g x • B.gen ^ x * B.gen ^ (P.natDegree ∸ (j + 2)))) := by
       refine (hzint.mul (hBint.pow _)).sub
         (.add (.sum _ fun k hk => .smul _ ?_)
           (.sum _ fun k _ => .mul (.smul _ (.pow hBint _)) (hBint.pow _)))
       refine adjoin_le_integralClosure hBint (hf _ ?_).1
       rw [(minpoly.monic hBint).natDegree_map (algebraMap R L)]
-      rw [add_comm, Nat.add_sub_assoc, le_add_iff_nonneg_right]
+      rw [add_comm, Nat.add_monus_assoc, le_add_iff_nonneg_right]
       · exact zero_le
       · refine one_le_iff_ne_zero.2 fun h => ?_
         rw [h] at hk

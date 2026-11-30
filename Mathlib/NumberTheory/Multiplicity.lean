@@ -5,6 +5,7 @@ Authors: Tian Chen, Mantas Bakšys
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Choose.Sum
 public import Mathlib.NumberTheory.Padics.PadicVal.Basic
 public import Mathlib.RingTheory.Ideal.Quotient.Defs
@@ -37,101 +38,101 @@ section CommRing
 variable [CommRing R] {a b x y : R}
 
 theorem dvd_geom_sum₂_iff_of_dvd_sub {x y p : R} (h : p ∣ x - y) :
-    (p ∣ ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i)) ↔ p ∣ n * y ^ (n - 1) := by
+    (p ∣ ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i)) ↔ p ∣ n * y ^ (n ∸ 1) := by
   rw [← mem_span_singleton, ← Ideal.Quotient.eq] at h
   simp only [← mem_span_singleton, ← eq_zero_iff_mem, RingHom.map_geom_sum₂, h, geom_sum₂_self,
     map_mul, map_pow, map_natCast]
 
 theorem dvd_geom_sum₂_iff_of_dvd_sub' {x y p : R} (h : p ∣ x - y) :
-    (p ∣ ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i)) ↔ p ∣ n * x ^ (n - 1) := by
+    (p ∣ ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i)) ↔ p ∣ n * x ^ (n ∸ 1) := by
   rw [geom_sum₂_comm, dvd_geom_sum₂_iff_of_dvd_sub]; simpa using h.neg_right
 
 theorem dvd_geom_sum₂_self {x y : R} (h : ↑n ∣ x - y) :
-    ↑n ∣ ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i) :=
+    ↑n ∣ ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i) :=
   (dvd_geom_sum₂_iff_of_dvd_sub h).mpr (dvd_mul_right _ _)
 
 theorem sq_dvd_add_pow_sub_sub (p x : R) (n : ℕ) :
-    p ^ 2 ∣ (x + p) ^ n - x ^ (n - 1) * p * n - x ^ n := by
+    p ^ 2 ∣ (x + p) ^ n - x ^ (n ∸ 1) * p * n - x ^ n := by
   rcases n with - | n
   · simp only [pow_zero, Nat.cast_zero, sub_zero, sub_self, dvd_zero, mul_zero]
-  · simp only [add_pow, sum_range_succ, add_tsub_cancel_left, pow_one, Nat.choose_succ_self_right,
-      Nat.cast_succ, tsub_self, pow_zero, mul_one, Nat.choose_self, Nat.cast_zero, zero_add,
-      Nat.succ_sub_succ_eq_sub, Nat.sub_zero]
-    suffices p ^ 2 ∣ ∑ i ∈ range n, x ^ i * p ^ (n + 1 - i) * ↑((n + 1).choose i) by
+  · simp only [add_pow, sum_range_succ, Nat.add_monus_cancel_left, pow_one,
+      Nat.choose_succ_self_right, Nat.cast_succ, Nat.monus_self, pow_zero, mul_one, Nat.choose_self,
+      Nat.cast_zero, zero_add, Nat.succ_monus_succ, Nat.monus_zero]
+    suffices p ^ 2 ∣ ∑ i ∈ range n, x ^ i * p ^ (n + 1 ∸ i) * ↑((n + 1).choose i) by
       convert! this; abel
     apply Finset.dvd_sum
     intro y hy
     calc
-      p ^ 2 ∣ p ^ (n + 1 - y) :=
-        pow_dvd_pow p (le_tsub_of_add_le_left (by linarith [Finset.mem_range.mp hy]))
-      _ ∣ x ^ y * p ^ (n + 1 - y) * ↑((n + 1).choose y) :=
+      p ^ 2 ∣ p ^ (n + 1 ∸ y) :=
+        pow_dvd_pow p (Nat.le_monus_of_add_le' (by linarith [Finset.mem_range.mp hy]))
+      _ ∣ x ^ y * p ^ (n + 1 ∸ y) * ↑((n + 1).choose y) :=
         dvd_mul_of_dvd_left (dvd_mul_left _ _) _
 
 theorem not_dvd_geom_sum₂ {p : R} (hp : Prime p) (hxy : p ∣ x - y) (hx : ¬p ∣ x) (hn : ¬p ∣ n) :
-    ¬p ∣ ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i) := fun h =>
+    ¬p ∣ ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i) := fun h =>
   hx <|
     hp.dvd_of_dvd_pow <| (hp.dvd_or_dvd <| (dvd_geom_sum₂_iff_of_dvd_sub' hxy).mp h).resolve_left hn
 
 variable {p : ℕ} (a b)
 
 theorem odd_sq_dvd_geom_sum₂_sub (hp : Odd p) :
-    (p : R) ^ 2 ∣ (∑ i ∈ range p, (a + p * b) ^ i * a ^ (p - 1 - i)) - p * a ^ (p - 1) := by
+    (p : R) ^ 2 ∣ (∑ i ∈ range p, (a + p * b) ^ i * a ^ (p ∸ 1 ∸ i)) - p * a ^ (p ∸ 1) := by
   have h1 : ∀ (i : ℕ),
-      (p : R) ^ 2 ∣ (a + ↑p * b) ^ i - (a ^ (i - 1) * (↑p * b) * i + a ^ i) := by
+      (p : R) ^ 2 ∣ (a + ↑p * b) ^ i - (a ^ (i ∸ 1) * (↑p * b) * i + a ^ i) := by
     intro i
     calc
       ↑p ^ 2 ∣ (↑p * b) ^ 2 := by simp only [mul_pow, dvd_mul_right]
-      _ ∣ (a + ↑p * b) ^ i - (a ^ (i - 1) * (↑p * b) * ↑i + a ^ i) := by
+      _ ∣ (a + ↑p * b) ^ i - (a ^ (i ∸ 1) * (↑p * b) * ↑i + a ^ i) := by
         simp only [sq_dvd_add_pow_sub_sub (↑p * b) a i, ← sub_sub]
   simp_rw [← mem_span_singleton, ← Ideal.Quotient.eq] at *
   let s : R := (p : R) ^ 2
   calc
-    (Ideal.Quotient.mk (span {s})) (∑ i ∈ range p, (a + (p : R) * b) ^ i * a ^ (p - 1 - i)) =
+    (Ideal.Quotient.mk (span {s})) (∑ i ∈ range p, (a + (p : R) * b) ^ i * a ^ (p ∸ 1 ∸ i)) =
         ∑ i ∈ Finset.range p,
-        mk (span {s}) ((a ^ (i - 1) * (↑p * b) * ↑i + a ^ i) * a ^ (p - 1 - i)) := by
+        mk (span {s}) ((a ^ (i ∸ 1) * (↑p * b) * ↑i + a ^ i) * a ^ (p ∸ 1 ∸ i)) := by
       simp_rw [s, RingHom.map_geom_sum₂, ← map_pow, h1, ← map_mul]
     _ =
         mk (span {s})
-            (∑ x ∈ Finset.range p, a ^ (x - 1) * (a ^ (p - 1 - x) * (↑p * (b * ↑x)))) +
-          mk (span {s}) (∑ x ∈ Finset.range p, a ^ (x + (p - 1 - x))) := by
+            (∑ x ∈ Finset.range p, a ^ (x ∸ 1) * (a ^ (p ∸ 1 ∸ x) * (↑p * (b * ↑x)))) +
+          mk (span {s}) (∑ x ∈ Finset.range p, a ^ (x + (p ∸ 1 ∸ x))) := by
       ring_nf
       simp_rw [← map_sum, sum_add_distrib, map_add]
     _ =
         mk (span {s})
-            (∑ x ∈ Finset.range p, a ^ (x - 1) * (a ^ (p - 1 - x) * (↑p * (b * ↑x)))) +
-          mk (span {s}) (∑ _x ∈ Finset.range p, a ^ (p - 1)) := by
+            (∑ x ∈ Finset.range p, a ^ (x ∸ 1) * (a ^ (p ∸ 1 ∸ x) * (↑p * (b * ↑x)))) +
+          mk (span {s}) (∑ _x ∈ Finset.range p, a ^ (p ∸ 1)) := by
       rw [add_right_inj]
-      have : ∀ (x : ℕ), (hx : x ∈ range p) → a ^ (x + (p - 1 - x)) = a ^ (p - 1) := by
+      have : ∀ (x : ℕ), (hx : x ∈ range p) → a ^ (x + (p ∸ 1 ∸ x)) = a ^ (p ∸ 1) := by
         intro x hx
-        rw [← Nat.add_sub_assoc _ x, Nat.add_sub_cancel_left]
-        exact Nat.le_sub_one_of_lt (Finset.mem_range.mp hx)
+        rw [← Nat.add_monus_assoc _ x, Nat.add_monus_cancel_left]
+        exact Nat.le_monus_one_of_lt (Finset.mem_range.mp hx)
       rw [Finset.sum_congr rfl this]
     _ =
         mk (span {s})
-            (∑ x ∈ Finset.range p, a ^ (x - 1) * (a ^ (p - 1 - x) * (↑p * (b * ↑x)))) +
-          mk (span {s}) (↑p * a ^ (p - 1)) := by
+            (∑ x ∈ Finset.range p, a ^ (x ∸ 1) * (a ^ (p ∸ 1 ∸ x) * (↑p * (b * ↑x)))) +
+          mk (span {s}) (↑p * a ^ (p ∸ 1)) := by
       simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
     _ =
-        mk (span {s}) (↑p * b * ∑ x ∈ Finset.range p, a ^ (p - 2) * x) +
-          mk (span {s}) (↑p * a ^ (p - 1)) := by
+        mk (span {s}) (↑p * b * ∑ x ∈ Finset.range p, a ^ (p ∸ 2) * x) +
+          mk (span {s}) (↑p * a ^ (p ∸ 1)) := by
       simp only [Finset.mul_sum, ← mul_assoc, ← pow_add]
       rw [Finset.sum_congr rfl]
       rintro (⟨⟩ | ⟨x⟩) hx
       · rw [Nat.cast_zero, mul_zero, mul_zero]
-      · have : x.succ - 1 + (p - 1 - x.succ) = p - 2 := by
-          rw [← Nat.add_sub_assoc (Nat.le_sub_one_of_lt (Finset.mem_range.mp hx))]
-          exact congr_arg Nat.pred (Nat.add_sub_cancel_left _ _)
+      · have : x.succ ∸ 1 + (p ∸ 1 ∸ x.succ) = p ∸ 2 := by
+          have := Finset.mem_range.mp hx
+          omega
         rw [this]
         ring1
-    _ = mk (span {s}) (↑p * a ^ (p - 1)) := by
+    _ = mk (span {s}) (↑p * a ^ (p ∸ 1)) := by
       have : Finset.sum (range p) (fun (x : ℕ) ↦ (x : R)) =
           ((Finset.sum (range p) (fun (x : ℕ) ↦ (x : ℕ)))) := by simp only [Nat.cast_sum]
       simp only [add_eq_right, ← Finset.mul_sum, this]
       norm_cast
-      have hd := (Nat.Odd.sub_odd hp odd_one).two_dvd
+      have hd := (Nat.Odd.monus_odd hp odd_one).two_dvd
       have hprod := Nat.mul_euclideanDiv_cancel (by decide : 2 ≠ 0) hd
-      have hq : Nat.euclideanDiv (p * (p - 1)) 2 =
-          p * Nat.euclideanDiv (p - 1) 2 := by
+      have hq : Nat.euclideanDiv (p * (p ∸ 1)) 2 =
+          p * Nat.euclideanDiv (p ∸ 1) 2 := by
         refine Nat.euclideanDiv_eq_of_remainder (r := 0) (by decide) ?_ Nat.zero_lt_two
         rw [Nat.add_zero, Nat.mul_left_comm, hprod]
       simp only [Finset.sum_range_id, hq]
@@ -157,7 +158,7 @@ variable (hp : Prime (p : R)) (hp1 : Odd p) (hxy : ↑p ∣ x - y) (hx : ¬↑p 
 include hp hp1 hxy hx
 
 theorem emultiplicity_geom_sum₂_eq_one :
-    emultiplicity (↑p) (∑ i ∈ range p, x ^ i * y ^ (p - 1 - i)) = 1 := by
+    emultiplicity (↑p) (∑ i ∈ range p, x ^ i * y ^ (p ∸ 1 ∸ i)) = 1 := by
   rw [← Nat.cast_one]
   refine emultiplicity_eq_coe.2 ⟨?_, ?_⟩
   · rw [pow_one]
@@ -218,17 +219,17 @@ theorem Int.emultiplicity_pow_add_pow {x y : ℤ} (hxy : ↑p ∣ x + y) (hx : �
   rw [← sub_neg_eq_add, ← sub_neg_eq_add, ← Odd.neg_pow hn]
   exact Int.emultiplicity_pow_sub_pow hp hp1 hxy hx n
 
-theorem Nat.emultiplicity_pow_sub_pow {x y : ℕ} (hxy : p ∣ x - y) (hx : ¬p ∣ x) (n : ℕ) :
-    emultiplicity p (x ^ n - y ^ n) = emultiplicity p (x - y) + emultiplicity p n := by
+theorem Nat.emultiplicity_pow_sub_pow {x y : ℕ} (hxy : p ∣ x ∸ y) (hx : ¬p ∣ x) (n : ℕ) :
+    emultiplicity p (x ^ n ∸ y ^ n) = emultiplicity p (x ∸ y) + emultiplicity p n := by
   obtain hyx | hyx := le_total y x
   · iterate 2 rw [← Int.natCast_emultiplicity]
-    rw [Int.ofNat_sub (Nat.pow_le_pow_left hyx n)]
+    rw [Nat.intCast_monus_of_le (Nat.pow_le_pow_left hyx n)]
     rw [← Int.natCast_dvd_natCast] at hxy hx
-    rw [Int.natCast_sub hyx] at *
+    rw [Nat.intCast_monus_of_le hyx] at *
     push_cast at *
     exact Int.emultiplicity_pow_sub_pow hp hp1 hxy hx n
-  · simp only [Nat.sub_eq_zero_iff_le.mpr (Nat.pow_le_pow_left hyx n), emultiplicity_zero_right,
-    Nat.sub_eq_zero_iff_le.mpr hyx, top_add]
+  · simp only [Nat.monus_eq_zero_iff_le.mpr (Nat.pow_le_pow_left hyx n), emultiplicity_zero_right,
+    Nat.monus_eq_zero_iff_le.mpr hyx, top_add]
 
 theorem Nat.emultiplicity_pow_add_pow {x y : ℕ} (hxy : p ∣ x + y) (hx : ¬p ∣ x)
     {n : ℕ} (hn : Odd n) :
@@ -328,50 +329,50 @@ theorem Int.two_pow_sub_pow {x y : ℤ} {n : ℕ} (hxy : 2 ∣ x - y) (hx : ¬2 
     apply Odd.pow
     simp only [← Int.not_even_iff_odd, even_iff_two_dvd, hx, not_false_iff]
 
-theorem Nat.two_pow_sub_pow {x y : ℕ} (hxy : 2 ∣ x - y) (hx : ¬2 ∣ x) {n : ℕ} (hn : Even n) :
-    emultiplicity 2 (x ^ n - y ^ n) + 1 =
-      emultiplicity 2 (x + y) + emultiplicity 2 (x - y) + emultiplicity 2 n := by
+theorem Nat.two_pow_sub_pow {x y : ℕ} (hxy : 2 ∣ x ∸ y) (hx : ¬2 ∣ x) {n : ℕ} (hn : Even n) :
+    emultiplicity 2 (x ^ n ∸ y ^ n) + 1 =
+      emultiplicity 2 (x + y) + emultiplicity 2 (x ∸ y) + emultiplicity 2 n := by
   obtain hyx | hyx := le_total y x
   · iterate 3 rw [← Int.natCast_emultiplicity]
-    simp only [Int.ofNat_sub hyx, Int.ofNat_sub (pow_le_pow_left' hyx _), Int.natCast_add,
-      Int.natCast_pow]
+    simp only [Nat.intCast_monus_of_le hyx, Nat.intCast_monus_of_le (pow_le_pow_left' hyx _),
+      Int.natCast_add, Int.natCast_pow]
     rw [← Int.natCast_dvd_natCast] at hx
-    rw [← Int.natCast_dvd_natCast, Int.ofNat_sub hyx] at hxy
+    rw [← Int.natCast_dvd_natCast, Nat.intCast_monus_of_le hyx] at hxy
     convert! Int.two_pow_sub_pow hxy hx hn using 2
     rw [← Int.natCast_emultiplicity]
     rfl
-  · simp only [Nat.sub_eq_zero_iff_le.mpr hyx,
-      Nat.sub_eq_zero_iff_le.mpr (pow_le_pow_left' hyx n), emultiplicity_zero_right,
+  · simp only [Nat.monus_eq_zero_iff_le.mpr hyx,
+      Nat.monus_eq_zero_iff_le.mpr (pow_le_pow_left' hyx n), emultiplicity_zero_right,
       top_add, add_top]
 
 namespace padicValNat
 
 variable {x y : ℕ}
 
-theorem pow_two_sub_pow (hyx : y < x) (hxy : 2 ∣ x - y) (hx : ¬2 ∣ x) {n : ℕ} (hn : n ≠ 0)
+theorem pow_two_sub_pow (hyx : y < x) (hxy : 2 ∣ x ∸ y) (hx : ¬2 ∣ x) {n : ℕ} (hn : n ≠ 0)
     (hneven : Even n) :
-    haveI : x ^ n - y ^ n ≠ 0 := Nat.sub_ne_zero_of_lt (Nat.pow_lt_pow_left hyx hn)
-    padicValNat 2 (x ^ n - y ^ n) + 1 =
-      padicValNat 2 (x + y) + padicValNat 2 (x - y) + padicValNat 2 n := by
+    haveI : x ^ n ∸ y ^ n ≠ 0 := Nat.monus_ne_zero_of_lt (Nat.pow_lt_pow_left hyx hn)
+    padicValNat 2 (x ^ n ∸ y ^ n) + 1 =
+      padicValNat 2 (x + y) + padicValNat 2 (x ∸ y) + padicValNat 2 n := by
   simp only [← Nat.cast_inj (R := ℕ∞), Nat.cast_add]
   iterate 4 rw [padicValNat_eq_emultiplicity]
   exact Nat.two_pow_sub_pow hxy hx hneven
 
 theorem pow_two_sub_one {x n : ℕ} (h1x : 1 < x) (hx : ¬2 ∣ x) (hn : n ≠ 0) (hneven : Even n) :
-    haveI : x ^ n - 1 ≠ 0 := Nat.sub_ne_zero_of_lt (Nat.one_lt_pow hn h1x)
-    padicValNat 2 (x ^ n - 1) + 1 = padicValNat 2 (x + 1) +
-    padicValNat 2 (x - 1) + padicValNat 2 n := by
+    haveI : x ^ n ∸ 1 ≠ 0 := Nat.monus_ne_zero_of_lt (Nat.one_lt_pow hn h1x)
+    padicValNat 2 (x ^ n ∸ 1) + 1 = padicValNat 2 (x + 1) +
+    padicValNat 2 (x ∸ 1) + padicValNat 2 n := by
   simpa using pow_two_sub_pow h1x (by grind) hx hn hneven
 
 lemma pow_two_sub_one_ge (h1x : 1 < x) (hx : ¬2 ∣ x) (hn : n ≠ 0) (hneven : Even n) :
-    haveI : x ^ n - 1 ≠ 0 := Nat.sub_ne_zero_of_lt (Nat.one_lt_pow hn h1x)
-    padicValNat 2 n + 2 ≤ padicValNat 2 (x ^ n - 1) := by
+    haveI : x ^ n ∸ 1 ≠ 0 := Nat.monus_ne_zero_of_lt (Nat.one_lt_pow hn h1x)
+    padicValNat 2 n + 2 ≤ padicValNat 2 (x ^ n ∸ 1) := by
   have hx1 : x + 1 ≠ 0 := by omega
-  have hx2 : x - 1 ≠ 0 := by omega
-  have h3 : padicValNat 2 ((x + 1) * (x - 1)) ≥ 3 := by
+  have hx2 : x ∸ 1 ≠ 0 := by omega
+  have h3 : padicValNat 2 ((x + 1) * (x ∸ 1)) ≥ 3 := by
     refine (padicValNat_dvd_iff_le (by positivity)).mp ?_
-    simp [← Nat.pow_two_sub_pow_two x 1]
-    grind [Nat.eight_dvd_sq_sub_one_of_odd]
+    simp [← Nat.sq_monus_sq x 1]
+    grind [Nat.eight_dvd_sq_monus_one_of_odd]
   rw [padicValNat.mul hx1 hx2] at h3
   have := pow_two_sub_one h1x hx hn hneven
   omega
@@ -379,9 +380,9 @@ lemma pow_two_sub_one_ge (h1x : 1 < x) (hx : ¬2 ∣ x) (hn : n ≠ 0) (hneven :
 variable {p : ℕ} [hp : Fact p.Prime] (hp1 : Odd p)
 include hp hp1
 
-theorem pow_sub_pow (hyx : y < x) (hxy : p ∣ x - y) (hx : ¬p ∣ x) {n : ℕ} (hn : n ≠ 0) :
-    haveI : x ^ n - y ^ n ≠ 0 := Nat.sub_ne_zero_of_lt (Nat.pow_lt_pow_left hyx hn)
-    padicValNat p (x ^ n - y ^ n) = padicValNat p (x - y) + padicValNat p n := by
+theorem pow_sub_pow (hyx : y < x) (hxy : p ∣ x ∸ y) (hx : ¬p ∣ x) {n : ℕ} (hn : n ≠ 0) :
+    haveI : x ^ n ∸ y ^ n ≠ 0 := Nat.monus_ne_zero_of_lt (Nat.pow_lt_pow_left hyx hn)
+    padicValNat p (x ^ n ∸ y ^ n) = padicValNat p (x ∸ y) + padicValNat p n := by
   rw [← Nat.cast_inj (R := ℕ∞), Nat.cast_add]
   iterate 3 rw [padicValNat_eq_emultiplicity]
   exact Nat.emultiplicity_pow_sub_pow hp.out hp1 hxy hx n

@@ -91,7 +91,7 @@ lemma chainLength_smul {x} (hx : x ∈ rootSpace H (chainTop α β hα.coe_ne_ze
   rw [Nat.cast_smul_eq_nsmul, chainLength_nsmul _ _ hα hx]
 
 lemma apply_coroot_eq_cast' :
-    β (coroot α) = ↑(chainLength α β hα - 2 * chainTopCoeff α β hα.coe_ne_zero : ℤ) := by
+    β (coroot α) = ↑((chainLength α β hα : ℤ) - 2 * (chainTopCoeff α β hα.coe_ne_zero : ℤ)) := by
   obtain ⟨x, hx, x_ne0⟩ := (chainTop α β hα.coe_ne_zero).exists_ne_zero
   have := chainLength_smul _ _ hα hx
   rw [lie_eq_smul_of_mem_rootSpace hx, ← sub_eq_zero, ← sub_smul,
@@ -142,22 +142,22 @@ lemma chainTopCoeff_le_chainLength : chainTopCoeff α β hα.coe_ne_zero ≤ cha
   rw [← not_lt, ← Nat.succ_le_iff]
   intro e
   apply genWeightSpace_nsmul_add_ne_bot_of_le α β hα.coe_ne_zero
-    (Nat.sub_le (chainTopCoeff α β hα.coe_ne_zero) (chainLength α β hα).succ)
-  rw [← Nat.cast_smul_eq_nsmul ℤ, Nat.cast_sub e, sub_smul, sub_eq_neg_add,
+    (Nat.monus_le (chainTopCoeff α β hα.coe_ne_zero) (chainLength α β hα).succ)
+  rw [← Nat.cast_smul_eq_nsmul ℤ, Nat.cast_monus e, sub_smul, sub_eq_neg_add,
     add_assoc, ← coe_chainTop, Nat.cast_smul_eq_nsmul]
   exact rootSpace_neg_nsmul_add_chainTop_of_lt α β hα (Nat.lt_succ_self _)
 
 lemma chainBotCoeff_add_chainTopCoeff :
     chainBotCoeff α β hα.coe_ne_zero + chainTopCoeff α β hα.coe_ne_zero = chainLength α β hα := by
   apply le_antisymm
-  · rw [← Nat.le_sub_iff_add_le (chainTopCoeff_le_chainLength α β hα),
+  · rw [← Nat.le_monus_iff_add_le (chainTopCoeff_le_chainLength α β hα),
       ← not_lt, ← Nat.succ_le_iff, chainBotCoeff]
     intro e
-    have e' : chainLength α β hα - chainTopCoeff α β hα.coe_ne_zero + 1 ≤
+    have e' : chainLength α β hα ∸ chainTopCoeff α β hα.coe_ne_zero + 1 ≤
         chainTopCoeff (-α) β hα.neg.coe_ne_zero := e
     apply genWeightSpace_nsmul_add_ne_bot_of_le _ _ hα.neg.coe_ne_zero e'
     rw [← Nat.cast_smul_eq_nsmul ℤ, Nat.cast_succ,
-      Nat.cast_sub (chainTopCoeff_le_chainLength α β hα),
+      Nat.cast_monus (chainTopCoeff_le_chainLength α β hα),
       LieModule.Weight.coe_neg, smul_neg, ← neg_smul, neg_add_rev, neg_sub, sub_eq_neg_add,
       ← add_assoc, ← neg_add_rev, add_smul, add_assoc, ← coe_chainTop, neg_smul,
       ← @Nat.cast_one ℤ, ← Nat.cast_add, Nat.cast_smul_eq_nsmul]
@@ -180,7 +180,8 @@ lemma chainBotCoeff_le_chainLength : chainBotCoeff α β hα.coe_ne_zero ≤ cha
 /-- If `β - qα ... β ... β + rα` is the `α`-chain through `β`, then
   `β (coroot α) = q - r`. In particular, it is an integer. -/
 lemma apply_coroot_eq_cast :
-    β (coroot α) = (chainBotCoeff α β hα.coe_ne_zero - chainTopCoeff α β hα.coe_ne_zero : ℤ) := by
+    β (coroot α) =
+      ↑((chainBotCoeff α β hα.coe_ne_zero : ℤ) - (chainTopCoeff α β hα.coe_ne_zero : ℤ)) := by
   rw [apply_coroot_eq_cast' α β hα, ← chainTopCoeff_add_chainBotCoeff α β hα]; congr 1; lia
 
 lemma le_chainBotCoeff_of_rootSpace_ne_top (n : ℤ) (hn : rootSpace H (-n • α + β) ≠ ⊥) :
@@ -203,7 +204,7 @@ lemma rootSpace_zsmul_add_ne_bot_iff (n : ℤ) :
       (by rwa [neg_smul, Weight.coe_neg, smul_neg, neg_neg])
     simpa only [chainBotCoeff, Weight.coe_neg, neg_neg] using this
   · rintro ⟨h₁, h₂⟩
-    set k := chainTopCoeff α β hα.coe_ne_zero - n with hk; clear_value k
+    set k := (chainTopCoeff α β hα.coe_ne_zero : ℤ) - n with hk; clear_value k
     lift k to ℕ using (by rw [hk, le_sub_iff_add_le, zero_add]; exact h₁)
     rw [eq_sub_iff_add_eq, ← eq_sub_iff_add_eq'] at hk
     subst hk
@@ -242,7 +243,7 @@ lemma exists_mem_rootSpace_lie_ne_zero
       have := (rootSpace_zsmul_add_ne_bot_iff α β hα 1).mp <| by rwa [one_smul]
       exact_mod_cast this.1
     obtain ⟨n, hn⟩ : ∃ n, chainTopCoeff α β hα.coe_ne_zero = n + 1 :=
-      ⟨chainTopCoeff α β hα.coe_ne_zero - 1, by lia⟩
+      ⟨chainTopCoeff α β hα.coe_ne_zero ∸ 1, by lia⟩
     have h_prim : ef_sl2.HasPrimitiveVectorWith x (chainLength α β hα : K) :=
       { ne_zero := hx₀
         lie_h := (chainLength_smul α β hα hx).symm
@@ -259,7 +260,7 @@ lemma exists_mem_rootSpace_lie_ne_zero
 
 lemma chainTopCoeff_of_eq_zsmul_add
     (hα : α.IsNonZero) (β' : Weight K H L) (n : ℤ) (hβ' : (β' : H → K) = n • α + β) :
-    chainTopCoeff α β' hα.coe_ne_zero = chainTopCoeff α β hα.coe_ne_zero - n := by
+    chainTopCoeff α β' hα.coe_ne_zero = (chainTopCoeff α β hα.coe_ne_zero : ℤ) - n := by
   apply le_antisymm
   · refine le_sub_iff_add_le.mpr ((rootSpace_zsmul_add_ne_bot_iff α β hα _).mp ?_).1
     rw [add_smul, add_assoc, ← hβ', ← coe_chainTop]
@@ -358,10 +359,12 @@ lemma eq_neg_one_or_eq_zero_or_eq_one_of_eq_smul
       mul_eq_mul_left_iff, OfNat.ofNat_ne_zero, or_false] at H
     rw [← Int.cast_natCast, ← Int.cast_natCast (chainTopCoeff α β hα.coe_ne_zero),
       ← Int.cast_sub] at H
-    have := (rootSpace_zsmul_add_ne_bot_iff_mem α 0 hα (n - chainTopCoeff α β hα.coe_ne_zero)).mp
-      (by rw [← Int.cast_smul_eq_zsmul K, ← H, ← h, FunLike.coe_zero, add_zero]; exact β.2)
+    have := (rootSpace_zsmul_add_ne_bot_iff_mem α 0 hα
+      ((n : ℤ) - (chainTopCoeff α β hα.coe_ne_zero : ℤ))).mp <| by
+      rw [← Int.cast_smul_eq_zsmul K, ← H, ← h, FunLike.coe_zero, add_zero]
+      exact β.2
     rw [chainTopCoeff_zero_right α hα, chainBotCoeff_zero_right α hα, Nat.cast_one] at this
-    set k' : ℤ := n - chainTopCoeff α β hα.coe_ne_zero
+    set k' : ℤ := (n : ℤ) - (chainTopCoeff α β hα.coe_ne_zero : ℤ)
     subst H
     have : k' ∈ ({-1, 0, 1} : Finset ℤ) := by
       change k' ∈ Finset.Icc (-1 : ℤ) (1 : ℤ)
@@ -370,8 +373,11 @@ lemma eq_neg_one_or_eq_zero_or_eq_one_of_eq_smul
       Int.cast_zero, Int.cast_neg, Int.cast_one] using this
   · apply_fun (· / 2) at H
     rw [hn, smul_eq_mul] at H
-    have hk : k = n + 2⁻¹ - chainTopCoeff α β hα.coe_ne_zero := by simpa [sub_div, add_div] using H
-    have := (rootSpace_zsmul_add_ne_bot_iff α β hα (chainTopCoeff α β hα.coe_ne_zero - n)).mpr ?_
+    have hk : k = (n : K) + 2⁻¹ - (chainTopCoeff α β hα.coe_ne_zero : K) := by
+      simpa [sub_div, add_div] using H
+    have :=
+      (rootSpace_zsmul_add_ne_bot_iff α β hα
+        ((chainTopCoeff α β hα.coe_ne_zero : ℤ) - (n : ℤ))).mpr ?_
     swap
     · simp only [tsub_le_iff_right, le_add_iff_nonneg_right, Nat.cast_nonneg, neg_sub, true_and]
       rw [← Nat.cast_add, chainBotCoeff_add_chainTopCoeff α β hα, hn]
@@ -433,7 +439,7 @@ def rootSystem :
 instance : (rootSystem H).IsRootSystem :=
   RootPairing.isRootSystem_mk'' fun α β ↦
     have hβ : β.1.IsNonZero := (Finset.mem_filter.mp β.2).2
-    ⟨chainBotCoeff β.1 α.1 hβ.coe_ne_zero - chainTopCoeff β.1 α.1 hβ.coe_ne_zero,
+    ⟨(chainBotCoeff β.1 α.1 hβ.coe_ne_zero : ℤ) - (chainTopCoeff β.1 α.1 hβ.coe_ne_zero : ℤ),
       by simp [apply_coroot_eq_cast β.1 α.1 hβ]⟩
 
 @[simp]
@@ -471,7 +477,7 @@ lemma biSup_corootSubmodule_eq_cartan :
 instance : (rootSystem H).IsCrystallographic where
   exists_value α β :=
     have hβ : β.1.IsNonZero := (Finset.mem_filter.mp β.2).2
-    ⟨chainBotCoeff β.1 α.1 hβ.coe_ne_zero - chainTopCoeff β.1 α.1 hβ.coe_ne_zero,
+    ⟨(chainBotCoeff β.1 α.1 hβ.coe_ne_zero : ℤ) - (chainTopCoeff β.1 α.1 hβ.coe_ne_zero : ℤ),
       by simp [apply_coroot_eq_cast β.1 α.1 hβ]⟩
 
 instance : (rootSystem H).IsReduced where

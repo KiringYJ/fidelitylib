@@ -5,6 +5,7 @@ Authors: Mitchell Horner
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.SpecificLimits.Basic
 public import Mathlib.Analysis.Asymptotics.AsymptoticEquivalent
 public import Mathlib.Data.Nat.Cast.Field
@@ -37,13 +38,13 @@ lemma isEquivalent_descFactorial (k : ℕ) :
     refine IsEquivalent.mul ?_ h
     have hnorm : Tendsto (fun n : ℕ ↦ ‖(n : ℝ)‖) atTop atTop :=
       tendsto_natCast_atTop_atTop.congr' (by simp)
-    have hsub : (fun n : ℕ ↦ (n : ℝ) - k) ~[atTop] fun n ↦ (n : ℝ) := by
+    have hsub : (fun n : ℕ ↦ (n : ℝ) - (k : _root_.Real)) ~[atTop] fun n ↦ (n : ℝ) := by
       simpa only [sub_eq_add_neg] using
         (IsEquivalent.refl.add_const_of_norm_tendsto_atTop hnorm (c := -(k : ℝ)))
     apply hsub.congr_left
     filter_upwards [eventually_ge_atTop k] with n hn
-    change (n : ℝ) - k = ((n - k : ℕ) : ℝ)
-    exact (Nat.cast_sub hn).symm
+    change (n : ℝ) - (k : _root_.Real) = ((n ∸ k : ℕ) : ℝ)
+    exact (Nat.cast_monus hn).symm
 
 /-- `n.choose k` is asymptotically equivalent to `n^k / k!`. -/
 theorem isEquivalent_choose (k : ℕ) :

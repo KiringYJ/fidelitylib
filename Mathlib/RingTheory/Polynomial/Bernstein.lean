@@ -5,6 +5,7 @@ Authors: Kim Morrison
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.MvPolynomial.PDeriv
 public import Mathlib.Algebra.Polynomial.AlgebraMap
 public import Mathlib.Algebra.Polynomial.Derivative
@@ -53,7 +54,7 @@ variable (R : Type*) [CommRing R]
 Although the coefficients are integers, it is convenient to work over an arbitrary commutative ring.
 -/
 def bernsteinPolynomial (n ν : ℕ) : R[X] :=
-  (choose n ν : R[X]) * X ^ ν * (1 - X) ^ (n - ν)
+  (choose n ν : R[X]) * X ^ ν * (1 - X) ^ (n ∸ ν)
 
 example : bernsteinPolynomial ℤ 3 2 = 3 * X ^ 2 - 3 * X ^ 3 := by
   norm_num [bernsteinPolynomial, choose]
@@ -75,11 +76,11 @@ theorem map (f : R →+* S) (n ν : ℕ) :
 end
 
 theorem flip (n ν : ℕ) (h : ν ≤ n) :
-    (bernsteinPolynomial R n ν).comp (1 - X) = bernsteinPolynomial R n (n - ν) := by
-  simp [bernsteinPolynomial, h, tsub_tsub_assoc, mul_right_comm]
+    (bernsteinPolynomial R n ν).comp (1 - X) = bernsteinPolynomial R n (n ∸ ν) := by
+  simp [bernsteinPolynomial, h, Nat.monus_monus_cancel_of_le h, mul_right_comm]
 
 theorem flip' (n ν : ℕ) (h : ν ≤ n) :
-    bernsteinPolynomial R n ν = (bernsteinPolynomial R n (n - ν)).comp (1 - X) := by
+    bernsteinPolynomial R n ν = (bernsteinPolynomial R n (n ∸ ν)).comp (1 - X) := by
   simp [← flip _ _ _ h, Polynomial.comp_assoc]
 
 theorem eval_at_0 (n ν : ℕ) : (bernsteinPolynomial R n ν).eval 0 = if ν = 0 then 1 else 0 := by
@@ -93,21 +94,21 @@ theorem eval_at_1 (n ν : ℕ) : (bernsteinPolynomial R n ν).eval 1 = if ν = n
   split_ifs with h
   · subst h; simp
   · obtain hνn | hnν := Ne.lt_or_gt h
-    · simp [zero_pow <| Nat.sub_ne_zero_of_lt hνn]
+    · simp [zero_pow <| Nat.monus_ne_zero_of_lt hνn]
     · simp [Nat.choose_eq_zero_of_lt hnν]
 
 theorem derivative_succ_aux (n ν : ℕ) :
     Polynomial.derivative (bernsteinPolynomial R (n + 1) (ν + 1)) =
       (n + 1) * (bernsteinPolynomial R n ν - bernsteinPolynomial R n (ν + 1)) := by
   rw [bernsteinPolynomial]
-  suffices ((n + 1).choose (ν + 1) : R[X]) * ((↑(ν + 1 : ℕ) : R[X]) * X ^ ν) * (1 - X) ^ (n - ν) -
-      ((n + 1).choose (ν + 1) : R[X]) * X ^ (ν + 1) * ((↑(n - ν) : R[X]) * (1 - X) ^ (n - ν - 1)) =
-      (↑(n + 1) : R[X]) * ((n.choose ν : R[X]) * X ^ ν * (1 - X) ^ (n - ν) -
-        (n.choose (ν + 1) : R[X]) * X ^ (ν + 1) * (1 - X) ^ (n - (ν + 1))) by
-    simpa [Polynomial.derivative_pow, ← sub_eq_add_neg, Nat.succ_sub_succ_eq_sub,
+  suffices ((n + 1).choose (ν + 1) : R[X]) * ((↑(ν + 1 : ℕ) : R[X]) * X ^ ν) * (1 - X) ^ (n ∸ ν) -
+      ((n + 1).choose (ν + 1) : R[X]) * X ^ (ν + 1) * ((↑(n ∸ ν) : R[X]) * (1 - X) ^ (n ∸ ν ∸ 1)) =
+      (↑(n + 1) : R[X]) * ((n.choose ν : R[X]) * X ^ ν * ((1 : R[X]) - X) ^ (n ∸ ν) -
+        (n.choose (ν + 1) : R[X]) * X ^ (ν + 1) * ((1 : R[X]) - X) ^ (n ∸ (ν + 1))) by
+    simpa [Polynomial.derivative_pow, ← sub_eq_add_neg, Nat.succ_monus_succ,
       Polynomial.derivative_mul, Polynomial.derivative_natCast, zero_mul,
       Nat.cast_add, algebraMap.coe_one, Polynomial.derivative_X, mul_one, zero_add,
-      Polynomial.derivative_sub, Polynomial.derivative_one, zero_sub, mul_neg, Nat.sub_zero,
+      Polynomial.derivative_sub, Polynomial.derivative_one, zero_sub, mul_neg, Nat.monus_zero,
       bernsteinPolynomial, map_add, map_natCast, Nat.cast_one]
   conv_rhs => rw [mul_sub]
   -- We'll prove the two terms match up separately.
@@ -116,7 +117,7 @@ theorem derivative_succ_aux (n ν : ℕ) :
     apply congr (congr_arg (· * ·) (congr (congr_arg (· * ·) _) rfl)) rfl
     -- Now it's just about binomial coefficients
     exact mod_cast congr_arg (fun m : ℕ => (m : R[X])) (Nat.add_one_mul_choose_eq n ν).symm
-  · rw [← tsub_add_eq_tsub_tsub, ← mul_assoc, ← mul_assoc]; congr 1
+  · rw [← Nat.monus_add_eq, ← mul_assoc, ← mul_assoc]; congr 1
     rw [mul_comm, ← mul_assoc, ← mul_assoc]; congr 1
     norm_cast
     congr 1
@@ -126,13 +127,13 @@ theorem derivative_succ_aux (n ν : ℕ) :
     · apply mul_comm
 
 theorem derivative_succ (n ν : ℕ) : Polynomial.derivative (bernsteinPolynomial R n (ν + 1)) =
-    n * (bernsteinPolynomial R (n - 1) ν - bernsteinPolynomial R (n - 1) (ν + 1)) := by
+    n * (bernsteinPolynomial R (n ∸ 1) ν - bernsteinPolynomial R (n ∸ 1) (ν + 1)) := by
   cases n
   · simp [bernsteinPolynomial]
   · rw [Nat.cast_succ]; apply derivative_succ_aux
 
 theorem derivative_zero (n : ℕ) :
-    Polynomial.derivative (bernsteinPolynomial R n 0) = -n * bernsteinPolynomial R (n - 1) 0 := by
+    Polynomial.derivative (bernsteinPolynomial R n 0) = -n * bernsteinPolynomial R (n ∸ 1) 0 := by
   simp [bernsteinPolynomial, Polynomial.derivative_pow]
 
 theorem iterate_derivative_at_0_eq_zero_of_lt (n : ℕ) {ν k : ℕ} :
@@ -150,8 +151,8 @@ theorem iterate_derivative_at_0_eq_zero_of_lt (n : ℕ) {ν k : ℕ} :
       intro h
       apply mul_eq_zero_of_right
       rw [ih _ _ (Nat.le_of_succ_le h), sub_zero]
-      convert! ih _ _ (Nat.pred_le_pred h)
-      exact (Nat.succ_pred_eq_of_pos (k.succ_pos.trans_le h)).symm
+      convert! ih _ _ (Nat.monus_one_le_monus_one h)
+      exact (Nat.succ_monus_one_of_pos (k.succ_pos.trans_le h)).symm
 
 @[simp]
 theorem iterate_derivative_succ_at_0_eq_zero (n ν : ℕ) :
@@ -163,22 +164,22 @@ open Polynomial
 @[simp]
 theorem iterate_derivative_at_0 (n ν : ℕ) :
     (Polynomial.derivative^[ν] (bernsteinPolynomial R n ν)).eval 0 =
-      (ascPochhammer R ν).eval ((n - (ν - 1) : ℕ) : R) := by
+      (ascPochhammer R ν).eval ((n ∸ (ν ∸ 1) : ℕ) : R) := by
   by_cases! h : ν ≤ n
   · induction ν generalizing n with
     | zero => simp [eval_at_0]
     | succ ν ih =>
-      have h' : ν ≤ n - 1 := le_tsub_of_add_le_right h
-      simp only [derivative_succ, ih (n - 1) h', iterate_derivative_succ_at_0_eq_zero,
-        Nat.succ_sub_succ_eq_sub, sub_zero, iterate_derivative_sub,
+      have h' : ν ≤ n ∸ 1 := Nat.le_monus_of_add_le h
+      simp only [derivative_succ, ih (n ∸ 1) h', iterate_derivative_succ_at_0_eq_zero,
+        Nat.succ_monus_succ, sub_zero, iterate_derivative_sub,
         iterate_derivative_natCast_mul, eval_one, eval_mul, eval_add, eval_sub, eval_X, eval_comp,
         eval_natCast, Function.comp_apply, Function.iterate_succ, ascPochhammer_succ_left]
       obtain rfl | h'' := ν.eq_zero_or_pos
       · simp
-      · have : n - 1 - (ν - 1) = n - ν := by lia
-        rw [this, ascPochhammer_eval_succ, Nat.sub_zero]
-        rw_mod_cast [tsub_add_cancel_of_le (h'.trans n.pred_le)]
-  · rw [tsub_eq_zero_iff_le.mpr (Nat.le_sub_one_of_lt h), eq_zero_of_lt R h]
+      · have : n ∸ 1 ∸ (ν ∸ 1) = n ∸ ν := by lia
+        rw [this, ascPochhammer_eval_succ, Nat.monus_zero]
+        rw_mod_cast [Nat.monus_add_cancel_of_le (h'.trans (Nat.monus_le n 1))]
+  · rw [Nat.monus_eq_zero_iff_le.mpr (Nat.le_monus_one_of_lt h), eq_zero_of_lt R h]
     simp [pos_iff_ne_zero.mp (pos_of_gt h)]
 
 theorem iterate_derivative_at_0_ne_zero [CharZero R] (n ν : ℕ) (h : ν ≤ n) :
@@ -189,8 +190,8 @@ theorem iterate_derivative_at_0_ne_zero [CharZero R] (n ν : ℕ) (h : ν ≤ n)
   apply ne_of_gt
   obtain rfl | h' := Nat.eq_zero_or_pos ν
   · simp
-  · rw [← Nat.succ_pred_eq_of_pos h'] at h
-    exact ascPochhammer_pos _ _ (tsub_pos_of_lt (Nat.lt_of_succ_le h))
+  · rw [← Nat.succ_monus_one_of_pos h'] at h
+    exact ascPochhammer_pos _ _ (Nat.monus_pos_of_lt (Nat.lt_of_succ_le h))
 
 /-!
 Rather than redoing the work of evaluating the derivatives at 1,
@@ -199,15 +200,15 @@ we use the symmetry of the Bernstein polynomials.
 
 
 theorem iterate_derivative_at_1_eq_zero_of_lt (n : ℕ) {ν k : ℕ} :
-    k < n - ν → (Polynomial.derivative^[k] (bernsteinPolynomial R n ν)).eval 1 = 0 := by
+    k < n ∸ ν → (Polynomial.derivative^[k] (bernsteinPolynomial R n ν)).eval 1 = 0 := by
   intro w
-  rw [flip' _ _ _ (tsub_pos_iff_lt.mp (pos_of_gt w)).le]
+  rw [flip' _ _ _ (Nat.monus_pos_iff_lt.mp (pos_of_gt w)).le]
   simp [Polynomial.eval_comp, iterate_derivative_at_0_eq_zero_of_lt R n w]
 
 @[simp]
 theorem iterate_derivative_at_1 (n ν : ℕ) (h : ν ≤ n) :
-    (Polynomial.derivative^[n - ν] (bernsteinPolynomial R n ν)).eval 1 =
-      (-1) ^ (n - ν) * (ascPochhammer R (n - ν)).eval (ν + 1 : R) := by
+    (Polynomial.derivative^[n ∸ ν] (bernsteinPolynomial R n ν)).eval 1 =
+      (-1) ^ (n ∸ ν) * (ascPochhammer R (n ∸ ν)).eval (ν + 1 : R) := by
   rw [flip' _ _ _ h]
   simp only [iterate_derivative_comp_one_sub_X, eval_mul, eval_pow, eval_neg, eval_one, eval_comp,
     eval_sub, eval_X, sub_self, iterate_derivative_at_0]
@@ -218,7 +219,7 @@ theorem iterate_derivative_at_1 (n ν : ℕ) (h : ν ≤ n) :
     lia
 
 theorem iterate_derivative_at_1_ne_zero [CharZero R] (n ν : ℕ) (h : ν ≤ n) :
-    (Polynomial.derivative^[n - ν] (bernsteinPolynomial R n ν)).eval 1 ≠ 0 := by
+    (Polynomial.derivative^[n ∸ ν] (bernsteinPolynomial R n ν)).eval 1 ≠ 0 := by
   rw [bernsteinPolynomial.iterate_derivative_at_1 _ _ _ h, Ne, neg_one_pow_mul_eq_zero_iff, ←
     Nat.cast_succ, ← ascPochhammer_eval_cast, ← Nat.cast_zero, Nat.cast_inj]
   exact (ascPochhammer_pos _ _ (Nat.succ_pos ν)).ne'
@@ -240,7 +241,7 @@ theorem linearIndependent_aux (n k : ℕ) (h : k ≤ n + 1) :
       simp only [add_le_add_iff_right] at h
       simp only [Fin.val_last, Fin.init_def]
       dsimp
-      apply notMem_span_of_apply_notMem_span_image (@Polynomial.derivative ℚ _ ^ (n - k))
+      apply notMem_span_of_apply_notMem_span_image (@Polynomial.derivative ℚ _ ^ (n ∸ k))
       -- Note: https://github.com/leanprover-community/mathlib4/pull/8386 had to change `span_image` into `span_image _`
       simp only [not_exists, not_and, Submodule.mem_map, Submodule.span_image _]
       intro p m
@@ -248,13 +249,13 @@ theorem linearIndependent_aux (n k : ℕ) (h : k ≤ n + 1) :
       simp only [Module.End.pow_apply]
       -- The right-hand side is nonzero,
       -- so it will suffice to show the left-hand side is always zero.
-      suffices (Polynomial.derivative^[n - k] p).eval 1 = 0 by
+      suffices (Polynomial.derivative^[n ∸ k] p).eval 1 = 0 by
         rw [this]
         exact (iterate_derivative_at_1_ne_zero ℚ n k h).symm
       refine span_induction ?_ ?_ ?_ ?_ m
       · simp only [Set.mem_range, forall_exists_index, forall_apply_eq_imp_iff]
         rintro ⟨a, w⟩; simp only
-        rw [iterate_derivative_at_1_eq_zero_of_lt ℚ n ((tsub_lt_tsub_iff_left_of_le h).mpr w)]
+        rw [iterate_derivative_at_1_eq_zero_of_lt ℚ n ((Nat.monus_lt_monus_iff_left_of_le h).mpr w)]
       · simp
       · intro x y _ _ hx hy; simp [hx, hy]
       · intro a x _ h; simp [h]
@@ -297,12 +298,12 @@ theorem sum_smul (n : ℕ) :
   -- On the left-hand side we'll use the binomial theorem, then simplify.
   · -- We first prepare a tedious rewrite:
     have w : ∀ k : ℕ, k • bernsteinPolynomial R n k =
-        (k : R[X]) * Polynomial.X ^ (k - 1) * (1 - Polynomial.X) ^ (n - k) * (n.choose k : R[X]) *
+        (k : R[X]) * Polynomial.X ^ (k ∸ 1) * (1 - Polynomial.X) ^ (n ∸ k) * (n.choose k : R[X]) *
           Polynomial.X := by
       rintro (_ | k)
       · simp
       · rw [bernsteinPolynomial]
-        simp only [← natCast_mul, Nat.add_succ_sub_one, add_zero, pow_succ]
+        simp only [← natCast_mul, Nat.add_succ_monus_one, add_zero, pow_succ]
         push_cast
         ring
     rw [add_pow, map_sum (pderiv true), map_sum (MvPolynomial.aeval e), Finset.sum_mul]
@@ -318,8 +319,8 @@ theorem sum_smul (n : ℕ) :
       one_pow, add_zero, mul_one]
 
 theorem sum_mul_smul (n : ℕ) :
-    (∑ ν ∈ Finset.range (n + 1), (ν * (ν - 1)) • bernsteinPolynomial R n ν) =
-      (n * (n - 1)) • X ^ 2 := by
+    (∑ ν ∈ Finset.range (n + 1), (ν * (ν ∸ 1)) • bernsteinPolynomial R n ν) =
+      (n * (n ∸ 1)) • X ^ 2 := by
   -- We calculate the second `x`-derivative of `(x+y)^n`, evaluated at `y=(1-x)`,
   -- either directly or by using the binomial theorem.
   -- We'll work in `MvPolynomial Bool R`.
@@ -333,14 +334,14 @@ theorem sum_mul_smul (n : ℕ) :
   trans MvPolynomial.aeval e (pderiv true (pderiv true ((x + y) ^ n))) * X ^ 2
   -- On the left-hand side we'll use the binomial theorem, then simplify.
   · -- We first prepare a tedious rewrite:
-    have w : ∀ k : ℕ, (k * (k - 1)) • bernsteinPolynomial R n k =
-        (n.choose k : R[X]) * ((1 - Polynomial.X) ^ (n - k) *
-          ((k : R[X]) * ((↑(k - 1) : R[X]) * Polynomial.X ^ (k - 1 - 1)))) * Polynomial.X ^ 2 := by
+    have w : ∀ k : ℕ, (k * (k ∸ 1)) • bernsteinPolynomial R n k =
+        (n.choose k : R[X]) * ((1 - Polynomial.X) ^ (n ∸ k) *
+          ((k : R[X]) * ((↑(k ∸ 1) : R[X]) * Polynomial.X ^ (k ∸ 1 ∸ 1)))) * Polynomial.X ^ 2 := by
       rintro (_ | _ | k)
       · simp
       · simp
       · rw [bernsteinPolynomial]
-        simp only [← natCast_mul, Nat.add_succ_sub_one, add_zero, pow_succ]
+        simp only [← natCast_mul, Nat.add_succ_monus_one, add_zero, pow_succ]
         push_cast
         ring
     rw [add_pow, map_sum (pderiv true), map_sum (pderiv true), map_sum (MvPolynomial.aeval e),
@@ -365,7 +366,7 @@ which we'll want later.
 theorem variance (n : ℕ) :
     (∑ ν ∈ Finset.range (n + 1), (n • Polynomial.X - (ν : R[X])) ^ 2 * bernsteinPolynomial R n ν) =
       n • Polynomial.X * ((1 : R[X]) - Polynomial.X) := by
-  have p : ((((Finset.range (n + 1)).sum fun ν => (ν * (ν - 1)) • bernsteinPolynomial R n ν) +
+  have p : ((((Finset.range (n + 1)).sum fun ν => (ν * (ν ∸ 1)) • bernsteinPolynomial R n ν) +
       (1 - (2 * n) • Polynomial.X) * (Finset.range (n + 1)).sum fun ν =>
         ν • bernsteinPolynomial R n ν) + n ^ 2 • X ^ 2 *
           (Finset.range (n + 1)).sum fun ν => bernsteinPolynomial R n ν) = _ :=

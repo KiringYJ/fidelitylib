@@ -5,6 +5,7 @@ Authors: Anatole Dedecker, Luigi Massacci
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Calculus.ContDiff.Bounds
 public import Mathlib.Analysis.InnerProductSpace.Basic
 public import Mathlib.MeasureTheory.Function.Holder
@@ -1015,7 +1016,7 @@ where finally
     calc
       ‖iteratedFDeriv ℝ k (fun y ↦ B (φ y) (g y)) x‖
         ≤ ‖B‖ * ∑ i ∈ Finset.range (k + 1), (k.choose i : ℝ) * ‖iteratedFDeriv ℝ i φ x‖ *
-            ‖iteratedFDeriv ℝ (k - i) g x‖ := by
+            ‖iteratedFDeriv ℝ (k ∸ i) g x‖ := by
           simpa using (B.bilinearRestrictScalars ℝ).norm_iteratedFDeriv_le_of_bilinear
             φ.contDiff hg x (mod_cast hk)
       _ ≤ ‖B‖ * ∑ i ∈ Finset.range (k + 1), (k.choose i : ℝ) *
@@ -1028,7 +1029,7 @@ where finally
               (Seminorm.le_finset_sup_apply (p := ContDiffMapSupportedIn.seminormFamily 𝕜 E F₁ n K)
                 (i := ⟨i, hik⟩)
                 (Finset.mem_subtype.2 (Finset.mem_Iic.2 (mem_range_succ_iff.mp hi))))
-          · exact hgC₀ (k - i) (Nat.sub_le k i) x hx
+          · exact hgC₀ (k ∸ i) (Nat.monus_le k i) x hx
       _ = ‖B‖ * 2 ^ k * ‖C₀‖ * (((Finset.Iic k).subtype fun j : ℕ ↦ (j : ℕ∞) ≤ n).sup
             (ContDiffMapSupportedIn.seminormFamily 𝕜 E F₁ n K)) φ := by
           simp_rw [← Finset.sum_mul, ← Nat.cast_sum, Nat.sum_range_choose]

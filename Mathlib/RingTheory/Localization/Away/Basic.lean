@@ -5,6 +5,7 @@ Authors: Kenny Lau, Mario Carneiro, Johan Commelin, Amelia Livingston, Anne Baan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Algebra.Pi
 public import Mathlib.GroupTheory.MonoidLocalization.Away
 public import Mathlib.RingTheory.Ideal.Maps
@@ -587,10 +588,10 @@ theorem existsUnique_algebraMap_eq_of_span_eq_top (s : Set R) (span_eq : Ideal.s
   obtain ⟨s, rfl⟩ := finset_eq
   choose n r eq using fun a ↦ Away.surj a.1 (f a)
   let N := s.attach.sup n
-  let r a := a ^ (N - n a) * r a
+  let r a := a ^ (N ∸ n a) * r a
   have eq a : f a * algebraMap R _ (a ^ N) = algebraMap R _ (r a) := by
     rw [map_mul, ← eq, mul_left_comm, ← map_pow, ← map_mul, ← pow_add,
-      Nat.sub_add_cancel (Finset.le_sup <| s.mem_attach a)]
+      Nat.monus_add_cancel_of_le (Finset.le_sup <| s.mem_attach a)]
   have eq2 a b : ∃ N', (a * b) ^ N' * (r a * b ^ N) = (a * b) ^ N' * (r b * a ^ N) :=
     Away.exists_of_eq (S := Away (a * b : R)) _ <| by
       simp_rw [map_mul, ← Away.awayToAwayRight_eq (S := Away a.1) a.1 b (r a),
@@ -600,7 +601,8 @@ theorem existsUnique_algebraMap_eq_of_span_eq_top (s : Set R) (span_eq : Ideal.s
   let N' := (s ×ˢ s).attach.sup fun a ↦ N'
     ⟨_, (Finset.mem_product.mp a.2).1⟩ ⟨_, (Finset.mem_product.mp a.2).2⟩
   have eq2 a b : (a * b) ^ N' * (r a * b ^ N) = (a * b) ^ N' * (r b * a ^ N) := by
-    dsimp only [N']; rw [← Nat.sub_add_cancel (Finset.le_sup <| (Finset.mem_attach _ ⟨⟨a, b⟩,
+    dsimp only [N']; rw [← Nat.monus_add_cancel_of_le
+      (Finset.le_sup <| (Finset.mem_attach _ ⟨⟨a, b⟩,
       Finset.mk_mem_product a.2 b.2⟩)), pow_add, mul_assoc, hN', ← mul_assoc]
   let N := N' + N
   let r a := a ^ N' * r a
@@ -664,23 +666,25 @@ theorem selfZPow_neg_natCast (d : ℕ) : selfZPow x B (-d) = mk' _ (1 : R) (Subm
 set_option backward.isDefEq.respectTransparency false in
 @[simp]
 theorem selfZPow_sub_natCast {n m : ℕ} :
-    selfZPow x B (n - m) = mk' _ (x ^ n) (Submonoid.pow x m) := by
+    selfZPow x B ((n : ℤ) - (m : ℤ)) = mk' _ (x ^ n) (Submonoid.pow x m) := by
   by_cases! h : m ≤ n
-  · rw [IsLocalization.eq_mk'_iff_mul_eq, Submonoid.pow_apply, Subtype.coe_mk, ← Int.ofNat_sub h,
-      selfZPow_natCast, ← map_pow, ← map_mul, ← pow_add, Nat.sub_add_cancel h]
-  · rw [← neg_sub, ← Int.ofNat_sub h.le, selfZPow_neg_natCast, IsLocalization.mk'_eq_iff_eq]
-    simp [Submonoid.pow_apply, ← pow_add, Nat.sub_add_cancel h.le]
+  · rw [IsLocalization.eq_mk'_iff_mul_eq, Submonoid.pow_apply, Subtype.coe_mk,
+      ← Nat.intCast_monus_of_le h, selfZPow_natCast, ← map_pow, ← map_mul, ← pow_add,
+      Nat.monus_add_cancel_of_le h]
+  · rw [← neg_sub, ← Nat.intCast_monus_of_le h.le, selfZPow_neg_natCast,
+      IsLocalization.mk'_eq_iff_eq]
+    simp [Submonoid.pow_apply, ← pow_add, Nat.monus_add_cancel_of_le h.le]
 
 @[simp]
 theorem selfZPow_add {n m : ℤ} : selfZPow x B (n + m) = selfZPow x B n * selfZPow x B m := by
   rcases le_or_gt 0 n with hn | hn <;> rcases le_or_gt 0 m with hm | hm
   · rw [selfZPow_of_nonneg _ _ hn, selfZPow_of_nonneg _ _ hm,
       selfZPow_of_nonneg _ _ (add_nonneg hn hm), Int.natAbs_add_of_nonneg hn hm, pow_add]
-  · have : n + m = n.natAbs - m.natAbs := by
+  · have : n + m = (n.natAbs : _root_.Int) - (m.natAbs : _root_.Int) := by
       rw [Int.natAbs_of_nonneg hn, Int.ofNat_natAbs_of_nonpos hm.le, sub_neg_eq_add]
     rw [selfZPow_of_nonneg _ _ hn, selfZPow_of_neg _ _ hm, this, selfZPow_sub_natCast,
       IsLocalization.mk'_eq_mul_mk'_one, map_pow]
-  · have : n + m = m.natAbs - n.natAbs := by
+  · have : n + m = (m.natAbs : _root_.Int) - (n.natAbs : _root_.Int) := by
       rw [Int.natAbs_of_nonneg hm, Int.ofNat_natAbs_of_nonpos hn.le, sub_neg_eq_add, add_comm]
     rw [selfZPow_of_nonneg _ _ hm, selfZPow_of_neg _ _ hn, this, selfZPow_sub_natCast,
       IsLocalization.mk'_eq_mul_mk'_one, map_pow, mul_comm]
@@ -738,7 +742,7 @@ theorem exists_reduced_fraction' {b : B} (hb : b ≠ 0) (hx : Irreducible x) :
     · exact IsLocalization.injective B (powers_le_nonZeroDivisors_of_noZeroDivisors hx.ne_zero)
   simp only [← hy] at H
   obtain ⟨m, a, hyp1, hyp2⟩ := WfDvdMonoid.max_power_factor ha₀ hx
-  refine ⟨a, m - d, ?_⟩
+  refine ⟨a, (m : _root_.Int) - (d : _root_.Int), ?_⟩
   rw [← mk'_one (M := Submonoid.powers x) B, selfZPow_pow_sub, selfZPow_natCast, selfZPow_natCast,
     ← map_pow _ _ d, mul_comm _ b, H, hyp2, map_mul, map_pow _ _ m]
   exact ⟨hyp1, congr_arg _ (IsLocalization.mk'_one _ _)⟩

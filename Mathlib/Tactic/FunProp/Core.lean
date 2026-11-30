@@ -416,9 +416,8 @@ def getDeclTheorems (funPropDecl : FunPropDecl) (funName : Name)
 
   let thms ← getTheoremsForFunction funName funPropDecl.funPropName
 
-  let thms := thms
-    |>.filter (fun thm => (isOrderedSubsetOf mainArgs thm.mainArgs))
-    |>.qsort (fun t s =>
+  let thms := thms.filter (fun thm => (isOrderedSubsetOf mainArgs thm.mainArgs))
+  let thms := thms.qsort (hi := thms.size ∸ 1) (fun t s =>
       let dt := (Int.ofNat t.appliedArgs - Int.ofNat appliedArgs).natAbs
       let ds := (Int.ofNat s.appliedArgs - Int.ofNat appliedArgs).natAbs
       match compare dt ds with
@@ -468,8 +467,7 @@ def getLocalTheorems (funPropDecl : FunPropDecl) (funOrigin : Origin)
     if let some thm := thm? then
       thms := thms.push thm
 
-  thms := thms
-    |>.qsort (fun t s =>
+  thms := thms.qsort (hi := thms.size ∸ 1) (fun t s =>
       let dt := (Int.ofNat t.appliedArgs - Int.ofNat appliedArgs).natAbs
       let ds := (Int.ofNat s.appliedArgs - Int.ofNat appliedArgs).natAbs
       match compare dt ds with

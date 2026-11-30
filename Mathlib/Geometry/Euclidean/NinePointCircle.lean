@@ -171,7 +171,7 @@ theorem eulerPoint_eq_smul_vsub_vadd_mongePoint {n : ℕ} [NeZero n] (s : Simple
     s.eulerPoint i = (n : ℝ)⁻¹ • (s.points i -ᵥ s.mongePoint (by omega)) +ᵥ
       s.mongePoint (by omega) := by
   have hm := s.smul_mongePoint_vsub_circumcenter_eq_smul_centroid_vsub hn
-  rw [Nat.cast_sub (by omega : 1 ≤ n), Nat.cast_one, Nat.cast_add, Nat.cast_one,
+  rw [Nat.cast_monus (by omega : 1 ≤ n), Nat.cast_one, Nat.cast_add, Nat.cast_one,
     sub_smul, one_smul] at hm
   have he : (n : ℝ) • (s.eulerPoint i -ᵥ s.circumcenter) =
       (s.points i -ᵥ s.circumcenter) +

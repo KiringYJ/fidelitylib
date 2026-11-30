@@ -34,7 +34,7 @@ p-series, Cauchy condensation test
 In this section we prove the Schlömilch's generalization of the Cauchy condensation test:
 for a strictly increasing `u : ℕ → ℕ` with ratio of successive differences bounded and an
 antitone `f : ℕ → ℝ≥0` or `f : ℕ → ℝ`, `∑ k, f k` converges if and only if
-so does `∑ k, (u (k + 1) - u k) * f (u k)`. Instead of giving a monolithic proof, we split it
+so does `∑ k, (u (k + 1) ∸ u k) * f (u k)`. Instead of giving a monolithic proof, we split it
 into a series of lemmas with explicit estimates of partial sums of each series in terms of the
 partial sums of the other series.
 -/
@@ -42,10 +42,10 @@ partial sums of the other series.
 /--
 A sequence `u` has the property that its ratio of successive differences is bounded
 when there is a positive real number `C` such that, for all n ∈ ℕ,
-(u (n + 2) - u (n + 1)) ≤ C * (u (n + 1) - u n)
+(u (n + 2) ∸ u (n + 1)) ≤ C * (u (n + 1) ∸ u n)
 -/
 def SuccDiffBounded (C : ℕ) (u : ℕ → ℕ) : Prop :=
-  ∀ n : ℕ, u (n + 2) - u (n + 1) ≤ C • (u (n + 1) - u n)
+  ∀ n : ℕ, u (n + 2) ∸ u (n + 1) ≤ C • (u (n + 1) ∸ u n)
 
 namespace Finset
 
@@ -54,11 +54,11 @@ variable {M : Type*} [AddCommMonoid M] [PartialOrder M] [IsOrderedAddMonoid M]
 
 theorem le_sum_schlomilch' (hf : ∀ ⦃m n⦄, 0 < m → m ≤ n → f n ≤ f m) (h_pos : ∀ n, 0 < u n)
     (hu : Monotone u) (n : ℕ) :
-    (∑ k ∈ Ico (u 0) (u n), f k) ≤ ∑ k ∈ range n, (u (k + 1) - u k) • f (u k) := by
+    (∑ k ∈ Ico (u 0) (u n), f k) ≤ ∑ k ∈ range n, (u (k + 1) ∸ u k) • f (u k) := by
   induction n with
   | zero => simp
   | succ n ihn =>
-    suffices (∑ k ∈ Ico (u n) (u (n + 1)), f k) ≤ (u (n + 1) - u n) • f (u n) by
+    suffices (∑ k ∈ Ico (u n) (u (n + 1)), f k) ≤ (u (n + 1) ∸ u n) • f (u n) by
       rw [sum_range_succ, ← sum_Ico_consecutive]
       · exact add_le_add ihn this
       exacts [hu n.zero_le, hu n.le_succ]
@@ -77,7 +77,7 @@ theorem le_sum_condensed' (hf : ∀ ⦃m n⦄, 0 < m → m ≤ n → f n ≤ f m
 theorem le_sum_schlomilch (hf : ∀ ⦃m n⦄, 0 < m → m ≤ n → f n ≤ f m) (h_pos : ∀ n, 0 < u n)
     (hu : Monotone u) (n : ℕ) :
     (∑ k ∈ range (u n), f k) ≤
-      ∑ k ∈ range (u 0), f k + ∑ k ∈ range n, (u (k + 1) - u k) • f (u k) := by
+      ∑ k ∈ range (u 0), f k + ∑ k ∈ range n, (u (k + 1) ∸ u k) • f (u k) := by
   grw [← le_sum_schlomilch' hf h_pos hu n, ← sum_range_add_sum_Ico _ (hu n.zero_le)]
 
 theorem le_sum_condensed (hf : ∀ ⦃m n⦄, 0 < m → m ≤ n → f n ≤ f m) (n : ℕ) :
@@ -87,11 +87,11 @@ theorem le_sum_condensed (hf : ∀ ⦃m n⦄, 0 < m → m ≤ n → f n ≤ f m)
 
 theorem sum_schlomilch_le' (hf : ∀ ⦃m n⦄, 1 < m → m ≤ n → f n ≤ f m) (h_pos : ∀ n, 0 < u n)
     (hu : Monotone u) (n : ℕ) :
-    (∑ k ∈ range n, (u (k + 1) - u k) • f (u (k + 1))) ≤ ∑ k ∈ Ico (u 0 + 1) (u n + 1), f k := by
+    (∑ k ∈ range n, (u (k + 1) ∸ u k) • f (u (k + 1))) ≤ ∑ k ∈ Ico (u 0 + 1) (u n + 1), f k := by
   induction n with
   | zero => simp
   | succ n ihn =>
-    suffices (u (n + 1) - u n) • f (u (n + 1)) ≤ ∑ k ∈ Ico (u n + 1) (u (n + 1) + 1), f k by
+    suffices (u (n + 1) ∸ u n) • f (u (n + 1)) ≤ ∑ k ∈ Ico (u n + 1) (u (n + 1) + 1), f k by
       rw [sum_range_succ, ← sum_Ico_consecutive]
       exacts [add_le_add ihn this,
         (add_le_add_left (hu n.zero_le) _ : u 0 + 1 ≤ u n + 1),
@@ -111,16 +111,16 @@ theorem sum_condensed_le' (hf : ∀ ⦃m n⦄, 1 < m → m ≤ n → f n ≤ f m
 
 theorem sum_schlomilch_le {C : ℕ} (hf : ∀ ⦃m n⦄, 1 < m → m ≤ n → f n ≤ f m) (h_pos : ∀ n, 0 < u n)
     (h_nonneg : ∀ n, 0 ≤ f n) (hu : Monotone u) (h_succ_diff : SuccDiffBounded C u) (n : ℕ) :
-    ∑ k ∈ range (n + 1), (u (k + 1) - u k) • f (u k) ≤
-    (u 1 - u 0) • f (u 0) + C • ∑ k ∈ Ico (u 0 + 1) (u n + 1), f k := by
+    ∑ k ∈ range (n + 1), (u (k + 1) ∸ u k) • f (u k) ≤
+    (u 1 ∸ u 0) • f (u 0) + C • ∑ k ∈ Ico (u 0 + 1) (u n + 1), f k := by
   rw [sum_range_succ', add_comm]
   gcongr
-  suffices ∑ k ∈ range n, (u (k + 2) - u (k + 1)) • f (u (k + 1)) ≤
-  C • ∑ k ∈ range n, ((u (k + 1) - u k) • f (u (k + 1))) by
+  suffices ∑ k ∈ range n, (u (k + 2) ∸ u (k + 1)) • f (u (k + 1)) ≤
+  C • ∑ k ∈ range n, ((u (k + 1) ∸ u k) • f (u (k + 1))) by
     refine this.trans (nsmul_le_nsmul_right ?_ _)
     exact sum_schlomilch_le' hf h_pos hu n
-  have : ∀ k ∈ range n, (u (k + 2) - u (k + 1)) • f (u (k + 1)) ≤
-    C • ((u (k + 1) - u k) • f (u (k + 1))) := by
+  have : ∀ k ∈ range n, (u (k + 2) ∸ u (k + 1)) • f (u (k + 1)) ≤
+    C • ((u (k + 1) ∸ u k) • f (u (k + 1))) := by
     intro k _
     rw [smul_smul]
     gcongr
@@ -145,7 +145,7 @@ variable {u : ℕ → ℕ} {f : ℕ → ℝ≥0∞}
 theorem le_tsum_schlomilch (hf : ∀ ⦃m n⦄, 0 < m → m ≤ n → f n ≤ f m) (h_pos : ∀ n, 0 < u n)
     (hu : StrictMono u) :
     ∑' k, f k ≤ ∑ k ∈ range (u 0), f k +
-      ∑' k : ℕ, ((u (k + 1) - u k : ℕ) : ℝ≥0∞) * f (u k) := by
+      ∑' k : ℕ, ((u (k + 1) ∸ u k : ℕ) : ℝ≥0∞) * f (u k) := by
   rw [ENNReal.tsum_eq_iSup_nat' hu.tendsto_atTop]
   refine iSup_le fun n => ?_
   grw [Finset.le_sum_schlomilch hf h_pos hu.monotone n]
@@ -162,8 +162,8 @@ theorem le_tsum_condensed (hf : ∀ ⦃m n⦄, 0 < m → m ≤ n → f n ≤ f m
 
 theorem tsum_schlomilch_le {C : ℕ} (hf : ∀ ⦃m n⦄, 1 < m → m ≤ n → f n ≤ f m) (h_pos : ∀ n, 0 < u n)
     (h_nonneg : ∀ n, 0 ≤ f n) (hu : Monotone u) (h_succ_diff : SuccDiffBounded C u) :
-    ∑' k : ℕ, ((u (k + 1) - u k : ℕ) : ℝ≥0∞) * f (u k) ≤
-      ((u 1 - u 0 : ℕ) : ℝ≥0∞) * f (u 0) + (C : ℝ≥0∞) * ∑' k, f k := by
+    ∑' k : ℕ, ((u (k + 1) ∸ u k : ℕ) : ℝ≥0∞) * f (u k) ≤
+      ((u 1 ∸ u 0 : ℕ) : ℝ≥0∞) * f (u 0) + (C : ℝ≥0∞) * ∑' k, f k := by
   rw [ENNReal.tsum_eq_iSup_nat' (tendsto_atTop_mono Nat.le_succ tendsto_id)]
   refine iSup_le fun n => ?_
   grw [← ENNReal.sum_le_tsum <| Finset.Ico (u 0 + 1) (u n + 1)]
@@ -188,7 +188,7 @@ theorem summable_schlomilch_iff {C : ℕ} {u : ℕ → ℕ} {f : ℕ → ℝ≥0
     (hf : ∀ ⦃m n⦄, 0 < m → m ≤ n → f n ≤ f m)
     (h_pos : ∀ n, 0 < u n) (hu_strict : StrictMono u)
     (hC_nonzero : C ≠ 0) (h_succ_diff : SuccDiffBounded C u) :
-    (Summable fun k : ℕ => (u (k + 1) - (u k : ℝ≥0)) * f (u k)) ↔ Summable f := by
+    (Summable fun k : ℕ => ((u (k + 1) : ℝ≥0) - (u k : ℝ≥0)) * f (u k)) ↔ Summable f := by
   simp only [← tsum_coe_ne_top_iff_summable, Ne, not_iff_not, ENNReal.coe_mul,
     ← Nat.cast_tsub, ENNReal.coe_natCast]
   constructor <;> intro h
@@ -221,10 +221,10 @@ open NNReal in
 theorem summable_schlomilch_iff_of_nonneg {C : ℕ} {u : ℕ → ℕ} {f : ℕ → ℝ} (h_nonneg : ∀ n, 0 ≤ f n)
     (hf : ∀ ⦃m n⦄, 0 < m → m ≤ n → f n ≤ f m) (h_pos : ∀ n, 0 < u n)
     (hu_strict : StrictMono u) (hC_nonzero : C ≠ 0) (h_succ_diff : SuccDiffBounded C u) :
-    (Summable fun k : ℕ => (u (k + 1) - (u k : ℝ)) * f (u k)) ↔ Summable f := by
+    (Summable fun k : ℕ => ((u (k + 1) : ℝ) - (u k : ℝ)) * f (u k)) ↔ Summable f := by
   lift f to ℕ → ℝ≥0 using h_nonneg
   simp only [NNReal.coe_le_coe] at *
-  have (k : ℕ) : (u (k + 1) - (u k : ℝ)) = ((u (k + 1) : ℝ≥0) - (u k : ℝ≥0) : ℝ≥0) := by
+  have (k : ℕ) : ((u (k + 1) : ℝ) - (u k : ℝ)) = ((u (k + 1) : ℝ≥0) - (u k : ℝ≥0) : ℝ≥0) := by
     have := Nat.cast_le (α := ℝ≥0).mpr <| (hu_strict k.lt_succ_self).le
     simp [NNReal.coe_sub this]
   simp_rw [this]
@@ -424,8 +424,8 @@ theorem sum_Ioc_inv_sq_le_sub {k n : ℕ} (hk : k ≠ 0) (h : k ≤ n) :
         (Finset.mem_Ioc.mp i.2).1))).isUnit.pow 2)) ≤
       (k : α)⁻¹ - Checked.inv (n : α)
         (Nat.cast_ne_zero.mpr (ne_of_gt ((Nat.pos_of_ne_zero hk).trans_le h))).isUnit := by
-  let e : Ioc k n ≃ Fin (n - k) :=
-    { toFun := fun i ↦ ⟨(i : ℕ) - k - 1, by have := i.2; simp only [mem_Ioc] at this; omega⟩
+  let e : Ioc k n ≃ Fin (n ∸ k) :=
+    { toFun := fun i ↦ ⟨(i : ℕ) ∸ k ∸ 1, by have := i.2; simp only [mem_Ioc] at this; omega⟩
       invFun := fun j ↦ ⟨k + j + 1, by simp only [mem_Ioc]; have := j.2; omega⟩
       left_inv := by
         intro i
@@ -437,7 +437,7 @@ theorem sum_Ioc_inv_sq_le_sub {k n : ℕ} (hk : k ≠ 0) (h : k ≤ n) :
   have heq : (∑ i : Ioc k n, Checked.inv (((i : ℕ) : α) ^ 2)
       ((Nat.cast_ne_zero.mpr (ne_of_gt ((Nat.zero_le k).trans_lt
         (Finset.mem_Ioc.mp i.2).1))).isUnit.pow 2)) =
-      ∑ j : Fin (n - k), (((k + (j : ℕ) + 1 : ℕ) : α) ^ 2)⁻¹ := by
+      ∑ j : Fin (n ∸ k), (((k + (j : ℕ) + 1 : ℕ) : α) ^ 2)⁻¹ := by
     apply Fintype.sum_equiv e
     intro i
     have hi := i.2
@@ -446,10 +446,10 @@ theorem sum_Ioc_inv_sq_le_sub {k n : ℕ} (hk : k ≠ 0) (h : k ≤ n) :
     simp only [hval]
   rw [heq]
   calc
-    _ = ∑ j ∈ range (n - k), (((k + j + 1 : ℕ) : α) ^ 2)⁻¹ :=
+    _ = ∑ j ∈ range (n ∸ k), (((k + j + 1 : ℕ) : α) ^ 2)⁻¹ :=
       Fin.sum_univ_eq_sum_range _ _
     _ ≤ _ := by
-      simpa only [Nat.add_sub_of_le h] using sum_range_inv_sq_le_sub (α := α) hk (n - k)
+      simpa only [Nat.add_monus_cancel_of_le h] using sum_range_inv_sq_le_sub (α := α) hk (n ∸ k)
 
 private theorem sum_range_inv_sq_le (k m : ℕ) :
     (∑ i ∈ range m, (((k + i + 1 : ℕ) : α) ^ 2)⁻¹) ≤ 2 / ((k : α) + 1) := by
@@ -483,8 +483,8 @@ theorem sum_Ioo_inv_sq_le (k n : ℕ) :
     (∑ i : Ioo k n, Checked.inv (((i : ℕ) : α) ^ 2)
       ((Nat.cast_ne_zero.mpr (ne_of_gt ((Nat.zero_le k).trans_lt
         (Finset.mem_Ioo.mp i.2).1))).isUnit.pow 2)) ≤ 2 / ((k : α) + 1) := by
-  let e : Ioo k n ≃ Fin (n - (k + 1)) :=
-    { toFun := fun i ↦ ⟨(i : ℕ) - (k + 1), by have := i.2; simp only [mem_Ioo] at this; omega⟩
+  let e : Ioo k n ≃ Fin (n ∸ (k + 1)) :=
+    { toFun := fun i ↦ ⟨(i : ℕ) ∸ (k + 1), by have := i.2; simp only [mem_Ioo] at this; omega⟩
       invFun := fun j ↦ ⟨k + j + 1, by simp only [mem_Ioo]; have := j.2; omega⟩
       left_inv := by
         intro i
@@ -496,7 +496,7 @@ theorem sum_Ioo_inv_sq_le (k n : ℕ) :
   have heq : (∑ i : Ioo k n, Checked.inv (((i : ℕ) : α) ^ 2)
       ((Nat.cast_ne_zero.mpr (ne_of_gt ((Nat.zero_le k).trans_lt
         (Finset.mem_Ioo.mp i.2).1))).isUnit.pow 2)) =
-      ∑ j : Fin (n - (k + 1)), (((k + (j : ℕ) + 1 : ℕ) : α) ^ 2)⁻¹ := by
+      ∑ j : Fin (n ∸ (k + 1)), (((k + (j : ℕ) + 1 : ℕ) : α) ^ 2)⁻¹ := by
     apply Fintype.sum_equiv e
     intro i
     have hi := i.2
@@ -505,9 +505,9 @@ theorem sum_Ioo_inv_sq_le (k n : ℕ) :
     simp only [hval]
   rw [heq]
   calc
-    _ = ∑ j ∈ range (n - (k + 1)), (((k + j + 1 : ℕ) : α) ^ 2)⁻¹ :=
+    _ = ∑ j ∈ range (n ∸ (k + 1)), (((k + j + 1 : ℕ) : α) ^ 2)⁻¹ :=
       Fin.sum_univ_eq_sum_range _ _
-    _ ≤ _ := sum_range_inv_sq_le k (n - (k + 1))
+    _ ≤ _ := sum_range_inv_sq_le k (n ∸ (k + 1))
 
 end
 

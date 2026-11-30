@@ -5,6 +5,7 @@ Authors: Weiyi Wang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.Enumerative.Partition.Basic
 public import Mathlib.RingTheory.PowerSeries.PiTopology
 
@@ -168,9 +169,9 @@ private theorem aux_prod_f_eq_prod_coeff (f : ℕ → ℕ → R) {n : ℕ} (p : 
     suffices f i (Multiset.count i p.parts) =
         ∑' j, if Multiset.count i p.parts * i = i * (j + 1) then f i (j + 1) else 0 by
       simpa [toFinsuppAntidiag, hi, hi0, coeff_X_pow]
-    rw [tsum_eq_single (Multiset.count i p.parts - 1) ?_]
+    rw [tsum_eq_single (Multiset.count i p.parts ∸ 1) ?_]
     · rw [mul_comm]
-      simp [Nat.sub_add_cancel (Multiset.one_le_count_iff_mem.mpr hi)]
+      simp [Nat.monus_add_cancel_of_le (Multiset.one_le_count_iff_mem.mpr hi)]
     intro b hb
     suffices Multiset.count i p.parts * i ≠ i * (b + 1) by simp [this]
     rw [mul_comm i, (mul_left_inj' (Nat.ne_zero_of_lt (p.parts_pos hi))).ne]
@@ -187,7 +188,7 @@ theorem hasProd_genFun (f : ℕ → ℕ → R) :
     intro i
     suffices 1 ≤ i → i ≤ d → ∃ a ∈ s, a + 1 = i by simpa
     intro h1 h2
-    refine ⟨i - 1, mem_of_subset hs ?_, ?_⟩ <;> grind
+    refine ⟨i ∸ 1, mem_of_subset hs ?_, ?_⟩ <;> grind
   rw [coeff_genFun, coeff_prod]
   refine (sum_of_injOn toFinsuppAntidiag (toFinsuppAntidiag_injective d).injOn ?_ ?_ ?_).symm
   · intro p _

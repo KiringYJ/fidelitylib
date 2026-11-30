@@ -5,6 +5,7 @@ Authors: Joël Riou
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Homology.Homotopy
 public import Mathlib.AlgebraicTopology.DoldKan.Notations
 
@@ -95,7 +96,7 @@ theorem cs_down_0_not_rel_left (j : ℕ) : ¬c.Rel 0 j := by
 /-- The sequence of maps which gives the null homotopic maps `Hσ` that shall be in
 the inductive construction of the projections `P q : K[X] ⟶ K[X]` -/
 def hσ (q : ℕ) (n : ℕ) : X _⦋n⦌ ⟶ X _⦋n + 1⦌ :=
-  if n < q then 0 else (-1 : ℤ) ^ (n - q) • X.σ ⟨n - q, Nat.lt_succ_of_le (Nat.sub_le _ _)⟩
+  if n < q then 0 else (-1 : ℤ) ^ (n ∸ q) • X.σ ⟨n ∸ q, Nat.lt_succ_of_le (Nat.monus_le _ _)⟩
 
 /-- We can turn `hσ` into a datum that can be passed to `nullHomotopicMap'`. -/
 def hσ' (q : ℕ) : ∀ n m, c.Rel m n → (K[X].X n ⟶ K[X].X m) := fun n m hnm =>

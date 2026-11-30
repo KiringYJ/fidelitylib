@@ -88,7 +88,7 @@ theorem exists_sum_posLog_inv_norm_sub_le (s : Finset 𝕜) :
       (mul_le_mul_of_nonneg_left h (norm_nonneg _))
     linarith [hq a]
   let t := (univ : Finset s).erase a
-  have hcard : (#t : ℝ) = #s - 1 := by
+  have hcard : (#t : ℝ) = (#s : _root_.Real) - 1 := by
     have e : t.card + 1 = s.card := by
       simpa [t] using card_erase_add_one (mem_univ a)
     exact eq_sub_of_add_eq (by exact_mod_cast e)
@@ -104,16 +104,16 @@ theorem exists_sum_posLog_inv_norm_sub_le (s : Finset 𝕜) :
     linarith [hq i]
   have htail := hle t (fun i hi ↦ (hother i hi).trans hB')
   rw [hcard] at htail
-  have hnorm : ‖∑ i ∈ t, q i‖ ≤ (#s - 1) * B := calc
+  have hnorm : ‖∑ i ∈ t, q i‖ ≤ ((#s : _root_.Real) - 1) * B := calc
     _ ≤ ∑ i ∈ t, ‖q i‖ := norm_sum_le _ _
     _ ≤ ∑ _ ∈ t, B := sum_le_sum hother
     _ = _ := by rw [sum_const, nsmul_eq_mul, hcard]
   have hsplit : q a + ∑ i ∈ t, q i = ∑ i : s, q i := add_sum_erase _ _ (mem_univ a)
   have hh := norm_sub_le (q a + ∑ i ∈ t, q i) (∑ i ∈ t, q i)
   rw [add_sub_cancel_right, hsplit] at hh
-  have hlow : ‖q a‖ - (#s - 1) * B ≤ ‖∑ i : s, q i‖ := by linarith
+  have hlow : ‖q a‖ - ((#s : _root_.Real) - 1) * B ≤ ‖∑ i : s, q i‖ := by linarith
   have hdom : ‖q a‖ ≤ #s * ‖∑ i : s, q i‖ := by
-    have h₁ := mul_nonneg (show (0 : ℝ) ≤ #s - 1 by linarith) (sub_nonneg.mpr ha.le)
+    have h₁ := mul_nonneg (show (0 : ℝ) ≤ (#s : _root_.Real) - 1 by linarith) (sub_nonneg.mpr ha.le)
     nlinarith [mul_le_mul_of_nonneg_left hlow (show 0 ≤ (#s : ℝ) by positivity)]
   have hhead := (posLog_le_posLog (by linarith [norm_nonneg (q a)]) hdom).trans posLog_nat_mul
   rw [← add_sum_erase (univ : Finset s) (fun i ↦ log⁺ ‖q i‖) (mem_univ a)]

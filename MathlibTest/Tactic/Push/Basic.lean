@@ -1,5 +1,6 @@
 module
 
+public import Mathlib.Data.Nat.Monus
 import Mathlib.Tactic.Push
 import Mathlib.Data.Nat.Cast.Basic
 import Mathlib.Data.Set.Basic
@@ -68,18 +69,18 @@ end logic
 
 section lambda
 
-example : (fun x : ℕ ↦ x ^ 2 + 1 * 0 - 5 • 6) = id ^ 2 + 1 * 0 - 5 • 6 := by
+example : (fun x : ℕ ↦ x ^ 2 + 1 * 0 ∸ 5 • 6) = id ^ 2 + 1 * 0 - 5 • 6 := by
   push fun x ↦ _
   with_reducible rfl
 
-example : (fun x : ℕ ↦ x ^ 2 + 1 * 0 - 5 • 6) = id ^ 2 + 1 * 0 - 5 • 6 := by
+example : (fun x : ℕ ↦ x ^ 2 + 1 * 0 ∸ 5 • 6) = id ^ 2 + 1 * 0 - 5 • 6 := by
   simp only [pushFun]
 
-example : (fun x : ℕ ↦ x ^ 2 + 1 * 0 - 5 • 6) = id ^ 2 + 1 * 0 - 5 • 6 := by
+example : (fun x : ℕ ↦ x ^ 2 + 1 * 0 ∸ 5 • 6) = id ^ 2 + 1 * 0 - 5 • 6 := by
   pull fun _ ↦ _
   with_reducible rfl
 
-example : (fun x : ℕ ↦ x ^ 2 + 1 * 0 - 5 • 6) = id ^ 2 + 1 * 0 - 5 • 6 := by
+example : (fun x : ℕ ↦ x ^ 2 + 1 * 0 ∸ 5 • 6) = id ^ 2 + 1 * 0 - 5 • 6 := by
   simp only [pullFun]
 
 end lambda

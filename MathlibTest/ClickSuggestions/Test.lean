@@ -50,8 +50,8 @@ example (h : 0 + n = n) : n = n + myZero := by
   click_test h "/0/1" => "rw [Nat.add_comm] at h"
   rfl
 
-example : n - 3 ≤ m - 3 := by
-  click_test => "apply Nat.sub_le_sub_right"
+example : n ∸ 3 ≤ m ∸ 3 := by
+  click_test => "apply Nat.monus_le_monus_right"
   exact test_sorry
 
 example {α} [LinearOrder α] (a b : α) (h : a ≤ b) (h' : b ≤ a) : a ≤ b := by

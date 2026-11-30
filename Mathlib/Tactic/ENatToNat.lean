@@ -38,7 +38,7 @@ attribute [enat_to_nat_top] top_add ENat.sub_top ENat.top_sub_natCast ENat.mul_t
     (m : ENat) + (n : ENat) = ((m + n : ℕ) : ENat) := rfl
 
 @[enat_to_nat_coe] lemma coe_sub (m n : ℕ) :
-    (m : ENat) - (n : ENat) = ((m - n : ℕ) : ENat) := rfl
+    (m : ENat) - (n : ENat) = ((m ∸ n : ℕ) : ENat) := rfl
 
 @[enat_to_nat_coe] lemma coe_mul (m n : ℕ) :
     (m : ENat) * (n : ENat) = ((m * n : ℕ) : ENat) := rfl

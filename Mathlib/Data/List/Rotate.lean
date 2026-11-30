@@ -5,6 +5,7 @@ Authors: Chris Hughes, Yakov Pechersky
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.List.Nodup
 public import Mathlib.Data.List.Infix
 public import Mathlib.Data.Quot
@@ -202,21 +203,24 @@ theorem zipWith_rotate_one {β : Type*} (f : α → α → β) (x y : α) (l : L
 theorem getElem?_rotate {l : List α} {n m : ℕ} (hml : m < l.length) :
     (l.rotate n)[m]? = l[(m + n) % l.length]? := by
   rw [rotate_eq_drop_append_take_mod]
+  have hdrop : (l.drop (n % l.length)).length = l.length ∸ (n % l.length) := length_drop
   rcases lt_or_ge m (l.drop (n % l.length)).length with hm | hm
   · rw [getElem?_append_left hm, getElem?_drop, ← add_mod_mod]
-    rw [length_drop, Nat.lt_sub_iff_add_lt] at hm
+    rw [hdrop, Nat.lt_monus_iff_add_lt] at hm
     rw [mod_eq_of_lt hm, Nat.add_comm]
   · have hlt : n % length l < length l := mod_lt _ (m.zero_le.trans_lt hml)
-    rw [getElem?_append_right hm, getElem?_take_of_lt, length_drop]
+    have hindex : (l.drop (n % l.length) ++ l.take (n % l.length))[m]? =
+        (l.take (n % l.length))[m ∸ (l.drop (n % l.length)).length]? := getElem?_append_right hm
+    rw [hindex, getElem?_take_of_lt, hdrop]
     · congr 1
-      rw [length_drop] at hm
-      have hm' := Nat.sub_le_iff_le_add'.1 hm
-      have : n % length l + m - length l < length l := by
-        rw [Nat.sub_lt_iff_lt_add hm']
+      rw [hdrop] at hm
+      have hm' := Nat.monus_le_iff.1 hm
+      have : n % length l + m ∸ length l < length l := by
+        rw [Nat.monus_lt_iff_lt_add hm']
         exact Nat.add_lt_add hlt hml
-      conv_rhs => rw [Nat.add_comm m, ← mod_add_mod, mod_eq_sub_mod hm', mod_eq_of_lt this]
+      conv_rhs => rw [Nat.add_comm m, ← mod_add_mod, Nat.mod_eq_monus_mod hm', mod_eq_of_lt this]
       lia
-    · rwa [Nat.sub_lt_iff_lt_add' hm, length_drop, Nat.sub_add_cancel hlt.le]
+    · rwa [Nat.monus_lt_iff_lt_add' hm, hdrop, Nat.monus_add_cancel_of_le hlt.le]
 
 @[simp]
 theorem getElem_rotate (l : List α) (n : ℕ) (k : Nat) (h : k < (l.rotate n).length) :
@@ -243,19 +247,19 @@ set_option linter.style.whitespace false in
 `(List.rotate l n)[⋯]`, not vice versa. Can be used instead of rewriting `List.getElem_rotate`
 from right to left. -/
 theorem getElem_eq_getElem_rotate (l : List α) (n : ℕ) (k : Nat) (hk : k < l.length) :
-    l[k] = ((l.rotate n)[(l.length - n % l.length + k) % l.length]'
+    l[k] = ((l.rotate n)[(l.length ∸ n % l.length + k) % l.length]'
       ((Nat.mod_lt _ (k.zero_le.trans_lt hk)).trans_eq (length_rotate _ _).symm)) := by
   rw [getElem_rotate]
   refine congr_arg l.get (Fin.eq_of_val_eq ?_)
   simp only [mod_add_mod]
-  rw [← add_mod_mod, Nat.add_right_comm, Nat.sub_add_cancel, add_mod_left, mod_eq_of_lt]
+  rw [← add_mod_mod, Nat.add_right_comm, Nat.monus_add_cancel_of_le, add_mod_left, mod_eq_of_lt]
   exacts [hk, (mod_lt _ (k.zero_le.trans_lt hk)).le]
 
 /-- A version of `List.get_rotate` that represents `List.get l` in terms of
 `List.get (List.rotate l n)`, not vice versa. Can be used instead of rewriting `List.get_rotate`
 from right to left. -/
 theorem get_eq_get_rotate (l : List α) (n : ℕ) (k : Fin l.length) :
-    l.get k = (l.rotate n).get ⟨(l.length - n % l.length + k) % l.length,
+    l.get k = (l.rotate n).get ⟨(l.length ∸ n % l.length + k) % l.length,
       (Nat.mod_lt _ (k.1.zero_le.trans_lt k.2)).trans_eq (length_rotate _ _).symm⟩ := by
   simpa using getElem_eq_getElem_rotate _ _ _ _
 
@@ -286,13 +290,13 @@ theorem rotate_eq_rotate {l l' : List α} {n : ℕ} : l.rotate n = l'.rotate n �
   (rotate_injective n).eq_iff
 
 theorem rotate_eq_iff {l l' : List α} {n : ℕ} :
-    l.rotate n = l' ↔ l = l'.rotate (l'.length - n % l'.length) := by
+    l.rotate n = l' ↔ l = l'.rotate (l'.length ∸ n % l'.length) := by
   rw [← @rotate_eq_rotate _ l _ n, rotate_rotate, ← rotate_mod l', add_mod]
   rcases l'.length.zero_le.eq_or_lt with hl | hl
   · rw [eq_nil_of_length_eq_zero hl.symm, rotate_nil]
   · rcases (Nat.zero_le (n % l'.length)).eq_or_lt with hn | hn
     · simp [← hn]
-    · rw [mod_eq_of_lt (Nat.sub_lt hl hn), Nat.sub_add_cancel, mod_self, rotate_zero]
+    · rw [mod_eq_of_lt (Nat.monus_lt hl hn), Nat.monus_add_cancel_of_le, mod_self, rotate_zero]
       exact (Nat.mod_lt _ hl).le
 
 @[simp]
@@ -304,7 +308,7 @@ theorem singleton_eq_rotate_iff {l : List α} {n : ℕ} {x : α} : [x] = l.rotat
   rw [eq_comm, rotate_eq_singleton_iff, eq_comm]
 
 theorem reverse_rotate (l : List α) (n : ℕ) :
-    (l.rotate n).reverse = l.reverse.rotate (l.length - n % l.length) := by
+    (l.rotate n).reverse = l.reverse.rotate (l.length ∸ n % l.length) := by
   rw [← length_reverse, ← rotate_eq_iff]
   induction n generalizing l with
   | zero => simp
@@ -315,7 +319,7 @@ theorem reverse_rotate (l : List α) (n : ℕ) :
       simp
 
 theorem rotate_reverse (l : List α) (n : ℕ) :
-    l.reverse.rotate n = (l.rotate (l.length - n % l.length)).reverse := by
+    l.reverse.rotate n = (l.rotate (l.length ∸ n % l.length)).reverse := by
   rw [← reverse_reverse l]
   simp_rw [reverse_rotate, reverse_reverse, rotate_eq_iff, rotate_rotate, length_rotate,
     length_reverse]
@@ -325,9 +329,9 @@ theorem rotate_reverse (l : List α) (n : ℕ) :
   · simp_all! [k, length_reverse, ← rotate_rotate]
   · rcases l with - | ⟨x, l⟩
     · simp
-    · rw [Nat.mod_eq_of_lt, Nat.sub_add_cancel, rotate_length]
-      · exact Nat.sub_le _ _
-      · exact Nat.sub_lt (by simp) (by simp_all! [k])
+    · rw [Nat.mod_eq_of_lt, Nat.monus_add_cancel_of_le, rotate_length]
+      · exact Nat.monus_le _ _
+      · exact Nat.monus_lt (by simp) (by simp_all! [k])
 
 @[simp]
 theorem map_rotate {β : Type*} (f : α → β) (l : List α) (n : ℕ) :
@@ -381,8 +385,8 @@ theorem IsRotated.symm (h : l ~r l') : l' ~r l := by
   obtain ⟨n, rfl⟩ := h
   rcases l with - | ⟨hd, tl⟩
   · exists 0
-  · use (hd :: tl).length * n - n
-    rw [rotate_rotate, Nat.add_sub_cancel', rotate_length_mul]
+  · use (hd :: tl).length * n ∸ n
+    rw [rotate_rotate, Nat.add_monus_cancel_of_le, rotate_length_mul]
     exact Nat.le_mul_of_pos_left _ (by simp)
 
 theorem isRotated_comm : l ~r l' ↔ l' ~r l :=
@@ -553,9 +557,15 @@ theorem getElem_cyclicPermutations (l : List α) (n : Nat) (h : n < length (cycl
   cases l with
   | nil => simp
   | cons a l =>
-    simp only [cyclicPermutations_cons, getElem_dropLast, getElem_zipWith, getElem_tails,
-      getElem_inits]
-    rw [rotate_eq_drop_append_take (by simpa using h.le)]
+    have hn : n ≤ (a :: l).length := by
+      simpa only [length_cyclicPermutations_cons, length_cons] using h.le
+    let zs := zipWith (· ++ ·) (a :: l).tails (a :: l).inits
+    have hz : n < zs.length := h.trans_le (dropLast_prefix zs).length_le
+    calc
+      _ = zs[n]'hz := getElem_dropLast (xs := zs) h
+      _ = _ := by
+        dsimp only [zs]
+        rw [getElem_zipWith, getElem_tails, getElem_inits, rotate_eq_drop_append_take hn]
 
 theorem get_cyclicPermutations (l : List α) (n : Fin (length (cyclicPermutations l))) :
     (cyclicPermutations l).get n = l.rotate n := by

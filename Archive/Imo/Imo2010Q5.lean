@@ -5,6 +5,7 @@ Authors: Jeremy Tan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Fin.Basic
 public import Mathlib.Algebra.Order.Pi
 public import Mathlib.Algebra.Order.Ring.Nat
@@ -59,16 +60,30 @@ open Pi Equiv Function
 
 namespace Imo2010Q5
 
+local instance : Monus (Fin 6 → ℕ) where
+  monus A B i := A i ∸ B i
+  monus_le_iff _ _ _ := forall_congr' fun _ ↦ Nat.monus_le_iff
+
+private theorem monus_apply (A B : Fin 6 → ℕ) (i : Fin 6) : (A ∸ B) i = A i ∸ B i := rfl
+
+private theorem state_monus_zero (B : Fin 6 → ℕ) : B ∸ 0 = B := by
+  ext i
+  exact Nat.monus_zero (B i)
+
+private theorem state_monus_self (B : Fin 6 → ℕ) : B ∸ B = 0 := by
+  ext i
+  exact Nat.monus_self (B i)
+
 /-- The predicate defining states of boxes reachable by the given moves. -/
 inductive Reachable : (Fin 6 → ℕ) → Prop
   /-- The starting position with one coin in each box -/
   | base : Reachable 1
   /-- Remove a coin from $B_j$ and add two coins to $B_{j+1}$ -/
   | move1 {B i} (rB : Reachable B) (hi : i < 5) (pB : 0 < B i) :
-      Reachable (B - single i 1 + single (i + 1) 2)
+      Reachable (B ∸ single i 1 + single (i + 1) 2)
   /-- Remove a coin from $B_k$ and swap $B_{k+1}$ and $B_{k+2}$ -/
   | move2 {B i} (rB : Reachable B) (hi : i < 4) (pB : 0 < B i) :
-      Reachable (B ∘ swap (i + 1) (i + 2) - single i 1)
+      Reachable (B ∘ swap (i + 1) (i + 2) ∸ single i 1)
 
 lemma single_succ {k : ℕ} {i : Fin 6} : (single (i + 1) k : Fin 6 → ℕ) i = 0 := by simp
 
@@ -80,18 +95,22 @@ namespace Reachable
 
 /-- Empty $B_i$ and add twice its coins to $B_{i+1}$ by repeatedly applying move 1. -/
 lemma push {B : Fin 6 → ℕ} {i : Fin 6} (rB : Reachable B) (hi : i < 5) :
-    Reachable (B - single i (B i) + single (i + 1) (2 * B i)) := by
+    Reachable (B ∸ single i (B i) + single (i + 1) (2 * B i)) := by
   obtain hc | hc := (B i).eq_zero_or_pos
-  · rwa [hc, mul_zero, single_zero, single_zero, add_zero, tsub_zero]
+  · rwa [hc, mul_zero, single_zero, single_zero, add_zero, state_monus_zero]
   · convert! (rB.move1 hi hc).push hi using 1
-    ext k; simp only [add_apply, sub_apply]
+    ext k; simp only [add_apply, monus_apply]
     rcases eq_or_ne k i with rfl | hk
-    · simp_rw [single_eq_same, tsub_self, single_succ]
-    · simp_rw [single_eq_of_ne hk, tsub_zero]
+    · simp_rw [single_eq_same, Nat.monus_self, single_succ]
+    · simp_rw [single_eq_of_ne hk, Nat.monus_zero]
       rcases eq_or_ne k (i + 1) with rfl | hk'
       · simp_rw [single_eq_same, single_succ]; grind
       · simp_rw [single_eq_of_ne hk', add_zero]
 termination_by B i
+decreasing_by
+  simp_wf
+  simpa only [add_apply, monus_apply, single_eq_same, single_succ, add_zero] using
+    Nat.monus_lt hc (by decide : 0 < 1)
 
 /-- `(0, 0, 5, 11, 0, 0)` is reachable. -/
 lemma five_eleven : Reachable (single 2 5 + single 3 11) := by
@@ -116,55 +135,61 @@ lemma five_eleven : Reachable (single 2 5 + single 3 11) := by
 /-- Decrement $B_i$ and double $B_{i+1}$, assuming $B_{i+2} = 0$, by doing `push, move2`. -/
 lemma double {B : Fin 6 → ℕ} {i : Fin 6}
     (rB : Reachable B) (hi : i < 4) (pB : 0 < B i) (zB : B (i + 2) = 0) :
-    Reachable (B + single (i + 1) (B (i + 1)) - single i 1) := by
+    Reachable (B + single (i + 1) (B (i + 1)) ∸ single i 1) := by
   convert!
-    (rB.push (show i + 1 < 5 by grind)).move2 hi (by rw [add_apply, sub_apply, single_succ]; grind)
-  ext k; simp only [comp_apply, add_apply, sub_apply]
+    (rB.push (show i + 1 < 5 by grind)).move2 hi (by
+      rw [add_apply, monus_apply, single_succ]
+      grind)
+  ext k; simp only [comp_apply, add_apply, monus_apply]
   have (j : Fin 6) : j + 1 + 1 = j + 2 := by grind
   rcases eq_or_ne k i with rfl | hk
-  · rw [swap_apply_of_ne_of_ne (by simp) (by simp), single_succ, this, single_add_two, Nat.sub_zero]
+  · rw [swap_apply_of_ne_of_ne (by simp) (by simp), single_succ, this, single_add_two,
+      Nat.monus_zero]
   · rcases eq_or_ne k (i + 1) with rfl | hk'
     · grind [swap_apply_left, single_eq_same]
     · rw [single_eq_of_ne hk']
       rcases eq_or_ne k (i + 2) with rfl | hk''
       · grind [swap_apply_right, single_eq_same, single_succ]
       · rw [swap_apply_of_ne_of_ne hk' hk'', single_eq_of_ne hk', this, single_eq_of_ne hk'',
-          tsub_zero]
+          Nat.monus_zero]
 
 /-- `double` as many times as possible, emptying $B_i$ and doubling $B_{i+1}$ that many times. -/
 lemma doubles {B : Fin 6 → ℕ} {i : Fin 6} (rB : Reachable B) (hi : i < 4) (zB : B (i + 2) = 0) :
-    Reachable (update (B - single i (B i)) (i + 1) (B (i + 1) * 2 ^ B i)) := by
+    Reachable (update (B ∸ single i (B i)) (i + 1) (B (i + 1) * 2 ^ B i)) := by
   obtain hc | hc := (B i).eq_zero_or_pos
-  · rwa [hc, single_zero, tsub_zero, pow_zero, mul_one, update_eq_self]
+  · rwa [hc, single_zero, state_monus_zero, pow_zero, mul_one, update_eq_self]
   · convert! (rB.double hi hc zB).doubles hi (by
-      rw [sub_apply, add_apply, single_eq_of_ne (by simp), zB, zero_add, zero_tsub]) using 1
+      rw [monus_apply, add_apply, single_eq_of_ne (by simp), zB, zero_add, Nat.zero_monus]) using 1
     ext k
-    simp_rw [sub_apply, add_apply, single_eq_same, single_succ, single_succ', add_zero, tsub_zero,
-      ← two_mul, ← mul_rotate, ← pow_succ, Nat.sub_add_cancel hc]
+    simp_rw [monus_apply, add_apply, single_eq_same, single_succ, single_succ', add_zero,
+      Nat.monus_zero, ← two_mul, ← mul_rotate, ← pow_succ, Nat.monus_add_cancel_of_le hc]
     rcases eq_or_ne k (i + 1) with rfl | hk'
     · simp only [mul_comm, update_self]
-    · simp_rw [update_of_ne hk', sub_apply, add_apply, single_eq_of_ne hk', add_zero]
+    · simp_rw [update_of_ne hk', monus_apply, add_apply, single_eq_of_ne hk', add_zero]
       rcases eq_or_ne k i with rfl | hk
-      · simp_rw [single_eq_same, tsub_self]
-      · simp_rw [single_eq_of_ne hk, tsub_zero]
+      · simp_rw [single_eq_same, Nat.monus_self]
+      · simp_rw [single_eq_of_ne hk, Nat.monus_zero]
 termination_by B i
+decreasing_by
+  simpa only [monus_apply, add_apply, single_eq_same, single_succ, add_zero] using
+    Nat.monus_lt hc (by decide : 0 < 1)
 
 /-- Empty $B_i$ and set $B_{i+1} = 2^{B_i}$, assuming $B_{i+1} = B_{i+2} = 0$. -/
 lemma exp {B : Fin 6 → ℕ} {i : Fin 6}
     (rB : Reachable B) (hi : i < 4) (pB : 0 < B i) (zB : B (i + 1) = 0) (zB' : B (i + 2) = 0) :
-    Reachable (B - single i (B i) + single (i + 1) (2 ^ B i)) := by
+    Reachable (B ∸ single i (B i) + single (i + 1) (2 ^ B i)) := by
   convert! (rB.move1 (show i < 5 by grind) pB).doubles hi (by
-    rw [add_apply, sub_apply, zB', single_eq_of_ne (by simp), tsub_zero,
+    rw [add_apply, monus_apply, zB', single_eq_of_ne (by simp), Nat.monus_zero,
         single_eq_of_ne (by simp), zero_add]) using 1
-  simp_rw [add_apply, sub_apply, single_eq_same, single_succ, single_succ', zB, zero_tsub, zero_add,
-    add_zero, ← pow_succ', Nat.sub_add_cancel pB]
-  ext k; simp only [add_apply, sub_apply]
+  simp_rw [add_apply, monus_apply, single_eq_same, single_succ, single_succ', zB, Nat.zero_monus,
+    zero_add, add_zero, ← pow_succ', Nat.monus_add_cancel_of_le pB]
+  ext k; simp only [add_apply, monus_apply]
   rcases eq_or_ne k (i + 1) with rfl | hk'
   · grind [update_self, single_eq_same]
-  · simp only [update_of_ne hk', sub_apply, add_apply, single_eq_of_ne hk', add_zero]
+  · simp only [update_of_ne hk', monus_apply, add_apply, single_eq_of_ne hk', add_zero]
     rcases eq_or_ne k i with rfl | hk
-    · simp_rw [single_eq_same, tsub_self]
-    · simp_rw [single_eq_of_ne hk, tsub_zero]
+    · simp_rw [single_eq_same, Nat.monus_self]
+    · simp_rw [single_eq_of_ne hk, Nat.monus_zero]
 
 /-- From `(0, 0, k+1, n, 0, 0)` with `n > 0` we can reach `(0, 0, k, 2^n, 0, 0)`. -/
 lemma exp_mid {k n : ℕ} (h : Reachable (single 2 (k + 1) + single 3 n)) (hn : 0 < n) :
@@ -172,17 +197,17 @@ lemma exp_mid {k n : ℕ} (h : Reachable (single 2 (k + 1) + single 3 n)) (hn : 
   have md := h.exp (show 3 < 4 by decide) (by simp [hn])
     (by simp [add_apply, single_eq_of_ne]) (by simp [add_apply, single_eq_of_ne])
   convert! md.move2 (show 2 < 4 by decide) (by
-    simp only [add_apply, sub_apply, single_eq_same]
+    simp only [add_apply, monus_apply, single_eq_same]
     iterate 3 rw [single_eq_of_ne (by decide)]
     simp) using 1
-  ext i; simp only [add_apply, sub_apply, comp_apply, Fin.reduceAdd]
+  ext i; simp only [add_apply, monus_apply, comp_apply, Fin.reduceAdd]
   rcases eq_or_ne i 2 with rfl | i2
   · simp only [Fin.isValue, single_eq_same, ne_eq, Fin.reduceEq, not_false_eq_true,
-      single_eq_of_ne, add_zero, zero_add, add_tsub_cancel_right]
+      single_eq_of_ne, add_zero, zero_add, Nat.add_monus_cancel_right]
     rw [swap_apply_of_ne_of_ne (by decide) (by decide), single_eq_same, single_eq_of_ne (by decide)]
     simp
   · simp only [Fin.isValue, single_eq_same, ne_eq, Fin.reduceEq, not_false_eq_true,
-      single_eq_of_ne, zero_add, add_tsub_cancel_right, i2, tsub_zero]
+      single_eq_of_ne, zero_add, Nat.add_monus_cancel_right, i2, Nat.monus_zero]
     rcases eq_or_ne i 3 with rfl | i3
     · rw [swap_apply_left, single_eq_same, single_eq_same, single_eq_of_ne (by decide), zero_add]
     · rw [single_eq_of_ne i3]
@@ -197,11 +222,11 @@ lemma reduce {m n : ℕ} (h : Reachable (single 3 n)) (hmn : m ≤ n) : Reachabl
   | succ k _ ih =>
     apply ih
     convert! h.move2 (show 3 < 4 by decide) k.succ_pos
-    ext i; simp only [sub_apply, comp_apply]
+    ext i; simp only [monus_apply, comp_apply]
     rcases eq_or_ne i 3 with rfl | i3
     · rw [swap_apply_of_ne_of_ne (by decide) (by decide)]
-      simp_rw [single_eq_same, add_tsub_cancel_right]
-    · simp_rw [single_eq_of_ne i3, tsub_zero]; rw [single_eq_of_ne]
+      simp_rw [single_eq_same, Nat.add_monus_cancel_right]
+    · simp_rw [single_eq_of_ne i3, Nat.monus_zero]; rw [single_eq_of_ne]
       rw [swap_apply_def]; split_ifs <;> grind
 
 /-- The key power tower inequality in the solution. -/
@@ -240,7 +265,7 @@ theorem result : Reachable (single 5 (2010 ^ 2010 ^ 2010)) := by
   set m : ℕ := 2010
   have hm : m = 2010 := by rfl
   convert! ((quarter_target hm).push (show 3 < 5 by decide)).push (show 4 < 5 by decide)
-  simp only [single_eq_same, tsub_self, Fin.reduceAdd, zero_add, single_inj]
+  simp only [single_eq_same, state_monus_self, Fin.reduceAdd, zero_add, single_inj]
   rw [← mul_assoc, show 2 * 2 = 4 by rfl, Nat.mul_euclideanDiv_cancel (by decide)]
   trans 2010 ^ 2
   · lia

@@ -5,6 +5,7 @@ Authors: Mario Carneiro, Vasilii Nesterov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Seq.Defs
 public import Mathlib.Data.ENat.Basic
 public import Mathlib.Tactic.ENatToNat
@@ -262,8 +263,9 @@ theorem toList_nil : toList (nil : Seq α) ⟨0, terminatedAt_zero_iff.2 rfl⟩ 
   ext; simp [nil, toList, const]
 
 theorem getLast?_toList (s : Seq α) (h : s.Terminates) :
-    (toList s h).getLast? = s.get? (s.length h - 1) := by
+    (toList s h).getLast? = s.get? (s.length h ∸ 1) := by
   rw [List.getLast?_eq_getElem?, getElem?_toList, length_toList]
+  rfl
 
 end ToList
 
@@ -526,7 +528,7 @@ theorem drop_nil {n : ℕ} : (@nil α).drop n = nil := by
 
 @[simp]
 theorem drop_length' {n : ℕ} {s : Seq α} :
-    (s.drop n).length' = s.length' - n := by
+    (s.drop n).length' = s.length' - (n : ℕ∞) := by
   cases n with
   | zero => simp
   | succ n =>
@@ -540,7 +542,7 @@ theorem drop_length' {n : ℕ} {s : Seq α} :
       lia
 
 theorem take_drop {s : Seq α} {n m : ℕ} :
-    (s.take n).drop m = (s.drop m).take (n - m) := by
+    (s.take n).drop m = (s.drop m).take (n ∸ m) := by
   ext
   grind
 

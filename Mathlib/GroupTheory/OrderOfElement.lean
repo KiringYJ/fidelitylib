@@ -5,6 +5,7 @@ Authors: Johannes Hölzl, Julian Kuelshammer
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Algebra.Group.Commute.Basic
 public import Mathlib.Algebra.Group.Pointwise.Set.Finite
@@ -447,9 +448,11 @@ theorem Units.isOfFinOrder_val {u : Gˣ} : IsOfFinOrder (u : G) ↔ IsOfFinOrder
 @[to_additive (attr := simps) /-- If the additive order of `x` is finite, then `x` is an additive
 unit with inverse `(addOrderOf x - 1) • x`. -/]
 noncomputable def IsOfFinOrder.unit {M} [Monoid M] {x : M} (hx : IsOfFinOrder x) : Mˣ :=
-  ⟨x, x ^ (orderOf x - 1),
-    by rw [← _root_.pow_succ', tsub_add_cancel_of_le (by exact hx.orderOf_pos), pow_orderOf_eq_one],
-    by rw [← _root_.pow_succ, tsub_add_cancel_of_le (by exact hx.orderOf_pos), pow_orderOf_eq_one]⟩
+  ⟨x, x ^ (orderOf x ∸ 1),
+    by rw [← _root_.pow_succ', Nat.monus_add_cancel_of_le (by exact hx.orderOf_pos),
+      pow_orderOf_eq_one],
+    by rw [← _root_.pow_succ, Nat.monus_add_cancel_of_le (by exact hx.orderOf_pos),
+      pow_orderOf_eq_one]⟩
 
 @[to_additive]
 lemma IsOfFinOrder.isUnit {M} [Monoid M] {x : M} (hx : IsOfFinOrder x) : IsUnit x := ⟨hx.unit, rfl⟩
@@ -528,7 +531,7 @@ theorem orderOf_dvd_lcm_mul (h : Commute x y) :
   · rw [h0, lcm_zero_left]
     apply dvd_zero
   conv_lhs =>
-    rw [← one_mul y, ← pow_orderOf_eq_one x, ← succ_pred_eq_of_pos (Nat.pos_of_ne_zero h0),
+    rw [← one_mul y, ← pow_orderOf_eq_one x, ← Nat.succ_monus_one_of_ne_zero h0,
       _root_.pow_succ, mul_assoc]
   exact
     (((Commute.refl x).mul_right h).pow_left _).orderOf_mul_dvd_lcm.trans
@@ -728,8 +731,8 @@ lemma finite_powers : (powers a : Set G).Finite ↔ IsOfFinOrder a := by
   refine ⟨fun h ↦ ?_, IsOfFinOrder.finite_powers⟩
   obtain ⟨m, n, hmn, ha⟩ := h.exists_lt_map_eq_of_forall_mem (f := fun n : ℕ ↦ a ^ n)
     (fun n ↦ by simp [mem_powers_iff])
-  refine isOfFinOrder_iff_pow_eq_one.2 ⟨n - m, tsub_pos_iff_lt.2 hmn, ?_⟩
-  rw [← mul_left_cancel_iff (a := a ^ m), ← pow_add, add_tsub_cancel_of_le hmn.le, ha, mul_one]
+  refine isOfFinOrder_iff_pow_eq_one.2 ⟨n ∸ m, Nat.monus_pos_of_lt hmn, ?_⟩
+  rw [← mul_left_cancel_iff (a := a ^ m), ← pow_add, Nat.add_monus_cancel_of_le hmn.le, ha, mul_one]
 
 @[to_additive (attr := simp)]
 lemma infinite_powers : (powers a : Set G).Infinite ↔ ¬ IsOfFinOrder a := finite_powers.not
@@ -809,11 +812,11 @@ lemma finite_powers : (powers a : Set G).Finite ↔ IsOfFinOrder a := by
   refine ⟨fun h ↦ ?_, IsOfFinOrder.finite_powers⟩
   obtain ⟨m, n, hmn, ha⟩ := h.exists_lt_map_eq_of_forall_mem (f := fun n : ℕ ↦ a ^ n)
     (fun n ↦ by simp [mem_powers_iff])
-  refine isOfFinOrder_iff_pow_eq_one.2 ⟨n - m, tsub_pos_iff_lt.2 hmn, ?_⟩
+  refine isOfFinOrder_iff_pow_eq_one.2 ⟨n ∸ m, Nat.monus_pos_of_lt hmn, ?_⟩
   apply (mul_right_cancel_iff (a := a ^ m)).1
   calc
-    a ^ (n - m) * a ^ m = a ^ (n - m + m) := (pow_add _ _ _).symm
-    _ = a ^ n := by simp [tsub_add_cancel_of_le hmn.le]
+    a ^ (n ∸ m) * a ^ m = a ^ (n ∸ m + m) := (pow_add _ _ _).symm
+    _ = a ^ n := by simp [Nat.monus_add_cancel_of_le hmn.le]
     _ = a ^ m := ha.symm
     _ = 1 * a ^ m := by simp
 
@@ -1067,9 +1070,9 @@ lemma isOfFinOrder_of_finite (x : G) : IsOfFinOrder x := by
 @[to_additive (attr := instance_reducible)
   /-- Every finite left cancellative additive monoid is an additive group. -/]
 noncomputable def LeftCancelMonoid.groupOfFinite : Group G where
-  inv x := x ^ (orderOf x - 1)
+  inv x := x ^ (orderOf x ∸ 1)
   inv_mul_cancel x := by
-    rw [← pow_succ, tsub_add_cancel_of_le, pow_orderOf_eq_one]
+    rw [← pow_succ, Nat.monus_add_cancel_of_le, pow_orderOf_eq_one]
     exact (isOfFinOrder_of_finite x).orderOf_pos
 
 /-- Every finite right cancellative monoid is a group. -/
@@ -1374,17 +1377,17 @@ theorem image_range_orderOf [DecidableEq G] :
 lemma smul_eq_of_le_smul
     {G : Type*} [Group G] [Finite G] {α : Type*} [PartialOrder α] {g : G} {a : α}
     [MulAction G α] [CovariantClass G α HSMul.hSMul LE.le] (h : a ≤ g • a) : g • a = a := by
-  have key := smul_mono_right g (le_pow_smul h (Nat.card G - 1))
+  have key := smul_mono_right g (le_pow_smul h (Nat.card G ∸ 1))
   rw [smul_smul, ← _root_.pow_succ',
-    Nat.sub_one_add_one_eq_of_pos Nat.card_pos, pow_card_eq_one', one_smul] at key
+    Nat.monus_one_add_one_eq_of_pos Nat.card_pos, pow_card_eq_one', one_smul] at key
   exact le_antisymm key h
 
 lemma smul_eq_of_smul_le
     {G : Type*} [Group G] [Finite G] {α : Type*} [PartialOrder α] {g : G} {a : α}
     [MulAction G α] [CovariantClass G α HSMul.hSMul LE.le] (h : g • a ≤ a) : g • a = a := by
-  have key := smul_mono_right g (pow_smul_le h (Nat.card G - 1))
+  have key := smul_mono_right g (pow_smul_le h (Nat.card G ∸ 1))
   rw [smul_smul, ← _root_.pow_succ',
-    Nat.sub_one_add_one_eq_of_pos Nat.card_pos, pow_card_eq_one', one_smul] at key
+    Nat.monus_one_add_one_eq_of_pos Nat.card_pos, pow_card_eq_one', one_smul] at key
   exact le_antisymm h key
 
 end FiniteGroup
@@ -1405,8 +1408,8 @@ def submonoidOfIdempotent {M : Type*} [LeftCancelMonoid M] [Finite M] (S : Set M
   { carrier := S
     one_mem' := by
       obtain ⟨a, ha⟩ := hS1
-      rw [← pow_orderOf_eq_one a, ← tsub_add_cancel_of_le (succ_le_of_lt (orderOf_pos a))]
-      exact pow_mem a ha (orderOf a - 1)
+      rw [← pow_orderOf_eq_one a, ← Nat.monus_add_cancel_of_le (succ_le_of_lt (orderOf_pos a))]
+      exact pow_mem a ha (orderOf a ∸ 1)
     mul_mem' := fun ha hb => (congr_arg₂ (· ∈ ·) rfl hS2).mp (Set.mul_mem_mul ha hb) }
 
 /-- A nonempty idempotent subset of a finite group is a subgroup -/
@@ -1417,7 +1420,7 @@ def subgroupOfIdempotent {G : Type*} [Group G] [Finite G] (S : Set G) (hS1 : S.N
     carrier := S
     inv_mem' := fun {a} ha => show a⁻¹ ∈ submonoidOfIdempotent S hS1 hS2 by
       rw [← one_mul a⁻¹, ← pow_one a, ← pow_orderOf_eq_one a, ← pow_sub a (orderOf_pos a)]
-      exact pow_mem ha (orderOf a - 1) }
+      exact pow_mem ha (orderOf a ∸ 1) }
 
 /-- If `S` is a nonempty subset of a finite group `G`, then `S ^ |G|` is a subgroup -/
 @[to_additive (attr := simps!) smulCardAddSubgroup

@@ -5,6 +5,7 @@ Authors: Kim Morrison, Shing Tak Lam, Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.BigOperators.Ring.List
 public import Mathlib.Data.Int.ModEq
@@ -63,7 +64,7 @@ theorem length_digits (b n : ℕ) (hb : 1 < b) (hn : n ≠ 0) :
     have hbn : b ≤ n := by
       by_contra! h'
       exact h (Nat.euclideanDiv_eq_zero_of_lt (by omega) h')
-    rw [IH _ this h, log_div_base hb hbn, tsub_add_cancel_of_le]
+    rw [IH _ this h, log_div_base hb hbn, Nat.monus_add_cancel_of_le]
     exact Nat.succ_le_of_lt (log_pos hb hbn)
 
 @[deprecated (since := "2026-03-18")] alias digits_len := length_digits
@@ -136,13 +137,14 @@ theorem le_length_digits_le (b n m : ℕ) (h : n ≤ m) : (digits b n).length �
 
 theorem pow_length_le_mul_ofDigits {b : ℕ} {l : List ℕ} (hl : l ≠ []) (hl2 : l.getLast hl ≠ 0) :
     (b + 2) ^ l.length ≤ (b + 2) * ofDigits (b + 2) l := by
+  have hlen : l.dropLast.length = l.length ∸ 1 := List.length_dropLast
   rw [← List.dropLast_append_getLast hl]
-  simp only [List.length_append, List.length, zero_add, List.length_dropLast, ofDigits_append,
-    List.length_dropLast, ofDigits_singleton, add_comm (l.length - 1), pow_add, pow_one]
+  simp only [List.length_append, List.length, zero_add, hlen, ofDigits_append,
+    ofDigits_singleton, add_comm (l.length ∸ 1), pow_add, pow_one]
   apply Nat.mul_le_mul_left
   refine le_trans ?_ (Nat.le_add_left _ _)
   have : 0 < l.getLast hl := by rwa [pos_iff_ne_zero]
-  convert! Nat.mul_le_mul_left ((b + 2) ^ (l.length - 1)) this using 1
+  convert! Nat.mul_le_mul_left ((b + 2) ^ (l.length ∸ 1)) this using 1
   rw [Nat.mul_one]
 
 /-- Any non-zero natural number `m` is greater than
@@ -165,9 +167,9 @@ open Finset
 
 theorem sub_one_mul_sum_div_pow_eq_sub_sum_digits {p : ℕ}
     (L : List ℕ) {h_nonempty} (h_ne_zero : L.getLast h_nonempty ≠ 0) (h_lt : ∀ l ∈ L, l < p) :
-    (p - 1) * ∑ i ∈ range L.length, Nat.euclideanDiv (ofDigits p L) (p ^ i.succ)
+    (p ∸ 1) * ∑ i ∈ range L.length, Nat.euclideanDiv (ofDigits p L) (p ^ i.succ)
       (pow_ne_zero _ (Nat.ne_of_gt (Nat.zero_lt_of_lt (h_lt _ (List.getLast_mem h_nonempty))))) =
-      ofDigits p L - L.sum := by
+      ofDigits p L ∸ L.sum := by
   have h : 1 < p :=
     lt_of_le_of_lt (Nat.pos_of_ne_zero h_ne_zero) (h_lt _ (List.getLast_mem h_nonempty))
   induction L with
@@ -192,14 +194,14 @@ theorem sub_one_mul_sum_div_pow_eq_sub_sum_digits {p : ℕ}
           ← this, sum_Ico_consecutive _ h₁ <| (le_add_right tl.length 1),
           ← sum_Ico_add _ 0 tl.length 1,
           Ico_zero_eq_range, mul_add, mul_add, ih, range_one, sum_singleton, List.drop, ofDigits,
-          mul_zero, add_zero, ← Nat.add_sub_assoc <| sum_le_ofDigits _ <| Nat.le_of_lt h]
+          mul_zero, add_zero, ← Nat.add_monus_assoc <| sum_le_ofDigits _ <| Nat.le_of_lt h]
       nth_rw 2 [← one_mul <| ofDigits p tl]
-      rw [← add_mul, Nat.sub_add_cancel (one_le_of_lt h), Nat.add_sub_add_left]
+      rw [← add_mul, Nat.monus_add_cancel_of_le (one_le_of_lt h), Nat.add_monus_add_left]
 
 theorem sub_one_mul_sum_log_div_pow_eq_sub_sum_digits {p : ℕ} (h : 1 < p) {n : ℕ} (hn : n ≠ 0) :
-    (p - 1) * ∑ i ∈ range (log p n).succ,
+    (p ∸ 1) * ∑ i ∈ range (log p n).succ,
       Nat.euclideanDiv n (p ^ i.succ) (pow_ne_zero _ (zero_lt_of_lt h).ne') =
-        n - (p.digits n).sum := by
+        n ∸ (p.digits n).sum := by
   convert!
     sub_one_mul_sum_div_pow_eq_sub_sum_digits (p.digits n) (getLast_digit_ne_zero p hn) <|
       (fun l a ↦ digits_lt_base h a)
@@ -332,11 +334,11 @@ If `n ≥ b ^ l`, then the list of digits of `n` in base `b` is of length at lea
 this function just return `b.digits n`.
 -/
 def digitsAppend (b l n : ℕ) : List ℕ :=
-  b.digits n ++ replicate (l - (b.digits n).length) 0
+  b.digits n ++ replicate (l ∸ (b.digits n).length) 0
 
 theorem length_digitsAppend {b : ℕ} (hb : 1 < b) (l : ℕ) (hn : n < b ^ l) :
     (digitsAppend b l n).length = l := by
-  rw [digitsAppend, length_append, length_replicate, Nat.add_sub_cancel']
+  rw [digitsAppend, length_append, length_replicate, Nat.add_monus_cancel_of_le]
   rwa [digits_length_le_iff hb]
 
 theorem lt_of_mem_digitsAppend {b : ℕ} (hb : 1 < b) (l i : ℕ)
@@ -504,13 +506,14 @@ theorem fixedLengthDigits_succ_eq_disjiUnion {b : ℕ} (hb : 1 < b) (l : ℕ) :
     have hL₃ : L ≠ [] := by simp [ne_nil_iff_length_pos, hL₁]
     refine ⟨L.head hL₃, hL₂ _ (L.head_mem hL₃), L.tail, ?_, cons_head_tail hL₃⟩
     refine (mem_fixedLengthDigits_iff hb).mpr ⟨?_, ?_⟩
-    · rw [length_tail, hL₁, Nat.add_sub_cancel_right]
+    · have htail : L.tail.length = L.length ∸ 1 := List.length_tail
+      rw [htail, hL₁, Nat.add_monus_cancel_right]
     · exact fun x hx ↦ hL₂ _ <| mem_of_mem_tail hx
   · rintro ⟨d, hd₁, T, hT, rfl⟩
     exact cons_mem_fixedLengthDigits_succ hb l d hd₁ hT
 
 theorem sum_fixedLengthDigits_sum {b : ℕ} (hb : 1 < b) (l : ℕ) :
-    ∑ L ∈ fixedLengthDigits hb l, L.sum = l * b ^ (l - 1) * b.choose 2 := by
+    ∑ L ∈ fixedLengthDigits hb l, L.sum = l * b ^ (l ∸ 1) * b.choose 2 := by
   induction l with
   | zero => simp
   | succ l hr =>
@@ -521,9 +524,10 @@ theorem sum_fixedLengthDigits_sum {b : ℕ} (hb : 1 < b) (l : ℕ) :
         Finset.sum_image, sum_cons]
       rw [Finset.sum_comm]
       simp_rw [Finset.sum_add_distrib, Finset.sum_const, Finset.sum_nsmul, Finset.sum_range_id, hr,
-        nsmul_eq_mul, Finset.card_range, add_tsub_cancel_right, cast_id, card_fixedLengthDigits,
-        choose_two_right]
-      rw [show b ^ l = b * b ^ (l - 1) by rw [← Nat.pow_succ', Nat.sub_one, Nat.succ_pred hl]]
+        nsmul_eq_mul, Finset.card_range, Nat.add_monus_cancel_right, cast_id,
+        card_fixedLengthDigits, choose_two_right]
+      rw [show b ^ l = b * b ^ (l ∸ 1) by
+        rw [← Nat.pow_succ', Nat.succ_monus_one_of_ne_zero hl]]
       ring
 
 end List
@@ -532,7 +536,7 @@ end List
 The formula for the sum of the sum of the digits in base `b` over the natural integers `< b ^ l`.
 -/
 theorem Nat.sum_sum_digits_eq {b : ℕ} (hb : 1 < b) (l : ℕ) :
-    ∑ x ∈ Finset.range (b ^ l), (b.digits x).sum = l * b ^ (l - 1) * b.choose 2 := by
+    ∑ x ∈ Finset.range (b ^ l), (b.digits x).sum = l * b ^ (l ∸ 1) * b.choose 2 := by
   rw [← List.sum_fixedLengthDigits_sum hb]
   refine (Finset.sum_nbij (ofDigits b) (by exact (bijOn_ofDigits' hb l).1)
     (bijOn_ofDigits' hb l).2.1 (bijOn_ofDigits' hb l).2.2 fun L hL ↦ ?_).symm

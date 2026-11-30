@@ -25,7 +25,7 @@ namespace Nat
 noncomputable instance : Dist ℕ :=
   ⟨fun x y => dist (x : ℝ) y⟩
 
-theorem dist_eq (x y : ℕ) : dist x y = |(x : ℝ) - y| := rfl
+theorem dist_eq (x y : ℕ) : dist x y = |(x : ℝ) - (y : _root_.Real)| := rfl
 
 theorem dist_coe_int (x y : ℕ) : dist (x : ℤ) (y : ℤ) = dist x y := rfl
 

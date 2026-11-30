@@ -179,7 +179,7 @@ theorem map_sub_one [AddGroup G] [One G] [AddGroup H] [AddConstMapClass F G H 1 
 
 @[scoped simp]
 theorem map_sub_nat' [AddGroupWithOne G] [AddGroup H] [AddConstMapClass F G H 1 b]
-    (f : F) (x : G) (n : ℕ) : f (x - n) = f x - n • b := by
+    (f : F) (x : G) (n : ℕ) : f (x - (n : G)) = f x - n • b := by
   simpa using map_sub_nsmul f x n
 
 @[scoped simp]

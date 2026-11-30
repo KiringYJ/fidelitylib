@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.Additive.ETransform
 public import Mathlib.GroupTheory.Order.Min
 
@@ -103,9 +104,10 @@ private lemma wellFoundedOn_devosMulRel :
   refine wellFounded_lt.onFun.wellFoundedOn.prod_lex_of_wellFoundedOn_fiber fun n ↦
     Set.WellFoundedOn.prod_lex_of_wellFoundedOn_fiber ?_ fun n ↦
       wellFounded_lt.onFun.wellFoundedOn
-  exact wellFounded_lt.onFun.wellFoundedOn.mono' fun x hx y _ ↦ tsub_lt_tsub_left_of_le <|
-    add_le_add ((card_le_card_mul_right hx.1.2).trans_eq hx.2) <|
-      (card_le_card_mul_left hx.1.1).trans_eq hx.2
+  exact wellFounded_lt.onFun.wellFoundedOn.mono' fun x hx y _ ↦
+    (Nat.monus_lt_monus_iff_left_of_le <|
+      add_le_add ((card_le_card_mul_right hx.1.2).trans_eq hx.2) <|
+        (card_le_card_mul_left hx.1.1).trans_eq hx.2).2
 
 /-- A generalisation of the **Cauchy-Davenport theorem** to arbitrary groups. The size of `s * t` is
 lower-bounded by `|s| + |t| - 1` unless this quantity is greater than the size of the smallest
@@ -114,18 +116,18 @@ subgroup. -/
 size of `s + t` is lower-bounded by `|s| + |t| - 1` unless this quantity is greater than the size
 of the smallest subgroup. -/]
 lemma cauchy_davenport_minOrder_mul (hs : s.Nonempty) (ht : t.Nonempty) :
-    min (minOrder α) ↑(#s + #t - 1) ≤ #(s * t) := by
+    min (minOrder α) ↑(#s + #t ∸ 1) ≤ #(s * t) := by
   -- Set up the induction on `x := (s, t)` along the `DevosMulRel` relation.
   set x := (s, t) with hx
   clear_value x
   simp only [Prod.ext_iff] at hx
   obtain ⟨rfl, rfl⟩ := hx
   refine wellFoundedOn_devosMulRel.induction (P := fun x : Finset α × Finset α ↦
-    min (minOrder α) ↑(#x.1 + #x.2 - 1) ≤ #(x.1 * x.2)) ⟨hs, ht⟩ ?_
+    min (minOrder α) ↑(#x.1 + #x.2 ∸ 1) ≤ #(x.1 * x.2)) ⟨hs, ht⟩ ?_
   clear! x
   rintro ⟨s, t⟩ ⟨hs, ht⟩ ih
-  simp only [min_le_iff, tsub_le_iff_right, Prod.forall, Set.mem_ofPred_eq, and_imp,
-    Nat.cast_le] at *
+  simp only [min_le_iff, Prod.forall, Set.mem_ofPred_eq, and_imp, Nat.cast_le,
+    Nat.monus_le_iff_le_add] at *
   -- If `#t < #s`, we're done by the induction hypothesis on `(t⁻¹, s⁻¹)`.
   obtain hts | hst := lt_or_ge #t #s
   · simpa only [← mul_inv_rev, add_comm, card_inv] using
@@ -187,7 +189,7 @@ by `|s| + |t| - 1`. -/
 /-- The **Cauchy-Davenport theorem** for torsion-free groups. The size of `s + t` is lower-bounded
 by `|s| + |t| - 1`. -/]
 lemma cauchy_davenport_of_isMulTorsionFree [DecidableEq G] [Group G] [IsMulTorsionFree G]
-    {s t : Finset G} (hs : s.Nonempty) (ht : t.Nonempty) : #s + #t - 1 ≤ #(s * t) := by
+    {s t : Finset G} (hs : s.Nonempty) (ht : t.Nonempty) : #s + #t ∸ 1 ≤ #(s * t) := by
   simpa only [Monoid.minOrder_eq_top, min_eq_right, le_top, Nat.cast_le]
     using cauchy_davenport_minOrder_mul hs ht
 
@@ -196,7 +198,7 @@ lemma cauchy_davenport_of_isMulTorsionFree [DecidableEq G] [Group G] [IsMulTorsi
 /-- The **Cauchy-Davenport Theorem**. If `s`, `t` are nonempty sets in `ℤ/pℤ`, then the size of
 `s + t` is lower-bounded by `|s| + |t| - 1`, unless this quantity is greater than `p`. -/
 lemma ZMod.cauchy_davenport {p : ℕ} (hp : p.Prime) {s t : Finset (ZMod p)} (hs : s.Nonempty)
-    (ht : t.Nonempty) : min p (#s + #t - 1) ≤ #(s + t) := by
+    (ht : t.Nonempty) : min p (#s + #t ∸ 1) ≤ #(s + t) := by
   simpa only [ZMod.minOrder_of_prime hp, min_le_iff, Nat.cast_le]
     using cauchy_davenport_minOrder_add hs ht
 
@@ -209,10 +211,10 @@ lemma ZMod.cauchy_davenport {p : ℕ} (hp : p.Prime) {s t : Finset (ZMod p)} (hs
 size of `s + t` is lower-bounded by `|s| + |t| - 1`. -/]
 lemma cauchy_davenport_mul_of_linearOrder_isCancelMul [LinearOrder α] [Mul α] [IsCancelMul α]
     [MulLeftMono α] [MulRightMono α]
-    {s t : Finset α} (hs : s.Nonempty) (ht : t.Nonempty) : #s + #t - 1 ≤ #(s * t) := by
+    {s t : Finset α} (hs : s.Nonempty) (ht : t.Nonempty) : #s + #t ∸ 1 ≤ #(s * t) := by
   suffices s * {t.min' ht} ∩ ({s.max' hs} * t) = {s.max' hs * t.min' ht} by
     rw [← card_singleton_mul (s.max' hs) t, ← card_mul_singleton s (t.min' ht),
-      ← card_union_add_card_inter, ← card_singleton _, ← this, Nat.add_sub_cancel]
+      ← card_union_add_card_inter, ← card_singleton _, ← this, Nat.add_monus_cancel_right]
     exact card_mono (union_subset (mul_subset_mul_left <| singleton_subset_iff.2 <| min'_mem _ _) <|
       mul_subset_mul_right <| singleton_subset_iff.2 <| max'_mem _ _)
   refine eq_singleton_iff_unique_mem.2 ⟨mem_inter.2 ⟨mul_mem_mul (max'_mem _ _) <|

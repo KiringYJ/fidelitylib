@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Algebra.CharP.Algebra
 public import Mathlib.Algebra.Field.ZMod
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Prime.Int
 public import Mathlib.Data.ZMod.ValMinAbs
 public import Mathlib.LinearAlgebra.FreeModule.Finite.Matrix
@@ -27,9 +28,9 @@ cyclic group, as well as the fact that every finite integral domain is a field
 
 ## Main results
 
-1. `Fintype.card_units`: The unit group of a finite field has cardinality `q - 1`.
+1. `Fintype.card_units`: The unit group of a finite field has cardinality `q ∸ 1`.
 2. `sum_pow_units`: The sum of `x^i`, where `x` ranges over the units of `K`, is
-  - `q-1` if `q-1 ∣ i`
+  - `-1` if `q ∸ 1 ∣ i`
   - `0`   otherwise
 3. `FiniteField.card`: The cardinality `q` is a power of the characteristic of `K`.
   See `FiniteField.card'` for a variant.
@@ -216,18 +217,19 @@ section
 
 variable [GroupWithZero K] [Fintype K]
 
-theorem pow_card_sub_one_eq_one (a : K) (ha : a ≠ 0) : a ^ (q - 1) = 1 := by
+theorem pow_card_sub_one_eq_one (a : K) (ha : a ≠ 0) : a ^ (q ∸ 1) = 1 := by
   calc
-    a ^ (Fintype.card K - 1) = (Units.mk0 a ha ^ (Fintype.card K - 1) : Kˣ).1 := by
+    a ^ (Fintype.card K ∸ 1) = (Units.mk0 a ha ^ (Fintype.card K ∸ 1) : Kˣ).1 := by
       rw [Units.val_pow_eq_pow_val, Units.val_mk0]
     _ = 1 := by
       classical
-        rw [← Fintype.card_units, pow_card_eq_one]
+        have hcard : Fintype.card Kˣ = q ∸ 1 := Fintype.card_units K
+        rw [← hcard, pow_card_eq_one]
         rfl
 
 theorem pow_card (a : K) : a ^ q = a := by
   by_cases h : a = 0; · rw [h]; apply zero_pow Fintype.card_ne_zero
-  rw [← Nat.succ_pred_eq_of_pos Fintype.card_pos, pow_succ, Nat.pred_eq_sub_one,
+  rw [← Nat.succ_monus_one_of_pos Fintype.card_pos, pow_succ,
     pow_card_sub_one_eq_one a h, one_mul]
 
 theorem pow_card_pow (n : ℕ) (a : K) : a ^ q ^ n = a := by
@@ -275,9 +277,10 @@ lemma isPrimePow_card : IsPrimePow (Fintype.card K) := by
 theorem cast_card_eq_zero : (q : K) = 0 := by
   simp
 
-theorem forall_pow_eq_one_iff (i : ℕ) : (∀ x : Kˣ, x ^ i = 1) ↔ q - 1 ∣ i := by
+theorem forall_pow_eq_one_iff (i : ℕ) : (∀ x : Kˣ, x ^ i = 1) ↔ q ∸ 1 ∣ i := by
   obtain ⟨x, hx⟩ := IsCyclic.exists_generator (α := Kˣ)
-  rw [← Nat.card_eq_fintype_card, ← Nat.card_units, ← orderOf_eq_card_of_forall_mem_zpowers hx,
+  have hcard : Nat.card Kˣ = Nat.card K ∸ 1 := Nat.card_units K
+  rw [← Nat.card_eq_fintype_card, ← hcard, ← orderOf_eq_card_of_forall_mem_zpowers hx,
     orderOf_dvd_iff_pow_eq_one]
   constructor
   · intro h; apply h
@@ -287,33 +290,35 @@ theorem forall_pow_eq_one_iff (i : ℕ) : (∀ x : Kˣ, x ^ i = 1) ↔ q - 1 ∣
     rw [← pow_mul, mul_comm, pow_mul, h, one_pow]
 
 /-- The sum of `x ^ i` as `x` ranges over the units of a finite field of cardinality `q`
-is equal to `0` unless `(q - 1) ∣ i`, in which case the sum is `q - 1`. -/
+is equal to `0` unless `(q ∸ 1) ∣ i`, in which case the sum is `-1`. -/
 theorem sum_pow_units [DecidableEq K] (i : ℕ) :
-    (∑ x : Kˣ, (x ^ i : K)) = if q - 1 ∣ i then -1 else 0 := by
+    (∑ x : Kˣ, (x ^ i : K)) = if q ∸ 1 ∣ i then -1 else 0 := by
   let φ : Kˣ →* K :=
     { toFun := fun x => x ^ i
       map_one' := by simp
       map_mul' := by simp [mul_pow] }
   have : Decidable (φ = 1) := by classical infer_instance
   calc (∑ x : Kˣ, φ x) = if φ = 1 then Fintype.card Kˣ else 0 := sum_hom_units φ
-      _ = if q - 1 ∣ i then -1 else 0 := by
-        suffices q - 1 ∣ i ↔ φ = 1 by
+      _ = if q ∸ 1 ∣ i then -1 else 0 := by
+        suffices q ∸ 1 ∣ i ↔ φ = 1 by
           simp only [this]
           split_ifs; swap
           · exact Nat.cast_zero
-          · rw [Fintype.card_units, Nat.cast_sub,
-              cast_card_eq_zero, Nat.cast_one, zero_sub]
-            show 1 ≤ q; exact Fintype.card_pos_iff.mpr ⟨0⟩
+          · have hcard : Fintype.card Kˣ = q ∸ 1 := Fintype.card_units K
+            rw [hcard, ← zero_sub (1 : K), eq_sub_iff_add_eq, ← cast_card_eq_zero K]
+            have hpos : 1 ≤ q := Fintype.card_pos
+            simpa only [Nat.cast_add, Nat.cast_one] using
+              congrArg (Nat.cast : ℕ → K) (Nat.monus_add_cancel_of_le hpos)
         rw [← forall_pow_eq_one_iff, DFunLike.ext_iff]
         apply forall_congr'; intro x; simp [φ, Units.ext_iff]
 
 /-- The sum of `x ^ i` as `x` ranges over a finite field of cardinality `q`
-is equal to `0` if `i < q - 1`. -/
-theorem sum_pow_lt_card_sub_one (i : ℕ) (h : i < q - 1) : ∑ x : K, x ^ i = 0 := by
+is equal to `0` if `i < q ∸ 1`. -/
+theorem sum_pow_lt_card_sub_one (i : ℕ) (h : i < q ∸ 1) : ∑ x : K, x ^ i = 0 := by
   by_cases hi : i = 0
   · simp only [hi, nsmul_one, sum_const, pow_zero, card_univ, cast_card_eq_zero]
   classical
-    have hiq : ¬q - 1 ∣ i := by contrapose! h; exact Nat.le_of_dvd (Nat.pos_of_ne_zero hi) h
+    have hiq : ¬q ∸ 1 ∣ i := by contrapose! h; exact Nat.le_of_dvd (Nat.pos_of_ne_zero hi) h
     let φ : Kˣ ↪ K := ⟨fun x ↦ x, Units.val_injective⟩
     have : univ.map φ = univ \ {0} := by
       ext x
@@ -606,30 +611,32 @@ theorem frobenius_zmod (p : ℕ) [Fact p.Prime] : frobenius (ZMod p) p = RingHom
   rw [frobenius_def, ZMod.pow_card, RingHom.id_apply]
 
 -- This was a `simp` lemma, but now the LHS simplifies to `φ p`.
-theorem card_units (p : ℕ) [Fact p.Prime] : Fintype.card (ZMod p)ˣ = p - 1 := by
-  rw [Fintype.card_units, card]
+theorem card_units (p : ℕ) [Fact p.Prime] : Fintype.card (ZMod p)ˣ = p ∸ 1 := by
+  calc
+    Fintype.card (ZMod p)ˣ = Fintype.card (ZMod p) ∸ 1 := Fintype.card_units (ZMod p)
+    _ = p ∸ 1 := congrArg (· ∸ 1) (card p)
 
-/-- **Fermat's Little Theorem**: for every unit `a` of `ZMod p`, we have `a ^ (p - 1) = 1`. -/
-theorem units_pow_card_sub_one_eq_one (p : ℕ) [Fact p.Prime] (a : (ZMod p)ˣ) : a ^ (p - 1) = 1 := by
+/-- **Fermat's Little Theorem**: for every unit `a` of `ZMod p`, we have `a ^ (p ∸ 1) = 1`. -/
+theorem units_pow_card_sub_one_eq_one (p : ℕ) [Fact p.Prime] (a : (ZMod p)ˣ) : a ^ (p ∸ 1) = 1 := by
   rw [← card_units p, pow_card_eq_one]
 
-/-- **Fermat's Little Theorem**: for all nonzero `a : ZMod p`, we have `a ^ (p - 1) = 1`. -/
+/-- **Fermat's Little Theorem**: for all nonzero `a : ZMod p`, we have `a ^ (p ∸ 1) = 1`. -/
 theorem pow_card_sub_one_eq_one {a : ZMod p} (ha : a ≠ 0) :
-    a ^ (p - 1) = 1 := by
+    a ^ (p ∸ 1) = 1 := by
   have h := FiniteField.pow_card_sub_one_eq_one a ha
   rwa [ZMod.card p] at h
 
 lemma pow_card_sub_one (a : ZMod p) :
-    a ^ (p - 1) = if a ≠ 0 then 1 else 0 := by
+    a ^ (p ∸ 1) = if a ≠ 0 then 1 else 0 := by
   split_ifs with ha
   · exact pow_card_sub_one_eq_one ha
-  · simp [of_not_not ha, (Fact.out : p.Prime).one_lt, tsub_eq_zero_iff_le]
+  · simp [of_not_not ha, (Fact.out : p.Prime).one_lt]
 
-theorem orderOf_units_dvd_card_sub_one (u : (ZMod p)ˣ) : orderOf u ∣ p - 1 :=
+theorem orderOf_units_dvd_card_sub_one (u : (ZMod p)ˣ) : orderOf u ∣ p ∸ 1 :=
   orderOf_dvd_of_pow_eq_one <| units_pow_card_sub_one_eq_one _ _
 
 theorem orderOf_dvd_card_sub_one {a : ZMod p} (ha : a ≠ 0) :
-    orderOf a ∣ p - 1 :=
+    orderOf a ∣ p ∸ 1 :=
   orderOf_dvd_of_pow_eq_one <| pow_card_sub_one_eq_one ha
 
 open Polynomial
@@ -642,9 +649,9 @@ theorem expand_card (f : Polynomial (ZMod p)) :
 end ZMod
 
 /-- **Fermat's Little Theorem**: for all `a : ℤ` coprime to `p`, we have
-`a ^ (p - 1) ≡ 1 [ZMOD p]`. -/
+`a ^ (p ∸ 1) ≡ 1 [ZMOD p]`. -/
 theorem Int.ModEq.pow_card_sub_one_eq_one {p : ℕ} (hp : Nat.Prime p) {n : ℤ} (hpn : IsCoprime n p) :
-    n ^ (p - 1) ≡ 1 [ZMOD p] := by
+    n ^ (p ∸ 1) ≡ 1 [ZMOD p] := by
   have : Fact p.Prime := ⟨hp⟩
   have : ¬(n : ZMod p) = 0 := by
     rw [CharP.intCast_eq_zero_iff _ p, ← (Nat.prime_iff_prime_int.mp hp).coprime_iff_not_dvd]
@@ -652,7 +659,7 @@ theorem Int.ModEq.pow_card_sub_one_eq_one {p : ℕ} (hp : Nat.Prime p) {n : ℤ}
   simpa [← ZMod.intCast_eq_intCast_iff] using ZMod.pow_card_sub_one_eq_one this
 
 theorem Int.prime_dvd_pow_sub_one {p : ℕ} (hp : Nat.Prime p) {n : ℤ} (hpn : IsCoprime n p) :
-    (p : ℤ) ∣ n ^ (p - 1) - 1 :=
+    (p : ℤ) ∣ n ^ (p ∸ 1) - 1 :=
   (ModEq.pow_card_sub_one_eq_one hp hpn).symm.dvd
 
 theorem Int.ModEq.pow_prime_eq_self {p : ℕ} (hp : Nat.Prime p) (n : ℤ) : n ^ p ≡ n [ZMOD p] := by
@@ -662,27 +669,29 @@ theorem Int.ModEq.pow_prime_eq_self {p : ℕ} (hp : Nat.Prime p) (n : ℤ) : n ^
 theorem Int.prime_dvd_pow_self_sub {p : ℕ} (hp : Nat.Prime p) (n : ℤ) : (p : ℤ) ∣ n ^ p - n :=
   (ModEq.pow_prime_eq_self hp n).symm.dvd
 
-theorem Int.ModEq.pow_eq_pow {p x y : ℕ} (hp : Nat.Prime p) (h : p - 1 ∣ x - y) (hxy : y ≤ x)
+theorem Int.ModEq.pow_eq_pow {p x y : ℕ} (hp : Nat.Prime p) (h : p ∸ 1 ∣ x ∸ y) (hxy : y ≤ x)
     (hy : 0 < y) (n : ℤ) : n ^ x ≡ n ^ y [ZMOD p] := by
   rw [← Nat.mul_div_eq_iff_dvd] at h
   by_cases hn : n ≡ 0 [ZMOD p]
   · grw [hn, zero_pow (hy.trans_le hxy).ne', zero_pow hy.ne']
   · rw [Int.modEq_zero_iff_dvd, ← (Nat.prime_iff_prime_int.mp hp).coprime_iff_not_dvd] at hn
-    grw [← pow_sub_mul_pow n hxy, ← h, pow_mul, Int.ModEq.pow_card_sub_one_eq_one hp hn.symm,
+    have hpow : n ^ x = n ^ (x ∸ y) * n ^ y := by
+      rw [← pow_add, Nat.monus_add_cancel_of_le hxy]
+    grw [hpow, ← h, pow_mul, Int.ModEq.pow_card_sub_one_eq_one hp hn.symm,
       one_pow, one_mul]
 
 /-- **Fermat's Little Theorem**: for all `n : ℕ` coprime to `p`, we have
-`n ^ (p - 1) ≡ 1 [MOD p]`. -/
+`n ^ (p ∸ 1) ≡ 1 [MOD p]`. -/
 theorem Nat.ModEq.pow_card_sub_one_eq_one {p : ℕ} (hp : p.Prime) {n : ℕ} (hpn : n.Coprime p) :
-    n ^ (p - 1) ≡ 1 [MOD p] := by
+    n ^ (p ∸ 1) ≡ 1 [MOD p] := by
   rw [← Int.natCast_modEq_iff, Nat.cast_pow, Nat.cast_one]
   exact Int.ModEq.pow_card_sub_one_eq_one hp (isCoprime_iff_coprime.mpr hpn)
 
 /-- **Fermat's Little Theorem**: for all `n : ℕ` coprime to `p`, we have
-`(n ^ (p - 1) - 1) % p = 0`. -/
+`(n ^ (p ∸ 1) ∸ 1) % p = 0`. -/
 theorem Nat.pow_card_sub_one_sub_one_mod_card {p : ℕ} (hp : p.Prime) {n : ℕ} (hpn : n.Coprime p) :
-    (n ^ (p - 1) - 1) % p = 0 :=
-  Nat.sub_mod_eq_zero_of_mod_eq (Nat.ModEq.pow_card_sub_one_eq_one hp hpn)
+    (n ^ (p ∸ 1) ∸ 1) % p = 0 :=
+  Nat.monus_mod_eq_zero_of_mod_eq (Nat.ModEq.pow_card_sub_one_eq_one hp hpn)
 
 theorem pow_pow_modEq_one (p m a : ℕ) : (1 + p * a) ^ (p ^ m) ≡ 1 [MOD p ^ m] := by
   induction m with
@@ -690,7 +699,7 @@ theorem pow_pow_modEq_one (p m a : ℕ) : (1 + p * a) ^ (p ^ m) ≡ 1 [MOD p ^ m
   | succ m hm =>
     rw [Nat.ModEq.comm, add_comm, Nat.modEq_iff_dvd' (Nat.one_le_pow' _ _)] at hm
     obtain ⟨d, hd⟩ := hm
-    rw [tsub_eq_iff_eq_add_of_le (Nat.one_le_pow' _ _), add_comm] at hd
+    rw [Nat.monus_eq_iff_eq_add_right (Nat.one_le_pow' _ _), add_comm] at hd
     rw [pow_succ, pow_mul, hd, add_pow, Finset.sum_range_succ', pow_zero, one_mul, one_pow,
       one_mul, Nat.choose_zero_right, Nat.cast_one]
     refine Nat.ModEq.add_right 1 (Nat.modEq_zero_iff_dvd.mpr ?_)
@@ -715,9 +724,13 @@ theorem ZMod.eq_one_or_isUnit_sub_one {n p k : ℕ} [Fact p.Prime] (hn : n = p ^
   replace ha0 : 1 ≤ a := by
     contrapose! ha0
     rw [Nat.lt_one_iff.mp ha0, Nat.cast_zero]
-  rw [← Nat.cast_one, ← Nat.cast_sub ha0, ZMod.isUnit_iff_coprime, hn] at h
+  have hcast : ((a ∸ 1 : ℕ) : ZMod n) = (a : ZMod n) - 1 := by
+    rw [eq_sub_iff_add_eq]
+    simpa only [Nat.cast_add, Nat.cast_one] using
+      congrArg (Nat.cast : ℕ → ZMod n) (Nat.monus_add_cancel_of_le ha0)
+  rw [← hcast, ZMod.isUnit_iff_coprime, hn] at h
   obtain ⟨b, hb⟩ := not_imp_comm.mp (Nat.Prime.coprime_pow_of_not_dvd Fact.out) h
-  rw [tsub_eq_iff_eq_add_of_le ha0, add_comm] at hb
+  rw [Nat.monus_eq_iff_eq_add ha0] at hb
   exact hb ▸ pow_pow_modEq_one p k b
 
 section prime_subfield
@@ -833,10 +846,11 @@ theorem unit_isSquare_iff (hF : ringChar F ≠ 2) (a : Fˣ) :
     rw [← Nat.card_eq_fintype_card] at hodd h
     have key : 2 * (Nat.euclideanDiv (Nat.card F) 2) ∣ n * (Nat.euclideanDiv (Nat.card F) 2) := by
       rw [← pow_mul] at h
-      rw [hodd, ← Nat.card_units, ← orderOf_eq_card_of_forall_mem_zpowers hg]
+      have hcard : Nat.card Fˣ = Nat.card F ∸ 1 := Nat.card_units F
+      rw [hodd, ← hcard, ← orderOf_eq_card_of_forall_mem_zpowers hg]
       apply orderOf_dvd_of_pow_eq_one h
     have : 0 < Nat.euclideanDiv (Nat.card F) 2 := by
-      have hcard : 1 < Nat.card F := Finite.one_lt_card
+      have hcard : 0 < Nat.card F ∸ 1 := Nat.monus_pos_of_lt Finite.one_lt_card
       omega
     obtain ⟨m, rfl⟩ := Nat.dvd_of_mul_dvd_mul_right this key
     refine ⟨g ^ m, ?_⟩

@@ -5,6 +5,7 @@ Authors: Chris Hughes
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.LinearAlgebra.Dimension.DivisionRing
 public import Mathlib.LinearAlgebra.Dimension.FreeAndStrongRankCondition
 public import Mathlib.LinearAlgebra.FiniteDimensional.Basic
@@ -426,16 +427,16 @@ theorem ker_pow_eq_ker_pow_finrank_of_le [FiniteDimensional K V] {f : End K V} {
     ∃ k, k ≤ finrank K V ∧ LinearMap.ker (f ^ k) = LinearMap.ker (f ^ k.succ) :=
     exists_ker_pow_eq_ker_pow_succ f
   calc
-    LinearMap.ker (f ^ m) = LinearMap.ker (f ^ (k + (m - k))) := by
-      rw [add_tsub_cancel_of_le (h_k_le.trans hm)]
+    LinearMap.ker (f ^ m) = LinearMap.ker (f ^ (k + (m ∸ k))) := by
+      rw [Nat.add_monus_cancel_of_le (h_k_le.trans hm)]
     _ = LinearMap.ker (f ^ k) := by rw [ker_pow_constant hk _]
-    _ = LinearMap.ker (f ^ (k + (finrank K V - k))) := ker_pow_constant hk (finrank K V - k)
-    _ = LinearMap.ker (f ^ finrank K V) := by rw [add_tsub_cancel_of_le h_k_le]
+    _ = LinearMap.ker (f ^ (k + (finrank K V ∸ k))) := ker_pow_constant hk (finrank K V ∸ k)
+    _ = LinearMap.ker (f ^ finrank K V) := by rw [Nat.add_monus_cancel_of_le h_k_le]
 
 theorem ker_pow_le_ker_pow_finrank [FiniteDimensional K V] (f : End K V) (m : ℕ) :
     LinearMap.ker (f ^ m) ≤ LinearMap.ker (f ^ finrank K V) := by
   by_cases! h_cases : m < finrank K V
-  · rw [← add_tsub_cancel_of_le h_cases.le, add_comm, pow_add]
+  · rw [← Nat.add_monus_cancel_of_le h_cases.le, add_comm, pow_add]
     apply LinearMap.ker_le_ker_comp
   · rw [ker_pow_eq_ker_pow_finrank_of_le h_cases]
 

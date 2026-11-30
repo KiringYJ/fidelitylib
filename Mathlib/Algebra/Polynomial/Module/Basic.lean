@@ -5,6 +5,7 @@ Authors: Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Polynomial.Module.AEval
 
 /-!
@@ -210,7 +211,7 @@ theorem monomial_smul_lsingle (i : ℕ) (r : R) (j : ℕ) (m : M) :
 
 @[simp]
 theorem monomial_smul_apply (i : ℕ) (r : R) (g : PolynomialModule R M) (n : ℕ) :
-    (monomial i r • g).coeff n = ite (i ≤ n) (r • g.coeff (n - i)) 0 := by
+    (monomial i r • g).coeff n = ite (i ≤ n) (r • g.coeff (n ∸ i)) 0 := by
   induction g using PolynomialModule.induction_linear with
   | zero => simp
   | add p q hp hq => simp [smul_add, hp, hq, ite_add_ite]
@@ -220,7 +221,7 @@ theorem monomial_smul_apply (i : ℕ) (r : R) (g : PolynomialModule R M) (n : �
 
 @[simp]
 theorem smul_single_apply (i : ℕ) (f : R[X]) (m : M) (n : ℕ) :
-    (f • single R i m).coeff n = ite (i ≤ n) (f.coeff (n - i) • m) 0 := by
+    (f • single R i m).coeff n = ite (i ≤ n) (f.coeff (n ∸ i) • m) 0 := by
   induction f using Polynomial.induction_on' with
   | add p q hp hq => simp [add_smul, hp, hq, ite_add_ite]
   | monomial => simp; grind [monomial_smul_single, coeff_monomial, zero_smul]
@@ -249,7 +250,7 @@ def equivPolynomialSelf : PolynomialModule R R ≃ₗ[R[X]] R[X] where
       toFinsuppIso_symm_apply, coeff_ofFinsupp, smul_single_apply, smul_eq_mul, coeff_single,
       AddMonoidAlgebra.ofCoeff_single, ofFinsupp_single]
     split_ifs with hn
-    · rw [show i = (i - n) + n by lia, Polynomial.coeff_mul_monomial]
+    · rw [show i = (i ∸ n) + n by lia, Polynomial.coeff_mul_monomial]
       simp
     · rw [Polynomial.coeff_mul, Finset.sum_eq_zero]
       simp [Polynomial.coeff_monomial]

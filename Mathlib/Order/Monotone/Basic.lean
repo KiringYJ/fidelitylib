@@ -5,6 +5,7 @@ Authors: Jeremy Avigad, Mario Carneiro, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Basic
 public import Mathlib.Data.Int.Order.Basic
 public import Mathlib.Logic.Function.Iterate
@@ -544,8 +545,8 @@ theorem monotoneOn_nat_Ici_of_le_succ {f : ℕ → α} {k : ℕ} (hf : ∀ n ≥
 theorem monotone_add_nat_iff_monotoneOn_nat_Ici {f : ℕ → α} {k : ℕ} :
     Monotone (fun n ↦ f (n + k)) ↔ MonotoneOn f { x | k ≤ x } := by
   refine ⟨fun h x hx y hy hle ↦ ?_, fun h x y hle ↦ ?_⟩
-  · rw [← Nat.sub_add_cancel hx, ← Nat.sub_add_cancel hy]
-    rw [← Nat.sub_le_sub_iff_right hy] at hle
+  · rw [← Nat.monus_add_cancel_of_le hx, ← Nat.monus_add_cancel_of_le hy]
+    rw [← Nat.monus_le_monus_iff_right hy] at hle
     exact h hle
   · rw [← Nat.add_le_add_iff_right] at hle
     exact h (Nat.le_add_left k x) (Nat.le_add_left k y) hle
@@ -716,7 +717,7 @@ lemma Nat.stabilises_of_monotone {f : ℕ → ℕ} {b n : ℕ} (hfmono : Monoton
   replace key : ∀ k : ℕ, f (m + k) = f (m + k + 1) ∧ f (m + k) = f m := fun k =>
     Nat.rec ⟨hm, rfl⟩ (fun k ih => ⟨hfstab _ ih.1, ih.1.symm.trans ih.2⟩) k
   replace key : ∀ k ≥ m, f k = f m := fun k hk =>
-    (congr_arg f (Nat.add_sub_of_le hk)).symm.trans (key (k - m)).2
+    (congr_arg f (Nat.add_monus_cancel_of_le hk)).symm.trans (key (k ∸ m)).2
   exact (key n (hmb.trans hbn)).trans (key b hmb).symm
 
 /-- An antitone function `f : ℕ → ℕ` which is constant after stabilising for the first time,
@@ -738,8 +739,9 @@ lemma Nat.stabilises_of_antitone {f : ℕ → ℕ} (hfmono : Antitone f)
       have hg_anti : Antitone g := by grind [Antitone]
       obtain ⟨p, hp, hp'⟩ := ih (f 1) (by grind) hg_anti (by grind) rfl
       refine ⟨p + 1, by omega, fun m hm => ?_⟩
-      specialize hp' (m - 1) (by lia)
-      grind
+      cases m with
+      | zero => omega
+      | succ m => exact hp' m (Nat.le_of_succ_le_succ hm)
 
 /-- A bounded monotone function `ℕ → ℕ` converges. -/
 lemma converges_of_monotone_of_bounded {f : ℕ → ℕ} (mono_f : Monotone f)

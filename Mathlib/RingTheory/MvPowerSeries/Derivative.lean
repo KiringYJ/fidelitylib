@@ -156,10 +156,10 @@ theorem trunc_pderiv [DecidableEq σ] {i : σ} (f : MvPowerSeries σ R) (n : σ 
     trunc R n (pderiv i f) = MvPolynomial.pderiv i (trunc R (n + single i 1) f) :=
   trunc_pderivFun ..
 
-/-- The partial derivative of `g^n` equals `n * g^(n-1) * g'`. -/
+/-- The partial derivative of `g^n` equals `n * g^(n ∸ 1) * g'`. -/
 theorem pderiv_pow {i : σ} (g : MvPowerSeries σ R) (n : ℕ) :
-    pderiv i (g ^ n) = n * g ^ (n - 1) * pderiv i g := by
-  rw [Derivation.leibniz_pow, smul_eq_mul, nsmul_eq_mul, mul_assoc]
+    pderiv i (g ^ n) = n * g ^ (n ∸ 1) * pderiv i g := by
+  simpa only [nsmul_eq_mul, smul_eq_mul, mul_assoc] using! (pderiv i).leibniz_pow g n
 
 end CommSemiring
 
@@ -175,9 +175,10 @@ theorem pderiv.ext [CommRing R] [IsAddTorsionFree R] {f g : MvPowerSeries σ R}
   obtain ⟨i, hi : n i ≠ 0⟩ := ne_iff.mp h
   have : single i 1 ≤ n := fun j ↦ by
     by_cases hj : j = i <;> grind [single_eq_same, single_eq_of_ne]
-  have e := congr(coeff (n - single i 1) $(hD i))
-  rwa [coeff_pderiv, coeff_pderiv, tsub_add_cancel_of_le this, coe_tsub, Pi.sub_apply,
-    single_eq_same, Nat.cast_sub (Nat.one_le_iff_ne_zero.mpr hi), Nat.cast_one, sub_add_cancel,
+  have hcoeff : ((n i ∸ 1 : ℕ) : R) + 1 = n i := by
+    rw [← Nat.cast_add_one, Nat.monus_add_cancel_of_le (Nat.one_le_iff_ne_zero.mpr hi)]
+  have e := congr(coeff (n ∸ single i 1) $(hD i))
+  rwa [coeff_pderiv, coeff_pderiv, monus_add_cancel_of_le this, monus_apply, single_eq_same, hcoeff,
     mul_comm, ← nsmul_eq_mul, mul_comm, ← nsmul_eq_mul, smul_right_inj hi] at e
 
 @[simp]

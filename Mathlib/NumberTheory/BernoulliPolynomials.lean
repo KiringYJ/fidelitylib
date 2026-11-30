@@ -49,22 +49,19 @@ namespace Polynomial
 
 /-- The Bernoulli polynomials are defined in terms of the negative Bernoulli numbers. -/
 def bernoulli (n : ℕ) : ℚ[X] :=
-  ∑ i ∈ range (n + 1), Polynomial.monomial (n - i) (_root_.bernoulli i * choose n i)
+  ∑ i ∈ range (n + 1), Polynomial.monomial (n ∸ i) (_root_.bernoulli i * choose n i)
 
 theorem bernoulli_def (n : ℕ) : bernoulli n =
-    ∑ i ∈ range (n + 1), Polynomial.monomial i (_root_.bernoulli (n - i) * choose n i) := by
-  rw [← sum_range_reflect, add_succ_sub_one, add_zero, bernoulli]
+    ∑ i ∈ range (n + 1), Polynomial.monomial i (_root_.bernoulli (n ∸ i) * choose n i) := by
+  rw [← sum_range_reflect, Nat.add_one_monus_one, bernoulli]
   apply sum_congr rfl
   rintro x hx
   rw [mem_range_succ_iff] at hx
-  rw [choose_symm hx, tsub_tsub_cancel_of_le hx]
+  rw [choose_symm hx, Nat.monus_monus_cancel_of_le hx]
 
 theorem coeff_bernoulli (n i : ℕ) :
-    (bernoulli n).coeff i = if i ≤ n then (_root_.bernoulli (n - i) * choose n i) else 0 := by
-  simp only [bernoulli, finsetSum_coeff, coeff_monomial]
-  split_ifs with h
-  · convert! sum_ite_eq_of_mem (range (n + 1)) (n - i) _ (by grind) using 3 <;> grind [choose_symm]
-  · exact Finset.sum_eq_zero <| by grind
+    (bernoulli n).coeff i = if i ≤ n then (_root_.bernoulli (n ∸ i) * choose n i) else 0 := by
+  simp [bernoulli_def, finsetSum_coeff, coeff_monomial, Finset.mem_range]
 
 /-
 ### examples
@@ -80,7 +77,7 @@ theorem bernoulli_one : bernoulli 1 = X - C ((2 : ℚ)⁻¹) := by
 
 @[simp]
 theorem bernoulli_eval_zero (n : ℕ) : (bernoulli n).eval 0 = _root_.bernoulli n := by
-  rw [← coeff_zero_eq_eval_zero, coeff_bernoulli, ite_eq_left (Nat.zero_le n), Nat.sub_zero,
+  rw [← coeff_zero_eq_eval_zero, coeff_bernoulli, ite_eq_left (Nat.zero_le n), Nat.monus_zero,
     Nat.choose_zero_right, Nat.cast_one, mul_one]
 
 @[simp]
@@ -106,9 +103,9 @@ end Examples
 
 theorem derivative_bernoulli_add_one (k : ℕ) :
     Polynomial.derivative (bernoulli (k + 1)) = (k + 1) * bernoulli k := by
-  simp_rw [bernoulli, derivative_sum, derivative_monomial, Nat.sub_sub, Nat.add_sub_add_right]
+  simp_rw [bernoulli, derivative_sum, derivative_monomial, Nat.monus_monus, Nat.add_monus_add_right]
   -- LHS sum has an extra term, but the coefficient is zero:
-  rw [range_add_one, sum_insert notMem_range_self, tsub_self, cast_zero, mul_zero,
+  rw [range_add_one, sum_insert notMem_range_self, Nat.monus_self, cast_zero, mul_zero,
     map_zero, zero_add, mul_sum]
   -- the rest of the sum is termwise equal:
   refine sum_congr rfl fun m _ => ?_
@@ -118,7 +115,7 @@ theorem derivative_bernoulli_add_one (k : ℕ) :
   rw [(choose_mul_succ_eq k m).symm]
 
 theorem derivative_bernoulli (k : ℕ) :
-    Polynomial.derivative (bernoulli k) = k * bernoulli (k - 1) := by
+    Polynomial.derivative (bernoulli k) = k * bernoulli (k ∸ 1) := by
   cases k with
   | zero => rw [Nat.cast_zero, zero_mul, bernoulli_zero, derivative_one]
   | succ k => exact mod_cast derivative_bernoulli_add_one k
@@ -128,7 +125,7 @@ nonrec theorem sum_bernoulli (n : ℕ) :
     (∑ k ∈ range (n + 1), ((n + 1).choose k : ℚ) • bernoulli k) = monomial n (n + 1 : ℚ) := by
   simp_rw [bernoulli_def, Finset.smul_sum, Finset.range_eq_Ico, ← Finset.sum_Ico_Ico_comm,
     Finset.sum_Ico_eq_sum_range]
-  simp only [add_tsub_cancel_left, zero_add, map_add]
+  simp only [Nat.add_monus_cancel_left, zero_add, map_add]
   simp_rw [smul_monomial, mul_comm (_root_.bernoulli _) _, smul_eq_mul, ← mul_assoc]
   conv_lhs =>
     apply_congr
@@ -136,16 +133,18 @@ nonrec theorem sum_bernoulli (n : ℕ) :
     · conv =>
       apply_congr
       · skip
-      · rw [← Nat.cast_mul, choose_mul (le_add_right _ _), Nat.cast_mul, add_tsub_cancel_left,
+      · rw [← Nat.cast_mul, choose_mul (le_add_right _ _), Nat.cast_mul, Nat.add_monus_cancel_left,
           mul_assoc, mul_comm, ← smul_eq_mul, ← smul_monomial]
-  simp_rw [← sum_smul, Nat.sub_zero]
+  simp_rw [← sum_smul, Nat.monus_zero]
   rw [sum_range_succ_comm]
-  simp only [add_eq_left, mul_one, cast_one, cast_add, add_tsub_cancel_left,
+  simp only [add_eq_left, mul_one, cast_one, cast_add, Nat.add_monus_cancel_left,
     choose_succ_self_right, one_smul, _root_.bernoulli_zero, sum_singleton, zero_add,
     map_add, range_one, mul_one]
   refine sum_eq_zero ?_
   intro x hx
-  have hx1 : n + 1 - x ≠ 1 := by grind
+  have hx1 : n + 1 ∸ x ≠ 1 := by
+    have := mem_range.mp hx
+    lia
   simp [_root_.sum_bernoulli, hx1]
 
 /-- Another version of `Polynomial.sum_bernoulli`. -/
@@ -164,12 +163,12 @@ theorem sum_range_pow_eq_bernoulli_sub (n p : ℕ) :
   simp_rw [eval_monomial]
   symm
   rw [← sum_flip _, sum_range_succ]
-  simp only [tsub_self, tsub_zero, choose_zero_right, cast_one, mul_one, _root_.pow_zero,
-    add_tsub_cancel_right]
+  simp only [Nat.monus_self, Nat.monus_zero, choose_zero_right, cast_one, mul_one, _root_.pow_zero,
+    add_sub_cancel_right]
   apply sum_congr rfl
   intro x hx
   apply congr_arg₂ _ (congr_arg₂ _ _ _) rfl
-  · rw [Nat.sub_sub_self (mem_range_le hx)]
+  · rw [Nat.monus_monus_cancel_of_le (mem_range_le hx)]
   · rw [← choose_symm (mem_range_le hx)]
 
 /-- Rearrangement of `Polynomial.sum_range_pow_eq_bernoulli_sub`. -/
@@ -179,7 +178,7 @@ theorem bernoulli_succ_eval (n p : ℕ) : (bernoulli p.succ).eval (n : ℚ) =
   rw [sum_range_pow_eq_bernoulli_sub]
 
 theorem bernoulli_comp_one_add_X (n : ℕ) :
-    (bernoulli n).comp (1 + X) = bernoulli n + n • X ^ (n - 1) := by
+    (bernoulli n).comp (1 + X) = bernoulli n + n • X ^ (n ∸ 1) := by
   refine Nat.strong_induction_on n fun d hd => ?_
   cases d with
   | zero => simp
@@ -200,20 +199,20 @@ theorem bernoulli_comp_one_add_X (n : ℕ) :
       rw [smul_comp, ← smul_sub, X_pow_comp, one_add_X_pow_sub_X_pow]
     _ = ∑ i ∈ range (d + 1), ((d + 2).choose (i + 1) * (i + 1)) • X ^ i := by
       simp_rw [smul_sum, smul_smul, ← add_one_mul_choose_eq (d + 1)]
-    _ = ∑ i ∈ range (d + 1), ((d + 2).choose i * i) • X ^ (i - 1) +
-          (((d + 2).choose (d + 1)) * (d + 1)) • X ^ (d + 1 - 1) := by
+    _ = ∑ i ∈ range (d + 1), ((d + 2).choose i * i) • X ^ (i ∸ 1) +
+          (((d + 2).choose (d + 1)) * (d + 1)) • X ^ (d + 1 ∸ 1) := by
       rw [← sum_range_succ _ (d + 1)]; simp [sum_range_succ']
-    _ = ∑ i ∈ range (d + 1), (d + 2).choose i • i • X ^ (i - 1) +
-          ((d + 2) * (d + 1)) • X ^ (d + 1 - 1) := by
+    _ = ∑ i ∈ range (d + 1), (d + 2).choose i • i • X ^ (i ∸ 1) +
+          ((d + 2) * (d + 1)) • X ^ (d + 1 ∸ 1) := by
       simp [choose_succ_self_right, add_assoc, mul_assoc]
 
 theorem bernoulli_eval_one_add (n : ℕ) (x : ℚ) :
-    (bernoulli n).eval (1 + x) = (bernoulli n).eval x + n * x ^ (n - 1) := by
+    (bernoulli n).eval (1 + x) = (bernoulli n).eval x + n * x ^ (n ∸ 1) := by
   have := bernoulli_comp_one_add_X n
   simpa using congr(Polynomial.eval x $this)
 
 theorem bernoulli_comp_neg_X (n : ℕ) :
-    (bernoulli n).comp (-X) = (-1) ^ n • (bernoulli n + n • X ^ (n - 1)) := by
+    (bernoulli n).comp (-X) = (-1) ^ n • (bernoulli n + n • X ^ (n ∸ 1)) := by
   cases n with
   | zero => simp
   | succ n =>
@@ -224,14 +223,18 @@ theorem bernoulli_comp_neg_X (n : ℕ) :
   · subst h'
     simp [pow_succ]
     ring
-  · cases (n + 1 - i).even_or_odd with
+  · have hsum := Nat.monus_add_cancel_of_le h
+    have hne : n + 1 ∸ i ≠ 1 := by
+      rw [Nat.add_one_monus_one] at h'
+      lia
+    cases (n + 1 ∸ i).even_or_odd with
     | inl h => grind [neg_one_pow_eq_ite]
     | inr h => rw [bernoulli_eq_zero_of_odd] <;> grind
-  · grind
+  · lia
   · simp
 
 theorem bernoulli_eval_neg (n : ℕ) (x : ℚ) :
-    (bernoulli n).eval (-x) = (-1) ^ n * ((bernoulli n).eval x + n * x ^ (n - 1)) := by
+    (bernoulli n).eval (-x) = (-1) ^ n * ((bernoulli n).eval x + n * x ^ (n ∸ 1)) := by
   simpa [mul_add] using congr_arg (Polynomial.eval x) (bernoulli_comp_neg_X n)
 
 theorem bernoulli_comp_one_sub_X (n : ℕ) :
@@ -267,7 +270,7 @@ theorem bernoulli_generating_function (t : A) :
   rw [coeff_succ_X_mul, coeff_rescale, coeff_exp, PowerSeries.coeff_mul,
     Nat.sum_antidiagonal_eq_sum_range_succ_mk, sum_range_succ]
   -- last term is zero so kill with `add_zero`
-  simp only [map_sub, tsub_self, constantCoeff_one, constantCoeff_exp,
+  simp only [map_sub, Nat.monus_self, constantCoeff_one, constantCoeff_exp,
     coeff_zero_eq_constantCoeff, mul_zero, sub_self, add_zero]
   -- Let's multiply both sides by (n+1)! (OK because it's a unit)
   have hnp1 : IsUnit ((n + 1)! : ℚ) := IsUnit.mk0 _ (mod_cast factorial_ne_zero (n + 1))

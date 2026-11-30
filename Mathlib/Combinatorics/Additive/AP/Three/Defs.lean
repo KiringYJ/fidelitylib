@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Interval.Finset.Basic
 public import Mathlib.Combinatorics.Additive.FreimanHom
 public import Mathlib.Order.Interval.Finset.Fin
@@ -435,13 +436,13 @@ theorem rothNumberNat_add_le (M N : ℕ) :
 theorem rothNumberNat_zero : rothNumberNat 0 = 0 :=
   rfl
 
-theorem addRothNumber_Ico (a b : ℕ) : addRothNumber (Ico a b) = rothNumberNat (b - a) := by
+theorem addRothNumber_Ico (a b : ℕ) : addRothNumber (Ico a b) = rothNumberNat (b ∸ a) := by
   obtain h | h := le_total b a
-  · rw [Nat.sub_eq_zero_of_le h, Ico_eq_empty_of_le h, rothNumberNat_zero, addRothNumber_empty]
+  · rw [Nat.monus_eq_zero_of_le h, Ico_eq_empty_of_le h, rothNumberNat_zero, addRothNumber_empty]
   convert! addRothNumber_map_add_left _ a
   rw [range_eq_Ico, map_eq_image]
-  convert! (image_add_left_Ico 0 (b - a) _).symm
-  exact (add_tsub_cancel_of_le h).symm
+  convert! (image_add_left_Ico 0 (b ∸ a) _).symm
+  exact (Nat.add_monus_cancel_of_le h).symm
 
 lemma Fin.addRothNumber_eq_rothNumberNat {k : Fin (n + 1)} (hkn : 2 * k ≤ n) :
     addRothNumber (Iio k : Finset (Fin n.succ)) = rothNumberNat k :=

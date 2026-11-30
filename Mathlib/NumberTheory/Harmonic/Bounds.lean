@@ -5,6 +5,7 @@ Authors: Arend Mellendijk
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 public import Mathlib.Analysis.SumIntegralComparisons
 public import Mathlib.NumberTheory.Harmonic.Defs
@@ -32,8 +33,8 @@ lemma harmonic_eq_sum_Icc {n : ℕ} :
     exact Nat.succ.inj (congrArg Subtype.val hij)
   · intro j hj
     obtain ⟨hj₁, hj₂⟩ := Finset.mem_Icc.mp j.property
-    refine ⟨j.val - 1, Finset.mem_range.mpr (by omega), Subtype.ext ?_⟩
-    change j.val - 1 + 1 = j.val
+    refine ⟨j.val ∸ 1, Finset.mem_range.mpr (by omega), Subtype.ext ?_⟩
+    change j.val ∸ 1 + 1 = j.val
     omega
   · intro i hi
     rfl

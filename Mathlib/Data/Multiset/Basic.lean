@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Multiset.ZeroCons
 
 /-!
@@ -97,7 +98,7 @@ def strongDownwardInduction {p : Multiset α → Sort*} {n : ℕ}
     card s ≤ n → p s :=
   H s fun {t} ht _h =>
     strongDownwardInduction H t ht
-termination_by n - card s
+termination_by n ∸ card s
 decreasing_by have := (card_lt_card _h); lia
 
 theorem strongDownwardInduction_eq {p : Multiset α → Sort*} {n : ℕ}

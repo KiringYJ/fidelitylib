@@ -106,7 +106,7 @@ lemma exists_one_add_mul_pow_prime_eq
   obtain ⟨b, hb⟩ := hpuv
   let c (i : ℕ) := Nat.euclideanDiv (p.choose i) p hp.ne_zero
   use a * x ^ 2 * ∑ i ∈ (((Finset.range (p + 1)).erase 0).erase 1).erase p,
-    (u * x) ^ (i - 2) * (c i : ℕ) + b * x ^ p
+    (u * x) ^ (i ∸ 2) * (c i : ℕ) + b * x ^ p
   rw [mul_add]
   congr 2
   · rw [Nat.choose_one_right]; ring
@@ -117,14 +117,14 @@ lemma exists_one_add_mul_pow_prime_eq
     have hi' : 2 ≤ i := by lia
     calc
       (u * x) ^ i * p.choose i =
-        (u * x) ^ (2 + (i - 2)) * p.choose i := by rw [Nat.add_sub_of_le hi']
-      _ = u ^ 2 * x ^ 2 * (u * x) ^ (i - 2) * p.choose i := by ring_nf
-      _ = u ^ 2 * x ^ 2 * (u * x) ^ (i - 2) * (p * c i : ℕ) := by
+        (u * x) ^ (2 + (i ∸ 2)) * p.choose i := by rw [Nat.add_monus_cancel_of_le hi']
+      _ = u ^ 2 * x ^ 2 * (u * x) ^ (i ∸ 2) * p.choose i := by ring_nf
+      _ = u ^ 2 * x ^ 2 * (u * x) ^ (i ∸ 2) * (p * c i : ℕ) := by
         dsimp only [c]
         rw [Nat.mul_euclideanDiv_cancel hp.ne_zero (hp.dvd_choose_self hi.2.2.1 <| by lia)]
-      _ = u ^ 2 * x ^ 2 * (u * x) ^ (i - 2) * p * (c i : ℕ) := by
+      _ = u ^ 2 * x ^ 2 * (u * x) ^ (i ∸ 2) * p * (c i : ℕ) := by
         simp only [Nat.cast_mul]; ring_nf
-      _ = p * u * (v * (a * x ^ 2 * ((u * x) ^ (i - 2) * (c i : ℕ)))) := by
+      _ = p * u * (v * (a * x ^ 2 * ((u * x) ^ (i ∸ 2) * (c i : ℕ)))) := by
         rw [ha]; ring
   · calc
       (u * x) ^ p * (p.choose p) = u ^ p * x ^ p := by simp [Nat.choose_self, mul_pow]
@@ -210,23 +210,25 @@ theorem isCyclic_units_of_prime_pow (p : ℕ) (hp : p.Prime) (hp2 : p ≠ 2) (n 
   have ha' : orderOf ha.unit = p ^ n := by
     rw [← orderOf_injective _ Units.coeHom_injective ha.unit, Units.coeHom_apply, IsUnit.unit_spec]
     exact orderOf_one_add_prime hp hp2 n
-  -- We lift a primitive root of unity mod `p`, an adequate power of which has order `p - 1`.
+  -- We lift a primitive root of unity mod `p`, an adequate power of which has order `p ∸ 1`.
   obtain ⟨c, hc⟩ := isCyclic_iff_exists_orderOf_eq_natCard.mp (isCyclic_units_prime hp)
   rw [Nat.card_eq_fintype_card, ZMod.card_units] at hc
   obtain ⟨(b : (ZMod (p ^ (n + 1)))ˣ), rfl⟩ :=
     ZMod.unitsMap_surjective (Dvd.intro_left (p ^ n) rfl) c
-  have : p - 1 ∣ orderOf b := hc ▸ orderOf_map_dvd _ b
-  let k := Nat.euclideanDiv (orderOf b) (p - 1) (Nat.sub_ne_zero_of_lt hp.one_lt)
-  have : orderOf (b ^ k) = p - 1 := orderOf_pow_orderOf_div (orderOf_pos b).ne' this
+  have hbdvd : p ∸ 1 ∣ orderOf b := hc ▸ orderOf_map_dvd _ b
+  let k := Nat.euclideanDiv (orderOf b) (p ∸ 1) (Nat.monus_ne_zero_of_lt hp.one_lt)
+  have hb' : orderOf (b ^ k) = p ∸ 1 := orderOf_pow_orderOf_div (orderOf_pos b).ne' hbdvd
+  have hcoprime : (orderOf ha.unit).Coprime (orderOf (b ^ k)) := by
+    rw [ha', hb']
+    apply Nat.Coprime.pow_left
+    rw [Nat.coprime_self_monus_right hp.pos]
+    simp
+  have htotient : (p ^ (n + 1)).totient = p ^ n * (p ∸ 1) := Nat.totient_prime_pow_succ hp n
   rw [isCyclic_iff_exists_orderOf_eq_natCard]
   -- The product of `ha.unit` and `b ^ k` has the required order
   use ha.unit * b ^ k
-  rw [(Commute.all _ _).orderOf_mul_eq_mul_orderOf_of_coprime, this, Nat.card_eq_fintype_card,
-    ZMod.card_units_eq_totient, Nat.totient_prime_pow_succ hp, ← ha']
-  rw [ha', this]
-  apply Nat.Coprime.pow_left
-  rw [Nat.coprime_self_sub_right hp.pos]
-  simp
+  rw [(Commute.all _ _).orderOf_mul_eq_mul_orderOf_of_coprime hcoprime, ha', hb',
+    Nat.card_eq_fintype_card, ZMod.card_units_eq_totient, htotient]
 
 theorem isCyclic_units_two_pow_iff (n : ℕ) :
     IsCyclic (ZMod (2 ^ n))ˣ ↔ n ≤ 2 := by

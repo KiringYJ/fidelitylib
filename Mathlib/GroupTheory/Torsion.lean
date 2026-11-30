@@ -5,6 +5,7 @@ Authors: Julian Berman
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.GroupTheory.PGroup
 public import Mathlib.GroupTheory.Rank
 public import Mathlib.LinearAlgebra.Quotient.Defs
@@ -77,9 +78,9 @@ open Monoid
 /-- Torsion additive monoids are really additive groups. -/]
 noncomputable def IsMulTorsion.group [Monoid G] (tG : IsMulTorsion G) : Group G :=
   { ‹Monoid G› with
-    inv g := g ^ (orderOf g - 1)
+    inv g := g ^ (orderOf g ∸ 1)
     inv_mul_cancel g := by
-      rw [← pow_succ, tsub_add_cancel_of_le, pow_orderOf_eq_one]
+      rw [← pow_succ, Nat.monus_add_cancel_of_le, pow_orderOf_eq_one]
       exact (tG g).orderOf_pos }
 
 @[deprecated (since := "2026-07-01")] alias IsTorsion.group := IsMulTorsion.group

@@ -454,7 +454,7 @@ theorem doubling_lt_golden_ratio (hK₁ : 1 < K) (hKφ : K < φ)
           gcongr with z hz z hz
           · exact convolution_le_card_left
           · simp_all
-        _ = l * #A + (#S - l) * (K - 1) * #A := by
+        _ = l * #A + ((#S : _root_.Real) - (l : _root_.Real)) * (K - 1) * #A := by
           simp [hk, ← not_lt, mul_assoc,
             ← S.card_filter_add_card_filter_not fun z ↦ (K - 1) * #A < r z]
         _ = ((2 - K) * l + (K - 1) * #S) * #A := by ring
@@ -513,7 +513,7 @@ variable (ε : ℝ)
 `expansion K S : Finset G → ℝ` measures the extent to which `S` extends the argument, compared
 against the reference constant `K`. That is, given a finite `A ⊆ G` (possibly empty),
 `expansion K S A` is defined as the value of `#(SA) - K#S`. -/
-private def expansion (K : ℝ) (S A : Finset G) : ℝ := #(A * S) - K * #A
+private def expansion (K : ℝ) (S A : Finset G) : ℝ := (#(A * S) : _root_.Real) - K * #A
 
 @[simp] private lemma expansion_empty (K : ℝ) (S : Finset G) : expansion K S ∅ = 0 := by
   simp [expansion]
@@ -745,7 +745,7 @@ theorem card_mul_finset_lt_two {ε : ℝ} (hε₀ : 0 < ε) (hε₁ : ε ≤ 1) 
     calc
           ex (Set.toFinset H)
       _ = κ                               := hH.isFragment
-      _ ≤ #(A * S) - K * #A :=
+      _ ≤ (#(A * S) : _root_.Real) - K * #A :=
         connectivity_le_expansion hK.le hS <| card_pos.mp <| hS.card_pos.trans_le hA₁
       _ ≤ (2 - ε) * #S - (1 - ε / 2) * #S := by gcongr; linarith
       _ = (1 - ε / 2) * #S                := by linarith
@@ -785,7 +785,8 @@ theorem card_mul_finset_lt_two {ε : ℝ} (hε₀ : 0 < ε) (hε₁ : ε ≤ 1) 
     rw [sub_mul, one_mul, sub_le_iff_le_add]
     calc
           (#(Set.toFinset H * S) : ℝ)
-      _ = K * #(H : Set G).toFinset + (#(Set.toFinset H * S) - K * #(H : Set G).toFinset) := by ring
+      _ = K * #(H : Set G).toFinset +
+          ((#(Set.toFinset H * S) : ℝ) - K * #(H : Set G).toFinset) := by ring
       _ = K * #(H : Set G).toFinset + ex (Set.toFinset H)                 := rfl
       _ ≤ K * #(H : Set G).toFinset + (1 - ε / 2) * #(Set.toFinset H * S) := by
         grw [calc₁]

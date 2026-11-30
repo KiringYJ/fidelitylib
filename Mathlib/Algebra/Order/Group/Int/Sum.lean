@@ -25,15 +25,15 @@ namespace Finset
 
 /-- Sharp upper bound for the sum of a finset of integers that is bounded above, `Ioc` version. -/
 lemma sum_le_sum_Ioc {s : Finset ℤ} {c : ℤ} (hs : ∀ x ∈ s, x ≤ c) :
-    ∑ x ∈ s, x ≤ ∑ x ∈ Ioc (c - #s) c, x := by
-  set r := Ioc (c - #s) c
+    ∑ x ∈ s, x ≤ ∑ x ∈ Ioc (c - (#s : _root_.Int)) c, x := by
+  set r := Ioc (c - (#s : _root_.Int)) c
   calc
-    _ ≤ ∑ x ∈ s ∩ r, x + #(s \ r) • (c - #s) := by
+    _ ≤ ∑ x ∈ s ∩ r, x + #(s \ r) • (c - (#s : _root_.Int)) := by
       rw [← sum_inter_add_sum_sdiff s r _]
       gcongr
       apply sum_le_card_nsmul
       grind
-    _ = ∑ x ∈ r ∩ s, x + #(r \ s) • (c - #s) := by
+    _ = ∑ x ∈ r ∩ s, x + #(r \ s) • (c - (#s : _root_.Int)) := by
       rw [inter_comm, card_sdiff_comm]
       rw [Int.card_Ioc, sub_sub_cancel, Int.toNat_natCast]
     _ ≤ _ := by
@@ -44,11 +44,11 @@ lemma sum_le_sum_Ioc {s : Finset ℤ} {c : ℤ} (hs : ∀ x ∈ s, x ≤ c) :
 
 /-- Sharp upper bound for the sum of a finset of integers that is bounded above, `range` version. -/
 lemma sum_le_sum_range {s : Finset ℤ} {c : ℤ} (hs : ∀ x ∈ s, x ≤ c) :
-    ∑ x ∈ s, x ≤ ∑ n ∈ range #s, (c - n) := by
+    ∑ x ∈ s, x ≤ ∑ n ∈ range #s, (c - (n : ℤ)) := by
   convert! sum_le_sum_Ioc hs
-  refine sum_nbij (c - ·) ?_ ?_ ?_ (fun _ _ ↦ rfl)
+  refine sum_nbij (fun n : ℕ ↦ c - (n : ℤ)) ?_ ?_ ?_ (fun _ _ ↦ rfl)
   · intro x mx; rw [mem_Ioc]; rw [mem_range] at mx; lia
-  · intro x mx y my (h : c - x = c - y); lia
+  · intro x mx y my (h : c - (x : ℤ) = c - (y : ℤ)); lia
   · intro x mx; simp_rw [coe_range, Set.mem_image, Set.mem_Iio]
     rw [mem_coe, mem_Ioc] at mx
     use (c - x).toNat; grind

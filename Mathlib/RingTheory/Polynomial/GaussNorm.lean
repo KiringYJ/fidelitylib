@@ -5,6 +5,7 @@ Authors: Fabrizio Barroero
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 public import Mathlib.RingTheory.PowerSeries.GaussNorm
 
@@ -203,17 +204,18 @@ theorem gaussNorm_mul_le [MulHomClass F R ℝ] (hna : IsNonarchimedean v) (p q :
   simp only [gaussNorm, support_nonempty, ne_eq, hpq, not_false_eq_true, ↓reduceDIte, h_supp_p,
     h_supp_q, sup'_le_iff, coeff_mul, Nat.sum_antidiagonal_eq_sum_range_succ_mk]
   intro i _
-  obtain ⟨j, _, _⟩ := hna.finset_image_add_of_nonempty _ nonempty_range_add_one
+  obtain ⟨j, hj, _⟩ := hna.finset_image_add_of_nonempty _ nonempty_range_add_one
   calc
-  v (∑ j ∈ range (i + 1), p.coeff j * q.coeff (i - j)) * c ^ i
-  _ ≤ v (p.coeff j * q.coeff (i - j)) * c ^ i := by gcongr
-  _ = (v (p.coeff j) * c ^ j) * (v (q.coeff (i - j)) * c ^ (i - j)) := by
-      have : c ^ j * c ^ (i - j) = c ^ i := by simp_all [← pow_add]
+  v (∑ j ∈ range (i + 1), p.coeff j * q.coeff (i ∸ j)) * c ^ i
+  _ ≤ v (p.coeff j * q.coeff (i ∸ j)) * c ^ i := by gcongr
+  _ = (v (p.coeff j) * c ^ j) * (v (q.coeff (i ∸ j)) * c ^ (i ∸ j)) := by
+      have : c ^ j * c ^ (i ∸ j) = c ^ i := by
+        rw [← pow_add, Nat.add_monus_cancel_of_le (mem_range_succ_iff.mp hj)]
       grind
   _ ≤ (p.support.sup' _ fun i ↦ v (p.coeff i) * c ^ i)
     * q.support.sup' _ fun i ↦ v (q.coeff i) * c ^ i := by
       have hp_le := p.le_gaussNorm v hc j
-      have hq_le := q.le_gaussNorm v hc (i - j)
+      have hq_le := q.le_gaussNorm v hc (i ∸ j)
       have := p.gaussNorm_nonneg v hc
       simp_all only [gaussNorm, ↓reduceDIte]
       gcongr
@@ -243,29 +245,29 @@ private theorem mul_gaussNorm_le_gaussNorm_mul (p q : R[X]) :
   · grind
   intro x hx hneq
   apply lt_of_mul_lt_mul_right _ <| pow_nonneg hc0 (i + j)
-  have : x + (i + j - x) = i + j := by simp_all
-  convert_to! v (p.coeff x) * c ^ x * (v (q.coeff (i + j - x)) * c ^ (i + j - x)) <
+  have : x + (i + j ∸ x) = i + j := Nat.add_monus_cancel_of_le (mem_range_succ_iff.mp hx)
+  convert_to! v (p.coeff x) * c ^ x * (v (q.coeff (i + j ∸ x)) * c ^ (i + j ∸ x)) <
     v (p.coeff i) * c ^ i * (v (q.coeff j) * c ^ j)
   · grind
   · grind
   -- we need to distinguish two cases depending on whether x < i or x > i
   rcases lt_or_gt_of_ne hneq
   · calc
-    v (p.coeff x) * c ^ x * (v (q.coeff (i + j - x)) * c ^ (i + j - x))
+    v (p.coeff x) * c ^ x * (v (q.coeff (i + j ∸ x)) * c ^ (i + j ∸ x))
     _ ≤ v (p.coeff x) * c ^ x * gaussNorm v c q := by
         gcongr
-        exact q.le_gaussNorm v hc0 (i + j - x)
+        exact q.le_gaussNorm v hc0 (i + j ∸ x)
     _ = v (p.coeff x) * c ^ x * (v (q.coeff j) * c ^ j) := by
         rw [hj_q]
     _ < v (p.coeff i) * c ^ i * (v (q.coeff j) * c ^ j) := by
         gcongr 1
         grind
   · calc
-    v (p.coeff x) * c ^ x * (v (q.coeff (i + j - x)) * c ^ (i + j - x))
-    _ ≤ gaussNorm v c p * (v (q.coeff (i + j - x)) * c ^ (i + j - x)) := by
+    v (p.coeff x) * c ^ x * (v (q.coeff (i + j ∸ x)) * c ^ (i + j ∸ x))
+    _ ≤ gaussNorm v c p * (v (q.coeff (i + j ∸ x)) * c ^ (i + j ∸ x)) := by
         gcongr
         exact p.le_gaussNorm v hc0 x
-    _ = v (p.coeff i) * c ^ i * (v (q.coeff (i + j - x)) * c ^ (i + j - x)) := by
+    _ = v (p.coeff i) * c ^ i * (v (q.coeff (i + j ∸ x)) * c ^ (i + j ∸ x)) := by
         rw [hi_p]
     _ < v (p.coeff i) * c ^ i * (v (q.coeff j) * c ^ j) := by
         gcongr 1

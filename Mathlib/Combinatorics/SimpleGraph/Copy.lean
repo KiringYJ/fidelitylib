@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Mitchell Horner
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Group.Nat
 public import Mathlib.Combinatorics.SimpleGraph.Subgraph
 
@@ -668,15 +669,15 @@ noncomputable instance killCopies.edgeSet.instFintype : Fintype (G.killCopies H)
 /-- Removing an edge from `H` for each subgraph isomorphic to `G` means that the number of edges
 we've removed is at most the number of copies of `G` in `H`. -/
 lemma le_card_edgeFinset_killCopies [Fintype V] :
-    #G.edgeFinset - G.copyCount H ≤ #(G.killCopies H).edgeFinset := by
+    #G.edgeFinset ∸ G.copyCount H ≤ #(G.killCopies H).edgeFinset := by
   classical
   obtain rfl | hH := eq_or_ne H ⊥
-  · simp [← card_edgeSet]
+  · simp [← card_edgeSet, Nat.monus_le]
   let f (G' : {G' : G.Subgraph // Nonempty (H ≃g G'.coe)}) := (aux hH G'.2).some
   calc
-    _ = #G.edgeFinset - card {G' : G.Subgraph // Nonempty (H ≃g G'.coe)} := ?_
-    _ ≤ #G.edgeFinset - #(univ.image f) := Nat.sub_le_sub_left card_image_le _
-    _ = #G.edgeFinset - #(Set.range f).toFinset := by rw [Set.toFinset_range]
+    _ = #G.edgeFinset ∸ card {G' : G.Subgraph // Nonempty (H ≃g G'.coe)} := ?_
+    _ ≤ #G.edgeFinset ∸ #(univ.image f) := Nat.monus_le_monus_left card_image_le _
+    _ = #G.edgeFinset ∸ #(Set.range f).toFinset := by rw [Set.toFinset_range]
     _ ≤ #(G.edgeFinset \ (Set.range f).toFinset) := le_card_sdiff ..
     _ = #(G.killCopies H).edgeFinset := ?_
   · simp only [edgeFinset, Set.toFinset_card]
@@ -690,7 +691,7 @@ lemma le_card_edgeFinset_killCopies [Fintype V] :
 we've removed is at most the number of copies of `G` in `H`. -/
 lemma le_card_edgeFinset_killCopies_add_copyCount [Fintype V] :
     #G.edgeFinset ≤ #(G.killCopies H).edgeFinset + G.copyCount H :=
-  tsub_le_iff_right.1 le_card_edgeFinset_killCopies
+  Nat.monus_le_iff_le_add.mp le_card_edgeFinset_killCopies
 
 /-!
 #### Killing induced copies

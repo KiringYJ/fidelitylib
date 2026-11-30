@@ -5,6 +5,7 @@ Authors: Sébastien Gouëzel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 public import Mathlib.Analysis.SpecialFunctions.PolarCoord
 public import Mathlib.Analysis.Complex.Convex
@@ -357,7 +358,7 @@ open scoped Nat in
 /-- The special-value formula `Γ(k + 1/2) = (2 * k - 1)‼ * √π / (2 ^ k))` for half-integer
 values of the gamma function in terms of `Nat.doubleFactorial`. -/
 lemma Real.Gamma_nat_add_half (k : ℕ) :
-    Gamma (k + 1 / 2) = (2 * k - 1 : ℕ)‼ * √π / (2 ^ k) := by
+    Gamma (k + 1 / 2) = (2 * k ∸ 1 : ℕ)‼ * √π / (2 ^ k) := by
   cases k with
   | zero => simp [-one_div₀, Gamma_one_half_eq]
   | succ k => simpa [-one_div₀, mul_add] using Gamma_nat_add_one_add_half k

@@ -5,6 +5,7 @@ Authors: Chris Hughes, Aaron Anderson, Yakov Pechersky
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Commute.Basic
 public import Mathlib.Algebra.Group.End
 public import Mathlib.Data.Finset.NoncommProd
@@ -637,8 +638,8 @@ namespace Equiv.Perm
 variable {α : Type*}
 
 theorem fixed_point_card_lt_of_ne_one [DecidableEq α] [Fintype α] {σ : Perm α} (h : σ ≠ 1) :
-    #{x | σ x = x} < Fintype.card α - 1 := by
-  rw [Nat.lt_sub_iff_add_lt, ← Nat.lt_sub_iff_add_lt', ← Finset.card_compl, Finset.compl_filter]
+    #{x | σ x = x} < Fintype.card α ∸ 1 := by
+  rw [Nat.lt_monus_iff_add_lt, ← Nat.lt_monus_iff, ← Finset.card_compl, Finset.compl_filter]
   exact one_lt_card_support_of_ne_one h
 
 end Equiv.Perm

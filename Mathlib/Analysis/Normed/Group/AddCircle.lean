@@ -5,6 +5,7 @@ Authors: Oliver Nash
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.Normed.Group.Quotient
 public import Mathlib.Analysis.Normed.Module.Ball.Pointwise
 public import Mathlib.Topology.Instances.AddCircle.Real  -- shake: keep (used in type annotation)
@@ -191,7 +192,7 @@ section FiniteOrderPoints
 variable {p} [hp : Fact (0 < p)]
 
 theorem norm_div_natCast {m n : ℕ} {hn : IsUnit (n : ℝ)} :
-    ‖(↑(↑m / ↑n * p) : AddCircle p)‖ = p * (↑(min (m % n) (n - m % n)) / (n : ℝ)) := by
+    ‖(↑(↑m / ↑n * p) : AddCircle p)‖ = p * (↑(min (m % n) (n ∸ m % n)) / (n : ℝ)) := by
   have : p⁻¹ * (↑m / ↑n * p) = ↑m / ↑n := by rw [mul_comm _ p, inv_mul_cancel_left₀]
   rw [norm_eq' p hp.out, this, abs_sub_round_div_natCast_eq]
 
@@ -203,7 +204,7 @@ theorem exists_norm_eq_of_isOfFinAddOrder {u : AddCircle p} (hu : IsOfFinAddOrde
     (Nat.cast_ne_zero.mpr (addOrderOf_pos_iff.mpr hu).ne').isUnit
   change ∃ k : ℕ, ‖u‖ = p * ((k : ℝ) / (n : ℝ))
   obtain ⟨m, -, -, hm⟩ := exists_gcd_eq_one_of_isOfFinAddOrder hu
-  refine ⟨min (m % n) (n - m % n), ?_⟩
+  refine ⟨min (m % n) (n ∸ m % n), ?_⟩
   rw [← hm, norm_div_natCast (hn := hn)]
 
 theorem le_add_order_smul_norm_of_isOfFinAddOrder {u : AddCircle p} (hu : IsOfFinAddOrder u)

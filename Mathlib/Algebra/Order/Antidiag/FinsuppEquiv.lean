@@ -5,6 +5,7 @@ Authors: Weiyi Wang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Antidiag.Finsupp
 public import Mathlib.Data.Finsupp.Basic
 public import Mathlib.Data.Finsupp.Multiset
@@ -71,7 +72,7 @@ theorem count_coe_finsuppAntidiagEquiv_apply (n : ℕ) (f : s.finsuppAntidiag n)
   simp [finsuppAntidiagEquiv]
 
 theorem card_finsuppAntidiag_nat_eq_choose (n : ℕ) :
-    #(s.finsuppAntidiag n) = (#s + n - 1).choose n := by
+    #(s.finsuppAntidiag n) = (#s + n ∸ 1).choose n := by
   simp [card_eq_of_equiv_fintype (finsuppAntidiagEquiv s n), Sym.card_sym_eq_choose]
 
 theorem card_finsuppAntidiag_nat_eq_multichoose (n : ℕ) :

@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Combinatorics.SimpleGraph.Density
 public import Mathlib.Data.Nat.Cast.Order.Field
@@ -284,7 +285,7 @@ theorem nonUniforms_bot (hε : 0 < ε) : (⊥ : Finpartition A).nonUniforms G ε
 /-- A finpartition of a graph's vertex set is `ε`-uniform (aka `ε`-regular) iff the proportion of
 its pairs of parts that are not `ε`-uniform is at most `ε`. -/
 def IsUniform (ε : 𝕜) : Prop :=
-  (#(P.nonUniforms G ε) : 𝕜) ≤ (#P.parts * (#P.parts - 1) : ℕ) * ε
+  (#(P.nonUniforms G ε) : 𝕜) ≤ (#P.parts * (#P.parts ∸ 1) : ℕ) * ε
 
 lemma bot_isUniform (hε : 0 < ε) : (⊥ : Finpartition A).IsUniform G ε := by
   rw [Finpartition.IsUniform, Finpartition.card_bot, nonUniforms_bot _ hε, Finset.card_empty,
@@ -294,7 +295,7 @@ lemma bot_isUniform (hε : 0 < ε) : (⊥ : Finpartition A).IsUniform G ε := by
 lemma isUniform_one : P.IsUniform G (1 : 𝕜) := by
   rw [IsUniform, mul_one, Nat.cast_le]
   refine (card_filter_le _ _).trans ?_
-  rw [offDiag_card, Nat.mul_sub_left_distrib, mul_one]
+  rw [offDiag_card, Nat.mul_monus, mul_one]
 
 variable {P G}
 
@@ -363,8 +364,8 @@ lemma IsEquipartition.card_interedges_sparsePairs_le' (hP : P.IsEquipartition)
     rintro U V hU hV -
     exact_mod_cast Nat.mul_le_mul (hP.card_part_le_average_add_one hU)
       (hP.card_part_le_average_add_one hV)
-  · rw [smul_eq_mul, offDiag_card, Nat.mul_sub_right_distrib, ← sq, ← mul_pow, mul_add_one (α := ℕ)]
-    exact Nat.sub_le _ _
+  · rw [smul_eq_mul, offDiag_card, Nat.monus_mul, ← sq, ← mul_pow, mul_add_one (α := ℕ)]
+    exact Nat.monus_le _ _
 
 lemma IsEquipartition.card_interedges_sparsePairs_le (hP : P.IsEquipartition) (hε : 0 ≤ ε) :
     #((P.sparsePairs G ε).biUnion fun (U, V) ↦ G.interedges U V) ≤ 4 * ε * #A ^ 2 := by
@@ -374,9 +375,9 @@ lemma IsEquipartition.card_interedges_sparsePairs_le (hP : P.IsEquipartition) (h
     _ = _ := by ring
 
 private lemma aux {i j : ℕ} (hj : 0 < j) :
-    j * (j - 1) * (Nat.euclideanDiv i j hj.ne' + 1) ^ 2 < (i + j) ^ 2 := by
-  have : j * (j - 1) < j ^ 2 := by
-    rw [sq]; exact Nat.mul_lt_mul_of_pos_left (Nat.sub_lt hj zero_lt_one) hj
+    j * (j ∸ 1) * (Nat.euclideanDiv i j hj.ne' + 1) ^ 2 < (i + j) ^ 2 := by
+  have : j * (j ∸ 1) < j ^ 2 := by
+    rw [sq]; exact Nat.mul_lt_mul_of_pos_left (Nat.monus_lt hj zero_lt_one) hj
   apply (Nat.mul_lt_mul_of_pos_right this <| pow_pos Nat.succ_pos' _).trans_le
   rw [← mul_pow, Nat.mul_succ]
   gcongr
@@ -396,10 +397,10 @@ lemma IsEquipartition.card_biUnion_offDiag_le' {hPUnit : IsUnit (#P.parts : 𝕜
         mul_le_mul (mod_cast hq) ?_ (by positivity) (by positivity)
     _ = _ := by rw [← div_add_same, mul_div_assoc₀]
   · simpa [q] using (Nat.cast_div_le (m := #A) (n := #P.parts) (hn := hPUnit))
-  suffices (#U - 1) * #U ≤ q * (q + 1) by
-    rwa [Nat.mul_sub_right_distrib, one_mul, ← offDiag_card] at this
+  suffices (#U ∸ 1) * #U ≤ q * (q + 1) by
+    rwa [Nat.monus_mul, one_mul, ← offDiag_card] at this
   have := hP.card_part_le_average_add_one hU
-  refine Nat.mul_le_mul ((Nat.sub_le_sub_right this 1).trans ?_) this
+  refine Nat.mul_le_mul ((Nat.monus_le_monus_right this 1).trans ?_) this
   simp [q]
 
 lemma IsEquipartition.card_biUnion_offDiag_le (hε : 0 < ε) (hP : P.IsEquipartition)

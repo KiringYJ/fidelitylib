@@ -378,15 +378,15 @@ lemma nth_add {m n : ℕ} (h0 : ∀ k < m, ¬p k) (h : nth p n ≠ 0) :
   exact h0 _ (not_le.mp fun h ↦ hn (le_iff_exists_add'.mp h)) hk
 
 lemma nth_add_eq_sub {m n : ℕ} (h0 : ∀ k < m, ¬p k) (h : nth p n ≠ 0) :
-    nth (fun i ↦ p (i + m)) n = nth p n - m := by
-  rw [← nth_add h0 h, Nat.add_sub_cancel]
+    nth (fun i ↦ p (i + m)) n = nth p n ∸ m := by
+  rw [← nth_add h0 h, Nat.add_monus_cancel_right]
 
 lemma nth_add_one {n : ℕ} (h0 : ¬p 0) (h : nth p n ≠ 0) :
     nth (fun i ↦ p (i + 1)) n + 1 = nth p n :=
   nth_add (fun _ hk ↦ (lt_one_iff.1 hk ▸ h0)) h
 
 lemma nth_add_one_eq_sub {n : ℕ} (h0 : ¬p 0) (h : nth p n ≠ 0) :
-    nth (fun i ↦ p (i + 1)) n = nth p n - 1 :=
+    nth (fun i ↦ p (i + 1)) n = nth p n ∸ 1 :=
   nth_add_eq_sub (fun _ hk ↦ (lt_one_iff.1 hk ▸ h0)) h
 
 section Count

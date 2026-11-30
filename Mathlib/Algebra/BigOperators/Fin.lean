@@ -5,6 +5,7 @@ Authors: Yury Kudryashov, Anne Baanen
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Group.Action.Pi
 public import Mathlib.Data.Fintype.BigOperators
@@ -460,7 +461,7 @@ theorem prod_prod_eq_prod_triangle_mul (f : Fin (n + 1) → Fin n → M) :
 end CommMonoid
 
 theorem sum_pow_mul_eq_add_pow {n : ℕ} {R : Type*} [CommSemiring R] (a b : R) :
-    (∑ s : Finset (Fin n), a ^ s.card * b ^ (n - s.card)) = (a + b) ^ n := by
+    (∑ s : Finset (Fin n), a ^ s.card * b ^ (n ∸ s.card)) = (a + b) ^ n := by
   simpa using Fintype.sum_pow_mul_eq_add_pow (Fin n) a b
 
 lemma sum_neg_one_pow (R : Type*) [Ring R] (m : ℕ) :

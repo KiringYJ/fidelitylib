@@ -5,6 +5,7 @@ Authors: Fangming Li, Jujian Zhang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.AlgebraMap
 public import Mathlib.Algebra.Polynomial.Eval.SMul
 public import Mathlib.Algebra.Polynomial.Roots
@@ -27,13 +28,13 @@ is `Σₙ ((d + n).choose d)Xⁿ`, which equals `Σₙ ((n + 1)···(n + d)/d!)
 `Polynomial.hilbertPoly (1 : F[X]) (d + 1)` is the polynomial `(X + 1)···(X + d)/d!`. Note that
 if `d! = 0` in `F`, then the polynomial `(X + 1)···(X + d)/d!` no longer works, so we do not want
 `d!` to be divisible by the characteristic of `F`. The polynomial `Polynomial.hilbertPoly p d`
-is defined when `(d - 1)!` is invertible in `F`, which holds for every `d` if `CharZero F`; its
+is defined when `(d ∸ 1)!` is invertible in `F`, which holds for every `d` if `CharZero F`; its
 characterizing property is proved under `CharZero F`.
 
 ## Main definitions
 
 * `Polynomial.hilbertPoly p d`. Given a field `F`, a polynomial `p : F[X]` and a natural number `d`
-  such that `(d - 1)!` is invertible in `F`, `Polynomial.hilbertPoly p d : F[X]` is defined. If `F`
+  such that `(d ∸ 1)!` is invertible in `F`, `Polynomial.hilbertPoly p d : F[X]` is defined. If `F`
   is of characteristic `0`, it is the polynomial whose value at `n` equals the coefficient of `Xⁿ`
   in the power series expansion of `p/(1 - X)ᵈ`.
 
@@ -59,9 +60,9 @@ is exactly the Hilbert polynomial of the polynomial ring `ℚ[X_0,...,X_d]` view
 a graded module over itself. In fact, `Polynomial.preHilbertPoly F d k` is the
 same as `Polynomial.hilbertPoly ((X : F[X]) ^ k) (d + 1)` for any field `F` and
 `d k : ℕ` (see the lemma `Polynomial.hilbertPoly_X_pow_succ`). See also the lemma
-`Polynomial.preHilbertPoly_eq_choose_add_sub`, which states that if `CharZero F`,
+`Polynomial.preHilbertPoly_eq_choose_add_monus`, which states that if `CharZero F`,
 then for any `d k n : ℕ` with `k ≤ n + d`, `(Polynomial.preHilbertPoly F d k).eval (n : F)`
-equals `(n + d - k).choose d`.
+equals `(n + d ∸ k).choose d`.
 -/
 noncomputable def preHilbertPoly (d k : ℕ) (hd : IsUnit (d.factorial : F) := by checked_unit) :
     F[X] :=
@@ -87,21 +88,21 @@ lemma leadingCoeff_preHilbertPoly [CharZero F] (d k : ℕ) :
     (preHilbertPoly F d k).leadingCoeff = (d ! : F)⁻¹ := by
   rw [leadingCoeff, natDegree_preHilbertPoly, coeff_preHilbertPoly_self]
 
-lemma preHilbertPoly_eq_choose_add_sub [CharZero F] (d : ℕ) {k n : ℕ} (hkn : k ≤ n + d) :
-    (preHilbertPoly F d k).eval (n : F) = (n + d - k).choose d := by
+lemma preHilbertPoly_eq_choose_add_monus [CharZero F] (d : ℕ) {k n : ℕ} (hkn : k ≤ n + d) :
+    (preHilbertPoly F d k).eval (n : F) = (n + d ∸ k).choose d := by
   have : (d ! : F) ≠ 0 := by norm_cast; positivity
   rcases le_or_gt k n with h | h
   · calc
-    _ = (↑d !)⁻¹ * eval (↑(n - k + 1)) (ascPochhammer F d) := by simp [cast_sub h, preHilbertPoly]
-    _ = (n + d - k).choose d := by
+    _ = (↑d !)⁻¹ * eval (↑(n ∸ k + 1)) (ascPochhammer F d) := by
+      simp [Nat.cast_monus h, preHilbertPoly]
+    _ = (n + d ∸ k).choose d := by
       rw [ascPochhammer_nat_eq_natCast_ascFactorial]
-      simp [field, ascFactorial_eq_factorial_mul_choose, Nat.sub_add_comm h]
-  · rw [Nat.choose_eq_zero_of_lt (by omega)]
+      simp [field, ascFactorial_eq_factorial_mul_choose, Nat.monus_add_comm h]
+  · have := Nat.monus_add_cancel_of_le hkn
+    have := Nat.monus_add_cancel_of_le (show n + 1 ≤ k from h)
+    rw [Nat.choose_eq_zero_of_lt (by omega)]
     simpa [preHilbertPoly] using
-      ⟨k - n - 1, by omega, by rw [Nat.sub_sub, Nat.cast_sub h]; push_cast; ring⟩
-
-@[deprecated (since := "2026-08-25")]
-alias preHilbertPoly_eq_choose_sub_add := preHilbertPoly_eq_choose_add_sub
+      ⟨k ∸ (n + 1), by omega, by rw [Nat.cast_monus h]; push_cast; ring⟩
 
 variable {F}
 
@@ -116,23 +117,23 @@ which says that `PowerSeries.coeff F n (p * PowerSeries.invOneSubPow F d)` equal
 `(Polynomial.hilbertPoly p d).eval (n : F)` for any large enough `n : ℕ`.
 -/
 noncomputable def hilbertPoly (p : F[X]) (d : ℕ)
-    (hd : IsUnit ((d - 1).factorial : F) := by checked_unit) : F[X] :=
+    (hd : IsUnit ((d ∸ 1).factorial : F) := by checked_unit) : F[X] :=
   match d, hd with
   | 0, _ => 0
   | d + 1, hd => ∑ i ∈ p.support, (p.coeff i) • preHilbertPoly F d i hd
 
-lemma hilbertPoly_zero_left (d : ℕ) {hd : IsUnit ((d - 1)! : F)} :
+lemma hilbertPoly_zero_left (d : ℕ) {hd : IsUnit ((d ∸ 1)! : F)} :
     hilbertPoly (0 : F[X]) d hd = 0 := by
   rcases d with _ | d
   · rfl
   · simp [hilbertPoly]
 
-lemma ne_zero_of_hilbertPoly_ne_zero {p : F[X]} {d : ℕ} {hd : IsUnit ((d - 1)! : F)}
+lemma ne_zero_of_hilbertPoly_ne_zero {p : F[X]} {d : ℕ} {hd : IsUnit ((d ∸ 1)! : F)}
     (hh : hilbertPoly p d hd ≠ 0) : p ≠ 0 := by
   rintro rfl
   exact hh (hilbertPoly_zero_left d)
 
-lemma hilbertPoly_zero_right (p : F[X]) {hd : IsUnit ((0 - 1)! : F)} : hilbertPoly p 0 hd = 0 :=
+lemma hilbertPoly_zero_right (p : F[X]) {hd : IsUnit ((0 ∸ 1)! : F)} : hilbertPoly p 0 hd = 0 :=
   rfl
 
 lemma hilbertPoly_succ (p : F[X]) (d : ℕ) {hd : IsUnit (d ! : F)} :
@@ -142,19 +143,19 @@ lemma hilbertPoly_X_pow_succ (d k : ℕ) {hd : IsUnit (d ! : F)} :
     hilbertPoly ((X : F[X]) ^ k) (d + 1) hd = preHilbertPoly F d k hd := by
   simp [hilbertPoly_succ]
 
-lemma hilbertPoly_add_left (p q : F[X]) (d : ℕ) {hd : IsUnit ((d - 1)! : F)} :
+lemma hilbertPoly_add_left (p q : F[X]) (d : ℕ) {hd : IsUnit ((d ∸ 1)! : F)} :
     hilbertPoly (p + q) d hd = hilbertPoly p d hd + hilbertPoly q d hd := by
   rcases d with _ | d
   · simp only [hilbertPoly_zero_right, add_zero]
-  · simp only [hilbertPoly_succ]
+  · simp only [hilbertPoly]
     rw [← sum_def _ fun _ r => r • _]
     exact sum_add_index _ _ _ (fun _ => zero_smul ..) (fun _ _ _ => add_smul ..)
 
-lemma hilbertPoly_smul (a : F) (p : F[X]) (d : ℕ) {hd : IsUnit ((d - 1)! : F)} :
+lemma hilbertPoly_smul (a : F) (p : F[X]) (d : ℕ) {hd : IsUnit ((d ∸ 1)! : F)} :
     hilbertPoly (a • p) d hd = a • hilbertPoly p d hd := by
   rcases d with _ | d
   · simp only [hilbertPoly_zero_right, smul_zero]
-  · simp only [hilbertPoly_succ]
+  · simp only [hilbertPoly]
     rw [← sum_def _ fun _ r => r • _, ← sum_def _ fun _ r => r • _, Polynomial.smul_sum,
       sum_smul_index' _ _ _ fun i => zero_smul F (preHilbertPoly F d i hd)]
     simp only [smul_assoc]
@@ -165,7 +166,7 @@ The function that sends any `p : F[X]` to `Polynomial.hilbertPoly p d` is an `F`
 `F[X]` to `F[X]`.
 -/
 noncomputable def hilbertPoly_linearMap (d : ℕ)
-    (hd : IsUnit ((d - 1).factorial : F) := by checked_unit) : F[X] →ₗ[F] F[X] where
+    (hd : IsUnit ((d ∸ 1).factorial : F) := by checked_unit) : F[X] →ₗ[F] F[X] where
   toFun p := hilbertPoly p d
   map_add' p q := hilbertPoly_add_left p q d
   map_smul' r p := hilbertPoly_smul r p d
@@ -188,13 +189,13 @@ theorem coeff_mul_invOneSubPow_eq_hilbertPoly_eval
       rw [← Finset.sum_coe_sort]
       have h_le (i : p.support) : (i : ℕ) ≤ n :=
         le_trans (le_natDegree_of_ne_zero <| mem_support_iff.1 i.2) hn.le
-      have h (i : p.support) : eval ↑n (preHilbertPoly F d ↑i) = (n + d - ↑i).choose d := by
-        rw [preHilbertPoly_eq_choose_add_sub _ _ (Nat.le_add_right_of_le (h_le i)),
-          Nat.sub_add_comm (h_le i)]
+      have h (i : p.support) : eval ↑n (preHilbertPoly F d ↑i) = (n + d ∸ ↑i).choose d := by
+        rw [preHilbertPoly_eq_choose_add_monus _ _ (Nat.le_add_right_of_le (h_le i)),
+          Nat.monus_add_comm (h_le i)]
       simp_rw [h]
-      rw [Finset.sum_coe_sort _ (fun x => (p.coeff ↑x) * (_ + d - ↑x).choose _),
+      rw [Finset.sum_coe_sort _ (fun x => (p.coeff ↑x) * (_ + d ∸ ↑x).choose _),
         PowerSeries.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
-        invOneSubPow_val_eq_mk_sub_one_add_choose_of_pos _ _ (zero_lt_succ d)]
+        invOneSubPow_val_succ_eq_mk_add_choose]
       simp only [coeff_coe, coeff_mk]
       symm
       refine Finset.sum_subset_zero_on_sdiff (fun s hs ↦ ?_) (fun x hx ↦ ?_) (fun x hx ↦ ?_)
@@ -202,7 +203,9 @@ theorem coeff_mul_invOneSubPow_eq_hilbertPoly_eval
         exact h_le ⟨s, hs⟩
       · simp only [Finset.mem_sdiff, mem_support_iff, not_not] at hx
         rw [hx.2, zero_mul]
-      · rw [add_comm, Nat.add_sub_assoc (h_le ⟨x, hx⟩), succ_eq_add_one, add_tsub_cancel_right]
+      · have hshift : n + d ∸ x = d + (n ∸ x) := by
+          rw [Nat.monus_add_comm (h_le ⟨x, hx⟩), Nat.add_comm]
+        exact congrArg (fun j : ℕ => p.coeff x * (j.choose d : F)) hshift
 
 /--
 The polynomial satisfying the key property of `Polynomial.hilbertPoly p d` is unique.
@@ -255,23 +258,26 @@ lemma hilbertPoly_eq_zero_of_le_rootMultiplicity_one
   have heq : p = q * (-1) ^ p.rootMultiplicity 1 * (1 - X) ^ p.rootMultiplicity 1 := by
     simp only [mul_assoc, ← mul_pow, neg_mul, one_mul, neg_sub]
     exact hq1.trans (mul_comm _ _)
-  rw [heq, ← zero_add d, ← Nat.sub_add_cancel hdp, pow_add (1 - X), ← mul_assoc,
+  rw [heq, ← zero_add d, ← Nat.monus_add_cancel_of_le hdp, pow_add (1 - X), ← mul_assoc,
     hilbertPoly_mul_one_sub_pow_add, hilbertPoly_zero_right]
 
 theorem natDegree_hilbertPoly_of_ne_zero_of_rootMultiplicity_lt
     {p : F[X]} {d : ℕ} (hp : p ≠ 0) (hpd : p.rootMultiplicity 1 < d) :
-    (hilbertPoly p d).natDegree = d - p.rootMultiplicity 1 - 1 := by
+    (hilbertPoly p d).natDegree = d ∸ p.rootMultiplicity 1 ∸ 1 := by
   rcases exists_eq_pow_rootMultiplicity_mul_and_not_dvd p hp 1 with ⟨q, hq1, hq2⟩
   have heq : p = q * (-1) ^ p.rootMultiplicity 1 * (1 - X) ^ p.rootMultiplicity 1 := by
     simp only [mul_assoc, ← mul_pow, neg_mul, one_mul, neg_sub]
     exact hq1.trans (mul_comm _ _)
   obtain ⟨e, he⟩ : ∃ e, d = e + 1 + p.rootMultiplicity 1 :=
-    ⟨d - p.rootMultiplicity 1 - 1, by omega⟩
+    ⟨d ∸ (p.rootMultiplicity 1 + 1), by
+      have := Nat.monus_add_cancel_of_le (show p.rootMultiplicity 1 + 1 ≤ d from hpd)
+      omega⟩
   have key : hilbertPoly p d = hilbertPoly (q * (-1) ^ p.rootMultiplicity 1) (e + 1) := by
     subst he
     nth_rw 1 [heq]
     exact hilbertPoly_mul_one_sub_pow_add _ _ _
-  rw [key, show d - p.rootMultiplicity 1 - 1 = e by omega, hilbertPoly_succ]
+  rw [key, show d ∸ p.rootMultiplicity 1 ∸ 1 = e by
+    rw [he, Nat.add_monus_cancel_right, Nat.add_monus_cancel_right], hilbertPoly]
   apply natDegree_eq_of_le_of_coeff_ne_zero
   · apply natDegree_sum_le_of_forall_le _ _ <| fun _ _ => ?_
     apply le_trans (natDegree_smul_le _ _)
@@ -286,7 +292,7 @@ theorem natDegree_hilbertPoly_of_ne_zero_of_rootMultiplicity_lt
 theorem natDegree_hilbertPoly_of_ne_zero
     {p : F[X]} {d : ℕ} (hh : hilbertPoly p d ≠ 0) :
     (hilbertPoly p d).natDegree =
-      d - p.rootMultiplicity 1 (ne_zero_of_hilbertPoly_ne_zero hh) - 1 := by
+      d ∸ p.rootMultiplicity 1 (ne_zero_of_hilbertPoly_ne_zero hh) ∸ 1 := by
   have hp : p ≠ 0 := ne_zero_of_hilbertPoly_ne_zero hh
   have hpd : p.rootMultiplicity 1 < d := by
     by_contra h

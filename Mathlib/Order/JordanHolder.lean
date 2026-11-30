@@ -5,6 +5,7 @@ Authors: Chris Hughes
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Order.Lattice
 public import Mathlib.Order.ModularLattice
 public import Mathlib.Data.List.Sort
@@ -213,15 +214,16 @@ theorem head_le_of_mem {s : CompositionSeries X} {x : X} (hx : x ∈ s) : s.head
   hi ▸ head_le _
 
 theorem last_eraseLast_le (s : CompositionSeries X) : s.eraseLast.last ≤ s.last := by
-  simp [eraseLast, last, s.strictMono.le_iff_le, Fin.le_iff_val_le_val]
+  simpa [eraseLast, last, s.strictMono.le_iff_le, Fin.le_iff_val_le_val] using
+    Nat.monus_le s.length 1
 
 set_option backward.isDefEq.respectTransparency.types false in
 theorem mem_eraseLast_of_ne_of_mem {s : CompositionSeries X} {x : X}
     (hx : x ≠ s.last) (hxs : x ∈ s) : x ∈ s.eraseLast := by
   rcases hxs with ⟨i, rfl⟩
-  have hi : (i : ℕ) < (s.length - 1).succ := by
-    conv_rhs => rw [← Nat.succ_sub (length_pos_of_nontrivial ⟨_, ⟨i, rfl⟩, _, s.last_mem, hx⟩),
-      Nat.add_one_sub_one]
+  have hi : (i : ℕ) < (s.length ∸ 1).succ := by
+    conv_rhs => rw [← Nat.succ_monus (length_pos_of_nontrivial ⟨_, ⟨i, rfl⟩, _, s.last_mem, hx⟩),
+      Nat.add_one_monus_one]
     exact lt_of_le_of_ne (Nat.le_of_lt_succ i.2) (by simpa [last, s.inj, Fin.ext_iff] using hx)
   exact ⟨⟨↑i, hi⟩, by simp⟩
 
@@ -242,10 +244,10 @@ theorem lt_last_of_mem_eraseLast {s : CompositionSeries X} {x : X} (h : 0 < s.le
 theorem isMaximal_eraseLast_last {s : CompositionSeries X} (h : 0 < s.length) :
     IsMaximal s.eraseLast.last s.last := by
   rw [last_eraseLast, last]
-  have := s.step ⟨s.length - 1, by lia⟩
+  have := s.step ⟨s.length ∸ 1, by lia⟩
   simp only [Fin.castSucc_mk, Fin.succ_mk, mem_ofPred_eq] at this
   convert! this using 3
-  exact (tsub_add_cancel_of_le h).symm
+  exact (Nat.monus_add_cancel_of_le h).symm
 
 theorem eq_snoc_eraseLast {s : CompositionSeries X} (h : 0 < s.length) :
     s = snoc (eraseLast s) s.last (isMaximal_eraseLast_last h) := by

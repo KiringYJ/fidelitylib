@@ -5,6 +5,7 @@ Authors: Chris Birkbeck
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Calculus.LogDeriv.Basic
 public import Mathlib.Analysis.Calculus.Deriv.ZPow
 public import Mathlib.Analysis.Calculus.MeanValue
@@ -198,11 +199,11 @@ lemma logDeriv_fun_pow {f : 𝕜 → 𝕜'} {x : 𝕜} {hf : IsUnit (f x)}
     logDeriv (fun y ↦ f y ^ n) x id (hdf.hasDerivAt.fun_pow n).existsUnique_hasDerivAt (hf.pow n) =
       n * logDeriv f x id hdf.existsUnique_hasDerivAt hf := by
   rw [logDeriv_eq (coord := id) (hdf.hasDerivAt.fun_pow n), logDeriv_apply]
-  change (n * f x ^ (n - 1) * deriv f x) / f x ^ n = n * (deriv f x / f x)
+  change (n * f x ^ (n ∸ 1) * deriv f x) / f x ^ n = n * (deriv f x / f x)
   cases n with
   | zero => simp
   | succ n =>
-    simp only [Nat.add_sub_cancel, Nat.cast_succ, pow_succ]
+    simp only [Nat.add_monus_cancel_right, Nat.cast_succ, pow_succ]
     field_simp
 
 @[simp]

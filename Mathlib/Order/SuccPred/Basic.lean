@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Order.ConditionallyCompleteLattice.Basic
 public import Mathlib.Order.Cover
 public import Mathlib.Order.Iterate
@@ -672,16 +673,16 @@ theorem succ_pred [NoMinOrder α] (a : α) : succ (pred a) = a :=
   CovBy.succ_eq (pred_covBy _)
 
 @[to_dual]
-theorem pred_succ_iterate_of_not_isMax (i : α) (n : ℕ) (hin : ¬IsMax (succ^[n - 1] i)) :
+theorem pred_succ_iterate_of_not_isMax (i : α) (n : ℕ) (hin : ¬IsMax (succ^[n ∸ 1] i)) :
     pred^[n] (succ^[n] i) = i := by
   induction n with
   | zero => simp only [Function.iterate_zero, id]
   | succ n hn =>
-    rw [Nat.succ_sub_succ_eq_sub, Nat.sub_zero] at hin
-    have h_not_max : ¬IsMax (succ^[n - 1] i) := by
+    rw [Nat.succ_monus_succ, Nat.monus_zero] at hin
+    have h_not_max : ¬IsMax (succ^[n ∸ 1] i) := by
       rcases n with - | n
       · simpa using hin
-      rw [Nat.succ_sub_succ_eq_sub, Nat.sub_zero] at hn ⊢
+      rw [Nat.succ_monus_succ, Nat.monus_zero] at hn ⊢
       have h_sub_le : succ^[n] i ≤ succ^[n.succ] i := by
         rw [Function.iterate_succ']
         exact le_succ _

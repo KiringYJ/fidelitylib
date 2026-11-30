@@ -235,7 +235,7 @@ public def subsetDotNotationLinter : Batteries.Tactic.Lint.Linter where
     if Linter.isDeprecated (← getEnv) declName then return none
     let n := declName.getNumParts
     if n ≤ 2 then return none
-    let (nameStart, rest) := declName.splitAt (n - 2)
+    let (nameStart, rest) := declName.splitAt (n ∸ 2)
     let otherStart ← match nameStart with
       | ``Subset => pure ``LE.le
       | ``SSubset => pure ``LT.lt

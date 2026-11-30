@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Ring.Nat
 public import Mathlib.Data.Set.Equitable
 public import Mathlib.Logic.Equiv.Fin.Basic
@@ -102,11 +103,11 @@ theorem IsEquipartition.card_large_parts_eq_mod (hP : P.IsEquipartition) (hk : #
 /-- An equipartition of a finset with `n` elements into `k` parts has
 `k - n % k` parts of size `Nat.euclideanDiv n k`. -/
 theorem IsEquipartition.card_small_parts_eq_mod (hP : P.IsEquipartition) (hk : #P.parts ≠ 0) :
-    #{p ∈ P.parts | #p = Nat.euclideanDiv #s #P.parts hk} = #P.parts - #s % #P.parts := by
+    #{p ∈ P.parts | #p = Nat.euclideanDiv #s #P.parts hk} = #P.parts ∸ #s % #P.parts := by
   conv_rhs =>
     arg 1
     rw [← card_filter_add_card_filter_not (p := fun p ↦ #p = Nat.euclideanDiv #s #P.parts hk + 1)]
-  rw [hP.card_large_parts_eq_mod hk, add_tsub_cancel_left,
+  rw [hP.card_large_parts_eq_mod hk, Nat.add_monus_cancel_left,
     hP.filter_ne_average_add_one_eq_average hk]
 
 /-- There exists an enumeration of an equipartition's parts where
@@ -129,9 +130,9 @@ theorem IsEquipartition.exists_partsEquiv (hP : P.IsEquipartition) :
   replace el : { x : P.parts // #x.1 = Nat.euclideanDiv #s #P.parts hk + 1 } ≃
       Fin (#s % #P.parts) := (Equiv.Set.sep ..).symm.trans el
   replace es : { x : P.parts // ¬#x.1 = Nat.euclideanDiv #s #P.parts hk + 1 } ≃
-      Fin (#P.parts - #s % #P.parts) := (Equiv.Set.sep ..).symm.trans (sneg.trans es)
+      Fin (#P.parts ∸ #s % #P.parts) := (Equiv.Set.sep ..).symm.trans (sneg.trans es)
   let f := (Equiv.sumCompl _).symm.trans ((el.sumCongr es).trans finSumFinEquiv)
-  use f.trans (finCongr (Nat.add_sub_of_le P.card_mod_card_parts_le))
+  use f.trans (finCongr (Nat.add_monus_cancel_of_le P.card_mod_card_parts_le))
   intro ⟨p, _⟩
   simp_rw [f, Equiv.trans_apply, Equiv.sumCongr_apply, finCongr_apply, Fin.val_cast]
   by_cases hc : #p = Nat.euclideanDiv #s #P.parts hk + 1 <;> simp [hc]

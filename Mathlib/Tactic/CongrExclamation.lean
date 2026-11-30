@@ -729,10 +729,10 @@ where
                               mvarId.preCongr! config.closePre then
         match n with
           | 0 =>
-            trace[congr!] "At level {depth - n}, doing post-processing. {mvarId}"
+            trace[congr!] "At level {depth ∸ n}, doing post-processing. {mvarId}"
             post mvarId
           | n + 1 =>
-            trace[congr!] "At level {depth - n}, trying congrCore!. {mvarId}"
+            trace[congr!] "At level {depth ∸ n}, trying congrCore!. {mvarId}"
             if let some mvarIds ← mvarId.congrCore! config then
               mvarIds.forM (go depth n)
             else

@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Probability.Distributions.Bernoulli
 public import Mathlib.Probability.ProductMeasure
 public import Mathlib.Probability.HasLaw
@@ -127,14 +128,14 @@ lemma setBernoulli_real_singleton (p : I) (hsu : s ⊆ u) (hu : u.Finite) :
 
 lemma map_ncard_setBernoulli_real_singleton {u : Set ι} (hu : u.Finite) (p : I) (k : ℕ) :
     (setBer(u, p).map Set.ncard).real {k} =
-      (u.ncard.choose k) * p ^ k * (1 - p) ^ (u.ncard - k) := by
+      (u.ncard.choose k) * p ^ k * (1 - p) ^ (u.ncard ∸ k) := by
   have : {s ⊆ u | s.ncard ∈ ({k} : Set ℕ)}.Finite := hu.finite_subsets.subset (by grind)
   rw [measureReal_def, map_ncard_setBernoulli_apply, ← measureReal_def,
     ← Set.biUnion_of_singleton (Set.ofPred _)]
   simp_rw [← this.mem_toFinset]
   rw [measureReal_biUnion_finset (by simp) (by simp)]
   have h1 s (hs : s ∈ this.toFinset) :
-      setBer(u, p).real {s} = p ^ k * (1 - p) ^ (u.ncard - k) := by
+      setBer(u, p).real {s} = p ^ k * (1 - p) ^ (u.ncard ∸ k) := by
     simp only [Set.mem_singleton_iff, Set.Finite.mem_toFinset, Set.mem_ofPred_eq] at hs
     rw [setBernoulli_real_singleton _ hs.1 hu, Set.ncard_sdiff' hs.1 hu, hs.2]
   rw [Finset.sum_congr rfl h1, Finset.sum_const, nsmul_eq_mul, mul_assoc,
@@ -143,7 +144,7 @@ lemma map_ncard_setBernoulli_real_singleton {u : Set ι} (hu : u.Finite) (p : I)
 
 lemma map_ncard_setBernoulli_singleton {u : Set ι} (hu : u.Finite) (p : I) (k : ℕ) :
     (setBer(u, p).map Set.ncard) {k} =
-      ENNReal.ofReal ((u.ncard.choose k) * p ^ k * (1 - p) ^ (u.ncard - k)) := by
+      ENNReal.ofReal ((u.ncard.choose k) * p ^ k * (1 - p) ^ (u.ncard ∸ k)) := by
   rw [← ENNReal.ofReal_toReal (a := (Measure.map _ _ (by fun_prop)) _) (by simp),
     ← measureReal_def,
     map_ncard_setBernoulli_real_singleton hu]

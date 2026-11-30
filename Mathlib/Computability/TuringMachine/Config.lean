@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Computability.PartrecBasis
 public import Mathlib.Computability.StateTransition
 
@@ -193,7 +194,7 @@ def pred : Code :=
   case zero head
 
 @[simp]
-theorem pred_eval (v) : pred.eval v = pure [v.headI.pred] := by
+theorem pred_eval (v) : pred.eval v = pure [(v.headI ∸ 1)] := by
   simp [pred]; cases v.headI <;> simp
 
 /-- `rfind f` performs the function of the `rfind` primitive of partial recursive functions.
@@ -305,9 +306,9 @@ theorem exists_code {n} {f : List.Vector ℕ n →. ℕ} (hf : Nat.Partrec' f) :
             (fun v : List ℕ => Part.bind (cg.eval (v.headI :: v.tail.tail))
               (fun x => Part.some (if v.tail.headI = 0
                 then Sum.inl
-                  (v.headI.succ :: v.tail.headI.pred :: x.headI :: v.tail.tail.tail : List ℕ)
+                  (v.headI.succ :: (v.tail.headI ∸ 1) :: x.headI :: v.tail.tail.tail : List ℕ)
                 else Sum.inr
-                  (v.headI.succ :: v.tail.headI.pred :: x.headI :: v.tail.tail.tail))))
+                  (v.headI.succ :: (v.tail.headI ∸ 1) :: x.headI :: v.tail.tail.tail))))
             (a :: b :: Nat.rec (f v.tail) (fun y IH => g (y ::ᵥ IH ::ᵥ v.tail)) a :: v.val.tail) by
         have := Part.eq_some_iff.mpr (this _ _ (zero_add _))
         simp [prec, Part.bind_assoc, Bind.bind]
@@ -342,7 +343,7 @@ theorem exists_code {n} {f : List.Vector ℕ n →. ℕ} (hf : Nat.Partrec' f) :
             else Sum.inr (v.headI.succ :: v.tail)) v₁ →
         ∀ n, (v₁ = n :: v.val) → (∀ m < n, ¬f (m ::ᵥ v) = 0) →
           ∃ a : ℕ,
-            (f (a ::ᵥ v) = 0 ∧ ∀ {m : ℕ}, m < a → ¬f (m ::ᵥ v) = 0) ∧ [a] = [v'.headI.pred]
+            (f (a ::ᵥ v) = 0 ∧ ∀ {m : ℕ}, m < a → ¬f (m ::ᵥ v) = 0) ∧ [a] = [(v'.headI ∸ 1)]
         by exact this _ h1 0 rfl (by rintro _ ⟨⟩)
       clear h1
       intro v₀ h1

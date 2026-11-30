@@ -5,6 +5,7 @@ Authors: Yi Yuan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.NumberTheory.LSeries.PrimesInAP
 public import Mathlib.NumberTheory.Multiplicity
 public import Mathlib.Tactic.Simproc.Factors
@@ -24,8 +25,8 @@ We follow solution from https://web.evanchen.cc/exams/IMO-2025-notes.pdf.
 We first plug in `a = b = n` to get the basic constraint `∀ n, f n ∣ n ^ n`. Next, one shows that
 unless `f` is the identity, every odd prime must satisfy `f p = 1`. From here, any odd prime divisor
 of `f n` is ruled out by taking `a = n, b = p`, so `f n` is always a power of `2`.
-Finally, evaluating `a = n, b = 3` gives `f n ∣ 3 ^ n - 1`, and according to the LTE lemma, we have
-`padicValNat 2 (3 ^ n - 1) = padicValNat 2 n + 2` for `Even n`. Therefore,
+Finally, evaluating `a = n, b = 3` gives `f n ∣ 3 ^ n ∸ 1`, and according to the LTE lemma, we have
+`padicValNat 2 (3 ^ n ∸ 1) = padicValNat 2 n + 2` for `Even n`. Therefore,
 `f(n) ≤ 2 ^ (padicValNat 2 n + 2) ≤ 4 * n`, so `c=4` works.
 
 A matching construction is `f n = 1` for `Odd n`, `f 4 = 16`, and `f n = 2` for other `Even n`,
@@ -61,7 +62,7 @@ lemma apply_prime_eq_one_or_dvd_self_sub_apply (hf : IsBonza f) {p : ℕ} (hp : 
     rwa [ch, pow_zero] at eq
   · right
     intro b hb
-    have : (p : ℤ) ∣ (b : ℤ) ^ p - (f b) ^ f p := by calc
+    have : (p : ℤ) ∣ (b : ℤ) ^ p - (f b : ℤ) ^ f p := by calc
       _ ∣ (f p : ℤ) := by simp [eq, ch]
       _ ∣ _ := hf.1 p b hp.pos hb
     have : (b : ℤ) ≡ (f b : ℤ) [ZMOD p] := by calc
@@ -70,7 +71,7 @@ lemma apply_prime_eq_one_or_dvd_self_sub_apply (hf : IsBonza f) {p : ℕ} (hp : 
       _ ≡ _ [ZMOD p] := by
         rw [eq]
         nth_rw 2 [← pow_one (f b : ℤ)]
-        exact ModEq.pow_eq_pow hp (p.sub_one_dvd_pow_sub_one k) (one_le_pow k p hp.pos)
+        exact ModEq.pow_eq_pow hp (Nat.monus_one_dvd_pow_monus_one p k) (one_le_pow k p hp.pos)
           (by norm_num) (f b)
     rwa [modEq_comm, Int.modEq_iff_dvd] at this
 
@@ -92,14 +93,14 @@ theorem apply_prime_gt_two_eq_one (hf : IsBonza f) (hnf : ¬ ∀ x > (0 : ℕ), 
   obtain ⟨N, hN⟩ : ∃ N, ∀ p > N, p.Prime → f p = 1 :=
     hf.not_id_apply_prime_of_gt_eq_one hnf
   have apply_dvd_pow_sub {a p : ℕ} (ha : 0 < a) (pp : p.Prime) (hp : N < p) :
-      (f a : ℤ) ∣ p ^ a - 1 := by
+      (f a : ℤ) ∣ (p : ℤ) ^ a - 1 := by
     simpa [hN p hp pp, Nat.cast_one, one_pow] using hf.1 a p ha (by lia)
   intro q hq qp
   obtain ⟨k, ha1, ha2⟩ : ∃ k, k ≤ q ∧ f q = q ^ k :=
     (dvd_prime_pow qp).mp (hf.apply_dvd_pow (zero_lt_of_lt hq))
   by_cases ch : k = 0
   · simpa [ch] using ha2
-  · have {p : ℕ} (pp : p.Prime) (hp : N < p) : (q : ℤ) ∣ p ^ q - 1 := by calc
+  · have {p : ℕ} (pp : p.Prime) (hp : N < p) : (q : ℤ) ∣ (p : ℤ) ^ q - 1 := by calc
       _ ∣ (f q : ℤ) := by simp [ha2, natCast_pow q k, ch]
       _ ∣ _ := apply_dvd_pow_sub (zero_lt_of_lt hq) pp hp
     obtain ⟨p, hp⟩ : ∃ p > N, p.Prime ∧ p ≡ -1 [ZMOD q] :=
@@ -117,7 +118,7 @@ lemma not_id_two_pow (hf : IsBonza f) (hnf : ¬ ∀ x > (0 : ℕ), f x = x) :
     ∀ n, 0 < n → ∃ a, f n = 2 ^ a := fun n hn ↦
   have {p} (pp : p.Prime) (hp : p ∣ f n) : p = 2 := by
     by_contra nh
-    have dvd : (p : ℤ) ∣ p ^ n - 1 := by calc
+    have dvd : (p : ℤ) ∣ (p : ℤ) ^ n - 1 := by calc
       _ ∣ (f n : ℤ) := ofNat_dvd.mpr hp
       _ ∣ _ := by
         have := hf.1 n p hn pp.pos
@@ -177,8 +178,8 @@ lemma isBonza : IsBonza fExample := by
         · simp [lt]
         have hba : (b : ℤ) ^ a - 1 ≠ 0 := by
           rw [← Int.natCast_pow_pred b a hb]
-          exact_mod_cast Nat.sub_ne_zero_of_lt (Nat.one_lt_pow ha.ne' (by lia))
-        have : (padicValNat 2 a + 2) ≤ padicValInt 2 (b ^ a - 1) := by
+          exact Nat.cast_ne_zero.mpr (Nat.monus_ne_zero_of_lt (Nat.one_lt_pow ha.ne' (by lia)))
+        have : padicValNat 2 a + 2 ≤ padicValInt 2 ((b : ℤ) ^ a - 1) := by
           convert padicValNat.pow_two_sub_one_ge (x := b) (n := a) (by lia)
             (two_dvd_ne_zero.mpr hb1) (by lia) (even_iff.mpr (by simpa using ch1)) using 1
           simp only [← Int.natCast_pow_pred b a hb, padicValInt.of_nat]
@@ -194,22 +195,22 @@ theorem apply_le {f : ℕ → ℕ} (hf : IsBonza f) {n : ℕ} (hn : 0 < n) : f n
     lia
   · obtain ⟨k, hk⟩ := hf.not_id_two_pow hnf n hn
     rcases n.even_or_odd with ch | ch
-    · have apply_dvd_three_pow_sub_one : f n ∣ 3 ^ n - 1 := by
+    · have apply_dvd_three_pow_sub_one : f n ∣ 3 ^ n ∸ 1 := by
         have eq1 : f 3 = 1 := hf.apply_prime_gt_two_eq_one hnf 3 (by norm_num) prime_three
-        have eq2 : (3 : ℤ) ^ n - 1 = (3 ^ n - 1 : ℕ) := by
-          grind [natCast_pred_of_pos, pos_of_neZero]
+        have eq2 : (3 : ℤ) ^ n - 1 = ((3 ^ n ∸ 1 : ℕ) : ℤ) :=
+          (Int.natCast_pow_pred 3 n (by decide)).symm
         have := hf.1 n 3 hn (by norm_num)
         rwa [Nat.cast_ofNat, eq1, Nat.cast_one, one_pow, eq2, ofNat_dvd] at this
       rw [hk] at apply_dvd_three_pow_sub_one
-      have h3 : 3 ^ n - 1 ≠ 0 := by grind [one_lt_pow]
+      have h3 : 3 ^ n ∸ 1 ≠ 0 := Nat.monus_ne_zero_of_lt (Nat.one_lt_pow hn.ne' (by decide))
       calc
-        _ ≤ 2 ^ padicValNat 2 (3 ^ n - 1) := by
+        _ ≤ 2 ^ padicValNat 2 (3 ^ n ∸ 1) := by
           rwa [hk, Nat.pow_le_pow_iff_right le.refl, ← padicValNat_dvd_iff_le h3]
         _ = 4 * 2 ^ padicValNat 2 n := by
-          have : padicValNat 2 (3 ^ n - 1) + 1 = 3 + padicValNat 2 n := by
+          have : padicValNat 2 (3 ^ n ∸ 1) + 1 = 3 + padicValNat 2 n := by
             simpa [← factorization_def _ prime_two, ← primeFactorsList_count_eq] using
               padicValNat.pow_two_sub_one (show 1 < 3 by simp) (by simp) (by lia) ch
-          have : padicValNat 2 (3 ^ n - 1) = 2 + padicValNat 2 n := by lia
+          have : padicValNat 2 (3 ^ n ∸ 1) = 2 + padicValNat 2 n := by lia
           rw [congrArg (HPow.hPow 2) this, Nat.pow_add]
         _ ≤ _ := mul_le_mul_left 4 (le_of_dvd hn pow_padicValNat_dvd)
     · have : k = 0 := by

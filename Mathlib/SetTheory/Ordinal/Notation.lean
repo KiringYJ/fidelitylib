@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Ring.Divisibility.Basic
 public import Mathlib.Data.Ordering.Lemmas
 public import Mathlib.Data.PNat.Basic
@@ -394,7 +395,7 @@ def sub : ONote → ONote → ONote
     | Ordering.lt => 0
     | Ordering.gt => o₁
     | Ordering.eq =>
-      match (n₁ : ℕ) - n₂ with
+      match (n₁ : ℕ) ∸ (n₂ : _root_.Nat) with
       | 0 => if n₁ = n₂ then sub a₁ a₂ else 0
       | Nat.succ k => oadd e₁ k.succPNat a₁
 
@@ -454,10 +455,9 @@ theorem sub_nfBelow : ∀ {o₁ o₂ b}, NFBelow o₁ b → NF o₂ → NFBelow 
     have := @cmp_compares _ _ h₁.fst h₂.fst
     cases h : cmp e₁ e₂
     · apply NFBelow.zero
-    · rw [Nat.sub_eq]
-      simp only [h, Ordering.compares_eq] at this
+    · simp only [h, Ordering.compares_eq] at this
       subst e₂
-      cases (n₁ : ℕ) - n₂
+      cases (n₁ : ℕ) ∸ (n₂ : ℕ)
       · by_cases en : n₁ = n₂ <;> simp only [en, ↓reduceIte]
         · exact h'.mono (le_of_lt h₁.lt)
         · exact NFBelow.zero
@@ -483,7 +483,7 @@ theorem repr_sub : ∀ (o₁ o₂) [NF o₁] [NF o₂], repr (o₁ - o₂) = rep
     · change e₁ = e₂ at ee
       subst e₂
       dsimp only
-      cases mn : (n₁ : ℕ) - n₂ <;> dsimp only
+      cases mn : (n₁ : ℕ) ∸ (n₂ : ℕ) <;> dsimp only
       · by_cases en : n₁ = n₂
         · simpa [en]
         · simp only [en, ite_false]
@@ -491,10 +491,10 @@ theorem repr_sub : ∀ (o₁ o₂) [NF o₁] [NF o₂], repr (o₁ - o₂) = rep
             (Ordinal.sub_eq_zero_iff_le.2 <|
                 le_of_lt <|
                   oadd_lt_oadd_2 h₁ <|
-                    lt_of_le_of_ne (tsub_eq_zero_iff_le.1 mn) (mt PNat.eq en)).symm
+                    lt_of_le_of_ne (Nat.monus_eq_zero_iff_le.1 mn) (mt PNat.eq en)).symm
       · simp only [Nat.succPNat, Nat.succ_eq_add_one, repr, PNat.mk_coe, ← succ_eq_add_one]
-        rw [(tsub_eq_iff_eq_add_of_le <| le_of_lt <| Nat.lt_of_sub_eq_succ mn).1 mn, add_comm,
-          Nat.cast_add, mul_add, add_assoc, add_sub_add_cancel]
+        rw [(Nat.monus_eq_iff_eq_add_right <| le_of_lt <| Nat.lt_of_monus_eq_succ mn).1 mn,
+          add_comm, Nat.cast_add, mul_add, add_assoc, add_sub_add_cancel]
         refine
           (Ordinal.sub_eq_of_add_eq <|
               add_of_omega0_opow_le h₂.snd'.repr_lt <| le_trans ?_ le_self_add).symm

@@ -5,6 +5,7 @@ Authors: Paul Lezeau, Lawrence Wu, Jeremy Tan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Fin.Basic
 public import Mathlib.Logic.Equiv.Fin.Basic
 
@@ -113,7 +114,7 @@ lemma finRotate_succ_symm_apply [NeZero n] (i : Fin n) : (finRotate _).symm i = 
   simp
 
 lemma coe_finRotate_symm_of_ne_zero [NeZero n] {i : Fin n} (hi : i ≠ 0) :
-    ((finRotate _).symm i : ℕ) = i - 1 := by
+    ((finRotate _).symm i : ℕ) = i.val ∸ 1 := by
   rwa [finRotate_symm_apply, Fin.val_sub_one_of_ne_zero]
 
 theorem finRotate_symm_lt_iff_ne_zero [NeZero n] (i : Fin n) :
@@ -121,7 +122,7 @@ theorem finRotate_symm_lt_iff_ne_zero [NeZero n] (i : Fin n) :
   obtain ⟨n, rfl⟩ := exists_eq_succ_of_ne_zero (NeZero.ne n)
   refine ⟨ne_zero_of_lt, fun hi ↦ ?_⟩
   rw [Fin.lt_def, coe_finRotate_symm_of_ne_zero hi]
-  exact sub_lt (zero_lt_of_ne_zero <| Fin.val_ne_zero_iff.mpr hi) zero_lt_one
+  exact Nat.monus_lt (zero_lt_of_ne_zero <| Fin.val_ne_zero_iff.mpr hi) zero_lt_one
 
 /-- The permutation on `Fin n` that adds `k` to each number. -/
 @[simps]

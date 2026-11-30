@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Analytic.Within
 public import Mathlib.Analysis.Calculus.FDeriv.Analytic
 public import Mathlib.Analysis.Calculus.ContDiff.FTaylorSeries
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.SetTheory.Cardinal.NatCard
 
 /-!
@@ -106,7 +107,7 @@ structure OrderedFinpartition (n : ℕ) where
   emb_strictMono : ∀ m, StrictMono (emb m)
   /-- The parts are ordered by increasing greatest element. -/
   parts_strictMono :
-    StrictMono fun m ↦ emb m ⟨partSize m - 1, Nat.sub_one_lt_of_lt (partSize_pos m)⟩
+    StrictMono fun m ↦ emb m ⟨partSize m ∸ 1, Nat.monus_one_lt_of_lt (partSize_pos m)⟩
   /-- The parts are disjoint -/
   disjoint : PairwiseDisjoint univ fun m ↦ range (emb m)
   /-- The parts cover everything -/
@@ -265,7 +266,7 @@ lemma one_lt_partSize_index_zero (c : OrderedFinpartition (n + 1)) (hc : range (
     simpa using Set.Finite.card_lt_card (finite_range _) this
   · apply one_lt_two.trans_le
     have : {c.emb (c.index 0) 0,
-        c.emb (c.index 0) ⟨c.partSize (c.index 0) - 1, Nat.sub_one_lt_of_lt (c.partSize_pos _)⟩}
+        c.emb (c.index 0) ⟨c.partSize (c.index 0) ∸ 1, Nat.monus_one_lt_of_lt (c.partSize_pos _)⟩}
           ⊆ range (c.emb (c.index 0)) := by simp [insert_subset]
     simp only [emb_zero] at this
     convert! Nat.card_mono Subtype.finite this
@@ -382,12 +383,12 @@ def extendMiddle (c : OrderedFinpartition n) (k : Fin c.length) : OrderedFinpart
   parts_strictMono := by
     convert! strictMono_succ.comp c.parts_strictMono with m
     rcases eq_or_ne m k with rfl | hm
-    · simp only [↓reduceDIte, update_self, add_tsub_cancel_right, comp_apply, cast_mk]
+    · simp only [↓reduceDIte, update_self, Nat.add_monus_cancel_right, comp_apply, cast_mk]
       let a : Fin (c.partSize m + 1) := ⟨c.partSize m, lt_add_one (c.partSize m)⟩
-      let b : Fin (c.partSize m) := ⟨c.partSize m - 1, Nat.sub_one_lt_of_lt (c.partSize_pos m)⟩
+      let b : Fin (c.partSize m) := ⟨c.partSize m ∸ 1, Nat.monus_one_lt_of_lt (c.partSize_pos m)⟩
       change (cases (motive := fun _ ↦ Fin (n + 1)) 0 (succ ∘ c.emb m)) a = succ (c.emb m b)
-      have : a = succ b := by
-        simpa [a, b, succ] using (Nat.sub_eq_iff_eq_add (c.partSize_pos m)).mp rfl
+      have : a = succ b :=
+        Fin.ext (Nat.monus_one_add_one_eq_of_pos (c.partSize_pos m)).symm
       simp [this]
     · simp [hm]
   disjoint i hi j hj hij := by
@@ -474,13 +475,15 @@ lemma extend_some (c : OrderedFinpartition n) (i : Fin c.length) : c.extend i = 
 atom to form an ordered finpartition of `n`. -/
 def eraseLeft (c : OrderedFinpartition (n + 1)) (hc : range (c.emb 0) = {0}) :
     OrderedFinpartition n where
-  length := c.length - 1
+  length := c.length ∸ 1
   partSize := by
-    have : c.length - 1 + 1 = c.length := Nat.sub_add_cancel (c.length_pos (Nat.zero_lt_succ n))
+    have : c.length ∸ 1 + 1 = c.length :=
+      Nat.monus_add_cancel_of_le (c.length_pos (Nat.zero_lt_succ n))
     exact fun i ↦ c.partSize (Fin.cast this (succ i))
   partSize_pos i := c.partSize_pos _
   emb i j := by
-    have : c.length - 1 + 1 = c.length := Nat.sub_add_cancel (c.length_pos (Nat.zero_lt_succ n))
+    have : c.length ∸ 1 + 1 = c.length :=
+      Nat.monus_add_cancel_of_le (c.length_pos (Nat.zero_lt_succ n))
     refine Fin.pred (c.emb (Fin.cast this (succ i)) j) ?_
     have := c.disjoint (mem_univ (Fin.cast this (succ i))) (mem_univ 0) (ne_of_beq_false rfl)
     exact Set.disjoint_iff_forall_ne.1 this (by simp) (by simp only [mem_singleton_iff, hc])
@@ -500,8 +503,8 @@ def eraseLeft (c : OrderedFinpartition (n + 1)) (hc : range (c.emb 0) = {0}) :
     simp only [mem_range]
     obtain ⟨i, j, hij⟩ : ∃ (i : Fin c.length), ∃ (j : Fin (c.partSize i)), c.emb i j = succ x :=
       ⟨c.index (succ x), c.invEmbedding (succ x), by simp⟩
-    have A : c.length = c.length - 1 + 1 :=
-      (Nat.sub_add_cancel (c.length_pos (Nat.zero_lt_succ n))).symm
+    have A : c.length = c.length ∸ 1 + 1 :=
+      (Nat.monus_add_cancel_of_le (c.length_pos (Nat.zero_lt_succ n))).symm
     have i_ne : i ≠ 0 := by
       intro h
       have : succ x ∈ range (c.emb i) := by rw [← hij]; apply mem_range_self
@@ -521,17 +524,17 @@ from the atom that contains it, to form an ordered finpartition of `n`. -/
 def eraseMiddle (c : OrderedFinpartition (n + 1)) (hc : range (c.emb 0) ≠ {0}) :
     OrderedFinpartition n where
   length := c.length
-  partSize := update c.partSize (c.index 0) (c.partSize (c.index 0) - 1)
+  partSize := update c.partSize (c.index 0) (c.partSize (c.index 0) ∸ 1)
   partSize_pos i := by
     rcases eq_or_ne i (c.index 0) with rfl | hi
-    · simpa using c.one_lt_partSize_index_zero hc
+    · simpa only [update_self] using Nat.monus_pos_of_lt (c.one_lt_partSize_index_zero hc)
     · simp only [ne_eq, hi, not_false_eq_true, update_of_ne]
       exact c.partSize_pos i
   emb i j := by
     by_cases h : i = c.index 0
     · refine Fin.pred (c.emb i (Fin.cast ?_ (succ j))) ?_
       · rw [h]
-        simpa using Nat.sub_add_cancel (c.partSize_pos (c.index 0))
+        simpa using Nat.monus_add_cancel_of_le (c.partSize_pos (c.index 0))
       · have : 0 ≤ c.emb i 0 := Fin.zero_le _
         exact (this.trans_lt (c.emb_strictMono _ (succ_pos _))).ne'
     · refine Fin.pred (c.emb i (Fin.cast ?_ j)) ?_
@@ -549,35 +552,36 @@ def eraseMiddle (c : OrderedFinpartition (n + 1)) (hc : range (c.emb 0) ≠ {0})
     rw [← Nat.add_lt_add_iff_right (k := 1)]
     convert! Fin.lt_def.1 (c.parts_strictMono hij)
     · rcases eq_or_ne i (c.index 0) with rfl | hi
-      -- We do not yet replace `omega` with `lia` here, as it is measurably slower.
-      · simp only [↓reduceDIte, update_self, succ_mk, cast_mk, val_pred]
+      · simp only [↓reduceDIte, update_self, succ_mk, cast_mk, val_pred_eq_monus_one]
         have A := c.one_lt_partSize_index_zero hc
-        rw [Nat.sub_add_cancel]
-        · congr; omega
-        · rw [Order.one_le_iff_pos]
-          conv_lhs => rw [show (0 : ℕ) = c.emb (c.index 0) 0 by simp [emb_zero]]
-          rw [← lt_def]
-          apply c.emb_strictMono
-          simp [lt_def]
-      · simp only [hi, ↓reduceDIte, ne_eq, not_false_eq_true, update_of_ne, cast_mk, val_pred]
-        apply Nat.sub_add_cancel
-        have : c.emb i ⟨c.partSize i - 1, Nat.sub_one_lt_of_lt (c.partSize_pos i)⟩
-            ≠ c.emb (c.index 0) 0 := c.emb_ne_emb_of_ne hi
-        simp only [c.emb_zero, ne_eq, ← val_eq_val, val_zero] at this
-        omega
-    · rcases eq_or_ne j (c.index 0) with rfl | hj
-      · simp only [↓reduceDIte, update_self, succ_mk, cast_mk, val_pred]
-        have A := c.one_lt_partSize_index_zero hc
-        rw [Nat.sub_add_cancel]
+        rw [Nat.monus_add_cancel_of_le]
         · congr; lia
         · rw [Order.one_le_iff_pos]
           conv_lhs => rw [show (0 : ℕ) = c.emb (c.index 0) 0 by simp [emb_zero]]
           rw [← lt_def]
           apply c.emb_strictMono
           simp [lt_def]
-      · simp only [hj, ↓reduceDIte, ne_eq, not_false_eq_true, update_of_ne, cast_mk, val_pred]
-        apply Nat.sub_add_cancel
-        have : c.emb j ⟨c.partSize j - 1, Nat.sub_one_lt_of_lt (c.partSize_pos j)⟩
+      · simp only [hi, ↓reduceDIte, ne_eq, not_false_eq_true, update_of_ne, cast_mk,
+          val_pred_eq_monus_one]
+        apply Nat.monus_add_cancel_of_le
+        have : c.emb i ⟨c.partSize i ∸ 1, Nat.monus_one_lt_of_lt (c.partSize_pos i)⟩
+            ≠ c.emb (c.index 0) 0 := c.emb_ne_emb_of_ne hi
+        simp only [c.emb_zero, ne_eq, ← val_eq_val, val_zero] at this
+        omega
+    · rcases eq_or_ne j (c.index 0) with rfl | hj
+      · simp only [↓reduceDIte, update_self, succ_mk, cast_mk, val_pred_eq_monus_one]
+        have A := c.one_lt_partSize_index_zero hc
+        rw [Nat.monus_add_cancel_of_le]
+        · congr; lia
+        · rw [Order.one_le_iff_pos]
+          conv_lhs => rw [show (0 : ℕ) = c.emb (c.index 0) 0 by simp [emb_zero]]
+          rw [← lt_def]
+          apply c.emb_strictMono
+          simp [lt_def]
+      · simp only [hj, ↓reduceDIte, ne_eq, not_false_eq_true, update_of_ne, cast_mk,
+          val_pred_eq_monus_one]
+        apply Nat.monus_add_cancel_of_le
+        have : c.emb j ⟨c.partSize j ∸ 1, Nat.monus_one_lt_of_lt (c.partSize_pos j)⟩
             ≠ c.emb (c.index 0) 0 := c.emb_ne_emb_of_ne hj
         simp only [c.emb_zero, ne_eq, ← val_eq_val, val_zero] at this
         lia
@@ -610,10 +614,10 @@ def eraseMiddle (c : OrderedFinpartition (n + 1)) (hc : range (c.emb 0) ≠ {0})
         exact (Fin.succ_ne_zero _).symm hij
       have je_ne' : (j : ℕ) ≠ 0 := by simpa
       simp only [↓reduceDIte]
-      have A : c.partSize (c.index 0) - 1 + 1 = c.partSize (c.index 0) :=
-        Nat.sub_add_cancel (c.partSize_pos _)
-      have B : update c.partSize (c.index 0) (c.partSize (c.index 0) - 1) (c.index 0) =
-        c.partSize (c.index 0) - 1 := by simp
+      have A : c.partSize (c.index 0) ∸ 1 + 1 = c.partSize (c.index 0) :=
+        Nat.monus_add_cancel_of_le (c.partSize_pos _)
+      have B : update c.partSize (c.index 0) (c.partSize (c.index 0) ∸ 1) (c.index 0) =
+        c.partSize (c.index 0) ∸ 1 := by simp
       refine ⟨Fin.cast B.symm (pred (Fin.cast A.symm j) ?_), ?_⟩
       · simpa using j_ne
       · have : x = pred (succ x) (succ_ne_zero x) := rfl
@@ -621,9 +625,9 @@ def eraseMiddle (c : OrderedFinpartition (n + 1)) (hc : range (c.emb 0) ≠ {0})
         simp only [pred_inj, ← hij]
         congr 1
         rw [← val_eq_val]
-        simp only [val_cast, val_succ, val_pred]
-        omega
-    · have A : update c.partSize (c.index 0) (c.partSize (c.index 0) - 1) i = c.partSize i := by
+        simp only [val_cast, val_succ, val_pred_eq_monus_one]
+        lia
+    · have A : update c.partSize (c.index 0) (c.partSize (c.index 0) ∸ 1) i = c.partSize i := by
         simp [hi]
       exact ⟨i, Fin.cast A.symm j, by simp [hi, hij]⟩
 
@@ -668,7 +672,8 @@ def extendEquiv (n : ℕ) :
           · simp [extendMiddle, hij]
   right_inv c := by
     by_cases h : range (c.emb 0) = {0}
-    · have A : c.length - 1 + 1 = c.length := Nat.sub_add_cancel (c.length_pos (Nat.zero_lt_succ n))
+    · have A : c.length ∸ 1 + 1 = c.length :=
+        Nat.monus_add_cancel_of_le (c.length_pos (Nat.zero_lt_succ n))
       dsimp only
       rw [dite_eq_left h]
       simp only [extend, extendLeft, eraseLeft]
@@ -695,8 +700,8 @@ def extendEquiv (n : ℕ) :
           | succ i => simp
     · dsimp only
       rw [dite_eq_right h]
-      have B : c.partSize (c.index 0) - 1 + 1 = c.partSize (c.index 0) :=
-        Nat.sub_add_cancel (c.partSize_pos (c.index 0))
+      have B : c.partSize (c.index 0) ∸ 1 + 1 = c.partSize (c.index 0) :=
+        Nat.monus_add_cancel_of_le (c.partSize_pos (c.index 0))
       simp only [extend, extendMiddle, eraseMiddle, ↓reduceDIte]
       ext
       · rfl
@@ -849,14 +854,17 @@ theorem norm_compAlongOrderedFinpartitionL_apply_le (f : F [×c.length]→L[𝕜
 theorem norm_compAlongOrderedFinpartition_sub_compAlongOrderedFinpartition_le
     (f₁ f₂ : F [×c.length]→L[𝕜] G) (g₁ g₂ : ∀ i, E [×c.partSize i]→L[𝕜] F) :
     ‖c.compAlongOrderedFinpartition f₁ g₁ - c.compAlongOrderedFinpartition f₂ g₂‖ ≤
-      ‖f₁‖ * c.length * max ‖g₁‖ ‖g₂‖ ^ (c.length - 1) * ‖g₁ - g₂‖ + ‖f₁ - f₂‖ * ∏ i, ‖g₂ i‖ := calc
+      ‖f₁‖ * c.length * max ‖g₁‖ ‖g₂‖ ^ (c.length ∸ 1) * ‖g₁ - g₂‖ + ‖f₁ - f₂‖ * ∏ i, ‖g₂ i‖ := calc
   _ ≤ ‖c.compAlongOrderedFinpartition f₁ g₁ - c.compAlongOrderedFinpartition f₁ g₂‖ +
       ‖c.compAlongOrderedFinpartition f₁ g₂ - c.compAlongOrderedFinpartition f₂ g₂‖ :=
     norm_sub_le_norm_sub_add_norm_sub ..
-  _ ≤ ‖f₁‖ * c.length * (max ‖g₁‖ ‖g₂‖) ^ (c.length - 1) * ‖g₁ - g₂‖ + ‖f₁ - f₂‖ * ∏ i, ‖g₂ i‖ := by
+  _ ≤ ‖f₁‖ * c.length * (max ‖g₁‖ ‖g₂‖) ^ (c.length ∸ 1) * ‖g₁ - g₂‖ + ‖f₁ - f₂‖ * ∏ i, ‖g₂ i‖ := by
     gcongr ?_ + ?_
-    · refine ((c.compAlongOrderedFinpartitionL 𝕜 E F G f₁).norm_image_sub_le g₁ g₂).trans ?_
-      simp only [Fintype.card_fin]
+    · have h := (c.compAlongOrderedFinpartitionL 𝕜 E F G f₁).norm_image_sub_le g₁ g₂
+      simp only [Fintype.card_fin] at h
+      change _ ≤ ‖c.compAlongOrderedFinpartitionL 𝕜 E F G f₁‖ * c.length *
+        (max ‖g₁‖ ‖g₂‖) ^ (c.length ∸ 1) * ‖g₁ - g₂‖ at h
+      refine h.trans ?_
       gcongr
       apply norm_compAlongOrderedFinpartitionL_apply_le
     · exact c.norm_compAlongOrderedFinpartition_le (f₁ - f₂) g₂
@@ -938,7 +946,7 @@ theorem taylorComp_sub_taylorComp_isBigO
     have H₄ : ∀ m, (fun a ↦ q₁ a (c.partSize m) - q₂ a (c.partSize m)) =O[l] f := fun m ↦
       hqf _ <| c.partSize_le _
     rw [← Asymptotics.isBigO_pi] at H₂ H₃ H₄
-    have H₅ := ((H₂.prod_left H₃).norm_left.pow (c.length - 1)).mul H₄.norm_norm
+    have H₅ := ((H₂.prod_left H₃).norm_left.pow (c.length ∸ 1)).mul H₄.norm_norm
     simpa [mul_assoc] using! H₁.norm_left.mul <| H₅.const_mul_left c.length
   · have H₁ : (fun a ↦ p₁ a c.length - p₂ a c.length) =O[l] f := hpf _ c.length_le
     have H₂ : ∀ i, (q₂ · (c.partSize i)) =O[l] (1 : α → ℝ) := fun i ↦

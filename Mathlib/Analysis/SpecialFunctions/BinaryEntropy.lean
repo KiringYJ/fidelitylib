@@ -216,10 +216,12 @@ where outcome `1` has probability `1 - p` and all other outcomes are equally lik
 The usual domain of definition is `p ∈ [0,1]`, i.e., input is a probability.
 
 This is a generalization of the binary entropy function `binEntropy`. -/
-@[pp_nodot] noncomputable def qaryEntropy (q : ℕ) (p : ℝ) : ℝ := p * log (q - 1 : ℤ) + binEntropy p
+@[pp_nodot] noncomputable def qaryEntropy (q : ℕ) (p : ℝ) : ℝ :=
+  p * log ((q : ℤ) - 1 : ℤ) + binEntropy p
 
 @[simp] lemma qaryEntropy_zero (q : ℕ) : qaryEntropy q 0 = 0 := by simp [qaryEntropy]
-@[simp] lemma qaryEntropy_one (q : ℕ) : qaryEntropy q 1 = log (q - 1 : ℤ) := by simp [qaryEntropy]
+@[simp] lemma qaryEntropy_one (q : ℕ) :
+    qaryEntropy q 1 = log ((q : ℤ) - 1 : ℤ) := by simp [qaryEntropy]
 @[simp] lemma qaryEntropy_two : qaryEntropy 2 = binEntropy := by ext; simp [qaryEntropy]
 
 lemma qaryEntropy_pos (hp₀ : 0 < p) (hp₁ : p < 1) : 0 < qaryEntropy q p := by
@@ -252,9 +254,9 @@ This is due to definition of `Real.log` for negative numbers. -/
     DifferentiableAt ℝ (qaryEntropy q) p := by unfold qaryEntropy; fun_prop
 
 lemma deriv_qaryEntropy (hp₀ : p ≠ 0) (hp₁ : p ≠ 1) :
-    deriv (qaryEntropy q) p = log (q - 1) + log (1 - p) - log p := by
-  have hd : HasDerivAt (fun y : ℝ ↦ y * log (q - 1 : ℤ)) (log (q - 1 : ℤ)) p := by
-    simpa only [id_eq, one_mul] using (hasDerivAt_id p).mul_const (log (q - 1 : ℤ))
+    deriv (qaryEntropy q) p = log ((q : _root_.Real) - 1) + log (1 - p) - log p := by
+  have hd : HasDerivAt (fun y : ℝ ↦ y * log ((q : ℤ) - 1 : ℤ)) (log ((q : ℤ) - 1 : ℤ)) p := by
+    simpa only [id_eq, one_mul] using (hasDerivAt_id p).mul_const (log ((q : _root_.Int) - 1 : ℤ))
   unfold qaryEntropy
   rw [deriv_fun_add hd.differentiableAt (differentiableAt_binEntropy hp₀ hp₁),
     hd.deriv, deriv_binEntropy, add_sub_assoc]
@@ -266,7 +268,7 @@ lemma hasDerivAt_binEntropy (hp₀ : p ≠ 0) (hp₁ : p ≠ 1) :
   deriv_binEntropy _ ▸ (differentiableAt_binEntropy hp₀ hp₁).hasDerivAt
 
 lemma hasDerivAt_qaryEntropy (hp₀ : p ≠ 0) (hp₁ : p ≠ 1) :
-    HasDerivAt (qaryEntropy q) (log (q - 1) + log (1 - p) - log p) p :=
+    HasDerivAt (qaryEntropy q) (log ((q : _root_.Real) - 1) + log (1 - p) - log p) p :=
   deriv_qaryEntropy hp₀ hp₁ ▸ (differentiableAt_qaryEntropy hp₀ hp₁).hasDerivAt
 
 open Filter Set
@@ -300,9 +302,9 @@ private lemma tendsto_log_one_sub_sub_log_nhdsLT_one_atBot :
 
 lemma not_continuousAt_deriv_qaryEntropy_one :
     ¬ContinuousAt (deriv (qaryEntropy q)) 1 := by
-  have tendstoBot : Tendsto (fun p ↦ log (q - 1) + log (1 - p) - log p) (𝓝[<] 1) atBot := by
-    have : (fun p ↦ log (q - 1) + log (1 - p) - log p)
-      = (fun p ↦ log (q - 1) + (log (1 - p) - log p)) := by
+  have tendstoBot : Tendsto (fun p ↦ log ((q : ℝ) - 1) + log (1 - p) - log p) (𝓝[<] 1) atBot := by
+    have : (fun p ↦ log ((q : _root_.Real) - 1) + log (1 - p) - log p)
+      = (fun p ↦ log ((q : _root_.Real) - 1) + (log (1 - p) - log p)) := by
       ext
       ring
     rw [this]
@@ -320,9 +322,9 @@ lemma not_continuousAt_deriv_qaryEntropy_one :
 
 lemma not_continuousAt_deriv_qaryEntropy_zero :
     ¬ContinuousAt (deriv (qaryEntropy q)) 0 := by
-  have tendstoTop : Tendsto (fun p ↦ log (q - 1) + log (1 - p) - log p) (𝓝[>] 0) atTop := by
-    have : (fun p ↦ log (q - 1) + log (1 - p) - log p)
-        = (fun p ↦ log (q - 1) + (log (1 - p) - log p)) := by ext; ring
+  have tendstoTop : Tendsto (fun p ↦ log ((q : ℝ) - 1) + log (1 - p) - log p) (𝓝[>] 0) atTop := by
+    have : (fun p ↦ log ((q : _root_.Real) - 1) + log (1 - p) - log p)
+        = (fun p ↦ log ((q : _root_.Real) - 1) + (log (1 - p) - log p)) := by ext; ring
     rw [this]
     exact tendsto_atTop_add_const_left _ _ tendsto_log_one_sub_sub_log_nhdsGT_atAtop
   apply not_continuousAt_of_tendsto (Filter.Tendsto.congr' _ tendstoTop) nhdsWithin_le_nhds
@@ -340,7 +342,7 @@ lemma deriv2_qaryEntropy (hp₀ : p ≠ 0) (hp₁ : p ≠ 1) :
     deriv^[2] (qaryEntropy q) p =
       Checked.div (-1) (p * (1 - p)) (hp₀.isUnit.mul (sub_ne_zero.mpr hp₁.symm).isUnit) := by
   simp only [Function.iterate_succ, Function.iterate_zero, Function.id_comp, Function.comp_apply]
-  have he : deriv (qaryEntropy q) =ᶠ[𝓝 p] fun y ↦ log (q - 1) + log (1 - y) - log y := by
+  have he : deriv (qaryEntropy q) =ᶠ[𝓝 p] fun y ↦ log ((q : ℝ) - 1) + log (1 - y) - log y := by
     filter_upwards [eventually_ne_nhds hp₀, eventually_ne_nhds hp₁] with y hy₀ hy₁
     exact deriv_qaryEntropy hy₀ hy₁
   have hne : 1 - p ≠ 0 := sub_ne_zero.mpr hp₁.symm

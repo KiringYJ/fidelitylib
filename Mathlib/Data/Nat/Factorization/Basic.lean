@@ -191,12 +191,12 @@ theorem exists_factorization_lt_of_lt {a b : ℕ} (ha : a ≠ 0) (hab : a < b) :
 
 @[simp]
 theorem factorization_div {d n : ℕ} (h : d ∣ n) (hd : d ≠ 0 := by checked_native_nonzero) :
-    (Nat.euclideanDiv n d hd).factorization = n.factorization - d.factorization := by
+    (Nat.euclideanDiv n d hd).factorization = n.factorization ∸ d.factorization := by
   obtain ⟨m, rfl⟩ := h
   rw [Nat.euclideanDiv_mul_left_cancel]
   rcases eq_or_ne m 0 with (rfl | hm)
-  · simp [tsub_eq_zero_of_le]
-  · rw [Nat.factorization_mul hd hm, add_tsub_cancel_left]
+  · simp
+  · rw [Nat.factorization_mul hd hm, Finsupp.add_monus_cancel_left]
 
 theorem dvd_ordProj_of_dvd {n p : ℕ} (hn : n ≠ 0) (pp : p.Prime) (h : p ∣ n) : p ∣ n.ordProj p :=
   dvd_pow_self p (Prime.factorization_pos_of_dvd pp hn h).ne'
@@ -293,8 +293,8 @@ theorem exists_eq_two_pow_mul_odd {n : ℕ} (hn : n ≠ 0) :
   let ⟨k, m, hm, hn⟩ := exists_eq_pow_mul_and_not_dvd hn 2 (succ_ne_self 1)
   ⟨k, m, not_even_iff_odd.1 (mt Even.two_dvd hm), hn⟩
 
-theorem dvd_iff_div_factorization_eq_tsub {d n : ℕ} (hd : d ≠ 0) (hdn : d ≤ n) :
-    d ∣ n ↔ (Nat.euclideanDiv n d hd).factorization = n.factorization - d.factorization := by
+theorem dvd_iff_div_factorization_eq_monus {d n : ℕ} (hd : d ≠ 0) (hdn : d ≤ n) :
+    d ∣ n ↔ (Nat.euclideanDiv n d hd).factorization = n.factorization ∸ d.factorization := by
   refine ⟨fun h ↦ factorization_div h hd, ?_⟩
   have h1 : Nat.euclideanDiv n d hd ≠ 0 := Nat.ne_of_gt <|
     (Nat.le_euclideanDiv_iff_mul_le (k := 1) hd).mpr (by simpa only [Nat.mul_one] using hdn)
@@ -307,8 +307,9 @@ theorem dvd_iff_div_factorization_eq_tsub {d n : ℕ} (hd : d ≠ 0) (hdn : d �
         Nat.lt_add_of_pos_right (Nat.pos_of_ne_zero (Nat.dvd_iff_mod_eq_zero.not.mp hnd))
       _ = n := Nat.euclideanDiv_mul_add_mod n d hd
   obtain ⟨p, hp⟩ := exists_factorization_lt_of_lt (mul_ne_zero h1 hd) hlt
-  rwa [factorization_mul h1 hd, add_apply, ← lt_tsub_iff_right, h, tsub_apply,
-    lt_self_iff_false] at hp
+  rw [factorization_mul h1 hd, add_apply, Nat.add_comm, ← Nat.lt_monus_iff, h,
+    Finsupp.monus_apply] at hp
+  exact (Nat.lt_irrefl _ hp)
 
 theorem ordProj_dvd_ordProj_of_dvd {a b : ℕ} (hb0 : b ≠ 0) (hab : a ∣ b) (p : ℕ) :
     a.ordProj p ∣ b.ordProj p := by

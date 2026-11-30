@@ -74,7 +74,7 @@ meta partial def evalNatPow (a b : Q(ℕ)) : OptionT CoreM ((c : Q(ℕ)) × Q(Na
     return ⟨q(nat_lit 1), q(natPow_zero)⟩
   else if a.natLit! = 0 then
     haveI : $a =Q 0 := ⟨⟩
-    have b' : Q(ℕ) := mkRawNatLit (b.natLit! - 1)
+    have b' : Q(ℕ) := mkRawNatLit (b.natLit! ∸ 1)
     haveI : $b =Q Nat.succ $b' := ⟨⟩
     return ⟨q(nat_lit 0), q(zero_natPow)⟩
   else if a.natLit! = 1 then
@@ -108,7 +108,7 @@ where
     else
       let d := depth >>> 1
       have hi : Q(ℕ) := mkRawNatLit (b' >>> d)
-      let ⟨c1, p1⟩ := go (depth - d) a b₀ c₀ hi p (by exact hp)
+      let ⟨c1, p1⟩ := go (depth ∸ d) a b₀ c₀ hi p (by exact hp)
       let ⟨c2, p2⟩ := go d a hi c1 b q(Nat.pow $a $hi = $c1) ⟨⟩
       ⟨c2, q(($p1).trans $p2)⟩
 

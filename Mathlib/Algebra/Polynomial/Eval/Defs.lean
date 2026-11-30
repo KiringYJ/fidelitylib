@@ -795,7 +795,7 @@ theorem eval₂_at_intCast {S : Type*} [Ring S] (f : R →+* S) (n : ℤ) :
   simp
 
 theorem mul_X_sub_intCast_comp {n : ℕ} :
-    (p * (X - (n : R[X]))).comp q = p.comp q * (q - n) := by
+    (p * (X - (n : R[X]))).comp q = p.comp q * (q - (n : R[X])) := by
   rw [mul_sub, sub_comp, mul_X_comp, ← Nat.cast_comm, natCast_mul_comp, Nat.cast_comm, mul_sub]
 
 end Ring

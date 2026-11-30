@@ -5,6 +5,7 @@ Authors: Kenny Lau
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Fin.VecNotation
 public import Mathlib.Logic.Embedding.Set
 public import Mathlib.Logic.Equiv.Option
@@ -262,14 +263,14 @@ theorem finSumFinEquiv_symm_last : finSumFinEquiv.symm (Fin.last n) = Sum.inr 0 
 `(a : ℕ)` and `inr a` to `n + a`. -/
 def finSumNatEquiv (n : ℕ) : Fin n ⊕ ℕ ≃ ℕ where
   toFun := Sum.elim Fin.val (n + ·)
-  invFun i := if hi : i < n then .inl ⟨i, hi⟩ else .inr (i - n)
+  invFun i := if hi : i < n then .inl ⟨i, hi⟩ else .inr (i ∸ n)
   left_inv i := (i.casesOn
     (fun _ => dite_eq_left (Fin.is_lt _))
     (fun _ => (dite_eq_right (Nat.le_add_right _ _).not_gt).trans <|
-      congrArg _ (Nat.add_sub_cancel_left _ _)))
+      congrArg _ (Nat.add_monus_cancel_left _ _)))
   right_inv i := (apply_dite _ _ _ _).trans <| (i.lt_or_ge n).by_cases
     (fun hi => dite_eq_left hi)
-    (fun hi => (dite_eq_right hi.not_gt).trans <| Nat.add_sub_cancel' hi)
+    (fun hi => (dite_eq_right hi.not_gt).trans <| Nat.add_monus_cancel_of_le hi)
 
 @[simp] theorem finSumNatEquiv_apply_left (i : Fin n) :
     finSumNatEquiv n (.inl i) = i := rfl
@@ -281,7 +282,7 @@ def finSumNatEquiv (n : ℕ) : Fin n ⊕ ℕ ≃ ℕ where
     (finSumNatEquiv n).symm i = .inl ⟨i, hi⟩ := dite_eq_left hi
 
 @[simp] theorem finSumNatEquiv_symm_apply_of_ge {i : ℕ} (hi : n ≤ i) :
-    (finSumNatEquiv n).symm i = .inr (i - n) := dite_eq_right (Nat.not_lt_of_ge hi)
+    (finSumNatEquiv n).symm i = .inr (i ∸ n) := dite_eq_right (Nat.not_lt_of_ge hi)
 
 theorem finSumNatEquiv_symm_apply_fin (i : Fin n) :
     (finSumNatEquiv n).symm i = .inl i := by simp
@@ -323,9 +324,9 @@ theorem finAddFlip_apply_mk_left {k : ℕ} (h : k < m) (hk : k < m + n := Nat.lt
 
 @[simp]
 theorem finAddFlip_apply_mk_right {k : ℕ} (h₁ : m ≤ k) (h₂ : k < m + n) :
-    finAddFlip (⟨k, h₂⟩ : Fin (m + n)) = ⟨k - m, by lia⟩ := by
-  convert! @finAddFlip_apply_natAdd n ⟨k - m, by lia⟩ m
-  simp [Nat.add_sub_cancel' h₁]
+    finAddFlip (⟨k, h₂⟩ : Fin (m + n)) = ⟨k ∸ m, by lia⟩ := by
+  convert! @finAddFlip_apply_natAdd n ⟨k ∸ m, by lia⟩ m
+  simp [Nat.add_monus_cancel_of_le h₁]
 
 /-- Equivalence between `Fin m × Fin n` and `Fin (m * n)` -/
 @[simps]

@@ -49,7 +49,7 @@ lemma toUnitHom_eq_char' {a : ZMod n} (ha : IsUnit a) : χ a = χ.toUnitHom ha.u
 
 lemma toUnitHom_inj (ψ : DirichletCharacter R n) : toUnitHom χ = toUnitHom ψ ↔ χ = ψ := by simp
 
-lemma eval_modulus_sub (x : ZMod n) : χ (n - x) = χ (-x) := by simp
+lemma eval_modulus_sub (x : ZMod n) : χ ((n : ZMod n) - x) = χ (-x) := by simp
 
 lemma apply_ne_zero_iff [Nontrivial R] (a : ℤ) : χ a ≠ 0 ↔ IsCoprime a n := by
   rw [MulChar.apply_ne_zero_iff, ZMod.coe_int_isUnit_iff_isCoprime, isCoprime_comm]

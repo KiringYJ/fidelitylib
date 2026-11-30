@@ -55,6 +55,9 @@ protected def get (n : ℕ) (A : Array R) (i j : ℕ) : R :=
 /-- Sum `f lo + ... + f (n - 1)`. Returns zero when `n <= lo`. -/
 protected def sumFrom (n lo : ℕ) (f : ℕ → R) : R :=
   if lo < n then f lo + BirdDet.sumFrom n (lo + 1) f else 0
+termination_by n ∸ lo
+decreasing_by
+  exact (Nat.monus_lt_monus_iff_left_of_le (Nat.succ_le_of_lt ‹lo < n›)).mpr (Nat.lt_succ_self lo)
 
 /--
 One entry of one scalar Bird recurrence step.

@@ -5,6 +5,7 @@ Authors: Chris Hughes
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Choose.Factorization
 
 /-!
@@ -123,15 +124,15 @@ theorem emultiplicity_factorial {p : ℕ} (hp : p.Prime) :
 /-- For a prime number `p`, taking `(p - 1)` times the multiplicity of `p` in `n!` equals `n` minus
 the sum of base `p` digits of `n`. -/
 theorem sub_one_mul_multiplicity_factorial {n p : ℕ} (hp : p.Prime) :
-    (p - 1) * multiplicity p n ! (Nat.finiteMultiplicity_iff.2 ⟨hp.ne_one, n.factorial_pos⟩) =
-    n - (p.digits n).sum := by
+    (p ∸ 1) * multiplicity p n ! (Nat.finiteMultiplicity_iff.2 ⟨hp.ne_one, n.factorial_pos⟩) =
+    n ∸ (p.digits n).sum := by
   rcases eq_or_ne n 0 with rfl | hn
   · simp [multiplicity_eq_zero_of_not_dvd hp.not_dvd_one]
   simp only [multiplicity_eq_of_emultiplicity_eq_some <|
       emultiplicity_factorial hp <| (lt_pow_succ_log_self hp.one_lt hn).trans_le <|
         Nat.pow_le_pow_right hp.pos (le_succ _),
-    ← Finset.sum_Ico_add' _ 0 _ 1, Ico_zero_eq_range, ←
-    sub_one_mul_sum_log_div_pow_eq_sub_sum_digits hp.one_lt hn]
+    ← Finset.sum_Ico_add' _ 0 _ 1, Ico_zero_eq_range]
+  exact sub_one_mul_sum_log_div_pow_eq_sub_sum_digits hp.one_lt hn
 
 set_option backward.isDefEq.respectTransparency false in
 /-- The multiplicity of `p` in `(p * (n + 1))!` is one more than the sum
@@ -189,7 +190,7 @@ theorem pow_dvd_factorial_iff {p : ℕ} {n r b : ℕ} (hp : p.Prime) (hbn : n < 
   rw [← ENat.natCast_le_natCast, ← hp.emultiplicity_factorial hbn, pow_dvd_iff_le_emultiplicity]
 
 theorem emultiplicity_factorial_le_div_pred {p : ℕ} (hp : p.Prime) (n : ℕ) :
-    emultiplicity p n ! ≤ Nat.euclideanDiv n (p - 1) (Nat.sub_pos_of_lt hp.one_lt).ne' := by
+    emultiplicity p n ! ≤ Nat.euclideanDiv n (p ∸ 1) (Nat.monus_pos_of_lt hp.one_lt).ne' := by
   rw [hp.emultiplicity_factorial (Nat.lt_pow_self hp.one_lt)]
   apply WithTop.coe_mono
   exact Nat.geom_sum_Ico_le hp.two_le _ _
@@ -203,7 +204,7 @@ theorem emultiplicity_choose' {p n k b : ℕ} (hp : p.Prime) (hnb : n + k < p ^ 
       emultiplicity p (choose (n + k) k) + emultiplicity p (k ! * n !) =
         #{i ∈ Ico 1 b | p ^ i ≤ k % p ^ i + n % p ^ i} + emultiplicity p (k ! * n !) := by
     rw [← hp.emultiplicity_mul, ← mul_assoc]
-    have := (add_tsub_cancel_right n k) ▸ choose_mul_factorial_mul_factorial (le_add_left k n)
+    have := (Nat.add_monus_cancel_right n k) ▸ choose_mul_factorial_mul_factorial (le_add_left k n)
     rw [this, hp.emultiplicity_factorial hnb, hp.emultiplicity_mul,
       hp.emultiplicity_factorial ((le_add_left k n).trans_lt hnb),
       hp.emultiplicity_factorial ((le_add_right n k).trans_lt hnb),
@@ -217,9 +218,9 @@ theorem emultiplicity_choose' {p n k b : ℕ} (hp : p.Prime) (hnb : n + k < p ^ 
   are added in base `p`. The set is expressed by filtering `Ico 1 b` where `b`
   is any exponent with `n < p ^ b`. -/
 theorem emultiplicity_choose {p n k b : ℕ} (hp : p.Prime) (hkn : k ≤ n) (hnb : n < p ^ b) :
-    emultiplicity p (choose n k) = #{i ∈ Ico 1 b | p ^ i ≤ k % p ^ i + (n - k) % p ^ i} := by
-  have := Nat.sub_add_cancel hkn
-  convert! @emultiplicity_choose' p (n - k) k b hp _
+    emultiplicity p (choose n k) = #{i ∈ Ico 1 b | p ^ i ≤ k % p ^ i + (n ∸ k) % p ^ i} := by
+  have := Nat.monus_add_cancel_of_le hkn
+  convert! @emultiplicity_choose' p (n ∸ k) k b hp _
   · rw [this]
   exact this.symm ▸ hnb
 
@@ -241,7 +242,7 @@ theorem emultiplicity_choose_prime_pow_add_emultiplicity (hp : p.Prime) (hkn : k
   le_antisymm
     (by
       have hdisj :
-        Disjoint {i ∈ Ico 1 n.succ | p ^ i ≤ k % p ^ i + (p ^ n - k) % p ^ i}
+        Disjoint {i ∈ Ico 1 n.succ | p ^ i ≤ k % p ^ i + (p ^ n ∸ k) % p ^ i}
           {i ∈ Ico 1 n.succ | p ^ i ∣ k} := by
         simp +contextual [disjoint_right, *, dvd_iff_mod_eq_zero,
           Nat.mod_lt _ (pow_pos hp.pos _)]
@@ -252,19 +253,19 @@ theorem emultiplicity_choose_prime_pow_add_emultiplicity (hp : p.Prime) (hkn : k
       apply WithTop.coe_mono
       rw [← card_union_of_disjoint hdisj, filter_union_right]
       have filter_le_Ico := (Ico 1 n.succ).card_filter_le
-        fun x => p ^ x ≤ k % p ^ x + (p ^ n - k) % p ^ x ∨ p ^ x ∣ k
+        fun x => p ^ x ≤ k % p ^ x + (p ^ n ∸ k) % p ^ x ∨ p ^ x ∣ k
       rwa [card_Ico 1 n.succ] at filter_le_Ico)
     (by rw [← hp.emultiplicity_pow_self]; exact emultiplicity_le_emultiplicity_choose_add hp _ _)
 
 theorem emultiplicity_choose_prime_pow {p n k : ℕ} (hp : p.Prime) (hkn : k ≤ p ^ n) (hk0 : k ≠ 0) :
     emultiplicity p (choose (p ^ n) k) =
-      ↑(n - multiplicity p k (finiteMultiplicity_iff.2 ⟨hp.ne_one, Nat.pos_of_ne_zero hk0⟩)) := by
+      ↑(n ∸ multiplicity p k (finiteMultiplicity_iff.2 ⟨hp.ne_one, Nat.pos_of_ne_zero hk0⟩)) := by
   push_cast
   rw [← emultiplicity_choose_prime_pow_add_emultiplicity hp hkn hk0,
     (finiteMultiplicity_iff.2 ⟨hp.ne_one, Nat.pos_of_ne_zero hk0⟩).emultiplicity_eq_multiplicity,
     (finiteMultiplicity_iff.2 ⟨hp.ne_one, choose_pos hkn⟩).emultiplicity_eq_multiplicity]
   norm_cast
-  rw [Nat.add_sub_cancel_right]
+  rw [Nat.add_monus_cancel_right]
 
 theorem dvd_choose_pow (hp : Prime p) (hk : k ≠ 0) (hkp : k ≠ p ^ n) : p ∣ (p ^ n).choose k := by
   obtain hkp | hkp := hkp.symm.lt_or_gt

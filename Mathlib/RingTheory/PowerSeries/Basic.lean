@@ -5,6 +5,7 @@ Authors: Johan Commelin, Kenny Lau, Ralf Stephan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.CharP.Defs
 public import Mathlib.Algebra.Polynomial.AlgebraMap
 public import Mathlib.Algebra.Polynomial.Basic
@@ -421,17 +422,17 @@ theorem X_pow_mul_inj {k : ℕ} {φ ψ : R⟦X⟧} :
   X_pow_mul_injective.eq_iff
 
 theorem coeff_mul_X_pow' (p : R⟦X⟧) (n d : ℕ) :
-    coeff d (p * X ^ n) = ite (n ≤ d) (coeff (d - n) p) 0 := by
+    coeff d (p * X ^ n) = ite (n ≤ d) (coeff (d ∸ n) p) 0 := by
   split_ifs with h
-  · rw [← tsub_add_cancel_of_le h, coeff_mul_X_pow, add_tsub_cancel_right]
+  · rw [← Nat.monus_add_cancel_of_le h, coeff_mul_X_pow, Nat.add_monus_cancel_right]
   · refine (coeff_mul _ _ _).trans (Finset.sum_eq_zero fun x hx => ?_)
     rw [coeff_X_pow, ite_eq_right, mul_zero]
     exact ((le_of_add_le_right (mem_antidiagonal.mp hx).le).trans_lt <| not_le.mp h).ne
 
 theorem coeff_X_pow_mul' (p : R⟦X⟧) (n d : ℕ) :
-    coeff d (X ^ n * p) = ite (n ≤ d) (coeff (d - n) p) 0 := by
+    coeff d (X ^ n * p) = ite (n ≤ d) (coeff (d ∸ n) p) 0 := by
   split_ifs with h
-  · rw [← tsub_add_cancel_of_le h, coeff_X_pow_mul]
+  · rw [← Nat.monus_add_cancel_of_le h, coeff_X_pow_mul]
     simp
   · refine (coeff_mul _ _ _).trans (Finset.sum_eq_zero fun x hx => ?_)
     rw [coeff_X_pow, ite_eq_right, zero_mul]
@@ -670,7 +671,7 @@ lemma coeff_one_mul (φ ψ : R⟦X⟧) : coeff 1 (φ * ψ) =
 
 /-- First coefficient of the `n`-th power of a power series. -/
 lemma coeff_one_pow (n : ℕ) (φ : R⟦X⟧) :
-    coeff 1 (φ ^ n) = n * coeff 1 φ * (constantCoeff φ) ^ (n - 1) := by
+    coeff 1 (φ ^ n) = n * coeff 1 φ * (constantCoeff φ) ^ (n ∸ 1) := by
   rcases Nat.eq_zero_or_pos n with (rfl | hn)
   · simp
   induction n with
@@ -680,7 +681,7 @@ lemma coeff_one_pow (n : ℕ) (φ : R⟦X⟧) :
       have h₂ : Finset.antidiagonal 1 = {(0, 1), (1, 0)} := by exact rfl
       rw [h₁, coeff_mul, h₂, Finset.sum_insert, Finset.sum_singleton]
       · simp only [coeff_zero_eq_constantCoeff, map_pow, Nat.cast_add, Nat.cast_one,
-          add_tsub_cancel_right]
+          Nat.add_monus_cancel_right]
         have h₀ : n' = 0 ∨ 1 ≤ n' := by lia
         rcases h₀ with h' | h'
         · by_contra h''
@@ -690,10 +691,10 @@ lemma coeff_one_pow (n : ℕ) (φ : R⟦X⟧) :
           norm_num at h''
         · rw [ih]
           · conv => lhs; arg 2; rw [mul_comm, ← mul_assoc]
-            move_mul [← constantCoeff φ ^ (n' - 1)]
+            move_mul [← constantCoeff φ ^ (n' ∸ 1)]
             conv => enter [1, 2, 1, 1, 2]; rw [← pow_one (a := constantCoeff φ)]
             rw [← pow_add (a := constantCoeff φ)]
-            conv => enter [1, 2, 1, 1]; rw [Nat.sub_add_cancel h']
+            conv => enter [1, 2, 1, 1]; rw [Nat.monus_add_cancel_of_le h']
             ring
           exact h'
       · decide

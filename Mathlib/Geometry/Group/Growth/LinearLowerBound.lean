@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Patrick Luo, Eric Rodriguez
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Group.Action.Pointwise.Finset
 public import Mathlib.Algebra.Group.Subgroup.Pointwise
 public import Mathlib.Data.Nat.SuccPred
@@ -62,7 +63,7 @@ lemma pow_ssubset_pow_succ_of_pow_ne_closure (hX₁ : (1 : G) ∈ X) (hX : X.Non
 
 @[to_additive]
 lemma pow_right_strictMonoOn (hX₁ : 1 ∈ X) (hX : X.Nontrivial) :
-    StrictMonoOn (fun n ↦ X ^ n) {n | (X ^ (n - 1) : Set G) ≠ closure (X : Set G)} := by
+    StrictMonoOn (fun n ↦ X ^ n) {n | (X ^ (n ∸ 1) : Set G) ≠ closure (X : Set G)} := by
   refine strictMonoOn_of_lt_add_one ⟨?_⟩ fun n _ _ hn ↦
     pow_ssubset_pow_succ_of_pow_ne_closure hX₁ hX hn
   rintro - - n hn m ⟨-, hmn⟩ hm
@@ -70,8 +71,8 @@ lemma pow_right_strictMonoOn (hX₁ : 1 ∈ X) (hX : X.Nontrivial) :
   obtain rfl | hm₀ := m.eq_zero_or_pos
   · simp [eq_comm (a := (1 : Set _)), coe_set_eq_one, -Set.subset_singleton_iff,
       hX.coe.not_subset_singleton] at hm
-  · calc (X : Set G) ^ (n - 1)
-    _ = X ^ (n - m) * X ^ (m - 1) := by rw [← pow_add]; congr 1; lia
+  · calc (X : Set G) ^ (n ∸ 1)
+    _ = X ^ (n ∸ m) * X ^ (m ∸ 1) := by rw [← pow_add]; congr 1; lia
     _ = closure (X : Set G) := by rw [hm, Set.pow_mul_subgroupClosure hX.nonempty.to_set]
 
 @[to_additive]
@@ -79,7 +80,7 @@ lemma pow_right_strictMono (hX₁ : 1 ∈ X) (hXclosure : (closure (X : Set G) :
     StrictMono fun n ↦ X ^ n := by
   obtain rfl | hX := eq_singleton_or_nontrivial hX₁
   · simp [closure_singleton_one] at hXclosure
-  have h n : (X ^ (n - 1) : Set G) ≠ closure (X : Set G) :=
+  have h n : (X ^ (n ∸ 1) : Set G) ≠ closure (X : Set G) :=
     fun h ↦ by simp [← h, ← coe_pow] at hXclosure
   simpa [h] using pow_right_strictMonoOn hX₁ hX
 

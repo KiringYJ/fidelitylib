@@ -5,6 +5,7 @@ Authors: Johan Commelin
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.WittVector.Basic
 public import Mathlib.RingTheory.WittVector.IsPoly
 
@@ -38,10 +39,10 @@ by inserting 0 as the 0th coefficient.
 `verschiebungFun` is the underlying function of the additive monoid hom `WittVector.verschiebung`.
 -/
 def verschiebungFun (x : 𝕎 R) : 𝕎 R :=
-  @mk' p _ fun n => if n = 0 then 0 else x.coeff (n - 1)
+  @mk' p _ fun n => if n = 0 then 0 else x.coeff (n ∸ 1)
 
 theorem verschiebungFun_coeff (x : 𝕎 R) (n : ℕ) :
-    (verschiebungFun x).coeff n = if n = 0 then 0 else x.coeff (n - 1) := by
+    (verschiebungFun x).coeff n = if n = 0 then 0 else x.coeff (n ∸ 1) := by
   simp only [verschiebungFun]
 
 theorem verschiebungFun_coeff_zero (x : 𝕎 R) : (verschiebungFun x).coeff 0 = 0 := by
@@ -56,7 +57,7 @@ theorem verschiebungFun_coeff_succ (x : 𝕎 R) (n : ℕ) :
 theorem ghostComponent_zero_verschiebungFun [hp : Fact p.Prime] (x : 𝕎 R) :
     ghostComponent 0 (verschiebungFun x) = 0 := by
   rw [ghostComponent_apply, aeval_wittPolynomial, Finset.range_one, Finset.sum_singleton,
-    verschiebungFun_coeff_zero, pow_zero, pow_zero, pow_one, one_mul]
+    verschiebungFun_coeff_zero, Nat.monus_self, pow_zero, pow_zero, pow_one, one_mul]
 
 @[ghost_simps]
 theorem ghostComponent_verschiebungFun [hp : Fact p.Prime] (x : 𝕎 R) (n : ℕ) :
@@ -65,13 +66,13 @@ theorem ghostComponent_verschiebungFun [hp : Fact p.Prime] (x : 𝕎 R) (n : ℕ
   rw [Finset.sum_range_succ', verschiebungFun_coeff, ite_eq_left rfl,
     zero_pow (pow_ne_zero _ hp.1.ne_zero), mul_zero, add_zero, Finset.mul_sum, Finset.sum_congr rfl]
   rintro i -
-  simp only [pow_succ', verschiebungFun_coeff_succ, Nat.succ_sub_succ_eq_sub, mul_assoc]
+  simp only [pow_succ', verschiebungFun_coeff_succ, Nat.succ_monus_succ, mul_assoc]
 
 /-- The 0th Verschiebung polynomial is 0. For `n > 0`, the `n`th Verschiebung polynomial is the
 variable `X (n-1)`.
 -/
 def verschiebungPoly (n : ℕ) : MvPolynomial ℕ ℤ :=
-  if n = 0 then 0 else X (n - 1)
+  if n = 0 then 0 else X (n ∸ 1)
 
 @[simp]
 theorem verschiebungPoly_zero : verschiebungPoly 0 = 0 :=
@@ -82,7 +83,7 @@ theorem aeval_verschiebung_poly' (x : 𝕎 R) (n : ℕ) :
   rcases n with - | n
   · simp only [verschiebungPoly, ite_true, map_zero, verschiebungFun_coeff_zero]
   · rw [verschiebungPoly, verschiebungFun_coeff_succ, ite_eq_right n.succ_ne_zero, aeval_X,
-      add_tsub_cancel_right]
+      Nat.add_monus_cancel_right]
 
 variable (p)
 
@@ -166,13 +167,13 @@ theorem aeval_verschiebungPoly (x : 𝕎 R) (n : ℕ) :
 @[simp]
 theorem bind₁_verschiebungPoly_wittPolynomial (n : ℕ) :
     bind₁ verschiebungPoly (wittPolynomial p ℤ n) =
-      if n = 0 then 0 else p * wittPolynomial p ℤ (n - 1) := by
+      if n = 0 then 0 else p * wittPolynomial p ℤ (n ∸ 1) := by
   apply MvPolynomial.funext
   intro x
   split_ifs with hn
   · simp only [hn, wittPolynomial_zero, bind₁_X_right, verschiebungPoly_zero, map_zero]
   · obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn
-    rw [Nat.succ_eq_add_one, add_tsub_cancel_right]
+    rw [Nat.succ_eq_add_one, Nat.add_monus_cancel_right]
     simp only [map_mul]
     rw [map_natCast, hom_bind₁]
     calc

@@ -186,8 +186,8 @@ theorem quadraticChar_eq_pow_of_char_ne_two' (hF : ringChar F ≠ 2) (a : F) :
     (quadraticChar F a : F) = a ^ Nat.euclideanDiv (Fintype.card F) 2 := by
   by_cases ha : a = 0
   · have : 0 < Nat.euclideanDiv (Fintype.card F) 2 := by
-      have hc : 1 < Fintype.card F := Fintype.one_lt_card
-      have := Nat.two_mul_odd_div_two (FiniteField.odd_card_of_char_ne_two hF)
+      have hc : 0 < Fintype.card F ∸ 1 := Nat.monus_pos_of_lt Fintype.one_lt_card
+      rw [← Nat.two_mul_odd_div_two (FiniteField.odd_card_of_char_ne_two hF)] at hc
       omega
     simp only [ha, quadraticChar_apply, quadraticCharFun_zero, Int.cast_zero, zero_pow this.ne']
   · rw [quadraticChar_eq_pow_of_char_ne_two hF ha]

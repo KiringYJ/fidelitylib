@@ -5,6 +5,7 @@ Authors: Kenny Lau
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.CharP.Frobenius
 public import Mathlib.Algebra.Polynomial.Derivative
 public import Mathlib.Algebra.Polynomial.RingDivision
@@ -85,7 +86,7 @@ theorem expand_pow (f : R[X]) : expand R (p ^ q) f = (expand R p)^[q] f :=
     rw [Function.iterate_succ_apply', pow_succ', expand_mul, ih]
 
 theorem derivative_expand (f : R[X]) : Polynomial.derivative (expand R p f) =
-    expand R p (Polynomial.derivative f) * (p * (X ^ (p - 1) : R[X])) := by
+    expand R p (Polynomial.derivative f) * (p * (X ^ (p ∸ 1) : R[X])) := by
   rw [coe_expand, derivative_eval₂_C, derivative_pow, C_eq_natCast, derivative_X, mul_one]
 
 theorem coeff_expand {p : ℕ} (hp : 0 < p) (f : R[X]) (n : ℕ) :

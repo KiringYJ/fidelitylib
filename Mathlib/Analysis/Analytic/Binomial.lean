@@ -180,14 +180,14 @@ theorem one_add_cpow_hasFPowerSeriesOnBall_zero {a : ℂ} :
     (analyticOn_const.add analyticOn_id).cpow analyticOn_const hslit
   have hcenter : (0 : ℂ) ∈ Metric.eball (0 : ℂ) 1 := by simp
   obtain ⟨p, hp⟩ := (Metric.isOpen_eball.analyticOn_iff_analyticOnNhd.mp ha) 0 hcenter
-  let g (n : ℕ) (z : ℂ) := (descPochhammer ℤ n).smeval a * (1 + z) ^ (a - n)
+  let g (n : ℕ) (z : ℂ) := (descPochhammer ℤ n).smeval a * (1 + z) ^ (a - (n : _root_.Complex))
   have hderiv (n : ℕ) (z : ℂ) (hz : z ∈ Metric.eball (0 : ℂ) 1) :
       HasDerivAt (g n) (g (n + 1) z) z := by
     have h := (((hasDerivAt_id z).const_add (1 : ℂ)).cpow_const (c := a - (n : ℂ))
       (hslit z hz)).const_mul ((descPochhammer ℤ n).smeval a)
     convert h using 1 <;>
       simp only [g, Nat.cast_add, Nat.cast_one, id_eq, mul_one, pow_zero, pow_one,
-        show a - (n + 1) = a - n - 1 by ring, descPochhammer_succ_right,
+        show a - (n + 1) = a - (n : _root_.Complex) - 1 by ring, descPochhammer_succ_right,
         Polynomial.smeval_mul, Polynomial.smeval_sub, Polynomial.smeval_X,
         Polynomial.smeval_natCast, nsmul_eq_mul, mul_assoc]
   have hiter (n k : ℕ) : HasIteratedDerivAt n (g k) (g (k + n) 0) 0 := by

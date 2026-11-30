@@ -5,6 +5,7 @@ Authors: David Loeffler
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.NumberTheory.ZetaValues
 public import Mathlib.NumberTheory.LSeries.RiemannZeta
 
@@ -46,7 +47,7 @@ open scoped Nat
 private theorem two_mul_nat_ne_one (k : ℕ) : (2 * k : ℂ) ≠ 1 := by
   exact_mod_cast (show 2 * k ≠ 1 by omega)
 
-private theorem one_sub_two_mul_nat_ne_one {k : ℕ} (hk : k ≠ 0) : (1 - 2 * k : ℂ) ≠ 1 := by
+private theorem one_sub_two_mul_nat_ne_one {k : ℕ} (hk : k ≠ 0) : 1 - 2 * (k : ℂ) ≠ 1 := by
   intro h
   apply mul_ne_zero (two_ne_zero : (2 : ℂ) ≠ 0) (Nat.cast_ne_zero.mpr hk)
   linear_combination -h
@@ -162,7 +163,7 @@ private theorem signed_powers_mul (k : ℕ) : (-1 : ℂ) ^ k * (-1) ^ (k + 1) = 
   norm_num
 
 theorem hurwitzZetaEven_one_sub_two_mul_nat (hk : k ≠ 0) (hx : x ∈ Icc (0 : ℝ) 1) :
-    hurwitzZetaEven x (1 - 2 * k) (by exact one_sub_two_mul_nat_ne_one hk) =
+    hurwitzZetaEven x (1 - 2 * (k : ℂ)) (by exact one_sub_two_mul_nat_ne_one hk) =
       -1 / (2 * (k : ℂ)) * ((Polynomial.bernoulli (2 * k)).map (algebraMap ℚ ℂ)).eval (x : ℂ) := by
   have hpos : 0 < (2 * (k : ℂ)).re := by
     rw [← Nat.cast_two, ← Nat.cast_mul, natCast_re]
@@ -194,7 +195,8 @@ theorem hurwitzZetaOdd_neg_two_mul_nat (hk : k ≠ 0) (hx : x ∈ Icc (0 : ℝ) 
   have hsin : sin ((π : ℂ) * (2 * k + 1) / 2) = (-1) ^ k := by
     rw [harg, ← ofReal_sin, Real.sin_add_pi_div_two, ← sub_zero ((k : ℝ) * π), cos_nat_mul_pi_sub,
       Real.cos_zero, mul_one, ofReal_pow, ofReal_neg, ofReal_one]
-  rw [(by ring : -(2 * k : ℂ) = 1 - (2 * k + 1)), hurwitzZetaOdd_one_sub _ hregular, ← Gammaℂ,
+  rw [(by ring : -(2 * k : ℂ) = 1 - (2 * (k : ℂ) + 1)),
+    hurwitzZetaOdd_one_sub _ hregular, ← Gammaℂ,
     sinZeta_two_mul_nat_add_one' hk hx, hsin]
   let B := ((Polynomial.bernoulli (2 * k + 1)).map (algebraMap ℚ ℂ)).eval (x : ℂ)
   calc
@@ -207,12 +209,12 @@ theorem hurwitzZetaOdd_neg_two_mul_nat (hk : k ≠ 0) (hx : x ∈ Icc (0 : ℝ) 
 
 -- private because it is superseded by `hurwitzZeta_neg_nat` below
 private lemma hurwitzZeta_one_sub_two_mul_nat (hk : k ≠ 0) (hx : x ∈ Icc (0 : ℝ) 1) :
-    hurwitzZeta x (1 - 2 * k) (one_sub_two_mul_nat_ne_one hk) =
+    hurwitzZeta x (1 - 2 * (k : ℂ)) (one_sub_two_mul_nat_ne_one hk) =
       -1 / (2 * (k : ℂ)) * ((Polynomial.bernoulli (2 * k)).map (algebraMap ℚ ℂ)).eval (x : ℂ) := by
-  suffices hurwitzZetaOdd x (1 - 2 * k) = 0 by
+  suffices hurwitzZetaOdd x (1 - 2 * (k : ℂ)) = 0 by
     rw [hurwitzZeta, this, add_zero, hurwitzZetaEven_one_sub_two_mul_nat hk hx]
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hk
-  rw [Nat.cast_succ, show (1 : ℂ) - 2 * (k + 1) = -2 * k - 1 by ring,
+  rw [Nat.cast_succ, show (1 : ℂ) - 2 * ((k : ℂ) + 1) = -2 * (k : ℂ) - 1 by ring,
     hurwitzZetaOdd_neg_two_mul_nat_sub_one]
 
 -- private because it is superseded by `hurwitzZeta_neg_nat` below
@@ -247,25 +249,28 @@ Compare `hasSum_zeta_nat` for a version formulated in terms of a sum over `1 / n
 `riemannZeta_neg_nat_eq_bernoulli` for values at negative integers (equivalent to the above via
 the functional equation). -/
 theorem riemannZeta_two_mul_nat {k : ℕ} (hk : k ≠ 0) :
-    riemannZeta (2 * k) (by exact two_mul_nat_ne_one k) = (-1) ^ (k + 1) * (2 : ℂ) ^ (2 * k - 1)
+    riemannZeta (2 * k) (by exact two_mul_nat_ne_one k) = (-1) ^ (k + 1) * (2 : ℂ) ^ (2 * k ∸ 1)
       * (π : ℂ) ^ (2 * k) * bernoulli (2 * k) / ((2 * k)! : ℂ) := by
   have h := zeta_nat_eq_tsum_of_gt_one (k := 2 * k) (by omega)
   simp only [Nat.cast_mul, Nat.cast_two] at h
   rw [h]
-  simpa only [ofReal_tsum, ofReal_div, ofReal_mul, ofReal_pow, ofReal_neg, ofReal_one,
-    ofReal_natCast, ofReal_ofNat, ofReal_ratCast] using congrArg ofReal (hasSum_zeta_nat hk).tsum_eq
+  have hsum := congrArg ofReal (hasSum_zeta_nat hk).tsum_eq
+  simp only [ofReal_tsum, ofReal_div, ofReal_mul, ofReal_pow, ofReal_neg, ofReal_one,
+    ofReal_natCast, ofReal_ofNat, ofReal_ratCast] at hsum
+  exact hsum
 
 /-- Explicit formula for `ζ (2 * k)`, for `k ∈ ℕ`, in terms of the Bernoulli number
 `bernoulli (2 * k)`. Compare `riemannZeta_two_mul_nat` which avoids a cast in an exponent
 but requires `k ≠ 0`. -/
 theorem riemannZeta_two_mul_nat' {k : ℕ} :
-    riemannZeta (2 * k) (by exact two_mul_nat_ne_one k) = (-1) ^ (k + 1) * (2 : ℂ) ^ (2 * k - 1 : ℤ)
-      * (π : ℂ) ^ (2 * k) * bernoulli (2 * k) / ((2 * k)! : ℂ) := by
+    riemannZeta (2 * k) (by exact two_mul_nat_ne_one k) =
+      (-1) ^ (k + 1) * (2 : ℂ) ^ (2 * (k : ℤ) - 1) * (π : ℂ) ^ (2 * k) *
+        bernoulli (2 * k) / ((2 * k)! : ℂ) := by
   rcases eq_or_ne k 0 with rfl | hk
   · simp [riemannZeta_zero]
     norm_num
-  · have h (m : ℤ) (hm : m = ((2 * k - 1 : ℕ) : ℤ)) :
-        (2 : ℂ) ^ m = (2 : ℂ) ^ (2 * k - 1 : ℕ) := by
+  · have h (m : ℤ) (hm : m = ((2 * k ∸ 1 : ℕ) : ℤ)) :
+        (2 : ℂ) ^ m = (2 : ℂ) ^ (2 * k ∸ 1 : ℕ) := by
       subst m
       exact zpow_natCast₀ _ _
     rw [h _ (by omega), riemannZeta_two_mul_nat hk]

@@ -5,6 +5,7 @@ Authors: Gihan Marasingha
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Archive.MiuLanguage.DecisionNec
 public import Mathlib.Tactic.Linarith
 
@@ -173,9 +174,9 @@ theorem le_pow2_and_pow2_eq_mod3 (a : ℕ) (h : a % 3 = 1 ∨ a % 3 = 2) :
 end Arithmetic
 
 theorem replicate_pow_minus_append {m : ℕ} :
-    M :: replicate (2 ^ m - 1) I ++ [I] = M :: replicate (2 ^ m) I := by
-  change M :: replicate (2 ^ m - 1) I ++ replicate 1 I = M :: replicate (2 ^ m) I
-  rw [cons_append, ← replicate_add, tsub_add_cancel_of_le (one_le_pow' m 1)]
+    M :: replicate (2 ^ m ∸ 1) I ++ [I] = M :: replicate (2 ^ m) I := by
+  change M :: replicate (2 ^ m ∸ 1) I ++ replicate 1 I = M :: replicate (2 ^ m) I
+  rw [cons_append, ← replicate_add, Nat.monus_add_cancel_of_le (one_le_pow' m 1)]
 
 /--
 `der_replicate_I_of_mod3` states that `M::y` is `Derivable` if `y` is any `Miustr` consisting just
@@ -185,7 +186,7 @@ theorem der_replicate_I_of_mod3 (c : ℕ) (h : c % 3 = 1 ∨ c % 3 = 2) :
     Derivable (M :: replicate c I) := by
   -- From `der_cons_replicate`, we can derive the `Miustr` `M::w` described in the introduction.
   obtain ⟨m, hm⟩ := le_pow2_and_pow2_eq_mod3 c h -- `2^m` will be the number of `I`s in `M::w`
-  let q := Nat.euclideanDiv (2 ^ m - c) 3
+  let q := Nat.euclideanDiv (2 ^ m ∸ c) 3
   have hw₂ : Derivable (M :: replicate (2 ^ m) I ++ replicate (q % 2) U) := by
     rcases mod_two_eq_zero_or_one q with h_zero | h_one
     · -- `(2^m - c)/3 ≡ 0 [MOD 2]`
@@ -199,11 +200,11 @@ theorem der_replicate_I_of_mod3 (c : ℕ) (h : c % 3 = 1 ∨ c % 3 = 2) :
       replicate q U ++ replicate (q % 2) U) := by
     apply der_cons_replicate_I_replicate_U_append_of_der_cons_replicate_I_append c q h
     convert hw₂
-    have hd : 3 ∣ 2 ^ m - c := (modEq_iff_dvd' hm.1).mp hm.2.symm
-    have hq : 3 * q = 2 ^ m - c := by
+    have hd : 3 ∣ 2 ^ m ∸ c := (modEq_iff_dvd' hm.1).mp hm.2.symm
+    have hq : 3 * q = 2 ^ m ∸ c := by
       simpa only [q, mod_eq_zero_of_dvd hd, Nat.add_zero] using
-        Nat.euclideanDiv_mul_add_mod (2 ^ m - c) 3 (by decide)
-    rw [hq, add_tsub_cancel_of_le hm.1]
+        Nat.euclideanDiv_mul_add_mod (2 ^ m ∸ c) 3 (by decide)
+    rw [hq, Nat.add_monus_cancel_of_le hm.1]
   rw [append_assoc, ← replicate_add _ _] at hw₃
   obtain ⟨t, ht⟩ := add_mod2 q
   rw [ht] at hw₃
@@ -212,7 +213,7 @@ theorem der_replicate_I_of_mod3 (c : ℕ) (h : c % 3 = 1 ∨ c % 3 = 2) :
 example (c : ℕ) (h : c % 3 = 1 ∨ c % 3 = 2) : Derivable (M :: replicate c I) := by
   -- From `der_cons_replicate`, we can derive the `Miustr` `M::w` described in the introduction.
   obtain ⟨m, hm⟩ := le_pow2_and_pow2_eq_mod3 c h -- `2^m` will be the number of `I`s in `M::w`
-  let q := Nat.euclideanDiv (2 ^ m - c) 3
+  let q := Nat.euclideanDiv (2 ^ m ∸ c) 3
   have hw₂ : Derivable (M :: replicate (2 ^ m) I ++ replicate (q % 2) U) := by
     rcases mod_two_eq_zero_or_one q with h_zero | h_one
     · -- `(2^m - c)/3 ≡ 0 [MOD 2]`
@@ -226,11 +227,11 @@ example (c : ℕ) (h : c % 3 = 1 ∨ c % 3 = 2) : Derivable (M :: replicate c I)
       replicate q U ++ replicate (q % 2) U) := by
     apply der_cons_replicate_I_replicate_U_append_of_der_cons_replicate_I_append c q h
     convert hw₂
-    have hd : 3 ∣ 2 ^ m - c := (modEq_iff_dvd' hm.1).mp hm.2.symm
-    have hq : 3 * q = 2 ^ m - c := by
+    have hd : 3 ∣ 2 ^ m ∸ c := (modEq_iff_dvd' hm.1).mp hm.2.symm
+    have hq : 3 * q = 2 ^ m ∸ c := by
       simpa only [q, mod_eq_zero_of_dvd hd, Nat.add_zero] using
-        Nat.euclideanDiv_mul_add_mod (2 ^ m - c) 3 (by decide)
-    rw [hq, add_tsub_cancel_of_le hm.1]
+        Nat.euclideanDiv_mul_add_mod (2 ^ m ∸ c) 3 (by decide)
+    rw [hq, Nat.add_monus_cancel_of_le hm.1]
   rw [append_assoc, ← replicate_add _ _] at hw₃
   obtain ⟨t, ht⟩ := add_mod2 q
   rw [ht] at hw₃

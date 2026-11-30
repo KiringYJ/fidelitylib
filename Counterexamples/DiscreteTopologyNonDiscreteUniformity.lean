@@ -97,7 +97,7 @@ noncomputable local instance : PseudoMetricSpace ℕ where
 lemma dist_def {n m : ℕ} : dist n m = |2 ^ (-n : ℤ) - 2 ^ (-m : ℤ)| := rfl
 
 lemma Int.eq_of_pow_sub_le {d : ℕ} {m n : ℤ} (hd1 : 1 < d)
-    (h : |(d : ℝ) ^ (-m) - d ^ (-n)| < d ^ (-n - 1)) : m = n := by
+    (h : |(d : ℝ) ^ (-m) - (d : ℝ) ^ (-n)| < (d : ℝ) ^ (-n - 1)) : m = n := by
   have hd : (2 : ℝ) ≤ d := by exact_mod_cast (show 2 ≤ d by omega)
   have hp : 0 < (d : ℝ) := by linarith
   let P (i : ℤ) : ℝ := Checked.zpow (d : ℝ) i (fun _ ↦ hp.ne'.isUnit)

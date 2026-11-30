@@ -5,6 +5,7 @@ Authors: Kyle Miller, Rémi Bottinelli
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
 public import Mathlib.Combinatorics.SimpleGraph.Walk.Chord
 public import Mathlib.Data.Set.Card
@@ -281,8 +282,8 @@ theorem toSubgraph_adj_snd {u v} (w : G.Walk u v) (h : ¬ w.Nil) : w.toSubgraph.
 theorem toSubgraph_adj_penultimate {u v} (w : G.Walk u v) (h : ¬ w.Nil) :
     w.toSubgraph.Adj w.penultimate v := by
   rw [not_nil_iff_lt_length] at h
-  simpa [show w.length - 1 + 1 = w.length by lia]
-    using w.toSubgraph_adj_getVert (by lia : w.length - 1 < w.length)
+  simpa [Nat.monus_add_cancel_of_le h] using
+    w.toSubgraph_adj_getVert (Nat.monus_lt h Nat.zero_lt_one)
 
 lemma adj_toSubgraph_iff_mem_edges {u v u' v' : V} {p : G.Walk u v} :
     p.toSubgraph.Adj u' v' ↔ s(u', v') ∈ p.edges := by
@@ -369,9 +370,10 @@ lemma neighborSet_toSubgraph_endpoint {u v} {p : G.Walk u v}
 
 lemma neighborSet_toSubgraph_internal {u} {i : ℕ} {p : G.Walk u v} (hp : p.IsPath)
     (h : i ≠ 0) (h' : i < p.length) :
-    p.toSubgraph.neighborSet (p.getVert i) = {p.getVert (i - 1), p.getVert (i + 1)} := by
-  have hadj1 := ((show i - 1 + 1 = i by lia) ▸
-    p.toSubgraph_adj_getVert (by lia : (i - 1) < p.length)).symm
+    p.toSubgraph.neighborSet (p.getVert i) = {p.getVert (i ∸ 1), p.getVert (i + 1)} := by
+  have hi : i ∸ 1 < p.length := (Nat.monus_lt (Nat.pos_of_ne_zero h) Nat.zero_lt_one).trans h'
+  have hadj1 := (Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero h) ▸
+    p.toSubgraph_adj_getVert hi).symm
   ext v
   simp_all only [ne_eq, Subgraph.mem_neighborSet, Set.mem_insert_iff, Set.mem_singleton_iff,
     SimpleGraph.Walk.toSubgraph_adj_iff, Sym2.eq, Sym2.rel_iff', Prod.mk.injEq,
@@ -385,7 +387,7 @@ lemma ncard_neighborSet_toSubgraph_internal_eq_two {u} {i : ℕ} {p : G.Walk u v
     (h : i ≠ 0) (h' : i < p.length) :
     (p.toSubgraph.neighborSet (p.getVert i)).ncard = 2 := by
   rw [hp.neighborSet_toSubgraph_internal h h']
-  have : p.getVert (i - 1) ≠ p.getVert (i + 1) := by
+  have : p.getVert (i ∸ 1) ≠ p.getVert (i + 1) := by
     intro h
     have := hp.getVert_injOn (by rw [Set.mem_ofPred_eq]; lia) (by rw [Set.mem_ofPred_eq]; lia) h
     lia
@@ -415,13 +417,14 @@ lemma neighborSet_toSubgraph_endpoint {u} {p : G.Walk u u} (hpc : p.IsCycle) :
   ext v
   simp_all only [Subgraph.mem_neighborSet, Set.mem_insert_iff, Set.mem_singleton_iff,
     SimpleGraph.Walk.toSubgraph_adj_iff, Sym2.eq, Sym2.rel_iff', Prod.mk.injEq, Prod.swap_prod_mk]
-  grind [getVert_endpoint_iff, add_tsub_cancel_right]
+  grind [getVert_endpoint_iff, Nat.add_monus_cancel_right]
 
 lemma neighborSet_toSubgraph_internal {u} {i : ℕ} {p : G.Walk u u} (hpc : p.IsCycle)
     (h : i ≠ 0) (h' : i < p.length) :
-    p.toSubgraph.neighborSet (p.getVert i) = {p.getVert (i - 1), p.getVert (i + 1)} := by
-  have hadj1 := ((show i - 1 + 1 = i by lia) ▸
-    p.toSubgraph_adj_getVert (by lia : (i - 1) < p.length)).symm
+    p.toSubgraph.neighborSet (p.getVert i) = {p.getVert (i ∸ 1), p.getVert (i + 1)} := by
+  have hi : i ∸ 1 < p.length := (Nat.monus_lt (Nat.pos_of_ne_zero h) Nat.zero_lt_one).trans h'
+  have hadj1 := (Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero h) ▸
+    p.toSubgraph_adj_getVert hi).symm
   ext v
   simp_all only [ne_eq, Subgraph.mem_neighborSet, Set.mem_insert_iff, Set.mem_singleton_iff,
     SimpleGraph.Walk.toSubgraph_adj_iff, Sym2.eq, Sym2.rel_iff', Prod.mk.injEq,

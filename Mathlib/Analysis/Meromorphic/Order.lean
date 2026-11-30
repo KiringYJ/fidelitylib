@@ -438,8 +438,8 @@ theorem MeromorphicAt.meromorphicOrderAt_nonneg_iff {D : Type*} {coord : D → �
       | top => simp
       | coe k =>
         rw [ho, ENat.map_natCast] at h
-        change (0 : WithTop ℤ) ≤ ((k - (n : ℤ) : ℤ) : WithTop ℤ) at h
-        have h' : (0 : ℤ) ≤ k - (n : ℤ) := by exact_mod_cast h
+        change (0 : WithTop ℤ) ≤ (((k : _root_.Int) - (n : ℤ) : ℤ) : WithTop ℤ) at h
+        have h' : (0 : ℤ) ≤ (k : _root_.Int) - (n : ℤ) := by exact_mod_cast h
         exact_mod_cast (show n ≤ k by omega)
     obtain ⟨g, hg, hag⟩ := (natCast_le_analyticOrderAt ha).mp hle
     refine ⟨g, hg, ?_⟩

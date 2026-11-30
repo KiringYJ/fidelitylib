@@ -5,6 +5,7 @@ Authors: Damiano Testa, Jujian Zhang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.DenomsClearable
 public import Mathlib.Analysis.Calculus.MeanValue
 public import Mathlib.Analysis.Calculus.Deriv.Polynomial
@@ -218,7 +219,7 @@ protected theorem transcendental {x : ℝ} (lx : Liouville x) : Transcendental �
   · lift b to ℕ using zero_le_one.trans b1.le
     have hb : 0 < b := zero_lt_one.trans (Int.ofNat_lt.mp b1)
     apply (div_le_iff₀ hA).mpr
-    simpa only [← Nat.cast_succ, Nat.succ_pred_eq_of_pos hb, Int.cast_natCast, mul_assoc]
-      using h a b.pred
+    simpa only [← Nat.cast_succ, Nat.succ_monus_one_of_pos hb, Int.cast_natCast, mul_assoc]
+      using h a (b ∸ 1)
 
 end Liouville

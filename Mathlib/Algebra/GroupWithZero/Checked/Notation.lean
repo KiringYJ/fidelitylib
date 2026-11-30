@@ -5,6 +5,7 @@ Authors: Leonardo de Moura, Gabriel Ebner, Yi-Jing Tseng
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public meta import Mathlib.Lean.Elab.OperatorTree
 public import Mathlib.Algebra.GroupWithZero.Checked
 public import Mathlib.Data.Rat.Init
@@ -117,14 +118,14 @@ private partial def recoverUnit? (value : Expr) : TermElabM (Option Expr) := do
       return ← accept u
     if e.isAppOf ``HMul.hMul || e.isAppOf ``Mul.mul then
       let args := e.getAppArgs
-      let some u ← recoverUnit? args[args.size - 2]! | return none
+      let some u ← recoverUnit? args[args.size ∸ 2]! | return none
       let some v ← recoverUnit? args.back! | return none
       return ← accept (← mkAppM ``HMul.hMul #[u, v])
     if e.isAppOf ``HPow.hPow || e.isAppOf ``Pow.pow then
       let args := e.getAppArgs
       let n := args.back!
       unless (← whnf (← inferType n)).isConstOf ``Nat do return none
-      let some u ← recoverUnit? args[args.size - 2]! | return none
+      let some u ← recoverUnit? args[args.size ∸ 2]! | return none
       return ← accept (← mkAppM ``HPow.hPow #[u, n])
     return none
   if let some u ← recover value then return some u

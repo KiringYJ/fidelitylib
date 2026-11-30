@@ -33,9 +33,8 @@ section Ring
 
 variable [Ring S] (a : ℕ)
 
-/-- Convenience lemma. The `a - 1` is not using truncated subtraction, as opposed to the definition
-of `Nat.descFactorial` as a natural. -/
-theorem cast_descFactorial_two : (a.descFactorial 2 : S) = a * (a - 1) := by
+/-- The second factor is computed in `S` after casting `a`. -/
+theorem cast_descFactorial_two : (a.descFactorial 2 : S) = (a : S) * ((a : S) - 1) := by
   rw [descFactorial]
   cases a
   · simp

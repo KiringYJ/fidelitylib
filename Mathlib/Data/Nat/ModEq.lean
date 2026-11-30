@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Order.Group.Unbundled.Int
 public import Mathlib.Algebra.Group.ModEq
 public import Mathlib.Data.Int.GCD
 public import Mathlib.Data.Nat.GCD.Basic
+public import Mathlib.Data.Nat.Monus.Lemmas
 import Mathlib.Data.Nat.Cast.Basic
 public import Mathlib.Algebra.CharZero.Defs
 
@@ -115,21 +116,21 @@ theorem _root_.Dvd.dvd.modEq_zero_nat (h : n ∣ a) : a ≡ 0 [MOD n] :=
 theorem _root_.Dvd.dvd.zero_modEq_nat (h : n ∣ a) : 0 ≡ a [MOD n] :=
   h.modEq_zero_nat.symm
 
-theorem modEq_iff_dvd : a ≡ b [MOD n] ↔ (n : ℤ) ∣ b - a := by
+theorem modEq_iff_dvd : a ≡ b [MOD n] ↔ (n : ℤ) ∣ (b : ℤ) - (a : ℤ) := by
   rw [ModEq, eq_comm, ← Int.natCast_inj, Int.natCast_mod, Int.natCast_mod,
     Int.emod_eq_emod_iff_emod_sub_eq_zero, Int.dvd_iff_emod_eq_zero]
 
 alias ⟨ModEq.dvd, modEq_of_dvd⟩ := modEq_iff_dvd
 
 /-- A variant of `modEq_iff_dvd` with `Nat` divisibility -/
-theorem modEq_iff_dvd' (h : a ≤ b) : a ≡ b [MOD n] ↔ n ∣ b - a := by
-  rw [modEq_iff_dvd, ← Int.natCast_dvd_natCast, Int.ofNat_sub h]
+theorem modEq_iff_dvd' (h : a ≤ b) : a ≡ b [MOD n] ↔ n ∣ b ∸ a := by
+  rw [modEq_iff_dvd, ← Int.natCast_dvd_natCast, Nat.intCast_monus_of_le h]
 
 /-- The forward direction of `modEq_iff_dvd'`, which does not require the `a ≤ b` assumption. -/
-theorem ModEq.dvd' (h : a ≡ b [MOD n]) : n ∣ b - a := by
+theorem ModEq.dvd' (h : a ≡ b [MOD n]) : n ∣ b ∸ a := by
   obtain h0 | h0 : a ≤ b ∨ b ≤ a := le_total a b
   · exact (modEq_iff_dvd' h0).mp h
-  · rw [Nat.sub_eq_zero_of_le h0]
+  · rw [Nat.monus_eq_zero_iff_le.mpr h0]
     exact Nat.dvd_zero n
 
 alias ⟨_, modEq_of_dvd'⟩ := modEq_iff_dvd'
@@ -206,29 +207,31 @@ protected theorem add_iff_right (h : c ≡ d [MOD n]) : a + c ≡ b + d [MOD n] 
   ⟨h.add_right_cancel, (.add · h)⟩
 
 protected lemma sub' (h : c ≤ a ↔ d ≤ b) (hab : a ≡ b [MOD n]) (hcd : c ≡ d [MOD n]) :
-    a - c ≡ b - d [MOD n] := by
+    a ∸ c ≡ b ∸ d [MOD n] := by
   obtain hac | hca := lt_or_ge a c
-  · rw [Nat.sub_eq_zero_of_le hac.le, Nat.sub_eq_zero_of_le ((lt_iff_lt_of_le_iff_le h).1 hac).le]
-  rw [modEq_iff_dvd, Int.natCast_sub hca, Int.natCast_sub <| h.1 hca, sub_sub_sub_comm]
+  · rw [Nat.monus_eq_zero_iff_le.mpr hac.le,
+      Nat.monus_eq_zero_iff_le.mpr ((lt_iff_lt_of_le_iff_le h).1 hac).le]
+  rw [modEq_iff_dvd, Nat.intCast_monus_of_le hca, Nat.intCast_monus_of_le (h.1 hca),
+    sub_sub_sub_comm]
   exact Int.dvd_sub hab.dvd hcd.dvd
 
-protected lemma sub_left' (h : b ≤ a ↔ c ≤ a) (hbc : b ≡ c [MOD n]) : a - b ≡ a - c [MOD n] :=
+protected lemma sub_left' (h : b ≤ a ↔ c ≤ a) (hbc : b ≡ c [MOD n]) : a ∸ b ≡ a ∸ c [MOD n] :=
   .sub' h .rfl hbc
 
-protected lemma sub_right' (h : a ≤ b ↔ a ≤ c) (hbc : b ≡ c [MOD n]) : b - a ≡ c - a [MOD n] :=
+protected lemma sub_right' (h : a ≤ b ↔ a ≤ c) (hbc : b ≡ c [MOD n]) : b ∸ a ≡ c ∸ a [MOD n] :=
   .sub' h hbc .rfl
 
 @[gcongr]
 protected lemma sub (hca : c ≤ a) (hdb : d ≤ b) (hab : a ≡ b [MOD n]) (hcd : c ≡ d [MOD n]) :
-    a - c ≡ b - d [MOD n] := .sub' (iff_of_true hca hdb) hab hcd
+    a ∸ c ≡ b ∸ d [MOD n] := .sub' (iff_of_true hca hdb) hab hcd
 
 @[gcongr]
 protected lemma sub_left (hba : b ≤ a) (hca : c ≤ a) (hbc : b ≡ c [MOD n]) :
-    a - b ≡ a - c [MOD n] := .sub hba hca .rfl hbc
+    a ∸ b ≡ a ∸ c [MOD n] := .sub hba hca .rfl hbc
 
 @[gcongr]
 protected lemma sub_right (hab : a ≤ b) (hac : a ≤ c) (hbc : b ≡ c [MOD n]) :
-    b - a ≡ c - a [MOD n] := .sub hab hac hbc .rfl
+    b ∸ a ≡ c ∸ a [MOD n] := .sub hab hac hbc .rfl
 
 /-- Cancel left multiplication on both sides of the `≡` and in the modulus.
 
@@ -345,14 +348,15 @@ theorem modEq_modulus_mul_add_iff : a ≡ n * b + c [MOD n] ↔ a ≡ c [MOD n] 
   rw [add_comm, modEq_add_modulus_mul_iff]
 
 @[simp]
-theorem sub_modulus_modEq_iff (h : n ≤ a) : a - n ≡ b [MOD n] ↔ a ≡ b [MOD n] := by
-  rw [← add_modulus_modEq_iff, Nat.sub_add_cancel h]
+theorem sub_modulus_modEq_iff (h : n ≤ a) : a ∸ n ≡ b [MOD n] ↔ a ≡ b [MOD n] := by
+  rw [← add_modulus_modEq_iff, Nat.monus_add_cancel_of_le h]
 
 @[simp]
-theorem modEq_sub_modulus_iff (h : n ≤ b) : a ≡ b - n [MOD n] ↔ a ≡ b [MOD n] := by
-  rw [← modEq_add_modulus_iff, Nat.sub_add_cancel h]
+theorem modEq_sub_modulus_iff (h : n ≤ b) : a ≡ b ∸ n [MOD n] ↔ a ≡ b [MOD n] := by
+  rw [← modEq_add_modulus_iff, Nat.monus_add_cancel_of_le h]
 
-lemma modEq_sub (h : b ≤ a) : a ≡ b [MOD a - b] := (modEq_of_dvd <| by rw [Int.ofNat_sub h]).symm
+lemma modEq_sub (h : b ≤ a) : a ≡ b [MOD a ∸ b] :=
+  (modEq_of_dvd <| by rw [Nat.intCast_monus_of_le h]).symm
 
 lemma modEq_one : a ≡ b [MOD 1] := modEq_of_dvd <| one_dvd _
 
@@ -364,14 +368,14 @@ lemma add_modEq_right : a + n ≡ a [MOD n] := by simp
 
 theorem modEq_iff_exists_eq_add (h : a ≤ b) : a ≡ b [MOD n] ↔ ∃ (t : ℕ), b = a + n * t := by
   rw [modEq_iff_dvd' h, dvd_def]
-  exact exists_congr (fun _ => Nat.sub_eq_iff_eq_add' h)
+  exact exists_congr (fun _ => Nat.monus_eq_iff_eq_add h)
 
 namespace ModEq
 
 theorem le_of_lt_add (h1 : a ≡ b [MOD m]) (h2 : a < b + m) : a ≤ b :=
   (le_total a b).elim id fun h3 =>
-    Nat.le_of_sub_eq_zero
-      (eq_zero_of_dvd_of_lt ((modEq_iff_dvd' h3).mp h1.symm) (by lia))
+    Nat.monus_eq_zero_iff_le.mp <| eq_zero_of_dvd_of_lt
+      ((modEq_iff_dvd' h3).mp h1.symm) ((Nat.monus_lt_iff_lt_add' h3).mpr h2)
 
 theorem add_le_of_lt (h1 : a ≡ b [MOD m]) (h2 : a < b) : a + m ≤ b :=
   le_of_lt_add (add_modEq_right.trans h1) (by lia)
@@ -388,7 +392,7 @@ theorem gcd_eq (h : a ≡ b [MOD m]) : gcd a m = gcd b m := by
     dvd_antisymm (dvd_gcd ((h.dvd_iff h1).mp (gcd_dvd_left a m)) h1)
       (dvd_gcd ((h.dvd_iff h2).mpr (gcd_dvd_left b m)) h2)
 
-lemma eq_of_abs_lt (h : a ≡ b [MOD m]) (h2 : |(b : ℤ) - a| < m) : a = b := by
+lemma eq_of_abs_lt (h : a ≡ b [MOD m]) (h2 : |(b : ℤ) - (a : ℤ)| < m) : a = b := by
   apply Int.ofNat.inj
   rw [eq_comm, ← sub_eq_zero]
   exact Int.eq_zero_of_abs_lt_dvd h.dvd h2
@@ -406,8 +410,8 @@ lemma cancel_left_div_gcd (hm : 0 < m) (h : c * a ≡ c * b [MOD m]) :
   have hd' : (d : ℤ) ≠ 0 := Int.ofNat_ne_zero.2 hd
   rw [modEq_iff_dvd, Int.natCast_div _ _ hd]
   refine @Int.dvd_of_dvd_mul_right_of_gcd_one (Int.euclideanDiv m d hd') (Int.euclideanDiv c d hd')
-    (b - a) ?_ ?_
-  · show (Int.euclideanDiv m d hd') ∣ Int.euclideanDiv c d hd' * (b - a)
+    ((b : ℤ) - (a : ℤ)) ?_ ?_
+  · show (Int.euclideanDiv m d hd') ∣ Int.euclideanDiv c d hd' * ((b : ℤ) - (a : ℤ))
     have hrecover (x : ℕ) (hx : d ∣ x) : (d : ℤ) * Int.euclideanDiv x d hd' = x :=
       Int.mul_exactQuotient x d (Int.natCast_dvd_natCast.mpr hx) hd'
     rcases modEq_iff_dvd.mp h with ⟨k, hk⟩
@@ -477,8 +481,8 @@ def chineseRemainder' (h : a ≡ b [MOD gcd n m]) : { k // k ≡ a [MOD n] ∧ k
         have hg : g = c + d := gcd_eq_gcd_ab n m
         have hg₀ : g ≠ 0 := Int.ofNat_ne_zero.2 (Nat.gcd_ne_zero_left hn)
         have hl₀ : l ≠ 0 := Int.natCast_ne_zero.2 (lcm_ne_zero hn hm)
-        let t := Int.exactQuotient ((b : ℤ) - a) g h.dvd hg₀
-        have ht : g * t = (b : ℤ) - a := Int.mul_exactQuotient _ _ h.dvd hg₀
+        let t := Int.exactQuotient ((b : ℤ) - (a : ℤ)) g h.dvd hg₀
+        have ht : g * t = (b : ℤ) - (a : ℤ) := Int.mul_exactQuotient _ _ h.dvd hg₀
         have hb : (a : ℤ) + g * t = b := by omega
         let q := (a : ℤ) + c * t
         have hq : Int.euclideanDiv (c * b + d * a) g hg₀ = q := by
@@ -569,7 +573,11 @@ theorem add_mod_add_ite (a b c : ℕ) :
     split_ifs with h
     · have hlt := add_lt_add (Nat.mod_lt a (Nat.pos_of_ne_zero hc0))
         (Nat.mod_lt b (Nat.pos_of_ne_zero hc0))
-      rw [Nat.mod_eq_sub_mod h, Nat.mod_eq_of_lt (by omega), Nat.sub_add_cancel h]
+      have hsum := Nat.monus_add_cancel_of_le h
+      have hl : (a % c + b % c) ∸ c < c := by omega
+      have hremainder : (a % c + b % c) % c = ((a % c + b % c) ∸ c) % c :=
+        Nat.mod_eq_monus_mod h
+      rw [hremainder, Nat.mod_eq_of_lt hl, hsum]
     · rw [Nat.mod_eq_of_lt (lt_of_not_ge h), add_zero]
 
 theorem add_mod_of_add_mod_lt {a b c : ℕ} (hc : a % c + b % c < c) :
@@ -606,7 +614,8 @@ theorem add_div_eq_of_le_mod_add_mod {a b c : ℕ} (hc : c ≤ a % c + b % c) (h
   have ha := Nat.euclideanDiv_mul_add_mod a c hc'
   have hb := Nat.euclideanDiv_mul_add_mod b c hc'
   have hr := add_lt_add (Nat.mod_lt a hc0) (Nat.mod_lt b hc0)
-  refine Nat.euclideanDiv_eq_of_remainder (r := a % c + b % c - c) hc' ?_ ?_
+  have hsum := Nat.monus_add_cancel_of_le hc
+  refine Nat.euclideanDiv_eq_of_remainder (r := a % c + b % c ∸ c) hc' ?_ ?_
   · simp only [Nat.mul_add, Nat.mul_one]
     omega
   · omega
@@ -632,23 +641,38 @@ theorem le_mod_add_mod_of_dvd_add_of_not_dvd {a b c : ℕ} (h : c ∣ a + b) (ha
     have : (a + b) % c = a % c + b % c := add_mod_of_add_mod_lt (lt_of_not_ge hc)
     simp_all [dvd_iff_mod_eq_zero]
 
-lemma mod_sub_of_le {a b n : ℕ} (h : b ≤ a % n) : a % n - b = (a - b) % n := by
+lemma mod_sub_of_le {a b n : ℕ} (h : b ≤ a % n) : a % n ∸ b = (a ∸ b) % n := by
   rcases n.eq_zero_or_pos with rfl | hn; · simp only [mod_zero]
+  have hmono : (a % n) ∸ b ≤ a % n :=
+    Nat.monus_le_iff.mpr (Nat.le_add_left _ _)
+  have hadd :
+      (n * Nat.euclideanDiv a n hn.ne' + a % n) ∸ b =
+        n * Nat.euclideanDiv a n hn.ne' + (a % n ∸ b) :=
+    Nat.add_monus_assoc h _
   nth_rw 2 [← Nat.euclideanDiv_mul_add_mod a n hn.ne']
-  rw [Nat.add_sub_assoc h, mul_add_mod]
-  exact (mod_eq_of_lt <| (sub_le ..).trans_lt (mod_lt a hn)).symm
+  rw [hadd, mul_add_mod]
+  exact (mod_eq_of_lt (hmono.trans_lt (mod_lt a hn))).symm
 
 theorem odd_mul_odd {n m : ℕ} : n % 2 = 1 → m % 2 = 1 → n * m % 2 = 1 := by
   simpa [Nat.ModEq] using @ModEq.mul 2 n 1 m 1
 
 theorem odd_mul_odd_div_two {m n : ℕ} (hm1 : m % 2 = 1) (hn1 : n % 2 = 1) :
-    Nat.euclideanDiv (m * n) 2 = m * (Nat.euclideanDiv n 2) + Nat.euclideanDiv m 2 :=
-  have hn0 : 0 < n := Nat.pos_of_ne_zero fun h => by simp_all
-  mul_right_injective₀ two_ne_zero <| by
-    dsimp
-    rw [mul_add, two_mul_odd_div_two hm1, mul_left_comm, two_mul_odd_div_two hn1,
-      two_mul_odd_div_two (Nat.odd_mul_odd hm1 hn1), Nat.mul_sub, mul_one, ←
-      Nat.add_sub_assoc (by lia), Nat.sub_add_cancel (Nat.le_mul_of_pos_right m hn0)]
+    Nat.euclideanDiv (m * n) 2 = m * (Nat.euclideanDiv n 2) + Nat.euclideanDiv m 2 := by
+  have decompose (k : ℕ) (hk : k % 2 = 1) : 2 * Nat.euclideanDiv k 2 + 1 = k := by
+    simpa only [hk] using Nat.euclideanDiv_mul_add_mod k 2 (by decide)
+  have scaled :
+      2 * Nat.euclideanDiv (m * n) 2 + 1 =
+        2 * (m * Nat.euclideanDiv n 2 + Nat.euclideanDiv m 2) + 1 := by
+    calc
+      2 * Nat.euclideanDiv (m * n) 2 + 1 = m * n := decompose _ (Nat.odd_mul_odd hm1 hn1)
+      _ = m * (2 * Nat.euclideanDiv n 2 + 1) := congrArg (m * ·) (decompose n hn1).symm
+      _ = 2 * (m * Nat.euclideanDiv n 2) + m := by
+        rw [Nat.mul_add, Nat.mul_left_comm m 2, Nat.mul_one]
+      _ = 2 * (m * Nat.euclideanDiv n 2) + (2 * Nat.euclideanDiv m 2 + 1) :=
+        congrArg (2 * (m * Nat.euclideanDiv n 2) + ·) (decompose m hm1).symm
+      _ = 2 * (m * Nat.euclideanDiv n 2 + Nat.euclideanDiv m 2) + 1 := by
+        rw [Nat.mul_add, Nat.add_assoc]
+  exact Nat.eq_of_mul_eq_mul_left (by decide) (Nat.add_right_cancel scaled)
 
 theorem odd_of_mod_four_eq_one {n : ℕ} : n % 4 = 1 → n % 2 = 1 := by
   simpa [ModEq] using @ModEq.of_mul_left 2 n 1 2

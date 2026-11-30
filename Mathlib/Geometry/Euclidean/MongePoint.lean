@@ -5,6 +5,7 @@ Authors: Joseph Myers
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Geometry.Euclidean.Altitude
 public import Mathlib.Geometry.Euclidean.Circumcenter
 
@@ -72,7 +73,7 @@ The zero-dimensional case is the unique vertex of its affine span. In dimension 
 Monge-plane conditions do not determine a point, so the point-valued operation excludes it. -/
 def mongePoint {n : ℕ} (s : Simplex ℝ P n) (hn : n ≠ 1 := by omega) : P :=
   if h0 : n = 0 then s.centroid else
-    (((n + 1 : ℕ) : ℝ) / ((n - 1 : ℕ) : ℝ)) • (s.centroid -ᵥ s.circumcenter) +ᵥ s.circumcenter
+    (((n + 1 : ℕ) : ℝ) / ((n ∸ 1 : ℕ) : ℝ)) • (s.centroid -ᵥ s.circumcenter) +ᵥ s.circumcenter
 
 /-- The intrinsic Monge condition, including membership in the affine span. A pair of vertices
 contributes an orthogonality condition only when its opposite face is nonempty. -/
@@ -129,14 +130,14 @@ theorem existsUnique_isMongePoint_zero (s : Simplex ℝ P 0) : ∃! p, s.IsMonge
 and centroid. -/
 theorem mongePoint_eq_smul_vsub_vadd_circumcenter {n : ℕ} (s : Simplex ℝ P n) (hn : 2 ≤ n) :
     s.mongePoint (by omega) =
-      (((n + 1 : ℕ) : ℝ) / ((n - 1 : ℕ) : ℝ)) • (s.centroid -ᵥ s.circumcenter) +ᵥ
+      (((n + 1 : ℕ) : ℝ) / ((n ∸ 1 : ℕ) : ℝ)) • (s.centroid -ᵥ s.circumcenter) +ᵥ
         s.circumcenter := by
   simp only [mongePoint, dite_eq_right (show n ≠ 0 by omega)]
 
 /-- The denominator-free Euler-line relation for the Monge point. -/
 theorem smul_mongePoint_vsub_circumcenter_eq_smul_centroid_vsub {n : ℕ}
     (s : Simplex ℝ P n) (hn : 2 ≤ n) :
-    ((n - 1 : ℕ) : ℝ) • (s.mongePoint (by omega) -ᵥ s.circumcenter) =
+    ((n ∸ 1 : ℕ) : ℝ) • (s.mongePoint (by omega) -ᵥ s.circumcenter) =
       ((n + 1 : ℕ) : ℝ) • (s.centroid -ᵥ s.circumcenter) := by
   rw [mongePoint_eq_smul_vsub_vadd_circumcenter s hn, vadd_vsub, smul_smul]
   congr 1
@@ -170,7 +171,7 @@ theorem smul_mongePoint_vsub_circumcenter_eq_sum_vsub {n : ℕ} (s : Simplex ℝ
     simpa only [smul_smul, mul_inv_cancel₀, one_smul] using hc
   have hm' : (n + 1) • (s.mongePoint -ᵥ s.circumcenter) =
       ((n + 2 : ℕ) + 1 : ℝ) • (s.centroid -ᵥ s.circumcenter) := by
-    simpa only [show n + 2 - 1 = n + 1 by omega, ← Nat.cast_smul_eq_nsmul ℝ,
+    simpa only [show n + 2 ∸ 1 = n + 1 by omega, ← Nat.cast_smul_eq_nsmul ℝ,
       Nat.cast_add, Nat.cast_one] using hm
   exact hm'.trans hc'
 
@@ -242,7 +243,7 @@ theorem mongePoint_eq_affineCombination_of_pointsWithCircumcenter {n : ℕ}
       coe_univ, Set.indicator_univ, centroidWeights_apply,
       circumcenterWeightsWithCircumcenter, mongePointWeightsWithCircumcenter,
       card_univ, Fintype.card_fin, sub_zero, zero_sub, mul_neg_one, add_zero,
-      show n + 2 - 1 = n + 1 by omega]
+      show n + 2 ∸ 1 = n + 1 by omega]
   · change ((n + 2 + 1 : ℕ) : ℝ) / ((n + 1 : ℕ) : ℝ) * ((n + 2 + 1 : ℕ) : ℝ)⁻¹ =
         ((n + 1 : ℕ) : ℝ)⁻¹
     rw [div_eq_mul_inv₀, mul_right_comm, mul_inv_cancel₀, one_mul]

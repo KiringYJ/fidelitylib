@@ -5,6 +5,7 @@ Authors: Sophie Morel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Analytic.ChangeOrigin
 
 /-!
@@ -376,13 +377,14 @@ lemma changeOriginSeries_finite_of_finite (p : FormalMultilinearSeries 𝕜 E F)
 
 lemma changeOriginSeries_sum_eq_partialSum_of_finite (p : FormalMultilinearSeries 𝕜 E F) {n : ℕ}
     (hn : ∀ (m : ℕ), n ≤ m → p m = 0) (k : ℕ) :
-    (p.changeOriginSeries k).sum = (p.changeOriginSeries k).partialSum (n - k) := by
+    (p.changeOriginSeries k).sum = (p.changeOriginSeries k).partialSum (n ∸ k) := by
   ext x
   rw [partialSum, FormalMultilinearSeries.sum,
-    tsum_eq_sum (f := fun m => p.changeOriginSeries k m (fun _ => x)) (s := Finset.range (n - k))]
+    tsum_eq_sum (f := fun m => p.changeOriginSeries k m (fun _ => x)) (s := Finset.range (n ∸ k))]
   intro m hm
   rw [Finset.mem_range, not_lt] at hm
-  rw [p.changeOriginSeries_finite_of_finite hn k (by rw [add_comm]; exact Nat.le_add_of_sub_le hm),
+  rw [p.changeOriginSeries_finite_of_finite hn k
+      (by rw [add_comm]; exact Nat.le_add_of_monus_le hm),
     _root_.zero_apply]
 
 /-- If `p` is a formal multilinear series such that `p m = 0` for `n ≤ m`, then

@@ -5,6 +5,7 @@ Authors: Kevin Kappelmann
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.ContinuedFractions.ContinuantsRecurrence
 public import Mathlib.Algebra.ContinuedFractions.TerminatedStable
@@ -32,7 +33,7 @@ namespace GenContFract
 
 variable {g : GenContFract K} {n : ℕ}
 
-private theorem determinant_aux (hyp : n = 0 ∨ ¬g.TerminatedAt (n - 1)) :
+private theorem determinant_aux (hyp : n = 0 ∨ ¬g.TerminatedAt (n ∸ 1)) :
     (g.contsAux n).a * (g.contsAux (n + 1)).b -
       (g.contsAux n).b * (g.contsAux (n + 1)).a =
         ∏ i ∈ Finset.range n, - (g.partNums.get? i).getD 0 := by

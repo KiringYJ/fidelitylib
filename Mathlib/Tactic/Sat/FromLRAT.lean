@@ -6,6 +6,7 @@ Authors: Mario Carneiro
 module
 
 public import Mathlib.Algebra.Group.Nat.Defs
+public meta import Mathlib.Data.Nat.Monus
 public meta import Mathlib.Lean.Elab.NativeDivision
 public import Mathlib.Tactic.Push
 
@@ -257,7 +258,7 @@ def buildClause (arr : Array Int) : Expr :=
 
 /-- Constructs the formula expression from the input CNF, as a balanced tree of `Fmla.and` nodes. -/
 partial def buildConj (arr : Array (Array Int)) (start stop : Nat) : Expr :=
-  match stop - start with
+  match stop ∸ start with
   | 0 => panic! "empty"
   | 1 => mkApp (mkConst ``Sat.Fmla.one) (buildClause arr[start]!)
   | len =>
@@ -268,7 +269,7 @@ partial def buildConj (arr : Array (Array Int)) (start stop : Nat) : Expr :=
 The proofs are stashed in a `HashMap` keyed on the clause ID. -/
 partial def buildClauses (arr : Array (Array Int)) (ctx : Expr) (start stop : Nat)
     (f p : Expr) (accum : Nat × HashMap Nat Clause) : Nat × HashMap Nat Clause :=
-  match stop - start with
+  match stop ∸ start with
   | 0 => panic! "empty"
   | 1 =>
     let c := f.appArg!
@@ -373,13 +374,13 @@ partial def buildProofStep (db : HashMap Nat Clause)
         if unit.isSome then return Except.error s!"not unit: {cl.lits}"
         depth := depth.succ
         unit := some i
-    let mut pr := mkApp2 (mkBVar (depth + n + 2 - cl.depth)) (v depth) (hv depth)
+    let mut pr := mkApp2 (mkBVar (depth + n + 2 ∸ cl.depth)) (v depth) (hv depth)
     for i in cl.lits do
-      pr := mkApp pr <| mkBVar (match lctx[i]? with | some k => depth - k | _ => 0)
+      pr := mkApp pr <| mkBVar (match lctx[i]? with | some k => depth ∸ k | _ => 0)
     let some u := unit | return Except.ok <| f pr
     let lit := toExpr <| Sat.Literal.ofInt u
     let nlit := toExpr <| Sat.Literal.ofInt (-u)
-    let d1 := depth-1
+    let d1 := depth ∸ 1
     let app := mkApp3 (mkConst ``Sat.Valuation.by_cases) (v d1) nlit <|
       mkLambda `h default (mkApp2 (mkConst ``Sat.Valuation.neg) (v d1) lit) pr
     let dom := mkApp2 (mkConst ``Sat.Valuation.neg) (v d1) nlit
@@ -440,7 +441,7 @@ partial def buildReify (ctx ctx' proof : Expr) (nvars : Nat) : Expr × Expr := I
   let (e, pr) := reifyFmla ctx'
   let mut pr := pr
   for i in [0:nvars] do
-    let j := nvars-i-1
+    let j := nvars ∸ i ∸ 1
     let ty := mkApp2 (mkConst ``Iff) (mkApp (mkBVar j) (mkRawNatLit j)) (mkBVar nvars)
     pr := mkLambda `h default ty pr
   pr := mkLambda `v default (mkConst ``Sat.Valuation) pr
@@ -502,7 +503,7 @@ where
   `(a0 .. a(n-1) : Prop) (v) (h1 : v 0 ↔ a0) ... (hn : v (n-1) ↔ a(n-1))`. -/
   reifyVar v :=
     let n := v.rawNatLit?.get!
-    (mkBVar (2 * nvars - n), mkBVar (nvars - n - 1))
+    (mkBVar (2 * nvars ∸ n), mkBVar (nvars ∸ n ∸ 1))
 open Lean
 
 namespace Parser

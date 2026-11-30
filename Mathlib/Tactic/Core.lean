@@ -81,7 +81,7 @@ def MVarId.rintroWithPats (g : MVarId) (patterns : List (TSyntax `rintroPat))
     return ([g], patterns)
   let (pats, remaining) := patterns.splitAt n
   let pats := pats.toArray
-  let pats := (n - pats.size).repeat (·.push (Unhygienic.run `(rintroPat| _))) pats
+  let pats := (n ∸ pats.size).repeat (·.push (Unhygienic.run `(rintroPat| _))) pats
   return (← RCases.rintro pats none g |>.run', remaining)
 
 /-- Introduce variables, giving them names from a specified list. -/
@@ -235,7 +235,7 @@ at most `n` times or until `t` fails. Fails if `t` does not run at least `m` tim
 def iterateRange : Nat → Nat → m Unit → m Unit
   | 0, 0, _   => pure ()
   | 0, b, tac => iterateAtMost b tac
-  | (a+1), n, tac => do tac; iterateRange a (n-1) tac
+  | (a+1), n, tac => do tac; iterateRange a (n∸1) tac
 
 /-- Repeats a tactic until it fails. Always succeeds. -/
 partial def iterateUntilFailure (tac : m Unit) : m Unit :=

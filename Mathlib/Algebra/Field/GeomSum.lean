@@ -5,6 +5,7 @@ Authors: Neil Strickland
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Field.Basic
 public import Mathlib.Algebra.Ring.GeomSum
 
@@ -36,14 +37,14 @@ section DivisionRing
 variable [DivisionRing K] {x y : K}
 
 protected theorem Commute.geom_sum₂ (h' : Commute x y) (h : x ≠ y)
-    (n : ℕ) : ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i) = (x ^ n - y ^ n) / (x - y) := by
+    (n : ℕ) : ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i) = (x ^ n - y ^ n) / (x - y) := by
   rw [← h'.geom_sum₂_mul, mul_div_cancel_right₀]
 
 theorem geom_sum_eq (h : x ≠ 1) (n : ℕ) : ∑ i ∈ range n, x ^ i = (x ^ n - 1) / (x - 1) := by
   rw [← geom_sum_mul, mul_div_cancel_right₀]
 
 protected theorem Commute.geom_sum₂_Ico (h : Commute x y) (hxy : x ≠ y) {m n : ℕ} (hmn : m ≤ n) :
-    ∑ i ∈ Finset.Ico m n, x ^ i * y ^ (n - 1 - i) = (x ^ n - y ^ (n - m) * x ^ m) / (x - y) := by
+    ∑ i ∈ Finset.Ico m n, x ^ i * y ^ (n ∸ 1 ∸ i) = (x ^ n - y ^ (n ∸ m) * x ^ m) / (x - y) := by
   rw [← h.geom_sum₂_Ico_mul hmn, mul_div_cancel_right₀]
 
 lemma geom_sum_Ico (hx : x ≠ 1) {m n : ℕ} (hmn : m ≤ n) :
@@ -70,11 +71,11 @@ section Field
 variable [Field K] {x y : K}
 
 lemma geom₂_sum (h : x ≠ y) (n : ℕ) :
-    ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i) = (x ^ n - y ^ n) / (x - y) :=
+    ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i) = (x ^ n - y ^ n) / (x - y) :=
   (Commute.all x y).geom_sum₂ h n
 
 lemma geom_sum₂_Ico (hxy : x ≠ y) {m n : ℕ} (hmn : m ≤ n) :
-    (∑ i ∈ Finset.Ico m n, x ^ i * y ^ (n - 1 - i)) = (x ^ n - y ^ (n - m) * x ^ m) / (x - y) :=
+    (∑ i ∈ Finset.Ico m n, x ^ i * y ^ (n ∸ 1 ∸ i)) = (x ^ n - y ^ (n ∸ m) * x ^ m) / (x - y) :=
   (Commute.all x y).geom_sum₂_Ico hxy hmn
 
 end Field

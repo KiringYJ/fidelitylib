@@ -5,6 +5,7 @@ Authors: Kenny Lau, Chris Hughes, Anne Baanen
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Matrix.Basic
 public import Mathlib.Data.Matrix.Block
 public import Mathlib.LinearAlgebra.Matrix.Notation
@@ -404,11 +405,11 @@ theorem det_updateCol_smul (M : Matrix n n R) (j : n) (s : R) (u : n → R) :
   simp [updateRow_transpose, det_transpose]
 
 theorem det_updateRow_smul_left (M : Matrix n n R) (j : n) (s : R) (u : n → R) :
-    det (updateRow (s • M) j u) = s ^ (Fintype.card n - 1) * det (updateRow M j u) :=
+    det (updateRow (s • M) j u) = s ^ (Fintype.card n ∸ 1) * det (updateRow M j u) :=
   MultilinearMap.map_update_smul_left _ M j s u
 
 theorem det_updateCol_smul_left (M : Matrix n n R) (j : n) (s : R) (u : n → R) :
-    det (updateCol (s • M) j u) = s ^ (Fintype.card n - 1) * det (updateCol M j u) := by
+    det (updateCol (s • M) j u) = s ^ (Fintype.card n ∸ 1) * det (updateCol M j u) := by
   rw [← det_transpose, ← updateRow_transpose, transpose_smul, det_updateRow_smul_left]
   simp [updateRow_transpose, det_transpose]
 

@@ -5,6 +5,7 @@ Authors: Jeremy Tan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Clique
 public import Mathlib.Combinatorics.SimpleGraph.Extremal.Basic
 public import Mathlib.Combinatorics.SimpleGraph.DegreeSum
@@ -139,14 +140,14 @@ lemma not_adj_trans (h : G.IsTuranMaximal r) (hts : ¬G.Adj t s) (hsu : ¬G.Adj 
   have ntu : t ≠ u := G.ne_of_adj h
   have := (G.adj_replaceVertex_iff_of_ne s nst ntu.symm).not.mpr hsu
   rw [card_edgeFinset_replaceVertex_of_not_adj _ this,
-    card_edgeFinset_replaceVertex_of_not_adj _ hst, dst, Nat.add_sub_cancel]
+    card_edgeFinset_replaceVertex_of_not_adj _ hst, dst, Nat.add_monus_cancel_right]
   have l1 : (G.replaceVertex s t).degree s = G.degree s := by
     unfold degree; congr 1; ext v
     simp_rw [mem_neighborFinset]
     by_cases eq : v = t
     · simpa only [eq, not_adj_replaceVertex_same, false_iff]
     · rw [G.adj_replaceVertex_iff_of_ne s nst eq]
-  have l2 : (G.replaceVertex s t).degree u = G.degree u - 1 := by
+  have l2 : (G.replaceVertex s t).degree u = G.degree u ∸ 1 := by
     rw [degree, degree, ← card_singleton t, ← card_sdiff_of_subset (by simp [h.symm])]
     congr 1; ext v
     simp_rw [mem_neighborFinset, mem_sdiff, mem_singleton, replaceVertex]
@@ -183,12 +184,12 @@ lemma not_adj_iff_part_eq [DecidableEq V] :
   rw [fp.mem_part_iff_part_eq_part (mem_univ t) (mem_univ s), eq_comm]
 
 lemma degree_eq_card_sub_part_card [DecidableEq V] :
-    G.degree s = card V - #(h.finpartition.part s) :=
+    G.degree s = card V ∸ #(h.finpartition.part s) :=
   calc
     _ = #{t | G.Adj s t} := by
       simp [← card_neighborFinset_eq_degree, neighborFinset]
-    _ = card V - #{t | ¬G.Adj s t} :=
-      eq_tsub_of_add_eq (card_filter_add_card_filter_not _)
+    _ = card V ∸ #{t | ¬G.Adj s t} :=
+      Nat.eq_monus_of_add_eq (card_filter_add_card_filter_not _)
     _ = _ := by
       congr; ext; rw [mem_filter]
       convert! Finpartition.mem_part_ofSetoid_iff_rel.symm
@@ -298,18 +299,18 @@ theorem isTuranMaximal_iff_nonempty_iso_turanGraph (hr : 0 < r) :
 variable {α : Type*} [Fintype α] [Nontrivial α]
 
 lemma isExtremal_top_free_iff_isTuranMaximal :
-    G.IsExtremal (⊤ : SimpleGraph α).Free ↔ G.IsTuranMaximal (card α - 1) := by
+    G.IsExtremal (⊤ : SimpleGraph α).Free ↔ G.IsTuranMaximal (card α ∸ 1) := by
   simp_rw [IsTuranMaximal, IsExtremal,
-    Nat.sub_one_add_one Fintype.card_ne_zero, cliqueFree_card_iff_free_top]
+    Nat.monus_one_add_one Fintype.card_ne_zero, cliqueFree_card_iff_free_top]
 
 lemma isExtremal_top_free_turanGraph :
-    (turanGraph n (card α - 1)).IsExtremal (⊤ : SimpleGraph α).Free := by
+    (turanGraph n (card α ∸ 1)).IsExtremal (⊤ : SimpleGraph α).Free := by
   rw [isExtremal_top_free_iff_isTuranMaximal]
-  exact isTuranMaximal_turanGraph (Nat.sub_pos_iff_lt.mpr Fintype.one_lt_card)
+  exact isTuranMaximal_turanGraph (Nat.monus_pos_of_lt Fintype.one_lt_card)
 
 /-- The extremal numbers of `⊤` are equal to the number of edges in `turanGraph`. -/
 theorem extremalNumber_top :
-    extremalNumber n (⊤ : SimpleGraph α) = #(turanGraph n (card α - 1)).edgeFinset := by
+    extremalNumber n (⊤ : SimpleGraph α) = #(turanGraph n (card α ∸ 1)).edgeFinset := by
   conv =>
     enter [1, 1]
     rw [← Fintype.card_fin n]
@@ -321,8 +322,8 @@ This is **Turán's theorem** restated in terms of the extremal numbers of `⊤`.
 See `SimpleGraph.isTuranMaximal_iff_nonempty_iso_turanGraph`. -/
 theorem card_edgeFinset_eq_extremalNumber_top_iff_nonempty_iso_turanGraph :
     (⊤ : SimpleGraph α).Free G ∧ #G.edgeFinset = extremalNumber (card V) (⊤ : SimpleGraph α)
-      ↔ Nonempty (G ≃g turanGraph (card V) (card α - 1)) := by
-  rw [← isTuranMaximal_iff_nonempty_iso_turanGraph (Nat.sub_pos_iff_lt.mpr one_lt_card),
+      ↔ Nonempty (G ≃g turanGraph (card V) (card α ∸ 1)) := by
+  rw [← isTuranMaximal_iff_nonempty_iso_turanGraph (Nat.monus_pos_of_lt one_lt_card),
     ← isExtremal_top_free_iff_isTuranMaximal, isExtremal_free_iff]
 
 /-! ### Number of edges in the Turán graph -/
@@ -331,10 +332,10 @@ theorem card_edgeFinset_eq_extremalNumber_top_iff_nonempty_iso_turanGraph :
 abbrev turanNumber (n r : ℕ) : ℕ := #(turanGraph n r).edgeFinset
 
 private lemma sum_ne_add_mod_eq_sub_one {c : ℕ} :
-    ∑ w ∈ range r, (if c % r ≠ (n + w) % r then 1 else 0) = r - 1 := by
+    ∑ w ∈ range r, (if c % r ≠ (n + w) % r then 1 else 0) = r ∸ 1 := by
   rcases r.eq_zero_or_pos with rfl | hr; · simp
   suffices #{i ∈ range r | c % r = (n + i) % r} = 1 by
-    rw [← card_filter, ← this]; apply Nat.eq_sub_of_add_eq'
+    rw [← card_filter, ← this]; apply Nat.eq_monus_of_add_eq'
     rw [card_filter_add_card_filter_not, card_range]
   apply le_antisymm
   · change #{i ∈ range r | _ ≡ _ [MOD r]} ≤ 1
@@ -344,13 +345,13 @@ private lemma sum_ne_add_mod_eq_sub_one {c : ℕ} :
     rw [Nat.ModEq.add_iff_left rfl] at this
     change w % r = x % r at this
     rwa [Nat.mod_eq_of_lt mw.1, Nat.mod_eq_of_lt mx.1] at this
-  · rw [one_le_card]; use ((r - 1) * n + c) % r
+  · rw [one_le_card]; use ((r ∸ 1) * n + c) % r
     simp only [mem_filter, mem_range]; refine ⟨Nat.mod_lt _ hr, ?_⟩
-    rw [Nat.add_mod_mod, ← add_assoc, ← one_add_mul, show 1 + (r - 1) = r by lia,
+    rw [Nat.add_mod_mod, ← add_assoc, ← one_add_mul, show 1 + (r ∸ 1) = r by lia,
       Nat.mul_add_mod_self_left]
 
 set_option backward.isDefEq.respectTransparency.types false in
-lemma turanNumber_add : turanNumber (n + r) r = turanNumber n r + n * (r - 1) + r.choose 2 := by
+lemma turanNumber_add : turanNumber (n + r) r = turanNumber n r + n * (r ∸ 1) + r.choose 2 := by
   rw [← mul_right_inj' two_ne_zero]
   simp_rw [mul_add, ← sum_degrees_eq_twice_card_edges,
     degree, neighborFinset_eq_filter, turanGraph, card_filter]
@@ -365,8 +366,8 @@ lemma turanNumber_add : turanNumber (n + r) r = turanNumber n r + n * (r - 1) + 
   rw [← add_assoc, sum_comm]; simp_rw [ne_comm, ← two_mul]; congr
   · conv_rhs => rw [← card_range n, ← smul_eq_mul, ← sum_const]
     congr!; exact sum_ne_add_mod_eq_sub_one
-  · rw [Nat.choose_two_right,
-      Nat.mul_euclideanDiv_cancel two_ne_zero (Nat.even_mul_pred_self r).two_dvd]
+  · have hdiv : 2 ∣ r * (r ∸ 1) := (Nat.even_mul_pred_self r).two_dvd
+    rw [Nat.choose_two_right, Nat.mul_euclideanDiv_cancel two_ne_zero hdiv]
     conv_rhs => enter [1]; rw [← card_range r]
     rw [← smul_eq_mul, ← sum_const]
     congr!; exact sum_ne_add_mod_eq_sub_one
@@ -379,17 +380,17 @@ lemma turanNumber_add : turanNumber (n + r) r = turanNumber n r + n * (r - 1) + 
 
 /-- The exact formula for the number of edges in a Turán graph with a positive number of parts. -/
 theorem turanNumber_eq {n r : ℕ} (hr : 0 < r) :
-    turanNumber n r = Nat.euclideanDiv ((n ^ 2 - (n % r) ^ 2) * (r - 1)) (2 * r)
+    turanNumber n r = Nat.euclideanDiv ((n ^ 2 ∸ (n % r) ^ 2) * (r ∸ 1)) (2 * r)
       (Nat.mul_ne_zero two_ne_zero hr.ne') + (n % r).choose 2 := by
-  have ring₁ (n : ℕ) : Nat.euclideanDiv ((n ^ 2 - (n % r) ^ 2) * (r - 1)) (2 * r)
+  have ring₁ (n : ℕ) : Nat.euclideanDiv ((n ^ 2 ∸ (n % r) ^ 2) * (r ∸ 1)) (2 * r)
         (Nat.mul_ne_zero two_ne_zero hr.ne') =
-      n % r * (n.euclideanDiv r hr.ne') * (r - 1) +
-        Nat.euclideanDiv (r * (r - 1) * (n.euclideanDiv r hr.ne') ^ 2) 2 := by
-    have expand (q : ℕ) : (n % r + r * q + n % r) * (r * q) * (r - 1) =
-        (2 * (n % r * q * (r - 1)) + r * (r - 1) * q ^ 2) * r := by grind
+      n % r * (n.euclideanDiv r hr.ne') * (r ∸ 1) +
+        Nat.euclideanDiv (r * (r ∸ 1) * (n.euclideanDiv r hr.ne') ^ 2) 2 := by
+    have expand (q : ℕ) : (n % r + r * q + n % r) * (r * q) * (r ∸ 1) =
+        (2 * (n % r * q * (r ∸ 1)) + r * (r ∸ 1) * q ^ 2) * r := by grind
     have hsplit := Nat.euclideanDiv_mul_add_mod n r hr.ne'
     rw [add_comm] at hsplit
-    nth_rw 1 [← hsplit, Nat.sq_sub_sq, add_tsub_cancel_left, expand]
+    nth_rw 1 [← hsplit, Nat.sq_monus_sq, Nat.add_monus_cancel_left, expand]
     have reduce (a : ℕ) :
         Nat.euclideanDiv (a * r) (2 * r) (Nat.mul_ne_zero two_ne_zero hr.ne') =
           Nat.euclideanDiv a 2 := by
@@ -398,30 +399,30 @@ theorem turanNumber_eq {n r : ℕ} (hr : 0 < r) :
       rw [mul_right_comm 2 r, ← add_mul, Nat.euclideanDiv_mul_add_mod]
     rw [reduce, add_comm (2 * _), Nat.euclideanDiv_add_mul, add_comm]
   rcases lt_or_ge n r with h | h
-  · rw [Nat.mod_eq_of_lt h, tsub_self, zero_mul, Nat.euclideanDiv_zero, zero_add]
+  · rw [Nat.mod_eq_of_lt h, Nat.monus_self, zero_mul, Nat.euclideanDiv_zero, zero_add]
     have := card_edgeFinset_top_eq_card_choose_two (V := Fin n)
     rw [Fintype.card_fin] at this; convert! this
     rw [turanGraph_eq_top]; exact .inr h.le
-  · let n' := n - r
+  · let n' := n ∸ r
     have n'r : n = n' + r := by lia
     rw [n'r, turanNumber_add, turanNumber_eq hr, ring₁, ring₁]
     have hsucc : Nat.euclideanDiv (n' + r) r hr.ne' = Nat.euclideanDiv n' r hr.ne' + 1 := by
       simpa only [mul_one] using Nat.euclideanDiv_add_mul n' 1 hr.ne'
     rw [add_rotate, ← add_assoc, Nat.add_mod_right, hsucc]
     congr 1
-    have rd : 2 ∣ r * (r - 1) := (Nat.even_mul_pred_self _).two_dvd
+    have rd : 2 ∣ r * (r ∸ 1) := (Nat.even_mul_pred_self _).two_dvd
     have hscale (k : ℕ) :
-        Nat.euclideanDiv (r * (r - 1) * k) 2 = r.choose 2 * k := by
+        Nat.euclideanDiv (r * (r ∸ 1) * k) 2 = r.choose 2 * k := by
       obtain ⟨a, ha⟩ := rd
       rw [Nat.choose_two_right, ha, Nat.euclideanDiv_mul_left_cancel, mul_assoc,
         Nat.euclideanDiv_mul_left_cancel]
     simp_rw [hscale]
-    have ring₂ (q : ℕ) : n' % r * (q + 1) * (r - 1) + r.choose 2 * (q + 1) ^ 2 =
-        n' % r * (q + 1) * (r - 1) + r.choose 2 +
+    have ring₂ (q : ℕ) : n' % r * (q + 1) * (r ∸ 1) + r.choose 2 * (q + 1) ^ 2 =
+        n' % r * (q + 1) * (r ∸ 1) + r.choose 2 +
         r.choose 2 * 2 * q + r.choose 2 * q ^ 2 := by grind
     rw [ring₂, ← add_assoc]; congr 1
     rw [← add_rotate, ← add_rotate _ _ (r.choose 2)]; congr 1
-    have hchoose : r.choose 2 * 2 = r * (r - 1) := by
+    have hchoose : r.choose 2 * 2 = r * (r ∸ 1) := by
       rw [Nat.choose_two_right, Nat.mul_comm _ 2, Nat.mul_euclideanDiv_cancel two_ne_zero rd]
     rw [hchoose, mul_add_one, add_mul, ← add_assoc, ← add_rotate, add_comm _ (_ * _)]; congr 1
     rw [← mul_rotate, ← add_mul, add_comm, mul_comm _ r, Nat.euclideanDiv_mul_add_mod]
@@ -436,9 +437,9 @@ lemma turanNumber_two : turanNumber n 2 = Nat.euclideanDiv (n ^ 2) 4 := by
   have hz : Nat.euclideanDiv (s ^ 2) 4 = 0 := Nat.euclideanDiv_eq_zero_of_lt (by decide) (by
     obtain rfl | rfl : s = 0 ∨ s = 1 := by omega
     all_goals decide)
-  simp only [show 2 - 1 = 1 by decide, mul_one]
-  change Nat.euclideanDiv (n ^ 2 - s ^ 2) 4 _ + s.choose 2 = Nat.euclideanDiv (n ^ 2) 4
-  rw [hpow, Nat.add_sub_cancel_left, Nat.euclideanDiv_mul_left_cancel,
+  simp only [show 2 ∸ 1 = 1 by decide, mul_one]
+  change Nat.euclideanDiv (n ^ 2 ∸ s ^ 2) 4 _ + s.choose 2 = Nat.euclideanDiv (n ^ 2) 4
+  rw [hpow, Nat.add_monus_cancel_left, Nat.euclideanDiv_mul_left_cancel,
     Nat.choose_eq_zero_of_lt hs, add_zero, Nat.euclideanDiv_add_mul, hz, zero_add]
 
 lemma turanNumber_three : turanNumber n 3 = Nat.euclideanDiv (n ^ 2) 3 := by
@@ -453,32 +454,32 @@ lemma turanNumber_three : turanNumber n 3 = Nat.euclideanDiv (n ^ 2) 3 := by
     · simp
     · exact Nat.euclideanDiv_eq_of_remainder (r := 1) (by decide) (by decide) (by decide)
     · exact Nat.euclideanDiv_eq_of_remainder (r := 1) (by decide) (by decide) (by decide)
-  have hscale (a : ℕ) : 3 * a * (3 - 1) = 6 * a := by grind
-  change Nat.euclideanDiv ((n ^ 2 - s ^ 2) * (3 - 1)) 6 _ + s.choose 2 =
+  have hscale (a : ℕ) : 3 * a * (3 ∸ 1) = 6 * a := by grind
+  change Nat.euclideanDiv ((n ^ 2 ∸ s ^ 2) * (3 ∸ 1)) 6 _ + s.choose 2 =
     Nat.euclideanDiv (n ^ 2) 3
-  rw [hpow, Nat.add_sub_cancel_left, hscale, Nat.euclideanDiv_mul_left_cancel,
+  rw [hpow, Nat.add_monus_cancel_left, hscale, Nat.euclideanDiv_mul_left_cancel,
     Nat.euclideanDiv_add_mul, hchoose, add_comm]
 
 /-- A looser, but simpler than `turanNumber_eq`, bound on `turanNumber n r`. -/
-theorem mul_turanNumber_le : 2 * r * turanNumber n r ≤ (r - 1) * n ^ 2 := by
+theorem mul_turanNumber_le : 2 * r * turanNumber n r ≤ (r ∸ 1) * n ^ 2 := by
   rcases r.eq_zero_or_pos with rfl | hr
   · simp
   rw [turanNumber_eq hr, mul_add]
   refine (Nat.add_le_add_right ((Nat.le_euclideanDiv_iff_mul_le
     (Nat.mul_ne_zero two_ne_zero hr.ne')).1 le_rfl) _).trans ?_
-  rw [tsub_mul, ← Nat.sub_add_comm]; swap
+  rw [Nat.monus_mul, ← Nat.monus_add_comm]; swap
   · grw [Nat.mod_le]
     exact Nat.zero_le _
-  have hchoose : 2 * (n % r).choose 2 = n % r * (n % r - 1) := by
-    rw [Nat.choose_two_right,
-      Nat.mul_euclideanDiv_cancel two_ne_zero (Nat.even_mul_pred_self _).two_dvd]
-  rw [Nat.sub_le_iff_le_add, mul_comm, Nat.add_le_add_iff_left, mul_right_comm 2 r, hchoose]
+  have hchoose : 2 * (n % r).choose 2 = n % r * (n % r ∸ 1) := by
+    have hdiv : 2 ∣ n % r * (n % r ∸ 1) := (Nat.even_mul_pred_self _).two_dvd
+    rw [Nat.choose_two_right, Nat.mul_euclideanDiv_cancel two_ne_zero hdiv]
+  rw [Nat.monus_le_iff_le_add, mul_comm, Nat.add_le_add_iff_left, mul_right_comm 2 r, hchoose]
   calc
-    _ = n % r * (r * (n % r - 1)) := by ac_rfl
-    _ ≤ n % r * (n % r * (r - 1)) := by
+    _ = n % r * (r * (n % r ∸ 1)) := by ac_rfl
+    _ ≤ n % r * (n % r * (r ∸ 1)) := by
       apply Nat.mul_le_mul_left
-      rw [Nat.mul_sub_left_distrib, Nat.mul_sub_left_distrib, mul_one, mul_one, Nat.mul_comm r]
-      exact Nat.sub_le_sub_left (Nat.mod_lt _ hr).le _
+      rw [Nat.mul_monus, Nat.mul_monus, mul_one, mul_one, Nat.mul_comm r]
+      exact Nat.monus_le_monus_left (Nat.mod_lt _ hr).le _
     _ = _ := by rw [sq]; ac_rfl
 
 theorem CliqueFree.card_edgeFinset_le (cf : G.CliqueFree (r + 1)) :

@@ -8,6 +8,7 @@ module
 public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
 public import Mathlib.Data.Finset.Prod
 public import Mathlib.Data.Finset.Sum
+public import Mathlib.Data.Nat.Monus
 
 /-!
 # Big operators
@@ -659,9 +660,9 @@ lemma prod_pow_eq_pow_sum (s : Finset ι) (f : ι → ℕ) (a : M) :
 
 @[to_additive]
 theorem prod_flip {n : ℕ} (f : ℕ → M) :
-    (∏ r ∈ range (n + 1), f (n - r)) = ∏ k ∈ range (n + 1), f k := by
+    (∏ r ∈ range (n + 1), f (n ∸ r)) = ∏ k ∈ range (n + 1), f k := by
   induction n with
-  | zero => rw [prod_range_one, prod_range_one]
+  | zero => rw [prod_range_one, prod_range_one, Nat.monus_zero]
   | succ n ih =>
     rw [prod_range_succ', prod_range_succ _ (Nat.succ n)]
     simp [← ih]
@@ -920,7 +921,7 @@ lemma eq_prod_range_div (f : ℕ → G) (n : ℕ) : f n = f 0 * ∏ i ∈ range 
 
 @[to_additive]
 lemma eq_prod_range_div' (f : ℕ → G) (n : ℕ) :
-    f n = ∏ i ∈ range (n + 1), if i = 0 then f 0 else f i / f (i - 1) := by
+    f n = ∏ i ∈ range (n + 1), if i = 0 then f 0 else f i / f (i ∸ 1) := by
   conv_lhs => rw [Finset.eq_prod_range_div f]
   simp [Finset.prod_range_succ', mul_comm]
 
@@ -962,6 +963,13 @@ lemma sum_tsub_distrib (s : Finset ι) {f g : ι → M} (hfg : ∀ x ∈ s, g x 
 end OrderedSub
 
 section Nat
+
+lemma sum_monus_distrib (s : Finset ι) {f g : ι → ℕ} (hfg : ∀ x ∈ s, g x ≤ f x) :
+    ∑ x ∈ s, (f x ∸ g x) = (∑ x ∈ s, f x) ∸ ∑ x ∈ s, g x := by
+  have hadd : (∑ x ∈ s, g x) + ∑ x ∈ s, (f x ∸ g x) = ∑ x ∈ s, f x := by
+    rw [← sum_add_distrib]
+    exact sum_congr rfl fun x hx => Nat.add_monus_cancel_of_le (hfg x hx)
+  rw [← hadd, Nat.add_monus_cancel_left]
 
 lemma card_eq_sum_ones (s : Finset ι) : #s = ∑ _ ∈ s, 1 := by simp
 

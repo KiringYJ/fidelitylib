@@ -628,7 +628,8 @@ lemma orthogonalProjectionSpan_eq_point (s : Simplex 𝕜 P 0) (p : P) :
 
 lemma orthogonalProjectionSpan_faceOpposite_eq_point_rev (s : Simplex 𝕜 P 1) (i : Fin 2)
     (p : P) : (s.faceOpposite i).orthogonalProjectionSpan p = s.points i.rev := by
-  simp [faceOpposite_point_eq_point_rev]
+  exact (orthogonalProjectionSpan_eq_point (s.faceOpposite i) p).trans
+    (s.faceOpposite_point_eq_point_rev i 0)
 
 variable [MetricSpace P₂] [NormedAddTorsor V₂ P₂]
 

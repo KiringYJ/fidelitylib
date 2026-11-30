@@ -5,6 +5,7 @@ Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, M
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.List.Defs
 public import Mathlib.Tactic.Common
 public import Mathlib.Logic.Function.Iterate
@@ -47,7 +48,8 @@ theorem take_one_drop_eq_of_lt_length {l : List α} {n : ℕ} (h : n < l.length)
 
 @[simp] lemma take_eq_left_iff {x y : List α} {n : ℕ} :
     (x ++ y).take n = x.take n ↔ y = [] ∨ n ≤ x.length := by
-  simp [take_append, Nat.sub_eq_zero_iff_le, Or.comm]
+  have htake : (x ++ y).take n = x.take n ++ y.take (n ∸ x.length) := take_append
+  simp [htake, Nat.monus_eq_zero_iff_le, Or.comm]
 
 @[simp] lemma left_eq_take_iff {x y : List α} {n : ℕ} :
     x.take n = (x ++ y).take n ↔ y = [] ∨ n ≤ x.length := by
@@ -72,13 +74,13 @@ theorem cons_get_drop_succ {l : List α} {n} :
     l.get n :: l.drop (n.1 + 1) = l.drop n.1 :=
   (drop_eq_getElem_cons n.2).symm
 
-lemma drop_length_sub_one {l : List α} (h : l ≠ []) : l.drop (l.length - 1) = [l.getLast h] := by
+lemma drop_length_sub_one {l : List α} (h : l ≠ []) : l.drop (l.length ∸ 1) = [l.getLast h] := by
   induction l with
   | nil => aesop
   | cons a l ih =>
     by_cases hl : l = []
     · simp_all
-    rw [length_cons, Nat.add_one_sub_one, List.drop_length_cons hl a]
+    rw [length_cons, Nat.add_one_monus_one, List.drop_length_cons hl a]
     simp [getLast_cons, hl]
 
 /-- Applying `tail` to a list `n` times is equivalent to dropping `n` elements. -/
@@ -91,13 +93,14 @@ section TailDropLast
 
 variable (l : List α) (n : ℕ)
 
-theorem tail_take_eq_take_tail : (l.take n).tail = l.tail.take (n - 1) := by
-  ext
-  grind
+theorem tail_take_eq_take_tail : (l.take n).tail = l.tail.take (n ∸ 1) := by
+  cases n <;> cases l <;> simp
 
-theorem dropLast_take_eq_take_dropLast : (l.take n).dropLast = l.dropLast.take (n - 1) := by
-  ext
-  grind
+theorem dropLast_take_eq_take_dropLast : (l.take n).dropLast = l.dropLast.take (n ∸ 1) := by
+  have dropLast_monus (xs : List α) : xs.dropLast = xs.take (xs.length ∸ 1) := dropLast_eq_take
+  rw [dropLast_monus, dropLast_monus, take_take, take_take, length_take]
+  congr 1
+  lia
 
 theorem tail_drop_eq_drop_tail : (l.drop n).tail = l.tail.drop n := by
   ext
@@ -186,10 +189,14 @@ theorem dropSlice_eq (xs : List α) (n m : ℕ) : dropSlice n m xs = xs.take n +
 
 @[simp, grind =]
 theorem length_dropSlice (i j : ℕ) (xs : List α) :
-    (dropSlice i j xs).length = xs.length - min j (xs.length - i) := by
-  induction xs generalizing i j with cases i with grind [dropSlice]
+    (dropSlice i j xs).length = xs.length ∸ min j (xs.length ∸ i) := by
+  rw [dropSlice_eq, length_append, length_take,
+    show (xs.drop (i + j)).length = xs.length ∸ (i + j) from length_drop]
+  lia
 
 theorem length_dropSlice_lt (i j : ℕ) (hj : 0 < j) (xs : List α) (hi : i < xs.length) :
-    (dropSlice i j xs).length < xs.length := by grind
+    (dropSlice i j xs).length < xs.length := by
+  rw [length_dropSlice]
+  exact Nat.monus_lt (Nat.zero_lt_of_lt hi) (Nat.lt_min.mpr ⟨hj, Nat.monus_pos_of_lt hi⟩)
 
 end List

@@ -5,6 +5,7 @@ Authors: Jeremy Tan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.Enumerative.Catalan.Tree
 
 import Batteries.Data.List.Count
@@ -59,6 +60,14 @@ lemma DyckStep.dichotomy (s : DyckStep) : s = U ∨ s = D := by cases s <;> taut
 
 open DyckStep
 
+private theorem take_append_monus {l r : List DyckStep} {n : ℕ} :
+    (l ++ r).take n = l.take n ++ r.take (n ∸ l.length) :=
+  List.take_append
+
+private theorem dropLast_eq_take_monus (l : List DyckStep) :
+    l.dropLast = l.take (l.length ∸ 1) :=
+  List.dropLast_eq_take
+
 /-- A Dyck word is a list of `DyckStep`s with as many `U`s as `D`s and with every prefix having
 at least as many `U`s as `D`s. -/
 @[ext]
@@ -77,7 +86,7 @@ instance : Coe DyckWord (List DyckStep) := ⟨DyckWord.toList⟩
 instance : Add DyckWord where
   add p q := ⟨p ++ q, by
     simp only [count_append, p.count_U_eq_count_D, q.count_U_eq_count_D], by
-    simp only [take_append, count_append]
+    simp only [take_append_monus, count_append]
     exact fun _ ↦ add_le_add (p.count_D_le_count_U _) (q.count_D_le_count_U _)⟩
 
 instance : Zero DyckWord := ⟨[], by simp, by simp⟩
@@ -122,8 +131,9 @@ lemma head_eq_U (p : DyckWord) (h) : p.toList.head h = U := by
 lemma getLast_eq_D (p : DyckWord) (h) : p.toList.getLast h = D := by
   by_contra f; have s := p.count_U_eq_count_D
   rw [← dropLast_append_getLast h, (dichotomy _).resolve_right f] at s
-  simp_rw [dropLast_eq_take, count_append, count_singleton', ite_true, reduceCtorEq, ite_false] at s
-  have := p.count_D_le_count_U (p.toList.length - 1); lia
+  simp_rw [dropLast_eq_take_monus, count_append, count_singleton', ite_true, reduceCtorEq,
+    ite_false] at s
+  have := p.count_D_le_count_U (p.toList.length ∸ 1); lia
 
 include h in
 lemma cons_tail_dropLast_concat : U :: p.toList.dropLast.tail ++ [D] = p := by
@@ -166,7 +176,7 @@ def nest : DyckWord where
   toList := [U] ++ p ++ [D]
   count_U_eq_count_D := by simp [p.count_U_eq_count_D]
   count_D_le_count_U i := by
-    simp only [take_append, count_append]
+    simp only [take_append_monus, count_append]
     rw [← add_rotate (count D _), ← add_rotate (count U _)]
     apply add_le_add _ (p.count_D_le_count_U _)
     rcases i.eq_zero_or_pos with hi | hi; · simp [hi]
@@ -186,7 +196,7 @@ def IsNested : Prop :=
 protected lemma IsNested.nest : p.nest.IsNested := ⟨nest_ne_zero, fun i lb ub ↦ by
   simp_rw [nest, length_append, length_singleton] at ub ⊢
   rw [take_append_of_le_length (by rw [singleton_append, length_cons]; lia),
-    take_append, take_of_length_le (by rw [length_singleton]; lia),
+    take_append_monus, take_of_length_le (by rw [length_singleton]; lia),
     length_singleton, singleton_append, count_cons_of_ne (by simp), count_cons_self,
     Nat.lt_add_one_iff]
   exact p.count_D_le_count_U _⟩
@@ -202,18 +212,18 @@ def denest (hn : p.IsNested) : DyckWord where
   count_D_le_count_U i := by
     replace h := toList_ne_nil.mpr hn.1
     have l1 : p.toList.take 1 = [p.toList.head h] := by rcases p with - | - <;> tauto
-    have l3 : p.toList.length - 1 = p.toList.length - 1 - 1 + 1 := by
+    have l3 : p.toList.length ∸ 1 = p.toList.length ∸ 1 ∸ 1 + 1 := by
       rcases p with - | ⟨s, ⟨- | ⟨t, r⟩⟩⟩
       · tauto
       · rename_i bal _
         cases s <;> simp at bal
       · tauto
-    rw [← drop_one, take_drop, dropLast_eq_take, take_take]
-    have ub : min (1 + i) (p.toList.length - 1) < p.toList.length :=
-      (min_le_right _ p.toList.length.pred).trans_lt (Nat.pred_lt ((length_pos_iff.mpr h).ne'))
-    have lb : 0 < min (1 + i) (p.toList.length - 1) := by omega
+    rw [← drop_one, take_drop, dropLast_eq_take_monus, take_take]
+    have ub : min (1 + i) (p.toList.length ∸ 1) < p.toList.length :=
+      (min_le_right _ _).trans_lt (Nat.monus_one_lt ((length_pos_iff.mpr h).ne'))
+    have lb : 0 < min (1 + i) (p.toList.length ∸ 1) := by omega
     have eq := hn.2 lb ub
-    set j := min (1 + i) (p.toList.length - 1)
+    set j := min (1 + i) (p.toList.length ∸ 1)
     rw [← (p.toList.take j).take_append_drop 1, count_append, count_append, take_take,
       min_eq_left (by lia), l1, head_eq_U] at eq
     simp only [count_singleton', ite_true] at eq
@@ -273,8 +283,8 @@ lemma firstReturn_lt_length : p.firstReturn < p.toList.length := by
   rw [← length_range (n := p.toList.length)]
   apply findIdx_lt_length_of_exists
   simp only [mem_range, decide_eq_true_eq]
-  use p.toList.length - 1
-  exact ⟨by lia, by rw [Nat.sub_add_cancel lp, take_of_length_le (le_refl _),
+  use p.toList.length ∸ 1
+  exact ⟨by lia, by rw [Nat.monus_add_cancel_of_le lp, take_of_length_le (le_refl _),
     p.count_U_eq_count_D]⟩
 
 set_option backward.isDefEq.respectTransparency false in
@@ -299,10 +309,10 @@ lemma firstReturn_add : (p + q).firstReturn = if p = 0 then q.firstReturn else p
   · simp_rw [u, decide_eq_true_eq, getElem_range]
     have v := firstReturn_lt_length h
     constructor
-    · rw [take_append, show p.firstReturn + 1 - p.toList.length = 0 by lia,
+    · rw [take_append_monus, show p.firstReturn + 1 ∸ p.toList.length = 0 by lia,
         take_zero, append_nil, count_take_firstReturn_add_one h]
     · intro j hj
-      rw [take_append, show j + 1 - p.toList.length = 0 by lia,
+      rw [take_append_monus, show j + 1 ∸ p.toList.length = 0 by lia,
         take_zero, append_nil]
       simpa using (count_D_lt_count_U_of_lt_firstReturn hj).ne'
   · rw [length_range, u, length_append]
@@ -317,8 +327,8 @@ lemma firstReturn_nest : p.nest.firstReturn = p.toList.length + 1 := by
     · rw [take_of_length_le (by simp), ← u, p.nest.count_U_eq_count_D]
     · intro j hj
       simp_rw [cons_append, take_succ_cons, count_cons, beq_self_eq_true, ite_true,
-        beq_iff_eq, reduceCtorEq, ite_false, take_append,
-        show j - p.toList.length = 0 by lia, take_zero, append_nil]
+        beq_iff_eq, reduceCtorEq, ite_false, take_append_monus,
+        show j ∸ p.toList.length = 0 by lia, take_zero, append_nil]
       have := p.count_D_le_count_U j
       simp only [add_zero, decide_eq_false_iff_not, ne_eq]
       lia
@@ -335,7 +345,7 @@ def insidePart : DyckWord :=
       simp only [take, length_take, lt_min_iff] at ub ⊢
       replace ub := ub.1
       rw [take_take, min_eq_left ub.le]
-      rw [show i = i - 1 + 1 by lia] at ub ⊢
+      rw [show i = i ∸ 1 + 1 by lia] at ub ⊢
       rw [Nat.add_lt_add_iff_right] at ub
       exact count_D_lt_count_U_of_lt_firstReturn ub⟩
 
@@ -431,15 +441,15 @@ lemma infix_of_le (h : p ≤ q) : p.toList <:+: q.toList := by
 
 lemma le_of_suffix (h : p.toList <:+ q.toList) : p ≤ q := by
   obtain ⟨r', h⟩ := h
-  have hc : (q.toList.take (q.toList.length - p.toList.length)).count U =
-      (q.toList.take (q.toList.length - p.toList.length)).count D := by
+  have hc : (q.toList.take (q.toList.length ∸ p.toList.length)).count U =
+      (q.toList.take (q.toList.length ∸ p.toList.length)).count D := by
     have hq := q.count_U_eq_count_D
     rw [← h] at hq ⊢
     rw [count_append, count_append, p.count_U_eq_count_D, Nat.add_right_cancel_iff] at hq
     simp [hq]
   let r : DyckWord := q.take _ hc
   have e : r' = r := by
-    simp_rw [r, take, ← h, length_append, add_tsub_cancel_right, take_left']
+    simp_rw [r, take, ← h, length_append, Nat.add_monus_cancel_right, take_left']
   rw [e] at h; replace h : r + p = q := DyckWord.ext h; rw [← h]; exact le_add_self ..
 
 /-- Partial order on Dyck words: `p ≤ q` if a (possibly empty) sequence of

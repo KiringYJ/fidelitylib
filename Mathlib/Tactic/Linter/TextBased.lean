@@ -359,8 +359,8 @@ def findBadUnicodeAux (s : String) (pos : s.Pos) (c : Char)
       else
         err
     | some cₙ =>
-      have : posₙ.remainingBytes < pos.remainingBytes :=
-          (pos.lt_iff_remainingBytes_lt posₙ).mp pos.lt_next
+      have : s.utf8ByteSize ∸ posₙ.offset.byteIdx < s.utf8ByteSize ∸ pos.offset.byteIdx :=
+        Nat.monus_lt_monus_left (pos.byteIdx_lt_utf8ByteSize (String.Pos.ne_of_lt h)) pos.lt_next
       if ! isAllowedCharacter c then
         -- bad: character not allowed.
         findBadUnicodeAux s posₙ cₙ (err.push (.unwantedUnicode c))
@@ -387,7 +387,8 @@ def findBadUnicodeAux (s : String) (pos : s.Pos) (c : Char)
         findBadUnicodeAux s posₙ cₙ err
   else
     err
-termination_by pos.remainingBytes
+termination_by s.utf8ByteSize ∸ pos.offset.byteIdx
+decreasing_by all_goals exact this
 
 /-- Creates `StyleError`s for bad usage of unicode characters. -/
 @[inline]
@@ -483,7 +484,7 @@ def lintFile (opts : LinterOptions) (path : FilePath) (exceptions : Array ErrorC
       changed := Array.ofFn fun (lineIdx : Fin changed.size) ↦
         -- check if any exception applies:
         if new_errors.any fun (e, idx) ↦
-          (idx - 1 == lineIdx) -- Subtract 1 since linter's line numbers are one-based
+          (idx ∸ 1 == lineIdx) -- Subtract 1 since linter's line numbers are one-based
           ∧ (ErrorContext.find?_comparable ⟨e, lineIdx, path⟩ exceptions).isNone
         then
           c[lineIdx]! -- no exception applies. Assign linter's suggestion.

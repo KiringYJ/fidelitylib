@@ -5,6 +5,7 @@ Authors: Kevin H. Wilson, Alastair Irving
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 public import Mathlib.Data.Set.Function
 
@@ -109,10 +110,10 @@ theorem AntitoneOn.integral_le_sum (hf : AntitoneOn f (Icc x₀ (x₀ + a))) :
 
 theorem AntitoneOn.integral_le_sum_Ico (hab : a ≤ b) (hf : AntitoneOn f (Set.Icc a b)) :
     ∫ x in a..b, f x ≤ ∑ x ∈ .Ico a b, f x := by
-  suffices ∫ x in a..a + ↑(b - a), f x ≤ ∑ x ∈ .Ico (0 + a) (b - a + a), f x by simp_all
+  suffices ∫ x in a..a + ↑(b ∸ a), f x ≤ ∑ x ∈ .Ico (0 + a) (b ∸ a + a), f x by simp_all
   rw [← Finset.sum_Ico_add, Nat.Ico_zero_eq_range]
-  suffices ∫ x in a..a + ↑(b - a), f x ≤ ∑ x ∈ .range (b - a), f (a + x) by simp_all
-  exact AntitoneOn.integral_le_sum (by simp only [hf, hab, Nat.cast_sub, add_sub_cancel])
+  suffices ∫ x in a..a + ↑(b ∸ a), f x ≤ ∑ x ∈ .range (b ∸ a), f (a + x) by simp_all
+  exact AntitoneOn.integral_le_sum (by simp only [hf, hab, Nat.cast_monus, add_sub_cancel])
 
 theorem AntitoneOn.sum_le_integral_of_integrableOn (hf : AntitoneOn f (Ioc x₀ (x₀ + a)))
     (hfi : IntegrableOn f (Icc x₀ (x₀ + a))) :
@@ -137,9 +138,9 @@ theorem AntitoneOn.sum_le_integral (hf : AntitoneOn f (Icc x₀ (x₀ + a))) :
 
 theorem AntitoneOn.sum_le_integral_Ico (hab : a ≤ b) (hf : AntitoneOn f (Icc a b)) :
     ∑ i ∈ .Ico a b, f ↑(i + 1) ≤ ∫ x in a..b, f x := by
-  suffices ∑ i ∈ .Ico (0 + a) (b - a + a), f ↑(i + 1) ≤ ∫ x in a..a + ↑(b - a), f x by simp_all
+  suffices ∑ i ∈ .Ico (0 + a) (b ∸ a + a), f ↑(i + 1) ≤ ∫ x in a..a + ↑(b ∸ a), f x by simp_all
   simp_rw [← Finset.sum_Ico_add, Nat.Ico_zero_eq_range, add_assoc]
-  suffices ∑ x ∈ .range (b - a), f (a + ↑(x + 1)) ≤ ∫ x in a..a + ↑(b - a), f x by simp_all
+  suffices ∑ x ∈ .range (b ∸ a), f (a + ↑(x + 1)) ≤ ∫ x in a..a + ↑(b ∸ a), f x by simp_all
   exact AntitoneOn.sum_le_integral (by simp [hf, hab])
 
 theorem MonotoneOn.sum_le_integral_of_integrableOn (hf : MonotoneOn f (Ico x₀ (x₀ + a)))
@@ -175,8 +176,9 @@ theorem MonotoneOn.integral_le_sum_Ico (hab : a ≤ b) (hf : MonotoneOn f (Set.I
   exact hf.neg.sum_le_integral_Ico hab
 
 lemma sum_mul_Ico_le_integral_of_monotone_antitone
-    (hab : a ≤ b) (hf : MonotoneOn f (Icc a b)) (hg : AntitoneOn g (Icc (a - 1) (b - 1)))
-    (fpos : 0 ≤ f a) (gpos : 0 ≤ g (b - 1)) :
+    (hab : a ≤ b) (hf : MonotoneOn f (Icc a b))
+    (hg : AntitoneOn g (Icc ((a : ℝ) - 1) ((b : ℝ) - 1)))
+    (fpos : 0 ≤ f a) (gpos : 0 ≤ g ((b : _root_.Real) - 1)) :
     ∑ i ∈ .Ico a b, f i * g i ≤ ∫ x in a..b, f x * g (x - 1) := by
   apply sum_Ico_le_integral_of_le (f := fun x ↦ f x * g x) hab
   · intro i hi x hx
@@ -194,8 +196,9 @@ lemma sum_mul_Ico_le_integral_of_monotone_antitone
     apply hg <;> grind
 
 lemma integral_le_sum_mul_Ico_of_antitone_monotone
-    (hab : a ≤ b) (hf : AntitoneOn f (Icc a b)) (hg : MonotoneOn g (Icc (a - 1) (b - 1)))
-    (fpos : 0 ≤ f b) (gpos : 0 ≤ g (a - 1)) :
+    (hab : a ≤ b) (hf : AntitoneOn f (Icc a b))
+    (hg : MonotoneOn g (Icc ((a : ℝ) - 1) ((b : ℝ) - 1)))
+    (fpos : 0 ≤ f b) (gpos : 0 ≤ g ((a : _root_.Real) - 1)) :
     ∫ x in a..b, f x * g (x - 1) ≤ ∑ i ∈ .Ico a b, f i * g i := by
   apply integral_le_sum_Ico_of_le (f := fun x ↦ f x * g x) hab
   · intro i hi x hx
@@ -280,13 +283,14 @@ theorem AntitoneOn.tsum_le_integral (anti : AntitoneOn f (Ici 0))
 
 /-- Bounds the difference between a sum and its partial sums by an integral. -/
 theorem AntitoneOn.abs_tsum_sub_sum_range_le_integral {N : ℕ} (hN : 1 ≤ N)
-    (anti : AntitoneOn f (Ici (N - 1 : ℝ)))
-    (integrable : IntegrableOn f (Ioi (N - 1 : ℝ))) (nonneg : ∀ t ∈ Ioi (N - 1 : ℝ), 0 ≤ f t) :
-    |(∑' (n : ℕ), f n) - ∑ n ∈ Finset.range N, f n| ≤ ∫ x in Ioi (N - 1 : ℝ), f x := by
+    (anti : AntitoneOn f (Ici ((N : _root_.Real) - 1 : ℝ)))
+    (integrable : IntegrableOn f (Ioi ((N : ℝ) - 1 : ℝ)))
+    (nonneg : ∀ t ∈ Ioi ((N : ℝ) - 1 : ℝ), 0 ≤ f t) :
+    |(∑' (n : ℕ), f n) - ∑ n ∈ Finset.range N, f n| ≤ ∫ x in Ioi ((N : ℝ) - 1 : ℝ), f x := by
   rw [← (AntitoneOn.summable_of_integrableOn_Ioi (mod_cast anti) (mod_cast integrable)
     (mod_cast nonneg)).sum_add_tsum_nat_add N, add_sub_cancel_left,
     abs_of_nonneg (tsum_nonneg <| by grind)]
-  convert! AntitoneOn.tsum_comp_add_le_integral (N - 1) (mod_cast anti) (mod_cast integrable)
+  convert! AntitoneOn.tsum_comp_add_le_integral (N ∸ 1) (mod_cast anti) (mod_cast integrable)
       (mod_cast nonneg) using 1
   · congr; ext; congr 2; grind
   · norm_cast

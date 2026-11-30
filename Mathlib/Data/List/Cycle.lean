@@ -5,6 +5,7 @@ Authors: Yakov Pechersky
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Fintype.List
 public import Mathlib.Data.Fintype.OfMap
 public import Mathlib.Data.Fin.Basic
@@ -165,18 +166,13 @@ theorem next_cons_concat (y : α) (hy : x ≠ y) (hx : x ∉ l)
 
 theorem next_getLast_cons (h : x ∈ l) (y : α) (h : x ∈ y :: l) (hy : x ≠ y)
     (hx : x = getLast (y :: l) (cons_ne_nil _ _)) (hl : Nodup l) : next (y :: l) x h = y := by
-  rw [next, get, ← dropLast_append_getLast (cons_ne_nil y l), hx, nextOr_concat]
-  subst hx
-  intro H
-  obtain ⟨_ | k, hk, hk'⟩ := getElem_of_mem H
-  · grind
-  suffices k + 1 = l.length by simp [this] at hk
-  rcases l with - | ⟨hd, tl⟩
-  · simp at hk
-  · rw [nodup_iff_injective_get] at hl
-    rw [length, Nat.succ_inj]
-    exact Fin.val_eq_of_eq <| @hl ⟨k, Nat.lt_of_succ_lt <| by simpa using hk⟩
-      ⟨tl.length, by simp⟩ (by grind)
+  induction l using List.reverseRecOn with
+  | nil => simp_all
+  | append_singleton init last _ =>
+    have hlast : x = last := by simpa only [← cons_append, getLast_concat] using hx
+    subst last
+    apply next_cons_concat init x y hy
+    exact (nodup_cons.mp (nodup_append_comm.mp hl)).1
 
 theorem prev_getLast_cons' (y : α) (hxy : x ∈ y :: l) (hx : x = y) :
     prev (y :: l) x hxy = getLast (y :: l) (cons_ne_nil _ _) := by cases l <;> simp [prev, hx]
@@ -249,83 +245,124 @@ theorem nextOr_eq_getElem_idxOf_succ_of_mem_dropLast {l : List α} {a : α} (ha 
 
 theorem nextOr_infix_of_mem_dropLast {l : List α} {a : α} (ha : a ∈ l.dropLast) (d : α) :
     [a, l.nextOr a d] <:+: l := by
-  refine infix_iff_getElem?.mpr ⟨l.idxOf a, ?_, fun i hi ↦ ?_⟩
-  · have ⟨_, _⟩ := l.dropLast_prefix
-    grind
-  by_cases hi₁ : i = 1
-  · grind [next, nextOr_eq_getElem?_idxOf_succ_of_mem_dropLast]
-  · grind [getElem?_idxOf, mem_of_mem_dropLast]
+  induction l with
+  | nil => cases ha
+  | cons x l ih =>
+    cases l with
+    | nil => simp at ha
+    | cons y l =>
+      by_cases hx : a = x
+      · subst a
+        rw [nextOr_self_cons_cons]
+        exact ⟨[], l, rfl⟩
+      · rw [nextOr_cons_of_ne _ _ _ _ hx]
+        refine (ih ?_).trans (suffix_cons x _).isInfix
+        simpa [dropLast_cons_of_ne_nil (cons_ne_nil _ _), hx] using ha
 
 theorem nextOr_getLast_of_notMem_dropLast {l : List α} (hl : l ≠ []) (h : l.getLast hl ∉ l.dropLast)
     (d : α) : l.nextOr (l.getLast hl) d = d := by
-  match l with
-  | nil | [_] => simp
-  | x :: y :: tail =>
-    unfold nextOr
-    split_ifs with h'
-    · grind
-    apply nextOr_getLast_of_notMem_dropLast
-    grind
+  rcases eq_nil_or_concat l with rfl | ⟨xs, x, rfl⟩
+  · contradiction
+  · have hx : x ∉ xs := by
+      simpa only [concat_eq_append, getLast_append_singleton, dropLast_concat] using h
+    simpa only [concat_eq_append, getLast_append_singleton] using nextOr_concat d hx
 
 theorem next_getLast_eq_head_of_notMem_dropLast {l : List α} (hl : l ≠ [])
-    (h : l.getLast hl ∉ l.dropLast) : l.next (l.getLast hl) (getLast_mem hl) = l.head hl :=
-  nextOr_getLast_of_notMem_dropLast hl h _ |>.trans <| by grind
+    (h : l.getLast hl ∉ l.dropLast) : l.next (l.getLast hl) (getLast_mem hl) = l.head hl := by
+  rw [next, nextOr_getLast_of_notMem_dropLast hl h]
+  cases l with
+  | nil => contradiction
+  | cons a l => rfl
 
 theorem next_eq_getElem {l : List α} {a : α} (ha : a ∈ l) :
-    l.next a ha = l[(l.idxOf a + 1) % l.length]'(Nat.mod_lt _ <| by grind) := by
+    l.next a ha = l[(l.idxOf a + 1) % l.length]'(Nat.mod_lt _ (length_pos_of_mem ha)) := by
   have hl := ne_nil_of_mem ha
   by_cases ha' : a ∈ l.dropLast
   · simp [next, nextOr_eq_getElem_idxOf_succ_of_mem_dropLast ha',
       Nat.mod_eq_of_lt <| succ_idxOf_lt_length_of_mem_dropLast ha']
-  grind [dropLast_append_getLast, next_getLast_eq_head_of_notMem_dropLast, Nat.mod_self]
+  have hmem : a ∈ l.dropLast ++ [l.getLast hl] := (dropLast_append_getLast hl).symm ▸ ha
+  have hlast : a = l.getLast hl := by
+    simpa only [mem_append, mem_singleton, ha', false_or] using hmem
+  have hlist : l.dropLast ++ [a] = l := hlast ▸ dropLast_append_getLast hl
+  have hi : l.idxOf a + 1 = l.length := calc
+    _ = (l.dropLast ++ [a]).idxOf a + 1 := congrArg (fun t => t.idxOf a + 1) hlist.symm
+    _ = l.dropLast.length + 1 := by
+      rw [idxOf_append_of_notMem ha', idxOf_cons_self, Nat.add_zero]
+    _ = l.length := by simpa only [length_append, length_singleton] using congrArg length hlist
+  subst a
+  simpa only [hi, Nat.mod_self, head_eq_getElem_zero] using
+    next_getLast_eq_head_of_notMem_dropLast hl ha'
 
 theorem next_getElem (l : List α) (h : Nodup l) (i : Nat) (hi : i < l.length) :
     l.next l[i] (get_mem ..) = l[(i + 1) % l.length]'(Nat.mod_lt _ (i.zero_le.trans_lt hi)) := by
   grind [next_eq_getElem]
 
 theorem prev_eq_getElem?_idxOf_pred_of_ne_head {l : List α} {a : α} (ha : a ∈ l)
-    (ha₀ : a ≠ l.head (ne_nil_of_mem ha)) : l.prev a ha = l[l.idxOf a - 1]? := by
+    (ha₀ : a ≠ l.head (ne_nil_of_mem ha)) : l.prev a ha = l[l.idxOf a ∸ 1]? := by
   match l with
   | nil | [_] => grind
   | x :: y :: tail =>
-    have ih := (y :: tail).prev_eq_getElem?_idxOf_pred_of_ne_head (a := a)
-    grind [prev]
+    have hax : a ≠ x := ha₀
+    rw [idxOf_cons_ne _ hax.symm, Nat.succ_monus_one]
+    rcases eq_or_ne a y with rfl | hay
+    · rw [prev_cons_cons_of_ne _ _ _ ha hax]
+      simp
+    · have hat : a ∈ y :: tail := by simpa [hax] using ha
+      rw [prev_ne_cons_cons _ _ _ _ ha hax hay,
+        prev_eq_getElem?_idxOf_pred_of_ne_head hat hay, idxOf_cons_ne _ hay.symm]
+      simp
 
 theorem prev_eq_getElem_idxOf_pred_of_ne_head {l : List α} {a : α} (ha : a ∈ l)
     (ha₀ : a ≠ l.head (ne_nil_of_mem ha)) :
-    l.prev a ha = l[l.idxOf a - 1]'(by grind [idxOf_lt_length_of_mem]) :=
+    l.prev a ha = l[l.idxOf a ∸ 1]'(Nat.monus_lt_of_lt (idxOf_lt_length_of_mem ha)) :=
   Option.some_injective _ <| prev_eq_getElem?_idxOf_pred_of_ne_head ha ha₀ ▸ getElem?_pos ..
 
 theorem prev_infix_of_mem_tail {l : List α} {a : α} (ha : a ∈ l)
     (ha₀ : a ≠ l.head (ne_nil_of_mem ha)) : [l.prev a ha, a] <:+: l := by
-  have := cons_head_tail (ne_nil_of_mem ha) ▸ idxOf_cons_ne _ <| Ne.symm ha₀
-  refine infix_iff_getElem?.mpr ⟨l.idxOf a - 1, by grind, fun i hi ↦ ?_⟩
-  by_cases hi₁ : i = 1
-  · subst hi₁
-    grind
-  grind [prev_eq_getElem?_idxOf_pred_of_ne_head]
+  have hpos : 0 < l.idxOf a := Nat.pos_of_ne_zero fun h ↦
+    ha₀ ((idxOf_eq_zero_iff_head_eq (ne_nil_of_mem ha)).mp h).symm
+  have hcancel := Nat.monus_one_add_one_eq_of_pos hpos
+  have hbound := idxOf_lt_length_of_mem ha
+  refine infix_iff_getElem?.mpr ⟨l.idxOf a ∸ 1, ?_, fun i hi ↦ ?_⟩
+  · simp only [length_cons, length_nil]
+    lia
+  · have hc : i = 0 ∨ i = 1 := by simp only [length_cons, length_nil] at hi; omega
+    rcases hc with rfl | rfl
+    · simpa using (prev_eq_getElem?_idxOf_pred_of_ne_head ha ha₀).symm
+    · rw [Nat.add_comm 1, hcancel]
+      exact getElem?_idxOf ha
 
 theorem prev_eq_getElem {l : List α} {a : α} (ha : a ∈ l) :
-    l.prev a ha = l[(l.idxOf a + (l.length - 1)) % l.length]'(Nat.mod_lt _ <| by grind) := by
+    l.prev a ha = l[(l.idxOf a + (l.length ∸ 1)) % l.length]'(Nat.mod_lt _ <| by grind) := by
   cases l with | nil => grind | cons head tail =>
   by_cases ha₀ : a = head
   · subst ha₀
-    simp
-    grind
+    rw [prev_getLast_cons, idxOf_cons_self, Nat.zero_add]
+    have hlt := Nat.monus_lt (length_pos_of_mem ha) Nat.zero_lt_one
+    have hget : (a :: tail).getLast (cons_ne_nil _ _) = (a :: tail)[(a :: tail).length ∸ 1]'hlt :=
+      getLast_eq_getElem (cons_ne_nil _ _)
+    simpa only [Nat.mod_eq_of_lt hlt] using hget
   rw [prev_eq_getElem_idxOf_pred_of_ne_head ha ha₀]
-  congr
-  rw [← Nat.add_sub_assoc, Nat.sub_add_comm, Nat.add_mod_right, Nat.mod_eq_of_lt]
-  all_goals grind
+  have hidx : 1 ≤ (head :: tail).idxOf a := by
+    rw [idxOf_cons_ne _ (Ne.symm ha₀)]
+    exact Nat.succ_le_succ (Nat.zero_le _)
+  have heq : ((head :: tail).idxOf a + ((head :: tail).length ∸ 1)) % (head :: tail).length =
+      (head :: tail).idxOf a ∸ 1 := by
+    rw [← Nat.add_monus_assoc (length_pos_of_mem ha), Nat.monus_add_comm hidx,
+      Nat.add_mod_right, Nat.mod_eq_of_lt (Nat.monus_lt_of_lt (idxOf_lt_length_of_mem ha))]
+  simp only [heq]
 
 theorem prev_getElem (l : List α) (h : Nodup l) (i : Nat) (hi : i < l.length) :
-    l.prev l[i] (get_mem ..) = l[(i + (l.length - 1)) % l.length]'(Nat.mod_lt _ (by lia)) := by
+    l.prev l[i] (get_mem ..) = l[(i + (l.length ∸ 1)) % l.length]'(Nat.mod_lt _ (by lia)) := by
   grind [prev_eq_getElem]
 
 @[simp]
 theorem next_getLast_eq_head (l : List α) (h : l ≠ []) (hn : l.Nodup) :
     l.next (l.getLast h) (getLast_mem h) = l.head h := by
-  have h1 : l.length - 1 + 1 = l.length := by grind [length_pos_iff]
-  simp [getLast_eq_getElem h, head_eq_getElem h, next_getElem l hn (l.length - 1) (by grind), h1]
+  have hpos := length_pos_iff.mpr h
+  have hlt := Nat.monus_lt hpos Nat.zero_lt_one
+  have hlast : l.getLast h = l[l.length ∸ 1]'hlt := getLast_eq_getElem h
+  simp [hlast, head_eq_getElem h, next_getElem l hn _ hlt, Nat.monus_one_add_one_eq_of_pos hpos]
 
 theorem pmap_next_eq_rotate_one (h : Nodup l) : (l.pmap l.next fun _ h => h) = l.rotate 1 := by
   apply List.ext_getElem
@@ -334,7 +371,7 @@ theorem pmap_next_eq_rotate_one (h : Nodup l) : (l.pmap l.next fun _ h => h) = l
     rw [getElem_pmap, getElem_rotate, next_getElem _ h]
 
 theorem pmap_prev_eq_rotate_length_sub_one (h : Nodup l) :
-    (l.pmap l.prev fun _ h => h) = l.rotate (l.length - 1) := by
+    (l.pmap l.prev fun _ h => h) = l.rotate (l.length ∸ 1) := by
   apply List.ext_getElem
   · simp
   · intro n hn hn'
@@ -349,7 +386,7 @@ theorem prev_next (l : List α) (h : Nodup l) (x : α) (hx : x ∈ l) :
   · have : (n + 1 + length tl) % (length tl + 1) = n := by
       rw [length_cons] at hn
       rw [add_assoc, add_comm 1, Nat.add_mod_right, Nat.mod_eq_of_lt hn]
-    simp only [length_cons, Nat.succ_sub_succ_eq_sub, Nat.sub_zero, this]
+    simp only [length_cons, Nat.succ_monus_succ, Nat.monus_zero, this]
 
 theorem next_prev (l : List α) (h : Nodup l) (x : α) (hx : x ∈ l) :
     next l (prev l x hx) (prev_mem _ _ _) = x := by
@@ -366,15 +403,21 @@ theorem prev_reverse_eq_next (l : List α) (h : Nodup l) (x : α) (hx : x ∈ l)
     prev l.reverse x (mem_reverse.mpr hx) = next l x hx := by
   obtain ⟨k, hk, rfl⟩ := getElem_of_mem hx
   have lpos : 0 < l.length := k.zero_le.trans_lt hk
-  have key : l.length - 1 - k < l.length := by lia
+  have key : l.length ∸ 1 ∸ k < l.length :=
+    Nat.monus_lt_of_lt (Nat.monus_lt lpos Nat.zero_lt_one)
+  have getElem_reverse_monus (xs : List α) {j : ℕ} (hj : j < xs.length) :
+      xs[j] = xs.reverse[xs.length ∸ 1 ∸ j]'(by
+        rw [length_reverse]
+        exact Nat.monus_lt_of_lt (Nat.monus_lt (Nat.zero_lt_of_lt hj) Nat.zero_lt_one)) :=
+    getElem_eq_getElem_reverse hj
   rw [← getElem_pmap l.next (fun _ h => h) (by simpa using hk)]
-  simp_rw [getElem_eq_getElem_reverse (l := l), pmap_next_eq_rotate_one _ h]
+  simp_rw [getElem_reverse_monus l, pmap_next_eq_rotate_one _ h]
   rw [← getElem_pmap l.reverse.prev fun _ h => h]
   · simp_rw [pmap_prev_eq_rotate_length_sub_one _ (nodup_reverse.mpr h), rotate_reverse,
-      length_reverse, Nat.mod_eq_of_lt (Nat.sub_lt lpos Nat.succ_pos'),
-      Nat.sub_sub_self (Nat.succ_le_of_lt lpos)]
-    rw [getElem_eq_getElem_reverse]
-    · simp [Nat.sub_sub_self (Nat.le_sub_one_of_lt hk)]
+      length_reverse, Nat.mod_eq_of_lt (Nat.monus_lt lpos Nat.succ_pos'),
+      Nat.monus_monus_cancel_of_le (Nat.succ_le_of_lt lpos)]
+    rw [getElem_reverse_monus]
+    · simp [Nat.monus_monus_cancel_of_le (Nat.le_monus_one_of_lt hk)]
   · simpa
 
 theorem next_reverse_eq_prev (l : List α) (h : Nodup l) (x : α) (hx : x ∈ l) :

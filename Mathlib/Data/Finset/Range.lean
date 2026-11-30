@@ -5,6 +5,7 @@ Authors: Leonardo de Moura, Jeremy Avigad, Minchao Wu, Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Finset.Insert
 public import Mathlib.Data.Multiset.Range
 public import Mathlib.Order.Interval.Set.Defs
@@ -16,7 +17,7 @@ public import Mathlib.Order.Interval.Set.Defs
 
 ### Finset constructions
 
-* `Finset.range`: For any `n : ℕ`, `range n` is equal to `{0, 1, ..., n - 1} ⊆ ℕ`.
+* `Finset.range`: For any `n : ℕ`, `range n` consists of the natural numbers strictly below `n`.
   This convention is consistent with other languages and normalizes `card (range n) = n`.
   Beware, `n` is not in `range n`.
 
@@ -99,7 +100,9 @@ theorem mem_range_succ_iff {a b : ℕ} : a ∈ range b.succ ↔ a ≤ b := by gr
 
 theorem mem_range_le {n x : ℕ} (hx : x ∈ range n) : x ≤ n := by grind
 
-theorem mem_range_sub_ne_zero {n x : ℕ} (hx : x ∈ range n) : n - x ≠ 0 := by grind
+theorem mem_range_sub_ne_zero {n x : ℕ} (hx : x ∈ range n) : n ∸ x ≠ 0 := by
+  have := mem_range.mp hx
+  lia
 
 @[simp, grind =]
 theorem nonempty_range_iff : (range n).Nonempty ↔ n ≠ 0 :=
@@ -129,16 +132,17 @@ end Finset
 
 open Finset
 
-/-- Equivalence between the set of natural numbers which are `≥ k` and `ℕ`, given by `n → n - k`. -/
+/-- Equivalence between the set of natural numbers which are `≥ k` and `ℕ`, given by `n ↦ n ∸ k`. -/
 def notMemRangeEquiv (k : ℕ) : { n // n ∉ range k } ≃ ℕ where
-  toFun i := i.1 - k
+  toFun i := i.1 ∸ k
   invFun j := ⟨j + k, by simp⟩
-  left_inv := by grind
-  right_inv := by grind
+  left_inv i := Subtype.ext <| Nat.monus_add_cancel_of_le <|
+    Nat.le_of_not_gt fun h ↦ i.2 (mem_range.mpr h)
+  right_inv j := Nat.add_monus_cancel_right j k
 
 @[simp]
 theorem coe_notMemRangeEquiv (k : ℕ) :
-    (notMemRangeEquiv k : { n // n ∉ range k } → ℕ) = fun (i : { n // n ∉ range k }) => i - k :=
+    (notMemRangeEquiv k : { n // n ∉ range k } → ℕ) = fun i => i.1 ∸ k :=
   rfl
 
 @[simp]

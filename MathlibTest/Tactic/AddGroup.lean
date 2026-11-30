@@ -29,7 +29,7 @@ example (a : G) : 2 • a + -a + -a = 0 := by add_group
 
 example (n m : ℕ) (a : G) : n • a + m • a = (m + n) • a := by add_group
 
-example (n : ℕ) (a : G) : (n - n) • a = 0 := by add_group
+example (n : ℕ) (a : G) : (n ∸ n) • a = 0 := by add_group
 
 example (n : ℤ) (a : G) : (n - n) • a = 0 := by add_group
 

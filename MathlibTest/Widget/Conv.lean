@@ -365,12 +365,12 @@ conv at h =>
     skip
 ---
 trace: f : Nat → Nat
-h : ∀ (n : Nat), n ≠ f n - 1
+h : ∀ (n : Nat), n ≠ f n ∸ 1
 n : Nat
 | f n
 -/
 #guard_msgs in
-example (f : Nat → Nat) (h : ∀ n, n ≠ f n - 1) : 1 < f 0 := by
+example (f : Nat → Nat) (h : ∀ n, n ≠ f n ∸ 1) : 1 < f 0 := by
   -- go to `f n`
   test "/1/1/0/1" at h
   exact test_sorry

@@ -25,7 +25,7 @@ theorem nat_ge_trans (a b c : Nat) : b ≤ a → c ≤ b → c ≤ a := by lia
 /-! Instances -/
 -- The value is not looked at, because instances are meant to be canonical.
 -- We check whether a definition is an instance based on its type. We might want to change this.
-@[implicit_reducible] def instAddNat' : Add Nat := ⟨Nat.sub⟩
+@[implicit_reducible] def instAddNat' : Add Nat := ⟨Nat.monus⟩
 @[implicit_reducible] def instAddNat'' : Add Nat := ⟨Nat.mul⟩
 
 /-! Definitions -/

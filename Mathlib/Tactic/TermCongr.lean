@@ -5,6 +5,7 @@ Authors: Kyle Miller
 -/
 module
 
+public meta import Mathlib.Data.Nat.Monus.Defs
 public import Mathlib.Lean.Meta.CongrTheorems
 
 /-! # `congr(...)` congruence quotations
@@ -584,7 +585,7 @@ partial def mkCongrOfApp (depth : Nat) (mvarCounterSaved : Nat) (lhs rhs : Expr)
   -- Optimization: congruences often have a shared prefix (e.g. some type parameters an instances)
   -- so if there's a shared prefix we use it.
   let mut (f, f') := getJointAppFns lhs rhs
-  let arity := arity - f.getAppNumArgs
+  let arity := arity ∸ f.getAppNumArgs
   trace[Elab.congr] "app, updated arity {arity}"
   if f != f' then
     unless ← isDefEq (← inferType f) (← inferType f') do
@@ -608,10 +609,10 @@ partial def mkCongrOfApp (depth : Nat) (mvarCounterSaved : Nat) (lhs rhs : Expr)
       else
         let mut finfo := finfo
         let mut finfoIdx := finfoIdx
-        unless i - finfoIdx < finfo.getArity do
-          finfo ← getFunInfoNArgs f (arity - finfoIdx)
+        unless i ∸ finfoIdx < finfo.getArity do
+          finfo ← getFunInfoNArgs f (arity ∸ finfoIdx)
           finfoIdx := i
-        let info := finfo.paramInfo[i - finfoIdx]!
+        let info := finfo.paramInfo[i ∸ finfoIdx]!
         let a := lhsArgs[i]!
         let a' := rhsArgs[i]!
         let ra ← mkCongrOfAux (depth + 1) mvarCounterSaved a a'
@@ -642,8 +643,8 @@ partial def mkCongrOfApp (depth : Nat) (mvarCounterSaved : Nat) (lhs rhs : Expr)
             let fArity ←
               if finfoIdx == i then pure finfo.getArity
               else withAtLeastTransparency .default do
-                forallBoundedTelescope (← inferType f) (some (arity - i)) fun xs _ => pure xs.size
-            trace[Elab.congr] "app, args {i}-{i+arity-1} by hcongr, {arity} arguments"
+                forallBoundedTelescope (← inferType f) (some (arity ∸ i)) fun xs _ => pure xs.size
+            trace[Elab.congr] "app, args {i}-{i + arity ∸ 1} by hcongr, {arity} arguments"
             let thm ← mkHCongrWithArity' f fArity
             let mut args := #[]
             let mut lhsArgs' := #[]

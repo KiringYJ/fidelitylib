@@ -101,7 +101,7 @@ protected theorem continuousAt_sub {a b : ℕ∞} (h : a ≠ ⊤ ∨ b ≠ ⊤) 
   match a, b, h with
   | (a : ℕ), (b : ℕ), _ => simp [ContinuousAt, nhds_prod_eq]
   | (a : ℕ), ⊤, _ =>
-    suffices ∀ᶠ b in 𝓝 ⊤, (a - b : ℕ∞) = 0 by
+    suffices ∀ᶠ b in 𝓝 ⊤, (a : ℕ∞) - b = 0 by
       simpa [ContinuousAt, nhds_prod_eq, tsub_eq_zero_of_le]
     filter_upwards [le_mem_nhds (WithTop.coe_lt_top a)] with b using tsub_eq_zero_of_le
   | ⊤, (b : ℕ), _ =>

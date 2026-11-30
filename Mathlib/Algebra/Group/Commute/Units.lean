@@ -5,6 +5,7 @@ Authors: Neil Strickland, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Commute.Defs
 public import Mathlib.Algebra.Group.Semiconj.Units
 
@@ -92,8 +93,8 @@ lemma Commute.units_zpow_left (h : Commute ↑u a) (m : ℤ) : Commute ↑(u ^ m
 @[to_additive
 /-- If a natural multiple of `x` is an additive unit, then `x` is an additive unit. -/]
 def Units.ofPow (u : Mˣ) (x : M) {n : ℕ} (hn : n ≠ 0) (hu : x ^ n = u) : Mˣ :=
-  u.leftOfMul x (x ^ (n - 1))
-    (by rwa [← _root_.pow_succ', Nat.sub_add_cancel (Nat.succ_le_of_lt <| Nat.pos_of_ne_zero hn)])
+  u.leftOfMul x (x ^ (n ∸ 1))
+    (by rwa [← _root_.pow_succ', Nat.monus_add_cancel_of_le (Nat.one_le_iff_ne_zero.mpr hn)])
     (Commute.self_pow _ _)
 
 @[to_additive (attr := simp)] lemma isUnit_pow_iff (hn : n ≠ 0) : IsUnit (a ^ n) ↔ IsUnit a :=

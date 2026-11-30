@@ -6,6 +6,7 @@ Authors: Gareth Ma
 module
 
 public import Mathlib.Algebra.CharP.Lemmas
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.ZMod.Basic
 public import Mathlib.RingTheory.Polynomial.Basic
 
@@ -162,64 +163,70 @@ theorem choose_pow_mul_pow_mul_modEq_choose_nat :
   rw [← Int.natCast_modEq_iff]
   exact_mod_cast choose_pow_mul_pow_mul_modEq_choose
 
-/-- For primes `p` and positive integer `n`, assume that for all `i ∈ Icc 1 (n - 1)`,
+/-- For primes `p` and positive integer `n`, assume that for all `i ∈ Icc 1 (n ∸ 1)`,
 `choose n i` congruent to `0` module `p`, then `n = p ^ multiplicity p n`.
 Also see `eq_pow_multiplicity_of_choose_modEq_zero_nat` for the version with `MOD`. -/
 theorem eq_pow_multiplicity_of_choose_modEq_zero (hn : 0 < n)
-    (h : ∀ i ∈ Icc 1 (n - 1), n.choose i ≡ 0 [ZMOD p]) :
+    (h : ∀ i ∈ Icc 1 (n ∸ 1), n.choose i ≡ 0 [ZMOD p]) :
     n = p ^ multiplicity p n (finiteMultiplicity_iff.mpr ⟨(Fact.out : p.Prime).ne_one, hn⟩) := by
   set hfin : FiniteMultiplicity p n := finiteMultiplicity_iff.mpr ⟨(Fact.out : p.Prime).ne_one, hn⟩
   by_contra! hn₀
   obtain ⟨m, hm⟩ := pow_multiplicity_dvd hfin
-  specialize h (p ^ multiplicity p n hfin) (by grind [le_of_dvd hn (pow_multiplicity_dvd hfin)])
+  have hp_le := le_of_dvd hn (pow_multiplicity_dvd hfin)
+  specialize h (p ^ multiplicity p n hfin) (mem_Icc.mpr
+    ⟨pow_pos (Fact.out : p.Prime).pos _, Nat.le_monus_one_of_lt (lt_of_le_of_ne hp_le hn₀.symm)⟩)
   nth_grw 1 [← mul_one (p ^ _), hm, choose_pow_mul_pow_mul_modEq_choose, choose_one_right] at h
   suffices multiplicity p n hfin + 1 ≤ multiplicity p n hfin by lia
   rw [← hfin.pow_dvd_iff_le_multiplicity]
   nth_rw 2 [hm]
   simpa [pow_add] using Nat.mul_dvd_mul_left _ (dvd_iff_mod_eq_zero.mpr (by exact_mod_cast h))
 
-/-- For primes `p` and positive integer `n`, assume that for all `i ∈ Icc 1 (n - 1)`,
+/-- For primes `p` and positive integer `n`, assume that for all `i ∈ Icc 1 (n ∸ 1)`,
 `choose n i` congruent to `0` module `p`, then `n = p ^ multiplicity p n`.
 Also see `eq_pow_multiplicity_of_choose_modEq_zero` for the version with `ZMOD`. -/
 theorem eq_pow_multiplicity_of_choose_modEq_zero_nat (hn : 0 < n)
-    (h : ∀ i ∈ Icc 1 (n - 1), n.choose i ≡ 0 [MOD p]) :
+    (h : ∀ i ∈ Icc 1 (n ∸ 1), n.choose i ≡ 0 [MOD p]) :
     n = p ^ multiplicity p n (finiteMultiplicity_iff.mpr ⟨(Fact.out : p.Prime).ne_one, hn⟩) :=
   eq_pow_multiplicity_of_choose_modEq_zero hn (by exact_mod_cast h)
 
 /-- For a prime power `n`, the minimal prime factor divides the greatest common divisor of
-`choose n 1, ⋯, choose n (n - 1)`. -/
+`choose n 1, ⋯, choose n (n ∸ 1)`. -/
 theorem minFac_dvd_gcd_choose_of_isPrimePow (h : IsPrimePow n) :
-    n.minFac h.ne_one ∣ (Icc 1 (n - 1)).gcd n.choose := by
+    n.minFac h.ne_one ∣ (Icc 1 (n ∸ 1)).gcd n.choose := by
   have hn1 : n ≠ 1 := h.ne_one
   obtain ⟨k, _, _, hn₁⟩ := (isPrimePow_nat_iff_bounded_log_minFac h.one_lt).mp h
   exact dvd_gcd_iff.mpr fun i hi => by
+    have hlt : i < n := (Nat.le_monus_one_iff_lt h.pos).mp (mem_Icc.mp hi).2
     nth_rw 3 [hn₁]
-    exact Prime.dvd_choose_pow (minFac_prime hn1) (by grind) (by grind)
+    exact Prime.dvd_choose_pow (minFac_prime hn1) (Nat.ne_of_gt (mem_Icc.mp hi).1)
+      (Nat.ne_of_lt (hn₁ ▸ hlt))
 
 lemma minFac_sq_ndvd_gcd_choose_of_isPrimePow (h : IsPrimePow n) :
-    ¬ n.minFac h.ne_one ^ 2 ∣ (Icc 1 (n - 1)).gcd n.choose := by
+    ¬ n.minFac h.ne_one ^ 2 ∣ (Icc 1 (n ∸ 1)).gcd n.choose := by
   have hn1 : n ≠ 1 := h.ne_one
   obtain ⟨k, _, k_pos, hn₁⟩ := (isPrimePow_nat_iff_bounded_log_minFac h.one_lt).mp h
   have isPrime := minFac_prime hn1
   refine mt Finset.dvd_gcd_iff.mp ?_
   simp only [mem_Icc, not_forall]
-  have : n.minFac ^ (k - 1) ≤ n.minFac ^ k := Nat.pow_le_pow_right (minFac_pos n hn1) (sub_le k 1)
-  refine ⟨n.minFac ^ (k - 1), ⟨one_le_pow _ _ (minFac_pos n hn1), ?_⟩, ?_⟩
-  · refine le_sub_one_of_lt ?_
+  have : n.minFac ^ (k ∸ 1) ≤ n.minFac ^ k :=
+    Nat.pow_le_pow_right (minFac_pos n hn1) (Nat.monus_le k 1)
+  refine ⟨n.minFac ^ (k ∸ 1), ⟨one_le_pow _ _ (minFac_pos n hn1), ?_⟩, ?_⟩
+  · refine Nat.le_monus_one_of_lt ?_
     nth_rw 2 [hn₁]
-    exact Nat.pow_lt_pow_of_lt (Prime.one_lt isPrime) (sub_one_lt_of_lt k_pos)
+    exact Nat.pow_lt_pow_of_lt (Prime.one_lt isPrime) (Nat.monus_one_lt_of_lt k_pos)
   · refine emultiplicity_lt_iff_not_dvd.mp ?_
     nth_rw 3 [hn₁]
     rw [Nat.Prime.emultiplicity_choose_prime_pow isPrime this (pow_ne_zero _
       (Nat.Prime.ne_zero isPrime)), multiplicity_pow_self_of_prime (prime_iff.mp isPrime)]
     norm_cast
-    grind
+    rw [Nat.monus_monus_cancel_of_le k_pos]
+    exact Nat.one_lt_two
 
 lemma primeFactors_gcd_choose_of_isPrimePow (h : IsPrimePow n) :
-    ((Icc 1 (n - 1)).gcd n.choose).primeFactors = {n.minFac h.ne_one} := by
+    ((Icc 1 (n ∸ 1)).gcd n.choose).primeFactors = {n.minFac h.ne_one} := by
   have hn1 : n ≠ 1 := h.ne_one
-  have ne_zero : (Icc 1 (n - 1)).gcd n.choose ≠ 0 :=
-    gcd_ne_zero_iff.mpr ⟨1, by simp; grind [IsPrimePow.two_le h]⟩
+  have ne_zero : (Icc 1 (n ∸ 1)).gcd n.choose ≠ 0 :=
+    gcd_ne_zero_iff.mpr ⟨1, by simp [Nat.le_monus_one_iff_lt h.pos, h.one_lt, h.pos.ne']⟩
   have isPrime := minFac_prime hn1
   refine eq_singleton_iff_unique_mem.mpr ⟨isPrime.mem_primeFactors
     (minFac_dvd_gcd_choose_of_isPrimePow h) ne_zero, ?_⟩
@@ -232,15 +239,15 @@ lemma primeFactors_gcd_choose_of_isPrimePow (h : IsPrimePow n) :
   have dvd_pow : n.minFac hn1 ∣ p ^ multiplicity p n _ := (minFac_dvd n hn1).trans (dvd_of_eq this)
   exact (Nat.prime_dvd_prime_iff_eq isPrime hp₁).mp (isPrime.dvd_of_dvd_pow dvd_pow)|>.symm
 
-/-- For a prime power `n`, the greatest common divisor of `choose n 1, ⋯, choose n (n - 1)`
+/-- For a prime power `n`, the greatest common divisor of `choose n 1, ⋯, choose n (n ∸ 1)`
 is actually the minimal prime factor of `n`. -/
 theorem gcd_choose_eq_minFac_of_isPrimePow (h : IsPrimePow n) :
-    (Icc 1 (n - 1)).gcd n.choose = n.minFac h.ne_one := by
+    (Icc 1 (n ∸ 1)).gcd n.choose = n.minFac h.ne_one := by
   have hn1 : n ≠ 1 := h.ne_one
-  have ne_zero : (Icc 1 (n - 1)).gcd n.choose ≠ 0 :=
-    gcd_ne_zero_iff.mpr ⟨1, by simp; grind [IsPrimePow.two_le h]⟩
+  have ne_zero : (Icc 1 (n ∸ 1)).gcd n.choose ≠ 0 :=
+    gcd_ne_zero_iff.mpr ⟨1, by simp [Nat.le_monus_one_iff_lt h.pos, h.one_lt, h.pos.ne']⟩
   have isPrime := minFac_prime hn1
-  have : multiplicity (n.minFac hn1) ((Icc 1 (n - 1)).gcd n.choose)
+  have : multiplicity (n.minFac hn1) ((Icc 1 (n ∸ 1)).gcd n.choose)
       (finiteMultiplicity_iff.2 ⟨isPrime.ne_one, Nat.pos_of_ne_zero ne_zero⟩) = 1 := by
     refine multiplicity_eq_of_dvd_of_not_dvd ?_ (minFac_sq_ndvd_gcd_choose_of_isPrimePow h)
     simpa using minFac_dvd_gcd_choose_of_isPrimePow h
@@ -248,9 +255,9 @@ theorem gcd_choose_eq_minFac_of_isPrimePow (h : IsPrimePow n) :
   simp [← Nat.multiplicity_eq_factorization isPrime ne_zero, this]
 
 /-- For a natural number `n` greater than `1`, assume that `n` is not a prime power, then
-the greatest common divisor of  `choose n 1, ⋯, choose n (n - 1)` is `1`. -/
+the greatest common divisor of  `choose n 1, ⋯, choose n (n ∸ 1)` is `1`. -/
 theorem gcd_choose_eq_one_of_not_isPrimePow (hn : 1 < n) (hpn : ¬ IsPrimePow n) :
-    (Icc 1 (n - 1)).gcd n.choose = 1 := by
+    (Icc 1 (n ∸ 1)).gcd n.choose = 1 := by
   contrapose! hpn
   obtain ⟨q, hq, h⟩ := Nat.exists_prime_and_dvd hpn
   simp_rw [Finset.dvd_gcd_iff, ← modEq_zero_iff_dvd] at h

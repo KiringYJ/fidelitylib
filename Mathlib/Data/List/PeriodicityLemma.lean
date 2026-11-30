@@ -5,6 +5,7 @@ Authors: Štěpán Holub
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Group.Nat
 public import Mathlib.Order.Lattice.Nat
 public import Mathlib.Tactic.TacticAnalysis.Declarations
@@ -43,23 +44,30 @@ def HasPeriod (w : List α) (p : ℕ) : Prop := w <+: take p w ++ w
 
 /-- This is the equivalent definition of `HasPeriod w p` by indices. -/
 lemma hasPeriod_iff_getElem? {p : ℕ} {w : List α} :
-    HasPeriod w p ↔ ∀ i < w.length - p, w[i]? = w[i + p]? := by
+    HasPeriod w p ↔ ∀ i < w.length ∸ p, w[i]? = w[i + p]? := by
   constructor
   · rw [HasPeriod]
     intro pref j len
-    have i1 : j < w.length := by lia
     have i2 : j + p < w.length := by lia
-    have min : p < w.length := by lia
-    have : j + p - (List.take p w).length = j := by
-      simp_all [min_eq_left_of_lt]
-    simp_all [getElem_append_right, IsPrefix.getElem pref, min_eq_left_of_lt]
+    have hp : p < w.length := by lia
+    have htake : (w.take p).length = p := by simp [min_eq_left_of_lt hp]
+    have hle : (w.take p).length ≤ j + p := htake.symm ▸ Nat.le_add_left p j
+    have happ : (w.take p ++ w)[j + p]? = w[j + p ∸ (w.take p).length]? :=
+      getElem?_append_right hle
+    have hshift : j + p ∸ (w.take p).length = j := by
+      rw [htake, Nat.add_monus_cancel_right]
+    calc
+      w[j]? = (w.take p ++ w)[j + p]? := by rw [happ, hshift]
+      _ = some w[j + p] := prefix_iff_getElem?.mp pref _ i2
+      _ = w[j + p]? := (getElem?_pos w _ i2).symm
   · intro lhs
     rw [HasPeriod]
     have drop : drop p w <+: w := by
-      simp only [prefix_iff_getElem?, length_drop, getElem_drop]
+      have hdrop : (drop p w).length = w.length ∸ p := length_drop
+      simp only [prefix_iff_getElem?, hdrop, getElem_drop]
       intro i leni
       have len : i + p < w.length := by lia
-      simp_all only [getElem?_pos, add_comm p i]
+      simpa only [Nat.add_comm p i] using (lhs i leni).trans (getElem?_pos w (i + p) len)
     rw [← prefix_append_right_inj (w.take p)] at drop
     simp_all
 
@@ -83,13 +91,13 @@ lemma HasPeriod.getElem?_mod (p i : ℕ) (w : List α) (per : HasPeriod w p)
         have eq : i % p = i := mod_eq_of_lt small
         rw [eq]
     | inr large =>
-        have len' : i - p < w.length := by lia
-        have IH : w[(i - p) % p]? = w[i - p]? := per.getElem?_mod p (i - p) w len'
+        have len' : i ∸ p < w.length := by lia
+        have IH : w[(i ∸ p) % p]? = w[i ∸ p]? := per.getElem?_mod p (i ∸ p) w len'
         rw [hasPeriod_iff_getElem?] at per
-        have minus : i - p < w.length - p := by lia
-        have per' := per (i - p) minus
-        simp only [large, Nat.sub_add_cancel] at per'
-        have mod : i % p = (i - p) % p := mod_eq_sub_mod large
+        have minus : i ∸ p < w.length ∸ p := by lia
+        have per' := per (i ∸ p) minus
+        simp only [large, Nat.monus_add_cancel_of_le] at per'
+        have mod : i % p = (i ∸ p) % p := mod_eq_sub_mod large
         aesop
 
 /-- An equivalent definition of `HasPeriod w p` by modular equivalence on indices. -/
@@ -106,19 +114,22 @@ lemma hasPeriod_iff_forall_getElem?_mod {p : ℕ} {w : List α} :
 /-- If `w` has a period `p`, then any of its factors has a period `p` as well. -/
 lemma HasPeriod.factor {u v w : List α} {p : ℕ} (per : HasPeriod (u ++ v ++ w) p) :
     HasPeriod v p := by
-  suffices ∀ j < v.length - p, v[j]? = v[j + p]? by simpa [hasPeriod_iff_getElem?]
+  suffices ∀ j < v.length ∸ p, v[j]? = v[j + p]? by simpa [hasPeriod_iff_getElem?]
   intro j len
   have shift_position : (u ++ (v ++ w))[j + u.length]? = v[j]? := by
-    rw [getElem?_append_right, Nat.add_sub_cancel, getElem?_append_left]
-    all_goals lia
-  have shift_position' : (u ++ (v ++ w))[j + u.length + p]? = v[j + p]? := by
-    have eq : j + u.length + p - u.length = j + p := by lia
     rw [getElem?_append_right]
-    · rw [getElem?_append_left]
-      · exact congrArg (getElem? v) eq
-      · lia
+    · change (v ++ w)[(j + u.length) ∸ u.length]? = v[j]?
+      rw [Nat.add_monus_cancel_right, getElem?_append_left]
+      lia
     · lia
-  have : ∀ i < u.length + (v.length + w.length) - p,
+  have shift_position' : (u ++ (v ++ w))[j + u.length + p]? = v[j + p]? := by
+    have eq : j + u.length + p ∸ u.length = j + p := by lia
+    rw [getElem?_append_right]
+    · change (v ++ w)[(j + u.length + p) ∸ u.length]? = v[j + p]?
+      rw [eq, getElem?_append_left]
+      lia
+    · lia
+  have : ∀ i < u.length + (v.length + w.length) ∸ p,
       (u ++ (v ++ w))[i]? = (u ++ (v ++ w))[i + p]? := by
     simp_all [hasPeriod_iff_getElem?]
   rw [← shift_position', ← shift_position]
@@ -155,15 +166,15 @@ lemma HasPeriod.take_append (p n : ℕ) (w : List α) (dvd : p ∣ n)
         _ = w[j]? := getElem?_take_of_lt j_lt_n
         _ = w[j % p]? := Eq.symm (mod_w j (by lia))
     · -- larger indices are indices of `w` decreased by `n`
-      have j_minus : j - n < w.length := by lia
+      have j_minus : j ∸ n < w.length := by lia
       have n_le_j : n ≤ j := le_of_not_gt j_lt_n; clear j_lt_n;
-      have j_mod : (j - n) % p = j % p := by
+      have j_mod : (j ∸ n) % p = j % p := by
         obtain ⟨k, rfl⟩ := dvd
         exact sub_mul_mod n_le_j
       calc
-        (take n w ++ w)[j]? = w[j - (take n w).length]? := getElem?_append_right (by simp_all)
-        _ = w[j - n]? := by simp_all
-        _ = w[(j - n) % p]? := Eq.symm (mod_w (j - n) (by lia))
+        (take n w ++ w)[j]? = w[j ∸ (take n w).length]? := getElem?_append_right (by simp_all)
+        _ = w[j ∸ n]? := by simp_all
+        _ = w[(j ∸ n) % p]? := Eq.symm (mod_w (j ∸ n) (by lia))
         _ = w[j % p]? := by rw [j_mod]
   have less_mod : i % p < n + w.length := by
     have : i % p < p := mod_lt i p_pos; have : p ≤ n := le_of_dvd pos dvd; lia
@@ -174,7 +185,8 @@ lemma HasPeriod.drop_of_hasPeriod_add {q k : ℕ} {w : List α}
     (per_q : HasPeriod w q) (per_plus : HasPeriod w (k + q)) :
     HasPeriod (drop q w) k := by
   rw [hasPeriod_iff_getElem?] at per_plus per_q ⊢
-  simp only [length_drop, getElem?_drop]
+  have hdrop : (drop q w).length = w.length ∸ q := length_drop
+  simp only [hdrop, getElem?_drop]
   intro i i_lt
   calc
      w[q + i]? = w[i + q]? := congrArg (getElem? w) (add_comm q i)
@@ -188,7 +200,7 @@ then it has a period `gcd p q`.
 The proof is similar to the Euclidean algorithm for computing `gcd`.
 -/
 theorem HasPeriod.gcd {w : List α} {p q : ℕ} (per_p : HasPeriod w p) (per_q : HasPeriod w q)
-    (len : p + q - p.gcd q ≤ w.length) : HasPeriod w (p.gcd q) := by
+    (len : p + q ∸ p.gcd q ≤ w.length) : HasPeriod w (p.gcd q) := by
   rcases Nat.eq_zero_or_pos p with rfl | p_pos
   · simp_all [HasPeriod]
   rcases Nat.eq_zero_or_pos q with rfl | q_pos
@@ -204,16 +216,17 @@ theorem HasPeriod.gcd {w : List α} {p q : ℕ} (per_p : HasPeriod w p) (per_q :
         have : p.gcd q ≠ p := by
           simp [gcd_eq_left_iff_dvd, not_dvd_of_pos_of_lt q_pos q_lt_p]
         exact this.lt_of_le (gcd_le_left q p_pos)
-      have per_diff : HasPeriod (drop q w) (p - q) := by
-        have : p = (p - q) + q := by lia
+      have per_diff : HasPeriod (drop q w) (p ∸ q) := by
+        have : p = (p ∸ q) + q := by lia
         exact per_q.drop_of_hasPeriod_add (this ▸ per_p)
       have per_q' : HasPeriod (drop q w) q := by
         apply @HasPeriod.factor _ (take q w) (drop q w) [] q
         all_goals simp_all
-      have gcd_stable : (p - q).gcd q = p.gcd q := gcd_sub_self_left (le_of_lt q_lt_p)
+      have gcd_stable : (p ∸ q).gcd q = p.gcd q := gcd_sub_self_left (le_of_lt q_lt_p)
+      have hdrop : (drop q w).length = w.length ∸ q := length_drop
       have drop_len : q ≤ (drop q w).length := by
-        rw [length_drop]
-        have : p.gcd q ≤ p - q := by
+        rw [hdrop]
+        have : p.gcd q ≤ p ∸ q := by
           rw [← gcd_stable]; apply gcd_le_left q; lia
         lia
       have take_eq : take q (drop q w) = take q w := by
@@ -222,8 +235,8 @@ theorem HasPeriod.gcd {w : List α} {p q : ℕ} (per_p : HasPeriod w p) (per_q :
           · rw [hz]
           exact (take_append_of_le_length drop_len).symm
       -- the induction step
-      have IH : HasPeriod (drop q w) ((p - q).gcd q) :=
-        per_diff.gcd per_q' (by simp; lia)
+      have IH : HasPeriod (drop q w) ((p ∸ q).gcd q) :=
+        per_diff.gcd per_q' (by rw [hdrop]; lia)
       convert_to HasPeriod (take q (drop q w) ++ drop q w) (p.gcd q)
       · rw [take_eq, take_append_drop q w]
       · exact (gcd_stable ▸ IH).take_append (p.gcd q) q (drop q w)

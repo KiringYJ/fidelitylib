@@ -5,6 +5,7 @@ Authors: Henrik Böving
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Control.ULiftable
 public import Mathlib.Order.Fin.Basic
 
@@ -98,7 +99,7 @@ def randBound (α : Type u)
 
 /-- Generate a random `Fin`. -/
 def randFin {n : Nat} [NeZero n] [RandomGen g] : RandGT g m (Fin n) :=
-  fun ⟨g⟩ ↦ pure <| randNat g 0 (n - 1) |>.map (Fin.ofNat n) ULift.up
+  fun ⟨g⟩ ↦ pure <| randNat g 0 (n ∸ 1) |>.map (Fin.ofNat n) ULift.up
 
 instance {n : Nat} [NeZero n] : Random m (Fin n) where
   random := randFin
@@ -115,10 +116,10 @@ instance {α : Type u} [ULiftable m m'] [Random m α] : Random m' (ULift.{v} α)
 
 instance : BoundedRandom m Nat where
   randomR lo hi h _ := do
-    let z ← rand (Fin (hi - lo + 1))
+    let z ← rand (Fin (hi ∸ lo + 1))
     pure ⟨
       lo + z.val, Nat.le_add_right _ _,
-      Nat.add_le_of_le_sub' h (Nat.le_of_lt_add_one z.isLt)
+      Nat.add_le_of_le_monus' h (Nat.le_of_lt_add_one z.isLt)
     ⟩
 
 instance : BoundedRandom m Int where

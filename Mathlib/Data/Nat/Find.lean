@@ -6,6 +6,7 @@ Authors: Leonardo de Moura, Johannes Hölzl, Mario Carneiro
 module
 
 public import Mathlib.Data.Nat.Basic
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Tactic.Push
 public import Batteries.Tactic.Init
 
@@ -146,11 +147,11 @@ lemma find_add {hₘ : ∃ m, p (m + n)} {hₙ : ∃ n, p n} (hn : n ≤ Nat.fin
     Nat.find hₘ + n = Nat.find hₙ := by
   refine le_antisymm ((le_find_iff _ _).2 fun m hm hpm => Nat.not_le.2 hm ?_) ?_
   · have hnm : n ≤ m := le_trans hn (find_le hpm)
-    refine Nat.add_le_of_le_sub hnm (find_le ?_)
-    rwa [Nat.sub_add_cancel hnm]
-  · rw [← Nat.sub_le_iff_le_add]
+    refine Nat.add_le_of_le_monus hnm (find_le ?_)
+    rwa [Nat.monus_add_cancel_of_le hnm]
+  · rw [← Nat.monus_le_iff_le_add]
     refine (le_find_iff _ _).2 fun m hm hpm => Nat.not_le.2 hm ?_
-    rw [Nat.sub_le_iff_le_add]
+    rw [Nat.monus_le_iff_le_add]
     exact find_le hpm
 
 end Find

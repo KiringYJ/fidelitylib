@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Module.NatInt
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Combinatorics.SimpleGraph.Density
@@ -66,7 +67,7 @@ theorem energy_le_one (hP : P.parts.Nonempty) : P.energy G hP ≤ 1 := by
       rw [offDiag_card]
       norm_cast
       rw [sq]
-      exact tsub_le_self
+      exact Nat.monus_le_self
 
 @[simp, norm_cast]
 theorem coe_energy {𝕜 : Type*} [Field 𝕜] [LinearOrder 𝕜] [IsStrictOrderedRing 𝕜]

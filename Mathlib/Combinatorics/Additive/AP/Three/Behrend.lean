@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Complex.ExponentialBounds
 public import Mathlib.Analysis.InnerProductSpace.Convex
 public import Mathlib.Analysis.InnerProductSpace.PiL2
@@ -167,8 +168,8 @@ theorem map_injOn : {x : Fin n → ℕ | ∀ i, x i < d}.InjOn (map d) := by
     exact Fin.cases x.1 (congr_fun <| ih (fun _ => hx₁ _) (fun _ => hx₂ _) x.2) i
 
 theorem map_le_of_mem_box (hx : x ∈ box n d) :
-    map (2 * d - 1) x ≤ ∑ i : Fin n, (d - 1) * (2 * d - 1) ^ (i : ℕ) :=
-  map_monotone (2 * d - 1) fun _ => Nat.le_sub_one_of_lt <| mem_box.1 hx _
+    map (2 * d ∸ 1) x ≤ ∑ i : Fin n, (d ∸ 1) * (2 * d ∸ 1) ^ (i : ℕ) :=
+  map_monotone (2 * d ∸ 1) fun _ => Nat.le_monus_one_of_lt <| mem_box.1 hx _
 
 nonrec theorem threeAPFree_sphere : ThreeAPFree (sphere n d k : Set (Fin n → ℕ)) := by
   set f : (Fin n → ℕ) →+ EuclideanSpace ℝ (Fin n) :=
@@ -182,36 +183,36 @@ nonrec theorem threeAPFree_sphere : ThreeAPFree (sphere n d k : Set (Fin n → �
   exact norm_of_mem_sphere
 
 theorem threeAPFree_image_sphere :
-    ThreeAPFree ((sphere n d k).image (map (2 * d - 1)) : Set ℕ) := by
+    ThreeAPFree ((sphere n d k).image (map (2 * d ∸ 1)) : Set ℕ) := by
   rw [coe_image]
-  apply ThreeAPFree.image' (α := Fin n → ℕ) (β := ℕ) (s := sphere n d k) (map (2 * d - 1))
+  apply ThreeAPFree.image' (α := Fin n → ℕ) (β := ℕ) (s := sphere n d k) (map (2 * d ∸ 1))
     (map_injOn.mono _) threeAPFree_sphere
   rw [Set.add_subset_iff]
   rintro a ha b hb i
   have hai := mem_box.1 (sphere_subset_box ha) i
   have hbi := mem_box.1 (sphere_subset_box hb) i
-  rw [lt_tsub_iff_right, ← succ_le_iff, two_mul]
+  rw [Nat.lt_monus_iff_add_lt, ← succ_le_iff, two_mul]
   exact (add_add_add_comm _ _ 1 1).trans_le (_root_.add_le_add hai hbi)
 
-theorem sum_sq_le_of_mem_box (hx : x ∈ box n d) : ∑ i : Fin n, x i ^ 2 ≤ n * (d - 1) ^ 2 := by
+theorem sum_sq_le_of_mem_box (hx : x ∈ box n d) : ∑ i : Fin n, x i ^ 2 ≤ n * (d ∸ 1) ^ 2 := by
   rw [mem_box] at hx
-  have : ∀ i, x i ^ 2 ≤ (d - 1) ^ 2 := fun i =>
-    Nat.pow_le_pow_left (Nat.le_sub_one_of_lt (hx i)) _
+  have : ∀ i, x i ^ 2 ≤ (d ∸ 1) ^ 2 := fun i =>
+    Nat.pow_le_pow_left (Nat.le_monus_one_of_lt (hx i)) _
   exact (sum_le_card_nsmul univ _ _ fun i _ => this i).trans (by rw [Finset.card_fin, smul_eq_mul])
 
 theorem sum_eq : (∑ i : Fin n, d * (2 * d + 1) ^ (i : ℕ)) =
-    Nat.euclideanDiv ((2 * d + 1) ^ n - 1) 2 := by
+    Nat.euclideanDiv ((2 * d + 1) ^ n ∸ 1) 2 := by
   symm
   refine Nat.euclideanDiv_eq_of_remainder (r := 0) (by decide) ?_ (by decide)
   rw [add_zero, ← sum_range fun i => d * (2 * d + 1) ^ (i : ℕ), ← mul_sum, ← mul_assoc,
-    mul_comm (2 * d), ← geom_sum_mul_add, add_tsub_cancel_right]
+    mul_comm (2 * d), ← geom_sum_mul_add, Nat.add_monus_cancel_right]
 
 theorem sum_lt : (∑ i : Fin n, d * (2 * d + 1) ^ (i : ℕ)) < (2 * d + 1) ^ n :=
   sum_eq.trans_lt <|
     (Nat.euclideanDiv_le_self _ 2 (by decide)).trans_lt <| pred_lt (pow_pos (succ_pos _) _).ne'
 
 theorem card_sphere_le_rothNumberNat (n d k : ℕ) :
-    #(sphere n d k) ≤ rothNumberNat ((2 * d - 1) ^ n) := by
+    #(sphere n d k) ≤ rothNumberNat ((2 * d ∸ 1) ^ n) := by
   cases n
   · dsimp; refine (card_le_univ _).trans_eq ?_; rfl
   cases d
@@ -235,8 +236,8 @@ that we then optimize by tweaking the parameters. The (almost) optimal parameter
 -/
 
 
-theorem exists_large_sphere_aux (n d : ℕ) : ∃ k ∈ range (n * (d - 1) ^ 2 + 1),
-    (Checked.div ((d ^ n : ℕ) : ℝ) (((n * (d - 1) ^ 2 : ℕ) : ℝ) + 1)
+theorem exists_large_sphere_aux (n d : ℕ) : ∃ k ∈ range (n * (d ∸ 1) ^ 2 + 1),
+    (Checked.div ((d ^ n : ℕ) : ℝ) (((n * (d ∸ 1) ^ 2 : ℕ) : ℝ) + 1)
       (cast_add_one_pos _).ne'.isUnit) ≤ #(sphere n d k) := by
   refine exists_le_card_fiber_of_nsmul_le_card_of_maps_to (fun x hx => ?_) nonempty_range_add_one ?_
   · rw [mem_range, Nat.lt_succ_iff]
@@ -262,18 +263,18 @@ theorem exists_large_sphere (n d : ℕ) (hn : 0 < n) (hd : 0 < d) :
 
 theorem bound_aux' (n d : ℕ) (hn : 0 < n) (hd : 0 < d) :
     Checked.div ((d ^ n : ℕ) : ℝ) ((n * d ^ 2 : ℕ) : ℝ)
-      (sphereDenominator_pos hn hd).ne'.isUnit ≤ rothNumberNat ((2 * d - 1) ^ n) :=
+      (sphereDenominator_pos hn hd).ne'.isUnit ≤ rothNumberNat ((2 * d ∸ 1) ^ n) :=
   let ⟨_, h⟩ := exists_large_sphere n d hn hd
   h.trans <| cast_le.2 <| card_sphere_le_rothNumberNat _ _ _
 
 theorem bound_aux (hd : d ≠ 0) (hn : 2 ≤ n) :
-    Checked.div ((d : ℝ) ^ (n - 2)) (n : ℝ)
-      (Nat.cast_ne_zero.mpr (show n ≠ 0 by omega)).isUnit ≤ rothNumberNat ((2 * d - 1) ^ n) := by
+    Checked.div ((d : ℝ) ^ (n ∸ 2)) (n : ℝ)
+      (Nat.cast_ne_zero.mpr (show n ≠ 0 by omega)).isUnit ≤ rothNumberNat ((2 * d ∸ 1) ^ n) := by
   have hn₀ : 0 < n := by omega
   have hd₀ := Nat.pos_of_ne_zero hd
   have H := (div_le_iff₀ (sphereDenominator_pos hn₀ hd₀)).1 (bound_aux' n d hn₀ hd₀)
-  have hnum : ((d ^ n : ℕ) : ℝ) = (d : ℝ) ^ (n - 2) * (d : ℝ) ^ 2 := by
-    rw [Nat.cast_pow, ← _root_.pow_add, Nat.sub_add_cancel hn]
+  have hnum : ((d ^ n : ℕ) : ℝ) = (d : ℝ) ^ (n ∸ 2) * (d : ℝ) ^ 2 := by
+    rw [Nat.cast_pow, ← _root_.pow_add, Nat.monus_add_cancel_of_le hn]
   rw [hnum, Nat.cast_mul, Nat.cast_pow, ← mul_assoc] at H
   apply (div_le_iff₀ (Nat.cast_pos.2 hn₀ : (0 : ℝ) < n)).2
   exact (mul_le_mul_iff_left₀ (pow_pos (Nat.cast_pos.2 hd₀ : (0 : ℝ) < d) 2)).mp H
@@ -316,12 +317,13 @@ theorem le_sqrt_log (hN : 4096 ≤ N) : log B * (69 / 50) ≤ √(log ↑N) := b
       gcongr
       exact mod_cast hN
 
-theorem exp_neg_two_mul_le {x : ℝ} (hx : 0 < x) : exp (-2 * x) < exp (2 - ⌈x⌉₊) / (⌈x⌉₊ : ℝ) := by
+theorem exp_neg_two_mul_le {x : ℝ} (hx : 0 < x) :
+    exp (-2 * x) < exp (2 - (⌈x⌉₊ : ℝ)) / (⌈x⌉₊ : ℝ) := by
   have h₁ := ceil_lt_add_one hx.le
-  have h₂ : 1 - x ≤ 2 - ⌈x⌉₊ := by linarith
+  have h₂ : 1 - x ≤ 2 - (⌈x⌉₊ : _root_.Real) := by linarith
   calc
     _ ≤ exp (1 - x) / (x + 1) := ?_
-    _ ≤ exp (2 - ⌈x⌉₊) / (x + 1) := by gcongr
+    _ ≤ exp (2 - (⌈x⌉₊ : _root_.Real)) / (x + 1) := by gcongr
     _ < _ := by gcongr
   rw [le_div_iff₀ (add_pos hx zero_lt_one), ← le_div_iff₀' (exp_pos _), ← exp_sub, neg_mul,
     sub_neg_eq_add, two_mul, sub_add_add_cancel, add_comm _ x]
@@ -403,13 +405,13 @@ theorem dValue_pos (hN₃ : 8 ≤ N) : 0 < dValue N (by omega) := by
     _ ≤ √(log N) * √(log N) := mul_le_mul_of_nonneg_right hs (sqrt_nonneg _)
     _ = _ := by rw [← sq, Real.sq_sqrt (log_nonneg h₁)]
 
-theorem le_N (hN : 2 ≤ N) : (2 * dValue N hN - 1) ^ nValue N ≤ N := by
+theorem le_N (hN : 2 ≤ N) : (2 * dValue N hN ∸ 1) ^ nValue N ≤ N := by
   have hf : (dValue N hN : ℝ) ≤ dimRoot N hN / 2 :=
     floor_le (div_nonneg (dimRoot_pos hN).le zero_le_two)
   have hi : (2 : ℝ) * dValue N hN ≤ dimRoot N hN := by
     rw [mul_comm]
     exact (le_div_iff₀ (show (0 : ℝ) < 2 by norm_num)).1 hf
-  apply (Nat.pow_le_pow_left (Nat.sub_le (2 * dValue N hN) 1) (nValue N)).trans
+  apply (Nat.pow_le_pow_left (Nat.monus_le (2 * dValue N hN) 1) (nValue N)).trans
   have H : ((2 : ℝ) * dValue N hN) ^ nValue N ≤ (N : ℝ) := calc
     _ ≤ dimRoot N hN ^ nValue N :=
       pow_le_pow_left₀ (mul_nonneg zero_le_two (Nat.cast_nonneg _)) hi _
@@ -475,18 +477,18 @@ theorem roth_lower_bound_explicit (hN : 4096 ≤ N) :
   have hq : 0 < r / exp 1 := div_pos hr (exp_pos _)
   have hrd : r / exp 1 < (d : ℝ) := bound hN
   calc
-    (N : ℝ) * exp (-4 * s) ≤ ((r / exp 1) ^ (n - 2)) / (n : ℝ) := by
+    (N : ℝ) * exp (-4 * s) ≤ ((r / exp 1) ^ (n ∸ 2)) / (n : ℝ) := by
       apply (le_div_iff₀ hn).2
       apply (log_le_log_iff (mul_pos (mul_pos hN₀ (exp_pos _)) hn) (pow_pos hq _)).1
       rw [log_mul (mul_pos hN₀ (exp_pos (-4 * s))).ne' hn.ne',
         log_mul hN₀.ne' (exp_pos (-4 * s)).ne', Real.log_pow, log_div hr.ne',
-        Nat.cast_sub hn₂.le]
+        Nat.cast_monus hn₂.le]
       simp only [log_exp, Nat.cast_ofNat]
       nlinarith only [hrn, hrs, hel]
-    _ < (d : ℝ) ^ (n - 2) / (n : ℝ) := by
+    _ < (d : ℝ) ^ (n ∸ 2) / (n : ℝ) := by
       apply (div_lt_div_iff_of_pos_right hn).2
-      exact pow_lt_pow_left₀ hrd hq.le (Nat.sub_ne_zero_of_lt hn₂)
-    _ ≤ rothNumberNat ((2 * d - 1) ^ n) := bound_aux hd.ne' hn₂.le
+      exact pow_lt_pow_left₀ hrd hq.le (Nat.monus_ne_zero_of_lt hn₂)
+    _ ≤ rothNumberNat ((2 * d ∸ 1) ^ n) := bound_aux hd.ne' hn₂.le
     _ ≤ rothNumberNat N := by exact_mod_cast rothNumberNat.mono (le_N h₂)
 
 theorem exp_four_lt : exp 4 < 64 := by

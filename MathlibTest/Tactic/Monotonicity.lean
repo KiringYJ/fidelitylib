@@ -15,7 +15,7 @@ open List Set
 example (x y z k : ℕ)
     (h : 3 ≤ (4 : ℕ))
     (h' : z ≤ y) :
-    (k + 3 + x) - y ≤ (k + 4 + x) - z := by
+    (k + 3 + x) ∸ y ≤ (k + 4 + x) ∸ z := by
   mono
   -- norm_num
 
@@ -29,8 +29,8 @@ example (x y z k : ℤ)
 example (x y z a b : ℕ)
     (h : a ≤ (b : ℕ))
     (h' : z ≤ y) :
-    (1 + a + x) - y ≤ (1 + b + x) - z := by
-  transitivity (1 + a + x - z)
+    (1 + a + x) ∸ y ≤ (1 + b + x) ∸ z := by
+  transitivity (1 + a + x ∸ z)
   · mono
   · mono
     -- mono

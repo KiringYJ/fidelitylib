@@ -34,6 +34,10 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 - **Extended-real differences.** Signed subtraction on `EReal` requires evidence that the operands
   are neither both `⊤` nor both `⊥`. On `ENNReal`, `ENNReal.monus a b` is the least `q` such that
   `a ≤ q + b`. See [#85](https://github.com/KiringYJ/mathlib-fidelity/issues/85).
+- **Natural differences.** Use `Nat.monus a b`, written `a ∸ b`, for the least natural `c` with
+  `a ≤ b + c`. Cast natural operands explicitly to `ℤ` for signed subtraction. Use `n ∸ 1` for the
+  total predecessor. `Nat.ppred` and `Nat.psub` preserve an absent result as `none`.
+  See [#87](https://github.com/KiringYJ/mathlib-fidelity/issues/87).
 - **Nonnegative extended-real division.** On `ENNReal`, slash requires a nonzero denominator and
   at least one finite operand. `ENNReal.extendedDiv` also admits nonzero numerators over zero.
   `ENNReal.divInf` is the infimum of the multipliers that make `b * q ≥ a`, while

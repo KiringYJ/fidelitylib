@@ -38,12 +38,12 @@ section CommRing
 
 variable [CommRing R]
 
-theorem rootMultiplicity_sub_one_le_derivative_rootMultiplicity_of_ne_zero
+theorem rootMultiplicity_monus_one_le_derivative_rootMultiplicity_of_ne_zero
     (p : R[X]) (t : R) (hnezero : derivative p ≠ 0) :
-    p.rootMultiplicity t (ne_zero_of_derivative_ne_zero hnezero) - 1 ≤
+    p.rootMultiplicity t (ne_zero_of_derivative_ne_zero hnezero) ∸ 1 ≤
       p.derivative.rootMultiplicity t :=
   (le_rootMultiplicity_iff hnezero).2 <|
-    pow_sub_one_dvd_derivative_of_pow_dvd (p.pow_rootMultiplicity_dvd t _)
+    pow_monus_one_dvd_derivative_of_pow_dvd (p.pow_rootMultiplicity_dvd t _)
 
 private theorem not_pow_rootMultiplicity_dvd_derivative {p : R[X]} {t : R}
     (hpt : Polynomial.IsRoot p t) (h : p ≠ 0)
@@ -51,7 +51,7 @@ private theorem not_pow_rootMultiplicity_dvd_derivative {p : R[X]} {t : R}
     ¬(X - C t) ^ p.rootMultiplicity t ∣ derivative p := by
   obtain ⟨g, hp, hndvd⟩ := p.exists_eq_pow_rootMultiplicity_mul_and_not_dvd h t
   set m := p.rootMultiplicity t
-  have hm : m - 1 + 1 = m := Nat.sub_add_cancel <| (rootMultiplicity_pos h).2 hpt
+  have hm : m ∸ 1 + 1 = m := Nat.monus_add_cancel_of_le <| (rootMultiplicity_pos h).2 hpt
   rw [hp, derivative_mul, dvd_add_left (dvd_mul_right _ _),
     derivative_X_sub_C_pow, ← hm, pow_succ, hm, mul_comm (C _), mul_assoc,
     dvd_cancel_left_mem_nonZeroDivisors (monic_X_sub_C t |>.pow _ |>.mem_nonZeroDivisors)]
@@ -70,18 +70,19 @@ theorem derivative_rootMultiplicity_of_root_of_mem_nonZeroDivisors
     (hnzd : (p.rootMultiplicity t : R) ∈ nonZeroDivisors R) :
     (derivative p).rootMultiplicity t
         (derivative_ne_zero_of_root_of_mem_nonZeroDivisors hpt h hnzd) =
-      p.rootMultiplicity t - 1 := by
+      p.rootMultiplicity t ∸ 1 := by
   have hd := derivative_ne_zero_of_root_of_mem_nonZeroDivisors hpt h hnzd
-  have hm : p.rootMultiplicity t - 1 + 1 = p.rootMultiplicity t :=
-    Nat.sub_add_cancel <| (rootMultiplicity_pos h).2 hpt
-  refine le_antisymm ?_ (rootMultiplicity_sub_one_le_derivative_rootMultiplicity_of_ne_zero _ t hd)
+  have hm : p.rootMultiplicity t ∸ 1 + 1 = p.rootMultiplicity t :=
+    Nat.monus_add_cancel_of_le <| (rootMultiplicity_pos h).2 hpt
+  refine le_antisymm ?_
+    (rootMultiplicity_monus_one_le_derivative_rootMultiplicity_of_ne_zero _ t hd)
   rw [rootMultiplicity_le_iff hd, hm]
   exact not_pow_rootMultiplicity_dvd_derivative hpt h hnzd
 
 theorem isRoot_iterate_derivative_of_lt_rootMultiplicity {p : R[X]} {t : R} {n : ℕ}
     {hp : p ≠ 0} (hn : n < p.rootMultiplicity t) : (derivative^[n] p).IsRoot t :=
-  dvd_iff_isRoot.mp <| (dvd_pow_self _ <| Nat.sub_ne_zero_of_lt hn).trans
-    (pow_sub_dvd_iterate_derivative_of_pow_dvd _ <| p.pow_rootMultiplicity_dvd t hp)
+  dvd_iff_isRoot.mp <| (dvd_pow_self _ <| Nat.monus_ne_zero_of_lt hn).trans
+    (pow_monus_dvd_iterate_derivative_of_pow_dvd _ <| p.pow_rootMultiplicity_dvd t hp)
 
 open Finset in
 theorem eval_iterate_derivative_rootMultiplicity {p : R[X]} {t : R} {hp : p ≠ 0} :
@@ -94,11 +95,11 @@ theorem eval_iterate_derivative_rootMultiplicity {p : R[X]} {t : R} {hp : p ≠ 
   generalize p.rootMultiplicity t = m at key ⊢
   conv_lhs => rw [key]
   rw [iterate_derivative_mul, eval_finsetSum, sum_eq_single_of_mem _ (mem_range.mpr m.succ_pos)]
-  · rw [m.choose_zero_right, one_smul, eval_mul, m.sub_zero, iterate_derivative_X_sub_pow_self,
+  · rw [m.choose_zero_right, one_smul, eval_mul, Nat.monus_zero, iterate_derivative_X_sub_pow_self,
       eval_natCast, nsmul_eq_mul]; rfl
   · intro b hb hb0
     rw [iterate_derivative_X_sub_pow, eval_smul, eval_mul, eval_smul, eval_pow,
-      Nat.sub_sub_self (mem_range_succ_iff.mp hb), eval_sub, eval_X, eval_C, sub_self,
+      Nat.monus_monus_cancel_of_le (mem_range_succ_iff.mp hb), eval_sub, eval_X, eval_C, sub_self,
       zero_pow hb0, smul_zero, zero_mul, smul_zero]
 
 theorem lt_rootMultiplicity_of_isRoot_iterate_derivative_of_mem_nonZeroDivisors
@@ -178,7 +179,7 @@ theorem derivative_ne_zero_of_root [CharZero R] {p : R[X]} {t : R} (hpt : p.IsRo
 theorem derivative_rootMultiplicity_of_root [CharZero R] {p : R[X]} {t : R} (hpt : p.IsRoot t)
     (h : p ≠ 0) :
     p.derivative.rootMultiplicity t (derivative_ne_zero_of_root hpt h) =
-      p.rootMultiplicity t - 1 :=
+      p.rootMultiplicity t ∸ 1 :=
   derivative_rootMultiplicity_of_root_of_mem_nonZeroDivisors hpt h <|
     mem_nonZeroDivisors_of_ne_zero <| Nat.cast_ne_zero.2 ((rootMultiplicity_pos h).2 hpt).ne'
 
@@ -211,7 +212,7 @@ theorem isRoot_of_isRoot_of_dvd_derivative_mul [CharZero R] {f g : R[X]} (hf0 : 
   have : IsDomain R := {}
   rw [rootMultiplicity_mul hdfg0, derivative_rootMultiplicity_of_root haf hf0,
     rootMultiplicity_eq_zero hg, add_zero, rootMultiplicity_mul hfr0, add_comm,
-    Nat.sub_eq_iff_eq_add (Nat.succ_le_iff.2 ((rootMultiplicity_pos hf0).2 haf))] at hr'
+    Nat.monus_eq_iff_eq_add_right (Nat.succ_le_iff.2 ((rootMultiplicity_pos hf0).2 haf))] at hr'
   lia
 
 

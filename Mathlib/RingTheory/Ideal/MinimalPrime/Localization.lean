@@ -5,6 +5,7 @@ Authors: Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.Ideal.MinimalPrime.Basic
 public import Mathlib.RingTheory.Localization.AtPrime.Basic
 import Mathlib.Algebra.GroupWithZero.Action.Regular
@@ -76,8 +77,8 @@ theorem Ideal.exists_mul_mem_of_mem_minimalPrimes
   have H : ∃ m, x ^ m * y ^ n ∈ I := ⟨n, mul_pow x y n ▸ hx⟩
   have : Nat.find H ≠ 0 :=
     fun h ↦ hy ⟨n, by simpa only [h, pow_zero, one_mul] using Nat.find_spec H⟩
-  refine ⟨x ^ (Nat.find H - 1) * y ^ n, Nat.find_min H (Nat.sub_one_lt this), ?_⟩
-  rw [← mul_assoc, ← pow_succ', tsub_add_cancel_of_le (Nat.one_le_iff_ne_zero.mpr this)]
+  refine ⟨x ^ (Nat.find H ∸ 1) * y ^ n, Nat.find_min H (Nat.monus_one_lt this), ?_⟩
+  rw [← mul_assoc, ← pow_succ', Nat.monus_add_cancel_of_le (Nat.one_le_iff_ne_zero.mpr this)]
   exact Nat.find_spec H
 
 theorem IsSMulRegular.notMem_of_mem_minimalPrimes

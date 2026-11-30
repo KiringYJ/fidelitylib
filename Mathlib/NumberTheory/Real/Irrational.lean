@@ -290,13 +290,13 @@ theorem of_sub_intCast (m : ℤ) (h : Irrational (x - m)) : Irrational x :=
   of_sub_ratCast m <| by rwa [Rat.cast_intCast]
 theorem of_intCast_sub (m : ℤ) (h : Irrational (m - x)) : Irrational x :=
   of_ratCast_sub m <| by rwa [Rat.cast_intCast]
-theorem sub_natCast (h : Irrational x) (m : ℕ) : Irrational (x - m) :=
+theorem sub_natCast (h : Irrational x) (m : ℕ) : Irrational (x - (m : _root_.Real)) :=
   h.sub_intCast m
-theorem natCast_sub (h : Irrational x) (m : ℕ) : Irrational (m - x) :=
+theorem natCast_sub (h : Irrational x) (m : ℕ) : Irrational ((m : _root_.Real) - x) :=
   h.intCast_sub m
-theorem of_sub_natCast (m : ℕ) (h : Irrational (x - m)) : Irrational x :=
+theorem of_sub_natCast (m : ℕ) (h : Irrational (x - (m : _root_.Real))) : Irrational x :=
   h.of_sub_intCast m
-theorem of_natCast_sub (m : ℕ) (h : Irrational (m - x)) : Irrational x :=
+theorem of_natCast_sub (m : ℕ) (h : Irrational ((m : _root_.Real) - x)) : Irrational x :=
   h.of_intCast_sub m
 /-!
 #### Multiplication by rational numbers
@@ -477,7 +477,7 @@ theorem irrational_ratCast_sub_iff : Irrational (q - x) ↔ Irrational x :=
 theorem irrational_intCast_sub_iff : Irrational (m - x) ↔ Irrational x :=
   ⟨of_intCast_sub m, fun h => h.intCast_sub m⟩
 @[simp]
-theorem irrational_natCast_sub_iff : Irrational (n - x) ↔ Irrational x :=
+theorem irrational_natCast_sub_iff : Irrational ((n : _root_.Real) - x) ↔ Irrational x :=
   ⟨of_natCast_sub n, fun h => h.natCast_sub n⟩
 @[simp]
 theorem irrational_sub_ratCast_iff : Irrational (x - q) ↔ Irrational x :=
@@ -486,7 +486,7 @@ theorem irrational_sub_ratCast_iff : Irrational (x - q) ↔ Irrational x :=
 theorem irrational_sub_intCast_iff : Irrational (x - m) ↔ Irrational x :=
   ⟨of_sub_intCast m, fun h => h.sub_intCast m⟩
 @[simp]
-theorem irrational_sub_natCast_iff : Irrational (x - n) ↔ Irrational x :=
+theorem irrational_sub_natCast_iff : Irrational (x - (n : _root_.Real)) ↔ Irrational x :=
   ⟨of_sub_natCast n, fun h => h.sub_natCast n⟩
 @[simp]
 theorem irrational_neg_iff : Irrational (-x) ↔ Irrational x :=

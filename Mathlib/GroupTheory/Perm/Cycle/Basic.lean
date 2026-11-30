@@ -5,6 +5,7 @@ Authors: Chris Hughes, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Module.BigOperators
 public import Mathlib.GroupTheory.Perm.Basic
 public import Mathlib.GroupTheory.Perm.Finite
@@ -595,7 +596,7 @@ theorem IsCycle.pow_eq_pow_iff [Finite β] {f : Perm β} (hf : IsCycle f) {a b :
     · rintro ⟨x, hx, hx'⟩
       wlog hab : a ≤ b generalizing a b
       · exact (this hx'.symm (le_of_not_ge hab)).symm
-      suffices f ^ (b - a) = 1 by
+      suffices f ^ (b ∸ a) = 1 by
         rw [pow_sub _ hab, mul_inv_eq_one] at this
         rw [this]
       rw [hf.pow_eq_one_iff]
@@ -836,7 +837,7 @@ theorem Nodup.isCycleOn_formPerm (h : l.Nodup) :
   refine ⟨l.formPerm.bijOn fun _ => List.formPerm_mem_iff_mem, fun a ha b hb => ?_⟩
   rw [Set.mem_ofPred, ← List.idxOf_lt_length_iff] at ha hb
   rw [← List.getElem_idxOf ha, ← List.getElem_idxOf hb]
-  refine ⟨l.idxOf b - l.idxOf a, ?_⟩
+  refine ⟨(l.idxOf b : _root_.Int) - (l.idxOf a : _root_.Int), ?_⟩
   simp only [sub_eq_neg_add, zpow_add, zpow_neg, Equiv.Perm.inv_eq_iff_eq, zpow_natCast,
     Equiv.Perm.coe_mul, List.formPerm_pow_apply_getElem _ h, Function.comp]
   rw [add_comm]

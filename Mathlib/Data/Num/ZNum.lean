@@ -160,12 +160,11 @@ theorem cast_to_znum : ∀ n : PosNum, (n : ZNum) = ZNum.pos n
 
 theorem cast_sub' [AddGroupWithOne α] : ∀ m n : PosNum, (sub' m n : α) = m - n
   | a, 1 => by
-    rw [sub'_one, Num.cast_toZNum, ← Num.cast_to_nat, pred'_to_nat, ← Nat.sub_one]
-    simp
+    rw [sub'_one, Num.cast_toZNum, ← Num.cast_to_nat, pred'_to_nat]
+    simp [Nat.cast_monus_one (R := α) (PosNum.cast_pos a)]
   | 1, b => by
-    rw [one_sub', Num.cast_toZNumNeg, ← neg_sub, neg_inj, ← Num.cast_to_nat, pred'_to_nat,
-        ← Nat.sub_one]
-    simp
+    rw [one_sub', Num.cast_toZNumNeg, ← neg_sub, neg_inj, ← Num.cast_to_nat, pred'_to_nat]
+    simp [Nat.cast_monus_one (R := α) (PosNum.cast_pos b)]
   | bit0 a, bit0 b => by
     rw [sub', ZNum.cast_bit0, cast_sub' a b]
     have : ((a + -b + (a + -b) : ℤ) : α) = a + a + (-b + -b) := by simp [add_left_comm]
@@ -265,9 +264,10 @@ theorem cast_ofZNum [AddMonoidWithOne α] (n : ZNum) : (ofZNum n : α) = Int.toN
   rw [← cast_to_nat, ofZNum_toNat]
 
 @[simp, norm_cast]
-theorem sub_to_nat (m n) : ((m - n : Num) : ℕ) = m - n :=
+theorem sub_to_nat (m n : Num) : ((m - n : Num) : ℕ) = (m : ℕ) ∸ (n : ℕ) :=
   show (ofZNum _ : ℕ) = _ by
-    rw [ofZNum_toNat, cast_sub', ← to_nat_to_int, ← to_nat_to_int, Int.toNat_sub]
+    rw [ofZNum_toNat, cast_sub', ← to_nat_to_int, ← to_nat_to_int]
+    exact Int.toNat_sub _ _
 
 end Num
 

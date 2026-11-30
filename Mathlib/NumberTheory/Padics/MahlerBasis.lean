@@ -5,6 +5,7 @@ Authors: Giulio Caflisch, David Loeffler
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.ForwardDiff
 public import Mathlib.Analysis.Normed.Group.Ultra
 public import Mathlib.NumberTheory.Padics.ProperSpace
@@ -131,12 +132,12 @@ lemma IsUltrametricDist.norm_fwdDiff_iter_apply_le [TopologicalSpace M] [Compact
 `Δ^[n + R] f 0` in a shape that makes it easy to bound `p`-adically. -/
 private lemma bojanic_mahler_step1 [AddCommMonoidWithOne M] [AddCommGroup G] (f : M → G)
     (n : ℕ) {R : ℕ} (hR : 1 ≤ R) :
-    Δ_[1]^[n + R] f 0 = -∑ j ∈ range (R - 1), R.choose (j + 1) • Δ_[1]^[n + (j + 1)] f 0 +
-      ∑ k ∈ range (n + 1), ((-1 : ℤ) ^ (n - k) * n.choose k) • (f (k + R) - f k) := by
-  have aux : Δ_[1]^[n + R] f 0 = R.choose (R - 1 + 1) • Δ_[1]^[n + R] f 0 := by
-    rw [Nat.sub_add_cancel hR, Nat.choose_self, one_smul]
+    Δ_[1]^[n + R] f 0 = -∑ j ∈ range (R ∸ 1), R.choose (j + 1) • Δ_[1]^[n + (j + 1)] f 0 +
+      ∑ k ∈ range (n + 1), ((-1 : ℤ) ^ (n ∸ k) * n.choose k) • (f (k + R) - f k) := by
+  have aux : Δ_[1]^[n + R] f 0 = R.choose (R ∸ 1 + 1) • Δ_[1]^[n + R] f 0 := by
+    rw [Nat.monus_add_cancel_of_le hR, Nat.choose_self, one_smul]
   rw [neg_add_eq_sub, eq_sub_iff_add_eq, add_comm, aux, (by lia : n + R = (n + ((R - 1) + 1))),
-    ← sum_range_succ, Nat.sub_add_cancel hR,
+    ← sum_range_succ, Nat.monus_add_cancel_of_le hR,
     ← sub_eq_iff_eq_add.mpr (sum_range_succ' (fun x ↦ R.choose x • Δ_[1]^[n + x] f 0) R), add_zero,
     Nat.choose_zero_right, one_smul]
   have : ∑ k ∈ Finset.range (R + 1), R.choose k • Δ_[1]^[n + k] f 0 = Δ_[1]^[n] f R := by
@@ -163,7 +164,7 @@ We use `nnnorm`s on the RHS since `Finset.sup` requires an order with a bottom e
 -/
 private lemma bojanic_mahler_step2 {f : C(ℤ_[p], E)} {s t : ℕ}
     (hst : ∀ x y : ℤ_[p], ‖x - y‖ ≤ p ^ (-t : ℤ) → ‖f x - f y‖ ≤ ‖f‖ / (p : ℝ) ^ s) (n : ℕ) :
-    ‖Δ_[1]^[n + p ^ t] f 0‖ ≤ max ↑((Finset.range (p ^ t - 1)).sup
+    ‖Δ_[1]^[n + p ^ t] f 0‖ ≤ max ↑((Finset.range (p ^ t ∸ 1)).sup
       fun j ↦ ‖Δ_[1]^[n + (j + 1)] f 0‖₊ / (p : ℝ≥0)) (‖f‖ / (p : ℝ) ^ s) := by
   -- Use previous lemma to rewrite in a convenient form.
   rw [bojanic_mahler_step1 _ _ (one_le_pow₀ hp.out.one_le)]
@@ -188,8 +189,8 @@ private lemma bojanic_mahler_step2 {f : C(ℤ_[p], E)} {s t : ℕ}
     exact one_le_padicValNat_of_dvd this.ne' <| hp.out.dvd_choose_pow (by lia) (by omega)
   · -- Bounding the sum over `range (n + 1)`: every term is small by the choice of `t`
     refine norm_sum_le_of_forall_le_of_nonempty nonempty_range_add_one (fun i _ ↦ ?_)
-    calc ‖((-1 : ℤ) ^ (n - i) * n.choose i) • (f (i + ↑(p ^ t)) - f i)‖
-    _ ≤ ‖((-1 : ℤ) ^ (n - i) * n.choose i : ℤ_[p])‖ * ‖(f (i + ↑(p ^ t)) - f i)‖ := by
+    calc ‖((-1 : ℤ) ^ (n ∸ i) * n.choose i) • (f (i + ↑(p ^ t)) - f i)‖
+    _ ≤ ‖((-1 : ℤ) ^ (n ∸ i) * n.choose i : ℤ_[p])‖ * ‖(f (i + ↑(p ^ t)) - f i)‖ := by
       rw [← Int.cast_smul_eq_zsmul ℤ_[p]]
       exact (norm_smul_le ..).trans (by norm_cast)
     _ ≤ ‖f (i + ↑(p ^ t)) - f i‖ := by
@@ -217,7 +218,7 @@ lemma fwdDiff_iter_le_of_forall_le {f : C(ℤ_[p], E)} {s t : ℕ}
     rw [add_mul, one_mul, ← add_assoc]
     refine (bojanic_mahler_step2 hst (n + k * p ^ t)).trans (max_le ?_ ?_)
     · have hp₀ : 0 < (p : ℝ≥0) := by exact_mod_cast hp.out.pos
-      suffices hbound : (Finset.range (p ^ t - 1)).sup
+      suffices hbound : (Finset.range (p ^ t ∸ 1)).sup
           (fun j ↦ ‖Δ_[1]^[n + k * p ^ t + (j + 1)] f 0‖₊ / (p : ℝ≥0)) ≤
             ‖f‖₊ / (p : ℝ≥0) ^ (k + 1) by
         simpa only [NNReal.coe_div, NNReal.coe_pow, NNReal.coe_natCast, coe_nnnorm] using
@@ -251,7 +252,7 @@ lemma fwdDiff_tendsto_zero (f : C(ℤ_[p], E)) : Tendsto (Δ_[1]^[·] f 0) atTop
     obtain ⟨t, ht⟩ := PadicInt.exists_pow_neg_lt p hδpos
     exact ⟨t, fun x y hxy ↦  by simpa only [dist_eq_norm_sub] using (hδf (hxy.trans_lt ht)).le⟩
   filter_upwards [eventually_ge_atTop (s * p ^ t)] with m hm
-  simpa only [Nat.sub_add_cancel hm] using fwdDiff_iter_le_of_forall_le ht (m - s * p ^ t)
+  simpa only [Nat.monus_add_cancel_of_le hm] using fwdDiff_iter_le_of_forall_le ht (m ∸ s * p ^ t)
 
 end norm_fwdDiff
 

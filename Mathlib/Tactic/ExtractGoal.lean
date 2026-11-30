@@ -189,7 +189,8 @@ def goalSignature (name : Name) (g : MVarId) : TermElabM (MessageData × Expr ×
         | none   => .anonymous -- instead of `getMainModule`, we omit the current module
       if !fins.contains new then fins := fins.insert new
     let tot := Mathlib.Command.MinImports.getIrredundantImports (← getEnv) (fins.erase .anonymous)
-    let fileNames := tot.toArray.qsort Name.lt
+    let fileNames := tot.toArray
+    let fileNames := fileNames.qsort (hi := fileNames.size) Name.lt
     return (sig, ty, fileNames, hasOriginalForalls)
 
 elab_rules : tactic

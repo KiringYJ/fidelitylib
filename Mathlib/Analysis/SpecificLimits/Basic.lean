@@ -518,7 +518,7 @@ theorem ENNReal.tsum_geometric_add_one (r : ℝ≥0∞) : ∑' n : ℕ, r ^ (n +
   simp only [_root_.pow_succ', ENNReal.tsum_mul_left, ENNReal.tsum_geometric]
 
 lemma ENNReal.tsum_two_zpow_neg_add_one :
-    ∑' m : ℕ, 2 ^ (-1 - m : ℤ) = (1 : ℝ≥0∞) := by
+    ∑' m : ℕ, 2 ^ (-1 - (m : ℤ)) = (1 : ℝ≥0∞) := by
   simp_rw [neg_sub_left, ENNReal.zpow_neg, ← Nat.cast_one (R := ℤ), ← Nat.cast_add,
     ENNReal.zpow_natCast, ENNReal.inv_pow, ENNReal.tsum_geometric_add_one,
     one_monus_inv_two, inv_inv]
@@ -809,7 +809,7 @@ theorem tendsto_factorial_div_pow_self_atTop :
   have hk : (k + 1)! * (k + 1) ≤ (k + 1) ^ (k + 1) := by
     rw [_root_.pow_succ]
     refine Nat.mul_le_mul_right _ ?_
-    rw [← Nat.descFactorial_self, Nat.descFactorial_succ, Nat.add_sub_cancel_left, one_mul]
+    rw [← Nat.descFactorial_self, Nat.descFactorial_succ, Nat.add_monus_cancel_left, one_mul]
     exact Nat.descFactorial_le_pow _ _
   dsimp
   rw [div_le_div_iff₀ (by positivity) (by positivity), one_mul]

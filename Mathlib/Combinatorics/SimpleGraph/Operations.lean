@@ -5,6 +5,7 @@ Authors: Jeremy Tan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Finite
 public import Mathlib.Combinatorics.SimpleGraph.Maps
 public import Mathlib.Combinatorics.SimpleGraph.Subgraph
@@ -108,22 +109,26 @@ lemma disjoint_sdiff_neighborFinset_image :
   aesop
 
 theorem card_edgeFinset_replaceVertex_of_not_adj (hn : ¬G.Adj s t) :
-    #(G.replaceVertex s t).edgeFinset = #G.edgeFinset + G.degree s - G.degree t := by
+    #(G.replaceVertex s t).edgeFinset = #G.edgeFinset + G.degree s ∸ G.degree t := by
   have inc : G.incidenceFinset t ⊆ G.edgeFinset := by simp [incidenceFinset, incidenceSet_subset]
+  have hcard : #(G.edgeFinset \ G.incidenceFinset t) = #G.edgeFinset ∸ #(G.incidenceFinset t) :=
+    card_sdiff_of_subset inc
   rw [G.edgeFinset_replaceVertex_of_not_adj hn,
-    card_union_of_disjoint G.disjoint_sdiff_neighborFinset_image, card_sdiff_of_subset inc,
-    ← Nat.sub_add_comm <| card_le_card inc, card_incidenceFinset_eq_degree]
+    card_union_of_disjoint G.disjoint_sdiff_neighborFinset_image, hcard,
+    ← Nat.monus_add_comm <| card_le_card inc, card_incidenceFinset_eq_degree]
   congr 2
   rw [card_image_of_injective, card_neighborFinset_eq_degree]
   unfold Function.Injective
   aesop
 
 theorem card_edgeFinset_replaceVertex_of_adj (ha : G.Adj s t) :
-    #(G.replaceVertex s t).edgeFinset = #G.edgeFinset + G.degree s - G.degree t - 1 := by
+    #(G.replaceVertex s t).edgeFinset = #G.edgeFinset + G.degree s ∸ G.degree t ∸ 1 := by
   have inc : G.incidenceFinset t ⊆ G.edgeFinset := by simp [incidenceFinset, incidenceSet_subset]
+  have hcard : #(G.edgeFinset \ G.incidenceFinset t) = #G.edgeFinset ∸ #(G.incidenceFinset t) :=
+    card_sdiff_of_subset inc
   rw [G.edgeFinset_replaceVertex_of_adj ha, card_sdiff_of_subset (by simp [ha]),
-    card_union_of_disjoint G.disjoint_sdiff_neighborFinset_image, card_sdiff_of_subset inc,
-    ← Nat.sub_add_comm <| card_le_card inc, card_incidenceFinset_eq_degree]
+    card_union_of_disjoint G.disjoint_sdiff_neighborFinset_image, hcard,
+    ← Nat.monus_add_comm <| card_le_card inc, card_incidenceFinset_eq_degree]
   congr 2
   rw [card_image_of_injective, card_neighborFinset_eq_degree]
   unfold Function.Injective

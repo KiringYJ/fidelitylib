@@ -31,6 +31,8 @@ def ltb (s₁ s₂ : Legacy.Iterator) : Bool :=
       else s₁.curr < s₂.curr
     else true
   else false
+termination_by s₁.s.utf8ByteSize ∸ s₁.i.byteIdx
+decreasing_by exact Legacy.Iterator.sizeOf_next_lt_of_hasNext _ (by assumption)
 
 /-- Induction on `String.ltb`. -/
 @[no_expose] def ltb.inductionOn.{u} {motive : Legacy.Iterator → Legacy.Iterator → Sort u}
@@ -52,6 +54,8 @@ def ltb (s₁ s₂ : Legacy.Iterator) : Bool :=
       else eq it₁.s it₂.s it₁.i it₂.i h₂ h₁ heq
     else base₁ it₁.s it₂.s it₁.i it₂.i h₂ h₁
   else base₂ it₁.s it₂.s it₁.i it₂.i h₂
+termination_by it₁.s.utf8ByteSize ∸ it₁.i.byteIdx
+decreasing_by exact Legacy.Iterator.sizeOf_next_lt_of_hasNext _ (by assumption)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem ltb_cons_addChar' (c : Char) (s₁ s₂ : Legacy.Iterator) :

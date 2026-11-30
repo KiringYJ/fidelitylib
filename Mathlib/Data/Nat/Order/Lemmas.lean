@@ -5,6 +5,7 @@ Authors: Floris van Doorn, Leonardo de Moura, Jeremy Avigad, Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Find
 public import Mathlib.Data.Set.Basic
 public import Mathlib.Tactic.ByContra
@@ -46,7 +47,7 @@ lemma exists_not_and_succ_of_not_zero_of_exists {p : ℕ → Prop} (H' : ¬ p 0)
   let k := Nat.find H
   have hk : p k := Nat.find_spec H
   suffices 0 < k from
-    ⟨k - 1, Nat.find_min H <| Nat.pred_lt this.ne', by rwa [Nat.sub_add_cancel this]⟩
+    ⟨k ∸ 1, Nat.find_min H <| Nat.monus_one_lt this.ne', by rwa [Nat.monus_add_cancel_of_le this]⟩
   by_contra! contra
   rw [le_zero_eq] at contra
   exact H' (contra ▸ hk)

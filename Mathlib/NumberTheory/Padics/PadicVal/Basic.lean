@@ -5,6 +5,7 @@ Authors: Robert Y. Lewis, Matthew Robert Ballard
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.NumberTheory.Divisors
 public import Mathlib.NumberTheory.Padics.PadicVal.Defs
 public import Mathlib.Data.Nat.MaxPowDiv
@@ -132,11 +133,11 @@ valuation of its denominator. It exists exactly when `p ≠ 1` and `q ≠ 0`; th
 be omitted, see `padic_val_tac`. -/
 def padicValRat (p : ℕ) (q : ℚ) (hp : p ≠ 1 := by padic_val_tac)
     (hq : q ≠ 0 := by padic_val_tac) : ℤ :=
-  padicValInt p q.num hp (Rat.num_ne_zero.2 hq) - padicValNat p q.den hp q.den_nz
+  (padicValInt p q.num hp (Rat.num_ne_zero.2 hq) : ℤ) - (padicValNat p q.den hp q.den_nz : ℤ)
 
 lemma padicValRat_def (p : ℕ) (q : ℚ) (hp : p ≠ 1) (hq : q ≠ 0) :
     padicValRat p q =
-      padicValInt p q.num hp (Rat.num_ne_zero.2 hq) - padicValNat p q.den hp q.den_nz :=
+      (padicValInt p q.num hp (Rat.num_ne_zero.2 hq) : ℤ) - (padicValNat p q.den hp q.den_nz : ℤ) :=
   rfl
 
 namespace padicValRat
@@ -168,9 +169,9 @@ theorem of_int_multiplicity (hp : p ≠ 1) {z : ℤ} (hz : z ≠ 0) :
 
 theorem multiplicity_sub_multiplicity (hp : p ≠ 1) {q : ℚ} (hq : q ≠ 0) :
     padicValRat p q =
-      multiplicity (p : ℤ) q.num
-          (Int.finiteMultiplicity_iff.2 ⟨by simpa using hp, Rat.num_ne_zero.2 hq⟩) -
-        multiplicity p q.den (Nat.finiteMultiplicity_iff.2 ⟨hp, q.den_pos⟩) := by
+      (multiplicity (p : ℤ) q.num
+          (Int.finiteMultiplicity_iff.2 ⟨by simpa using hp, Rat.num_ne_zero.2 hq⟩) : _root_.Int) -
+        (multiplicity p q.den (Nat.finiteMultiplicity_iff.2 ⟨hp, q.den_pos⟩) : _root_.Int) := by
   rw [padicValRat, padicValInt.of_ne_one_ne_zero hp (Rat.num_ne_zero.2 hq),
     padicValNat_def hp q.den_nz]
 
@@ -229,8 +230,8 @@ integers. -/
 protected theorem defn (p : ℕ) [hp : Fact p.Prime] {q : ℚ} {n d : ℤ} {hd : IsUnit (d : ℚ)}
     (hqz : q ≠ 0) (qdf : q = (n : ℚ) / (d : ℚ)) :
     padicValRat p q =
-      multiplicity (p : ℤ) n (finite_int_prime_iff.2 fun hn ↦ hqz (by simp [qdf, hn])) -
-        multiplicity (p : ℤ) d (finite_int_prime_iff.2 (Int.cast_ne_zero.1 hd.ne_zero)) := by
+      (multiplicity (p : ℤ) n (finite_int_prime_iff.2 fun hn ↦ hqz (by simp [qdf, hn])) : ℤ) -
+        (multiplicity (p : ℤ) d (finite_int_prime_iff.2 (Int.cast_ne_zero.1 hd.ne_zero)) : ℤ) := by
   obtain ⟨c, hc1, hc2⟩ := Rat.exists_eq_mul_div_num_and_eq_mul_div_den n (hd := hd)
   rw [← qdf] at hc1 hc2
   have hp' : Prime (p : ℤ) := Nat.prime_iff_prime_int.1 hp.1
@@ -510,16 +511,16 @@ protected theorem mul (ha : a ≠ 0) (hb : b ≠ 0) :
 protected theorem div_of_dvd (ha : a ≠ 0) (h : b ∣ a)
     {hab : Nat.euclideanDiv a b (ne_zero_of_dvd_ne_zero ha h) ≠ 0} :
     padicValNat p (Nat.euclideanDiv a b (ne_zero_of_dvd_ne_zero ha h)) hp.out.ne_one hab =
-      padicValNat p a - padicValNat p b (hn := ne_zero_of_dvd_ne_zero ha h) := by
+      padicValNat p a ∸ padicValNat p b (hn := ne_zero_of_dvd_ne_zero ha h) := by
   obtain ⟨k, rfl⟩ := h
   obtain ⟨hb, hk⟩ := mul_ne_zero_iff.mp ha
   have : padicValNat p (Nat.euclideanDiv (b * k) b hb) hp.out.ne_one hab = padicValNat p k := by
     simp only [Nat.euclideanDiv_mul_left_cancel]
-  rw [this, padicValNat.mul hb hk, Nat.add_sub_cancel_left]
+  rw [this, padicValNat.mul hb hk, Nat.add_monus_cancel_left]
 
 /-- Dividing out by a prime factor reduces the `padicValNat` by `1`. -/
 protected theorem div (hb : b ≠ 0) (dvd : p ∣ b) {h : Nat.euclideanDiv b p hp.out.ne_zero ≠ 0} :
-    padicValNat p (Nat.euclideanDiv b p hp.out.ne_zero) hp.out.ne_one h = padicValNat p b - 1 := by
+    padicValNat p (Nat.euclideanDiv b p hp.out.ne_zero) hp.out.ne_one h = padicValNat p b ∸ 1 := by
   rw [padicValNat.div_of_dvd hb dvd, padicValNat_self]
 
 /-- A version of `padicValRat.pow` for `padicValNat`. -/
@@ -535,7 +536,7 @@ protected theorem prime_pow (n : ℕ) : padicValNat p (p ^ n) = n := by
 protected theorem div_pow (hb : b ≠ 0) (dvd : p ^ a ∣ b)
     {h : Nat.euclideanDiv b (p ^ a) (pow_ne_zero a hp.out.ne_zero) ≠ 0} :
     padicValNat p (Nat.euclideanDiv b (p ^ a) (pow_ne_zero a hp.out.ne_zero)) hp.out.ne_one h =
-      padicValNat p b - a := by
+      padicValNat p b ∸ a := by
   rw [padicValNat.div_of_dvd hb dvd, padicValNat.prime_pow]
 
 protected theorem div' {m : ℕ} (cpm : Coprime p m) {b : ℕ} (hb : b ≠ 0) (dvd : m ∣ b)
@@ -543,7 +544,7 @@ protected theorem div' {m : ℕ} (cpm : Coprime p m) {b : ℕ} (hb : b ≠ 0) (d
     padicValNat p (Nat.euclideanDiv b m (ne_zero_of_dvd_ne_zero hb dvd)) hp.out.ne_one h =
       padicValNat p b := by
   rw [padicValNat.div_of_dvd hb dvd, eq_zero_of_not_dvd (hp.out.coprime_iff_not_dvd.mp cpm),
-    Nat.sub_zero]
+    Nat.monus_zero]
 
 end padicValNat
 
@@ -731,7 +732,7 @@ theorem padicValNat_factorial {n b : ℕ} [hp : Fact p.Prime] (hnb : n < p ^ b) 
 Taking (`p - 1`) times the `p`-adic valuation of `n!` equals `n` minus the sum of base `p` digits
 of `n`. -/
 theorem sub_one_mul_padicValNat_factorial [hp : Fact p.Prime] (n : ℕ) :
-    (p - 1) * padicValNat p (n !) = n - (p.digits n).sum := by
+    (p ∸ 1) * padicValNat p (n !) = n ∸ (p.digits n).sum := by
   rcases eq_or_ne n 0 with rfl | hn
   · simp [padicValNat_one_right]
   have hb : n < p ^ succ (log p n hp.out.one_lt hn + 1) :=
@@ -739,16 +740,15 @@ theorem sub_one_mul_padicValNat_factorial [hp : Fact p.Prime] (n : ℕ) :
       (Nat.pow_le_pow_right hp.out.pos (le_succ _))
   rw [padicValNat_factorial hb]
   nth_rw 2 [← zero_add 1]
-  rw [Nat.succ_eq_add_one, ← Finset.sum_Ico_add' _ 0 _ 1,
-    Ico_zero_eq_range, ← sub_one_mul_sum_log_div_pow_eq_sub_sum_digits hp.out.one_lt hn,
-    Nat.succ_eq_add_one]
+  rw [Nat.succ_eq_add_one, ← Finset.sum_Ico_add' _ 0 _ 1, Ico_zero_eq_range]
+  exact sub_one_mul_sum_log_div_pow_eq_sub_sum_digits hp.out.one_lt hn
 
 variable (p)
 
 theorem sub_one_mul_padicValNat_factorial_lt_of_ne_zero [hp : Fact p.Prime] {n : ℕ} (hn : n ≠ 0) :
-    (p - 1) * padicValNat p n.factorial < n := by
+    (p ∸ 1) * padicValNat p n.factorial < n := by
   rw [sub_one_mul_padicValNat_factorial n]
-  refine Nat.sub_lt_self ?_ (digit_sum_le p n)
+  refine Nat.monus_lt_of_pos_le ?_ (digit_sum_le p n)
   have hnil : p.digits n ≠ [] := Nat.digits_ne_nil_iff_ne_zero.mpr hn
   exact List.sum_pos_iff_exists_pos_nat.mpr
     ⟨_, List.getLast_mem hnil, Nat.pos_of_ne_zero (Nat.getLast_digit_ne_zero p hn)⟩
@@ -775,7 +775,7 @@ in base `p`. This sum is expressed over the finset `Ico 1 b` where `b` is any ex
 `n < p ^ b`. -/
 theorem padicValNat_choose {n k b : ℕ} [hp : Fact p.Prime] (hkn : k ≤ n) (hnb : n < p ^ b) :
     padicValNat p (choose n k) (hn := choose_ne_zero hkn) =
-      #{i ∈ Finset.Ico 1 b | p ^ i ≤ k % p ^ i + (n - k) % p ^ i} := by
+      #{i ∈ Finset.Ico 1 b | p ^ i ≤ k % p ^ i + (n ∸ k) % p ^ i} := by
   exact_mod_cast (padicValNat_eq_emultiplicity (p := p) <| (choose_ne_zero hkn)) ▸
     Prime.emultiplicity_choose hp.out hkn hnb
 
@@ -795,29 +795,30 @@ Taking (`p - 1`) times the `p`-adic valuation of the binomial `n + k` over `k` e
 digits of `k` plus the sum of the digits of `n` minus the sum of digits of `n + k`, all base `p`.
 -/
 theorem sub_one_mul_padicValNat_choose_eq_sub_sum_digits' {k n : ℕ} [hp : Fact p.Prime] :
-    (p - 1) * padicValNat p (choose (n + k) k) (hn := choose_ne_zero (Nat.le_add_left k n)) =
-    (p.digits k).sum + (p.digits n).sum - (p.digits (n + k)).sum := by
+    (p ∸ 1) * padicValNat p (choose (n + k) k) (hn := choose_ne_zero (Nat.le_add_left k n)) =
+    (p.digits k).sum + (p.digits n).sum ∸ (p.digits (n + k)).sum := by
   have h : k ≤ n + k := by exact Nat.le_add_left k n
   simp only [Nat.choose_eq_factorial_div_factorial h]
   rw [padicValNat.div_of_dvd (factorial_ne_zero _) <| factorial_mul_factorial_dvd_factorial h,
-    Nat.mul_sub_left_distrib, padicValNat.mul (factorial_ne_zero _) (factorial_ne_zero _),
+    Nat.mul_monus, padicValNat.mul (factorial_ne_zero _) (factorial_ne_zero _),
     Nat.mul_add]
   simp only [sub_one_mul_padicValNat_factorial]
-  rw [← Nat.sub_add_comm <| digit_sum_le p k, Nat.add_sub_cancel n k, ← Nat.add_sub_assoc <|
-      digit_sum_le p n, Nat.sub_sub (k + n), ← Nat.sub_right_comm, Nat.sub_sub, sub_add_eq,
-      add_comm, tsub_tsub_assoc (Nat.le_refl (k + n)) <| (add_comm k n) ▸ (Nat.add_le_add
-      (digit_sum_le p n) (digit_sum_le p k)), Nat.sub_self (k + n), zero_add, add_comm]
+  rw [← Nat.monus_add_comm (digit_sum_le p k), Nat.add_monus_cancel_right n k,
+    ← Nat.add_monus_assoc (digit_sum_le p n), Nat.monus_monus (k + n), ← Nat.monus_right_comm,
+    Nat.monus_monus, Nat.monus_add_eq,
+      add_comm, Nat.monus_monus_assoc (Nat.le_refl (k + n)) <| (add_comm k n) ▸ (Nat.add_le_add
+      (digit_sum_le p n) (digit_sum_le p k)), Nat.monus_self (k + n), zero_add, add_comm]
 
 /-- **Kummer's Theorem**
 Taking (`p - 1`) times the `p`-adic valuation of the binomial `n` over `k` equals the sum of the
 digits of `k` plus the sum of the digits of `n - k` minus the sum of digits of `n`, all base `p`.
 -/
 theorem sub_one_mul_padicValNat_choose_eq_sub_sum_digits {k n : ℕ} [hp : Fact p.Prime]
-    (h : k ≤ n) : (p - 1) * padicValNat p (choose n k) (hn := choose_ne_zero h) =
-    (p.digits k).sum + (p.digits (n - k)).sum - (p.digits n).sum := by
+    (h : k ≤ n) : (p ∸ 1) * padicValNat p (choose n k) (hn := choose_ne_zero h) =
+    (p.digits k).sum + (p.digits (n ∸ k)).sum ∸ (p.digits n).sum := by
   obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
-  simpa [Nat.add_sub_cancel] using sub_one_mul_padicValNat_choose_eq_sub_sum_digits' (p := p)
-    (k := k) (n := m)
+  simpa [Nat.add_monus_cancel_right] using
+    sub_one_mul_padicValNat_choose_eq_sub_sum_digits' (p := p) (k := k) (n := m)
 
 end padicValNat
 

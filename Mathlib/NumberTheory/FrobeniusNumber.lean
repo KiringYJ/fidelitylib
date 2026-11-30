@@ -5,6 +5,7 @@ Authors: Alex Zhao, Daniel Buth, Sebastian Meier, Junyan Xu
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.Ideal.NatInt
 
 /-!
@@ -57,23 +58,23 @@ variable {m n : ℕ}
 /-- The **Chicken McNugget theorem** stating that the Frobenius number
   of positive numbers `m` and `n` is `m * n - m - n`. -/
 theorem frobeniusNumber_pair (cop : Coprime m n) (hm : 1 < m) (hn : 1 < n) :
-    FrobeniusNumber (m * n - m - n) {m, n} := by
+    FrobeniusNumber (m * n ∸ m ∸ n) {m, n} := by
   simp_rw [FrobeniusNumber, AddSubmonoid.mem_closure_pair]
   have hmn : m + n ≤ m * n := add_le_mul hm hn
   constructor
   · push Not
     intro a b h
     apply cop.mul_add_mul_ne_mul (add_one_ne_zero a) (add_one_ne_zero b)
-    simp only [Nat.sub_sub, smul_eq_mul] at h
-    zify [hmn] at h ⊢
-    rw [← sub_eq_zero] at h ⊢
-    rw [← h]
-    ring
+    simp only [Nat.monus_monus, smul_eq_mul] at h
+    have hsum := Nat.monus_add_cancel_of_le hmn
+    nlinarith only [hsum, h]
   · intro k hk
     dsimp at hk
     contrapose! hk
     obtain ⟨a, b, h⟩ := exists_add_mul_eq_of_gcd_dvd_of_mul_pred_le m n k
-      (by simp [cop.gcd_eq_one]) (by grind [pred_mul, mul_pred, pred_eq_sub_one])
+      (by simp [cop.gcd_eq_one]) (by
+        rw [Nat.monus_one_mul, Nat.mul_monus_one]
+        lia)
     exact ⟨a, b, succ_inj.mp (congrArg succ h)⟩
 
 namespace Nat
@@ -159,14 +160,14 @@ theorem exists_mem_span_nat_finset_of_ge :
   convert!
     (sum_mem fun i _ ↦ mul_mem_left _ _ (subset_span i.2) :
       -- an explicit ℕ-linear combination of elements of `t` that is equal to `r + n`
-       ∑ i : t, (if 0 ≤ a i then rx else k - rx) * (a i).natAbs * i ∈ span t)
+       ∑ i : t, (if 0 ≤ a i then rx else k ∸ rx) * (a i).natAbs * i ∈ span t)
   simp_rw [← Int.natCast_inj, hrx, n, Finset.mul_sum, mul_comm _ rx, cast_add, cast_sum, cast_mul,
     ← eq, Finset.mul_sum, smul_eq_mul, ← mul_assoc, ← Finset.sum_add_distrib, ← add_mul]
   congr! 2 with i
   split_ifs with hai
   · rw [Int.toNat_eq_zero.mpr (by lia), cast_zero, mul_zero, add_zero,
       Int.natCast_natAbs, abs_eq_self.mpr hai]
-  · rw [cast_sub, Int.natCast_natAbs, abs_eq_neg_self.mpr (by lia), sub_mul,
+  · rw [Nat.intCast_monus_of_le, Int.natCast_natAbs, abs_eq_neg_self.mpr (by lia), sub_mul,
       ← Int.eq_natCast_toNat.mpr (by lia), mul_neg (rx : ℤ), sub_neg_eq_add, add_comm]
     rw [← Nat.mul_le_mul_left_iff (pos_of_ne_zero h0), ← hrx, ← hk]
     exact (c.mod_lt (pos_of_ne_zero hx)).le

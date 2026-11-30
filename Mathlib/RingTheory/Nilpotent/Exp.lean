@@ -5,6 +5,7 @@ Authors: Janos Wolosz
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Algebra.Basic
 public import Mathlib.Algebra.Algebra.Bilinear
 public import Mathlib.Algebra.BigOperators.GroupWithZero.Action
@@ -92,9 +93,9 @@ theorem exp_add_of_commute {a b : A} (h₁ : Commute a b) (h₂ : IsNilpotent a)
   set RN := range (N + 1) with hRN
   have s₁ := by
     calc ∑ i ∈ R2N, (i ! : ℚ)⁻¹ • (a + b) ^ i
-        = ∑ i ∈ R2N, (i ! : ℚ)⁻¹ • ∑ j ∈ range (i + 1), a ^ j * b ^ (i - j) * i.choose j := ?_
+        = ∑ i ∈ R2N, (i ! : ℚ)⁻¹ • ∑ j ∈ range (i + 1), a ^ j * b ^ (i ∸ j) * i.choose j := ?_
       _ = ∑ i ∈ R2N, (∑ j ∈ range (i + 1),
-            ((j ! : ℚ)⁻¹ * ((i - j) ! : ℚ)⁻¹) • (a ^ j * b ^ (i - j))) := ?_
+            ((j ! : ℚ)⁻¹ * ((i ∸ j) ! : ℚ)⁻¹) • (a ^ j * b ^ (i ∸ j))) := ?_
       _ = ∑ ij ∈ R2N ×ˢ R2N with ij.1 + ij.2 ≤ 2 * N,
             ((ij.1 ! : ℚ)⁻¹ * (ij.2 ! : ℚ)⁻¹) • (a ^ ij.1 * b ^ ij.2) := ?_
     · refine sum_congr rfl fun i _ ↦ ?_
@@ -103,7 +104,7 @@ theorem exp_add_of_commute {a b : A} (h₁ : Commute a b) (h₂ : IsNilpotent a)
       refine sum_congr rfl fun i hi ↦ sum_congr rfl fun j hj ↦ ?_
       simp only [mem_range] at hi hj
       replace hj := Nat.le_of_lt_succ hj
-      suffices (i ! : ℚ)⁻¹ * (i.choose j) = ((j ! : ℚ)⁻¹ * ((i - j)! : ℚ)⁻¹) by
+      suffices (i ! : ℚ)⁻¹ * (i.choose j) = ((j ! : ℚ)⁻¹ * ((i ∸ j)! : ℚ)⁻¹) by
         rw [← Nat.cast_commute (i.choose j), ← this, ← mul_smul_comm, ← nsmul_eq_mul,
           mul_smul, ← smul_assoc, smul_comm, smul_assoc]
         norm_cast
@@ -112,7 +113,7 @@ theorem exp_add_of_commute {a b : A} (h₁ : Commute a b) (h₂ : IsNilpotent a)
       rw [← mul_div_assoc₀, inv_mul_cancel₀, one_div₀]
       simp only [Nat.cast_mul, mul_inv₀]
     · rw [hR2N, sum_sigma']
-      apply sum_bij (fun ⟨i, j⟩ _ ↦ (j, i - j))
+      apply sum_bij (fun ⟨i, j⟩ _ ↦ (j, i ∸ j))
       · simp only [mem_sigma, mem_range, mem_filter, mem_product, and_imp]
         lia
       · simp only [mem_sigma, mem_range, Prod.mk.injEq, and_imp]
@@ -206,7 +207,7 @@ theorem exp_smul {G : Type*} [Monoid G] [MulSemiringAction G A]
 
 theorem isNilpotent_exp_sub_one {a : A} (ha : IsNilpotent a) : IsNilpotent (exp a ha - 1) := by
   nontriviality A
-  rw [exp, ← Nat.sub_add_cancel (pos_nilpotencyClass ha), Finset.sum_range_succ']
+  rw [exp, ← Nat.monus_add_cancel_of_le (pos_nilpotencyClass ha), Finset.sum_range_succ']
   simp only [Nat.succ_eq_add_one, zero_add, Nat.factorial_zero, Nat.cast_one, inv_one₀, pow_zero,
     one_smul, add_sub_cancel_right]
   apply Commute.isNilpotent_sum fun _ _ ↦ smul (pow_of_pos ha <| by positivity) _

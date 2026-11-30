@@ -5,6 +5,7 @@ Authors: Sébastien Gouëzel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Probability.IdentDistrib
 public import Mathlib.Probability.Independence.Integrable
 public import Mathlib.MeasureTheory.Integral.DominatedConvergence
@@ -441,15 +442,15 @@ theorem strong_law_aux1 {c : ℝ} (c_one : 1 < c) {ε : ℝ} (εpos : 0 < ε) : 
           exact (hident j).aestronglyMeasurable_fst.memLp_truncation
         · intro k _ l _ hkl
           exact (hindep hkl).comp (A k).measurable (A l).measurable
-      _ = ∑ j ∈ range (u (N - 1)),
+      _ = ∑ j ∈ range (u (N ∸ 1)),
           (∑ i ∈ range N with j < u i, reciprocalFloorSquare i) * Var[Y j] := by
         simp_rw [mul_sum, sum_mul, sum_sigma']
         refine sum_nbij' (fun p ↦ ⟨p.2, p.1⟩) (fun p ↦ ⟨p.2, p.1⟩) ?_ ?_ ?_ ?_ ?_
         · simp only [mem_sigma, mem_range, mem_filter, and_imp,
             Sigma.forall]
-          exact fun a b haN hb ↦ ⟨hb.trans_le <| u_mono <| Nat.le_pred_of_lt haN, haN, hb⟩
+          exact fun a b haN hb ↦ ⟨hb.trans_le <| u_mono <| Nat.le_monus_one_of_lt haN, haN, hb⟩
         all_goals simp
-      _ = ∑ j : Ioo 0 (u (N - 1)),
+      _ = ∑ j : Ioo 0 (u (N ∸ 1)),
           (∑ i ∈ range N with (j : ℕ) < u i, reciprocalFloorSquare i) * Var[Y j] := by
         rw [sum_coe_sort (f := fun j : ℕ ↦
           (∑ i ∈ range N with j < u i, reciprocalFloorSquare i) * Var[Y j])]
@@ -459,7 +460,7 @@ theorem strong_law_aux1 {c : ℝ} (c_one : 1 < c) {ε : ℝ} (εpos : 0 < ε) : 
           by_contra h
           exact hj' (mem_Ioo.mpr ⟨Nat.pos_of_ne_zero h, mem_range.mp hj⟩)
         simp only [hzero, Y, Nat.cast_zero, truncation_zero, variance_zero, mul_zero]
-      _ ≤ ∑ j : Ioo 0 (u (N - 1)), c ^ 5 * (c - 1)⁻¹ ^ 3 *
+      _ ≤ ∑ j : Ioo 0 (u (N ∸ 1)), c ^ 5 * (c - 1)⁻¹ ^ 3 *
           Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) * Var[Y j] := by
         apply Finset.sum_le_sum
         intro j _
@@ -467,7 +468,7 @@ theorem strong_law_aux1 {c : ℝ} (c_one : 1 < c) {ε : ℝ} (εpos : 0 < ε) : 
         have hj : 0 < ((j : ℕ) : ℝ) := Nat.cast_pos.mpr (mem_Ioo.mp j.2).1
         simpa only [u, reciprocalFloorSquare, Nat.cast_lt, one_div₀, div_eq_mul_inv₀, one_mul] using
           sum_div_nat_floor_pow_sq_le_div_sq N hj c_one
-      _ = c ^ 5 * (c - 1)⁻¹ ^ 3 * ∑ j : Ioo 0 (u (N - 1)),
+      _ = c ^ 5 * (c - 1)⁻¹ ^ 3 * ∑ j : Ioo 0 (u (N ∸ 1)),
           Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) * Var[Y j] := by
         simp_rw [mul_sum, mul_assoc]
       _ ≤ c ^ 5 * (c - 1)⁻¹ ^ 3 * (2 * 𝔼[X 0]) := by

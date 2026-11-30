@@ -5,6 +5,7 @@ Authors: Aaron Anderson, Jalex Stark, Kyle Miller
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.AdjMatrix
 public import Mathlib.LinearAlgebra.Matrix.Charpoly.FiniteField
 
@@ -183,7 +184,7 @@ set_option backward.isDefEq.respectTransparency.types false in
   the eigenvalue to be `d * d`, or as `d + (Fintype.card V - 1)`, so those quantities must be equal.
 
   This essentially means that the graph has `d ^ 2 - d + 1` vertices. -/
-theorem card_of_regular (hd : G.IsRegularOfDegree d) : d + (Fintype.card V - 1) = d * d := by
+theorem card_of_regular (hd : G.IsRegularOfDegree d) : d + (Fintype.card V ∸ 1) = d * d := by
   have v := Classical.arbitrary V
   trans ((G.adjMatrix ℕ ^ 2) *ᵥ (fun _ => 1)) v
   · rw [adjMatrix_sq_of_regular hG hd, mulVec, dotProduct, ← insert_erase (mem_univ v)]
@@ -203,7 +204,7 @@ include hG in
 theorem card_mod_p_of_regular {p : ℕ} (dmod : (d : ZMod p) = 1) (hd : G.IsRegularOfDegree d) :
     (Fintype.card V : ZMod p) = 1 := by
   have hpos : 0 < Fintype.card V := Fintype.card_pos_iff.mpr inferInstance
-  rw [← Nat.succ_pred_eq_of_pos hpos, Nat.succ_eq_add_one, Nat.pred_eq_sub_one]
+  rw [← Nat.succ_monus_one_of_pos hpos, Nat.succ_eq_add_one, Nat.pred_eq_sub_one]
   simp only [add_eq_right, Nat.cast_add, Nat.cast_one]
   have h := congr_arg (fun n : ℕ => (n : ZMod p)) (card_of_regular hG hd)
   revert h; simp [dmod]
@@ -250,14 +251,14 @@ include hG in
 -/
 theorem false_of_three_le_degree (hd : G.IsRegularOfDegree d) (h : 3 ≤ d) : False := by
   -- get a prime factor of d - 1
-  let p : ℕ := (d - 1).minFac
-  have p_dvd_d_pred := (ZMod.natCast_eq_zero_iff _ _).mpr ((d - 1).minFac_dvd (by lia))
+  let p : ℕ := (d ∸ 1).minFac
+  have p_dvd_d_pred := (ZMod.natCast_eq_zero_iff _ _).mpr ((d ∸ 1).minFac_dvd (by lia))
   have dpos : 1 ≤ d := by lia
-  have d_cast : ↑(d - 1) = (d : ℤ) - 1 := by norm_cast
+  have d_cast : ↑(d ∸ 1) = (d : ℤ) - 1 := by norm_cast
   have : Fact p.Prime := ⟨Nat.minFac_prime (by lia)⟩
   have hp2 : 2 ≤ p := (Fact.out (p := p.Prime)).two_le
   have dmod : (d : ZMod p) = 1 := by
-    rw [← Nat.succ_pred_eq_of_pos dpos, Nat.succ_eq_add_one, Nat.pred_eq_sub_one]
+    rw [← Nat.succ_monus_one_of_pos dpos, Nat.succ_eq_add_one, Nat.pred_eq_sub_one]
     simp only [add_eq_right, Nat.cast_add, Nat.cast_one]
     exact p_dvd_d_pred
   have Vmod := card_mod_p_of_regular hG dmod hd
@@ -271,7 +272,7 @@ theorem false_of_three_le_degree (hd : G.IsRegularOfDegree d) (h : 3 ≤ d) : Fa
   dsimp only [Fintype.card] at Vmod
   simp only [Matrix.trace, Matrix.diag, mul_one, nsmul_eq_mul, sum_const,
     of_apply, Ne]
-  rw [Vmod, ← Nat.cast_one (R := ZMod (Nat.minFac (d - 1))), ZMod.natCast_eq_zero_iff,
+  rw [Vmod, ← Nat.cast_one (R := ZMod (Nat.minFac (d ∸ 1))), ZMod.natCast_eq_zero_iff,
     Nat.dvd_one]
   exact (Nat.minFac_prime (by lia)).ne_one
 
@@ -297,7 +298,7 @@ theorem neighborFinset_eq_of_degree_eq_two (hd : G.IsRegularOfDegree 2) (v : V) 
     rw [mem_neighborFinset, Finset.mem_erase]
     exact fun h => ⟨(G.ne_of_adj h).symm, Finset.mem_univ _⟩
   convert_to 2 ≤ _
-  · convert_to _ = Fintype.card V - 1
+  · convert_to _ = Fintype.card V ∸ 1
     · have hfr := card_of_regular hG hd
       lia
     · exact Finset.card_erase_of_mem (Finset.mem_univ _)

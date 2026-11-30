@@ -6,7 +6,7 @@ Authors: Leonardo de Moura, Mario Carneiro
 module
 
 public import Lean.Linter.Deprecated
-public import Mathlib.Data.Nat.Notation
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Int.Notation
 public import Mathlib.Data.Nat.BinaryRec
 
@@ -145,7 +145,7 @@ def ofNatSucc : ℕ → PosNum
 
 /-- `ofNat n` is the `PosNum` corresponding to `n`, except for `ofNat 0 = 1`. -/
 def ofNat (n : ℕ) : PosNum :=
-  ofNatSucc (Nat.pred n)
+  ofNatSucc (n ∸ 1)
 
 instance (priority := low) {n : ℕ} : OfNat PosNum (n + 1) where
   ofNat := ofNat (n + 1)

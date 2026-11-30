@@ -5,6 +5,7 @@ Authors: Kim Morrison
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Homology.Linear
 public import Mathlib.Algebra.Homology.ShortComplex.HomologicalComplex
 public import Mathlib.Tactic.Abel
@@ -105,7 +106,7 @@ theorem prevD_comp_right (f : ∀ i j, C.X i ⟶ D.X j) (g : D ⟶ E) (j : ι) :
 
 set_option backward.defeqAttrib.useBackward true in
 theorem dNext_nat (C D : ChainComplex V ℕ) (i : ℕ) (f : ∀ i j, C.X i ⟶ D.X j) :
-    dNext i f = C.d i (i - 1) ≫ f (i - 1) i := by
+    dNext i f = C.d i (i ∸ 1) ≫ f (i ∸ 1) i := by
   dsimp [dNext]
   cases i
   · simp
@@ -113,7 +114,7 @@ theorem dNext_nat (C D : ChainComplex V ℕ) (i : ℕ) (f : ∀ i j, C.X i ⟶ D
 
 set_option backward.defeqAttrib.useBackward true in
 theorem prevD_nat (C D : CochainComplex V ℕ) (i : ℕ) (f : ∀ i j, C.X i ⟶ D.X j) :
-    prevD i f = f i (i - 1) ≫ D.d (i - 1) i := by
+    prevD i f = f i (i ∸ 1) ≫ D.d (i ∸ 1) i := by
   dsimp [prevD]
   cases i
   · simp

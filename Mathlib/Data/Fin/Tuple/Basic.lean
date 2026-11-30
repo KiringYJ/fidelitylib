@@ -5,6 +5,7 @@ Authors: Floris van Doorn, Yury Kudryashov, Sébastien Gouëzel, Chris Hughes, A
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Fin.Rev
 public import Mathlib.Data.Nat.Find
 public import Mathlib.Order.Fin.Basic
@@ -700,7 +701,7 @@ theorem append_snoc {α : Sort*} (as : Fin n → α) (bs : Fin m → α) (b : α
     contradiction
   · obtain rfl := Nat.eq_of_le_of_lt_succ (Nat.not_lt.mp nlt_add) isLt
     simp [Nat.add_comm n m] at sub_lt
-  · have := Nat.sub_lt_left_of_lt_add (Nat.not_lt.mp lt_n) lt_add
+  · have := Nat.monus_lt_left_of_lt_add (Nat.not_lt.mp lt_n) lt_add
     contradiction
 
 theorem comp_init {α : Sort*} {β : Sort*} (g : α → β) (q : Fin n.succ → α) :
@@ -1110,8 +1111,8 @@ variable {p q : Fin n → Prop} [DecidablePred p] [DecidablePred q] {i j : Fin n
 
 private def findX {n : ℕ} (p : Fin n → Prop) [DecidablePred p] (h : ∃ k, p k) :
     { i : Fin n // p i ∧ ∀ j < i, ¬ p j } := go n (by grind) where
-  go (m : Nat) (hj : ∀ j (hm : j < n - m), ¬p ⟨j, by grind⟩) := match m with
-  | m + 1 => if hnm : p ⟨_, n.sub_lt h.choose.pos (by grind)⟩
+  go (m : Nat) (hj : ∀ j (hm : j < n ∸ m), ¬p ⟨j, by grind⟩) := match m with
+  | m + 1 => if hnm : p ⟨_, Nat.monus_lt h.choose.pos (by grind)⟩
     then ⟨_, ⟨hnm, (hj ·.val)⟩⟩ else go m (by grind)
   | 0 => absurd h (fun ⟨⟨_, _⟩, _⟩ => by grind)
 

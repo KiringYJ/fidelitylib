@@ -5,6 +5,7 @@ Authors: Leonardo de Moura, Jeremy Avigad, Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.List.Forall2
 public import Mathlib.Data.List.TakeDrop
 public import Mathlib.Data.List.Lattice
@@ -71,10 +72,11 @@ theorem Perm.take_inter {xs ys : List α} (n : ℕ) (h : xs ~ ys)
 theorem Perm.drop_inter {xs ys : List α} (n : ℕ) (h : xs ~ ys) (h' : ys.Nodup) :
     xs.drop n ~ ys ∩ (xs.drop n) := by
   by_cases h'' : n ≤ xs.length
-  · let n' := xs.length - n
-    have h₀ : n = xs.length - n' := by rwa [Nat.sub_sub_self]
+  · let n' := xs.length ∸ n
+    have h₀ : n = xs.length ∸ n' := by rwa [Nat.monus_monus_cancel_of_le]
     have h₁ : xs.drop n = (xs.reverse.take n').reverse := by
-      rw [take_reverse, h₀, reverse_reverse]
+      rw [take_reverse, reverse_reverse]
+      exact congrArg (fun k => xs.drop k) h₀
     rw [h₁]
     apply (reverse_perm _).trans
     rw [inter_reverse]

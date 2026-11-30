@@ -49,7 +49,7 @@ instance : PartialOrder ℕ := inferInstance
 
 instance instNontrivial : Nontrivial ℕ := ⟨⟨0, 1, Nat.zero_ne_one⟩⟩
 
-/-! ### `succ`, `pred` -/
+/-! ### `succ` -/
 
 lemma succ_injective : Injective Nat.succ := @succ.inj
 
@@ -71,10 +71,10 @@ lemma pow_left_injective (hn : n ≠ 0) : Injective (fun a : ℕ ↦ a ^ n) := b
 protected lemma pow_right_injective (ha : 2 ≤ a) : Injective (a ^ ·) := by
   simp [Injective, le_antisymm_iff, Nat.pow_le_pow_iff_right ha]
 
-protected theorem pow_sub_one {x a : ℕ} (hx : x ≠ 0) (ha : a ≠ 0) :
-    x ^ (a - 1) = Nat.euclideanDiv (x ^ a) x hx := by
+protected theorem pow_monus_one {x a : ℕ} (hx : x ≠ 0) (ha : a ≠ 0) :
+    x ^ (a ∸ 1) = Nat.euclideanDiv (x ^ a) x hx := by
   obtain ⟨a, rfl⟩ := Nat.exists_eq_succ_of_ne_zero ha
-  rw [Nat.succ_sub_one, Nat.pow_succ, Nat.euclideanDiv_mul_right_cancel]
+  rw [Nat.succ_monus_one, Nat.pow_succ, Nat.euclideanDiv_mul_right_cancel]
 
 /-!
 ### Recursion and induction principles
@@ -130,22 +130,25 @@ lemma dvd_left_injective : Function.Injective ((· ∣ ·) : ℕ → ℕ → Pro
   dvd_right_iff_eq.mp fun a => iff_of_eq (congr_fun h a)
 
 @[simp]
-protected lemma dvd_sub_self_left {n m : ℕ} :
-    n ∣ n - m ↔ m = 0 ∨ n ≤ m := by
+protected lemma dvd_monus_self_left {n m : ℕ} :
+    n ∣ n ∸ m ↔ m = 0 ∨ n ≤ m := by
   rcases le_or_gt n m with h | h
-  · simp [h]
+  · simp [Nat.monus_eq_zero_iff_le.mpr h, h]
   · rcases eq_or_ne m 0 with rfl | hm
     · simp
     · simp only [hm, h.not_ge, or_self, iff_false]
-      refine not_dvd_of_pos_of_lt ?_ ?_ <;>
-      grind
+      exact not_dvd_of_pos_of_lt (Nat.lt_monus_iff.mpr (by rwa [Nat.add_zero]))
+        (Nat.monus_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) h) (Nat.pos_of_ne_zero hm))
 
 @[simp]
-protected lemma dvd_sub_self_right {n m : ℕ} :
-    n ∣ m - n ↔ n ∣ m ∨ m ≤ n := by
+protected lemma dvd_monus_self_right {n m : ℕ} :
+    n ∣ m ∸ n ↔ n ∣ m ∨ m ≤ n := by
   rcases le_or_gt m n with h | h
-  · simp [h]
-  · simp [dvd_sub_iff_left (le_of_lt h) (Nat.dvd_refl _), h.not_ge]
+  · simp [Nat.monus_eq_zero_iff_le.mpr h, h]
+  · rw [or_iff_left h.not_ge]
+    calc
+      n ∣ m ∸ n ↔ n ∣ (m ∸ n) + n := Nat.dvd_add_iff_left (Nat.dvd_refl n)
+      _ ↔ n ∣ m := by rw [Nat.monus_add_cancel_of_le (le_of_lt h)]
 
 /-! ### Miscellaneous -/
 

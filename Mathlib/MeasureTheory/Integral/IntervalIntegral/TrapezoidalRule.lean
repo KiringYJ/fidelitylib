@@ -5,6 +5,7 @@ Authors: P. Michael Kielstra
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Tactic.CrossRefAttribute
 public import Mathlib.Tactic.Field
 public import Mathlib.Analysis.Calculus.Deriv.Pow
@@ -41,7 +42,7 @@ noncomputable def trapezoidal_integral (f : ℝ → ℝ) (N : ℕ) (a b : ℝ)
     (hN : 0 < N := by first | assumption | positivity) : ℝ :=
   have hN' : IsUnit (N : ℝ) := (Nat.cast_pos.mpr hN).ne'.isUnit
   ((b - a) / (N : ℝ)) *
-    ((f a + f b) / 2 + ∑ k ∈ range (N - 1), f (a + (k + 1) * (b - a) / (N : ℝ)))
+    ((f a + f b) / 2 + ∑ k ∈ range (N ∸ 1), f (a + (k + 1) * (b - a) / (N : ℝ)))
 
 /-- The signed error of trapezoidal integration. -/
 noncomputable def trapezoidal_error (f : ℝ → ℝ) (N : ℕ) (a b : ℝ)
@@ -59,7 +60,8 @@ theorem trapezoidal_integral_symm (f : ℝ → ℝ) {N : ℕ} (N_nonzero : 0 < N
   apply sum_congr rfl
   intro k hk
   norm_cast
-  rw [tsub_tsub, add_comm 1, Nat.cast_add, Nat.cast_sub (mem_range.mp hk), Nat.cast_sub N_nonzero]
+  rw [Nat.monus_monus, add_comm 1, Nat.cast_add, Nat.cast_monus (mem_range.mp hk),
+    Nat.cast_monus N_nonzero]
   apply congr_arg
   field
 
@@ -96,9 +98,9 @@ theorem sum_trapezoidal_integral_adjacent_intervals {f : ℝ → ℝ} {N : ℕ} 
   simp_rw [trapezoidal_integral_one, add_sub_add_left_eq_sub, ← sub_mul, trapezoidal_integral,
     add_sub_cancel_left, one_mul, ← mul_sum, ← mul_div₀,
     show (N : ℝ) * (h / (N : ℝ)) = h by field]
-  rw [sum_add_distrib, ← Nat.sub_one_add_one_eq_of_pos N_nonzero, sum_range_succ', sum_range_succ,
-    add_add_add_comm, ← sum_add_distrib, add_comm, Nat.sub_one_add_one_eq_of_pos N_nonzero]
-  simp_rw [Nat.cast_sub N_nonzero, Nat.cast_add, Nat.cast_one, ← two_mul, ← mul_sum]
+  rw [sum_add_distrib, ← Nat.monus_one_add_one_eq_of_pos N_nonzero, sum_range_succ', sum_range_succ,
+    add_add_add_comm, ← sum_add_distrib, add_comm, Nat.monus_one_add_one_eq_of_pos N_nonzero]
+  simp_rw [Nat.cast_monus N_nonzero, Nat.cast_add, Nat.cast_one, ← two_mul, ← mul_sum]
   ring_nf
 
 /-- A simplified version of the previous theorem, for use in proofs by induction and the like. -/

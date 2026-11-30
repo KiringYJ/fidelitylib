@@ -8,7 +8,7 @@ import Mathlib.Algebra.Order.GroupWithZero.Canonical
 import Mathlib.Algebra.Order.Ring.Archimedean
 import Mathlib.Algebra.Tropical.Basic
 import Mathlib.Basic.Real.Basic
-import Mathlib.Data.ENat.Basic
+import Mathlib.Data.ENat.Monoid
 
 open scoped OrderDual
 open LinearOrderedAddCommGroupWithTop (isAddUnit_iff)
@@ -251,7 +251,8 @@ end
 
 example (a b : FiniteArchimedeanClass ℝ) : a - b = a + -b := sub_eq_add_neg a b
 
-example (a b c : WithTop ℕ) : a - b ≤ c ↔ a ≤ c + b := tsub_le_iff_right
+example (a b c : ℕ∞) : a - b ≤ c ↔ a ≤ c + b := tsub_le_iff_right
+example (a b : ℕ) : (↑(a ∸ b) : ℕ∞) = (a : ℕ∞) - (b : ℕ∞) := rfl
 
 /-! ### Checked additive operations -/
 

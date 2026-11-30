@@ -245,6 +245,6 @@ def linearFormsAndMaxVar (red : TransparencyMode) (pfs : List Expr) :
   let pftps ← (pfs.mapM inferType)
   let (l, _, map) ← toCompFold red [] pftps TreeMap.empty
   trace[linarith.detail] "monomial map: {map.toList.map fun ⟨k,v⟩ => (k.toList, v)}"
-  return (l, map.size - 1)
+  return (l, map.size ∸ 1)
 
 end Mathlib.Tactic.Linarith

@@ -15,4 +15,4 @@ run_elab show Lean.Elab.TermElabM Unit from do
   let result ← Lean.Elab.Term.evalTerm ℕ Lean.Nat.mkType (← `(1_000_000 ! |>.log2))
   IO.println result
   let finish ← IO.monoNanosNow
-  guard (finish - start < 10_000_000_000)
+  guard (finish ∸ start < 10_000_000_000)

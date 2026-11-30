@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Order.Interval.Finset.Basic
 
 /-!
@@ -253,16 +254,16 @@ theorem Ico_filter_le_left {a b : α} [DecidablePred (· ≤ a)] (hab : a < b) :
   rw [Ico, ← Finset.filter_val, Finset.Ico_filter_le_left hab]
   rfl
 
-theorem card_Ico_eq_card_Icc_sub_one (a b : α) : card (Ico a b) = card (Icc a b) - 1 :=
+theorem card_Ico_eq_card_Icc_sub_one (a b : α) : card (Ico a b) = card (Icc a b) ∸ 1 :=
   Finset.card_Ico_eq_card_Icc_sub_one _ _
 
-theorem card_Ioc_eq_card_Icc_sub_one (a b : α) : card (Ioc a b) = card (Icc a b) - 1 :=
+theorem card_Ioc_eq_card_Icc_sub_one (a b : α) : card (Ioc a b) = card (Icc a b) ∸ 1 :=
   Finset.card_Ioc_eq_card_Icc_sub_one _ _
 
-theorem card_Ioo_eq_card_Ico_sub_one (a b : α) : card (Ioo a b) = card (Ico a b) - 1 :=
+theorem card_Ioo_eq_card_Ico_sub_one (a b : α) : card (Ioo a b) = card (Ico a b) ∸ 1 :=
   Finset.card_Ioo_eq_card_Ico_sub_one _ _
 
-theorem card_Ioo_eq_card_Icc_sub_two (a b : α) : card (Ioo a b) = card (Icc a b) - 2 :=
+theorem card_Ioo_eq_card_Icc_sub_two (a b : α) : card (Ioo a b) = card (Icc a b) ∸ 2 :=
   Finset.card_Ioo_eq_card_Icc_sub_two _ _
 
 end PartialOrder

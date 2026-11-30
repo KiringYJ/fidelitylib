@@ -5,6 +5,7 @@ Authors: Mitchell Horner
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.Asymptotics.AsymptoticEquivalent
 public import Mathlib.Combinatorics.Enumerative.DoubleCounting
 public import Mathlib.Combinatorics.SimpleGraph.DeleteEdges
@@ -63,15 +64,15 @@ private lemma turanRatio_mul (H : SimpleGraph W) (n : VertexCounts) :
 
 private lemma turan_edge_count {H : SimpleGraph W} {n : ℕ}
     (G : SimpleGraph (Fin (n + 1))) [DecidableRel G.Adj] (hf : H.Free G) :
-    (n - 1) * #G.edgeFinset ≤ (n + 1) * extremalNumber n H := by
+    (n ∸ 1) * #G.edgeFinset ≤ (n + 1) * extremalNumber n H := by
   conv_rhs => rw [← Fintype.card_fin (n + 1), ← card_univ]
-  rw [mul_comm (n - 1)]
+  rw [mul_comm (n ∸ 1)]
   -- Count the incidences of a vertex outside an edge.
   apply card_nsmul_le_card_nsmul' (r := fun v e ↦ v ∉ e)
   · intro e he
     simp_rw [← Sym2.mem_toFinset, bipartiteBelow, filter_not, filter_mem_eq_inter, univ_inter,
       ← compl_eq_univ_sdiff, card_compl, Fintype.card_fin, card_toFinset_mem_edgeFinset ⟨e, he⟩,
-      Nat.cast_id, Nat.reduceSubDiff, le_refl]
+      Nat.cast_id, Nat.succ_monus_succ, le_refl]
   · intro v _
     simpa [edgeFinset_deleteIncidenceSet_eq_filter]
       using! card_edgeFinset_deleteIncidenceSet_le_extremalNumber hf v
@@ -88,7 +89,7 @@ private lemma turanRatio_step (H : SimpleGraph W) (k : ℕ) :
   rw [extremalNumber_le_iff_of_nonneg H (mul_nonneg (turanRatio_nonneg H i) (by positivity))]
   intro G _ hf
   have hc := turan_edge_count (n := k + 2) G hf
-  rw [show k + 2 - 1 = k + 1 by omega] at hc
+  rw [show k + 2 ∸ 1 = k + 1 by omega] at hc
   have he : ((k : ℝ) + 1) * (#G.edgeFinset : ℝ) ≤
       ((k : ℝ) + 3) * (extremalNumber (k + 2) H : ℝ) := by
     exact_mod_cast hc
@@ -112,8 +113,8 @@ lemma antitone_turanRatio (H : SimpleGraph W) : Antitone (turanRatio H) := by
   change 2 ≤ a at ha
   change 2 ≤ b at hb
   change a ≤ b at hab
-  obtain ⟨u, rfl⟩ : ∃ u, a = u + 2 := ⟨a - 2, by omega⟩
-  obtain ⟨v, rfl⟩ : ∃ v, b = v + 2 := ⟨b - 2, by omega⟩
+  obtain ⟨u, rfl⟩ : ∃ u, a = u + 2 := ⟨a ∸ 2, by omega⟩
+  obtain ⟨v, rfl⟩ : ∃ v, b = v + 2 := ⟨b ∸ 2, by omega⟩
   exact hs (show u ≤ v by omega)
 
 private lemma turanRatio_bddBelow (H : SimpleGraph W) : BddBelow (Set.range (turanRatio H)) := by

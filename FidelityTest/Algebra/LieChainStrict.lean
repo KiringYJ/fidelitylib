@@ -67,7 +67,7 @@ example (α β : Weight K H L) (hα : α.IsNonZero) :
   chainBotCoeff_add_chainTopCoeff α β hα
 
 example (α β : Weight K H L) (hα : α.IsNonZero) :
-    β (coroot α) = (chainBotCoeff α β hα.coe_ne_zero - chainTopCoeff α β hα.coe_ne_zero : ℤ) :=
+    β (coroot α) = ((chainBotCoeff α β hα.coe_ne_zero : _root_.Int) - (chainTopCoeff α β hα.coe_ne_zero : _root_.Int) : ℤ) :=
   apply_coroot_eq_cast α β hα
 
 end Killing

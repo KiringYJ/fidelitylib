@@ -165,7 +165,8 @@ private lemma of_algebraRat [Algebra ℚ R] : ∀ I : Ideal R, I ≠ ⊤ → Cha
   intro a b h_ab
   contrapose! hI
   -- `↑a - ↑b` is a unit contained in `I`, which contradicts `I ≠ ⊤`.
-  refine I.eq_top_of_isUnit_mem ?_ (IsUnit.map (algebraMap ℚ R) (IsUnit.mk0 (a - b : ℚ) ?_))
+  refine I.eq_top_of_isUnit_mem ?_
+    (IsUnit.map (algebraMap ℚ R) (IsUnit.mk0 ((a : ℚ) - (b : ℚ) : ℚ) ?_))
   · simpa only [← Ideal.Quotient.eq_zero_iff_mem, map_sub, sub_eq_zero, map_natCast]
   simpa only [Ne, sub_eq_zero] using (@Nat.cast_injective ℚ _ _).ne hI
 

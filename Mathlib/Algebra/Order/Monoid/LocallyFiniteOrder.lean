@@ -74,7 +74,7 @@ variable (G) in
 into `ℤ`. This is either surjective or zero. -/
 def LocallyFiniteOrder.addMonoidHom :
     G →+ ℤ where
-  toFun a := #(Ico 0 a) - #(Ico 0 (-a))
+  toFun a := (#(Ico 0 a) : _root_.Int) - (#(Ico 0 (-a)) : _root_.Int)
   map_zero' := by simp
   map_add' a b := by
     wlog hab : a ≤ b generalizing a b

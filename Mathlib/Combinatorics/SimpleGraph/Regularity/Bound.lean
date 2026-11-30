@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Field
 public import Mathlib.Algebra.Order.Chebyshev
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
@@ -156,22 +157,23 @@ theorem a_add_one_le_four_pow_parts_card (hparts : P.parts.Nonempty) :
 
 theorem card_aux₁ (hparts : P.parts.Nonempty)
     (hucard : #u = m * 4 ^ #P.parts + excess hparts) :
-    (4 ^ #P.parts - excess hparts) * m + excess hparts * (m + 1) = #u := by
+    (4 ^ #P.parts ∸ excess hparts) * m + excess hparts * (m + 1) = #u := by
   rw [hucard, mul_add, mul_one, ← add_assoc, ← add_mul,
-    Nat.sub_add_cancel ((Nat.le_succ _).trans (a_add_one_le_four_pow_parts_card hparts)), mul_comm]
+    Nat.monus_add_cancel_of_le ((Nat.le_succ _).trans (a_add_one_le_four_pow_parts_card hparts)),
+    mul_comm]
 
 theorem card_aux₂ (hP : P.IsEquipartition) (hu : u ∈ P.parts)
     (hucard : #u ≠ m * 4 ^ #P.parts + excess ⟨u, hu⟩) :
-    (4 ^ #P.parts - (excess ⟨u, hu⟩ + 1)) * m + (excess ⟨u, hu⟩ + 1) * (m + 1) = #u := by
+    (4 ^ #P.parts ∸ (excess ⟨u, hu⟩ + 1)) * m + (excess ⟨u, hu⟩ + 1) * (m + 1) = #u := by
   have hp : P.parts.Nonempty := ⟨u, hu⟩
   have := chunkSize_mul_le_average hp
-  rw [Nat.add_sub_of_le this] at hucard
+  rw [Nat.add_monus_cancel_of_le this] at hucard
   have hcard : #u = Nat.euclideanDiv (card α) #P.parts hp.card_pos.ne' ∨
       #u = Nat.euclideanDiv (card α) #P.parts hp.card_pos.ne' + 1 := by
     simpa only [card_univ] using hP.card_parts_eq_average hu
   rw [hcard.resolve_left hucard, mul_add, mul_one, ← add_assoc, ← add_mul,
-    Nat.sub_add_cancel (a_add_one_le_four_pow_parts_card hp), ← add_assoc, mul_comm,
-    Nat.add_sub_of_le this]
+    Nat.monus_add_cancel_of_le (a_add_one_le_four_pow_parts_card hp), ← add_assoc, mul_comm,
+    Nat.add_monus_cancel_of_le this]
 
 theorem pow_mul_m_le_card_part (hP : P.IsEquipartition) (hu : u ∈ P.parts) :
     (4 : ℝ) ^ #P.parts * m ≤ #u := by

@@ -5,6 +5,7 @@ Authors: Sébastien Gouëzel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.Calculus.Deriv.Comp
 public import Mathlib.Analysis.Calculus.Deriv.Mul
 public import Mathlib.Analysis.Calculus.Deriv.Pow
@@ -314,7 +315,7 @@ If `f (t • y) = t ^ k • f y` for all scalars `t` and points `y`, then the de
 -/
 theorem HasFDerivAt.apply_self_eq_nsmul_of_homogeneous {k : ℕ} (hf : HasFDerivAt f L x)
     (hhom : ∀ (t : 𝕜) y, f (t • y) = t ^ k • f y) : L x = k • f x := by
-  have : L x = ((k : 𝕜) * 1 ^ (k - 1)) • f x :=
+  have : L x = ((k : 𝕜) * 1 ^ (k ∸ 1)) • f x :=
     hf.apply_self_eq_smul_of_homogeneous (hasDerivAt_pow k (1 : 𝕜)) hhom
   simpa [Nat.cast_smul_eq_nsmul]
 

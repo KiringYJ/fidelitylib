@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Finset.Lattice.Fold
 public import Mathlib.Data.Fintype.Vector
 public import Mathlib.Data.Multiset.Sym
@@ -259,28 +260,28 @@ theorem sym_inter (s t : Finset α) (n : ℕ) : (s ∩ t).sym n = s.sym n ∩ t.
 theorem sym_union (s t : Finset α) (n : ℕ) : s.sym n ∪ t.sym n ⊆ (s ∪ t).sym n :=
   union_subset (sym_mono subset_union_left n) (sym_mono subset_union_right n)
 
-theorem sym_fill_mem (a : α) {i : Fin (n + 1)} {m : Sym α (n - i)} (h : m ∈ s.sym (n - i)) :
+theorem sym_fill_mem (a : α) {i : Fin (n + 1)} {m : Sym α (n ∸ i.val)} (h : m ∈ s.sym (n ∸ i.val)) :
     m.fill a i ∈ (insert a s).sym n :=
   mem_sym_iff.2 fun b hb ↦
     mem_insert.2 <| (Sym.mem_fill_iff.1 hb).imp And.right <| mem_sym_iff.1 h b
 
 theorem sym_filterNe_mem {m : Sym α n} (a : α) (h : m ∈ s.sym n) :
-    (m.filterNe a).2 ∈ (Finset.erase s a).sym (n - (m.filterNe a).1) :=
+    (m.filterNe a).2 ∈ (Finset.erase s a).sym (n ∸ (m.filterNe a).1.val) :=
   mem_sym_iff.2 fun b H ↦
     mem_erase.2 <| (Multiset.mem_filter.1 H).symm.imp Ne.symm <| mem_sym_iff.1 h b
 
 /-- If `a` does not belong to the finset `s`, then the `n`th symmetric power of `{a} ∪ s` is
-  in 1-1 correspondence with the disjoint union of the `n - i`th symmetric powers of `s`,
+  in 1-1 correspondence with the disjoint union of the `n ∸ i.val`th symmetric powers of `s`,
   for `0 ≤ i ≤ n`. -/
 @[simps]
-def symInsertEquiv (h : a ∉ s) : (insert a s).sym n ≃ Σ i : Fin (n + 1), s.sym (n - i) where
+def symInsertEquiv (h : a ∉ s) : (insert a s).sym n ≃ Σ i : Fin (n + 1), s.sym (n ∸ i.val) where
   toFun m := ⟨_, (m.1.filterNe a).2, by convert! sym_filterNe_mem a m.2; rw [erase_insert h]⟩
   invFun m := ⟨m.2.1.fill a m.1, sym_fill_mem a m.2.2⟩
   left_inv m := Subtype.ext <| m.1.fill_filterNe a
   right_inv := fun ⟨i, m, hm⟩ ↦ by
     refine Function.Injective.sigma_map (β₂ := ?_) (f₂ := ?_)
         (Function.injective_id) (fun i ↦ ?_) ?_
-    · exact fun i ↦ Sym α (n - i)
+    · exact fun i ↦ Sym α (n ∸ i.val)
     swap
     · exact Subtype.coe_injective
     refine Eq.trans ?_ (Sym.filter_ne_fill a _ ?_)

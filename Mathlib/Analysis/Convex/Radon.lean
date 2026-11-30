@@ -5,6 +5,7 @@ Authors: Vasily Nesterov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Convex.Combination
 public import Mathlib.Data.Set.Card
 public import Mathlib.LinearAlgebra.AffineSpace.FiniteDimensional
@@ -108,8 +109,8 @@ theorem helly_theorem' {F : ι → Set E} {s : Finset ι}
   /- This family of vectors is not affine independent because the number of them exceeds the
   dimension of the space. -/
   have h_ind : ¬AffineIndependent 𝕜 a := by
-    rw [← finrank_vectorSpan_le_iff_not_affineIndependent 𝕜 a (n := (k - 1))]
-    · exact (Submodule.finrank_le (vectorSpan 𝕜 (range a))).trans (Nat.le_pred_of_lt h_card)
+    rw [← finrank_vectorSpan_le_iff_not_affineIndependent 𝕜 a (n := (k ∸ 1))]
+    · exact (Submodule.finrank_le (vectorSpan 𝕜 (range a))).trans (Nat.le_monus_one_of_lt h_card)
     · simp only [card_coe]; lia
   /- Use `radon_partition` to conclude there is a subset `I` of `s` and a point `p : E` which
   lies in the convex hull of either `a '' I` or `a '' Iᶜ`. We claim that `p ∈ ⋂ i ∈ s, F i`. -/

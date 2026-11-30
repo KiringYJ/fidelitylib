@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Algebra.Order.Ring.Nat
 public import Mathlib.Basic.Denumerable
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Logic.Function.Iterate
 
 /-!
@@ -96,16 +97,19 @@ protected theorem swap : Nat.Primrec (unpaired (swap Nat.pair)) :=
 theorem swap' {f} (hf : Nat.Primrec (unpaired f)) : Nat.Primrec (unpaired (swap f)) :=
   (hf.comp .swap).of_eq fun n => by simp
 
-theorem pred : Nat.Primrec pred :=
+theorem pred : Nat.Primrec fun n => n ∸ 1 :=
   (casesOn1 0 Primrec.id).of_eq fun n => by cases n <;> simp [*]
 
 theorem add : Nat.Primrec (unpaired (· + ·)) :=
   (prec .id ((Primrec.succ.comp right).comp right)).of_eq fun p => by
     simp; induction p.unpair.2 <;> simp [*, Nat.add_assoc]
 
-theorem sub : Nat.Primrec (unpaired (· - ·)) :=
+theorem monus : Nat.Primrec (unpaired (· ∸ ·)) :=
   (prec .id ((pred.comp right).comp right)).of_eq fun p => by
-    simp; induction p.unpair.2 <;> simp [*, Nat.sub_add_eq]
+    simp only [unpaired, id_eq, unpair_pair]
+    induction p.unpair.2 with
+    | zero => simp
+    | succ n ih => simp [ih, Nat.monus_add_eq]
 
 theorem mul : Nat.Primrec (unpaired (· * ·)) :=
   (prec zero (add.comp (pair left (right.comp right)))).of_eq fun p => by
@@ -220,7 +224,7 @@ theorem comp {f : β → σ} {g : α → β} (hf : Primrec f) (hg : Primrec g) :
 theorem succ : Primrec Nat.succ :=
   nat_iff.2 Nat.Primrec.succ
 
-theorem pred : Primrec Nat.pred :=
+theorem pred : Primrec fun n => n ∸ 1 :=
   nat_iff.2 Nat.Primrec.pred
 
 theorem encode_iff {f : α → σ} : (Primrec fun a => encode (f a)) ↔ Primrec f :=
@@ -512,7 +516,7 @@ theorem nat_rec {f : α → β} {g : α → ℕ × β → β} (hf : Primrec f) (
       simp only [Nat.unpaired, id_eq, Nat.unpair_pair, decode_prod_val, decode_nat,
         Option.bind_some, Option.map_map, Option.map_some]
       rcases @decode α _ n.unpair.1 with - | a; · rfl
-      simp only [Nat.pred_eq_sub_one, encode_some, Nat.succ_eq_add_one, encodek, Option.map_some,
+      simp only [encode_some, Nat.succ_eq_add_one, encodek, Option.map_some,
         Option.bind_some, Option.map_map]
       induction n.unpair.2 <;> simp [*, encodek]
 
@@ -589,8 +593,8 @@ theorem map_decode_iff {f : α → β → σ} :
 theorem nat_add : Primrec₂ ((· + ·) : ℕ → ℕ → ℕ) :=
   Primrec₂.unpaired'.1 Nat.Primrec.add
 
-theorem nat_sub : Primrec₂ ((· - ·) : ℕ → ℕ → ℕ) :=
-  Primrec₂.unpaired'.1 Nat.Primrec.sub
+theorem nat_monus : Primrec₂ ((· ∸ ·) : ℕ → ℕ → ℕ) :=
+  Primrec₂.unpaired'.1 Nat.Primrec.monus
 
 theorem nat_mul : Primrec₂ ((· * ·) : ℕ → ℕ → ℕ) :=
   Primrec₂.unpaired'.1 Nat.Primrec.mul
@@ -605,11 +609,11 @@ theorem ite {c : α → Prop} [DecidablePred c] {f : α → σ} {g : α → σ} 
   simpa [Bool.cond_decide] using cond hc.decide hf hg
 
 theorem nat_le : PrimrecRel ((· ≤ ·) : ℕ → ℕ → Prop) :=
-  Primrec₂.primrecRel ((nat_casesOn nat_sub (const true) (const false).to₂).of_eq fun p => by
+  Primrec₂.primrecRel ((nat_casesOn nat_monus (const true) (const false).to₂).of_eq fun p => by
     dsimp [swap]
-    rcases e : p.1 - p.2 with - | n
-    · simp [Nat.sub_eq_zero_iff_le.1 e]
-    · simp [not_le.2 (Nat.lt_of_sub_eq_succ e)])
+    rcases e : p.1 ∸ p.2 with - | n
+    · simp [Nat.monus_eq_zero_iff_le.1 e]
+    · simp [not_le.2 (Nat.lt_of_monus_eq_succ e)])
 
 theorem nat_min : Primrec₂ (@min ℕ _) :=
   ite nat_le fst snd
@@ -719,15 +723,15 @@ theorem nat_quotient {f g : α → ℕ} (hf : Primrec f) (hg : Primrec g) (h : �
       Nat.mul_comm (g a) q, Nat.mul_comm (g a) (q + 1)]
 
 theorem nat_mod : Primrec₂ ((· % ·) : ℕ → ℕ → ℕ) := by
-  have hstep : Primrec₂ fun n k : ℕ => n - (k + 1) * Nat.euclideanDiv n (k + 1) :=
-    (nat_sub.comp fst (nat_mul.comp (succ.comp snd)
+  have hstep : Primrec₂ fun n k : ℕ => n ∸ (k + 1) * Nat.euclideanDiv n (k + 1) :=
+    (nat_monus.comp fst (nat_mul.comp (succ.comp snd)
       (nat_quotient fst (succ.comp snd) fun _ => Nat.succ_ne_zero _))).to₂
   apply (nat_casesOn' .id hstep).of_eq
   intro n k
   cases k with
   | zero => exact (Nat.mod_zero n).symm
   | succ k =>
-    exact Nat.sub_eq_of_eq_add
+    exact Nat.monus_eq_of_eq_add
       ((Nat.euclideanDiv_mul_add_mod n (k + 1) (Nat.succ_ne_zero _)).symm.trans
         (Nat.add_comm _ _))
 

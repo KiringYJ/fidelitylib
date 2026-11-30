@@ -5,6 +5,7 @@ Authors: Alena Gusakov, Bhavik Mehta, Kyle Miller
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Fintype.Basic
 public import Mathlib.Data.Fintype.Powerset
 public import Mathlib.Data.Set.Finite.Basic
@@ -65,7 +66,7 @@ theorem hall_cond_of_erase {x : ι} (a : α)
     rw [← erase_biUnion]
     by_cases hb : a ∈ s'.biUnion fun x => t x
     · rw [card_erase_of_mem hb]
-      exact Nat.le_sub_one_of_lt ha'
+      exact Nat.le_monus_one_of_lt ha'
     · rw [erase_eq_of_notMem hb]
       exact Nat.le_of_lt ha'
   · subst s'
@@ -101,8 +102,8 @@ theorem hall_hard_inductive_step_A {n : ℕ} (hn : Fintype.card ι = n + 1)
   let t' : ι' → Finset α := fun x' => (t x').erase y
   have card_ι' : Fintype.card ι' = n :=
     calc
-      Fintype.card ι' = Fintype.card ι - 1 := Set.card_ne_eq _
-      _ = n := by rw [hn, Nat.add_succ_sub_one, add_zero]
+      Fintype.card ι' = Fintype.card ι ∸ 1 := Set.card_ne_eq _
+      _ = n := by rw [hn, Nat.add_succ_monus_one, add_zero]
   rcases ih t' card_ι'.le (hall_cond_of_erase y ha) with ⟨f', hfinj, hfr⟩
   -- Extend the resulting function.
   refine ⟨fun z => if h : z = x then y else f' ⟨z, h⟩, ?_, ?_⟩
@@ -139,10 +140,10 @@ theorem hall_cond_of_compl {ι : Type u} {t : ι → Finset α} {s : Finset ι}
       exists_eq_right]
     intro x hx hc _
     exact absurd hx hc
-  have : #s' = #(s ∪ s'.image fun z => z.1) - #s := by
-    simp [disj, card_image_of_injective _ Subtype.coe_injective, Nat.add_sub_cancel_left]
+  have : #s' = #(s ∪ s'.image fun z => z.1) ∸ #s := by
+    simp [disj, card_image_of_injective _ Subtype.coe_injective, Nat.add_monus_cancel_left]
   rw [this, hus]
-  refine (Nat.sub_le_sub_right (ht _) _).trans ?_
+  refine (Nat.monus_le_monus_right (ht _) _).trans ?_
   rw [← card_sdiff_of_subset]
   · gcongr
     intro t

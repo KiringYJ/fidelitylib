@@ -5,6 +5,7 @@ Authors: Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.LocalProperties.Basic
 public import Mathlib.RingTheory.Localization.Integral
 
@@ -64,6 +65,6 @@ theorem isIntegral_ofLocalizationSpan :
   refine ⟨m + n, p.scaleRoots (t ^ m), (monic_scaleRoots_iff _).mpr hp, ?_⟩
   have := p.scaleRoots_eval₂_mul (algebraMap R S) (t ^ n • r) (t ^ m)
   simp only [pow_add, ← Algebra.smul_def, mul_smul, ← map_pow] at e this ⊢
-  rw [this, ← tsub_add_cancel_of_le hp', pow_succ, mul_smul, e, smul_zero]
+  rw [this, ← Nat.monus_add_cancel_of_le hp', pow_succ, mul_smul, e, smul_zero]
 
 end RingHom

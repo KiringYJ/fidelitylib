@@ -5,6 +5,7 @@ Authors: Chris Birkbeck, Ruben Van de Velde
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Calculus.ContDiff.Deriv
 public import Mathlib.Analysis.Calculus.ContDiff.Operations
 public import Mathlib.Analysis.Calculus.Deriv.Mul
@@ -257,7 +258,7 @@ lemma iteratedDerivWithin_id :
 lemma iteratedDerivWithin_smul {f : 𝕜 → 𝔸} {g : 𝕜 → F}
     (hf : ContDiffWithinAt 𝕜 (↑n) f s x) (hg : ContDiffWithinAt 𝕜 (↑n) g s x) :
     iteratedDerivWithin n (f • g) s x = ∑ i ∈ .range (n + 1),
-      n.choose i • iteratedDerivWithin i f s x • iteratedDerivWithin (n - i) g s x := by
+      n.choose i • iteratedDerivWithin i f s x • iteratedDerivWithin (n ∸ i) g s x := by
   induction n generalizing f g with
   | zero => simp
   | succ n IH =>
@@ -267,8 +268,9 @@ lemma iteratedDerivWithin_smul {f : 𝕜 → 𝔸} {g : 𝕜 → F}
     · rw [Finset.sum_range_succ', iteratedDerivWithin_add hx h, IH, Finset.sum_range_succ', IH]
       · simp only [Nat.choose_succ_succ', add_smul, Finset.sum_add_distrib]
         nth_rw 3 [Finset.sum_range_succ]
-        have : ∀ i ∈ Finset.range n, 1 ≤ n - i := by simp; lia
-        simp +contextual [← iteratedDerivWithin_succ', ← n.sub_sub, Nat.sub_add_cancel, this]
+        have : ∀ i ∈ Finset.range n, 1 ≤ n ∸ i := by simp; lia
+        simp +contextual [← iteratedDerivWithin_succ', ← n.sub_sub,
+          Nat.monus_add_cancel_of_le, this]
         abel
       all_goals clear IH H U hU; fun_prop (disch := simp_all)
     · filter_upwards [hf.eventually (by simp), hg.eventually (by simp)] with y hfy hgy
@@ -278,11 +280,11 @@ lemma iteratedDerivWithin_smul {f : 𝕜 → 𝔸} {g : 𝕜 → F}
 lemma iteratedDerivWithin_mul {f g : 𝕜 → 𝔸}
     (hf : ContDiffWithinAt 𝕜 n f s x) (hg : ContDiffWithinAt 𝕜 n g s x) :
     iteratedDerivWithin n (f * g) s x = ∑ i ∈ .range (n + 1),
-      n.choose i * iteratedDerivWithin i f s x * iteratedDerivWithin (n - i) g s x := by
+      n.choose i * iteratedDerivWithin i f s x * iteratedDerivWithin (n ∸ i) g s x := by
   simp [← smul_eq_mul, iteratedDerivWithin_smul hx h hf hg]
 
 theorem iteratedDerivWithin_pow (m : ℕ) (k : ℕ) :
-    iteratedDerivWithin k (· ^ m) s x = m.descFactorial k * x ^ (m - k) := by
+    iteratedDerivWithin k (· ^ m) s x = m.descFactorial k * x ^ (m ∸ k) := by
   induction m generalizing k with
   | zero => cases k <;> simp [iteratedDerivWithin_const]
   | succ i IH =>
@@ -296,10 +298,10 @@ theorem iteratedDerivWithin_pow (m : ℕ) (k : ℕ) :
       cases le_or_gt k i <;> simp [Nat.descFactorial, ← add_mul, *]; lia
     obtain hik | hik := le_or_gt i k <;>
       simp +contextual [IH, iteratedDerivWithin_fun_id, h, hx, Finset.sum_range_succ,
-        show ∀ x ∈ Finset.range k, k + 1 - x ≠ 0 by simp; lia, -Nat.descFactorial_succ,
-        show ∀ x ∈ Finset.range k, k + 1 - x ≠ 1 by simp; lia, this,
+        show ∀ x ∈ Finset.range k, k + 1 ∸ x ≠ 0 by simp; lia, -Nat.descFactorial_succ,
+        show ∀ x ∈ Finset.range k, k + 1 ∸ x ≠ 1 by simp; lia, this,
         Nat.descFactorial_eq_zero_iff_lt.mpr, hik,
-        show k < i → i - k = (i - (k + 1) + 1) by lia]; ring
+        show k < i → i ∸ k = (i ∸ (k + 1) + 1) by lia]; ring
 
 end
 
@@ -422,13 +424,13 @@ lemma iteratedDeriv_fun_id_zero :
 @[to_fun iteratedDeriv_fun_mul]
 lemma iteratedDeriv_mul {f g : 𝕜 → 𝔸} (hf : ContDiffAt 𝕜 n f x) (hg : ContDiffAt 𝕜 n g x) :
     iteratedDeriv n (f * g) x = ∑ i ∈ .range (n + 1),
-      n.choose i * iteratedDeriv i f x * iteratedDeriv (n - i) g x := by
+      n.choose i * iteratedDeriv i f x * iteratedDeriv (n ∸ i) g x := by
   simpa using iteratedDerivWithin_mul
     (Set.mem_univ x) uniqueDiffOn_univ hf.contDiffWithinAt hg.contDiffWithinAt
 
 @[simp]
 theorem iteratedDeriv_pow (m : ℕ) (k : ℕ) :
-    iteratedDeriv k (· ^ m) x = m.descFactorial k * x ^ (m - k) := by
+    iteratedDeriv k (· ^ m) x = m.descFactorial k * x ^ (m ∸ k) := by
   simpa using iteratedDerivWithin_pow (Set.mem_univ x) uniqueDiffOn_univ m k
 
 lemma iteratedDeriv_fun_pow_zero {n m : ℕ} :

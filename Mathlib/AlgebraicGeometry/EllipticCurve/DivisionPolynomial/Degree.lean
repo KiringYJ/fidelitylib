@@ -5,6 +5,7 @@ Authors: David Kurniadi Angdinata
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.AlgebraicGeometry.EllipticCurve.DivisionPolynomial.Basic
 public import Mathlib.Tactic.ComputeDegree
 
@@ -17,14 +18,15 @@ Weierstrass curves defined in
 
 ## Mathematical background
 
-Let `W` be a Weierstrass curve over a commutative ring `R`. By strong induction,
-* `preΨₙ` has leading coefficient `n / 2` and degree `(n² - 4) / 2` if `n` is even,
-* `preΨₙ` has leading coefficient `n` and degree `(n² - 1) / 2` if `n` is odd,
-* `ΨSqₙ` has leading coefficient `n²` and degree `n² - 1`, and
-* `Φₙ` has leading coefficient `1` and degree `n²`.
+Let `W` be a Weierstrass curve over a commutative ring `R`. Strong induction gives the following
+upper bounds for the natural degrees and computes the coefficient at each bound.
 
-In particular, when `R` is an integral domain of characteristic different from `n`, the univariate
-polynomials `preΨₙ`, `ΨSqₙ`, and `Φₙ` all have their expected leading terms.
+* For even `n`, the bound for `preΨₙ` is `(|n|² ∸ 4) / 2`, with coefficient `n / 2`.
+* For odd `n`, the bound for `preΨₙ` is `(|n|² ∸ 1) / 2`, with coefficient `n`.
+* The bound for `ΨSqₙ` is `|n|² ∸ 1`, with coefficient `n²`.
+* The bound for `Φₙ` is `|n|²`, with coefficient `1`.
+
+Each bound gives the natural degree whenever the displayed coefficient is nonzero in `R`.
 
 ## Main statements
 
@@ -153,7 +155,7 @@ end preΨ₄
 section preΨ'
 
 private def expDegree (n : ℕ) : ℕ :=
-  Nat.euclideanDiv (n ^ 2 - if Even n then 4 else 1) 2
+  Nat.euclideanDiv (n ^ 2 ∸ if Even n then 4 else 1) 2
 
 private lemma expDegree_cast {n : ℕ} (hn : n ≠ 0) :
     2 * (expDegree n : ℤ) = n ^ 2 - if Even n then 4 else 1 := by
@@ -161,10 +163,10 @@ private lemma expDegree_cast {n : ℕ} (hn : n ≠ 0) :
   · rcases n with _ | n
     · contradiction
     push_cast [expDegree, show (2 * (n + 1)) ^ 2 = 2 * (2 * n * (n + 2)) + 4 by ring1, even_two_mul,
-      Nat.add_sub_cancel, Nat.euclideanDiv_mul_left_cancel _ two_ne_zero]
+      Nat.add_monus_cancel_right, Nat.euclideanDiv_mul_left_cancel _ two_ne_zero]
     ring1
   · push_cast [expDegree, show (2 * n + 1) ^ 2 = 2 * (2 * n * (n + 1)) + 1 by ring1,
-      n.not_even_two_mul_add_one, Nat.add_sub_cancel,
+      n.not_even_two_mul_add_one, Nat.add_monus_cancel_right,
       Nat.euclideanDiv_mul_left_cancel _ two_ne_zero]
     ring1
 
@@ -233,18 +235,18 @@ private lemma natDegree_coeff_preΨ' (n : ℕ) :
       all_goals split_ifs <;> simp only [natDegree_one.le, dp W.natDegree_Ψ₂Sq_le]
 
 lemma natDegree_preΨ'_le (n : ℕ) :
-    (W.preΨ' n).natDegree ≤ Nat.euclideanDiv (n ^ 2 - if Even n then 4 else 1) 2 :=
+    (W.preΨ' n).natDegree ≤ Nat.euclideanDiv (n ^ 2 ∸ if Even n then 4 else 1) 2 :=
   (W.natDegree_coeff_preΨ' n).left
 
 @[simp]
 lemma coeff_preΨ' (n : ℕ) :
-    (W.preΨ' n).coeff (Nat.euclideanDiv (n ^ 2 - if Even n then 4 else 1) 2) =
+    (W.preΨ' n).coeff (Nat.euclideanDiv (n ^ 2 ∸ if Even n then 4 else 1) 2) =
       if Even n then Nat.euclideanDiv n 2 else n := by
   convert! (W.natDegree_coeff_preΨ' n).right using 1
   rcases n.even_or_odd' with ⟨n, rfl | rfl⟩ <;> simp [expCoeff, n.not_even_two_mul_add_one]
 
 lemma coeff_preΨ'_ne_zero {n : ℕ} (h : (n : R) ≠ 0) :
-    (W.preΨ' n).coeff (Nat.euclideanDiv (n ^ 2 - if Even n then 4 else 1) 2) ≠ 0 := by
+    (W.preΨ' n).coeff (Nat.euclideanDiv (n ^ 2 ∸ if Even n then 4 else 1) 2) ≠ 0 := by
   rcases n.even_or_odd' with ⟨n, rfl | rfl⟩
   · rw [coeff_preΨ', ite_eq_left <| even_two_mul n, Nat.euclideanDiv_mul_left_cancel _ two_ne_zero]
     exact right_ne_zero_of_mul <| by rwa [← Nat.cast_mul]
@@ -252,17 +254,17 @@ lemma coeff_preΨ'_ne_zero {n : ℕ} (h : (n : R) ≠ 0) :
 
 @[simp]
 lemma natDegree_preΨ' {n : ℕ} (h : (n : R) ≠ 0) :
-    (W.preΨ' n).natDegree = Nat.euclideanDiv (n ^ 2 - if Even n then 4 else 1) 2 :=
+    (W.preΨ' n).natDegree = Nat.euclideanDiv (n ^ 2 ∸ if Even n then 4 else 1) 2 :=
   natDegree_eq_of_le_of_coeff_ne_zero (W.natDegree_preΨ'_le n) <| W.coeff_preΨ'_ne_zero h
 
 lemma natDegree_preΨ'_pos {n : ℕ} (hn : 2 < n) (h : (n : R) ≠ 0) : 0 < (W.preΨ' n).natDegree := by
   rw [W.natDegree_preΨ' h]
-  have hdegree : 2 ≤ n ^ 2 - (if Even n then 4 else 1) := by
-    split_ifs <;>
-      exact Nat.AtLeastTwo.prop.trans <| Nat.sub_le_sub_right (Nat.pow_le_pow_left hn 2) _
+  have hdegree : 2 ≤ n ^ 2 ∸ (if Even n then 4 else 1) := by
+    split_ifs <;> refine le_trans ?_ (Nat.monus_le_monus_right (Nat.pow_le_pow_left hn 2) _) <;>
+      decide
   apply Nat.pos_of_ne_zero
   intro hz
-  have hr := Nat.euclideanDiv_mul_add_mod (n ^ 2 - (if Even n then 4 else 1)) 2 (by decide)
+  have hr := Nat.euclideanDiv_mul_add_mod (n ^ 2 ∸ (if Even n then 4 else 1)) 2 (by decide)
   rw [hz, Nat.mul_zero, Nat.zero_add] at hr
   exact (Nat.not_lt_of_ge hdegree) (hr ▸ Nat.mod_lt _ (by decide : 0 < 2))
 
@@ -281,14 +283,14 @@ end preΨ'
 section preΨ
 
 lemma natDegree_preΨ_le (n : ℤ) : (W.preΨ n).natDegree ≤
-    Nat.euclideanDiv (n.natAbs ^ 2 - if Even n then 4 else 1) 2 := by
+    Nat.euclideanDiv (n.natAbs ^ 2 ∸ if Even n then 4 else 1) 2 := by
   induction n using Int.negInduction with
   | nat n => exact_mod_cast W.preΨ_ofNat n ▸ W.natDegree_preΨ'_le n
   | neg ih => simp_rw [preΨ_neg, natDegree_neg, Int.natAbs_neg, even_neg, ih]
 
 @[simp]
 lemma coeff_preΨ (n : ℤ) :
-    (W.preΨ n).coeff (Nat.euclideanDiv (n.natAbs ^ 2 - if Even n then 4 else 1) 2) =
+    (W.preΨ n).coeff (Nat.euclideanDiv (n.natAbs ^ 2 ∸ if Even n then 4 else 1) 2) =
     if h : Even n then (Int.exactQuotient n 2 h.two_dvd : R) else n := by
   induction n using Int.negInduction with
   | nat n =>
@@ -310,7 +312,7 @@ lemma coeff_preΨ (n : ℤ) :
     · simp [h]
 
 lemma coeff_preΨ_ne_zero {n : ℤ} (h : (n : R) ≠ 0) :
-    (W.preΨ n).coeff (Nat.euclideanDiv (n.natAbs ^ 2 - if Even n then 4 else 1) 2) ≠ 0 := by
+    (W.preΨ n).coeff (Nat.euclideanDiv (n.natAbs ^ 2 ∸ if Even n then 4 else 1) 2) ≠ 0 := by
   induction n using Int.negInduction with
   | nat n => simpa only [preΨ_ofNat, Int.even_coe_nat]
       using! W.coeff_preΨ'_ne_zero <| by exact_mod_cast h
@@ -319,7 +321,7 @@ lemma coeff_preΨ_ne_zero {n : ℤ} (h : (n : R) ≠ 0) :
 
 @[simp]
 lemma natDegree_preΨ {n : ℤ} (h : (n : R) ≠ 0) :
-    (W.preΨ n).natDegree = Nat.euclideanDiv (n.natAbs ^ 2 - if Even n then 4 else 1) 2 :=
+    (W.preΨ n).natDegree = Nat.euclideanDiv (n.natAbs ^ 2 ∸ if Even n then 4 else 1) 2 :=
   natDegree_eq_of_le_of_coeff_ne_zero (W.natDegree_preΨ_le n) <| W.coeff_preΨ_ne_zero h
 
 lemma natDegree_preΨ_pos {n : ℤ} (hn : 2 < n.natAbs) (h : (n : R) ≠ 0) :
@@ -345,13 +347,13 @@ end preΨ
 section ΨSq
 
 private lemma natDegree_coeff_ΨSq_ofNat (n : ℕ) :
-    (W.ΨSq n).natDegree ≤ n ^ 2 - 1 ∧ (W.ΨSq n).coeff (n ^ 2 - 1) = (n ^ 2 : ℤ) := by
+    (W.ΨSq n).natDegree ≤ n ^ 2 ∸ 1 ∧ (W.ΨSq n).coeff (n ^ 2 ∸ 1) = (n ^ 2 : ℤ) := by
   let dp {m n p} : _ → (p ^ n : R[X]).natDegree ≤ n * m := natDegree_pow_le_of_le n
   let h {n} := W.natDegree_coeff_preΨ' n
   rcases n with _ | n
   · simp
-  have hd : (n + 1) ^ 2 - 1 = 2 * expDegree (n + 1) + if Even (n + 1) then 3 else 0 := by
-    push_cast [← @Nat.cast_inj ℤ, add_sq, expDegree_cast n.succ_ne_zero]
+  have hd : (n + 1) ^ 2 ∸ 1 = 2 * expDegree (n + 1) + if Even (n + 1) then 3 else 0 := by
+    push_cast [← @Nat.cast_inj ℤ, add_sq, Nat.add_monus_cancel_right, expDegree_cast n.succ_ne_zero]
     split_ifs <;> ring1
   have hc : (n + 1 : ℕ) ^ 2 = expCoeff (n + 1) ^ 2 * if Even (n + 1) then 4 else 1 := by
     push_cast [← @Int.cast_inj ℚ, expCoeff_cast]
@@ -365,29 +367,30 @@ private lemma natDegree_coeff_ΨSq_ofNat (n : ℕ) :
     · norm_cast
     split_ifs <;> simp only [natDegree_one.le, W.natDegree_Ψ₂Sq_le]
 
-lemma natDegree_ΨSq_le (n : ℤ) : (W.ΨSq n).natDegree ≤ n.natAbs ^ 2 - 1 := by
+lemma natDegree_ΨSq_le (n : ℤ) : (W.ΨSq n).natDegree ≤ n.natAbs ^ 2 ∸ 1 := by
   induction n using Int.negInduction with
   | nat n => exact (W.natDegree_coeff_ΨSq_ofNat n).left
   | neg ih => simp_rw [ΨSq_neg, Int.natAbs_neg, ih]
 
 @[simp]
-lemma coeff_ΨSq (n : ℤ) : (W.ΨSq n).coeff (n.natAbs ^ 2 - 1) = n ^ 2 := by
+lemma coeff_ΨSq (n : ℤ) : (W.ΨSq n).coeff (n.natAbs ^ 2 ∸ 1) = n ^ 2 := by
   induction n using Int.negInduction with
   | nat n => exact_mod_cast (W.natDegree_coeff_ΨSq_ofNat n).right
   | neg ih => rw [ΨSq_neg, Int.natAbs_neg, ← Int.cast_pow, neg_sq, Int.cast_pow, ih]
 
 lemma coeff_ΨSq_ne_zero [NoZeroDivisors R] {n : ℤ} (h : (n : R) ≠ 0) :
-    (W.ΨSq n).coeff (n.natAbs ^ 2 - 1) ≠ 0 := by
+    (W.ΨSq n).coeff (n.natAbs ^ 2 ∸ 1) ≠ 0 := by
   simpa
 
 @[simp]
 lemma natDegree_ΨSq [NoZeroDivisors R] {n : ℤ} (h : (n : R) ≠ 0) :
-    (W.ΨSq n).natDegree = n.natAbs ^ 2 - 1 :=
+    (W.ΨSq n).natDegree = n.natAbs ^ 2 ∸ 1 :=
   natDegree_eq_of_le_of_coeff_ne_zero (W.natDegree_ΨSq_le n) <| W.coeff_ΨSq_ne_zero h
 
 lemma natDegree_ΨSq_pos [NoZeroDivisors R] {n : ℤ} (hn : 1 < n.natAbs) (h : (n : R) ≠ 0) :
     0 < (W.ΨSq n).natDegree := by
-  simpa [W.natDegree_ΨSq h]
+  rw [W.natDegree_ΨSq h, Nat.monus_pos_iff_lt]
+  exact one_lt_pow₀ hn (by decide)
 
 @[simp]
 lemma leadingCoeff_ΨSq [NoZeroDivisors R] {n : ℤ} (h : (n : R) ≠ 0) :

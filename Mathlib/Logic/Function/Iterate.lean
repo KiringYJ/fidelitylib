@@ -6,7 +6,7 @@ Authors: Yury Kudryashov
 module
 
 public import Mathlib.Logic.Function.Conjugate
-public import Mathlib.Data.Nat.Notation
+public import Mathlib.Data.Nat.Monus.Lemmas
 
 /-!
 # Iterations of a function
@@ -175,11 +175,11 @@ theorem iterate_succ_apply' (n : ℕ) (x : α) : f^[n.succ] x = f (f^[n] x) := b
   rw [iterate_succ']
   rfl
 
-theorem iterate_pred_comp_of_pos {n : ℕ} (hn : 0 < n) : f^[n.pred] ∘ f = f^[n] := by
-  rw [← iterate_succ, Nat.succ_pred_eq_of_pos hn]
+theorem iterate_monus_one_comp_of_pos {n : ℕ} (hn : 0 < n) : f^[n ∸ 1] ∘ f = f^[n] := by
+  rw [← iterate_succ, Nat.succ_monus_one_of_pos hn]
 
-theorem comp_iterate_pred_of_pos {n : ℕ} (hn : 0 < n) : f ∘ f^[n.pred] = f^[n] := by
-  rw [← iterate_succ', Nat.succ_pred_eq_of_pos hn]
+theorem comp_iterate_monus_one_of_pos {n : ℕ} (hn : 0 < n) : f ∘ f^[n ∸ 1] = f^[n] := by
+  rw [← iterate_succ', Nat.succ_monus_one_of_pos hn]
 
 /-- A recursor for the iterate of a function. -/
 @[elab_as_elim]
@@ -216,10 +216,10 @@ lemma iterate_add_eq_iterate (hf : Injective f) : f^[m + n] a = f^[n] a ↔ f^[m
 
 alias ⟨iterate_cancel_of_add, _⟩ := iterate_add_eq_iterate
 
-lemma iterate_cancel (hf : Injective f) (ha : f^[m] a = f^[n] a) : f^[m - n] a = a := by
+lemma iterate_cancel (hf : Injective f) (ha : f^[m] a = f^[n] a) : f^[m ∸ n] a = a := by
   obtain h | h := Nat.le_total m n
-  { simp [Nat.sub_eq_zero_of_le h] }
-  { exact iterate_cancel_of_add hf (by rwa [Nat.sub_add_cancel h]) }
+  { simp [Nat.monus_eq_zero_of_le h] }
+  { exact iterate_cancel_of_add hf (by rwa [Nat.monus_add_cancel_of_le h]) }
 
 theorem involutive_iff_iter_2_eq_id {α} {f : α → α} : Involutive f ↔ f^[2] = id :=
   funext_iff.symm

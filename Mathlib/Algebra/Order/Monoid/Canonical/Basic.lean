@@ -20,11 +20,16 @@ public section
 
 namespace Set
 variable {α : Type*} [AddCommMonoid α] [PartialOrder α] [CanonicallyOrderedAdd α]
-  [Sub α] [OrderedSub α] {β : Type*} {f : α → β} {k : α}
+  {β : Type*} {f : α → β} {k : α}
 
-theorem range_add_eq_image_Ici : range (fun x ↦ f (x + k)) = f '' Ici k :=
-  Set.ext fun x ↦ ⟨fun ⟨y, hfy⟩ ↦ ⟨y + k, self_le_add_left k y, hfy⟩,
-    fun ⟨y, hy, hfy⟩ ↦ ⟨y - k, by simpa [tsub_add_cancel_of_le hy] using hfy⟩⟩
+theorem range_add_eq_image_Ici : range (fun x ↦ f (x + k)) = f '' Ici k := by
+  ext x
+  constructor
+  · rintro ⟨y, hfy⟩
+    exact ⟨y + k, self_le_add_left k y, hfy⟩
+  · rintro ⟨y, hy, hfy⟩
+    obtain ⟨z, rfl⟩ := exists_add_of_le (mem_Ici.mp hy)
+    exact ⟨z, by simpa [add_comm z k] using hfy⟩
 
 end Set
 

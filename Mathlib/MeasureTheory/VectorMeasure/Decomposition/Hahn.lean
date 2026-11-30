@@ -5,6 +5,7 @@ Authors: Kexing Ying
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.MeasureTheory.VectorMeasure.Order
 
 /-!
@@ -326,10 +327,10 @@ theorem exists_subset_restrict_nonpos (hi : s i < 0) :
   have hA' : A ⊆ i \ ⋃ l ≤ k, restrictNonposSeq s i l :=
     Set.sdiff_subset_sdiff_right (Set.iUnion₂_subset_iUnion _ _)
   refine
-    findExistsOneDivLT_min (hn' k) (Nat.sub_lt hk₁ Nat.zero_lt_one)
+    findExistsOneDivLT_min (hn' k) (Nat.monus_lt hk₁ Nat.zero_lt_one)
       ⟨E, Set.Subset.trans hE₂ hA', hE₁, ?_⟩
   convert! hk₂; norm_cast
-  exact tsub_add_cancel_of_le hk₁
+  exact Nat.monus_add_cancel_of_le hk₁
 
 end ExistsSubsetRestrictNonpos
 

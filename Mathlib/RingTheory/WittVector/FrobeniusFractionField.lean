@@ -5,6 +5,7 @@ Authors: Robert Y. Lewis, Heather Macbeth
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Cast.WithTop
 public import Mathlib.FieldTheory.IsAlgClosed.Basic
 public import Mathlib.RingTheory.WittVector.DiscreteValuationRing
@@ -143,8 +144,8 @@ namespace RecursionBase
 variable {k : Type*} [Field k] [IsAlgClosed k]
 
 theorem solution_pow (a₁ a₂ : 𝕎 k) {ha₁ : IsUnit (a₁.coeff 0)} :
-    ∃ x : k, x ^ (p - 1) = a₂.coeff 0 / a₁.coeff 0 :=
-  IsAlgClosed.exists_pow_nat_eq _ <| tsub_pos_of_lt hp.out.one_lt
+    ∃ x : k, x ^ (p ∸ 1) = a₂.coeff 0 / a₁.coeff 0 :=
+  IsAlgClosed.exists_pow_nat_eq _ <| Nat.monus_pos_of_lt hp.out.one_lt
 
 /-- The base case (0th coefficient) of our solution vector, defined when the 0th coefficient of
 `a₁` is nonzero. -/
@@ -152,7 +153,7 @@ def solution (a₁ a₂ : 𝕎 k) (ha₁ : a₁.coeff 0 ≠ 0) : k :=
   Classical.choose <| solution_pow p a₁ a₂ (ha₁ := ha₁.isUnit)
 
 theorem solution_spec (a₁ a₂ : 𝕎 k) (ha₁ : a₁.coeff 0 ≠ 0) :
-    solution p a₁ a₂ ha₁ ^ (p - 1) = a₂.coeff 0 / a₁.coeff 0 :=
+    solution p a₁ a₂ ha₁ ^ (p ∸ 1) = a₂.coeff 0 / a₁.coeff 0 :=
   Classical.choose_spec <| solution_pow p a₁ a₂ (ha₁ := ha₁.isUnit)
 
 theorem solution_nonzero {a₁ a₂ : 𝕎 k} (ha₁ : a₁.coeff 0 ≠ 0) (ha₂ : a₂.coeff 0 ≠ 0) :
@@ -161,14 +162,14 @@ theorem solution_nonzero {a₁ a₂ : 𝕎 k} (ha₁ : a₁.coeff 0 ≠ 0) (ha�
   have := solution_spec p a₁ a₂ ha₁
   rw [h, zero_pow] at this
   · simpa [ha₂] using _root_.div_eq_zero_iff.mp this.symm
-  · exact Nat.sub_ne_zero_of_lt hp.out.one_lt
+  · exact Nat.monus_ne_zero_of_lt hp.out.one_lt
 
 theorem solution_spec' {a₁ : 𝕎 k} (ha₁ : a₁.coeff 0 ≠ 0) (a₂ : 𝕎 k) :
     solution p a₁ a₂ ha₁ ^ p * a₁.coeff 0 = solution p a₁ a₂ ha₁ * a₂.coeff 0 := by
   have h := (_root_.eq_div_iff).mp (solution_spec p a₁ a₂ ha₁)
   calc solution p a₁ a₂ ha₁ ^ p * a₁.coeff 0
-      = solution p a₁ a₂ ha₁ * (solution p a₁ a₂ ha₁ ^ (p - 1) * a₁.coeff 0) := by
-        rw [← mul_assoc, ← pow_succ', Nat.sub_add_cancel hp.out.one_lt.le]
+      = solution p a₁ a₂ ha₁ * (solution p a₁ a₂ ha₁ ^ (p ∸ 1) * a₁.coeff 0) := by
+        rw [← mul_assoc, ← pow_succ', Nat.monus_add_cancel_of_le hp.out.one_lt.le]
     _ = solution p a₁ a₂ ha₁ * a₂.coeff 0 := by rw [h]
 
 end RecursionBase
@@ -227,7 +228,7 @@ theorem exists_frobenius_solution_fractionRing_aux (m n : ℕ) (r' q' : 𝕎 k) 
     IsFractionRing.ringEquivOfRingEquiv (frobeniusEquiv p k)
           (algebraMap (𝕎 k) (FractionRing (𝕎 k)) b) *
         Localization.mk ((p : 𝕎 k) ^ m * r') ⟨(p : 𝕎 k) ^ n * q', hq⟩ =
-      Checked.zpow (p : Localization (nonZeroDivisors (𝕎 k))) (m - n : ℤ)
+      Checked.zpow (p : Localization (nonZeroDivisors (𝕎 k))) ((m : ℤ) - (n : ℤ))
           (fun _ ↦ (FractionRing.p_nonzero p k).isUnit) *
         algebraMap (𝕎 k) (FractionRing (𝕎 k)) b := by
   intro b
@@ -256,7 +257,7 @@ theorem exists_frobenius_solution_fractionRing {a : FractionRing (𝕎 k)} (ha :
   obtain ⟨m, r', hr', rfl⟩ := exists_eq_pow_p_mul r hr0
   obtain ⟨n, q', hq', rfl⟩ := exists_eq_pow_p_mul q hq0
   let b := frobeniusRotation p hr' hq'
-  refine ⟨algebraMap (𝕎 k) (FractionRing (𝕎 k)) b, ?_, m - n, ?_⟩
+  refine ⟨algebraMap (𝕎 k) (FractionRing (𝕎 k)) b, ?_, (m : _root_.Int) - (n : _root_.Int), ?_⟩
   · simpa only [map_zero] using
       (IsFractionRing.injective (WittVector p k) (FractionRing (WittVector p k))).ne
         (frobeniusRotation_nonzero p hr' hq')

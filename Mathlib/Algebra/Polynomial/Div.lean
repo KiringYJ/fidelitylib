@@ -5,6 +5,7 @@ Authors: Chris Hughes, Johannes Hölzl, Kim Morrison, Jens Wagemaker
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Field.IsField
 public import Mathlib.Algebra.Polynomial.Inductions
 public import Mathlib.Algebra.Polynomial.Monic
@@ -107,7 +108,7 @@ section Ring
 variable [Ring R] {p q : R[X]}
 
 theorem div_wf_lemma (h : degree q ≤ degree p ∧ p ≠ 0) (hq : Monic q) :
-    degree (p - q * (C (leadingCoeff p) * X ^ (natDegree p - natDegree q))) < degree p :=
+    degree (p - q * (C (leadingCoeff p) * X ^ (natDegree p ∸ natDegree q))) < degree p :=
   have hp : leadingCoeff p ≠ 0 := mt leadingCoeff_eq_zero.1 h.2
   have hq0 : q ≠ 0 := hq.ne_zero_of_polynomial_ne h.2
   have hlt : natDegree q ≤ natDegree p :=
@@ -116,7 +117,7 @@ theorem div_wf_lemma (h : degree q ≤ degree p ∧ p ≠ 0) (hq : Monic q) :
   degree_sub_lt_left
     (by
       rw [hq.degree_mul_comm, hq.degree_mul, degree_C_mul_X_pow _ hp, degree_eq_natDegree h.2,
-        degree_eq_natDegree hq0, ← Nat.cast_add, tsub_add_cancel_of_le hlt])
+        degree_eq_natDegree hq0, ← Nat.cast_add, Nat.monus_add_cancel_of_le hlt])
     h.2 (by rw [leadingCoeff_monic_mul hq, leadingCoeff_mul_X_pow, leadingCoeff_C])
 
 /-- See `divByMonic`. -/
@@ -124,7 +125,7 @@ noncomputable def divModByMonicAux : ∀ (_p : R[X]) {q : R[X]}, Monic q → R[X
   | p, q, hq =>
     letI := Classical.decEq R
     if h : degree q ≤ degree p ∧ p ≠ 0 then
-      let z := C (leadingCoeff p) * X ^ (natDegree p - natDegree q)
+      let z := C (leadingCoeff p) * X ^ (natDegree p ∸ natDegree q)
       have _wf := div_wf_lemma h hq
       let dm := divModByMonicAux (p - q * z) hq
       ⟨z + dm.1, dm.2⟩
@@ -215,7 +216,7 @@ theorem degree_modByMonic_lt [Nontrivial R] :
     if h : degree q ≤ degree p ∧ p ≠ 0 then by
       have _wf := div_wf_lemma ⟨h.1, h.2⟩ hq
       have :=
-        degree_modByMonic_lt (p - q * (C (leadingCoeff p) * X ^ (natDegree p - natDegree q))) hq
+        degree_modByMonic_lt (p - q * (C (leadingCoeff p) * X ^ (natDegree p ∸ natDegree q))) hq
       grind [divModByMonicAux, modByMonic]
     else
       Or.casesOn (not_and_or.1 h)
@@ -282,7 +283,7 @@ theorem modByMonic_eq_sub_mul_div :
     if h : degree q ≤ degree p ∧ p ≠ 0 then by
       have _wf := div_wf_lemma h hq
       have ih := modByMonic_eq_sub_mul_div
-        (p - q * (C (leadingCoeff p) * X ^ (natDegree p - natDegree q))) hq
+        (p - q * (C (leadingCoeff p) * X ^ (natDegree p ∸ natDegree q))) hq
       unfold modByMonic divByMonic at ih ⊢
       rw [divModByMonicAux, dite_eq_left h]
       dsimp only
@@ -359,12 +360,12 @@ theorem degree_divByMonic_lt (p : R[X]) {q : R[X]} (hq : q.Monic) (hp0 : p ≠ 0
           by simpa [degree_eq_natDegree hq.ne_zero] using! h0q))
 
 theorem natDegree_divByMonic (f : R[X]) {g : R[X]} (hg : g.Monic) :
-    natDegree (f /ₘ g) = natDegree f - natDegree g := by
+    natDegree (f /ₘ g) = natDegree f ∸ natDegree g := by
   nontriviality R
   by_cases hfg : f /ₘ g = 0
   · rw [hfg, natDegree_zero]
     rw [divByMonic_eq_zero_iff hg] at hfg
-    rw [tsub_eq_zero_iff_le.mpr (natDegree_le_natDegree <| le_of_lt hfg)]
+    rw [Nat.monus_eq_zero_iff_le.mpr (natDegree_le_natDegree <| le_of_lt hfg)]
   have hgf := hfg
   rw [divByMonic_eq_zero_iff hg] at hgf
   push Not at hgf
@@ -375,7 +376,7 @@ theorem natDegree_divByMonic (f : R[X]) {g : R[X]} (hg : g.Monic) :
     rw [hf, zero_divByMonic]
   rw [degree_eq_natDegree hf, degree_eq_natDegree hg.ne_zero, degree_eq_natDegree hfg,
     ← Nat.cast_add, Nat.cast_inj] at this
-  rw [← this, add_tsub_cancel_left]
+  rw [← this, Nat.add_monus_cancel_left]
 
 theorem div_modByMonic_unique {f g} (q r : R[X]) (hg : Monic g)
     (h : r + g * q = f ∧ degree r < degree g) : f /ₘ g = q ∧ f %ₘ g = r := by
@@ -492,15 +493,15 @@ lemma coeff_divByMonic_X_sub_C_rec (p : R[X]) (a : R) (n : ℕ) :
   simp [q, sub_mul, add_sub, coeff_eq_zero_of_degree_lt this]
 
 theorem coeff_divByMonic_X_sub_C (p : R[X]) (a : R) (n : ℕ) :
-    (p /ₘ (X - C a)).coeff n = ∑ i ∈ Icc (n + 1) p.natDegree, a ^ (i - (n + 1)) * p.coeff i := by
+    (p /ₘ (X - C a)).coeff n = ∑ i ∈ Icc (n + 1) p.natDegree, a ^ (i ∸ (n + 1)) * p.coeff i := by
   wlog h : p.natDegree ≤ n generalizing n
   · refine Nat.decreasingInduction' (fun n hn _ ih ↦ ?_) (le_of_not_ge h) ?_
     · rw [coeff_divByMonic_X_sub_C_rec, ih, eq_comm, Icc_eq_cons_Ioc (Nat.succ_le_iff.mpr hn),
-          sum_cons, Nat.sub_self, pow_zero, one_mul, mul_sum]
+          sum_cons, Nat.monus_self, pow_zero, one_mul, mul_sum]
       congr 1; refine sum_congr ?_ fun i hi ↦ ?_
       · ext; simp
-      rw [← mul_assoc, ← pow_succ', eq_comm, i.sub_succ', Nat.sub_add_cancel]
-      apply Nat.le_sub_of_add_le
+      rw [← mul_assoc, ← pow_succ', eq_comm, Nat.monus_succ, Nat.monus_add_cancel_of_le]
+      apply Nat.le_monus_of_add_le
       rw [add_comm]; exact (mem_Icc.mp hi).1
     · exact this _ le_rfl
   rw [Icc_eq_empty (Nat.lt_succ_iff.mpr h).not_ge, sum_empty]
@@ -510,7 +511,7 @@ theorem coeff_divByMonic_X_sub_C (p : R[X]) (a : R) (n : ℕ) :
     apply degree_lt_degree; rw [hp, natDegree_X_sub_C]; simp
   · apply coeff_eq_zero_of_natDegree_lt
     rw [natDegree_divByMonic p (monic_X_sub_C a), natDegree_X_sub_C]
-    exact (Nat.pred_lt hp).trans_le h
+    exact (Nat.monus_one_lt hp).trans_le h
 
 section multiplicity
 

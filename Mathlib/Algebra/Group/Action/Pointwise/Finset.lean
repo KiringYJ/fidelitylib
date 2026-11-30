@@ -5,6 +5,7 @@ Authors: Floris van Doorn, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Group.Action.Pi
 public import Mathlib.Algebra.Group.Action.Pointwise.Set.Basic
 public import Mathlib.Algebra.Group.Pointwise.Finset.Scalar
@@ -278,5 +279,10 @@ end Fintype
 
 instance Nat.decidablePred_mem_vadd_set {s : Set ℕ} [DecidablePred (· ∈ s)] (a : ℕ) :
     DecidablePred (· ∈ a +ᵥ s) :=
-  fun n ↦ decidable_of_iff' (a ≤ n ∧ n - a ∈ s) <| by
-    simp only [Set.mem_vadd_set, vadd_eq_add]; aesop
+  fun n ↦ decidable_of_iff' (a ≤ n ∧ n ∸ a ∈ s) <| by
+    simp only [Set.mem_vadd_set, vadd_eq_add]
+    constructor
+    · rintro ⟨y, hy, rfl⟩
+      exact ⟨Nat.le_add_right _ _, by simpa only [Nat.add_monus_cancel_left] using hy⟩
+    · rintro ⟨han, hmem⟩
+      exact ⟨n ∸ a, hmem, Nat.add_monus_cancel_of_le han⟩

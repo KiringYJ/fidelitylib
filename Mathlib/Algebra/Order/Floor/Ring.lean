@@ -226,7 +226,7 @@ theorem floor_sub_intCast (a : R) (z : ℤ) : ⌊a - z⌋ = ⌊a⌋ - z :=
   Eq.trans (by rw [Int.cast_neg, sub_eq_add_neg]) (floor_add_intCast _ _)
 
 @[simp]
-theorem floor_sub_natCast (a : R) (n : ℕ) : ⌊a - n⌋ = ⌊a⌋ - n := by
+theorem floor_sub_natCast (a : R) (n : ℕ) : ⌊a - (n : R)⌋ = ⌊a⌋ - (n : ℤ) := by
   rw [← Int.cast_natCast, floor_sub_intCast]
 
 @[simp] theorem floor_sub_one (a : R) : ⌊a - 1⌋ = ⌊a⌋ - 1 := mod_cast floor_sub_natCast a 1
@@ -377,7 +377,7 @@ theorem fract_sub_intCast (a : R) (m : ℤ) : fract (a - m) = fract a := by
   rw [fract]
   simp
 @[simp]
-theorem fract_sub_natCast (a : R) (n : ℕ) : fract (a - n) = fract a := by
+theorem fract_sub_natCast (a : R) (n : ℕ) : fract (a - (n : R)) = fract a := by
   rw [fract]
   simp
 @[simp]
@@ -698,7 +698,7 @@ theorem ceil_sub_intCast (a : R) (z : ℤ) : ⌈a - z⌉ = ⌈a⌉ - z :=
   Eq.trans (by rw [Int.cast_neg, sub_eq_add_neg]) (ceil_add_intCast _ _)
 
 @[simp]
-theorem ceil_sub_natCast (a : R) (n : ℕ) : ⌈a - n⌉ = ⌈a⌉ - n := by
+theorem ceil_sub_natCast (a : R) (n : ℕ) : ⌈a - (n : R)⌉ = ⌈a⌉ - (n : ℤ) := by
   convert ceil_sub_intCast a n
   simp
 

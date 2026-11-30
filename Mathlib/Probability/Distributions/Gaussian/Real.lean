@@ -5,6 +5,7 @@ Authors: Lorenzo Luccioli, Rémy Degenne, Alexander Bentkamp
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.SpecialFunctions.Gaussian.FourierTransform
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Moments.MGFAnalytic
@@ -621,7 +622,7 @@ private lemma hasDerivAt_gaussian_exponent (v : ℝ≥0) (t : ℝ) :
     HasDerivAt (fun u : ℝ ↦ v * u ^ 2 / 2) (v * t) t := by
   have h := (((hasDerivAt_id t).fun_pow 2).const_mul (v : ℝ)).div_const 2
     (hd := (two_ne_zero : (2 : ℝ) ≠ 0).isUnit)
-  let slope : ℝ := (v : ℝ) * (((2 : ℕ) : ℝ) * t ^ ((2 : ℕ) - 1) * 1) / 2
+  let slope : ℝ := (v : ℝ) * (((2 : ℕ) : ℝ) * t ^ ((2 : ℕ) ∸ 1) * 1) / 2
   change HasDerivAt (fun u : ℝ ↦ v * u ^ 2 / 2) slope t at h
   have h_slope : slope = v * t := by
     simp only [slope, Nat.cast_ofNat, Nat.reduceSub, pow_one, mul_one]

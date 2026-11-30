@@ -5,6 +5,7 @@ Authors: Johannes Hölzl
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.BigOperators.Group.LocallyFinite
 public import Mathlib.Algebra.Order.Interval.Finset.Basic
 public import Mathlib.Algebra.Order.Sub.Basic
@@ -126,35 +127,35 @@ theorem sum_Ico_Ico_comm' {M : Type*} [AddCommMonoid M] (a b : ℕ) (f : ℕ →
 
 @[to_additive]
 theorem prod_Ico_eq_prod_range (f : ℕ → M) (m n : ℕ) :
-    ∏ k ∈ Ico m n, f k = ∏ k ∈ range (n - m), f (m + k) := by
+    ∏ k ∈ Ico m n, f k = ∏ k ∈ range (n ∸ m), f (m + k) := by
   by_cases! h : m ≤ n
-  · rw [← Nat.Ico_zero_eq_range, prod_Ico_add, zero_add, tsub_add_cancel_of_le h]
+  · rw [← Nat.Ico_zero_eq_range, prod_Ico_add, zero_add, Nat.monus_add_cancel_of_le h]
   · replace h := h.le
-    rw [Ico_eq_empty_of_le h, tsub_eq_zero_iff_le.mpr h, range_zero, prod_empty, prod_empty]
+    rw [Ico_eq_empty_of_le h, Nat.monus_eq_zero_iff_le.mpr h, range_zero, prod_empty, prod_empty]
 
 @[to_additive]
 theorem prod_Ico_reflect (f : ℕ → M) (k : ℕ) {m n : ℕ} (h : m ≤ n + 1) :
-    (∏ j ∈ Ico k m, f (n - j)) = ∏ j ∈ Ico (n + 1 - m) (n + 1 - k), f j := by
+    (∏ j ∈ Ico k m, f (n ∸ j)) = ∏ j ∈ Ico (n + 1 ∸ m) (n + 1 ∸ k), f j := by
   have : ∀ i < m, i ≤ n := by
     intro i hi
     exact (add_le_add_iff_right 1).1 (le_trans (Nat.lt_iff_add_one_le.1 hi) h)
   rcases lt_or_ge k m with hkm | hkm
-  · rw [← Nat.Ico_image_const_sub_eq_Ico (this _ hkm)]
+  · rw [← Nat.Ico_image_const_monus_eq_Ico (this _ hkm)]
     refine (prod_image ?_).symm
     simp only [mem_Ico, Set.InjOn, mem_coe]
     rintro i ⟨_, im⟩ j ⟨_, jm⟩ Hij
-    rw [← tsub_tsub_cancel_of_le (this _ im), Hij, tsub_tsub_cancel_of_le (this _ jm)]
-  · have : n + 1 - k ≤ n + 1 - m := by
-      rw [tsub_le_tsub_iff_left h]
+    rw [← Nat.monus_monus_cancel_of_le (this _ im), Hij, Nat.monus_monus_cancel_of_le (this _ jm)]
+  · have : n + 1 ∸ k ≤ n + 1 ∸ m := by
+      rw [Nat.monus_le_monus_iff_left h]
       exact hkm
     simp only [hkm, Ico_eq_empty_of_le, prod_empty, Ico_eq_empty_of_le this]
 
 @[to_additive]
 theorem prod_range_reflect (f : ℕ → M) (n : ℕ) :
-    (∏ j ∈ range n, f (n - 1 - j)) = ∏ j ∈ range n, f j := by
+    (∏ j ∈ range n, f (n ∸ 1 ∸ j)) = ∏ j ∈ range n, f j := by
   cases n
   · simp
-  · simp only [← Nat.Ico_zero_eq_range, Nat.succ_sub_succ_eq_sub, tsub_zero]
+  · simp only [← Nat.Ico_zero_eq_range, Nat.succ_monus_succ, Nat.monus_zero]
     rw [prod_Ico_reflect _ _ le_rfl]
     simp
 
@@ -168,30 +169,31 @@ theorem prod_Ico_id_eq_factorial : ∀ n : ℕ, (∏ x ∈ Ico 1 (n + 1), x) = n
 section GaussSum
 
 /-- Gauss' summation formula -/
-theorem sum_range_id_mul_two (n : ℕ) : (∑ i ∈ range n, i) * 2 = n * (n - 1) :=
+theorem sum_range_id_mul_two (n : ℕ) : (∑ i ∈ range n, i) * 2 = n * (n ∸ 1) :=
   calc
-    (∑ i ∈ range n, i) * 2 = (∑ i ∈ range n, i) + ∑ i ∈ range n, (n - 1 - i) := by
+    (∑ i ∈ range n, i) * 2 = (∑ i ∈ range n, i) + ∑ i ∈ range n, (n ∸ 1 ∸ i) := by
       rw [sum_range_reflect (fun i => i) n, mul_two]
-    _ = ∑ i ∈ range n, (i + (n - 1 - i)) := sum_add_distrib.symm
-    _ = ∑ _ ∈ range n, (n - 1) :=
-      sum_congr rfl fun _ hi => add_tsub_cancel_of_le <| Nat.le_sub_one_of_lt <| mem_range.1 hi
-    _ = n * (n - 1) := by rw [sum_const, card_range, Nat.nsmul_eq_mul]
+    _ = ∑ i ∈ range n, (i + (n ∸ 1 ∸ i)) := sum_add_distrib.symm
+    _ = ∑ _ ∈ range n, (n ∸ 1) :=
+      sum_congr rfl fun _ hi =>
+        Nat.add_monus_cancel_of_le <| Nat.le_monus_one_of_lt <| mem_range.1 hi
+    _ = n * (n ∸ 1) := by rw [sum_const, card_range, Nat.nsmul_eq_mul]
 
 /-- Gauss' summation formula -/
-theorem sum_range_id (n : ℕ) : ∑ i ∈ range n, i = Nat.euclideanDiv (n * (n - 1)) 2 := by
+theorem sum_range_id (n : ℕ) : ∑ i ∈ range n, i = Nat.euclideanDiv (n * (n ∸ 1)) 2 := by
   rw [← sum_range_id_mul_two n, Nat.euclideanDiv_mul_right_cancel _ (by decide)]
 
 end GaussSum
 
 @[to_additive]
 lemma prod_range_diag_flip (n : ℕ) (f : ℕ → ℕ → M) :
-    (∏ m ∈ range n, ∏ k ∈ range (m + 1), f k (m - k)) =
-      ∏ m ∈ range n, ∏ k ∈ range (n - m), f m k := by
+    (∏ m ∈ range n, ∏ k ∈ range (m + 1), f k (m ∸ k)) =
+      ∏ m ∈ range n, ∏ k ∈ range (n ∸ m), f m k := by
   rw [prod_sigma', prod_sigma']
-  refine prod_nbij' (fun a ↦ ⟨a.2, a.1 - a.2⟩) (fun a ↦ ⟨a.1 + a.2, a.1⟩) ?_ ?_ ?_ ?_ ?_ <;>
-    simp +contextual only [mem_sigma, mem_range, lt_tsub_iff_left,
+  refine prod_nbij' (fun a ↦ ⟨a.2, a.1 ∸ a.2⟩) (fun a ↦ ⟨a.1 + a.2, a.1⟩) ?_ ?_ ?_ ?_ ?_ <;>
+    simp +contextual only [mem_sigma, mem_range, Nat.lt_monus_iff,
       Nat.lt_succ_iff, le_add_iff_nonneg_right, Nat.zero_le, and_true, and_imp, implies_true,
-      Sigma.forall, add_tsub_cancel_of_le, add_tsub_cancel_left]
+      Sigma.forall, Nat.add_monus_cancel_of_le, Nat.add_monus_cancel_left]
   exact fun a b han hba ↦ lt_of_le_of_lt hba han
 
 end Generic

@@ -61,10 +61,12 @@ For this reason, `polishSource s` performs more conservative changes:
 it only replace all whitespace starting from a linebreak (`\n`) with a single whitespace. -/
 def polishSource (s : String) : String × Array Nat :=
   let split := s.splitToList (· == '\n')
-  let preWS := split.foldl (init := #[]) fun p q =>
-    let txt := q.trimAsciiStart.copy.length
-    (p.push (q.length - txt)).push txt
-  let preWS := preWS.eraseIdxIfInBounds 0
+  let preWS := match split with
+    | [] => #[]
+    | first :: rest =>
+      rest.foldl (init := #[first.trimAsciiStart.copy.length]) fun p q =>
+        let txt := q.trimAsciiStart.copy.length
+        (p.push (q.length ∸ txt)).push txt
   let s := (split.map String.trimAsciiStart).filter (· != "".toSlice)
   (" ".toSlice.intercalate (s.filter (!·.isEmpty)), preWS)
 
@@ -75,21 +77,20 @@ elements in the even positions does not exceed `diff`.
 It returns the sum of the accumulated odds and `diff`.
 This is useful to figure out the difference between the output of `polishSource s` and `s` itself.
 It plays a role similar to the `fileMap`. -/
-def posToShiftedPos (lths : Array Nat) (diff : Nat) : Nat := Id.run do
-  let mut (ws, noWS) := (diff, 0)
-  for con in [:Nat.euclideanDiv lths.size 2] do
-    let curr := lths[2 * con]!
-    if noWS + curr < diff then
-      noWS := noWS + curr
-      ws := ws + lths[2 * con + 1]!
-    else
-      break
-  return ws
+def posToShiftedPos (lths : Array Nat) (diff : Nat) : Nat :=
+  let rec go : Nat → Nat → Nat → Nat → Nat
+    | 0, _, ws, _ => ws
+    | remaining + 1, i, ws, noWS =>
+      let curr := lths[2 * i]!
+      if noWS + curr < diff then
+        go remaining (i + 1) (ws + lths[2 * i + 1]!) (noWS + curr)
+      else ws
+  go (Nat.euclideanDiv lths.size 2) 0 diff 0
 
 /-- `zoomString str centre offset` returns the substring of `str` consisting of the `offset`
 characters around the `centre`th character. -/
 def zoomString (str : String) (centre offset : Nat) : Substring.Raw :=
-  { str := str, startPos := ⟨centre - offset⟩, stopPos := ⟨centre + offset⟩ }
+  { str := str, startPos := ⟨centre ∸ offset⟩, stopPos := ⟨centre + offset⟩ }
 
 /-- `capSourceInfo s p` "shortens" all end-position information in the `SourceInfo` `s` to be
 at most `p`, trimming down also the relevant substrings. -/

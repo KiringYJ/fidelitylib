@@ -134,11 +134,10 @@ theorem isSquare_ofNat_iff {n : ℕ} :
   isSquare_natCast_iff
 
 -- These next two don't make good `norm_cast` lemmas.
-theorem natCast_pow_pred (b p : ℕ) (w : 0 < b) : ((b ^ p - 1 : ℕ) : ℤ) = (b : ℤ) ^ p - 1 := by
-  have : 1 ≤ b ^ p := Nat.one_le_pow p b w
-  norm_cast
+theorem natCast_pow_pred (b p : ℕ) (w : 0 < b) : ((b ^ p ∸ 1 : ℕ) : ℤ) = (b : ℤ) ^ p - 1 := by
+  rw [Nat.intCast_monus_of_le (Nat.one_le_pow p b w), Nat.cast_pow, Nat.cast_one]
 
-theorem coe_nat_two_pow_pred (p : ℕ) : ((2 ^ p - 1 : ℕ) : ℤ) = (2 ^ p - 1 : ℤ) :=
+theorem coe_nat_two_pow_pred (p : ℕ) : ((2 ^ p ∸ 1 : ℕ) : ℤ) = (2 ^ p - 1 : ℤ) :=
   natCast_pow_pred 2 p (by decide)
 
 lemma sq_emod_four (b : ℤ) : b ^ 2 % 4 = b % 2 := by

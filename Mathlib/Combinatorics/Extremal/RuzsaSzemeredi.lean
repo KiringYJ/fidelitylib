@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Combinatorics.Additive.AP.Three.Behrend
 public import Mathlib.Combinatorics.SimpleGraph.Triangle.Tripartite
 public import Mathlib.Tactic.Rify
@@ -206,7 +207,7 @@ If there exists a 3AP-free subset of `[1, ..., (n - 3) / 6]` of size `m`, then t
 with `n` vertices and `(n / 3 - 2) * m` edges such that each edge belongs to exactly one triangle.
 -/
 theorem rothNumberNat_le_ruzsaSzemerediNumberNat' :
-    ∀ n : ℕ, ((n : ℝ) / 3 - 2) * rothNumberNat (Nat.euclideanDiv (n - 3) 6) ≤
+    ∀ n : ℕ, ((n : ℝ) / 3 - 2) * rothNumberNat (Nat.euclideanDiv (n ∸ 3) 6) ≤
       ruzsaSzemerediNumberNat n
   | 0 => by simp
   | 1 => by simp
@@ -235,8 +236,8 @@ theorem rothNumberNat_le_ruzsaSzemerediNumberNat' :
 With `k = Nat.euclideanDiv (n - 3) 6`, there exists a graph on `n` vertices with at least
 `(n / 3 - 2) * k * exp (-4 * √(log k))` edges, each belonging to exactly one triangle. -/
 theorem ruzsaSzemerediNumberNat_lower_bound (n : ℕ) :
-    ((n : ℝ) / 3 - 2) * ↑(Nat.euclideanDiv (n - 3) 6) *
-        exp (-4 * √(log ↑(Nat.euclideanDiv (n - 3) 6))) ≤
+    ((n : ℝ) / 3 - 2) * ↑(Nat.euclideanDiv (n ∸ 3) 6) *
+        exp (-4 * √(log ↑(Nat.euclideanDiv (n ∸ 3) 6))) ≤
       ruzsaSzemerediNumberNat n := by
   rw [mul_assoc]
   obtain hn | hn := le_total ((n : ℝ) / 3 - 2) 0
@@ -254,8 +255,8 @@ each edge belongs to exactly one triangle. -/
 theorem ruzsaSzemerediNumberNat_asymptotic_lower_bound :
     (fun n ↦ n ^ 2 * exp (-4 * √(log n)) : ℕ → ℝ) =O[atTop]
      fun n ↦ (ruzsaSzemerediNumberNat n : ℝ) := by
-  trans fun n ↦ ((n : ℝ) / 3 - 2) * ↑(Nat.euclideanDiv (n - 3) 6) *
-    exp (-4 * √(log ↑(Nat.euclideanDiv (n - 3) 6)))
+  trans fun n ↦ ((n : ℝ) / 3 - 2) * ↑(Nat.euclideanDiv (n ∸ 3) 6) *
+    exp (-4 * √(log ↑(Nat.euclideanDiv (n ∸ 3) 6)))
   · simp_rw [sq]
     refine (IsBigO.mul ?_ ?_).mul ?_
     · trans fun n ↦ (n : ℝ) / 3
@@ -268,8 +269,8 @@ theorem ruzsaSzemerediNumberNat_asymptotic_lower_bound :
       refine ⟨12, ?_⟩
       simp only [IsBigOWith, Real.norm_natCast, eventually_atTop]
       refine ⟨15, fun x hx ↦ ?_⟩
-      have hrec := Nat.euclideanDiv_mul_add_mod (x - 3) 6 (by decide)
-      have hrem : (x - 3) % 6 < 6 := Nat.mod_lt _ (by decide)
+      have hrec := Nat.euclideanDiv_mul_add_mod (x ∸ 3) 6 (by decide)
+      have hrem : (x ∸ 3) % 6 < 6 := Nat.mod_lt _ (by decide)
       norm_cast
       omega
     · rw [isBigO_exp_comp_exp_comp]
@@ -277,10 +278,10 @@ theorem ruzsaSzemerediNumberNat_asymptotic_lower_bound :
       simp only [neg_mul, eventually_map, Pi.sub_apply, sub_neg_eq_add, neg_add_le_iff_le_add,
         add_zero, eventually_atTop]
       refine ⟨9, fun x hx ↦ ?_⟩
-      have hpos : 1 ≤ (x - 3).euclideanDiv 6 :=
+      have hpos : 1 ≤ (x ∸ 3).euclideanDiv 6 :=
         (Nat.le_euclideanDiv_iff_mul_le (b := 6) (by decide)).2 (by omega)
-      have hle : (x - 3).euclideanDiv 6 ≤ x := by
-        have hmul : 6 * (x - 3).euclideanDiv 6 ≤ x - 3 :=
+      have hle : (x ∸ 3).euclideanDiv 6 ≤ x := by
+        have hmul : 6 * (x ∸ 3).euclideanDiv 6 ≤ x ∸ 3 :=
           (Nat.le_euclideanDiv_iff_mul_le (b := 6) (by decide)).1 le_rfl
         omega
       gcongr

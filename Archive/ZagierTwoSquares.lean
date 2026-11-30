@@ -5,6 +5,7 @@ Authors: Jeremy Tan, Thomas Browning
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.GroupTheory.Perm.Cycle.Type
 public import Mathlib.Tactic.Linarith
 
@@ -103,12 +104,12 @@ theorem sq_add_sq_of_nonempty_fixedPoints (hn : (fixedPoints (obvInvo k)).Nonemp
 /-- The complicated involution, defined piecewise according to how `x` compares with
 `y - z` and `2 * y`. -/
 def complexInvo : Function.End (zagierSet k) := fun ⟨⟨x, y, z⟩, h⟩ =>
-  ⟨if x + z < y then ⟨x + 2 * z, z, y - x - z⟩ else
-   if 2 * y < x then ⟨x - 2 * y, x + z - y, y⟩ else
-                     ⟨2 * y - x, y, x + z - y⟩, by
+  ⟨if x + z < y then ⟨x + 2 * z, z, y ∸ x ∸ z⟩ else
+   if 2 * y < x then ⟨x ∸ 2 * y, x + z ∸ y, y⟩ else
+                     ⟨2 * y ∸ x, y, x + z ∸ y⟩, by
   split_ifs with less more <;> simp only [zagierSet, Set.mem_ofPred_eq] at h ⊢
   · -- less: `x + z < y` (`x < y - z` as stated by Zagier)
-    rw [Nat.sub_sub]; zify [less.le] at h ⊢; linarith [h]
+    rw [Nat.monus_monus]; zify [less.le] at h ⊢; linarith [h]
   · -- more: `2 * y < x`
     push Not at less; zify [less, more.le] at h ⊢; linarith [h]
   · -- middle: `x` is neither less than `y - z` or more than `2 * y`
@@ -126,22 +127,22 @@ theorem complexInvo_sq : complexInvo k ^ 2 = 1 := by
   conv_lhs => arg 2; simp only [complexInvo]
   split_ifs with less more <;> rw [complexInvo, Subtype.mk.injEq, id_eq]
   · -- less
-    simp only [show ¬(x + 2 * z + (y - x - z) < z) by linarith [less], ite_false,
-      lt_add_iff_pos_left, xb, add_tsub_cancel_right, ite_true]
-    rw [Nat.sub_sub, two_mul, ← tsub_add_eq_add_tsub (by linarith), ← add_assoc,
-      Nat.add_sub_cancel, add_comm (x + z), Nat.sub_add_cancel less.le]
+    simp only [show ¬(x + 2 * z + (y ∸ x ∸ z) < z) by linarith [less], ite_false,
+      lt_add_iff_pos_left, xb, Nat.add_monus_cancel_right, ite_true]
+    rw [Nat.monus_monus, two_mul, ← Nat.monus_add_eq_add_monus (by linarith), ← add_assoc,
+      Nat.add_monus_cancel_right, add_comm (x + z), Nat.monus_add_cancel_of_le less.le]
   · -- more
     push Not at less
-    simp only [show x - 2 * y + y < x + z - y by zify [less, more.le]; linarith, ite_true]
-    rw [Nat.sub_add_cancel more.le, Nat.sub_right_comm, Nat.sub_sub _ _ y, ← two_mul, add_comm,
-      Nat.add_sub_assoc more.le, Nat.add_sub_cancel]
+    simp only [show x ∸ 2 * y + y < x + z ∸ y by zify [less, more.le]; linarith, ite_true]
+    rw [Nat.monus_add_cancel_of_le more.le, Nat.monus_right_comm, Nat.monus_monus _ _ y,
+      ← two_mul, add_comm, Nat.add_monus_assoc more.le, Nat.add_monus_cancel_right]
   · -- middle
     push Not at less more
-    simp only [show ¬(2 * y - x + (x + z - y) < y) by zify [less, more]; linarith,
-      show ¬(2 * y < 2 * y - x) by zify [more]; linarith, ite_false]
-    rw [tsub_tsub_assoc (2 * y).le_refl more, tsub_self, zero_add,
-      ← Nat.add_sub_assoc less, ← add_assoc, Nat.sub_add_cancel more, Nat.sub_sub _ _ y,
-      ← two_mul, add_comm, Nat.add_sub_cancel]
+    simp only [show ¬(2 * y ∸ x + (x + z ∸ y) < y) by zify [less, more]; linarith,
+      show ¬(2 * y < 2 * y ∸ x) by zify [more]; linarith, ite_false]
+    rw [Nat.monus_monus_assoc (2 * y).le_refl more, Nat.monus_self, zero_add,
+      ← Nat.add_monus_assoc less, ← add_assoc, Nat.monus_add_cancel_of_le more,
+      Nat.monus_monus _ _ y, ← two_mul, add_comm, Nat.add_monus_cancel_right]
 
 set_option backward.isDefEq.respectTransparency false in
 /-- Any fixed point of `complexInvo k` must be `(1, 1, k)`. -/
@@ -159,7 +160,7 @@ theorem eq_of_mem_fixedPoints {t : zagierSet k} (mem : t ∈ fixedPoints (comple
   · -- middle (the one fixed point falls under this case)
     simp only [zagierSet, Set.mem_ofPred_eq] at h
     replace mem := mem.1
-    rw [tsub_eq_iff_eq_add_of_le more, ← two_mul] at mem
+    rw [Nat.monus_eq_iff_eq_add_right more, ← two_mul] at mem
     replace mem := (mul_left_cancel₀ two_ne_zero mem).symm
     subst mem
     rw [show x * x + 4 * x * z = x * (x + 4 * z) by linarith] at h

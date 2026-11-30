@@ -5,6 +5,7 @@ Authors: Aaron Anderson, Jalex Stark, Kyle Miller, Alena Gusakov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Maps
 public import Mathlib.Data.Finset.Max
 public import Mathlib.Data.Set.Card
@@ -297,7 +298,7 @@ theorem degree_eq_one_iff_existsUnique_adj {G : SimpleGraph V} {v : V} [Fintype 
   simp only [mem_neighborFinset]
 
 theorem degree_compl [Fintype (Gᶜ.neighborSet v)] [Fintype V] :
-    Gᶜ.degree v = Fintype.card V - 1 - G.degree v := by
+    Gᶜ.degree v = Fintype.card V ∸ 1 ∸ G.degree v := by
   classical
     rw [← card_neighborSet_union_compl_neighborSet G v, Set.toFinset_union]
     simp [card_union_of_disjoint (Set.disjoint_toFinset.mpr (compl_neighborSet_disjoint G v))]
@@ -401,7 +402,7 @@ theorem IsRegularOfDegree.of_isEmpty [IsEmpty V] {d : ℕ} : G.IsRegularOfDegree
   IsEmpty.elim ‹_›
 
 theorem IsRegularOfDegree.compl [Fintype V] [DecidableEq V] {G : SimpleGraph V} [DecidableRel G.Adj]
-    {k : ℕ} (h : G.IsRegularOfDegree k) : Gᶜ.IsRegularOfDegree (Fintype.card V - 1 - k) := by
+    {k : ℕ} (h : G.IsRegularOfDegree k) : Gᶜ.IsRegularOfDegree (Fintype.card V ∸ 1 ∸ k) := by
   intro v
   rw [degree_compl, h v]
 
@@ -426,7 +427,7 @@ theorem neighborFinset_compl [DecidableEq V] [DecidableRel G.Adj] (v : V) :
 
 @[simp]
 theorem complete_graph_degree [DecidableEq V] (v : V) :
-    (completeGraph V).degree v = Fintype.card V - 1 := by
+    (completeGraph V).degree v = Fintype.card V ∸ 1 := by
   simp_rw [degree, neighborFinset_eq_filter, top_adj, filter_ne]
   rw [card_erase_of_mem (mem_univ v), card_univ]
 
@@ -434,7 +435,7 @@ theorem bot_degree (v : V) : (⊥ : SimpleGraph V).degree v = 0 := by
   simp
 
 theorem IsRegularOfDegree.top [DecidableEq V] :
-    (⊤ : SimpleGraph V).IsRegularOfDegree (Fintype.card V - 1) := by
+    (⊤ : SimpleGraph V).IsRegularOfDegree (Fintype.card V ∸ 1) := by
   simp [IsRegularOfDegree]
 
 @[simp]
@@ -541,7 +542,7 @@ theorem maxDegree_eq_zero_iff [DecidableRel G.Adj] : G.maxDegree = 0 ↔ G = ⊥
     assumption
 
 @[simp]
-lemma maxDegree_top [DecidableEq V] : (⊤ : SimpleGraph V).maxDegree = Fintype.card V - 1 := by
+lemma maxDegree_top [DecidableEq V] : (⊤ : SimpleGraph V).maxDegree = Fintype.card V ∸ 1 := by
   cases isEmpty_or_nonempty V
   · simp
   exact IsRegularOfDegree.top.maxDegree_eq
@@ -573,7 +574,7 @@ theorem minDegree_eq_zero_iff_support_ne [DecidableRel G.Adj] [Nonempty V] :
   simp [Set.ne_univ_iff_exists_notMem, minDegree_eq_zero_iff]
 
 @[simp]
-lemma minDegree_top [DecidableEq V] : (⊤ : SimpleGraph V).minDegree = Fintype.card V - 1 := by
+lemma minDegree_top [DecidableEq V] : (⊤ : SimpleGraph V).minDegree = Fintype.card V ∸ 1 := by
   cases isEmpty_or_nonempty V
   · simp
   exact IsRegularOfDegree.top.minDegree_eq
@@ -613,7 +614,7 @@ theorem Adj.card_commonNeighbors_lt_degree {G : SimpleGraph V} [DecidableRel G.A
   · simpa [Finset.insert_subset_iff, G.commonNeighbors_subset_neighborSet_left v w]
 
 theorem card_commonNeighbors_top [DecidableEq V] {v w : V} (h : v ≠ w) :
-    Fintype.card (commonNeighbors ⊤ v w) = Fintype.card V - 2 := by
+    Fintype.card (commonNeighbors ⊤ v w) = Fintype.card V ∸ 2 := by
   simp [commonNeighbors_top_eq, ← Set.toFinset_card, Finset.card_sdiff, h,
     -Set.fintypeCard_eq_ncard]
 
@@ -633,16 +634,16 @@ theorem encard_commonNeighbors_top {u v : V} (h : u ≠ v) :
 
 @[simp]
 lemma degree_eq_card_sub_one [DecidableRel G.Adj] (v : V) :
-    G.degree v = Fintype.card V - 1 ↔ G.IsUniversal v := by
+    G.degree v = Fintype.card V ∸ 1 ↔ G.IsUniversal v := by
   classical
   refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
   · rw [← G.insert_neighborFinset_eq_univ v, ← Finset.card_eq_iff_eq_univ]
-    simp [h, Nat.sub_add_cancel <| Fintype.card_pos_iff.mpr ⟨v⟩]
+    simp [h, Nat.monus_add_cancel_of_le <| Fintype.card_pos_iff.mpr ⟨v⟩]
   · simp [← card_neighborFinset_eq_degree, (G.neighborFinset_eq_erase_univ v).mpr h]
 
 lemma degree_lt_card_sub_one [DecidableRel G.Adj] (v : V) :
-    G.degree v < Fintype.card V - 1 ↔ ¬ G.IsUniversal v := by
-  grind [degree_eq_card_sub_one, Nat.le_sub_one_of_lt <| G.degree_lt_card_verts v]
+    G.degree v < Fintype.card V ∸ 1 ↔ ¬ G.IsUniversal v := by
+  grind [degree_eq_card_sub_one, Nat.le_monus_one_of_lt <| G.degree_lt_card_verts v]
 
 end Finite
 

@@ -5,6 +5,7 @@ Authors: Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Algebra.Rat
 public import Mathlib.RingTheory.PowerSeries.Basic
 
@@ -128,8 +129,8 @@ theorem invOneSubPow_zero : invOneSubPow S 0 = 1 := by
   simp only
 
 theorem invOneSubPow_val_eq_mk_sub_one_add_choose_of_pos (h : 0 < d) :
-    (invOneSubPow S d).val = (mk fun n => Nat.choose (d - 1 + n) (d - 1) : S⟦X⟧) := by
-  rw [← Nat.sub_one_add_one_eq_of_pos h, invOneSubPow, add_tsub_cancel_right]
+    (invOneSubPow S d).val = (mk fun n => Nat.choose (d ∸ 1 + n) (d ∸ 1) : S⟦X⟧) := by
+  rw [← Nat.monus_one_add_one_eq_of_pos h, invOneSubPow, Nat.add_monus_cancel_right]
 
 theorem invOneSubPow_val_succ_eq_mk_add_choose :
     (invOneSubPow S (d + 1)).val = (mk fun n => Nat.choose (d + n) d : S⟦X⟧) := rfl

@@ -612,7 +612,7 @@ theorem strongRankCondition_iff_forall_zero_lt_finrank [Nontrivial R] :
   · exact .inr <| le.trans <| LinearMap.rank_le_of_injective
       (ExtendByZero.linearMap R _) <| extend_injective (Fin.castSucc_injective n) _
   · rw [or_iff_not_imp_left, ← Ne, ← Cardinal.one_le_iff_ne_zero, one_le_rank_iff] at eq
-    rw [← n.succ_pred_eq_of_pos pos] at eq ⊢
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero pos.ne'
     exact eq ⟨.single R (fun _ ↦ _) 0, Pi.single_injective (M := fun _ ↦ _) _⟩
 
 /-- If each `Rⁿ` is a Noetherian `R`-module, then `R` satisfies the strong rank condition.

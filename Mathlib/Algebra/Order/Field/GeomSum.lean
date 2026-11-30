@@ -5,6 +5,7 @@ Authors: Neil Strickland
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Field.GeomSum
 public import Mathlib.Algebra.Order.Ring.Canonical
 
@@ -26,11 +27,11 @@ variable [Semifield K] [LinearOrder K] [IsStrictOrderedRing K] [CanonicallyOrder
   [Sub K] [OrderedSub K] {x y : K}
 
 lemma geom₂_sum_of_gt (h : y < x) (n : ℕ) :
-    ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i) = (x ^ n - y ^ n) / (x - y) :=
+    ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i) = (x ^ n - y ^ n) / (x - y) :=
   eq_div_of_mul_eq (geom_sum₂_mul_of_ge h.le n)
 
 lemma geom₂_sum_of_lt (h : x < y) (n : ℕ) :
-    ∑ i ∈ range n, x ^ i * y ^ (n - 1 - i) = (y ^ n - x ^ n) / (y - x) :=
+    ∑ i ∈ range n, x ^ i * y ^ (n ∸ 1 ∸ i) = (y ^ n - x ^ n) / (y - x) :=
   eq_div_of_mul_eq (geom_sum₂_mul_of_le h.le n)
 
 lemma geom_sum_of_one_lt (h : 1 < x) (n : ℕ) :

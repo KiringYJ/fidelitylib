@@ -5,6 +5,7 @@ Authors: Kevin Kappelmann, Kyle Miller, Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.NatAntidiagonal
 public import Mathlib.Data.Nat.GCD.Basic
 public import Mathlib.Data.Nat.BinaryRec
@@ -75,7 +76,7 @@ theorem fib_two : fib 2 = 1 :=
 theorem fib_add_two {n : ℕ} : fib (n + 2) = fib n + fib (n + 1) := by
   simp [fib, Function.iterate_succ_apply']
 
-lemma fib_add_one : ∀ {n}, n ≠ 0 → fib (n + 1) = fib (n - 1) + fib n
+lemma fib_add_one : ∀ {n}, n ≠ 0 → fib (n + 1) = fib (n ∸ 1) + fib n
   | _n + 1, _ => fib_add_two
 
 theorem fib_le_fib_succ {n : ℕ} : fib n ≤ fib (n + 1) := by cases n <;> simp [fib_add_two]
@@ -91,12 +92,13 @@ theorem fib_mono : Monotone fib :=
 
 @[simp] lemma fib_pos {n : ℕ} : 0 < fib n ↔ 0 < n := by simp [pos_iff_ne_zero]
 
-theorem fib_add_two_sub_fib_add_one {n : ℕ} : fib (n + 2) - fib (n + 1) = fib n := by
-  rw [fib_add_two, add_tsub_cancel_right]
+theorem fib_add_two_sub_fib_add_one {n : ℕ} : fib (n + 2) ∸ fib (n + 1) = fib n := by
+  rw [fib_add_two, Nat.add_monus_cancel_right]
 
 theorem fib_lt_fib_succ {n : ℕ} (hn : 2 ≤ n) : fib n < fib (n + 1) := by
   rcases exists_add_of_le hn with ⟨n, rfl⟩
-  rw [← tsub_pos_iff_lt, add_comm 2, add_right_comm, fib_add_two, add_tsub_cancel_right, fib_pos]
+  rw [← Nat.monus_pos_iff_lt, add_comm 2, add_right_comm, fib_add_two,
+    Nat.add_monus_cancel_right, fib_pos]
   exact succ_pos n
 
 /-- `fib (n + 2)` is strictly monotone. -/
@@ -147,11 +149,11 @@ theorem fib_add (m n : ℕ) : fib (m + n + 1) = fib m * fib n + fib (m + 1) * fi
     simp only [fib_add_two, ih]
     ring
 
-theorem fib_two_mul (n : ℕ) : fib (2 * n) = fib n * (2 * fib (n + 1) - fib n) := by
+theorem fib_two_mul (n : ℕ) : fib (2 * n) = fib n * (2 * fib (n + 1) ∸ fib n) := by
   cases n
   · simp
   · rw [two_mul, ← add_assoc, fib_add, fib_add_two, two_mul]
-    simp only [← add_assoc, add_tsub_cancel_right]
+    simp only [← add_assoc, Nat.add_monus_cancel_right]
     ring
 
 theorem fib_two_mul_add_one (n : ℕ) : fib (2 * n + 1) = fib (n + 1) ^ 2 + fib n ^ 2 := by
@@ -161,17 +163,20 @@ theorem fib_two_mul_add_one (n : ℕ) : fib (2 * n + 1) = fib (n + 1) ^ 2 + fib 
 theorem fib_two_mul_add_two (n : ℕ) :
     fib (2 * n + 2) = fib (n + 1) * (2 * fib n + fib (n + 1)) := by
   rw [fib_add_two, fib_two_mul, fib_two_mul_add_one]
-  have : fib n ≤ 2 * fib (n + 1) :=
+  have hle : fib n ≤ 2 * fib (n + 1) :=
     le_trans fib_le_fib_succ (mul_comm 2 _ ▸ Nat.le_mul_of_pos_right _ two_pos)
-  zify [this]
-  ring
+  have hsum : fib n * (2 * fib (n + 1) ∸ fib n) + fib n ^ 2 = fib n * (2 * fib (n + 1)) := by
+    rw [pow_two, ← Nat.mul_add, Nat.monus_add_cancel_of_le hle]
+  calc
+    _ = fib n * (2 * fib (n + 1) ∸ fib n) + fib n ^ 2 + fib (n + 1) ^ 2 := by ac_rfl
+    _ = _ := by rw [hsum]; ring
 
 /-- Computes `(Nat.fib n, Nat.fib (n + 1))` using the binary representation of `n`.
 Supports `Nat.fastFib`. -/
 def fastFibAux : ℕ → ℕ × ℕ :=
   Nat.binaryRec (fib 0, fib 1) fun b _ p =>
     if b then (p.2 ^ 2 + p.1 ^ 2, p.2 * (2 * p.1 + p.2))
-    else (p.1 * (2 * p.2 - p.1), p.2 ^ 2 + p.1 ^ 2)
+    else (p.1 * (2 * p.2 ∸ p.1), p.2 ^ 2 + p.1 ^ 2)
 
 /-- Computes `Nat.fib n` using the binary representation of `n`.
 Proved to be equal to `Nat.fib` in `Nat.fast_fib_eq`. -/
@@ -181,7 +186,7 @@ def fastFib (n : ℕ) : ℕ :=
 theorem fastFibAux_bit_false (n : ℕ) :
     fastFibAux (bit false n) =
       let p := fastFibAux n
-      (p.1 * (2 * p.2 - p.1), p.2 ^ 2 + p.1 ^ 2) := by
+      (p.1 * (2 * p.2 ∸ p.1), p.2 ^ 2 + p.1 ^ 2) := by
   rw [fastFibAux, binaryRec_eq]
   · rfl
   · simp
@@ -210,16 +215,16 @@ theorem fib_eq_fastFib : fib = fastFib := by ext; rw [fastFib_eq]
 theorem gcd_fib_add_self (m n : ℕ) : gcd (fib m) (fib (n + m)) = gcd (fib m) (fib n) := by
   rcases Nat.eq_zero_or_pos n with rfl | h
   · simp
-  replace h := Nat.succ_pred_eq_of_pos h; rw [← h, succ_eq_add_one]
+  replace h := Nat.succ_monus_one_of_pos h; rw [← h, succ_eq_add_one]
   calc
-    gcd (fib m) (fib (n.pred + 1 + m)) =
-        gcd (fib m) (fib n.pred * fib m + fib (n.pred + 1) * fib (m + 1)) := by
-        rw [← fib_add n.pred _]
+    gcd (fib m) (fib ((n ∸ 1) + 1 + m)) =
+        gcd (fib m) (fib (n ∸ 1) * fib m + fib ((n ∸ 1) + 1) * fib (m + 1)) := by
+        rw [← fib_add (n ∸ 1) _]
         ring_nf
-    _ = gcd (fib m) (fib (n.pred + 1) * fib (m + 1)) := by
-        rw [add_comm, gcd_add_mul_right_right (fib m) _ (fib n.pred)]
-    _ = gcd (fib m) (fib (n.pred + 1)) :=
-      Coprime.gcd_mul_right_cancel_right (fib (n.pred + 1)) (Coprime.symm (fib_coprime_fib_succ m))
+    _ = gcd (fib m) (fib ((n ∸ 1) + 1) * fib (m + 1)) := by
+        rw [add_comm, gcd_add_mul_right_right (fib m) _ (fib (n ∸ 1))]
+    _ = gcd (fib m) (fib ((n ∸ 1) + 1)) :=
+      Coprime.gcd_mul_right_cancel_right (fib ((n ∸ 1) + 1)) (Coprime.symm (fib_coprime_fib_succ m))
 
 theorem gcd_fib_add_mul_self (m n : ℕ) : ∀ k, gcd (fib m) (fib (n + k * m)) = gcd (fib m) (fib n)
   | 0 => by simp

@@ -5,6 +5,7 @@ Authors: Amelia Livingston
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.Group.Submonoid.Operations
 public import Mathlib.Algebra.Regular.Basic
@@ -837,7 +838,7 @@ theorem AddSubmonoid.isLocalizationMap_nat_int (S : AddSubmonoid ℕ) (hS : S �
     · exact ⟨z, 0, zero_mem _, by lia⟩
     have ⟨n, hnS, hn0⟩ := S.bot_or_exists_ne_zero.resolve_left hS
     have hz : z ≤ z * n := Nat.le_mul_of_pos_right z (Nat.pos_of_ne_zero hn0)
-    exact ⟨z * n - z, z * n, nsmul_mem hnS z, by lia⟩
+    exact ⟨z * n ∸ z, z * n, nsmul_mem hnS z, by lia⟩
 
 theorem AddSubmonoid.isLocalizationMap_top_nat_int :
     (⊤ : AddSubmonoid ℕ).IsLocalizationMap ((↑) : ℕ → ℤ) :=

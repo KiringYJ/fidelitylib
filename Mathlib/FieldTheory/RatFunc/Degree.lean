@@ -41,7 +41,7 @@ no integer degree, as the zero polynomial has degree `⊥`. The proof `hx` can b
 a hypothesis. -/
 @[nolint unusedArguments]
 def intDegree (x : RatFunc K) (hx : x ≠ 0 := by assumption) : ℤ :=
-  natDegree x.num - natDegree x.denom
+  (natDegree x.num : _root_.Int) - (natDegree x.denom : _root_.Int)
 
 @[simp]
 theorem intDegree_one : intDegree (1 : RatFunc K) one_ne_zero = 0 := by
@@ -96,14 +96,14 @@ theorem intDegree_neg {x : RatFunc K} (hx : x ≠ 0) :
 
 theorem intDegree_add {x y : RatFunc K} (hxy : x + y ≠ 0) :
     (x + y).intDegree =
-      (x.num * y.denom + x.denom * y.num).natDegree - (x.denom * y.denom).natDegree :=
+      ((x.num * y.denom + x.denom * y.num).natDegree : ℤ) - ((x.denom * y.denom).natDegree : ℤ) :=
   natDegree_sub_eq_of_prod_eq (num_ne_zero hxy) (x + y).denom_ne_zero
     (num_mul_denom_add_denom_mul_num_ne_zero hxy) (mul_ne_zero x.denom_ne_zero y.denom_ne_zero)
     (num_denom_add x y)
 
 theorem natDegree_num_mul_right_sub_natDegree_denom_mul_left_eq_intDegree {x : RatFunc K}
     (hx : x ≠ 0) {s : K[X]} (hs : s ≠ 0) :
-    ((x.num * s).natDegree : ℤ) - (s * x.denom).natDegree = x.intDegree := by
+    ((x.num * s).natDegree : ℤ) - ((s * x.denom).natDegree : _root_.Int) = x.intDegree := by
   apply natDegree_sub_eq_of_prod_eq (mul_ne_zero (num_ne_zero hx) hs)
     (mul_ne_zero hs x.denom_ne_zero) (num_ne_zero hx) x.denom_ne_zero
   rw [mul_assoc]

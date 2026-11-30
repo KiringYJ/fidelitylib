@@ -36,7 +36,7 @@ def padRight (mds : List MessageData) : MetaM (List MessageData) := do
 
   -- 2. Pad all words in a list with " "
   let pad (md : MessageData) : MetaM MessageData := do
-    let padWidth : Nat := maxLength - (← md.toString).length
+    let padWidth : Nat := maxLength ∸ (← md.toString).length
     return md ++ "".pushn ' ' padWidth
 
   mds.mapM pad

@@ -5,6 +5,7 @@ Authors: Sébastien Gouëzel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Field.GeomSum
 public import Mathlib.Analysis.SpecificLimits.Basic
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
@@ -83,23 +84,23 @@ theorem tendsto_div_of_monotone_of_exists_subseq_tendsto_div (u : ℕ → ℝ) (
         exact mem_range.2 h
       exact lt_irrefl _ ((cNM.trans hn).trans_lt ncN)
     have Npos : 0 < N := lt_of_lt_of_le Nat.succ_pos' aN
-    have cNn : c (N - 1) ≤ n := by
-      have : N - 1 < N := Nat.pred_lt Npos.ne'
+    have cNn : c (N ∸ 1) ≤ n := by
+      have : N ∸ 1 < N := Nat.monus_one_lt Npos.ne'
       simpa only [not_lt] using Nat.find_min exN this
-    have IcN : (c N : ℝ) ≤ (1 + ε) * c (N - 1) := by
-      have A : a ≤ N - 1 := (Nat.le_sub_one_iff_lt Npos).mpr aN
-      have B : N - 1 + 1 = N := Nat.succ_pred_eq_of_pos Npos
+    have IcN : (c N : ℝ) ≤ (1 + ε) * c (N ∸ 1) := by
+      have A : a ≤ N ∸ 1 := (Nat.le_monus_one_iff_lt Npos).mpr aN
+      have B : N ∸ 1 + 1 = N := Nat.succ_monus_one_of_pos Npos
       have := (ha _ A).1
       rwa [B] at this
     calc
-      u n - n * l ≤ u (c N) - c (N - 1) * l := by gcongr; exact hmono ncN.le
-      _ = u (c N) - c N * l + (c N - c (N - 1)) * l := by ring
-      _ ≤ ε * c N + ε * c (N - 1) * l := by
+      u n - n * l ≤ u (c N) - c (N ∸ 1) * l := by gcongr; exact hmono ncN.le
+      _ = u (c N) - c N * l + ((c N : _root_.Real) - (c (N ∸ 1) : _root_.Real)) * l := by ring
+      _ ≤ ε * c N + ε * c (N ∸ 1) * l := by
         gcongr
         · exact (ha N (a.le_succ.trans aN)).2
         · linarith only [IcN]
-      _ ≤ ε * ((1 + ε) * c (N - 1)) + ε * c (N - 1) * l := by gcongr
-      _ = ε * (1 + ε + l) * c (N - 1) := by ring
+      _ ≤ ε * ((1 + ε) * c (N ∸ 1)) + ε * c (N ∸ 1) * l := by gcongr
+      _ = ε * (1 + ε + l) * c (N ∸ 1) := by ring
       _ ≤ ε * (1 + ε + l) * n := by gcongr
   have B : ∀ ε : ℝ, 0 < ε → ∀ᶠ n : ℕ in atTop, (n : ℝ) * l - u n ≤ ε * (1 + l) * n := by
     intro ε εpos
@@ -134,21 +135,21 @@ theorem tendsto_div_of_monotone_of_exists_subseq_tendsto_div (u : ℕ → ℝ) (
         exact mem_range.2 h
       exact lt_irrefl _ ((cNM.trans hn).trans_lt ncN)
     have Npos : 0 < N := lt_of_lt_of_le Nat.succ_pos' aN
-    have aN' : a ≤ N - 1 := (Nat.le_sub_one_iff_lt Npos).mpr aN
-    have cNn : c (N - 1) ≤ n := by
-      have : N - 1 < N := Nat.pred_lt Npos.ne'
+    have aN' : a ≤ N ∸ 1 := (Nat.le_monus_one_iff_lt Npos).mpr aN
+    have cNn : c (N ∸ 1) ≤ n := by
+      have : N ∸ 1 < N := Nat.monus_one_lt Npos.ne'
       simpa only [not_lt] using Nat.find_min exN this
     calc
-      (n : ℝ) * l - u n ≤ c N * l - u (c (N - 1)) := by
+      (n : ℝ) * l - u n ≤ c N * l - u (c (N ∸ 1)) := by
         gcongr
         exact hmono cNn
-      _ ≤ (1 + ε) * c (N - 1) * l - u (c (N - 1)) := by
+      _ ≤ (1 + ε) * c (N ∸ 1) * l - u (c (N ∸ 1)) := by
         gcongr
-        have B : N - 1 + 1 = N := Nat.succ_pred_eq_of_pos Npos
+        have B : N ∸ 1 + 1 = N := Nat.succ_monus_one_of_pos Npos
         simpa [B] using (ha _ aN').1
-      _ = c (N - 1) * l - u (c (N - 1)) + ε * c (N - 1) * l := by ring
-      _ ≤ ε * c (N - 1) + ε * c (N - 1) * l := add_le_add (ha _ aN').2 le_rfl
-      _ = ε * (1 + l) * c (N - 1) := by ring
+      _ = c (N ∸ 1) * l - u (c (N ∸ 1)) + ε * c (N ∸ 1) * l := by ring
+      _ ≤ ε * c (N ∸ 1) + ε * c (N ∸ 1) * l := add_le_add (ha _ aN').2 le_rfl
+      _ = ε * (1 + l) * c (N ∸ 1) := by ring
       _ ≤ ε * (1 + l) * n := by gcongr
   refine tendsto_order.2 ⟨fun d hd => ?_, fun d hd => ?_⟩
   · obtain ⟨ε, hε, εpos⟩ : ∃ ε : ℝ, d + ε * (1 + l) < l ∧ 0 < ε := by

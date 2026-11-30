@@ -912,7 +912,8 @@ theorem exists_isTorsionBy {p : R} (hM : IsTorsion' M <| Submonoid.powers p) (d 
   intro i; change (p ^ pOrder hM (s (Option.get oj hoj))) • s i = 0
   have : pOrder hM (s i) ≤ pOrder hM (s <| Option.get _ hoj) :=
     List.le_of_mem_argmax (List.mem_finRange i) (Option.get_mem hoj)
-  rw [← Nat.sub_add_cancel this, pow_add, mul_smul, pow_pOrder_smul, smul_zero]
+  obtain ⟨e, he⟩ := Nat.exists_eq_add_of_le this
+  rw [he, Nat.add_comm (pOrder hM (s i)) e, pow_add, mul_smul, pow_pOrder_smul, smul_zero]
 
 end PTorsion
 

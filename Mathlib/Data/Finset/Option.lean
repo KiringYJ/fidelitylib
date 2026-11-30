@@ -5,6 +5,7 @@ Authors: Yury Kudryashov, Mario Carneiro, Sean Leather
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Finset.Card
 public import Mathlib.Data.Finset.Union
 
@@ -161,7 +162,7 @@ theorem card_eraseNone_le (s : Finset (Option α)) : #s.eraseNone ≤ #s := by
   rw [card_eraseNone_eq_card_erase]
   apply card_erase_le
 
-theorem card_eraseNone_of_mem {s : Finset (Option α)} (h : none ∈ s) : #s.eraseNone = #s - 1 := by
+theorem card_eraseNone_of_mem {s : Finset (Option α)} (h : none ∈ s) : #s.eraseNone = #s ∸ 1 := by
   classical rw [card_eraseNone_eq_card_erase, card_erase_of_mem h]
 
 theorem card_eraseNone_of_not_mem {s : Finset (Option α)} (h : none ∉ s) : #s.eraseNone = #s := by

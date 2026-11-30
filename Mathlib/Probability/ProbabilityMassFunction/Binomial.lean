@@ -5,6 +5,7 @@ Authors: Joachim Breitner
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Nat.Choose.Sum
 public import Mathlib.Probability.Distributions.Binomial
 public import Mathlib.Probability.ProbabilityMassFunction.Constructions
@@ -30,7 +31,7 @@ independent coin tosses, each having probability `p` of coming up “heads”. -
 @[deprecated ProbabilityTheory.binomial (since := "2026-04-07")]
 def binomial (p : ℝ≥0) (h : p ≤ 1) (n : ℕ) : PMF (Fin (n + 1)) :=
   .ofFintype (fun i =>
-      ↑(p ^ (i : ℕ) * (1 - p) ^ ((Fin.last n - i) : ℕ) * (n.choose i : ℕ))) (by
+      ↑(p ^ (i : ℕ) * (1 - p) ^ (n ∸ (i : ℕ)) * (n.choose i : ℕ))) (by
     norm_cast
     convert! (add_pow p (1 - p) n).symm
     · rw [Finset.sum_fin_eq_sum_range]
@@ -43,7 +44,7 @@ def binomial (p : ℝ≥0) (h : p ≤ 1) (n : ℕ) : PMF (Fin (n + 1)) :=
 @[deprecated ProbabilityTheory.binomial_real_singleton (since := "2026-04-07")]
 theorem binomial_apply (p : ℝ≥0) (h : p ≤ 1) (n : ℕ) (i : Fin (n + 1)) :
     binomial p h n i =
-      p ^ (i : ℕ) * ENNReal.monus 1 p ^ ((Fin.last n - i) : ℕ) * (n.choose i : ℕ) := by
+      p ^ (i : ℕ) * ENNReal.monus 1 p ^ (n ∸ (i : ℕ)) * (n.choose i : ℕ) := by
   simp [binomial]
 
 @[deprecated ProbabilityTheory.binomial_real_zero (since := "2026-04-07")]
@@ -68,7 +69,7 @@ theorem binomial_one_eq_bernoulli (p : ℝ≥0) (h : p ≤ 1) :
 
 @[deprecated ProbabilityTheory.binomial_singleton (since := "2026-04-07")]
 theorem binomial_apply_of_le {k b : ℕ} (hb : k ≤ b) {x : ℝ≥0} (h : x ≤ 1) :
-    ENNReal.ofReal ((b.choose k) * x ^ k * (1 - x) ^ (b - k))
+    ENNReal.ofReal ((b.choose k) * x ^ k * (1 - x) ^ (b ∸ k))
     = PMF.binomial x h b (Fin.ofNat (b + 1) k) := by
   have eq0 : k % (b + 1) = k := by simpa using Order.lt_add_one_iff.mpr hb
   have eq1 : ENNReal.monus 1 x = ENNReal.ofReal (1 - x : ℝ) := by

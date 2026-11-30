@@ -464,7 +464,8 @@ lemma rpow_sub_intCast {x : ℝ} (hx : x ≠ 0) (y : ℝ) (n : ℤ) : x ^ (y - n
   simpa only [Int.cast_neg, sub_eq_add_neg, zpow_neg₀ hx, div_eq_mul_inv₀] using
     rpow_add_intCast hx y (-n)
 
-lemma rpow_sub_natCast {x : ℝ} (hx : x ≠ 0) (y : ℝ) (n : ℕ) : x ^ (y - n) = x ^ y / x ^ n := by
+lemma rpow_sub_natCast {x : ℝ} (hx : x ≠ 0) (y : ℝ) (n : ℕ) :
+    x ^ (y - (n : ℝ)) = x ^ y / x ^ n := by
   simpa using rpow_sub_intCast hx y n
 
 lemma rpow_add_intCast' (hx : 0 ≤ x) {n : ℤ} (h : y + n ≠ 0)
@@ -480,7 +481,7 @@ lemma rpow_sub_intCast' (hx : 0 ≤ x) {n : ℤ}
     (hxz := by simpa only [rpow_intCast x n (h := fun hn => (hx₀ hn).ne_zero)] using hxn)
 
 lemma rpow_sub_natCast' (hx : 0 ≤ x) {hxn : IsUnit (x ^ n)} :
-    x ^ (y - n) = x ^ y / x ^ n := by
+    x ^ (y - (n : _root_.Real)) = x ^ y / x ^ n := by
   simpa only [rpow_natCast] using rpow_sub' hx (z := (n : ℝ))
     (hxz := by simpa only [rpow_natCast] using hxn)
 

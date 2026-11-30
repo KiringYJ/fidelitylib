@@ -262,7 +262,7 @@ initialize ignoreArgsAttr : NameMapExtension (List Nat) ←
       "Auxiliary attribute for `to_additive` stating that certain arguments are not additivized."
     add := fun _ stx ↦ do
       let ids ← match stx with
-        | `(attr| to_additive_ignore_args $[$ids:num]*) => pure <| ids.map (·.getNat - 1)
+        | `(attr| to_additive_ignore_args $[$ids:num]*) => pure <| ids.map (·.getNat ∸ 1)
         | _ => throwUnsupportedSyntax
       return ids.toList }
 

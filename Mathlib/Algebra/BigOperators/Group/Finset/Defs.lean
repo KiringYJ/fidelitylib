@@ -5,6 +5,7 @@ Authors: Johannes Hölzl
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Group.Equiv.Opposite
 public import Mathlib.Algebra.Group.TypeTags.Basic
 public import Mathlib.Algebra.BigOperators.Group.Multiset.Defs
@@ -161,7 +162,7 @@ meta def bigOpBindersProd (processed : Array (Term × Term)) : MacroM Term := do
     return processed[0].2
   else
     processed.foldrM (fun s p => `(SProd.sprod $(s.2) $p)) processed.back.2
-      (start := processed.size - 1)
+      (start := processed.size ∸ 1)
 
 /-- A `with`-clause in a big operator. Example usage: `∑ i < 100 with Even i, f i`. -/
 syntax BigOpWith := " with " atomic(binderIdent " : ")? term

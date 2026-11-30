@@ -5,6 +5,7 @@ Authors: Kyle Miller, Pim Otte
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Combinatorics.SimpleGraph.Walk.Operations
 public import Mathlib.Combinatorics.SimpleGraph.Walk.Subwalks
 
@@ -122,7 +123,7 @@ lemma dropUntil_eq_drop (p : G.Walk u v) (h : w ∈ p.support) :
       grind
 
 lemma length_dropUntil (p : G.Walk u v) (h : w ∈ p.support) :
-    (p.dropUntil w h).length = p.length - p.support.idxOf w := by
+    (p.dropUntil w h).length = p.length ∸ p.support.idxOf w := by
   simp [dropUntil_eq_drop]
 
 theorem isSubwalk_takeUntil (p : G.Walk u v) (h : w ∈ p.support) : (p.takeUntil w h).IsSubwalk p :=
@@ -287,12 +288,16 @@ lemma getVert_length_takeUntil {p : G.Walk v w} (h : u ∈ p.support) :
 lemma getVert_lt_length_takeUntil_ne {n : ℕ} {p : G.Walk v w} (h : u ∈ p.support)
     (hn : n < (p.takeUntil _ h).length) : p.getVert n ≠ u := by
   rintro rfl
-  have h₁ : n < (p.takeUntil _ h).support.dropLast.length := by simpa
-  have : p.getVert n ∈ (p.takeUntil _ h).support.dropLast := by
-    simp_rw [p.getVert_takeUntil h hn.le ▸ getVert_eq_support_getElem _ hn.le,
-      ← List.getElem_dropLast h₁, List.getElem_mem h₁]
-  have := dropLast_support_concat _ ▸ p.count_support_takeUntil_eq_one h
-  grind [List.not_mem_of_count_eq_zero]
+  let q := p.takeUntil _ h
+  have hd : n < q.support.dropLast.length := q.length_dropLast_support.symm ▸ hn
+  have heq : q.support.dropLast[n]'hd = p.getVert n := calc
+    _ = q.support[n]'(q.length_support.symm ▸ Nat.lt_succ_of_lt hn) := List.getElem_dropLast hd
+    _ = q.getVert n := (q.getVert_eq_support_getElem hn.le).symm
+    _ = _ := p.getVert_takeUntil h hn.le
+  have hmem := (congrArg (· ∈ q.support.dropLast) heq).mp (List.getElem_mem hd)
+  have hcount := dropLast_support_concat q ▸ p.count_support_takeUntil_eq_one h
+  simp only [List.count_append, List.count_cons_self, List.count_nil] at hcount
+  exact List.not_mem_of_count_eq_zero (Nat.add_right_cancel hcount) hmem
 
 theorem getVert_le_length_takeUntil_eq_iff {n : ℕ} {p : G.Walk v w} (h : u ∈ p.support)
     (hn : n ≤ (p.takeUntil _ h).length) : p.getVert n = u ↔ n = (p.takeUntil _ h).length := by

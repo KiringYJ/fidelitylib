@@ -5,6 +5,7 @@ Authors: Joseph Myers
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.FieldTheory.Finite.Basic
 
 /-!
@@ -91,7 +92,7 @@ lemma a_coprime_ab_add_one : a.Coprime (a * b + 1) := by
   simp
 
 /-- A sufficiently large value of n, congruent to `-1` mod `φ (a * b + 1)`. -/
-noncomputable def large_n : ℕ := (max h.N h.symm.N + 1) * φ (a * b + 1) - 1
+noncomputable def large_n : ℕ := (max h.N h.symm.N + 1) * φ (a * b + 1) ∸ 1
 
 lemma symm_large_n : h.symm.large_n = h.large_n := by
   simp_rw [large_n]
@@ -101,8 +102,8 @@ lemma symm_large_n : h.symm.large_n = h.large_n := by
 
 lemma N_le_large_n : h.N ≤ h.large_n := by
   have hp : 0 < φ (a * b + 1) := Nat.totient_pos.2 (Nat.add_pos_right _ zero_lt_one)
-  rw [large_n, add_mul, one_mul, Nat.add_sub_assoc (Nat.one_le_of_lt hp)]
-  suffices h.N ≤ h.N * φ (a * b + 1) + (φ (a * b + 1) - 1) by
+  rw [large_n, add_mul, one_mul, Nat.add_monus_assoc (Nat.one_le_of_lt hp)]
+  suffices h.N ≤ h.N * φ (a * b + 1) + (φ (a * b + 1) ∸ 1) by
     refine this.trans ?_
     gcongr
     simp

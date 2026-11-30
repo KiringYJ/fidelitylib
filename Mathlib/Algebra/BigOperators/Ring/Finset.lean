@@ -5,6 +5,7 @@ Authors: Johannes Hölzl
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.BigOperators.Group.Finset.Pi
 public import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
 public import Mathlib.Algebra.BigOperators.GroupWithZero.Finset
@@ -240,7 +241,7 @@ theorem prod_one_add_ordered [LinearOrder ι] (s : Finset ι) (f : ι → R) :
 /-- Summing `a ^ #t * b ^ (n - #t)` over all finite subsets `t` of a finset `s`
 gives `(a + b) ^ #s`. -/
 theorem sum_pow_mul_eq_add_pow (a b : R) (s : Finset ι) :
-    (∑ t ∈ s.powerset, a ^ #t * b ^ (#s - #t)) = (a + b) ^ #s := by
+    (∑ t ∈ s.powerset, a ^ #t * b ^ (#s ∸ #t)) = (a + b) ^ #s := by
   classical
   rw [← prod_const, prod_add]
   refine Finset.sum_congr rfl fun t ht => ?_
@@ -251,7 +252,7 @@ gives `(a + b)^n`. The "good" proof involves expanding along all coordinates usi
 `x^n` is multilinear, but multilinear maps are only available now over rings, so we give instead
 a proof reducing to the usual binomial theorem to have a result over semirings. -/
 lemma _root_.Fintype.sum_pow_mul_eq_add_pow (ι : Type*) [Fintype ι] (a b : R) :
-    ∑ s : Finset ι, a ^ #s * b ^ (Fintype.card ι - #s) = (a + b) ^ Fintype.card ι :=
+    ∑ s : Finset ι, a ^ #s * b ^ (Fintype.card ι ∸ #s) = (a + b) ^ Fintype.card ι :=
   Finset.sum_pow_mul_eq_add_pow _ _ _
 
 @[norm_cast]
@@ -286,10 +287,10 @@ theorem prod_one_sub_ordered [LinearOrder ι] (s : Finset ι) (f : ι → R) :
   simp
 
 theorem prod_range_natCast_sub (n k : ℕ) :
-    ∏ i ∈ range k, (n - i : R) = (∏ i ∈ range k, (n - i) : ℕ) := by
+    ∏ i ∈ range k, ((n : R) - (i : R)) = (∏ i ∈ range k, (n ∸ i) : ℕ) := by
   rw [prod_natCast]
   rcases le_or_gt k n with hkn | hnk
-  · exact prod_congr rfl fun i hi => (Nat.cast_sub <| (mem_range.1 hi).le.trans hkn).symm
+  · exact prod_congr rfl fun i hi => (Nat.cast_monus <| (mem_range.1 hi).le.trans hkn).symm
   · rw [← mem_range] at hnk
     rw [prod_eq_zero hnk, prod_eq_zero hnk] <;> simp
 

@@ -5,6 +5,7 @@ Authors: Kenny Lau
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.MvPolynomial.Equiv
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.Algebra.Ring.GeomSum
@@ -434,13 +435,13 @@ theorem mem_leadingCoeffNth (n : ℕ) (x) :
     · refine ⟨p, hpI, le_of_eq hpdeg, ?_⟩
       rw [Polynomial.leadingCoeff, natDegree, hpdeg, Nat.cast_withBot, WithBot.unbotD_coe]
   · rintro ⟨p, hpI, hpdeg, rfl⟩
-    have : natDegree p + (n - natDegree p) = n :=
-      add_tsub_cancel_of_le (natDegree_le_of_degree_le hpdeg)
-    refine ⟨p * X ^ (n - natDegree p), ⟨?_, I.mul_mem_right _ hpI⟩, ?_⟩
+    have : natDegree p + (n ∸ natDegree p) = n :=
+      Nat.add_monus_cancel_of_le (natDegree_le_of_degree_le hpdeg)
+    refine ⟨p * X ^ (n ∸ natDegree p), ⟨?_, I.mul_mem_right _ hpI⟩, ?_⟩
     · apply le_trans (degree_mul_le _ _) _
       apply le_trans (add_le_add degree_le_natDegree (degree_X_pow_le _)) _
       rw [← Nat.cast_add, this]
-    · rw [Polynomial.leadingCoeff, ← coeff_mul_X_pow p (n - natDegree p), this]
+    · rw [Polynomial.leadingCoeff, ← coeff_mul_X_pow p (n ∸ natDegree p), this]
 
 theorem mem_leadingCoeffNth_zero (x) : x ∈ I.leadingCoeffNth 0 ↔ C x ∈ I :=
   (mem_leadingCoeffNth _ _ _).trans
@@ -453,10 +454,10 @@ theorem leadingCoeffNth_mono {m n : ℕ} (H : m ≤ n) : I.leadingCoeffNth m ≤
   intro r hr
   simp only [mem_leadingCoeffNth] at hr ⊢
   rcases hr with ⟨p, hpI, hpdeg, rfl⟩
-  refine ⟨p * X ^ (n - m), I.mul_mem_right _ hpI, ?_, leadingCoeff_mul_X_pow⟩
+  refine ⟨p * X ^ (n ∸ m), I.mul_mem_right _ hpI, ?_, leadingCoeff_mul_X_pow⟩
   refine le_trans (degree_mul_le _ _) ?_
   grw [hpdeg, degree_X_pow_le]
-  rw [← Nat.cast_add, add_tsub_cancel_of_le H]
+  rw [← Nat.cast_add, Nat.add_monus_cancel_of_le H]
 
 section leadingCoeff
 
@@ -517,19 +518,22 @@ end leadingCoeff
 `∀ k, (pᵢ)ₖ ∈ Iⁿⁱ⁻ᵏ` for some `nᵢ`, then `p = ∏ pᵢ` also satisfies `∀ k, pₖ ∈ Iⁿ⁻ᵏ` with `n = ∑ nᵢ`.
 -/
 theorem _root_.Polynomial.coeff_prod_mem_ideal_pow_tsub {ι : Type*} (s : Finset ι) (f : ι → R[X])
-    (I : Ideal R) (n : ι → ℕ) (h : ∀ i ∈ s, ∀ (k), (f i).coeff k ∈ I ^ (n i - k)) (k : ℕ) :
-    (s.prod f).coeff k ∈ I ^ (s.sum n - k) := by
+    (I : Ideal R) (n : ι → ℕ) (h : ∀ i ∈ s, ∀ (k), (f i).coeff k ∈ I ^ (n i ∸ k)) (k : ℕ) :
+    (s.prod f).coeff k ∈ I ^ (s.sum n ∸ k) := by
   classical
     induction s using Finset.induction generalizing k with
     | empty =>
-      rw [sum_empty, prod_empty, coeff_one, zero_tsub, pow_zero, Ideal.one_eq_top]
+      rw [sum_empty, prod_empty, coeff_one, Nat.zero_monus, pow_zero, Ideal.one_eq_top]
       exact Submodule.mem_top
     | insert a s ha hs =>
       rw [sum_insert ha, prod_insert ha, coeff_mul]
       apply sum_mem
       rintro ⟨i, j⟩ e
       obtain rfl : i + j = k := mem_antidiagonal.mp e
-      apply Ideal.pow_le_pow_right add_tsub_add_le_tsub_add_tsub
+      have hpow : (n a + s.sum n) ∸ (i + j) ≤ (n a ∸ i) + (s.sum n ∸ j) := by
+        rw [Nat.monus_le_iff, add_add_add_comm]
+        exact Nat.add_le_add Nat.le_add_monus Nat.le_add_monus
+      apply Ideal.pow_le_pow_right hpow
       rw [pow_add]
       exact Ideal.mul_mem_mul (by grind) (by grind)
 
@@ -807,20 +811,20 @@ protected theorem Polynomial.isNoetherianRing [inst : IsNoetherianRing R] : IsNo
             rw [← Polynomial.leadingCoeff_eq_zero] at H
             rw [hlqp, Polynomial.leadingCoeff_eq_zero] at H
             exact hp0 H
-          have h1 : p.degree = (q * Polynomial.X ^ (k - q.natDegree)).degree := by
+          have h1 : p.degree = (q * Polynomial.X ^ (k ∸ q.natDegree)).degree := by
             rw [Polynomial.degree_mul', Polynomial.degree_X_pow]
             · rw [Polynomial.degree_eq_natDegree hp0, Polynomial.degree_eq_natDegree hq0]
-              rw [← Nat.cast_add, add_tsub_cancel_of_le, hn]
+              rw [← Nat.cast_add, Nat.add_monus_cancel_of_le, hn]
               · refine le_trans (Polynomial.natDegree_le_of_degree_le hdq) (le_of_lt h)
             rw [Polynomial.leadingCoeff_X_pow, mul_one]
             exact mt Polynomial.leadingCoeff_eq_zero.1 hq0
-          have h2 : p.leadingCoeff = (q * Polynomial.X ^ (k - q.natDegree)).leadingCoeff := by
+          have h2 : p.leadingCoeff = (q * Polynomial.X ^ (k ∸ q.natDegree)).leadingCoeff := by
             rw [← hlqp, Polynomial.leadingCoeff_mul_X_pow]
           have := Polynomial.degree_sub_lt_left h1 hp0 h2
           rw [Polynomial.degree_eq_natDegree hp0] at this
-          rw [← sub_add_cancel p (q * Polynomial.X ^ (k - q.natDegree))]
+          rw [← sub_add_cancel p (q * Polynomial.X ^ (k ∸ q.natDegree))]
           convert! (Ideal.span ↑s).add_mem _ ((Ideal.span (s : Set R[X])).mul_mem_right _ _)
-          · by_cases hpq : p - q * Polynomial.X ^ (k - q.natDegree) = 0
+          · by_cases hpq : p - q * Polynomial.X ^ (k ∸ q.natDegree) = 0
             · rw [hpq]
               exact Ideal.zero_mem _
             refine ih _ ?_ (I.sub_mem hp (I.mul_mem_right _ hq)) rfl

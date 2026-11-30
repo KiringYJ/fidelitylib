@@ -20,7 +20,7 @@ bounds `n^r/r^r ≤ n.choose r ≤ e^r n^r/r^r` in the future.
 ## Main declarations
 
 * `Nat.choose_le_pow_div`: `n.choose r ≤ n^r / r!`
-* `Nat.pow_le_choose`: `(n + 1 - r)^r / r! ≤ n.choose r`. Beware of the fishy ℕ-subtraction.
+* `Nat.pow_le_choose`: `(n + 1 ∸ r)^r / r! ≤ n.choose r`, using natural monus in the numerator.
 -/
 
 public section
@@ -70,21 +70,20 @@ theorem choose_add_le_add_one_pow (n k : ℕ) : (n + k).choose k ≤ (n + 1) ^ k
   exact (ascFactorial_le_factorial_mul_pow _ _).trans_lt
     (Nat.mul_lt_mul_of_pos_left (Nat.lt_succ_self _) k.factorial_pos)
 
-theorem choose_le_sub_pow (n k : ℕ) : n.choose k ≤ (n + 1 - k) ^ k := by
+theorem choose_le_sub_pow (n k : ℕ) : n.choose k ≤ (n + 1 ∸ k) ^ k := by
   rcases le_or_gt k n with h | h
   · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le h
-    rw [Nat.add_comm k m, Nat.add_right_comm, Nat.add_sub_cancel]
+    rw [Nat.add_comm k m, Nat.add_right_comm, Nat.add_monus_cancel_right]
     exact choose_add_le_add_one_pow m k
   · simp [choose_eq_zero_of_lt h]
 
--- horrific casting is due to ℕ-subtraction
 theorem pow_le_choose (r n : ℕ) :
-    Checked.div ((n + 1 - r : ℕ) ^ r : α) (r ! : α)
+    Checked.div ((n + 1 ∸ r : ℕ) ^ r : α) (r ! : α)
       (Nat.cast_ne_zero.mpr r.factorial_ne_zero).isUnit ≤ n.choose r := by
   rw [div_le_iff₀ ((Nat.cast_pos'.mpr r.factorial_pos : (0 : α) < r !)), mul_comm]
   norm_cast
   rw [← Nat.descFactorial_eq_factorial_mul_choose]
-  exact n.pow_sub_le_descFactorial r
+  exact n.pow_monus_le_descFactorial r
 
 theorem choose_succ_le_two_pow (n k : ℕ) : (n + 1).choose k ≤ 2 ^ n := by
   by_cases lt : n + 1 < k
@@ -99,9 +98,9 @@ theorem choose_succ_le_two_pow (n k : ℕ) : (n + 1).choose k ≤ 2 ^ n := by
         exact Nat.add_le_add (choose_succ_le_two_pow n k) (choose_succ_le_two_pow n (k + 1))
 
 theorem choose_lt_two_pow (n k : ℕ) (p : 0 < n) : n.choose k < 2 ^ n := by
-  refine lt_of_le_of_lt ?_ (Nat.two_pow_pred_lt_two_pow p)
-  rw [← Nat.sub_add_cancel p]
-  exact choose_succ_le_two_pow (n - 1) k
+  refine lt_of_le_of_lt ?_ (Nat.pow_lt_pow_right Nat.one_lt_two (Nat.monus_one_lt_self p))
+  rw [← Nat.monus_add_cancel_of_le p]
+  exact choose_succ_le_two_pow (n ∸ 1) k
 
 theorem choose_le_two_pow (n k : ℕ) : n.choose k ≤ 2 ^ n := by
   obtain (rfl | hn) := eq_zero_or_pos n

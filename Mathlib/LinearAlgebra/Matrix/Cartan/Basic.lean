@@ -5,6 +5,7 @@ Authors: Oliver Nash, Jonathan Reich
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Fin.Basic
 public import Mathlib.LinearAlgebra.Matrix.Notation
 public import Mathlib.GroupTheory.Perm.Cycle.Concrete
@@ -133,7 +134,7 @@ def B (n : ℕ) : Matrix (Fin n) (Fin n) ℤ :=
   Matrix.of fun i j =>
     if i = j then 2
     else if i.val + 1 = j.val then
-      if j.val = n - 1 then -2 else -1
+      if j.val = n ∸ 1 then -2 else -1
     else if j.val + 1 = i.val then -1
     else 0
 
@@ -143,7 +144,7 @@ def C (n : ℕ) : Matrix (Fin n) (Fin n) ℤ :=
     if i = j then 2
     else if i.val + 1 = j.val then -1
     else if j.val + 1 = i.val then
-      if i.val = n - 1 then -2 else -1
+      if i.val = n ∸ 1 then -2 else -1
     else 0
 
 /-- The Cartan matrix of type Dₙ (rank n, corresponding to so(2n)). -/
@@ -373,7 +374,7 @@ theorem det_E_add_two (n : ℕ) (hn : 4 ≤ n) :
   rw [E_succ (n + 1) (by lia), extendPath_det, htail]
 
 /-- The determinant of `E n` is `9 - n` for `n ≥ 3`. -/
-theorem E_det {n : ℕ} (hn : 3 ≤ n) : (E n).det = 9 - n := by
+theorem E_det {n : ℕ} (hn : 3 ≤ n) : (E n).det = 9 - (n : _root_.Int) := by
   rcases eq_or_ne n 3 with rfl | hn; · decide
   obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le' (show 4 ≤ n by lia)
   induction n using Nat.twoStepInduction with

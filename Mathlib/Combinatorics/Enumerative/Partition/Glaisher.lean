@@ -5,6 +5,7 @@ Authors: Weiyi Wang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.Enumerative.Partition.GenFun
 public import Mathlib.RingTheory.PowerSeries.NoZeroDivisors
 
@@ -85,12 +86,13 @@ theorem hasProd_powerSeriesMk_card_countRestricted {m : ℕ} (hm : 0 < m) :
   · ext1 i
     rw [sum_range_eq_add_Ico _ hm, sum_Ico_eq_sum_range]
     congrm $(by simp) + ?_
-    trans ∑ k ∈ range (m - 1), (if k + 1 < m then (1 : R) else 0) • X ^ ((i + 1) * (k + 1))
+    trans ∑ k ∈ range (m ∸ 1), (if k + 1 < m then (1 : R) else 0) • X ^ ((i + 1) * (k + 1))
     · refine sum_congr rfl fun b hn ↦ ?_
       rw [add_comm 1 b]
       have : b + 1 < m := by grind
       simp [this]
-    · exact (tsum_eq_sum (fun b hb ↦ smul_eq_zero_of_left (by simpa using hb) _)).symm
+    · exact (tsum_eq_sum fun b hb ↦
+        smul_eq_zero_of_left (by simpa [Nat.monus_le_iff_le_add] using hb) _).symm
   · simp_rw [genFun, countRestricted, card_filter, Finsupp.prod, prod_boole]
     simp
 
@@ -120,17 +122,21 @@ private theorem aux_mul_one_sub_X_pow [IsTopologicalRing R] {m : ℕ} (hm : 0 < 
   conv in fun b ↦ _ =>
     ext b
     rw [tsum_pow_mul_one_sub_of_constantCoeff_eq_zero (by simp)]
-  refine tprod_eq_tprod_of_ne_one_bij (fun i ↦ (i.val + 1) * m - 1) ?_ ?_ ?_
+  refine tprod_eq_tprod_of_ne_one_bij (fun i ↦ (i.val + 1) * m ∸ 1) ?_ ?_ ?_
   · intro a b h
-    rw [tsub_left_inj (by nlinarith) (by nlinarith), mul_left_inj' (hm.ne.symm), add_left_inj] at h
-    exact SetCoe.ext h
-  · suffices ∀ (i : ℕ), m ∣ i + 1 → ∃ j ≠ 0, j * m - 1 = i by simpa
+    have ha : 1 ≤ (a.val + 1) * m := Nat.succ_le_of_lt (Nat.mul_pos (Nat.succ_pos _) hm)
+    have hb : 1 ≤ (b.val + 1) * m := Nat.succ_le_of_lt (Nat.mul_pos (Nat.succ_pos _) hm)
+    have h' := congrArg (· + 1) h
+    rw [Nat.monus_add_cancel_of_le ha, Nat.monus_add_cancel_of_le hb,
+      mul_left_inj' (hm.ne.symm), add_left_inj] at h'
+    exact SetCoe.ext h'
+  · suffices ∀ (i : ℕ), m ∣ i + 1 → ∃ j ≠ 0, j * m ∸ 1 = i by simpa
     intro i hi
     obtain ⟨j, hj⟩ := dvd_def.mp hi
-    refine ⟨j, by grind, Nat.sub_eq_of_eq_add ?_⟩
+    refine ⟨j, by grind, Nat.monus_eq_of_eq_add ?_⟩
     rw [hj, mul_comm m j]
   · intro i
-    have : (i + 1) * m - 1 + 1 = (i + 1) * m := by grind
+    have : (i + 1) * m ∸ 1 + 1 = (i + 1) * m := by grind
     simp [this, pow_mul]
 
 omit [TopologicalSpace R] in

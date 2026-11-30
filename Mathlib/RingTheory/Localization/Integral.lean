@@ -5,6 +5,7 @@ Authors: Kenny Lau, Mario Carneiro, Johan Commelin, Amelia Livingston, Anne Baan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.Algebraic.Integral
 public import Mathlib.RingTheory.Localization.Algebra
 
@@ -209,9 +210,9 @@ theorem IsLocalization.scaleRoots_commonDenom_mem_lifts (p : Rₘ[X])
   rw [Polynomial.coeff_scaleRoots]
   by_cases h₁ : n ∈ p.support
   on_goal 1 => by_cases h₂ : n = p.natDegree
-  · rwa [h₂, Polynomial.coeff_natDegree, tsub_self, pow_zero, _root_.mul_one]
+  · rwa [h₂, Polynomial.coeff_natDegree, Nat.monus_self, pow_zero, _root_.mul_one]
   · have : n + 1 ≤ p.natDegree := lt_of_le_of_ne (Polynomial.le_natDegree_of_mem_supp _ h₁) h₂
-    rw [← tsub_add_cancel_of_le (le_tsub_of_add_le_left this), pow_add, pow_one, mul_comm,
+    rw [← Nat.monus_add_cancel_of_le (Nat.le_monus_of_add_le' this), pow_add, pow_one, mul_comm,
       _root_.mul_assoc, ← map_pow]
     change _ ∈ (algebraMap R Rₘ).range
     apply mul_mem

@@ -5,13 +5,14 @@ Authors: Floris van Doorn, Jeremy Avigad
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Group.Nat
 public import Mathlib.Algebra.Order.Ring.Canonical
 
 /-!
 # Distance function on ℕ
 
-This file defines a simple distance function on naturals from truncated subtraction.
+This file defines a simple distance function on naturals from monus.
 -/
 
 @[expose] public section
@@ -21,20 +22,20 @@ namespace Nat
 
 /-- Distance (absolute value of difference) between natural numbers. -/
 def dist (n m : ℕ) :=
-  n - m + (m - n)
+  n ∸ m + (m ∸ n)
 
 theorem dist_comm (n m : ℕ) : dist n m = dist m n := by simp [dist, add_comm]
 
 @[simp]
-theorem dist_self (n : ℕ) : dist n n = 0 := by simp [dist, tsub_self]
+theorem dist_self (n : ℕ) : dist n n = 0 := by simp [dist]
 
 theorem eq_of_dist_eq_zero {n m : ℕ} (h : dist n m = 0) : n = m := by unfold Nat.dist at h; lia
 
 theorem dist_eq_zero {n m : ℕ} (h : n = m) : dist n m = 0 := by unfold Nat.dist; lia
 
-theorem dist_eq_sub_of_le {n m : ℕ} (h : n ≤ m) : dist n m = m - n := by unfold Nat.dist; lia
+theorem dist_eq_sub_of_le {n m : ℕ} (h : n ≤ m) : dist n m = m ∸ n := by unfold Nat.dist; lia
 
-theorem dist_eq_sub_of_le_right {n m : ℕ} (h : m ≤ n) : dist n m = n - m := by
+theorem dist_eq_sub_of_le_right {n m : ℕ} (h : m ≤ n) : dist n m = n ∸ m := by
   unfold Nat.dist; lia
 
 theorem dist_tri_left (n m : ℕ) : m ≤ dist n m + n := by unfold Nat.dist; lia
@@ -58,12 +59,12 @@ theorem dist.triangle_inequality (n m k : ℕ) : dist n k ≤ dist n m + dist m 
   unfold Nat.dist; lia
 
 theorem dist_mul_right (n k m : ℕ) : dist (n * k) (m * k) = dist n m * k := by
-  rw [dist, dist, right_distrib, tsub_mul n, tsub_mul m]
+  rw [dist, dist, right_distrib, Nat.monus_mul, Nat.monus_mul]
 
 theorem dist_mul_left (k n m : ℕ) : dist (k * n) (k * m) = k * dist n m := by
   rw [mul_comm k n, mul_comm k m, dist_mul_right, mul_comm]
 
-theorem dist_eq_max_sub_min {i j : ℕ} : dist i j = (max i j) - min i j := by
+theorem dist_eq_max_sub_min {i j : ℕ} : dist i j = (max i j) ∸ min i j := by
   cases le_total i j <;> simp [Nat.dist, *]
 
 theorem dist_succ_succ {i j : Nat} : dist (succ i) (succ j) = dist i j := by unfold Nat.dist; lia

@@ -4,14 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Yi-Jing Tseng
 -/
 import Lean.Compiler.CSimpAttr
+import Mathlib.Data.DFinsupp.Order
+import Mathlib.Data.Finsupp.Order
 import Mathlib.Data.Nat.Monus.Lemmas
 import Mathlib.Data.Nat.PSub
+import Mathlib.Data.Nat.Pairing
+import Mathlib.Data.Nat.SuccPred
 import Mathlib.Data.Ordmap.Ordnode
+import Mathlib.Tactic.Bound
+import Mathlib.Tactic.Monotonicity
+import Mathlib.Tactic.NormNum.Basic
 
-#guard (3 : ℕ) ∸ 5 = 0
-#guard (5 : ℕ) ∸ 5 = 0
-#guard (5 : ℕ) ∸ 3 = 2
+#guard 3 ∸ 5 = 0
+#guard 5 ∸ 5 = 0
+#guard 5 ∸ 3 = 2
 
+example : (5 : ℕ) ∸ 3 = 2 := by norm_num
+example : Nat.monus 3 5 = 0 := by norm_num
 example : (2 : ℕ) ∸ 5 = 0 := by simp only [Nat.reduceMonus]
 #guard ((3 : ℕ) : Int) - ((5 : ℕ) : Int) = -2
 
@@ -24,6 +33,22 @@ example (a : ℕ) : Nat.monus a 0 = a := by simp
 example (a b : ℕ) : a ∸ b ≤ a := by lia
 example (a b : ℕ) : Nat.monus a b ∸ 1 ≤ a := by lia
 example (a b : ℕ) : Nat.monus a b ≤ a := by grind
+
+section
+
+variable {a b c d : ℕ}
+
+example (h : a < b) : 0 < b ∸ a := by bound
+example (h : a < b) : 0 < Nat.monus b a := by bound
+example (h : a ≤ b) : Nat.monus a c ≤ Nat.monus b c := by bound
+
+example (hab : a ≤ b) (hcd : c ≤ d) : a ∸ d ≤ b ∸ c := by mono
+example (hab : a ≤ b) (hcd : c ≤ d) : Nat.monus a d ≤ Nat.monus b c := by mono
+
+example (hab : a < b) (hca : c ≤ a) : a ∸ c < b ∸ c := by gcongr
+example (hab : a < b) (hac : a < c) : Nat.monus c b < Nat.monus c a := by gcongr
+
+end
 
 example (a b : ℕ) (h : b ≤ a) : ((a ∸ b : ℕ) : Int) = (a : Int) - (b : Int) :=
   Nat.intCast_monus_of_le h
@@ -46,6 +71,14 @@ run_cmd do
     throwError "Nat.psub must use its monus implementation when compiled"
 
 example (m n : ℕ) : m ∸ n = (Nat.psub m n).getD 0 := Nat.monus_eq_psub_getD m n
+
+example (n : ℕ) : Order.pred n = n ∸ 1 := Nat.pred_eq_monus n
+
+example : CanonicallyOrderedAdd (Bool →₀ ℕ) := inferInstance
+example : CanonicallyOrderedAdd (Π₀ _ : Bool, ℕ) := inferInstance
+
+#guard Nat.unpair 4 = (0, 2)
+#guard Nat.unpair 6 = (2, 0)
 
 private def sample : Ordnode ℕ :=
   .node 3 (.node 1 .nil 1 .nil) 2 (.node 1 .nil 3 .nil)

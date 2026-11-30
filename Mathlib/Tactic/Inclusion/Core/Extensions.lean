@@ -96,7 +96,7 @@ def getInclusionExtMatches (families : Array Name) (e : Expr) :
     let family ← getInclusionFamily familyName
     for ext in ← family.inclusionExt.getState env |>.getMatch e do
       matched := matched.push ext
-  return matched.qsort fun a b => a.priority > b.priority
+  return matched.qsort (hi := matched.size ∸ 1) fun a b => a.priority > b.priority
 
 /-- Return an array of the hypothesis extensions in `families` whose `DiscrTree` key matches `e`,
 sorted in order of highest to lowest priority. -/
@@ -108,7 +108,7 @@ def getHypothesisExtMatches (families : Array Name) (e : Expr) :
     let family ← getInclusionFamily familyName
     for ext in ← family.hypothesisExt.getState env |>.getMatch e do
       matched := matched.push ext
-  return matched.qsort fun a b => a.priority > b.priority
+  return matched.qsort (hi := matched.size ∸ 1) fun a b => a.priority > b.priority
 
 section InclusionParam
 

@@ -5,6 +5,7 @@ Authors: Heather Macbeth
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.FieldTheory.Finite.Basic
 
 /-!
@@ -28,18 +29,19 @@ def a (n : ℕ) : ℤ :=
 /-- Key lemma (a modular arithmetic calculation):  Given a prime `p` other than `2` or `3`, the
 `(p - 2)`th term of the sequence has `p` as a factor. -/
 theorem find_specified_factor {p : ℕ} (hp : Nat.Prime p) (hp2 : p ≠ 2) (hp3 : p ≠ 3) :
-    ↑p ∣ a (p - 2) := by
+    ↑p ∣ a (p ∸ 2) := by
   -- Since `p` is neither `2` nor `3`, it is coprime with `2`, `3`, and `6`
   rw [Ne, ← Nat.prime_dvd_prime_iff_eq hp (by decide), ← Nat.Prime.coprime_iff_not_dvd hp]
     at hp2 hp3
   have : Int.gcd p 6 = 1 := Nat.coprime_mul_iff_right.2 ⟨hp2, hp3⟩
   -- Nat arithmetic needed to deal with powers
-  have hp' : p - 1 = p - 2 + 1 := Eq.symm <| Nat.succ_pred <| (tsub_pos_of_lt hp.one_lt).ne'
+  have hp' : p ∸ 1 = p ∸ 2 + 1 :=
+    (Nat.succ_monus_one_of_ne_zero (Nat.monus_pos_of_lt hp.one_lt).ne').symm
   -- Thus it suffices to show that `6 * a (p - 2) ≡ 0 [ZMOD p]`
   apply (Int.isCoprime_iff_gcd_eq_one.2 this).dvd_of_dvd_mul_left
   rw [← Int.modEq_zero_iff_dvd]
   calc
-    6 * a (p - 2) = 3 * 2 ^ (p - 1) + 2 * 3 ^ (p - 1) + (2 * 3) ^ (p - 1) - 6 := by
+    6 * a (p ∸ 2) = 3 * 2 ^ (p ∸ 1) + 2 * 3 ^ (p ∸ 1) + (2 * 3) ^ (p ∸ 1) - 6 := by
       simp only [a, hp', pow_succ']; ring
     _ ≡ 3 * 1 + 2 * 1 + 1 - 6 [ZMOD p] := by
       gcongr <;> apply Int.ModEq.pow_card_sub_one_eq_one hp <;>
@@ -75,7 +77,7 @@ theorem imo2005_q4 {k : ℕ} (hk : 0 < k) : (∀ n : ℕ, 1 ≤ n → IsCoprime 
   · rw [hp3] at h
     apply h 2 <;> decide
   -- Otherwise, take `n = p - 2`
-  refine h (p - 2) ?_ (find_specified_factor hp hp2 hp3)
+  refine h (p ∸ 2) ?_ (find_specified_factor hp hp2 hp3)
   calc
-    1 = 3 - 2 := by simp
-    _ ≤ p - 2 := tsub_le_tsub_right (Nat.succ_le_of_lt <| hp.two_le.lt_of_ne' hp2) _
+    1 = 3 ∸ 2 := by simp
+    _ ≤ p ∸ 2 := Nat.monus_le_monus_right (Nat.succ_le_of_lt <| hp.two_le.lt_of_ne' hp2) _

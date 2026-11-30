@@ -253,8 +253,9 @@ theorem finprod_heightOneSpectrum_factorization {I : FractionalIdeal R⁰ K} (hI
     {ha : IsUnit (algebraMap R K a)} {J : Ideal R}
     (haJ : I = spanSingleton R⁰ ((algebraMap R K) a)⁻¹ * ↑J) :
     ∏ᶠ v : HeightOneSpectrum R, (v.asIdeal : FractionalIdeal R⁰ K) ^
-      ((Associates.mk v.asIdeal).count (Associates.mk J).factors -
-        (Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {a})).factors : ℤ) = I := by
+      (((Associates.mk v.asIdeal).count (Associates.mk J).factors : _root_.Int) -
+        ((Associates.mk v.asIdeal).count
+          (Associates.mk (Ideal.span {a})).factors : ℤ) : ℤ) = I := by
   have hJ_ne_zero : J ≠ 0 := ideal_factor_ne_zero hI haJ
   have hJ := Ideal.finprod_heightOneSpectrum_factorization_coe K hJ_ne_zero
   have ha_ne_zero : Ideal.span {a} ≠ 0 :=
@@ -283,9 +284,9 @@ theorem finprod_heightOneSpectrum_factorization {I : FractionalIdeal R⁰ K} (hI
 `∏_v v^(val_v(r) - val_v(s))`. -/
 theorem finprod_heightOneSpectrum_factorization_principal_fraction {n : R} (hn : n ≠ 0) (d : ↥R⁰) :
     ∏ᶠ v : HeightOneSpectrum R, (v.asIdeal : FractionalIdeal R⁰ K) ^
-      ((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {n} : Ideal R)).factors -
-        (Associates.mk v.asIdeal).count (Associates.mk ((Ideal.span {(↑d : R)}) :
-        Ideal R)).factors : ℤ) = spanSingleton R⁰ (mk' K n d) := by
+      (((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {n} : Ideal R)).factors : ℤ) -
+        ((Associates.mk v.asIdeal).count (Associates.mk ((Ideal.span {(↑d : R)}) :
+        Ideal R)).factors : _root_.Int) : ℤ) = spanSingleton R⁰ (mk' K n d) := by
   have hd_ne_zero : (algebraMap R K) (d : R) ≠ 0 :=
     map_ne_zero_of_mem_nonZeroDivisors _ (IsFractionRing.injective R K) d.property
   have h0 : spanSingleton R⁰ (mk' K n d) ≠ 0 := by
@@ -304,10 +305,10 @@ open Classical in
 theorem finprod_heightOneSpectrum_factorization_principal {I : FractionalIdeal R⁰ K} (hI : I ≠ 0)
     (k : K) (hk : I = spanSingleton R⁰ k) :
     ∏ᶠ v : HeightOneSpectrum R, (v.asIdeal : FractionalIdeal R⁰ K) ^
-      ((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {choose
-          (exists_mk'_eq R⁰ k)} : Ideal R)).factors -
-        (Associates.mk v.asIdeal).count (Associates.mk ((Ideal.span {(↑(choose
-          (choose_spec (exists_mk'_eq R⁰ k)) : ↥R⁰) : R)}) : Ideal R)).factors : ℤ) = I := by
+      (((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {choose
+          (exists_mk'_eq R⁰ k)} : Ideal R)).factors : _root_.Int) -
+        ((Associates.mk v.asIdeal).count (Associates.mk ((Ideal.span {(↑(choose
+          (choose_spec (exists_mk'_eq R⁰ k)) : ↥R⁰) : R)}) : Ideal R)).factors : ℤ) : ℤ) = I := by
   set n : R := choose (exists_mk'_eq R⁰ k)
   set d : ↥R⁰ := choose (choose_spec (exists_mk'_eq R⁰ k))
   have hnd : mk' K n d = k := choose_spec (choose_spec (exists_mk'_eq R⁰ k))
@@ -326,18 +327,19 @@ def count (I : FractionalIdeal R⁰ K) : ℤ :=
   dite (I = 0) (fun _ : I = 0 => 0) fun _ : ¬I = 0 =>
     let a := choose (exists_eq_spanSingleton_mul I)
     let J := choose (choose_spec (exists_eq_spanSingleton_mul I))
-    ((Associates.mk v.asIdeal).count (Associates.mk J).factors -
-        (Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {a})).factors : ℤ)
+    (((Associates.mk v.asIdeal).count (Associates.mk J).factors : _root_.Int) -
+        ((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {a})).factors : _root_.Int) : ℤ)
 
 /-- `val_v(0) = 0`. -/
 lemma count_zero : count K v (0 : FractionalIdeal R⁰ K) = 0 := by simp only [count, dite_eq_left]
 
 open Classical in
 lemma count_ne_zero {I : FractionalIdeal R⁰ K} (hI : I ≠ 0) :
-    count K v I = ((Associates.mk v.asIdeal).count (Associates.mk
-      (choose (choose_spec (exists_eq_spanSingleton_mul I)))).factors -
-      (Associates.mk v.asIdeal).count
-        (Associates.mk (Ideal.span {choose (exists_eq_spanSingleton_mul I)})).factors : ℤ) := by
+    count K v I = (((Associates.mk v.asIdeal).count (Associates.mk
+      (choose (choose_spec (exists_eq_spanSingleton_mul I)))).factors : _root_.Int) -
+      ((Associates.mk v.asIdeal).count
+        (Associates.mk
+          (Ideal.span {choose (exists_eq_spanSingleton_mul I)})).factors : ℤ) : ℤ) := by
   simp only [count, dite_eq_right hI]
 
 open Classical in
@@ -345,8 +347,8 @@ open Classical in
 theorem count_well_defined {I : FractionalIdeal R⁰ K} (hI : I ≠ 0) {a : R}
     {ha : IsUnit (algebraMap R K a)} {J : Ideal R}
     (h_aJ : I = spanSingleton R⁰ ((algebraMap R K) a)⁻¹ * ↑J) :
-    count K v I = ((Associates.mk v.asIdeal).count (Associates.mk J).factors -
-      (Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {a})).factors : ℤ) := by
+    count K v I = (((Associates.mk v.asIdeal).count (Associates.mk J).factors : _root_.Int) -
+      ((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {a})).factors : ℤ) : ℤ) := by
   set a₁ := choose (exists_eq_spanSingleton_mul I)
   set J₁ := choose (choose_spec (exists_eq_spanSingleton_mul I))
   have h_a₁_ne_zero : a₁ ≠ 0 := (choose_spec (choose_spec (exists_eq_spanSingleton_mul I))).1
@@ -597,7 +599,7 @@ theorem finite_factors' {I : FractionalIdeal R⁰ K} (hI : I ≠ 0) {a : R}
     (haJ : I = spanSingleton R⁰ ((algebraMap R K) a)⁻¹ * ↑J) :
     ∀ᶠ v : HeightOneSpectrum R in Filter.cofinite,
       ((Associates.mk v.asIdeal).count (Associates.mk J).factors : ℤ) -
-        (Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {a})).factors = 0 := by
+        ((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {a})).factors : ℤ) = 0 := by
   have ha_ne_zero : Ideal.span {a} ≠ 0 :=
     Ideal.span_singleton_eq_bot.not.mpr fun h ↦ by simp [h] at ha
   have hJ_ne_zero : J ≠ 0 := ideal_factor_ne_zero hI haJ

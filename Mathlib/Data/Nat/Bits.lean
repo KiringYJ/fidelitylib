@@ -5,6 +5,7 @@ Authors: Praneeth Kolichala
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Nat.BinaryRec
 public import Mathlib.Data.List.Defs
 
@@ -156,13 +157,13 @@ lemma shiftLeft'_add (b m n) : ∀ k, shiftLeft' b m (n + k) = shiftLeft' b (shi
   | 0 => rfl
   | k + 1 => congr_arg (bit b) (shiftLeft'_add b m n k)
 
-lemma shiftLeft'_sub (b m) : ∀ {n k}, k ≤ n → shiftLeft' b m (n - k) = (shiftLeft' b m n) >>> k
+lemma shiftLeft'_sub (b m) : ∀ {n k}, k ≤ n → shiftLeft' b m (n ∸ k) = (shiftLeft' b m n) >>> k
   | _, 0, _ => rfl
   | n + 1, k + 1, h => by
-    rw [succ_sub_succ_eq_sub, shiftLeft', Nat.add_comm, shiftRight_add]
+    rw [Nat.succ_monus_succ, shiftLeft', Nat.add_comm, shiftRight_add]
     simp only [shiftLeft'_sub, Nat.le_of_succ_le_succ h, bit_shiftRight_one]
 
-lemma shiftLeft_sub : ∀ (m : Nat) {n k}, k ≤ n → m <<< (n - k) = (m <<< n) >>> k :=
+lemma shiftLeft_sub : ∀ (m : Nat) {n k}, k ≤ n → m <<< (n ∸ k) = (m <<< n) >>> k :=
   fun _ _ _ hk => by simp only [← shiftLeft'_false, shiftLeft'_sub false _ hk]
 
 lemma bodd_eq_one_and_ne_zero : ∀ n, bodd n = (1 &&& n != 0)

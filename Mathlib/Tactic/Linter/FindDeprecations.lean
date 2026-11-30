@@ -248,11 +248,11 @@ def rewriteOneFile (fname : String) (rgs : Array (Name × Lean.Syntax.Range)) :
   -- For each range `rg` in `ranges`, we isolate the unique entry of `stringPositions` that
   -- entirely contains `rg`.  This helps catching the full range of `open Nat in @[deprecated] ...`,
   -- rather than just the `@[deprecated] ...` range.
-  let : Sub String.Pos.Raw := ⟨fun | ⟨a⟩, ⟨b⟩ =>  ⟨a - b⟩⟩
+  let : Sub String.Pos.Raw := ⟨fun | ⟨a⟩, ⟨b⟩ =>  ⟨a ∸ b⟩⟩
   for rg in ranges do
     let candidate := stringPositions.filterMap (fun arr ↦
       let a := arr.head! - offset
-      let b := arr[arr.length - 1]! - offset
+      let b := arr[arr.length ∸ 1]! - offset
       if a ≤ rg.start ∧ rg.stop ≤ b then some (arr.map (· - offset)) else none)
     match candidate with
     | [d@([_, _, _])] => removals := removals.insert d
@@ -263,7 +263,9 @@ def rewriteOneFile (fname : String) (rgs : Array (Name × Lean.Syntax.Range)) :
   let rems : Std.HashSet _ := removals.fold (init := ∅) fun tot ↦ fun
     | [a, b, _c] => tot.insert (⟨a, b⟩ : Lean.Syntax.Range)
     | _ => tot
-  return (fname_with_option, ← removeDeprecations fname (rems.toArray.qsort (·.1 < ·.1)))
+  let rangesToRemove := rems.toArray
+  return (fname_with_option, ← removeDeprecations fname
+    (rangesToRemove.qsort (·.1 < ·.1) (hi := rangesToRemove.size ∸ 1)))
 
 /-- The `<` partial order on modules: `importLT env mod₁ mod₂` means that `mod₂` imports `mod₁`. -/
 def importLT (env : Environment) (f1 f2 : Name) : Bool :=
@@ -287,7 +289,9 @@ elab "#clear_deprecations " oldDate:str ppSpace newDate:str really?:(&" really")
   let fmap ← deprecatedHashMap oldDate newDate
   let mut filesToRemove := #[]
   let env ← getEnv
-  let sortedFMap := fmap.toArray.qsort fun ((a, _), _) ((b, _), _) => importLT env b a
+  let files := fmap.toArray
+  let sortedFMap := files.qsort (fun ((a, _), _) ((b, _), _) => importLT env b a)
+    (hi := files.size ∸ 1)
   if sortedFMap.isEmpty then
     logInfo m!"No deprecations in the range from {oldDate} to {newDate}"
     return

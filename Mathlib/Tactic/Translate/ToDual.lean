@@ -122,7 +122,7 @@ initialize ignoreArgsAttr : NameMapExtension (List Nat) ←
       "Auxiliary attribute for `to_dual` stating that certain arguments are not dualized."
     add := fun _ stx ↦ do
       let ids ← match stx with
-        | `(attr| to_dual_ignore_args $[$ids:num]*) => pure <| ids.map (·.getNat - 1)
+        | `(attr| to_dual_ignore_args $[$ids:num]*) => pure <| ids.map (·.getNat ∸ 1)
         | _ => throwUnsupportedSyntax
       return ids.toList }
 

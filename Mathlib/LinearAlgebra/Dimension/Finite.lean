@@ -316,8 +316,9 @@ theorem Module.exists_nontrivial_relation_sum_zero_of_finrank_succ_lt_card
   classical
   let t' := (t.erase x₀).map shift
   have h' : finrank R M < t'.card := by
-    rw [card_map, card_erase_of_mem x₀_mem]
-    exact Nat.lt_pred_iff.mpr h
+    have hcard : t'.card + 1 = t.card := by rw [card_map, card_erase_add_one x₀_mem]
+    refine Nat.lt_of_succ_lt_succ ?_
+    simpa only [Nat.succ_eq_add_one, hcard] using h
   -- to obtain a function `g`.
   obtain ⟨g, gsum, x₁, x₁_mem, nz⟩ := exists_nontrivial_relation_of_finrank_lt_card h'
   -- Then obtain `f` by translating back by `x₀`,

@@ -5,6 +5,7 @@ Authors: Antoine Chambert-Loir
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.GroupTheory.GroupAction.Basic
 public import Mathlib.GroupTheory.GroupAction.Embedding
 public import Mathlib.GroupTheory.GroupAction.SubMulAction
@@ -98,8 +99,8 @@ lemma nat_card_ofStabilizer_add_one_eq [Finite α] (a : α) :
 
 @[to_additive]
 lemma nat_card_ofStabilizer_eq [Finite α] (a : α) :
-    Nat.card (ofStabilizer G a) = Nat.card α - 1 :=
-  Nat.eq_sub_of_add_eq (nat_card_ofStabilizer_add_one_eq G a)
+    Nat.card (ofStabilizer G a) = Nat.card α ∸ 1 :=
+  Nat.eq_monus_of_add_eq (nat_card_ofStabilizer_add_one_eq G a)
 
 variable {G}
 

@@ -87,7 +87,7 @@ meta def Result.inv {u : Level} {α : Q(Type u)} {a : Q($α)} (ra : Result a)
       failure
     else if qa > 0 then
       let qb := Rat.reciprocal qa hqa
-      have lit2 : Q(ℕ) := mkRawNatLit (na.natLit! - 1)
+      have lit2 : Q(ℕ) := mkRawNatLit (na.natLit! ∸ 1)
       haveI : $na =Q ($lit2).succ := ⟨⟩
       return .isNNRat' dsα qb q($da) q($na) q(isNNRat_inv_pos $ha $pa)
     else
@@ -102,7 +102,7 @@ meta def Result.inv {u : Level} {α : Q(Type u)} {a : Q($α)} (ra : Result a)
       let qb := Rat.reciprocal qa hqa
       have lit : Q(ℕ) := na.appArg!
       haveI : $na =Q Int.negOfNat $lit := ⟨⟩
-      have lit2 : Q(ℕ) := mkRawNatLit (lit.natLit! - 1)
+      have lit2 : Q(ℕ) := mkRawNatLit (lit.natLit! ∸ 1)
       haveI : $lit =Q ($lit2).succ := ⟨⟩
       return .isRat dα qb q(.negOfNat $da) lit q(isRat_inv_neg $ha $pa)
     else

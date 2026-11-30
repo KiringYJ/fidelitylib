@@ -5,6 +5,7 @@ Authors: Anatole Dedecker, Alexey Soloyev, Junyan Xu, Kamila Szewczyk
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.EuclideanDomain.Basic
 public import Mathlib.Algebra.LinearRecurrence
 public import Mathlib.Data.Fin.VecNotation
@@ -48,12 +49,12 @@ open scoped goldenRatio
 theorem inv_goldenRatio : φ⁻¹ = -ψ := by
   refine inv_eq_of_mul_eq_one_right₀ ?_
   calc φ * -ψ = (√5 ^ 2 - 1) / 4 := by ring
-    _ = 1 := by rw [sq_sqrt (by norm_num)]; norm_num
+    _ = 1 := by rw [sq_sqrt (by norm_num)]; ring
 
 @[simp]
 theorem goldenRatio_mul_goldenConj : φ * ψ = -1 := by
   calc φ * ψ = (1 - √5 ^ 2) / 4 := by ring
-    _ = -1 := by rw [sq_sqrt (by norm_num)]; norm_num
+    _ = -1 := by rw [sq_sqrt (by norm_num)]; ring
 
 @[simp]
 theorem goldenConj_mul_goldenRatio : ψ * φ = -1 := by
@@ -228,7 +229,8 @@ theorem coe_intFib_eq (n : ℤ) : (Int.fib n : ℝ) = (φ ^ n - ψ ^ n) / √5 :
     ring
 
 /-- Relationship between the Fibonacci Sequence, the golden ratio, and its conjugate's exponents. -/
-theorem fib_succ_sub_goldenRatio_mul_fib (n : ℕ) : Nat.fib (n + 1) - φ * Nat.fib n = ψ ^ n := by
+theorem fib_succ_sub_goldenRatio_mul_fib (n : ℕ) :
+    (Nat.fib (n + 1) : ℝ) - φ * Nat.fib n = ψ ^ n := by
   rw [coe_fib_eq, coe_fib_eq, mul_div₀, div_sub_div_same, div_eq_iff,
     ← goldenRatio_sub_goldenConj]
   ring
@@ -237,7 +239,7 @@ theorem fib_succ_sub_goldenRatio_mul_fib (n : ℕ) : Nat.fib (n + 1) - φ * Nat.
 and its exponents. -/
 lemma goldenConj_mul_fib_succ_add_fib (n : ℕ) : ψ * Nat.fib (n + 1) + Nat.fib n = ψ ^ (n + 1) := by
   rw [show ψ * (Nat.fib (n + 1) : ℝ) + Nat.fib n =
-      ψ * (Nat.fib (n + 1) - φ * Nat.fib n) + (φ * ψ + 1) * Nat.fib n by ring,
+      ψ * ((Nat.fib (n + 1) : ℝ) - φ * Nat.fib n) + (φ * ψ + 1) * Nat.fib n by ring,
     fib_succ_sub_goldenRatio_mul_fib, goldenRatio_mul_goldenConj]
   ring
 
@@ -248,14 +250,15 @@ lemma goldenRatio_mul_fib_succ_add_fib (n : ℕ) : φ * Nat.fib (n + 1) + Nat.fi
   | succ n ih =>
     calc
       _ = φ * (Nat.fib n) + φ ^ 2 * (Nat.fib (n + 1)) := by
-        simp only [Nat.fib_add_one (Nat.succ_ne_zero n), Nat.succ_sub_succ_eq_sub,
-          Nat.cast_add, goldenRatio_sq, Nat.sub_zero]; ring
+        simp only [Nat.fib_add_one (Nat.succ_ne_zero n), Nat.succ_monus_succ,
+          Nat.cast_add, goldenRatio_sq, Nat.monus_zero]; ring
       _ = φ * ((Nat.fib n) + φ * (Nat.fib (n + 1))) := by ring
       _ = φ ^ (n + 2) := by rw [add_comm, ih]; ring
 
 /-- Relationship between the Fibonacci Sequence, exponents of the golden ratio,
 and its conjugate. -/
-theorem fib_succ_sub_goldenConj_mul_fib (n : ℕ) : Nat.fib (n + 1) - ψ * Nat.fib n = φ ^ n := by
+theorem fib_succ_sub_goldenConj_mul_fib (n : ℕ) :
+    (Nat.fib (n + 1) : ℝ) - ψ * Nat.fib n = φ ^ n := by
   apply mul_left_cancel₀ goldenRatio_ne_zero
   rw [show φ * ((Nat.fib (n + 1) : ℝ) - ψ * Nat.fib n) =
       φ * Nat.fib (n + 1) + Nat.fib n - (φ * ψ + 1) * Nat.fib n by ring,

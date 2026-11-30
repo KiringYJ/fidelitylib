@@ -5,6 +5,7 @@ Authors: Pim Otte
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Finite
 public import Mathlib.Data.Set.Card
 
@@ -68,7 +69,7 @@ lemma ncard_eq (hrep : Represents s C) : s.ncard = C.ncard :=
   hrep.image_eq ▸ hrep.injOn.ncard_image.symm
 
 lemma ncard_sdiff_of_mem (hrep : Represents s C) (h : c ∈ C) :
-    (c.supp \ s).ncard = c.supp.ncard - 1 := by
+    (c.supp \ s).ncard = c.supp.ncard ∸ 1 := by
   obtain ⟨a, ha⟩ := exists_inter_eq_singleton hrep h
   rw [← Set.sdiff_inter_self_eq_sdiff, ha, Set.ncard_sdiff, Set.ncard_singleton]
   simp [← ha]

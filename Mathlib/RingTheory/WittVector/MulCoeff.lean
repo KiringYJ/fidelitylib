@@ -5,6 +5,7 @@ Authors: Robert Y. Lewis, Heather Macbeth
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.MvPolynomial.Supported
 public import Mathlib.RingTheory.WittVector.Truncated
 
@@ -62,7 +63,7 @@ theorem wittPolyProd_vars (n : ℕ) : (wittPolyProd p n).vars ⊆ univ ×ˢ rang
 
 /-- The "remainder term" of `WittVector.wittPolyProd`. See `mul_polyOfInterest_aux2`. -/
 def wittPolyProdRemainder (n : ℕ) : 𝕄 :=
-  ∑ i ∈ range n, (p : 𝕄) ^ i * wittMul p i ^ p ^ (n - i)
+  ∑ i ∈ range n, (p : 𝕄) ^ i * wittMul p i ^ p ^ (n ∸ i)
 
 theorem wittPolyProdRemainder_vars (n : ℕ) :
     (wittPolyProdRemainder p n).vars ⊆ univ ×ˢ range n := by
@@ -87,9 +88,9 @@ but `remainder` will only have variables up to `n`.
 -/
 def remainder (n : ℕ) : 𝕄 :=
   (∑ x ∈ range (n + 1),
-    (rename (Prod.mk 0)) ((monomial (Finsupp.single x (p ^ (n + 1 - x)))) ((p : ℤ) ^ x))) *
+    (rename (Prod.mk 0)) ((monomial (Finsupp.single x (p ^ (n + 1 ∸ x)))) ((p : ℤ) ^ x))) *
    ∑ x ∈ range (n + 1),
-    (rename (Prod.mk 1)) ((monomial (Finsupp.single x (p ^ (n + 1 - x)))) ((p : ℤ) ^ x))
+    (rename (Prod.mk 1)) ((monomial (Finsupp.single x (p ^ (n + 1 ∸ x)))) ((p : ℤ) ^ x))
 
 theorem remainder_vars (n : ℕ) : (remainder p n).vars ⊆ univ ×ˢ range (n + 1) := by
   rw [remainder]
@@ -108,17 +109,17 @@ theorem remainder_vars (n : ℕ) : (remainder p n).vars ⊆ univ ×ˢ range (n +
 def polyOfInterest (n : ℕ) : 𝕄 :=
   wittMul p (n + 1) + (p : 𝕄) ^ (n + 1) * X (0, n + 1) * X (1, n + 1) -
     X (0, n + 1) * rename (Prod.mk (1 : Fin 2)) (wittPolynomial p ℤ (n + 1)) -
-    X (1, n + 1) * rename (Prod.mk (0 : Fin 2)) (wittPolynomial p ℤ (n + 1))
+    (X (1, n + 1) : 𝕄) * rename (Prod.mk (0 : Fin 2)) (wittPolynomial p ℤ (n + 1))
 
 theorem mul_polyOfInterest_aux1 (n : ℕ) :
-    ∑ i ∈ range (n + 1), (p : 𝕄) ^ i * wittMul p i ^ p ^ (n - i) = wittPolyProd p n := by
+    ∑ i ∈ range (n + 1), (p : 𝕄) ^ i * wittMul p i ^ p ^ (n ∸ i) = wittPolyProd p n := by
   simp only [wittPolyProd]
   convert! wittStructureInt_prop p (X (0 : Fin 2) * X 1) n using 1
   · simp only [wittPolynomial, wittMul]
     rw [map_sum]
     congr 1 with i
     congr 1
-    have hsupp : (Finsupp.single i (p ^ (n - i))).support = {i} := by
+    have hsupp : (Finsupp.single i (p ^ (n ∸ i))).support = {i} := by
       rw [Finsupp.support_eq_singleton]
       simp only [and_true, Finsupp.single_eq_same, Ne]
       exact pow_ne_zero _ hp.out.ne_zero
@@ -129,7 +130,7 @@ theorem mul_polyOfInterest_aux1 (n : ℕ) :
 theorem mul_polyOfInterest_aux2 (n : ℕ) :
     (p : 𝕄) ^ n * wittMul p n + wittPolyProdRemainder p n = wittPolyProd p n := by
   convert! mul_polyOfInterest_aux1 p n
-  rw [sum_range_succ, add_comm, Nat.sub_self, pow_zero, pow_one]
+  rw [sum_range_succ, add_comm, Nat.monus_self, pow_zero, pow_one]
   rfl
 
 -- We redeclare `p` here to locally discard the unneeded `p.Prime` hypothesis.
@@ -143,19 +144,19 @@ theorem mul_polyOfInterest_aux3 (p n : ℕ) : wittPolyProd p (n + 1) =
   rw [wittPolyProd, wittPolynomial, map_sum, map_sum]
   conv_lhs =>
     arg 1
-    rw [sum_range_succ, ← C_mul_X_pow_eq_monomial, tsub_self, pow_zero, pow_one, map_mul,
+    rw [sum_range_succ, ← C_mul_X_pow_eq_monomial, Nat.monus_self, pow_zero, pow_one, map_mul,
       rename_C, rename_X, ← mvpz]
   conv_lhs =>
     arg 2
-    rw [sum_range_succ, ← C_mul_X_pow_eq_monomial, tsub_self, pow_zero, pow_one, map_mul,
+    rw [sum_range_succ, ← C_mul_X_pow_eq_monomial, Nat.monus_self, pow_zero, pow_one, map_mul,
       rename_C, rename_X, ← mvpz]
   conv_rhs =>
     enter [1, 1, 2, 2]
-    rw [sum_range_succ, ← C_mul_X_pow_eq_monomial, tsub_self, pow_zero, pow_one, map_mul,
+    rw [sum_range_succ, ← C_mul_X_pow_eq_monomial, Nat.monus_self, pow_zero, pow_one, map_mul,
       rename_C, rename_X, ← mvpz]
   conv_rhs =>
     enter [1, 2, 2]
-    rw [sum_range_succ, ← C_mul_X_pow_eq_monomial, tsub_self, pow_zero, pow_one, map_mul,
+    rw [sum_range_succ, ← C_mul_X_pow_eq_monomial, Nat.monus_self, pow_zero, pow_one, map_mul,
       rename_C, rename_X, ← mvpz]
   simp only [add_mul, mul_add]
   rw [add_comm _ (remainder p n)]
@@ -189,7 +190,7 @@ theorem mul_polyOfInterest_vars (n : ℕ) :
 theorem polyOfInterest_vars_eq (n : ℕ) : (polyOfInterest p n).vars =
     ((p : 𝕄) ^ (n + 1) * (wittMul p (n + 1) + (p : 𝕄) ^ (n + 1) * X (0, n + 1) * X (1, n + 1) -
       X (0, n + 1) * rename (Prod.mk (1 : Fin 2)) (wittPolynomial p ℤ (n + 1)) -
-      X (1, n + 1) * rename (Prod.mk (0 : Fin 2)) (wittPolynomial p ℤ (n + 1)))).vars := by
+      (X (1, n + 1) : 𝕄) * rename (Prod.mk (0 : Fin 2)) (wittPolynomial p ℤ (n + 1)))).vars := by
   have : (p : 𝕄) ^ (n + 1) = C ((p : ℤ) ^ (n + 1)) := by norm_cast
   rw [polyOfInterest, this, vars_C_mul]
   apply pow_ne_zero
@@ -201,8 +202,8 @@ theorem polyOfInterest_vars (n : ℕ) : (polyOfInterest p n).vars ⊆ univ ×ˢ 
 theorem peval_polyOfInterest (n : ℕ) (x y : 𝕎 k) :
     peval (polyOfInterest p n) ![fun i => x.coeff i, fun i => y.coeff i] =
     (x * y).coeff (n + 1) + p ^ (n + 1) * x.coeff (n + 1) * y.coeff (n + 1) -
-      y.coeff (n + 1) * ∑ i ∈ range (n + 1 + 1), p ^ i * x.coeff i ^ p ^ (n + 1 - i) -
-      x.coeff (n + 1) * ∑ i ∈ range (n + 1 + 1), p ^ i * y.coeff i ^ p ^ (n + 1 - i) := by
+      y.coeff (n + 1) * ∑ i ∈ range (n + 1 + 1), p ^ i * x.coeff i ^ p ^ (n + 1 ∸ i) -
+      x.coeff (n + 1) * ∑ i ∈ range (n + 1 + 1), p ^ i * y.coeff i ^ p ^ (n + 1 ∸ i) := by
   simp only [polyOfInterest, peval,
     Function.uncurry_apply_pair, aeval_X, Matrix.cons_val_one, map_mul, Matrix.cons_val_zero,
     map_sub]
@@ -222,7 +223,7 @@ theorem peval_polyOfInterest' (n : ℕ) (x y : 𝕎 k) :
   simp only [this, ne_eq, add_eq_zero, and_false, zero_pow, zero_mul, add_zero,
     not_false_eq_true, reduceCtorEq]
   have sum_zero_pow_mul_pow_p (y : 𝕎 k) : ∑ x ∈ range (n + 1 + 1),
-      (0 : k) ^ x * y.coeff x ^ p ^ (n + 1 - x) = y.coeff 0 ^ p ^ (n + 1) := by
+      (0 : k) ^ x * y.coeff x ^ p ^ (n + 1 ∸ x) = y.coeff 0 ^ p ^ (n + 1) := by
     rw [Finset.sum_eq_single_of_mem 0] <;> simp +contextual
   congr <;> apply sum_zero_pow_mul_pow_p
 

@@ -196,7 +196,7 @@ def reorderUsing (toReorder : List α) (instructions : List (α × Bool)) : List
     let (as, as?) := instructions.unzip
     (uniquify as).zip as?
   let uToReorder := (uniquify toReorder).toArray
-  let reorder := uToReorder.qsort fun x y =>
+  let reorder := uToReorder.qsort (hi := uToReorder.size ∸ 1) fun x y =>
     match uInstructions.find? (Prod.fst · == x), uInstructions.find? (Prod.fst · == y) with
       | none, none =>
         (uToReorder.idxOf? x).get! ≤ (uToReorder.idxOf? y).get!
@@ -217,7 +217,7 @@ This is useful to rearrange the operands.
 -/
 def prepareOp (sum : Expr) : Expr :=
   let opargs := sum.getAppArgs
-  (opargs.toList.take (opargs.size - 2)).foldl (fun x y => Expr.app x y) sum.getAppFn
+  (opargs.toList.take (opargs.size ∸ 2)).foldl (fun x y => Expr.app x y) sum.getAppFn
 
 /-- `sumList prepOp left_assoc? exs` assumes that `prepOp` is an `Expr`ession representing a
 binary operation already fully applied up until its last two arguments and assumes that the
@@ -287,7 +287,8 @@ def rankSums (tgt : Expr) (instructions : List (Expr × Bool)) : MetaM (List (Ex
     let left_assoc? := sum.getAppFn.isConstOf `And || sum.getAppFn.isConstOf `Or
     let resummed := sumList (prepareOp sum) left_assoc? reord
     if (resummed != sum) then some (sum, resummed) else none
-  return (candidates.toList.reduceOption.toArray.qsort
+  let candidates := candidates.toList.reduceOption.toArray
+  return (candidates.qsort (hi := candidates.size ∸ 1)
     (fun x y : Expr × Expr ↦ (y.1.sizeWithoutSharing  ≤ x.1.sizeWithoutSharing))).toList
 
 /-- `permuteExpr op tgt instructions` takes the same input as `rankSums` and returns the

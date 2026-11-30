@@ -113,7 +113,7 @@ theorem succ_iterate [AddMonoidWithOne α] [SuccAddOrder α] (x : α) (n : ℕ) 
 
 @[simp]
 theorem pred_iterate [AddCommGroupWithOne α] [PredSubOrder α] (x : α) (n : ℕ) :
-    pred^[n] x = x - n := by
+    pred^[n] x = x - (n : α) := by
   induction n with
   | zero =>
     rw [Function.iterate_zero_apply, Nat.cast_zero, sub_zero]
@@ -174,7 +174,7 @@ theorem IsSuccPrelimit.add_natCast_lt [AddMonoidWithOne α] [SuccAddOrder α]
     exact hx.add_one_lt (hx.add_natCast_lt hy n)
 
 theorem IsPredPrelimit.lt_sub_natCast [AddCommGroupWithOne α] [PredSubOrder α]
-    (hx : IsPredPrelimit x) (hy : x < y) : ∀ n : ℕ, x < y - n
+    (hx : IsPredPrelimit x) (hy : x < y) : ∀ n : ℕ, x < y - (n : α)
   | 0 => by simpa
   | n + 1 => by
     rw [Nat.cast_add_one, ← sub_sub]
@@ -185,7 +185,7 @@ theorem IsSuccLimit.add_natCast_lt [AddMonoidWithOne α] [SuccAddOrder α]
   hx.isSuccPrelimit.add_natCast_lt hy
 
 theorem IsPredLimit.lt_sub_natCast [AddCommGroupWithOne α] [PredSubOrder α]
-    (hx : IsPredLimit x) (hy : x < y) : ∀ n : ℕ, x < y - n :=
+    (hx : IsPredLimit x) (hy : x < y) : ∀ n : ℕ, x < y - (n : α) :=
   hx.isPredPrelimit.lt_sub_natCast hy
 
 theorem IsSuccLimit.natCast_lt [AddMonoidWithOne α] [SuccAddOrder α] [IsBotZeroClass α]

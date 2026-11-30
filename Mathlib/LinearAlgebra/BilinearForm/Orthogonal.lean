@@ -5,6 +5,7 @@ Authors: Andreas Swerdlow, Kexing Ying
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.GroupWithZero.NonZeroDivisors
 public import Mathlib.LinearAlgebra.BilinearForm.Properties
 public import Mathlib.LinearAlgebra.SesquilinearForm.Orthogonal
@@ -281,7 +282,7 @@ theorem finrank_add_finrank_orthogonal (b₁ : B.IsRefl) (W : Submodule K V) :
   exact finrank_add_finrank_orthogonal' _
 
 lemma finrank_orthogonal (hB : B.Nondegenerate) (W : Submodule K V) :
-    finrank K (B.orthogonal W) = finrank K V - finrank K W := by
+    finrank K (B.orthogonal W) = finrank K V ∸ finrank K W := by
   have := finrank_add_finrank_orthogonal' (B := B) W
   rw [hB.ker_eq_bot, inf_bot_eq, finrank_bot, add_zero] at this
   lia

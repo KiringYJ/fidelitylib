@@ -63,8 +63,9 @@ set_option backward.privateInPublic true in
 /-- The canonical algebra map from `MvPolynomial Unit R` quotiented by
 `C r * X () - 1` to the localization of `R` away from `r`. -/
 private noncomputable
-def auxHom : (MvPolynomial Unit R) ⧸ (Ideal.span { C r * X () - 1 }) →ₐ[R] S :=
-  Ideal.Quotient.liftₐ (Ideal.span { C r * X () - 1}) (aeval (fun _ ↦ invSelf r)) <| by
+def auxHom : MvPolynomial Unit R ⧸ Ideal.span { (C r * X () : MvPolynomial Unit R) - 1 } →ₐ[R] S :=
+  Ideal.Quotient.liftₐ (Ideal.span { (C r * X () : MvPolynomial Unit R) - 1 })
+    (aeval (fun _ ↦ invSelf r)) <| by
     intro p hp
     refine Submodule.span_induction ?_ ?_ ?_ ?_ hp
     · rintro p ⟨q, rfl⟩
@@ -82,15 +83,15 @@ private lemma auxHom_mk (p : MvPolynomial Unit R) :
 
 set_option backward.privateInPublic true in
 private noncomputable
-def auxInv : S →+* (MvPolynomial Unit R) ⧸ Ideal.span { C r * X () - 1 } :=
-  letI g : R →+* MvPolynomial Unit R ⧸ (Ideal.span { C r * X () - 1 }) :=
+def auxInv : S →+* MvPolynomial Unit R ⧸ Ideal.span { (C r * X () : MvPolynomial Unit R) - 1 } :=
+  letI g : R →+* MvPolynomial Unit R ⧸ Ideal.span { (C r * X () : MvPolynomial Unit R) - 1 } :=
     (Ideal.Quotient.mk _).comp C
   IsLocalization.Away.lift (S := S) (g := g) r <| by
     simp only [RingHom.coe_comp, Function.comp_apply, g]
     rw [isUnit_iff_exists_inv]
     use (Ideal.Quotient.mk _ <| X ())
     rw [← map_mul, ← map_one (Ideal.Quotient.mk _), Ideal.Quotient.mk_eq_mk_iff_sub_mem]
-    exact Ideal.mem_span_singleton_self (C r * X () - 1)
+    exact Ideal.mem_span_singleton_self ((C r * X () : MvPolynomial Unit R) - 1)
 
 private lemma auxHom_auxInv : (auxHom S r).toRingHom.comp (auxInv S r) = RingHom.id S := by
   apply IsLocalization.ringHom_ext (Submonoid.powers r)
@@ -107,14 +108,14 @@ private lemma auxInv_auxHom : (auxInv S r).comp (auxHom (S := S) r).toRingHom = 
     simp only [map_one]
     rw [← map_one (Ideal.Quotient.mk _), ← map_mul, Ideal.Quotient.mk_eq_mk_iff_sub_mem,
       ← Ideal.neg_mem_iff, neg_sub]
-    exact Ideal.mem_span_singleton_self (C r * X x - 1)
+    exact Ideal.mem_span_singleton_self ((C r * X x : MvPolynomial Unit R) - 1)
 
 set_option backward.privateInPublic true in
 set_option backward.privateInPublic.warn false in
 /-- The canonical algebra isomorphism from `MvPolynomial Unit R` quotiented by
 `C r * X () - 1` to the localization of `R` away from `r`. -/
 noncomputable def mvPolynomialQuotientEquiv :
-    ((MvPolynomial Unit R) ⧸ Ideal.span { C r * X () - 1 }) ≃ₐ[R] S where
+    (MvPolynomial Unit R ⧸ Ideal.span { (C r * X () : MvPolynomial Unit R) - 1 }) ≃ₐ[R] S where
   toFun := auxHom S r
   invFun := auxInv S r
   left_inv x := by

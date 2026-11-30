@@ -5,6 +5,7 @@ Authors: Mario Carneiro, Alastair Irving, Kim Morrison, Ainsley Pahljina
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.NumberTheory.Fermat
 public import Mathlib.RingTheory.Fintype
 
@@ -36,10 +37,10 @@ extension and made to use kernel reductions by Kyle Miller.
 
 /-- The Mersenne numbers, 2^p - 1. -/
 def mersenne (p : ℕ) : ℕ :=
-  2 ^ p - 1
+  2 ^ p ∸ 1
 
 theorem strictMono_mersenne : StrictMono mersenne := fun m n h ↦
-  (Nat.sub_lt_sub_iff_right <| Nat.one_le_pow _ _ two_pos).2 <| by gcongr; norm_num1
+  (Nat.monus_lt_monus_iff_right <| Nat.one_le_pow _ _ two_pos).2 <| by gcongr; norm_num1
 
 @[simp, gcongr]
 theorem mersenne_lt_mersenne {p q : ℕ} : mersenne p < mersenne q ↔ p < q :=
@@ -54,7 +55,7 @@ theorem mersenne_le_mersenne {p q : ℕ} : mersenne p ≤ mersenne q ↔ p ≤ q
 @[simp] lemma mersenne_odd : ∀ {p : ℕ}, Odd (mersenne p) ↔ p ≠ 0
   | 0 => by simp
   | p + 1 => by
-    simpa using! Nat.Even.sub_odd (one_le_pow₀ one_le_two)
+    simpa using! Nat.Even.monus_odd (one_le_pow₀ one_le_two)
       (even_two.pow_of_ne_zero p.succ_ne_zero) odd_one
 
 @[simp] theorem mersenne_pos {p : ℕ} : 0 < mersenne p ↔ 0 < p := mersenne_lt_mersenne (p := 0)
@@ -104,7 +105,7 @@ theorem mersenne_eq_one_iff {p : ℕ} : mersenne p = 1 ↔ p = 1 := by
 
 @[simp]
 theorem succ_mersenne (k : ℕ) : mersenne k + 1 = 2 ^ k := by
-  rw [mersenne, tsub_add_cancel_of_le]
+  rw [mersenne, Nat.monus_add_cancel_of_le]
   exact one_le_pow₀ (by simp)
 
 lemma mersenne_mod_four {n : ℕ} (h : 2 ≤ n) : mersenne n % 4 = 3 := by
@@ -163,7 +164,7 @@ def s : ℕ → ℤ
   | i + 1 => s i ^ 2 - 2
 
 /-- The recurrence `s (i+1) = (s i)^2 - 2` in `ZMod (2^p - 1)`. -/
-def sZMod (p : ℕ) : ℕ → ZMod (2 ^ p - 1)
+def sZMod (p : ℕ) : ℕ → ZMod (2 ^ p ∸ 1)
   | 0 => 4
   | i + 1 => sZMod p i ^ 2 - 2
 
@@ -191,20 +192,20 @@ theorem sMod_lt (p : ℕ) (hp : p ≠ 0) (i : ℕ) : sMod p i < 2 ^ p - 1 := by
   refine (Int.emod_lt_abs _ (mersenne_int_ne_zero p hp)).trans_eq ?_
   exact abs_of_nonneg (mersenne_int_pos hp).le
 
-theorem sZMod_eq_s (p' : ℕ) (i : ℕ) : sZMod (p' + 2) i = (s i : ZMod (2 ^ (p' + 2) - 1)) := by
+theorem sZMod_eq_s (p' : ℕ) (i : ℕ) : sZMod (p' + 2) i = (s i : ZMod (2 ^ (p' + 2) ∸ 1)) := by
   induction i with
   | zero => dsimp [s, sZMod]; simp
   | succ i ih => push_cast [s, sZMod, ih]; rfl
 
-theorem sZMod_eq_sMod (p : ℕ) (i : ℕ) : sZMod p i = (sMod p i : ZMod (2 ^ p - 1)) := by
+theorem sZMod_eq_sMod (p : ℕ) (i : ℕ) : sZMod p i = (sMod p i : ZMod (2 ^ p ∸ 1)) := by
   induction i <;> push_cast [← Int.coe_nat_two_pow_pred p, sMod, sZMod, *] <;> rfl
 
 /-- The Lucas-Lehmer residue is `s p (p-2)` in `ZMod (2^p - 1)`. -/
-def lucasLehmerResidue (p : ℕ) : ZMod (2 ^ p - 1) :=
-  sZMod p (p - 2)
+def lucasLehmerResidue (p : ℕ) : ZMod (2 ^ p ∸ 1) :=
+  sZMod p (p ∸ 2)
 
 theorem residue_eq_zero_iff_sMod_eq_zero (p : ℕ) (w : 1 < p) :
-    lucasLehmerResidue p = 0 ↔ sMod p (p - 2) = 0 := by
+    lucasLehmerResidue p = 0 ↔ sMod p (p ∸ 2) = 0 := by
   dsimp [lucasLehmerResidue]
   rw [sZMod_eq_sMod p]
   constructor
@@ -214,7 +215,8 @@ theorem residue_eq_zero_iff_sMod_eq_zero (p : ℕ) (w : 1 < p) :
     apply Int.eq_zero_of_dvd_of_nonneg_of_lt _ _
       (by simpa [ZMod.intCast_zmod_eq_zero_iff_dvd] using h) <;> clear h
     · exact sMod_nonneg _ (by positivity) _
-    · exact sMod_lt _ (by positivity) _
+    · rw [Int.coe_nat_two_pow_pred]
+      exact sMod_lt _ (by positivity) _
   · intro h
     rw [h]
     simp
@@ -518,7 +520,8 @@ theorem ω_pow_formula (p' : ℕ) (h : lucasLehmerResidue (p' + 2) = 0) :
         k * mersenne (p' + 2) * (ω : X (q (p' + 2))) ^ 2 ^ p' - 1 := by
   dsimp [lucasLehmerResidue] at h
   rw [sZMod_eq_s p'] at h
-  replace h : 2 ^ (p' + 2) - 1 ∣ s p' := by simpa [ZMod.intCast_zmod_eq_zero_iff_dvd] using h
+  replace h : 2 ^ (p' + 2) - 1 ∣ s p' := by
+    simpa [ZMod.intCast_zmod_eq_zero_iff_dvd, Int.coe_nat_two_pow_pred] using h
   obtain ⟨k, h⟩ := h
   use k
   replace h := congr_arg (fun n : ℤ => (n : X (q (p' + 2)))) h
@@ -536,7 +539,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- `q` is the minimum factor of `mersenne p`, so `M p = 0` in `X q`. -/
 theorem mersenne_coe_X (p : ℕ) (hp : p ≠ 1) : (mersenne p : X (q p)) = 0 := by
   ext <;> simp [mersenne, q, ZMod.natCast_eq_zero_iff,
-    Nat.minFac_dvd (2 ^ p - 1) (mersenne_eq_one_iff.not.mpr hp), -pow_pos]
+    Nat.minFac_dvd (2 ^ p ∸ 1) (mersenne_eq_one_iff.not.mpr hp), -pow_pos]
 
 theorem ω_pow_eq_neg_one (p' : ℕ) (h : lucasLehmerResidue (p' + 2) = 0) :
     (ω : X (q (p' + 2))) ^ 2 ^ (p' + 1) = -1 := by
@@ -598,27 +601,27 @@ open LucasLehmer
 /-- **Lucas–Lehmer primality test**: sufficiency direction. -/
 @[wikidata Q1138992]
 theorem lucas_lehmer_sufficiency (p : ℕ) (w : 1 < p) : LucasLehmerTest p → (mersenne p).Prime := by
-  set p' := p - 2 with hp'
+  set p' := p ∸ 2 with hp'
   clear_value p'
   obtain rfl : p = p' + 2 := by lia
-  have w : 1 < p' + 2 := Nat.lt_of_sub_eq_succ rfl
+  have w : 1 < p' + 2 := Nat.lt_of_monus_eq_succ rfl
   contrapose
   intro a t
   have h₁ := order_ineq p' t
   have h₂ := Nat.minFac_sq_le_self (one_lt_mersenne.2 w) a
   have h := lt_of_lt_of_le h₁ h₂
-  exact not_lt_of_ge (Nat.sub_le _ _) h
+  exact not_lt_of_ge (Nat.monus_le _ _) h
 
 set_option backward.isDefEq.respectTransparency false in
 /-- If `2^p - 1` is prime then the Lucas-Lehmer test holds, `s (p - 2) % (2^p - 1) = 0`. -/
 theorem lucas_lehmer_necessity (p : ℕ) (w : 3 ≤ p) (hp : (mersenne p).Prime) :
     LucasLehmerTest p := by
   have : Fact (mersenne p).Prime := ⟨‹_›⟩
-  set p' := p - 2 with hp'
+  set p' := p ∸ 2 with hp'
   clear_value p'
   obtain rfl : p = p' + 2 := by lia
   dsimp [LucasLehmerTest, lucasLehmerResidue]
-  rw [sZMod_eq_s p', ← X.fst_intCast, X.closed_form, add_tsub_cancel_right]
+  rw [sZMod_eq_s p', ← X.fst_intCast, X.closed_form, Nat.add_monus_cancel_right]
   have := X.ω_pow_trace (q := mersenne (p' + 2)) (by simp)
     (legendreSym_mersenne_three w <| hp.of_mersenne.odd_of_ne_two (by lia))
     (legendreSym_mersenne_two w) (by simp [pow_add])
@@ -648,14 +651,19 @@ open Qq Lean Elab.Tactic Mathlib.Meta.NormNum
 This can be reduced by the kernel. -/
 def sModNat (q : ℕ) : ℕ → ℕ
   | 0 => 4 % q
-  | i + 1 => (sModNat q i ^ 2 + (q - 2)) % q
+  | i + 1 => (sModNat q i ^ 2 + (q ∸ 2)) % q
 
-theorem sModNat_eq_sMod (p k : ℕ) (hp : 2 ≤ p) : (sModNat (2 ^ p - 1) k : ℤ) = sMod p k := by
+theorem sModNat_eq_sMod (p k : ℕ) (hp : 2 ≤ p) : (sModNat (2 ^ p ∸ 1) k : ℤ) = sMod p k := by
   induction k with
-  | zero => grind [sModNat, sMod]
-  | succ =>
-    have : 2 ^ 2 ≤ 2 ^ p := Nat.pow_le_pow_right (by lia) hp
-    grind [sModNat, sMod, Int.emod_eq_add_self_emod]
+  | zero => simp [sModNat, sMod, Int.coe_nat_two_pow_pred]
+  | succ k ih =>
+    have hpow : 2 ^ 2 ≤ 2 ^ p := Nat.pow_le_pow_right (by decide) hp
+    have hq : 2 ≤ 2 ^ p ∸ 1 := by lia
+    simp only [sModNat, sMod, Int.natCast_emod, Nat.cast_add, Nat.cast_pow, ih,
+      Nat.intCast_monus_of_le hq, Int.coe_nat_two_pow_pred, Nat.cast_ofNat]
+    conv_rhs => rw [Int.emod_eq_add_self_emod]
+    congr 1
+    ring
 
 /-- Tail-recursive version of `sModNat`. -/
 @[expose] meta def sModNatTR (q k : ℕ) : ℕ :=
@@ -664,7 +672,7 @@ where
   /-- Helper function for `sMod''`. -/
   go : ℕ → ℕ → ℕ
   | 0, acc => acc
-  | n + 1, acc => go n ((acc ^ 2 + (q - 2)) % q)
+  | n + 1, acc => go n ((acc ^ 2 + (q ∸ 2)) % q)
 termination_by structural x => x
 
 /--
@@ -673,7 +681,7 @@ useful for proving `sModNatTR` and `sModNat` agree.
 -/
 def sModNatAux (b q : ℕ) : ℕ → ℕ
   | 0 => b
-  | i + 1 => (sModNatAux b q i ^ 2 + (q - 2)) % q
+  | i + 1 => (sModNatAux b q i ^ 2 + (q ∸ 2)) % q
 
 theorem sModNatAux_eq (q k : ℕ) : sModNatAux (4 % q) q k = sModNat q k := by
   induction k with
@@ -697,7 +705,7 @@ where
       | succ k ih =>
         rw [sModNatAux, ih, sModNatAux]
 
-lemma testTrueHelper (p : ℕ) (hp : Nat.blt 1 p = true) (h : sModNatTR (2 ^ p - 1) (p - 2) = 0) :
+lemma testTrueHelper (p : ℕ) (hp : Nat.blt 1 p = true) (h : sModNatTR (2 ^ p ∸ 1) (p ∸ 2) = 0) :
     LucasLehmerTest p := by
   rw [Nat.blt_eq] at hp
   rw [LucasLehmerTest, LucasLehmer.residue_eq_zero_iff_sMod_eq_zero p hp, ← sModNat_eq_sMod p _ hp,
@@ -705,7 +713,7 @@ lemma testTrueHelper (p : ℕ) (hp : Nat.blt 1 p = true) (h : sModNatTR (2 ^ p -
   rfl
 
 lemma testFalseHelper (p : ℕ) (hp : Nat.blt 1 p = true)
-    (h : Nat.ble 1 (sModNatTR (2 ^ p - 1) (p - 2))) : ¬ LucasLehmerTest p := by
+    (h : Nat.ble 1 (sModNatTR (2 ^ p ∸ 1) (p ∸ 2))) : ¬ LucasLehmerTest p := by
   rw [Nat.blt_eq] at hp
   rw [Nat.ble_eq, Nat.succ_le_iff, Nat.pos_iff_ne_zero] at h
   rw [LucasLehmerTest, LucasLehmer.residue_eq_zero_iff_sMod_eq_zero p hp, ← sModNat_eq_sMod p _ hp,
@@ -730,13 +738,13 @@ meta def evalLucasLehmerTest : NormNumExt where eval {_ _} e := do
   unless 1 < np do
     failure
   haveI' h1ltp : Nat.blt 1 $ep =Q true := ⟨⟩
-  if sModNatTR (2 ^ np - 1) (np - 2) = 0 then
-    haveI' hs : sModNatTR (2 ^ $ep - 1) ($ep - 2) =Q 0 := ⟨⟩
+  if sModNatTR (2 ^ np ∸ 1) (np ∸ 2) = 0 then
+    haveI' hs : sModNatTR (2 ^ $ep ∸ 1) ($ep ∸ 2) =Q 0 := ⟨⟩
     have pf : Q(LucasLehmerTest $ep) := q(testTrueHelper $ep $h1ltp $hs)
     have pf' : Q(LucasLehmerTest $p) := q(isNat_lucasLehmerTest $hp $pf)
     return .isTrue pf'
   else
-    haveI' hs : Nat.ble 1 (sModNatTR (2 ^ $ep - 1) ($ep - 2)) =Q true := ⟨⟩
+    haveI' hs : Nat.ble 1 (sModNatTR (2 ^ $ep ∸ 1) ($ep ∸ 2)) =Q true := ⟨⟩
     have pf : Q(¬ LucasLehmerTest $ep) := q(testFalseHelper $ep $h1ltp $hs)
     have pf' : Q(¬ LucasLehmerTest $p) := q(isNat_not_lucasLehmerTest $hp $pf)
     return .isFalse pf'
@@ -764,12 +772,12 @@ Someone should do this, too!
 -/
 
 theorem modEq_mersenne (n k : ℕ) :
-    k ≡ Nat.euclideanDiv k (2 ^ n) (pow_ne_zero n two_ne_zero) + k % 2 ^ n [MOD 2 ^ n - 1] := by
+    k ≡ Nat.euclideanDiv k (2 ^ n) (pow_ne_zero n two_ne_zero) + k % 2 ^ n [MOD 2 ^ n ∸ 1] := by
   -- See https://leanprover.zulipchat.com/#narrow/stream/113489-new-members/topic/help.20finding.20a.20lemma/near/177698446
   let q := Nat.euclideanDiv k (2 ^ n) (pow_ne_zero n two_ne_zero)
   calc
     k = 2 ^ n * q + k % 2 ^ n := (Nat.euclideanDiv_mul_add_mod k _ _).symm
-    _ ≡ 1 * q + k % 2 ^ n [MOD 2 ^ n - 1] :=
+    _ ≡ 1 * q + k % 2 ^ n [MOD 2 ^ n ∸ 1] :=
       ((Nat.modEq_sub <| Nat.succ_le_of_lt <| pow_pos zero_lt_two _).mul_right q).add_right _
     _ = q + k % 2 ^ n := by rw [one_mul]
 

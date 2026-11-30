@@ -42,9 +42,9 @@ partial def proveAscFactorial (n l : ℕ) (en el : Q(ℕ)) :
     have m : ℕ := l.euclideanDiv 2
     have em : Q(ℕ) := mkRawNatLit m
 
-    have r : ℕ := l - m
+    have r : ℕ := l ∸ m
     have er : Q(ℕ) := mkRawNatLit r
-    have : $er =Q $el - $em := ⟨⟩
+    have : $er =Q $el ∸ $em := ⟨⟩
     have : $el =Q ($em + $er) := ⟨⟩
 
     have nm : ℕ := n + m
@@ -124,12 +124,12 @@ def evalNatDescFactorial : NormNumExt where eval {u α} e := do
   let ⟨x, p₁⟩ ← deriveNat x' sℕ
   let ⟨y, p₂⟩ ← deriveNat y' sℕ
   if x.natLit! ≥ y.natLit! then
-    have z : Q(ℕ) := mkRawNatLit (x.natLit! - y.natLit!)
+    have z : Q(ℕ) := mkRawNatLit (x.natLit! ∸ y.natLit!)
     have : $x =Q $z + $y := ⟨⟩
     let ⟨val, prf⟩ := evalNatDescFactorialNotZero (x' := x') (y' := y') x y z ‹_› p₁ p₂
     return .isNat sℕ val q($prf)
   else
-    have z : Q(ℕ) := mkRawNatLit (y.natLit! - x.natLit! - 1)
+    have z : Q(ℕ) := mkRawNatLit (y.natLit! ∸ x.natLit! ∸ 1)
     have : $y =Q $z + $x + 1 := ⟨⟩
     let ⟨val, prf⟩ := evalNatDescFactorialZero (x' := x') (y' := y') x y z ‹_› p₁ p₂
     return .isNat sℕ val q($prf)

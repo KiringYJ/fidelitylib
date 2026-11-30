@@ -176,7 +176,7 @@ theorem IsPrimitiveRoot.arg {n : ℕ} {ζ : ℂ} (h : IsPrimitiveRoot ζ n) (hn 
   rw [Complex.isPrimitiveRoot_iff _ _ hn] at h
   obtain ⟨i, h, hin, rfl⟩ := h
   rw [mul_comm, ← mul_assoc, Complex.exp_mul_I]
-  refine ⟨if i * 2 ≤ n then i else i - n, ?_, ?isCoprime, by lia⟩
+  refine ⟨if i * 2 ≤ n then i else (i : _root_.Int) - (n : _root_.Int), ?_, ?isCoprime, by lia⟩
   case isCoprime =>
     replace hin := Nat.isCoprime_iff_coprime.mpr hin
     split_ifs
@@ -205,9 +205,9 @@ theorem IsPrimitiveRoot.arg {n : ℕ} {ζ : ℂ} (h : IsPrimitiveRoot ζ n) (hn 
   have hn' : 0 < (n : ℝ) := by exact_mod_cast Nat.pos_of_ne_zero hn
   have hi₁ : (n : ℝ) < (i : ℝ) * 2 := by exact_mod_cast Nat.lt_of_not_ge h₂
   have hi₂ : (i : ℝ) < (n : ℝ) := by exact_mod_cast h
-  have hl : -(1 / 2 : ℝ) < ((i : ℝ) - n) / (n : ℝ) :=
+  have hl : -(1 / 2 : ℝ) < ((i : ℝ) - (n : _root_.Real)) / (n : ℝ) :=
     (lt_div_iff₀' hn').2 (by linarith)
-  have hu : ((i : ℝ) - n) / (n : ℝ) ≤ 0 := by
+  have hu : ((i : ℝ) - (n : _root_.Real)) / (n : ℝ) ≤ 0 := by
     exact div_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hi₂.le) hn'.le
   constructor
   · have hmul := mul_lt_mul_of_pos_right hl (by positivity : 0 < 2 * Real.pi)

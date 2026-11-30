@@ -5,6 +5,7 @@ Authors: Oliver Nash
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.LinearAlgebra.RootSystem.Finite.Lemmas
 public import Mathlib.Order.Interval.Set.OrdConnectedLinear
 
@@ -378,7 +379,7 @@ lemma chainBotCoeff_chainTopIdx :
     rw [root_chainTopIdx] at h
     rcases le_or_gt (P.chainBotCoeff i (P.chainTopIdx i j)) (P.chainTopCoeff i j) with hb | hb
     · lia
-    · have h' : P.root j - (P.chainBotCoeff i (P.chainTopIdx i j) - P.chainTopCoeff i j) •
+    · have h' : P.root j - (P.chainBotCoeff i (P.chainTopIdx i j) ∸ P.chainTopCoeff i j) •
           P.root i ∈ range P.root := by
         rw [sub_nsmul _ hb.le]
         convert h using 1
@@ -393,8 +394,8 @@ lemma chainBotCoeff_chainTopIdx :
 end Idx
 
 lemma chainBotCoeff_sub_chainTopCoeff :
-    P.chainBotCoeff i j - P.chainTopCoeff i j = P.pairingIn ℤ j i := by
-  suffices ∀ i j, (P.chainBotCoeff i j : ℤ) - P.chainTopCoeff i j ≤ P.pairingIn ℤ j i by
+    (P.chainBotCoeff i j : ℤ) - (P.chainTopCoeff i j : ℤ) = P.pairingIn ℤ j i := by
+  suffices ∀ i j, (P.chainBotCoeff i j : ℤ) - (P.chainTopCoeff i j : ℤ) ≤ P.pairingIn ℤ j i by
     refine le_antisymm (this i j) ?_
     specialize this (P.reflectionPerm i i) j
     simp only [chainBotCoeff_reflectionPerm_left, chainTopCoeff_reflectionPerm_left,
@@ -414,14 +415,16 @@ lemma chainBotCoeff_sub_chainTopCoeff :
   lia
 
 lemma chainTopCoeff_sub_chainBotCoeff :
-    P.chainTopCoeff i j - P.chainBotCoeff i j = -P.pairingIn ℤ j i := by
+    (P.chainTopCoeff i j : ℤ) - (P.chainBotCoeff i j : ℤ) = -P.pairingIn ℤ j i := by
   rw [← chainBotCoeff_sub_chainTopCoeff, neg_sub]
 
 lemma chainBotCoeff_add_chainTopCoeff_eq_pairingIn_chainTopIdx :
     P.chainBotCoeff i j + P.chainTopCoeff i j = P.pairingIn ℤ (P.chainTopIdx i j) i := by
   calc (P.chainBotCoeff i j + P.chainTopCoeff i j : ℤ)
     _ = P.chainBotCoeff i (P.chainTopIdx i j) := by simp
-    _ = P.chainBotCoeff i (P.chainTopIdx i j) - P.chainTopCoeff i (P.chainTopIdx i j) := by simp
+    _ = (P.chainBotCoeff i (P.chainTopIdx i j) : ℤ) -
+        (P.chainTopCoeff i (P.chainTopIdx i j) : ℤ) := by
+      simp
     _ = P.pairingIn ℤ (P.chainTopIdx i j) i := by rw [P.chainBotCoeff_sub_chainTopCoeff]
 
 lemma chainBotCoeff_add_chainTopCoeff_le_three [P.IsReduced] :

@@ -5,6 +5,7 @@ Authors: Thomas Browning
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.GroupTheory.Complement
 public import Mathlib.GroupTheory.Sylow
 public import Mathlib.Data.ZMod.QuotientGroup
@@ -331,11 +332,11 @@ theorem normalizer_le_centralizer (hP : IsCyclic P) :
     exact P.not_dvd_index
   · apply Nat.Coprime.coprime_dvd_left <| relIndex_dvd_card ..
     apply Nat.Coprime.coprime_dvd_left <| card_subgroup_dvd_card _
-    have h1 := Nat.gcd_dvd_left (Nat.card G) ((Nat.card G).minFac - 1)
-    have h2 := Nat.gcd_le_right (n := (Nat.card G).minFac - 1) (Nat.card G)
-      (tsub_pos_iff_lt.mpr (Nat.minFac_prime hn).one_lt)
+    have h1 := Nat.gcd_dvd_left (Nat.card G) ((Nat.card G).minFac ∸ 1)
+    have h2 := Nat.gcd_le_right (n := (Nat.card G).minFac ∸ 1) (Nat.card G)
+      (Nat.monus_pos_iff_lt.mpr (Nat.minFac_prime hn).one_lt)
     contrapose! h2
-    refine Nat.sub_one_lt_of_le ((Nat.card G).minFac_pos hn) (Nat.minFac_le_of_dvd ?_ h1)
+    refine Nat.monus_one_lt_of_le ((Nat.card G).minFac_pos hn) (Nat.minFac_le_of_dvd ?_ h1)
     exact (Nat.two_le_iff _).mpr ⟨ne_zero_of_dvd_ne_zero Nat.card_pos.ne' h1, h2⟩
 
 include hn hp in

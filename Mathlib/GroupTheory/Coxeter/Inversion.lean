@@ -5,6 +5,7 @@ Authors: Mitchell Lee, Óscar Álvarez
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.GroupTheory.Coxeter.Length
 public import Mathlib.Data.List.GetD
 public import Mathlib.Tactic.Group
@@ -422,8 +423,9 @@ theorem IsReduced.nodup_rightInvSeq {ω : List B} (rω : cs.IsReduced ω) : List
   apply Option.some_injective at dup
   rw [← getD_eq_getElem _ 1, ← getD_eq_getElem _ 1] at dup
   set! t := (ris ω).getD j 1 with h₁
-  set! t' := (ris (ω.eraseIdx j)).getD (j' - 1) 1 with h₂
+  set! t' := (ris (ω.eraseIdx j)).getD (j' ∸ 1) 1 with h₂
   have h₃ : t' = (ris ω).getD j' 1 := by
+    have hsucc : j' ∸ 1 + 1 = j' := Nat.monus_add_cancel_of_le (by omega)
     grind only [cs.getD_rightInvSeq, = eraseIdx_eq_take_drop_succ, = getElem?_eraseIdx,
       = drop_append, drop_of_length_le, drop_drop, = length_append, = length_take, = length_drop,
       = min_def]
@@ -434,12 +436,12 @@ theorem IsReduced.nodup_rightInvSeq {ω : List B} (rω : cs.IsReduced ω) : List
     π ω = π ω * t * t' := by rw [mul_assoc, h₄]; group
     _ = (π (ω.eraseIdx j)) * t' :=
         congrArg (· * t') (cs.wordProd_mul_getD_rightInvSeq _ _)
-    _ = π ((ω.eraseIdx j).eraseIdx (j' - 1)) :=
+    _ = π ((ω.eraseIdx j).eraseIdx (j' ∸ 1)) :=
         cs.wordProd_mul_getD_rightInvSeq _ _
   have h₆ := calc
     ω.length = ℓ (π ω) := rω.symm
-    _ = ℓ (π ((ω.eraseIdx j).eraseIdx (j' - 1))) := congrArg cs.length h₅
-    _ ≤ ((ω.eraseIdx j).eraseIdx (j' - 1)).length := cs.length_wordProd_le _
+    _ = ℓ (π ((ω.eraseIdx j).eraseIdx (j' ∸ 1))) := congrArg cs.length h₅
+    _ ≤ ((ω.eraseIdx j).eraseIdx (j' ∸ 1)).length := cs.length_wordProd_le _
   grind
 
 theorem IsReduced.nodup_leftInvSeq {ω : List B} (rω : cs.IsReduced ω) : List.Nodup (lis ω) := by

@@ -5,6 +5,7 @@ Authors: Johan Commelin, Robert Y. Lewis
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Field.ZMod
 public import Mathlib.NumberTheory.Padics.PadicIntegers
 public import Mathlib.RingTheory.LocalRing.ResidueField.Defs
@@ -128,12 +129,13 @@ theorem zmod_congr_of_sub_mem_span_aux (n : ℕ) (x : ℤ_[p]) (a b : ℤ)
     Int.cast_sub, pow_p_dvd_int_iff] at this
 
 theorem zmod_congr_of_sub_mem_span (n : ℕ) (x : ℤ_[p]) (a b : ℕ)
-    (ha : x - a ∈ (Ideal.span {(p : ℤ_[p]) ^ n}))
-    (hb : x - b ∈ (Ideal.span {(p : ℤ_[p]) ^ n})) : (a : ZMod (p ^ n)) = b := by
+    (ha : x - (a : ℤ_[p]) ∈ (Ideal.span {(p : ℤ_[p]) ^ n}))
+    (hb : x - (b : ℤ_[p]) ∈ (Ideal.span {(p : ℤ_[p]) ^ n})) : (a : ZMod (p ^ n)) = b := by
   simpa using zmod_congr_of_sub_mem_span_aux n x a b ha hb
 
-theorem zmod_congr_of_sub_mem_max_ideal (x : ℤ_[p]) (m n : ℕ) (hm : x - m ∈ maximalIdeal ℤ_[p])
-    (hn : x - n ∈ maximalIdeal ℤ_[p]) : (m : ZMod p) = n := by
+theorem zmod_congr_of_sub_mem_max_ideal (x : ℤ_[p]) (m n : ℕ)
+    (hm : x - (m : ℤ_[p]) ∈ maximalIdeal ℤ_[p])
+    (hn : x - (n : ℤ_[p]) ∈ maximalIdeal ℤ_[p]) : (m : ZMod p) = n := by
   rw [maximalIdeal_eq_span_p] at hm hn
   have := zmod_congr_of_sub_mem_span_aux 1 x m n
   simp only [pow_one] at this
@@ -145,7 +147,7 @@ theorem zmod_congr_of_sub_mem_max_ideal (x : ℤ_[p]) (m n : ℕ) (hm : x - m �
 variable (x : ℤ_[p])
 
 set_option backward.isDefEq.respectTransparency.types false in
-theorem exists_mem_range : ∃ n : ℕ, n < p ∧ x - n ∈ maximalIdeal ℤ_[p] := by
+theorem exists_mem_range : ∃ n : ℕ, n < p ∧ x - (n : ℤ_[p]) ∈ maximalIdeal ℤ_[p] := by
   simp only [maximalIdeal_eq_span_p, Ideal.mem_span_singleton, ← norm_lt_one_iff_dvd]
   obtain ⟨r, hr⟩ := rat_dense p (x : ℚ_[p]) zero_lt_one
   have H : ‖(r : ℚ_[p])‖ ≤ 1 := by
@@ -160,34 +162,35 @@ theorem exists_mem_range : ∃ n : ℕ, n < p ∧ x - n ∈ maximalIdeal ℤ_[p]
   constructor
   · exact mod_cast hnp
   simp only [norm_def, coe_sub, coe_natCast] at hn ⊢
-  rw [show (x - n : ℚ_[p]) = x - r + (r - n) by ring]
+  rw [show (x - (n : ℚ_[p]) : ℚ_[p]) = x - r + (r - (n : ℚ_[p])) by ring]
   apply lt_of_le_of_lt (Padic.nonarchimedean _ _)
   apply max_lt hr
   simpa using hn
 
-theorem existsUnique_mem_range : ∃! n : ℕ, n < p ∧ x - n ∈ maximalIdeal ℤ_[p] := by
+theorem existsUnique_mem_range : ∃! n : ℕ, n < p ∧ x - (n : ℤ_[p]) ∈ maximalIdeal ℤ_[p] := by
   obtain ⟨n, hn₁, hn₂⟩ := exists_mem_range x
   use n, ⟨hn₁, hn₂⟩, fun m ⟨hm₁, hm₂⟩ ↦ ?_
   have := (zmod_congr_of_sub_mem_max_ideal x n m hn₂ hm₂).symm
   rwa [ZMod.natCast_eq_natCast_iff, ModEq, mod_eq_of_lt hn₁, mod_eq_of_lt hm₁] at this
 
 /-- `zmodRepr x` is the unique natural number smaller than `p`
-satisfying `‖(x - zmodRepr x : ℤ_[p])‖ < 1`.
+satisfying `‖(x - (zmodRepr x : ℤ_[p]))‖ < 1`.
 -/
 def zmodRepr : ℕ :=
   Classical.choose (existsUnique_mem_range x).exists
 
-theorem zmodRepr_spec : zmodRepr x < p ∧ x - zmodRepr x ∈ maximalIdeal ℤ_[p] :=
+theorem zmodRepr_spec : zmodRepr x < p ∧ x - (zmodRepr x : ℤ_[p]) ∈ maximalIdeal ℤ_[p] :=
   Classical.choose_spec (existsUnique_mem_range x).exists
 
-theorem zmodRepr_unique (y : ℕ) (hy₁ : y < p) (hy₂ : x - y ∈ maximalIdeal ℤ_[p]) : zmodRepr x = y :=
+theorem zmodRepr_unique (y : ℕ) (hy₁ : y < p)
+    (hy₂ : x - (y : ℤ_[p]) ∈ maximalIdeal ℤ_[p]) : zmodRepr x = y :=
   have h := (Classical.choose_spec (existsUnique_mem_range x)).right
   (h (zmodRepr x) (zmodRepr_spec x)).trans (h y ⟨hy₁, hy₂⟩).symm
 
 theorem zmodRepr_lt_p : zmodRepr x < p :=
   (zmodRepr_spec _).1
 
-theorem sub_zmodRepr_mem : x - zmodRepr x ∈ maximalIdeal ℤ_[p] :=
+theorem sub_zmodRepr_mem : x - (zmodRepr x : ℤ_[p]) ∈ maximalIdeal ℤ_[p] :=
   (zmodRepr_spec _).2
 
 lemma zmodRepr_eq_zero_of_dvd {x : ℤ_[p]} (hx : (p : ℤ_[p]) ∣ x) : x.zmodRepr = 0 := by
@@ -199,7 +202,7 @@ lemma zmodRepr_zero : (0 : ℤ_[p]).zmodRepr = 0 :=
   zmodRepr_eq_zero_of_dvd (dvd_zero _)
 
 lemma norm_sub_zmodRepr_lt_one (x : ℤ_[p]) :
-    ‖x - x.zmodRepr‖ < 1 := by
+    ‖x - (x.zmodRepr : ℤ_[p])‖ < 1 := by
   rw [← mem_nonunits, ← IsLocalRing.mem_maximalIdeal]
   exact sub_zmodRepr_mem _
 
@@ -265,11 +268,12 @@ lemma zmodRepr_units_ne_zero (x : ℤ_[p]ˣ) : x.val.zmodRepr ≠ 0 := by
 
 /-- `toZModHom` is an auxiliary constructor for creating ring homs from `ℤ_[p]` to `ZMod v`.
 -/
-def toZModHom (v : ℕ) (f : ℤ_[p] → ℕ) (f_spec : ∀ x, x - f x ∈ (Ideal.span {↑v} : Ideal ℤ_[p]))
+def toZModHom (v : ℕ) (f : ℤ_[p] → ℕ)
+    (f_spec : ∀ x, x - (f x : ℤ_[p]) ∈ (Ideal.span {↑v} : Ideal ℤ_[p]))
     (f_congr :
       ∀ (x : ℤ_[p]) (a b : ℕ),
-        x - a ∈ (Ideal.span {↑v} : Ideal ℤ_[p]) →
-          x - b ∈ (Ideal.span {↑v} : Ideal ℤ_[p]) → (a : ZMod v) = b) :
+        x - (a : ℤ_[p]) ∈ (Ideal.span {↑v} : Ideal ℤ_[p]) →
+          x - (b : ℤ_[p]) ∈ (Ideal.span {↑v} : Ideal ℤ_[p]) → (a : ZMod v) = b) :
     ℤ_[p] →+* ZMod v where
   toFun x := f x
   map_zero' := by
@@ -365,11 +369,12 @@ See `appr_spec`. -/
 noncomputable def appr : ℤ_[p] → ℕ → ℕ
   | _x, 0 => 0
   | x, n + 1 =>
-    let y := x - appr x n
+    let y := x - (appr x n : ℤ_[p])
     if hy : y = 0 then appr x n
     else
       let u := (unitCoeff hy : ℤ_[p])
-      appr x n + p ^ n * (toZMod ((u * (p : ℤ_[p]) ^ (y.valuation - n : ℤ).natAbs) : ℤ_[p])).val
+      appr x n + p ^ n *
+        (toZMod ((u * (p : ℤ_[p]) ^ ((y.valuation : ℤ) - (n : ℤ) : ℤ).natAbs) : ℤ_[p])).val
 
 theorem appr_lt (x : ℤ_[p]) (n : ℕ) : x.appr n < p ^ n := by
   induction n generalizing x with
@@ -380,14 +385,14 @@ theorem appr_lt (x : ℤ_[p]) (n : ℕ) : x.appr n < p ^ n := by
     split_ifs with h
     · apply lt_trans (ih _) hp
     · calc
-        _ < p ^ n + p ^ n * (p - 1) := ?_
+        _ < p ^ n + p ^ n * (p ∸ 1) := ?_
         _ = p ^ (n + 1) := ?_
       · apply add_lt_add_of_lt_of_le (ih _)
         apply Nat.mul_le_mul_left
         apply le_pred_of_lt
         apply ZMod.val_lt
-      · rw [mul_tsub, mul_one, ← _root_.pow_succ]
-        apply add_tsub_cancel_of_le (le_of_lt hp)
+      · rw [Nat.mul_monus, mul_one, ← _root_.pow_succ]
+        apply Nat.add_monus_cancel_of_le (le_of_lt hp)
 
 theorem appr_mono (x : ℤ_[p]) : Monotone x.appr := by
   apply monotone_nat_of_le_succ
@@ -396,22 +401,22 @@ theorem appr_mono (x : ℤ_[p]) : Monotone x.appr := by
   split_ifs; · rfl
   apply Nat.le_add_right
 
-theorem dvd_appr_sub_appr (x : ℤ_[p]) (m n : ℕ) (h : m ≤ n) : p ^ m ∣ x.appr n - x.appr m := by
+theorem dvd_appr_sub_appr (x : ℤ_[p]) (m n : ℕ) (h : m ≤ n) : p ^ m ∣ x.appr n ∸ x.appr m := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le h; clear h
   induction k with
   | zero =>
-    simp only [add_zero, le_refl, tsub_eq_zero_of_le, dvd_zero]
+    simp only [add_zero, Nat.monus_self, dvd_zero]
   | succ k ih =>
     rw [← add_assoc]
     dsimp [appr]
     split_ifs with h
     · exact ih
-    rw [add_comm, add_tsub_assoc_of_le (appr_mono _ (Nat.le_add_right m k))]
+    rw [add_comm, Nat.add_monus_assoc (appr_mono _ (Nat.le_add_right m k))]
     apply dvd_add _ ih
     apply dvd_mul_of_dvd_left
     apply pow_dvd_pow _ (Nat.le_add_right m k)
 
-theorem appr_spec (n : ℕ) : ∀ x : ℤ_[p], x - appr x n ∈ Ideal.span {(p : ℤ_[p]) ^ n} := by
+theorem appr_spec (n : ℕ) : ∀ x : ℤ_[p], x - (appr x n : ℤ_[p]) ∈ Ideal.span {(p : ℤ_[p]) ^ n} := by
   simp only [Ideal.mem_span_singleton]
   induction n with
   | zero => simp only [_root_.pow_zero, isUnit_one, IsUnit.dvd, forall_const]
@@ -500,7 +505,7 @@ theorem zmod_cast_comp_toZModPow (m n : ℕ) (h : m ≤ n) :
   · rw [Ideal.mem_span_singleton]
     rcases dvd_appr_sub_appr x m n h with ⟨c, hc⟩
     use c
-    rw [← Nat.cast_sub (appr_mono _ h), hc, Nat.cast_mul, Nat.cast_pow]
+    rw [← Nat.cast_monus (appr_mono _ h), hc, Nat.cast_mul, Nat.cast_pow]
 
 @[simp]
 theorem cast_toZModPow (m n : ℕ) (h : m ≤ n) (x : ℤ_[p]) :
@@ -673,7 +678,7 @@ def lift : R →+* ℤ_[p] where
   map_add' := limNthHom_add f_compat
 
 theorem lift_sub_val_mem_span (r : R) (n : ℕ) :
-    lift f_compat r - (f n r).val ∈ (Ideal.span {(p : ℤ_[p]) ^ n}) := by
+    lift f_compat r - ((f n r).val : ℤ_[p]) ∈ (Ideal.span {(p : ℤ_[p]) ^ n}) := by
   obtain ⟨k, hk⟩ :=
     limNthHom_spec f_compat r _
       (show (0 : ℝ) < (p : ℝ) ^ (-n : ℤ) from zpow_pos (mod_cast hp_prime.1.pos) _)
@@ -770,9 +775,9 @@ lemma toZModPow_ofIntSeq_of_pow_dvd_sub
   push_cast at hN
   simp only [← add_sub, s, Rat.cast_intCast, padicNormE.is_norm,
     ← Int.cast_natCast (R := ℚ_[p]) (x.appr n), ← Int.cast_sub] at hN
-  have : ‖(((x.appr n) - f (N + n) : ℤ) : ℚ_[p])‖ ≤ ↑p ^ (-n : ℤ) := by
+  have : ‖(((x.appr n : ℤ) - f (N + n) : ℤ) : ℚ_[p])‖ ≤ ↑p ^ (-n : ℤ) := by
     by_contra! H
-    have H' : ‖(p ^ n * e : ℚ_[p])‖ < ‖(((x.appr n) - f (N + n) : ℤ) : ℚ_[p])‖ := by
+    have H' : ‖(p ^ n * e : ℚ_[p])‖ < ‖(((x.appr n : ℤ) - f (N + n) : ℤ) : ℚ_[p])‖ := by
       refine LE.le.trans_lt ?_ H
       rw [norm_mul, Padic.norm_p_pow]
       exact mul_le_of_le_one_right (zpow_pos (by exact_mod_cast Nat.pos_of_neZero p) _).le e.2

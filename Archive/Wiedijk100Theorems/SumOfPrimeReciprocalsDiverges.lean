@@ -5,6 +5,7 @@ Authors: Manuel Candales
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Topology.Algebra.InfiniteSum.Real
 public import Mathlib.Data.Nat.Cast.Order.Field
 public import Mathlib.Data.Nat.Squarefree
@@ -151,7 +152,7 @@ The number of `e < x` for which `e + 1` is a squarefree product of primes smalle
 -/
 theorem card_le_two_pow {x k : ℕ} : #{e ∈ M x k | Squarefree (e + 1)} ≤ 2 ^ k := by
   let M₁ := {e ∈ M x k | Squarefree (e + 1)}
-  let f s := (∏ a ∈ s, a) - 1
+  let f s := (∏ a ∈ s, a) ∸ 1
   let K := powerset (image Nat.succ (range k))
   -- Take `e` in `M x k`. If `e + 1` is squarefree, then it is the product of a subset of `[1, k]`.
   -- It follows that `e` is one less than such a product.
@@ -166,9 +167,9 @@ theorem card_le_two_pow {x k : ℕ} : #{e ∈ M x k | Squarefree (e + 1)} ≤ 2 
       simp only [Nat.mem_primeFactorsList m.succ_ne_zero]
       intro hp
       exact
-        ⟨p.pred, (Nat.pred_lt (Nat.Prime.ne_zero hp.1)).trans_le ((hmp p) hp),
-          Nat.succ_pred_eq_of_pos (Nat.Prime.pos hp.1)⟩
-    · simp [Nat.prod_primeFactorsList m.succ_ne_zero, m.add_one_sub_one]
+        ⟨(p ∸ 1), (Nat.monus_one_lt (Nat.Prime.ne_zero hp.1)).trans_le ((hmp p) hp),
+          Nat.succ_monus_one_of_pos (Nat.Prime.pos hp.1)⟩
+    · simp [Nat.prod_primeFactorsList m.succ_ne_zero]
   -- The number of elements of `M x k` with `e + 1` squarefree is bounded by the number of subsets
   -- of `[1, k]`.
   calc
@@ -186,7 +187,7 @@ theorem card_le_two_pow_mul_sqrt {x k : ℕ} : #(M x k) ≤ 2 ^ k * Nat.sqrt x :
   let M₁ := {e ∈ M x k | Squarefree (e + 1)}
   let M₂ := M (Nat.sqrt x) k
   let K := M₁ ×ˢ M₂
-  let f : ℕ × ℕ → ℕ := fun mn => (mn.2 + 1) ^ 2 * (mn.1 + 1) - 1
+  let f : ℕ × ℕ → ℕ := fun mn => (mn.2 + 1) ^ 2 * (mn.1 + 1) ∸ 1
   -- Every element of `M x k` is one less than the product `(m + 1)² * (r + 1)` with `r + 1`
   -- squarefree and `m + 1 ≤ √x`, and both `m + 1` and `r + 1` still only have prime powers
   -- smaller than or equal to `k`.
@@ -198,7 +199,7 @@ theorem card_le_two_pow_mul_sqrt {x k : ℕ} : #(M x k) ≤ 2 ^ k * Nat.sqrt x :
     obtain ⟨a, b, hab₁, hab₂⟩ := Nat.sq_mul_squarefree_of_pos' hm'
     obtain ⟨ham, hbm⟩ := Dvd.intro_left _ hab₁, Dvd.intro _ hab₁
     refine ⟨a, b, ⟨⟨⟨?_, fun p hp => ?_⟩, hab₂⟩, ⟨?_, fun p hp => ?_⟩⟩, by
-        simp_rw [hab₁, m.add_one_sub_one]⟩
+        rw [hab₁, Nat.succ_monus_one]⟩
     · exact (Nat.succ_le_succ_iff.mp (Nat.le_of_dvd hm' ham)).trans_lt hm.1
     · exact hm.2 p ⟨hp.1, hp.2.trans ham⟩
     · calc

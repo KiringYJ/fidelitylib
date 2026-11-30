@@ -5,6 +5,7 @@ Authors: Aaron Anderson
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.GCDMonoid.Finset
 public import Mathlib.Algebra.Polynomial.CancelLeads
 public import Mathlib.Algebra.Polynomial.EraseLead
@@ -434,9 +435,9 @@ theorem exists_primitive_lcm_of_isPrimitive {p q : R[X]} (hp : p.IsPrimitive) (h
       ⟨_, rfl, ⟨dvd_cancelLeads_of_dvd_of_dvd pr ps, dvd_cancelLeads_of_dvd_of_dvd qr qs⟩,
         fun rcs => rs ?_⟩
     rw [← rprim.dvd_primPart_iff_dvd s0]
-    rw [cancelLeads, tsub_eq_zero_iff_le.mpr hs, pow_zero, mul_one] at rcs
+    rw [cancelLeads, Nat.monus_eq_zero_iff_le.mpr hs, pow_zero, mul_one] at rcs
     have h :=
-      dvd_add rcs (Dvd.intro_left (C (leadingCoeff s) * X ^ (natDegree s - natDegree r)) rfl)
+      dvd_add rcs (Dvd.intro_left (C (leadingCoeff s) * X ^ (natDegree s ∸ natDegree r)) rfl)
     nontriviality R
     have hC0 := rprim.ne_zero
     rw [Ne, ← leadingCoeff_eq_zero, ← C_eq_zero] at hC0

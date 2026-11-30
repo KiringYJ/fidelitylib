@@ -51,12 +51,28 @@ open Lean Elab Command Linter
 
 namespace Mathlib.Linter
 
+/-- Split on leftmost non-overlapping separators, preserving empty fields.
+An empty separator leaves the input intact. -/
+private def splitHeaderOn (s sep : String) : List String :=
+  match sep.toList with
+  | [] => [s]
+  | first :: rest => go first rest s.toList [] [] 0
+where
+  go (first : Char) (rest : List Char) : List Char → List Char → List String → Nat → List String
+    | [], acc, parts, _ => (String.ofList acc.reverse :: parts).reverse
+    | _ :: cs, acc, parts, skip + 1 => go first rest cs acc parts skip
+    | c :: cs, acc, parts, 0 =>
+      if c == first && rest.isPrefixOf cs then
+        go first rest cs [] (String.ofList acc.reverse :: parts) rest.length
+      else go first rest cs (c :: acc) parts 0
+
 /-- `toSyntax s pattern` converts the two input strings into a `Syntax`, assuming that `pattern`
 is a substring of `s`:
 the syntax is an atom with value `pattern` whose the range is the range of `pattern` in `s`. -/
 def toSyntax (s pattern : String) (offset : String.Pos.Raw := 0) : Syntax :=
-  let beg := ((s.splitOn pattern).getD 0 "").rawEndPos.offsetBy offset
-  let fin := (((s.splitOn pattern).getD 0 "") ++ pattern).rawEndPos.offsetBy offset
+  let before := (splitHeaderOn s pattern).getD 0 ""
+  let beg := before.rawEndPos.offsetBy offset
+  let fin := (before ++ pattern).rawEndPos.offsetBy offset
   mkAtomFrom (.ofRange ⟨beg, fin⟩) pattern
 
 /-- Return if `line` looks like a correct authors line in a copyright header.
@@ -76,9 +92,9 @@ def authorsLineChecks (line : String) (offset : String.Pos.Raw) : Array (Syntax 
     stxs := stxs.push
       (toSyntax line (line.take "Authors: ".length |>.copy) offset,
        s!"The authors line should begin with 'Authors: '")
-  if (line.splitOn "  ").length != 1 then
+  if (splitHeaderOn line "  ").length != 1 then
     stxs := stxs.push (toSyntax line "  " offset, s!"Double spaces are not allowed.")
-  if (line.splitOn " and ").length != 1 then
+  if (splitHeaderOn line " and ").length != 1 then
     stxs := stxs.push (toSyntax line " and " offset, s!"Please, do not use 'and'; use ',' instead.")
   if line.back == '.' then
     stxs := stxs.push
@@ -116,14 +132,14 @@ public def copyrightHeaderChecks (copyright : String) (expectedLicense : String)
   let preprocessCopyright := (copyright.replace ",\n  " ", ").replace ",\n" ","
     |>.replace ".\nAll rights reserved." ". All rights reserved."
   -- Filter out everything after the first isolated `-/`.
-  let pieces := preprocessCopyright.splitOn "\n-/"
+  let pieces := splitHeaderOn preprocessCopyright "\n-/"
   let copyright := (pieces.getD 0 "") ++ "\n-/"
   let stdText (s : String) :=
     s!"Malformed or missing copyright header: `{s}` should be alone on its own line."
   let mut output := #[]
   if (pieces.getD 1 "\n").take 1 != "\n".toSlice then
     output := output.push (toSyntax copyright "-/", s!"{stdText "-/"}")
-  let lines := copyright.splitOn "\n"
+  let lines := splitHeaderOn copyright "\n"
   let closeComment := lines.getLastD ""
   match lines with
   | openComment :: copyrightAuthor :: license :: authorsLines =>
@@ -150,7 +166,7 @@ public def copyrightHeaderChecks (copyright : String) (expectedLicense : String)
       output := output.push
         (toSyntax copyright (copyrightAuthor.drop (copStart.length + 3)).copy,
          s!"There should be at least one copyright author, separated from the year by exactly one space.")
-    if !copyrightAuthor.endsWith copStop then
+    if !copStop.toList.isSuffixOf copyrightAuthor.toList then
       output := output.push
         (toSyntax copyright (copyrightAuthor.takeEnd copStop.length).copy,
          s!"Copyright line should end with '. All rights reserved.'")
@@ -164,7 +180,7 @@ public def copyrightHeaderChecks (copyright : String) (expectedLicense : String)
     -- comma. This excludes e.g. other comments in the copyright header.
     let authorsLine := "\n".intercalate authorsLines
     let authorsStart := (("\n".intercalate [openComment, copyrightAuthor, license, ""])).rawEndPos
-    if authorsLines.length > 1 && !authorsLines.dropLast.all (·.endsWith ",") then
+    if authorsLines.length > 1 && !authorsLines.dropLast.all (fun line => [','].isSuffixOf line.toList) then
       output := output.push ((toSyntax copyright authorsLine),
         "If an authors line spans multiple lines, \
         each line but the last must end with a trailing comma")

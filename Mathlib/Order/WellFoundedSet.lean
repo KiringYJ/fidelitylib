@@ -5,6 +5,7 @@ Authors: Aaron Anderson
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Prod.Lex
 public import Mathlib.Data.Sigma.Lex
 public import Mathlib.Order.RelIso.Set
@@ -845,12 +846,13 @@ theorem partiallyWellOrderedOn_sublistForall₂ (r : α → α → Prop) [IsPreo
     hf1.2 n n.succ n.lt_succ_self (con.symm ▸ List.SublistForall₂.nil)
   obtain ⟨g, hg⟩ := h.exists_monotone_subseq fun n => hf1.1 n _ (List.head!_mem_self (hnil n))
   have hf' :=
-    hf2 (g 0) (fun n => if n < g 0 then f n else List.tail (f (g (n - g 0))))
+    hf2 (g 0) (fun n => if n < g 0 then f n else List.tail (f (g (n ∸ g 0))))
       (fun m hm => (ite_eq_left hm).symm) ?_
   swap
-  · simp only [ite_eq_right (lt_irrefl (g 0)), Nat.sub_self]
-    rw [List.length_tail, ← Nat.pred_eq_sub_one]
-    exact Nat.pred_lt fun con => hnil _ (List.length_eq_zero_iff.1 con)
+  · simp only [ite_eq_right (lt_irrefl (g 0)), Nat.monus_self]
+    cases hfg : f (g 0) with
+    | nil => exact (hnil _ hfg).elim
+    | cons a l => exact Nat.lt_succ_self _
   rw [IsBadSeq] at hf'
   push Not at hf'
   obtain ⟨m, n, mn, hmn⟩ := hf' fun n x hx => by
@@ -860,13 +862,13 @@ theorem partiallyWellOrderedOn_sublistForall₂ (r : α → α → Prop) [IsPreo
   · apply hf1.2 m n mn
     rwa [ite_eq_left hn, ite_eq_left (mn.trans hn)] at hmn
   · obtain ⟨n', rfl⟩ := Nat.exists_eq_add_of_le (not_lt.1 hn)
-    rw [ite_eq_right hn, add_comm (g 0) n', Nat.add_sub_cancel_right] at hmn
+    rw [ite_eq_right hn, add_comm (g 0) n', Nat.add_monus_cancel_right] at hmn
     split_ifs at hmn with hm
     · apply hf1.2 m (g n') (lt_of_lt_of_le hm (g.monotone n'.zero_le))
       exact _root_.trans hmn (List.tail_sublistForall₂_self _)
-    · rw [← Nat.sub_lt_iff_lt_add' (le_of_not_gt hm)] at mn
+    · rw [← Nat.monus_lt_iff_lt_add' (le_of_not_gt hm)] at mn
       apply hf1.2 _ _ (g.lt_iff_lt.2 mn)
-      rw [← List.cons_head!_tail (hnil (g (m - g 0))), ← List.cons_head!_tail (hnil (g n'))]
+      rw [← List.cons_head!_tail (hnil (g (m ∸ g 0))), ← List.cons_head!_tail (hnil (g n'))]
       exact List.SublistForall₂.cons (hg _ _ (le_of_lt mn)) hmn
 
 theorem subsetProdLex [PartialOrder α] [Preorder β] {s : Set (α ×ₗ β)}

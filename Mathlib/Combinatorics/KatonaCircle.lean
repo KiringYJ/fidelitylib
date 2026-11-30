@@ -5,6 +5,7 @@ Authors: Ching-Tsun Chou, Chris Wong, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.Density
 public import Mathlib.Data.Fintype.Perm
 public import Mathlib.Data.Fintype.Prod
@@ -62,29 +63,30 @@ def prefixedEquiv (s : Finset X) : prefixed s ≃ Numbering s × Numbering ↑(s
           rw [mem_prefixed.1 f.2]; simpa using n.2⟩
       fst.left_inv x := by simp
       fst.right_inv n := by simp
-      snd.toFun x := ⟨f.1 x - #s, by
+      snd.toFun x := ⟨(f.1 x : _root_.Nat) ∸ #s, by
         have := (mem_prefixed.1 f.2 x).not.1 (Finset.mem_compl.1 x.2)
         simp at this ⊢
         omega⟩
       snd.invFun n :=
-        ⟨f.1.symm ⟨n + #s, Nat.add_lt_of_lt_sub <| by simpa using n.2⟩, by
+        ⟨f.1.symm ⟨n + #s, Nat.add_lt_of_lt_monus <| by simpa using n.2⟩, by
           rw [s.mem_compl, mem_prefixed.1 f.2]; simp⟩
       snd.left_inv := by
         rintro ⟨x, hx⟩
         rw [s.mem_compl, mem_prefixed.1 f.2, not_lt] at hx
-        simp [Nat.sub_add_cancel hx]
+        simp [Nat.monus_add_cancel_of_le hx]
       snd.right_inv := by rintro ⟨n, hn⟩; simp }
   invFun := fun (g, g') ↦
     { val.toFun x :=
         if hx : x ∈ s then
           g ⟨x, hx⟩ |>.castLE (Fintype.card_subtype_le _)
         else
-          g' ⟨x, by simpa⟩ |>.addNat #s |>.cast (by simp [card_le_univ])
+          g' ⟨x, by simpa⟩ |>.addNat #s |>.cast
+            (by simp [Nat.monus_add_cancel_of_le s.card_le_univ])
       val.invFun n :=
         if hn : n < #s then
           g.symm ⟨n, by simpa using hn⟩
         else
-          g'.symm ⟨n - #s, by simp; omega⟩
+          g'.symm ⟨(n : _root_.Nat) ∸ #s, by simp; omega⟩
       val.left_inv x := by
         by_cases hx : x ∈ s
         · have : g ⟨x, hx⟩ < #s := by simpa using (g ⟨x, hx⟩).2
@@ -93,7 +95,7 @@ def prefixedEquiv (s : Finset X) : prefixed s ≃ Numbering s × Numbering ↑(s
       val.right_inv n := by
         obtain hns | hsn := lt_or_ge n.1 #s
         · simp [hns]
-        · simp [hsn.not_gt, hsn, mem_compl.1 <| Subtype.prop _]
+        · simp [hsn.not_gt, Nat.monus_add_cancel_of_le hsn, mem_compl.1 <| Subtype.prop _]
       property := mem_prefixed.2 fun x ↦ by
         constructor
         · intro hx
@@ -104,10 +106,10 @@ def prefixedEquiv (s : Finset X) : prefixed s ≃ Numbering s × Numbering ↑(s
     by_cases hx : x ∈ s
     · simp [hx]
     · rw [mem_prefixed.1 f.2, not_lt] at hx
-      simp [hx]
+      simp [Nat.monus_add_cancel_of_le hx]
   right_inv g := by simp +contextual [Prod.ext_iff, DFunLike.ext_iff]
 
-lemma card_prefixed (s : Finset X) : #(prefixed s) = (#s)! * (card X - #s)! := by
+lemma card_prefixed (s : Finset X) : #(prefixed s) = (#s)! * (card X ∸ #s)! := by
   simpa [-mem_prefixed] using Fintype.card_congr (prefixedEquiv s)
 
 /- Evidence for `((card X).choose #s : ℚ≥0)⁻¹`: the binomial coefficient is positive. -/
@@ -126,7 +128,7 @@ lemma dens_prefixed (s : Finset X) : (prefixed s).dens = ((card X).choose #s : �
   rw [mul_assoc, dens_mul_card, one_mul, card_prefixed, card_numbering]
   exact_mod_cast (by simpa only [Nat.mul_assoc] using
     Nat.choose_mul_factorial_mul_factorial s.card_le_univ :
-    (card X).choose #s * ((#s)! * (card X - #s)!) = (card X)!)
+    (card X).choose #s * ((#s)! * (card X ∸ #s)!) = (card X)!)
 
 -- TODO: This can be strengthened to an iff
 lemma disjoint_prefixed_prefixed (hst : ¬ s ⊆ t) (hts : ¬ t ⊆ s) :

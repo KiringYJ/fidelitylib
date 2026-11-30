@@ -5,6 +5,7 @@ Authors: Junyan Xu
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.LinearAlgebra.Matrix.Block
 public import Mathlib.LinearAlgebra.Matrix.Charpoly.Coeff
 public import Mathlib.RingTheory.Norm.Defs
@@ -90,7 +91,7 @@ set_option quotPrecheck false in
 scoped notation "mulAuxMatBlock" => (M * auxMat M k).toSquareBlock (· = k) False
 
 lemma det_mul_corner_pow :
-    M.det * M k k ^ (Fintype.card m - 1) = M k k * (mulAuxMatBlock).det := by
+    M.det * M k k ^ (Fintype.card m ∸ 1) = M k k * (mulAuxMatBlock).det := by
   let := Prop.linearOrder
   trans (M * auxMat M k).det
   · simp [det_mul, (auxMat_blockTriangular M k).det_fintype,
@@ -130,7 +131,7 @@ lemma eval_zero_comp_det :
   simp [cornerAddX, diagonal, apply_ite]
 
 theorem comp_det_mul_pow :
-    ((M.map f).comp m m n n R).det * (f (M k k)).det ^ (Fintype.card m - 1) =
+    ((M.map f).comp m m n n R).det * (f (M k k)).det ^ (Fintype.card m ∸ 1) =
       (f (M k k)).det * (((mulAuxMatBlock).map f).comp _ _ n n R).det := by
   let := Prop.linearOrder
   trans (((M * auxMat M k).map f).comp m m n n R).det
@@ -150,7 +151,7 @@ variable {M f} in
 lemma det_det_aux
     (ih : ∀ M, (f (det M)).det = ((M.map f).comp {a // (a = k) = False} _ n n R).det) :
     ((f M.det).det - ((M.map f).comp m m n n R).det) *
-      (f (M k k)).det ^ (Fintype.card m - 1) = 0 := by
+      (f (M k k)).det ^ (Fintype.card m ∸ 1) = 0 := by
   rw [sub_mul, comp_det_mul_pow, ← det_pow, ← map_pow, ← det_mul, ← map_mul,
     det_mul_corner_pow, map_mul, det_mul, ih, sub_self]
 
@@ -169,7 +170,7 @@ theorem Matrix.det_det [Fintype m] [Fintype n] (f : S →+* Matrix n n R) :
     rw [Fintype.card_eq_zero_iff] at l
     simp_rw [Matrix.det_isEmpty, map_one, det_one]
   | succ l ih =>
-    have ⟨k⟩ := Fintype.card_pos_iff.mp (Nat.lt_of_sub_eq_succ l)
+    have ⟨k⟩ := Fintype.card_pos_iff.mp (Nat.lt_of_monus_eq_succ l)
     let f' := f.polyToMatrix
     let M' := cornerAddX M k
     have : (f' M'.det).det = ((M'.map f').comp m m n n R[X]).det := by

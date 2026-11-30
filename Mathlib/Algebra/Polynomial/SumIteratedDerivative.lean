@@ -5,6 +5,7 @@ Authors: Yuyang Zhao
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.AlgebraMap
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.Algebra.Polynomial.Degree.Lemmas
@@ -95,7 +96,7 @@ theorem sumIDeriv_map (p : R[X]) (f : R →+* S) :
   simp_rw [Polynomial.map_sum, iterate_derivative_map p f]
 
 theorem sumIDeriv_derivative (p : R[X]) : sumIDeriv (derivative p) = derivative (sumIDeriv p) := by
-  rw [sumIDeriv_apply_of_le ((natDegree_derivative_le p).trans tsub_le_self), sumIDeriv_apply,
+  rw [sumIDeriv_apply_of_le ((natDegree_derivative_le p).trans Nat.monus_le_self), sumIDeriv_apply,
     derivative_sum]
   simp_rw [← Function.iterate_succ_apply, Function.iterate_succ_apply']
 
@@ -106,7 +107,7 @@ theorem sumIDeriv_eq_self_add (p : R[X]) : sumIDeriv p = p + derivative (sumIDer
     Function.iterate_zero_apply, iterate_derivative_eq_zero (Nat.lt_succ_self _)]
 
 theorem exists_iterate_derivative_eq_factorial_smul (p : R[X]) (k : ℕ) :
-    ∃ gp : R[X], gp.natDegree ≤ p.natDegree - k ∧ derivative^[k] p = k ! • gp := by
+    ∃ gp : R[X], gp.natDegree ≤ p.natDegree ∸ k ∧ derivative^[k] p = k ! • gp := by
   refine ⟨_, (natDegree_sum_le _ _).trans ?_, iterate_derivative_eq_factorial_smul_sum p k⟩
   rw [fold_max_le]
   refine ⟨Nat.zero_le _, fun i hi => ?_⟩
@@ -123,10 +124,10 @@ variable [CommSemiring R] {A : Type*} [CommRing A] [Algebra R A]
 theorem aeval_iterate_derivative_of_lt (p : R[X]) (q : ℕ) (r : A) {p' : A[X]}
     (hp : p.map (algebraMap R A) = (X - C r) ^ q * p') {k : ℕ} (hk : k < q) :
     aeval r (derivative^[k] p) = 0 := by
-  have h (x) : (X - C r) ^ (q - (k - x)) = (X - C r) ^ 1 * (X - C r) ^ (q - (k - x) - 1) := by
-    rw [← pow_add, add_tsub_cancel_of_le]
+  have h (x) : (X - C r) ^ (q ∸ (k ∸ x)) = (X - C r) ^ 1 * (X - C r) ^ (q ∸ (k ∸ x) ∸ 1) := by
+    rw [← pow_add, Nat.add_monus_cancel_of_le]
     rw [Nat.lt_iff_add_one_le] at hk
-    exact (le_tsub_of_add_le_left hk).trans (tsub_le_tsub_left (tsub_le_self : _ ≤ k) _)
+    exact (Nat.le_monus_of_add_le' hk).trans (Nat.monus_le_monus_left (Nat.monus_le_self : _ ≤ k) _)
   rw [aeval_def, eval₂_eq_eval_map, ← iterate_derivative_map]
   simp_rw [hp, iterate_derivative_mul, iterate_derivative_X_sub_pow, ← smul_mul_assoc, smul_smul,
     h, ← mul_smul_comm, mul_assoc, ← mul_sum, eval_mul, pow_one, eval_sub, eval_X, eval_C, sub_self,
@@ -136,12 +137,13 @@ theorem aeval_iterate_derivative_self (p : R[X]) (q : ℕ) (r : A) {p' : A[X]}
     (hp : p.map (algebraMap R A) = (X - C r) ^ q * p') :
     aeval r (derivative^[q] p) = q ! • p'.eval r := by
   have h (x) (h : 1 ≤ x) (h' : x ≤ q) :
-      (X - C r) ^ (q - (q - x)) = (X - C r) ^ 1 * (X - C r) ^ (q - (q - x) - 1) := by
-    rw [← pow_add, add_tsub_cancel_of_le]
-    rwa [tsub_tsub_cancel_of_le h']
+      (X - C r) ^ (q ∸ (q ∸ x)) = (X - C r) ^ 1 * (X - C r) ^ (q ∸ (q ∸ x) ∸ 1) := by
+    rw [← pow_add, Nat.add_monus_cancel_of_le]
+    rwa [Nat.monus_monus_cancel_of_le h']
   rw [aeval_def, eval₂_eq_eval_map, ← iterate_derivative_map]
   simp_rw [hp, iterate_derivative_mul, iterate_derivative_X_sub_pow, ← smul_mul_assoc, smul_smul]
-  rw [sum_range_succ', Nat.choose_zero_right, one_mul, tsub_zero, Nat.descFactorial_self, tsub_self,
+  rw [sum_range_succ', Nat.choose_zero_right, one_mul, Nat.monus_zero,
+    Nat.descFactorial_self, Nat.monus_self,
     pow_zero, smul_mul_assoc, one_mul, Function.iterate_zero_apply, eval_add, eval_smul]
   convert! zero_add _
   rw [eval_finsetSum]
@@ -154,7 +156,7 @@ theorem aeval_iterate_derivative_self (p : R[X]) (q : ℕ) (r : A) {p' : A[X]}
 variable (A)
 
 theorem aeval_iterate_derivative_of_ge (p : R[X]) (q : ℕ) {k : ℕ} (hk : q ≤ k) :
-    ∃ gp : R[X], gp.natDegree ≤ p.natDegree - k ∧
+    ∃ gp : R[X], gp.natDegree ≤ p.natDegree ∸ k ∧
       ∀ r : A, aeval r (derivative^[k] p) = q ! • aeval r gp := by
   obtain ⟨p', p'_le, hp'⟩ := exists_iterate_derivative_eq_factorial_smul p k
   obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hk
@@ -167,11 +169,11 @@ theorem aeval_sumIDeriv_eq_eval (p : R[X]) (r : A) :
   rw [aeval_def, eval, sumIDeriv_map, eval₂_map, RingHom.id_comp]
 
 theorem aeval_sumIDeriv (p : R[X]) (q : ℕ) :
-    ∃ gp : R[X], gp.natDegree ≤ p.natDegree - q ∧
+    ∃ gp : R[X], gp.natDegree ≤ p.natDegree ∸ q ∧
       ∀ (r : A), (X - C r) ^ q ∣ p.map (algebraMap R A) →
         aeval r (sumIDeriv p) = q ! • aeval r gp := by
   have h (k) :
-      ∃ gp : R[X], gp.natDegree ≤ p.natDegree - q ∧
+      ∃ gp : R[X], gp.natDegree ≤ p.natDegree ∸ q ∧
         ∀ (r : A), (X - C r) ^ q ∣ p.map (algebraMap R A) →
           aeval r (derivative^[k] p) = q ! • aeval r gp := by
     cases lt_or_ge k q with
@@ -183,7 +185,7 @@ theorem aeval_sumIDeriv (p : R[X]) (q : ℕ) :
       rw [map_zero, smul_zero, aeval_iterate_derivative_of_lt p q r hp hk]
     | inr hk =>
       obtain ⟨gp, gp_le, h⟩ := aeval_iterate_derivative_of_ge A p q hk
-      exact ⟨gp, gp_le.trans (tsub_le_tsub_left hk _), fun r _ => h r⟩
+      exact ⟨gp, gp_le.trans (Nat.monus_le_monus_left hk _), fun r _ => h r⟩
   choose c h using h
   choose c_le hc using h
   refine ⟨(range (p.natDegree + 1)).sum c, ?_, ?_⟩
@@ -195,10 +197,10 @@ theorem aeval_sumIDeriv (p : R[X]) (q : ℕ) :
 
 theorem aeval_sumIDeriv_of_pos [Nontrivial A] [NoZeroDivisors A] (p : R[X]) {q : ℕ} (hq : 0 < q)
     (inj_amap : Function.Injective (algebraMap R A)) :
-    ∃ gp : R[X], gp.natDegree ≤ p.natDegree - q ∧
+    ∃ gp : R[X], gp.natDegree ≤ p.natDegree ∸ q ∧
       ∀ (r : A) {p' : A[X]},
-        p.map (algebraMap R A) = (X - C r) ^ (q - 1) * p' →
-        aeval r (sumIDeriv p) = (q - 1)! • p'.eval r + q ! • aeval r gp := by
+        p.map (algebraMap R A) = (X - C r) ^ (q ∸ 1) * p' →
+        aeval r (sumIDeriv p) = (q ∸ 1)! • p'.eval r + q ! • aeval r gp := by
   rcases eq_or_ne p 0 with (rfl | p0)
   · use 0
     rw [natDegree_zero]
@@ -210,7 +212,7 @@ theorem aeval_sumIDeriv_of_pos [Nontrivial A] [NoZeroDivisors A] (p : R[X]) {q :
     · rw [hp, eval_zero, smul_zero]
     exact fun h => X_sub_C_ne_zero r (eq_zero_of_pow_eq_zero h)
   let c k := if hk : q ≤ k then (aeval_iterate_derivative_of_ge A p q hk).choose else 0
-  have c_le (k) : (c k).natDegree ≤ p.natDegree - k := by
+  have c_le (k) : (c k).natDegree ≤ p.natDegree ∸ k := by
     dsimp only [c]
     split_ifs with h
     · exact (aeval_iterate_derivative_of_ge A p q h).choose_spec.1
@@ -221,24 +223,24 @@ theorem aeval_sumIDeriv_of_pos [Nontrivial A] [NoZeroDivisors A] (p : R[X]) {q :
   refine ⟨∑ x ∈ Ico q (p.natDegree + 1), c x, ?_, ?_⟩
   · refine (natDegree_sum_le _ _).trans ?_
     rw [fold_max_le]
-    exact ⟨Nat.zero_le _, fun i hi => (c_le i).trans (tsub_le_tsub_left (mem_Ico.mp hi).1 _)⟩
+    exact ⟨Nat.zero_le _, fun i hi => (c_le i).trans (Nat.monus_le_monus_left (mem_Ico.mp hi).1 _)⟩
   intro r p' hp
   have : range (p.natDegree + 1) = range q ∪ Ico q (p.natDegree + 1) := by
     rw [range_eq_Ico, range_eq_Ico, Ico_union_Ico_eq_Ico hq.le]
-    rw [← tsub_le_iff_right]
+    rw [← Nat.monus_le_iff_le_add]
     calc
-      q - 1 ≤ q - 1 + p'.natDegree := le_self_add
+      q ∸ 1 ≤ q ∸ 1 + p'.natDegree := le_self_add
       _ = (p.map <| algebraMap R A).natDegree := by
         rw [hp, natDegree_mul, natDegree_pow, natDegree_X_sub_C, mul_one,
-          ← Nat.sub_add_comm (Nat.one_le_of_lt hq)]
+          ← Nat.monus_add_comm (Nat.one_le_of_lt hq)]
         · exact pow_ne_zero _ (X_sub_C_ne_zero r)
         · rintro rfl
           rw [mul_zero, Polynomial.map_eq_zero_iff inj_amap] at hp
           exact p0 hp
       _ ≤ p.natDegree := natDegree_map_le
-  rw [← zero_add ((q - 1)! • p'.eval r)]
+  rw [← zero_add ((q ∸ 1)! • p'.eval r)]
   rw [sumIDeriv_apply, map_sum, map_sum, this]
-  have : range q = range (q - 1 + 1) := by rw [tsub_add_cancel_of_le (Nat.one_le_of_lt hq)]
+  have : range q = range (q ∸ 1 + 1) := by rw [Nat.monus_add_cancel_of_le (Nat.one_le_of_lt hq)]
   rw [sum_union, this, sum_range_succ]
   · congr 2
     · apply sum_eq_zero
@@ -256,10 +258,10 @@ end CommSemiring
 
 theorem eval_sumIDeriv_of_pos
     [CommRing R] [Nontrivial R] [NoZeroDivisors R] (p : R[X]) {q : ℕ} (hq : 0 < q) :
-    ∃ gp : R[X], gp.natDegree ≤ p.natDegree - q ∧
+    ∃ gp : R[X], gp.natDegree ≤ p.natDegree ∸ q ∧
       ∀ (r : R) {p' : R[X]},
-        p = ((X : R[X]) - C r) ^ (q - 1) * p' →
-        eval r (sumIDeriv p) = (q - 1)! • p'.eval r + q ! • eval r gp := by
+        p = ((X : R[X]) - C r) ^ (q ∸ 1) * p' →
+        eval r (sumIDeriv p) = (q ∸ 1)! • p'.eval r + q ! • eval r gp := by
   simpa using aeval_sumIDeriv_of_pos R p hq Function.injective_id
 
 end Polynomial

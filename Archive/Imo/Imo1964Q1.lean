@@ -5,6 +5,7 @@ Authors: Kevin Buzzard
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Tactic.IntervalCases
 public import Mathlib.Data.Nat.ModEq
 public import Mathlib.Tactic.Ring
@@ -38,10 +39,10 @@ end Imo1964Q1
 
 open Imo1964Q1
 
-theorem imo1964_q1a (n : ℕ) (_ : 0 < n) : 7 ∣ 2 ^ n - 1 ↔ 3 ∣ n := by
+theorem imo1964_q1a (n : ℕ) (_ : 0 < n) : 7 ∣ 2 ^ n ∸ 1 ↔ 3 ∣ n := by
   let t := n % 3
   have : t < 3 := Nat.mod_lt _ (by decide)
-  calc 7 ∣ 2 ^ n - 1 ↔ 2 ^ n ≡ 1 [MOD 7] := by
+  calc 7 ∣ 2 ^ n ∸ 1 ↔ 2 ^ n ≡ 1 [MOD 7] := by
         rw [Nat.ModEq.comm, Nat.modEq_iff_dvd']
         apply Nat.one_le_pow'
     _ ↔ 2 ^ t ≡ 1 [MOD 7] := ⟨(two_pow_mod_seven n).symm.trans, (two_pow_mod_seven n).trans⟩

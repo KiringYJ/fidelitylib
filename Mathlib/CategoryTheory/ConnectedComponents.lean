@@ -123,10 +123,17 @@ instance (j : ConnectedComponents J) : IsConnected j.Component := by
       apply Relation.ReflTransGen.head
     · apply Relation.ReflTransGen.refl
   -- Now lift the zigzag from `j₁` to `j₂` in `J` to the same thing in `j.Component`.
-  refine ⟨l.pmap f hf, ?_, by grind⟩
-  refine @List.isChain_cons_pmap_of_isChain_cons _ _ Zag _ _ f
-    (fun x y _ _ h => ?_) _ _ h₁₂ hl₁ _
-  exact zag_of_zag_obj (ConnectedComponents.ι _) h
+  refine ⟨l.pmap f hf, ?_, ?_⟩
+  · refine @List.isChain_cons_pmap_of_isChain_cons _ _ Zag _ _ f
+      (fun x y _ _ h => ?_) _ _ h₁₂ hl₁ _
+    exact zag_of_zag_obj (ConnectedComponents.ι _) h
+  · apply ObjectProperty.FullSubcategory.ext
+    cases l with
+    | nil => exact hl₂
+    | cons a l =>
+      have htail : (a :: l).pmap f hf ≠ [] := by rw [List.pmap_cons]; exact List.cons_ne_nil _ _
+      rw [List.getLast_cons htail, List.getLast_pmap]
+      exact (List.getLast_cons (List.cons_ne_nil a l)).symm.trans hl₂
 
 /-- The disjoint union of `J`'s connected components, written explicitly as a sigma-type with the
 category structure.

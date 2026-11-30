@@ -5,6 +5,7 @@ Authors: Mitchell Lee
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.ZMod.Basic
 public import Mathlib.GroupTheory.Coxeter.Basic
 public import Mathlib.Tactic.Linarith
@@ -129,16 +130,16 @@ theorem length_le_length_mul_add_right (w₁ w₂ : W) : ℓ w₁ ≤ ℓ (w₁ 
   simpa using cs.length_mul_le (w₁ * w₂) w₂⁻¹
 
 @[deprecated length_le_length_mul_add_right (since := "2026-03-25")]
-theorem length_mul_ge_length_sub_length (w₁ w₂ : W) : ℓ w₁ - ℓ w₂ ≤ ℓ (w₁ * w₂) := by
-  rw [Nat.sub_le_iff_le_add]; exact length_le_length_mul_add_right ..
+theorem length_mul_ge_length_sub_length (w₁ w₂ : W) : ℓ w₁ ∸ ℓ w₂ ≤ ℓ (w₁ * w₂) := by
+  rw [Nat.monus_le_iff_le_add]; exact length_le_length_mul_add_right ..
 
 @[deprecated length_le_length_mul_add_left (since := "2026-03-25")]
-theorem length_mul_ge_length_sub_length' (w₁ w₂ : W) : ℓ w₂ - ℓ w₁ ≤ ℓ (w₁ * w₂) := by
-  rw [Nat.sub_le_iff_le_add]; exact length_le_length_mul_add_left ..
+theorem length_mul_ge_length_sub_length' (w₁ w₂ : W) : ℓ w₂ ∸ ℓ w₁ ≤ ℓ (w₁ * w₂) := by
+  rw [Nat.monus_le_iff_le_add]; exact length_le_length_mul_add_left ..
 
 @[deprecated "use `length_le_length_mul_add_left` and `length_le_length_mul_add_right"
 (since := "2026-03-25")]
-theorem length_mul_ge_max (w₁ w₂ : W) : max (ℓ w₁ - ℓ w₂) (ℓ w₂ - ℓ w₁) ≤ ℓ (w₁ * w₂) :=
+theorem length_mul_ge_max (w₁ w₂ : W) : max (ℓ w₁ ∸ ℓ w₂) (ℓ w₂ ∸ ℓ w₁) ≤ ℓ (w₁ * w₂) :=
   max_le (length_mul_ge_length_sub_length ..) (length_mul_ge_length_sub_length' ..)
 
 /-- The homomorphism that sends each element `w : W` to the parity of the length of `w`.
@@ -246,13 +247,13 @@ theorem not_isReduced_alternatingWord (i i' : B) {m : ℕ} (hM : M i i' ≠ 0) (
       lia
     have : M i i' + 1 ≤ M i i' * 2 := by linarith [Nat.one_le_iff_ne_zero.mpr hM]
     rw [cs.prod_alternatingWord_eq_prod_alternatingWord_sub i i' _ this]
-    have : M i i' * 2 - (M i i' + 1) = M i i' - 1 := by lia
+    have : M i i' * 2 ∸ (M i i' + 1) = M i i' ∸ 1 := by lia
     rw [this]
     calc
-      ℓ (π (alternatingWord i' i (M i i' - 1)))
-      _ ≤ (alternatingWord i' i (M i i' - 1)).length := cs.length_wordProd_le _
-      _ = M i i' - 1 := length_alternatingWord _ _ _
-      _ ≤ M i i' := Nat.sub_le _ _
+      ℓ (π (alternatingWord i' i (M i i' ∸ 1)))
+      _ ≤ (alternatingWord i' i (M i i' ∸ 1)).length := cs.length_wordProd_le _
+      _ = M i i' ∸ 1 := length_alternatingWord _ _ _
+      _ ≤ M i i' := Nat.monus_le _ _
       _ < M i i' + 1 := Nat.lt_succ_self _
   | step m ih => -- Inductive step
     contrapose ih

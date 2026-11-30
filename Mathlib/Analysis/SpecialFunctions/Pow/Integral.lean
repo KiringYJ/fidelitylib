@@ -5,6 +5,7 @@ Authors: Kalle Kytölä
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 public import Mathlib.MeasureTheory.Integral.Layercake
 public import Mathlib.MeasureTheory.Constructions.HaarToSphere
@@ -115,7 +116,7 @@ lemma integrableOn_ball_of_norm_le_rpow (hd : 1 ≤ Module.finrank ℝ E) {f : E
   have : Nontrivial E := by
     apply Module.nontrivial_of_finrank_pos (R := ℝ)
     positivity
-  have hint : IntegrableOn (fun y ↦ y ^ (Module.finrank ℝ E - 1) • (C * y ^ (-α))) (Ioo 0 r) := by
+  have hint : IntegrableOn (fun y ↦ y ^ (Module.finrank ℝ E ∸ 1) • (C * y ^ (-α))) (Ioo 0 r) := by
     simp only [smul_eq_mul]
     have h_rpow : IntegrableOn (fun y ↦ y ^ ((Module.finrank ℝ E : ℝ) - 1 - α)) (Ioo 0 r) := by
       by_cases! hr : 0 < r
@@ -126,7 +127,7 @@ lemma integrableOn_ball_of_norm_le_rpow (hd : 1 ≤ Module.finrank ℝ E) {f : E
     intro y ⟨hy, _⟩
     simp only
     move_mul [C]
-    rw [← Real.rpow_natCast y (Module.finrank ℝ E - 1), ← Real.rpow_add hy]
+    rw [← Real.rpow_natCast y (Module.finrank ℝ E ∸ 1), ← Real.rpow_add hy]
     congr
     norm_cast
   rw [← integrableOn_fun_norm_addHaar μ] at hint

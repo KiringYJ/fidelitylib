@@ -5,6 +5,7 @@ Authors: Yury Kudryashov, Sébastien Gouëzel
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Calculus.Deriv.ZPow
 public import Mathlib.Analysis.SpecialFunctions.Sqrt
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
@@ -47,7 +48,7 @@ theorem strictConvexOn_pow {n : ℕ} (hn : 2 ≤ n) : StrictConvexOn ℝ (Ici 0)
   eta_expand
   simp_rw [deriv_pow_field, interior_Ici]
   exact fun x (hx : 0 < x) y _ hxy => mul_lt_mul_of_pos_left
-    (pow_lt_pow_left₀ hxy hx.le <| Nat.sub_ne_zero_of_lt hn) (by positivity)
+    (pow_lt_pow_left₀ hxy hx.le <| Nat.monus_ne_zero_of_lt hn) (by positivity)
 
 /-- `x^n`, `n : ℕ` is strictly convex on the whole real line whenever `n ≠ 0` is even. -/
 theorem Even.strictConvexOn_pow {n : ℕ} (hn : Even n) (h : n ≠ 0) :
@@ -74,7 +75,7 @@ theorem Finset.prod_nonneg_of_card_nonpos_even {α β : Type*}
         Finset.prod_const, neg_one_pow_eq_pow_mod_two, Nat.even_iff.1 h0, pow_zero, one_mul]
 
 theorem int_prod_range_nonneg (m : ℤ) (n : ℕ) (hn : Even n) :
-    0 ≤ ∏ k ∈ Finset.range n, (m - k) := by
+    0 ≤ ∏ k ∈ Finset.range n, (m - (k : _root_.Int)) := by
   rcases hn with ⟨n, rfl⟩
   induction n with
   | zero => simp
@@ -90,7 +91,7 @@ theorem int_prod_range_nonneg (m : ℤ) (n : ℕ) (hn : Even n) :
     · exact mul_nonneg (sub_nonneg_of_le hmk.le) (sub_nonneg_of_le hmk)
 
 theorem int_prod_range_pos {m : ℤ} {n : ℕ} (hn : Even n) (hm : m ∉ Ico (0 : ℤ) n) :
-    0 < ∏ k ∈ Finset.range n, (m - k) := by
+    0 < ∏ k ∈ Finset.range n, (m - (k : _root_.Int)) := by
   refine (int_prod_range_nonneg m n hn).lt_of_ne fun h => hm ?_
   rw [eq_comm, Finset.prod_eq_zero_iff] at h
   obtain ⟨a, ha, h⟩ := h

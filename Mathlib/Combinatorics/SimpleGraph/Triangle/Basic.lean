@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Field.Basic
 public import Mathlib.Algebra.Order.Ring.Abs
 public import Mathlib.Combinatorics.Enumerative.DoubleCounting
@@ -191,7 +192,8 @@ variable {G ε}
 omit [IsStrictOrderedRing 𝕜] in
 theorem farFromTriangleFree_iff :
     G.FarFromTriangleFree ε ↔ ∀ ⦃H : SimpleGraph α⦄, [DecidableRel H.Adj] → H ≤ G → H.CliqueFree 3 →
-      ε * (card α ^ 2 : ℕ) ≤ #G.edgeFinset - #H.edgeFinset := deleteFar_iff
+      ε * (card α ^ 2 : ℕ) ≤ (#G.edgeFinset : 𝕜) - (#H.edgeFinset : 𝕜) :=
+  deleteFar_iff
 
 alias ⟨farFromTriangleFree.le_card_sub_card, _⟩ := farFromTriangleFree_iff
 
@@ -204,7 +206,7 @@ variable [DecidableEq α]
 
 omit [IsStrictOrderedRing 𝕜] in
 theorem FarFromTriangleFree.cliqueFinset_nonempty' (hH : H ≤ G) (hG : G.FarFromTriangleFree ε)
-    (hcard : #G.edgeFinset - #H.edgeFinset < ε * (card α ^ 2 : ℕ)) :
+    (hcard : (#G.edgeFinset : 𝕜) - (#H.edgeFinset : 𝕜) < ε * (card α ^ 2 : ℕ)) :
     (H.cliqueFinset 3).Nonempty :=
   nonempty_of_ne_empty <|
     cliqueFinset_eq_empty_iff.not.2 fun hH' => (hG.le_card_sub_card hH hH').not_gt hcard
@@ -212,7 +214,7 @@ theorem FarFromTriangleFree.cliqueFinset_nonempty' (hH : H ≤ G) (hG : G.FarFro
 private lemma farFromTriangleFree_of_disjoint_triangles_aux {tris : Finset (Finset α)}
     (htris : tris ⊆ G.cliqueFinset 3)
     (pd : (tris : Set (Finset α)).Pairwise fun x y ↦ (x ∩ y : Set α).Subsingleton) (hHG : H ≤ G)
-    (hH : H.CliqueFree 3) : #tris ≤ #G.edgeFinset - #H.edgeFinset := by
+    (hH : H.CliqueFree 3) : #tris ≤ #G.edgeFinset ∸ #H.edgeFinset := by
   rw [← card_sdiff_of_subset (edgeFinset_mono hHG), ← card_attach]
   by_contra! hG
   have ⦃t⦄ (ht : t ∈ tris) :
@@ -244,7 +246,7 @@ lemma farFromTriangleFree_of_disjoint_triangles (tris : Finset (Finset α))
     G.FarFromTriangleFree ε := by
   rw [farFromTriangleFree_iff]
   intro H _ hG hH
-  rw [← Nat.cast_sub (card_le_card <| edgeFinset_mono hG)]
+  rw [← Nat.cast_monus (card_le_card <| edgeFinset_mono hG)]
   exact tris_big.trans
     (Nat.cast_le.2 <| farFromTriangleFree_of_disjoint_triangles_aux htris pd hG hH)
 

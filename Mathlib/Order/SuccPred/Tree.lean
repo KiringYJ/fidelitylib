@@ -5,6 +5,7 @@ Authors: Daniel Weber
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Order.SuccPred.Archimedean
 public import Mathlib.Data.Nat.Find
 public import Mathlib.Order.Atoms
@@ -35,7 +36,7 @@ variable [DecidableEq α]
 The unique atom less than an element in an `OrderBot` with archimedean predecessor.
 -/
 def findAtom (r : α) : α :=
-  Order.pred^[Nat.find (bot_le (a := r)).exists_pred_iterate - 1] r
+  Order.pred^[Nat.find (bot_le (a := r)).exists_pred_iterate ∸ 1] r
 
 @[simp]
 lemma findAtom_le (r : α) : findAtom r ≤ r :=
@@ -56,7 +57,7 @@ lemma pred_findAtom (r : α) : Order.pred (findAtom r) = ⊥ := by
       apply Nat.find_spec (bot_le (a := r)).exists_pred_iterate
     simp only [Function.iterate_zero, id_eq] at this
     simp [this]
-  · simp only [Nat.add_sub_cancel_right, ← Function.iterate_succ_apply', Nat.succ_eq_add_one]
+  · simp only [Nat.add_monus_cancel_right, ← Function.iterate_succ_apply', Nat.succ_eq_add_one]
     rw [← h]
     apply Nat.find_spec (bot_le (a := r)).exists_pred_iterate
 

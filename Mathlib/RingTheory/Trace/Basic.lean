@@ -5,6 +5,7 @@ Authors: Anne Baanen
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.FieldTheory.Galois.Basic
 public import Mathlib.FieldTheory.Minpoly.MinpolyDiv
 public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
@@ -310,8 +311,8 @@ lemma Algebra.trace_eq_zero_of_not_isSeparable (H : ¬ Algebra.IsSeparable K L) 
         ite_eq_right, neg_zero, mul_zero, LinearMap.zero_apply]
       · rw [natDegree_expand]
         intro h
-        have := Nat.dvd_sub (dvd_mul_left (p ^ (n + 1)) g.natDegree) h
-        rw [tsub_tsub_cancel_of_le, Nat.dvd_one] at this
+        have := Nat.dvd_monus (dvd_mul_left (p ^ (n + 1)) g.natDegree) h
+        rw [Nat.monus_monus_cancel_of_le, Nat.dvd_one] at this
         · obtain rfl : g = minpoly K x := by simpa [this] using hg₂
           cases hx hg₁
         · rw [Nat.one_le_iff_ne_zero]

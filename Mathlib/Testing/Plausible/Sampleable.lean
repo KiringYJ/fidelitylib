@@ -5,6 +5,7 @@ Authors: Henrik Böving, Simon Hudon
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Int.Order.Basic
 public meta import Mathlib.Data.List.Monad
 public meta import Mathlib.Data.PNat.Defs
@@ -58,18 +59,19 @@ open SampleableExt
 meta instance Rat.Arbitrary : Arbitrary Rat where
   arbitrary := do
     let size ← getSize
-    let d ← choose Int (-(size : Int)) size
-      (le_trans (Int.neg_nonpos_of_nonneg (Int.natCast_nonneg _)) (Int.natCast_nonneg _))
-    let n ← choose Nat 0 (size - 1) (Nat.zero_le _)
-    return Rat.normalize d (n + 1) (Nat.succ_ne_zero n)
+    let d ← chooseAny (Fin (size + size + 1))
+    let n ← chooseAny (Fin ((size ∸ 1) + 1))
+    return Rat.normalize ((d.val : Int) - (size : Int)) (n.val + 1)
+      (Nat.succ_ne_zero n.val)
 
 meta instance Rat.sampleableExt : SampleableExt Rat := by infer_instance
 
 
 meta instance PNat.Arbitrary : Arbitrary PNat where
   arbitrary := do
-    let n ← chooseNat
-    return Nat.succPNat n
+    let size ← getSize
+    let n ← chooseAny (Fin (size + 1))
+    return Nat.succPNat n.val
 
 meta instance PNat.sampleableExt : SampleableExt PNat := by infer_instance
 

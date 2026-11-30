@@ -210,13 +210,19 @@ lemma IsRightRegular.pow (n : ℕ) (rra : IsRightRegular a) : IsRightRegular (a 
 /-- An element `a` is left-regular if and only if a positive power of `a` is left-regular. -/
 @[to_additive]
 lemma IsLeftRegular.pow_iff (n0 : 0 < n) : IsLeftRegular (a ^ n) ↔ IsLeftRegular a where
-  mp := by rw [← Nat.succ_pred_eq_of_pos n0, pow_succ]; exact .of_mul
+  mp := by
+    obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt n0)
+    rw [pow_succ]
+    exact .of_mul
   mpr := .pow n
 
 /-- An element `a` is right-regular if and only if a positive power of `a` is right-regular. -/
 @[to_additive]
 lemma IsRightRegular.pow_iff (n0 : 0 < n) : IsRightRegular (a ^ n) ↔ IsRightRegular a where
-  mp := by rw [← Nat.succ_pred_eq_of_pos n0, pow_succ']; exact .of_mul
+  mp := by
+    obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt n0)
+    rw [pow_succ']
+    exact .of_mul
   mpr := .pow n
 
 /-- An element `a` is regular if and only if a positive power of `a` is regular. -/

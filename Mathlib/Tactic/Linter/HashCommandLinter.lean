@@ -57,8 +57,8 @@ partial def withSetOptionIn' (cmd : CommandElab) : CommandElab := fun stx => do
   else
     cmd stx
 
-/-- `allowed_commands` is the `HashSet` of `#`-commands that are allowed in 'Mathlib'. -/
-abbrev allowed_commands : Std.HashSet String := { "#adaptation_note" }
+/-- `allowed_commands` is the list of `#`-commands that are allowed in 'Mathlib'. -/
+abbrev allowed_commands : List String := ["#adaptation_note"]
 
 /-- Checks that no command beginning with `#` is present in 'Mathlib',
 except for the ones in `allowed_commands`.

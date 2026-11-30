@@ -5,6 +5,7 @@ Authors: Joseph Myers
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Fin.VecNotation
 public import Mathlib.Data.List.ChainOfFn
 public import Mathlib.Data.List.TakeWhile
@@ -194,12 +195,12 @@ lemma Path.exists_mem_fst_eq (p : Path N) (r : Fin (N + 2)) : ∃ c ∈ p.cells,
   refine (hig.lt_or_eq.resolve_left fun h => ?_).symm
   rcases Nat.eq_zero_or_pos i with hi | hi
   · simp [hi, List.getElem_zero, p.head_first_row] at h
-  · suffices r ≤ p.cells[i - 1].1 by
-      have hi' : i - 1 < i := by lia
+  · suffices r ≤ p.cells[i ∸ 1].1 by
+      have hi' : i ∸ 1 < i := by lia
       exact of_decide_eq_false (List.not_of_lt_findIdx hi') this
-    have ha : Adjacent p.cells[i - 1] p.cells[i] := by
-      convert! List.isChain_iff_getElem.1 p.valid_move_seq (i - 1) ?_
-      · simp [Nat.sub_add_cancel hi]
+    have ha : Adjacent p.cells[i ∸ 1] p.cells[i] := by
+      convert! List.isChain_iff_getElem.1 p.valid_move_seq (i ∸ 1) ?_
+      · simp [Nat.monus_add_cancel_of_le hi]
       · lia
     exact ha.le_of_lt h
 
@@ -279,8 +280,8 @@ def Path.tail (p : Path N) : Path N where
   cells := if (p.cells[1]'p.one_lt_length_cells).1 = 0 then p.cells.tail else p.cells
   nonempty := by
     split_ifs
-    · rw [← List.length_pos_iff_ne_nil, List.length_tail, Nat.sub_pos_iff_lt]
-      exact p.one_lt_length_cells
+    · rw [← List.length_pos_iff_ne_nil, List.length_tail]
+      exact Nat.monus_pos_of_lt p.one_lt_length_cells
     · exact p.nonempty
   head_first_row := by
     split_ifs with h
@@ -371,7 +372,7 @@ lemma Path.firstMonster_eq_of_findFstEq_mem {p : Path N} {m : MonsterData N}
     exact ht h
 
 lemma Path.findFstEq_fst_sub_one_mem (p : Path N) {r : Fin (N + 2)} (hr : r ≠ 0) :
-    (⟨(r : ℕ) - 1, by lia⟩, (p.findFstEq r).2) ∈ p.cells := by
+    (⟨(r : ℕ) ∸ 1, by lia⟩, (p.findFstEq r).2) ∈ p.cells := by
   rw [findFstEq_eq_find?_le]
   have h1 := p.one_lt_length_cells
   obtain ⟨cr, hcrc, hcrr⟩ := p.exists_mem_fst_eq r
@@ -398,7 +399,7 @@ lemma Path.findFstEq_fst_sub_one_mem (p : Path N) {r : Fin (N + 2)} (hr : r ≠ 
   have hdr : r ≤ ((List.dropWhile (fun c ↦ !decide (r ≤ c.1)) cells).head hd').1 := by
     simpa using cells.head_dropWhile_not (fun c ↦ !decide (r ≤ c.1)) hd'
   simp only [Adjacent, Nat.dist] at ha
-  have hrm : N + 1 + (r : ℕ) = N + 2 + (r - 1) := by lia
+  have hrm : N + 1 + (r : ℕ) = N + 2 + ((r : ℕ) ∸ 1) := by lia
   simp only [Prod.ext_iff, Fin.ext_iff]
   lia
 
@@ -413,7 +414,7 @@ lemma Path.mem_of_firstMonster_eq_some {p : Path N} {m : MonsterData N} {c : Cel
 /-- Convert a function giving the cells of a path to a `Path`. -/
 def Path.ofFn {m : ℕ} (f : Fin m → Cell N) (hm : m ≠ 0)
     (hf : (f ⟨0, Nat.pos_of_ne_zero hm⟩).1 = 0)
-    (hl : (f ⟨m - 1, Nat.sub_one_lt hm⟩).1 = ⟨N + 1, by lia⟩)
+    (hl : (f ⟨m ∸ 1, Nat.monus_one_lt hm⟩).1 = ⟨N + 1, by lia⟩)
     (ha : ∀ (i : ℕ) (hi : i + 1 < m), Adjacent (f ⟨i, Nat.lt_of_succ_lt hi⟩) (f ⟨i + 1, hi⟩)) :
     Path N where
   cells := List.ofFn f
@@ -421,13 +422,14 @@ def Path.ofFn {m : ℕ} (f : Fin m → Cell N) (hm : m ≠ 0)
   head_first_row := by
     rw [List.head_ofFn, hf]
   last_last_row := by
-    simp [Fin.last, List.getLast_ofFn, hl]
+    rw [List.getLast_ofFn]
+    exact hl
   valid_move_seq := by
     rwa [List.isChain_ofFn]
 
 lemma Path.ofFn_cells {m : ℕ} (f : Fin m → Cell N) (hm : m ≠ 0)
     (hf : (f ⟨0, Nat.pos_of_ne_zero hm⟩).1 = 0)
-    (hl : (f ⟨m - 1, Nat.sub_one_lt hm⟩).1 = ⟨N + 1, by lia⟩)
+    (hl : (f ⟨m ∸ 1, Nat.monus_one_lt hm⟩).1 = ⟨N + 1, by lia⟩)
     (ha : ∀ (i : ℕ) (hi : i + 1 < m), Adjacent (f ⟨i, Nat.lt_of_succ_lt hi⟩) (f ⟨i + 1, hi⟩)) :
     (Path.ofFn f hm hf hl ha).cells = List.ofFn f :=
   rfl
@@ -587,7 +589,7 @@ lemma Strategy.not_forcesWinIn_two (s : Strategy N) (hN : 2 ≤ N) : ¬ s.Forces
     by_cases h : m1.2 = m2.2
     · rw [Path.firstMonster_isSome]
       refine ⟨m1, ?_, h1⟩
-      have h' : m1 = (⟨(((2 : Fin (N + 2)) : ℕ) - 1 : ℕ), by omega⟩, m2.2) := by
+      have h' : m1 = (⟨(((2 : Fin (N + 2)) : ℕ) ∸ 1 : ℕ), by omega⟩, m2.2) := by
         simpa [Prod.ext_iff, h1r, h2r, h]
       nth_rw 2 [h']
       exact Path.findFstEq_fst_sub_one_mem _ two_ne_zero
@@ -607,8 +609,8 @@ lemma Strategy.ForcesWinIn.three_le {s : Strategy N} {k : ℕ} (hf : s.ForcesWin
 locate the monster there. -/
 def fn0 (N : ℕ) : Fin (2 * N + 2) → Cell N :=
   fun i ↦ if i = 0 then (0, 0) else
-    if h : (i : ℕ) < N + 2 then (1, ⟨(i : ℕ) - 1, by lia⟩) else
-    (⟨i - N, by lia⟩, ⟨N, by lia⟩)
+    if h : (i : ℕ) < N + 2 then (1, ⟨(i : ℕ) ∸ 1, by lia⟩) else
+    (⟨i ∸ N, by lia⟩, ⟨N, by lia⟩)
 
 lemma injective_fn0 (N : ℕ) : Function.Injective (fn0 N) := by
   intro ⟨a₁, _⟩ ⟨a₂, _⟩
@@ -632,8 +634,8 @@ private lemma half_bounds (i : ℕ) :
 /-- The second attempt in a winning strategy, as a function, if the monster in the second row
 is not at an edge: pass to the left of that monster then along its column. -/
 def fn1OfNotEdge {c₁ : Fin (N + 1)} (hc₁ : c₁ ≠ 0) : Fin (N + 3) → Cell N :=
-  fun i ↦ if h : (i : ℕ) ≤ 2 then (⟨(i : ℕ), by lia⟩, ⟨(c₁ : ℕ) - 1, by lia⟩) else
-    (⟨(i : ℕ) - 1, by lia⟩, c₁)
+  fun i ↦ if h : (i : ℕ) ≤ 2 then (⟨(i : ℕ), by lia⟩, ⟨(c₁ : ℕ) ∸ 1, by lia⟩) else
+    (⟨(i : ℕ) ∸ 1, by lia⟩, c₁)
 
 /-- The second attempt in a winning strategy, as a function, if the monster in the second row
 is not at an edge. -/
@@ -651,7 +653,7 @@ def path1OfNotEdge {c₁ : Fin (N + 1)} (hc₁ : c₁ ≠ 0) : Path N := Path.of
 is not at an edge: pass to the right of that monster then along its column. -/
 def fn2OfNotEdge {c₁ : Fin (N + 1)} (hc₁ : (c₁ : ℕ) ≠ N) : Fin (N + 3) → Cell N :=
   fun i ↦ if h : (i : ℕ) ≤ 2 then (⟨(i : ℕ), by lia⟩, ⟨(c₁ : ℕ) + 1, by lia⟩) else
-    (⟨(i : ℕ) - 1, by lia⟩, c₁)
+    (⟨(i : ℕ) ∸ 1, by lia⟩, c₁)
 
 /-- The third attempt in a winning strategy, as a function, if the monster in the second row
 is not at an edge. -/
@@ -692,12 +694,12 @@ def path1OfEdgeN (hN : 2 ≤ N) : Path N := (path1OfEdge0 hN).reflect
 is at the left edge and the second (zigzag) attempt encountered a monster: on the row before
 the monster was encountered, move to the following row one place earlier, proceed to the left
 edge and then along that column. -/
-def fn2OfEdge0 {r : Fin (N + 2)} (hr : (r : ℕ) ≤ N) : Fin (N + 2 * r - 1) → Cell N :=
+def fn2OfEdge0 {r : Fin (N + 2)} (hr : (r : ℕ) ≤ N) : Fin (N + 2 * r ∸ 1) → Cell N :=
   fun i ↦ if h₁ : (i : ℕ) + 2 < 2 * (r : ℕ) then
     (⟨Nat.euclideanDiv (i.val + 1) 2, by have := half_bounds (i.val + 1); lia⟩,
       ⟨i.val.euclideanDiv 2 + 1, by have := half_bounds i.val; lia⟩) else
-    if h₂ : (i : ℕ) + 2 < 3 * (r : ℕ) then (r, ⟨3 * (r : ℕ) - 3 - (i : ℕ), by lia⟩) else
-    (⟨i + 3 - 2 * r, by lia⟩, 0)
+    if h₂ : (i : ℕ) + 2 < 3 * (r : ℕ) then (r, ⟨3 * (r : ℕ) ∸ 3 ∸ (i : ℕ), by lia⟩) else
+    (⟨i + 3 ∸ 2 * r, by lia⟩, 0)
 
 lemma fn2OfEdge0_apply_eq_fn1OfEdge0_apply_of_lt {r : Fin (N + 2)} (hr : (r : ℕ) ≤ N) {i : ℕ}
     (h : i + 2 < 2 * (r : ℕ)) : fn2OfEdge0 hr ⟨i, by lia⟩ = fn1OfEdge0 N ⟨i, by lia⟩ := by
@@ -713,7 +715,7 @@ def path2OfEdge0 (hN : 2 ≤ N) {r : Fin (N + 2)} (hr2 : 2 ≤ (r : ℕ)) (hrN :
       split_ifs <;> simp [Nat.euclideanDiv_eq_zero_of_lt (by decide) (by decide : 1 < 2)] <;> lia)
     (by
       simp only [fn2OfEdge0]
-      have := half_bounds (N + 2 * (r : ℕ) - 1 - 1 + 1)
+      have := half_bounds (N + 2 * (r : ℕ) ∸ 1 ∸ 1 + 1)
       split_ifs <;> simp at * <;> lia)
     (by
       simp only [fn2OfEdge0]
@@ -782,7 +784,7 @@ lemma path0_firstMonster_eq_apply_row1 (hN : 2 ≤ N) (m : MonsterData N) :
         decide_eq_true_eq, not_exists, not_and]
       rintro i hi hix hij
       simp only [Fin.ext_iff, Fin.val_zero] at h₁
-      rw [eq_comm, Nat.sub_eq_iff_eq_add (by lia)] at hij
+      rw [eq_comm, Nat.monus_eq_iff_eq_add_right (by lia)] at hij
       have hr : row1 hN = ⟨↑i, hix⟩ := by
         simp_rw [Subtype.ext_iff, Fin.ext_iff, hi]
         rfl
@@ -806,9 +808,9 @@ lemma path1_firstMonster_of_not_edge (hN : 2 ≤ N) {m : MonsterData N} (hc₁0 
     (hc₁N : (m (row1 hN) : ℕ) ≠ N) :
     (path1 hN (m (row1 hN))).firstMonster m = none ∨
       (path1 hN (m (row1 hN))).firstMonster m =
-        some (⟨2, by lia⟩, ⟨(m (row1 hN) : ℕ) - 1, by omega⟩) := by
+        some (⟨2, by lia⟩, ⟨(m (row1 hN) : ℕ) ∸ 1, by omega⟩) := by
   suffices h : ∀ c ∈ (path1 hN (m (row1 hN))).cells, c ∉ m.monsterCells ∨
-      c = (⟨2, by lia⟩, ⟨(m (row1 hN) : ℕ) - 1, by omega⟩) by
+      c = (⟨2, by lia⟩, ⟨(m (row1 hN) : ℕ) ∸ 1, by omega⟩) by
     simp only [Path.firstMonster]
     by_cases hn : List.find? (fun x ↦ decide (x ∈ m.monsterCells))
                              (path1 hN (m (row1 hN))).cells = none
@@ -834,7 +836,7 @@ lemma path1_firstMonster_of_not_edge (hN : 2 ≤ N) {m : MonsterData N} (hc₁0 
       have hN' : 1 ≤ N := by lia
       rw [m.mk_mem_monsterCells_iff_of_le (le_refl _) hN', ← ne_eq, ← Fin.val_ne_iff]
       rw [← Fin.val_ne_iff] at hc₁0
-      exact (Nat.sub_one_lt hc₁0).ne'
+      exact (Nat.monus_one_lt hc₁0).ne'
     · exact .inr rfl
   · refine .inl ?_
     simp only [MonsterData.monsterCells, Set.mem_range, Prod.mk.injEq, Fin.ext_iff,

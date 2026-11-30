@@ -5,6 +5,7 @@ Authors: Riccardo Brasca
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.LinearAlgebra.FreeModule.IdealQuotient
 public import Mathlib.NumberTheory.Cyclotomic.Discriminant
 public import Mathlib.NumberTheory.NumberField.Cyclotomic.Embeddings
@@ -50,21 +51,21 @@ theorem discr_prime_pow_ne_two' [IsCyclotomicExtension {p ^ (k + 1)} ℚ K]
     (hζ : IsPrimitiveRoot ζ (p ^ (k + 1))) (hk : p ^ (k + 1) ≠ 2) :
     discr ℚ (hζ.subOnePowerBasis ℚ).basis =
       (-1) ^ (Nat.euclideanDiv (p ^ (k + 1)).totient 2) *
-        p ^ (p ^ k * ((p - 1) * (k + 1) - 1)) := by
+        p ^ (p ^ k * ((p ∸ 1) * (k + 1) ∸ 1)) := by
   rw [← discr_prime_pow_ne_two hζ (cyclotomic.irreducible_rat (NeZero.pos _)) hk]
   exact hζ.discr_zeta_eq_discr_zeta_sub_one.symm
 
 theorem discr_odd_prime' [IsCyclotomicExtension {p} ℚ K] (hζ : IsPrimitiveRoot ζ p) (hodd : p ≠ 2) :
-    discr ℚ (hζ.subOnePowerBasis ℚ).basis = (-1) ^ (Nat.euclideanDiv (p - 1) 2) * p ^ (p - 2) := by
+    discr ℚ (hζ.subOnePowerBasis ℚ).basis = (-1) ^ (Nat.euclideanDiv (p ∸ 1) 2) * p ^ (p ∸ 2) := by
   rw [← discr_odd_prime hζ (cyclotomic.irreducible_rat hp.out.pos) hodd]
   exact hζ.discr_zeta_eq_discr_zeta_sub_one.symm
 
 /-- The discriminant of the power basis given by `ζ - 1`. Beware that in the cases `p ^ k = 1` and
-`p ^ k = 2` the formula uses `1 / 2 = 0` and `0 - 1 = 0`. It is useful only to have a uniform
+`p ^ k = 2` the formula uses `1 / 2 = 0` and `0 ∸ 1 = 0`. It is useful only to have a uniform
 result. See also `IsCyclotomicExtension.Rat.discr_prime_pow_eq_unit_mul_pow'`. -/
 theorem discr_prime_pow' [IsCyclotomicExtension {p ^ k} ℚ K] (hζ : IsPrimitiveRoot ζ (p ^ k)) :
     discr ℚ (hζ.subOnePowerBasis ℚ).basis =
-      (-1) ^ (Nat.euclideanDiv (p ^ k).totient 2) * p ^ (p ^ (k - 1) * ((p - 1) * k - 1)) := by
+      (-1) ^ (Nat.euclideanDiv (p ^ k).totient 2) * p ^ (p ^ (k ∸ 1) * ((p ∸ 1) * k ∸ 1)) := by
   rw [← discr_prime_pow hζ (cyclotomic.irreducible_rat (NeZero.pos _))]
   exact hζ.discr_zeta_eq_discr_zeta_sub_one.symm
 
@@ -338,7 +339,7 @@ set_option backward.isDefEq.respectTransparency.types false in
 /-- The norm, relative to `ℤ`, of `ζ ^ p ^ s - 1` in a `p ^ (k + 1)`-th cyclotomic extension of `ℚ`
 is `p ^ p ^ s` if `s ≤ k` and `p ^ (k - s + 1) ≠ 2`. -/
 lemma norm_toInteger_pow_sub_one_of_prime_pow_ne_two [IsCyclotomicExtension {p ^ (k + 1)} ℚ K]
-    (hζ : IsPrimitiveRoot ζ (p ^ (k + 1))) {s : ℕ} (hs : s ≤ k) (htwo : p ^ (k - s + 1) ≠ 2) :
+    (hζ : IsPrimitiveRoot ζ (p ^ (k + 1))) {s : ℕ} (hs : s ≤ k) (htwo : p ^ (k ∸ s + 1) ≠ 2) :
     Algebra.norm ℤ (hζ.toInteger ^ p ^ s - 1) = p ^ p ^ s := by
   have : NumberField K := IsCyclotomicExtension.numberField {p ^ (k + 1)} ℚ K
   rw [Algebra.norm_eq_iff ℤ (Sₘ := K) (Rₘ := ℚ) le_rfl]
@@ -360,7 +361,7 @@ lemma norm_toInteger_pow_sub_one_of_prime_ne_two [IsCyclotomicExtension {p ^ (k 
     (hζ : IsPrimitiveRoot ζ (p ^ (k + 1))) {s : ℕ} (hs : s ≤ k) (hodd : p ≠ 2) :
     Algebra.norm ℤ (hζ.toInteger ^ p ^ s - 1) = p ^ p ^ s := by
   refine hζ.norm_toInteger_pow_sub_one_of_prime_pow_ne_two hs (fun h ↦ hodd ?_)
-  apply eq_of_prime_pow_eq hp.out.prime Nat.prime_two.prime (k - s).succ_pos
+  apply eq_of_prime_pow_eq hp.out.prime Nat.prime_two.prime (k ∸ s).succ_pos
   rwa [pow_one]
 
 set_option backward.isDefEq.respectTransparency.types false in
@@ -438,14 +439,14 @@ theorem not_exists_int_prime_dvd_sub_of_prime_pow_ne_two
   intro ⟨n, x, h⟩
   -- Let `pB` be the power basis of `𝓞 K` given by powers of `ζ`.
   let pB := hζ.integralPowerBasisOfPrimePow
-  have hdim : pB.dim = p ^ k * (↑p - 1) := by
-    simp [integralPowerBasisOfPrimePow_dim, pB, Nat.totient_prime_pow hp.1 (Nat.zero_lt_succ k)]
+  have hdim : pB.dim = p ^ k * (p ∸ 1) :=
+    hζ.integralPowerBasisOfPrimePow_dim.trans (Nat.totient_prime_pow_succ hp.out k)
   replace hdim : 1 < pB.dim := by
     rw [Nat.one_lt_iff_ne_zero_and_ne_one, hdim]
-    refine ⟨by simp only [ne_eq, mul_eq_zero, NeZero.ne _, Nat.sub_eq_zero_iff_le, false_or,
+    refine ⟨by simp only [ne_eq, mul_eq_zero, NeZero.ne _, Nat.monus_eq_zero_iff_le, false_or,
       not_le, Nat.Prime.one_lt hp.out], ne_of_gt ?_⟩
     by_cases hk : k = 0
-    · simp only [hk, zero_add, pow_one, pow_zero, one_mul, Nat.lt_sub_iff_add_lt,
+    · simp only [hk, zero_add, pow_one, pow_zero, one_mul, Nat.lt_monus_iff_add_lt,
         Nat.reduceAdd] at htwo ⊢
       exact htwo.symm.lt_of_le hp.1.two_le
     · exact one_lt_mul_of_lt_of_le (one_lt_pow₀ hp.1.one_lt hk)
@@ -615,12 +616,12 @@ variable [CharZero K]
 
 set_option backward.defeqAttrib.useBackward true in
 /-- We compute the absolute discriminant of a `p ^ k`-th cyclotomic field.
-  Beware that in the cases `p ^ k = 1` and `p ^ k = 2` the formula uses `1 / 2 = 0` and `0 - 1 = 0`.
+  Beware that in the cases `p ^ k = 1` and `p ^ k = 2` the formula uses `1 / 2 = 0` and `0 ∸ 1 = 0`.
   See also the results below. -/
 theorem discr_prime_pow [IsCyclotomicExtension {p ^ k} ℚ K] :
     haveI : NumberField K := IsCyclotomicExtension.numberField {p ^ k} ℚ K
     NumberField.discr K =
-    (-1) ^ (Nat.euclideanDiv (p ^ k).totient 2) * p ^ (p ^ (k - 1) * ((p - 1) * k - 1)) := by
+    (-1) ^ (Nat.euclideanDiv (p ^ k).totient 2) * p ^ (p ^ (k ∸ 1) * ((p ∸ 1) * k ∸ 1)) := by
   have hζ := IsCyclotomicExtension.zeta_spec (p ^ k) ℚ K
   have : NumberField K := IsCyclotomicExtension.numberField {p ^ k} ℚ K
   let pB₁ := integralPowerBasisOfPrimePow hζ
@@ -645,23 +646,23 @@ open Nat in
 theorem discr_prime_pow_succ [IsCyclotomicExtension {p ^ (k + 1)} ℚ K] :
     haveI : NumberField K := IsCyclotomicExtension.numberField {p ^ (k + 1)} ℚ K
     NumberField.discr K =
-    (-1) ^ (Nat.euclideanDiv (p ^ k * (p - 1)) 2) * p ^ (p ^ k * ((p - 1) * (k + 1) - 1)) := by
-  simpa [totient_prime_pow hp.out (succ_pos k)] using discr_prime_pow p (k + 1) K
+    (-1) ^ (Nat.euclideanDiv (p ^ k * (p ∸ 1)) 2) * p ^ (p ^ k * ((p ∸ 1) * (k + 1) ∸ 1)) := by
+  simpa [totient_prime_pow_succ hp.out] using! discr_prime_pow p (k + 1) K
 
 /-- We compute the absolute discriminant of a `p`-th cyclotomic field where `p` is prime. -/
 theorem discr_prime [IsCyclotomicExtension {p} ℚ K] :
     haveI : NumberField K := IsCyclotomicExtension.numberField {p} ℚ K
-    NumberField.discr K = (-1) ^ (Nat.euclideanDiv (p - 1) 2) * p ^ (p - 2) := by
+    NumberField.discr K = (-1) ^ (Nat.euclideanDiv (p ∸ 1) 2) * p ^ (p ∸ 2) := by
   have : IsCyclotomicExtension {p ^ (0 + 1)} ℚ K := by
     rw [zero_add, pow_one]
     infer_instance
   rw [discr_prime_pow_succ p 0 K]
-  simp [Nat.sub_sub]
+  simp [Nat.monus_monus]
 
 open Nat in
 private def discrDenominator (n : ℕ) : ℕ :=
-  ∏ p ∈ n.primeFactors.attach, p.val ^ Nat.euclideanDiv (φ n) (p.val - 1)
-    (Nat.ne_of_gt (Nat.sub_pos_of_lt (prime_of_mem_primeFactors p.property).one_lt))
+  ∏ p ∈ n.primeFactors.attach, p.val ^ Nat.euclideanDiv (φ n) (p.val ∸ 1)
+    (Nat.ne_of_gt (Nat.monus_pos_of_lt (prime_of_mem_primeFactors p.property).one_lt))
 
 private theorem discrDenominator_one : discrDenominator 1 = 1 := by
   apply Finset.prod_eq_one
@@ -680,16 +681,17 @@ open Nat in
 private theorem discrDenominator_mul {a b : ℕ} (ha : a ≠ 0) (hb : b ≠ 0) (h : a.Coprime b) :
     discrDenominator (a * b) = discrDenominator a ^ φ b * discrDenominator b ^ φ a := by
   let weight (n p : ℕ) := if hp : p.Prime then
-    p ^ Nat.euclideanDiv (φ n) (p - 1) (Nat.ne_of_gt (Nat.sub_pos_of_lt hp.one_lt)) else 1
+    p ^ Nat.euclideanDiv (φ n) (p ∸ 1) (Nat.ne_of_gt (Nat.monus_pos_of_lt hp.one_lt)) else 1
   have hprod (n : ℕ) : discrDenominator n = n.primeFactors.prod (weight n) := by
     rw [discrDenominator, ← Finset.prod_attach n.primeFactors (weight n)]
     exact Finset.prod_congr rfl fun p _ ↦ by
       simp only [weight, dite_eq_left (prime_of_mem_primeFactors p.property)]
   have hweight {n m p : ℕ} (hcop : n.Coprime m) (hp : p ∈ n.primeFactors) :
       weight (n * m) p = weight n p ^ φ m := by
-    have hd : p - 1 ∣ φ n := p.totient_prime (prime_of_mem_primeFactors hp) ▸
-      totient_dvd_of_dvd (dvd_of_mem_primeFactors hp)
-    have hp₁ := Nat.sub_pos_of_lt (prime_of_mem_primeFactors hp).one_lt
+    have hd : p ∸ 1 ∣ φ n := by
+      simpa only [totient_prime (prime_of_mem_primeFactors hp)] using!
+        totient_dvd_of_dvd (dvd_of_mem_primeFactors hp)
+    have hp₁ := Nat.monus_pos_of_lt (prime_of_mem_primeFactors hp).one_lt
     have hprod := Nat.mul_euclideanDiv_cancel hp₁.ne' hd
     simp only [weight, dite_eq_left (prime_of_mem_primeFactors hp), ← pow_mul, Nat.totient_mul hcop]
     congr 1
@@ -737,8 +739,8 @@ theorem discr [hK : IsCyclotomicExtension {n} ℚ K] :
     haveI : NumberField K := IsCyclotomicExtension.numberField {n} ℚ K
     discr K = (-1) ^ Nat.euclideanDiv (φ n) 2 *
       (Nat.euclideanDiv (n ^ φ n) (∏ p ∈ n.primeFactors.attach,
-        p.val ^ Nat.euclideanDiv (φ n) (p.val - 1)
-          (Nat.ne_of_gt (Nat.sub_pos_of_lt (prime_of_mem_primeFactors p.property).one_lt)))
+        p.val ^ Nat.euclideanDiv (φ n) (p.val ∸ 1)
+          (Nat.ne_of_gt (Nat.monus_pos_of_lt (prime_of_mem_primeFactors p.property).one_lt)))
       (Finset.prod_ne_zero_iff.mpr fun p _ ↦
         pow_ne_zero _ (prime_of_mem_primeFactors p.property).ne_zero) : ℤ) := by
   have : NumberField K := IsCyclotomicExtension.numberField {n} ℚ K
@@ -754,7 +756,7 @@ theorem discr [hK : IsCyclotomicExtension {n} ℚ K] :
     cases k with
     | zero => simp [discrMagnitude, discrDenominator_one]
     | succ k =>
-      simpa only [Int.reduceNeg, add_tsub_cancel_right, Int.natAbs_mul, Int.natAbs_pow,
+      simpa only [Int.reduceNeg, Nat.add_monus_cancel_right, Int.natAbs_mul, Int.natAbs_pow,
         IsUnit.neg_iff, isUnit_one, Int.natAbs_of_isUnit, one_pow, Int.natAbs_natCast, one_mul]
         using! (Nat.prime_pow_pow_totient_ediv_prod hp k.zero_lt_succ).symm
   | coprime n₁ n₂ hn₁ hn₂ h hK₁ hK₂ =>
@@ -793,8 +795,8 @@ theorem discr [hK : IsCyclotomicExtension {n} ℚ K] :
 theorem natAbs_discr [hK : IsCyclotomicExtension {n} ℚ K] :
     haveI : NumberField K := IsCyclotomicExtension.numberField {n} ℚ K
     (NumberField.discr K).natAbs = Nat.euclideanDiv (n ^ φ n)
-      (∏ p ∈ n.primeFactors.attach, p.val ^ Nat.euclideanDiv (φ n) (p.val - 1)
-        (Nat.ne_of_gt (Nat.sub_pos_of_lt (Nat.prime_of_mem_primeFactors p.property).one_lt)))
+      (∏ p ∈ n.primeFactors.attach, p.val ^ Nat.euclideanDiv (φ n) (p.val ∸ 1)
+        (Nat.ne_of_gt (Nat.monus_pos_of_lt (Nat.prime_of_mem_primeFactors p.property).one_lt)))
       (Finset.prod_ne_zero_iff.mpr fun p _ ↦
         pow_ne_zero _ (Nat.prime_of_mem_primeFactors p.property).ne_zero) := by
   have : NumberField K := IsCyclotomicExtension.numberField {n} ℚ K

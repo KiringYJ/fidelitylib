@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.NAry
 public import Mathlib.Data.Finset.Slice
 public import Mathlib.Data.Set.Sups
@@ -652,13 +653,13 @@ variable [DecidableEq α]
 variable {α : Type*} [DecidableEq α] [Fintype α] {𝒜 : Finset (Finset α)} {n : ℕ}
 
 protected lemma _root_.Set.Sized.compls (h𝒜 : (𝒜 : Set (Finset α)).Sized n) :
-    (𝒜ᶜˢ : Set (Finset α)).Sized (Fintype.card α - n) :=
+    (𝒜ᶜˢ : Set (Finset α)).Sized (Fintype.card α ∸ n) :=
   Finset.forall_mem_compls.2 <| fun s hs ↦ by rw [Finset.card_compl, h𝒜 hs]
 
 lemma sized_compls (hn : n ≤ Fintype.card α) :
-    (𝒜ᶜˢ : Set (Finset α)).Sized n ↔ (𝒜 : Set (Finset α)).Sized (Fintype.card α - n) where
+    (𝒜ᶜˢ : Set (Finset α)).Sized n ↔ (𝒜 : Set (Finset α)).Sized (Fintype.card α ∸ n) where
   mp h𝒜 := by simpa using h𝒜.compls
-  mpr h𝒜 := by simpa only [Nat.sub_sub_self hn] using h𝒜.compls
+  mpr h𝒜 := by simpa only [Nat.monus_monus_cancel_of_le hn] using h𝒜.compls
 
 end Compls
 end Finset

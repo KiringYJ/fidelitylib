@@ -5,6 +5,7 @@ Authors: Antoine Labelle
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Fin.Basic
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Data.Finset.Sort
@@ -34,12 +35,12 @@ open Finset
 
 namespace Imo1994Q1
 
-theorem tedious (m : ℕ) (k : Fin (m + 1)) : m - ((m + 1 - ↑k) + m) % (m + 1) = ↑k := by
+theorem tedious (m : ℕ) (k : Fin (m + 1)) : m ∸ ((m + 1 ∸ ↑k) + m) % (m + 1) = ↑k := by
   obtain ⟨k, hk⟩ := k
   rw [Nat.lt_succ_iff, le_iff_exists_add] at hk
   rcases hk with ⟨c, rfl⟩
-  have : (k + c + 1 - k) + (k + c) = c + (k + c + 1) := by lia
-  rw [Fin.val_mk, this, Nat.add_mod_right, Nat.mod_eq_of_lt, Nat.add_sub_cancel]
+  have : (k + c + 1 ∸ k) + (k + c) = c + (k + c + 1) := by lia
+  rw [Fin.val_mk, this, Nat.add_mod_right, Nat.mod_eq_of_lt, Nat.add_monus_cancel_right]
   lia
 
 end Imo1994Q1
@@ -88,4 +89,9 @@ theorem imo1994_q1 (n : ℕ) (m : ℕ) (A : Finset ℕ) (hm : #A = m + 1)
     rw [← a.strictMono.lt_iff_lt, hj]
     simpa using (hrange (a i) (ha i)).1
   -- A set of size `k+1` embed in one of size `k`, which yields a contradiction
-  simpa [Fin.val_sub, tedious, rev] using card_le_card hf
+  have hc := card_le_card hf
+  simp only [card_map, Fin.card_Icc, Fin.card_Ioc, Fin.val_zero, Nat.monus_zero, rev,
+    Equiv.subLeft_apply, Fin.val_sub, Fin.val_last] at hc
+  change (k : ℕ) + 1 ≤ m ∸ ((m + 1 ∸ (k : ℕ)) + m) % (m + 1) at hc
+  rw [tedious] at hc
+  exact Nat.not_succ_le_self _ hc

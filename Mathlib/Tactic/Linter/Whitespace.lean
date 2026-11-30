@@ -5,6 +5,7 @@ Authors: Damiano Testa
 -/
 module
 
+public meta import Mathlib.Data.Nat.Monus.Defs
 -- Import this linter explicitly to ensure that
 -- this file has a valid copyright header and module docstring.
 public import Mathlib.Tactic.Linter.Header  -- shake: keep
@@ -128,9 +129,9 @@ Add a new `FormatError` `f` to the array `fs`, trying, as much as possible, to m
 def pushFormatError (fs : Array FormatError) (f : FormatError) : Array FormatError :=
   -- If there are no errors already, we simply add the new one.
   if fs.isEmpty then fs.push f else
-  let back := fs.back!
+  let back := fs[fs.size ∸ 1]!
   -- If the latest error is of a different kind than the new one, we simply add the new one.
-  if back.msg != f.msg || back.srcNat - back.length != f.srcNat then fs.push f else
+  if back.msg != f.msg || back.srcNat ∸ back.length != f.srcNat then fs.push f else
   -- Otherwise, we are adding a further error of the same kind and we therefore merge the two.
   fs.pop.push {back with length := back.length + f.length, srcStartPos := f.srcEndPos}
 

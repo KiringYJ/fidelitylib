@@ -5,6 +5,7 @@ Authors: Johannes Hölzl, Mario Carneiro, Kyle Miller
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Fintype.EquivFin
 public import Mathlib.Tactic.Nontriviality
 
@@ -817,7 +818,7 @@ theorem Finite.card_toFinset {s : Set α} [Fintype s] (h : s.Finite) :
   Eq.symm <| Fintype.card_of_finset' _ fun _ ↦ h.mem_toFinset
 
 theorem card_ne_eq [Fintype α] (a : α) [Fintype { x : α | x ≠ a }] :
-    Fintype.card { x : α | x ≠ a } = Fintype.card α - 1 := by
+    Fintype.card { x : α | x ≠ a } = Fintype.card α ∸ 1 := by
   have := Classical.decEq α
   rw [← toFinset_card, toFinset_ofPred, Finset.filter_ne',
     Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ]

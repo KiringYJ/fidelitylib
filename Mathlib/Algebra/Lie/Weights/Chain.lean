@@ -10,6 +10,7 @@ public import Mathlib.Algebra.Lie.Weights.Cartan
 public import Mathlib.Algebra.Order.Group.Pointwise.Interval
 public import Mathlib.RingTheory.Finiteness.Nilpotent
 public import Mathlib.Data.Int.Interval
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Order.Filter.Cofinite
 
 /-!
@@ -263,8 +264,7 @@ defined for `α ≠ 0`; for `α = 0`, every `n` has this property. -/
 noncomputable
 def chainTopCoeff (hα : α ≠ 0) : ℕ :=
   letI := Classical.propDecidable
-  Nat.pred <| Nat.find (show ∃ n, genWeightSpace M (n • α + β : L → R) = ⊥ from
-    (eventually_genWeightSpace_smul_add_eq_bot M α β hα).exists)
+  Nat.find (eventually_genWeightSpace_smul_add_eq_bot M α β hα).exists ∸ 1
 
 /-- This is the largest `n : ℕ` such that `-i • α + β` is a weight for all `0 ≤ i ≤ n`. It is
 defined for `α ≠ 0`. -/
@@ -287,8 +287,8 @@ lemma chainTopCoeff_add_one :
       Nat.find (eventually_genWeightSpace_smul_add_eq_bot M α β hα).exists := by
   classical
   rw [chainTopCoeff]
-  apply Nat.succ_pred_eq_of_pos
-  rw [zero_lt_iff]
+  apply Nat.monus_add_cancel_of_le
+  rw [Nat.one_le_iff_ne_zero]
   intro e
   have : genWeightSpace M (0 • α + β : L → R) = ⊥ := by
     rw [← e]

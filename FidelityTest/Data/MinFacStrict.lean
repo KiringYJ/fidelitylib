@@ -1,3 +1,4 @@
+import Mathlib.Data.Nat.Monus
 import Mathlib.Data.Nat.Prime.Basic
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.NormNum.Prime
@@ -49,7 +50,7 @@ example : Nat.minFac 0 = 2 := Nat.minFac_zero
 
 example : Nat.minFac 91 = 7 := by norm_num1
 
-example : Nat.minFac (2 ^ 19 - 1) = 2 ^ 19 - 1 := by norm_num1
+example : Nat.minFac (2 ^ 19 ∸ 1) = 2 ^ 19 ∸ 1 := by norm_num1
 
 example (n : ℕ) (hn : n ≠ 1) : (Nat.minFac n).Prime := Nat.minFac_prime hn
 

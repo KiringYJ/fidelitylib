@@ -198,8 +198,8 @@ theorem monomial_dvd_monomial {r s : R} {i j : σ →₀ ℕ} :
     · exact ⟨Or.inl hj, hj.symm ▸ dvd_zero _⟩
   · rintro ⟨h | hij, d, rfl⟩
     · simp_rw [h, monomial_zero, dvd_zero]
-    · refine ⟨monomial (j - i) d, ?_⟩
-      rw [monomial_mul_monomial, add_tsub_cancel_of_le hij]
+    · obtain ⟨k, rfl⟩ := exists_add_of_le hij
+      exact ⟨monomial k d, (monomial_mul_monomial ..).symm⟩
 
 @[simp]
 theorem monomial_one_dvd_monomial_one [Nontrivial R] {i j : σ →₀ ℕ} :
@@ -352,9 +352,9 @@ theorem dvd_monomial_mul_iff_exists [IsCancelMulZero R] {n : σ →₀ ℕ} :
         rw [Finsupp.support_nonempty_iff]
         intro hn'
         simp [hn'] at hn
-      let n' := n - Finsupp.single i 1
+      let n' := n ∸ Finsupp.single i 1
       have hn' : n' + Finsupp.single i 1 = n := by
-        apply Finsupp.sub_add_single_one_cancel
+        apply Finsupp.monus_add_single_one_cancel
         rwa [← Finsupp.mem_support_iff]
       have hnn' : n' ≤ n := by simp [← hn']
       have hd' : n'.degree = d := by
@@ -369,7 +369,8 @@ theorem dvd_monomial_mul_iff_exists [IsCancelMulZero R] {n : σ →₀ ℕ} :
         use m + Finsupp.single i 1, r, ?_, hr
         · simp [monomial_add_single, pow_one, mul_comm _ (X i), mul_assoc, ← hp]
         · simpa [← hn'] using hm
-    · rw [hp, ← add_tsub_cancel_of_le hmn, ← mul_one 1, ← monomial_mul_monomial, mul_one, mul_assoc]
+    · obtain ⟨k, rfl⟩ := exists_add_of_le hmn
+      rw [hp, ← mul_one 1, ← monomial_mul_monomial, mul_one, mul_assoc]
       apply mul_dvd_mul dvd_rfl
       apply dvd_mul_of_dvd_right hrq
 

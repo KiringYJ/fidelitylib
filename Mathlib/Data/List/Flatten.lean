@@ -41,7 +41,13 @@ protected theorem Sublist.flatMap_right (l : List α) {f g : α → List β} (h 
 left with a list of length `1` made of the `i`-th element of the original list. -/
 theorem drop_take_succ_eq_cons_getElem (L : List α) (i : Nat) (h : i < L.length) :
     (L.take (i + 1)).drop i = [L[i]] := by
-  induction L generalizing i with grind
+  induction L generalizing i with
+  | nil => exact (Nat.not_lt_zero _ h).elim
+  | cons a L ih =>
+    cases i with
+    | zero => rfl
+    | succ i =>
+      exact ih i (Nat.lt_of_succ_lt_succ h)
 
 /-- We can rebracket `x ++ (l₁ ++ x) ++ (l₂ ++ x) ++ ... ++ (lₙ ++ x)` to
 `(x ++ l₁) ++ (x ++ l₂) ++ ... ++ (x ++ lₙ) ++ x` where `L = [l₁, l₂, ..., lₙ]`. -/
@@ -64,7 +70,10 @@ theorem getLast_getLast_eq_getLast_flatten {l : List (List α)}
     (hl : l ≠ []) (hl' : l.getLast hl ≠ []) :
     (l.getLast hl).getLast hl' =
       l.flatten.getLast (flatten_ne_nil_iff.2 ⟨_, getLast_mem hl, hl'⟩) := by
-  cases eq_nil_or_concat l with grind
+  rcases eq_nil_or_concat l with rfl | ⟨l, t, rfl⟩
+  · contradiction
+  · have ht : t ≠ [] := by simpa [concat_eq_append, getLast_append_right] using hl'
+    simp [concat_eq_append, ht]
 
 /-- See also `getLast_getLast_eq_getLast_flatten`, which switches around the proof obligations. -/
 theorem getLast_flatten_eq_getLast_getLast {l : List (List α)}

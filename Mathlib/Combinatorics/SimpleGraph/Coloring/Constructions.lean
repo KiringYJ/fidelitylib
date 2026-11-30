@@ -5,6 +5,7 @@ Authors: Iván Renison
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Bipartite
 public import Mathlib.Combinatorics.SimpleGraph.Coloring.Vertex
 public import Mathlib.Combinatorics.SimpleGraph.CompleteMultipartite
@@ -108,7 +109,7 @@ theorem chromaticNumber_cycleGraph_of_even (n : ℕ) (h : 2 ≤ n) (hEven : Even
 
 /-- Tricoloring of a cycle graph -/
 def cycleGraph.tricoloring (n : ℕ) (h : 2 ≤ n) : Coloring (cycleGraph n)
-    (Fin 3) := Coloring.mk (fun u ↦ if u.val = n - 1 then 2 else ⟨u.val % 2, by lia⟩) <| by
+    (Fin 3) := Coloring.mk (fun u ↦ if u.val = n ∸ 1 then 2 else ⟨u.val % 2, by lia⟩) <| by
     intro u v hadj
     match n with
     | 0 => exact u.elim0
@@ -138,12 +139,12 @@ theorem chromaticNumber_cycleGraph_of_odd (n : ℕ) (h : 2 ≤ n) (hOdd : Odd n)
   have hc := (cycleGraph.tricoloring n h).colorable
   apply le_antisymm
   · apply hc.chromaticNumber_le
-  · have hn3 : n - 3 + 3 = n := by
-      refine Nat.sub_add_cancel (Nat.succ_le_of_lt (Nat.lt_of_le_of_ne h ?_))
+  · have hn3 : n ∸ 3 + 3 = n := by
+      refine Nat.monus_add_cancel_of_le (Nat.succ_le_of_lt (Nat.lt_of_le_of_ne h ?_))
       intro h2
       rw [← h2] at hOdd
       exact (Nat.not_odd_iff.mpr rfl) hOdd
-    let w : (cycleGraph (n - 3 + 3)).Walk 0 0 := cycleGraph.cycle (n - 3)
+    let w : (cycleGraph (n ∸ 3 + 3)).Walk 0 0 := cycleGraph.cycle (n ∸ 3)
     have hOdd' : Odd w.length := by
       rw [cycleGraph.length_cycle, hn3]
       exact hOdd

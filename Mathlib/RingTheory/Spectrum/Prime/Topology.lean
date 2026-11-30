@@ -1185,7 +1185,7 @@ lemma isIntegral_of_isClosedMap_comap_mapRingHom (h : IsClosedMap (comap (mapRin
   nontriviality S
   constructor
   intro r
-  let p : S[X] := C r * X - 1
+  let p : S[X] := C r * X - (1 : S[X])
   have : (1 : R[X]) ∈ Ideal.span {X} ⊔ (Ideal.span {p}).comap (mapRingHom f) := by
     have H := h _ (isClosed_zeroLocus {p})
     rw [← zeroLocus_span, ← closure_eq_iff_isClosed, closure_image_comap_zeroLocus] at H

@@ -5,6 +5,7 @@ Authors: Mario Carneiro, Neil Strickland
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Int.Order.Basic
 public import Mathlib.Data.Nat.Basic
 public import Mathlib.Data.PNat.Notation
@@ -38,10 +39,10 @@ theorem mk_coe (n h) : (PNat.val (⟨n, h⟩ : ℕ+) : ℕ) = n :=
 
 /-- Predecessor of a `ℕ+`, as a `ℕ`. -/
 def natPred (i : ℕ+) : ℕ :=
-  i - 1
+  i ∸ 1
 
 @[simp]
-theorem natPred_eq_pred {n : ℕ} (h : 0 < n) : natPred (⟨n, h⟩ : ℕ+) = n.pred :=
+theorem natPred_eq_monus_one {n : ℕ} (h : 0 < n) : natPred (⟨n, h⟩ : ℕ+) = n ∸ 1 :=
   rfl
 
 end PNat
@@ -66,13 +67,16 @@ theorem natPred_succPNat (n : ℕ) : n.succPNat.natPred = n :=
   rfl
 
 @[simp]
-theorem _root_.PNat.succPNat_natPred (n : ℕ+) : n.natPred.succPNat = n :=
-  Subtype.ext <| succ_pred_eq_of_pos n.2
+theorem _root_.PNat.succPNat_natPred (n : ℕ+) : n.natPred.succPNat = n := by
+  obtain ⟨n, hn⟩ := n
+  cases n with
+  | zero => exact (Nat.not_lt_zero _ hn).elim
+  | succ n => rfl
 
 /-- Convert a natural number to a `PNat`. `n+1` is mapped to itself,
   and `0` becomes `1`. -/
 def toPNat' (n : ℕ) : ℕ+ :=
-  succPNat (pred n)
+  succPNat ((n ∸ 1))
 
 @[simp]
 theorem toPNat'_zero : Nat.toPNat' 0 = 1 := rfl
@@ -166,7 +170,7 @@ termination_by n.1
 /-- Convert a Euclidean remainder and quotient to a positive remainder and its quotient.
 When the remainder is zero, use the divisor as remainder and decrease the quotient by one. -/
 def modDivAux : ℕ+ → ℕ → ℕ → ℕ+ × ℕ
-  | k, 0, q => ⟨k, q.pred⟩
+  | k, 0, q => ⟨k, q ∸ 1⟩
   | _, r + 1, q => ⟨⟨r + 1, Nat.succ_pos r⟩, q⟩
 
 /-- The unique pair `(r, q)` with `1 ≤ r ≤ k` and `m = r + k * q`. -/
@@ -177,7 +181,7 @@ def modDiv (m k : ℕ+) : ℕ+ × ℕ :=
 def mod (m k : ℕ+) : ℕ+ :=
   (modDiv m k).1
 
-/-- The quotient paired with the positive remainder. In particular, `div (n * k) k = n - 1`. -/
+/-- The quotient paired with the positive remainder. In particular, `div (n * k) k = n ∸ 1`. -/
 def div (m k : ℕ+) : ℕ :=
   (modDiv m k).2
 
@@ -194,7 +198,7 @@ theorem mod_coe (m k : ℕ+) :
 
 theorem div_coe (m k : ℕ+) :
     (div m k : ℕ) =
-      if (m : ℕ) % (k : ℕ) = 0 then (Nat.euclideanDiv m k k.ne_zero).pred
+      if (m : ℕ) % (k : ℕ) = 0 then Nat.euclideanDiv m k k.ne_zero ∸ 1
       else Nat.euclideanDiv m k k.ne_zero := by
   dsimp [div, modDiv]
   cases (m : ℕ) % (k : ℕ) with

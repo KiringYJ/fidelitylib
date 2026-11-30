@@ -8,7 +8,7 @@ module
 public import Batteries.Data.Nat.Lemmas
 public import Batteries.Util.LibraryNote
 public import Mathlib.Data.Int.Notation
-public import Mathlib.Data.Nat.Notation
+public import Mathlib.Data.Nat.Monus
 
 /-!
 # Basic operations on the natural numbers
@@ -22,8 +22,8 @@ This file contains:
   * `strong_rec'`: recursion based on strong inequalities
 * decidability instances on predicates about the natural numbers
 
-This file should not depend on anything defined in Mathlib (except for notation), so that it can be
-upstreamed to Batteries or the Lean standard library easily.
+This file depends on notation and natural monus from Mathlib, and is independent of the algebraic
+hierarchy.
 
 See note [foundational algebra order theory].
 -/
@@ -57,7 +57,7 @@ assert_not_exists Monoid
 namespace Nat
 variable {a b m n k : ℕ} {p : ℕ → Prop}
 
-/-! ### `succ`, `pred` -/
+/-! ### `succ` -/
 
 lemma succ_pos' : 0 < succ n := succ_pos n
 
@@ -77,8 +77,6 @@ lemma two_le_iff : ∀ n, 2 ≤ n ↔ n ≠ 0 ∧ n ≠ 1
   | n + 2 => by simp
 
 /-! ### `add` -/
-
-/-! ### `sub` -/
 
 /-! ### `mul` -/
 
@@ -102,16 +100,17 @@ lemma div_lt_self' (a b : ℕ) : Nat.euclideanDiv (a + 1) (b + 2) < a + 1 := by
   have hmul := Nat.mul_le_mul_right (a + 1) (show 2 ≤ b + 2 by omega)
   omega
 
-lemma two_mul_odd_div_two (hn : n % 2 = 1) : 2 * Nat.euclideanDiv n 2 = n - 1 := by
+lemma two_mul_odd_div_two (hn : n % 2 = 1) : 2 * Nat.euclideanDiv n 2 = n ∸ 1 := by
   have h := Nat.euclideanDiv_mul_add_mod n 2 (by decide)
   rw [hn] at h
-  omega
+  exact (Nat.add_monus_cancel_right _ 1).symm.trans (congrArg (· ∸ 1) h)
 
 /-! ### `pow` -/
 
 lemma one_le_pow' (n m : ℕ) : 1 ≤ (m + 1) ^ n := one_le_pow n (m + 1) (succ_pos m)
 
-alias sq_sub_sq := pow_two_sub_pow_two
+lemma sq_monus_sq (a b : ℕ) : a ^ 2 ∸ b ^ 2 = (a + b) * (a ∸ b) :=
+  Nat.pow_two_sub_pow_two a b
 
 /-!
 ### Recursion and induction principles
@@ -259,7 +258,13 @@ induction n using stepInduction 3 with
 def stepInduction {motive : ℕ → Sort*} (k : ℕ) (base : ∀ i < k, motive i)
     (step : ∀ n, (∀ i < k, motive (n + i)) → motive (n + k)) (a : ℕ) : motive a :=
   if h : a < k then base _ h else
-  (show a - k + k = a by lia) ▸ step (a - k) fun _ _ ↦ stepInduction k base step _
+    Nat.monus_add_cancel_of_le (Nat.le_of_not_gt h) ▸
+      step (a ∸ k) fun i _hi ↦ stepInduction k base step (a ∸ k + i)
+termination_by a
+decreasing_by
+  calc
+    a ∸ k + i < a ∸ k + k := Nat.add_lt_add_left _hi _
+    _ = a := Nat.monus_add_cancel_of_le (Nat.le_of_not_gt h)
 
 @[elab_as_elim]
 protected theorem strong_induction_on {p : ℕ → Prop} (n : ℕ)
@@ -400,11 +405,11 @@ lemma dvd_left_iff_eq : (∀ a : ℕ, a ∣ m ↔ a ∣ n) ↔ m = n :=
 
 instance decidableLoHi (lo hi : ℕ) (P : ℕ → Prop) [DecidablePred P] :
     Decidable (∀ x, lo ≤ x → x < hi → P x) :=
-  decidable_of_iff (∀ x < hi - lo, P (lo + x)) <| by
+  decidable_of_iff (∀ x < hi ∸ lo, P (lo + x)) <| by
     refine ⟨fun al x hl hh ↦ ?_,
-      fun al x h ↦ al _ (Nat.le_add_right _ _) (Nat.lt_sub_iff_add_lt'.1 h)⟩
-    have := al (x - lo) ((Nat.sub_lt_sub_iff_right hl).2 hh)
-    rwa [Nat.add_sub_cancel' hl] at this
+      fun al x h ↦ al _ (Nat.le_add_right _ _) (Nat.lt_monus_iff.1 h)⟩
+    have := al (x ∸ lo) ((Nat.monus_lt_monus_iff_right hl).2 hh)
+    rwa [Nat.add_monus_cancel_of_le hl] at this
 
 instance decidableLoHiLe (lo hi : ℕ) (P : ℕ → Prop) [DecidablePred P] :
     Decidable (∀ x, lo ≤ x → x ≤ hi → P x) :=
@@ -446,7 +451,8 @@ instance (priority := 100) toNeZero (n : ℕ) [n.AtLeastTwo] : NeZero n :=
   ⟨Nat.ne_of_gt (Nat.le_of_lt one_lt)⟩
 
 variable (n) in
-lemma neZero_sub_one : NeZero (n - 1) := ⟨by have := prop (n := n); lia⟩
+lemma neZero_monus_one : NeZero (n ∸ 1) :=
+  ⟨fun h ↦ Nat.not_le_of_gt one_lt (Nat.monus_eq_zero_iff_le.mp h)⟩
 
 end AtLeastTwo
 

@@ -5,6 +5,7 @@ Authors: Mantas Bakšys, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Monovary
 public import Mathlib.Algebra.Order.Rearrangement
 public import Mathlib.GroupTheory.Perm.Cycle.Basic
@@ -205,8 +206,8 @@ theorem sum_mul_le_sum_mul_of_sum_range_le
   have hD (k) (hk : k ≤ n) : 0 ≤ ∑ i ∈ range k, (c i - f i) := by simpa [sub_nonneg] using hfc k hk
   simp_rw [← sub_mul, ← smul_eq_mul, sum_range_by_parts' (fun i ↦ c i - f i) g n, smul_eq_mul]
   rw [sub_nonneg]
-  refine (sum_nonpos fun i hi ↦ ?_).trans (mul_nonneg (hD n le_rfl) (hg₀ (n - 1)))
-  have hi' : i < n - 1 := mem_range.1 hi
+  refine (sum_nonpos fun i hi ↦ ?_).trans (mul_nonneg (hD n le_rfl) (hg₀ (n ∸ 1)))
+  have hi' : i < n ∸ 1 := mem_range.1 hi
   exact mul_nonpos_of_nonneg_of_nonpos (hD (i + 1) (by omega))
     (sub_nonpos.2 (hg (Set.mem_Iio.2 (by omega)) (Set.mem_Iio.2 (by omega)) (Nat.le_succ i)))
 

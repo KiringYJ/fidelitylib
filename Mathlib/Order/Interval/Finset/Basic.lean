@@ -5,6 +5,7 @@ Authors: Kim Morrison, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Order.Cover
 public import Mathlib.Order.Interval.Finset.Defs
 public import Mathlib.Order.Preorder.Finite
@@ -637,25 +638,25 @@ theorem Ico_filter_le_left {a b : α} [DecidablePred (· ≤ a)] (hab : a < b) :
     {x ∈ Ico a b | x ≤ a} = {a} := by
   grind
 
-theorem card_Ico_eq_card_Icc_sub_one (a b : α) : #(Ico a b) = #(Icc a b) - 1 := by
+theorem card_Ico_eq_card_Icc_sub_one (a b : α) : #(Ico a b) = #(Icc a b) ∸ 1 := by
   by_cases h : a ≤ b
   · rw [Icc_eq_cons_Ico h, card_cons]
-    exact (Nat.add_sub_cancel _ _).symm
-  · rw [Ico_eq_empty fun h' => h h'.le, Icc_eq_empty h, card_empty, Nat.zero_sub]
+    exact (Nat.add_monus_cancel_right _ _).symm
+  · rw [Ico_eq_empty fun h' => h h'.le, Icc_eq_empty h, card_empty, Nat.zero_monus]
 
-theorem card_Ioc_eq_card_Icc_sub_one (a b : α) : #(Ioc a b) = #(Icc a b) - 1 :=
+theorem card_Ioc_eq_card_Icc_sub_one (a b : α) : #(Ioc a b) = #(Icc a b) ∸ 1 :=
   @card_Ico_eq_card_Icc_sub_one αᵒᵈ _ _ _ _
 
-theorem card_Ioo_eq_card_Ico_sub_one (a b : α) : #(Ioo a b) = #(Ico a b) - 1 := by
+theorem card_Ioo_eq_card_Ico_sub_one (a b : α) : #(Ioo a b) = #(Ico a b) ∸ 1 := by
   by_cases h : a < b
   · rw [Ico_eq_cons_Ioo h, card_cons]
-    exact (Nat.add_sub_cancel _ _).symm
-  · rw [Ioo_eq_empty h, Ico_eq_empty h, card_empty, Nat.zero_sub]
+    exact (Nat.add_monus_cancel_right _ _).symm
+  · rw [Ioo_eq_empty h, Ico_eq_empty h, card_empty, Nat.zero_monus]
 
-theorem card_Ioo_eq_card_Ioc_sub_one (a b : α) : #(Ioo a b) = #(Ioc a b) - 1 :=
+theorem card_Ioo_eq_card_Ioc_sub_one (a b : α) : #(Ioo a b) = #(Ioc a b) ∸ 1 :=
   @card_Ioo_eq_card_Ico_sub_one αᵒᵈ _ _ _ _
 
-theorem card_Ioo_eq_card_Icc_sub_two (a b : α) : #(Ioo a b) = #(Icc a b) - 2 := by
+theorem card_Ioo_eq_card_Icc_sub_two (a b : α) : #(Ioo a b) = #(Icc a b) ∸ 2 := by
   rw [card_Ioo_eq_card_Ico_sub_one, card_Ico_eq_card_Icc_sub_one]
   rfl
 
@@ -740,8 +741,8 @@ theorem notMem_Ioi_self {b : α} : b ∉ Ioi b := fun h => lt_irrefl _ (mem_Ioi.
 theorem Ici_eq_cons_Ioi (a : α) : Ici a = (Ioi a).cons a notMem_Ioi_self := by
   classical rw [cons_eq_insert, Ioi_insert]
 
-theorem card_Ioi_eq_card_Ici_sub_one (a : α) : #(Ioi a) = #(Ici a) - 1 := by
-  rw [Ici_eq_cons_Ioi, card_cons, Nat.add_sub_cancel_right]
+theorem card_Ioi_eq_card_Ici_sub_one (a : α) : #(Ioi a) = #(Ici a) ∸ 1 := by
+  rw [Ici_eq_cons_Ioi, card_cons, Nat.add_monus_cancel_right]
 
 @[simp]
 theorem Ici_top [OrderTop α] : Ici (⊤ : α) = {⊤} := by ext; simp
@@ -769,8 +770,8 @@ theorem notMem_Iio_self {b : α} : b ∉ Iio b := fun h => lt_irrefl _ (mem_Iio.
 theorem Iic_eq_cons_Iio (b : α) : Iic b = (Iio b).cons b notMem_Iio_self := by
   classical rw [cons_eq_insert, Iio_insert]
 
-theorem card_Iio_eq_card_Iic_sub_one (a : α) : #(Iio a) = #(Iic a) - 1 := by
-  rw [Iic_eq_cons_Iio, card_cons, Nat.add_sub_cancel_right]
+theorem card_Iio_eq_card_Iic_sub_one (a : α) : #(Iio a) = #(Iic a) ∸ 1 := by
+  rw [Iic_eq_cons_Iio, card_cons, Nat.add_monus_cancel_right]
 
 @[simp]
 theorem Iic_bot [OrderBot α] : Iic (⊥ : α) = {⊥} := by ext; simp

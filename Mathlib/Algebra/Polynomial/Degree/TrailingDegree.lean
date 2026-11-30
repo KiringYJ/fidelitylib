@@ -5,6 +5,7 @@ Authors: Damiano Testa
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Degree.Support
 public import Mathlib.Data.ENat.Monoid
 
@@ -233,9 +234,9 @@ theorem coeff_eq_zero_of_lt_natTrailingDegree {p : R[X]} {n : ℕ} {hp : p ≠ 0
 
 @[simp]
 theorem coeff_natTrailingDegree_pred_eq_zero {p : R[X]} {hp₀ : p ≠ 0}
-    {hp : (0 : ℕ∞) < natTrailingDegree p hp₀} : p.coeff (p.natTrailingDegree hp₀ - 1) = 0 :=
+    {hp : (0 : ℕ∞) < natTrailingDegree p hp₀} : p.coeff (p.natTrailingDegree hp₀ ∸ 1) = 0 :=
   coeff_eq_zero_of_lt_natTrailingDegree <|
-    Nat.sub_lt (WithTop.coe_pos.mp hp) Nat.one_pos
+    Nat.monus_lt (WithTop.coe_pos.mp hp) Nat.one_pos
 
 theorem le_trailingDegree_X_pow (n : ℕ) : (n : ℕ∞) ≤ trailingDegree (X ^ n : R[X]) := by
   simpa only [C_1, one_mul] using le_trailingDegree_C_mul_X_pow n (1 : R)
@@ -283,7 +284,7 @@ theorem natTrailingDegree_mul_X_pow {p : R[X]} (hp : p ≠ 0) (n : ℕ) {h : p *
       rw [mem_support_iff, coeff_mul_X_pow'] at hy
       exact by_contra fun h => hy (ite_eq_right h)
     rw [mem_support_iff, coeff_mul_X_pow', ite_eq_left key] at hy
-    exact (le_tsub_iff_right key).mp (natTrailingDegree_le_of_ne_zero hy)
+    exact (Nat.le_monus_iff_add_le key).mp (natTrailingDegree_le_of_ne_zero hy)
 
 theorem le_trailingDegree_mul : p.trailingDegree + q.trailingDegree ≤ (p * q).trailingDegree := by
   refine Finset.le_min fun n hn => ?_

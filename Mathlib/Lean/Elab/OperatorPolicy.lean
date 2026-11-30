@@ -11,6 +11,7 @@ public meta import Lean.Elab.BuiltinCommand
 public meta import Lean.Elab.BuiltinEvalCommand
 public meta import Lean.Elab.Tactic.Guard
 public meta import Lean.Elab.Tactic.Omega
+public meta import Mathlib.Lean.Elab.MonusOmega
 public import Mathlib.Lean.Elab.OperatorTree
 import Mathlib.Tactic.Linter.Header
 
@@ -18,9 +19,10 @@ import Mathlib.Tactic.Linter.Header
 # Instance inference boundary for retired arithmetic operations
 
 Slash uses installed division operations and the unit evidence required by checked exact division.
-Euclidean quotients use their named operations.
-Natural and integer operands are rejected by the operator elaborator. The core natural and
-integer quotient instances and the total rational operators are excluded from ordinary inference.
+Euclidean quotients use their named operations. Slash rejects natural and integer operands.
+Binary subtraction rejects natural operands before inserting coercions. Natural monus is written
+`∸`; cast operands explicitly for signed subtraction. The native quotient instances, natural
+subtraction instance, and retired rational operators are excluded from ordinary inference.
 
 Instance-attribute erasures do not survive imports. These exported command elaborators apply
 the same selective erasure in each importing module before delegating directly to Lean's
@@ -40,7 +42,7 @@ open Lean Elab Command
 /-- Remove the core instances implementing the retired operations. -/
 def suppressRetiredInstances : CommandElabM Unit := do
   modifyEnv fun env => Meta.instanceExtension.modifyState env fun state =>
-    #[`Nat.instDiv, `Int.instDiv, `Rat.instInv, `Rat.instDiv, `Rat.instPowInt,
+    #[`instSubNat, `Nat.instDiv, `Int.instDiv, `Rat.instInv, `Rat.instDiv, `Rat.instPowInt,
       `Lean.Grind.instFieldRat].foldl
       (fun state name => state.eraseCore name) state
 
@@ -145,6 +147,7 @@ def elabOmega : Tactic
       let cfg ← Lean.Elab.Tactic.Omega.elabOmegaConfig cfg
       if (← getErasedInstances).contains `Int.instDiv then
         evalTactic (← `(tactic| letI : Div Int := Int.instDiv))
+      if cfg.splitNatSub then addNatMonusFacts
       Lean.Elab.Tactic.Omega.omegaTactic cfg
   | _ => throwUnsupportedSyntax
 

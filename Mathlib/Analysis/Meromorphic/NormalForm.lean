@@ -980,4 +980,5 @@ theorem MeromorphicAt.order_smul_comp_domain {D : Type*} {c : D → 𝕜} {s : D
     | coe j =>
       simp only [← Nat.cast_add, ENat.map_natCast]
       exact congrArg ((↑) : ℤ → WithTop ℤ)
-        (show ((i + j : ℕ) : ℤ) - (m + n : ℕ) = i - (m : ℤ) + (j - (n : ℤ)) by omega)
+        (show ((i + j : ℕ) : ℤ) - ((m + n : ℕ) : ℤ) =
+          (i : ℤ) - (m : ℤ) + ((j : ℤ) - (n : ℤ)) by omega)

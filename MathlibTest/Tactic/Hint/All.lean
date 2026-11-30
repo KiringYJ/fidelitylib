@@ -66,13 +66,10 @@ example {a b : ℚ} (h : a < b) : ¬ b < a := by hint
 
 /--
 info: Try these:
-  [apply] 🎉️ norm_num
-  [apply] noncomm_ring
-  Remaining subgoals:
-  ⊢ 1369 • 1 - 1225 • 1 = 72 • 2
+  [apply] 🎉️ noncomm_ring
 -/
 #guard_msgs in
-example : 37^2 - 35^2 = 72 * 2 := by hint
+example : 37^2 ∸ 35^2 = 72 * 2 := by hint
 
 /--
 info: Try these:

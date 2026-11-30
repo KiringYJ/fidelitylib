@@ -31,12 +31,27 @@ theorem reverseRec_nil {motive : List α → Sort*} (nil : motive [])
     (append_singleton : ∀ (l : List α) (a : α), motive l → motive (l ++ [a])) :
     [].reverseRec nil append_singleton = nil := by grind [reverseRec]
 
+private theorem snocRecTransport {motive : List α → Sort*}
+    (step : ∀ l x, motive (l ++ [x])) (l : List α) (x : α) (h : l ++ [x] ≠ []) :
+    (dropLast_concat_getLast h ▸ step (l ++ [x]).dropLast ((l ++ [x]).getLast h)) = step l x := by
+  have transport (s : List α) (y : α) (e : s ++ [y] = l ++ [x])
+      (hs : s = l) (hy : y = x) : (e ▸ step s y) = step l x := by
+    subst s
+    subst y
+    rfl
+  exact transport _ _ _ dropLast_concat getLast_concat
+
 @[simp]
 theorem reverseRec_concat {motive : List α → Sort*} (x : α) (xs : List α) (nil : motive [])
     (append_singleton : ∀ (l : List α) (a : α), motive l → motive (l ++ [a])) :
     (xs ++ [x]).reverseRec nil append_singleton =
     append_singleton xs x (xs.reverseRec nil append_singleton) := by
-  grind [reverseRec, cases List]
+  have h : xs ++ [x] ≠ [] := append_ne_nil_of_right_ne_nil xs (cons_ne_nil _ _)
+  let step := fun l y => append_singleton l y (l.reverseRec nil append_singleton)
+  have e : (xs ++ [x]).reverseRec nil append_singleton =
+      (dropLast_concat_getLast h ▸ step (xs ++ [x]).dropLast ((xs ++ [x]).getLast h)) := by
+    cases xs <;> exact reverseRec.eq_2 ..
+  exact e.trans (snocRecTransport step xs x h)
 
 /-- Like `reverseRec`, but with the list parameter placed first. -/
 @[elab_as_elim]
@@ -90,7 +105,12 @@ theorem bidirectionalRec_cons_append {motive : List α → Sort*}
     (a : α) (l : List α) (b : α) :
     bidirectionalRec nil singleton cons_append (a :: (l ++ [b])) =
       cons_append a l b (bidirectionalRec nil singleton cons_append l) := by
-  grind [bidirectionalRec, cases List]
+  have h : l ++ [b] ≠ [] := append_ne_nil_of_right_ne_nil l (cons_ne_nil _ _)
+  let step := fun s y => cons_append a s y (s.bidirectionalRec nil singleton cons_append)
+  have e : (a :: (l ++ [b])).bidirectionalRec nil singleton cons_append =
+      (dropLast_concat_getLast h ▸ step (l ++ [b]).dropLast ((l ++ [b]).getLast h)) := by
+    cases l <;> exact bidirectionalRec.eq_3 ..
+  exact e.trans (snocRecTransport (motive := fun s => motive (a :: s)) step l b h)
 
 /-- Like `bidirectionalRec`, but with the list parameter placed first. -/
 @[elab_as_elim]

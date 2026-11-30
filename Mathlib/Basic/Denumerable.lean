@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Fintype.EquivFin
 public import Mathlib.Data.List.MinMax
 public import Mathlib.Data.Nat.Order.Lemmas
@@ -190,7 +191,8 @@ section Classical
 theorem exists_succ (x : s) : ∃ n, (x : ℕ) + n + 1 ∈ s := by
   by_contra h
   have (a : ℕ) (ha : a ∈ s) : a < x + 1 :=
-    lt_of_not_ge fun hax => h ⟨a - (x + 1), by rwa [Nat.add_right_comm, Nat.add_sub_cancel' hax]⟩
+    lt_of_not_ge fun hax =>
+      h ⟨a ∸ (x + 1), by rwa [Nat.add_right_comm, Nat.add_monus_cancel_of_le hax]⟩
   classical
   exact Fintype.false
     ⟨(((Multiset.range (succ x)).filter (· ∈ s)).pmap

@@ -5,6 +5,7 @@ Authors: Thomas Zhu, Etienne Marion
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.MeasureTheory.Function.ConvergenceInDistribution
 
@@ -122,7 +123,7 @@ theorem tendstoInDistribution_inv_sqrt_mul_sum (hY : HasLaw Y (gaussianReal 0 1)
     let succIndex (n : ℕ) : PositiveNat := ⟨n + 1, n.succ_ne_zero⟩
     have h_succ : Tendsto succIndex atTop atTopPositiveNat :=
       tendsto_comap_iff.2 (tendsto_add_atTop_nat 1)
-    have h_pred : Tendsto (fun n : PositiveNat ↦ (n : ℕ) - 1) atTopPositiveNat atTop :=
+    have h_pred : Tendsto (fun n : PositiveNat ↦ (n : ℕ) ∸ 1) atTopPositiveNat atTop :=
       (tendsto_sub_atTop_nat 1).comp tendsto_comap
     have h_Q : Tendsto (Q ∘ succIndex) atTop (𝓝 Q₀) := by
       refine (ProbabilityMeasure.tendsto_iff_tendsto_charFun (E := ℝ)).2 fun t ↦ ?_
@@ -133,8 +134,8 @@ theorem tendstoInDistribution_inv_sqrt_mul_sum (hY : HasLaw Y (gaussianReal 0 1)
         simpa [Q, charFun_inv_sqrt_mul_sum hindep hident, charFun_gaussianReal, neg_div₀] using
           tendsto_charFun_inv_sqrt_mul_pow (hident 0).aemeasurable_fst h0 h1 t
       exact h_char.comp h_succ
-    have h_index (n : PositiveNat) : succIndex ((n : ℕ) - 1) = n :=
-      Subtype.ext (Nat.sub_add_cancel (Nat.pos_of_ne_zero n.property))
+    have h_index (n : PositiveNat) : succIndex ((n : ℕ) ∸ 1) = n :=
+      Subtype.ext (Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero n.property))
     simpa only [Function.comp_def, h_index] using h_Q.comp h_pred
 
 omit [IsProbabilityMeasure P] in

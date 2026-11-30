@@ -5,6 +5,7 @@ Authors: Johan Commelin
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Batteries.Tactic.SeqFocus
 public import Mathlib.Algebra.Group.Basic
 public import Mathlib.Algebra.Group.SelfInv
@@ -240,7 +241,7 @@ lemma zero_pow_eq_zero [Nontrivial M₀] : (0 : M₀) ^ n = 0 ↔ n ≠ 0 :=
 
 lemma pow_mul_eq_zero_of_le {a b : M₀} {m n : ℕ} (hmn : m ≤ n)
     (h : a ^ m * b = 0) : a ^ n * b = 0 := by
-  rw [show n = n - m + m by lia, pow_add, mul_assoc, h]
+  rw [show n = n ∸ m + m by lia, pow_add, mul_assoc, h]
   simp
 
 instance (priority := 900) isReduced_of_noZeroDivisors [NoZeroDivisors M₀] :

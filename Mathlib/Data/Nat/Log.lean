@@ -5,6 +5,7 @@ Authors: Simon Hudon, Yaël Dillies, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.BinaryRec
 public import Mathlib.Order.Interval.Set.Defs
 public import Mathlib.Order.Monotone.Basic
@@ -290,33 +291,32 @@ theorem log_mono {b c m n : ℕ} (hc : 1 < c) (hb : c ≤ b) {hm : m ≠ 0} (hmn
   (log_anti_left hc hb).trans (log_mono_right hmn)
 
 theorem log_div_base {b n : ℕ} (hb : 1 < b) (hbn : b ≤ n) {h : Nat.euclideanDiv n b ≠ 0} :
-    log b (Nat.euclideanDiv n b) hb h = log b n - 1 := by
-  rw [log_of_one_lt_of_le hb hbn, Nat.add_sub_cancel_right]
+    log b (Nat.euclideanDiv n b) hb h = log b n ∸ 1 := by
+  rw [log_of_one_lt_of_le hb hbn, Nat.add_monus_cancel_right]
 
 lemma log_div_base_pow {b n k : ℕ} (hb : 1 < b) (hbn : b ^ k ≤ n)
     {h : Nat.euclideanDiv n (b ^ k) (Nat.ne_of_gt (Nat.pow_pos (Nat.zero_lt_of_lt hb))) ≠ 0} :
     log b (Nat.euclideanDiv n (b ^ k) (Nat.ne_of_gt (Nat.pow_pos (Nat.zero_lt_of_lt hb)))) hb h =
-      log b n hb (ne_zero_of_pow_le hb hbn) - k := by
+      log b n hb (ne_zero_of_pow_le hb hbn) ∸ k := by
   have hn : n ≠ 0 := ne_zero_of_pow_le hb hbn
   have hk : b ^ k ≠ 0 := Nat.ne_of_gt (Nat.pow_pos (Nat.zero_lt_of_lt hb))
   have h1 := pow_log_le_self hb h
   have h2 := lt_pow_succ_log_self hb h
   rw [Nat.le_euclideanDiv_iff_mul_le hk, ← Nat.pow_add] at h1
   rw [log.quotient_lt_iff_lt_mul hk, ← Nat.pow_add, Nat.add_succ] at h2
-  have := (log_eq_iff hb hn).2 ⟨h1, h2⟩
-  omega
+  rw [(log_eq_iff hb hn).2 ⟨h1, h2⟩, Nat.add_monus_cancel_left]
 
 @[simp]
 theorem log_div_mul_self {b n : ℕ} (hb : 1 < b) (hbn : b ≤ n) {h : Nat.euclideanDiv n b * b ≠ 0} :
     log b (Nat.euclideanDiv n b * b) hb h = log b n := by
   have hnb := log.quotient_ne_zero_of_le (by omega : b ≠ 0) hbn
   rw [log_mul_base hb hnb, log_div_base hb hbn,
-    Nat.sub_add_cancel (succ_le_iff.2 <| log_pos hb hbn)]
+    Nat.monus_add_cancel_of_le (succ_le_iff.2 <| log_pos hb hbn)]
 
 theorem add_pred_div_lt {b n : ℕ} (hb : 1 < b) (hn : 2 ≤ n) :
-    Nat.euclideanDiv (n + b - 1) b < n := by
+    Nat.euclideanDiv (n + b ∸ 1) b < n := by
   rw [log.quotient_lt_iff_lt_mul (by omega : b ≠ 0), Nat.mul_comm b n, ← succ_le_iff,
-    ← pred_eq_sub_one, succ_pred_eq_of_pos (by omega)]
+    Nat.succ_monus_one_of_pos (by omega)]
   exact Nat.add_le_mul hn hb
 
 lemma log_two_bit {b n} (hn : n ≠ 0) {h : n.bit b ≠ 0} :
@@ -409,24 +409,26 @@ theorem clog_pos {b n : ℕ} (hb : 1 < b) (hn : 1 < n) : 0 < clog b n := by
   exact Nat.succ_pos _
 
 theorem clog_of_one_lt {b n : ℕ} (hb : 1 < b) (hn : 1 < n) :
-    clog b n = clog b (Nat.euclideanDiv (n + b - 1) b) + 1 := by
+    clog b n = clog b (Nat.euclideanDiv (n + b ∸ 1) b) + 1 := by
   have hb₀ : b ≠ 0 := by omega
   apply eq_of_forall_ge_iff
   rintro (_ | c)
   · simp [Nat.ne_of_gt <| clog_pos hb hn]
   · simp only [clog_le_iff_le_pow hb, Nat.pow_add_one, Nat.add_le_add_iff_right]
-    have hq : Nat.euclideanDiv (n + b - 1) b hb₀ ≤ b ^ c ↔ n + b - 1 < b * (b ^ c + 1) :=
+    have hq : Nat.euclideanDiv (n + b ∸ 1) b hb₀ ≤ b ^ c ↔ n + b ∸ 1 < b * (b ^ c + 1) :=
       Nat.lt_succ_iff.symm.trans (log.quotient_lt_iff_lt_mul hb₀)
     rw [hq, Nat.mul_add, Nat.mul_one, Nat.mul_comm b (b ^ c)]
+    have hadd : (n + b ∸ 1) + 1 = n + b := Nat.monus_add_cancel_of_le (by omega)
     omega
 
 theorem clog_of_two_le {b n : ℕ} (hb : 1 < b) (hn : 2 ≤ n) :
-    clog b n = clog b (Nat.euclideanDiv (n + b - 1) b) + 1 :=
+    clog b n = clog b (Nat.euclideanDiv (n + b ∸ 1) b) + 1 :=
   clog_of_one_lt hb hn
 
 theorem clog_eq_one {b n : ℕ} (hn : 2 ≤ n) (h : n ≤ b) : clog b n = 1 := by
   rw [clog_of_two_le (hn.trans h) hn, clog_of_right_le_one]
   rw [← Nat.lt_succ_iff, log.quotient_lt_iff_lt_mul (by omega : b ≠ 0)]
+  have hadd : (n + b ∸ 1) + 1 = n + b := Nat.monus_add_cancel_of_le (by omega)
   omega
 
 theorem clog_le_of_le_pow {b x y : ℕ} {h' : 1 < b ∨ x ≤ 1} (h : x ≤ b ^ y) : clog b x ≤ y := by
@@ -446,9 +448,9 @@ theorem clog_pow (b x : ℕ) (hb : 1 < b) : clog b (b ^ x) = x :=
   eq_of_forall_ge_iff fun z ↦ by rw [clog_le_iff_le_pow hb, Nat.pow_le_pow_iff_right hb]
 
 theorem pow_pred_clog_lt_self {b : ℕ} (hb : 1 < b) {x : ℕ} (hx : 1 < x) :
-    b ^ (clog b x).pred < x := by
+    b ^ (clog b x ∸ 1) < x := by
   rw [← lt_clog_iff_pow_lt hb]
-  exact pred_lt (clog_pos hb hx).ne'
+  exact Nat.monus_one_lt (clog_pos hb hx).ne'
 
 theorem le_pow_clog {b : ℕ} (hb : 1 < b) (x : ℕ) : x ≤ b ^ clog b x :=
   (clog_le_iff_le_pow hb).1 le_rfl
@@ -499,15 +501,16 @@ theorem clog_eq_clog_succ_iff {b n : ℕ} (hb : 1 < b) :
 to express this equality.
 
 Since Lean has no dedicated function for the ceiling division,
-we use `(a + (b - 1)) / b` for `⌈a / b⌉`. -/
+we use `(a + (b ∸ 1)) / b` for `⌈a / b⌉`. -/
 theorem clog_pow_left {b k n : ℕ} (hb : 1 < b) (hk : k ≠ 0) {h : 1 < b ^ k ∨ n ≤ 1} :
-    clog (b ^ k) n h = Nat.euclideanDiv (clog b n + (k - 1)) k := by
+    clog (b ^ k) n h = Nat.euclideanDiv (clog b n + (k ∸ 1)) k := by
   refine eq_of_forall_lt_iff fun c ↦ ?_
   rw [lt_clog_iff_pow_lt (Nat.one_lt_pow hk hb), ← Nat.pow_mul]
-  have hq : c < Nat.euclideanDiv (clog b n + (k - 1)) k hk ↔
-      k * (c + 1) ≤ clog b n + (k - 1) :=
+  have hq : c < Nat.euclideanDiv (clog b n + (k ∸ 1)) k hk ↔
+      k * (c + 1) ≤ clog b n + (k ∸ 1) :=
     Nat.succ_le_iff.symm.trans (Nat.le_euclideanDiv_iff_mul_le hk)
   rw [hq, Nat.mul_add_one, ← lt_clog_iff_pow_lt hb]
+  have hk' : (k ∸ 1) + 1 = k := Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero hk)
   omega
 
 end Nat

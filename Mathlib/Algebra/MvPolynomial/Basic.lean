@@ -718,11 +718,11 @@ theorem support_symmDiff_support_subset_support_add [DecidableEq σ] (p q : MvPo
     exact support_sdiff_support_subset_support_add q p
 
 theorem coeff_mul_monomial' (m) (s : σ →₀ ℕ) (r : R) (p : MvPolynomial σ R) :
-    (p * monomial s r).coeff m = if s ≤ m then p.coeff (m - s) * r else 0 := by
+    (p * monomial s r).coeff m = if s ≤ m then p.coeff (m ∸ s) * r else 0 := by
   classical
   split_ifs with h
   · conv_rhs => rw [← coeff_mul_monomial _ s]
-    rw [tsub_add_cancel_of_le h]
+    rw [Finsupp.monus_add_cancel_of_le h]
   · contrapose! h
     rw [← mem_support_iff] at h
     obtain ⟨j, -, rfl⟩ : ∃ j ∈ support p, j + s = m := by
@@ -731,19 +731,19 @@ theorem coeff_mul_monomial' (m) (s : σ →₀ ℕ) (r : R) (p : MvPolynomial σ
     exact le_add_left le_rfl
 
 theorem coeff_monomial_mul' (m) (s : σ →₀ ℕ) (r : R) (p : MvPolynomial σ R) :
-    (monomial s r * p).coeff m = if s ≤ m then r * p.coeff (m - s) else 0 := by
+    (monomial s r * p).coeff m = if s ≤ m then r * p.coeff (m ∸ s) else 0 := by
   -- note that if we allow `R` to be non-commutative we will have to duplicate the proof above.
   rw [mul_comm, mul_comm r]
   exact coeff_mul_monomial' _ _ _ _
 
 theorem coeff_mul_X' [DecidableEq σ] (m) (s : σ) (p : MvPolynomial σ R) :
-    (p * X s).coeff m = if s ∈ m.support then p.coeff (m - Finsupp.single s 1) else 0 := by
+    (p * X s).coeff m = if s ∈ m.support then p.coeff (m ∸ Finsupp.single s 1) else 0 := by
   refine (coeff_mul_monomial' _ _ _ _).trans ?_
   simp_rw [Finsupp.single_le_iff, Finsupp.mem_support_iff, Nat.succ_le_iff, pos_iff_ne_zero,
     mul_one]
 
 theorem coeff_X_mul' [DecidableEq σ] (m) (s : σ) (p : MvPolynomial σ R) :
-    (X s * p).coeff m = if s ∈ m.support then p.coeff (m - Finsupp.single s 1) else 0 := by
+    (X s * p).coeff m = if s ∈ m.support then p.coeff (m ∸ Finsupp.single s 1) else 0 := by
   refine (coeff_monomial_mul' _ _ _ _).trans ?_
   simp_rw [Finsupp.single_le_iff, Finsupp.mem_support_iff, Nat.succ_le_iff, pos_iff_ne_zero,
     one_mul]

@@ -5,6 +5,7 @@ Authors: Neil Strickland
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Tactic.Ring
 public import Mathlib.Data.PNat.Prime
 
@@ -78,7 +79,7 @@ instance : Repr XgcdType where
 
 /-- Another `mk` using ℕ and ℕ+ -/
 def mk' (w : ℕ+) (x : ℕ) (y : ℕ) (z : ℕ+) (a : ℕ+) (b : ℕ+) : XgcdType :=
-  mk w.val.pred x y z.val.pred a.val.pred b.val.pred
+  mk (w.val ∸ 1) x y (z.val ∸ 1) (a.val ∸ 1) (b.val ∸ 1)
 
 /-- `w = wp + 1` -/
 def w : ℕ+ :=
@@ -106,7 +107,7 @@ def q : ℕ :=
 
 /-- `qp = q - 1` -/
 def qp : ℕ :=
-  u.q - 1
+  u.q ∸ 1
 
 /-- The map `v` gives the product of the matrix
 `[[w, x], [y, z]] = [[wp + 1, x], [y, zp + 1]]`
@@ -219,7 +220,7 @@ theorem qp_eq (hr : u.r = 0) : u.q = u.qp + 1 := by
   · let h := u.rq_eq
     rw [hr, hq, mul_zero, add_zero] at h
     cases h
-  · exact (Nat.succ_pred_eq_of_pos (Nat.pos_of_ne_zero hq)).symm
+  · exact (Nat.succ_monus_one_of_pos (Nat.pos_of_ne_zero hq)).symm
 
 /-- The following function provides the starting point for
 our algorithm.  We will apply an iterative reduction process
@@ -227,7 +228,7 @@ to it, which will produce a system satisfying IsReduced.
 The gcd can be read off from this final system.
 -/
 def start (a b : ℕ+) : XgcdType :=
-  ⟨0, 0, 0, 0, a - 1, b - 1⟩
+  ⟨0, 0, 0, 0, a ∸ 1, b ∸ 1⟩
 
 theorem start_isSpecial (a b : ℕ+) : (start a b).IsSpecial := by
   dsimp [start, IsSpecial]
@@ -268,13 +269,13 @@ theorem finish_v (hr : u.r = 0) : u.finish.v = u.v := by
 /-- This is the main reduction step, which is used when u.r ≠ 0, or
 equivalently b does not divide a. -/
 def step : XgcdType :=
-  XgcdType.mk (u.y * u.q + u.zp) u.y ((u.wp + 1) * u.q + u.x) u.wp u.bp (u.r - 1)
+  XgcdType.mk (u.y * u.q + u.zp) u.y ((u.wp + 1) * u.q + u.x) u.wp u.bp (u.r ∸ 1)
 
 /-- We will apply the above step recursively.  The following result
 is used to ensure that the process terminates. -/
 theorem step_wf (hr : u.r ≠ 0) : SizeOf.sizeOf u.step < SizeOf.sizeOf u := by
-  change u.r - 1 < u.bp
-  have h₀ : u.r - 1 + 1 = u.r := Nat.succ_pred_eq_of_pos (Nat.pos_of_ne_zero hr)
+  change u.r ∸ 1 < u.bp
+  have h₀ : u.r ∸ 1 + 1 = u.r := Nat.succ_monus_one_of_pos (Nat.pos_of_ne_zero hr)
   have h₁ : u.r < u.bp + 1 := Nat.mod_lt (u.ap + 1) u.bp.succ_pos
   rw [← h₀] at h₁
   exact lt_of_succ_lt_succ h₁
@@ -287,12 +288,12 @@ theorem step_isSpecial (hs : u.IsSpecial) : u.step.IsSpecial := by
 /-- The reduction step does not change the product vector. -/
 theorem step_v (hr : u.r ≠ 0) : u.step.v = u.v.swap := by
   let ha : u.r + u.b * u.q = u.a := u.rq_eq
-  let hr : u.r - 1 + 1 = u.r := (add_comm _ 1).trans (add_tsub_cancel_of_le (Nat.pos_of_ne_zero hr))
+  let hr : u.r ∸ 1 + 1 = u.r := Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero hr)
   ext
-  · change ((u.y * u.q + u.z) * u.b + u.y * (u.r - 1 + 1) : ℕ) = u.y * u.a + u.z * u.b
+  · change ((u.y * u.q + u.z) * u.b + u.y * (u.r ∸ 1 + 1) : ℕ) = u.y * u.a + u.z * u.b
     rw [← ha, hr]
     ring
-  · change ((u.w * u.q + u.x) * u.b + u.w * (u.r - 1 + 1) : ℕ) = u.w * u.a + u.x * u.b
+  · change ((u.w * u.q + u.x) * u.b + u.w * (u.r ∸ 1 + 1) : ℕ) = u.w * u.a + u.x * u.b
     rw [← ha, hr]
     ring
 

@@ -5,6 +5,7 @@ Authors: Anne Baanen, Edward van de Meent
 -/
 module
 
+public meta import Mathlib.Data.Nat.Monus.Defs
 public meta import Mathlib.Tactic.TacticAnalysis
 public meta import Lean.Elab.Command
 public meta import Mathlib.Lean.Elab.InfoTree
@@ -278,7 +279,7 @@ private abbrev mergeWithGrindAllowed : Std.HashSet Name := { `«tactic#adaptatio
   inherit_doc linter.tacticAnalysis.mergeWithGrind]
 def Mathlib.TacticAnalysis.mergeWithGrind : TacticAnalysis.Config where
   run seq := do
-    if let #[preI, postI] := seq[seq.size - 2:].toArray then
+    if let #[preI, postI] := seq[seq.size ∸ 2:].toArray then
       if postI.tacI.stx.getKind == ``Lean.Parser.Tactic.grind &&
           preI.tacI.stx.getKind ∉ mergeWithGrindAllowed then
         if let [goal] := preI.tacI.goalsBefore then
@@ -316,7 +317,7 @@ def Mathlib.TacticAnalysis.terminalToGrind : TacticAnalysis.Config where
     -- By repeating this until `grind` fails for the first time, we get a terminal sequence
     -- of replaceable tactics.
     for i in seq.reverse do
-      if replaced.length >= threshold - 1 && i.tacI.stx.getKind != ``Lean.Parser.Tactic.grind then
+      if replaced.length >= threshold ∸ 1 && i.tacI.stx.getKind != ``Lean.Parser.Tactic.grind then
         if let [goal] := i.tacI.goalsBefore then
           -- Count the heartbeats of the original tactic sequence, verifying that this indeed
           -- closes the goal like it does in userspace.
@@ -406,8 +407,7 @@ def Mathlib.TacticAnalysis.tryAtEachStepCore
     let fraction := linter.tacticAnalysis.tryAtEachStep.fraction.get opts
     let showTiming := linter.tacticAnalysis.tryAtEachStep.showTiming.get opts
     let selfReplacements := linter.tacticAnalysis.tryAtEachStep.selfReplacements.get opts
-    for h : idx in [:seq.size] do
-      let i := seq[idx]
+    for i in seq, idx in [:seq.size] do
       if let [goal] := i.tacI.goalsBefore then
         -- Hash the pretty-printed goal for stability across runs
         let goalDecl := i.tacI.mctxBefore.decls.find! goal
@@ -421,7 +421,7 @@ def Mathlib.TacticAnalysis.tryAtEachStepCore
             i.runTacticCode goal tac
           catch _e =>
             pure [goal]
-          let elapsedMs := (← IO.monoMsNow) - startTime
+          let elapsedMs := (← IO.monoMsNow) ∸ startTime
           if goalsAfter.isEmpty then
             -- Extract just the tactic name, ignoring trailing comments/whitespace
             -- Use try/catch because ppTactic can fail on certain syntax (e.g., `congr($h x)`)
@@ -436,7 +436,7 @@ def Mathlib.TacticAnalysis.tryAtEachStepCore
             -- Check if this is a self-replacement (tactic replacing itself)
             if !selfReplacements && oldTacticPP == newTacticPP then
               continue
-            let laterSteps := seq.size - 1 - idx
+            let laterSteps := seq.size ∸ 1 ∸ idx
             let laterMsg := if laterSteps > 0 then s!" (+{laterSteps} later steps)" else ""
             if showTiming then
               logInfoAt i.tacI.stx m!"`{oldTacticPP}`{laterMsg} can be replaced with `{newTacticPP}` ({elapsedMs}ms)"

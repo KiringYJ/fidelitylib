@@ -5,6 +5,7 @@ Authors: Kim Morrison
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.List.Lattice
 public import Mathlib.Data.Bool.Basic
 public import Mathlib.Order.Lattice
@@ -38,14 +39,14 @@ as sibling definitions alongside it such as `Set.Ico`, `Multiset.Ico` and `Finse
 for sets, multisets and finite sets respectively.
 -/
 def Ico (n m : ℕ) : List ℕ :=
-  range' n (m - n)
+  range' n (m ∸ n)
 
 namespace Ico
 
-theorem zero_bot (n : ℕ) : Ico 0 n = range n := by rw [Ico, Nat.sub_zero, range_eq_range']
+theorem zero_bot (n : ℕ) : Ico 0 n = range n := by rw [Ico, Nat.monus_zero, range_eq_range']
 
 @[simp]
-theorem length (n m : ℕ) : length (Ico n m) = m - n := by
+theorem length (n m : ℕ) : length (Ico n m) = m ∸ n := by
   dsimp [Ico]
   simp [length_range']
 
@@ -59,18 +60,19 @@ theorem nodup (n m : ℕ) : Nodup (Ico n m) := by
 
 @[simp]
 theorem mem {n m l : ℕ} : l ∈ Ico n m ↔ n ≤ l ∧ l < m := by
-  suffices n ≤ l ∧ l < n + (m - n) ↔ n ≤ l ∧ l < m by simp [Ico, this]
+  suffices n ≤ l ∧ l < n + (m ∸ n) ↔ n ≤ l ∧ l < m by simp [Ico, this]
   lia
 
 theorem eq_nil_of_le {n m : ℕ} (h : m ≤ n) : Ico n m = [] := by
-  simp [Ico, Nat.sub_eq_zero_iff_le.mpr h]
+  simp [Ico, Nat.monus_eq_zero_of_le h]
 
 theorem map_add (n m k : ℕ) : (Ico n m).map (k + ·) = Ico (n + k) (m + k) := by
-  rw [Ico, Ico, map_add_range', Nat.add_sub_add_right m k, Nat.add_comm n k]
+  rw [Ico, Ico, map_add_range', Nat.add_monus_add_right m k, Nat.add_comm n k]
 
 theorem map_sub (n m k : ℕ) (h₁ : k ≤ n) :
-    ((Ico n m).map fun x => x - k) = Ico (n - k) (m - k) := by
-  rw [Ico, Ico, Nat.sub_sub_sub_cancel_right h₁, map_sub_range' h₁]
+    ((Ico n m).map fun x => x ∸ k) = Ico (n ∸ k) (m ∸ k) := by
+  rw [Ico, Ico, Nat.monus_monus_monus_cancel_right h₁]
+  exact map_sub_range' h₁ _
 
 @[simp]
 theorem self_empty {n : ℕ} : Ico n n = [] :=
@@ -78,14 +80,14 @@ theorem self_empty {n : ℕ} : Ico n n = [] :=
 
 @[simp]
 theorem eq_empty_iff {n m : ℕ} : Ico n m = [] ↔ m ≤ n :=
-  Iff.intro (fun h => Nat.sub_eq_zero_iff_le.mp <| by rw [← length, h, List.length]) eq_nil_of_le
+  Iff.intro (fun h => Nat.monus_eq_zero_iff_le.mp <| by rw [← length, h, List.length]) eq_nil_of_le
 
 theorem append_consecutive {n m l : ℕ} (hnm : n ≤ m) (hml : m ≤ l) :
     Ico n m ++ Ico m l = Ico n l := by
   dsimp only [Ico]
   convert! range'_append using 2
-  · rw [Nat.one_mul, Nat.add_sub_cancel' hnm]
-  · lia
+  · rw [Nat.one_mul, Nat.add_monus_cancel_of_le hnm]
+  · rw [Nat.add_comm, Nat.monus_add_monus_cancel hml hnm]
 
 @[simp]
 theorem inter_consecutive (n m l : ℕ) : Ico n m ∩ Ico m l = [] := by
@@ -104,7 +106,7 @@ theorem bagInter_consecutive (n m l : Nat) :
 @[simp]
 theorem succ_singleton {n : ℕ} : Ico n (n + 1) = [n] := by
   dsimp [Ico]
-  simp [Nat.add_sub_cancel_left]
+  simp [Nat.add_monus_cancel_left]
 
 theorem succ_top {n m : ℕ} (h : n ≤ m) : Ico n (m + 1) = Ico n m ++ [m] := by
   rwa [← succ_singleton, append_consecutive]
@@ -115,8 +117,8 @@ theorem eq_cons {n m : ℕ} (h : n < m) : Ico n m = n :: Ico (n + 1) m := by
   rfl
 
 @[simp]
-theorem pred_singleton {m : ℕ} (h : 0 < m) : Ico (m - 1) m = [m - 1] := by
-  simp [Ico, Nat.sub_sub_self (succ_le_of_lt h)]
+theorem pred_singleton {m : ℕ} (h : 0 < m) : Ico (m ∸ 1) m = [m ∸ 1] := by
+  simp [Ico, Nat.monus_monus_cancel_of_le (succ_le_of_lt h)]
 
 theorem isChain_succ (n m : ℕ) : IsChain (fun a b => b = succ a) (Ico n m) := by
   by_cases! h : n < m

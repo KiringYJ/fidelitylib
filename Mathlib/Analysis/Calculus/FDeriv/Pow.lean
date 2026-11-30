@@ -7,14 +7,15 @@ module
 
 public import Mathlib.Analysis.Calculus.FDeriv.Mul
 public import Mathlib.Analysis.Calculus.FDeriv.Comp
+public import Mathlib.Data.Nat.Monus.Lemmas
 
 /-!
 # Fréchet Derivative of `f x ^ n`, `n : ℕ`
 
 In this file we prove that the Fréchet derivative of `fun x => f x ^ n`,
-where `n` is a natural number, is `n • f x ^ (n - 1)) • f'`.
+where `n` is a natural number, is `(n • f x ^ (n ∸ 1)) • f'`.
 Additionally, we prove the case for non-commutative rings (with primed names like `fderiv_pow'`),
-where the result is instead `∑ i ∈ Finset.range n, f x ^ (n.pred - i) •> f' <• f x ^ i`.
+where the result is instead `∑ i ∈ Finset.range n, f x ^ (n ∸ 1 ∸ i) •> f' <• f x ^ i`.
 
 For detailed documentation of the Fréchet derivative,
 see the module docstring of `Mathlib/Analysis/Calculus/FDeriv/Basic.lean`.
@@ -35,20 +36,20 @@ variable [NormedAlgebra 𝕜 𝔸] [NormedSpace 𝕜 E] {f : E → 𝔸} {f' : E
 open scoped RightActions
 
 private theorem aux (f : E → 𝔸) (f' : E →L[𝕜] 𝔸) (x : E) (n : ℕ) :
-    f x •> ∑ i ∈ Finset.range (n + 1), f x ^ ((n + 1).pred - i) •> f' <• f x ^ i
+    f x •> ∑ i ∈ Finset.range (n + 1), f x ^ (n ∸ i) •> f' <• f x ^ i
       + f' <• (f x ^ (n + 1)) =
-    ∑ i ∈ Finset.range (n + 1 + 1), f x ^ ((n + 1 + 1).pred - i) •> f' <• f x ^ i := by
+    ∑ i ∈ Finset.range (n + 1 + 1), f x ^ (n + 1 ∸ i) •> f' <• f x ^ i := by
   rw [Finset.sum_range_succ _ (n + 1), Finset.smul_sum]
-  simp only [Nat.pred_eq_sub_one, add_tsub_cancel_right, tsub_self, pow_zero, one_smul]
+  simp only [Nat.monus_self, pow_zero, one_smul]
   simp_rw [smul_comm (_ : 𝔸) (_ : 𝔸ᵐᵒᵖ), smul_smul, ← pow_succ']
   congr! 5 with x hx
   simp only [Finset.mem_range, Nat.lt_succ_iff] at hx
-  rw [tsub_add_eq_add_tsub hx]
+  rw [Nat.monus_add_eq_add_monus hx]
 
 @[to_fun]
 theorem HasStrictFDerivAt.pow' (h : HasStrictFDerivAt f f' x) (n : ℕ) :
     HasStrictFDerivAt (f ^ n)
-      (∑ i ∈ Finset.range n, f x ^ (n.pred - i) •> f' <• f x ^ i) x :=
+      (∑ i ∈ Finset.range n, f x ^ (n ∸ 1 ∸ i) •> f' <• f x ^ i) x :=
   match n with
   | 0 => by simpa using! hasStrictFDerivAt_const 1 x
   | 1 => by simpa using h
@@ -59,13 +60,13 @@ theorem HasStrictFDerivAt.pow' (h : HasStrictFDerivAt f f' x) (n : ℕ) :
 
 theorem hasStrictFDerivAt_pow' (n : ℕ) {x : 𝔸} :
     HasStrictFDerivAt (𝕜 := 𝕜) (fun x ↦ x ^ n)
-      (∑ i ∈ Finset.range n, x ^ (n.pred - i) •> ContinuousLinearMap.id 𝕜 _ <• x ^ i) x :=
+      (∑ i ∈ Finset.range n, x ^ (n ∸ 1 ∸ i) •> ContinuousLinearMap.id 𝕜 _ <• x ^ i) x :=
   hasStrictFDerivAt_id _ |>.pow' n
 
 @[to_fun]
 theorem HasFDerivWithinAt.pow' (h : HasFDerivWithinAt f f' s x) (n : ℕ) :
     HasFDerivWithinAt (f ^ n)
-      (∑ i ∈ Finset.range n, f x ^ (n.pred - i) •> f' <• f x ^ i) s x :=
+      (∑ i ∈ Finset.range n, f x ^ (n ∸ 1 ∸ i) •> f' <• f x ^ i) s x :=
   match n with
   | 0 => by simpa using! hasFDerivWithinAt_const 1 x s
   | 1 => by simpa using h
@@ -76,12 +77,12 @@ theorem HasFDerivWithinAt.pow' (h : HasFDerivWithinAt f f' s x) (n : ℕ) :
 
 theorem hasFDerivWithinAt_pow' (n : ℕ) {x : 𝔸} {s : Set 𝔸} :
     HasFDerivWithinAt (𝕜 := 𝕜) (fun x ↦ x ^ n)
-      (∑ i ∈ Finset.range n, x ^ (n.pred - i) •> ContinuousLinearMap.id 𝕜 _ <• x ^ i) s x :=
+      (∑ i ∈ Finset.range n, x ^ (n ∸ 1 ∸ i) •> ContinuousLinearMap.id 𝕜 _ <• x ^ i) s x :=
   hasFDerivWithinAt_id _ _ |>.pow' n
 
 @[to_fun]
 theorem HasFDerivAt.pow' (h : HasFDerivAt f f' x) (n : ℕ) :
-    HasFDerivAt (f ^ n) (∑ i ∈ Finset.range n, f x ^ (n.pred - i) •> f' <• f x ^ i) x :=
+    HasFDerivAt (f ^ n) (∑ i ∈ Finset.range n, f x ^ (n ∸ 1 ∸ i) •> f' <• f x ^ i) x :=
   match n with
   | 0 => by simpa using! hasFDerivAt_const 1 x
   | 1 => by simpa using h
@@ -92,7 +93,7 @@ theorem HasFDerivAt.pow' (h : HasFDerivAt f f' x) (n : ℕ) :
 
 theorem hasFDerivAt_pow' (n : ℕ) {x : 𝔸} :
     HasFDerivAt (𝕜 := 𝕜) (fun x ↦ x ^ n)
-      (∑ i ∈ Finset.range n, x ^ (n.pred - i) •> ContinuousLinearMap.id 𝕜 _ <• x ^ i) x :=
+      (∑ i ∈ Finset.range n, x ^ (n ∸ 1 ∸ i) •> ContinuousLinearMap.id 𝕜 _ <• x ^ i) x :=
   hasFDerivAt_id _ |>.pow' n
 
 @[fun_prop]
@@ -134,24 +135,24 @@ theorem differentiable_pow (n : ℕ) : Differentiable 𝕜 fun x : 𝔸 => x ^ n
 @[to_fun fderiv_fun_pow']
 theorem fderiv_pow' (n : ℕ) (hf : DifferentiableAt 𝕜 f x) :
     fderiv 𝕜 (f ^ n) x
-      = (∑ i ∈ Finset.range n, f x ^ (n.pred - i) •> fderiv 𝕜 f x <• f x ^ i) :=
+      = (∑ i ∈ Finset.range n, f x ^ (n ∸ 1 ∸ i) •> fderiv 𝕜 f x <• f x ^ i) :=
   hf.hasFDerivAt.pow' n |>.fderiv
 
 theorem fderiv_pow_ring' {x : 𝔸} (n : ℕ) :
     fderiv 𝕜 (fun x : 𝔸 ↦ x ^ n) x
-      = (∑ i ∈ Finset.range n, x ^ (n.pred - i) •> .id _ _ <• x ^ i) :=
+      = (∑ i ∈ Finset.range n, x ^ (n ∸ 1 ∸ i) •> .id _ _ <• x ^ i) :=
   (hasFDerivAt_pow' n).fderiv
 
 @[to_fun fderivWithin_fun_pow']
 theorem fderivWithin_pow' (hxs : UniqueDiffWithinAt 𝕜 s x)
     (n : ℕ) (hf : DifferentiableWithinAt 𝕜 f s x) :
     fderivWithin 𝕜 (f ^ n) s x
-      = (∑ i ∈ Finset.range n, f x ^ (n.pred - i) •> fderivWithin 𝕜 f s x <• f x ^ i) :=
+      = (∑ i ∈ Finset.range n, f x ^ (n ∸ 1 ∸ i) •> fderivWithin 𝕜 f s x <• f x ^ i) :=
   hf.hasFDerivWithinAt.pow' n |>.fderivWithin hxs
 
 theorem fderivWithin_pow_ring' {s : Set 𝔸} {x : 𝔸} (n : ℕ) (hxs : UniqueDiffWithinAt 𝕜 s x) :
     fderivWithin 𝕜 (fun x : 𝔸 ↦ x ^ n) s x
-      = (∑ i ∈ Finset.range n, x ^ (n.pred - i) •> .id _ _ <• x ^ i) :=
+      = (∑ i ∈ Finset.range n, x ^ (n ∸ 1 ∸ i) •> .id _ _ <• x ^ i) :=
   (hasFDerivWithinAt_pow' n).fderivWithin hxs
 
 end NormedRing
@@ -161,58 +162,58 @@ variable [NontriviallyNormedField 𝕜] [NormedCommRing 𝔸] [NormedAddCommGrou
 variable [NormedAlgebra 𝕜 𝔸] [NormedSpace 𝕜 E] {f : E → 𝔸} {f' : E →L[𝕜] 𝔸} {x : E} {s : Set E}
 
 private theorem aux_sum_eq_pow (n : ℕ) :
-    ∑ i ∈ Finset.range n, MulOpposite.op (f x ^ i) • f x ^ (n.pred - i) • f' =
-      (n • f x ^ (n - 1)) • f' := by
+    ∑ i ∈ Finset.range n, MulOpposite.op (f x ^ i) • f x ^ (n ∸ 1 ∸ i) • f' =
+      (n • f x ^ (n ∸ 1)) • f' := by
   simp_rw [op_smul_eq_smul, smul_smul, ← pow_add, ← Finset.sum_smul]
   rw [Finset.sum_eq_card_nsmul, Finset.card_range, smul_assoc]
   intro a ha
   congr
-  exact add_tsub_cancel_of_le (Nat.le_pred_of_lt <| Finset.mem_range.1 ha)
+  exact Nat.add_monus_cancel_of_le (Nat.le_monus_one_of_lt <| Finset.mem_range.1 ha)
 
 theorem HasStrictFDerivAt.pow (h : HasStrictFDerivAt f f' x) (n : ℕ) :
-    HasStrictFDerivAt (fun x ↦ f x ^ n) ((n • f x ^ (n - 1)) • f') x :=
+    HasStrictFDerivAt (fun x ↦ f x ^ n) ((n • f x ^ (n ∸ 1)) • f') x :=
   h.pow' n |>.congr_fderiv <| aux_sum_eq_pow _
 
 theorem hasStrictFDerivAt_pow (n : ℕ) {x : 𝔸} :
     HasStrictFDerivAt (𝕜 := 𝕜)
-      (fun x : 𝔸 ↦ x ^ n) ((n • x ^ (n - 1)) • ContinuousLinearMap.id 𝕜 𝔸) x :=
+      (fun x : 𝔸 ↦ x ^ n) ((n • x ^ (n ∸ 1)) • ContinuousLinearMap.id 𝕜 𝔸) x :=
   hasStrictFDerivAt_id _ |>.pow n
 
 theorem HasFDerivWithinAt.pow (h : HasFDerivWithinAt f f' s x) (n : ℕ) :
-    HasFDerivWithinAt (fun x ↦ f x ^ n) ((n • f x ^ (n - 1)) • f') s x :=
+    HasFDerivWithinAt (fun x ↦ f x ^ n) ((n • f x ^ (n ∸ 1)) • f') s x :=
   h.pow' n |>.congr_fderiv <| aux_sum_eq_pow _
 
 theorem hasFDerivWithinAt_pow (n : ℕ) {x : 𝔸} {s : Set 𝔸} :
     HasFDerivWithinAt (𝕜 := 𝕜)
-      (fun x : 𝔸 ↦ x ^ n) ((n • x ^ (n - 1)) • ContinuousLinearMap.id 𝕜 𝔸) s x :=
+      (fun x : 𝔸 ↦ x ^ n) ((n • x ^ (n ∸ 1)) • ContinuousLinearMap.id 𝕜 𝔸) s x :=
   hasFDerivWithinAt_id _ _ |>.pow n
 
 theorem HasFDerivAt.pow (h : HasFDerivAt f f' x) (n : ℕ) :
-    HasFDerivAt (fun x ↦ f x ^ n) ((n • f x ^ (n - 1)) • f') x :=
+    HasFDerivAt (fun x ↦ f x ^ n) ((n • f x ^ (n ∸ 1)) • f') x :=
   h.pow' n |>.congr_fderiv <| aux_sum_eq_pow _
 
 theorem hasFDerivAt_pow (n : ℕ) {x : 𝔸} :
     HasFDerivAt (𝕜 := 𝕜)
-      (fun x : 𝔸 ↦ x ^ n) ((n • x ^ (n - 1)) • ContinuousLinearMap.id 𝕜 𝔸) x :=
+      (fun x : 𝔸 ↦ x ^ n) ((n • x ^ (n ∸ 1)) • ContinuousLinearMap.id 𝕜 𝔸) x :=
   hasFDerivAt_id _ |>.pow n
 
 @[to_fun fderiv_fun_pow]
 theorem fderiv_pow (n : ℕ) (hf : DifferentiableAt 𝕜 f x) :
-    fderiv 𝕜 (f ^ n) x = (n • f x ^ (n - 1)) • fderiv 𝕜 f x :=
+    fderiv 𝕜 (f ^ n) x = (n • f x ^ (n ∸ 1)) • fderiv 𝕜 f x :=
   hf.hasFDerivAt.pow n |>.fderiv
 
 theorem fderiv_pow_ring {x : 𝔸} (n : ℕ) :
-    fderiv 𝕜 (fun x : 𝔸 ↦ x ^ n) x = (n • x ^ (n - 1)) • .id _ _ :=
+    fderiv 𝕜 (fun x : 𝔸 ↦ x ^ n) x = (n • x ^ (n ∸ 1)) • .id _ _ :=
   (hasFDerivAt_pow n).fderiv
 
 @[to_fun fderivWithin_fun_pow]
 theorem fderivWithin_pow (hxs : UniqueDiffWithinAt 𝕜 s x)
     (n : ℕ) (hf : DifferentiableWithinAt 𝕜 f s x) :
-    fderivWithin 𝕜 (f ^ n) s x = (n • f x ^ (n - 1)) • fderivWithin 𝕜 f s x :=
+    fderivWithin 𝕜 (f ^ n) s x = (n • f x ^ (n ∸ 1)) • fderivWithin 𝕜 f s x :=
   hf.hasFDerivWithinAt.pow n |>.fderivWithin hxs
 
 theorem fderivWithin_pow_ring {s : Set 𝔸} {x : 𝔸} (n : ℕ) (hxs : UniqueDiffWithinAt 𝕜 s x) :
-    fderivWithin 𝕜 (fun x : 𝔸 ↦ x ^ n) s x = (n • x ^ (n - 1)) • .id _ _ :=
+    fderivWithin 𝕜 (fun x : 𝔸 ↦ x ^ n) s x = (n • x ^ (n ∸ 1)) • .id _ _ :=
   (hasFDerivWithinAt_pow n).fderivWithin hxs
 
 end NormedCommRing

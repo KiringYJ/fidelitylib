@@ -5,6 +5,7 @@ Authors: Violeta Hernández Palacios
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Computability.PartrecCode
 public import Mathlib.Tactic.Ring
 public import Mathlib.Tactic.NormNum
@@ -89,12 +90,12 @@ theorem ack_two (n : ℕ) : ack 2 n = 2 * n + 3 := by
   | succ n IH => simpa [mul_succ]
 
 @[simp]
-theorem ack_three (n : ℕ) : ack 3 n = 2 ^ (n + 3) - 3 := by
+theorem ack_three (n : ℕ) : ack 3 n = 2 ^ (n + 3) ∸ 3 := by
   induction n with
   | zero => simp
   | succ n IH =>
     rw [ack_succ_succ, IH, ack_two, Nat.succ_add, Nat.pow_succ 2 (n + 3), mul_comm _ 2,
-        Nat.mul_sub_left_distrib, ← Nat.sub_add_comm, two_mul 3, Nat.add_sub_add_right]
+        Nat.mul_monus, ← Nat.monus_add_comm, two_mul 3, Nat.add_monus_add_right]
     calc 2 * 3
       _ ≤ 2 * 2 ^ 3 := by simp
       _ ≤ 2 * 2 ^ (n + 3) := by gcongr; lia
@@ -227,7 +228,7 @@ theorem ack_succ_right_le_ack_succ_left (m n : ℕ) : ack m (n + 1) ≤ ack (m +
     lia
 
 -- All the inequalities from this point onwards are specific to the main proof.
-private theorem sq_le_two_pow_add_one_minus_three (n : ℕ) : n ^ 2 ≤ 2 ^ (n + 1) - 3 := by
+private theorem sq_le_two_pow_add_one_minus_three (n : ℕ) : n ^ 2 ≤ 2 ^ (n + 1) ∸ 3 := by
   induction n with
   | zero => simp
   | succ k => cases k <;> lia

@@ -5,6 +5,7 @@ Authors: Thomas Browning, Yakov Pechersky
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Module.LocalizedModule.Submodule
 public import Mathlib.Order.Irreducible
 public import Mathlib.RingTheory.Ideal.AssociatedPrime.Basic
@@ -252,7 +253,8 @@ lemma _root_.InfIrred.isPrimary {N : Submodule R M} (h : InfIrred N) : N.IsPrima
     smul_mem' x y h := by simp [smul_comm _ x, N.smul_mem x h] }
   have hf : Monotone f := by
     intro n m hnm x hx
-    simpa [hnm, smul_smul, ← pow_add] using! N.smul_mem (a ^ (m - n)) hx
+    simpa [smul_smul, ← pow_add, Nat.monus_add_cancel_of_le hnm] using!
+      N.smul_mem (a ^ (m ∸ n)) hx
   obtain ⟨n, hn⟩ := monotone_stabilizes_iff_noetherian.mpr ‹_› ⟨f, hf⟩
   rcases h with ⟨-, h⟩
   specialize @h (f n) (N + a ^ n • ⊤) ?_

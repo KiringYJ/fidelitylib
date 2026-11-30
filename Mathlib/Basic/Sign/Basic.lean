@@ -5,6 +5,7 @@ Authors: Eric Rodriguez
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.GroupWithZero.Units.Lemmas
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.Order.Ring.Cast
@@ -205,9 +206,9 @@ theorem exists_signed_sum' [Nonempty α] [DecidableEq α] (s : Finset α) (f : �
         Fintype.card β = n ∧ ∀ a ∈ s, (∑ i, if g i = a then (sgn i : ℤ) else 0) = f a := by
   obtain ⟨β, _, sgn, g, hg, hβ, hf⟩ := exists_signed_sum s f
   refine
-    ⟨β ⊕ (Fin (n - ∑ i ∈ s, (f i).natAbs)), inferInstance, Sum.elim sgn 0,
-      Sum.elim g (Classical.arbitrary (Fin (n - Finset.sum s fun i => Int.natAbs (f i)) → α)),
-        ?_, by simp [hβ, h], fun a ha => by simp [hf _ ha]⟩
+    ⟨β ⊕ (Fin (n ∸ ∑ i ∈ s, (f i).natAbs)), inferInstance, Sum.elim sgn 0,
+      Sum.elim g (Classical.arbitrary (Fin (n ∸ Finset.sum s fun i => Int.natAbs (f i)) → α)),
+        ?_, by simp [hβ, Nat.add_monus_cancel_of_le h], fun a ha => by simp [hf _ ha]⟩
   rintro (b | b) hb
   · cases hb (hg _)
   · rfl

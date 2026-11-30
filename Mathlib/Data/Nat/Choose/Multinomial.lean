@@ -395,14 +395,15 @@ namespace Sym
 
 variable {n : ℕ} {α : Type*} [DecidableEq α]
 
-theorem countPerms_coe_fill_of_notMem {m : Fin (n + 1)} {s : Sym α (n - m)} {x : α} (hx : x ∉ s) :
+theorem countPerms_coe_fill_of_notMem {m : Fin (n + 1)} {s : Sym α (n ∸ m)} {x : α} (hx : x ∉ s) :
     (fill x m s : Multiset α).countPerms = n.choose m * (s : Multiset α).countPerms := by
   rw [Multiset.countPerms_filter_ne x]
   rw [← mem_coe] at hx
   refine congrArg₂ _ ?_ ?_
   · rw [card_coe, count_coe_fill_self_of_notMem hx]
   · refine congrArg _ ?_
-    rw [coe_fill, coe_replicate, Multiset.filter_add]
+    have hfill : (fill x m s : Multiset α) = s + replicate m x := coe_fill
+    rw [hfill, coe_replicate, Multiset.filter_add]
     rw [Multiset.filter_eq_self.mpr]
     · rw [add_eq_left]
       rw [Multiset.filter_eq_nil]
@@ -463,9 +464,9 @@ def multinomial (m : Multiset ℕ) : ℕ := Quot.liftOn m List.multinomial <| fu
   | @cons x l l' hl hl' => simp [List.multinomial_cons, hl', hl.sum_nat]
   | @swap x y l =>
     simp only [List.multinomial_cons, ← mul_assoc, List.sum_cons]
-    rw [← Nat.choose_symm (Nat.le_add_right y _), add_tsub_cancel_left]
-    rw [add_left_comm, Nat.choose_mul (Nat.le_add_right _ _), add_tsub_cancel_left]
-    simp [← Nat.choose_symm (Nat.le_add_right _ _), add_tsub_cancel_left]
+    rw [← Nat.choose_symm (Nat.le_add_right y _), Nat.add_monus_cancel_left]
+    rw [add_left_comm, Nat.choose_mul (Nat.le_add_right _ _), Nat.add_monus_cancel_left]
+    simp [← Nat.choose_symm (Nat.le_add_right _ _), Nat.add_monus_cancel_left]
   | @trans l l' l'' h h' ih ih' => rw [ih, ih']
 
 theorem multinomial_cons (x : ℕ) (m : Multiset ℕ) :
@@ -489,9 +490,9 @@ theorem multinomial_add (m m' : Multiset ℕ) :
   | cons x m hind =>
     simp only [cons_add, sum_cons, sum_add, multinomial_cons, hind, ← mul_assoc]
     congr 2
-    rw [← Nat.choose_symm (Nat.le_add_right _ _), add_tsub_cancel_left, eq_comm,
+    rw [← Nat.choose_symm (Nat.le_add_right _ _), Nat.add_monus_cancel_left, eq_comm,
       Nat.choose_mul (Nat.le_add_right _ _), ← Nat.choose_symm (Nat.le_add_right x _)]
-    simp [add_tsub_cancel_left]
+    simp [Nat.add_monus_cancel_left]
 
 theorem multinomial_nsmul (k : ℕ) (m : Multiset ℕ) :
     (k • m).multinomial = Nat.multinomial (Finset.range k) (fun _ ↦ m.sum) * m.multinomial ^ k := by

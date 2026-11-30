@@ -49,11 +49,11 @@ local notation3 "m" => Fintype.card α
 local notation3 "n" => Fintype.card β
 
 private lemma card_gap_pos (hn : Fintype.card α < Fintype.card β) :
-    0 < (n : ℝ) - m :=
+    0 < (n : ℝ) - (m : _root_.Real) :=
   sub_pos.mpr (Nat.cast_lt.mpr hn)
 
 local notation3 "e[" h "]" =>
-  Checked.div (m : ℝ) ((n : ℝ) - m) (by exact (card_gap_pos h).ne'.isUnit)
+  Checked.div (m : ℝ) ((n : ℝ) - (m : _root_.Real)) (by exact (card_gap_pos h).ne'.isUnit)
 -- T[B] is the box [0, B]^n; S[B] bounds its image under A.
 local notation3 "T[" B "]" => Finset.Icc (0 : β → ℤ) (fun _ : β => (B : ℤ))
 local notation3 "P[" B "]" => fun i : α => ∑ j : β, (B : ℤ) * posPart (A i j)
@@ -145,10 +145,10 @@ private lemma card_S_lt_card_T [DecidableEq α] [DecidableEq β]
         rw [← mul_pow, mul_add, mul_one]
         gcongr
         exact one_le_mul_of_one_le_of_one_le (mod_cast hm.trans hn) <| le_max_left ..
-  _ = ((n * max 1 ‖A‖) ^ e[hn]) ^ ((n : ℝ) - m) * (B + 1) ^ m := by
+  _ = ((n * max 1 ‖A‖) ^ e[hn]) ^ ((n : ℝ) - (m : _root_.Real)) * (B + 1) ^ m := by
         congr 1
         rw [← rpow_mul (by positivity), div_mul_cancel₀, Real.rpow_natCast]
-  _ < (B + 1) ^ ((n : ℝ) - m) * (B + 1) ^ m := by
+  _ < (B + 1) ^ ((n : ℝ) - (m : _root_.Real)) * (B + 1) ^ m := by
         gcongr
         exact card_gap_pos hn
   _ = (B + 1) ^ n := by

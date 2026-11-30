@@ -5,6 +5,7 @@ Authors: Jz Pan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.FieldTheory.LinearDisjoint
 public import Mathlib.FieldTheory.PurelyInseparable.PerfectClosure
 
@@ -73,8 +74,8 @@ theorem LinearIndependent.map_of_isPurelyInseparable_of_isSeparable [IsPurelyIns
   have := (expChar_pow_pos F q n).ne'
   replace hf (i : ι) : l i ^ q ^ n ∈ (algebraMap F E).range := by
     by_cases hs : i ∈ l.support
-    · convert! pow_mem (hf i) (q ^ (n - f i)) using 1
-      rw [← pow_mul, ← pow_add, Nat.add_sub_of_le (Finset.le_sup hs)]
+    · convert! pow_mem (hf i) (q ^ (n ∸ f i)) using 1
+      rw [← pow_mul, ← pow_add, Nat.add_monus_cancel_of_le (Finset.le_sup hs)]
     exact ⟨0, by rw [map_zero, Finsupp.notMem_support_iff.1 hs, zero_pow this]⟩
   choose lF hlF using hf
   let lF₀ := Finsupp.onFinset l.support lF fun i ↦ by

@@ -5,6 +5,7 @@ Authors: María Inés de Frutos-Fernández
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Normed.Unbundled.AlgebraNorm
 public import Mathlib.Analysis.Normed.Unbundled.RingSeminorm
 
@@ -94,16 +95,16 @@ theorem seminormFromConst_seq_antitone (x : R) : Antitone (seminormFromConst_seq
   rcases hmn.eq_or_lt with rfl | hlt
   · exact le_rfl
   have hc_pos : 0 < f c := lt_of_le_of_ne (apply_nonneg f _) hc.symm
-  have h1 : 1 ≤ n - m := Nat.one_le_iff_ne_zero.mpr (Nat.sub_ne_zero_of_lt hlt)
-  have hnum : f (x * c ^ n) ≤ f (x * c ^ m) * f c ^ (n - m) := by
+  have h1 : 1 ≤ n ∸ m := Nat.one_le_iff_ne_zero.mpr (Nat.monus_ne_zero_of_lt hlt)
+  have hnum : f (x * c ^ n) ≤ f (x * c ^ m) * f c ^ (n ∸ m) := by
     rw [← hpm c h1]
-    simpa only [mul_assoc, ← pow_add, Nat.add_sub_of_le hmn] using
-      map_mul_le_mul f (x * c ^ m) (c ^ (n - m))
+    simpa only [mul_assoc, ← pow_add, Nat.add_monus_cancel_of_le hmn] using
+      map_mul_le_mul f (x * c ^ m) (c ^ (n ∸ m))
   simp only [seminormFromConst_seq, div_le_div_iff₀ (pow_pos hc_pos n) (pow_pos hc_pos m)]
   calc
-    _ ≤ (f (x * c ^ m) * f c ^ (n - m)) * f c ^ m :=
+    _ ≤ (f (x * c ^ m) * f c ^ (n ∸ m)) * f c ^ m :=
       mul_le_mul_of_nonneg_right hnum (pow_nonneg hc_pos.le _)
-    _ = _ := by rw [mul_assoc, ← pow_add, Nat.sub_add_cancel hmn]
+    _ = _ := by rw [mul_assoc, ← pow_add, Nat.monus_add_cancel_of_le hmn]
 
 /-- The real-valued function sending `x ∈ R` to the limit of `(f (x * c^n))/((f c)^n)`. -/
 def seminormFromConst' (c : R) (f : RingSeminorm R) (hc : f c ≠ 0) (x : R) : ℝ :=

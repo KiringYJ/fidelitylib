@@ -5,6 +5,7 @@ Authors: Joël Riou
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Homology.SpectralObject.Basic
 public import Mathlib.Algebra.Homology.SpectralSequence.ComplexShape
 public import Mathlib.Order.Fin.Clamp
@@ -177,7 +178,7 @@ def coreE₂CohomologicalNat :
     SpectralSequenceDataCore EInt
     (fun r ↦ ComplexShape.spectralSequenceNat ⟨r, 1 - r⟩) 2 where
   deg pq := pq.1 + pq.2
-  i₀ r pq hr := (pq.2 - r + 2 :)
+  i₀ r pq hr := ((pq.2 : ℤ) - r + 2 : ℤ)
   i₁ pq := (pq.2 : ℤ)
   i₂ pq := (pq.2 + 1 : ℤ)
   i₃ r pq hr := (pq.2 + r - 1 : ℤ)
@@ -215,7 +216,7 @@ def coreE₂CohomologicalFin (l : ℕ) :
     SpectralSequenceDataCore (Fin (l + 1))
     (fun r ↦ ComplexShape.spectralSequenceFin l ⟨r, 1 - r⟩) 2 where
   deg pq := pq.1 + pq.2.1
-  i₀ r pq hr := ⟨(pq.2.1 - (r - 2)).toNat, by grind⟩
+  i₀ r pq hr := ⟨((pq.2.1 : ℤ) - (r - 2)).toNat, by grind⟩
   i₁ pq := pq.2.castSucc
   i₂ pq := pq.2.succ
   i₃ r pq hr := Fin.clamp (pq.2.1 + (r - 1)).toNat _
@@ -260,11 +261,11 @@ the spectral sequence from this.) -/
 def coreE₂HomologicalNat :
     SpectralSequenceDataCore EInt
     (fun r ↦ ComplexShape.spectralSequenceNat ⟨-r, r - 1⟩) 2 where
-  deg pq := - pq.1 - pq.2
-  i₀ r pq hr := (-pq.2 - r + 2 :)
+  deg pq := -(pq.1 : ℤ) - (pq.2 : ℤ)
+  i₀ r pq hr := (-(pq.2 : ℤ) - r + 2 : ℤ)
   i₁ pq := (-pq.2 : ℤ)
   i₂ pq := (-pq.2 + 1 : ℤ)
-  i₃ r pq hr := (-pq.2 + r - 1 :)
+  i₃ r pq hr := (-(pq.2 : ℤ) + r - 1 : ℤ)
   le₀₁ r pq hr := by simp; lia
   le₁₂ pq := by simp
   le₂₃ r pq hr := by simp; lia
@@ -379,7 +380,7 @@ instance {l : ℕ} (E : SpectralObject C (Fin (l + 1))) :
         by_contra!
         obtain ⟨t, ht⟩ := Int.le.dest this
         simp only [ComplexShape.spectralSequenceFin_rel_iff, not_and, Prod.forall] at hpq
-        exact hpq (p - r) ⟨l - 1 - t, by lia⟩ (by lia) (by lia)
+        exact hpq (p - r) ⟨l ∸ 1 ∸ t, by lia⟩ (by lia) (by lia)
       dsimp
       rw [add_sub_cancel_right, Fin.clamp_eq_last _ _ (by lia), Fin.clamp_eq_last _ _ (by lia)]
     have := isIso_homOfLE this
@@ -414,15 +415,15 @@ instance : Y.HasSpectralSequence coreE₂CohomologicalNat where
     simp only [coreE₂CohomologicalNat_i₀, WithBotTop.coe_le_coe]
     by_contra!
     obtain ⟨p', hp'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ p + r by lia)
-    obtain ⟨q', hq'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ q + 1 - r by lia)
+    obtain ⟨q', hq'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ (q : ℤ) + 1 - r by lia)
     exact hpq ⟨p', q'⟩ (by constructor <;> lia)
   isZero_H_obj_mk₁_i₃_le := by
     rintro r _ ⟨p, q⟩ hpq n rfl rfl hr
     apply isZero₂_of_isFirstQuadrant
     simp only [coreE₂CohomologicalNat_deg, coreE₂CohomologicalNat_i₃, WithBotTop.coe_lt_coe]
     by_contra!
-    obtain ⟨p', hp'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ p - r by lia)
-    obtain ⟨q', hq'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ q - 1 + r by lia)
+    obtain ⟨p', hp'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ (p : ℤ) - r by lia)
+    obtain ⟨q', hq'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ (q : ℤ) - 1 + r by lia)
     exact hpq ⟨p', q'⟩ (by constructor <;> lia)
 
 end
@@ -456,7 +457,7 @@ instance : Y.HasSpectralSequence coreE₂HomologicalNat where
     apply isZero₂_of_isThirdQuadrant
     simp only [coreE₂HomologicalNat_i₀, coreE₂HomologicalNat_deg, WithBotTop.coe_le_coe]
     by_contra!
-    obtain ⟨p', hp'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ p - r by lia)
+    obtain ⟨p', hp'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ (p : ℤ) - r by lia)
     obtain ⟨q', hq'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ q + r - 1 by lia)
     exact hpq ⟨p', q'⟩ (by constructor <;> lia)
   isZero_H_obj_mk₁_i₃_le := by
@@ -465,7 +466,7 @@ instance : Y.HasSpectralSequence coreE₂HomologicalNat where
     simp only [coreE₂HomologicalNat_i₃, WithBotTop.coe_lt_coe]
     by_contra!
     obtain ⟨p', hp'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ p + r by lia)
-    obtain ⟨q', hq'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ q + 1 - r by lia)
+    obtain ⟨q', hq'⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ (q : ℤ) + 1 - r by lia)
     exact hpq ⟨p', q'⟩ (by constructor <;> lia)
 
 end

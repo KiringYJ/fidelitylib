@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Group.Subgroup.Pointwise
 public import Mathlib.Combinatorics.Additive.CovBySMul
 public import Mathlib.Combinatorics.Additive.RuzsaCovering
@@ -84,7 +85,7 @@ lemma mono (hKL : K ≤ L) (hA : IsApproximateSubgroup K A) : IsApproximateSubgr
 
 @[to_additive]
 lemma card_pow_le [DecidableEq G] {A : Finset G} (hA : IsApproximateSubgroup K (A : Set G)) :
-    ∀ {n}, #(A ^ n) ≤ K ^ (n - 1) * #A
+    ∀ {n}, #(A ^ n) ≤ K ^ (n ∸ 1) * #A
   | 0 => by simpa using hA.nonempty
   | 1 => by simp
   | n + 2 => by
@@ -140,26 +141,26 @@ open Set in
 @[to_additive]
 lemma pow_inter_pow_covBySMul_sq_inter_sq
     (hA : IsApproximateSubgroup K A) (hB : IsApproximateSubgroup L B) (hm : 2 ≤ m) (hn : 2 ≤ n) :
-    CovBySMul G (K ^ (m - 1) * L ^ (n - 1)) (A ^ m ∩ B ^ n) (A ^ 2 ∩ B ^ 2) := by
+    CovBySMul G (K ^ (m ∸ 1) * L ^ (n ∸ 1)) (A ^ m ∩ B ^ n) (A ^ 2 ∩ B ^ 2) := by
   classical
   obtain ⟨F₁, hF₁, hAF₁⟩ := hA.sq_covBySMul
   obtain ⟨F₂, hF₂, hBF₂⟩ := hB.sq_covBySMul
   have := hA.one_le
   choose f hf using exists_smul_inter_smul_subset_smul_inv_mul_inter_inv_mul A B
-  refine ⟨.image₂ f (F₁ ^ (m - 1)) (F₂ ^ (n - 1)), ?_, ?_⟩
+  refine ⟨.image₂ f (F₁ ^ (m ∸ 1)) (F₂ ^ (n ∸ 1)), ?_, ?_⟩
   · calc
-      (#(.image₂ f (F₁ ^ (m - 1)) (F₂ ^ (n - 1))) : ℝ)
-      _ ≤ #(F₁ ^ (m - 1)) * #(F₂ ^ (n - 1)) := mod_cast Finset.card_image₂_le ..
-      _ ≤ #F₁ ^ (m - 1) * #F₂ ^ (n - 1) := by gcongr <;> exact mod_cast Finset.card_pow_le
-      _ ≤ K ^ (m - 1) * L ^ (n - 1) := by gcongr
+      (#(.image₂ f (F₁ ^ (m ∸ 1)) (F₂ ^ (n ∸ 1))) : ℝ)
+      _ ≤ #(F₁ ^ (m ∸ 1)) * #(F₂ ^ (n ∸ 1)) := mod_cast Finset.card_image₂_le ..
+      _ ≤ #F₁ ^ (m ∸ 1) * #F₂ ^ (n ∸ 1) := by gcongr <;> exact mod_cast Finset.card_pow_le
+      _ ≤ K ^ (m ∸ 1) * L ^ (n ∸ 1) := by gcongr
   · calc
-      A ^ m ∩ B ^ n ⊆ (F₁ ^ (m - 1) * A) ∩ (F₂ ^ (n - 1) * B) := by
+      A ^ m ∩ B ^ n ⊆ (F₁ ^ (m ∸ 1) * A) ∩ (F₂ ^ (n ∸ 1) * B) := by
         gcongr <;> apply pow_subset_pow_mul_of_sq_subset_mul <;> norm_cast <;> lia
-      _ = ⋃ (a ∈ F₁ ^ (m - 1)) (b ∈ F₂ ^ (n - 1)), a • A ∩ b • B := by
+      _ = ⋃ (a ∈ F₁ ^ (m ∸ 1)) (b ∈ F₂ ^ (n ∸ 1)), a • A ∩ b • B := by
         simp_rw [← smul_eq_mul, ← iUnion_smul_set, iUnion₂_inter_iUnion₂]; norm_cast
-      _ ⊆ ⋃ (a ∈ F₁ ^ (m - 1)) (b ∈ F₂ ^ (n - 1)), f a b • (A⁻¹ * A ∩ (B⁻¹ * B)) := by
+      _ ⊆ ⋃ (a ∈ F₁ ^ (m ∸ 1)) (b ∈ F₂ ^ (n ∸ 1)), f a b • (A⁻¹ * A ∩ (B⁻¹ * B)) := by
         gcongr; exact hf ..
-      _ = (Finset.image₂ f (F₁ ^ (m - 1)) (F₂ ^ (n - 1))) * (A ^ 2 ∩ B ^ 2) := by
+      _ = (Finset.image₂ f (F₁ ^ (m ∸ 1)) (F₂ ^ (n ∸ 1))) * (A ^ 2 ∩ B ^ 2) := by
         simp_rw [hA.inv_eq_self, hB.inv_eq_self, ← sq]
         rw [Finset.coe_image₂, ← smul_eq_mul, ← iUnion_smul_set, biUnion_image2]
         simp_rw [Finset.mem_coe]
@@ -168,7 +169,7 @@ open Set in
 @[to_additive]
 lemma pow_inter_pow (hA : IsApproximateSubgroup K A) (hB : IsApproximateSubgroup L B) (hm : 2 ≤ m)
     (hn : 2 ≤ n) :
-    IsApproximateSubgroup (K ^ (2 * m - 1) * L ^ (2 * n - 1)) (A ^ m ∩ B ^ n) where
+    IsApproximateSubgroup (K ^ (2 * m ∸ 1) * L ^ (2 * n ∸ 1)) (A ^ m ∩ B ^ n) where
   one_mem := ⟨Set.one_mem_pow hA.one_mem, Set.one_mem_pow hB.one_mem⟩
   inv_eq_self := by simp_rw [inter_inv, ← inv_pow, hA.inv_eq_self, hB.inv_eq_self]
   sq_covBySMul := by

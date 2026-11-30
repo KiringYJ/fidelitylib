@@ -5,6 +5,7 @@ Authors: Chris Birkbeck, Inna Capdeboscq, Johan Commelin, Thomas Lanard, Peiran 
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.FieldTheory.Finiteness
 public import Mathlib.LinearAlgebra.Matrix.GeneralLinearGroup.Defs
 public import Mathlib.LinearAlgebra.Matrix.Rank
@@ -39,7 +40,7 @@ open Fintype in
 over a finite field. -/
 theorem card_linearIndependent {k : ℕ} (hk : k ≤ n) :
     Nat.card { s : Fin k → V // LinearIndependent K s } =
-      ∏ i : Fin k, (q ^ n - q ^ i.val) := by
+      ∏ i : Fin k, (q ^ n ∸ q ^ i.val) := by
   rw [Nat.card_eq_fintype_card]
   induction k with
   | zero =>
@@ -50,7 +51,7 @@ theorem card_linearIndependent {k : ℕ} (hk : k ≤ n) :
   | succ k ih =>
       have (s : { s : Fin k → V // LinearIndependent K s }) :
           card ((Submodule.span K (Set.range (s : Fin k → V)))ᶜ : Set (V)) =
-          (q) ^ n - (q) ^ k := by
+          (q) ^ n ∸ (q) ^ k := by
             rw [card_compl_set, Module.card_eq_pow_finrank (K := K)
             (V := ((Submodule.span K (Set.range (s : Fin k → V))) : Set (V)))]
             simp only [SetLike.coe_sort_coe, finrank_span_eq_card s.2, card_fin]
@@ -97,7 +98,7 @@ noncomputable def equiv_GL_linearindependent :
 
 /-- The cardinal of the general linear group over a finite field. -/
 theorem card_GL_field :
-    Nat.card (GL (Fin n) 𝔽) = ∏ i : (Fin n), (q ^ n - q ^ (i : ℕ)) := by
+    Nat.card (GL (Fin n) 𝔽) = ∏ i : (Fin n), (q ^ n ∸ q ^ (i : ℕ)) := by
   rw [Nat.card_congr (equiv_GL_linearindependent n), card_linearIndependent,
     Module.finrank_fintype_fun_eq_card, Fintype.card_fin]
   simp only [Module.finrank_fintype_fun_eq_card, Fintype.card_fin, le_refl]

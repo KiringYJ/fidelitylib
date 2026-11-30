@@ -5,6 +5,7 @@ Authors: Kyle Miller, Peter Nelson
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Combinatorics.SimpleGraph.Dart
 
 /-!
@@ -278,15 +279,22 @@ theorem edge_getElem_darts {p : G.Walk u v} {i : ℕ} (h : i < p.darts.length) :
     p.darts[i].edge = p.edges[i]'(by grind) := by
   rw [getElem_edges_eq_edge_getElem_darts]
 
+theorem length_dropLast_support (p : G.Walk u v) : p.support.dropLast.length = p.length := by
+  rw [← p.map_fst_darts, List.length_map, p.length_darts]
+
+theorem length_tail_support (p : G.Walk u v) : p.support.tail.length = p.length := by
+  rw [← p.map_snd_darts, List.length_map, p.length_darts]
+
 @[simp]
 theorem fst_darts_getElem {p : G.Walk u v} {i : ℕ} (hi : i < p.darts.length) :
-    p.darts[i].fst = p.support.dropLast[i]'(by grind) := by
-  grind [map_fst_darts]
+    p.darts[i].fst =
+      p.support.dropLast[i]'(by rwa [length_dropLast_support, ← p.length_darts]) := by
+  simp only [← p.map_fst_darts, List.getElem_map]
 
 @[simp]
 theorem snd_darts_getElem {p : G.Walk u v} {i : ℕ} (hi : i < p.darts.length) :
-    p.darts[i].snd = p.support.tail[i]'(by grind) := by
-  grind [map_snd_darts]
+    p.darts[i].snd = p.support.tail[i]'(by rwa [length_tail_support, ← p.length_darts]) := by
+  simp only [← p.map_snd_darts, List.getElem_map]
 
 @[simp]
 lemma support_getElem_zero (p : G.Walk u v) : p.support[0] = u := by cases p <;> simp
@@ -297,13 +305,13 @@ lemma support_getElem_length (p : G.Walk u v) : p.support[p.length] = v := by
 
 theorem mem_darts_iff_infix_support {u' v'} {p : G.Walk u v} (h : G.Adj u' v') :
     ⟨⟨u', v'⟩, h⟩ ∈ p.darts ↔ [u', v'] <:+: p.support := by
-  refine .trans ⟨fun h ↦ ?_, fun ⟨i, hi, h⟩ ↦ ?_⟩ List.infix_iff_getElem?.symm
-  · have ⟨i, hi, h⟩ := List.getElem_of_mem h
-    exact ⟨i, by grind, fun j hj ↦ by grind [fst_darts_getElem, snd_darts_getElem]⟩
-  · have := h 0
-    have := h 1
-    convert! p.darts.getElem_mem (n := i) (by grind)
-      <;> grind [fst_darts_getElem, snd_darts_getElem]
+  induction p with
+  | nil => simp [List.infix_singleton_iff]
+  | cons hadj p ih =>
+    rw [darts_cons, support_cons, List.mem_cons, List.infix_cons_iff, ih]
+    refine or_congr ?_ Iff.rfl
+    rw [← p.cons_tail_support]
+    simp only [Dart.ext_iff, Prod.mk.injEq, List.cons_prefix_cons, List.nil_prefix, and_true]
 
 theorem mem_darts_iff_fst_snd_infix_support {p : G.Walk u v} {d : G.Dart} :
     d ∈ p.darts ↔ [d.fst, d.snd] <:+: p.support :=
@@ -513,8 +521,10 @@ theorem support_ofSupport {l : List V} (hne : l ≠ []) (hchain : l.IsChain G.Ad
 
 @[simp, grind =]
 theorem length_ofSupport {l : List V} (hne : l ≠ []) (hchain : l.IsChain G.Adj) :
-    (ofSupport l hne hchain).length = l.length - 1 := by
-  grind [support_ofSupport]
+    (ofSupport l hne hchain).length = l.length ∸ 1 := by
+  have h := (ofSupport l hne hchain).length_support
+  rw [support_ofSupport] at h
+  exact Nat.eq_monus_of_add_eq h.symm
 
 /-- Construct a walk from a list of darts where adjacent darts in the list are also adjacent
 in the graph -/
@@ -556,7 +566,7 @@ theorem edges_ofDarts {l : List G.Dart} (hne : l ≠ []) (hchain : l.IsChain G.D
 @[simp, grind =]
 theorem length_ofDarts {l : List G.Dart} (hne : l ≠ []) (hchain : l.IsChain G.DartAdj) :
     (ofDarts l hne hchain).length = l.length := by
-  grind [darts_ofDarts]
+  rw [← (ofDarts l hne hchain).length_darts, darts_ofDarts]
 
 end Walk
 

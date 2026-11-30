@@ -5,6 +5,7 @@ Authors: Jeremy Avigad, Emirhan Duysak, Adem Alp Gök, Junyan Xu
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Group.Int
 public import Mathlib.Algebra.Order.Group.Unbundled.Int
 public import Mathlib.Algebra.Order.Ring.Defs
@@ -66,7 +67,7 @@ TODO: show that if `p.gcd q = 1` and `0 ≤ n ≤ (p - 1) * (q - 1) - 1 = N`, th
 representable iff `N - n` is not. In particular `N` is not representable, solving the
 coin problem for two coins: https://en.wikipedia.org/wiki/Coin_problem#n_=_2. -/
 theorem Nat.exists_add_mul_eq_of_gcd_dvd_of_mul_pred_le (p q n : ℕ) (dvd : p.gcd q ∣ n)
-    (le : p.pred * q.pred ≤ n) : ∃ a b : ℕ, a * p + b * q = n := by
+    (le : (p ∸ 1) * (q ∸ 1) ≤ n) : ∃ a b : ℕ, a * p + b * q = n := by
   obtain _ | p := p
   · have ⟨b, eq⟩ := q.gcd_zero_left ▸ dvd
     exact ⟨0, b, by simpa [mul_comm, eq_comm] using eq⟩
@@ -90,9 +91,9 @@ theorem Nat.exists_add_mul_eq_of_gcd_dvd_of_mul_pred_le (p q n : ℕ) (dvd : p.g
   replace hb : b ≤ -1 := by lia
   apply lt_irrefl (n : ℤ)
   have ha := Int.emod_lt a_n hq
-  rw [p.pred_succ, q.pred_succ] at le
+  simp only [Nat.add_monus_cancel_right] at le
   calc n = a * p.succ + b * q.succ := this.symm
        _ ≤ q * p.succ + -1 * q.succ := by gcongr <;> lia
-       _ = p * q - 1 := by simp_rw [Nat.cast_succ, mul_add, mul_comm]; lia
-       _ ≤ n - 1 := by rwa [sub_le_sub_iff_right, ← Nat.cast_mul, Nat.cast_le]
+       _ = (p : ℤ) * (q : ℤ) - 1 := by simp_rw [Nat.cast_succ, mul_add, mul_comm]; lia
+       _ ≤ (n : ℤ) - 1 := by rwa [sub_le_sub_iff_right, ← Nat.cast_mul, Nat.cast_le]
        _ < n := by lia

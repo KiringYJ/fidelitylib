@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Algebra.Operations
 public import Mathlib.Algebra.Polynomial.Div
 public import Mathlib.RingTheory.Ideal.Span
@@ -43,7 +44,7 @@ lemma coeff_divModByMonicAux_mem_span_pow_mul_span : ∀ (p q : S[X]) (hq : q.Mo
     split_ifs with hpq; swap
     · simpa using H₀ _
     simp only [coeff_add, coeff_C_mul, coeff_X_pow]
-    generalize hr : (p - q * (C p.leadingCoeff * X ^ (deg(p) - deg(q)))) = r
+    generalize hr : (p - q * (C p.leadingCoeff * X ^ (deg(p) ∸ deg(q)))) = r
     by_cases hr' : r = 0
     · simp only [mul_ite, mul_one, mul_zero, hr', divModByMonicAux, degree_zero, le_bot_iff,
         degree_eq_bot, ne_eq, not_true_eq_false, and_false, ↓reduceDIte, coeff_zero, add_zero,

@@ -5,6 +5,7 @@ Authors: Antoine Chambert-Loir
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.GroupTheory.GroupAction.SubMulAction
 public import Mathlib.GroupTheory.Perm.MaximalSubgroups
 public import Mathlib.GroupTheory.SpecificGroups.Alternating
@@ -272,7 +273,7 @@ theorem isCoatom_stabilizer_of_ncard_lt_ncard_compl {s : Set α}
     apply hB.compl_subset_of_stabilizer_le_of_not_subset_of_not_subset_compl
       hG.le <;> grind
   have := isMultiplyPretransitive α
-  apply isMultiplyPretransitive_of_le (n := Nat.card α - 2) _ (Nat.sub_le _ _)
+  apply isMultiplyPretransitive_of_le (n := Nat.card α ∸ 2) _ (Nat.monus_le _ _)
   grind
 
 theorem isCoatom_stabilizer_singleton (h3 : 3 ≤ Nat.card α)

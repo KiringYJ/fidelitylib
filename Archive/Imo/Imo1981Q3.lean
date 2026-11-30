@@ -5,6 +5,7 @@ Authors: Kevin Lacker
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Int.Lemmas
 public import Mathlib.Data.Nat.Fib.Basic
 public import Mathlib.Tactic.Linarith
@@ -97,7 +98,7 @@ nonrec theorem m_le_n {m n : ℕ} (h1 : NatPredicate N m n) : m ≤ n := mod_cas
 nonrec theorem eq_imp_1 {n : ℕ} (h1 : NatPredicate N n n) : n = 1 := mod_cast h1.eq_imp_1
 
 nonrec theorem reduction {m n : ℕ} (h1 : NatPredicate N m n) (h2 : 1 < n) :
-    NatPredicate N (n - m) m := by
+    NatPredicate N (n ∸ m) m := by
   have : m ≤ n := h1.m_le_n
   exact mod_cast h1.reduction (mod_cast h2)
 
@@ -120,10 +121,10 @@ theorem imp_fib {n : ℕ} (m : ℕ) (h : NatPredicate N m n) :
     simpa using h3.antisymm h5
   · obtain (rfl : m = n) | (h6 : m < n) := h3.eq_or_lt
     · exact absurd h.eq_imp_1 (Nat.ne_of_gt h4)
-    · have h7 : NatPredicate N (n - m) m := h.reduction h4
-      obtain ⟨k : ℕ, hnm : n - m = fib k, rfl : m = fib (k + 1)⟩ := ih m h6 (n - m) h7
+    · have h7 : NatPredicate N (n ∸ m) m := h.reduction h4
+      obtain ⟨k : ℕ, hnm : n ∸ m = fib k, rfl : m = fib (k + 1)⟩ := ih m h6 (n ∸ m) h7
       use k + 1, rfl
-      rw [fib_add_two, ← hnm, tsub_add_cancel_of_le h3]
+      rw [fib_add_two, ← hnm, Nat.monus_add_cancel_of_le h3]
 
 end NatPredicate
 

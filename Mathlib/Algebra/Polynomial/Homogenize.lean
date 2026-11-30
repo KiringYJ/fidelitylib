@@ -5,6 +5,7 @@ Authors: Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finsupp.Notation
 public import Mathlib.RingTheory.MvPolynomial.Homogeneous
 
@@ -77,11 +78,11 @@ lemma homogenize_C_mul (c : R) (p : R[X]) (n : ℕ) :
 
 @[simp]
 lemma homogenize_monomial {m n : ℕ} (h : m ≤ n) (r : R) :
-    homogenize (monomial m r) n = .monomial (fun₀ | 0 => m | 1 => n - m) r := by
-  rw [homogenize, Finset.sum_eq_single (a := (m, n - m))]
+    homogenize (monomial m r) n = .monomial (fun₀ | 0 => m | 1 => n ∸ m) r := by
+  rw [homogenize, Finset.sum_eq_single (a := (m, n ∸ m))]
   · simp
   · aesop (add simp coeff_monomial)
-  · simp [h]
+  · simp [Nat.add_monus_cancel_of_le h]
 
 lemma homogenize_monomial_of_lt {m n : ℕ} (h : n < m) (r : R) :
     homogenize (monomial m r) n = 0 := by
@@ -91,12 +92,12 @@ lemma homogenize_monomial_of_lt {m n : ℕ} (h : n < m) (r : R) :
 
 @[simp]
 lemma homogenize_X_pow {m n : ℕ} (h : m ≤ n) :
-    homogenize (X ^ m : R[X]) n = .X 0 ^ m * .X 1 ^ (n - m) := by
+    homogenize (X ^ m : R[X]) n = .X 0 ^ m * .X 1 ^ (n ∸ m) := by
   rw [X_pow_eq_monomial, homogenize_monomial h, Finsupp.update_eq_add_single (by simp),
     MvPolynomial.monomial_single_add, ← MvPolynomial.X_pow_eq_monomial]
 
 @[simp]
-lemma homogenize_X {n : ℕ} (hn : n ≠ 0) : homogenize (X : R[X]) n = .X 0 * .X 1 ^ (n - 1) := by
+lemma homogenize_X {n : ℕ} (hn : n ≠ 0) : homogenize (X : R[X]) n = .X 0 * .X 1 ^ (n ∸ 1) := by
   rw [← pow_one X, homogenize_X_pow, pow_one]
   rwa [Nat.one_le_iff_ne_zero]
 
@@ -117,6 +118,7 @@ lemma coeff_homogenize (p : R[X]) (n : ℕ) (m : Fin 2 →₀ ℕ) :
     rcases le_or_gt k n with hkn | hnk
     · rw [homogenize_monomial hkn, coeff_monomial, MvPolynomial.coeff_monomial]
       have : (fun₀ | 0 => m 0 | 1 => m 1) = m := by ext i; fin_cases i <;> simp
+      have := Nat.add_monus_cancel_of_le hkn
       aesop
     · aesop (add simp homogenize_monomial_of_lt) (add simp coeff_monomial)
 
@@ -126,8 +128,8 @@ lemma eq_zero_of_homogenize_eq_zero {p : R[X]} {n : ℕ} (hn : p.natDegree ≤ n
   ext i
   simp only [coeff_zero]
   rcases le_or_gt i p.natDegree with H | H
-  · have : p.coeff i = (p.homogenize n).coeff fun₀ | 0 => i | 1 => n - i := by
-      simp [coeff_homogenize, Nat.add_sub_of_le (H.trans hn)]
+  · have : p.coeff i = (p.homogenize n).coeff fun₀ | 0 => i | 1 => n ∸ i := by
+      simp [coeff_homogenize, Nat.add_monus_cancel_of_le (H.trans hn)]
     simp [this, h]
   · exact coeff_eq_zero_of_natDegree_lt H
 
@@ -229,8 +231,10 @@ lemma eval_homogenize {p : K[X]} {n : ℕ} (hn : p.natDegree ≤ n) (x : Fin 2 �
   simp only [homogenize, Polynomial.eval_eq_sum_range' (Nat.lt_succ_iff.mpr hn),
     Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_mul, MvPolynomial.eval_sum]
   refine Finset.sum_congr rfl fun k hk ↦ ?_
+  have hpow : x 1 ^ (n ∸ k) = x 1 ^ n * (x 1 ^ k)⁻¹ :=
+    pow_sub₀ (x 1) hx (Finset.mem_range_succ_iff.mp hk)
   rw [MvPolynomial.eval_monomial, Finsupp.update_eq_add_single, Finsupp.prod_add_index',
-    Finsupp.prod_single_index, Finsupp.prod_single_index, pow_sub₀, div_pow₀]
+    Finsupp.prod_single_index, Finsupp.prod_single_index, hpow, div_pow₀]
   · ring
   all_goals simp_all [pow_add]
 
@@ -288,15 +292,14 @@ lemma finsuppSum_homogenize_eq {M : Type*} [AddCommMonoid M] (p : R[X]) {f : R �
   rw [MvPolynomial.sum_def, sum_def p]
   -- We set up a bijection between the sets indexing the terms on both sides
   -- and show that it maps the terms in the one sum to those in the other.
-  refine Finset.sum_nbij' (fun s ↦ s 0) (fun n ↦ fun₀ | 0 => n | 1 => p.natDegree - n)
+  refine Finset.sum_nbij' (fun s ↦ s 0) (fun n ↦ fun₀ | 0 => n | 1 => p.natDegree ∸ n)
     (fun s hs ↦ ?_) (fun n hn ↦ ?_) (fun s hs ↦ ?_) (fun n hn ↦ by simp)
     fun s hs ↦ ?_
   · simpa [coeff_homogenize, sum_eq_natDegree_of_mem_support_homogenize p hs] using hs
   · simpa [coeff_homogenize, mem_support_iff.mp hn]
-      using Nat.add_sub_of_le <| le_natDegree_of_mem_supp n hn
-  · -- speeds up `grind` quite a bit
-    grind only [= Finsupp.update_apply, = Finsupp.single_apply,
-      sum_eq_natDegree_of_mem_support_homogenize p hs]
+      using Nat.add_monus_cancel_of_le <| le_natDegree_of_mem_supp n hn
+  · ext i
+    fin_cases i <;> simp [← sum_eq_natDegree_of_mem_support_homogenize p hs]
   · simp [coeff_homogenize, sum_eq_natDegree_of_mem_support_homogenize p hs]
 
 end projectivize

@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Algebra.Order.Sub.WithTop
 public import Mathlib.Data.ENat.Defs
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Order.Nat
 
 import Mathlib.Algebra.Order.Group.Nat
@@ -40,9 +41,14 @@ open Function
 assert_not_exists MonoidWithZero IsOrderedRing
 
 deriving instance Nontrivial,
-  Add, Sub, LE, LT, Bot, Zero, One, ZeroLEOneClass,
+  Add, LE, LT, Bot, Zero, One, ZeroLEOneClass,
   Preorder, LinearOrder, OrderTop, OrderBot, WellFoundedLT
   for ENat
+
+/-- Extended natural subtraction takes the natural monus on finite inputs.
+Subtracting infinity gives zero, and subtracting a finite number from infinity gives infinity. -/
+instance instSubENat : Sub ℕ∞ where
+  sub a b := b.recTopCoe 0 fun n => a.recTopCoe ⊤ fun m => ↑(m ∸ n)
 
 namespace ENat
 
@@ -74,10 +80,8 @@ theorem natCast_add (m n : ℕ) : ↑(m + n) = (m + n : ℕ∞) :=
 @[deprecated (since := "2026-07-17")] alias coe_add := natCast_add
 
 @[simp, norm_cast]
-theorem natCast_sub (m n : ℕ) : ↑(m - n) = (m - n : ℕ∞) :=
+theorem natCast_monus (m n : ℕ) : ↑(m ∸ n) = (m : ℕ∞) - (n : ℕ∞) :=
   rfl
-
-@[deprecated (since := "2026-07-17")] alias coe_sub := natCast_sub
 
 @[simp]
 lemma natCast_lt_top (n : ℕ) : (n : ℕ∞) < ⊤ :=
@@ -190,7 +194,7 @@ theorem ofNat_ne_top (a : ℕ) [a.AtLeastTwo] : (ofNat(a) : ℕ∞) ≠ ⊤ :=
 @[simp] lemma one_ne_top : 1 ≠ (⊤ : ℕ∞) := nofun
 
 @[simp]
-theorem top_sub_natCast (a : ℕ) : (⊤ : ℕ∞) - a = ⊤ :=
+theorem top_sub_natCast (a : ℕ) : (⊤ : ℕ∞) - (a : ℕ∞) = ⊤ :=
   rfl
 
 @[deprecated (since := "2026-07-17")] alias top_sub_coe := top_sub_natCast
@@ -211,7 +215,7 @@ theorem top_pos : (0 : ℕ∞) < ⊤ :=
 theorem one_lt_top : (1 : ℕ∞) < ⊤ :=
   WithTop.one_lt_top
 
-@[simp] theorem sub_top (a : ℕ∞) : a - ⊤ = 0 := WithTop.sub_top
+@[simp] theorem sub_top (a : ℕ∞) : a - ⊤ = 0 := rfl
 
 @[simp]
 theorem natCast_toNat_eq_self : ENat.toNat n = n ↔ n ≠ ⊤ :=
@@ -242,11 +246,11 @@ theorem toNat_add {m n : ℕ∞} (hm : m ≠ ⊤) (hn : n ≠ ⊤) : toNat (m + 
   lift n to ℕ using hn
   rfl
 
-theorem toNat_sub {n : ℕ∞} (hn : n ≠ ⊤) (m : ℕ∞) : toNat (m - n) = toNat m - toNat n := by
+theorem toNat_sub {n : ℕ∞} (hn : n ≠ ⊤) (m : ℕ∞) : toNat (m - n) = toNat m ∸ toNat n := by
   lift n to ℕ using hn
   induction m
-  · rw [top_sub_natCast, toNat_top, Nat.zero_sub]
-  · rw [← natCast_sub, toNat_natCast, toNat_natCast, toNat_natCast]
+  · rw [top_sub_natCast, toNat_top, Nat.zero_monus]
+  · rfl
 
 theorem add_le_add_iff_left {m n k : ENat} (h : k ≠ ⊤) :
     k + n ≤ k + m ↔ n ≤ m :=
@@ -328,8 +332,10 @@ protected lemma exists_nat_gt (hn : n ≠ ⊤) : ∃ m : ℕ, n < m := by
   simp_rw [lt_iff_not_ge]
   exact not_forall.mp <| eq_top_iff_forall_ge.2.mt hn
 
-@[simp] lemma sub_eq_top_iff : a - b = ⊤ ↔ a = ⊤ ∧ b ≠ ⊤ := WithTop.sub_eq_top_iff
-lemma sub_ne_top_iff : a - b ≠ ⊤ ↔ a ≠ ⊤ ∨ b = ⊤ := WithTop.sub_ne_top_iff
+@[simp] lemma sub_eq_top_iff : a - b = ⊤ ↔ a = ⊤ ∧ b ≠ ⊤ := by
+  cases b <;> cases a <;> simp [← natCast_monus]
+
+lemma sub_ne_top_iff : a - b ≠ ⊤ ↔ a ≠ ⊤ ∨ b = ⊤ := by simp [or_iff_not_imp_left]
 
 lemma addLECancellable_of_ne_top : a ≠ ⊤ → AddLECancellable a := WithTop.addLECancellable_of_ne_top
 lemma addLECancellable_of_lt_top : a < ⊤ → AddLECancellable a := WithTop.addLECancellable_of_lt_top

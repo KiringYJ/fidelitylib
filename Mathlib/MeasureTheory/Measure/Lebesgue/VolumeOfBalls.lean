@@ -5,6 +5,7 @@ Authors: Xavier Roblot
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 public import Mathlib.LinearAlgebra.Complex.FiniteDimensional
 public import Mathlib.MeasureTheory.Constructions.HaarToSphere
@@ -61,9 +62,9 @@ theorem MeasureTheory.measure_unitBall_eq_integral_div_gamma {E : Type*} {p : �
       neg_zero, Real.exp_zero, smul_eq_mul, mul_one, measureReal_def,
       ofReal_toReal (measure_ne_top μ {0})]
   · have : (0 : ℝ) < finrank ℝ E := Nat.cast_pos.mpr finrank_pos
-    have : ((∫ y in Set.Ioi (0 : ℝ), y ^ (finrank ℝ E - 1) • Real.exp (-y ^ p)) /
+    have : ((∫ y in Set.Ioi (0 : ℝ), y ^ (finrank ℝ E ∸ 1) • Real.exp (-y ^ p)) /
         Real.Gamma ((finrank ℝ E : ℝ) / p + 1)) * (finrank ℝ E) = 1 := by
-      simp_rw [← Real.rpow_natCast _ (finrank ℝ E - 1), smul_eq_mul, Nat.cast_sub finrank_pos,
+      simp_rw [← Real.rpow_natCast _ (finrank ℝ E ∸ 1), smul_eq_mul, Nat.cast_monus finrank_pos,
         Nat.cast_one]
       rw [integral_rpow_mul_exp_neg_rpow hp (by linarith), sub_add_cancel,
         div_mul_eq_mul_div₀]

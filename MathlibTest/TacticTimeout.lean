@@ -1,3 +1,4 @@
+import Mathlib.Data.Nat.Monus
 import Mathlib.Tactic.Linarith
 
 /-!
@@ -37,7 +38,7 @@ def Tactic.withTimeout (ms : UInt32) (t : TacticM α) : TacticM (α ⊕ Nat) := 
         if !e.isInterrupt || !(← tk.isSet) then
           throw e
         else
-          let duration := (← IO.monoMsNow) - t0
+          let duration := (← IO.monoMsNow) ∸ t0
           return .inr duration)
     IO.cancel watchdog
     return r

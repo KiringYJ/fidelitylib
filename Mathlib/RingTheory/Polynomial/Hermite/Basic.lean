@@ -5,6 +5,7 @@ Authors: Luke Mantle
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Derivative
 public import Mathlib.Data.Nat.Factorial.DoubleFactorial
 
@@ -140,18 +141,18 @@ open scoped Nat
 
 /-- Because of `coeff_hermite_of_odd_add`, every nonzero coefficient is described as follows. -/
 theorem coeff_hermite_explicit :
-    ∀ n k : ℕ, coeff (hermite (2 * n + k)) k = (-1) ^ n * (2 * n - 1)‼ * Nat.choose (2 * n + k) k
+    ∀ n k : ℕ, coeff (hermite (2 * n + k)) k = (-1) ^ n * (2 * n ∸ 1)‼ * Nat.choose (2 * n + k) k
   | 0, _ => by simp
   | n + 1, 0 => by
     convert! coeff_hermite_succ_zero (2 * n + 1) using 1
-    rw [coeff_hermite_explicit n 1, (by grind : 2 * (n + 1) - 1 = 2 * n + 1),
+    rw [coeff_hermite_explicit n 1, (by omega : 2 * (n + 1) ∸ 1 = 2 * n + 1),
       Nat.doubleFactorial_add_one, Nat.choose_zero_right,
       Nat.choose_one_right, pow_succ]
     push_cast
     ring
   | n + 1, k + 1 => by
     let hermite_explicit : ℕ → ℕ → ℤ := fun n k =>
-      (-1) ^ n * (2 * n - 1)‼ * Nat.choose (2 * n + k) k
+      (-1) ^ n * (2 * n ∸ 1)‼ * Nat.choose (2 * n + k) k
     have hermite_explicit_recur :
       ∀ n k : ℕ,
         hermite_explicit (n + 1) (k + 1) =
@@ -165,7 +166,7 @@ theorem coeff_hermite_explicit :
       congr 2
       -- Factor out double factorials.
       norm_cast
-      rw [(by grind : 2 * (n + 1) - 1 = 2 * n + 1),
+      rw [(by omega : 2 * (n + 1) ∸ 1 = 2 * n + 1),
         Nat.doubleFactorial_add_one, mul_comm (2 * n + 1)]
       simp only [mul_assoc, ← mul_add]
       congr 1
@@ -173,7 +174,8 @@ theorem coeff_hermite_explicit :
       rw [(by ring : 2 * (n + 1) + (k + 1) = 2 * n + 1 + (k + 1) + 1),
         (by ring : 2 * (n + 1) + k = 2 * n + 1 + (k + 1)),
         (by ring : 2 * n + (k + 2) = 2 * n + 1 + (k + 1))]
-      rw [Nat.choose, Nat.choose_succ_right_eq (2 * n + 1 + (k + 1)) (k + 1), Nat.add_sub_cancel]
+      rw [Nat.choose, Nat.choose_succ_right_eq (2 * n + 1 + (k + 1)) (k + 1),
+        Nat.add_monus_cancel_right]
       ring
     change _ = hermite_explicit _ _
     rw [← add_assoc, coeff_hermite_succ_succ, hermite_explicit_recur]
@@ -182,18 +184,18 @@ theorem coeff_hermite_explicit :
     · rw [(by ring : 2 * (n + 1) + k = 2 * n + (k + 2)), coeff_hermite_explicit n (k + 2)]
 
 theorem coeff_hermite_of_even_add {n k : ℕ} (hnk : Even (n + k)) :
-    coeff (hermite n) k = (-1) ^ (Nat.euclideanDiv (n - k) 2) * (n - k - 1)‼ * Nat.choose n k := by
+    coeff (hermite n) k = (-1) ^ (Nat.euclideanDiv (n ∸ k) 2) * (n ∸ k ∸ 1)‼ * Nat.choose n k := by
   rcases le_or_gt k n with h_le | h_lt
   · rw [Nat.even_add, ← Nat.even_sub h_le] at hnk
     obtain ⟨m, hm⟩ := hnk
     rw [(by lia : n = 2 * m + k),
-      Nat.add_sub_cancel, Nat.euclideanDiv_mul_left_cancel, coeff_hermite_explicit]
+      Nat.add_monus_cancel_right, Nat.euclideanDiv_mul_left_cancel, coeff_hermite_explicit]
   · simp [Nat.choose_eq_zero_of_lt h_lt, coeff_hermite_of_lt h_lt]
 
 theorem coeff_hermite (n k : ℕ) :
     coeff (hermite n) k =
       if Even (n + k) then
-        (-1 : ℤ) ^ (Nat.euclideanDiv (n - k) 2) * (n - k - 1)‼ * Nat.choose n k else 0 := by
+        (-1 : ℤ) ^ (Nat.euclideanDiv (n ∸ k) 2) * (n ∸ k ∸ 1)‼ * Nat.choose n k else 0 := by
   split_ifs with h
   · exact coeff_hermite_of_even_add h
   · exact coeff_hermite_of_odd_add (Nat.not_even_iff_odd.1 h)

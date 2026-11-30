@@ -7,15 +7,17 @@ module
 
 public meta import Lean.Elab.Extra
 public meta import Lean.PrettyPrinter.Delaborator.Builtins
+public meta import Mathlib.Data.Nat.Monus.Defs
 import Mathlib.Tactic.Linter.Header
 
 /-!
-# Elaboration of operator trees with checked division
+# Elaboration of arithmetic operator trees
 
 Slash admits installed division operations outside the native natural and integer carriers.
 Exact division retains its unit witness. Euclidean quotients use their named operations.
 The enclosing tree can supply a type for ambiguous numerals.
-Other operators retain their ordinary coercion behavior.
+Subtraction checks the original operands before inserting coercions. Natural-number operands
+use named monus, and their signed difference requires an explicit cast.
 The tree and its coercion analysis follow the official Lean elaborator in `Lean.Elab.Extra`.
 -/
 
@@ -108,7 +110,7 @@ private def divisionPrintHeartbeatLimit : Nat := 2_000_000
 /-- Check that slash can reconstruct the omitted proof of the denominator's domain. -/
 private def divisionProofAvailable (op lhs rhs : Expr) : MetaM Bool := do
   let ctx ← readThe Core.Context
-  let spent := (← IO.getNumHeartbeats) - ctx.initHeartbeats
+  let spent := Nat.monus (← IO.getNumHeartbeats) ctx.initHeartbeats
   let limit := spent + divisionPrintHeartbeatLimit
   -- Leave enough of a finite caller budget for rendering the named operation on failure.
   if ctx.maxHeartbeats != 0 && ctx.maxHeartbeats < limit + divisionPrintHeartbeatLimit then
@@ -408,24 +410,83 @@ private def isSubCarrier (ty : Expr) (n : Name) : MetaM Bool := do
     unless ← isDefEqGuarded ty (mkConst n) do return false
     hasSubCarrierHead ty n
 
-/-- An explicit instance application on extended operands cannot round-trip through
-subtraction notation when the notation is checked or unavailable. -/
+private def isNatSubOperand (ty : Expr) : MetaM Bool := do
+  return (← withTransparency .all <| whnf ty).isConstOf ``Nat
+
+private def rejectNatSub : TermElabM Unit :=
+  throwError "no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier"
+
+/-- Print official saturating arithmetic using the named natural operation, when available. -/
+@[app_delab Nat.pred] def delabNatPred : Delab :=
+  whenNotPPOption getPPExplicit <| whenPPOption getPPNotation <| withOverApp 1 do
+    guard ((← getEnv).contains `Nat.monus)
+    `($(mkIdent `Nat.monus) $(← withNaryArg 0 delab) 1)
+
+/-- Keep official natural subtraction visible as monus in printed proof states. -/
+@[app_delab Nat.sub] def delabCoreNatSub : Delab :=
+  whenNotPPOption getPPExplicit <| whenPPOption getPPNotation <| withOverApp 2 do
+    guard ((← getEnv).contains `Nat.monus)
+    `($(mkIdent `Nat.monus) $(← withNaryArg 0 delab) $(← withNaryArg 1 delab))
+
+private def delabExplicitSub : Delab :=
+  withOptions (fun opts => pp.explicit.set (pp.fieldNotation.set opts false) true) delabApp
+
+/-- A natural-number subtraction instance has to be supplied explicitly. -/
+@[app_delab Sub.sub] def delabNatSub : Delab := withOverApp 4 do
+  let #[carrier, _, _, _] := (← getExpr).getAppArgs | failure
+  guard (← isNatSubOperand carrier)
+  delabExplicitSub
+
+/-- Preserve explicit natural instances and extended-real operations whose subtraction
+notation is checked or unavailable. -/
 @[app_delab HSub.hSub] def delabExtendedHSub : Delab := withOverApp 6 do
-  let #[lhsType, rhsType, _, _, _, _] := (← getExpr).getAppArgs | failure
+  let #[lhsType, rhsType, _, inst, lhs, rhs] := (← getExpr).getAppArgs | failure
+  if (← isNatSubOperand lhsType) || (← isNatSubOperand rhsType) then
+    return ← delabExplicitSub
   let suppress ← withDivisionInstances do
     if (← isSubCarrier lhsType `ENNReal) || (← isSubCarrier rhsType `ENNReal) then return true
     unless (← getEnv).contains `EReal.sub do return false
     return (← isSubCarrier lhsType `EReal) && (← isSubCarrier rhsType `EReal)
-  guard suppress
-  withOptionAtCurrPos `pp.notation false <| withOptionAtCurrPos `pp.fieldNotation false delabApp
+  if suppress then
+    return ← withOptionAtCurrPos `pp.notation false <|
+      withOptionAtCurrPos `pp.fieldNotation false delabApp
+  whenNotPPOption getPPExplicit <| whenPPOption getPPNotation do
+    -- Bare coercion syntax needs an expected type. Put the carrier on a natural cast
+    -- so that printed subtraction can be elaborated even outside its original context.
+    let natCast (e : Expr) := e.isAppOfArity ``Nat.cast 3 || e.isAppOfArity ``Int.ofNat 1
+    guard (natCast lhs || natCast rhs)
+    let reconstructs ← withDivisionInstances do
+      let some selected ← ambientBinaryOp? ``HSub ``HSub.hSub lhsType rhsType | return false
+      unless ← withTransparency .instances <| isDefEqGuarded inst selected.getAppArgs[3]! do
+        return false
+      for (e, carrier) in #[(lhs, lhsType), (rhs, rhsType)] do
+        if natCast e then
+          let .some cast ← coerceSimple? e.appArg! carrier | return false
+          unless ← isDefEqGuarded e cast do return false
+      return true
+    unless reconstructs do return ← delabExplicitSub
+    let arg (e : Expr) (i carrierIdx : Nat) : DelabM Term := do
+      unless natCast e do return ← withNaryArg i delab
+      let term ← withNaryArg i <| withAppArg delab
+      let carrier ← withNaryArg carrierIdx delab
+      `(($term : $carrier))
+    `($(← arg lhs 4 0) - $(← arg rhs 5 1))
 
 /-- Inspect operand carriers *before* asking the application elaborator to coerce
 them. Do not use the expected result alone to reinterpret two known operands. -/
 private def extendedSub? (maxType? : Option Expr) (f lhs rhs : Expr) :
     TermElabM (Option Expr) := do
   unless f.isConstOf ``HSub.hSub do return none
-  let l ← instantiateMVars (← inferType lhs)
-  let r ← instantiateMVars (← inferType rhs)
+  let lhsType ← inferType lhs
+  let rhsType ← inferType rhs
+  -- Tactic attributes elaborate schematic patterns such as `_ - _` without resolving instances.
+  if !(← read).ignoreTCFailures && maxType?.isNone && isUnknown (← instantiateMVars lhsType) &&
+      isUnknown (← instantiateMVars rhsType) then
+    tryPostpone
+    synthesizeSyntheticMVarsUsingDefault
+  let l ← instantiateMVars lhsType
+  let r ← instantiateMVars rhsType
+  if (← isNatSubOperand l) || (← isNatSubOperand r) then rejectNatSub
   if (← isSubCarrier l `ENNReal) || (← isSubCarrier r `ENNReal) then
     throwError "no subtraction notation on ENNReal; use ENNReal.monus or cast explicitly to EReal"
   unless (← getEnv).contains `EReal.sub do return none
@@ -648,9 +709,72 @@ mutual
 
 end
 
+-- An explicit coercion can take its carrier from context. Keep postponing it during
+-- the probe until that carrier is known.
+private def elabOperandProbeCoe (elaborate : TermElab) : TermElab := fun stx expectedType? => do
+  withReader ({ · with mayPostpone := true }) <| tryPostponeIfNoneOrMVar expectedType?
+  elaborate stx expectedType?
+
+/-- Check each subtraction operand in its own right, before the surrounding tree
+can insert coercions into it. Probing an operand must not solve its metavariables
+or record infotrees: a numeral can still receive its carrier from this tree. -/
+private def checkNatSubOperands (rules : Rules) (t : Tree) : TermElabM Unit := do
+  match t with
+  | .macroExpansion _ _ _ t | .unop _ _ t => checkNatSubOperands rules t
+  | .term .. => pure ()
+  | .binop ref _ f lhs rhs =>
+    checkNatSubOperands rules lhs
+    checkNatSubOperands rules rhs
+    if f.isConstOf ``HSub.hSub then
+      for arg in #[lhs, rhs] do
+        let bad ← withoutModifyingState <| withEnableInfoTree false do
+          try
+            let e ← match arg with
+              | .term _ _ e => pure e
+              | _ => withoutErrToSorry <| toExpr rules arg none
+            let ty ← instantiateMVars (← inferType e)
+            unless isUnknown ty do return ← isNatSubOperand ty
+            if (← read).ignoreTCFailures then return false
+            let mvars ← getMVars e
+            let pending := (← get).pendingMVars.filter (mvars.contains ·)
+            let delayed ← pending.anyM fun id => do
+              let some decl ← getSyntheticMVarDecl? id | return false
+              return decl.kind matches .postponed ..
+            unless delayed do return false
+            modify fun s => { s with pendingMVars := pending }
+            -- Nested elaborators can request defaults. Keep both probe changes
+            -- local to the current elaboration branch, including in asynchronous proofs.
+            let env := PersistentEnvExtension.modifyState (asyncMode := .local)
+              defaultInstanceExtension (← getEnv) fun (entries, _) => (entries, {})
+            let env := termElabAttribute.ext.ext.modifyState (asyncMode := .local) env fun s =>
+              match s.stateStack with
+              | [] => s
+              | top :: stack =>
+                let key := ``coeNotation
+                let elabs := (top.state.table.findD key []).map fun entry =>
+                  if entry.declName == ``Lean.Elab.Term.elabCoe then
+                    { entry with value := elabOperandProbeCoe entry.value }
+                  else entry
+                let state := { top.state with table := top.state.table.insert key elabs }
+                { s with stateStack := { top with state } :: stack }
+            withEnv env do
+              Core.setMessageLog {}
+              withoutErrToSorry <| withoutPostponing <| synthesizeSyntheticMVars (postpone := .yes)
+              if (← Core.getMessageLog).hasErrors then return false
+              isNatSubOperand (← instantiateMVars ty)
+          catch ex =>
+            if ex.isInterrupt || ex.isMaxHeartbeat then throw ex
+            return false
+        if bad then withRef ref rejectNatSub
+
+private def toCheckedTree (rules : Rules) (s : Syntax) : TermElabM Tree := do
+  let t ← toTree s
+  checkNatSubOperands rules t
+  return t
+
 /-- Elaborate an operator tree, using the expected type to guide coercions. -/
 def elabOp (rules : Rules) : TermElab := fun stx expectedType? => withSynthesizeLight do
-  toExpr rules (← toTree stx) expectedType?
+  toExpr rules (← toCheckedTree rules stx) expectedType?
 
 /-- Elaborate the ordinary binary operator notation `binop%`. -/
 @[term_elab Lean.Parser.Term.binop] def elabBinOp : TermElab := elabOp {}
@@ -724,8 +848,8 @@ def elabBinRelCore (rules : Rules) (noProp : Bool) (stx : Syntax)
     -/
     let lhsStx := stx[2]
     let rhsStx := stx[3]
-    let lhs ← withRef lhsStx <| toTree lhsStx
-    let rhs ← withRef rhsStx <| toTree rhsStx
+    let lhs ← withRef lhsStx <| toCheckedTree rules lhsStx
+    let rhs ← withRef rhsStx <| toCheckedTree rules rhsStx
     let tree := .binop stx .regular f lhs rhs
     let r ← analyze tree none
     trace[Elab.binrel] "hasUncomparable: {r.hasUncomparable}, \

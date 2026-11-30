@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Ring.Canonical
 public import Mathlib.Algebra.Order.Ring.Nat
 public import Mathlib.Combinatorics.SetFamily.Compression.Down
@@ -100,7 +101,7 @@ theorem IsUpperSet.card_inter_le_finset (h𝒜 : IsUpperSet (𝒜 : Set (Finset 
     2 ^ Fintype.card α * #(𝒜 ∩ ℬ) ≤ #𝒜 * #ℬ := by
   rw [← isLowerSet_compl, ← coe_compl] at h𝒜
   have := h𝒜.le_card_inter_finset hℬ
-  rwa [card_compl, Fintype.card_finset, tsub_mul, tsub_le_iff_tsub_le, ← mul_tsub, ←
+  rwa [card_compl, Fintype.card_finset, Nat.monus_mul, Nat.monus_le_iff_monus_le, ← Nat.mul_monus, ←
     card_sdiff_of_subset inter_subset_right, sdiff_inter_self_right, sdiff_compl,
     _root_.inf_comm] at this
 
@@ -117,7 +118,9 @@ theorem IsUpperSet.le_card_inter_finset (h𝒜 : IsUpperSet (𝒜 : Set (Finset 
     #𝒜 * #ℬ ≤ 2 ^ Fintype.card α * #(𝒜 ∩ ℬ) := by
   rw [← isLowerSet_compl, ← coe_compl] at h𝒜
   have := h𝒜.card_inter_le_finset hℬ
-  rwa [card_compl, Fintype.card_finset, tsub_mul, le_tsub_iff_le_tsub, ← mul_tsub, ←
+  have hswap {a b c : ℕ} (ha : a ≤ b) (hc : c ≤ b) : a ≤ b ∸ c ↔ c ≤ b ∸ a := by
+    rw [Nat.le_monus_iff_add_le hc, Nat.le_monus_iff_add_le' ha]
+  rwa [card_compl, Fintype.card_finset, Nat.monus_mul, hswap, ← Nat.mul_monus, ←
     card_sdiff_of_subset inter_subset_right, sdiff_inter_self_right, sdiff_compl,
     _root_.inf_comm] at this
   · grw [inter_subset_right]

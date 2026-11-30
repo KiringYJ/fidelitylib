@@ -5,6 +5,7 @@ Authors: Mario Carneiro, Heather Macbeth, Jovan Gerbscheid, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Defs
 public import Mathlib.Lean.Elab.NativeDivision
 public import Mathlib.Tactic.GCongr.Core
 public import Mathlib.Tactic.Hint
@@ -46,8 +47,33 @@ attribute [gcongr] mt Or.imp forall_imp Exists.imp
   List.Sublist.append List.Sublist.reverse List.drop_sublist_drop_left List.Sublist.drop
   List.Perm.cons List.Perm.append List.Perm.map
   List.cons_subset_cons
-  Nat.sub_le_sub_left Nat.sub_le_sub_right Nat.sub_lt_sub_left Nat.sub_lt_sub_right
+  Nat.monus_le_monus_left Nat.monus_le_monus_right Nat.monus_lt_monus_left Nat.monus_lt_monus_right
   Nat.succ_le_succ
+
+-- Official Lean statements can still contain the core subtraction instance.
+attribute [gcongr] Nat.sub_le_sub_left Nat.sub_le_sub_right Nat.sub_lt_sub_left Nat.sub_lt_sub_right
+
+/-- Congruence for the named natural monus. The tactic indexes this binary head separately
+from the `Monus.monus` projection used by notation. -/
+@[gcongr] theorem natMonus_le_left {a b : Nat} (h : a ≤ b) (c : Nat) :
+    Nat.monus c b ≤ Nat.monus c a := Nat.monus_le_monus_left h c
+
+/-- Monotonicity in the left operand of the named natural monus. -/
+@[gcongr] theorem natMonus_le_right {a b : Nat} (h : a ≤ b) (c : Nat) :
+    Nat.monus a c ≤ Nat.monus b c := Nat.monus_le_monus_right h c
+
+/-- Monotonicity in the dividend and antitonicity in the subtrahend for the named operation. -/
+@[gcongr low] theorem natMonus_le {a b c d : Nat} (hab : a ≤ b) (hcd : c ≤ d) :
+    Nat.monus a d ≤ Nat.monus b c :=
+  Nat.le_trans (natMonus_le_left hcd a) (natMonus_le_right hab c)
+
+/-- Strict antitonicity in the right operand of the named natural monus. -/
+@[gcongr] theorem natMonus_lt_left {k m n : Nat} (h₁ : k < m) (h₂ : k < n) :
+    Nat.monus m n < Nat.monus m k := Nat.monus_lt_monus_left h₁ h₂
+
+/-- Strict monotonicity in the left operand of the named natural monus. -/
+@[gcongr] theorem natMonus_lt_right {a b c : Nat} (h₁ : c ≤ a) (h₂ : a < b) :
+    Nat.monus a c < Nat.monus b c := Nat.monus_lt_monus_right h₁ h₂
 
 -- `Nat.pow_le_pow_right` has side condition `0 < n`, which `gcongr` discharges automatically via
 -- `positivity`, unlike the `1 ≤ a` side condition of the more general `pow_le_pow_right₀`.

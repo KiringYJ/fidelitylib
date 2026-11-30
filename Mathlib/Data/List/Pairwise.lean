@@ -43,10 +43,33 @@ mk_iff_of_inductive_prop List.Pairwise List.pairwise_iff
 
 theorem pairwise_iff_forall_infix {α : Type*} {l : List α} {R : α → α → Prop} :
     l.Pairwise R ↔
-      ∀ l', (h : 1 < l'.length) → l' <:+: l → R (l'.head <| by grind) (l'.getLast <| by grind) := by
-  refine l.pairwise_iff_getElem.trans ⟨fun h l' hne ⟨l₁, l₂, hl⟩ ↦ ?_, fun h i j hi hj hij ↦ ?_⟩
-  · grind [getElem_append_left', getElem_append_right']
-  · grind [h _ _ <| List.drop_suffix i _ |>.isInfix.trans <| l.take_prefix (j + 1) |>.isInfix]
+      ∀ l', (h : 1 < l'.length) → l' <:+: l →
+        R (l'.head (ne_nil_of_length_pos (Nat.lt_trans Nat.zero_lt_one h)))
+          (l'.getLast (ne_nil_of_length_pos (Nat.lt_trans Nat.zero_lt_one h))) := by
+  constructor
+  · intro h l' hlen hinfix
+    have hp := h.sublist hinfix.sublist
+    cases l' with
+    | nil => simp at hlen
+    | cons a l' =>
+      cases l' with
+      | nil => simp at hlen
+      | cons b l' => exact (pairwise_cons.mp hp).1 _ (getLast_mem (cons_ne_nil _ _))
+  · induction l with
+    | nil => exact fun _ => .nil
+    | cons a l ih =>
+      intro h
+      apply pairwise_cons.mpr
+      refine ⟨?_, ih fun l' hlen hinfix => h l' hlen (hinfix.trans (suffix_cons a l).isInfix)⟩
+      intro b hb
+      obtain ⟨u, v, rfl⟩ := mem_iff_append.mp hb
+      have hlen : 1 < ((a :: u) ++ [b]).length := by
+        rw [length_append, length_cons, length_singleton]
+        exact Nat.succ_lt_succ (Nat.succ_pos _)
+      have hinfix : (a :: u) ++ [b] <+: a :: (u ++ b :: v) :=
+        ⟨v, by simp [append_assoc]⟩
+      simpa only [head_append_left (cons_ne_nil _ _), head_cons,
+        getLast_append_right (cons_ne_nil b []), getLast_singleton] using h _ hlen hinfix.isInfix
 
 theorem Pairwise.forall_of_forall [Std.Symm R] (H₁ : ∀ x ∈ l, R x x) (H₂ : l.Pairwise R) :
     ∀ ⦃x⦄, x ∈ l → ∀ ⦃y⦄, y ∈ l → R x y :=

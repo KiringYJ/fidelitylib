@@ -5,6 +5,7 @@ Authors: Shogo Saito. Adapted for mathlib by Hunter Monroe
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.ModEq
 public import Mathlib.Data.Nat.ChineseRemainder
 public import Mathlib.Data.Nat.Prime.Defs
@@ -49,17 +50,17 @@ Gödel, beta function
 
 namespace Nat
 
-lemma coprime_mul_succ {n m a} (ha : m - n ∣ a) : Coprime (n * a + 1) (m * a + 1) :=
+lemma coprime_mul_succ {n m a} (ha : m ∸ n ∣ a) : Coprime (n * a + 1) (m * a + 1) :=
   Nat.coprime_of_dvd fun p pp hn hm => by
-    have : p ∣ (m - n) * a := by
-      simpa [Nat.succ_sub_succ, ← Nat.mul_sub_right_distrib] using
-        Nat.dvd_sub hm hn
+    have : p ∣ (m ∸ n) * a := by
+      simpa [Nat.succ_monus_succ, ← Nat.monus_mul] using
+        Nat.dvd_monus hm hn
     have : p ∣ a := by
       rcases (Nat.Prime.dvd_mul pp).mp this with (hp | hp)
       · exact Nat.dvd_trans hp ha
       · exact hp
     apply pp.ne_one
-    simpa [Nat.add_sub_cancel_left] using Nat.dvd_sub hn (this.mul_left n)
+    simpa [Nat.add_monus_cancel_left] using Nat.dvd_monus hn (this.mul_left n)
 
 variable {m : ℕ}
 
@@ -84,7 +85,7 @@ private lemma pairwise_coprime_coprimes (a : Fin m → ℕ) : Pairwise (Coprime 
   have hja : j < supOfSeq a := lt_of_lt_of_le j.prop (le_succ_of_le (le_max_left _ _))
   exact coprime_mul_succ
     (Nat.dvd_factorial (by lia)
-      (by simpa only [Nat.succ_sub_succ] using le_of_lt (lt_of_le_of_lt (sub_le j i) hja)))
+      (by simpa only [Nat.succ_monus_succ] using le_of_lt (lt_of_le_of_lt (Nat.monus_le j i) hja)))
 
 /-- Gödel's Beta Function. This is similar to `(Encodable.decodeList)[i]`, but it is easier to
 prove that it is arithmetically definable. -/

@@ -28,7 +28,7 @@ example (a : G) : a^2*a⁻¹*a⁻¹ = 1 := by group
 
 example (n m : ℕ) (a : G) : a^n*a^m = a^(m+n) := by group
 
-example (n : ℕ) (a : G) : a^(n-n) = 1 := by group
+example (n : ℕ) (a : G) : a^(n ∸ n) = 1 := by group
 
 example (n : ℤ) (a : G) : a^(n-n) = 1 := by group
 

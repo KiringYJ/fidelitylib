@@ -5,6 +5,7 @@ Authors: Felix Pernegger
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Factorization.PrimePow
 public import Mathlib.NumberTheory.ArithmeticFunction.Carmichael
 public import Mathlib.NumberTheory.FermatPsp
@@ -42,7 +43,7 @@ namespace Nat
 open ArithmeticFunction
 
 /-- We say a natural number `n` is a Carmichael number if it is greater than 2, composite and
-for all natural numbers `b` coprime to `n` we have `n ∣ b ^ (n - 1) - 1`. -/
+for all natural numbers `b` coprime to `n` we have `n ∣ b ^ (n ∸ 1) ∸ 1`. -/
 @[expose]
 def IsCarmichael (n : ℕ) : Prop :=
   2 < n ∧ ¬ n.Prime ∧ ∀ b, b.Coprime n → ProbablePrime n b
@@ -74,7 +75,7 @@ theorem not_isCarmichael_one : ¬ IsCarmichael 1 := by
   simpa using h.two_lt
 
 lemma IsCarmichael.zmod_unit_pow_sub_one (s : (ZMod n)ˣ) (hn : n.IsCarmichael) :
-  s ^ (n - 1) = 1 := by
+  s ^ (n ∸ 1) = 1 := by
   have : Nontrivial (ZMod n) := ZMod.nontrivial_iff.mpr (by grind [hn.two_lt])
   ext
   have : NeZero n := hn.neZero
@@ -88,7 +89,7 @@ theorem IsCarmichael.odd (h : n.IsCarmichael) : Odd n := by
   | 0 => exact (not_isCarmichael_zero h).elim
   | n + 1 =>
     have H := h.zmod_unit_pow_sub_one (-1)
-    rw [Nat.add_one_sub_one, neg_one_pow_eq_ite] at H
+    rw [Nat.add_one_monus_one, neg_one_pow_eq_ite] at H
     contrapose! H
     rw [ite_eq_right (by grind), ne_eq, Units.ext_iff, Units.val_one, Units.coe_neg_one,
       ZMod.neg_one_eq_one_iff]
@@ -104,33 +105,34 @@ theorem IsCarmichael.squarefree (h : n.IsCarmichael) : Squarefree n := by
   rw [card_eq_fintype_card, ZMod.card_units_eq_totient] at hr
   have : NeZero n := h.neZero
   obtain ⟨s, hs⟩ := ZMod.unitsMap_surjective (pow_two p ▸ p_dvd) r
-  have phi_dvd : φ (p ^ 2) ∣ n - 1 := by
+  have phi_dvd : φ (p ^ 2) ∣ n ∸ 1 := by
     rw [← hr, ← hs]
     apply orderOf_dvd_of_pow_eq_one
     rw [← map_pow, h.zmod_unit_pow_sub_one, map_one]
   have p_dvd_n : p ∣ n := dvd_trans (dvd_mul_left p p) p_dvd
-  refine hp.not_dvd_one <| dvd_sub_iff_right (by grind [h.two_lt]) p_dvd_n |>.mp ?_
-  exact dvd_trans (by simp [totient_prime_pow_succ hp 1]) phi_dvd
+  have hd : p ∣ n ∸ 1 := dvd_trans (by simp [totient_prime_pow_succ hp 1]) phi_dvd
+  apply hp.not_dvd_one <| (Nat.dvd_add_iff_right hd).mpr ?_
+  rwa [Nat.monus_add_cancel_of_le (Nat.le_trans (by decide : 1 ≤ 2) h.two_lt.le)]
 
-theorem IsCarmichael.carmichael_dvd_sub_one (h : n.IsCarmichael) : carmichael n ∣ n - 1 := by
+theorem IsCarmichael.carmichael_dvd_sub_one (h : n.IsCarmichael) : carmichael n ∣ n ∸ 1 := by
   rw [@carmichael_eq_exponent' n h.neZero]
   exact Monoid.exponent_dvd_of_forall_pow_eq_one h.zmod_unit_pow_sub_one
 
 theorem IsCarmichael.prime_sub_one_dvd {p : ℕ} (h : n.IsCarmichael) (hp : p.Prime) (hpn : p ∣ n) :
-    p - 1 ∣ n - 1 := by
+    p ∸ 1 ∣ n ∸ 1 := by
   refine dvd_trans ?_ h.carmichael_dvd_sub_one
   rw [← carmichael_of_prime hp]
   exact carmichael_dvd (by simpa using hpn)
 
 /-- **Korselt's criterion** for Carmichael numbers:
 `n` is a Carmichael number if and only if it is greater than two, composite, squarefree, and for
-each prime divisor `p` of `n`, we have `p - 1 ∣ n - 1`. -/
+each prime divisor `p` of `n`, we have `p ∸ 1 ∣ n ∸ 1`. -/
 theorem isCarmichael_iff_korselt :
-    n.IsCarmichael ↔ 2 < n ∧ ¬n.Prime ∧ Squarefree n ∧ ∀ p, p.Prime → p ∣ n → p - 1 ∣ n - 1 := by
+    n.IsCarmichael ↔ 2 < n ∧ ¬n.Prime ∧ Squarefree n ∧ ∀ p, p.Prime → p ∣ n → p ∸ 1 ∣ n ∸ 1 := by
   refine ⟨fun h ↦ ⟨h.two_lt, h.not_prime, h.squarefree, fun _ ↦ h.prime_sub_one_dvd⟩, ?_⟩
   intro ⟨hn, hn_prime, hn_squarefree, h_dvd⟩
   refine ⟨hn, hn_prime, fun b hb ↦ ?_⟩
-  obtain ⟨d, hd⟩ : carmichael n ∣ n - 1 := by
+  obtain ⟨d, hd⟩ : carmichael n ∣ n ∸ 1 := by
     rw [@carmichael_factorization n ⟨by lia⟩]
     refine Finset.lcm_dvd fun p hp_mem ↦ ?_
     rw [mem_primeFactors] at hp_mem
@@ -150,16 +152,23 @@ theorem IsCarmichael.three_le_card_primeFactors (h : IsCarmichael n) :
   have h2 : n.primeFactors.card = 2 := by grind
   obtain ⟨p, q, pq, hp, hq, hn⟩ := (squarefree_and_primeFactors_card_eq_two_iff n).mp ⟨hs, h2⟩
   contrapose! pq
-  have eq : p - 1 + (q - 1) * p = p * q - 1 := by zify; grind
-  rw [← tsub_le_tsub_iff_right hp.one_le]
-  refine le_of_dvd (tsub_pos_of_lt hp.one_lt) ((Nat.dvd_add_left ⟨p, rfl⟩).mp ?_)
+  have eq : p ∸ 1 + (q ∸ 1) * p = p * q ∸ 1 := by
+    apply Nat.eq_monus_of_add_eq
+    have hq' := Nat.monus_one_add_one hq.ne_zero
+    have hp' := Nat.monus_one_add_one hp.ne_zero
+    calc
+      _ = (q ∸ 1) * p + (p ∸ 1 + 1) := by ac_rfl
+      _ = (q ∸ 1 + 1) * p := by rw [hp', Nat.add_mul, Nat.one_mul]
+      _ = p * q := by rw [hq', Nat.mul_comm]
+  rw [← Nat.monus_le_monus_iff_right hp.one_le]
+  refine le_of_dvd (Nat.monus_pos_of_lt hp.one_lt) ((Nat.dvd_add_left ⟨p, rfl⟩).mp ?_)
   rw [eq, hn]
   exact h q hq (Dvd.intro_left p hn)
 
 /-- **Korselt's criterion** stated in a form suitable for concrete calculations. -/
 theorem isCarmichael_iff_korselt_primeFactorsList :
     n.IsCarmichael ↔
-      2 < n ∧ ¬n.Prime ∧ n.primeFactorsList.Nodup ∧ ∀ p ∈ n.primeFactorsList, p - 1 ∣ n - 1 := by
+      2 < n ∧ ¬n.Prime ∧ n.primeFactorsList.Nodup ∧ ∀ p ∈ n.primeFactorsList, p ∸ 1 ∣ n ∸ 1 := by
   simp only [isCarmichael_iff_korselt, mem_primeFactorsList', ne_eq, and_imp, and_congr_right_iff]
   intro hn
   rw [squarefree_iff_nodup_primeFactorsList] <;> grind

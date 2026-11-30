@@ -311,7 +311,7 @@ theorem nat_omega_rec' (f : β → σ) {m : β → ℕ} {l : β → List β} {g 
   let mapGraph (M : List (β × σ)) (bs : List β) : List σ := bs.flatMap (Option.toList <| M.lookup ·)
   let bindList (b : β) : ℕ → List β := fun n ↦ n.rec [b] fun _ bs ↦ bs.flatMap l
   let graph (b : β) : ℕ → List (β × σ) := fun i ↦ i.rec [] fun i ih ↦
-    (bindList b (m b - i)).filterMap fun b' ↦ (g b' <| mapGraph ih (l b')).map (b', ·)
+    (bindList b (m b ∸ i)).filterMap fun b' ↦ (g b' <| mapGraph ih (l b')).map (b', ·)
   have mapGraph_primrec : Primrec₂ mapGraph :=
     to₂ <| list_flatMap snd <| optionToList.comp₂ <| listLookup.comp₂ .right (fst.comp₂ .left)
   have bindList_primrec : Primrec₂ (bindList) :=
@@ -323,7 +323,7 @@ theorem nat_omega_rec' (f : β → σ) {m : β → ℕ} {l : β → List β} {g 
       to₂ <| listFilterMap
         (bindList_primrec.comp
           (fst.comp fst)
-          (nat_sub.comp (hm.comp <| fst.comp fst) (fst.comp snd))) <|
+          (nat_monus.comp (hm.comp <| fst.comp fst) (fst.comp snd))) <|
             to₂ <| option_map
               (hg.comp snd (mapGraph_primrec.comp (snd.comp <| snd.comp fst) (hl.comp snd)))
               (Primrec₂.pair.comp₂ (snd.comp₂ .left) .right)
@@ -332,9 +332,9 @@ theorem nat_omega_rec' (f : β → σ) {m : β → ℕ} {l : β → List β} {g 
       (snd.comp₂ Primrec₂.right)
   exact option_some_iff.mp <| this.of_eq <| fun b ↦ by
     have graph_eq_map_bindList (i : ℕ) (hi : i ≤ m b + 1) :
-        graph b i = (bindList b (m b + 1 - i)).map fun x ↦ (x, f x) := by
+        graph b i = (bindList b (m b + 1 ∸ i)).map fun x ↦ (x, f x) := by
       have bindList_eq_nil : bindList b (m b + 1) = [] :=
-        have bindList_m_lt (k : ℕ) : ∀ b' ∈ bindList b k, m b' < m b + 1 - k := by
+        have bindList_m_lt (k : ℕ) : ∀ b' ∈ bindList b k, m b' < m b + 1 ∸ k := by
           induction k with
           | zero => simp [bindList]
           | succ k ih => grind
@@ -349,14 +349,14 @@ theorem nat_omega_rec' (f : β → σ) {m : β → ℕ} {l : β → List β} {g 
           rcases this with ⟨ha, has'⟩
           simpa [mapGraph, List.lookup_graph f ha] using ih has'
       have graph_succ : ∀ i, graph b (i + 1) =
-        (bindList b (m b - i)).filterMap fun b' =>
+        (bindList b (m b ∸ i)).filterMap fun b' =>
           (g b' <| mapGraph (graph b i) (l b')).map (b', ·) := fun _ => rfl
       have bindList_succ : ∀ i, bindList b (i + 1) = (bindList b i).flatMap l := fun _ => rfl
       induction i with
       | zero => symm; simpa [graph] using bindList_eq_nil
       | succ i ih =>
-        simp only [graph_succ, ih (Nat.le_of_lt hi), Nat.succ_sub (Nat.le_of_lt_succ hi),
-          Nat.succ_eq_add_one, bindList_succ, Nat.reduceSubDiff]
+        simp only [graph_succ, ih (Nat.le_of_lt hi), Nat.succ_monus (Nat.le_of_lt_succ hi),
+          Nat.succ_eq_add_one, bindList_succ, Nat.add_monus_add_right]
         apply List.filterMap_eq_map_iff_forall_eq_some.mpr
         intro b' ha'; simp only [Option.map_eq_some_iff, Prod.mk.injEq, true_and, exists_eq_right]
         rw [mapGraph_graph]
@@ -382,9 +382,10 @@ theorem list_drop : Primrec₂ (List.drop : ℕ → List α → List α) :=
 
 /-- `List.take` is primitive recursive. -/
 theorem list_take : Primrec₂ (List.take : ℕ → List α → List α) :=
-  (list_reverse.comp (list_drop.comp (nat_sub.comp (list_length.comp snd) fst)
+  (list_reverse.comp (list_drop.comp (nat_monus.comp (list_length.comp snd) fst)
     (list_reverse.comp snd))).of_eq fun ⟨n, l⟩ => by
     rw [← List.reverse_reverse (l.take n), List.reverse_take]
+    rfl
 
 /-- `List.takeWhile` is primitive recursive. -/
 theorem list_takeWhile {p : α → Bool} (hp : Primrec p) : Primrec (List.takeWhile p) :=
@@ -639,8 +640,8 @@ theorem head {n : ℕ} : @Primrec' n.succ head :=
   (get 0).of_eq fun v => by simp [get_zero]
 
 theorem tail {n f} (hf : @Primrec' n f) : @Primrec' n.succ fun v => f v.tail :=
-  (hf.comp _ fun i => @get _ i.succ).of_eq fun v => by
-    rw [← ofFn_get v.tail]; congr; funext i; simp
+  (hf.comp _ fun i => @get _ i.succ).of_eq fun v =>
+    congrArg f ((tail_ofFn v.get).symm.trans (congrArg List.Vector.tail (ofFn_get v)))
 
 /-- A function from vectors to vectors is primitive recursive when all of its projections are. -/
 def Vec {n m} (f : List.Vector ℕ n → List.Vector ℕ m) : Prop :=
@@ -669,32 +670,44 @@ theorem prec' {n f g h} (hf : @Primrec' n f) (hg : @Primrec' n g) (hh : @Primrec
     @Primrec' n fun v => (f v).rec (g v) fun y IH : ℕ => h (y ::ᵥ IH ::ᵥ v) := by
   simpa using comp' (prec hg hh) (hf.cons idv)
 
-theorem pred : @Primrec' 1 fun v => v.head.pred :=
+theorem pred : @Primrec' 1 fun v => v.head ∸ 1 :=
   (prec' head (const 0) head).of_eq fun v => by simp; cases v.head <;> rfl
 
 theorem add : @Primrec' 2 fun v => v.head + v.tail.head :=
   (prec head (succ.comp₁ _ (tail head))).of_eq fun v => by
-    simp; induction v.head <;> simp [*, Nat.succ_add]
+    obtain ⟨a, w, rfl⟩ := List.Vector.exists_eq_cons (n := 1) v
+    simp only [head_cons, tail_cons]
+    induction a with
+    | zero => simp
+    | succ a ih => simp [ih, Nat.succ_add]
 
-theorem sub : @Primrec' 2 fun v => v.head - v.tail.head := by
-  have : @Primrec' 2 fun v ↦ (fun a b ↦ b - a) v.head v.tail.head := by
-    refine (prec head (pred.comp₁ _ (tail head))).of_eq fun v => ?_
-    simp; induction v.head <;> simp [*, Nat.sub_add_eq]
-  simpa using comp₂ (fun a b => b - a) this (tail head) head
+theorem monus : @Primrec' 2 fun v => v.head ∸ v.tail.head := by
+  have : @Primrec' 2 fun v ↦ (fun a b ↦ b ∸ a) v.head v.tail.head := by
+    refine (prec head (pred.comp₁ (fun n => n ∸ 1) (tail head))).of_eq fun v => ?_
+    simp only [succ_eq_add_one, reduceAdd, tail_cons]
+    induction v.head with
+    | zero => simp
+    | succ _ ih =>
+      simp [ih, Nat.monus_add_eq]
+      rfl
+  simpa using comp₂ (fun a b => b ∸ a) this (tail head) head
 
 theorem mul : @Primrec' 2 fun v => v.head * v.tail.head :=
   (prec (const 0) (tail (add.comp₂ _ (tail head) head))).of_eq fun v => by
-    simp only [succ_eq_add_one, reduceAdd, tail_cons, head_cons]
-    induction v.head with
+    obtain ⟨a, w, rfl⟩ := List.Vector.exists_eq_cons (n := 1) v
+    simp only [head_cons, tail_cons]
+    induction a with
     | zero => simp
-    | succ => simp only [succ_mul, *]; rw [add_comm]
+    | succ a ih =>
+      simp only [Nat.succ_mul, ih]
+      rw [Nat.add_comm]
 
 theorem if_lt {n a b f g} (ha : @Primrec' n a) (hb : @Primrec' n b) (hf : @Primrec' n f)
     (hg : @Primrec' n g) : @Primrec' n fun v => if a v < b v then f v else g v :=
-  (prec' (sub.comp₂ _ hb ha) hg (tail <| tail hf)).of_eq fun v => by
-    cases e : b v - a v
-    · simp [not_lt.2 (Nat.sub_eq_zero_iff_le.mp e)]
-    · simp [Nat.lt_of_sub_eq_succ e]
+  (prec' (monus.comp₂ _ hb ha) hg (tail <| tail hf)).of_eq fun v => by
+    cases e : b v ∸ a v
+    · simp [not_lt.2 (Nat.monus_eq_zero_iff_le.mp e)]
+    · simp [Nat.lt_of_monus_eq_succ e]
 
 theorem natPair : @Primrec' 2 fun v => v.head.pair v.tail.head :=
   if_lt head (tail head) (add.comp₂ _ (tail <| mul.comp₂ _ head head) head)
@@ -730,19 +743,21 @@ theorem sqrt : @Primrec' 1 fun v => v.head.sqrt := by
 
 theorem unpair₁ {n f} (hf : @Primrec' n f) : @Primrec' n fun v => (f v).unpair.1 := by
   have s := sqrt.comp₁ _ hf
-  have fss := sub.comp₂ _ hf (mul.comp₂ _ s s)
+  have fss := monus.comp₂ _ hf (mul.comp₂ _ s s)
   refine (if_lt fss s fss s).of_eq fun v => ?_
-  simp [Nat.unpair]; split_ifs <;> rfl
+  by_cases h : f v ∸ (f v).sqrt * (f v).sqrt < (f v).sqrt <;>
+    simp [Nat.unpair, h]
 
 theorem unpair₂ {n f} (hf : @Primrec' n f) : @Primrec' n fun v => (f v).unpair.2 := by
   have s := sqrt.comp₁ _ hf
-  have fss := sub.comp₂ _ hf (mul.comp₂ _ s s)
-  refine (if_lt fss s s (sub.comp₂ _ fss s)).of_eq fun v => ?_
-  simp [Nat.unpair]; split_ifs <;> rfl
+  have fss := monus.comp₂ _ hf (mul.comp₂ _ s s)
+  refine (if_lt fss s s (monus.comp₂ _ fss s)).of_eq fun v => ?_
+  by_cases h : f v ∸ (f v).sqrt * (f v).sqrt < (f v).sqrt <;>
+    simp [Nat.unpair, h]
 
 theorem of_prim {n f} : Primrec f → @Primrec' n f :=
   suffices ∀ f, Nat.Primrec f → @Primrec' 1 fun v => f v.head from fun hf =>
-    (pred.comp₁ _ <|
+    (pred.comp₁ (fun n => n ∸ 1) <|
           (this _ hf).comp₁ (fun m => Encodable.encode <| (@decode (List.Vector ℕ n) _ m).map f)
             Primrec'.encode).of_eq
       fun i => by simp [encodek]

@@ -5,6 +5,7 @@ Authors: Moritz Doll
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.SpecialFunctions.OrdinaryHypergeometric
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Beta
 
@@ -79,7 +80,7 @@ theorem regularizedHGFunCoeff_eq_zero_iff :
   grind
 
 variable (a b n m) in
-theorem regularizedHGFunCoeff_eq_zero_right (hb : -(n : ℂ) - m ∈ b := by grind) :
+theorem regularizedHGFunCoeff_eq_zero_right (hb : -(n : ℂ) - (m : _root_.Complex) ∈ b := by grind) :
     regularizedHGFunCoeff a b n = 0 := by grind
 
 variable (a b n m) in
@@ -250,7 +251,7 @@ theorem eventually_atTop_regularizedHGFunCoeff_ne_zero (h : ∀ j ∈ a, ∀ (k 
   · grind
   · suffices (m : ℝ) < 0 by grind
     suffices -j.re < n by
-      have h : j = -m - n := by grind
+      have h : j = -m - (n : _root_.Complex) := by grind
       simpa [h] using this
     calc
       -j.re ≤ ⌈-j.re⌉₊ := Nat.le_ceil (-j.re)
@@ -314,7 +315,7 @@ theorem radius_regularizedHGFunSeries_eq_top (h : a.card ≤ b.card) :
       tendsto_comap_iff.mpr tendsto_comap
     have h₁ : Tendsto (fun n : D ↦ ((n : ℕ) : ℂ) ^ a.card / ((n : ℕ) : ℂ) ^ (b.card + 1))
         (comap Subtype.val atTop) (𝓝 0) := by
-      let k := b.card + 1 - a.card
+      let k := b.card + 1 ∸ a.card
       have hk : k ≠ 0 := by dsimp [k]; omega
       have hk' : a.card + k = b.card + 1 := by dsimp [k]; omega
       have hlim := ((tendsto_inv_atTop_nhds_zero_nat (𝕜 := ℂ)).comp hψ).pow k

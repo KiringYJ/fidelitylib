@@ -221,7 +221,7 @@ lemma hurwitzZeta_one_sub (a : UnitAddCircle) {s : ℂ}
   ring_nf
 
 /-- Functional equation for the exponential zeta function. -/
-lemma expZeta_one_sub (a : UnitAddCircle) {s : ℂ} (hs : ∀ (n : ℕ), s ≠ 1 - n) :
+lemma expZeta_one_sub (a : UnitAddCircle) {s : ℂ} (hs : ∀ (n : ℕ), s ≠ 1 - (n : _root_.Complex)) :
     expZeta a (1 - s) (Or.inl (by intro h; apply hs 1; norm_num; linear_combination -h)) =
       (2 * π) ^ (-s) * Gamma s *
         (exp (π * I * s / 2) * hurwitzZeta a s (by simpa using hs 0) +

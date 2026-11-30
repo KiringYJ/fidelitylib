@@ -5,6 +5,7 @@ Authors: Anatole Dedecker
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Asymptotics.AsymptoticEquivalent
 public import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
 
@@ -47,9 +48,9 @@ open Bornology
 
 theorem Asymptotics.isLittleO_pow_pow_cobounded_of_lt (hpq : p < q) :
     (· ^ p) =o[cobounded R] (· ^ q) := by
-  rw [← Nat.add_sub_of_le hpq.le]
+  rw [← Nat.add_monus_cancel_of_le hpq.le]
   simpa [pow_add] using (isBigO_refl (· ^ p) (cobounded R)).mul_isLittleO
-    ((isLittleO_const_id_cobounded 1).pow (Nat.sub_pos_of_lt hpq))
+    ((isLittleO_const_id_cobounded 1).pow (Nat.monus_pos_of_lt hpq))
 
 theorem Asymptotics.isBigO_pow_pow_cobounded_of_le (hpq : p ≤ q) :
     (· ^ p) =O[cobounded R] (· ^ q) := by
@@ -66,7 +67,7 @@ variable {𝕜 : Type*} [Field 𝕜] [LinearOrder 𝕜] [IsStrictOrderedRing �
 theorem pow_div_pow_eventuallyEq_atTop {p q : ℕ} :
     (fun x : {x : 𝕜 // x ^ q ≠ 0} ↦ Checked.div ((x : 𝕜) ^ p) ((x : 𝕜) ^ q) x.2.isUnit)
       =ᶠ[comap Subtype.val atTop]
-    (fun x : {x : 𝕜 // x ^ q ≠ 0} ↦ Checked.zpow (x : 𝕜) ((p : ℤ) - q)
+    (fun x : {x : 𝕜 // x ^ q ≠ 0} ↦ Checked.zpow (x : 𝕜) ((p : ℤ) - (q : _root_.Int))
       (fun h ↦ (isUnit_pow_iff (by omega : q ≠ 0)).mp x.2.isUnit)) := by
   filter_upwards [tendsto_comap.eventually (eventually_gt_atTop (0 : 𝕜))] with x hx
   simp [zpow_sub₀ hx.ne', zpow_natCast₀]
@@ -74,7 +75,7 @@ theorem pow_div_pow_eventuallyEq_atTop {p q : ℕ} :
 theorem pow_div_pow_eventuallyEq_atBot {p q : ℕ} :
     (fun x : {x : 𝕜 // x ^ q ≠ 0} ↦ Checked.div ((x : 𝕜) ^ p) ((x : 𝕜) ^ q) x.2.isUnit)
       =ᶠ[comap Subtype.val atBot]
-    (fun x : {x : 𝕜 // x ^ q ≠ 0} ↦ Checked.zpow (x : 𝕜) ((p : ℤ) - q)
+    (fun x : {x : 𝕜 // x ^ q ≠ 0} ↦ Checked.zpow (x : 𝕜) ((p : ℤ) - (q : _root_.Int))
       (fun h ↦ (isUnit_pow_iff (by omega : q ≠ 0)).mp x.2.isUnit)) := by
   filter_upwards [tendsto_comap.eventually (eventually_lt_atBot (0 : 𝕜))] with x hx
   simp [zpow_sub₀ hx.ne, zpow_natCast₀]

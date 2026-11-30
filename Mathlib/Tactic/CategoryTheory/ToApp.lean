@@ -89,6 +89,9 @@ def toCatExpr (e : Expr) : MetaM Expr := do
         mkLambdaFVars #[arg] e' (binderInfoForMVars := bi)
       else
         return e
+    termination_by args.size ∸ i
+    decreasing_by
+      exact (Nat.monus_lt_monus_iff_left_of_le (Nat.succ_le_of_lt h)).mpr (Nat.lt_succ_self i)
   let value ← apprec 0 value
   return value
 

@@ -255,7 +255,7 @@ set_option backward.defeqAttrib.useBackward true in
 /-- The embedding from `down ℕ` to `up ℤ` which sends `n : ℕ` to `p - n`. -/
 @[simps!]
 def embeddingUpIntLE : Embedding (down ℕ) (up ℤ) :=
-  Embedding.mk' _ _ (fun n => p - n)
+  Embedding.mk' _ _ (fun n => p - (n : _root_.Int))
     (fun _ _ h => by dsimp at h; lia)
     (by dsimp; lia)
 

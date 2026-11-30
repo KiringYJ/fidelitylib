@@ -5,6 +5,7 @@ Authors: Justin Lai
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Combinatorics.SimpleGraph.Acyclic
 public import Mathlib.Combinatorics.SimpleGraph.CompleteMultipartite
 
@@ -100,7 +101,7 @@ lemma degree_starGraph_of_ne_center [Fintype V] [DecidableEq V] {r v : V} (h : v
 
 /-- The center vertex of a starGraph has degree (card V) - 1. -/
 lemma degree_starGraph_center [Fintype V] [DecidableEq V] {r : V} :
-    (starGraph r).degree r = Fintype.card V - 1 := by
+    (starGraph r).degree r = Fintype.card V ∸ 1 := by
   simp
 
 theorem starGraph_inl_unitMk : starGraph (.inl ()) = completeBipartiteGraph Unit V := by

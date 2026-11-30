@@ -5,6 +5,7 @@ Authors: Anatole Dedecker
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Degree.Operations
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 public import Mathlib.Tactic.CrossRefAttribute
@@ -77,8 +78,8 @@ def mkSol (init : Fin E.order → R) : ℕ → R
     if h : n < E.order then init ⟨n, h⟩
     else
       ∑ k : Fin E.order,
-        have _ : n - E.order + k < n := by lia
-        E.coeffs k * mkSol init (n - E.order + k)
+        have _ : n ∸ E.order + k < n := by lia
+        E.coeffs k * mkSol init (n ∸ E.order + k)
 
 /-- `E.mkSol` indeed gives solutions to `E`. -/
 theorem is_sol_mkSol (init : Fin E.order → R) : E.IsSolution (E.mkSol init) := by
@@ -101,9 +102,9 @@ theorem eq_mk_of_is_sol_of_eq_init {u : ℕ → R} {init : Fin E.order → R} (h
   split_ifs with h'
   · exact mod_cast heq ⟨n, h'⟩
   · dsimp only
-    rw [← tsub_add_cancel_of_le (le_of_not_gt h'), h (n - E.order)]
+    rw [← Nat.monus_add_cancel_of_le (le_of_not_gt h'), h (n ∸ E.order)]
     congr with k
-    rw [eq_mk_of_is_sol_of_eq_init h heq (n - E.order + k)]
+    rw [eq_mk_of_is_sol_of_eq_init h heq (n ∸ E.order + k)]
     simp
 
 /-- If `u` is a solution to `E` and `init` designates its first `E.order` values,

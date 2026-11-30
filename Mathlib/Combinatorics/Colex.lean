@@ -5,6 +5,7 @@ Authors: Bhavik Mehta, Alena Gusakov, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Ring.GeomSum
 public import Mathlib.Data.Finset.Slice
 public import Mathlib.Data.Nat.BitIndices
@@ -377,7 +378,7 @@ lemma erase_le_erase_min' (hst : toColex s ≤ toColex t) (hcard : #s ≤ #t) (h
         (hw <| hb.1.lt_of_le' <| min'_le _ _ hb.2).2 hb.2⟩
     rw [eq_of_subset_of_card_le this]
     rw [card_erase_of_mem ha, card_erase_of_mem (min'_mem _ _)]
-    exact tsub_le_tsub_right hcard _
+    exact Nat.monus_le_monus_right hcard _
   -- If `m < w`, then `w` works as the colex witness for  `s \ {a} < t \ {m}`
   · refine (lt_iff_exists_forall_lt.2 ⟨w, mem_erase.2 ⟨hmw.ne', hwt⟩, mt mem_of_mem_erase hws,
       fun b hbs hbt ↦ ?_⟩).le

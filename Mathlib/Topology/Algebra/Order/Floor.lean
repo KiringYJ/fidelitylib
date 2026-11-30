@@ -5,6 +5,7 @@ Authors: Anatole Dedecker
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Floor.Ring
 public import Mathlib.Order.Filter.AtTopBot.Floor
 public import Mathlib.Topology.Algebra.Order.Group
@@ -39,7 +40,7 @@ variable {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K] [FloorSem
   [TopologicalSpace K] [OrderTopology K]
 
 theorem tendsto_mul_pow_div_factorial_sub_atTop (a c : K) (d : ℕ) :
-    Tendsto (fun n ↦ a * c ^ n / ((n - d)! : K)) atTop (𝓝 0) := by
+    Tendsto (fun n ↦ a * c ^ n / ((n ∸ d)! : K)) atTop (𝓝 0) := by
   rw [tendsto_order]
   constructor
   all_goals

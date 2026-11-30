@@ -5,6 +5,7 @@ Authors: Yuval Filmus
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Basic.Real.Basic
@@ -281,14 +282,14 @@ theorem isLocalExtr_T_real_iff {n : ℕ} (hn : 2 ≤ n) (x : ℝ) :
     replace hx := hx.deriv_eq_zero
     rw [Polynomial.deriv, T_derivative_eq_U, eval_mul, Int.cast_natCast, eval_natCast,
       mul_eq_zero_iff_left (by aesop)] at hx
-    rw [show (n - 1 : ℤ) = (n - 1 : ℕ) by grind] at hx
-    replace hx : x ∈ (U ℝ (n - 1 : ℕ)).roots (U_ne_zero ℝ _ (by omega)) := (mem_roots _).mpr hx
+    rw [show ((n : _root_.Int) - 1 : ℤ) = (n ∸ 1 : ℕ) by grind] at hx
+    replace hx : x ∈ (U ℝ (n ∸ 1 : ℕ)).roots (U_ne_zero ℝ _ (by omega)) := (mem_roots _).mpr hx
     rw [roots_U_real, Finset.mem_val] at hx
     obtain ⟨k, hk₁, hx⟩ := Finset.mem_image.mp hx
     refine ⟨k + 1, Finset.mem_Ioo.mpr ⟨k.zero_lt_succ, by grind⟩, ?_⟩
     rw [← hx]
     congr <;> norm_cast
-    exact Nat.sub_add_cancel (Nat.one_le_of_lt hn)
+    exact Nat.monus_add_cancel_of_le (Nat.one_le_of_lt hn)
   · rintro ⟨k, hk, hx⟩
     rw [hx]
     exact isLocalExtr_T_real (Nat.ne_zero_of_lt hn)

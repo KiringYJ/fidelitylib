@@ -5,6 +5,7 @@ Authors: John Talbot, Lian Bremner Tattersall
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Combinatorics.SimpleGraph.CompleteMultipartite
@@ -256,7 +257,7 @@ Given lower bounds on non-adjacencies from `W` into `X`,`Xᶜ` we can bound the 
 private lemma sum_degree_le_of_le_not_adj [Fintype α] [DecidableEq α] [DecidableRel G.Adj]
     {W X : Finset α} (hx : ∀ x ∈ X, i ≤ #{z ∈ W | ¬ G.Adj x z})
     (hxc : ∀ y ∈ Xᶜ, j ≤ #{z ∈ W | ¬ G.Adj y z}) :
-    ∑ w ∈ W, G.degree w ≤ #X * (#W - i) + #Xᶜ * (#W - j) := calc
+    ∑ w ∈ W, G.degree w ≤ #X * (#W ∸ i) + #Xᶜ * (#W ∸ j) := calc
   _ = ∑ v, #(G.neighborFinset v ∩ W) := by
     simp_rw [degree, card_eq_sum_ones]
     exact sum_comm' (by simp [and_comm, adj_comm])
@@ -383,7 +384,7 @@ lemma minDegree_le_of_cliqueFree_fiveWheelLikeFree_succ [Fintype α]
   -- So we also have an upper bound on the degree sum over `s ∩ t`
   -- `∑ w ∈ s ∩ t, H.degree w ≤ #Xᶜ * (#(s ∩ t) - 1) + #X * #(s ∩ t)`
   have bdX := sum_degree_le_of_le_not_adj xcle (fun _ _ ↦ Nat.zero_le _)
-  rw [compl_compl, tsub_zero, add_comm] at bdX
+  rw [compl_compl, Nat.monus_zero, add_comm] at bdX
   rw [Nat.le_euclideanDiv_iff_mul_le (Nat.add_pos_right _ zero_lt_three).ne', Nat.mul_comm]
   have Wc : #W + k = 2 * r + 3 := by grind
   -- The sum of the degree sum over `W` and twice the degree sum over `s ∩ t`
@@ -393,8 +394,8 @@ lemma minDegree_le_of_cliqueFree_fiveWheelLikeFree_succ [Fintype α]
       simp_rw [add_assoc, add_comm k, ← add_assoc, ← Wc, add_assoc, ← two_mul, mul_add,
                ← hw.card_inter, card_eq_sum_ones, ← mul_assoc, mul_sum, mul_one, mul_comm 2]
       gcongr with i <;> exact minDegree_le_degree ..
-    _ ≤ (#X * (#W - 3) + #Xᶜ * (#W - 1)) + 2 * (#X * #(s ∩ t) + #Xᶜ * (#(s ∩ t) - 1)) := by gcongr
-    _ = #X * (#W - 3 + 2 * k) + #Xᶜ * ((#W - 1) + 2 * (k - 1)) := by grind
+    _ ≤ (#X * (#W ∸ 3) + #Xᶜ * (#W ∸ 1)) + 2 * (#X * #(s ∩ t) + #Xᶜ * (#(s ∩ t) ∸ 1)) := by gcongr
+    _ = #X * (#W ∸ 3 + 2 * k) + #Xᶜ * ((#W ∸ 1) + 2 * (k ∸ 1)) := by grind
     _ ≤ _ := by
         by_cases hk : k = 0 -- so `s ∩ t = ∅` and hence `Xᶜ = ∅`
         · have Xu : X = univ := by
@@ -405,7 +406,7 @@ lemma minDegree_le_of_cliqueFree_fiveWheelLikeFree_succ [Fintype α]
           simp [Xu, Wc, mul_comm]
         have w3 : 3 ≤ #W := two_lt_card.2 ⟨_, mem_insert_self .., _, by simp [W], _, by simp [W],
           hw.isPathGraph3Compl.ne_fst, hw.isPathGraph3Compl.ne_snd, hw.isPathGraph3Compl.fst_ne_snd⟩
-        have hap : #W - 1 + 2 * (k - 1) = #W - 3 + 2 * k := by lia
+        have hap : #W ∸ 1 + 2 * (k ∸ 1) = #W ∸ 3 + 2 * k := by lia
         rw [hap, ← add_mul, card_add_card_compl, mul_comm, two_mul, ← add_assoc]
         gcongr
         lia
@@ -420,7 +421,7 @@ is `2`-colorable. For `r = 0`, clique-freeness alone suffices.
 -/
 theorem colorable_of_cliqueFree_lt_minDegree [Fintype α] [DecidableRel G.Adj]
     (hf : G.CliqueFree (r + 1))
-    (hd : ∀ hr : 0 < r, Nat.euclideanDiv ((3 * r - 4) * ‖α‖) (3 * r - 1) (by omega) < G.minDegree) :
+    (hd : ∀ hr : 0 < r, Nat.euclideanDiv ((3 * r ∸ 4) * ‖α‖) (3 * r ∸ 1) (by omega) < G.minDegree) :
     G.Colorable r := by
   match r with
   | 0 | 1 => aesop

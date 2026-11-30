@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.Data.DFinsupp.BigOperators
 public import Mathlib.Data.DFinsupp.Order
@@ -162,13 +163,13 @@ theorem Icc_eq : Icc f g = (f.support ∪ g.support).dfinsupp (f.rangeIcc g) := 
 lemma card_Icc : #(Icc f g) = ∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i)) :=
   card_dfinsupp _ _
 
-lemma card_Ico : #(Ico f g) = (∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i))) - 1 := by
+lemma card_Ico : #(Ico f g) = (∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i))) ∸ 1 := by
   rw [card_Ico_eq_card_Icc_sub_one, card_Icc]
 
-lemma card_Ioc : #(Ioc f g) = (∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i))) - 1 := by
+lemma card_Ioc : #(Ioc f g) = (∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i))) ∸ 1 := by
   rw [card_Ioc_eq_card_Icc_sub_one, card_Icc]
 
-lemma card_Ioo : #(Ioo f g) = (∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i))) - 2 := by
+lemma card_Ioo : #(Ioo f g) = (∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i))) ∸ 2 := by
   rw [card_Ioo_eq_card_Icc_sub_two, card_Icc]
 
 end PartialOrder
@@ -192,7 +193,7 @@ variable (f : Π₀ i, α i)
 lemma card_Iic : #(Iic f) = ∏ i ∈ f.support, #(Iic (f i)) := by
   simp [Iic_eq_Icc, card_Icc, bot_eq_zero]
 
-lemma card_Iio : #(Iio f) = (∏ i ∈ f.support, #(Iic (f i))) - 1 := by
+lemma card_Iio : #(Iio f) = (∏ i ∈ f.support, #(Iic (f i))) ∸ 1 := by
   rw [card_Iio_eq_card_Iic_sub_one, card_Iic]
 
 end IsBotZeroClass

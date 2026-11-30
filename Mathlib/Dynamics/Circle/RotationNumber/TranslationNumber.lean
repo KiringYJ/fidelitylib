@@ -5,6 +5,7 @@ Authors: Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Analysis.SpecificLimits.Basic
 public import Mathlib.Order.SemiconjSup
 
@@ -299,7 +300,7 @@ theorem commute_nat_add (n : ℕ) : Function.Commute f (n + ·) := by
 theorem commute_add_nat (n : ℕ) : Function.Commute f (· + n) := by
   simp only [add_comm _ (n : ℝ), f.commute_nat_add n]
 
-theorem commute_sub_nat (n : ℕ) : Function.Commute f (· - n) := by
+theorem commute_sub_nat (n : ℕ) : Function.Commute f (· - (n : _root_.Real)) := by
   simpa only [sub_eq_add_neg] using!
     (f.commute_add_nat n).inverses_right (Equiv.addRight _).right_inv (Equiv.addRight _).left_inv
 
@@ -335,7 +336,7 @@ theorem map_nat_add (n : ℕ) (x : ℝ) : f (n + x) = n + f x :=
   f.map_int_add n x
 
 @[simp]
-theorem map_sub_nat (x : ℝ) (n : ℕ) : f (x - n) = f x - n :=
+theorem map_sub_nat (x : ℝ) (n : ℕ) : f (x - (n : _root_.Real)) = f x - (n : _root_.Real) :=
   f.map_sub_int x n
 
 theorem map_int_of_map_zero (n : ℤ) : f n = f 0 + n := by rw [← f.map_add_int, zero_add]
@@ -578,7 +579,7 @@ theorem translationNumber_eq_of_tendsto₀ {τ' : ℝ}
 theorem translationNumber_eq_of_tendsto₀' {τ' : ℝ}
     (h : Tendsto (fun n : ℕ => f^[n + 1] 0 / ((n : ℝ) + 1)) atTop (𝓝 τ')) : τ f = τ' := by
   refine f.translationNumber_eq_of_tendsto₀ ?_
-  have he : Tendsto (fun n : {n : ℕ // n ≠ 0} ↦ (n : ℕ) - 1) (comap Subtype.val atTop) atTop :=
+  have he : Tendsto (fun n : {n : ℕ // n ≠ 0} ↦ (n : ℕ) ∸ 1) (comap Subtype.val atTop) atTop :=
     (tendsto_sub_atTop_nat 1).comp tendsto_comap
   refine (h.comp he).congr fun n ↦ ?_
   obtain ⟨n, hn⟩ := n
@@ -701,7 +702,7 @@ theorem tendsto_translation_number₀' :
 theorem tendsto_translation_number₀ :
     Tendsto (fun n : {n : ℕ // n ≠ 0} ↦ (f ^ (n : ℕ)) 0 / ((n : ℕ) : ℝ))
       (comap Subtype.val atTop) (𝓝 <| τ f) := by
-  have he : Tendsto (fun n : {n : ℕ // n ≠ 0} ↦ (n : ℕ) - 1) (comap Subtype.val atTop) atTop :=
+  have he : Tendsto (fun n : {n : ℕ // n ≠ 0} ↦ (n : ℕ) ∸ 1) (comap Subtype.val atTop) atTop :=
     (tendsto_sub_atTop_nat 1).comp tendsto_comap
   refine (f.tendsto_translation_number₀'.comp he).congr fun n ↦ ?_
   obtain ⟨n, hn⟩ := n

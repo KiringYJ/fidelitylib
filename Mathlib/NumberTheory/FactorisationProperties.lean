@@ -5,6 +5,7 @@ Authors: Colin Jones
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Field.Basic
 public import Mathlib.Algebra.Ring.GeomSum
 public import Mathlib.NumberTheory.Divisors
@@ -158,10 +159,10 @@ theorem Prime.deficient_pow (h : Prime n) : Deficient (n ^ m) := by
     calc
       ∑ x ∈ Finset.map ⟨(n ^ ·), Nat.pow_right_injective h.two_le⟩ (range m), x
         = ∑ i ∈ range m, n ^ i := by simp
-      _ = Nat.euclideanDiv (n ^ m - 1) (n - 1) (Nat.ne_of_gt (Nat.sub_pos_of_lt h.one_lt)) :=
+      _ = Nat.euclideanDiv (n ^ m ∸ 1) (n ∸ 1) (Nat.ne_of_gt (Nat.monus_pos_of_lt h.one_lt)) :=
         Nat.geomSum_eq h.two_le _
-      _ ≤ n ^ m - 1 := Nat.euclideanDiv_le_self _ _ _
-      _ < n ^ m := sub_lt (pow_pos (Prime.pos h) m) (Nat.one_pos)
+      _ ≤ n ^ m ∸ 1 := Nat.euclideanDiv_le_self _ _ _
+      _ < n ^ m := Nat.monus_lt (pow_pos (Prime.pos h) m) (Nat.one_pos)
 
 theorem _root_.IsPrimePow.deficient (h : IsPrimePow n) : Deficient n := by
   obtain ⟨p, k, hp, -, rfl⟩ := h

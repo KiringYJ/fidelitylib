@@ -5,6 +5,7 @@ Authors: Leonardo de Moura, Jeremy Avigad, Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.GroupWithZero.Associated
 public import Mathlib.Algebra.Ring.Parity
 public import Mathlib.Data.Nat.Prime.Defs
@@ -57,11 +58,11 @@ theorem Prime.five_le_of_ne_two_of_ne_three {p : ℕ} (hp : p.Prime) (h_two : p 
 
 end
 
-theorem Prime.pred_pos {p : ℕ} (pp : Prime p) : 0 < pred p :=
-  lt_pred_iff.2 pp.one_lt
+theorem Prime.monus_one_pos {p : ℕ} (pp : Prime p) : 0 < p ∸ 1 :=
+  Nat.monus_pos_of_lt pp.one_lt
 
-theorem succ_pred_prime {p : ℕ} (pp : Prime p) : succ (pred p) = p :=
-  succ_pred_eq_of_pos pp.pos
+theorem succ_monus_one_of_prime {p : ℕ} (pp : Prime p) : succ (p ∸ 1) = p :=
+  Nat.succ_monus_one_of_pos pp.pos
 
 theorem exists_dvd_of_not_prime {n : ℕ} (n2 : 2 ≤ n) (np : ¬Prime n) : ∃ m, m ∣ n ∧ m ≠ 1 ∧ m ≠ n :=
   ⟨minFac n, minFac_dvd n (by omega), ne_of_gt (minFac_prime (ne_of_gt n2)).one_lt,
@@ -105,8 +106,8 @@ theorem Prime.odd_iff {p : ℕ} (hp : Prime p) : Odd p ↔ 3 ≤ p := by
 theorem Prime.odd_of_ne_two {p : ℕ} (hp : p.Prime) (h_two : p ≠ 2) : Odd p :=
   hp.eq_two_or_odd'.resolve_left h_two
 
-theorem Prime.even_sub_one {p : ℕ} (hp : p.Prime) (h2 : p ≠ 2) : Even (p - 1) :=
-  let ⟨n, hn⟩ := hp.odd_of_ne_two h2; ⟨n, by rw [hn, Nat.add_sub_cancel, two_mul]⟩
+theorem Prime.even_monus_one {p : ℕ} (hp : p.Prime) (h2 : p ≠ 2) : Even (p ∸ 1) :=
+  let ⟨n, hn⟩ := hp.odd_of_ne_two h2; ⟨n, by rw [hn, Nat.add_monus_cancel_right, two_mul]⟩
 
 /-- A property holds for every prime iff it holds for `2` and for every odd prime. -/
 theorem forall_prime_iff_two_and_odd {P : ℕ → Prop} :

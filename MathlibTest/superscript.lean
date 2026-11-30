@@ -10,7 +10,7 @@ local macro_rules | `($a:term$b:superscript) => `($a ^ $b)
 variable (foo : Nat)
 example : 2² = 4 := rfl
 example : 2¹⁶ = 65536 := rfl
-example (n : Nat) : n⁽²⁻¹⁾ ⁺ ⁶ /- not done yet... -/ ⁺ ᶠᵒᵒ = n ^ (7 + foo) := rfl
+example (n : Nat) : n⁽²⁺¹⁾ ⁺ ⁴ /- not done yet... -/ ⁺ ᶠᵒᵒ = n ^ (7 + foo) := rfl
 example : (fun n => 2ⁿ⁺¹) 15 = 2¹⁶ := rfl
 
 /--
@@ -115,7 +115,7 @@ private def β {γ : Type u} {δ : Type v} : γ → δ → δ := fun _ ↦ id
 /-- `d` cannot be subscripted, so we create an alias for `id`. -/
 private abbrev ID {γ : Sort u} := @id γ
 
-variable (n : Nat)
+variable (n : Nat) (i : Int)
 
 /-- info: checkSubscript testsub(₁) : Unit -/
 #guard_msgs in #check checkSubscript (checkSubscript 1)
@@ -130,8 +130,8 @@ section subscript
 
 /-- info: testsub(₁₂₃₄₅₆₇₈₉₀ ₌₌ ₁₂₃₄₅₆₇₈₉₀) : Unit -/
 #guard_msgs in #check testsub(₁₂₃₄₅₆₇₈₉₀ ₌₌ ₁₂₃₄₅₆₇₈₉₀)
-/-- info: testsub(ᵦ ₙ ₍₁ ₊ ₂ ₋ ₃ ₌ ₀₎) : Unit -/
-#guard_msgs in #check testsub(ᵦ ₙ ₍₁ ₊ ₂ ₋ ₃ ₌ ₀₎)
+/-- info: testsub(ᵦ ₙ ₍₁ ₊ ₂ ₋ ᵢ ₌ ₀₎) : Unit -/
+#guard_msgs in #check testsub(ᵦ ₙ ₍₁ ₊ ₂ ₋ ᵢ ₌ ₀₎)
 /-- info: testsub(ᵦ) : Unit -/
 #guard_msgs in #check testsub(ᵦ)
 /-- info: testsub(ᵦ ₍₎) : Unit -/
@@ -147,8 +147,8 @@ section superscript
 
 /-- info: testsup(¹²³⁴⁵⁶⁷⁸⁹⁰ ⁼⁼ ¹²³⁴⁵⁶⁷⁸⁹⁰) : Unit -/
 #guard_msgs in #check testsup(¹²³⁴⁵⁶⁷⁸⁹⁰ ⁼⁼ ¹²³⁴⁵⁶⁷⁸⁹⁰)
-/-- info: testsup(ᵝ ⁿ ⁽¹ ⁺ ² ⁻ ³ ⁼ ⁰⁾) : Unit -/
-#guard_msgs in #check testsup(ᵝ ⁿ ⁽¹ ⁺ ² ⁻ ³ ⁼ ⁰⁾)
+/-- info: testsup(ᵝ ⁿ ⁽¹ ⁺ ² ⁻ ⁱ ⁼ ⁰⁾) : Unit -/
+#guard_msgs in #check testsup(ᵝ ⁿ ⁽¹ ⁺ ² ⁻ ⁱ ⁼ ⁰⁾)
 /-- info: testsup(ᵝ) : Unit -/
 #guard_msgs in #check testsup(ᵝ)
 /-- info: testsup(ᵝ ⁽⁾) : Unit -/

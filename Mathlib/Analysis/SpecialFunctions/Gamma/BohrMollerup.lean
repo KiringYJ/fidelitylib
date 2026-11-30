@@ -5,6 +5,7 @@ Authors: David Loeffler
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 
@@ -143,15 +144,15 @@ def logGammaSeq (x : ℝ) (n : ℕ) : ℝ :=
 variable {f : ℝ → ℝ} {x : ℝ} {n : ℕ}
 
 theorem f_nat_eq (hf_feq : ∀ {y : ℝ}, 0 < y → f (y + 1) = f y + log y) (hn : n ≠ 0) :
-    f n = f 1 + log (n - 1)! := by
+    f n = f 1 + log (n ∸ 1)! := by
   refine Nat.le_induction (by simp) (fun m hm IH => ?_) n (Nat.one_le_iff_ne_zero.2 hn)
   have A : 0 < (m : ℝ) := Nat.cast_pos.2 hm
-  simp only [hf_feq A, Nat.cast_add, Nat.cast_one, Nat.add_succ_sub_one, add_zero]
+  simp only [hf_feq A, Nat.cast_add, Nat.cast_one, Nat.add_succ_monus_one, add_zero]
   rw [IH, add_assoc, ← log_mul (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _)) A.ne', ←
     Nat.cast_mul]
-  conv_rhs => rw [← Nat.succ_pred_eq_of_pos hm, Nat.factorial_succ, mul_comm]
+  conv_rhs => rw [← Nat.succ_monus_one_of_pos hm, Nat.factorial_succ, mul_comm]
   congr
-  exact (Nat.succ_pred_eq_of_pos hm).symm
+  exact (Nat.succ_monus_one_of_pos hm).symm
 
 theorem f_add_nat_eq (hf_feq : ∀ {y : ℝ}, 0 < y → f (y + 1) = f y + log y) (hx : 0 < x) (n : ℕ) :
     f (x + n) = f x + ∑ m ∈ Finset.range n, log (x + m) := by
@@ -179,13 +180,13 @@ theorem f_add_nat_le (hf_conv : ConvexOn ℝ (Ioi 0) f)
 /-- Linear lower bound for `f (x + n)` on unit interval -/
 theorem f_add_nat_ge (hf_conv : ConvexOn ℝ (Ioi 0) f)
     (hf_feq : ∀ {y : ℝ}, 0 < y → f (y + 1) = f y + log y) (hn : 2 ≤ n) (hx : 0 < x) :
-    f n + x * log (n - 1) ≤ f (n + x) := by
+    f n + x * log ((n : _root_.Real) - 1) ≤ f (n + x) := by
   have npos : 0 < (n : ℝ) - 1 := by rw [← Nat.cast_one, sub_pos, Nat.cast_lt]; lia
   have c :=
     (convexOn_iff_slope_mono_adjacent.mp <| hf_conv).2 npos (by linarith : 0 < (n : ℝ) + x)
       (by linarith : (n : ℝ) - 1 < (n : ℝ)) (by linarith)
-  have hn' : 0 < (n : ℝ) - (n - 1) := by linarith
-  have hx' : 0 < (n : ℝ) + x - n := by linarith
+  have hn' : 0 < (n : ℝ) - ((n : _root_.Real) - 1) := by linarith
+  have hx' : 0 < (n : ℝ) + x - (n : _root_.Real) := by linarith
   have hc := (div_le_div_iff₀ hn' hx').mp c
   rw [add_sub_cancel_left, sub_sub_cancel, mul_one] at hc
   have : f (↑n - 1) = f n - log (↑n - 1) := by
@@ -213,7 +214,7 @@ theorem le_logGammaSeq (hf_conv : ConvexOn ℝ (Ioi 0) f)
     f x ≤ f 1 + x * log (n + 1) - x * log n + logGammaSeq x n := by
   rw [logGammaSeq, ← add_sub_assoc, le_sub_iff_add_le, ← f_add_nat_eq (@hf_feq) hx, add_comm x]
   refine (f_add_nat_le hf_conv (@hf_feq) (Nat.add_one_ne_zero n) hx hx').trans (le_of_eq ?_)
-  rw [f_nat_eq @hf_feq (by lia : n + 1 ≠ 0), Nat.add_sub_cancel, Nat.cast_add_one]
+  rw [f_nat_eq @hf_feq (by lia : n + 1 ≠ 0), Nat.add_monus_cancel_right, Nat.cast_add_one]
   ring
 
 theorem ge_logGammaSeq (hf_conv : ConvexOn ℝ (Ioi 0) f)
@@ -222,7 +223,7 @@ theorem ge_logGammaSeq (hf_conv : ConvexOn ℝ (Ioi 0) f)
   dsimp [logGammaSeq]
   rw [← add_sub_assoc, sub_le_iff_le_add, ← f_add_nat_eq (@hf_feq) hx, add_comm x _]
   refine le_trans (le_of_eq ?_) (f_add_nat_ge hf_conv @hf_feq ?_ hx)
-  · rw [f_nat_eq @hf_feq, Nat.add_sub_cancel, Nat.cast_add_one, add_sub_cancel_right]
+  · rw [f_nat_eq @hf_feq, Nat.add_monus_cancel_right, Nat.cast_add_one, add_sub_cancel_right]
     · ring
     · exact Nat.succ_ne_zero _
   · lia
@@ -267,10 +268,10 @@ theorem tendsto_logGammaSeq (hf_conv : ConvexOn ℝ (Ioi 0) f)
     have :
       ∀ᶠ n : ℕ in atTop,
         logGammaSeq (x - 1) n =
-          logGammaSeq x (n - 1) + x * (log (↑(n - 1) + 1) - log ↑(n - 1)) - log (x - 1) := by
+          logGammaSeq x (n ∸ 1) + x * (log (↑(n ∸ 1) + 1) - log ↑(n ∸ 1)) - log (x - 1) := by
       refine Eventually.mp (eventually_ge_atTop 1) (Eventually.of_forall fun n hn => ?_)
-      have := logGammaSeq_add_one (x - 1) (n - 1)
-      rw [sub_add_cancel, Nat.sub_add_cancel hn] at this
+      have := logGammaSeq_add_one (x - 1) (n ∸ 1)
+      rw [sub_add_cancel, Nat.monus_add_cancel_of_le hn] at this
       rw [this]
       ring
     replace hm :=
@@ -279,14 +280,14 @@ theorem tendsto_logGammaSeq (hf_conv : ConvexOn ℝ (Ioi 0) f)
     have :
       ((fun x_1 : ℕ =>
             (fun n : ℕ =>
-                  logGammaSeq x (n - 1) + x * (log (↑(n - 1) + 1) - log ↑(n - 1)) - log (x - 1))
+                  logGammaSeq x (n ∸ 1) + x * (log (↑(n ∸ 1) + 1) - log ↑(n ∸ 1)) - log (x - 1))
                 x_1 +
               (fun b : ℕ => log (x - 1)) x_1) ∘
           fun a : ℕ => a + 1) =
         fun n => logGammaSeq x n + x * (log (↑n + 1) - log ↑n) := by
       ext1 n
       dsimp only [Function.comp_apply]
-      rw [sub_add_cancel, Nat.add_sub_cancel]
+      rw [sub_add_cancel, Nat.add_monus_cancel_right]
     rw [this] at hm
     convert! hm.sub (tendsto_log_nat_add_one_sub_log.const_mul x) using 2
     · ring

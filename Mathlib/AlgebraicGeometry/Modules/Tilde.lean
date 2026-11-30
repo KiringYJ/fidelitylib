@@ -6,6 +6,7 @@ Authors: Kevin Buzzard, Johan Commelin, Amelia Livingston, Sophie Morel, Jujian 
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Category.ModuleCat.Localization
 public import Mathlib.Algebra.Category.ModuleCat.Sheaf.Quasicoherent
 public import Mathlib.Algebra.Module.LocalizedModule.Away
@@ -690,8 +691,8 @@ private lemma Aux.of_eq_iSup_basicOpen {M : (Spec R).Modules} (V : (Spec R).Open
         exact congr($hψ t').symm
       choose n t' ht' using this
       have (i : ι) : n i ≤ ⨆ i, n i := le_ciSup (Finite.bddAbove_range _) _
-      have hN (i : ι) : ⨆ i, n i = ((⨆ i, n i) - n i) + n i := by grind
-      refine ⟨⨆ i, n i, fun i ↦ f ^ ((⨆ i, n i) - n i) • t' i, fun i ↦ ?_⟩
+      have hN (i : ι) : ⨆ i, n i = ((⨆ i, n i) ∸ n i) + n i := by grind
+      refine ⟨⨆ i, n i, fun i ↦ f ^ ((⨆ i, n i) ∸ n i) • t' i, fun i ↦ ?_⟩
       conv_lhs => rw [hN i]
       rw [pow_add, mul_smul, ht', M.map_smul_Spec]
     /- By `h₂`, up to a factor of `f ^ K`, the restrictions of `tᵢ` and `tⱼ` to
@@ -728,8 +729,8 @@ private lemma Aux.of_eq_iSup_basicOpen {M : (Spec R).Modules} (V : (Spec R).Open
       refine ⟨K, fun i j ↦ ?_⟩
       have : m i j ≤ K :=
         le_ciSup_of_le (Finite.bddAbove_range _) i (le_ciSup (Finite.bddAbove_range _) _)
-      have : K = (K - m i j) + m i j := by lia
-      rw [this, pow_add, mul_smul, mul_smul, M.map_smul_Spec, M.map_smul_Spec _ (f ^ (K - m i j)),
+      have : K = (K ∸ m i j) + m i j := by lia
+      rw [this, pow_add, mul_smul, mul_smul, M.map_smul_Spec, M.map_smul_Spec _ (f ^ (K ∸ m i j)),
         hm i j]
     -- So up to a factor of `f ^ (N + K)`, the `tᵢ` glue.
     refine ⟨N + K, ?_⟩
@@ -771,7 +772,7 @@ private lemma Aux.of_eq_iSup_basicOpen {M : (Spec R).Modules} (V : (Spec R).Open
     · simp [hg]
     · intro i
       have : n i ≤ ⨆ i, n i := le_ciSup (Finite.bddAbove_range _) _
-      have : ⨆ i, n i = ((⨆ i, n i) - n i) + n i := by lia
+      have : ⨆ i, n i = ((⨆ i, n i) ∸ n i) + n i := by lia
       rw [this, pow_add, mul_smul, Scheme.Modules.map_smul_Spec, hn i]
       simp
 

@@ -5,6 +5,7 @@ Authors: Michael Stoll
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.AlgebraMap
 public import Mathlib.Algebra.Polynomial.Monic
 
@@ -220,7 +221,7 @@ lemma IsMonicOfDegree.natDegree_sub_lt {p q : R[X]} {n : ℕ} (hn : n ≠ 0) (hp
   rw [← sub_sub_sub_cancel_right p q (X ^ n)]
   replace hp := hp.natDegree_sub_X_pow hn
   replace hq := hq.natDegree_sub_X_pow hn
-  rw [← Nat.le_sub_one_iff_lt (Nat.zero_lt_of_ne_zero hn)] at hp hq ⊢
+  rw [← Nat.le_monus_one_iff_lt (Nat.zero_lt_of_ne_zero hn)] at hp hq ⊢
   exact (natDegree_sub_le_iff_left hq).mpr hp
 
 lemma IsMonicOfDegree.sub {p q : R[X]} {n : ℕ} (hp : IsMonicOfDegree p n) (hq : q.natDegree < n) :
@@ -258,15 +259,15 @@ variable [CommRing R]
 
 lemma IsMonicOfDegree.of_dvd_add {a b r : R[X]} {m n : ℕ} (hmn : n ≤ m) (ha : IsMonicOfDegree a m)
     (hb : IsMonicOfDegree b n) (hr : r.natDegree < m) (h : b ∣ a + r) :
-    ∃ q : R[X], IsMonicOfDegree q (m - n) ∧ a = q * b - r := by
+    ∃ q : R[X], IsMonicOfDegree q (m ∸ n) ∧ a = q * b - r := by
   obtain ⟨q, hq⟩ := exists_eq_mul_left_of_dvd h
   refine ⟨q, hb.of_mul_right ?_, eq_sub_iff_add_eq.mpr hq⟩
-  rw [← hq, show m - n + n = m by lia]
+  rw [← hq, show m ∸ n + n = m by lia]
   exact ha.add_right hr
 
 lemma IsMonicOfDegree.of_dvd_sub {a b r : R[X]} {m n : ℕ} (hmn : n ≤ m) (ha : IsMonicOfDegree a m)
     (hb : IsMonicOfDegree b n) (hr : r.natDegree < m) (h : b ∣ a - r) :
-    ∃ q : R[X], IsMonicOfDegree q (m - n) ∧ a = q * b + r := by
+    ∃ q : R[X], IsMonicOfDegree q (m ∸ n) ∧ a = q * b + r := by
   convert ha.of_dvd_add hmn hb ?_ h with q
   · rw [sub_neg_eq_add]
   · rwa [natDegree_neg]

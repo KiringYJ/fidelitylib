@@ -5,6 +5,7 @@ Authors: David Loeffler
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.AddChar
 public import Mathlib.LinearAlgebra.Eigenspace.Charpoly
 public import Mathlib.LinearAlgebra.Matrix.Charpoly.Disc
@@ -304,13 +305,13 @@ lemma IsParabolic.pow {g : GL (Fin 2) K} (hg : IsParabolic g) [CharZero K]
     {n : ℕ} (hn : n ≠ 0) : IsParabolic (g ^ n) := by
   rw [IsParabolic, isParabolic_iff_exists] at hg ⊢
   obtain ⟨a, m, hg, hm0, hmsq⟩ := hg
-  refine ⟨a ^ n, (n * a ^ (n - 1)) • m, ?_, ?_, by simp [smul_pow, hmsq]⟩
+  refine ⟨a ^ n, (n * a ^ (n ∸ 1)) • m, ?_, ?_, by simp [smul_pow, hmsq]⟩
   · rw [Units.val_pow_eq_pow_val, hg]
     rw [← Nat.one_le_iff_ne_zero] at hn
     induction n, hn using Nat.le_induction with
     | base => simp
     | succ n hn IH =>
-      simp only [pow_succ, IH, add_mul, Nat.add_sub_cancel, mul_add, ← map_mul, add_assoc]
+      simp only [pow_succ, IH, add_mul, Nat.add_monus_cancel_right, mul_add, ← map_mul, add_assoc]
       simp only [scalar_apply, ← smul_eq_mul_diagonal, ← mul_smul,
         ← smul_eq_diagonal_mul, smul_mul, ← sq, hmsq, smul_zero, add_zero, ← add_smul,
         Nat.cast_add_one, add_mul, one_mul]

@@ -81,8 +81,10 @@ elab "#find_syntax " id:str d:(&" approx")? : command => do
       match_results := match_results.insert mod <| (match_results.getD mod #[]).push
         (nm, rem.trimAscii.copy)
   -- We sort the messages to produce a more stable output.
-  let sorted_results := match_results.toArray.qsort (·.1.lt ·.1)
-  let sorted_results := sorted_results.map fun (mod, msgs) => (mod, msgs.qsort (·.1.lt ·.1))
+  let results := match_results.toArray
+  let sorted_results := results.qsort (hi := results.size ∸ 1) (·.1.lt ·.1)
+  let sorted_results := sorted_results.map fun (mod, msgs) =>
+    (mod, msgs.qsort (hi := msgs.size ∸ 1) (·.1.lt ·.1))
   let mods := (sorted_results.toList).map fun (mod, msgs) =>
     m!"In `{mod}`:" ++ (MessageData.nest 2 <|
       m!"".joinSep <| msgs.toList.map fun (decl, patt) =>

@@ -473,9 +473,18 @@ theorem nodup_permutations'Aux_iff {s : List α} {x : α} : Nodup (permutations'
   have k1l : k + 1 < (permutations'Aux x s).length := by simpa using hk
   rw [← @Fin.mk.inj_iff _ _ _ kl k1l]; apply h
   rw [get_permutations'Aux, get_permutations'Aux]
-  have hl : length (s.insertIdx k x) = length (s.insertIdx (k + 1) x) := by
-    rw [length_insertIdx_of_le_length hk.le, length_insertIdx_of_le_length (Nat.succ_le_of_lt hk)]
-  exact ext_get hl fun n hn hn' => by grind
+  suffices ∀ (l : List α) (i : ℕ) (hi : i < l.length),
+      l[i] = x → l.insertIdx i x = l.insertIdx (i + 1) x from this s k hk hk'
+  intro l i hi hx
+  induction l generalizing i with
+  | nil => exact (Nat.not_lt_zero _ hi).elim
+  | cons a l ih =>
+    cases i with
+    | zero =>
+      have ha : a = x := hx
+      subst a
+      rfl
+    | succ i => exact congrArg (a :: ·) (ih i (Nat.lt_of_succ_lt_succ hi) hx)
 
 theorem nodup_permutations (s : List α) (hs : Nodup s) : Nodup s.permutations := by
   rw [(permutations_perm_permutations' s).nodup_iff]

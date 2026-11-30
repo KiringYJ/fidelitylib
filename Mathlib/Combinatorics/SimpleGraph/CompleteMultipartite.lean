@@ -5,6 +5,7 @@ Authors: John Talbot, Lian Bremner Tattersall
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Coloring.Vertex
 public import Mathlib.Combinatorics.SimpleGraph.Copy
 public import Mathlib.Combinatorics.SimpleGraph.DegreeSum
@@ -113,7 +114,7 @@ lemma isCompleteMultipartite_iff : G.IsCompleteMultipartite ↔ ∃ (ι : Type u
     exact completeMultipartiteGraph.isCompleteMultipartite _ |>.trans _ _ _ h1 h2
 
 lemma IsCompleteMultipartite.colorable_of_cliqueFree {n : ℕ} (h : G.IsCompleteMultipartite)
-    (hc : G.CliqueFree n) : G.Colorable (n - 1) :=
+    (hc : G.CliqueFree n) : G.Colorable (n ∸ 1) :=
   (completeMultipartiteGraph.colorable_of_cliqueFree _ (fun _ ↦ ⟨_, h.setoid.refl _⟩) <|
     hc.comap h.iso.symm.isContained).of_hom h.iso
 
@@ -244,8 +245,8 @@ def completeEquipartiteGraph.turanGraph :
   toFun := by
     refine fun v ↦ ⟨v.2 * r + v.1, ?_⟩
     conv_rhs =>
-      rw [← Nat.sub_one_add_one_eq_of_pos v.2.pos, Nat.mul_add_one, mul_comm r (t - 1)]
-    exact add_lt_add_of_le_of_lt (Nat.mul_le_mul_right r (Nat.le_pred_of_lt v.2.prop)) v.1.prop
+      rw [← Nat.monus_one_add_one_eq_of_pos v.2.pos, Nat.mul_add_one, mul_comm r (t ∸ 1)]
+    exact add_lt_add_of_le_of_lt (Nat.mul_le_mul_right r (Nat.le_monus_one_of_lt v.2.prop)) v.1.prop
   invFun v := by
     have hr := (CanonicallyOrderedAdd.mul_pos.mp v.pos).1
     refine (⟨v % r, Nat.mod_lt _ hr⟩, ⟨Nat.euclideanDiv v.val r hr.ne', ?_⟩)
@@ -298,7 +299,7 @@ theorem neighborFinset_completeEquipartiteGraph (v) :
   ext; simp [ne_comm]
 
 theorem degree_completeEquipartiteGraph (v) :
-    (completeEquipartiteGraph r t).degree v = (r - 1) * t := by
+    (completeEquipartiteGraph r t).degree v = (r ∸ 1) * t := by
   rw [← card_neighborFinset_eq_degree, neighborFinset_completeEquipartiteGraph v,
     card_product, card_compl, card_singleton, Fintype.card_fin, card_univ, Fintype.card_fin]
 
@@ -309,9 +310,10 @@ theorem card_edgeFinset_completeEquipartiteGraph :
     rhs; intro v
     rw [degree_completeEquipartiteGraph v]
   rw [sum_const, smul_eq_mul, card_univ, card_prod, Fintype.card_fin, Fintype.card_fin]
+  have hdiv : 2 ∣ r * (r ∸ 1) := r.even_mul_pred_self.two_dvd
   conv_rhs =>
     rw [← Nat.mul_assoc, Nat.choose_two_right,
-      Nat.mul_euclideanDiv_cancel (by decide) r.even_mul_pred_self.two_dvd]
+      Nat.mul_euclideanDiv_cancel (by decide) hdiv]
   rw [← mul_assoc, mul_comm r _, mul_assoc t _ _, mul_comm t, mul_assoc _ t, ← pow_two]
 
 variable [Fintype α]
@@ -476,12 +478,12 @@ theorem completeEquipartiteGraph_succ_isContained_iff :
       fun _ ↦ ⟨Copy.bot .ofIsEmpty⟩⟩
   · rw [completeEquipartiteGraph_isContained_iff]
     refine ⟨fun ⟨K'⟩ ↦ ?_, fun ⟨K, s, hs, hadj⟩ ↦ ?_⟩
-    · obtain ⟨parts, hparts_sub, hparts_card⟩ := K'.parts.exists_subset_card_eq (Nat.pred_le _)
+    · obtain ⟨parts, hparts_sub, hparts_card⟩ := K'.parts.exists_subset_card_eq (Nat.monus_one_le _)
       let K : G.CompleteEquipartiteSubgraph r t := by
         refine ⟨parts, ?_, fun h ↦ K'.card_mem_parts (hparts_sub h),
           fun _ h₁ _ h₂ hne ↦ K'.isCompleteBetween (hparts_sub h₁) (hparts_sub h₂) hne⟩
         rw [hparts_card, K'.card_parts.resolve_right ht]
-        exact .inl (Nat.pred_succ r)
+        exact .inl (Nat.succ_monus_one r)
       obtain ⟨s, nhs_mem, hs⟩ : ∃ s ∉ K.parts, insert s K.parts = K'.parts := by
         refine exists_eq_insert_iff.mpr ⟨hparts_sub, ?_⟩
         rw [K.card_parts.resolve_right ht, K'.card_parts.resolve_right ht]

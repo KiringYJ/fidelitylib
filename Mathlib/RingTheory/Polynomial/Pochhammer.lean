@@ -5,6 +5,7 @@ Authors: Kim Morrison
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Algebra.Basic
 public import Mathlib.Algebra.CharP.Defs
 public import Mathlib.Algebra.Polynomial.Degree.Lemmas
@@ -164,11 +165,11 @@ theorem ascPochhammer_nat_eq_natCast_ascFactorial (S : Type*) [Semiring S] (n k 
   rw [ascPochhammer_nat_eq_ascFactorial]
 
 theorem ascPochhammer_nat_eq_descFactorial (a b : ℕ) :
-    (ascPochhammer ℕ b).eval a = (a + b - 1).descFactorial b := by
+    (ascPochhammer ℕ b).eval a = (a + b ∸ 1).descFactorial b := by
   rw [ascPochhammer_nat_eq_ascFactorial, Nat.add_descFactorial_eq_ascFactorial']
 
 theorem ascPochhammer_nat_eq_natCast_descFactorial (S : Type*) [Semiring S] (a b : ℕ) :
-    (ascPochhammer S b).eval (a : S) = (a + b - 1).descFactorial b := by
+    (ascPochhammer S b).eval (a : S) = (a + b ∸ 1).descFactorial b := by
   norm_cast
   rw [ascPochhammer_nat_eq_descFactorial]
 
@@ -238,16 +239,16 @@ theorem cast_ascFactorial : a.ascFactorial b = (ascPochhammer S b).eval (a : S) 
   rw [← ascPochhammer_nat_eq_ascFactorial, ascPochhammer_eval_cast]
 
 theorem cast_descFactorial :
-    a.descFactorial b = (ascPochhammer S b).eval (a - (b - 1) : S) := by
+    a.descFactorial b = (ascPochhammer S b).eval ((a ∸ (b ∸ 1) : ℕ) : S) := by
   rw [← ascPochhammer_eval_cast, ascPochhammer_nat_eq_descFactorial]
   induction b with
   | zero => simp
   | succ b =>
-    simp_rw [add_succ, Nat.add_one_sub_one]
+    simp_rw [add_succ, Nat.add_one_monus_one]
     obtain h | h := le_total a b
     · rw [descFactorial_of_lt (lt_succ_of_le h), descFactorial_of_lt (lt_succ_of_le _)]
-      rw [tsub_eq_zero_iff_le.mpr h, zero_add]
-    · rw [tsub_add_cancel_of_le h]
+      rw [Nat.monus_eq_zero_iff_le.mpr h, zero_add]
+    · rw [Nat.monus_add_cancel_of_le h]
 
 theorem cast_factorial : (a ! : S) = (ascPochhammer S a).eval 1 := by
   rw [← one_ascFactorial, cast_ascFactorial, cast_one]
@@ -346,7 +347,7 @@ theorem descPochhammer_natDegree (n : ℕ) [NoZeroDivisors R] [Nontrivial R] :
     · refine ne_zero_of_natDegree_gt <| hn.symm ▸ Nat.add_one_pos _
 
 theorem descPochhammer_succ_eval {S : Type*} [Ring S] (n : ℕ) (k : S) :
-    (descPochhammer S (n + 1)).eval k = (descPochhammer S n).eval k * (k - n) := by
+    (descPochhammer S (n + 1)).eval k = (descPochhammer S n).eval k * (k - (n : S)) := by
   rw [descPochhammer_succ_right, mul_sub, eval_sub, eval_mul_X, ← Nat.cast_comm, ← C_eq_natCast,
     eval_C_mul, Nat.cast_comm, ← mul_sub]
 
@@ -361,7 +362,7 @@ theorem descPochhammer_succ_comp_X_sub_one (n : ℕ) :
   ring
 
 theorem descPochhammer_eq_ascPochhammer (n : ℕ) :
-    descPochhammer ℤ n = (ascPochhammer ℤ n).comp ((X : ℤ[X]) - n + 1) := by
+    descPochhammer ℤ n = (ascPochhammer ℤ n).comp (X - (n : ℤ[X]) + 1) := by
   induction n with
   | zero => rw [descPochhammer_zero, ascPochhammer_zero, one_comp]
   | succ n ih =>
@@ -369,7 +370,7 @@ theorem descPochhammer_eq_ascPochhammer (n : ℕ) :
       ascPochhammer_succ_left, ih, X_mul, mul_X_comp, comp_assoc, add_comp, X_comp, one_comp]
 
 theorem descPochhammer_eval_eq_ascPochhammer (r : R) (n : ℕ) :
-    (descPochhammer R n).eval r = (ascPochhammer R n).eval (r - n + 1) := by
+    (descPochhammer R n).eval r = (ascPochhammer R n).eval (r - (n : R) + 1) := by
   induction n with
   | zero => rw [descPochhammer_zero, eval_one, ascPochhammer_zero, eval_one]
   | succ n ih =>
@@ -407,7 +408,7 @@ theorem descPochhammer_eval_eq_descFactorial (n k : ℕ) :
       ← Nat.cast_comm k, eval_natCast_mul, ← Nat.cast_comm n, ← sub_mul, ih]
     by_cases! h : n < k
     · rw [Nat.descFactorial_eq_zero_iff_lt.mpr h, Nat.cast_zero, mul_zero, mul_zero, Nat.cast_zero]
-    · rw [Nat.cast_mul, Nat.cast_sub h]
+    · rw [Nat.cast_mul, Nat.cast_monus h]
 
 theorem descPochhammer_int_eq_ascFactorial (a b : ℕ) :
     (descPochhammer ℤ b).eval (a + b : ℤ) = (a + 1).ascFactorial b := by
@@ -452,11 +453,11 @@ theorem ascPochhammer_eval_eq_zero_iff [IsDomain R]
 theorem descPochhammer_eval_coe_nat_of_lt {k n : ℕ} (h : k < n) :
     (descPochhammer R n).eval (k : R) = 0 := by
   rw [descPochhammer_eval_eq_ascPochhammer, sub_add_eq_add_sub,
-    ← Nat.cast_add_one, ← neg_sub, ← Nat.cast_sub h]
-  exact ascPochhammer_eval_neg_coe_nat_of_lt (Nat.sub_lt_of_pos_le k.succ_pos h)
+    ← Nat.cast_add_one, ← neg_sub, ← Nat.cast_monus h]
+  exact ascPochhammer_eval_neg_coe_nat_of_lt (Nat.monus_lt_of_pos_le k.succ_pos h)
 
 lemma descPochhammer_eval_eq_prod_range {R : Type*} [CommRing R] (n : ℕ) (r : R) :
-    (descPochhammer R n).eval r = ∏ j ∈ Finset.range n, (r - j) := by
+    (descPochhammer R n).eval r = ∏ j ∈ Finset.range n, (r - (j : R)) := by
   induction n with
   | zero => simp
   | succ n ih => simp [descPochhammer_succ_right, ih, ← Finset.prod_range_succ]
@@ -468,14 +469,14 @@ section StrictOrderedRing
 variable {S : Type*} [Ring S] [PartialOrder S] [IsStrictOrderedRing S]
 
 /-- `descPochhammer S n` is positive on `(n-1, ∞)`. -/
-theorem descPochhammer_pos {n : ℕ} {s : S} (h : n - 1 < s) :
+theorem descPochhammer_pos {n : ℕ} {s : S} (h : (n : S) - 1 < s) :
     0 < (descPochhammer S n).eval s := by
   rw [← sub_pos, ← sub_add] at h
   rw [descPochhammer_eval_eq_ascPochhammer]
-  exact ascPochhammer_pos n (s - n + 1) h
+  exact ascPochhammer_pos n (s - (n : S) + 1) h
 
 /-- `descPochhammer S n` is nonnegative on `[n-1, ∞)`. -/
-theorem descPochhammer_nonneg {n : ℕ} {s : S} (h : n - 1 ≤ s) :
+theorem descPochhammer_nonneg {n : ℕ} {s : S} (h : (n : S) - 1 ≤ s) :
     0 ≤ (descPochhammer S n).eval s := by
   rcases eq_or_lt_of_le h with heq | h
   · rw [← heq, descPochhammer_eval_eq_ascPochhammer,
@@ -484,27 +485,27 @@ theorem descPochhammer_nonneg {n : ℕ} {s : S} (h : n - 1 ≤ s) :
   · exact (descPochhammer_pos h).le
 
 /-- `descPochhammer S n` is at least `(s-n+1)^n` on `[n-1, ∞)`. -/
-theorem pow_le_descPochhammer_eval {n : ℕ} {s : S} (h : n - 1 ≤ s) :
-    (s - n + 1) ^ n ≤ (descPochhammer S n).eval s := by
+theorem pow_le_descPochhammer_eval {n : ℕ} {s : S} (h : (n : S) - 1 ≤ s) :
+    (s - (n : S) + 1) ^ n ≤ (descPochhammer S n).eval s := by
   induction n with
   | zero => simp
   | succ n ih =>
     rw [Nat.cast_add_one, add_sub_cancel_right, ← sub_nonneg] at h
-    have hsub1 : n - 1 ≤ s := (sub_le_self (n : S) zero_le_one).trans (le_of_sub_nonneg h)
+    have hsub1 : (n : S) - 1 ≤ s := (sub_le_self (n : S) zero_le_one).trans (le_of_sub_nonneg h)
     rw [pow_succ, descPochhammer_succ_eval, Nat.cast_add_one, sub_add, add_sub_cancel_right]
     apply mul_le_mul _ le_rfl h (descPochhammer_nonneg hsub1)
     exact (ih hsub1).trans' <| pow_le_pow_left₀ h (le_add_of_nonneg_right zero_le_one) n
 
 /-- `descPochhammer S n` is monotone on `[n-1, ∞)`. -/
 theorem monotoneOn_descPochhammer_eval (n : ℕ) :
-    MonotoneOn (descPochhammer S n).eval (Set.Ici (n - 1 : S)) := by
+    MonotoneOn (descPochhammer S n).eval (Set.Ici ((n : S) - 1)) := by
   induction n with
   | zero => simp [monotoneOn_const]
   | succ n ih =>
     intro a ha b hb hab
     rw [Set.mem_Ici, Nat.cast_add_one, add_sub_cancel_right] at ha hb
-    have ha_sub1 : n - 1 ≤ a := (sub_le_self (n : S) zero_le_one).trans ha
-    have hb_sub1 : n - 1 ≤ b := (sub_le_self (n : S) zero_le_one).trans hb
+    have ha_sub1 : (n : S) - 1 ≤ a := (sub_le_self (n : S) zero_le_one).trans ha
+    have hb_sub1 : (n : S) - 1 ≤ b := (sub_le_self (n : S) zero_le_one).trans hb
     simp_rw [descPochhammer_succ_eval]
     exact mul_le_mul (ih ha_sub1 hb_sub1 hab) (sub_le_sub_right hab (n : S))
       (sub_nonneg_of_le ha) (descPochhammer_nonneg hb_sub1)
@@ -518,7 +519,7 @@ section DivisionSemiring
 variable [DivisionSemiring K] [CharZero K]
 
 theorem cast_choose_eq_ascPochhammer_div (a b : ℕ) :
-    (a.choose b : K) = Checked.div ((ascPochhammer K b).eval ↑(a - (b - 1))) (b ! : K)
+    (a.choose b : K) = Checked.div ((ascPochhammer K b).eval ↑(a ∸ (b ∸ 1))) (b ! : K)
       (cast_ne_zero.2 b.factorial_ne_zero).isUnit := by
   rw [eq_div_iff_mul_eq, ← cast_mul, mul_comm, ← descFactorial_eq_factorial_mul_choose,
     ← cast_descFactorial]

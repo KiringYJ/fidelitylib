@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Finset.Finsupp
 public import Mathlib.Data.Finsupp.Order
 public import Mathlib.Order.Interval.Finset.Basic
@@ -95,13 +96,13 @@ theorem Icc_eq : Icc f g = (f.support ∪ g.support).finsupp (f.rangeIcc g) := r
 theorem card_Icc : #(Icc f g) = ∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i)) := by
   simp_rw [Icc_eq, card_finsupp, coe_rangeIcc]
 
-theorem card_Ico : #(Ico f g) = ∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i)) - 1 := by
+theorem card_Ico : #(Ico f g) = (∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i))) ∸ 1 := by
   rw [card_Ico_eq_card_Icc_sub_one, card_Icc]
 
-theorem card_Ioc : #(Ioc f g) = ∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i)) - 1 := by
+theorem card_Ioc : #(Ioc f g) = (∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i))) ∸ 1 := by
   rw [card_Ioc_eq_card_Icc_sub_one, card_Icc]
 
-theorem card_Ioo : #(Ioo f g) = ∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i)) - 2 := by
+theorem card_Ioo : #(Ioo f g) = (∏ i ∈ f.support ∪ g.support, #(Icc (f i) (g i))) ∸ 2 := by
   rw [card_Ioo_eq_card_Icc_sub_two, card_Icc]
 
 end PartialOrder
@@ -125,7 +126,7 @@ variable [DecidableEq ι] [DecidableEq α] (f : ι →₀ α)
 theorem card_Iic : #(Iic f) = ∏ i ∈ f.support, #(Iic (f i)) := by
   simp [Iic_eq_Icc, card_Icc, bot_eq_zero]
 
-theorem card_Iio : #(Iio f) = ∏ i ∈ f.support, #(Iic (f i)) - 1 := by
+theorem card_Iio : #(Iio f) = (∏ i ∈ f.support, #(Iic (f i))) ∸ 1 := by
   rw [card_Iio_eq_card_Iic_sub_one, card_Iic]
 
 end IsBotZeroClass

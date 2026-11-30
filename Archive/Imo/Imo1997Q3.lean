@@ -5,6 +5,7 @@ Authors: Jeremy Tan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Group.Submonoid.Membership
 public import Mathlib.Basic.Real.Basic
@@ -101,8 +102,9 @@ lemma sign_eq_of_contra
 lemma S_one_add_S_revPerm
     {x : Fin n → ℝ} (hx₁ : |∑ i, x i| = 1) : |S x 1 + S x revPerm| = n + 1 := by
   nth_rw 2 [S]; rw [← revPerm.sum_comp _ _ (by simp)]
-  simp_rw [revPerm_apply, val_rev, rev_rev, S, Perm.one_apply, ← sum_add_distrib, ← add_mul]
-  have cg : ∑ i : Fin n, (i + 1 + ((n - (i + 1) : ℕ) + 1)) * x i = ∑ i, (n + 1) * x i := by
+  have hrev (i : Fin n) : i.rev.val = n ∸ (i.val + 1) := val_rev i
+  simp_rw [revPerm_apply, hrev, rev_rev, S, Perm.one_apply, ← sum_add_distrib, ← add_mul]
+  have cg : ∑ i : Fin n, (i + 1 + ((n ∸ (i + 1) : ℕ) + 1)) * x i = ∑ i, (n + 1) * x i := by
     congr! 2 with i; norm_cast; lia
   rw [cg, ← mul_sum, abs_mul, hx₁, mul_one]; exact abs_of_nonneg (by norm_cast; lia)
 

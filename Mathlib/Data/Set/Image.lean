@@ -627,8 +627,13 @@ theorem image_subset_range (f : α → β) (s) : f '' s ⊆ range f := by
 theorem mem_range_of_mem_image (f : α → β) (s) {x : β} (h : x ∈ f '' s) : x ∈ range f :=
   image_subset_range f s h
 
-theorem _root_.Nat.mem_range_succ (i : ℕ) : i ∈ range Nat.succ ↔ 0 < i :=
-  ⟨by grind, fun h => ⟨_, Nat.succ_pred_eq_of_pos h⟩⟩
+theorem _root_.Nat.mem_range_succ (i : ℕ) : i ∈ range Nat.succ ↔ 0 < i := by
+  constructor
+  · rintro ⟨n, rfl⟩
+    exact Nat.succ_pos n
+  · intro hi
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hi)
+    exact ⟨n, rfl⟩
 
 theorem Nonempty.preimage' {s : Set β} (hs : s.Nonempty) {f : α → β} (hf : s ⊆ range f) :
     (f ⁻¹' s).Nonempty :=

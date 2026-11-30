@@ -56,7 +56,7 @@ theorem FredholmPackage.eventually_nhds_isInvertible
 private theorem FredholmPackage.eventually_nhds_isFredholm_and_index_eq [CompleteSpace 𝕜]
     {T₀ : E →L[𝕜] F} (pkg : T₀.FredholmPackage) :
     ∀ᶠ T in 𝓝 T₀, ∃ hT : T.IsFredholm,
-      T.index hT = (finrank 𝕜 pkg.decDom.X₀ : ℤ) - finrank 𝕜 pkg.decCodom.X₀ := by
+      T.index hT = (finrank 𝕜 pkg.decDom.X₀ : ℤ) - (finrank 𝕜 pkg.decCodom.X₀ : _root_.Int) := by
   filter_upwards [pkg.eventually_nhds_isInvertible] with T h_inv
   have A : IsFredholm pkg.decDom.X₁.subtypeL :=
     have := pkg.decDom.cofg_X₁

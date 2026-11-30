@@ -5,6 +5,7 @@ Authors: Kenny Lau, Chris Hughes, Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Field.IsField
 public import Mathlib.Data.Fin.VecNotation
 public import Mathlib.Data.Nat.Choose.Sum
@@ -96,8 +97,8 @@ theorem add_pow_mem_of_pow_mem_of_le_of_commute {m n k : ℕ}
 
 theorem add_pow_add_pred_mem_of_pow_mem_of_commute {m n : ℕ}
     (ha : a ^ m ∈ I) (hb : b ^ n ∈ I) (hab : Commute a b) :
-    (a + b) ^ (m + n - 1) ∈ I :=
-  I.add_pow_mem_of_pow_mem_of_le_of_commute ha hb (by rw [← Nat.sub_le_iff_le_add]) hab
+    (a + b) ^ (m + n ∸ 1) ∈ I :=
+  I.add_pow_mem_of_pow_mem_of_le_of_commute ha hb (by rw [← Nat.monus_le_iff_le_add]) hab
 
 end Commute
 
@@ -122,7 +123,7 @@ theorem add_pow_mem_of_pow_mem_of_le {m n k : ℕ}
 
 theorem add_pow_add_pred_mem_of_pow_mem {m n : ℕ}
     (ha : a ^ m ∈ I) (hb : b ^ n ∈ I) :
-    (a + b) ^ (m + n - 1) ∈ I :=
+    (a + b) ^ (m + n ∸ 1) ∈ I :=
   I.add_pow_add_pred_mem_of_pow_mem_of_commute ha hb (Commute.all ..)
 
 theorem pow_multiset_sum_mem_span_pow [DecidableEq α] (s : Multiset α) (n : ℕ) :
@@ -137,17 +138,17 @@ theorem pow_multiset_sum_mem_span_pow [DecidableEq α] (s : Multiset α) (n : �
   intro c _hc
   rw [mem_span_insert]
   by_cases! h : n + 1 ≤ c
-  · refine ⟨a ^ (c - (n + 1)) * s.sum ^ ((Multiset.card s + 1) * n + 1 - c) *
+  · refine ⟨a ^ (c ∸ (n + 1)) * s.sum ^ ((Multiset.card s + 1) * n + 1 ∸ c) *
       ((Multiset.card s + 1) * n + 1).choose c, 0, Submodule.zero_mem _, ?_⟩
     rw [mul_comm _ (a ^ (n + 1))]
     simp_rw [← mul_assoc]
-    rw [← pow_add, add_zero, add_tsub_cancel_of_le h]
+    rw [← pow_add, add_zero, Nat.add_monus_cancel_of_le h]
   · use 0
     simp_rw [zero_mul, zero_add]
     refine ⟨_, ?_, rfl⟩
     replace h : c ≤ n := Nat.lt_succ_iff.mp h
-    have : (Multiset.card s + 1) * n + 1 - c = Multiset.card s * n + 1 + (n - c) := by
-      rw [add_mul, one_mul, add_assoc, add_comm n 1, ← add_assoc, add_tsub_assoc_of_le h]
+    have : (Multiset.card s + 1) * n + 1 ∸ c = Multiset.card s * n + 1 + (n ∸ c) := by
+      rw [add_mul, one_mul, add_assoc, add_comm n 1, ← add_assoc, Nat.add_monus_assoc h]
     rw [this, pow_add]
     simp_rw [mul_assoc, mul_comm (s.sum ^ (Multiset.card s * n + 1)), ← mul_assoc]
     exact mul_mem_left _ _ hs
@@ -189,7 +190,7 @@ theorem span_range_pow_eq_top (s : Set α) (hs : span s = ⊤) (n : s → ℕ) :
   refine top_unique ((span_pow_eq_top _ ((eq_top_iff_one _).mpr mem) <|
     t.attach.sup fun x ↦ n ⟨x, hts x.2⟩).ge.trans <| span_le.mpr ?_)
   rintro _ ⟨x, hxt, rfl⟩
-  rw [← Nat.sub_add_cancel (Finset.le_sup <| t.mem_attach ⟨x, hxt⟩)]
+  rw [← Nat.monus_add_cancel_of_le (Finset.le_sup <| t.mem_attach ⟨x, hxt⟩)]
   simp_rw [pow_add]
   exact mul_mem_left _ _ (subset_span ⟨_, rfl⟩)
 

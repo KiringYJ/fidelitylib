@@ -5,6 +5,7 @@ Authors: Michal Staromiejski
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.FieldTheory.PurelyInseparable.Basic
 
 /-!
@@ -219,11 +220,11 @@ instance hasExponent_of_finiteDimensional [FiniteDimensional K L] :
   · exact ⟨0, fun a ↦ surjective_algebraMap_of_isSeparable K L _⟩
   · have hb : 1 < ringExpChar K := Nat.Prime.one_lt <| ringExpChar.eq K p ▸ hp
     let e := Nat.log (ringExpChar K) (Module.finrank K L) hb Module.finrank_pos.ne'
-    refine ⟨e, fun a ↦ ⟨elemReduct K a ^ ringExpChar K ^ (e - elemExponent K a), ?_⟩⟩
+    refine ⟨e, fun a ↦ ⟨elemReduct K a ^ ringExpChar K ^ (e ∸ elemExponent K a), ?_⟩⟩
     have h_elemexp_bound (a : L) : elemExponent K a ≤ e :=
       Nat.le_log_of_pow_le hb (minpoly_natDegree_eq K a ▸ minpoly.natDegree_le a)
     rw [map_pow, algebraMap_elemReduct_eq, ← pow_mul, ← pow_add,
-      Nat.add_sub_cancel' (h_elemexp_bound a)]
+      Nat.add_monus_cancel_of_le (h_elemexp_bound a)]
 
 end Field
 
@@ -245,14 +246,14 @@ variable (p : ℕ) [ExpChar K p]
 
 set_option backward.privateInPublic true in
 private noncomputable def iterateFrobeniusAux (n : ℕ) : L → K :=
-  fun a ↦ elemReduct K a ^ p ^ (n - elemExponent K a)
+  fun a ↦ elemReduct K a ^ p ^ (n ∸ elemExponent K a)
 
 variable {L} in
 /-- Action of `iterateFrobeniusAux` on the top field. -/
 private theorem algebraMap_iterateFrobeniusAux {n : ℕ} (hn : exponent K L ≤ n) (a : L) :
     algebraMap K L (iterateFrobeniusAux K L p n a) = a ^ p ^ n := by
   rw [iterateFrobeniusAux, map_pow, algebraMap_elemReduct_eq' K p, ← pow_mul, ← pow_add,
-    Nat.add_sub_cancel' <| (elemExponent_le_exponent K a).trans hn]
+    Nat.add_monus_cancel_of_le <| (elemExponent_le_exponent K a).trans hn]
 
 section RingHom
 

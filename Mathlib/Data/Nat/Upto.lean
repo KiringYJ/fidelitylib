@@ -5,6 +5,7 @@ Authors: Simon Hudon
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Group.Nat
 public import Mathlib.Algebra.Order.Sub.Basic
 
@@ -52,12 +53,13 @@ instance : LT (Upto p) :=
 satisfying `p`. -/
 protected theorem wf : (∃ x, p x) → WellFounded (Upto.GT p)
   | ⟨x, h⟩ => by
-    suffices Upto.GT p = InvImage (· < ·) fun y : Nat.Upto p => x - y.val by
+    suffices Upto.GT p = InvImage (· < ·) fun y : Nat.Upto p => x ∸ y.val by
       rw [this]
       exact (measure _).wf
     ext ⟨a, ha⟩ ⟨b, _⟩
     dsimp [InvImage, Upto.GT]
-    rw [tsub_lt_tsub_iff_left_of_le (le_of_not_gt fun h' => ha _ h' h)]
+    have hax : a ≤ x := le_of_not_gt fun h' => ha _ h' h
+    lia
 
 /-- Zero is always a member of `Nat.Upto p` because it has no predecessors. -/
 def zero : Nat.Upto p :=

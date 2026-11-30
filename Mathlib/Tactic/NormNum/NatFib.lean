@@ -33,9 +33,9 @@ theorem isFibAux_one : IsFibAux 1 1 1 :=
   ⟨fib_one, fib_two⟩
 
 theorem isFibAux_two_mul {n a b n' a' b' : ℕ} (H : IsFibAux n a b)
-    (hn : 2 * n = n') (h1 : a * (2 * b - a) = a') (h2 : a * a + b * b = b') :
+    (hn : 2 * n = n') (h1 : a * (2 * b ∸ a) = a') (h2 : a * a + b * b = b') :
     IsFibAux n' a' b' :=
-  ⟨by rw [← hn, fib_two_mul, H.1, H.2, ← h1],
+  ⟨by rw [← hn, fib_two_mul, H.1, H.2]; exact h1,
    by rw [← hn, fib_two_mul_add_one, H.1, H.2, pow_two, pow_two, add_comm, h2]⟩
 
 theorem isFibAux_two_mul_add_one {n a b n' a' b' : ℕ} (H : IsFibAux n a b)
@@ -59,9 +59,9 @@ partial def proveNatFibAux (en' : Q(ℕ)) : (ea' eb' : Q(ℕ)) × Q(IsFibAux $en
     let b := eb.natLit!
     if n' % 2 == 0 then
       have hn : Q(2 * $en = $en') := (q(Eq.refl $en') : Expr)
-      have ea' : Q(ℕ) := mkRawNatLit <| a * (2 * b - a)
+      have ea' : Q(ℕ) := mkRawNatLit <| a * (2 * b ∸ a)
       have eb' : Q(ℕ) := mkRawNatLit <| a * a + b * b
-      have h1 : Q($ea * (2 * $eb - $ea) = $ea') := (q(Eq.refl $ea') : Expr)
+      have h1 : Q($ea * (2 * $eb ∸ $ea) = $ea') := (q(Eq.refl $ea') : Expr)
       have h2 : Q($ea * $ea + $eb * $eb = $eb') := (q(Eq.refl $eb') : Expr)
       ⟨ea', eb', q(isFibAux_two_mul $H $hn $h1 $h2)⟩
     else
@@ -73,7 +73,7 @@ partial def proveNatFibAux (en' : Q(ℕ)) : (ea' eb' : Q(ℕ)) × Q(IsFibAux $en
       ⟨ea', eb', q(isFibAux_two_mul_add_one $H $hn $h1 $h2)⟩
 
 theorem isFibAux_two_mul_done {n a b n' a' : ℕ} (H : IsFibAux n a b)
-    (hn : 2 * n = n') (h : a * (2 * b - a) = a') : fib n' = a' :=
+    (hn : 2 * n = n') (h : a * (2 * b ∸ a) = a') : fib n' = a' :=
   (isFibAux_two_mul H hn h rfl).1
 
 theorem isFibAux_two_mul_add_one_done {n a b n' a' : ℕ} (H : IsFibAux n a b)
@@ -94,8 +94,8 @@ def proveNatFib (en' : Q(ℕ)) : (em : Q(ℕ)) × Q(Nat.fib $en' = $em) :=
     let b := eb.natLit!
     if n' % 2 == 0 then
       have hn : Q(2 * $en = $en') := (q(Eq.refl $en') : Expr)
-      have ea' : Q(ℕ) := mkRawNatLit <| a * (2 * b - a)
-      have h1 : Q($ea * (2 * $eb - $ea) = $ea') := (q(Eq.refl $ea') : Expr)
+      have ea' : Q(ℕ) := mkRawNatLit <| a * (2 * b ∸ a)
+      have h1 : Q($ea * (2 * $eb ∸ $ea) = $ea') := (q(Eq.refl $ea') : Expr)
       ⟨ea', q(isFibAux_two_mul_done $H $hn $h1)⟩
     else
       have hn : Q(2 * $en + 1 = $en') := (q(Eq.refl $en') : Expr)

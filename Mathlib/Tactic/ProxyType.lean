@@ -135,7 +135,7 @@ where
       else
         `(term| Sum.inl $spatt)
     | cidx' + 1 => do
-      let spatt ← wrapSumAccess cidx' (nctors - 1) spatt
+      let spatt ← wrapSumAccess cidx' (nctors ∸ 1) spatt
       `(term| Sum.inr $spatt)
 
 /-- Default configuration. Defines `proxyType` and `proxyTypeEquiv` in the namespace

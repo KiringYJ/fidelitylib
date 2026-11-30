@@ -5,6 +5,7 @@ Authors: Oliver Nash
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.GroupWithZero.Hom
 public import Mathlib.Algebra.GroupWithZero.Units.Basic
 public import Mathlib.Algebra.Ring.Defs
@@ -114,9 +115,9 @@ lemma pos_nilpotencyClass [Nontrivial R] (hx : IsNilpotent x) : 0 < nilpotencyCl
   exact one_ne_zero this
 
 lemma pow_pred_nilpotencyClass [Nontrivial R] (hx : IsNilpotent x) :
-    x ^ (nilpotencyClass x hx - 1) ≠ 0 :=
+    x ^ (nilpotencyClass x hx ∸ 1) ≠ 0 :=
   ((nilpotencyClass_eq_succ_iff hx).mp <|
-    Nat.eq_add_of_sub_eq (pos_nilpotencyClass hx) rfl).2
+    Nat.eq_add_of_monus_eq (pos_nilpotencyClass hx) rfl).2
 
 lemma eq_zero_of_nilpotencyClass_eq_one (hx : IsNilpotent x) (h : nilpotencyClass x hx = 1) :
     x = 0 := by

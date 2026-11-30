@@ -5,6 +5,7 @@ Authors: Judith Ludwig, Christian Merten
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.GroupWithZero.Units.Fintype
 public import Mathlib.Algebra.Ring.GeomSum
 public import Mathlib.Basic.Finite.Sum
@@ -62,7 +63,7 @@ lemma finite_iff_of_finite [Finite k] : Finite (ℙ k V) ↔ Finite V := by
 /-- Fraction free cardinality formula for the points of `ℙ k V` if `k` and `V` are finite
 (for silly reasons the formula also holds when `k` and `V` are infinite).
 See `Projectivization.card'` and `Projectivization.card''` for other spellings of the formula. -/
-lemma card : Nat.card V - 1 = Nat.card (ℙ k V) * (Nat.card k - 1) := by
+lemma card : Nat.card V ∸ 1 = Nat.card (ℙ k V) * (Nat.card k ∸ 1) := by
   nontriviality V
   cases finite_or_infinite k with
   | inr h =>
@@ -80,13 +81,13 @@ lemma card : Nat.card V - 1 = Nat.card (ℙ k V) * (Nat.card k - 1) := by
   have : Fintype V := Fintype.ofFinite V
   have : Fintype (ℙ k V) := Fintype.ofFinite (ℙ k V)
   have : Fintype k := Fintype.ofFinite k
-  have hV : Fintype.card { v : V // v ≠ 0 } = Fintype.card V - 1 := by simp
+  have hV : Fintype.card { v : V // v ≠ 0 } = Fintype.card V ∸ 1 := by simp
   simp_rw [← Fintype.card_eq_nat_card, ← Fintype.card_units (α := k), ← hV]
   rw [Fintype.card_congr (nonZeroEquivProjectivizationProdUnits k V), Fintype.card_prod]
 
 /-- Cardinality formula for the points of `ℙ k V` if `k` and `V` are finite with less
 natural subtraction. -/
-lemma card' [Finite V] : Nat.card V = Nat.card (ℙ k V) * (Nat.card k - 1) + 1 := by
+lemma card' [Finite V] : Nat.card V = Nat.card (ℙ k V) * (Nat.card k ∸ 1) + 1 := by
   rw [← card k V]
   have : Nat.card V > 0 := Nat.card_pos
   lia
@@ -96,8 +97,8 @@ end
 variable (k V : Type*) [Field k] [AddCommGroup V] [Module k V]
 
 /-- The natural cardinality of projective space over a finite field, expressed as a quotient. -/
-lemma card'' [Finite k] : Nat.card (ℙ k V) = Nat.euclideanDiv (Nat.card V - 1) (Nat.card k - 1)
-    (Nat.sub_pos_of_lt Finite.one_lt_card).ne' := by
+lemma card'' [Finite k] : Nat.card (ℙ k V) = Nat.euclideanDiv (Nat.card V ∸ 1) (Nat.card k ∸ 1)
+    (Nat.monus_pos_of_lt Finite.one_lt_card).ne' := by
   rw [card k, Nat.euclideanDiv_mul_right_cancel]
 
 lemma card_of_finrank [Finite k] {n : ℕ} (h : Module.finrank k V = n) :
@@ -113,11 +114,11 @@ lemma card_of_finrank [Finite k] {n : ℕ} (h : Module.finrank k V = n) :
       simpa using Module.finite_of_finite k
     simp [this]
   have : 1 < Nat.card k := Finite.one_lt_card
-  refine Nat.mul_right_cancel (m := Nat.card k - 1) (by lia) ?_
+  refine Nat.mul_right_cancel (m := Nat.card k ∸ 1) (by lia) ?_
   let e : V ≃ₗ[k] (Fin n → k) := LinearEquiv.ofFinrankEq _ _ (by simpa)
   have hc : Nat.card V = Nat.card k ^ n := by simp [Nat.card_congr e.toEquiv, Nat.card_fun]
   zify
-  conv_rhs => rw [Int.natCast_sub this.le, Int.natCast_one, geom_sum_mul]
+  conv_rhs => rw [Nat.cast_monus_one (R := ℤ) (Nat.zero_lt_one.trans this), geom_sum_mul]
   rw [← Int.natCast_mul, ← card k V, hc]
   simp
 

@@ -5,6 +5,7 @@ Authors: Johannes Hölzl, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Order.Monus
 public import Mathlib.Algebra.Order.Ring.WithTop
 public import Mathlib.Algebra.Order.Sub.WithTop
 public import Mathlib.Basic.NNReal.Defs
@@ -174,6 +175,12 @@ theorem monus_le_iff {a b q : ℝ≥0∞} : monus a b ≤ q ↔ a ≤ q + b :=
 
 theorem monus_le_iff_left {a b q : ℝ≥0∞} : monus a b ≤ q ↔ a ≤ b + q := by
   rw [monus_le_iff, add_comm]
+
+instance : Monus ℝ≥0∞ where
+  monus := ENNReal.monus
+  monus_le_iff _ _ _ := ENNReal.monus_le_iff_left
+
+@[simp] theorem monus_def (a b : ℝ≥0∞) : a ∸ b = ENNReal.monus a b := rfl
 
 noncomputable instance : LinearOrderedAddCommMonoidWithTop ℝ≥0∞ :=
   inferInstanceAs (LinearOrderedAddCommMonoidWithTop (WithTop ℝ≥0))
@@ -605,10 +612,10 @@ lemma ofNat_lt_top {n : ℕ} [Nat.AtLeastTwo n] : ofNat(n) < ∞ := natCast_lt_t
 @[simp, norm_cast] lemma ofNNReal_natCast_add (n : ℕ) (r : ℝ≥0) : ofNNReal (n + r) = n + r := rfl
 
 @[simp, norm_cast] lemma ofNNReal_monus_natCast (r : ℝ≥0) (n : ℕ) :
-    ofNNReal (r - n) = monus r n := rfl
+    ofNNReal (r - (n : ℝ≥0)) = monus r n := rfl
 
 @[simp, norm_cast] lemma ofNNReal_natCast_monus (n : ℕ) (r : ℝ≥0) :
-    ofNNReal (n - r) = monus n r := rfl
+    ofNNReal ((n : ℝ≥0) - r) = monus n r := rfl
 
 @[simp] theorem one_lt_top : 1 < ∞ := coe_lt_top
 

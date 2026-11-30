@@ -220,9 +220,9 @@ lemma tendsto_zero_inv_linear (z : ℂ) (b : ℤ) {D : Type*} {l : Filter D}
 
 lemma tendsto_zero_inv_linear_sub (z : ℂ) (b : ℤ) {D : Type*} {l : Filter D}
     (d : D → ℕ) (hd : Tendsto d l atTop)
-    {hlinear : ∀ x, IsUnit ((b : ℂ) * z - d x)} :
-    Tendsto (fun x ↦ Checked.div 1 ((b : ℂ) * z - d x) (hlinear x)) l (𝓝 0) := by
-  have hlin : Tendsto (fun x ↦ (b : ℂ) * z - d x) l (Bornology.cobounded ℂ) :=
+    {hlinear : ∀ x, IsUnit ((b : ℂ) * z - (d x : ℂ))} :
+    Tendsto (fun x ↦ Checked.div 1 ((b : ℂ) * z - (d x : ℂ)) (hlinear x)) l (𝓝 0) := by
+  have hlin : Tendsto (fun x ↦ (b : ℂ) * z - (d x : ℂ)) l (Bornology.cobounded ℂ) :=
     (tendsto_const_sub_cobounded _).comp (tendsto_natCast_atTop_cobounded.comp hd)
   have hu : Tendsto (fun x ↦ (hlinear x).unit) l
       (comap (fun u : ℂˣ ↦ (u : ℂ)) (Bornology.cobounded ℂ)) := by

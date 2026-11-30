@@ -5,6 +5,7 @@ Authors: Yaël Dillies, Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Ring.Canonical
 public import Mathlib.Order.Partition.Equipartition
 
@@ -70,14 +71,14 @@ theorem equitabilise_aux (hs : a * m + b * (m + 1) = #s) :
   set n := if 0 < a then m else m + 1 with hn
   -- Some easy facts about it
   obtain ⟨hn₀, hn₁, hn₂, hn₃⟩ : 0 < n ∧ n ≤ m + 1 ∧ n ≤ a * m + b * (m + 1) ∧
-      ite (0 < a) (a - 1) a * m + ite (0 < a) b (b - 1) * (m + 1) = #s - n := by
+      ite (0 < a) (a ∸ 1) a * m + ite (0 < a) b (b ∸ 1) * (m + 1) = #s ∸ n := by
     rw [hn, ← hs]
-    split_ifs with h <;> rw [tsub_mul, one_mul]
+    split_ifs with h <;> rw [Nat.monus_mul, one_mul]
     · refine ⟨m_pos, le_succ _, le_add_right (Nat.le_mul_of_pos_left _ ‹0 < a›), ?_⟩
-      rw [tsub_add_eq_add_tsub (Nat.le_mul_of_pos_left _ h)]
+      rw [Nat.monus_add_eq_add_monus (Nat.le_mul_of_pos_left _ h)]
     · refine ⟨succ_pos', le_rfl,
         le_add_left (Nat.le_mul_of_pos_left _ <| hab.resolve_left ‹¬0 < a›), ?_⟩
-      rw [← add_tsub_assoc_of_le (Nat.le_mul_of_pos_left _ <| hab.resolve_left ‹¬0 < a›)]
+      rw [← Nat.add_monus_assoc (Nat.le_mul_of_pos_left _ <| hab.resolve_left ‹¬0 < a›)]
   /- We will call the inductive hypothesis on a partition of `s \ t` for a carefully chosen `t ⊆ s`.
     To decide which, however, we must distinguish the case where all parts of `P` have size `m` (in
     which case we take `t` to be an arbitrary subset of `s` of size `n`) from the case where at
@@ -87,11 +88,11 @@ theorem equitabilise_aux (hs : a * m + b * (m + 1) = #s) :
   by_cases! h : ∀ u ∈ P.parts, #u < m + 1
   · obtain ⟨t, hts, htn⟩ := exists_subset_card_eq (hn₂.trans_eq hs)
     have ht : t.Nonempty := by rwa [← card_pos, htn]
-    have hcard : ite (0 < a) (a - 1) a * m + ite (0 < a) b (b - 1) * (m + 1) = #(s \ t) := by
+    have hcard : ite (0 < a) (a ∸ 1) a * m + ite (0 < a) b (b ∸ 1) * (m + 1) = #(s \ t) := by
       rw [card_sdiff_of_subset ‹t ⊆ s›, htn, hn₃]
     obtain ⟨R, hR₁, _, hR₃⟩ :=
-      @ih (s \ t) (sdiff_ssubset hts ‹t.Nonempty›) (if 0 < a then a - 1 else a)
-        (if 0 < a then b else b - 1) (P.avoid t) hcard
+      @ih (s \ t) (sdiff_ssubset hts ‹t.Nonempty›) (if 0 < a then a ∸ 1 else a)
+        (if 0 < a then b else b ∸ 1) (P.avoid t) hcard
     refine ⟨R.extend ht.ne_empty sdiff_disjoint (sdiff_sup_cancel hts), ?_, ?_, ?_⟩
     · simp only [extend_parts, mem_insert, forall_eq_or_imp, and_iff_left hR₁, htn, hn]
       exact ite_eq_or_eq _ _ _
@@ -99,17 +100,17 @@ theorem equitabilise_aux (hs : a * m + b * (m + 1) = #s) :
     simp_rw [extend_parts, filter_insert, htn, n, m.succ_ne_self.symm.ite_eq_right_iff]
     split_ifs with ha
     · rw [hR₃, ite_eq_left ha]
-    rw [card_insert_of_notMem, hR₃, ite_eq_right ha, tsub_add_cancel_of_le]
+    rw [card_insert_of_notMem, hR₃, ite_eq_right ha, Nat.monus_add_cancel_of_le]
     · exact hab.resolve_left ha
     · intro H; exact ht.ne_empty (le_sdiff_right.1 <| R.le <| filter_subset _ _ H)
   obtain ⟨u, hu₁, hu₂⟩ := h
   obtain ⟨t, htu, htn⟩ := exists_subset_card_eq (hn₁.trans hu₂)
   have ht : t.Nonempty := by rwa [← card_pos, htn]
-  have hcard : ite (0 < a) (a - 1) a * m + ite (0 < a) b (b - 1) * (m + 1) = #(s \ t) := by
+  have hcard : ite (0 < a) (a ∸ 1) a * m + ite (0 < a) b (b ∸ 1) * (m + 1) = #(s \ t) := by
     rw [card_sdiff_of_subset (htu.trans <| P.le hu₁), htn, hn₃]
   obtain ⟨R, hR₁, hR₂, hR₃⟩ :=
-    @ih (s \ t) (sdiff_ssubset (htu.trans <| P.le hu₁) ht) (if 0 < a then a - 1 else a)
-      (if 0 < a then b else b - 1) (P.avoid t) hcard
+    @ih (s \ t) (sdiff_ssubset (htu.trans <| P.le hu₁) ht) (if 0 < a then a ∸ 1 else a)
+      (if 0 < a then b else b ∸ 1) (P.avoid t) hcard
   refine
     ⟨R.extend ht.ne_empty sdiff_disjoint (sdiff_sup_cancel <| htu.trans <| P.le hu₁), ?_, ?_, ?_⟩
   · simp only [mem_insert, forall_eq_or_imp, extend_parts, and_iff_left hR₁, htn, hn]
@@ -136,7 +137,7 @@ theorem equitabilise_aux (hs : a * m + b * (m + 1) = #s) :
   simp only [extend_parts, filter_insert, htn, hn, m.succ_ne_self.symm.ite_eq_right_iff]
   split_ifs with h
   · rw [hR₃, ite_eq_left h]
-  · rw [card_insert_of_notMem, hR₃, ite_eq_right h, Nat.sub_add_cancel (hab.resolve_left h)]
+  · rw [card_insert_of_notMem, hR₃, ite_eq_right h, Nat.monus_add_cancel_of_le (hab.resolve_left h)]
     intro H; exact ht.ne_empty (le_sdiff_right.1 <| R.le <| filter_subset _ _ H)
 
 variable (h : a * m + b * (m + 1) = #s)
@@ -197,13 +198,13 @@ theorem exists_equipartition_card_eq (hn : n ≠ 0) (hs : n ≤ #s) :
   rw [← pos_iff_ne_zero] at hn
   let q := Nat.euclideanDiv #s n hn.ne'
   have hq : q ≠ 0 := (Nat.euclideanDiv_pos hn.ne' hs).ne'
-  have : (n - #s % n) * q + #s % n * (q + 1) = #s := by
-    rw [tsub_mul, mul_add, ← add_assoc,
-      tsub_add_cancel_of_le (Nat.mul_le_mul_right _ (mod_lt _ hn).le), mul_one]
+  have : (n ∸ #s % n) * q + #s % n * (q + 1) = #s := by
+    rw [Nat.monus_mul, mul_add, ← add_assoc,
+      Nat.monus_add_cancel_of_le (Nat.mul_le_mul_right _ (mod_lt _ hn).le), mul_one]
     exact Nat.euclideanDiv_mul_add_mod _ _ hn.ne'
   refine
     ⟨(indiscrete (card_pos.1 <| hn.trans_le hs).ne_empty).equitabilise this,
       equitabilise_isEquipartition, ?_⟩
-  rw [card_parts_equitabilise _ _ hq, tsub_add_cancel_of_le (mod_lt _ hn).le]
+  rw [card_parts_equitabilise _ _ hq, Nat.monus_add_cancel_of_le (mod_lt _ hn).le]
 
 end Finpartition

@@ -5,6 +5,7 @@ Authors: Dexin Zhang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Matrix.ColumnRowPartitioned
 public import Mathlib.ModelTheory.Arithmetic.Presburger.Semilinear.Defs
 
@@ -464,12 +465,14 @@ private theorem finite_fundamentalDomain : hs.fundamentalDomain.Finite := by
 private noncomputable def floor (x i) :=
   ⌊hs.basis.repr (toRatVec x - toRatVec hs.base) i⌋
 
-private noncomputable def fract (x) :=
-  x + ∑ i, (-hs.floor x i).toNat • i.1 - ∑ i, (hs.floor x i).toNat • i.1
+private noncomputable def fract (x : ι → ℕ) (j : ι) : ℕ :=
+  (x + ∑ i, (-hs.floor x i).toNat • i.1) j ∸ (∑ i, (hs.floor x i).toNat • i.1) j
 
 private theorem floor_base (i) : hs.floor hs.base i = 0 := by simp [floor]
 
-private theorem fract_base : hs.fract hs.base = hs.base := by simp [fract, hs.floor_base]
+private theorem fract_base : hs.fract hs.base = hs.base := by
+  ext j
+  simp [fract, hs.floor_base]
 
 private theorem floor_add_nsmul_self {x i} {n : ℕ} :
     hs.floor (x + n • i.1) i = hs.floor x i + n := by
@@ -526,15 +529,16 @@ private theorem floor_toNat_sum_le (x) :
 
 private theorem add_floor_neg_toNat_sum_eq (x) :
     x + ∑ i, (-hs.floor x i).toNat • i.1 = hs.fract x + ∑ i, (hs.floor x i).toNat • i.1 := by
-  simp only [fract]
-  rw [tsub_add_cancel_of_le (hs.floor_toNat_sum_le x)]
+  ext j
+  exact (Nat.monus_add_cancel_of_le ((hs.floor_toNat_sum_le x) j)).symm
 
 private theorem toRatVec_fract_eq (x) :
     toRatVec (hs.fract x) = toRatVec hs.base +
       ∑ i, Int.fract (hs.basis.repr (toRatVec x - toRatVec hs.base) i) • toRatVec i.1 := by
-  simp only [fract]
-  rw [← map_tsub_of_le _ _ _ (hs.floor_toNat_sum_le x)]
-  simp only [map_add, map_sum, map_nsmul]
+  have h := congrArg toRatVec (hs.add_floor_neg_toNat_sum_eq x).symm
+  simp only [map_add] at h
+  rw [eq_sub_of_add_eq h]
+  simp only [map_sum, map_nsmul]
   rw [← sub_add_eq_add_sub, sub_add, ← Finset.sum_sub_distrib]
   conv =>
     enter [1, 2, 2, _]
@@ -647,7 +651,7 @@ private theorem isSemilinearSet_setOfFloorNeg : IsSemilinearSet hs.setOfFloorNeg
     simp only [setOfFloorNeg, mem_iUnion, mem_ofPred_eq]
     constructor
     · intro ⟨hx, i, hi⟩
-      refine ⟨i, ((- hs.floor x i).toNat - 1) • i.1, ?_,
+      refine ⟨i, ((- hs.floor x i).toNat ∸ 1) • i.1, ?_,
         ∑ j ∈ Finset.univ.erase i, (hs.floor x j).toNat • j.1, ?_,
         ∑ j ∈ Finset.univ.erase i, (- hs.floor x j).toNat • j.1, ?_, ?_⟩
       · exact nsmul_mem (mem_closure_of_mem (mem_singleton i.1)) _
@@ -656,7 +660,7 @@ private theorem isSemilinearSet_setOfFloorNeg : IsSemilinearSet hs.setOfFloorNeg
       · refine sum_mem fun j hj => nsmul_mem (mem_closure_of_mem ?_) _
         simpa [Subtype.val_inj] using hj
       · rw [add_assoc x, ← succ_nsmul',
-          tsub_add_cancel_of_le
+          Nat.monus_add_cancel_of_le
             ((Int.le_toNat (neg_pos.2 hi).le).2 (le_neg.1 (Int.cast_le_neg_one_of_neg hi))),
           add_assoc x,
           Finset.add_sum_erase _ (fun j => (-hs.floor x j).toNat • j.1) (Finset.mem_univ i),
@@ -710,7 +714,7 @@ private theorem isSemilinearSet_setOfFloorPos : IsSemilinearSet hs.setOfFloorPos
     simp only [setOfFloorPos, mem_iUnion, mem_ofPred_eq, exists_prop]
     constructor
     · intro ⟨hx, i, hi, hi'⟩
-      refine ⟨i, hi, ((hs.floor x i).toNat - 1) • i.1, ?_,
+      refine ⟨i, hi, ((hs.floor x i).toNat ∸ 1) • i.1, ?_,
           ∑ j ∈ Finset.univ.erase i, (hs.floor x j).toNat • j.1, ?_,
           ∑ j ∈ Finset.univ.erase i, (- hs.floor x j).toNat • j.1, ?_, ?_⟩
       · exact nsmul_mem (mem_closure_of_mem (mem_singleton i.1)) _
@@ -719,7 +723,7 @@ private theorem isSemilinearSet_setOfFloorPos : IsSemilinearSet hs.setOfFloorPos
       · refine sum_mem fun j hj => nsmul_mem (mem_closure_of_mem ?_) _
         simpa [Subtype.val_inj] using hj
       · rw [add_assoc hs.base, ← succ_nsmul',
-          tsub_add_cancel_of_le ((Int.le_toNat hi'.le).2 (Int.add_one_le_of_lt hi')),
+          Nat.monus_add_cancel_of_le ((Int.le_toNat hi'.le).2 (Int.add_one_le_of_lt hi')),
           add_assoc hs.base,
           Finset.add_sum_erase _ (fun j => (hs.floor x j).toNat • j.1) (Finset.mem_univ i),
           ← add_zero (Finset.sum (Finset.univ.erase i) _),

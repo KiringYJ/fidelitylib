@@ -354,7 +354,7 @@ lemma exists_units_eq_smul_zpow_of_irreducible
   obtain ⟨n, u, rfl⟩ := eq_unit_mul_pow_irreducible (x := x) (by simp_all) hϖ
   obtain ⟨m, v, rfl⟩ := eq_unit_mul_pow_irreducible (by simpa using hy) hϖ
   have hϖ' : algebraMap R K ϖ ≠ 0 := by simpa using hϖ.ne_zero
-  refine ⟨n - m, u / v, ?_⟩
+  refine ⟨(n : _root_.Int) - (m : _root_.Int), u / v, ?_⟩
   simp [hϖ', zpow_sub₀, div_smul_div_comm, Units.smul_def u, Units.smul_def v, Algebra.smul_def]
 
 open Submodule.IsPrincipal

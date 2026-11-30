@@ -5,6 +5,7 @@ Authors: Alex Meiburg
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Polynomial.Degree.Defs
 public import Mathlib.Algebra.Polynomial.EraseLead
 public import Mathlib.Data.List.Range
@@ -113,7 +114,7 @@ theorem coeffList_monomial {x : R} (hx : x ≠ 0) (n : ℕ) :
 then `coeffList P.eraseLead`. -/
 theorem coeffList_eraseLead (h : P ≠ 0) :
     P.coeffList =
-      P.leadingCoeff :: (.replicate (P.natDegree - P.eraseLead.degree.succ) 0
+      P.leadingCoeff :: (.replicate (P.natDegree ∸ P.eraseLead.degree.succ) 0
         ++ P.eraseLead.coeffList) := by
   by_cases hdp : P.natDegree = 0
   · rw [eq_C_of_natDegree_eq_zero hdp] at h ⊢
@@ -126,8 +127,8 @@ theorem coeffList_eraseLead (h : P ≠ 0) :
   have h₁ := withBotSucc_degree_eq_natDegree_add_one h
   have h₂ := withBotSucc_degree_eq_natDegree_add_one hep
   obtain ⟨n, hn, hn2⟩ : ∃ d, P.natDegree = P.eraseLead.natDegree + 1 + d ∧
-      d = P.natDegree - P.eraseLead.degree.succ := by
-    use P.natDegree - P.eraseLead.natDegree - 1
+      d = P.natDegree ∸ P.eraseLead.degree.succ := by
+    use P.natDegree ∸ P.eraseLead.natDegree ∸ 1
     have := eraseLead_natDegree_le P
     lia
   rw [← hn2]; clear hn2

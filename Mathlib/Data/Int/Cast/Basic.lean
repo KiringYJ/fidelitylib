@@ -33,13 +33,12 @@ namespace Nat
 variable {R : Type u} [AddGroupWithOne R]
 
 @[simp, norm_cast]
-theorem cast_sub {m n} (h : m ≤ n) : ((n - m : ℕ) : R) = n - m :=
-  eq_sub_of_add_eq <| by rw [← cast_add, Nat.sub_add_cancel h]
+theorem cast_monus {m n : ℕ} (h : m ≤ n) : ((n ∸ m : ℕ) : R) = (n : R) - (m : R) :=
+  eq_sub_of_add_eq <| by rw [← cast_add, Nat.monus_add_cancel_of_le h]
 
 @[simp, norm_cast]
-theorem cast_pred : ∀ {n}, 0 < n → ((n - 1 : ℕ) : R) = n - 1
-  | 0, h => by cases h
-  | n + 1, _ => by rw [cast_succ, add_sub_cancel_right, Nat.add_sub_cancel_right]
+theorem cast_monus_one {n : ℕ} (h : 0 < n) : ((n ∸ 1 : ℕ) : R) = (n : R) - 1 := by
+  rw [cast_monus (show 1 ≤ n from h), cast_one]
 
 end Nat
 
@@ -87,11 +86,16 @@ theorem cast_neg : ∀ n, ((-n : ℤ) : R) = -n
   | -[n+1] => by rw [Int.neg_negSucc, cast_natCast]; simp
 
 @[simp, norm_cast]
-theorem cast_subNatNat (m n) : ((Int.subNatNat m n : ℤ) : R) = m - n := by
-  unfold subNatNat
-  cases e : n - m
-  · simp [Nat.le_of_sub_eq_zero e]
-  · rw [cast_negSucc, ← e, Nat.cast_sub <| _root_.le_of_lt <| Nat.lt_of_sub_eq_succ e, neg_sub]
+theorem cast_subNatNat (m n : ℕ) : ((Int.subNatNat m n : ℤ) : R) = (m : R) - (n : R) := by
+  rw [Int.subNatNat_eq_coe]
+  rcases Nat.le_total n m with h | h
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' h
+    simp only [Int.natCast_add, Int.add_sub_cancel, cast_natCast, Nat.cast_add,
+      add_sub_cancel_right]
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' h
+    have hz : (m : ℤ) - ((k + m : ℕ) : ℤ) = -(k : ℤ) := by
+      rw [← Int.neg_sub, Int.natCast_add, Int.add_sub_cancel]
+    rw [hz, cast_neg, cast_natCast, Nat.cast_add, sub_add_eq_sub_sub_swap, sub_self, zero_sub]
 
 @[simp]
 theorem cast_negOfNat (n : ℕ) : ((negOfNat n : ℤ) : R) = -n := by simp [Int.cast_neg, negOfNat_eq]

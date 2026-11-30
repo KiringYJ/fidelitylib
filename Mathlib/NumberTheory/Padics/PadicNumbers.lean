@@ -1015,9 +1015,9 @@ theorem norm_eq_of_norm_sub_lt_left {z1 z2 : ℚ_[p]} (h : ‖z1 - z2‖ < ‖z1
 
 @[simp]
 lemma norm_natCast_p_sub_one :
-    ‖((p - 1 : ℕ) : ℚ_[p])‖ = 1 := by
+    ‖((p ∸ 1 : ℕ) : ℚ_[p])‖ = 1 := by
   rw [norm_natCast_eq_one_iff]
-  exact (coprime_self_sub_right hp.out.one_le).mpr p.coprime_one_right
+  exact (Nat.coprime_self_monus_right hp.out.one_le).mpr p.coprime_one_right
 
 end NormedSpace
 

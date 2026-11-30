@@ -5,6 +5,7 @@ Authors: Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.RingTheory.Extension.Presentation.Submersive
 public import Mathlib.RingTheory.FiniteStability
 public import Mathlib.RingTheory.Flat.FaithfullyFlat.Basic
@@ -245,8 +246,8 @@ set_option backward.isDefEq.respectTransparency false in
 lemma pderiv_inl_universalFactorizationMap_X (i j) :
     pderiv (Sum.inl i) (tensorEquivSum R (Fin m) (Fin k) R
       (universalFactorizationMap R n m k hn (X j))) =
-    if ↑j < (i : ℕ) then 0 else if h : ↑j - ↑i < k then X (.inr ⟨↑j - ↑i, h⟩)
-      else if ↑j - ↑i = k then 1 else 0 := by
+    if ↑j < (i : ℕ) then 0 else if h : ↑j ∸ ↑i < k then X (.inr ⟨↑j ∸ ↑i, h⟩)
+      else if ↑j ∸ ↑i = k then 1 else 0 := by
   trans ∑ x ∈ Finset.antidiagonal ↑j,
     if h : x.2 < k then if x.1 < m ∧ x.1 = ↑i then X (Sum.inr ⟨x.2, h⟩) else 0
     else if x.2 = k ∧ x.1 < m ∧ x.1 = ↑i then 1 else 0
@@ -258,7 +259,7 @@ lemma pderiv_inl_universalFactorizationMap_X (i j) :
       simp only [Finset.mem_antidiagonal, Prod.forall]
       intro a b hab
       simp [show a ≠ i by lia]
-    rw [Finset.sum_eq_single ⟨i.1, j.1 - i.1⟩, ite_eq_right h.not_gt]
+    rw [Finset.sum_eq_single ⟨i.1, j.1 ∸ i.1⟩, ite_eq_right h.not_gt]
     · simp
     · simp only [Finset.mem_antidiagonal, ne_eq, Prod.forall, Prod.mk.injEq, not_and]
       intro a b e h
@@ -268,8 +269,8 @@ lemma pderiv_inl_universalFactorizationMap_X (i j) :
 lemma pderiv_inr_universalFactorizationMap_X (i j) :
     pderiv (Sum.inr i) (tensorEquivSum R (Fin m) (Fin k) R
       (universalFactorizationMap R n m k hn (X j))) =
-    if ↑j < (i : ℕ) then 0 else if h : ↑j - ↑i < m then
-      X (.inl ⟨↑j - ↑i, h⟩) else if ↑j - ↑i = m then 1 else 0 := by
+    if ↑j < (i : ℕ) then 0 else if h : ↑j ∸ ↑i < m then
+      X (.inl ⟨↑j ∸ ↑i, h⟩) else if ↑j ∸ ↑i = m then 1 else 0 := by
   trans ∑ x ∈ Finset.antidiagonal ↑j, if x.2 < k then if h : x.1 < m then if x.2 = ↑i then
     X (Sum.inl ⟨x.1, h⟩) else 0 else if x.1 = m ∧ x.2 = ↑i then 1 else 0 else 0
   · simp [universalFactorizationMap, mapEquivMonic, Polynomial.coeff_mul, coeff_freeMonic,
@@ -279,7 +280,7 @@ lemma pderiv_inr_universalFactorizationMap_X (i j) :
     · rw [Finset.sum_eq_zero, ite_eq_left h]
       simp only [Finset.mem_antidiagonal]
       lia
-    rw [Finset.sum_eq_single ⟨j.1 - i.1, i.1⟩, ite_eq_right h.not_gt]
+    rw [Finset.sum_eq_single ⟨j.1 ∸ i.1, i.1⟩, ite_eq_right h.not_gt]
     · simp
     · simp only [Finset.mem_antidiagonal, ne_eq, ite_eq_right_iff, Prod.forall, Prod.mk.injEq]
       intro a b _ _ _

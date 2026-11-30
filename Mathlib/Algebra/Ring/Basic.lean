@@ -26,7 +26,7 @@ For the definitions of semirings and rings see `Mathlib/Algebra/Ring/Defs.lean`.
 
 @[expose] public section
 
-assert_not_exists Nat.cast_sub
+assert_not_exists Nat.cast_monus
 
 variable {R S : Type*}
 

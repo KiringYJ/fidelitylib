@@ -5,6 +5,7 @@ Authors: Chris Hughes, Johannes Hölzl, Kim Morrison, Jens Wagemaker
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.MonoidAlgebra.Degree
 public import Mathlib.Algebra.Order.Ring.WithTop
 public import Mathlib.Algebra.Polynomial.Basic
@@ -309,13 +310,13 @@ variable [Semiring R] {p : R[X]}
 
 /-- The second-highest coefficient, or 0 for constants -/
 def nextCoeff (p : R[X]) : R :=
-  if p.natDegree = 0 then 0 else p.coeff (p.natDegree - 1)
+  if p.natDegree = 0 then 0 else p.coeff (p.natDegree ∸ 1)
 
 lemma nextCoeff_eq_zero :
-    p.nextCoeff = 0 ↔ p.natDegree = 0 ∨ 0 < p.natDegree ∧ p.coeff (p.natDegree - 1) = 0 := by
+    p.nextCoeff = 0 ↔ p.natDegree = 0 ∨ 0 < p.natDegree ∧ p.coeff (p.natDegree ∸ 1) = 0 := by
   simp [nextCoeff, or_iff_not_imp_left, pos_iff_ne_zero]; simp_all
 
-lemma nextCoeff_ne_zero : p.nextCoeff ≠ 0 ↔ p.natDegree ≠ 0 ∧ p.coeff (p.natDegree - 1) ≠ 0 := by
+lemma nextCoeff_ne_zero : p.nextCoeff ≠ 0 ↔ p.natDegree ≠ 0 ∧ p.coeff (p.natDegree ∸ 1) ≠ 0 := by
   simp [nextCoeff]
 
 @[simp]
@@ -324,7 +325,7 @@ theorem nextCoeff_C_eq_zero (c : R) : nextCoeff (C c) = 0 := by
   simp
 
 theorem nextCoeff_of_natDegree_pos (hp : 0 < p.natDegree) :
-    nextCoeff p = p.coeff (p.natDegree - 1) := by
+    nextCoeff p = p.coeff (p.natDegree ∸ 1) := by
   rw [nextCoeff, ite_eq_right]
   contrapose! hp
   simpa

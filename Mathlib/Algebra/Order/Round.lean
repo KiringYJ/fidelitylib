@@ -5,6 +5,7 @@ Authors: Mario Carneiro, Kevin Kappelmann
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Floor.Ring
 
 /-!
@@ -133,7 +134,8 @@ theorem round_add_ofNat (x : α) (n : ℕ) [n.AtLeastTwo] :
   round_add_natCast x n
 
 @[simp]
-theorem round_sub_natCast (x : α) (y : ℕ) : round (x - y) = round x - y :=
+theorem round_sub_natCast (x : α) (y : ℕ) :
+    round (x - (y : α)) = round x - (y : ℤ) :=
   mod_cast round_sub_intCast x y
 
 @[simp]
@@ -208,11 +210,11 @@ theorem abs_sub_round (x : α) : |x - round x| ≤ (1 : α) / 2 := by
 
 theorem abs_sub_round_div_natCast_eq {m n : ℕ} {hn : IsUnit (n : α)} :
     |(m : α) / (n : α) - round ((m : α) / (n : α))| =
-      ((min (m % n) (n - m % n) : ℕ) : α) / (n : α) := by
+      ((min (m % n) (n ∸ m % n) : ℕ) : α) / (n : α) := by
   have hn₀ : 0 < n := Nat.pos_of_ne_zero (Nat.cast_ne_zero.mp hn.ne_zero)
   have hn' : 0 < (n : α) := by exact_mod_cast hn₀
   rw [abs_sub_round_eq_min, Nat.cast_min, ← min_div_div_right hn'.le,
-    fract_div_natCast_eq_div_natCast_mod, Nat.cast_sub (m.mod_lt hn₀).le, sub_div, div_self]
+    fract_div_natCast_eq_div_natCast_mod, Nat.cast_monus (m.mod_lt hn₀).le, sub_div, div_self]
 
 @[bound]
 theorem sub_half_lt_round (x : α) : x - (1 : α) / 2 < round x := by

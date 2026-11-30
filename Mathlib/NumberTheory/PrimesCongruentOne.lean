@@ -5,6 +5,7 @@ Authors: Riccardo Brasca
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.Polynomial.Cyclotomic.Eval
 
 /-!
@@ -35,7 +36,7 @@ theorem exists_prime_gt_modEq_one {k : ℕ} (n : ℕ) (hk0 : k ≠ 0) :
     rcases le_iff_exists_add'.1 hk1.le with ⟨k, rfl⟩
     have hb : 2 ≤ b := le_mul_of_le_of_one_le hk1 n.factorial_pos
     calc
-      1 ≤ b - 1 := le_tsub_of_add_le_left hb
+      1 ≤ b ∸ 1 := Nat.le_monus_of_add_le' hb
       _ < (eval (b : ℤ) (cyclotomic (k + 1) ℤ)).natAbs :=
         sub_one_lt_natAbs_cyclotomic_eval hk1 (succ_le_iff.1 hb).ne'
   let p := minFac (eval (↑b) (cyclotomic k ℤ)).natAbs
@@ -50,7 +51,7 @@ theorem exists_prime_gt_modEq_one {k : ℕ} (n : ℕ) (hk0 : k ≠ 0) :
     hprime.1.coprime_iff_not_dvd.1 (coprime_of_root_cyclotomic hk0.bot_lt hroot).symm
   refine ⟨p, hprime.1, not_le.1 fun habs => ?_, ?_⟩
   · exact hpb (dvd_mul_of_dvd_right (dvd_factorial (minFac_pos _ (ne_of_lt hgt).symm) habs) _)
-  · have hdiv : orderOf (b : ZMod p) ∣ p - 1 :=
+  · have hdiv : orderOf (b : ZMod p) ∣ p ∸ 1 :=
       ZMod.orderOf_dvd_card_sub_one (mt (CharP.cast_eq_zero_iff _ _ _).1 hpb)
     have : NeZero (k : ZMod p) :=
       NeZero.of_not_dvd (ZMod p) fun hpk => hpb (dvd_mul_of_dvd_left hpk _)

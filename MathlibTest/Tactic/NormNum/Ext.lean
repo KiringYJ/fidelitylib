@@ -111,10 +111,10 @@ theorem ex53 : Int.lcm 2 (-3) = 6 := by norm_num1
 theorem ex54 : Int.lcm (-2) (-3) = 6 := by norm_num1
 
 theorem ex61 : Nat.gcd (553105253 * 776531401) (553105253 * 920419823) = 553105253 := by norm_num1
-theorem ex62 : Nat.gcd (2^1000 - 1) (2^1001 - 1) = 1 := by norm_num1
-theorem ex62' : Nat.gcd (2^1001 - 1) (2^1000 - 1) = 1 := by norm_num1
-theorem ex63 : Nat.gcd (2^500 - 1) (2^510 - 1) = 2^10 - 1 := by norm_num1
-theorem ex64 : Int.gcd (1 - 2^500) (2^510 - 1) = 2^10 - 1 := by norm_num1
+theorem ex62 : Nat.gcd (2^1000 ∸ 1) (2^1001 ∸ 1) = 1 := by norm_num1
+theorem ex62' : Nat.gcd (2^1001 ∸ 1) (2^1000 ∸ 1) = 1 := by norm_num1
+theorem ex63 : Nat.gcd (2^500 ∸ 1) (2^510 ∸ 1) = 2^10 ∸ 1 := by norm_num1
+theorem ex64 : Int.gcd (1 - 2^500) (2^510 - 1) = 2^10 ∸ 1 := by norm_num1
 theorem ex64' : Int.gcd (1 - 2^500) (2^510 - 1) + 1 = 2^10 := by norm_num1
 
 example : IsCoprime (1 : ℤ) 2 := by norm_num1
@@ -135,20 +135,20 @@ example : Nat.Prime 5 := by norm_num1
 example : Nat.Prime 109 := by norm_num1
 example : Nat.Prime 1277 := by norm_num1
 example : ¬ Nat.Prime (10 ^ 1000) := by norm_num1
-example : Nat.Prime (2 ^ 19 - 1) := by norm_num1
+example : Nat.Prime (2 ^ 19 ∸ 1) := by norm_num1
 set_option maxRecDepth 8000 in
-example : Nat.Prime (2 ^ 25 - 39) := by norm_num1
-example : ¬ Nat.Prime ((2 ^ 19 - 1) * (2 ^ 25 - 39)) := by norm_num1
+example : Nat.Prime (2 ^ 25 ∸ 39) := by norm_num1
+example : ¬ Nat.Prime ((2 ^ 19 ∸ 1) * (2 ^ 25 ∸ 39)) := by norm_num1
 
 example : Nat.Prime 317 := by norm_num -decide
 
 example : Nat.minFac 0 = 2 := by norm_num1
-example : Nat.minFac (9 - 7) = 2 := by norm_num1
+example : Nat.minFac (9 ∸ 7) = 2 := by norm_num1
 example : Nat.minFac 3 = 3 := by norm_num1
 example : Nat.minFac 4 = 2 := by norm_num1
 example : Nat.minFac 121 = 11 := by norm_num1
 example : Nat.minFac 221 = 13 := by norm_num1
-example : Nat.minFac (2 ^ 19 - 1) = 2 ^ 19 - 1 := by norm_num1
+example : Nat.minFac (2 ^ 19 ∸ 1) = 2 ^ 19 ∸ 1 := by norm_num1
 
 
 -- randomized tests

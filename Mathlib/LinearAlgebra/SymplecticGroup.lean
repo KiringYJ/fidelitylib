@@ -5,6 +5,7 @@ Authors: Matej Penciak, Moritz Doll, Fabien Clery, Seed Prover, Huanyu Zheng
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.LinearAlgebra.Matrix.Action
 public import Mathlib.LinearAlgebra.Matrix.SchurComplement
 public import Mathlib.LinearAlgebra.Matrix.Rank
@@ -269,7 +270,7 @@ private lemma exists_symmetric_X_invertible_add_mul_of_ker_inter_eq_bot {R : Typ
   have f_mul (x y) : f (x * y) = f x * f y := submatrix_mul _ _ _ _ _ s.symm.bijective
   have _ : Invertible (f Vᵀ) := (f_unit (V.isUnit_transpose.2 hV)).invertible
   -- The hypothesis that the only vector annihilated by both matrices is 0, holds for `P` and `Q`.
-  have con1 (x : Fin C.rank ⊕ Fin (Fintype.card l - C.rank) → R)
+  have con1 (x : Fin C.rank ⊕ Fin (Fintype.card l ∸ C.rank) → R)
       (heq1 : (f Q) • x = 0) (heq2 : (f P) • x = 0) : x = 0 := by
     refine (f_unit hU).smul_left_cancel.1 ?_
     rw [f_mul, f_mul, mul_assoc, mul_smul, IsUnit.smul_eq_zero, mul_smul, hf,
@@ -297,8 +298,8 @@ private lemma exists_symmetric_X_invertible_add_mul_of_ker_inter_eq_bot {R : Typ
       (con1 _ ?_ ?_).trans Sum.elim_zero_zero.symm
     · rw [← (f Q).fromBlocks_toBlocks]; simp [hx, con2.2, fromBlocks_mulVec]
     · simp [hf, heq, fromBlocks_mulVec]
-  set Y : Matrix (Fin C.rank ⊕ Fin (Fintype.card l - C.rank)) (Fin C.rank ⊕
-    Fin (Fintype.card l - C.rank)) R := fromBlocks (1 - (f Q).toBlocks₁₁) 0 0 0 with Y_def
+  set Y : Matrix (Fin C.rank ⊕ Fin (Fintype.card l ∸ C.rank)) (Fin C.rank ⊕
+    Fin (Fintype.card l ∸ C.rank)) R := fromBlocks (1 - (f Q).toBlocks₁₁) 0 0 0 with Y_def
   have hY_symm : Y.IsSymm := by
     rw [Y_def, isSymm_fromBlocks_iff]
     exact ⟨IsSymm.sub isSymm_one con2.1, by simp⟩

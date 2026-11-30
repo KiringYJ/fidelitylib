@@ -5,6 +5,7 @@ Authors: Alex Meiburg
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.CoeffList
 public import Mathlib.Algebra.Polynomial.Monic
 public import Mathlib.Algebra.Polynomial.Roots
@@ -171,7 +172,7 @@ lemma signVariations_eraseLead_mul_X_sub_C (hη : 0 < η) (hP₀ : 0 < leadingCo
   rw [hndxeP, hndxP]
   rw [leadingCoeff_eraseLead_eq_nextCoeff hc.ne, ← self_sub_monomial_natDegree_leadingCoeff]
   rw [hQ, mul_sub, sub_mul, sub_mul, X_mul_monomial, C_mul_monomial, monomial_sub]
-  rw [leadingCoeff, nextCoeff_of_natDegree_pos (hd ▸ d.succ_pos), hd, Nat.add_sub_cancel]
+  rw [leadingCoeff, nextCoeff_of_natDegree_pos (hd ▸ d.succ_pos), hd, Nat.add_monus_cancel_right]
   abel
 
 /-- This lemma is really a specialization of `succ_signVariations_le_sub_mul` to monomials. -/
@@ -200,7 +201,7 @@ private lemma exists_cons_of_leadingCoeff_pos (η) (h₁ : 0 < leadingCoeff P) (
   obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_lt (natDegree_pos_of_nextCoeff_ne_zero h₂)
   apply leadingCoeff_eraseLead_eq_nextCoeff at h₂
   have h_cons := coeffList_eraseLead (mul_ne_zero h₅ h₆)
-  generalize ((X - C η) * P.eraseLead).natDegree -
+  generalize ((X - C η) * P.eraseLead).natDegree ∸
     ((X - C η) * P.eraseLead).eraseLead.degree.succ = n at h_cons ⊢
   use nextCoeff ((X - C η) * P), .replicate n 0 ++ coeffList ((X - C η) * P.eraseLead).eraseLead
   constructor
@@ -222,7 +223,7 @@ private lemma exists_cons_of_leadingCoeff_pos (η) (h₁ : 0 < leadingCoeff P) (
         Moving from `nightly-2025-10-13` to `nightly-2025-10-19`
         we now need to provide an intermediate step.
         -/
-        have : ((X - C η) * P).natDegree - ((X - C η) * P).eraseLead.degree.succ = n + 1 := by grind
+        have : ((X - C η) * P).natDegree ∸ ((X - C η) * P).eraseLead.degree.succ = n + 1 := by grind
         grind [leadingCoeff_mul, leadingCoeff_X_sub_C]
       suffices C η * monomial P.natDegree P.leadingCoeff = monomial P.natDegree P.nextCoeff by
         grind [X_mul_monomial, sub_mul, mul_sub, self_sub_monomial_natDegree_leadingCoeff]
@@ -247,8 +248,7 @@ lemma signVariations_X_sub_C_mul_eraseLead_le (h : 0 < P.leadingCoeff) (h₂ : 0
     signVariations ((X - C η) * P.eraseLead) ≤ signVariations ((X - C η) * P) := by
   obtain ⟨c₀, cs, ⟨hcs, hecs⟩⟩ := exists_cons_of_leadingCoeff_pos η h h₂.ne'
   simp +decide only [hcs, hecs, h, h₂, signVariations, List.signVariations, List.destutter,
-    List.map_cons, sign_pos, List.filter_cons_of_pos, tsub_le_iff_right,
-    Nat.sub_add_cancel (List.length_pos_of_ne_nil (List.destutter'_ne_nil _ _))]
+    List.map_cons, sign_pos, List.filter_cons_of_pos]
   rw [List.filter_cons]
   split; swap --does c₀ = 0? If so, the trailing nonzero coefficient lists are identical.
   · rfl

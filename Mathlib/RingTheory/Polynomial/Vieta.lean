@@ -5,6 +5,7 @@ Authors: Hanting Zhang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Polynomial.Splits
 public import Mathlib.RingTheory.MvPolynomial.Symmetric.Defs
 
@@ -39,7 +40,7 @@ where `λ` runs through a multiset `s` is equal to a linear combination of the s
 `esymm s` of the `λ`'s . -/
 theorem prod_X_add_C_eq_sum_esymm (s : Multiset R) :
     (s.map fun r => X + C r).prod =
-      ∑ j ∈ Finset.range (Multiset.card s + 1), (C (s.esymm j) * X ^ (Multiset.card s - j)) := by
+      ∑ j ∈ Finset.range (Multiset.card s + 1), (C (s.esymm j) * X ^ (Multiset.card s ∸ j)) := by
   classical
     rw [prod_map_add, antidiagonal_eq_map_powerset, map_map, ← bind_powerset_len,
       map_bind, sum_bind, Finset.sum_eq_multiset_sum, Finset.range_val, map_congr (Eq.refl _)]
@@ -52,20 +53,27 @@ theorem prod_X_add_C_eq_sum_esymm (s : Multiset R) :
     simp [ht, prod_replicate, map_id', card_sub]
 
 /-- Vieta's formula for the coefficients of the product of linear terms `X + λ` where `λ` runs
-through a multiset `s` : the `k`th coefficient is the symmetric function `esymm (card s - k) s`. -/
+through a multiset `s` : the `k`th coefficient is the symmetric function `esymm (card s ∸ k) s`. -/
 theorem prod_X_add_C_coeff (s : Multiset R) {k : ℕ} (h : k ≤ Multiset.card s) :
-    (s.map fun r => X + C r).prod.coeff k = s.esymm (Multiset.card s - k) := by
+    (s.map fun r => X + C r).prod.coeff k = s.esymm (Multiset.card s ∸ k) := by
   convert! Polynomial.ext_iff.mp (prod_X_add_C_eq_sum_esymm s) k using 1
   simp_rw [finsetSum_coeff, coeff_C_mul_X_pow]
-  rw [Finset.sum_eq_single_of_mem (Multiset.card s - k) _] <;> grind
+  rw [Finset.sum_eq_single_of_mem (Multiset.card s ∸ k)
+    (Finset.mem_range_succ_iff.mpr (Nat.monus_le_iff.mpr (Nat.le_add_left _ _)))]
+  · simp [Nat.monus_monus_cancel_of_le h]
+  · intro j hj hne
+    apply ite_eq_right
+    intro he
+    apply hne
+    rw [he, Nat.monus_monus_cancel_of_le (Finset.mem_range_succ_iff.mp hj)]
 
 theorem prod_X_add_C_coeff' {σ} (s : Multiset σ) (r : σ → R) {k : ℕ} (h : k ≤ Multiset.card s) :
-    (s.map fun i => X + C (r i)).prod.coeff k = (s.map r).esymm (Multiset.card s - k) := by
+    (s.map fun i => X + C (r i)).prod.coeff k = (s.map r).esymm (Multiset.card s ∸ k) := by
   rw [← Function.comp_def (f := fun r => X + C r) (g := r), ← map_map, prod_X_add_C_coeff]
     <;> rw [s.card_map r]; assumption
 
 theorem _root_.Finset.prod_X_add_C_coeff {σ} (s : Finset σ) (r : σ → R) {k : ℕ} (h : k ≤ #s) :
-    (∏ i ∈ s, (X + C (r i))).coeff k = ∑ t ∈ s.powersetCard (#s - k), ∏ i ∈ t, r i := by
+    (∏ i ∈ s, (X + C (r i))).coeff k = ∑ t ∈ s.powersetCard (#s ∸ k), ∏ i ∈ t, r i := by
   rw [Finset.prod, prod_X_add_C_coeff' _ r h, Finset.esymm_map_val]
   rfl
 
@@ -87,7 +95,7 @@ theorem esymm_neg (s : Multiset R) (k : ℕ) : (map Neg.neg s).esymm k = (-1) ^ 
 theorem prod_X_sub_X_eq_sum_esymm (s : Multiset R) :
     (s.map fun t => X - C t).prod =
       ∑ j ∈ Finset.range (Multiset.card s + 1),
-        (-1) ^ j * (C (s.esymm j) * X ^ (Multiset.card s - j)) := by
+        (-1) ^ j * (C (s.esymm j) * X ^ (Multiset.card s ∸ j)) := by
   conv_lhs =>
     congr
     congr
@@ -100,7 +108,7 @@ theorem prod_X_sub_X_eq_sum_esymm (s : Multiset R) :
 
 theorem prod_X_sub_C_coeff (s : Multiset R) {k : ℕ} (h : k ≤ Multiset.card s) :
     (s.map fun t => X - C t).prod.coeff k =
-    (-1) ^ (Multiset.card s - k) * s.esymm (Multiset.card s - k) := by
+    (-1) ^ (Multiset.card s ∸ k) * s.esymm (Multiset.card s ∸ k) := by
   conv_lhs =>
     enter [1, 1, 1, 1]
     ext x
@@ -115,7 +123,7 @@ theorem prod_X_sub_C_coeff (s : Multiset R) {k : ℕ} (h : k ≤ Multiset.card s
   with as many roots as its degree. -/
 theorem _root_.Polynomial.coeff_eq_esymm_roots_of_card [IsDomain R] {p : R[X]} {hp : p ≠ 0}
     (hroots : Multiset.card (p.roots hp) = p.natDegree) {k : ℕ} (h : k ≤ p.natDegree) :
-    p.coeff k = p.leadingCoeff * (-1) ^ (p.natDegree - k) * p.roots.esymm (p.natDegree - k) := by
+    p.coeff k = p.leadingCoeff * (-1) ^ (p.natDegree ∸ k) * p.roots.esymm (p.natDegree ∸ k) := by
   conv_lhs => rw [← C_leadingCoeff_mul_prod_multiset_X_sub_C hroots]
   rw [coeff_C_mul, mul_assoc]; congr
   have : k ≤ card (roots p) := by rw [hroots]; exact h
@@ -124,7 +132,7 @@ theorem _root_.Polynomial.coeff_eq_esymm_roots_of_card [IsDomain R] {p : R[X]} {
 /-- Vieta's formula for split polynomials over a field. -/
 theorem _root_.Polynomial.coeff_eq_esymm_roots_of_splits {F} [Field F] {p : F[X]}
     (hsplit : p.Splits) (hp : p ≠ 0) {k : ℕ} (h : k ≤ p.natDegree) :
-    p.coeff k = p.leadingCoeff * (-1) ^ (p.natDegree - k) * p.roots.esymm (p.natDegree - k) :=
+    p.coeff k = p.leadingCoeff * (-1) ^ (p.natDegree ∸ k) * p.roots.esymm (p.natDegree ∸ k) :=
   Polynomial.coeff_eq_esymm_roots_of_card ((splits_iff_card_roots hp).1 hsplit) h
 
 end Ring
@@ -143,7 +151,7 @@ the symmetric polynomials `esymm σ R j`. -/
 theorem MvPolynomial.prod_C_add_X_eq_sum_esymm :
     (∏ i : σ, (Polynomial.X + Polynomial.C (MvPolynomial.X i))) =
       ∑ j ∈ range (card σ + 1), Polynomial.C
-        (MvPolynomial.esymm σ R j) * Polynomial.X ^ (card σ - j) := by
+        (MvPolynomial.esymm σ R j) * Polynomial.X ^ (card σ ∸ j) := by
   let s := Finset.univ.val.map fun i : σ => (MvPolynomial.X i : MvPolynomial σ R)
   have : Fintype.card σ = Multiset.card s := by
     rw [Multiset.card_map, ← Finset.card_univ, Finset.card_def]
@@ -153,7 +161,7 @@ theorem MvPolynomial.prod_C_add_X_eq_sum_esymm :
 
 theorem MvPolynomial.prod_X_add_C_coeff (k : ℕ) (h : k ≤ card σ) :
     (∏ i : σ, (Polynomial.X + Polynomial.C (MvPolynomial.X i)) : Polynomial _).coeff k =
-    MvPolynomial.esymm σ R (card σ - k) := by
+    MvPolynomial.esymm σ R (card σ ∸ k) := by
   let s := Finset.univ.val.map fun i => (MvPolynomial.X i : MvPolynomial σ R)
   have : Fintype.card σ = Multiset.card s := by
     rw [Multiset.card_map, ← Finset.card_univ, Finset.card_def]

@@ -5,6 +5,7 @@ Authors: Chris Hughes
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Units.Opposite
 public import Mathlib.Algebra.Regular.Opposite
 public import Mathlib.Data.SetLike.Fintype
@@ -341,9 +342,9 @@ theorem range_smul_pow_stabilizes (r : R) :
       LinearMap.range (r ^ m • LinearMap.id : M →ₗ[R] M) :=
   monotone_stabilizes
     ⟨fun n => LinearMap.range (r ^ n • LinearMap.id : M →ₗ[R] M), fun n m h x ⟨y, hy⟩ =>
-      ⟨r ^ (m - n) • y, by
+      ⟨r ^ (m ∸ n) • y, by
         dsimp at hy ⊢
-        rw [← smul_assoc, smul_eq_mul, ← pow_add, ← hy, add_tsub_cancel_of_le h]⟩⟩
+        rw [← smul_assoc, smul_eq_mul, ← pow_add, ← hy, Nat.add_monus_cancel_of_le h]⟩⟩
 
 variable {M}
 

@@ -5,6 +5,7 @@ Authors: Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Basic.NNReal.Basic
 public import Mathlib.Order.Lattice.Nat
 public import Mathlib.Topology.MetricSpace.Basic
@@ -162,8 +163,8 @@ theorem le_two_mul_dist_ofPreNNDist (d : X → X → ℝ≥0) (dist_self : ∀ x
   · rcases hMl.eq_or_lt with (rfl | hMl)
     · simp only [getElem_append_right le_rfl, getElem_singleton, dist_self, zero_le]
     rw [getElem_append_left hMl]
-    have hlen : length (drop (M + 1) l) = length l - (M + 1) := length_drop
-    have hlen_lt : length l - (M + 1) < length l := Nat.sub_lt_of_pos_le M.succ_pos hMl
+    have hlen : length (drop (M + 1) l) = length l ∸ (M + 1) := length_drop
+    have hlen_lt : length l ∸ (M + 1) < length l := Nat.monus_lt_of_pos_le M.succ_pos hMl
     refine (ihn _ hlen_lt _ y _ hlen).trans ?_
     rw [cons_getElem_drop_succ]
     have hMs' : L.sum ≤ 2 * (L.take (M + 1)).sum :=

@@ -5,6 +5,7 @@ Authors: Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Module.Basic
 public import Mathlib.RingTheory.Finiteness.Nakayama
 public import Mathlib.RingTheory.LocalRing.MaximalIdeal.Basic
@@ -199,18 +200,18 @@ theorem Stable.exists_pow_smul_eq (h : F.Stable) : ∃ n₀, ∀ k, F.N (n₀ + 
   | succ _ ih => rw [← add_assoc, ← hn, ih, add_comm, pow_add, mul_smul, pow_one]; lia
 
 theorem Stable.exists_pow_smul_eq_of_ge (h : F.Stable) :
-    ∃ n₀, ∀ n ≥ n₀, F.N n = I ^ (n - n₀) • F.N n₀ := by
+    ∃ n₀, ∀ n ≥ n₀, F.N n = I ^ (n ∸ n₀) • F.N n₀ := by
   obtain ⟨n₀, hn₀⟩ := h.exists_pow_smul_eq
   use n₀
   intro n hn
-  convert! hn₀ (n - n₀)
-  rw [add_comm, tsub_add_cancel_of_le hn]
+  convert! hn₀ (n ∸ n₀)
+  rw [add_comm, Nat.monus_add_cancel_of_le hn]
 
 theorem stable_iff_exists_pow_smul_eq_of_ge :
-    F.Stable ↔ ∃ n₀, ∀ n ≥ n₀, F.N n = I ^ (n - n₀) • F.N n₀ := by
+    F.Stable ↔ ∃ n₀, ∀ n ≥ n₀, F.N n = I ^ (n ∸ n₀) • F.N n₀ := by
   refine ⟨Stable.exists_pow_smul_eq_of_ge, fun h => ⟨h.choose, fun n hn => ?_⟩⟩
   rw [h.choose_spec n hn, h.choose_spec (n + 1) (by lia), smul_smul, ← pow_succ',
-    tsub_add_eq_add_tsub hn]
+    Nat.monus_add_eq_add_monus hn]
 
 theorem Stable.exists_forall_le (h : F.Stable) (e : F.N 0 ≤ F'.N 0) :
     ∃ n₀, ∀ n, F.N (n + n₀) ≤ F'.N n := by
@@ -306,9 +307,10 @@ theorem submodule_eq_span_le_iff_stable_ge (n₀ : ℕ) :
     dsimp only [Subtype.coe_mk]
     rw [Subalgebra.smul_def, smul_single_apply, ite_eq_left (show n' ≤ n + 1 by lia)]
     have e : n' ≤ n := by lia
-    have := F.pow_smul_le_pow_smul (n - n') n' 1
-    rw [tsub_add_cancel_of_le e, pow_one, add_comm _ 1, ← add_tsub_assoc_of_le e, add_comm] at this
-    exact this (Submodule.smul_mem_smul ((l _).2 <| n + 1 - n') hm)
+    have := F.pow_smul_le_pow_smul (n ∸ n') n' 1
+    rw [Nat.monus_add_cancel_of_le e, pow_one, add_comm _ 1,
+      ← Nat.add_monus_assoc e, add_comm] at this
+    exact this (Submodule.smul_mem_smul ((l _).2 <| n + 1 ∸ n') hm)
   · let F' := Submodule.span (reesAlgebra I) (⋃ i ≤ n₀, single R i '' (F.N i : Set M))
     intro hF i
     have : ∀ i ≤ n₀, single R i '' (F.N i : Set M) ⊆ F' := fun i hi =>
@@ -386,7 +388,7 @@ variable (I)
 
 /-- **Artin-Rees lemma** -/
 theorem Ideal.exists_pow_inf_eq_pow_smul [IsNoetherianRing R] [Module.Finite R M]
-    (N : Submodule R M) : ∃ k : ℕ, ∀ n ≥ k, I ^ n • ⊤ ⊓ N = I ^ (n - k) • (I ^ k • ⊤ ⊓ N) :=
+    (N : Submodule R M) : ∃ k : ℕ, ∀ n ≥ k, I ^ n • ⊤ ⊓ N = I ^ (n ∸ k) • (I ^ k • ⊤ ⊓ N) :=
   ((I.stableFiltration_stable ⊤).inter_right (I.trivialFiltration N)).exists_pow_smul_eq_of_ge
 
 theorem Ideal.mem_iInf_smul_pow_eq_bot_iff [IsNoetherianRing R] [Module.Finite R M] (x : M) :

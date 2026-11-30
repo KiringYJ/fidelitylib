@@ -5,6 +5,7 @@ Authors: Bhavik Mehta
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 public import Mathlib.Topology.Algebra.Order.Floor
 public import Mathlib.NumberTheory.Real.Irrational
@@ -62,7 +63,7 @@ combining the proof of the "usual" recursion formula and the base case `I 1 θ`.
 -/
 private lemma recursion' (n : ℕ) :
     I (n + 1) θ * θ ^ 2 = - (2 * 2 * ((n + 1) * (0 ^ n * cos θ))) +
-      2 * (n + 1) * (2 * n + 1) * I n θ - 4 * (n + 1) * n * I (n - 1) θ := by
+      2 * (n + 1) * (2 * n + 1) * I n θ - 4 * (n + 1) * n * I (n ∸ 1) θ := by
   rw [I]
   let f (x : ℝ) : ℝ := 1 - x ^ 2
   let u₁ (x : ℝ) : ℝ := f x ^ (n + 1)
@@ -70,7 +71,7 @@ private lemma recursion' (n : ℕ) :
   let v₁ (x : ℝ) : ℝ := sin (x * θ)
   let v₁' (x : ℝ) : ℝ := cos (x * θ) * θ
   let u₂ (x : ℝ) : ℝ := x * (f x) ^ n
-  let u₂' (x : ℝ) : ℝ := (f x) ^ n - 2 * n * x ^ 2 * (f x) ^ (n - 1)
+  let u₂' (x : ℝ) : ℝ := (f x) ^ n - 2 * n * x ^ 2 * (f x) ^ (n ∸ 1)
   let v₂ (x : ℝ) : ℝ := cos (x * θ)
   let v₂' (x : ℝ) : ℝ := -sin (x * θ) * θ
   have hfd : Continuous f := by fun_prop
@@ -86,7 +87,7 @@ private lemma recursion' (n : ℕ) :
     simp
   have hu₁ (x) : HasDerivAt u₁ (u₁' x) x := by
     convert! (hf x).pow _ using 1
-    simp only [Nat.add_succ_sub_one, u₁', Nat.cast_add_one]
+    simp only [Nat.add_succ_monus_one, u₁', Nat.cast_add_one]
     ring
   have hv₁ (x) : HasDerivAt v₁ (v₁' x) x := (hasDerivAt_mul_const θ).sin
   have hu₂ (x) : HasDerivAt u₂ (u₂' x) x := by
@@ -107,7 +108,7 @@ private lemma recursion' (n : ℕ) :
   rw [integral_mul_deriv_eq_deriv_mul (fun x _ => hu₂ x) (fun x _ => hv₂ x)
     (hu₂d.intervalIntegrable _ _) (hv₂d.intervalIntegrable _ _),
     mul_sub, t, neg_mul, neg_mul, neg_mul, sub_neg_eq_add]
-  have (x : _) : u₂' x = (2 * n + 1) * f x ^ n - 2 * n * f x ^ (n - 1) := by
+  have (x : _) : u₂' x = (2 * n + 1) * f x ^ n - 2 * n * f x ^ (n ∸ 1) := by
     cases n with
     | zero => simp [u₂']
     | succ n => ring!
@@ -215,16 +216,16 @@ TODO: should this be moved elsewhere? It uses none of the pi-specific definition
 private lemma is_integer {p : ℤ[X]} (a b : ℤ) (hb : IsUnit (b : ℝ))
     {k : ℕ} (hp : p.natDegree ≤ k) :
     ∃ z : ℤ, p.eval₂ (Int.castRingHom ℝ) ((a : ℝ) / (b : ℝ)) * b ^ k = z := by
-  refine ⟨∑ i ∈ p.support, p.coeff i * a ^ i * b ^ (k - i), ?_⟩
+  refine ⟨∑ i ∈ p.support, p.coeff i * a ^ i * b ^ (k ∸ i), ?_⟩
   conv => lhs; rw [← sum_monomial_eq p]
   rw [eval₂_sum, sum, Finset.sum_mul, Int.cast_sum]
   simp only [eval₂_monomial, eq_intCast, Int.cast_mul, Int.cast_pow]
   refine Finset.sum_congr rfl (fun i hi => ?_)
   have hik := (le_natDegree_of_mem_supp i hi).trans hp
-  have hbk : (b : ℝ) ^ k = (b : ℝ) ^ i * (b : ℝ) ^ (k - i) := by
-    rw [← pow_add, Nat.add_sub_of_le hik]
+  have hbk : (b : ℝ) ^ k = (b : ℝ) ^ i * (b : ℝ) ^ (k ∸ i) := by
+    rw [← pow_add, Nat.add_monus_cancel_of_le hik]
   calc
-    _ = (p.coeff i : ℝ) * (((a : ℝ) / (b : ℝ) * b) ^ i * (b : ℝ) ^ (k - i)) := by
+    _ = (p.coeff i : ℝ) * (((a : ℝ) / (b : ℝ) * b) ^ i * (b : ℝ) ^ (k ∸ i)) := by
       rw [hbk, mul_pow ((a : ℝ) / (b : ℝ)) (b : ℝ) i]
       ring
     _ = _ := by rw [div_mul_cancel₀, mul_assoc]

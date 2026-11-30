@@ -5,6 +5,7 @@ Authors: Alexander Bentkamp
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Algebra.Spectrum.Basic
 public import Mathlib.Algebra.Module.LinearMap.Basic
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
@@ -279,7 +280,7 @@ lemma genEigenrange_nat {f : End R M} {μ : R} {k : ℕ} :
   · intro h
     exact h _ le_rfl
   · rintro ⟨x, rfl⟩ i hi
-    have : k = i + (k - i) := by lia
+    have : k = i + (k ∸ i) := by lia
     rw [this, pow_add]
     exact ⟨_, rfl⟩
 

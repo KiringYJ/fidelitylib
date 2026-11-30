@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Field.GeomSum
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.CauSeq.Basic
 public import Mathlib.Algebra.Order.Archimedean.Defs
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Rat.Floor
 
 /-!
@@ -39,9 +40,9 @@ lemma of_abv_le (n : ℕ) (hm : ∀ m, n ≤ m → abv (f m) ≤ a m) :
   have := add_lt_add hi₁ hi₂
   rw [abs_sub_comm (∑ k ∈ range (max n i), a k), add_halves ε] at this
   refine lt_of_le_of_lt (le_trans (le_trans ?_ (le_abs_self _)) sub_le) this
-  generalize hk : j - max n i = k
+  generalize hk : j ∸ max n i = k
   clear this hi₂ hi₁ hi ε0 ε hg sub_le
-  rw [tsub_eq_iff_eq_add_of_le ji] at hk
+  rw [Nat.monus_eq_iff_eq_add_right ji] at hk
   rw [hk]
   dsimp only
   clear hk ji j
@@ -61,7 +62,7 @@ theorem _root_.cauchy_product (ha : IsCauSeq abs fun m ↦ ∑ n ∈ range m, ab
     (hb : IsCauSeq abv fun m ↦ ∑ n ∈ range m, g n) (ε : α) (ε0 : 0 < ε) :
     ∃ i : ℕ, ∀ j ≥ i,
       abv ((∑ k ∈ range j, f k) * ∑ k ∈ range j, g k -
-        ∑ n ∈ range j, ∑ m ∈ range (n + 1), f m * g (n - m)) < ε := by
+        ∑ n ∈ range j, ∑ m ∈ range (n + 1), f m * g (n ∸ m)) < ε := by
   let ⟨P, hP⟩ := ha.bounded
   let ⟨Q, hQ⟩ := hb.bounded
   have hP0 : 0 < P := lt_of_le_of_lt (abs_nonneg _) (hP 0)
@@ -72,15 +73,15 @@ theorem _root_.cauchy_product (ha : IsCauSeq abs fun m ↦ ∑ n ∈ range m, ab
   let ⟨M, hM⟩ := ha.cauchy₂ hQε0
   refine ⟨2 * (max N M + 1), fun K hK ↦ ?_⟩
   have h₁ :
-    (∑ m ∈ range K, ∑ k ∈ range (m + 1), f k * g (m - k)) =
-      ∑ m ∈ range K, ∑ n ∈ range (K - m), f m * g n := by
+    (∑ m ∈ range K, ∑ k ∈ range (m + 1), f k * g (m ∸ k)) =
+      ∑ m ∈ range K, ∑ n ∈ range (K ∸ m), f m * g n := by
     simpa using sum_range_diag_flip K fun m n ↦ f m * g n
   have h₂ :
-    (fun i ↦ ∑ k ∈ range (K - i), f i * g k) = fun i ↦ f i * ∑ k ∈ range (K - i), g k := by
+    (fun i ↦ ∑ k ∈ range (K ∸ i), f i * g k) = fun i ↦ f i * ∑ k ∈ range (K ∸ i), g k := by
     simp [Finset.mul_sum]
   have h₃ :
-    ∑ i ∈ range K, f i * ∑ k ∈ range (K - i), g k =
-      ∑ i ∈ range K, f i * (∑ k ∈ range (K - i), g k - ∑ k ∈ range K, g k) +
+    ∑ i ∈ range K, f i * ∑ k ∈ range (K ∸ i), g k =
+      ∑ i ∈ range K, f i * (∑ k ∈ range (K ∸ i), g k - ∑ k ∈ range K, g k) +
         ∑ i ∈ range K, f i * ∑ k ∈ range K, g k := by
     rw [← sum_add_distrib]; simp [(mul_add _ _ _).symm]
   have hε : ε / (2 * P) * P + ε / (4 * Q) * (2 * Q) = ε := by
@@ -95,10 +96,10 @@ theorem _root_.cauchy_product (ha : IsCauSeq abs fun m ↦ ∑ n ∈ range m, ab
       _ < K := hNMK
   have hsumlesum :
       (∑ i ∈ range (max N M + 1),
-        abv (f i) * abv ((∑ k ∈ range (K - i), g k) - ∑ k ∈ range K, g k)) ≤
+        abv (f i) * abv ((∑ k ∈ range (K ∸ i), g k) - ∑ k ∈ range K, g k)) ≤
       ∑ i ∈ range (max N M + 1), abv (f i) * (ε / (2 * P)) := by
     gcongr with m hmJ
-    refine le_of_lt <| hN (K - m) (le_tsub_of_add_le_left <| hK.trans' ?_) K hKN.le
+    refine le_of_lt <| hN (K ∸ m) (Nat.le_monus_of_add_le' <| hK.trans' ?_) K hKN.le
     rw [two_mul]
     gcongr
     · exact (mem_range.1 hmJ).le
@@ -112,10 +113,10 @@ theorem _root_.cauchy_product (ha : IsCauSeq abs fun m ↦ ∑ n ∈ range m, ab
   refine lt_of_le_of_lt (IsAbsoluteValue.abv_sum _ _ _) ?_
   suffices
     (∑ i ∈ range (max N M + 1),
-          abv (f i) * abv ((∑ k ∈ range (K - i), g k) - ∑ k ∈ range K, g k)) +
-        ((∑ i ∈ range K, abv (f i) * abv ((∑ k ∈ range (K - i), g k) - ∑ k ∈ range K, g k)) -
+          abv (f i) * abv ((∑ k ∈ range (K ∸ i), g k) - ∑ k ∈ range K, g k)) +
+        ((∑ i ∈ range K, abv (f i) * abv ((∑ k ∈ range (K ∸ i), g k) - ∑ k ∈ range K, g k)) -
           ∑ i ∈ range (max N M + 1),
-            abv (f i) * abv ((∑ k ∈ range (K - i), g k) - ∑ k ∈ range K, g k)) <
+            abv (f i) * abv ((∑ k ∈ range (K ∸ i), g k) - ∑ k ∈ range K, g k)) <
       ε / (2 * P) * P + ε / (4 * Q) * (2 * Q) by
     rw [hε] at this
     simpa [abv_mul abv] using this
@@ -125,7 +126,7 @@ theorem _root_.cauchy_product (ha : IsCauSeq abs fun m ↦ ∑ n ∈ range m, ab
   rw [sum_range_sub_sum_range (le_of_lt hNMK)]
   calc
     (∑ i ∈ range K with max N M + 1 ≤ i,
-          abv (f i) * abv ((∑ k ∈ range (K - i), g k) - ∑ k ∈ range K, g k)) ≤
+          abv (f i) * abv ((∑ k ∈ range (K ∸ i), g k) - ∑ k ∈ range K, g k)) ≤
         ∑ i ∈ range K with max N M + 1 ≤ i, abv (f i) * (2 * Q) := by
         gcongr
         rw [sub_eq_add_neg]
@@ -159,19 +160,19 @@ lemma of_decreasing_bounded (f : ℕ → α) {a : α} {m : ℕ} (ham : ∀ n ≥
   have hl0 : l ≠ 0 := fun hl0 ↦
     not_lt_of_ge (ham m le_rfl)
       (lt_of_lt_of_le (by have := hl m (le_refl m); simpa [hl0] using this) (le_abs_self (f m)))
-  obtain ⟨i, hi⟩ := not_forall.1 (Nat.find_min h (Nat.pred_lt hl0))
+  have hlsp : (l ∸ 1) + 1 = l := Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero hl0)
+  obtain ⟨i, hi⟩ := not_forall.1 (Nat.find_min h ((Nat.lt_succ_self (l ∸ 1)).trans_eq hlsp))
   rw [Classical.not_imp, not_lt] at hi
   exists i
   intro j hj
   have hfij : f j ≤ f i := (Nat.rel_of_forall_rel_succ_of_le_of_le (· ≥ ·) hnm hi.1 hj).le
   rw [abs_of_nonpos (sub_nonpos.2 hfij), neg_sub, sub_lt_iff_lt_add']
   calc
-    f i ≤ a - Nat.pred l • ε := hi.2
+    f i ≤ a - (l ∸ 1) • ε := hi.2
     _ = a - l • ε + ε := by
       conv =>
         rhs
-        rw [← Nat.succ_pred_eq_of_pos (Nat.pos_of_ne_zero hl0), succ_nsmul, sub_add,
-          add_sub_cancel_right]
+        rw [← hlsp, add_nsmul, one_nsmul, sub_add, add_sub_cancel_right]
     _ < f j + ε := by gcongr; exact hl _ <| hi.1.trans hj
 
 lemma of_mono_bounded (f : ℕ → α) {a : α} {m : ℕ} (ham : ∀ n ≥ m, |f n| ≤ a)
@@ -208,11 +209,13 @@ lemma series_ratio_test {f : ℕ → β} (n : ℕ) (r : α) (hr0 : 0 ≤ r) (hr1
   obtain rfl | hr := hr0.eq_or_lt
   · refine (geo_series_const 0 har1).of_abv_le n.succ fun m hmn ↦ ?_
     have m_pos := lt_of_lt_of_le (Nat.succ_pos n) hmn
-    have := h m.pred (Nat.le_of_succ_le_succ (by rwa [Nat.succ_pred_eq_of_pos m_pos]))
-    simpa [Nat.sub_add_cancel m_pos, pow_succ] using this
+    have hmsp : (m ∸ 1).succ = m := Nat.monus_add_cancel_of_le m_pos
+    have := h (m ∸ 1) (Nat.le_of_succ_le_succ (by rwa [hmsp]))
+    rw [hmsp] at this
+    simpa [pow_succ] using this
   refine (geo_series_const (abv (f n.succ) * r⁻¹ ^ n.succ) har1).of_abv_le n.succ fun m hmn ↦ ?_
-  generalize hk : m - n.succ = k
-  replace hk : m = k + n.succ := (tsub_eq_iff_eq_add_of_le hmn).1 hk
+  generalize hk : m ∸ n.succ = k
+  replace hk : m = k + n.succ := (Nat.monus_eq_iff_eq_add_right hmn).1 hk
   induction k generalizing m n with
   | zero =>
     rw [hk, Nat.zero_add, mul_right_comm, inv_pow₀, ← div_eq_mul_inv₀, mul_div_cancel_right₀]

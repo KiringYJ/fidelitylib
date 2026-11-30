@@ -46,7 +46,7 @@ def runTacForHeartbeats (tac : TSyntax `Lean.Parser.Tactic.tacticSeq) (revert : 
   withOptions (fun opts => opts.set ``Elab.async false) do
     evalTactic tac
   if revert then restoreState s
-  return (← IO.getNumHeartbeats) - start
+  return (← IO.getNumHeartbeats) ∸ start
 
 /--
 Given a `List Nat`, return the minimum, maximum, and standard deviation.
@@ -108,7 +108,7 @@ elab "#count_heartbeats! " n:(num)? "in" ppLine tac:tacticSeq : tactic => do
            | some j => j.getNat
            | none => 10
   -- First run the tactic `n-1` times, reverting the state.
-  let counts ← (List.range (n - 1)).mapM fun _ => runTacForHeartbeats tac
+  let counts ← (List.range (n ∸ 1)).mapM fun _ => runTacForHeartbeats tac
   -- Then run once more, keeping the state.
   let counts := (← runTacForHeartbeats tac (revert := false)) :: counts
   logVariation counts
@@ -151,7 +151,7 @@ elab "#count_heartbeats " approx:(&"approximately ")? "in" ppLine cmd:command : 
     elabCommand (← `(command| set_option Elab.async false in set_option maxHeartbeats 0 in $cmd))
   finally
     let finish ← IO.getNumHeartbeats
-    let elapsed := toUserHeartbeats (finish - start)
+    let elapsed := toUserHeartbeats (finish ∸ start)
     let roundElapsed := roundDownIf elapsed approx.isSome
     let max := toUserHeartbeats (← Command.liftCoreM getMaxHeartbeats)
     if elapsed < max then
@@ -195,7 +195,7 @@ elab "guard_min_heartbeats " approx:(&"approximately ")? n:(num)? "in" ppLine cm
     elabCommand (← `(command| set_option Elab.async false in set_option maxHeartbeats 0 in $cmd))
   finally
     let finish ← IO.getNumHeartbeats
-    let elapsed := toUserHeartbeats (finish - start)
+    let elapsed := toUserHeartbeats (finish ∸ start)
     if elapsed < n then
       logInfo m!"Used {roundDownIf elapsed approx.isSome} heartbeats, \
                 which is less than the minimum of {n}."
@@ -209,7 +209,7 @@ def elabForHeartbeats (cmd : TSyntax `command) (revert : Bool := true) : Command
   let s ← get
   elabCommand (← `(command| set_option Elab.async false in set_option maxHeartbeats 0 in $cmd))
   if revert then set s
-  return (← IO.getNumHeartbeats) - start
+  return (← IO.getNumHeartbeats) ∸ start
 
 /--
 `#count_heartbeats! in cmd` runs a command `10` times, reporting the range in heartbeats, and the
@@ -227,7 +227,7 @@ elab "#count_heartbeats! " n:(num)? "in" ppLine cmd:command : command => do
            | some j => j.getNat
            | none => 10
   -- First run the command `n-1` times, reverting the state.
-  let counts ← (List.range (n - 1)).mapM fun _ => elabForHeartbeats cmd
+  let counts ← (List.range (n ∸ 1)).mapM fun _ => elabForHeartbeats cmd
   -- Then run once more, keeping the state.
   let counts := (← elabForHeartbeats cmd (revert := false)) :: counts
   logVariation counts

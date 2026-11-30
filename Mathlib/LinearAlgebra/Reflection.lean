@@ -277,7 +277,8 @@ lemma reflection_mul_reflection_zpow_apply (m : ℤ) (z : M)
       have := Int.euclideanDiv_mul_add_mod a 2 (by decide)
       have := Int.euclideanDiv_mul_add_mod b 2 (by decide)
       omega
-    rw [aux (-m - 3) m, aux (-m - 2) (m - 1), aux (-m - 1) (m - 2), aux (-m) (m - 3)]
+    rw [aux (-m - 3) m, aux (-m - 2) ((m : ℤ) - 1), aux (-m - 1) ((m : ℤ) - 2),
+      aux (-m) ((m : ℤ) - 3)]
     simp only [S_neg_sub_two, Polynomial.eval_neg]
     ring_nf
 
@@ -335,7 +336,7 @@ lemma reflection_mul_reflection_zpow_apply_self (m : ℤ)
 lemma reflection_mul_reflection_pow_apply_self (m : ℕ)
     (t : R := f y * g x - 2) (ht : t = f y * g x - 2 := by rfl) :
     ((reflection hf * reflection hg) ^ m) x =
-      ((S R m).eval t + (S R (m - 1)).eval t) • x + ((S R (m - 1)).eval t * -g x) • y :=
+      ((S R m).eval t + (S R ((m : ℤ) - 1)).eval t) • x + ((S R ((m : ℤ) - 1)).eval t * -g x) • y :=
   mod_cast reflection_mul_reflection_zpow_apply_self hf hg m t ht
 
 /-- A formula for $r_2 (r_1 r_2)^m x$, where $m$ is an integer. -/
@@ -353,7 +354,7 @@ lemma reflection_mul_reflection_mul_reflection_zpow_apply_self (m : ℤ)
 lemma reflection_mul_reflection_mul_reflection_pow_apply_self (m : ℕ)
     (t : R := f y * g x - 2) (ht : t = f y * g x - 2 := by rfl) :
     (reflection hg * (reflection hf * reflection hg) ^ m) x =
-      ((S R m).eval t + (S R (m - 1)).eval t) • x + ((S R m).eval t * -g x) • y :=
+      ((S R m).eval t + (S R ((m : _root_.Int) - 1)).eval t) • x + ((S R m).eval t * -g x) • y :=
   mod_cast reflection_mul_reflection_mul_reflection_zpow_apply_self hf hg m t ht
 
 end

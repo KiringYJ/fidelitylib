@@ -5,6 +5,7 @@ Authors: Damiano Testa, Alex Meiburg
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.Polynomial.Degree.Lemmas
 public import Mathlib.Algebra.Polynomial.Degree.Monomial
@@ -80,7 +81,8 @@ theorem self_sub_C_mul_X_pow {R : Type*} [Ring R] (f : R[X]) :
 theorem eraseLead_ne_zero (f0 : 2 ≤ #f.support) : eraseLead f ≠ 0 := by
   rw [Ne, ← card_support_eq_zero, eraseLead_support]
   exact
-    (zero_lt_one.trans_le <| (tsub_le_tsub_right f0 1).trans Finset.pred_card_le_card_erase).ne.symm
+    (zero_lt_one.trans_le <|
+      (Nat.monus_le_monus_right f0 1).trans Finset.pred_card_le_card_erase).ne.symm
 
 theorem lt_natDegree_of_mem_eraseLead_support {a : ℕ} (h : a ∈ (eraseLead f).support) :
     a < f.natDegree := by
@@ -109,14 +111,14 @@ theorem card_support_eraseLead_add_one (h : f ≠ 0) : #f.eraseLead.support + 1 
     rfl
 
 @[simp]
-theorem card_support_eraseLead : #f.eraseLead.support = #f.support - 1 := by
+theorem card_support_eraseLead : #f.eraseLead.support = #f.support ∸ 1 := by
   by_cases hf : f = 0
-  · rw [hf, eraseLead_zero, support_zero, card_empty]
-  · rw [← card_support_eraseLead_add_one hf, add_tsub_cancel_right]
+  · rw [hf, eraseLead_zero, support_zero, card_empty, Nat.zero_monus]
+  · rw [← card_support_eraseLead_add_one hf, Nat.add_monus_cancel_right]
 
 theorem card_support_eraseLead' {c : ℕ} (fc : #f.support = c + 1) :
     #f.eraseLead.support = c := by
-  rw [card_support_eraseLead, fc, add_tsub_cancel_right]
+  rw [card_support_eraseLead, fc, Nat.add_monus_cancel_right]
 
 theorem card_support_eq_one_of_eraseLead_eq_zero (h₀ : f ≠ 0) (h₁ : f.eraseLead = 0) :
     #f.support = 1 :=
@@ -210,29 +212,29 @@ theorem eraseLead_natDegree_lt_or_eraseLead_eq_zero (f : R[X]) :
   · left
     apply eraseLead_natDegree_lt h
 
-theorem eraseLead_natDegree_le (f : R[X]) : (eraseLead f).natDegree ≤ f.natDegree - 1 := by
+theorem eraseLead_natDegree_le (f : R[X]) : (eraseLead f).natDegree ≤ f.natDegree ∸ 1 := by
   rcases f.eraseLead_natDegree_lt_or_eraseLead_eq_zero with (h | h)
-  · exact Nat.le_sub_one_of_lt h
+  · exact Nat.le_monus_one_of_lt h
   · simp only [h, natDegree_zero, zero_le]
 
-lemma natDegree_eraseLead (h : f.nextCoeff ≠ 0) : f.eraseLead.natDegree = f.natDegree - 1 := by
+lemma natDegree_eraseLead (h : f.nextCoeff ≠ 0) : f.eraseLead.natDegree = f.natDegree ∸ 1 := by
   have := natDegree_pos_of_nextCoeff_ne_zero h
   refine f.eraseLead_natDegree_le.antisymm <| le_natDegree_of_ne_zero ?_
-  rwa [eraseLead_coeff_of_ne _ (tsub_lt_self _ _).ne, ← nextCoeff_of_natDegree_pos]
+  rwa [eraseLead_coeff_of_ne _ (Nat.monus_lt _ _).ne, ← nextCoeff_of_natDegree_pos]
   all_goals positivity
 
 lemma natDegree_eraseLead_add_one (h : f.nextCoeff ≠ 0) :
     f.eraseLead.natDegree + 1 = f.natDegree := by
-  rw [natDegree_eraseLead h, tsub_add_cancel_of_le]
+  rw [natDegree_eraseLead h, Nat.monus_add_cancel_of_le]
   exact natDegree_pos_of_nextCoeff_ne_zero h
 
 theorem natDegree_eraseLead_le_of_nextCoeff_eq_zero (h : f.nextCoeff = 0) :
-    f.eraseLead.natDegree ≤ f.natDegree - 2 := by
-  refine natDegree_le_pred (n := f.natDegree - 1) (eraseLead_natDegree_le f) ?_
+    f.eraseLead.natDegree ≤ f.natDegree ∸ 2 := by
+  refine natDegree_le_pred (n := f.natDegree ∸ 1) (eraseLead_natDegree_le f) ?_
   rw [nextCoeff_eq_zero, natDegree_eq_zero] at h
   obtain ⟨a, rfl⟩ | ⟨hf, h⟩ := h
   · simp
-  rw [eraseLead_coeff_of_ne _ (tsub_lt_self hf zero_lt_one).ne, ← nextCoeff_of_natDegree_pos hf]
+  rw [eraseLead_coeff_of_ne _ (Nat.monus_lt hf zero_lt_one).ne, ← nextCoeff_of_natDegree_pos hf]
   simp [nextCoeff_eq_zero, h, eq_zero_or_pos]
 
 lemma two_le_natDegree_of_nextCoeff_eraseLead (hlead : f.eraseLead ≠ 0)
@@ -250,7 +252,7 @@ theorem leadingCoeff_eraseLead_eq_nextCoeff (h : f.nextCoeff ≠ 0) :
     f.eraseLead.leadingCoeff = f.nextCoeff := by
   have := natDegree_pos_of_nextCoeff_ne_zero h
   rw [leadingCoeff, nextCoeff, natDegree_eraseLead h, ite_eq_right,
-    eraseLead_coeff_of_ne _ (tsub_lt_self _ _).ne]
+    eraseLead_coeff_of_ne _ (Nat.monus_lt _ _).ne]
   all_goals positivity
 
 theorem nextCoeff_eq_zero_of_eraseLead_eq_zero (h : f.eraseLead = 0) : f.nextCoeff = 0 := by
@@ -286,8 +288,8 @@ lemma eraseLead_mul_eq_mul_eraseLead_of_nextCoeff_zero {R : Type*} [Ring R] [NoZ
   obtain ⟨dP, hdP⟩ := Nat.exists_eq_add_of_le' (two_le_natDegree_of_nextCoeff_eraseLead he h)
   -- the subleading term of (X - C η) * P is nonzero
   have h₂ : ((X - C x) * P).nextCoeff ≠ 0 := by
-    simp only [nextCoeff, hdP, Nat.succ_ne_zero, ite_false, Nat.add_one_sub_one] at h
-    rw [nextCoeff, h₁, add_tsub_cancel_right, hdP, coeff_X_sub_C_mul]
+    simp only [nextCoeff, hdP, Nat.succ_ne_zero, ite_false, Nat.add_one_monus_one] at h
+    rw [nextCoeff, h₁, Nat.add_monus_cancel_right, hdP, coeff_X_sub_C_mul]
     simp [h, hx, ← hdP, hp]
   -- Prove equality by showing coefficients are equal
   ext n
@@ -306,8 +308,9 @@ lemma eraseLead_mul_eq_mul_eraseLead_of_nextCoeff_zero {R : Type*} [Ring R] [NoZ
         ite_eq_right (by lia), mul_zero, sub_zero]
   · --n ≥ P.natDegree, so all the coefficients are zero.
     trans 0 <;> rw [coeff_eq_zero_of_natDegree_lt]
-    · grw [eraseLead_natDegree_le, eraseLead_natDegree_le]
-      simpa [h₁, hdP] using! hn
+    · have := natDegree_eraseLead_add_one h₂
+      have := eraseLead_natDegree_le ((X - C x) * P).eraseLead
+      omega
     · grw [natDegree_mul (X_sub_C_ne_zero x) he, natDegree_eraseLead_le_of_nextCoeff_eq_zero h]
       simpa [add_comm, hdP] using! hn
 
@@ -371,21 +374,21 @@ theorem mono_map_natDegree_eq {S F : Type*} [Semiring S]
       · nomatch FG
       · rwa [φ_k FG, zero_add]
 
-theorem map_natDegree_eq_sub {S F : Type*} [Semiring S]
+theorem map_natDegree_eq_monus {S F : Type*} [Semiring S]
     [FunLike F R[X] S[X]] [AddMonoidHomClass F R[X] S[X]] {φ : F}
     {p : R[X]} {k : ℕ} (φ_k : ∀ f : R[X], f.natDegree < k → φ f = 0)
-    (φ_mon : ∀ n c, c ≠ 0 → (φ (monomial n c)).natDegree = n - k) :
-    (φ p).natDegree = p.natDegree - k :=
-  mono_map_natDegree_eq k (fun j => j - k) (by simp_all)
-    (@fun _ _ h => (tsub_lt_tsub_iff_right h).mpr)
+    (φ_mon : ∀ n c, c ≠ 0 → (φ (monomial n c)).natDegree = n ∸ k) :
+    (φ p).natDegree = p.natDegree ∸ k :=
+  mono_map_natDegree_eq k (fun j => j ∸ k) (by simp_all)
+    (@fun _ _ h => (Nat.monus_lt_monus_iff_right h).mpr)
     (φ_k _) φ_mon
 
 theorem map_natDegree_eq_natDegree {S F : Type*} [Semiring S]
     [FunLike F R[X] S[X]] [AddMonoidHomClass F R[X] S[X]]
     {φ : F} (p) (φ_mon_nat : ∀ n c, c ≠ 0 → (φ (monomial n c)).natDegree = n) :
     (φ p).natDegree = p.natDegree :=
-  (map_natDegree_eq_sub (fun _ h => (Nat.not_lt_zero _ h).elim) (by simpa)).trans
-    p.natDegree.sub_zero
+  (map_natDegree_eq_monus (fun _ h => (Nat.not_lt_zero _ h).elim) (by simpa)).trans
+    (Nat.monus_zero p.natDegree)
 
 theorem card_support_eq' {n : ℕ} (k : Fin n → ℕ) (x : Fin n → R) (hk : Function.Injective k)
     (hx : ∀ i, x i ≠ 0) : #(∑ i, C (x i) * X ^ k i).support = n := by

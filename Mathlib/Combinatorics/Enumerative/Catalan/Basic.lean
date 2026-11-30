@@ -5,6 +5,7 @@ Authors: Julian Kuelshammer
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
 public import Mathlib.Data.Finset.NatAntidiagonal
 public import Mathlib.Data.Nat.Choose.Central
@@ -53,12 +54,13 @@ def catalan : ℕ → ℕ
   | 0 => 1
   | n + 1 =>
     ∑ i : Fin n.succ,
-      catalan i * catalan (n - i)
+      catalan i * catalan (n ∸ (i : _root_.Nat))
 
 @[simp]
 theorem catalan_zero : catalan 0 = 1 := by rw [catalan]
 
-theorem catalan_succ (n : ℕ) : catalan (n + 1) = ∑ i : Fin n.succ, catalan i * catalan (n - i) := by
+theorem catalan_succ (n : ℕ) :
+    catalan (n + 1) = ∑ i : Fin n.succ, catalan i * catalan (n ∸ (i : _root_.Nat)) := by
   rw [catalan]
 
 theorem catalan_succ' (n : ℕ) :
@@ -73,25 +75,27 @@ theorem catalan_one : catalan 1 = 1 := by simp [catalan_succ]
 definition using a telescoping sum argument. It is defined for `n ≠ 0`, where its denominator
 `2 * n * (n + 1)` does not vanish. -/
 private noncomputable def gosperCatalan (n : ℕ) [NeZero n] (j : ℕ) : ℚ :=
-  (Nat.centralBinom j : ℚ) * Nat.centralBinom (n - j) * (2 * (j : ℚ) - n) /
+  (Nat.centralBinom j : ℚ) * Nat.centralBinom (n ∸ j) * (2 * (j : ℚ) - (n : _root_.Rat)) /
     (2 * (n : ℚ) * (n + 1))
 
 private theorem gosper_trick {n i : ℕ} (h : i ≤ n) :
     gosperCatalan (n + 1) (i + 1) - gosperCatalan (n + 1) i =
-      Checked.div ((Nat.centralBinom i : ℚ) / ((i : ℚ) + 1) * Nat.centralBinom (n - i) : ℚ)
-        (n - i + 1) (Ne.isUnit (by norm_cast)) := by
+      Checked.div ((Nat.centralBinom i : ℚ) / ((i : ℚ) + 1) * Nat.centralBinom (n ∸ i) : ℚ)
+        ((n : _root_.Rat) - (i : _root_.Rat) + 1) (Ne.isUnit (by norm_cast)) := by
   have l₁ : (i : ℚ) + 1 ≠ 0 := by norm_cast
-  have l₂ : (n : ℚ) - i + 1 ≠ 0 := by norm_cast
+  have l₂ : (n : ℚ) - (i : _root_.Rat) + 1 ≠ 0 := by norm_cast
   have h₁ := (mul_div_cancel_left₀ ((i + 1).centralBinom : ℚ) (ha := l₁.isUnit)).symm
-  have h₂ := (mul_div_cancel_left₀ ((n - i + 1).centralBinom : ℚ) (ha := l₂.isUnit)).symm
+  have h₂ := (mul_div_cancel_left₀ ((n ∸ i + 1).centralBinom : ℚ) (ha := l₂.isUnit)).symm
   have h₃ : ((i : ℚ) + 1) * (i + 1).centralBinom = 2 * (2 * i + 1) * i.centralBinom :=
     mod_cast Nat.succ_mul_centralBinom_succ i
   have h₄ :
-    ((n : ℚ) - i + 1) * (n - i + 1).centralBinom = 2 * (2 * (n - i) + 1) * (n - i).centralBinom :=
-      mod_cast Nat.succ_mul_centralBinom_succ (n - i)
+    ((n : ℚ) - (i : ℚ) + 1) * (n ∸ i + 1).centralBinom =
+      2 * (2 * ((n : ℚ) - (i : ℚ)) + 1) * (n ∸ i).centralBinom :=
+      mod_cast Nat.succ_mul_centralBinom_succ (n ∸ i)
   simp only [gosperCatalan]
+  rw [Nat.add_monus_add_right n 1 i]
   push_cast
-  rw [show n + 1 - i = n - i + 1 by rw [Nat.add_comm (n - i) 1, ← (Nat.add_sub_assoc h 1),
+  rw [show n + 1 ∸ i = n ∸ i + 1 by rw [Nat.add_comm (n ∸ i) 1, ← (Nat.add_monus_assoc h 1),
     add_comm]]
   rw [h₁, h₂, h₃, h₄]
   field
@@ -99,8 +103,8 @@ private theorem gosper_trick {n i : ℕ} (h : i ≤ n) :
 private theorem gosper_catalan_sub_eq_central_binom_div (n : ℕ) : gosperCatalan (n + 1) (n + 1) -
     gosperCatalan (n + 1) 0 =
       Checked.div ((n + 1).centralBinom : ℚ) (n + 2) (Ne.isUnit (by norm_cast)) := by
-  simp only [gosperCatalan, tsub_self, Nat.centralBinom_zero, Nat.cast_one, mul_one, Nat.cast_add,
-    Nat.sub_zero, one_mul, Nat.cast_zero, mul_zero, zero_sub, neg_add_rev]
+  simp only [gosperCatalan, Nat.monus_self, Nat.centralBinom_zero, Nat.cast_one, mul_one,
+    Nat.cast_add, Nat.monus_zero, one_mul, Nat.cast_zero, mul_zero, zero_sub, neg_add_rev]
   field
 
 theorem catalan_eq_centralBinom_div (n : ℕ) :
@@ -115,16 +119,17 @@ theorem catalan_eq_centralBinom_div (n : ℕ) :
   | ind d hd =>
     simp_rw [catalan_succ, Nat.cast_sum, Nat.cast_mul]
     trans (∑ i : Fin d.succ, (Nat.centralBinom i : ℚ) / ((i : ℚ) + 1) *
-                            ((Nat.centralBinom (d - i) : ℚ) / ((↑(d - i : ℕ) : ℚ) + 1)) : ℚ)
+                            ((Nat.centralBinom (d ∸ (i : _root_.Nat)) : ℚ) /
+                              ((↑(d ∸ (i : _root_.Nat) : ℕ) : ℚ) + 1)) : ℚ)
     · congr
       ext1 x
       have m_le_d : x.val ≤ d := by lia
-      have d_minus_x_le_d : (d - x.val) ≤ d := tsub_le_self
+      have d_minus_x_le_d : (d ∸ x.val) ≤ d := Nat.monus_le_self
       rw [hd _ m_le_d, hd _ d_minus_x_le_d]
     · trans (∑ i : Fin d.succ, (gosperCatalan (d + 1) (i + 1) - gosperCatalan (d + 1) i))
       · refine sum_congr rfl fun i _ => ?_
         rw [gosper_trick i.is_le, mul_div₀]
-        simp only [Nat.cast_sub i.is_le]
+        simp only [Nat.cast_monus i.is_le]
       · rw [← sum_range fun i => gosperCatalan (d + 1) (i + 1) - gosperCatalan (d + 1) i,
             sum_range_sub, Nat.succ_eq_add_one]
         rw [gosper_catalan_sub_eq_central_binom_div d]

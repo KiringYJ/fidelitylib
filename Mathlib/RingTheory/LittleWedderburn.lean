@@ -5,6 +5,7 @@ Authors: Johan Commelin, Eric Rodriguez
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Field.IsField
 public import Mathlib.Basic.Finite.Defs
 
@@ -88,15 +89,15 @@ theorem center_eq_top [Finite D] (hD : InductionHyp D) : Subring.center D = ⊤ 
   -- `Φₙ(q)`, then `n = 1`, and therefore the vector space is trivial, as desired.
   let Φₙ := cyclotomic n ℤ
   apply_fun (Nat.cast : ℕ → ℤ) at key
-  rw [Nat.cast_add, Nat.cast_sub h1qn, Nat.cast_sub hq.le, Nat.cast_one, Nat.cast_pow] at key
+  rw [Nat.cast_add, Nat.cast_monus h1qn, Nat.cast_monus hq.le, Nat.cast_one, Nat.cast_pow] at key
   suffices Φₙ.eval ↑q ∣ ↑(∑ x ∈ (ConjClasses.noncenter Dˣ).toFinset, x.carrier.toFinset.card) by
     have contra : Φₙ.eval _ ∣ _ := eval_dvd (cyclotomic.dvd_X_pow_sub_one n ℤ) (x := (q : ℤ))
     rw [eval_sub, eval_X_pow, eval_one, ← key, Int.dvd_add_left this] at contra
     refine (Nat.le_of_dvd ?_ ?_).not_gt (sub_one_lt_natAbs_cyclotomic_eval (n := n) ?_ hq.ne')
-    · exact tsub_pos_of_lt hq
+    · exact Nat.monus_pos_of_lt hq
     · convert! Int.natAbs_dvd_natAbs.mpr contra
       clear_value q
-      simp only [eq_comm, Int.natAbs_eq_iff, Nat.cast_sub hq.le, Nat.cast_one, neg_sub, true_or]
+      simp only [eq_comm, Int.natAbs_eq_iff, Nat.cast_monus hq.le, Nat.cast_one, neg_sub, true_or]
     · by_contra! h
       obtain ⟨x, hx⟩ := finrank_le_one_iff.mp h
       refine not_le_of_gt hZ.lt_top (fun y _ ↦ Subring.mem_center_iff.mpr fun z ↦ ?_)
@@ -126,13 +127,13 @@ theorem center_eq_top [Finite D] (hD : InductionHyp D) : Subring.center D = ⊤ 
   have h1qd : 1 ≤ q ^ d := by rw [← card_Zx]; exact card_pos
   have : IsScalarTower Z Zx D := ⟨fun x y z ↦ mul_assoc _ _ _⟩
   have hZx_card : 1 < q ^ d := card_Zx ▸ Fintype.one_lt_card
-  have hb : q ^ d - 1 ≠ 0 := (Nat.sub_pos_of_lt hZx_card).ne'
+  have hb : q ^ d ∸ 1 ≠ 0 := (Nat.monus_pos_of_lt hZx_card).ne'
   have hden : (q : ℤ) ^ d - 1 ≠ 0 := sub_ne_zero.mpr (by exact_mod_cast hZx_card.ne')
   have hquot :
-      (Nat.euclideanDiv (q ^ n - 1) (q ^ d - 1) hb : ℤ) =
+      (Nat.euclideanDiv (q ^ n ∸ 1) (q ^ d ∸ 1) hb : ℤ) =
         Int.euclideanDiv ((q : ℤ) ^ n - 1) ((q : ℤ) ^ d - 1) hden := by
-    simpa only [Nat.cast_sub h1qn, Nat.cast_sub h1qd, Nat.cast_pow, Nat.cast_one] using
-      Int.natCast_euclideanDiv (q ^ n - 1) (q ^ d - 1) hb
+    simpa only [Nat.cast_monus h1qn, Nat.cast_monus h1qd, Nat.cast_pow, Nat.cast_one] using
+      Int.natCast_euclideanDiv (q ^ n ∸ 1) (q ^ d ∸ 1) hb
   simp only [← card_congr (show Zxˣ ≃* _ from unitsCentralizerEquiv _ x).toEquiv,
     card_units, card_D, card_Zx, hquot]
   have hprod : ((q : ℤ) ^ d - 1) * Φₙ.eval ↑q ∣ (q : ℤ) ^ n - 1 := by

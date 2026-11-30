@@ -6,6 +6,7 @@ Authors: Mario Carneiro, Chris Hughes, Floris van Doorn, Yaël Dillies
 module
 
 public import Mathlib.Data.Nat.Basic
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Tactic.Common
 public import Mathlib.Tactic.CrossRefAttribute
 public import Mathlib.Tactic.Monotonicity.Attr
@@ -22,9 +23,9 @@ see `Fintype.card_perm`.
 
 * `Nat.factorial`: The factorial.
 * `Nat.ascFactorial`: The ascending factorial. It is the product of natural numbers from `n` to
-  `n + k - 1`.
+  `n + k ∸ 1`.
 * `Nat.descFactorial`: The descending factorial. It is the product of natural numbers from
-  `n - k + 1` to `n`.
+  `n ∸ k + 1` to `n`.
 -/
 
 @[expose] public section
@@ -63,8 +64,8 @@ theorem factorial_succ (n : ℕ) : (n + 1)! = (n + 1) * n ! :=
 @[simp] theorem factorial_two : 2! = 2 :=
   rfl
 
-theorem mul_factorial_pred (hn : n ≠ 0) : n * (n - 1)! = n ! :=
-  Nat.sub_add_cancel (one_le_iff_ne_zero.mpr hn) ▸ rfl
+theorem mul_factorial_pred (hn : n ≠ 0) : n * (n ∸ 1)! = n ! :=
+  Nat.monus_add_cancel_of_le (one_le_iff_ne_zero.mpr hn) ▸ rfl
 
 theorem factorial_pos : ∀ n, 0 < n !
   | 0 => Nat.zero_lt_one
@@ -137,11 +138,12 @@ theorem self_le_factorial : ∀ n : ℕ, n ≤ n !
   | k + 1 => Nat.le_mul_of_pos_right _ (Nat.one_le_of_lt k.factorial_pos)
 
 theorem lt_factorial_self {n : ℕ} (hi : 3 ≤ n) : n < n ! := by
-  have : 0 < n := by lia
-  have hn : 1 < pred n := le_pred_of_lt (succ_le_iff.mp hi)
-  rw [← succ_pred_eq_of_pos ‹0 < n›, factorial_succ]
-  exact (Nat.lt_mul_iff_one_lt_right (pred n).succ_pos).2
-    ((Nat.lt_of_lt_of_le hn (self_le_factorial _)))
+  cases n with
+  | zero => cases hi
+  | succ n =>
+    rw [factorial_succ]
+    exact (Nat.lt_mul_iff_one_lt_right n.succ_pos).2
+      (Nat.lt_of_lt_of_le (Nat.le_of_succ_le_succ hi) (self_le_factorial n))
 
 theorem add_factorial_succ_lt_factorial_add_succ {i : ℕ} (n : ℕ) (hi : 2 ≤ i) :
     i + (n + 1)! < (i + n + 1)! := by
@@ -177,10 +179,12 @@ theorem add_factorial_le_factorial_add (i : ℕ) {n : ℕ} (n1 : 1 ≤ n) : i + 
   · exact self_le_factorial _
   exact add_factorial_succ_le_factorial_add_succ i h
 
-theorem factorial_mul_pow_sub_le_factorial {n m : ℕ} (hnm : n ≤ m) : n ! * n ^ (m - n) ≤ m ! := by
+theorem factorial_mul_pow_monus_le_factorial {n m : ℕ} (hnm : n ≤ m) : n ! * n ^ (m ∸ n) ≤ m ! := by
   calc
-    _ ≤ n ! * (n + 1) ^ (m - n) := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left n.le_succ _)
-    _ ≤ _ := by simpa [hnm] using @Nat.factorial_mul_pow_le_factorial n (m - n)
+    _ ≤ n ! * (n + 1) ^ (m ∸ n) := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left n.le_succ _)
+    _ ≤ _ := by
+      simpa only [Nat.add_monus_cancel_of_le hnm] using
+        @Nat.factorial_mul_pow_le_factorial n (m ∸ n)
 
 lemma factorial_le_pow : ∀ n, n ! ≤ n ^ n
   | 0 => le_refl _
@@ -197,7 +201,7 @@ end Factorial
 
 section AscFactorial
 
-/-- `n.ascFactorial k = n (n + 1) ⋯ (n + k - 1)`. This is closely related to `ascPochhammer`, but
+/-- `n.ascFactorial k = n (n + 1) ⋯ (n + k ∸ 1)`. This is closely related to `ascPochhammer`, but
 much less general. -/
 def ascFactorial (n : ℕ) : ℕ → ℕ
   | 0 => 1
@@ -236,14 +240,13 @@ theorem factorial_mul_ascFactorial (n : ℕ) : ∀ k, n ! * (n + 1).ascFactorial
     rw [ascFactorial_succ, ← Nat.add_assoc, factorial_succ, Nat.mul_comm (n + 1 + k),
       ← Nat.mul_assoc, factorial_mul_ascFactorial n k, Nat.mul_comm, Nat.add_right_comm]
 
-/-- `n.ascFactorial k = (n + k - 1)! / (n - 1)!` for `n > 0` but without ℕ-division. See
+/-- `n.ascFactorial k = (n + k ∸ 1)! / (n ∸ 1)!` for `n > 0` but without ℕ-division. See
 `Nat.ascFactorial_eq_div` for the version with ℕ-division. Consider using
-`factorial_mul_ascFactorial` to avoid complications of ℕ-subtraction. -/
+`factorial_mul_ascFactorial` to avoid the natural monus. -/
 theorem factorial_mul_ascFactorial' (n k : ℕ) (h : 0 < n) :
-    (n - 1)! * n.ascFactorial k = (n + k - 1)! := by
-  rw [Nat.sub_add_comm h, Nat.sub_one]
-  nth_rw 2 [Nat.eq_add_of_sub_eq h rfl]
-  rw [Nat.sub_one, factorial_mul_ascFactorial]
+    (n ∸ 1)! * n.ascFactorial k = (n + k ∸ 1)! := by
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt h)
+  simpa only [Nat.succ_monus_one, Nat.succ_add_monus_one] using factorial_mul_ascFactorial m k
 
 theorem ascFactorial_mul_ascFactorial (n l k : ℕ) :
     n.ascFactorial l * (n + l).ascFactorial k = n.ascFactorial (l + k) := by
@@ -265,12 +268,12 @@ theorem ascFactorial_eq_div (n k : ℕ) :
 
 /-- Avoid in favor of `Nat.factorial_mul_ascFactorial'` if you can. ℕ-division isn't worth it. -/
 theorem ascFactorial_eq_div' (n k : ℕ) (h : 0 < n) :
-    n.ascFactorial k = Nat.euclideanDiv ((n + k - 1)!) ((n - 1)!) (n - 1).factorial_ne_zero := by
+    n.ascFactorial k = Nat.euclideanDiv ((n + k ∸ 1)!) ((n ∸ 1)!) (n ∸ 1).factorial_ne_zero := by
   conv_rhs => rw [← factorial_mul_ascFactorial' n k h]
   rw [Nat.euclideanDiv_mul_left_cancel]
 
-theorem ascFactorial_of_sub {n k : ℕ} :
-    (n - k) * (n - k + 1).ascFactorial k = (n - k).ascFactorial (k + 1) := by
+theorem ascFactorial_of_monus {n k : ℕ} :
+    (n ∸ k) * (n ∸ k + 1).ascFactorial k = (n ∸ k).ascFactorial (k + 1) := by
   rw [succ_ascFactorial, ascFactorial_succ]
 
 @[gcongr]
@@ -331,23 +334,23 @@ end AscFactorial
 
 section DescFactorial
 
-/-- `n.descFactorial k = n! / (n - k)!` (as seen in `Nat.descFactorial_eq_div`), but
+/-- `n.descFactorial k = n! / (n ∸ k)!` (as seen in `Nat.descFactorial_eq_div`), but
 implemented recursively to allow for "quick" computation when using `norm_num`. This is closely
 related to `descPochhammer`, but much less general. -/
 def descFactorial (n : ℕ) : ℕ → ℕ
   | 0 => 1
-  | k + 1 => (n - k) * descFactorial n k
+  | k + 1 => (n ∸ k) * descFactorial n k
 
 @[simp]
 theorem descFactorial_zero (n : ℕ) : n.descFactorial 0 = 1 :=
   rfl
 
 @[simp]
-theorem descFactorial_succ (n k : ℕ) : n.descFactorial (k + 1) = (n - k) * n.descFactorial k :=
+theorem descFactorial_succ (n k : ℕ) : n.descFactorial (k + 1) = (n ∸ k) * n.descFactorial k :=
   rfl
 
 theorem zero_descFactorial_succ (k : ℕ) : (0 : ℕ).descFactorial (k + 1) = 0 := by
-  rw [descFactorial_succ, Nat.zero_sub, Nat.zero_mul]
+  rw [descFactorial_succ, Nat.zero_monus, Nat.zero_mul]
 
 theorem descFactorial_one (n : ℕ) : n.descFactorial 1 = n := by simp
 
@@ -355,14 +358,15 @@ theorem succ_descFactorial_succ (n : ℕ) :
     ∀ k : ℕ, (n + 1).descFactorial (k + 1) = (n + 1) * n.descFactorial k
   | 0 => by rw [descFactorial_zero, descFactorial_one, Nat.mul_one]
   | succ k => by
-    rw [descFactorial_succ, succ_descFactorial_succ _ k, descFactorial_succ, succ_sub_succ,
+    rw [descFactorial_succ, succ_descFactorial_succ _ k, descFactorial_succ, succ_monus_succ,
       Nat.mul_left_comm]
 
 theorem succ_descFactorial (n : ℕ) :
-    ∀ k, (n + 1 - k) * (n + 1).descFactorial k = (n + 1) * n.descFactorial k
-  | 0 => by rw [Nat.sub_zero, descFactorial_zero, descFactorial_zero]
+    ∀ k, (n + 1 ∸ k) * (n + 1).descFactorial k = (n + 1) * n.descFactorial k
+  | 0 => by rw [Nat.monus_zero, descFactorial_zero, descFactorial_zero]
   | k + 1 => by
-    rw [descFactorial, succ_descFactorial _ k, descFactorial_succ, succ_sub_succ, Nat.mul_left_comm]
+    rw [descFactorial, succ_descFactorial _ k, descFactorial_succ, succ_monus_succ,
+      Nat.mul_left_comm]
 
 theorem descFactorial_self : ∀ n : ℕ, n.descFactorial n = n !
   | 0 => by rw [descFactorial_zero, factorial_zero]
@@ -373,7 +377,7 @@ theorem descFactorial_eq_zero_iff_lt {n : ℕ} : ∀ {k : ℕ}, n.descFactorial 
   | 0 => by simp only [descFactorial_zero, Nat.one_ne_zero, Nat.not_lt_zero]
   | succ k => by
     rw [descFactorial_succ, mul_eq_zero, descFactorial_eq_zero_iff_lt, Nat.lt_succ_iff,
-      Nat.sub_eq_zero_iff_le, Nat.lt_iff_le_and_ne, or_iff_left_iff_imp, and_imp]
+      Nat.monus_eq_zero_iff_le, Nat.lt_iff_le_and_ne, or_iff_left_iff_imp, and_imp]
     exact fun h _ => h
 
 @[simp]
@@ -384,7 +388,7 @@ alias ⟨_, descFactorial_of_lt⟩ := descFactorial_eq_zero_iff_lt
 theorem descFactorial_mul_self (n j : ℕ) :
     n.descFactorial j * n = n.descFactorial (j + 1) + j * n.descFactorial j := by
   rcases le_or_gt j n with h | h
-  · rw [descFactorial_succ, ← Nat.add_mul, Nat.sub_add_cancel h, Nat.mul_comm]
+  · rw [descFactorial_succ, ← Nat.add_mul, Nat.monus_add_cancel_of_le h, Nat.mul_comm]
   · simp [descFactorial_of_lt h]
 
 theorem add_descFactorial_eq_ascFactorial (n : ℕ) : ∀ k : ℕ,
@@ -395,39 +399,39 @@ theorem add_descFactorial_eq_ascFactorial (n : ℕ) : ∀ k : ℕ,
       add_descFactorial_eq_ascFactorial _ k, Nat.add_right_comm]
 
 theorem add_descFactorial_eq_ascFactorial' (n : ℕ) :
-    ∀ k : ℕ, (n + k - 1).descFactorial k = n.ascFactorial k
+    ∀ k : ℕ, (n + k ∸ 1).descFactorial k = n.ascFactorial k
   | 0 => by rw [ascFactorial_zero, descFactorial_zero]
   | succ k => by
     rw [descFactorial_succ, ascFactorial_succ, ← succ_add_eq_add_succ,
-      add_descFactorial_eq_ascFactorial' _ k, ← succ_ascFactorial, succ_add_sub_one,
-      Nat.add_sub_cancel]
+      add_descFactorial_eq_ascFactorial' _ k, ← succ_ascFactorial, succ_add_monus_one,
+      Nat.add_monus_cancel_right]
 
-/-- `n.descFactorial k = n! / (n - k)!` but without ℕ-division. See `Nat.descFactorial_eq_div`
+/-- `n.descFactorial k = n! / (n ∸ k)!` but without ℕ-division. See `Nat.descFactorial_eq_div`
 for the version using ℕ-division. -/
-theorem factorial_mul_descFactorial : ∀ {n k : ℕ}, k ≤ n → (n - k)! * n.descFactorial k = n !
-  | n, 0 => fun _ => by rw [descFactorial_zero, Nat.mul_one, Nat.sub_zero]
+theorem factorial_mul_descFactorial : ∀ {n k : ℕ}, k ≤ n → (n ∸ k)! * n.descFactorial k = n !
+  | n, 0 => fun _ => by rw [descFactorial_zero, Nat.mul_one, Nat.monus_zero]
   | 0, succ k => fun h => by
     exfalso
     exact not_succ_le_zero k h
   | succ n, succ k => fun h => by
-    rw [succ_descFactorial_succ, succ_sub_succ, ← Nat.mul_assoc, Nat.mul_comm (n - k)!,
+    rw [succ_descFactorial_succ, succ_monus_succ, ← Nat.mul_assoc, Nat.mul_comm (n ∸ k)!,
       Nat.mul_assoc, factorial_mul_descFactorial (Nat.succ_le_succ_iff.1 h), factorial_succ]
 
 theorem descFactorial_mul_descFactorial {k m n : ℕ} (hkm : k ≤ m) :
-    (n - k).descFactorial (m - k) * n.descFactorial k = n.descFactorial m := by
+    (n ∸ k).descFactorial (m ∸ k) * n.descFactorial k = n.descFactorial m := by
   by_cases hmn : m ≤ n
-  · apply Nat.mul_left_cancel (n - m).factorial_pos
-    rw [factorial_mul_descFactorial hmn, show n - m = (n - k) - (m - k) by lia, ← Nat.mul_assoc,
-      factorial_mul_descFactorial (show m - k ≤ n - k by lia),
+  · apply Nat.mul_left_cancel (n ∸ m).factorial_pos
+    rw [factorial_mul_descFactorial hmn, show n ∸ m = (n ∸ k) ∸ (m ∸ k) by lia, ← Nat.mul_assoc,
+      factorial_mul_descFactorial (show m ∸ k ≤ n ∸ k by lia),
       factorial_mul_descFactorial (le_trans hkm hmn)]
   · rw [descFactorial_eq_zero_iff_lt.mpr (show n < m by lia)]
     by_cases hkn : k ≤ n
-    · rw [descFactorial_eq_zero_iff_lt.mpr (show n - k < m - k by lia), Nat.zero_mul]
+    · rw [descFactorial_eq_zero_iff_lt.mpr (show n ∸ k < m ∸ k by lia), Nat.zero_mul]
     · rw [descFactorial_eq_zero_iff_lt.mpr (show n < k by lia), Nat.mul_zero]
 
 /-- Avoid in favor of `Nat.factorial_mul_descFactorial` if you can. ℕ-division isn't worth it. -/
 theorem descFactorial_eq_div {n k : ℕ} (h : k ≤ n) :
-    n.descFactorial k = Nat.euclideanDiv (n !) ((n - k)!) (n - k).factorial_ne_zero := by
+    n.descFactorial k = Nat.euclideanDiv (n !) ((n ∸ k)!) (n ∸ k).factorial_ne_zero := by
   conv_rhs => rw [← factorial_mul_descFactorial h]
   rw [Nat.euclideanDiv_mul_left_cancel]
 
@@ -438,41 +442,41 @@ theorem descFactorial_le (n : ℕ) {k m : ℕ} (h : k ≤ m) :
   | zero => rfl
   | succ n ih =>
     rw [descFactorial_succ, descFactorial_succ]
-    exact Nat.mul_le_mul (Nat.sub_le_sub_right h n) ih
+    exact Nat.mul_le_mul (Nat.monus_le_monus_right h n) ih
 
-theorem pow_sub_le_descFactorial (n : ℕ) : ∀ k : ℕ, (n + 1 - k) ^ k ≤ n.descFactorial k
+theorem pow_monus_le_descFactorial (n : ℕ) : ∀ k : ℕ, (n + 1 ∸ k) ^ k ≤ n.descFactorial k
   | 0 => by rw [descFactorial_zero, Nat.pow_zero]
   | k + 1 => by
-    rw [descFactorial_succ, Nat.pow_succ, succ_sub_succ, Nat.mul_comm]
+    rw [descFactorial_succ, Nat.pow_succ, succ_monus_succ, Nat.mul_comm]
     apply Nat.mul_le_mul_left
-    exact (le_trans (Nat.pow_le_pow_left (Nat.sub_le_sub_right n.le_succ _) k)
-      (pow_sub_le_descFactorial n k))
+    exact (le_trans (Nat.pow_le_pow_left (Nat.monus_le_monus_right n.le_succ _) k)
+      (pow_monus_le_descFactorial n k))
 
-theorem pow_sub_lt_descFactorial' {n : ℕ} :
-    ∀ {k : ℕ}, k + 2 ≤ n → (n - (k + 1)) ^ (k + 2) < n.descFactorial (k + 2)
+theorem pow_monus_lt_descFactorial' {n : ℕ} :
+    ∀ {k : ℕ}, k + 2 ≤ n → (n ∸ (k + 1)) ^ (k + 2) < n.descFactorial (k + 2)
   | 0, h => by
     rw [descFactorial_succ, Nat.pow_succ, Nat.pow_one, descFactorial_one]
-    exact Nat.mul_lt_mul_of_pos_left (by lia) (Nat.sub_pos_of_lt h)
+    exact Nat.mul_lt_mul_of_pos_left (by lia) (Nat.monus_pos_of_lt h)
   | k + 1, h => by
     rw [descFactorial_succ, Nat.pow_succ, Nat.mul_comm]
-    refine Nat.mul_lt_mul_of_pos_left ?_ (Nat.sub_pos_of_lt h)
-    refine Nat.lt_of_le_of_lt (Nat.pow_le_pow_left (Nat.sub_le_sub_right n.le_succ _) _) ?_
-    rw [succ_sub_succ]
-    exact pow_sub_lt_descFactorial' (Nat.le_trans (le_succ _) h)
+    refine Nat.mul_lt_mul_of_pos_left ?_ (Nat.monus_pos_of_lt h)
+    refine Nat.lt_of_le_of_lt (Nat.pow_le_pow_left (Nat.monus_le_monus_right n.le_succ _) _) ?_
+    rw [succ_monus_succ]
+    exact pow_monus_lt_descFactorial' (Nat.le_trans (le_succ _) h)
 
-theorem pow_sub_lt_descFactorial {n : ℕ} :
-    ∀ {k : ℕ}, 2 ≤ k → k ≤ n → (n + 1 - k) ^ k < n.descFactorial k
+theorem pow_monus_lt_descFactorial {n : ℕ} :
+    ∀ {k : ℕ}, 2 ≤ k → k ≤ n → (n + 1 ∸ k) ^ k < n.descFactorial k
   | 0 => by rintro ⟨⟩
   | 1 => by intro; contradiction
   | k + 2 => fun _ h => by
-    rw [succ_sub_succ]
-    exact pow_sub_lt_descFactorial' h
+    rw [succ_monus_succ]
+    exact pow_monus_lt_descFactorial' h
 
 theorem descFactorial_le_pow (n : ℕ) : ∀ k : ℕ, n.descFactorial k ≤ n ^ k
   | 0 => by rw [descFactorial_zero, Nat.pow_zero]
   | k + 1 => by
     rw [descFactorial_succ, Nat.pow_succ, Nat.mul_comm _ n]
-    exact Nat.mul_le_mul (Nat.sub_le _ _) (descFactorial_le_pow _ k)
+    exact Nat.mul_le_mul (Nat.monus_le _ _) (descFactorial_le_pow _ k)
 
 theorem descFactorial_lt_pow {n : ℕ} (hn : n ≠ 0) : ∀ {k : ℕ}, 2 ≤ k → n.descFactorial k < n ^ k
   | 0 => by rintro ⟨⟩
@@ -567,7 +571,7 @@ theorem factorial_eq_factorialBinarySplitting : @factorial = @factorialBinarySpl
 /-- `descFactorial` implemented using binary splitting. -/
 def descFactorialBinary (n k : ℕ) : ℕ :=
   if n < k then 0
-  else ascFactorialBinary (n - k + 1) k
+  else ascFactorialBinary (n ∸ k + 1) k
 
 @[csimp]
 theorem descFactorial_eq_descFactorialBinary : descFactorial = descFactorialBinary := by
@@ -576,7 +580,8 @@ theorem descFactorial_eq_descFactorialBinary : descFactorial = descFactorialBina
   split_ifs with h
   · rw [descFactorial_of_lt h]
   · rw [← ascFactorial_eq_ascFactorialBinary, ← add_descFactorial_eq_ascFactorial']
-    grind
+    congr 1
+    lia
 
 /-!
 We are now limited by time, not stack space,

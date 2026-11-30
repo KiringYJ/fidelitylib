@@ -5,6 +5,7 @@ Authors: Michael Stoll
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Polynomial.Factorization
 
 /-!
@@ -143,9 +144,9 @@ private lemma norm_eq_of_isMinOn_of_forall_le {X E : Type*} [TopologicalSpace X]
   exact tendsto_pow_atTop_nhds_zero_of_lt_one (by positivity) hu |>.const_add 1 |>.const_mul M
 
 private lemma mul_one_add_div_pow {M t : ℝ} (hM : 0 < M) {n : ℕ} (hn : 0 < n) :
-    M * (1 + (t / M) ^ n) = (M ^ n + t ^ n) / M ^ (n - 1) := by
+    M * (1 + (t / M) ^ n) = (M ^ n + t ^ n) / M ^ (n ∸ 1) := by
   obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
-  simp only [Nat.succ_sub_one, div_pow₀, pow_succ]
+  simp only [Nat.succ_monus_one, div_pow₀, pow_succ]
   field_simp
 
 open Filter Bornology Set in
@@ -314,7 +315,7 @@ private lemma norm_φ_eq_norm_φ_of_isMinOn {x : F} {z : ℝ × ℝ} (h : IsMinO
   -- write `q w ^ n = p * q u + (q w - q u) ^ n` with a monic polynomial `p` of deg. `2 * (n - 1)`,
   -- where `aeval x (q u) = φ x u` (*).
   obtain ⟨p, hp, hrel⟩ := ((hq w).pow n).of_dvd_sub (by grind) (hq u) H' hdvd; clear H' hdvd hsub
-  rw [show 2 * n - 2 = 2 * (n - 1) by grind] at hp
+  rw [show 2 * n ∸ 2 = 2 * (n ∸ 1) by grind] at hp
   -- use that `‖aeval p x‖ ≥ M ^ (n - 1)`.
   grw [le_aeval_of_isMonicOfDegree hM₀.le (isMinOn_univ_iff.mp h) hp]
   -- from (*) above, deduce

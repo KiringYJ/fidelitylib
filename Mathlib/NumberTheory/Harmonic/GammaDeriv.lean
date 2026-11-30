@@ -68,7 +68,8 @@ lemma deriv_Gamma_nat (n : ℕ) :
       (by positivity : _ < (_ : ℝ)) (by linarith) (hder <| by positivity)
     rw [slope_def_field]
     apply (eq_div_iff).mpr
-    rw [show n + 1 - n = (1 : ℝ) by ring, mul_one, h_rec n (by positivity), add_sub_cancel_left]
+    rw [show (n : ℝ) + 1 - (n : ℝ) = (1 : ℝ) by ring, mul_one, h_rec n (by positivity),
+      add_sub_cancel_left]
   have derivUB (n : ℕ) : deriv f (n + 1) ≤ log (n + 1) := by
     refine (hc.deriv_le_slope (by positivity : (0 : ℝ) < n + 1) (by positivity : (0 : ℝ) < n + 2)
         (by linarith) (hder <| by positivity)).trans (le_of_eq ?_)

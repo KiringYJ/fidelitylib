@@ -5,6 +5,7 @@ Authors: Damiano Testa
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Algebra.Basic
 public import Mathlib.Algebra.Order.Ring.Abs
 public import Mathlib.Algebra.Polynomial.EraseLead
@@ -47,10 +48,10 @@ theorem denomsClearable_zero (N : ℕ) (a : R) (bu : bi * i b = 1) : DenomsClear
 
 theorem denomsClearable_C_mul_X_pow {N : ℕ} (a : R) (bu : bi * i b = 1) {n : ℕ} (r : R)
     (nN : n ≤ N) : DenomsClearable a b N (C r * X ^ n) i := by
-  refine ⟨r * a ^ n * b ^ (N - n), bi, bu, ?_⟩
+  refine ⟨r * a ^ n * b ^ (N ∸ n), bi, bu, ?_⟩
   rw [C_mul_X_pow_eq_monomial, map_monomial, ← C_mul_X_pow_eq_monomial, eval_mul, eval_pow, eval_C]
   rw [map_mul, map_mul, map_pow, map_pow, eval_X, mul_comm]
-  rw [← tsub_add_cancel_of_le nN]
+  rw [← Nat.monus_add_cancel_of_le nN]
   conv_lhs => rw [← mul_one (i a), ← bu]
   simp [mul_assoc, mul_comm, mul_left_comm, pow_add, mul_pow]
 

@@ -5,6 +5,7 @@ Authors: Jiedong Jiang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.RingTheory.WittVector.Complete
 public import Mathlib.RingTheory.WittVector.Teichmuller
 
@@ -80,8 +81,8 @@ theorem teichmuller_mul_pow_coeff_of_ne (x : R)
   | inl h =>
     exact WittVector.mul_pow_charP_coeff_zero (teichmuller p x) h
   | inr h =>
-    rw [← Nat.sub_add_cancel h.le, WittVector.mul_pow_charP_coeff_succ (teichmuller p x),
-      WittVector.teichmuller_coeff_pos p x (m - n) (Nat.zero_lt_sub_of_lt h), zero_pow]
+    rw [← Nat.monus_add_cancel_of_le h.le, WittVector.mul_pow_charP_coeff_succ (teichmuller p x),
+      WittVector.teichmuller_coeff_pos p x (m ∸ n) (Nat.zero_lt_monus_of_lt h), zero_pow]
     simp [Nat.Prime.ne_zero Fact.out]
 
 variable [PerfectRing R p]

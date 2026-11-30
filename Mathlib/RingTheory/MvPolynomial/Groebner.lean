@@ -87,18 +87,17 @@ variable (m) in
 noncomputable
 def reduce {b : MvPolynomial σ R} (hb : IsUnit (m.leadingCoeff b)) (f : MvPolynomial σ R) :
     MvPolynomial σ R :=
-  f - monomial (m.degree f - m.degree b) (hb.unit⁻¹ * m.leadingCoeff f) * b
+  f - monomial (m.degree f ∸ m.degree b) (hb.unit⁻¹ * m.leadingCoeff f) * b
 
 theorem degree_reduce_lt {f b : MvPolynomial σ R} (hb : IsUnit (m.leadingCoeff b))
     (hbf : m.degree b ≤ m.degree f) (hf : m.degree f ≠ 0) :
     m.degree (m.reduce hb f) ≺[m] m.degree f := by
   have H : m.degree f =
-      m.degree ((monomial (m.degree f - m.degree b)) (hb.unit⁻¹ * m.leadingCoeff f)) +
+      m.degree ((monomial (m.degree f ∸ m.degree b)) (hb.unit⁻¹ * m.leadingCoeff f)) +
         m.degree b := by
     classical
     rw [degree_monomial, ite_eq_right]
-    · ext d
-      rw [tsub_add_cancel_of_le hbf]
+    · exact (Finsupp.monus_add_cancel_of_le hbf).symm
     · simp only [Units.mul_right_eq_zero, leadingCoeff_eq_zero_iff]
       intro hf0
       apply hf
@@ -164,7 +163,7 @@ theorem div {ι : Type*} {b : ι → MvPolynomial σ R}
       simpa [hf0'] using hf
     obtain ⟨g', r', H'⟩ := div hb (m.reduce (hb i) f)
     use g' +
-      Finsupp.single i (monomial (m.degree f - m.degree (b i)) ((hb i).unit⁻¹ * m.leadingCoeff f))
+      Finsupp.single i (monomial (m.degree f ∸ m.degree (b i)) ((hb i).unit⁻¹ * m.leadingCoeff f))
     use r'
     constructor
     · rw [map_add, add_assoc, add_comm _ r', ← add_assoc, ← H'.1]
@@ -181,7 +180,8 @@ theorem div {ι : Type*} {b : ι → MvPolynomial σ R}
         rw [Finsupp.single_apply]
         split_ifs with hc
         · subst j
-          grw [degree_mul_le, map_add, degree_monomial_le, ← map_add, add_tsub_cancel_of_le hf]
+          grw [degree_mul_le, map_add, degree_monomial_le, ← map_add, add_comm (m.degree (b i)),
+            Finsupp.monus_add_cancel_of_le hf]
         · simp only [mul_zero, degree_zero, map_zero]
           exact bot_le
     · exact H'.2.2

@@ -5,6 +5,7 @@ Authors: Vincent Beffara, Stefan Kebekus
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Analytic.IsolatedZeros
 public import Mathlib.Analysis.Calculus.Deriv.Pow
 public import Mathlib.Analysis.Calculus.InverseFunctionTheorem.Analytic
@@ -130,13 +131,14 @@ lemma natCast_le_analyticOrderAt (hf : AnalyticAt 𝕜 f z₀) {n : ℕ} :
   · let m := (hf.exists_eventuallyEq_pow_smul_nonzero_iff.mpr h).choose
     obtain ⟨g, hg, hg_ne, hm⟩ := (hf.exists_eventuallyEq_pow_smul_nonzero_iff.mpr h).choose_spec
     rw [ENat.natCast_le_natCast]
-    refine ⟨fun hmn ↦ ⟨fun z ↦ (z - z₀) ^ (m - n) • g z, by fun_prop, ?_⟩, fun ⟨h, hh, hfh⟩ ↦ ?_⟩
-    · filter_upwards [hm] with z hz using by rwa [← mul_smul, ← pow_add, Nat.add_sub_of_le hmn]
+    refine ⟨fun hmn ↦ ⟨fun z ↦ (z - z₀) ^ (m ∸ n) • g z, by fun_prop, ?_⟩, fun ⟨h, hh, hfh⟩ ↦ ?_⟩
+    · filter_upwards [hm] with z hz using by
+        rwa [← mul_smul, ← pow_add, Nat.add_monus_cancel_of_le hmn]
     · contrapose! hg_ne
-      have : ContinuousAt (fun z ↦ (z - z₀) ^ (n - m) • h z) z₀ := by fun_prop
+      have : ContinuousAt (fun z ↦ (z - z₀) ^ (n ∸ m) • h z) z₀ := by fun_prop
       rw [tendsto_nhds_unique_of_eventuallyEq (l := 𝓝[≠] z₀)
         hg.continuousAt.continuousWithinAt this.continuousWithinAt ?_]
-      · simp [m, Nat.sub_ne_zero_of_lt hg_ne]
+      · simp [m, Nat.monus_ne_zero_of_lt hg_ne]
       · filter_upwards [self_mem_nhdsWithin, hm.filter_mono nhdsWithin_le_nhds,
           hfh.filter_mono nhdsWithin_le_nhds] with z hz hf' hf''
         rw [← inv_smul_eq_iff₀ (ha := (pow_ne_zero _ <| sub_ne_zero_of_ne hz).isUnit), hf'',
@@ -265,7 +267,7 @@ theorem AnalyticAt.analyticOrderAt_deriv_add_one {x : 𝕜} (hf : AnalyticAt �
       have hp : deriv (fun z : 𝕜 ↦ (z - x) ^ (s + 1)) y =
           (↑(s + 1) : 𝕜) * (y - x) ^ s := by
         change deriv (fun z : 𝕜 ↦ (z - x) ^ (s + 1)) y (fun z ↦ z) = _
-        simpa only [id_eq, Nat.add_sub_cancel, mul_one] using
+        simpa only [id_eq, Nat.add_monus_cancel_right, mul_one] using
           (((hasDerivAt_id y).sub_const x).fun_pow (s + 1)).deriv
       rw [EventuallyEq.deriv_eq (eventually_of_mem (hUo.mem_nhds hy) (fun u hu ↦ (hUf u hu).1)),
         deriv_add_const, deriv_fun_smul (by fun_prop) (hUf y hy).2.differentiableAt, hp]
@@ -352,15 +354,15 @@ lemma analyticOrderAt_iterated_deriv {𝕜 : Type*} {E : Type*} [NontriviallyNor
     [NormedAddCommGroup E] [NormedSpace 𝕜 E] [CompleteSpace E] {f : 𝕜 → E} {z₀ : 𝕜}
     (hf : AnalyticAt 𝕜 f z₀) {k n : ℕ} [CharZero 𝕜] :
     n = analyticOrderAt f z₀ hf → n ≠ 0 → k ≤ n →
-      analyticOrderAt (deriv^[k] f) z₀ (hf.iterated_deriv k) = (n - k : ℕ) := by
+      analyticOrderAt (deriv^[k] f) z₀ (hf.iterated_deriv k) = (n ∸ k : ℕ) := by
   induction k generalizing n with
   | zero => exact fun Hn Hpos Hk ↦ Hn.symm
   | succ n' hk =>
     intro Hn Hpos Hk
     have horder : analyticOrderAt (deriv^[n'] f) z₀ (hf.iterated_deriv n') =
-        ((n - n'.succ : ℕ) : ℕ∞) + 1 := by
+        ((n ∸ n'.succ : ℕ) : ℕ∞) + 1 := by
       refine (hk Hn Hpos (by lia)).trans ?_
-      have : (n - n'.succ) + 1 = n - n' := by grind
+      have : (n ∸ n'.succ) + 1 = n ∸ n' := by grind
       rw [← this]
       simp
     have e : analyticOrderAt (deriv^[n' + 1] f) z₀ (hf.iterated_deriv (n' + 1)) =

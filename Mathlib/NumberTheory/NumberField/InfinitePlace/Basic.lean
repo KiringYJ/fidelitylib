@@ -476,7 +476,7 @@ theorem card_add_two_mul_card_eq_rank :
     nrRealPlaces K + 2 * nrComplexPlaces K = finrank ℚ K := by
   classical
   rw [← card_real_embeddings, ← card_complex_embeddings, Fintype.card_subtype_compl,
-    ← Embeddings.card K ℂ, Nat.add_sub_of_le]
+    ← Embeddings.card K ℂ, Nat.add_monus_cancel_of_le]
   exact Fintype.card_subtype_le _
 
 set_option backward.isDefEq.respectTransparency false in
@@ -488,7 +488,7 @@ to its conjugate has signature `(-1) ^ nrComplexPlaces K`.
 theorem ComplexEmbedding.conjugate_sign :
     (ComplexEmbedding.involutive_conjugate K).toPerm.sign = (-1) ^ nrComplexPlaces K := by
   rw [Equiv.Perm.sign_of_pow_two_eq_one, Embeddings.card, ← card_add_two_mul_card_eq_rank,
-    ← card_real_embeddings, Fintype.card, Fintype.card, Nat.add_sub_cancel_left,
+    ← card_real_embeddings, Fintype.card, Fintype.card, Nat.add_monus_cancel_left,
     Nat.euclideanDiv_mul_left_cancel _ two_ne_zero]
   exact Equiv.ext (ComplexEmbedding.involutive_conjugate K).toPerm_involutive
 

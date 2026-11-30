@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Finset.Card
 public import Mathlib.Data.Fintype.Basic
 
@@ -128,17 +129,18 @@ theorem Finset.card_compl_lt_iff_nonempty [Fintype α] [DecidableEq α] (s : Fin
   sᶜ.card_lt_iff_ne_univ.trans s.compl_ne_univ_iff_nonempty
 
 theorem Finset.card_univ_sdiff [DecidableEq α] [Fintype α] (s : Finset α) :
-    #(univ \ s) = Fintype.card α - #s := by grind
+    #(univ \ s) = Fintype.card α ∸ #s := by
+  rw [card_sdiff_of_subset (subset_univ s), card_univ]
 
 @[deprecated (since := "2026-06-03")] alias Finset.card_univ_diff := Finset.card_univ_sdiff
 
-theorem Finset.card_compl [DecidableEq α] [Fintype α] (s : Finset α) : #sᶜ = Fintype.card α - #s :=
+theorem Finset.card_compl [DecidableEq α] [Fintype α] (s : Finset α) : #sᶜ = Fintype.card α ∸ #s :=
   Finset.card_univ_sdiff s
 
 @[simp]
 theorem Finset.card_add_card_compl [DecidableEq α] [Fintype α] (s : Finset α) :
     #s + #sᶜ = Fintype.card α := by
-  rw [Finset.card_compl, ← Nat.add_sub_assoc (card_le_univ s), Nat.add_sub_cancel_left]
+  rw [Finset.card_compl, Nat.add_monus_cancel_of_le (card_le_univ s)]
 
 @[simp]
 theorem Finset.card_compl_add_card [DecidableEq α] [Fintype α] (s : Finset α) :
@@ -154,7 +156,7 @@ theorem Finset.compl_eq_of_disjoint_of_card_add_eq
     (by simp [← Nat.add_le_add_iff_left (n := S₁.card), h'])).symm
 
 theorem Fintype.card_compl_set [Fintype α] (s : Set α) [Fintype s] [Fintype (↥sᶜ : Sort _)] :
-    Fintype.card (↥sᶜ : Sort _) = Fintype.card α - Fintype.card s := by
+    Fintype.card (↥sᶜ : Sort _) = Fintype.card α ∸ Fintype.card s := by
   classical rw [← Set.toFinset_card, ← Set.toFinset_card, ← Finset.card_compl, Set.toFinset_compl]
 
 theorem Fintype.card_subtype_eq (y : α) [Fintype { x // x = y }] :
@@ -400,7 +402,7 @@ theorem Fintype.card_subtype [Fintype α] (p : α → Prop) [Fintype {a // p a}]
 @[simp]
 theorem Fintype.card_subtype_compl [Fintype α] (p : α → Prop) [Fintype { x // p x }]
     [Fintype { x // ¬p x }] :
-    Fintype.card { x // ¬p x } = Fintype.card α - Fintype.card { x // p x } := by
+    Fintype.card { x // ¬p x } = Fintype.card α ∸ Fintype.card { x // p x } := by
   classical
     rw [Fintype.card_of_subtype (Set.toFinset { x | p x }ᶜ), Set.toFinset_compl,
       Finset.card_compl, Fintype.card_of_subtype] <;>

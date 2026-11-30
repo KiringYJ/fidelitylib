@@ -100,7 +100,8 @@ def diffExtension (old new : Environment)
   if ptrAddrUnsafe oldSt == ptrAddrUnsafe newSt then return none
   let oldEntries := (ext.exportEntriesFn (← getEnv) oldSt.state).private
   let newEntries := (ext.exportEntriesFn (← getEnv) newSt.state).private
-  pure m!"-- {ext.name} extension: {(newEntries.size - oldEntries.size : Int)} new entries"
+  let added := (newEntries.size : Int) - (oldEntries.size : Int)
+  pure m!"-- {ext.name} extension: {added} new entries"
 
 def whatsNew (old new : Environment) : CoreM MessageData := do
   let mut diffs := #[]

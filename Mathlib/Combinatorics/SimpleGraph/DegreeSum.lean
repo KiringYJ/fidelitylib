@@ -5,6 +5,7 @@ Authors: Kyle Miller
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Combinatorics.SimpleGraph.Dart
 public import Mathlib.Combinatorics.SimpleGraph.Finite
@@ -153,7 +154,7 @@ theorem odd_card_odd_degree_vertices_ne [Fintype V] [DecidableEq V] [DecidableRe
     rw [and_comm]
   simp only [hc]
   rw [← filter_filter, filter_ne', card_erase_of_mem]
-  · refine ⟨k - 1, tsub_eq_of_eq_add <| hg.trans ?_⟩
+  · refine ⟨k ∸ 1, Nat.monus_eq_of_eq_add <| hg.trans ?_⟩
     lia
   · rwa [mem_filter_univ]
 

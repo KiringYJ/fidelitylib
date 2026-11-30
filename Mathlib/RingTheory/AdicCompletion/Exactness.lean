@@ -5,6 +5,7 @@ Authors: Judith Ludwig, Christian Merten
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Exact.Basic
 public import Mathlib.RingTheory.AdicCompletion.Functoriality
 public import Mathlib.RingTheory.Filtration
@@ -100,7 +101,7 @@ theorem map_injective {f : M →ₗ[R] N} (hf : Function.Injective f) :
   rw [← Submodule.comap_map_eq_of_injective hf (I ^ n • ⊤ : Submodule R M),
     Submodule.map_smul'', Submodule.map_top]
   apply (smul_mono_right _ inf_le_right : I ^ n • (I ^ k • ⊤ ⊓ (range f)) ≤ _)
-  nth_rw 1 [show n = n + k - k by lia]
+  nth_rw 1 [show n = n + k ∸ k by lia]
   rw [← hk (n + k) (show n + k ≥ k by lia)]
   exact ⟨by simpa using congrArg (fun x ↦ x.val (n + k)) hx, ⟨a (n + k), rfl⟩⟩
 
@@ -116,7 +117,7 @@ variable {f : M →ₗ[R] N} {g : N →ₗ[R] P} (hf : Function.Injective f)
 section
 
 variable {k : ℕ}
-  (hkn : ∀ n ≥ k, I ^ n • ⊤ ⊓ LinearMap.range f = I ^ (n - k) • (I ^ k • ⊤ ⊓ LinearMap.range f))
+  (hkn : ∀ n ≥ k, I ^ n • ⊤ ⊓ LinearMap.range f = I ^ (n ∸ k) • (I ^ k • ⊤ ⊓ LinearMap.range f))
   (x : AdicCauchySequence I N) (hker : ∀ (n : ℕ), g (x n) ∈ (I ^ n • ⊤ : Submodule R P))
 
 /-- In each step, a preimage is constructed from the preimage of the previous step by
@@ -134,12 +135,12 @@ private noncomputable def mapExactAuxDelta {n : ℕ} {d : N}
       · rw [← Submodule.Quotient.eq]
         exact AdicCauchySequence.mk_eq_mk (by lia) _
       · exact (Submodule.smul_mono_left (Ideal.pow_le_pow_right (by lia))) hdmem
-  have hincl : I ^ (k + n - k) • (I ^ k • ⊤ ⊓ range f) ≤ I ^ (k + n - k) • (range f) :=
+  have hincl : I ^ (k + n ∸ k) • (I ^ k • ⊤ ⊓ range f) ≤ I ^ (k + n ∸ k) • (range f) :=
     smul_mono_right _ inf_le_right
   have hyyₙ : y - yₙ ∈ (I ^ n • ⊤ : Submodule R M) := by
-    convert_to y - yₙ ∈ (I ^ (k + n - k) • ⊤ : Submodule R M)
+    convert_to y - yₙ ∈ (I ^ (k + n ∸ k) • ⊤ : Submodule R M)
     · simp
-    · rw [← Submodule.comap_map_eq_of_injective hf (I ^ (k + n - k) • ⊤ : Submodule R M),
+    · rw [← Submodule.comap_map_eq_of_injective hf (I ^ (k + n ∸ k) • ⊤ : Submodule R M),
         Submodule.map_smul'', Submodule.map_top]
       apply hincl
       rw [← hkn (k + n) (by lia)]

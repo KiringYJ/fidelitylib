@@ -452,13 +452,13 @@ theorem of_to_nat : ∀ n : PosNum, ((n : ℕ) : Num) = Num.pos n :=
 theorem to_nat_inj {m n : PosNum} : (m : ℕ) = n ↔ m = n :=
   ⟨fun h => Num.pos.inj <| by rw [← PosNum.of_to_nat, ← PosNum.of_to_nat, h], congr_arg _⟩
 
-theorem pred'_to_nat : ∀ n, (pred' n : ℕ) = Nat.pred n
+theorem pred'_to_nat : ∀ n, (pred' n : ℕ) = (n : ℕ) ∸ 1
   | 1 => rfl
   | bit0 n =>
     have : Nat.succ ↑(pred' n) = ↑n := by
-      rw [pred'_to_nat n, Nat.succ_pred_eq_of_pos (to_nat_pos n)]
+      rw [pred'_to_nat n, ← Nat.add_one, Nat.monus_add_cancel_of_le (to_nat_pos n)]
     match (motive :=
-        ∀ k : Num, Nat.succ ↑k = ↑n → ↑(Num.casesOn k 1 bit1 : PosNum) = Nat.pred (n + n))
+        ∀ k : Num, Nat.succ ↑k = ↑n → ↑(Num.casesOn k 1 bit1 : PosNum) = (n + n : ℕ) ∸ 1)
       pred' n, this with
     | 0, (h : ((1 : Num) : ℕ) = n) => by rw [← to_nat_inj.1 h]; rfl
     | Num.pos p, (h : Nat.succ ↑p = n) => by rw [← h]; exact (Nat.succ_add p p).symm
@@ -466,12 +466,12 @@ theorem pred'_to_nat : ∀ n, (pred' n : ℕ) = Nat.pred n
 
 @[simp]
 theorem pred'_succ' (n) : pred' (succ' n) = n :=
-  Num.to_nat_inj.1 <| by rw [pred'_to_nat, succ'_to_nat, Nat.add_one, Nat.pred_succ]
+  Num.to_nat_inj.1 <| by rw [pred'_to_nat, succ'_to_nat, Nat.add_one, Nat.succ_monus_one]
 
 @[simp]
 theorem succ'_pred' (n) : succ' (pred' n) = n :=
   to_nat_inj.1 <| by
-    rw [succ'_to_nat, pred'_to_nat, Nat.add_one, Nat.succ_pred_eq_of_pos (to_nat_pos _)]
+    rw [succ'_to_nat, pred'_to_nat, Nat.monus_add_cancel_of_le (to_nat_pos _)]
 
 instance dvd : Dvd PosNum :=
   ⟨fun m n => pos m ∣ pos n⟩
@@ -672,12 +672,12 @@ namespace PosNum
 
 open Num
 
-theorem pred_to_nat {n : PosNum} (h : 1 < n) : (pred n : ℕ) = Nat.pred n := by
+theorem pred_to_nat {n : PosNum} (h : 1 < n) : (pred n : ℕ) = (n : ℕ) ∸ 1 := by
   unfold pred
   cases e : pred' n
-  · have : (1 : ℕ) ≤ Nat.pred n := Nat.pred_le_pred ((@cast_lt ℕ _ _ _).2 h)
-    rw [← pred'_to_nat, e] at this
-    exact absurd this (by decide)
+  · have hlt : (1 : ℕ) < (n : ℕ) := (@cast_lt ℕ _ _ _).2 h
+    have hzero : (n : ℕ) ∸ 1 = 0 := by rw [← pred'_to_nat, e]; rfl
+    exact (Nat.not_le_of_gt hlt (Nat.monus_eq_zero_iff_le.mp hzero)).elim
   · rw [← pred'_to_nat, e]
     rfl
 
@@ -699,7 +699,7 @@ variable {α : Type*}
 
 open PosNum
 
-theorem pred_to_nat : ∀ n : Num, (pred n : ℕ) = Nat.pred n
+theorem pred_to_nat : ∀ n : Num, (pred n : ℕ) = (n : ℕ) ∸ 1
   | 0 => rfl
   | pos p => by rw [pred, PosNum.pred'_to_nat]; rfl
 
@@ -707,7 +707,7 @@ theorem ppred_to_nat : ∀ n : Num, (↑) <$> ppred n = Nat.ppred n
   | 0 => rfl
   | pos p => by
     rw [ppred, Option.map_eq_map, Option.map_some, Nat.ppred_eq_some.2]
-    rw [PosNum.pred'_to_nat, Nat.succ_pred_eq_of_pos (PosNum.to_nat_pos _)]
+    rw [PosNum.pred'_to_nat, ← Nat.add_one, Nat.monus_add_cancel_of_le (PosNum.to_nat_pos _)]
     rfl
 
 theorem cmp_swap (m n) : (cmp m n).swap = cmp n m := by

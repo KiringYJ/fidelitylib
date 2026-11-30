@@ -5,6 +5,7 @@ Authors: David Loeffler
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 public import Mathlib.MeasureTheory.Integral.PeakFunction
 
@@ -66,11 +67,11 @@ theorem antideriv_sin_comp_const_mul (hz : z ≠ 0) (x : ℝ) :
 theorem integral_cos_mul_cos_pow_aux (hn : 2 ≤ n) (hz : z ≠ 0) :
     (∫ x in (0 : ℝ)..π / 2, Complex.cos (2 * z * x) * (cos x : ℂ) ^ n) =
       (n : ℂ) / (2 * z) *
-        ∫ x in (0 : ℝ)..π / 2, Complex.sin (2 * z * x) * sin x * (cos x : ℂ) ^ (n - 1) := by
+        ∫ x in (0 : ℝ)..π / 2, Complex.sin (2 * z * x) * sin x * (cos x : ℂ) ^ (n ∸ 1) := by
   have der1 :
     ∀ x : ℝ,
       x ∈ uIcc 0 (π / 2) →
-        HasDerivAt (fun y : ℝ => (cos y : ℂ) ^ n) (-n * sin x * (cos x : ℂ) ^ (n - 1)) x := by
+        HasDerivAt (fun y : ℝ => (cos y : ℂ) ^ n) (-n * sin x * (cos x : ℂ) ^ (n ∸ 1)) x := by
     intro x _
     have b : HasDerivAt (fun y : ℝ => (cos y : ℂ)) (-sin x) x := by
       simpa using (hasDerivAt_cos x).ofReal_comp
@@ -89,24 +90,25 @@ theorem integral_cos_mul_cos_pow_aux (hn : 2 ≤ n) (hz : z ≠ 0) :
   · apply Continuous.intervalIntegrable <| by fun_prop
 
 theorem integral_sin_mul_sin_mul_cos_pow_eq (hn : 2 ≤ n) (hz : z ≠ 0) :
-    (∫ x in (0 : ℝ)..π / 2, Complex.sin (2 * z * x) * sin x * (cos x : ℂ) ^ (n - 1)) =
+    (∫ x in (0 : ℝ)..π / 2, Complex.sin (2 * z * x) * sin x * (cos x : ℂ) ^ (n ∸ 1)) =
       ((n : ℂ) / (2 * z) * ∫ x in (0 : ℝ)..π / 2, Complex.cos (2 * z * x) * (cos x : ℂ) ^ n) -
         ((n : ℂ) - 1) / (2 * z) *
-          ∫ x in (0 : ℝ)..π / 2, Complex.cos (2 * z * x) * (cos x : ℂ) ^ (n - 2) := by
+          ∫ x in (0 : ℝ)..π / 2, Complex.cos (2 * z * x) * (cos x : ℂ) ^ (n ∸ 2) := by
   have der1 :
     ∀ x : ℝ,
       x ∈ uIcc 0 (π / 2) →
-        HasDerivAt (fun y : ℝ => sin y * (cos y : ℂ) ^ (n - 1))
-          ((cos x : ℂ) ^ n - (n - 1) * (sin x : ℂ) ^ 2 * (cos x : ℂ) ^ (n - 2)) x := by
+        HasDerivAt (fun y : ℝ => sin y * (cos y : ℂ) ^ (n ∸ 1))
+          ((cos x : ℂ) ^ n -
+            ((n : _root_.Complex) - 1) * (sin x : ℂ) ^ 2 * (cos x : ℂ) ^ (n ∸ 2)) x := by
     intro x _
     have hcos : HasDerivAt (fun y : ℝ ↦ (cos y : ℂ)) (-sin x) x := by
       simpa using (hasDerivAt_cos x).ofReal_comp
     have hsin : HasDerivAt (fun y : ℝ ↦ (sin y : ℂ)) (cos x) x := by
       simpa using (hasDerivAt_sin x).ofReal_comp
-    have hpow : (cos x : ℂ) ^ n = (cos x : ℂ) ^ (n - 1) * cos x := by
-      conv_lhs => rw [← Nat.sub_add_cancel (one_le_two.trans hn), pow_succ]
-    convert hsin.fun_mul (hcos.fun_pow (n - 1)) using 1
-    rw [hpow, Nat.sub_sub, Nat.cast_sub (one_le_two.trans hn), Nat.cast_one]
+    have hpow : (cos x : ℂ) ^ n = (cos x : ℂ) ^ (n ∸ 1) * cos x := by
+      conv_lhs => rw [← Nat.monus_add_cancel_of_le (one_le_two.trans hn), pow_succ]
+    convert hsin.fun_mul (hcos.fun_pow (n ∸ 1)) using 1
+    rw [hpow, Nat.monus_monus, Nat.cast_monus (one_le_two.trans hn), Nat.cast_one]
     ring
   convert!
     integral_mul_deriv_eq_deriv_mul der1 (fun x _ => antideriv_sin_comp_const_mul hz x) _ _ using 1
@@ -120,12 +122,12 @@ theorem integral_sin_mul_sin_mul_cos_pow_eq (hn : 2 ≤ n) (hz : z ≠ 0) :
     rotate_left
     · apply Continuous.intervalIntegrable <| by fun_prop
     · apply Continuous.intervalIntegrable <| by fun_prop
-    · exact Nat.sub_ne_zero_of_lt hn
+    · exact Nat.monus_ne_zero_of_lt hn
     refine integral_congr fun x _ => ?_
     -- get rid of real trig functions and divisions by 2 * z:
     rw [Complex.ofReal_cos, Complex.ofReal_sin, Complex.sin_sq]
-    have : Complex.cos x ^ n = Complex.cos x ^ (n - 2) * Complex.cos x ^ 2 := by
-      conv_lhs => rw [← Nat.sub_add_cancel hn, pow_add]
+    have : Complex.cos x ^ n = Complex.cos x ^ (n ∸ 2) * Complex.cos x ^ 2 := by
+      conv_lhs => rw [← Nat.monus_add_cancel_of_le hn, pow_add]
     rw [this]
     have h₂z : 2 * z ≠ 0 := mul_ne_zero two_ne_zero hz
     field_simp
@@ -137,8 +139,8 @@ theorem integral_sin_mul_sin_mul_cos_pow_eq (hn : 2 ≤ n) (hz : z ≠ 0) :
 theorem integral_cos_mul_cos_pow (hn : 2 ≤ n) (hz : z ≠ 0) :
     (((1 : ℂ) - (4 : ℂ) * z ^ 2 / (n : ℂ) ^ 2) *
       ∫ x in (0 : ℝ)..π / 2, Complex.cos (2 * z * x) * (cos x : ℂ) ^ n) =
-      (n - 1 : ℂ) / (n : ℂ) *
-        ∫ x in (0 : ℝ)..π / 2, Complex.cos (2 * z * x) * (cos x : ℂ) ^ (n - 2) := by
+      ((n : _root_.Complex) - 1 : ℂ) / (n : ℂ) *
+        ∫ x in (0 : ℝ)..π / 2, Complex.cos (2 * z * x) * (cos x : ℂ) ^ (n ∸ 2) := by
   have nne : (n : ℂ) ≠ 0 := by
     contrapose! hn; rw [Nat.cast_eq_zero] at hn; rw [hn]; exact zero_lt_two
   have := integral_cos_mul_cos_pow_aux hn hz
@@ -161,7 +163,7 @@ theorem integral_cos_mul_cos_pow_even (n : ℕ) (hz : z ≠ 0) :
     field_simp
     ring
   have hnum : (2 * (n : ℂ) + 2) - 1 = 2 * (n : ℂ) + 1 := by ring
-  simpa only [Nat.cast_add, Nat.cast_mul, Nat.cast_two, show 2 * n + 2 - 2 = 2 * n by omega,
+  simpa only [Nat.cast_add, Nat.cast_mul, Nat.cast_two, show 2 * n + 2 ∸ 2 = 2 * n by omega,
     hcoef, hnum] using integral_cos_mul_cos_pow (n := 2 * n + 2) (by omega) hz
 
 /-- Relate the integral `cos x ^ n` over `[0, π/2]` to the integral of `sin x ^ n` over `[0, π]`,

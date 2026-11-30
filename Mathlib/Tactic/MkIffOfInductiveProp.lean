@@ -9,6 +9,7 @@ public meta import Lean.Elab.DeclarationRange
 public meta import Lean.Meta.Tactic.Cases
 public meta import Mathlib.Lean.Meta
 public meta import Mathlib.Lean.Name
+public meta import Mathlib.Data.Nat.Monus.Defs
 public import Mathlib.Init
 
 /-!
@@ -198,15 +199,15 @@ do
   let _ ← (shape.zip subgoals.toList).zipIdx.mapM fun ⟨⟨⟨shape, t⟩, subgoal⟩, p⟩ ↦ do
     let vars := subgoal.fields
     let si := (shape.zip vars.toList).filterMap (fun ⟨c,v⟩ ↦ if c then some v else none)
-    let mvar'' ← select p (subgoals.size - 1) subgoal.mvarId
+    let mvar'' ← select p (subgoals.size ∸ 1) subgoal.mvarId
     match t with
     | none => do
-      let v := vars[shape.length - 1]!
+      let v := vars[shape.length ∸ 1]!
       let mv ← mvar''.existsi (List.init si)
       mv.assign v
     | some n => do
       let mv ← mvar''.existsi si
-      splitThenConstructor mv (n - 1)
+      splitThenConstructor mv (n ∸ 1)
   pure ()
 
 /-- Calls `cases` on `h` (assumed to be a binary sum) `n` times, and returns
@@ -263,7 +264,7 @@ def toInductive (mvar : MVarId) (cs : List Name)
       let _ ← (cs.zip (subgoals.zip s)).mapM fun ⟨constr_name, ⟨h, mv⟩, bs, e⟩ ↦ do
         let n := (bs.filter id).length
         let (mvar', _fvars) ← match e with
-        | none => nCasesProd (n-1) mv h
+        | none => nCasesProd (n ∸ 1) mv h
         | some 0 => do let ⟨mvar', fvars⟩ ← nCasesProd n mv h
                           let mvar'' ← mvar'.tryClear fvars.getLast!
                           pure ⟨mvar'', fvars⟩

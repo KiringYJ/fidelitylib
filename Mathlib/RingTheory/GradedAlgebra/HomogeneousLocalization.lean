@@ -5,6 +5,7 @@ Authors: Jujian Zhang, Eric Wieser
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Submonoid.Finsupp
 public import Mathlib.Order.Filter.AtTopBot.Defs
 public import Mathlib.RingTheory.Adjoin.Basic
@@ -634,8 +635,8 @@ theorem Away.eventually_smul_mem {m} (hf : f ∈ 𝒜 m) (z : Away 𝒜 f) :
   simp only [Set.mem_image, SetLike.mem_coe, Set.mem_ofPred_eq]
   by_cases hfk : f ^ k = 0
   · refine ⟨0, zero_mem _, ?_⟩
-    rw [← tsub_add_cancel_of_le hk', map_zero, pow_add, hfk, mul_zero, zero_smul]
-  rw [← tsub_add_cancel_of_le hk', pow_add, mul_smul, hk, den_smul_val,
+    rw [← Nat.monus_add_cancel_of_le hk', map_zero, pow_add, hfk, mul_zero, zero_smul]
+  rw [← Nat.monus_add_cancel_of_le hk', pow_add, mul_smul, hk, den_smul_val,
     Algebra.smul_def, ← map_mul]
   rw [← smul_eq_mul, add_smul,
     DirectSum.degree_eq_of_mem_mem 𝒜 (SetLike.pow_mem_graded _ hf) (hk.symm ▸ z.den_mem_deg) hfk]
@@ -1019,15 +1020,15 @@ theorem Away.adjoin_mk_prod_pow_eq_top_of_pos {f : A} {d : ℕ} (hf : f ∈ 𝒜
   have hbound (i : ι') : q i * d ≤ ai i := by
     rw [Nat.mul_comm]
     exact (Nat.le_add_left _ _).trans_eq (hsplit i)
-  have H₀ : (a - ∑ i : ι', dv i * q i) • d = ∑ k : ι', (ai k % d) • dv k := by
-    rw [smul_eq_mul, tsub_mul, ← smul_eq_mul, ← hai]
+  have H₀ : (a ∸ ∑ i : ι', dv i * q i) • d = ∑ k : ι', (ai k % d) • dv k := by
+    rw [smul_eq_mul, Nat.monus_mul, ← smul_eq_mul, ← hai]
     conv => enter [1, 1, 2, i]; rw [← hsplit i]
     simp_rw [smul_eq_mul, add_mul, Finset.sum_add_distrib,
       mul_assoc, ← Finset.mul_sum, mul_comm d, mul_comm (q _)]
-    simp only [add_tsub_cancel_right]
+    simp only [Nat.add_monus_cancel_right]
   have H : Away.mk 𝒜 hf a (∏ i, v i ^ ai i)
       (hai ▸ SetLike.prod_pow_mem_graded _ _ _ _ fun i _ ↦ hxd i) =
-      Away.mk 𝒜 hf (a - ∑ i : ι', dv i * q i) (∏ i, v i ^ (ai i % d))
+      Away.mk 𝒜 hf (a ∸ ∑ i : ι', dv i * q i) (∏ i, v i ^ (ai i % d))
       (H₀ ▸ SetLike.prod_pow_mem_graded _ _ _ _ fun i _ ↦ hxd i) *
       ∏ i, Away.isLocalizationElem hf (hxd i) ^ q i := by
     apply (show Function.Injective (algebraMap (Away 𝒜 f) (Localization.Away f))
@@ -1042,7 +1043,7 @@ theorem Away.adjoin_mk_prod_pow_eq_top_of_pos {f : A} {d : ℕ} (hf : f ∈ 𝒜
       exact (hsplit i).symm
     · simp only [SubmonoidClass.coe_finsetProd, ← pow_add, ← pow_mul,
         Finset.prod_pow_eq_pow_sum, SubmonoidClass.coe_pow]
-      rw [tsub_add_cancel_of_le]
+      rw [Nat.monus_add_cancel_of_le]
       rw [← mul_le_mul_iff_of_pos_right hd, ← smul_eq_mul (a := a), ← hai, Finset.sum_mul]
       simp_rw [smul_eq_mul, mul_comm (ai _), mul_assoc]
       gcongr
@@ -1050,7 +1051,7 @@ theorem Away.adjoin_mk_prod_pow_eq_top_of_pos {f : A} {d : ℕ} (hf : f ∈ 𝒜
   rw [H, SetLike.mem_coe]
   apply (Algebra.adjoin (𝒜 0) _).mul_mem
   · apply Algebra.subset_adjoin
-    exact ⟨a - ∑ i : ι', dv i * q i, (ai · % d), H₀.symm, fun i ↦ (Nat.mod_lt _ hd).le, rfl⟩
+    exact ⟨a ∸ ∑ i : ι', dv i * q i, (ai · % d), H₀.symm, fun i ↦ (Nat.mod_lt _ hd).le, rfl⟩
   apply prod_mem
   · classical
     rintro j -

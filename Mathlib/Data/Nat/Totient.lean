@@ -5,6 +5,7 @@ Authors: Chris Hughes
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Algebra.Order.AbsoluteValue.Basic
@@ -192,7 +193,7 @@ theorem sum_totient' (n : ℕ) : ∑ m ∈ range n.succ with m ∣ n, φ m = n :
   rw [sum_eq_sum_Ico_succ_bot] <;> simp
 
 /-- When `p` is prime, then the totient of `p ^ (n + 1)` is `p ^ n * (p - 1)` -/
-theorem totient_prime_pow_succ {p : ℕ} (hp : p.Prime) (n : ℕ) : φ (p ^ (n + 1)) = p ^ n * (p - 1) :=
+theorem totient_prime_pow_succ {p : ℕ} (hp : p.Prime) (n : ℕ) : φ (p ^ (n + 1)) = p ^ n * (p ∸ 1) :=
   calc
     φ (p ^ (n + 1)) = #{a ∈ range (p ^ (n + 1)) | (p ^ (n + 1)).Coprime a} :=
       totient_eq_card_coprime _
@@ -218,24 +219,24 @@ theorem totient_prime_pow_succ {p : ℕ} (hp : p.Prime) (n : ℕ) : φ (p ^ (n +
         rw [Nat.pow_succ]
         exact (mul_lt_mul_iff_left₀ hp.pos).2 h
       rw [card_sdiff_of_subset h2, Finset.card_image_of_injective _ h1, card_range, card_range, ←
-        one_mul (p ^ n), pow_succ', ← tsub_mul, one_mul, mul_comm]
+        one_mul (p ^ n), pow_succ', ← Nat.monus_mul, one_mul, mul_comm]
 
 /-- When `p` is prime, then the totient of `p ^ n` is `p ^ (n - 1) * (p - 1)` -/
 theorem totient_prime_pow {p : ℕ} (hp : p.Prime) {n : ℕ} (hn : 0 < n) :
-    φ (p ^ n) = p ^ (n - 1) * (p - 1) := by
+    φ (p ^ n) = p ^ (n ∸ 1) * (p ∸ 1) := by
   rcases exists_eq_succ_of_ne_zero (pos_iff_ne_zero.1 hn) with ⟨m, rfl⟩
   exact totient_prime_pow_succ hp _
 
-theorem totient_prime {p : ℕ} (hp : p.Prime) : φ p = p - 1 := by
+theorem totient_prime {p : ℕ} (hp : p.Prime) : φ p = p ∸ 1 := by
   rw [← pow_one p, totient_prime_pow hp] <;> simp
 
-theorem totient_eq_iff_prime {p : ℕ} (hp : 0 < p) : p.totient = p - 1 ↔ p.Prime := by
+theorem totient_eq_iff_prime {p : ℕ} (hp : 0 < p) : p.totient = p ∸ 1 ↔ p.Prime := by
   refine ⟨fun h => ?_, totient_prime⟩
   replace hp : 1 < p := by
     apply lt_of_le_of_ne
     · rwa [succ_le_iff]
     · rintro rfl
-      rw [totient_one, tsub_self] at h
+      rw [totient_one, Nat.monus_self] at h
       exact one_ne_zero h
   rw [totient_eq_card_coprime, range_eq_Ico, ← Finset.insert_Ico_add_one_left_eq_Ico hp.le,
     Finset.filter_insert, ite_eq_right (not_coprime_of_dvd_of_dvd hp (dvd_refl p) (dvd_zero p)),
@@ -245,16 +246,16 @@ theorem totient_eq_iff_prime {p : ℕ} (hp : 0 < p) : p.totient = p - 1 ↔ p.Pr
   lia
 
 theorem card_units_zmod_lt_sub_one {p : ℕ} (hp : 1 < p) [Fintype (ZMod p)ˣ] :
-    Fintype.card (ZMod p)ˣ ≤ p - 1 := by
+    Fintype.card (ZMod p)ˣ ≤ p ∸ 1 := by
   have : NeZero p := ⟨(pos_of_gt hp).ne'⟩
   rw [ZMod.card_units_eq_totient p]
-  exact Nat.le_sub_one_of_lt (Nat.totient_lt p hp)
+  exact Nat.le_monus_one_of_lt (Nat.totient_lt p hp)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem prime_iff_card_units (p : ℕ) [Fintype (ZMod p)ˣ] :
-    p.Prime ↔ Fintype.card (ZMod p)ˣ = p - 1 := by
+    p.Prime ↔ Fintype.card (ZMod p)ˣ = p ∸ 1 := by
   rcases eq_zero_or_neZero p with rfl | hp
-  · simp [ZMod, not_prime_zero, zero_tsub]
+  · simp [ZMod, not_prime_zero]
   rw [ZMod.card_units_eq_totient, Nat.totient_eq_iff_prime <| NeZero.pos p]
 
 @[simp]
@@ -300,7 +301,7 @@ We prove several different statements of this formula. -/
 
 /-- Euler's product formula for the totient function. -/
 theorem totient_eq_prod_factorization {n : ℕ} (hn : n ≠ 0) :
-    φ n = n.factorization.prod fun p k => p ^ (k - 1) * (p - 1) := by
+    φ n = n.factorization.prod fun p k => p ^ (k ∸ 1) * (p ∸ 1) := by
   rw [multiplicative_factorization φ (@totient_mul) totient_one hn]
   apply Finsupp.prod_congr _
   intro p hp
@@ -309,20 +310,20 @@ theorem totient_eq_prod_factorization {n : ℕ} (hn : n ≠ 0) :
 
 /-- Euler's product formula for the totient function. -/
 theorem totient_mul_prod_primeFactors (n : ℕ) :
-    (φ n * ∏ p ∈ n.primeFactors, p) = n * ∏ p ∈ n.primeFactors, (p - 1) := by
+    (φ n * ∏ p ∈ n.primeFactors, p) = n * ∏ p ∈ n.primeFactors, (p ∸ 1) := by
   by_cases hn : n = 0; · simp [hn]
   rw [totient_eq_prod_factorization hn]
   nth_rw 3 [← prod_factorization_pow_eq_self hn]
   simp only [prod_primeFactors_prod_factorization, ← Finsupp.prod_mul]
   refine Finsupp.prod_congr (M := ℕ) (N := ℕ) fun p hp => ?_
   rw [Finsupp.mem_support_iff, ← zero_lt_iff] at hp
-  rw [mul_comm, ← mul_assoc, ← pow_succ', Nat.sub_one, Nat.succ_pred_eq_of_pos hp]
+  rw [mul_comm, ← mul_assoc, ← pow_succ', Nat.succ_monus_one_of_pos hp]
 
 /-- Euler's product formula for the totient function. -/
 theorem totient_eq_div_primeFactors_mul (n : ℕ) :
     φ n =
       Nat.euclideanDiv n (∏ p ∈ n.primeFactors, p) (prod_pos fun _ ↦ pos_of_mem_primeFactors).ne' *
-      ∏ p ∈ n.primeFactors, (p - 1) := by
+      ∏ p ∈ n.primeFactors, (p ∸ 1) := by
   let d := ∏ p ∈ n.primeFactors, p
   have hd : d ≠ 0 := (prod_pos fun _ ↦ pos_of_mem_primeFactors).ne'
   change φ n = Nat.euclideanDiv n d hd * _
@@ -347,9 +348,11 @@ theorem totient_eq_mul_prod_factors (n : ℕ) :
     exact prod_pos fun p hp => pos_of_mem_primeFactors hp
   have key : (φ n : ℚ) * ∏ p ∈ n.primeFactors, (p : ℚ) =
       n * ∏ p ∈ n.primeFactors, ((p : ℚ) - 1) := by
-    rw [← prod_congr rfl fun p (hp : p ∈ n.primeFactors) =>
-      cast_pred (R := ℚ) (pos_of_mem_primeFactors hp), ← cast_prod, ← cast_prod, ← cast_mul,
-      ← cast_mul, totient_mul_prod_primeFactors]
+    have hcast (p : ℕ) (hp : p ∈ n.primeFactors) : ((p ∸ 1 : ℕ) : ℚ) = (p : ℚ) - 1 := by
+      apply eq_sub_of_add_eq
+      exact_mod_cast Nat.monus_one_add_one_eq_of_pos (pos_of_mem_primeFactors hp)
+    rw [← prod_congr rfl hcast, ← cast_prod, ← cast_prod, ← cast_mul, ← cast_mul,
+      totient_mul_prod_primeFactors]
   refine mul_right_cancel₀ hpQ (key.trans ?_)
   rw [mul_assoc, ← prod_coe_sort (s := n.primeFactors) (f := fun p : ℕ => (p : ℚ)),
     ← prod_mul_distrib, ← prod_coe_sort (s := n.primeFactors) (f := fun p : ℕ => (p : ℚ) - 1)]
@@ -357,13 +360,13 @@ theorem totient_eq_mul_prod_factors (n : ℕ) :
 
 theorem totient_gcd_mul_totient_mul (a b : ℕ) : φ (a.gcd b) * φ (a * b) = φ a * φ b * a.gcd b := by
   let r (n : ℕ) := ∏ p ∈ n.primeFactors, p
-  let s (n : ℕ) := ∏ p ∈ n.primeFactors, (p - 1)
+  let s (n : ℕ) := ∏ p ∈ n.primeFactors, (p ∸ 1)
   have hr (n : ℕ) : 0 < r n := prod_pos fun _ ↦ pos_of_mem_primeFactors
   have h (n : ℕ) : φ n * r n = n * s n := totient_mul_prod_primeFactors n
   have hd : r (a.gcd b) * r (a * b) = r a * r b :=
     prod_primeFactors_gcd_mul_prod_primeFactors_mul a b id
   have hs : s (a.gcd b) * s (a * b) = s a * s b :=
-    prod_primeFactors_gcd_mul_prod_primeFactors_mul a b (· - 1)
+    prod_primeFactors_gcd_mul_prod_primeFactors_mul a b (· ∸ 1)
   apply Nat.mul_right_cancel (Nat.mul_pos (hr a) (hr b))
   calc
     φ (a.gcd b) * φ (a * b) * (r a * r b) =
@@ -389,7 +392,7 @@ theorem totient_dvd_of_dvd {a b : ℕ} (h : a ∣ b) : φ a ∣ φ b := by
   have hab' := primeFactors_mono h hb0
   rw [totient_eq_prod_factorization ha0, totient_eq_prod_factorization hb0]
   refine Finsupp.prod_dvd_prod_of_subset_of_dvd hab' fun p _ => mul_dvd_mul ?_ dvd_rfl
-  exact pow_dvd_pow p (tsub_le_tsub_right ((factorization_le_iff_dvd ha0 hb0).2 h p) 1)
+  exact pow_dvd_pow p (Nat.monus_le_monus_right ((factorization_le_iff_dvd ha0 hb0).2 h p) 1)
 
 theorem totient_mul_of_prime_of_dvd {p n : ℕ} (hp : p.Prime) (h : p ∣ n) :
     (p * n).totient = p * n.totient := by
@@ -398,7 +401,7 @@ theorem totient_mul_of_prime_of_dvd {p n : ℕ} (hp : p.Prime) (h : p ∣ n) :
   simpa [(totient_pos.2 hp.pos).ne', mul_comm] using h1
 
 theorem totient_mul_of_prime_of_not_dvd {p n : ℕ} (hp : p.Prime) (h : ¬p ∣ n) :
-    (p * n).totient = (p - 1) * n.totient := by
+    (p * n).totient = (p ∸ 1) * n.totient := by
   rw [totient_mul _, totient_prime hp]
   simpa [h] using coprime_or_dvd_of_prime hp n
 
@@ -406,7 +409,8 @@ theorem totient_two_mul_of_even {n : ℕ} (hn : Even n) : (2 * n).totient = 2 * 
   totient_mul_of_prime_of_dvd prime_two hn.two_dvd
 
 theorem totient_two_mul_of_odd {n : ℕ} (hn : Odd n) : (2 * n).totient = n.totient := by
-  rw [totient_mul_of_prime_of_not_dvd prime_two hn.not_two_dvd_nat, Nat.add_one_sub_one 1, one_mul]
+  rw [totient_mul_of_prime_of_not_dvd prime_two hn.not_two_dvd_nat, Nat.add_one_monus_one 1,
+    one_mul]
 
 theorem eq_or_eq_of_totient_eq_totient {a b : ℕ} (h : a ∣ b) (h' : a.totient = b.totient) :
     a = b ∨ 2 * a = b := by
@@ -448,21 +452,21 @@ theorem _root_.Even.eq_of_totient_eq_totient {a b : ℕ} (h : a ∣ b) (ha : Eve
 theorem prime_pow_pow_totient_ediv_prod {p k : ℕ} (hp : p.Prime) (hk : 0 < k) :
     Nat.euclideanDiv ((p ^ k) ^ φ (p ^ k))
       (∏ q ∈ (p ^ k).primeFactors.attach,
-        q.val ^ Nat.euclideanDiv (φ (p ^ k)) (q.val - 1)
-          (Nat.ne_of_gt (Nat.sub_pos_of_lt (prime_of_mem_primeFactors q.property).one_lt)))
+        q.val ^ Nat.euclideanDiv (φ (p ^ k)) (q.val ∸ 1)
+          (Nat.ne_of_gt (Nat.monus_pos_of_lt (prime_of_mem_primeFactors q.property).one_lt)))
       (prod_ne_zero_iff.mpr fun q _ ↦
         pow_ne_zero _ (prime_of_mem_primeFactors q.property).ne_zero) =
-      p ^ (p ^ (k - 1) * ((p - 1) * k - 1)) := by
-  have h : p ^ (k - 1) ≤ k * (p ^ (k - 1) * (p - 1)) := by
+      p ^ (p ^ (k ∸ 1) * ((p ∸ 1) * k ∸ 1)) := by
+  have h : p ^ (k ∸ 1) ≤ k * (p ^ (k ∸ 1) * (p ∸ 1)) := by
     rw [mul_left_comm]
     refine le_mul_of_one_le_right (Nat.zero_le _) ?_
-    exact Right.one_le_mul hk <| Nat.le_sub_one_of_lt <| hp.one_lt
+    exact Right.one_le_mul hk <| Nat.le_monus_one_of_lt <| hp.one_lt
   let q : (p ^ k).primeFactors := ⟨p, by simp [Nat.primeFactors_prime_pow hk.ne' hp]⟩
   have hq (r : (p ^ k).primeFactors) : r = q := by
     apply Subtype.ext
     simpa only [Nat.primeFactors_prime_pow hk.ne' hp, Finset.mem_singleton] using r.property
-  have hquot (hd : p - 1 ≠ 0) :
-      Nat.euclideanDiv (φ (p ^ k)) (p - 1) hd = p ^ (k - 1) :=
+  have hquot (hd : p ∸ 1 ≠ 0) :
+      Nat.euclideanDiv (φ (p ^ k)) (p ∸ 1) hd = p ^ (k ∸ 1) :=
     Nat.euclideanDiv_eq_of_remainder (r := 0) hd
       (by simp only [Nat.totient_prime_pow hp hk, Nat.add_zero, Nat.mul_comm])
       (Nat.pos_of_ne_zero hd)
@@ -471,27 +475,27 @@ theorem prime_pow_pow_totient_ediv_prod {p k : ℕ} (hp : p.Prime) (hk : 0 < k) 
   apply Nat.euclideanDiv_eq_of_remainder (r := 0) _
   · simp only [Nat.add_zero, ← pow_mul, ← Nat.pow_add, Nat.totient_prime_pow hp hk]
     congr 1
-    have he : p ^ (k - 1) * ((p - 1) * k) = k * (p ^ (k - 1) * (p - 1)) := by ac_rfl
-    rw [Nat.mul_sub (p ^ (k - 1)) ((p - 1) * k) 1, Nat.mul_one, he]
-    omega
+    have he : p ^ (k ∸ 1) * ((p ∸ 1) * k) = k * (p ^ (k ∸ 1) * (p ∸ 1)) := by ac_rfl
+    rw [Nat.mul_monus (p ^ (k ∸ 1)) ((p ∸ 1) * k) 1, Nat.mul_one, he]
+    lia
   · exact Nat.pow_pos hp.pos
 
 theorem prod_primeFactors_pow_totient_ediv_dvd {n : ℕ} (hn : 0 < n) :
-    ∏ p ∈ n.primeFactors.attach, p.val ^ Nat.euclideanDiv (φ n) (p.val - 1)
-      (Nat.ne_of_gt (Nat.sub_pos_of_lt (prime_of_mem_primeFactors p.property).one_lt)) ∣
+    ∏ p ∈ n.primeFactors.attach, p.val ^ Nat.euclideanDiv (φ n) (p.val ∸ 1)
+      (Nat.ne_of_gt (Nat.monus_pos_of_lt (prime_of_mem_primeFactors p.property).one_lt)) ∣
         n ^ φ n := by
   have := Nat.prod_primeFactors_dvd n
   rw [← Nat.pow_dvd_pow_iff (Nat.totient_pos.mpr hn).ne', ← Finset.prod_pow] at this
   rw [← Finset.prod_attach n.primeFactors (fun p ↦ p ^ φ n)] at this
   refine dvd_trans (Finset.prod_dvd_prod_of_dvd _ _ fun p hp ↦ ?_) this
-  have hb : 0 < p.val - 1 :=
-    Nat.sub_pos_of_lt (prime_of_mem_primeFactors p.property).one_lt
-  let q := Nat.euclideanDiv (φ n) (p.val - 1) hb.ne'
-  have hq : (p.val - 1) * q ≤ φ n :=
+  have hb : 0 < p.val ∸ 1 :=
+    Nat.monus_pos_of_lt (prime_of_mem_primeFactors p.property).one_lt
+  let q := Nat.euclideanDiv (φ n) (p.val ∸ 1) hb.ne'
+  have hq : (p.val ∸ 1) * q ≤ φ n :=
     (Nat.le_euclideanDiv_iff_mul_le hb.ne').mp le_rfl
   refine Nat.pow_dvd_pow p.val ?_
   calc
-    q ≤ (p.val - 1) * q :=
+    q ≤ (p.val ∸ 1) * q :=
       le_mul_of_one_le_left (Nat.zero_le q) (Nat.succ_le_of_lt hb)
     _ ≤ φ n := hq
 

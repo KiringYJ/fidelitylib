@@ -5,6 +5,7 @@ Authors: Aaron Anderson, Jalex Stark, Slava Naprienko
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Expand
 public import Mathlib.Algebra.Polynomial.Laurent
 public import Mathlib.Algebra.Polynomial.Eval.SMul
@@ -64,15 +65,15 @@ theorem charmatrix_apply_natDegree_le (i j : n) :
 variable (M)
 
 theorem charpoly_sub_diagonal_degree_lt :
-    (M.charpoly - ∏ i : n, (X - C (M i i))).degree < ↑(Fintype.card n - 1) := by
+    (M.charpoly - ∏ i : n, (X - C (M i i))).degree < ↑(Fintype.card n ∸ 1) := by
   rw [charpoly, det_apply', ← insert_erase (mem_univ (Equiv.refl n)),
     sum_insert (notMem_erase (Equiv.refl n) univ), add_comm]
   simp only [charmatrix_apply_eq, one_mul, Equiv.Perm.sign_refl, id, Int.cast_one,
     Units.val_one, add_sub_cancel_right, Equiv.coe_refl]
   rw [← mem_degreeLT]
-  apply Submodule.sum_mem (degreeLT R (Fintype.card n - 1))
+  apply Submodule.sum_mem (degreeLT R (Fintype.card n ∸ 1))
   intro c hc; rw [← C_eq_intCast, C_mul']
-  apply Submodule.smul_mem (degreeLT R (Fintype.card n - 1)) ↑↑(Equiv.Perm.sign c)
+  apply Submodule.smul_mem (degreeLT R (Fintype.card n ∸ 1)) ↑↑(Equiv.Perm.sign c)
   rw [mem_degreeLT]
   apply lt_of_le_of_lt degree_le_natDegree _
   rw [Nat.cast_lt]
@@ -82,7 +83,7 @@ theorem charpoly_sub_diagonal_degree_lt :
   intros
   apply charmatrix_apply_natDegree_le
 
-theorem charpoly_coeff_eq_prod_coeff_of_le {k : ℕ} (h : Fintype.card n - 1 ≤ k) :
+theorem charpoly_coeff_eq_prod_coeff_of_le {k : ℕ} (h : Fintype.card n ∸ 1 ≤ k) :
     M.charpoly.coeff k = (∏ i : n, (X - C (M i i))).coeff k := by
   apply eq_of_sub_eq_zero; rw [← coeff_sub]
   apply Polynomial.coeff_eq_zero_of_degree_lt
@@ -141,7 +142,7 @@ macro_rules
 
 /-- See also `Matrix.coeff_charpolyRev_eq_neg_trace`. -/
 theorem trace_eq_neg_charpoly_coeff [Nonempty n] (M : Matrix n n R) :
-    trace M = -M.charpoly.coeff (Fintype.card n - 1) := by
+    trace M = -M.charpoly.coeff (Fintype.card n ∸ 1) := by
   rw [charpoly_coeff_eq_prod_coeff_of_le _ le_rfl, Fintype.card,
     prod_X_sub_C_coeff_card_pred univ (fun i : n => M i i) Fintype.card_pos, neg_neg, trace]
   simp_rw [diag_apply]
@@ -265,7 +266,7 @@ theorem pow_eq_aeval_mod_charpoly (M : Matrix n n R) (k : ℕ) :
 section Ideal
 
 theorem coeff_charpoly_mem_ideal_pow {I : Ideal R} (h : ∀ i j, M i j ∈ I) (k : ℕ) :
-    M.charpoly.coeff k ∈ I ^ (Fintype.card n - k) := by
+    M.charpoly.coeff k ∈ I ^ (Fintype.card n ∸ k) := by
   delta charpoly
   rw [Matrix.det_apply, finsetSum_coeff]
   apply sum_mem
@@ -275,10 +276,10 @@ theorem coeff_charpoly_mem_ideal_pow {I : Ideal R} (h : ∀ i j, M i j ∈ I) (k
   rw [← this]
   apply coeff_prod_mem_ideal_pow_tsub
   rintro i - (_ | k)
-  · rw [tsub_zero, pow_one, charmatrix_apply, coeff_sub, ← smul_one_eq_diagonal, smul_apply,
+  · rw [Nat.monus_zero, pow_one, charmatrix_apply, coeff_sub, ← smul_one_eq_diagonal, smul_apply,
       smul_eq_mul, coeff_X_mul_zero, coeff_C_zero, zero_sub, neg_mem_iff]
     exact h (c i) i
-  · rw [add_comm, tsub_self_add, pow_zero, Ideal.one_eq_top]
+  · rw [add_comm, Nat.monus_self_add, pow_zero, Ideal.one_eq_top]
     exact Submodule.mem_top
 
 end Ideal
@@ -323,9 +324,10 @@ theorem charpoly_inv (A : Matrix n n R) {hA : IsUnit A} :
   _ = C A⁻¹.det * C A.det * (scalar n X - C.mapMatrix A⁻¹).det := by rw [det_mul, map_mul]
   _ = C A⁻¹.det * (C A.det * (scalar n X - C.mapMatrix A⁻¹).det) := by ac_rfl
   _ = C A⁻¹.det * (C.mapMatrix A * (scalar n X - C.mapMatrix A⁻¹)).det := by simp [RingHom.map_det]
-  _ = C A⁻¹.det * (C.mapMatrix A * scalar n X - 1).det := by
+  _ = C A⁻¹.det * (C.mapMatrix A * scalar n X - (1 : Matrix n n R[X])).det := by
     rw [mul_sub, ← map_mul, mul_inv_cancel₀, map_one]
-  _ = C A⁻¹.det * ((-1) ^ Fintype.card n * (1 - scalar n X * C.mapMatrix A).det) := by
+  _ = C A⁻¹.det * ((-1) ^ Fintype.card n *
+      ((1 : Matrix n n R[X]) - scalar n X * C.mapMatrix A).det) := by
     rw [← neg_sub, det_neg, det_one_sub_mul_comm]
   _ = _ := by simp [charpolyRev, smul_eq_diagonal_mul]; ac_rfl
 
@@ -460,12 +462,12 @@ Specifically, the (n-k)-th coefficient of the characteristic polynomial of M equ
 `(-1)^k` times the sum of all k×k principal minors of M. -/
 theorem charpoly_coeff_eq_sum_minors
     (M : Matrix n n R) (k : ℕ) (hk : k ≤ Fintype.card n) :
-    M.charpoly.coeff (Fintype.card n - k) =
+    M.charpoly.coeff (Fintype.card n ∸ k) =
     (-1) ^ k * ∑ s ∈ Finset.univ.powersetCard k,
       (M.submatrix (Subtype.val : s → n) (Subtype.val : s → n)).det := by
   nontriviality R
   have hnd := M.charpoly_natDegree_eq_dim
-  have hrev : M.charpoly.coeff (Fintype.card n - k) = M.charpoly.reverse.coeff k := by
+  have hrev : M.charpoly.coeff (Fintype.card n ∸ k) = M.charpoly.reverse.coeff k := by
     simp [Polynomial.coeff_reverse, hnd, hk]
   rw [hrev, M.reverse_charpoly]
   have hcharpolyRev : M.charpolyRev = det (1 + (X : R[X]) • (-M).map C) := by

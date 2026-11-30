@@ -5,6 +5,7 @@ Authors: Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 import Mathlib.Data.List.Count
 import Mathlib.Data.List.Enum
 import Mathlib.Data.List.Nodup
@@ -45,14 +46,14 @@ theorem offDiag_cons_perm (a : α) (l : List α) :
 @[simp]
 theorem offDiag_singleton (a : α) : offDiag [a] = [] := rfl
 
-theorem length_offDiag' (l : List α) : length l.offDiag = length l * (length l - 1) := by
-  have : ∀ x ∈ l.zipIdx, length (eraseIdx l x.2) = length l - 1 := fun x hx ↦
+theorem length_offDiag' (l : List α) : length l.offDiag = length l * (length l ∸ 1) := by
+  have : ∀ x ∈ l.zipIdx, length (eraseIdx l x.2) = length l ∸ 1 := fun x hx ↦
     length_eraseIdx_of_lt <| snd_lt_of_mem_zipIdx hx
   simp [offDiag, map_congr_left this]
 
 @[simp]
-theorem length_offDiag (l : List α) : length l.offDiag = length l ^ 2 - length l := by
-  simp [length_offDiag', Nat.mul_sub, Nat.pow_two]
+theorem length_offDiag (l : List α) : length l.offDiag = length l ^ 2 ∸ length l := by
+  simp [length_offDiag', Nat.mul_monus, Nat.pow_two]
 
 theorem mem_offDiag_iff_getElem {x : α × α} :
     x ∈ l.offDiag ↔ ∃ (i : ℕ) (_ : i < l.length) (j : ℕ) (_ : j < l.length),
@@ -63,7 +64,7 @@ theorem mem_offDiag_iff_getElem {x : α × α} :
     exists_eq_left', ne_comm]
 
 theorem count_offDiag_eq_mul_sub_ite [DecidableEq α] (l : List α) (a b : α) :
-    count (a, b) l.offDiag = count a l * count b l - if a = b then count a l else 0 := by
+    count (a, b) l.offDiag = count a l * count b l ∸ if a = b then count a l else 0 := by
   induction l with
   | nil => simp
   | cons c l ihl =>
@@ -97,7 +98,7 @@ protected theorem Nodup.of_offDiag (h : l.offDiag.Nodup) : l.Nodup := by
   specialize h a a
   contrapose h
   rw [Nat.not_le] at h
-  suffices 1 + l.count a < l.count a * l.count a by simpa
+  simp only [Nat.not_le, Nat.lt_monus_iff_add_lt]
   calc
     1 + l.count a < l.count a + l.count a := by simpa
     _ ≤ l.count a * l.count a := by

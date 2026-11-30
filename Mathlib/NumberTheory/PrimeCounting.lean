@@ -5,6 +5,7 @@ Authors: Bolton Bailey, Ralf Stephan
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Nat.Prime.Nth
 public import Mathlib.Data.Nat.Totient
 public import Mathlib.Order.Filter.AtTopBot.Basic
@@ -66,7 +67,7 @@ open scoped Nat.Prime
 theorem primeCounting_eq_primeCounting'_succ (n : ℕ) : π n = π' (n + 1) := rfl
 
 @[simp]
-theorem primeCounting_sub_one (n : ℕ) : π (n - 1) = π' n := by
+theorem primeCounting_sub_one (n : ℕ) : π (n ∸ 1) = π' n := by
   cases n <;> rfl
 
 theorem monotone_primeCounting' : Monotone primeCounting' :=
@@ -87,7 +88,7 @@ theorem surjective_primeCounting' : Function.Surjective π' :=
   Nat.surjective_count_of_infinite_setOfPred infinite_setOfPred_prime
 
 theorem surjective_primeCounting : Function.Surjective π := by
-  suffices Function.Surjective (π ∘ fun n => n - 1) from this.of_comp
+  suffices Function.Surjective (π ∘ fun n => n ∸ 1) from this.of_comp
   convert! surjective_primeCounting'
   ext
   exact primeCounting_sub_one _
@@ -153,7 +154,7 @@ lemma primesLE_zero : primesLE 0 = ∅ := primesBelow_one
 @[simp]
 lemma primesLE_one : primesLE 1 = ∅ := primesBelow_two
 
-theorem primesBelow_eq_primesLE_sub_one (n : ℕ) : primesBelow n = primesLE (n - 1) := by
+theorem primesBelow_eq_primesLE_sub_one (n : ℕ) : primesBelow n = primesLE (n ∸ 1) := by
   cases n <;> simp [primesLE]
 
 lemma mem_primesBelow :

@@ -1157,7 +1157,7 @@ the S-polynomial of $f$ and $g$ is defined as
 $$sPoly(f,g) := (lcm(lm(f),lm(g)) / lm(f)) * lc(g) * f - (lcm(lm(f),lm(g)) / lm(g)) * lc(f) * g.$$
 
 $(lcm(lm(f),lm(g)) / lm(f))$ and $lcm(lm(f),lm(g)) / lm(g)$ is formalized as
-`monomial (m.degree g - m.degree f) 1` and `monomial (m.degree g - m.degree f) 1`, while there is
+`monomial (m.degree g ∸ m.degree f) 1` and `monomial (m.degree f ∸ m.degree g) 1`, while there is
 also another more direct formalization in `sPolynomial_def`.
 
 Notice that, when the polynomial ring is over a field, S-polynomial is usually defined as
@@ -1169,14 +1169,14 @@ field or units (`IsUnit`) over ring.
 An equality between these two versions holds: $$sPoly(f,g) = lc(f) * lc(g) * sPoly'(f,g).$$
 -/
 noncomputable def sPolynomial (f g : MvPolynomial σ R) : MvPolynomial σ R :=
-  monomial (m.degree g - m.degree f) (m.leadingCoeff g) * f -
-  monomial (m.degree f - m.degree g) (m.leadingCoeff f) * g
+  monomial (m.degree g ∸ m.degree f) (m.leadingCoeff g) * f -
+  monomial (m.degree f ∸ m.degree g) (m.leadingCoeff f) * g
 
 lemma sPolynomial_def (f g : MvPolynomial σ R) :
     m.sPolynomial f g =
-      monomial (m.degree f ⊔ m.degree g - m.degree f) (m.leadingCoeff g) * f -
-      monomial (m.degree f ⊔ m.degree g - m.degree g) (m.leadingCoeff f) * g := by
-  suffices ∀ f g, m.degree g - m.degree f = m.degree f ⊔ m.degree g - m.degree f by
+      monomial (m.degree f ⊔ m.degree g ∸ m.degree f) (m.leadingCoeff g) * f -
+      monomial (m.degree f ⊔ m.degree g ∸ m.degree g) (m.leadingCoeff f) * g := by
+  suffices ∀ f g, m.degree g ∸ m.degree f = m.degree f ⊔ m.degree g ∸ m.degree f by
     rw [sPolynomial, this, this, sup_comm]
   intro f g
   ext a
@@ -1274,14 +1274,14 @@ lemma degree_sPolynomial_le (f g : MvPolynomial σ R) :
   simp only [sPolynomial_def]
   apply degree_sub_le.trans
   apply (sup_le_sup degree_mul_le degree_mul_le).trans
-  simp [degree_monomial, h0.1, h0.2, tsub_add_cancel_of_le, le_sup_left, le_sup_right]
+  simp [degree_monomial, h0.1, h0.2, Finsupp.monus_add_cancel_of_le, le_sup_left, le_sup_right]
 
 lemma coeff_sPolynomial_sup_eq_zero (f g : MvPolynomial σ R) :
     (m.sPolynomial f g).coeff (m.degree f ⊔ m.degree g) = 0 := by
   rw [sPolynomial_def, coeff_sub]
-  nth_rewrite 2 [← tsub_add_cancel_of_le le_sup_left]
+  nth_rewrite 2 [← Finsupp.monus_add_cancel_of_le le_sup_left]
   rw [coeff_monomial_mul]
-  nth_rewrite 2 [← tsub_add_cancel_of_le le_sup_right]
+  nth_rewrite 2 [← Finsupp.monus_add_cancel_of_le le_sup_right]
   rw [coeff_monomial_mul]
   unfold leadingCoeff
   ring
@@ -1314,7 +1314,7 @@ lemma sPolynomial_lt_of_degree_ne_zero_of_degree_eq {f g : MvPolynomial σ R}
 lemma sPolynomial_monomial_mul [NoZeroDivisors R] (p₁ p₂ : MvPolynomial σ R) (d₁ d₂ : σ →₀ ℕ)
     (c₁ c₂ : R) :
     m.sPolynomial ((monomial d₁ c₁) * p₁) ((monomial d₂ c₂) * p₂) =
-      monomial ((d₁ + m.degree p₁) ⊔ (d₂ + m.degree p₂) - m.degree p₁ ⊔ m.degree p₂) (c₁ * c₂) *
+      monomial ((d₁ + m.degree p₁) ⊔ (d₂ + m.degree p₂) ∸ m.degree p₁ ⊔ m.degree p₂) (c₁ * c₂) *
       m.sPolynomial p₁ p₂ := by
   classical
   simp only [sPolynomial_def]
@@ -1327,15 +1327,19 @@ lemma sPolynomial_monomial_mul [NoZeroDivisors R] (p₁ p₂ : MvPolynomial σ R
     mul_sub, ← mul_assoc _ _ p₁, ← mul_assoc _ _ p₂, monomial_mul_monomial,
     m.leadingCoeff_mul, m.leadingCoeff_monomial,
     degree_monomial, hc1, hc2, reduceIte, mul_right_comm, mul_comm c₂ c₁]
-  rw [tsub_add_tsub_cancel (sup_le_sup (self_le_add_left _ _) (self_le_add_left _ _)) (by simp),
-    tsub_add_tsub_cancel (sup_le_sup (self_le_add_left _ _) (self_le_add_left _ _)) (by simp),
-    tsub_add_eq_add_tsub le_sup_left, tsub_add_eq_add_tsub le_sup_right,
-    add_comm d₁, add_comm d₂, add_tsub_add_eq_tsub_right, add_tsub_add_eq_tsub_right]
+  have shift {d p u v : σ →₀ ℕ} (hd : d + p ≤ u) (hp : p ≤ v) (hv : v ≤ u) :
+      u ∸ (d + p) + d = u ∸ v + (v ∸ p) := by
+    rw [← add_right_cancel_iff (a := p), add_assoc, add_assoc,
+      Finsupp.monus_add_cancel_of_le hd, Finsupp.monus_add_cancel_of_le hp,
+      Finsupp.monus_add_cancel_of_le hv]
+  have hsup : m.degree p₁ ⊔ m.degree p₂ ≤ (d₁ + m.degree p₁) ⊔ (d₂ + m.degree p₂) :=
+    sup_le_sup (self_le_add_left _ _) (self_le_add_left _ _)
+  rw [shift le_sup_left le_sup_left hsup, shift le_sup_right le_sup_right hsup]
 
 lemma sPolynomial_monomial_mul' [NoZeroDivisors R] (p₁ p₂ : MvPolynomial σ R) (d₁ d₂ : σ →₀ ℕ)
     (c₁ c₂ : R) :
     m.sPolynomial (monomial d₁ c₁ * p₁) (monomial d₂ c₂ * p₂) =
-      monomial (m.degree (monomial d₁ c₁ * p₁) ⊔ m.degree (monomial d₂ c₂ * p₂) -
+      monomial (m.degree (monomial d₁ c₁ * p₁) ⊔ m.degree (monomial d₂ c₂ * p₂) ∸
           m.degree p₁ ⊔ m.degree p₂) (c₁ * c₂) *
       m.sPolynomial p₁ p₂ := by
   classical
@@ -1346,7 +1350,7 @@ lemma sPolynomial_monomial_mul' [NoZeroDivisors R] (p₁ p₂ : MvPolynomial σ 
 lemma sPolynomial_leadingTerm_mul [NoZeroDivisors R] (p₁ p₂ q₁ q₂ : MvPolynomial σ R) :
     m.sPolynomial (m.leadingTerm p₁ * q₁) (m.leadingTerm p₂ * q₂) =
     monomial
-        ((m.degree p₁ + m.degree q₁) ⊔ (m.degree p₂ + m.degree q₂) - m.degree q₁ ⊔ m.degree q₂)
+        ((m.degree p₁ + m.degree q₁) ⊔ (m.degree p₂ + m.degree q₂) ∸ m.degree q₁ ⊔ m.degree q₂)
         (m.leadingCoeff p₁ * m.leadingCoeff p₂) *
       m.sPolynomial q₁ q₂ := by
   simp [sPolynomial_monomial_mul, leadingTerm]
@@ -1354,7 +1358,7 @@ lemma sPolynomial_leadingTerm_mul [NoZeroDivisors R] (p₁ p₂ q₁ q₂ : MvPo
 lemma sPolynomial_leadingTerm_mul' [NoZeroDivisors R] (p₁ p₂ q₁ q₂ : MvPolynomial σ R) :
     m.sPolynomial (m.leadingTerm p₁ * q₁) (m.leadingTerm p₂ * q₂) =
     monomial
-        ((m.degree (p₁ * q₁)) ⊔ (m.degree (p₂ * q₂)) - m.degree q₁ ⊔ m.degree q₂)
+        ((m.degree (p₁ * q₁)) ⊔ (m.degree (p₂ * q₂)) ∸ m.degree q₁ ⊔ m.degree q₂)
         (m.leadingCoeff p₁ * m.leadingCoeff p₂) *
       m.sPolynomial q₁ q₂ := by
   wlog! +distrib H : p₁ ≠ 0 ∧ p₂ ≠ 0 ∧ q₁ ≠ 0 ∧ q₂ ≠ 0

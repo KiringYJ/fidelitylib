@@ -5,6 +5,7 @@ Authors: Antoine Chambert-Loir
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Group.Pointwise.Set.Card
 public import Mathlib.Data.Set.Card
 public import Mathlib.GroupTheory.GroupAction.MultiplePrimitivity
@@ -144,16 +145,16 @@ theorem MulAction.IsPreprimitive.is_two_motive_of_is_motive
       exists_mem_smul_and_notMem_smul (G := G) s.toFinite hs_nonempty hs_ne_univ hab
     let t := s ∩ g • s
     have ht : t.Finite := s.toFinite.inter_of_left (g • s)
-    have htm : t.ncard = t.ncard - 1 + 1 := by
-      apply (Nat.sub_eq_iff_eq_add ?_).mp rfl
+    have htm : t.ncard = t.ncard ∸ 1 + 1 := by
+      apply (Nat.monus_eq_iff_eq_add_right ?_).mp rfl
       rw [Nat.one_le_iff_ne_zero]
       apply Set.ncard_ne_zero_of_mem (a := a) _ ht
       exact ⟨ha, hga⟩
-    have hmn : t.ncard - 1 < n := by
+    have hmn : t.ncard ∸ 1 < n := by
       rw [Nat.lt_iff_add_one_le, ← htm, Nat.le_iff_lt_add_one, ← hsn]
       apply Set.ncard_lt_ncard _
       exact ⟨Set.inter_subset_left, fun h ↦ hgb (Set.inter_subset_right (h hb))⟩
-    have htm' : t.ncard - 1 + 2 < Nat.card α := lt_trans (Nat.add_lt_add_right hmn 2) hsn'
+    have htm' : t.ncard ∸ 1 + 2 < Nat.card α := lt_trans (Nat.add_lt_add_right hmn 2) hsn'
     suffices IsPretransitive ↥(fixingSubgroup G s) ↥(ofFixingSubgroup G s) →
       IsMultiplyPretransitive G α 2 by
       refine ⟨this, fun hs_prim ↦ ?_⟩
@@ -161,13 +162,13 @@ theorem MulAction.IsPreprimitive.is_two_motive_of_is_motive
         apply IsPreprimitive.isPreprimitive_ofFixingSubgroup_inter hs_prim
         apply Set.union_ne_univ_of_ncard_add_ncard_lt
         rwa [Set.ncard_smul_set, hsn, ← two_mul]
-      apply (hrec (t.ncard - 1) hmn hG htm htm').2 ht_prim
+      apply (hrec (t.ncard ∸ 1) hmn hG htm htm').2 ht_prim
     intro hs_trans
     have ht_trans : IsPretransitive (fixingSubgroup G t) (ofFixingSubgroup G t) :=
       IsPretransitive.isPretransitive_ofFixingSubgroup_inter hs_trans (by
         apply Set.union_ne_univ_of_ncard_add_ncard_lt
         rwa [Set.ncard_smul_set, hsn, ← two_mul])
-    apply (hrec (t.ncard - 1) hmn hG htm ?_).1 ht_trans
+    apply (hrec (t.ncard ∸ 1) hmn hG htm ?_).1 ht_trans
     apply lt_trans _ hsn'
     exact Nat.add_lt_add_right hmn 2
   · -- CASE : 2 * s.ncard ≥ Nat.card α
@@ -185,13 +186,13 @@ theorem MulAction.IsPreprimitive.is_two_motive_of_is_motive
     have ha : a ∉ s ∪ g • s := by
       simp only [Set.smul_set_compl, Set.mem_compl_iff] at hga ha
       simp [ha, hga]
-    have htm : t.ncard = t.ncard - 1 + 1 := by
-      apply (Nat.sub_eq_iff_eq_add ?_).mp rfl
+    have htm : t.ncard = t.ncard ∸ 1 + 1 := by
+      apply (Nat.monus_eq_iff_eq_add_right ?_).mp rfl
       rw [Nat.one_le_iff_ne_zero, ← Nat.pos_iff_ne_zero, Set.ncard_pos]
       apply Set.nonempty_inter_of_le_ncard_add_ncard
       · rw [Set.ncard_smul_set, ← two_mul, hsn]; exact hn2
       · exact fun h ↦ ha (by rw [h]; trivial)
-    have hmn : t.ncard - 1 < n := by
+    have hmn : t.ncard ∸ 1 < n := by
       rw [Nat.lt_iff_add_one_le, ← htm, Nat.le_iff_lt_add_one, ← hsn]
       apply Set.ncard_lt_ncard _
       refine ⟨Set.inter_subset_left, fun h ↦ hb ?_⟩
@@ -201,7 +202,7 @@ theorem MulAction.IsPreprimitive.is_two_motive_of_is_motive
       apply Set.eq_of_subset_of_ncard_le _ _ (g • s).toFinite
       · exact subset_trans h Set.inter_subset_right
       · rw [Set.ncard_smul_set]
-    have htm' : t.ncard - 1 + 2 < Nat.card α := lt_trans (Nat.add_lt_add_right hmn 2) hsn'
+    have htm' : t.ncard ∸ 1 + 2 < Nat.card α := lt_trans (Nat.add_lt_add_right hmn 2) hsn'
     have hsgs_ne_top : s ∪ g • s ≠ ⊤ := fun h ↦ ha (h ▸ Set.mem_univ a)
     suffices IsPretransitive ↥(fixingSubgroup G s) ↥(ofFixingSubgroup G s) →
       IsMultiplyPretransitive G α 2 by
@@ -393,9 +394,9 @@ theorem subgroup_eq_top_of_isPreprimitive_of_isSwap_mem
     rw [Set.ncard_add_ncard_compl, Set.ncard_coe_finset,
       card_support_eq_two.mpr h2g, add_comm, hn]
   apply eq_top_of_isMultiplyPretransitive
-  suffices IsMultiplyPreprimitive G α (Nat.card α - 1) by
+  suffices IsMultiplyPreprimitive G α (Nat.card α ∸ 1) by
     apply IsMultiplyPreprimitive.isMultiplyPretransitive
-  rw [show Nat.card α - 1 = n + 2 by grind]
+  rw [show Nat.card α ∸ 1 = n + 2 by grind]
   apply hG.isMultiplyPreprimitive hsc
   · rw [hn]; apply Nat.lt_add_one
   have := isPretransitive_of_isCycle_mem h2g.isCycle hg
@@ -427,9 +428,9 @@ theorem alternatingGroup_le_of_isPreprimitive_of_isThreeCycle_mem
     -- important case : Nat.card α ≥ 4
   obtain ⟨n, hn⟩ := Nat.exists_eq_add_of_le' hα4
   apply IsMultiplyPretransitive.alternatingGroup_le
-  suffices IsMultiplyPreprimitive G α (Nat.card α - 2) from
+  suffices IsMultiplyPreprimitive G α (Nat.card α ∸ 2) from
     IsMultiplyPreprimitive.isMultiplyPretransitive ..
-  rw [show Nat.card α - 2 = n + 2 by grind]
+  rw [show Nat.card α ∸ 2 = n + 2 by grind]
   apply hG.isMultiplyPreprimitive (s := (g.supportᶜ : Set α))
   · apply Nat.add_left_cancel
     rw [Set.ncard_add_ncard_compl, Set.ncard_coe_finset,

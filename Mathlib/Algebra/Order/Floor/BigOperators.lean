@@ -5,6 +5,7 @@ Authors: Seewoo Lee
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.Floor.Ring
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Order.Interval.Finset.Nat
@@ -39,12 +40,12 @@ public theorem sum_range_add_ediv (m : ℤ) {n : ℕ} (hn : 0 < n) :
     rw [ht]
     exact Int.euclideanDiv_mul_add_mod m (n : ℤ) hb
   calc
-    _ = ∑ i ∈ Finset.range n, (q + if n - t ≤ i then 1 else 0) :=
+    _ = ∑ i ∈ Finset.range n, (q + if n ∸ t ≤ i then 1 else 0) :=
       Finset.sum_congr rfl fun i hi ↦ by
         have hi' : i < n := Finset.mem_range.mp hi
-        by_cases h : n - t ≤ i
+        by_cases h : n ∸ t ≤ i
         · rw [ite_eq_left h]
-          refine Int.euclideanDiv_eq_of_remainder (r := (t : ℤ) + i - n) hb ?_ ?_ ?_
+          refine Int.euclideanDiv_eq_of_remainder (r := (t : ℤ) + i - (n : _root_.Int)) hb ?_ ?_ ?_
           · rw [mul_add, mul_one]
             omega
           · omega
@@ -56,11 +57,10 @@ public theorem sum_range_add_ediv (m : ℤ) {n : ℕ} (hn : 0 < n) :
           · omega
           · rw [hnabs]
             omega
-    _ = n * q + (Finset.Ico (n - t) n).card := by
-      simp [Finset.sum_add_distrib, -tsub_le_iff_right, -Nat.sub_le_iff_le_add,
-        ← Nat.Ico_zero_eq_range]
+    _ = n * q + (Finset.Ico (n ∸ t) n).card := by
+      simp [Finset.sum_add_distrib, -tsub_le_iff_right, ← Nat.Ico_zero_eq_range]
     _ = m := by
-      have hcard : (Finset.Ico (n - t) n).card = t := by
+      have hcard : (Finset.Ico (n ∸ t) n).card = t := by
         rw [Nat.card_Ico]
         omega
       rw [hcard]

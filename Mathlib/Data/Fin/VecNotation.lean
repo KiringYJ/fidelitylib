@@ -5,6 +5,7 @@ Authors: Anne Baanen, Eric Wieser
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Fin.Tuple.Basic
 
 import Mathlib.Data.Set.Image
@@ -72,16 +73,18 @@ The `!![a, b; c, d]` syntax (provided by `Matrix.matrixNotation`) should be used
 syntax (name := vecNotation) "![" term,* "]" : term
 
 macro_rules
-  | `(![$term:term, $terms:term,*]) => `(vecCons $term ![$terms,*])
-  | `(![$term:term]) => `(vecCons $term ![])
-  | `(![]) => `(vecEmpty)
+  | `(![$terms,*]) => do
+    let empty ← `(vecEmpty)
+    let result : Lean.TSyntax `term ←
+      terms.getElems.toList.foldrM (fun term tail ↦ `(vecCons $term $tail)) empty
+    pure result
 
 /-- Unexpander for the `![x, y, ...]` notation. -/
 @[app_unexpander vecCons]
 meta def vecConsUnexpander : Lean.PrettyPrinter.Unexpander
-  | `($_ $term ![$term2, $terms,*]) => `(![$term, $term2, $terms,*])
-  | `($_ $term ![$term2]) => `(![$term, $term2])
-  | `($_ $term ![]) => `(![$term])
+  | `($_ $term ![$terms,*]) =>
+    let args := #[term] ++ terms.getElems
+    `(![$args,*])
   | _ => throw ()
 
 /-- Unexpander for the `![]` notation. -/
@@ -215,7 +218,7 @@ dsimproc cons_val (Matrix.vecCons _ _ _) := fun e => do
   else
     -- Within the `tail`
     let _ ← synthInstanceQ q(NeZero $etailn)
-    have i_lit : Q(ℕ) := mkRawNatLit (wrapped_i - xs.length)
+    have i_lit : Q(ℕ) := mkRawNatLit (wrapped_i ∸ xs.length)
     return .continue (.some <| .app tail q(OfNat.ofNat $i_lit : Fin $etailn))
 
 end simprocs
@@ -308,6 +311,9 @@ where
       loop (i + 1) q(vecCons $(elems (Fin.rev ⟨i, h⟩)) $rest)
     else
       rest
+  termination_by n ∸ i
+  decreasing_by
+    exact (Nat.monus_lt_monus_iff_left_of_le (Nat.succ_le_of_lt h)).mpr (Nat.lt_succ_self i)
 
 open Lean Qq in
 protected meta instance _root_.PiFin.toExpr [ToLevel.{u}] [ToExpr α] (n : ℕ) : ToExpr (Fin n → α) :=
@@ -338,7 +344,7 @@ def vecAppend {α : Type*} {o : ℕ} (ho : o = m + n) (u : Fin m → α) (v : Fi
 
 theorem vecAppend_eq_ite {α : Type*} {o : ℕ} (ho : o = m + n) (u : Fin m → α) (v : Fin n → α) :
     vecAppend ho u v = fun i : Fin o =>
-      if h : (i : ℕ) < m then u ⟨i, h⟩ else v ⟨(i : ℕ) - m, by lia⟩ := by
+      if h : (i : ℕ) < m then u ⟨i, h⟩ else v ⟨(i : ℕ) ∸ m, by lia⟩ := by
   ext i
   rw [vecAppend, Fin.append, Function.comp_apply, Fin.addCases]
   congr with hi
@@ -394,7 +400,7 @@ theorem vecAlt0_vecAppend (v : Fin n → α) :
   · rw [Fin.val_mk] at h
     exact (Nat.mod_eq_of_lt h).symm
   · rw [Fin.val_mk, not_lt] at h
-    simp only [Nat.mod_eq_sub_mod h]
+    simp only [Nat.mod_eq_monus_mod h]
     refine (Nat.mod_eq_of_lt ?_).symm
     lia
 
@@ -411,7 +417,7 @@ theorem vecAlt1_vecAppend (v : Fin (n + 1) → α) :
     · simp [Nat.mod_eq_of_lt, h]
     · rw [Fin.val_mk, not_lt] at h
       simp only [Nat.mod_add_mod,
-        Nat.mod_eq_sub_mod h, show 1 % (n + 2) = 1 from Nat.mod_eq_of_lt (by lia)]
+        Nat.mod_eq_monus_mod h, show 1 % (n + 2) = 1 from Nat.mod_eq_of_lt (by lia)]
       refine (Nat.mod_eq_of_lt ?_).symm
       lia
 
@@ -493,7 +499,7 @@ lemma cons_swap (a : α) (x : Fin n → α) (i j : Fin n) :
   · simp
   rcases eq_or_ne k j.succ with rfl | hkj
   · simp
-  have hk : k = Fin.succ ⟨k - 1, by lia⟩ := by grind
+  have hk : k = Fin.succ ⟨k ∸ 1, by lia⟩ := by grind
   rw [Function.comp_apply, Equiv.swap_apply_of_ne_of_ne hki hkj, hk, cons_val_succ,
     Function.comp_apply, cons_val_succ, Equiv.swap_apply_of_ne_of_ne (by grind) (by grind)]
 

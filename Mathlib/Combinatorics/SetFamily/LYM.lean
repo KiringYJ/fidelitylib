@@ -5,6 +5,7 @@ Authors: Bhavik Mehta, Alena Gusakov, Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Field.Basic
 public import Mathlib.Algebra.Field.Rat
 public import Mathlib.Algebra.Order.Ring.NNRat
@@ -64,15 +65,23 @@ variable [DecidableEq α] [Fintype α] {𝒜 : Finset (Finset α)} {r : ℕ}
 /-- The downward **local LYM inequality**, with cancelled denominators. `𝒜` takes up less of `α^(r)`
 (the finsets of card `r`) than `∂𝒜` takes up of `α^(r - 1)`. -/
 theorem local_lubell_yamamoto_meshalkin_inequality_mul (h𝒜 : (𝒜 : Set (Finset α)).Sized r) :
-    #𝒜 * r ≤ #(∂ 𝒜) * (Fintype.card α - r + 1) := by
+    #𝒜 * r ≤ #(∂ 𝒜) * (Fintype.card α ∸ r + 1) := by
   let i : DecidableRel ((· ⊆ ·) : Finset α → Finset α → Prop) := fun _ _ => Classical.dec _
   refine card_mul_le_card_mul' (· ⊆ ·) (fun s hs => ?_) (fun s hs => ?_)
   · rw [← h𝒜 hs, ← card_image_of_injOn s.erase_injOn]
     refine card_le_card ?_
     simp_rw [image_subset_iff, mem_bipartiteBelow]
     exact fun a ha => ⟨erase_mem_shadow hs ha, erase_subset _ _⟩
-  refine le_trans ?_ tsub_tsub_le_tsub_add
-  rw [← (Set.Sized.shadow h𝒜) hs, ← card_compl, ← card_image_of_injOn (insert_inj_on' _)]
+  have hbound : Fintype.card α ∸ (r ∸ 1) ≤ Fintype.card α ∸ r + 1 := by
+    apply Nat.monus_le_iff.mpr
+    calc
+      Fintype.card α ≤ r + (Fintype.card α ∸ r) := Nat.le_add_monus
+      _ ≤ (r ∸ 1) + 1 + (Fintype.card α ∸ r) := Nat.add_le_add_right Nat.le_monus_add _
+      _ = (r ∸ 1) + (Fintype.card α ∸ r + 1) := by ac_rfl
+  refine le_trans ?_ hbound
+  have hsize : #s = r ∸ 1 := (Set.Sized.shadow h𝒜) hs
+  have hcompl : #sᶜ = Fintype.card α ∸ #s := card_compl s
+  rw [← hsize, ← hcompl, ← card_image_of_injOn (insert_inj_on' _)]
   refine card_le_card fun t ht => ?_
   rw [mem_bipartiteAbove] at ht
   have : ∅ ∉ 𝒜 := by
@@ -96,22 +105,22 @@ then the layer `α^(r - 1)` is nonempty as well. -/
 theorem local_lubell_yamamoto_meshalkin_inequality_div
     {hb : IsUnit ((Fintype.card α).choose r : 𝕜)} (hr : r ≠ 0)
     (h𝒜 : (𝒜 : Set (Finset α)).Sized r) : (#𝒜 : 𝕜) / ((Fintype.card α).choose r : 𝕜)
-    ≤ Checked.div (#(∂ 𝒜) : 𝕜) ((Fintype.card α).choose (r - 1))
-      (Nat.cast_ne_zero.2 <| choose_ne_zero <| (r.sub_le 1).trans <|
+    ≤ Checked.div (#(∂ 𝒜) : 𝕜) ((Fintype.card α).choose (r ∸ 1))
+      (Nat.cast_ne_zero.2 <| choose_ne_zero <| (Nat.monus_le r 1).trans <|
         choose_ne_zero_iff.1 <| Nat.cast_ne_zero.1 hb.ne_zero).isUnit := by
   have hr' : r ≤ Fintype.card α := choose_ne_zero_iff.1 <| Nat.cast_ne_zero.1 hb.ne_zero
   replace h𝒜 := local_lubell_yamamoto_meshalkin_inequality_mul h𝒜
   rw [div_le_div_iff₀] <;> norm_cast
   · rcases r with - | r
     · exact (hr rfl).elim
-    rw [tsub_add_eq_add_tsub hr', add_tsub_add_eq_tsub_right] at h𝒜
+    rw [Nat.monus_add_eq_add_monus hr', Nat.add_monus_add_right] at h𝒜
     apply le_of_mul_le_mul_right _ (pos_iff_ne_zero.2 hr)
     convert! Nat.mul_le_mul_right ((Fintype.card α).choose r) h𝒜 using 1
     · simpa [mul_assoc, Nat.choose_succ_right_eq] using Or.inl (mul_comm _ _)
     · simp only [mul_assoc, choose_succ_right_eq, mul_eq_mul_left_iff]
       exact Or.inl (mul_comm _ _)
   · exact Nat.choose_pos hr'
-  · exact Nat.choose_pos (r.pred_le.trans hr')
+  · exact Nat.choose_pos ((Nat.monus_le r 1).trans hr')
 
 @[inherit_doc local_lubell_yamamoto_meshalkin_inequality_div]
 alias card_div_choose_le_card_shadow_div_choose := local_lubell_yamamoto_meshalkin_inequality_div
@@ -179,24 +188,24 @@ theorem IsAntichain.disjoint_slice_shadow_falling {m n : ℕ}
 theorem le_card_falling_div_choose [Fintype α] (hk : k ≤ Fintype.card α)
     (h𝒜 : IsAntichain (· ⊆ ·) (𝒜 : Set (Finset α))) :
     (∑ r ∈ range (k + 1),
-        Checked.div (#(𝒜 # (Fintype.card α - r)) : 𝕜)
-          ((Fintype.card α).choose (Fintype.card α - r))
-          (Nat.cast_ne_zero.2 <| choose_ne_zero <| Nat.sub_le _ _).isUnit) ≤
-      Checked.div ((falling (Fintype.card α - k) 𝒜).card : 𝕜)
-        ((Fintype.card α).choose (Fintype.card α - k))
-        (Nat.cast_ne_zero.2 <| choose_ne_zero <| Nat.sub_le _ _).isUnit := by
+        Checked.div (#(𝒜 # (Fintype.card α ∸ r)) : 𝕜)
+          ((Fintype.card α).choose (Fintype.card α ∸ r))
+          (Nat.cast_ne_zero.2 <| choose_ne_zero <| Nat.monus_le _ _).isUnit) ≤
+      Checked.div ((falling (Fintype.card α ∸ k) 𝒜).card : 𝕜)
+        ((Fintype.card α).choose (Fintype.card α ∸ k))
+        (Nat.cast_ne_zero.2 <| choose_ne_zero <| Nat.monus_le _ _).isUnit := by
   induction k with
   | zero =>
-    simp only [zero_add, range_one, sum_singleton, tsub_zero, choose_self, cast_one, div_one₀,
+    simp only [zero_add, range_one, sum_singleton, Nat.monus_zero, choose_self, cast_one, div_one₀,
       cast_le]
     exact card_le_card (slice_subset_falling _ _)
   | succ k ih =>
     rw [sum_range_succ, ← slice_union_shadow_falling_succ,
       card_union_of_disjoint (IsAntichain.disjoint_slice_shadow_falling h𝒜),
       cast_add, add_div, add_comm]
-    simp only [← tsub_tsub, tsub_add_cancel_of_le (le_tsub_of_add_le_left hk)]
+    simp only [← Nat.monus_monus, Nat.monus_add_cancel_of_le (Nat.le_monus_of_add_le' hk)]
     grw [ih <| le_of_succ_le hk, local_lubell_yamamoto_meshalkin_inequality_div
-      (tsub_pos_iff_lt.2 <| Nat.succ_le_iff.1 hk).ne' <| sized_falling _ _]
+      (Nat.monus_pos_of_lt <| Nat.succ_le_iff.1 hk).ne' <| sized_falling _ _]
 
 end Falling
 
@@ -214,21 +223,21 @@ theorem lubell_yamamoto_meshalkin_inequality_sum_card_div_choose
       (Nat.cast_ne_zero.2 <| choose_ne_zero <| Nat.le_of_lt_succ <| mem_range.1 r.2).isUnit
       ≤ 1 := by
   classical
-  let G (r : ℕ) : 𝕜 := Checked.div (#(𝒜 # (Fintype.card α - r)) : 𝕜)
-    ((Fintype.card α).choose (Fintype.card α - r))
-    (Nat.cast_ne_zero.2 <| choose_ne_zero <| Nat.sub_le _ _).isUnit
+  let G (r : ℕ) : 𝕜 := Checked.div (#(𝒜 # (Fintype.card α ∸ r)) : 𝕜)
+    ((Fintype.card α).choose (Fintype.card α ∸ r))
+    (Nat.cast_ne_zero.2 <| choose_ne_zero <| Nat.monus_le _ _).isUnit
   calc
-    _ = ∑ r : range (Fintype.card α + 1), G (Fintype.card α - r) := by
+    _ = ∑ r : range (Fintype.card α + 1), G (Fintype.card α ∸ (r : _root_.Nat)) := by
       refine sum_congr rfl fun r _ ↦ ?_
-      simp only [G, Nat.sub_sub_self (Nat.le_of_lt_succ <| mem_range.1 r.2)]
+      simp only [G, Nat.monus_monus_cancel_of_le (Nat.le_of_lt_succ <| mem_range.1 r.2)]
     _ = ∑ r ∈ range (Fintype.card α + 1), G r :=
-      (sum_coe_sort _ fun r ↦ G (Fintype.card α - r)).trans (sum_flip G)
+      (sum_coe_sort _ fun r ↦ G (Fintype.card α ∸ r)).trans (sum_flip G)
     _ ≤ _ := le_card_falling_div_choose le_rfl h𝒜
     _ ≤ 1 := by
       rw [div_le_iff₀] <;> norm_cast
-      · simpa only [Nat.sub_self, one_mul, Nat.choose_zero_right, falling] using
+      · simpa only [Nat.monus_self, one_mul, Nat.choose_zero_right, falling] using
           Set.Sized.card_le (sized_falling 0 𝒜)
-      · rw [tsub_self, choose_zero_right]
+      · rw [Nat.monus_self, choose_zero_right]
         exact zero_lt_one
 
 @[inherit_doc lubell_yamamoto_meshalkin_inequality_sum_card_div_choose]

@@ -5,6 +5,7 @@ Authors: Kenny Lau
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Finset.Dedup
 public import Mathlib.Data.Fintype.Defs
 public import Mathlib.Data.List.Sublists
@@ -364,15 +365,14 @@ theorem toWord_mk_mul_eq (a : α) (b : Bool) (x : FreeGroup α) :
 theorem toWord_mul_mk_eq (a : α) (b : Bool) (x : FreeGroup α) :
     (x * mk [⟨a, b⟩]).toWord =
       if x.toWord.getLast? = some ⟨a, !b⟩ then x.toWord.dropLast else x.toWord.concat ⟨a, b⟩ := by
-  ext
   rw [show x * mk [⟨a, b⟩] = ((mk [⟨a, b⟩])⁻¹ * x⁻¹)⁻¹ by simp, toWord_inv]
   simp [invRev, toWord_mk_mul_eq]
-  split_ifs <;> simp <;> grind
+  split_ifs <;> simp [Function.comp_def]
 
 @[to_additive]
 theorem idxOf_toWord_of_mul_eq {a : α} (x : FreeGroup α) {b : α × Bool} (hb₁ : b.1 ≠ a) :
     (of a * x).toWord.idxOf b =
-      if x.toWord.head? = some (a, false) then x.toWord.idxOf b - 1 else x.toWord.idxOf b + 1 := by
+      if x.toWord.head? = some (a, false) then x.toWord.idxOf b ∸ 1 else x.toWord.idxOf b + 1 := by
   rw [of, toWord_mk_mul_eq, Bool.not_true]
   split_ifs with h
   · have : x.toWord ≠ [] := by grind
@@ -384,10 +384,12 @@ theorem idxOf_toWord_of_mul_eq {a : α} (x : FreeGroup α) {b : α × Bool} (hb�
 theorem idxOf_toWord_mul_of_eq {a : α} (x : FreeGroup α) {b : α × Bool} (hb₁ : b.1 ≠ a)
     (hb₂ : b ∈ x.toWord) : (x * of a).toWord.idxOf b = x.toWord.idxOf b := by
   rw [of, toWord_mul_mk_eq]
-  split_ifs
-  · refine List.IsPrefix.idxOf_eq_of_mem (List.dropLast_prefix _) ?_
-    exact List.mem_dropLast_of_mem_of_ne_getLast? hb₂ (by grind)
-  · grind
+  split_ifs with h
+  · apply List.IsPrefix.idxOf_eq_of_mem (List.dropLast_prefix _)
+    apply List.mem_dropLast_of_mem_of_ne_getLast? hb₂
+    intro he
+    exact hb₁ (congrArg Prod.fst (Option.some.inj (he.trans h)))
+  · simpa only [List.concat_eq_append] using List.idxOf_append_of_mem (l₂ := [(a, true)]) hb₂
 
 end Reduce
 

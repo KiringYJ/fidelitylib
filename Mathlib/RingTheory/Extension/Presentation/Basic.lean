@@ -5,6 +5,7 @@ Authors: Jung Tao Cheng, Christian Merten, Andrew Yang
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.LinearAlgebra.TensorProduct.RightExactness
 public import Mathlib.RingTheory.FinitePresentation
 public import Mathlib.RingTheory.Extension.Generators
@@ -107,7 +108,7 @@ is a complete intersection.
 -/
 @[nolint unusedArguments]
 noncomputable def dimension (P : Presentation R S ι σ) : ℕ :=
-  Nat.card ι - Nat.card σ
+  Nat.card ι ∸ Nat.card σ
 
 lemma fg_ker [Finite σ] : P.ker.FG := by
   use (Set.finite_range P.relation).toFinset

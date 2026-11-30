@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SetFamily.FourFunctions
 public import Mathlib.Data.Nat.Squarefree
 
@@ -51,8 +52,8 @@ lemma grahamConjecture_of_squarefree {n : ℕ} (f : ℕ → ℕ) (hf' : ∀ k < 
     n = #𝒜 := ?_
     _ ≤ #(𝒜 \\ 𝒜) := 𝒜.card_le_card_diffs
     _ ≤ #(Ioo 0 n) := card_le_card_of_injOn (fun s ↦ ∏ p ∈ s, p) ?_ ?_
-    _ = n - 1 := by rw [card_Ioo, tsub_zero]
-    _ < n := tsub_lt_self hn.bot_lt zero_lt_one
+    _ = n ∸ 1 := by rw [card_Ioo, Nat.monus_zero]
+    _ < n := Nat.monus_lt hn.bot_lt zero_lt_one
   · rw [Finset.card_image_of_injOn, card_Iio]
     simpa using! prod_primeFactors_invOn_squarefree.2.injOn.comp hf.injOn hf'
   · simp only [𝒜, forall_mem_diffs, forall_mem_image, mem_Ioo, mem_Iio, Set.MapsTo, mem_coe]

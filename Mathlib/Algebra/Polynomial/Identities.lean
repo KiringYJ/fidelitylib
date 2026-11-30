@@ -5,6 +5,7 @@ Authors: Chris Hughes, Johannes Hölzl, Kim Morrison, Jens Wagemaker
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Polynomial.Derivative
 public import Mathlib.Tactic.LinearCombination
 public import Mathlib.Tactic.Ring
@@ -37,7 +38,7 @@ section Identities
 /-- `(x + y)^n` can be expressed as `x^n + n*x^(n-1)*y + k * y^2` for some `k` in the ring.
 -/
 def powAddExpansion {R : Type*} [CommSemiring R] (x y : R) :
-    ∀ n : ℕ, { k // (x + y) ^ n = x ^ n + n * x ^ (n - 1) * y + k * y ^ 2 }
+    ∀ n : ℕ, { k // (x + y) ^ n = x ^ n + n * x ^ (n ∸ 1) * y + k * y ^ 2 }
   | 0 => ⟨0, by simp⟩
   | 1 => ⟨0, by simp⟩
   | n + 2 => by
@@ -45,7 +46,7 @@ def powAddExpansion {R : Type*} [CommSemiring R] (x y : R) :
     exists x * z + (n + 1) * x ^ n + z * y
     calc
       (x + y) ^ (n + 2) = (x + y) * (x + y) ^ (n + 1) := by ring
-      _ = (x + y) * (x ^ (n + 1) + ↑(n + 1) * x ^ (n + 1 - 1) * y + z * y ^ 2) := by rw [hz]
+      _ = (x + y) * (x ^ (n + 1) + ↑(n + 1) * x ^ (n + 1 ∸ 1) * y + z * y ^ 2) := by rw [hz]
       _ = x ^ (n + 2) + ↑(n + 2) * x ^ (n + 1) * y + (x * z + (n + 1) * x ^ n + z * y) * y ^ 2 := by
         push_cast
         ring!
@@ -54,21 +55,21 @@ variable [CommRing R]
 
 set_option backward.privateInPublic true in
 private def polyBinomAux1 (x y : R) (e : ℕ) (a : R) :
-    { k : R // a * (x + y) ^ e = a * (x ^ e + e * x ^ (e - 1) * y + k * y ^ 2) } := by
+    { k : R // a * (x + y) ^ e = a * (x ^ e + e * x ^ (e ∸ 1) * y + k * y ^ 2) } := by
   exists (powAddExpansion x y e).val
   congr
   apply (powAddExpansion _ _ _).property
 
 private theorem poly_binom_aux2 (f : R[X]) (x y : R) :
     f.eval (x + y) =
-      f.sum fun e a => a * (x ^ e + e * x ^ (e - 1) * y + (polyBinomAux1 x y e a).val * y ^ 2) := by
+      f.sum fun e a => a * (x ^ e + e * x ^ (e ∸ 1) * y + (polyBinomAux1 x y e a).val * y ^ 2) := by
   unfold eval; rw [eval₂_eq_sum]; congr with (n z)
   apply (polyBinomAux1 x y _ _).property
 
 set_option backward.privateInPublic true in
 private theorem poly_binom_aux3 (f : R[X]) (x y : R) :
     f.eval (x + y) =
-      ((f.sum fun e a => a * x ^ e) + f.sum fun e a => a * e * x ^ (e - 1) * y) +
+      ((f.sum fun e a => a * x ^ e) + f.sum fun e a => a * e * x ^ (e ∸ 1) * y) +
         f.sum fun e a => a * (polyBinomAux1 x y e a).val * y ^ 2 := by
   rw [poly_binom_aux2]
   simp [left_distrib, sum_add, mul_assoc]

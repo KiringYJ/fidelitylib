@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Multiset.Sort
 public import Mathlib.Logic.Equiv.List
 
@@ -52,7 +53,7 @@ section Multiset
 `lower [a₁, a₂, ...] n = [a₁ - n, a₂ - a₁, ...]` -/
 def lower : List ℕ → ℕ → List ℕ
   | [], _ => []
-  | m :: l, n => (m - n) :: lower l m
+  | m :: l, n => (m ∸ n) :: lower l m
 
 /-- Outputs the list of partial sums of the input list, that is
 `raise [a₁, a₂, ...] n = [n + a₁, n + a₁ + a₂, ...]` -/
@@ -62,13 +63,13 @@ def raise : List ℕ → ℕ → List ℕ
 
 theorem lower_raise : ∀ l n, lower (raise l n) n = l
   | [], _ => rfl
-  | m :: l, n => by rw [raise, lower, Nat.add_sub_cancel_right, lower_raise l]
+  | m :: l, n => by rw [raise, lower, Nat.add_monus_cancel_right, lower_raise l]
 
 theorem raise_lower : ∀ {l n}, List.SortedLE (n :: l) → raise (lower l n) n = l
   | [], _, _ => rfl
   | m :: l, n, h => by
     have : n ≤ m := List.rel_of_pairwise_cons h.pairwise List.mem_cons_self
-    simp [raise, lower, Nat.sub_add_cancel this, raise_lower h.pairwise.of_cons.sortedLE]
+    simp [raise, lower, Nat.monus_add_cancel_of_le this, raise_lower h.pairwise.of_cons.sortedLE]
 
 theorem isChain_raise : ∀ l n, List.IsChain (· ≤ ·) (raise l n)
   | [], _ => .nil

@@ -5,6 +5,7 @@ Authors: Yury Kudryashov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Order.Fin.Basic
 public import Mathlib.Order.Interval.Set.UnorderedInterval
 
@@ -473,9 +474,8 @@ theorem range_natAdd (m n : ℕ) : range (natAdd m : Fin n → Fin (m + n)) = {i
   constructor
   · rintro ⟨i, rfl⟩
     apply le_coe_natAdd
-  · refine fun (hi : m ≤ i) ↦ ⟨⟨i - m, by lia⟩, ?_⟩
-    ext
-    simp [hi]
+  · refine fun (hi : m ≤ i) ↦ ⟨⟨i ∸ m, by lia⟩, ?_⟩
+    exact Fin.ext (Nat.add_monus_cancel_of_le hi)
 
 theorem range_natAdd_eq_Ici (m n : ℕ) [NeZero n] :
     range (natAdd m : Fin n → Fin (m + n)) = Ici (natAdd m 0) :=
@@ -484,7 +484,7 @@ theorem range_natAdd_eq_Ici (m n : ℕ) [NeZero n] :
 theorem range_natAdd_eq_Ioi (m n : ℕ) [NeZero m] :
     range (natAdd m : Fin n → Fin (m + n)) = Ioi (castAdd n ⊤) := by
   ext ⟨_, _⟩
-  simp [range_natAdd, lt_def, ← Nat.succ_le_iff, Nat.one_le_iff_ne_zero.mpr (NeZero.ne m)]
+  simp [range_natAdd, lt_def, ← Nat.succ_le_iff, Nat.monus_one_add_one (NeZero.ne m)]
 
 @[simp]
 theorem preimage_natAdd_Ici_natAdd (m) (i : Fin n) : natAdd m ⁻¹' Ici (natAdd m i) = Ici i := by
@@ -647,8 +647,8 @@ theorem image_addNat_Ici (m) (i : Fin n) : (addNat · m) '' Ici i = Ici (i.addNa
   rw [← preimage_addNat_Ici_addNat, image_preimage_eq_of_subset]
   intro j hj
   have : (i : ℕ) + m ≤ j := hj
-  refine ⟨⟨j - m, by lia⟩, ?_⟩
-  simp (disch := lia)
+  refine ⟨⟨j ∸ m, by lia⟩, ?_⟩
+  exact Fin.ext (Nat.monus_add_cancel_of_le ((Nat.le_add_left m i.val).trans this))
 
 @[simp]
 theorem image_addNat_Ioi (m) (i : Fin n) : (addNat · m) '' Ioi i = Ioi (i.addNat m) := by

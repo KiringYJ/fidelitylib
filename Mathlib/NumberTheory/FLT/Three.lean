@@ -6,6 +6,7 @@ Authors: Riccardo Brasca, Sanyam Gupta, Omar Haddad, David Lowry-Duda,
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.NumberTheory.FLT.Basic
 public import Mathlib.NumberTheory.NumberField.Cyclotomic.PID
 public import Mathlib.NumberTheory.NumberField.Cyclotomic.Three
@@ -477,14 +478,14 @@ lemma lambda_not_dvd_z : ¬ λ ∣ S.z := fun h ↦ by
   exact lambda_sq_not_dvd_a_add_eta_sq_mul_b _ h
 
 /-- We have that `λ ^ (3*S.multiplicity-2)` divides `S.a + S.b`. -/
-lemma lambda_pow_dvd_a_add_b : λ ^ (3 * S.multiplicity - 2) ∣ S.a + S.b := by
+lemma lambda_pow_dvd_a_add_b : λ ^ (3 * S.multiplicity ∸ 2) ∣ S.a + S.b := by
   have h : λ ^ S.multiplicity ∣ S.c := pow_multiplicity_dvd _
   replace h : (λ ^ multiplicity S) ^ 3 ∣ S.u * S.c ^ 3 := by simp [h]
   rw [← S.H, a_cube_add_b_cube_eq_mul, ← pow_mul, mul_comm, y_spec, z_spec] at h
   apply hζ.zeta_sub_one_prime'.pow_dvd_of_dvd_mul_left _ S.lambda_not_dvd_z
   apply hζ.zeta_sub_one_prime'.pow_dvd_of_dvd_mul_left _ S.lambda_not_dvd_y
   have := S.two_le_multiplicity
-  rw [show 3 * multiplicity S = 3 * multiplicity S - 2 + 1 + 1 by lia, pow_succ, pow_succ,
+  rw [show 3 * multiplicity S = 3 * multiplicity S ∸ 2 + 1 + 1 by lia, pow_succ, pow_succ,
     show (S.a + S.b) * (λ * y S) * (λ * z S) = (S.a + S.b) * y S * z S * λ * λ by ring] at h
   simp only [mul_dvd_mul_iff_right hζ.zeta_sub_one_prime'.ne_zero] at h
   rwa [show (S.a + S.b) * y S * z S = y S * (z S * (S.a + S.b)) by ring] at h
@@ -492,7 +493,7 @@ lemma lambda_pow_dvd_a_add_b : λ ^ (3 * S.multiplicity - 2) ∣ S.a + S.b := by
 /-- Given `S : Solution`, we let `S.x` be any element such that
 `S.a + S.b = λ ^ (3*S.multiplicity-2) * S.x` -/
 noncomputable def x := (lambda_pow_dvd_a_add_b S).choose
-lemma x_spec : S.a + S.b = λ ^ (3 * S.multiplicity - 2) * S.x :=
+lemma x_spec : S.a + S.b = λ ^ (3 * S.multiplicity ∸ 2) * S.x :=
   (lambda_pow_dvd_a_add_b S).choose_spec
 
 /-- Given `S : Solution`, we let `S.w` be any element such that `S.c = λ ^ S.multiplicity * S.w` -/
@@ -509,14 +510,14 @@ lemma lambda_not_dvd_w : ¬ λ ∣ S.w := fun h ↦ by
   exact S.w_spec ▸ (mul_dvd_mul_left (λ ^ S.multiplicity) h)
 
 lemma lambda_not_dvd_x : ¬ λ ∣ S.x := fun h ↦ by
-  replace h := mul_dvd_mul_left (λ ^ (3 * S.multiplicity - 2)) h
+  replace h := mul_dvd_mul_left (λ ^ (3 * S.multiplicity ∸ 2)) h
   rw [mul_comm, ← x_spec] at h
   replace h :=
     mul_dvd_mul (mul_dvd_mul h S.lambda_dvd_a_add_eta_mul_b) S.lambda_dvd_a_add_eta_sq_mul_b
   simp only [← a_cube_add_b_cube_eq_mul, S.H, w_spec, Units.isUnit, IsUnit.dvd_mul_left] at h
   rw [← pow_succ', mul_comm, ← mul_assoc, ← pow_succ'] at h
   have := S.two_le_multiplicity
-  rw [show 3 * multiplicity S - 2 + 1 + 1 = 3 * multiplicity S by lia, mul_pow, ← pow_mul,
+  rw [show 3 * multiplicity S ∸ 2 + 1 + 1 = 3 * multiplicity S by lia, mul_pow, ← pow_mul,
     mul_comm _ 3, mul_dvd_mul_iff_left _] at h
   · exact lambda_not_dvd_w _ <| hζ.zeta_sub_one_prime'.dvd_of_dvd_pow h
   · simp [hζ.zeta_sub_one_prime'.ne_zero]
@@ -546,13 +547,13 @@ lemma isCoprime_y_z : IsCoprime S.y S.z :=
     (fun hq ↦ y_spec S ▸ hq.mul_left _) (fun hq ↦ z_spec S ▸ hq.mul_left _)
 
 lemma x_mul_y_mul_z_eq_u_mul_w_cube : S.x * S.y * S.z = S.u * S.w ^ 3 := by
-  suffices hh : λ ^ (3 * S.multiplicity - 2) * S.x * λ * S.y * λ * S.z =
+  suffices hh : λ ^ (3 * S.multiplicity ∸ 2) * S.x * λ * S.y * λ * S.z =
       S.u * λ ^ (3 * S.multiplicity) * S.w ^ 3 by
-    rw [show λ ^ (3 * multiplicity S - 2) * x S * λ * y S * λ * z S =
-      λ ^ (3 * multiplicity S - 2) * λ * λ * x S * y S * z S by ring] at hh
+    rw [show λ ^ (3 * multiplicity S ∸ 2) * x S * λ * y S * λ * z S =
+      λ ^ (3 * multiplicity S ∸ 2) * λ * λ * x S * y S * z S by ring] at hh
     have := S.two_le_multiplicity
     rw [mul_comm _ (λ ^ (3 * multiplicity S)), ← pow_succ, ← pow_succ,
-      show 3 * multiplicity S - 2 + 1 + 1 = 3 * multiplicity S by lia, mul_assoc, mul_assoc,
+      show 3 * multiplicity S ∸ 2 + 1 + 1 = 3 * multiplicity S by lia, mul_assoc, mul_assoc,
       mul_assoc] at hh
     simp only [mul_eq_mul_left_iff, pow_eq_zero_iff', hζ.zeta_sub_one_prime'.ne_zero, ne_eq,
       mul_eq_zero, OfNat.ofNat_ne_zero, false_or, false_and, or_false] at hh
@@ -614,7 +615,7 @@ lemma isCoprime_Y_Z : IsCoprime S.Y S.Z := by
 
 -- This is just a computation and the formulas are too long.
 set_option linter.style.whitespace false in
-lemma formula1 : S.X^3*S.u₁*λ^(3*S.multiplicity-2)+S.Y^3*S.u₂*λ*η+S.Z^3*S.u₃*λ*η^2 = 0 := by
+lemma formula1 : S.X^3*S.u₁*λ^(3*S.multiplicity∸2)+S.Y^3*S.u₂*λ*η+S.Z^3*S.u₃*λ*η^2 = 0 := by
   rw [X_u₁_spec, Y_u₂_spec, Z_u₃_spec, mul_comm S.x, ← x_spec, mul_comm S.y, ← y_spec, mul_comm S.z,
     ← z_spec, eta_sq]
   calc _ = S.a+S.b+η^2*S.b-S.a+η^2*S.b+2*η*S.b+S.b := by ring
@@ -633,7 +634,7 @@ example (a b : 𝓞 K) (ha : a ≠ 0) (hb : b ≠ 0) : a * b ≠ 0 := by
 -- This is just a computation and the formulas are too long.
 set_option linter.style.whitespace false in
 lemma formula2 :
-    S.Y ^ 3 + S.u₄ * S.Z ^ 3 = S.u₅ * (λ ^ (S.multiplicity - 1) * S.X) ^ 3 := by
+    S.Y ^ 3 + S.u₄ * S.Z ^ 3 = S.u₅ * (λ ^ (S.multiplicity ∸ 1) * S.X) ^ 3 := by
   rw [u₅_def, neg_mul, neg_mul, Units.val_neg, neg_mul, eq_neg_iff_add_eq_zero, add_assoc,
     add_comm (S.u₄ * S.Z ^ 3), ← add_assoc, add_comm (S.Y ^ 3)]
   apply mul_right_cancel₀ <| mul_ne_zero
@@ -641,9 +642,9 @@ lemma formula2 :
   simp only [zero_mul, add_mul]
   rw [← formula1 S]
   congrm ?_ + ?_ + ?_
-  · have : (S.multiplicity-1)*3+1 = 3*S.multiplicity-2 := by have := S.two_le_multiplicity; lia
-    calc _ = S.X^3 *(S.u₂*S.u₂⁻¹)*(η^3*S.u₁)*(λ^((S.multiplicity-1)*3)*λ) := by push_cast; ring
-    _ = S.X^3*S.u₁*λ^(3*S.multiplicity-2) := by simp [hζ.toInteger_cube_eq_one, ← pow_succ, this]
+  · have : (S.multiplicity∸1)*3+1 = 3*S.multiplicity∸2 := by have := S.two_le_multiplicity; lia
+    calc _ = S.X^3 *(S.u₂*S.u₂⁻¹)*(η^3*S.u₁)*(λ^((S.multiplicity∸1)*3)*λ) := by push_cast; ring
+    _ = S.X^3*S.u₁*λ^(3*S.multiplicity∸2) := by simp [hζ.toInteger_cube_eq_one, ← pow_succ, this]
   · ring
   · have hu₄ : S.u₄ = η * S.u₃ / S.u₂ := by rw [u₄_def, div_eq_mul_inv]
     simp only [hu₄, val_div_eq_divp, Units.val_mul,
@@ -652,12 +653,12 @@ lemma formula2 :
 
 -- This is just a computation and the formulas are too long.
 set_option linter.style.whitespace false in
-lemma lambda_sq_div_u₅_mul : λ ^ 2 ∣ S.u₅ * (λ ^ (S.multiplicity - 1) * S.X) ^ 3 := by
-  use λ^(3*S.multiplicity-5)*S.u₅*(S.X^3)
-  have : 3*(S.multiplicity-1) = 2+(3*S.multiplicity-5) := by have := S.two_le_multiplicity; lia
-  calc _ = λ^(3*(S.multiplicity-1))*S.u₅*S.X^3 := by ring
-  _ = λ^2*λ^(3*S.multiplicity-5)*S.u₅*S.X^3 := by rw [this, pow_add]
-  _ = λ^2*(λ^(3*S.multiplicity-5)*S.u₅*S.X^3) := by ring
+lemma lambda_sq_div_u₅_mul : λ ^ 2 ∣ S.u₅ * (λ ^ (S.multiplicity ∸ 1) * S.X) ^ 3 := by
+  use λ^(3*S.multiplicity∸5)*S.u₅*(S.X^3)
+  have : 3*(S.multiplicity∸1) = 2+(3*S.multiplicity∸5) := by have := S.two_le_multiplicity; lia
+  calc _ = λ^(3*(S.multiplicity∸1))*S.u₅*S.X^3 := by ring
+  _ = λ^2*λ^(3*S.multiplicity∸5)*S.u₅*S.X^3 := by rw [this, pow_add]
+  _ = λ^2*(λ^(3*S.multiplicity∸5)*S.u₅*S.X^3) := by ring
 
 lemma u₄_eq_one_or_neg_one : S.u₄ = 1 ∨ S.u₄ = -1 := by
   have : λ ^ 2 ∣ λ ^ 4 := ⟨λ ^ 2, by ring⟩
@@ -691,17 +692,17 @@ lemma u₄_sq : S.u₄ ^ 2 = 1 := by
 /-- Given `S : Solution`, we have that
 `S.Y ^ 3 + (S.u₄ * S.Z) ^ 3 = S.u₅ * (λ ^ (S.multiplicity - 1) * S.X) ^ 3`. -/
 lemma formula3 :
-    S.Y ^ 3 + (S.u₄ * S.Z) ^ 3 = S.u₅ * (λ ^ (S.multiplicity - 1) * S.X) ^ 3 :=
+    S.Y ^ 3 + (S.u₄ * S.Z) ^ 3 = S.u₅ * (λ ^ (S.multiplicity ∸ 1) * S.X) ^ 3 :=
   calc S.Y ^ 3 + (S.u₄ * S.Z) ^ 3 = S.Y ^ 3 + S.u₄ ^ 2 * S.u₄ * S.Z ^ 3 := by ring
   _ = S.Y ^ 3 + S.u₄ * S.Z ^ 3 := by simp [← Units.val_pow_eq_pow_val, S.u₄_sq]
-  _ = S.u₅ * (λ ^ (S.multiplicity - 1) * S.X) ^ 3 := S.formula2
+  _ = S.u₅ * (λ ^ (S.multiplicity ∸ 1) * S.X) ^ 3 := S.formula2
 
 /-- Given `S : Solution`, we construct `S₁ : Solution'`, with smaller multiplicity of `λ` in
   `c` (see `Solution'_descent_multiplicity_lt` below.). -/
 noncomputable def Solution'_descent : Solution' hζ where
   a := S.Y
   b := S.u₄ * S.Z
-  c := λ ^ (S.multiplicity - 1) * S.X
+  c := λ ^ (S.multiplicity ∸ 1) * S.X
   u := S.u₅
   ha := S.lambda_not_dvd_Y
   hb := fun h ↦ S.lambda_not_dvd_Z <| Units.dvd_mul_left.1 h
@@ -709,15 +710,15 @@ noncomputable def Solution'_descent : Solution' hζ where
   coprime := (isCoprime_mul_unit_left_right S.u₄.isUnit _ _).2 S.isCoprime_Y_Z
   hcdvd := by
     refine dvd_mul_of_dvd_left (dvd_pow_self _ (fun h ↦ ?_)) _
-    rw [Nat.sub_eq_iff_eq_add (le_trans (by simp) S.two_le_multiplicity), zero_add] at h
+    rw [Nat.monus_eq_iff_eq_add_right (le_trans (by simp) S.two_le_multiplicity), zero_add] at h
     simpa [h] using S.two_le_multiplicity
   H := formula3 S
 
 /-- We have that `S.Solution'_descent.multiplicity = S.multiplicity - 1`. -/
-lemma Solution'_descent_multiplicity : S.Solution'_descent.multiplicity = S.multiplicity - 1 := by
+lemma Solution'_descent_multiplicity : S.Solution'_descent.multiplicity = S.multiplicity ∸ 1 := by
   refine multiplicity_eq_of_dvd_of_not_dvd
     (by simp [Solution'_descent]) (fun h ↦ S.lambda_not_dvd_X ?_)
-  obtain ⟨k, hk : λ ^ (S.multiplicity - 1) * S.X = λ ^ (S.multiplicity - 1 + 1) * k⟩ := h
+  obtain ⟨k, hk : λ ^ (S.multiplicity ∸ 1) * S.X = λ ^ (S.multiplicity ∸ 1 + 1) * k⟩ := h
   rw [pow_succ, mul_assoc] at hk
   simp only [mul_eq_mul_left_iff, pow_eq_zero_iff', hζ.zeta_sub_one_prime'.ne_zero, ne_eq,
     false_and, or_false] at hk
@@ -726,8 +727,8 @@ lemma Solution'_descent_multiplicity : S.Solution'_descent.multiplicity = S.mult
 /-- We have that `S.Solution'_descent.multiplicity < S.multiplicity`. -/
 lemma Solution'_descent_multiplicity_lt :
     (Solution'_descent S).multiplicity < S.multiplicity := by
-  rw [Solution'_descent_multiplicity S, Nat.sub_one]
-  exact Nat.pred_lt <| by have := S.two_le_multiplicity; lia
+  rw [Solution'_descent_multiplicity S]
+  exact Nat.monus_one_lt <| by have := S.two_le_multiplicity; lia
 
 /-- Given any `S : Solution`, there is another `S₁ : Solution` such that
   `S₁.multiplicity < S.multiplicity` -/

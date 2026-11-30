@@ -34,7 +34,7 @@ instance {n h} : CSLiftVal (Nat.toPNat n h) n := ⟨rfl⟩
 
 instance {n} : CSLiftVal (Nat.succPNat n) (n + 1) := ⟨rfl⟩
 
-instance {n} : CSLiftVal (Nat.toPNat' n) (n.pred + 1) := ⟨rfl⟩
+instance {n} : CSLiftVal (Nat.toPNat' n) ((n ∸ 1) + 1) := ⟨rfl⟩
 
 instance {n k} : CSLiftVal (PNat.divExact n k) (n.div k + 1) := ⟨rfl⟩
 

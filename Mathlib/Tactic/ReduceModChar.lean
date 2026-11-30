@@ -108,7 +108,7 @@ partial def normIntNumeral {α : Q(Type u)} (n : Q(ℕ)) (e : Q($α)) (_ : Q(Rin
   normIntNumeral' n n' pn e _ instCharP
 
 lemma CharP.neg_eq_sub_one_mul {α : Type _} [Ring α] (n : ℕ) (inst : CharP α n) (b : α)
-    (a : ℕ) (a' : α) (p : IsNat (n - 1 : α) a) (pa : a = a') :
+    (a : ℕ) (a' : α) (p : IsNat ((n : α) - 1) a) (pa : a = a') :
     -b = a' * b := by
   rw [← pa, ← p.out, ← neg_one_mul]
   simp
@@ -125,7 +125,7 @@ partial def normNeg {α : Q(Type u)} (n : Q(ℕ)) (e : Q($α)) (_instRing : Q(Ri
     MetaM Simp.Result := do
   let .app f (b : Q($α)) ← whnfR e | failure
   guard <|← withNewMCtxDepth <| isDefEq f q(Neg.neg (α := $α))
-  let r ← (derive (α := α) q($n - 1))
+  let r ← (derive (α := α) q(($n : $α) - 1))
   match r with
   | .isNat sα a p => do
     have : instAddMonoidWithOne =Q $sα := ⟨⟩
@@ -137,7 +137,7 @@ partial def normNeg {α : Q(Type u)} (n : Q(ℕ)) (e : Q($α)) (_instRing : Q(Ri
   | _ => throwError "normNeg: evaluating `{n} - 1` should give an integer result"
 
 lemma CharP.neg_mul_eq_sub_one_mul {α : Type _} [Ring α] (n : ℕ) (inst : CharP α n) (a b : α)
-    (na : ℕ) (na' : α) (p : IsNat ((n - 1) * a : α) na) (pa : na = na') :
+    (na : ℕ) (na' : α) (p : IsNat (((n : α) - 1) * a) na) (pa : na = na') :
     -(a * b) = na' * b := by
   rw [← pa, ← p.out, ← neg_one_mul]
   simp
@@ -151,7 +151,7 @@ partial def normNegCoeffMul {α : Q(Type u)} (n : Q(ℕ)) (e : Q($α)) (_instRin
   let .app neg (.app (.app mul (a : Q($α))) (b : Q($α))) ← whnfR e | failure
   guard <|← withNewMCtxDepth <| isDefEq neg q(Neg.neg (α := $α))
   guard <|← withNewMCtxDepth <| isDefEq mul q(HMul.hMul (α := $α))
-  let r ← (derive (α := α) q(($n - 1) * $a))
+  let r ← (derive (α := α) q((($n : $α) - 1) * $a))
   match r with
   | .isNat sα na np => do
     have : AddGroupWithOne.toAddMonoidWithOne =Q $sα := ⟨⟩
@@ -277,7 +277,7 @@ and reduces these to lie between `0` and `p`.
 For example:
 ```
 example : (5 : ZMod 4) = 1 := by reduce_mod_char
-example : (X ^ 2 - 3 * X + 4 : (ZMod 4)[X]) = X ^ 2 + X := by reduce_mod_char
+example : X ^ 2 - 3 * X + (4 : (ZMod 4)[X]) = X ^ 2 + X := by reduce_mod_char
 ```
 
 It also handles negation, turning it into multiplication by `p - 1`,

@@ -5,6 +5,7 @@ Authors: Moritz Firsching
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.Factorial.BigOperators
 public import Mathlib.Data.ZMod.Basic
 
@@ -16,7 +17,7 @@ We collect facts about factorials in context of modular arithmetic.
 ## Main statements
 
 * `ZMod.cast_descFactorial`: For natural numbers `n` and `p`, where `n` is less than or equal to `p`
-  the descending factorial of `(p - 1)` taken `n` times modulo `p` equals `(-1) ^ n * n!`.
+  the descending factorial of `(p ∸ 1)` taken `n` times modulo `p` equals `(-1) ^ n * n!`.
 
 ## See also
 
@@ -34,15 +35,15 @@ open Finset Nat
 namespace ZMod
 
 theorem cast_descFactorial {n p : ℕ} (h : n ≤ p) :
-    (descFactorial (p - 1) n : ZMod p) = (-1) ^ n * n ! := by
+    (descFactorial (p ∸ 1) n : ZMod p) = (-1) ^ n * n ! := by
   rw [descFactorial_eq_prod_range, factorial_eq_prod_range_add_one]
   simp only [cast_prod]
   nth_rw 2 [← card_range n]
   rw [pow_card_mul_prod]
   refine prod_congr rfl ?_
   intro x hx
-  rw [← tsub_add_eq_tsub_tsub_swap,
-    Nat.cast_sub <| Nat.le_trans (Nat.add_one_le_iff.mpr (List.mem_range.mp hx)) h,
+  rw [Nat.monus_right_comm p 1 x, ← Nat.monus_add_eq,
+    Nat.cast_monus <| Nat.le_trans (Nat.add_one_le_iff.mpr (List.mem_range.mp hx)) h,
     CharP.cast_eq_zero, zero_sub, cast_succ, neg_add_rev, mul_add, neg_mul, one_mul,
     mul_one, add_comm]
 

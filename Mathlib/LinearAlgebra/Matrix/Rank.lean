@@ -5,6 +5,7 @@ Authors: Johan Commelin, Eric Wieser
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.LinearAlgebra.Dimension.OrzechProperty
 public import Mathlib.LinearAlgebra.Dual.Lemmas
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
@@ -420,7 +421,7 @@ open TransvectionStruct in
 invertible matrices, into the block form `fromBlocks 1 0 0 0`, where the identity block has size
 equal to the rank of the matrix. -/
 theorem exists_rank_normal_form [Fintype m] [DecidableEq m] (M : Matrix m m R) :
-    ∃ (V U : Matrix m m R) (e : m ≃ Fin M.rank ⊕ Fin (Fintype.card m - M.rank)),
+    ∃ (V U : Matrix m m R) (e : m ≃ Fin M.rank ⊕ Fin (Fintype.card m ∸ M.rank)),
       IsUnit V ∧ IsUnit U ∧
       V * M * U = (fromBlocks 1 0 0 0).submatrix e e := by
   classical
@@ -447,7 +448,7 @@ theorem exists_rank_normal_form [Fintype m] [DecidableEq m] (M : Matrix m m R) :
   have hs : s.card = M.rank := by
     simp [← rank_mul_eq_right_of_isUnit_det V M hVdet, ← rank_mul_eq_left_of_isUnit_det U (V * M)
       hUdet, hM, rank_diagonal]
-  set e : m ≃ Fin M.rank ⊕ Fin (Fintype.card m - M.rank) :=
+  set e : m ≃ Fin M.rank ⊕ Fin (Fintype.card m ∸ M.rank) :=
     (Equiv.sumCompl (· ∈ s)).symm.trans <| (Finset.equivFinOfCardEq hs).sumCongr <|
       Fintype.equivFinOfCardEq <| by rw [Fintype.card_subtype_compl, Fintype.card_coe, hs] with he
   refine ⟨V, U, e, (isUnit_iff_isUnit_det _).2 hVdet, isUnit_prod_comp_inverse _, ?_⟩

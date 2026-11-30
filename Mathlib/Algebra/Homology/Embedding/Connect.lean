@@ -5,6 +5,7 @@ Authors: Joël Riou
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Homology.Embedding.RestrictionHomology
 
 /-!
@@ -175,7 +176,7 @@ noncomputable def homologyIsoPos (n : ℕ) [NeZero n] (m : ℤ) (hm : m = n)
     h.cochainComplex.homology m ≅ L.homology n :=
   have := hasHomology_of_iso h.restrictionGEIso.symm n
   (h.cochainComplex.restrictionHomologyIso
-    (ComplexShape.embeddingUpIntGE 0) (n - 1) n (n + 1) (by cases n <;> simp) (by simp)
+    (ComplexShape.embeddingUpIntGE 0) (n ∸ 1) n (n + 1) (by cases n <;> simp) (by simp)
       (i' := m - 1) (j' := m) (k' := m + 1) (by have := NeZero.ne n; cases n <;> simp <;> lia)
       (by simp; lia) (by simp; lia) (by simp) (by simp)).symm ≪≫
     HomologicalComplex.homologyMapIso h.restrictionGEIso n
@@ -187,7 +188,7 @@ noncomputable def homologyIsoNeg (n : ℕ) [NeZero n] (m : ℤ) (hm : m = -(n + 
     h.cochainComplex.homology m ≅ K.homology n :=
   have := hasHomology_of_iso h.restrictionLEIso.symm n
   (h.cochainComplex.restrictionHomologyIso
-    (ComplexShape.embeddingUpIntLE (-1)) (n + 1) n (n - 1) (by simp) (by cases n <;> simp)
+    (ComplexShape.embeddingUpIntLE (-1)) (n + 1) n (n ∸ 1) (by simp) (by cases n <;> simp)
       (i' := m - 1) (j' := m) (k' := m + 1) (by simp; lia) (by simp; lia)
       (by have := NeZero.ne n; cases n <;> simp <;> lia) (by simp) (by simp)).symm ≪≫
     HomologicalComplex.homologyMapIso h.restrictionLEIso n

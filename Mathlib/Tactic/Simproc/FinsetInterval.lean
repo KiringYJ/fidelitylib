@@ -38,8 +38,8 @@ private lemma Ico_zero (m : ℕ) : Ico m 0 = ∅ := by simp
 private lemma Ioc_eq_of_Icc_succ_eq (hs : Icc (m + 1) n = s) : Ioc m n = s := by
   rw [← hs, Icc_add_one_left_eq_Ioc]
 
-private lemma Ioo_eq_of_Icc_succ_pred_eq (hs : Icc (m + 1) (n - 1) = s) : Ioo m n = s := by
-  rw [← hs, ← Icc_add_one_sub_one_eq_Ioo]
+private lemma Ioo_eq_of_Icc_succ_pred_eq (hs : Icc (m + 1) (n ∸ 1) = s) : Ioo m n = s :=
+  (Icc_succ_pred_eq_Ioo m n).symm.trans hs
 
 private lemma Iic_eq_of_Icc_zero_eq (hs : Icc 0 n = s) : Iic n = s := hs
 
@@ -94,6 +94,9 @@ def evalFinsetIccNat (m n : ℕ) (em en : Q(ℕ)) :
   else
     let hnm : Q(Nat.blt $en $em = true) := (q(Eq.refl true) :)
     return ⟨q(∅), q(Nat.Icc_eq_empty_of_lt $hnm)⟩
+termination_by n ∸ m
+decreasing_by
+  exact (Nat.monus_lt_monus_iff_left_of_le (Nat.succ_le_of_lt ‹m < n›)).mpr (Nat.lt_succ_self m)
 
 /-- Given integers `m` and `n` and corresponding integer literals `em` and `en`,
 returns `(s, ⊢ Finset.Icc m n = s)`.
@@ -213,7 +216,7 @@ simproc_decl Ioo_ofNat_ofNat (Ioo _ _) := .ofQ fun u α e ↦ do
   | 1, ~q(Finset ℕ), ~q(Ioo $em $en) =>
     let some m := em.nat? | return .continue
     let some n := en.nat? | return .continue
-    let ⟨es, p⟩ ← evalFinsetIccNat (m + 1) (n - 1) q($em + 1) q($en - 1)
+    let ⟨es, p⟩ ← evalFinsetIccNat (m + 1) (n ∸ 1) q($em + 1) q($en ∸ 1)
     return .done <| .mk es <| .some q(Nat.Ioo_eq_of_Icc_succ_pred_eq $p)
   | 1, ~q(Finset ℤ), ~q(Ioo $em $en) =>
     let some m := em.int? | return .continue

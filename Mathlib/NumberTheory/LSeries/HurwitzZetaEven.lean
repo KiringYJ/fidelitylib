@@ -1011,7 +1011,8 @@ lemma hasSum_nat_hurwitzZetaEven_of_mem_Icc {a : ℝ} (ha : a ∈ Icc 0 1) {s : 
   rintro (n | n)
   · have hnonneg : (0 : ℝ) ≤ (n : ℕ) + a := add_nonneg (Nat.cast_nonneg _) ha.1
     simp only [Sum.elim_inl, abs_of_nonneg hnonneg, ofReal_add, ofReal_natCast]
-  · have hnonneg : (0 : ℝ) ≤ (n : ℕ) + 1 - a := by linarith [Nat.cast_nonneg (α := ℝ) (n : ℕ), ha.2]
+  · have hnonneg : (0 : ℝ) ≤ ((n : ℕ) : ℝ) + 1 - a := by
+      linarith [Nat.cast_nonneg (α := ℝ) (n : ℕ), ha.2]
     simp only [Sum.elim_inr, abs_of_nonneg hnonneg, ofReal_sub, ofReal_add, ofReal_natCast,
       ofReal_one]
 /-!
@@ -1165,7 +1166,7 @@ lemma hurwitzZetaEven_one_sub (a : UnitAddCircle) {s : ℂ}
 
 /-- The cosine functional equation, excluding the nonpositive integers of the Gamma factor
 and the scalar poles appearing in its two zeta evaluations. -/
-lemma cosZeta_one_sub (a : UnitAddCircle) {s : ℂ} (hs : ∀ n : ℕ, s ≠ 1 - n) :
+lemma cosZeta_one_sub (a : UnitAddCircle) {s : ℂ} (hs : ∀ n : ℕ, s ≠ 1 - (n : _root_.Complex)) :
     cosZeta a (1 - s) (hs := Or.inl (by
       intro h
       apply hs 1

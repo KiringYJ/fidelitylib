@@ -5,6 +5,7 @@ Authors: Peter Nelson
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Ring.List
 public import Mathlib.Algebra.Order.Group.Nat
 public import Mathlib.Algebra.Order.Sub.Basic
@@ -107,13 +108,13 @@ theorem bitIndices_sum_map_two_pow {L : List ℕ} (hL : List.SortedLT L) :
   obtain ⟨haL, hL⟩ := pairwise_cons.1 hL.pairwise
   simp_rw [Nat.lt_iff_add_one_le] at haL
   have h' : ∃ (L₀ : List ℕ), L₀.SortedLT ∧ L = L₀.map (· + a + 1) := by
-    refine ⟨L.map (· - (a+1)), ?_, ?_⟩
+    refine ⟨L.map (· ∸ (a+1)), ?_, ?_⟩
     · rwa [sortedLT_iff_pairwise, pairwise_map, Pairwise.and_mem,
         Pairwise.iff (S := fun x y ↦ x ∈ L ∧ y ∈ L ∧ x < y), ← Pairwise.and_mem]
       simp only [and_congr_right_iff]
-      exact fun x y hx _ ↦ by rw [tsub_lt_tsub_iff_right (haL _ hx)]
-    have h' : ∀ x ∈ L, ((fun x ↦ x + a + 1) ∘ (fun x ↦ x - (a + 1))) x = x := fun x hx ↦ by
-      simp only [add_assoc, Function.comp_apply]; rw [tsub_add_cancel_of_le (haL _ hx)]
+      exact fun x y hx _ ↦ by rw [← not_le, Nat.monus_le_monus_iff_right (haL _ hx), not_le]
+    have h' : ∀ x ∈ L, ((fun x ↦ x + a + 1) ∘ (fun x ↦ x ∸ (a + 1))) x = x := fun x hx ↦ by
+      simp only [add_assoc, Function.comp_apply]; rw [Nat.monus_add_cancel_of_le (haL _ hx)]
     simp [List.map_congr_left h']
   obtain ⟨L₀, hL₀, rfl⟩ := h'
   have hrw : (2 ^ ·) ∘ (· + a + 1) = fun i ↦ 2 ^ a * (2 * 2 ^ i) := by

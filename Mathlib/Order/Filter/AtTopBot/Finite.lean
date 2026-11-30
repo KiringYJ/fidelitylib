@@ -5,6 +5,7 @@ Authors: Johannes Hölzl, Jeremy Avigad, Yury Kudryashov, Patrick Massot
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Set.Finite.Lemmas
 public import Mathlib.Order.Filter.Bases.Finite
 public import Mathlib.Order.Filter.AtTopBot.Basic
@@ -115,7 +116,7 @@ open Filter
 
 namespace Nat
 
-theorem eventually_pow_lt_factorial_sub (c d : ℕ) : ∀ᶠ n in atTop, c ^ n < (n - d)! := by
+theorem eventually_pow_lt_factorial_sub (c d : ℕ) : ∀ᶠ n in atTop, c ^ n < (n ∸ d)! := by
   rw [eventually_atTop]
   refine ⟨2 * (c ^ 2 + d + 1), ?_⟩
   intro n hn
@@ -138,7 +139,7 @@ theorem eventually_pow_lt_factorial_sub (c d : ℕ) : ∀ᶠ n in atTop, c ^ n <
   · exact (Nat.factorial_pos _)
 
 theorem eventually_mul_pow_lt_factorial_sub (a c d : ℕ) :
-    ∀ᶠ n in atTop, a * c ^ n < (n - d)! := by
+    ∀ᶠ n in atTop, a * c ^ n < (n ∸ d)! := by
   filter_upwards [Nat.eventually_pow_lt_factorial_sub (a * c) d, Filter.eventually_gt_atTop 0]
     with n hn hn0
   rw [mul_pow] at hn

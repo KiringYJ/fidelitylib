@@ -5,6 +5,7 @@ Authors: Chris Birkbeck
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.NumberTheory.ModularForms.CuspFormSubmodule
 public import Mathlib.NumberTheory.ModularForms.Discriminant
 
@@ -260,8 +261,8 @@ theorem levelOne_weight_two_rank_zero : Module.rank ℂ (ModularForm 𝒮ℒ 2) 
     using weight_two_qExpansion_eq_zero
 
 private theorem quotient_weight_sub_twelve {k : ℕ} (hk : 12 ≤ k) :
-    Nat.euclideanDiv k 12 = Nat.euclideanDiv (k - 12) 12 + 1 := by
-  conv_lhs => rw [show k = k - 12 + 12 * 1 by omega]
+    Nat.euclideanDiv k 12 = Nat.euclideanDiv (k ∸ 12) 12 + 1 := by
+  conv_lhs => rw [show k = k ∸ 12 + 12 * 1 by omega]
   exact Nat.euclideanDiv_add_mul _ _ (by decide)
 
 /-- The dimension formula for `𝒮ℒ` modular forms of even weight. -/
@@ -285,10 +286,10 @@ theorem dimension_level_one (k : ℕ) (hk2 : Even k) :
     fin_cases this <;> simp [Nat.ModEq, hq]
   · -- `12 ≤ k`: rank decomposition + induction hypothesis at weight `k - 12`
     rw [rank_eq_one_add_rank_cuspForm (by lia) hk2, CuspForm.discriminantEquiv.rank_eq,
-      show ((k : ℤ) - 12 : ℤ) = ((k - 12 : ℕ) : ℤ) by lia,
-      ihn (k - 12) (by lia) (by grind)]
+      show ((k : ℤ) - 12 : ℤ) = ((k ∸ 12 : ℕ) : ℤ) by lia,
+      ihn (k ∸ 12) (by lia) (by grind)]
     simp only [Nat.ModEq, quotient_weight_sub_twelve hk,
-      show (k - 12) % 12 = k % 12 by lia]
+      show (k ∸ 12) % 12 = k % 12 by lia]
     split_ifs <;> simp only [Nat.cast_add, Nat.cast_one] <;> ac_rfl
 
 instance (k : ℤ) : FiniteDimensional ℂ (ModularForm 𝒮ℒ k) := by
@@ -314,8 +315,8 @@ theorem sturm_bound_levelOne_nat {k : ℕ} {f : ModularForm 𝒮ℒ (k : ℤ)}
     simpa [CuspForm.discriminantEquiv.map_eq_zero_iff, DFunLike.ext_iff]
   rcases lt_or_ge k 12 with hk12 | hk12
   · apply rank_zero_iff_forall_zero.mp (levelOne_neg_weight_rank_zero (by lia))
-  · rw [← mcast_eq_zero_iff (b := ↑(k - 12)) (by lia) rfl]
-    refine ih (k - 12) (by lia) ?_
+  · rw [← mcast_eq_zero_iff (b := ↑(k ∸ 12)) (by lia) rfl]
+    refine ih (k ∸ 12) (by lia) ?_
     rw [qExpansion_eq_qExpansion_discriminant_mul f h0, PowerSeries.order_mul,
       discriminant_qExpansion_order, add_comm, quotient_weight_sub_twelve hk12,
       Nat.cast_add, Nat.cast_one] at h

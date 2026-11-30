@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Data.Nat.ModEq
 public import Mathlib.Data.Nat.Prime.Basic
 public import Mathlib.NumberTheory.Zsqrtd.Basic
@@ -87,13 +88,13 @@ variable {a : ℕ} (a1 : 1 < a)
 
 set_option backward.privateInPublic true in
 private def d (_a1 : 1 < a) :=
-  a * a - 1
+  a * a ∸ 1
 
 set_option backward.privateInPublic true in
 set_option backward.privateInPublic.warn false in
 @[simp]
 theorem d_pos : 0 < d a1 :=
-  tsub_pos_of_lt (mul_lt_mul a1 (le_of_lt a1) (by decide) (Nat.zero_le _) : 1 * 1 < a * a)
+  Nat.monus_pos_of_lt (mul_lt_mul a1 (le_of_lt a1) (by decide) (Nat.zero_le _) : 1 * 1 < a * a)
 
 -- TODO(lint): Fix double namespace issue
 set_option backward.privateInPublic true in
@@ -166,7 +167,7 @@ set_option backward.privateInPublic true in
 set_option backward.privateInPublic.warn false in
 theorem dz_val : ↑(d a1) = az a * az a - 1 :=
   have : 1 ≤ a * a := asq_pos a1
-  by rw [Pell.d, Int.ofNat_sub this]; rfl
+  by rw [Pell.d, Nat.intCast_monus_of_le this]; rfl
 
 set_option backward.privateInPublic true in
 set_option backward.privateInPublic.warn false in
@@ -194,13 +195,13 @@ theorem im_pellZd (n : ℕ) : (pellZd a1 n).im = yn a1 n :=
 
 set_option backward.privateInPublic true in
 set_option backward.privateInPublic.warn false in
-theorem isPell_nat {x y : ℕ} : IsPell (⟨x, y⟩ : ℤ√(d a1)) ↔ x * x - d a1 * y * y = 1 :=
+theorem isPell_nat {x y : ℕ} : IsPell (⟨x, y⟩ : ℤ√(d a1)) ↔ x * x ∸ d a1 * y * y = 1 :=
   ⟨fun h =>
     (Nat.cast_inj (R := ℤ)).1
-      (by rw [Int.ofNat_sub (Int.le_of_ofNat_le_ofNat <| Int.le.intro_sub _ h)]; exact h),
+      (by rw [Nat.intCast_monus_of_le (Int.le_of_ofNat_le_ofNat <| Int.le.intro_sub _ h)]; exact h),
     fun h =>
-    show ((x * x : ℕ) - (d a1 * y * y : ℕ) : ℤ) = 1 by
-      rw [← Int.ofNat_sub <| le_of_lt <| Nat.lt_of_sub_eq_succ h, h]; rfl⟩
+    show (((x * x : ℕ) : _root_.Int) - ((d a1 * y * y : ℕ) : _root_.Int) : ℤ) = 1 by
+      rw [← Nat.intCast_monus_of_le <| le_of_lt <| Nat.lt_of_monus_eq_succ h, h]; rfl⟩
 
 @[simp]
 theorem pellZd_succ (n : ℕ) : pellZd a1 (n + 1) = pellZd a1 n * ⟨a, 1⟩ := by ext <;> simp
@@ -208,7 +209,7 @@ theorem pellZd_succ (n : ℕ) : pellZd a1 (n + 1) = pellZd a1 n * ⟨a, 1⟩ := 
 set_option backward.privateInPublic true in
 set_option backward.privateInPublic.warn false in
 theorem isPell_one : IsPell (⟨a, 1⟩ : ℤ√(d a1)) :=
-  show az a * az a - d a1 * 1 * 1 = 1 by simp [dz_val]
+  show az a * az a - (d a1 : ℤ) * 1 * 1 = 1 by simp [dz_val]
 
 theorem isPell_pellZd : ∀ n : ℕ, IsPell (pellZd a1 n)
   | 0 => rfl
@@ -225,19 +226,19 @@ theorem pell_eqz (n : ℕ) : xz a1 n * xz a1 n - d a1 * yz a1 n * yz a1 n = 1 :=
 set_option backward.privateInPublic true in
 set_option backward.privateInPublic.warn false in
 @[simp]
-theorem pell_eq (n : ℕ) : xn a1 n * xn a1 n - d a1 * yn a1 n * yn a1 n = 1 :=
+theorem pell_eq (n : ℕ) : xn a1 n * xn a1 n ∸ d a1 * yn a1 n * yn a1 n = 1 :=
   let pn := pell_eqz a1 n
   have h : (↑(xn a1 n * xn a1 n) : ℤ) - ↑(d a1 * yn a1 n * yn a1 n) = 1 := by
     repeat' rw [Int.natCast_mul]; exact pn
   have hl : d a1 * yn a1 n * yn a1 n ≤ xn a1 n * xn a1 n :=
     Nat.cast_le.1 <| Int.le.intro _ <| add_eq_of_eq_sub' <| Eq.symm h
-  (Nat.cast_inj (R := ℤ)).1 (by rw [Int.ofNat_sub hl]; exact h)
+  (Nat.cast_inj (R := ℤ)).1 (by rw [Nat.intCast_monus_of_le hl]; exact h)
 
 set_option backward.privateInPublic true in
 set_option backward.privateInPublic.warn false in
 instance dnsq : Zsqrtd.Nonsquare (d a1) :=
   ⟨fun n h =>
-    have : n * n + 1 = a * a := by rw [← h]; exact Nat.succ_pred_eq_of_pos (asq_pos a1)
+    have : n * n + 1 = a * a := by rw [← h]; exact Nat.succ_monus_one_of_pos (asq_pos a1)
     have na : n < a := Nat.mul_self_lt_mul_self_iff.1 (by rw [← this]; exact Nat.lt_succ_self _)
     have : (n + 1) * (n + 1) ≤ n * n + 1 := by rw [this]; exact Nat.mul_self_le_mul_self na
     have : n + n ≤ 0 :=
@@ -264,7 +265,8 @@ theorem eq_pell_lem : ∀ (n) (b : ℤ√(d a1)), 1 ≤ b → IsPell b →
   | 0, _ => fun h1 _ hl => ⟨0, le_antisymm hl h1⟩
   | n + 1, b => fun h1 hp h =>
     have a1p : (0 : ℤ√(d a1)) ≤ ⟨a, 1⟩ := trivial
-    have am1p : (0 : ℤ√(d a1)) ≤ ⟨a, -1⟩ := show (_ : Nat) ≤ _ by simp [d]
+    have am1p : (0 : ℤ√(d a1)) ≤ ⟨a, -1⟩ :=
+      show (_ : Nat) ≤ _ by simpa [d] using Nat.monus_le (a * a) 1
     have a1m : (⟨a, 1⟩ * ⟨a, -1⟩ : ℤ√(d a1)) = 1 := isPell_norm.1 (isPell_one a1)
     if ha : (⟨↑a, 1⟩ : ℤ√(d a1)) ≤ b then
       let ⟨m, e⟩ :=
@@ -321,10 +323,10 @@ set_option backward.privateInPublic true in
 set_option backward.privateInPublic.warn false in
 /-- Every solution to **Pell's equation** is recursively obtained from the initial solution
 `(1,0)` using the recursion `pell`. -/
-theorem eq_pell {x y : ℕ} (hp : x * x - d a1 * y * y = 1) : ∃ n, x = xn a1 n ∧ y = yn a1 n :=
+theorem eq_pell {x y : ℕ} (hp : x * x ∸ d a1 * y * y = 1) : ∃ n, x = xn a1 n ∧ y = yn a1 n :=
   have : (1 : ℤ√(d a1)) ≤ ⟨x, y⟩ :=
     match x, hp with
-    | 0, (hp : 0 - _ = 1) => by rw [zero_tsub] at hp; contradiction
+    | 0, (hp : 0 ∸ _ = 1) => by rw [Nat.zero_monus] at hp; contradiction
     | x + 1, _hp =>
       Zsqrtd.le_of_le_le (Int.ofNat_le_ofNat_of_le <| Nat.succ_pos x) (Int.natCast_nonneg _)
   let ⟨m, e⟩ := eq_pellZd a1 ⟨x, y⟩ this ((isPell_nat a1).2 hp)
@@ -350,19 +352,19 @@ theorem yn_add (m n) : yn a1 (m + n) = xn a1 m * yn a1 n + yn a1 m * xn a1 n := 
   rw [h]
   simp [pellZd]
 
-theorem pellZd_sub {m n} (h : n ≤ m) : pellZd a1 (m - n) = pellZd a1 m * star (pellZd a1 n) := by
-  let t := pellZd_add a1 n (m - n)
-  rw [add_tsub_cancel_of_le h] at t
+theorem pellZd_sub {m n} (h : n ≤ m) : pellZd a1 (m ∸ n) = pellZd a1 m * star (pellZd a1 n) := by
+  let t := pellZd_add a1 n (m ∸ n)
+  rw [Nat.add_monus_cancel_of_le h] at t
   rw [t, mul_comm (pellZd _ n) _, mul_assoc, isPell_norm.1 (isPell_pellZd _ _), mul_one]
 
 set_option backward.privateInPublic true in
 set_option backward.privateInPublic.warn false in
 theorem xz_sub {m n} (h : n ≤ m) :
-    xz a1 (m - n) = xz a1 m * xz a1 n - d a1 * yz a1 m * yz a1 n := by
+    xz a1 (m ∸ n) = xz a1 m * xz a1 n - d a1 * yz a1 m * yz a1 n := by
   rw [sub_eq_add_neg, ← mul_neg]
   exact congr_arg Zsqrtd.re (pellZd_sub a1 h)
 
-theorem yz_sub {m n} (h : n ≤ m) : yz a1 (m - n) = xz a1 n * yz a1 m - xz a1 m * yz a1 n := by
+theorem yz_sub {m n} (h : n ≤ m) : yz a1 (m ∸ n) = xz a1 n * yz a1 m - xz a1 m * yz a1 n := by
   rw [sub_eq_add_neg, ← mul_neg, mul_comm, add_comm]
   exact congr_arg Zsqrtd.im (pellZd_sub a1 h)
 
@@ -370,7 +372,7 @@ theorem xy_coprime (n) : (xn a1 n).Coprime (yn a1 n) :=
   Nat.coprime_of_dvd' fun k _ kx ky => by
     let p := pell_eq a1 n
     rw [← p]
-    exact Nat.dvd_sub (kx.mul_left _) (ky.mul_left _)
+    exact Nat.dvd_monus (kx.mul_left _) (ky.mul_left _)
 
 theorem strictMono_y : StrictMono (yn a1)
   | _, 0, h => absurd h <| Nat.not_lt_zero _
@@ -427,7 +429,7 @@ theorem y_dvd_iff (m n) : yn a1 m ∣ yn a1 n ↔ m ∣ n :=
 
 theorem xy_modEq_yn (n) :
     ∀ k, xn a1 (n * k) ≡ xn a1 n ^ k [MOD yn a1 n ^ 2] ∧ yn a1 (n * k) ≡
-        k * xn a1 n ^ (k - 1) * yn a1 n [MOD yn a1 n ^ 3]
+        k * xn a1 n ^ (k ∸ 1) * yn a1 n [MOD yn a1 n ^ 3]
   | 0 => by simp [Nat.ModEq.refl]
   | k + 1 => by
     let ⟨hx, hy⟩ := xy_modEq_yn n k
@@ -445,11 +447,11 @@ theorem xy_modEq_yn (n) :
       gcongr ?_ + ?_
       · rw [_root_.pow_succ]
         exact hx.mul_right' _
-      · have : k * xn a1 n ^ (k - 1) * yn a1 n * xn a1 n = k * xn a1 n ^ k * yn a1 n := by
+      · have : k * xn a1 n ^ (k ∸ 1) * yn a1 n * xn a1 n = k * xn a1 n ^ k * yn a1 n := by
           rcases k with - | k <;> simp [_root_.pow_succ]; ring_nf
         rw [← this]
         gcongr
-    rw [add_tsub_cancel_right, Nat.mul_succ, xn_add, yn_add, pow_succ (xn _ n), Nat.succ_mul,
+    rw [Nat.add_monus_cancel_right, Nat.mul_succ, xn_add, yn_add, pow_succ (xn _ n), Nat.succ_mul,
       add_comm (k * xn _ n ^ k) (xn _ n ^ k), right_distrib]
     exact ⟨L, R⟩
 
@@ -462,7 +464,7 @@ theorem dvd_of_ysq_dvd {n t} (h : yn a1 n * yn a1 n ∣ yn a1 t) : yn a1 n ∣ t
   have nt : n ∣ t := (y_dvd_iff a1 n t).1 <| dvd_of_mul_left_dvd h
   n.eq_zero_or_pos.elim (fun n0 => by rwa [n0] at nt ⊢) fun n0l : 0 < n => by
     let ⟨k, ke⟩ := nt
-    have : yn a1 n ∣ k * xn a1 n ^ (k - 1) :=
+    have : yn a1 n ∣ k * xn a1 n ^ (k ∸ 1) :=
       Nat.dvd_of_mul_dvd_mul_right (strictMono_y a1 n0l) <|
         modEq_zero_iff_dvd.1 <| by
           have xm := (xy_modEq_yn a1 n k).right; rw [← ke] at xm
@@ -494,7 +496,7 @@ theorem xz_succ_succ (n) : xz a1 (n + 2) = (2 * a : ℕ) * xz a1 (n + 1) - xz a1
 theorem yz_succ_succ (n) : yz a1 (n + 2) = (2 * a : ℕ) * yz a1 (n + 1) - yz a1 n :=
   eq_sub_of_add_eq <| by delta yz; rw [← Int.natCast_add, ← Int.natCast_mul, yn_succ_succ]
 
-theorem yn_modEq_a_sub_one : ∀ n, yn a1 n ≡ n [MOD a - 1]
+theorem yn_modEq_a_sub_one : ∀ n, yn a1 n ≡ n [MOD a ∸ 1]
   | 0 => by simp [Nat.ModEq.refl]
   | 1 => by simp [Nat.ModEq.refl]
   | n + 2 =>
@@ -520,11 +522,13 @@ theorem x_sub_y_dvd_pow_lem (y2 y1 y0 yn1 yn0 xn1 xn0 ay a2 : ℤ) :
 end
 
 theorem x_sub_y_dvd_pow (y : ℕ) :
-    ∀ n, (2 * a * y - y * y - 1 : ℤ) ∣ yz a1 n * (a - y) + ↑(y ^ n) - xz a1 n
+    ∀ n, (2 * (a : ℤ) * y - (y : ℤ) * y - 1 : ℤ) ∣
+      yz a1 n * ((a : _root_.Int) - (y : _root_.Int)) + ↑(y ^ n) - xz a1 n
   | 0 => by simp [xz, yz]
   | 1 => by simp [xz, yz]
   | n + 2 => by
-    have : (2 * a * y - y * y - 1 : ℤ) ∣ ↑(y ^ (n + 2)) - ↑(2 * a) * ↑(y ^ (n + 1)) + ↑(y ^ n) :=
+    have : (2 * (a : ℤ) * y - (y : ℤ) * y - 1) ∣
+        ((y ^ (n + 2) : ℕ) : ℤ) - ↑(2 * a) * ↑(y ^ (n + 1)) + ↑(y ^ n) :=
       ⟨-↑(y ^ n), by
         simp [_root_.pow_succ, mul_comm, mul_left_comm]
         ring⟩
@@ -550,8 +554,8 @@ theorem xn_modEq_x2n_add (n j) : xn a1 (2 * n + j) + xn a1 j ≡ 0 [MOD xn a1 n]
   exact
     ((dvd_mul_right _ _).mul_left _).modEq_zero_nat.add (xn_modEq_x2n_add_lem _ _ _).modEq_zero_nat
 
-theorem xn_modEq_x2n_sub_lem {n j} (h : j ≤ n) : xn a1 (2 * n - j) + xn a1 j ≡ 0 [MOD xn a1 n] := by
-  have h1 : xz a1 n ∣ d a1 * yz a1 n * yz a1 (n - j) + xz a1 j := by
+theorem xn_modEq_x2n_sub_lem {n j} (h : j ≤ n) : xn a1 (2 * n ∸ j) + xn a1 j ≡ 0 [MOD xn a1 n] := by
+  have h1 : xz a1 n ∣ d a1 * yz a1 n * yz a1 (n ∸ j) + xz a1 j := by
     rw [yz_sub _ h, mul_sub_left_distrib, sub_add_eq_add_sub]
     exact
       dvd_sub
@@ -560,17 +564,17 @@ theorem xn_modEq_x2n_sub_lem {n j} (h : j ≤ n) : xn a1 (2 * n - j) + xn a1 j �
           rw [mul_comm (xn _ _ : ℤ)]
           exact mod_cast (xn_modEq_x2n_add_lem _ n j))
         ((dvd_mul_right _ _).mul_left _)
-  rw [two_mul, add_tsub_assoc_of_le h, xn_add, add_assoc, ← zero_add 0]
+  rw [two_mul, Nat.add_monus_assoc h, xn_add, add_assoc, ← zero_add 0]
   exact
     (dvd_mul_right _ _).modEq_zero_nat.add
       (Int.natCast_dvd_natCast.1 <| by simpa [xz, yz] using h1).modEq_zero_nat
 
-theorem xn_modEq_x2n_sub {n j} (h : j ≤ 2 * n) : xn a1 (2 * n - j) + xn a1 j ≡ 0 [MOD xn a1 n] :=
+theorem xn_modEq_x2n_sub {n j} (h : j ≤ 2 * n) : xn a1 (2 * n ∸ j) + xn a1 j ≡ 0 [MOD xn a1 n] :=
   (le_total j n).elim (xn_modEq_x2n_sub_lem a1) fun jn => by
-    have : 2 * n - j + j ≤ n + j := by
-      rw [tsub_add_cancel_of_le h, two_mul]; exact Nat.add_le_add_left jn _
+    have : 2 * n ∸ j + j ≤ n + j := by
+      rw [Nat.monus_add_cancel_of_le h, two_mul]; exact Nat.add_le_add_left jn _
     let t := xn_modEq_x2n_sub_lem a1 (Nat.le_of_add_le_add_right this)
-    rwa [tsub_tsub_cancel_of_le h, add_comm] at t
+    rwa [Nat.monus_monus_cancel_of_le h, add_comm] at t
 
 theorem xn_modEq_x4n_add (n j) : xn a1 (4 * n + j) ≡ xn a1 j [MOD xn a1 n] :=
   ModEq.add_right_cancel' (xn a1 (2 * n + j)) <| by
@@ -578,11 +582,11 @@ theorem xn_modEq_x4n_add (n j) : xn a1 (4 * n + j) ≡ xn a1 j [MOD xn a1 n] :=
     rw [show 4 * n = 2 * n + 2 * n from right_distrib 2 2 n, add_assoc]
     apply xn_modEq_x2n_add
 
-theorem xn_modEq_x4n_sub {n j} (h : j ≤ 2 * n) : xn a1 (4 * n - j) ≡ xn a1 j [MOD xn a1 n] :=
+theorem xn_modEq_x4n_sub {n j} (h : j ≤ 2 * n) : xn a1 (4 * n ∸ j) ≡ xn a1 j [MOD xn a1 n] :=
   have h' : j ≤ 2 * n := le_trans h (by rw [Nat.succ_mul])
-  ModEq.add_right_cancel' (xn a1 (2 * n - j)) <| by
+  ModEq.add_right_cancel' (xn a1 (2 * n ∸ j)) <| by
     refine @ModEq.trans _ _ 0 _ ?_ (by rw [add_comm]; exact (xn_modEq_x2n_sub _ h).symm)
-    rw [show 4 * n = 2 * n + 2 * n from right_distrib 2 2 n, add_tsub_assoc_of_le h']
+    rw [show 4 * n = 2 * n + 2 * n from right_distrib 2 2 n, Nat.add_monus_assoc h']
     apply xn_modEq_x2n_add
 
 theorem eq_of_xn_modEq_lem1 {i n} : ∀ {j}, i < j → j < n → xn a1 i % xn a1 n < xn a1 j % xn a1 n
@@ -612,15 +616,16 @@ theorem eq_of_xn_modEq_lem3 {i n} (npos : 0 < n) :
   | 0, ij, _, _, _ => absurd ij (Nat.not_lt_zero _)
   | j + 1, ij, j2n, jnn, ntriv =>
     have lem2 : ∀ k > n, k ≤ 2 * n → (↑(xn a1 k % xn a1 n) : ℤ) =
-        xn a1 n - xn a1 (2 * n - k) := fun k kn k2n => by
-      let k2nl : 2 * n - k < n := by lia
-      have xle : xn a1 (2 * n - k) ≤ xn a1 n := le_of_lt <| strictMono_x a1 k2nl
-      suffices xn a1 k % xn a1 n = xn a1 n - xn a1 (2 * n - k) by rw [this, Int.ofNat_sub xle]
-      rw [← Nat.mod_eq_of_lt (Nat.sub_lt (x_pos a1 n) (x_pos a1 (2 * n - k)))]
-      apply ModEq.add_right_cancel' (xn a1 (2 * n - k))
-      rw [tsub_add_cancel_of_le xle]
+        (xn a1 n : _root_.Int) - (xn a1 (2 * n ∸ k) : _root_.Int) := fun k kn k2n => by
+      let k2nl : 2 * n ∸ k < n := by lia
+      have xle : xn a1 (2 * n ∸ k) ≤ xn a1 n := le_of_lt <| strictMono_x a1 k2nl
+      suffices xn a1 k % xn a1 n = xn a1 n ∸ xn a1 (2 * n ∸ k) by
+        rw [this, Nat.intCast_monus_of_le xle]
+      rw [← Nat.mod_eq_of_lt (Nat.monus_lt (x_pos a1 n) (x_pos a1 (2 * n ∸ k)))]
+      apply ModEq.add_right_cancel' (xn a1 (2 * n ∸ k))
+      rw [Nat.monus_add_cancel_of_le xle]
       have t := xn_modEq_x2n_sub_lem a1 k2nl.le
-      rw [tsub_tsub_cancel_of_le k2n] at t
+      rw [Nat.monus_monus_cancel_of_le k2n] at t
       exact t.trans dvd_rfl.zero_modEq_nat
     (lt_trichotomy j n).elim (fun jn : j < n => eq_of_xn_modEq_lem1 _ ij (lt_of_le_of_ne jn jnn))
       fun o =>
@@ -629,18 +634,18 @@ theorem eq_of_xn_modEq_lem3 {i n} (npos : 0 < n) :
           cases jn
           apply Int.lt_of_ofNat_lt_ofNat
           rw [lem2 (n + 1) (Nat.lt_succ_self _) j2n,
-            show 2 * n - (n + 1) = n - 1 by
-              rw [two_mul, tsub_add_eq_tsub_tsub, add_tsub_cancel_right]]
+            show 2 * n ∸ (n + 1) = n ∸ 1 by
+              rw [two_mul, Nat.monus_add_eq, Nat.add_monus_cancel_right]]
           refine lt_sub_left_of_add_lt (Int.ofNat_lt_ofNat_of_lt ?_)
           rcases lt_or_eq_of_le <| Nat.le_of_succ_le_succ ij with lin | ein
           · rw [Nat.mod_eq_of_lt (strictMono_x _ lin)]
-            have ll : xn a1 (n - 1) + xn a1 (n - 1) ≤ xn a1 n := by
+            have ll : xn a1 (n ∸ 1) + xn a1 (n ∸ 1) ≤ xn a1 n := by
               rw [← two_mul, mul_comm,
-                show xn a1 n = xn a1 (n - 1 + 1) by rw [tsub_add_cancel_of_le (succ_le_of_lt npos)],
+                show xn a1 n = xn a1 (n ∸ 1 + 1) by rw [Nat.monus_add_cancel_of_le npos],
                 xn_succ]
               exact le_trans (Nat.mul_le_mul_left _ a1) (Nat.le_add_right _ _)
-            have npm : (n - 1).succ = n := Nat.succ_pred_eq_of_pos npos
-            have il : i ≤ n - 1 := by
+            have npm : (n ∸ 1).succ = n := Nat.succ_monus_one_of_pos npos
+            have il : i ≤ n ∸ 1 := by
               apply Nat.le_of_succ_le_succ
               rw [npm]
               exact lin
@@ -652,12 +657,12 @@ theorem eq_of_xn_modEq_lem3 {i n} (npos : 0 < n) :
               exact fun e =>
                 ntriv <| by
                   let ⟨a2, s1⟩ :=
-                    @eq_of_xn_modEq_lem2 _ a1 (n - 1)
-                      (by rwa [tsub_add_cancel_of_le (succ_le_of_lt npos)])
-                  have n1 : n = 1 := le_antisymm (tsub_eq_zero_iff_le.mp s1) npos
+                    @eq_of_xn_modEq_lem2 _ a1 (n ∸ 1)
+                      (by rwa [Nat.monus_add_cancel_of_le (succ_le_of_lt npos)])
+                  have n1 : n = 1 := le_antisymm (Nat.monus_eq_zero_iff_le.mp s1) npos
                   rw [ile, a2, n1]; exact ⟨rfl, rfl, rfl, rfl⟩
           · rw [ein, Nat.mod_self, add_zero]
-            exact strictMono_x _ (Nat.pred_lt npos.ne'))
+            exact strictMono_x _ (Nat.monus_one_lt npos.ne'))
         fun jn : j > n =>
         have lem1 : j ≠ n → xn a1 j % xn a1 n < xn a1 (j + 1) % xn a1 n →
             xn a1 i % xn a1 n < xn a1 (j + 1) % xn a1 n :=
@@ -674,8 +679,8 @@ theorem eq_of_xn_modEq_lem3 {i n} (npos : 0 < n) :
           Int.lt_of_ofNat_lt_ofNat <| by
             rw [lem2 j jn (le_of_lt j2n), lem2 (j + 1) (Nat.le_succ_of_le jn) j2n]
             refine sub_lt_sub_left (Int.ofNat_lt_ofNat_of_lt <| strictMono_x _ ?_) _
-            rw [Nat.sub_succ]
-            exact Nat.pred_lt (_root_.ne_of_gt <| tsub_pos_of_lt j2n)
+            rw [Nat.monus_succ]
+            exact Nat.monus_one_lt (_root_.ne_of_gt <| Nat.monus_pos_of_lt j2n)
 
 theorem eq_of_xn_modEq_le {i j n} (ij : i ≤ j) (j2n : j ≤ 2 * n)
     (h : xn a1 i ≡ xn a1 j [MOD xn a1 n])
@@ -716,12 +721,12 @@ theorem eq_of_xn_modEq' {i j n} (ipos : 0 < i) (hin : i ≤ n) (j4n : j ≤ 4 * 
         ⟨fun _ i2 => by rw [n1, i2] at hin; exact absurd hin (by decide), fun _ i0 =>
           _root_.ne_of_gt ipos i0⟩)
     fun j2n : 2 * n < j =>
-    suffices i = 4 * n - j by rw [this, add_tsub_cancel_of_le j4n]
-    have j42n : 4 * n - j ≤ 2 * n := by lia
+    suffices i = 4 * n ∸ j by rw [this, Nat.add_monus_cancel_of_le j4n]
+    have j42n : 4 * n ∸ j ≤ 2 * n := by lia
     eq_of_xn_modEq a1 i2n j42n
       (h.symm.trans <| by
         let t := xn_modEq_x4n_sub a1 j42n
-        rwa [tsub_tsub_cancel_of_le j4n] at t)
+        rwa [Nat.monus_monus_cancel_of_le j4n] at t)
       (by lia)
 
 theorem modEq_of_xn_modEq {i j n} (ipos : 0 < i) (hin : i ≤ n)
@@ -767,8 +772,8 @@ theorem matiyasevic {a k x y} :
     (∃ a1 : 1 < a, xn a1 k = x ∧ yn a1 k = y) ↔
       1 < a ∧ k ≤ y ∧ (x = 1 ∧ y = 0 ∨
         ∃ u v s t b : ℕ,
-          x * x - (a * a - 1) * y * y = 1 ∧ u * u - (a * a - 1) * v * v = 1 ∧
-          s * s - (b * b - 1) * t * t = 1 ∧ 1 < b ∧ b ≡ 1 [MOD 4 * y] ∧
+          x * x ∸ (a * a ∸ 1) * y * y = 1 ∧ u * u ∸ (a * a ∸ 1) * v * v = 1 ∧
+          s * s ∸ (b * b ∸ 1) * t * t = 1 ∧ 1 < b ∧ b ≡ 1 [MOD 4 * y] ∧
           b ≡ a [MOD u] ∧ 0 < v ∧ y * y ∣ v ∧ s ≡ x [MOD u] ∧ t ≡ k [MOD 4 * y]) :=
   ⟨fun ⟨a1, hx, hy⟩ => by
     rw [← hx, ← hy]
@@ -804,8 +809,10 @@ theorem matiyasevic {a k x y} :
       let t := yn b1 k
       have sx : s ≡ x [MOD u] := (xy_modEq_of_modEq b1 a1 ba k).left
       have tk : t ≡ k [MOD 4 * y] :=
-        have : 4 * y ∣ b - 1 :=
-          Int.natCast_dvd_natCast.1 <| by rw [Int.ofNat_sub (le_of_lt b1)]; exact bm1.symm.dvd
+        have : 4 * y ∣ b ∸ 1 :=
+          Int.natCast_dvd_natCast.1 <| by
+            rw [Nat.intCast_monus_of_le (le_of_lt b1)]
+            exact bm1.symm.dvd
         (yn_modEq_a_sub_one _ _).of_dvd this
       ⟨ky,
         Or.inr
@@ -833,8 +840,10 @@ theorem matiyasevic {a k x y} :
                 not_lt_of_ge (Nat.le_of_dvd vp (dvd_of_mul_left_dvd yv)) (strictMono_y a1 hin)
             have yd : 4 * yn a1 i ∣ 4 * n := by gcongr; exact dvd_of_ysq_dvd a1 yv
             have jk : j ≡ k [MOD 4 * yn a1 i] :=
-              have : 4 * yn a1 i ∣ b - 1 :=
-                Int.natCast_dvd_natCast.1 <| by rw [Int.ofNat_sub (le_of_lt b1)]; exact bm1.symm.dvd
+              have : 4 * yn a1 i ∣ b ∸ 1 :=
+                Int.natCast_dvd_natCast.1 <| by
+                  rw [Nat.intCast_monus_of_le (le_of_lt b1)]
+                  exact bm1.symm.dvd
               ((yn_modEq_a_sub_one b1 _).of_dvd this).symm.trans tk
             have ki : k + i < 4 * yn a1 i :=
               lt_of_le_of_lt (_root_.add_le_add ky (yn_ge_n a1 i)) <| by
@@ -853,21 +862,21 @@ theorem matiyasevic {a k x y} :
               Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.le_add_right _ _) ki)] at this⟩⟩
 
 theorem eq_pow_of_pell_lem {a y k : ℕ} (hy0 : y ≠ 0) (hk0 : k ≠ 0) (hyk : y ^ k < a) :
-    (↑(y ^ k) : ℤ) < 2 * a * y - y * y - 1 :=
+    (↑(y ^ k) : ℤ) < 2 * (a : ℤ) * y - (y : ℤ) * y - 1 :=
   have hya : y < a := (Nat.le_self_pow hk0 _).trans_lt hyk
   calc
     (↑(y ^ k) : ℤ) < a := Nat.cast_lt.2 hyk
-    _ ≤ (a : ℤ) ^ 2 - (a - 1 : ℤ) ^ 2 - 1 := by lia
-    _ ≤ (a : ℤ) ^ 2 - (a - y : ℤ) ^ 2 - 1 := by
+    _ ≤ (a : ℤ) ^ 2 - ((a : _root_.Int) - 1 : ℤ) ^ 2 - 1 := by lia
+    _ ≤ (a : ℤ) ^ 2 - ((a : _root_.Int) - (y : _root_.Int) : ℤ) ^ 2 - 1 := by
       have := hya.le
       gcongr <;> norm_cast <;> lia
-    _ = 2 * a * y - y * y - 1 := by ring
+    _ = 2 * (a : ℤ) * y - (y : ℤ) * y - 1 := by ring
 
 theorem eq_pow_of_pell {m n k} :
     n ^ k = m ↔ k = 0 ∧ m = 1 ∨ 0 < k ∧ (n = 0 ∧ m = 0 ∨
-      0 < n ∧ ∃ (w a t z : ℕ) (a1 : 1 < a), xn a1 k ≡ yn a1 k * (a - n) + m [MOD t] ∧
+      0 < n ∧ ∃ (w a t z : ℕ) (a1 : 1 < a), xn a1 k ≡ yn a1 k * (a ∸ n) + m [MOD t] ∧
       2 * a * n = t + (n * n + 1) ∧ m < t ∧
-      n ≤ w ∧ k ≤ w ∧ a * a - ((w + 1) * (w + 1) - 1) * (w * z) * (w * z) = 1) := by
+      n ≤ w ∧ k ≤ w ∧ a * a ∸ ((w + 1) * (w + 1) ∸ 1) * (w * z) * (w * z) = 1) := by
   constructor
   · rintro rfl
     refine k.eq_zero_or_pos.imp (fun k0 : k = 0 => k0.symm ▸ ⟨rfl, rfl⟩) fun hk => ⟨hk, ?_⟩
@@ -885,21 +894,21 @@ theorem eq_pow_of_pell {m n k} :
     set y := yn a1 k
     obtain ⟨z, ze⟩ : w ∣ yn w1 w :=
       modEq_zero_iff_dvd.1 ((yn_modEq_a_sub_one w1 w).trans dvd_rfl.modEq_zero_nat)
-    have nt : (↑(n ^ k) : ℤ) < 2 * a * n - n * n - 1 := by
+    have nt : (↑(n ^ k) : ℤ) < 2 * (a : ℤ) * n - (n : ℤ) * n - 1 := by
       refine eq_pow_of_pell_lem hn.ne' hk.ne' ?_
       calc
         n ^ k ≤ n ^ w := Nat.pow_le_pow_right hn kw
         _ < (w + 1) ^ w := Nat.pow_lt_pow_left (Nat.lt_succ_of_le nw) wpos.ne'
         _ ≤ a := xn_ge_a_pow w1 w
-    lift (2 * a * n - n * n - 1 : ℤ) to ℕ using (Nat.cast_nonneg _).trans nt.le with t te
-    have tm : x ≡ y * (a - n) + n ^ k [MOD t] := by
+    lift (2 * (a : ℤ) * n - (n : ℤ) * n - 1) to ℕ using (Nat.cast_nonneg _).trans nt.le with t te
+    have tm : x ≡ y * (a ∸ n) + n ^ k [MOD t] := by
       apply modEq_of_dvd
-      rw [Int.natCast_add, Int.natCast_mul, Int.ofNat_sub na, te]
+      rw [Int.natCast_add, Int.natCast_mul, Nat.intCast_monus_of_le na, te]
       exact x_sub_y_dvd_pow a1 n k
     have ta : 2 * a * n = t + (n * n + 1) := by
       zify
       lia
-    have zp : a * a - ((w + 1) * (w + 1) - 1) * (w * z) * (w * z) = 1 := ze ▸ pell_eq w1 w
+    have zp : a * a ∸ ((w + 1) * (w + 1) ∸ 1) * (w * z) * (w * z) = 1 := ze ▸ pell_eq w1 w
     exact ⟨w, a, t, z, a1, tm, ta, Nat.cast_lt.1 nt, nw, kw, zp⟩
   · rintro (⟨rfl, rfl⟩ | ⟨hk0, ⟨rfl, rfl⟩ | ⟨hn0, w, a, t, z, a1, tm, ta, mt, nw, kw, zp⟩⟩)
     · exact _root_.pow_zero n
@@ -919,15 +928,15 @@ theorem eq_pow_of_pell {m n k} :
       n ^ k ≤ n ^ j := Nat.pow_le_pow_right hn0 (le_trans kw wj)
       _ < (w + 1) ^ j := Nat.pow_lt_pow_left (Nat.lt_succ_of_le nw) hj0.ne'
       _ ≤ xn hw1 j := xn_ge_a_pow hw1 j
-    have nt : (↑(n ^ k) : ℤ) < 2 * xn hw1 j * n - n * n - 1 :=
+    have nt : (↑(n ^ k) : ℤ) < 2 * (xn hw1 j : ℤ) * n - (n : ℤ) * n - 1 :=
       eq_pow_of_pell_lem hn0.ne' hk0.ne' hnka
     have na : n ≤ xn hw1 j := (Nat.le_self_pow hk0.ne' _).trans hnka.le
-    have te : (t : ℤ) = 2 * xn hw1 j * n - n * n - 1 := by
+    have te : (t : ℤ) = 2 * (xn hw1 j : ℤ) * n - (n : ℤ) * n - 1 := by
       rw [sub_sub, eq_sub_iff_add_eq]
       exact mod_cast ta.symm
-    have : xn a1 k ≡ yn a1 k * (xn hw1 j - n) + n ^ k [MOD t] := by
+    have : xn a1 k ≡ yn a1 k * (xn hw1 j ∸ n) + n ^ k [MOD t] := by
       apply modEq_of_dvd
-      rw [te, Nat.cast_add, Nat.cast_mul, Int.ofNat_sub na]
+      rw [te, Nat.cast_add, Nat.cast_mul, Nat.intCast_monus_of_le na]
       exact x_sub_y_dvd_pow a1 n k
     have : n ^ k % t = m % t := (this.symm.trans tm).add_left_cancel' _
     rw [← te] at nt

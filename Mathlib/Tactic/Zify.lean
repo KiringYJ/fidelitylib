@@ -65,8 +65,8 @@ example (a b c x y z : Nat) (h : ¬ x*y*z < 0) : c < a + 3*b := by
   -/
   sorry
 
-example (a b c : Nat) (h : a - b < c) (hab : b ≤ a) : False := by
-  -- Nonnegativity hypothesis allows pushing `· - ·`.
+example (a b c : Nat) (h : a ∸ b < c) (hab : b ≤ a) : False := by
+  -- Nonnegativity of the signed difference allows pushing the cast through monus.
   zify [hab] at h
   /- h : ↑a - ↑b < ↑c -/
   sorry
@@ -114,14 +114,12 @@ attribute [zify_simps ←] Int.ofNat_inj Int.ofNat_le Int.ofNat_lt Int.ofNat_dvd
 -- Doing so in this file would require adding imports.
 
 
--- `Nat.cast_sub` is already tagged as `norm_cast` but it does allow to use assumptions like
--- `m < n` or more generally `m + k ≤ n`. We add two lemmas to increase the probability that
--- `zify` will push through `ℕ` subtraction.
+-- This rule lets `norm_cast` and `zify` push a cast through monus using a strict inequality.
 
 variable {R : Type*} [AddGroupWithOne R]
 
-@[norm_cast] theorem Nat.cast_sub_of_lt {m n} (h : m < n) :
-    ((n - m : ℕ) : R) = n - m := Nat.cast_sub h.le
+@[norm_cast] theorem Nat.cast_monus_of_lt {m n} (h : m < n) :
+    ((n ∸ m : ℕ) : R) = (n : R) - (m : R) := Nat.cast_monus h.le
 
 end Zify
 

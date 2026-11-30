@@ -178,7 +178,8 @@ def sortedDuplicateDeclarations (cfg : Target) :
   let mut result : Std.TreeMap ModuleKey (Array (Array Name)) := {}
   for names in dups do
     let moduleKey := names.map (mkModuleKey! · env) |>.max?.get!
-    result := result.alter moduleKey (·.getD #[] |>.push (names.qsort Name.lt))
+    let names := names.qsort (hi := names.size ∸ 1) Name.lt
+    result := result.alter moduleKey (·.getD #[] |>.push names)
   return result.toArray.map fun (a, dups) ↦ (a.2, dups)
 
 /-- The duplicate declarations linter. It tells you which duplicate declarations there are

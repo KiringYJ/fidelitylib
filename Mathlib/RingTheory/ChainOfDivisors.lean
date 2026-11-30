@@ -5,6 +5,7 @@ Authors: Anne Baanen, Paul Lezeau
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.GCDMonoid.Basic
 public import Mathlib.Algebra.IsPrimePow
 public import Mathlib.RingTheory.UniqueFactorizationDomain.Multiplicity
@@ -74,14 +75,14 @@ theorem exists_chain_of_prime_pow {p : Associates M} {n : ℕ} (hn : n ≠ 0) (h
     rw [Fin.coe_ofNat_eq_mod, Nat.mod_eq_of_lt, pow_one]
     exact Nat.lt_succ_of_le (Nat.one_le_iff_ne_zero.mpr hn)
   · exact Associates.dvdNotUnit_iff_lt.mp
-        ⟨pow_ne_zero n hp.ne_zero, p ^ (m - n : ℕ),
-          not_isUnit_of_not_isUnit_dvd hp.not_isUnit (dvd_pow dvd_rfl (Nat.sub_pos_of_lt h).ne'),
+        ⟨pow_ne_zero n hp.ne_zero, p ^ ((m : _root_.Nat) ∸ (n : _root_.Nat) : ℕ),
+          not_isUnit_of_not_isUnit_dvd hp.not_isUnit (dvd_pow dvd_rfl (Nat.monus_pos_of_lt h).ne'),
           (pow_mul_pow_sub p h.le).symm⟩
   · obtain ⟨i, i_le, hi⟩ := (dvd_prime_pow hp n).1 h
     rw [associated_iff_eq] at hi
     exact ⟨⟨i, Nat.lt_succ_of_le i_le⟩, hi⟩
   · rintro ⟨i, rfl⟩
-    exact ⟨p ^ (n - i : ℕ), (pow_mul_pow_sub p (Nat.succ_le_succ_iff.mp i.2)).symm⟩
+    exact ⟨p ^ (n ∸ (i : _root_.Nat) : ℕ), (pow_mul_pow_sub p (Nat.succ_le_succ_iff.mp i.2)).symm⟩
 
 theorem element_of_chain_not_isUnit_of_index_ne_zero {n : ℕ} {i : Fin (n + 1)} (i_pos : i ≠ 0)
     {c : Fin (n + 1) → Associates M} (h₁ : StrictMono c) : ¬IsUnit (c i) :=
@@ -176,7 +177,7 @@ theorem element_of_chain_eq_pow_second_of_chain {q r : Associates M} {n : ℕ} (
     simp only [Finset.mem_image]
     rintro r ⟨a, _, rfl⟩
     refine dvd_trans ?_ hr
-    use c 1 ^ (i - (a : ℕ))
+    use c 1 ^ (i ∸ (a : ℕ))
     rw [pow_mul_pow_sub (c 1)]
     · exact H
     · exact Nat.succ_le_succ_iff.mp a.2

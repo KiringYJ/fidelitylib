@@ -44,7 +44,7 @@ def Lean.Meta.synthSubsingletonInst (ty : Expr)
         let res ← instantiateMVars <| ← synthInstance <| ← mkSubsingleton ty
         let res' := res.abstract fvars
         for i in [0 : fvars.size] do
-          if res'.hasLooseBVar (fvars.size - i - 1) then
+          if res'.hasLooseBVar (fvars.size ∸ i ∸ 1) then
             uss[i]!.forM fun u => do
               let u ← instantiateLevelMVars u
               if u.isMVar then

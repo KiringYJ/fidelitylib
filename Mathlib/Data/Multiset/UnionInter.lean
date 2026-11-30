@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Data.List.Perm.Lattice
 public import Mathlib.Data.Multiset.Filter
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Order.MinMax
 public import Mathlib.Logic.Pairwise
 
@@ -76,7 +77,7 @@ lemma map_union [DecidableEq β] {f : α → β} (finj : Function.Injective f) {
 
 @[simp]
 lemma count_union (a : α) (s t : Multiset α) : count a (s ∪ t) = max (count a s) (count a t) := by
-  simp [(· ∪ ·), union, Nat.sub_add_eq_max]
+  simp [(· ∪ ·), union, Nat.monus_add_eq_max]
 
 @[simp] lemma filter_union (p : α → Prop) [DecidablePred p] (s t : Multiset α) :
     filter p (s ∪ t) = filter p s ∪ filter p t := by simp [(· ∪ ·), union]
@@ -205,7 +206,7 @@ lemma sub_inter (s t : Multiset α) : s - s ∩ t = s - t :=
 @[simp]
 lemma count_inter (a : α) (s t : Multiset α) : count a (s ∩ t) = min (count a s) (count a t) := by
   apply @Nat.add_left_cancel (count a (s - t))
-  rw [← count_add, sub_add_inter, count_sub, Nat.sub_add_min_cancel]
+  rw [← count_add, sub_add_inter, count_sub, Nat.monus_add_min_cancel]
 
 @[simp]
 lemma coe_inter (s t : List α) : (s ∩ t : Multiset α) = (s.bagInter t : List α) := by ext; simp

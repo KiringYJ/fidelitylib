@@ -5,6 +5,7 @@ Authors: Chris Hughes, Abhimanyu Pallavi Sudhir
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.CharP.Defs
 public import Mathlib.Algebra.Order.CauSeq.BigOperators
 public import Mathlib.Algebra.Order.Star.Basic
@@ -112,12 +113,12 @@ set_option backward.isDefEq.respectTransparency false in
 theorem exp_add : exp (x + y) = exp x * exp y := by
   have hj : ∀ j : ℕ, (∑ m ∈ range j, (x + y) ^ m / (m.factorial : ℂ)) =
         ∑ i ∈ range j, ∑ k ∈ range (i + 1), x ^ k / (k.factorial : ℂ) *
-          (y ^ (i - k) / ((i - k).factorial : ℂ)) := by
+          (y ^ (i ∸ k) / ((i ∸ k).factorial : ℂ)) := by
     intro j
     refine Finset.sum_congr rfl fun m _ => ?_
     rw [add_pow, div_eq_mul_inv₀, Finset.sum_mul]
     refine Finset.sum_congr rfl fun I hi => ?_
-    have h₂ : (m.choose I : ℂ) * I.factorial * (m - I).factorial = m.factorial := by
+    have h₂ : (m.choose I : ℂ) * I.factorial * (m ∸ I).factorial = m.factorial := by
       exact_mod_cast
         Nat.choose_mul_factorial_mul_factorial (Nat.le_of_lt_succ <| Finset.mem_range.1 hi)
     rw [div_mul_div_comm₀, ← div_eq_mul_inv₀, div_eq_div_iff, ← h₂]
@@ -353,30 +354,30 @@ theorem sum_div_factorial_le {α : Type*} [Field α] [LinearOrder α] [IsStrictO
       (n.succ : α) / ((n.factorial : α) * (n : α)) :=
   calc
     (∑ m ∈ range j with n ≤ m, (1 / (m.factorial : α) : α)) =
-        ∑ m ∈ range (j - n), (1 / ((m + n).factorial : α)) := by
-        refine sum_nbij' (· - n) (· + n) ?_ ?_ ?_ ?_ ?_ <;>
-          simp +contextual [lt_tsub_iff_right, tsub_add_cancel_of_le]
-    _ ≤ ∑ m ∈ range (j - n), ((n.factorial : α) * (n.succ : α) ^ m)⁻¹ := by
+        ∑ m ∈ range (j ∸ n), (1 / ((m + n).factorial : α)) := by
+        refine sum_nbij' (· ∸ n) (· + n) ?_ ?_ ?_ ?_ ?_ <;>
+          simp +contextual [Nat.lt_monus_iff_add_lt, Nat.monus_add_cancel_of_le]
+    _ ≤ ∑ m ∈ range (j ∸ n), ((n.factorial : α) * (n.succ : α) ^ m)⁻¹ := by
       simp_rw [one_div₀]
       gcongr
       rw [← Nat.cast_pow, ← Nat.cast_mul, Nat.cast_le, add_comm]
       exact Nat.factorial_mul_pow_le_factorial
-    _ = (n.factorial : α)⁻¹ * ∑ m ∈ range (j - n), (n.succ : α)⁻¹ ^ m := by
+    _ = (n.factorial : α)⁻¹ * ∑ m ∈ range (j ∸ n), (n.succ : α)⁻¹ ^ m := by
       rw [mul_sum]
       refine sum_congr rfl fun m _ => ?_
       rw [mul_inv₀, inv_pow₀]
-    _ = ((n.succ : α) - n.succ * (n.succ : α)⁻¹ ^ (j - n)) / ((n.factorial : α) * (n : α)) := by
-      have hgeom := geom_sum_mul ((n.succ : α)⁻¹) (j - n)
+    _ = ((n.succ : α) - n.succ * (n.succ : α)⁻¹ ^ (j ∸ n)) / ((n.factorial : α) * (n : α)) := by
+      have hgeom := geom_sum_mul ((n.succ : α)⁻¹) (j ∸ n)
       have hq : (n.succ : α) * (n.succ : α)⁻¹ = 1 := mul_inv_cancel₀
       have hf : (n.factorial : α)⁻¹ * n.factorial = 1 := inv_mul_cancel₀
-      have hs : (n.succ : α) - (n + 1) = 0 := by rw [Nat.cast_succ, sub_self]
+      have hs : (n.succ : α) - ((n : α) + 1) = 0 := by rw [Nat.cast_succ, sub_self]
       rw [eq_div_iff, mul_mul_mul_comm, hf, one_mul, ← sub_eq_zero]
-      calc (∑ m ∈ range (j - n), (n.succ : α)⁻¹ ^ m) * n -
-            (n.succ - n.succ * (n.succ : α)⁻¹ ^ (j - n))
-          = (∑ m ∈ range (j - n), (n.succ : α)⁻¹ ^ m) * ((n.succ : α) * (n.succ : α)⁻¹ - 1) -
-              (∑ m ∈ range (j - n), (n.succ : α)⁻¹ ^ m) * ((n.succ : α) - (n + 1)) -
-              n.succ * ((∑ m ∈ range (j - n), (n.succ : α)⁻¹ ^ m) * ((n.succ : α)⁻¹ - 1) -
-                ((n.succ : α)⁻¹ ^ (j - n) - 1)) := by ring
+      calc (∑ m ∈ range (j ∸ n), (n.succ : α)⁻¹ ^ m) * n -
+            ((n.succ : α) - n.succ * (n.succ : α)⁻¹ ^ (j ∸ n))
+          = (∑ m ∈ range (j ∸ n), (n.succ : α)⁻¹ ^ m) * ((n.succ : α) * (n.succ : α)⁻¹ - 1) -
+              (∑ m ∈ range (j ∸ n), (n.succ : α)⁻¹ ^ m) * ((n.succ : α) - ((n : α) + 1)) -
+              n.succ * ((∑ m ∈ range (j ∸ n), (n.succ : α)⁻¹ ^ m) * ((n.succ : α)⁻¹ - 1) -
+                ((n.succ : α)⁻¹ ^ (j ∸ n) - 1)) := by ring
         _ = 0 := by rw [hq, hs, hgeom]; ring
     _ ≤ (n.succ : α) / ((n.factorial : α) * (n : α)) := by gcongr; apply sub_le_self; positivity
 
@@ -393,11 +394,11 @@ theorem exp_bound {x : ℂ} (hx : ‖x‖ ≤ 1) {n : ℕ} (hn : 0 < n) :
   rw [sum_range_sub_sum_range hj]
   calc
     ‖∑ m ∈ range j with n ≤ m, (x ^ m / (m.factorial : ℂ) : ℂ)‖
-      = ‖∑ m ∈ range j with n ≤ m, (x ^ n * (x ^ (m - n) / (m.factorial : ℂ)) : ℂ)‖ := by
+      = ‖∑ m ∈ range j with n ≤ m, (x ^ n * (x ^ (m ∸ n) / (m.factorial : ℂ)) : ℂ)‖ := by
       refine congr_arg norm (sum_congr rfl fun m hm => ?_)
       rw [mem_filter, mem_range] at hm
-      rw [← mul_div_assoc₀, ← pow_add, add_tsub_cancel_of_le hm.2]
-    _ ≤ ∑ m ∈ range j with n ≤ m, ‖x ^ n * (x ^ (m - n) / (m.factorial : ℂ))‖ :=
+      rw [← mul_div_assoc₀, ← pow_add, Nat.add_monus_cancel_of_le hm.2]
+    _ ≤ ∑ m ∈ range j with n ≤ m, ‖x ^ n * (x ^ (m ∸ n) / (m.factorial : ℂ))‖ :=
       IsAbsoluteValue.abv_sum norm ..
     _ ≤ ∑ m ∈ range j with n ≤ m, ‖x‖ ^ n * (1 / (m.factorial : ℝ)) := by
       simp_rw [Complex.norm_mul, Complex.norm_pow, Complex.norm_div, norm_natCast]
@@ -418,8 +419,8 @@ theorem exp_bound' {x : ℂ} {n : ℕ} (hx : ‖x‖ / (n.succ : ℝ) ≤ 1 / 2)
   simp_rw [← sub_eq_add_neg]
   change ‖(∑ m ∈ range j, x ^ m / (m.factorial : ℂ)) - ∑ m ∈ range n, x ^ m / (m.factorial : ℂ)‖ ≤
     ‖x‖ ^ n / (n.factorial : ℝ) * 2
-  let k := j - n
-  have hj : j = n + k := (add_tsub_cancel_of_le hj).symm
+  let k := j ∸ n
+  have hj : j = n + k := (Nat.add_monus_cancel_of_le hj).symm
   rw [hj, sum_range_add_sub_sum_range]
   calc
     ‖∑ i ∈ range k, x ^ (n + i) / ((n + i).factorial : ℂ)‖ ≤
@@ -501,18 +502,18 @@ lemma norm_exp_sub_sum_le_norm_mul_exp (x : ℂ) (n : ℕ) :
   rw [← sum_Ico_eq_sub _ hj]
   calc
     ‖∑ m ∈ Ico n j, (x ^ m / (m.factorial : ℂ) : ℂ)‖
-      = ‖∑ m ∈ Ico n j, (x ^ n * (x ^ (m - n) / (m.factorial : ℂ)) : ℂ)‖ := by
+      = ‖∑ m ∈ Ico n j, (x ^ n * (x ^ (m ∸ n) / (m.factorial : ℂ)) : ℂ)‖ := by
       refine congr_arg norm (sum_congr rfl fun m hm => ?_)
       rw [mem_Ico] at hm
-      rw [← mul_div_assoc₀, ← pow_add, add_tsub_cancel_of_le hm.1]
-    _ ≤ ∑ m ∈ Ico n j, ‖x ^ n * (x ^ (m - n) / (m.factorial : ℂ))‖ :=
+      rw [← mul_div_assoc₀, ← pow_add, Nat.add_monus_cancel_of_le hm.1]
+    _ ≤ ∑ m ∈ Ico n j, ‖x ^ n * (x ^ (m ∸ n) / (m.factorial : ℂ))‖ :=
       IsAbsoluteValue.abv_sum norm ..
-    _ ≤ ∑ m ∈ Ico n j, ‖x‖ ^ n * (‖x‖ ^ (m - n) / ((m - n).factorial : ℝ)) := by
+    _ ≤ ∑ m ∈ Ico n j, ‖x‖ ^ n * (‖x‖ ^ (m ∸ n) / ((m ∸ n).factorial : ℝ)) := by
       simp_rw [Complex.norm_mul, Complex.norm_pow, Complex.norm_div, norm_natCast]
       gcongr with i hi
       · rw [Complex.norm_pow]
-      · simp
-    _ = ‖x‖ ^ n * ∑ m ∈ range (j - n), (‖x‖ ^ m / (m.factorial : ℝ)) := by
+      · exact Nat.monus_le _ _
+    _ = ‖x‖ ^ n * ∑ m ∈ range (j ∸ n), (‖x‖ ^ m / (m.factorial : ℝ)) := by
       simp [← mul_sum, sum_Ico_eq_sum_range]
     _ ≤ ‖x‖ ^ n * Real.exp ‖x‖ := by
       gcongr

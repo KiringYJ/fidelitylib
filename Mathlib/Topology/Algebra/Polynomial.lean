@@ -177,9 +177,9 @@ theorem eq_one_of_roots_le {p : F[X]} {f : F →+* K} {B : ℝ} (hB : B < 0) (h1
 
 theorem coeff_le_of_roots_le {p : F[X]} {f : F →+* K} {B : ℝ} (i : ℕ) (h1 : p.Monic)
     (h2 : Splits (p.map f)) (h3 : ∀ z ∈ (map f p).roots, ‖z‖ ≤ B) :
-    ‖(map f p).coeff i‖ ≤ B ^ (p.natDegree - i) * p.natDegree.choose i := by
+    ‖(map f p).coeff i‖ ≤ B ^ (p.natDegree ∸ i) * p.natDegree.choose i := by
   obtain hB | hB := lt_or_ge B 0
-  · rw [eq_one_of_roots_le hB h1 h2 h3, Polynomial.map_one, natDegree_one, zero_tsub, pow_zero,
+  · rw [eq_one_of_roots_le hB h1 h2 h3, Polynomial.map_one, natDegree_one, Nat.zero_monus, pow_zero,
       one_mul, coeff_one]
     split_ifs with h <;> simp [h]
   rw [← h1.natDegree_map f]
@@ -210,11 +210,11 @@ theorem coeff_bdd_of_roots_le {B : ℝ} {d : ℕ} (f : F →+* K) {p : F[X]} (h1
   obtain hB | hB := le_or_gt 0 B
   · apply (coeff_le_of_roots_le i h1 h2 h4).trans
     calc
-      _ ≤ max B 1 ^ (p.natDegree - i) * p.natDegree.choose i := by gcongr; apply le_max_left
+      _ ≤ max B 1 ^ (p.natDegree ∸ i) * p.natDegree.choose i := by gcongr; apply le_max_left
       _ ≤ max B 1 ^ d * p.natDegree.choose i := by
         gcongr
         · apply le_max_right
-        · exact le_trans (Nat.sub_le _ _) h3
+        · exact le_trans (Nat.monus_le _ _) h3
       _ ≤ max B 1 ^ d * d.choose (Nat.euclideanDiv d 2) := by
         gcongr; exact (i.choose_mono h3).trans (i.choose_le_middle d)
   · rw [eq_one_of_roots_le hB h1 h2 h4, Polynomial.map_one, coeff_one]

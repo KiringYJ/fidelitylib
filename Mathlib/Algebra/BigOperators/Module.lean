@@ -5,6 +5,7 @@ Authors: Dylan MacKenzie
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.Module.Defs
 public import Mathlib.Tactic.Abel
@@ -24,15 +25,15 @@ local notation "G " n:80 => ∑ i ∈ range n, g i
 /-- **Summation by parts**, also known as **Abel's lemma** or an **Abel transformation** -/
 theorem sum_Ico_by_parts (hmn : m < n) :
     ∑ i ∈ Ico m n, f i • g i =
-      f (n - 1) • G n - f m • G m - ∑ i ∈ Ico m (n - 1), (f (i + 1) - f i) • G (i + 1) := by
-  have h₁ : (∑ i ∈ Ico (m + 1) n, f i • G i) = ∑ i ∈ Ico m (n - 1), f (i + 1) • G (i + 1) := by
-    rw [← Nat.sub_add_cancel (Nat.one_le_of_lt hmn), ← sum_Ico_add']
-    simp only [add_tsub_cancel_right]
+      f (n ∸ 1) • G n - f m • G m - ∑ i ∈ Ico m (n ∸ 1), (f (i + 1) - f i) • G (i + 1) := by
+  have h₁ : (∑ i ∈ Ico (m + 1) n, f i • G i) = ∑ i ∈ Ico m (n ∸ 1), f (i + 1) • G (i + 1) := by
+    rw [← Nat.monus_add_cancel_of_le (Nat.one_le_of_lt hmn), ← sum_Ico_add']
+    simp only [Nat.add_monus_cancel_right]
   have h₂ :
     (∑ i ∈ Ico (m + 1) n, f i • G (i + 1)) =
-      (∑ i ∈ Ico m (n - 1), f i • G (i + 1)) + f (n - 1) • G n - f m • G (m + 1) := by
-    rw [← sum_Ico_sub_bot _ hmn, ← sum_Ico_succ_sub_top _ (Nat.le_sub_one_of_lt hmn),
-      Nat.sub_add_cancel (pos_of_gt hmn), sub_add_cancel]
+      (∑ i ∈ Ico m (n ∸ 1), f i • G (i + 1)) + f (n ∸ 1) • G n - f m • G (m + 1) := by
+    rw [← sum_Ico_sub_bot _ hmn, ← sum_Ico_succ_sub_top _ (Nat.le_monus_one_of_lt hmn),
+      Nat.monus_add_cancel_of_le (pos_of_gt hmn), sub_add_cancel]
   rw [sum_eq_sum_Ico_succ_bot hmn]
   conv in (occs := 3) (f _ • g _) => rw [← sum_range_succ_sub_sum g]
   simp_rw [smul_sub, sum_sub_distrib, h₂, h₁]
@@ -47,8 +48,8 @@ theorem sum_Ico_by_parts (hmn : m < n) :
 theorem sum_Ioc_by_parts (hmn : m < n) :
     ∑ i ∈ Ioc m n, f i • g i =
       f n • G (n + 1) - f (m + 1) • G (m + 1)
-        - ∑ i ∈ Ioc m (n - 1), (f (i + 1) - f i) • G (i + 1) := by
-  simpa only [← Ico_add_one_add_one_eq_Ioc, Nat.sub_add_cancel (Nat.one_le_of_lt hmn),
+        - ∑ i ∈ Ioc m (n ∸ 1), (f (i + 1) - f i) • G (i + 1) := by
+  simpa only [← Ico_add_one_add_one_eq_Ioc, Nat.monus_add_cancel_of_le (Nat.one_le_of_lt hmn),
     add_tsub_cancel_right] using! sum_Ico_by_parts f g (Nat.succ_lt_succ hmn)
 
 variable (n)
@@ -56,7 +57,7 @@ variable (n)
 /-- **Summation by parts** for ranges -/
 theorem sum_range_by_parts :
     ∑ i ∈ range n, f i • g i =
-      f (n - 1) • G n - ∑ i ∈ range (n - 1), (f (i + 1) - f i) • G (i + 1) := by
+      f (n ∸ 1) • G n - ∑ i ∈ range (n ∸ 1), (f (i + 1) - f i) • G (i + 1) := by
   by_cases hn : n = 0
   · simp [hn]
   · simp only [range_eq_Ico]
@@ -67,12 +68,12 @@ theorem sum_range_by_parts :
 first: the mirror image of `sum_range_by_parts`. -/
 theorem sum_range_by_parts' :
     ∑ i ∈ range n, f i • g i =
-      (∑ i ∈ range n, f i) • g (n - 1) -
-        ∑ i ∈ range (n - 1), (∑ j ∈ range (i + 1), f j) • (g (i + 1) - g i) := by
+      (∑ i ∈ range n, f i) • g (n ∸ 1) -
+        ∑ i ∈ range (n ∸ 1), (∑ j ∈ range (i + 1), f j) • (g (i + 1) - g i) := by
   cases n with
   | zero => simp
   | succ n =>
-    simp only [Nat.add_sub_cancel]
+    simp only [Nat.add_monus_cancel_right]
     induction n with
     | zero => simp
     | succ n ih =>

@@ -5,6 +5,8 @@ Authors: Yaël Dillies, Vladimir Ivanov
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
+public import Mathlib.Data.Int.Cast.Basic
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
@@ -78,7 +80,7 @@ private lemma isUnit_card_mul_choose {s : Finset α} (hs : s.Nonempty) :
     (Nat.cast_ne_zero.2 (choose_pos (card_le_univ s)).ne')).isUnit
 
 private lemma isUnit_card_sub_mul_choose {s : Finset α} (hs : s ≠ univ) :
-    IsUnit (((card α : ℚ) - #s) * (card α).choose #s) :=
+    IsUnit (((card α : ℚ) - (#s : ℚ)) * (card α).choose #s) :=
   (mul_ne_zero (sub_ne_zero_of_ne (Nat.cast_lt.2 ((card_lt_iff_ne_univ s).2 hs)).ne')
     (Nat.cast_ne_zero.2 (choose_pos (card_le_univ s)).ne')).isUnit
 
@@ -91,7 +93,7 @@ open Finset Fintype Nat
 
 private lemma binomial_sum_eq (h : n < m) :
     ∑ i ∈ range (n + 1), (if hi : i < m then (n.choose i : ℚ) *
-      Checked.div ((m : ℚ) - n) ((m - i) * m.choose i)
+      Checked.div ((m : ℚ) - (n : ℚ)) (((m : ℚ) - (i : ℚ)) * m.choose i)
         (mul_ne_zero (sub_ne_zero_of_ne (Nat.cast_lt.2 hi).ne')
           (Nat.cast_ne_zero.2 (choose_pos hi.le).ne')).isUnit else 0) = 1 := by
   -- The ratios `n.choose i / m.choose i` for `i ≤ m` telescope.
@@ -99,7 +101,7 @@ private lemma binomial_sum_eq (h : n < m) :
     Checked.div (n.choose i : ℚ) (m.choose i) (Nat.cast_ne_zero.2 (choose_pos hi).ne').isUnit
     else 0 with hf
   have key : ∀ i ∈ range (n + 1), (if hi : i < m then (n.choose i : ℚ) *
-      Checked.div ((m : ℚ) - n) ((m - i) * m.choose i)
+      Checked.div ((m : ℚ) - (n : ℚ)) (((m : ℚ) - (i : ℚ)) * m.choose i)
         (mul_ne_zero (sub_ne_zero_of_ne (Nat.cast_lt.2 hi).ne')
           (Nat.cast_ne_zero.2 (choose_pos hi.le).ne')).isUnit else 0) = f i - f (i + 1) := by
     intro i hi
@@ -109,14 +111,14 @@ private lemma binomial_sum_eq (h : n < m) :
     have hm₀ : (m.choose i : ℚ) ≠ 0 := Nat.cast_ne_zero.2 (choose_pos him.le).ne'
     have hm₁ : (m.choose (i + 1) : ℚ) ≠ 0 :=
       Nat.cast_ne_zero.2 (choose_pos (Nat.succ_le_of_lt him)).ne'
-    have hmi : (m : ℚ) - i ≠ 0 := sub_ne_zero_of_ne (Nat.cast_lt.2 him).ne'
+    have hmi : (m : ℚ) - (i : ℚ) ≠ 0 := sub_ne_zero_of_ne (Nat.cast_lt.2 him).ne'
     have hi₁ : (i : ℚ) + 1 ≠ 0 := i.cast_add_one_ne_zero
     have em := congr_arg ((↑) : ℕ → ℚ) (choose_succ_right_eq m i)
     have en := congr_arg ((↑) : ℕ → ℚ) (choose_succ_right_eq n i)
-    push_cast [Nat.cast_sub him.le, Nat.cast_sub hin] at em en
-    have hX : (n.choose (i + 1) : ℚ) = (n.choose i : ℚ) * ((n : ℚ) - i) / ((i : ℚ) + 1) := by
+    push_cast [Nat.cast_monus him.le, Nat.cast_monus hin] at em en
+    have hX : (n.choose (i + 1) : ℚ) = (n.choose i : ℚ) * ((n : ℚ) - (i : ℚ)) / ((i : ℚ) + 1) := by
       rw [eq_div_iff]; exact en
-    have hY : (m.choose (i + 1) : ℚ) = (m.choose i : ℚ) * ((m : ℚ) - i) / ((i : ℚ) + 1) := by
+    have hY : (m.choose (i + 1) : ℚ) = (m.choose i : ℚ) * ((m : ℚ) - (i : ℚ)) / ((i : ℚ) + 1) := by
       rw [eq_div_iff]; exact em
     simp only [hX, hY]
     field_simp
@@ -126,23 +128,26 @@ private lemma binomial_sum_eq (h : n < m) :
 
 private lemma Fintype.sum_div_mul_card_choose_card [DecidableEq α] :
     ∑ s : {s : Finset α // s ≠ univ}, Checked.div (card α : ℚ)
-      ((card α - #s.1) * (card α).choose #s.1) (isUnit_card_sub_mul_choose s.2) =
-      card α * ∑ k ∈ range (card α - 1), ((k : ℚ) + 1)⁻¹ + 1 := by
+      (((card α : ℚ) - (#s.1 : ℚ)) * (card α).choose #s.1) (isUnit_card_sub_mul_choose s.2) =
+      card α * ∑ k ∈ range (card α ∸ 1), ((k : ℚ) + 1)⁻¹ + 1 := by
   rw [sum_subtype_eq_sum_dite (· ≠ univ) fun s hs ↦ Checked.div (card α : ℚ)
-      ((card α - #s) * (card α).choose #s) (isUnit_card_sub_mul_choose hs), ← powerset_univ,
+      (((card α : ℚ) - (#s : ℚ)) * (card α).choose #s) (isUnit_card_sub_mul_choose hs),
+    ← powerset_univ,
     sum_powerset, card_univ]
   -- Each layer of sets of the same size `j < card α` contributes `card α / (card α - j)`.
   have hlayer : ∀ j ∈ range (card α + 1), ∑ t ∈ powersetCard j (univ : Finset α),
-      (if hs : t ≠ univ then Checked.div (card α : ℚ) ((card α - #t) * (card α).choose #t)
+      (if hs : t ≠ univ then Checked.div (card α : ℚ)
+        (((card α : ℚ) - (#t : ℚ)) * (card α).choose #t)
         (isUnit_card_sub_mul_choose hs) else 0) =
-      if hj : j < card α then Checked.div (card α : ℚ) ((card α : ℚ) - j)
+      if hj : j < card α then Checked.div (card α : ℚ) ((card α : ℚ) - (j : ℚ))
         (sub_ne_zero_of_ne (Nat.cast_lt.2 hj).ne').isUnit else 0 := by
     intro j hj
     split_ifs with hjn
     · have hc : ∀ t ∈ powersetCard j (univ : Finset α),
-          (if hs : t ≠ univ then Checked.div (card α : ℚ) ((card α - #t) * (card α).choose #t)
+          (if hs : t ≠ univ then Checked.div (card α : ℚ)
+            (((card α : ℚ) - (#t : ℚ)) * (card α).choose #t)
             (isUnit_card_sub_mul_choose hs) else 0) =
-          Checked.div (card α : ℚ) ((card α - j) * (card α).choose j)
+          Checked.div (card α : ℚ) (((card α : ℚ) - (j : ℚ)) * (card α).choose j)
             (mul_ne_zero (sub_ne_zero_of_ne (Nat.cast_lt.2 hjn).ne')
               (Nat.cast_ne_zero.2 (choose_pos hjn.le).ne')).isUnit := by
         intro t ht
@@ -155,24 +160,30 @@ private lemma Fintype.sum_div_mul_card_choose_card [DecidableEq α] :
       refine Finset.sum_eq_zero fun t ht ↦ ?_
       have htu : t = univ := (card_eq_iff_eq_univ t).1 ((mem_powersetCard_univ.1 ht).trans hjn')
       exact dite_eq_right (not_not.2 htu)
+  have hreflect (g : ℕ → ℚ) :
+      (∑ j ∈ range (card α), g (card α ∸ 1 ∸ j)) = ∑ j ∈ range (card α), g j :=
+    sum_range_reflect g _
   rw [Finset.sum_congr rfl hlayer, sum_range_succ, dite_eq_right (lt_irrefl _), add_zero,
-    ← sum_range_reflect]
-  have hrefl : ∀ j ∈ range (card α), (if hj : card α - 1 - j < card α then
-      Checked.div (card α : ℚ) ((card α : ℚ) - ↑(card α - 1 - j))
+    ← hreflect]
+  have hrefl : ∀ j ∈ range (card α), (if hj : card α ∸ 1 ∸ j < card α then
+      Checked.div (card α : ℚ) ((card α : ℚ) - ↑(card α ∸ 1 ∸ j))
         (sub_ne_zero_of_ne (Nat.cast_lt.2 hj).ne').isUnit else 0) =
       (card α : ℚ) * ((j : ℚ) + 1)⁻¹ := by
     intro j hj
     have hjn : j < card α := mem_range.1 hj
-    rw [dite_eq_left (by omega)]
-    have e : (card α : ℚ) - ↑(card α - 1 - j) = (j : ℚ) + 1 := by
-      rw [← Nat.cast_sub (by omega), show card α - (card α - 1 - j) = j + 1 by omega]
+    have hj' : card α ∸ 1 ∸ j < card α :=
+      Nat.monus_lt_of_lt (Nat.monus_lt (Nat.zero_lt_of_lt hjn) Nat.zero_lt_one)
+    rw [dite_eq_left hj']
+    have e : (card α : ℚ) - ↑(card α ∸ 1 ∸ j) = (j : ℚ) + 1 := by
+      rw [← Nat.cast_monus hj'.le, Nat.monus_monus,
+        Nat.monus_monus_cancel_of_le (show 1 + j ≤ card α by omega), Nat.add_comm 1 j]
       push_cast
       rfl
     simp only [e]
     rw [div_eq_mul_inv₀]
   rw [Finset.sum_congr rfl hrefl, ← mul_sum]
   obtain ⟨k, hk⟩ : ∃ k, card α = k + 1 := Nat.exists_eq_succ_of_ne_zero card_ne_zero
-  rw [hk, Nat.add_sub_cancel, sum_range_succ, mul_add]
+  rw [hk, Nat.add_one_monus_one, sum_range_succ, mul_add]
   push_cast
   rw [mul_inv_cancel₀]
 
@@ -434,7 +445,8 @@ whose weights `1 / ((card α - #s) * (card α).choose #s)` exist. Relevant to th
 identity. -/
 noncomputable def supSum (𝒜 : Finset (Finset α)) : ℚ :=
   ∑ s : {s : Finset α // s ≠ univ}, Checked.div (#(truncatedSup 𝒜 s.1) : ℚ)
-    ((card α - #s.1) * (card α).choose #s.1) (by exact isUnit_card_sub_mul_choose s.2)
+    (((card α : ℚ) - (#s.1 : ℚ)) * (card α).choose #s.1)
+    (by exact isUnit_card_sub_mul_choose s.2)
 
 lemma supSum_union_add_supSum_infs (𝒜 ℬ : Finset (Finset α)) :
     supSum (𝒜 ∪ ℬ) + supSum (𝒜 ⊼ ℬ) = supSum 𝒜 + supSum ℬ := by
@@ -470,13 +482,14 @@ lemma IsAntichain.le_infSum (h𝒜 : IsAntichain (· ⊆ ·) (𝒜 : Set (Finset
 variable [Nonempty α]
 
 @[simp] lemma supSum_singleton (hs : s ≠ univ) :
-    supSum ({s} : Finset (Finset α)) = card α * ∑ k ∈ range (card α - 1), ((k : ℚ) + 1)⁻¹ := by
+    supSum ({s} : Finset (Finset α)) = card α * ∑ k ∈ range (card α ∸ 1), ((k : ℚ) + 1)⁻¹ := by
   have hsn : #s < card α := (card_lt_iff_ne_univ s).2 hs
   rw [← add_left_inj (1 : ℚ), ← Fintype.sum_div_mul_card_choose_card α, eq_comm,
     ← sub_eq_iff_eq_add', supSum, ← sum_sub_distrib]
   simp_rw [← sub_div]
   rw [sum_subtype_eq_sum_dite (· ≠ univ) fun t ht ↦ Checked.div
-      ((card α : ℚ) - #(truncatedSup {s} t)) ((card α - #t) * (card α).choose #t)
+      ((card α : ℚ) - (#(truncatedSup {s} t) : ℚ))
+      (((card α : ℚ) - (#t : ℚ)) * (card α).choose #t)
       (isUnit_card_sub_mul_choose ht),
     ← sum_subset (subset_univ s.powerset) fun t _ ht ↦ ?_, sum_powerset]
   · rw [← binomial_sum_eq hsn]
@@ -484,9 +497,11 @@ variable [Nonempty α]
     have hin : i < card α := (mem_range_succ_iff.1 hi).trans_lt hsn
     rw [dite_eq_left hin]
     have hc : ∀ t ∈ powersetCard i s, (if ht : t ≠ univ then Checked.div
-        ((card α : ℚ) - #(truncatedSup {s} t)) ((card α - #t) * (card α).choose #t)
+        ((card α : ℚ) - (#(truncatedSup {s} t) : ℚ))
+        (((card α : ℚ) - (#t : ℚ)) * (card α).choose #t)
         (isUnit_card_sub_mul_choose ht) else 0) =
-        Checked.div ((card α : ℚ) - #s) ((card α - i) * (card α).choose i)
+        Checked.div ((card α : ℚ) - (#s : ℚ))
+          (((card α : ℚ) - (i : ℚ)) * (card α).choose i)
           (mul_ne_zero (sub_ne_zero_of_ne (Nat.cast_lt.2 hin).ne')
             (Nat.cast_ne_zero.2 (choose_pos hin.le).ne')).isUnit := by
       intro t ht
@@ -502,7 +517,7 @@ variable [Nonempty α]
 
 /-- The **Ahlswede-Zhang Identity**. -/
 lemma infSum_compls_add_supSum (𝒜 : Finset (Finset α)) :
-    infSum 𝒜ᶜˢ + supSum 𝒜 = card α * ∑ k ∈ range (card α - 1), ((k : ℚ) + 1)⁻¹ + 1 := by
+    infSum 𝒜ᶜˢ + supSum 𝒜 = card α * ∑ k ∈ range (card α ∸ 1), ((k : ℚ) + 1)⁻¹ + 1 := by
   rw [← Fintype.sum_div_mul_card_choose_card α]
   unfold infSum supSum
   let e : {t : Finset α // t ≠ univ} ≃ {s : Finset α // s.Nonempty} :=
@@ -510,12 +525,18 @@ lemma infSum_compls_add_supSum (𝒜 : Finset (Finset α)) :
       simp [Function.Involutive.coe_toPerm, ← compl_ne_univ_iff_nonempty]
   rw [← e.sum_comp, ← sum_add_distrib]
   refine Finset.sum_congr rfl fun t _ ↦ ?_
-  simp only [e, Equiv.subtypeEquiv_apply, Function.Involutive.coe_toPerm, ← compl_truncatedSup,
-    card_compl, Nat.cast_sub (card_le_univ _), choose_symm (card_le_univ _)]
+  have hcard (s : Finset α) : #sᶜ = card α ∸ #s := Finset.card_compl s
+  have hchoose : (card α).choose (card α ∸ #t.val) = (card α).choose #t.val :=
+    choose_symm (card_le_univ _)
+  change Checked.div (#(truncatedInf 𝒜ᶜˢ t.valᶜ) : ℚ)
+        (#t.valᶜ * (card α).choose #t.valᶜ) _ +
+      Checked.div (#(truncatedSup 𝒜 t.val) : ℚ)
+        (((card α : ℚ) - (#t.val : ℚ)) * (card α).choose #t.val) _ = _
+  simp only [← compl_truncatedSup, hcard, Nat.cast_monus (card_le_univ _), hchoose]
   rw [← add_div, sub_add_cancel]
 
 lemma supSum_of_univ_notMem (h𝒜₁ : 𝒜.Nonempty) (h𝒜₂ : univ ∉ 𝒜) :
-    supSum 𝒜 = card α * ∑ k ∈ range (card α - 1), ((k : ℚ) + 1)⁻¹ := by
+    supSum 𝒜 = card α * ∑ k ∈ range (card α ∸ 1), ((k : ℚ) + 1)⁻¹ := by
   set m := 𝒜.card with hm
   clear_value m
   induction m using Nat.strongRecOn generalizing 𝒜 with | ind m ih => _

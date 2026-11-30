@@ -29,9 +29,9 @@ example (p : Nat → Prop) (a b : Nat) (h₁ : p (b + a) → p (a + b)) (h₂ : 
 
 -- `simp` and `rw`, alone, can't close this goal. But `simp_rw` can
 example {a : Nat}
-  (h1 : ∀ a b : Nat, a - 1 ≤ b ↔ a ≤ b + 1)
+  (h1 : ∀ a b : Nat, a ∸ 1 ≤ b ↔ a ≤ b + 1)
   (h2 : ∀ a b : Nat, a ≤ b ↔ ∀ c, c < a → c < b) :
-  (∀ b, a - 1 ≤ b) = ∀ b c : Nat, c < a → c < b + 1 := by
+  (∀ b, a ∸ 1 ≤ b) = ∀ b c : Nat, c < a → c < b + 1 := by
   simp_rw [h1, h2]
 
 set_option linter.unusedTactic false in

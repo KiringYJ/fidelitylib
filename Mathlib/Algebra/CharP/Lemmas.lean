@@ -29,11 +29,11 @@ include hp
 protected lemma add_pow_prime_pow_eq' (h : Commute x y) (n : ℕ) :
     (x + y) ^ p ^ n =
       x ^ p ^ n + y ^ p ^ n +
-        p * ∑ k ∈ Ioo 0 (p ^ n), x ^ k * y ^ (p ^ n - k) *
+        p * ∑ k ∈ Ioo 0 (p ^ n), x ^ k * y ^ (p ^ n ∸ k) *
           (Nat.euclideanDiv ((p ^ n).choose k) p hp.ne_zero : R) := calc
-  _ = ∑ k ∈ Icc 0 (p ^ n), x ^ k * y ^ (p ^ n - k) * (p ^ n).choose k := by
+  _ = ∑ k ∈ Icc 0 (p ^ n), x ^ k * y ^ (p ^ n ∸ k) * (p ^ n).choose k := by
     rw [h.add_pow, ← Nat.Ico_zero_eq_range, Ico_add_one_right_eq_Icc]
-  _ = x ^ p ^ n + y ^ p ^ n + ∑ k ∈ Ioo 0 (p ^ n), x ^ k * y ^ (p ^ n - k) * (p ^ n).choose k := by
+  _ = x ^ p ^ n + y ^ p ^ n + ∑ k ∈ Ioo 0 (p ^ n), x ^ k * y ^ (p ^ n ∸ k) * (p ^ n).choose k := by
     simp_rw [Icc_eq_cons_Ico zero_le, Ico_eq_cons_Ioo (pow_pos hp.pos _)]
     simp [-cons_eq_insert, add_assoc]
   _ = _ := by
@@ -49,23 +49,25 @@ protected lemma add_pow_prime_pow_eq (h : Commute x y) (n : ℕ) :
     (x + y) ^ p ^ n =
       x ^ p ^ n + y ^ p ^ n +
         p * x * y *
-          ∑ k ∈ Ioo 0 (p ^ n), x ^ (k - 1) * y ^ (p ^ n - k - 1) *
+          ∑ k ∈ Ioo 0 (p ^ n), x ^ (k ∸ 1) * y ^ (p ^ n ∸ k ∸ 1) *
           (Nat.euclideanDiv ((p ^ n).choose k) p hp.ne_zero : R) := by
   rw [h.add_pow_prime_pow_eq' hp, mul_assoc _ x, mul_assoc, mul_sum _ _ (_ * _)]
   congr! 3 with k hk
   obtain ⟨hk₀, hk⟩ := mem_Ioo.1 hk
-  rw [← mul_pow_sub_one (by lia), ← mul_pow_sub_one (n := p ^ n - k) (by lia)]
+  have factor (a : R) {m : ℕ} (hm : 0 < m) : a * a ^ (m ∸ 1) = a ^ m := by
+    rw [← pow_succ', Nat.monus_add_cancel_of_le hm]
+  rw [← factor x hk₀, ← factor y (m := p ^ n ∸ k) (by lia)]
   rw [(h.pow_left _).mul_mul_mul_comm, mul_assoc (x * y)]
 
 protected lemma add_pow_prime_eq' (h : Commute x y) :
-    (x + y) ^ p = x ^ p + y ^ p + p * ∑ k ∈ Ioo 0 p, x ^ k * y ^ (p - k) *
+    (x + y) ^ p = x ^ p + y ^ p + p * ∑ k ∈ Ioo 0 p, x ^ k * y ^ (p ∸ k) *
           (Nat.euclideanDiv (p.choose k) p hp.ne_zero : R) := by
   simpa using h.add_pow_prime_pow_eq' hp 1
 
 protected lemma add_pow_prime_eq (h : Commute x y) :
     (x + y) ^ p =
       x ^ p + y ^ p + p * x * y *
-        ∑ k ∈ Ioo 0 p, x ^ (k - 1) * y ^ (p - k - 1) *
+        ∑ k ∈ Ioo 0 p, x ^ (k ∸ 1) * y ^ (p ∸ k ∸ 1) *
           (Nat.euclideanDiv (p.choose k) p hp.ne_zero : R) := by
   simpa using h.add_pow_prime_pow_eq hp 1
 
@@ -87,7 +89,7 @@ include hp
 lemma add_pow_prime_pow_eq' :
     (x + y) ^ p ^ n =
       x ^ p ^ n + y ^ p ^ n +
-        p * ∑ k ∈ Ioo 0 (p ^ n), x ^ k * y ^ (p ^ n - k) *
+        p * ∑ k ∈ Ioo 0 (p ^ n), x ^ k * y ^ (p ^ n ∸ k) *
           (Nat.euclideanDiv ((p ^ n).choose k) p hp.ne_zero : R) :=
   (Commute.all x y).add_pow_prime_pow_eq' hp n
 
@@ -95,19 +97,19 @@ lemma add_pow_prime_pow_eq :
     (x + y) ^ p ^ n =
       x ^ p ^ n + y ^ p ^ n +
         p * x * y *
-          ∑ k ∈ Ioo 0 (p ^ n), x ^ (k - 1) * y ^ (p ^ n - k - 1) *
+          ∑ k ∈ Ioo 0 (p ^ n), x ^ (k ∸ 1) * y ^ (p ^ n ∸ k ∸ 1) *
           (Nat.euclideanDiv ((p ^ n).choose k) p hp.ne_zero : R) :=
   (Commute.all x y).add_pow_prime_pow_eq hp n
 
 lemma add_pow_prime_eq' :
-    (x + y) ^ p = x ^ p + y ^ p + p * ∑ k ∈ Ioo 0 p, x ^ k * y ^ (p - k) *
+    (x + y) ^ p = x ^ p + y ^ p + p * ∑ k ∈ Ioo 0 p, x ^ k * y ^ (p ∸ k) *
           (Nat.euclideanDiv (p.choose k) p hp.ne_zero : R) :=
   (Commute.all x y).add_pow_prime_eq' hp
 
 theorem add_pow_prime_eq :
     (x + y) ^ p =
       x ^ p + y ^ p + p * x * y *
-        ∑ k ∈ Ioo 0 p, x ^ (k - 1) * y ^ (p - k - 1) *
+        ∑ k ∈ Ioo 0 p, x ^ (k ∸ 1) * y ^ (p ∸ k ∸ 1) *
           (Nat.euclideanDiv (p.choose k) p hp.ne_zero : R) :=
   (Commute.all x y).add_pow_prime_eq hp
 

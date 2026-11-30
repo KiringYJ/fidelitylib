@@ -119,8 +119,18 @@ theorem insertIdx_injective (n : ℕ) (x : α) :
   simpa using congr($hl |>.eraseIdx n)
 
 theorem take_insertIdx_eq_take_of_le (l : List α) x i j (h : i ≤ j) :
-    (l.insertIdx j x).take i = l.take i :=
-  ext_getElem (by grind) (by grind)
+    (l.insertIdx j x).take i = l.take i := by
+  induction i generalizing j l with
+  | zero => rfl
+  | succ i ih =>
+    cases j with
+    | zero => exact (Nat.not_succ_le_zero _ h).elim
+    | succ j =>
+      cases l with
+      | nil => rfl
+      | cons a l =>
+        simpa only [insertIdx_succ_cons, take_succ_cons] using
+          congrArg (a :: ·) (ih l j (Nat.le_of_succ_le_succ h))
 
 theorem take_eraseIdx_eq_take_of_le (l : List α) i j (h : i ≤ j) :
     (l.eraseIdx j).take i = l.take i :=

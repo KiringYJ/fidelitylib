@@ -6,6 +6,7 @@ Authors: Patience Ablett, Kevin Buzzard, Harald Carlens, Wayne Ng Kwing King, Mi
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.AlgebraicGeometry.ProjectiveSpectrum.Basic
 public import Mathlib.AlgebraicGeometry.ValuativeCriterion
@@ -52,7 +53,7 @@ lemma lift_awayMapₐ_awayMapₐ_surjective {d e : ℕ} {f : A} (hf : f ∈ 𝒜
     · exact hx ▸ hfg
   let x0 : NumDenSameDeg 𝒜 (.powers f) :=
   { deg := j * (d * (e + 1))
-    num := ⟨a * g ^ (j * (d - 1)), by
+    num := ⟨a * g ^ (j * (d ∸ 1)), by
       convert SetLike.mul_mem_graded ha (SetLike.pow_mem_graded _ hg)
       rw [this]
       cases d
@@ -247,10 +248,10 @@ theorem valuativeCriterion_existence_aux
   | mem x1 h =>
     obtain ⟨a, ai, hai, rfl⟩ := h
     simp only [smul_eq_mul] at hai
-    have H : (∏ i, x i ^ ai i) * x i₀ ^ (a * (d j - 1)) ∈ 𝒜 ((a * d i₀) • d j) := by
+    have H : (∏ i, x i ^ ai i) * x i₀ ^ (a * (d j ∸ 1)) ∈ 𝒜 ((a * d i₀) • d j) := by
       convert!
         SetLike.mul_mem_graded (SetLike.prod_pow_mem_graded 𝒜 d x ai fun _ _ ↦ hxdi _)
-          (SetLike.pow_mem_graded (a * (d j - 1)) (hxdi i₀)) using 2
+          (SetLike.pow_mem_graded (a * (d j ∸ 1)) (hxdi i₀)) using 2
       simp only [smul_eq_mul, hai]
       cases h : d j
       · cases (hdi j).ne' h
@@ -268,12 +269,12 @@ theorem valuativeCriterion_existence_aux
       simp only [OneMemClass.coe_one, one_mul, Submonoid.coe_mul, SubmonoidClass.coe_pow]
       cases h : d j
       · cases (hdi j).ne' h
-      · rw [Nat.add_sub_cancel]; ring
+      · rw [Nat.add_monus_cancel_right]; ring
     rw [map_div₀, div_le_iff₀ ((pow_pos ((Valuation.pos_iff _).mpr hunit.ne_zero) _).trans_eq
       (Valuation.map_pow _ _ _).symm), one_mul, ← pow_le_pow_iff_left₀ zero_le zero_le
         (mul_pos (hdi j) (Finset.prod_pos fun i _ => hdi i)).ne.symm]
     calc
-      _ = (∏ i, ψ i ^ (d i * ai i)) * ψ i₀ ^ (d i₀ * a * (d j - 1)) := by
+      _ = (∏ i, ψ i ^ (d i * ai i)) * ψ i₀ ^ (d i₀ * a * (d j ∸ 1)) := by
           simp only [ψ, ← map_pow, ← map_prod, ← map_mul]
           congr 2
           apply (show Function.Injective (algebraMap (Away 𝒜 (x j)) (Localization.Away (x j)))
@@ -297,7 +298,7 @@ theorem valuativeCriterion_existence_aux
             · simp; ring
           · ext i; congr 1; ring
           · ring
-      _ ≤ (∏ i : ι, ψ i₀ ^ (d i * ai i)) * ψ i₀ ^ (d i₀ * a * (d j - 1)) := by
+      _ ≤ (∏ i : ι, ψ i₀ ^ (d i * ai i)) * ψ i₀ ^ (d i₀ * a * (d j ∸ 1)) := by
           gcongr with i; exacts [fun i _ ↦ zero_le, zero_le, hi₀ i]
       _ = ψ i₀ ^ (d i₀ * a * d j) := by
           rw [Finset.prod_pow_eq_pow_sum, ← pow_add]

@@ -5,6 +5,7 @@ Authors: María Inés de Frutos-Fernández
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.RingTheory.DedekindDomain.AdicValuation
 
 /-!
@@ -91,7 +92,7 @@ theorem exists_lift_of_le_one {x : K} (H : ((maximalIdeal A).valuation K) x ≤ 
           (dvd_of_eq ((irreducible_iff_uniformizer _).mp hπ))
       have v_π_pos := zero_lt_iff.mpr ((maximalIdeal A).intValuation_ne_zero π hπ.ne_zero)
       exact (pow_le_pow_iff_right_of_lt_one₀ v_π_pos v_π_lt_one).mp H
-    use u * π ^ (n - m) * w.2
+    use u * π ^ (n ∸ m) * w.2
     rw [← h_frac, eq_div_iff, ← map_mul]
     congr 1
     rw [mul_assoc _ (w.2) _, ← mul_assoc (w.2) _, w.inv_val, one_mul,

@@ -5,6 +5,7 @@ Authors: Arthur Paulino, Kyle Miller
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SimpleGraph.Clique
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
 public import Mathlib.Combinatorics.SimpleGraph.Copy
@@ -418,7 +419,7 @@ lemma card_le_chromaticNumber_iff_forall_surjective [Fintype α] :
     by_contra! hi
     let D : G.Coloring {a // a ≠ i} := ⟨fun v ↦ ⟨C v, hi v⟩, (C.valid · <| congr_arg Subtype.val ·)⟩
     classical
-    exact Nat.notMem_of_lt_sInf ((Nat.sub_one_lt_of_lt <| card_pos_iff.2 ⟨i⟩).trans_le h)
+    exact Nat.notMem_of_lt_sInf ((Nat.monus_one_lt_of_lt <| card_pos_iff.2 ⟨i⟩).trans_le h)
       ⟨G.recolorOfEquiv (equivOfCardEq <| by simp) D⟩
   · simp only [chromaticNumber, Set.mem_ofPred_eq, le_iInf_iff, Nat.cast_le]
     rintro i ⟨C⟩
@@ -469,15 +470,15 @@ theorem eq_top_of_chromaticNumber_eq_card [Fintype V]
     (h : G.chromaticNumber = Fintype.card V) : G = ⊤ := by
   classical
   by_contra! hh
-  have : G.chromaticNumber ≤ Fintype.card V - 1 := by
+  have : G.chromaticNumber ≤ (Fintype.card V ∸ 1 : ℕ) := by
     obtain ⟨a, b, hne, _⟩ := ne_top_iff_exists_not_adj.mp hh
     apply chromaticNumber_le_iff_colorable.mpr
-    suffices G.Coloring (Finset.univ.erase b) by simpa using Coloring.colorable this
+    suffices G.Coloring (Finset.univ.erase b) by simpa using! Coloring.colorable this
     apply Coloring.mk (fun x ↦ if h' : x ≠ b then ⟨x, by simp [h']⟩ else ⟨a, by simp [hne]⟩)
     grind [Adj.ne', adj_symm]
-  rw [h, ← ENat.natCast_one, ← ENat.natCast_sub, ENat.natCast_le_natCast] at this
-  have := Fintype.one_lt_card_iff_nontrivial.mpr <| SimpleGraph.nontrivial_iff.mp ⟨_, _, hh⟩
-  grind
+  rw [h, ENat.natCast_le_natCast] at this
+  have hcard := Fintype.one_lt_card_iff_nontrivial.mpr <| SimpleGraph.nontrivial_iff.mp ⟨_, _, hh⟩
+  exact (Nat.monus_lt (Nat.zero_lt_one.trans hcard) Nat.zero_lt_one).not_ge this
 
 theorem chromaticNumber_eq_card_iff [Fintype V] :
     G.chromaticNumber = Fintype.card V ↔ G = ⊤ :=
@@ -601,7 +602,7 @@ theorem chromaticNumber [Fintype ι] (f : ∀ (i : ι), V i) :
 
 theorem colorable_of_cliqueFree (f : ∀ (i : ι), V i)
     (hc : (completeMultipartiteGraph V).CliqueFree n) :
-    (completeMultipartiteGraph V).Colorable (n - 1) := by
+    (completeMultipartiteGraph V).Colorable (n ∸ 1) := by
   cases n with
   | zero => exact absurd hc not_cliqueFree_zero
   | succ n =>

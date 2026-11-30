@@ -5,6 +5,7 @@ Authors: Mitchell Horner
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Floor.Semiring
 public import Mathlib.Combinatorics.SimpleGraph.Copy
 
@@ -186,7 +187,7 @@ lemma card_edgeFinset_of_isExtremal_free (h : G.IsExtremal H.Free) :
 `extremalNumber (card V-1) H` many edges. -/
 theorem card_edgeFinset_deleteIncidenceSet_le_extremalNumber
     [DecidableEq V] (h : H.Free G) (v : V) :
-    #(G.deleteIncidenceSet v).edgeFinset ≤ extremalNumber (card V - 1) H := by
+    #(G.deleteIncidenceSet v).edgeFinset ≤ extremalNumber (card V ∸ 1) H := by
   rw [← card_edgeFinset_induce_compl_singleton, ← @card_unique ({v} : Set V), ← card_compl_set]
   apply card_edgeFinset_le_extremalNumber
   contrapose h

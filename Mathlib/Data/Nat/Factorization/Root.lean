@@ -5,6 +5,7 @@ Authors: Yaël Dillies
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Algebra.Order.Floor.Div
 public import Mathlib.Algebra.Order.Ring.Nat
 public import Mathlib.Data.Nat.Factorization.Defs
@@ -119,7 +120,7 @@ we special-case the following values:
 -/
 def ceilRoot (n a : ℕ) : ℕ :=
   if h : n = 0 ∨ a = 0 then 0
-  else a.factorization.prod fun p k ↦ p ^ Nat.euclideanDiv (k + n - 1) n (fun hn ↦ h (.inl hn))
+  else a.factorization.prod fun p k ↦ p ^ Nat.euclideanDiv (k + n ∸ 1) n (fun hn ↦ h (.inl hn))
 
 /-- The RHS is a noncomputable version of `Nat.ceilRoot` with better order-theoretic
 properties. -/

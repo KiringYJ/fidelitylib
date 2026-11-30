@@ -5,6 +5,7 @@ Authors: Damiano Testa
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Polynomial.Degree.TrailingDegree
 public import Mathlib.Algebra.Polynomial.EraseLead
 
@@ -35,7 +36,7 @@ variable {R : Type*} [Semiring R] {f : R[X]}
 This is the map used by the embedding `revAt`.
 -/
 def revAtFun (N i : ℕ) : ℕ :=
-  ite (i ≤ N) (N - i) i
+  ite (i ≤ N) (N ∸ i) i
 
 theorem revAtFun_invol {N i : ℕ} : revAtFun N (revAtFun N i) = i := by
   unfold revAtFun
@@ -50,7 +51,7 @@ Essentially, this embedding is only used for `i ≤ N`.
 The advantage of `revAt N i` over `N - i` is that `revAt` is an involution.
 -/
 def revAt (N : ℕ) : Function.Embedding ℕ ℕ where
-  toFun i := ite (i ≤ N) (N - i) i
+  toFun i := ite (i ≤ N) (N ∸ i) i
   inj' := revAtFun_inj
 
 /-- We prefer to use the bundled `revAt` over unbundled `revAtFun`. -/
@@ -63,7 +64,7 @@ theorem revAt_invol {N i : ℕ} : (revAt N) (revAt N i) = i :=
   revAtFun_invol
 
 @[simp]
-theorem revAt_le {N i : ℕ} (H : i ≤ N) : revAt N i = N - i :=
+theorem revAt_le {N i : ℕ} (H : i ≤ N) : revAt N i = N ∸ i :=
   ite_eq_left H
 
 set_option backward.isDefEq.respectTransparency false in
@@ -75,7 +76,7 @@ theorem revAt_add {N O n o : ℕ} (hn : n ≤ N) (ho : o ≤ O) :
   rcases Nat.le.dest ho with ⟨o', rfl⟩
   repeat' rw [revAt_le (le_add_right rfl.le)]
   rw [add_assoc, add_left_comm n' o, ← add_assoc, revAt_le (le_add_right rfl.le)]
-  repeat' rw [add_tsub_cancel_left]
+  repeat' rw [Nat.add_monus_cancel_left]
 
 theorem revAt_zero (N : ℕ) : revAt N 0 = N := by simp
 
@@ -195,7 +196,7 @@ theorem eval₂_reflect_mul_pow (i : R →+* S) (x : S) [Invertible x] (N : ℕ)
   · simp
   · intro n r _ hnN
     simp only [revAt_le hnN, reflect_C_mul_X_pow, eval₂_X_pow, eval₂_C, eval₂_mul]
-    conv in x ^ N => rw [← Nat.sub_add_cancel hnN]
+    conv in x ^ N => rw [← Nat.monus_add_cancel_of_le hnN]
     rw [pow_add, ← mul_assoc, mul_assoc (i r), ← mul_pow, invOf_mul_self, one_pow, mul_one]
   · intros
     simp [*, add_mul]
@@ -222,7 +223,7 @@ theorem coeff_reverse (f : R[X]) (n : ℕ) : f.reverse.coeff n = f.coeff (revAt 
 
 @[simp]
 theorem coeff_zero_reverse (f : R[X]) : coeff (reverse f) 0 = leadingCoeff f := by
-  rw [coeff_reverse, revAt_le zero_le, tsub_zero, leadingCoeff]
+  rw [coeff_reverse, revAt_le zero_le, Nat.monus_zero, leadingCoeff]
 
 @[simp]
 theorem reverse_zero : reverse (0 : R[X]) = 0 :=
@@ -242,19 +243,19 @@ theorem reverse_natDegree_le (f : R[X]) : f.reverse.natDegree ≤ f.natDegree :=
 theorem natDegree_eq_reverse_natDegree_add_natTrailingDegree (f : R[X]) (hf : f ≠ 0) :
     f.natDegree = f.reverse.natDegree + f.natTrailingDegree := by
   apply le_antisymm
-  · refine tsub_le_iff_right.mp ?_
+  · refine Nat.monus_le_iff_le_add.mp ?_
     apply le_natDegree_of_ne_zero
     rw [reverse, coeff_reflect, ← revAt_le (f.natTrailingDegree_le_natDegree (hp := hf)),
       revAt_invol]
     exact coeff_natTrailingDegree_ne_zero hf
-  · rw [← le_tsub_iff_left f.reverse_natDegree_le]
+  · rw [← Nat.le_monus_iff_add_le' f.reverse_natDegree_le]
     apply natTrailingDegree_le_of_ne_zero
     have key := mt leadingCoeff_eq_zero.mp (mt reverse_eq_zero.mp hf)
     rwa [leadingCoeff, coeff_reverse, revAt_le f.reverse_natDegree_le] at key
 
 theorem reverse_natDegree (f : R[X]) (hf : f ≠ 0) :
-    f.reverse.natDegree = f.natDegree - f.natTrailingDegree := by
-  rw [f.natDegree_eq_reverse_natDegree_add_natTrailingDegree hf, add_tsub_cancel_right]
+    f.reverse.natDegree = f.natDegree ∸ f.natTrailingDegree := by
+  rw [f.natDegree_eq_reverse_natDegree_add_natTrailingDegree hf, Nat.add_monus_cancel_right]
 
 theorem reverse_leadingCoeff (f : R[X]) : f.reverse.leadingCoeff = f.trailingCoeff := by
   by_cases hf : f = 0

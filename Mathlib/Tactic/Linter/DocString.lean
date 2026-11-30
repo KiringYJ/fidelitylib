@@ -5,6 +5,7 @@ Authors: Michael Rothgang, Damiano Testa
 -/
 module
 
+public meta import Mathlib.Data.Nat.Monus.Defs
 -- Import this linter explicitly to ensure that
 -- this file has a valid copyright header and module docstring.
 public meta import Mathlib.Tactic.Linter.Header  -- shake: keep
@@ -176,7 +177,7 @@ def docStringLinter : Linter where run := withSetOptionIn fun stx ↦ do
     let endRange (n : Nat) : Syntax := .ofRange
       {start := docStx.getTailPos?.get!.unoffsetBy ⟨n⟩, stop := docStx.getTailPos?.get!.unoffsetBy ⟨n⟩}
     if docTrim.takeEnd 1 == ",".toSlice then
-      Linter.logLintIf linter.style.docString (endRange (docString.length - tail + 3))
+      Linter.logLintIf linter.style.docString (endRange (docString.length ∸ tail + 3))
         s!"error: doc-strings should not end with a comma"
     if tail + 1 != deIndentedDocString.length then
       Linter.logLintIf linter.style.docString (endRange 3)

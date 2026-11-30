@@ -5,6 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
+public import Mathlib.Data.Nat.Monus
 public import Mathlib.Data.Ordmap.Invariants
 
 /-!
@@ -610,7 +611,7 @@ theorem erase.valid [DecidableLE α] (x : α) {t} (h : Valid t) : Valid (erase x
   (Valid'.erase_aux x h).1
 
 theorem size_erase_of_mem [DecidableLE α] {x : α} {t a₁ a₂} (h : Valid' a₁ t a₂)
-    (h_mem : x ∈ t) : size (erase x t) = size t - 1 := by
+    (h_mem : x ∈ t) : size (erase x t) = size t ∸ 1 := by
   induction t generalizing a₁ a₂ with
   | nil =>
     contradiction
@@ -629,9 +630,8 @@ theorem size_erase_of_mem [DecidableLE α] {x : α} {t a₁ a₂} (h : Valid' a�
           (Or.inl (Exists.intro t_l.size (And.intro t_l_size h.bal.1)))]
       rw [t_ih_l, h.sz.1]
       have h_pos_t_l_size := pos_size_of_mem h.left.sz h_mem
-      revert h_pos_t_l_size; rcases t_l.size with - | t_l_size <;> intro h_pos_t_l_size
-      · cases h_pos_t_l_size
-      · simp [Nat.add_right_comm]
+      rw [size_node]
+      lia
     · rw [(Valid'.glue h.left h.right h.bal.1).2, h.sz.1]; rfl
     · have t_ih_r := t_ih_r' h_mem
       clear t_ih_l' t_ih_r'
@@ -641,9 +641,8 @@ theorem size_erase_of_mem [DecidableLE α] {x : α} {t a₁ a₂} (h : Valid' a�
           (Or.inr (Exists.intro t_r.size (And.intro t_r_size h.bal.1)))]
       rw [t_ih_r, h.sz.1]
       have h_pos_t_r_size := pos_size_of_mem h.right.sz h_mem
-      revert h_pos_t_r_size; rcases t_r.size with - | t_r_size <;> intro h_pos_t_r_size
-      · cases h_pos_t_r_size
-      · simp [Nat.add_assoc]
+      rw [size_node]
+      lia
 
 end Valid
 

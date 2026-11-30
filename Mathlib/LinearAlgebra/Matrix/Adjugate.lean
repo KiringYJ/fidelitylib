@@ -5,6 +5,7 @@ Authors: Anne Baanen
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Regular.Basic
 public import Mathlib.LinearAlgebra.Matrix.Symmetric
 public import Mathlib.LinearAlgebra.Matrix.MvPolynomial
@@ -126,7 +127,7 @@ theorem cramer_one : cramer (1 : Matrix n n α) = 1 := by
     rw [Matrix.one_eq_pi_single, Pi.single_comm]
 
 theorem cramer_smul (r : α) (A : Matrix n n α) :
-    cramer (r • A) = r ^ (Fintype.card n - 1) • cramer A :=
+    cramer (r • A) = r ^ (Fintype.card n ∸ 1) • cramer A :=
   LinearMap.ext fun _ => funext fun _ => det_updateCol_smul_left _ _ _ _
 
 @[simp]
@@ -273,7 +274,7 @@ theorem adjugate_mul (A : Matrix n n α) : adjugate A * A = A.det • (1 : Matri
     _ = _ := by rw [mul_adjugate Aᵀ, det_transpose, transpose_smul, transpose_one]
 
 theorem adjugate_smul (r : α) (A : Matrix n n α) :
-    adjugate (r • A) = r ^ (Fintype.card n - 1) • adjugate A := by
+    adjugate (r • A) = r ^ (Fintype.card n ∸ 1) • adjugate A := by
   rw [adjugate, adjugate, transpose_smul, cramer_smul]
   rfl
 
@@ -338,23 +339,23 @@ theorem _root_.AlgHom.map_adjugate {R A B : Type*} [CommSemiring R] [CommRing A]
     f.mapMatrix M.adjugate = Matrix.adjugate (f.mapMatrix M) :=
   f.toRingHom.map_adjugate _
 
-theorem det_adjugate (A : Matrix n n α) : (adjugate A).det = A.det ^ (Fintype.card n - 1) := by
+theorem det_adjugate (A : Matrix n n α) : (adjugate A).det = A.det ^ (Fintype.card n ∸ 1) := by
   -- get rid of the `- 1`
   rcases (Fintype.card n).eq_zero_or_pos with h_card | h_card
   · have : IsEmpty n := Fintype.card_eq_zero_iff.mp h_card
-    rw [h_card, Nat.zero_sub, pow_zero, adjugate_subsingleton, det_one]
-  replace h_card := tsub_add_cancel_of_le h_card.nat_succ_le
+    rw [h_card, Nat.zero_monus, pow_zero, adjugate_subsingleton, det_one]
+  replace h_card := Nat.monus_add_cancel_of_le h_card.nat_succ_le
   -- express `A` as an evaluation of a polynomial in n^2 variables, and solve in the polynomial ring
   -- where `A'.det` is non-zero.
   let A' := mvPolynomialX n n ℤ
-  suffices A'.adjugate.det = A'.det ^ (Fintype.card n - 1) by
+  suffices A'.adjugate.det = A'.det ^ (Fintype.card n ∸ 1) by
     rw [← mvPolynomialX_mapMatrix_aeval ℤ A, ← AlgHom.map_adjugate, ← AlgHom.map_det, ←
       AlgHom.map_det, ← map_pow, this]
   apply mul_left_cancel₀ (show A'.det ≠ 0 from det_mvPolynomialX_ne_zero n ℤ)
   calc
     A'.det * A'.adjugate.det = (A' * adjugate A').det := (det_mul _ _).symm
     _ = A'.det ^ Fintype.card n := by rw [mul_adjugate A', det_smul, det_one, mul_one]
-    _ = A'.det * A'.det ^ (Fintype.card n - 1) := by rw [← pow_succ', h_card]
+    _ = A'.det * A'.det ^ (Fintype.card n ∸ 1) := by rw [← pow_succ', h_card]
 
 @[simp]
 theorem adjugate_fin_zero (A : Matrix (Fin 0) (Fin 0) α) : adjugate A = 0 :=
@@ -481,16 +482,16 @@ theorem adjugate_pow (A : Matrix n n α) (k : ℕ) : adjugate (A ^ k) = adjugate
   | succ k IH => rw [pow_succ', adjugate_mul_distrib, IH, pow_succ]
 
 theorem det_smul_adjugate_adjugate (A : Matrix n n α) :
-    det A • adjugate (adjugate A) = det A ^ (Fintype.card n - 1) • A := by
+    det A • adjugate (adjugate A) = det A ^ (Fintype.card n ∸ 1) • A := by
   have : A * (A.adjugate * A.adjugate.adjugate) =
-      A * (A.det ^ (Fintype.card n - 1) • (1 : Matrix n n α)) := by
+      A * (A.det ^ (Fintype.card n ∸ 1) • (1 : Matrix n n α)) := by
     rw [← adjugate_mul_distrib, adjugate_mul, adjugate_smul, adjugate_one]
   rwa [← Matrix.mul_assoc, mul_adjugate, Matrix.mul_smul, Matrix.mul_one, Matrix.smul_mul,
     Matrix.one_mul] at this
 
 /-- Note that this is not true for `Fintype.card n = 1` since `1 - 2 = 0` and not `-1`. -/
 theorem adjugate_adjugate (A : Matrix n n α) (h : Fintype.card n ≠ 1) :
-    adjugate (adjugate A) = det A ^ (Fintype.card n - 2) • A := by
+    adjugate (adjugate A) = det A ^ (Fintype.card n ∸ 2) • A := by
   -- get rid of the `- 2`
   rcases h_card : Fintype.card n with _ | n'
   · subsingleton [Fintype.card_eq_zero_iff.mp h_card]
@@ -500,11 +501,11 @@ theorem adjugate_adjugate (A : Matrix n n α) (h : Fintype.card n ≠ 1) :
   -- express `A` as an evaluation of a polynomial in n^2 variables, and solve in the polynomial ring
   -- where `A'.det` is non-zero.
   let A' := mvPolynomialX n n ℤ
-  suffices adjugate (adjugate A') = det A' ^ (Fintype.card n - 2) • A' by
+  suffices adjugate (adjugate A') = det A' ^ (Fintype.card n ∸ 2) • A' by
     rw [← mvPolynomialX_mapMatrix_aeval ℤ A, ← AlgHom.map_adjugate, ← AlgHom.map_adjugate, this,
       ← AlgHom.map_det, ← map_pow (MvPolynomial.aeval fun p : n × n ↦ A p.1 p.2),
       AlgHom.mapMatrix_apply, AlgHom.mapMatrix_apply, Matrix.map_smul' _ _ _ (map_mul _)]
-  have h_card' : Fintype.card n - 2 + 1 = Fintype.card n - 1 := by simp [h_card]
+  have h_card' : Fintype.card n ∸ 2 + 1 = Fintype.card n ∸ 1 := by simp [h_card]
   have is_reg : IsSMulRegular (MvPolynomial (n × n) ℤ) (det A') := fun x y =>
     mul_left_cancel₀ (det_mvPolynomialX_ne_zero n ℤ)
   apply is_reg.matrix
@@ -513,7 +514,7 @@ theorem adjugate_adjugate (A : Matrix n n α) (h : Fintype.card n ≠ 1) :
 
 /-- A weaker version of `Matrix.adjugate_adjugate` that uses `Nontrivial`. -/
 theorem adjugate_adjugate' (A : Matrix n n α) [Nontrivial n] :
-    adjugate (adjugate A) = det A ^ (Fintype.card n - 2) • A :=
+    adjugate (adjugate A) = det A ^ (Fintype.card n ∸ 2) • A :=
   adjugate_adjugate _ <| Fintype.one_lt_card.ne'
 
 end Adjugate

@@ -5,6 +5,7 @@ Authors: Johannes Hölzl, Jens Wagemaker
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Algebra.Divisibility.Hom
 public import Mathlib.Algebra.Group.Irreducible.Lemmas
 public import Mathlib.Algebra.GroupWithZero.Equiv
@@ -189,8 +190,8 @@ theorem DvdNotUnit.ne {p q : M} (h : DvdNotUnit p q) : p ≠ q := by
 
 theorem pow_injective_of_not_isUnit {q : M} (hq : ¬IsUnit q)
     (hq' : q ≠ 0) : Function.Injective fun n : ℕ => q ^ n := by
-  refine .of_lt_imp_ne fun n m h => DvdNotUnit.ne ⟨pow_ne_zero n hq', q ^ (m - n), ?_, ?_⟩
-  · exact not_isUnit_of_not_isUnit_dvd hq (dvd_pow (dvd_refl _) (Nat.sub_pos_of_lt h).ne')
+  refine .of_lt_imp_ne fun n m h => DvdNotUnit.ne ⟨pow_ne_zero n hq', q ^ (m ∸ n), ?_, ?_⟩
+  · exact not_isUnit_of_not_isUnit_dvd hq (dvd_pow (dvd_refl _) (Nat.monus_pos_of_lt h).ne')
   · exact (pow_mul_pow_sub q h.le).symm
 
 theorem pow_inj_of_not_isUnit {q : M} (hq : ¬IsUnit q)

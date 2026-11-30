@@ -152,10 +152,13 @@ def runLinter (ctx : ContextInfo) (lctx : LocalContext) (expectedType? : Option 
   if overlaps.isEmpty then
     return none
   -- Sort the suggestions in a (somewhat) deterministic way.
-  let overlaps := overlaps.toArray.qsort (·.1.lt ·.1)
+  let overlaps := overlaps.toArray
+  let overlaps := overlaps.qsort (hi := overlaps.size ∸ 1) (·.1.lt ·.1)
   let sortedOverlaps : Std.HashMap (Array FVarId) (Array Expr) :=
     overlaps.foldl (init := {}) fun s (overlap, fvars) ↦ s.alter fvars (·.getD #[] |>.push overlap)
-  let sortedOverlaps := sortedOverlaps.toArray.qsort (Array.lex ·.2 ·.2 Expr.lt)
+  let sortedOverlaps := sortedOverlaps.toArray
+  let sortedOverlaps := sortedOverlaps.qsort (hi := sortedOverlaps.size ∸ 1)
+    (Array.lex ·.2 ·.2 Expr.lt)
   let mut msgs := #[]
   let mut needsDiamondMsg := false
   for (fvars, overlaps) in sortedOverlaps do

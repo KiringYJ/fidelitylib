@@ -5,6 +5,7 @@ Authors: Mitchell Horner
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.Pigeonhole
 public import Mathlib.Combinatorics.SimpleGraph.Bipartite
 public import Mathlib.Combinatorics.SimpleGraph.CompleteMultipartite
@@ -51,7 +52,8 @@ theorem between_verts_isBipartiteWith :
   exact between_isBipartiteWith (disjoint_compl_right)
 
 lemma le_card_edgeFinset_between_verts :
-    (#K.verts * (G.minDegree - #K.verts) : ℝ) ≤ #(G.between K.verts K.vertsᶜ).edgeFinset := by
+    (#K.verts * ((G.minDegree : ℝ) - (#K.verts : ℝ)) : ℝ) ≤
+      #(G.between K.verts K.vertsᶜ).edgeFinset := by
   rw [← isBipartiteWith_sum_degrees_eq_card_edges (between_verts_isBipartiteWith K),
     ← nsmul_eq_mul, ← sum_const, Nat.cast_sum]
   exact sum_le_sum (fun v hv ↦ sub_le_iff_le_add.mpr <|
@@ -65,7 +67,7 @@ adjacent to fewer than `#K.verts - (t' - t)` vertices in `K.verts`.
 This is an auxiliary lemma for the Erdős-Stone theorem. -/
 lemma degree_between_verts_lt_of_mem_sdiff
     {v : Fin n} (hv : v ∈ K.vertsᶜ \ filter K t) (ht'_pos : 0 < t') :
-    (G.between K.verts K.vertsᶜ).degree v < #K.verts - t' + t := by
+    (G.between K.verts K.vertsᶜ).degree v < #K.verts ∸ t' + t := by
   simp_rw [Finset.mem_sdiff, ErdosStone.filter, mem_filter, not_and_or, and_or_left,
     and_not_self_iff, false_or, not_forall, not_exists, not_and_or, not_forall, exists_prop] at hv
   obtain ⟨hv, p, hp, hs⟩ := hv
@@ -77,7 +79,7 @@ lemma degree_between_verts_lt_of_mem_sdiff
   rw [filter_disjiUnion, card_disjiUnion, sum_eq_sum_sdiff_singleton_add hp]
   apply add_lt_add_of_le_of_lt
   · conv_rhs =>
-      rw [K.card_verts, ← Nat.sub_one_mul, ← K.card_parts.resolve_right ht'_pos.ne',
+      rw [K.card_verts, ← Nat.monus_one_mul, ← K.card_parts.resolve_right ht'_pos.ne',
         ← card_singleton p, ← Finset.card_sdiff_of_subset (singleton_subset_iff.mpr hp),
         ← smul_eq_mul, ← sum_const,
         ← Finset.sum_congr rfl fun _ h ↦ K.card_mem_parts (mem_sdiff.mp h).1]
@@ -94,26 +96,26 @@ lemma degree_between_verts_lt_of_mem_sdiff
 
 lemma card_edgeFinset_between_verts_le (hr_pos : 0 < r) (ht'_pos : 0 < t') :
     (#(G.between K.verts K.vertsᶜ).edgeFinset : ℝ)
-      ≤ (n - #K.verts) * (#K.verts - (t' - t))
-        + #(filter K t) * (t' - t) :=
+      ≤ ((n : ℝ) - (#K.verts : ℝ)) * ((#K.verts : ℝ) - ((t' : ℝ) - (t : ℝ)))
+        + #(filter K t) * ((t' : ℝ) - (t : ℝ)) :=
   calc (#(G.between K.verts K.vertsᶜ).edgeFinset : ℝ)
     _ = ∑ v ∈ K.vertsᶜ \ filter K t, ((G.between K.verts K.vertsᶜ).degree v : ℝ)
       + ∑ v ∈ filter K t, ((G.between K.verts K.vertsᶜ).degree v : ℝ) := by
         rw [ErdosStone.filter, sum_sdiff (filter_subset _ K.vertsᶜ), eq_comm]
         exact_mod_cast isBipartiteWith_sum_degrees_eq_card_edges'
           (between_verts_isBipartiteWith K)
-    _ ≤ ∑ _ ∈ K.vertsᶜ \ filter K t, (#K.verts - t' + t : ℝ)
+    _ ≤ ∑ _ ∈ K.vertsᶜ \ filter K t, ((#K.verts : ℝ) - (t' : ℝ) + t : ℝ)
       + ∑ _ ∈ filter K t, (#K.verts : ℝ) := by
         apply add_le_add <;> refine sum_le_sum (fun v hv ↦ ?_)
-        · rw [← Nat.cast_sub ((Nat.le_mul_of_pos_left t' hr_pos).trans_eq K.card_verts.symm)]
+        · rw [← Nat.cast_monus ((Nat.le_mul_of_pos_left t' hr_pos).trans_eq K.card_verts.symm)]
           exact_mod_cast (degree_between_verts_lt_of_mem_sdiff K hv ht'_pos).le
         · exact_mod_cast isBipartiteWith_degree_le'
             (between_verts_isBipartiteWith K) (filter_subset_compl_verts K hv)
-    _ = (n - #K.verts) * (#K.verts - (t' - t))
-      + #(filter K t) * (t' - t) := by
+    _ = ((n : ℝ) - (#K.verts : ℝ)) * ((#K.verts : ℝ) - ((t' : ℝ) - (t : ℝ)))
+      + #(filter K t) * ((t' : ℝ) - (t : ℝ)) := by
         rw [sum_const, nsmul_eq_mul, card_sdiff_of_subset (filter_subset_compl_verts K),
-          Nat.cast_sub (card_le_card (filter_subset_compl_verts K)), card_compl,
-          Nat.cast_sub (card_le_univ K.verts), Fintype.card_fin, sum_const, nsmul_eq_mul, sub_mul,
+          Nat.cast_monus (card_le_card (filter_subset_compl_verts K)), card_compl,
+          Nat.cast_monus (card_le_univ K.verts), Fintype.card_fin, sum_const, nsmul_eq_mul, sub_mul,
           sub_add (#K.verts : ℝ) _ _, mul_sub (#(filter K t) : ℝ) _ _,
           ← sub_add, sub_add_eq_add_sub, sub_add_cancel]
 
@@ -122,23 +124,24 @@ lemma card_edgeFinset_between_verts_le (hr_pos : 0 < r) (ht'_pos : 0 < t') :
 This is an auxiliary lemma for the Erdős-Stone theorem. -/
 lemma mul_le_card_filter_mul (hr_pos : 0 < r) (ht'_pos : 0 < t')
     (hδ : G.minDegree ≥ (1 - 1 / (r : ℝ) + ε) * n)
-    {N : ℕ} (hN : (N + r * t') * (t' - t) ≤ n * (r * t' * ε - t)) :
-    (N * (t' - t) : ℝ) ≤ (#(filter K t) * (t' - t) : ℝ) :=
-  calc (N * (t' - t) : ℝ)
-    _ ≤ n * (r * t' * ε - t) - r * t' * (t' - t) := by
+    {N : ℕ} (hN : (N + r * t') * ((t' : ℝ) - (t : ℝ)) ≤ n * (r * t' * ε - (t : ℝ))) :
+    (N * ((t' : ℝ) - (t : ℝ)) : ℝ) ≤ (#(filter K t) * ((t' : ℝ) - (t : ℝ)) : ℝ) :=
+  calc (N * ((t' : ℝ) - (t : ℝ)) : ℝ)
+    _ ≤ n * (r * t' * ε - (t : ℝ)) - r * t' * ((t' : ℝ) - (t : ℝ)) := by
         rw [← add_sub_cancel_right (N : ℝ) (r * t' : ℝ), sub_mul]
         exact sub_le_sub_right hN _
-    _ = #K.verts * ((1 - 1 / (r : ℝ) + ε) * n - #K.verts)
-      - (n - #K.verts) * (#K.verts - (t' - t)) := by
+    _ = #K.verts * ((1 - 1 / (r : ℝ) + ε) * n - (#K.verts : ℝ))
+      - ((n : ℝ) - (#K.verts : ℝ)) * ((#K.verts : ℝ) - ((t' : ℝ) - (t : ℝ))) := by
         conv_rhs => rw [sub_eq_add_neg, ← neg_mul, neg_sub, sub_mul, mul_sub, ← add_sub_assoc,
           mul_sub, ← add_sub_assoc, sub_add_cancel, sub_right_comm, ← mul_assoc, ← mul_rotate,
           mul_assoc, ← mul_sub, mul_add, mul_sub (#K.verts : ℝ) _ _, mul_one,
           sub_add_eq_add_sub, add_sub_assoc, add_sub_sub_cancel, K.card_verts, Nat.cast_mul,
           mul_one_div₀, mul_div_cancel_left₀ (t' : ℝ), sub_add_sub_cancel]
-    _ ≤ #K.verts * (G.minDegree - #K.verts) - (n - #K.verts) * (#K.verts - (t' - t)) :=
+    _ ≤ #K.verts * ((G.minDegree : ℝ) - (#K.verts : ℝ)) -
+      ((n : ℝ) - (#K.verts : ℝ)) * ((#K.verts : ℝ) - ((t' : ℝ) - (t : ℝ))) :=
         sub_le_sub_right (mul_le_mul_of_nonneg_left
           (sub_le_sub_right hδ _) (#K.verts).cast_nonneg) _
-    _ ≤ #(filter K t) * (t' - t) :=
+    _ ≤ #(filter K t) * ((t' : ℝ) - (t : ℝ)) :=
         sub_left_le_of_le_add <| (le_card_edgeFinset_between_verts K).trans
           (card_edgeFinset_between_verts_le K hr_pos ht'_pos)
 
@@ -163,7 +166,7 @@ are least `t` vertices in the fiber `ErdosStone.filter.pi A · = y`.
 This is an auxiliary theorem for the Erdős-Stone theorem. -/
 theorem filter.pi.exists_le_card_fiber (hr_pos : 0 < r) (ht'_pos : 0 < t')
     (ht_lt_t' : t < t') (hδ : G.minDegree ≥ (1 - 1 / (r : ℝ) + ε) * n)
-    (hN : (t'.choose t ^ r * t + r * t') * (t' - t) ≤ n * (r * t' * ε - t)) :
+    (hN : (t'.choose t ^ r * t + r * t') * ((t' : ℝ) - (t : ℝ)) ≤ n * (r * t' * ε - (t : ℝ))) :
     ∃ y : K.parts.pi (·.powersetCard t), t ≤ #{ w | filter.pi K w = y } := by
   have : Nonempty (K.parts.pi (·.powersetCard t)) := by
     simp_rw [nonempty_coe_sort, pi_nonempty, powersetCard_nonempty]
@@ -181,9 +184,9 @@ theorem filter.pi.exists_le_card_fiber (hr_pos : 0 < r) (ht'_pos : 0 < t')
     _ ≤ t'.choose t ^ r * t := by
         rw [prod_const, K.card_parts.resolve_right ht'_pos.ne']
     _ ≤ #(filter K t) := by
-        refine Nat.le_of_mul_le_mul_right ?_ (Nat.sub_pos_of_lt ht_lt_t')
-        rw [← @Nat.cast_le ℝ, Nat.cast_mul _ (t' - t), Nat.cast_mul _ (t' - t),
-          Nat.cast_sub ht_lt_t'.le]
+        refine Nat.le_of_mul_le_mul_right ?_ (Nat.monus_pos_of_lt ht_lt_t')
+        rw [← @Nat.cast_le ℝ, Nat.cast_mul _ (t' ∸ t), Nat.cast_mul _ (t' ∸ t),
+          Nat.cast_monus ht_lt_t'.le]
         exact mul_le_card_filter_mul K hr_pos ht'_pos hδ (mod_cast hN)
 
 end ErdosStone
@@ -223,31 +226,32 @@ public theorem eventually_completeEquipartiteGraph_isContained_of_minDegree
         exact hn
       -- if `r > 1` then `G` satisfies the inductive hypothesis
       · -- choose `ε'` to ensure `G.minDegree` is large enough
-        have hr₁ : IsUnit ((r - 1 : ℕ) : ℝ) := (Nat.cast_ne_zero.mpr (by omega)).isUnit
+        have hr₁_pos : 0 < r ∸ 1 := Nat.monus_pos_of_lt (Nat.lt_of_le_of_ne hr_pos hr_ne_1.symm)
+        have hr₁ : IsUnit ((r ∸ 1 : ℕ) : ℝ) := (Nat.cast_ne_zero.mpr hr₁_pos.ne').isUnit
         have hr₀ : IsUnit (r : ℝ) := (Nat.cast_ne_zero.mpr hr).isUnit
-        let ε' := 1 / (((r - 1 : ℕ) : ℝ) * (r : ℝ)) + ε
+        let ε' := 1 / (((r ∸ 1 : ℕ) : ℝ) * (r : ℝ)) + ε
         have hε' : 0 < ε' := by positivity
         have ⟨N', ih⟩ := eventually_atTop.mp <|
-          eventually_completeEquipartiteGraph_isContained_of_minDegree hε' (r - 1) t' (by omega)
+          eventually_completeEquipartiteGraph_isContained_of_minDegree hε' (r ∸ 1) t' hr₁_pos.ne'
         refine ⟨N', fun n hn {G} _ hδ ↦ ?_⟩
-        have hsub : (1 / ((r - 1 : ℕ) : ℝ) - 1 / (r : ℝ)) =
-            1 / (((r - 1 : ℕ) : ℝ) * (r : ℝ)) := by
-          have h1 : (r : ℝ) - ↑(r - 1) = 1 := by rw [Nat.cast_pred hr_pos, sub_sub_cancel]
+        have hsub : (1 / ((r ∸ 1 : ℕ) : ℝ) - 1 / (r : ℝ)) =
+            1 / (((r ∸ 1 : ℕ) : ℝ) * (r : ℝ)) := by
+          have h1 : (r : ℝ) - ↑(r ∸ 1) = 1 := by rw [Nat.cast_monus_one hr_pos, sub_sub_cancel]
           rw [← one_div_mul_sub_mul_one_div_eq_one_div_add_one_div (ha := hr₁) (hb := hr₀), h1,
             mul_one, one_div_mul_one_div₀]
-        have hδ' : G.minDegree ≥ (1 - 1 / ((r - 1 : ℕ) : ℝ) + ε') * n := by
-          have key : (1 - 1 / ((r - 1 : ℕ) : ℝ) + ε' : ℝ) = 1 - 1 / (r : ℝ) + ε := by
+        have hδ' : G.minDegree ≥ (1 - 1 / ((r ∸ 1 : ℕ) : ℝ) + ε') * n := by
+          have key : (1 - 1 / ((r ∸ 1 : ℕ) : ℝ) + ε' : ℝ) = 1 - 1 / (r : ℝ) + ε := by
             simp only [ε', ← hsub]
             ring
           rw [key]
           exact hδ
-        rw [← Nat.succ_pred_eq_of_pos hr_pos]
+        rw [← Nat.succ_monus_one_of_pos hr_pos]
         exact ih n hn hδ'
     -- choose `N` at least `(t'.choose t ^ r * t + r * t') * (t '- t) / (r * t' * ε - t)` to
     -- satisfy the pigeonhole principle
-    have hgap : 0 < r * t' * ε - t := sub_pos.mpr ht_lt_rt'ε
+    have hgap : 0 < r * t' * ε - (t : ℝ) := sub_pos.mpr ht_lt_rt'ε
     let N := max (max 1 N')
-      ⌈(((t'.choose t : ℝ) ^ r * t + r * t') * ((t' : ℝ) - t)) / (r * t' * ε - t)⌉₊
+      ⌈(((t'.choose t : ℝ) ^ r * t + r * t') * ((t' : ℝ) - (t : ℝ))) / (r * t' * ε - (t : ℝ))⌉₊
     refine eventually_atTop.mpr ⟨N, fun n hn {G} _ hδ ↦ ?_⟩
     have : Nonempty (Fin n) := by
       rw [← Fin.pos_iff_nonempty]

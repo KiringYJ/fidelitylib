@@ -9,6 +9,7 @@ public import Mathlib.Data.Finset.Card
 public import Mathlib.Data.Finset.Union
 public import Mathlib.Data.List.OffDiag
 public import Mathlib.Data.Nat.Choose.Basic
+public import Mathlib.Data.Nat.Monus.Lemmas
 
 /-!
 # Finsets in product types
@@ -295,7 +296,7 @@ theorem diag_card : (diag s).card = s.card := by
   simp [diag]
 
 @[simp]
-theorem offDiag_card : (offDiag s).card = s.card * s.card - s.card := by
+theorem offDiag_card : (offDiag s).card = s.card * s.card ∸ s.card := by
   rw [← sq]
   rcases s with ⟨⟨s⟩, hs⟩
   apply List.length_offDiag
@@ -371,8 +372,8 @@ lemma card_product_filter_lt [LinearOrder α] :
   have disj : Disjoint u v := by grind [disjoint_left]
   have union : u.disjUnion v disj = s.offDiag := by grind
   have swap : #u = #v := Finset.card_equiv (Equiv.prodComm α α) (by grind)
-  have hcount : #u * 2 = #s * (#s - 1) := by
-    simpa only [card_disjUnion, ← swap, ← Nat.mul_two, offDiag_card, Nat.mul_sub_one]
+  have hcount : #u * 2 = #s * (#s ∸ 1) := by
+    simpa only [card_disjUnion, ← swap, ← Nat.mul_two, offDiag_card, Nat.mul_monus_one]
       using congrArg Finset.card union
   change #u = (#s).choose 2
   rw [Nat.choose_two_right, ← hcount, Nat.euclideanDiv_mul_right_cancel _ (by decide)]

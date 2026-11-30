@@ -5,6 +5,7 @@ Authors: Joël Riou
 -/
 module
 
+public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.AlgebraicTopology.SimplexCategory.Basic
 
 /-!
@@ -120,7 +121,7 @@ which is obtained as the `i`th iteration of `σ 0`. -/
 def σ₀Iter (i : ℕ) {n m : ℕ} (hi : n + i = m := by lia) : ⦋m⦌ ⟶ ⦋n⦌ :=
   Hom.mk
     { toFun j :=
-        if j.val < i then 0 else ⟨j.val - i, by lia⟩
+        if j.val < i then 0 else ⟨j.val ∸ i, by lia⟩
       monotone' _ _ _ := by grind [Fin.zero_le] }
 
 lemma σ₀Iter_coe_eq_of_lt (i : ℕ) {n m : ℕ}
@@ -131,7 +132,7 @@ lemma σ₀Iter_coe_eq_of_lt (i : ℕ) {n m : ℕ}
 set_option backward.isDefEq.respectTransparency.types false in
 lemma σ₀Iter_coe_eq_of_ge (i : ℕ) {n m : ℕ}
     (j : Fin (m + 1)) (hi : n + i = m := by lia) (hj : i ≤ j.val := by grind) :
-    dsimp% (σ₀Iter i hi j).val = j.val - i := by
+    dsimp% (σ₀Iter i hi j).val = j.val ∸ i := by
   dsimp [σ₀Iter, Hom.mk, ConcreteCategory.hom, Hom.toOrderHom]
   rw [ite_eq_right (by lia)]
 
@@ -139,7 +140,7 @@ lemma σ₀Iter_coe_eq_of_le (i : ℕ) {n m : ℕ}
     (j : Fin (m + 1)) (hi : n + i = m := by lia) (hj : j.val ≤ i := by grind) :
     dsimp% (σ₀Iter i hi j).val = 0 := by
   obtain rfl | hj := hj.eq_or_lt
-  · rw [σ₀Iter_coe_eq_of_ge .., tsub_self]
+  · rw [σ₀Iter_coe_eq_of_ge .., Nat.monus_self]
   · exact σ₀Iter_coe_eq_of_lt ..
 
 @[simp]
@@ -173,10 +174,11 @@ lemma σ₀Iter_succ (i : ℕ) {n m : ℕ} (h : n + (i + 1) = m) :
     · grind [Fin.predAbove_of_le_castSucc, Fin.coe_castPred, σ₀Iter_coe_eq_of_ge, tsub_self]
   · rw [σ₀Iter_coe_eq_of_ge .., coe_σ,
       Fin.predAbove_of_castSucc_lt _ _ ?_, Fin.val_pred,
-      σ₀Iter_coe_eq_of_ge .., Nat.sub_add_eq]
-    rw [Fin.lt_def, Fin.castSucc_zero, σ₀Iter_coe_eq_of_ge ..,
-      Fin.coe_ofNat_eq_mod, Nat.zero_mod]
-    lia
+      σ₀Iter_coe_eq_of_ge .., Nat.monus_add_eq]
+    · rfl
+    · rw [Fin.lt_def, Fin.castSucc_zero, σ₀Iter_coe_eq_of_ge ..,
+        Fin.coe_ofNat_eq_mod, Nat.zero_mod]
+      lia
 
 @[reassoc]
 lemma σ₀Iter_succ' (i : ℕ) {n m : ℕ} (h : n + i = m := by lia) :
@@ -203,7 +205,7 @@ lemma δ_σ₀Iter {n : ℕ} (i : Fin (n + 2)) (j : ℕ) {m : ℕ} (h : m + (j +
       simp
     · obtain rfl : j = k.val := by grind [dsimp% Fin.lt_def.1 hk']
       rw [Fin.succAbove_of_castSucc_lt _ _ (by lia),
-        σ₀Iter_coe_eq_of_lt .., tsub_self]
+        σ₀Iter_coe_eq_of_lt .., Nat.monus_self]
   · rw [σ₀Iter_coe_eq_of_lt j .., coe_δ]
     by_cases! hk' : i ≤ k.castSucc
     · rw [Fin.succAbove_of_le_castSucc _ _ hk', σ₀Iter_coe_eq_of_lt ..]

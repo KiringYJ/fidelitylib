@@ -74,7 +74,7 @@ example (h : (an + 42) ≠ 42) : (an : ℝ) + 42 ≠ 42 := mod_cast h
 example (n : ℤ) (h : n + 1 > 0) : ((n + 1 : ℤ) : ℚ) > 0 := mod_cast h
 
 -- testing the heuristic
-example (h : bn ≤ an) : an - bn = 1 ↔ (an - bn : ℤ) = 1 := by norm_cast
+example (h : bn ≤ an) : an ∸ bn = 1 ↔ (an : ℤ) - (bn : ℤ) = 1 := by norm_cast
 example (hb : bz ≠ 0)
     (h : (cz : ℚ) = Checked.div (az : ℚ) (bz : ℚ) (Int.cast_ne_zero.mpr hb).isUnit) :
     (cz : ℝ) = Checked.div (az : ℝ) (bz : ℝ) (Int.cast_ne_zero.mpr hb).isUnit := by
