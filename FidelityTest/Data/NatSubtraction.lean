@@ -29,6 +29,10 @@ example (_h : m ≤ n) : Int := n - m
 
 /-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
 #guard_msgs in
+#check 3 - 2
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
 #check (n - i : Int)
 
 /-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
@@ -97,6 +101,7 @@ example : Other := (i.natAbs : Other) - v
 example : ((2 : ℕ) : Int) - ((5 : ℕ) : Int) = -3 := rfl
 example : (2 - 5 : Int) = -3 := rfl
 example : (n : Int) - 1 = Int.sub n 1 := rfl
+example : (n : Int) - (2 + 3) = Int.sub n 5 := rfl
 example : (3 - 2) - i = Int.sub 1 i := rfl
 example : (fun x y => x - y) (0 : Int) (1 : Int) = -1 := rfl
 example : (1 : Fin 3) - 2 = 2 := rfl

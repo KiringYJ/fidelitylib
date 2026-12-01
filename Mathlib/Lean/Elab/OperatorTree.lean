@@ -477,29 +477,37 @@ them. Do not use the expected result alone to reinterpret two known operands. -/
 private def extendedSub? (maxType? : Option Expr) (f lhs rhs : Expr) :
     TermElabM (Option Expr) := do
   unless f.isConstOf ``HSub.hSub do return none
-  let lhsType ← inferType lhs
-  let rhsType ← inferType rhs
-  -- Tactic attributes elaborate schematic patterns such as `_ - _` without resolving instances.
-  if !(← read).ignoreTCFailures && maxType?.isNone && isUnknown (← instantiateMVars lhsType) &&
-      isUnknown (← instantiateMVars rhsType) then
-    tryPostpone
-    synthesizeSyntheticMVarsUsingDefault
-  let l ← instantiateMVars lhsType
-  let r ← instantiateMVars rhsType
+  let l ← instantiateMVars (← inferType lhs)
+  let r ← instantiateMVars (← inferType rhs)
   if (← isNatSubOperand l) || (← isNatSubOperand r) then rejectNatSub
   if (← isSubCarrier l `ENNReal) || (← isSubCarrier r `ENNReal) then
     throwError "no subtraction notation on ENNReal; use ENNReal.monus or cast explicitly to EReal"
-  unless (← getEnv).contains `EReal.sub do return none
-  let lE ← isSubCarrier l `EReal
-  let rE ← isSubCarrier r `EReal
-  if lE != rE && !isUnknown l && !isUnknown r then
-    if (← ambientBinaryOp? ``HSub ``HSub.hSub l r).isSome then return none
-  let mut checked := lE || rE
-  if !checked && isUnknown l && isUnknown r then
-    if let some ty := maxType? then
-      checked := ← isSubCarrier ty `EReal
-  unless checked do return none
-  return some (← checkedApp `EReal.sub #[lhs, rhs])
+  if (← getEnv).contains `EReal.sub then
+    let lE ← isSubCarrier l `EReal
+    let rE ← isSubCarrier r `EReal
+    if lE != rE && !isUnknown l && !isUnknown r then
+      if (← ambientBinaryOp? ``HSub ``HSub.hSub l r).isSome then return none
+    let mut checked := lE || rE
+    if !checked && isUnknown l && isUnknown r then
+      if let some ty := maxType? then
+        checked := ← isSubCarrier ty `EReal
+    if checked then return some (← checkedApp `EReal.sub #[lhs, rhs])
+  -- Tactic attributes elaborate schematic patterns such as `_ - _` without resolving instances.
+  let leftUnknown := isUnknown l
+  let rightUnknown := isUnknown r
+  if !(← read).ignoreTCFailures && (leftUnknown || rightUnknown) then
+    if maxType?.isNone && leftUnknown && rightUnknown then tryPostpone
+    -- Register the subtraction constraint before asking for defaults: a numeral can then
+    -- inherit the other operand's carrier, or be fixed to Nat by a heterogeneous instance.
+    let natural ← withoutModifyingState do
+      let application ← elabAppArgs f #[] #[Arg.expr lhs, Arg.expr rhs] none
+        (explicit := false) (ellipsis := false) (resultIsOutParamSupport := false)
+      synthesizeSyntheticMVarsUsingDefault
+      let args := application.getAppArgs
+      return (← isNatSubOperand (← instantiateMVars args[0]!)) ||
+        (← isNatSubOperand (← instantiateMVars args[1]!))
+    if natural then rejectNatSub
+  return none
 
 private def mkBinOp (rules : Rules) (maxType? : Option Expr) (lazy : Bool)
     (f lhs rhs : Expr) : TermElabM Expr := do

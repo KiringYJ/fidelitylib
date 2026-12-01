@@ -3,6 +3,25 @@ import Mathlib.Algebra.Module.ULift
 
 open Polynomial
 
+noncomputable example {R : Type*} [CommRing R] (r : R) : R[X] := C r * X - 1
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+noncomputable example {R : Type*} [CommRing R] (r : R) : R[X] := C r * X - (1 : ℕ)
+
+section
+@[default_instance high] local instance {R : Type*} [CommRing R] : HSub R[X] ℕ R[X] :=
+  ⟨fun p _ => p⟩
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+noncomputable example {R : Type*} [CommRing R] (r : R) : R[X] := C r * X - 1
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+noncomputable example {R : Type*} [CommRing R] (p : R[X]) : R[X] := p - 1
+end
+
 def p0 : ℕ[X] :=
   ⟨⟨{}, Pi.single 0 0, by intro; simp [Pi.single, Function.update_apply]⟩⟩
 example : reprStr p0 = "0" := by native_decide

@@ -28,8 +28,7 @@ A presentation of an `R`-algebra `S` is a distinguished family of generators and
      each relation to a polynomial in the generators.
 - `Algebra.Presentation.IsFinite`: A presentation is called finite if both variables and relations
   are finite.
-- `Algebra.Presentation.dimension`: The dimension of a presentation is the number of generators
-  minus the number of relations.
+- `Algebra.Presentation.dimension`: The natural monus of the generator and relation counts.
 - `Algebra.Presentation.mvPolynomial`: The canonical `R`-presentation of the polynomial algebra
   `MvPolynomial ι R`, with generators the variables `X i` for `i : ι` and no relations.
 
@@ -99,8 +98,8 @@ lemma quotientEquiv_symm (x : S) : P.quotientEquiv.symm x = P.σ x :=
 
 set_option linter.unusedVariables false in
 /--
-Dimension of a presentation defined as the cardinality of the generators
-minus the cardinality of the relations.
+The natural-valued dimension of a presentation is `Nat.card ι ∸ Nat.card σ`.
+For finite index types it is zero whenever there are at least as many relations as generators.
 
 Note: this definition is completely non-sensical for non-finite presentations and
 even then for this to make sense, you should assume that the presentation
@@ -225,7 +224,7 @@ lemma _root_.Algebra.Generators.ker_localizationAway :
     (Generators.localizationAway S r).ker = Ideal.span { C r * X () - 1 } := by
   have : aeval (S₁ := S) (Generators.localizationAway S r).val =
       (mvPolynomialQuotientEquiv S r).toAlgHom.comp
-        (Ideal.Quotient.mkₐ R (Ideal.span {C r * X () - 1})) := by
+        (Ideal.Quotient.mkₐ R _) := by
     ext x
     simp only [aeval_X, Generators.localizationAway_val, AlgHom.coe_comp,
       AlgEquiv.coe_toAlgHom, Ideal.Quotient.mkₐ_eq_mk, Function.comp_apply]
