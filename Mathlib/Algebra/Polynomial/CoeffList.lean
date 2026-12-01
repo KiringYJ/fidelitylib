@@ -97,18 +97,34 @@ theorem leadingCoeff_cons_eraseLead (h : P.nextCoeff ≠ 0) :
     withBotSucc_degree_eq_natDegree_add_one h₃, List.range_succ] using
     (Polynomial.eraseLead_coeff_of_ne · ·.ne)
 
+private theorem coeffList_getElem?_of_add_eq {i k : ℕ}
+    (h : i + k + 1 = P.degree.succ) : P.coeffList[i]? = some (P.coeff k) := by
+  have hrev : i + k + 1 = ((List.range P.degree.succ).map P.coeff).length := by
+    simpa only [List.length_range, List.length_map] using h
+  have hk : k < P.degree.succ := by omega
+  rw [coeffList, List.map_reverse, List.getElem?_reverse' hrev, List.getElem?_map,
+    List.getElem?_range hk, Option.map_some]
+
 @[simp]
 theorem coeffList_monomial {x : R} (hx : x ≠ 0) (n : ℕ) :
     (monomial n x).coeffList = x :: List.replicate n 0 := by
   have h := mt (Polynomial.monomial_eq_zero_iff x n).mp hx
-  apply List.ext_get (by classical simp [hx])
-  rintro (_ | k) _ h₁
-  · exact (coeffList_eq_cons_leadingCoeff h).rec (by simp_all)
-  · rw [List.length_cons, List.length_replicate] at h₁
-    have : ((monomial n) x).natDegree.succ = n + 1 := by
-      simp [Polynomial.natDegree_monomial_eq n hx]
-    simpa [coeffList, withBotSucc_degree_eq_natDegree_add_one h]
-      using Polynomial.coeff_monomial_of_ne _ (by lia)
+  have hd : (monomial n x).degree.succ = n + 1 := by
+    rw [withBotSucc_degree_eq_natDegree_add_one h, natDegree_monomial_eq n hx]
+  apply List.ext_getElem?
+  rintro (_ | k)
+  · rw [coeffList_getElem?_of_add_eq (i := 0) (k := n) (by simpa only [Nat.zero_add] using hd.symm),
+      coeff_monomial_same, List.getElem?_cons_zero]
+  · rw [List.getElem?_cons_succ]
+    by_cases hk : k < n
+    · obtain ⟨d, hdk⟩ := exists_add_of_le (Nat.succ_le_of_lt hk)
+      have hrev : k + 1 + d + 1 = (monomial n x).degree.succ := by omega
+      rw [coeffList_getElem?_of_add_eq hrev, coeff_monomial_of_ne _ (by omega),
+        List.getElem?_replicate_of_lt hk]
+    · have hnil : (monomial n x).coeffList.length ≤ k + 1 := by
+        rw [length_coeffList_eq_withBotSucc_degree, hd]
+        omega
+      rw [List.getElem?_eq_none hnil, List.getElem?_replicate, ite_eq_right hk]
 
 /-- Coefficients of a polynomial `P` are always the leading coefficient, some number of zeros, and
 then `coeffList P.eraseLead`. -/
@@ -136,28 +152,30 @@ theorem coeffList_eraseLead (h : P ≠ 0) :
   rintro (_ | k)
   · obtain ⟨w, h⟩ := (coeffList_eq_cons_leadingCoeff h)
     simp_all
-  simp only [coeffList, List.map_reverse]
+  rw [List.getElem?_cons_succ]
   by_cases! hkd : P.natDegree + 1 ≤ k + 1
-  · rw [List.getElem?_eq_none]
-      <;> simp <;> lia
+  · have hl : P.coeffList.length ≤ k + 1 := by
+      rwa [length_coeffList_eq_withBotSucc_degree, h₁]
+    have hr : (List.replicate n (0 : R) ++ P.eraseLead.coeffList).length ≤ k := by
+      rw [List.length_append, List.length_replicate, length_coeffList_eq_withBotSucc_degree, h₂]
+      omega
+    rw [List.getElem?_eq_none hl, List.getElem?_eq_none hr]
   obtain ⟨dk, hdk⟩ := exists_add_of_le (Nat.le_of_lt_succ hkd)
-  rw [List.getElem?_reverse (by simpa [withBotSucc_degree_eq_natDegree_add_one h] using hkd),
-    List.getElem?_cons_succ, List.length_map, List.length_range, List.getElem?_map,
-    List.getElem?_range (by lia), Option.map_some]
-  conv_lhs => arg 1; equals P.eraseLead.coeff dk =>
-    rw [eraseLead_coeff_of_ne (f := P) dk (by lia)]
-    congr
-    lia
+  have hrev : k + 1 + dk + 1 = P.degree.succ := by omega
+  rw [coeffList_getElem?_of_add_eq hrev, ← eraseLead_coeff_of_ne (f := P) dk (by omega)]
   by_cases! hkn : k < n
-  · simpa [List.getElem?_append, hkn] using coeff_eq_zero_of_natDegree_lt (by lia)
-  · rw [List.getElem?_append_right (List.length_replicate ▸ hkn),
-      List.length_replicate, List.getElem?_reverse, List.getElem?_map]
-    · rw [List.length_map, List.length_range,
-        List.getElem?_range (by lia), Option.map_some]
-      congr 2
-      lia
-    · simp
-      lia
+  · have hpre : k < (List.replicate n (0 : R)).length := by rwa [List.length_replicate]
+    rw [List.getElem?_append_left hpre, List.getElem?_replicate_of_lt hkn,
+      coeff_eq_zero_of_natDegree_lt (by omega)]
+  · have hpre : (List.replicate n (0 : R)).length ≤ k := by rwa [List.length_replicate]
+    have happ : (List.replicate n (0 : R) ++ P.eraseLead.coeffList)[k]? =
+        P.eraseLead.coeffList[k ∸ (List.replicate n (0 : R)).length]? :=
+      List.getElem?_append_right hpre
+    obtain ⟨j, hj⟩ := exists_add_of_le hkn
+    have hdj : k ∸ (List.replicate n (0 : R)).length = j := by
+      rw [List.length_replicate, hj, Nat.add_monus_cancel_left]
+    have hrev : j + dk + 1 = P.eraseLead.degree.succ := by omega
+    rw [happ, hdj, coeffList_getElem?_of_add_eq hrev]
 
 end Semiring
 

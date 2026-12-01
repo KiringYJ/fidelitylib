@@ -31,10 +31,10 @@ theorem euler_four_squares {R : Type*} [CommRing R] (a b c d x y z w : R) :
 
 /-- **Euler's four-square identity**, a version for natural numbers. -/
 theorem Nat.euler_four_squares (a b c d x y z w : ℕ) :
-    ((a : ℤ) * x - b * y - c * z - d * w).natAbs ^ 2 +
-      ((a : ℤ) * y + b * x + c * w - d * z).natAbs ^ 2 +
-      ((a : ℤ) * z - b * w + c * x + d * y).natAbs ^ 2 +
-      ((a : ℤ) * w + b * z - c * y + d * x).natAbs ^ 2 =
+    ((a : ℤ) * x - (b : ℤ) * y - (c : ℤ) * z - (d : ℤ) * w).natAbs ^ 2 +
+      ((a : ℤ) * y + b * x + c * w - (d : ℤ) * z).natAbs ^ 2 +
+      ((a : ℤ) * z - (b : ℤ) * w + c * x + d * y).natAbs ^ 2 +
+      ((a : ℤ) * w + b * z - (c : ℤ) * y + d * x).natAbs ^ 2 =
       (a ^ 2 + b ^ 2 + c ^ 2 + d ^ 2) * (x ^ 2 + y ^ 2 + z ^ 2 + w ^ 2) := by
   rw [← Int.natCast_inj]
   push_cast

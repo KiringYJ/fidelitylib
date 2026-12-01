@@ -269,7 +269,7 @@ lemma iteratedDerivWithin_smul {f : 𝕜 → 𝔸} {g : 𝕜 → F}
       · simp only [Nat.choose_succ_succ', add_smul, Finset.sum_add_distrib]
         nth_rw 3 [Finset.sum_range_succ]
         have : ∀ i ∈ Finset.range n, 1 ≤ n ∸ i := by simp; lia
-        simp +contextual [← iteratedDerivWithin_succ', ← n.sub_sub,
+        simp +contextual [← iteratedDerivWithin_succ', ← Nat.monus_monus n,
           Nat.monus_add_cancel_of_le, this]
         abel
       all_goals clear IH H U hU; fun_prop (disch := simp_all)
@@ -298,7 +298,8 @@ theorem iteratedDerivWithin_pow (m : ℕ) (k : ℕ) :
       cases le_or_gt k i <;> simp [Nat.descFactorial, ← add_mul, *]; lia
     obtain hik | hik := le_or_gt i k <;>
       simp +contextual [IH, iteratedDerivWithin_fun_id, h, hx, Finset.sum_range_succ,
-        show ∀ x ∈ Finset.range k, k + 1 ∸ x ≠ 0 by simp; lia, -Nat.descFactorial_succ,
+        show ∀ j ∈ Finset.range k, ¬ k < j from
+          fun _ hj ↦ Nat.not_lt_of_ge ((Finset.mem_range.mp hj).le), -Nat.descFactorial_succ,
         show ∀ x ∈ Finset.range k, k + 1 ∸ x ≠ 1 by simp; lia, this,
         Nat.descFactorial_eq_zero_iff_lt.mpr, hik,
         show k < i → i ∸ k = (i ∸ (k + 1) + 1) by lia]; ring

@@ -232,12 +232,14 @@ def peelArgsIff (l : List Name) : TacticM Unit := withMainContext do
       peelArgsIff hs
 
 elab_rules : tactic
-  | `(tactic| peel $[$num?:num]? $e:term $[with $l?* $n?]?) => withMainContext do
+  | `(tactic| peel $[$num?:num]? $e:term $[with $names?*]?) => withMainContext do
     /- we use `elabTermForApply` instead of `elabTerm` so that terms passed to `peel` can contain
     quantifiers with implicit bound variables without causing errors or requiring `@`. -/
     let e ← elabTermForApply e false
-    let n? := n?.bind fun n => if n.raw.isIdent then pure n.raw.getId else none
-    let l := (l?.getD #[]).map getNameOfIdent' |>.toList
+    let names := names?.getD #[]
+    let lastIdx := names.size ∸ 1
+    let n? := names[lastIdx]?.bind fun n => if n.raw.isIdent then pure n.raw.getId else none
+    let l := (names.extract 0 lastIdx).map getNameOfIdent' |>.toList
     -- If num is not present and if there are any provided variable names,
     -- use the number of variable names.
     let num? := num?.map (·.getNat) <|> if l.isEmpty then none else l.length

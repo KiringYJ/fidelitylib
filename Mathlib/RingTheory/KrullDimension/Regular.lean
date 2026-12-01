@@ -72,8 +72,14 @@ theorem supportDim_le_supportDim_quotSMulTop_succ_of_mem_jacobson {x : R}
           ((Fin.natCast_eq_mk (Nat.lt_of_add_left_lt hi)).trans_le (Nat.le_add_left 1 i)) hxq⟩⟩
     step := by exact fun _ ↦ q.strictMono (by simp)
   }
-  grw [Nat.le_monus_add (b := p.length) (a := 1), Nat.cast_add_one, supportDim, Order.krullDim,
-    ← le_iSup _ q']
+  have hq' : (q'.length : WithBot ℕ∞) ≤ supportDim R (QuotSMulTop x M) := by
+    unfold supportDim Order.krullDim
+    exact le_iSup (fun p ↦ (p.length : WithBot ℕ∞)) q'
+  calc
+    (p.length : WithBot ℕ∞) = (q'.length : WithBot ℕ∞) + 1 := by
+      rw [← Nat.cast_add_one,
+        show q'.length + 1 = p.length from Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero hp0)]
+    _ ≤ _ := add_le_add_left hq' 1
 
 set_option backward.isDefEq.respectTransparency.types false in
 omit [IsNoetherianRing R] in

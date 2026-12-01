@@ -109,8 +109,8 @@ set_option backward.privateInPublic true in
 private def cycleGraph.cycleCons (n : ℕ) : ∀ m : Fin (n + 3), (cycleGraph (n + 3)).Walk m 0
   | ⟨0, h⟩ => Walk.nil
   | ⟨m + 1, h⟩ =>
-    have hadj : (cycleGraph (n + 3)).Adj ⟨m + 1, h⟩ ⟨m, Nat.lt_of_succ_lt h⟩ := by
-      simp [cycleGraph_adj, Fin.ext_iff, Fin.sub_val_of_le]
+    have hadj : (cycleGraph (n + 3)).Adj ⟨m + 1, h⟩ ⟨m, Nat.lt_of_succ_lt h⟩ :=
+      pathGraph_le_cycleGraph (n := n + 3) (pathGraph_adj.mpr (Or.inr rfl))
     Walk.cons hadj (cycleGraph.cycleCons n ⟨m, Nat.lt_of_succ_lt h⟩)
 
 set_option backward.privateInPublic true in
@@ -182,9 +182,14 @@ lemma cycleGraph_isContained_iff {n : ℕ} (hn : 2 < n) :
     · have hne : x ≠ y := by simpa using hab.ne
       exact this hn hn' a p hp₁ hp₂ y hy x hx hab.symm (by lia) |>.symm
     rcases cycleGraph_adj'.mp hab with hab | hab
-    · simp_rw [show x = y + 1 by grind [Fin.sub_val_of_le]]
+    · have hval : ((⟨x, hx⟩ : Fin n) - ⟨y, hy⟩).val = x ∸ y :=
+        Fin.sub_val_of_le hle.le
+      rw [hval] at hab
+      simp_rw [show x = y + 1 by lia]
       exact p.isChain_adj_support.getElem _ _ |>.symm
-    · rw [Fin.coe_sub_iff_lt.mpr hle] at hab
+    · have hval : ((⟨y, hy⟩ : Fin n) - ⟨x, hx⟩).val = n + y ∸ x :=
+        Fin.coe_sub_iff_lt.mpr hle
+      rw [hval] at hab
       simp_rw [show x = n ∸ 1 by lia, show y = 0 by lia, Fin.succ_mk, show n ∸ 1 + 1 = n by lia]
       simp [← hp₂, hp₁.not_nil]
   · have hlen : p.tail.support.length = n := by grind [length_tail_add_one]

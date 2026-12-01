@@ -269,8 +269,8 @@ theorem y_zpow_pos {a : Solution₁ d} (hax : 0 < a.x) (hay : 0 < a.y) {n : ℤ}
     0 < (a ^ n).y := by
   lift n to ℕ using hn.le
   norm_cast at hn ⊢
-  rw [← Nat.succ_pred_eq_of_pos hn]
-  exact y_pow_succ_pos hax hay _
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hn)
+  exact y_pow_succ_pos hax hay k
 
 /-- If `(x, y)` is a solution with `x` positive, then all its powers have positive `x`. -/
 theorem x_zpow_pos {a : Solution₁ d} (hax : 0 < a.x) (n : ℤ) : 0 < (a ^ n).x := by

@@ -255,7 +255,9 @@ lemma exists_map_eq_of_sorted_nonempty_iff_sbtw {l : List P} (hl : l ≠ []) :
           fun h ↦ ?_⟩
   · rw [← hl'l]
     rcases hla with hla | hla
-    · grind [List.pairwise_iff_forall_sublist]
+    · have hlen : (l'.map (lineMap (l.head hl) (l.getLast hl))).length = 1 := hl'l.symm ▸ hla
+      obtain ⟨x, hx⟩ := List.length_eq_one_iff.mp hlen
+      simp [hx]
     · exact (hl's.pairwise.imp LT.lt.ne).map _ fun _ _ ↦ (lineMap_injective _ hla).ne
   · rw [List.Sbtw, ← exists_map_eq_of_sorted_nonempty_iff_wbtw hl] at h
     rcases h with ⟨⟨l', hl's, hl'l⟩, hp⟩

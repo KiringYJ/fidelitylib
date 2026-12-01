@@ -427,10 +427,18 @@ theorem length_alternatingWord (i i' : B) (m : ℕ) :
 
 lemma getElem_alternatingWord (i j : B) (p k : ℕ) (hk : k < p) :
     (alternatingWord i j p)[k]'(by simp [hk]) = (if Even (p + k) then i else j) := by
-  revert k
-  induction p with
-  | zero => grind
-  | succ n h => grind [CoxeterSystem.alternatingWord_succ']
+  induction p generalizing k with
+  | zero => exact (Nat.not_lt_zero _ hk).elim
+  | succ p ih =>
+    cases k with
+    | zero =>
+      by_cases he : Even p <;> simp [alternatingWord_succ', Nat.even_add_one, he]
+    | succ k =>
+      have he : Even (p.succ + k.succ) ↔ Even (p + k) := by
+        rw [show p.succ + k.succ = p + k + 2 by omega, Nat.even_add]
+        simp
+      simpa only [alternatingWord_succ', List.getElem_cons_succ, he] using
+        ih k (Nat.lt_of_succ_lt_succ hk)
 
 lemma getElem_alternatingWord_swapIndices (i j : B) (p k : ℕ) (h : k + 1 < p) :
      (alternatingWord i j p)[k + 1]'(by simp [h]) =

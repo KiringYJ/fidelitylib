@@ -95,10 +95,12 @@ theorem exist_ltSeries_mem_one_of_mem_last (p : LTSeries (PrimeSpectrum R))
       rw [Fin.last, hp, h0, zero_add]
       exact Fin.natCast_eq_mk (Nat.one_lt_succ_succ 0)
     simpa [h1, hp] using! hx
+  have hp2 : 2 ≤ p.length := hp.symm ▸ Nat.succ_le_succ (Nat.pos_of_ne_zero h0)
+  have hfirst : p.length ∸ 2 < p.length ∸ 1 :=
+    (Nat.monus_lt_monus_iff_left_of_le hp2).2 (Nat.lt_succ_self 1)
   obtain ⟨q, hxq, h2, hq⟩ : ∃ q : PrimeSpectrum R, x ∈ q.1 ∧ p ⟨p.length ∸ 2, _⟩ < q ∧ q < p.last :=
-    (p ⟨p.length ∸ 1, p.length.sub_lt_succ 1⟩).exist_mem_one_of_mem_two
-      (p.strictMono (Nat.monus_one_lt (by simpa [hp])))
-      (p.strictMono (Nat.monus_one_lt (by simp [hp]))) hx
+    (p ⟨p.length ∸ 1, Nat.monus_lt_succ p.length 1⟩).exist_mem_one_of_mem_two
+      (p.strictMono hfirst) (p.strictMono (Nat.monus_one_lt (n := p.length) (by simp [hp]))) hx
   obtain ⟨Q, hx, hQ, hh, hl⟩ := hn (p.eraseLast.eraseLast.snoc q h2) (by simpa using! hxq) <| by
     simpa [hp] using! Nat.succ_monus_one_of_ne_zero h0
   have h1 : 1 < Q.length + 1 := Nat.lt_of_monus_ne_zero (hQ.symm.trans_ne h0)

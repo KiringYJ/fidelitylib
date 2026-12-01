@@ -136,8 +136,11 @@ private lemma kraft_mcmillan_inequality_aux {S : Finset (List α)} [Fintype α] 
   apply le_trans (Finset.sum_le_sum (fun _ _ => sum_pow_length_filter_eq_le_card_mul))
   -- Summing these bounds over the interval s ∈ [r, r * maxLen] multiplies the term
   -- by the number of lengths. Since r ≥ 1, this count is at most r * maxLen.
-  rcases r with (_ | _ | r) <;> rcases maxLen with (_ | _ | maxLen)
-    <;> simp at * <;> norm_cast <;> simp
+  have hcard : (Finset.Icc r (r * maxLen)).card ≤ r * maxLen := by
+    rw [Nat.card_Icc, Nat.monus_le_iff_le_add]
+    exact Nat.add_le_add_left hr _
+  have hD : (Fintype.card α : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  simpa [← mul_pow, hD] using (Nat.cast_le (α := ℝ)).mpr hcard
 
 open Filter
 

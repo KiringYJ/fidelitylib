@@ -56,7 +56,7 @@ noncomputable def nonDegenerateEquiv :
       · simp only [not_le] at hj
         rw [objMk₁_of_le_castSucc _ _ (by simpa), objEquiv_symm_apply]
         change (i.predAbove j : ℕ) + 1 = _
-        rw [Fin.predAbove_of_castSucc_lt _ _ hj, Fin.val_pred]
+        rw [Fin.predAbove_of_castSucc_lt _ _ hj, Fin.val_pred_eq_monus_one]
         lia⟩) (by
     refine ⟨fun _ _ h ↦ ?_, fun ⟨⟨s₁, s₂⟩, hs⟩ ↦ ?_⟩
     · simpa using stdSimplex.objMk₁_injective (congr_arg (Prod.snd ∘ Subtype.val) h)

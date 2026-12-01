@@ -83,13 +83,23 @@ theorem isAdmissible_cons_iff : IsAdmissible m (a :: L) ↔
 theorem isAdmissible_iff_isChain_and_le : IsAdmissible m L ↔
     L.IsChain (· < ·) ∧ ∀ k, (h : k < L.length) → L[k] ≤ m + k := by
   induction L using List.twoStepInduction generalizing m with
-  | nil => grind
+  | nil => simp
   | singleton _ => simp
-  | cons_cons _ _ _ _ IH =>
-    simp_rw [isAdmissible_cons_cons_iff, IH, List.length_cons, and_assoc,
-      List.isChain_cons_cons, and_assoc, and_congr_right_iff, and_comm]
-    exact fun _ _ => ⟨fun h => by grind,
-      fun h => ⟨h 0 (by grind), fun k _ => (h (k + 1) (by grind)).trans (by grind)⟩⟩
+  | cons_cons a b L _ ih =>
+    rw [isAdmissible_cons_cons_iff, ih, List.isChain_cons_cons]
+    constructor
+    · rintro ⟨hab, ⟨chain, below⟩, ha⟩
+      refine ⟨⟨hab, chain⟩, ?_⟩
+      intro k hk
+      cases k with
+      | zero => exact ha
+      | succ k =>
+        simpa only [List.getElem_cons_succ, ← Nat.add_assoc, Nat.add_right_comm m 1 k] using
+          below k (Nat.lt_of_succ_lt_succ hk)
+    · rintro ⟨⟨hab, chain⟩, below⟩
+      refine ⟨hab, ⟨chain, fun k hk => ?_⟩, below 0 (Nat.zero_lt_succ _)⟩
+      simpa only [List.getElem_cons_succ, ← Nat.add_assoc, Nat.add_right_comm m 1 k] using
+        below (k + 1) (Nat.succ_lt_succ hk)
 
 theorem isAdmissible_iff_pairwise_and_le : IsAdmissible m L ↔
     L.Pairwise (· < ·) ∧ ∀ k, (h : k < L.length) → L[k] ≤ m + k := by
@@ -312,7 +322,19 @@ section MemIsAdmissible
 
 lemma IsAdmissible.simplicialEvalσ_succ_getElem (hL : IsAdmissible m L)
     {k : ℕ} {hk : k < L.length} : simplicialEvalσ L L[k] = simplicialEvalσ L (L[k] + 1) := by
-  induction L generalizing m k <;> grind [→ IsAdmissible.singleton]
+  induction L generalizing m k with
+  | nil => exact (Nat.not_lt_zero k hk).elim
+  | cons a L ih =>
+    cases k with
+    | zero =>
+      have hs : ∀ t ∈ L, a + 1 ≤ t := hL.head_lt
+      have ha := simplicialEvalσ_of_le_mem L a fun t ht => Nat.le_of_lt (hL.head_lt t ht)
+      have ha₁ := simplicialEvalσ_of_le_mem L (a + 1) hs
+      simp only [List.getElem_cons_zero, simplicialEvalσ, ha, ha₁, lt_irrefl, ite_false,
+        Nat.lt_succ_self, ite_true, Nat.succ_monus_one]
+    | succ k =>
+      exact congrArg (fun n => if a < n then n ∸ 1 else n)
+        (ih hL.of_cons (k := k) (hk := Nat.lt_of_succ_lt_succ hk))
 
 local grind_pattern IsAdmissible.simplicialEvalσ_succ_getElem =>
   IsAdmissible m L, simplicialEvalσ L L[k]

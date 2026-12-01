@@ -61,7 +61,7 @@ private theorem ZMod.erdos_ginzburg_ziv_prime (a : ι → ZMod p) (hs : #s = 2 *
   set N := Fintype.card {x // eval x (f₁ s a) = 0 ∧ eval x (f₂ s a) = 0}
   -- Zero is a common root to `f₁` and `f₂`, so `N` is nonzero
   let zero_sol : {x // eval x (f₁ s a) = 0 ∧ eval x (f₂ s a) = 0} :=
-    ⟨0, by simp [f₁, f₂, map_sum, (Fact.out : p.Prime).one_lt, tsub_eq_zero_iff_le]⟩
+    ⟨0, by simp [f₁, f₂, map_sum, (Fact.out : p.Prime).one_lt]⟩
   have hN₀ : 0 < N := @Fintype.card_pos _ _ ⟨zero_sol⟩
   have hs' : 2 * p ∸ 1 = Fintype.card s := by simp [hs]
   -- Chevalley-Warning gives us that `p ∣ n` because the total degrees of `f₁` and `f₂` are at most
@@ -159,9 +159,9 @@ theorem Int.erdos_ginzburg_ziv (a : ι → ℤ) (hs : 2 * n ∸ 1 ≤ #s) :
       calc
         _ ≤ (2 * m ∸ k) * n ∸ 1 := by gcongr; lia
         _ = (2 * (m * n) ∸ 1) ∸ ∑ t ∈ 𝒜, #t := by
-          rw [Nat.monus_mul, mul_assoc, tsub_right_comm,
+          rw [Nat.monus_mul, mul_assoc, Nat.monus_right_comm,
             sum_const_nat fun t ht ↦ (h𝒜 ht).2.1, h𝒜card]
-        _ ≤ #s ∸ #(𝒜.biUnion id) := by gcongr; exact card_biUnion_le
+        _ ≤ #s ∸ #(𝒜.biUnion id) := Nat.monus_le_monus hs card_biUnion_le
         _ ≤ #(s \ 𝒜.biUnion id) := le_card_sdiff ..
     -- So by the induction hypothesis on `n` we can find a new set `t` of size `n` and sum divisible
     -- by `n`.

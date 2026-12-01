@@ -303,13 +303,8 @@ set_option backward.defeqAttrib.useBackward true in
 @[reassoc]
 theorem δ_comp_σ_self {n} {i : Fin (n + 1)} :
     δ (Fin.castSucc i) ≫ σ i = 𝟙 ⦋n⦌ := by
-  rcases i with ⟨i, hi⟩
-  ext ⟨j, hj⟩
-  dsimp [σ, δ, Fin.predAbove, Fin.succAbove]
-  simp only [Fin.lt_def, Fin.dite_val, Fin.ite_val, Fin.val_pred]
-  split_ifs
-  any_goals simp
-  all_goals lia
+  ext j : 3
+  exact Fin.predAbove_succAbove i j
 
 @[reassoc]
 theorem δ_comp_σ_self' {n} {j : Fin (n + 2)} {i : Fin (n + 1)} (H : j = i.castSucc) :
@@ -321,11 +316,11 @@ set_option backward.defeqAttrib.useBackward true in
 /-- The second part of the third simplicial identity -/
 @[reassoc]
 theorem δ_comp_σ_succ {n} {i : Fin (n + 1)} : δ i.succ ≫ σ i = 𝟙 ⦋n⦌ := by
-  ext j
-  rcases i with ⟨i, _⟩
-  rcases j with ⟨j, _⟩
-  dsimp [δ, σ, Fin.succAbove, Fin.predAbove]
-  split_ifs <;> simp <;> simp at * <;> lia
+  ext j : 3
+  change i.predAbove (i.succ.succAbove j) = j
+  obtain h | h := le_or_gt j i
+  · rw [Fin.succAbove_succ_of_le _ _ h, Fin.predAbove_castSucc_of_le _ _ h]
+  · rw [Fin.succAbove_succ_of_lt _ _ h, Fin.predAbove_succ_of_le _ _ h.le]
 
 @[reassoc]
 theorem δ_comp_σ_succ' {n} {j : Fin (n + 2)} {i : Fin (n + 1)} (H : j = i.succ) :

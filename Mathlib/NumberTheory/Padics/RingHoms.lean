@@ -389,7 +389,7 @@ theorem appr_lt (x : ℤ_[p]) (n : ℕ) : x.appr n < p ^ n := by
         _ = p ^ (n + 1) := ?_
       · apply add_lt_add_of_lt_of_le (ih _)
         apply Nat.mul_le_mul_left
-        apply le_pred_of_lt
+        apply Nat.le_monus_one_of_lt
         apply ZMod.val_lt
       · rw [Nat.mul_monus, mul_one, ← _root_.pow_succ]
         apply Nat.add_monus_cancel_of_le (le_of_lt hp)

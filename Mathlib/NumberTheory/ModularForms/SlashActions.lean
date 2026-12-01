@@ -242,7 +242,7 @@ open Finset
 lemma prod_slash_sum_weights {ι : Type*} {k : ι → ℤ} {g : GL (Fin 2) ℝ} {f : ι → ℍ → ℂ}
     {s : Finset ι} :
     (∏ i ∈ s, f i) ∣[∑ i ∈ s, k i] g =
-      Checked.zpow |g.det.val| (#s - 1 : ℤ) (fun _ ↦ by exact isUnit_abs_det g) •
+      Checked.zpow |g.det.val| ((#s : ℤ) - 1) (fun _ ↦ by exact isUnit_abs_det g) •
         (∏ i ∈ s, f i ∣[k i] g) := by
   classical
   have hg := isUnit_abs_det g
@@ -259,13 +259,13 @@ lemma prod_slash_sum_weights {ι : Type*} {k : ι → ℤ} {g : GL (Fin 2) ℝ} 
     show ∑ i ∈ insert i t, k i = (k i) + ∑ i ∈ t, k i by grind, mul_slash, IH, mul_smul_comm,
       ← mul_smul]
     congr 1
-    have ht' : 1 + (#t - 1 : ℤ) = #t := by omega
+    have ht' : 1 + ((#t : ℤ) - 1) = #t := by omega
     simpa only [ht'] using (zpow_one_add₀ hg.ne_zero ((#t : ℤ) - 1)).symm
 
 lemma prod_slash {ι : Type*} {k : ℤ} {g : GL (Fin 2) ℝ} {f : ι → ℍ → ℂ}
     {s : Finset ι} :
     (∏ i ∈ s, f i) ∣[k * #s] g =
-      Checked.zpow |g.det.val| (#s - 1 : ℤ) (fun _ ↦ by exact isUnit_abs_det g) •
+      Checked.zpow |g.det.val| ((#s : ℤ) - 1) (fun _ ↦ by exact isUnit_abs_det g) •
         (∏ i ∈ s, f i ∣[k] g) := by
   have : k * (#s) = ∑ i ∈ s, k := by
     rw [Finset.sum_const, nsmul_eq_mul']

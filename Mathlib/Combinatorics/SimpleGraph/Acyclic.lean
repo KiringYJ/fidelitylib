@@ -143,10 +143,9 @@ lemma IsAcyclic.isTree_connectedComponent (h : G.IsAcyclic) (c : G.ConnectedComp
 
 theorem IsAcyclic.of_card_le_two (h : ENat.card V ≤ 2) : G.IsAcyclic := by
   intro v p hp
-  have := hp.three_le_length
-  have := Nat.cast_le.mp <| hp.support_nodup.length_le_enatCard.trans h
-  rw [List.length_tail, p.length_support] at this
-  lia
+  have hlen := Nat.cast_le.mp <| hp.support_nodup.length_le_enatCard.trans h
+  rw [p.length_tail_support] at hlen
+  exact (by decide : ¬ 3 ≤ 2) (hp.three_le_length.trans hlen)
 
 lemma IsAcyclic.of_subsingleton [Subsingleton V] {G : SimpleGraph V} : G.IsAcyclic :=
   .of_card_le_two <| ENat.card_le_one.trans one_le_two

@@ -452,7 +452,9 @@ def Path.reflect (p : Path N) : Path N where
   valid_move_seq := by
     refine List.isChain_map_of_isChain _ ?_ p.valid_move_seq
     intro x y h
-    simp_rw [Adjacent, Nat.dist, Cell.reflect, Fin.rev] at h ⊢
+    have hrev (i : Fin (N + 1)) : (i.rev : ℕ) = N ∸ i.val :=
+      Nat.succ_monus_succ N i.val
+    simp_rw [Adjacent, Nat.dist, Cell.reflect, hrev] at h ⊢
     lia
 
 set_option backward.isDefEq.respectTransparency false in
