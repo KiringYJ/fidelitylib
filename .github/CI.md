@@ -53,8 +53,10 @@ Mathematical statement fidelity is evaluated under the
 
 ## Operator fidelity
 
-`lake lint` runs the [Mathlib operator audit](../FidelityTest/Linter/OperatorFidelityFull.lean)
-before the environment linters. The test target also runs that audit. It
+`lake lint` runs the [Mathlib operator audit](../FidelityAudit.lean)
+before the environment linters. `FidelityTest.Linter.OperatorFidelityFull` builds the same
+audit module as part of `lake test`. Lake compiles the checker into `operatorFidelityPlugin`
+and loads it for the audit module. The checker
 loads private declarations and rejects retired dependencies in statements,
 predicate bodies, and mathematical data. The proof report records the
 declarations and ownership of proof uses and fails if traversal is incomplete.
@@ -74,7 +76,8 @@ The tactic scope also records `instSubNat` in Lean's elaboration and proof routi
 
 After building the companion packages, Fidelity CI runs
 `python3 scripts/operator_fidelity_packages.py` to audit `Archive`,
-`Counterexamples`, `Wanted`, `MathlibTest`, and `FidelityTest`. A failed package
+`Counterexamples`, `Wanted`, `MathlibTest`, and `FidelityTest`. The script obtains the native
+checker from `lake --json query operatorFidelityPlugin`. A failed package
 audit fails the CI job. To reproduce the check locally, build those targets and
 run the same script from the repository root. The deliberate negative fixture
 runs in its own regression target. See the

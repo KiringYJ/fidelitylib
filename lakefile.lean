@@ -93,6 +93,14 @@ lean_lib Mathlib where
   -- Enforce Mathlib's default linters and style options.
   leanOptions := mathlibLeanOptions
 
+/-- Native plugin containing the auditor and its transitive module objects. -/
+target operatorFidelityPlugin pkg : Dynlib := do
+  let some mod := pkg.findModule? `Mathlib.Tactic.Linter.OperatorFidelity
+    | error "could not find Mathlib.Tactic.Linter.OperatorFidelity"
+  let file := pkg.buildDir / "operator-fidelity-native" / s!"{mod.dynlibName}.{sharedLibExt}"
+  (← mod.linkInfoExport.fetch).mapM fun info =>
+    buildLeanSharedLibSync mod.dynlibName file info.objs info.libs info.args (plugin := true)
+
 -- NB. When adding further libraries, check if they should be excluded from `getLeanLibs` in
 -- `scripts/mk_all.lean`.
 lean_lib Cache where
@@ -105,6 +113,13 @@ lean_lib MathlibTest where
 lean_lib FidelityTest where
   globs := #[`FidelityTest.+]
   leanOptions := mathlibTestOptions
+
+/-- Run the package audit natively in a dedicated module. -/
+lean_lib FidelityAudit where
+  leanOptions := mathlibTestOptions
+  plugins := #[⟨.packageTarget .anonymous `operatorFidelityPlugin⟩]
+  -- Include the plugin trace in this module's build key.
+  platformIndependent := false
 
 /-- Build the inherited and Fidelity regression tests in a single Lake build. -/
 script testMathlib (args) do

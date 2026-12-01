@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import subprocess
 
@@ -19,7 +20,7 @@ TEST_EXCLUSIONS = {
 }
 
 
-def run_audit(package: str, modules: list[str], output_dir: Path, label: str) -> bool:
+def run_audit(package: str, modules: list[str], output_dir: Path, label: str, plugin: str) -> bool:
     source = output_dir / f"{label}.lean"
     log = output_dir / f"{label}.log"
     # Legacy imports load private definitions throughout the imported module graph.
@@ -34,7 +35,7 @@ def run_audit(package: str, modules: list[str], output_dir: Path, label: str) ->
     ]), encoding="utf-8")
 
     with log.open("wb") as stream:
-        result = subprocess.run(["lake", "env", "lean", str(source)], cwd=ROOT,
+        result = subprocess.run(["lake", "env", "lean", f"--plugin={plugin}", str(source)], cwd=ROOT,
                                 stdout=stream, stderr=subprocess.STDOUT, check=False)
     print(f"{label}: {len(modules)} imports, exit {result.returncode}. {log}", flush=True)
     if result.returncode == 0:
@@ -46,8 +47,8 @@ def run_audit(package: str, modules: list[str], output_dir: Path, label: str) ->
             collision = any("failed, environment already contains" in line for line in stream)
         if collision:
             middle = len(modules) // 2
-            left = run_audit(package, modules[:middle], output_dir, f"{label}-1")
-            right = run_audit(package, modules[middle:], output_dir, f"{label}-2")
+            left = run_audit(package, modules[:middle], output_dir, f"{label}-1", plugin)
+            right = run_audit(package, modules[middle:], output_dir, f"{label}-2", plugin)
             return left and right
     return False
 
@@ -63,6 +64,14 @@ def main() -> int:
     output_dir = ROOT / ".lake" / "operator-fidelity-packages"
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    query = subprocess.run(
+        ["lake", "--json", "query", "operatorFidelityPlugin"], cwd=ROOT,
+        stdout=subprocess.PIPE, text=True, encoding="utf-8", check=False,
+    )
+    if query.returncode:
+        return query.returncode
+    plugin = json.loads(query.stdout)
+
     success = True
     for package in args.packages or PACKAGES:
         modules = [package]
@@ -74,7 +83,7 @@ def main() -> int:
             modules = [module for module in modules if module not in TEST_EXCLUSIONS]
             if not modules:
                 raise SystemExit(f"No {package} source modules found.")
-        success = run_audit(package, modules, output_dir, package) and success
+        success = run_audit(package, modules, output_dir, package, plugin) and success
     return int(not success)
 
 

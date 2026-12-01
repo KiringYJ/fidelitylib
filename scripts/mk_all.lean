@@ -21,7 +21,7 @@ open Lean System.FilePath
 open Lake in
 /-- `getLeanLibs` returns the names (as an `Array` of `String`s) of all the libraries
 on which the current project depends.
-For `mathlib`, it excludes `Cache` and both test libraries and includes `Mathlib/Tactic`. -/
+For `mathlib`, it excludes the cache, tests, and audit driver, and includes `Mathlib/Tactic`. -/
 def getLeanLibs : IO (Array String) := do
   let (elanInstall?, leanInstall?, lakeInstall?) ← findInstall?
   let config ← MonadError.runEIO <| mkLoadConfig { elanInstall?, leanInstall?, lakeInstall? }
@@ -30,7 +30,7 @@ def getLeanLibs : IO (Array String) := do
   let package := ws.root
   let libs := (package.leanLibs.map (·.name)).map (·.toString)
   return if package.baseName == `mathlib then
-    libs.erase "Cache" |>.erase "MathlibTest" |>.erase "FidelityTest"
+    libs.erase "Cache" |>.erase "MathlibTest" |>.erase "FidelityTest" |>.erase "FidelityAudit"
       |>.push ("Mathlib".push pathSeparator ++ "Tactic")
   else
     libs
@@ -105,7 +105,7 @@ def mkAll : Cmd := `[Cli|
   mk_all VIA mkAllCLI; ["0.0.1"]
   "Generate a file importing all the files of a Lean folder. \
    By default, it generates the files for the Lean libraries of the package. \
-   For mathlib, it excludes `Cache` and both test libraries and includes `Mathlib/Tactic`. \
+   For mathlib, it excludes the cache, tests, and audit driver, and includes `Mathlib/Tactic`. \
    If you are working in a project downstream of mathlib, use `lake exe mk_all --lib MyProject`."
 
   FLAGS:
