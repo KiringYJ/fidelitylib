@@ -11,6 +11,7 @@ import Mathlib.Lean.ContextInfo
 public import Mathlib.Algebra.GroupWithZero.Units.Basic
 public import Mathlib.Data.Rat.Defs
 public import Mathlib.Data.Nat.Monus
+import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Lean.Expr.Basic
 public import Init.Data.String.Lemmas.Pattern.Memcmp
 import Mathlib.Util.AtomM
@@ -23,6 +24,8 @@ import all Lean.Elab.Tactic.Meta
 import all Lean.Elab.Term.TermElabM
 import all Lean.Meta.Basic
 import all Lean.CoreM
+import all Init.Data.Array.Basic
+import all Init.Data.List.Control
 import all Init.System.ST
 import all Init.System.IO
 
@@ -526,11 +529,19 @@ private def arithmetic (a b : Nat) (i j : Int) := (a.gcd b, a % b, i + j, i % j)
 private def indexes (a b : Fin 7) := (a - b, -b, a.rev)
 private def indexPred (a : Fin 7) (h : a ≠ 0) := a.pred h
 private def shifted (a : Fin (n + m)) (h : m ≤ a) := a.subNat m h
-private def words (a b : UInt32) (x y : BitVec 3) := (a - b, x - y)
+private def words (a b : UInt32) (x y : BitVec 3) := (a - b, x - y, -a, -x)
 private def suffix (s : String.Slice) (n : Nat) := s.drop n
 private def badSuffix (s : String.Slice) (n : Nat) := s.drop (Nat.pred n)
 private def slice (a : Array Nat) (i j : Nat) := a.extract i j
 private def badSlice (a : Array Nat) (i j : Nat) := a.extract (Nat.sub i j) j
+private def sourceColumn (fm : FileMap) (p : String.Pos.Raw) := (fm.toPosition p).column
+private def badSourceColumn (fm : FileMap) (a b : Nat) := (fm.toPosition ⟨Nat.sub a b⟩).column
+private def badSearchEquality (xs : Array Nat) (n : Nat) :=
+  @Array.finIdxOf? Nat ⟨fun a b => Nat.sub a b == n⟩ xs n
+private def badEraseKey (m : Std.HashMap Nat Nat) (a b : Nat) := m.erase (Nat.sub a b)
+private def badInsertedValue (xs : Array Nat) (a b : Nat) := xs.insertIdx 0 (Nat.sub a b)
+private def sortWithMonus (xs : Array Nat) := xs.qsort (· < ·) 0 (xs.size ∸ 1)
+private def sortWithCoreDefault (xs : Array Nat) := xs.qsort (· < ·)
 private def badWord (a : Nat) (x : BitVec 4) := BitVec.ofNat 4 (Nat.pred a) - x
 private def badRemainder (a b : Nat) := Nat.sub a b % b
 private def customHSub (_ : Unit) := @HSub.hSub Nat Nat Nat ⟨Nat.add⟩
@@ -538,13 +549,15 @@ private def customHSub (_ : Unit) := @HSub.hSub Nat Nat Nat ⟨Nat.add⟩
 set_option maxHeartbeats 0 in
 run_elab
   for name in #[``Nat.monus, ``monusNotation, ``discarded, ``signed, ``guardedDivision,
-      ``arithmetic, ``indexes, ``indexPred, ``shifted, ``words, ``slice, ``suffix, ``customHSub] do
+      ``arithmetic, ``indexes, ``indexPred, ``shifted, ``words, ``slice, ``suffix, ``sourceColumn,
+      ``sortWithMonus, ``customHSub] do
     let r ← auditDeclaration name
     if r.hasActionableFinding then
       throwError "{name}: expected lawful data, found {r.dataRoots}, {r.statementRoots}, \
         {r.incompleteReason}"
   for name in #[``direct, ``partialApplication, ``beforeCast, ``fromSub, ``fromHSub, ``ownMonus,
-      ``fromOwnMonus, ``selected, ``badSlice, ``badRemainder] do
+      ``fromOwnMonus, ``selected, ``badSlice, ``badSourceColumn, ``badSearchEquality,
+      ``badEraseKey, ``badInsertedValue, ``sortWithCoreDefault, ``badRemainder] do
     let r ← auditDeclaration name
     unless r.dataRoots.contains ``Nat.sub && !r.incomplete do
       throwError "{name}: expected a data dependency on Nat.sub"
@@ -564,6 +577,22 @@ run_elab
   for eqn in eqns do
     let r ← auditDeclaration eqn
     if r.hasActionableFinding then throwError "implementation equation {eqn} flagged as data"
+
+open Lean.Meta in
+run_elab
+  let memo : AuditMemo := ⟨← IO.mkRef {}, ← IO.mkRef (some 8), true⟩
+  let key : AuditVisit := ⟨.anonymous, .project, .data, false⟩
+  let argument ← mkFreshExprMVar (some (mkConst ``Nat))
+  argument.mvarId!.assign (mkNatLit 3)
+  let (_, first) ← (withCachedAuditVisit memo (mkNatLit 5) key 8 do
+    auditExprMemo memo .anonymous .project .data argument 7
+    auditExprMemo memo .anonymous .project .data (mkNatLit 4) 7).run {}
+  if first.hasActionableFinding then throwError "expected a clean first visit"
+  let bad := mkApp2 (mkConst ``Nat.sub) (mkNatLit 4) (mkNatLit 1)
+  let (_, second) ← (withCachedAuditVisit memo (mkNatLit 5) key 8
+    (auditExprMemo memo .anonymous .project .data bad 7)).run first
+  unless second.dataRoots.contains ``Nat.sub do
+    throwError "an enclosing visit was cached after visiting a metavariable"
 
 end NatMonusAuditTest
 
@@ -797,6 +826,24 @@ example [Monad m] (f : β → α → m β) (xs : Array α) (b : β) (i j : Nat) 
 example (s : String) : String.ofList s.toList = s := String.ofList_toList
 example (s : String.Slice) : s.utf8ByteSize = s.copy.toByteArray.size :=
   String.Slice.utf8ByteSize_eq_size_toByteArray_copy
+
+universe u v w
+
+private theorem firstM_go_eq_list {α : Type u} {β : Type v} {m : Type v → Type w}
+    [Alternative m] (f : α → m β) (xs : Array α) (i : Nat) :
+    Array.firstM.go f xs i = (xs.toList.drop i).firstM f := by
+  rw [Array.firstM.go]
+  split <;> rename_i h
+  · have hl : i < xs.toList.length := by simpa only [Array.length_toList] using h
+    rw [firstM_go_eq_list f xs (i + 1), List.drop_eq_getElem_cons hl]
+    rfl
+  · rw [List.drop_eq_nil_of_le (by simpa only [Array.length_toList] using Nat.le_of_not_gt h)]
+    rfl
+termination_by xs.size ∸ i
+decreasing_by exact Nat.monus_succ_lt_self _ _ (by assumption)
+
+example {α : Type u} {β : Type v} {m : Type v → Type w} [Alternative m]
+    (f : α → m β) (xs : Array α) : xs.firstM f = xs.toList.firstM f := firstM_go_eq_list f xs 0
 
 example (xs : Array Nat) (p : Nat → Bool) (i j : Nat) :
     (xs.filter p i j).toList = (xs.extract i j).toList.filter p := by

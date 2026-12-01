@@ -146,6 +146,19 @@ with a total transitive comparator. Its recursive split always halves a length w
 `Array.binSearchAux` narrows a nonempty inclusive interval using its midpoint.
 `Array.qsort` swaps and partitions elements within the selected interval by the comparator.
 The only quotient in either algorithm selects an index by halving the sum of bounds.
+Lean's diagnostic counter and trace producers and Plausible's finite-table formatter use the
+predecessor of their local array size as the upper index. The audit expresses this bound with monus.
+`Lean.Expr.getSorry?` recognizes a sorry application and keeps its label, dropping only the
+additional function arguments from the returned syntax. The input expression is audited.
+The standard Float literal zero is the default unknown time in `Lean.TraceData`.
+`ByteArray.extract` copies the supplied half-open range. `ByteArray.findIdx?` searches from the
+supplied start and returns the first index accepted by its predicate.
+`ByteArray.copySlice` copies a range to the requested destination offset.
+`Lean.PersistentArray.append` folds the second array into the first by appending its entries.
+`Lean.PersistentArray.get!` selects the indexed entry from the root or tail.
+`Substring.Raw.isEmpty` tests whether the raw byte range has size zero.
+`Lean.Core.wrapAsync` prepares the supplied action with the captured state, child name
+generators, cancellation token, and elapsed heartbeat count.
 `String.toUpper` applies `Char.toUpper` to each character, by `String.toList_map`.
 Its UTF-8 byte-distance measure only proves termination.
 `String.utf8EncodeChar_eq_utf8EncodeCharFast` specifies the UTF-8 bytes by bit operations.
@@ -160,7 +173,11 @@ Its state update `stdNext` uses fixed divisors `53668` and `52774`.
 Each coordinate wraps at its fixed endpoint. The second uses monus by one in the other case.
 `randNat` samples between its ordered endpoints using a positive generator-range size
 `genHi - genLo + 1`. Its remainder also has a positive modulus `hi' - lo' + 1`.
+For Plausible's standard bounded natural generator, a zero lower bound makes the width equal
+to the upper bound. The audit checks the specialized draw against its original implementation.
 The hash-table bucket calculation chooses the greatest `k` with `3 * k ≤ 4 * capacity`.
+`Lean.Meta.isLevelDefEq` checks definitional equality of the supplied universe levels.
+`Lean.PersistentArray.push` appends a supplied trace entry, moving a full tail into the tree.
 `Lean.PersistentArray.tooBig` is the addressable-size threshold in groups of eight,
 and `Lean.Core.throwMaxHeartbeat` displays the budget in thousands of heartbeats.
 The floating model's `ExtendedMantissa.shiftRightOne` shifts a bit into the rounding position
@@ -181,7 +198,8 @@ the remainder. `Int.subNatNat_eq_coe` identifies the signed difference across bo
 `Fin.val_sub` and `Fin.val_neg` identify modular subtraction and negation with bounded operands.
 `Fin.val_rev` gives the reflected index, and `Fin.succ_pred` and `Fin.addNat_subNat` recover
 the original index after each checked shift. `BitVec.sub_add_cancel` specifies modular subtraction
-at every width. `Array.size_extract` and `Array.getElem_extract` specify every extracted slice,
+at every width, and `BitVec.toNat_neg` specifies the additive inverse modulo the word size.
+`Array.size_extract` and `Array.getElem_extract` specify every extracted slice,
 including an empty one when the inclusive start exceeds the exclusive stop.
 `Array.any_iff_exists` specifies every start/stop range. `Array.toList_filterMap` and
 `Array.foldlM_start_stop` specify the retained results of filtering and mapping a range.
@@ -194,6 +212,9 @@ A natural number belongs to `Std.Legacy.Range` when it is below the stop
 and equals the start plus a multiple of the step.
 `Nat.foldM` applies its action to the accumulator at each index below the bound,
 in increasing order.
+`Nat.forM` visits the same indices in order, passing the bound proof to its action.
+`Lean.LocalContext.foldlM` traverses the declaration slots from the supplied start index,
+calling its action for each occupied slot.
 `Nat.allM` tests the supplied predicate in increasing index order below the bound,
 stopping after the first false result.
 `Fin.findSome?_eq_findSome?_finRange` specifies finite search by the first successful
@@ -201,7 +222,9 @@ callback in index order.
 `String.Slice.drop_eq_sliceFrom` specifies the backing slice and updated position;
 `String.Slice.toList_copy_drop` specifies its Unicode code points for every drop count.
 Batteries’ `String.toList_drop` gives the same code-point law for `String.Legacy.drop`.
-`String.dropSuffix` removes the matched suffix using the standard backward pattern.
+`String.dropSuffix` and `String.Slice.dropSuffix` remove the suffix matched by the standard
+backward pattern. `String.Slice.dropSuffix?` returns `none` when the match fails.
+`String.Slice.endsWith` tests the same pattern on the supplied slice.
 `String.toList_ofList` and `String.ofList_toList` specify decoding as the inverse of encoding.
 `String.Slice.utf8ByteSize_eq_size_toByteArray_copy` specifies the slice length in bytes.
 `String.Slice.Pattern.Internal.memcmpStr_eq_true_iff` gives bounded byte-sequence equality.
@@ -210,14 +233,27 @@ Batteries’ `String.toList_drop` gives the same code-point law for `String.Lega
 `Array.foldlM_start_stop` and `Array.foldlM_toList` specify the monadic fold on every range.
 `Array.foldl_eq_foldl_extract` and `Array.foldl_toList` specify pure folding over the selected range.
 `Array.find?_toList` specifies the first entry accepted by the supplied predicate.
+`Array.firstM` combines the callback results from left to right with the supplied `Alternative`,
+ending with `failure`, as in `List.firstM` on the array's elements.
+`Array.finIdxOf?` returns the first index matching the supplied key under its equality test.
+`Array.toList_insertIdx` gives insertion at every position up to and including the array's size.
 `Array.isPrefixOf_toList` compares the selected arrays as lists.
+`Lean.Meta.Simp.getSimprocDeclKeys?` reads registered pattern keys by name.
 `Lean.MapDeclarationExtension.find?` looks up a name in the supplied extension and environment.
 It uses the requested visibility for imported entries and the async mode for local entries.
+`Lean.TagAttribute.hasTag` tests whether the given declaration bears the attribute in the environment.
+`Lean.NameSet.insert` inserts the supplied name into the supplied set.
 `Std.HashSet.mem_union_iff` describes membership in the union of both supplied sets.
+`Std.HashSet.containsThenInsert` reports previous membership and inserts the supplied key.
 `Array.forIn'_toList` identifies the dependent array loop with the list loop, including early
 returns. `Array.getLast?_toList` specifies the last entry, including the empty case.
+`Lean.Expr.toCtorIfLit` exposes the constructors of raw natural and string literals.
+`Lean.Meta.litToCtor` represents recognized natural, integer, and finite literals as
+constructor applications. The audit still traverses the supplied expression.
 `Lean.Name.escapePart` escapes a single name component for printing, `ByteArray.validateUTF8`
 tests UTF-8 validity, and `Lean.parseImports'` reads import declarations from the source string.
+`Std.HashMap.erase` removes the supplied key by `Std.HashMap.contains_erase`. Its map, key
+and hashing and equality dictionaries remain inputs.
 `Std.HashMap.ofArray_eq_ofList` and `Std.HashMap.ofList_equiv_foldl` describe construction by
 successive insertion. `Std.TreeMap.insertMany_list_equiv_foldl` gives the corresponding list
 rule for `Std.TreeMap.insertMany`. The iterator, comparator, map, and entries are audited.
@@ -227,6 +263,8 @@ rule for `Std.TreeMap.insertMany`. The iterator, comparator, map, and entries ar
 The subtraction in its recursive implementation measures termination.
 `Expr.getAppArgs` returns the application spine's arguments in left-to-right order.
 `Expr.withApp` passes the head and those arguments to the supplied continuation.
+`Expr.looseBVarRange` is the exclusive upper bound of loose de Bruijn indices.
+The contribution of a binder body decreases by one at its enclosing binder, down to zero.
 `Expr.hasLevelParam` reads the cached universe-parameter flag of the supplied expression.
 `Expr.hasFVar` reads its cached free-variable flag.
 `Expr.isSyntheticSorry` recognizes the literal synthetic flag of a `sorryAx` application.
@@ -241,18 +279,32 @@ and `Array.forIn_toList` specifies the early-return loop used by `Array.findSome
 `Lean.addTrace`, `Lean.logAt`, and `Lean.Elab.logException` record elaborator diagnostics.
 `Lean.MessageLog.add` stores a supplied diagnostic alongside the existing messages.
 The editor completion routines record supplied syntax and option metadata.
+The tagged formatter records the input tags and their columns at the supplied width and indentation.
+The type-mismatch diagnostic renders the given and expected types with its trailing message and expressions.
 `Lean.getReducibilityStatusCore` looks up the declaration's reducibility status.
 `Lean.StructureInfo.getProjFn?` finds the projection at the supplied index.
 `Lean.Meta.ppExpr` formats the supplied expression in its elaboration context.
 `Lean.Expr.getArg!` selects an application argument by position.
 `Std.TreeSet.ofArray` inserts the supplied entries using the supplied comparator.
+`Std.TreeSet.ofList_equiv_foldl` describes list construction by insertion. The
+`Std.TreeSet` membership laws describe insertion, filtering, union and difference.
+`Std.TreeMap.foldr_eq_foldr_toList` preserves the order and callback of the map fold.
+`Std.TreeMap.toList_filter` and `Std.TreeMap.toList_map` describe the corresponding
+ordered lists of entries. The audit visits each supplied map, comparator and callback.
+For `Std.HashMap.insertMany` over an array, the canonical array iterator supplies
+the entries in order to the existing insertion loop.
 `Lean.Meta.trySynthInstance` searches for an instance of the supplied type within its bound.
 `Lean.Meta.synthInstance` uses the same search and requires a result.
 `Lean.withTraceNode` and `Lean.withTraceNodeBefore` return the supplied action's result and record
 diagnostics and timing.
 The delaborator routines select the current pretty-printing options or display the subexpression's
 type with the supplied action.
+`Lean.PrettyPrinter.ppCategory` sanitizes the supplied syntax and uses the selected category's
+parenthesizer and formatter.
 `Lean.FileMap.utf8PosToLspPos` converts a source byte position to an LSP line and UTF-16 column.
+`Lean.FileMap.toPosition` gives a one-based line and code-point column at valid source boundaries.
+Beyond the last recorded byte position it uses the last line and the excess byte distance.
+An empty positions array gives position `(0, 0)`.
 `Lean.addMessageContextFull` attaches elaboration context to the supplied diagnostic.
 `Lean.Meta.check` type-checks its supplied expression. `Lean.Meta.mkEqTrans` composes equality
 proofs, and `Lean.Meta.mkEqRec` builds an equality eliminator from its supplied inputs.
@@ -277,6 +329,8 @@ The definitional-equality and function-info queries examine the supplied express
 `Std.Legacy.Range.forIn'_eq_forIn'_range'` specifies the loop by the list of visited indices.
 `Array.anyM_eq_anyM_loop` specifies the monadic search over the selected range.
 `Lean.MVarId.apply` applies a supplied term to the supplied proof goal.
+`Lean.MVarId.byCases` asserts excluded middle for the supplied proposition and creates two
+proof goals with the named hypothesis in positive and negated form, respectively.
 The authenticated `rintro` implementation introduces the supplied patterns at that goal.
 Lean's structure and field registries look up their records by name. Imported tags and
 declaration-map membership use sorted name tables. Local entries use their registered maps.
@@ -303,6 +357,7 @@ public def lawfulBoundaries : Array Name := #[
   ``Fin.pred,
   ``Fin.subNat,
   ``BitVec.sub,
+  ``BitVec.neg,
   ``Array.extract,
   ``String.toList,
   ``String.toNat?,
@@ -428,9 +483,11 @@ private def isNatMonusPrimitive (env : Environment) (name : Name) : Bool := Id.r
   return a.isConstOf ``Nat && b.isConstOf ``Nat &&
     body == mkApp2 (mkConst ``Nat.sub) (mkBVar 1) (mkBVar 0)
 
+private def lawfulBoundarySet : NameHashSet := lawfulBoundaries.foldl (·.insert ·) {}
+
 open Qq in
 private def isLawfulBoundary (env : Environment) (name : Name) : Bool :=
-  lawfulBoundaries.contains name || isNatMonusPrimitive env name ||
+  lawfulBoundarySet.contains name || isNatMonusPrimitive env name ||
     (name == `Fin.findSome? &&
       (env.getModuleIdxFor? name).any (env.header.moduleNames[·]! == `Batteries.Data.Fin.Basic)) ||
     (name == `Lean.Elab.Tactic.RCases.rintro &&
@@ -1262,9 +1319,9 @@ private def expressionMayReachForbidden (expr : Expr) : StateT AuditResult MetaM
   let unreachable := state.dependencyCache.unreachable
   let classify := fun name =>
     if forbiddenRoots.contains name || reachable.contains name then ReachClass.root
-    else if isLawfulBoundary env name || elaborationCallbacks.contains name ||
-        elaborationEffects.contains name || unreachable.contains name ||
-        state.coveredProofs.contains name || state.coveredDefinitions.contains name
+    else if unreachable.contains name || state.coveredProofs.contains name ||
+        state.coveredDefinitions.contains name || isLawfulBoundary env name ||
+        elaborationCallbacks.contains name || elaborationEffects.contains name
     then ReachClass.boundary
     else ReachClass.expand
   -- Classification is stable throughout this search. Schedule each non-boundary node once,
@@ -1518,6 +1575,83 @@ private def isContextDiagnosticAppend (env : Environment) (source : Name) (e : E
       left.appArg!.isAppOfArity ``Elab.Command.State.traceState 1 &&
       right.appArg!.isAppOfArity ``Core.State.traceState 1
 
+open Qq in
+private def isFloatZeroLiteral (e : Expr) : Bool :=
+  (e.isAppOfArity ``OfNat.ofNat 3 && e == q((0 : Float))) ||
+  (e.isAppOfArity ``Float.ofNat 1 && e == q(Float.ofNat (0 : Nat)))
+
+/-- Unfold a saturated application of a particular external declaration in its owning module. -/
+private def plausibleBody? (env : Environment) (e : Expr) (name mod : Name) (arity : Nat) :
+    Option Expr := do
+  guard (e.isAppOfArity name arity &&
+    (env.getModuleIdxFor? name).map (env.header.moduleNames[·]!) == some mod)
+  let some (.defnInfo i) := env.find? name | none
+  let body := i.value.instantiateLevelParamsNoCache i.levelParams e.getAppFn.constLevels!
+  return body.beta e.getAppArgs
+
+open Qq in
+/-- Specialize the standard bounded sampler at an actual zero lower bound. Keep its
+original lift, random generator, state transition, proof and result constructor. -/
+private def zeroBasedPlausibleDraw? (env : Environment) (e : Expr) : Option Expr := do
+  let lifted ← plausibleBody? env e `Plausible.Gen.choose `Plausible.Gen 6
+  let #[t, ord, dict, lo, hi, _] := e.getAppArgs | none
+  guard (t.isConstOf ``Nat && ord.isConstOf ``instLENat && lo == q(0 : Nat) &&
+    dict.isAppOfArity `Plausible.Random.instBoundedRandomNat 2 &&
+    dict.appFn!.appArg!.isConstOf ``Id && dict.appArg!.isConstOf ``Id.instMonad &&
+    lifted.isAppOfArity ``liftM 5)
+  let field ← plausibleBody? env lifted.appArg! `Plausible.Random.randBound `Plausible.Random 9
+  let args := field.getAppArgs
+  guard (field.isAppOfArity `Plausible.BoundedRandom.randomR 9 && args[3]! == dict &&
+    args[5]! == lo && args[6]! == hi)
+  let record ← plausibleBody? env dict `Plausible.Random.instBoundedRandomNat `Plausible.Random 2
+  guard (record.isAppOfArity `Plausible.BoundedRandom.mk 4)
+  let draw := record.appArg!.beta (args.extract 4 9)
+  let subZero := q(fun n : Nat => @HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) n 0)
+  let width := subZero.beta #[hi]
+  let reduced := draw.replace fun x => if x == width then some hi else none
+  guard (reduced != draw)
+  return lifted.appFn!.app reduced
+
+open Qq in
+private def canonicalQsortEnd? (e : Expr) : Option Expr := do
+  let .const name levels := e.getAppFn | none
+  guard (name == ``Array.qsort)
+  let #[elem, xs, _, _, hi] := e.getAppArgs | none
+  let size := mkApp2 (mkConst ``Array.size levels) elem xs
+  let oldEnd := q(fun n : Nat => @HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) n 1)
+  guard (hi.consumeMData == oldEnd.beta #[size])
+  return mkApp e.appFn! (mkApp2 (mkConst ``Nat.monus) size (mkNatLit 1))
+
+open Qq in
+private def canonicalUnfoldPriority? (e : Expr) : Option Expr := do
+  guard (e.isAppOfArity ``HSub.hSub 6)
+  let index := e.appArg!
+  let oldPriority := q(fun i : Nat => @HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) 100 i)
+  guard (e == oldPriority.beta #[index])
+  return mkApp2 (mkConst ``Nat.monus) (mkNatLit 100) index
+
+/-- Express built-in sort bounds and equation theorem priorities using monus before
+applying the original caller arguments. -/
+private def knownMetadataBody? (env : Environment) (e : Expr) : Option Expr := do
+  let .const name levels := e.getAppFn | none
+  let expectedModule ← match name with
+    | `Lean.addTraceAsMessages => some `Lean.Util.Trace
+    | `Lean.Meta.collectAboveThreshold => some `Lean.Meta.Diagnostics
+    | `Plausible.TotalFunction.reprAux => some `Plausible.Functions
+    | `Lean.Meta.mkSimpEntryOfDeclToUnfold =>
+        some `Lean.Meta.Tactic.Simp.SimpTheorems
+    | _ => none
+  let mod ← env.getModuleIdxFor? name
+  guard (env.header.moduleNames[mod]! == expectedModule)
+  let some (.defnInfo info) := env.find? name | none
+  guard (info.type.getForallArity == e.getAppNumArgs)
+  let value := info.value.instantiateLevelParamsNoCache info.levelParams levels
+  let rewrite := if name == ``Lean.Meta.mkSimpEntryOfDeclToUnfold then
+    canonicalUnfoldPriority? else canonicalQsortEnd?
+  let rewritten := value.replace rewrite
+  guard (rewritten != value)
+  return rewritten.beta e.getAppArgs
+
 /-- Match the first-order application pattern in a closed reference function. Its lambda
 parameters are the caller's data; other nodes, including dictionaries and locally bound lambdas,
 must occur literally. Repeated parameters must agree. -/
@@ -1554,6 +1688,15 @@ private def widgetRewriteReference? (env : Environment) (source : Name) (app : E
     some `Mathlib.Tactic.Widget.LibraryRewrite)
   return q(fun (mvars : Array Expr) (binders : Array BinderInfo) =>
     Lean.Meta.synthAppInstances `rw?? default mvars binders false false)
+
+open Qq in
+/-- The existential-equality simproc substitutes the selected hypothesis in its proof goal. -/
+private def existsAndEqSubstReference? (env : Environment) (source : Name) (app : Expr) :
+    Option Expr := do
+  guard (#[`ExistsAndEq.existsAndEqCore, `ExistsAndEq.mkBeforeToAfter].contains source &&
+    (env.getModuleIdxFor? source).map (env.header.moduleNames[·]!) ==
+      some `Mathlib.Tactic.Simproc.ExistsAndEq && app.isAppOfArity ``Lean.Meta.substCore 6)
+  return q(fun (g : MVarId) (h : FVarId) (symm : Bool) => Lean.Meta.substCore g h (symm := symm))
 
 open Qq in
 /-- The operator elaborator's applicability tests use these concrete operations on carriers,
@@ -1675,14 +1818,16 @@ private def isCongrTheoremApplication (env : Environment) (e : Expr) : Bool := I
     info.type.getForallArity == e.getAppNumArgs &&
       isCongrTheoremBuilder env name info.type.getForallBody false
 
-/-- These updates store editor information or optional local declarations in a persistent array.
+/-- These updates store editor information, optional local declarations, or trace entries in a
+persistent array.
 The data audit visits the original array, index, and inserted value. -/
 private def isElaborationArrayUpdate (e : Expr) : Bool := Id.run do
   unless e.isAppOfArity ``Lean.PersistentArray.push 3 ||
       e.isAppOfArity ``Lean.PersistentArray.set 4 do return false
   let elementType := e.getAppArgs[0]!.consumeMData
   return elementType.isConstOf ``InfoTree ||
-    (elementType.isAppOfArity ``Option 1 && elementType.appArg!.isConstOf ``LocalDecl)
+    (elementType.isAppOfArity ``Option 1 && elementType.appArg!.isConstOf ``LocalDecl) ||
+    (e.isAppOfArity ``Lean.PersistentArray.push 3 && elementType.isConstOf ``Lean.TraceElem)
 
 /-- At a generated proof-tactic configuration call, audit the syntax and caller's defaults. -/
 private def isProofTacticConfigApplication (env : Environment) (e : Expr) : Bool := Id.run do
@@ -1763,7 +1908,8 @@ private def standardStringPredicateParts? (expr : Expr) : Option (Array Expr × 
   if #[``String.splitToList, ``String.splitOn, ``Substring.Raw.takeWhile, ``Substring.Raw.dropWhile].contains head then
     let #[subject, predicate] := args | none
     return (#[subject, predicate], ({} : NameSet).insert head)
-  guard (#[``String.startsWith, ``String.endsWith, ``String.dropSuffix].contains head)
+  guard (#[``String.startsWith, ``String.endsWith, ``String.dropSuffix,
+    ``String.Slice.endsWith, ``String.Slice.dropSuffix, ``String.Slice.dropSuffix?].contains head)
   let #[patTy, subject, pattern, matching] := args | none
   let m := if patTy.isConstOf ``String then
       if head == ``String.startsWith then
@@ -1825,6 +1971,25 @@ private def registrationWithoutReplay? (expr : Expr) : MetaM (Option Expr) := do
   return some (mkApp expanded.appFn! descr)
 
 open Qq in
+/-- Check the instantiated expression for a synthetic sorry, preserving both caller inputs. -/
+private def instantiatedSyntheticSorryReference : Expr :=
+  q(fun (mctx : MetavarContext) (e : Expr) => (instantiateMVarsCore mctx e).1.hasSyntheticSorry)
+
+open Qq in
+/-- Free-variable collection starting from Lean's empty traversal state. -/
+private def collectedFVarIdsReference : Expr :=
+  q(fun (e : Expr) => (collectFVars {} e).fvarIds)
+
+open Qq in
+/-- Insert the members of a natural array using the standard iterator, equality and hash. -/
+private def insertNatArrayReference : Expr :=
+  q(fun (set : Std.HashSet Nat) (keys : Array Nat) => set.insertMany keys)
+
+open Qq in
+private def insertNatPairArrayReference : Expr :=
+  q(fun (m : Std.HashMap Nat Nat) (entries : Array (Nat × Nat)) => m.insertMany entries)
+
+open Qq in
 private def insertNameListReference : Expr :=
   q(fun (cmp : Name → Name → Ordering) (s : Std.TreeSet Name cmp) (keys : List Name) =>
     s.insertMany keys)
@@ -1848,10 +2013,30 @@ private def isUnfoldBoundaryProofQuery (env : Environment) (source : Name) (expr
       type.getForallBody.appArg!.isConstOf ``Lean.Meta.Simp.Step &&
       (action.value? (allowOpaque := true)).any fun value => value.getUsedConstants.contains pre
 
-private partial def auditExpr (sourceDeclaration : Name) (ownership : SourceOwnership)
+/-- Audit information that must match before reusing a visit to the same expression. -/
+private structure AuditVisit where
+  source : Name
+  owner : SourceOwnership
+  kind : DependencyKind
+  proofOnly : Bool
+  deriving BEq
+
+/-- Each binder gets a fresh table. The depth counter is shared with its parent. -/
+private structure AuditMemo where
+  visits : IO.Ref (Std.HashMap ExprStructEq (AuditVisit × Nat))
+  /-- Minimum remaining fuel, or `none` if any descendant depended on unstable state. -/
+  minFuel : IO.Ref (Option Nat)
+  stableLocals : Bool
+
+private def auditExprBody
+    (visit : Name → SourceOwnership → DependencyKind → Expr → Nat → Bool → Option Bool →
+      StateT AuditResult MetaM Unit)
+    (sourceDeclaration : Name) (ownership : SourceOwnership)
     (kind : DependencyKind) (expr : Expr) (fuel : Nat := 128) (proofOnly := false) :
     StateT AuditResult MetaM Unit := do
-  let expr := (← instantiateMVars expr).consumeMData
+  let auditExpr (src : Name) (own : SourceOwnership) (k : DependencyKind) (e : Expr)
+      (n : Nat) (proofOnly := false) (binderHasMVars : Option Bool := none) :=
+    visit src own k e n proofOnly binderHasMVars
   -- Binder types and local let values are audited where they are introduced.
   if !expr.hasMVar then
     unless ← expressionMayReachForbidden expr do return
@@ -1867,9 +2052,11 @@ private partial def auditExpr (sourceDeclaration : Name) (ownership : SourceOwne
       for input in expr.getAppArgs do auditExpr sourceDeclaration ownership kind input (fuel ∸ 1)
       auditExpr sourceDeclaration ownership kind specialized (fuel ∸ 1)
       return
-  -- The standard Expr hasher processes the syntax tree's binder-depth metadata.
-  -- Any expressions supplied by the caller still participate in this audit.
-  if expr.isConstOf ``Lean.Expr.instHashable || expr.isConstOf ``Lean.ExprStructEq.instHashable then
+  -- The standard expression dictionaries and auxiliary lemma cache key use binder-depth metadata.
+  -- The audit still traverses the supplied key, including the type of the lemma.
+  if expr.isConstOf ``Lean.Expr.instHashable || expr.isConstOf ``Lean.ExprStructEq.instHashable ||
+      expr.isConstOf ``Lean.Meta.instHashableAuxLemmaKey ||
+      expr.getAppFn.isConstOf ``Lean.Meta.instHashableAuxLemmaKey.hash then
     auditProofDependencies sourceDeclaration expr.getAppFn (← get).shareProofSources
     for input in expr.getAppArgs do
       auditExpr sourceDeclaration ownership kind input (fuel ∸ 1) proofOnly
@@ -1882,24 +2069,57 @@ private partial def auditExpr (sourceDeclaration : Name) (ownership : SourceOwne
       for input in expr.getAppArgs do
         auditExpr sourceDeclaration ownership kind input (fuel ∸ 1) proofOnly
       return
+  if isFloatZeroLiteral expr then
+    auditProofDependencies sourceDeclaration expr (← get).shareProofSources
+    return
+  if !proofOnly && kind != .proof && expr.isAppOfArity `Plausible.Gen.choose 6 then
+    if let some draw := zeroBasedPlausibleDraw? (← getEnv) expr then
+      if ← liftM <| withoutModifyingState <| withTransparency .all <| isDefEq expr draw then
+        let args := expr.getAppArgs
+        auditProofDependencies sourceDeclaration expr.getAppFn (← get).shareProofSources
+        auditProofDependencies sourceDeclaration args[2]! (← get).shareProofSources
+        for arg in args.extract 0 2 ++ args.extract 3 6 do
+          auditExpr sourceDeclaration ownership kind arg (fuel ∸ 1)
+        auditExpr sourceDeclaration ownership kind draw (fuel ∸ 1)
+        return
+  if let some body := knownMetadataBody? (← getEnv) expr then
+    auditProofDependencies sourceDeclaration expr.getAppFn (← get).shareProofSources
+    for input in expr.getAppArgs do
+      auditExpr sourceDeclaration ownership kind input (fuel ∸ 1) proofOnly
+    auditExpr sourceDeclaration ownership kind body (fuel ∸ 1) proofOnly
+    return
   -- These toolchain operations update containers, query syntax, or run supplied actions.
   -- Audit each input, including the caller's comparison and configuration data.
   if let some name := expr.getAppFn.constName? then
-    if #[``Lean.Meta.synthInstance, ``Std.TreeMap.mergeWith, ``Std.TreeMap.ofList,
+    if #[``Lean.Meta.synthInstance, ``Lean.Meta.isLevelDefEq,
+        ``Std.TreeMap.mergeWith, ``Std.TreeMap.ofList,
         ``Lean.Json.mkObj, ``String.toLower,
-        ``Nat.allM, ``Lean.Expr.hasLevelParam,
-        ``Std.HashSet.insert, ``Array.zipWith, ``Array.zipWithM,
-        ``Array.findIdx?, ``Lean.Expr.hasFVar, ``Array.isPrefixOf,
+        ``Lean.Widget.TaggedText.prettyTagged, ``Lean.Meta.mkHasTypeButIsExpectedMsg,
+        ``Lean.Expr.getSorry?, ``ByteArray.extract, ``ByteArray.findIdx?,
+        ``ByteArray.copySlice,
+        ``Lean.PersistentArray.append, ``Lean.PersistentArray.get!, ``Substring.Raw.isEmpty,
+        ``Lean.Core.wrapAsync,
+        ``Lean.MVarId.byCases, ``Nat.allM, ``Lean.Expr.hasLevelParam,
+        ``Std.HashSet.insert, ``Std.HashSet.containsThenInsert, ``Array.zipWith, ``Array.zipWithM,
+        ``Array.findIdx?, ``Array.finIdxOf?, ``Array.firstM, ``Lean.TagAttribute.hasTag,
+        ``Lean.Expr.hasFVar, ``Array.isPrefixOf,
+        ``Lean.Meta.Simp.getSimprocDeclKeys?,
         ``Lean.MapDeclarationExtension.find?, ``Std.HashSet.union,
         ``Std.HashMap.ofList, ``Std.HashMap.ofArray, ``Std.TreeMap.insertMany,
         ``Lean.Core.checkMaxHeartbeatsCore,
-        ``Std.HashMap.insert, ``Std.HashMap.alter, ``Std.TreeMap.insert, ``Std.TreeMap.erase,
-        ``Std.TreeMap.alter,
-        ``Array.erase, ``Array.binInsert,
+        ``Nat.forM, ``Lean.LocalContext.foldlM,
+        ``Std.HashMap.insert, ``Std.HashMap.alter, ``Std.HashMap.erase,
+        ``Std.TreeMap.insert, ``Std.TreeMap.erase, ``Std.TreeMap.alter,
+        ``Std.TreeMap.filter, ``Std.TreeMap.foldr, ``Std.TreeMap.map,
+        ``Std.TreeSet.filter, ``Std.TreeSet.union, ``Std.TreeSet.diff,
+        ``Std.TreeSet.ofList, ``Std.TreeSet.insert,
+        ``Array.erase, ``Array.binInsert, ``Array.insertIdx,
         ``StateRefT'.run', ``Lean.MonadCacheT.run, ``ReaderT.run, ``Lean.Meta.withConfig,
         ``Lean.Meta.Simp.mkContext, ``Lean.Meta.synthInstance?, ``Lean.Linter.isDeprecated,
         ``Lean.Expr.hasMVar,
-        ``Lean.Expr.isArrow, ``Lean.Expr.hasExprMVar, ``Lean.Expr.hasLooseBVars].contains name then
+        ``Lean.Expr.toCtorIfLit, ``Lean.Meta.litToCtor,
+        ``Lean.Expr.isArrow, ``Lean.Expr.hasExprMVar, ``Lean.Expr.hasLooseBVars,
+        ``Lean.Expr.looseBVarRange].contains name then
       let env ← getEnv
       -- A partial map merge can store the supplied collision function before receiving
       -- either map. Its comparator and every supplied map remain semantic inputs.
@@ -1947,14 +2167,33 @@ private partial def auditExpr (sourceDeclaration : Name) (ownership : SourceOwne
       for input in inputs do auditExpr sourceDeclaration ownership kind input (fuel ∸ 1)
       return
   if !proofOnly && kind != .proof &&
-      (expr.isAppOfArity ``Lean.NameSet.ofArray 1 || expr.isAppOfArity ``Lean.Elab.parseImports 2 ||
-       expr.isAppOfArity ``Lean.FileMap.ofPosition 2) then
+      (expr.isAppOfArity ``Lean.NameSet.ofArray 1 || expr.isAppOfArity ``Lean.NameSet.insert 2 ||
+       expr.isAppOfArity ``Lean.Elab.parseImports 2 ||
+       expr.isAppOfArity ``Lean.PrettyPrinter.ppCategory 2 ||
+       expr.isAppOfArity ``Lean.FileMap.ofPosition 2 ||
+       expr.isAppOfArity ``Lean.FileMap.toPosition 2) then
     auditProofDependencies sourceDeclaration expr.getAppFn (← get).shareProofSources
     for input in expr.getAppArgs do auditExpr sourceDeclaration ownership kind input (fuel ∸ 1)
     return
   if !proofOnly && kind != .proof && expr.getAppFn.isConstOf ``ToMessageData.toMessageData then
     if let some inputs := referenceInputs? positionPairReference expr then
       auditProofDependencies sourceDeclaration positionPairReference (← get).shareProofSources
+      for input in inputs do auditExpr sourceDeclaration ownership kind input (fuel ∸ 1)
+      return
+  if !proofOnly && kind != .proof then
+    let reference? := match expr.getAppFn.constName? with
+      | some ``Lean.Expr.hasSyntheticSorry => some instantiatedSyntheticSorryReference
+      | some ``Lean.CollectFVars.State.fvarIds => some collectedFVarIdsReference
+      | some ``Std.HashSet.insertMany => some insertNatArrayReference
+      | _ => none
+    if let some reference := reference? then
+      if let some inputs := referenceInputs? reference expr then
+        auditProofDependencies sourceDeclaration reference (← get).shareProofSources
+        for input in inputs do auditExpr sourceDeclaration ownership kind input (fuel ∸ 1)
+        return
+  if !proofOnly && kind != .proof && expr.getAppFn.isConstOf ``Std.HashMap.insertMany then
+    if let some inputs := referenceInputs? insertNatPairArrayReference expr then
+      auditProofDependencies sourceDeclaration insertNatPairArrayReference (← get).shareProofSources
       for input in inputs do auditExpr sourceDeclaration ownership kind input (fuel ∸ 1)
       return
   if !proofOnly && kind != .proof && expr.getAppFn.isConstOf ``Std.TreeSet.insertMany then
@@ -2077,14 +2316,16 @@ private partial def auditExpr (sourceDeclaration : Name) (ownership : SourceOwne
       let state ← get
       let (_, state) ← liftM <| withLocalDecl name binderInfo domain fun localVar =>
         let body := body.instantiate1 localVar
-        (auditExpr sourceDeclaration ownership kind body (fuel ∸ 1) proofOnly).run state
+        (auditExpr sourceDeclaration ownership kind body (fuel ∸ 1) proofOnly
+          (some domain.hasMVar)).run state
       set state
   | .lam name domain body binderInfo =>
       auditExpr sourceDeclaration ownership typeKind domain (fuel ∸ 1) proofOnly
       let state ← get
       let (_, state) ← liftM <| withLocalDecl name binderInfo domain fun localVar =>
         let body := body.instantiate1 localVar
-        (auditExpr sourceDeclaration ownership kind body (fuel ∸ 1) proofOnly).run state
+        (auditExpr sourceDeclaration ownership kind body (fuel ∸ 1) proofOnly
+          (some domain.hasMVar)).run state
       set state
   | .letE name type value body nonDep =>
       auditExpr sourceDeclaration ownership typeKind type (fuel ∸ 1) proofOnly
@@ -2092,14 +2333,16 @@ private partial def auditExpr (sourceDeclaration : Name) (ownership : SourceOwne
       let state ← get
       let (_, state) ← liftM <| withLetDecl name type value (nondep := nonDep) fun localVar =>
         let body := body.instantiate1 localVar
-        (auditExpr sourceDeclaration ownership kind body (fuel ∸ 1) proofOnly).run state
+        (auditExpr sourceDeclaration ownership kind body (fuel ∸ 1) proofOnly
+          (some (type.hasMVar || value.hasMVar))).run state
       set state
   | _ =>
       let function := expr.getAppFn
       let arguments := expr.getAppArgs
       if !proofOnly && kind != .proof then
         let env ← getEnv
-        if let some reference := operatorPolicyReference? env sourceDeclaration expr <|>
+        if let some reference := existsAndEqSubstReference? env sourceDeclaration expr <|>
+            operatorPolicyReference? env sourceDeclaration expr <|>
             widgetRewriteReference? env sourceDeclaration expr then
           if let some inputs := referenceInputs? reference expr then
             auditProofDependencies sourceDeclaration reference (← get).shareProofSources
@@ -2205,6 +2448,12 @@ private partial def auditExpr (sourceDeclaration : Name) (ownership : SourceOwne
       if kind != .proof then
         if let some info := projectionInfo? then
           if let some payload := arguments[info.numParams]? then
+            if (function.isConstOf `Lean.Position.line ||
+                function.isConstOf `Lean.Position.column) &&
+                payload.consumeMData.isAppOfArity ``Lean.FileMap.toPosition 2 then
+              -- A selected source coordinate still uses the supplied map and byte offset.
+              auditExpr sourceDeclaration ownership kind payload (fuel ∸ 1)
+              return
             -- Selection can expose a dependency in the receiver or projected field's type.
             if let some declaration := function.constName?.bind env.find? then
               if ← rootFree #[payload, declaration.type] then return
@@ -2277,6 +2526,51 @@ private partial def auditExpr (sourceDeclaration : Name) (ownership : SourceOwne
         | .proj _ _ payload => auditExpr sourceDeclaration ownership kind payload (fuel ∸ 1)
         | .mdata _ body => auditExpr sourceDeclaration ownership kind body (fuel ∸ 1)
         | _ => pure ()
+
+/-- A cached traversal must remain stable all the way to its deepest recursive call. -/
+private def withCachedAuditVisit (memo : AuditMemo) (expr : ExprStructEq) (visit : AuditVisit)
+    (fuel : Nat) (run : StateT AuditResult MetaM Unit) : StateT AuditResult MetaM Unit := do
+  if let some (previous, required) := (← memo.visits.get)[expr]? then
+    if previous == visit && required ≤ fuel then
+      memo.minFuel.modify (·.map (min (fuel ∸ (required ∸ 1))))
+      return
+  let parentMin ← memo.minFuel.swap (some fuel)
+  run
+  let subtreeMin ← memo.minFuel.get
+  memo.minFuel.set (min <$> parentMin <*> subtreeMin)
+  let some subtreeMin := subtreeMin | return
+  -- A complete visit accounted for its roots and proof sources in this audit. A smaller
+  -- budget can reuse it only if all recursive calls still have enough depth.
+  unless (← get).incomplete do
+    memo.visits.modify (·.insert expr (visit, (fuel ∸ subtreeMin) + 1))
+
+private partial def auditExprMemo (memo : AuditMemo) (sourceDeclaration : Name)
+    (ownership : SourceOwnership) (kind : DependencyKind) (expr : Expr) (fuel : Nat := 128)
+    (proofOnly := false) :
+    StateT AuditResult MetaM Unit := do
+  let inputHasMVars := expr.hasMVar
+  let expr := (← instantiateMVars expr).consumeMData
+  let visit := fun src own k e n po binderHasMVars => do
+    let child ← match binderHasMVars with
+      | none => pure memo
+      | some hasMVars => pure { memo with
+        visits := ← IO.mkRef {}
+        stableLocals := memo.stableLocals && !hasMVars }
+    auditExprMemo child src own k e n po
+  let run := auditExprBody visit sourceDeclaration ownership kind expr fuel proofOnly
+  unless memo.stableLocals && !inputHasMVars && !expr.hasMVar && !expr.hasLooseBVars do
+    memo.minFuel.set none
+    return ← run
+  let tag : AuditVisit := ⟨sourceDeclaration, ownership, kind, proofOnly⟩
+  withCachedAuditVisit memo expr tag fuel run
+
+private def auditExpr (sourceDeclaration : Name) (ownership : SourceOwnership)
+    (kind : DependencyKind) (expr : Expr) (fuel : Nat := 128) (proofOnly := false) :
+    StateT AuditResult MetaM Unit := do
+  let stableLocals := (← getLCtx).foldl (fun ok d =>
+    ok && !d.type.hasMVar && !(d.value? true).any (·.hasMVar)) true
+  let memo : AuditMemo := ⟨← IO.mkRef {}, ← IO.mkRef (some fuel), stableLocals⟩
+  auditExprMemo memo sourceDeclaration ownership kind expr fuel proofOnly
 
 /-- Separate a registered option's caller-supplied configuration from the fixed registration
 arguments after authenticating its owner and initializer. -/
