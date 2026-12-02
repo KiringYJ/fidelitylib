@@ -374,62 +374,69 @@ def ReplacementM.run {α} (dontTranslate allFVars : Array FVarId) (x : Replaceme
   let (a, relevantFVars) ← x dontTranslate |>.run |>.run {}
   return (a, allFVars.findIdx? relevantFVars.contains)
 
-/-- Implementation function for `shouldTranslate`.
-Returning `none` means that `e` contains no constant that blocks translation.
-We cache previous applications of the function, using an expression cache using ptr equality
-to avoid visiting the same subexpression many times.
+private inductive TranslateVisitTask where
+  | expr (e : Expr)
+  | args (args : Array Expr) (ignored : List Nat) (next : Nat)
 
-Note that this function is still called many times by `applyReplacementFun`
-and we're not remembering the cache between these calls. -/
+private structure TranslateVisitState (Seen : Type) where
+  pending : List TranslateVisitTask
+  seen : Seen
+  relevant : Array FVarId := #[]
+  blocked : Option Expr := none
+
+/-- Traverse the metadata needed by `shouldTranslate` in depth-first order.
+Return the first blocking expression. The pointer-identity cache is local to one call. -/
 private unsafe def shouldTranslateUnsafe (env : Environment) (t : TranslateData) (e : Expr) :
     ReplacementM (Option Expr) := do
-  let visitedFVars : IO.Ref (Array FVarId) ← IO.mkRef #[]
   let dontTranslate ← read
   let lctx ← getLCtx
-  let rec visit (e : Expr) : ExceptT Expr (StateT (PtrSet Expr) BaseIO) Unit := do
-    if (← get).contains e then
-      return
-    modify fun s => s.insert e
-    match e with
-    | .app .. => e.withApp fun f args ↦ do
-      match f with
+  let initial : TranslateVisitState (PtrSet Expr) := { pending := [.expr e], seen := mkPtrSet }
+  let result ← Loop.forIn (m := BaseIO) ⟨⟩ initial fun _ state => do
+    let task :: pending := state.pending | return .done state
+    let state := { state with pending }
+    match task with
+    | .args args ignored i =>
+      if h : i < args.size then
+        let pending := .args args ignored (i + 1) :: pending
+        return .yield { state with
+          pending := if ignored.contains i then pending else .expr args[i] :: pending }
+      return .yield state
+    | .expr e =>
+      if state.seen.contains e then return .yield state
+      let state := { state with seen := state.seen.insert e }
+      let stop (_ : Unit) := ForInStep.done { state with blocked := some e }
+      match e with
+      | .app .. => e.withApp fun f args => do
+        match f with
+        | .const n _ =>
+          unless (t.doTranslateAttr.find? env n).getD true do return stop ()
+          let ignored := (t.ignoreArgsAttr.find? env n).getD []
+          return .yield { state with pending := .args args ignored 0 :: pending }
+        | .fvar .. =>
+          return .yield { state with pending := .expr f :: pending }
+        | _ =>
+          return .yield { state with pending := .expr f :: .args args [] 0 :: pending }
       | .const n _ =>
-        -- A constant in an application, e.g. `Prod` in `α × β`, is translated by default.
-        let doTranslate := (t.doTranslateAttr.find? env n).getD true
-        unless doTranslate do throw e
-        let l := (t.ignoreArgsAttr.find? env n).getD []
-        args.size.forM fun i _ ↦ do
-          if !l.contains i then visit args[i]
-      | .fvar .. => visit f -- We don't look in the arguments of free variables.
-      | _ => visit f; args.forM visit
-    | .const n _ =>
-      -- A constant not in an application, e.g. `ℕ`, is not translated by default.
-      let doTranslate := (t.doTranslateAttr.find? env n).getD (findTranslation? env t n).isSome
-      unless doTranslate do throw e
-    | .lam _ _ t _       => visit t
-    | .forallE _ _ t _   => visit t
-    | .letE _ _ e body _ => visit e; visit body
-    | .mdata _ b         => visit b
-    | .proj _ _ b        => visit b
-    | .fvar fvarId       =>
-      if dontTranslate.contains fvarId then
-        throw e
-      if let some value := (lctx.get! fvarId).value? (allowNondep := true) then
-        visit value
-      else
-        visitedFVars.modify (·.push fvarId)
-    /- We do not translate the order on `Prop`.
-    TODO: We also don't want to translate the category on `Type u`. Unfortunately, replacing
-    `.sort 0` with `.sort _` here breaks some uses of `to_additive` on `MonCat`. -/
-    | .sort 0            => throw e
-    | _                  => pure ()
-  match ← (visit e).run' mkPtrSet with
-  | .error e => return some e
-  | .ok () =>
-    /- In the case that we do translate, we mark the visited free variables as relevant for
-    the translation by inserting them into the state. -/
-    modify (·.insertMany (← visitedFVars.get))
-    return none
+        unless (t.doTranslateAttr.find? env n).getD (findTranslation? env t n).isSome do
+          return stop ()
+        return .yield state
+      | .lam _ _ body _ | .forallE _ _ body _ | .mdata _ body | .proj _ _ body =>
+        return .yield { state with pending := .expr body :: pending }
+      | .letE _ _ value body _ =>
+        return .yield { state with pending := .expr value :: .expr body :: pending }
+      | .fvar fvarId =>
+        if dontTranslate.contains fvarId then return stop ()
+        if let some value := (lctx.get! fvarId).value? (allowNondep := true) then
+          return .yield { state with pending := .expr value :: pending }
+        return .yield { state with relevant := state.relevant.push fvarId }
+      /- We do not translate the order on `Prop`.
+      TODO: We also don't want to translate the category on `Type u`. Unfortunately,
+      replacing `.sort 0` with `.sort _` here breaks some uses of `to_additive` on `MonCat`. -/
+      | .sort 0 => return stop ()
+      | _ => return .yield state
+  if let some blocked := result.blocked then return some blocked
+  modify (·.insertMany result.relevant)
+  return none
 
 /-- `shouldTranslate e` tests whether the expression `e` contains a constant
 that is not applied to any arguments and that doesn't have a translation itself.
