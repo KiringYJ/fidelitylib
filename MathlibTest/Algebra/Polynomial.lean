@@ -4,6 +4,8 @@ import Mathlib.Algebra.Module.ULift
 open Polynomial
 
 noncomputable example {R : Type*} [CommRing R] (r : R) : R[X] := C r * X - 1
+noncomputable example {R : Type*} [Ring R] (n : ℕ) : R[X] := X ^ n - 1
+noncomputable example {R : Type*} [Ring R] (n : ℕ) : R[X] := (1 - 2) * X ^ n
 
 /-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
 #guard_msgs in
@@ -20,6 +22,10 @@ noncomputable example {R : Type*} [CommRing R] (r : R) : R[X] := C r * X - 1
 /-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
 #guard_msgs in
 noncomputable example {R : Type*} [CommRing R] (p : R[X]) : R[X] := p - 1
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+noncomputable example {R : Type*} [CommRing R] (n : ℕ) : R[X] := X ^ n - 1
 end
 
 def p0 : ℕ[X] :=

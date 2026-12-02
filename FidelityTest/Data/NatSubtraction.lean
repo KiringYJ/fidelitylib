@@ -5,6 +5,7 @@ Authors: Yi-Jing Tseng
 -/
 import Mathlib.Data.Nat.Monus
 import Mathlib.Algebra.Order.Group.Nat
+import Mathlib.Algebra.Ring.Pi
 
 namespace NatSubtractionTest
 
@@ -108,6 +109,13 @@ example : (1 : Fin 3) - 2 = 2 := rfl
 example {α β γ : Type*} [HSub α β γ] (a : α) (b : β) : γ := a - b
 example {α β : Type*} [HSub α β ℕ] (a : α) (b : β) : ℕ := a - b
 
+example {ι : Type*} [DecidableEq ι] (R : ι → Type*) [∀ i, CommRing (R i)] (i : ι) :
+    (j : ι) → R j := 1 - Pi.single i 1
+
+example {R : Type*} [Ring R] (a b c d : R) :
+    (a - b - c) * d = (a - b) * d - c * d := by
+  simp_rw [sub_mul (_ - _)]
+
 /-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
 #guard_msgs in
 #check (letI : Sub ℕ := instSubNat; n - m)
@@ -139,6 +147,112 @@ example : Int := ((match xs with | x :: _ => x | [] => n) : Int) - i
 example : Int := (match xs with | x :: _ => (x : Int) | [] => i) - i
 example : Int := (match xs with | _ :: _ => 3 + 1 | [] => 2 * 3) - i
 example : Int := (match xs with | x :: _ => ↑x | [] => ↑n) - i
+
+private abbrev PackedSubtraction := (α : Type) × (HSub α α α → α → α → α)
+
+-- The first component is still a goal when `refine'` elaborates the function.
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+example : PackedSubtraction := by
+  refine' ⟨_, fun inst a b => letI := inst; a - b⟩
+  exact ℕ
+
+private def lateIntSubtraction : PackedSubtraction := by
+  refine' ⟨_, fun inst a b => letI := inst; a - b⟩
+  exact Int
+
+example : lateIntSubtraction.2 ⟨Int.sub⟩ (2 : Int) (5 : Int) = (-3 : Int) := rfl
+
+private def lateExplicitHSub : PackedSubtraction := by
+  refine' ⟨_, fun inst a b => @HSub.hSub _ _ _ inst a b⟩
+  exact ℕ
+
+example : lateExplicitHSub.2 ⟨Nat.add⟩ (2 : ℕ) (5 : ℕ) = (7 : ℕ) := rfl
+
+private def Carrier (isNat : Bool) : Type := if isNat then ℕ else Int
+
+private def packAddition {isNat : Bool}
+    (f : Add (Carrier isNat) → Coe (Carrier isNat) Int → Carrier isNat → Int)
+    (_ : isNat = true) : (tag : Bool) × (Add (Carrier tag) → Coe (Carrier tag) Int →
+      Carrier tag → Int) := ⟨isNat, f⟩
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+example := packAddition (fun add coe x => letI := add; letI := coe; (x + x) - (0 : Int)) (by rfl)
+
+private def explicitCompoundCast :=
+  packAddition (fun add coe x => letI := add; letI := coe; ((x + x : Carrier _) : Int) - 0) (by rfl)
+
+example : explicitCompoundCast.2 ⟨Nat.add⟩ ⟨Int.ofNat⟩ (2 : ℕ) = 4 := rfl
+
+private abbrev consumeSubtraction {α β : Type}
+    (_ : HSub α α α → α → α → α) (_ : α) (result : β) : β := result
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+#guard_expr true =
+  consumeSubtraction (fun inst a b => letI := inst; a - b) (by exact (0 : ℕ)) true
+
+#guard_expr true =
+  consumeSubtraction (fun inst a b => letI := inst; a - b) (by exact (0 : Int)) true
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+variable (x : ℕ := consumeSubtraction (fun inst a b => letI := inst; a - b) (by exact (0 : ℕ)) 3)
+
+-- `do` elaboration drops these pure actions once their results are discarded.
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+private def discardedNatSubtraction : IO Unit := do
+  let _ ← pure (consumeSubtraction (fun inst a b => letI := inst; a - b) (by exact (0 : ℕ)) ())
+  pure ()
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+#eval (show IO Unit from do
+  let _ ← pure (consumeSubtraction (fun inst a b => letI := inst; a - b) (by exact (0 : ℕ)) ())
+  IO.println "unexpected evaluation")
+
+/-- info: checked action ran -/
+#guard_msgs in
+#eval (show IO Unit from do
+  let _ ← pure (consumeSubtraction (fun inst a b => letI := inst; a - b) (by exact (0 : Int)) ())
+  let _ ← pure (consumeSubtraction (fun inst a b => @HSub.hSub _ _ _ inst a b) (by exact (0 : ℕ)) ())
+  IO.println "checked action ran")
+
+private structure DiscardedAction where
+  carrier : Type
+  action : IO Unit
+  sample : carrier
+
+private def ignoreValue {α : Type} (_ : α) : Unit := ()
+
+-- The sample tactic determines the carrier after elaboration has discarded the action's bind.
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+example : DiscardedAction where
+  carrier := ?carrier
+  action := do
+    let _ ← pure (ignoreValue (fun (inst : HSub ?carrier ?carrier ?carrier) (a b : ?carrier) =>
+      letI := inst; a - b))
+    pure ()
+  sample := by exact (0 : ℕ)
+
+example : DiscardedAction where
+  carrier := ?carrier
+  action := do
+    let _ ← pure (ignoreValue (fun (inst : HSub ?carrier ?carrier ?carrier) (a b : ?carrier) =>
+      letI := inst; a - b))
+    pure ()
+  sample := by exact (0 : Int)
+
+example : DiscardedAction where
+  carrier := ?carrier
+  action := do
+    let _ ← pure (ignoreValue (fun (inst : HSub ?carrier ?carrier ?carrier) (a b : ?carrier) =>
+      @HSub.hSub _ _ _ inst a b))
+    pure ()
+  sample := by exact (0 : ℕ)
 
 set_option Elab.async true in
 theorem explicitSignedCastInProof : Int.natAbs ((2 : Int) - (5 : Int)) = 3 := by

@@ -270,6 +270,7 @@ private inductive Tree where
   helper elaborator.
   -/
   | macroExpansion (macroName : Name) (stx stx' : Syntax) (nested : Tree)
+  | sourceCarrier (carrier : Expr) (nested : Tree)
 
 
 private partial def toTree (s : Syntax) : TermElabM Tree := do
@@ -360,7 +361,7 @@ where
    go (t : Tree) : StateRefT AnalyzeResult TermElabM Unit := do
      unless (← get).hasUncomparable do
        match t with
-       | .macroExpansion _ _ _ nested => go nested
+       | .macroExpansion _ _ _ nested | .sourceCarrier _ nested => go nested
        | .binop _ .leftact  _ _ rhs => go rhs
        | .binop _ .rightact _ lhs _ => go lhs
        | .binop _ _ _ lhs rhs => go lhs; go rhs
@@ -413,8 +414,11 @@ private def isSubCarrier (ty : Expr) (n : Name) : MetaM Bool := do
 private def isNatSubOperand (ty : Expr) : MetaM Bool := do
   return (← withTransparency .all <| whnf ty).isConstOf ``Nat
 
-private def rejectNatSub : TermElabM Unit :=
-  throwError "no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier"
+private def natSubMessage : MessageData :=
+  .tagged `Mathlib.Elab.OperatorTree.naturalSubtraction
+    "no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier"
+
+private def rejectNatSub : TermElabM Unit := throwError natSubMessage
 
 /-- Print official saturating arithmetic using the named natural operation, when available. -/
 @[app_delab Nat.pred] def delabNatPred : Delab :=
@@ -472,6 +476,233 @@ notation is checked or unavailable. -/
       `(($term : $carrier))
     `($(← arg lhs 4 0) - $(← arg rhs 5 1))
 
+-- These synthetic nodes have no surface syntax. The tactic checks run after class defaults.
+run_cmd do
+  for key in [`Mathlib.Elab.OperatorTree.validateSub, `Mathlib.Elab.OperatorTree.validateSubRoot,
+      `Mathlib.Elab.OperatorTree.checkedSubRoot] do
+    modifyEnv fun env => Lean.Parser.addSyntaxNodeKind env key
+
+private def checkNatSubApp (app : Expr) : MetaM Unit := do
+  unless app.isAppOfArity ``HSub.hSub 6 do return
+  let args := app.getAppArgs
+  let natural ← withConfig (fun c => { c with zetaDelta := true }) do
+    return (← isNatSubOperand (← instantiateMVars args[0]!)) ||
+      (← isNatSubOperand (← instantiateMVars args[1]!))
+  if natural then
+    throwError natSubMessage
+
+/-- A local type let can hide metavariables that a later tactic will assign. -/
+private def carrierCanChange (ty : Expr) : MetaM Bool := do
+  if ty.hasExprMVar then return true
+  if !ty.hasFVar then return false
+  return (← zetaReduce ty).hasExprMVar
+
+private def hasSubtractionCheck (value : Expr) : Bool :=
+  (value.find? fun e => (annotation? `Mathlib.Elab.OperatorTree.guardApplication e).isSome ||
+    (annotation? `Mathlib.Elab.OperatorTree.guardOperand e).isSome ||
+    (annotation? `Mathlib.Elab.OperatorTree.guardSourceCarrier e).isSome).isSome
+
+/-- The saved source carrier is erased only after the enclosing term has fixed it. -/
+private def validatedSubtractions (value : Expr) (strip : Bool) : MetaM Expr := do
+  let value ← instantiateMVars value
+  unless hasSubtractionCheck value do return value
+  let appTag := annotation? `Mathlib.Elab.OperatorTree.guardApplication
+  let operandTag := annotation? `Mathlib.Elab.OperatorTree.guardOperand
+  let sourceTag := annotation? `Mathlib.Elab.OperatorTree.guardSourceCarrier
+  Meta.transform value (post := fun e => do
+    if let some app := appTag e then
+      checkNatSubApp app
+      if strip && app.isAppOfArity ``HSub.hSub 6 then
+        let args := app.getAppArgs
+        unless (← carrierCanChange args[0]!) || (← carrierCanChange args[1]!) do
+          return .done app
+    if let some operand := operandTag e then
+      let ty ← inferType operand
+      if ← withConfig (fun c => { c with zetaDelta := true }) (isNatSubOperand ty) then
+        throwError natSubMessage
+      if strip && !(← carrierCanChange ty) then return .done operand
+    if let some (.letE _ _ carrier body true) := sourceTag e then
+      if ← withConfig (fun c => { c with zetaDelta := true }) (isNatSubOperand carrier) then
+        throwError natSubMessage
+      if strip && !body.hasLooseBVar 0 && !(← carrierCanChange carrier) then
+        return .done (body.instantiate1 carrier)
+    return .done e)
+
+/-- Preserve Lean's recovery value when the same notation was already rejected during synthesis. -/
+private def checkedSubtractionValue (value : Expr) (checkWitnesses : MetaM Unit := pure ()) : MetaM Expr := do
+  try
+    checkWitnesses
+    validatedSubtractions value true
+  catch ex =>
+    let tag := fun key => key == `Mathlib.Elab.OperatorTree.naturalSubtraction
+    let .error _ message := ex | throw ex
+    unless message.hasTag tag && (← Core.getMessageLog).toList.any
+        (fun m => m.severity == .error && m.data.hasTag tag) do throw ex
+    mkLabeledSorry (← inferType value) true true
+
+/-- Inspect surviving source subtraction under its binders after available assignments. -/
+def checkNatSubtraction (value : Expr) : MetaM Unit := do
+  discard <| validatedSubtractions value false
+
+private def validateSubEq (check : Expr → MetaM Unit) : TermElab := fun _ expected? => do
+  let some ty := expected? | throwUnsupportedSyntax
+  let ty := ty.consumeMData
+  unless ty.isAppOfArity ``Eq 3 do throwUnsupportedSyntax
+  let value := ty.appArg!
+  check value
+  mkEqRefl value
+
+/-- Inspect a single subtraction as soon as ordinary class synthesis has run. -/
+@[term_elab validateSub] def elabValidateSub : TermElab := validateSubEq checkNatSubApp
+
+private def subWitnessName : Name := `Mathlib.Elab.OperatorTree.subWitness
+private def subCarrierWitness : Name := `Mathlib.Elab.OperatorTree.subCarrierWitness
+private def trackSubWitnesses : Name := `Mathlib.Elab.OperatorTree.trackSubWitnesses
+
+/-- Track source subtractions even if ordinary elaboration later discards the containing term.
+The metavariable context restores the witness list on backtracking. -/
+def withSubtractionWitnesses {α : Type} (x : TermElabM α) : TermElabM α :=
+  withOptions (·.setBool trackSubWitnesses true) x
+
+private def previousSubWitnessName : Name := `Mathlib.Elab.OperatorTree.previousSubWitness
+
+/-- Identify the subtraction witnesses already present at the start of elaboration. -/
+def subtractionWitnessHead : MetaM (Option MVarId) := do
+  return (← getMCtx).findUserName? subWitnessName
+
+/-- Revisit source subtractions in their original local contexts after inference. -/
+def checkSubtractionWitnesses (start : Option MVarId) : MetaM Unit := do
+  let mut current ← subtractionWitnessHead
+  repeat
+    if current == start then break
+    let some witness := current | break
+    let .mdata metadata ty ← witness.getType | break
+    unless ty.isAppOfArity ``Eq 3 do break
+    witness.withContext <| withRef (metadata.getSyntax subWitnessName) do
+      let value := ty.appArg!
+      if metadata.getBool subCarrierWitness then
+        let carrier ← instantiateMVars value
+        if ← withConfig (fun c => { c with zetaDelta := true }) (isNatSubOperand carrier) then
+          throwError natSubMessage
+      else
+        checkNatSubtraction (mkAnnotation `Mathlib.Elab.OperatorTree.guardApplication value)
+    let previous := metadata.getName previousSubWitnessName
+    current := if previous.isAnonymous then none else some ⟨previous⟩
+
+private def mkSubtractionWitness (value : Expr) (isSourceCarrier := false) : TermElabM Expr := do
+  let type ← mkEq value value
+  unless (← getOptions).getBool trackSubWitnesses do
+    return ← mkFreshExprMVar type .syntheticOpaque
+  let previous := (← subtractionWitnessHead).map (·.name) |>.getD .anonymous
+  let metadata := KVMap.empty
+    |>.setName previousSubWitnessName previous
+    |>.setSyntax subWitnessName ((mkAtom "-").copyHeadTailInfoFrom (← getRef))
+    |>.setBool subCarrierWitness isSourceCarrier
+  mkFreshExprMVar (some (.mdata metadata type)) .syntheticOpaque subWitnessName
+
+private def rememberSourceCarrier (carrier : Expr) : TermElabM Unit := do
+  if !(← read).ignoreTCFailures && (← getOptions).getBool trackSubWitnesses then
+    let witness ← mkSubtractionWitness carrier (isSourceCarrier := true)
+    witness.mvarId!.assign (← mkEqRefl carrier)
+
+private def scheduleSubCheck (value : Expr) : TermElabM Unit := do
+  let ref ← getRef
+  let stx : Term := ⟨(Syntax.node .none `Mathlib.Elab.OperatorTree.validateSub #[]).copyHeadTailInfoFrom ref⟩
+  let code ← `(by exact $stx)
+  let witness ← mkSubtractionWitness value
+  registerSyntheticMVar ref witness.mvarId! (.tactic code (← saveContext) .term false)
+
+/-- A postponed term, tactic, or coercion may still supply a marked operand. Ordinary type
+holes must remain available to unification in the rest of the declaration. `getMVars` also
+follows delayed assignments. -/
+private def awaitsOperandElaboration (value : Expr) : TermElabM Bool := do
+  (← getMVars value).anyM fun id => do
+    let some decl ← getSyntheticMVarDecl? id | return false
+    return !(decl.kind matches .typeClass ..)
+
+/-- Present the original type or structure field to tactics and to later dependent fields.
+The scheduled check retains the annotated expression. -/
+private def eraseSubtractionChecks (value : Expr) : MetaM Expr := do
+  unless hasSubtractionCheck value do return value
+  Meta.transform value (post := fun e => do
+    if let some body := annotation? `Mathlib.Elab.OperatorTree.guardApplication e <|>
+        annotation? `Mathlib.Elab.OperatorTree.guardOperand e then
+      return .done body
+    if let some (.letE _ _ carrier body true) :=
+        annotation? `Mathlib.Elab.OperatorTree.guardSourceCarrier e then
+      if !body.hasLooseBVar 0 then return .done (body.instantiate1 carrier)
+    return .done e)
+
+private def finishNatSubtractionCheckCore (value : Expr) (preserveShape waitForCarriers : Bool)
+    (witnessStart : Option (Option MVarId)) : TermElabM Expr := do
+  let head ← subtractionWitnessHead
+  let needsWitnessCheck := witnessStart.any (· != head)
+  let value ← instantiateMVars value
+  unless needsWitnessCheck || value.hasExprMVar do
+    return ← checkedSubtractionValue value
+  unless needsWitnessCheck || hasSubtractionCheck value || (← awaitsOperandElaboration value) do
+    return value
+  -- Lean assigns local recursive functions after it synthesizes tactics. Abstract just those
+  -- placeholders so the check can run, then supply the same functions to the checked term.
+  let auxiliaries ← (value.collectMVars {}).result.filterM isLetRecAuxMVar
+  let arguments := auxiliaries.map mkMVar
+  let checked ← mkLambdaFVars arguments value
+  -- `optParam α value` carries the expression in the goal and reduces to its ordinary type α.
+  -- It is available in public declarations even when the elaborator was imported privately.
+  let target ← mkAppM ``optParam #[← inferType checked, checked]
+  let start := witnessStart.map (fun s => (mkIdent (s.map (·.name) |>.getD .anonymous)).raw) |>.getD .missing
+  let args := if waitForCarriers then #[start] else #[start, .missing]
+  let trigger := (mkNode `Mathlib.Elab.OperatorTree.validateSubRoot args).raw
+    |>.copyHeadTailInfoFrom (← getRef)
+  let code ← `(by skip)
+  let result ← mkTacticMVar target (code.raw.setArg 1 trigger) .term (delayOnMVars := waitForCarriers)
+  if preserveShape then return ← eraseSubtractionChecks value
+  -- The ordinary result type and unregistered proxy preserve declaration shapes and term info.
+  let proxy ← mkFreshExprMVar (← inferType value) .syntheticOpaque
+  proxy.mvarId!.assign (mkAppN result arguments)
+  return proxy
+
+open Lean.Elab.Tactic in
+/-- Run after ordinary tactics and defaults. A postponed `do` or `by` can introduce a local
+recursive function during this pass. Wait for remaining operand carriers only after that
+function is visible and can be abstracted. -/
+@[tactic validateSubRoot] def elabValidateSubRoot : Tactic := fun stx => withMainContext do
+  let goal ← getMainGoal
+  let target ← instantiateMVars (← goal.getType)
+  unless target.isAppOfArity ``optParam 2 do throwUnsupportedSyntax
+  let start := if stx[0].isIdent then
+    some (if stx[0].getId.isAnonymous then none else some (⟨stx[0].getId⟩ : MVarId)) else none
+  let value ← checkedSubtractionValue target.appArg! (start.forM checkSubtractionWitnesses)
+  if stx.getNumArgs == 2 && hasSubtractionCheck value then
+    goal.assign (← finishNatSubtractionCheckCore value false true start)
+  else
+    goal.assign value
+  replaceMainGoal []
+
+/-- Check a term after inference while keeping requested binder and field shapes visible. -/
+def finishNatSubtractionCheck (value : Expr) (preserveShape := false)
+    (witnessStart : Option (Option MVarId) := none) : TermElabM Expr :=
+  finishNatSubtractionCheckCore value preserveShape false witnessStart
+
+/-- Attach the completed-term check while preserving the incoming expected type. -/
+@[term_elab checkedSubRoot] def elabCheckedSubRoot : TermElab := fun stx expected? => withSubtractionWitnesses do
+  let start ← subtractionWitnessHead
+  finishNatSubtractionCheck (← elabTerm stx[0] expected?) (preserveShape := stx.getNumArgs == 2)
+    (witnessStart := some start)
+
+/-- Wrap declaration RHS syntax for the completed-term check. -/
+def withNatSubtractionCheck (rhs : Syntax) (preserveShape := false) : Syntax :=
+  let args := if preserveShape then #[rhs, .missing] else #[rhs]
+  (Syntax.node .none `Mathlib.Elab.OperatorTree.checkedSubRoot args).copyHeadTailInfoFrom rhs
+
+/-- Retain an operand whose source carrier may be assigned after automatic coercion. -/
+private def markSubOperand (e : Expr) (remember := true) : TermElabM Expr := do
+  let carrier ← instantiateMVars (← inferType e)
+  if ← carrierCanChange carrier then
+    if remember then rememberSourceCarrier carrier
+    return mkAnnotation `Mathlib.Elab.OperatorTree.guardOperand e
+  return e
+
 /-- Inspect operand carriers *before* asking the application elaborator to coerce
 them. Do not use the expected result alone to reinterpret two known operands. -/
 private def extendedSub? (maxType? : Option Expr) (f lhs rhs : Expr) :
@@ -493,20 +724,13 @@ private def extendedSub? (maxType? : Option Expr) (f lhs rhs : Expr) :
         checked := ← isSubCarrier ty `EReal
     if checked then return some (← checkedApp `EReal.sub #[lhs, rhs])
   -- Tactic attributes elaborate schematic patterns such as `_ - _` without resolving instances.
-  let leftUnknown := isUnknown l
-  let rightUnknown := isUnknown r
-  if !(← read).ignoreTCFailures && (leftUnknown || rightUnknown) then
-    if maxType?.isNone && leftUnknown && rightUnknown then tryPostpone
-    -- Register the subtraction constraint before asking for defaults: a numeral can then
-    -- inherit the other operand's carrier, or be fixed to Nat by a heterogeneous instance.
-    let natural ← withoutModifyingState do
-      let application ← elabAppArgs f #[] #[Arg.expr lhs, Arg.expr rhs] none
-        (explicit := false) (ellipsis := false) (resultIsOutParamSupport := false)
-      synthesizeSyntheticMVarsUsingDefault
-      let args := application.getAppArgs
-      return (← isNatSubOperand (← instantiateMVars args[0]!)) ||
-        (← isNatSubOperand (← instantiateMVars args[1]!))
-    if natural then rejectNatSub
+  if !(← read).ignoreTCFailures && ((← carrierCanChange l) || (← carrierCanChange r)) then
+    let operands := #[Arg.expr (← markSubOperand lhs false), Arg.expr (← markSubOperand rhs false)]
+    let application ← elabAppArgs f #[] operands none
+      (explicit := false) (ellipsis := false) (resultIsOutParamSupport := false)
+    scheduleSubCheck application
+    -- A tactic may assign a carrier after its inner term has finished synthesizing.
+    return some (mkAnnotation `Mathlib.Elab.OperatorTree.guardApplication application)
   return none
 
 private def mkBinOp (rules : Rules) (maxType? : Option Expr) (lazy : Bool)
@@ -537,6 +761,11 @@ private def toExprCore (rules : Rules) (t : Tree) (maxType? : Option Expr) : Ter
     withRef ref <|
       withTermInfoContext' .anonymous ref do
         mkUnOp rules maxType? f (← toExprCore rules arg maxType?)
+  | .sourceCarrier carrier nested =>
+    let value ← toExprCore rules nested maxType?
+    rememberSourceCarrier carrier
+    return mkAnnotation `Mathlib.Elab.OperatorTree.guardSourceCarrier
+      (.letE `originalSubCarrier (← inferType carrier) carrier (value.liftLooseBVars 0 1) true)
   | .macroExpansion macroName stx stx' nested =>
     withRef stx <|
       withTermInfoContext' macroName stx <|
@@ -690,7 +919,10 @@ mutual
           return t
         else
           trace[Elab.binop] "added coercion: {e} : {type} => {maxType}"
-          withRef ref <| return .term ref trees (← mkCoe maxType e)
+          withRef ref do
+            let operand ← if f?.any (·.isConstOf ``HSub.hSub) then markSubOperand e else pure e
+            return .term ref trees (← mkCoe maxType operand)
+      | .sourceCarrier carrier nested => return .sourceCarrier carrier (← go nested f? lhs isPred)
       | .macroExpansion macroName stx stx' nested =>
         withRef stx <| withPushMacroExpansionStack stx stx' do
           return .macroExpansion macroName stx stx' (← go nested f? lhs isPred)
@@ -723,32 +955,53 @@ private def elabOperandProbeCoe (elaborate : TermElab) : TermElab := fun stx exp
   withReader ({ · with mayPostpone := true }) <| tryPostponeIfNoneOrMVar expectedType?
   elaborate stx expectedType?
 
+/-- Keep only an independently elaborated carrier whose metavariables, constants and local
+variables still exist after restoring the enclosing elaborator state. -/
+private def retainedSubCarrier? (ty : Expr) (context : MetavarContext)
+    (callerEnv : Environment) (callerLCtx : LocalContext) : MetaM (Option Expr) := do
+  let carrier ← instantiateMVars (← zetaReduce ty)
+  unless carrier.hasExprMVar do return none
+  unless (← getMVars carrier).all (context.decls.contains ·) &&
+      (collectLevelMVars {} carrier).result.all (context.lDecls.contains ·) &&
+      carrier.getUsedConstants.all (callerEnv.contains ·) &&
+      (carrier.find? fun e => e.isFVar && !callerLCtx.contains e.fvarId!).isNone do return none
+  return some carrier
+
 /-- Check each subtraction operand in its own right, before the surrounding tree
 can insert coercions into it. Probing an operand must not solve its metavariables
 or record infotrees: a numeral can still receive its carrier from this tree. -/
-private def checkNatSubOperands (rules : Rules) (t : Tree) : TermElabM Unit := do
+private def checkNatSubOperands (rules : Rules) (t : Tree) : TermElabM Tree := do
   match t with
-  | .macroExpansion _ _ _ t | .unop _ _ t => checkNatSubOperands rules t
-  | .term .. => pure ()
-  | .binop ref _ f lhs rhs =>
-    checkNatSubOperands rules lhs
-    checkNatSubOperands rules rhs
+  | .macroExpansion n ref stx t =>
+    return .macroExpansion n ref stx (← checkNatSubOperands rules t)
+  | .unop ref f t => return .unop ref f (← checkNatSubOperands rules t)
+  | .term .. | .sourceCarrier .. => return t
+  | .binop ref kind f lhs rhs =>
+    let lhs ← checkNatSubOperands rules lhs
+    let rhs ← checkNatSubOperands rules rhs
+    let mut result := Tree.binop ref kind f lhs rhs
     if f.isConstOf ``HSub.hSub then
       for arg in #[lhs, rhs] do
-        let bad ← withoutModifyingState <| withEnableInfoTree false do
+        let context ← getMCtx
+        let callerEnv ← getEnv
+        let callerLCtx ← getLCtx
+        let (bad, original?) ← withoutModifyingState <| withEnableInfoTree false do
           try
             let e ← match arg with
               | .term _ _ e => pure e
               | _ => withoutErrToSorry <| toExpr rules arg none
             let ty ← instantiateMVars (← inferType e)
-            unless isUnknown ty do return ← isNatSubOperand ty
-            if (← read).ignoreTCFailures then return false
+            let original? ← match arg with
+              | .term .. => pure none
+              | _ => retainedSubCarrier? ty context callerEnv callerLCtx
+            unless isUnknown ty do return (← isNatSubOperand ty, original?)
+            if (← read).ignoreTCFailures then return (false, original?)
             let mvars ← getMVars e
             let pending := (← get).pendingMVars.filter (mvars.contains ·)
             let delayed ← pending.anyM fun id => do
               let some decl ← getSyntheticMVarDecl? id | return false
               return decl.kind matches .postponed ..
-            unless delayed do return false
+            unless delayed do return (false, original?)
             modify fun s => { s with pendingMVars := pending }
             -- Nested elaborators can request defaults. Keep both probe changes
             -- local to the current elaboration branch, including in asynchronous proofs.
@@ -768,21 +1021,44 @@ private def checkNatSubOperands (rules : Rules) (t : Tree) : TermElabM Unit := d
             withEnv env do
               Core.setMessageLog {}
               withoutErrToSorry <| withoutPostponing <| synthesizeSyntheticMVars (postpone := .yes)
-              if (← Core.getMessageLog).hasErrors then return false
-              isNatSubOperand (← instantiateMVars ty)
+              if (← Core.getMessageLog).hasErrors then return (false, none)
+              let ty ← instantiateMVars ty
+              return (← isNatSubOperand ty, ← retainedSubCarrier? ty context callerEnv callerLCtx)
           catch ex =>
             if ex.isInterrupt || ex.isMaxHeartbeat then throw ex
-            return false
+            return (false, none)
         if bad then withRef ref rejectNatSub
+        if let some carrier := original? then result := .sourceCarrier carrier result
+    return result
 
 private def toCheckedTree (rules : Rules) (s : Syntax) : TermElabM Tree := do
-  let t ← toTree s
-  checkNatSubOperands rules t
-  return t
+  checkNatSubOperands rules (← toTree s)
+
+/-- With no surrounding carrier, two standalone numerals should report the Nat diagnostic
+before ordinary instance synthesis produces a second error. Nested subtraction remains deferred. -/
+private def checkStandaloneSubNumerals (tree : Tree) (expectedType? : Option Expr) :
+    TermElabM Unit := do
+  let .binop _ _ f (.term _ _ lhs) (.term _ _ rhs) := tree | return
+  unless f.isConstOf ``HSub.hSub && lhs.isAppOfArity ``OfNat.ofNat 3 &&
+      rhs.isAppOfArity ``OfNat.ofNat 3 do return
+  if (← read).ignoreTCFailures then return
+  let expectedType? ← expectedType?.mapM instantiateMVars
+  unless expectedType?.all isUnknown do return
+  tryPostpone
+  let natural ← withoutModifyingState do
+    let application ← elabAppArgs f #[] #[Arg.expr lhs, Arg.expr rhs] none
+      (explicit := false) (ellipsis := false) (resultIsOutParamSupport := false)
+    synthesizeSyntheticMVarsUsingDefault
+    let args := application.getAppArgs
+    return (← isNatSubOperand (← instantiateMVars args[0]!)) &&
+      (← isNatSubOperand (← instantiateMVars args[1]!))
+  if natural then rejectNatSub
 
 /-- Elaborate an operator tree, using the expected type to guide coercions. -/
 def elabOp (rules : Rules) : TermElab := fun stx expectedType? => withSynthesizeLight do
-  toExpr rules (← toCheckedTree rules stx) expectedType?
+  let tree ← toCheckedTree rules stx
+  checkStandaloneSubNumerals tree expectedType?
+  toExpr rules tree expectedType?
 
 /-- Elaborate the ordinary binary operator notation `binop%`. -/
 @[term_elab Lean.Parser.Term.binop] def elabBinOp : TermElab := elabOp {}
