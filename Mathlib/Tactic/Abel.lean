@@ -359,6 +359,7 @@ def evalSMul' (eval : Expr → M (NormalExpr × Expr))
 
 /-- Evaluate an expression into its `abel` normal form, by recursing into subexpressions. -/
 partial def eval (e : Expr) : M (NormalExpr × Expr) := do
+  let e := e.consumeMData
   trace[abel.detail] "running eval on {e}"
   trace[abel.detail] "getAppFnArgs: {e.getAppFnArgs}"
   match e.getAppFnArgs with
@@ -407,7 +408,7 @@ partial def eval (e : Expr) : M (NormalExpr × Expr) := do
 function should be preserved to be parallel in case-matching to that in the
 `Mathlib.Tactic.Abel.eval` metaprogram. -/
 def isAtom (e : Expr) : Bool :=
-  match e.getAppFnArgs with
+  match e.consumeMData.getAppFnArgs with
   | (``HAdd.hAdd, #[_, _, _, _, _, _])
   | (``HSub.hSub, #[_, _, _, _, _, _])
   | (``Neg.neg, #[_, _, _])

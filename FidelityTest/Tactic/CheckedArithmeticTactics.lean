@@ -1,14 +1,25 @@
 module
 
 import Mathlib.GroupTheory.Perm.Support
+import Mathlib.Tactic.Abel
 import Mathlib.Tactic.Field
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 
-/-! Arithmetic tactics on quotients and inverses that carry their invertibility evidence:
+/-! Arithmetic tactics on checked operations.
 `linarith` cancels numeral denominators, and `norm_num1`, `ring_nf` and `field_simp` print ordinary
-fractions. -/
+fractions. `abel` recognizes subtraction through elaboration annotations. -/
+
+open Lean Meta Elab Tactic in
+example {α : Type*} [AddCommGroup α] (x y : α) : x - y + y = x := by
+  run_tac withMainContext do
+    let goal ← getMainGoal
+    let target ← Meta.transform (← goal.getType) (post := fun e => do
+      if e.isAppOfArity ``HSub.hSub 6 then return .done (mkAnnotation `annotatedSub e)
+      return .done e)
+    replaceMainGoal [← goal.replaceTargetDefEq target]
+  abel1
 
 section linarith
 
