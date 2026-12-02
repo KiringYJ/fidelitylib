@@ -77,6 +77,9 @@ prove that this cancellation preserves the equality and order represented by the
 allowed. Subtraction in its termination measure is recorded as a proof dependency.
 The tactic scope also records `instSubNat` in Lean's elaboration and proof routines and
 `Substring.Raw.bsize`, which computes the byte distance between a substring's endpoints.
+For comparisons of `∸`, `gcongr` applies the natural monus lemmas. Lean also supplies four
+comparison lemmas for `HSub.hSub` expressions that already use its native natural subtraction
+instance. These lemmas let `gcongr` handle those comparisons in imported propositions.
 For lambdas, dependent function types and let expressions, Lean computes the body's loose
 de Bruijn index range under one more binder. The audit checks the three official updates using
 `n ∸ 1` and retains the inputs to the original metadata packing and hash computations.

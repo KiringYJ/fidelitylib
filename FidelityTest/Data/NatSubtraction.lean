@@ -303,4 +303,25 @@ run_meta do
           if tactics.any (·.contains "changed") then
             throwError "unexpected rewrite introducing a different raw subtraction"
 
+-- The official congruence rules require an already selected subtraction instance.
+set_option linter.unusedTactic false in
+example (a b c : ℕ) (h : a ≤ b) : True := by
+  have : { inst : HSub ℕ ℕ ℕ //
+      @HSub.hSub _ _ _ inst a c ≤ @HSub.hSub _ _ _ inst b c } := by
+    apply Subtype.mk
+    case' property => fail_if_success gcongr
+    case val => exact @instHSub ℕ instSubNat
+    case property => gcongr
+  trivial
+
+set_option linter.unusedTactic false in
+example (a b c : ℕ) (h : a ≤ b) : True := by
+  have : { inst : Sub ℕ //
+      @HSub.hSub _ _ _ (@instHSub ℕ inst) a c ≤ @HSub.hSub _ _ _ (@instHSub ℕ inst) b c } := by
+    apply Subtype.mk
+    case' property => fail_if_success gcongr
+    case val => exact instSubNat
+    case property => gcongr
+  trivial
+
 end NatSubtractionTest

@@ -682,6 +682,21 @@ binder names are preserved in the goal.
 -/
 def applyGCongrLemma (g : MVarId) (lem : GCongr.GCongrLemma) :
     GCongrM (Array (MVarId × Bool) × Array MVarId) := do
+  if lem.declName matches ``Nat.sub_le_sub_left | ``Nat.sub_le_sub_right |
+      ``Nat.sub_lt_sub_left | ``Nat.sub_lt_sub_right then
+    let target ← instantiateMVars (← g.getType)
+    let some (_, lhs, rhs) := getRel target.cleanupAnnotations | failure
+    let isSelected (e : Expr) : MetaM Bool := do
+      let e := e.cleanupAnnotations
+      unless e.isAppOfArity ``HSub.hSub 6 do return false
+      let inst ← instantiateMVars (← zetaReduce e.getAppArgs[3]!)
+      if inst.hasExprMVar then return false
+      let native := mkApp2 (mkConst ``instHSub [Level.zero]) (mkConst ``Nat) (mkConst ``instSubNat)
+      withoutModifyingState <| withReducible (isDefEq inst native)
+    let left ← isSelected lhs
+    let right ← isSelected rhs
+    -- A generalized rewrite may construct one side from a known official instance.
+    guard <| (left && (right || rhs.isMVar)) || (right && lhs.isMVar)
   let const ← mkConstWithFreshMVarLevels lem.declName
   let type ← inferType const
   -- Use `withDefault` so that we can unfold `Monotone`.
