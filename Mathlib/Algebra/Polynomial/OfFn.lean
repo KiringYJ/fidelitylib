@@ -78,8 +78,8 @@ theorem ofFn_coeff_eq_zero_of_ge {n i : ℕ} (v : Fin n → R) (hi : n ≤ i) :
 
 /-- `ofFn n v` has `natDegree` smaller than `n`. -/
 theorem ofFn_natDegree_lt {n : ℕ} (h : 1 ≤ n) (v : Fin n → R) : (ofFn n v).natDegree < n := by
-  rw [Nat.lt_iff_le_pred h, natDegree_le_iff_coeff_eq_zero]
-  exact fun _ h ↦ ofFn_coeff_eq_zero_of_ge _ <| Nat.le_of_pred_lt h
+  rw [Nat.lt_iff_le_monus_one h, natDegree_le_iff_coeff_eq_zero]
+  exact fun _ h ↦ ofFn_coeff_eq_zero_of_ge _ <| Nat.le_of_monus_one_lt h
 
 /-- `ofFn n v` has `degree` smaller than `n`. -/
 theorem ofFn_degree_lt {n : ℕ} (v : Fin n → R) : (ofFn n v).degree < n := by

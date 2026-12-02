@@ -241,7 +241,7 @@ lemma exists_derivative_mul_eq_and_isIntegral_coeff
     rw [map_modByMonic _ hf]
     refine (div_modByMonic_unique g _ (hf.map _) ⟨(sub_eq_iff_eq_add'.mp hg).symm, ?_⟩).2
     refine degree_lt_degree ?_
-    rw [hf.natDegree_map, ← Nat.le_sub_one_iff_lt (Ne.bot_lt hfd)]
+    rw [hf.natDegree_map, ← Nat.le_monus_one_iff_lt (Nat.pos_of_ne_zero hfd)]
     refine (natDegree_multiset_sum_le _).trans (Multiset.max_le_of_forall_le _ _ ?_)
     simp only [Multiset.map_map, Function.comp_apply, Multiset.mem_map, forall_exists_index,
       and_imp, forall_apply_eq_imp_iff₂]

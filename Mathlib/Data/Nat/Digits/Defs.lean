@@ -485,11 +485,9 @@ lemma ofDigits_mod_pow_eq_ofDigits_take
         ← ih _ fun x hx ↦ w₁ x <| List.mem_cons_of_mem hd hx, add_mod,
         mod_eq_of_lt <| lt_of_lt_of_le (w₁ hd List.mem_cons_self) (le_pow <| add_one_pos i),
         pow_succ', mul_mod_mul_left, mod_eq_of_lt]
-      apply add_lt_of_lt_sub
-      apply lt_of_lt_of_le (b := p)
-      · exact w₁ hd List.mem_cons_self
-      · rw [← Nat.mul_sub]
-        exact Nat.le_mul_of_pos_right _ <| Nat.sub_pos_of_lt <| mod_lt _ <| pow_pos hpos i
+      refine (Nat.add_lt_add_right (w₁ hd List.mem_cons_self) _).trans_le ?_
+      rw [Nat.add_comm p, ← Nat.mul_succ]
+      exact Nat.mul_le_mul_left p (mod_lt _ (pow_pos hpos i))
 
 /-- `n` modulo `p^i` is like taking the least significant `i` digits of `n` in base `p`.
 -/

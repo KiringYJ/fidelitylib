@@ -203,7 +203,7 @@ lemma rothNumberNat_le_ruzsaSzemerediNumberNat (n : ℕ) :
 
 /-- Lower bound on the **Ruzsa-Szemerédi problem** in terms of 3AP-free sets.
 
-If there exists a 3AP-free subset of `[1, ..., (n - 3) / 6]` of size `m`, then there exists a graph
+If there exists a 3AP-free subset of `[1, ..., (n ∸ 3) / 6]` of size `m`, then there exists a graph
 with `n` vertices and `(n / 3 - 2) * m` edges such that each edge belongs to exactly one triangle.
 -/
 theorem rothNumberNat_le_ruzsaSzemerediNumberNat' :

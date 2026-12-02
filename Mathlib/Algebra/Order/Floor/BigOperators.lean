@@ -58,7 +58,7 @@ public theorem sum_range_add_ediv (m : ℤ) {n : ℕ} (hn : 0 < n) :
           · rw [hnabs]
             omega
     _ = n * q + (Finset.Ico (n ∸ t) n).card := by
-      simp [Finset.sum_add_distrib, -tsub_le_iff_right, ← Nat.Ico_zero_eq_range]
+      simp [Finset.sum_add_distrib, ← Nat.Ico_zero_eq_range]
     _ = m := by
       have hcard : (Finset.Ico (n ∸ t) n).card = t := by
         rw [Nat.card_Ico]

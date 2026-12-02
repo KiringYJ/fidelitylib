@@ -642,8 +642,8 @@ theorem changeOrigin_toFormalMultilinearSeries [DecidableEq ι] :
       tsum_zero]; rfl
   rw [tsum_eq_single (Fintype.card ι ∸ 1), changeOriginSeries]; swap
   · intro m hm
-    rw [Ne, eq_tsub_iff_add_eq_of_le (by exact Fintype.card_pos), add_comm] at hm
-    rw [f.changeOriginSeries_support hm, _root_.zero_apply]
+    have hm' : 1 + m ≠ Fintype.card ι := fun h ↦ hm (Nat.eq_monus_of_add_eq' h)
+    rw [f.changeOriginSeries_support hm', _root_.zero_apply]
   rw [_root_.sum_apply, _root_.sum_apply, Fin.snoc_zero]
   simp_rw [changeOriginSeriesTerm_apply]
   refine (Fintype.sum_bijective (?_ ∘ Fintype.equivFinOfCardEq (Nat.add_monus_cancel_of_le

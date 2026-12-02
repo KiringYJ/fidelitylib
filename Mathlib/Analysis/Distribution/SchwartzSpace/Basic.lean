@@ -722,7 +722,7 @@ def bilinLeftCLM (B : E →L[𝕜] F →L[𝕜] G) {g : D → F} (hg : g.HasTemp
   swap
   · norm_cast
     exact i.choose_le_middle n
-  specialize hgrowth (n ∸ i) (by simp only [tsub_le_self]) x
+  specialize hgrowth (n ∸ i) (Nat.monus_le n i) x
   grw [hgrowth]
   move_mul [C]
   gcongr ?_ * C

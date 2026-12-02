@@ -46,7 +46,7 @@ lemma pow_mul_prod_bound (k n : ℕ) {x : R} (hx : ‖x‖ < 1) :
   grw [norm_mul_le, Finset.norm_prod_le, norm_pow_le]
   refine mul_le_mul_of_nonneg_left ?_ (by simp)
   trans ∏ i ∈ Ico (k + 1) (n + 1 + (k + 1)), (1 + ‖x‖ ^ i)
-  · rw [prod_Ico_eq_prod_range, Nat.add_sub_cancel]
+  · rw [prod_Ico_eq_prod_range, Nat.add_monus_cancel_right]
     gcongr
     grw [norm_sub_le, norm_one, norm_pow_le, add_right_comm]
   have : Multipliable (1 + ‖x‖ ^ ·) := multipliable_one_add_of_summable (by simpa using hx)

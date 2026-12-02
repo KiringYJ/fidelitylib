@@ -215,7 +215,7 @@ protected theorem finrank [NumberField K] : finrank ℝ (mixedSpace K) = finrank
   rw [finrank_prod, finrank_pi, finrank_pi_fintype, Complex.finrank_real_complex, sum_const,
     card_univ, ← nrRealPlaces, ← nrComplexPlaces, ← card_real_embeddings, smul_eq_mul,
     mul_comm, ← card_complex_embeddings, ← NumberField.Embeddings.card K ℂ,
-    Fintype.card_subtype_compl, Nat.add_sub_of_le (Fintype.card_subtype_le _)]
+    Fintype.card_subtype_compl, Nat.add_monus_cancel_of_le (Fintype.card_subtype_le _)]
 
 theorem _root_.NumberField.mixedEmbedding_injective [NumberField K] :
     Function.Injective (NumberField.mixedEmbedding K) := by
@@ -654,7 +654,7 @@ def latticeBasis :
       finrank_pi_fintype, Complex.finrank_real_complex, sum_const, card_univ, ← nrRealPlaces,
       ← nrComplexPlaces, ← card_real_embeddings, smul_eq_mul, mul_comm,
       ← card_complex_embeddings, ← NumberField.Embeddings.card K ℂ, Fintype.card_subtype_compl,
-      Nat.add_sub_of_le (Fintype.card_subtype_le _)]
+      Nat.add_monus_cancel_of_le (Fintype.card_subtype_le _)]
 
 @[simp]
 theorem latticeBasis_apply (i : ChooseBasisIndex ℤ (𝓞 K)) :

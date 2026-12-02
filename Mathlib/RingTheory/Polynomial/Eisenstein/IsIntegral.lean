@@ -312,11 +312,10 @@ theorem mem_adjoin_of_smul_prime_smul_of_minpoly_isEisensteinAt {B : PowerBasis 
         p ^ n.succ ∣ Q.coeff (succ j) ^ n.succ *
           (minpoly R B.gen).coeff 0 ^ (succ j + (P.natDegree ∸ (j + 2))) by
       convert! this
-      rw [Nat.succ_eq_add_one, add_assoc, ← Nat.add_monus_assoc H, add_comm (j + 1),
-        Nat.add_monus_add_left, ← Nat.add_monus_assoc, Nat.add_monus_add_left, hP, ←
-        (minpoly.monic hBint).natDegree_map (algebraMap R K), ←
-        minpoly.isIntegrallyClosed_eq_field_fractions' K hBint, natDegree_minpoly, hn, Nat.sub_one,
-        Nat.succ_monus_one]
+      have hPdegree : P.natDegree = n.succ := by
+        rw [hP, ← (minpoly.monic hBint).natDegree_map (algebraMap R K),
+          ← minpoly.isIntegrallyClosed_eq_field_fractions' K hBint, natDegree_minpoly, hn]
+      rw [hPdegree] at H ⊢
       lia
     -- Using `hQ : aeval B.gen Q = p • z`, we write `p • z` as a sum of terms of degree less than
     -- `j+1`, that are multiples of `p` by induction, and terms of degree at least `j+1`.
@@ -327,7 +326,7 @@ theorem mem_adjoin_of_smul_prime_smul_of_minpoly_isEisensteinAt {B : PowerBasis 
     replace hQ := congr_arg (fun x => x * B.gen ^ (P.natDegree ∸ (j + 2))) hQ
     simp_rw [sum_map, addLeftEmbedding_apply, add_mul, sum_mul, mul_assoc] at hQ
     rw [← insert_erase
-      (mem_range.2 (tsub_pos_iff_lt.2 <| Nat.lt_of_succ_lt_succ <| mem_range.1 hj)),
+      (mem_range.2 (Nat.monus_pos_iff_lt.2 <| Nat.lt_of_succ_lt_succ <| mem_range.1 hj)),
       sum_insert (notMem_erase 0 _), add_zero, sum_congr rfl hf₁, ← mul_sum, ← mul_sum, add_assoc,
       ← mul_add, smul_mul_assoc, ← pow_add, Algebra.smul_def] at hQ
     replace hQ := congr_arg (norm K) (eq_sub_of_add_eq hQ)

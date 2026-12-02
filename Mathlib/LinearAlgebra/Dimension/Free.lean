@@ -361,7 +361,7 @@ theorem Basis.nonempty_unique_index_of_finrank_eq_one
   -- why isn't this an instance?
   have : Nontrivial R := nontrivial_of_invariantBasisNumber R
   have : Module.Finite R M :=
-    Module.finite_of_finrank_pos (Nat.lt_of_sub_eq_succ d1)
+    Module.finite_of_finrank_pos (d1.symm ▸ Nat.one_pos)
   have : Finite ι := Module.Finite.finite_basis b
   have : Fintype ι := Fintype.ofFinite ι
   rwa [Module.finrank_eq_card_basis b, Fintype.card_eq_one_iff_nonempty_unique] at d1

@@ -38,8 +38,8 @@ second version we replace this type-class assumption by explicit `AddLECancellab
 TODO: maybe we should make a multiplicative version of this, so that we can replace some identical
 lemmas about subtraction/division in `Ordered[Add]CommGroup` with these.
 
-TODO: generalize `Nat.le_of_le_of_sub_le_sub_right`, `Nat.sub_le_sub_right_iff`,
-  `Nat.mul_self_sub_mul_self_eq`
+TODO: generalize `Nat.le_of_monus_le_monus_right`, `Nat.monus_le_monus_iff_right`,
+  and `Nat.sq_monus_sq`.
 -/
 
 public section

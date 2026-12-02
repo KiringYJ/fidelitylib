@@ -135,7 +135,10 @@ protected theorem weight_vector_multiplication (M₁ M₂ M₃ : Type*)
   -- Eliminate the binomial coefficients from the picture.
   suffices (f₁ ^ i * f₂ ^ j) (m₁ ⊗ₜ m₂) = 0 by rw [this]; apply smul_zero
   -- Finish off with appropriate case analysis.
-  rcases Nat.le_or_le_of_add_eq_add_pred (Finset.mem_antidiagonal.mp hij) with hi | hj
+  have h : k₁ ≤ i ∨ k₂ ≤ j := by
+    have := Finset.mem_antidiagonal.mp hij
+    omega
+  rcases h with hi | hj
   · rw [(hf_comm.pow_pow i j).eq, Module.End.mul_apply, Module.End.pow_map_zero_of_le hi hf₁,
       map_zero]
   · rw [Module.End.mul_apply, Module.End.pow_map_zero_of_le hj hf₂, map_zero]

@@ -125,7 +125,7 @@ def changeOrigin (x : E) : FormalMultilinearSeries 𝕜 E F :=
 `Finset (Fin n)`.
 
 The forward map sends `(k, l, s)` to `(k + l, s)` and the inverse map sends `(n, s)` to
-`(n - Finset.card s, Finset.card s, s)`. The actual definition is less readable because of problems
+`(n ∸ Finset.card s, Finset.card s, s)`. The actual definition is less readable because of problems
 with non-definitional equalities. -/
 @[simps]
 def changeOriginIndexEquiv :
@@ -139,12 +139,12 @@ def changeOriginIndexEquiv :
   left_inv := by
     rintro ⟨k, l, ⟨s : Finset (Fin <| k + l), hs : s.card = l⟩⟩
     dsimp only [Subtype.coe_mk]
-    -- Lean can't automatically generalize `k' = k + l - s.card`, `l' = s.card`, so we explicitly
+    -- Lean can't automatically generalize `k' = k + l ∸ s.card`, `l' = s.card`, so we explicitly
     -- formulate the generalized goal
     suffices ∀ k' l', k' = k → l' = l → ∀ (hkl : k + l = k' + l') (hs'),
         (⟨k', l', ⟨s.map (finCongr hkl).toEmbedding, hs'⟩⟩ :
           Σ k l : ℕ, { s : Finset (Fin (k + l)) // s.card = l }) = ⟨k, l, ⟨s, hs⟩⟩ by
-      apply this <;> simp only [hs, add_tsub_cancel_right]
+      apply this <;> simp only [hs, Nat.add_monus_cancel_right]
     simp
   right_inv := by
     rintro ⟨n, s⟩
@@ -172,7 +172,6 @@ theorem changeOriginSeries_summable_aux₁ {r r' : ℝ≥0} (hr : (r + r' : ℝ�
       HasSum (fun s : Finset (Fin n) => ‖p (n ∸ s.card + s.card)‖₊ * r ^ s.card * r' ^ (n ∸ s.card))
         (‖p n‖₊ * (r + r') ^ n) := by
     intro n
-    -- TODO: why `simp only [tsub_add_cancel_of_le (card_finset_fin_le _)]` fails?
     convert_to HasSum (fun s : Finset (Fin n) => ‖p n‖₊ * (r ^ s.card * r' ^ (n ∸ s.card))) _
     · ext1 s
       rw [Nat.monus_add_cancel_of_le (card_finset_fin_le _), mul_assoc]

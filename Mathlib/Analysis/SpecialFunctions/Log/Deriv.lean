@@ -329,7 +329,7 @@ lemma hasDerivAt_half_log_one_add_div_one_sub_sub_sum_range
     ((2 * i + 1 : ℕ) : ℝ) * y ^ (2 * i) / ((2 * i + 1 : ℕ) : ℝ)
   have hP : HasDerivAt P dP y := by
     refine HasDerivAt.fun_sum fun i _ ↦ ?_
-    simpa only [Nat.add_sub_cancel] using
+    simpa only [Nat.add_one_monus_one] using
       (hasDerivAt_pow (2 * i + 1) y).div_const (((2 * i + 1 : ℕ) : ℝ))
   let dF : ℝ := 1 / 2 * (1 / (1 + y) - (-1) / (1 - (y : ℝ))) - dP
   have hF : HasDerivAt F dF y := by

@@ -59,7 +59,7 @@ We construct a sequence `Vᵢ` of subsets of `J`, a sequence `tᵢ ∈ Vᵢ` and
 inductively as follows (see `logSizeBallSeq`):
 
 * `V₀ = J`, `t₀` is chosen arbitrarily in `J`, `r₀` is the log-size radius of `t₀` in `V₀`
-* `Vᵢ₊₁ = Vᵢ \ Bᵢ` where `Bᵢ := {x ∈ V | d(t, x) ≤ (rᵢ - 1) c}`, `tᵢ₊₁` is chosen arbitrarily in
+* `Vᵢ₊₁ = Vᵢ \ Bᵢ` where `Bᵢ := {x ∈ V | d(t, x) ≤ (rᵢ ∸ 1) c}`, `tᵢ₊₁` is chosen arbitrarily in
   `Vᵢ₊₁` (if it is nonempty), `rᵢ₊₁` is the log-size radius of `tᵢ₊₁` in `Vᵢ₊₁`.
 
 Then `Vᵢ` is a strictly decreasing sequence (see `card_finset_logSizeBallSeq_add_one_lt`) until
@@ -73,7 +73,7 @@ To prove (1) we have that
 ```
   |K| ≤ ∑_{i=0}^|J| |{x ∈ Vᵢ : d(t, x) ≤ crᵢ}|
       ≤ ∑_{i=0}^|J| a ^ rᵢ  (by definition of `rᵢ`)
-      = a ∑_{i=0}^|J| a ^ (rᵢ - 1)
+      = a ∑_{i=0}^|J| a ^ (rᵢ ∸ 1)
       ≤ a ∑_{i=0}^|J| |Bᵢ| (by definition of `rᵢ`)
       ≤ a |J| (since the `Bᵢ` are disjoint (see `disjoint_smallBall_logSizeBallSeq`))
 ```
@@ -84,9 +84,9 @@ To prove (1) we have that
 
 Finally we prove (3). Let `s, t ∈ J` such that `d(s, t) ≤ c`. Let `i` be the largest integer
 such that both `s, t ∈ Vᵢ`. WLOG suppose `s ∉ Vᵢ₊₁` so that in particular `s ∈ Bᵢ` which means
-by definition that `d(tᵢ, s) ≤ (rᵢ - 1)c`. Then we also have
+by definition that `d(tᵢ, s) ≤ (rᵢ ∸ 1)c`. Then we also have
 ```
-d(tᵢ, t) ≤ d(tᵢ, s) + d(s, t) ≤ (rᵢ - 1)c + c = rᵢc
+d(tᵢ, t) ≤ d(tᵢ, s) + d(s, t) ≤ (rᵢ ∸ 1)c + c = rᵢc
 ```
 hence `(tᵢ, s), (tᵢ, t) ∈ K`. Furthermore
 ```
@@ -140,15 +140,16 @@ lemma pow_logSizeRadius_le_card_le_logSizeRadius (ha : 1 < a) (ht : t ∈ V) :
     a ^ (logSizeRadius t V a c ∸ 1)
       ≤ #(V.filter fun x ↦ edist t x ≤ ENNReal.monus (logSizeRadius t V a c) 1 * c) := by
   by_cases h_one : logSizeRadius t V a c = 1
-  · simp only [h_one, tsub_self, pow_zero, Nat.cast_one, ENNReal.monus_self, zero_mul,
+  · simp only [h_one, Nat.monus_self, pow_zero, Nat.cast_one, ENNReal.monus_self, zero_mul,
       nonpos_iff_eq_zero, Nat.one_le_cast, Finset.one_le_card]
     exact ⟨t, by simpa⟩
   rw [logSizeRadius, dite_eq_left ha] at h_one ⊢
-  have : Nat.find (exists_radius_le t V ha c) ∸ 1 < Nat.find (exists_radius_le t V ha c) := by
-    simp
-  have h := Nat.find_min (exists_radius_le t V ha c) this
+  have h_radius : 1 < Nat.find (exists_radius_le t V ha c) :=
+    lt_of_le_of_ne (Nat.find_spec (exists_radius_le t V ha c)).1 (Ne.symm h_one)
+  have h := Nat.find_min (exists_radius_le t V ha c)
+    (Nat.monus_lt (Nat.zero_lt_of_lt h_radius) Nat.zero_lt_one)
   simp only [ENNReal.natCast_monus, Nat.cast_one, not_and, not_le] at h
-  exact (h (by lia)).le
+  exact (h (Nat.le_monus_one_of_lt h_radius)).le
 
 /-- A structure for carrying the data of `logSizeBallSeq` -/
 structure logSizeBallStruct (T : Type*) where
@@ -162,7 +163,7 @@ structure logSizeBallStruct (T : Type*) where
   radius : ℕ
 
 /-- If `(V, t, r)` is a `logSizeBallStruct` then `logSizeBallStruct.smallBall`
-  is `{x ∈ V | d(t, x) ≤ (r - 1)c}`. -/
+  is `{x ∈ V | d(t, x) ≤ (r ∸ 1)c}`. -/
 noncomputable
 def logSizeBallStruct.smallBall (struct : logSizeBallStruct T) (c : ℝ≥0∞) :
     Finset T :=
@@ -179,7 +180,7 @@ variable [DecidableEq T]
 
 /-- We recursively define a log-size ball sequence `(Vᵢ, tᵢ, rᵢ)` by
   * `V₀ = J`, `t₀` is chosen arbitrarily in `J`, `r₀` is the log-size radius of `t₀` in `V₀`
-  * `Vᵢ₊₁ = Vᵢ \ {x ∈ V | d(t, x) ≤ (rᵢ - 1)c}`, `tᵢ₊₁` is chosen arbitrarily in `Vᵢ₊₁`, `rᵢ₊₁` is
+  * `Vᵢ₊₁ = Vᵢ \ {x ∈ V | d(t, x) ≤ (rᵢ ∸ 1)c}`, `tᵢ₊₁` is chosen arbitrarily in `Vᵢ₊₁`, `rᵢ₊₁` is
     the log-size radius of `tᵢ₊₁` in `Vᵢ₊₁`. -/
 noncomputable
 def logSizeBallSeq (J : Finset T) (hJ : J.Nonempty) (a c : ℝ≥0∞) : ℕ → logSizeBallStruct T
@@ -410,13 +411,11 @@ lemma iSup_edist_pairSet {E : Type*} [TopologicalSpace E] [WeakPseudoEMetricSpac
   · have h' : t ∉ (logSizeBallSeq J hJ a c (l + 1)).finset := by
       have hl : l < #J ∸ 1 := by
         by_contra hl
-        simp only [not_lt, tsub_le_iff_right] at hl
         have hlJ : l + 1 = #J := by
-          refine Nat.le_antisymm_iff.mpr ⟨?_, hl⟩
-          dsimp [l]
-          grw [← Nat.monus_add_cancel_of_le <| Order.one_le_iff_pos.mpr (Finset.card_pos.mpr hJ),
-            Nat.findGreatest_le]
-          rfl
+          refine le_antisymm ?_ (Nat.monus_le_iff_le_add.mp (Nat.le_of_not_gt hl))
+          calc
+            l + 1 ≤ (#J ∸ 1) + 1 := Nat.add_le_add_right (Nat.findGreatest_le _) 1
+            _ = #J := Nat.monus_add_cancel_of_le (Finset.card_pos.mpr hJ)
         apply h
         suffices h_emp : (logSizeBallSeq J hJ a c (l + 1)).finset = ∅ from by simp [h_emp]
         rw [← Finset.card_eq_zero, ← Nat.le_zero, ← Nat.monus_self #J, hlJ]

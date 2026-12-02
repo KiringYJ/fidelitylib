@@ -77,7 +77,7 @@ lemma cast_eq_iff_mod_eq [IsLeftCancelAdd R] : (a : R) = (b : R) ↔ a % p = b %
   constructor
   · simp +contextual [Nat.add_mod, Nat.dvd_iff_mod_eq_zero]
   intro h
-  have := Nat.sub_mod_eq_zero_of_mod_eq h.symm
+  have := Nat.monus_mod_eq_zero_of_mod_eq h.symm
   simpa [Nat.dvd_iff_mod_eq_zero] using this
 
 -- TODO: This lemma needs to be `@[simp]` for confluence in the presence of `CharP.cast_eq_zero` and

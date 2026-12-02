@@ -73,7 +73,8 @@ theorem _root_.IsNilpotent.isTopologicallyNilpotent {a : R} (ha : IsNilpotent a)
   obtain ⟨n, hn⟩ := ha
   apply tendsto_atTop_of_eventually_const (i₀ := n)
   intro i hi
-  rw [← Nat.add_sub_of_le hi, pow_add, hn, zero_mul]
+  obtain ⟨_, rfl⟩ := Nat.exists_eq_add_of_le hi
+  rw [pow_add, hn, zero_mul]
 
 theorem exists_pow_mem_of_mem_nhds {a : R} (ha : IsTopologicallyNilpotent a)
     {v : Set R} (hv : v ∈ 𝓝 0) :

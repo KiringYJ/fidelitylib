@@ -370,7 +370,7 @@ lemma truncTotal_pow_eq_truncTotal_truncTotal_pow :
 theorem totalDegree_truncTotal_lt (h : n ≠ 0) :
     (truncTotal n p).totalDegree < n := by
   apply (totalDegree_truncFinset p).trans_lt
-  simp [Finset.sup_lt_iff (Nat.lt_of_sub_ne_zero h)]
+  simp [Finset.sup_lt_iff (Nat.pos_of_ne_zero h)]
 
 set_option backward.isDefEq.respectTransparency.types false in
 theorem truncTotal_coe_eq_self_iff (p : MvPolynomial σ R) (h : n ≠ 0) :

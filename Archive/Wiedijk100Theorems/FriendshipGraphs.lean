@@ -204,7 +204,7 @@ include hG in
 theorem card_mod_p_of_regular {p : ℕ} (dmod : (d : ZMod p) = 1) (hd : G.IsRegularOfDegree d) :
     (Fintype.card V : ZMod p) = 1 := by
   have hpos : 0 < Fintype.card V := Fintype.card_pos_iff.mpr inferInstance
-  rw [← Nat.succ_monus_one_of_pos hpos, Nat.succ_eq_add_one, Nat.pred_eq_sub_one]
+  rw [← Nat.monus_add_cancel_of_le hpos]
   simp only [add_eq_right, Nat.cast_add, Nat.cast_one]
   have h := congr_arg (fun n : ℕ => (n : ZMod p)) (card_of_regular hG hd)
   revert h; simp [dmod]
@@ -258,7 +258,7 @@ theorem false_of_three_le_degree (hd : G.IsRegularOfDegree d) (h : 3 ≤ d) : Fa
   have : Fact p.Prime := ⟨Nat.minFac_prime (by lia)⟩
   have hp2 : 2 ≤ p := (Fact.out (p := p.Prime)).two_le
   have dmod : (d : ZMod p) = 1 := by
-    rw [← Nat.succ_monus_one_of_pos dpos, Nat.succ_eq_add_one, Nat.pred_eq_sub_one]
+    rw [← Nat.monus_add_cancel_of_le dpos]
     simp only [add_eq_right, Nat.cast_add, Nat.cast_one]
     exact p_dvd_d_pred
   have Vmod := card_mod_p_of_regular hG dmod hd

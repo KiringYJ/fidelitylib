@@ -9,6 +9,7 @@ public import Batteries.Data.Nat.Lemmas
 public import Batteries.Util.LibraryNote
 public import Mathlib.Data.Int.Notation
 public import Mathlib.Data.Nat.Monus
+import Mathlib.Data.Nat.Monus.Lemmas
 
 /-!
 # Basic operations on the natural numbers
@@ -109,8 +110,9 @@ lemma two_mul_odd_div_two (hn : n % 2 = 1) : 2 * Nat.euclideanDiv n 2 = n ∸ 1 
 
 lemma one_le_pow' (n m : ℕ) : 1 ≤ (m + 1) ^ n := one_le_pow n (m + 1) (succ_pos m)
 
-lemma sq_monus_sq (a b : ℕ) : a ^ 2 ∸ b ^ 2 = (a + b) * (a ∸ b) :=
-  Nat.pow_two_sub_pow_two a b
+lemma sq_monus_sq (a b : ℕ) : a ^ 2 ∸ b ^ 2 = (a + b) * (a ∸ b) := by
+  rw [Nat.pow_two, Nat.pow_two, Nat.mul_monus, Nat.add_mul, Nat.add_mul,
+    Nat.mul_comm b a, Nat.add_comm (a * b) (b * b), Nat.add_monus_add_right]
 
 /-!
 ### Recursion and induction principles

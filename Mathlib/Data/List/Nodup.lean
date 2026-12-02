@@ -258,9 +258,8 @@ lemma nodup_tail_reverse (l : List α) (h : l[0]? = l.getLast?) :
     · simp_all
     · simp_all only [List.tail_reverse, List.nodup_reverse,
         List.dropLast_cons_of_ne_nil hl, List.tail_cons]
-      simp only [length_cons, Nat.zero_lt_succ, getElem?_eq_getElem,
-        Nat.add_one_sub_one, Nat.lt_add_one, Option.some.injEq, List.getElem_cons,
-        show l.length ≠ 0 by aesop, ↓reduceDIte, getLast?_eq_getElem?] at h
+      simp only [getElem?_cons_zero, getLast?_cons_of_ne_nil hl, getLast?_eq_some_getLast hl,
+        Option.some.injEq] at h
       rw [h,
         show l.Nodup = (l.dropLast ++ [l.getLast hl]).Nodup by
           simp [List.dropLast_eq_take],

@@ -71,7 +71,7 @@ theorem cyclotomic_expand_eq_cyclotomic_mul {p n : ℕ} (hp : Nat.Prime p) (hdiv
       natDegree_mul (cyclotomic_ne_zero _ ℤ) (cyclotomic_ne_zero _ ℤ), natDegree_cyclotomic,
       natDegree_cyclotomic, mul_comm n,
       Nat.totient_mul ((Nat.Prime.coprime_iff_not_dvd hp).2 hdiv), Nat.totient_prime hp,
-      mul_comm (p ∸ 1), ← Nat.mul_succ, Nat.sub_one, Nat.succ_monus_one_of_pos hp.pos]
+      mul_comm (p ∸ 1), ← Nat.mul_succ, Nat.succ_monus_one_of_pos hp.pos]
 
 @[simp]
 lemma cyclotomic_six (R : Type*) [Ring R] : cyclotomic 6 R = X ^ 2 - X + 1 := by

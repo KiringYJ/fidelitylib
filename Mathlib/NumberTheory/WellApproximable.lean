@@ -338,7 +338,7 @@ lemma _root_.NormedAddCommGroup.exists_norm_nsmul_le {A : Type*}
   suffices ¬ Pairwise (Disjoint on B) by
     obtain ⟨i, j, hij, x, hx⟩ := exists_lt_mem_inter_of_not_pairwise_disjoint this
     refine ⟨(j : _root_.Nat) ∸ (i : _root_.Nat), ⟨Nat.le_monus_of_add_le' hij, ?_⟩, ?_⟩
-    · simpa only [tsub_le_iff_right] using j.property.2.trans le_self_add
+    · exact Nat.monus_le_self.trans j.property.2
     · rw [sub_nsmul _ (Subtype.coe_le_coe.mpr hij.le), ← sub_eq_add_neg, ← dist_eq_norm]
       exact (dist_triangle ((j : ℕ) • ξ) x ((i : ℕ) • ξ)).trans (by
         linarith [mem_closedBall.mp hx.1, mem_closedBall'.mp hx.2])
@@ -349,7 +349,7 @@ lemma _root_.NormedAddCommGroup.exists_norm_nsmul_le {A : Type*}
     refine le_antisymm (μ.mono (subset_univ _)) ?_
     simp_rw [measure_iUnion h (fun _ ↦ measurableSet_closedBall), tsum_fintype,
       B, μ.addHaar_closedBall_center, Finset.sum_const, Finset.card_univ, Fintype.card_Icc,
-      Nat.card_Icc, tsub_zero]
+      Nat.card_Icc, Nat.monus_zero]
     exact hδ
   replace hδ : 0 ≤ δ / 2 := by
     by_contra contra

@@ -78,8 +78,12 @@ lemma C_mul_mod {n j : ℕ} (hn : 3 ≤ n) (hj : j ∈ Set.Ico 1 n) (cpj : Nat.C
         Nat.add_mod_left, Nat.add_monus_cancel_right]
     · rw [Int.natAbs_natCast_sub_natCast_of_le h.le]
       change C ((k + 1) * j % n ∸ j) = C (k * j % n)
-      rw [Nat.mod_sub_of_le h.le]
-      rw [add_mul, one_mul, Nat.add_monus_cancel_right]
+      apply congrArg C
+      have hm : (k + 1) * j % n ∸ j ≡ k * j [MOD n] := by
+        apply Nat.ModEq.add_right_cancel' j
+        rw [Nat.monus_add_cancel_of_le h.le, add_mul, one_mul]
+        exact Nat.mod_modEq _ _
+      simpa only [Nat.ModEq, Nat.mod_eq_of_lt ((Nat.monus_le ..).trans_lt b₁.2)] using hm
 
 theorem result {n j : ℕ} (hn : 3 ≤ n) (hj : j ∈ Set.Ico 1 n) (cpj : Coprime n j)
     {C : ℕ → Fin 2} (hC : Condition n j C) {i : ℕ} (hi : i ∈ Set.Ico 1 n) :

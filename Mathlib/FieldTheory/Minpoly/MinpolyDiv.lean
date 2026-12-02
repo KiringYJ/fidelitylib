@@ -144,7 +144,7 @@ lemma coeff_minpolyDiv_sub_pow_mem_span {i} (hi : i ≤ natDegree (minpolyDiv R 
     · apply Submodule.smul_mem
       apply Submodule.subset_span
       exact ⟨0, Nat.zero_lt_succ _, pow_zero _⟩
-    · rw [← Nat.monus_monus, Nat.monus_add_cancel_of_le (Nat.le_monus_of_add_le' (b := 1) hi)]
+    · rw [← Nat.monus_monus, Nat.monus_add_cancel_of_le (Nat.le_monus_of_add_le' (n := 1) hi)]
       apply SetLike.le_def.mp ?_
         (Submodule.mul_mem_mul (IH ((Nat.le_succ _).trans hi))
           (Submodule.mem_span_singleton_self x))

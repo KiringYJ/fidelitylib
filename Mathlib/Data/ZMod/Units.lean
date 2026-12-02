@@ -57,18 +57,14 @@ theorem unitsMap_surjective [hm : NeZero m] (h : n ∣ m) :
   apply Nat.coprime_of_dvd
   intro p pp hp hpn
   by_cases hpx : p ∣ x
-  · have h := Nat.dvd_sub hp hpx
-    rw [add_comm, Nat.add_sub_cancel] at h
-    rcases pp.dvd_mul.mp h with h | h
+  · rcases pp.dvd_mul.mp ((Nat.dvd_add_iff_right hpx).mpr hp) with h | h
     · have ⟨q, hq, hq'⟩ := (pp.prime.dvd_finsetProd_iff id).mp h
       rw [Finset.mem_filter, Nat.mem_primeFactors,
         ← (Nat.prime_dvd_prime_iff_eq pp hq.1.1).mp hq'] at hq
       exact hq.2 hpx
     · exact Nat.Prime.not_coprime_iff_dvd.mpr ⟨p, pp, hpx, h⟩ hx
   · have pps : p ∈ ps := Finset.mem_filter.mpr ⟨Nat.mem_primeFactors.mpr ⟨pp, hpn, hm.out⟩, hpx⟩
-    have h := Nat.dvd_sub hp ((Finset.dvd_prod_of_mem id pps).mul_right n)
-    rw [Nat.add_sub_cancel] at h
-    contradiction
+    exact hpx ((Nat.dvd_add_iff_left ((Finset.dvd_prod_of_mem id pps).mul_right n)).mpr hp)
 
 -- This needs `Nat.primeFactors`, so cannot go into `Mathlib/Data/ZMod/Basic.lean`.
 open Nat in

@@ -397,7 +397,14 @@ theorem carrier.smul_mem (c x : A) (hx : x ∈ carrier f_deg q) : c • x ∈ ca
   refine DirectSum.Decomposition.inductionOn 𝒜 ?_ ?_ ?_
   · rw [zero_smul]; exact carrier.zero_mem f_deg hm _
   · rintro n ⟨a, ha⟩ i
-    simp_rw [proj_apply, smul_eq_mul, coe_decompose_mul_of_left_mem 𝒜 i ha]
+    have hmul : (decompose 𝒜 (a * x) i : A) =
+        if n ≤ i then a * decompose 𝒜 x (i ∸ n) else 0 := by
+      split_ifs with h
+      · have he := coe_decompose_mul_add_of_left_mem (j := i ∸ n) (b := x) 𝒜 ha
+        rw [Nat.add_monus_cancel_of_le h] at he
+        exact he
+      · exact coe_decompose_mul_of_left_mem_of_not_le 𝒜 ha h
+    simp_rw [proj_apply, smul_eq_mul, hmul]
     let product : A⁰_ f :=
       (HomogeneousLocalization.mk
           ⟨_, ⟨a ^ m, pow_mem_graded m ha⟩, ⟨_, ?_⟩, ⟨n, rfl⟩⟩ : A⁰_ f) *

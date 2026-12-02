@@ -125,8 +125,9 @@ theorem removeZero_coeff_succ (p : FormalMultilinearSeries 𝕜 E F) (n : ℕ) :
 
 theorem removeZero_of_pos (p : FormalMultilinearSeries 𝕜 E F) {n : ℕ} (h : 0 < n) :
     p.removeZero n = p n := by
-  rw [← Nat.succ_pred_eq_of_pos h]
-  rfl
+  cases n with
+  | zero => exact (Nat.lt_irrefl 0 h).elim
+  | succ n => exact p.removeZero_coeff_succ n
 
 /-- Convenience congruence lemma stating in a dependent setting that, if the arguments to a formal
 multilinear series are equal, then the values are also equal. -/

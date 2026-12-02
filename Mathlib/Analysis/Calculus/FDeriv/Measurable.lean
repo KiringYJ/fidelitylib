@@ -325,7 +325,7 @@ theorem D_subset_differentiable_set {K : Set (E →L[𝕜] F)} (hK : IsComplete 
     have km : k = m + 1 := (Nat.succ_monus_one_of_pos k_gt.pos).symm
     rw [km] at hk h'k
     -- `f` is well approximated by `L e (n e) k` at the relevant scale
-    -- (in fact, we use `m = k - 1` instead of `k` because of the precise definition of `A`).
+    -- The definition of `A` uses the preceding scale `m = k ∸ 1`.
     have J1 : ‖f (x + y) - f x - L e (n e) m (x + y - x)‖ ≤ (1 / 2) ^ e * (1 / 2) ^ m := by
       apply le_of_mem_A (hn e (n e) m le_rfl m_ge).2.2
       · simp only [mem_closedBall, dist_self]

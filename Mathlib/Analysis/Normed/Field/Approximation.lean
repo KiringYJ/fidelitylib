@@ -153,10 +153,10 @@ theorem exists_monic_and_natDegree_eq_and_norm_map_algebraMap_coeff_sub_lt
       _ = (C (1 : K) * X ^ f.natDegree).natDegree := by
         apply Polynomial.natDegree_add_eq_left_of_natDegree_lt
         simp only [map_one, one_mul, natDegree_pow, natDegree_X, mul_one]
-        rw [← Nat.le_sub_one_iff_lt (Nat.pos_of_ne_zero h)]
+        rw [← Nat.le_monus_one_iff_lt (Nat.pos_of_ne_zero h)]
         apply Polynomial.natDegree_sum_le_of_forall_le
         refine fun i hi ↦ (Polynomial.natDegree_C_mul_X_pow_le _ _).trans ?_
-        simpa [Nat.le_sub_one_iff_lt (Nat.pos_of_ne_zero h)] using hi
+        simpa [Nat.le_monus_one_iff_lt (Nat.pos_of_ne_zero h)] using hi
       _ = f.natDegree := by
         simp
   use C 1 * X ^ f.natDegree + ∑ i < f.natDegree, C (c i) * X ^ i

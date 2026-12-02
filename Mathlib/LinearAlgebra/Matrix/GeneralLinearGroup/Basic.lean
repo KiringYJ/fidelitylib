@@ -91,7 +91,7 @@ lemma SpecialLinearGroup.toGL_mem_center_iff {n R : Type*} [Fintype n] [Decidabl
     by simpa [Units.ext_iff] using hr⟩, fun ⟨r, hr1, hr⟩ ↦ ⟨⟨r, g⁻¹.1 i i, ?_, ?_⟩,
       by simp [Units.ext_iff, hr]⟩⟩
   · simpa [-mul_inv_cancel, ← hr, ← pow_succ',
-      Nat.sub_one_add_one Fintype.card_pos.ne.symm] using
+      Nat.monus_one_add_one Fintype.card_pos.ne.symm] using
         Matrix.ext_iff.2 (Subtype.ext_iff.1 (mul_inv_cancel g)) i i
   · simpa [-inv_mul_cancel, ← hr] using Matrix.ext_iff.2 (Subtype.ext_iff.1 (inv_mul_cancel g)) i i
 

@@ -136,7 +136,8 @@ private lemma bojanic_mahler_step1 [AddCommMonoidWithOne M] [AddCommGroup G] (f 
       ∑ k ∈ range (n + 1), ((-1 : ℤ) ^ (n ∸ k) * n.choose k) • (f (k + R) - f k) := by
   have aux : Δ_[1]^[n + R] f 0 = R.choose (R ∸ 1 + 1) • Δ_[1]^[n + R] f 0 := by
     rw [Nat.monus_add_cancel_of_le hR, Nat.choose_self, one_smul]
-  rw [neg_add_eq_sub, eq_sub_iff_add_eq, add_comm, aux, (by lia : n + R = (n + ((R - 1) + 1))),
+  rw [neg_add_eq_sub, eq_sub_iff_add_eq, add_comm, aux,
+    show n + R = n + (R ∸ 1 + 1) by rw [Nat.monus_add_cancel_of_le hR],
     ← sum_range_succ, Nat.monus_add_cancel_of_le hR,
     ← sub_eq_iff_eq_add.mpr (sum_range_succ' (fun x ↦ R.choose x • Δ_[1]^[n + x] f 0) R), add_zero,
     Nat.choose_zero_right, one_smul]

@@ -52,7 +52,7 @@ theorem integral_exp_mul_eval (p : ℂ[X]) (s : ℂ) :
 /--
 In what follows, we will use integration by parts to rewrite provide an integral form for `P`
 (`P_eq_integral_exp_mul_eval`) and under some hypotheses find a bound `|P(fₚ, s)| ≤ c' ^ p` for a
-sequence of polynomials `fₚ` (`P_le`). We will then apply this to `fₚ := X ^ (p - 1) * f ^ p` for
+sequence of polynomials `fₚ` (`P_le`). We will then apply this to `fₚ := X ^ (p ∸ 1) * f ^ p` for
 any `f : ℤ[X]` and `p ≠ 0` (`exp_polynomial_approx_aux`) and this will be exactly the bound we need
 in `exp_polynomial_approx`.
 
@@ -122,12 +122,12 @@ theorem P_le (f : ℕ → ℂ[X]) (s : ℂ) (c : ℝ)
 
 /--
 Given a polynomial with integer coefficients `p` and a complex constant `s`, there is a nonnegative
-`c` such that for all nonzero `q ∈ ℕ`, `|P(X ^ (q - 1) * p ^ q, s)| ≤ c ^ q`.
+`c` such that for all nonzero `q ∈ ℕ`, `|P(X ^ (q ∸ 1) * p ^ q, s)| ≤ c ^ q`.
 
-Note: Jacobson writes `h(x)` for `x ^ (q - 1) * p(x) ^ q` and `bⱼ` for its coefficients.
+Jacobson denotes the polynomial inside `P` by `h(x)` and its coefficients by `bⱼ`.
 -/
 theorem exp_polynomial_approx_aux (f : ℤ[X]) (s : ℂ) :
-    ∃ c ≥ 0, ∀ p ≠ 0, ‖P (map (algebraMap ℤ ℂ) (X ^ (p - 1) * f ^ p)) s‖ ≤ c ^ p := by
+    ∃ c ≥ 0, ∀ p ≠ 0, ‖P (map (algebraMap ℤ ℂ) (X ^ (p ∸ 1) * f ^ p)) s‖ ≤ c ^ p := by
   have : Bornology.IsBounded
       ((fun x : ℝ ↦ max (x * ‖s‖) 1 * ‖aeval (x * s) f‖) '' Set.Ioc 0 1) := by
     have h :
@@ -150,16 +150,16 @@ theorem exp_polynomial_approx_aux (f : ℤ[X]) (s : ℂ) :
   · rw [one_pow]
     exact pow_le_one₀ (mul_nonneg hx.1.le (norm_nonneg _)) hx1
   · push Not at hx1
-    exact pow_le_pow_right₀ hx1.le (Nat.sub_le _ _)
+    exact pow_le_pow_right₀ hx1.le (Nat.monus_le _ _)
 
 /--
 Given a polynomial `f` with integer coefficients, we can find a constant `c : ℝ` and for each prime
 `p > |f₀|`, `nₚ : ℤ` and `gₚ : ℤ[X]` such that
 
 * `p` does not divide `nₚ`
-* `deg(gₚ) ≤ p * deg(f) - 1`
+* `deg(gₚ) ≤ p * deg(f) ∸ 1`
   (note: `deg(gₚ) < p * deg(f)` is not true if `f` is a nonzero constant polynomial)
-* all complex roots `r` of `f` satisfy `|nₚ * e ^ r - p * gₚ(r)| ≤ c ^ p / (p - 1)!`
+* all complex roots `r` of `f` satisfy `|nₚ * e ^ r - p * gₚ(r)| ≤ c ^ p / (p ∸ 1)!`
 
 In the proof of Lindemann-Weierstrass, we will take `f` to be a polynomial whose complex roots
 are the algebraic numbers whose exponentials we want to prove to be linearly independent.
@@ -172,9 +172,9 @@ public theorem exp_polynomial_approx (f : ℤ[X]) (hf : f.eval 0 ≠ 0) :
       (Polynomial.map_ne_zero_iff (algebraMap ℤ ℂ).injective_int).mpr fun h ↦ hf (by simp [h])
     ∃ c : ℝ,
       ∀ p > (eval 0 f).natAbs, p.Prime →
-        ∃ nₚ : ℤ, ¬ ↑p ∣ nₚ ∧ ∃ gₚ : ℤ[X], gₚ.natDegree ≤ p * f.natDegree - 1 ∧
+        ∃ nₚ : ℤ, ¬ ↑p ∣ nₚ ∧ ∃ gₚ : ℤ[X], gₚ.natDegree ≤ p * f.natDegree ∸ 1 ∧
           ∀ {r : ℂ}, r ∈ f.aroots ℂ →
-            ‖nₚ • exp r - p • aeval r gₚ‖ ≤ c ^ p / ((p - 1)! : ℝ) := by
+            ‖nₚ • exp r - p • aeval r gₚ‖ ≤ c ^ p / ((p ∸ 1)! : ℝ) := by
   have hf' : f.map (algebraMap ℤ ℂ) ≠ 0 :=
     (Polynomial.map_ne_zero_iff (algebraMap ℤ ℂ).injective_int).mpr fun h ↦ hf (by simp [h])
   simp_rw [nsmul_eq_mul, zsmul_eq_mul]
@@ -183,7 +183,7 @@ public theorem exp_polynomial_approx (f : ℤ[X]) (hf : f.eval 0 ≠ 0) :
   · refine ⟨0, fun p _ pp => ⟨p + 1, ?_, 0, ?_⟩⟩ <;> simp [pp.ne_one, Int.natCast_dvd, h]
   replace h : ((f.aroots ℂ).map c').toFinset.Nonempty := by simpa
   refine ⟨((f.aroots ℂ).map c').toFinset.max' h, fun p p_gt prime_p => ?_⟩
-  let h := X ^ (p - 1) * f ^ p
+  let h := X ^ (p ∸ 1) * f ^ p
   obtain ⟨gₚ', -, gₚ'_eq⟩ := eval_sumIDeriv_of_pos h prime_p.pos
   refine ⟨f.eval 0 ^ p + p * gₚ'.eval 0, ?_, ?_⟩
   · rw [dvd_add_left (dvd_mul_right _ _)]
@@ -191,14 +191,15 @@ public theorem exp_polynomial_approx (f : ℤ[X]) (hf : f.eval 0 ≠ 0) :
     exact Nat.le_of_dvd (Int.natAbs_pos.mpr hf) (Int.natCast_dvd.mp (Int.Prime.dvd_pow' prime_p h))
   obtain ⟨gₚ, gₚ_le, gₚ_eq⟩ := aeval_sumIDeriv ℂ h p
   refine ⟨gₚ, ?_, ?_⟩
-  · refine gₚ_le.trans ((tsub_le_tsub_right natDegree_mul_le p).trans ?_)
-    rw [natDegree_X_pow, natDegree_pow, tsub_add_eq_add_tsub prime_p.one_le, tsub_right_comm,
-      add_tsub_cancel_left]
+  · refine gₚ_le.trans ((Nat.monus_le_monus_right natDegree_mul_le p).trans ?_)
+    rw [natDegree_X_pow, natDegree_pow, Nat.monus_add_eq_add_monus prime_p.one_le,
+      Nat.monus_right_comm,
+      Nat.add_monus_cancel_left]
   intro r hr
   rw [le_div_iff₀' (Nat.cast_pos.mpr (Nat.factorial_pos _) : (0 : ℝ) < _)]
-  calc ↑(p - 1)! * ‖↑(eval 0 f ^ p + ↑p * eval 0 gₚ') * cexp r - ↑p * (aeval r) gₚ‖
-    _ = ‖↑(p - 1)! * (↑(eval 0 f ^ p + ↑p * eval 0 gₚ') * cexp r - ↑p * (aeval r) gₚ)‖ := ?_
-    _ = ‖(↑(p - 1)! * eval 0 f ^ p + ↑p ! * eval 0 gₚ') * cexp r - ↑p ! * (aeval r) gₚ‖ := ?_
+  calc ↑(p ∸ 1)! * ‖↑(eval 0 f ^ p + ↑p * eval 0 gₚ') * cexp r - ↑p * (aeval r) gₚ‖
+    _ = ‖↑(p ∸ 1)! * (↑(eval 0 f ^ p + ↑p * eval 0 gₚ') * cexp r - ↑p * (aeval r) gₚ)‖ := ?_
+    _ = ‖(↑(p ∸ 1)! * eval 0 f ^ p + ↑p ! * eval 0 gₚ') * cexp r - ↑p ! * (aeval r) gₚ‖ := ?_
     _ = ‖P (map (algebraMap ℤ ℂ) h) r‖ := ?_
     _ ≤ c' r ^ p := abs_P_le r p prime_p.ne_zero
     _ ≤ _ := pow_le_pow_left₀ (c'0 r) ?_ _

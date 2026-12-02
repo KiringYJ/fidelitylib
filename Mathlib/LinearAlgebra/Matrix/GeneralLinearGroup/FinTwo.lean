@@ -315,7 +315,9 @@ lemma IsParabolic.pow {g : GL (Fin 2) K} (hg : IsParabolic g) [CharZero K]
       simp only [scalar_apply, ← smul_eq_mul_diagonal, ← mul_smul,
         ← smul_eq_diagonal_mul, smul_mul, ← sq, hmsq, smul_zero, add_zero, ← add_smul,
         Nat.cast_add_one, add_mul, one_mul]
-      rw [(by lia : n = n - 1 + 1), pow_succ, (by lia : n - 1 + 1 = n)]
+      have hpow : a ^ n = a ^ (n ∸ 1) * a := by
+        rw [← pow_succ, Nat.monus_add_cancel_of_le hn]
+      rw [hpow]
       ring_nf
   · suffices a ≠ 0 by simp [this, hm0, hn]
     refine fun ha ↦ (g ^ 2).det_ne_zero ?_

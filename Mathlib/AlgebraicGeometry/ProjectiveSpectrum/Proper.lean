@@ -75,7 +75,7 @@ lemma lift_awayMapₐ_awayMapₐ_surjective {d e : ℕ} {f : A} (hf : f ∈ 𝒜
   simp only [OneMemClass.coe_one, one_mul, Submonoid.mk_mul_mk]
   cases d
   · contradiction
-  · simp only [hx, add_tsub_cancel_right]
+  · simp only [hx, Nat.succ_eq_add_one, Nat.add_monus_cancel_right]
     ring
 
 set_option backward.isDefEq.respectTransparency false in
@@ -255,7 +255,7 @@ theorem valuativeCriterion_existence_aux
       simp only [smul_eq_mul, hai]
       cases h : d j
       · cases (hdi j).ne' h
-      · simp only [add_tsub_cancel_right]; ring
+      · simp only [Nat.succ_eq_add_one, Nat.add_monus_cancel_right]; ring
     suffices valuation O K (φ (Away.mk 𝒜 (hxdi j) _ _ H) /
           φ (Away.isLocalizationElem (hxdi j) (hxdi i₀)) ^ a) ≤ 1 by
       convert! this

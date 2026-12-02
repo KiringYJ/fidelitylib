@@ -264,7 +264,7 @@ lemma pderiv_inl_universalFactorizationMap_X (i j) :
     · simp only [Finset.mem_antidiagonal, ne_eq, Prod.forall, Prod.mk.injEq, not_and]
       intro a b e h
       simp [show a ≠ i by lia]
-    · simp [h]
+    · simp [Nat.add_monus_cancel_of_le h]
 
 lemma pderiv_inr_universalFactorizationMap_X (i j) :
     pderiv (Sum.inr i) (tensorEquivSum R (Fin m) (Fin k) R
@@ -285,7 +285,7 @@ lemma pderiv_inr_universalFactorizationMap_X (i j) :
     · simp only [Finset.mem_antidiagonal, ne_eq, ite_eq_right_iff, Prod.forall, Prod.mk.injEq]
       intro a b _ _ _
       simp [show b ≠ i by lia]
-    · simp [h]
+    · simp [Nat.monus_add_cancel_of_le h]
 
 lemma universalFactorizationMapPresentation_jacobiMatrix :
     letI := (universalFactorizationMap R n m k hn).toAlgebra

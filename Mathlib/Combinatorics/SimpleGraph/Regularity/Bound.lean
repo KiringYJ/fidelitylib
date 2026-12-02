@@ -78,7 +78,7 @@ local notation3 (prettyPrint := false) "m" => chunkSize P
 
 local notation3 (prettyPrint := false) "excess" =>
   fun hparts : P.parts.Nonempty ↦
-    Nat.euclideanDiv (card α) #P.parts hparts.card_pos.ne' - chunkSize P hparts * 4 ^ #P.parts
+    Nat.euclideanDiv (card α) #P.parts hparts.card_pos.ne' ∸ chunkSize P hparts * 4 ^ #P.parts
 
 namespace SzemerediRegularity.Positivity
 
@@ -149,11 +149,9 @@ private theorem chunkSize_mul_le_average (hparts : P.parts.Nonempty) :
 
 theorem a_add_one_le_four_pow_parts_card (hparts : P.parts.Nonempty) :
     excess hparts + 1 ≤ 4 ^ #P.parts := by
-  have h := chunkSize_mul_add_mod hparts
-  have hr := Nat.mod_lt (Nat.euclideanDiv (card α) #P.parts hparts.card_pos.ne')
-    (pow_pos (by decide : 0 < 4) #P.parts)
   dsimp only
-  omega
+  rw [Nat.monus_eq_of_eq_add' (chunkSize_mul_add_mod hparts).symm]
+  exact Nat.mod_lt _ (pow_pos (by decide : 0 < 4) #P.parts)
 
 theorem card_aux₁ (hparts : P.parts.Nonempty)
     (hucard : #u = m * 4 ^ #P.parts + excess hparts) :

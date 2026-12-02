@@ -76,7 +76,8 @@ theorem map_splitLengths_length (h : sz.sum ≤ l.length) :
     simp only [splitLengths_cons, map_cons, length_take, cons.injEq, min_eq_left_iff]
     rw [ih]
     · simp [Nat.le_of_add_right_le h]
-    · simp [Nat.le_sub_of_add_le' h]
+    · rw [show (l.drop head).length = l.length ∸ head from length_drop]
+      exact Nat.le_monus_of_add_le' h
 
 theorem length_splitLengths_getElem_eq {i : ℕ} (hi : i < sz.length)
     (h : (sz.take (i + 1)).sum ≤ l.length) :

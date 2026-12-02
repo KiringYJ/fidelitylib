@@ -320,10 +320,10 @@ theorem quo_mul_prod_pow_add_sum_rem_mul_prod_pow_unique {ι : Type*} [Decidable
     · refine (degree_mul_le _ _).trans_lt ?_
       rw [degree_eq_natDegree ((hg i hi).pow j.1).ne_zero, (hg i hi).natDegree_pow,
         degree_eq_natDegree ((hg i hi).pow (n i)).ne_zero, (hg i hi).natDegree_pow]
-      conv_rhs => rw [← Nat.sub_add_cancel (Nat.one_le_iff_ne_zero.2 j.neZero.ne)]
+      conv_rhs => rw [← Nat.monus_add_cancel_of_le (Nat.one_le_iff_ne_zero.2 j.neZero.ne)]
       rw [Nat.add_one_mul, Nat.add_comm, Nat.cast_add, ← degree_eq_natDegree (hg i hi).ne_zero]
       refine WithBot.add_lt_add_of_lt_of_le (WithBot.natCast_ne_bot _) (hr i hi j) ?_
-      exact Nat.cast_le.2 (Nat.mul_le_mul_right _ (Nat.le_sub_one_of_lt j.isLt))
+      exact Nat.cast_le.2 (Nat.mul_le_mul_right _ (Nat.le_monus_one_of_lt j.isLt))
   obtain ⟨hq, hr⟩ := quo_mul_prod_add_sum_rem_mul_prod_unique
     (fun i hi => (hg i hi).pow (n i)) (hgg.imp fun i j hij => hij.pow) (hrd hr₁) (hrd hr₂) hf
   refine ⟨hq, fun i hi => ?_⟩
@@ -370,8 +370,9 @@ theorem mul_prod_pow_inverse_eq_quo_add_sum_rem_mul_pow_inverse [Nontrivial R] {
     Finset.prod_congr rfl fun x hx => hc x (Finset.mem_of_mem_erase hx),
     Finset.prod_const_one, mul_one, map_mul, map_pow, mul_left_comm]
   refine congrArg (_ * ·) ?_
+  have hrev : j.1 + 1 + j.rev.1 = n i := Nat.add_monus_cancel_of_le j.isLt
   rw [← mul_one (gi i ^ (j.1 + 1)), ← @one_pow K _ j.rev, ← hgi i hi,
-    mul_pow, ← mul_assoc, ← pow_add, Fin.val_rev, Nat.add_sub_cancel' (by lia)]
+    mul_pow, ← mul_assoc, ← pow_add, hrev]
 
 /-- Let `R` be a commutative ring and `f : R[X]`. Let `s` be a finite index set.
 Let `g i` be a collection of monic and pairwise coprime polynomials indexed by `s`,
@@ -410,9 +411,10 @@ theorem quo_add_sum_rem_mul_pow_inverse_unique [FaithfulSMul R[X] K] {ι : Type*
   rw [Fin.revPerm_apply, ← Finset.mul_prod_erase s _ hi, ← mul_assoc,
     mul_assoc (algebraMap R[X] K (r i j.rev))]
   refine congrArg (algebraMap R[X] K (r i j.rev) * · * _) ?_
+  have hrev : j.rev.1 + (j.1 + 1) = n i := Nat.monus_add_cancel_of_le j.isLt
   rw [← mul_one (gi i ^ (j.rev.1 + 1)), ← @one_pow K _ j, ← hgi i hi,
-    mul_pow, ← mul_assoc, ← pow_add, Fin.val_rev, Nat.add_right_comm, Nat.add_assoc,
-    Nat.sub_add_cancel (by lia), mul_right_comm, ← mul_pow, hgi i hi, one_pow, one_mul]
+    mul_pow, ← mul_assoc, ← pow_add, Nat.add_right_comm, Nat.add_assoc,
+    hrev, mul_right_comm, ← mul_pow, hgi i hi, one_pow, one_mul]
 
 end Div
 

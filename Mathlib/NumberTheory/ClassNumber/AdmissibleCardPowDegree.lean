@@ -87,10 +87,8 @@ theorem exists_approx_polynomial_aux [Ring Fq] {d : ℕ} {m : ℕ} (hm : Fintype
   rw [degree_eq_natDegree hb] at hbj
   have hbj : j < natDegree b := (@WithBot.coe_lt_coe _ _ _).mp hbj
   have hj : natDegree b ∸ j.succ < d := by
-    by_cases! hd : natDegree b < d
-    · exact lt_of_le_of_lt Nat.monus_le_self hd
-    · have := lt_of_le_of_lt hj (Nat.lt_succ_self j)
-      rwa [tsub_lt_iff_tsub_lt hd hbj] at this
+    rw [Nat.monus_lt_iff_lt_add (Nat.succ_le_of_lt hbj)]
+    exact Nat.lt_succ_of_le (Nat.monus_le_iff.mp hj)
   have : j = b.natDegree ∸ (natDegree b ∸ j.succ).succ := by
     rw [← Nat.succ_monus hbj, Nat.succ_monus_succ, Nat.monus_monus_cancel_of_le hbj.le]
   convert! congr_fun i_eq.symm ⟨natDegree b ∸ j.succ, hj⟩

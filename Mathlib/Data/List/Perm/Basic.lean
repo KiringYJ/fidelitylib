@@ -10,6 +10,7 @@ public import Mathlib.Logic.Relation
 public import Mathlib.Data.List.Forall2
 public import Mathlib.Data.List.InsertIdx
 public import Mathlib.Logic.OpClass
+import Mathlib.Data.Nat.Monus.Lemmas
 
 /-!
 # List Permutations
@@ -58,7 +59,7 @@ theorem set_perm_cons_eraseIdx {n : ℕ} (h : n < l.length) (a : α) :
   rw [← insertIdx_eraseIdx_self (Nat.ne_of_lt h)]
   apply perm_insertIdx
   rw [length_eraseIdx_of_lt h]
-  exact Nat.le_sub_one_of_lt h
+  exact Nat.le_monus_one_of_lt h
 
 theorem getElem_cons_eraseIdx_perm {n : ℕ} (h : n < l.length) :
     l[n] :: l.eraseIdx n ~ l := by
