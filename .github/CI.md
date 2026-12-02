@@ -69,10 +69,17 @@ Lean's `Nat.sub_le_iff_le_add'` proves its order law. `Nat.sub_eq_zero_of_le` an
 proves the signed cast formula under `b ≤ a`. The natural quotient proof uses
 `Nat.mod.inductionOn`, whose proof step is stated in the fork using monus. These
 official dependencies establish monus or quotient laws in the proof terms.
+The proof of `WittVector.map_frobeniusPoly.key₂` also reaches `Nat.Internal.Linear.Poly.cancelAux._f`.
+Lean's coefficient cancellation compares the two coefficients of a common variable and subtracts
+the smaller from the larger when they differ. `Poly.denote_eq_cancel_eq` and `Poly.denote_le_cancel_eq`
+prove that this cancellation preserves the equality and order represented by the polynomials.
 `Nat.nextPowerOfTwo_eq_iff` specifies the least power of two above its input, with equality
 allowed. Subtraction in its termination measure is recorded as a proof dependency.
 The tactic scope also records `instSubNat` in Lean's elaboration and proof routines and
 `Substring.Raw.bsize`, which computes the byte distance between a substring's endpoints.
+For lambdas, dependent function types and let expressions, Lean computes the body's loose
+de Bruijn index range under one more binder. The audit checks the three official updates using
+`n ∸ 1` and retains the inputs to the original metadata packing and hash computations.
 
 After building the companion packages, Fidelity CI runs
 `python3 scripts/operator_fidelity_packages.py` to audit `Archive`,

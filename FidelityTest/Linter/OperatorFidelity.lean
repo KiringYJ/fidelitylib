@@ -7,6 +7,8 @@ module
 
 public import Mathlib.Tactic.Linter.OperatorFidelity
 import all Mathlib.Tactic.Linter.OperatorFidelity
+import all Aesop.Util.Basic
+import all Batteries.Data.BinomialHeap.Basic
 import Mathlib.Lean.ContextInfo
 public import Mathlib.Algebra.GroupWithZero.Units.Basic
 public import Mathlib.Data.Rat.Defs
@@ -16,6 +18,7 @@ public import Mathlib.Lean.Expr.Basic
 public import Init.Data.String.Lemmas.Pattern.Memcmp
 import Mathlib.Util.AtomM
 import Mathlib.Tactic.ClickSuggestions.SectionState
+import all Mathlib.Tactic.Translate.UnfoldBoundary
 import all Std.Data.HashSet.Basic
 import all Lean.Expr
 import all Lean.Util.Sorry
@@ -645,9 +648,37 @@ private def unrelated (n m : Nat) := ((#[1], Nat.sub n m) : Array Nat × Nat).1.
 private def cleanFilter (xs : Array Nat) := xs.filter (fun n => n == 0)
 private def badFilter (xs : Array Nat) (m : Nat) := xs.filter (fun n => Nat.sub n m == 0)
 private def badFilterBound (xs : Array Nat) (n m : Nat) := xs.filter (· == 0) (Nat.sub n m)
+private def eraseAt (xs : Array Nat) (i : Nat) := xs.eraseIdxIfInBounds i
+private def eraseAtWithSub (xs : Array Nat) (n m : Nat) := xs.eraseIdxIfInBounds (Nat.sub n m)
+private def setInserter (cmp : Nat → Nat → Ordering) := @Std.TreeSet.insert Nat cmp
+private def setInserterWithSub := @Std.TreeSet.insert Nat (fun a b => compare (Nat.sub a b) b)
+private def roundedFloatLiteral : Float := 9007199254740993
+private def decimalFloatLiteral : Float := 0.00001
+private def computedFloat (n m : Nat) := Float.ofNat (Nat.pred (Nat.sub n m))
+private def customFloatNumeral (n m : Nat) :=
+  @OfNat.ofNat Float 17 ⟨(Nat.pred (Nat.sub n m)).toUInt64.toFloat⟩
+private def customDecimal (n m : Nat) :=
+  @OfScientific.ofScientific Float ⟨fun _ _ _ => Float.ofNat (Nat.pred (Nat.sub n m))⟩ 1 true 5
 
 private def syntheticInput (f : Nat → Expr) (n : Nat) := (f (Nat.sub n 1)).isSyntheticSorry
 private def rawExprHash (e : Expr) := hash e
+private def hashInputWithSub (mk : Nat → Expr) (n m : Nat) := hash (mk (Nat.sub n m))
+private def hashLetWithPred (body : Expr) (n : Nat) :=
+  hash (Expr.letE .anonymous body (.bvar (Nat.pred n)) body false)
+
+-- The same packing expression in a project declaration must expose its own subtraction.
+private def projectBinderData (t b : Expr) :=
+  Expr.mkDataForBinder 0 (max t.data.looseBVarRange.toNat
+    (@HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) b.data.looseBVarRange.toNat 1)) 0
+    false false false false
+
+example (outside body limit : Nat) :
+    max outside (body ∸ 1) ≤ limit ↔ outside ≤ limit ∧ body ≤ limit + 1 := by
+  rw [Nat.max_le, Nat.monus_le_iff_le_add]
+
+private def universeParameters (e : Expr) := (collectLevelParams {} e).params
+private def universeParameterInput (f : Nat → Expr) (n m : Nat) :=
+  (collectLevelParams {} (f (Nat.sub n m))).params
 
 private def spineInput (f : Nat → Expr) (n : Nat) := (f (Nat.sub n 1)).getAppArgs
 
@@ -685,10 +716,19 @@ private def compared (n m : Nat) :=
 private def splitWithSub (s : String) (n m : Nat) :=
   s.splitToList (fun _ => Nat.sub n m == 0)
 private def parseWithSub (f : Nat → String) (n m : Nat) := (f (Nat.sub n m)).toNat?
+private def parseSlice (s : String.Slice) := s.toNat?
+private def parseSliceWithSub (f : Nat → String.Slice) (n m : Nat) := (f (Nat.sub n m)).toNat?
+private def pathComponents (p : System.FilePath) := p.normalize.components
+private def pathComponentsWithSub (f : Nat → System.FilePath) (n m : Nat) :=
+  (f (Nat.sub n m)).normalize.components
+private def crlfWithSub (f : Nat → String) (n m : Nat) := (f (Nat.sub n m)).crlfToLf
 private def positionWithSub (map : FileMap) (n m : Nat) :=
   (map.ofPosition ⟨Nat.sub n m, 0⟩).byteIdx
 private def mapWithSub (n m : Nat) : Std.HashMap Nat Nat :=
   ({} : Std.HashMap Nat Nat).insert (Nat.sub n m) 0
+private def innerMapWithSub (n m : Nat) := (mapWithSub n m).inner
+private def timedWithSub (n m : Nat) : BaseIO (Nat × Aesop.Nanos) :=
+  Aesop.time (pure (Nat.sub n m))
 private def alterWithSub (n m : Nat) : Std.HashMap Nat Nat :=
   ({} : Std.HashMap Nat Nat).alter 0 fun _ => some (Nat.sub n m)
 private def searchWithSub (xs : Array Nat) (n m : Nat) : Bool :=
@@ -729,6 +769,9 @@ private meta def localDeclWithSub (f : Nat → Expr) (n m : Nat) : MetaM Nat :=
 private meta def coercionWithSub (f : Nat → Expr) (type : Expr) (n m : Nat) : MetaM Nat := do
   discard <| coerceSimple? (f (Nat.sub n m)) type
   pure 0
+private meta def translatedExprWithSub (cfg : Mathlib.Tactic.UnfoldBoundary.UnfoldBoundaries)
+    (n m : Nat) : MetaM Nat := do
+  return (← cfg.insertBoundaries (.bvar (Nat.sub n m)) `fixture).getAppNumArgs
 private meta def appWithSub (f : Nat → Expr) (n m : Nat) : Term.TermElabM Nat := do
   discard <| Term.elabAppArgs (f (Nat.sub n m)) #[] #[] none
     (explicit := false) (ellipsis := false) (resultIsOutParamSupport := false)
@@ -740,6 +783,12 @@ private meta def simpWithSubConfig (n m : Nat) : MetaM Simp.Context :=
 private meta def simpWithSubDefinition := SimpTheorems.addConst {} ``Nat.sub
 private meta def simpWithPredProof := SimpTheorems.addConst {} ``Nat.pred_le
 private def badKey (n m : Nat) := Name.num `key (Nat.sub n m)
+private def insertFVarIdsWithSub (s : Std.HashSet FVarId) (n m : Nat) :=
+  s.insertMany #[⟨badKey n m⟩]
+private def appendNamesLeftWithSub (s : NameSet) (n m : Nat) :=
+  (NameSet.empty.insert (badKey n m)).append s
+private def appendNamesRightWithSub (s : NameSet) (n m : Nat) :=
+  s.append (NameSet.empty.insert (badKey n m))
 private def registryStructure (env : Environment) (n m : Nat) := getStructureInfo? env (badKey n m)
 private def registryField (env : Environment) (n m : Nat) := getFieldInfo? env ``Prod (badKey n m)
 private def registryTag (ext : TagDeclarationExtension) (env : Environment) (n m : Nat) :=
@@ -757,27 +806,45 @@ private meta def registrySimp (n m : Nat) : CoreM Nat :=
 
 set_option maxHeartbeats 0 in
 run_elab
-  for n in #[``unchanged, ``unrelated, ``cleanFilter, ``powerOfTwoSize, ``persistentEntries,
-      ``partiallyAppliedReplace, ``inRange, ``Lean.Name.isBlackListed, ``Lean.getFieldsToParents,
+  for n in #[``unchanged, ``unrelated, ``cleanFilter, ``eraseAt, ``setInserter, ``universeParameters,
+      ``parseSlice, ``pathComponents, ``roundedFloatLiteral, ``decimalFloatLiteral, ``powerOfTwoSize,
+      ``persistentEntries,
+      ``partiallyAppliedReplace, ``inRange,
+      ``Lean.Name.isBlackListed, ``Lean.getFieldsToParents,
       Compiler.mkUnsafeRecName ``Expr.numeral?] do
     let r ← auditDeclaration n
     if r.hasActionableFinding then
       throwError "{n} produced a spurious finding: {r.dataRoots}, {r.incompleteReason}"
-  for n in #[``asList, ``spineInput, ``syntheticInput, ``rawExprHash, ``badFilter, ``badFilterBound,
-      ``badPowerOfTwoSize, ``looseVarInput,
+  for n in #[``asList, ``spineInput, ``syntheticInput, ``universeParameterInput,
+      ``badFilter, ``badFilterBound, ``eraseAtWithSub, ``setInserterWithSub, ``badPowerOfTwoSize,
+      ``looseVarInput,
       ``badForIn, ``badLast, ``foldWithMonad,
       ``replaceWithArgument, ``offsetFold, ``decoded, ``byteLength, ``compared,
-      ``splitWithSub, ``parseWithSub, ``positionWithSub, ``mapWithSub, ``mapWithHashSub,
-      ``alterWithSub, ``searchWithSub, ``messageWithSub, ``infoTreesWithSub,
+      ``splitWithSub, ``parseWithSub, ``parseSliceWithSub, ``pathComponentsWithSub, ``crlfWithSub,
+      ``positionWithSub, ``mapWithSub, ``innerMapWithSub, ``timedWithSub,
+      ``mapWithHashSub, ``alterWithSub, ``searchWithSub, ``messageWithSub, ``infoTreesWithSub,
       ``positionPairWithSub, ``setWithSub, ``zipWithSub, ``traceActionWithSub, ``traceMessageWithSub,
       ``postprocessWithSub, ``arrayOfFnWithSub, ``pushInfoWithSub, ``projectionIndexWithSub,
-      ``foldNatWithSub, ``localDeclWithSub, ``coercionWithSub, ``appWithSub,
+      ``foldNatWithSub, ``localDeclWithSub, ``coercionWithSub, ``translatedExprWithSub, ``appWithSub,
       ``simpWithSubConfig, ``simpWithSubDefinition,
+      ``insertFVarIdsWithSub, ``appendNamesLeftWithSub, ``appendNamesRightWithSub,
       ``registryStructure, ``registryField, ``registryTag, ``registryMap, ``registryMatcher,
       ``registrySimp, ``unknownEnvironment, ``unknownTag] do
     let r ← auditDeclaration n
     unless !r.incomplete && r.dataRoots.contains ``Nat.sub do
       throwError "{n} lost an argument dependency: {r.dataRoots}, {r.incompleteReason}"
+  for n in #[``computedFloat, ``customFloatNumeral, ``customDecimal] do
+    let r ← auditDeclaration n
+    unless !r.incomplete && r.dataRoots.contains ``Nat.sub && r.dataRoots.contains ``Nat.pred do
+      throwError "{n} lost the computation used to construct its numeral: {r.dataRoots}"
+  for (n, roots) in #[(``rawExprHash, #[]), (``hashInputWithSub, #[``Nat.sub]),
+      (``hashLetWithPred, #[``Nat.pred]), (``projectBinderData, #[``Nat.sub])] do
+    let r ← auditDeclaration n
+    unless !r.incomplete && r.statementRoots.isEmpty && r.dataRoots == roots do
+      throwError "{n} produced unexpected binder metadata dependencies: {r.dataRoots}"
+    if n == ``rawExprHash && !r.proofUses.any (fun use =>
+        use.root == ``Nat.sub && use.ownership == .officialToolchain) then
+      throwError "the expression hash lost its toolchain proof dependency"
   let membership ← auditDeclaration ``inRangeWithSub
   unless !membership.incomplete && membership.statementRoots.contains ``Nat.sub do
     throwError "range membership lost its subject's dependency"
@@ -904,6 +971,34 @@ run_meta
     throwError "incorrect numeral argument"
 
 end NatMetadataAuditTest
+
+example [Monad m] [MonadLiftT BaseIO m] (x : m α) : Aesop.time x = (do
+    let start ← IO.monoNanosNow
+    let a ← x
+    let stop ← IO.monoNanosNow
+    pure (a, (⟨stop ∸ start⟩ : Aesop.Nanos))) := rfl
+
+example (t : Lean.PersistentArray α) (a : α) :
+    ({ t with tail := t.tail.push a, size := t.size + 1 } : Lean.PersistentArray α).size ∸ 1 =
+      t.size := rfl
+
+section
+
+open Batteries.BinomialHeap.Imp
+
+private def heapOfSiblings : HeapNode α → Heap α → Heap α
+  | .nil, acc => acc
+  | .node value child sibling, acc => heapOfSiblings sibling (.cons sibling.rank value child acc)
+
+private theorem heapOfSiblings_eq (s : HeapNode α) (acc : Heap α) :
+    HeapNode.toHeap.go s s.rank acc = heapOfSiblings s acc := by
+  induction s generalizing acc with
+  | nil => rfl
+  | node value child sibling _ ih => exact ih (.cons sibling.rank value child acc)
+
+example (s : HeapNode α) : s.toHeap = heapOfSiblings s .nil := heapOfSiblings_eq s _
+
+end
 
 namespace ContextTransportAuditTest
 

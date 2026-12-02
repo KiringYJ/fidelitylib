@@ -150,7 +150,11 @@ Lean's diagnostic counter and trace producers and Plausible's finite-table forma
 predecessor of their local array size as the upper index. The audit expresses this bound with monus.
 `Lean.Expr.getSorry?` recognizes a sorry application and keeps its label, dropping only the
 additional function arguments from the returned syntax. The input expression is audited.
-The standard Float literal zero is the default unknown time in `Lean.TraceData`.
+A canonical natural or scientific `Float` literal uses binary64 conversion, including
+rounding and overflow to infinity. `Lean.TraceData` uses zero for unknown times, and the heartbeat
+variance uses two as an exponent. Binary64 arithmetic and word conversions retain every operand.
+Aesop compares probabilities by reading their sole floating-point field. `HeapNode.toHeap`
+reverses the siblings, pairing each node's value and child with the rank of the remaining siblings.
 `ByteArray.extract` copies the supplied half-open range. `ByteArray.findIdx?` searches from the
 supplied start and returns the first index accepted by its predicate.
 `ByteArray.copySlice` copies a range to the requested destination offset.
@@ -178,6 +182,10 @@ to the upper bound. The audit checks the specialized draw against its original i
 The hash-table bucket calculation chooses the greatest `k` with `3 * k ≤ 4 * capacity`.
 `Lean.Meta.isLevelDefEq` checks definitional equality of the supplied universe levels.
 `Lean.PersistentArray.push` appends a supplied trace entry, moving a full tail into the tree.
+When `push` creates a new tail, `size` has already increased. The index `size ∸ 1` recovers the
+prior size. Aesop reads the clock before and after the supplied action and returns `stop ∸ start`
+alongside its result. The `Std.HashMap.inner` projection retains the map, key and value types,
+equality and hash dictionary.
 `Lean.PersistentArray.tooBig` is the addressable-size threshold in groups of eight,
 and `Lean.Core.throwMaxHeartbeat` displays the budget in thousands of heartbeats.
 The floating model's `ExtendedMantissa.shiftRightOne` shifts a bit into the rounding position
@@ -201,13 +209,18 @@ the original index after each checked shift. `BitVec.sub_add_cancel` specifies m
 at every width, and `BitVec.toNat_neg` specifies the additive inverse modulo the word size.
 `Array.size_extract` and `Array.getElem_extract` specify every extracted slice,
 including an empty one when the inclusive start exceeds the exclusive stop.
+`Array.eraseIdx_eq_take_drop_succ` specifies erasing a valid index by joining the prefix and suffix.
 `Array.any_iff_exists` specifies every start/stop range. `Array.toList_filterMap` and
 `Array.foldlM_start_stop` specify the retained results of filtering and mapping a range.
 `String.Slice.toByteArray_copy`, `ByteArray.data_extract`, `Array.toList_extract` and
 `List.extract_eq_drop_take'` specify copying the UTF-8 bytes between the slice's endpoints.
 `String.Slice.Pos.prev_eq_iff` characterizes the greatest valid position below a noninitial position.
-`String.toNat?` parses decimal digits by accumulation in base ten.
-The digit value is the code point's distance from the code point of zero.
+`String.toNat?` delegates to `String.Slice.toNat?`, which validates decimal input and then
+accumulates in base ten, skipping separators and taking each digit's distance from `'0'`.
+`String.crlfToLf` replaces CRLF pairs with LF and preserves other characters.
+`System.FilePath.normalize` standardizes drive letters and separators for the host platform.
+`System.FilePath.components` splits the normalized path at separators. The `toString` field
+determines the entire path.
 A natural number belongs to `Std.Legacy.Range` when it is below the stop
 and equals the start plus a multiple of the step.
 `Nat.foldM` applies its action to the accumulator at each index below the bound,
@@ -263,8 +276,9 @@ rule for `Std.TreeMap.insertMany`. The iterator, comparator, map, and entries ar
 The subtraction in its recursive implementation measures termination.
 `Expr.getAppArgs` returns the application spine's arguments in left-to-right order.
 `Expr.withApp` passes the head and those arguments to the supplied continuation.
-`Expr.looseBVarRange` is the exclusive upper bound of loose de Bruijn indices.
-The contribution of a binder body decreases by one at its enclosing binder, down to zero.
+`Expr.looseBVarRange` is the exclusive upper bound of loose de Bruijn indices. In the lambda,
+forall and let branches of `Expr.data`, a body with range `n` contributes `n ∸ 1` under its binder.
+The audit also follows the domain and value ranges, hash inputs and native packing.
 `Expr.hasLevelParam` reads the cached universe-parameter flag of the supplied expression.
 `Expr.hasFVar` reads its cached free-variable flag.
 `Expr.isSyntheticSorry` recognizes the literal synthetic flag of a `sorryAx` application.
@@ -285,6 +299,8 @@ The type-mismatch diagnostic renders the given and expected types with its trail
 `Lean.StructureInfo.getProjFn?` finds the projection at the supplied index.
 `Lean.Meta.ppExpr` formats the supplied expression in its elaboration context.
 `Lean.Expr.getArg!` selects an application argument by position.
+`Lean.NameSet.append` merges both supplied sets with the fixed name comparator and unit-valued
+collision function. Equal name keys carry no separate payload.
 `Std.TreeSet.ofArray` inserts the supplied entries using the supplied comparator.
 `Std.TreeSet.ofList_equiv_foldl` describes list construction by insertion. The
 `Std.TreeSet` membership laws describe insertion, filtering, union and difference.
@@ -359,8 +375,10 @@ public def lawfulBoundaries : Array Name := #[
   ``BitVec.sub,
   ``BitVec.neg,
   ``Array.extract,
+  ``Array.eraseIdx,
   ``String.toList,
   ``String.toNat?,
+  ``String.Slice.toNat?,
   ``Std.Legacy.instMembershipNatRange,
   ``Nat.foldM,
   ``String.Slice.copy,
@@ -1575,10 +1593,33 @@ private def isContextDiagnosticAppend (env : Environment) (source : Name) (e : E
       left.appArg!.isAppOfArity ``Elab.Command.State.traceState 1 &&
       right.appArg!.isAppOfArity ``Core.State.traceState 1
 
-open Qq in
-private def isFloatZeroLiteral (e : Expr) : Bool :=
-  (e.isAppOfArity ``OfNat.ofNat 3 && e == q((0 : Float))) ||
-  (e.isAppOfArity ``Float.ofNat 1 && e == q(Float.ofNat (0 : Nat)))
+/-- Check the owning modules of the binomial-heap conversion and Aesop probability projection. -/
+private def isPercentOrHeapOperation (env : Environment) (name : Name) : Bool := Id.run do
+  if name == `Batteries.BinomialHeap.Imp.HeapNode.toHeap then
+    return (env.getModuleIdxFor? name).any
+      (env.header.moduleNames[·]! == `Batteries.Data.BinomialHeap.Basic)
+  unless name == `Aesop.Percent.toFloat &&
+      (env.getModuleIdxFor? name).any (env.header.moduleNames[·]! == `Aesop.Percent) do return false
+  let some (.ctorInfo ctor) := env.find? `Aesop.Percent.mk | return false
+  let some (.defnInfo getter) := env.find? name | return false
+  let .lam _ ty (.proj `Aesop.Percent 0 (.bvar 0)) _ := getter.value | return false
+  return ty.isConstOf `Aesop.Percent && ctor.numParams == 0 && ctor.numFields == 1
+
+/-- Recognize standard natural and scientific Float literals without evaluating their inputs. -/
+private def isFloatLiteral (e : Expr) : Bool := Id.run do
+  if e.isAppOfArity ``Float.ofScientific 3 then
+    let #[m, sign, exponent] := e.getAppArgs | return false
+    return natLiteral m && boolLiteral sign && natLiteral exponent
+  if e.isAppOfArity ``OfScientific.ofScientific 5 then
+    let #[ty, inst, m, sign, exponent] := e.getAppArgs | return false
+    return ty.isConstOf ``Float && inst.isConstOf ``instOfScientificFloat &&
+      m.rawNatLit?.isSome && boolLiteral sign && exponent.rawNatLit?.isSome
+  unless e.isAppOfArity ``OfNat.ofNat 3 do return false
+  let #[ty, n, inst] := e.getAppArgs | return false
+  return ty.isConstOf ``Float && n.rawNatLit?.isSome && inst == mkApp (mkConst ``instOfNatFloat) n
+where
+  natLiteral (n : Expr) := n.rawNatLit?.isSome || n.nat?.any fun i => n == mkNatLit i
+  boolLiteral (b : Expr) := b.isConstOf ``Bool.true || b.isConstOf ``Bool.false
 
 /-- Unfold a saturated application of a particular external declaration in its owning module. -/
 private def plausibleBody? (env : Environment) (e : Expr) (name mod : Name) (arity : Nat) :
@@ -1623,6 +1664,26 @@ private def canonicalQsortEnd? (e : Expr) : Option Expr := do
   return mkApp e.appFn! (mkApp2 (mkConst ``Nat.monus) size (mkNatLit 1))
 
 open Qq in
+private def elapsedAesopNanos? (e : Expr) : Option Expr := do
+  guard (e.isAppOfArity `Aesop.Nanos.mk 1)
+  let stop := mkBVar 0
+  let start := mkBVar 2
+  let difference := q(fun a b : Nat => @HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) a b)
+  guard (e.appArg! == difference.beta #[stop, start])
+  return mkApp e.appFn! (mkApp2 (mkConst ``Nat.monus) stop start)
+
+open Qq in
+private def persistentTailIndex? (e : Expr) : Option Expr := do
+  guard (e.isAppOfArity ``USize.ofNat 1)
+  let old := e.appArg!
+  guard (old.isAppOfArity ``HSub.hSub 6)
+  let size := old.appFn!.appArg!
+  guard (size.isAppOfArity ``Lean.PersistentArray.size 2 && size.appArg!.isBVar)
+  let predecessor := q(fun n : Nat => @HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) n 1)
+  guard (old == predecessor.beta #[size])
+  return mkApp e.appFn! (mkApp2 (mkConst ``Nat.monus) size (mkNatLit 1))
+
+open Qq in
 private def canonicalUnfoldPriority? (e : Expr) : Option Expr := do
   guard (e.isAppOfArity ``HSub.hSub 6)
   let index := e.appArg!
@@ -1630,11 +1691,58 @@ private def canonicalUnfoldPriority? (e : Expr) : Option Expr := do
   guard (e == oldPriority.beta #[index])
   return mkApp2 (mkConst ``Nat.monus) (mkNatLit 100) index
 
-/-- Express built-in sort bounds and equation theorem priorities using monus before
-applying the original caller arguments. -/
+/-- Transform a terminal expression, preserving every preceding binder, type, and let value. -/
+private def mapTerminalBody? (e : Expr) (f : Expr → Option Expr) : Option Expr := do
+  match e with
+  | .lam _ t b _ => return e.updateLambdaE! t (← mapTerminalBody? b f)
+  | .letE _ t v b _ => return e.updateLetE! t v (← mapTerminalBody? b f)
+  | _ => f e
+
+open Qq in
+private def binderRangeBranch? (branch : Expr) (isLet : Bool) : Option Expr :=
+  mapTerminalBody? branch fun pack => do
+    let packer := if isLet then ``Expr.mkDataForLet else ``Expr.mkDataForBinder
+    guard (pack.isAppOfArity packer 7)
+    let fields := pack.getAppArgs
+    let bound := fields[1]!
+    guard (bound.isAppOfArity ``Max.max 4)
+    -- The recursive body is the second child of a binder and the third child of a let.
+    let rest := Expr.proj ``PProd 1 (mkBVar 1)
+    let body := Expr.proj ``PProd 0 (if isLet then Expr.proj ``PProd 1 rest else rest)
+    let range := mkApp (mkConst ``UInt32.toNat) (mkApp (mkConst ``Expr.Data.looseBVarRange) body)
+    let old := q(fun left n : Nat =>
+      max left (@HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) n 1))
+    guard (bound == old.beta #[bound.appFn!.appArg!, range])
+    let newBound := mkApp bound.appFn! (mkApp2 (mkConst ``Nat.monus) range (mkNatLit 1))
+    return mkAppN pack.getAppFn (fields.set! 1 newBound)
+
+/-- Rebuild only the three loose-bound-variable ranges in the pinned `Expr.data` recursion. -/
+private def exprDataWorkerBody? (env : Environment) (e : Expr) : Option Expr := do
+  let worker := `Lean.Expr.data._f
+  guard (e.getAppFn.isConstOf worker)
+  guard ((env.getModuleIdxFor? worker).any (env.header.moduleNames[·]! == `Lean.Expr))
+  let info ← env.find? ``Expr.data
+  let owner := (← info.value?).getLambdaBody
+  guard (owner.isAppOfArity ``Expr.brecOn 3 && owner.appArg!.isConstOf worker)
+  let info ← env.find? worker
+  let body ← mapTerminalBody? (← info.value?) fun matcher => do
+    let matcherName := mkPrivateNameCore `Lean.Expr `Lean.Expr.data.match_1
+    guard (matcher.isAppOfArity matcherName 15)
+    let args := matcher.getAppArgs
+    let lam ← binderRangeBranch? args[10]! false
+    let forallE ← binderRangeBranch? args[11]! false
+    let letE ← binderRangeBranch? args[12]! true
+    return mkAppN matcher.getAppFn (((args.set! 10 lam).set! 11 forallE).set! 12 letE)
+  return body.beta e.getAppArgs
+
+/-- Recover the original metadata computation with monus at its checked subtraction sites,
+then apply the caller's arguments. -/
 private def knownMetadataBody? (env : Environment) (e : Expr) : Option Expr := do
   let .const name levels := e.getAppFn | none
+  if name == `Lean.Expr.data._f then return ← exprDataWorkerBody? env e
   let expectedModule ← match name with
+    | `Lean.PersistentArray.mkNewTail => some `Lean.Data.PersistentArray
+    | `Aesop.time => some `Aesop.Util.Basic
     | `Lean.addTraceAsMessages => some `Lean.Util.Trace
     | `Lean.Meta.collectAboveThreshold => some `Lean.Meta.Diagnostics
     | `Plausible.TotalFunction.reprAux => some `Plausible.Functions
@@ -1646,8 +1754,11 @@ private def knownMetadataBody? (env : Environment) (e : Expr) : Option Expr := d
   let some (.defnInfo info) := env.find? name | none
   guard (info.type.getForallArity == e.getAppNumArgs)
   let value := info.value.instantiateLevelParamsNoCache info.levelParams levels
-  let rewrite := if name == ``Lean.Meta.mkSimpEntryOfDeclToUnfold then
-    canonicalUnfoldPriority? else canonicalQsortEnd?
+  let rewrite := match name with
+    | `Lean.PersistentArray.mkNewTail => persistentTailIndex?
+    | `Aesop.time => elapsedAesopNanos?
+    | `Lean.Meta.mkSimpEntryOfDeclToUnfold => canonicalUnfoldPriority?
+    | _ => canonicalQsortEnd?
   let rewritten := value.replace rewrite
   guard (rewritten != value)
   return rewritten.beta e.getAppArgs
@@ -1976,6 +2087,11 @@ private def instantiatedSyntheticSorryReference : Expr :=
   q(fun (mctx : MetavarContext) (e : Expr) => (instantiateMVarsCore mctx e).1.hasSyntheticSorry)
 
 open Qq in
+/-- Universe parameter names collected from an expression with empty visitation sets. -/
+private def collectedLevelParamsReference : Expr :=
+  q(fun (e : Expr) => (collectLevelParams {} e).params)
+
+open Qq in
 /-- Free-variable collection starting from Lean's empty traversal state. -/
 private def collectedFVarIdsReference : Expr :=
   q(fun (e : Expr) => (collectFVars {} e).fvarIds)
@@ -1986,6 +2102,11 @@ private def insertNatArrayReference : Expr :=
   q(fun (set : Std.HashSet Nat) (keys : Array Nat) => set.insertMany keys)
 
 open Qq in
+/-- Insert free-variable IDs using the standard array iterator, equality and hash. -/
+private def insertFVarIdArrayReference : Expr :=
+  q(fun (set : Std.HashSet FVarId) (keys : Array FVarId) => set.insertMany keys)
+
+open Qq in
 private def insertNatPairArrayReference : Expr :=
   q(fun (m : Std.HashMap Nat Nat) (entries : Array (Nat × Nat)) => m.insertMany entries)
 
@@ -1993,6 +2114,24 @@ open Qq in
 private def insertNameListReference : Expr :=
   q(fun (cmp : Name → Name → Ordering) (s : Std.TreeSet Name cmp) (keys : List Name) =>
     s.insertMany keys)
+
+/-- Authenticate the callback installed by the translate preprocessor's fixed simp runner. -/
+private def unfoldBoundaryPre? (env : Environment) : Option ConstantInfo := do
+  let mod := `Mathlib.Tactic.Translate.UnfoldBoundary
+  let runner := mkPrivateNameCore mod `Mathlib.Tactic.UnfoldBoundary.run
+  let pre := mkPrivateNameCore mod `Mathlib.Tactic.UnfoldBoundary.run.pre
+  guard (isMarkedMeta env pre &&
+    (env.getModuleIdxFor? pre).map (env.header.moduleNames[·]!) == some mod)
+  let callback ← env.find? pre
+  let action ← env.find? runner
+  let type := callback.type
+  guard (type.getForallArity == 2 &&
+    type.bindingDomain!.isConstOf `Mathlib.Tactic.UnfoldBoundary.UnfoldBoundaries &&
+    type.bindingBody!.bindingDomain!.isConstOf ``Lean.Expr &&
+    type.getForallBody.isAppOfArity ``Lean.Meta.Simp.SimpM 1 &&
+    type.getForallBody.appArg!.isConstOf ``Lean.Meta.Simp.Step &&
+    (action.value? (allowOpaque := true)).any fun value => value.getUsedConstants.contains pre)
+  return callback
 
 /-- The translate preprocessor tries a stored simp proof on its input expression. -/
 private def isUnfoldBoundaryProofQuery (env : Environment) (source : Name) (expr : Expr) : Bool :=
@@ -2003,15 +2142,27 @@ private def isUnfoldBoundaryProofQuery (env : Environment) (source : Name) (expr
     let pre := mkPrivateNameCore mod `Mathlib.Tactic.UnfoldBoundary.run.pre
     unless (source == pre || source == runner) && isMarkedMeta env source &&
         (env.getModuleIdxFor? source).map (env.header.moduleNames[·]!) == some mod do return false
-    let some callback := env.find? pre | return false
-    let some action := env.find? runner | return false
-    let type := callback.type
-    return type.getForallArity == 2 &&
-      type.bindingDomain!.isConstOf `Mathlib.Tactic.UnfoldBoundary.UnfoldBoundaries &&
-      type.bindingBody!.bindingDomain!.isConstOf ``Lean.Expr &&
-      type.getForallBody.isAppOfArity ``Lean.Meta.Simp.SimpM 1 &&
-      type.getForallBody.appArg!.isConstOf ``Lean.Meta.Simp.Step &&
-      (action.value? (allowOpaque := true)).any fun value => value.getUsedConstants.contains pre
+    return (unfoldBoundaryPre? env).isSome
+
+open Qq in
+private def unfoldBoundaryMethodsReference : Expr :=
+  q(fun pre : Lean.Meta.Simp.Simproc => ({ pre } : Lean.Meta.Simp.Methods))
+
+/-- The runner's exact methods record has a fixed discharger and stores the authenticated
+preprocessor. Its emitted lambdas differ from the quoted defaults only in binder names.
+Return its actual body together with every supplied field to be audited. -/
+private def unfoldBoundaryMethodsInputs? (env : Environment) (expr : Expr) :
+    Option (Name × Expr × Array Expr) := do
+  guard (expr.isAppOfArity ``Lean.Meta.Simp.Methods.mk 6)
+  let args := expr.getAppArgs
+  let defaults := unfoldBoundaryMethodsReference.getLambdaBody.getAppArgs
+  let remaining := args.extract 1 6
+  guard (remaining == defaults.extract 1 6)
+  let callback := args[0]!
+  let pre ← unfoldBoundaryPre? env
+  guard (callback.isAppOfArity pre.name 1)
+  let body ← pre.value? (allowOpaque := true)
+  return (pre.name, body, #[callback.appArg!] ++ remaining)
 
 /-- Audit information that must match before reusing a visit to the same expression. -/
 private structure AuditVisit where
@@ -2069,7 +2220,7 @@ private def auditExprBody
       for input in expr.getAppArgs do
         auditExpr sourceDeclaration ownership kind input (fuel ∸ 1) proofOnly
       return
-  if isFloatZeroLiteral expr then
+  if isFloatLiteral expr then
     auditProofDependencies sourceDeclaration expr (← get).shareProofSources
     return
   if !proofOnly && kind != .proof && expr.isAppOfArity `Plausible.Gen.choose 6 then
@@ -2091,9 +2242,10 @@ private def auditExprBody
   -- These toolchain operations update containers, query syntax, or run supplied actions.
   -- Audit each input, including the caller's comparison and configuration data.
   if let some name := expr.getAppFn.constName? then
+    let env ← getEnv
     if #[``Lean.Meta.synthInstance, ``Lean.Meta.isLevelDefEq,
         ``Std.TreeMap.mergeWith, ``Std.TreeMap.ofList,
-        ``Lean.Json.mkObj, ``String.toLower,
+        ``Lean.NameSet.append, ``Lean.Json.mkObj, ``String.toLower,
         ``Lean.Widget.TaggedText.prettyTagged, ``Lean.Meta.mkHasTypeButIsExpectedMsg,
         ``Lean.Expr.getSorry?, ``ByteArray.extract, ``ByteArray.findIdx?,
         ``ByteArray.copySlice,
@@ -2108,7 +2260,11 @@ private def auditExprBody
         ``Std.HashMap.ofList, ``Std.HashMap.ofArray, ``Std.TreeMap.insertMany,
         ``Lean.Core.checkMaxHeartbeatsCore,
         ``Nat.forM, ``Lean.LocalContext.foldlM,
-        ``Std.HashMap.insert, ``Std.HashMap.alter, ``Std.HashMap.erase,
+        ``System.FilePath.components, ``System.FilePath.normalize, ``System.FilePath.toString,
+        ``String.crlfToLf,
+        ``Float.lt, ``Float.ofNat, ``Float.mul,
+        ``UInt64.toFloat, ``Float.toUInt64, ``Float.add, ``Float.sub, ``Float.div, ``Float.sqrt,
+        ``Std.HashMap.inner, ``Std.HashMap.insert, ``Std.HashMap.alter, ``Std.HashMap.erase,
         ``Std.TreeMap.insert, ``Std.TreeMap.erase, ``Std.TreeMap.alter,
         ``Std.TreeMap.filter, ``Std.TreeMap.foldr, ``Std.TreeMap.map,
         ``Std.TreeSet.filter, ``Std.TreeSet.union, ``Std.TreeSet.diff,
@@ -2119,12 +2275,14 @@ private def auditExprBody
         ``Lean.Expr.hasMVar,
         ``Lean.Expr.toCtorIfLit, ``Lean.Meta.litToCtor,
         ``Lean.Expr.isArrow, ``Lean.Expr.hasExprMVar, ``Lean.Expr.hasLooseBVars,
-        ``Lean.Expr.looseBVarRange].contains name then
-      let env ← getEnv
+        ``Lean.Expr.looseBVarRange].contains name || isPercentOrHeapOperation env name then
       -- A partial map merge can store the supplied collision function before receiving
       -- either map. Its comparator and every supplied map remain semantic inputs.
       let mapMerger := name == ``Std.TreeMap.mergeWith && #[4, 5].contains expr.getAppNumArgs
-      if mapMerger || (env.find? name).any (·.type.getForallArity == expr.getAppNumArgs) then
+      -- A fold can take set insertion with just its element type and comparator supplied.
+      let setInserter := name == ``Std.TreeSet.insert && expr.getAppNumArgs == 2
+      if mapMerger || setInserter ||
+          (env.find? name).any (·.type.getForallArity == expr.getAppNumArgs) then
         auditProofDependencies sourceDeclaration expr.getAppFn (← get).shareProofSources
         for input in expr.getAppArgs do
           auditExpr sourceDeclaration ownership kind input (fuel ∸ 1) proofOnly
@@ -2184,7 +2342,10 @@ private def auditExprBody
     let reference? := match expr.getAppFn.constName? with
       | some ``Lean.Expr.hasSyntheticSorry => some instantiatedSyntheticSorryReference
       | some ``Lean.CollectFVars.State.fvarIds => some collectedFVarIdsReference
-      | some ``Std.HashSet.insertMany => some insertNatArrayReference
+      | some ``Lean.CollectLevelParams.State.params => some collectedLevelParamsReference
+      | some ``Std.HashSet.insertMany =>
+        if expr.getAppArgs[0]?.any (·.isConstOf ``FVarId) then some insertFVarIdArrayReference
+        else some insertNatArrayReference
       | _ => none
     if let some reference := reference? then
       if let some inputs := referenceInputs? reference expr then
@@ -2199,6 +2360,14 @@ private def auditExprBody
   if !proofOnly && kind != .proof && expr.getAppFn.isConstOf ``Std.TreeSet.insertMany then
     if let some inputs := referenceInputs? insertNameListReference expr then
       auditProofDependencies sourceDeclaration insertNameListReference (← get).shareProofSources
+      for input in inputs do auditExpr sourceDeclaration ownership kind input (fuel ∸ 1)
+      return
+  if !proofOnly && kind != .proof && expr.isAppOfArity ``Lean.Meta.Simp.Methods.mk 6 then
+    let env ← getEnv
+    if let some (pre, body, inputs) := unfoldBoundaryMethodsInputs? env expr then
+      auditProofDependencies sourceDeclaration expr (← get).shareProofSources
+      -- Use the callback's origin only for its body, which contains the authenticated proof query.
+      auditExpr pre (moduleOwnership env pre) kind body (fuel ∸ 1)
       for input in inputs do auditExpr sourceDeclaration ownership kind input (fuel ∸ 1)
       return
   if !proofOnly && kind != .proof &&
