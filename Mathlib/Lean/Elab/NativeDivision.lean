@@ -72,8 +72,8 @@ private theorem euclideanDiv_eq_of_mul_add_eq (a b q r : Nat) (hq : q ≤ a) (hr
     (he : b * q + r = a) :
     euclideanDiv a b (Nat.ne_of_gt (Nat.lt_of_le_of_lt (Nat.zero_le r) hr)) = q := by
   let c := a + 1
-  have hsmall : a ∸ q < c := Nat.lt_succ_of_le (Nat.sub_le a q)
-  have hcancel : (a ∸ q) + q = a := Nat.sub_add_cancel hq
+  have hsmall : a ∸ q < c := Nat.lt_succ_of_le (Nat.monus_le a q)
+  have hcancel : (a ∸ q) + q = a := Nat.monus_add_cancel_of_le hq
   have hbound : c * r + (a ∸ q) < c * b + 1 := by
     have h := Nat.mul_le_mul_left c hr
     rw [Nat.mul_succ] at h
@@ -83,7 +83,7 @@ private theorem euclideanDiv_eq_of_mul_add_eq (a b q r : Nat) (hq : q ≤ a) (hr
     simp only [Nat.mul_add, ← Nat.mul_assoc] at h
     rw [Nat.add_mul, Nat.one_mul]
     omega
-  have hcomp : a ∸ (a ∸ q) = q := Nat.sub_sub_self hq
+  have hcomp : a ∸ (a ∸ q) = q := Nat.monus_monus_cancel_of_le hq
   change a ∸ ((c * a + a) % (c * b + 1)) % c = q
   rw [← hrepr, Nat.mul_add_mod_self_left, Nat.mod_eq_of_lt hbound, Nat.mul_add_mod_self_left,
     Nat.mod_eq_of_lt hsmall, hcomp]
@@ -94,9 +94,9 @@ private theorem exists_mul_add_mod (a b : Nat) (hb : b ≠ 0) :
   have step (a b : Nat) (h : 0 < b ∧ b ≤ a) (ih : P (a ∸ b) b) : P a b := by
     intro hb
     obtain ⟨q, hq, he⟩ := ih hb
-    have hlt : a ∸ b < a := Nat.sub_lt (Nat.lt_of_lt_of_le h.1 h.2) h.1
-    have hmod : a % b = (a ∸ b) % b := Nat.mod_eq_sub_mod h.2
-    have hcancel : (a ∸ b) + b = a := Nat.sub_add_cancel h.2
+    have hlt : a ∸ b < a := Nat.monus_lt (Nat.lt_of_lt_of_le h.1 h.2) h.1
+    have hmod : a % b = (a ∸ b) % b := Nat.mod_eq_monus_mod h.2
+    have hcancel : (a ∸ b) + b = a := Nat.monus_add_cancel_of_le h.2
     refine ⟨q + 1, Nat.succ_le_of_lt (Nat.lt_of_le_of_lt hq hlt), ?_⟩
     rw [hmod, Nat.mul_succ, Nat.add_right_comm, he, hcancel]
   have base (a b : Nat) (h : ¬ (0 < b ∧ b ≤ a)) : P a b := by
@@ -215,7 +215,7 @@ theorem euclideanDiv_add (a c : Nat) {b : Nat} (hb : b ≠ 0) :
   have hrc := Nat.mod_lt c (Nat.pos_of_ne_zero hb)
   by_cases h : b ≤ a % b + c % b
   · rw [ite_eq_left h]
-    have hcancel : (a % b + c % b ∸ b) + b = a % b + c % b := Nat.sub_add_cancel h
+    have hcancel : (a % b + c % b ∸ b) + b = a % b + c % b := Nat.monus_add_cancel_of_le h
     refine euclideanDiv_eq_of_remainder (r := a % b + c % b ∸ b) hb ?_ (by omega)
     simp only [Nat.mul_add, Nat.mul_one]
     omega

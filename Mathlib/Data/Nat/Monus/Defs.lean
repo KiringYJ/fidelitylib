@@ -29,6 +29,21 @@ instance : Monus Nat where
 
 @[simp, lia =] theorem monus_eq (a b : Nat) : Nat.monus a b = a ∸ b := rfl
 
+theorem monus_le (n m : Nat) : n ∸ m ≤ n :=
+  (Monus.monus_le_iff n m n).mpr (Nat.le_add_left n m)
+
+theorem monus_lt {a b : Nat} (ha : 0 < a) (hb : 0 < b) : a ∸ b < a :=
+  Nat.sub_lt ha hb
+
+theorem monus_add_cancel_of_le {a b : Nat} (h : b ≤ a) : (a ∸ b) + b = a :=
+  Nat.sub_add_cancel h
+
+theorem monus_monus_cancel_of_le {a b : Nat} (h : b ≤ a) : a ∸ (a ∸ b) = b :=
+  Nat.sub_sub_self h
+
+theorem mod_eq_monus_mod {a b : Nat} (h : b ≤ a) : a % b = (a ∸ b) % b :=
+  Nat.mod_eq_sub_mod h
+
 /-- The two linear arithmetic cases for a natural monus. -/
 theorem monus_cases [m : Monus Nat] (a b : Nat) :
     (a ≤ b ∧ a ∸ b = 0) ∨ (b ≤ a ∧ b + (a ∸ b) = a) := by

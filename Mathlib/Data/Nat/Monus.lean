@@ -46,14 +46,8 @@ theorem lt_monus_iff : c < a ∸ b ↔ b + c < a := by
 
 theorem monus_succ (a b : ℕ) : a ∸ b.succ = (a ∸ b) ∸ 1 := rfl
 
-theorem monus_lt (ha : 0 < a) (hb : 0 < b) : a ∸ b < a :=
-  Nat.sub_lt ha hb
-
 theorem monus_monus (a b c : ℕ) : (a ∸ b) ∸ c = a ∸ (b + c) :=
   Nat.sub_sub a b c
-
-theorem monus_add_cancel_of_le (h : b ≤ a) : (a ∸ b) + b = a :=
-  Nat.sub_add_cancel h
 
 theorem add_monus_cancel_of_le (h : b ≤ a) : b + (a ∸ b) = a :=
   Nat.add_sub_cancel' h
@@ -66,9 +60,6 @@ theorem monus_lt_monus_iff_right (h : c ≤ a) : a ∸ c < b ∸ c ↔ a < b := 
 
 @[simp] theorem add_monus_cancel_left (a b : ℕ) : (a + b) ∸ a = b :=
   Nat.add_sub_cancel_left a b
-
-theorem monus_monus_cancel_of_le (h : b ≤ a) : a ∸ (a ∸ b) = b :=
-  Nat.sub_sub_self h
 
 theorem monus_eq_iff_eq_add (h : b ≤ a) : a ∸ b = c ↔ a = b + c :=
   Nat.sub_eq_iff_eq_add' h

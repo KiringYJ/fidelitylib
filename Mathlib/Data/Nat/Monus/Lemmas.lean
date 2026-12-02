@@ -24,8 +24,6 @@ grind_pattern monus_cases => a ∸ b
 
 /-! ### Order -/
 
-theorem monus_le (n m : ℕ) : n ∸ m ≤ n := Nat.sub_le n m
-
 theorem monus_le_self {a b : ℕ} : a ∸ b ≤ a := monus_le a b
 
 theorem monus_le_iff_le_add {a b c : ℕ} : a ∸ b ≤ c ↔ a ≤ c + b := by
@@ -237,9 +235,6 @@ theorem dvd_monus {k m n : ℕ} (hm : k ∣ m) (hn : k ∣ n) : k ∣ m ∸ n :=
 
 theorem dvd_monus_mod {n : ℕ} (k : ℕ) : n ∣ k ∸ k % n :=
   Nat.dvd_sub_mod k
-
-theorem mod_eq_monus_mod {a b : ℕ} (h : b ≤ a) : a % b = (a ∸ b) % b :=
-  Nat.mod_eq_sub_mod h
 
 theorem monus_mod_eq_zero_of_mod_eq {m k n : ℕ} (h : m % k = n % k) : (m ∸ n) % k = 0 :=
   Nat.sub_mod_eq_zero_of_mod_eq h
