@@ -158,7 +158,7 @@ private def expDegree (n : ℕ) : ℕ :=
   Nat.euclideanDiv (n ^ 2 ∸ if Even n then 4 else 1) 2
 
 private lemma expDegree_cast {n : ℕ} (hn : n ≠ 0) :
-    2 * (expDegree n : ℤ) = n ^ 2 - if Even n then 4 else 1 := by
+    2 * (expDegree n : ℤ) = (n : ℤ) ^ 2 - if Even n then 4 else 1 := by
   rcases n.even_or_odd' with ⟨n, rfl | rfl⟩
   · rcases n with _ | n
     · contradiction

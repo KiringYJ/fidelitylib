@@ -85,7 +85,7 @@ theorem tendsto_pow_div_pow_atTop_atTop {p q : ℕ} (hpq : q < p) :
       Checked.div ((x : 𝕜) ^ p) ((x : 𝕜) ^ q) x.2.isUnit)
       (comap Subtype.val atTop) atTop := by
   rw [tendsto_congr' pow_div_pow_eventuallyEq_atTop]
-  exact (tendsto_zpow_atTop_atTop (by omega : (0 : ℤ) < p - q)).comp tendsto_comap
+  exact (tendsto_zpow_atTop_atTop (by omega : 0 < (p : ℤ) - (q : ℤ))).comp tendsto_comap
 
 theorem tendsto_pow_div_pow_atTop_zero [TopologicalSpace 𝕜] [OrderTopology 𝕜] {p q : ℕ}
     (hpq : p < q) :
@@ -93,7 +93,7 @@ theorem tendsto_pow_div_pow_atTop_zero [TopologicalSpace 𝕜] [OrderTopology �
       Checked.div ((x : 𝕜) ^ p) ((x : 𝕜) ^ q) x.2.isUnit)
       (comap Subtype.val atTop) (𝓝 0) := by
   rw [tendsto_congr' pow_div_pow_eventuallyEq_atTop]
-  exact (tendsto_zpow_atTop_zero (by omega : (p : ℤ) - q < 0)).comp
+  exact (tendsto_zpow_atTop_zero (by omega : (p : ℤ) - (q : ℤ) < 0)).comp
     (tendsto_comap_iff.mpr tendsto_comap :
       Tendsto (fun x : {x : 𝕜 // x ^ q ≠ 0} ↦
         (⟨(x : 𝕜), (isUnit_pow_iff (by omega : q ≠ 0)).mp x.2.isUnit⟩ : {x : 𝕜 // IsUnit x}))
