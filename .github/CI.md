@@ -83,8 +83,10 @@ de Bruijn index range under one more binder. The audit checks the three official
 
 After building the companion packages, Fidelity CI runs
 `python3 scripts/operator_fidelity_packages.py` to audit `Archive`,
-`Counterexamples`, `Wanted`, `MathlibTest`, and `FidelityTest`. The script obtains the native
-checker from `lake --json query operatorFidelityPlugin`. A failed package
+`Counterexamples`, `Wanted`, `MathlibTest`, and `FidelityTest`. Each audit also checks the Mathlib
+declarations referenced by that package and a second layer referenced by those declarations.
+Dependencies beyond these two layers undergo the usual transitive traversal. The script obtains
+the native checker from `lake --json query operatorFidelityPlugin`. A failed package
 audit fails the CI job. To reproduce the check locally, build those targets and
 run the same script from the repository root. The deliberate negative fixture
 runs in its own regression target. See the

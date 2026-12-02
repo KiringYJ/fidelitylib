@@ -78,6 +78,22 @@ private def badPrivateAlias (q : Rat) : Rat := badDirect q
 
 def badDisguisedAlias (q : Rat) : Rat := badPrivateAlias q
 
+-- Exercise the same two-layer selection with this negative fixture as the support package.
+-- The public alias reaches the forbidden data through another alias. The certificate is proof-only.
+/--
+info: scopedCertificate: Nat.div from scopedCertificate (Mathlib.Linter.OperatorFidelity.SourceOwnership.project)
+---
+error: Operator-fidelity semantic audit failed:
+
+      badDirect: data: Rat.inv
+-/
+#guard_msgs (whitespace := lax) in
+run_cmd do
+  let env ← getEnv
+  let owners := #[``badDisguisedAlias, ``scopedProofUse]
+  let selected ← liftCoreM <| addPackageSupport env owners env.mainModule
+  enforceSemanticAudit selected (reportProofs := true)
+
 def badConstructor (n : Int) (d : Nat) : Rat := mkRat n d
 
 def BadPredicate (q : Rat) : Prop := Rat.inv q = q

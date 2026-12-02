@@ -30,7 +30,7 @@ def run_audit(package: str, modules: list[str], output_dir: Path, label: str, pl
         "import Mathlib.Tactic.Linter.OperatorFidelity",
         "",
         "set_option maxHeartbeats 0",
-        f"#operator_fidelity with_proofs in {package}",
+        f"#operator_fidelity with_proofs in {package} with_mathlib_support",
         "",
     ]), encoding="utf-8")
 

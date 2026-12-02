@@ -3018,6 +3018,36 @@ syntax (name := operatorFidelitySemanticReportIn)
 syntax (name := operatorFidelityWithProofsIn)
   "#operator_fidelity" " with_proofs " "in " ident : command
 
+/-- Audit a companion and two layers of imported Mathlib dependencies together. -/
+syntax (name := operatorFidelityWithMathlibSupport)
+  "#operator_fidelity" " with_proofs " "in " ident " with_mathlib_support" : command
+
+/-- Select support declarations for the joint audit. The usual traversal checks dependencies
+outside the selected set. -/
+private def addPackageSupport (env : Environment) (owners : Array Name) (support : Name) :
+    CoreM (Array Name) := do
+  let mut result := owners
+  let mut seen := owners.foldl (init := ({} : NameSet)) fun names n => names.insert n
+  let mut frontier := owners
+  for _ in [:2] do
+    let mut next := #[]
+    for name in frontier do
+      let info ← getConstInfo name
+      let mut refs := info.type.getUsedConstantsAsSet
+      if let some value := info.value? (allowOpaque := true) then
+        refs := refs ++ value.getUsedConstantsAsSet
+      for ref in refs do
+        if seen.contains ref then continue
+        unless env.contains ref do
+          throwError "Missing dependency {ref} while collecting support for {name}"
+        let module := (env.getModuleIdxFor? ref).elim env.mainModule (env.header.moduleNames[·]!)
+        if support.isPrefixOf module then
+          seen := seen.insert ref
+          next := next.push ref
+          result := result.push ref
+    frontier := next
+  return result
+
 private def getScopeDeclarations (project : Name) : CoreM (Array Name) :=
   if project == `all then Batteries.Tactic.Lint.getAllDecls
   else Batteries.Tactic.Lint.getDeclsInPackage project
@@ -3034,6 +3064,16 @@ elab_rules : command
       enforceSemanticAudit declarations
   | `(#operator_fidelity with_proofs in $project) => do
       let declarations ← liftCoreM <| getScopeDeclarations project.getId.eraseMacroScopes
+      enforceSemanticAudit declarations (reportProofs := true)
+  | `(#operator_fidelity with_proofs in $project with_mathlib_support) => do
+      let pkg := project.getId.eraseMacroScopes
+      let env ← getEnv
+      unless pkg.isPrefixOf env.mainModule || env.header.moduleNames.any (pkg.isPrefixOf ·) do
+        throwErrorAt project "No module from {pkg} was imported"
+      let owners ← liftCoreM <| getScopeDeclarations pkg
+      let declarations ← liftCoreM <| addPackageSupport env owners `Mathlib
+      logInfo m!"Auditing {owners.size} declarations from {pkg} and \
+        {declarations.size ∸ owners.size} Mathlib support declarations."
       enforceSemanticAudit declarations (reportProofs := true)
 
 end Mathlib.Linter.OperatorFidelity
