@@ -349,6 +349,54 @@ def filterRewrites {α} (e : Expr) (rewrites : Array α) (replacement : α → E
   return filtered
 
 
+private def nativeNatHSub (e : Expr) : Bool :=
+  let e := e.consumeMData
+  e.isAppOfArity ``instHSub 2 && e.appArg!.consumeMData.isConstOf ``instSubNat
+
+-- The instance argument identifies a native subtraction as part of the enclosing application.
+private def rawNatSubOperandOffset? (e : Expr) : Option Nat :=
+  let fn := e.getAppFn
+  if fn.isConstOf ``Nat.sub || fn.isConstOf ``Nat.pred || e.isConstOf ``instSubNat then
+    some 0
+  else if nativeNatHSub e then
+    some 2
+  else if fn.isConstOf ``Sub.sub && e.getAppNumArgs ≥ 2 &&
+      (e.getArg! 1).consumeMData.isConstOf ``instSubNat then
+    some 2
+  else if fn.isConstOf ``HSub.hSub && e.getAppNumArgs ≥ 4 && nativeNatHSub (e.getArg! 3) then
+    some 4
+  else
+    none
+
+-- Compare whole operations and visit their operands to find nested raw operations.
+private partial def forEachRawNatSubterm {ω : Type} {m : Type → Type}
+    [STWorld ω m] [MonadLiftT (ST ω) m] [Monad m] (e : Expr) (f : Expr → m Unit) : m Unit :=
+  e.forEach' fun sub => do
+    let some offset := rawNatSubOperandOffset? sub | return true
+    f sub.cleanupAnnotations
+    for i in [offset:sub.getAppNumArgs] do
+      forEachRawNatSubterm (sub.getArg! i) f
+    return false
+
+private def inheritedRawNatSubterms (e : Expr) : MetaM ExprSet := do
+  let collect : StateRefT ExprSet MetaM Unit := forEachRawNatSubterm e fun sub =>
+    modify (·.insert sub)
+  return (← collect.run {}).2
+
+private def usesInheritedRawNatSubterms (inherited : ExprSet) (e : Expr) : MetaM Bool := do
+  let check : ExceptT Unit MetaM Unit := forEachRawNatSubterm e fun sub =>
+    unless inherited.contains sub do throwThe Unit ()
+  return (← check.run).isOk
+
+private def filterNewRawNatSubterms {α : Type} (inherited : ExprSet)
+    (rewrites : Array (Rewrite × α)) : MetaM (Array (Rewrite × α)) :=
+  rewrites.filterM fun (rw, _) => do
+    unless ← usesInheritedRawNatSubterms inherited rw.replacement do return false
+    for (goal, _) in rw.extraGoals do
+      unless ← usesInheritedRawNatSubterms inherited (← instantiateMVars (← goal.getType)) do
+        return false
+    return true
+
 /-! ### User interface -/
 
 
@@ -433,19 +481,23 @@ inductive Kind where
 def getRewriteInterfaces (e : Expr) (occ : Option Nat) (loc : Option Name) (except : Option FVarId)
     (range : Lsp.Range) :
     MetaM (Array (Array RewriteInterface × Kind) × Array (Array RewriteInterface × Kind)) := do
+  let inherited ← inheritedRawNatSubterms e
   let mut filtr := #[]
   let mut all := #[]
   for rewrites in ← getHypothesisRewrites e except do
+    let rewrites ← filterNewRawNatSubterms inherited rewrites
     let rewrites ← rewrites.mapM fun (rw, fvarId) => rw.toInterface (.inr fvarId) occ loc range
     all := all.push (rewrites, .hypothesis)
     filtr := filtr.push (← filterRewrites e rewrites (·.replacement) (·.makesNewMVars), .hypothesis)
 
   for rewrites in ← getModuleRewrites e do
+    let rewrites ← filterNewRawNatSubterms inherited rewrites
     let rewrites ← rewrites.mapM fun (rw, name) => rw.toInterface (.inl name) occ loc range
     all := all.push (rewrites, .fromFile)
     filtr := filtr.push (← filterRewrites e rewrites (·.replacement) (·.makesNewMVars), .fromFile)
 
   for rewrites in ← getImportRewrites e do
+    let rewrites ← filterNewRawNatSubterms inherited rewrites
     let rewrites ← rewrites.mapM fun (rw, name) => rw.toInterface (.inl name) occ loc range
     all := all.push (rewrites, .fromCache)
     filtr := filtr.push (← filterRewrites e rewrites (·.replacement) (·.makesNewMVars), .fromCache)
@@ -576,7 +628,8 @@ def SectionToMessageData (sec : Array (Rewrite × Name) × Bool) : MetaM (Option
   let head ← pattern (← getConstInfo name).type rw.symm (addMessageContext m! "{·}")
   return some <| "Pattern " ++ head ++ "\n" ++ rewrites
 
-/-- `#rw?? e` gives all possible rewrites of `e`. It is a testing command for the `rw??` tactic -/
+/-- `#rw?? e` tests the mathematical suggestions of `rw??`.
+Use `#rw?? all e` to inspect unfiltered matches, including retired operators. -/
 syntax (name := rw??Command) "#rw??" (&"all")? term : command
 
 open Elab
@@ -589,14 +642,17 @@ def elabrw??Command : Command.CommandElab := fun stx =>
   let e ← Term.levelMVarToParam (← instantiateMVars e)
 
   let filter := stx[1].isNone
+  let inherited ← if filter then inheritedRawNatSubterms e else pure {}
   let mut rewrites := #[]
   for rws in ← getModuleRewrites e do
-    let rws ← if filter then
+    let rws ← if filter then do
+      let rws ← filterNewRawNatSubterms inherited rws
       filterRewrites e rws (·.1.replacement) (·.1.makesNewMVars)
       else pure rws
     rewrites := rewrites.push (rws, true)
   for rws in ← getImportRewrites e do
-    let rws ← if filter then
+    let rws ← if filter then do
+      let rws ← filterNewRawNatSubterms inherited rws
       filterRewrites e rws (·.1.replacement) (·.1.makesNewMVars)
       else pure rws
     rewrites := rewrites.push (rws, false)

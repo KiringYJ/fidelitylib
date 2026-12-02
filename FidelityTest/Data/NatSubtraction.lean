@@ -6,6 +6,7 @@ Authors: Yi-Jing Tseng
 import Mathlib.Data.Nat.Monus
 import Mathlib.Algebra.Order.Group.Nat
 import Mathlib.Algebra.Ring.Pi
+import Mathlib.Tactic.Widget.LibraryRewrite
 
 namespace NatSubtractionTest
 
@@ -282,5 +283,24 @@ theorem explicitSignedCastInProof : Int.natAbs ((2 : Int) - (5 : Int)) = 3 := by
 /-- info: @HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) n m : ℕ -/
 #guard_msgs in
 #check @HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) n m
+
+open Lean Meta Mathlib.Tactic.LibraryRewrite in
+run_meta do
+  withLocalDeclD `n (mkConst ``Nat) fun n => do
+    let raw := mkApp2 (mkConst ``Nat.sub) n (mkNatLit 0)
+    let other := mkApp2 (mkConst ``Nat.sub) n n
+    let add := mkApp2 (mkConst ``Nat.add)
+    let input := add raw n
+    let duplicateType ← mkEq input (add raw raw)
+    let changedType ← mkEq input (add other n)
+    withLocalDeclD `duplicate duplicateType fun _ => do
+      withLocalDeclD `changed changedType fun _ => do
+        let (filtered, all) ← getRewriteInterfaces input none none none default
+        for sections in #[filtered, all] do
+          let tactics := (sections.map fun rwGroup => rwGroup.1.map (·.tactic)).flatten
+          unless tactics.any (·.contains "duplicate") do
+            throwError "expected a rewrite duplicating the inherited raw subtraction"
+          if tactics.any (·.contains "changed") then
+            throwError "unexpected rewrite introducing a different raw subtraction"
 
 end NatSubtractionTest

@@ -37,6 +37,8 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 - **Natural differences.** Use `Nat.monus a b`, written `a ∸ b`, for the least natural `c` with
   `a ≤ b + c`. Cast natural operands explicitly to `ℤ` for signed subtraction. Use `n ∸ 1` for the
   total predecessor. `Nat.ppred` and `Nat.psub` preserve an absent result as `none`.
+  Clickable `rw??` suggestions reuse a core natural subtraction or predecessor only when the
+  selected expression already contains that application. `#rw?? all` lists all matching rewrites.
   See [#87](https://github.com/KiringYJ/mathlib-fidelity/issues/87).
 - **Nonnegative extended-real division.** On `ENNReal`, slash requires a nonzero denominator and
   at least one finite operand. `ENNReal.extendedDiv` also admits nonzero numerators over zero.

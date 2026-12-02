@@ -98,16 +98,6 @@ Pattern n + m
   Nat.add_comm
 · n.add 1
   Nat.add_eq
-· @HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat)
-    (@HAdd.hAdd Nat Nat Nat (@instHAdd Nat instAddNat) n
-      (Nat.succ (@OfNat.ofNat Nat (nat_lit 1) (instOfNatNat (nat_lit 1)))))
-    (@OfNat.ofNat Nat (nat_lit 1) (instOfNatNat (nat_lit 1)))
-  Nat.add_succ_sub_one
-· @HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat)
-    (@HAdd.hAdd Nat Nat Nat (@instHAdd Nat instAddNat) (Nat.succ n)
-      (@OfNat.ofNat Nat (nat_lit 1) (instOfNatNat (nat_lit 1))))
-    (@OfNat.ofNat Nat (nat_lit 1) (instOfNatNat (nat_lit 1)))
-  Nat.succ_add_sub_one
 · max (n + 1) 1
   Nat.add_left_max_self
 · max 1 (n + 1)
@@ -172,12 +162,6 @@ Pattern m.gcd n
 · 1
   ⊢ n.Coprime n
   Nat.Coprime.gcd_eq_one
-· (@HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) n n).gcd n
-  ⊢ n ≤ n
-  Nat.gcd_self_sub_left
-· n.gcd (@HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) n n)
-  ⊢ n ≤ n
-  Nat.gcd_self_sub_right
 · (n ∸ n).gcd n
   ⊢ n ≤ n
   Nat.gcd_self_monus_left
