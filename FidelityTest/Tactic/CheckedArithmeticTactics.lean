@@ -1,5 +1,6 @@
 module
 
+import Mathlib.Algebra.Polynomial.Degree.Operations
 import Mathlib.GroupTheory.Perm.Support
 import Mathlib.Tactic.Abel
 import Mathlib.Tactic.Field
@@ -20,6 +21,20 @@ example {α : Type*} [AddCommGroup α] (x y : α) : x - y + y = x := by
       return .done e)
     replaceMainGoal [← goal.replaceTargetDefEq target]
   abel1
+
+section
+
+open Polynomial
+
+variable {R : Type*} [Ring R] (r : R)
+
+example : (X - C r).leadingCoeff = 1 := by
+  grind only [leadingCoeff_X_sub_C]
+
+example {n : ℕ} (hn : 0 < n) : (X ^ n - C r).leadingCoeff = 1 := by
+  grind only [leadingCoeff_X_pow_sub_C]
+
+end
 
 section linarith
 

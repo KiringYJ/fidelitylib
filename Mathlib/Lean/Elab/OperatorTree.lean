@@ -414,8 +414,14 @@ private def isSubCarrier (ty : Expr) (n : Name) : MetaM Bool := do
 private def isNatSubOperand (ty : Expr) : MetaM Bool := do
   return (← withTransparency .all <| whnf ty).isConstOf ``Nat
 
+private def natSubTag := `Mathlib.Elab.OperatorTree.naturalSubtraction
+
+/-- Recognize the diagnostic raised by subtraction notation on a natural operand. -/
+def isNatSubtractionDiagnostic (msg : MessageData) : Bool :=
+  msg.hasTag (· == natSubTag)
+
 private def natSubMessage : MessageData :=
-  .tagged `Mathlib.Elab.OperatorTree.naturalSubtraction
+  .tagged natSubTag
     "no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier"
 
 private def rejectNatSub : TermElabM Unit := throwError natSubMessage
@@ -491,11 +497,15 @@ private def checkNatSubApp (app : Expr) : MetaM Unit := do
   if natural then
     throwError natSubMessage
 
-/-- A local type let can hide metavariables that a later tactic will assign. -/
+/-- Whether solving carrier metavariables could still affect the natural subtraction check. -/
 private def carrierCanChange (ty : Expr) : MetaM Bool := do
-  if ty.hasExprMVar then return true
-  if !ty.hasFVar then return false
-  return (← zetaReduce ty).hasExprMVar
+  let ty ← if !ty.hasExprMVar && ty.hasFVar then zetaReduce ty else pure ty
+  unless ty.hasExprMVar do return false
+  let carrier ← withTransparency .all <| whnf ty
+  if carrier.isForall || carrier.isSort then return false
+  match carrier.getAppFn.constName?.bind (← getEnv).find? with
+  | some (.inductInfo info) => return info.name == ``Nat
+  | _ => return true
 
 private def hasSubtractionCheck (value : Expr) : Bool :=
   (value.find? fun e => (annotation? `Mathlib.Elab.OperatorTree.guardApplication e).isSome ||
@@ -528,17 +538,26 @@ private def validatedSubtractions (value : Expr) (strip : Bool) : MetaM Expr := 
         return .done (body.instantiate1 carrier)
     return .done e)
 
-/-- Preserve Lean's recovery value when the same notation was already rejected during synthesis. -/
-private def checkedSubtractionValue (value : Expr) (checkWitnesses : MetaM Unit := pure ()) : MetaM Expr := do
+/-- Preserve Lean's recovery value for rejected notation. For deferred checks that abstracted
+local recursive auxiliaries, retain the lambda shape so the proxy drops its auxiliary arguments. -/
+private def checkedSubtractionValue (value : Expr) (checkWitnesses : MetaM Unit := pure ())
+    (recoverAuxiliaries := false) : MetaM Expr := do
   try
     checkWitnesses
     validatedSubtractions value true
   catch ex =>
-    let tag := fun key => key == `Mathlib.Elab.OperatorTree.naturalSubtraction
     let .error _ message := ex | throw ex
-    unless message.hasTag tag && (← Core.getMessageLog).toList.any
-        (fun m => m.severity == .error && m.data.hasTag tag) do throw ex
-    mkLabeledSorry (← inferType value) true true
+    unless isNatSubtractionDiagnostic message do throw ex
+    unless (← Core.getMessageLog).toList.any
+        (fun m => m.severity == .error && isNatSubtractionDiagnostic m.data) do
+      unless recoverAuxiliaries do throw ex
+      logException ex
+    if recoverAuxiliaries then
+      -- Keep the abstraction so instantiating the proxy can beta-reduce its auxiliary arguments.
+      lambdaTelescope value fun args body => do
+        mkLambdaFVars args (← mkLabeledSorry (← inferType body) true true)
+    else
+      mkLabeledSorry (← inferType value) true true
 
 /-- Inspect surviving source subtraction under its binders after available assignments. -/
 def checkNatSubtraction (value : Expr) : MetaM Unit := do
@@ -559,16 +578,31 @@ private def subWitnessName : Name := `Mathlib.Elab.OperatorTree.subWitness
 private def subCarrierWitness : Name := `Mathlib.Elab.OperatorTree.subCarrierWitness
 private def trackSubWitnesses : Name := `Mathlib.Elab.OperatorTree.trackSubWitnesses
 
+private def finallyOwnerKey := `Mathlib.Elab.OperatorTree.finallyOwner
+
+/-- Request declaration-scoped witness tracking for a command containing a `where ... finally`. -/
+def trackFinallyOwners (opts : Options) : Options := opts.set finallyOwnerKey Name.anonymous
+
+/-- Carry the native top-level declaration name into its local recursive helpers and saved contexts. -/
+def withFinallyOwner {α : Type} {m} [MonadFunctorT TermElabM m] (x : m α) : m α :=
+  monadMap (m := TermElabM) (fun task => do
+    let some (.anonymous : Name) := (← getOptions).get? finallyOwnerKey | return ← task
+    let some name ← getDeclName? | return ← task
+    withOptions (·.set finallyOwnerKey name) task) x
+
+private def currentWitnessName : MetaM Name := do
+  return subWitnessName ++ ((← getOptions).get? finallyOwnerKey).getD Name.anonymous
+
 /-- Track source subtractions even if ordinary elaboration later discards the containing term.
 The metavariable context restores the witness list on backtracking. -/
-def withSubtractionWitnesses {α : Type} (x : TermElabM α) : TermElabM α :=
-  withOptions (·.setBool trackSubWitnesses true) x
+def withSubtractionWitnesses {α : Type} {m} [MonadFunctorT TermElabM m] (x : m α) : m α :=
+  withFinallyOwner <| monadMap (m := TermElabM) (withOptions (·.setBool trackSubWitnesses true)) x
 
 private def previousSubWitnessName : Name := `Mathlib.Elab.OperatorTree.previousSubWitness
 
 /-- Identify the subtraction witnesses already present at the start of elaboration. -/
 def subtractionWitnessHead : MetaM (Option MVarId) := do
-  return (← getMCtx).findUserName? subWitnessName
+  return (← getMCtx).findUserName? (← currentWitnessName)
 
 /-- Revisit source subtractions in their original local contexts after inference. -/
 def checkSubtractionWitnesses (start : Option MVarId) : MetaM Unit := do
@@ -598,12 +632,11 @@ private def mkSubtractionWitness (value : Expr) (isSourceCarrier := false) : Ter
     |>.setName previousSubWitnessName previous
     |>.setSyntax subWitnessName ((mkAtom "-").copyHeadTailInfoFrom (← getRef))
     |>.setBool subCarrierWitness isSourceCarrier
-  mkFreshExprMVar (some (.mdata metadata type)) .syntheticOpaque subWitnessName
+  mkFreshExprMVar (some (.mdata metadata type)) .syntheticOpaque (← currentWitnessName)
 
 private def rememberSourceCarrier (carrier : Expr) : TermElabM Unit := do
-  if !(← read).ignoreTCFailures && (← getOptions).getBool trackSubWitnesses then
-    let witness ← mkSubtractionWitness carrier (isSourceCarrier := true)
-    witness.mvarId!.assign (← mkEqRefl carrier)
+  let witness ← mkSubtractionWitness carrier (isSourceCarrier := true)
+  witness.mvarId!.assign (← mkEqRefl carrier)
 
 private def scheduleSubCheck (value : Expr) : TermElabM Unit := do
   let ref ← getRef
@@ -634,7 +667,7 @@ private def eraseSubtractionChecks (value : Expr) : MetaM Expr := do
     return .done e)
 
 private def finishNatSubtractionCheckCore (value : Expr) (preserveShape waitForCarriers : Bool)
-    (witnessStart : Option (Option MVarId)) : TermElabM Expr := do
+    (witnessStart : Option (Option MVarId)) (inheritedAuxiliaries := false) : TermElabM Expr := do
   let head ← subtractionWitnessHead
   let needsWitnessCheck := witnessStart.any (· != head)
   let value ← instantiateMVars value
@@ -651,7 +684,9 @@ private def finishNatSubtractionCheckCore (value : Expr) (preserveShape waitForC
   -- It is available in public declarations even when the elaborator was imported privately.
   let target ← mkAppM ``optParam #[← inferType checked, checked]
   let start := witnessStart.map (fun s => (mkIdent (s.map (·.name) |>.getD .anonymous)).raw) |>.getD .missing
-  let args := if waitForCarriers then #[start] else #[start, .missing]
+  let initial := if waitForCarriers then Syntax.missing else (mkIdent `initial).raw
+  let abstracted := if inheritedAuxiliaries || !arguments.isEmpty then (mkIdent `abstracted).raw else .missing
+  let args := #[start, initial, abstracted]
   let trigger := (mkNode `Mathlib.Elab.OperatorTree.validateSubRoot args).raw
     |>.copyHeadTailInfoFrom (← getRef)
   let code ← `(by skip)
@@ -672,9 +707,11 @@ function is visible and can be abstracted. -/
   unless target.isAppOfArity ``optParam 2 do throwUnsupportedSyntax
   let start := if stx[0].isIdent then
     some (if stx[0].getId.isAnonymous then none else some (⟨stx[0].getId⟩ : MVarId)) else none
-  let value ← checkedSubtractionValue target.appArg! (start.forM checkSubtractionWitnesses)
-  if stx.getNumArgs == 2 && hasSubtractionCheck value then
-    goal.assign (← finishNatSubtractionCheckCore value false true start)
+  let abstracted := stx[2].isIdent
+  let recover := abstracted && (← readThe Term.Context).errToSorry
+  let value ← checkedSubtractionValue target.appArg! (start.forM checkSubtractionWitnesses) recover
+  if stx[1].isIdent && hasSubtractionCheck value then
+    goal.assign (← finishNatSubtractionCheckCore value false true start abstracted)
   else
     goal.assign value
   replaceMainGoal []
@@ -695,12 +732,17 @@ def withNatSubtractionCheck (rhs : Syntax) (preserveShape := false) : Syntax :=
   let args := if preserveShape then #[rhs, .missing] else #[rhs]
   (Syntax.node .none `Mathlib.Elab.OperatorTree.checkedSubRoot args).copyHeadTailInfoFrom rhs
 
+private def keepsSubtractionWitnesses : TermElabM Bool := do
+  return !(← read).ignoreTCFailures && (← getOptions).getBool trackSubWitnesses
+
 /-- Retain an operand whose source carrier may be assigned after automatic coercion. -/
-private def markSubOperand (e : Expr) (remember := true) : TermElabM Expr := do
+private def markSubOperand (e : Expr) : TermElabM Expr := do
   let carrier ← instantiateMVars (← inferType e)
   if ← carrierCanChange carrier then
-    if remember then rememberSourceCarrier carrier
-    return mkAnnotation `Mathlib.Elab.OperatorTree.guardOperand e
+    if ← keepsSubtractionWitnesses then
+      rememberSourceCarrier carrier
+    else
+      return mkAnnotation `Mathlib.Elab.OperatorTree.guardOperand e
   return e
 
 /-- Inspect operand carriers *before* asking the application elaborator to coerce
@@ -725,11 +767,12 @@ private def extendedSub? (maxType? : Option Expr) (f lhs rhs : Expr) :
     if checked then return some (← checkedApp `EReal.sub #[lhs, rhs])
   -- Tactic attributes elaborate schematic patterns such as `_ - _` without resolving instances.
   if !(← read).ignoreTCFailures && ((← carrierCanChange l) || (← carrierCanChange r)) then
-    let operands := #[Arg.expr (← markSubOperand lhs false), Arg.expr (← markSubOperand rhs false)]
+    let operands := #[Arg.expr (← markSubOperand lhs), Arg.expr (← markSubOperand rhs)]
     let application ← elabAppArgs f #[] operands none
       (explicit := false) (ellipsis := false) (resultIsOutParamSupport := false)
     scheduleSubCheck application
-    -- A tactic may assign a carrier after its inner term has finished synthesizing.
+    if ← keepsSubtractionWitnesses then return some application
+    -- Keep the guard in non-tracking elaboration contexts.
     return some (mkAnnotation `Mathlib.Elab.OperatorTree.guardApplication application)
   return none
 
@@ -763,7 +806,9 @@ private def toExprCore (rules : Rules) (t : Tree) (maxType? : Option Expr) : Ter
         mkUnOp rules maxType? f (← toExprCore rules arg maxType?)
   | .sourceCarrier carrier nested =>
     let value ← toExprCore rules nested maxType?
-    rememberSourceCarrier carrier
+    if ← keepsSubtractionWitnesses then
+      rememberSourceCarrier carrier
+      return value
     return mkAnnotation `Mathlib.Elab.OperatorTree.guardSourceCarrier
       (.letE `originalSubCarrier (← inferType carrier) carrier (value.liftLooseBVars 0 1) true)
   | .macroExpansion macroName stx stx' nested =>
@@ -960,7 +1005,7 @@ variables still exist after restoring the enclosing elaborator state. -/
 private def retainedSubCarrier? (ty : Expr) (context : MetavarContext)
     (callerEnv : Environment) (callerLCtx : LocalContext) : MetaM (Option Expr) := do
   let carrier ← instantiateMVars (← zetaReduce ty)
-  unless carrier.hasExprMVar do return none
+  unless ← carrierCanChange carrier do return none
   unless (← getMVars carrier).all (context.decls.contains ·) &&
       (collectLevelMVars {} carrier).result.all (context.lDecls.contains ·) &&
       carrier.getUsedConstants.all (callerEnv.contains ·) &&

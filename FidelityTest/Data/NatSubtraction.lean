@@ -208,6 +208,23 @@ private def discardedNatSubtraction : IO Unit := do
   let _ ← pure (consumeSubtraction (fun inst a b => letI := inst; a - b) (by exact (0 : ℕ)) ())
   pure ()
 
+-- A deferred check can abstract a local recursive auxiliary after elaborating the loop.
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+private def discardedNatSubtractionAfterLetRec : ℕ := Id.run do
+  for _ in [0:1] do pure ()
+  let rec go (_ : ℕ) : ℕ := 7
+  let _ ← pure (consumeSubtraction (fun inst a b => letI := inst; a - b) (by exact (0 : ℕ)) ())
+  return go 1
+
+private def discardedIntSubtractionAfterLetRec : ℕ := Id.run do
+  for _ in [0:1] do pure ()
+  let rec go (_ : ℕ) : ℕ := 7
+  let _ ← pure (consumeSubtraction (fun inst a b => letI := inst; a - b) (by exact (0 : Int)) ())
+  return go 1
+
+#guard discardedIntSubtractionAfterLetRec == 7
+
 /-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
 #guard_msgs in
 #eval (show IO Unit from do
@@ -323,5 +340,91 @@ example (a b c : ℕ) (h : a ≤ b) : True := by
     case val => exact instSubNat
     case property => gcongr
   trivial
+
+private def keepSubtractionPredicate {α : Type}
+    (op : HSub α α α → α → α → α) (x : α) : Prop :=
+  ∀ inst a b, True ∨ op inst a b = x
+
+inductive SignedConstructor where
+  | mk (evidence : keepSubtractionPredicate (fun inst a b => letI := inst; a - b)
+      (by exact (0 : Int) : Int))
+
+structure SignedFields where
+  evidence : keepSubtractionPredicate (fun inst a b => letI := inst; a - b)
+    (by exact (0 : Int) : Int)
+  value : ℕ := consumeSubtraction (fun inst a b => letI := inst; a - b)
+    (by exact (0 : Int) : Int) 3
+
+-- A field can change how a projection binds an existing structure parameter.
+private class SubtractionResult (α : Type) [inst : Sub α] where
+  subtract [inst] (a b : α) : { c : α // c = a - b }
+
+example :
+    (letI : SubtractionResult Int := ⟨fun a b => ⟨a - b, rfl⟩⟩
+     (SubtractionResult.subtract (2 : Int) 5).1) = -3 := rfl
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+inductive RejectedConstructor where
+  | mk (evidence : keepSubtractionPredicate (fun inst a b => letI := inst; a - b)
+      (by exact (0 : Nat) : Nat))
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+structure RejectedFieldType where
+  evidence : keepSubtractionPredicate (fun inst a b => letI := inst; a - b)
+    (by exact (0 : Nat) : Nat)
+
+section
+open Lean
+
+-- A bare identifier can also expand to a new instance type.
+@[local macro ident] private def deferredInstanceType : Macro := fun stx => do
+  unless stx.getId == `DelayedNatPremise do Macro.throwUnsupported
+  `(Decidable (consumeSubtraction (fun inst a b => letI := inst; a - b) (by exact (0 : Nat)) True))
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+structure RejectedFieldBinder where
+  value [DelayedNatPremise] : Bool
+
+end
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+structure RejectedFieldDefault where
+  value : ℕ := consumeSubtraction (fun inst a b => letI := inst; a - b)
+    (by exact (0 : Nat) : Nat) 3
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+theorem rejectedPremise (_h : keepSubtractionPredicate (fun inst a b => letI := inst; a - b)
+    (by exact (0 : Nat) : Nat)) : True := trivial
+
+/-- error: no subtraction notation on Nat; use Nat.monus or cast explicitly to a signed carrier -/
+#guard_msgs in
+axiom rejectedAxiom : keepSubtractionPredicate (fun inst a b => letI := inst; a - b)
+  (by exact (0 : Nat) : Nat)
+
+open Lean in
+run_cmd do
+  let env ← getEnv
+  let .forallE _ _ (.forallE _ _ _ .instImplicit) _ :=
+      (← getConstInfo ``SubtractionResult.subtract).type
+    | throwError "expected the projection to use an instance binder for Sub"
+  let markers := #[`Mathlib.Elab.OperatorTree.guardApplication,
+    `Mathlib.Elab.OperatorTree.guardOperand, `Mathlib.Elab.OperatorTree.guardSourceCarrier]
+  let hasMarker := fun (e : Expr) =>
+    (e.find? (fun sub => markers.any (fun key => (annotation? key sub).isSome))).isSome
+  for n in #[``SignedConstructor.mk, ``SignedFields.evidence, ``SignedFields.value._default] do
+    let some decl := env.find? n | throwError "expected {n} to be available"
+    if hasMarker decl.type || (decl.value? (allowOpaque := true)).any hasMarker then
+      throwError "unexpected subtraction marker in {n}"
+  for n in #[`NatSubtractionTest.RejectedConstructor.mk,
+      `NatSubtractionTest.RejectedFieldType.evidence,
+      `NatSubtractionTest.RejectedFieldBinder.value,
+      `NatSubtractionTest.RejectedFieldDefault.value._default,
+      `NatSubtractionTest.rejectedPremise, `NatSubtractionTest.rejectedAxiom] do
+    if env.contains n then throwError "unexpected declaration after subtraction rejection: {n}"
 
 end NatSubtractionTest

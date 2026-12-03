@@ -37,6 +37,7 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 - **Natural differences.** Use `Nat.monus a b`, written `a ∸ b`, for the least natural `c` with
   `a ≤ b + c`. Cast natural operands explicitly to `ℤ` for signed subtraction. Use `n ∸ 1` for the
   total predecessor. `Nat.ppred` and `Nat.psub` preserve an absent result as `none`.
+  Operand checks follow type inference through dependent binders and `where … finally` clauses.
   Clickable `rw??` suggestions reuse a core natural subtraction or predecessor only when the
   selected expression already contains that application. `#rw?? all` lists all matching rewrites.
   See [#87](https://github.com/KiringYJ/mathlib-fidelity/issues/87).

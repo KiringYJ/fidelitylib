@@ -8,6 +8,7 @@ module
 public meta import Lean.Elab.BuiltinTerm
 public meta import Lean.Elab.Declaration
 public meta import Lean.Elab.LetRec
+import all Lean.Elab.MutualInductive
 public import Lean.Elab.Term
 public meta import Lean.Elab.BuiltinCommand
 import all Lean.Elab.BuiltinCommand
@@ -63,8 +64,10 @@ private def checkedType (term : Syntax) : Syntax :=
     Mathlib.Elab.OperatorTree.withNatSubtractionCheck term (preserveShape := true)
 
 /-- Check the type and term-valued default of an ordinary declaration or variable binder. -/
-private def withCheckedBinder (b : Syntax) : Syntax := Id.run do
-  if b.isOfKind ``Parser.Term.instBinder then return b.modifyArg 2 checkedType
+private def withCheckedBinder (b : Syntax) (checkBareInstances := true) : Syntax := Id.run do
+  if b.isOfKind ``Parser.Term.instBinder then
+    if !checkBareInstances && b[2].isIdent then return b
+    return b.modifyArg 2 checkedType
   unless b.isOfKind ``Parser.Term.explicitBinder || b.isOfKind ``Parser.Term.implicitBinder ||
       b.isOfKind ``Parser.Term.strictImplicitBinder do return b
   let b := b.modifyArg 2 fun ty => if ty.getNumArgs == 2 then ty.modifyArg 1 checkedType else ty
@@ -72,7 +75,7 @@ private def withCheckedBinder (b : Syntax) : Syntax := Id.run do
     return b
   return b.modifyArg 3 fun opt => opt.modifyArg 0 fun d => d.modifyArg 1 checkedTerm
 
-private def checkedBinders (bs : Syntax) := bs.setArgs (bs.getArgs.map withCheckedBinder)
+private def checkedBinders (bs : Syntax) := bs.setArgs (bs.getArgs.map (withCheckedBinder ·))
 
 private def checkedOptType (opt : Syntax) : Syntax := Id.run do
   if opt.isOfKind ``Parser.Term.typeSpec then return opt.modifyArg 1 checkedType
@@ -101,7 +104,7 @@ which Lean expands to `let rec`. -/
 def elabCheckedLetRec : Term.TermElab := fun stx expected? => do
   let stx := stx.modifyArg 1 fun ds => ds.modifyArg 0 fun args =>
     args.setArgs (args.getArgs.map checkedLetRecDecl)
-  Term.elabLetRec stx expected?
+  Mathlib.Elab.OperatorTree.withFinallyOwner <| Term.elabLetRec stx expected?
 
 private def rootByOption := `Mathlib.OperatorPolicy.declarationByRanges
 
@@ -117,18 +120,51 @@ def elabDeclarationBy : Lean.Elab.Term.TermElab := fun stx expected? => do
         (expectedType? := expected?) do Lean.Elab.Term.elabByTactic stx expected?
     Mathlib.Elab.OperatorTree.finishNatSubtractionCheck value (witnessStart := some start)
 
-private def checkedVal (val : Syntax) : StateT (Array Syntax) MacroM Syntax := do
+run_cmd modifyEnv fun env => Lean.Parser.addSyntaxNodeKind env `Mathlib.OperatorPolicy.checkFinallySubtractions
+
+open Meta Tactic Mathlib.Elab.OperatorTree in
+/-- Recheck this declaration's source operands after the native `finally` tactic assigns its holes. -/
+@[tactic checkFinallySubtractions, builtin_incremental]
+def evalFinallySubtractions : Tactic := fun stx => do
+  withSubtractionWitnesses do
+    evalTactic stx[0]
+    try checkSubtractionWitnesses none
+    catch ex =>
+      let .error ref msg := ex | throw ex
+      let pos := (← getFileMap).toPosition (ref.getPos?.getD 0)
+      unless isNatSubtractionDiagnostic msg && (← Core.getMessageLog).toList.any
+          (fun m => m.severity == .error && m.pos == pos && isNatSubtractionDiagnostic m.data) do
+        throw ex
+      throwAbortCommand
+
+private structure DeclarationChecks where
+  byRanges : Array Syntax := #[]
+  hasFinally : Bool := false
+
+private def checkedFinally (opt : Syntax) : StateT DeclarationChecks MacroM Syntax := do
+  let clause := opt[0][2][0]
+  let ts := clause[1]
+  unless clause.isOfKind ``Parser.Term.whereFinally && ts.getNumArgs > 0 do return opt
+  modify fun s => { s with hasFinally := true }
+  let checked := (Syntax.node .none `Mathlib.OperatorPolicy.checkFinallySubtractions #[ts])
+    |>.copyHeadTailInfoFrom ts
+  return opt.modifyArg 0 fun w => w.modifyArg 2 fun c => c.modifyArg 0 fun f => f.setArg 1 checked
+
+private def checkedVal (val : Syntax) : StateT DeclarationChecks MacroM Syntax := do
   -- Lean recognizes this literal proof when registering definitional simp lemmas.
   if val matches `(declVal| := rfl) then return val
   if val.isOfKind ``Parser.Command.declValSimple then
+    let val := val.setArg 3 (← checkedFinally val[3])
     let rhs := val[1]
     if rhs.isOfKind ``Parser.Term.byTactic then
       if let some r := rhs.getRange? then
-        modify (·.push (.node (.synthetic r.start r.stop true) .anonymous #[]))
+        let range := Syntax.node (.synthetic r.start r.stop true) .anonymous #[]
+        modify fun s => { s with byRanges := s.byRanges.push range }
         return val
     return val.modifyArg 1 checkedTerm
   if val.isOfKind ``Parser.Command.declValEqns then
-    return val.modifyArg 0 fun a => a.modifyArg 0 checkedAlts
+    let a := val[0].modifyArg 0 checkedAlts
+    return val.setArg 0 (a.setArg 2 (← checkedFinally a[2]))
   if val.isOfKind ``Parser.Command.whereStructInst then
     -- Expand the record as Lean does so that later fields can constrain earlier ones.
     -- Keep the trailing `where` and `finally` on the declaration for the native elaborator.
@@ -142,40 +178,119 @@ private def checkedVal (val : Syntax) : StateT (Array Syntax) MacroM Syntax := d
         | _, _ => .none
       let rhs : Term := ⟨checkedTerm (record.raw.setInfo range)⟩
       `(declVal| := $rhs)
-    return simple.raw.setArg 3 val[2]
+    return simple.raw.setArg 3 (← checkedFinally val[2])
   return val
 
-private def checkedDeclaration (decl : Syntax) : StateT (Array Syntax) MacroM Syntax := do
+private def checkedSignature (sig : Syntax) : Syntax :=
+  sig.modifyArg 0 checkedBinders |>.modifyArg 1 checkedOptType
+
+-- The native elaborator reads the leading binder overrides before elaborating any types.
+-- Only bare identifiers that may expand to new instance types need a term wrapper.
+private def checkedMemberSignature (checkBareInstances : Bool) (params : Array Name)
+    (sig : Syntax) : Syntax := Id.run do
+  let binders := sig[0].getArgs
+  let firstType := if !checkBareInstances then 0 else binders.findIdx fun binder =>
+    match Lean.Elab.Command.typelessBinder? binder with
+    | some (ids, _) => !ids.all (fun id => params.contains id.getId)
+    | none => true
+  let binders := binders.mapIdx fun i binder =>
+    if i < firstType then binder else withCheckedBinder binder checkBareInstances
+  return (sig.setArg 0 (sig[0].setArgs binders)).modifyArg 1 checkedOptType
+
+private def paramNames (sig : Syntax) : Array Name :=
+  sig[0].getArgs.flatMap fun binder =>
+    if binder.isIdent then #[binder.getId]
+    else if binder.isOfKind ``Parser.Term.instBinder then
+      if binder[1][0].isIdent then #[binder[1][0].getId] else #[]
+    else binder[1].getArgs.filterMap fun id => if id.isIdent then some id.getId else none
+
+private def checkedCtor (checkSig : Syntax → Syntax) (ctor : Syntax) : Syntax :=
+  if ctor.isOfKind ``Parser.Command.ctor then ctor.modifyArg 4 checkSig else ctor
+
+private def checkedFieldDefault (opt : Syntax) : Syntax :=
+  if opt[0].isOfKind ``Parser.Term.binderDefault then
+    opt.modifyArg 0 fun d => d.modifyArg 1 checkedTerm
+  else opt
+
+private def checkedStructField (checkSig : Syntax → Syntax) (field : Syntax) : Syntax :=
+  if field.isOfKind ``Parser.Command.structSimpleBinder then
+    field.modifyArg 2 checkSig |>.modifyArg 3 checkedFieldDefault
+  else if field.isOfKind ``Parser.Command.structExplicitBinder then
+    field.modifyArg 3 checkSig |>.modifyArg 4 checkedFieldDefault
+  else if field.isOfKind ``Parser.Command.structImplicitBinder ||
+      field.isOfKind ``Parser.Command.structInstBinder then
+    field.modifyArg 3 checkSig
+  else field
+
+private def checkedInductiveMembers (body : Syntax) (checkBareInstances : Bool) : Syntax :=
+  let checkSig := checkedMemberSignature checkBareInstances (paramNames body[2])
+  if body.isOfKind ``Parser.Command.inductive || body.isOfKind ``Parser.Command.coinductive ||
+      body.isOfKind ``Parser.Command.classInductive then
+    body.modifyArg 4 fun ctors => ctors.setArgs (ctors.getArgs.map (checkedCtor checkSig))
+  else if body.isOfKind ``Parser.Command.structure then
+    body.modifyArg 4 fun whereOpt => whereOpt.modifyArg 2 fun fields =>
+      fields.modifyArg 0 fun entries => entries.setArgs (entries.getArgs.map (checkedStructField checkSig))
+  else body
+
+private def hasIdentifierMacros : CommandElabM Bool := do
+  return !(macroAttribute.getEntries (← getEnv) identKind).isEmpty
+
+private def checkedDeclaration (checkBareInstances : Bool) (decl : Syntax) :
+    StateT DeclarationChecks MacroM Syntax := do
   unless decl.isOfKind ``Parser.Command.declaration do return decl
-  let body := decl[1]
+  let body := checkedInductiveMembers decl[1] checkBareInstances
   let args ← body.getArgs.mapM fun s => do
     if s.isOfKind ``Parser.Command.declSig || s.isOfKind ``Parser.Command.optDeclSig then
-      return s.modifyArg 0 checkedBinders |>.modifyArg 1 checkedOptType
+      return checkedSignature s
     if s.isOfKind ``Parser.Command.contractDeclVal then return s.setArg 2 (← checkedVal s[2])
     if s.isOfKind nullKind && s[0].isOfKind ``Parser.Command.declValSimple then
       return s.setArg 0 (← checkedVal s[0])
     checkedVal s
   return decl.setArg 1 (body.setArgs args)
 
-private def withCheckedDeclarations (p : StateT (Array Syntax) MacroM Syntax)
+private def withCheckedDeclarations (p : StateT DeclarationChecks MacroM Syntax)
     (run : CommandElab) : CommandElabM Unit := do
-  let (stx, roots) ← liftMacroM (p.run #[])
-  if roots.isEmpty then run stx else
-    withScope (fun s => { s with opts := s.opts.set rootByOption (mkNullNode roots) }) (run stx)
+  let (stx, checks) ← liftMacroM (p.run {})
+  if checks.byRanges.isEmpty && !checks.hasFinally then return ← run stx
+  withScope (fun s =>
+    let opts := if checks.hasFinally then Mathlib.Elab.OperatorTree.trackFinallyOwners s.opts
+      else s.opts
+    { s with opts := opts.set rootByOption (mkNullNode checks.byRanges) }) (run stx)
+
+open Mathlib.Elab.OperatorTree in
+private def naturalSubtractionErrorCount (log : MessageLog) : Nat :=
+  let countTaggedError (n : Nat) (msg : Message) :=
+    if msg.severity == .error && isNatSubtractionDiagnostic msg.data then n + 1 else n
+  log.unreported.foldl countTaggedError (log.reported.foldl countTaggedError 0)
+
+-- Native recovery can install declarations after a deferred source subtraction check fails.
+-- Preserve diagnostics and restore the environment when that policy rejects this declaration.
+private def withSubtractionRecovery (run : CommandElabM Unit) : CommandElabM Unit := do
+  let before ← get
+  try run
+  finally
+    let messages := (← get).messages
+    if messages.hasErrors &&
+        naturalSubtractionErrorCount before.messages < naturalSubtractionErrorCount messages then
+      setEnv before.env
 
 /-- Elaborate a declaration with the retired instances removed. -/
 @[command_elab Lean.Parser.Command.declaration, builtin_incremental]
 def elabDeclaration : CommandElab := fun stx => do
   suppressRetiredInstances
-  withCheckedDeclarations (checkedDeclaration stx) Lean.Elab.Command.elabDeclaration
+  let checkBareInstances ← hasIdentifierMacros
+  withSubtractionRecovery <|
+    withCheckedDeclarations (checkedDeclaration checkBareInstances stx) Lean.Elab.Command.elabDeclaration
 
 /-- Apply the retired-instance policy before elaborating a mutual block. -/
 @[command_elab Lean.Parser.Command.mutual, builtin_incremental]
 def elabMutual : CommandElab := fun stx => do
   suppressRetiredInstances
-  withCheckedDeclarations (do
-    let ds ← stx[1].getArgs.mapM checkedDeclaration
-    return stx.setArg 1 (stx[1].setArgs ds)) Lean.Elab.Command.elabMutual
+  let checkBareInstances ← hasIdentifierMacros
+  withSubtractionRecovery <|
+    withCheckedDeclarations (do
+      let ds ← stx[1].getArgs.mapM (checkedDeclaration checkBareInstances)
+      return stx.setArg 1 (stx[1].setArgs ds)) Lean.Elab.Command.elabMutual
 
 -- This synthetic syntax has no surface parser.
 run_cmd modifyEnv fun env => Lean.Parser.addSyntaxNodeKind env `Mathlib.OperatorPolicy.checkedQuery
@@ -202,9 +317,9 @@ open Meta Term Mathlib.Elab.OperatorTree in
     catch ex =>
       if mode == `failure then throw ex
       let .error _ msg := ex | throw ex
-      unless msg.hasTag (· == `Mathlib.Elab.OperatorTree.naturalSubtraction) do throw ex
+      unless isNatSubtractionDiagnostic msg do throw ex
       unless (← Core.getMessageLog).toList.any (fun entry => entry.severity == .error &&
-          entry.data.hasTag (· == `Mathlib.Elab.OperatorTree.naturalSubtraction)) do
+          isNatSubtractionDiagnostic entry.data) do
         logException ex
       throwAbortCommand
     return e
@@ -275,7 +390,14 @@ def elabRunMeta : CommandElab := fun stx => do
 @[command_elab Lean.Parser.Command.variable]
 def elabVariable : CommandElab := fun stx => do
   suppressRetiredInstances
-  Lean.Elab.Command.elabVariable (stx.modifyArg 1 checkedBinders)
+  let checkBareInstances ← hasIdentifierMacros
+  let names ← if checkBareInstances then
+    (← getScope).varDecls.flatMapM getBracketedBinderIds
+  else pure #[]
+  let binders := stx[1].getArgs.map fun binder =>
+    let rebindsVariable := binder[2].isIdent && names.contains binder[2].getId
+    withCheckedBinder binder (checkBareInstances && !rebindsVariable)
+  Lean.Elab.Command.elabVariable (stx.setArg 1 (stx[1].setArgs binders))
 
 /-- Apply the retired-instance policy before elaborating the term to reduce. -/
 @[command_elab Lean.reduceCmd]
