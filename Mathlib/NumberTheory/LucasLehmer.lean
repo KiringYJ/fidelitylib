@@ -215,8 +215,7 @@ theorem residue_eq_zero_iff_sMod_eq_zero (p : ℕ) (w : 1 < p) :
     apply Int.eq_zero_of_dvd_of_nonneg_of_lt _ _
       (by simpa [ZMod.intCast_zmod_eq_zero_iff_dvd] using h) <;> clear h
     · exact sMod_nonneg _ (by positivity) _
-    · rw [Int.coe_nat_two_pow_pred]
-      exact sMod_lt _ (by positivity) _
+    · exact sMod_lt _ (by positivity) _
   · intro h
     rw [h]
     simp
@@ -655,7 +654,7 @@ def sModNat (q : ℕ) : ℕ → ℕ
 
 theorem sModNat_eq_sMod (p k : ℕ) (hp : 2 ≤ p) : (sModNat (2 ^ p ∸ 1) k : ℤ) = sMod p k := by
   induction k with
-  | zero => simp [sModNat, sMod, Int.coe_nat_two_pow_pred]
+  | zero => simp [sModNat, sMod]
   | succ k ih =>
     have hpow : 2 ^ 2 ≤ 2 ^ p := Nat.pow_le_pow_right (by decide) hp
     have hq : 2 ≤ 2 ^ p ∸ 1 := by lia

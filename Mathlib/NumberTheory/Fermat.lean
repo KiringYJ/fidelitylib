@@ -140,14 +140,11 @@ lemma pepin_primality (n : ℕ) (h : 3 ^ (2 ^ (2 ^ n ∸ 1)) = (-1 : ZMod (ferma
   unfold fermatNumber at h this
   have key : 2 ^ n = 2 ^ n ∸ 1 + 1 := (Nat.monus_add_cancel_of_le Nat.one_le_two_pow).symm
   apply lucas_primality (p := 2 ^ (2 ^ n) + 1) (a := 3)
-  · change (3 : ZMod (2 ^ (2 ^ n) + 1)) ^ ((2 ^ (2 ^ n) + 1) ∸ 1) = 1
-    rw [Nat.add_monus_cancel_right, key, pow_succ, pow_mul, ← pow_succ, ← key, h, neg_one_sq]
+  · rw [Nat.add_monus_cancel_right, key, pow_succ, pow_mul, ← pow_succ, ← key, h, neg_one_sq]
   · intro p hp1 hp2
     change p ∣ (2 ^ (2 ^ n) + 1) ∸ 1 at hp2
     rw [Nat.add_monus_cancel_right] at hp2
     obtain rfl := (Nat.prime_dvd_prime_iff_eq hp1 prime_two).mp (hp1.dvd_of_dvd_pow hp2)
-    change (3 : ZMod (2 ^ (2 ^ n) + 1)) ^
-      Nat.euclideanDiv ((2 ^ (2 ^ n) + 1) ∸ 1) 2 hp1.ne_zero ≠ 1
     rw [Nat.add_monus_cancel_right, key, pow_succ, Nat.euclideanDiv_mul_right_cancel,
       ← pow_succ, ← key, h]
     exact neg_one_ne_one
