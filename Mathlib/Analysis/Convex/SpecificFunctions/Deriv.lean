@@ -57,7 +57,7 @@ theorem Even.strictConvexOn_pow {n : ℕ} (hn : Even n) (h : n ≠ 0) :
   eta_expand
   simp_rw [deriv_pow_field]
   replace h := Nat.pos_of_ne_zero h
-  exact StrictMono.const_mul (Odd.strictMono_pow <| Nat.Even.sub_odd h hn <| Nat.odd_iff.2 rfl)
+  exact StrictMono.const_mul (Odd.strictMono_pow <| Nat.Even.monus_odd h hn <| Nat.odd_iff.2 rfl)
     (Nat.cast_pos.2 h)
 
 theorem Finset.prod_nonneg_of_card_nonpos_even {α β : Type*}

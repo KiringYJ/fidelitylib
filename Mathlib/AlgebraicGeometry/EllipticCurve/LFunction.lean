@@ -71,7 +71,7 @@ split multiplicative, nonsplit multiplicative, and additive reduction ([serre197
 noncomputable def localPolynomial [W.IsElliptic] [Finite (IsLocalRing.ResidueField R)] : ℤ[X] :=
   letI W' := W.minimal R
   letI q : ℤ := Nat.card (IsLocalRing.ResidueField R)
-  letI a : ℤ := q + 1 - (Nat.card (W'.reduction R).toAffine.Point)
+  letI a : ℤ := q + 1 - (Nat.card (W'.reduction R).toAffine.Point : ℤ)
   if W'.HasGoodReduction R then 1 - C a * X + C q * X ^ 2
   else if W'.HasSplitMultiplicativeReduction R then 1 - X
   else if W'.HasMultiplicativeReduction R then 1 + X
@@ -109,7 +109,7 @@ by that equation. -/
 theorem localPolynomial_eq_of_isMinimal [IsMinimal R W] :
     W.localPolynomial R =
       letI q : ℤ := Nat.card (IsLocalRing.ResidueField R)
-      letI a : ℤ := q + 1 - (Nat.card (W.reduction R).toAffine.Point)
+      letI a : ℤ := q + 1 - (Nat.card (W.reduction R).toAffine.Point : ℤ)
       if W.HasGoodReduction R then 1 - C a * X + C q * X ^ 2
       else if W.HasSplitMultiplicativeReduction R then 1 - X
       else if W.HasMultiplicativeReduction R then 1 + X

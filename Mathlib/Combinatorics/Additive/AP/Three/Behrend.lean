@@ -208,8 +208,8 @@ theorem sum_eq : (∑ i : Fin n, d * (2 * d + 1) ^ (i : ℕ)) =
     mul_comm (2 * d), ← geom_sum_mul_add, Nat.add_monus_cancel_right]
 
 theorem sum_lt : (∑ i : Fin n, d * (2 * d + 1) ^ (i : ℕ)) < (2 * d + 1) ^ n :=
-  sum_eq.trans_lt <|
-    (Nat.euclideanDiv_le_self _ 2 (by decide)).trans_lt <| pred_lt (pow_pos (succ_pos _) _).ne'
+  sum_eq.trans_lt <| (Nat.euclideanDiv_le_self _ 2 (by decide)).trans_lt <|
+    Nat.monus_one_lt (pow_pos (succ_pos _) _).ne'
 
 theorem card_sphere_le_rothNumberNat (n d k : ℕ) :
     #(sphere n d k) ≤ rothNumberNat ((2 * d ∸ 1) ^ n) := by
@@ -253,7 +253,7 @@ theorem exists_large_sphere (n d : ℕ) (hn : 0 < n) (hd : 0 < d) :
       (sphereDenominator_pos hn hd).ne'.isUnit ≤ #(sphere n d k) := by
   obtain ⟨k, -, hk⟩ := exists_large_sphere_aux n d
   refine ⟨k, (div_le_div_of_nonneg_left (by positivity) (cast_add_one_pos _) ?_).trans hk⟩
-  simp only [← le_sub_iff_add_le', cast_mul, ← mul_sub, cast_pow, cast_sub hd, sub_sq, one_pow,
+  simp only [← le_sub_iff_add_le', cast_mul, ← mul_sub, cast_pow, cast_monus hd, sub_sq, one_pow,
     cast_one, mul_one, sub_add, sub_sub_self]
   apply one_le_mul_of_one_le_of_one_le
   · rwa [one_le_cast]

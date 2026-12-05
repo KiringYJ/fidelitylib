@@ -75,7 +75,7 @@ lemma deriv_Gamma_nat (n : ℕ) :
         (by linarith) (hder <| by positivity)).trans (le_of_eq ?_)
     rw [slope_def_field]
     apply (div_eq_iff).mpr
-    rw [show n + 2 - (n + 1) = (1 : ℝ) by ring, mul_one,
+    rw [show (n : ℝ) + 2 - ((n : ℝ) + 1) = 1 by ring, mul_one,
       show n + 2 = (n + 1) + (1 : ℝ) by ring, h_rec (n + 1) (by positivity), add_sub_cancel_left]
   -- deduce `-deriv f 1` is bounded above + below by sequences which both tend to `γ`
   apply le_antisymm

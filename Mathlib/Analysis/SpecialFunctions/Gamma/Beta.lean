@@ -432,7 +432,7 @@ namespace Complex
 theorem GammaSeq_mul (z : ℂ) {n : ℕ} (hn : n ≠ 0)
     (hz : ∀ j ≤ n, z ≠ -j) (hz' : ∀ j ≤ n, 1 - z ≠ -j) :
     GammaSeq z n hz * GammaSeq (1 - z) n hz' *
-      (z * ∏ j ∈ Finset.range n, (1 - z ^ 2 / ((j : ℂ) + 1) ^ 2)) * (n + 1 - z) = n := by
+      (z * ∏ j ∈ Finset.range n, (1 - z ^ 2 / ((j : ℂ) + 1) ^ 2)) * ((n : ℂ) + 1 - z) = n := by
   unfold GammaSeq
   rw [div_mul_div_comm₀, div_mul_eq_mul_div₀, div_mul_eq_mul_div₀, div_eq_iff]
   have hpow : (n : ℂ) ^ z * (n : ℂ) ^ (1 - z) = n := by

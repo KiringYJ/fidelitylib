@@ -602,9 +602,9 @@ lemma hasSum_nat_hurwitzZetaOdd_of_mem_Icc {a : ℝ} (ha : a ∈ Icc 0 1) {s : �
   · have hpos : (0 : ℝ) < (n : ℕ) + a :=
       lt_of_le_of_ne (add_nonneg (Nat.cast_nonneg _) ha.1) n.2.symm
     simp [sign_pos hpos, abs_of_pos hpos]
-  · have hnonneg : (0 : ℝ) ≤ (n : ℕ) + 1 - a := by
+  · have hnonneg : (0 : ℝ) ≤ ((n : ℕ) : ℝ) + 1 - a := by
       linarith [Nat.cast_nonneg (α := ℝ) (n : ℕ), ha.2]
-    have hpos : (0 : ℝ) < (n : ℕ) + 1 - a := lt_of_le_of_ne hnonneg n.2.symm
+    have hpos : (0 : ℝ) < ((n : ℕ) : ℝ) + 1 - a := lt_of_le_of_ne hnonneg n.2.symm
     simp [sign_pos hpos, abs_of_pos hpos]
 
 /-- The sine zeta series on the nonzero integers. -/

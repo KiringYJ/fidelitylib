@@ -99,14 +99,14 @@ lemma one_le_house_of_isIntegral {α : K} (hα : IsIntegral ℤ α) (hα0 : α �
   apply hσ.trans (norm_embedding_le_house α σ)
 
 lemma norm_norm_le_norm_mul_house_pow (α : K) (σ : K →+* ℂ) :
-    ‖Algebra.norm ℚ α‖ ≤ ‖σ α‖ * house α ^ (Module.finrank ℚ K - 1) := by
+    ‖Algebra.norm ℚ α‖ ≤ ‖σ α‖ * house α ^ (Module.finrank ℚ K ∸ 1) := by
   classical
   set σ' := σ.toRatAlgHom
   calc _ = ‖∏ τ : K →ₐ[ℚ] ℂ, τ α‖ := ?_
        _ = ‖(σ' α) * ∏ τ ∈ univ.erase σ', τ α‖ := by rw [mul_prod_erase univ (· α) (mem_univ σ')]
        _ ≤ ‖σ' α‖ * ∏ τ ∈ univ.erase σ', ‖τ α‖ := ?_
        _ ≤ ‖σ' α‖ * ∏ τ ∈ univ.erase σ', house α := by gcongr; apply norm_embedding_le_house
-       _ = ‖σ' α‖ * house α ^ (Module.finrank ℚ K - 1) := by simp
+       _ = ‖σ' α‖ * house α ^ (Module.finrank ℚ K ∸ 1) := by simp
   · rw [← Algebra.norm_eq_prod_embeddings, ← Rat.norm_cast_real,
       Real.norm_eq_abs, eq_ratCast, Complex.norm_ratCast]
   · rw [Complex.norm_mul]
@@ -272,11 +272,11 @@ private abbrev c₂ := max 1 (c K) * (supOfBasis K)
 private theorem c₂_nonneg : 0 ≤ c₂ K :=
   mul_nonneg (le_trans zero_le_one (le_max_left ..)) (supOfBasis_nonneg _)
 
-private theorem siegel_denominator_pos (hpq : p < q) : 0 < (q - p : ℝ) :=
+private theorem siegel_denominator_pos (hpq : p < q) : 0 < (q : ℝ) - (p : ℝ) :=
   sub_pos.mpr (by exact_mod_cast hpq)
 
 private abbrev siegelExponent (hpq : p < q) : ℝ :=
-  Checked.div (p : ℝ) (q - p) (siegel_denominator_pos hpq).ne'.isUnit
+  Checked.div (p : ℝ) ((q : ℝ) - (p : ℝ)) (siegel_denominator_pos hpq).ne'.isUnit
 
 variable [Fintype α] (cardα : Fintype.card α = p) (Apos : 0 ≤ A)
   (hxbound : ‖x‖ ≤ (q * finrank ℚ K * ‖asiegel K a‖) ^ siegelExponent hpq)
@@ -355,7 +355,7 @@ non-trivial underdetermined system of linear equations with algebraic integer co
 theorem exists_ne_zero_int_vec_house_le :
     ∃ (ξ : β → 𝓞 K), ξ ≠ 0 ∧ a *ᵥ ξ = 0 ∧
     ∀ l, house (ξ l).1 ≤ c₁ K * ((c₁ K * q * A) ^
-      Checked.div (p : ℝ) (q - p) (siegel_denominator_pos hpq).ne'.isUnit) := by
+      Checked.div (p : ℝ) ((q : ℝ) - (p : ℝ)) (siegel_denominator_pos hpq).ne'.isUnit) := by
   let h := finrank ℚ K
   have hphqh : p * h < q * h := by gcongr; exact finrank_pos
   have h0ph : 0 < p * h := by rw [mul_pos_iff]; constructor; exact ⟨h0p, finrank_pos⟩

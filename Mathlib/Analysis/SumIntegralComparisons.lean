@@ -110,7 +110,8 @@ theorem AntitoneOn.integral_le_sum (hf : AntitoneOn f (Icc x₀ (x₀ + a))) :
 
 theorem AntitoneOn.integral_le_sum_Ico (hab : a ≤ b) (hf : AntitoneOn f (Set.Icc a b)) :
     ∫ x in a..b, f x ≤ ∑ x ∈ .Ico a b, f x := by
-  suffices ∫ x in a..a + ↑(b ∸ a), f x ≤ ∑ x ∈ .Ico (0 + a) (b ∸ a + a), f x by simp_all
+  suffices ∫ x in a..a + ↑(b ∸ a), f x ≤ ∑ x ∈ .Ico (0 + a) (b ∸ a + a), f x by
+    simp_all [Nat.monus_add_cancel_of_le hab]
   rw [← Finset.sum_Ico_add, Nat.Ico_zero_eq_range]
   suffices ∫ x in a..a + ↑(b ∸ a), f x ≤ ∑ x ∈ .range (b ∸ a), f (a + x) by simp_all
   exact AntitoneOn.integral_le_sum (by simp only [hf, hab, Nat.cast_monus, add_sub_cancel])
@@ -138,7 +139,8 @@ theorem AntitoneOn.sum_le_integral (hf : AntitoneOn f (Icc x₀ (x₀ + a))) :
 
 theorem AntitoneOn.sum_le_integral_Ico (hab : a ≤ b) (hf : AntitoneOn f (Icc a b)) :
     ∑ i ∈ .Ico a b, f ↑(i + 1) ≤ ∫ x in a..b, f x := by
-  suffices ∑ i ∈ .Ico (0 + a) (b ∸ a + a), f ↑(i + 1) ≤ ∫ x in a..a + ↑(b ∸ a), f x by simp_all
+  suffices ∑ i ∈ .Ico (0 + a) (b ∸ a + a), f ↑(i + 1) ≤ ∫ x in a..a + ↑(b ∸ a), f x by
+    simp_all [Nat.monus_add_cancel_of_le hab]
   simp_rw [← Finset.sum_Ico_add, Nat.Ico_zero_eq_range, add_assoc]
   suffices ∑ x ∈ .range (b ∸ a), f (a + ↑(x + 1)) ≤ ∫ x in a..a + ↑(b ∸ a), f x by simp_all
   exact AntitoneOn.sum_le_integral (by simp [hf, hab])

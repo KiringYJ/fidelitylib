@@ -885,7 +885,7 @@ def smulRightCLM (L : E →L[ℝ] G →L[ℝ] ℝ) : 𝓢(E, F) →L[𝕜] 𝓢(
         _ ≤ ‖x‖ ^ k *
             (‖L x‖ * ‖iteratedFDeriv ℝ n f x‖ + n * ‖L‖ * ‖iteratedFDeriv ℝ (n ∸ 1) f x‖) := by
           gcongr 1
-          rw [Finset.sum_range_succ', add_comm]
+          rw [Finset.sum_range_succ', add_comm, Nat.monus_zero]
           cases n with
           | zero => simp
           | succ n =>

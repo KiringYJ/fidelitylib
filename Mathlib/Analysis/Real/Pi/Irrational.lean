@@ -127,7 +127,7 @@ The recursive formula for `I (n + 2) θ * θ ^ 2` in terms of `I n θ` and `I (n
 private lemma recursion (n : ℕ) :
     I (n + 2) θ * θ ^ 2 =
       2 * (n + 2) * (2 * n + 3) * I (n + 1) θ - 4 * (n + 2) * (n + 1) * I n θ := by
-  rw [recursion' (n + 1)]
+  rw [recursion' (n + 1), Nat.add_monus_cancel_right]
   push_cast
   ring
 

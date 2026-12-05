@@ -75,7 +75,7 @@ theorem binomial_apply_of_le {k b : ℕ} (hb : k ≤ b) {x : ℝ≥0} (h : x ≤
   have eq1 : ENNReal.monus 1 x = ENNReal.ofReal (1 - x : ℝ) := by
     rw [ENNReal.ofReal_monus _ (NNReal.coe_nonneg x), ENNReal.ofReal_one, ENNReal.ofReal_coe_nnreal]
   have : (1 - (x : ℝ)) ≥ 0 := by simpa
-  rwa [Fin.ofNat_eq_cast, PMF.binomial_apply, Fin.val_natCast, Fin.val_last, eq0, eq1,
+  rwa [Fin.ofNat_eq_cast, PMF.binomial_apply, Fin.val_natCast, eq0, eq1,
     coe_nnreal_eq x, mul_rotate, ofReal_mul, ofReal_mul, ofReal_pow, ofReal_pow, ofReal_natCast]
   all_goals positivity
 

@@ -187,9 +187,9 @@ theorem one_add_cpow_hasFPowerSeriesOnBall_zero {a : ℂ} :
       (hslit z hz)).const_mul ((descPochhammer ℤ n).smeval a)
     convert h using 1 <;>
       simp only [g, Nat.cast_add, Nat.cast_one, id_eq, mul_one, pow_zero, pow_one,
-        show a - (n + 1) = a - (n : _root_.Complex) - 1 by ring, descPochhammer_succ_right,
-        Polynomial.smeval_mul, Polynomial.smeval_sub, Polynomial.smeval_X,
-        Polynomial.smeval_natCast, nsmul_eq_mul, mul_assoc]
+        show a - ((n : _root_.Complex) + 1) = a - (n : _root_.Complex) - 1 by ring,
+        descPochhammer_succ_right, Polynomial.smeval_mul, Polynomial.smeval_sub,
+        Polynomial.smeval_X, Polynomial.smeval_natCast, nsmul_eq_mul, mul_assoc]
   have hiter (n k : ℕ) : HasIteratedDerivAt n (g k) (g (k + n) 0) 0 := by
     induction n generalizing k with
     | zero => rfl

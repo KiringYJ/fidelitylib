@@ -164,7 +164,7 @@ private theorem one_sub_eps_mul_card_nonuniformWitness_le_card_star (hV : V ∈ 
     _ = (#(G.nonuniformWitness ε U V) : _root_.Real) -
         (2 : ℝ) ^ #P.parts * m / (#U * ε) * #(G.nonuniformWitness ε U V) := by
       rw [sub_mul, one_mul]
-    _ ≤ (#(G.nonuniformWitness ε U V) : _root_.Real) - ↑2 ^ (#P.parts ∸ 1) * m := by
+    _ ≤ (#(G.nonuniformWitness ε U V) : _root_.Real) - (2 : ℝ) ^ (#P.parts ∸ 1) * m := by
       refine sub_le_sub_left ?_ _
       have : (2 : ℝ) ^ #P.parts = ↑2 ^ (#P.parts ∸ 1) * 2 := by
         rw [← _root_.pow_succ, Nat.monus_add_cancel_of_le (succ_le_iff.2 hP₁)]
@@ -176,7 +176,7 @@ private theorem one_sub_eps_mul_card_nonuniformWitness_le_card_star (hV : V ∈ 
       sz_positivity
     _ ≤ #((star hP G ε hU V).biUnion id) := by
       rw [sub_le_comm, ←
-        cast_sub (card_le_card <| biUnion_star_subset_nonuniformWitness hP G ε hU V), ←
+        cast_monus (card_le_card <| biUnion_star_subset_nonuniformWitness hP G ε hU V), ←
         card_sdiff_of_subset (biUnion_star_subset_nonuniformWitness hP G ε hU V)]
       exact mod_cast card_nonuniformWitness_sdiff_biUnion_star hV hUV hunif
 

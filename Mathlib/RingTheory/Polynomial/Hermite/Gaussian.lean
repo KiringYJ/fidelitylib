@@ -52,7 +52,7 @@ theorem deriv_gaussian_eq_hermite_mul_gaussian (n : ℕ) (x : ℝ) :
       have h := (((hasDerivAt_id' x).fun_pow 2).div_const (2 : ℝ)
         (hd := (two_ne_zero : (2 : ℝ) ≠ 0).isUnit)).fun_neg.exp
       convert h using 1
-      simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one, mul_one]
+      simp only [Nat.cast_ofNat, Nat.reduceMonus, pow_one, mul_one]
       ring
     rw [Function.iterate_succ_apply', ih', deriv_const_mul_field, deriv_fun_mul, pow_succ (-1 : ℝ),
       hGauss.deriv, hermite_succ, map_sub, map_mul, aeval_X, Polynomial.deriv_aeval]

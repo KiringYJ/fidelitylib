@@ -255,7 +255,7 @@ theorem div_tendsto_atTop_of_degree_gt' (hdeg : Q.degree < P.degree)
       (comap Subtype.val atTop) atTop := by
   have hd := natDegree_lt_natDegree (leadingCoeff_ne_zero.mp hQ.ne_zero) hdeg
   apply (div_tendsto_atTop_iff_lead P Q (hQ := hQ) fun h ↦ h.tendsto_atTop_iff).2
-  exact ((tendsto_zpow_atTop_atTop (by omega : 0 < (P.natDegree : ℤ) - Q.natDegree)).comp
+  exact ((tendsto_zpow_atTop_atTop (by omega : 0 < (P.natDegree : ℤ) - (Q.natDegree : ℤ))).comp
     tendsto_comap).const_mul_atTop hpos
 
 theorem div_tendsto_atTop_of_degree_gt (hdeg : Q.degree < P.degree) {hQ : IsUnit Q.leadingCoeff}
@@ -271,7 +271,7 @@ theorem div_tendsto_atBot_of_degree_gt' (hdeg : Q.degree < P.degree)
       (comap Subtype.val atTop) atBot := by
   have hd := natDegree_lt_natDegree (leadingCoeff_ne_zero.mp hQ.ne_zero) hdeg
   apply (div_tendsto_atTop_iff_lead P Q (hQ := hQ) fun h ↦ h.tendsto_atBot_iff).2
-  exact ((tendsto_zpow_atTop_atTop (by omega : 0 < (P.natDegree : ℤ) - Q.natDegree)).comp
+  exact ((tendsto_zpow_atTop_atTop (by omega : 0 < (P.natDegree : ℤ) - (Q.natDegree : ℤ))).comp
     tendsto_comap).const_mul_atTop_of_neg hneg
 
 theorem div_tendsto_atBot_of_degree_gt (hdeg : Q.degree < P.degree) {hQ : IsUnit Q.leadingCoeff}

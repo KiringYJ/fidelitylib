@@ -140,7 +140,7 @@ private lemma logDeriv_sqrt_eq (z : ℍ) :
   have he : sqrt ^ 2 = id := funext csqrt_sq_eq
   rw [he] at h
   have hd : 2 * sqrt z * deriv sqrt (z : ℂ) = 1 := by
-    simpa only [Nat.cast_ofNat, Nat.reduceSub, pow_one] using h.deriv.symm.trans
+    simpa only [Nat.cast_ofNat, Nat.reduceMonus, pow_one] using h.deriv.symm.trans
       (hasDerivAt_id (z : ℂ)).deriv
   rw [logDeriv_apply]
   apply div_eq_div_iff.mpr

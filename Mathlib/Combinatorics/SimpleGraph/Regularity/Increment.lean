@@ -191,7 +191,7 @@ theorem energy_increment (hP : P.IsEquipartition) (hP₇ : 7 ≤ #P.parts)
     · obtain ⟨u, v⟩ := y
       obtain ⟨hu, hv, huv, h⟩ := (mk_mem_nonUniforms _ _).1 hy
       exact ⟨⟨(u, v), mem_offDiag.2 ⟨hu, hv, huv⟩⟩, mem_filter.2 ⟨mem_univ _, h⟩, rfl⟩
-  rw [Finpartition.IsUniform, not_le, mul_tsub, mul_one, ← offDiag_card] at hPG
+  rw [Finpartition.IsUniform, not_le, Nat.mul_monus_one, ← offDiag_card] at hPG
   -- Each pair of distinct parts of `P` gains energy, and the non-uniform pairs gain more.
   have hsum : ∑ x : P.parts.offDiag, (G.edgeDensity x.1.1 x.1.2
         (P.nonempty_of_mem_parts (mem_offDiag.1 x.2).1)
@@ -211,8 +211,8 @@ theorem energy_increment (hP : P.IsEquipartition) (hP₇ : 7 ≤ #P.parts)
               gcongr ?_ * _ * ?_
               · rw [← mul_div_right_comm₀, div_le_iff₀ (by simp), offDiag_card]
                 norm_cast
-                rw [tsub_mul]
-                refine le_tsub_of_add_le_left ?_
+                rw [Nat.monus_mul]
+                refine Nat.le_monus_of_add_le' ?_
                 nlinarith
               · norm_num
           _ = (#P.parts.offDiag * ε * (ε ^ 4 / 3) - #P.parts.offDiag * (ε ^ 5 / 25)) := by ring

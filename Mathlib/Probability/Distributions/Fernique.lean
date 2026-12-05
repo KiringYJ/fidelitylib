@@ -90,7 +90,10 @@ lemma StrictMono.exists_between_of_tendsto_atTop {β : Type*} [LinearOrder β] {
     exact ht_tendsto x
   have h' m := Nat.find_min h (m := m)
   simp only [not_le] at h'
-  exact ⟨Nat.find h ∸ 1, h' _ (by simp [hx]), by simp [Nat.find_spec h, hx]⟩
+  have h0 : Nat.find h ≠ 0 := by simp [hx]
+  refine ⟨Nat.find h ∸ 1, h' _ (Nat.monus_one_lt h0), ?_⟩
+  rw [Nat.monus_one_add_one h0]
+  exact Nat.find_spec h
 
 end Aux
 

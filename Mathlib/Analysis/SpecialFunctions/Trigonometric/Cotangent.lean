@@ -302,7 +302,7 @@ macro_rules
 noncomputable abbrev cotTerm (x : ℂ) (n : ℕ)
     (_h₁ : x - (n + 1 : ℂ) ≠ 0 := by checked_nonzero)
     (_h₂ : x + (n + 1 : ℂ) ≠ 0 := by checked_nonzero) : ℂ :=
-  1 / (x - (n + 1)) + 1 / (x + (n + 1))
+  1 / (x - (n + 1 : ℂ)) + 1 / (x + (n + 1))
 
 lemma logDeriv_sineTerm_eq_cotTerm (hx : x ∈ ℂ_ℤ) (i : ℕ) :
     logDeriv (fun (z : ℂ) ↦ 1 + sineTerm z i) x id
@@ -314,7 +314,8 @@ lemma logDeriv_sineTerm_eq_cotTerm (hx : x ∈ ℂ_ℤ) (i : ℕ) :
   have hD₀ := (((hasDerivAt_id x).fun_pow 2).fun_neg.div_const ((i + 1 : ℂ) ^ 2)
     (hd := hden)).const_add 1
   have hD : HasDerivAt (fun z : ℂ ↦ 1 + sineTerm z i) (-2 * x / (i + 1 : ℂ) ^ 2) x := by
-    simpa only [sineTerm, id_eq, Nat.cast_ofNat, Nat.reduceSub, pow_one, mul_one, neg_mul] using hD₀
+    simpa only [sineTerm, id_eq, Nat.cast_ofNat, Nat.reduceMonus, pow_one, mul_one, neg_mul]
+      using hD₀
   rw [logDeriv_eq hD]
   unfold cotTerm sineTerm
   field_simp
@@ -342,7 +343,7 @@ lemma tendsto_logDeriv_euler_cot_sub (hx : x ∈ ℂ_ℤ) :
   simpa using tendsto_logDeriv_euler_sin_div hx
 
 lemma cotTerm_identity (hz : x ∈ ℂ_ℤ) (n : ℕ) :
-    cotTerm x n = 2 * x * (1 / ((x + (n + 1)) * (x - (n + 1)))) := by
+    cotTerm x n = 2 * x * (1 / ((x + (n + 1)) * (x - (n + 1 : ℂ)))) := by
   have h₁ := (sub_succ_ne_zero_of_mem_integerComplement hz n).isUnit
   have h₂ := (add_succ_ne_zero_of_mem_integerComplement hz n).isUnit
   unfold cotTerm
@@ -366,7 +367,7 @@ lemma summable_cotTerm (hz : x ∈ ℂ_ℤ) : Summable fun n ↦ cotTerm x n := 
     using h
 
 lemma cot_series_rep' (hz : x ∈ ℂ_ℤ) : π * cot (π * x) - 1 / x =
-    ∑' n : ℕ, (1 / (x - (n + 1)) + 1 / (x + (n + 1))) := by
+    ∑' n : ℕ, (1 / (x - (n + 1 : ℂ)) + 1 / (x + (n + 1))) := by
   rw [HasSum.tsum_eq]
   apply (Summable.hasSum_iff_tendsto_nat (summable_cotTerm hz)).mpr
     (tendsto_logDeriv_euler_cot_sub hz)

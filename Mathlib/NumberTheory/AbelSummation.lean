@@ -344,7 +344,7 @@ private theorem summable_mul_of_bigO_atTop_aux (m : ℕ)
   cases n with
   | zero => simp only [range_zero, norm_mul, sum_empty, le_sup_iff, zero_le_one, or_true]
   | succ n =>
-      rw [Nat.range_eq_Icc_zero_sub_one _ n.add_one_ne_zero, Nat.add_monus_cancel_right]
+      rw [Nat.range_eq_Icc_zero_monus_one _ n.add_one_ne_zero, Nat.add_monus_cancel_right]
       calc
         _ = ∑ k ∈ Icc 0 n, ‖f k‖ * ‖c k‖ := by simp_rw [norm_mul]
         _ = ‖f n‖ * ∑ k ∈ Icc 0 n, ‖c k‖ -

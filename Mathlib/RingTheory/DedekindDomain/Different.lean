@@ -754,7 +754,7 @@ lemma pow_sub_one_dvd_differentIdeal [Algebra.IsSeparable (FractionRing A) (Frac
     IsIntegralClosure.isLocalization _ (FractionRing A) _ _
   have : FiniteDimensional (FractionRing A) (FractionRing B) := .of_isLocalization A B A⁰
   by_cases he : e = 0
-  · rw [he, pow_zero]; exact one_dvd _
+  · rw [he, Nat.zero_monus, pow_zero]; exact one_dvd _
   exact pow_sub_one_dvd_differentIdeal_aux A (FractionRing A) (FractionRing B) _ he hp hP
 
 theorem not_dvd_differentIdeal_of_intTrace_not_mem

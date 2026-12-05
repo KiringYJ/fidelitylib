@@ -625,7 +625,7 @@ private lemma hasDerivAt_gaussian_exponent (v : ℝ≥0) (t : ℝ) :
   let slope : ℝ := (v : ℝ) * (((2 : ℕ) : ℝ) * t ^ ((2 : ℕ) ∸ 1) * 1) / 2
   change HasDerivAt (fun u : ℝ ↦ v * u ^ 2 / 2) slope t at h
   have h_slope : slope = v * t := by
-    simp only [slope, Nat.cast_ofNat, Nat.reduceSub, pow_one, mul_one]
+    simp only [slope, Nat.cast_ofNat, Nat.reduceMonus, pow_one, mul_one]
     ring
   exact h_slope ▸ h
 

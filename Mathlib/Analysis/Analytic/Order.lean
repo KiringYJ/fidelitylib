@@ -312,7 +312,7 @@ theorem AnalyticAt.analyticOrderAt_sub_eq_one_of_deriv_ne_zero {x : 𝕜} (hf : 
       simp_rw [sub_eq_iff_eq_add] at hfF
       have hp : deriv (fun z : 𝕜 ↦ (z - x) ^ r) x = 0 := by
         change deriv (fun z : 𝕜 ↦ (z - x) ^ r) x (fun z ↦ z) = _
-        simpa only [id_eq, sub_self, zero_pow (by omega : r - 1 ≠ 0), mul_zero,
+        simpa only [id_eq, sub_self, zero_pow (by omega : r ∸ 1 ≠ 0), mul_zero,
           zero_mul] using (((hasDerivAt_id x).sub_const x).fun_pow r).deriv
       rw [EventuallyEq.deriv_eq hfF, deriv_add_const, deriv_fun_smul (by fun_prop) (by fun_prop),
         hp, sub_self, zero_pow (by omega : r ≠ 0), zero_smul, zero_smul, add_zero]

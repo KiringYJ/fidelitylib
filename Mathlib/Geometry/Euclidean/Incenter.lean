@@ -300,7 +300,7 @@ lemma inv_height_lt_sum_inv_height [Nat.AtLeastTwo n] (i : Fin (n + 1)) :
   refine Finset.sum_lt_sum_of_nonempty ?_ ?_
   · rw [Finset.filter_ne', ← Finset.card_ne_zero]
     simp only [Finset.mem_univ, Finset.card_erase_of_mem, Finset.card_univ, Fintype.card_fin,
-      add_tsub_cancel_right]
+      Nat.add_monus_cancel_right]
     exact NeZero.ne _
   · rintro j hj
     refine mul_lt_of_lt_one_left ?_ ?_
@@ -1370,6 +1370,7 @@ lemma sSameSide_affineSpan_pair_incenter_point {i₁ i₂ i₃ : Fin 3} (h₁₂
     (h₂₃ : i₂ ≠ i₃) :
     (affineSpan ℝ {t.points i₂, t.points i₃}).SSameSide t.incenter (t.points i₁) := by
   convert! t.sSameSide_incenter_point i₁
+  rw [Simplex.range_faceOpposite_points]
   simp
   grind
 
@@ -1377,6 +1378,7 @@ lemma sSameSide_affineSpan_pair_point_incenter {i₁ i₂ i₃ : Fin 3} (h₁₂
     (h₂₃ : i₂ ≠ i₃) :
     (affineSpan ℝ {t.points i₂, t.points i₃}).SSameSide (t.points i₁) t.incenter := by
   convert! t.sSameSide_point_incenter i₁
+  rw [Simplex.range_faceOpposite_points]
   simp
   grind
 
@@ -1384,6 +1386,7 @@ lemma sOppSide_affineSpan_pair_excenter_singleton_point {i₁ i₂ i₃ : Fin 3}
     (h₁₃ : i₁ ≠ i₃) (h₂₃ : i₂ ≠ i₃) :
     (affineSpan ℝ {t.points i₂, t.points i₃}).SOppSide (t.excenter {i₁}) (t.points i₁) := by
   convert! t.sOppSide_excenter_singleton_point i₁
+  rw [Simplex.range_faceOpposite_points]
   simp
   grind
 
@@ -1391,6 +1394,7 @@ lemma sOppSide_affineSpan_pair_point_excenter_singleton {i₁ i₂ i₃ : Fin 3}
     (h₁₃ : i₁ ≠ i₃) (h₂₃ : i₂ ≠ i₃) :
     (affineSpan ℝ {t.points i₂, t.points i₃}).SOppSide (t.points i₁) (t.excenter {i₁}) := by
   convert! t.sOppSide_point_excenter_singleton i₁
+  rw [Simplex.range_faceOpposite_points]
   simp
   grind
 
@@ -1398,6 +1402,7 @@ lemma sSameSide_affineSpan_pair_excenter_singleton_point {i₁ i₂ i₃ : Fin 3
     (h₁₃ : i₁ ≠ i₃) (h₂₃ : i₂ ≠ i₃) :
     (affineSpan ℝ {t.points i₂, t.points i₃}).SSameSide (t.excenter {i₂}) (t.points i₁) := by
   convert! t.sSameSide_excenter_singleton_point h₁₂
+  rw [Simplex.range_faceOpposite_points]
   simp
   grind
 
@@ -1405,6 +1410,7 @@ lemma sSameSide_affineSpan_pair_point_excenter_singleton {i₁ i₂ i₃ : Fin 3
     (h₁₃ : i₁ ≠ i₃) (h₂₃ : i₂ ≠ i₃) :
     (affineSpan ℝ {t.points i₂, t.points i₃}).SSameSide (t.points i₁) (t.excenter {i₂}) := by
   convert! t.sSameSide_point_excenter_singleton h₁₂
+  rw [Simplex.range_faceOpposite_points]
   simp
   grind
 
@@ -1414,7 +1420,8 @@ lemma affineSpan_pair_eq_orthRadius [Fact (Module.finrank ℝ V = 2)] (signs : F
       (t.exsphere signs).orthRadius (t.touchpoint signs i₁) := by
   convert! (t.excenterExists signs).affineSpan_faceOpposite_eq_orthRadius i₁
   have hc : {i₁}ᶜ = ({i₂, i₃} : Set (Fin 3)) := by grind
-  simp [Simplex.range_faceOpposite_points, hc]
+  rw [Simplex.range_faceOpposite_points, hc]
+  simp
 
 lemma affineSpan_pair_eq_orthRadius_insphere [Fact (Module.finrank ℝ V = 2)]
     {i₁ i₂ i₃ : Fin 3} (h₁₂ : i₁ ≠ i₂) (h₁₃ : i₁ ≠ i₃) (h₂₃ : i₂ ≠ i₃) :
@@ -1424,18 +1431,16 @@ lemma affineSpan_pair_eq_orthRadius_insphere [Fact (Module.finrank ℝ V = 2)]
 lemma sbtw_touchpoint_empty {i₁ i₂ i₃ : Fin 3} (h₁₂ : i₁ ≠ i₂) (h₁₃ : i₁ ≠ i₃) (h₂₃ : i₂ ≠ i₃) :
     Sbtw ℝ (t.points i₁) (t.touchpoint ∅ i₂) (t.points i₃) := by
   rw [← t.mem_interior_face_iff_sbtw h₁₃]
-  convert! t.touchpoint_empty_mem_interior_faceOpposite i₂
-  rw [Affine.Simplex.faceOpposite]
-  convert! rfl using 2
-  decide +revert
+  have h : ({i₁, i₃} : Finset (Fin 3)) = {i₂}ᶜ := by decide +revert
+  simp only [h]
+  exact t.touchpoint_empty_mem_interior_faceOpposite i₂
 
 lemma sbtw_touchpoint_singleton {i₁ i₂ i₃ : Fin 3} (h₁₂ : i₁ ≠ i₂) (h₁₃ : i₁ ≠ i₃) (h₂₃ : i₂ ≠ i₃) :
     Sbtw ℝ (t.points i₁) (t.touchpoint {i₂} i₂) (t.points i₃) := by
   rw [← t.mem_interior_face_iff_sbtw h₁₃]
-  convert! t.touchpoint_singleton_mem_interior_faceOpposite i₂
-  rw [Affine.Simplex.faceOpposite]
-  convert! rfl using 2
-  decide +revert
+  have h : ({i₁, i₃} : Finset (Fin 3)) = {i₂}ᶜ := by decide +revert
+  simp only [h]
+  exact t.touchpoint_singleton_mem_interior_faceOpposite i₂
 
 lemma touchpoint_singleton_sbtw {i₁ i₂ i₃ : Fin 3} (h₁₂ : i₁ ≠ i₂) (h₁₃ : i₁ ≠ i₃) (h₂₃ : i₂ ≠ i₃) :
     Sbtw ℝ (t.touchpoint {i₁} i₂) (t.points i₃) (t.points i₁) := by
