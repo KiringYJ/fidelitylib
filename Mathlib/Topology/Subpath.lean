@@ -5,7 +5,6 @@ Authors: Sebastian Kumar
 -/
 module
 
-public import Batteries.Data.Fin.Fold
 public import Mathlib.AlgebraicTopology.FundamentalGroupoid.Basic
 
 /-!
@@ -139,23 +138,22 @@ end Homotopy
 ## Concatenation of paths
 -/
 
-variable {n : ℕ}
-
 /-- Concatenation of a sequence of paths with compatible endpoints. -/
-def concat (p : Fin (n + 1) → X) (F : (k : Fin n) → Path (p k.castSucc) (p k.succ)) :
+def concat {n : ℕ} (p : Fin (n + 1) → X) (F : (k : Fin n) → Path (p k.castSucc) (p k.succ)) :
     Path (p 0) (p (last n)) :=
-  dfoldl n (fun i => Path (p 0) (p i)) (fun i ih => ih.trans (F i)) (refl (p 0))
+  match n, p, F with
+  | 0, p, _ => refl (p 0)
+  | n + 1, p, F => (concat (p ∘ castSucc) fun k ↦ F k.castSucc).trans (F (last n))
+
+variable {n : ℕ}
 
 /-- Concatenating zero paths yields the constant path (the identity of `Path.trans`). -/
 @[simp] lemma concat_zero (p : Fin 1 → X) (F) :
-    concat p F = refl (p 0) := by
-  rw [concat, dfoldl_zero]
+    concat p F = refl (p 0) := rfl
 
 /-- Concatenating `n + 1` paths corresponds to concatenating `n` paths and then the last path. -/
 lemma concat_succ (p : Fin (n + 2) → X) (F) :
-    concat p F = (concat (p ∘ castSucc) (fun k ↦ (F k.castSucc))).trans (F (last n)) := by
-  rw [concat, dfoldl_succ_last]
-  rfl
+    concat p F = (concat (p ∘ castSucc) (fun k ↦ (F k.castSucc))).trans (F (last n)) := rfl
 
 /-- Concatenating the constant path at `x` with itself just yields the constant path at `x`. -/
 @[simp]
