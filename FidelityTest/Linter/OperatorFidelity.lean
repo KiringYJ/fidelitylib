@@ -881,6 +881,49 @@ run_elab
       use.sourceDeclaration == ``Nat.pred_le && use.ownership == .officialToolchain) do
     throwError "the named simp theorem lost its official proof dependency"
 
+def ownedObligation (n : Nat) : {m : Nat // Nat.sub m 0 = n} := ⟨n, (Nat.sub_zero n).trans rfl⟩
+
+theorem declaredDecrementBound (n : Nat) : Nat.sub n 1 ≤ n := Nat.sub_le n 1
+
+-- These names differ from the generated `_proof_<i>(_<j>)*` shape.
+theorem _proof (n : Nat) : Nat.sub n 1 ≤ n := Nat.sub_le n 1
+theorem _proof_a (n : Nat) : Nat.sub n 1 ≤ n := Nat.sub_le n 1
+theorem _proof_1_ (n : Nat) : Nat.sub n 1 ≤ n := Nat.sub_le n 1
+
+-- A generated proof helper states an obligation of the term that created it. Commands such as
+-- `#grind_lint` can leave one without an owning declaration.
+run_meta
+  let nat := mkConst ``Nat
+  let one := mkNatLit 1
+  let type ← Meta.withLocalDeclD `n nat fun n => do
+    let decrement := mkApp6 (mkConst ``HSub.hSub [.zero, .zero, .zero]) nat nat nat
+      (mkApp2 (mkConst ``instHSub [.zero]) nat (mkConst ``instSubNat)) n one
+    Meta.mkForallFVars #[n] (← Meta.mkAppM ``LE.le #[decrement, n])
+  let proof ← Meta.withLocalDeclD `n nat fun n =>
+    Meta.mkLambdaFVars #[n] (mkApp2 (mkConst ``Nat.sub_le) n one)
+  let some orphan := (← Meta.mkAuxTheorem type proof).getAppFn.constName? |
+    throwError "expected a generated proof helper"
+  let env ← getEnv
+  let owned := (env.find? ``ownedObligation).elim #[] fun info =>
+    info.value!.getUsedConstants.filter (isGeneratedProofHelper env)
+  unless owned.size == 1 do throwError "expected one abstracted obligation, found {owned}"
+  for helper in owned.push orphan do
+    unless isGeneratedProofHelper env helper do
+      throwError "{helper} was not recognized as a generated proof helper"
+    let r ← auditDeclaration helper
+    unless !r.hasActionableFinding && r.proofUses.any (·.root == ``Nat.sub) do
+      throwError "{helper} lost its obligation's proof dependency: {r.statementRoots}"
+  let r ← auditDeclaration orphan
+  unless r.proofUses.any (fun use =>
+      use.root == ``Nat.sub && use.ownership == .officialToolchain) do
+    throwError "the official subtraction in the orphan obligation lost its ownership"
+  for name in #[``ownedObligation, ``declaredDecrementBound, ``_proof, ``_proof_a, ``_proof_1_] do
+    if isGeneratedProofHelper env name then
+      throwError "{name} was mistaken for a generated proof helper"
+    let r ← auditDeclaration name
+    unless r.statementRoots.contains ``Nat.sub do
+      throwError "{name} lost its statement dependency: {r.statementRoots}"
+
 example (r : Std.Legacy.Range) (n : Nat) :
     n ∈ r ↔ ∃ k : Nat, r.start + r.step * k = n ∧ n < r.stop := by
   change (r.start ≤ n ∧ n < r.stop ∧ (n ∸ r.start) % r.step = 0) ↔ _

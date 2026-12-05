@@ -23,7 +23,9 @@ constant merely because its implementation graph contains a forbidden operator.
 
 Statement and non-proof data dependencies are actionable.  Proof dependencies are collected
 separately, together with the ownership of the declaration containing the proof, so a migration can
-distinguish removable project proofs from unavoidable official-toolchain internals.
+distinguish removable project proofs from unavoidable official-toolchain internals.  A theorem that
+Lean generates to abstract a nested proof states a proof obligation, so its signature is a proof
+dependency as well.
 -/
 
 public meta section
@@ -1202,6 +1204,23 @@ private def isToolchainBoundaryEquation (declName : Name) : MetaM Bool := do
 private def isTheorem (env : Environment) (name : Name) : Bool :=
   env.find? name |>.any fun
     | .thmInfo _ => true
+    | _ => false
+
+/-- With its default kind, `Lean.Meta.mkAuxLemma` declares a theorem that abstracts a nested proof
+under a name ending in the component `_proof_<i>`, extended by an index `_<j>` for each enclosing
+elaboration branch. The name extends the current auxiliary naming prefix, usually the declaration
+being elaborated, and is private in a non-exporting module context; the macro scopes of a hygienic
+prefix follow the indices. The theorem proves the obligation of a proof argument in the elaborated
+term, whose own statement and data are audited at its declaration. Its signature is therefore a
+proof dependency, also when a command such as `#grind_lint` leaves the theorem without an owner.
+Lemmas of other kinds, such as `_simp`, and unsafe helpers, which `mkAuxLemma` declares as
+definitions, are audited as ordinary declarations. -/
+private def isGeneratedProofHelper (env : Environment) (declName : Name) : Bool :=
+  isTheorem env declName && match declName.eraseMacroScopes with
+    | .str _ s => match s.splitOn "_" with
+      | "" :: "proof" :: indices@(_ :: _) =>
+        indices.all fun index => !index.isEmpty && index.all Char.isDigit
+      | _ => false
     | _ => false
 
 /-- Recognize declarations with a proposition as their codomain using their kernel types.
@@ -2788,19 +2807,20 @@ private def auditDeclarationWith (declName : Name) (dependencyCache : Dependency
   let implementationEquation ← if isTheorem env declName then
       if isElaborationEquation env declName then pure true else isToolchainBoundaryEquation declName
     else pure false
+  let proofSignature := implementationEquation || isGeneratedProofHelper env declName
   -- A callback's defaults are elaboration code. Its parameter and result types are still checked.
   let signature := if elaboration then info.type.replace fun e =>
       if e.isAppOfArity ``optParam 2 || e.isAppOfArity ``autoParam 2 then some e.appFn!.appArg!
       else none
     else info.type
   let action : StateT AuditResult MetaM Unit := do
-    unless implementationEquation do
+    unless proofSignature do
       modify fun r => { r with inElaborationSignature := elaboration }
       auditExpr declName ownership .statement signature fuel
       modify fun r => { r with inElaborationSignature := false }
     -- Proof dependencies in a signature include the proof arguments and binder types that
     -- can be erased while reducing that signature to its mathematical statement.
-    if implementationEquation || coveredProofs.contains declName || signature != info.type then
+    if proofSignature || coveredProofs.contains declName || signature != info.type then
       auditProofDependencies declName info.type shareProofSources
     if isNatMonusPrimitive env declName then return
     if let some value := info.value? (allowOpaque := true) then
