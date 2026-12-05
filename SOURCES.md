@@ -121,6 +121,7 @@ descendants, compare theorem coverage, and choose a recovery mode.
 | [b-mehta/ABC-Exceptions](https://github.com/b-mehta/ABC-Exceptions) | [#155](https://github.com/KiringYJ/mathlib-fidelity/issues/155) |
 | [teorth/sendov](https://github.com/teorth/sendov) | [#129](https://github.com/KiringYJ/mathlib-fidelity/issues/129) |
 | [alonamaloh/schoenflies-lean](https://github.com/alonamaloh/schoenflies-lean) | [#128](https://github.com/KiringYJ/mathlib-fidelity/issues/128) |
+| [plby/HopfProblem](https://github.com/plby/HopfProblem) | [Six-sphere complex structure #218](https://github.com/KiringYJ/mathlib-fidelity/issues/218) |
 | [ARGO-LABORATORY/Wolstenholme_1862](https://github.com/ARGO-LABORATORY/Wolstenholme_1862) | [#130](https://github.com/KiringYJ/mathlib-fidelity/issues/130) |
 | [0stellensatz/MassFormula](https://github.com/0stellensatz/MassFormula) | [#118](https://github.com/KiringYJ/mathlib-fidelity/issues/118) |
 | [ashvin-swaminathan/quartic-invariant](https://github.com/ashvin-swaminathan/quartic-invariant) | [#156](https://github.com/KiringYJ/mathlib-fidelity/issues/156) |
@@ -186,6 +187,7 @@ Review source-reported claims under the ordinary [intake procedure](#intake-proc
 | [andersonwu2000/Asterism-formalizations](https://github.com/andersonwu2000/Asterism-formalizations) | [Five-body #188](https://github.com/KiringYJ/mathlib-fidelity/issues/188) · [Cocircular #189](https://github.com/KiringYJ/mathlib-fidelity/issues/189) |
 | [gotrevor/lean-gallery](https://github.com/gotrevor/lean-gallery) | [#199](https://github.com/KiringYJ/mathlib-fidelity/issues/199) |
 | [google-deepmind/formal-conjectures](https://github.com/google-deepmind/formal-conjectures) | [#201](https://github.com/KiringYJ/mathlib-fidelity/issues/201) |
+| [leanprover/lean-eval](https://github.com/leanprover/lean-eval) | [#219](https://github.com/KiringYJ/mathlib-fidelity/issues/219) |
 | [ImperialCollegeLondon/AnnalsChallenge](https://github.com/ImperialCollegeLondon/AnnalsChallenge) | [#202](https://github.com/KiringYJ/mathlib-fidelity/issues/202) |
 
 | Candidate | Scope to investigate | Observed default ref |
