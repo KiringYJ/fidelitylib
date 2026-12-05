@@ -209,17 +209,7 @@ end DLMF
 
 section errors
 
-open Lean Parser Mathlib.CrossRef
-
-def captureException (env : Environment) (s : ParserFn) (input : String) : Except String Syntax :=
-  let ictx := mkInputContext input "<input>"
-  let s := s.run ictx { env, options := {} } (getTokenTable env) (mkParserState input)
-  if !s.allErrors.isEmpty then
-    .error (s.toErrorMsg ictx)
-  else if ictx.atEnd s.pos then
-    .ok s.stxStack.back
-  else
-    .error ((s.mkError "end of input").toErrorMsg ictx)
+open Lean Parser Mathlib.CrossRef Mathlib.GuardExceptions
 
 /-- error: <input>:1:3: Stacks tags must be exactly 4 characters -/
 #guard_msgs in

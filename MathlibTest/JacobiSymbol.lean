@@ -46,6 +46,6 @@ info: 1
 warning: declaration uses `sorry`
 -/
 #guard_msgs in
-#eval! @legendreSym (2 ^ 11213 - 1) sorry 7
+#eval! @legendreSym (2 ^ 11213 ∸ 1) sorry 7
 
 end Csimp

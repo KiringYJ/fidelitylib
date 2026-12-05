@@ -138,18 +138,18 @@ info: @Function.Bijective
   x * 3 + Nat.euclideanDiv 4 ((3 +ᵥ 2 • 5 : ℕ) ^ x) (pow_ne_zero _ (by decide))
 
 /--
-info: Nat.sqrt
+info: Int.sqrt
   (@HAdd.hAdd
-     (ℕ → ℕ)
-     (ℕ → ℕ)
+     (ℤ → ℤ)
+     (ℤ → ℤ)
      *
      *
-     (@HVAdd.hVAdd ℕ (ℕ → ℕ) * * (@HSMul.hSMul ℕ ℕ * * 2 1) (@id ℕ))
-     (@HSub.hSub (ℕ → ℕ) (ℕ → ℕ) * * (@HMul.hMul (ℕ → ℕ) (ℕ → ℕ) * * 4 5) (@HPow.hPow (ℕ → ℕ) ℕ * * (@id ℕ) 9))
+     (@HVAdd.hVAdd ℤ (ℤ → ℤ) * * (@HSMul.hSMul ℕ ℤ * * 2 1) (@id ℤ))
+     (@HSub.hSub (ℤ → ℤ) (ℤ → ℤ) * * (@HMul.hMul (ℤ → ℤ) (ℤ → ℤ) * * 4 5) (@HPow.hPow (ℤ → ℤ) ℕ * * (@id ℤ) 9))
      5)
 -/
 #guard_msgs in
-#log_keys Nat.sqrt $ ((2 • 1 +ᵥ id) + (4 * 5 - id ^ 9) : Nat → Nat) 5
+#log_keys Int.sqrt $ (((2 • 1 : ℤ) +ᵥ id) + (4 * 5 - id ^ 9) : ℤ → ℤ) 5
 
 
 /-- info: @Function.Bijective ℕ ℕ (λ, @HPow.hPow ℕ ℕ * * #0 #0) -/
