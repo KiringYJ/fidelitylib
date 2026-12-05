@@ -273,8 +273,7 @@ def circleEquivGen (hk : ∀ x : K, 1 + x ^ 2 ≠ 0) :
     · simp [field, h3]
       ring
     · field_simp
-      change (y + 1) ^ 2 * (((y + 1) ^ 2 - x ^ 2) / (y + 1) ^ 2) = y * ((y + 1) ^ 2 + x ^ 2)
-      rw [mul_div_cancel₀ (hb := h2.isUnit.pow 2), h3, hx2]
+      rw [h3, hx2]
       ring
 
 @[simp]
@@ -474,8 +473,7 @@ theorem isPrimitiveClassified_of_coprime_of_odd_of_pos (hc : Int.gcd x y = 1) (h
   have hw2 : w = ((m : ℚ) ^ 2 - (n : ℚ) ^ 2) / ((m : ℚ) ^ 2 + (n : ℚ) ^ 2) := by
     refine ht4.2.trans ?_
     simp only [hq2]
-    field_simp
-    exact mul_div_cancel₀ _ (hb := hmRat.pow 2)
+    field
   have hv2 : v = 2 * (m : ℚ) * n / ((m : ℚ) ^ 2 + (n : ℚ) ^ 2) := by
     refine ht4.1.trans ?_
     simp only [hq2]
