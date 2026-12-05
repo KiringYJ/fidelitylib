@@ -51,14 +51,13 @@ def mkMatrixLit {u : Level} (α : Q(Type u)) (m n : Nat) (rows : Array (Array Ex
   Matrix.mkLiteralQ (α := α) (m := m) (n := n) (.of fun i j => (rows[i]!)[j]!)
 
 /-- Build the pivot literal `![↑c₀, …, ⊤, …] : Fin m → WithTop (Fin n)`, sending the
-first rows to their pivot columns and the remaining rows to `⊤`. -/
+first rows to their pivot columns and the remaining rows to `⊤`. The array `pivots` records
+one column for each leading row, so it has at most `m` entries. -/
 def mkPivotLit (m n : Nat) (pivots : Array Nat) : MetaM Q(Fin $m → WithTop (Fin $n)) := do
-  let entries : Array Q(WithTop (Fin $n)) ← Array.ofFnM (n := m) fun i => do
-    if hi : i < pivots.size then
-      return q(WithTop.some $(← mkFinNumeral n pivots[i]))
-    else
-      return q(⊤ : WithTop (Fin $n))
-  return PiFin.mkLiteralQ (α := q(WithTop (Fin $n))) (n := m) fun i => entries[i]!
+  let pivotEntries : Array Q(WithTop (Fin $n)) ←
+    pivots.mapM fun c => return q(WithTop.some $(← mkFinNumeral n c))
+  let top : Q(WithTop (Fin $n)) := q(⊤)
+  return PiFin.mkLiteralQ (α := q(WithTop (Fin $n))) (n := m) fun i => pivotEntries.getD i top
 
 /-- Build the permutation `σ = swap a₀ b₀ * swap a₁ b₁ * ⋯` from the recorded swaps. -/
 def mkPerm (m : Nat) (swaps : Array (Nat × Nat)) : MetaM Q(Equiv.Perm (Fin $m)) := do
