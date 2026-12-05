@@ -265,6 +265,10 @@ returns. `Array.getLast?_toList` specifies the last entry, including the empty c
 constructor applications. The audit still traverses the supplied expression.
 `Lean.Name.escapePart` escapes a single name component for printing, `ByteArray.validateUTF8`
 tests UTF-8 validity, and `Lean.parseImports'` reads import declarations from the source string.
+`Lean.withImportModules` imports the supplied modules with the supplied options and trust level,
+without loading environment extensions. It returns the result of the supplied action on the
+imported environment and then frees the imported regions. The audit checks the modules, options,
+action and trust level.
 `Std.HashMap.erase` removes the supplied key by `Std.HashMap.contains_erase`. Its map, key
 and hashing and equality dictionaries remain inputs.
 `Std.HashMap.ofArray_eq_ofList` and `Std.HashMap.ofList_equiv_foldl` describe construction by
@@ -442,6 +446,7 @@ public def lawfulBoundaries : Array Name := #[
   ``Lean.Meta.withLocalDeclD,
   ``ByteArray.validateUTF8,
   ``Lean.parseImports',
+  ``Lean.withImportModules,
   ``Array.reverse,
   ``Lean.Expr.getAppArgs,
   `Lean.SubExpr.Pos.typeCoord,

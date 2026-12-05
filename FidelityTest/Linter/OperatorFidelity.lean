@@ -734,6 +734,16 @@ private def splitWithSub (s : String) (n m : Nat) :=
 private def parseWithSub (f : Nat → String) (n m : Nat) := (f (Nat.sub n m)).toNat?
 private def parseSlice (s : String.Slice) := s.toNat?
 private def parseSliceWithSub (f : Nat → String.Slice) (n m : Nat) := (f (Nat.sub n m)).toNat?
+private unsafe def importAction (imports : Array Import) (act : Environment → IO Nat) :=
+  withImportModules imports {} act
+private unsafe def importActionWithSub (n m : Nat) :=
+  withImportModules #[] {} fun _ => pure (Nat.sub n m)
+private unsafe def importModulesWithSub (f : Nat → Array Import) (n m : Nat) :=
+  withImportModules (f (Nat.sub n m)) {} fun _ => pure 0
+private unsafe def importOptionsWithSub (f : Nat → Options) (n m : Nat) :=
+  withImportModules #[] (f (Nat.sub n m)) fun _ => pure 0
+private unsafe def importTrustWithSub (f : Nat → UInt32) (n m : Nat) :=
+  withImportModules #[] {} (fun _ => pure 0) (f (Nat.sub n m))
 private def pathComponents (p : System.FilePath) := p.normalize.components
 private def pathComponentsWithSub (f : Nat → System.FilePath) (n m : Nat) :=
   (f (Nat.sub n m)).normalize.components
@@ -824,7 +834,7 @@ set_option maxHeartbeats 0 in
 run_elab
   for n in #[``unchanged, ``unrelated, ``cleanFilter, ``eraseAt, ``setInserter, ``universeParameters,
       ``parseSlice, ``pathComponents, ``roundedFloatLiteral, ``decimalFloatLiteral, ``powerOfTwoSize,
-      ``persistentEntries,
+      ``persistentEntries, ``importAction,
       ``partiallyAppliedReplace, ``inRange,
       ``Lean.Name.isBlackListed, ``Lean.getFieldsToParents,
       Compiler.mkUnsafeRecName ``Expr.numeral?] do
@@ -836,7 +846,9 @@ run_elab
       ``looseVarInput,
       ``badForIn, ``badLast, ``foldWithMonad,
       ``replaceWithArgument, ``offsetFold, ``decoded, ``byteLength, ``compared,
-      ``splitWithSub, ``parseWithSub, ``parseSliceWithSub, ``pathComponentsWithSub, ``crlfWithSub,
+      ``splitWithSub, ``parseWithSub, ``parseSliceWithSub, ``importActionWithSub,
+      ``importModulesWithSub, ``importOptionsWithSub, ``importTrustWithSub,
+      ``pathComponentsWithSub, ``crlfWithSub,
       ``positionWithSub, ``mapWithSub, ``innerMapWithSub, ``timedWithSub,
       ``mapWithHashSub, ``alterWithSub, ``searchWithSub, ``messageWithSub, ``infoTreesWithSub,
       ``positionPairWithSub, ``setWithSub, ``zipWithSub, ``traceActionWithSub, ``traceMessageWithSub,
