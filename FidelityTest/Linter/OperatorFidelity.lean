@@ -744,6 +744,16 @@ private unsafe def importOptionsWithSub (f : Nat → Options) (n m : Nat) :=
   withImportModules #[] (f (Nat.sub n m)) fun _ => pure 0
 private unsafe def importTrustWithSub (f : Nat → UInt32) (n m : Nat) :=
   withImportModules #[] {} (fun _ => pure 0) (f (Nat.sub n m))
+private def selectedElement (l : List (Fin 3)) (i : Fin l.length) := (l.get i).val
+private def selectedElementWithProof (l : List (Fin 3)) (n : Nat) (h : n < l.length) :=
+  (l.get ⟨n, Nat.lt_of_le_of_lt (Nat.sub_le n 0) h⟩).val
+private def selectedElementWithSub (f : Nat → List (Fin 3)) (hf : ∀ k, 0 < (f k).length)
+    (n m : Nat) := ((f (Nat.sub n m)).get ⟨0, hf _⟩).val
+private def selectedIndexWithSub (l : List (Fin 3)) (n m : Nat) (h : n < l.length) :=
+  (l.get ⟨Nat.sub n m, Nat.lt_of_le_of_lt (Nat.sub_le n m) h⟩).val
+private def selectedFrom (l : List (Fin 3)) (i : Fin l.length) (_ : Nat) := l.get i
+private def selectedThroughWrapperWithSub (l : List (Fin 3)) (n m : Nat) (h : n < l.length) :=
+  (selectedFrom l ⟨n, Nat.lt_of_le_of_lt (Nat.sub_le n 0) h⟩ (Nat.sub n m)).val
 private def pathComponents (p : System.FilePath) := p.normalize.components
 private def pathComponentsWithSub (f : Nat → System.FilePath) (n m : Nat) :=
   (f (Nat.sub n m)).normalize.components
@@ -834,13 +844,16 @@ set_option maxHeartbeats 0 in
 run_elab
   for n in #[``unchanged, ``unrelated, ``cleanFilter, ``eraseAt, ``setInserter, ``universeParameters,
       ``parseSlice, ``pathComponents, ``roundedFloatLiteral, ``decimalFloatLiteral, ``powerOfTwoSize,
-      ``persistentEntries, ``importAction,
+      ``persistentEntries, ``importAction, ``selectedElement, ``selectedElementWithProof,
       ``partiallyAppliedReplace, ``inRange,
       ``Lean.Name.isBlackListed, ``Lean.getFieldsToParents,
       Compiler.mkUnsafeRecName ``Expr.numeral?] do
     let r ← auditDeclaration n
     if r.hasActionableFinding then
       throwError "{n} produced a spurious finding: {r.dataRoots}, {r.incompleteReason}"
+  let selection ← auditDeclaration ``selectedElementWithProof
+  unless selection.proofUses.any (·.root == ``Nat.sub) do
+    throwError "the element selection lost its index bound's proof dependency"
   for n in #[``asList, ``spineInput, ``syntheticInput, ``universeParameterInput,
       ``badFilter, ``badFilterBound, ``eraseAtWithSub, ``setInserterWithSub, ``badPowerOfTwoSize,
       ``looseVarInput,
@@ -848,6 +861,7 @@ run_elab
       ``replaceWithArgument, ``offsetFold, ``decoded, ``byteLength, ``compared,
       ``splitWithSub, ``parseWithSub, ``parseSliceWithSub, ``importActionWithSub,
       ``importModulesWithSub, ``importOptionsWithSub, ``importTrustWithSub,
+      ``selectedElementWithSub, ``selectedIndexWithSub, ``selectedThroughWrapperWithSub,
       ``pathComponentsWithSub, ``crlfWithSub,
       ``positionWithSub, ``mapWithSub, ``innerMapWithSub, ``timedWithSub,
       ``mapWithHashSub, ``alterWithSub, ``searchWithSub, ``messageWithSub, ``infoTreesWithSub,

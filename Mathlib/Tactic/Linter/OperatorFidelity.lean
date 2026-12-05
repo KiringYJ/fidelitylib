@@ -144,6 +144,8 @@ The subtraction in the negative case encodes the result as `Int.negSucc`.
 `List.mergeSort` preserves the input permutation and is stable by
 `List.mergeSort_perm` and `List.mergeSort_zipIdx`. `List.pairwise_mergeSort` specifies sortedness
 with a total transitive comparator. Its recursive split always halves a length with divisor `2`.
+`List.get_cons_zero` and `List.get_cons_succ` specify selection of the element at an index
+below the length. Only the proof of that bound uses the predecessor.
 `Lean.SubExpr.Pos.typeCoord` is the fixed expression-type coordinate `3`.
 `Array.binSearchAux` narrows a nonempty inclusive interval using its midpoint.
 `Array.qsort` swaps and partitions elements within the selected interval by the comparator.
@@ -476,6 +478,7 @@ public def lawfulBoundaries : Array Name := #[
   ``Nat.shiftRight,
   ``Nat.repr,
   ``List.mergeSort,
+  ``List.get,
   ``Array.binSearchAux,
   ``Array.qsort,
   ``String.toUpper,
@@ -2709,10 +2712,16 @@ private def auditExprBody
               -- entire receiver, including when its producer is unknown.
               auditExpr sourceDeclaration ownership kind payload (fuel ∸ 1)
             else if ← expressionMayReachForbidden exposed then
-              modify fun result => { result with
-                incomplete := true
-                incompleteReason := result.incompleteReason <|>
-                  some s!"cannot select a field of the argument to {function.constName!}" }
+              if exposed.getAppFn.constName?.any (isLawfulBoundary env) then
+                -- A lawful operation determines its result, and so every field of it, from its
+                -- arguments. Auditing the receiver checks them, together with the arguments of a
+                -- definition that unfolds to the operation.
+                auditExpr sourceDeclaration ownership kind payload (fuel ∸ 1)
+              else
+                modify fun result => { result with
+                  incomplete := true
+                  incompleteReason := result.incompleteReason <|>
+                    some s!"cannot select a field of the argument to {function.constName!}" }
             return
         match expr with
         | .app .. => auditExpr sourceDeclaration ownership kind function (fuel ∸ 1)
