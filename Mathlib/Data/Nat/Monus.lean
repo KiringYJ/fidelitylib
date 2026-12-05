@@ -35,7 +35,9 @@ theorem lt_monus_iff : c < a ∸ b ↔ b + c < a := by
 
 @[simp] theorem monus_zero (a : ℕ) : a ∸ 0 = a := rfl
 
-@[simp] theorem zero_monus (b : ℕ) : 0 ∸ b = 0 := Nat.zero_sub b
+/-- Monus from zero vanishes. Simp tries this before the conditional `Nat.monus_eq_zero_of_le`,
+which would otherwise rewrite `0 ∸ b` after discharging `0 ≤ b`. -/
+@[simp high] theorem zero_monus (b : ℕ) : 0 ∸ b = 0 := Nat.zero_sub b
 
 @[simp] theorem monus_self (a : ℕ) : a ∸ a = 0 := Nat.sub_self a
 
