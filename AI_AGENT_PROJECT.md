@@ -296,8 +296,8 @@ For an explicitly authorized public-API canonicalization:
 5. Rename declarations when their mathematical category changes, not merely
    their typography. Keep established terminology primary and implementation
    class names out of the public mathematical language.
-6. During iteration, build the narrow affected modules. At the final source
-   state, run `lake build`,
+6. During iteration, build the narrow affected modules with `--iofail`.
+   At the final source state, run `lake build --iofail`,
    `lake build MathlibTest FidelityTest Archive Counterexamples Wanted`, `lake test`,
    `lake lint`, `lake exe lint-style`, `lake exe mk_all --check`, and
    `git diff --check` for a cross-cutting refactor of this scale.
@@ -375,12 +375,13 @@ Desktop chat billing follows its own sign-in.
 
 ```powershell
 lake exe cache get
-lake build Mathlib.Import.Path
-lake build
+lake build --iofail Mathlib.Import.Path
+lake build --iofail
 ```
 
-Use the narrow module build during iteration. A full build is proportional to
-the scope and risk of the change; do not report it unless it actually ran.
+Use the narrow module build during iteration. `--iofail` makes informational
+diagnostics and warnings fail the library build. A full build is proportional
+to the scope and risk of the change; do not report it unless it actually ran.
 
 ## Test Commands
 

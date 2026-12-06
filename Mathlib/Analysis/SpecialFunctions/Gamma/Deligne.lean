@@ -65,7 +65,7 @@ lemma Gammaℝ_add_two {s : ℂ} (hs : s ≠ 0) : Gammaℝ (s + 2) = Gammaℝ s 
   rw [Gammaℝ_def, Gammaℝ_def, neg_div₀, add_div, neg_add, div_self,
     Gamma_add_one _ (div_ne_zero hs), cpow_add _ _ hp.ne_zero, cpow_neg_one _ (hx := hp)]
   simp only [div_eq_mul_inv₀]
-  ring
+  ring_nf
 
 lemma Gammaℂ_add_one {s : ℂ} (hs : s ≠ 0) : Gammaℂ (s + 1) = Gammaℂ s * s / 2 / (π : ℂ) := by
   have hp : IsUnit (2 * π : ℂ) := (mul_ne_zero two_ne_zero (ofReal_ne_zero.mpr pi_ne_zero)).isUnit
@@ -188,7 +188,7 @@ lemma reciprocalGammaℝ_eq_self_mul_reciprocalGammaℝ_add_two (s : ℂ) :
   rw [reciprocalGammaℝ, reciprocalGammaℝ,
     show (s + 2) / 2 = s / 2 + 1 by ring,
     reciprocalGamma_eq_self_mul_reciprocalGamma_add_one (s / 2), cpow_add _ _ hp, cpow_one]
-  field
+  field_simp
 
 lemma Gammaℝ_residue_zero : Tendsto (fun s ↦ s * Gammaℝ s) (𝓝[≠] 0) (𝓝 2) := by
   have h : Tendsto (fun z : ℂ ↦ z / 2 * Gamma (z / 2)) (𝓝[≠] 0) (𝓝 1) := by
@@ -272,7 +272,7 @@ lemma reciprocalGammaℝ_one_sub_mul_reciprocalGammaℝ_one_add (s : ℂ) :
         (reciprocalGamma ((1 - s) / 2) * reciprocalGamma (1 - (1 - s) / 2)) := by
       simp only [reciprocalGammaℝ]
       rw [mul_mul_mul_comm, ← cpow_add _ _ hp]
-      congr 2 <;> ring
+      congr 2 <;> ring_nf
     _ = π * (sin (π * ((1 - s) / 2)) / (π : ℂ)) := by
       rw [cpow_one, reciprocalGamma_mul_reciprocalGamma_one_sub]
     _ = cos (π * s / 2) := by

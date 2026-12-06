@@ -537,11 +537,11 @@ private theorem aux₃ :
   calc
     |(fract ξ)⁻¹ - (v : ℝ) / (u' : ℝ)| =
         |(fract ξ - (u' : ℝ) / (v : ℝ)) * ((v : ℝ) / (u' : ℝ) / fract ξ)| := by
-      rw [abs_sub_comm]; congr 1; field
+      rw [abs_sub_comm]; congr 1; field_simp
     _ = |fract ξ - (u' : ℝ) / (v : ℝ)| * ((v : ℝ) / (u' : ℝ) / fract ξ) := by
       rw [abs_mul, abs_of_pos H₁]
     _ < ((v : ℝ) * (2 * v - 1))⁻¹ * ((v : ℝ) / (u' : ℝ) / fract ξ) := by gcongr
-    _ = (u' * ((2 * v - 1) * fract ξ))⁻¹ := by field
+    _ = (u' * ((2 * v - 1) * fract ξ))⁻¹ := by field_simp
     _ ≤ (u' * (2 * u' - 1) : ℝ)⁻¹ := by gcongr
 
 -- The conditions `ass ξ u v` persist in the inductive step.

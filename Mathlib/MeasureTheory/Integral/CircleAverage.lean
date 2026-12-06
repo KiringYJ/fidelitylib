@@ -111,7 +111,7 @@ theorem circleAverageOn_eq_circleIntegralOn {F : Type*} [NormedAddCommGroup F] [
   _ = (2 * π * I)⁻¹ • ∫ θ in 0..2 * π, I • g θ := by
     rw [intervalIntegral.integral_smul, mul_inv_rev₀, smul_smul]
     match_scalars
-    field
+    field_simp
   _ = _ := by
     rw [circleIntegralOn_sphere]
     congr 2

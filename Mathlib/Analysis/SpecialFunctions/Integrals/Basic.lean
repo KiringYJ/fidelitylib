@@ -339,7 +339,7 @@ lemma integral_exp_mul_I_eq_sinc (r : ℝ) :
   · simp [hr]
   rw [sinc_of_ne_zero hr]
   norm_cast
-  field
+  field_simp
 
 /-- Helper lemma for `integral_log`: case where `a = 0` and `b` is positive. -/
 lemma integral_log_from_zero_of_pos (ht : 0 < b) : ∫ s in 0..b, log s = b * log b - b := by
@@ -426,7 +426,7 @@ theorem integral_inv_sq_add_sq {c : ℝ} (hc : c ≠ 0) :
       (h := fun t : ℝ ↦ t / c) (coord' := id) x hinner
     convert hd.div_const c (hd := hc.isUnit) using 1
     · rfl
-    · field [hc, (hu x).ne_zero]
+    · field_simp [hc, (hu x).ne_zero]
   · exact ((continuous_const.add (continuous_id.pow 2)).fun_inv₀ (h0 := hu)).intervalIntegrable _ _
 
 theorem integral_div_sq_add_sq {c : ℝ} (hc : c ≠ 0) :
@@ -535,7 +535,7 @@ theorem integral_mul_cpow_one_add_sq {t : ℂ} (ht : t ≠ -1) :
     have h := (hinner.cpow_const (c := t + 1) (hslit x)).div_const (2 * (t + 1)) (hd := hu)
     convert h.comp_ofReal using 1
     rw [add_sub_cancel_right]
-    field [ht₁]
+    field_simp [ht₁]
   · apply Continuous.intervalIntegrable
     refine continuous_ofReal.mul ?_
     apply Continuous.cpow (by fun_prop) continuous_const

@@ -79,7 +79,7 @@ theorem cosZeta_two_mul_nat (hk : k ≠ 0) (hx : x ∈ Icc 0 1) :
       simp only [ofReal_mul, ofReal_div, ofReal_pow, ofReal_one, ofReal_natCast]
       have hp : (2 * (k : ℂ)) = ((2 * k : ℕ) : ℂ) := by push_cast; rfl
       simp only [hp, cpow_natCast]
-      ring
+      ring_nf
     · push_cast
       congr 1
       have : (Polynomial.bernoulli (2 * k)).map (algebraMap ℚ ℂ) = _ :=
@@ -107,7 +107,7 @@ theorem sinZeta_two_mul_nat_add_one (hk : k ≠ 0) (hx : x ∈ Icc 0 1) :
       simp only [ofReal_mul, ofReal_div, ofReal_pow, ofReal_one, ofReal_natCast]
       have hp : (2 * (k : ℂ) + 1) = ((2 * k + 1 : ℕ) : ℂ) := by push_cast; rfl
       simp only [hp, cpow_natCast]
-      ring
+      ring_nf
     · push_cast
       congr 1
       have : (Polynomial.bernoulli (2 * k + 1)).map (algebraMap ℚ ℂ) = _ :=
@@ -130,7 +130,7 @@ private theorem factorial_prefactor_eq_reciprocalGammaℂ_div {n : ℕ} (hn : n 
     simp only [Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ, Complex.Gamma_nat_eq_factorial]
   rw [reciprocalGammaℂ, reciprocalGamma_eq_inv hregular, cpow_natCast]
   simp only [hfact]
-  field
+  field_simp
 
 /-- Reformulation of `cosZeta_two_mul_nat` using the reciprocal complex-place Gamma factor. -/
 theorem cosZeta_two_mul_nat' (hk : k ≠ 0) (hx : x ∈ Icc (0 : ℝ) 1) :

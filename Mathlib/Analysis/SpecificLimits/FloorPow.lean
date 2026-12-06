@@ -61,7 +61,7 @@ theorem tendsto_div_of_monotone_of_exists_subseq_tendsto_div (u : ℕ → ℝ) (
       filter_upwards [clim εpos] with n hn
       have cnpos : 0 < (c n : ℝ) := Nat.cast_pos.mpr (hc n)
       calc
-        u (c n) - c n * l = (u (c n) / (c n : ℝ) - l) * c n := by field
+        u (c n) - c n * l = (u (c n) / (c n : ℝ) - l) * c n := by field_simp
         _ ≤ ε * c n := by
           gcongr
           refine (le_abs_self _).trans ?_
@@ -257,10 +257,10 @@ theorem sum_div_pow_sq_le_div_sq (N : ℕ) {j : ℝ} (hj : 0 < j) {c : ℝ} (hc 
         · rw [Set.mem_Ioi]; positivity
         rw [Real.log_rpow A]
         simp only [one_div₀, Real.log_inv, Real.log_pow, mul_neg, neg_inj]
-        field [(Real.log_pos hc).ne']
+        field_simp [(Real.log_pos hc).ne']
       rw [Real.rpow_sub A, I]
       simp only [Real.rpow_one]
-      field
+      field_simp
     _ ≤ c ^ 3 * (c - 1)⁻¹ / j ^ 2 := by gcongr
 
 theorem mul_pow_le_nat_floor_pow {c : ℝ} (hc : 1 < c) (i : ℕ) : (1 - c⁻¹) * c ^ i ≤ ⌊c ^ i⌋₊ := by
@@ -306,4 +306,4 @@ theorem sum_div_nat_floor_pow_sq_le_div_sq (N : ℕ) {j : ℝ} (hj : 0 < j) {c :
       exact sum_div_pow_sq_le_div_sq N hj hc
     _ = c ^ 5 * (c - 1)⁻¹ ^ 3 / j ^ 2 := by
       congr 1
-      field
+      field_simp

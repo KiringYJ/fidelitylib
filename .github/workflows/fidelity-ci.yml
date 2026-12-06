@@ -94,8 +94,8 @@ jobs:
       - name: Check generated import roots
         run: lake exe mk_all --check
 
-      - name: Build the library with warnings as errors
-        run: lake build --wfail
+      - name: Build the library and reject informational messages and warnings
+        run: lake build --iofail
 
       - name: Build all regression tests and companion libraries
         run: lake build MathlibTest FidelityTest Archive Counterexamples Wanted

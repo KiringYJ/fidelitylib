@@ -499,7 +499,7 @@ theorem strong_law_aux1 {c : ℝ} (c_one : 1 < c) {ε : ℝ} (εpos : 0 < ε) : 
             rw [mul_sum]
             refine sum_congr rfl (fun i _ ↦ ?_)
             dsimp only [reciprocalFloorSquare]
-            field
+            field_simp
           _ ≤ _ := hscaled
   have I4 : (∑' i, ℙ {ω | (u i * ε : ℝ) ≤ |S (u i) ω - 𝔼[S (u i)]|}) < ∞ :=
     (le_of_tendsto_of_tendsto' (ENNReal.tendsto_nat_tsum _) tendsto_const_nhds I3).trans_lt
@@ -604,7 +604,7 @@ theorem strong_law_aux6 {c : ℝ} (c_one : 1 < c) :
     simp only [Function.comp_apply, sub_sub_sub_cancel_left]
   convert! L.mul_isBigO
     (isBigO_refl (fun n ↦ Checked.inv (⌊c ^ n⌋₊ : ℝ) (H n).ne'.isUnit) atTop) using 1 <;>
-  (ext1 n; field [(H n).ne'])
+  (ext1 n; field_simp [(H n).ne'])
 
 include hint hindep hident hnonneg in
 /-- `Xᵢ` satisfies the strong law of large numbers along all integers. This follows from the

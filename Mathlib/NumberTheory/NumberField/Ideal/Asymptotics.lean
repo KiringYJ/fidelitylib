@@ -117,7 +117,7 @@ theorem tendsto_norm_le_and_mk_eq_div_atTop :
     simp_rw [Ideal.tendsto_norm_le_and_mk_eq_div_atTop_aux₁ K hJ,
       Nat.card_congr (Ideal.tendsto_norm_le_and_mk_eq_div_atTop_aux₂ K),
       ← card_isPrincipal_dvd_norm_le, Nat.cast_mul]
-    field
+    field_simp
   · have hdisc : 0 < Real.sqrt |(discr K : ℝ)| :=
       Real.sqrt_pos_of_pos (abs_pos.mpr (Int.cast_ne_zero.mpr (discr_ne_zero K)))
     have hcov : ZLattice.covolume lattice =
@@ -139,7 +139,7 @@ theorem tendsto_norm_le_and_mk_eq_div_atTop :
         ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_pow, ENNReal.toReal_ofNat,
         ENNReal.coe_toReal, NNReal.coe_real_pi, ENNReal.toReal_ofReal (regulator_pos K).le]
     simp only [hquot, mul_pow, inv_pow₀]
-    field
+    field_simp
   · rwa [Set.mem_preimage, map_smul, smul_mem_iff_mem h.ne']
   · rw [map_smul, mixedEmbedding.norm_smul, euclidean.finrank, abs_of_nonneg h]
   · exact (toMixed K).continuous.measurable (measurableSet_normLeOne K)

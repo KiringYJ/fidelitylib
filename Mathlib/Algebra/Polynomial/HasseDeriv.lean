@@ -176,7 +176,7 @@ theorem hasseDeriv_comp (k l : ℕ) :
   rw [cast_choose ℚ h1, cast_choose ℚ h2, cast_choose ℚ h3, cast_choose ℚ hikl]
   simp only [show i ∸ (k + l) = i ∸ l ∸ k by rw [add_comm]; apply Nat.monus_add_eq]
   simp only [Nat.add_monus_cancel_left]
-  field
+  field_simp
 
 theorem natDegree_hasseDeriv_le (p : R[X]) (n : ℕ) :
     natDegree (hasseDeriv n p) ≤ natDegree p ∸ n := by

@@ -154,7 +154,7 @@ private lemma F''_le (p : Nat.Primes) (k : ℕ) : F'' (p, k) ≤ 2 * invPrime p 
         rw [show (-1 : ℝ) / 2 = -(1 / 2 : ℝ) by ring, invPrime,
           ← Real.rpow_neg_eq_inv_rpow, neg_neg]
       rw [hpow]
-      field
+      field_simp
     _ = _ := by
       rw [mul_assoc, ← Real.rpow_natCast, ← Real.rpow_add hp', Nat.cast_add, Nat.cast_two,
         add_comm, add_assoc]

@@ -261,7 +261,7 @@ lemma weierstrassP_bound (r : ℝ) (hr : 0 < r) (s : ℂ) (hs : ‖s‖ < r) (l 
       · rw [sq_sub_sq]; simp [← sub_add, two_mul, sub_add_eq_add_sub]
       · ring
     _ = (‖s‖ * ‖2 * l - s‖) / (‖l‖ ^ 4 / 4) := by simp
-    _ = (4 * ‖s‖ * ‖2 * l - s‖) / ‖l‖ ^ 4 := by field
+    _ = (4 * ‖s‖ * ‖2 * l - s‖) / ‖l‖ ^ 4 := by field_simp
     _ ≤ (4 * r * ((5 / 2) * ‖l‖)) / ‖l‖ ^ 4 := by
       gcongr (4 * ?_ * ?_) / ‖l‖ ^ 4
       refine (norm_sub_le _ _).trans ?_

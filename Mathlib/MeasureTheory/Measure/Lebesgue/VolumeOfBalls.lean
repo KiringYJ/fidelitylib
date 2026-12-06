@@ -70,7 +70,7 @@ theorem MeasureTheory.measure_unitBall_eq_integral_div_gamma {E : Type*} {p : �
         div_mul_eq_mul_div₀]
       apply div_eq_iff.2
       rw [Real.Gamma_add_one (ne_of_gt (by positivity))]
-      field
+      field_simp
     rw [integral_fun_norm_addHaar μ (fun x => Real.exp (-x ^ p)), nsmul_eq_mul, smul_eq_mul,
       mul_div_assoc₀, mul_div_assoc₀, mul_comm, mul_assoc, this, mul_one, ofReal_measureReal _]
     exact ne_of_lt measure_ball_lt_top
@@ -392,7 +392,7 @@ lemma volume_ball_of_dim_odd {k : ℕ} (hk : finrank ℝ E = 2 * k + 1) (x : E) 
       ↑(2 * k + 1)‼ * √π / 2 ^ (k + 1) := by
     simp [add_div, add_right_comm, -one_div₀, Gamma_nat_add_one_add_half]
   rw [hgamma]
-  field
+  field_simp
 
 lemma volume_closedBall_of_dim_odd {k : ℕ} (hk : finrank ℝ E = 2 * k + 1) (x : E) (r : ℝ) :
     volume (closedBall x r) =

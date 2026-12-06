@@ -218,7 +218,7 @@ lemma riemannZeta_eq_mul_completedRiemannZeta₀ (s : ℂ)
     _ = _ := by
       rw [reciprocalGammaℝ, show (s + 2) / 2 = s / 2 + 1 by ring,
         cpow_add _ _ hp, cpow_one]
-      field
+      field_simp
 
 /-- The trivial zeroes of the zeta function. -/
 theorem riemannZeta_neg_two_mul_nat_add_one (n : ℕ) :
@@ -305,7 +305,7 @@ lemma two_mul_riemannZeta_eq_tsum_int_inv_pow_of_even {k : ℕ} (hk : 2 ≤ k) (
     rw [hpow, mul_inv_cancel₀]
   simp only [ofReal_zero, mul_zero, zero_mul, exp_zero, div_eq_mul_inv₀, one_mul, cpow_natCast,
     hinv]
-  field
+  field_simp
 
 /-- The residue of `ζ(s)` at `s = 1` is equal to 1. -/
 lemma riemannZeta_residue_one :

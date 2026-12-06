@@ -217,7 +217,7 @@ lemma oddKernel_functional_equation (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) :
     jacobiTheta₂'_functional_equation' _ _
       (by rw [I_mul_im, ofReal_re]; exact one_div_pos.mpr hx), h1]
   rw [hquot, ← hcast, ofReal_div, ofReal_one]
-  field
+  field_simp
 
 end kernel_defs
 
@@ -447,7 +447,7 @@ lemma hasSum_int_completedSinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
   intro n
   simp only [e, c, Function.comp_def, Equiv.subtypeEquivRight_apply, Int.sign_eq_sign,
     SignType.intCast_cast, sign_intCast, ← Int.cast_abs, ofReal_intCast]
-  field
+  field_simp
 
 /-- The completed sine zeta series on the positive integers. -/
 lemma hasSum_nat_completedSinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
@@ -492,7 +492,7 @@ lemma hasSum_int_completedHurwitzZetaOdd (a : ℝ) {s : ℂ} (hs : 1 < re s) :
   apply hbase.congr_fun
   intro n
   simp only [r, c]
-  field
+  field_simp
 /-!
 ## Non-completed zeta functions
 -/
@@ -545,7 +545,7 @@ theorem hasSum_int_hurwitzZetaOdd (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     (reciprocalGammaℝ (s + 1))).congr_fun
   intro n
   rw [reciprocalGammaℝ_eq_inv hreg]
-  field
+  field_simp
 
 /-- Splitting the odd Hurwitz series gives two independent denominator domains; the
 reflected branch carries a minus sign. -/
@@ -626,7 +626,7 @@ theorem hasSum_int_sinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     (reciprocalGammaℝ (s + 1))).congr_fun
   intro n
   rw [reciprocalGammaℝ_eq_inv hreg]
-  field
+  field_simp
 
 /-- The sine zeta series on the positive integers. -/
 lemma hasSum_nat_sinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :

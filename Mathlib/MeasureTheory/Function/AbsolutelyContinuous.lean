@@ -321,7 +321,7 @@ theorem _root_.LipschitzOnWith.absolutelyContinuousOnInterval {f : ℝ → X} {K
     _ = K * ∑ i ∈ Finset.range n, dist (I i).1 (I i).2 := by symm; exact Finset.mul_sum _ _ _
     _ ≤ K * (ε / ((K : ℝ) + 1)) := by gcongr
     _ < ((K : ℝ) + 1) * (ε / ((K : ℝ) + 1)) := by gcongr; linarith
-    _ = ε := by field
+    _ = ε := by field_simp
 
 /-- If `f` is Lipschitz on a set containing `g '' uIcc a b` and `g` is absolutely continuous on
 `uIcc a b`, then `f ∘ g` is absolutely continuous on `uIcc a b`. -/
@@ -377,7 +377,7 @@ theorem boundedVariationOn (hf : AbsolutelyContinuousOnInterval f a b) :
   set δ' := (b - a) / ((n : ℝ) + 1)
   have hδ₃ : δ' < δ := by
     dsimp only [δ']
-    convert! mul_lt_mul_of_pos_right hn hab₁ using 1 <;> field
+    convert! mul_lt_mul_of_pos_right hn hab₁ using 1 <;> field_simp
   have h_mono : Monotone fun (i : ℕ) ↦ a + ↑i * δ' := by
     apply Monotone.const_add
     apply Monotone.mul_const Nat.mono_cast

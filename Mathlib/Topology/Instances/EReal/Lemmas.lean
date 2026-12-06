@@ -530,7 +530,7 @@ private lemma continuousAt_mul_top_pos {a : ℝ} (h : 0 < a) :
     have key := mul_le_mul_of_nonneg_left (le_of_lt p2_gt) (le_of_lt p1_pos)
     replace lock := le_trans lock key
     apply lt_of_lt_of_le _ lock
-    have key : 2 * max (x + 1) 0 / a * (a / 2) = max (x + 1) 0 := by field
+    have key : 2 * max (x + 1) 0 / a * (a / 2) = max (x + 1) 0 := by field_simp
     rw [← EReal.coe_mul, EReal.coe_lt_coe_iff, key]
     exact lt_max_of_lt_left (lt_add_one x)
   · exact IsOpen.prod isOpen_Ioi isOpen_Ioi

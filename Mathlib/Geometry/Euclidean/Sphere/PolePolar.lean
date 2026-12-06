@@ -120,7 +120,7 @@ lemma mem_polar_iff_inner {s : Sphere P} {p₁ p₂ : P} {hp₂ : p₂ ≠ s.cen
     (div_ne_zero (pow_ne_zero 2 hd))]
   nth_rw 2 [← sub_eq_zero]
   convert Iff.rfl using 2
-  field [dist_ne_zero.2 hp₂]
+  field_simp [dist_ne_zero.2 hp₂]
 
 /-- **La Hire's theorem**: `p₁` lies on the polar of `p₂` if and only if `p₂` lies on the polar of
 `p₁`. -/

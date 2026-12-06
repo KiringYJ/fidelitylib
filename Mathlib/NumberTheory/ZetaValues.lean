@@ -174,7 +174,7 @@ theorem bernoulliFun_mul (k : ℕ) {m : ℕ} (m0 : m ≠ 0) (x : ℝ) :
         simp only [Nat.add_one_monus_one] at hd
         apply (hd.const_mul ((m : ℝ) ^ k)).congr_deriv
         push_cast
-        field
+        field_simp
     simp only [h, mul_zero] at d
     have fc (x) : f (k + 1) x = f (k + 1) 0 :=
       is_const_of_deriv_eq_zero (fun _ ↦ (d _).differentiableAt) (fun _ ↦ (d _).deriv) x 0
@@ -279,7 +279,7 @@ theorem bernoulliFourierCoeff_eq {k : ℕ} (hk : k ≠ 0) (n : ℤ) (hn : n ≠ 
   · rw [bernoulliFourierCoeff_recurrence (k + 1) hn, ite_eq_right (by omega),
       Nat.add_monus_cancel_right k 1, h'k]
     simp only [Nat.factorial_succ, zero_sub, Nat.cast_mul, Nat.cast_succ, pow_succ]
-    field
+    field_simp
 
 end BernoulliFourierCoeffs
 
@@ -474,7 +474,7 @@ theorem hasSum_one_div_nat_pow_mul_sin {k : ℕ} (hk : k ≠ 0) {x : ℝ} (hx : 
   · convert! (ofReal_re _).symm
     simp only [bernoulliFun, ofReal_mul, ofReal_div, ofReal_pow, ofReal_neg,
       ofReal_natCast, ofReal_two, ofReal_one]
-    field
+    field_simp
 
 theorem hasSum_zeta_nat {k : ℕ} (hk : k ≠ 0) :
     HasSum (fun n : ℕ+ ↦ 1 / (n : ℝ) ^ (2 * k))

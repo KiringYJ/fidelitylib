@@ -205,7 +205,7 @@ theorem exists_ne_zero_mem_ideal_of_norm_le_mul_sqrt_discr (I : (FractionalIdeal
   have hfour : (4 : ℝ) ^ nrComplexPlaces K = ((2 : ℝ) ^ nrComplexPlaces K) ^ 2 := by
     rw [show (4 : ℝ) = 2 ^ 2 by norm_num, ← pow_mul, mul_comm 2, pow_mul]
   simp only [hquot, htwo, div_pow₀, inv_pow₀, hfour]
-  field
+  field_simp
 
 theorem exists_ne_zero_mem_ringOfIntegers_of_norm_le_mul_sqrt_discr :
     ∃ (a : 𝓞 K), a ≠ 0 ∧
@@ -298,7 +298,7 @@ theorem abs_discr_ge (h : 1 < finrank ℚ K) :
           ring
         · rw [_root_.le_div_iff₀ (by positivity), pow_succ]
           convert! (mul_le_mul h_m this (by positivity) (by positivity)) using 1
-          field
+          field_simp
       refine le_trans (le_of_eq (by simp [field]; norm_num)) (one_add_mul_le_pow ?_ (2 * m))
       exact le_trans (by norm_num : (-2 : ℝ) ≤ 0) (by positivity)
 

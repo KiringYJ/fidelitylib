@@ -478,7 +478,7 @@ theorem abs_psi_sub_theta_le_sqrt_mul_log {x : ℝ} (hx : 1 ≤ x) :
   _ ≤ (log x / log 2) * (log 4 * √x) := by
     gcongr
     exact le_trans (Nat.cast_le.mpr (Nat.monus_le _ 1)) (floor_le (by bound))
-  _ = (log 4 / log 2) * x.sqrt * x.log := by field
+  _ = (log 4 / log 2) * x.sqrt * x.log := by field_simp
   _ = _ := by
     congr
     rw [(by norm_num : (4 : ℝ) = 2 ^ 2), Real.log_pow]
@@ -586,7 +586,7 @@ private theorem psi_pow_eq_sum_b (hx : 0 ≤ x) : ∃ M, ∀ N ≥ M,
   congr 1
   push_cast
   field_simp
-  ring
+  ring_nf
 
 private theorem sum_b_eq_b_add_sum_add_sum_add_sum (N : ℕ) :
     ∑ n ∈ range (1 + 6 * N), b x n =

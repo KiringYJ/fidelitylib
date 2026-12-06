@@ -148,7 +148,7 @@ private lemma F_eq_mul (B : BadChar N) {s : ℂ} (hs : s ≠ 1) :
   have hsub : s - 1 ≠ 0 := sub_ne_zero.mpr hs
   rw [F, dslope_of_ne _ hs, slope_def_field, B.hχ, sub_zero, ← HurwitzZeta.hurwitzZeta_zero,
     HurwitzZeta.hurwitzZeta_eq_regularPart_add hs]
-  field
+  field_simp
 
 /-- `B.F` agrees with the L-series of `zetaMul χ` on `1 < s.re`. -/
 private lemma F_eq_LSeries (B : BadChar N) {s : ℂ} (hs : 1 < s.re) :

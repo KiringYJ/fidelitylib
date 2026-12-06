@@ -76,7 +76,7 @@ lemma eval_T_real_node {n i : ℕ} (hi : i ∈ Finset.Iic n) :
     (T ℝ n).eval (node n i (by have := Finset.mem_Iic.mp hi; omega)) = (-1) ^ i := by
   rcases eq_or_ne n 0 with rfl | hn
   · simp [show i = 0 by simpa using Finset.mem_Iic.mp hi]
-  have h : (n : ℤ) * (i * π / (n : ℝ)) = i * π := by norm_cast; field
+  have h : (n : ℤ) * (i * π / (n : ℝ)) = i * π := by norm_cast; field_simp
   rw [node_of_ne_zero hn, T_real_cos, h, cos_nat_mul_pi]
 
 /-- The grid of the `n + 1` interpolation nodes. -/

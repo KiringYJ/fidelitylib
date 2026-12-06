@@ -9,7 +9,7 @@ the repository; local validation does not establish a successful hosted run.
 
 | Workflow | Events | Checks |
 | --- | --- | --- |
-| `fidelity-ci.yml` | Push to `main`, PR to `main`, manual, reusable call | Workflow inventory, generated imports, source style, library build with warnings as errors, `MathlibTest`, `FidelityTest`, `Archive`, `Counterexamples`, `Wanted`, companion operator audits, test driver, environment linters |
+| `fidelity-ci.yml` | Push to `main`, PR to `main`, manual, reusable call | Workflow inventory, generated imports, source style, library build that rejects informational messages and warnings, `MathlibTest`, `FidelityTest`, `Archive`, `Counterexamples`, `Wanted`, companion operator audits, test driver, environment linters |
 | `fidelity-proof-check.yml` | Monday at 02:23 UTC, manual | All Fidelity CI checks, fresh-kernel replay of `Mathlib` and `Batteries`, Mathlib test executable |
 | `actionlint.yml` | Changes under `.github/` on `main` pushes and PRs, manual | Workflow syntax, expressions, shell snippets, SHA-pinned action references |
 | `pre-commit.yml` | Push to `main`, PR to `main`, manual | Repository pre-commit hooks, without automated writeback |
@@ -22,7 +22,7 @@ on the first unsuccessful check:
 ```shell
 lake exe cache get --cache-from=master,legacy
 lake exe mk_all --check
-lake build --wfail
+lake build --iofail
 lake build MathlibTest FidelityTest Archive Counterexamples Wanted
 python3 scripts/operator_fidelity_packages.py
 lake test

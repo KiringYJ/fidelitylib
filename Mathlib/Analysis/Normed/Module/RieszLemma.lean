@@ -103,7 +103,7 @@ theorem riesz_lemma_of_norm_lt {c : 𝕜} (hc : 1 < ‖c‖) {R : ℝ} (hR : ‖
   set y' := d⁻¹ • y
   have yy' : y = d • y' := by simp [y', smul_inv_smul₀]
   calc
-    1 = ‖c‖ / R * (R / ‖c‖) := by field
+    1 = ‖c‖ / R * (R / ‖c‖) := by field_simp
     _ ≤ ‖c‖ / R * ‖d • x‖ := by gcongr
     _ = ‖d‖ * (‖c‖ / R * ‖x‖) := by
       simp only [norm_smul]

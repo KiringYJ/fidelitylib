@@ -521,7 +521,7 @@ lemma riemannZeta₁_one : riemannZeta₁ 1 = 1 := by simp [riemannZeta₁]
 lemma riemannZeta_eq_inv_sub_mul {s : ℂ} (hs : s ≠ 1) :
     riemannZeta s = (s - 1)⁻¹ * riemannZeta₁ s := by
   rw [riemannZeta, HurwitzZeta.hurwitzZetaEven_eq_regularPart_add hs, riemannZeta₁]
-  field
+  field_simp
 
 @[simp]
 lemma deriv_riemannZeta₁_one : deriv riemannZeta₁ 1 = γ := by
@@ -562,7 +562,7 @@ theorem riemannZeta_conj (s : ℂ) {hs : s ≠ 1} :
     simp only [map_div₀, map_one, hp]
   have hnorm (z : ℂ) (hz : z ≠ 1) : riemannZeta₁ z = (z - 1) * riemannZeta z := by
     rw [riemannZeta_eq_inv_sub_mul hz]
-    field
+    field_simp
   have hg : Differentiable ℂ (fun z ↦ conj (riemannZeta₁ (conj z))) :=
     fun z ↦ differentiableAt_conj_conj_iff.mpr (differentiable_riemannZeta₁ (conj z))
   have hgz (z : ℂ) (hz : 1 < z.re) : conj (riemannZeta₁ (conj z)) = riemannZeta₁ z := by
@@ -802,7 +802,7 @@ lemma log_deriv_riemannZeta_eq_neg_inv_sub_add_at {s : ℂ} (hs : s ≠ 1)
   have hD := deriv_riemannZeta_eq_neg_inv_sub_sq_mul_add hs
   have hV := riemannZeta_eq_inv_sub_mul hs
   simp only [hD, hV]
-  field
+  field_simp
 
 lemma log_deriv_riemannZeta_eq_neg_inv_sub_add :
     ∀ᶠ s : Z in comap (fun s : Z ↦ (s : ℂ)) (𝓝 1),

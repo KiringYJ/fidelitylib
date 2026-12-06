@@ -117,7 +117,7 @@ lemma WeakFEPair.h_feq' (P : WeakFEPair E) (x : ℝ) (hx : 0 < x) :
   have hcoef : (Checked.inv P.ε P.hε.isUnit * ↑(x ^ P.k)) *
       (P.ε * ↑((1 / x) ^ P.k)) = 1 := by
     rw [one_div₀, inv_rpow hx.le, ofReal_inv]
-    field [P.hε, (rpow_pos_of_pos hx _).ne']
+    field_simp [P.hε, (rpow_pos_of_pos hx _).ne']
   rw [hcoef, one_smul]
 
 /-- The hypotheses are symmetric in `f` and `g`, with the constant `ε` replaced by `ε⁻¹`. -/
@@ -185,7 +185,7 @@ lemma hf_zero (r : ℝ) :
   have hden : 0 < Checked.inv ‖P.ε‖ hε.isUnit * x ^ P.k :=
     mul_pos (inv_pos.mpr (norm_pos_iff.mpr P.hε)) (rpow_pos_of_pos hx _)
   convert (le_div_iff₀' hden).mpr hC' using 1
-  field [hε, hpow.ne_zero]
+  field_simp [hε, hpow.ne_zero]
 
 /-- Power asymptotic for `f - f₀` as `x → 0`. -/
 lemma hf_zero' : (fun x : ℝ ↦ P.f x - P.f₀) =O[𝓝[>] 0] (· ^ (-P.k)) := by

@@ -212,7 +212,7 @@ private theorem tendsto_succ_norm_div_norm {r r' : ℝ≥0} (hr' : r' ≠ 0)
   change (‖c n.1.succ‖ / ‖c n.1‖) * (r' : ℝ) =
     ‖‖c (n.1 + 1)‖ * (r' : ℝ) ^ (n.1 + 1)‖ / ‖‖c n.1‖ * (r' : ℝ) ^ n.1‖
   simp only [norm_mul, norm_norm, norm_pow, NNReal.norm_eq, pow_succ]
-  field
+  field_simp
 
 private theorem eventually_ne_zero_of_ratio_pos {r : ℝ≥0} (hr : r ≠ 0)
     (hf : ∃ᶠ n in atTop, c n ≠ 0)
@@ -368,7 +368,7 @@ theorem ofScalars_radius_eq_zero_of_tendsto [NormOneClass E]
         2 * (‖c n‖ * (r : ℝ) ^ n) =
             (2 * (r : ℝ)⁻¹ * ‖c n‖) * (r : ℝ) ^ (n + 1) := by
           rw [pow_succ]
-          field
+          field_simp
         _ ≤ ‖c (n + 1)‖ * (r : ℝ) ^ (n + 1) :=
           mul_le_mul_of_nonneg_right hineq (pow_nonneg r.coe_nonneg _)
 

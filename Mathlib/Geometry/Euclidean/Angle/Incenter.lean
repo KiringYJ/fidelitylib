@@ -317,7 +317,7 @@ lemma two_mul_angle_incenter {i₁ i₂ i₃ : Fin 3} (h₁₂ : i₁ ≠ i₂) 
       (angle (t.points i₂) (t.points i₁) (t.points i₃)
       (t.independent.injective.ne h₁₂.symm) (t.independent.injective.ne h₁₃.symm)) := by
   rw [t.angle_incenter_eq_angle_div_two h₁₂ h₁₃ h₂₃]
-  field
+  field_simp
 
 /-- The incenter of a triangle bisects the angle at a vertex. -/
 lemma angle_incenter {i₁ i₂ i₃ : Fin 3} (h₁₂ : i₁ ≠ i₂) (h₁₃ : i₁ ≠ i₃)
@@ -359,7 +359,7 @@ lemma two_mul_angle_excenter_singleton {i₁ i₂ i₃ : Fin 3} (h₁₂ : i₁ 
       (angle (t.points i₂) (t.points i₁) (t.points i₃)
       (t.independent.injective.ne h₁₂.symm) (t.independent.injective.ne h₁₃.symm)) := by
   rw [t.angle_excenter_singleton_eq_angle_div_two h₁₂ h₁₃ h₂₃]
-  field
+  field_simp
 
 /-- The excenter of a triangle opposite a vertex bisects the angle at that vertex. -/
 lemma angle_excenter_singleton {i₁ i₂ i₃ : Fin 3} (h₁₂ : i₁ ≠ i₂) (h₁₃ : i₁ ≠ i₃)
@@ -402,7 +402,7 @@ lemma two_mul_angle_excenter_singleton_eq_angle_add_pi {i₁ i₂ i₃ : Fin 3} 
       (angle (t.points i₁) (t.points i₂) (t.points i₃)
       (t.independent.injective.ne h₁₂) (t.independent.injective.ne h₂₃.symm)) + π := by
   rw [t.angle_excenter_singleton_eq_angle_add_pi_div_two h₁₂ h₁₃ h₂₃]
-  field
+  field_simp
 
 /-- The excenter of a triangle opposite a vertex bisects the angle at another vertex. -/
 lemma angle_excenter_singleton_eq_pi_sub_angle_div_two {i₁ i₂ i₃ : Fin 3} (h₁₂ : i₁ ≠ i₂)
@@ -435,7 +435,7 @@ lemma two_mul_angle_excenter_singleton_eq_pi_sub_angle {i₁ i₂ i₃ : Fin 3} 
       π - (angle (t.points i₃) (t.points i₂) (t.points i₁)
       (t.independent.injective.ne h₂₃.symm) (t.independent.injective.ne h₁₂)) := by
   rw [t.angle_excenter_singleton_eq_pi_sub_angle_div_two h₁₂ h₁₃ h₂₃]
-  field
+  field_simp
 
 /-- The excenter of a triangle opposite a vertex bisects the angle at another vertex. -/
 lemma angle_excenter_singleton_sub {i₁ i₂ i₃ : Fin 3} (h₁₂ : i₁ ≠ i₂) (h₁₃ : i₁ ≠ i₃)

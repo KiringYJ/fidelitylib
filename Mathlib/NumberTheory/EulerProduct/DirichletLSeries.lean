@@ -256,7 +256,7 @@ private lemma vonMangoldtLogCoefficients_prime_pow {p k : ℕ} (hp : p.Prime) (h
   rw [vonMangoldtLogCoefficients, dite_eq_left h, vonMangoldt_apply_pow hk,
     vonMangoldt_apply_prime hp]
   simp only [hlogPow]
-  field
+  field_simp
 
 private lemma vonMangoldtLogCoefficients_mem_Icc (n : ℕ) :
     vonMangoldtLogCoefficients n ∈ Set.Icc (0 : ℝ) 1 := by

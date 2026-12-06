@@ -134,7 +134,7 @@ theorem logDeriv_riemannZeta_one_sub {s : ℂ} (hs : ∀ n : ℤ, s ≠ n)
           deriv riemannZeta₁ s / riemannZeta₁ s := by
     calc
       _ = (deriv riemannZeta₁ (1 - s) * (-1) * (s - 1) + riemannZeta₁ (1 - s)) /
-          (riemannZeta₁ (1 - s) * (s - 1)) := by field
+          (riemannZeta₁ (1 - s) * (s - 1)) := by field_simp
       _ = ((-1 * F s + -s * dF) * riemannZeta₁ s + -s * F s * deriv riemannZeta₁ s) /
           (-s * F s * riemannZeta₁ s) := by
         simp only [hEq.eq_of_nhds, hD]

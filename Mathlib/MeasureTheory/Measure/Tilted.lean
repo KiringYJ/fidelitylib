@@ -230,7 +230,7 @@ lemma tilted_tilted (g : α → ℝ) {hf : IsUnit (∫ x, exp (f x) ∂μ)}
   apply eq_div_iff_mul_eq.mpr
   simp only [hnorm]
   rw [Pi.add_apply, exp_add]
-  field
+  field_simp
 
 lemma tilted_comm {g : α → ℝ} {hf : IsUnit (∫ x, exp (f x) ∂μ)}
     {hg : IsUnit (∫ x, exp (g x) ∂μ)} {hfg : IsUnit (∫ x, exp ((f + g) x) ∂μ)} :
@@ -300,7 +300,7 @@ lemma rnDeriv_tilted_right (μ ν : Measure α) [SigmaFinite μ] [SigmaFinite ν
     rw [← ENNReal.ofReal_inv_of_pos (div_pos (exp_pos _) hpos), exp_neg]
     congr 1
     apply inv_eq_of_mul_eq_one_right₀
-    field
+    field_simp
 
 lemma toReal_rnDeriv_tilted_right (μ ν : Measure α) [SigmaFinite μ] [SigmaFinite ν]
     {h : IsUnit (∫ x, exp (f x) ∂ν)} :

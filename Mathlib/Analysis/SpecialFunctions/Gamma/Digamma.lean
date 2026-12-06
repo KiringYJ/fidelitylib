@@ -201,7 +201,7 @@ theorem digamma_two_mul {s : ℂ} (hs : ∀ m : ℕ, 2 * s ≠ -(m : ℂ)) :
     simp only [digamma_def, logDeriv_apply]
     apply mul_right_cancel₀ (mul_ne_zero hg₀ hg₁)
     calc
-      _ = deriv Gamma s * Gamma (s + 1 / 2) + Gamma s * deriv Gamma (s + 1 / 2) := by field
+      _ = deriv Gamma s * Gamma (s + 1 / 2) + Gamma s * deriv Gamma (s + 1 / 2) := by field_simp
       _ = (deriv Gamma (2 * s) * 2 * w s + Gamma (2 * s) * (-2 * log 2 * w s)) * √π := hD
       _ = _ := by rw [Gamma_mul_Gamma_add_half]; unfold w; field
   linear_combination (-1 / 2 : ℂ) * heq

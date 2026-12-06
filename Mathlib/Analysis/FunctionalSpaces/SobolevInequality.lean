@@ -541,7 +541,7 @@ theorem eLpNorm_le_eLpNorm_fderiv_of_eq_inner {u : E → F'}
     apply NNReal.coe_injective
     rw [NNReal.coe_mul, h0γ, hn.coe.conjugate_eq, hp'R]
     simp only [NNReal.coe_natCast]
-    field
+    field_simp
   have h3γ : ((γ : ℝ) - 1) * q = p' := by
     rw [h0γ, hq.conjugate_eq, hp'R]
     field

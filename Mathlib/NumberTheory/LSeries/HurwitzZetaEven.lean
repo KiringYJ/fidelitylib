@@ -374,7 +374,7 @@ lemma completedCosZeta_eq (a : UnitAddCircle) (s : ℂ)
     field
   · simp [completedCosZeta, completedCosZeta₀, WeakFEPair.Λ, WeakFEPair.symm,
       hurwitzEvenFEPair, ha]
-    field
+    field_simp
 
 /-!
 ## Parity and functional equations
@@ -642,7 +642,7 @@ lemma completedCosZeta_residue_zero (a : UnitAddCircle) :
     rw [completedCosZeta_eq]
     simp only [dite_eq_right ha, sub_zero]
     simp only [Function.comp_apply]
-    field
+    field_simp
 
 end FEPair
 
@@ -702,7 +702,7 @@ lemma hasSum_int_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
   apply (e.hasSum_iff.mpr hbase).congr_fun
   intro n
   simp only [c, e, Function.comp_def, Equiv.subtypeEquivRight_apply, ← Int.cast_abs, ofReal_intCast]
-  field
+  field_simp
 
 /-- The completed cosine zeta series, indexed by the positive integers. -/
 lemma hasSum_nat_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
@@ -716,7 +716,7 @@ lemma hasSum_nat_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     Int.cast_natCast, Int.cast_neg, abs_neg, Nat.abs_cast, mul_neg]
   rw [show -(2 * π * a * (n : ℕ)) * I = -(2 * π * I * a * (n : ℕ)) by ring,
     show 2 * π * a * (n : ℕ) * I = 2 * π * I * a * (n : ℕ) by ring]
-  field
+  field_simp
 
 /-- The completed even Hurwitz zeta series, omitting its zero frequencies. -/
 lemma hasSum_int_completedHurwitzZetaEven (a : ℝ) {s : ℂ} (hs : 1 < re s) :
@@ -767,7 +767,7 @@ lemma hasSum_int_completedHurwitzZetaEven (a : ℝ) {s : ℂ} (hs : 1 < re s) :
   simp only [apply_ite ofReal, ofReal_one, ofReal_zero] at hbase
   apply hbase.congr_fun
   intro n
-  field
+  field_simp
 /-!
 ## The un-completed even Hurwitz zeta
 -/
@@ -792,7 +792,7 @@ lemma differentiableAt_update_of_residue
       ring
     · simp only [zero_add, reciprocalGammaℝ_two]
       congr 1
-      field
+      field_simp
   rcases ne_or_eq s 0 with hs | rfl
   · -- Easy case : `s ≠ 0`
     refine (claim s hs hs').congr_of_eventuallyEq ?_
@@ -840,7 +840,9 @@ lemma hurwitzZetaEven_apply_zero (a : UnitAddCircle) :
   simp only [hurwitzZetaEven, hurwitzZetaEvenRegularPart,
     (reciprocalGammaℝ_eq_zero_iff (s := 0)).mpr ⟨0, by simp⟩, mul_zero, zero_add,
     reciprocalGammaℝ_two, zero_sub, zero_div, add_zero]
-  split_ifs <;> field
+  split_ifs
+  · field_simp
+  · simp
 
 lemma hurwitzZetaEven_def_of_ne_or_ne {a : UnitAddCircle} {s : ℂ}
     {hs : s ≠ 1} (h : a ≠ 0 ∨ s ≠ 0) :
@@ -914,7 +916,7 @@ lemma hurwitzZetaEven_residue_one (a : UnitAddCircle) :
   apply hlim.congr
   intro s
   simp only [Function.comp_apply, Pi.mul_apply, Pi.sub_apply, id_eq, hurwitzZetaEven]
-  field
+  field_simp
 
 /-- Removing the principal part has a finite limit at one. The quotient is evaluated only
 on its actual domain; the limit is the value of the entire regular part. -/
@@ -955,7 +957,7 @@ lemma hasSum_int_hurwitzZetaEven (a : ℝ) {s : ℂ} (hs : 1 < re s) :
   apply ((hasSum_int_completedHurwitzZetaEven a hs).mul_right (reciprocalGammaℝ s)).congr_fun
   intro n
   rw [reciprocalGammaℝ_eq_inv hreg]
-  field
+  field_simp
 
 /-- Splitting the integer Hurwitz series at zero gives two independent denominator domains.
 In particular, when an endpoint term is omitted from one branch, the other branch survives. -/
@@ -1123,7 +1125,7 @@ lemma hasSum_int_cosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
   apply ((hasSum_int_completedCosZeta a hs).mul_right (reciprocalGammaℝ s)).congr_fun
   intro n
   rw [reciprocalGammaℝ_eq_inv hreg]
-  field
+  field_simp
 
 /-- The cosine zeta series on the positive integers. -/
 lemma hasSum_nat_cosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
@@ -1136,7 +1138,7 @@ lemma hasSum_nat_cosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     Int.cast_natCast, Int.cast_neg, abs_neg, Nat.abs_cast, mul_neg]
   rw [show -(2 * π * a * (n : ℕ)) * I = -(2 * π * I * a * (n : ℕ)) by ring,
     show 2 * π * a * (n : ℕ) * I = 2 * π * I * a * (n : ℕ) by ring]
-  field
+  field_simp
 
 /-- The cosine zeta Dirichlet series. -/
 lemma LSeriesHasSum_cos (a : ℝ) {s : ℂ} (hs : 1 < re s) :

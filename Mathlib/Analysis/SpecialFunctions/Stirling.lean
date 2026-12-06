@@ -62,7 +62,7 @@ local notation "stirlingSucc" => (stirlingSeq ∘ Nat.succPNat)
 theorem stirlingSeq_one : stirlingSeq 1 = exp 1 / √2 := by
   unfold stirlingSeq
   simp only [PNat.val_ofNat, cast_one, mul_one, pow_one, factorial_one]
-  field
+  field_simp
 
 theorem log_stirlingSeq_formula (n : ℕ+) :
     log (stirlingSeq n) =
@@ -87,8 +87,8 @@ theorem log_stirlingSeq_sdiff_hasSum (m : ℕ) :
     dsimp only [f]
     rw [← pow_mul, pow_add]
     push_cast
-    field
-  · have h (x) (hx : x ≠ (0 : ℝ)) : 1 + x⁻¹ = (x + 1) / x := by field
+    field_simp
+  · have h (x) (hx : x ≠ (0 : ℝ)) : 1 + x⁻¹ = (x + 1) / x := by field_simp
     simp (disch := positivity) only [Function.comp_apply, log_stirlingSeq_formula,
       Nat.succPNat_coe, log_div, log_mul, log_exp,
       factorial_succ, cast_mul, cast_succ, range_one, sum_singleton, h]
@@ -249,7 +249,7 @@ theorem tendsto_self_div_two_mul_self_add_one :
   refine (hf.inv₀ (h0 := hunit) (ha := (by norm_num : (2 : ℝ) ≠ 0).isUnit)).congr fun n ↦ ?_
   have hn : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr n.pos.ne'
   dsimp only [f]
-  field
+  field_simp
 
 /-- For every positive `n`, we have the identity
 `(stirlingSeq n)^4 / (stirlingSeq (2*n))^2 * (n / (2 * n + 1)) = W n`, where `W n` is the

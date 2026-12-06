@@ -823,7 +823,7 @@ theorem integral_sub_zpow_of_ne {n : ℤ} (hn : n ≠ -1) (c w : ℂ) (R : ℝ) 
     · rfl
     · rw [dite_eq_right (by omega : n + 1 ≠ 0)]
       simp [g, x, deriv_circleMap, smul_eq_mul, Int.cast_add, mul_assoc, mul_comm]
-      field
+      field_simp
   have hg : Continuous g := ((continuous_circleMap _ _).sub continuous_const).zpow₀ n
   have hdcont : Continuous (fun θ ↦ deriv (circleMap c R) θ • g θ) := by
     simp_rw [deriv_circleMap]

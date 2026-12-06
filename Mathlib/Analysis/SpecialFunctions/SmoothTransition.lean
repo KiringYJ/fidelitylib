@@ -151,7 +151,7 @@ theorem hasDerivAt_polynomial_eval_inv_mul (p : ℝ[X]) (x : ℝ) :
         apply (mul_left_injective₀ hx.ne')
         change deriv g x id * x = (-(x⁻¹) ^ 2) * x
         rw [show deriv g x id * x = -x⁻¹ by linarith]
-        field
+        field_simp
       exact hder ▸ hd
     have hcom := ((p.hasDerivAt (g x)).mul (hasDerivAt_neg _).exp).scomp x hdg
     change HasDerivAt (fun y ↦ p.eval (g y) * exp (-(g y))) _ x at hcom

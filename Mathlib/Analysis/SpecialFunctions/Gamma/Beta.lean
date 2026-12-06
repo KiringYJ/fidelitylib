@@ -485,7 +485,7 @@ theorem Gamma_mul_Gamma_one_sub (z : ℂ) (hs : sin (π * z) ≠ 0) :
     have h := GammaSeq_mul z hn (fun j _ ↦ hz j) (fun j _ ↦ hz' j)
     simp only [Function.comp_apply]
     apply (div_eq_iff (hb := (hden n).isUnit)).mpr
-    have hpi (w : ℂ) : π * z * w / (π : ℂ) = z * w := by field
+    have hpi (w : ℂ) : π * z * w / (π : ℂ) = z * w := by field_simp
     simpa only [add_sub_assoc, hpi] using h.symm
   apply (eq_div_iff (hb := hs.isUnit)).mpr
   have := congrArg (fun x : ℂ ↦ x * π) heq
@@ -681,7 +681,7 @@ theorem reciprocalGamma_mul_reciprocalGamma_one_sub (s : ℂ) :
           reciprocalGamma_mul_Gamma (hregular (mul_ne_zero_iff.mp hg).2), one_mul]
       _ = sin (π * s) / (π : ℂ) * (Gamma s * Gamma (1 - s)) := by
         rw [Gamma_mul_Gamma_one_sub s hsin]
-        field
+        field_simp
 
 /-- The reciprocal Gamma recurrence holds everywhere, including at its zeros. -/
 theorem reciprocalGamma_eq_self_mul_reciprocalGamma_add_one (s : ℂ) :
@@ -871,7 +871,7 @@ theorem reciprocalGamma_mul_reciprocalGamma_add_half (s : ℂ) :
     1 = (reciprocalGamma (2 * (t : ℂ)) * Gamma (2 * (t : ℂ))) *
         ((2 : ℂ) ^ (2 * (t : ℂ) - 1) * (2 : ℂ) ^ (1 - 2 * (t : ℂ))) := by
       rw [reciprocalGamma_mul_Gamma httwo, hp, one_mul]
-    _ = _ := by field
+    _ = _ := by field_simp
 
 theorem Gamma_mul_Gamma_add_half (s : ℂ) :
     Gamma s * Gamma (s + 1 / 2) = Gamma (2 * s) * (2 : ℂ) ^ (1 - 2 * s) * ↑(√π) := by

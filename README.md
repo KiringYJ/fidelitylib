@@ -85,13 +85,13 @@ cd mathlib-fidelity
 git remote add upstream https://github.com/leanprover-community/mathlib4.git
 git fetch upstream
 lake exe cache get
-lake build
+lake build --iofail
 ```
 
 For a focused build or the test suite:
 
 ```shell
-lake build Mathlib.Import.Path
+lake build --iofail Mathlib.Import.Path
 lake test
 ```
 

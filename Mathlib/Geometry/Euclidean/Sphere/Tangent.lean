@@ -501,7 +501,7 @@ lemma isExtTangent_iff_dist_center {s₁ s₂ : Sphere P} : s₁.IsExtTangent s�
         ?_, ?_, ?_⟩
       · simp only [mem_sphere, dist_lineMap_left, norm_div, Real.norm_eq_abs, h, abs_of_nonneg h₁,
           abs_of_nonneg (add_nonneg h₁ h₂)]
-        field
+        field_simp
       · simp only [mem_sphere, dist_lineMap_right, Real.norm_eq_abs, h]
         rw [one_sub_div (hb := hsum.isUnit), add_sub_cancel_left,
           abs_of_nonneg (div_nonneg h₂ (add_nonneg h₁ h₂)), div_mul_cancel₀]
@@ -536,10 +536,10 @@ lemma isIntTangent_iff_dist_center [Nontrivial V] {s₁ s₂ : Sphere P} : s₁.
       · simp only [mem_sphere, dist_lineMap_right, Real.norm_eq_abs, h,
           one_sub_div (hb := hr0.isUnit), abs_div, sub_sub_cancel_left, abs_neg,
           abs_of_nonneg h₁, ha]
-        field
+        field_simp
       · simp only [mem_sphere, dist_lineMap_left, norm_div, Real.norm_eq_abs, h, ha,
           abs_of_nonneg h₂]
-        field
+        field_simp
       · rw [wbtw_iff_left_eq_or_right_mem_image_Ici]
         simp only [Ne.symm h0, Set.mem_image, Set.mem_Ici, AffineMap.lineMap_eq_lineMap_iff,
           false_or, exists_eq_right]

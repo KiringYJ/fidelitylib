@@ -477,7 +477,7 @@ theorem doubling_lt_golden_ratio (hK₁ : 1 < K) (hKφ : K < φ)
         rw [show (φ - K) * (K - ψ) = 1 - (K - 1) * K by grind]
         apply (div_le_div_iff_of_pos_right (mul_pos hK₂' K_pos)).2
         linarith [ineq]
-      _ = l := by field
+      _ = l := by field_simp
   -- Second, let's show that the `z ∈ S` with many representations are in `H`.
   · gcongr
     simp only [subset_iff, mem_filter, Set.mem_toFinset, SetLike.mem_coe, and_imp]
@@ -635,9 +635,9 @@ private lemma exists_nonempty_isFragment (hK : K < 1) (hS : S.Nonempty) :
     rw [Nat.lt_iff_add_one_le] at hA
     calc
           κ + 1
-      _ = (κ + 1) / ((κ + 1) / (1 - K)) * ((κ + 1) / (1 - K)) := by field
+      _ = (κ + 1) / ((κ + 1) / (1 - K)) * ((κ + 1) / (1 - K)) := by field_simp
       _ < (κ + 1) / ((κ + 1) / (1 - K)) * (t + 1) := by gcongr; exact Nat.lt_floor_add_one _
-      _ = (1 - K) * (t + 1) := by field
+      _ = (1 - K) * (t + 1) := by field_simp
       _ ≤ (1 - K) * #A      := by norm_cast; gcongr
       _ ≤ ex A              := mul_card_le_expansion hS
   -- On the other hand, we essentially show that there are only finitely many possible values for
@@ -761,7 +761,7 @@ theorem card_mul_finset_lt_two {ε : ℝ} (hε₀ : 0 < ε) (hε₁ : ε ≤ 1) 
         _ = (1 - K) * #(H : Set G).toFinset := by ring
         _ ≤ ex (Set.toFinset H)             := mul_card_le_expansion hS
         _ ≤ (1 - ε / 2) * #S                := calc₁
-        _ = ε / 2 * ((2 / ε - 1) * #S)      := by field
+        _ = ε / 2 * ((2 / ε - 1) * #S)      := by field_simp
   -- To show the bound on `#Z`, we note that `#Z = #(HS) / #H` and show `#(HS) ≤ (2 / ε - 1) * #H`.
   case cardZ =>
     have hHpos : 0 < (#(H : Set G).toFinset : ℝ) := by
@@ -781,7 +781,7 @@ theorem card_mul_finset_lt_two {ε : ℝ} (hε₀ : 0 < ε) (hε₁ : ε ≤ 1) 
     -- where we used `calc₁` again.
     rw [← mul_le_mul_iff_right₀ (show 0 < 1 - K by linarith [hK])]
     suffices (1 - K) * #(Set.toFinset H * S) ≤ (1 - ε / 2) * #(H : Set G).toFinset by
-      apply le_of_le_of_eq this; simp [K]; field
+      apply le_of_le_of_eq this; simp [K]; field_simp
     rw [sub_mul, one_mul, sub_le_iff_le_add]
     calc
           (#(Set.toFinset H * S) : ℝ)

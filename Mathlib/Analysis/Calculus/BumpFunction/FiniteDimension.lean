@@ -534,7 +534,7 @@ instance (priority := 100) {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E
           _ = 1 - D ⟨R, hR⟩ := by dsimp [D]; field
       support := fun R hR => by
         have A : 0 < (R + 1) / 2 := by linarith
-        have he : scale ⟨R, hR⟩ = ((R + 1) / 2)⁻¹ := by dsimp [scale]; field
+        have he : scale ⟨R, hR⟩ = ((R + 1) / 2)⁻¹ := by dsimp [scale]; field_simp
         simp only [dite_eq_left hR, he, support_comp_inv_smul₀ A.ne', y_support _ (hDpos ⟨R, hR⟩)
           (hDlt ⟨R, hR⟩), _root_.smul_ball A.ne', Real.norm_of_nonneg A.le, smul_zero]
         refine congrArg (ball (0 : E)) ?_

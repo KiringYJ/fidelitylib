@@ -196,7 +196,7 @@ lemma hasSum_mellin_pi_mul_sq {a : ι → ℂ} {r : ι → ℝ} {F : Ioi (0 : �
     rw [← sq_abs (r i), ofReal_pow, ← cpow_nat_mul']
     · congr 1
       push_cast
-      field
+      field_simp
     all_goals rw [arg_ofReal_of_nonneg (abs_nonneg _)]; linarith [pi_pos]
   rw [div_eq_div_iff, hpow, Gammaℝ_def, neg_div₀]
 

@@ -83,7 +83,7 @@ theorem dist_inversion_center (c x : P) (R : ℝ) {hx : x ≠ c} :
   have hd : dist x c ≠ 0 := dist_ne_zero.2 hx
   rw [inversion, dist_vadd_left, norm_smul, Real.norm_of_nonneg (sq_nonneg _),
     ← dist_eq_norm_vsub]
-  field
+  field_simp
 
 /-- Distance from the center of an inversion to the image of a point under the inversion. -/
 theorem dist_center_inversion (c x : P) (R : ℝ) {hx : x ≠ c} :
@@ -178,7 +178,7 @@ theorem dist_inversion_mul_dist_center_eq (hx : x ≠ c) (hy : y ≠ c) :
       rw [inversion_inversion c hR y (hx := hy)]
     _ = R ^ 2 / dist (inversion c R y) c * dist x (inversion c R y) := by
       rw [dist_inversion_inversion hx hy']
-      field
+      field_simp
     _ = dist x (inversion c R y) * dist y c := by rw [hq, mul_comm]
 
 /-!

@@ -171,7 +171,7 @@ lemma tendsto_integral_inv_smul_of_tendsto_uniform (hf : LocallyIntegrableOn f (
   filter_upwards [hpos, huni δ' (by positivity)] with t ht_pos hbound
   have hlog_eq : log (b * t / (a * t)) = log (b / a) := by
     congr 1
-    field
+    field_simp
   calc dist (integralInvSMul f (a * t) (b * t)) (log (b / a) • V)
     _ = ‖integralInvSMul f (a * t) (b * t) - log (b / a) • V‖ := dist_eq_norm _ _
     _ = ‖integralInvSMul f (a * t) (b * t) - log (b * t / (a * t)) • V‖ := by rw [hlog_eq]

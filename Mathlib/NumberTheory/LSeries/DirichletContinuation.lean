@@ -198,7 +198,7 @@ lemma LFunction₁_eq_mul (χ : DirichletCharacter ℂ N) {s : ℂ} (hs : s ≠ 
   unfold LFunction₁ LFunction ZMod.LFunction
   split_ifs with hχ
   · simp [hχ]
-  · field
+  · field_simp
 
 private lemma LFunction₁_changeLevel {M N : ℕ} [NeZero M] [NeZero N] (hMN : M ∣ N)
     (χ : DirichletCharacter ℂ M) :
