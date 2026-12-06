@@ -929,7 +929,7 @@ theorem blocks_partial_sum {i : ℕ} (h : i < c.boundaries.card) :
     have A : i < c.blocks.length := by
       rw [c.card_boundaries_eq_succ_length] at h
       simp [blocks, Nat.lt_of_succ_lt_succ h]
-    have B : i < c.boundaries.card := lt_of_lt_of_le A (by simp [blocks, length, Nat.monus_le])
+    have B : i < c.boundaries.card := lt_of_lt_of_le A (by simp [blocks, length])
     rw [sum_take_succ _ _ A, IH B]
     simp only [blocks, List.getElem_ofFn, blocksFun]
     exact Nat.add_monus_cancel_of_le

@@ -326,7 +326,7 @@ theorem finAddFlip_apply_mk_left {k : ℕ} (h : k < m) (hk : k < m + n := Nat.lt
 theorem finAddFlip_apply_mk_right {k : ℕ} (h₁ : m ≤ k) (h₂ : k < m + n) :
     finAddFlip (⟨k, h₂⟩ : Fin (m + n)) = ⟨k ∸ m, by lia⟩ := by
   convert! @finAddFlip_apply_natAdd n ⟨k ∸ m, by lia⟩ m
-  simp [Nat.add_monus_cancel_of_le h₁]
+  simp [h₁]
 
 /-- Equivalence between `Fin m × Fin n` and `Fin (m * n)` -/
 @[simps]

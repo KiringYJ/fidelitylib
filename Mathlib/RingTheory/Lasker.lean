@@ -253,7 +253,7 @@ lemma _root_.InfIrred.isPrimary {N : Submodule R M} (h : InfIrred N) : N.IsPrima
     smul_mem' x y h := by simp [smul_comm _ x, N.smul_mem x h] }
   have hf : Monotone f := by
     intro n m hnm x hx
-    simpa [smul_smul, ← pow_add, Nat.monus_add_cancel_of_le hnm] using!
+    simpa [smul_smul, ← pow_add, hnm] using!
       N.smul_mem (a ^ (m ∸ n)) hx
   obtain ⟨n, hn⟩ := monotone_stabilizes_iff_noetherian.mpr ‹_› ⟨f, hf⟩
   rcases h with ⟨-, h⟩

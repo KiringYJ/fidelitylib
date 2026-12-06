@@ -92,7 +92,7 @@ theorem hasProd_powerSeriesMk_card_countRestricted {m : ℕ} (hm : 0 < m) :
       have : b + 1 < m := by grind
       simp [this]
     · exact (tsum_eq_sum fun b hb ↦
-        smul_eq_zero_of_left (by simpa [Nat.monus_le_iff_le_add] using hb) _).symm
+        smul_eq_zero_of_left (by simpa using hb) _).symm
   · simp_rw [genFun, countRestricted, card_filter, Finsupp.prod, prod_boole]
     simp
 

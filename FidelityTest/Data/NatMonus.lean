@@ -30,6 +30,23 @@ example {α : Type*} [LE α] [Add α] [Monus α] (a b c : α) :
 example (a b c : ℕ) : a ∸ b ≤ c ↔ a ≤ b + c := Nat.monus_le_iff
 example (a : ℕ) : Nat.monus a 0 = a := by simp
 
+example (a b c : ℕ) (h : a ∸ b ≤ c) : a ≤ c + b := by
+  simp at h
+  exact h
+
+example (a b : ℕ) : a ∸ b ≤ a := by simp
+example (a b : ℕ) (h : b ≤ a) : a ∸ b + b = a := by simp [h]
+example (a b : ℕ) (h : b ≤ a) : b + (a ∸ b) = a := by simp [h]
+example (a b : ℕ) : 0 < a ∸ b ↔ b < a := by simp
+example (a b : ℕ) : a ∸ b < a ↔ 0 < a ∧ 0 < b := by simp
+example (a b c : ℕ) (h : c ≤ b) : a + c + (b ∸ c) = a + b := by simp [h]
+example (a b c : ℕ) (h : c ≤ a) : a + b ∸ (a ∸ c) = b + c := by simp [h]
+example (a b : ℕ) (h : a ≤ b) : a ∸ b + b = b := by simp [h]
+example (a b : ℕ) : 0 ∸ b = 0 ∧ (a + b) ∸ b = a := by simp
+example (a b : ℕ) : a + b.succ ∸ 1 = a + b ∧ a.succ + b ∸ 1 = a + b := by simp
+example (a b : ℕ) [NeZero a] : a ∸ b % a + b % a = a := by simp
+example (a b : ℕ) (h : b ≤ a) : (a ∸ b).gcd a = b.gcd a ∧ a.gcd (a ∸ b) = a.gcd b := by simp [h]
+
 example (a b : ℕ) : a ∸ b ≤ a := by lia
 example (a b : ℕ) : Nat.monus a b ∸ 1 ≤ a := by lia
 example (a b : ℕ) : Nat.monus a b ≤ a := by grind

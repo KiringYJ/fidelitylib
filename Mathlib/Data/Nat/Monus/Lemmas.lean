@@ -26,9 +26,6 @@ grind_pattern monus_cases => a ∸ b
 
 theorem monus_le_self {a b : ℕ} : a ∸ b ≤ a := monus_le a b
 
-theorem monus_le_iff_le_add {a b c : ℕ} : a ∸ b ≤ c ↔ a ≤ c + b := by
-  rw [monus_le_iff, Nat.add_comm b c]
-
 theorem monus_le_of_le_add {a b c : ℕ} (h : a ≤ c + b) : a ∸ b ≤ c := Nat.sub_le_of_le_add h
 
 theorem le_add_of_monus_le {a b c : ℕ} (h : a ∸ b ≤ c) : a ≤ c + b := Nat.le_add_of_sub_le h
@@ -118,7 +115,7 @@ theorem le_of_monus_eq_zero {n m : ℕ} (h : n ∸ m = 0) : n ≤ m := Nat.le_of
 
 theorem monus_self_add (n m : ℕ) : n ∸ (n + m) = 0 := Nat.sub_self_add n m
 
-theorem monus_pos_iff_lt {n m : ℕ} : 0 < n ∸ m ↔ m < n := Nat.sub_pos_iff_lt
+@[simp] theorem monus_pos_iff_lt {n m : ℕ} : 0 < n ∸ m ↔ m < n := Nat.sub_pos_iff_lt
 
 theorem monus_pos_iff_not_le {a b : ℕ} : 0 < a ∸ b ↔ ¬ a ≤ b :=
   monus_pos_iff_lt.trans Nat.not_le.symm
@@ -173,7 +170,10 @@ theorem add_monus_add_right (n k m : ℕ) : n + k ∸ (m + k) = n ∸ m := Nat.a
 
 theorem monus_add_eq (a b c : ℕ) : a ∸ (b + c) = a ∸ b ∸ c := Nat.sub_add_eq a b c
 
-theorem add_monus_monus_cancel {a b c : ℕ} (h : c ≤ a) : a + b ∸ (a ∸ c) = b + c :=
+@[simp] theorem add_add_monus_cancel {a b c : ℕ} (h : c ≤ b) : a + c + (b ∸ c) = a + b := by
+  rw [Nat.add_assoc, Nat.add_monus_cancel_of_le h]
+
+@[simp] theorem add_monus_monus_cancel {a b c : ℕ} (h : c ≤ a) : a + b ∸ (a ∸ c) = b + c :=
   Nat.add_sub_sub_cancel h
 
 theorem monus_add_monus_cancel {a b c : ℕ} (hab : b ≤ a) (hcb : c ≤ b) : a ∸ b + (b ∸ c) = a ∸ c :=
@@ -242,13 +242,13 @@ theorem monus_mod_eq_zero_of_mod_eq {m k n : ℕ} (h : m % k = n % k) : (m ∸ n
 theorem monus_mul_mod {x k n : ℕ} (h : n * k ≤ x) : (x ∸ n * k) % n = x % n :=
   Nat.sub_mul_mod h
 
-theorem monus_mod_add_mod_cancel (a b : ℕ) [NeZero a] : a ∸ b % a + b % a = a :=
+@[simp] theorem monus_mod_add_mod_cancel (a b : ℕ) [NeZero a] : a ∸ b % a + b % a = a :=
   Nat.sub_mod_add_mod_cancel a b
 
-theorem gcd_self_monus_left {m n : ℕ} (h : n ≤ m) : (m ∸ n).gcd m = n.gcd m :=
+@[simp] theorem gcd_self_monus_left {m n : ℕ} (h : n ≤ m) : (m ∸ n).gcd m = n.gcd m :=
   Nat.gcd_self_sub_left h
 
-theorem gcd_self_monus_right {m n : ℕ} (h : n ≤ m) : m.gcd (m ∸ n) = m.gcd n :=
+@[simp] theorem gcd_self_monus_right {m n : ℕ} (h : n ≤ m) : m.gcd (m ∸ n) = m.gcd n :=
   Nat.gcd_self_sub_right h
 
 /-! ### Monus by one -/
@@ -257,10 +257,10 @@ theorem zero_monus_one : (0 : ℕ) ∸ 1 = 0 := zero_monus 1
 
 theorem add_one_monus_one (n : ℕ) : n + 1 ∸ 1 = n := succ_monus_one n
 
-theorem add_succ_monus_one (m n : ℕ) : m + n.succ ∸ 1 = m + n := by
+@[simp] theorem add_succ_monus_one (m n : ℕ) : m + n.succ ∸ 1 = m + n := by
   rw [Nat.add_succ, succ_monus_one]
 
-theorem succ_add_monus_one (n m : ℕ) : m.succ + n ∸ 1 = m + n := by
+@[simp] theorem succ_add_monus_one (n m : ℕ) : m.succ + n ∸ 1 = m + n := by
   rw [Nat.succ_add, succ_monus_one]
 
 theorem succ_monus_one_of_pos {n : ℕ} (h : 0 < n) : (n ∸ 1).succ = n := monus_add_cancel_of_le h

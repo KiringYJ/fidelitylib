@@ -446,7 +446,6 @@ theorem multichoose_eq : ∀ n k : ℕ, multichoose n k = (n + k ∸ 1).choose k
     have : (n + 1) + k < (n + 1) + (k + 1) := Nat.add_lt_add_left (Nat.lt_succ_self _) _
     rw [multichoose_succ_succ, Nat.add_comm, Nat.succ_add_monus_one, ← Nat.add_assoc,
       Nat.choose_succ_succ]
-    simp [multichoose_eq n (k + 1), multichoose_eq (n + 1) k,
-      Nat.add_succ_monus_one, Nat.succ_add_monus_one]
+    simp [multichoose_eq n (k + 1), multichoose_eq (n + 1) k]
 
 end Nat

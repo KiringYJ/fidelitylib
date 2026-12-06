@@ -312,7 +312,7 @@ theorem X_pow_order_mul_divXPowOrder {f : R⟦X⟧} :
   ext n
   rw [coeff_X_pow_mul']
   split_ifs with h
-  · simp [Nat.monus_add_cancel_of_le h]
+  · simp [h]
   · push Not at h
     rw [coeff_of_lt_order_toNat _ h]
 

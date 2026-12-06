@@ -137,7 +137,7 @@ lemma eq_shift_mul_X_pow_add_trunc (n : ℕ) (f : R⟦X⟧) :
   ext j
   rw [map_add, Polynomial.coeff_coe, coeff_mul_X_pow', coeff_trunc]
   simp_rw [← not_le, ite_not, ite_add_ite]
-  simp +contextual [Nat.monus_add_cancel_of_le]
+  simp +contextual
 
 /-- Split off the first `n` coefficients. -/
 lemma eq_X_pow_mul_shift_add_trunc (n : ℕ) (f : R⟦X⟧) :

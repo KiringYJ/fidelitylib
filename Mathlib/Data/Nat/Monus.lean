@@ -27,6 +27,10 @@ variable {a b c : ℕ}
 theorem monus_le_iff : a ∸ b ≤ c ↔ a ≤ b + c :=
   Monus.monus_le_iff a b c
 
+/-- The simp normal form of a natural monus inequality puts the subtrahend last. -/
+@[simp] theorem monus_le_iff_le_add : a ∸ b ≤ c ↔ a ≤ c + b := by
+  rw [monus_le_iff, Nat.add_comm b c]
+
 theorem lt_monus_iff : c < a ∸ b ↔ b + c < a := by
   rw [← Nat.not_le, ← Nat.not_le, monus_le_iff]
 
@@ -41,6 +45,14 @@ which would otherwise rewrite `0 ∸ b` after discharging `0 ≤ b`. -/
 
 @[simp] theorem monus_self (a : ℕ) : a ∸ a = 0 := Nat.sub_self a
 
+@[simp] theorem monus_lt_self_iff : a ∸ b < a ↔ 0 < a ∧ 0 < b := by
+  constructor
+  · intro h
+    refine ⟨Nat.zero_lt_of_lt h, Nat.pos_of_ne_zero ?_⟩
+    rintro rfl
+    simp at h
+  · exact fun ⟨ha, hb⟩ => monus_lt ha hb
+
 @[simp] theorem succ_monus_succ (a b : ℕ) : a.succ ∸ b.succ = a ∸ b :=
   Nat.succ_sub_succ_eq_sub a b
 
@@ -51,7 +63,9 @@ theorem monus_succ (a b : ℕ) : a ∸ b.succ = (a ∸ b) ∸ 1 := rfl
 theorem monus_monus (a b c : ℕ) : (a ∸ b) ∸ c = a ∸ (b + c) :=
   Nat.sub_sub a b c
 
-theorem add_monus_cancel_of_le (h : b ≤ a) : b + (a ∸ b) = a :=
+attribute [simp] monus_add_cancel_of_le
+
+@[simp] theorem add_monus_cancel_of_le (h : b ≤ a) : b + (a ∸ b) = a :=
   Nat.add_sub_cancel' h
 
 theorem monus_lt_monus_iff_right (h : c ≤ a) : a ∸ c < b ∸ c ↔ a < b := by

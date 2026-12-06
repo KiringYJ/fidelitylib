@@ -82,7 +82,7 @@ lemma homogenize_monomial {m n : ℕ} (h : m ≤ n) (r : R) :
   rw [homogenize, Finset.sum_eq_single (a := (m, n ∸ m))]
   · simp
   · aesop (add simp coeff_monomial)
-  · simp [Nat.add_monus_cancel_of_le h]
+  · simp [h]
 
 lemma homogenize_monomial_of_lt {m n : ℕ} (h : n < m) (r : R) :
     homogenize (monomial m r) n = 0 := by

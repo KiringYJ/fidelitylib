@@ -744,13 +744,13 @@ lemma exists_apply_sub_two_eq_of_apply_eq {i j : ℕ} (hi : N' a N + 2 < i) (hij
   have hiI : a (i ∸ 2) ∈ I := by
     simp only [I, Finset.mem_filter, Finset.mem_range, hi2s, true_and]
     rw [hc.apply_eq_card (by lia), show i ∸ 1 ∸ 1 = i ∸ 2 by lia]
-    exact Finset.card_le_card (Finset.filter_subset_filter _ (by simp [Nat.monus_le_self]))
+    exact Finset.card_le_card (Finset.filter_subset_filter _ (by simp))
   have hj2s : a (j ∸ 2) < k a + 1 :=
     Nat.lt_add_one_iff.mpr (hc.apply_sub_two_small_of_apply_small_of_N'_lt (hijeq ▸ his) (by lia))
   have hjJ : a (j ∸ 2) ∈ J := by
     simp only [J, Finset.mem_filter, Finset.mem_range, hj2s, true_and]
     rw [hc.apply_eq_card (by lia), show j ∸ 1 ∸ 1 = j ∸ 2 by lia]
-    exact Finset.card_le_card (Finset.filter_subset_filter _ (by simp [Nat.monus_le_self]))
+    exact Finset.card_le_card (Finset.filter_subset_filter _ (by simp))
   have hjI : a (j ∸ 2) ∈ I := by
     by_contra hjI
     have hjIf := hjI
