@@ -688,8 +688,8 @@ theorem monus : @Primrec' 2 fun v => v.head ∸ v.tail.head := by
     induction v.head with
     | zero => simp
     | succ _ ih =>
+      simp only [head_cons] at ih
       simp [ih, Nat.monus_add_eq]
-      rfl
   simpa using comp₂ (fun a b => b ∸ a) this (tail head) head
 
 theorem mul : @Primrec' 2 fun v => v.head * v.tail.head :=
