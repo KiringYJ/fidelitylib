@@ -375,7 +375,7 @@ Desktop chat billing follows its own sign-in.
 ## Build Commands
 
 ```powershell
-lake --iofail exe cache get
+python scripts/fidelity_main_cache.py
 lake build --iofail Mathlib.Import.Path
 lake build --iofail
 ```

@@ -9,7 +9,7 @@ the repository; local validation does not establish a successful hosted run.
 
 | Workflow | Events | Checks |
 | --- | --- | --- |
-| `fidelity-ci.yml` | Push to `main`, PR to `main`, manual, reusable call | Workflow inventory, generated imports, strict builds of all libraries and repository tools, companion operator audits, test driver, both linter families |
+| `fidelity-ci.yml` | Push to `main`, PR to `main`, manual, reusable call | Workflow inventory, generated imports, strict builds of all libraries and repository tools, companion operator audits, test driver, both linter families, portable cache publication on main pushes |
 | `fidelity-proof-check.yml` | Monday at 02:23 UTC, manual | All Fidelity CI checks, fresh-kernel replay of `Mathlib` and `Batteries`, Mathlib test executable |
 | `actionlint.yml` | Changes under `.github/` on `main` pushes and PRs, manual | Workflow syntax, expressions, shell snippets, SHA-pinned action references |
 | `pre-commit.yml` | Push to `main`, PR to `main`, manual | Repository pre-commit hooks, without automated writeback |
@@ -150,18 +150,36 @@ hosted memory, disk, or time; such a failure is a failed full check, never a
 successful reduced-scope build. Measure the first hosted run before selecting
 different capacity or shard boundaries.
 
-The GitHub cache contains only `.lake/build` and `.lake/packages`. Keys include
-OS, architecture, the toolchain/Lake configuration/manifest hash, and exact
-commit SHA; compatible earlier caches are restored as incremental build inputs.
-Lake still checks build traces and rebuilds changed sources and dependencies.
-Only successful `main` push builds save caches. PR and scheduled runs restore
-but do not save. Cache quotas and eviction can make a run cold again.
+The GitHub Actions build cache contains `.lake/build` and `.lake/packages`.
+Keys include OS, architecture, the toolchain and dependency manifest, the
+Lakefile, and the exact commit SHA. Restore prefers a matching Lakefile and
+can reuse an earlier build with the same toolchain and manifest after a
+Lakefile edit. Lake checks traces and rebuilds affected targets. Successful
+`main` push builds save this cache, which is available to subsequent CI runs.
+Cache quotas and eviction can make a run cold again.
+
+After all build checks pass on a push to `KiringYJ/mathlib-fidelity:main`, CI
+packs the Mathlib module artifacts and their imports into portable `.ltar`
+files. It uses an isolated cache directory and publishes the files as a
+workflow artifact with 14-day retention. The bundle excludes native
+executables and shared libraries. Publication uses the workflow's artifact
+service with `contents: read` and no additional credentials.
+
+Run `python scripts/fidelity_main_cache.py` with an authenticated GitHub CLI
+to seed the local Mathlib cache. The helper matches the checkout's toolchain,
+manifest, and Lakefile, prefers the exact commit, and otherwise uses the newest
+available compatible snapshot. It checks that the artifact is attached to a
+successful main-push run of `fidelity-ci.yml` in this repository before
+downloading its exact artifact ID. Lake's existing cache tool selects matching
+modules by their source and transitive import hashes and fetches any remaining
+upstream artifacts. The helper reuses a downloaded snapshot while its files
+remain in the local cache. This lets subsequent plain `cache get` commands
+reuse the same files across worktrees.
 
 Public upstream cache downloads use only the `master` and `legacy` containers.
-No fork namespace, unsafe history walk, upload credential, or cache-write OIDC
-is used. Fork changes to `lakefile.lean` or dependencies can invalidate all
-upstream artifact hashes, so these downloads are an optimization rather than
-a substitute for a full fork build.
+Fork changes to `lakefile.lean` or dependencies can invalidate all upstream
+artifact hashes. A new compatible Fidelity snapshot becomes available after
+the next successful main-push build.
 
 ## Preserved upstream automation and reconciliation
 
@@ -181,7 +199,7 @@ the inventory check and its tests before publication.
 ```shell
 git diff "$pre_merge_main" main -- .github/workflows .github/upstream-workflows
 python3 scripts/check_fidelity_workflows.py
-python3 -B -m unittest discover -s scripts -p test_fidelity_workflows.py
+python3 -B -m unittest discover -s scripts -p 'test_fidelity_*.py'
 ```
 
 An upstream merge can add workflow files alongside the reviewed active ones.

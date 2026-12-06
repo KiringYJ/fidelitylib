@@ -84,9 +84,14 @@ git clone https://github.com/KiringYJ/mathlib-fidelity.git
 cd mathlib-fidelity
 git remote add upstream https://github.com/leanprover-community/mathlib4.git
 git fetch upstream
-lake --iofail exe cache get
+python scripts/fidelity_main_cache.py
 lake build --iofail
 ```
+
+The cache helper uses Python 3.10+ and GitHub CLI (`gh auth login`) to download
+Mathlib build artifacts from a successful push to this fork's `main`. It uses
+ordinary Mathlib cache downloads for any missing modules. To use those downloads
+directly, run `lake --iofail exe cache get --cache-from=master,legacy`.
 
 For a focused build or the test suite:
 
@@ -126,6 +131,10 @@ require mathlib from git
 ```
 
 For evaluation, pin the exact commit from `main` that you tested.
+
+From the downstream project root, run
+`python .lake/packages/mathlib/scripts/fidelity_main_cache.py` after
+`lake update` to reuse the fork's cache before building.
 
 The upstream
 [dependency guide](https://github.com/leanprover-community/mathlib4/wiki/Using-mathlib4-as-a-dependency)

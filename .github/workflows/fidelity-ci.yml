@@ -32,8 +32,8 @@ jobs:
           persist-credentials: false
       - name: Reject unreviewed upstream workflows
         run: python3 scripts/check_fidelity_workflows.py
-      - name: Test workflow inventory boundary
-        run: python3 -B -m unittest discover -s scripts -p test_fidelity_workflows.py
+      - name: Test workflow inventory and trusted cache selection
+        run: python3 -B -m unittest discover -s scripts -p 'test_fidelity_*.py'
 
   lean:
     name: Build, tests and linters
@@ -84,9 +84,11 @@ jobs:
           path: |
             .lake/build
             .lake/packages
-          key: fidelity-lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.lean') }}-${{ github.sha }}
+          key: fidelity-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ hashFiles('lakefile.lean') }}-${{ github.sha }}
           restore-keys: |
+            fidelity-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ hashFiles('lakefile.lean') }}-
             fidelity-lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.lean') }}-
+            fidelity-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
 
       - name: Fetch available upstream artifacts
         run: lake --iofail exe cache get --cache-from=master,legacy
@@ -135,6 +137,30 @@ jobs:
             .lake/build
             .lake/packages
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
+
+      - name: Pack portable Mathlib artifacts from the tested main build
+        id: portable-cache
+        if: github.repository == 'KiringYJ/mathlib-fidelity' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          MATHLIB_CACHE_DIR: ${{ runner.temp }}/fidelity-main-cache
+        run: |
+          lake build --iofail cache
+          # leantar stores paths from the source search path in each archive.
+          source_path=$(jq -r '[".", (.packages[] | ".lake/packages/" + .name)] | join(":")' lake-manifest.json)
+          LEAN_SRC_PATH="$source_path" .lake/build/bin/cache pack
+          snapshot_name=$(python3 scripts/fidelity_main_cache.py --artifact-name)
+          printf 'name=%s\n' "$snapshot_name" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the trusted main cache
+        if: steps.portable-cache.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.portable-cache.outputs.name }}
+          path: ${{ runner.temp }}/fidelity-main-cache/*.ltar
+          compression-level: 0
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: error
 
       - name: Record validation scope
         run: |
