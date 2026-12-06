@@ -154,6 +154,17 @@ descendants, compare theorem coverage, and choose a recovery mode.
 | [a-dangelo/Lean-AG](https://github.com/a-dangelo/Lean-AG) | algebraic geometry, including scheme and Krull-dimension material | `main` |
 | [felixpernegger/pibase-lean](https://github.com/felixpernegger/pibase-lean) | Lean formalizations of π-Base topology implications. Compare source definitions with Mathlib before selecting a theorem or counterexample. [Coverage dashboard](https://felixpernegger.github.io/pibase-lean/) | `master` |
 
+#### Elliptic regularity
+
+The initial audit maps `PDEFoundation` to Mathlib and uses a representative
+Harnack theorem to check compatibility. [PDE foundations audit #224](https://github.com/KiringYJ/mathlib-fidelity/issues/224).
+
+| Repository | Role and scope | Observed default ref |
+| --- | --- | --- |
+| [scottnarmstrong/EllipticRegularityLean](https://github.com/scottnarmstrong/EllipticRegularityLean) | Primary `candidate` for weak derivatives, Sobolev spaces, and divergence-form weak solutions in `PDEFoundation`. [Results index](https://github.com/scottnarmstrong/EllipticRegularityLean/blob/main/RESULTS.md) | `main` |
+| [scottnarmstrong/CoarseDeGiorgi](https://github.com/scottnarmstrong/CoarseDeGiorgi) | Independent `candidate` for coarse elliptic estimates and sharpness with symmetric, possibly degenerate or unbounded coefficients. [Pinned `CoarseGraining` dependency](https://github.com/scottnarmstrong/CoarseDeGiorgi/blob/main/lake-manifest.json) | `main` |
+| [scottnarmstrong/DeGiorgi](https://github.com/scottnarmstrong/DeGiorgi) | Archived `reference-only` source for comparing classical uniformly elliptic results on balls, including nonsymmetric coefficients, and for tracing proof provenance. | `main` |
+
 ### Recent and AI-assisted leads
 
 Review source-reported claims under the ordinary [intake procedure](#intake-procedure).
