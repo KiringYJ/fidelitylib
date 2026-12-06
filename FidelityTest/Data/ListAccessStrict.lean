@@ -280,6 +280,9 @@ example {α : Type*} (l : List α) (d : α) :
 
 /-! ## Turing-machine consumers -/
 
+example {Γ Γ' : Type*} [Inhabited Γ] [Inhabited Γ'] (f : Turing.PointedMap Γ Γ') (l : List Γ) :
+    (l.map f).headD default = f (l.headD default) := by simp
+
 example : Turing.ListBlank.mk ([] : List Bool) = Turing.ListBlank.mk [default] :=
   (Turing.ListBlank.mk_append_replicate ([] : List Bool) 1).symm
 

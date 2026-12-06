@@ -316,9 +316,13 @@ theorem PointedMap.map_pt {Γ Γ'} [Inhabited Γ] [Inhabited Γ'] (f : PointedMa
     f default = default :=
   PointedMap.map_pt' _
 
+@[simp]
+theorem PointedMap.option_getD_map {Γ Γ'} [Inhabited Γ] [Inhabited Γ'] (f : PointedMap Γ Γ')
+    (o : Option Γ) : (o.map f).getD default = f (o.getD default) := by
+  simpa only [f.map_pt] using Option.getD_map f default o
+
 theorem PointedMap.headD_map {Γ Γ'} [Inhabited Γ] [Inhabited Γ'] (f : PointedMap Γ Γ')
-    (l : List Γ) : (l.map f).headD default = f (l.headD default) := by
-  cases l <;> [exact (PointedMap.map_pt f).symm; rfl]
+    (l : List Γ) : (l.map f).headD default = f (l.headD default) := by simp
 
 /-- The `map` function on lists is well defined on `ListBlank`s provided that the map is
 pointed. -/
