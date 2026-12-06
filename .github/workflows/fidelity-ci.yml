@@ -89,16 +89,19 @@ jobs:
             fidelity-lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.lean') }}-
 
       - name: Fetch available upstream artifacts
-        run: lake exe cache get --cache-from=master,legacy
+        run: lake --iofail exe cache get --cache-from=master,legacy
 
       - name: Check generated import roots
-        run: lake exe mk_all --check
+        run: lake --iofail exe mk_all --check
 
       - name: Build the library and reject informational messages and warnings
         run: lake build --iofail
 
-      - name: Build all regression tests and companion libraries
-        run: lake build MathlibTest FidelityTest Archive Counterexamples Wanted
+      - name: Build regression tests and other libraries with strict diagnostics
+        run: lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted Cache docs FidelityAudit
+
+      - name: Build repository tools with strict diagnostics
+        run: lake build --iofail autolabel cache-test check-yaml check_title_labels nightly-testing-checklist
 
       - name: Audit companion operator fidelity
         run: python3 scripts/operator_fidelity_packages.py
@@ -119,10 +122,10 @@ jobs:
 
       - name: Build and run an executable importing Mathlib and its dependencies
         if: inputs.run-proof-checker
-        run: lake exe mathlib_test_executable
+        run: lake --iofail exe mathlib_test_executable
 
       - name: Check source style
-        run: lake exe lint-style
+        run: lake --iofail exe lint-style
 
       - name: Save a successful main build
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
@@ -136,6 +139,6 @@ jobs:
       - name: Record validation scope
         run: |
           {
-            printf '\nPassed: library build, MathlibTest, FidelityTest, Archive, Counterexamples, Wanted, companion operator audits, test driver, both linter families, generated imports.\n'
+            printf '\nPassed: strict builds of Mathlib, regression suites, companion libraries, documentation, and tools. Also passed: companion operator audits, test driver, both linter families, generated imports.\n'
             printf 'Track the proof-status implementation in [the registry and admission gate issue](https://github.com/KiringYJ/mathlib-fidelity/issues/3).\n'
           } >> "$GITHUB_STEP_SUMMARY"

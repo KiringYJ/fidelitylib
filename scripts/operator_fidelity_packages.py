@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run ownership-scoped operator audits on the built companion packages."""
+"""Run ownership-scoped operator audits on built Lean packages."""
 
 from __future__ import annotations
 
@@ -25,12 +25,15 @@ def run_audit(package: str, modules: list[str], output_dir: Path, label: str, pl
     log = output_dir / f"{label}.log"
     # Legacy imports load private definitions throughout the imported module graph.
     imports = [f"import {module}" for module in modules]
+    command = f"#operator_fidelity with_proofs in {package}"
+    if package != "Mathlib":
+        command += " with_mathlib_support"
     source.write_text("\n".join([
         *imports,
         "import Mathlib.Tactic.Linter.OperatorFidelity",
         "",
         "set_option maxHeartbeats 0",
-        f"#operator_fidelity with_proofs in {package} with_mathlib_support",
+        command,
         "",
     ]), encoding="utf-8")
 
@@ -56,10 +59,10 @@ def run_audit(package: str, modules: list[str], output_dir: Path, label: str, pl
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packages", nargs="*", metavar="PACKAGE",
-                        help=f"Audit {', '.join(PACKAGES)}. Default is every package.")
+                        help=f"Audit Mathlib or {', '.join(PACKAGES)}. Default is the companions.")
     args = parser.parse_args()
     for package in args.packages:
-        if package not in PACKAGES:
+        if package != "Mathlib" and package not in PACKAGES:
             parser.error(f"unknown package: {package}")
     output_dir = ROOT / ".lake" / "operator-fidelity-packages"
     output_dir.mkdir(parents=True, exist_ok=True)

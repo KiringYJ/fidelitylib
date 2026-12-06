@@ -88,11 +88,26 @@ section field
 
 variable {K : Type*} [Field K]
 
-/-- Goals without denominators still reach the polynomial normalization step. -/
+-- Goals without denominators still reach the polynomial normalization step.
+/--
+info: Try this:
+  [apply] field_simp
+-/
+#guard_msgs in
 example (a b : K) : a * b = a * b := by field
 
+/--
+info: Try this:
+  [apply] field_simp
+-/
+#guard_msgs in
 example (a b : K) : a * b = b * a := by field
 
+/--
+info: Try this:
+  [apply] field_simp
+-/
+#guard_msgs in
 example (a b c : K) (hb : b ≠ 0) : a / b + c / b = (a + c) / b := by field
 
 end field

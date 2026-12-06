@@ -298,9 +298,10 @@ For an explicitly authorized public-API canonicalization:
    class names out of the public mathematical language.
 6. During iteration, build the narrow affected modules with `--iofail`.
    At the final source state, run `lake build --iofail`,
-   `lake build MathlibTest FidelityTest Archive Counterexamples Wanted`, `lake test`,
-   `lake lint`, `lake exe lint-style`, `lake exe mk_all --check`, and
-   `git diff --check` for a cross-cutting refactor of this scale.
+   `lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted`,
+   `lake test`, `lake lint`, `lake --iofail exe lint-style`,
+   `lake --iofail exe mk_all --check`, and `git diff --check` for a cross-cutting
+   refactor of this scale.
 7. Add repository-wide negative scans for every removed surface, obsolete
    theorem name, compatibility shim, legacy representation, and newly added
    `sorry` or `admit`. Apply the operator-fidelity boundary when classifying
@@ -374,28 +375,31 @@ Desktop chat billing follows its own sign-in.
 ## Build Commands
 
 ```powershell
-lake exe cache get
+lake --iofail exe cache get
 lake build --iofail Mathlib.Import.Path
 lake build --iofail
 ```
 
 Use the narrow module build during iteration. `--iofail` makes informational
-diagnostics and warnings fail the library build. A full build is proportional
-to the scope and risk of the change; do not report it unless it actually ran.
+diagnostics and warnings fail the build. The [CI guide](.github/CI.md) lists the
+separate strict builds for the other libraries and repository tools. A full
+build is proportional to the scope and risk of the change; do not report it
+unless it actually ran.
 
 ## Test Commands
 
 ```powershell
-lake build MathlibTest FidelityTest
+lake build --iofail MathlibTest FidelityTest
 lake test
-lake exe mk_all
-lake exe lint-style Mathlib.Import.Path
+lake --iofail exe mk_all
+lake --iofail exe lint-style Mathlib.Import.Path
 lake lint
 ```
 
-Either test command builds both suites. Use `lake build MathlibTest FidelityTest`
-with explicit Lake build flags when needed. Run `lake exe mk_all` when adding a
-module to a generated import root. Lake discovers test modules from the suite globs.
+Either test command builds both suites with the same diagnostic threshold.
+Use `lake build --iofail MathlibTest FidelityTest` to check both directly.
+Run `lake --iofail exe mk_all` when adding a module to
+a generated import root. Lake discovers test modules from the suite globs.
 CI also runs both linter families: `lake exe lint-style` applies the text-based style linters to the
 listed modules and their imports, and `lake lint` runs the environment linters
 (`batteries/runLinter`) over `Mathlib`. A successful build does not imply that

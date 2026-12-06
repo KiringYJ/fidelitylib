@@ -71,7 +71,7 @@ jobs:
           use-github-cache: "false"
 
       - name: build cache-test
-        run: lake build cache-test
+        run: lake build --iofail cache-test
 
       - name: run cache tests
-        run: lake exe cache-test
+        run: lake --iofail exe cache-test

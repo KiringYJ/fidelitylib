@@ -84,7 +84,7 @@ git clone https://github.com/KiringYJ/mathlib-fidelity.git
 cd mathlib-fidelity
 git remote add upstream https://github.com/leanprover-community/mathlib4.git
 git fetch upstream
-lake exe cache get
+lake --iofail exe cache get
 lake build --iofail
 ```
 
@@ -96,8 +96,8 @@ lake test
 ```
 
 `lake test` builds the inherited suite in `MathlibTest/` and the fork's
-regressions in `FidelityTest/`. Both suites are also available as build targets
-with `lake build MathlibTest FidelityTest`.
+regressions in `FidelityTest/` with the same diagnostic threshold as
+`lake build --iofail MathlibTest FidelityTest`.
 
 Run `lake exe mk_all` after adding a new Mathlib module so that `Mathlib.lean`
 remains current.

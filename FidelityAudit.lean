@@ -10,10 +10,10 @@ import Mathlib.Tactic.Linter.OperatorFidelity
 # Mathlib package operator-fidelity gate
 
 This target audits Mathlib's elaborated declarations. The legacy import mode loads private
-declarations throughout the library. The proof report fails if its traversal is incomplete.
-Use `scripts/operator_fidelity_packages.py` to audit the other maintained packages.
+declarations throughout the library. The audit fails if its traversal is incomplete.
+Use `scripts/operator_fidelity_packages.py Mathlib` to record the proof report.
 -/
 
 set_option maxHeartbeats 0
 
-#operator_fidelity with_proofs in Mathlib
+#operator_fidelity in Mathlib

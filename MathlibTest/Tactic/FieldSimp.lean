@@ -392,12 +392,27 @@ Effectively it runs `field_simp` to clear denominators, then hands the result to
 -/
 
 example : (1:ℚ) / 3 + 1 / 6 = 1 / 2 := by field
+/--
+info: Try this:
+  [apply] field_simp
+-/
+#guard_msgs in
 example {x : ℚ} (hx : x ≠ 0) : x * x⁻¹ = 1 := by field
 example {a b : ℚ} (h : b ≠ 0) : a / b + 2 * a / b + (-a) / b + (- (2 * a)) / b = 0 := by field
 
 -- example from the `field` docstring
+/--
+info: Try this:
+  [apply] field_simp
+-/
+#guard_msgs in
 example {x y : ℚ} (hx : x + y ≠ 0) : x / (x + y) + y / (x + y) = 1 := by field
 
+/--
+info: Try this:
+  [apply] field_simp
+-/
+#guard_msgs in
 example {x : ℚ} : x ^ 2 / (x ^ 2 + 1) + 1 / (x ^ 2 + 1) = 1 := by field
 
 example {x y : ℚ} (hx : 0 < x) :
@@ -411,6 +426,11 @@ example {K : Type*} [Field K] (a b c d x y : K) (hx : x ≠ 0) (hy : y ≠ 0) :
 -- example from the `field` docstring
 example {a b : ℚ} (ha : a ≠ 0) (hb : b ≠ 0) : a / (a * b) - 1 / b = 0 := by field
 
+/--
+info: Try this:
+  [apply] field_simp
+-/
+#guard_msgs in
 example {x : ℚ} (hx : x ≠ 0) : x ^ 2 * x⁻¹ = x := by field
 
 -- example from `field` docstring
@@ -420,6 +440,11 @@ example {K : Type*} [Field K] (hK : ∀ x : K, x ^ 2 + 1 ≠ 0) (x : K) :
   field [hK]
 
 -- testing that mdata is cleared before parsing goal
+/--
+info: Try this:
+  [apply] field_simp
+-/
+#guard_msgs in
 example {x : ℚ} (hx : x ≠ 0) : x * x⁻¹ = 1 := by
   have : 1 = 1 := rfl
   field
@@ -633,6 +658,11 @@ end
 section
 
 -- This example is used in the `field` docstring.
+/--
+info: Try this:
+  [apply] field_simp
+-/
+#guard_msgs in
 example {a b : ℚ} (H : b + a ≠ 0) :
     Checked.div a (a + b) (add_comm b a ▸ H.isUnit) + b / (b + a) = 1 := by
   ring_nf at *

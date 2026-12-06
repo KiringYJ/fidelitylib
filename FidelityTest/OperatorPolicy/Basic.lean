@@ -29,8 +29,13 @@ Hint: Additional diagnostic information may be available using the `set_option d
 Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command. -/
 #guard_msgs in
 #synth Lean.Grind.Field Rat
+
+#guard_msgs (drop info) in
 #check_failure (inferInstance : Inv Rat)
+
+#guard_msgs (drop info) in
 #check_failure (inferInstance : Div Rat)
+
 example (a b : Rat) : Rat := a + b * a
 example (a : Rat) : Rat := a ^ (3 : Nat)
 /-- info: 9 -/

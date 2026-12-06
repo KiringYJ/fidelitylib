@@ -7,8 +7,8 @@ import Mathlib.Topology.Instances.ENNReal.Lemmas
 
 open scoped ENNReal NNReal Quantale
 
-#synth Inv ℝ≥0∞
-#synth Pow ℝ≥0∞ ℤ
+noncomputable example : Inv ℝ≥0∞ := ENNReal.instInv
+noncomputable example : Pow ℝ≥0∞ ℤ := ENNReal.instPowInt
 
 /--
 error: failed to synthesize

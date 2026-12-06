@@ -9,7 +9,7 @@ the repository; local validation does not establish a successful hosted run.
 
 | Workflow | Events | Checks |
 | --- | --- | --- |
-| `fidelity-ci.yml` | Push to `main`, PR to `main`, manual, reusable call | Workflow inventory, generated imports, source style, library build that rejects informational messages and warnings, `MathlibTest`, `FidelityTest`, `Archive`, `Counterexamples`, `Wanted`, companion operator audits, test driver, environment linters |
+| `fidelity-ci.yml` | Push to `main`, PR to `main`, manual, reusable call | Workflow inventory, generated imports, strict builds of all libraries and repository tools, companion operator audits, test driver, both linter families |
 | `fidelity-proof-check.yml` | Monday at 02:23 UTC, manual | All Fidelity CI checks, fresh-kernel replay of `Mathlib` and `Batteries`, Mathlib test executable |
 | `actionlint.yml` | Changes under `.github/` on `main` pushes and PRs, manual | Workflow syntax, expressions, shell snippets, SHA-pinned action references |
 | `pre-commit.yml` | Push to `main`, PR to `main`, manual | Repository pre-commit hooks, without automated writeback |
@@ -20,14 +20,15 @@ from the full Lean build. The full job runs these commands in order and fails
 on the first unsuccessful check:
 
 ```shell
-lake exe cache get --cache-from=master,legacy
-lake exe mk_all --check
+lake --iofail exe cache get --cache-from=master,legacy
+lake --iofail exe mk_all --check
 lake build --iofail
-lake build MathlibTest FidelityTest Archive Counterexamples Wanted
+lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted Cache docs FidelityAudit
+lake build --iofail autolabel cache-test check-yaml check_title_labels nightly-testing-checklist
 python3 scripts/operator_fidelity_packages.py
 lake test
 lake lint
-lake exe lint-style
+lake --iofail exe lint-style
 ```
 
 The scheduled/manual proof workflow calls that same workflow and inserts the
@@ -38,7 +39,7 @@ after successful compilation, tests, and environment linting:
 ```shell
 lake env leanchecker --fresh Mathlib
 lake env leanchecker --fresh Batteries
-lake exe mathlib_test_executable
+lake --iofail exe mathlib_test_executable
 ```
 
 The bundled `leanchecker` replays declarations through Lean's kernel; it is
@@ -47,7 +48,8 @@ nanoda result is claimed by these workflows. The conjecture registry, named
 root dependency analysis, reviewed axiom base, and three-status admission gate
 are tracked as separate implementation work in the
 [registry and admission gate issue](https://github.com/KiringYJ/mathlib-fidelity/issues/3).
-The `lake test` driver builds both `MathlibTest` and `FidelityTest`.
+The `lake test` driver builds both `MathlibTest` and `FidelityTest` with the same
+diagnostic threshold as `lake build --iofail`.
 Mathematical statement fidelity is evaluated under the
 [fork design policy](../FORK_DESIGN.md#mathematical-fidelity).
 
@@ -58,9 +60,10 @@ before the environment linters. `FidelityTest.Linter.OperatorFidelityFull` build
 audit module as part of `lake test`. Lake compiles the checker into `operatorFidelityPlugin`
 and loads it for the audit module. The checker
 loads private declarations and rejects retired dependencies in statements,
-predicate bodies, and mathematical data. The proof report records the
-declarations and ownership of proof uses and fails if traversal is incomplete.
-Review the report against the
+predicate bodies, and mathematical data. Incomplete traversal also fails the
+audit. To record the declarations and ownership of proof uses, run
+`python3 scripts/operator_fidelity_packages.py Mathlib` and review
+`.lake/operator-fidelity-packages/Mathlib.log` against the
 [official Lean boundary](../FORK_DESIGN.md#official-lean-and-operator-fidelity).
 
 For natural monus, the audit checks the primitive implementation of `Nat.monus`.

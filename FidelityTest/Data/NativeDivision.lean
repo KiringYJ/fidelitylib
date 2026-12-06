@@ -147,6 +147,7 @@ variable {M : Type u} [CommMonoid M] (a b : M) (h : Nonempty (PLift (IsUnit b)))
 #guard_msgs in
 #check Checked.div a b (h.elim fun w ↦ w.down)
 
+#guard_msgs (drop info) in
 #check_failure a / b
 
 end ExplicitWitness
@@ -269,8 +270,13 @@ example : Num.quotient (.pos (.bit1 (.bit1 .one))) (.pos (.bit1 .one)) (by decid
 example : ZNum.quotient (.neg (.bit1 (.bit1 .one))) (.pos (.bit1 .one)) (by decide) =
     ZNum.neg (.bit1 .one) := by decide
 
+#guard_msgs (drop info) in
 #check_failure (fun (a b : Ordinal) (_hb : b ≠ 0) => (a / b : Ordinal))
+
+#guard_msgs (drop info) in
 #check_failure (fun (a b : Num) (_hb : b ≠ 0) => (a / b : Num))
+
+#guard_msgs (drop info) in
 #check_failure (fun (a b : ZNum) (_hb : b ≠ 0) => (a / b : ZNum))
 
 /-- error: division notation is unavailable for Nat or Int operands -/

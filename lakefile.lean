@@ -79,7 +79,7 @@ script lintMathlib (args) do
     let child ← IO.Process.spawn { cmd := lake.toString, args := arguments, cwd := some pkg.dir }
     child.wait
   let buildOptions := if args.contains "--no-build" then #["--no-build"] else #[]
-  let status ← runLake (buildOptions ++ #["build", "FidelityTest.Linter.OperatorFidelityFull"])
+  let status ← runLake (buildOptions ++ #["build", "--iofail", "FidelityTest.Linter.OperatorFidelityFull"])
   if status != 0 then
     return status
   runLake (#["exe", "batteries/runLinter"] ++ args.toArray)
@@ -121,11 +121,12 @@ lean_lib FidelityAudit where
   -- Include the plugin trace in this module's build key.
   platformIndependent := false
 
-/-- Build the inherited and Fidelity regression tests in a single Lake build. -/
+/-- Build the inherited and Fidelity regression tests with the CI diagnostic threshold. -/
 script testMathlib (args) do
   unless args.isEmpty do
     error "The mathlib test driver does not accept arguments"
-  runBuild (do return (← MathlibTest.fetch).mix (← FidelityTest.fetch)) {out := .stdout}
+  runBuild (do return (← MathlibTest.fetch).mix (← FidelityTest.fetch))
+    {out := .stdout, failLv := .info}
   return 0
 
 lean_lib Archive where
