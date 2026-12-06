@@ -20,8 +20,12 @@ The instance specifies it on every pair of natural numbers by its order law.
 
 namespace Nat
 
-/-- The least `c` such that `a ≤ b + c`. -/
-@[inline] def monus (a b : Nat) : Nat := Nat.sub a b
+/-- The least `c` such that `a ≤ b + c`.
+
+Marked `@[instance_reducible]` (matching core `Nat.add` and `Nat.mul`) so instance and implicit
+definitional checks fold numeral monus without unfolding `Nat.monus` at reducible transparency or
+in `simp` discrimination trees. -/
+@[instance_reducible, inline] def monus (a b : Nat) : Nat := Nat.sub a b
 
 instance : Monus Nat where
   monus := Nat.monus

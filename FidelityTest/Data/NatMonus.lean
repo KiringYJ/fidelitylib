@@ -22,7 +22,52 @@ import Mathlib.Tactic.NormNum.Basic
 example : (5 : ℕ) ∸ 3 = 2 := by norm_num
 example : Nat.monus 3 5 = 0 := by norm_num
 example : (2 : ℕ) ∸ 5 = 0 := by simp only [Nat.reduceMonus]
+example : (2 ∸ 1 : ℕ) = 1 := by with_reducible_and_instances rfl
+example : (2 ∸ 5 : ℕ) = 0 := by with_reducible_and_instances rfl
+example : Nat.monus 5 3 = 2 := by with_reducible_and_instances rfl
+example : NeZero (2 ∸ 1) := inferInstance
+example : NeZero (5 ∸ 3) := inferInstance
+example : OfNat (Fin (2 ∸ 1)) 0 := inferInstance
+example : Nat.AtLeastTwo (3 ∸ 1) := inferInstance
 #guard ((3 : ℕ) : Int) - ((5 : ℕ) : Int) = -2
+
+/--
+error: Tactic `rfl` failed: The left-hand side
+  a.monus b
+is not definitionally equal to the right-hand side
+  a.sub b
+
+a b : ℕ
+⊢ a.monus b = Nat.monus a b
+-/
+#guard_msgs in
+example (a b : ℕ) : Nat.monus a b = Nat.sub a b := by with_reducible rfl
+
+/--
+error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  @HSub.hSub Nat Nat Nat (@instHSub Nat instSubNat) ?n (@OfNat.ofNat Nat (nat_lit 0) (instOfNatNat (nat_lit 0)))
+in the target expression
+  a ∸ 0 = a
+
+a : ℕ
+⊢ a ∸ 0 = a
+-/
+#guard_msgs in
+example (a : ℕ) : a ∸ 0 = a := by rw [Nat.sub_zero]
+
+/-- error: `simp` made no progress -/
+#guard_msgs in
+example (a : ℕ) : a ∸ 0 = a := by simp only [Nat.sub_zero]
+
+private def monusIndexedVal (n : ℕ) : Fin (n ∸ 1 + 1) := ⟨0, Nat.zero_lt_succ _⟩
+private theorem monusIndexedVal_eq (n : ℕ) : (monusIndexedVal n).val = 0 := rfl
+
+example : (monusIndexedVal 2).val = 0 := by
+  dsimp only [Nat.reduceMonus]
+  rw [monusIndexedVal_eq]
+
+example : (monusIndexedVal 2).val = 0 := by
+  simp [monusIndexedVal_eq]
 
 example {α : Type*} [LE α] [Add α] [Monus α] (a b c : α) :
     a ∸ b ≤ c ↔ a ≤ b + c := Monus.monus_le_iff a b c

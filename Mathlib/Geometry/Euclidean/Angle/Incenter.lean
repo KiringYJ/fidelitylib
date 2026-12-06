@@ -131,11 +131,9 @@ lemma oangle_incenter_eq :
   simp_rw [touchpoint, orthogonalProjectionSpan] at hd ⊢
   refine oangle_eq_of_dist_orthogonalProjection_eq (mem_affineSpan _ ?_) (mem_affineSpan _ ?_)
     (t.touchpoint_empty_injective.ne h₂₃.symm) hd
-  · rw [Affine.Simplex.range_faceOpposite_points]
-    simp
+  · simp
     grind
-  · rw [Affine.Simplex.range_faceOpposite_points]
-    simp
+  · simp
     grind
 
 /-- The excenter of a triangle opposite a vertex bisects the angle at that vertex. -/
@@ -148,11 +146,9 @@ lemma oangle_excenter_singleton_eq :
   simp_rw [touchpoint, orthogonalProjectionSpan] at hd ⊢
   refine oangle_eq_of_dist_orthogonalProjection_eq (mem_affineSpan _ ?_) (mem_affineSpan _ ?_)
     ((t.excenterExists_singleton i₁).touchpoint_injective.ne h₂₃.symm) hd
-  · rw [Affine.Simplex.range_faceOpposite_points]
-    simp
+  · simp
     grind
-  · rw [Affine.Simplex.range_faceOpposite_points]
-    simp
+  · simp
     grind
 
 /-- The excenter of a triangle opposite a vertex bisects the exterior angle at another vertex
@@ -167,11 +163,9 @@ lemma oangle_excenter_singleton_eq_add_pi :
   simp_rw [touchpoint, orthogonalProjectionSpan] at hd ⊢
   refine oangle_eq_of_dist_orthogonalProjection_eq (mem_affineSpan _ ?_) (mem_affineSpan _ ?_)
     ((t.excenterExists_singleton i₁).touchpoint_injective.ne h₁₃.symm) hd
-  · rw [Affine.Simplex.range_faceOpposite_points]
-    simp
+  · simp
     grind
-  · rw [Affine.Simplex.range_faceOpposite_points]
-    simp
+  · simp
     grind
 
 variable {t} in
