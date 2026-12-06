@@ -108,6 +108,17 @@ file used by the library's own linters.
   provided on stdin, outputs only those modules in topological order.
   Usage: `python3 scripts/topological_sort.py [--reverse]`
 
+**Build cache tools**
+- `fidelity_main_cache.py` seeds the local Mathlib cache with a compatible snapshot from a
+  successful `main` push in the Fidelity CI workflow, then runs Lake's usual cache fetch.
+  Run `python3 scripts/fidelity_main_cache.py` with an authenticated `gh` CLI. Optional module
+  names or paths are passed to Lake's cache fetch. The CI workflow uses `--artifact-name` to print
+  the snapshot name derived from the Lakefile, Lean toolchain, and dependency manifest.
+  See the [CI cache documentation](../.github/CI.md#caches-and-hosted-runner-limits).
+- `test_fidelity_main_cache.py` checks snapshot naming, selection, local reuse, and archive
+  validation with mocked GitHub requests and temporary caches. Run the tests offline with
+  `python3 -B -m unittest discover -s scripts -p test_fidelity_main_cache.py`.
+
 **CI debugging tools**
 - `check_fidelity_workflows.py`
   Rejects active GitHub workflows outside the reviewed fork inventory and missing required workflows.
