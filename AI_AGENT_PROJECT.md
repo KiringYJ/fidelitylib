@@ -37,8 +37,6 @@ The policies below are project-local overrides.
   and review records inside the corresponding branch. Maintain their histories
   independently of `main` and keep general development on `main` or its topic
   branches.
-- `exp/<slug>` may be used for work whose mathematical or API direction is not
-  yet settled.
 - Formal Fidelity releases are published as immutable tags. Follow the
   [release fallback review](#fidelity-release-fallback-review).
 - External pull requests target `main` from contributor-owned branches.

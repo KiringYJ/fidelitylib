@@ -51,7 +51,6 @@ migration decisions. The [changelog](CHANGELOG.md) records delivered changes.
   delivery artifacts. They are not alternative default or general development
   branches and should not be merged wholesale into `main` merely to synchronize
   history.
-- `exp/<slug>` may be used for mathematically or API-uncertain experiments.
 - Formal Fidelity releases are published as immutable tags.
 
 All publication goes to this fork's `origin`; nothing in this repository
