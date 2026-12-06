@@ -105,8 +105,11 @@ string to be derivable, namely that the string must start with an M and contain 
 /-- `Goodm xs` holds if `xs : Miustr` begins with `M` and has no `M` in its tail.
 -/
 def Goodm (xs : Miustr) : Prop :=
-  List.headI xs = M ∧ M ∉ List.tail xs
+  xs.head? = some M ∧ M ∉ List.tail xs
 deriving Decidable
+
+theorem not_goodm_nil : ¬ Goodm [] := by
+  simp [Goodm]
 
 /-- Demonstration that `"MI"` starts with `M` and has no `M` in its tail.
 -/
@@ -143,7 +146,7 @@ theorem goodm_of_rule2 (xs : Miustr) (_ : Derivable (M :: xs)) (h₂ : Goodm (M 
 theorem goodm_of_rule3 (as bs : Miustr) (h₁ : Derivable (as ++ [I, I, I] ++ bs))
     (h₂ : Goodm (as ++ [I, I, I] ++ bs)) : Goodm (as ++ (U :: bs)) := by
   obtain ⟨mhead, nmtail⟩ := h₂
-  have k : as ≠ nil := by rintro rfl; contradiction
+  have k : as ≠ nil := by rintro rfl; simp at mhead
   constructor
   · cases as
     · contradiction
@@ -161,7 +164,7 @@ The proof of the next lemma is identical, on the tactic level, to the previous p
 theorem goodm_of_rule4 (as bs : Miustr) (h₁ : Derivable (as ++ [U, U] ++ bs))
     (h₂ : Goodm (as ++ [U, U] ++ bs)) : Goodm (as ++ bs) := by
   obtain ⟨mhead, nmtail⟩ := h₂
-  have k : as ≠ nil := by rintro rfl; contradiction
+  have k : as ≠ nil := by rintro rfl; simp at mhead
   constructor
   · cases as
     · contradiction

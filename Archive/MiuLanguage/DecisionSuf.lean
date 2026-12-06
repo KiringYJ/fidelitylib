@@ -272,18 +272,16 @@ theorem count_I_eq_length_of_count_U_zero_and_neg_mem {ys : Miustr} (hu : count 
 -/
 theorem base_case_suf (en : Miustr) (h : Decstr en) (hu : count U en = 0) : Derivable en := by
   rcases h with ⟨⟨mhead, nmtail⟩, hi⟩
-  have : en ≠ nil := by
-    intro k
-    simp only [k, count, countP, countP.go, zero_mod, zero_ne_one, false_or,
-      reduceCtorEq] at hi
-  rcases exists_cons_of_ne_nil this with ⟨y, ys, rfl⟩
-  rcases mhead
-  rsuffices ⟨c, rfl, hc⟩ : ∃ c, replicate c I = ys ∧ (c % 3 = 1 ∨ c % 3 = 2)
-  · exact der_replicate_I_of_mod3 c hc
-  · use count I ys
-    refine And.intro ?_ hi
-    apply replicate_count_eq_of_count_eq_length
-    exact count_I_eq_length_of_count_U_zero_and_neg_mem hu nmtail
+  cases en with
+  | nil => simp at mhead
+  | cons y ys =>
+    cases Option.some.inj mhead
+    rsuffices ⟨c, rfl, hc⟩ : ∃ c, replicate c I = ys ∧ (c % 3 = 1 ∨ c % 3 = 2)
+    · exact der_replicate_I_of_mod3 c hc
+    · use count I ys
+      refine And.intro ?_ hi
+      apply replicate_count_eq_of_count_eq_length
+      exact count_I_eq_length_of_count_U_zero_and_neg_mem hu nmtail
 
 /-!
 Before continuing to the proof of the induction step, we need other auxiliary results that
@@ -311,25 +309,26 @@ theorem ind_hyp_suf (k : ℕ) (ys : Miustr) (hu : count U ys = succ k) (hdec : D
       count U (↑(M :: as) ++ ↑[I, I, I] ++ bs : Miustr) = k ∧
       Decstr (↑(M :: as) ++ ↑[I, I, I] ++ bs) := by
   rcases hdec with ⟨⟨mhead, nmtail⟩, hic⟩
-  have : ys ≠ nil := by rintro rfl; contradiction
-  rcases exists_cons_of_ne_nil this with ⟨z, zs, rfl⟩
-  rcases mhead
-  simp only [count_cons] at hu
-  rcases eq_append_cons_U_of_count_U_pos hu with ⟨as, bs, rfl⟩
-  use as, bs
-  refine ⟨rfl, ?_, ?_, ?_⟩
-  · simp_rw [count_append, count_cons, beq_self_eq_true, ite_true, add_succ, beq_iff_eq,
-      reduceCtorEq, reduceIte, add_zero, succ_inj] at hu
-    rwa [count_append, count_append]
-  · apply And.intro rfl
-    rw [cons_append, cons_append]
-    dsimp [tail] at nmtail ⊢
-    rw [mem_append] at nmtail
-    simpa only [append_assoc, cons_append, nil_append, mem_append, mem_cons, reduceCtorEq,
-      false_or] using nmtail
-  · rw [count_append, count_append]; rw [← cons_append, count_append] at hic
-    simp only [count_cons_self, count_nil, count_cons] at hic ⊢
-    rw [add_right_comm, add_mod_right]; exact hic
+  cases ys with
+  | nil => simp at mhead
+  | cons z zs =>
+    cases Option.some.inj mhead
+    simp only [count_cons] at hu
+    rcases eq_append_cons_U_of_count_U_pos hu with ⟨as, bs, rfl⟩
+    use as, bs
+    refine ⟨rfl, ?_, ?_, ?_⟩
+    · simp_rw [count_append, count_cons, beq_self_eq_true, ite_true, add_succ, beq_iff_eq,
+        reduceCtorEq, reduceIte, add_zero, succ_inj] at hu
+      rwa [count_append, count_append]
+    · apply And.intro rfl
+      rw [cons_append, cons_append]
+      dsimp [tail] at nmtail ⊢
+      rw [mem_append] at nmtail
+      simpa only [append_assoc, cons_append, nil_append, mem_append, mem_cons, reduceCtorEq,
+        false_or] using nmtail
+    · rw [count_append, count_append]; rw [← cons_append, count_append] at hic
+      simp only [count_cons_self, count_nil, count_cons] at hic ⊢
+      rw [add_right_comm, add_mod_right]; exact hic
 
 /-- `der_of_decstr` states that `Derivable en` follows from `Decstr en`.
 -/

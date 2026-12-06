@@ -112,16 +112,20 @@ or in some cases `n :: v` where `v` will be ignored by a subsequent function.
 -/
 def Code.eval : Code → List ℕ →. List ℕ
   | Code.zero' => fun v => pure (0 :: v)
-  | Code.succ => fun v => pure [v.headI.succ]
+  | Code.succ => fun v => pure [(v.headD 0).succ]
   | Code.tail => fun v => pure v.tail
   | Code.cons f fs => fun v => do
     let n ← Code.eval f v
     let ns ← Code.eval fs v
-    pure (n.headI :: ns)
+    pure (n.headD 0 :: ns)
   | Code.comp f g => fun v => g.eval v >>= f.eval
-  | Code.case f g => fun v => v.headI.rec (f.eval v.tail) fun y _ => g.eval (y::v.tail)
+  | Code.case f g => fun
+    | (y + 1) :: v => g.eval (y :: v)
+    | v => f.eval v.tail
   | Code.fix f =>
-    PFun.fix fun v => (f.eval v).map fun v => if v.headI = 0 then Sum.inl v.tail else Sum.inr v.tail
+    PFun.fix fun v => (f.eval v).map fun
+      | (_ + 1) :: v => Sum.inr v
+      | v => Sum.inl v.tail
 
 namespace Code
 
@@ -131,7 +135,7 @@ theorem zero'_eval : zero'.eval = fun v => pure (0 :: v) := by simp [eval]
 
 set_option backward.isDefEq.respectTransparency false in
 @[simp]
-theorem succ_eval : succ.eval = fun v => pure [v.headI.succ] := by simp [eval]
+theorem succ_eval : succ.eval = fun v => pure [(v.headD 0).succ] := by simp [eval]
 
 set_option backward.isDefEq.respectTransparency false in
 @[simp]
@@ -142,7 +146,7 @@ set_option backward.isDefEq.respectTransparency false in
 theorem cons_eval (f fs) : (cons f fs).eval = fun v => do {
     let n ← Code.eval f v
     let ns ← Code.eval fs v
-    pure (n.headI :: ns) } := by simp [eval]
+    pure (n.headD 0 :: ns) } := by simp [eval]
 
 set_option backward.isDefEq.respectTransparency false in
 @[simp]
@@ -151,13 +155,16 @@ theorem comp_eval (f g) : (comp f g).eval = fun v => g.eval v >>= f.eval := by s
 set_option backward.isDefEq.respectTransparency false in
 @[simp]
 theorem case_eval (f g) :
-    (case f g).eval = fun v => v.headI.rec (f.eval v.tail) fun y _ => g.eval (y::v.tail) := by
+    (case f g).eval = fun
+      | (y + 1) :: v => g.eval (y :: v)
+      | v => f.eval v.tail := by
   simp [eval]
 
 @[simp]
 theorem fix_eval (f) : (fix f).eval =
-    PFun.fix fun v => (f.eval v).map fun v =>
-      if v.headI = 0 then Sum.inl v.tail else Sum.inr v.tail := by
+    PFun.fix fun v => (f.eval v).map fun
+      | (_ + 1) :: v => Sum.inr v
+      | v => Sum.inl v.tail := by
   simp [eval]
 
 /-- `nil` is the constant nil function: `nil v = []`. -/
@@ -179,7 +186,7 @@ def head : Code :=
   cons id nil
 
 @[simp]
-theorem head_eval (v) : head.eval v = pure [v.headI] := by simp [head]
+theorem head_eval (v) : head.eval v = pure [v.headD 0] := by simp [head]
 
 /-- `zero` is the constant zero function: `zero v = [0]`. -/
 def zero : Code :=
@@ -194,8 +201,8 @@ def pred : Code :=
   case zero head
 
 @[simp]
-theorem pred_eval (v) : pred.eval v = pure [(v.headI ∸ 1)] := by
-  simp [pred]; cases v.headI <;> simp
+theorem pred_eval (v) : pred.eval v = pure [v.headD 0 ∸ 1] := by
+  rcases v with _ | ⟨_ | n, v⟩ <;> simp [pred]
 
 /-- `rfind f` performs the function of the `rfind` primitive of partial recursive functions.
 `rfind f v` returns the smallest `n` such that `(f (n :: v)).head = 0`.
@@ -298,31 +305,38 @@ theorem exists_code {n} {f : List.Vector ℕ n →. ℕ} (hf : Nat.Partrec' f) :
       induction v.head with
       | zero => simp [prec, hf, Bind.bind]
       | succ n _ =>
+      let G : Code :=
+        cons tail <|
+          cons succ <|
+            cons (comp pred tail) <|
+              cons (comp cg <| cons id <| comp tail tail) <| comp tail <| comp tail tail
       suffices ∀ a b, a + b = n →
         (n.succ :: 0 ::
           g (n ::ᵥ Nat.rec (f v.tail) (fun y IH => g (y ::ᵥ IH ::ᵥ v.tail)) n ::ᵥ v.tail) ::
               v.val.tail : List ℕ) ∈
-          PFun.fix
-            (fun v : List ℕ => Part.bind (cg.eval (v.headI :: v.tail.tail))
-              (fun x => Part.some (if v.tail.headI = 0
-                then Sum.inl
-                  (v.headI.succ :: (v.tail.headI ∸ 1) :: x.headI :: v.tail.tail.tail : List ℕ)
-                else Sum.inr
-                  (v.headI.succ :: (v.tail.headI ∸ 1) :: x.headI :: v.tail.tail.tail))))
+          (fix G).eval
             (a :: b :: Nat.rec (f v.tail) (fun y IH => g (y ::ᵥ IH ::ᵥ v.tail)) a :: v.val.tail) by
-        have := Part.eq_some_iff.mpr (this _ _ (zero_add _))
-        simp [prec, Part.bind_assoc, Bind.bind]
-        simp_all
+        have hfix : (fix G).eval (0 :: n :: f v.tail :: v.val.tail) =
+            Part.some (n.succ :: 0 ::
+              g (n ::ᵥ Nat.rec (f v.tail) (fun y IH => g (y ::ᵥ IH ::ᵥ v.tail)) n ::ᵥ v.tail) ::
+                v.val.tail) :=
+          Part.eq_some_iff.mpr (this 0 n (zero_add n))
+        simp only [prec, cons_eval, comp_eval, head_eval, tail_eval, nil_eval, case_eval,
+          zero'_eval, hf, Part.bind_eq_bind, Part.pure_eq_some, Part.bind_some, List.pure_def,
+          List.headD_cons, List.tail_cons, Part.bind_assoc]
+        change ((fix G).eval (0 :: n :: f v.tail :: v.val.tail)).bind _ = _
+        rw [hfix]
+        simp
       intro a b e
       induction b generalizing a with
       | zero =>
-        refine PFun.mem_fix_iff.2 (Or.inl <| Part.eq_some_iff.1 ?_)
-        simp only [hg, ← e, Part.bind_some, List.tail_cons, pure]
-        rfl
+        rw [fix_eval]
+        refine PFun.mem_fix_iff.2 (Or.inl ?_)
+        simp [G, hg, ← e, Part.bind_eq_bind, Part.pure_eq_some]
       | succ b IH =>
+        rw [fix_eval]
         refine PFun.mem_fix_iff.2 (Or.inr ⟨_, ?_, IH (a + 1) (by rwa [add_right_comm])⟩)
-        simp only [hg, Part.bind_some, List.tail_cons, pure]
-        exact Part.mem_some_iff.2 rfl
+        simp [G, hg, Part.bind_eq_bind, Part.pure_eq_some]
   | comp g _ _ IHf IHg => exact exists_code.comp IHf IHg
   | @rfind n f _ IHf =>
     obtain ⟨cf, hf⟩ := IHf; refine ⟨rfind cf, fun v => ?_⟩
@@ -331,45 +345,54 @@ theorem exists_code {n} {f : List.Vector ℕ n →. ℕ} (hf : Nat.Partrec' f) :
       show ∀ x, pure x = [x] from fun _ => rfl] at hf ⊢
     refine Part.ext fun x => ?_
     simp only [rfind, Part.bind_eq_bind, Part.pure_eq_some, Part.bind_some,
-      cons_eval, comp_eval, fix_eval, tail_eval, succ_eval, zero'_eval,
-      List.headI_cons, pred_eval, Part.map_some, false_eq_decide_iff,
-      Part.mem_bind_iff, Part.mem_map_iff, Nat.mem_rfind,
-      List.tail_cons, true_eq_decide_iff, Part.mem_some_iff, Part.map_bind]
+      comp_eval, zero'_eval, pred_eval, Part.mem_bind_iff, Part.mem_map_iff, Part.mem_some_iff,
+      Nat.mem_rfind, true_eq_decide_iff, false_eq_decide_iff]
     constructor
     · rintro ⟨v', h1, rfl⟩
-      suffices ∀ v₁ : List ℕ, v' ∈ PFun.fix
-        (fun v => (cf.eval v).bind fun y => Part.some <|
-          if y.headI = 0 then Sum.inl (v.headI.succ :: v.tail)
-            else Sum.inr (v.headI.succ :: v.tail)) v₁ →
+      suffices ∀ v₁ : List ℕ, v' ∈ (fix (cons cf (cons succ tail))).eval v₁ →
         ∀ n, (v₁ = n :: v.val) → (∀ m < n, ¬f (m ::ᵥ v) = 0) →
           ∃ a : ℕ,
-            (f (a ::ᵥ v) = 0 ∧ ∀ {m : ℕ}, m < a → ¬f (m ::ᵥ v) = 0) ∧ [a] = [(v'.headI ∸ 1)]
-        by exact this _ h1 0 rfl (by rintro _ ⟨⟩)
+            (f (a ::ᵥ v) = 0 ∧ ∀ {m : ℕ}, m < a → ¬f (m ::ᵥ v) = 0) ∧
+              v' = a.succ :: v.val by
+        obtain ⟨a, ha, rfl⟩ := this _ h1 0 rfl (by rintro _ ⟨⟩)
+        exact ⟨a, ha, rfl⟩
       clear h1
       intro v₀ h1
+      rw [fix_eval] at h1
       refine PFun.fixInduction h1 fun v₁ h2 IH => ?_
       clear h1
       rintro n rfl hm
-      have := PFun.mem_fix_iff.1 h2
-      simp only [hf, Part.bind_some] at this
-      split_ifs at this with h
-      · simp only [List.headI_cons, exists_false, or_false, Part.mem_some_iff,
-          List.tail_cons, false_and, Sum.inl.injEq, reduceCtorEq] at this
-        subst this
-        exact ⟨_, ⟨h, @hm⟩, rfl⟩
-      · refine IH (n.succ::v.val) (by simp_all) _ rfl fun m h' => ?_
-        obtain h | rfl := Nat.lt_succ_iff_lt_or_eq.1 h'
-        exacts [hm _ h, h]
+      obtain hbase | ⟨b, hb, _⟩ := PFun.mem_fix_iff.1 h2
+      · simp only [cons_eval, succ_eval, tail_eval, hf, Part.bind_eq_bind, Part.pure_eq_some,
+          Part.bind_some, Part.map_some, List.headD_cons, List.tail_cons] at hbase
+        cases h : f (n ::ᵥ v) with
+        | zero =>
+          simp only [h, List.tail_cons, Part.mem_some_iff, Sum.inl.injEq] at hbase
+          subst hbase
+          exact ⟨n, ⟨h, @hm⟩, rfl⟩
+        | succ k => simp [h] at hbase
+      · have hb' := hb
+        simp only [cons_eval, succ_eval, tail_eval, hf, Part.bind_eq_bind, Part.pure_eq_some,
+          Part.bind_some, Part.map_some, List.headD_cons, List.tail_cons] at hb'
+        cases h : f (n ::ᵥ v) with
+        | zero => simp [h] at hb'
+        | succ k =>
+          simp only [h, Part.mem_some_iff, Sum.inr.injEq] at hb'
+          subst hb'
+          refine IH (n.succ :: v.val) hb _ rfl fun m h' => ?_
+          obtain hlt | rfl := Nat.lt_succ_iff_lt_or_eq.1 h'
+          · exact hm _ hlt
+          · simp [h]
     · rintro ⟨n, ⟨hn, hm⟩, rfl⟩
-      refine ⟨n.succ::v.1, ?_, rfl⟩
-      have : (n.succ::v.1 : List ℕ) ∈
-        PFun.fix (fun v =>
-          (cf.eval v).bind fun y =>
-            Part.some <|
-              if y.headI = 0 then Sum.inl (v.headI.succ :: v.tail)
-                else Sum.inr (v.headI.succ :: v.tail))
-            (n::v.val) :=
-        PFun.mem_fix_iff.2 (Or.inl (by simp [hf, hn]))
+      refine ⟨n.succ :: v.1, ?_, rfl⟩
+      rw [fix_eval]
+      have : (n.succ :: v.1 : List ℕ) ∈
+        PFun.fix (fun v => ((cons cf (cons succ tail)).eval v).map fun
+            | (_ + 1) :: v => Sum.inr v
+            | v => Sum.inl v.tail)
+          (n :: v.val) := by
+        refine PFun.mem_fix_iff.2 (Or.inl ?_)
+        simp [hf, hn, Part.bind_eq_bind, Part.pure_eq_some]
       generalize (n.succ :: v.1 : List ℕ) = w at this ⊢
       clear hn
       induction n with
@@ -377,8 +400,8 @@ theorem exists_code {n} {f : List.Vector ℕ n →. ℕ} (hf : Nat.Partrec' f) :
       | succ n IH =>
         refine IH (fun {m} h' => hm (Nat.lt_succ_of_lt h'))
           (PFun.mem_fix_iff.2 (Or.inr ⟨_, ?_, this⟩))
-        simp only [hf, hm n.lt_succ_self, Part.bind_some, List.headI, ite_false,
-          Part.mem_some_iff, List.tail_cons]
+        obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero (hm n.lt_succ_self)
+        simp [hf, hk, Part.bind_eq_bind, Part.pure_eq_some]
 
 end Code
 
@@ -401,12 +424,12 @@ The continuations are:
   final result. In our notation this is just `_`.
 * `cons₁ fs v k`: evaluating the first part of a `cons`, that is `k (_ :: fs v)`, where `k` is the
   outer continuation.
-* `cons₂ ns k`: evaluating the second part of a `cons`: `k (ns.headI :: _)`. (Technically we don't
+* `cons₂ ns k`: evaluating the second part of a `cons`: `k (ns.headD 0 :: _)`. (Technically we don't
   need to hold on to all of `ns` here since we are already committed to taking the head, but this
   is more regular.)
 * `comp f k`: evaluating the first part of a composition: `k (f _)`.
 * `fix f k`: waiting for the result of `f` in a `fix f` expression:
-  `k (if _.headI = 0 then _.tail else fix f (_.tail))`
+  `k (match _ with | (_ + 1) :: v => fix f v | v => v.tail)`
 
 The type `Cfg` of evaluation states is:
 
@@ -433,10 +456,12 @@ def Cont.eval : Cont → List ℕ →. List ℕ
   | Cont.halt => pure
   | Cont.cons₁ fs as k => fun v => do
     let ns ← Code.eval fs as
-    Cont.eval k (v.headI :: ns)
-  | Cont.cons₂ ns k => fun v => Cont.eval k (ns.headI :: v)
+    Cont.eval k (v.headD 0 :: ns)
+  | Cont.cons₂ ns k => fun v => Cont.eval k (ns.headD 0 :: v)
   | Cont.comp f k => fun v => Code.eval f v >>= Cont.eval k
-  | Cont.fix f k => fun v => if v.headI = 0 then k.eval v.tail else f.fix.eval v.tail >>= k.eval
+  | Cont.fix f k => fun
+    | (_ + 1) :: v => f.fix.eval v >>= k.eval
+    | v => k.eval v.tail
 
 /-- The set of configurations of the machine:
 
@@ -454,48 +479,47 @@ inductive Cfg
 recursion on `c`, building an augmented continuation and a value to pass to it.
 
 * `zero' v = 0 :: v` evaluates immediately, so we return it to the parent continuation
-* `succ v = [v.headI.succ]` evaluates immediately, so we return it to the parent continuation
+* `succ v = [(v.headD 0).succ]` evaluates immediately, so we return it to the parent continuation
 * `tail v = v.tail` evaluates immediately, so we return it to the parent continuation
-* `cons f fs v = (f v).headI :: fs v` requires two sub-evaluations, so we evaluate
-  `f v` in the continuation `k (_.headI :: fs v)` (called `Cont.cons₁ fs v k`)
+* `cons f fs v = (f v).headD 0 :: fs v` requires two sub-evaluations, so we evaluate
+  `f v` in the continuation `k (_.headD 0 :: fs v)` (called `Cont.cons₁ fs v k`)
 * `comp f g v = f (g v)` requires two sub-evaluations, so we evaluate
   `g v` in the continuation `k (f _)` (called `Cont.comp f k`)
-* `case f g v = v.head.casesOn (f v.tail) (fun n => g (n :: v.tail))` has the information needed
-  to evaluate the case statement, so we do that and transition to either
-  `f v` or `g (n :: v.tail)`.
-* `fix f v = let v' := f v; if v'.headI = 0 then k v'.tail else fix f v'.tail`
-  needs to first evaluate `f v`, so we do that and leave the rest for the continuation (called
-  `Cont.fix f k`)
+* `case f g v` dispatches to `g (y :: w)` on `(y + 1) :: w` and to `f v.tail` on `0 :: w` or `[]`
+* `fix f v` first evaluates `f v` and leaves the successor-cons vs zero/empty branch for the
+  continuation (called `Cont.fix f k`)
 -/
 def stepNormal : Code → Cont → List ℕ → Cfg
   | Code.zero' => fun k v => Cfg.ret k (0::v)
-  | Code.succ => fun k v => Cfg.ret k [v.headI.succ]
+  | Code.succ => fun k v => Cfg.ret k [(v.headD 0).succ]
   | Code.tail => fun k v => Cfg.ret k v.tail
   | Code.cons f fs => fun k v => stepNormal f (Cont.cons₁ fs v k) v
   | Code.comp f g => fun k v => stepNormal g (Cont.comp f k) v
   | Code.case f g => fun k v =>
-    v.headI.rec (stepNormal f k v.tail) fun y _ => stepNormal g k (y::v.tail)
+    match v with
+    | (y + 1) :: v => stepNormal g k (y :: v)
+    | v => stepNormal f k v.tail
   | Code.fix f => fun k v => stepNormal f (Cont.fix f k) v
 
 /-- Evaluating a continuation `k : Cont` on input `v : List ℕ`. This is the second part of
 evaluation, when we receive results from continuations built by `stepNormal`.
 
 * `Cont.halt v = v`, so we are done and transition to the `Cfg.halt v` state
-* `Cont.cons₁ fs as k v = k (v.headI :: fs as)`, so we evaluate `fs as` now with the continuation
-  `k (v.headI :: _)` (called `cons₂ v k`).
-* `Cont.cons₂ ns k v = k (ns.headI :: v)`, where we now have everything we need to evaluate
-  `ns.headI :: v`, so we return it to `k`.
+* `Cont.cons₁ fs as k v = k (v.headD 0 :: fs as)`, so we evaluate `fs as` now with the continuation
+  `k (v.headD 0 :: _)` (called `cons₂ v k`).
+* `Cont.cons₂ ns k v = k (ns.headD 0 :: v)`, where we now have everything we need to evaluate
+  `ns.headD 0 :: v`, so we return it to `k`.
 * `Cont.comp f k v = k (f v)`, so we call `f v` with `k` as the continuation.
-* `Cont.fix f k v = k (if v.headI = 0 then k v.tail else fix f v.tail)`, where `v` is a value,
-  so we evaluate the if statement and either call `k` with `v.tail`, or call `fix f v` with `k` as
-  the continuation (which immediately calls `f` with `Cont.fix f k` as the continuation).
+* `Cont.fix f k v` transitions to `stepNormal f (Cont.fix f k) w` on `(_ + 1) :: w` and to
+  `stepRet k v.tail` on `0 :: w` or `[]`.
 -/
 def stepRet : Cont → List ℕ → Cfg
   | Cont.halt, v => Cfg.halt v
   | Cont.cons₁ fs as k, v => stepNormal fs (Cont.cons₂ v k) as
-  | Cont.cons₂ ns k, v => stepRet k (ns.headI :: v)
+  | Cont.cons₂ ns k, v => stepRet k (ns.headD 0 :: v)
   | Cont.comp f k, v => stepNormal f k v
-  | Cont.fix f k, v => if v.headI = 0 then stepRet k v.tail else stepNormal f (Cont.fix f k) v.tail
+  | Cont.fix f k, (_ + 1) :: v => stepNormal f (Cont.fix f k) v
+  | Cont.fix _ k, v => stepRet k v.tail
 
 /-- If we are not done (in `Cfg.halt` state), then we must be still stuck on a continuation, so
 this main loop calls `stepRet` with the new continuation. The overall `step` function transitions
@@ -531,8 +555,7 @@ theorem Cont.then_eval {k k' : Cont} {v} : (k.then k').eval v = k.eval v >>= k'.
   | cons₂ => simp only [Cont.eval, Cont.then, *]
   | comp _ _ k_ih => simp only [Cont.eval, Cont.then, bind_assoc, ← k_ih]
   | fix _ _ k_ih =>
-    simp only [Cont.eval, Cont.then, *]
-    split_ifs <;> [rfl; simp only [← k_ih, bind_assoc]]
+    rcases v with _ | ⟨_ | _, _⟩ <;> simp only [Cont.eval, Cont.then, ← k_ih, bind_assoc]
 
 /-- The `then k` function is a "configuration homomorphism". Its operation on states is to append
 `k` to the continuation of a `Cfg.ret` state, and to run `k` on `v` if we are in the `Cfg.halt v`
@@ -549,7 +572,7 @@ theorem stepNormal_then (c) (k k' : Cont) (v) :
   induction c generalizing k v with simp only [stepNormal, *]
   | cons c c' ih _ => rw [← ih, Cont.then]
   | comp c c' _ ih' => rw [← ih', Cont.then]
-  | case => cases v.headI <;> simp only [Nat.rec_zero]
+  | case => rcases v with _ | ⟨_ | _, _⟩ <;> simp only [*]
   | fix c ih => rw [← ih, Cont.then]
   | _ => simp only [Cfg.then]
 
@@ -564,9 +587,11 @@ theorem stepRet_then {k k' : Cont} {v} : stepRet (k.then k') v = (stepRet k v).t
   | comp =>
     rw [← stepNormal_then]
   | fix _ _ k_ih =>
-    split_ifs
-    · rw [← k_ih]
-    · rw [← stepNormal_then]
+    rcases v with _ | ⟨_ | _, _⟩
+    · simp only [stepRet, k_ih]
+    · simp only [stepRet, k_ih]
+    · simp only [stepRet]
+      rw [← stepNormal_then]
       rfl
   | _ => simp only [Cfg.then]
 
@@ -593,9 +618,10 @@ theorem stepNormal.is_ret (c k v) : ∃ k' v', stepNormal c k v = Cfg.ret k' v' 
   | cons _f fs IHf _IHfs => apply IHf
   | comp f _g _IHf IHg => apply IHg
   | case f g IHf IHg =>
-    rw [stepNormal]
-    simp only
-    cases v.headI <;> [apply IHf; apply IHg]
+    rcases v with _ | ⟨_ | _, _⟩
+    · apply IHf
+    · apply IHf
+    · apply IHg
   | fix f IHf => apply IHf
   | _ => exact ⟨_, _, rfl⟩
 
@@ -607,14 +633,17 @@ theorem cont_eval_fix {f k v} (fok : Code.Ok f) :
   constructor
   · suffices ∀ c, x ∈ eval step c → ∀ v c', c = Cfg.then c' (Cont.fix f k) →
       Reaches step (stepNormal f Cont.halt v) c' →
-        ∃ v₁ ∈ f.eval v, ∃ v₂ ∈ if List.headI v₁ = 0 then pure v₁.tail else f.fix.eval v₁.tail,
-          x ∈ eval step (Cfg.ret k v₂) by
+        ∃ v₁ ∈ f.eval v,
+          ∃ v₂ ∈ (match v₁ with | (_ + 1) :: w => f.fix.eval w | w => pure w.tail),
+            x ∈ eval step (Cfg.ret k v₂) by
       intro h
       obtain ⟨v₁, hv₁, v₂, hv₂, h₃⟩ :=
         this _ h _ _ (stepNormal_then _ Cont.halt _ _) ReflTransGen.refl
       refine ⟨v₂, PFun.mem_fix_iff.2 ?_, h₃⟩
       simp only [Part.eq_some_iff.2 hv₁, Part.map_some]
-      split_ifs at hv₂ ⊢
+      rcases v₁ with _ | ⟨_ | n, w⟩
+      · rw [Part.mem_some_iff.1 hv₂]
+        exact Or.inl (Part.mem_some _)
       · rw [Part.mem_some_iff.1 hv₂]
         exact Or.inl (Part.mem_some _)
       · exact Or.inr ⟨_, Part.mem_some _, hv₂⟩
@@ -628,24 +657,28 @@ theorem cont_eval_fix {f k v} (fok : Code.Ok f) :
       · exact ReflTransGen.single rfl
       cases Part.mem_unique h₂ (mem_eval.2 ⟨ReflTransGen.refl, rfl⟩)
       refine ⟨v', h₁, ?_⟩
-      rw [stepRet] at h
-      revert h
-      by_cases he : v'.headI = 0 <;> simp only [ite_eq_left, ite_false, he] <;> intro h
+      rcases v' with _ | ⟨_ | n, w⟩
       · refine ⟨_, Part.mem_some _, ?_⟩
         rw [reaches_eval]
         · exact h
         exact ReflTransGen.single rfl
-      · obtain ⟨k₀, v₀, e₀⟩ := stepNormal.is_ret f Cont.halt v'.tail
-        have e₁ := stepNormal_then f Cont.halt (Cont.fix f k) v'.tail
+      · refine ⟨_, Part.mem_some _, ?_⟩
+        rw [reaches_eval]
+        · exact h
+        exact ReflTransGen.single rfl
+      · obtain ⟨k₀, v₀, e₀⟩ := stepNormal.is_ret f Cont.halt w
+        have e₁ := stepNormal_then f Cont.halt (Cont.fix f k) w
         rw [e₀, Cont.then, Cfg.then] at e₁
         simp only at e₁
         obtain ⟨v₁, hv₁, v₂, hv₂, h₃⟩ :=
-          IH (stepRet (k₀.then (Cont.fix f k)) v₀) (by rw [stepRet, ite_eq_right he, e₁]; rfl)
-            v'.tail _ stepRet_then (by apply ReflTransGen.single; rw [e₀]; rfl)
+          IH (stepRet (k₀.then (Cont.fix f k)) v₀) (by rw [stepRet, e₁]; rfl)
+            w _ stepRet_then (by apply ReflTransGen.single; rw [e₀]; rfl)
         refine ⟨_, PFun.mem_fix_iff.2 ?_, h₃⟩
         simp only [Part.eq_some_iff.2 hv₁, Part.map_some, Part.mem_some_iff]
-        split_ifs at hv₂ ⊢ <;> [exact Or.inl (congr_arg Sum.inl (Part.mem_some_iff.1 hv₂));
-          exact Or.inr ⟨_, rfl, hv₂⟩]
+        rcases v₁ with _ | ⟨_ | _, _⟩
+        · exact Or.inl (congr_arg Sum.inl (Part.mem_some_iff.1 hv₂))
+        · exact Or.inl (congr_arg Sum.inl (Part.mem_some_iff.1 hv₂))
+        · exact Or.inr ⟨_, rfl, hv₂⟩
     · exact IH _ rfl _ _ stepRet_then (ReflTransGen.tail hr rfl)
   · rintro ⟨v', he, hr⟩
     rw [reaches_eval] at hr
@@ -654,22 +687,33 @@ theorem cont_eval_fix {f k v} (fok : Code.Ok f) :
     refine PFun.fixInduction he fun v (he : v' ∈ f.fix.eval v) IH => ?_
     rw [fok, Part.bind_eq_bind, Part.mem_bind_iff]
     obtain he | ⟨v'', he₁', _⟩ := PFun.mem_fix_iff.1 he
-    · obtain ⟨v', he₁, he₂⟩ := (Part.mem_map_iff _).1 he
-      split_ifs at he₂ with h; cases he₂
-      refine ⟨_, he₁, ?_⟩
-      rw [reaches_eval]
-      swap
-      · exact ReflTransGen.single rfl
-      rwa [stepRet, ite_eq_left h]
+    · obtain ⟨v₁, he₁, he₂⟩ := (Part.mem_map_iff _).1 he
+      rcases v₁ with _ | ⟨_ | _, _⟩
+      · cases he₂
+        refine ⟨_, he₁, ?_⟩
+        rw [reaches_eval]
+        swap
+        · exact ReflTransGen.single rfl
+        exact hr
+      · cases he₂
+        refine ⟨_, he₁, ?_⟩
+        rw [reaches_eval]
+        swap
+        · exact ReflTransGen.single rfl
+        exact hr
+      · cases he₂
     · obtain ⟨v₁, he₁, he₂⟩ := (Part.mem_map_iff _).1 he₁'
-      split_ifs at he₂ with h; cases he₂
-      clear he₁'
-      refine ⟨_, he₁, ?_⟩
-      rw [reaches_eval]
-      swap
-      · exact ReflTransGen.single rfl
-      rw [stepRet, ite_eq_right h]
-      exact IH v₁.tail ((Part.mem_map_iff _).2 ⟨_, he₁, ite_eq_right h⟩)
+      rcases v₁ with _ | ⟨_ | _, w⟩
+      · cases he₂
+      · cases he₂
+      · cases he₂
+        clear he₁'
+        refine ⟨_, he₁, ?_⟩
+        rw [reaches_eval]
+        swap
+        · exact ReflTransGen.single rfl
+        rw [stepRet]
+        exact IH _ ((Part.mem_map_iff _).2 ⟨_, he₁, rfl⟩)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem code_is_ok (c) : Code.Ok c := by
@@ -689,8 +733,10 @@ theorem code_is_ok (c) : Code.Ok c := by
     · exact ReflTransGen.single rfl
     rw [stepRet, IHf]
   | case f g IHf IHg =>
-    simp only [Code.eval]
-    cases v.headI <;> simp only [Nat.rec_zero, Part.bind_eq_bind] <;> [apply IHf; apply IHg]
+    rcases v with _ | ⟨_ | _, _⟩ <;> simp only [Code.eval, Part.bind_eq_bind]
+    · apply IHf
+    · apply IHf
+    · apply IHg
   | fix f IHf => rw [cont_eval_fix IHf]
   | _ => simp only [Code.eval, pure_bind]
 
@@ -717,11 +763,13 @@ theorem stepRet_eval {k v} : eval step (stepRet k v) = Cfg.halt <$> k.eval v := 
     · exact ReflTransGen.single rfl
     rw [IH, bind_pure_comp]
   | fix f k IH =>
-    rw [Cont.eval, stepRet]; simp only
-    split_ifs; · exact IH
-    simp only [← bind_pure_comp, bind_assoc, cont_eval_fix (code_is_ok _)]
-    congr; funext; rw [bind_pure_comp, ← IH]
-    exact reaches_eval (ReflTransGen.single rfl)
+    rcases v with _ | ⟨_ | _, _⟩
+    · exact IH
+    · exact IH
+    · rw [Cont.eval, stepRet]
+      simp only [← bind_pure_comp, bind_assoc, cont_eval_fix (code_is_ok _)]
+      congr; funext; rw [bind_pure_comp, ← IH]
+      exact reaches_eval (ReflTransGen.single rfl)
 
 end ToPartrec
 

@@ -166,8 +166,8 @@ theorem list_head? : Primrec (@List.head? α) :=
   (list_casesOn .id (const none) (option_some_iff.2 <| fst.comp snd).to₂).of_eq fun l => by
     cases l <;> rfl
 
-theorem list_headI [Inhabited α] : Primrec (@List.headI α _) :=
-  (option_getD_default.comp list_head?).of_eq fun l => l.head!_eq_head?_getD.symm
+theorem list_headD (d : α) : Primrec fun l => List.headD l d :=
+  (option_getD.comp list_head? (const d)).of_eq fun l => (l.headD_eq_head? d).symm
 
 theorem list_tail : Primrec (@List.tail α) :=
   (list_casesOn .id (const []) (snd.comp snd).to₂).of_eq fun l => by cases l <;> rfl
@@ -212,9 +212,6 @@ theorem list_getElem? : Primrec₂ ((·[·]? : List α → ℕ → Option α)) :
 theorem list_getD (d : α) : Primrec₂ fun l n => List.getD l n d := by
   simp only [List.getD_eq_getElem?_getD]
   exact option_getD.comp₂ list_getElem? (const _)
-
-theorem list_getI [Inhabited α] : Primrec₂ (@List.getI α _) :=
-  list_getD _
 
 theorem list_append : Primrec₂ ((· ++ ·) : List α → List α → List α) :=
   (list_foldr fst snd <| to₂ <| comp (@list_cons α _) snd).to₂.of_eq fun l₁ l₂ => by

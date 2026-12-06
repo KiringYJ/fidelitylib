@@ -168,17 +168,21 @@ theorem zero_of_testBit_eq_false {n : ℕ} (h : ∀ i, testBit n i = false) : n 
 theorem testBit_eq_false_of_lt {n i} (h : n < 2 ^ i) : n.testBit i = false := by
   simp [testBit, Nat.shiftRight_eq_zero n i h]
 
-/-- The ith bit is the ith element of `n.bits`. -/
-theorem testBit_eq_inth (n i : ℕ) : n.testBit i = n.bits.getI i := by
+/-- The `i`-th bit is the `i`-th element of `n.bits`, defaulting to `false` beyond its length. -/
+theorem testBit_eq_bits_getD (n i : ℕ) : n.testBit i = n.bits.getD i false := by
   induction i generalizing n with
   | zero =>
     simp only [testBit, shiftRight_zero, one_and_eq_mod_two, mod_two_of_bodd,
-      bodd_eq_bits_head, List.getI_zero_eq_headI]
-    cases List.headI (bits n) <;> rfl
+      bodd_eq_bits_head, List.getD_zero_eq_headD]
+    cases n.bits.headD false <;> rfl
   | succ i ih =>
     conv_lhs => rw [← bit_bodd_div2 n]
     rw [testBit_bit_succ, ih n.div2, div2_bits_eq_tail]
     cases n.bits <;> simp
+
+/-- Inside the length of `n.bits`, the `i`-th bit is `n.bits[i]`. -/
+theorem testBit_eq_bits_getElem {n i : ℕ} (hi : i < n.bits.length) : n.testBit i = n.bits[i] := by
+  rw [testBit_eq_bits_getD, List.getD_eq_getElem _ _ hi]
 
 theorem exists_most_significant_bit {n : ℕ} (h : n ≠ 0) :
     ∃ i, testBit n i = true ∧ ∀ j, i < j → testBit n j = false := by

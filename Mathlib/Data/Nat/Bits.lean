@@ -262,7 +262,7 @@ theorem one_bits : Nat.bits 1 = [true] := bit1_bits 0
 -- example : bits 3423 = [true, true, true, true, true, false, true, false, true, false, true, true]
 -- := by norm_num
 
-theorem bodd_eq_bits_head (n : ℕ) : n.bodd = n.bits.headI := by
+theorem bodd_eq_bits_head (n : ℕ) : n.bodd = n.bits.headD false := by
   induction n using Nat.binaryRec' with
   | zero => simp
   | bit _ _ h => simp [bodd_bit, bits_append_bit _ _ h]

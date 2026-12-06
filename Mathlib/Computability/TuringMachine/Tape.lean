@@ -149,7 +149,7 @@ protected theorem ListBlank.induction_on {Γ} [Inhabited Γ] {p : ListBlank Γ �
 
 /-- The head of a `ListBlank` is well defined. -/
 def ListBlank.head {Γ} [Inhabited Γ] (l : ListBlank Γ) : Γ := by
-  apply l.liftOn List.headI
+  apply l.liftOn (fun l ↦ l.headD default)
   rintro a _ ⟨i, rfl⟩
   cases a
   · cases i <;> rfl
@@ -157,8 +157,16 @@ def ListBlank.head {Γ} [Inhabited Γ] (l : ListBlank Γ) : Γ := by
 
 @[simp]
 theorem ListBlank.head_mk {Γ} [Inhabited Γ] (l : List Γ) :
-    ListBlank.head (ListBlank.mk l) = l.headI :=
+    ListBlank.head (ListBlank.mk l) = l.headD default :=
   rfl
+
+theorem ListBlank.mk_append_replicate {Γ} [Inhabited Γ] (l : List Γ) (n : ℕ) :
+    ListBlank.mk (l ++ List.replicate n default) = ListBlank.mk l :=
+  Quotient.sound' (Or.inr ⟨n, rfl⟩)
+
+theorem ListBlank.head_mk_append_replicate {Γ} [Inhabited Γ] (l : List Γ) (n : ℕ) :
+    (ListBlank.mk (l ++ List.replicate n default)).head = (ListBlank.mk l).head := by
+  rw [ListBlank.mk_append_replicate]
 
 /-- The tail of a `ListBlank` is well defined (up to the tail of blanks). -/
 def ListBlank.tail {Γ} [Inhabited Γ] (l : ListBlank Γ) : ListBlank Γ := by
@@ -211,19 +219,31 @@ theorem ListBlank.exists_cons {Γ} [Inhabited Γ] (l : ListBlank Γ) :
 
 /-- The n-th element of a `ListBlank` is well defined for all `n : ℕ`, unlike in a `List`. -/
 def ListBlank.nth {Γ} [Inhabited Γ] (l : ListBlank Γ) (n : ℕ) : Γ := by
-  apply l.liftOn (fun l ↦ List.getI l n)
+  apply l.liftOn (fun l ↦ l.getD n default)
   rintro l _ ⟨i, rfl⟩
   rcases lt_or_ge n _ with h | h
-  · rw [List.getI_append _ _ _ h]
-  rw [List.getI_eq_default _ h]
+  · rw [List.getD_append _ _ _ _ h]
+  rw [List.getD_eq_default _ _ h]
   rcases le_or_gt _ n with h₂ | h₂
-  · rw [List.getI_eq_default _ h₂]
-  rw [List.getI_eq_getElem _ h₂, List.getElem_append_right h, List.getElem_replicate]
+  · rw [List.getD_eq_default _ _ h₂]
+  rw [List.getD_eq_getElem _ _ h₂, List.getElem_append_right h, List.getElem_replicate]
 
 @[simp]
 theorem ListBlank.nth_mk {Γ} [Inhabited Γ] (l : List Γ) (n : ℕ) :
-    (ListBlank.mk l).nth n = l.getI n :=
+    (ListBlank.mk l).nth n = l.getD n default :=
   rfl
+
+theorem ListBlank.nth_mk_append_replicate {Γ} [Inhabited Γ] (l : List Γ) (k n : ℕ) :
+    (ListBlank.mk (l ++ List.replicate k default)).nth n = (ListBlank.mk l).nth n := by
+  rw [ListBlank.mk_append_replicate]
+
+theorem ListBlank.nth_mk_of_lt {Γ} [Inhabited Γ] {l : List Γ} {n : ℕ} (h : n < l.length) :
+    (ListBlank.mk l).nth n = l[n] :=
+  List.getD_eq_getElem l default h
+
+theorem ListBlank.nth_mk_of_le {Γ} [Inhabited Γ] {l : List Γ} {n : ℕ} (h : l.length ≤ n) :
+    (ListBlank.mk l).nth n = default :=
+  List.getD_eq_default l default h
 
 @[simp]
 theorem ListBlank.nth_zero {Γ} [Inhabited Γ] (l : ListBlank Γ) : l.nth 0 = l.head := by
@@ -251,9 +271,10 @@ theorem ListBlank.ext {Γ} [i : Inhabited Γ] {L₁ L₂ : ListBlank Γ} :
   · simp only [Nat.add_monus_cancel_of_le h, List.length_append, List.length_replicate]
   simp only [ListBlank.nth_mk] at H
   rcases lt_or_ge i l₁.length with h' | h'
-  · simp [h', List.getElem_append h₂, ← List.getI_eq_getElem _ h, ← List.getI_eq_getElem _ h', H]
+  · rw [List.getElem_append_left h', ← List.getD_eq_getElem _ default h,
+      ← List.getD_eq_getElem _ default h', H]
   · rw [List.getElem_append_right h', List.getElem_replicate,
-      ← List.getI_eq_default _ h', H, List.getI_eq_getElem _ h]
+      ← List.getD_eq_default _ default h', H, List.getD_eq_getElem _ default h]
 
 /-- Apply a function to a value stored at the nth position of the list. -/
 @[simp]
@@ -295,9 +316,8 @@ theorem PointedMap.map_pt {Γ Γ'} [Inhabited Γ] [Inhabited Γ'] (f : PointedMa
     f default = default :=
   PointedMap.map_pt' _
 
-@[simp]
-theorem PointedMap.headI_map {Γ Γ'} [Inhabited Γ] [Inhabited Γ'] (f : PointedMap Γ Γ')
-    (l : List Γ) : (l.map f).headI = f l.headI := by
+theorem PointedMap.headD_map {Γ Γ'} [Inhabited Γ] [Inhabited Γ'] (f : PointedMap Γ Γ')
+    (l : List Γ) : (l.map f).headD default = f (l.headD default) := by
   cases l <;> [exact (PointedMap.map_pt f).symm; rfl]
 
 /-- The `map` function on lists is well defined on `ListBlank`s provided that the map is
@@ -337,9 +357,8 @@ theorem ListBlank.map_cons {Γ Γ'} [Inhabited Γ] [Inhabited Γ'] (f : PointedM
 theorem ListBlank.nth_map {Γ Γ'} [Inhabited Γ] [Inhabited Γ'] (f : PointedMap Γ Γ')
     (l : ListBlank Γ) (n : ℕ) : (l.map f).nth n = f (l.nth n) := by
   refine l.induction_on fun l ↦ ?_
-  simp only [ListBlank.map_mk, ListBlank.nth_mk, ← List.getD_default_eq_getI]
-  rw [← List.getD_map _ _ f]
-  simp
+  simp only [ListBlank.map_mk, ListBlank.nth_mk]
+  rw [← PointedMap.map_pt f, List.getD_map]
 
 /-- The `i`-th projection as a pointed map. -/
 def proj {ι : Type*} {Γ : ι → Type*} [∀ i, Inhabited (Γ i)] (i : ι) :

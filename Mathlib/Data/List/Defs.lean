@@ -32,31 +32,6 @@ variable {α β γ δ ε ζ : Type*}
 instance [DecidableEq α] : SDiff (List α) :=
   ⟨List.diff⟩
 
-/-- "Inhabited" `get` function: returns `default` instead of `none` in the case
-  that the index is out of bounds. -/
-def getI [Inhabited α] (l : List α) (n : Nat) : α :=
-  getD l n default
-
-/-- The head of a list, or the default element of the type is the list is `nil`. -/
-def headI [Inhabited α] : List α → α
-  | [] => default
-  | (a :: _) => a
-
-@[simp] theorem headI_nil [Inhabited α] : ([] : List α).headI = default := rfl
-@[simp] theorem headI_cons [Inhabited α] {h : α} {t : List α} : (h :: t).headI = h := rfl
-
-/-- The last element of a list, with the default if list empty -/
-def getLastI [Inhabited α] : List α → α
-  | [] => default
-  | [a] => a
-  | [_, b] => b
-  | _ :: _ :: l => getLastI l
-
-/-- "Inhabited" `take` function: Take `n` elements from a list `l`. If `l` has less than `n`
-  elements, append `n - length l` elements `default`. -/
-def takeI [Inhabited α] (n : Nat) (l : List α) : List α :=
-  takeD n l default
-
 /-- `findM tac l` returns the first element of `l` on which `tac` succeeds, and
 fails otherwise. -/
 def findM {α} {m : Type u → Type v} [Alternative m] (tac : α → m PUnit) : List α → m α :=

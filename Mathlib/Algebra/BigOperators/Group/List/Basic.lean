@@ -115,22 +115,20 @@ theorem prod_set :
   | x :: xs, i + 1, a => by simp [set, prod_set xs i a, mul_assoc]
   | [], _, _ => by simp [set]
 
-/-- We'd like to state this as `L.headI * L.tail.prod = L.prod`, but because `L.headI` relies on an
-inhabited instance to return a garbage value on the empty list, this is not possible.
-Instead, we write the statement in terms of `L[0]?.getD 1`.
--/
-@[to_additive /-- We'd like to state this as `L.headI + L.tail.sum = L.sum`, but because `L.headI`
-  relies on an inhabited instance to return a garbage value on the empty list, this is not possible.
-  Instead, we write the statement in terms of `L[0]?.getD 0`. -/]
+/-- Multiplying the first element of a list (taking `1` for the empty list) by the product of its
+tail gives the product of the whole list. -/
+@[to_additive /-- Adding the first element of a list (taking `0` for the empty list) to the sum of
+its tail gives the sum of the whole list. -/]
 theorem getElem?_zero_mul_tail_prod (l : List M) : l[0]?.getD 1 * l.tail.prod = l.prod := by
   cases l <;> simp
 
-/-- Same as `get?_zero_mul_tail_prod`, but avoiding the `List.headI` garbage complication by
-  requiring the list to be nonempty. -/
-@[to_additive /-- Same as `get?_zero_add_tail_sum`, but avoiding the `List.headI` garbage
-  complication by requiring the list to be nonempty. -/]
-theorem headI_mul_tail_prod_of_ne_nil [Inhabited M] (l : List M) (h : l ≠ []) :
-    l.headI * l.tail.prod = l.prod := by cases l <;> [contradiction; simp]
+/-- For a nonempty list, multiplying its head by the product of its tail gives its product. -/
+@[to_additive /-- For a nonempty list, adding its head to the sum of its tail gives its sum. -/]
+theorem head_mul_tail_prod (l : List M) (h : l ≠ []) :
+    l.head h * l.tail.prod = l.prod := by
+  cases l with
+  | nil => contradiction
+  | cons a l => simp
 
 @[to_additive]
 theorem _root_.Commute.list_prod_right (l : List M) (y : M) (h : ∀ x ∈ l, Commute y x) :
@@ -389,23 +387,11 @@ end CommGroup
 theorem sum_const_nat (m n : ℕ) : sum (replicate m n) = m * n :=
   sum_replicate m n
 
-/-!
-Several lemmas about sum/head/tail for `List ℕ`.
-These are hard to generalize well, as they rely on the fact that `default ℕ = 0`.
-If desired, we could add a class stating that `default = 0`.
--/
+theorem getElem?_zero_le_sum (L : List ℕ) : L[0]?.getD 0 ≤ L.sum :=
+  Nat.le.intro (getElem?_zero_add_tail_sum L)
 
-/-- This relies on `default ℕ = 0`. -/
-theorem headI_add_tail_sum (L : List ℕ) : L.headI + L.tail.sum = L.sum := by
-  cases L <;> simp
-
-/-- This relies on `default ℕ = 0`. -/
-theorem headI_le_sum (L : List ℕ) : L.headI ≤ L.sum :=
-  Nat.le.intro (headI_add_tail_sum L)
-
-/-- This relies on `default ℕ = 0`. -/
-theorem tail_sum (L : List ℕ) : L.tail.sum = L.sum ∸ L.headI := by
-  rw [← headI_add_tail_sum L, add_comm, Nat.add_monus_cancel_right]
+theorem tail_sum (L : List ℕ) : L.tail.sum = L.sum ∸ L[0]?.getD 0 := by
+  rw [← getElem?_zero_add_tail_sum L, add_comm, Nat.add_monus_cancel_right]
 
 section Alternating
 

@@ -58,12 +58,6 @@ theorem range_list_getD (d : α) : (range fun n : Nat => l[n]?.getD d) = insert 
       rfl
     _ = insert d { x | x ∈ l } := by simp [range_list_getElem?, image_image]
 
-@[simp]
-theorem range_list_getI [Inhabited α] (l : List α) :
-    range l.getI = insert default { x | x ∈ l } := by
-  unfold List.getI
-  simp
-
 end Set
 
 /-- If each element of a list can be lifted to some type, then the whole list can be

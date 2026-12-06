@@ -195,32 +195,33 @@ theorem isConditionable_countedSequence (p q : ℕ) :
   .count_of_finite (countedSequence_finite p q) (countedSequence_nonempty p q)
 
 theorem countedSequence_int_pos_counted_succ_succ (p q : ℕ) :
-    countedSequence (p + 1) (q + 1) ∩ {l | l.headI = 1} =
+    countedSequence (p + 1) (q + 1) ∩ {l | l.head? = some 1} =
       (countedSequence p (q + 1)).image (List.cons 1) := by
   rw [counted_succ_succ, union_inter_distrib_right,
-      (_ : List.cons (-1) '' countedSequence (p + 1) q ∩ {l | l.headI = 1} = ∅), union_empty] <;>
+      (_ : List.cons (-1) '' countedSequence (p + 1) q ∩ {l | l.head? = some 1} = ∅),
+      union_empty] <;>
     · ext
       simp only [mem_inter_iff, mem_image, mem_ofPred_eq, and_iff_left_iff_imp, mem_empty_iff_false,
         iff_false, not_and, forall_exists_index, and_imp]
       rintro y _ rfl
-      norm_num
+      simp
 
 theorem countedSequence_int_neg_counted_succ_succ (p q : ℕ) :
-    countedSequence (p + 1) (q + 1) ∩ {l | l.headI = 1}ᶜ =
+    countedSequence (p + 1) (q + 1) ∩ {l | l.head? = some 1}ᶜ =
       (countedSequence (p + 1) q).image (List.cons (-1)) := by
   rw [counted_succ_succ, union_inter_distrib_right,
-      (_ : List.cons 1 '' countedSequence p (q + 1) ∩ {l : List ℤ | l.headI = 1}ᶜ = ∅),
+      (_ : List.cons 1 '' countedSequence p (q + 1) ∩ {l : List ℤ | l.head? = some 1}ᶜ = ∅),
       empty_union] <;>
     · ext
       simp only [mem_inter_iff, mem_image, and_iff_left_iff_imp, mem_empty_iff_false,
         iff_false, not_and, forall_exists_index, and_imp]
       rintro y _ rfl
-      norm_num
+      simp
 
 /-- The counting measure can be conditioned on the counted sequences whose first vote is positive.
 -/
 theorem isConditionable_countedSequence_int_pos (p q : ℕ) :
-    IsConditionable count (countedSequence (p + 1) (q + 1) ∩ {l | l.headI = 1}) := by
+    IsConditionable count (countedSequence (p + 1) (q + 1) ∩ {l | l.head? = some 1}) := by
   rw [countedSequence_int_pos_counted_succ_succ]
   exact .count_of_finite ((countedSequence_finite _ _).image _)
     ((countedSequence_nonempty _ _).image _)
@@ -228,7 +229,7 @@ theorem isConditionable_countedSequence_int_pos (p q : ℕ) :
 /-- The counting measure can be conditioned on the counted sequences whose first vote is negative.
 -/
 theorem isConditionable_countedSequence_int_neg (p q : ℕ) :
-    IsConditionable count (countedSequence (p + 1) (q + 1) ∩ {l | l.headI = 1}ᶜ) := by
+    IsConditionable count (countedSequence (p + 1) (q + 1) ∩ {l | l.head? = some 1}ᶜ) := by
   rw [countedSequence_int_neg_counted_succ_succ]
   exact .count_of_finite ((countedSequence_finite _ _).image _)
     ((countedSequence_nonempty _ _).image _)
@@ -246,7 +247,7 @@ theorem ballot_div_domain (s : ℝ≥0∞) (p q : ℕ) (h : 0 < p + q) :
 theorem first_vote_pos :
     ∀ (p q : ℕ) (h : 0 < p + q),
       uniformOn (countedSequence p q : Set (List ℤ)) (isConditionable_countedSequence p q)
-        {l | l.headI = 1} = ENNReal.div p ((p : ℝ≥0∞) + q) (ballot_div_domain _ p q h)
+        {l | l.head? = some 1} = ENNReal.div p ((p : ℝ≥0∞) + q) (ballot_div_domain _ p q h)
   | p + 1, 0, _ => by
     simp only [counted_right_zero]
     rw [uniformOn_singleton]
@@ -267,15 +268,12 @@ theorem first_vote_pos :
     norm_cast
     rw [add_right_comm p 1 (q + 1), Nat.add_one_mul_choose_eq]
 
-theorem headI_mem_of_nonempty {α : Type*} [Inhabited α] : ∀ {l : List α} (_ : l ≠ []), l.headI ∈ l
-  | [], h => (h rfl).elim
-  | _::_, _ => List.mem_cons_self
-
 theorem first_vote_neg (p q : ℕ) (h : 0 < p + q) :
-    uniformOn (countedSequence p q) (isConditionable_countedSequence p q) {l | l.headI = 1}ᶜ =
+    uniformOn (countedSequence p q) (isConditionable_countedSequence p q) {l | l.head? = some 1}ᶜ =
       ENNReal.div q ((p : ℝ≥0∞) + q) (ballot_div_domain _ p q h) := by
   obtain ⟨h₀, ht⟩ := ENNReal.isUnit_iff.1 (ballot_total_isUnit p q h)
-  have hcompl := uniformOn_compl {l : List ℤ | l.headI = 1}ᶜ (isConditionable_countedSequence p q)
+  have hcompl :=
+    uniformOn_compl {l : List ℤ | l.head? = some 1}ᶜ (isConditionable_countedSequence p q)
   rw [compl_compl, first_vote_pos _ _ h] at hcompl
   apply (ENNReal.add_left_inj (ENNReal.div_ne_top (ENNReal.natCast_ne_top p) h₀)).1
   rw [hcompl]
@@ -303,7 +301,7 @@ theorem ballot_edge (p : ℕ) :
   norm_num
 
 theorem ballot_pos (p q : ℕ) :
-    uniformOn (countedSequence (p + 1) (q + 1) ∩ {l | l.headI = 1})
+    uniformOn (countedSequence (p + 1) (q + 1) ∩ {l | l.head? = some 1})
         (isConditionable_countedSequence_int_pos p q) staysPositive =
       uniformOn (countedSequence p (q + 1)) (isConditionable_countedSequence _ _)
         staysPositive := by
@@ -320,7 +318,7 @@ theorem ballot_pos (p q : ℕ) :
   exact List.cons_injective
 
 theorem ballot_neg (p q : ℕ) (qp : q < p) :
-    uniformOn (countedSequence (p + 1) (q + 1) ∩ {l | l.headI = 1}ᶜ)
+    uniformOn (countedSequence (p + 1) (q + 1) ∩ {l | l.head? = some 1}ᶜ)
         (isConditionable_countedSequence_int_neg p q) staysPositive =
       uniformOn (countedSequence (p + 1) q) (isConditionable_countedSequence _ _)
         staysPositive := by
@@ -371,7 +369,8 @@ private theorem ballot_ratio_ind :
     have h₃ : 0 < p + 1 + (q + 1) := Nat.add_pos_left (Nat.succ_pos _) _
     have e₁ := h₁ (ballot_den_unit p (q + 1) (by omega))
     have e₂ := h₂ (ballot_den_unit (p + 1) q (by omega))
-    rw [← uniformOn_add_compl_eq {l : List ℤ | l.headI = 1} _ (isConditionable_countedSequence _ _)
+    rw [← uniformOn_add_compl_eq {l : List ℤ | l.head? = some 1} _
+          (isConditionable_countedSequence _ _)
         (isConditionable_countedSequence_int_pos p q) (isConditionable_countedSequence_int_neg p q),
       first_vote_pos _ _ h₃, first_vote_neg _ _ h₃, ballot_pos, ballot_neg _ _ qp,
       ENNReal.toReal_add]

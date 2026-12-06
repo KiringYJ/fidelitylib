@@ -337,7 +337,7 @@ theorem stk_nth_val {K : Type*} {Γ : K → Type*} {L : ListBlank (∀ k, Option
     (hL : ListBlank.map (proj k) L = ListBlank.mk (List.map some S).reverse) :
     L.nth n k = S.reverse[n]? := by
   rw [← proj_map_nth, hL, ← List.map_reverse, ListBlank.nth_mk,
-    List.getI_eq_getElem?_getD, List.getElem?_map]
+    List.getD_eq_getElem?_getD, List.getElem?_map]
   cases S.reverse[n]? <;> rfl
 
 variable (K : Type*)
@@ -486,8 +486,11 @@ def trStAct {k : K} (q : TM1.Stmt (Γ' K Γ) (Λ' K Γ Λ σ) σ) :
 /-- The initial state for the TM2 emulator, given an initial TM2 state. All stacks start out empty
 except for the input stack, and the stack bottom mark is set at the head. -/
 def trInit (k : K) (L : List (Γ k)) : List (Γ' K Γ) :=
-  let L' : List (Γ' K Γ) := L.reverse.map fun a ↦ (false, update (fun _ ↦ none) k (some a))
-  (true, L'.headI.2) :: L'.tail
+  match L.reverse with
+  | [] => [(true, fun _ ↦ none)]
+  | a :: as =>
+    (true, update (fun _ ↦ none) k (some a)) ::
+      as.map fun b ↦ (false, update (fun _ ↦ none) k (some b))
 
 theorem step_run {k : K} (q : TM2.Stmt Γ Λ σ) (v : σ) (S : ∀ k, List (Γ k)) : ∀ s : StAct K Γ σ k,
     TM2.stepAux (stRun s q) v S = TM2.stepAux q (stVar v (S k) s) (update S k (stWrite v (S k) s))
@@ -558,14 +561,18 @@ theorem tr_respects_aux₂ [DecidableEq K] {k : K} {q : TM1.Stmt (Γ' K Γ) (Λ'
     · subst k'
       split_ifs with h
         <;> simp only [List.reverse_cons, Function.update_self, ListBlank.nth_mk, List.map]
-      · rw [List.getI_eq_getElem _, List.getElem_concat_length] <;>
+      · rw [List.getD_eq_getElem _ _ _, List.getElem_concat_length] <;>
         simp only [List.length_append, List.length_reverse, List.length_map, ← h,
           List.length_singleton, Nat.lt_succ_self]
       rw [← proj_map_nth, hL, ListBlank.nth_mk]
       rcases lt_or_gt_of_ne h with h | h
-      · rw [List.getI_append]
-        simpa only [List.length_map, List.length_reverse] using h
-      · rw [List.getI_eq_default, List.getI_eq_default] <;>
+      · have hi : i < ((S k).map some).reverse.length := by
+          simpa only [List.length_map, List.length_reverse] using h
+        have hi' : i < (((S k).map some).reverse ++ [some (f v)]).length := by
+          simpa only [List.length_append, List.length_singleton] using Nat.lt_succ_of_lt hi
+        rw [List.getD_eq_getElem _ _ hi, List.getD_eq_getElem _ _ hi',
+          List.getElem_append_left hi]
+      · rw [List.getD_eq_default, List.getD_eq_default] <;>
           simp only [Nat.add_one_le_iff, h, List.length, le_of_lt, List.length_reverse,
             List.length_append, List.length_map]
     · split_ifs <;> rw [Function.update_of_ne h', ← proj_map_nth, hL]
@@ -600,14 +607,18 @@ theorem tr_respects_aux₂ [DecidableEq K] {k : K} {q : TM1.Stmt (Γ' K Γ) (Λ'
       by_cases h' : k' = k
       · subst k'
         split_ifs with h <;> simp only [Function.update_self, ListBlank.nth_mk, List.tail]
-        · rw [List.getI_eq_default]
+        · rw [List.getD_eq_default]
           · rfl
           rw [h, List.length_reverse, List.length_map]
         rw [← proj_map_nth, hL, ListBlank.nth_mk, e, List.map, List.reverse_cons]
         rcases lt_or_gt_of_ne h with h | h
-        · rw [List.getI_append]
-          simpa only [List.length_map, List.length_reverse] using h
-        · rw [List.getI_eq_default, List.getI_eq_default] <;>
+        · have hi : i < (tl.map some).reverse.length := by
+            simpa only [List.length_map, List.length_reverse] using h
+          have hi' : i < ((tl.map some).reverse ++ [some hd]).length := by
+            simpa only [List.length_append, List.length_singleton] using Nat.lt_succ_of_lt hi
+          rw [List.getD_eq_getElem _ _ hi', List.getD_eq_getElem _ _ hi,
+            List.getElem_append_left hi]
+        · rw [List.getD_eq_default, List.getD_eq_default] <;>
             simp only [Nat.add_one_le_iff, h, List.length, le_of_lt, List.length_reverse,
               List.length_append, List.length_map]
       · split_ifs <;> rw [Function.update_of_ne h', ← proj_map_nth, hL]
@@ -712,19 +723,20 @@ theorem trCfg_init (k) (L : List (Γ k)) : TrCfg (TM2.init k L)
   rw [(_ : TM1.init _ = _)]
   · refine ⟨ListBlank.mk (L.reverse.map fun a ↦ update default k (some a)), fun k' ↦ ?_⟩
     refine ListBlank.ext fun i ↦ ?_
-    rw [ListBlank.map_mk, ListBlank.nth_mk, List.getI_eq_getElem?_getD, List.map_map]
+    rw [ListBlank.map_mk, ListBlank.nth_mk, List.getD_eq_getElem?_getD, List.map_map]
     have : ((proj k').f ∘ fun a => update (β := fun k => Option (Γ k)) default k (some a))
       = fun a => (proj k').f (update (β := fun k => Option (Γ k)) default k (some a)) := rfl
     rw [this, List.getElem?_map, proj, PointedMap.mk_val]
     by_cases h : k' = k
     · subst k'
       simp only [Function.update_self]
-      rw [ListBlank.nth_mk, List.getI_eq_getElem?_getD, ← List.map_reverse, List.getElem?_map]
+      rw [ListBlank.nth_mk, List.getD_eq_getElem?_getD, ← List.map_reverse, List.getElem?_map]
     · simp only [Function.update_of_ne h]
-      rw [ListBlank.nth_mk, List.getI_eq_getElem?_getD, List.map, List.reverse_nil]
+      rw [ListBlank.nth_mk, List.getD_eq_getElem?_getD, List.map, List.reverse_nil]
       cases L.reverse[i]? <;> rfl
   · rw [trInit, TM1.init]
-    congr <;> cases L.reverse <;> try rfl
+    congr
+    cases L.reverse <;> try rfl
     simp only [List.map_map, List.tail_cons, List.map]
     rfl
 

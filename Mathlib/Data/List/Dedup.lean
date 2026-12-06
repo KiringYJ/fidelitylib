@@ -75,17 +75,21 @@ theorem subset_dedup (l : List α) : l ⊆ dedup l := fun _ => mem_dedup.2
 theorem nodup_dedup : ∀ l : List α, Nodup (dedup l) :=
   pairwise_pwFilter
 
-theorem headI_dedup [Inhabited α] (l : List α) :
-    l.dedup.headI = if l.headI ∈ l.tail then l.tail.dedup.headI else l.headI :=
-  match l with
-  | [] => rfl
-  | a :: l => by by_cases ha : a ∈ l <;> simp [ha, List.dedup_cons_of_mem]
+theorem head?_dedup (l : List α) :
+    l.dedup.head? = match l with
+      | [] => none
+      | a :: l => if a ∈ l then l.dedup.head? else some a := by
+  cases l with
+  | nil => rfl
+  | cons a l => by_cases ha : a ∈ l <;> simp [ha]
 
-theorem tail_dedup [Inhabited α] (l : List α) :
-    l.dedup.tail = if l.headI ∈ l.tail then l.tail.dedup.tail else l.tail.dedup :=
-  match l with
-  | [] => rfl
-  | a :: l => by by_cases ha : a ∈ l <;> simp [ha, List.dedup_cons_of_mem]
+theorem tail_dedup (l : List α) :
+    l.dedup.tail = match l with
+      | [] => []
+      | a :: l => if a ∈ l then l.dedup.tail else l.dedup := by
+  cases l with
+  | nil => rfl
+  | cons a l => by_cases ha : a ∈ l <;> simp [ha]
 
 theorem dedup_eq_self {l : List α} : dedup l = l ↔ Nodup l :=
   pwFilter_eq_self

@@ -116,7 +116,7 @@ prove that only finitely many labels are accessible.) The labels are:
     reverse-moves using the `aux` stack to perform a three-point swap, each of which involves two
     reversals.
   * `ret (cons₂ k)`: `ns :: KData` is on `stack` and `v` is on `main`, and we have to put
-    `ns.headI :: v` on `main` and `KData` on `stack`. This is done using the `head` subroutine.
+    `ns.headD 0 :: v` on `main` and `KData` on `stack`. This is done using the `head` subroutine.
   * `ret (fix f k)`: This stores no data, so we just check if `main` starts with `0` and
     if so, remove it and call `k`, otherwise `clear` the first value and call `f`.
   * `ret halt`: the stack is empty, and `main` has the output. Do nothing and halt.
@@ -133,10 +133,10 @@ above:
   is `rev` and `rev` is initially empty.
 * `head k q`: get the first natural number from stack `k` and reverse-move it to `rev`, then clear
   the rest of the list at `k` and then `unrev` to reverse-move the head value to `main`. This is
-  used with `k = main` to implement regular `head`, i.e. if `v` is on `main` before then `[v.headI]`
-  will be on `main` after; and also with `k = stack` for the `cons` operation, which has `v` on
-  `main` and `ns :: KData` on `stack`, and results in `KData` on `stack` and `ns.headI :: v` on
-  `main`.
+  used with `k = main` to implement regular `head`, i.e. if `v` is on `main` before then
+  `[v.headD 0]` will be on `main` after; and also with `k = stack` for the `cons` operation, which
+  has `v` on `main` and `ns :: KData` on `stack`, and results in `KData` on `stack` and
+  `ns.headD 0 :: v` on `main`.
 * `trNormal` is the main entry point, defining states that perform a given `code` computation.
   It mostly just dispatches to functions written above.
 
@@ -275,7 +275,7 @@ stack. -/
 def move₂ (p k₁ k₂ q) :=
   moveExcl p k₁ rev <| Λ'.move (fun _ => false) rev k₂ q
 
-/-- Assuming `trList v` is on the front of stack `k`, remove it, and push `v.headI` onto `main`.
+/-- Assuming `trList v` is on the front of stack `k`, remove it, and push `v.headD 0` onto `main`.
 See the section documentation. -/
 def head (k : K') (q : Λ') : Λ' :=
   Λ'.move natEnd k rev <|
@@ -704,11 +704,11 @@ theorem trList_ne_consₗ : ∀ (l), ∀ x ∈ trList l, x ≠ Γ'.consₗ
 
 theorem head_main_ok {q s L} {c d : List Γ'} :
     Reaches₁ (TM2.step tr) ⟨some (head main q), s, K'.elim (trList L) [] c d⟩
-      ⟨some q, none, K'.elim (trList [L.headI]) [] c d⟩ := by
+      ⟨some q, none, K'.elim (trList [L.headD 0]) [] c d⟩ := by
   let o : Option Γ' := List.casesOn L none fun _ _ => some Γ'.cons
   refine
     (move_ok (by decide)
-          (splitAtPred_eq _ _ (trNat L.headI) o (trList L.tail) (trNat_natEnd _) ?_)).trans
+          (splitAtPred_eq _ _ (trNat (L.headD 0)) o (trList L.tail) (trNat_natEnd _) ?_)).trans
       (TransGen.head rfl (TransGen.head rfl ?_))
   · cases L <;> simp [o]
   rw [tr]
@@ -722,7 +722,7 @@ theorem head_main_ok {q s L} {c d : List Γ'} :
 theorem head_stack_ok {q s L₁ L₂ L₃} :
     Reaches₁ (TM2.step tr)
       ⟨some (head stack q), s, K'.elim (trList L₁) [] [] (trList L₂ ++ Γ'.consₗ :: L₃)⟩
-      ⟨some q, none, K'.elim (trList (L₂.headI :: L₁)) [] [] L₃⟩ := by
+      ⟨some q, none, K'.elim (trList (L₂.headD 0 :: L₁)) [] [] L₃⟩ := by
   rcases L₂ with - | ⟨a, L₂⟩
   · refine
       TransGen.trans
@@ -732,7 +732,7 @@ theorem head_stack_ok {q s L₁ L₂ L₃} :
     rw [tr]
     simp only [TM2.step, Option.mem_def, TM2.stepAux, ite_true, id_eq, trList, List.nil_append,
       elim_update_stack, elim_rev, List.reverseAux_nil, elim_update_rev, Function.update_self,
-      List.headI_nil, trNat_default]
+      List.headD_nil, trNat_zero]
     convert! unrev_ok using 2
     simp
   · refine
@@ -743,7 +743,7 @@ theorem head_stack_ok {q s L₁ L₂ L₃} :
         (TransGen.head rfl (TransGen.head rfl ?_))
     simp only [TM2.step, Option.mem_def, trList, List.append_assoc,
       List.cons_append, elim_update_stack, elim_rev, elim_update_rev, Function.update_self,
-      List.headI_cons]
+      List.headD_cons]
     refine
       TransGen.trans
         (clear_ok
@@ -793,16 +793,16 @@ theorem succ_ok {q s n} {c d : List Γ'} :
 set_option backward.isDefEq.respectTransparency false in
 theorem pred_ok (q₁ q₂ s v) (c d : List Γ') : ∃ s',
     Reaches₁ (TM2.step tr) ⟨some (Λ'.pred q₁ q₂), s, K'.elim (trList v) [] c d⟩
-      (v.headI.rec ⟨some q₁, s', K'.elim (trList v.tail) [] c d⟩ fun n _ =>
-        ⟨some q₂, s', K'.elim (trList (n::v.tail)) [] c d⟩) := by
+      (match v with
+        | (n + 1) :: v => ⟨some q₂, s', K'.elim (trList (n :: v)) [] c d⟩
+        | v => ⟨some q₁, s', K'.elim (trList v.tail) [] c d⟩) := by
   rcases v with (_ | ⟨_ | n, v⟩)
   · refine ⟨none, TransGen.single ?_⟩
     simp
   · refine ⟨some Γ'.cons, TransGen.single ?_⟩
     simp
   refine ⟨none, ?_⟩
-  simp only [trList, trNat.eq_1, trNum, Nat.cast_succ, Num.add_one, Num.succ,
-    List.tail_cons, List.headI_cons]
+  simp only [trList, trNat.eq_1, trNum, Nat.cast_succ, Num.add_one, Num.succ]
   rcases (n : Num) with - | a
   · simp only [trPosNum, Num.succ', List.singleton_append, List.nil_append]
     refine TransGen.head rfl ?_
@@ -850,7 +850,7 @@ theorem trNormal_respects (c k v s) :
     refine ⟨_, ⟨o, rfl⟩, ?_⟩; convert! clear_ok _ using 2
     · simp; rfl
     swap
-    refine splitAtPred_eq _ _ (trNat v.headI) _ _ (trNat_natEnd _) ?_
+    refine splitAtPred_eq _ _ (trNat (v.headD 0)) _ _ (trNat_natEnd _) ?_
     cases v <;> simp [o]
   | cons f fs IHf _ =>
     obtain ⟨c, h₁, h₂⟩ := IHf (Cont.cons₁ fs v k) v none
@@ -862,13 +862,13 @@ theorem trNormal_respects (c k v s) :
     simp [List.reverseAux_eq, trContStack]
   | comp f _ _ IHg => exact IHg (Cont.comp f k) v s
   | case f g IHf IHg =>
-    rw [stepNormal]
-    simp only
     obtain ⟨s', h⟩ := pred_ok _ _ s v _ _
-    revert h; rcases v.headI with - | n <;> intro h
-    · obtain ⟨c, h₁, h₂⟩ := IHf k _ s'
+    rcases v with _ | ⟨_ | n, v⟩
+    · obtain ⟨c, h₁, h₂⟩ := IHf k [] s'
       exact ⟨_, h₁, h.trans h₂⟩
-    · obtain ⟨c, h₁, h₂⟩ := IHg k _ s'
+    · obtain ⟨c, h₁, h₂⟩ := IHf k v s'
+      exact ⟨_, h₁, h.trans h₂⟩
+    · obtain ⟨c, h₁, h₂⟩ := IHg k (n :: v) s'
       exact ⟨_, h₁, h.trans h₂⟩
   | fix f IH => apply IH
 
@@ -894,38 +894,37 @@ theorem tr_ret_respects (k v s) : ∃ b₂,
       elim_aux, elim_stack]
     exact h₂
   | cons₂ ns k IH =>
-    obtain ⟨c, h₁, h₂⟩ := IH (ns.headI :: v) none
+    obtain ⟨c, h₁, h₂⟩ := IH (ns.headD 0 :: v) none
     exact ⟨c, h₁, TransGen.head rfl <| head_stack_ok.trans h₂⟩
   | comp f k _ =>
     obtain ⟨s', h₁, h₂⟩ := trNormal_respects f k v s
     exact ⟨_, h₁, TransGen.head rfl h₂⟩
   | fix f k IH =>
-    rw [stepRet]
-    have :
-      if v.headI = 0 then natEnd ((trList v).head?.getD default) = true ∧
-          (trList v).tail = trList v.tail
-      else
-        natEnd ((trList v).head?.getD default) = false ∧
-          (trList v).tail = (trNat v.headI).tail ++ Γ'.cons :: trList v.tail := by
-      obtain - | n := v
-      · exact ⟨rfl, rfl⟩
-      rcases n with - | n
-      · simp
-      rw [trList, List.headI, trNat, Nat.cast_succ, Num.add_one, Num.succ, List.tail]
-      cases (n : Num).succ' <;> exact ⟨rfl, rfl⟩
-    by_cases h : v.headI = 0 <;> simp only [h, ite_true, ite_false] at this ⊢
-    · obtain ⟨c, h₁, h₂⟩ := IH v.tail (trList v).head?
+    rcases v with _ | ⟨_ | n, v⟩
+    · obtain ⟨c, h₁, h₂⟩ := IH [] none
       refine ⟨c, h₁, TransGen.head rfl ?_⟩
-      rw [trCont, tr]; simp only [pop', TM2.stepAux, elim_main, this, elim_update_main]
+      rw [trCont, tr]; simp only [pop', TM2.stepAux, elim_main, trList, List.head?_nil,
+        Option.getD_none, default_Γ', natEnd, Bool.cond_true, List.tail_nil, elim_update_main]
       exact h₂
-    · obtain ⟨s', h₁, h₂⟩ := trNormal_respects f (Cont.fix f k) v.tail (some Γ'.cons)
+    · obtain ⟨c, h₁, h₂⟩ := IH v (some Γ'.cons)
+      refine ⟨c, h₁, TransGen.head rfl ?_⟩
+      rw [trCont, tr]; simp only [pop', TM2.stepAux, elim_main, trList, trNat_zero,
+        List.nil_append, List.head?_cons, Option.getD_some, natEnd, Bool.cond_true,
+        List.tail_cons, elim_update_main]
+      exact h₂
+    · have htr :
+        natEnd ((trList ((n + 1) :: v)).head?.getD default) = false ∧
+          (trList ((n + 1) :: v)).tail = (trNat (n + 1)).tail ++ Γ'.cons :: trList v := by
+        rw [trList, trNat, Nat.cast_succ, Num.add_one, Num.succ]
+        cases (n : Num).succ' <;> exact ⟨rfl, rfl⟩
+      obtain ⟨s', h₁, h₂⟩ := trNormal_respects f (Cont.fix f k) v (some Γ'.cons)
       refine ⟨_, h₁, TransGen.head rfl <| TransGen.trans ?_ h₂⟩
-      rw [trCont, tr]; simp only [pop', TM2.stepAux, elim_main, this.1]
-      convert! clear_ok (splitAtPred_eq _ _ (trNat v.headI).tail (some Γ'.cons) _ _ _) using 2
+      rw [trCont, tr]; simp only [pop', TM2.stepAux, elim_main, htr.1]
+      convert! clear_ok (splitAtPred_eq _ _ (trNat (n + 1)).tail (some Γ'.cons) _ _ _) using 2
       · simp only [elim_update_main]
         rfl
       · exact fun x h => trNat_natEnd _ _ (List.tail_subset _ h)
-      · exact ⟨rfl, this.2⟩
+      · exact ⟨rfl, htr.2⟩
 
 theorem tr_respects : Respects step (TM2.step tr) TrCfg
   | Cfg.ret _ _, _, ⟨_, rfl⟩ => tr_ret_respects _ _ _

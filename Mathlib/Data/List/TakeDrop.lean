@@ -112,34 +112,6 @@ theorem dropLast_drop_eq_drop_dropLast : (l.drop n).dropLast = l.dropLast.drop n
 
 end TailDropLast
 
-section TakeI
-
-variable [Inhabited α]
-
-@[simp]
-theorem takeI_length : ∀ n l, length (@takeI α _ n l) = n
-  | 0, _ => rfl
-  | _ + 1, _ => congr_arg succ (takeI_length _ _)
-
-@[simp]
-theorem takeI_nil : ∀ n, takeI n (@nil α) = replicate n default
-  | 0 => rfl
-  | _ + 1 => congr_arg (cons _) (takeI_nil _)
-
-theorem takeI_eq_take : ∀ {n} {l : List α}, n ≤ length l → takeI n l = take n l
-  | 0, _, _ => rfl
-  | _ + 1, _ :: _, h => congr_arg (cons _) <| takeI_eq_take <| le_of_succ_le_succ h
-
-@[simp]
-theorem takeI_left (l₁ l₂ : List α) : takeI (length l₁) (l₁ ++ l₂) = l₁ :=
-  (takeI_eq_take (by simp only [length_append, Nat.le_add_right])).trans take_left
-
-theorem takeI_left' {l₁ l₂ : List α} {n} (h : length l₁ = n) : takeI n (l₁ ++ l₂) = l₁ := by
-  rw [← h]; apply takeI_left
-
-end TakeI
-
-/- The following section replicates the theorems above but for `takeD`. -/
 section TakeD
 
 @[simp]

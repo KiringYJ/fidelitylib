@@ -10,11 +10,10 @@ public import Mathlib.Data.Nat.Monus
 public import Mathlib.Basic.Logic.Basic
 public import Mathlib.Data.List.Defs
 
-/-! # getD and getI
+/-! # getD
 
-This file provides theorems for working with the `getD` and `getI` functions. These are used to
-access an element of a list by numerical index, with a default value as a fallback when the index
-is out of range.
+This file provides theorems for working with the `getD` function. It accesses an element of a list
+by numerical index, returning an explicit fallback value when the index is out of range.
 -/
 
 @[expose] public section
@@ -90,45 +89,8 @@ theorem getD_surjective_iff {l : List α} {d : α} :
 theorem getD_surjective {l : List α} (h : ∀ x, x ∈ l) (d : α) : (l.getD · d).Surjective :=
   getD_surjective_iff.mpr fun _ ↦ .inr <| h _
 
+theorem getD_zero_eq_headD : l.getD 0 d = l.headD d := by cases l <;> rfl
+
 end getD
-
-section getI
-
-variable [Inhabited α]
-
-@[simp]
-theorem getI_nil : getI ([] : List α) n = default :=
-  rfl
-
-@[simp]
-theorem getI_cons_zero : getI (x :: xs) 0 = x :=
-  rfl
-
-@[simp]
-theorem getI_cons_succ : getI (x :: xs) (n + 1) = getI xs n :=
-  rfl
-
-theorem getI_eq_getElem {n : ℕ} (hn : n < l.length) : l.getI n = l[n] :=
-  getD_eq_getElem l default hn
-
-theorem getI_eq_default {n : ℕ} (hn : l.length ≤ n) : l.getI n = default :=
-  getD_eq_default _ _ hn
-
-theorem getD_default_eq_getI {n : ℕ} : l.getD n default = l.getI n :=
-  rfl
-
-theorem getI_append (l l' : List α) (n : ℕ) (h : n < l.length) :
-    (l ++ l').getI n = l.getI n := getD_append _ _ _ _ h
-
-theorem getI_append_right (l l' : List α) (n : ℕ) (h : l.length ≤ n) :
-    (l ++ l').getI n = l'.getI (n ∸ l.length) :=
-  getD_append_right _ _ _ _ h
-
-theorem getI_eq_getElem?_getD (n : ℕ) : l.getI n = (l[n]?).getD default := by
-  rw [← getD_default_eq_getI, getD_eq_getElem?_getD]
-
-theorem getI_zero_eq_headI : l.getI 0 = l.headI := by cases l <;> rfl
-
-end getI
 
 end List

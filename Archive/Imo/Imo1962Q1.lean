@@ -29,7 +29,7 @@ namespace Imo1962Q1
 open Nat
 
 def ProblemPredicate (n : ℕ) : Prop :=
-  (digits 10 n).headI = 6 ∧ ofDigits 10 ((digits 10 n).tail.concat 6) = 4 * n
+  (digits 10 n).head? = some 6 ∧ ofDigits 10 ((digits 10 n).tail.concat 6) = 4 * n
 
 /-!
 First, it's inconvenient to work with digits, so let's simplify them out of the problem.
@@ -43,8 +43,8 @@ lemma without_digits {n : ℕ} (hn : ProblemPredicate n) : ∃ c : ℕ, ProblemP
   rcases n with - | n
   · have hpp : ¬ProblemPredicate 0 := by simp [ProblemPredicate]
     contradiction
-  · rw [ProblemPredicate, digits_def' (by decide : 2 ≤ 10) n.succ_pos, List.headI, List.tail_cons,
-      List.concat_eq_append] at hn
+  · rw [ProblemPredicate, digits_def' (by decide : 2 ≤ 10) n.succ_pos, List.head?_cons,
+      Option.some.injEq, List.tail_cons, List.concat_eq_append] at hn
     constructor
     · rw [← hn.left, Nat.euclideanDiv_mul_add_mod]
     · rw [← hn.right, ofDigits_append, ofDigits_digits, ofDigits_singleton, add_comm, mul_comm]
