@@ -168,6 +168,21 @@ Harnack theorem to check compatibility. [PDE foundations audit #224](https://git
 | [scottnarmstrong/CoarseDeGiorgi](https://github.com/scottnarmstrong/CoarseDeGiorgi) | Independent `candidate` for coarse elliptic estimates and sharpness with symmetric, possibly degenerate or unbounded coefficients. [Pinned `CoarseGraining` dependency](https://github.com/scottnarmstrong/CoarseDeGiorgi/blob/main/lake-manifest.json) | `main` |
 | [scottnarmstrong/DeGiorgi](https://github.com/scottnarmstrong/DeGiorgi) | Archived `reference-only` source for comparing classical uniformly elliptic results on balls, including nonsymmetric coefficients, and for tracing proof provenance. | `main` |
 
+#### LeanPDE
+
+[LeanPDE](https://leandojo.org/leanpde.html) combines PDE theory in PDEAtlas,
+symbolic computation and certificate checking in SymLean, and numerical
+arithmetic in FloatLib. BlowupZoo uses all three at the revisions below. These
+snapshots use Lean `v4.36.0`. Check compatibility with the
+[Fidelity toolchain](lean-toolchain) during intake. [BlowupZoo dependency pins](https://github.com/lean-dojo/BlowupZoo/blob/a56b8587da692ac8e8125847ac18218575e9eecf/lake-manifest.json).
+
+| Repository | Role and scope | Observed default ref |
+| --- | --- | --- |
+| [lean-dojo/PDEAtlas](https://github.com/lean-dojo/PDEAtlas) | `candidate` for weak derivatives, Sobolev spaces, and weak formulations. Compare with Mathlib and the `PDEFoundation` audit in [#224](https://github.com/KiringYJ/fidelitylib/issues/224). Apache-2.0 excludes 42 Alpöge–Buckmaster modules included with permission from their authors. [Blueprint](https://lean-dojo.github.io/PDEAtlas/) · [Pinned NOTICE](https://github.com/lean-dojo/PDEAtlas/blob/69b65dd04186182aa355898ce14a82f2ba3a8834/NOTICE) | `main` |
+| [lean-dojo/SymLean](https://github.com/lean-dojo/SymLean) | `candidate` for symbolic computation and certified real bounds through `cas` and `cega`. Audit division and other definedness conditions under the [operator fidelity policy](FORK_DESIGN.md#official-lean-and-operator-fidelity). Check the trust boundary between certificate search and Lean proof checking. [Trust assumptions](https://github.com/lean-dojo/SymLean/blob/27d1ee4cf3ecfca6255ab19679a7850be10caa10/TRUST.md) · [Apache-2.0 and notices](https://github.com/lean-dojo/SymLean/blob/27d1ee4cf3ecfca6255ab19679a7850be10caa10/NOTICE) | `main` |
+| [lean-dojo/FloatLib](https://github.com/lean-dojo/FloatLib) | `candidate` for exact dyadic arithmetic, formally verified floating-point arithmetic, and interval enclosures. Compare Mathlib's dyadic API and review the hypotheses and proof coverage of execution backends. [Trust assumptions](https://github.com/lean-dojo/FloatLib/blob/cae852a3ad458573386ec4574c0a46960fb5ac30/TRUST.md) · [Root MIT license](https://github.com/lean-dojo/FloatLib/blob/cae852a3ad458573386ec4574c0a46960fb5ac30/LICENSE) · [Third-party notices](https://github.com/lean-dojo/FloatLib/blob/cae852a3ad458573386ec4574c0a46960fb5ac30/third_party/README.md) | `main` |
+| [lean-dojo/BlowupZoo](https://github.com/lean-dojo/BlowupZoo) | `reference-only` downstream benchmark for PDE foundations and numerical certificates. Level 8 covers nonuniqueness of suitable Leray–Hopf solutions for unforced Navier–Stokes. Level 9 unforced finite-time blowup remains conditional on a profile and certificate that have yet to be released. [Level 8 paper](https://arxiv.org/abs/2612.04720v1) · [Level 9 conditions](https://lean-dojo.github.io/BlowupZoo/ladder/assumptions/unforced-navier-stokes.html) · [Apache-2.0 and permission-only imports](https://github.com/lean-dojo/BlowupZoo/blob/a56b8587da692ac8e8125847ac18218575e9eecf/NOTICE) | `main` |
+
 ### Recent and AI-assisted leads
 
 Review source-reported claims under the ordinary [intake procedure](#intake-procedure).
