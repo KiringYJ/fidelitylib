@@ -79,3 +79,23 @@ example (a : Rat) : Rat := a ^ (3 : Nat)
 /-- info: [true, false] -/
 #guard_msgs in
 #eval ([true] : List Bool).union [false]
+
+-- Verify across the import-only hop that Batteries' four retired List `∪`/`∩` rules are present
+-- in the environment yet erased from both the default `simp` and `grind` rule sets.
+open Lean Meta in
+run_meta do
+  let env ← getEnv
+  let retired := #[`List.nil_union, `List.cons_union, `List.mem_union_iff, `List.mem_inter_iff]
+  let simpThms ← getSimpTheorems
+  let grindState := Grind.grindExt.getState env
+  for name in retired do
+    unless env.contains name do
+      throwError "expected {name} to be imported via FidelityTest.OperatorPolicy.Import"
+    if simpThms.isLemma (.decl name) then
+      throwError "expected {name} to be erased from the default simp rule set"
+    unless simpThms.erased.contains (.decl name) do
+      throwError "expected {name} to be recorded as erased in the default simp rule set"
+    if grindState.ematch.contains (.decl name) then
+      throwError "expected {name} to be erased from the default grind ematch rule set"
+    unless grindState.ematch.isErased (.decl name) do
+      throwError "expected {name} to be recorded as erased in the default grind ematch rule set"

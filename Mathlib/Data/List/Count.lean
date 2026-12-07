@@ -6,9 +6,8 @@ Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, M
 module
 
 public import Mathlib.Data.Nat.Monus.Lemmas
-public import Batteries.Data.List.Perm
+public import Mathlib.Data.List.Perm.UnionInter
 public import Mathlib.Tactic.Common
-public import Batteries.Data.List.Lemmas
 public import Mathlib.Tactic.Attr.Core
 
 /-!

@@ -6,7 +6,7 @@ Authors: Joseph Myers, Yaël Dillies
 module
 
 public import Mathlib.Tactic.MkIffOfInductiveProp
-public import Batteries.Data.List.Lemmas
+public import Mathlib.Data.List.UnionInter
 
 /-!
 # Triplewise predicates on list.

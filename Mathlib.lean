@@ -4229,6 +4229,7 @@ public import Mathlib.Data.List.PeriodicityLemma
 public import Mathlib.Data.List.Perm.Basic
 public import Mathlib.Data.List.Perm.Lattice
 public import Mathlib.Data.List.Perm.Subperm
+public import Mathlib.Data.List.Perm.UnionInter
 public import Mathlib.Data.List.Permutation
 public import Mathlib.Data.List.Pi
 public import Mathlib.Data.List.Prime
@@ -4250,6 +4251,7 @@ public import Mathlib.Data.List.TakeDrop
 public import Mathlib.Data.List.TakeWhile
 public import Mathlib.Data.List.ToFinsupp
 public import Mathlib.Data.List.Triplewise
+public import Mathlib.Data.List.UnionInter
 public import Mathlib.Data.List.Zip
 public import Mathlib.Data.Matrix.Action
 public import Mathlib.Data.Matrix.Auto

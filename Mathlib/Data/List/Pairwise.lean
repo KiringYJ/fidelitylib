@@ -5,7 +5,7 @@ Authors: Mario Carneiro
 -/
 module
 
-public import Batteries.Data.List.Lemmas
+public import Mathlib.Data.List.UnionInter
 public import Batteries.Data.List.Pairwise
 public import Mathlib.Data.List.TFAE
 public import Mathlib.Logic.Pairwise
