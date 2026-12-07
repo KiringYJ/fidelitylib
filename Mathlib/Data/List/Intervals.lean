@@ -90,10 +90,10 @@ theorem append_consecutive {n m l : ℕ} (hnm : n ≤ m) (hml : m ≤ l) :
   · rw [Nat.add_comm, Nat.monus_add_monus_cancel hml hnm]
 
 @[simp]
-theorem inter_consecutive (n m l : ℕ) : Ico n m ∩ Ico m l = [] := by
+theorem inter_consecutive (n m l : ℕ) : (Ico n m).inter (Ico m l) = [] := by
   apply eq_nil_iff_forall_not_mem.2
   intro a
-  simp only [and_imp, not_and, not_lt, List.mem_inter_iff, List.Ico.mem]
+  simp only [and_imp, not_and, not_lt, List.mem_inter, List.Ico.mem]
   intro _ h₂ h₃
   exfalso
   exact not_lt_of_ge h₃ h₂

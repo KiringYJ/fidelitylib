@@ -7,5 +7,6 @@ module
 
 public import Mathlib.Lean.Elab.OperatorPolicy
 public import Init.GrindInstances.Ring.Rat
+public import Batteries.Data.List.Lemmas
 
 /-! An import-only hop: no local instance-attribute erasure occurs in this module. -/

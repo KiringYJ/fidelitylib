@@ -353,12 +353,13 @@ protected theorem Nodup.insert [BEq α] [LawfulBEq α] (h : l.Nodup) : (l.insert
   if h' : a ∈ l then by rw [insert_of_mem h']; exact h
   else by rw [insert_of_not_mem h', nodup_cons]; constructor <;> assumption
 
-theorem Nodup.union [BEq α] [LawfulBEq α] (l₁ : List α) (h : Nodup l₂) : (l₁ ∪ l₂).Nodup := by
+theorem Nodup.union [BEq α] [LawfulBEq α] (l₁ : List α) (h : Nodup l₂) :
+    (l₁.union l₂).Nodup := by
   induction l₁ generalizing l₂ with
   | nil => exact h
   | cons a l₁ ih => exact (ih h).insert
 
-theorem Nodup.inter [BEq α] (l₂ : List α) : Nodup l₁ → Nodup (l₁ ∩ l₂) :=
+theorem Nodup.inter [BEq α] (l₂ : List α) : Nodup l₁ → Nodup (l₁.inter l₂) :=
   Nodup.filter _
 
 theorem Nodup.sdiff_eq_filter [BEq α] [LawfulBEq α] :

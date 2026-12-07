@@ -124,10 +124,10 @@ theorem disjoint_ndinsert_right {a : α} {s t : Multiset α} :
   on finset, but this is more efficient.) -/
 def ndunion (s t : Multiset α) : Multiset α :=
   (Quotient.liftOn₂ s t fun l₁ l₂ => (l₁.union l₂ : Multiset α)) fun _ _ _ _ p₁ p₂ =>
-    Quot.sound <| p₁.union p₂
+    Quot.sound <| p₁.union_congr p₂
 
 @[simp]
-theorem coe_ndunion (l₁ l₂ : List α) : @ndunion α _ l₁ l₂ = (l₁ ∪ l₂ : List α) :=
+theorem coe_ndunion (l₁ l₂ : List α) : @ndunion α _ l₁ l₂ = (l₁.union l₂ : List α) :=
   rfl
 
 -- `simp` can prove this once we have `ndunion_eq_union`.
@@ -140,7 +140,7 @@ theorem cons_ndunion (s t : Multiset α) (a : α) : ndunion (a ::ₘ s) t = ndin
 
 @[simp]
 theorem mem_ndunion {s t : Multiset α} {a : α} : a ∈ ndunion s t ↔ a ∈ s ∨ a ∈ t :=
-  Quot.induction_on₂ s t fun _ _ => List.mem_union_iff
+  Quot.induction_on₂ s t fun _ _ => List.mem_union
 
 theorem le_ndunion_right (s t : Multiset α) : t ≤ ndunion s t :=
   Quot.induction_on₂ s t fun _ _ => (suffix_union_right _ _).sublist.subperm
@@ -188,7 +188,7 @@ theorem Subset.ndunion_eq_right {s t : Multiset α} (h : s ⊆ t) : s.ndunion t 
 /-! ### finset inter -/
 
 
-/-- `ndinter s t` is the lift of the list `∩` operation. This operation
+/-- `ndinter s t` is the lift of the list `inter` operation. This operation
   does not respect multiplicities, unlike `s ∩ t`, but it is suitable as
   an intersection operation on `Finset`. (`s ∩ t` would also work as an intersection operation
   on finset, but this is more efficient.) -/
@@ -196,7 +196,7 @@ def ndinter (s t : Multiset α) : Multiset α :=
   filter (· ∈ t) s
 
 @[simp]
-theorem coe_ndinter (l₁ l₂ : List α) : @ndinter α _ l₁ l₂ = (l₁ ∩ l₂ : List α) := by
+theorem coe_ndinter (l₁ l₂ : List α) : @ndinter α _ l₁ l₂ = (l₁.inter l₂ : List α) := by
   simp only [ndinter, mem_coe, filter_coe, coe_eq_coe, ← elem_eq_mem]
   apply Perm.refl
 

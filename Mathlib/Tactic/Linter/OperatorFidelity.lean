@@ -109,7 +109,8 @@ public structure AuditResult where
 public def AuditResult.hasActionableFinding (result : AuditResult) : Bool :=
   result.incomplete || !result.statementRoots.isEmpty || !result.dataRoots.isEmpty
 
-/-- Core operators whose unrestricted mathematical semantics have been retired. -/
+/-- Core and external operators or instances whose unrestricted mathematical semantics have been
+retired. -/
 public def forbiddenRoots : Array Name := #[
   ``Rat.inv,
   ``Rat.div,
@@ -119,7 +120,9 @@ public def forbiddenRoots : Array Name := #[
   ``Nat.sub,
   ``Nat.pred,
   ``Nat.div,
-  ``Int.ediv
+  ``Int.ediv,
+  `List.instUnionOfBEq_batteries,
+  `List.instInterOfBEq_batteries
 ]
 
 /--
@@ -2717,6 +2720,10 @@ private def auditExprBody
                 -- arguments. Auditing the receiver checks them, together with the arguments of a
                 -- definition that unfolds to the operation.
                 auditExpr sourceDeclaration ownership kind payload (fuel ∸ 1)
+              else if exposed.getAppFn.constName?.any forbiddenRoots.contains then
+                -- A projection out of a retired typeclass instance exposes that retired instance
+                -- directly rather than reducing through its underlying named operation.
+                auditExpr sourceDeclaration ownership kind exposed (fuel ∸ 1)
               else
                 modify fun result => { result with
                   incomplete := true

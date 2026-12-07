@@ -132,9 +132,9 @@ protected theorem Nodup.dedup {l : List α} (h : l.Nodup) : l.dedup = l :=
 theorem dedup_idem {l : List α} : dedup (dedup l) = dedup l :=
   pwFilter_idem
 
-theorem dedup_append (l₁ l₂ : List α) : dedup (l₁ ++ l₂) = l₁ ∪ dedup l₂ := by
+theorem dedup_append (l₁ l₂ : List α) : dedup (l₁ ++ l₂) = l₁.union (dedup l₂) := by
   induction l₁ with | nil => rfl | cons a l₁ IH => ?_
-  simp only [cons_union] at *
+  simp only [cons_union_eq] at *
   rw [← IH, cons_append]
   by_cases h : a ∈ dedup (l₁ ++ l₂)
   · rw [dedup_cons_of_mem' h, insert_of_mem h]
@@ -158,16 +158,16 @@ theorem Subset.dedup_append_right {xs ys : List α} (h : xs ⊆ ys) :
   rw [List.dedup_append, Subset.union_eq_right (List.Subset.trans h <| subset_dedup _)]
 
 theorem Disjoint.union_eq {xs ys : List α} (h : Disjoint xs ys) :
-    xs ∪ ys = xs.dedup ++ ys := by
+    xs.union ys = xs.dedup ++ ys := by
   induction xs with
   | nil => simp
   | cons x xs ih =>
-    rw [cons_union]
+    rw [cons_union_eq]
     rw [disjoint_cons_left] at h
     by_cases hx : x ∈ xs
     · rw [dedup_cons_of_mem hx, insert_of_mem (mem_union_left hx _), ih h.2]
     · rw [dedup_cons_of_notMem hx, insert_of_not_mem, ih h.2, cons_append]
-      rw [mem_union_iff, not_or]
+      rw [mem_union, not_or]
       exact ⟨hx, h.1⟩
 
 theorem Disjoint.dedup_append {xs ys : List α} (h : Disjoint xs ys) :

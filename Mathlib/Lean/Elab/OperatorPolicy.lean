@@ -16,18 +16,21 @@ public meta import Lean.Elab.BuiltinEvalCommand
 import all Lean.Elab.BuiltinEvalCommand
 public meta import Lean.Elab.Tactic.Guard
 public meta import Lean.Elab.Tactic.Omega
+public meta import Lean.Meta.Tactic.Grind.Attr
 public meta import Mathlib.Lean.Elab.MonusOmega
 public import Mathlib.Lean.Elab.OperatorTree
 import Mathlib.Tactic.Linter.Header
 
 /-!
-# Instance inference boundary for retired arithmetic operations
+# Instance inference boundary for retired operations
 
 Slash uses installed division operations and the unit evidence required by checked exact division.
 Euclidean quotients use their named operations. Slash rejects natural and integer operands.
 Binary subtraction rejects natural operands before inserting coercions. Natural monus is written
 `∸`; cast operands explicitly for signed subtraction. The native quotient instances, natural
-subtraction instance, and retired rational operators are excluded from ordinary inference.
+subtraction instance, retired rational operators, and Batteries `Union`/`Inter` instances on
+`List` (along with their `simp`/`grind` lemmas elaborated against those instances) are excluded
+from ordinary inference and automation. Named `List.union` and `List.inter` remain available.
 
 Instance-attribute erasures do not survive imports. These exported command elaborators apply
 the same selective erasure in each importing module before delegating directly to Lean's
@@ -44,12 +47,23 @@ namespace Mathlib.OperatorPolicy
 
 open Lean Elab Command
 
-/-- Remove the core instances implementing the retired operations. -/
+/-- Remove the core and external instances implementing retired operations, along with
+imported `simp` and `grind` lemmas elaborated against retired `List` set-operator instances. -/
 def suppressRetiredInstances : CommandElabM Unit := do
-  modifyEnv fun env => Meta.instanceExtension.modifyState env fun state =>
-    #[`instSubNat, `Nat.instDiv, `Int.instDiv, `Rat.instInv, `Rat.instDiv, `Rat.instPowInt,
-      `Lean.Grind.instFieldRat].foldl
-      (fun state name => state.eraseCore name) state
+  modifyEnv fun env =>
+    let env := Meta.instanceExtension.modifyState env fun state =>
+      #[`instSubNat, `Nat.instDiv, `Int.instDiv, `Rat.instInv, `Rat.instDiv, `Rat.instPowInt,
+        `Lean.Grind.instFieldRat, `List.instUnionOfBEq_batteries,
+        `List.instInterOfBEq_batteries].foldl
+        (fun state name => state.eraseCore name) state
+    let retiredListLemmas := #[`List.nil_union, `List.cons_union, `List.mem_union_iff,
+      `List.mem_inter_iff]
+    let env := Meta.simpExtension.modifyState env fun state =>
+      retiredListLemmas.foldl (fun state name => state.eraseCore (.decl name)) state
+    Meta.Grind.grindExt.modifyState env fun state =>
+      { state with
+          ematch := retiredListLemmas.foldl (fun ematch name => ematch.erase (.decl name))
+            state.ematch }
 
 -- Preserve native implicit lambda insertion, including after macro expansion of the authored term.
 private def withoutWrapperLambda (node : Syntax) : Syntax :=

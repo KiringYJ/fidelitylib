@@ -1234,4 +1234,31 @@ lemma left_le_of_mem_range' {a b s x : ℕ} (hx : x ∈ List.range' a b s) : a �
 
 end range'
 
+section unionInter
+
+theorem union_eq_foldr [BEq α] (l₁ l₂ : List α) : l₁.union l₂ = l₁.foldr .insert l₂ := rfl
+
+@[simp, grind =]
+theorem nil_union_eq [BEq α] (l : List α) : ([] : List α).union l = l := rfl
+
+@[simp, grind =]
+theorem cons_union_eq [BEq α] (a : α) (l₁ l₂ : List α) :
+    (a :: l₁).union l₂ = (l₁.union l₂).insert a := rfl
+
+@[simp, grind =]
+theorem mem_union [BEq α] [LawfulBEq α] {x : α} {l₁ l₂ : List α} :
+    x ∈ l₁.union l₂ ↔ x ∈ l₁ ∨ x ∈ l₂ := by
+  induction l₁ with
+  | nil => simp
+  | cons a l₁ ih => simp [ih, or_assoc]
+
+theorem inter_eq_filter [BEq α] (l₁ l₂ : List α) : l₁.inter l₂ = l₁.filter (elem · l₂) := rfl
+
+@[simp, grind =]
+theorem mem_inter [BEq α] [LawfulBEq α] {x : α} {l₁ l₂ : List α} :
+    x ∈ l₁.inter l₂ ↔ x ∈ l₁ ∧ x ∈ l₂ := by
+  simp [inter_eq_filter, mem_filter]
+
+end unionInter
+
 end List

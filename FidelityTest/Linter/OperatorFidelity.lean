@@ -14,6 +14,7 @@ public import Mathlib.Algebra.GroupWithZero.Units.Basic
 public import Mathlib.Data.Rat.Defs
 public import Mathlib.Data.Nat.Monus
 import Mathlib.Data.Nat.Monus.Lemmas
+import Mathlib.Data.List.Basic
 public import Mathlib.Lean.Expr.Basic
 public import Init.Data.String.Lemmas.Pattern.Memcmp
 import Mathlib.Util.AtomM
@@ -1274,3 +1275,88 @@ example (e : Expr) : e.isSyntheticSorry =
   · have h₁ : ¬ 1 < (revArgs e).reverse.length := by rw [List.length_reverse]; omega
     simp [isSyntheticSorry, ar, h, getElem?_neg (revArgs e).reverse 1 h₁]
 end Lean.Expr
+
+open Lean Elab Command Mathlib.Linter.OperatorFidelity
+
+namespace ListUnionInterAuditTest
+
+private abbrev oldListUnion := @List.instUnionOfBEq_batteries
+private abbrev oldListInter := @List.instInterOfBEq_batteries
+
+@[instance_reducible] private def badDirectUnionInst : Union (List Nat) :=
+  List.instUnionOfBEq_batteries
+@[instance_reducible] private def badDirectInterInst : Inter (List Nat) :=
+  List.instInterOfBEq_batteries
+
+private def badProjectedUnion (l₁ l₂ : List Nat) : List Nat :=
+  @Union.union (List Nat) List.instUnionOfBEq_batteries l₁ l₂
+
+private def badProjectedInter (l₁ l₂ : List Nat) : List Nat :=
+  @Inter.inter (List Nat) List.instInterOfBEq_batteries l₁ l₂
+
+private def badAliasProjectedUnion (l₁ l₂ : List Nat) : List Nat :=
+  @Union.union (List Nat) (oldListUnion (α := Nat)) l₁ l₂
+
+private def badAliasProjectedInter (l₁ l₂ : List Nat) : List Nat :=
+  @Inter.inter (List Nat) (oldListInter (α := Nat)) l₁ l₂
+
+private def BadInterPredicate (l₁ l₂ : List Nat) : Prop :=
+  @Inter.inter (List Nat) List.instInterOfBEq_batteries l₁ l₂ = []
+
+private theorem badBatteriesUnionProof {x : Nat} {l₁ l₂ : List Nat} :
+    x ∈ l₁.union l₂ ↔ x ∈ l₁ ∨ x ∈ l₂ :=
+  List.mem_union_iff
+
+private theorem badBatteriesInterProof {x : Nat} {l₁ l₂ : List Nat} :
+    x ∈ l₁.inter l₂ ↔ x ∈ l₁ ∧ x ∈ l₂ :=
+  List.mem_inter_iff
+
+private def goodNamedUnion (l₁ l₂ : List Nat) : List Nat := l₁.union l₂
+private def goodNamedInter (l₁ l₂ : List Nat) : List Nat := l₁.inter l₂
+
+private theorem goodSimpUnionProof {x : Nat} {l₁ l₂ : List Nat} :
+    x ∈ l₁.union l₂ ↔ x ∈ l₁ ∨ x ∈ l₂ := by simp
+
+private theorem goodGrindUnionProof {x : Nat} {l₁ l₂ : List Nat} :
+    x ∈ l₁.union l₂ ↔ x ∈ l₁ ∨ x ∈ l₂ := by grind
+
+private theorem goodSimpInterProof {x : Nat} {l₁ l₂ : List Nat} :
+    x ∈ l₁.inter l₂ ↔ x ∈ l₁ ∧ x ∈ l₂ := by simp
+
+private theorem goodGrindInterProof {x : Nat} {l₁ l₂ : List Nat} :
+    x ∈ l₁.inter l₂ ↔ x ∈ l₁ ∧ x ∈ l₂ := by grind
+
+set_option maxHeartbeats 0 in
+run_elab
+  for name in #[``badDirectUnionInst, ``badProjectedUnion, ``badAliasProjectedUnion] do
+    let r ← auditDeclaration name
+    unless !r.incomplete && r.dataRoots.contains `List.instUnionOfBEq_batteries do
+      throwError "{name}: expected complete data dependency on List.instUnionOfBEq_batteries, \
+        found incomplete={r.incomplete} ({r.incompleteReason}), data={r.dataRoots}"
+  for name in #[``badDirectInterInst, ``badProjectedInter, ``badAliasProjectedInter] do
+    let r ← auditDeclaration name
+    unless !r.incomplete && r.dataRoots.contains `List.instInterOfBEq_batteries do
+      throwError "{name}: expected complete data dependency on List.instInterOfBEq_batteries, \
+        found incomplete={r.incomplete} ({r.incompleteReason}), data={r.dataRoots}"
+  let pred ← auditDeclaration ``BadInterPredicate
+  unless !pred.incomplete && pred.statementRoots.contains `List.instInterOfBEq_batteries do
+    throwError "BadInterPredicate: expected complete statement dependency on \
+      List.instInterOfBEq_batteries, found incomplete={pred.incomplete}, stmt={pred.statementRoots}"
+  for (name, root) in #[(``badBatteriesUnionProof, `List.instUnionOfBEq_batteries),
+      (``badBatteriesInterProof, `List.instInterOfBEq_batteries)] do
+    let r ← auditDeclaration name
+    if r.hasActionableFinding || !r.proofUses.any
+        (fun u => u.root == root && u.ownership == .external) then
+      throwError "{name}: expected an external proof dependency on {root}, found \
+        {reprStr r.proofUses}"
+  for name in #[``goodNamedUnion, ``goodNamedInter, ``goodSimpUnionProof, ``goodGrindUnionProof,
+      ``goodSimpInterProof, ``goodGrindInterProof] do
+    let r ← auditDeclaration name
+    let hasListProof := r.proofUses.any fun u =>
+      u.root == `List.instUnionOfBEq_batteries || u.root == `List.instInterOfBEq_batteries
+    if r.hasActionableFinding || hasListProof then
+      throwError "{name}: expected zero List Union/Inter dependencies, found \
+        incomplete={r.incomplete}, stmt={r.statementRoots}, data={r.dataRoots}, \
+        proof={reprStr r.proofUses}"
+
+end ListUnionInterAuditTest

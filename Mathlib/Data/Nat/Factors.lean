@@ -294,12 +294,12 @@ theorem coprime_primeFactorsList_disjoint {a b : ℕ} (hab : a.Coprime b) :
   exact prime_of_mem_primeFactorsList hqa
 
 theorem mem_primeFactorsList_mul_of_coprime {a b : ℕ} (hab : Coprime a b) (p : ℕ) :
-    p ∈ (a * b).primeFactorsList ↔ p ∈ a.primeFactorsList ∪ b.primeFactorsList := by
+    p ∈ (a * b).primeFactorsList ↔ p ∈ a.primeFactorsList.union b.primeFactorsList := by
   rcases a.eq_zero_or_pos with (rfl | ha)
   · simp [(coprime_zero_left _).mp hab]
   rcases b.eq_zero_or_pos with (rfl | hb)
   · simp [(coprime_zero_right _).mp hab]
-  rw [mem_primeFactorsList_mul ha.ne' hb.ne', List.mem_union_iff]
+  rw [mem_primeFactorsList_mul ha.ne' hb.ne', List.mem_union]
 
 open List
 

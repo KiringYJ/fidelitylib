@@ -50,7 +50,7 @@ theorem Perm.bagInter_symm (l₁ l₂ : List α) : (l₁.bagInter l₂).Perm (l�
   perm_iff_count.mpr fun _ ↦ (by simp [List.count_bagInter, Nat.min_comm])
 
 theorem Perm.inter_append {l t₁ t₂ : List α} (h : Disjoint t₁ t₂) :
-    l ∩ (t₁ ++ t₂) ~ l ∩ t₁ ++ l ∩ t₂ := by
+    l.inter (t₁ ++ t₂) ~ l.inter t₁ ++ l.inter t₂ := by
   induction l with
   | nil => simp
   | cons x xs l_ih =>
@@ -64,13 +64,13 @@ theorem Perm.inter_append {l t₁ t₂ : List α} (h : Disjoint t₁ t₂) :
     · simp [*]
 
 theorem Perm.take_inter {xs ys : List α} (n : ℕ) (h : xs ~ ys)
-    (h' : ys.Nodup) : xs.take n ~ ys ∩ (xs.take n) := calc
+    (h' : ys.Nodup) : xs.take n ~ ys.inter (xs.take n) := calc
   xs.take n ~ xs.filter (xs.take n).elem := by
     conv_lhs => rw [Nodup.take_eq_filter_mem ((Perm.nodup_iff h).2 h')]
-  _ ~ ys ∩ (xs.take n) := Perm.filter _ h
+  _ ~ ys.inter (xs.take n) := Perm.filter _ h
 
 theorem Perm.drop_inter {xs ys : List α} (n : ℕ) (h : xs ~ ys) (h' : ys.Nodup) :
-    xs.drop n ~ ys ∩ (xs.drop n) := by
+    xs.drop n ~ ys.inter (xs.drop n) := by
   by_cases h'' : n ≤ xs.length
   · let n' := xs.length ∸ n
     have h₀ : n = xs.length ∸ n' := by rwa [Nat.monus_monus_cancel_of_le]
@@ -85,7 +85,7 @@ theorem Perm.drop_inter {xs ys : List α} (n : ℕ) (h : xs ~ ys) (h' : ys.Nodup
   · grind [drop_eq_nil_of_le]
 
 theorem Perm.dropSlice_inter {xs ys : List α} (n m : ℕ) (h : xs ~ ys)
-    (h' : ys.Nodup) : List.dropSlice n m xs ~ ys ∩ List.dropSlice n m xs := by
+    (h' : ys.Nodup) : List.dropSlice n m xs ~ ys.inter (List.dropSlice n m xs) := by
   simp only [dropSlice_eq]
   have : n ≤ n + m := Nat.le_add_right _ _
   have h₂ := h.nodup_iff.2 h'

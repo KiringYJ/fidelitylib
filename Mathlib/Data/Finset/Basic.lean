@@ -495,12 +495,12 @@ namespace List
 variable [DecidableEq α] {l l' : List α} {a : α} {s : Finset α}
 
 @[simp]
-theorem toFinset_union (l l' : List α) : (l ∪ l').toFinset = l.toFinset ∪ l'.toFinset := by
+theorem toFinset_union (l l' : List α) : (l.union l').toFinset = l.toFinset ∪ l'.toFinset := by
   ext
   simp
 
 @[simp]
-theorem toFinset_inter (l l' : List α) : (l ∩ l').toFinset = l.toFinset ∩ l'.toFinset := by
+theorem toFinset_inter (l l' : List α) : (l.inter l').toFinset = l.toFinset ∩ l'.toFinset := by
   ext
   simp
 

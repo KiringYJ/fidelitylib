@@ -661,16 +661,16 @@ open Mathlib.Linter.TextBased
 open Mathlib.Linter.TextBased.UnicodeLinter
 
 /- A character either does or doesn't have an abbreviation in the VSCode extension. -/
-#guard withVSCodeAbbrev.toList ∩ othersInMathlib.toList = ∅
+#guard withVSCodeAbbrev.toList.inter othersInMathlib.toList = ∅
 
 /- No character is both an emoji and not an emoji. -/
-#guard emojis.toList ∩ nonEmojis.toList = ∅
+#guard emojis.toList.inter nonEmojis.toList = ∅
 
 /- No character is both an emoji and unrestricted. -/
-#guard emojis.toList ∩ unrestricted.toList = ∅
+#guard emojis.toList.inter unrestricted.toList = ∅
 
 /- No character is both a non-emoji and unrestricted. -/
-#guard nonEmojis.toList ∩ unrestricted.toList = ∅
+#guard nonEmojis.toList.inter unrestricted.toList = ∅
 
 def allLinterDefinedCharacterLists : List (List Char) := [
   withVSCodeAbbrev,
