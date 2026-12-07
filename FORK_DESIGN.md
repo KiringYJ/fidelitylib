@@ -57,6 +57,20 @@ formalizations.
   correspondences that preserve the relevant operations and laws. An
   objectwise equivalence alone leaves those obligations open.
 
+#### Definitional equality and representation
+
+Keep the mathematical meaning of public types and operations independent of
+incidental choices of representation. Preserve the distinctions required by
+the specification. Use definitional equality where it gives the same
+mathematical object a common normal form. Express identifications between
+distinct objects through maps, equivalences, or transport, with the relevant
+choices and hypotheses.
+
+Review direct uses of public definitions, including through unfolding,
+coercion insertion, and instance synthesis. These uses must respect the same
+mathematical obligations as named operations. Share representations where the
+public interface preserves the specified distinctions, operations, and laws.
+
 ### Interoperability between mathematical theories
 
 Make useful structural relationships available across the library. Supply
