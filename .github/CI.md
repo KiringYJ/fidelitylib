@@ -16,13 +16,18 @@ the repository; local validation does not establish a successful hosted run.
 | `cache_test.yml` | Cache/toolchain/configuration changes on `main` pushes and PRs, manual | Existing network-free cache unit tests on Linux and Windows |
 
 Workflow policy, source hygiene, and workflow linting give feedback separately
-from the full Lean build. The full job runs these commands in order and fails
-on the first unsuccessful check:
+from the full Lean build. After workflow policy passes, **Build Mathlib** runs:
 
 ```shell
 lake --iofail exe cache get --cache-from=master,legacy
 lake --iofail exe mk_all --check
 lake build --iofail
+```
+
+**Build, tests and linters** receives that build and runs:
+
+```shell
+lake build --no-build --iofail
 lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted Cache docs FidelityAudit
 lake build --iofail autolabel cache-test check-yaml check_title_labels nightly-testing-checklist
 python3 scripts/operator_fidelity_packages.py
@@ -31,10 +36,9 @@ lake lint
 lake --iofail exe lint-style
 ```
 
-The scheduled/manual proof workflow calls that same workflow and inserts the
-following steps before the final source-style check. A source-style failure
-still fails the workflow, while allowing the distinct kernel checks to run
-after successful compilation, tests, and environment linting:
+The scheduled/manual proof workflow calls that same workflow and adds
+**Fresh kernel checks**. This job starts after the strict Mathlib build and
+can run in parallel with the other tests and linters:
 
 ```shell
 lake env leanchecker --fresh Mathlib
@@ -128,27 +132,32 @@ fi
 ## Revision and trust boundary
 
 Every checkout explicitly selects `github.sha` and disables credential
-persistence. For a PR this is GitHub's test merge commit with the base, rather
-than an independently moving branch name. The Lean job verifies and records
-that exact checkout SHA in its summary. Rerun affected checks when the tested
-revision changes, including after an upstream release merge changes a PR's
-test merge commit.
+persistence. For a PR this is GitHub's test merge commit with the base. The
+Mathlib build job verifies and records that exact checkout SHA in its summary.
+Rerun affected checks when the tested revision changes, including after an
+upstream release merge changes a PR's test merge commit.
 
 Contributor code runs only through `pull_request` with `contents: read`.
-The workflows neither inherit secrets nor request OIDC, PR write, or repository
-write permissions. The scheduled checker uses the default branch revision
+The main-push cache publisher also has `actions: read` to look up earlier
+snapshots, with no OIDC, PR write, or repository write permissions in the
+workflows. The scheduled checker uses the default branch revision
 captured by its triggering event. A manual run uses the selected ref's event
 SHA. No workflow posts messages, merges PRs, tags releases, or publishes caches
 to upstream services.
 
 ## Caches and hosted-runner limits
 
-The full job uses `ubuntu-24.04`, two Lean threads, and a six-hour timeout.
-It removes unused Android, .NET, and GHC installations from the disposable
-hosted VM to make room for Lean artifacts. Cold full builds can still exhaust
-hosted memory, disk, or time; such a failure is a failed full check, never a
-successful reduced-scope build. Measure the first hosted run before selecting
-different capacity or shard boundaries.
+The Lean jobs use `ubuntu-24.04` and two Lean threads. The Mathlib build has
+six hours, and the tests and linters, fresh kernel checks, and portable cache
+publisher each have their own two-hour limit. Each Lean runner removes unused
+Android, .NET, and GHC installations to make room for Lean artifacts. A cold
+build can still exhaust that runner's time, disk, or memory and fail CI.
+
+The Mathlib job hands off `.lake/build` and `.lake/packages` by artifact ID
+within the same workflow run. The compressed tar preserves executable
+permissions and build traces. Each consumer requires up-to-date Mathlib
+artifacts before proceeding. The handoff expires after three days. After
+expiry, rerun all jobs to regenerate it.
 
 The GitHub Actions build cache contains `.lake/build` and `.lake/packages`.
 Keys include OS, architecture, the toolchain and dependency manifest, the
@@ -158,12 +167,14 @@ Lakefile edit. Lake checks traces and rebuilds affected targets. Successful
 `main` push builds save this cache, which is available to subsequent CI runs.
 Cache quotas and eviction can make a run cold again.
 
-After all build checks pass on a push to `KiringYJ/fidelitylib:main`, CI
-packs the Mathlib module artifacts and their imports into portable `.ltar`
-files. It uses an isolated cache directory and publishes the files as a
-workflow artifact with 14-day retention. The bundle excludes native
-executables and shared libraries. Publication uses the workflow's artifact
-service with `contents: read` and no additional credentials.
+After the build checks pass on a push to `KiringYJ/fidelitylib:main`,
+**Publish portable Mathlib cache** runs on its own runner. It seeds an isolated
+directory from the latest compatible successful main snapshot when available.
+The seed attempt has a five-minute limit. Lake packs any missing archives and
+stages the current revision's module hashes for upload. With no compatible
+seed, Lake packs the whole snapshot.
+The portable `.ltar` bundle excludes native executables and shared libraries
+and remains available for 14 days.
 
 Run `python scripts/fidelity_main_cache.py` with an authenticated GitHub CLI
 to seed the local Mathlib cache. The helper matches the checkout's toolchain,

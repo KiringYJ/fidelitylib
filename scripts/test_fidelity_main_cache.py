@@ -1,6 +1,7 @@
 """Regression tests for selecting and installing trusted cache artifacts."""
 
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -100,6 +101,28 @@ class MainCacheTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unexpected file list"):
                 cache.seed_snapshot(local_cache, "snapshot", 17)
             self.assertEqual(list(local_cache.iterdir()), [])
+
+    def test_seed_only_downloads_the_snapshot_without_invoking_lake(self):
+        artifact = {"id": 17, "workflow_run": {"head_sha": "snapshot-sha"}}
+        with patch("sys.argv", ["fidelity_main_cache.py", "--seed-only"]), patch.object(
+            cache, "artifact_name", return_value="snapshot"
+        ), patch.object(
+            cache.subprocess, "check_output", return_value="checkout-sha\n"
+        ), patch.object(
+            cache, "select_snapshot", return_value=artifact
+        ) as select, patch.object(
+            cache, "seed_snapshot"
+        ) as seed, patch.object(
+            cache.subprocess, "call"
+        ) as fetch:
+            self.assertEqual(cache.main(), 0)
+            select.assert_called_once_with("snapshot", "checkout-sha")
+            seed.assert_called_once_with(cache.cache_directory(), "snapshot", 17)
+            fetch.assert_not_called()
+
+            seed.side_effect = subprocess.CalledProcessError(1, "gh")
+            self.assertEqual(cache.main(), 0)
+            fetch.assert_not_called()
 
 
 if __name__ == "__main__":

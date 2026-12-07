@@ -114,6 +114,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("modules", nargs="*", help="optional modules or paths to pass to cache get")
     parser.add_argument("--artifact-name", action="store_true", help="print the CI artifact name")
+    parser.add_argument("--seed-only", action="store_true", help="download a snapshot without running Lake")
     args = parser.parse_args()
     name = artifact_name(PROJECT)
     if args.artifact_name:
@@ -133,6 +134,8 @@ def main() -> int:
             seed_snapshot(cache_directory(), name, int(artifact["id"]))
     except (OSError, ValueError, BadZipFile, subprocess.CalledProcessError) as error:
         print(f"Could not seed the trusted main cache: {error}", file=sys.stderr)
+    if args.seed_only:
+        return 0
     fetch = ["lake", "--iofail", "exe", "cache", "get", "--cache-from=master,legacy"]
     return subprocess.call([*fetch, *args.modules])
 

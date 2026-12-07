@@ -16,6 +16,13 @@ on:
 permissions:
   contents: read
 
+env:
+  LEAN_NUM_THREADS: 2
+
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: fidelity-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -26,7 +33,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -35,21 +43,17 @@ jobs:
       - name: Test workflow inventory and trusted cache selection
         run: python3 -B -m unittest discover -s scripts -p 'test_fidelity_*.py'
 
-  lean:
-    name: Build, tests and linters
+  build-library:
+    name: Build Mathlib
     needs: workflow-policy
     runs-on: ubuntu-24.04
     timeout-minutes: 360
-    env:
-      LEAN_NUM_THREADS: 2
-    defaults:
-      run:
-        shell: bash
+    outputs:
+      artifact-id: ${{ steps.build-artifact.outputs.artifact-id }}
+      cache-hit: ${{ steps.lake-cache.outputs.cache-hit }}
+      cache-primary-key: ${{ steps.lake-cache.outputs.cache-primary-key }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
 
       - name: Record the tested revision
         env:
@@ -62,12 +66,14 @@ jobs:
             printf 'For pull requests this is the GitHub merge commit, including the current base.\n'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Make room on the disposable hosted runner
+      - &make-room
+        name: Make room on the disposable hosted runner
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h .
 
-      - name: Configure Lean without automatic builds or cache writes
+      - &setup-lean
+        name: Configure Lean without automatic builds or cache writes
         uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9 # v1.5.0
         with:
           auto-config: 'false'
@@ -99,6 +105,45 @@ jobs:
       - name: Build the library and reject informational messages and warnings
         run: lake build --iofail
 
+      - name: Archive the checked build with native file permissions
+        run: tar -I 'zstd -T2 -1' -cf "$RUNNER_TEMP/fidelity-build.tar.zst" .lake/build .lake/packages
+
+      - name: Upload the build for jobs in this run
+        id: build-artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          # The raw artifact is named after the file. Use the same name for overwrite.
+          name: fidelity-build.tar.zst
+          path: ${{ runner.temp }}/fidelity-build.tar.zst
+          archive: false
+          retention-days: 3
+          overwrite: true
+          if-no-files-found: error
+
+  lean:
+    name: Build, tests and linters
+    needs: build-library
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - *checkout
+      - *make-room
+      - *setup-lean
+
+      - &download-build
+        name: Download this run's checked build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build-library.outputs.artifact-id }}
+          path: ${{ runner.temp }}
+
+      - &restore-build
+        name: Restore the checked build without recompiling Mathlib
+        run: |
+          tar --zstd -xf "$RUNNER_TEMP/fidelity-build.tar.zst"
+          rm "$RUNNER_TEMP/fidelity-build.tar.zst"
+          lake build --no-build --iofail
+
       - name: Build regression tests and other libraries with strict diagnostics
         run: lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted Cache docs FidelityAudit
 
@@ -114,45 +159,86 @@ jobs:
       - name: Run environment linters
         run: lake lint
 
-      - name: Replay Mathlib in a fresh kernel environment
-        if: inputs.run-proof-checker
-        run: lake env leanchecker --fresh Mathlib
-
-      - name: Replay Batteries in a fresh kernel environment
-        if: inputs.run-proof-checker
-        run: lake env leanchecker --fresh Batteries
-
-      - name: Build and run an executable importing Mathlib and its dependencies
-        if: inputs.run-proof-checker
-        run: lake --iofail exe mathlib_test_executable
-
       - name: Check source style
         run: lake --iofail exe lint-style
 
       - name: Save a successful main build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build-library.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .lake/build
             .lake/packages
-          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
+          key: ${{ needs.build-library.outputs.cache-primary-key }}
+
+      - name: Record validation scope
+        run: |
+          {
+            printf '\nPassed: strict builds of Mathlib, regression suites, companion libraries, documentation, and tools. Also passed: companion operator audits, test driver, both linter families, generated imports.\n'
+            printf 'Track the proof-status implementation in [the registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3).\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  proof-check:
+    name: Fresh kernel checks
+    if: inputs.run-proof-checker
+    needs: build-library
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - *checkout
+      - *make-room
+      - *setup-lean
+      - *download-build
+      - *restore-build
+
+      - name: Replay Mathlib in a fresh kernel environment
+        run: lake env leanchecker --fresh Mathlib
+
+      - name: Replay Batteries in a fresh kernel environment
+        run: lake env leanchecker --fresh Batteries
+
+      - name: Build and run an executable importing Mathlib and its dependencies
+        run: lake --iofail exe mathlib_test_executable
+
+  publish-cache:
+    name: Publish portable Mathlib cache
+    if: github.repository_id == '1008669652' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build-library, lean]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - *checkout
+      - *make-room
+      - *setup-lean
+      - *download-build
+      - *restore-build
+
+      - name: Seed the portable cache from a successful main snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MATHLIB_CACHE_DIR: ${{ runner.temp }}/fidelity-portable-seed
+        run: |
+          if ! timeout 5m python3 scripts/fidelity_main_cache.py --seed-only; then
+            printf '::warning::Could not finish seeding the portable cache. Packing missing archives.\n'
+          fi
 
       - name: Pack portable Mathlib artifacts from the tested main build
         id: portable-cache
-        if: github.repository_id == '1008669652' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
-          MATHLIB_CACHE_DIR: ${{ runner.temp }}/fidelity-main-cache
+          MATHLIB_CACHE_DIR: ${{ runner.temp }}/fidelity-portable-seed
         run: |
-          lake build --iofail cache
+          lake build --no-build --iofail cache
           # leantar stores paths from the source search path in each archive.
           source_path=$(jq -r '[".", (.packages[] | ".lake/packages/" + .name)] | join(":")' lake-manifest.json)
-          LEAN_SRC_PATH="$source_path" .lake/build/bin/cache pack
+          # Stage only the current source graph's hashes, including any matching seed files.
+          LEAN_SRC_PATH="$source_path" .lake/build/bin/cache stage! --staging-dir="$RUNNER_TEMP/fidelity-main-cache"
           snapshot_name=$(python3 scripts/fidelity_main_cache.py --artifact-name)
           printf 'name=%s\n' "$snapshot_name" >> "$GITHUB_OUTPUT"
 
       - name: Publish the trusted main cache
-        if: steps.portable-cache.outcome == 'success'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ steps.portable-cache.outputs.name }}
@@ -161,10 +247,3 @@ jobs:
           retention-days: 14
           overwrite: true
           if-no-files-found: error
-
-      - name: Record validation scope
-        run: |
-          {
-            printf '\nPassed: strict builds of Mathlib, regression suites, companion libraries, documentation, and tools. Also passed: companion operator audits, test driver, both linter families, generated imports.\n'
-            printf 'Track the proof-status implementation in [the registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3).\n'
-          } >> "$GITHUB_STEP_SUMMARY"

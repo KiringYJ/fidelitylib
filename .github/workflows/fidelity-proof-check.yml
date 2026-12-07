@@ -6,6 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
+  # The reusable workflow's main-push publisher declares this permission.
+  actions: read
   contents: read
 
 jobs:
