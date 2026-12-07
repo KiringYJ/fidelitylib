@@ -77,11 +77,13 @@ theorem monotone_primeCounting : Monotone primeCounting :=
   monotone_primeCounting'.comp (monotone_id.add_const _)
 
 @[simp]
-theorem primeCounting'_nth_eq (n : ℕ) : π' (nth Prime n) = n :=
-  count_nth_of_infinite infinite_setOfPred_prime _
+theorem primeCounting'_nth_eq (n : ℕ)
+    (h : (n : ℕ∞) < (Set.ofPred Prime).encard := lt_encard_prime n) : π' (nth Prime n h) = n :=
+  count_nth h
 
 /-- The `n`th prime is greater or equal to `n + 2`. -/
-theorem add_two_le_nth_prime (n : ℕ) : n + 2 ≤ nth Prime n :=
+theorem add_two_le_nth_prime (n : ℕ)
+    (h : (n : ℕ∞) < (Set.ofPred Prime).encard := lt_encard_prime n) : n + 2 ≤ nth Prime n h :=
   nth_prime_zero_eq_two ▸ (nth_strictMono infinite_setOfPred_prime).add_le_nat n 0
 
 theorem surjective_primeCounting' : Function.Surjective π' :=
@@ -103,12 +105,14 @@ theorem tendsto_primeCounting : Tendsto π atTop atTop :=
   (tendsto_add_atTop_iff_nat 1).mpr tendsto_primeCounting'
 
 @[simp]
-theorem prime_nth_prime (n : ℕ) : Prime (nth Prime n) :=
-  nth_mem_of_infinite infinite_setOfPred_prime _
+theorem prime_nth_prime (n : ℕ)
+    (h : (n : ℕ∞) < (Set.ofPred Prime).encard := lt_encard_prime n) : Prime (nth Prime n h) :=
+  nth_mem h
 
 @[simp]
 lemma primeCounting'_eq_zero_iff {n : ℕ} : n.primeCounting' = 0 ↔ n ≤ 2 := by
-  rw [primeCounting', Nat.count_eq_zero ⟨_, Nat.prime_two⟩, Nat.nth_prime_zero_eq_two]
+  rw [primeCounting', Nat.count_eq_zero ⟨_, Nat.prime_two⟩ (h0 := lt_encard_prime 0),
+    Nat.nth_prime_zero_eq_two]
 
 @[simp]
 lemma primeCounting_eq_zero_iff {n : ℕ} : n.primeCounting = 0 ↔ n ≤ 1 := by

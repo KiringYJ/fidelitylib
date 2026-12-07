@@ -5,528 +5,746 @@ Authors: Yaël Dillies, Vladimir Goryachev, Kyle Miller, Kim Morrison, Eric Rodr
 -/
 module
 
-public import Mathlib.Data.List.GetD
+public import Mathlib.Data.Finset.Sort
 public import Mathlib.Data.Nat.Count
 public import Mathlib.Data.Nat.SuccPred
+public import Mathlib.Data.Set.Card
 public import Mathlib.Order.Interval.Set.Monotone
 public import Mathlib.Order.OrderIsoNat
 public import Mathlib.Order.WellFounded
-public import Mathlib.Data.Finset.Sort
 
 /-!
 # The `n`th Number Satisfying a Predicate
 
-This file defines a function for "what is the `n`th number that satisfies a given predicate `p`",
-and provides lemmas that deal with this function and its connection to `Nat.count`.
+This file defines checked and optional enumeration of the natural numbers satisfying a predicate
+`p : ℕ → Prop`, together with its order, image, and `Nat.count` properties.
 
 ## Main definitions
 
-* `Nat.nth p n`: The `n`-th natural `k` (zero-indexed) such that `p k`. If there is no
-  such natural (that is, `p` is true for at most `n` naturals), then `Nat.nth p n = 0`.
+* `Nat.nth p n h`: The `n`-th natural number `k` (zero-indexed) such that `p k`, requiring a proof
+  `h : (n : ℕ∞) < (Set.ofPred p).encard` that the index is valid.
+* `Nat.nth? p n`: Optional lookup returning `some (Nat.nth p n h)` when
+  `(n : ℕ∞) < (Set.ofPred p).encard` and `none` when `(Set.ofPred p).encard ≤ (n : ℕ∞)`.
 
 ## Main results
 
-* `Nat.nth_eq_orderEmbOfFin`: For a finitely-often true `p`, gives the cardinality of the set of
-  numbers satisfying `p` above particular values of `nth p`
-* `Nat.gc_count_nth`: Establishes a Galois connection between `Nat.nth p` and `Nat.count p`.
-* `Nat.nth_eq_orderIsoOfNat`: For an infinitely-often true predicate, `nth` agrees with the
-  order-isomorphism of the subtype to the natural numbers.
-
-## Implementation details
-
-Much of the below was written before `Set.encard` existed and partly for this reason uses the
-pattern `∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card` rather than `n < {x | p x}.encard`.
-We should consider changing this.
-
-There has been some discussion on the subject of whether both of `nth` and
-`Nat.Subtype.orderIsoOfNat` should exist. See discussion
-[here](https://github.com/leanprover-community/mathlib/pull/9457#pullrequestreview-767221180).
-Future work should address how lemmas that use these should be written.
-
+* `Nat.nth?_eq_some` and `Nat.nth?_eq_none_iff`: Agreement of `Nat.nth?` with `Nat.nth` on valid
+  indices and exact characterization of `none`.
+* `Nat.nth?_eq_some_iff`: Exact characterization of `Nat.nth? p n = some k` via `p k` and
+  `Nat.count p k = n`.
+* `Nat.nth_eq_orderEmbOfFin`: Agreement with `Finset.orderEmbOfFin` for finite `Set.ofPred p`.
+* `Nat.nth_eq_orderIsoOfNat`: Agreement with `Nat.Subtype.orderIsoOfNat` for infinite
+  `Set.ofPred p`.
+* `Nat.count_le_iff_le_nth` and `Nat.gc_count_nth`: Pointwise count comparison on valid indices
+  and the full Galois connection between `Nat.count p` and `Nat.nth p` when `Set.ofPred p` is
+  infinite.
 -/
 
 @[expose] public section
-
 
 open Finset
 
 namespace Nat
 
-variable (p : ℕ → Prop)
+variable {p : ℕ → Prop}
 
-/-- Find the `n`-th natural number satisfying `p` (indexed from `0`, so `nth p 0` is the first
-natural number satisfying `p`), or `0` if there is no such number. See also
-`Subtype.orderIsoOfNat` for the order isomorphism with ℕ when `p` is infinitely often true. -/
-noncomputable def nth (p : ℕ → Prop) (n : ℕ) : ℕ := by
+/-!
+### Validity bounds for `Nat.nth`
+-/
+
+theorem lt_encard_of_infinite (hp : (Set.ofPred p).Infinite) {n : ℕ} :
+    (n : ℕ∞) < (Set.ofPred p).encard :=
+  hp.encard_eq ▸ ENat.natCast_lt_top n
+
+theorem lt_encard_iff_lt_card (hf : (Set.ofPred p).Finite) {n : ℕ} :
+    (n : ℕ∞) < (Set.ofPred p).encard ↔ n < #hf.toFinset := by
+  rw [hf.encard_eq_coe_toFinset_card, Nat.cast_lt]
+
+theorem lt_card_of_lt_encard (hf : (Set.ofPred p).Finite) {n : ℕ}
+    (h : (n : ℕ∞) < (Set.ofPred p).encard) : n < #hf.toFinset :=
+  (lt_encard_iff_lt_card hf).mp h
+
+theorem lt_encard_of_lt_card (hf : (Set.ofPred p).Finite) {n : ℕ} (h : n < #hf.toFinset) :
+    (n : ℕ∞) < (Set.ofPred p).encard :=
+  (lt_encard_iff_lt_card hf).mpr h
+
+theorem lt_encard_iff_forall_finite {n : ℕ} :
+    (n : ℕ∞) < (Set.ofPred p).encard ↔ ∀ hf : (Set.ofPred p).Finite, n < #hf.toFinset := by
+  rcases (Set.ofPred p).finite_or_infinite with hf | hi
+  · exact (lt_encard_iff_lt_card hf).trans ⟨fun h _ => h, fun h => h hf⟩
+  · exact iff_of_true (lt_encard_of_infinite hi) fun hf => absurd hf hi
+
+theorem encard_le_iff_exists_finite_card_le {n : ℕ} :
+    (Set.ofPred p).encard ≤ (n : ℕ∞) ↔ ∃ hf : (Set.ofPred p).Finite, #hf.toFinset ≤ n := by
+  rw [← not_lt, lt_encard_iff_forall_finite]
+  push Not
+  rfl
+
+theorem lt_encard_of_le {m n : ℕ} (hmn : m ≤ n) (hn : (n : ℕ∞) < (Set.ofPred p).encard) :
+    (m : ℕ∞) < (Set.ofPred p).encard :=
+  (Nat.cast_le.mpr hmn).trans_lt hn
+
+theorem lt_encard_of_lt {m n : ℕ} (hmn : m < n) (hn : (n : ℕ∞) < (Set.ofPred p).encard) :
+    (m : ℕ∞) < (Set.ofPred p).encard :=
+  lt_encard_of_le hmn.le hn
+
+theorem zero_lt_encard_of_exists (h : ∃ n, p n) : ((0 : ℕ) : ℕ∞) < (Set.ofPred p).encard :=
+  Set.encard_pos.mpr h
+
+open Lean Elab Tactic in
+/-- The default discharger for the index validity hypothesis `(n : ℕ∞) < (Set.ofPred p).encard`
+of `Nat.nth`.
+
+It closes the goal with a local hypothesis or from a local hypothesis that `Set.ofPred p` is
+infinite. Other evidence is passed explicitly. It never chooses `p` or `n`: if either is not
+determined when the tactic runs, it fails instead of assigning it from a hypothesis. -/
+elab (name := natNthTac) "nat_nth_tac" : tactic => do
+  if (← instantiateMVars (← getMainTarget)).hasExprMVar then
+    throwError "the predicate or index of `Nat.nth` is not determined; pass the index validity \
+      proof explicitly"
+  evalTactic (← `(tactic|
+    first
+      | assumption
+      | exact Nat.lt_encard_of_infinite (by assumption)
+      | fail "`Nat.nth p n` needs a proof that `(n : ℕ∞) < (Set.ofPred p).encard`"))
+
+/-!
+### Checked and optional enumeration
+-/
+
+/-- Find the `n`-th natural number satisfying `p` (indexed from `0`, so `nth p 0 h` is the first
+natural number satisfying `p`), given a proof `h : (n : ℕ∞) < (Set.ofPred p).encard` that the index
+is in range.
+
+For an optional lookup without a prior validity proof, see `Nat.nth?`. See also
+`Nat.Subtype.orderIsoOfNat` for the order isomorphism with `ℕ` when `p` holds infinitely often.
+The proof `h` can sometimes be omitted; see `nat_nth_tac`. -/
+noncomputable def nth (p : ℕ → Prop) (n : ℕ)
+    (h : (n : ℕ∞) < (Set.ofPred p).encard := by nat_nth_tac) : ℕ := by
   classical exact
-    if h : Set.Finite (Set.ofPred p) then h.toFinset.sort.getD n 0
-    else @Nat.Subtype.orderIsoOfNat (Set.ofPred p) (Set.Infinite.to_subtype h) n
+    if hf : (Set.ofPred p).Finite then
+      hf.toFinset.orderEmbOfFin rfl ⟨n, lt_card_of_lt_encard hf h⟩
+    else
+      @Nat.Subtype.orderIsoOfNat (Set.ofPred p) (Set.Infinite.to_subtype hf) n
 
-variable {p}
+/-- Find the `n`-th natural number satisfying `p` (indexed from `0`), returning
+`some (Nat.nth p n h)` when `(n : ℕ∞) < (Set.ofPred p).encard` and `none` when the index is out of
+range. -/
+noncomputable def nth? (p : ℕ → Prop) (n : ℕ) : Option ℕ := by
+  classical exact
+    if h : (n : ℕ∞) < (Set.ofPred p).encard then some (nth p n h) else none
+
+theorem nth?_eq_some {n : ℕ} (h : (n : ℕ∞) < (Set.ofPred p).encard) :
+    nth? p n = some (nth p n h) :=
+  dite_eq_left h
+
+theorem nth?_eq_some_of_infinite (hp : (Set.ofPred p).Infinite) (n : ℕ) :
+    nth? p n = some (nth p n (lt_encard_of_infinite hp)) :=
+  nth?_eq_some (lt_encard_of_infinite hp)
+
+theorem nth?_eq_none {n : ℕ} (h : (Set.ofPred p).encard ≤ (n : ℕ∞)) : nth? p n = none :=
+  dite_eq_right (not_lt.mpr h)
+
+theorem nth?_eq_none_iff {n : ℕ} : nth? p n = none ↔ (Set.ofPred p).encard ≤ (n : ℕ∞) := by
+  classical
+  simp [nth?]
+
+theorem nth?_isSome_iff {n : ℕ} : (nth? p n).isSome ↔ (n : ℕ∞) < (Set.ofPred p).encard := by
+  classical
+  simp [nth?]
+
+theorem nth?_eq_some_iff_nth {n k : ℕ} :
+    nth? p n = some k ↔ ∃ h : (n : ℕ∞) < (Set.ofPred p).encard, nth p n h = k := by
+  classical
+  simp [nth?]
+
+theorem nth?_of_card_le (hf : (Set.ofPred p).Finite) {n : ℕ} (hn : #hf.toFinset ≤ n) :
+    nth? p n = none :=
+  nth?_eq_none (encard_le_iff_exists_finite_card_le.mpr ⟨hf, hn⟩)
 
 /-!
 ### Lemmas about `Nat.nth` on a finite set
 -/
 
+theorem nth_eq_orderEmbOfFin (hf : (Set.ofPred p).Finite) {n : ℕ} (hn : n < #hf.toFinset)
+    {h : (n : ℕ∞) < (Set.ofPred p).encard} :
+    nth p n h = hf.toFinset.orderEmbOfFin rfl ⟨n, hn⟩ :=
+  dite_eq_left hf
 
-theorem nth_of_card_le (hf : (Set.ofPred p).Finite) {n : ℕ} (hn : #hf.toFinset ≤ n) :
-    nth p n = 0 := by rw [nth, dite_eq_left hf, List.getD_eq_default]; rwa [Finset.length_sort]
-
-theorem nth_eq_getD_sort (h : (Set.ofPred p).Finite) (n : ℕ) :
-    nth p n = h.toFinset.sort.getD n 0 :=
-  dite_eq_left h
-
-theorem nth_eq_orderEmbOfFin (hf : (Set.ofPred p).Finite) {n : ℕ} (hn : n < #hf.toFinset) :
-    nth p n = hf.toFinset.orderEmbOfFin rfl ⟨n, hn⟩ := by
-  rw [nth_eq_getD_sort hf, Finset.orderEmbOfFin_apply, List.getD_eq_getElem, Fin.getElem_fin]
-
-theorem nth_strictMonoOn (hf : (Set.ofPred p).Finite) :
-    StrictMonoOn (nth p) (Set.Iio #hf.toFinset) := by
-  rintro m (hm : m < _) n (hn : n < _) h
-  simp only [nth_eq_orderEmbOfFin, *]
-  exact OrderEmbedding.strictMono _ h
+theorem nth_strictMono_fin (hf : (Set.ofPred p).Finite) :
+    StrictMono fun n : Fin #hf.toFinset => nth p n.1 (lt_encard_of_lt_card hf n.2) := by
+  intro m n h
+  dsimp only
+  rw [nth_eq_orderEmbOfFin hf m.2, nth_eq_orderEmbOfFin hf n.2]
+  exact (hf.toFinset.orderEmbOfFin rfl).strictMono h
 
 theorem nth_lt_nth_of_lt_card (hf : (Set.ofPred p).Finite) {m n : ℕ} (h : m < n)
-    (hn : n < #hf.toFinset) : nth p m < nth p n :=
-  nth_strictMonoOn hf (h.trans hn) hn h
+    (hn : n < #hf.toFinset) {hm : (m : ℕ∞) < (Set.ofPred p).encard}
+    {hn' : (n : ℕ∞) < (Set.ofPred p).encard} :
+    nth p m hm < nth p n hn' := by
+  simpa only [nth_eq_orderEmbOfFin hf (h.trans hn), nth_eq_orderEmbOfFin hf hn] using
+    (hf.toFinset.orderEmbOfFin rfl).strictMono (show (⟨m, h.trans hn⟩ : Fin _) < ⟨n, hn⟩ from h)
 
 theorem nth_le_nth_of_lt_card (hf : (Set.ofPred p).Finite) {m n : ℕ} (h : m ≤ n)
-    (hn : n < #hf.toFinset) : nth p m ≤ nth p n :=
-  (nth_strictMonoOn hf).monotoneOn (h.trans_lt hn) hn h
-
-theorem lt_of_nth_lt_nth_of_lt_card (hf : (Set.ofPred p).Finite) {m n : ℕ} (h : nth p m < nth p n)
-    (hm : m < #hf.toFinset) : m < n :=
-  not_le.1 fun hle => h.not_ge <| nth_le_nth_of_lt_card hf hle hm
-
-theorem le_of_nth_le_nth_of_lt_card (hf : (Set.ofPred p).Finite) {m n : ℕ} (h : nth p m ≤ nth p n)
-    (hm : m < #hf.toFinset) : m ≤ n :=
-  not_lt.1 fun hlt => h.not_gt <| nth_lt_nth_of_lt_card hf hlt hm
-
-theorem nth_injOn (hf : (Set.ofPred p).Finite) : (Set.Iio #hf.toFinset).InjOn (nth p) :=
-  (nth_strictMonoOn hf).injOn
+    (hn : n < #hf.toFinset) {hm : (m : ℕ∞) < (Set.ofPred p).encard}
+    {hn' : (n : ℕ∞) < (Set.ofPred p).encard} :
+    nth p m hm ≤ nth p n hn' :=
+  h.eq_or_lt.elim (fun h => by subst h; rfl) fun h => (nth_lt_nth_of_lt_card hf h hn).le
 
 theorem range_nth_of_finite (hf : (Set.ofPred p).Finite) :
-    Set.range (nth p) = insert 0 (Set.ofPred p) := by
-  simpa only [← List.getD_eq_getElem?_getD, ← nth_eq_getD_sort hf, mem_sort,
-    Set.Finite.mem_toFinset] using! Set.range_list_getD (hf.toFinset.sort (· ≤ ·)) 0
-
-@[simp]
-theorem image_nth_Iio_card (hf : (Set.ofPred p).Finite) :
-    nth p '' Set.Iio #hf.toFinset = Set.ofPred p :=
+    Set.range (fun n : Fin #hf.toFinset => nth p n.1 (lt_encard_of_lt_card hf n.2)) =
+      Set.ofPred p := by
   calc
-    nth p '' Set.Iio #hf.toFinset = Set.range (hf.toFinset.orderEmbOfFin rfl) := by
-      ext x
-      simp only [Set.mem_image, Set.mem_range, Fin.exists_iff, ← nth_eq_orderEmbOfFin hf,
-        Set.mem_Iio, exists_prop]
+    Set.range (fun n : Fin #hf.toFinset => nth p n.1 (lt_encard_of_lt_card hf n.2)) =
+        Set.range (hf.toFinset.orderEmbOfFin rfl) := by
+      congr 1
+      ext ⟨n, hn⟩
+      exact nth_eq_orderEmbOfFin hf hn
     _ = Set.ofPred p := by rw [range_orderEmbOfFin, Set.Finite.coe_toFinset]
 
-theorem nth_mem_of_lt_card {n : ℕ} (hf : (Set.ofPred p).Finite) (hlt : n < #hf.toFinset) :
-    p (nth p n) :=
-  (image_nth_Iio_card hf).subset <| Set.mem_image_of_mem _ hlt
+theorem nth_mem_of_lt_card (hf : (Set.ofPred p).Finite) {n : ℕ} (hlt : n < #hf.toFinset)
+    {h : (n : ℕ∞) < (Set.ofPred p).encard} : p (nth p n h) :=
+  (range_nth_of_finite hf).subset ⟨⟨n, hlt⟩, rfl⟩
 
-theorem exists_lt_card_finite_nth_eq (hf : (Set.ofPred p).Finite) {x} (h : p x) :
-    ∃ n, n < #hf.toFinset ∧ nth p n = x := by
-  rwa [← @Set.mem_ofPred_eq _ _ p, ← image_nth_Iio_card hf] at h
+theorem exists_lt_card_finite_nth_eq (hf : (Set.ofPred p).Finite) {x : ℕ} (h : p x) :
+    ∃ (n : ℕ) (hn : n < #hf.toFinset), nth p n (lt_encard_of_lt_card hf hn) = x := by
+  rw [← @Set.mem_ofPred_eq _ _ p, ← range_nth_of_finite hf] at h
+  rcases h with ⟨⟨n, hn⟩, hx⟩
+  exact ⟨n, hn, hx⟩
 
 /-!
 ### Lemmas about `Nat.nth` on an infinite set
 -/
 
-/-- When `s` is an infinite set, `nth` agrees with `Nat.Subtype.orderIsoOfNat`. -/
-theorem nth_apply_eq_orderIsoOfNat (hf : (Set.ofPred p).Infinite) (n : ℕ) :
-    nth p n = @Nat.Subtype.orderIsoOfNat (Set.ofPred p) hf.to_subtype n := by
-  rw [nth, dite_eq_right hf]
+/-- When `Set.ofPred p` is infinite, `nth` agrees with `Nat.Subtype.orderIsoOfNat`. -/
+theorem nth_apply_eq_orderIsoOfNat (hf : (Set.ofPred p).Infinite) (n : ℕ)
+    {h : (n : ℕ∞) < (Set.ofPred p).encard} :
+    nth p n h = @Nat.Subtype.orderIsoOfNat (Set.ofPred p) hf.to_subtype n :=
+  dite_eq_right hf
 
-/-- When `s` is an infinite set, `nth` agrees with `Nat.Subtype.orderIsoOfNat`. -/
+/-- When `Set.ofPred p` is infinite, `nth` agrees with `Nat.Subtype.orderIsoOfNat`. -/
 theorem nth_eq_orderIsoOfNat (hf : (Set.ofPred p).Infinite) :
-    nth p = (↑) ∘ @Nat.Subtype.orderIsoOfNat (Set.ofPred p) hf.to_subtype :=
-  funext <| nth_apply_eq_orderIsoOfNat hf
+    (fun n => nth p n (lt_encard_of_infinite hf)) =
+      (↑) ∘ @Nat.Subtype.orderIsoOfNat (Set.ofPred p) hf.to_subtype :=
+  funext fun n => nth_apply_eq_orderIsoOfNat hf n
 
-theorem nth_strictMono (hf : (Set.ofPred p).Infinite) : StrictMono (nth p) := by
+theorem nth_strictMono (hf : (Set.ofPred p).Infinite) :
+    StrictMono fun n => nth p n (lt_encard_of_infinite hf) := by
   rw [nth_eq_orderIsoOfNat hf]
   exact (Subtype.strictMono_coe _).comp (OrderIso.strictMono _)
 
-theorem nth_injective (hf : (Set.ofPred p).Infinite) : Function.Injective (nth p) :=
+theorem nth_injective (hf : (Set.ofPred p).Infinite) :
+    Function.Injective fun n => nth p n (lt_encard_of_infinite hf) :=
   (nth_strictMono hf).injective
 
-theorem nth_monotone (hf : (Set.ofPred p).Infinite) : Monotone (nth p) :=
+theorem nth_monotone (hf : (Set.ofPred p).Infinite) :
+    Monotone fun n => nth p n (lt_encard_of_infinite hf) :=
   (nth_strictMono hf).monotone
 
-theorem nth_lt_nth (hf : (Set.ofPred p).Infinite) {k n} : nth p k < nth p n ↔ k < n :=
+theorem nth_lt_nth (hf : (Set.ofPred p).Infinite) {k n : ℕ} :
+    nth p k (lt_encard_of_infinite hf) < nth p n (lt_encard_of_infinite hf) ↔ k < n :=
   (nth_strictMono hf).lt_iff_lt
 
-theorem nth_le_nth (hf : (Set.ofPred p).Infinite) {k n} : nth p k ≤ nth p n ↔ k ≤ n :=
+theorem nth_le_nth (hf : (Set.ofPred p).Infinite) {k n : ℕ} :
+    nth p k (lt_encard_of_infinite hf) ≤ nth p n (lt_encard_of_infinite hf) ↔ k ≤ n :=
   (nth_strictMono hf).le_iff_le
 
 theorem range_nth_of_infinite (hf : (Set.ofPred p).Infinite) :
-    Set.range (nth p) = Set.ofPred p := by
+    Set.range (fun n => nth p n (lt_encard_of_infinite hf)) = Set.ofPred p := by
   rw [nth_eq_orderIsoOfNat hf]
   have := hf.to_subtype
   classical exact Nat.Subtype.coe_comp_ofNat_range
 
-theorem nth_mem_of_infinite (hf : (Set.ofPred p).Infinite) (n : ℕ) : p (nth p n) :=
+theorem nth_mem_of_infinite (hf : (Set.ofPred p).Infinite) (n : ℕ) :
+    p (nth p n (lt_encard_of_infinite hf)) :=
   Set.range_subset_iff.1 (range_nth_of_infinite hf).le n
 
 /-!
 ### Lemmas that work for finite and infinite sets
 -/
 
-theorem exists_lt_card_nth_eq {x} (h : p x) :
-    ∃ n, (∀ hf : (Set.ofPred p).Finite, n < #hf.toFinset) ∧ nth p n = x := by
+theorem nth_mem {n : ℕ} (h : (n : ℕ∞) < (Set.ofPred p).encard) : p (nth p n h) :=
+  (Set.ofPred p).finite_or_infinite.elim
+    (fun hf => nth_mem_of_lt_card hf (lt_card_of_lt_encard hf h))
+    (fun hi => nth_mem_of_infinite hi n)
+
+theorem exists_nth_eq {x : ℕ} (h : p x) :
+    ∃ (n : ℕ) (hn : (n : ℕ∞) < (Set.ofPred p).encard), nth p n hn = x := by
   refine (Set.ofPred p).finite_or_infinite.elim (fun hf => ?_) fun hf => ?_
   · rcases exists_lt_card_finite_nth_eq hf h with ⟨n, hn, hx⟩
-    exact ⟨n, fun _ => hn, hx⟩
+    exact ⟨n, lt_encard_of_lt_card hf hn, hx⟩
   · rw [← @Set.mem_ofPred_eq _ _ p, ← range_nth_of_infinite hf] at h
     rcases h with ⟨n, hx⟩
-    exact ⟨n, fun hf' => absurd hf' hf, hx⟩
+    exact ⟨n, lt_encard_of_infinite hf, hx⟩
 
-theorem subset_range_nth : Set.ofPred p ⊆ Set.range (nth p) := fun x (hx : p x) =>
-  let ⟨n, _, hn⟩ := exists_lt_card_nth_eq hx
-  ⟨n, hn⟩
+theorem range_nth :
+    Set.range (fun n : {n : ℕ // (n : ℕ∞) < (Set.ofPred p).encard} => nth p n.1 n.2) =
+      Set.ofPred p := by
+  ext x
+  constructor
+  · rintro ⟨⟨n, hn⟩, rfl⟩
+    exact nth_mem hn
+  · intro hx
+    rcases exists_nth_eq hx with ⟨n, hn, rfl⟩
+    exact ⟨⟨n, hn⟩, rfl⟩
 
-theorem range_nth_subset : Set.range (nth p) ⊆ insert 0 (Set.ofPred p) :=
-  (Set.ofPred p).finite_or_infinite.elim (fun h => (range_nth_of_finite h).subset) fun h =>
-    (range_nth_of_infinite h).trans_subset (Set.subset_insert _ _)
+theorem exists_nth?_eq_some {x : ℕ} (h : p x) : ∃ n, nth? p n = some x := by
+  rcases exists_nth_eq h with ⟨n, hn, rfl⟩
+  exact ⟨n, nth?_eq_some hn⟩
 
-theorem nth_mem (n : ℕ) (h : ∀ hf : (Set.ofPred p).Finite, n < #hf.toFinset) : p (nth p n) :=
-  (Set.ofPred p).finite_or_infinite.elim (fun hf => nth_mem_of_lt_card hf (h hf)) fun h =>
-    nth_mem_of_infinite h n
+theorem range_nth?_of_finite (hf : (Set.ofPred p).Finite) :
+    Set.range (nth? p) = insert none (some '' Set.ofPred p) := by
+  ext o
+  cases o with
+  | none =>
+    simp only [Set.mem_range, Set.mem_insert_iff, true_or, iff_true]
+    exact ⟨#hf.toFinset, nth?_of_card_le hf le_rfl⟩
+  | some k =>
+    simp only [Set.mem_range, Set.mem_insert_iff, reduceCtorEq, Set.mem_image, Option.some.injEq,
+      exists_eq_right, false_or, Set.mem_ofPred_eq]
+    constructor
+    · rintro ⟨n, hn⟩
+      rcases nth?_eq_some_iff_nth.mp hn with ⟨h, rfl⟩
+      exact nth_mem h
+    · exact exists_nth?_eq_some
 
-theorem nth_lt_nth' {m n : ℕ} (hlt : m < n) (h : ∀ hf : (Set.ofPred p).Finite, n < #hf.toFinset) :
-    nth p m < nth p n :=
-  (Set.ofPred p).finite_or_infinite.elim (fun hf => nth_lt_nth_of_lt_card hf hlt (h _)) fun hf =>
-    (nth_lt_nth hf).2 hlt
+theorem range_nth?_of_infinite (hf : (Set.ofPred p).Infinite) :
+    Set.range (nth? p) = some '' Set.ofPred p := by
+  ext o
+  cases o with
+  | none =>
+    simp [nth?_eq_none_iff, hf.encard_eq]
+  | some k =>
+    simp only [Set.mem_range, Set.mem_image, Option.some.injEq, exists_eq_right, Set.mem_ofPred_eq]
+    constructor
+    · rintro ⟨n, hn⟩
+      rcases nth?_eq_some_iff_nth.mp hn with ⟨h, rfl⟩
+      exact nth_mem h
+    · exact exists_nth?_eq_some
 
-theorem nth_le_nth' {m n : ℕ} (hle : m ≤ n) (h : ∀ hf : (Set.ofPred p).Finite, n < #hf.toFinset) :
-    nth p m ≤ nth p n :=
-  (Set.ofPred p).finite_or_infinite.elim (fun hf => nth_le_nth_of_lt_card hf hle (h _)) fun hf =>
-    (nth_le_nth hf).2 hle
+theorem preimage_some_range_nth? : Option.some ⁻¹' Set.range (nth? p) = Set.ofPred p := by
+  ext k
+  simp only [Set.mem_preimage, Set.mem_range, Set.mem_ofPred_eq]
+  constructor
+  · rintro ⟨n, hn⟩
+    rcases nth?_eq_some_iff_nth.mp hn with ⟨h, rfl⟩
+    exact nth_mem h
+  · exact exists_nth?_eq_some
 
-theorem le_nth {n : ℕ} (h : ∀ hf : (Set.ofPred p).Finite, n < #hf.toFinset) : n ≤ nth p n :=
+theorem nth_lt_nth_of_lt {m n : ℕ} (hlt : m < n) (hn : (n : ℕ∞) < (Set.ofPred p).encard)
+    {hm : (m : ℕ∞) < (Set.ofPred p).encard} :
+    nth p m hm < nth p n hn :=
   (Set.ofPred p).finite_or_infinite.elim
-    (fun hf => ((nth_strictMonoOn hf).mono <| Set.Iic_subset_Iio.2 (h _)).Iic_id_le _ le_rfl)
-    fun hf => (nth_strictMono hf).id_le _
+    (fun hf => nth_lt_nth_of_lt_card hf hlt (lt_card_of_lt_encard hf hn))
+    (fun hf => (nth_lt_nth hf).2 hlt)
 
-theorem isLeast_nth {n} (h : ∀ hf : (Set.ofPred p).Finite, n < #hf.toFinset) :
-    IsLeast {i | p i ∧ ∀ k < n, nth p k < i} (nth p n) :=
-  ⟨⟨nth_mem n h, fun _k hk => nth_lt_nth' hk h⟩, fun _x hx =>
-    let ⟨k, hk, hkx⟩ := exists_lt_card_nth_eq hx.1
-    (lt_or_ge k n).elim (fun hlt => absurd hkx (hx.2 _ hlt).ne) fun hle => hkx ▸ nth_le_nth' hle hk⟩
+theorem nth_le_nth_of_le {m n : ℕ} (hle : m ≤ n) (hn : (n : ℕ∞) < (Set.ofPred p).encard)
+    {hm : (m : ℕ∞) < (Set.ofPred p).encard} :
+    nth p m hm ≤ nth p n hn :=
+  (Set.ofPred p).finite_or_infinite.elim
+    (fun hf => nth_le_nth_of_lt_card hf hle (lt_card_of_lt_encard hf hn))
+    (fun hf => (nth_le_nth hf).2 hle)
 
-theorem isLeast_nth_of_lt_card {n : ℕ} (hf : (Set.ofPred p).Finite) (hn : n < #hf.toFinset) :
-    IsLeast {i | p i ∧ ∀ k < n, nth p k < i} (nth p n) :=
-  isLeast_nth fun _ => hn
+theorem nth_strictMono_subtype :
+    StrictMono fun n : {n : ℕ // (n : ℕ∞) < (Set.ofPred p).encard} => nth p n.1 n.2 :=
+  fun _ _ h => nth_lt_nth_of_lt h _
 
-theorem isLeast_nth_of_infinite (hf : (Set.ofPred p).Infinite) (n : ℕ) :
-    IsLeast {i | p i ∧ ∀ k < n, nth p k < i} (nth p n) :=
-  isLeast_nth fun h => absurd h hf
+theorem nth_lt_nth_iff {m n : ℕ} (hm : (m : ℕ∞) < (Set.ofPred p).encard)
+    (hn : (n : ℕ∞) < (Set.ofPred p).encard) :
+    nth p m hm < nth p n hn ↔ m < n :=
+  nth_strictMono_subtype.lt_iff_lt (a := ⟨m, hm⟩) (b := ⟨n, hn⟩)
 
-/-- An alternative recursive definition of `Nat.nth`: `Nat.nth s n` is the infimum of `x ∈ s` such
-that `Nat.nth s k < x` for all `k < n`, if this set is nonempty. We do not assume that the set is
-nonempty because we use the same "garbage value" `0` both for `sInf` on `ℕ` and for `Nat.nth s n`
-for `n ≥ #s`. -/
-theorem nth_eq_sInf (p : ℕ → Prop) (n : ℕ) : nth p n = sInf {x | p x ∧ ∀ k < n, nth p k < x} := by
-  by_cases! hn : ∀ hf : (Set.ofPred p).Finite, n < #hf.toFinset
-  · exact (isLeast_nth hn).csInf_eq.symm
-  · rcases hn with ⟨hf, hn⟩
-    rw [nth_of_card_le _ hn]
-    refine ((congr_arg sInf <| Set.eq_empty_of_forall_notMem fun k hk => ?_).trans sInf_empty).symm
-    rcases exists_lt_card_nth_eq hk.1 with ⟨k, hlt, rfl⟩
-    exact (hk.2 _ ((hlt hf).trans_le hn)).false
+theorem nth_le_nth_iff {m n : ℕ} (hm : (m : ℕ∞) < (Set.ofPred p).encard)
+    (hn : (n : ℕ∞) < (Set.ofPred p).encard) :
+    nth p m hm ≤ nth p n hn ↔ m ≤ n :=
+  nth_strictMono_subtype.le_iff_le (a := ⟨m, hm⟩) (b := ⟨n, hn⟩)
 
-theorem nth_zero : nth p 0 = sInf (Set.ofPred p) := by rw [nth_eq_sInf]; simp
+theorem nth_inj {m n : ℕ} {hm : (m : ℕ∞) < (Set.ofPred p).encard}
+    {hn : (n : ℕ∞) < (Set.ofPred p).encard} :
+    nth p m hm = nth p n hn ↔ m = n := by
+  simpa only [Subtype.mk.injEq] using
+    nth_strictMono_subtype.injective.eq_iff (a := ⟨m, hm⟩) (b := ⟨n, hn⟩)
+
+theorem le_nth {n : ℕ} (h : (n : ℕ∞) < (Set.ofPred p).encard) : n ≤ nth p n h := by
+  induction n with
+  | zero => exact Nat.zero_le _
+  | succ k ih =>
+    have hk : (k : ℕ∞) < (Set.ofPred p).encard := lt_encard_of_lt k.lt_succ_self h
+    exact Nat.succ_le_of_lt ((ih hk).trans_lt (nth_lt_nth_of_lt k.lt_succ_self h))
+
+theorem isLeast_nth {n : ℕ} (h : (n : ℕ∞) < (Set.ofPred p).encard) :
+    IsLeast {i | p i ∧ ∀ k (hk : k < n), nth p k (lt_encard_of_lt hk h) < i} (nth p n h) :=
+  ⟨⟨nth_mem h, fun _k hk => nth_lt_nth_of_lt hk h⟩, fun _x hx =>
+    let ⟨k, hk, hkx⟩ := exists_nth_eq hx.1
+    (lt_or_ge k n).elim (fun hlt => absurd hkx (hx.2 _ hlt).ne) fun hle =>
+      hkx ▸ nth_le_nth_of_le hle hk⟩
+
+theorem nth_eq_sInf {n : ℕ} (h : (n : ℕ∞) < (Set.ofPred p).encard) :
+    nth p n h = sInf {x | p x ∧ ∀ k (hk : k < n), nth p k (lt_encard_of_lt hk h) < x} :=
+  (isLeast_nth h).csInf_eq.symm
+
+theorem isLeast_nth_zero (h : ((0 : ℕ) : ℕ∞) < (Set.ofPred p).encard) :
+    IsLeast (Set.ofPred p) (nth p 0 h) := by
+  simpa using isLeast_nth h
+
+theorem nth_zero (h : ((0 : ℕ) : ℕ∞) < (Set.ofPred p).encard) :
+    nth p 0 h = sInf (Set.ofPred p) :=
+  (isLeast_nth_zero h).csInf_eq.symm
 
 @[simp]
-theorem nth_zero_of_zero (h : p 0) : nth p 0 = 0 := by simp [nth_zero, h]
+theorem nth_zero_of_zero (h : p 0) {h0 : ((0 : ℕ) : ℕ∞) < (Set.ofPred p).encard} :
+    nth p 0 h0 = 0 := by
+  simp [nth_zero h0, h]
 
-theorem nth_zero_of_exists [DecidablePred p] (h : ∃ n, p n) : nth p 0 = Nat.find h := by
-  rw [nth_zero]; convert! Nat.sInf_def h
+theorem nth?_zero_of_zero (h : p 0) : nth? p 0 = some 0 := by
+  rw [nth?_eq_some (zero_lt_encard_of_exists ⟨0, h⟩), nth_zero_of_zero h]
 
-theorem nth_eq_zero {n} :
-    nth p n = 0 ↔ p 0 ∧ n = 0 ∨ ∃ hf : (Set.ofPred p).Finite, #hf.toFinset ≤ n := by
-  refine ⟨fun h => ?_, ?_⟩
-  · simp only [or_iff_not_imp_right, not_exists, not_le]
-    exact fun hn => ⟨h ▸ nth_mem _ hn, nonpos_iff_eq_zero.1 <| h ▸ le_nth hn⟩
-  · rintro (⟨h₀, rfl⟩ | ⟨hf, hle⟩)
-    exacts [nth_zero_of_zero h₀, nth_of_card_le hf hle]
+theorem nth_zero_of_exists [DecidablePred p] (h : ∃ n, p n)
+    {h0 : ((0 : ℕ) : ℕ∞) < (Set.ofPred p).encard} : nth p 0 h0 = Nat.find h := by
+  rw [nth_zero h0]
+  convert! Nat.sInf_def h
 
-lemma lt_card_toFinset_of_nth_ne_zero {n : ℕ} (h : nth p n ≠ 0) (hf : (Set.ofPred p).Finite) :
-    n < #hf.toFinset := by
-  simp only [ne_eq, nth_eq_zero, not_or, not_exists, not_le] at h
-  exact h.2 hf
+theorem nth_eq_zero {n : ℕ} (h : (n : ℕ∞) < (Set.ofPred p).encard) :
+    nth p n h = 0 ↔ p 0 ∧ n = 0 := by
+  refine ⟨fun h0 => ⟨h0 ▸ nth_mem h, nonpos_iff_eq_zero.1 <| h0 ▸ le_nth h⟩, ?_⟩
+  rintro ⟨hp0, rfl⟩
+  exact nth_zero_of_zero hp0
 
-lemma nth_mem_of_ne_zero {n : ℕ} (h : nth p n ≠ 0) : p (Nat.nth p n) :=
-  nth_mem n (lt_card_toFinset_of_nth_ne_zero h)
+theorem nth?_eq_some_zero {n : ℕ} : nth? p n = some 0 ↔ p 0 ∧ n = 0 := by
+  rw [nth?_eq_some_iff_nth]
+  refine ⟨fun ⟨h, h0⟩ => (nth_eq_zero h).mp h0, ?_⟩
+  rintro ⟨hp0, rfl⟩
+  exact ⟨zero_lt_encard_of_exists ⟨0, hp0⟩, nth_zero_of_zero hp0⟩
 
-theorem nth_eq_zero_mono (h₀ : ¬p 0) {a b : ℕ} (hab : a ≤ b) (ha : nth p a = 0) : nth p b = 0 := by
-  simp only [nth_eq_zero, h₀, false_and, false_or] at ha ⊢
-  exact ha.imp fun hf hle => hle.trans hab
+theorem le_nth_of_lt_nth_succ {k a : ℕ} (hk : ((k + 1 : ℕ) : ℕ∞) < (Set.ofPred p).encard)
+    (h : a < nth p (k + 1) hk) (ha : p a) :
+    a ≤ nth p k (lt_encard_of_lt k.lt_succ_self hk) := by
+  rcases exists_nth_eq ha with ⟨n, hn, rfl⟩
+  rwa [nth_lt_nth_iff hn hk, Nat.lt_succ_iff,
+    ← nth_le_nth_iff hn (lt_encard_of_lt k.lt_succ_self hk)] at h
 
-lemma nth_ne_zero_anti (h₀ : ¬p 0) {a b : ℕ} (hab : a ≤ b) (hb : nth p b ≠ 0) : nth p a ≠ 0 :=
-  mt (nth_eq_zero_mono h₀ hab) hb
-
-theorem le_nth_of_lt_nth_succ {k a : ℕ} (h : a < nth p (k + 1)) (ha : p a) : a ≤ nth p k := by
-  rcases (Set.ofPred p).finite_or_infinite with hf | hf
-  · rcases exists_lt_card_finite_nth_eq hf ha with ⟨n, hn, rfl⟩
-    rcases lt_or_ge (k + 1) #hf.toFinset with hk | hk
-    · rwa [(nth_strictMonoOn hf).lt_iff_lt hn hk, Nat.lt_succ_iff,
-        ← (nth_strictMonoOn hf).le_iff_le hn (k.lt_succ_self.trans hk)] at h
-    · rw [nth_of_card_le _ hk] at h
-      exact absurd h (zero_le _).not_gt
-  · rcases subset_range_nth ha with ⟨n, rfl⟩
-    rwa [nth_lt_nth hf, Nat.lt_succ_iff, ← nth_le_nth hf] at h
-
-lemma nth_mem_anti {a b : ℕ} (hab : a ≤ b) (h : p (nth p b)) : p (nth p a) := by
-  by_cases h' : ∀ hf : (Set.ofPred p).Finite, a < #hf.toFinset
-  · exact nth_mem a h'
-  · simp only [not_forall, not_lt] at h'
-    have h'b : ∃ hf : (Set.ofPred p).Finite, #hf.toFinset ≤ b := by
-      rcases h' with ⟨hf, ha⟩
-      exact ⟨hf, ha.trans hab⟩
-    have ha0 : nth p a = 0 := by simp [nth_eq_zero, h']
-    have hb0 : nth p b = 0 := by simp [nth_eq_zero, h'b]
-    rw [ha0]
-    rwa [hb0] at h
-
-/-- `Nat.nth p` is the least strictly monotone function whose image is contained in
-`Set.ofPred p` -/
+/-- `Nat.nth p` is the least strictly monotone function on its valid domain whose image is
+contained in `Set.ofPred p`. -/
 lemma nth_le_of_strictMonoOn_of_mapsTo {p : ℕ → Prop} (f : ℕ → ℕ)
-    (hmaps : Set.MapsTo f { n : ℕ | ∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card }
-      (Set.ofPred p))
-    (hmono : StrictMonoOn f { n : ℕ | ∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card })
-      {n : ℕ} :
-    nth p n ≤ f n := by
-  by_cases! hn : (∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card)
-  · induction n using Nat.strong_induction_on with | _ n ih =>
-    rw [nth_eq_sInf]
-    refine csInf_le (by simp) ⟨hmaps hn, fun k hk => ?_⟩
-    have : f k < f n := by apply hmono <;> grind
-    grind
-  · rcases hn with ⟨hf, hn⟩
-    rw [nth, dite_eq_left hf, List.getD_eq_default _ _ (by simp [hn])]
-    exact Nat.zero_le _
+    (hmaps : Set.MapsTo f {n : ℕ | (n : ℕ∞) < (Set.ofPred p).encard} (Set.ofPred p))
+    (hmono : StrictMonoOn f {n : ℕ | (n : ℕ∞) < (Set.ofPred p).encard}) {n : ℕ}
+    (hn : (n : ℕ∞) < (Set.ofPred p).encard) :
+    nth p n hn ≤ f n := by
+  induction n using Nat.strong_induction_on with | _ n ih =>
+  rw [nth_eq_sInf hn]
+  refine csInf_le (by simp) ⟨hmaps hn, fun k hk => ?_⟩
+  have hkn : (k : ℕ∞) < (Set.ofPred p).encard := lt_encard_of_lt hk hn
+  exact (ih k hk hkn).trans_lt (hmono hkn hn hk)
 
-/-- `Nat.nth p` is the greatest monotone function whose image contains `Set.ofPred p`. -/
+/-- `Nat.nth p` is the greatest monotone function on its valid domain whose image contains
+`Set.ofPred p`. -/
 lemma le_nth_of_monotoneOn_of_surjOn {p : ℕ → Prop} (f : ℕ → ℕ)
-    (hsurj : Set.SurjOn f { n : ℕ | ∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card }
-      (Set.ofPred p))
-    (hmono : MonotoneOn f { n : ℕ | ∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card })
-      {n : ℕ}
-    (hn : ∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card) : f n ≤ nth p n := by
+    (hsurj : Set.SurjOn f {n : ℕ | (n : ℕ∞) < (Set.ofPred p).encard} (Set.ofPred p))
+    (hmono : MonotoneOn f {n : ℕ | (n : ℕ∞) < (Set.ofPred p).encard}) {n : ℕ}
+    (hn : (n : ℕ∞) < (Set.ofPred p).encard) :
+    f n ≤ nth p n hn := by
   induction n with
   | zero =>
-    rw [Nat.nth_zero]
-    refine le_csInf ⟨_, nth_mem _ hn⟩ fun b hb => ?_
+    rw [nth_zero hn]
+    refine le_csInf ⟨_, nth_mem hn⟩ fun b hb => ?_
     rcases hsurj hb with ⟨k, hk, rfl⟩
     exact hmono hn hk (Nat.zero_le _)
   | succ n ih =>
-    rw [nth_eq_sInf]
+    rw [nth_eq_sInf hn]
     refine le_csInf ?_ ?_
-    · use nth p (n + 1), nth_mem _ hn
-      exact fun k hk => nth_lt_nth' hk hn
+    · exact ⟨nth p (n + 1) hn, nth_mem hn, fun k hk => nth_lt_nth_of_lt hk hn⟩
     rintro b ⟨hb, h⟩
     rcases hsurj hb with ⟨m, hm, rfl⟩
     apply hmono hn hm
     rw [Nat.succ_le_iff]
-    apply hmono.reflect_lt <;> grind
+    have hn' : (n : ℕ∞) < (Set.ofPred p).encard := lt_encard_of_lt n.lt_succ_self hn
+    exact hmono.reflect_lt hn' hm ((ih hn').trans_lt (h n n.lt_succ_self))
 
-/-- `Nat.nth p` is the unique strictly monotone function whose image is `Set.ofPred p`. -/
+/-- `Nat.nth p` is the unique strictly monotone function on its valid domain whose image is
+`Set.ofPred p`. -/
 lemma eq_nth_of_strictMonoOn_of_mapsTo_of_surjOn {p : ℕ → Prop} (f : ℕ → ℕ)
-    (hsurj : Set.SurjOn f { n : ℕ | ∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card }
-      (Set.ofPred p))
-    (hmaps : Set.MapsTo f { n : ℕ | ∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card }
-      (Set.ofPred p))
-    (hmono : StrictMonoOn f { n : ℕ | ∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card }) :
-    Set.EqOn f (nth p) { n : ℕ | ∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card } :=
-  fun _ hi => le_antisymm
-    (Nat.le_nth_of_monotoneOn_of_surjOn _ hsurj hmono.monotoneOn hi)
-    (Nat.nth_le_of_strictMonoOn_of_mapsTo _ hmaps hmono)
+    (hsurj : Set.SurjOn f {n : ℕ | (n : ℕ∞) < (Set.ofPred p).encard} (Set.ofPred p))
+    (hmaps : Set.MapsTo f {n : ℕ | (n : ℕ∞) < (Set.ofPred p).encard} (Set.ofPred p))
+    (hmono : StrictMonoOn f {n : ℕ | (n : ℕ∞) < (Set.ofPred p).encard}) {n : ℕ}
+    (hn : (n : ℕ∞) < (Set.ofPred p).encard) :
+    f n = nth p n hn :=
+  le_antisymm
+    (le_nth_of_monotoneOn_of_surjOn f hsurj hmono.monotoneOn hn)
+    (nth_le_of_strictMonoOn_of_mapsTo f hmaps hmono hn)
+
+lemma encard_comp_of_strictMono {f : ℕ → ℕ} (hf : StrictMono f)
+    (h0 : ∀ k, p k → k ∈ Set.range f) :
+    (Set.ofPred (fun i => p (f i))).encard = (Set.ofPred p).encard := by
+  have hs : f '' Set.ofPred (fun i => p (f i)) = Set.ofPred p := by
+    ext i
+    refine ⟨fun ⟨_, hi, h⟩ => h ▸ hi, fun he => ?_⟩
+    rcases h0 _ he with ⟨t, rfl⟩
+    exact ⟨t, he, rfl⟩
+  rw [← hs, hf.injective.encard_image]
 
 lemma nth_comp_of_strictMono {n : ℕ} {f : ℕ → ℕ} (hf : StrictMono f)
-    (h0 : ∀ k, p k → k ∈ Set.range f) (h : ∀ hfi : (Set.ofPred p).Finite, n < hfi.toFinset.card) :
-    f (nth (fun i ↦ p (f i)) n) = nth p n := by
+    (h0 : ∀ k, p k → k ∈ Set.range f) (h : (n : ℕ∞) < (Set.ofPred p).encard)
+    {h' : (n : ℕ∞) < (Set.ofPred (fun i => p (f i))).encard} :
+    f (nth (fun i => p (f i)) n h') = nth p n h := by
   have hs {p' : ℕ → Prop} (h0p' : ∀ k, p' k → k ∈ Set.range f) :
       f '' {i | p' (f i)} = Set.ofPred p' := by
     ext i
-    refine ⟨fun ⟨_, hi, h⟩ ↦ h ▸ hi, fun he ↦ ?_⟩
+    refine ⟨fun ⟨_, hi, h⟩ => h ▸ hi, fun he => ?_⟩
     rcases h0p' _ he with ⟨t, rfl⟩
     exact ⟨t, he, rfl⟩
-  induction n using Nat.case_strong_induction_on
-  case _ =>
-    simp_rw [nth_zero]
-    replace h := nth_mem _ h
+  induction n using Nat.case_strong_induction_on with
+  | hz =>
+    rw [nth_zero h, nth_zero h']
+    have hm := nth_mem h
     rw [← hs h0, ← hf.monotone.map_csInf]
-    rcases h0 _ h with ⟨t, ht⟩
-    exact ⟨t, Set.mem_ofPred_eq ▸ ht ▸ h⟩
-  case _ n ih =>
-    repeat nth_rw 1 [nth_eq_sInf]
-    have h0' : ∀ k', (p k' ∧ ∀ k < n + 1, nth p k < k') → k' ∈ Set.range f := fun _ h ↦ h0 _ h.1
+    rcases h0 _ hm with ⟨t, ht⟩
+    exact ⟨t, Set.mem_ofPred_eq ▸ ht ▸ hm⟩
+  | hi n ih =>
+    rw [nth_eq_sInf h, nth_eq_sInf h']
+    have h0' :
+        ∀ k', (p k' ∧ ∀ k (hk : k < n + 1), nth p k (lt_encard_of_lt hk h) < k') →
+          k' ∈ Set.range f :=
+      fun _ hk' => h0 _ hk'.1
     rw [← hs h0', ← hf.monotone.map_csInf]
-    · convert! rfl using 8 with k m' hm
-      nth_rw 2 [← hf.lt_iff_lt]
-      convert! Iff.rfl using 2
-      exact ih m' (Nat.lt_add_one_iff.mp hm) fun hfi ↦ hm.trans (h hfi)
-    · rcases h0 _ (nth_mem _ h) with ⟨t, ht⟩
-      exact ⟨t, ht ▸ (nth_mem _ h), fun _ hk ↦ ht ▸ nth_lt_nth' hk h⟩
+    · congr 2
+      ext t
+      refine and_congr_right fun _ => forall₂_congr fun k hk => ?_
+      have hk1 : (k : ℕ∞) < (Set.ofPred p).encard := lt_encard_of_lt hk h
+      have hk2 : (k : ℕ∞) < (Set.ofPred (fun i => p (f i))).encard := lt_encard_of_lt hk h'
+      rw [← ih k (Nat.lt_add_one_iff.mp hk) hk1 (h' := hk2), hf.lt_iff_lt]
+    · rcases h0 _ (nth_mem h) with ⟨t, ht⟩
+      exact ⟨t, ht ▸ nth_mem h, fun _ hk => ht ▸ nth_lt_nth_of_lt hk h⟩
 
-lemma nth_add {m n : ℕ} (h0 : ∀ k < m, ¬p k) (h : nth p n ≠ 0) :
-    nth (fun i ↦ p (i + m)) n + m = nth p n := by
-  refine nth_comp_of_strictMono (strictMono_id.add_const m) (fun k hk ↦ ?_)
-    (fun hf ↦ lt_card_toFinset_of_nth_ne_zero h hf)
-  by_contra hn
-  simp_rw [id_eq, Set.mem_range, eq_comm] at hn
-  exact h0 _ (not_le.mp fun h ↦ hn (le_iff_exists_add'.mp h)) hk
+lemma encard_add {m : ℕ} (h0 : ∀ k < m, ¬p k) :
+    (Set.ofPred (fun i => p (i + m))).encard = (Set.ofPred p).encard := by
+  refine encard_comp_of_strictMono (strictMono_id.add_const m) fun k hk => ?_
+  obtain ⟨d, hd⟩ := le_iff_exists_add'.mp (not_lt.mp fun hkm => h0 k hkm hk)
+  exact ⟨d, hd.symm⟩
 
-lemma nth_add_eq_sub {m n : ℕ} (h0 : ∀ k < m, ¬p k) (h : nth p n ≠ 0) :
-    nth (fun i ↦ p (i + m)) n = nth p n ∸ m := by
-  rw [← nth_add h0 h, Nat.add_monus_cancel_right]
+lemma nth_add {m n : ℕ} (h0 : ∀ k < m, ¬p k) (h : (n : ℕ∞) < (Set.ofPred p).encard)
+    {h' : (n : ℕ∞) < (Set.ofPred (fun i => p (i + m))).encard} :
+    nth (fun i => p (i + m)) n h' + m = nth p n h := by
+  refine nth_comp_of_strictMono (strictMono_id.add_const m) (fun k hk => ?_) h
+  obtain ⟨d, hd⟩ := le_iff_exists_add'.mp (not_lt.mp fun hkm => h0 k hkm hk)
+  exact ⟨d, hd.symm⟩
 
-lemma nth_add_one {n : ℕ} (h0 : ¬p 0) (h : nth p n ≠ 0) :
-    nth (fun i ↦ p (i + 1)) n + 1 = nth p n :=
-  nth_add (fun _ hk ↦ (lt_one_iff.1 hk ▸ h0)) h
+lemma nth_add_eq_sub {m n : ℕ} (h0 : ∀ k < m, ¬p k) (h : (n : ℕ∞) < (Set.ofPred p).encard)
+    {h' : (n : ℕ∞) < (Set.ofPred (fun i => p (i + m))).encard} :
+    nth (fun i => p (i + m)) n h' = nth p n h ∸ m := by
+  rw [← nth_add h0 h (h' := h'), Nat.add_monus_cancel_right]
 
-lemma nth_add_one_eq_sub {n : ℕ} (h0 : ¬p 0) (h : nth p n ≠ 0) :
-    nth (fun i ↦ p (i + 1)) n = nth p n ∸ 1 :=
-  nth_add_eq_sub (fun _ hk ↦ (lt_one_iff.1 hk ▸ h0)) h
+lemma nth_add_one {n : ℕ} (h0 : ¬p 0) (h : (n : ℕ∞) < (Set.ofPred p).encard)
+    {h' : (n : ℕ∞) < (Set.ofPred (fun i => p (i + 1))).encard} :
+    nth (fun i => p (i + 1)) n h' + 1 = nth p n h :=
+  nth_add (fun _ hk => lt_one_iff.1 hk ▸ h0) h
+
+lemma nth_add_one_eq_sub {n : ℕ} (h0 : ¬p 0) (h : (n : ℕ∞) < (Set.ofPred p).encard)
+    {h' : (n : ℕ∞) < (Set.ofPred (fun i => p (i + 1))).encard} :
+    nth (fun i => p (i + 1)) n h' = nth p n h ∸ 1 :=
+  nth_add_eq_sub (fun _ hk => lt_one_iff.1 hk ▸ h0) h
+
+/-!
+### Connection with `Nat.count`
+-/
 
 section Count
 
-variable (p) [DecidablePred p]
+variable [DecidablePred p]
+
+theorem count_le_encard (n : ℕ) : (count p n : ℕ∞) ≤ (Set.ofPred p).encard := by
+  rcases (Set.ofPred p).finite_or_infinite with hf | hi
+  · rw [hf.encard_eq_coe_toFinset_card, Nat.cast_le]
+    exact count_le_card hf n
+  · rw [hi.encard_eq]
+    exact le_top
+
+theorem count_lt_encard {n : ℕ} (hn : p n) : (count p n : ℕ∞) < (Set.ofPred p).encard :=
+  lt_encard_iff_forall_finite.mpr fun hf => count_lt_card hf hn
+
+theorem lt_encard_of_lt_count {n k : ℕ} (h : k < count p n) :
+    (k : ℕ∞) < (Set.ofPred p).encard :=
+  (Nat.cast_lt.mpr h).trans_le (count_le_encard n)
+
+theorem count_lt_encard_of_exists_ge {n : ℕ} (h : ∃ k, p k ∧ n ≤ k) :
+    (count p n : ℕ∞) < (Set.ofPred p).encard :=
+  let ⟨_, hk, hnk⟩ := h
+  (Nat.cast_le.mpr (count_monotone p hnk)).trans_lt (count_lt_encard hk)
 
 @[simp]
-theorem count_nth_zero : count p (nth p 0) = 0 := by
-  rw [count_eq_card_filter_range, card_eq_zero, filter_eq_empty_iff, nth_zero]
+theorem count_nth_zero {h : ((0 : ℕ) : ℕ∞) < (Set.ofPred p).encard} :
+    count p (nth p 0 h) = 0 := by
+  rw [count_eq_card_filter_range, Finset.card_eq_zero, filter_eq_empty_iff, nth_zero h]
   exact fun n h₁ h₂ => (mem_range.1 h₁).not_ge (Nat.sInf_le h₂)
 
-theorem filter_range_nth_subset_insert (k : ℕ) :
-    {n ∈ range (nth p (k + 1)) | p n} ⊆ insert (nth p k) {n ∈ range (nth p k) | p n} := by
-  intro a ha
-  simp only [mem_insert, mem_filter, mem_range] at ha ⊢
-  exact (le_nth_of_lt_nth_succ ha.1 ha.2).eq_or_lt.imp_right fun h => ⟨h, ha.2⟩
+theorem filter_range_nth_eq_insert {k : ℕ} (hlt : ((k + 1 : ℕ) : ℕ∞) < (Set.ofPred p).encard) :
+    {n ∈ range (nth p (k + 1) hlt) | p n} =
+      insert (nth p k (lt_encard_of_lt k.lt_succ_self hlt))
+        {n ∈ range (nth p k (lt_encard_of_lt k.lt_succ_self hlt)) | p n} := by
+  ext a
+  simp only [mem_insert, mem_filter, mem_range]
+  have hk : (k : ℕ∞) < (Set.ofPred p).encard := lt_encard_of_lt k.lt_succ_self hlt
+  have hlt' : nth p k hk < nth p (k + 1) hlt := nth_lt_nth_of_lt k.lt_succ_self hlt
+  constructor
+  · rintro ⟨ha, hpa⟩
+    exact (le_nth_of_lt_nth_succ hlt ha hpa).eq_or_lt.imp_right fun h => ⟨h, hpa⟩
+  · rintro (rfl | ⟨ha, hpa⟩)
+    · exact ⟨hlt', nth_mem hk⟩
+    · exact ⟨ha.trans hlt', hpa⟩
 
-variable {p}
-
-theorem filter_range_nth_eq_insert {k : ℕ}
-    (hlt : ∀ hf : (Set.ofPred p).Finite, k + 1 < #hf.toFinset) :
-    {n ∈ range (nth p (k + 1)) | p n} = insert (nth p k) {n ∈ range (nth p k) | p n} := by
-  refine (filter_range_nth_subset_insert p k).antisymm fun a ha => ?_
-  simp only [mem_insert, mem_filter, mem_range] at ha ⊢
-  have : nth p k < nth p (k + 1) := nth_lt_nth' k.lt_succ_self hlt
-  rcases ha with (rfl | ⟨hlt, hpa⟩)
-  · exact ⟨this, nth_mem _ fun hf => k.lt_succ_self.trans (hlt hf)⟩
-  · exact ⟨hlt.trans this, hpa⟩
-
-theorem filter_range_nth_eq_insert_of_finite (hf : (Set.ofPred p).Finite) {k : ℕ}
-    (hlt : k + 1 < #hf.toFinset) :
-    {n ∈ range (nth p (k + 1)) | p n} = insert (nth p k) {n ∈ range (nth p k) | p n} :=
-  filter_range_nth_eq_insert fun _ => hlt
-
-theorem filter_range_nth_eq_insert_of_infinite (hp : (Set.ofPred p).Infinite) (k : ℕ) :
-    {n ∈ range (nth p (k + 1)) | p n} = insert (nth p k) {n ∈ range (nth p k) | p n} :=
-  filter_range_nth_eq_insert fun hf => absurd hf hp
-
-theorem count_nth {n : ℕ} (hn : ∀ hf : (Set.ofPred p).Finite, n < #hf.toFinset) :
-    count p (nth p n) = n := by
+theorem count_nth {n : ℕ} (h : (n : ℕ∞) < (Set.ofPred p).encard) : count p (nth p n h) = n := by
   induction n with
-  | zero => exact count_nth_zero _
+  | zero => exact count_nth_zero
   | succ k ihk =>
-    rw [count_eq_card_filter_range, filter_range_nth_eq_insert hn, card_insert_of_notMem,
-      ← count_eq_card_filter_range, ihk fun hf => lt_of_succ_lt (hn hf)]
+    rw [count_eq_card_filter_range, filter_range_nth_eq_insert h, card_insert_of_notMem,
+      ← count_eq_card_filter_range, ihk (lt_encard_of_lt k.lt_succ_self h)]
     simp
 
-theorem count_nth_of_lt_card_finite {n : ℕ} (hp : (Set.ofPred p).Finite) (hlt : n < #hp.toFinset) :
-    count p (nth p n) = n :=
-  count_nth fun _ => hlt
+theorem count_nth_of_lt_card_finite (hp : (Set.ofPred p).Finite) {n : ℕ} (hlt : n < #hp.toFinset) :
+    count p (nth p n (lt_encard_of_lt_card hp hlt)) = n :=
+  count_nth (lt_encard_of_lt_card hp hlt)
 
-theorem count_nth_of_infinite (hp : (Set.ofPred p).Infinite) (n : ℕ) : count p (nth p n) = n :=
-  count_nth fun hf => absurd hf hp
+theorem count_nth_of_infinite (hp : (Set.ofPred p).Infinite) (n : ℕ) :
+    count p (nth p n (lt_encard_of_infinite hp)) = n :=
+  count_nth (lt_encard_of_infinite hp)
 
 theorem surjective_count_of_infinite_setOfPred (h : {n | p n}.Infinite) :
     Function.Surjective (Nat.count p) :=
-  fun n => ⟨nth p n, count_nth_of_infinite h n⟩
+  fun n => ⟨nth p n (lt_encard_of_infinite h), count_nth_of_infinite h n⟩
 
 @[deprecated (since := "2026-07-09")]
 alias surjective_count_of_infinite_setOf := surjective_count_of_infinite_setOfPred
 
-theorem count_nth_succ {n : ℕ} (hn : ∀ hf : (Set.ofPred p).Finite, n < #hf.toFinset) :
-    count p (nth p n + 1) = n + 1 := by rw [count_succ, count_nth hn, ite_eq_left (nth_mem _ hn)]
+theorem count_nth_succ {n : ℕ} (h : (n : ℕ∞) < (Set.ofPred p).encard) :
+    count p (nth p n h + 1) = n + 1 := by
+  rw [count_succ, count_nth h, ite_eq_left (nth_mem h)]
 
 lemma count_nth_succ_of_infinite (hp : (Set.ofPred p).Infinite) (n : ℕ) :
-    count p (nth p n + 1) = n + 1 := by
-  rw [count_succ, count_nth_of_infinite hp, ite_eq_left (nth_mem_of_infinite hp _)]
+    count p (nth p n (lt_encard_of_infinite hp) + 1) = n + 1 :=
+  count_nth_succ (lt_encard_of_infinite hp)
 
 @[simp]
-theorem nth_count {n : ℕ} (hpn : p n) : nth p (count p n) = n :=
-  have : ∀ hf : (Set.ofPred p).Finite, count p n < #hf.toFinset := fun hf => count_lt_card hf hpn
-  count_injective (nth_mem _ this) hpn (count_nth this)
+theorem nth_count {n : ℕ} (hpn : p n) {h : (count p n : ℕ∞) < (Set.ofPred p).encard} :
+    nth p (count p n) h = n :=
+  count_injective (nth_mem h) hpn (count_nth h)
 
-theorem nth_lt_of_lt_count {n k : ℕ} (h : k < count p n) : nth p k < n := by
-  refine (count_monotone p).reflect_lt ?_
-  rwa [count_nth]
-  exact fun hf => h.trans_le (count_le_card hf n)
+theorem nth?_eq_some_iff {n k : ℕ} : nth? p n = some k ↔ p k ∧ count p k = n := by
+  rw [nth?_eq_some_iff_nth]
+  constructor
+  · rintro ⟨h, rfl⟩
+    exact ⟨nth_mem h, count_nth h⟩
+  · rintro ⟨hk, rfl⟩
+    exact ⟨count_lt_encard hk, nth_count hk⟩
 
-theorem le_nth_of_count_le {n k : ℕ} (h : n ≤ nth p k) : count p n ≤ k :=
-  not_lt.1 fun hlt => h.not_gt <| nth_lt_of_lt_count hlt
+theorem nth?_count {n : ℕ} (hpn : p n) : nth? p (count p n) = some n :=
+  nth?_eq_some_iff.mpr ⟨hpn, rfl⟩
 
-protected theorem count_eq_zero (h : ∃ n, p n) {n : ℕ} : count p n = 0 ↔ n ≤ nth p 0 := by
+theorem count_le_iff_le_nth {a n : ℕ} (h : (n : ℕ∞) < (Set.ofPred p).encard) :
+    count p a ≤ n ↔ a ≤ nth p n h := by
+  refine ⟨fun hle => not_lt.1 fun hlt => ?_, fun hle => count_nth h ▸ count_monotone p hle⟩
+  have h1 : n + 1 ≤ count p a := count_nth_succ h ▸ count_monotone p hlt
+  omega
+
+theorem nth_lt_iff_lt_count {a n : ℕ} (h : (n : ℕ∞) < (Set.ofPred p).encard) :
+    nth p n h < a ↔ n < count p a := by
+  rw [← not_le, ← count_le_iff_le_nth h, not_le]
+
+theorem nth_lt_of_lt_count {n k : ℕ} (h : k < count p n) :
+    nth p k (lt_encard_of_lt_count h) < n :=
+  (nth_lt_iff_lt_count (lt_encard_of_lt_count h)).mpr h
+
+theorem count_le_of_le_nth {n k : ℕ} {hk : (k : ℕ∞) < (Set.ofPred p).encard}
+    (h : n ≤ nth p k hk) : count p n ≤ k :=
+  (count_le_iff_le_nth hk).mpr h
+
+protected theorem count_eq_zero (h : ∃ n, p n) {n : ℕ}
+    {h0 : ((0 : ℕ) : ℕ∞) < (Set.ofPred p).encard} : count p n = 0 ↔ n ≤ nth p 0 h0 := by
   rw [nth_zero_of_exists h, le_find_iff h, Nat.count_iff_forall_not]
 
-variable (p) in
-theorem nth_count_eq_sInf (n : ℕ) : nth p (count p n) = sInf {i : ℕ | p i ∧ n ≤ i} := by
-  refine (nth_eq_sInf _ _).trans (congr_arg sInf ?_)
+theorem nth_count_eq_sInf {n : ℕ} (h : (count p n : ℕ∞) < (Set.ofPred p).encard) :
+    nth p (count p n) h = sInf {i : ℕ | p i ∧ n ≤ i} := by
+  refine (nth_eq_sInf h).trans (congr_arg sInf ?_)
   refine Set.ext fun a => and_congr_right fun hpa => ?_
-  refine ⟨fun h => not_lt.1 fun ha => ?_, fun hn k hk => lt_of_lt_of_le (nth_lt_of_lt_count hk) hn⟩
-  have hn : nth p (count p a) < a := h _ (count_strict_mono hpa ha)
+  refine ⟨fun hlt => not_lt.1 fun ha => ?_, fun hn k hk =>
+    lt_of_lt_of_le (nth_lt_of_lt_count hk) hn⟩
+  have hn : nth p (count p a) (lt_encard_of_lt (count_strict_mono hpa ha) h) < a :=
+    hlt _ (count_strict_mono hpa ha)
   rwa [nth_count hpa, lt_self_iff_false] at hn
 
-theorem le_nth_count' {n : ℕ} (hpn : ∃ k, p k ∧ n ≤ k) : n ≤ nth p (count p n) :=
-  (le_csInf hpn fun _ => And.right).trans (nth_count_eq_sInf p n).ge
+theorem le_nth_count_of_exists {n : ℕ} (hpn : ∃ k, p k ∧ n ≤ k)
+    {h : (count p n : ℕ∞) < (Set.ofPred p).encard} : n ≤ nth p (count p n) h :=
+  (le_csInf hpn fun _ => And.right).trans (nth_count_eq_sInf h).ge
 
-theorem le_nth_count (hp : (Set.ofPred p).Infinite) (n : ℕ) : n ≤ nth p (count p n) :=
-  let ⟨m, hp, hn⟩ := hp.exists_gt n
-  le_nth_count' ⟨m, hp, hn.le⟩
+theorem le_nth_count (hp : (Set.ofPred p).Infinite) (n : ℕ) :
+    n ≤ nth p (count p n) (lt_encard_of_infinite hp) :=
+  let ⟨m, hpm, hn⟩ := hp.exists_gt n
+  le_nth_count_of_exists ⟨m, hpm, hn.le⟩
 
 /-- If a predicate `p : ℕ → Prop` is true for infinitely many numbers, then `Nat.count p` and
 `Nat.nth p` form a Galois insertion. -/
-noncomputable def giCountNth (hp : (Set.ofPred p).Infinite) : GaloisInsertion (count p) (nth p) :=
+noncomputable def giCountNth (hp : (Set.ofPred p).Infinite) :
+    GaloisInsertion (count p) fun n => nth p n (lt_encard_of_infinite hp) :=
   GaloisInsertion.monotoneIntro (nth_monotone hp) (count_monotone p) (le_nth_count hp)
     (count_nth_of_infinite hp)
 
-theorem gc_count_nth (hp : (Set.ofPred p).Infinite) : GaloisConnection (count p) (nth p) :=
+theorem gc_count_nth (hp : (Set.ofPred p).Infinite) :
+    GaloisConnection (count p) fun n => nth p n (lt_encard_of_infinite hp) :=
   (giCountNth hp).gc
 
-theorem count_le_iff_le_nth (hp : (Set.ofPred p).Infinite) {a b : ℕ} :
-    count p a ≤ b ↔ a ≤ nth p b :=
-  gc_count_nth hp _ _
-
 theorem lt_nth_iff_count_lt (hp : (Set.ofPred p).Infinite) {a b : ℕ} :
-    a < count p b ↔ nth p a < b :=
+    a < count p b ↔ nth p a (lt_encard_of_infinite hp) < b :=
   (gc_count_nth hp).lt_iff_lt
 
 omit [DecidablePred p] in
 /-- `nth p (n + 1)` is the least value of `p` exceeding `nth p n`: for any `q` satisfying `p`, it is
 `≤ q` exactly when `nth p n < q`. -/
-theorem nth_add_one_le_iff (hp : (Set.ofPred p).Infinite) {n q : ℕ} (hq : p q) :
-    nth p (n + 1) ≤ q ↔ nth p n < q := by
+theorem nth_add_one_le_iff {n q : ℕ} (h : ((n + 1 : ℕ) : ℕ∞) < (Set.ofPred p).encard)
+    (hq : p q) : nth p (n + 1) h ≤ q ↔ nth p n (lt_encard_of_lt n.lt_succ_self h) < q := by
   classical
-  rw [← nth_count hq, nth_le_nth hp, nth_lt_nth hp, add_one_le_iff]
+  have hq' : (count p q : ℕ∞) < (Set.ofPred p).encard := count_lt_encard hq
+  rw [← nth_count hq (h := hq'), nth_le_nth_iff h hq',
+    nth_lt_nth_iff (lt_encard_of_lt n.lt_succ_self h) hq', add_one_le_iff]
 
 end Count
 
-theorem nth_of_forall {n : ℕ} (hp : ∀ n' ≤ n, p n') : nth p n = n := by
-  classical nth_rw 1 [← count_of_forall (hp · ·.le), nth_count (hp n le_rfl)]
+/-!
+### Constant and bounded predicates
+-/
 
-@[simp] theorem nth_true (n : ℕ) : nth (fun _ ↦ True) n = n := nth_of_forall fun _ _ ↦ trivial
+theorem lt_encard_of_forall {n : ℕ} (hp : ∀ n' ≤ n, p n') :
+    (n : ℕ∞) < (Set.ofPred p).encard := by
+  classical
+  have hc : count p n = n := count_of_forall fun k hk => hp k hk.le
+  rw [← hc]
+  exact count_lt_encard (hp n le_rfl)
 
-theorem nth_of_forall_not {n : ℕ} (hp : ∀ n' ≥ n, ¬p n') : nth p n = 0 := by
-  have : Set.ofPred p ⊆ Finset.range n := by
+theorem nth_of_forall {n : ℕ} (hp : ∀ n' ≤ n, p n')
+    {h : (n : ℕ∞) < (Set.ofPred p).encard} : nth p n h = n := by
+  classical
+  have hc : count p n = n := count_of_forall fun k hk => hp k hk.le
+  simpa only [hc] using nth_count (p := p) (hp n le_rfl) (h := hc.symm ▸ h)
+
+theorem nth?_of_forall {n : ℕ} (hp : ∀ n' ≤ n, p n') : nth? p n = some n := by
+  rw [nth?_eq_some (lt_encard_of_forall hp), nth_of_forall hp]
+
+@[simp]
+theorem nth_true (n : ℕ) {h : (n : ℕ∞) < (Set.ofPred fun _ => True).encard} :
+    nth (fun _ => True) n h = n :=
+  nth_of_forall fun _ _ => trivial
+
+@[simp]
+theorem nth?_true (n : ℕ) : nth? (fun _ => True) n = some n :=
+  nth?_of_forall fun _ _ => trivial
+
+theorem nth?_of_forall_not {n : ℕ} (hp : ∀ n' ≥ n, ¬p n') : nth? p n = none := by
+  have hsub : Set.ofPred p ⊆ (Finset.range n : Set ℕ) := by
     intro n' hn'
     contrapose! hp
     exact ⟨n', by simpa using hp, Set.mem_ofPred.mp hn'⟩
-  rw [nth_of_card_le ((finite_toSet _).subset this)]
-  · refine (Finset.card_le_card ?_).trans_eq (Finset.card_range n)
-    exact Set.Finite.toFinset_subset.mpr this
+  refine nth?_eq_none ((Set.encard_le_encard hsub).trans_eq ?_)
+  rw [Set.encard_coe_eq_coe_finsetCard, Finset.card_range]
 
-@[simp] theorem nth_false (n : ℕ) : nth (fun _ ↦ False) n = 0 := nth_of_forall_not fun _ _ ↦ id
+@[simp]
+theorem nth?_false (n : ℕ) : nth? (fun _ => False) n = none :=
+  nth?_of_forall_not fun _ _ => id
 
 end Nat
