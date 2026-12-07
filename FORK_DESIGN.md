@@ -115,6 +115,10 @@ they serve.
   Pass configuration of an ordinary argument through the term structure.
   Use special syntax for conventional operators, literals, and binders
   where it clarifies the mathematics.
+- Give each public parameter a role in specifying a mathematical object or
+  operation, providing required evidence, or satisfying an independently
+  specified interface. Remove parameters whose omission preserves the
+  mathematical contract and the required interfaces.
 - State ordinary multiargument functions and their theorems in curried form.
   Use product and dependent pair domains when the tuple itself is the
   mathematical input. Reuse curry and uncurry transports for alternate
