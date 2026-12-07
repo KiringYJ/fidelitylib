@@ -47,7 +47,7 @@ not an independently implemented verifier or an axiom admission audit. No
 nanoda result is claimed by these workflows. The conjecture registry, named
 root dependency analysis, reviewed axiom base, and three-status admission gate
 are tracked as separate implementation work in the
-[registry and admission gate issue](https://github.com/KiringYJ/mathlib-fidelity/issues/3).
+[registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3).
 The `lake test` driver builds both `MathlibTest` and `FidelityTest` with the same
 diagnostic threshold as `lake build --iofail`.
 Mathematical statement fidelity is evaluated under the
@@ -103,7 +103,7 @@ The [retired-instance policy](../Mathlib/Lean/Elab/OperatorPolicy.lean)
 suppresses selected core instances in covered commands at elaboration time.
 The declaration audit checks the resulting dependencies, including explicit
 references and generated declarations in its scope. The general checks are tracked
-in the [priority-independent elaboration issue](https://github.com/KiringYJ/mathlib-fidelity/issues/16).
+in the [priority-independent elaboration issue](https://github.com/KiringYJ/fidelitylib/issues/16).
 
 ## Workflow lint before pushing
 
@@ -158,7 +158,7 @@ Lakefile edit. Lake checks traces and rebuilds affected targets. Successful
 `main` push builds save this cache, which is available to subsequent CI runs.
 Cache quotas and eviction can make a run cold again.
 
-After all build checks pass on a push to `KiringYJ/mathlib-fidelity:main`, CI
+After all build checks pass on a push to `KiringYJ/fidelitylib:main`, CI
 packs the Mathlib module artifacts and their imports into portable `.ltar`
 files. It uses an isolated cache directory and publishes the files as a
 workflow artifact with 14-day retention. The bundle excludes native

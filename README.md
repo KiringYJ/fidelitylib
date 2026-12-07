@@ -1,9 +1,12 @@
-# mathlib-fidelity
+# FidelityLib
 
-`mathlib-fidelity` is a maintainer-curated downstream distribution of
-[mathlib](https://github.com/leanprover-community/mathlib4). It retains
-mathlib's implementation and theorem base while developing an independent,
-mathematician-facing library whose public API prioritizes mathematical fidelity
+FidelityLib is a library of faithful formalizations in Lean. Its first release
+focuses on mathematics, using [mathlib](https://github.com/leanprover-community/mathlib4)
+as its foundation. The long-term goal is to support multiple disciplines in a
+single repository.
+
+The project retains mathlib's implementation and theorem base as it develops
+an independent, mathematician-facing API that prioritizes mathematical fidelity
 and quality of life.
 
 External contributions to this fork are welcome through pull requests that
@@ -79,8 +82,8 @@ Install Lean and the supporting tools using the
 then clone and build this fork:
 
 ```shell
-git clone https://github.com/KiringYJ/mathlib-fidelity.git
-cd mathlib-fidelity
+git clone https://github.com/KiringYJ/fidelitylib.git
+cd fidelitylib
 git remote add upstream https://github.com/leanprover-community/mathlib4.git
 git fetch upstream
 python scripts/fidelity_main_cache.py
@@ -117,7 +120,7 @@ Separate weekly and manual runs also replay Mathlib and Batteries with
 
 See [the CI guide](.github/CI.md) for validation scope, cache and resource
 limits, and the upstream workflow isolation policy. The separate implementation
-of the conjecture registry and proof-status admission gate is tracked in [issue #3](https://github.com/KiringYJ/mathlib-fidelity/issues/3).
+of the conjecture registry and proof-status admission gate is tracked in [issue #3](https://github.com/KiringYJ/fidelitylib/issues/3).
 
 ## Using the fork as a dependency
 
@@ -126,7 +129,7 @@ immutable Fidelity release tag for a durable dependency.
 
 ```lean
 require mathlib from git
-  "https://github.com/KiringYJ/mathlib-fidelity.git" @ "<release-tag>"
+  "https://github.com/KiringYJ/fidelitylib.git" @ "<release-tag>"
 ```
 
 For evaluation, pin the exact commit from `main` that you tested.
@@ -141,7 +144,7 @@ still applies to the surrounding Lake project setup.
 
 ## Contributing
 
-Report bugs and propose changes through [GitHub Issues](https://github.com/KiringYJ/mathlib-fidelity/issues).
+Report bugs and propose changes through [GitHub Issues](https://github.com/KiringYJ/fidelitylib/issues).
 
 Pull requests to this fork are welcome when they follow the mathematical
 fidelity, API, source, licensing, provenance, testing, and review requirements

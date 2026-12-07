@@ -1,4 +1,4 @@
-# Contributing to mathlib-fidelity
+# Contributing to FidelityLib
 
 External pull requests to `main` are welcome when they follow this fork's
 policies. Read the [README](../README.md),
@@ -226,7 +226,7 @@ incomplete; recording them as follow-up does not satisfy acceptance.
 
 ## Upstream boundary
 
-Contributions here are for `mathlib-fidelity`. They are not automatically
+Contributions here are for FidelityLib. They are not automatically
 prepared, submitted, or forwarded to `leanprover-community/mathlib4`. Anyone
 who independently wants to contribute to upstream mathlib should follow the
 [upstream contribution guide](https://leanprover-community.github.io/contribute/).

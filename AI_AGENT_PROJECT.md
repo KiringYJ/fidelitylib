@@ -197,7 +197,7 @@ separate [proof-status design](FORK_DESIGN.md#conjectures-and-proof-status).
 For a source proof-status audit, combine status markers with an inventory of declarations whose
 result types are propositional, including types inferred by Lean. Check the findings against
 elaborated dependencies, mathematical sources, current evidence, and representative consumers.
-Follow the [registry and admission gate issue](https://github.com/KiringYJ/mathlib-fidelity/issues/3)
+Follow the [registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3)
 for implementation progress.
 
 ## Working API Heuristics
@@ -317,7 +317,7 @@ and report inherited failures accurately without expanding the refactor.
 
 [`CHANGELOG.md`](CHANGELOG.md) records significant changes between consecutive Fidelity
 releases, with separate entries for the mathlib baseline and the Fidelity API.
-[GitHub Issues](https://github.com/KiringYJ/mathlib-fidelity/issues) tracks scoped pending work.
+[GitHub Issues](https://github.com/KiringYJ/fidelitylib/issues) tracks scoped pending work.
 For Lean work, close a delivery issue after its verified changes reach `main`
 and the API, necessary docstrings, and
 [regression coverage](.github/CONTRIBUTING.md#regression-coverage) preserve the
@@ -425,7 +425,7 @@ they remain applicable to the affected area.
 
 - **mathlib baseline**: `leanprover-community/mathlib4`, tracked by the local
   remote named `upstream`.
-- **origin**: the personal fork `KiringYJ/mathlib-fidelity`.
+- **origin**: the personal fork `KiringYJ/fidelitylib`.
 - **daily driver**: `main`, the complete preferred working version and default
   branch.
 - **source repository**: an external repository considered for reference,

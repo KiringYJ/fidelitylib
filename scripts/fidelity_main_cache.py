@@ -14,7 +14,8 @@ from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
 
-REPOSITORY = "KiringYJ/mathlib-fidelity"
+REPOSITORY = "KiringYJ/fidelitylib"
+REPOSITORY_ID = 1008669652
 WORKFLOW = ".github/workflows/fidelity-ci.yml"
 PROJECT = Path(__file__).resolve().parents[1]
 LTAR_NAME = re.compile(r"[0-9a-f]{16}\.ltar")
@@ -55,7 +56,7 @@ def select_snapshot(name: str, revision: str) -> dict | None:
             run["path"] == WORKFLOW and run["event"] == "push"
             and run["head_branch"] == "main" and run["conclusion"] == "success"
             and run["head_sha"] == artifact["workflow_run"]["head_sha"]
-            and (run.get("head_repository") or {}).get("full_name") == REPOSITORY
+            and (run.get("head_repository") or {}).get("id") == REPOSITORY_ID
         ):
             return artifact
     return None

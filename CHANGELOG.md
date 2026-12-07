@@ -26,26 +26,26 @@ When tagging a release, move its notes under the Fidelity tag and release date a
   permits subtraction from `⊤`, and only negative scalars require a unit. Finite Archimedean
   classes form an ordered additive group. Multiplicative and tropical wrappers transport unit
   evidence to the checked inverse, quotient, and power operations.
-  See [#86](https://github.com/KiringYJ/mathlib-fidelity/issues/86).
+  See [#86](https://github.com/KiringYJ/fidelitylib/issues/86).
 - **Signed extended-real division.** On `EReal`, `a / b` requires a nonzero denominator and at
   least one finite operand. This is the maximal domain of continuous extension. Finite numerators
   divided by either infinity give zero. Finite nonzero denominators give unit division.
-  See [#84](https://github.com/KiringYJ/mathlib-fidelity/issues/84).
+  See [#84](https://github.com/KiringYJ/fidelitylib/issues/84).
 - **Extended-real differences.** Signed subtraction on `EReal` requires evidence that the operands
   are neither both `⊤` nor both `⊥`. On `ENNReal`, `ENNReal.monus a b` is the least `q` such that
-  `a ≤ q + b`. See [#85](https://github.com/KiringYJ/mathlib-fidelity/issues/85).
+  `a ≤ q + b`. See [#85](https://github.com/KiringYJ/fidelitylib/issues/85).
 - **Natural differences.** Use `Nat.monus a b`, written `a ∸ b`, for the least natural `c` with
   `a ≤ b + c`. Cast natural operands explicitly to `ℤ` for signed subtraction. Use `n ∸ 1` for the
   total predecessor. `Nat.ppred` and `Nat.psub` preserve an absent result as `none`.
   Operand checks follow type inference through dependent binders and `where … finally` clauses.
   Clickable `rw??` suggestions reuse a core natural subtraction or predecessor only when the
   selected expression already contains that application. `#rw?? all` lists all matching rewrites.
-  See [#87](https://github.com/KiringYJ/mathlib-fidelity/issues/87).
+  See [#87](https://github.com/KiringYJ/fidelitylib/issues/87).
 - **Nonnegative extended-real division.** On `ENNReal`, slash requires a nonzero denominator and
   at least one finite operand. `ENNReal.extendedDiv` also admits nonzero numerators over zero.
   `ENNReal.divInf` is the infimum of the multipliers that make `b * q ≥ a`, while
   `Quantale.leftMulResiduation b a` is the greatest multiplier with `q * b ≤ a`.
-  See [#108](https://github.com/KiringYJ/mathlib-fidelity/issues/108).
+  See [#108](https://github.com/KiringYJ/fidelitylib/issues/108).
 - **Euclidean quotients.** Use `EuclideanDomain.quotient`, `Nat.euclideanDiv`, and `Int.euclideanDiv`
   with a nonzero divisor. `Int.exactQuotient` also requires divisibility. On `Nat` and `Int`, use
   the named quotients in place of `/`. The remainder law `a % 0 = a` continues to apply on these

@@ -140,7 +140,7 @@ jobs:
 
       - name: Pack portable Mathlib artifacts from the tested main build
         id: portable-cache
-        if: github.repository == 'KiringYJ/mathlib-fidelity' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.repository_id == '1008669652' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           MATHLIB_CACHE_DIR: ${{ runner.temp }}/fidelity-main-cache
         run: |
@@ -166,5 +166,5 @@ jobs:
         run: |
           {
             printf '\nPassed: strict builds of Mathlib, regression suites, companion libraries, documentation, and tools. Also passed: companion operator audits, test driver, both linter families, generated imports.\n'
-            printf 'Track the proof-status implementation in [the registry and admission gate issue](https://github.com/KiringYJ/mathlib-fidelity/issues/3).\n'
+            printf 'Track the proof-status implementation in [the registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3).\n'
           } >> "$GITHUB_STEP_SUMMARY"

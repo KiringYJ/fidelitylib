@@ -17,7 +17,7 @@ behavior their coverage supports.
   and [release fallback review](AI_AGENT_PROJECT.md#fidelity-release-fallback-review)
   govern audit work.
 - [Changelog](CHANGELOG.md) records significant changes by release.
-  [GitHub Issues](https://github.com/KiringYJ/mathlib-fidelity/issues) tracks scoped work.
+  [GitHub Issues](https://github.com/KiringYJ/fidelitylib/issues) tracks scoped work.
 
 ## Coequal Design Goals
 
@@ -150,7 +150,7 @@ local instance. A propositional equality can justify explicit transport
 between interpretations.
 
 Enforcement and coverage on official Lean are tracked in the
-[priority-independent elaboration issue](https://github.com/KiringYJ/mathlib-fidelity/issues/16).
+[priority-independent elaboration issue](https://github.com/KiringYJ/fidelitylib/issues/16).
 
 ### Mathematical vocabulary first
 
@@ -248,7 +248,7 @@ change. Kernel checking validates the elaborated proposition under its
 actual dependencies. Mathematical review establishes correspondence with
 the intended result. See the [Lean proof validation guide](https://lean-lang.org/doc/reference/latest/ValidatingProofs/).
 
-The [registry and admission gate issue](https://github.com/KiringYJ/mathlib-fidelity/issues/3)
+The [registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3)
 tracks the prerequisites for its dependent status interface and root migrations.
 
 ## Mathematical scope and placement

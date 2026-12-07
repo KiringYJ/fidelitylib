@@ -48,7 +48,8 @@ class MainCacheTests(unittest.TestCase):
                 "conclusion": "success" if run_id != 5 else "failure",
                 "head_sha": f"sha-{run_id}",
                 "head_repository": {
-                    "full_name": cache.REPOSITORY if run_id != 6 else "fork/mathlib-fidelity"
+                    "id": cache.REPOSITORY_ID if run_id != 6 else 123456789,
+                    "full_name": "KiringYJ/previous-name" if run_id == 1 else cache.REPOSITORY,
                 },
             }
             for run_id in range(1, 7)
