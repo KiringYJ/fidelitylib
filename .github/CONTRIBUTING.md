@@ -10,6 +10,32 @@ Policy compliance makes a contribution eligible for review. Maintainers may
 request revisions, defer integration, or decline work for concrete reasons
 such as duplication, design conflicts, or integration and maintenance costs.
 
+## Opening an issue
+
+The issue author must check readiness before filing. Use a specific title and
+put the problem, relevant evidence, scope, and completion criteria in the
+initial body. Link directly to any supporting specification and summarize the
+decisions needed to understand the issue. The same requirements apply to issues
+opened through the web form, CLI, or API.
+
+- For an implementation issue, state the selected design and why it satisfies
+  the charter. Give the target mathematical contract and public Lean signatures
+  or statements where they matter. For a migration, identify the affected API
+  and consumers, required removals, and any independent dependencies. Specify
+  observable acceptance criteria, including representative consumers and
+  expected successes and failures where relevant.
+  [Design charter](../FORK_DESIGN.md#choosing-an-implementation-design)
+- For a bug report, give the affected revision, reproduction steps or a minimal
+  Lean example, and the observed and expected behavior.
+- For an investigation, state the precise open question, what has been checked,
+  and the evidence or decision that would finish the investigation.
+
+An implementation issue is ready to file when another contributor can start and
+judge completion from the specification. Resolve design decisions that affect
+the contract before filing it. If a decision needs further research, draft the
+specification locally or file a scoped investigation with its own completion
+criteria.
+
 ## Submission requirements
 
 - Target `main` from a contributor-owned branch. Contributor branch names do

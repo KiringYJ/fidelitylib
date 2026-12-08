@@ -318,6 +318,8 @@ and report inherited failures accurately without expanding the refactor.
 [`CHANGELOG.md`](CHANGELOG.md) records significant changes between consecutive Fidelity
 releases, with separate entries for the mathlib baseline and the Fidelity API.
 [GitHub Issues](https://github.com/KiringYJ/fidelitylib/issues) tracks scoped pending work.
+Before creating an issue, check that its initial body meets the
+[issue readiness requirements](.github/CONTRIBUTING.md#opening-an-issue).
 For Lean work, close a delivery issue after its verified changes reach `main`
 and the API, necessary docstrings, and
 [regression coverage](.github/CONTRIBUTING.md#regression-coverage) preserve the

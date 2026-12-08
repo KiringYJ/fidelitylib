@@ -1,0 +1,46 @@
+name: FidelityLib Issue
+description: Propose an implementation, report a bug, or file a scoped investigation.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Complete the issue before filing. See the [issue requirements](https://github.com/KiringYJ/fidelitylib/blob/main/.github/CONTRIBUTING.md#opening-an-issue).
+  - type: dropdown
+    id: issue-kind
+    attributes:
+      label: Kind of work
+      options:
+        - Implementation
+        - Bug report
+        - Investigation
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and evidence
+      description: |
+        State the problem and identify the affected files or declarations when known.
+        For a bug, give the affected revision, a reproduction, and the observed behavior.
+        For an investigation, summarize what has already been checked.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Specification and scope
+      description: |
+        For an implementation, give the selected design, its rationale under the charter, and the target contract.
+        For a migration, identify affected consumers, required removals, and relevant dependencies.
+        For a bug, give the expected behavior. For an investigation, state the exact open question and its scope.
+    validations:
+      required: true
+  - type: textarea
+    id: completion
+    attributes:
+      label: Completion criteria
+      description: |
+        Describe how to verify the change, confirm the bug is fixed, or determine that the investigation is complete.
+        Include relevant tests, consumers, or evidence.
+    validations:
+      required: true

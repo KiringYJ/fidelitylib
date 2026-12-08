@@ -205,6 +205,20 @@ faithful statement without supplying excluded mathematical data. Determine
 the ownership of generated proof helpers and apply the same boundary.
 Proof admission and axiom review still inspect proof dependencies.
 
+## Choosing an Implementation Design
+
+Choose a durable design that meets this charter and resolves the underlying
+problem across the affected interfaces. Prefer the simplest design that fully
+meets those requirements. When several designs meet them, compare their
+implementation and maintenance costs.
+
+Use the size of a change and the cost of migrating consumers to decide when
+to undertake it. If the complete change needs to wait, record the intended
+design and defer delivery. Split the work only where each part satisfies the
+charter on its own and meets the rules for a complete migration. A smaller
+diff or easier migration alone is insufficient grounds to weaken the final
+specification.
+
 ## Complete Migrations
 
 Deliver the final design for the selected scope in one complete delivery.
@@ -283,8 +297,7 @@ and [source registry](SOURCES.md).
 
 Reuse mathlib's implementations and theorems where they meet this charter.
 Judge inherited, fork-written, and proposed interfaces by the same
-mathematical and technical criteria, including evidence from downstream
-use. Treat the amount of migration work as a scheduling consideration.
+mathematical and technical criteria, including evidence from downstream use.
 
 Fidelity develops its own public API and can change upstream compatibility
 through a complete migration. Fork-only changes serve Fidelity. Reconciliation

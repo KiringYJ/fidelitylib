@@ -144,7 +144,10 @@ still applies to the surrounding Lake project setup.
 
 ## Contributing
 
-Report bugs and propose changes through [GitHub Issues](https://github.com/KiringYJ/fidelitylib/issues).
+Report bugs, propose specified changes, and track scoped investigations through
+GitHub Issues. Check the issue requirements before filing.
+[Issues](https://github.com/KiringYJ/fidelitylib/issues) ·
+[Opening an issue](.github/CONTRIBUTING.md#opening-an-issue)
 
 Pull requests to this fork are welcome when they follow the mathematical
 fidelity, API, source, licensing, provenance, testing, and review requirements
