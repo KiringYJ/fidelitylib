@@ -35,9 +35,12 @@ variable (M : Type*) [TopologicalSpace M]
 
 open ContinuousMap
 
-/-- The smooth Poincaré conjecture; true for n = 1, 2, 3, 5, 6, 12, 56, and 61,
-open for n = 4, and it is conjectured that there are no other n > 4 for which it is true
-(Conjecture 1.17, https://annals.math.princeton.edu/2017/186-2/p03). -/
+/-- The smooth Poincaré conjecture is true in dimensions 1, 2, 3, 5, 6, 12, 56, and 61.
+It fails in dimension four by the existence of an exotic four-sphere.
+[Independent Lean verification](https://math.mit.edu/~drew/exotic4sphere/).
+
+It is conjectured that the listed dimensions exhaust the positive cases for `n > 4`.
+[Conjecture 1.17](https://annals.math.princeton.edu/2017/186-2/p03). -/
 def ContinuousMap.HomotopyEquiv.NonemptyDiffeomorphSphere (n : ℕ) : Prop :=
   ∀ (_ : ChartedSpace ℝⁿ M) (_ : IsManifold (𝓡 n) ∞ M),
     M ≃ₕ 𝕊ⁿ → Nonempty (M ≃ₘ⟮𝓡 n, 𝓡 n⟯ 𝕊ⁿ)

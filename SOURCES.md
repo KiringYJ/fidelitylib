@@ -227,6 +227,28 @@ Review source-reported claims under the ordinary [intake procedure](#intake-proc
 | [google-deepmind/formal-papers](https://github.com/google-deepmind/formal-papers) | PaperLib supplies reusable background theory for Formal Papers. Select coherent modules, check overlap with Mathlib, TauCeti, CSLib, and cslib-frontier, and audit transitive `megatheorem` axiom dependencies. [Dependency pins](https://github.com/google-deepmind/formal-papers/blob/main/lake-manifest.json) · [Apache-2.0](https://github.com/google-deepmind/formal-papers/blob/main/LICENSE) | `main` |
 | [CBirkbeck/AINTLIB](https://github.com/CBirkbeck/AINTLIB) | AI-reviewed library permitting `sorry`. Compare its [adic spaces](https://github.com/CBirkbeck/AINTLIB/tree/main/projects/AdicSpaces) with Lean 3 perfectoid and current valuation theory. | `main` |
 
+#### Exotic four-spheres and the smooth four-dimensional Poincaré conjecture
+
+- **OpenAI, `openai/math` (family 381), commit `231fff3d`**. `reference-only`.
+  `OAI.Yamabe.exotic_four_sphere_exists` proves that a smooth four-manifold is
+  homeomorphic to the standard four-sphere and has no diffeomorphism to it.
+  [Lean proof](https://github.com/openai/math/blob/231fff3d84657fd4e36282e32c099d048bbe6b68/lean/OAI/Yamabe/ExoticSphere.lean) ·
+  [Formalization scope](https://github.com/openai/math/blob/231fff3d84657fd4e36282e32c099d048bbe6b68/lean/docs/381.md) ·
+  [Lean directory license (Apache-2.0)](https://github.com/openai/math/blob/231fff3d84657fd4e36282e32c099d048bbe6b68/lean/LICENSE)
+- **Levent Alpöge (Anthropic), `manolesc/ExoticFourSphere`, commit `5845c7a2`**.
+  `reference-only` pending verification of redistribution permission. Ciprian
+  Manolescu posted the development with Alpöge's permission to share it.
+  `MonopoleEquations.existsExoticFourSphere` gives a different construction
+  of a smooth four-manifold homotopy equivalent to the standard four-sphere
+  and with no diffeomorphism to it.
+  [Lean proof](https://github.com/manolesc/ExoticFourSphere/blob/5845c7a2c1838138f1b73a862cb7225736977f77/ExoticFourSphere.lean) ·
+  [Attribution and sharing permission](https://github.com/manolesc/ExoticFourSphere/blob/5845c7a2c1838138f1b73a862cb7225736977f77/README.md)
+
+Andrew Sutherland independently rebuilt and kernel-checked both developments
+at these revisions. His verification includes Lean proofs of the equivalence
+of the two statements used to check the counterexample. This entry covers the
+existence result. [Independent verification](https://math.mit.edu/~drew/exotic4sphere/)
+
 ### Reformalization references
 
 These sources support comparisons across proof assistants under the
