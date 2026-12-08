@@ -18,6 +18,13 @@ initial body. Link directly to any supporting specification and summarize the
 decisions needed to understand the issue. The same requirements apply to issues
 opened through the web form, CLI, or API.
 
+Every new issue must have at least one specific label that describes its main
+work. Prefer a single label, such as `theorem-generalization` for weakening a
+theorem's hypotheses. Add another label only when it serves a distinct purpose,
+such as `recurring` on a standing `source-migration` tracker. If the author
+lacks permission to apply labels, a maintainer adds a suitable label during
+triage.
+
 - For an implementation issue, state the selected design and why it satisfies
   the charter. Give the target mathematical contract and public Lean signatures
   or statements where they matter. For a migration, identify the affected API
