@@ -217,10 +217,12 @@ theorem iSup_lt_succ' (u : ℕ → α) (n : ℕ) : ⨆ k < n + 1, u k = u 0 ⊔ 
   simp
 
 theorem iInf_lt_succ (u : ℕ → α) (n : ℕ) : ⨅ k < n + 1, u k = (⨅ k < n, u k) ⊓ u n :=
-  @iSup_lt_succ αᵒᵈ _ _ _
+  OrderDual.toDual.injective <| by
+    simpa only [← toDual_iInf, ← toDual_inf] using iSup_lt_succ (fun k => OrderDual.toDual (u k)) n
 
 theorem iInf_lt_succ' (u : ℕ → α) (n : ℕ) : ⨅ k < n + 1, u k = u 0 ⊓ ⨅ k < n, u (k + 1) :=
-  @iSup_lt_succ' αᵒᵈ _ _ _
+  OrderDual.toDual.injective <| by
+    simpa only [← toDual_iInf, ← toDual_inf] using iSup_lt_succ' (fun k => OrderDual.toDual (u k)) n
 
 theorem iSup_le_succ (u : ℕ → α) (n : ℕ) : ⨆ k ≤ n + 1, u k = (⨆ k ≤ n, u k) ⊔ u (n + 1) := by
   simp_rw [← Nat.lt_succ_iff, iSup_lt_succ]
@@ -228,11 +230,11 @@ theorem iSup_le_succ (u : ℕ → α) (n : ℕ) : ⨆ k ≤ n + 1, u k = (⨆ k 
 theorem iSup_le_succ' (u : ℕ → α) (n : ℕ) : ⨆ k ≤ n + 1, u k = u 0 ⊔ ⨆ k ≤ n, u (k + 1) := by
   simp_rw [← Nat.lt_succ_iff, iSup_lt_succ']
 
-theorem iInf_le_succ (u : ℕ → α) (n : ℕ) : ⨅ k ≤ n + 1, u k = (⨅ k ≤ n, u k) ⊓ u (n + 1) :=
-  @iSup_le_succ αᵒᵈ _ _ _
+theorem iInf_le_succ (u : ℕ → α) (n : ℕ) : ⨅ k ≤ n + 1, u k = (⨅ k ≤ n, u k) ⊓ u (n + 1) := by
+  simp_rw [← Nat.lt_succ_iff, iInf_lt_succ]
 
-theorem iInf_le_succ' (u : ℕ → α) (n : ℕ) : ⨅ k ≤ n + 1, u k = u 0 ⊓ ⨅ k ≤ n, u (k + 1) :=
-  @iSup_le_succ' αᵒᵈ _ _ _
+theorem iInf_le_succ' (u : ℕ → α) (n : ℕ) : ⨅ k ≤ n + 1, u k = u 0 ⊓ ⨅ k ≤ n, u (k + 1) := by
+  simp_rw [← Nat.lt_succ_iff, iInf_lt_succ']
 
 end
 

@@ -46,8 +46,14 @@ public alias isClosed_setOf_convexOn := isClosed_setOfPred_convexOn
 /-- The set of concave functions on a set `s` is closed. The functions may be defined on a domain
 `D` read in coordinates `coord : D → α`, the identity by default. -/
 public theorem isClosed_setOfPred_concaveOn {D : Type*} {coord : D → α} {s : Set D} :
-    IsClosed {f : D → β | ConcaveOn 𝕜 s f coord} :=
-  isClosed_setOfPred_convexOn (α := α) (β := βᵒᵈ)
+    IsClosed {f : D → β | ConcaveOn 𝕜 s f coord} := by
+  simp only [ConcaveOn, ofPred_and, ofPred_forall]
+  refine IsClosed.inter isClosed_const ?_
+  exact isClosed_iInter fun x => isClosed_iInter fun hx => isClosed_iInter fun y =>
+      isClosed_iInter fun hy => isClosed_iInter fun a => isClosed_iInter fun b =>
+      isClosed_iInter fun ha => isClosed_iInter fun hb => isClosed_iInter fun hab =>
+      isClosed_iInter fun z => isClosed_iInter fun hz => isClosed_iInter fun hzxy =>
+      isClosed_le (by fun_prop) (by fun_prop)
 
 @[deprecated (since := "2026-07-09")]
 public alias isClosed_setOf_concaveOn := isClosed_setOfPred_concaveOn

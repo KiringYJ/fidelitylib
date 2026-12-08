@@ -94,7 +94,28 @@ This is implication a) ⇒ b) in
 See the module docstring for a discussion of the assumptions on `E`. -/
 theorem exists_countable_lowerSemicontinuous_isLUB {s : X → E} {𝓕 : Set (X → E)}
     (h𝓕_cont : ∀ f ∈ 𝓕, LowerSemicontinuous f) (h𝓕 : IsLUB 𝓕 s) :
-    ∃ 𝓕' ⊆ 𝓕, 𝓕'.Countable ∧ IsLUB 𝓕' s :=
-  exists_countable_upperSemicontinuous_isGLB (E := Eᵒᵈ) h𝓕_cont h𝓕
+    ∃ 𝓕' ⊆ 𝓕, 𝓕'.Countable ∧ IsLUB 𝓕' s := by
+  have hcont : ∀ g ∈ (OrderDual.toDual ∘ ·) '' 𝓕, UpperSemicontinuous g := by
+    rintro _ ⟨f, hf, rfl⟩ x y hy
+    exact h𝓕_cont f hf x (OrderDual.ofDual y) hy
+  have hglb : IsGLB ((OrderDual.toDual ∘ ·) '' 𝓕) (OrderDual.toDual ∘ s) := by
+    refine ⟨?_, ?_⟩
+    · rintro _ ⟨f, hf, rfl⟩ x
+      exact OrderDual.toDual_le_toDual.mpr (h𝓕.1 hf x)
+    · intro g hg x
+      exact OrderDual.toDual_le_toDual.mpr
+        (h𝓕.2 (fun f hf y => OrderDual.toDual_le_toDual.mp (hg ⟨f, hf, rfl⟩ y)) x)
+  obtain ⟨𝓕', h𝓕'_sub, h𝓕'_count, h𝓕'_glb⟩ :=
+    exists_countable_upperSemicontinuous_isGLB (E := Eᵒᵈ) hcont hglb
+  refine ⟨(OrderDual.ofDual ∘ ·) '' 𝓕', ?_, h𝓕'_count.image _, ?_⟩
+  · rintro _ ⟨g, hg, rfl⟩
+    obtain ⟨f, hf, rfl⟩ := h𝓕'_sub hg
+    exact hf
+  · refine ⟨?_, ?_⟩
+    · rintro _ ⟨g, hg, rfl⟩ x
+      exact OrderDual.toDual_le_toDual.mp (h𝓕'_glb.1 hg x)
+    · intro g hg x
+      exact OrderDual.toDual_le_toDual.mp
+        (h𝓕'_glb.2 (fun f hf y => OrderDual.toDual_le_toDual.mpr (hg ⟨f, hf, rfl⟩ y)) x)
 
 end

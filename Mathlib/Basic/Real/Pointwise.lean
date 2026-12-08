@@ -79,7 +79,15 @@ theorem Real.sInf_smul_of_nonpos (ha : a ≤ 0) (s : Set ℝ) : sInf (a • s) =
   · rw [zero_smul_set hs, zero_smul]
     exact csInf_singleton 0
   by_cases h : BddAbove s
-  · exact ((OrderIso.smulRightDual ℝ ha').map_csSup' hs h).symm
+  · have hmap := ((OrderIso.smulRightDual ℝ ha').map_csSup' hs h).symm
+    have happly : ∀ y : ℝ, (OrderIso.smulRightDual ℝ ha') y = OrderDual.toDual (a • y) :=
+      fun _ => rfl
+    have himg : (OrderIso.smulRightDual ℝ ha') '' s = OrderDual.ofDual ⁻¹' (a • s) := by
+      ext x
+      rw [← OrderDual.toDual_ofDual x]
+      simp [Set.mem_smul_set, happly, -toDual_smul, ← OrderDual.ofDual_inj]
+    rw [himg, ← toDual_sInf, happly] at hmap
+    exact OrderDual.toDual.injective hmap
   · rw [Real.sInf_of_not_bddBelow (mt (bddBelow_smul_iff_of_neg ha').1 h),
         Real.sSup_of_not_bddAbove h, smul_zero]
 
@@ -93,7 +101,15 @@ theorem Real.sSup_smul_of_nonpos (ha : a ≤ 0) (s : Set ℝ) : sSup (a • s) =
   · rw [zero_smul_set hs, zero_smul]
     exact csSup_singleton 0
   by_cases h : BddBelow s
-  · exact ((OrderIso.smulRightDual ℝ ha').map_csInf' hs h).symm
+  · have hmap := ((OrderIso.smulRightDual ℝ ha').map_csInf' hs h).symm
+    have happly : ∀ y : ℝ, (OrderIso.smulRightDual ℝ ha') y = OrderDual.toDual (a • y) :=
+      fun _ => rfl
+    have himg : (OrderIso.smulRightDual ℝ ha') '' s = OrderDual.ofDual ⁻¹' (a • s) := by
+      ext x
+      rw [← OrderDual.toDual_ofDual x]
+      simp [Set.mem_smul_set, happly, -toDual_smul, ← OrderDual.ofDual_inj]
+    rw [himg, ← toDual_sSup, happly] at hmap
+    exact OrderDual.toDual.injective hmap
   · rw [Real.sSup_of_not_bddAbove (mt (bddAbove_smul_iff_of_neg ha').1 h),
         Real.sInf_of_not_bddBelow h, smul_zero]
 

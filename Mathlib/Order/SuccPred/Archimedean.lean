@@ -44,11 +44,25 @@ variable [Preorder α]
 
 -- `to_dual` cannot yet reorder arguments of arguments
 instance [SuccOrder α] [IsSuccArchimedean α] : IsPredArchimedean αᵒᵈ :=
-  ⟨fun {a b} h => by convert! exists_succ_iterate_of_le h.ofDual⟩
+  ⟨fun {a b} h => by
+    obtain ⟨n, hn⟩ := exists_succ_iterate_of_le h.ofDual
+    have hiter : ∀ k (x : αᵒᵈ), pred^[k] x = OrderDual.toDual (succ^[k] (OrderDual.ofDual x)) := by
+      intro k
+      induction k with
+      | zero => intro x; simp
+      | succ k ih => intro x; simp only [Function.iterate_succ_apply', ih]; rfl
+    exact ⟨n, by rw [hiter, hn, OrderDual.toDual_ofDual]⟩⟩
 
 @[to_dual existing]
 instance [PredOrder α] [IsPredArchimedean α] : IsSuccArchimedean αᵒᵈ :=
-  ⟨fun {a b} h => by convert! exists_pred_iterate_of_le h.ofDual⟩
+  ⟨fun {a b} h => by
+    obtain ⟨n, hn⟩ := exists_pred_iterate_of_le h.ofDual
+    have hiter : ∀ k (x : αᵒᵈ), succ^[k] x = OrderDual.toDual (pred^[k] (OrderDual.ofDual x)) := by
+      intro k
+      induction k with
+      | zero => intro x; simp
+      | succ k ih => intro x; simp only [Function.iterate_succ_apply', ih]; rfl
+    exact ⟨n, by rw [hiter, hn, OrderDual.toDual_ofDual]⟩⟩
 
 section SuccOrder
 
@@ -137,9 +151,13 @@ This isn't an instance due to a loop with `LinearOrder`.
 @[to_dual existing]
 abbrev IsPredArchimedean.linearOrder [PredOrder α] [IsPredArchimedean α]
      [DecidableEq α] [DecidableLE α] [DecidableLT α]
-     [IsDirectedOrder α] : LinearOrder α :=
-  letI : LinearOrder αᵒᵈ := IsSuccArchimedean.linearOrder
-  inferInstanceAs (LinearOrder αᵒᵈᵒᵈ)
+     [IsDirectedOrder α] : LinearOrder α where
+  le_total a b :=
+    have ⟨c, ha, hb⟩ := directed_of (· ≤ ·) a b
+    le_total_of_directed hb ha
+  toDecidableEq := inferInstance
+  toDecidableLE := inferInstance
+  toDecidableLT := inferInstance
 
 end PartialOrder
 
@@ -177,8 +195,11 @@ lemma StrictMono.not_bddAbove_range_of_isSuccArchimedean [NoMaxOrder α] [SuccOr
 
 @[to_dual]
 lemma StrictAnti.not_bddAbove_range_of_isSuccArchimedean [NoMinOrder α] [SuccOrder β]
-    [IsSuccArchimedean β] (hf : StrictAnti f) : ¬ BddAbove (Set.range f) :=
-  hf.dual_right.not_bddBelow_range_of_isPredArchimedean
+    [IsSuccArchimedean β] (hf : StrictAnti f) : ¬ BddAbove (Set.range f) := by
+  rintro ⟨m, hm⟩
+  refine hf.dual_right.not_bddBelow_range_of_isPredArchimedean ⟨OrderDual.toDual m, ?_⟩
+  rintro _ ⟨a, rfl⟩
+  exact OrderDual.toDual_le_toDual.2 (hm ⟨a, rfl⟩)
 
 end bdd_range
 
@@ -204,8 +225,15 @@ instance (priority := 100) WellFoundedLT.toIsPredArchimedean [h : WellFoundedLT 
 @[to_dual existing]
 instance (priority := 100) WellFoundedGT.toIsSuccArchimedean [h : WellFoundedGT α]
     [SuccOrder α] : IsSuccArchimedean α :=
-  let h : IsPredArchimedean αᵒᵈ := by infer_instance
-  ⟨h.1⟩
+  ⟨fun {a b} hab => by
+    obtain ⟨n, hn⟩ :=
+      exists_pred_iterate_of_le (α := αᵒᵈ) (OrderDual.toDual_le_toDual.2 hab)
+    have hiter : ∀ k (x : α), pred^[k] (OrderDual.toDual x) = OrderDual.toDual (succ^[k] x) := by
+      intro k
+      induction k with
+      | zero => intro x; rfl
+      | succ k ih => intro x; simp only [Function.iterate_succ_apply', ih]; rfl
+    exact ⟨n, OrderDual.toDual.injective (hiter n a ▸ hn)⟩⟩
 
 end WellFounded
 
@@ -325,9 +353,28 @@ instance Set.OrdConnected.isPredArchimedean [PredOrder α] [IsPredArchimedean α
         · exact this
 
 instance Set.OrdConnected.isSuccArchimedean [SuccOrder α] [IsSuccArchimedean α]
-    (s : Set α) [s.OrdConnected] : IsSuccArchimedean s :=
-  letI : IsPredArchimedean sᵒᵈ := inferInstanceAs (IsPredArchimedean (OrderDual.ofDual ⁻¹' s))
-  inferInstanceAs (IsSuccArchimedean sᵒᵈᵒᵈ)
+    (s : Set α) [s.OrdConnected] : IsSuccArchimedean s where
+  exists_succ_iterate_of_le := @fun ⟨b, hb⟩ ⟨c, hc⟩ hbc ↦ by classical
+    simp only [Subtype.mk_le_mk] at hbc
+    obtain ⟨n, hn⟩ := hbc.exists_succ_iterate
+    use n
+    induction n generalizing b with
+    | zero => simp_all
+    | succ n hi =>
+      simp_all only [Function.iterate_succ, Function.comp_apply]
+      change Order.succ^[n] (dite ..) = _
+      split_ifs with h
+      · dsimp only at h ⊢
+        apply hi _ _ _ hn
+        · rw [← hn]
+          apply Order.le_succ_iterate
+      · have : Order.succ (⟨b, hb⟩ : s) = ⟨b, hb⟩ := by
+          change dite .. = _
+          simp [h]
+        rw [Function.iterate_fixed]
+        · simp only [Order.succ_eq_iff_isMax] at this
+          exact this.eq_of_le hbc
+        · exact this
 
 end OrdConnected
 

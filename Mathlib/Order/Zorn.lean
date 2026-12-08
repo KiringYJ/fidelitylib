@@ -155,13 +155,28 @@ theorem zorn_subset_nonempty (S : Set (Set α))
   zorn_le_nonempty₀ _ (fun _ cS hc y yc => H _ cS hc ⟨y, yc⟩) _ hx
 
 theorem zorn_superset (S : Set (Set α))
-    (h : ∀ c ⊆ S, IsChain (· ⊆ ·) c → ∃ lb ∈ S, ∀ s ∈ c, lb ⊆ s) : ∃ m, Minimal (· ∈ S) m :=
-  (@zorn_le₀ (Set α)ᵒᵈ _ S) fun c cS hc => h c cS hc.symm
+    (h : ∀ c ⊆ S, IsChain (· ⊆ ·) c → ∃ lb ∈ S, ∀ s ∈ c, lb ⊆ s) : ∃ m, Minimal (· ∈ S) m := by
+  obtain ⟨m, hm⟩ := @zorn_le₀ (Set α)ᵒᵈ _ (OrderDual.ofDual ⁻¹' S) fun c cS hc =>
+    let ⟨lb, hlbS, hlb⟩ := h (OrderDual.ofDual '' c) (by simpa [Set.image_subset_iff] using cS)
+      (fun _ ⟨a, ha, hax⟩ _ ⟨b, hb, hby⟩ hne => by
+        subst hax hby
+        exact (hc ha hb fun hab => hne (congrArg _ hab)).symm)
+    ⟨OrderDual.toDual lb, hlbS, fun s hs => hlb (OrderDual.ofDual s) ⟨s, hs, rfl⟩⟩
+  exact ⟨OrderDual.ofDual m, hm.prop, fun y hy hyx => hm.2 (y := OrderDual.toDual y) hy hyx⟩
 
 theorem zorn_superset_nonempty (S : Set (Set α))
     (H : ∀ c ⊆ S, IsChain (· ⊆ ·) c → c.Nonempty → ∃ lb ∈ S, ∀ s ∈ c, lb ⊆ s) (x) (hx : x ∈ S) :
-    ∃ m, m ⊆ x ∧ Minimal (· ∈ S) m :=
-  @zorn_le_nonempty₀ (Set α)ᵒᵈ _ S (fun _ cS hc y yc => H _ cS hc.symm ⟨y, yc⟩) _ hx
+    ∃ m, m ⊆ x ∧ Minimal (· ∈ S) m := by
+  obtain ⟨m, hmx, hm⟩ := @zorn_le_nonempty₀ (Set α)ᵒᵈ _ (OrderDual.ofDual ⁻¹' S)
+    (fun c cS hc y yc =>
+      let ⟨lb, hlbS, hlb⟩ := H (OrderDual.ofDual '' c) (by simpa [Set.image_subset_iff] using cS)
+        (fun _ ⟨a, ha, hax⟩ _ ⟨b, hb, hby⟩ hne => by
+          subst hax hby
+          exact (hc ha hb fun hab => hne (congrArg _ hab)).symm)
+        ⟨OrderDual.ofDual y, y, yc, rfl⟩
+      ⟨OrderDual.toDual lb, hlbS, fun s hs => hlb (OrderDual.ofDual s) ⟨s, hs, rfl⟩⟩)
+    (OrderDual.toDual x) hx
+  exact ⟨OrderDual.ofDual m, hmx, hm.prop, fun y hy hyx => hm.2 (y := OrderDual.toDual y) hy hyx⟩
 
 /-- Every chain is contained in a maximal chain. This generalizes Hausdorff's maximality principle.
 -/

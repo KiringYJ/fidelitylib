@@ -94,8 +94,9 @@ theorem sup_support_coeff_add_le :
 @[deprecated (since := "2026-06-18")] alias sup_support_add_le := sup_support_coeff_add_le
 
 theorem le_inf_support_coeff_add :
-    f.coeff.support.inf degt ⊓ g.coeff.support.inf degt ≤ (f + g).coeff.support.inf degt :=
-  sup_support_coeff_add_le (fun a : A => OrderDual.toDual (degt a)) f g
+    f.coeff.support.inf degt ⊓ g.coeff.support.inf degt ≤ (f + g).coeff.support.inf degt := by
+  classical
+  exact Finset.inf_union.symm.trans_le (Finset.inf_mono Finsupp.support_add)
 
 @[deprecated (since := "2026-06-18")] alias le_inf_support_add := le_inf_support_coeff_add
 
@@ -118,8 +119,12 @@ theorem sup_support_coeff_mul_le {degb : A → B} (degbm : ∀ a b, degb (a + b)
 
 theorem le_inf_support_coeff_mul {degt : A → T} (degtm : ∀ a b, degt a + degt b ≤ degt (a + b))
     (f g : R[A]) :
-    f.coeff.support.inf degt + g.coeff.support.inf degt ≤ (f * g).coeff.support.inf degt :=
-  sup_support_coeff_mul_le (B := Tᵒᵈ) degtm f g
+    f.coeff.support.inf degt + g.coeff.support.inf degt ≤ (f * g).coeff.support.inf degt := by
+  classical
+  rw [Finset.le_inf_iff]
+  intro a ha
+  obtain ⟨fd, fds, gd, gds, rfl⟩ := Finset.mem_add.mp (support_coeff_mul_subset f g ha)
+  grw [← degtm, Finset.inf_le fds, Finset.inf_le gds]
 
 @[deprecated (since := "2026-06-18")] alias le_inf_support_mul := le_inf_support_coeff_mul
 
@@ -143,14 +148,15 @@ theorem sup_support_list_prod_le (degb0 : degb 0 ≤ 0)
     grw [sup_support_coeff_mul_le degbm, sup_support_list_prod_le degb0 degbm]
 
 theorem le_inf_support_list_prod (degt0 : 0 ≤ degt 0)
-    (degtm : ∀ a b, degt a + degt b ≤ degt (a + b)) (l : List R[A]) :
-    (l.map fun f : R[A] => f.coeff.support.inf degt).sum ≤ l.prod.coeff.support.inf degt := by
-  refine OrderDual.ofDual_le_ofDual.mpr ?_
-  refine sup_support_list_prod_le ?_ ?_ l
-  · refine (OrderDual.ofDual_le_ofDual.mp ?_)
-    exact degt0
-  · refine (fun a b => OrderDual.ofDual_le_ofDual.mp ?_)
-    exact degtm a b
+    (degtm : ∀ a b, degt a + degt b ≤ degt (a + b)) :
+    ∀ l : List R[A],
+      (l.map fun f : R[A] => f.coeff.support.inf degt).sum ≤ l.prod.coeff.support.inf degt
+  | [] => by
+    rw [List.map_nil, Finset.le_inf_iff, List.prod_nil, List.sum_nil]
+    exact fun a ha => by rwa [Finset.mem_singleton.mp (Finsupp.support_single_subset ha)]
+  | f::fs => by
+    rw [List.prod_cons, List.map_cons, List.sum_cons]
+    grw [← le_inf_support_coeff_mul degtm, le_inf_support_list_prod degt0 degtm]
 
 theorem sup_support_pow_le (degb0 : degb 0 ≤ 0) (degbm : ∀ a b, degb (a + b) ≤ degb a + degb b)
     (n : ℕ) (f : R[A]) : (f ^ n).coeff.support.sup degb ≤ n • f.coeff.support.sup degb := by
@@ -160,10 +166,9 @@ theorem sup_support_pow_le (degb0 : degb 0 ≤ 0) (degbm : ∀ a b, degb (a + b)
 
 theorem le_inf_support_pow (degt0 : 0 ≤ degt 0) (degtm : ∀ a b, degt a + degt b ≤ degt (a + b))
     (n : ℕ) (f : R[A]) : n • f.coeff.support.inf degt ≤ (f ^ n).coeff.support.inf degt := by
-  refine OrderDual.ofDual_le_ofDual.mpr <| sup_support_pow_le (OrderDual.ofDual_le_ofDual.mp ?_)
-      (fun a b => OrderDual.ofDual_le_ofDual.mp ?_) n f
-  · exact degt0
-  · exact degtm _ _
+  rw [← List.prod_replicate, ← List.sum_replicate]
+  refine le_trans ?_ (le_inf_support_list_prod degt0 degtm _)
+  rw [List.map_replicate]
 
 end AddMonoids
 
@@ -188,11 +193,9 @@ alias sup_support_multiset_prod_le := sup_support_coeff_multisetProd_le
 theorem le_inf_support_coeff_multisetProd (degt0 : 0 ≤ degt 0)
     (degtm : ∀ a b, degt a + degt b ≤ degt (a + b)) (m : Multiset R[A]) :
     (m.map fun f : R[A] => f.coeff.support.inf degt).sum ≤ m.prod.coeff.support.inf degt := by
-  refine OrderDual.ofDual_le_ofDual.mpr <|
-    sup_support_coeff_multisetProd_le (OrderDual.ofDual_le_ofDual.mp ?_)
-      (fun a b => OrderDual.ofDual_le_ofDual.mp ?_) m
-  · exact degt0
-  · exact degtm _ _
+  induction m using Quot.inductionOn
+  rw [Multiset.quot_mk_to_coe'', Multiset.map_coe, Multiset.sum_coe, Multiset.prod_coe]
+  exact le_inf_support_list_prod degt0 degtm _
 
 @[deprecated (since := "2026-06-18")]
 alias le_inf_support_multiset_prod := le_inf_support_coeff_multisetProd

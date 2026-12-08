@@ -580,7 +580,7 @@ protected lemma _root_.BoundedVariationOn.ofDual
 
 @[simp] lemma boundedVariation_ofDual {f : α → E} {s : Set α} :
     BoundedVariationOn (f ∘ ofDual) (ofDual ⁻¹' s) ↔ BoundedVariationOn f s :=
-  ⟨fun h ↦ h.ofDual, fun h ↦ h.ofDual⟩
+  ⟨fun h ↦ by simpa [BoundedVariationOn, comp_ofDual] using h, fun h ↦ h.ofDual⟩
 
 protected lemma _root_.LocallyBoundedVariationOn.ofDual {f : α → E} {s : Set α}
     (hf : LocallyBoundedVariationOn f s) :
@@ -591,7 +591,28 @@ protected lemma _root_.LocallyBoundedVariationOn.ofDual {f : α → E} {s : Set 
 
 @[simp] lemma locallyBoundedVariation_ofDual {f : α → E} {s : Set α} :
     LocallyBoundedVariationOn (f ∘ ofDual) (ofDual ⁻¹' s) ↔ LocallyBoundedVariationOn f s :=
-  ⟨fun h ↦ h.ofDual, fun h ↦ h.ofDual⟩
+  ⟨fun h x y hx hy ↦ by
+    have h' := h (toDual y) (toDual x) hy hx
+    rw [Icc_toDual, ← preimage_inter, boundedVariation_ofDual] at h'
+    exact h', fun h ↦ h.ofDual⟩
+
+omit [LinearOrder α] in
+private lemma nhdsWithin_toDual_eq_map [TopologicalSpace α] (s : Set α) (a : α) :
+    𝓝[ofDual ⁻¹' s] (toDual a) = Filter.map toDual (𝓝[s] a) := by
+  have himg : toDual '' s = ofDual ⁻¹' s := by ext x; simp
+  rw [nhdsWithin, nhdsWithin, nhds_toDual, Filter.map_inf toDual.injective,
+    Filter.map_principal, himg]
+
+private lemma map_toDual_atBot : Filter.map (toDual (α := α)) atBot = atTop := by
+  rcases isEmpty_or_nonempty α with hα | hα
+  · have : IsEmpty αᵒᵈ := ⟨fun x => hα.false (ofDual x)⟩
+    simp [Filter.filter_eq_bot_of_isEmpty]
+  · apply le_antisymm
+    · exact tendsto_atTop.mpr fun a => (eventually_le_atBot (ofDual a)).mono fun _ h => h
+    · intro t ht
+      rw [Filter.mem_map, Filter.mem_atBot_sets] at ht
+      rcases ht with ⟨a, ha⟩
+      exact Filter.mem_atTop_sets.mpr ⟨toDual a, fun b hb => ha (ofDual b) hb⟩
 
 end Monotone
 
@@ -671,8 +692,14 @@ theorem eVariationOn_on_inter_Ici_eq_Ioi_add_edist
     (h : (𝓝[s ∩ Ioi a] a).NeBot) (ha : a ∈ s)
     (h'f : Tendsto f (𝓝[s ∩ Ioi a] a) (𝓝 l)) :
     eVariationOn f (s ∩ Ici a) = eVariationOn f (s ∩ Ioi a) + edist (f a) l := by
+  have hne : (𝓝[ofDual ⁻¹' s ∩ Iio (toDual a)] (toDual a)).NeBot := by
+    change (𝓝[ofDual ⁻¹' (s ∩ Ioi a)] (toDual a)).NeBot
+    rw [nhdsWithin_toDual_eq_map]; exact Filter.map_neBot
+  have h'f' : Tendsto (f ∘ ofDual) (𝓝[ofDual ⁻¹' s ∩ Iio (toDual a)] (toDual a)) (𝓝 l) := by
+    change Tendsto (f ∘ ofDual) (𝓝[ofDual ⁻¹' (s ∩ Ioi a)] (toDual a)) (𝓝 l)
+    rw [nhdsWithin_toDual_eq_map, tendsto_map'_iff]; exact h'f
   rw [← comp_ofDual f, ← comp_ofDual f]
-  exact eVariationOn_on_inter_Iic_eq_Iio_add_edist h ha h'f
+  exact eVariationOn_on_inter_Iic_eq_Iio_add_edist hne ha h'f'
 
 /-- If a function is continuous on the left at a point `a`, then its variations on `Iio a` and
 on `Iic a` coincide. We give a version relative to a set `s`. -/
@@ -692,8 +719,14 @@ lemma eVariationOn_inter_Ioi_eq_inter_Ici_of_continuousWithinAt
     [TopologicalSpace α] [OrderTopology α] {f : α → M} {s : Set α} {a : α}
     (h : (𝓝[s ∩ Ioi a] a).NeBot) (h' : ContinuousWithinAt f (s ∩ Ici a) a) :
     eVariationOn f (s ∩ Ioi a) = eVariationOn f (s ∩ Ici a) := by
+  have hne : (𝓝[ofDual ⁻¹' s ∩ Iio (toDual a)] (toDual a)).NeBot := by
+    change (𝓝[ofDual ⁻¹' (s ∩ Ioi a)] (toDual a)).NeBot
+    rw [nhdsWithin_toDual_eq_map]; exact Filter.map_neBot
+  have h'' : ContinuousWithinAt (f ∘ ofDual) (ofDual ⁻¹' s ∩ Iic (toDual a)) (toDual a) := by
+    change Tendsto (f ∘ ofDual) (𝓝[ofDual ⁻¹' (s ∩ Ici a)] (toDual a)) (𝓝 (f a))
+    rw [nhdsWithin_toDual_eq_map, tendsto_map'_iff]; exact h'
   rw [← comp_ofDual f, ← comp_ofDual f]
-  exact eVariationOn_inter_Iio_eq_inter_Iic_of_continuousWithinAt h h'
+  exact eVariationOn_inter_Iio_eq_inter_Iic_of_continuousWithinAt hne h''
 
 lemma eVariationOn_Ioc_eq_Icc_of_continuousWithinAt'
     [TopologicalSpace α] [OrderTopology α] {f : α → M} {a b : α}
@@ -720,15 +753,24 @@ lemma eVariationOn_Ico_eq_Icc_of_continuousWithinAt'
     [TopologicalSpace α] [OrderTopology α] {f : α → M} {a b : α}
     [h : (𝓝[<] a).NeBot] (h' : ContinuousWithinAt f (Iic a) a) :
     eVariationOn f (Ico b a) = eVariationOn f (Icc b a) := by
+  have : (𝓝[>] (toDual a)).NeBot := by
+    change (𝓝[ofDual ⁻¹' Iio a] (toDual a)).NeBot
+    rw [nhdsWithin_toDual_eq_map]; exact Filter.map_neBot
+  have h'' : ContinuousWithinAt (f ∘ ofDual) (Ici (toDual a)) (toDual a) := by
+    change Tendsto (f ∘ ofDual) (𝓝[ofDual ⁻¹' Iic a] (toDual a)) (𝓝 (f a))
+    rw [nhdsWithin_toDual_eq_map, tendsto_map'_iff]; exact h'
   rw [← comp_ofDual f, ← comp_ofDual f, ← Ioc_toDual, ← Icc_toDual]
-  exact eVariationOn_Ioc_eq_Icc_of_continuousWithinAt' h'
+  exact eVariationOn_Ioc_eq_Icc_of_continuousWithinAt' h''
 
 lemma eVariationOn_Ico_eq_Icc_of_continuousWithinAt
     [TopologicalSpace α] [OrderTopology α] [DenselyOrdered α] {f : α → M} {a b : α}
     (h' : ContinuousWithinAt f (Iic a) a) :
     eVariationOn f (Ico b a) = eVariationOn f (Icc b a) := by
+  have h'' : ContinuousWithinAt (f ∘ ofDual) (Ici (toDual a)) (toDual a) := by
+    change Tendsto (f ∘ ofDual) (𝓝[ofDual ⁻¹' Iic a] (toDual a)) (𝓝 (f a))
+    rw [nhdsWithin_toDual_eq_map, tendsto_map'_iff]; exact h'
   rw [← comp_ofDual f, ← comp_ofDual f, ← Ioc_toDual, ← Icc_toDual]
-  exact eVariationOn_Ioc_eq_Icc_of_continuousWithinAt h'
+  exact eVariationOn_Ioc_eq_Icc_of_continuousWithinAt h''
 
 lemma exists_lt_eVariationOn_inter_Icc {f : α → E} {ε : ℝ≥0∞} {s : Set α}
     (h : ε < eVariationOn f s) : ∃ a ∈ s, ∃ b ∈ s, a < b ∧ ε < eVariationOn f (s ∩ Icc a b) := by
@@ -855,7 +897,8 @@ theorem _root_.BoundedVariationOn.tendsto_eVariationOn_Ioc_zero [TopologicalSpac
     ext y
     rw [Ico_toDual, ← preimage_inter, comp_ofDual]
   rw [this]
-  exact hf.ofDual.tendsto_eVariationOn_Ico_zero (toDual x)
+  have h := hf.ofDual.tendsto_eVariationOn_Ico_zero (toDual x)
+  rwa [nhdsWithin_toDual_eq_map, tendsto_map'_iff] at h
 
 /-- A bounded variation function has a limit on its left within a set. -/
 theorem _root_.BoundedVariationOn.exists_tendsto_left [CompleteSpace M] [TopologicalSpace α]
@@ -870,8 +913,11 @@ theorem _root_.BoundedVariationOn.exists_tendsto_left [CompleteSpace M] [Topolog
 /-- A bounded variation function has a limit on its right within a set. -/
 theorem _root_.BoundedVariationOn.exists_tendsto_right [CompleteSpace M] [TopologicalSpace α]
     [OrderTopology α] {f : α → M} {s : Set α} (hf : BoundedVariationOn f s) (x : α) :
-    ∃ l, Tendsto f (𝓝[s ∩ Ioi x] x) (𝓝 l) :=
-  hf.ofDual.exists_tendsto_left (toDual x)
+    ∃ l, Tendsto f (𝓝[s ∩ Ioi x] x) (𝓝 l) := by
+  obtain ⟨l, hl⟩ := hf.ofDual.exists_tendsto_left (toDual x)
+  refine ⟨l, ?_⟩
+  change Tendsto (f ∘ ofDual) (𝓝[ofDual ⁻¹' (s ∩ Ioi x)] (toDual x)) (𝓝 l) at hl
+  rwa [nhdsWithin_toDual_eq_map, tendsto_map'_iff] at hl
 
 /-- A bounded variation function tends to its left-limit on its left. -/
 theorem _root_.BoundedVariationOn.tendsto_leftLim [CompleteSpace M] [TopologicalSpace α]
@@ -884,8 +930,10 @@ theorem _root_.BoundedVariationOn.tendsto_leftLim [CompleteSpace M] [Topological
 /-- A bounded variation function tends to its right-limit on its right. -/
 theorem _root_.BoundedVariationOn.tendsto_rightLim [CompleteSpace M] [TopologicalSpace α]
     [OrderTopology α] {f : α → M} (hf : BoundedVariationOn f univ) (x : α) :
-    Tendsto f (𝓝[>] x) (𝓝 (f.rightLim x)) :=
-  hf.ofDual.tendsto_leftLim x
+    Tendsto f (𝓝[>] x) (𝓝 (f.rightLim x)) := by
+  apply tendsto_rightLim_of_tendsto
+  convert! hf.exists_tendsto_right x
+  simp
 
 theorem _root_.BoundedVariationOn.eVariationOn_Iic_eq_Iio_add_edist [CompleteSpace M]
     [DenselyOrdered α] {f : α → M} {a : α} (hf : BoundedVariationOn f univ) :
@@ -947,7 +995,12 @@ theorem _root_.BoundedVariationOn.tendsto_eVariationOn_Icc_right
     ext y
     rw [Icc_toDual, ← preimage_inter, comp_ofDual]
   rw [this]
-  exact hf.ofDual.tendsto_eVariationOn_Icc_left h'f hx
+  have h'f' : Tendsto (f ∘ ofDual) (𝓝[ofDual ⁻¹' s ∩ Iio (toDual x)] (toDual x)) (𝓝 l) := by
+    change Tendsto (f ∘ ofDual) (𝓝[ofDual ⁻¹' (s ∩ Ioi x)] (toDual x)) (𝓝 l)
+    rw [nhdsWithin_toDual_eq_map, tendsto_map'_iff]; exact h'f
+  have h := hf.ofDual.tendsto_eVariationOn_Icc_left h'f' hx
+  change Tendsto _ (𝓝[ofDual ⁻¹' (s ∩ Ioi x)] (toDual x)) _ at h
+  rwa [nhdsWithin_toDual_eq_map, tendsto_map'_iff] at h
 
 /-- If a function has locally bounded variation, then the variation on
 small closed intervals to the left of this point tends to the contribution of the point, i.e.,
@@ -983,7 +1036,12 @@ theorem _root_.LocallyBoundedVariationOn.tendsto_eVariationOn_Icc_right
     ext y
     rw [Icc_toDual, ← preimage_inter, comp_ofDual]
   rw [this]
-  exact hf.ofDual.tendsto_eVariationOn_Icc_left h'f hx
+  have h'f' : Tendsto (f ∘ ofDual) (𝓝[ofDual ⁻¹' s ∩ Iio (toDual x)] (toDual x)) (𝓝 l) := by
+    change Tendsto (f ∘ ofDual) (𝓝[ofDual ⁻¹' (s ∩ Ioi x)] (toDual x)) (𝓝 l)
+    rw [nhdsWithin_toDual_eq_map, tendsto_map'_iff]; exact h'f
+  have h := hf.ofDual.tendsto_eVariationOn_Icc_left h'f' hx
+  change Tendsto _ (𝓝[ofDual ⁻¹' (s ∩ Ioi x)] (toDual x)) _ at h
+  rwa [nhdsWithin_toDual_eq_map, tendsto_map'_iff] at h
 
 /-- If a function has bounded variation and is left-continuous at a point, then the variation on
 small closed intervals to the left of this point tends to `0`. -/
@@ -1021,7 +1079,11 @@ theorem _root_.BoundedVariationOn.tendsto_eVariationOn_Icc_zero_right
     ext y
     rw [Icc_toDual, ← preimage_inter, comp_ofDual]
   rw [this]
-  exact hf.ofDual.tendsto_eVariationOn_Icc_zero_left h
+  have h' : ContinuousWithinAt (f ∘ ofDual) (ofDual ⁻¹' s ∩ Iic (toDual x)) (toDual x) := by
+    change Tendsto (f ∘ ofDual) (𝓝[ofDual ⁻¹' (s ∩ Ici x)] (toDual x)) (𝓝 (f x))
+    rw [nhdsWithin_toDual_eq_map, tendsto_map'_iff]; exact h
+  have h0 := hf.ofDual.tendsto_eVariationOn_Icc_zero_left h'
+  rwa [nhdsWithin_toDual_eq_map, tendsto_map'_iff] at h0
 
 /-- If a function `g` is at each point `x` a limit of `f` to the left or to the right (or more
 generally a cluster point of the values of `f` around `x`) then the variation of `g` is bounded
@@ -1107,8 +1169,10 @@ lemma _root_.BoundedVariationOn.continuousWithinAt_leftLim [TopologicalSpace α]
 
 lemma _root_.BoundedVariationOn.continuousWithinAt_rightLim [TopologicalSpace α] [OrderTopology α]
     [CompleteSpace M] [T3Space M] {f : α → M} (hf : BoundedVariationOn f univ) {x : α} :
-    ContinuousWithinAt f.rightLim (Ici x) x :=
-  BoundedVariationOn.continuousWithinAt_leftLim hf.ofDual
+    ContinuousWithinAt f.rightLim (Ici x) x := by
+  have : Tendsto f.rightLim (𝓝[>] x) (𝓝 (f.rightLim.rightLim x)) := hf.rightLim.tendsto_rightLim x
+  rw [rightLim_rightLim (hf.tendsto_rightLim x)] at this
+  exact continuousWithinAt_Ioi_iff_Ici.1 this
 
 /-! ### Limits of bounded variation functions as `± ∞` -/
 
@@ -1130,7 +1194,11 @@ theorem _root_.BoundedVariationOn.tendsto_eVariationOn_Iic_zero
     ext y
     rw [Ici_toDual, ← preimage_inter, comp_ofDual]
   rw [this]
-  exact hf.ofDual.tendsto_eVariationOn_Ici_zero
+  have h := hf.ofDual.tendsto_eVariationOn_Ici_zero
+  have himg : toDual '' s = ofDual ⁻¹' s := by ext x; simp
+  rw [← himg, ← Filter.map_principal, ← map_toDual_atBot,
+    ← Filter.map_inf toDual.injective, tendsto_map'_iff] at h
+  simpa only [Function.comp_def, himg] using h
 
 /-- A bounded variation function has a limit at `+∞`. -/
 theorem _root_.BoundedVariationOn.exists_tendsto_atTop [CompleteSpace M] [hM : Nonempty M]
@@ -1144,8 +1212,12 @@ theorem _root_.BoundedVariationOn.exists_tendsto_atTop [CompleteSpace M] [hM : N
 /-- A bounded variation function has a limit at `-∞`. -/
 theorem _root_.BoundedVariationOn.exists_tendsto_atBot [CompleteSpace M] [hM : Nonempty M]
     {f : α → M} {s : Set α} (hf : BoundedVariationOn f s) :
-    ∃ l, Tendsto f (𝓟 s ⊓ atBot) (𝓝 l) :=
-  hf.ofDual.exists_tendsto_atTop
+    ∃ l, Tendsto f (𝓟 s ⊓ atBot) (𝓝 l) := by
+  obtain ⟨l, hl⟩ := hf.ofDual.exists_tendsto_atTop
+  have himg : toDual '' s = ofDual ⁻¹' s := by ext x; simp
+  rw [← himg, ← Filter.map_principal, ← map_toDual_atBot,
+    ← Filter.map_inf toDual.injective, tendsto_map'_iff] at hl
+  exact ⟨l, hl⟩
 
 theorem _root_.BoundedVariationOn.tendsto_atTop_limUnder [CompleteSpace M] [hM : Nonempty M]
     {f : α → M} (hf : BoundedVariationOn f univ) :

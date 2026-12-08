@@ -73,9 +73,27 @@ theorem comap_coe_nhdsLT_eq_atTop_iff :
 theorem comap_coe_nhdsGT_eq_atBot_iff :
     comap ((↑) : s → X) (𝓝[>] b) = atBot ↔
       s ⊆ Ioi b ∧ (s.Nonempty → ∀ a > b, (s ∩ Ioo b a).Nonempty) := by
-  refine comap_coe_nhdsLT_eq_atTop_iff (s := OrderDual.ofDual ⁻¹' s) (b := OrderDual.toDual b)
-    |>.trans ?_
-  simp [← preimage_inter, ofDual.surjective]
+  let e : s → ofDual ⁻¹' s := fun x => ⟨toDual x.1, x.2⟩
+  have he_surj : Function.Surjective e := fun ⟨x, hx⟩ => ⟨⟨ofDual x, hx⟩, rfl⟩
+  have h1 : comap ((↑) : s → X) (𝓝[>] b) =
+      comap e (comap ((↑) : (ofDual ⁻¹' s) → Xᵒᵈ) (𝓝[<] toDual b)) := by
+    have hIio : Iio (toDual b) = ofDual ⁻¹' Ioi b := rfl
+    rw [comap_comap, nhdsWithin, nhdsWithin, nhds_induced, hIio, ← comap_principal, ← comap_inf,
+      comap_comap]
+    rfl
+  have h2 : (atBot : Filter s) = comap e atTop := by
+    rcases isEmpty_or_nonempty s with hs | hs
+    · have : IsEmpty (ofDual ⁻¹' s) := ⟨fun x => hs.false ⟨ofDual x.1, x.2⟩⟩
+      simp [Filter.filter_eq_bot_of_isEmpty]
+    · apply le_antisymm
+      · exact tendsto_iff_comap.mp <| tendsto_atTop.mpr fun (a : ofDual ⁻¹' s) =>
+          (eventually_le_atBot (⟨ofDual a.1, a.2⟩ : s)).mono fun _ hx => hx
+      · intro t ht
+        rw [Filter.mem_comap]
+        rcases Filter.mem_atBot_sets.mp ht with ⟨a, ha⟩
+        exact ⟨Ici (e a), Filter.Ici_mem_atTop _, fun x hx => ha x hx⟩
+  rw [h1, h2, (Filter.comap_injective he_surj).eq_iff, comap_coe_nhdsLT_eq_atTop_iff]
+  simp [← preimage_inter, ofDual.surjective, OrderDual.forall]
 
 theorem comap_coe_nhdsLT_of_Ioo_subset (hsb : s ⊆ Iio b) (hs : s.Nonempty → ∃ a < b, Ioo a b ⊆ s)
     (hb : IsSuccPrelimit b := by exact .of_dense _) :
@@ -90,8 +108,12 @@ theorem comap_coe_nhdsLT_of_Ioo_subset (hsb : s ⊆ Iio b) (hs : s.Nonempty → 
 theorem comap_coe_nhdsGT_of_Ioo_subset (hsa : s ⊆ Ioi a) (hs : s.Nonempty → ∃ b > a, Ioo a b ⊆ s)
     (ha : IsPredPrelimit a := by exact .of_dense _) :
     comap ((↑) : s → X) (𝓝[>] a) = atBot := by
-  refine comap_coe_nhdsLT_of_Ioo_subset (show ofDual ⁻¹' s ⊆ Iio (toDual a) from hsa) ?_ ha.dual
-  simpa only [OrderDual.exists, Ioo_toDual]
+  rw [comap_coe_nhdsGT_eq_atBot_iff]
+  refine ⟨hsa, fun hsne b hb ↦ ?_⟩
+  rcases hs hsne with ⟨c, hac, hcs⟩
+  rcases ha.nonempty_Ioo_of_lt (lt_min hb hac) with ⟨x, hax, hxb⟩
+  rw [lt_min_iff] at hxb
+  exact ⟨x, hcs ⟨hax, hxb.2⟩, hax, hxb.1⟩
 
 theorem map_coe_atTop_of_Ioo_subset (hsb : s ⊆ Iio b) (hs : ∀ a' < b, ∃ a < b, Ioo a b ⊆ s)
     (hb : IsSuccPrelimit b := by exact .of_dense _) :
@@ -106,9 +128,12 @@ theorem map_coe_atTop_of_Ioo_subset (hsb : s ⊆ Iio b) (hs : ∀ a' < b, ∃ a 
 theorem map_coe_atBot_of_Ioo_subset (hsa : s ⊆ Ioi a) (hs : ∀ b' > a, ∃ b > a, Ioo a b ⊆ s)
     (ha : IsPredPrelimit a := by exact .of_dense _) :
     map ((↑) : s → X) atBot = 𝓝[>] a := by
-  refine map_coe_atTop_of_Ioo_subset (s := ofDual ⁻¹' s) (b := toDual a) hsa ?_ ha.dual
-  intro b' hb'
-  simpa [OrderDual.exists] using hs (ofDual b') hb'
+  rcases eq_empty_or_nonempty (Ioi a) with (ha' | ⟨b, hb⟩)
+  · have : IsEmpty s := ⟨fun x => ha'.subset (hsa x.2)⟩
+    rw [filter_eq_bot_of_isEmpty atBot, Filter.map_bot, ha', nhdsWithin_empty]
+  · rw [← comap_coe_nhdsGT_of_Ioo_subset hsa (fun _ => hs b hb) ha, map_comap_of_mem]
+    rw [Subtype.range_val]
+    exact (mem_nhdsGT_iff_exists_Ioo_subset' hb).2 (hs b hb)
 
 /-- The `atTop` filter for an open interval `Ioo a b` comes from the left-neighbourhoods filter at
 the right endpoint in the ambient order. -/
@@ -134,7 +159,7 @@ theorem comap_coe_Ioi_nhdsGT (a : X) (ha : IsPredPrelimit a := by exact .of_dens
 @[simp]
 theorem comap_coe_Iio_nhdsLT (a : X) (ha : IsSuccPrelimit a := by exact .of_dense _) :
     comap ((↑) : Iio a → X) (𝓝[<] a) = atTop :=
-  comap_coe_Ioi_nhdsGT (toDual a) ha.dual
+  comap_coe_nhdsLT_of_Ioo_subset Subset.rfl (fun ⟨x, hx⟩ => ⟨x, hx, Ioo_subset_Iio_self⟩) ha
 
 @[simp]
 theorem map_coe_Ioo_atTop (h : a < b) (hb : IsSuccPrelimit b := by exact .of_dense _) :
@@ -154,7 +179,7 @@ theorem map_coe_Ioi_atBot (a : X) (ha : IsPredPrelimit a := by exact .of_dense _
 @[simp]
 theorem map_coe_Iio_atTop (a : X) (ha : IsSuccPrelimit a := by exact .of_dense _) :
     map ((↑) : Iio a → X) atTop = 𝓝[<] a :=
-  map_coe_Ioi_atBot (toDual a) ha.dual
+  map_coe_atTop_of_Ioo_subset Subset.rfl (fun b hb => ⟨b, hb, Ioo_subset_Iio_self⟩) ha
 
 variable {α : Type*} {l : Filter α} {f : X → α}
 

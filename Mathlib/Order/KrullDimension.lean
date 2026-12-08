@@ -100,7 +100,7 @@ The definition of `coheight` is via the `height` in the dual order, in order to 
 theorems between `height` and `coheight`. See `coheight_eq` for the definition with a
 series ordered by `<` and beginning with `a`.
 -/
-noncomputable def coheight {α : Type*} [Preorder α] (a : α) : ℕ∞ := height (α := αᵒᵈ) a
+noncomputable def coheight {α : Type*} [Preorder α] (a : α) : ℕ∞ := height (OrderDual.toDual a)
 
 end definitions
 
@@ -114,10 +114,61 @@ variable {α β : Type*}
 
 variable [Preorder α] [Preorder β]
 
+private def ltSeriesDualEquiv {α : Type*} [Preorder α] : LTSeries αᵒᵈ ≃ LTSeries α where
+  toFun p := ⟨p.length, fun i => OrderDual.ofDual (p.reverse i), fun i => p.reverse.step i⟩
+  invFun p := ⟨p.length, fun i => OrderDual.toDual (p.reverse i), fun i => p.reverse.step i⟩
+  left_inv p := by
+    cases p
+    simp [RelSeries.reverse]
+  right_inv p := by
+    cases p
+    simp [RelSeries.reverse]
+
+@[simp] private lemma ltSeriesDualEquiv_length (p : LTSeries αᵒᵈ) :
+    (ltSeriesDualEquiv p).length = p.length := rfl
+
+@[simp] private lemma ltSeriesDualEquiv_symm_length (p : LTSeries α) :
+    (ltSeriesDualEquiv.symm p).length = p.length := rfl
+
+@[simp] private lemma ltSeriesDualEquiv_apply (p : LTSeries αᵒᵈ) (i : Fin (p.length + 1)) :
+    ltSeriesDualEquiv p i = OrderDual.ofDual (p i.rev) := rfl
+
+@[simp] private lemma ltSeriesDualEquiv_symm_apply (p : LTSeries α) (i : Fin (p.length + 1)) :
+    ltSeriesDualEquiv.symm p i = OrderDual.toDual (p i.rev) := rfl
+
+@[simp] private lemma ltSeriesDualEquiv_head (p : LTSeries αᵒᵈ) :
+    (ltSeriesDualEquiv p).head = OrderDual.ofDual p.last := by
+  change OrderDual.ofDual (p (Fin.rev 0)) = OrderDual.ofDual (p (Fin.last _))
+  simp
+
+@[simp] private lemma ltSeriesDualEquiv_last (p : LTSeries αᵒᵈ) :
+    (ltSeriesDualEquiv p).last = OrderDual.ofDual p.head := by
+  change OrderDual.ofDual (p (Fin.rev (Fin.last _))) = OrderDual.ofDual (p 0)
+  simp
+
+@[simp] private lemma ltSeriesDualEquiv_symm_head (p : LTSeries α) :
+    (ltSeriesDualEquiv.symm p).head = OrderDual.toDual p.last := by
+  change OrderDual.toDual (p (Fin.rev 0)) = OrderDual.toDual (p (Fin.last _))
+  simp
+
+@[simp] private lemma ltSeriesDualEquiv_symm_last (p : LTSeries α) :
+    (ltSeriesDualEquiv.symm p).last = OrderDual.toDual p.head := by
+  change OrderDual.toDual (p (Fin.rev (Fin.last _))) = OrderDual.toDual (p 0)
+  simp
+
 @[simp] lemma height_toDual (x : α) : height (OrderDual.toDual x) = coheight x := rfl
-@[simp] lemma height_ofDual (x : αᵒᵈ) : height (OrderDual.ofDual x) = coheight x := rfl
-@[simp] lemma coheight_toDual (x : α) : coheight (OrderDual.toDual x) = height x := rfl
-@[simp] lemma coheight_ofDual (x : αᵒᵈ) : coheight (OrderDual.ofDual x) = height x := rfl
+
+@[simp] lemma coheight_ofDual (x : αᵒᵈ) : coheight (OrderDual.ofDual x) = height x := by
+  rw [coheight, OrderDual.toDual_ofDual]
+
+@[simp] lemma coheight_toDual (x : α) : coheight (OrderDual.toDual x) = height x := by
+  rw [coheight, height, height]
+  apply Equiv.iSup_congr (ltSeriesDualEquiv.trans ltSeriesDualEquiv)
+  intro p
+  simp [OrderDual.le_toDual, OrderDual.toDual_le]
+
+@[simp] lemma height_ofDual (x : αᵒᵈ) : height (OrderDual.ofDual x) = coheight x := by
+  rw [← coheight_toDual, OrderDual.toDual_ofDual]
 
 /--
 The **coheight** of an element `a` in a preorder `α` is the supremum of the rightmost index of all
@@ -128,9 +179,10 @@ dual order, in order to easily transfer theorems between `height` and `coheight`
 -/
 lemma coheight_eq (a : α) :
     coheight a = ⨆ (p : LTSeries α) (_ : a ≤ p.head), (p.length : ℕ∞) := by
-  apply Equiv.iSup_congr ⟨RelSeries.reverse, RelSeries.reverse, fun _ ↦ RelSeries.reverse_reverse _,
-    fun _ ↦ RelSeries.reverse_reverse _⟩
-  congr! 1
+  rw [coheight, height]
+  apply Equiv.iSup_congr ltSeriesDualEquiv
+  intro p
+  simp [OrderDual.le_toDual]
 
 lemma height_le_iff {a : α} {n : ℕ∞} :
     height a ≤ n ↔ ∀ ⦃p : LTSeries α⦄, p.last ≤ a → p.length ≤ n := by
@@ -171,18 +223,18 @@ lemma height_eq_iSup_last_eq (a : α) :
   intro n
   rw [height_le_iff', iSup₂_le_iff]
 
-set_option backward.isDefEq.respectTransparency false in
 /--
 Alternative definition of coheight, with the supremum only ranging over those series
 that begin at `a`.
 -/
 lemma coheight_eq_iSup_head_eq (a : α) :
     coheight a = ⨆ (p : LTSeries α) (_ : p.head = a), ↑(p.length) := by
-  change height (α := αᵒᵈ) a = ⨆ (p : LTSeries α) (_ : p.head = a), ↑(p.length)
-  rw [height_eq_iSup_last_eq]
-  apply Equiv.iSup_congr ⟨RelSeries.reverse, RelSeries.reverse, fun _ ↦ RelSeries.reverse_reverse _,
-    fun _ ↦ RelSeries.reverse_reverse _⟩
-  simp
+  rw [coheight, height_eq_iSup_last_eq]
+  apply Equiv.iSup_congr ltSeriesDualEquiv
+  intro p
+  simp only [ltSeriesDualEquiv_head, ltSeriesDualEquiv_length]
+  refine iSup_congr_Prop ⟨fun h => by rw [← h, OrderDual.toDual_ofDual],
+    fun h => by rw [h, OrderDual.ofDual_toDual]⟩ fun _ => rfl
 
 /--
 Variant of `coheight_le_iff` ranging only over those series that begin exactly on `a`.
@@ -212,10 +264,9 @@ lemma length_le_height {p : LTSeries α} {x : α} (hlast : p.last ≤ x) :
     simp [p']
   · simp_all
 
-set_option backward.isDefEq.respectTransparency false in
 lemma length_le_coheight {x : α} {p : LTSeries α} (hhead : x ≤ p.head) :
     p.length ≤ coheight x :=
-  length_le_height (α := αᵒᵈ) (p := p.reverse) (by simpa)
+  length_le_height (p := ltSeriesDualEquiv.symm p) (by simpa using hhead)
 
 /--
 The height of the last element in a series is larger or equal to the length of the series.
@@ -239,7 +290,7 @@ lemma index_le_height (p : LTSeries α) (i : Fin (p.length + 1)) : i ≤ height 
 The coheight of an element in a series is larger or equal to its reverse index in the series.
 -/
 lemma rev_index_le_coheight (p : LTSeries α) (i : Fin (p.length + 1)) : i.rev ≤ coheight (p i) := by
-  simpa using! index_le_height (α := αᵒᵈ) p.reverse i.rev
+  simpa using index_le_height (ltSeriesDualEquiv.symm p) i.rev
 
 /--
 In a maximally long series, i.e one as long as the height of the last element, the height of each
@@ -254,14 +305,14 @@ lemma height_eq_index_of_length_eq_height_last {p : LTSeries α} (h : p.length =
   norm_cast at *
   lia
 
-set_option backward.isDefEq.respectTransparency false in
 /--
 In a maximally long series, i.e one as long as the coheight of the first element, the coheight of
 each element is its reverse index in the series.
 -/
 lemma coheight_eq_index_of_length_eq_head_coheight {p : LTSeries α} (h : p.length = coheight p.head)
     (i : Fin (p.length + 1)) : coheight (p i) = i.rev := by
-  simpa using! height_eq_index_of_length_eq_height_last (α := αᵒᵈ) (p := p.reverse) (by simpa) i.rev
+  simpa using height_eq_index_of_length_eq_height_last (p := ltSeriesDualEquiv.symm p)
+    (by simpa using h) i.rev
 
 @[gcongr]
 lemma height_mono : Monotone (α := α) height :=
@@ -269,7 +320,7 @@ lemma height_mono : Monotone (α := α) height :=
 
 @[gcongr]
 lemma coheight_anti : Antitone (α := α) coheight :=
-  (height_mono (α := αᵒᵈ)).dual_left
+  fun _ _ hab ↦ height_mono (OrderDual.toDual_le_toDual.mpr hab)
 
 private lemma height_add_const (a : α) (n : ℕ∞) :
     height a + n = ⨆ (p : LTSeries α) (_ : p.last = a), p.length + n := by
@@ -300,7 +351,7 @@ lemma height_add_one_le {a b : α} (hab : a < b) : height a + 1 ≤ height b := 
 /-- For elements of finite height, `coheight` is strictly antitone. -/
 @[gcongr] lemma coheight_strictAnti {x y : α} (hyx : y < x) (hfin : coheight x < ⊤) :
     coheight x < coheight y :=
-  height_strictMono (α := αᵒᵈ) hyx hfin
+  height_strictMono (OrderDual.toDual_lt_toDual.mpr hyx) hfin
 
 lemma coheight_add_one_le {a b : α} (hab : b < a) : coheight a + 1 ≤ coheight b := by
   cases hfin : coheight a with
@@ -323,9 +374,9 @@ lemma height_le_height_apply_of_strictMono (f : α → β) (hf : StrictMono f) (
   apply le_iSup₂_of_le (p.map f hf) (by simp [hlast]) (by simp)
 
 lemma coheight_le_coheight_apply_of_strictMono (f : α → β) (hf : StrictMono f) (x : α) :
-    coheight x ≤ coheight (f x) := by
-  apply height_le_height_apply_of_strictMono (α := αᵒᵈ)
-  exact fun _ _ h ↦ hf h
+    coheight x ≤ coheight (f x) :=
+  height_le_height_apply_of_strictMono (OrderDual.toDual ∘ f ∘ OrderDual.ofDual)
+    (strictMono_dual_iff.mpr hf) (OrderDual.toDual x)
 
 lemma coheight_eq_of_strictMono (f : α → β) (hf : StrictMono f)
     (h : ∀ a : α, ∀ b : β, f a < b → ∃ (a' : α), a < a' ∧ f a' = b) (a : α) :
@@ -344,8 +395,12 @@ lemma height_eq_of_strictMono (f : α → β) (hf : StrictMono f)
     (h : ∀ a : α, ∀ b : β, b < f a → ∃ (a' : α), a' < a ∧ f a' = b) (a : α) :
     height a = height (f a) := by
   have : coheight (OrderDual.toDual a) = coheight (OrderDual.toDual (f a)) :=
-    coheight_eq_of_strictMono (α := αᵒᵈ) (β := βᵒᵈ) (f := OrderDual.toDual ∘ f ∘ OrderDual.toDual)
-    (strictMono_dual_iff.mp hf) (fun a b hab ↦ h a b hab) _
+    coheight_eq_of_strictMono (α := αᵒᵈ) (β := βᵒᵈ) (f := OrderDual.toDual ∘ f ∘ OrderDual.ofDual)
+      (strictMono_dual_iff.mpr hf)
+      (fun a b hab ↦ by
+        obtain ⟨a', ha'a, ha'⟩ := h (OrderDual.ofDual a) (OrderDual.ofDual b) hab
+        exact ⟨OrderDual.toDual a', ha'a, by simpa using congrArg OrderDual.toDual ha'⟩)
+      (OrderDual.toDual a)
   simpa [Order.coheight_toDual] using this
 
 @[simp]
@@ -355,7 +410,7 @@ lemma height_orderIso (f : α ≃o β) (x : α) : height (f x) = height x := by
   · exact height_le_height_apply_of_strictMono _ f.strictMono x
 
 lemma coheight_orderIso (f : α ≃o β) (x : α) : coheight (f x) = coheight x :=
-  height_orderIso (α := αᵒᵈ) f.dual x
+  height_orderIso f.dual (OrderDual.toDual x)
 
 private lemma exists_eq_iSup_of_iSup_eq_coe {α : Type*} [Nonempty α] {f : α → ℕ∞} {n : ℕ}
     (h : (⨆ x, f x) = n) : ∃ x, f x = n := by
@@ -389,8 +444,8 @@ lemma exists_series_of_le_height (a : α) {n : ℕ} (h : n ≤ height a) :
 
 lemma exists_series_of_le_coheight (a : α) {n : ℕ} (h : n ≤ coheight a) :
     ∃ p : LTSeries α, p.head = a ∧ p.length = n := by
-  obtain ⟨p, hp, hl⟩ := exists_series_of_le_height (α := αᵒᵈ) a h
-  exact ⟨p.reverse, by simpa, by simpa⟩
+  obtain ⟨p, hp, hl⟩ := exists_series_of_le_height (OrderDual.toDual a) h
+  exact ⟨ltSeriesDualEquiv p, by simpa using congrArg OrderDual.ofDual hp, hl⟩
 
 /-- For an element of finite height there exists a series ending in that element of that height. -/
 lemma exists_series_of_height_eq_coe (a : α) {n : ℕ} (h : height a = n) :
@@ -421,8 +476,9 @@ lemma height_eq_iSup_lt_height (x : α) : height x = ⨆ y < x, height y + 1 := 
 /--
 Another characterization of coheight, based on the supremum of the coheights of elements above.
 -/
-lemma coheight_eq_iSup_gt_coheight (x : α) : coheight x = ⨆ y > x, coheight y + 1 :=
-  height_eq_iSup_lt_height (α := αᵒᵈ) x
+lemma coheight_eq_iSup_gt_coheight (x : α) : coheight x = ⨆ y > x, coheight y + 1 := by
+  rw [coheight, height_eq_iSup_lt_height]
+  exact OrderDual.toDual.iSup_comp.symm.trans (by simp)
 
 lemma height_le_coe_iff {x : α} {n : ℕ} : height x ≤ n ↔ ∀ y < x, height y < n := by
   conv_lhs => rw [height_eq_iSup_lt_height, iSup₂_le_iff]
@@ -431,8 +487,8 @@ lemma height_le_coe_iff {x : α} {n : ℕ} : height x ≤ n ↔ ∀ y < x, heigh
   · simp
   · norm_cast
 
-lemma coheight_le_coe_iff {x : α} {n : ℕ} : coheight x ≤ n ↔ ∀ y > x, coheight y < n :=
-  height_le_coe_iff (α := αᵒᵈ)
+lemma coheight_le_coe_iff {x : α} {n : ℕ} : coheight x ≤ n ↔ ∀ y > x, coheight y < n := by
+  simpa using (height_le_coe_iff (x := OrderDual.toDual x) (n := n)).trans OrderDual.forall
 
 /--
 The height of an element is infinite iff there exist series of arbitrary length ending in that
@@ -450,15 +506,18 @@ lemma height_eq_top_iff {x : α} :
     obtain ⟨p, hlast, hp⟩ := h (n + 1)
     exact ⟨p.length, ⟨⟨⟨p, hlast⟩, by simp [hp]⟩, by simp [hp]⟩⟩
 
-set_option backward.isDefEq.respectTransparency false in
 /--
 The coheight of an element is infinite iff there exist series of arbitrary length ending in that
 element.
 -/
 lemma coheight_eq_top_iff {x : α} :
     coheight x = ⊤ ↔ ∀ n, ∃ p : LTSeries α, p.head = x ∧ p.length = n := by
-  convert! height_eq_top_iff (α := αᵒᵈ) (x := x) using 2 with n
-  constructor <;> (intro ⟨p, hp, hl⟩; use p.reverse; constructor <;> simpa)
+  rw [coheight, height_eq_top_iff]
+  refine forall_congr' fun n => ⟨?_, ?_⟩
+  · rintro ⟨p, hp, hl⟩
+    exact ⟨ltSeriesDualEquiv p, by simpa using congrArg OrderDual.ofDual hp, hl⟩
+  · rintro ⟨p, hp, hl⟩
+    exact ⟨ltSeriesDualEquiv.symm p, by simpa using congrArg OrderDual.toDual hp, hl⟩
 
 /-- The elements of height zero are the minimal elements. -/
 @[simp] lemma height_eq_zero {x : α} : height x = 0 ↔ IsMin x := by
@@ -467,8 +526,8 @@ lemma coheight_eq_top_iff {x : α} :
 protected alias ⟨_, IsMin.height_eq_zero⟩ := height_eq_zero
 
 /-- The elements of coheight zero are the maximal elements. -/
-@[simp] lemma coheight_eq_zero {x : α} : coheight x = 0 ↔ IsMax x :=
-  height_eq_zero (α := αᵒᵈ)
+@[simp] lemma coheight_eq_zero {x : α} : coheight x = 0 ↔ IsMax x := by
+  simpa using height_eq_zero (x := OrderDual.toDual x)
 
 protected alias ⟨_, IsMax.coheight_eq_zero⟩ := coheight_eq_zero
 
@@ -510,8 +569,8 @@ lemma coe_lt_height_iff {x : α} {n : ℕ} (hfin : height x < ⊤) :
     hy ▸ height_strictMono hyx (lt_of_le_of_lt (height_mono hyx.le) hfin)
 
 lemma coe_lt_coheight_iff {x : α} {n : ℕ} (hfin : coheight x < ⊤) :
-    n < coheight x ↔ ∃ y > x, coheight y = n :=
-  coe_lt_height_iff (α := αᵒᵈ) hfin
+    n < coheight x ↔ ∃ y > x, coheight y = n := by
+  simpa using (coe_lt_height_iff (x := OrderDual.toDual x) hfin).trans OrderDual.exists
 
 lemma height_eq_coe_add_one_iff {x : α} {n : ℕ} :
     height x = n + 1 ↔ height x < ⊤ ∧ (∃ y < x, height y = n) ∧ (∀ y < x, height y ≤ n) := by
@@ -527,8 +586,9 @@ lemma height_eq_coe_add_one_iff {x : α} {n : ℕ} :
 
 lemma coheight_eq_coe_add_one_iff {x : α} {n : ℕ} :
     coheight x = n + 1 ↔
-      coheight x < ⊤ ∧ (∃ y > x, coheight y = n) ∧ (∀ y > x, coheight y ≤ n) :=
-  height_eq_coe_add_one_iff (α := αᵒᵈ)
+      coheight x < ⊤ ∧ (∃ y > x, coheight y = n) ∧ (∀ y > x, coheight y ≤ n) := by
+  simpa [OrderDual.exists, OrderDual.forall] using
+    height_eq_coe_add_one_iff (x := OrderDual.toDual x) (n := n)
 
 lemma height_eq_coe_iff {x : α} {n : ℕ} :
     height x = n ↔
@@ -548,8 +608,10 @@ lemma height_eq_coe_iff {x : α} {n : ℕ} :
 
 lemma coheight_eq_coe_iff {x : α} {n : ℕ} :
     coheight x = n ↔
-      coheight x < ⊤ ∧ (n = 0 ∨ ∃ y > x, coheight y = (n : ℕ∞) - 1) ∧ (∀ y > x, coheight y < n) :=
-  height_eq_coe_iff (α := αᵒᵈ)
+      coheight x < ⊤ ∧ (n = 0 ∨ ∃ y > x, coheight y = (n : ℕ∞) - 1) ∧
+        (∀ y > x, coheight y < n) := by
+  simpa [OrderDual.exists, OrderDual.forall] using
+    height_eq_coe_iff (x := OrderDual.toDual x) (n := n)
 
 /-- The elements of finite height `n` are the minimal elements among those of height `≥ n`. -/
 lemma height_eq_coe_iff_minimal_le_height {a : α} {n : ℕ} :
@@ -568,8 +630,9 @@ lemma height_eq_coe_iff_minimal_le_height {a : α} {n : ℕ} :
 
 /-- The elements of finite coheight `n` are the maximal elements among those of coheight `≥ n`. -/
 lemma coheight_eq_coe_iff_maximal_le_coheight {a : α} {n : ℕ} :
-    coheight a = n ↔ Maximal (fun y => n ≤ coheight y) a :=
-  height_eq_coe_iff_minimal_le_height (α := αᵒᵈ)
+    coheight a = n ↔ Maximal (fun y => n ≤ coheight y) a := by
+  simpa [Maximal, Minimal, OrderDual.forall] using
+    height_eq_coe_iff_minimal_le_height (a := OrderDual.toDual a) (n := n)
 
 lemma one_lt_height_iff {x : α} : 1 < Order.height x ↔ ∃ y z, z < y ∧ y < x := by
   rw [← ENat.add_one_le_iff ENat.one_ne_top, one_add_one_eq_two]
@@ -762,8 +825,8 @@ lemma krullDim_eq_of_orderIso (f : α ≃o β) : krullDim α = krullDim β :=
     krullDim_le_of_strictMono _ f.symm.strictMono
 
 @[simp] lemma krullDim_orderDual : krullDim αᵒᵈ = krullDim α :=
-  le_antisymm (iSup_le fun i ↦ le_sSup ⟨i.reverse, rfl⟩) <|
-    iSup_le fun i ↦ le_sSup ⟨i.reverse, rfl⟩
+  le_antisymm (iSup_le fun i ↦ le_sSup ⟨ltSeriesDualEquiv i, rfl⟩) <|
+    iSup_le fun i ↦ le_sSup ⟨ltSeriesDualEquiv.symm i, rfl⟩
 
 lemma height_le_krullDim (a : α) : height a ≤ krullDim α := by
   have : Nonempty α := ⟨a⟩
@@ -772,7 +835,7 @@ lemma height_le_krullDim (a : α) : height a ≤ krullDim α := by
   exact height_le fun p _ ↦ le_iSup_of_le p le_rfl
 
 lemma coheight_le_krullDim (a : α) : coheight a ≤ krullDim α := by
-  simpa using! height_le_krullDim (α := αᵒᵈ) a
+  simpa using height_le_krullDim (OrderDual.toDual a)
 
 @[simp]
 lemma _root_.LTSeries.height_last_longestOf [FiniteDimensionalOrder α] :
@@ -812,7 +875,8 @@ version, with the coercion under the supremum.
 -/
 lemma krullDim_eq_iSup_coheight_of_nonempty [Nonempty α] :
     krullDim α = ↑(⨆ (a : α), coheight a) := by
-  simpa using! krullDim_eq_iSup_height_of_nonempty (α := αᵒᵈ)
+  simpa [← OrderDual.toDual.iSup_comp] using
+    krullDim_eq_iSup_height_of_nonempty (α := αᵒᵈ)
 
 /--
 The Krull dimension is the supremum of the elements' height plus coheight.
@@ -871,7 +935,7 @@ lemma height_top_eq_krullDim [OrderTop α] : height (⊤ : α) = krullDim α := 
 
 @[simp] -- not as useful as a simp lemma as it looks, due to the coe on the left
 lemma coheight_bot_eq_krullDim [OrderBot α] : coheight (⊥ : α) = krullDim α := by
-  rw [← krullDim_orderDual]
+  rw [← krullDim_orderDual, coheight, OrderDual.toDual_bot]
   exact height_top_eq_krullDim (α := αᵒᵈ)
 
 lemma height_eq_krullDim_Iic (x : α) : (height x : ℕ∞) = krullDim (Set.Iic x) := by
@@ -890,8 +954,16 @@ lemma height_eq_krullDim_Iic (x : α) : (height x : ℕ∞) = krullDim (Set.Iic 
 
 lemma coheight_eq_krullDim_Ici {α : Type*} [Preorder α] (x : α) :
     (coheight x : ℕ∞) = krullDim (Set.Ici x) := by
-  rw [coheight, ← krullDim_orderDual, Order.krullDim_eq_of_orderIso (OrderIso.refl _)]
-  exact height_eq_krullDim_Iic _
+  let e : (Set.Ici x)ᵒᵈ ≃o Set.Iic (OrderDual.toDual x) :=
+    { toFun a := ⟨OrderDual.toDual (OrderDual.ofDual a).1,
+        OrderDual.toDual_le_toDual.mpr (OrderDual.ofDual a).2⟩
+      invFun a := OrderDual.toDual ⟨OrderDual.ofDual a.1,
+        OrderDual.le_toDual.mp a.2⟩
+      left_inv _ := rfl
+      right_inv _ := rfl
+      map_rel_iff' := Iff.rfl }
+  rw [coheight, ← krullDim_orderDual, Order.krullDim_eq_of_orderIso e]
+  exact height_eq_krullDim_Iic (OrderDual.toDual x)
 
 end krullDim
 
@@ -974,9 +1046,9 @@ variable {α : Type*} [Preorder α]
       apply hstrictmono
       lia
 
-@[simp] lemma height_of_noMinOrder [NoMinOrder α] (a : α) : height a = ⊤ :=
+@[simp] lemma height_of_noMinOrder [NoMinOrder α] (a : α) : height a = ⊤ := by
   -- Implementation note: Here it's a bit easier to define the coheight variant first
-  coheight_of_noMaxOrder (α := αᵒᵈ) a
+  simpa only [coheight_toDual] using coheight_of_noMaxOrder (OrderDual.toDual a)
 
 @[simp] lemma krullDim_of_noMaxOrder [Nonempty α] [NoMaxOrder α] : krullDim α = ⊤ := by
   simp [krullDim_eq_iSup_coheight, coheight_of_noMaxOrder]
@@ -1025,7 +1097,7 @@ set_option backward.isDefEq.respectTransparency false in
 @[simp] lemma coheight_coe_withTop (x : α) : coheight (x : WithTop α) = coheight x + 1 := by
   have := height_coe_withBot (OrderDual.toDual x)
   rw [← height_orderIso (WithBot.toDualTopEquiv (α := α))] at this
-  exact this
+  simpa [WithBot.toDualTopEquiv] using this
 
 @[simp] lemma height_coe_withTop (x : α) : height (x : WithTop α) = height x := by
   apply le_antisymm
@@ -1068,7 +1140,7 @@ lemma coheight_zero_of_coheight_one_of_strictMono
 @[simp] lemma coheight_coe_withBot (x : α) : coheight (x : WithBot α) = coheight x := by
   have := height_coe_withTop (OrderDual.toDual x)
   rw [← height_orderIso (WithTop.toDualBotEquiv (α := α))] at this
-  exact this
+  simpa [WithTop.toDualBotEquiv] using this
 
 @[simp] lemma krullDim_WithTop [Nonempty α] : krullDim (WithTop α) = krullDim α + 1 := by
   rw [← height_top_eq_krullDim, krullDim_eq_iSup_height_of_nonempty, height_eq_iSup_lt_height]
@@ -1146,7 +1218,17 @@ lemma coheight_le_of_krullDim_preimage_le (x : α) :
     Order.coheight x ≤ (m + 1) * Order.coheight (f x) + m := by
   rw [Order.coheight, Order.coheight]
   apply height_le_of_krullDim_preimage_le (f := f.dual)
-  exact fun x ↦ le_of_eq_of_le (krullDim_orderDual (α := f ⁻¹' {x})) (h x)
+  intro y
+  let e : (f.dual ⁻¹' {y}) ≃o (f ⁻¹' {OrderDual.ofDual y})ᵒᵈ :=
+    { toFun a := OrderDual.toDual ⟨OrderDual.ofDual a.1, by
+        simpa [OrderHom.dual] using congrArg OrderDual.ofDual a.2⟩
+      invFun a := ⟨OrderDual.toDual (OrderDual.ofDual a).1, by
+        simpa [OrderHom.dual] using congrArg OrderDual.toDual (OrderDual.ofDual a).2⟩
+      left_inv _ := rfl
+      right_inv _ := rfl
+      map_rel_iff' := Iff.rfl }
+  rw [krullDim_eq_of_orderIso e, krullDim_orderDual]
+  exact h (OrderDual.ofDual y)
 
 include f h in
 lemma krullDim_le_of_krullDim_preimage_le :

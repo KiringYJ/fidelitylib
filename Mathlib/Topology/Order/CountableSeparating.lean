@@ -49,7 +49,13 @@ instance range_Iio : HasCountableSeparatingOn X (· ∈ range Iio) s := by
       simpa [hxz, hzy.not_gt] using h (Iio z) (mem_image_of_mem _ (.inl hzs))
 
 instance range_Ioi : HasCountableSeparatingOn X (· ∈ range Ioi) s :=
-  .range_Iio (X := Xᵒᵈ)
+  let ⟨t, htc, ht_sub, ht⟩ := (range_Iio (X := Xᵒᵈ) (s := OrderDual.ofDual ⁻¹' s)).1
+  ⟨(fun u => OrderDual.toDual ⁻¹' u) '' t, htc.image _, by
+    rintro _ ⟨u, hu, rfl⟩
+    obtain ⟨a, rfl⟩ := ht_sub u hu
+    exact ⟨OrderDual.ofDual a, rfl⟩,
+    fun x hx y hy h => OrderDual.toDual.injective <| ht (OrderDual.toDual x) hx
+      (OrderDual.toDual y) hy fun u hu => h _ ⟨u, hu, rfl⟩⟩
 
 instance range_Iic : HasCountableSeparatingOn X (· ∈ range Iic) s :=
   let ⟨t, htc, ht_sub, ht⟩ := (range_Ioi (X := X) (s := s)).1
@@ -57,7 +63,9 @@ instance range_Iic : HasCountableSeparatingOn X (· ∈ range Iic) s :=
     by simpa [not_iff_not]⟩
 
 instance range_Ici : HasCountableSeparatingOn X (· ∈ range Ici) s :=
-  range_Iic (X := Xᵒᵈ)
+  let ⟨t, htc, ht_sub, ht⟩ := (range_Iio (X := X) (s := s)).1
+  ⟨compl '' t, htc.image _, by simpa [← compl_inj_iff (x := Iio _)] using ht_sub,
+    by simpa [not_iff_not]⟩
 
 end HasCountableSeparatingOn
 
@@ -72,9 +80,9 @@ lemma of_forall_eventually_le_iff (h : ∀ x, ∀ᶠ a in l, f a ≤ x ↔ g a �
   of_forall_separating_preimage (· ∈ range Iic) <| forall_mem_range.2 <| fun x ↦ .set_eq (h x)
 
 lemma of_forall_eventually_gt_iff (h : ∀ x, ∀ᶠ a in l, x < f a ↔ x < g a) : f =ᶠ[l] g :=
-  of_forall_eventually_lt_iff (X := Xᵒᵈ) h
+  of_forall_separating_preimage (· ∈ range Ioi) <| forall_mem_range.2 <| fun x ↦ .set_eq (h x)
 
 lemma of_forall_eventually_ge_iff (h : ∀ x, ∀ᶠ a in l, x ≤ f a ↔ x ≤ g a) : f =ᶠ[l] g :=
-  of_forall_eventually_le_iff (X := Xᵒᵈ) h
+  of_forall_separating_preimage (· ∈ range Ici) <| forall_mem_range.2 <| fun x ↦ .set_eq (h x)
 
 end Filter.EventuallyEq

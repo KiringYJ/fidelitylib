@@ -43,7 +43,14 @@ instance instIsCountablyGeneratedAtTopProd [Preorder α] [IsCountablyGenerated (
 
 @[to_dual]
 instance _root_.OrderDual.instIsCountablyGeneratedAtTop [Preorder α]
-    [IsCountablyGenerated (atBot : Filter α)] : IsCountablyGenerated (atTop : Filter αᵒᵈ) := ‹_›
+    [IsCountablyGenerated (atBot : Filter α)] : IsCountablyGenerated (atTop : Filter αᵒᵈ) := by
+  have h : (atTop : Filter αᵒᵈ) = comap OrderDual.ofDual (atBot : Filter α) := by
+    rw [atBot, atTop, comap_iInf, ← OrderDual.toDual.iInf_comp]
+    apply iInf_congr; intro a
+    rw [comap_principal]
+    rfl
+  rw [h]
+  infer_instance
 
 @[to_dual]
 lemma atTop_countable_basis [Preorder α] [IsDirectedOrder α] [Nonempty α] [Countable α] :
@@ -75,8 +82,10 @@ theorem exists_seq_monotone_tendsto_atTop_atTop (α : Type*) [Preorder α] [None
 
 theorem exists_seq_antitone_tendsto_atTop_atBot (α : Type*) [Preorder α] [Nonempty α]
     [IsCodirectedOrder α] [(atBot : Filter α).IsCountablyGenerated] :
-    ∃ xs : ℕ → α, Antitone xs ∧ Tendsto xs atTop atBot :=
-  exists_seq_monotone_tendsto_atTop_atTop αᵒᵈ
+    ∃ xs : ℕ → α, Antitone xs ∧ Tendsto xs atTop atBot := by
+  obtain ⟨xs, hmono, ht⟩ := exists_seq_monotone_tendsto_atTop_atTop αᵒᵈ
+  exact ⟨OrderDual.ofDual ∘ xs, fun _ _ h => hmono h,
+    tendsto_atBot.2 fun b => tendsto_atTop.1 ht (OrderDual.toDual b)⟩
 
 /-- An abstract version of continuity of sequentially continuous functions on metric spaces:
 if a filter `k` is countably generated then `Tendsto f k l` iff for every sequence `u`

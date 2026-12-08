@@ -153,20 +153,20 @@ section SemilatticeSup
 variable [SemilatticeSup α]
 
 @[to_dual (attr := simp)]
-theorem infIrred_toDual {a : α} : InfIrred (toDual a) ↔ SupIrred a :=
-  Iff.rfl
+theorem infIrred_toDual {a : α} : InfIrred (toDual a) ↔ SupIrred a := by
+  simp [InfIrred, SupIrred, OrderDual.forall, ← _root_.toDual_sup]
 
 @[to_dual (attr := simp)]
-theorem infPrime_toDual {a : α} : InfPrime (toDual a) ↔ SupPrime a :=
-  Iff.rfl
+theorem infPrime_toDual {a : α} : InfPrime (toDual a) ↔ SupPrime a := by
+  simp [InfPrime, SupPrime, OrderDual.forall, ← _root_.toDual_sup]
 
 @[to_dual (attr := simp)]
-theorem supIrred_ofDual {a : αᵒᵈ} : SupIrred (ofDual a) ↔ InfIrred a :=
-  Iff.rfl
+theorem supIrred_ofDual {a : αᵒᵈ} : SupIrred (ofDual a) ↔ InfIrred a := by
+  rw [← infIrred_toDual, toDual_ofDual]
 
 @[to_dual (attr := simp)]
-theorem supPrime_ofDual {a : αᵒᵈ} : SupPrime (ofDual a) ↔ InfPrime a :=
-  Iff.rfl
+theorem supPrime_ofDual {a : αᵒᵈ} : SupPrime (ofDual a) ↔ InfPrime a := by
+  rw [← infPrime_toDual, toDual_ofDual]
 
 @[to_dual] alias ⟨_, SupIrred.dual⟩ := infIrred_toDual
 

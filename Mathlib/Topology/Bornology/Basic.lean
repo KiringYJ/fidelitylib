@@ -316,18 +316,28 @@ end Bornology
 namespace OrderDual
 variable [Bornology α]
 
-instance instBornology : Bornology αᵒᵈ := ‹Bornology α›
+instance instBornology : Bornology αᵒᵈ where
+  cobounded := Filter.comap ofDual (cobounded α)
+  le_cofinite _ hs := ⟨toDual ⁻¹' _, Bornology.le_cofinite α (hs.preimage toDual.injective.injOn),
+    fun _ hx => hx⟩
 
 @[simp] lemma isCobounded_preimage_ofDual {s : Set α} :
-    IsCobounded (ofDual ⁻¹' s) ↔ IsCobounded s := Iff.rfl
+    IsCobounded (ofDual ⁻¹' s) ↔ IsCobounded s := by
+  simp only [isCobounded_def, cobounded, Filter.mem_comap]
+  exact ⟨fun ⟨t, ht, hts⟩ => Filter.mem_of_superset ht fun x hx => hts (a := toDual x) hx,
+    fun hs => ⟨s, hs, Subset.rfl⟩⟩
 
 @[simp] lemma isCobounded_preimage_toDual {s : Set αᵒᵈ} :
-    IsCobounded (toDual ⁻¹' s) ↔ IsCobounded s := Iff.rfl
+    IsCobounded (toDual ⁻¹' s) ↔ IsCobounded s := by
+  rw [← isCobounded_preimage_ofDual]
+  rfl
 
 @[simp] lemma isBounded_preimage_ofDual {s : Set α} :
-    IsBounded (ofDual ⁻¹' s) ↔ IsBounded s := Iff.rfl
+    IsBounded (ofDual ⁻¹' s) ↔ IsBounded s :=
+  isCobounded_preimage_ofDual (s := sᶜ)
 
 @[simp] lemma isBounded_preimage_toDual {s : Set αᵒᵈ} :
-    IsBounded (toDual ⁻¹' s) ↔ IsBounded s := Iff.rfl
+    IsBounded (toDual ⁻¹' s) ↔ IsBounded s :=
+  isCobounded_preimage_toDual (s := sᶜ)
 
 end OrderDual

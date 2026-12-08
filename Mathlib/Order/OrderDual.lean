@@ -11,7 +11,7 @@ public import Mathlib.Order.Basic
 /-!
 # Order dual
 
-This file defines `OrderDual α`, a type synonym reversing the meaning of all inequalities,
+This file defines `OrderDual α`, a type wrapper reversing the meaning of all inequalities,
 with notation `αᵒᵈ`.
 
 ## Notation
@@ -20,9 +20,9 @@ with notation `αᵒᵈ`.
 
 ## Implementation notes
 
-One should not abuse definitional equality between `α` and `αᵒᵈ`. Instead, explicit
-coercions should be inserted:
-* `OrderDual.toDual : α → αᵒᵈ` and `OrderDual.ofDual : αᵒᵈ → α`
+`OrderDual α` is a distinct structure type from `α`, so values of `α` and `αᵒᵈ` are not
+definitionally interchangeable. Convert explicitly using:
+* `OrderDual.toDual : α ≃ αᵒᵈ` and `OrderDual.ofDual : αᵒᵈ ≃ α`
 -/
 
 @[expose] public section
@@ -31,106 +31,35 @@ assert_not_exists Lex
 
 variable {α : Type*}
 
-/-- Type synonym to equip a type with the dual order: `≤` means `≥` and `<` means `>`. `αᵒᵈ` is
-notation for `OrderDual α`. -/
-def OrderDual (α : Type*) : Type _ :=
-  α
+/-- Type wrapper to equip a type with the dual order: `≤` means `≥` and `<` means `>`. `αᵒᵈ` is
+notation for `OrderDual α`.
+
+`OrderDual α` is distinct from `α`; convert explicitly using `OrderDual.toDual` and
+`OrderDual.ofDual`. -/
+structure OrderDual (α : Type*) : Type _ where
+  /-- Underlying constructor of `OrderDual α`. Prefer `OrderDual.toDual`. -/
+  toDual' ::
+  /-- Underlying projection of `OrderDual α`. Prefer `OrderDual.ofDual`. -/
+  ofDual' : α
 
 @[inherit_doc]
 notation:max α "ᵒᵈ" => OrderDual α
 
 namespace OrderDual
 
-instance (α : Type*) [h : Nonempty α] : Nonempty αᵒᵈ :=
-  h
+/-- `toDual` is the equivalence from `α` to its order dual `αᵒᵈ`. -/
+def toDual : α ≃ αᵒᵈ where
+  toFun := toDual'
+  invFun := ofDual'
+  left_inv _ := rfl
+  right_inv _ := rfl
 
-instance (α : Type*) [h : Subsingleton α] : Subsingleton αᵒᵈ :=
-  h
-
-instance (α : Type*) [h : LE α] : LE αᵒᵈ :=
-  ⟨fun a b ↦ h.le b a⟩
-
-instance (α : Type*) [h : LT α] : LT αᵒᵈ :=
-  ⟨fun a b ↦ h.lt b a⟩
-
-instance (α : Type*) [h : Ord α] : Ord αᵒᵈ :=
-  ⟨fun a b ↦ h.compare b a⟩
-
-@[to_dual]
-instance (α : Type*) [h : Min α] : Max αᵒᵈ :=
-  ⟨fun a b ↦ h.min a b⟩
-
-instance [LE α] [T : IsTrans α LE.le] : IsTrans αᵒᵈ LE.le where
-  trans _ _ _ hab hbc := T.trans _ _ _ hbc hab
-
-instance [LT α] [T : IsTrans α LT.lt] : IsTrans αᵒᵈ LT.lt where
-  trans _ _ _ hab hbc := T.trans _ _ _ hbc hab
-
-instance [LT α] [T : @Std.Trichotomous α LT.lt] : @Std.Trichotomous αᵒᵈ LT.lt where
-  trichotomous a b := by rw [eq_comm]; exact T.trichotomous b a
-
-instance (α : Type*) [Preorder α] : Preorder αᵒᵈ where
-  le_refl _ := le_refl _
-  le_trans _ _ _ hab hbc := hbc.trans hab
-  lt_iff_le_not_ge _ _ := lt_iff_le_not_ge
-
-instance (α : Type*) [PartialOrder α] : PartialOrder αᵒᵈ where
-  le_antisymm a b hab hba := @le_antisymm α _ a b hba hab
-
-instance (α : Type*) [DecidableEq α] : DecidableEq αᵒᵈ := ‹DecidableEq α›
-
-instance (α : Type*) [LT α] [h : DecidableLT α] : DecidableLT (αᵒᵈ) :=
-  fun a b ↦ h b a
-
-instance (α : Type*) [LE α] [h : DecidableLE α] : DecidableLE (αᵒᵈ) :=
-  fun a b ↦ h b a
-
-set_option backward.isDefEq.respectTransparency false in
-instance (α : Type*) [LinearOrder α] : LinearOrder αᵒᵈ where
-  le_total a b := le_total (α := α) b a
-  min_def := max_def' (α := α)
-  max_def := min_def' (α := α)
-  toDecidableLE := inferInstance
-  toDecidableLT := inferInstance
-  toDecidableEq := inferInstance
-  compare_eq_compareOfLessAndEq a b := by
-    simp only [compare, LinearOrder.compare_eq_compareOfLessAndEq, compareOfLessAndEq, eq_comm]
-    rfl
-
-set_option linter.style.setOption false in
-set_option backward.inferInstanceAs.wrap.reuseSubInstances false in  -- otherwise we get an identity!
-/-- The opposite linear order to a given linear order -/
-@[instance_reducible, deprecated "This declaration shouldn't have existed" (since := "2026-04-08")]
-def _root_.LinearOrder.swap (α : Type*) (_ : LinearOrder α) : LinearOrder α :=
-  inferInstanceAs <| LinearOrder (OrderDual α)
-
-instance [h : Inhabited α] : Inhabited αᵒᵈ := ⟨h.default⟩
-
-theorem Ord.dual_dual (α : Type*) [H : Ord α] : OrderDual.instOrd αᵒᵈ = H :=
-  rfl
-
-theorem Preorder.dual_dual (α : Type*) [H : Preorder α] : OrderDual.instPreorder αᵒᵈ = H :=
-  rfl
-
-theorem instPartialOrder.dual_dual (α : Type*) [H : PartialOrder α] :
-    OrderDual.instPartialOrder αᵒᵈ = H :=
-  rfl
-
-theorem instLinearOrder.dual_dual (α : Type*) [H : LinearOrder α] :
-    OrderDual.instLinearOrder αᵒᵈ = H :=
-  rfl
-
-instance [h : Nontrivial α] : Nontrivial αᵒᵈ := h
-instance [h : Unique α] : Unique αᵒᵈ where
-  uniq := h.uniq
-
-/-- `toDual` is the identity function to the `OrderDual` of a linear order. -/
-def toDual : α ≃ αᵒᵈ :=
-  Equiv.refl _
-
-/-- `ofDual` is the identity function from the `OrderDual` of a linear order. -/
-def ofDual : αᵒᵈ ≃ α :=
-  Equiv.refl _
+/-- `ofDual` is the equivalence from `αᵒᵈ` to `α`. -/
+def ofDual : αᵒᵈ ≃ α where
+  toFun := ofDual'
+  invFun := toDual'
+  left_inv _ := rfl
+  right_inv _ := rfl
 
 @[simp] theorem toDual_symm_eq : (@toDual α).symm = ofDual := rfl
 @[simp] theorem ofDual_symm_eq : (@ofDual α).symm = toDual := rfl
@@ -145,7 +74,83 @@ def ofDual : αᵒᵈ ≃ α :=
 theorem toDual_inj {a b : α} : toDual a = toDual b ↔ a = b := by simp
 theorem ofDual_inj {a b : αᵒᵈ} : ofDual a = ofDual b ↔ a = b := by simp
 
-@[ext] lemma ext {a b : αᵒᵈ} (h : ofDual a = ofDual b) : a = b := h
+@[ext] lemma ext {a b : αᵒᵈ} (h : ofDual a = ofDual b) : a = b := ofDual_inj.mp h
+
+instance (α : Type*) [h : Nonempty α] : Nonempty αᵒᵈ :=
+  h.elim fun a ↦ ⟨toDual a⟩
+
+instance (α : Type*) [Subsingleton α] : Subsingleton αᵒᵈ :=
+  ⟨fun a b ↦ ext (Subsingleton.elim (ofDual a) (ofDual b))⟩
+
+instance (α : Type*) [h : LE α] : LE αᵒᵈ :=
+  ⟨fun a b ↦ h.le (ofDual b) (ofDual a)⟩
+
+instance (α : Type*) [h : LT α] : LT αᵒᵈ :=
+  ⟨fun a b ↦ h.lt (ofDual b) (ofDual a)⟩
+
+instance (α : Type*) [h : Ord α] : Ord αᵒᵈ :=
+  ⟨fun a b ↦ h.compare (ofDual b) (ofDual a)⟩
+
+@[to_dual]
+instance (α : Type*) [h : Min α] : Max αᵒᵈ :=
+  ⟨fun a b ↦ toDual (h.min (ofDual a) (ofDual b))⟩
+
+instance [LE α] [T : IsTrans α LE.le] : IsTrans αᵒᵈ LE.le where
+  trans _ _ _ hab hbc := T.trans _ _ _ hbc hab
+
+instance [LT α] [T : IsTrans α LT.lt] : IsTrans αᵒᵈ LT.lt where
+  trans _ _ _ hab hbc := T.trans _ _ _ hbc hab
+
+instance [LT α] [T : @Std.Trichotomous α LT.lt] : @Std.Trichotomous αᵒᵈ LT.lt where
+  trichotomous _ _ h₁ h₂ := ext (T.trichotomous _ _ h₁ h₂).symm
+
+instance (α : Type*) [Preorder α] : Preorder αᵒᵈ where
+  le_refl a := le_refl (ofDual a)
+  le_trans _ _ _ hab hbc := hbc.trans hab
+  lt_iff_le_not_ge _ _ := lt_iff_le_not_ge
+
+instance (α : Type*) [PartialOrder α] : PartialOrder αᵒᵈ where
+  le_antisymm _ _ hab hba := ext (le_antisymm hba hab)
+
+instance (α : Type*) [DecidableEq α] : DecidableEq αᵒᵈ :=
+  fun a b ↦ decidable_of_iff (ofDual a = ofDual b) ofDual_inj
+
+instance (α : Type*) [LT α] [h : DecidableLT α] : DecidableLT (αᵒᵈ) :=
+  fun a b ↦ h (ofDual b) (ofDual a)
+
+instance (α : Type*) [LE α] [h : DecidableLE α] : DecidableLE (αᵒᵈ) :=
+  fun a b ↦ h (ofDual b) (ofDual a)
+
+instance (α : Type*) [LinearOrder α] : LinearOrder αᵒᵈ where
+  le_total a b := le_total (ofDual b) (ofDual a)
+  min_def a b := by
+    change toDual (max (ofDual a) (ofDual b)) = if ofDual b ≤ ofDual a then a else b
+    rw [max_def']
+    split_ifs <;> rfl
+  max_def a b := by
+    change toDual (min (ofDual a) (ofDual b)) = if ofDual b ≤ ofDual a then b else a
+    rw [min_def']
+    split_ifs <;> rfl
+  toDecidableLE := inferInstance
+  toDecidableLT := inferInstance
+  toDecidableEq := inferInstance
+  compare_eq_compareOfLessAndEq a b := by
+    change compare (ofDual b) (ofDual a) =
+      compareOfLessAndEq (α := αᵒᵈ) a b
+    rw [LinearOrder.compare_eq_compareOfLessAndEq]
+    unfold compareOfLessAndEq
+    simp only [ofDual_inj, eq_comm]
+    rfl
+
+instance [h : Inhabited α] : Inhabited αᵒᵈ := ⟨toDual h.default⟩
+
+instance [h : Nontrivial α] : Nontrivial αᵒᵈ :=
+  let ⟨a, b, hab⟩ := h
+  ⟨toDual a, toDual b, mt toDual_inj.mp hab⟩
+
+instance [h : Unique α] : Unique αᵒᵈ where
+  default := toDual h.default
+  uniq a := ext (h.uniq (ofDual a))
 
 @[to_dual self, simp]
 theorem toDual_le_toDual [LE α] {a b : α} : toDual a ≤ toDual b ↔ b ≤ a := .rfl
@@ -165,13 +170,19 @@ theorem le_toDual [LE α] {a : αᵒᵈ} {b : α} : a ≤ toDual b ↔ b ≤ ofD
 @[to_dual toDual_lt]
 theorem lt_toDual [LT α] {a : αᵒᵈ} {b : α} : a < toDual b ↔ b < ofDual a := .rfl
 
-/-- Recursor for `αᵒᵈ`. -/
-@[elab_as_elim]
-protected def rec {motive : αᵒᵈ → Sort*} (toDual : ∀ a : α, motive (toDual a)) :
-    ∀ a : αᵒᵈ, motive a := toDual
+@[simp]
+theorem toDual_compare_toDual [Ord α] (a b : α) :
+    compare (toDual a) (toDual b) = compare b a := rfl
 
-@[simp] protected theorem «forall» {p : αᵒᵈ → Prop} : (∀ a, p a) ↔ ∀ a, p (toDual a) := .rfl
-@[simp] protected theorem «exists» {p : αᵒᵈ → Prop} : (∃ a, p a) ↔ ∃ a, p (toDual a) := .rfl
+@[simp]
+theorem ofDual_compare_ofDual [Ord α] (a b : αᵒᵈ) :
+    compare (ofDual a) (ofDual b) = compare b a := rfl
+
+@[simp] protected theorem «forall» {p : αᵒᵈ → Prop} : (∀ a, p a) ↔ ∀ a, p (toDual a) :=
+  ⟨fun h a ↦ h (toDual a), fun h a ↦ h (ofDual a)⟩
+
+@[simp] protected theorem «exists» {p : αᵒᵈ → Prop} : (∃ a, p a) ↔ ∃ a, p (toDual a) :=
+  ⟨fun ⟨a, ha⟩ ↦ ⟨ofDual a, ha⟩, fun ⟨a, ha⟩ ↦ ⟨toDual a, ha⟩⟩
 
 @[to_dual self] alias ⟨_, _root_.LE.le.dual⟩ := toDual_le_toDual
 @[to_dual self] alias ⟨_, _root_.LT.lt.dual⟩ := toDual_lt_toDual
@@ -184,11 +195,16 @@ end OrderDual
 
 instance OrderDual.denselyOrdered (α : Type*) [LT α] [h : DenselyOrdered α] :
     DenselyOrdered αᵒᵈ :=
-  ⟨fun _ _ ha ↦ (@exists_between α _ h _ _ ha).imp fun _ ↦ And.symm⟩
+  ⟨fun a b ha ↦
+    let ⟨c, hc₁, hc₂⟩ := @exists_between α _ h (ofDual b) (ofDual a) ha
+    ⟨toDual c, hc₂, hc₁⟩⟩
 
 @[simp]
 theorem denselyOrdered_orderDual [LT α] : DenselyOrdered αᵒᵈ ↔ DenselyOrdered α :=
-  ⟨by convert! @OrderDual.denselyOrdered αᵒᵈ _, @OrderDual.denselyOrdered α _⟩
+  ⟨fun h ↦ ⟨fun a b hab ↦
+    let ⟨c, hc₁, hc₂⟩ := @exists_between αᵒᵈ _ h (OrderDual.toDual b) (OrderDual.toDual a) hab
+    ⟨OrderDual.ofDual c, hc₂, hc₁⟩⟩,
+   @OrderDual.denselyOrdered α _⟩
 
 /-! ### Pushing order definitions through `Equiv` -/
 

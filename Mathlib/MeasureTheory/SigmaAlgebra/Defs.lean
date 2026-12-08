@@ -231,7 +231,15 @@ theorem coe_toSigmaAlgebra {C : Set (Set α)} (hC : IsSigmaAlgebra C) :
 
 end IsSigmaAlgebra
 
-instance [h : SigmaAlgebra α] : SigmaAlgebra αᵒᵈ := h
+instance [h : SigmaAlgebra α] : SigmaAlgebra αᵒᵈ where
+  carrier := { s | OrderDual.toDual ⁻¹' s ∈ h }
+  isSigmaAlgebra :=
+    { empty_mem := h.empty_mem
+      compl_mem := fun _ hs => h.compl_mem hs
+      iUnion_mem_nat := fun f hf => by
+        change OrderDual.toDual ⁻¹' (⋃ i, f i) ∈ h
+        rw [Set.preimage_iUnion]
+        exact h.isSigmaAlgebra.iUnion_mem_nat _ hf }
 
 /-- `MeasurableSet s` means that `s` belongs to the ambient σ-algebra on `α`.
 

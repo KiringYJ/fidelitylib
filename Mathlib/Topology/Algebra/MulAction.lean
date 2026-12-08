@@ -85,11 +85,16 @@ instance : ContinuousSMul (ULift M) X :=
 
 @[to_additive]
 instance OrderDual.instContinuousSMul_right : ContinuousSMul M Xᵒᵈ where
-  continuous_smul := continuous_smul (M := M) (X := X)
+  continuous_smul :=
+    continuous_toDual.comp
+      ((continuous_smul (M := M) (X := X)).comp
+        (continuous_fst.prodMk (continuous_ofDual.comp continuous_snd)))
 
 @[to_additive]
 instance OrderDual.instContinuousSMul_left : ContinuousSMul Mᵒᵈ X where
-  continuous_smul := continuous_smul (M := M) (X := X)
+  continuous_smul :=
+    (continuous_smul (M := M) (X := X)).comp
+      ((continuous_ofDual.comp continuous_fst).prodMk continuous_snd)
 
 @[to_additive]
 instance (priority := 100) ContinuousSMul.continuousConstSMul : ContinuousConstSMul M X where

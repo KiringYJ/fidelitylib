@@ -623,11 +623,12 @@ lemma le_support_iff_le_vanishingIdeal {I : X.IdealSheafData} {Z : Closeds X} :
 
 /-- `support` and `vanishingIdeal` forms a Galois connection.
 This is the global version of `PrimeSpectrum.gc`. -/
-lemma gc : @GaloisConnection X.IdealSheafData (Closeds X)ᵒᵈ _ _ (support ·) (vanishingIdeal ·) :=
+lemma gc : GaloisConnection (OrderDual.toDual ∘ support (X := X))
+    (vanishingIdeal (X := X) ∘ OrderDual.ofDual) :=
   fun _ _ ↦ le_support_iff_le_vanishingIdeal
 
 lemma vanishingIdeal_antimono {S T : Closeds X} (h : S ≤ T) : vanishingIdeal T ≤ vanishingIdeal S :=
-  gc.monotone_u h
+  gc.monotone_u (OrderDual.toDual_le_toDual.mpr h)
 
 set_option backward.defeqAttrib.useBackward true in
 set_option backward.isDefEq.respectTransparency false in
@@ -647,22 +648,38 @@ lemma vanishingIdeal_support {I : IdealSheafData X} :
   rw [← support_bot, vanishingIdeal_support, nilradical]
 
 @[simp] lemma vanishingIdeal_iSup {ι : Sort*} (Z : ι → Closeds X) :
-    vanishingIdeal (iSup Z) = ⨅ i, vanishingIdeal (Z i) := gc.u_iInf
+    vanishingIdeal (iSup Z) = ⨅ i, vanishingIdeal (Z i) := by
+  simpa only [Function.comp_def, ofDual_iInf, OrderDual.ofDual_toDual] using
+    gc.u_iInf (f := OrderDual.toDual ∘ Z)
 
 @[simp] lemma vanishingIdeal_sSup (Z : Set (Closeds X)) :
-    vanishingIdeal (sSup Z) = ⨅ z ∈ Z, vanishingIdeal z := gc.u_sInf
+    vanishingIdeal (sSup Z) = ⨅ z ∈ Z, vanishingIdeal z := by
+  have h := gc.u_sInf (s := OrderDual.ofDual ⁻¹' Z)
+  simp only [Function.comp_def, ofDual_sInf] at h
+  have hpre : OrderDual.toDual ⁻¹' (OrderDual.ofDual ⁻¹' Z) = Z := rfl
+  rw [hpre] at h
+  rw [h]
+  exact le_antisymm
+    (le_iInf₂ fun z hz => iInf₂_le (OrderDual.toDual z) hz)
+    (le_iInf₂ fun z hz => iInf₂_le (OrderDual.ofDual z) hz)
 
 @[simp] lemma vanishingIdeal_sup (Z Z' : TopologicalSpace.Closeds X) :
-    vanishingIdeal (Z ⊔ Z') = vanishingIdeal Z ⊓ vanishingIdeal Z' := gc.u_inf
+    vanishingIdeal (Z ⊔ Z') = vanishingIdeal Z ⊓ vanishingIdeal Z' :=
+  gc.u_inf (b₁ := OrderDual.toDual Z) (b₂ := OrderDual.toDual Z')
 
 @[simp] lemma support_sup (I J : X.IdealSheafData) :
-    (I ⊔ J).support = I.support ⊓ J.support := gc.l_sup
+    (I ⊔ J).support = I.support ⊓ J.support :=
+  OrderDual.toDual.injective (gc.l_sup (a₁ := I) (a₂ := J))
 
 @[simp] lemma support_iSup {ι : Sort*} (I : ι → X.IdealSheafData) :
-    (iSup I).support = ⨅ i, (I i).support := gc.l_iSup
+    (iSup I).support = ⨅ i, (I i).support :=
+  OrderDual.toDual.injective <| by
+    simpa only [Function.comp_def, toDual_iInf] using gc.l_iSup (f := I)
 
 @[simp] lemma support_sSup (I : Set X.IdealSheafData) :
-    (sSup I).support = ⨅ i ∈ I, i.support := gc.l_sSup
+    (sSup I).support = ⨅ i ∈ I, i.support :=
+  OrderDual.toDual.injective <| by
+    simpa only [Function.comp_def, toDual_iInf] using gc.l_sSup (s := I)
 
 end ofIsClosed
 

@@ -116,11 +116,27 @@ theorem countable_setOfPred_isolated_right [SecondCountableTopology α] :
 @[deprecated (since := "2026-07-09")]
 alias countable_setOf_isolated_right := countable_setOfPred_isolated_right
 
+omit [OrderTopology α] [LinearOrder α] in
+private lemma mem_nhdsWithin_toDual_iff {s t : Set α} {a : α} :
+    ofDual ⁻¹' s ∈ 𝓝[ofDual ⁻¹' t] (toDual a) ↔ s ∈ 𝓝[t] a := by
+  rw [nhdsWithin, nhdsWithin, nhds_induced, ← Filter.comap_principal, ← Filter.comap_inf]
+  exact ⟨fun ⟨u, hu, hus⟩ => Filter.mem_of_superset hu fun x hx =>
+    hus (show ofDual (toDual x) ∈ u from hx), fun hs => ⟨s, hs, Subset.rfl⟩⟩
+
+omit [OrderTopology α] [LinearOrder α] in
+private lemma nhdsWithin_toDual_eq_bot_iff {t : Set α} {a : α} :
+    𝓝[ofDual ⁻¹' t] (toDual a) = ⊥ ↔ 𝓝[t] a = ⊥ := by
+  rw [← empty_mem_iff_bot, ← empty_mem_iff_bot]
+  exact mem_nhdsWithin_toDual_iff (s := ∅) (t := t) (a := a)
+
 /-- The set of points which are isolated on the left is countable when the space is
 second-countable. -/
 theorem countable_setOfPred_isolated_left [SecondCountableTopology α] :
-    { x : α | 𝓝[<] x = ⊥ }.Countable :=
-  countable_setOfPred_isolated_right (α := αᵒᵈ)
+    { x : α | 𝓝[<] x = ⊥ }.Countable := by
+  have h := (countable_setOfPred_isolated_right (α := αᵒᵈ)).preimage toDual.injective
+  convert h using 1
+  ext x
+  exact (nhdsWithin_toDual_eq_bot_iff (t := Iio x) (a := x)).symm
 
 @[deprecated (since := "2026-07-09")]
 alias countable_setOf_isolated_left := countable_setOfPred_isolated_left
@@ -171,8 +187,12 @@ alias countable_setOf_isolated_right_within := countable_setOfPred_isolated_righ
 /-- The set of points in a set which are isolated on the left in this set is countable when the
 space is second-countable. -/
 theorem countable_setOfPred_isolated_left_within [SecondCountableTopology α] {s : Set α} :
-    { x ∈ s | 𝓝[s ∩ Iio x] x = ⊥ }.Countable :=
-  countable_setOfPred_isolated_right_within (α := αᵒᵈ)
+    { x ∈ s | 𝓝[s ∩ Iio x] x = ⊥ }.Countable := by
+  have h := (countable_setOfPred_isolated_right_within (α := αᵒᵈ) (s := ofDual ⁻¹' s)).preimage
+    toDual.injective
+  convert h using 1
+  ext x
+  exact and_congr_right fun _ => (nhdsWithin_toDual_eq_bot_iff (t := s ∩ Iio x) (a := x)).symm
 
 @[deprecated (since := "2026-07-09")]
 alias countable_setOf_isolated_left_within := countable_setOfPred_isolated_left_within
@@ -203,7 +223,9 @@ theorem TFAE_mem_nhdsLT {a b : α} (h : a < b) (s : Set α) :
         s ∈ 𝓝[Ioo a b] b, -- 2 : `s` is a neighborhood of `b` within `(a, b)`
         ∃ l ∈ Ico a b, Ioo l b ⊆ s, -- 3 : `s` includes `(l, b)` for some `l ∈ [a, b)`
         ∃ l ∈ Iio b, Ioo l b ⊆ s] := by -- 4 : `s` includes `(l, b)` for some `l < b`
-  simpa using! TFAE_mem_nhdsGT h.dual (ofDual ⁻¹' s)
+  have h' := TFAE_mem_nhdsGT (α := αᵒᵈ) (OrderDual.toDual_lt_toDual.mpr h) (ofDual ⁻¹' s)
+  simpa [mem_nhdsWithin_toDual_iff, OrderDual.exists, Set.subset_def, OrderDual.forall,
+    and_comm] using h'
 
 theorem mem_nhdsLT_iff_exists_mem_Ico_Ioo_subset {a l' : α} {s : Set α} (hl' : l' < a) :
     s ∈ 𝓝[<] a ↔ ∃ l ∈ Ico l' a, Ioo l a ⊆ s :=
@@ -226,8 +248,10 @@ theorem mem_nhdsLT_iff_exists_Ioo_subset [NoMinOrder α] {a : α} {s : Set α} :
 with `l < a`. -/
 theorem mem_nhdsLT_iff_exists_Ico_subset [NoMinOrder α] [DenselyOrdered α] {a : α} {s : Set α} :
     s ∈ 𝓝[<] a ↔ ∃ l ∈ Iio a, Ico l a ⊆ s := by
-  have : ofDual ⁻¹' s ∈ 𝓝[>] toDual a ↔ _ := mem_nhdsGT_iff_exists_Ioc_subset
-  simpa using! this
+  have h : ofDual ⁻¹' s ∈ 𝓝[>] toDual a ↔ _ := mem_nhdsGT_iff_exists_Ioc_subset
+  change ofDual ⁻¹' s ∈ 𝓝[ofDual ⁻¹' Iio a] toDual a ↔ _ at h
+  rw [mem_nhdsWithin_toDual_iff] at h
+  simpa [OrderDual.exists, Set.subset_def, OrderDual.forall, and_comm] using h
 
 theorem nhdsLT_basis_of_exists_lt {a : α} (h : ∃ b, b < a) : (𝓝[<] a).HasBasis (· < a) (Ioo · a) :=
   let ⟨_, h⟩ := h
@@ -249,9 +273,8 @@ lemma nhdsLT_basis_Ico [DenselyOrdered α] [NoMinOrder α] (a : α) :
   nhdsLT_basis_Ico_of_exists_lt <| exists_lt a
 
 theorem nhdsLT_eq_bot_iff {a : α} : 𝓝[<] a = ⊥ ↔ IsBot a ∨ ∃ b, b ⋖ a := by
-  convert! (config := { preTransparency := .default })
-    nhdsGT_eq_bot_iff (a := OrderDual.toDual a) using 4
-  exact ofDual_covBy_ofDual_iff
+  rw [← nhdsWithin_toDual_eq_bot_iff (t := Iio a)]
+  simpa [OrderDual.exists] using nhdsGT_eq_bot_iff (a := OrderDual.toDual a)
 
 open List in
 /-- The following statements are equivalent:
@@ -326,7 +349,10 @@ theorem TFAE_mem_nhdsLE {a b : α} (h : a < b) (s : Set α) :
       s ∈ 𝓝[Ioc a b] b, -- 2 : `s` is a neighborhood of `b` within `(a, b]`
       ∃ l ∈ Ico a b, Ioc l b ⊆ s, -- 3 : `s` includes `(l, b]` for some `l ∈ [a, b)`
       ∃ l ∈ Iio b, Ioc l b ⊆ s] := by -- 4 : `s` includes `(l, b]` for some `l < b`
-  simpa using! TFAE_mem_nhdsGE h.dual (ofDual ⁻¹' s)
+  have h' := TFAE_mem_nhdsGE (α := αᵒᵈ) (OrderDual.toDual_lt_toDual.mpr h) (ofDual ⁻¹' s)
+  simp [mem_nhdsWithin_toDual_iff, OrderDual.exists, Set.subset_def, OrderDual.forall,
+    and_comm] at h'
+  simpa [Set.subset_def] using h'
 
 theorem mem_nhdsLE_iff_exists_mem_Ico_Ioc_subset {a l' : α} {s : Set α} (hl' : l' < a) :
     s ∈ 𝓝[≤] a ↔ ∃ l ∈ Ico l' a, Ioc l a ⊆ s :=
@@ -349,10 +375,12 @@ theorem mem_nhdsLE_iff_exists_Ioc_subset [NoMinOrder α] {a : α} {s : Set α} :
 with `l < a`. -/
 theorem mem_nhdsLE_iff_exists_Icc_subset [NoMinOrder α] [DenselyOrdered α] {a : α}
     {s : Set α} : s ∈ 𝓝[≤] a ↔ ∃ l, l < a ∧ Icc l a ⊆ s :=
-  calc s ∈ 𝓝[≤] a ↔ ofDual ⁻¹' s ∈ 𝓝[≥] (toDual a) := Iff.rfl
-  _ ↔ ∃ u : α, toDual a < toDual u ∧ Icc (toDual a) (toDual u) ⊆ ofDual ⁻¹' s :=
+  calc s ∈ 𝓝[≤] a ↔ ofDual ⁻¹' s ∈ 𝓝[≥] (toDual a) :=
+      (mem_nhdsWithin_toDual_iff (t := Iic a)).symm
+  _ ↔ ∃ u : αᵒᵈ, toDual a < u ∧ Icc (toDual a) u ⊆ ofDual ⁻¹' s :=
     mem_nhdsGE_iff_exists_Icc_subset
-  _ ↔ ∃ l, l < a ∧ Icc l a ⊆ s := by simp
+  _ ↔ ∃ l, l < a ∧ Icc l a ⊆ s := by
+    simp [OrderDual.exists, Set.subset_def, OrderDual.forall, and_comm]
 
 /-- The filter of left neighborhoods has a basis of closed intervals. -/
 theorem nhdsLE_basis_Icc [NoMinOrder α] [DenselyOrdered α] {a : α} :
@@ -411,8 +439,11 @@ if `f` tends to `C` and `g` tends to `atBot` then `f * g` tends to `atBot`. -/
 @[to_additive add_atBot /-- In a linearly ordered additive commutative group with the order
 topology, if `f` tends to `C` and `g` tends to `atBot` then `f + g` tends to `atBot`. -/]
 theorem Filter.Tendsto.mul_atBot' {C : α} (hf : Tendsto f l (𝓝 C)) (hg : Tendsto g l atBot) :
-    Tendsto (fun x => f x * g x) l atBot :=
-  Filter.Tendsto.mul_atTop' (α := αᵒᵈ) hf hg
+    Tendsto (fun x => f x * g x) l atBot := by
+  nontriviality α
+  obtain ⟨C', hC'⟩ : ∃ C', C < C' := exists_gt C
+  refine tendsto_atBot_mul_left_of_ge' _ C' ?_ hg
+  exact (hf.eventually (gt_mem_nhds hC')).mono fun x => le_of_lt
 
 /-- In a linearly ordered commutative group with the order topology,
 if `f` tends to `atTop` and `g` tends to `C` then `f * g` tends to `atTop`. -/
@@ -498,12 +529,12 @@ variable [TopologicalSpace α] [LinearOrder α] [ClosedIicTopology α] {S : Set 
 /-- If `S` is order-connected and contains two points `x < y`, then `S` is a left neighbourhood
 of `y`. -/
 lemma mem_nhdsLE (hS : OrdConnected S) (hx : x ∈ S) (hy : y ∈ S) (hxy : x < y) : S ∈ 𝓝[≤] y :=
-  hS.dual.mem_nhdsGE hy hx hxy
+  mem_of_superset (Icc_mem_nhdsLE hxy) <| hS.out hx hy
 
 /-- If `S` is order-connected and contains two points `x < y`, then `S` is a punctured left
 neighbourhood of `y`. -/
 lemma mem_nhdsLT (hS : OrdConnected S) (hx : x ∈ S) (hy : y ∈ S) (hxy : x < y) : S ∈ 𝓝[<] y :=
-  hS.dual.mem_nhdsGT hy hx hxy
+  nhdsWithin_mono _ Iio_subset_Iic_self <| hS.mem_nhdsLE hx hy hxy
 
 end OrdConnected
 

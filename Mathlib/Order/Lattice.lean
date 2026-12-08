@@ -341,15 +341,10 @@ theorem SemilatticeSup.ext {α} {A B : SemilatticeSup α}
 
 @[to_dual]
 instance OrderDual.instSemilatticeSup (α) [h : SemilatticeInf α] : SemilatticeSup αᵒᵈ where
-  sup a b := h.inf a b
-  le_sup_left := h.inf_le_left
-  le_sup_right := h.inf_le_right
+  sup a b := OrderDual.toDual (h.inf (OrderDual.ofDual a) (OrderDual.ofDual b))
+  le_sup_left a b := h.inf_le_left (OrderDual.ofDual a) (OrderDual.ofDual b)
+  le_sup_right a b := h.inf_le_right (OrderDual.ofDual a) (OrderDual.ofDual b)
   sup_le _ _ _ := h.le_inf _ _ _
-
-@[to_dual]
-theorem SemilatticeSup.dual_dual (α : Type*) [H : SemilatticeSup α] :
-    OrderDual.instSemilatticeSup αᵒᵈ = H :=
-  SemilatticeSup.ext fun _ _ => Iff.rfl
 
 end SemilatticeSup
 
@@ -530,7 +525,8 @@ theorem inf_sup_le {x y z : α} : x ⊓ (y ⊔ z) ≤ (x ⊓ y) ⊔ (x ⊓ z) :=
   rw [inf_sup_left]
 
 instance OrderDual.instDistribLattice (α : Type*) [DistribLattice α] : DistribLattice αᵒᵈ where
-  le_sup_inf _ _ _ := inf_sup_le
+  le_sup_inf a b c := inf_sup_le (x := OrderDual.ofDual a) (y := OrderDual.ofDual b)
+    (z := OrderDual.ofDual c)
 
 @[to_dual existing]
 theorem inf_sup_right (a b c : α) : (a ⊔ b) ⊓ c = a ⊓ c ⊔ b ⊓ c := by
@@ -558,8 +554,11 @@ end DistribLattice
 @[to_dual existing mk]
 abbrev DistribLattice.ofInfSupLe
     [Lattice α] (inf_sup_le : ∀ a b c : α, a ⊓ (b ⊔ c) ≤ a ⊓ b ⊔ a ⊓ c) : DistribLattice α where
-  le_sup_inf := (@OrderDual.instDistribLattice αᵒᵈ { (inferInstance : Lattice αᵒᵈ) with
-      le_sup_inf := inf_sup_le }).le_sup_inf
+  le_sup_inf a b c := (@OrderDual.instDistribLattice αᵒᵈ { (inferInstance : Lattice αᵒᵈ) with
+      le_sup_inf := fun x y z =>
+        inf_sup_le (OrderDual.ofDual x) (OrderDual.ofDual y) (OrderDual.ofDual z) }).le_sup_inf
+      (OrderDual.toDual (OrderDual.toDual a)) (OrderDual.toDual (OrderDual.toDual b))
+      (OrderDual.toDual (OrderDual.toDual c))
 
 /-!
 ### Lattices derived from linear orders
@@ -827,13 +826,13 @@ variable [LinearOrder α]
 @[to_dual]
 theorem map_sup [SemilatticeInf β] {f : α → β} (hf : Antitone f) (x y : α) :
     f (x ⊔ y) = f x ⊓ f y :=
-  hf.dual_right.map_sup x y
+  OrderDual.toDual_inj.mp (hf.dual_right.map_sup x y)
 
 end Antitone
 
 theorem exists_le_and_iff_exists [SemilatticeInf α] {P : α → Prop} {x₀ : α} (hP : Antitone P) :
-    (∃ x, x ≤ x₀ ∧ P x) ↔ ∃ x, P x :=
-  exists_ge_and_iff_exists <| hP.dual_left
+    (∃ x, x ≤ x₀ ∧ P x) ↔ ∃ x, P x := by
+  simpa using exists_ge_and_iff_exists (x₀ := OrderDual.toDual x₀) hP.dual_left
 
 theorem exists_and_iff_of_antitone [SemilatticeInf α] {P Q : α → Prop}
     (hP : Antitone P) (hQ : Antitone Q) : ((∃ x, P x) ∧ ∃ x, Q x) ↔ (∃ x, P x ∧ Q x) :=

@@ -41,4 +41,8 @@ theorem IsAtomic.of_isChain_bounded {α : Type*} [PartialOrder α] [OrderBot α]
       ∀ c : Set α,
         IsChain (· ≤ ·) c → c.Nonempty → ⊥ ∉ c → ∃ x ≠ ⊥, x ∈ lowerBounds c) :
     IsAtomic α :=
-  isCoatomic_dual_iff_isAtomic.mp <| IsCoatomic.of_isChain_bounded fun c hc => h c hc.symm
+  isCoatomic_dual_iff_isAtomic.mp <| IsCoatomic.of_isChain_bounded fun c hc ⟨y, hy⟩ htop => by
+    obtain ⟨x, hx, hcx⟩ := h (OrderDual.toDual ⁻¹' c)
+      (fun a ha b hb hab => (hc ha hb (OrderDual.toDual.injective.ne hab)).symm)
+      ⟨OrderDual.ofDual y, by simpa using hy⟩ (by simpa using htop)
+    exact ⟨OrderDual.toDual x, by simpa using hx, fun z hz => hcx (by simpa using hz)⟩

@@ -30,7 +30,9 @@ section IsNoetherianRing
 variable (R : Type u) [CommSemiring R] [IsNoetherianRing R]
 
 instance : NoetherianSpace (PrimeSpectrum R) :=
-  ((noetherianSpace_TFAE <| PrimeSpectrum R).out 1 2).mpr (closedsEmbedding R).dual.wellFoundedLT
+  ((noetherianSpace_TFAE <| PrimeSpectrum R).out 1 2).mpr <|
+    OrderEmbedding.wellFoundedLT
+      ((OrderIso.dualDual _).toOrderEmbedding.trans (closedsEmbedding R).dual)
 
 lemma finite_setOfPred_isMin :
     {x : PrimeSpectrum R | IsMin x}.Finite := by

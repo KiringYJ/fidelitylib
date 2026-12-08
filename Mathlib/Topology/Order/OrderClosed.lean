@@ -89,13 +89,23 @@ class OrderClosedTopology (α : Type*) [TopologicalSpace α] [Preorder α] : Pro
   /-- The set `{ (x, y) | x ≤ y }` is a closed set. -/
   protected isClosed_le' : IsClosed { p : α × α | p.1 ≤ p.2 }
 
-instance [TopologicalSpace α] [h : FirstCountableTopology α] : FirstCountableTopology αᵒᵈ := h
-instance [TopologicalSpace α] [h : SecondCountableTopology α] : SecondCountableTopology αᵒᵈ := h
-instance [TopologicalSpace α] [h : SeparableSpace α] : SeparableSpace αᵒᵈ := h
-
 theorem Dense.orderDual [TopologicalSpace α] {s : Set α} (hs : Dense s) :
-    Dense (OrderDual.ofDual ⁻¹' s) :=
-  hs
+    Dense (OrderDual.ofDual ⁻¹' s) := fun x => by
+  rw [mem_closure_iff_nhds, nhds_induced]
+  intro t ht
+  obtain ⟨u, hu, hut⟩ := Filter.mem_comap.mp ht
+  obtain ⟨y, hyu, hys⟩ := mem_closure_iff_nhds.mp (hs (OrderDual.ofDual x)) u hu
+  exact ⟨OrderDual.toDual y, hut (by simpa using hyu), by simpa using hys⟩
+
+instance [TopologicalSpace α] [FirstCountableTopology α] : FirstCountableTopology αᵒᵈ :=
+  (⟨rfl⟩ : Topology.IsInducing (OrderDual.ofDual : αᵒᵈ → α)).firstCountableTopology
+
+instance [TopologicalSpace α] [SecondCountableTopology α] : SecondCountableTopology αᵒᵈ :=
+  (⟨rfl⟩ : Topology.IsInducing (OrderDual.ofDual : αᵒᵈ → α)).secondCountableTopology
+
+instance [TopologicalSpace α] [SeparableSpace α] : SeparableSpace αᵒᵈ :=
+  let ⟨s, hs, hd⟩ := exists_countable_dense α
+  ⟨⟨OrderDual.ofDual ⁻¹' s, hs.preimage OrderDual.ofDual.injective, hd.orderDual⟩⟩
 
 section General
 variable [TopologicalSpace α] [Preorder α] {s : Set α}
@@ -118,7 +128,7 @@ theorem isClosed_Iic : IsClosed (Iic a) :=
 
 @[to_dual]
 instance : ClosedIciTopology αᵒᵈ where
-  isClosed_Ici _ := isClosed_Iic (α := α)
+  isClosed_Ici a := (isClosed_Iic (a := OrderDual.ofDual a)).preimage continuous_ofDual
 
 @[to_dual (attr := simp, closedness =)]
 theorem closure_Iic (a : α) : closure (Iic a) = Iic a :=
@@ -408,14 +418,22 @@ theorem iInf_eq_of_forall_le_of_tendsto {ι : Type*} {F : Filter ι} [F.NeBot]
     [ConditionallyCompleteLattice α] [TopologicalSpace α] [ClosedIciTopology α]
     {a : α} {f : ι → α} (hle : ∀ i, a ≤ f i) (hlim : Tendsto f F (𝓝 a)) :
     ⨅ i, f i = a :=
-  iSup_eq_of_forall_le_of_tendsto (α := αᵒᵈ) hle hlim
+  OrderDual.toDual.injective <| by
+    simpa only [toDual_iInf, Function.comp_def] using iSup_eq_of_forall_le_of_tendsto (α := αᵒᵈ)
+      (a := OrderDual.toDual a) (f := OrderDual.toDual ∘ f)
+      (fun i => OrderDual.toDual_le_toDual.mpr (hle i))
+      (continuous_toDual.continuousAt.tendsto.comp hlim)
 
 @[to_dual existing]
 theorem iUnion_Ici_eq_Ioi_of_lt_of_tendsto {ι : Type*} {F : Filter ι} [F.NeBot]
     [ConditionallyCompleteLinearOrder α] [TopologicalSpace α] [ClosedIciTopology α]
     {a : α} {f : ι → α} (hlt : ∀ i, a < f i) (hlim : Tendsto f F (𝓝 a)) :
-    ⋃ i : ι, Ici (f i) = Ioi a :=
-  iUnion_Iic_eq_Iio_of_lt_of_tendsto (α := αᵒᵈ) hlt hlim
+    ⋃ i : ι, Ici (f i) = Ioi a := by
+  have h := iUnion_Iic_eq_Iio_of_lt_of_tendsto (α := αᵒᵈ)
+    (a := OrderDual.toDual a) (f := OrderDual.toDual ∘ f)
+    (fun i => OrderDual.toDual_lt_toDual.mpr (hlt i))
+    (continuous_toDual.continuousAt.tendsto.comp hlim)
+  simpa [Set.ext_iff, OrderDual.forall] using h
 
 section OrderClosedTopology
 
@@ -453,7 +471,7 @@ instance : ClosedIicTopology α where
   isClosed_Iic _ := isClosed_le continuous_id continuous_const
 
 instance : OrderClosedTopology αᵒᵈ :=
-  ⟨isClosed_le_prod' (α := α)⟩
+  ⟨(isClosed_le_prod' (α := α)).preimage (continuous_ofDual.prodMap continuous_ofDual)⟩
 
 @[to_dual self, closedness .]
 theorem isClosed_Icc {a b : α} : IsClosed (Icc a b) :=
@@ -538,12 +556,15 @@ lemma monotone_of_frequently_monotone_of_tendsto (hF : ∃ᶠ i in l, Monotone (
 that set. -/
 lemma antitoneOn_of_frequently_antitoneOn_of_tendsto (hF : ∃ᶠ i in l, AntitoneOn (F i) s)
     (hlim : ∀ x ∈ s, Tendsto (fun i ↦ F i x) l (𝓝 (f x))) : AntitoneOn f s :=
-  monotoneOn_of_frequently_monotoneOn_of_tendsto (α := αᵒᵈ) hF hlim
+  monotoneOn_of_frequently_monotoneOn_of_tendsto (α := αᵒᵈ) (F := fun i => OrderDual.toDual ∘ F i)
+    (f := OrderDual.toDual ∘ f) hF fun x hx =>
+      continuous_toDual.continuousAt.tendsto.comp (hlim x hx)
 
 /-- The limit of a collection of functions that is frequently antitone is antitone. -/
 lemma antitone_of_frequently_antitone_of_tendsto (hF : ∃ᶠ i in l, Antitone (F i))
     (hlim : ∀ x, Tendsto (fun i ↦ F i x) l (𝓝 (f x))) : Antitone f :=
-  monotone_of_frequently_monotone_of_tendsto (α := αᵒᵈ) hF hlim
+  monotone_of_frequently_monotone_of_tendsto (α := αᵒᵈ) (F := fun i => OrderDual.toDual ∘ F i)
+    (f := OrderDual.toDual ∘ f) hF fun x => continuous_toDual.continuousAt.tendsto.comp (hlim x)
 
 /-- The set of monotone functions on a set is closed. -/
 theorem isClosed_monotoneOn : IsClosed {f : β → α | MonotoneOn f s} := by
@@ -558,11 +579,13 @@ theorem isClosed_monotone : IsClosed {f : β → α | Monotone f} := by
 
 /-- The set of antitone functions on a set is closed. -/
 theorem isClosed_antitoneOn : IsClosed {f : β → α | AntitoneOn f s} :=
-  isClosed_monotoneOn (α := αᵒᵈ)
+  (isClosed_monotoneOn (α := αᵒᵈ) (β := β) (s := s)).preimage
+    (continuous_pi fun x => continuous_toDual.comp (continuous_apply x))
 
 /-- The set of antitone functions is closed. -/
 theorem isClosed_antitone : IsClosed {f : β → α | Antitone f} :=
-  isClosed_monotone (α := αᵒᵈ)
+  (isClosed_monotone (α := αᵒᵈ) (β := β)).preimage
+    (continuous_pi fun x => continuous_toDual.comp (continuous_apply x))
 
 end Tendsto
 

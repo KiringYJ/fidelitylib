@@ -286,10 +286,12 @@ instance Ordering.fintype : Fintype Ordering :=
   ⟨⟨{.lt, .eq, .gt}, by simp⟩, fun x => by cases x <;> simp⟩
 
 instance OrderDual.fintype (α : Type*) [Fintype α] : Fintype αᵒᵈ :=
-  ‹Fintype α›
+  ⟨⟨(Finset.univ : Finset α).1.map OrderDual.toDual,
+      (Finset.univ : Finset α).nodup.map OrderDual.toDual.injective⟩,
+    fun x => Multiset.mem_map.mpr ⟨OrderDual.ofDual x, Finset.mem_univ _, rfl⟩⟩
 
 instance OrderDual.finite (α : Type*) [Finite α] : Finite αᵒᵈ :=
-  ‹Finite α›
+  Finite.of_equiv α OrderDual.toDual
 
 instance Lex.fintype (α : Type*) [Fintype α] : Fintype (Lex α) :=
   ‹Fintype α›

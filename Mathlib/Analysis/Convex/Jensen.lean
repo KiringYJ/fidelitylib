@@ -76,13 +76,25 @@ theorem ConvexOn.map_centerMass_le {D : Type*} {s : Set D} {f : D → β} {coord
       hf.2 hz hz zero_le_one le_rfl (by simp) hq hqz
   exact hfq.trans hfz'
 
+private lemma toDual_sum {ι β : Type*} [AddCommMonoid β] (t : Finset ι) (f : ι → β) :
+    OrderDual.toDual (∑ i ∈ t, f i) = ∑ i ∈ t, OrderDual.toDual (f i) :=
+  map_sum (⟨⟨OrderDual.toDual, rfl⟩, fun _ _ => rfl⟩ : β →+ βᵒᵈ) f t
+
+private lemma toDual_centerMass {ι 𝕜 β : Type*} [Field 𝕜] [AddCommGroup β]
+    [Module 𝕜 β] (t : Finset ι) (w : ι → 𝕜) (f : ι → β) (hw : ∑ i ∈ t, w i ≠ 0) :
+    OrderDual.toDual (t.centerMass w f hw) = t.centerMass w (OrderDual.toDual ∘ f) hw := by
+  simp [centerMass, toDual_sum]
+
 /-- Concave **Jensen's inequality**, `Finset.centerMass` version. -/
 theorem ConcaveOn.le_map_centerMass {D : Type*} {s : Set D} {f : D → β} {coord : D → E}
     {p : ι → D} {q : D} (hf : ConcaveOn 𝕜 s f coord) (h₀ : ∀ i ∈ t, 0 ≤ w i)
     (h₁ : 0 < ∑ i ∈ t, w i) (hmem : ∀ i ∈ t, p i ∈ s) (hq : q ∈ s)
     (hcoord : coord q = t.centerMass w (coord ∘ p) h₁.ne' := by rfl) :
-    t.centerMass w (f ∘ p) h₁.ne' ≤ f q :=
-  ConvexOn.map_centerMass_le (β := βᵒᵈ) hf h₀ h₁ hmem hq hcoord
+    t.centerMass w (f ∘ p) h₁.ne' ≤ f q := by
+  have h := ConvexOn.map_centerMass_le (β := βᵒᵈ) hf.dual h₀ h₁ hmem hq hcoord
+  change OrderDual.toDual (f q) ≤ t.centerMass w (OrderDual.toDual ∘ (f ∘ p)) h₁.ne' at h
+  rw [← toDual_centerMass] at h
+  exact OrderDual.toDual_le_toDual.mp h
 
 /-- Convex **Jensen's inequality**, `Finset.sum` version. -/
 theorem ConvexOn.map_sum_le {D : Type*} {s : Set D} {f : D → β} {coord : D → E}
@@ -102,8 +114,9 @@ theorem ConcaveOn.le_map_sum {D : Type*} {s : Set D} {f : D → β} {coord : D �
     {p : ι → D} {q : D} (hf : ConcaveOn 𝕜 s f coord) (h₀ : ∀ i ∈ t, 0 ≤ w i)
     (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) (hq : q ∈ s)
     (hcoord : coord q = ∑ i ∈ t, w i • coord (p i) := by rfl) :
-    (∑ i ∈ t, w i • f (p i)) ≤ f q :=
-  ConvexOn.map_sum_le (β := βᵒᵈ) hf h₀ h₁ hmem hq hcoord
+    (∑ i ∈ t, w i • f (p i)) ≤ f q := by
+  simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, OrderDual.toDual_le_toDual] using
+    ConvexOn.map_sum_le (β := βᵒᵈ) hf.dual h₀ h₁ hmem hq hcoord
 
 /-- Convex **Jensen's inequality** where an element plays a distinguished role. -/
 lemma ConvexOn.map_add_sum_le (hf : ConvexOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 ≤ w i)
@@ -121,8 +134,9 @@ lemma ConvexOn.map_add_sum_le (hf : ConvexOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 �
 /-- Concave **Jensen's inequality** where an element plays a distinguished role. -/
 lemma ConcaveOn.map_add_sum_le (hf : ConcaveOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 ≤ w i)
     (h₁ : v + ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) (hv : 0 ≤ v) (hq : q ∈ s) :
-    v • f q + ∑ i ∈ t, w i • f (p i) ≤ f (v • q + ∑ i ∈ t, w i • p i) :=
-  hf.dual.map_add_sum_le h₀ h₁ hmem hv hq
+    v • f q + ∑ i ∈ t, w i • f (p i) ≤ f (v • q + ∑ i ∈ t, w i • p i) := by
+  simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, ← toDual_add,
+    OrderDual.toDual_le_toDual] using hf.dual.map_add_sum_le h₀ h₁ hmem hv hq
 
 /-! ### Strict Jensen inequality -/
 
@@ -185,7 +199,9 @@ points is non-constant, then Jensen's inequality is strict.
 See also `StrictConcaveOn.map_sum_eq_iff`. -/
 lemma StrictConcaveOn.lt_map_sum (hf : StrictConcaveOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 < w i)
     (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) (hp : ∃ j ∈ t, ∃ k ∈ t, p j ≠ p k) :
-    ∑ i ∈ t, w i • f (p i) < f (∑ i ∈ t, w i • p i) := hf.dual.map_sum_lt h₀ h₁ hmem hp
+    ∑ i ∈ t, w i • f (p i) < f (∑ i ∈ t, w i • p i) := by
+  simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, OrderDual.toDual_lt_toDual] using
+    hf.dual.map_sum_lt h₀ h₁ hmem hp
 
 /-! ### Equality case of Jensen's inequality -/
 
@@ -211,7 +227,9 @@ lemma StrictConcaveOn.eq_of_map_sum_eq (hf : StrictConcaveOn 𝕜 s f) (h₀ : �
     (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s)
     (h_eq : f (∑ i ∈ t, w i • p i) ≤ ∑ i ∈ t, w i • f (p i)) :
     ∀ ⦃j⦄, j ∈ t → ∀ ⦃k⦄, k ∈ t → p j = p k :=
-  hf.dual.eq_of_le_map_sum h₀ h₁ hmem h_eq
+  hf.dual.eq_of_le_map_sum h₀ h₁ hmem <| by
+    simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, OrderDual.toDual_le_toDual] using
+      h_eq
 
 /-- A form of the **equality case of Jensen's equality** for the case of strict convex and positive
 weights. -/
@@ -228,8 +246,9 @@ theorem StrictConvexOn.map_sum_eq_iff_of_pos (hf : StrictConvexOn 𝕜 s f) (h�
 weights. -/
 theorem StrictConcaveOn.map_sum_eq_iff_of_pos (hf : StrictConcaveOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 < w i)
     (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) :
-    f (∑ i ∈ t, w i • p i) = ∑ i ∈ t, w i • f (p i) ↔ ∀ ⦃j⦄, j ∈ t → ∀ ⦃k⦄, k ∈ t → p j = p k :=
-  hf.dual.map_sum_eq_iff_of_pos h₀ h₁ hmem
+    f (∑ i ∈ t, w i • p i) = ∑ i ∈ t, w i • f (p i) ↔ ∀ ⦃j⦄, j ∈ t → ∀ ⦃k⦄, k ∈ t → p j = p k := by
+  simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, OrderDual.toDual_inj] using
+    hf.dual.map_sum_eq_iff_of_pos h₀ h₁ hmem
 
 /-- A form of the **equality case of Jensen's equality** for the case of strict convex and
 non-negative weights. -/
@@ -249,8 +268,9 @@ non-negative weights. -/
 theorem StrictConcaveOn.map_sum_eq_iff_of_nonneg (hf : StrictConcaveOn 𝕜 s f)
     (h₀ : ∀ i ∈ t, 0 ≤ w i) (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) :
     f (∑ i ∈ t, w i • p i) = ∑ i ∈ t, w i • f (p i) ↔
-      ∀ ⦃j⦄, j ∈ t → w j ≠ 0 → ∀ ⦃k⦄, k ∈ t → w k ≠ 0 → p j = p k :=
-  hf.dual.map_sum_eq_iff_of_nonneg h₀ h₁ hmem
+      ∀ ⦃j⦄, j ∈ t → w j ≠ 0 → ∀ ⦃k⦄, k ∈ t → w k ≠ 0 → p j = p k := by
+  simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, OrderDual.toDual_inj] using
+    hf.dual.map_sum_eq_iff_of_nonneg h₀ h₁ hmem
 
 theorem StrictConvexOn.map_sum_lt_iff_of_pos (hf : StrictConvexOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 < w i)
     (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) :
@@ -261,8 +281,9 @@ theorem StrictConvexOn.map_sum_lt_iff_of_pos (hf : StrictConvexOn 𝕜 s f) (h�
 
 theorem StrictConcaveOn.lt_map_sum_iff_of_pos (hf : StrictConcaveOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 < w i)
     (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) :
-    ∑ i ∈ t, w i • f (p i) < f (∑ i ∈ t, w i • p i) ↔ ∃ j ∈ t, ∃ k ∈ t, p j ≠ p k :=
-  hf.dual.map_sum_lt_iff_of_pos h₀ h₁ hmem
+    ∑ i ∈ t, w i • f (p i) < f (∑ i ∈ t, w i • p i) ↔ ∃ j ∈ t, ∃ k ∈ t, p j ≠ p k := by
+  simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, OrderDual.toDual_lt_toDual] using
+    hf.dual.map_sum_lt_iff_of_pos h₀ h₁ hmem
 
 theorem StrictConvexOn.map_sum_lt_iff_of_nonneg (hf : StrictConvexOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 ≤ w i)
     (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) :
@@ -274,8 +295,9 @@ theorem StrictConvexOn.map_sum_lt_iff_of_nonneg (hf : StrictConvexOn 𝕜 s f) (
 theorem StrictConcaveOn.lt_map_sum_iff_of_nonneg (hf : StrictConcaveOn 𝕜 s f)
     (h₀ : ∀ i ∈ t, 0 ≤ w i) (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) :
     ∑ i ∈ t, w i • f (p i) < f (∑ i ∈ t, w i • p i) ↔
-      ∃ j ∈ t, ∃ k ∈ t, w j ≠ 0 ∧ w k ≠ 0 ∧ p j ≠ p k :=
-  hf.dual.map_sum_lt_iff_of_nonneg h₀ h₁ hmem
+      ∃ j ∈ t, ∃ k ∈ t, w j ≠ 0 ∧ w k ≠ 0 ∧ p j ≠ p k := by
+  simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, OrderDual.toDual_lt_toDual] using
+    hf.dual.map_sum_lt_iff_of_nonneg h₀ h₁ hmem
 
 /-- Canonical form of the **equality case of Jensen's equality**.
 
@@ -304,8 +326,9 @@ For a strictly concave function `f` and positive weights `w`, we have
 (and in fact all equal to their center of mass w.r.t. `w`). -/
 lemma StrictConcaveOn.map_sum_eq_iff (hf : StrictConcaveOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 < w i)
     (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) :
-    f (∑ i ∈ t, w i • p i) = ∑ i ∈ t, w i • f (p i) ↔ ∀ j ∈ t, p j = ∑ i ∈ t, w i • p i :=
-  hf.dual.map_sum_eq_iff h₀ h₁ hmem
+    f (∑ i ∈ t, w i • p i) = ∑ i ∈ t, w i • f (p i) ↔ ∀ j ∈ t, p j = ∑ i ∈ t, w i • p i := by
+  simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, OrderDual.toDual_inj] using
+    hf.dual.map_sum_eq_iff h₀ h₁ hmem
 
 /-- Canonical form of the **equality case of Jensen's equality**.
 
@@ -332,7 +355,9 @@ weight are all equal (and in fact all equal to their center of mass w.r.t. `w`).
 lemma StrictConcaveOn.map_sum_eq_iff' (hf : StrictConcaveOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 ≤ w i)
     (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) :
     f (∑ i ∈ t, w i • p i) = ∑ i ∈ t, w i • f (p i) ↔
-      ∀ j ∈ t, w j ≠ 0 → p j = ∑ i ∈ t, w i • p i := hf.dual.map_sum_eq_iff' h₀ h₁ hmem
+      ∀ j ∈ t, w j ≠ 0 → p j = ∑ i ∈ t, w i • p i := by
+  simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, OrderDual.toDual_inj] using
+    hf.dual.map_sum_eq_iff' h₀ h₁ hmem
 
 /-- Canonical form of the **strict Jensen's inequality**. -/
 theorem StrictConvexOn.map_sum_lt_iff_of_pos' (hf : StrictConvexOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 < w i)
@@ -346,8 +371,9 @@ theorem StrictConvexOn.map_sum_lt_iff_of_pos' (hf : StrictConvexOn 𝕜 s f) (h�
 /-- Canonical form of the **strict Jensen's inequality**. -/
 theorem StrictConcaveOn.lt_map_sum_iff_of_pos' (hf : StrictConcaveOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 < w i)
     (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) :
-    ∑ i ∈ t, w i • f (p i) < f (∑ i ∈ t, w i • p i) ↔ ∃ j ∈ t, p j ≠ ∑ i ∈ t, w i • p i :=
-  hf.dual.map_sum_lt_iff_of_pos' h₀ h₁ hmem
+    ∑ i ∈ t, w i • f (p i) < f (∑ i ∈ t, w i • p i) ↔ ∃ j ∈ t, p j ≠ ∑ i ∈ t, w i • p i := by
+  simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, OrderDual.toDual_lt_toDual] using
+    hf.dual.map_sum_lt_iff_of_pos' h₀ h₁ hmem
 
 /-- Canonical form of the **strict Jensen's inequality**. -/
 theorem StrictConvexOn.map_sum_lt_iff_of_nonneg' (hf : StrictConvexOn 𝕜 s f) (h₀ : ∀ i ∈ t, 0 ≤ w i)
@@ -364,8 +390,10 @@ theorem StrictConvexOn.map_sum_lt_iff_of_nonneg' (hf : StrictConvexOn 𝕜 s f) 
 /-- Canonical form of the **strict Jensen's inequality**. -/
 theorem StrictConcaveOn.lt_map_sum_iff_of_nonneg' (hf : StrictConcaveOn 𝕜 s f)
     (h₀ : ∀ i ∈ t, 0 ≤ w i) (h₁ : ∑ i ∈ t, w i = 1) (hmem : ∀ i ∈ t, p i ∈ s) :
-    ∑ i ∈ t, w i • f (p i) < f (∑ i ∈ t, w i • p i) ↔ ∃ j ∈ t, w j ≠ 0 ∧ p j ≠ ∑ i ∈ t, w i • p i :=
-  hf.dual.map_sum_lt_iff_of_nonneg' h₀ h₁ hmem
+    ∑ i ∈ t, w i • f (p i) < f (∑ i ∈ t, w i • p i) ↔
+      ∃ j ∈ t, w j ≠ 0 ∧ p j ≠ ∑ i ∈ t, w i • p i := by
+  simpa only [Function.comp_apply, ← toDual_smul, ← toDual_sum, OrderDual.toDual_lt_toDual] using
+    hf.dual.map_sum_lt_iff_of_nonneg' h₀ h₁ hmem
 
 end Jensen
 
@@ -389,8 +417,11 @@ theorem ConvexOn.le_sup_of_mem_convexHull {t : Finset E} (hf : ConvexOn 𝕜 s f
 
 theorem ConvexOn.inf_le_of_mem_convexHull {t : Finset E} (hf : ConcaveOn 𝕜 s f) (hts : ↑t ⊆ s)
     (hx : x ∈ convexHull 𝕜 (t : Set E)) :
-    t.inf' (coe_nonempty.1 <| convexHull_nonempty_iff.1 ⟨x, hx⟩) f ≤ f x :=
-  hf.dual.le_sup_of_mem_convexHull hts hx
+    t.inf' (coe_nonempty.1 <| convexHull_nonempty_iff.1 ⟨x, hx⟩) f ≤ f x := by
+  obtain ⟨w, hw₀, hw₁, rfl⟩ := mem_convexHull.1 hx
+  have hpos : 0 < ∑ i ∈ t, w i := by positivity
+  exact (inf_le_centerMass hw₀ <| by positivity).trans
+    (hf.le_map_centerMass hw₀ hpos hts (hf.convex.centerMass_mem hw₀ hpos hts))
 
 /-- If a function `f` is convex on `s`, then the value it takes at some center of mass of points of
 `s` is less than the value it takes on one of those points. -/
@@ -470,6 +501,11 @@ lemma ConvexOn.bddAbove_convexHull {s t : Set E} (hst : s ⊆ t) (hf : ConvexOn 
   exact hxy.trans <| hb <| mem_image_of_mem _ hy
 
 lemma ConcaveOn.bddBelow_convexHull {s t : Set E} (hst : s ⊆ t) (hf : ConcaveOn 𝕜 t f) :
-    BddBelow (f '' s) → BddBelow (f '' convexHull 𝕜 s) := hf.dual.bddAbove_convexHull hst
+    BddBelow (f '' s) → BddBelow (f '' convexHull 𝕜 s) := by
+  rintro ⟨b, hb⟩
+  refine ⟨b, ?_⟩
+  rintro _ ⟨x, hx, rfl⟩
+  obtain ⟨y, hy, hxy⟩ := hf.exists_le_of_mem_convexHull hst hx
+  exact (hb <| mem_image_of_mem _ hy).trans hxy
 
 end MaximumPrinciple

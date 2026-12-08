@@ -56,8 +56,11 @@ section SeparatelyContinuousMul
 variable [TopologicalSpace M] [Mul M] [SeparatelyContinuousMul M]
 
 @[to_additive]
-instance : SeparatelyContinuousMul Mᵒᵈ :=
-  ‹SeparatelyContinuousMul M›
+instance : SeparatelyContinuousMul Mᵒᵈ where
+  continuous_const_mul :=
+    continuous_toDual.comp (continuous_ofDual.const_mul (OrderDual.ofDual _))
+  continuous_mul_const :=
+    continuous_toDual.comp (continuous_ofDual.mul_const (OrderDual.ofDual _))
 
 @[to_additive]
 instance : SeparatelyContinuousMul (ULift.{u} M) :=
@@ -79,7 +82,7 @@ variable [TopologicalSpace M] [Mul M] [ContinuousMul M]
 
 @[to_additive]
 instance : ContinuousMul Mᵒᵈ :=
-  ‹ContinuousMul M›
+  ⟨continuous_toDual.comp (continuous_ofDual.fst'.mul continuous_ofDual.snd')⟩
 
 @[to_additive]
 instance : ContinuousMul (ULift.{u} M) := ⟨continuous_uliftUp.comp (by fun_prop)⟩

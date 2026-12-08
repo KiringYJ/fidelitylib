@@ -51,5 +51,8 @@ theorem MonotoneOn.exists_monotone_extension (h : MonotoneOn f s) (hl : BddBelow
 /-- If a function is antitone and is bounded on a set `s`, then it admits an antitone extension to
 the whole space. -/
 theorem AntitoneOn.exists_antitone_extension (h : AntitoneOn f s) (hl : BddBelow (f '' s))
-    (hu : BddAbove (f '' s)) : ∃ g : α → β, Antitone g ∧ EqOn f g s :=
-  h.dual_right.exists_monotone_extension hu hl
+    (hu : BddAbove (f '' s)) : ∃ g : α → β, Antitone g ∧ EqOn f g s := by
+  obtain ⟨g, hg, hfg⟩ := h.dual_right.exists_monotone_extension
+    (let ⟨b, hb⟩ := hu; ⟨OrderDual.toDual b, by rintro _ ⟨x, hx, rfl⟩; exact hb ⟨x, hx, rfl⟩⟩)
+    (let ⟨b, hb⟩ := hl; ⟨OrderDual.toDual b, by rintro _ ⟨x, hx, rfl⟩; exact hb ⟨x, hx, rfl⟩⟩)
+  exact ⟨OrderDual.ofDual ∘ g, hg.dual_right, fun x hx => congrArg OrderDual.ofDual (hfg hx)⟩

@@ -29,12 +29,12 @@ variable {α β : Type*}
 namespace OrderDual
 
 instance instModule [Semiring α] [AddCommMonoid β] [Module α β] : Module αᵒᵈ β where
-  add_smul := add_smul (R := α)
-  zero_smul := zero_smul _
+  add_smul r s x := add_smul (ofDual r) (ofDual s) x
+  zero_smul := zero_smul α
 
 instance instModule' [Semiring α] [AddCommMonoid β] [Module α β] : Module α βᵒᵈ where
-  add_smul := add_smul (M := β)
-  zero_smul := zero_smul _
+  add_smul r s x := ext (add_smul r s (ofDual x))
+  zero_smul x := ext (zero_smul α (ofDual x))
 
 end OrderDual
 

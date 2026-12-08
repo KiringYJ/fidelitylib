@@ -192,13 +192,33 @@ theorem max'_union {s₁ s₂ : Finset α} (h₁ : s₁.Nonempty) (h₂ : s₂.N
 
 @[to_dual]
 theorem map_ofDual_max (s : Finset αᵒᵈ) : s.max.map ofDual = (s.image ofDual).min := by
-  rw [min_eq_inf_withTop, inf_image]
-  exact congr_fun WithTop.map_id _
+  classical
+  induction s using Finset.induction_on with
+  | empty => rfl
+  | insert a s _ ih =>
+    rw [max_insert, image_insert, min_insert, ← ih]
+    cases s.max using WithBot.recBotCoe with
+    | bot => rfl
+    | coe b =>
+      change WithBot.map ofDual (↑(max a b) : WithBot αᵒᵈ) =
+        min (↑(ofDual a) : WithTop α) ↑(ofDual b)
+      simp only [WithBot.map_coe, ofDual_max]
+      exact (WithTop.coe_min _ _).symm
 
 @[to_dual]
 theorem map_toDual_max (s : Finset α) : s.max.map toDual = (s.image toDual).min := by
-  rw [min_eq_inf_withTop, inf_image]
-  exact congr_fun WithTop.map_id _
+  classical
+  induction s using Finset.induction_on with
+  | empty => rfl
+  | insert a s _ ih =>
+    rw [max_insert, image_insert, min_insert, ← ih]
+    cases s.max using WithBot.recBotCoe with
+    | bot => rfl
+    | coe b =>
+      change WithBot.map toDual (↑(max a b) : WithBot α) =
+        min (↑(toDual a) : WithTop αᵒᵈ) ↑(toDual b)
+      simp only [WithBot.map_coe, toDual_max]
+      exact (WithTop.coe_min _ _).symm
 
 @[to_dual]
 theorem ofDual_max' {s : Finset αᵒᵈ} (hs : s.Nonempty) :

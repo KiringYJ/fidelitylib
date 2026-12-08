@@ -23,58 +23,69 @@ variable {R : Type*}
 
 namespace OrderDual
 
-instance [Distrib R] : Distrib Rᵒᵈ := inferInstanceAs <| Distrib R
+instance [Distrib R] : Distrib Rᵒᵈ where
+  left_distrib a b c := ext (left_distrib (ofDual a) (ofDual b) (ofDual c))
+  right_distrib a b c := ext (right_distrib (ofDual a) (ofDual b) (ofDual c))
 
-instance [Mul R] [Add R] [LeftDistribClass R] : LeftDistribClass Rᵒᵈ :=
-  inferInstanceAs <| LeftDistribClass R
+instance [Mul R] [Add R] [LeftDistribClass R] : LeftDistribClass Rᵒᵈ where
+  left_distrib a b c := ext (left_distrib (ofDual a) (ofDual b) (ofDual c))
 
-instance [Mul R] [Add R] [RightDistribClass R] : RightDistribClass Rᵒᵈ :=
-  inferInstanceAs <| RightDistribClass R
+instance [Mul R] [Add R] [RightDistribClass R] : RightDistribClass Rᵒᵈ where
+  right_distrib a b c := ext (right_distrib (ofDual a) (ofDual b) (ofDual c))
 
-instance [NonUnitalNonAssocSemiring R] : NonUnitalNonAssocSemiring Rᵒᵈ :=
-  inferInstanceAs <| NonUnitalNonAssocSemiring R
+instance [NonUnitalNonAssocSemiring R] : NonUnitalNonAssocSemiring Rᵒᵈ where
+  zero_mul a := ext (zero_mul (ofDual a))
+  mul_zero a := ext (mul_zero (ofDual a))
 
-instance [NatCast R] : NatCast Rᵒᵈ := inferInstanceAs <| NatCast R
+instance [NatCast R] : NatCast Rᵒᵈ where
+  natCast n := toDual (n : R)
 
-instance [IntCast R] : IntCast Rᵒᵈ := inferInstanceAs <| IntCast R
+instance [IntCast R] : IntCast Rᵒᵈ where
+  intCast n := toDual (n : R)
 
-instance [AddMonoidWithOne R] : AddMonoidWithOne Rᵒᵈ := inferInstanceAs <| AddMonoidWithOne R
+instance [AddMonoidWithOne R] : AddMonoidWithOne Rᵒᵈ where
+  natCast_zero := ext Nat.cast_zero
+  natCast_succ n := ext (Nat.cast_succ n)
 
-instance [AddCommMonoidWithOne R] : AddCommMonoidWithOne Rᵒᵈ :=
-  inferInstanceAs <| AddCommMonoidWithOne R
+instance [AddCommMonoidWithOne R] : AddCommMonoidWithOne Rᵒᵈ where
 
-instance [AddGroupWithOne R] : AddGroupWithOne Rᵒᵈ := inferInstanceAs <| AddGroupWithOne R
+instance [AddGroupWithOne R] : AddGroupWithOne Rᵒᵈ where
+  intCast_ofNat n := ext (AddGroupWithOne.intCast_ofNat n)
+  intCast_negSucc n := ext (AddGroupWithOne.intCast_negSucc n)
 
-instance [AddCommGroupWithOne R] : AddCommGroupWithOne Rᵒᵈ :=
-  inferInstanceAs <| AddCommGroupWithOne R
+instance [AddCommGroupWithOne R] : AddCommGroupWithOne Rᵒᵈ where
 
-instance [NonUnitalSemiring R] : NonUnitalSemiring Rᵒᵈ := inferInstanceAs <| NonUnitalSemiring R
+instance [NonUnitalSemiring R] : NonUnitalSemiring Rᵒᵈ where
 
-instance [NonAssocSemiring R] : NonAssocSemiring Rᵒᵈ := inferInstanceAs <| NonAssocSemiring R
+instance [NonAssocSemiring R] : NonAssocSemiring Rᵒᵈ where
 
-instance [Semiring R] : Semiring Rᵒᵈ := inferInstanceAs <| Semiring R
+instance [Semiring R] : Semiring Rᵒᵈ where
 
-instance [NonUnitalCommSemiring R] : NonUnitalCommSemiring Rᵒᵈ :=
-  inferInstanceAs <| NonUnitalCommSemiring R
+instance [NonUnitalCommSemiring R] : NonUnitalCommSemiring Rᵒᵈ where
 
-instance [CommSemiring R] : CommSemiring Rᵒᵈ := inferInstanceAs <| CommSemiring R
+instance [CommSemiring R] : CommSemiring Rᵒᵈ where
 
-instance [Mul R] [HasDistribNeg R] : HasDistribNeg Rᵒᵈ := inferInstanceAs <| HasDistribNeg R
+instance [Mul R] [HasDistribNeg R] : HasDistribNeg Rᵒᵈ where
+  neg_mul a b := ext (neg_mul (ofDual a) (ofDual b))
+  mul_neg a b := ext (mul_neg (ofDual a) (ofDual b))
 
-instance [NonUnitalNonAssocRing R] : NonUnitalNonAssocRing Rᵒᵈ :=
-  inferInstanceAs <| NonUnitalNonAssocRing R
+instance [NonUnitalNonAssocRing R] : NonUnitalNonAssocRing Rᵒᵈ where
 
-instance [NonUnitalRing R] : NonUnitalRing Rᵒᵈ := inferInstanceAs <| NonUnitalRing R
+instance [NonUnitalRing R] : NonUnitalRing Rᵒᵈ where
 
-instance [NonAssocRing R] : NonAssocRing Rᵒᵈ := inferInstanceAs <| NonAssocRing R
+instance [NonAssocRing R] : NonAssocRing Rᵒᵈ where
 
-instance [Ring R] : Ring Rᵒᵈ := inferInstanceAs <| Ring R
+instance [Ring R] : Ring Rᵒᵈ where
 
-instance [NonUnitalCommRing R] : NonUnitalCommRing Rᵒᵈ := inferInstanceAs <| NonUnitalCommRing R
+instance [NonUnitalCommRing R] : NonUnitalCommRing Rᵒᵈ where
 
-instance [CommRing R] : CommRing Rᵒᵈ := inferInstanceAs <| CommRing R
+instance [CommRing R] : CommRing Rᵒᵈ where
 
-instance [Ring R] [IsDomain R] : IsDomain Rᵒᵈ := inferInstanceAs <| IsDomain R
+instance [Ring R] [IsDomain R] : IsDomain Rᵒᵈ where
+  mul_left_cancel_of_ne_zero ha _ _ h :=
+    ext (mul_left_cancel₀ (mt ofDual_eq_zero.mp ha) (toDual_inj.mp h))
+  mul_right_cancel_of_ne_zero ha _ _ h :=
+    ext (mul_right_cancel₀ (mt ofDual_eq_zero.mp ha) (toDual_inj.mp h))
 
 end OrderDual
 

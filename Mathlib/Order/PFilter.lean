@@ -54,7 +54,9 @@ def IsPFilter [Preorder P] (F : Set P) : Prop :=
 theorem IsPFilter.of_def [Preorder P] {F : Set P} (nonempty : F.Nonempty)
     (directed : DirectedOn (· ≥ ·) F) (mem_of_le : ∀ {x y : P}, x ≤ y → x ∈ F → y ∈ F) :
     IsPFilter F :=
-  ⟨fun _ _ _ _ => mem_of_le ‹_› ‹_›, nonempty, directed⟩
+  ⟨fun _ _ _ _ => mem_of_le ‹_› ‹_›,
+    let ⟨x, hx⟩ := nonempty; ⟨toDual x, hx⟩,
+    fun x hx y hy => let ⟨z, hz, hzx, hzy⟩ := directed _ hx _ hy; ⟨toDual z, hz, hzx, hzy⟩⟩
 
 /-- Create an element of type `Order.PFilter` from a set satisfying the predicate
 `Order.IsPFilter`. -/
@@ -72,15 +74,20 @@ instance [Inhabited P] : Inhabited (PFilter P) := ⟨⟨default⟩⟩
 /-- A filter on `P` is a subset of `P`. -/
 instance : SetLike (PFilter P) P where
   coe F := toDual ⁻¹' F.dual.carrier
-  coe_injective := fun ⟨_⟩ ⟨_⟩ h => congr_arg mk <| Ideal.ext h
+  coe_injective := fun ⟨_⟩ ⟨_⟩ h =>
+    congr_arg mk <| Ideal.ext <| toDual.surjective.preimage_injective h
 
 instance : PartialOrder (PFilter P) := .ofSetLike (PFilter P) P
 
 theorem isPFilter : IsPFilter (F : Set P) := F.dual.isIdeal
 
-protected theorem nonempty : (F : Set P).Nonempty := F.dual.nonempty
+protected theorem nonempty : (F : Set P).Nonempty :=
+  let ⟨x, hx⟩ := F.dual.nonempty
+  ⟨ofDual x, show toDual (ofDual x) ∈ F.dual from (toDual_ofDual x).symm ▸ hx⟩
 
-theorem directed : DirectedOn (· ≥ ·) (F : Set P) := F.dual.directed
+theorem directed : DirectedOn (· ≥ ·) (F : Set P) := fun _ hx _ hy =>
+  let ⟨z, hz, hxz, hyz⟩ := F.dual.directed _ hx _ hy
+  ⟨ofDual z, show toDual (ofDual z) ∈ F.dual from (toDual_ofDual z).symm ▸ hz, hxz, hyz⟩
 
 theorem mem_of_le {F : PFilter P} : x ≤ y → x ∈ F → y ∈ F := fun h => F.dual.lower h
 
@@ -102,7 +109,7 @@ theorem mem_mk (x : P) (I : Ideal Pᵒᵈ) : x ∈ (⟨I⟩ : PFilter P) ↔ toD
 
 @[simp]
 theorem principal_le_iff {F : PFilter P} : principal x ≤ F ↔ x ∈ F :=
-  Ideal.principal_le_iff (x := toDual x)
+  ⟨fun h => h le_rfl, fun h _ hy => F.dual.lower hy h⟩
 
 @[simp] theorem mem_principal : x ∈ principal y ↔ y ≤ x := Iff.rfl
 
@@ -124,14 +131,14 @@ variable [Preorder P] [OrderTop P] {F : PFilter P}
 /-- There is a bottom filter when `P` has a top element. -/
 instance : OrderBot (PFilter P) where
   bot := ⟨⊥⟩
-  bot_le F := (bot_le : ⊥ ≤ F.dual)
+  bot_le F _ hx := bot_le (a := F.dual) hx
 
 end OrderTop
 
 /-- There is a top filter when `P` has a bottom element. -/
 instance {P} [Preorder P] [OrderBot P] : OrderTop (PFilter P) where
   top := ⟨⊤⟩
-  le_top F := (le_top : F.dual ≤ ⊤)
+  le_top F _ hx := le_top (a := F.dual) hx
 
 section SemilatticeInf
 

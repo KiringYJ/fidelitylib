@@ -152,7 +152,8 @@ theorem exists_isOpen_xor_mem [T0Space X] {x y : X} (h : x ≠ y) :
 /-- Specialization forms a partial order on a t0 topological space. -/
 @[instance_reducible]
 def specializationOrder (X) [TopologicalSpace X] [T0Space X] : PartialOrder X :=
-  { specializationPreorder X, PartialOrder.lift (OrderDual.toDual ∘ 𝓝) nhds_injective with }
+  { specializationPreorder X,
+    PartialOrder.lift (OrderDual.toDual ∘ 𝓝) (OrderDual.toDual.injective.comp nhds_injective) with }
 
 instance SeparationQuotient.instT0Space : T0Space (SeparationQuotient X) :=
   ⟨fun x y => Quotient.inductionOn₂' x y fun _ _ h =>

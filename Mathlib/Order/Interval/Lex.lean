@@ -36,11 +36,11 @@ instance : LT (Lex (NonemptyInterval α)) where
 
 theorem toLex_le_toLex {x y : NonemptyInterval α} :
     toLex x ≤ toLex y ↔ y.fst < x.fst ∨ x.fst = y.fst ∧ x.snd ≤ y.snd :=
-  Prod.lex_def
+  Prod.Lex.le_iff.trans <| by simp [toDualProd_apply]
 
 theorem toLex_lt_toLex {x y : NonemptyInterval α} :
     toLex x < toLex y ↔ y.fst < x.fst ∨ x.fst = y.fst ∧ x.snd < y.snd :=
-  Prod.lex_def
+  Prod.Lex.lt_iff.trans <| by simp [toDualProd_apply]
 
 instance [DecidableEq α] [DecidableLT α] [DecidableLE α] : DecidableLE (Lex (NonemptyInterval α)) :=
   fun _ _ => decidable_of_iff' _ toLex_le_toLex
@@ -77,6 +77,12 @@ instance [PartialOrder α] : PartialOrder (Lex (NonemptyInterval α)) := fast_in
 instance [LinearOrder α] : LinearOrder (Lex (NonemptyInterval α)) := fast_instance%
   { LinearOrder.lift' (fun x : Lex (NonemptyInterval α) => toLex (ofLex x).toDualProd) <|
       toLex.injective.comp <| toDualProd_injective.comp ofLex.injective with
+    min := fun a b => if a ≤ b then a else b
+    max := fun a b => if a ≤ b then b else a
+    min_def := fun _ _ => rfl
+    max_def := fun _ _ => rfl
+    compare := fun a b => compareOfLessAndEq a b
+    compare_eq_compareOfLessAndEq := fun _ _ => rfl
     toDecidableEq := inferInstance
     toDecidableLT := inferInstance
     toDecidableLE := inferInstance }

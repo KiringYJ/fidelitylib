@@ -33,7 +33,7 @@ theorem tendsto_atTop_mul_left_of_le' (C : G) (hf : ∀ᶠ x in l, C ≤ f x) (h
 @[to_additive]
 theorem tendsto_atBot_mul_left_of_ge' (C : G) (hf : ∀ᶠ x in l, f x ≤ C) (hg : Tendsto g l atBot) :
     Tendsto (fun x => f x * g x) l atBot :=
-  tendsto_atTop_mul_left_of_le' (G := Gᵒᵈ) _ C hf hg
+  .atBot_of_isBoundedUnder_ge_mul (f := f⁻¹) ⟨C⁻¹, by simpa⟩ (by simpa)
 
 @[to_additive]
 theorem tendsto_atTop_mul_left_of_le (C : G) (hf : ∀ x, C ≤ f x) (hg : Tendsto g l atTop) :
@@ -43,7 +43,7 @@ theorem tendsto_atTop_mul_left_of_le (C : G) (hf : ∀ x, C ≤ f x) (hg : Tends
 @[to_additive]
 theorem tendsto_atBot_mul_left_of_ge (C : G) (hf : ∀ x, f x ≤ C) (hg : Tendsto g l atBot) :
     Tendsto (fun x => f x * g x) l atBot :=
-  tendsto_atTop_mul_left_of_le (G := Gᵒᵈ) _ C hf hg
+  tendsto_atBot_mul_left_of_ge' l C (univ_mem' hf) hg
 
 @[to_additive]
 theorem tendsto_atTop_mul_right_of_le' (C : G) (hf : Tendsto f l atTop) (hg : ∀ᶠ x in l, C ≤ g x) :
@@ -53,7 +53,7 @@ theorem tendsto_atTop_mul_right_of_le' (C : G) (hf : Tendsto f l atTop) (hg : �
 @[to_additive]
 theorem tendsto_atBot_mul_right_of_ge' (C : G) (hf : Tendsto f l atBot) (hg : ∀ᶠ x in l, g x ≤ C) :
     Tendsto (fun x => f x * g x) l atBot :=
-  tendsto_atTop_mul_right_of_le' (G := Gᵒᵈ) _ C hf hg
+  .atBot_of_mul_isBoundedUnder_ge (g := g⁻¹) ⟨C⁻¹, by simpa⟩ (by simpa)
 
 @[to_additive]
 theorem tendsto_atTop_mul_right_of_le (C : G) (hf : Tendsto f l atTop) (hg : ∀ x, C ≤ g x) :
@@ -63,7 +63,7 @@ theorem tendsto_atTop_mul_right_of_le (C : G) (hf : Tendsto f l atTop) (hg : ∀
 @[to_additive]
 theorem tendsto_atBot_mul_right_of_ge (C : G) (hf : Tendsto f l atBot) (hg : ∀ x, g x ≤ C) :
     Tendsto (fun x => f x * g x) l atBot :=
-  tendsto_atTop_mul_right_of_le (G := Gᵒᵈ) _ C hf hg
+  tendsto_atBot_mul_right_of_ge' l C hf (univ_mem' hg)
 
 @[to_additive]
 theorem tendsto_atTop_mul_const_left (C : G) (hf : Tendsto f l atTop) :
@@ -73,7 +73,7 @@ theorem tendsto_atTop_mul_const_left (C : G) (hf : Tendsto f l atTop) :
 @[to_additive]
 theorem tendsto_atBot_mul_const_left (C : G) (hf : Tendsto f l atBot) :
     Tendsto (fun x => C * f x) l atBot :=
-  tendsto_atTop_mul_const_left (G := Gᵒᵈ) _ C hf
+  tendsto_atBot_mul_left_of_ge' l C (univ_mem' fun _ => le_refl C) hf
 
 @[to_additive]
 theorem tendsto_atTop_mul_const_right (C : G) (hf : Tendsto f l atTop) :
@@ -83,41 +83,55 @@ theorem tendsto_atTop_mul_const_right (C : G) (hf : Tendsto f l atTop) :
 @[to_additive]
 theorem tendsto_atBot_mul_const_right (C : G) (hf : Tendsto f l atBot) :
     Tendsto (fun x => f x * C) l atBot :=
-  tendsto_atTop_mul_const_right (G := Gᵒᵈ) _ C hf
+  tendsto_atBot_mul_right_of_ge' l C hf (univ_mem' fun _ => le_refl C)
 
 @[to_additive]
-theorem map_inv_atBot : map (Inv.inv : G → G) atBot = atTop :=
-  (OrderIso.inv G).map_atBot
+theorem comap_inv_atBot : comap (Inv.inv : G → G) atBot = atTop := by
+  rw [atBot, atTop, comap_iInf, ← (Equiv.inv G).iInf_comp]
+  apply iInf_congr; intro a
+  rw [comap_principal]
+  congr 1; ext x
+  simp only [mem_preimage, mem_Iic, mem_Ici, Equiv.inv_apply, inv_le_inv_iff]
 
 @[to_additive]
-theorem map_inv_atTop : map (Inv.inv : G → G) atTop = atBot :=
-  (OrderIso.inv G).map_atTop
+theorem comap_inv_atTop : comap (Inv.inv : G → G) atTop = atBot := by
+  rw [atTop, atBot, comap_iInf, ← (Equiv.inv G).iInf_comp]
+  apply iInf_congr; intro a
+  rw [comap_principal]
+  congr 1; ext x
+  simp only [mem_preimage, mem_Ici, mem_Iic, Equiv.inv_apply, le_inv', inv_inv]
 
 @[to_additive]
-theorem comap_inv_atBot : comap (Inv.inv : G → G) atBot = atTop :=
-  (OrderIso.inv G).comap_atTop
+theorem map_inv_atBot : map (Inv.inv : G → G) atBot = atTop := by
+  change map (Equiv.inv G) atBot = atTop
+  rw [← comap_equiv_symm (Equiv.inv G)]
+  exact comap_inv_atBot
 
 @[to_additive]
-theorem comap_inv_atTop : comap (Inv.inv : G → G) atTop = atBot :=
-  (OrderIso.inv G).comap_atBot
+theorem map_inv_atTop : map (Inv.inv : G → G) atTop = atBot := by
+  change map (Equiv.inv G) atTop = atBot
+  rw [← comap_equiv_symm (Equiv.inv G)]
+  exact comap_inv_atTop
 
 @[to_additive]
 theorem tendsto_inv_atTop_atBot : Tendsto (Inv.inv : G → G) atTop atBot :=
-  (OrderIso.inv G).tendsto_atTop
+  map_inv_atTop.le
 
 @[to_additive]
 theorem tendsto_inv_atBot_atTop : Tendsto (Inv.inv : G → G) atBot atTop :=
-  tendsto_inv_atTop_atBot (G := Gᵒᵈ)
+  map_inv_atBot.le
 
 variable {l}
 
 @[to_additive (attr := simp)]
-theorem tendsto_inv_atTop_iff : Tendsto (fun x => (f x)⁻¹) l atTop ↔ Tendsto f l atBot :=
-  (OrderIso.inv G).tendsto_atBot_iff
+theorem tendsto_inv_atTop_iff : Tendsto (fun x => (f x)⁻¹) l atTop ↔ Tendsto f l atBot := by
+  rw [← comap_inv_atTop, tendsto_comap_iff]
+  rfl
 
 @[to_additive (attr := simp)]
-theorem tendsto_inv_atBot_iff : Tendsto (fun x => (f x)⁻¹) l atBot ↔ Tendsto f l atTop :=
-  (OrderIso.inv G).tendsto_atTop_iff
+theorem tendsto_inv_atBot_iff : Tendsto (fun x => (f x)⁻¹) l atBot ↔ Tendsto f l atTop := by
+  rw [← comap_inv_atBot, tendsto_comap_iff]
+  rfl
 
 @[to_additive (attr := simp)]
 theorem tendsto_comp_inv_atTop_iff {f : G → α} :

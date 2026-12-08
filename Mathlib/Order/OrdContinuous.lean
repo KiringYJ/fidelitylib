@@ -59,7 +59,17 @@ variable {α}
 @[to_dual]
 protected theorem dual :
     LeftOrdContinuous f → RightOrdContinuous (toDual ∘ f ∘ ofDual) :=
-  id
+  fun hf s x hs hx => by
+    have h := hf (s := toDual ⁻¹' s) (x := ofDual x)
+      (let ⟨y, hy⟩ := hs; ⟨ofDual y, by simpa using hy⟩)
+      ⟨fun y hy => hx.1 hy, fun b hb => hx.2 fun y hy => hb (by simpa using hy)⟩
+    have himg : (toDual ∘ f ∘ ofDual) '' s = ofDual ⁻¹' (f '' (toDual ⁻¹' s)) := by
+      ext y
+      simp only [Set.mem_image, Set.mem_preimage, Function.comp_apply, OrderDual.exists,
+        OrderDual.ofDual_toDual, ← Equiv.eq_symm_apply]
+      rfl
+    rw [himg]
+    exact ⟨fun y hy => h.1 hy, fun b hb => h.2 fun y hy => hb hy⟩
 
 @[deprecated (since := "2026-04-08")] alias rightOrdContinuous_dual := LeftOrdContinuous.dual
 

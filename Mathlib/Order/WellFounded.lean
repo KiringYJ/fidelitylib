@@ -237,8 +237,12 @@ alias Set.range_injOn_strictMono := Set.range_injOn_strictMono_of_wellFoundedLT
 
 @[to_dual]
 theorem Set.range_injOn_strictAnti_of_wellFoundedGT [WellFoundedGT β] :
-    Set.InjOn Set.range { f : β → γ | StrictAnti f } :=
-  fun _ hf _ hg ↦ Set.range_injOn_strictMono_of_wellFoundedLT (β := βᵒᵈ) hf.dual hg.dual
+    Set.InjOn Set.range { f : β → γ | StrictAnti f } := fun f hf g hg hfg ↦ by
+  have h := @Set.range_injOn_strictMono_of_wellFoundedLT βᵒᵈ γ _ _ _
+    (f ∘ OrderDual.ofDual) hf.dual_left (g ∘ OrderDual.ofDual) hg.dual_left (by
+      ext y
+      simpa [Set.mem_range, OrderDual.exists] using Set.ext_iff.mp hfg y)
+  exact funext fun x ↦ congrFun h (OrderDual.toDual x)
 
 @[deprecated (since := "2026-08-13")]
 alias Set.range_injOn_strictAnti := Set.range_injOn_strictAnti_of_wellFoundedGT

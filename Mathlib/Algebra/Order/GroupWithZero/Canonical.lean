@@ -167,12 +167,14 @@ instance instLinearOrderedCommMonoidWithZeroMultiplicativeOrderDual
     [LinearOrderedAddCommMonoidWithTop α] :
     LinearOrderedCommMonoidWithZero (Multiplicative αᵒᵈ) where
   zero := .ofAdd <| .toDual ⊤
-  zero_mul := @top_add _ (_)
-  mul_zero := @add_top _ (_)
+  zero_mul a :=
+    congrArg (Multiplicative.ofAdd ∘ OrderDual.toDual) (top_add (OrderDual.ofDual a.toAdd))
+  mul_zero a :=
+    congrArg (Multiplicative.ofAdd ∘ OrderDual.toDual) (add_top (OrderDual.ofDual a.toAdd))
   isBot_zero _ := (le_top : _ ≤ ⊤)
-  mul_lt_mul_of_pos_left := by
-    simpa [← ofAdd_add, ← toDual_add]
-      using! fun a ha b c hbc ↦ add_right_strictMono_of_ne_top (by simpa using! ha.ne') hbc
+  mul_lt_mul_of_pos_left _ ha _ _ hbc :=
+    add_right_strictMono_of_ne_top
+      (mt (fun h => congrArg (Multiplicative.ofAdd ∘ OrderDual.toDual) h) ha.ne') hbc
 
 @[simp]
 theorem ofDual_toAdd_zero [LinearOrderedAddCommMonoidWithTop α] :
@@ -180,9 +182,11 @@ theorem ofDual_toAdd_zero [LinearOrderedAddCommMonoidWithTop α] :
 
 instance [LinearOrderedAddCommGroupWithTop α] :
     LinearOrderedCommGroupWithZero (Multiplicative αᵒᵈ) where
-  isUnit_of_ne_zero {a} ha := Multiplicative.isUnit_iff.mpr
-    (show IsAddUnit (OrderDual.ofDual a.toAdd) from
-      LinearOrderedAddCommGroupWithTop.isAddUnit_of_ne_top ha)
+  isUnit_of_ne_zero {a} ha := Multiplicative.isUnit_iff.mpr <| by
+    obtain ⟨u, hu⟩ := LinearOrderedAddCommGroupWithTop.isAddUnit_of_ne_top
+      (mt (fun h => congrArg (Multiplicative.ofAdd ∘ OrderDual.toDual) h) ha)
+    exact ⟨⟨OrderDual.toDual u.1, OrderDual.toDual u.2, OrderDual.ext u.3, OrderDual.ext u.4⟩,
+      OrderDual.ext hu⟩
 
 namespace WithZero
 

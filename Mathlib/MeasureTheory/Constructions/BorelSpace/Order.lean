@@ -76,8 +76,18 @@ theorem borel_eq_generateFrom_Iio : borel α = .generateFrom (range Iio) := by
   · rintro _ ⟨a, rfl⟩
     exact SigmaAlgebra.mem_generateFrom isOpen_Iio
 
-theorem borel_eq_generateFrom_Ioi : borel α = .generateFrom (range Ioi) :=
-  @borel_eq_generateFrom_Iio αᵒᵈ _ (by infer_instance : SecondCountableTopology α) _ _
+private lemma borel_eq_comap_toDual (α : Type*) [TopologicalSpace α] :
+    borel α = (borel αᵒᵈ).comap OrderDual.toDual := by
+  rw [borel_comap, SigmaAlgebra.comap_comp]
+  exact SigmaAlgebra.comap_id.symm
+
+theorem borel_eq_generateFrom_Ioi : borel α = .generateFrom (range Ioi) := by
+  rw [borel_eq_comap_toDual, borel_eq_generateFrom_Iio αᵒᵈ, comap_generateFrom]
+  congr 1
+  ext s
+  simp only [mem_image, mem_range, exists_exists_eq_and]
+  exact ⟨fun ⟨a, ha⟩ => ⟨OrderDual.ofDual a, by simpa [preimage_preimage] using ha⟩,
+    fun ⟨a, ha⟩ => ⟨OrderDual.toDual a, by simpa [preimage_preimage] using ha⟩⟩
 
 theorem borel_eq_generateFrom_Iic :
     borel α = SigmaAlgebra.generateFrom (range Iic) := by
@@ -94,8 +104,13 @@ theorem borel_eq_generateFrom_Iic :
     exact (SigmaAlgebra.generateFrom (range Ioi)).compl_mem
       (SigmaAlgebra.mem_generateFrom ⟨u, rfl⟩)
 
-theorem borel_eq_generateFrom_Ici : borel α = SigmaAlgebra.generateFrom (range Ici) :=
-  @borel_eq_generateFrom_Iic αᵒᵈ _ _ _ _
+theorem borel_eq_generateFrom_Ici : borel α = SigmaAlgebra.generateFrom (range Ici) := by
+  rw [borel_eq_comap_toDual, borel_eq_generateFrom_Iic αᵒᵈ, comap_generateFrom]
+  congr 1
+  ext s
+  simp only [mem_image, mem_range, exists_exists_eq_and]
+  exact ⟨fun ⟨a, ha⟩ => ⟨OrderDual.ofDual a, by simpa [preimage_preimage] using ha⟩,
+    fun ⟨a, ha⟩ => ⟨OrderDual.toDual a, by simpa [preimage_preimage] using ha⟩⟩
 
 end OrderTopology
 
@@ -412,13 +427,26 @@ theorem Dense.borel_eq_generateFrom_Ioc_mem_aux {α : Type*} [TopologicalSpace �
     [OrderTopology α] [SecondCountableTopology α] {s : Set α} (hd : Dense s)
     (hbot : ∀ x, IsTop x → x ∈ s) (hIoo : ∀ x y : α, x < y → Ioo x y = ∅ → x ∈ s) :
     borel α = .generateFrom { S : Set α | ∃ l ∈ s, ∃ u ∈ s, l < u ∧ Ioc l u = S } := by
-  convert!
-    hd.orderDual.borel_eq_generateFrom_Ico_mem_aux hbot fun x y hlt he => hIoo y x hlt _ using 2
-  · ext s
-    constructor <;> rintro ⟨l, hl, u, hu, hlt, rfl⟩
-    exacts [⟨u, hu, l, hl, hlt, Ico_toDual⟩, ⟨u, hu, l, hl, hlt, Ioc_toDual⟩]
-  · erw [Ioo_toDual]
-    exact he
+  rw [borel_eq_comap_toDual,
+    hd.orderDual.borel_eq_generateFrom_Ico_mem_aux
+      (fun x hx => hbot (OrderDual.ofDual x) fun y => hx (OrderDual.toDual y))
+      (fun x y hlt he => hIoo (OrderDual.ofDual y) (OrderDual.ofDual x) hlt (by
+        ext z
+        have hz := Set.ext_iff.mp he (OrderDual.toDual z)
+        simpa [and_comm] using hz)),
+    comap_generateFrom]
+  congr 1
+  ext S
+  constructor
+  · rintro ⟨_, ⟨l, hl, u, hu, hlt, rfl⟩, rfl⟩
+    refine ⟨OrderDual.ofDual u, hu, OrderDual.ofDual l, hl, hlt, ?_⟩
+    ext z
+    simp
+  · rintro ⟨l, hl, u, hu, hlt, rfl⟩
+    refine ⟨Ico (OrderDual.toDual u) (OrderDual.toDual l),
+      ⟨OrderDual.toDual u, hu, OrderDual.toDual l, hl, hlt, rfl⟩, ?_⟩
+    ext z
+    simp
 
 theorem Dense.borel_eq_generateFrom_Ioc_mem {α : Type*} [TopologicalSpace α] [LinearOrder α]
     [OrderTopology α] [SecondCountableTopology α] [DenselyOrdered α] [NoMaxOrder α] {s : Set α}
@@ -461,7 +489,17 @@ theorem ext_of_Ico_finite {α : Type*} [TopologicalSpace α] {m : SigmaAlgebra �
   rintro - ⟨a, b, hlt, rfl⟩
   exact h hlt
 
-set_option backward.isDefEq.respectTransparency false in
+private def measurableEquivToDual (α : Type*) [SigmaAlgebra α] : α ≃ᵐ αᵒᵈ where
+  toEquiv := OrderDual.toDual
+  measurable_toFun := fun _ hs => hs
+  measurable_invFun := fun _ hs => hs
+
+private lemma ext_of_map_toDual {α : Type*} [SigmaAlgebra α] {μ ν : Measure α}
+    (h : μ.map (measurableEquivToDual α) = ν.map (measurableEquivToDual α)) : μ = ν := by
+  have hμ := (measurableEquivToDual α).symm.map_map_symm (ν := μ)
+  have hν := (measurableEquivToDual α).symm.map_map_symm (ν := ν)
+  exact hμ.symm.trans ((congrArg (Measure.map (measurableEquivToDual α).symm) h).trans hν)
+
 /-- Two finite measures on a Borel space are equal if they agree on all open-closed intervals.  If
 `α` is a conditionally complete linear order with no top element,
 `MeasureTheory.Measure.ext_of_Ioc` is an extensionality lemma with weaker assumptions on `μ` and
@@ -470,8 +508,16 @@ theorem ext_of_Ioc_finite {α : Type*} [TopologicalSpace α] {m : SigmaAlgebra �
     [SecondCountableTopology α] [LinearOrder α] [OrderTopology α] [BorelSpace α] (μ ν : Measure α)
     [IsFiniteMeasure μ] (hμν : μ univ = ν univ) (h : ∀ ⦃a b⦄, a < b → μ (Ioc a b) = ν (Ioc a b)) :
     μ = ν := by
-  refine @ext_of_Ico_finite αᵒᵈ _ _ _ _ _ ‹_› μ ν _ hμν fun a b hab => ?_
-  erw [Ico_toDual (α := α)]
+  apply ext_of_map_toDual
+  refine ext_of_Ico_finite _ _
+    (by simp [(measurableEquivToDual α).map_apply, hμν]) fun a b hab => ?_
+  rw [(measurableEquivToDual α).map_apply, (measurableEquivToDual α).map_apply]
+  have hIco : ⇑(measurableEquivToDual α) ⁻¹' Ico a b =
+      Ioc (OrderDual.ofDual b) (OrderDual.ofDual a) := by
+    ext z
+    simp
+    rfl
+  rw [hIco]
   exact h hab
 
 /-- Two measures which are finite on closed-open intervals are equal if they agree on all
@@ -505,8 +551,17 @@ theorem ext_of_Ioc' {α : Type*} [TopologicalSpace α] {m : SigmaAlgebra α}
     [SecondCountableTopology α] [LinearOrder α] [OrderTopology α] [BorelSpace α] [NoMinOrder α]
     (μ ν : Measure α) (hμ : ∀ ⦃a b⦄, a < b → μ (Ioc a b) ≠ ∞)
     (h : ∀ ⦃a b⦄, a < b → μ (Ioc a b) = ν (Ioc a b)) : μ = ν := by
-  refine @ext_of_Ico' αᵒᵈ _ _ _ _ _ ‹_› _ μ ν ?_ ?_ <;> intro a b hab <;> erw [Ico_toDual (α := α)]
-  exacts [hμ hab, h hab]
+  apply ext_of_map_toDual
+  have hIco : ∀ a b : αᵒᵈ, ⇑(measurableEquivToDual α) ⁻¹' Ico a b =
+      Ioc (OrderDual.ofDual b) (OrderDual.ofDual a) := fun a b => by
+    ext z
+    simp
+    rfl
+  refine ext_of_Ico' _ _ (fun a b hab => ?_) (fun a b hab => ?_)
+  · rw [(measurableEquivToDual α).map_apply, hIco]
+    exact hμ hab
+  · rw [(measurableEquivToDual α).map_apply, (measurableEquivToDual α).map_apply, hIco]
+    exact h hab
 
 /-- Two measures which are finite on closed-open intervals are equal if they agree on all
 closed-open intervals. -/
@@ -539,13 +594,15 @@ theorem ext_of_Iic {α : Type*} [TopologicalSpace α] {m : SigmaAlgebra α}
     finiteness
   · finiteness
 
-set_option backward.isDefEq.respectTransparency false in
 /-- Two finite measures on a Borel space are equal if they agree on all left-closed right-infinite
 intervals. -/
 theorem ext_of_Ici {α : Type*} [TopologicalSpace α] {_ : SigmaAlgebra α}
     [SecondCountableTopology α] [LinearOrder α] [OrderTopology α] [BorelSpace α] (μ ν : Measure α)
-    [IsFiniteMeasure μ] (h : ∀ a, μ (Ici a) = ν (Ici a)) : μ = ν :=
-  @ext_of_Iic αᵒᵈ _ _ _ _ _ ‹_› _ _ _ h
+    [IsFiniteMeasure μ] (h : ∀ a, μ (Ici a) = ν (Ici a)) : μ = ν := by
+  apply ext_of_map_toDual
+  refine ext_of_Iic _ _ fun a => ?_
+  rw [(measurableEquivToDual α).map_apply, (measurableEquivToDual α).map_apply]
+  exact h (OrderDual.ofDual a)
 
 /-- Two measures which are finite on closed intervals are equal if they agree on all
 closed intervals. -/
@@ -682,13 +739,25 @@ lemma measurable_iSup_of_lowerSemicontinuous [CompleteLinearOrder β] [OrderTopo
   exact ⟨hj.some, mem_of_mem_inter_left hj.some_mem,
     hv' _ (mem_of_mem_inter_right hj.some_mem)⟩
 
+private lemma measurable_toDual_order {α : Type*} [SigmaAlgebra α] :
+    Measurable (OrderDual.toDual (α := α)) := fun _ hs => hs
+
+private lemma measurable_ofDual_order {α : Type*} [SigmaAlgebra α] :
+    Measurable (OrderDual.ofDual (α := α)) := fun _ hs => hs
+
 lemma measurable_iInf_of_upperSemicontinuous [CompleteLinearOrder β] [OrderTopology β]
     [SecondCountableTopology β]
     {ι : Type*} [TopologicalSpace ι] [SeparableSpace ι]
     {f : ι → δ → β} (mf : ∀ t, Measurable (f t))
     (cf : ∀ x, UpperSemicontinuous (f · x)) :
-    Measurable (⨅ i, f i) :=
-   measurable_iSup_of_lowerSemicontinuous (β := βᵒᵈ) mf cf
+    Measurable (⨅ i, f i) := by
+  have h := measurable_ofDual_order.comp
+    (measurable_iSup_of_lowerSemicontinuous (f := fun i x => OrderDual.toDual (f i x))
+      (fun t => measurable_toDual_order.comp (mf t))
+      (fun x t y hy => cf x t (OrderDual.ofDual y) hy))
+  convert h using 1
+  ext x
+  simp [iInf_apply, iSup_apply, ofDual_iSup]
 
 theorem LowerSemicontinuous.measurable [TopologicalSpace δ] [OpensSigmaAlgebra δ] {f : δ → α}
     (hf : LowerSemicontinuous f) : Measurable f :=
@@ -778,21 +847,38 @@ theorem AEMeasurable.isLUB {ι} {μ : Measure δ} [Countable ι] {f : ι → δ 
 /-- If a function is the greatest lower bound of countably many measurable functions,
 then it is measurable. -/
 theorem Measurable.isGLB {ι} [Countable ι] {f : ι → δ → α} {g : δ → α} (hf : ∀ i, Measurable (f i))
-    (hg : ∀ b, IsGLB { a | ∃ i, f i b = a } (g b)) : Measurable g :=
-  Measurable.isLUB (α := αᵒᵈ) hf hg
+    (hg : ∀ b, IsGLB { a | ∃ i, f i b = a } (g b)) : Measurable g := by
+  refine measurable_ofDual_order.comp
+    (Measurable.isLUB (fun i => measurable_toDual_order.comp (hf i)) fun b => ?_)
+  convert (hg b).dual using 1
+  · ext a
+    exact exists_congr fun _ => OrderDual.toDual.eq_symm_apply.symm
+  · rfl
 
 /-- If a function is the greatest lower bound of countably many measurable functions on a measurable
 set `s`, and coincides with a measurable function outside of `s`, then it is measurable. -/
 theorem Measurable.isGLB_of_mem {ι} [Countable ι] {f : ι → δ → α} {g g' : δ → α}
     (hf : ∀ i, Measurable (f i))
     {s : Set δ} (hs : MeasurableSet s) (hg : ∀ b ∈ s, IsGLB { a | ∃ i, f i b = a } (g b))
-    (hg' : EqOn g g' sᶜ) (g'_meas : Measurable g') : Measurable g :=
-  Measurable.isLUB_of_mem (α := αᵒᵈ) hf hs hg hg' g'_meas
+    (hg' : EqOn g g' sᶜ) (g'_meas : Measurable g') : Measurable g := by
+  refine measurable_ofDual_order.comp
+    (Measurable.isLUB_of_mem (fun i => measurable_toDual_order.comp (hf i)) hs (fun b hb => ?_)
+      (fun b hb => congrArg OrderDual.toDual (hg' hb)) (measurable_toDual_order.comp g'_meas))
+  convert (hg b hb).dual using 1
+  · ext a
+    exact exists_congr fun _ => OrderDual.toDual.eq_symm_apply.symm
+  · rfl
 
 theorem AEMeasurable.isGLB {ι} {μ : Measure δ} [Countable ι] {f : ι → δ → α} {g : δ → α}
     (hf : ∀ i, AEMeasurable (f i) μ) (hg : ∀ᵐ b ∂μ, IsGLB { a | ∃ i, f i b = a } (g b)) :
-    AEMeasurable g μ :=
-  AEMeasurable.isLUB (α := αᵒᵈ) hf hg
+    AEMeasurable g μ := by
+  refine measurable_ofDual_order.comp_aemeasurable
+    (AEMeasurable.isLUB (fun i => measurable_toDual_order.comp_aemeasurable (hf i))
+      (hg.mono fun b hb => ?_))
+  convert hb.dual using 1
+  · ext a
+    exact exists_congr fun _ => OrderDual.toDual.eq_symm_apply.symm
+  · rfl
 
 protected theorem Monotone.measurable [LinearOrder β] [OrderClosedTopology β] {f : β → α}
     (hf : Monotone f) : Measurable f :=
@@ -807,12 +893,13 @@ theorem aemeasurable_restrict_of_monotoneOn [LinearOrder β] [OrderClosedTopolog
 
 protected theorem Antitone.measurable [LinearOrder β] [OrderClosedTopology β] {f : β → α}
     (hf : Antitone f) : Measurable f :=
-  @Monotone.measurable αᵒᵈ β _ _ ‹_› _ _ _ _ _ ‹_› _ _ _ hf
+  measurable_ofDual_order.comp hf.dual_right.measurable
 
 theorem aemeasurable_restrict_of_antitoneOn [LinearOrder β] [OrderClosedTopology β] {μ : Measure β}
     {s : Set β} (hs : MeasurableSet s) {f : β → α} (hf : AntitoneOn f s) :
     AEMeasurable f (μ.restrict s) :=
-  @aemeasurable_restrict_of_monotoneOn αᵒᵈ β _ _ ‹_› _ _ _ _ _ ‹_› _ _ _ _ hs _ hf
+  measurable_ofDual_order.comp_aemeasurable
+    (aemeasurable_restrict_of_monotoneOn hs hf.dual_right)
 
 theorem MeasurableSet.of_mem_nhdsGT_aux {s : Set α} (h : ∀ x ∈ s, s ∈ 𝓝[>] x)
     (h' : ∀ x ∈ s, ∃ y, x < y) : MeasurableSet s := by
@@ -881,8 +968,13 @@ lemma measurableSet_bddAbove_range {ι} [Countable ι] {f : ι → δ → α} (h
   exact MeasurableSet.iUnion (fun n ↦ B (u n))
 
 lemma measurableSet_bddBelow_range {ι} [Countable ι] {f : ι → δ → α} (hf : ∀ i, Measurable (f i)) :
-    MeasurableSet {b | BddBelow (range (fun i ↦ f i b))} :=
-  measurableSet_bddAbove_range (α := αᵒᵈ) hf
+    MeasurableSet {b | BddBelow (range (fun i ↦ f i b))} := by
+  have h := measurableSet_bddAbove_range (f := fun i x => OrderDual.toDual (f i x))
+    (fun i => measurable_toDual_order.comp (hf i))
+  convert h using 1
+  ext b
+  exact ⟨fun ⟨c, hc⟩ => ⟨OrderDual.toDual c, by rintro _ ⟨i, rfl⟩; exact hc ⟨i, rfl⟩⟩,
+    fun ⟨c, hc⟩ => ⟨OrderDual.ofDual c, by rintro _ ⟨i, rfl⟩; exact hc ⟨i, rfl⟩⟩⟩
 
 end LinearOrder
 
@@ -945,13 +1037,16 @@ protected theorem AEMeasurable.iSup {ι} {μ : Measure δ} [Countable ι] {f : �
 
 @[fun_prop]
 protected theorem Measurable.iInf {ι} [Countable ι] {f : ι → δ → α} (hf : ∀ i, Measurable (f i)) :
-    Measurable fun b => ⨅ i, f i b :=
-  .iSup (α := αᵒᵈ) hf
+    Measurable fun b => ⨅ i, f i b := by
+  have h := measurable_ofDual_order.comp (.iSup fun i => measurable_toDual_order.comp (hf i))
+  simpa only [Function.comp_def, ofDual_iSup, OrderDual.ofDual_toDual] using h
 
 @[fun_prop]
 protected theorem AEMeasurable.iInf {ι} {μ : Measure δ} [Countable ι] {f : ι → δ → α}
-    (hf : ∀ i, AEMeasurable (f i) μ) : AEMeasurable (fun b => ⨅ i, f i b) μ :=
-  .iSup (α := αᵒᵈ) hf
+    (hf : ∀ i, AEMeasurable (f i) μ) : AEMeasurable (fun b => ⨅ i, f i b) μ := by
+  have h := measurable_ofDual_order.comp_aemeasurable
+    (.iSup fun i => measurable_toDual_order.comp_aemeasurable (hf i))
+  simpa only [Function.comp_def, ofDual_iSup, OrderDual.ofDual_toDual] using h
 
 protected theorem Measurable.sSup {ι} {f : ι → δ → α} {s : Set ι} (hs : s.Countable)
     (hf : ∀ i ∈ s, Measurable (f i)) :
@@ -962,8 +1057,15 @@ protected theorem Measurable.sSup {ι} {f : ι → δ → α} {s : Set ι} (hs :
 
 protected theorem Measurable.sInf {ι} {f : ι → δ → α} {s : Set ι} (hs : s.Countable)
     (hf : ∀ i ∈ s, Measurable (f i)) :
-    Measurable fun x => sInf ((fun i => f i x) '' s) :=
-  .sSup (α := αᵒᵈ) hs hf
+    Measurable fun x => sInf ((fun i => f i x) '' s) := by
+  have h := measurable_ofDual_order.comp
+    (.sSup hs fun i hi => measurable_toDual_order.comp (hf i hi))
+  convert h using 1
+  ext x
+  simp only [Function.comp_def, ofDual_sSup]
+  congr 1
+  ext a
+  simp
 
 theorem Measurable.biSup {ι} (s : Set ι) {f : ι → δ → α} (hs : s.Countable)
     (hf : ∀ i ∈ s, Measurable (f i)) : Measurable fun b => ⨆ i ∈ s, f i b := by
@@ -993,12 +1095,16 @@ theorem AEMeasurable.biSup {ι} {μ : Measure δ} (s : Set ι) {f : ι → δ �
   exact iSup_congr fun i => iSup_congr (hb i)
 
 theorem Measurable.biInf {ι} (s : Set ι) {f : ι → δ → α} (hs : s.Countable)
-    (hf : ∀ i ∈ s, Measurable (f i)) : Measurable fun b => ⨅ i ∈ s, f i b :=
-  .biSup (α := αᵒᵈ) s hs hf
+    (hf : ∀ i ∈ s, Measurable (f i)) : Measurable fun b => ⨅ i ∈ s, f i b := by
+  have h := measurable_ofDual_order.comp
+    (.biSup s hs fun i hi => measurable_toDual_order.comp (hf i hi))
+  simpa only [Function.comp_def, ofDual_iSup, OrderDual.ofDual_toDual] using h
 
 theorem AEMeasurable.biInf {ι} {μ : Measure δ} (s : Set ι) {f : ι → δ → α} (hs : s.Countable)
-    (hf : ∀ i ∈ s, AEMeasurable (f i) μ) : AEMeasurable (fun b => ⨅ i ∈ s, f i b) μ :=
-  .biSup (α := αᵒᵈ) s hs hf
+    (hf : ∀ i ∈ s, AEMeasurable (f i) μ) : AEMeasurable (fun b => ⨅ i ∈ s, f i b) μ := by
+  have h := measurable_ofDual_order.comp_aemeasurable
+    (.biSup s hs fun i hi => measurable_toDual_order.comp_aemeasurable (hf i hi))
+  simpa only [Function.comp_def, ofDual_iSup, OrderDual.ofDual_toDual] using h
 
 /-- `liminf` over a general filter is measurable. See `Measurable.liminf` for the version over `ℕ`.
 -/
@@ -1056,8 +1162,15 @@ theorem Measurable.liminf' {ι ι'} {f : ι → δ → α} {v : Filter ι} (hf :
 -/
 theorem Measurable.limsup' {ι ι'} {f : ι → δ → α} {u : Filter ι} (hf : ∀ i, Measurable (f i))
     {p : ι' → Prop} {s : ι' → Set ι} (hu : u.HasCountableBasis p s) (hs : ∀ i, (s i).Countable) :
-    Measurable fun x => limsup (fun i => f i x) u :=
-  .liminf' (α := αᵒᵈ) hf hu hs
+    Measurable fun x => limsup (fun i => f i x) u := by
+  have h := measurable_ofDual_order.comp
+    (.liminf' (f := fun i x => OrderDual.toDual (f i x))
+      (fun i => measurable_toDual_order.comp (hf i)) hu hs)
+  convert h using 1
+  ext x
+  simp only [Function.comp_def, Filter.liminf, Filter.limsInf, Filter.limsup, Filter.limsSup,
+    ofDual_sSup]
+  rfl
 
 /-- `liminf` over `ℕ` is measurable. See `Measurable.liminf'` for a version with a general filter.
 -/

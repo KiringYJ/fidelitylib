@@ -54,14 +54,15 @@ instance instCanLift :
 
 /-- The injection that induces the order on intervals. -/
 def toDualProd : NonemptyInterval α → αᵒᵈ × α :=
-  toProd
+  fun s => (toDual s.fst, s.snd)
 
 @[simp]
 theorem toDualProd_apply (s : NonemptyInterval α) : s.toDualProd = (toDual s.fst, s.snd) :=
   rfl
 
 theorem toDualProd_injective : Injective (toDualProd : NonemptyInterval α → αᵒᵈ × α) :=
-  toProd_injective
+  fun _ _ h => toProd_injective <|
+    Prod.ext (toDual.injective (congrArg Prod.fst h)) (congrArg (Prod.snd (α := αᵒᵈ)) h)
 
 instance [IsEmpty α] : IsEmpty (NonemptyInterval α) :=
   ⟨fun s => isEmptyElim s.fst⟩
@@ -90,8 +91,8 @@ def toDualProdHom : NonemptyInterval α ↪o αᵒᵈ × α where
 
 /-- Turn an interval into an interval in the dual order. -/
 def dual : NonemptyInterval α ≃ NonemptyInterval αᵒᵈ where
-  toFun s := ⟨s.toProd.swap, s.fst_le_snd⟩
-  invFun s := ⟨s.toProd.swap, s.fst_le_snd⟩
+  toFun s := ⟨(toDual s.snd, toDual s.fst), s.fst_le_snd⟩
+  invFun s := ⟨(ofDual s.snd, ofDual s.fst), s.fst_le_snd⟩
 
 @[simp]
 theorem fst_dual (s : NonemptyInterval α) : s.dual.fst = toDual s.snd :=

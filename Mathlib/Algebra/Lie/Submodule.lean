@@ -519,7 +519,9 @@ variable (R L M)
     map_rel_iff' := Iff.rfl }
 
 instance wellFoundedGT_of_noetherian [IsNoetherian R M] : WellFoundedGT (LieSubmodule R L M) :=
-  RelHomClass.wellFounded' (toSubmodule_orderEmbedding R L M).dual.ltEmbedding
+  Subrelation.wf
+    (fun {x y} (h : y < x) => (toSubmodule_orderEmbedding R L M).lt_iff_lt.mpr h)
+    (InvImage.wf (toSubmodule_orderEmbedding R L M) wellFounded_gt)
 
 instance wellFoundedLT_of_isArtinian [IsArtinian R M] : WellFoundedLT (LieSubmodule R L M) :=
   RelHomClass.wellFounded' (toSubmodule_orderEmbedding R L M).ltEmbedding

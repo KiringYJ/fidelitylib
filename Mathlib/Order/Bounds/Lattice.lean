@@ -33,8 +33,10 @@ theorem gc_upperBounds_lowerBounds : GaloisConnection
 
 @[to_dual (attr := simp)]
 theorem upperBounds_iUnion :
-    upperBounds (⋃ i, s i) = ⋂ i, upperBounds (s i) :=
-  gc_upperBounds_lowerBounds.l_iSup
+    upperBounds (⋃ i, s i) = ⋂ i, upperBounds (s i) := by
+  ext x
+  simp only [mem_upperBounds, mem_iUnion, mem_iInter, forall_exists_index]
+  exact forall_comm
 
 @[to_dual]
 theorem isLUB_iUnion_iff_of_isLUB {u : ι → α} (hs : ∀ i, IsLUB (s i) (u i)) (c : α) :

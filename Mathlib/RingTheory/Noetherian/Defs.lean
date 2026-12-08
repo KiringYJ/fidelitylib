@@ -130,7 +130,7 @@ theorem isNoetherian_iff_fg_wellFounded :
   constructor
   · intro H
     let f : α ↪o Submodule R M := OrderEmbedding.subtype _
-    exact OrderEmbedding.wellFoundedLT f.dual
+    exact Subrelation.wf (fun {x y} (h : y < x) => f.lt_iff_lt.mpr h) (InvImage.wf f H.wf)
   · intro H
     constructor
     intro N

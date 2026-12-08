@@ -31,14 +31,34 @@ namespace OrderDual
 
 instance [ConditionallyCompletePartialOrderSup α] :
     ConditionallyCompletePartialOrderInf αᵒᵈ where
-  isGLB_csInf_of_directed _ h_dir h_non h_bdd := h_dir.isLUB_csSup (α := α) h_non h_bdd
+  isGLB_csInf_of_directed s h_dir h_non h_bdd := by
+    have h_dir' : DirectedOn (· ≤ ·) (toDual ⁻¹' s) := fun x hx y hy =>
+      let ⟨z, hz, hzx, hzy⟩ := h_dir (toDual x) hx (toDual y) hy
+      ⟨ofDual z, by simpa using hz, hzx, hzy⟩
+    have h_non' : (toDual ⁻¹' s).Nonempty :=
+      let ⟨x, hx⟩ := h_non; ⟨ofDual x, by simpa using hx⟩
+    have h_bdd' : BddAbove (toDual ⁻¹' s) :=
+      let ⟨b, hb⟩ := h_bdd; ⟨ofDual b, fun x hx => hb hx⟩
+    have h := h_dir'.isLUB_csSup h_non' h_bdd'
+    exact ⟨fun x hx => h.1 (by simpa using hx), fun b hb => h.2 fun x hx => hb hx⟩
 
 instance [ConditionallyCompletePartialOrderInf α] :
     ConditionallyCompletePartialOrderSup αᵒᵈ where
-  isLUB_csSup_of_directed _ h_dir h_non h_bdd := h_dir.isGLB_csInf (α := α) h_non h_bdd
+  isLUB_csSup_of_directed s h_dir h_non h_bdd := by
+    have h_dir' : DirectedOn (· ≥ ·) (toDual ⁻¹' s) := fun x hx y hy =>
+      let ⟨z, hz, hzx, hzy⟩ := h_dir (toDual x) hx (toDual y) hy
+      ⟨ofDual z, by simpa using hz, hzx, hzy⟩
+    have h_non' : (toDual ⁻¹' s).Nonempty :=
+      let ⟨x, hx⟩ := h_non; ⟨ofDual x, by simpa using hx⟩
+    have h_bdd' : BddBelow (toDual ⁻¹' s) :=
+      let ⟨b, hb⟩ := h_bdd; ⟨ofDual b, fun x hx => hb hx⟩
+    have h := h_dir'.isGLB_csInf h_non' h_bdd'
+    exact ⟨fun x hx => h.1 (by simpa using hx), fun b hb => h.2 fun x hx => hb hx⟩
 
 instance [ConditionallyCompletePartialOrder α] :
     ConditionallyCompletePartialOrder αᵒᵈ where
+  __ := (inferInstance : ConditionallyCompletePartialOrderSup αᵒᵈ)
+  __ := (inferInstance : ConditionallyCompletePartialOrderInf αᵒᵈ)
 
 end OrderDual
 

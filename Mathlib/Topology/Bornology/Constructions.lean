@@ -190,8 +190,5 @@ The bornology on this type synonym is inherited without change.
 -/
 
 
-instance : Bornology αᵒᵈ :=
-  ‹Bornology α›
-
 instance [BoundedSpace α] : BoundedSpace αᵒᵈ :=
-  ‹BoundedSpace α›
+  ⟨OrderDual.isBounded_preimage_ofDual.2 BoundedSpace.bounded_univ⟩

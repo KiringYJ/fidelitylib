@@ -27,37 +27,33 @@ variable {α β : Type*}
 
 namespace OrderDual
 
-set_option backward.inferInstanceAs.wrap.instances false in
-@[to_additive] instance [One α] : One αᵒᵈ := inferInstanceAs <| One α
+@[to_additive] instance [One α] : One αᵒᵈ := ⟨toDual 1⟩
 
-set_option backward.inferInstanceAs.wrap.instances false in
-@[to_additive] instance [Mul α] : Mul αᵒᵈ := inferInstanceAs <| Mul α
+@[to_additive] instance [Mul α] : Mul αᵒᵈ := ⟨fun a b => toDual (ofDual a * ofDual b)⟩
 
-set_option backward.inferInstanceAs.wrap.instances false in
-@[to_additive] instance [Inv α] : Inv αᵒᵈ := inferInstanceAs <| Inv α
+@[to_additive] instance [Inv α] : Inv αᵒᵈ := ⟨fun a => toDual (ofDual a)⁻¹⟩
 
-set_option backward.inferInstanceAs.wrap.instances false in
-@[to_additive] instance [Div α] : Div αᵒᵈ := inferInstanceAs <| Div α
+@[to_additive] instance [Div α] : Div αᵒᵈ := ⟨fun a b => toDual (ofDual a / ofDual b)⟩
 
-set_option backward.inferInstanceAs.wrap.instances false in
 @[to_additive (attr := to_additive) (reorder := 1 2) OrderDual.instSMul]
-instance [Pow α β] : Pow αᵒᵈ β := inferInstanceAs <| Pow α β
+instance [Pow α β] : Pow αᵒᵈ β := ⟨fun a b => toDual (ofDual a ^ b)⟩
 
-set_option backward.inferInstanceAs.wrap.instances false in
 @[to_additive (attr := to_additive) (reorder := 1 2) OrderDual.instSMul']
-instance [Pow α β] : Pow α βᵒᵈ := inferInstanceAs <| Pow α β
+instance [Pow α β] : Pow α βᵒᵈ := ⟨fun a b => a ^ ofDual b⟩
 
-@[to_additive] instance [Semigroup α] : Semigroup αᵒᵈ := inferInstanceAs <| Semigroup α
+@[to_additive] instance [Semigroup α] : Semigroup αᵒᵈ where
+  mul_assoc a b c := congrArg toDual (mul_assoc (ofDual a) (ofDual b) (ofDual c))
 
-@[to_additive] instance [CommSemigroup α] : CommSemigroup αᵒᵈ := inferInstanceAs <| CommSemigroup α
-
-@[to_additive]
-instance [Mul α] [IsLeftCancelMul α] : IsLeftCancelMul αᵒᵈ :=
-  inferInstanceAs <| IsLeftCancelMul α
+@[to_additive] instance [CommSemigroup α] : CommSemigroup αᵒᵈ where
+  mul_comm a b := congrArg toDual (mul_comm (ofDual a) (ofDual b))
 
 @[to_additive]
-instance [Mul α] [IsRightCancelMul α] : IsRightCancelMul αᵒᵈ :=
-  inferInstanceAs <| IsRightCancelMul α
+instance [Mul α] [IsLeftCancelMul α] : IsLeftCancelMul αᵒᵈ where
+  mul_left_cancel _ _ _ h := ext (mul_left_cancel (toDual_inj.mp h))
+
+@[to_additive]
+instance [Mul α] [IsRightCancelMul α] : IsRightCancelMul αᵒᵈ where
+  mul_right_cancel _ _ _ h := ext (mul_right_cancel (toDual_inj.mp h))
 
 @[to_additive]
 instance [Mul α] [IsCancelMul α] : IsCancelMul αᵒᵈ where
@@ -69,44 +65,57 @@ instance [LeftCancelSemigroup α] : LeftCancelSemigroup αᵒᵈ where
 instance [RightCancelSemigroup α] : RightCancelSemigroup αᵒᵈ where
 
 @[to_additive]
-instance [MulOneClass α] : MulOneClass αᵒᵈ := inferInstanceAs <| MulOneClass α
+instance [MulOneClass α] : MulOneClass αᵒᵈ where
+  one_mul a := ext (one_mul (ofDual a))
+  mul_one a := ext (mul_one (ofDual a))
 
 @[to_additive]
-instance [Monoid α] : Monoid αᵒᵈ := inferInstanceAs <| Monoid α
+instance [Monoid α] : Monoid αᵒᵈ where
+  npow n a := toDual (ofDual a ^ n)
+  npow_zero a := ext (pow_zero (ofDual a))
+  npow_succ n a := ext (pow_succ (ofDual a) n)
 
 @[to_additive]
-instance [CommMonoid α] : CommMonoid αᵒᵈ := inferInstanceAs <| CommMonoid α
+instance [CommMonoid α] : CommMonoid αᵒᵈ where
 
 @[to_additive]
-instance [LeftCancelMonoid α] : LeftCancelMonoid αᵒᵈ := inferInstanceAs <| LeftCancelMonoid α
+instance [LeftCancelMonoid α] : LeftCancelMonoid αᵒᵈ where
 
 @[to_additive]
-instance [RightCancelMonoid α] : RightCancelMonoid αᵒᵈ := inferInstanceAs <| RightCancelMonoid α
+instance [RightCancelMonoid α] : RightCancelMonoid αᵒᵈ where
 
 @[to_additive]
-instance [CancelMonoid α] : CancelMonoid αᵒᵈ := inferInstanceAs <| CancelMonoid α
+instance [CancelMonoid α] : CancelMonoid αᵒᵈ where
 
 @[to_additive]
-instance [CancelCommMonoid α] : CancelCommMonoid αᵒᵈ := inferInstanceAs <| CancelCommMonoid α
+instance [CancelCommMonoid α] : CancelCommMonoid αᵒᵈ where
 
 @[to_additive]
-instance [InvolutiveInv α] : InvolutiveInv αᵒᵈ := inferInstanceAs <| InvolutiveInv α
+instance [InvolutiveInv α] : InvolutiveInv αᵒᵈ where
+  inv_inv a := ext (inv_inv (ofDual a))
 
 @[to_additive]
-instance [DivInvMonoid α] : DivInvMonoid αᵒᵈ := inferInstanceAs <| DivInvMonoid α
+instance [DivInvMonoid α] : DivInvMonoid αᵒᵈ where
+  div_eq_mul_inv a b := ext (div_eq_mul_inv (ofDual a) (ofDual b))
+  zpow n a := toDual (ofDual a ^ n)
+  zpow_zero' a := ext (zpow_zero (ofDual a))
+  zpow_succ' n a := ext (DivInvMonoid.zpow_succ' n (ofDual a))
+  zpow_neg' n a := ext (DivInvMonoid.zpow_neg' n (ofDual a))
 
 @[to_additive]
-instance [DivisionMonoid α] : DivisionMonoid αᵒᵈ := inferInstanceAs <| DivisionMonoid α
+instance [DivisionMonoid α] : DivisionMonoid αᵒᵈ where
+  mul_inv_rev a b := ext (mul_inv_rev (ofDual a) (ofDual b))
+  inv_eq_of_mul _ _ h := ext (inv_eq_of_mul_eq_one_right (toDual_inj.mp h))
 
 @[to_additive]
-instance [DivisionCommMonoid α] : DivisionCommMonoid αᵒᵈ :=
-  inferInstanceAs <| DivisionCommMonoid α
+instance [DivisionCommMonoid α] : DivisionCommMonoid αᵒᵈ where
 
 @[to_additive]
-instance [Group α] : Group αᵒᵈ := inferInstanceAs <| Group α
+instance [Group α] : Group αᵒᵈ where
+  inv_mul_cancel a := ext (inv_mul_cancel (ofDual a))
 
 @[to_additive]
-instance [CommGroup α] : CommGroup αᵒᵈ := inferInstanceAs <| CommGroup α
+instance [CommGroup α] : CommGroup αᵒᵈ where
 
 end OrderDual
 
@@ -116,8 +125,10 @@ theorem toDual_one [One α] : toDual (1 : α) = 1 := rfl
 @[to_additive (attr := simp)]
 theorem ofDual_one [One α] : (ofDual 1 : α) = 1 := rfl
 
-@[to_additive (attr := simp)] lemma toDual_eq_one [One α] {a : α} : toDual a = 1 ↔ a = 1 := .rfl
-@[to_additive (attr := simp)] lemma ofDual_eq_one [One α] {a : αᵒᵈ} : ofDual a = 1 ↔ a = 1 := .rfl
+@[to_additive (attr := simp)] lemma toDual_eq_one [One α] {a : α} : toDual a = 1 ↔ a = 1 :=
+  toDual_inj
+@[to_additive (attr := simp)] lemma ofDual_eq_one [One α] {a : αᵒᵈ} : ofDual a = 1 ↔ a = 1 :=
+  ⟨fun h => ext h, fun h => by rw [h]; rfl⟩
 
 @[to_additive (attr := simp)]
 theorem toDual_mul [Mul α] (a b : α) : toDual (a * b) = toDual a * toDual b := rfl
@@ -153,22 +164,34 @@ section Monoid
 variable [Monoid α]
 
 @[to_additive (attr := simp)]
-lemma isLeftRegular_toDual {a : α} : IsLeftRegular (toDual a) ↔ IsLeftRegular a := .rfl
+lemma isLeftRegular_toDual {a : α} : IsLeftRegular (toDual a) ↔ IsLeftRegular a :=
+  ⟨fun h _ _ hxy => toDual_inj.mp (h (congrArg toDual hxy)),
+    fun h _ _ hxy => ext (h (toDual_inj.mp hxy))⟩
 
 @[to_additive (attr := simp)]
-lemma isLeftRegular_ofDual {a : αᵒᵈ} : IsLeftRegular (ofDual a) ↔ IsLeftRegular a := .rfl
+lemma isLeftRegular_ofDual {a : αᵒᵈ} : IsLeftRegular (ofDual a) ↔ IsLeftRegular a :=
+  ⟨fun h _ _ hxy => ext (h (toDual_inj.mp hxy)),
+    fun h _ _ hxy => toDual_inj.mp (h (congrArg toDual hxy))⟩
 
 @[to_additive (attr := simp)]
-lemma isRightRegular_toDual {a : α} : IsRightRegular (toDual a) ↔ IsRightRegular a := .rfl
+lemma isRightRegular_toDual {a : α} : IsRightRegular (toDual a) ↔ IsRightRegular a :=
+  ⟨fun h _ _ hxy => toDual_inj.mp (h (congrArg toDual hxy)),
+    fun h _ _ hxy => ext (h (toDual_inj.mp hxy))⟩
 
 @[to_additive (attr := simp)]
-lemma isRightRegular_ofDual {a : αᵒᵈ} : IsRightRegular (ofDual a) ↔ IsRightRegular a := .rfl
+lemma isRightRegular_ofDual {a : αᵒᵈ} : IsRightRegular (ofDual a) ↔ IsRightRegular a :=
+  ⟨fun h _ _ hxy => ext (h (toDual_inj.mp hxy)),
+    fun h _ _ hxy => toDual_inj.mp (h (congrArg toDual hxy))⟩
 
 @[to_additive (attr := simp)]
-lemma isRegular_toDual {a : α} : IsRegular (toDual a) ↔ IsRegular a := .rfl
+lemma isRegular_toDual {a : α} : IsRegular (toDual a) ↔ IsRegular a :=
+  ⟨fun ⟨hl, hr⟩ => ⟨isLeftRegular_toDual.mp hl, isRightRegular_toDual.mp hr⟩,
+    fun ⟨hl, hr⟩ => ⟨isLeftRegular_toDual.mpr hl, isRightRegular_toDual.mpr hr⟩⟩
 
 @[to_additive (attr := simp)]
-lemma isRegular_ofDual {a : αᵒᵈ} : IsRegular (ofDual a) ↔ IsRegular a := .rfl
+lemma isRegular_ofDual {a : αᵒᵈ} : IsRegular (ofDual a) ↔ IsRegular a :=
+  ⟨fun ⟨hl, hr⟩ => ⟨isLeftRegular_ofDual.mp hl, isRightRegular_ofDual.mp hr⟩,
+    fun ⟨hl, hr⟩ => ⟨isLeftRegular_ofDual.mpr hl, isRightRegular_ofDual.mpr hr⟩⟩
 
 end Monoid
 

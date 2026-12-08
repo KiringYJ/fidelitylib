@@ -74,10 +74,34 @@ protected theorem IsOpen.lowerClosure : IsOpen s → IsOpen (lowerClosure s : Se
   HasUpperLowerClosure.isOpen_lowerClosure _
 
 instance : HasUpperLowerClosure αᵒᵈ where
-  isUpperSet_closure := @IsLowerSet.closure α _ _ _
-  isLowerSet_closure := @IsUpperSet.closure α _ _ _
-  isOpen_upperClosure := @IsOpen.lowerClosure α _ _ _
-  isOpen_lowerClosure := @IsOpen.upperClosure α _ _ _
+  isUpperSet_closure s hs := by
+    have hpre : closure s = OrderDual.ofDual ⁻¹' closure (OrderDual.toDual ⁻¹' s) :=
+      ((Homeomorph.mk (OrderDual.ofDual (α := α)) continuous_ofDual
+        continuous_toDual).preimage_closure (OrderDual.toDual ⁻¹' s)).symm
+    rw [hpre]
+    have hs' : IsLowerSet (OrderDual.toDual ⁻¹' s) := fun _ _ hab hx => hs hab hx
+    exact fun _ _ hab hx => hs'.closure hab hx
+  isLowerSet_closure s hs := by
+    have hpre : closure s = OrderDual.ofDual ⁻¹' closure (OrderDual.toDual ⁻¹' s) :=
+      ((Homeomorph.mk (OrderDual.ofDual (α := α)) continuous_ofDual
+        continuous_toDual).preimage_closure (OrderDual.toDual ⁻¹' s)).symm
+    rw [hpre]
+    have hs' : IsUpperSet (OrderDual.toDual ⁻¹' s) := fun _ _ hab hx => hs hab hx
+    exact fun _ _ hab hx => hs'.closure hab hx
+  isOpen_upperClosure s hs := by
+    have hpre : (upperClosure s : Set αᵒᵈ) =
+        OrderDual.ofDual ⁻¹' (lowerClosure (OrderDual.toDual ⁻¹' s) : Set α) := by
+      ext x
+      simp [mem_upperClosure, mem_lowerClosure, OrderDual.exists, OrderDual.toDual_le]
+    rw [hpre]
+    exact (hs.preimage continuous_toDual).lowerClosure.preimage continuous_ofDual
+  isOpen_lowerClosure s hs := by
+    have hpre : (lowerClosure s : Set αᵒᵈ) =
+        OrderDual.ofDual ⁻¹' (upperClosure (OrderDual.toDual ⁻¹' s) : Set α) := by
+      ext x
+      simp [mem_upperClosure, mem_lowerClosure, OrderDual.exists, OrderDual.le_toDual]
+    rw [hpre]
+    exact (hs.preimage continuous_toDual).upperClosure.preimage continuous_ofDual
 
 /-
 Note: `s.OrdConnected` does not imply `(closure s).OrdConnected`, as we can see by taking
@@ -97,8 +121,9 @@ protected theorem IsUpperSet.interior (h : IsUpperSet s) : IsUpperSet (interior 
   rw [← isLowerSet_compl, ← closure_compl]
   exact h.compl.closure
 
-protected theorem IsLowerSet.interior (h : IsLowerSet s) : IsLowerSet (interior s) :=
-  h.toDual.interior
+protected theorem IsLowerSet.interior (h : IsLowerSet s) : IsLowerSet (interior s) := by
+  rw [← isUpperSet_compl, ← closure_compl]
+  exact h.compl.closure
 
 protected theorem Set.OrdConnected.interior (h : s.OrdConnected) : (interior s).OrdConnected := by
   rw [← h.upperClosure_inter_lowerClosure, interior_inter]

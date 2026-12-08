@@ -86,11 +86,11 @@ theorem isUpperSet_iInter₂ {f : ∀ i, κ i → Set α} (hf : ∀ i j, IsUpper
 
 @[to_dual (attr := simp)]
 theorem isUpperSet_preimage_ofDual_iff : IsUpperSet (ofDual ⁻¹' s) ↔ IsLowerSet s :=
-  Iff.rfl
+  ⟨fun h _ _ hab hc => h (a := toDual _) (b := toDual _) hab hc, fun h _ _ hab hc => h hab hc⟩
 
 @[to_dual (attr := simp)]
 theorem isUpperSet_preimage_toDual_iff {s : Set αᵒᵈ} : IsUpperSet (toDual ⁻¹' s) ↔ IsLowerSet s :=
-  Iff.rfl
+  ⟨fun h _ _ hab hc => h (a := ofDual _) (b := ofDual _) hab hc, fun h _ _ hab hc => h hab hc⟩
 
 @[to_dual] alias ⟨_, IsUpperSet.toDual⟩ := isLowerSet_preimage_ofDual_iff
 @[to_dual] alias ⟨_, IsUpperSet.ofDual⟩ := isLowerSet_preimage_toDual_iff

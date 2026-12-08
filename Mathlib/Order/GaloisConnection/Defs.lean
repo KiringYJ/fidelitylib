@@ -60,7 +60,7 @@ theorem monotone_intro (hu : Monotone u) (hl : Monotone l) (h_u_l : ∀ a, a ≤
 protected theorem dual {l : α → β} {u : β → α} (gc : GaloisConnection l u) :
     GaloisConnection (OrderDual.toDual ∘ u ∘ OrderDual.ofDual)
       (OrderDual.toDual ∘ l ∘ OrderDual.ofDual) :=
-  fun a b => (gc b a).symm
+  fun a b => (gc (OrderDual.ofDual b) (OrderDual.ofDual a)).symm
 
 variable (gc : GaloisConnection l u)
 include gc
@@ -299,7 +299,8 @@ end GaloisInsertion
 `α` and `β`. -/]
 def GaloisCoinsertion.dual [Preorder α] [Preorder β] {l : α → β} {u : β → α} :
     GaloisCoinsertion l u → GaloisInsertion (toDual ∘ u ∘ ofDual) (toDual ∘ l ∘ ofDual) :=
-  fun x => ⟨x.1, x.2.dual, x.3, x.4⟩
+  fun x => ⟨fun b hb => toDual (x.1 (ofDual b) hb), x.2.dual, fun b => x.3 (ofDual b),
+    fun b hb => congrArg toDual (x.4 (ofDual b) hb)⟩
 
 /-- Make a `GaloisInsertion` between `α` and `β` from a `GaloisCoinsertion` between `αᵒᵈ` and
 `βᵒᵈ`. -/
@@ -307,4 +308,6 @@ def GaloisCoinsertion.dual [Preorder α] [Preorder β] {l : α → β} {u : β �
 and `βᵒᵈ`. -/]
 def GaloisCoinsertion.ofDual [Preorder α] [Preorder β] {l : αᵒᵈ → βᵒᵈ} {u : βᵒᵈ → αᵒᵈ} :
     GaloisCoinsertion l u → GaloisInsertion (ofDual ∘ u ∘ toDual) (ofDual ∘ l ∘ toDual) :=
-  fun x => ⟨x.1, x.2.dual, x.3, x.4⟩
+  fun x => ⟨fun b hb => OrderDual.ofDual (x.1 (toDual b) hb),
+    fun a b => (x.2 (toDual b) (toDual a)).symm, fun b => x.3 (toDual b),
+    fun b hb => congrArg OrderDual.ofDual (x.4 (toDual b) hb)⟩

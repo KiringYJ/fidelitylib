@@ -84,10 +84,8 @@ lemma wf_ancestralRel : WellFounded P.AncestralRel := by
   rw [wellFounded_iff_isEmpty_descending_chain]
   refine ⟨fun ⟨g, hg⟩ ↦ ?_⟩
   obtain ⟨n₀, hn₀⟩ :=
-    (wellFoundedGT_iff_monotone_chain_condition (α := ℕᵒᵈ)).1
-      inferInstance ⟨fun n ↦ (g n).1.dim,
-        monotone_nat_of_le_succ (fun n ↦ (hg n).dim_le)⟩
-  dsimp at hn₀
+    WellFoundedLT.antitone_chain_condition (f := fun n ↦ (g n).1.dim)
+      (antitone_nat_of_succ_le fun n ↦ (hg n).dim_le)
   refine not_strictAnti_of_wellFoundedLT (fun n ↦ f.rank (g (n₀ + n)))
     (strictAnti_nat_of_succ_lt (fun n ↦ ?_))
   rw [← add_assoc]

@@ -329,8 +329,9 @@ theorem mk_Iic_lt {α : Type*} [LinearOrder α] [WellFoundedLT α] (i : α)
   exact add_one_lt_of_lt hα (mk_Iio_lt i h)
 
 theorem mk_Ici_lt {α : Type*} [LinearOrder α] [WellFoundedGT α] (i : α)
-    (h : ord #α = typeLT αᵒᵈ) (hα : ℵ₀ ≤ #α) : #(Ici i) < #α :=
-  mk_Iic_lt (OrderDual.toDual i) h hα
+    (h : ord #α = typeLT αᵒᵈ) (hα : ℵ₀ ≤ #α) : #(Ici i) < #α := by
+  rw [← Ioi_insert, mk_insert self_notMem_Ioi]
+  exact add_one_lt_of_lt hα (mk_Ioi_lt i h)
 
 protected theorem eq_of_add_eq_add_left {a b c : Cardinal} (h : a + b = a + c) (ha : a < ℵ₀) :
     b = c := by

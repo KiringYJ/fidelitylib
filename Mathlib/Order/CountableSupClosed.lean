@@ -161,12 +161,30 @@ end Finset
 open OrderDual
 
 @[to_dual (attr := simp)] lemma countableSupClosed_preimage_toDual [LE α] {s : Set αᵒᵈ} :
-    CountableSupClosed (toDual ⁻¹' s) ↔ CountableInfClosed s :=
-  ⟨fun h ↦ ⟨h.isLUB_mem⟩, fun h ↦ ⟨h.isGLB_mem⟩⟩
+    CountableSupClosed (toDual ⁻¹' s) ↔ CountableInfClosed s := by
+  refine ⟨fun h => ⟨fun t hts hne hct x hx => ?_⟩, fun h => ⟨fun t hts hne hct x hx => ?_⟩⟩
+  · have hm := h.isLUB_mem (t := toDual ⁻¹' t) (Set.preimage_mono hts)
+      (let ⟨y, hy⟩ := hne; ⟨ofDual y, show toDual (ofDual y) ∈ t from (toDual_ofDual y).symm ▸ hy⟩)
+      (hct.preimage toDual.injective) (x := ofDual x)
+      ⟨fun a ha => hx.1 ha, fun a ha =>
+        hx.2 fun y hy => ha (show toDual (ofDual y) ∈ t from (toDual_ofDual y).symm ▸ hy)⟩
+    exact (toDual_ofDual x) ▸ hm
+  · exact h.isGLB_mem (t := ofDual ⁻¹' t) (fun _ hy => hts hy)
+      (let ⟨y, hy⟩ := hne; ⟨toDual y, hy⟩) (hct.preimage ofDual.injective) (x := toDual x)
+      ⟨fun _ ha => hx.1 ha, fun _ ha => hx.2 fun _ hy => ha hy⟩
 
 @[to_dual (attr := simp)] lemma countableSupClosed_preimage_ofDual [LE α] {s : Set α} :
-    CountableSupClosed (ofDual ⁻¹' s) ↔ CountableInfClosed s :=
-  ⟨fun h ↦ ⟨h.isLUB_mem⟩, fun h ↦ ⟨h.isGLB_mem⟩⟩
+    CountableSupClosed (ofDual ⁻¹' s) ↔ CountableInfClosed s := by
+  refine ⟨fun h => ⟨fun t hts hne hct x hx => ?_⟩, fun h => ⟨fun t hts hne hct x hx => ?_⟩⟩
+  · exact h.isLUB_mem (t := ofDual ⁻¹' t) (Set.preimage_mono hts)
+      (let ⟨y, hy⟩ := hne; ⟨toDual y, hy⟩) (hct.preimage ofDual.injective) (x := toDual x)
+      ⟨fun _ ha => hx.1 ha, fun _ ha => hx.2 fun _ hy => ha hy⟩
+  · have hm := h.isGLB_mem (t := toDual ⁻¹' t) (fun _ hy => hts hy)
+      (let ⟨y, hy⟩ := hne; ⟨ofDual y, show toDual (ofDual y) ∈ t from (toDual_ofDual y).symm ▸ hy⟩)
+      (hct.preimage toDual.injective) (x := ofDual x)
+      ⟨fun _ ha => hx.1 ha, fun _ ha =>
+        hx.2 fun y hy => ha (show toDual (ofDual y) ∈ t from (toDual_ofDual y).symm ▸ hy)⟩
+    exact hm
 
 @[to_dual] alias ⟨_, CountableSupClosed.dual⟩ := countableInfClosed_preimage_ofDual
 

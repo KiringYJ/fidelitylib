@@ -975,8 +975,10 @@ theorem MeasurableSet.image_of_monotoneOn [SecondCountableTopology β]
 
 /-- The image of a measurable set under an antitone map is measurable. -/
 theorem MeasurableSet.image_of_antitoneOn [SecondCountableTopology β]
-    (ht : MeasurableSet t) (hg : AntitoneOn g t) : MeasurableSet (g '' t) :=
-  (ht.image_of_monotoneOn hg.dual_right :)
+    (ht : MeasurableSet t) (hg : AntitoneOn g t) : MeasurableSet (g '' t) := by
+  have h : MeasurableSet (OrderDual.toDual ⁻¹' ((OrderDual.toDual ∘ g) '' t)) :=
+    ht.image_of_monotoneOn hg.dual_right
+  simpa only [image_comp, OrderDual.toDual.injective.preimage_image] using h
 
 end LinearOrder
 

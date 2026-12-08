@@ -87,7 +87,7 @@ instance (priority := 100) isPredArchimedean_of_isSuccArchimedean [IsSuccArchime
         exact hn_lt_ne _ (Nat.lt_succ_self n)
 
 instance isSuccArchimedean_of_isPredArchimedean [IsPredArchimedean ι] : IsSuccArchimedean ι :=
-  inferInstanceAs (IsSuccArchimedean ιᵒᵈᵒᵈ)
+  IsSuccArchimedean.of_orderIso (OrderIso.dualDual ι).symm
 
 /-- In a linear `SuccOrder` that's also a `PredOrder`, `IsSuccArchimedean` and `IsPredArchimedean`
 are equivalent. -/
@@ -163,7 +163,14 @@ on `ℕ` and `ℤ`. -/
 @[instance_reducible]
 noncomputable def predOrder [LocallyFiniteOrder ι] : PredOrder ι :=
   letI := succOrder (ι := ιᵒᵈ)
-  inferInstanceAs (PredOrder ιᵒᵈᵒᵈ)
+  { pred a := OrderDual.ofDual (succ (OrderDual.toDual a))
+    pred_le a := OrderDual.toDual_le_toDual.1 (le_succ (OrderDual.toDual a))
+    min_of_le_pred {a} h := by
+      have hmax : IsMax (OrderDual.toDual a) :=
+        max_of_succ_le (OrderDual.toDual_le_toDual.2 h)
+      exact fun b hb => OrderDual.toDual_le_toDual.1 (hmax (OrderDual.toDual_le_toDual.2 hb))
+    le_pred_of_lt {a b} h :=
+      OrderDual.toDual_le_toDual.1 (succ_le_of_lt (OrderDual.toDual_lt_toDual.2 h)) }
 
 instance (priority := 100) [LocallyFiniteOrder ι] [SuccOrder ι] : IsSuccArchimedean ι where
   exists_succ_iterate_of_le := by
@@ -195,7 +202,7 @@ instance (priority := 100) [LocallyFiniteOrder ι] [SuccOrder ι] : IsSuccArchim
     exact not_le.mpr (h_lt n) (h_max (h_lt n).le)
 
 instance (priority := 100) [LocallyFiniteOrder ι] [PredOrder ι] : IsPredArchimedean ι :=
-  inferInstanceAs (IsPredArchimedean ιᵒᵈᵒᵈ)
+  IsPredArchimedean.of_orderIso (OrderIso.dualDual ι).symm
 
 end LinearLocallyFiniteOrder
 

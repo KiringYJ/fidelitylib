@@ -69,20 +69,40 @@ variable {M : Type*} [SigmaAlgebra M]
 section OrderDual
 
 instance (priority := 100) OrderDual.instMeasurableSup [Min M] [MeasurableInf M] :
-    MeasurableSup Mᵒᵈ :=
-  ⟨@measurable_const_inf M _ _ _, @measurable_inf_const M _ _ _⟩
+    MeasurableSup Mᵒᵈ where
+  measurable_const_sup c :=
+    (show Measurable (OrderDual.toDual (α := M)) from fun _ hs => hs).comp <|
+      (measurable_const_inf (OrderDual.ofDual c)).comp fun _ hs => hs
+  measurable_sup_const c :=
+    (show Measurable (OrderDual.toDual (α := M)) from fun _ hs => hs).comp <|
+      (measurable_inf_const (OrderDual.ofDual c)).comp fun _ hs => hs
 
 instance (priority := 100) OrderDual.instMeasurableInf [Max M] [MeasurableSup M] :
-    MeasurableInf Mᵒᵈ :=
-  ⟨@measurable_const_sup M _ _ _, @measurable_sup_const M _ _ _⟩
+    MeasurableInf Mᵒᵈ where
+  measurable_const_inf c :=
+    (show Measurable (OrderDual.toDual (α := M)) from fun _ hs => hs).comp <|
+      (measurable_const_sup (OrderDual.ofDual c)).comp fun _ hs => hs
+  measurable_inf_const c :=
+    (show Measurable (OrderDual.toDual (α := M)) from fun _ hs => hs).comp <|
+      (measurable_sup_const (OrderDual.ofDual c)).comp fun _ hs => hs
 
 instance (priority := 100) OrderDual.instMeasurableSup₂ [Min M] [MeasurableInf₂ M] :
-    MeasurableSup₂ Mᵒᵈ :=
-  ⟨@measurable_inf M _ _ _⟩
+    MeasurableSup₂ Mᵒᵈ where
+  measurable_sup :=
+    (show Measurable (OrderDual.toDual (α := M)) from fun _ hs => hs).comp <|
+      measurable_inf.comp <|
+        Measurable.prodMk
+          ((show Measurable (OrderDual.ofDual (α := M)) from fun _ hs => hs).comp measurable_fst)
+          ((show Measurable (OrderDual.ofDual (α := M)) from fun _ hs => hs).comp measurable_snd)
 
 instance (priority := 100) OrderDual.instMeasurableInf₂ [Max M] [MeasurableSup₂ M] :
-    MeasurableInf₂ Mᵒᵈ :=
-  ⟨@measurable_sup M _ _ _⟩
+    MeasurableInf₂ Mᵒᵈ where
+  measurable_inf :=
+    (show Measurable (OrderDual.toDual (α := M)) from fun _ hs => hs).comp <|
+      measurable_sup.comp <|
+        Measurable.prodMk
+          ((show Measurable (OrderDual.ofDual (α := M)) from fun _ hs => hs).comp measurable_fst)
+          ((show Measurable (OrderDual.ofDual (α := M)) from fun _ hs => hs).comp measurable_snd)
 
 end OrderDual
 

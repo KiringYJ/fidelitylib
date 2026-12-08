@@ -173,13 +173,23 @@ elab_rules : tactic
 
 end Mathlib.Tactic.Borelize
 
+private lemma sigmaAlgebra_orderDual_eq_comap {α : Type*} [h : SigmaAlgebra α] :
+    (instSigmaAlgebraOrderDual : SigmaAlgebra αᵒᵈ) = h.comap OrderDual.ofDual := by
+  ext s
+  refine ⟨fun hs => ⟨OrderDual.toDual ⁻¹' s, hs, rfl⟩, ?_⟩
+  rintro ⟨u, hu, rfl⟩
+  exact hu
+
 instance (priority := 100) OrderDual.opensSigmaAlgebra {α : Type*} [TopologicalSpace α]
     [SigmaAlgebra α] [h : OpensSigmaAlgebra α] : OpensSigmaAlgebra αᵒᵈ where
-  borel_le := h.borel_le
+  borel_le := by
+    rw [borel_comap, sigmaAlgebra_orderDual_eq_comap]
+    exact comap_mono h.borel_le
 
 instance (priority := 100) OrderDual.borelSpace {α : Type*} [TopologicalSpace α]
     [SigmaAlgebra α] [h : BorelSpace α] : BorelSpace αᵒᵈ where
-  sigmaAlgebra_eq := h.sigmaAlgebra_eq
+  sigmaAlgebra_eq := by
+    rw [borel_comap, sigmaAlgebra_orderDual_eq_comap, h.sigmaAlgebra_eq]
 
 /-- In a `BorelSpace` all open sets are measurable. -/
 instance (priority := 100) BorelSpace.opensSigmaAlgebra {α : Type*} [TopologicalSpace α]

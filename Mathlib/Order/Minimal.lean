@@ -71,7 +71,8 @@ lemma minimalFor_id : MinimalFor P id x ↔ Minimal P x := .rfl
 
 @[to_dual (attr := simp)]
 theorem minimal_toDual : Minimal (fun x ↦ P (ofDual x)) (toDual x) ↔ Maximal P x :=
-  Iff.rfl
+  ⟨fun ⟨hp, h⟩ ↦ ⟨hp, fun y hy hle ↦ h (y := toDual y) hy hle⟩,
+    fun ⟨hp, h⟩ ↦ ⟨hp, fun y hy hle ↦ h (y := ofDual y) hy hle⟩⟩
 
 @[to_dual]
 alias ⟨Minimal.of_dual, Minimal.dual⟩ := minimal_toDual
@@ -448,13 +449,17 @@ theorem minimal_mem_image_monotone_iff (ha : a ∈ s)
 @[to_dual (reorder := hf (x y, 3 4))]
 theorem minimal_mem_image_antitone (hf : ∀ ⦃x y⦄, x ∈ s → y ∈ s → (f x ≤ f y ↔ y ≤ x))
     (hx : Minimal (· ∈ s) x) : Maximal (· ∈ f '' s) (f x) :=
-  minimal_mem_image_monotone (β := βᵒᵈ) (fun _ _ h h' ↦ hf h' h) hx
+  ⟨mem_image_of_mem f hx.prop, by
+    rintro _ ⟨y, hys, rfl⟩ hle
+    exact (hf hys hx.prop).2 (hx.le_of_le hys ((hf hx.prop hys).1 hle))⟩
 
 @[to_dual (reorder := hf (x y, 3 4))]
 theorem minimal_mem_image_antitone_iff (ha : a ∈ s)
     (hf : ∀ ⦃x y⦄, x ∈ s → y ∈ s → (f x ≤ f y ↔ y ≤ x)) :
-    Minimal (· ∈ f '' s) (f a) ↔ Maximal (· ∈ s) a :=
-  maximal_mem_image_monotone_iff (β := βᵒᵈ) ha (fun _ _ h h' ↦ hf h' h)
+    Minimal (· ∈ f '' s) (f a) ↔ Maximal (· ∈ s) a := by
+  refine ⟨fun h ↦ ⟨ha, fun y hys ↦ ?_⟩, maximal_mem_image_antitone fun _ _ h h' ↦ hf h h'⟩
+  rw [← hf ha hys, ← hf hys ha]
+  exact h.le_of_le (mem_image_of_mem f hys)
 
 @[to_dual (reorder := hf (x y, 3 4))]
 theorem image_monotone_setOfPred_minimal (hf : ∀ ⦃x y⦄, P x → P y → (f x ≤ f y ↔ x ≤ y)) :
@@ -473,8 +478,13 @@ alias image_monotone_setOf_maximal := image_monotone_setOfPred_maximal
 
 @[to_dual (reorder := hf (x y, 3 4))]
 theorem image_antitone_setOfPred_minimal (hf : ∀ ⦃x y⦄, P x → P y → (f x ≤ f y ↔ y ≤ x)) :
-    f '' {x | Minimal P x} = {x | Maximal (∃ x₀, P x₀ ∧ f x₀ = ·) x} :=
-  image_monotone_setOfPred_minimal (β := βᵒᵈ) (fun _ _ hx hy ↦ hf hy hx)
+    f '' {x | Minimal P x} = {x | Maximal (∃ x₀, P x₀ ∧ f x₀ = ·) x} := by
+  refine Set.ext fun x ↦ ⟨?_, fun h ↦ ?_⟩
+  · rintro ⟨x, (hx : Minimal _ x), rfl⟩
+    exact (maximal_mem_image_antitone_iff hx.prop (fun _ _ h h' ↦ hf h h')).2 hx
+  obtain ⟨y, hy, rfl⟩ := (mem_ofPred_eq ▸ h).prop
+  exact mem_image_of_mem _ <|
+    (maximal_mem_image_antitone_iff (s := Set.ofPred P) hy (fun _ _ h h' ↦ hf h h')).1 h
 
 @[deprecated (since := "2026-07-09")]
 alias image_antitone_setOf_minimal := image_antitone_setOfPred_minimal
@@ -582,7 +592,7 @@ def mapSetOfPredMinimal (f : s ≃o t) : {x | Minimal (· ∈ s) x} ≃o {x | Mi
   invFun x := ⟨f.symm ⟨x, x.2.1⟩, f.symm.map_minimal_mem x.2⟩
   left_inv x := Subtype.ext (congr_arg Subtype.val <| f.left_inv ⟨x, x.2.1⟩ :)
   right_inv x := Subtype.ext (congr_arg Subtype.val <| f.right_inv ⟨x, x.2.1⟩ :)
-  map_rel_iff' := f.map_rel_iff
+  map_rel_iff' := f.le_iff_le
 
 @[deprecated (since := "2026-07-28")] alias mapSetOfMinimal := mapSetOfPredMinimal
 
@@ -593,18 +603,46 @@ def mapSetOfPredMaximal (f : s ≃o t) : {x | Maximal (· ∈ s) x} ≃o {x | Ma
   invFun x := ⟨f.symm ⟨x, x.2.1⟩, f.symm.map_maximal_mem x.2⟩
   left_inv x := Subtype.ext (congr_arg Subtype.val <| f.left_inv ⟨x, x.2.1⟩ :)
   right_inv x := Subtype.ext (congr_arg Subtype.val <| f.right_inv ⟨x, x.2.1⟩ :)
-  map_rel_iff' := f.map_rel_iff
+  map_rel_iff' := f.le_iff_le
 
 @[deprecated (since := "2026-07-28")] alias mapSetOfMaximal := mapSetOfPredMaximal
 
 /-- If two sets are antitonically order isomorphic, their minimals/maximals are too. -/
-@[to_dual /-- If two sets are antitonically order isomorphic, their maximals/minimals are too. -/]
 def setOfPredMinimalIsoSetOfPredMaximal (f : s ≃o tᵒᵈ) :
     {x | Minimal (· ∈ s) x} ≃o {x | Maximal (· ∈ t) (ofDual x)} where
-      toFun x := ⟨(f ⟨x.1, x.2.1⟩).1, ((show s ≃o ofDual ⁻¹' t from f).mapSetOfPredMinimal x).2⟩
-      invFun x := ⟨(f.symm ⟨x.1, x.2.1⟩).1,
-        ((show ofDual ⁻¹' t ≃o s from f.symm).mapSetOfPredMinimal x).2⟩
-      __ := (show s ≃o ofDual ⁻¹' t from f).mapSetOfPredMinimal
+  toFun x := ⟨toDual (ofDual (f ⟨x.1, x.2.1⟩)).1,
+    ⟨(ofDual (f ⟨x.1, x.2.1⟩)).2, fun y hy hle ↦
+      show f ⟨x.1, x.2.1⟩ ≤ toDual ⟨y, hy⟩ from
+        f.le_symm_apply.mp (x.2.2 (f.symm (toDual ⟨y, hy⟩)).2
+          ((f.symm_apply_le (y := toDual ⟨y, hy⟩) (x := ⟨x.1, x.2.1⟩)).mpr hle))⟩⟩
+  invFun x := ⟨(f.symm (toDual ⟨ofDual x.1, x.2.1⟩)).1,
+    ⟨(f.symm (toDual ⟨ofDual x.1, x.2.1⟩)).2, fun y hy hle ↦
+      show f.symm (toDual ⟨ofDual x.1, x.2.1⟩) ≤ ⟨y, hy⟩ from
+        f.symm_apply_le.mpr (x.2.2 (ofDual (f ⟨y, hy⟩)).2
+          ((f.le_symm_apply (x := ⟨y, hy⟩) (y := toDual ⟨ofDual x.1, x.2.1⟩)).mp hle))⟩⟩
+  left_inv x := Subtype.ext (congr_arg Subtype.val (f.symm_apply_apply ⟨x.1, x.2.1⟩) :)
+  right_inv x := Subtype.ext <| OrderDual.ext <|
+    (congr_arg (fun z : tᵒᵈ ↦ (ofDual z).1) (f.apply_symm_apply (toDual ⟨ofDual x.1, x.2.1⟩)) :)
+  map_rel_iff' := f.map_rel_iff
+
+/-- If two sets are antitonically order isomorphic, their maximals/minimals are too. -/
+@[to_dual existing]
+def setOfPredMaximalIsoSetOfPredMinimal (f : s ≃o tᵒᵈ) :
+    {x | Maximal (· ∈ s) x} ≃o {x | Minimal (· ∈ t) (ofDual x)} where
+  toFun x := ⟨toDual (ofDual (f ⟨x.1, x.2.1⟩)).1,
+    ⟨(ofDual (f ⟨x.1, x.2.1⟩)).2, fun y hy hle ↦
+      show toDual ⟨y, hy⟩ ≤ f ⟨x.1, x.2.1⟩ from
+        f.symm_apply_le.mp (x.2.2 (f.symm (toDual ⟨y, hy⟩)).2
+          ((f.le_symm_apply (y := toDual ⟨y, hy⟩) (x := ⟨x.1, x.2.1⟩)).mpr hle))⟩⟩
+  invFun x := ⟨(f.symm (toDual ⟨ofDual x.1, x.2.1⟩)).1,
+    ⟨(f.symm (toDual ⟨ofDual x.1, x.2.1⟩)).2, fun y hy hle ↦
+      show ⟨y, hy⟩ ≤ f.symm (toDual ⟨ofDual x.1, x.2.1⟩) from
+        f.le_symm_apply.mpr (x.2.2 (ofDual (f ⟨y, hy⟩)).2
+          ((f.symm_apply_le (x := ⟨y, hy⟩) (y := toDual ⟨ofDual x.1, x.2.1⟩)).mp hle))⟩⟩
+  left_inv x := Subtype.ext (congr_arg Subtype.val (f.symm_apply_apply ⟨x.1, x.2.1⟩) :)
+  right_inv x := Subtype.ext <| OrderDual.ext <|
+    (congr_arg (fun z : tᵒᵈ ↦ (ofDual z).1) (f.apply_symm_apply (toDual ⟨ofDual x.1, x.2.1⟩)) :)
+  map_rel_iff' := f.map_rel_iff
 
 @[deprecated (since := "2026-07-09")]
 alias setOfMinimalIsoSetOfMaximal := setOfPredMinimalIsoSetOfPredMaximal

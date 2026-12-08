@@ -112,20 +112,26 @@ theorem pairwise_disjoint_on_Ioo_succ [SuccOrder α] [Preorder β] {f : α → �
 /-- If `α` is a linear pred order, `β` is a preorder, and `f : α → β` is a monotone function, then
 the intervals `Set.Ioc (f Order.pred n) (f n)` are pairwise disjoint. -/
 theorem pairwise_disjoint_on_Ioc_pred [PredOrder α] [Preorder β] {f : α → β} (hf : Monotone f) :
-    Pairwise (Disjoint on fun n => Ioc (f (pred n)) (f n)) := by
-  simpa using! hf.dual.pairwise_disjoint_on_Ico_succ
+    Pairwise (Disjoint on fun n => Ioc (f (pred n)) (f n)) := fun _ _ hij =>
+  Set.disjoint_left.2 fun x hxi hxj =>
+    Set.disjoint_left.1 (hf.dual.pairwise_disjoint_on_Ico_succ (OrderDual.toDual.injective.ne hij))
+      (show OrderDual.toDual x ∈ _ from ⟨hxi.2, hxi.1⟩) ⟨hxj.2, hxj.1⟩
 
 /-- If `α` is a linear pred order, `β` is a preorder, and `f : α → β` is a monotone function, then
 the intervals `Set.Ico (f Order.pred n) (f n)` are pairwise disjoint. -/
 theorem pairwise_disjoint_on_Ico_pred [PredOrder α] [Preorder β] {f : α → β} (hf : Monotone f) :
-    Pairwise (Disjoint on fun n => Ico (f (pred n)) (f n)) := by
-  simpa using! hf.dual.pairwise_disjoint_on_Ioc_succ
+    Pairwise (Disjoint on fun n => Ico (f (pred n)) (f n)) := fun _ _ hij =>
+  Set.disjoint_left.2 fun x hxi hxj =>
+    Set.disjoint_left.1 (hf.dual.pairwise_disjoint_on_Ioc_succ (OrderDual.toDual.injective.ne hij))
+      (show OrderDual.toDual x ∈ _ from ⟨hxi.2, hxi.1⟩) ⟨hxj.2, hxj.1⟩
 
 /-- If `α` is a linear pred order, `β` is a preorder, and `f : α → β` is a monotone function, then
 the intervals `Set.Ioo (f Order.pred n) (f n)` are pairwise disjoint. -/
 theorem pairwise_disjoint_on_Ioo_pred [PredOrder α] [Preorder β] {f : α → β} (hf : Monotone f) :
-    Pairwise (Disjoint on fun n => Ioo (f (pred n)) (f n)) := by
-  simpa using! hf.dual.pairwise_disjoint_on_Ioo_succ
+    Pairwise (Disjoint on fun n => Ioo (f (pred n)) (f n)) := fun _ _ hij =>
+  Set.disjoint_left.2 fun x hxi hxj =>
+    Set.disjoint_left.1 (hf.dual.pairwise_disjoint_on_Ioo_succ (OrderDual.toDual.injective.ne hij))
+      (show OrderDual.toDual x ∈ _ from ⟨hxi.2, hxi.1⟩) ⟨hxj.2, hxj.1⟩
 
 end Monotone
 
@@ -136,37 +142,37 @@ open scoped Function -- required for scoped `on` notation
 /-- If `α` is a linear succ order, `β` is a preorder, and `f : α → β` is an antitone function, then
 the intervals `Set.Ioc (f (Order.succ n)) (f n)` are pairwise disjoint. -/
 theorem pairwise_disjoint_on_Ioc_succ [SuccOrder α] [Preorder β] {f : α → β} (hf : Antitone f) :
-    Pairwise (Disjoint on fun n => Ioc (f (succ n)) (f n)) :=
-  hf.dual_left.pairwise_disjoint_on_Ioc_pred
+    Pairwise (Disjoint on fun n => Ioc (f (succ n)) (f n)) := fun _ _ hij =>
+  hf.dual_left.pairwise_disjoint_on_Ioc_pred (OrderDual.toDual.injective.ne hij)
 
 /-- If `α` is a linear succ order, `β` is a preorder, and `f : α → β` is an antitone function, then
 the intervals `Set.Ico (f (Order.succ n)) (f n)` are pairwise disjoint. -/
 theorem pairwise_disjoint_on_Ico_succ [SuccOrder α] [Preorder β] {f : α → β} (hf : Antitone f) :
-    Pairwise (Disjoint on fun n => Ico (f (succ n)) (f n)) :=
-  hf.dual_left.pairwise_disjoint_on_Ico_pred
+    Pairwise (Disjoint on fun n => Ico (f (succ n)) (f n)) := fun _ _ hij =>
+  hf.dual_left.pairwise_disjoint_on_Ico_pred (OrderDual.toDual.injective.ne hij)
 
 /-- If `α` is a linear succ order, `β` is a preorder, and `f : α → β` is an antitone function, then
 the intervals `Set.Ioo (f (Order.succ n)) (f n)` are pairwise disjoint. -/
 theorem pairwise_disjoint_on_Ioo_succ [SuccOrder α] [Preorder β] {f : α → β} (hf : Antitone f) :
-    Pairwise (Disjoint on fun n => Ioo (f (succ n)) (f n)) :=
-  hf.dual_left.pairwise_disjoint_on_Ioo_pred
+    Pairwise (Disjoint on fun n => Ioo (f (succ n)) (f n)) := fun _ _ hij =>
+  hf.dual_left.pairwise_disjoint_on_Ioo_pred (OrderDual.toDual.injective.ne hij)
 
 /-- If `α` is a linear pred order, `β` is a preorder, and `f : α → β` is an antitone function, then
 the intervals `Set.Ioc (f n) (f (Order.pred n))` are pairwise disjoint. -/
 theorem pairwise_disjoint_on_Ioc_pred [PredOrder α] [Preorder β] {f : α → β} (hf : Antitone f) :
-    Pairwise (Disjoint on fun n => Ioc (f n) (f (pred n))) :=
-  hf.dual_left.pairwise_disjoint_on_Ioc_succ
+    Pairwise (Disjoint on fun n => Ioc (f n) (f (pred n))) := fun _ _ hij =>
+  hf.dual_left.pairwise_disjoint_on_Ioc_succ (OrderDual.toDual.injective.ne hij)
 
 /-- If `α` is a linear pred order, `β` is a preorder, and `f : α → β` is an antitone function, then
 the intervals `Set.Ico (f n) (f (Order.pred n))` are pairwise disjoint. -/
 theorem pairwise_disjoint_on_Ico_pred [PredOrder α] [Preorder β] {f : α → β} (hf : Antitone f) :
-    Pairwise (Disjoint on fun n => Ico (f n) (f (pred n))) :=
-  hf.dual_left.pairwise_disjoint_on_Ico_succ
+    Pairwise (Disjoint on fun n => Ico (f n) (f (pred n))) := fun _ _ hij =>
+  hf.dual_left.pairwise_disjoint_on_Ico_succ (OrderDual.toDual.injective.ne hij)
 
 /-- If `α` is a linear pred order, `β` is a preorder, and `f : α → β` is an antitone function, then
 the intervals `Set.Ioo (f n) (f (Order.pred n))` are pairwise disjoint. -/
 theorem pairwise_disjoint_on_Ioo_pred [PredOrder α] [Preorder β] {f : α → β} (hf : Antitone f) :
-    Pairwise (Disjoint on fun n => Ioo (f n) (f (pred n))) :=
-  hf.dual_left.pairwise_disjoint_on_Ioo_succ
+    Pairwise (Disjoint on fun n => Ioo (f n) (f (pred n))) := fun _ _ hij =>
+  hf.dual_left.pairwise_disjoint_on_Ioo_succ (OrderDual.toDual.injective.ne hij)
 
 end Antitone

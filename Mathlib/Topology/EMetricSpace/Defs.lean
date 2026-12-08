@@ -951,7 +951,7 @@ section
 
 variable [EDist X]
 
-instance : EDist Xᵒᵈ := ‹EDist X›
+instance : EDist Xᵒᵈ := ⟨fun a b => edist (ofDual a) (ofDual b)⟩
 
 @[simp]
 theorem edist_toDual (a b : X) : edist (toDual a) (toDual b) = edist a b :=
@@ -982,10 +982,11 @@ instance {α : Type*} {p : α → Prop} [TopologicalSpace α] [WeakEMetricSpace 
 end
 
 instance [TopologicalSpace X] [WeakPseudoEMetricSpace X] : WeakPseudoEMetricSpace Xᵒᵈ :=
-  ‹WeakPseudoEMetricSpace X›
+  WeakPseudoEMetricSpace.IsInducing (f := ofDual) { eq_induced := rfl } ‹_›
 instance [TopologicalSpace X] [WeakEMetricSpace X] : WeakEMetricSpace Xᵒᵈ :=
-  ‹WeakEMetricSpace X›
+  WeakEMetricSpace.induced ofDual.injective ‹_›
 instance [PseudoEMetricSpace X] : PseudoEMetricSpace Xᵒᵈ :=
-  ‹PseudoEMetricSpace X›
+  PseudoEMetricSpace.induced ofDual ‹_›
 instance [EMetricSpace X] : EMetricSpace Xᵒᵈ :=
-  ‹EMetricSpace X›
+  { PseudoEMetricSpace.induced ofDual inferInstance with
+    eq_of_edist_eq_zero := fun h => ofDual.injective (eq_of_edist_eq_zero h) }

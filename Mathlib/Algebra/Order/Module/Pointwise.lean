@@ -88,16 +88,22 @@ variable [Field α] [LinearOrder α] [IsStrictOrderedRing α]
   [Module α β] [PosSMulMono α β] {s : Set β}
   {a : α}
 
-@[simp] lemma lowerBounds_smul_of_neg (ha : a < 0) : lowerBounds (a • s) = a • upperBounds s :=
-  (OrderIso.smulRightDual β ha).upperBounds_image
+@[simp] lemma lowerBounds_smul_of_neg (ha : a < 0) : lowerBounds (a • s) = a • upperBounds s := by
+  ext x
+  have happly : ∀ y : β, (OrderIso.smulRightDual β ha) y = OrderDual.toDual (a • y) := fun _ => rfl
+  have h := Set.ext_iff.mp ((OrderIso.smulRightDual β ha).upperBounds_image (s := s)) (.toDual x)
+  simpa [happly, mem_lowerBounds, mem_upperBounds, Set.mem_smul_set, -toDual_smul] using h
 
-@[simp] lemma upperBounds_smul_of_neg (ha : a < 0) : upperBounds (a • s) = a • lowerBounds s :=
-  (OrderIso.smulRightDual β ha).lowerBounds_image
+@[simp] lemma upperBounds_smul_of_neg (ha : a < 0) : upperBounds (a • s) = a • lowerBounds s := by
+  ext x
+  have happly : ∀ y : β, (OrderIso.smulRightDual β ha) y = OrderDual.toDual (a • y) := fun _ => rfl
+  have h := Set.ext_iff.mp ((OrderIso.smulRightDual β ha).lowerBounds_image (s := s)) (.toDual x)
+  simpa [happly, mem_lowerBounds, mem_upperBounds, Set.mem_smul_set, -toDual_smul] using h
 
-@[simp] lemma bddBelow_smul_iff_of_neg (ha : a < 0) : BddBelow (a • s) ↔ BddAbove s :=
-  (OrderIso.smulRightDual β ha).bddAbove_image
+@[simp] lemma bddBelow_smul_iff_of_neg (ha : a < 0) : BddBelow (a • s) ↔ BddAbove s := by
+  simp [BddBelow, BddAbove, lowerBounds_smul_of_neg ha]
 
-@[simp] lemma bddAbove_smul_iff_of_neg (ha : a < 0) : BddAbove (a • s) ↔ BddBelow s :=
-  (OrderIso.smulRightDual β ha).bddBelow_image
+@[simp] lemma bddAbove_smul_iff_of_neg (ha : a < 0) : BddAbove (a • s) ↔ BddBelow s := by
+  simp [BddBelow, BddAbove, upperBounds_smul_of_neg ha]
 
 end LinearOrderedField

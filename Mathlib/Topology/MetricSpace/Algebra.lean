@@ -277,7 +277,9 @@ instance [AddMonoid α] [LipschitzAdd α] : LipschitzMul (Multiplicative α) :=
 
 @[to_additive]
 instance [Monoid α] [LipschitzMul α] : LipschitzMul αᵒᵈ :=
-  ‹LipschitzMul α›
+  let ⟨C, hC⟩ := LipschitzMul.lipschitz_mul (β := α)
+  ⟨C, fun p q => hC (OrderDual.ofDual p.1, OrderDual.ofDual p.2)
+    (OrderDual.ofDual q.1, OrderDual.ofDual q.2)⟩
 
 variable {ι : Type*} [Fintype ι]
 

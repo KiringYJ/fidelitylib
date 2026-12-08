@@ -171,10 +171,10 @@ theorem IsModularLattice.inf_sup_inf_assoc {x y z : α} : x ⊓ z ⊔ y ⊓ z = 
 
 instance : IsModularLattice αᵒᵈ :=
   ⟨fun y z xz =>
-    le_of_eq
-      (by
-        rw [inf_comm, sup_comm, eq_comm, inf_comm, sup_comm]
-        exact @sup_inf_assoc_of_le α _ _ _ y _ xz)⟩
+    le_of_eq <| OrderDual.ext <| by
+      rw [ofDual_sup, ofDual_inf, ofDual_inf, ofDual_sup,
+        sup_comm, inf_comm, eq_comm, sup_comm, inf_comm]
+      exact sup_inf_assoc_of_le (OrderDual.ofDual y) xz⟩
 
 variable {x y z : α}
 
@@ -217,8 +217,18 @@ theorem wellFounded_gt_exact_sequence {β γ : Type*} [Preorder β] [Preorder γ
     (f₁ : β → α) (f₂ : α → β) (g₁ : γ → α) (g₂ : α → γ) (gci : GaloisCoinsertion f₁ f₂)
     (gi : GaloisInsertion g₂ g₁) (hf : ∀ a, f₁ (f₂ a) = a ⊓ K) (hg : ∀ a, g₁ (g₂ a) = a ⊔ K) :
     WellFoundedGT α :=
-  wellFounded_lt_exact_sequence (α := αᵒᵈ) (β := γᵒᵈ) (γ := βᵒᵈ)
-    K g₁ g₂ f₁ f₂ gi.dual gci.dual hg hf
+  haveI : WellFoundedLT αᵒᵈ :=
+    wellFounded_lt_exact_sequence (α := αᵒᵈ) (β := γᵒᵈ) (γ := βᵒᵈ)
+      (OrderDual.toDual K)
+      (OrderDual.toDual ∘ g₁ ∘ OrderDual.ofDual)
+      (OrderDual.toDual ∘ g₂ ∘ OrderDual.ofDual)
+      (OrderDual.toDual ∘ f₁ ∘ OrderDual.ofDual)
+      (OrderDual.toDual ∘ f₂ ∘ OrderDual.ofDual)
+      gi.dual gci.dual
+      (fun a => OrderDual.ext (hg (OrderDual.ofDual a)))
+      (fun a => OrderDual.ext (hf (OrderDual.ofDual a)))
+  Subrelation.wf (r := InvImage (· < ·) OrderDual.toDual) (fun h => h)
+    (InvImage.wf OrderDual.toDual wellFounded_lt)
 
 set_option backward.isDefEq.respectTransparency false in
 /-- The diamond isomorphism between the closed intervals `[a ⊓ b, a]` and `[b, a ⊔ b]` -/

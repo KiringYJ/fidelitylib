@@ -149,29 +149,59 @@ variable [TopologicalSpace X]
 
 open OrderDual
 
-instance OrderDual.instTopologicalSpace : TopologicalSpace Xᵒᵈ := ‹_›
-instance OrderDual.instDiscreteTopology [DiscreteTopology X] : DiscreteTopology Xᵒᵈ := ‹_›
+instance OrderDual.instTopologicalSpace : TopologicalSpace Xᵒᵈ :=
+  TopologicalSpace.induced ofDual ‹_›
 
-theorem continuous_toDual : Continuous (toDual : X → Xᵒᵈ) := continuous_id
+instance OrderDual.instDiscreteTopology [DiscreteTopology X] : DiscreteTopology Xᵒᵈ :=
+  ⟨TopologicalSpace.ext <| funext fun s => propext
+    ⟨fun _ => trivial, fun _ => ⟨toDual ⁻¹' s, isOpen_discrete _, rfl⟩⟩⟩
 
-theorem continuous_ofDual : Continuous (ofDual : Xᵒᵈ → X) := continuous_id
+theorem continuous_toDual : Continuous (toDual : X → Xᵒᵈ) :=
+  continuous_induced_rng.2 continuous_id
 
-theorem isOpenMap_toDual : IsOpenMap (toDual : X → Xᵒᵈ) := IsOpenMap.id
+theorem continuous_ofDual : Continuous (ofDual : Xᵒᵈ → X) := continuous_induced_dom
 
-theorem isOpenMap_ofDual : IsOpenMap (ofDual : Xᵒᵈ → X) := IsOpenMap.id
+theorem isOpenMap_toDual : IsOpenMap (toDual : X → Xᵒᵈ) := fun s hs =>
+  ⟨s, hs, by ext x; rw [← toDual_ofDual x]; simp⟩
 
-theorem isClosedMap_toDual : IsClosedMap (toDual : X → Xᵒᵈ) := IsClosedMap.id
+theorem isOpenMap_ofDual : IsOpenMap (ofDual : Xᵒᵈ → X) := fun s ⟨t, ht, hts⟩ => by
+  convert ht
+  ext x
+  simp [← hts]
 
-theorem isClosedMap_ofDual : IsClosedMap (ofDual : Xᵒᵈ → X) := IsClosedMap.id
+theorem isClosedMap_toDual : IsClosedMap (toDual : X → Xᵒᵈ) := fun s hs => by
+  rw [← isOpen_compl_iff, ← Set.image_compl_eq toDual.bijective]
+  exact isOpenMap_toDual _ hs.isOpen_compl
 
-theorem nhds_toDual (x : X) : 𝓝 (toDual x) = map toDual (𝓝 x) := rfl
+theorem isClosedMap_ofDual : IsClosedMap (ofDual : Xᵒᵈ → X) := fun s hs => by
+  rw [← isOpen_compl_iff, ← Set.image_compl_eq ofDual.bijective]
+  exact isOpenMap_ofDual _ hs.isOpen_compl
 
-theorem nhds_ofDual (x : X) : 𝓝 (ofDual x) = map ofDual (𝓝 x) := rfl
+theorem nhds_toDual (x : X) : 𝓝 (toDual x) = map toDual (𝓝 x) := by
+  rw [nhds_induced, ← Filter.comap_equiv_symm toDual]
+  rfl
+
+theorem nhds_ofDual (x : Xᵒᵈ) : 𝓝 (ofDual x) = map ofDual (𝓝 x) := by
+  rw [← toDual_ofDual x, nhds_toDual, Filter.map_map]
+  simp
 
 variable [Preorder X] {x : X}
 
-instance OrderDual.instNeBotNhdsWithinIoi [(𝓝[<] x).NeBot] : (𝓝[>] toDual x).NeBot := ‹_›
-instance OrderDual.instNeBotNhdsWithinIio [(𝓝[>] x).NeBot] : (𝓝[<] toDual x).NeBot := ‹_›
+instance OrderDual.instNeBotNhdsWithinIoi [(𝓝[<] x).NeBot] : (𝓝[>] toDual x).NeBot := by
+  have h : 𝓝[>] toDual x = map toDual (𝓝[<] x) := by
+    rw [nhdsWithin, nhdsWithin, nhds_toDual, Filter.map_inf toDual.injective,
+      Filter.map_principal]
+    congr 2; ext y; rw [← toDual_ofDual y]; simp
+  rw [h]
+  infer_instance
+
+instance OrderDual.instNeBotNhdsWithinIio [(𝓝[>] x).NeBot] : (𝓝[<] toDual x).NeBot := by
+  have h : 𝓝[<] toDual x = map toDual (𝓝[>] x) := by
+    rw [nhdsWithin, nhdsWithin, nhds_toDual, Filter.map_inf toDual.injective,
+      Filter.map_principal]
+    congr 2; ext y; rw [← toDual_ofDual y]; simp
+  rw [h]
+  infer_instance
 
 end
 

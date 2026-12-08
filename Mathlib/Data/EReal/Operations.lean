@@ -339,9 +339,10 @@ protected theorem lt_neg_of_lt_neg {a b : EReal} (h : a < -b) : b < -a := lt_neg
 
 /-- Negation as an order reversing isomorphism on `EReal`. -/
 def negOrderIso : EReal ≃o ERealᵒᵈ :=
-  { Equiv.neg EReal with
-    toFun := fun x => OrderDual.toDual (-x)
+  { toFun := fun x => OrderDual.toDual (-x)
     invFun := fun x => -OrderDual.ofDual x
+    left_inv := neg_neg
+    right_inv := fun _ => OrderDual.ofDual.injective (neg_neg _)
     map_rel_iff' := neg_le_neg_iff }
 
 lemma neg_add {x y : EReal} (h1 : x ≠ ⊥ ∨ y ≠ ⊤) (h2 : x ≠ ⊤ ∨ y ≠ ⊥) :

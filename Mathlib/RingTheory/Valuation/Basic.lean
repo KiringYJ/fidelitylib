@@ -1093,8 +1093,11 @@ variable [Ring R] [LinearOrderedAddCommMonoidWithTop Γ₀] [LinearOrderedAddCom
   (v : AddValuation R Γ₀)
 
 @[macro_inline]
-instance : FunLike (AddValuation R Γ₀) R Γ₀ :=
-  inferInstanceAs <| FunLike (Valuation R <| Multiplicative Γ₀ᵒᵈ) R <| Multiplicative Γ₀ᵒᵈ
+instance : FunLike (AddValuation R Γ₀) R Γ₀ where
+  coe v r := OrderDual.ofDual (Multiplicative.toAdd
+    (DFunLike.coe (F := Valuation R (Multiplicative Γ₀ᵒᵈ)) v r))
+  coe_injective _ _ h := Valuation.ext fun r =>
+    Multiplicative.toAdd.injective (OrderDual.ofDual.injective (congrFun h r))
 
 section
 
@@ -1103,11 +1106,23 @@ variable (hadd : ∀ x y, min (f x) (f y) ≤ f (x + y)) (hmul : ∀ x y, f (x *
 
 /-- An alternate constructor of `AddValuation`, that doesn't reference `Multiplicative Γ₀ᵒᵈ` -/
 def of : AddValuation R Γ₀ where
-  toFun := f
-  map_one' := h1
-  map_zero' := h0
-  map_add_le_max' := hadd
-  map_mul' := hmul
+  toFun r := Multiplicative.ofAdd (OrderDual.toDual (f r))
+  map_one' := by change Multiplicative.ofAdd (OrderDual.toDual (f 1)) = 1; rw [h1]; rfl
+  map_zero' := by change Multiplicative.ofAdd (OrderDual.toDual (f 0)) = 0; rw [h0]; rfl
+  map_add_le_max' x y := by
+    change Multiplicative.ofAdd (OrderDual.toDual (f (x + y))) ≤
+      max (Multiplicative.ofAdd (OrderDual.toDual (f x)))
+        (Multiplicative.ofAdd (OrderDual.toDual (f y)))
+    rcases le_total (f x) (f y) with h | h
+    · exact le_max_of_le_left (Multiplicative.ofAdd_le.mpr
+        (OrderDual.toDual_le_toDual.mpr ((min_eq_left h).symm.trans_le (hadd x y))))
+    · exact le_max_of_le_right (Multiplicative.ofAdd_le.mpr
+        (OrderDual.toDual_le_toDual.mpr ((min_eq_right h).symm.trans_le (hadd x y))))
+  map_mul' x y := by
+    change Multiplicative.ofAdd (OrderDual.toDual (f (x * y))) =
+      Multiplicative.ofAdd (OrderDual.toDual (f x)) *
+        Multiplicative.ofAdd (OrderDual.toDual (f y))
+    simp [hmul]
 
 variable {h0} {h1} {hadd} {hmul} {r : R}
 
@@ -1139,8 +1154,11 @@ lemma toValuation_ofValuation (v : Valuation R (Multiplicative Γ₀ᵒᵈ)) :
 
 @[simp]
 theorem toValuation_apply (r : R) :
-    toValuation v r = Multiplicative.ofAdd (OrderDual.toDual (v r)) :=
-  rfl
+    toValuation v r = Multiplicative.ofAdd (OrderDual.toDual (v r)) := by
+  change DFunLike.coe (F := Valuation R (Multiplicative Γ₀ᵒᵈ)) v r =
+    Multiplicative.ofAdd (OrderDual.toDual (OrderDual.ofDual
+      (Multiplicative.toAdd (DFunLike.coe (F := Valuation R (Multiplicative Γ₀ᵒᵈ)) v r))))
+  simp
 
 @[simp]
 theorem ofValuation_apply (v : Valuation R (Multiplicative Γ₀ᵒᵈ)) (r : R) :
@@ -1151,51 +1169,66 @@ end
 
 @[simp]
 theorem map_zero : v 0 = (⊤ : Γ₀) :=
-  Valuation.map_zero v
-
+  OrderDual.toDual.injective <| Multiplicative.ofAdd.injective <| by
+    rw [← toValuation_apply, Valuation.map_zero]; rfl
 @[simp]
 theorem map_one : v 1 = (0 : Γ₀) :=
-  Valuation.map_one v
-
+  OrderDual.toDual.injective <| Multiplicative.ofAdd.injective <| by
+    rw [← toValuation_apply, Valuation.map_one]; rfl
 @[simp]
-theorem map_mul : ∀ (x y : R), v (x * y) = v x + v y :=
-  Valuation.map_mul v
+theorem map_mul : ∀ (x y : R), v (x * y) = v x + v y := fun x y =>
+  OrderDual.toDual.injective <| Multiplicative.ofAdd.injective <| by
+    rw [← toValuation_apply, Valuation.map_mul, toValuation_apply, toValuation_apply]; rfl
 
 -- `simp`-normal form is `map_add'`
-theorem map_add : ∀ (x y : R), min (v x) (v y) ≤ v (x + y) :=
-  Valuation.map_add v
+theorem map_add : ∀ (x y : R), min (v x) (v y) ≤ v (x + y) := fun x y => by
+  have h := Valuation.map_add (toValuation v) x y
+  rw [toValuation_apply, toValuation_apply, toValuation_apply] at h
+  rcases le_max_iff.mp h with h | h
+  · exact min_le_of_left_le (OrderDual.toDual_le_toDual.mp (Multiplicative.ofAdd_le.mp h))
+  · exact min_le_of_right_le (OrderDual.toDual_le_toDual.mp (Multiplicative.ofAdd_le.mp h))
 
 @[simp]
-theorem map_add' : ∀ (x y : R), v x ≤ v (x + y) ∨ v y ≤ v (x + y) := by
-  intro x y
-  rw [← min_le_iff]
-  apply map_add
+theorem map_add' : ∀ (x y : R), v x ≤ v (x + y) ∨ v y ≤ v (x + y) := fun x y =>
+  min_le_iff.mp (map_add v x y)
 
-theorem map_le_add {x y : R} {g : Γ₀} (hx : g ≤ v x) (hy : g ≤ v y) : g ≤ v (x + y) :=
-  Valuation.map_add_le v hx hy
+theorem map_le_add {x y : R} {g : Γ₀} (hx : g ≤ v x) (hy : g ≤ v y) : g ≤ v (x + y) := by
+  simpa [toValuation_apply] using Valuation.map_add_le (toValuation v)
+    (g := Multiplicative.ofAdd (OrderDual.toDual g))
+    (by simpa [toValuation_apply] using hx) (by simpa [toValuation_apply] using hy)
 
-theorem map_lt_add {x y : R} {g : Γ₀} (hx : g < v x) (hy : g < v y) : g < v (x + y) :=
-  Valuation.map_add_lt v hx hy
+theorem map_lt_add {x y : R} {g : Γ₀} (hx : g < v x) (hy : g < v y) : g < v (x + y) := by
+  simpa [toValuation_apply] using Valuation.map_add_lt (toValuation v)
+    (g := Multiplicative.ofAdd (OrderDual.toDual g))
+    (by simpa [toValuation_apply] using hx) (by simpa [toValuation_apply] using hy)
 
 theorem map_le_sum {ι : Type*} {s : Finset ι} {f : ι → R} {g : Γ₀} (hf : ∀ i ∈ s, g ≤ v (f i)) :
-    g ≤ v (∑ i ∈ s, f i) :=
-  v.map_sum_le hf
+    g ≤ v (∑ i ∈ s, f i) := by
+  simpa [toValuation_apply] using (toValuation v).map_sum_le
+    (g := Multiplicative.ofAdd (OrderDual.toDual g))
+    fun i hi => by simpa [toValuation_apply] using hf i hi
 
 theorem map_lt_sum {ι : Type*} {s : Finset ι} {f : ι → R} {g : Γ₀} (hg : g ≠ ⊤)
-    (hf : ∀ i ∈ s, g < v (f i)) : g < v (∑ i ∈ s, f i) :=
-  v.map_sum_lt hg hf
+    (hf : ∀ i ∈ s, g < v (f i)) : g < v (∑ i ∈ s, f i) := by
+  have hg' : Multiplicative.ofAdd (OrderDual.toDual g) ≠ (0 : Multiplicative Γ₀ᵒᵈ) := fun h =>
+    hg (OrderDual.toDual.injective (Multiplicative.ofAdd.injective h))
+  simpa [toValuation_apply] using (toValuation v).map_sum_lt hg'
+    fun i hi => by simpa [toValuation_apply] using hf i hi
 
 theorem map_lt_sum' {ι : Type*} {s : Finset ι} {f : ι → R} {g : Γ₀} (hg : g < ⊤)
-    (hf : ∀ i ∈ s, g < v (f i)) : g < v (∑ i ∈ s, f i) :=
-  v.map_sum_lt' hg hf
+    (hf : ∀ i ∈ s, g < v (f i)) : g < v (∑ i ∈ s, f i) := by
+  simpa [toValuation_apply] using (toValuation v).map_sum_lt'
+    (Multiplicative.ofAdd_lt.mpr (OrderDual.toDual_lt_toDual.mpr hg))
+    fun i hi => by simpa [toValuation_apply] using hf i hi
 
 @[simp]
-theorem map_pow : ∀ (x : R) (n : ℕ), v (x ^ n) = n • (v x) :=
-  Valuation.map_pow v
+theorem map_pow : ∀ (x : R) (n : ℕ), v (x ^ n) = n • (v x) := fun x n =>
+  OrderDual.toDual.injective <| Multiplicative.ofAdd.injective <| by
+    rw [← toValuation_apply, Valuation.map_pow, toValuation_apply]; simp
 
 @[ext]
 theorem ext {v₁ v₂ : AddValuation R Γ₀} (h : ∀ r, v₁ r = v₂ r) : v₁ = v₂ :=
-  Valuation.ext h
+  DFunLike.ext _ _ h
 
 -- The following definition is not an instance, because we have more than one `v` on a given `R`.
 -- In addition, type class inference would not be able to infer `v`.
@@ -1206,11 +1239,13 @@ def toPreorder : Preorder R :=
 
 /-- If `v` is an additive valuation on a division ring then `v(x) = ⊤` iff `x = 0`. -/
 @[simp]
-theorem top_iff [Nontrivial Γ₀] (v : AddValuation K Γ₀) {x : K} : v x = (⊤ : Γ₀) ↔ x = 0 :=
-  v.zero_iff
+theorem top_iff [Nontrivial Γ₀] (v : AddValuation K Γ₀) {x : K} : v x = (⊤ : Γ₀) ↔ x = 0 := by
+  rw [← (toValuation v).zero_iff, toValuation_apply]
+  exact ⟨fun h => by rw [h]; rfl,
+    fun h => OrderDual.toDual.injective (Multiplicative.ofAdd.injective h)⟩
 
 theorem ne_top_iff [Nontrivial Γ₀] (v : AddValuation K Γ₀) {x : K} : v x ≠ (⊤ : Γ₀) ↔ x ≠ 0 :=
-  v.ne_zero_iff
+  v.top_iff.not
 
 /-- A ring homomorphism `S → R` induces a map `AddValuation R Γ₀ → AddValuation S Γ₀`. -/
 def comap {S : Type*} [Ring S] (f : S →+* R) (v : AddValuation R Γ₀) : AddValuation S Γ₀ :=
@@ -1230,10 +1265,11 @@ theorem comap_comp {S₁ : Type*} {S₂ : Type*} [Ring S₁] [Ring S₂] (f : S�
 def map (f : Γ₀ →+ Γ'₀) (ht : f ⊤ = ⊤) (hf : Monotone f) (v : AddValuation R Γ₀) :
     AddValuation R Γ'₀ :=
   @Valuation.map R (Multiplicative Γ₀ᵒᵈ) (Multiplicative Γ'₀ᵒᵈ) _ _ _
-    { toFun := f
-      map_mul' := f.map_add
-      map_one' := f.map_zero
-      map_zero' := ht } (fun _ _ h => hf h) v
+    { toFun := fun x => Multiplicative.ofAdd (OrderDual.toDual (f (OrderDual.ofDual x.toAdd)))
+      map_mul' := fun x y => by simp [f.map_add]
+      map_one' := by simp [f.map_zero]
+      map_zero' := by change Multiplicative.ofAdd (OrderDual.toDual (f ⊤)) = 0; rw [ht]; rfl }
+    (fun _ _ h => OrderDual.toDual_le_toDual.mpr (hf (OrderDual.ofDual_le_ofDual.mpr h))) v
 
 @[simp]
 lemma map_apply (f : Γ₀ →+ Γ'₀) (ht : f ⊤ = ⊤) (hf : Monotone f) (v : AddValuation R Γ₀) (r : R) :
@@ -1246,21 +1282,41 @@ def IsEquiv (v₁ : AddValuation R Γ₀) (v₂ : AddValuation R Γ'₀) : Prop 
 
 @[simp]
 theorem map_neg (x : R) : v (-x) = v x :=
-  Valuation.map_neg v x
-
+  OrderDual.toDual.injective <| Multiplicative.ofAdd.injective <| by
+    rw [← toValuation_apply, ← toValuation_apply, Valuation.map_neg]
 theorem map_sub_swap (x y : R) : v (x - y) = v (y - x) :=
-  Valuation.map_sub_swap v x y
+  OrderDual.toDual.injective <| Multiplicative.ofAdd.injective <| by
+    rw [← toValuation_apply, ← toValuation_apply, Valuation.map_sub_swap]
 
-theorem map_sub (x y : R) : min (v x) (v y) ≤ v (x - y) :=
-  Valuation.map_sub v x y
+theorem map_sub (x y : R) : min (v x) (v y) ≤ v (x - y) := by
+  have h := Valuation.map_sub (toValuation v) x y
+  rw [toValuation_apply, toValuation_apply, toValuation_apply] at h
+  rcases le_max_iff.mp h with h | h
+  · exact min_le_of_left_le (OrderDual.toDual_le_toDual.mp (Multiplicative.ofAdd_le.mp h))
+  · exact min_le_of_right_le (OrderDual.toDual_le_toDual.mp (Multiplicative.ofAdd_le.mp h))
 
-theorem map_le_sub {x y : R} {g : Γ₀} (hx : g ≤ v x) (hy : g ≤ v y) : g ≤ v (x - y) :=
-  Valuation.map_sub_le v hx hy
+theorem map_le_sub {x y : R} {g : Γ₀} (hx : g ≤ v x) (hy : g ≤ v y) : g ≤ v (x - y) := by
+  simpa [toValuation_apply] using Valuation.map_sub_le (toValuation v)
+    (g := Multiplicative.ofAdd (OrderDual.toDual g))
+    (by simpa [toValuation_apply] using hx) (by simpa [toValuation_apply] using hy)
 
 variable {x y : R}
 
-theorem map_add_of_distinct_val (h : v x ≠ v y) : v (x + y) = @Min.min Γ₀ _ (v x) (v y) :=
-  Valuation.map_add_of_distinct_val v h
+theorem map_add_of_distinct_val (h : v x ≠ v y) : v (x + y) = @Min.min Γ₀ _ (v x) (v y) := by
+  have h' : toValuation v x ≠ toValuation v y := by simpa [toValuation_apply] using h
+  have hval := Valuation.map_add_of_distinct_val (toValuation v) h'
+  rw [toValuation_apply, toValuation_apply, toValuation_apply] at hval
+  rcases le_total (v x) (v y) with hle | hle
+  · have hle' : Multiplicative.ofAdd (OrderDual.toDual (v y)) ≤
+        Multiplicative.ofAdd (OrderDual.toDual (v x)) :=
+      Multiplicative.ofAdd_le.mpr (OrderDual.toDual_le_toDual.mpr hle)
+    rw [min_eq_left hle]; rw [max_eq_left hle'] at hval
+    exact OrderDual.toDual.injective (Multiplicative.ofAdd.injective hval)
+  · have hle' : Multiplicative.ofAdd (OrderDual.toDual (v x)) ≤
+        Multiplicative.ofAdd (OrderDual.toDual (v y)) :=
+      Multiplicative.ofAdd_le.mpr (OrderDual.toDual_le_toDual.mpr hle)
+    rw [min_eq_right hle]; rw [max_eq_right hle'] at hval
+    exact OrderDual.toDual.injective (Multiplicative.ofAdd.injective hval)
 
 theorem map_add_eq_of_lt_left {x y : R} (h : v x < v y) :
     v (x + y) = v x := by
@@ -1279,10 +1335,18 @@ theorem map_sub_eq_of_lt_right {x y : R} (hx : v y < v x) :
     v (x - y) = v y := map_sub_swap v x y ▸ map_sub_eq_of_lt_left v hx
 
 theorem map_eq_of_lt_sub (h : v x < v (y - x)) : v y = v x :=
-  Valuation.map_eq_of_sub_lt v h
+  OrderDual.toDual.injective <| Multiplicative.ofAdd.injective <| by
+    have h' : toValuation v (y - x) < toValuation v x := by simpa [toValuation_apply] using h
+    rw [← toValuation_apply, ← toValuation_apply]
+    exact Valuation.map_eq_of_sub_lt (toValuation v) h'
 
-theorem map_isAddUnit (hx : IsUnit x) : IsAddUnit (v x) :=
-  Multiplicative.isUnit_iff.mp (hx.map (toValuation v))
+theorem map_isAddUnit (hx : IsUnit x) : IsAddUnit (v x) := by
+  have h : IsAddUnit (OrderDual.toDual (v x)) := by
+    simpa [toValuation_apply] using hx.map (toValuation v)
+  rcases h with ⟨u, hu⟩
+  exact ⟨⟨OrderDual.ofDual u.val, OrderDual.ofDual u.neg,
+    congrArg OrderDual.ofDual u.val_neg, congrArg OrderDual.ofDual u.neg_val⟩,
+    congrArg OrderDual.ofDual hu⟩
 
 @[simp]
 theorem map_inv {hx : IsUnit x} : v x⁻¹ = Checked.neg (v x) (v.map_isAddUnit hx) :=
@@ -1324,38 +1388,49 @@ theorem of_eq {v' : AddValuation R Γ₀} (h : v = v') : v.IsEquiv v' :=
 theorem map {v' : AddValuation R Γ₀} (f : Γ₀ →+ Γ'₀) (ht : f ⊤ = ⊤) (hf : Monotone f)
     (inf : Injective f) (h : v.IsEquiv v') : (v.map f ht hf).IsEquiv (v'.map f ht hf) :=
   @Valuation.IsEquiv.map R (Multiplicative Γ₀ᵒᵈ) (Multiplicative Γ'₀ᵒᵈ) _ _ _ _ _
-    { toFun := f
-      map_mul' := f.map_add
-      map_one' := f.map_zero
-      map_zero' := ht } (fun _x _y h => hf h) inf h
+    { toFun := fun x => Multiplicative.ofAdd (OrderDual.toDual (f (OrderDual.ofDual x.toAdd)))
+      map_mul' := fun x y => by simp [f.map_add]
+      map_one' := by simp [f.map_zero]
+      map_zero' := by
+        change Multiplicative.ofAdd (OrderDual.toDual (f ⊤)) = 0
+        rw [ht]; rfl }
+    (fun _x _y h => OrderDual.toDual_le_toDual.mpr (hf (OrderDual.ofDual_le_ofDual.mpr h)))
+    (fun _ _ h => Multiplicative.toAdd.injective (OrderDual.ofDual.injective
+      (inf (OrderDual.toDual.injective (Multiplicative.ofAdd.injective h))))) h
 
 /-- `comap` preserves equivalence. -/
 theorem comap {S : Type*} [Ring S] (f : S →+* R) (h : v₁.IsEquiv v₂) :
     (v₁.comap f).IsEquiv (v₂.comap f) :=
   Valuation.IsEquiv.comap f h
 
-theorem val_eq (h : v₁.IsEquiv v₂) {r s : R} : v₁ r = v₁ s ↔ v₂ r = v₂ s :=
-  Valuation.IsEquiv.eq_iff h
+theorem val_eq (h : v₁.IsEquiv v₂) {r s : R} : v₁ r = v₁ s ↔ v₂ r = v₂ s := by
+  have h' := Valuation.IsEquiv.eq_iff h (r := r) (s := s)
+  change toValuation v₁ r = toValuation v₁ s ↔ toValuation v₂ r = toValuation v₂ s at h'
+  simpa only [toValuation_apply, Equiv.apply_eq_iff_eq] using h'
 
-theorem ne_top (h : v₁.IsEquiv v₂) {r : R} : v₁ r ≠ (⊤ : Γ₀) ↔ v₂ r ≠ (⊤ : Γ'₀) :=
-  (Valuation.IsEquiv.eq_zero h).ne
-
+theorem ne_top (h : v₁.IsEquiv v₂) {r : R} : v₁ r ≠ (⊤ : Γ₀) ↔ v₂ r ≠ (⊤ : Γ'₀) := by
+  have h' := (Valuation.IsEquiv.eq_zero h (r := r)).ne
+  change toValuation v₁ r ≠ 0 ↔ toValuation v₂ r ≠ 0 at h'
+  rw [toValuation_apply, toValuation_apply] at h'
+  refine (not_congr ⟨fun h => h ▸ rfl,
+    fun h => OrderDual.toDual.injective (Multiplicative.ofAdd.injective h)⟩).trans <|
+    h'.trans (not_congr ⟨fun h => OrderDual.toDual.injective (Multiplicative.ofAdd.injective h),
+      fun h => h ▸ rfl⟩)
 end IsEquiv
-
 section Supp
-
 variable [LinearOrderedAddCommMonoidWithTop Γ₀] [CommRing R] (v : AddValuation R Γ₀)
-
 /-- The support of an additive valuation `v : R → Γ₀` is the ideal of `R` where `v x = ⊤` -/
-def supp : Ideal R :=
-  Valuation.supp v
-
+def supp : Ideal R := Valuation.supp v
 @[simp]
-theorem mem_supp_iff (x : R) : x ∈ supp v ↔ v x = (⊤ : Γ₀) :=
-  Valuation.mem_supp_iff v x
+theorem mem_supp_iff (x : R) : x ∈ supp v ↔ v x = (⊤ : Γ₀) := by
+  change x ∈ Valuation.supp (toValuation v) ↔ _
+  rw [Valuation.mem_supp_iff, toValuation_apply]
+  exact ⟨fun h => OrderDual.toDual.injective (Multiplicative.ofAdd.injective h), fun h => h ▸ rfl⟩
 
 theorem map_add_supp (a : R) {s : R} (h : s ∈ supp v) : v (a + s) = v a :=
-  Valuation.map_add_supp v a h
+  OrderDual.toDual.injective <| Multiplicative.ofAdd.injective <| by
+    rw [← toValuation_apply, ← toValuation_apply]
+    exact Valuation.map_add_supp (toValuation v) a h
 
 end Supp
 

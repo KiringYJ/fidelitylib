@@ -85,7 +85,7 @@ normed lattice ordered group.
 -/
 instance (priority := 100) OrderDual.instHasSolidNorm :
     HasSolidNorm αᵒᵈ :=
-  { solid := dual_solid (α := α) }
+  { solid := fun a b h => dual_solid (α := α) (OrderDual.ofDual a) (OrderDual.ofDual b) h }
 
 theorem norm_abs_eq_norm (a : α) : ‖|a|‖ = ‖a‖ :=
   (solid (abs_abs a).le).antisymm (solid (abs_abs a).symm.le)
@@ -139,8 +139,16 @@ instance (priority := 100) HasSolidNorm.continuousInf : ContinuousInf α := by
 
 -- see Note [lower instance priority]
 instance (priority := 100) HasSolidNorm.continuousSup {α : Type*}
-    [NormedAddCommGroup α] [Lattice α] [HasSolidNorm α] [IsOrderedAddMonoid α] : ContinuousSup α :=
-  OrderDual.continuousSup αᵒᵈ
+    [NormedAddCommGroup α] [Lattice α] [HasSolidNorm α] [IsOrderedAddMonoid α] :
+    ContinuousSup α := by
+  refine ⟨continuous_iff_continuousAt.2 fun q => tendsto_iff_norm_sub_tendsto_zero.2 <| ?_⟩
+  have : ∀ p : α × α, ‖p.1 ⊔ p.2 - q.1 ⊔ q.2‖ ≤ ‖p.1 - q.1‖ + ‖p.2 - q.2‖ := fun _ =>
+    norm_sup_sub_sup_le_add_norm _ _ _ _
+  refine squeeze_zero (fun e => norm_nonneg _) this ?_
+  convert!
+    ((continuous_fst.tendsto q).sub <| tendsto_const_nhds).norm.add
+      ((continuous_snd.tendsto q).sub <| tendsto_const_nhds).norm
+  simp
 
 -- see Note [lower instance priority]
 /--

@@ -121,6 +121,40 @@ theorem StrictMonoOn.continuousWithinAt_right_of_surjOn {f : α → β} {s : Set
     let ⟨c, hcs, hcb⟩ := hfs hb
     ⟨c, hcs, hcb.symm ▸ hb, hcb.le⟩
 
+private lemma mem_nhdsGE_toDual {α : Type*} [Preorder α] [TopologicalSpace α] {s : Set α} {a : α}
+    (hs : s ∈ 𝓝[≤] a) :
+    OrderDual.ofDual ⁻¹' s ∈ 𝓝[≥] (OrderDual.toDual a) := by
+  have hIci : Ici (OrderDual.toDual a) = OrderDual.ofDual ⁻¹' Iic a := rfl
+  rw [nhdsWithin, nhds_induced, hIci, ← Filter.comap_principal, ← Filter.comap_inf]
+  exact Filter.preimage_mem_comap hs
+
+private lemma continuousWithinAt_Iic_of_dual {α β : Type*} [Preorder α] [TopologicalSpace α]
+    [TopologicalSpace β] {f : α → β} {a : α}
+    (h : ContinuousWithinAt (OrderDual.toDual ∘ f ∘ OrderDual.ofDual)
+      (Ici (OrderDual.toDual a)) (OrderDual.toDual a)) :
+    ContinuousWithinAt f (Iic a) a := by
+  have h1 : ContinuousWithinAt OrderDual.toDual (Iic a) a := continuous_toDual.continuousWithinAt
+  have h2 : MapsTo OrderDual.toDual (Iic a) (Ici (OrderDual.toDual a)) := fun _ hx => hx
+  exact continuous_ofDual.continuousAt.comp_continuousWithinAt (h.comp h1 h2)
+
+private lemma image_dual_preimage {α β : Type*} {f : α → β} {s : Set α} :
+    (OrderDual.toDual ∘ f ∘ OrderDual.ofDual) '' (OrderDual.ofDual ⁻¹' s) =
+      OrderDual.ofDual ⁻¹' (f '' s) := by
+  ext y
+  constructor
+  · rintro ⟨a, ha, rfl⟩
+    exact ⟨OrderDual.ofDual a, ha, rfl⟩
+  · rintro ⟨a, ha, h⟩
+    exact ⟨OrderDual.toDual a, ha, by simp [h]⟩
+
+private lemma closure_image_dual_preimage {α β : Type*} [TopologicalSpace β] {f : α → β}
+    {s : Set α} :
+    closure ((OrderDual.toDual ∘ f ∘ OrderDual.ofDual) '' (OrderDual.ofDual ⁻¹' s)) =
+      OrderDual.ofDual ⁻¹' closure (f '' s) := by
+  rw [image_dual_preimage]
+  exact (Homeomorph.mk OrderDual.ofDual continuous_ofDual continuous_toDual).preimage_closure _
+    |>.symm
+
 /-- If `f` is a strictly monotone function on a left neighborhood of `a` and the image of this
 neighborhood under `f` meets every interval `[b, f a)`, `b < f a`, then `f` is continuous at `a`
 from the left.
@@ -131,9 +165,10 @@ function `f : ℝ → ℝ` given by `f x = if x < 0 then x else x + 1` would be 
 theorem StrictMonoOn.continuousWithinAt_left_of_exists_between {f : α → β} {s : Set α} {a : α}
     (h_mono : StrictMonoOn f s) (hs : s ∈ 𝓝[≤] a) (hfs : ∀ b < f a, ∃ c ∈ s, f c ∈ Ico b (f a)) :
     ContinuousWithinAt f (Iic a) a :=
-  h_mono.dual.continuousWithinAt_right_of_exists_between hs fun b hb =>
-    let ⟨c, hcs, hcb, hca⟩ := hfs b hb
-    ⟨c, hcs, hca, hcb⟩
+  continuousWithinAt_Iic_of_dual <|
+    h_mono.dual.continuousWithinAt_right_of_exists_between (mem_nhdsGE_toDual hs) fun b hb =>
+      let ⟨c, hcs, hcb, hca⟩ := hfs (OrderDual.ofDual b) hb
+      ⟨OrderDual.toDual c, hcs, hca, hcb⟩
 
 /-- If `f` is a monotone function on a left neighborhood of `a` and the image of this neighborhood
 under `f` meets every interval `(b, f a)`, `b < f a`, then `f` is continuous at `a` from the left.
@@ -144,10 +179,11 @@ because otherwise the function `floor : ℝ → ℤ` would be a counter-example 
 theorem continuousWithinAt_left_of_monotoneOn_of_exists_between {f : α → β} {s : Set α} {a : α}
     (hf : MonotoneOn f s) (hs : s ∈ 𝓝[≤] a) (hfs : ∀ b < f a, ∃ c ∈ s, f c ∈ Ioo b (f a)) :
     ContinuousWithinAt f (Iic a) a :=
-  @continuousWithinAt_right_of_monotoneOn_of_exists_between αᵒᵈ βᵒᵈ _ _ _ _ _ _ f s a hf.dual hs
-    fun b hb =>
-    let ⟨c, hcs, hcb, hca⟩ := hfs b hb
-    ⟨c, hcs, hca, hcb⟩
+  continuousWithinAt_Iic_of_dual <|
+    continuousWithinAt_right_of_monotoneOn_of_exists_between hf.dual (mem_nhdsGE_toDual hs)
+      fun b hb =>
+        let ⟨c, hcs, hcb, hca⟩ := hfs (OrderDual.ofDual b) hb
+        ⟨OrderDual.toDual c, hcs, hca, hcb⟩
 
 /-- If a function `f` with a densely ordered codomain is monotone on a left neighborhood of `a` and
 the closure of the image of this neighborhood under `f` is a left neighborhood of `f a`, then `f` is
@@ -155,8 +191,9 @@ continuous at `a` from the left -/
 theorem continuousWithinAt_left_of_monotoneOn_of_closure_image_mem_nhdsWithin [DenselyOrdered β]
     {f : α → β} {s : Set α} {a : α} (hf : MonotoneOn f s) (hs : s ∈ 𝓝[≤] a)
     (hfs : closure (f '' s) ∈ 𝓝[≤] f a) : ContinuousWithinAt f (Iic a) a :=
-  @continuousWithinAt_right_of_monotoneOn_of_closure_image_mem_nhdsWithin αᵒᵈ βᵒᵈ _ _ _ _ _ _ _ f s
-    a hf.dual hs hfs
+  continuousWithinAt_Iic_of_dual <|
+    continuousWithinAt_right_of_monotoneOn_of_closure_image_mem_nhdsWithin hf.dual
+      (mem_nhdsGE_toDual hs) (by rw [closure_image_dual_preimage]; exact mem_nhdsGE_toDual hfs)
 
 /-- If a function `f` with a densely ordered codomain is monotone on a left neighborhood of `a` and
 the image of this neighborhood under `f` is a left neighborhood of `f a`, then `f` is continuous at
@@ -173,7 +210,9 @@ then `f` is continuous at `a` from the left. -/
 theorem StrictMonoOn.continuousWithinAt_left_of_closure_image_mem_nhdsWithin [DenselyOrdered β]
     {f : α → β} {s : Set α} {a : α} (h_mono : StrictMonoOn f s) (hs : s ∈ 𝓝[≤] a)
     (hfs : closure (f '' s) ∈ 𝓝[≤] f a) : ContinuousWithinAt f (Iic a) a :=
-  h_mono.dual.continuousWithinAt_right_of_closure_image_mem_nhdsWithin hs hfs
+  continuousWithinAt_Iic_of_dual <|
+    h_mono.dual.continuousWithinAt_right_of_closure_image_mem_nhdsWithin (mem_nhdsGE_toDual hs)
+      (by rw [closure_image_dual_preimage]; exact mem_nhdsGE_toDual hfs)
 
 /-- If a function `f` with a densely ordered codomain is strictly monotone on a left neighborhood of
 `a` and the image of this neighborhood under `f` is a left neighborhood of `f a`, then `f` is
@@ -181,14 +220,19 @@ continuous at `a` from the left. -/
 theorem StrictMonoOn.continuousWithinAt_left_of_image_mem_nhdsWithin [DenselyOrdered β] {f : α → β}
     {s : Set α} {a : α} (h_mono : StrictMonoOn f s) (hs : s ∈ 𝓝[≤] a) (hfs : f '' s ∈ 𝓝[≤] f a) :
     ContinuousWithinAt f (Iic a) a :=
-  h_mono.dual.continuousWithinAt_right_of_image_mem_nhdsWithin hs hfs
+  continuousWithinAt_Iic_of_dual <|
+    h_mono.dual.continuousWithinAt_right_of_image_mem_nhdsWithin (mem_nhdsGE_toDual hs)
+      (by rw [image_dual_preimage]; exact mem_nhdsGE_toDual hfs)
 
 /-- If a function `f` is strictly monotone on a left neighborhood of `a` and the image of this
 neighborhood under `f` includes `Iio (f a)`, then `f` is continuous at `a` from the left. -/
 theorem StrictMonoOn.continuousWithinAt_left_of_surjOn {f : α → β} {s : Set α} {a : α}
     (h_mono : StrictMonoOn f s) (hs : s ∈ 𝓝[≤] a) (hfs : SurjOn f s (Iio (f a))) :
     ContinuousWithinAt f (Iic a) a :=
-  h_mono.dual.continuousWithinAt_right_of_surjOn hs hfs
+  continuousWithinAt_Iic_of_dual <|
+    h_mono.dual.continuousWithinAt_right_of_surjOn (mem_nhdsGE_toDual hs) fun _ hy =>
+      let ⟨x, hxs, hxy⟩ := hfs hy
+      ⟨OrderDual.toDual x, hxs, congrArg OrderDual.toDual hxy⟩
 
 /-- If a function `f` is strictly monotone on a neighborhood of `a` and the image of this
 neighborhood under `f` meets every interval `[b, f a)`, `b < f a`, and every interval

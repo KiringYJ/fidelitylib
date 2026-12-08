@@ -253,11 +253,15 @@ section LimInfSup
 
 variable {α : Type*} {f : Filter α} {u v : α → EReal}
 
-lemma liminf_neg : liminf (-v) f = -limsup v f :=
-  EReal.negOrderIso.limsup_apply.symm
+lemma liminf_neg : liminf (-v) f = -limsup v f := by
+  have h := congrArg OrderDual.ofDual (EReal.negOrderIso.limsup_apply (u := v) (f := f)).symm
+  conv_lhs at h => rw [Filter.limsup, Filter.limsSup, ofDual_sInf]
+  exact h
 
-lemma limsup_neg : limsup (-v) f = -liminf v f :=
-  EReal.negOrderIso.liminf_apply.symm
+lemma limsup_neg : limsup (-v) f = -liminf v f := by
+  have h := congrArg OrderDual.ofDual (EReal.negOrderIso.liminf_apply (u := v) (f := f)).symm
+  conv_lhs at h => rw [Filter.liminf, Filter.limsInf, ofDual_sSup]
+  exact h
 
 lemma le_liminf_add : (liminf u f) + (liminf v f) ≤ liminf (u + v) f := by
   refine add_le_of_forall_lt fun a a_u b b_v ↦ (le_liminf_iff).2 fun c c_ab ↦ ?_

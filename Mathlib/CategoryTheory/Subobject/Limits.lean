@@ -258,13 +258,14 @@ instance kernelSubobject_comp_mono_isIso (f : X ⟶ Y) [HasKernel f] {Z : C} (h 
 set_option backward.isDefEq.respectTransparency false in
 /-- Taking cokernels is an order-reversing map from the subobjects of `X` to the quotient objects
 of `X`. -/
-@[simps]
+@[simps!]
 def cokernelOrderHom [HasCokernels C] (X : C) : Subobject X →o (Subobject (op X))ᵒᵈ where
   toFun :=
-    Subobject.lift (fun _ f _ => Subobject.mk (cokernel.π f).op)
+    Subobject.lift (fun _ f _ => OrderDual.toDual (Subobject.mk (cokernel.π f).op))
       (by
         rintro A B f g hf hg i rfl
-        refine Subobject.mk_eq_mk_of_comm _ _ (Iso.op ?_) (Quiver.Hom.unop_inj ?_)
+        refine congrArg OrderDual.toDual <|
+          Subobject.mk_eq_mk_of_comm _ _ (Iso.op ?_) (Quiver.Hom.unop_inj ?_)
         · exact (IsColimit.coconePointUniqueUpToIso (colimit.isColimit _)
             (isCokernelEpiComp (colimit.isColimit _) i.hom rfl)).symm
         · simp only [Iso.comp_inv_eq, Iso.op_hom, Iso.symm_hom, unop_comp, Quiver.Hom.unop_op,
@@ -274,17 +275,18 @@ def cokernelOrderHom [HasCokernels C] (X : C) : Subobject X →o (Subobject (op 
     Subobject.ind₂ _ <| by
       intro A B f g hf hg h
       dsimp only [Subobject.lift_mk]
-      refine Subobject.mk_le_mk_of_comm (cokernel.desc f (cokernel.π g) ?_).op ?_
-      · rw [← Subobject.ofMkLEMk_comp h, Category.assoc, cokernel.condition, comp_zero]
-      · exact Quiver.Hom.unop_inj (cokernel.π_desc _ _ _)
+      exact OrderDual.toDual_le_toDual.mpr <|
+        Subobject.mk_le_mk_of_comm (cokernel.desc f (cokernel.π g) (by
+          rw [← Subobject.ofMkLEMk_comp h, Category.assoc, cokernel.condition, comp_zero])).op
+          (Quiver.Hom.unop_inj (cokernel.π_desc _ _ _))
 
 set_option backward.defeqAttrib.useBackward true in
 set_option backward.isDefEq.respectTransparency false in
 /-- Taking kernels is an order-reversing map from the quotient objects of `X` to the subobjects of
 `X`. -/
-@[simps]
+@[simps!]
 def kernelOrderHom [HasKernels C] (X : C) : (Subobject (op X))ᵒᵈ →o Subobject X where
-  toFun :=
+  toFun x :=
     Subobject.lift (fun _ f _ => Subobject.mk (kernel.ι f.unop))
       (by
         rintro A B f g hf hg i rfl
@@ -295,13 +297,20 @@ def kernelOrderHom [HasKernels C] (X : C) : (Subobject (op X))ᵒᵈ →o Subobj
         · dsimp
           simp only [← Iso.eq_inv_comp, limit.conePointUniqueUpToIso_inv_comp,
             Fork.ofι_π_app])
-  monotone' :=
-    Subobject.ind₂ _ <| by
-      intro A B f g hf hg h
-      dsimp only [Subobject.lift_mk]
-      refine Subobject.mk_le_mk_of_comm (kernel.lift g.unop (kernel.ι f.unop) ?_) ?_
-      · rw [← Subobject.ofMkLEMk_comp h, unop_comp, kernel.condition_assoc, zero_comp]
-      · exact Quiver.Hom.op_inj (by simp)
+      (OrderDual.ofDual x)
+  monotone' := by
+    change ∀ x y, x ≤ y → _
+    rw [OrderDual.forall]
+    intro x
+    rw [OrderDual.forall]
+    intro y
+    revert x y
+    refine Subobject.ind₂ _ fun A B f g hf hg h => ?_
+    dsimp only [OrderDual.ofDual_toDual, Subobject.lift_mk]
+    refine Subobject.mk_le_mk_of_comm
+      (kernel.lift g.unop (kernel.ι f.unop) ?_) (kernel.lift_ι _ _ _)
+    have h' : Subobject.mk g ≤ Subobject.mk f := OrderDual.toDual_le_toDual.mp h
+    rw [← Subobject.ofMkLEMk_comp h', unop_comp, kernel.condition_assoc, zero_comp]
 
 end Kernel
 

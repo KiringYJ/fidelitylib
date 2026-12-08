@@ -183,21 +183,21 @@ variable (R)
 
 /-- `zeroLocus` and `vanishingIdeal` form a Galois connection. -/
 theorem gc :
-    @GaloisConnection (Ideal R) (Set (PrimeSpectrum R))ᵒᵈ _ _ (fun I => zeroLocus I) fun t =>
-      vanishingIdeal t :=
-  fun I t => subset_zeroLocus_iff_le_vanishingIdeal t I
+    @GaloisConnection (Ideal R) (Set (PrimeSpectrum R))ᵒᵈ _ _
+      (fun I => OrderDual.toDual (zeroLocus I)) fun t => vanishingIdeal (OrderDual.ofDual t) :=
+  fun I t => subset_zeroLocus_iff_le_vanishingIdeal (OrderDual.ofDual t) I
 
 set_option backward.isDefEq.respectTransparency false in
 /-- `zeroLocus` and `vanishingIdeal` form a Galois connection. -/
 theorem gc_set :
-    @GaloisConnection (Set R) (Set (PrimeSpectrum R))ᵒᵈ _ _ (fun s => zeroLocus s) fun t =>
-      vanishingIdeal t := by
+    @GaloisConnection (Set R) (Set (PrimeSpectrum R))ᵒᵈ _ _
+      (fun s => OrderDual.toDual (zeroLocus s)) fun t => vanishingIdeal (OrderDual.ofDual t) := by
   have ideal_gc : GaloisConnection Ideal.span _ := (Submodule.gi R R).gc
   simpa [zeroLocus_span, Function.comp_def] using ideal_gc.compose (gc R)
 
 theorem subset_zeroLocus_iff_subset_vanishingIdeal (t : Set (PrimeSpectrum R)) (s : Set R) :
     t ⊆ zeroLocus s ↔ s ⊆ vanishingIdeal t :=
-  (gc_set R) s t
+  (gc_set R) s (OrderDual.toDual t)
 
 end Gc
 
@@ -222,11 +222,11 @@ theorem nilradical_eq_iInf : nilradical R = iInf asIdeal := by
 
 @[simp]
 theorem zeroLocus_radical (I : Ideal R) : zeroLocus (I.radical : Set R) = zeroLocus I :=
-  vanishingIdeal_zeroLocus_eq_radical I ▸ (gc R).l_u_l_eq_l I
+  OrderDual.toDual.injective <| vanishingIdeal_zeroLocus_eq_radical I ▸ (gc R).l_u_l_eq_l I
 
 theorem subset_zeroLocus_vanishingIdeal (t : Set (PrimeSpectrum R)) :
     t ⊆ zeroLocus (vanishingIdeal t) :=
-  (gc R).l_u_le t
+  (gc R).l_u_le (OrderDual.toDual t)
 
 theorem zeroLocus_anti_mono {s t : Set R} (h : s ⊆ t) : zeroLocus t ⊆ zeroLocus s :=
   (gc_set R).monotone_l h
@@ -237,7 +237,7 @@ theorem zeroLocus_anti_mono_ideal {s t : Ideal R} (h : s ≤ t) :
 
 theorem vanishingIdeal_anti_mono {s t : Set (PrimeSpectrum R)} (h : s ⊆ t) :
     vanishingIdeal t ≤ vanishingIdeal s :=
-  (gc R).monotone_u h
+  (gc R).monotone_u (OrderDual.toDual_le_toDual.mpr h)
 
 theorem zeroLocus_subset_zeroLocus_iff (I J : Ideal R) :
     zeroLocus (I : Set R) ⊆ zeroLocus (J : Set R) ↔ J ≤ I.radical := by
@@ -249,7 +249,7 @@ theorem zeroLocus_subset_zeroLocus_singleton_iff (f g : R) :
     Set.singleton_subset_iff, SetLike.mem_coe]
 
 theorem zeroLocus_bot : zeroLocus ((⊥ : Ideal R) : Set R) = Set.univ :=
-  (gc R).l_bot
+  OrderDual.toDual.injective (gc R).l_bot
 
 @[simp]
 lemma zeroLocus_nilradical : zeroLocus (nilradical R : Set R) = Set.univ := by
@@ -261,11 +261,11 @@ theorem zeroLocus_singleton_zero : zeroLocus ({0} : Set R) = Set.univ :=
 
 @[simp]
 theorem zeroLocus_empty : zeroLocus (∅ : Set R) = Set.univ :=
-  (gc_set R).l_bot
+  OrderDual.toDual.injective (gc_set R).l_bot
 
 @[simp]
-theorem vanishingIdeal_empty : vanishingIdeal (∅ : Set (PrimeSpectrum R)) = ⊤ := by
-  simpa using! (gc R).u_top
+theorem vanishingIdeal_empty : vanishingIdeal (∅ : Set (PrimeSpectrum R)) = ⊤ :=
+  (gc R).u_top
 
 theorem zeroLocus_empty_of_one_mem {s : Set R} (h : (1 : R) ∈ s) : zeroLocus s = ∅ := by
   rw [Set.eq_empty_iff_forall_notMem]
@@ -305,33 +305,37 @@ theorem zeroLocus_eq_univ_iff (s : Set R) :
 
 theorem zeroLocus_sup (I J : Ideal R) :
     zeroLocus ((I ⊔ J : Ideal R) : Set R) = zeroLocus I ∩ zeroLocus J :=
-  (gc R).l_sup
+  OrderDual.toDual.injective (gc R).l_sup
 
 theorem zeroLocus_union (s s' : Set R) : zeroLocus (s ∪ s') = zeroLocus s ∩ zeroLocus s' :=
-  (gc_set R).l_sup
+  OrderDual.toDual.injective (gc_set R).l_sup
 
 theorem vanishingIdeal_union (t t' : Set (PrimeSpectrum R)) :
     vanishingIdeal (t ∪ t') = vanishingIdeal t ⊓ vanishingIdeal t' :=
-  (gc R).u_inf
+  (gc R).u_inf (b₁ := OrderDual.toDual t) (b₂ := OrderDual.toDual t')
 
 theorem zeroLocus_iSup {ι : Sort*} (I : ι → Ideal R) :
     zeroLocus ((⨆ i, I i : Ideal R) : Set R) = ⋂ i, zeroLocus (I i) :=
-  (gc R).l_iSup
+  OrderDual.toDual.injective <| by
+    simpa only [← Set.iInf_eq_iInter, toDual_iInf] using (gc R).l_iSup (f := I)
 
 theorem zeroLocus_iUnion {ι : Sort*} (s : ι → Set R) :
     zeroLocus (⋃ i, s i) = ⋂ i, zeroLocus (s i) :=
-  (gc_set R).l_iSup
+  OrderDual.toDual.injective <| by
+    simpa only [← Set.iInf_eq_iInter, toDual_iInf, Set.iSup_eq_iUnion] using
+      (gc_set R).l_iSup (f := s)
 
 theorem zeroLocus_iUnion₂ {ι : Sort*} {κ : (i : ι) → Sort*} (s : ∀ i, κ i → Set R) :
-    zeroLocus (⋃ (i) (j), s i j) = ⋂ (i) (j), zeroLocus (s i j) :=
-  (gc_set R).l_iSup₂
+    zeroLocus (⋃ (i) (j), s i j) = ⋂ (i) (j), zeroLocus (s i j) := by
+  simp only [zeroLocus_iUnion]
 
 theorem zeroLocus_bUnion (s : Set (Set R)) :
     zeroLocus (⋃ s' ∈ s, s' : Set R) = ⋂ s' ∈ s, zeroLocus s' := by simp only [zeroLocus_iUnion]
 
 theorem vanishingIdeal_iUnion {ι : Sort*} (t : ι → Set (PrimeSpectrum R)) :
-    vanishingIdeal (⋃ i, t i) = ⨅ i, vanishingIdeal (t i) :=
-  (gc R).u_iInf
+    vanishingIdeal (⋃ i, t i) = ⨅ i, vanishingIdeal (t i) := by
+  simpa only [← toDual_iSup, Set.iSup_eq_iUnion, OrderDual.ofDual_toDual] using
+    (gc R).u_iInf (f := fun i => OrderDual.toDual (t i))
 
 theorem zeroLocus_inf (I J : Ideal R) :
     zeroLocus ((I ⊓ J : Ideal R) : Set R) = zeroLocus I ∪ zeroLocus J :=

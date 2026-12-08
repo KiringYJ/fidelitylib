@@ -240,11 +240,13 @@ theorem Filter.Tendsto.exists_forall_le [Nonempty α] [LinearOrder β] {f : α �
 theorem Filter.Tendsto.exists_within_forall_ge [LinearOrder β] {s : Set α} (hs : s.Nonempty)
     {f : α → β} (hf : Filter.Tendsto f Filter.cofinite Filter.atBot) :
     ∃ a₀ ∈ s, ∀ a ∈ s, f a ≤ f a₀ :=
-  @Filter.Tendsto.exists_within_forall_le _ βᵒᵈ _ _ hs _ hf
+  @Filter.Tendsto.exists_within_forall_le _ βᵒᵈ _ _ hs (OrderDual.toDual ∘ f)
+    (tendsto_atTop.2 fun b => tendsto_atBot.1 hf (OrderDual.ofDual b))
 
 theorem Filter.Tendsto.exists_forall_ge [Nonempty α] [LinearOrder β] {f : α → β}
     (hf : Tendsto f cofinite atBot) : ∃ a₀, ∀ a, f a ≤ f a₀ :=
-  @Filter.Tendsto.exists_forall_le _ βᵒᵈ _ _ _ hf
+  let ⟨a₀, _, ha₀⟩ := hf.exists_within_forall_ge univ_nonempty
+  ⟨a₀, fun a => ha₀ a (mem_univ _)⟩
 
 theorem Function.Surjective.le_map_cofinite {f : α → β} (hf : Surjective f) :
     cofinite ≤ map f cofinite := fun _ h => .of_preimage h hf

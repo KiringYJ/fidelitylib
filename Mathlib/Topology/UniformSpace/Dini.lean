@@ -110,8 +110,15 @@ converging pointwise to a continuous function `f`, then `F n` converges locally 
 lemma tendstoLocallyUniformly_of_forall_tendsto
     (hF_cont : ∀ i, Continuous (F i)) (hF_anti : Antitone F) (hf : Continuous f)
     (h_tendsto : ∀ x, Tendsto (F · x) atTop (𝓝 (f x))) :
-    TendstoLocallyUniformly F f atTop :=
-  Monotone.tendstoLocallyUniformly_of_forall_tendsto (G := Gᵒᵈ) hF_cont hF_anti hf h_tendsto
+    TendstoLocallyUniformly F f atTop := by
+  have h := Monotone.tendstoLocallyUniformly_of_forall_tendsto (G := Gᵒᵈ)
+    (F := fun i x => OrderDual.toDual (F i x)) (f := OrderDual.toDual ∘ f)
+    (fun i => continuous_toDual.comp (hF_cont i))
+    (fun _ _ hij x => OrderDual.toDual_le_toDual.mpr (hF_anti hij x))
+    (continuous_toDual.comp hf)
+    (fun x => continuous_toDual.continuousAt.tendsto.comp (h_tendsto x))
+  intro u hu x
+  exact h _ (Filter.preimage_mem_comap hu) x
 
 /-- **Dini's theorem**: if `F n` is a monotone decreasing collection of continuous functions on a
 set `s` converging pointwise to a continuous function `f`, then `F n` converges locally uniformly
@@ -119,24 +126,45 @@ to `f`. -/
 lemma tendstoLocallyUniformlyOn_of_forall_tendsto {s : Set α}
     (hF_cont : ∀ i, ContinuousOn (F i) s) (hF_anti : ∀ x ∈ s, Antitone (F · x))
     (hf : ContinuousOn f s) (h_tendsto : ∀ x ∈ s, Tendsto (F · x) atTop (𝓝 (f x))) :
-    TendstoLocallyUniformlyOn F f atTop s :=
-  Monotone.tendstoLocallyUniformlyOn_of_forall_tendsto (G := Gᵒᵈ) hF_cont hF_anti hf h_tendsto
+    TendstoLocallyUniformlyOn F f atTop s := by
+  have h := Monotone.tendstoLocallyUniformlyOn_of_forall_tendsto (G := Gᵒᵈ)
+    (F := fun i x => OrderDual.toDual (F i x)) (f := OrderDual.toDual ∘ f)
+    (fun i => continuous_toDual.comp_continuousOn (hF_cont i))
+    (fun x hx _ _ hij => OrderDual.toDual_le_toDual.mpr (hF_anti x hx hij))
+    (continuous_toDual.comp_continuousOn hf)
+    (fun x hx => continuous_toDual.continuousAt.tendsto.comp (h_tendsto x hx))
+  intro u hu x hx
+  exact h _ (Filter.preimage_mem_comap hu) x hx
 
 /-- **Dini's theorem**: if `F n` is a monotone decreasing collection of continuous functions on a
 compact space converging pointwise to a continuous function `f`, then `F n` converges uniformly
 to `f`. -/
 lemma tendstoUniformly_of_forall_tendsto [CompactSpace α] (hF_cont : ∀ i, Continuous (F i))
     (hF_anti : Antitone F) (hf : Continuous f) (h_tendsto : ∀ x, Tendsto (F · x) atTop (𝓝 (f x))) :
-    TendstoUniformly F f atTop :=
-  Monotone.tendstoUniformly_of_forall_tendsto (G := Gᵒᵈ) hF_cont hF_anti hf h_tendsto
+    TendstoUniformly F f atTop := by
+  have h := Monotone.tendstoUniformly_of_forall_tendsto (G := Gᵒᵈ)
+    (F := fun i x => OrderDual.toDual (F i x)) (f := OrderDual.toDual ∘ f)
+    (fun i => continuous_toDual.comp (hF_cont i))
+    (fun _ _ hij x => OrderDual.toDual_le_toDual.mpr (hF_anti hij x))
+    (continuous_toDual.comp hf)
+    (fun x => continuous_toDual.continuousAt.tendsto.comp (h_tendsto x))
+  intro u hu
+  exact h _ (Filter.preimage_mem_comap hu)
 
 /-- **Dini's theorem**: if `F n` is a monotone decreasing collection of continuous functions on a
 compact set `s` converging pointwise to a continuous `f`, then `F n` converges uniformly to `f`. -/
 lemma tendstoUniformlyOn_of_forall_tendsto {s : Set α} (hs : IsCompact s)
     (hF_cont : ∀ i, ContinuousOn (F i) s) (hF_anti : ∀ x ∈ s, Antitone (F · x))
     (hf : ContinuousOn f s) (h_tendsto : ∀ x ∈ s, Tendsto (F · x) atTop (𝓝 (f x))) :
-    TendstoUniformlyOn F f atTop s :=
-  Monotone.tendstoUniformlyOn_of_forall_tendsto (G := Gᵒᵈ) hs hF_cont hF_anti hf h_tendsto
+    TendstoUniformlyOn F f atTop s := by
+  have h := Monotone.tendstoUniformlyOn_of_forall_tendsto (G := Gᵒᵈ) hs
+    (F := fun i x => OrderDual.toDual (F i x)) (f := OrderDual.toDual ∘ f)
+    (fun i => continuous_toDual.comp_continuousOn (hF_cont i))
+    (fun x hx _ _ hij => OrderDual.toDual_le_toDual.mpr (hF_anti x hx hij))
+    (continuous_toDual.comp_continuousOn hf)
+    (fun x hx => continuous_toDual.continuousAt.tendsto.comp (h_tendsto x hx))
+  intro u hu
+  exact h _ (Filter.preimage_mem_comap hu)
 
 end Antitone
 
@@ -161,6 +189,7 @@ compact-open topology. -/
 lemma tendsto_of_antitone_of_pointwise (hF_anti : Antitone F)
     (h_tendsto : ∀ x, Tendsto (F · x) atTop (𝓝 (f x))) :
     Tendsto F atTop (𝓝 f) :=
-  tendsto_of_monotone_of_pointwise (G := Gᵒᵈ) hF_anti h_tendsto
+  tendsto_of_tendstoLocallyUniformly <|
+    hF_anti.tendstoLocallyUniformly_of_forall_tendsto (F · |>.continuous) f.continuous h_tendsto
 
 end ContinuousMap

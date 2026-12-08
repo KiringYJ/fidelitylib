@@ -93,8 +93,17 @@ instance (priority := 100) [OrderTopology α] [Countable α] :
 instance [t : OrderTopology α] : OrderTopology αᵒᵈ := by
   constructor
   rcases t.topology_eq_generate_intervals with rfl
-  simp_rw [Preorder.topology, or_comm]
-  rfl
+  change TopologicalSpace.induced OrderDual.ofDual (Preorder.topology α) = Preorder.topology αᵒᵈ
+  rw [Preorder.topology, Preorder.topology, induced_generateFrom_eq]
+  congr 1
+  ext s
+  constructor
+  · rintro ⟨_, ⟨a, rfl | rfl⟩, rfl⟩
+    · exact ⟨OrderDual.toDual a, Or.inr rfl⟩
+    · exact ⟨OrderDual.toDual a, Or.inl rfl⟩
+  · rintro ⟨a, rfl | rfl⟩
+    · exact ⟨Iio (OrderDual.ofDual a), ⟨OrderDual.ofDual a, Or.inr rfl⟩, rfl⟩
+    · exact ⟨Ioi (OrderDual.ofDual a), ⟨OrderDual.ofDual a, Or.inl rfl⟩, rfl⟩
 
 @[to_dual none]
 protected theorem OrderTopology.continuous_iff [OrderTopology α] [TopologicalSpace β] {f : β → α} :
@@ -691,8 +700,9 @@ which the image under `f` of `(-∞, x)` is separated above from `f x` is counta
 here a version relative to a set `t`. -/]
 theorem countable_image_gt_image_Ioi_within
     [LinearOrder β] [SecondCountableTopology α] (t : Set β) (f : β → α) :
-    Set.Countable {x ∈ t | ∃ z, z < f x ∧ ∀ y ∈ t, x < y → f y ≤ z} :=
-  countable_image_lt_image_Ioi_within (α := αᵒᵈ) t f
+    Set.Countable {x ∈ t | ∃ z, z < f x ∧ ∀ y ∈ t, x < y → f y ≤ z} := by
+  simpa [OrderDual.exists] using
+    countable_image_lt_image_Ioi_within (α := αᵒᵈ) t (OrderDual.toDual ∘ f)
 
 /-- For a function taking values in a second countable space, the set of points `x` for
 which the image under `f` of `(x, ∞)` is separated below from `f x` is countable. -/
@@ -700,8 +710,8 @@ which the image under `f` of `(x, ∞)` is separated below from `f x` is countab
 /-- For a function taking values in a second countable space, the set of points `x` for
 which the image under `f` of `(-∞, x)` is separated above from `f x` is countable. -/]
 theorem countable_image_gt_image_Ioi [LinearOrder β] (f : β → α)
-    [SecondCountableTopology α] : Set.Countable {x | ∃ z, z < f x ∧ ∀ y, x < y → f y ≤ z} :=
-  countable_image_lt_image_Ioi (α := αᵒᵈ) f
+    [SecondCountableTopology α] : Set.Countable {x | ∃ z, z < f x ∧ ∀ y, x < y → f y ≤ z} := by
+  simpa [OrderDual.exists] using countable_image_lt_image_Ioi (α := αᵒᵈ) (OrderDual.toDual ∘ f)
 
 @[to_dual]
 instance instIsCountablyGenerated_atTop [SeparableSpace α] :
@@ -812,7 +822,9 @@ lemma LeftOrdContinuous.continuousWithinAt_Iic (hf : LeftOrdContinuous f) :
 the function is between conditionally complete linear orders with order topologies. -/
 @[to_dual existing]
 lemma RightOrdContinuous.continuousWithinAt_Ici (hf : RightOrdContinuous f) :
-    ContinuousWithinAt f (Ici x) x := hf.dual.continuousWithinAt_Iic
+    ContinuousWithinAt f (Ici x) x :=
+  continuous_ofDual.continuousAt.comp_continuousWithinAt
+    (hf.dual.continuousWithinAt_Iic.comp continuous_toDual.continuousWithinAt fun _ h => h)
 
 /-- A function that is order-theoretically both left- and right-continuous is continuous, assuming
 the function is between conditionally complete linear orders with order topologies. -/

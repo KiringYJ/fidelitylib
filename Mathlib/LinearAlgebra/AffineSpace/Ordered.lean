@@ -282,13 +282,27 @@ theorem map_le_lineMap_iff_slope_le_slope_left (h : 0 < r * (b - a)) :
       sub_le_iff_le_add] at hs'
     simpa only [lineMap_apply, vadd_eq_add] using hs'
 
+omit [LinearOrder k] [PartialOrder E] [IsOrderedAddMonoid E] [IsStrictOrderedModule k E]
+  [PosSMulReflectLE k E] in
+private lemma toDual_lineMap (x y : E) (r : k) :
+    lineMap (OrderDual.toDual x) (OrderDual.toDual y) r = OrderDual.toDual (lineMap x y r) := by
+  simp [lineMap_apply, vsub_eq_sub, vadd_eq_add]
+
+omit [LinearOrder k] [PartialOrder E] [IsOrderedAddMonoid E] [IsStrictOrderedModule k E]
+  [PosSMulReflectLE k E] in
+private lemma toDual_slope (f : k → E) (a b : k) (h : a ≠ b) :
+    slope (OrderDual.toDual ∘ f) a b h = OrderDual.toDual (slope f a b h) := by
+  simp [slope_def_module]
+
 /-- Given `c = lineMap a b r`, `a < c`, the point `(c, f c)` is non-strictly above the
 segment `[(a, f a), (b, f b)]` if and only if `slope f a b ≤ slope f a c`. -/
 theorem lineMap_le_map_iff_slope_le_slope_left (h : 0 < r * (b - a)) :
     lineMap (f a) (f b) r ≤ f c ↔
       slope f a b (left_ne_right_of_pos_mul_sub h) ≤
-        slope f a c (left_ne_lineMap_of_pos_mul_sub h) :=
-  map_le_lineMap_iff_slope_le_slope_left (E := Eᵒᵈ) (f := f) (a := a) (b := b) (r := r) h
+        slope f a c (left_ne_lineMap_of_pos_mul_sub h) := by
+  simpa only [Function.comp_apply, toDual_lineMap, toDual_slope, OrderDual.toDual_le_toDual] using
+    map_le_lineMap_iff_slope_le_slope_left (E := Eᵒᵈ) (f := OrderDual.toDual ∘ f)
+      (a := a) (b := b) (r := r) h
 
 /-- Given `c = lineMap a b r`, `a < c`, the point `(c, f c)` is strictly below the
 segment `[(a, f a), (b, f b)]` if and only if `slope f a c < slope f a b`. -/
@@ -304,8 +318,10 @@ segment `[(a, f a), (b, f b)]` if and only if `slope f a b < slope f a c`. -/
 theorem lineMap_lt_map_iff_slope_lt_slope_left (h : 0 < r * (b - a)) :
     lineMap (f a) (f b) r < f c ↔
       slope f a b (left_ne_right_of_pos_mul_sub h) <
-        slope f a c (left_ne_lineMap_of_pos_mul_sub h) :=
-  map_lt_lineMap_iff_slope_lt_slope_left (E := Eᵒᵈ) (f := f) (a := a) (b := b) (r := r) h
+        slope f a c (left_ne_lineMap_of_pos_mul_sub h) := by
+  simpa only [Function.comp_apply, toDual_lineMap, toDual_slope, OrderDual.toDual_lt_toDual] using
+    map_lt_lineMap_iff_slope_lt_slope_left (E := Eᵒᵈ) (f := OrderDual.toDual ∘ f)
+      (a := a) (b := b) (r := r) h
 
 /-- Given `c = lineMap a b r`, `c < b`, the point `(c, f c)` is non-strictly below the
 segment `[(a, f a), (b, f b)]` if and only if `slope f a b ≤ slope f c b`. -/
@@ -348,8 +364,10 @@ segment `[(a, f a), (b, f b)]` if and only if `slope f c b ≤ slope f a b`. -/
 theorem lineMap_le_map_iff_slope_le_slope_right (h : 0 < (1 - r) * (b - a)) :
     lineMap (f a) (f b) r ≤ f c ↔
       slope f c b (lineMap_ne_right_of_pos_one_sub_mul_sub h) ≤
-        slope f a b (left_ne_right_of_pos_one_sub_mul_sub h) :=
-  map_le_lineMap_iff_slope_le_slope_right (E := Eᵒᵈ) (f := f) (a := a) (b := b) (r := r) h
+        slope f a b (left_ne_right_of_pos_one_sub_mul_sub h) := by
+  simpa only [Function.comp_apply, toDual_lineMap, toDual_slope, OrderDual.toDual_le_toDual] using
+    map_le_lineMap_iff_slope_le_slope_right (E := Eᵒᵈ) (f := OrderDual.toDual ∘ f)
+      (a := a) (b := b) (r := r) h
 
 /-- Given `c = lineMap a b r`, `c < b`, the point `(c, f c)` is strictly below the
 segment `[(a, f a), (b, f b)]` if and only if `slope f a b < slope f c b`. -/
@@ -365,8 +383,10 @@ segment `[(a, f a), (b, f b)]` if and only if `slope f c b < slope f a b`. -/
 theorem lineMap_lt_map_iff_slope_lt_slope_right (h : 0 < (1 - r) * (b - a)) :
     lineMap (f a) (f b) r < f c ↔
       slope f c b (lineMap_ne_right_of_pos_one_sub_mul_sub h) <
-        slope f a b (left_ne_right_of_pos_one_sub_mul_sub h) :=
-  map_lt_lineMap_iff_slope_lt_slope_right (E := Eᵒᵈ) (f := f) (a := a) (b := b) (r := r) h
+        slope f a b (left_ne_right_of_pos_one_sub_mul_sub h) := by
+  simpa only [Function.comp_apply, toDual_lineMap, toDual_slope, OrderDual.toDual_lt_toDual] using
+    map_lt_lineMap_iff_slope_lt_slope_right (E := Eᵒᵈ) (f := OrderDual.toDual ∘ f)
+      (a := a) (b := b) (r := r) h
 
 end
 
@@ -392,8 +412,9 @@ segment `[(a, f a), (b, f b)]` if and only if `slope f c b ≤ slope f a c`. -/
 theorem lineMap_le_map_iff_slope_le_slope (hab : a < b) (h₀ : 0 < r) (h₁ : r < 1) :
     lineMap (f a) (f b) r ≤ f c ↔
       slope f c b (lineMap_ne_right_of_lt hab h₁) ≤
-        slope f a c (left_ne_lineMap_of_lt hab h₀) :=
-  map_le_lineMap_iff_slope_le_slope (E := Eᵒᵈ) hab h₀ h₁
+        slope f a c (left_ne_lineMap_of_lt hab h₀) := by
+  simpa only [Function.comp_apply, toDual_lineMap, toDual_slope, OrderDual.toDual_le_toDual] using
+    map_le_lineMap_iff_slope_le_slope (E := Eᵒᵈ) (f := OrderDual.toDual ∘ f) hab h₀ h₁
 
 /-- Given `c = lineMap a b r`, `a < c < b`, the point `(c, f c)` is strictly below the
 segment `[(a, f a), (b, f b)]` if and only if `slope f a c < slope f c b`. -/
@@ -409,8 +430,9 @@ segment `[(a, f a), (b, f b)]` if and only if `slope f c b < slope f a c`. -/
 theorem lineMap_lt_map_iff_slope_lt_slope (hab : a < b) (h₀ : 0 < r) (h₁ : r < 1) :
     lineMap (f a) (f b) r < f c ↔
       slope f c b (lineMap_ne_right_of_lt hab h₁) <
-        slope f a c (left_ne_lineMap_of_lt hab h₀) :=
-  map_lt_lineMap_iff_slope_lt_slope (E := Eᵒᵈ) hab h₀ h₁
+        slope f a c (left_ne_lineMap_of_lt hab h₀) := by
+  simpa only [Function.comp_apply, toDual_lineMap, toDual_slope, OrderDual.toDual_lt_toDual] using
+    map_lt_lineMap_iff_slope_lt_slope (E := Eᵒᵈ) (f := OrderDual.toDual ∘ f) hab h₀ h₁
 
 end LinearOrderedField
 

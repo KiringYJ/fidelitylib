@@ -57,12 +57,24 @@ class InfConvergenceClass (α : Type*) [Preorder α] [TopologicalSpace α] : Pro
     ∀ (a : α) (s : Set α), IsGLB s a → Tendsto ((↑) : s → α) atBot (𝓝 a)
 
 instance OrderDual.supConvergenceClass [Preorder α] [TopologicalSpace α] [InfConvergenceClass α] :
-    SupConvergenceClass αᵒᵈ :=
-  ⟨‹InfConvergenceClass α›.1⟩
+    SupConvergenceClass αᵒᵈ where
+  tendsto_coe_atTop_isLUB a s ha := by
+    have h := InfConvergenceClass.tendsto_coe_atBot_isGLB (OrderDual.ofDual a)
+      (OrderDual.toDual ⁻¹' s) ⟨fun x hx => ha.1 hx, fun x hx => ha.2 fun y hy => hx hy⟩
+    refine (continuous_toDual.continuousAt.tendsto.comp h).comp
+      (f := fun x : s => (⟨OrderDual.ofDual x.1, x.2⟩ : OrderDual.toDual ⁻¹' s))
+      (tendsto_atBot.mpr fun x =>
+        (eventually_ge_atTop (⟨OrderDual.toDual x.1, x.2⟩ : s)).mono fun _ hy => hy)
 
 instance OrderDual.infConvergenceClass [Preorder α] [TopologicalSpace α] [SupConvergenceClass α] :
-    InfConvergenceClass αᵒᵈ :=
-  ⟨‹SupConvergenceClass α›.1⟩
+    InfConvergenceClass αᵒᵈ where
+  tendsto_coe_atBot_isGLB a s ha := by
+    have h := SupConvergenceClass.tendsto_coe_atTop_isLUB (OrderDual.ofDual a)
+      (OrderDual.toDual ⁻¹' s) ⟨fun x hx => ha.1 hx, fun x hx => ha.2 fun y hy => hx hy⟩
+    refine (continuous_toDual.continuousAt.tendsto.comp h).comp
+      (f := fun x : s => (⟨OrderDual.ofDual x.1, x.2⟩ : OrderDual.toDual ⁻¹' s))
+      (tendsto_atTop.mpr fun x =>
+        (eventually_le_atBot (⟨OrderDual.toDual x.1, x.2⟩ : s)).mono fun _ hy => hy)
 
 -- see Note [lower instance priority]
 instance (priority := 100) LinearOrder.supConvergenceClass [TopologicalSpace α] [LinearOrder α]
@@ -75,8 +87,12 @@ instance (priority := 100) LinearOrder.supConvergenceClass [TopologicalSpace α]
 
 -- see Note [lower instance priority]
 instance (priority := 100) LinearOrder.infConvergenceClass [TopologicalSpace α] [LinearOrder α]
-    [OrderTopology α] : InfConvergenceClass α :=
-  show InfConvergenceClass αᵒᵈᵒᵈ from OrderDual.infConvergenceClass
+    [OrderTopology α] : InfConvergenceClass α := by
+  refine ⟨fun a s ha => tendsto_order.2 ⟨fun b hb => ?_, fun b hb => ?_⟩⟩
+  · exact Eventually.of_forall fun x => hb.trans_le (ha.1 x.2)
+  · rcases ha.exists_between hb with ⟨c, hcs, _, cb⟩
+    lift c to s using hcs
+    exact (eventually_le_atBot c).mono fun x hx => (Subtype.coe_le_coe.mpr hx).trans_lt cb
 
 section
 
@@ -93,7 +109,15 @@ theorem tendsto_atTop_isLUB (h_mono : Monotone f) (ha : IsLUB (Set.range f) a) :
   exact h_mono.rangeFactorization.tendsto_atTop_atTop fun b => b.2.imp fun a ha => ha.ge
 
 theorem tendsto_atBot_isLUB (h_anti : Antitone f) (ha : IsLUB (Set.range f) a) :
-    Tendsto f atBot (𝓝 a) := by convert! tendsto_atTop_isLUB h_anti.dual_left ha using 1
+    Tendsto f atBot (𝓝 a) := by
+  suffices Tendsto (rangeFactorization f) atBot atTop from
+    (SupConvergenceClass.tendsto_coe_atTop_isLUB _ _ ha).comp this
+  exact tendsto_atTop.mpr fun b =>
+    let ⟨i, hi⟩ := b.2
+    (eventually_le_atBot i).mono fun _ hj => by
+      change (b : α) ≤ f _
+      rw [← hi]
+      exact h_anti hj
 
 end IsLUB
 
@@ -102,10 +126,26 @@ section IsGLB
 variable [Preorder α] [InfConvergenceClass α] {f : ι → α} {a : α}
 
 theorem tendsto_atBot_isGLB (h_mono : Monotone f) (ha : IsGLB (Set.range f) a) :
-    Tendsto f atBot (𝓝 a) := by convert! tendsto_atTop_isLUB h_mono.dual ha.dual using 1
+    Tendsto f atBot (𝓝 a) := by
+  suffices Tendsto (rangeFactorization f) atBot atBot from
+    (InfConvergenceClass.tendsto_coe_atBot_isGLB _ _ ha).comp this
+  exact tendsto_atBot.mpr fun b =>
+    let ⟨i, hi⟩ := b.2
+    (eventually_le_atBot i).mono fun _ hj => by
+      change f _ ≤ (b : α)
+      rw [← hi]
+      exact h_mono hj
 
 theorem tendsto_atTop_isGLB (h_anti : Antitone f) (ha : IsGLB (Set.range f) a) :
-    Tendsto f atTop (𝓝 a) := by convert! tendsto_atBot_isLUB h_anti.dual ha.dual using 1
+    Tendsto f atTop (𝓝 a) := by
+  suffices Tendsto (rangeFactorization f) atTop atBot from
+    (InfConvergenceClass.tendsto_coe_atBot_isGLB _ _ ha).comp this
+  exact tendsto_atBot.mpr fun b =>
+    let ⟨i, hi⟩ := b.2
+    (eventually_ge_atTop i).mono fun _ hj => by
+      change f _ ≤ (b : α)
+      rw [← hi]
+      exact h_anti hj
 
 end IsGLB
 
@@ -124,7 +164,12 @@ theorem tendsto_atTop_ciSup (h_mono : Monotone f) (hbdd : BddAbove <| range f) :
       h_mono.directed_le.directedOn_range.isLUB_csSup (Set.range_nonempty f) hbdd
 
 theorem tendsto_atBot_ciSup (h_anti : Antitone f) (hbdd : BddAbove <| range f) :
-    Tendsto f atBot (𝓝 (⨆ i, f i)) := by convert! tendsto_atTop_ciSup h_anti.dual hbdd.dual using 1
+    Tendsto f atBot (𝓝 (⨆ i, f i)) := by
+  obtain (h | h) := eq_or_ne atBot (⊥ : Filter ι)
+  · simp [h]
+  · obtain ⟨h₁, h₂⟩ := Filter.atBot_neBot_iff.mp ⟨h⟩
+    exact tendsto_atBot_isLUB h_anti <|
+      h_anti.directed_le.directedOn_range.isLUB_csSup (Set.range_nonempty f) hbdd
 
 end ConditionallyCompletePartialOrder
 
@@ -147,10 +192,20 @@ section ConditionallyCompletePartialOrder
 variable [ConditionallyCompletePartialOrderInf α] [InfConvergenceClass α] {f : ι → α}
 
 theorem tendsto_atBot_ciInf (h_mono : Monotone f) (hbdd : BddBelow <| range f) :
-    Tendsto f atBot (𝓝 (⨅ i, f i)) := by convert! tendsto_atTop_ciSup h_mono.dual hbdd.dual using 1
+    Tendsto f atBot (𝓝 (⨅ i, f i)) := by
+  obtain (h | h) := eq_or_ne atBot (⊥ : Filter ι)
+  · simp [h]
+  · obtain ⟨h₁, h₂⟩ := Filter.atBot_neBot_iff.mp ⟨h⟩
+    exact tendsto_atBot_isGLB h_mono <|
+      h_mono.directed_ge.directedOn_range.isGLB_csInf (Set.range_nonempty f) hbdd
 
 theorem tendsto_atTop_ciInf (h_anti : Antitone f) (hbdd : BddBelow <| range f) :
-    Tendsto f atTop (𝓝 (⨅ i, f i)) := by convert! tendsto_atBot_ciSup h_anti.dual hbdd.dual using 1
+    Tendsto f atTop (𝓝 (⨅ i, f i)) := by
+  obtain (h | h) := eq_or_ne atTop (⊥ : Filter ι)
+  · simp [h]
+  · obtain ⟨h₁, h₂⟩ := Filter.atTop_neBot_iff.mp ⟨h⟩
+    exact tendsto_atTop_isGLB h_anti <|
+      h_anti.directed_ge.directedOn_range.isGLB_csInf (Set.range_nonempty f) hbdd
 
 end ConditionallyCompletePartialOrder
 
@@ -158,8 +213,19 @@ section ConditionallyCompleteLattice
 
 theorem tendsto_finsetInf_ciInf {ι} [ConditionallyCompleteLattice α] [OrderTop α]
     [InfConvergenceClass α] [Nonempty ι] {a : ι → α} (ha : BddBelow (range a)) :
-    Tendsto (fun F : Finset ι => F.inf a) atTop (𝓝 (⨅ i, a i)) :=
-  tendsto_finsetSup_ciSup (α := αᵒᵈ) ha
+    Tendsto (fun F : Finset ι => F.inf a) atTop (𝓝 (⨅ i, a i)) := by
+  have hbdd : BddAbove (range (OrderDual.toDual ∘ a)) := by
+    obtain ⟨m, hm⟩ := ha
+    exact ⟨OrderDual.toDual m,
+      by rintro _ ⟨i, rfl⟩; exact OrderDual.toDual_le_toDual.mpr (hm ⟨i, rfl⟩)⟩
+  have h := tendsto_finsetSup_ciSup (α := αᵒᵈ) (a := OrderDual.toDual ∘ a) hbdd
+  have hinf : OrderDual.ofDual (⨆ i, OrderDual.toDual (a i)) = ⨅ i, a i := by
+    apply le_antisymm
+    · exact le_ciInf fun i => OrderDual.toDual_le_toDual.mp (le_ciSup hbdd i)
+    · exact OrderDual.toDual_le_toDual.mp
+        (ciSup_le fun i => OrderDual.toDual_le_toDual.mpr (ciInf_le ha i))
+  simpa only [Function.comp_def, Finset.ofDual_sup, OrderDual.ofDual_toDual, hinf] using
+    continuous_ofDual.continuousAt.tendsto.comp h
 
 end ConditionallyCompleteLattice
 
@@ -190,8 +256,10 @@ theorem tendsto_atBot_iInf (h_mono : Monotone f) : Tendsto f atBot (𝓝 (⨅ i,
   tendsto_atBot_ciInf h_mono (OrderBot.bddBelow _)
 
 theorem tendsto_finsetInf_iInf {ι} (a : ι → α) :
-    Tendsto (fun F : Finset ι => F.inf a) atTop (𝓝 (⨅ i, a i)) :=
-  tendsto_finsetSup_iSup (α := αᵒᵈ) a
+    Tendsto (fun F : Finset ι => F.inf a) atTop (𝓝 (⨅ i, a i)) := by
+  have h := tendsto_finsetSup_iSup (α := αᵒᵈ) (OrderDual.toDual ∘ a)
+  simpa [Function.comp_def, ← Finset.inf_def, ← toDual_iInf] using
+    continuous_ofDual.continuousAt.tendsto.comp h
 
 theorem tendsto_atTop_iInf (h_anti : Antitone f) : Tendsto f atTop (𝓝 (⨅ i, f i)) :=
   tendsto_atTop_ciInf h_anti (OrderBot.bddBelow _)
@@ -213,8 +281,15 @@ instance Prod.supConvergenceClass
   exact A.prodMk_nhds B
 
 instance [Preorder α] [Preorder β] [TopologicalSpace α] [TopologicalSpace β] [InfConvergenceClass α]
-    [InfConvergenceClass β] : InfConvergenceClass (α × β) :=
-  show InfConvergenceClass (αᵒᵈ × βᵒᵈ)ᵒᵈ from OrderDual.infConvergenceClass
+    [InfConvergenceClass β] : InfConvergenceClass (α × β) := by
+  constructor
+  rintro ⟨a, b⟩ s h
+  rw [isGLB_prod, ← range_domRestrict, ← range_domRestrict] at h
+  have A : Tendsto (fun x : s => (x : α × β).1) atBot (𝓝 a) :=
+    tendsto_atBot_isGLB (monotone_fst.domRestrict s) h.1
+  have B : Tendsto (fun x : s => (x : α × β).2) atBot (𝓝 b) :=
+    tendsto_atBot_isGLB (monotone_snd.domRestrict s) h.2
+  exact A.prodMk_nhds B
 
 instance Pi.supConvergenceClass
     {ι : Type*} {α : ι → Type*} [∀ i, Preorder (α i)] [∀ i, TopologicalSpace (α i)]
@@ -225,8 +300,10 @@ instance Pi.supConvergenceClass
 
 instance Pi.infConvergenceClass
     {ι : Type*} {α : ι → Type*} [∀ i, Preorder (α i)] [∀ i, TopologicalSpace (α i)]
-    [∀ i, InfConvergenceClass (α i)] : InfConvergenceClass (∀ i, α i) :=
-  show InfConvergenceClass (∀ i, (α i)ᵒᵈ)ᵒᵈ from OrderDual.infConvergenceClass
+    [∀ i, InfConvergenceClass (α i)] : InfConvergenceClass (∀ i, α i) := by
+  refine ⟨fun f s h => ?_⟩
+  simp only [isGLB_pi, ← range_domRestrict] at h
+  exact tendsto_pi_nhds.2 fun i => tendsto_atBot_isGLB ((monotone_eval _).domRestrict _) (h i)
 
 instance Pi.supConvergenceClass' {ι : Type*} [Preorder α] [TopologicalSpace α]
     [SupConvergenceClass α] : SupConvergenceClass (ι → α) :=
@@ -245,18 +322,32 @@ theorem tendsto_atTop_of_monotone {ι α : Type*} [Preorder ι] [TopologicalSpac
 
 theorem tendsto_atTop_of_antitone {ι α : Type*} [Preorder ι] [TopologicalSpace α]
     [ConditionallyCompleteLinearOrder α] [OrderTopology α] {f : ι → α} (h_mono : Antitone f) :
-    Tendsto f atTop atBot ∨ ∃ l, Tendsto f atTop (𝓝 l) :=
-  tendsto_atTop_of_monotone (α := αᵒᵈ) h_mono
+    Tendsto f atTop atBot ∨ ∃ l, Tendsto f atTop (𝓝 l) := by
+  classical
+  refine if H : BddBelow (range f) then Or.inr ⟨_, tendsto_atTop_ciInf h_mono H⟩
+  else Or.inl <| tendsto_atBot.mpr fun b => ?_
+  rw [bddBelow_def] at H
+  push Not at H
+  obtain ⟨_, ⟨i, rfl⟩, hi⟩ := H b
+  exact (eventually_ge_atTop i).mono fun _ hj => (h_mono hj).trans hi.le
 
 theorem tendsto_atBot_of_monotone {ι α : Type*} [Preorder ι] [TopologicalSpace α]
     [ConditionallyCompleteLinearOrder α] [OrderTopology α] {f : ι → α} (h_mono : Monotone f) :
-    Tendsto f atBot atBot ∨ ∃ l, Tendsto f atBot (𝓝 l) :=
-  tendsto_atTop_of_monotone (ι := ιᵒᵈ) (α := αᵒᵈ) h_mono.dual
+    Tendsto f atBot atBot ∨ ∃ l, Tendsto f atBot (𝓝 l) := by
+  classical
+  exact if H : BddBelow (range f) then Or.inr ⟨_, tendsto_atBot_ciInf h_mono H⟩
+  else Or.inl <| tendsto_atBot_atBot_of_monotone' h_mono H
 
 theorem tendsto_atBot_of_antitone {ι α : Type*} [Preorder ι] [TopologicalSpace α]
     [ConditionallyCompleteLinearOrder α] [OrderTopology α] {f : ι → α} (h_mono : Antitone f) :
-    Tendsto f atBot atTop ∨ ∃ l, Tendsto f atBot (𝓝 l) :=
-  tendsto_atTop_of_antitone (ι := ιᵒᵈ) (α := αᵒᵈ) h_mono.dual
+    Tendsto f atBot atTop ∨ ∃ l, Tendsto f atBot (𝓝 l) := by
+  classical
+  refine if H : BddAbove (range f) then Or.inr ⟨_, tendsto_atBot_ciSup h_mono H⟩
+  else Or.inl <| tendsto_atTop.mpr fun b => ?_
+  rw [bddAbove_def] at H
+  push Not at H
+  obtain ⟨_, ⟨i, rfl⟩, hi⟩ := H b
+  exact (eventually_le_atBot i).mono fun _ hj => hi.le.trans (h_mono hj)
 
 theorem tendsto_iff_tendsto_subseq_of_monotone {ι₁ ι₂ α : Type*} [SemilatticeSup ι₁] [Preorder ι₂]
     [Nonempty ι₁] [TopologicalSpace α] [ConditionallyCompleteLinearOrder α] [OrderTopology α]
@@ -271,8 +362,12 @@ theorem tendsto_iff_tendsto_subseq_of_monotone {ι₁ ι₂ α : Type*} [Semilat
 theorem tendsto_iff_tendsto_subseq_of_antitone {ι₁ ι₂ α : Type*} [SemilatticeSup ι₁] [Preorder ι₂]
     [Nonempty ι₁] [TopologicalSpace α] [ConditionallyCompleteLinearOrder α] [OrderTopology α]
     [NoMinOrder α] {f : ι₂ → α} {φ : ι₁ → ι₂} {l : α} (hf : Antitone f)
-    (hg : Tendsto φ atTop atTop) : Tendsto f atTop (𝓝 l) ↔ Tendsto (f ∘ φ) atTop (𝓝 l) :=
-  tendsto_iff_tendsto_subseq_of_monotone (α := αᵒᵈ) hf hg
+    (hg : Tendsto φ atTop atTop) : Tendsto f atTop (𝓝 l) ↔ Tendsto (f ∘ φ) atTop (𝓝 l) := by
+  constructor <;> intro h
+  · exact h.comp hg
+  · rcases tendsto_atTop_of_antitone hf with (h' | ⟨l', hl'⟩)
+    · exact (not_tendsto_atBot_of_tendsto_nhds h (h'.comp hg)).elim
+    · rwa [tendsto_nhds_unique h (hl'.comp hg)]
 
 /-! The next family of results, such as `isLUB_of_tendsto_atTop` and `iSup_eq_of_tendsto`, are
 converses to the standard fact that bounded monotone functions converge. They state, that if a
@@ -293,19 +388,22 @@ theorem Monotone.le_of_tendsto [TopologicalSpace α] [Preorder α] [OrderClosedT
     [Preorder β] [IsCodirectedOrder β] {f : β → α} {a : α} (hf : Monotone f)
     (ha : Tendsto f atBot (𝓝 a)) (b : β) :
     a ≤ f b :=
-  hf.dual.ge_of_tendsto ha b
+  haveI : Nonempty β := Nonempty.intro b
+  _root_.le_of_tendsto ha ((eventually_le_atBot b).mono fun _ hxy => hf hxy)
 
 theorem Antitone.le_of_tendsto [TopologicalSpace α] [Preorder α] [OrderClosedTopology α]
     [Preorder β] [IsDirectedOrder β] {f : β → α} {a : α} (hf : Antitone f)
     (ha : Tendsto f atTop (𝓝 a)) (b : β) :
     a ≤ f b :=
-  hf.dual_right.ge_of_tendsto ha b
+  haveI : Nonempty β := Nonempty.intro b
+  _root_.le_of_tendsto ha ((eventually_ge_atTop b).mono fun _ hxy => hf hxy)
 
 theorem Antitone.ge_of_tendsto [TopologicalSpace α] [Preorder α] [OrderClosedTopology α]
     [Preorder β] [IsCodirectedOrder β] {f : β → α} {a : α} (hf : Antitone f)
     (ha : Tendsto f atBot (𝓝 a)) (b : β) :
     f b ≤ a :=
-  hf.dual_right.le_of_tendsto ha b
+  haveI : Nonempty β := Nonempty.intro b
+  _root_.ge_of_tendsto ha ((eventually_le_atBot b).mono fun _ hxy => hf hxy)
 
 theorem isLUB_of_tendsto_atTop [TopologicalSpace α] [Preorder α] [OrderClosedTopology α]
     [Preorder β] [IsDirectedOrder β] [Nonempty β] {f : β → α} {a : α} (hf : Monotone f)
@@ -317,18 +415,27 @@ theorem isLUB_of_tendsto_atTop [TopologicalSpace α] [Preorder α] [OrderClosedT
 
 theorem isGLB_of_tendsto_atBot [TopologicalSpace α] [Preorder α] [OrderClosedTopology α]
     [Preorder β] [IsCodirectedOrder β] [Nonempty β] {f : β → α} {a : α} (hf : Monotone f)
-    (ha : Tendsto f atBot (𝓝 a)) : IsGLB (Set.range f) a :=
-  isLUB_of_tendsto_atTop (α := αᵒᵈ) (β := βᵒᵈ) hf.dual ha
+    (ha : Tendsto f atBot (𝓝 a)) : IsGLB (Set.range f) a := by
+  constructor
+  · rintro _ ⟨b, rfl⟩
+    exact hf.le_of_tendsto ha b
+  · exact fun _ hb => ge_of_tendsto' ha fun x => hb (Set.mem_range_self x)
 
 theorem isLUB_of_tendsto_atBot [TopologicalSpace α] [Preorder α] [OrderClosedTopology α]
     [Preorder β] [IsCodirectedOrder β] [Nonempty β] {f : β → α} {a : α} (hf : Antitone f)
-    (ha : Tendsto f atBot (𝓝 a)) : IsLUB (Set.range f) a :=
-  isLUB_of_tendsto_atTop (α := α) (β := βᵒᵈ) hf.dual_left ha
+    (ha : Tendsto f atBot (𝓝 a)) : IsLUB (Set.range f) a := by
+  constructor
+  · rintro _ ⟨b, rfl⟩
+    exact hf.ge_of_tendsto ha b
+  · exact fun _ hb => le_of_tendsto' ha fun x => hb (Set.mem_range_self x)
 
 theorem isGLB_of_tendsto_atTop [TopologicalSpace α] [Preorder α] [OrderClosedTopology α]
     [Preorder β] [IsDirectedOrder β] [Nonempty β] {f : β → α} {a : α} (hf : Antitone f)
-    (ha : Tendsto f atTop (𝓝 a)) : IsGLB (Set.range f) a :=
-  isGLB_of_tendsto_atBot (α := α) (β := βᵒᵈ) hf.dual_left ha
+    (ha : Tendsto f atTop (𝓝 a)) : IsGLB (Set.range f) a := by
+  constructor
+  · rintro _ ⟨b, rfl⟩
+    exact hf.le_of_tendsto ha b
+  · exact fun _ hb => ge_of_tendsto' ha fun x => hb (Set.mem_range_self x)
 
 theorem iSup_eq_of_tendsto {α β} [TopologicalSpace α] [CompleteLinearOrder α] [OrderTopology α]
     [Nonempty β] [SemilatticeSup β] {f : β → α} {a : α} (hf : Monotone f) :
@@ -359,9 +466,13 @@ theorem iSup_eq_iSup_subseq_of_antitone {ι₁ ι₂ α : Type*} [Preorder ι₂
 theorem iInf_eq_iInf_subseq_of_monotone {ι₁ ι₂ α : Type*} [Preorder ι₂] [CompleteLattice α]
     {l : Filter ι₁} [l.NeBot] {f : ι₂ → α} {φ : ι₁ → ι₂} (hf : Monotone f)
     (hφ : Tendsto φ l atBot) : ⨅ i, f i = ⨅ i, f (φ i) :=
-  iSup_eq_iSup_subseq_of_monotone hf.dual hφ
+  OrderDual.toDual.injective <| by
+    simpa only [toDual_iInf, Function.comp_def] using
+      iSup_eq_iSup_subseq_of_antitone hf.dual_right hφ
 
 theorem iInf_eq_iInf_subseq_of_antitone {ι₁ ι₂ α : Type*} [Preorder ι₂] [CompleteLattice α]
     {l : Filter ι₁} [l.NeBot] {f : ι₂ → α} {φ : ι₁ → ι₂} (hf : Antitone f)
     (hφ : Tendsto φ l atTop) : ⨅ i, f i = ⨅ i, f (φ i) :=
-  iSup_eq_iSup_subseq_of_antitone hf.dual hφ
+  OrderDual.toDual.injective <| by
+    simpa only [toDual_iInf, Function.comp_def] using
+      iSup_eq_iSup_subseq_of_monotone hf.dual_right hφ

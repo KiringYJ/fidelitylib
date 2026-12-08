@@ -31,8 +31,17 @@ instance (priority := low) {α : Type*}
 
 instance (priority := low) {α : Type*}
     [TopologicalSpace α] [LinearOrder α] [Topology.IsLowerSet α] :
-    CompletelyNormalSpace α :=
-  inferInstanceAs (CompletelyNormalSpace αᵒᵈ)
+    CompletelyNormalSpace α where
+  completely_normal s t hcst hsct := by
+    obtain (rfl | ⟨a, ha⟩) := s.eq_empty_or_nonempty
+    case inl => simp
+    obtain (rfl | ⟨b, hb⟩) := t.eq_empty_or_nonempty
+    case inl => simp
+    exfalso
+    grewrite [← singleton_subset_iff.mpr ha, ← singleton_subset_iff.mpr hb] at hcst hsct
+    conv at hcst => equals b < a => simp [Topology.IsLowerSet.closure_singleton]
+    conv at hsct => equals a < b => simp [Topology.IsLowerSet.closure_singleton]
+    exact lt_asymm hcst hsct
 
 instance : CompletelyNormalSpace Prop :=
   let := Prop.linearOrder

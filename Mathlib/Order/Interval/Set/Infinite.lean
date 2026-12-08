@@ -28,7 +28,8 @@ instance NoMaxOrder.infinite [Nonempty α] [NoMaxOrder α] : Infinite α :=
 
 /-- A nonempty preorder with no minimal element is infinite. -/
 instance NoMinOrder.infinite [Nonempty α] [NoMinOrder α] : Infinite α :=
-  @NoMaxOrder.infinite αᵒᵈ _ _ _
+  let ⟨f, hf⟩ := Nat.exists_strictAnti α
+  Infinite.of_injective f hf.injective
 
 namespace Set
 

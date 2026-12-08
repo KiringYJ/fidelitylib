@@ -24,30 +24,38 @@ variable {α : Type*}
 
 namespace OrderDual
 
-instance [MulZeroClass α] : MulZeroClass αᵒᵈ := inferInstanceAs <| MulZeroClass α
+instance [MulZeroClass α] : MulZeroClass αᵒᵈ where
+  zero_mul a := ext (zero_mul (ofDual a))
+  mul_zero a := ext (mul_zero (ofDual a))
 
-instance [MulZeroOneClass α] : MulZeroOneClass αᵒᵈ := inferInstanceAs <| MulZeroOneClass α
+instance [MulZeroOneClass α] : MulZeroOneClass αᵒᵈ where
 
-instance [Mul α] [Zero α] [NoZeroDivisors α] : NoZeroDivisors αᵒᵈ :=
-  inferInstanceAs <| NoZeroDivisors α
+instance [Mul α] [Zero α] [NoZeroDivisors α] : NoZeroDivisors αᵒᵈ where
+  eq_zero_or_eq_zero_of_mul_eq_zero h :=
+    (eq_zero_or_eq_zero_of_mul_eq_zero (toDual_inj.mp h)).imp ext ext
 
-instance [SemigroupWithZero α] : SemigroupWithZero αᵒᵈ := inferInstanceAs <| SemigroupWithZero α
+instance [SemigroupWithZero α] : SemigroupWithZero αᵒᵈ where
 
-instance [MonoidWithZero α] : MonoidWithZero αᵒᵈ := inferInstanceAs <| MonoidWithZero α
+instance [MonoidWithZero α] : MonoidWithZero αᵒᵈ where
 
-instance [Mul α] [Zero α] [IsLeftCancelMulZero α] : IsLeftCancelMulZero αᵒᵈ :=
-  inferInstanceAs <| IsLeftCancelMulZero α
+instance [Mul α] [Zero α] [IsLeftCancelMulZero α] : IsLeftCancelMulZero αᵒᵈ where
+  mul_left_cancel_of_ne_zero ha _ _ h :=
+    ext (mul_left_cancel₀ (mt ofDual_eq_zero.mp ha) (toDual_inj.mp h))
 
-instance [Mul α] [Zero α] [IsRightCancelMulZero α] : IsRightCancelMulZero αᵒᵈ :=
-  inferInstanceAs <| IsRightCancelMulZero α
+instance [Mul α] [Zero α] [IsRightCancelMulZero α] : IsRightCancelMulZero αᵒᵈ where
+  mul_right_cancel_of_ne_zero ha _ _ h :=
+    ext (mul_right_cancel₀ (mt ofDual_eq_zero.mp ha) (toDual_inj.mp h))
 
 instance [Mul α] [Zero α] [IsCancelMulZero α] : IsCancelMulZero αᵒᵈ where
 
-instance [CommMonoidWithZero α] : CommMonoidWithZero αᵒᵈ := inferInstanceAs <| CommMonoidWithZero α
+instance [CommMonoidWithZero α] : CommMonoidWithZero αᵒᵈ where
 
-instance [GroupWithZero α] : GroupWithZero αᵒᵈ := inferInstanceAs <| GroupWithZero α
+instance [GroupWithZero α] : GroupWithZero αᵒᵈ where
+  isUnit_of_ne_zero ha :=
+    let ⟨u, hu⟩ := GroupWithZero.isUnit_of_ne_zero (mt ofDual_eq_zero.mp ha)
+    ⟨⟨toDual u.1, toDual u.2, ext u.3, ext u.4⟩, ext hu⟩
 
-instance [CommGroupWithZero α] : CommGroupWithZero αᵒᵈ := inferInstanceAs <| CommGroupWithZero α
+instance [CommGroupWithZero α] : CommGroupWithZero αᵒᵈ where
 
 end OrderDual
 

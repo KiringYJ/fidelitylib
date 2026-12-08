@@ -26,34 +26,38 @@ variable {M N α : Type*}
 namespace OrderDual
 
 @[to_additive]
-instance [Monoid M] [MulAction M α] : MulAction Mᵒᵈ α := inferInstanceAs <| MulAction M α
+instance [Monoid M] [MulAction M α] : MulAction Mᵒᵈ α where
+  one_smul := one_smul M
+  mul_smul a b := mul_smul (ofDual a) (ofDual b)
 
 @[to_additive]
-instance [Monoid M] [MulAction M α] : MulAction M αᵒᵈ := inferInstanceAs <| MulAction M α
+instance [Monoid M] [MulAction M α] : MulAction M αᵒᵈ where
+  one_smul a := ext (one_smul M (ofDual a))
+  mul_smul x y a := ext (mul_smul x y (ofDual a))
 
 @[to_additive]
-instance [SMul M α] [SMul N α] [SMulCommClass M N α] : SMulCommClass Mᵒᵈ N α :=
-  ‹SMulCommClass M N α›
+instance [SMul M α] [SMul N α] [SMulCommClass M N α] : SMulCommClass Mᵒᵈ N α where
+  smul_comm m n a := smul_comm (ofDual m) n a
 
 @[to_additive]
-instance [SMul M α] [SMul N α] [SMulCommClass M N α] : SMulCommClass M Nᵒᵈ α :=
-  ‹SMulCommClass M N α›
+instance [SMul M α] [SMul N α] [SMulCommClass M N α] : SMulCommClass M Nᵒᵈ α where
+  smul_comm m n a := smul_comm m (ofDual n) a
 
 @[to_additive]
-instance [SMul M α] [SMul N α] [SMulCommClass M N α] : SMulCommClass M N αᵒᵈ :=
-  ‹SMulCommClass M N α›
+instance [SMul M α] [SMul N α] [SMulCommClass M N α] : SMulCommClass M N αᵒᵈ where
+  smul_comm m n a := ext (smul_comm m n (ofDual a))
 
 @[to_additive]
-instance [SMul M N] [SMul M α] [SMul N α] [IsScalarTower M N α] : IsScalarTower Mᵒᵈ N α :=
-  ‹IsScalarTower M N α›
+instance [SMul M N] [SMul M α] [SMul N α] [IsScalarTower M N α] : IsScalarTower Mᵒᵈ N α where
+  smul_assoc m n a := smul_assoc (ofDual m) n a
 
 @[to_additive]
-instance [SMul M N] [SMul M α] [SMul N α] [IsScalarTower M N α] : IsScalarTower M Nᵒᵈ α :=
-  ‹IsScalarTower M N α›
+instance [SMul M N] [SMul M α] [SMul N α] [IsScalarTower M N α] : IsScalarTower M Nᵒᵈ α where
+  smul_assoc m n a := smul_assoc m (ofDual n) a
 
 @[to_additive]
-instance [SMul M N] [SMul M α] [SMul N α] [IsScalarTower M N α] : IsScalarTower M N αᵒᵈ :=
-  ‹IsScalarTower M N α›
+instance [SMul M N] [SMul M α] [SMul N α] [IsScalarTower M N α] : IsScalarTower M N αᵒᵈ where
+  smul_assoc m n a := ext (smul_assoc m n (ofDual a))
 
 end OrderDual
 

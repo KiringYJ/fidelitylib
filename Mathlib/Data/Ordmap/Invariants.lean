@@ -125,6 +125,17 @@ theorem dual_dual : ∀ t : Ordnode α, dual (dual t) = t
 @[simp]
 theorem size_dual (t : Ordnode α) : size (dual t) = size t := by cases t <;> rfl
 
+@[simp]
+theorem size_map {β} (f : α → β) (t : Ordnode α) : size (map f t) = size t := by cases t <;> rfl
+
+theorem map_dual {β} (f : α → β) : ∀ t : Ordnode α, map f (dual t) = dual (map f t)
+  | nil => rfl
+  | node _ l _ r => by simp [map, dual, map_dual]
+
+theorem Sized.map_iff {β} {f : α → β} : ∀ {t : Ordnode α}, Sized (map f t) ↔ Sized t
+  | nil => Iff.rfl
+  | node _ _ _ _ => by simp [map, Sized, size_map, Sized.map_iff]
+
 /-! `Balanced` -/
 
 
@@ -176,6 +187,13 @@ theorem balancedSz_down {l r₁ r₂ : ℕ} (h₁ : r₁ ≤ r₂) (h₂ : l + r
 theorem Balanced.dual : ∀ {t : Ordnode α}, Balanced t → Balanced (dual t)
   | nil, _ => ⟨⟩
   | node _ l _ r, ⟨b, bl, br⟩ => ⟨by rw [size_dual, size_dual]; exact b.symm, br.dual, bl.dual⟩
+
+theorem Balanced.dual_iff {t : Ordnode α} : Balanced (Ordnode.dual t) ↔ Balanced t :=
+  ⟨fun h => by rw [← dual_dual t]; exact h.dual, Balanced.dual⟩
+
+theorem Balanced.map_iff {β} {f : α → β} : ∀ {t : Ordnode α}, Balanced (map f t) ↔ Balanced t
+  | nil => Iff.rfl
+  | node _ _ _ _ => by simp [map, Balanced, size_map, Balanced.map_iff]
 
 /-! ### `rotate` and `balance` -/
 
@@ -302,6 +320,56 @@ theorem dual_balanceL (l : Ordnode α) (x : α) (r : Ordnode α) :
 theorem dual_balanceR (l : Ordnode α) (x : α) (r : Ordnode α) :
     dual (balanceR l x r) = balanceL (dual r) x (dual l) := by
   rw [← dual_dual (balanceL _ _ _), dual_balanceL, dual_dual, dual_dual]
+
+theorem map_node' {β} (f : α → β) (l : Ordnode α) (x : α) (r : Ordnode α) :
+    map f (node' l x r) = node' (map f l) (f x) (map f r) := by
+  simp [map, node', size_map]
+
+theorem map_node3L {β} (f : α → β) (l : Ordnode α) (x : α) (m : Ordnode α) (y : α) (r : Ordnode α) :
+    map f (node3L l x m y r) = node3L (map f l) (f x) (map f m) (f y) (map f r) := by
+  simp [node3L, map_node']
+
+theorem map_node3R {β} (f : α → β) (l : Ordnode α) (x : α) (m : Ordnode α) (y : α) (r : Ordnode α) :
+    map f (node3R l x m y r) = node3R (map f l) (f x) (map f m) (f y) (map f r) := by
+  simp [node3R, map_node']
+
+theorem map_node4L {β} (f : α → β) (l : Ordnode α) (x : α) (m : Ordnode α) (y : α) (r : Ordnode α) :
+    map f (node4L l x m y r) = node4L (map f l) (f x) (map f m) (f y) (map f r) := by
+  cases m <;> simp [node4L, map, map_node3L]
+
+theorem map_node4R {β} (f : α → β) (l : Ordnode α) (x : α) (m : Ordnode α) (y : α) (r : Ordnode α) :
+    map f (node4R l x m y r) = node4R (map f l) (f x) (map f m) (f y) (map f r) := by
+  cases m <;> simp [node4R, map, map_node3R]
+
+theorem map_rotateL {β} (f : α → β) (l : Ordnode α) (x : α) (r : Ordnode α) :
+    map f (rotateL l x r) = rotateL (map f l) (f x) (map f r) := by
+  cases r <;> simp [rotateL, map, size_map]
+  split_ifs <;> simp [map_node3L, map_node4L]
+
+theorem map_rotateR {β} (f : α → β) (l : Ordnode α) (x : α) (r : Ordnode α) :
+    map f (rotateR l x r) = rotateR (map f l) (f x) (map f r) := by
+  cases l <;> simp [rotateR, map, size_map]
+  split_ifs <;> simp [map_node3R, map_node4R]
+
+theorem map_balanceL {β} (f : α → β) (l : Ordnode α) (x : α) (r : Ordnode α) :
+    map f (balanceL l x r) = balanceL (map f l) (f x) (map f r) := by
+  unfold balanceL
+  obtain - | ⟨rs, rl, rx, rr⟩ := r
+  · obtain - | ⟨ls, ll, lx, lr⟩ := l; · rfl
+    obtain - | ⟨lls, lll, llx, llr⟩ := ll <;> obtain - | ⟨lrs, lrl, lrx, lrr⟩ := lr <;>
+      dsimp only [map, id] <;> try rfl
+    split_ifs <;> simp [map]
+  · obtain - | ⟨ls, ll, lx, lr⟩ := l; · rfl
+    dsimp only [map, id]
+    split_ifs; swap; · simp [map]
+    obtain - | ⟨lls, lll, llx, llr⟩ := ll <;> obtain - | ⟨lrs, lrl, lrx, lrr⟩ := lr <;> try rfl
+    dsimp only [map, id]
+    split_ifs <;> simp [map]
+
+theorem map_balanceR {β} (f : α → β) (l : Ordnode α) (x : α) (r : Ordnode α) :
+    map f (balanceR l x r) = balanceR (map f l) (f x) (map f r) := by
+  rw [← dual_dual (balanceR l x r), map_dual, dual_balanceR, map_balanceL, map_dual, map_dual,
+    ← dual_balanceR, dual_dual]
 
 theorem Sized.node3L {l x m y r} (hl : @Sized α l) (hm : Sized m) (hr : Sized r) :
     Sized (node3L l x m y r) :=
@@ -497,6 +565,23 @@ theorem dual_eraseMin : ∀ t : Ordnode α, dual (eraseMin t) = eraseMax (dual t
 theorem dual_eraseMax (t : Ordnode α) : dual (eraseMax t) = eraseMin (dual t) := by
   rw [← dual_dual (eraseMin _), dual_eraseMin, dual_dual]
 
+theorem findMax'_map {β} (f : α → β) (x : α) :
+    ∀ t : Ordnode α, findMax' (f x) (map f t) = f (findMax' x t)
+  | nil => rfl
+  | node _ _ y r => findMax'_map f y r
+
+theorem map_eraseMin {β} (f : α → β) :
+    ∀ t : Ordnode α, map f (eraseMin t) = eraseMin (map f t)
+  | nil => rfl
+  | node _ nil _ _ => rfl
+  | node _ (node sz l' y r') x r => by
+    rw [eraseMin, map_balanceR, map_eraseMin f (node sz l' y r'), map, map]; rfl
+
+theorem map_eraseMax {β} (f : α → β) (t : Ordnode α) :
+    map f (eraseMax t) = eraseMax (map f t) := by
+  rw [← dual_dual (eraseMax t), map_dual, dual_eraseMax, map_eraseMin, map_dual,
+    ← dual_eraseMax, dual_dual]
+
 theorem splitMin_eq :
     ∀ (s l) (x : α) (r), splitMin' l x r = (findMin' l x, eraseMin (node s l x r))
   | _, nil, _, _ => rfl
@@ -541,15 +626,17 @@ theorem merge_node {ls ll lx lr rs rl rx rr} :
 /-! ### `insert` -/
 
 
-set_option backward.isDefEq.respectTransparency false in
 theorem dual_insert [LE α] [@Std.Total α (· ≤ ·)] [DecidableLE α] (x : α) :
-    ∀ t : Ordnode α, dual (Ordnode.insert x t) = @Ordnode.insert αᵒᵈ _ _ x (dual t)
+    ∀ t : Ordnode α,
+      (dual (Ordnode.insert x t)).map OrderDual.toDual =
+        Ordnode.insert (OrderDual.toDual x) ((dual t).map OrderDual.toDual)
   | nil => rfl
   | node _ l y r => by
-    have : @cmpLE αᵒᵈ _ _ x y = cmpLE y x := rfl
-    rw [Ordnode.insert, dual, Ordnode.insert, this, ← cmpLE_swap x y]
+    have : cmpLE (OrderDual.toDual x) (OrderDual.toDual y) = cmpLE y x := rfl
+    rw [Ordnode.insert, dual, map, Ordnode.insert, this, ← cmpLE_swap x y]
     cases cmpLE x y <;>
-      simp [Ordering.swap, dual_balanceL, dual_balanceR, dual_insert]
+      simp [Ordering.swap, map, dual_balanceL, dual_balanceR, map_balanceL, map_balanceR,
+        map_dual, dual_insert]
 
 /-! ### `balance` properties -/
 
@@ -764,16 +851,19 @@ def Bounded : Ordnode α → WithBot α → WithTop α → Prop
   | nil, _, _ => True
   | node _ l x r, o₁, o₂ => Bounded l o₁ x ∧ Bounded r (↑x) o₂
 
-theorem Bounded.dual :
-    ∀ {t : Ordnode α} {o₁ o₂}, Bounded t o₁ o₂ → @Bounded αᵒᵈ _ (dual t) o₂ o₁
-  | nil, o₁, o₂, h => by cases o₁ <;> cases o₂ <;> trivial
-  | node _ _ _ _, _, _, ⟨ol, Or⟩ => ⟨Or.dual, ol.dual⟩
+theorem Bounded.dual_iff :
+    ∀ {t : Ordnode α} {o₁ o₂},
+      Bounded t o₁ o₂ ↔
+        Bounded ((dual t).map OrderDual.toDual) (WithTop.toDual o₂) (WithBot.toDual o₁)
+  | nil, o₁, o₂ => by
+    cases o₁ using WithBot.recBotCoe <;> cases o₂ using WithTop.recTopCoe <;>
+      simp [map, Bounded]
+  | node _ _ _ _, _, _ => by
+    simp [dual, map, Bounded, Bounded.dual_iff, and_comm]
 
-set_option backward.isDefEq.respectTransparency false in
-theorem Bounded.dual_iff {t : Ordnode α} {o₁ o₂} :
-    Bounded t o₁ o₂ ↔ @Bounded αᵒᵈ _ (.dual t) o₂ o₁ :=
-  ⟨Bounded.dual, fun h => by
-    have := Bounded.dual h; rwa [dual_dual, OrderDual.Preorder.dual_dual] at this⟩
+theorem Bounded.dual {t : Ordnode α} {o₁ o₂} (h : Bounded t o₁ o₂) :
+    Bounded ((dual t).map OrderDual.toDual) (WithTop.toDual o₂) (WithBot.toDual o₁) :=
+  Bounded.dual_iff.mp h
 
 theorem Bounded.weak_left : ∀ {t : Ordnode α} {o₁ o₂}, Bounded t o₁ o₂ → Bounded t ⊥ o₂
   | nil, o₁, o₂, h => by cases o₂ <;> trivial

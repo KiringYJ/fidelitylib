@@ -39,11 +39,11 @@ lemma subset_upperBounds_mul (s t : Set M) : upperBounds s * upperBounds t ⊆ u
 
 @[to_additive]
 lemma mul_mem_lowerBounds_mul (ha : a ∈ lowerBounds s) (hb : b ∈ lowerBounds t) :
-    a * b ∈ lowerBounds (s * t) := mul_mem_upperBounds_mul (M := Mᵒᵈ) ha hb
+    a * b ∈ lowerBounds (s * t) := forall_mem_image2.2 fun _ hx _ hy => mul_le_mul' (ha hx) (hb hy)
 
 @[to_additive]
 lemma subset_lowerBounds_mul (s t : Set M) : lowerBounds s * lowerBounds t ⊆ lowerBounds (s * t) :=
-  subset_upperBounds_mul (M := Mᵒᵈ) _ _
+  image2_subset_iff.2 fun _ hx _ hy => mul_mem_lowerBounds_mul hx hy
 
 @[to_additive]
 lemma BddAbove.mul (hs : BddAbove s) (ht : BddAbove t) : BddAbove (s * t) :=
@@ -63,7 +63,9 @@ lemma BddAbove.range_mul (hf : BddAbove (range f)) (hg : BddAbove (range g)) :
 
 @[to_additive]
 lemma BddBelow.range_mul (hf : BddBelow (range f)) (hg : BddBelow (range g)) :
-    BddBelow (range fun i ↦ f i * g i) := BddAbove.range_mul (M := Mᵒᵈ) hf hg
+    BddBelow (range fun i ↦ f i * g i) :=
+  .range_comp_left (f := fun i ↦ (f i, g i)) (bddBelow_range_prod.2 ⟨hf, hg⟩)
+    (monotone_fst.mul' monotone_snd)
 
 end Mul
 
@@ -73,11 +75,13 @@ variable [Group G] [Preorder G] [MulLeftMono G]
 
 @[to_additive (attr := simp)]
 theorem bddAbove_inv : BddAbove s⁻¹ ↔ BddBelow s :=
-  (OrderIso.inv G).bddAbove_preimage
+  ⟨fun ⟨a, ha⟩ => ⟨a⁻¹, fun _ hx => inv_le'.1 (ha (by simpa using hx))⟩,
+    fun ⟨a, ha⟩ => ⟨a⁻¹, fun _ hx => le_inv'.2 (ha hx)⟩⟩
 
 @[to_additive (attr := simp)]
 theorem bddBelow_inv : BddBelow s⁻¹ ↔ BddAbove s :=
-  (OrderIso.inv G).bddBelow_preimage
+  ⟨fun ⟨a, ha⟩ => ⟨a⁻¹, fun _ hx => le_inv'.1 (ha (by simpa using hx))⟩,
+    fun ⟨a, ha⟩ => ⟨a⁻¹, fun _ hx => inv_le'.2 (ha hx)⟩⟩
 
 @[to_additive]
 theorem BddAbove.inv (h : BddAbove s) : BddBelow s⁻¹ :=
@@ -88,24 +92,38 @@ theorem BddBelow.inv (h : BddBelow s) : BddAbove s⁻¹ :=
   bddAbove_inv.2 h
 
 @[to_additive (attr := simp)]
-theorem isLUB_inv : IsLUB s⁻¹ a ↔ IsGLB s a⁻¹ :=
-  (OrderIso.inv G).isLUB_preimage
+theorem isLUB_inv : IsLUB s⁻¹ a ↔ IsGLB s a⁻¹ := by
+  simp only [IsLUB, IsGLB, IsLeast, IsGreatest, mem_upperBounds, mem_lowerBounds, Set.mem_inv]
+  constructor
+  · rintro ⟨h1, h2⟩
+    exact ⟨fun x hx => inv_le'.1 (h1 x⁻¹ (by simpa using hx)),
+      fun x hx => le_inv'.2 (h2 x⁻¹ fun y hy => le_inv'.1 (hx y⁻¹ hy))⟩
+  · rintro ⟨h1, h2⟩
+    exact ⟨fun x hx => inv_le_inv_iff.1 (h1 x⁻¹ hx),
+      fun x hx => inv_le_inv_iff.1 (h2 x⁻¹ fun y hy => inv_le'.1 (hx y⁻¹ (by simpa using hy)))⟩
 
 @[to_additive]
-theorem isLUB_inv' : IsLUB s⁻¹ a⁻¹ ↔ IsGLB s a :=
-  (OrderIso.inv G).isLUB_preimage'
+theorem isLUB_inv' : IsLUB s⁻¹ a⁻¹ ↔ IsGLB s a := by
+  simp
 
 @[to_additive]
 theorem IsGLB.inv (h : IsGLB s a) : IsLUB s⁻¹ a⁻¹ :=
   isLUB_inv'.2 h
 
 @[to_additive (attr := simp)]
-theorem isGLB_inv : IsGLB s⁻¹ a ↔ IsLUB s a⁻¹ :=
-  (OrderIso.inv G).isGLB_preimage
+theorem isGLB_inv : IsGLB s⁻¹ a ↔ IsLUB s a⁻¹ := by
+  simp only [IsLUB, IsGLB, IsLeast, IsGreatest, mem_upperBounds, mem_lowerBounds, Set.mem_inv]
+  constructor
+  · rintro ⟨h1, h2⟩
+    exact ⟨fun x hx => le_inv'.1 (h1 x⁻¹ (by simpa using hx)),
+      fun x hx => inv_le'.2 (h2 x⁻¹ fun y hy => inv_le'.1 (hx y⁻¹ hy))⟩
+  · rintro ⟨h1, h2⟩
+    exact ⟨fun x hx => inv_le_inv_iff.1 (h1 x⁻¹ hx),
+      fun x hx => inv_le_inv_iff.1 (h2 x⁻¹ fun y hy => le_inv'.1 (hx y⁻¹ (by simpa using hy)))⟩
 
 @[to_additive]
-theorem isGLB_inv' : IsGLB s⁻¹ a⁻¹ ↔ IsLUB s a :=
-  (OrderIso.inv G).isGLB_preimage'
+theorem isGLB_inv' : IsGLB s⁻¹ a⁻¹ ↔ IsLUB s a := by
+  simp
 
 @[to_additive]
 theorem IsLUB.inv (h : IsLUB s a) : IsGLB s⁻¹ a⁻¹ :=
@@ -114,12 +132,14 @@ theorem IsLUB.inv (h : IsLUB s a) : IsGLB s⁻¹ a⁻¹ :=
 @[to_additive]
 lemma BddBelow.range_inv {α : Type*} {f : α → G} (hf : BddBelow (range f)) :
     BddAbove (range (fun x => (f x)⁻¹)) :=
-  hf.range_comp_left (OrderIso.inv G).monotone
+  let ⟨a, ha⟩ := hf
+  ⟨a⁻¹, forall_mem_range.2 fun x => inv_le_inv_iff.mpr (ha (mem_range_self x))⟩
 
 @[to_additive]
 lemma BddAbove.range_inv {α : Type*} {f : α → G} (hf : BddAbove (range f)) :
     BddBelow (range (fun x => (f x)⁻¹)) :=
-  BddBelow.range_inv (G := Gᵒᵈ) hf
+  let ⟨a, ha⟩ := hf
+  ⟨a⁻¹, forall_mem_range.2 fun x => inv_le_inv_iff.mpr (ha (mem_range_self x))⟩
 
 @[to_additive]
 lemma IsLUB.mul (hs : IsLUB s a) (ht : IsLUB t b) :
@@ -130,7 +150,8 @@ lemma IsLUB.mul (hs : IsLUB s a) (ht : IsLUB t b) :
 @[to_additive]
 lemma IsGLB.mul (hs : IsGLB s a) (ht : IsGLB t b) :
     IsGLB (s * t) (a * b) :=
-  IsLUB.mul (G := Gᵒᵈ) hs ht
+  isGLB_image2_of_isGLB_isGLB (fun _ => (OrderIso.mulRight _).symm.to_galoisConnection)
+    (fun _ => (OrderIso.mulLeft _).symm.to_galoisConnection) hs ht
 
 @[to_additive IsLUB.add_neg]
 lemma IsLUB.div (hs : IsLUB s a) (ht : IsGLB t b) :
@@ -140,8 +161,9 @@ lemma IsLUB.div (hs : IsLUB s a) (ht : IsGLB t b) :
 
 @[to_additive IsGLB.add_neg]
 lemma IsGLB.div (hs : IsGLB s a) (ht : IsLUB t b) :
-    IsGLB (s * t⁻¹) (a / b) :=
-  IsLUB.div (G := Gᵒᵈ) hs ht
+    IsGLB (s * t⁻¹) (a / b) := by
+  rw [div_eq_mul_inv]
+  exact hs.mul ht.inv
 
 end Group
 

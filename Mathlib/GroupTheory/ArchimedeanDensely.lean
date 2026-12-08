@@ -92,13 +92,14 @@ instance : Unique (ℤ ≃+o ℤᵒᵈ) where
   default := ⟨AddEquiv.neg ℤ |>.trans ⟨toDual, toDual_add⟩, by simp⟩
   uniq e := OrderAddMonoidIso.toAddEquiv_injective <| by
     simp only [OrderAddMonoidIso.toAddEquiv_eq_coe]
-    refine Int.addEquiv_eq_refl_or_neg ((e : ℤ ≃+ ℤᵒᵈ).trans ⟨toDual, toDual_add⟩)
+    have h := Int.addEquiv_eq_refl_or_neg ((e : ℤ ≃+ ℤᵒᵈ).trans ⟨ofDual, ofDual_add⟩)
         |>.resolve_left fun H => by
-      replace H : e 1 = 1 := congr($H 1)
+      replace H : ofDual (e 1) = 1 := congr($H 1)
       have h1 : 0 < e 1 := by
         rw [← map_zero e, map_lt_map_iff]
         simp
-      simp [H, ← ofDual_lt_ofDual] at h1
+      simp [← ofDual_lt_ofDual, H] at h1
+    exact AddEquiv.ext fun x => ofDual.injective (by simpa using congr($h x))
 
 open Subgroup in
 /-- In two linearly ordered groups, the closure of an element of one group

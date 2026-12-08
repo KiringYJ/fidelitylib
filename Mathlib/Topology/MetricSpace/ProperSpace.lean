@@ -148,4 +148,10 @@ end ProperSpace
 
 instance [PseudoMetricSpace X] [ProperSpace X] : ProperSpace (Additive X) := ‹ProperSpace X›
 instance [PseudoMetricSpace X] [ProperSpace X] : ProperSpace (Multiplicative X) := ‹ProperSpace X›
-instance [PseudoMetricSpace X] [ProperSpace X] : ProperSpace Xᵒᵈ := ‹ProperSpace X›
+instance [PseudoMetricSpace X] [ProperSpace X] : ProperSpace Xᵒᵈ where
+  isCompact_closedBall x r := by
+    have h : Metric.closedBall x r =
+        OrderDual.ofDual ⁻¹' Metric.closedBall (OrderDual.ofDual x) r := rfl
+    rw [h]
+    exact (Homeomorph.mk OrderDual.ofDual continuous_ofDual
+      continuous_toDual).isCompact_preimage.mpr (isCompact_closedBall _ _)

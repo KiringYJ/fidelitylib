@@ -54,6 +54,8 @@ theorem inf_sup {κ : ι → Type*} (s : Finset ι) (t : ∀ i, Finset (κ i)) (
 
 theorem sup_inf {κ : ι → Type*} (s : Finset ι) (t : ∀ i, Finset (κ i)) (f : ∀ i, κ i → α) :
     (s.sup fun i => (t i).inf (f i)) = (s.pi t).inf fun g => s.attach.sup fun i => f _ <| g _ i.2 :=
-  @inf_sup αᵒᵈ _ _ _ _ _ _ _ _
+  OrderDual.toDual.injective <| by
+    simpa only [toDual_sup, toDual_inf, Function.comp_def] using
+      inf_sup (α := αᵒᵈ) s t (fun i x => OrderDual.toDual (f i x))
 
 end Finset

@@ -387,11 +387,65 @@ end DistribLattice
 section BooleanAlgebra
 variable [BooleanAlgebra α] [DecidableLE α]
 
+private lemma toDual_truncatedInf (s : Finset α) (a : α) :
+    OrderDual.toDual (truncatedInf s a) =
+      truncatedSup (s.map OrderDual.toDual.toEmbedding) (OrderDual.toDual a) := by
+  have h : OrderDual.toDual a ∈ lowerClosure (s.map OrderDual.toDual.toEmbedding : Set αᵒᵈ) ↔
+      a ∈ upperClosure (s : Set α) := by
+    simp [mem_lowerClosure, mem_upperClosure]
+  simp_rw [truncatedInf, truncatedSup, apply_dite OrderDual.toDual, h]
+  split_ifs with ha
+  · rw [Finset.toDual_inf']
+    simp only [filter_map, Function.comp_def, Equiv.coe_toEmbedding, OrderDual.toDual_le_toDual,
+      id, sup'_map]
+  · rfl
+
+private lemma toDual_truncatedSup (s : Finset α) (a : α) :
+    OrderDual.toDual (truncatedSup s a) =
+      truncatedInf (s.map OrderDual.toDual.toEmbedding) (OrderDual.toDual a) := by
+  have h : OrderDual.toDual a ∈ upperClosure (s.map OrderDual.toDual.toEmbedding : Set αᵒᵈ) ↔
+      a ∈ lowerClosure (s : Set α) := by
+    simp [mem_lowerClosure, mem_upperClosure]
+  simp_rw [truncatedSup, truncatedInf, apply_dite OrderDual.toDual, h]
+  split_ifs with ha
+  · rw [Finset.toDual_sup']
+    simp only [filter_map, Function.comp_def, Equiv.coe_toEmbedding, OrderDual.toDual_le_toDual,
+      id, inf'_map]
+  · rfl
+
 @[simp] lemma compl_truncatedSup (s : Finset α) (a : α) :
-    (truncatedSup s a)ᶜ = truncatedInf sᶜˢ aᶜ := map_truncatedSup (OrderIso.compl α) _ _
+    (truncatedSup s a)ᶜ = truncatedInf sᶜˢ aᶜ := by
+  apply OrderDual.toDual.injective
+  have h := map_truncatedSup (OrderIso.compl α) s a
+  change OrderDual.toDual (truncatedSup s a)ᶜ =
+    (s.map (OrderIso.compl α).toEquiv.toEmbedding).truncatedSup (OrderDual.toDual aᶜ) at h
+  have hs : s.map (OrderIso.compl α).toEquiv.toEmbedding =
+      sᶜˢ.map OrderDual.toDual.toEmbedding := by
+    ext x
+    rw [← OrderDual.toDual_ofDual x]
+    simp only [mem_map, Equiv.coe_toEmbedding, RelIso.coe_fn_toEquiv, mem_compls,
+      OrderDual.toDual_inj, exists_eq_right]
+    exact ⟨fun ⟨y, hy, hyx⟩ => by rwa [← OrderDual.toDual.injective hyx, compl_compl],
+      fun hx => ⟨(OrderDual.ofDual x)ᶜ, hx, congrArg OrderDual.toDual (compl_compl _)⟩⟩
+  rw [hs, ← toDual_truncatedInf] at h
+  exact h
 
 @[simp] lemma compl_truncatedInf (s : Finset α) (a : α) :
-    (truncatedInf s a)ᶜ = truncatedSup sᶜˢ aᶜ := map_truncatedInf (OrderIso.compl α) _ _
+    (truncatedInf s a)ᶜ = truncatedSup sᶜˢ aᶜ := by
+  apply OrderDual.toDual.injective
+  have h := map_truncatedInf (OrderIso.compl α) s a
+  change OrderDual.toDual (truncatedInf s a)ᶜ =
+    (s.map (OrderIso.compl α).toEquiv.toEmbedding).truncatedInf (OrderDual.toDual aᶜ) at h
+  have hs : s.map (OrderIso.compl α).toEquiv.toEmbedding =
+      sᶜˢ.map OrderDual.toDual.toEmbedding := by
+    ext x
+    rw [← OrderDual.toDual_ofDual x]
+    simp only [mem_map, Equiv.coe_toEmbedding, RelIso.coe_fn_toEquiv, mem_compls,
+      OrderDual.toDual_inj, exists_eq_right]
+    exact ⟨fun ⟨y, hy, hyx⟩ => by rwa [← OrderDual.toDual.injective hyx, compl_compl],
+      fun hx => ⟨(OrderDual.ofDual x)ᶜ, hx, congrArg OrderDual.toDual (compl_compl _)⟩⟩
+  rw [hs, ← toDual_truncatedSup] at h
+  exact h
 
 end BooleanAlgebra
 

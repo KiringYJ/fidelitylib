@@ -1250,7 +1250,37 @@ end
 
 open OrderDual
 
-instance : PseudoMetricSpace αᵒᵈ := ‹_›
+instance : PseudoMetricSpace αᵒᵈ where
+  dist x y := dist (ofDual x) (ofDual y)
+  dist_self x := dist_self (ofDual x)
+  dist_comm x y := dist_comm (ofDual x) (ofDual y)
+  dist_triangle x y z := dist_triangle (ofDual x) (ofDual y) (ofDual z)
+  edist x y := edist (ofDual x) (ofDual y)
+  edist_dist x y := edist_dist (ofDual x) (ofDual y)
+  toUniformSpace := inferInstance
+  uniformity_dist := by
+    change Filter.comap (Prod.map ofDual ofDual) (𝓤 α) = _
+    rw [PseudoMetricSpace.uniformity_dist, Filter.comap_iInf]
+    refine iInf_congr fun ε => ?_
+    rw [Filter.comap_iInf]
+    refine iInf_congr fun _ => ?_
+    exact Filter.comap_principal
+  toBornology := inferInstance
+  cobounded_sets := by
+    change (Filter.comap ofDual (Bornology.cobounded α)).sets = _
+    ext s
+    rw [Filter.mem_sets, Filter.mem_comap]
+    simp only [Set.mem_ofPred_eq]
+    constructor
+    · rintro ⟨t, ht, hts⟩
+      rw [← Filter.mem_sets, PseudoMetricSpace.cobounded_sets] at ht
+      obtain ⟨C, hC⟩ := ht
+      exact ⟨C, fun x hx y hy =>
+        hC (ofDual x) (fun h => hx (hts h)) (ofDual y) (fun h => hy (hts h))⟩
+    · rintro ⟨C, hC⟩
+      refine ⟨toDual ⁻¹' s, ?_, fun x hx => hx⟩
+      rw [← Filter.mem_sets, PseudoMetricSpace.cobounded_sets]
+      exact ⟨C, fun x hx y hy => hC (toDual x) hx (toDual y) hy⟩
 
 section
 

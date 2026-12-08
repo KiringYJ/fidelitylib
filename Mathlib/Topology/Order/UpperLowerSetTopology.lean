@@ -178,12 +178,14 @@ end WithLowerSet
 The Upper Set topology is homeomorphic to the Lower Set topology on the dual order
 -/
 def WithUpperSet.toDualHomeomorph [Preorder α] : WithUpperSet α ≃ₜ WithLowerSet αᵒᵈ where
-  toFun := OrderDual.toDual
-  invFun := OrderDual.ofDual
-  left_inv := OrderDual.toDual_ofDual
-  right_inv := OrderDual.ofDual_toDual
-  continuous_toFun := continuous_coinduced_rng
-  continuous_invFun := continuous_coinduced_rng
+  toFun a := WithLowerSet.toLowerSet (OrderDual.toDual (WithUpperSet.ofUpperSet a))
+  invFun a := WithUpperSet.toUpperSet (OrderDual.ofDual (WithLowerSet.ofLowerSet a))
+  left_inv _ := rfl
+  right_inv _ := rfl
+  continuous_toFun := continuous_def.2 fun _ hs _ _ hab ha =>
+    hs (OrderDual.toDual_le_toDual.mpr hab) ha
+  continuous_invFun := continuous_def.2 fun _ hs _ _ hab ha =>
+    hs (OrderDual.ofDual_le_ofDual.mpr hab) ha
 
 /-- Prop-valued mixin for an ordered topological space to be
 The upper set topology is the topology where the open sets are the upper sets. In general the upper
@@ -226,9 +228,14 @@ lemma topology_eq : ‹_› = upperSet α := topology_eq_upperSetTopology
 
 variable {α}
 
-set_option backward.isDefEq.respectTransparency false in
 instance _root_.OrderDual.instIsLowerSet : Topology.IsLowerSet αᵒᵈ where
-  topology_eq_lowerSetTopology := by ext; rw [IsUpperSet.topology_eq α]
+  topology_eq_lowerSetTopology := by
+    ext s
+    change (∃ t, IsOpen t ∧ OrderDual.ofDual ⁻¹' t = s) ↔ IsLowerSet s
+    rw [IsUpperSet.topology_eq α]
+    refine ⟨?_, fun hs => ⟨OrderDual.toDual ⁻¹' s, fun _ _ hab hx => hs hab hx, rfl⟩⟩
+    rintro ⟨t, ht, rfl⟩ a b hab ha
+    exact ht hab ha
 
 /-- If `α` is equipped with the upper set topology, then it is homeomorphic to
 `WithUpperSet α`. -/
@@ -332,9 +339,14 @@ lemma topology_eq : ‹_› = lowerSet α := topology_eq_lowerSetTopology
 
 variable {α}
 
-set_option backward.isDefEq.respectTransparency false in
 instance _root_.OrderDual.instIsUpperSet : Topology.IsUpperSet αᵒᵈ where
-  topology_eq_upperSetTopology := by ext; rw [IsLowerSet.topology_eq α]
+  topology_eq_upperSetTopology := by
+    ext s
+    change (∃ t, IsOpen t ∧ OrderDual.ofDual ⁻¹' t = s) ↔ IsUpperSet s
+    rw [IsLowerSet.topology_eq α]
+    refine ⟨?_, fun hs => ⟨OrderDual.toDual ⁻¹' s, fun _ _ hab hx => hs hab hx, rfl⟩⟩
+    rintro ⟨t, ht, rfl⟩ a b hab ha
+    exact ht hab ha
 
 /-- If `α` is equipped with the lower set topology, then it is homeomorphic to `WithLowerSet α`. -/
 def WithLowerSetHomeomorph : WithLowerSet α ≃ₜ α :=
@@ -342,13 +354,18 @@ def WithLowerSetHomeomorph : WithLowerSet α ≃ₜ α :=
 
 lemma isOpen_iff_isLowerSet : IsOpen s ↔ IsLowerSet s := by rw [topology_eq α]; rfl
 
-instance toAlexandrovDiscrete : AlexandrovDiscrete α := IsUpperSet.toAlexandrovDiscrete (α := αᵒᵈ)
+instance toAlexandrovDiscrete : AlexandrovDiscrete α where
+  isOpen_sInter S := by simpa only [isOpen_iff_isLowerSet] using isLowerSet_sInter (α := α)
 
 lemma isClosed_iff_isUpper : IsClosed s ↔ IsUpperSet s := by
   rw [← isOpen_compl_iff, isOpen_iff_isLowerSet, isUpperSet_compl.symm, compl_compl]
 
-lemma closure_eq_upperClosure {s : Set α} : closure s = upperClosure s :=
-  IsUpperSet.closure_eq_lowerClosure (α := αᵒᵈ)
+lemma closure_eq_upperClosure {s : Set α} : closure s = upperClosure s := by
+  rw [subset_antisymm_iff]
+  refine ⟨?_, upperClosure_min subset_closure (isClosed_iff_isUpper.1 isClosed_closure)⟩
+  · apply closure_minimal subset_upperClosure
+    rw [isClosed_iff_isUpper]
+    exact UpperSet.upper (upperClosure s)
 
 /--
 The closure of a singleton `{a}` in the lower set topology is the right-closed left-infinite
@@ -389,13 +406,15 @@ open OrderDual
 
 protected lemma monotone_iff_continuous [TopologicalSpace α] [TopologicalSpace β]
     [Topology.IsLowerSet α] [Topology.IsLowerSet β] {f : α → β} : Monotone f ↔ Continuous f := by
-  rw [← monotone_dual_iff]
-  exact IsUpperSet.monotone_iff_continuous (α := αᵒᵈ) (β := βᵒᵈ)
-    (f := (toDual ∘ f ∘ ofDual : αᵒᵈ → βᵒᵈ))
+  rw [← monotone_dual_iff, IsUpperSet.monotone_iff_continuous (α := αᵒᵈ) (β := βᵒᵈ)]
+  exact ⟨fun hf => continuous_ofDual.comp (hf.comp continuous_toDual),
+    fun hf => continuous_toDual.comp (hf.comp continuous_ofDual)⟩
 
 lemma monotone_to_lowerTopology_continuous [TopologicalSpace α] [TopologicalSpace β]
     [Topology.IsLowerSet α] [IsLower β] {f : α → β} (hf : Monotone f) : Continuous f :=
-  IsUpperSet.monotone_to_upperTopology_continuous (α := αᵒᵈ) (β := βᵒᵈ) hf.dual
+  continuous_ofDual.comp
+    ((IsUpperSet.monotone_to_upperTopology_continuous (α := αᵒᵈ) (β := βᵒᵈ) hf.dual).comp
+      continuous_toDual)
 
 lemma lowerSet_le_lower {t₁ t₂ : TopologicalSpace α} [@Topology.IsLowerSet α t₁ _]
     [@IsLower α t₂ _] : t₁ ≤ t₂ := fun s hs => by
@@ -406,14 +425,45 @@ end maps
 
 end IsLowerSet
 
-lemma isUpperSet_orderDual [Preorder α] [TopologicalSpace α] :
+lemma isUpperSet_orderDual [Preorder α] [t : TopologicalSpace α] :
     Topology.IsUpperSet αᵒᵈ ↔ Topology.IsLowerSet α := by
   constructor
-  · apply OrderDual.instIsLowerSet
-  · apply OrderDual.instIsUpperSet
+  · intro h
+    refine ⟨?_⟩
+    have heq : TopologicalSpace.induced OrderDual.toDual
+        (TopologicalSpace.induced OrderDual.ofDual t) = t := by
+      rw [induced_compose]; exact induced_id
+    rw [← heq]
+    change TopologicalSpace.induced OrderDual.toDual (OrderDual.instTopologicalSpace (X := α)) =
+      lowerSet α
+    rw [h.topology_eq_upperSetTopology]
+    ext s
+    change (∃ u, IsUpperSet u ∧ OrderDual.toDual ⁻¹' u = s) ↔ IsLowerSet s
+    refine ⟨?_, fun hs => ⟨OrderDual.ofDual ⁻¹' s, fun _ _ hab hx => hs hab hx, rfl⟩⟩
+    rintro ⟨u, hu, rfl⟩ a b hab ha
+    exact hu hab ha
+  · intro _
+    exact OrderDual.instIsUpperSet
 
-lemma isLowerSet_orderDual [Preorder α] [TopologicalSpace α] :
-    Topology.IsLowerSet αᵒᵈ ↔ Topology.IsUpperSet α := isUpperSet_orderDual.symm
+lemma isLowerSet_orderDual [Preorder α] [t : TopologicalSpace α] :
+    Topology.IsLowerSet αᵒᵈ ↔ Topology.IsUpperSet α := by
+  constructor
+  · intro h
+    refine ⟨?_⟩
+    have heq : TopologicalSpace.induced OrderDual.toDual
+        (TopologicalSpace.induced OrderDual.ofDual t) = t := by
+      rw [induced_compose]; exact induced_id
+    rw [← heq]
+    change TopologicalSpace.induced OrderDual.toDual (OrderDual.instTopologicalSpace (X := α)) =
+      upperSet α
+    rw [h.topology_eq_lowerSetTopology]
+    ext s
+    change (∃ u, IsLowerSet u ∧ OrderDual.toDual ⁻¹' u = s) ↔ IsUpperSet s
+    refine ⟨?_, fun hs => ⟨OrderDual.ofDual ⁻¹' s, fun _ _ hab hx => hs hab hx, rfl⟩⟩
+    rintro ⟨u, hu, rfl⟩ a b hab ha
+    exact hu hab ha
+  · intro _
+    exact OrderDual.instIsLowerSet
 
 namespace WithUpperSet
 variable [Preorder α] [Preorder β] [Preorder γ]

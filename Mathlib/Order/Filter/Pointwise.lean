@@ -267,8 +267,13 @@ end InvolutiveInv
 
 @[to_additive (attr := simp)]
 lemma inv_atTop {G : Type*} [CommGroup G] [Preorder G] [IsOrderedMonoid G] :
-    (atTop : Filter G)⁻¹ = atBot :=
-  (OrderIso.inv G).map_atTop
+    (atTop : Filter G)⁻¹ = atBot := by
+  change map (Equiv.inv G) atTop = atBot
+  rw [← comap_equiv_symm (Equiv.inv G), atTop, atBot, comap_iInf, ← (Equiv.inv G).iInf_comp]
+  apply iInf_congr; intro a
+  rw [comap_principal]
+  congr 1; ext x
+  simp only [mem_preimage, mem_Ici, mem_Iic, Equiv.inv_symm, Equiv.inv_apply, inv_le_inv_iff]
 
 /-! ### Filter addition/multiplication -/
 

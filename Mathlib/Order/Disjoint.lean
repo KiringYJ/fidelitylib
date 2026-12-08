@@ -277,7 +277,8 @@ theorem Codisjoint.inf_right (hb : Codisjoint a b) (hc : Codisjoint a c) : Codis
   codisjoint_inf_right.2 ⟨hb, hc⟩
 
 theorem Codisjoint.left_le_of_le_inf_right (h : a ⊓ b ≤ c) (hd : Codisjoint b c) : a ≤ c :=
-  @Disjoint.left_le_of_le_sup_right αᵒᵈ _ _ _ _ _ h hd.symm
+  Disjoint.left_le_of_le_sup_right (a := OrderDual.toDual c) (b := OrderDual.toDual a)
+    (c := OrderDual.toDual b) h (fun _ h₁ h₂ ↦ hd h₂ h₁)
 
 theorem Codisjoint.left_le_of_le_inf_left (h : b ⊓ a ≤ c) (hd : Codisjoint b c) : a ≤ c :=
   hd.left_le_of_le_inf_right <| by rwa [inf_comm]
@@ -291,17 +292,17 @@ open OrderDual
 @[to_dual]
 theorem Disjoint.dual [PartialOrder α] [OrderBot α] {a b : α} :
     Disjoint a b → Codisjoint (toDual a) (toDual b) :=
-  id
+  fun h _ h₁ h₂ ↦ h h₁ h₂
 
 @[to_dual (attr := simp, grind =)]
 theorem disjoint_toDual_iff [PartialOrder α] [OrderTop α] {a b : α} :
     Disjoint (toDual a) (toDual b) ↔ Codisjoint a b :=
-  Iff.rfl
+  ⟨fun h _ h₁ h₂ ↦ h (x := toDual _) h₁ h₂, fun h _ h₁ h₂ ↦ h (x := ofDual _) h₁ h₂⟩
 
 @[to_dual (attr := simp, grind =)]
 theorem disjoint_ofDual_iff [PartialOrder α] [OrderBot α] {a b : αᵒᵈ} :
     Disjoint (ofDual a) (ofDual b) ↔ Codisjoint a b :=
-  Iff.rfl
+  ⟨fun h _ h₁ h₂ ↦ h (x := ofDual _) h₁ h₂, fun h _ h₁ h₂ ↦ h (x := toDual _) h₁ h₂⟩
 
 section DistribLattice
 
@@ -345,10 +346,10 @@ protected theorem symm (h : IsCompl x y) : IsCompl y x :=
 lemma _root_.isCompl_comm : IsCompl x y ↔ IsCompl y x := ⟨IsCompl.symm, IsCompl.symm⟩
 
 theorem dual (h : IsCompl x y) : IsCompl (toDual x) (toDual y) :=
-  ⟨h.2, h.1⟩
+  ⟨disjoint_toDual_iff.mpr h.2, codisjoint_toDual_iff.mpr h.1⟩
 
 theorem ofDual {a b : αᵒᵈ} (h : IsCompl a b) : IsCompl (ofDual a) (ofDual b) :=
-  ⟨h.2, h.1⟩
+  ⟨disjoint_ofDual_iff.mpr h.2, codisjoint_ofDual_iff.mpr h.1⟩
 
 end BoundedPartialOrder
 
@@ -402,7 +403,7 @@ theorem le_right_iff (h : IsCompl x y) : z ≤ y ↔ Disjoint z x :=
   h.symm.le_left_iff
 
 theorem left_le_iff (h : IsCompl x y) : x ≤ z ↔ Codisjoint z y :=
-  h.dual.le_left_iff
+  (h.dual.le_left_iff (z := toDual z)).trans disjoint_toDual_iff
 
 theorem right_le_iff (h : IsCompl x y) : y ≤ z ↔ Codisjoint z x :=
   h.symm.left_le_iff
@@ -445,8 +446,10 @@ protected theorem disjoint_iff [OrderBot α] [OrderBot β] {x y : α × β} :
 
 @[grind =]
 protected theorem codisjoint_iff [OrderTop α] [OrderTop β] {x y : α × β} :
-    Codisjoint x y ↔ Codisjoint x.1 y.1 ∧ Codisjoint x.2 y.2 :=
-  @Prod.disjoint_iff αᵒᵈ βᵒᵈ _ _ _ _ _ _
+    Codisjoint x y ↔ Codisjoint x.1 y.1 ∧ Codisjoint x.2 y.2 := by
+  refine ⟨fun h ↦ ⟨fun a hx hy ↦ (@h (a, ⊤) ⟨hx, le_top⟩ ⟨hy, le_top⟩).1,
+    fun b hx hy ↦ (@h (⊤, b) ⟨le_top, hx⟩ ⟨le_top, hy⟩).2⟩,
+    fun ⟨ha, hb⟩ z hza hzb ↦ ⟨ha hza.1 hzb.1, hb hza.2 hzb.2⟩⟩
 
 @[grind =]
 protected theorem isCompl_iff [BoundedOrder α] [BoundedOrder β] {x y : α × β} :
@@ -479,10 +482,10 @@ theorem eq_top_of_bot_isCompl (h : IsCompl ⊥ x) : x = ⊤ :=
   eq_top_of_isCompl_bot h.symm
 
 theorem eq_bot_of_isCompl_top (h : IsCompl x ⊤) : x = ⊥ :=
-  eq_top_of_isCompl_bot h.dual
+  (toDual_eq_top _).mp (eq_top_of_isCompl_bot h.dual)
 
 theorem eq_bot_of_top_isCompl (h : IsCompl ⊤ x) : x = ⊥ :=
-  eq_top_of_bot_isCompl h.dual
+  (toDual_eq_top _).mp (eq_top_of_bot_isCompl h.dual)
 
 end
 
@@ -540,8 +543,8 @@ variable [Lattice α] [BoundedOrder α] [ComplementedLattice α]
 
 instance : ComplementedLattice αᵒᵈ :=
   ⟨fun a ↦
-    let ⟨b, hb⟩ := exists_isCompl (show α from a)
-    ⟨b, hb.dual⟩⟩
+    let ⟨b, hb⟩ := exists_isCompl (ofDual a)
+    ⟨toDual b, hb.dual⟩⟩
 
 end ComplementedLattice
 

@@ -76,8 +76,13 @@ theorem MonovaryOn.sum_smul_sum_le_card_smul_sum (hfg : MonovaryOn f g s) :
 other is antitone), the scalar product of their sum is less than the size of the set times their
 scalar product. -/
 theorem AntivaryOn.card_smul_sum_le_sum_smul_sum (hfg : AntivaryOn f g s) :
-    #s • ∑ i ∈ s, f i • g i ≤ (∑ i ∈ s, f i) • ∑ i ∈ s, g i :=
-  hfg.dual_right.sum_smul_sum_le_card_smul_sum
+    #s • ∑ i ∈ s, f i • g i ≤ (∑ i ∈ s, f i) • ∑ i ∈ s, g i := by
+  have h := hfg.dual_right.sum_smul_sum_le_card_smul_sum
+  let e : β →+ βᵒᵈ := ⟨⟨OrderDual.toDual, rfl⟩, fun _ _ => rfl⟩
+  have he : ∀ x, e x = OrderDual.toDual x := fun _ => rfl
+  simp_rw [Function.comp_apply, ← toDual_smul, ← he, ← map_sum e, he, ← toDual_smul,
+    OrderDual.toDual_le_toDual] at h
+  exact h
 
 variable [Fintype ι]
 
@@ -93,7 +98,7 @@ other is antitone), the scalar product of their sum is less than the size of the
 scalar product. -/
 theorem Antivary.card_smul_sum_le_sum_smul_sum (hfg : Antivary f g) :
     Fintype.card ι • ∑ i, f i • g i ≤ (∑ i, f i) • ∑ i, g i :=
-  (hfg.dual_right.monovaryOn _).sum_smul_sum_le_card_smul_sum
+  (hfg.antivaryOn _).card_smul_sum_le_sum_smul_sum
 
 end SMul
 

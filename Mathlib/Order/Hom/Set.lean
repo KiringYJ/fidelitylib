@@ -221,14 +221,16 @@ instance unique_of_wellFoundedLT [LinearOrder α] [WellFoundedLT α] : Unique (�
 instance subsingleton_of_wellFoundedGT [LinearOrder α] [WellFoundedGT α] [Preorder β] :
     Subsingleton (α ≃o β) := by
   refine ⟨fun f g ↦ ?_⟩
-  change f.dual.dual = g.dual.dual
-  rw [Subsingleton.elim f.dual]
+  have h : f.dual = g.dual := Subsingleton.elim _ _
+  ext x
+  exact OrderDual.toDual_inj.mp (congrFun (congrArg DFunLike.coe h) (OrderDual.toDual x))
 
 instance subsingleton_of_wellFoundedGT' [LinearOrder β] [WellFoundedGT β] [Preorder α] :
     Subsingleton (α ≃o β) := by
   refine ⟨fun f g ↦ ?_⟩
-  change f.dual.dual = g.dual.dual
-  rw [Subsingleton.elim f.dual]
+  have h : f.dual = g.dual := Subsingleton.elim _ _
+  ext x
+  exact OrderDual.toDual_inj.mp (congrFun (congrArg DFunLike.coe h) (OrderDual.toDual x))
 
 instance unique_of_wellFoundedGT [LinearOrder α] [WellFoundedGT α] : Unique (α ≃o α) := Unique.mk' _
 

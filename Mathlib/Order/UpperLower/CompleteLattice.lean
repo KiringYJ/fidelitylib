@@ -93,12 +93,24 @@ instance : PartialOrder (UpperSet α) :=
 
 instance completeLattice : CompleteLattice (UpperSet α) :=
   (toDual.injective.comp SetLike.coe_injective).completeLattice _
-    .rfl .rfl (fun _ _ ↦ rfl) (fun _ _ ↦ rfl) (fun _ ↦ rfl) (fun _ ↦ rfl) rfl rfl
+    .rfl .rfl (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
+    (fun S ↦ by
+      change toDual (⨅ s ∈ S, (s : Set α)) = ⨆ a ∈ S, toDual (a : Set α)
+      simp only [toDual_iInf])
+    (fun S ↦ by
+      change toDual (⨆ s ∈ S, (s : Set α)) = ⨅ a ∈ S, toDual (a : Set α)
+      simp only [toDual_iSup])
+    rfl rfl
 
 instance completelyDistribLattice : CompletelyDistribLattice (UpperSet α) :=
   .ofMinimalAxioms <|
     (toDual.injective.comp SetLike.coe_injective).completelyDistribLatticeMinimalAxioms .of _
-      (fun _ ↦ rfl) (fun _ ↦ rfl)
+      (fun S ↦ by
+        change toDual (⨅ s ∈ S, (s : Set α)) = ⨆ a ∈ S, toDual (a : Set α)
+        simp only [toDual_iInf])
+      (fun S ↦ by
+        change toDual (⨆ s ∈ S, (s : Set α)) = ⨅ a ∈ S, toDual (a : Set α)
+        simp only [toDual_iSup])
 
 @[to_dual existing]
 instance _root_.LowerSet.instPartialOrder : PartialOrder (LowerSet α) :=

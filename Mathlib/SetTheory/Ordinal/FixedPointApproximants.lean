@@ -256,94 +256,150 @@ def gfpApprox (a : Ordinal.{u}) : α :=
   x ⊓ ⨅ b < a, f (gfpApprox b)
 termination_by a
 
--- By unsealing these recursive definitions we can relate them
--- by definitional equality
-unseal gfpApprox lfpApprox
+private theorem toDual_gfpApprox (f : α →o α) (x : α) (a : Ordinal.{u}) :
+    OrderDual.toDual (gfpApprox f x a) = lfpApprox f.dual (OrderDual.toDual x) a := by
+  induction a using WellFoundedLT.induction with
+  | ind a ih =>
+    rw [gfpApprox, lfpApprox, toDual_inf, toDual_iInf]
+    congr 1
+    apply iSup_congr; intro b
+    rw [toDual_iInf]
+    apply iSup_congr; intro hba
+    exact congrArg f.dual (ih b hba)
 
-theorem gfpApprox_zero : gfpApprox f x 0 = x := by
-  exact lfpApprox_zero f.dual
+theorem gfpApprox_zero : gfpApprox f x 0 = x :=
+  OrderDual.toDual.injective <| (toDual_gfpApprox f x 0).trans (lfpApprox_zero f.dual)
 
-theorem gfpApprox_anti_right : Antitone (gfpApprox f x) :=
-  lfpApprox_mono_right f.dual
+theorem gfpApprox_anti_right : Antitone (gfpApprox f x) := fun _ _ h =>
+  OrderDual.toDual_le_toDual.1 <| by
+    rw [toDual_gfpApprox, toDual_gfpApprox]
+    exact lfpApprox_mono_right f.dual h
 
 @[deprecated (since := "2026-03-30")] alias gfpApprox_antitone := gfpApprox_anti_right
 
 theorem gfpApprox_le {a : Ordinal} : gfpApprox f x a ≤ x :=
-  le_lfpApprox f.dual
+  OrderDual.toDual_le_toDual.1 <| (toDual_gfpApprox f x a).symm ▸ le_lfpApprox f.dual
 
 theorem gfpApprox_add_one (hx : f x ≤ x) (a : Ordinal) :
     gfpApprox f x (a + 1) = f (gfpApprox f x a) :=
-  lfpApprox_add_one f.dual hx a
+  OrderDual.toDual.injective <| by
+    rw [toDual_gfpApprox, lfpApprox_add_one f.dual (x := OrderDual.toDual x) hx a,
+      ← toDual_gfpApprox]
+    rfl
 
 theorem gfpApprox_le_apply_gfpApprox_of_lt {a b : Ordinal} (h : a < b) :
     gfpApprox f x b ≤ f (gfpApprox f x a) :=
-  apply_lfpApprox_le_lfpApprox_of_lt f.dual h
+  OrderDual.toDual_le_toDual.1 <| by
+    rw [toDual_gfpApprox]
+    exact (congrArg f.dual (toDual_gfpApprox f x a)).trans_le
+      (apply_lfpApprox_le_lfpApprox_of_lt f.dual h)
 
 theorem gfpApprox_of_isSuccLimit {a : Ordinal} (ha : Order.IsSuccLimit a) :
     gfpApprox f x a = ⨅ b : Set.Iio a, gfpApprox f x b :=
-  lfpApprox_of_isSuccLimit f.dual ha
+  OrderDual.toDual.injective <| by
+    rw [toDual_gfpApprox, lfpApprox_of_isSuccLimit f.dual ha, toDual_iInf]
+    apply iSup_congr; intro b; exact (toDual_gfpApprox f x b).symm
 
-theorem gfpApprox_mono_left : Monotone (gfpApprox : (α →o α) → _) := by
-  intro f g h
-  have : g.dual ≤ f.dual := h
-  exact lfpApprox_mono_left this
+theorem gfpApprox_mono_left : Monotone (gfpApprox : (α →o α) → _) := fun _ _ h x a =>
+  OrderDual.toDual_le_toDual.1 <| by
+    rw [toDual_gfpApprox, toDual_gfpApprox]
+    exact lfpApprox_mono_left (fun y => OrderDual.toDual_le_toDual.2 (h (OrderDual.ofDual y))) _ _
 
-theorem gfpApprox_mono_mid : Monotone (gfpApprox f) :=
-  fun _ _ h => lfpApprox_mono_mid f.dual h
+theorem gfpApprox_mono_mid : Monotone (gfpApprox f) := fun _ _ h a =>
+  OrderDual.toDual_le_toDual.1 <| by
+    rw [toDual_gfpApprox, toDual_gfpApprox]
+    exact lfpApprox_mono_mid f.dual (OrderDual.toDual_le_toDual.2 h) a
 
 /-- The approximations of the greatest fixed point stabilize at a fixed point of `f` -/
 theorem gfpApprox_eq_of_mem_fixedPoints {a b : Ordinal} (h_ab : a ≤ b)
     (h : gfpApprox f x a ∈ fixedPoints f) : gfpApprox f x b = gfpApprox f x a :=
-  lfpApprox_eq_of_mem_fixedPoints f.dual h_ab h
+  OrderDual.toDual.injective <| by
+    rw [toDual_gfpApprox, toDual_gfpApprox]
+    exact lfpApprox_eq_of_mem_fixedPoints f.dual h_ab <|
+      (toDual_gfpApprox f x a) ▸ congrArg OrderDual.toDual h
 
 theorem gfpApprox_eq_all_of_fixedPoint (hx : f x ≤ x) :
-    (∀ o, gfpApprox f x o = x) ↔ f x = x :=
-  lfpApprox_eq_all_of_fixedPoint f.dual hx
+    (∀ o, gfpApprox f x o = x) ↔ f x = x := by
+  have h := lfpApprox_eq_all_of_fixedPoint f.dual (x := OrderDual.toDual x) hx
+  simp_rw [← toDual_gfpApprox, OrderDual.toDual_inj] at h
+  exact h.trans OrderDual.toDual_inj
 
 lemma gfpApprox_mem_fixedPoints_of_eq (hx : f x ≤ x) (hab : a < b) (hac : a ≤ c)
-    (hf : gfpApprox f x a = gfpApprox f x b) : gfpApprox f x c ∈ fixedPoints f :=
-  lfpApprox_mem_fixedPoints_of_eq f.dual hx hab hac hf
+    (hf : gfpApprox f x a = gfpApprox f x b) : gfpApprox f x c ∈ fixedPoints f := by
+  have h := lfpApprox_mem_fixedPoints_of_eq f.dual (x := OrderDual.toDual x) hx hab hac
+    (by rw [← toDual_gfpApprox, ← toDual_gfpApprox, hf])
+  rw [← toDual_gfpApprox] at h
+  exact OrderDual.toDual.injective h
 
 theorem gfpApprox_eq_of_fixedPoint_or_zero (hx : f x ≤ x) (o : Ordinal) :
-    gfpApprox f x o = x ↔ f x = x ∨ o = 0 :=
-  lfpApprox_eq_of_fixedPoint_or_zero f.dual hx o
+    gfpApprox f x o = x ↔ f x = x ∨ o = 0 := by
+  have h := lfpApprox_eq_of_fixedPoint_or_zero f.dual (x := OrderDual.toDual x) hx o
+  simp_rw [← toDual_gfpApprox, OrderDual.toDual_inj] at h
+  exact h.trans (or_congr_left OrderDual.toDual_inj)
 
 /-- There are distinct indices smaller than the successor of the domain's cardinality
 yielding the same value -/
 theorem exists_gfpApprox_eq_gfpApprox : ∃ a < ord <| succ #α, ∃ b < ord <| succ #α,
-    a ≠ b ∧ gfpApprox f x a = gfpApprox f x b :=
-  exists_lfpApprox_eq_lfpApprox f.dual x
+    a ≠ b ∧ gfpApprox f x a = gfpApprox f x b := by
+  have h := exists_lfpApprox_eq_lfpApprox f.dual (OrderDual.toDual x)
+  simp_rw [Cardinal.mk_congr OrderDual.ofDual, ← toDual_gfpApprox, OrderDual.toDual_inj] at h
+  exact h
 
 /-- The approximation at the index of the successor of the domain's cardinality is a fixed point -/
 lemma gfpApprox_ord_mem_fixedPoint (hx : f x ≤ x) :
-    gfpApprox f x (ord <| succ #α) ∈ fixedPoints f :=
-  lfpApprox_ord_mem_fixedPoint f.dual hx
+    gfpApprox f x (ord <| succ #α) ∈ fixedPoints f := by
+  have h := lfpApprox_ord_mem_fixedPoint f.dual (x := OrderDual.toDual x) hx
+  rw [Cardinal.mk_congr OrderDual.ofDual, ← toDual_gfpApprox] at h
+  exact OrderDual.toDual.injective h
 
 /-- Every value of the approximation is greater or equal than every fixed point of `f`
 less or equal than the initial value -/
 lemma le_gfpApprox_of_mem_fixedPoints {a : α}
     (ha : a ∈ fixedPoints f) (hax : a ≤ x) (i : Ordinal) : a ≤ gfpApprox f x i :=
-  lfpApprox_le_of_mem_fixedPoints f.dual ha hax i
+  OrderDual.toDual_le_toDual.1 <| by
+    rw [toDual_gfpApprox]
+    exact lfpApprox_le_of_mem_fixedPoints f.dual (congrArg OrderDual.toDual ha)
+      (OrderDual.toDual_le_toDual.2 hax) i
 
 /-- The approximation sequence converges at the successor of the domain's cardinality
 to the greatest fixed point if starting from `⊥` -/
 theorem gfpApprox_ord_eq_gfp : gfpApprox f ⊤ (ord <| succ #α) = f.gfp :=
-  lfpApprox_ord_eq_lfp f.dual
+  OrderDual.toDual.injective <| by
+    rw [toDual_gfpApprox, ← Cardinal.mk_congr OrderDual.ofDual]
+    exact lfpApprox_ord_eq_lfp f.dual
 
 /-- Some approximation of the least fixed point starting from `⊤` is the greatest fixed point. -/
-theorem gfp_mem_range_gfpApprox : f.gfp ∈ Set.range (gfpApprox f ⊤) :=
-  lfp_mem_range_lfpApprox f.dual
+theorem gfp_mem_range_gfpApprox : f.gfp ∈ Set.range (gfpApprox f ⊤) := by
+  obtain ⟨a, ha⟩ := lfp_mem_range_lfpApprox f.dual
+  exact ⟨a, OrderDual.toDual.injective <| (toDual_gfpApprox f ⊤ a).trans ha⟩
 
 /-- If `gfpApprox f x a` is a fixed point, then the infimum of the whole
 ordinal-indexed sequence equals the value at `a`. -/
 lemma iInf_gfpApprox_eq_of_mem_fixedPoints (hf : gfpApprox f x a ∈ fixedPoints f) :
     ⨅ i : Ordinal, gfpApprox f x i = gfpApprox f x a :=
-  iSup_lfpApprox_eq_of_mem_fixedPoints f.dual hf
+  OrderDual.toDual.injective <| by
+    rw [toDual_iInf, toDual_gfpApprox]
+    simpa only [toDual_gfpApprox] using
+      iSup_lfpApprox_eq_of_mem_fixedPoints f.dual <|
+        (toDual_gfpApprox f x a) ▸ congrArg OrderDual.toDual hf
 
 /-- The ordinal-indexed infimum of `gfpApprox` equals `prevFixed`: the greatest fixed point
 less than or equal to `x`. -/
 theorem prevFixed_eq_iInf_gfpApprox (hx : f x ≤ x) :
     (f.prevFixed x hx).val = ⨅ a : Ordinal, gfpApprox f x a :=
-  nextFixed_eq_iSup_lfpApprox f.dual hx
+  OrderDual.toDual.injective <| by
+    have hprev : OrderDual.toDual (f.prevFixed x hx).val =
+        (f.dual.nextFixed (OrderDual.toDual x) hx).val := by
+      apply le_antisymm
+      · exact OrderDual.toDual_le_toDual.2 <|
+          f.le_prevFixed hx (y := ⟨OrderDual.ofDual (f.dual.nextFixed (OrderDual.toDual x) hx).val,
+            OrderDual.toDual.injective (f.dual.nextFixed (OrderDual.toDual x) hx).2⟩)
+            (OrderDual.toDual_le_toDual.1 (f.dual.le_nextFixed hx))
+      · exact f.dual.nextFixed_le hx (y := ⟨OrderDual.toDual (f.prevFixed x hx).val,
+            congrArg OrderDual.toDual (f.prevFixed x hx).2⟩)
+            (OrderDual.toDual_le_toDual.2 (f.prevFixed_le hx))
+    rw [hprev, toDual_iInf]
+    simpa only [toDual_gfpApprox] using
+      nextFixed_eq_iSup_lfpApprox f.dual (x := OrderDual.toDual x) hx
 
 end OrdinalApprox

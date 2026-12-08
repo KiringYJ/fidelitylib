@@ -598,8 +598,8 @@ theorem nonunits_inj {A B : ValuationSubring K} : A.nonunits = B.nonunits ↔ A 
 
 /-- The map on valuation subrings to their nonunits is a dual order embedding. -/
 def nonunitsOrderEmbedding : ValuationSubring K ↪o (NonUnitalSubring K)ᵒᵈ where
-  toFun A := A.nonunits
-  inj' := nonunits_injective
+  toFun A := OrderDual.toDual A.nonunits
+  inj' := OrderDual.toDual.injective.comp nonunits_injective
   map_rel_iff' {_A _B} := nonunits_le_nonunits
 
 variable {A}
@@ -692,8 +692,8 @@ theorem eq_iff_principalUnitGroup {A B : ValuationSubring K} :
 
 /-- The map on valuation subrings to their principal unit groups is an order embedding. -/
 def principalUnitGroupOrderEmbedding : ValuationSubring K ↪o (Subgroup Kˣ)ᵒᵈ where
-  toFun A := A.principalUnitGroup
-  inj' := principalUnitGroup_injective
+  toFun A := OrderDual.toDual A.principalUnitGroup
+  inj' := OrderDual.toDual.injective.comp principalUnitGroup_injective
   map_rel_iff' {_A _B} := principalUnitGroup_le_principalUnitGroup
 
 theorem coe_mem_principalUnitGroup_iff {x : A.unitGroup} :

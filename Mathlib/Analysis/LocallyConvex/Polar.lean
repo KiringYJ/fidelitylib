@@ -90,19 +90,20 @@ theorem polar_gc :
   ⟨fun h _ hx _ hy => h hy _ hx, fun h _ hx _ hy => h hy _ hx⟩
 
 @[simp]
-theorem polar_iUnion {ι} {s : ι → Set E} : B.polar (⋃ i, s i) = ⋂ i, B.polar (s i) :=
-  B.polar_gc.l_iSup
+theorem polar_iUnion {ι} {s : ι → Set E} : B.polar (⋃ i, s i) = ⋂ i, B.polar (s i) := by
+  simpa only [Function.comp_def, ofDual_iSup, OrderDual.ofDual_toDual, Set.iSup_eq_iUnion,
+    Set.iInf_eq_iInter] using congrArg OrderDual.ofDual (B.polar_gc.l_iSup (f := s))
 
 @[simp]
 theorem polar_union {s t : Set E} : B.polar (s ∪ t) = B.polar s ∩ B.polar t :=
-  B.polar_gc.l_sup
+  OrderDual.toDual.injective (B.polar_gc.l_sup (a₁ := s) (a₂ := t))
 
 theorem polar_antitone : Antitone (B.polar : Set E → Set F) :=
   B.polar_gc.monotone_l
 
 @[simp]
 theorem polar_empty : B.polar ∅ = Set.univ :=
-  B.polar_gc.l_bot
+  OrderDual.toDual.injective B.polar_gc.l_bot
 
 @[simp]
 theorem polar_singleton {a : E} : B.polar {a} = { y | ‖B a y‖ ≤ 1 } := le_antisymm

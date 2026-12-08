@@ -390,12 +390,44 @@ end Function.Injective
 
 namespace OrderDual
 
-instance [RatCast K] : RatCast Kᵒᵈ := inferInstanceAs <| RatCast K
-instance [NNRatCast K] : NNRatCast Kᵒᵈ := inferInstanceAs <| NNRatCast K
-instance [DivisionSemiring K] : DivisionSemiring Kᵒᵈ := inferInstanceAs <| DivisionSemiring K
-instance [DivisionRing K] : DivisionRing Kᵒᵈ := inferInstanceAs <| DivisionRing K
-instance [Semifield K] : Semifield Kᵒᵈ := inferInstanceAs <| Semifield K
-instance [Field K] : Field Kᵒᵈ := inferInstanceAs <| Field K
+instance [RatCast K] : RatCast Kᵒᵈ := ⟨fun q => toDual (q : K)⟩
+instance [NNRatCast K] : NNRatCast Kᵒᵈ := ⟨fun q => toDual (q : K)⟩
+instance [DivisionSemiring K] : DivisionSemiring Kᵒᵈ where
+  isUnit_of_ne_zero {a} ha := by
+    obtain ⟨u, hu⟩ := GroupWithZero.isUnit_of_ne_zero (mt (congrArg toDual) ha)
+    exact ⟨⟨toDual u.1, toDual u.2, ext u.3, ext u.4⟩, ext hu⟩
+  nnratCastOfCharZero h q := toDual <|
+    DivisionSemiring.nnratCastOfCharZero (K := K)
+      ⟨fun m n hmn => h.cast_injective (ext hmn)⟩ q
+  nnratCastOfCharZero_mul_den h q := ext <|
+    DivisionSemiring.nnratCastOfCharZero_mul_den (K := K) _ q
+  nnqsmulOfCharZero h q a := toDual <|
+    DivisionSemiring.nnqsmulOfCharZero (K := K)
+      ⟨fun m n hmn => h.cast_injective (ext hmn)⟩ q (ofDual a)
+  nnqsmulOfCharZero_eq_mul h q a := ext <|
+    DivisionSemiring.nnqsmulOfCharZero_eq_mul (K := K) _ q (ofDual a)
+
+instance [DivisionRing K] : DivisionRing Kᵒᵈ where
+  __ := (inferInstance : Ring Kᵒᵈ)
+  __ := (inferInstance : DivisionSemiring Kᵒᵈ)
+  ratCastOfCharZero h q := toDual <|
+    DivisionRing.ratCastOfCharZero (K := K)
+      ⟨fun _ _ hmn => h.cast_injective (ext hmn)⟩ q
+  ratCastOfCharZero_mul_den _ q := ext <|
+    DivisionRing.ratCastOfCharZero_mul_den (K := K) _ q
+  qsmulOfCharZero h q a := toDual <|
+    DivisionRing.qsmulOfCharZero (K := K)
+      ⟨fun _ _ hmn => h.cast_injective (ext hmn)⟩ q (ofDual a)
+  qsmulOfCharZero_eq_mul _ q a := ext <|
+    DivisionRing.qsmulOfCharZero_eq_mul (K := K) _ q (ofDual a)
+
+instance [Semifield K] : Semifield Kᵒᵈ where
+  __ := (inferInstance : CommSemiring Kᵒᵈ)
+  __ := (inferInstance : DivisionSemiring Kᵒᵈ)
+
+instance [Field K] : Field Kᵒᵈ where
+  __ := (inferInstance : CommRing Kᵒᵈ)
+  __ := (inferInstance : DivisionRing Kᵒᵈ)
 
 end OrderDual
 

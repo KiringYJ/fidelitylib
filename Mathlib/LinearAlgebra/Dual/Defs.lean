@@ -375,18 +375,18 @@ theorem dualAnnihilator_gc :
       (OrderDual.toDual ∘ (dualAnnihilator : Submodule R M → Submodule R (Module.Dual R M)))
       (dualCoannihilator ∘ OrderDual.ofDual) := by
   intro a b
-  induction b using OrderDual.rec
+  rw [← OrderDual.toDual_ofDual b]
   simp only [Function.comp_apply, OrderDual.toDual_le_toDual, OrderDual.ofDual_toDual,
     SetLike.le_def, mem_dualAnnihilator, mem_dualCoannihilator]
-  grind
+  exact ⟨fun h _ hx φ hφ => h hφ _ hx, fun h _ hφ x hx => h hx _ hφ⟩
 
 theorem le_dualAnnihilator_iff_le_dualCoannihilator {U : Submodule R (Module.Dual R M)}
     {V : Submodule R M} : U ≤ V.dualAnnihilator ↔ V ≤ U.dualCoannihilator :=
-  (dualAnnihilator_gc R M).le_iff_le
+  (dualAnnihilator_gc R M).le_iff_le (b := OrderDual.toDual U)
 
 @[simp]
 theorem dualAnnihilator_bot : (⊥ : Submodule R M).dualAnnihilator = ⊤ :=
-  (dualAnnihilator_gc R M).l_bot
+  OrderDual.toDual.injective (dualAnnihilator_gc R M).l_bot
 
 @[simp]
 theorem dualAnnihilator_top : (⊤ : Submodule R M).dualAnnihilator = ⊥ := by
@@ -404,7 +404,7 @@ theorem dualAnnihilator_anti {U V : Submodule R M} (hUV : U ≤ V) :
 @[gcongr, mono]
 theorem dualCoannihilator_anti {U V : Submodule R (Module.Dual R M)} (hUV : U ≤ V) :
     V.dualCoannihilator ≤ U.dualCoannihilator :=
-  (dualAnnihilator_gc R M).monotone_u hUV
+  (dualAnnihilator_gc R M).monotone_u (OrderDual.toDual_le_toDual.2 hUV)
 
 theorem le_dualAnnihilator_dualCoannihilator (U : Submodule R M) :
     U ≤ U.dualAnnihilator.dualCoannihilator :=
@@ -412,31 +412,35 @@ theorem le_dualAnnihilator_dualCoannihilator (U : Submodule R M) :
 
 theorem le_dualCoannihilator_dualAnnihilator (U : Submodule R (Module.Dual R M)) :
     U ≤ U.dualCoannihilator.dualAnnihilator :=
-  (dualAnnihilator_gc R M).l_u_le U
+  OrderDual.toDual_le_toDual.1 ((dualAnnihilator_gc R M).l_u_le (OrderDual.toDual U))
 
 theorem dualAnnihilator_dualCoannihilator_dualAnnihilator (U : Submodule R M) :
     U.dualAnnihilator.dualCoannihilator.dualAnnihilator = U.dualAnnihilator :=
-  (dualAnnihilator_gc R M).l_u_l_eq_l U
+  OrderDual.toDual.injective ((dualAnnihilator_gc R M).l_u_l_eq_l U)
 
 theorem dualCoannihilator_dualAnnihilator_dualCoannihilator (U : Submodule R (Module.Dual R M)) :
     U.dualCoannihilator.dualAnnihilator.dualCoannihilator = U.dualCoannihilator :=
-  (dualAnnihilator_gc R M).u_l_u_eq_u U
+  (dualAnnihilator_gc R M).u_l_u_eq_u (OrderDual.toDual U)
 
 theorem dualAnnihilator_sup_eq (U V : Submodule R M) :
     (U ⊔ V).dualAnnihilator = U.dualAnnihilator ⊓ V.dualAnnihilator :=
-  (dualAnnihilator_gc R M).l_sup
+  OrderDual.toDual.injective <| (dualAnnihilator_gc R M).l_sup
 
 theorem dualCoannihilator_sup_eq (U V : Submodule R (Module.Dual R M)) :
     (U ⊔ V).dualCoannihilator = U.dualCoannihilator ⊓ V.dualCoannihilator :=
-  (dualAnnihilator_gc R M).u_inf
+  (dualAnnihilator_gc R M).u_inf (b₁ := OrderDual.toDual U) (b₂ := OrderDual.toDual V)
 
 theorem dualAnnihilator_iSup_eq {ι : Sort*} (U : ι → Submodule R M) :
     (⨆ i : ι, U i).dualAnnihilator = ⨅ i : ι, (U i).dualAnnihilator :=
-  (dualAnnihilator_gc R M).l_iSup
+  OrderDual.toDual.injective <|
+    ((dualAnnihilator_gc R M).l_iSup (f := U)).trans (toDual_iInf _).symm
 
 theorem dualCoannihilator_iSup_eq {ι : Sort*} (U : ι → Submodule R (Module.Dual R M)) :
-    (⨆ i : ι, U i).dualCoannihilator = ⨅ i : ι, (U i).dualCoannihilator :=
-  (dualAnnihilator_gc R M).u_iInf
+    (⨆ i : ι, U i).dualCoannihilator = ⨅ i : ι, (U i).dualCoannihilator := by
+  change (dualCoannihilator ∘ OrderDual.ofDual) (OrderDual.toDual (⨆ i : ι, U i)) =
+    ⨅ i : ι, (dualCoannihilator ∘ OrderDual.ofDual) (OrderDual.toDual (U i))
+  rw [toDual_iSup]
+  exact (dualAnnihilator_gc R M).u_iInf (f := fun i => OrderDual.toDual (U i))
 
 /-- See also `Subspace.dualAnnihilator_inf_eq` for vector subspaces. -/
 theorem sup_dualAnnihilator_le_inf (U V : Submodule R M) :
