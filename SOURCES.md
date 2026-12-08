@@ -259,11 +259,20 @@ Review source-reported claims under the ordinary [intake procedure](#intake-proc
   and with no diffeomorphism to it.
   [Lean proof](https://github.com/manolesc/ExoticFourSphere/blob/5845c7a2c1838138f1b73a862cb7225736977f77/ExoticFourSphere.lean) ·
   [Attribution and sharing permission](https://github.com/manolesc/ExoticFourSphere/blob/5845c7a2c1838138f1b73a862cb7225736977f77/README.md)
+- **Kim Morrison and contributors, `kim-em/exotic-s4`, commit `2578fe30`**.
+  `reference-only`. This project develops a Lean formalization of the Khovanov
+  homology and skein lasagna module argument from the OpenAI preprints.
+  At this revision, `ExoticS4.smooth_poincare_dimension_four_false` still
+  depends on `sorryAx` through the existence of the derived gluing theory and
+  the joint detection inputs.
+  [Formalization plan](https://github.com/kim-em/exotic-s4/blob/2578fe30b65e81c00792126a2c068db768648af8/PLAN.md) ·
+  [Proof status](https://github.com/kim-em/exotic-s4/blob/2578fe30b65e81c00792126a2c068db768648af8/blueprint/admissions.md) ·
+  [Apache-2.0](https://github.com/kim-em/exotic-s4/blob/2578fe30b65e81c00792126a2c068db768648af8/LICENSE)
 
-Andrew Sutherland independently rebuilt and kernel-checked both developments
-at these revisions. His verification includes Lean proofs of the equivalence
-of the two statements used to check the counterexample. This entry covers the
-existence result. [Independent verification](https://math.mit.edu/~drew/exotic4sphere/)
+Andrew Sutherland independently rebuilt and kernel-checked the OpenAI and
+Alpöge developments at the revisions above. His verification includes Lean
+proofs of the equivalence of their two statements of the counterexample.
+[Independent verification](https://math.mit.edu/~drew/exotic4sphere/)
 
 ### Reformalization references
 
