@@ -5,6 +5,10 @@
 This registry records external source identities, recovery priorities, and
 intake provenance. Track migration scope, status, and completion criteria in
 [GitHub Issues](https://github.com/KiringYJ/fidelitylib/issues).
+Issues labeled `recurring` and `source-migration` track successive review and
+migration cycles for a source or a library with multiple sources. Reopen the
+same issue for a new scoped cycle and close it after recording the reviewed
+revisions, dispositions, and verification.
 
 Adding remotes or dependencies, fetching source, copying material, merging,
 committing, and publishing require separate authorization. The `upstream`
@@ -26,6 +30,7 @@ The `v4.34.0` rebase established the shared baseline. Later stable release
 merges are recorded in Git ancestry. The source root `LICENSE` is Apache 2.0.
 Recheck the license and file notices at each import revision.
 [Baseline reconciliation](AI_AGENT_PROJECT.md#mathlib-baseline-reconciliation-workflow)
+· [Recurring tracker #272](https://github.com/KiringYJ/fidelitylib/issues/272)
 
 ### Official Lean toolchain dependency
 
@@ -102,19 +107,30 @@ descendants, compare theorem coverage, and choose a recovery mode.
 | [leanprover-community/add-combi](https://github.com/leanprover-community/add-combi) | Balog--Szemerédi--Gowers and additive VC dimension. Compare convolution and energy with PFR. [Modules](https://github.com/leanprover-community/add-combi/blob/master/AddCombi.lean) | `master` |
 | [qinz1yang/differential-geometry](https://github.com/qinz1yang/differential-geometry) | Evaluate a full in-tree port of the [v0.1.5 snapshot](https://github.com/qinz1yang/differential-geometry/tree/bafefb7ce5ce7e40417641d67e6e95727b7bba1f), including Riemannian geometry, geometric PDEs, Ricci flow, and manifold topology. Map equivalent Mathlib declarations and trace bundled sources. [Apache-2.0](https://github.com/qinz1yang/differential-geometry/blob/bafefb7ce5ce7e40417641d67e6e95727b7bba1f/LICENSE) · [NOTICE](https://github.com/qinz1yang/differential-geometry/blob/bafefb7ce5ce7e40417641d67e6e95727b7bba1f/NOTICE) | `main` |
 | [formal-applied-math/formal-mathfin](https://github.com/formal-applied-math/formal-mathfin) | Stochastic calculus and mathematical finance. Compare Itô and Girsanov APIs and check reduced benchmark statements. [Coverage](https://github.com/formal-applied-math/formal-mathfin/blob/main/README.md) | `main` |
-| [matheconlib/matheconlib](https://github.com/matheconlib/matheconlib) | Microeconomic theory, including strategic and Bayesian games, mechanism design, auctions, choice, and matching. [Coverage](https://github.com/matheconlib/matheconlib#current-coverage) | `main` |
 | [optsuite/optlib](https://github.com/optsuite/optlib) | Canonical Optlib `candidate` for convex analysis, optimality conditions, and convergence of optimization algorithms. Compare existing Mathlib gradient, strong convexity, and cone APIs before selecting missing results. The shared [`Optlib-v4.24` branch snapshot](https://github.com/optsuite/optlib/tree/1ab89cf2c1c46bee690b7a13f0fdf697a491ba38) is a separate porting lead. [Coverage](https://github.com/optsuite/optlib/blob/5da27c5f95aa6a8a45b8c14b968ade4c13ff18c3/README.md#code-explanations) · [Root Apache-2.0 license](https://github.com/optsuite/optlib/blob/5da27c5f95aa6a8a45b8c14b968ade4c13ff18c3/LICENSE) | `main` |
 | [DominikPeters/optlib](https://github.com/DominikPeters/optlib) | Shared-history `candidate` scoped to additions on the fork's diverged `main`, including capped Lindahl equilibria, core and Pareto results, domain-aware subgradients, and KKT conditions for affine inequalities. Audit the fork-specific additions against current Mathlib and canonical Optlib. [Lindahl and KKT modules](https://github.com/DominikPeters/optlib/commit/2b8644c60627342b47732f708ec5d0c79c60fd7e) · [Root Apache-2.0 license](https://github.com/DominikPeters/optlib/blob/2b8644c60627342b47732f708ec5d0c79c60fd7e/LICENSE) | `main` |
 | [YaelDillies/toric](https://github.com/YaelDillies/toric) | toric varieties | `master` |
 | [mcdoll/DynamicalSystems](https://github.com/mcdoll/DynamicalSystems) | Carathéodory ODEs and LaSalle/Lyapunov stability. Compare the flow API. [Modules](https://github.com/mcdoll/DynamicalSystems/blob/main/DynamicalSystems.lean) | `main` |
-| [leanprover-community/physlib](https://github.com/leanprover-community/physlib) | physics-specific formalization library | `master` |
+| [leanprover-community/physlib](https://github.com/leanprover-community/physlib) | physics-specific formalization library. [Recurring tracker #275](https://github.com/KiringYJ/fidelitylib/issues/275) | `master` |
 | [LionSR/QICLean](https://github.com/LionSR/QICLean) | TNLean's quantum-channel, entropy, and spectral library. Compare density matrices and completely positive maps with Physlib. [Modules](https://github.com/LionSR/QICLean/blob/main/QICLean.lean) | `main` |
 | [lecopivo/SciLean](https://github.com/lecopivo/SciLean) | scientific computing and applied-mathematics infrastructure | `master` |
 | [LeanMachineLearning/LML](https://github.com/LeanMachineLearning/LML) | Bregman divergence, subgradients, and KL data processing. Compare `ForMathlib` with Mathlib and `lean-stat-learning-theory`. [Modules](https://github.com/LeanMachineLearning/LML/blob/main/LeanMachineLearning.lean) | `main` |
 | [vihdzp/combinatorial-games](https://github.com/vihdzp/combinatorial-games) | Grundy theory, Nim, canonical forms, and loopy games. Compare terminating-game sums with `Prod.GameAdd`. [Modules](https://github.com/vihdzp/combinatorial-games/blob/master/CombinatorialGames.lean) | `master` |
-| [leanprover/cslib](https://github.com/leanprover/cslib) | Computer science library. Compare finite-automaton language results with `Mathlib/Computability`. [Modules](https://github.com/leanprover/cslib/blob/main/Cslib.lean) | `main` |
+| [leanprover/cslib](https://github.com/leanprover/cslib) | Computer science library. Compare finite-automaton language results with `Mathlib/Computability`. [Modules](https://github.com/leanprover/cslib/blob/main/Cslib.lean) · [Recurring tracker #276](https://github.com/KiringYJ/fidelitylib/issues/276) | `main` |
 | [cslib-community/cslib-frontier](https://github.com/cslib-community/cslib-frontier) | Theoretical computer science developments on CSLib. Compare coverage with CSLib and Mathlib by topic and trace reused material through the upstream [NOTICE](https://github.com/cslib-community/cslib-frontier/blob/main/NOTICE). [Apache-2.0](https://github.com/cslib-community/cslib-frontier/blob/main/LICENSE) | `main` |
 | [Verified-zkEVM/ArkLib](https://github.com/Verified-zkEVM/ArkLib) | Interactive oracle reductions, coding theory, and FRI. [Adaptive FRI bound](https://github.com/Verified-zkEVM/ArkLib/blob/main/ArkLib/ProofSystem/Fri/Spec/AdaptiveSoundness.lean) | `main` |
+
+### Econlib
+
+The planned `Econlib` root has one recurring tracker for cycles across its
+sources. Record the reviewed scope and revision for each participating
+repository. [Recurring tracker #277](https://github.com/KiringYJ/fidelitylib/issues/277)
+
+| Candidate | Role and scope | Observed default ref |
+| --- | --- | --- |
+| [matheconlib/matheconlib](https://github.com/matheconlib/matheconlib) | Primary source candidate for microeconomic foundations, including preferences, choice, finite Afriat rationalization, strategic and Bayesian games, mechanism design, auctions, matching, and pure-exchange equilibrium. [Module index](https://github.com/matheconlib/matheconlib/blob/6795adb2db3a7ee7295d4c6481c13b06a95d4527/MathEconLib.lean) | `main` |
+| [LeanEconomics/LeanEconomics](https://github.com/LeanEconomics/LeanEconomics) | Major source candidate for dynamic programming and quantitative macroeconomics, including heterogeneous-agent and overlapping-generations models, stationary equilibrium, and selected econometrics. [Module index](https://github.com/LeanEconomics/LeanEconomics/blob/d349b23e5a3aa7c1c5b578d9f9e02c420aa05523/LeanEconomics.lean) | `main` |
+| [danlyng/Econlib](https://github.com/danlyng/Econlib) | Major source candidate for political economy, including social choice, welfare theorems, production equilibrium, and advanced game theory. Compare preference and equilibrium interfaces with MathEconLib before selecting shared definitions. [Module index](https://github.com/danlyng/Econlib/blob/d7bd9477476cade1c6695c8891746048ceddc52f/Econlib.lean) | `main` |
 
 ### Paper-scale and specialty leads
 
@@ -223,7 +239,7 @@ Review source-reported claims under the ordinary [intake procedure](#intake-proc
 | Candidate | Scope to investigate | Observed default ref |
 | --- | --- | --- |
 | [merely-true/merely-true](https://github.com/merely-true/merely-true) | AI-generated Lean library with CI-only merge decisions | `main` |
-| [TauCetiProject/TauCeti](https://github.com/TauCetiProject/TauCeti) | Continuously developed Lean library with human roadmaps and AI implementation and review | `main` |
+| [TauCetiProject/TauCeti](https://github.com/TauCetiProject/TauCeti) | Continuously developed Lean library with human roadmaps and AI implementation and review. [Recurring tracker #273](https://github.com/KiringYJ/fidelitylib/issues/273) | `main` |
 | [google-deepmind/formal-papers](https://github.com/google-deepmind/formal-papers) | PaperLib supplies reusable background theory for Formal Papers. Select coherent modules, check overlap with Mathlib, TauCeti, CSLib, and cslib-frontier, and audit transitive `megatheorem` axiom dependencies. [Dependency pins](https://github.com/google-deepmind/formal-papers/blob/main/lake-manifest.json) · [Apache-2.0](https://github.com/google-deepmind/formal-papers/blob/main/LICENSE) | `main` |
 | [CBirkbeck/AINTLIB](https://github.com/CBirkbeck/AINTLIB) | AI-reviewed library permitting `sorry`. Compare its [adic spaces](https://github.com/CBirkbeck/AINTLIB/tree/main/projects/AdicSpaces) with Lean 3 perfectoid and current valuation theory. | `main` |
 
@@ -267,7 +283,7 @@ Use these catalogues to locate original repositories and review evidence.
 | Feed | Use | Observed default ref |
 | --- | --- | --- |
 | [dzackgarza/formalization-corpus](https://github.com/dzackgarza/formalization-corpus) | searchable cross-repository formalization index for discovery and reuse checks | `main` |
-| [LeanPool/lean-pool](https://github.com/LeanPool/lean-pool) | provenance-indexed collection. The earlier `Vilin97/lean-pool` is now a fork. | `main` |
+| [LeanPool/lean-pool](https://github.com/LeanPool/lean-pool) | provenance-indexed collection. The earlier `Vilin97/lean-pool` is now a fork. [Recurring tracker #274](https://github.com/KiringYJ/fidelitylib/issues/274) | `main` |
 | [1337isnot1337/solved-conjectures](https://github.com/1337isnot1337/solved-conjectures) | [Problem catalogue](https://github.com/1337isnot1337/solved-conjectures/blob/main/CONTENTS.md) with proofs, counterexamples, and partial results in combinatorics, number theory, graph theory, and discrete geometry. Use the [per-result Lean status](https://github.com/1337isnot1337/solved-conjectures/blob/main/docs/lean-status.md) to identify formalizations for review. | `main` |
 | [lefttosolve2/open-math-agents](https://github.com/lefttosolve2/open-math-agents) | Left to Solve's catalogue of mathematical problems and Lean submissions. Use the [verification guide](https://github.com/lefttosolve2/open-math-agents/blob/main/VERIFY.md) to trace a result to its pinned statement and proof, and the [NOTICE](https://github.com/lefttosolve2/open-math-agents/blob/main/NOTICE) to check source attribution and licenses. | `main` |
 | [prove2me/formalpedia](https://github.com/prove2me/formalpedia) | Daily export of the [Prove2Me catalogue](https://prove2.me/formalpedia) with Lean statements, definitions, and solutions. Use the [export documentation](https://github.com/prove2me/formalpedia/blob/main/README.md) and per-environment indexes to trace authorship, proof status, and dependencies. | `main` |
