@@ -8,16 +8,21 @@ module
 public meta import Lean.Elab.Term
 public meta import Lean.Elab.SyntheticMVars
 meta import Lean.Meta.Check
+meta import Lean.Meta.GetUnfoldableConst
+meta import all Lean.Meta.SynthInstance
 meta import Lean.Util.Sorry
 import Mathlib.Init
 
 /-!
-# Priority-independent rational casts
+# Priority-independent instance and coercion choices
 
 This audit covers an outer type ascription on a local rational value with a rigid local type as
 its target. It elaborates the type and operand in place, enumerates `CoeT` branches in the same
 scope, and compares the resulting cast values. A cutoff or unsupported choice cannot certify
 coherence. The capture and verdict belong to the same live elaboration occurrence.
+
+The same branch search checks an explicitly selected instance query, including the instance data
+and its inferred class type. A fresh output hole is considered independently in each branch.
 -/
 
 public meta section
@@ -26,10 +31,13 @@ namespace Mathlib.Elab.PriorityIndependent
 
 open Lean Meta Elab Term
 
-/-- An ascription before Lean inserts the outer coercion. Its key is local to this audit run. -/
-structure CastSite where
+/-- An occurrence in the current elaboration. Its key is local to this audit run. -/
+structure ChoiceSite where
   key : Name
   ref : Syntax
+
+/-- An ascription before Lean inserts the outer coercion. -/
+structure CastSite extends ChoiceSite where
   operand : Expr
   source : Expr
   target : Expr
@@ -41,24 +49,30 @@ def prepareCast (stx : Syntax) : TermElabM CastSite := withRef stx <| withoutErr
     throwError "priority-independent coercion: expected a local value identifier"
   let target ← withSynthesize (postpone := .yes) <| elabType target
   let operand ← instantiateMVars (← elabTerm operand target)
-  return ⟨← mkFreshId, stx, operand, ← instantiateMVars (← inferType operand),
-    ← instantiateMVars target⟩
+  return {
+    key := ← mkFreshId
+    ref := stx
+    operand
+    source := ← instantiateMVars (← inferType operand)
+    target := ← instantiateMVars target }
 
-/-- An admissible coercion and the complete cast value it produces. -/
-structure CastOutcome where
+/-- A completed interpretation and the instance path that produced it. -/
+structure ChoiceOutcome where
   route : List Name
-  /-- The full application of `CoeT.coe`, including the completed dictionary. -/
+  /-- The resulting value after branch-local constraints have been solved. -/
   value : Expr
+  /-- The inferred type after branch-local constraints have been solved. -/
+  type : Expr
 
-/-- Branch evidence captured in the live elaboration context of the ascription. -/
-structure CastCapture where
-  site : CastSite
-  outcomes : Array CastOutcome
+/-- Branch evidence captured in the live elaboration context of a choice. -/
+structure ChoiceCapture where
+  site : ChoiceSite
+  outcomes : Array ChoiceOutcome
   incomplete : Option MessageData
 
 private structure SearchState where
   visited : Nat := 0
-  outcomes : Array CastOutcome := #[]
+  outcomes : Array ChoiceOutcome := #[]
   incomplete : Option MessageData := none
 
 private def recordIncomplete (reason : MessageData) : StateRefT SearchState MetaM Unit :=
@@ -107,9 +121,20 @@ private def hasNonPatternApplication (e : Expr) : Bool :=
       !args.all Expr.isBVar || args.toList.eraseDups.length != args.size
     else false).isSome
 
+private def rigidTypeHead (e : Expr) (mode : TransparencyMode) : MetaM (Option Name) := do
+  let reduced ← withoutModifyingState <| withNewMCtxDepth <| withTransparency mode <| whnf e
+  let some name := reduced.getAppFn.constName? | return none
+  let info ← getConstInfo name
+  match info with
+  | .inductInfo _ => return some name
+  | .quotInfo _ => return if name == ``Quot then some name else none
+  | .defnInfo _ =>
+    return if ← withTransparency mode (canUnfold info) then none else some name
+  | _ => return none
+
 -- An inductive class head cannot match distinct rigid inputs at positions the candidate
 -- equates. This also admits exclusions against an independently fixed candidate argument.
-private def hasRigidConflict (goal head : Expr) : MetaM Bool := do
+private def hasRigidConflict (goal head : Expr) (mode : TransparencyMode := .all) : MetaM Bool := do
   let some className := goal.getAppFn.constName? | return false
   unless head.getAppFn.isConstOf className do return false
   let .inductInfo _ ← getConstInfo className | return false
@@ -118,33 +143,40 @@ private def hasRigidConflict (goal head : Expr) : MetaM Bool := do
   unless inputs.size == patterns.size do return false
   for pattern in patterns, i in *...patterns.size do
     if (← compareValues inputs[i]! pattern) == some false then return true
+    if pattern.hasMVar then
+      if let some left ← rigidTypeHead inputs[i]! mode then
+        if let some right ← rigidTypeHead pattern mode then
+          if left != right then return true
     for j in *...i do
       if pattern == patterns[j]! && (← compareValues inputs[i]! inputs[j]!) == some false then
         return true
   return false
 
-private partial def explore (site : CastSite) (root : Expr) (route : List Name)
+private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep : Name → Bool)
+    (requireExclusion : Bool) (root : Expr) (route : List Name)
     (pending : List (Expr × Nat)) : StateRefT SearchState MetaM Unit := do
   match pending with
   | [] =>
     let dictionary ← instantiateMVars root
     unless complete dictionary do
-      return ← recordIncomplete "a coercion branch has unresolved arguments"
-    let levels := [← getLevel site.source, ← getLevel site.target]
-    let value := mkApp4 (mkConst ``CoeT.coe levels) site.source site.operand site.target dictionary
+      return ← recordIncomplete "an instance branch has unresolved arguments"
+    let some value ← finish dictionary | return ()
     Meta.check value
+    let type ← instantiateMVars (← inferType value)
+    unless complete type do
+      return ← recordIncomplete "an instance result has an unresolved type"
     modify fun state => { state with
-      outcomes := state.outcomes.push ⟨route.reverse, value⟩ }
+      outcomes := state.outcomes.push ⟨route.reverse, value, type⟩ }
   | (premise, depth) :: rest =>
     let goal ← instantiateMVars premise
     let type ← instantiateMVars (← inferType goal)
     unless goal.isMVar do
       -- Unification with a rigid input can fix one of the premises to a local dictionary.
       if goal.isFVar then
-        return ← explore site root route rest
+        return ← explore finish recordStep requireExclusion root route rest
       return ← recordIncomplete m!"unaccounted assignment for {type}"
     if depth >= 24 || (← get).visited >= 4096 then
-      return ← recordIncomplete m!"coercion search limit at {type}"
+      return ← recordIncomplete m!"instance search limit at {type}"
     if (← whnf type).isForall then
       return ← recordIncomplete m!"higher-rank instance premise {type}"
     modify fun state => { state with visited := state.visited + 1 }
@@ -153,40 +185,38 @@ private partial def explore (site : CastSite) (root : Expr) (route : List Name)
     for (candidate, indexed) in instances.reverse do
       try
         let resolved ← (withoutModifyingState <| SynthInstance.tryResolve goal candidate : MetaM _)
-        if indexed || resolved.isSome then
+        if requireExclusion || indexed || resolved.isSome then
           let (_, _, head) ← forallMetaTelescopeReducing (← inferType candidate.val)
           let higherOrder := hasNonPatternApplication head || hasNonPatternApplication type
-          if (higherOrder || resolved.isNone) && !(← hasRigidConflict type head) then
+          -- For extra registrations from the broad class-head lookup, an opaque type head
+          -- at the native instance transparency can rule out selection. An indexed candidate
+          -- requires the stronger rigid-constraint comparison.
+          let mode := if indexed || resolved.isSome then .all else .instances
+          if (higherOrder || resolved.isNone) && !(← hasRigidConflict type head mode) then
             -- A failed unifier call in the supported search is not by itself an exclusion.
             if higherOrder then
               recordIncomplete m!"higher-order matching at {type}"
             else
               recordIncomplete m!"could not exclude {candidate.val} at {type}"
         if let some (context, subgoals) := resolved then
-          let route ← if type.getAppFn.constName?.any coercionClasses.contains then do
+          let route ← if type.getAppFn.constName?.any recordStep then do
             let name ← match candidate.val with
               | .fvar _ => pure (← getFVarLocalDecl candidate.val).userName
               | e => pure e.getAppFn.constName!
             pure (name :: route)
           else
             pure route
-          withMCtx context <|
-            explore site root route (subgoals.map (·, depth + 1) ++ rest)
+          let pending := subgoals.map (·, depth + 1) ++ rest
+          withMCtx context <| explore finish recordStep requireExclusion root route pending
       catch ex =>
         if ex.isInterrupt then throw ex
         recordIncomplete m!"could not resolve a candidate for {type}"
 
-/-- Capture complete `CoeT` branches and record any limit of the search. -/
-def captureCast (site : CastSite) : MetaM CastCapture := do
-  -- A rigid local target cannot trigger the function or monadic coercion paths.
-  unless site.operand.isFVar && site.source.isConstOf ``Rat && site.target.isFVar &&
-      !(← getFVarLocalDecl site.target).isLet &&
-      #[site.operand, site.source, site.target].all complete do
-    return ⟨site, #[], some "expected a local rational value and a rigid local target type"⟩
+private def search (site : ChoiceSite) (prepare : MetaM Expr)
+    (finish : Expr → MetaM (Option Expr)) (recordStep : Name → Bool)
+    (requireExclusion : Bool := true) : MetaM ChoiceCapture := do
   unless ← rigidContext do
     return ⟨site, #[], some "the local context contains unresolved or recovered terms"⟩
-  let goal := mkApp3 (mkConst ``CoeT [← getLevel site.source, ← getLevel site.target])
-    site.source site.operand site.target
   try
     let (_, state) ← withoutModifyingState <| withNewMCtxDepth <|
       withOptions (fun opts => maxSynthPendingDepth.set opts 0) <| withIncSynthPending <|
@@ -197,43 +227,61 @@ def captureCast (site : CastSite) : MetaM CastCapture := do
         ctxApprox := false
         constApprox := false
         univApprox := false }) do
-        let root ← mkFreshExprMVar goal
-        (explore site root [] [(root, 0)]).run {}
+        let root ← mkFreshExprMVar (← prepare)
+        (explore finish recordStep requireExclusion root [] [(root, 0)]).run {}
     return ⟨site, state.outcomes, state.incomplete⟩
   catch ex =>
     if ex.isInterrupt then throw ex
-    return ⟨site, #[], some "could not finish coercion search"⟩
+    return ⟨site, #[], some "could not finish instance search"⟩
 
-/-- The four decisions made from the evidence for a cast. -/
-inductive CastDecision where
+/-- Capture complete `CoeT` branches and record any limit of the search. -/
+def captureCast (site : CastSite) : MetaM ChoiceCapture := do
+  -- A rigid local target cannot trigger the function or monadic coercion paths.
+  unless site.operand.isFVar && site.source.isConstOf ``Rat && site.target.isFVar &&
+      !(← getFVarLocalDecl site.target).isLet &&
+      #[site.operand, site.source, site.target].all complete do
+    return ⟨site.toChoiceSite, #[],
+      some "expected a local rational value and a rigid local target type"⟩
+  let levels := [← getLevel site.source, ← getLevel site.target]
+  let goal := mkApp3 (mkConst ``CoeT levels) site.source site.operand site.target
+  search site.toChoiceSite (pure goal) (fun dictionary => do
+    let value := mkApp4 (mkConst ``CoeT.coe levels) site.source site.operand site.target dictionary
+    return some value)
+    coercionClasses.contains (requireExclusion := false)
+
+/-- The four decisions made from the evidence for a choice. -/
+inductive ChoiceDecision where
   | coherent (value : Expr)
   | noInterpretation
-  | ambiguous (first second : CastOutcome)
+  | ambiguous (first second : ChoiceOutcome)
   | unknown (reason : MessageData)
 
 /-- A decision attached to the same key as its capture. -/
-structure CastVerdict where
+structure ChoiceVerdict where
   key : Name
-  decision : CastDecision
+  decision : ChoiceDecision
 
-/-- Compare the completed cast values with the original environment's visibility. -/
-def decideCast (capture : CastCapture) : MetaM CastVerdict := do
+/-- Compare the completed types and values with the original environment's visibility. -/
+def decide (capture : ChoiceCapture) : MetaM ChoiceVerdict := do
   let mut incomplete := capture.incomplete
   for first in capture.outcomes, i in *...capture.outcomes.size do
     for second in capture.outcomes[i + 1:] do
-      match ← compareValues first.value second.value with
+      let comparison ← match ← compareValues first.type second.type with
+        | some true => compareValues first.value second.value
+        | other => pure other
+      match comparison with
       | some false => return ⟨capture.site.key, .ambiguous first second⟩
       | some true => pure ()
-      | none => incomplete := some "could not compare the completed coercions"
+      | none => incomplete := some "could not compare the completed outcomes"
   if let some reason := incomplete then return ⟨capture.site.key, .unknown reason⟩
   let decision := capture.outcomes[0]?.elim .noInterpretation fun outcome => .coherent outcome.value
   return ⟨capture.site.key, decision⟩
 
-private def describe (outcome : CastOutcome) : MessageData :=
+private def describe (outcome : ChoiceOutcome) : MessageData :=
   MessageData.joinSep (outcome.route.map MessageData.ofName) " → "
 
 /-- Require a capture and a verdict for this occurrence before returning the native cast. -/
-def acceptCast (site : CastSite) (capture : Option CastCapture) (verdict : Option CastVerdict) :
+def acceptCast (site : CastSite) (capture : Option ChoiceCapture) (verdict : Option ChoiceVerdict) :
     TermElabM Expr := withRef site.ref <| withoutErrToSorry do
   unless capture.any (·.site.key == site.key) do
     throwError "priority-independent coercion: missing capture for this ascription"
@@ -261,7 +309,186 @@ def acceptCast (site : CastSite) (capture : Option CastCapture) (verdict : Optio
 def elabCast (stx : Syntax) : TermElabM Expr := do
   let site ← prepareCast stx
   let capture ← captureCast site
-  let verdict ← decideCast capture
+  let verdict ← decide capture
   acceptCast site (some capture) (some verdict)
+
+private def instanceOutputPositions (goal : Expr) : MetaM (Array Nat) := do
+  let some className := goal.getAppFn.constName? |
+    throwError "expected a class application"
+  let ordinary := (getOutParamPositions? (← getEnv) className).getD #[]
+  forallTelescopeReducing (← inferType goal.getAppFn) fun params _ => do
+    let mut positions := ordinary
+    for param in params, i in *...params.size do
+      if (← inferType param).isSemiOutParam then
+        positions := positions.push i
+    return positions
+
+-- Only bare output holes introduced while elaborating this explicit query can be
+-- varied. Ambient metavariables can carry independent constraints outside the query.
+private def instanceOutputHoles (before : MetavarContext) (goal : Expr) :
+    MetaM (Array (Nat × MVarId)) := do
+  unless !goal.hasLevelMVar && !goal.hasSorry && goal.getAppFn.isConst do
+    throwError "expected a class application with known universes"
+  let positions ← instanceOutputPositions goal
+  let mut holes := #[]
+  for arg in goal.getAppArgs, i in *...goal.getAppNumArgs do
+    if arg.hasMVar then
+      let .mvar id := arg | throwError "a class argument contains an unresolved term"
+      unless positions.contains i && (before.findDecl? id).isNone do
+        throwError "a class argument is unresolved outside a fresh output position"
+      unless complete (← instantiateMVars (← id.getType)) do
+        throwError "an output hole has an unresolved type"
+      holes := holes.push (i, id)
+  return holes
+
+private def instanceSearchType (goal : Expr) (holes : Array (Nat × MVarId)) : MetaM Expr := do
+  let mut args := goal.getAppArgs
+  let mut clones : Array (MVarId × Expr) := #[]
+  for (i, id) in holes do
+    let clone ← match clones.find? (·.1 == id) with
+      | some (_, clone) => pure clone
+      | none => mkFreshExprMVar (← instantiateMVars (← id.getType))
+    clones := clones.push (id, clone)
+    args := args.set! i clone
+  -- Lean widens outParams for discovery. Completed branches are then tested against
+  -- the original constraints, including fixed output values and repeated holes.
+  Lean.Meta.preprocessOutParam (mkAppN goal.getAppFn args)
+
+private def instanceAssignments (goal : Expr) (holes : Array (Nat × MVarId)) (witness : Expr) :
+    MetaM (Option (Array (MVarId × Expr))) := do
+  let type ← instantiateMVars (← inferType witness)
+  unless complete type do throwError "a completed instance has an unresolved type"
+  let actual ← whnf type
+  unless actual.getAppFn.constName? == goal.getAppFn.constName? &&
+      actual.getAppNumArgs == goal.getAppNumArgs do
+    throwError "a completed instance has an unexpected class head"
+  let mut args := goal.getAppArgs
+  let mut assignments : Array (MVarId × Expr) := #[]
+  for (i, id) in holes do
+    let value := actual.getArg! i
+    if let some (_, prior) := assignments.find? (·.1 == id) then
+      match ← compareValues value prior with
+      | some false => return none
+      | none => throwError "could not compare a repeated output"
+      | some true => pure ()
+    else
+      assignments := assignments.push (id, value)
+    args := args.set! i value
+  match ← compareValues (mkAppN goal.getAppFn args) type with
+  | some true => return some assignments
+  | some false => return none
+  | none => throwError "could not check the original instance constraints"
+
+private def checkInstance (site : ChoiceSite) (goal : Expr) (holes : Array (Nat × MVarId))
+    (expectedType? : Option Expr) : MetaM Expr := do
+  let capture ← search site (instanceSearchType goal holes)
+    (fun witness => do
+      if let some expected := expectedType? then
+        match ← compareValues expected (← inferType witness) with
+        | some false => return none
+        | none => throwError "could not compare the expected instance type"
+        | some true => pure ()
+      return (← instanceAssignments goal holes witness).map fun _ => witness)
+    (fun _ => true)
+  let verdict ← decide capture
+  match verdict.decision with
+  | .noInterpretation =>
+    throwError "priority-independent instance: no admissible instance for {goal}"
+  | .ambiguous first second =>
+    withOptions (fun opts => pp.explicit.set opts true) do
+      throwError "priority-independent instance: definitionally distinct instances\
+        \n  {describe first} : {first.type}\n  {describe second} : {second.type}"
+  | .unknown reason => throwError "priority-independent instance: incomplete evidence: {reason}"
+  | .coherent witness =>
+    let some assignments ← instanceAssignments goal holes witness |
+      throwError "priority-independent instance: could not restore the output constraints"
+    for (id, value) in assignments do
+      id.assign value
+    return witness
+
+-- Application elaboration can fill a class argument immediately, before it registers any
+-- pending synthesis. Inspect the new metavariable declarations even when none is pending.
+private def insertedInstanceInType (before : MetavarContext) : MetaM Bool := do
+  for (id, decl) in (← getMCtx).decls do
+    if before.findDecl? id |>.isNone then
+      if decl.kind matches .synthetic then
+        let classGoal ← withoutModifyingState <| id.withContext do
+          isClass? (← instantiateMVars decl.type)
+        if classGoal.isSome then return true
+  return false
+
+/--
+Check an explicit instance query with an optional independently known expected type. Only a
+coherent result can assign the query's fresh output holes.
+-/
+def elabInstance (stx : Syntax) (expectedType? : Option Expr := none) : TermElabM Expr :=
+    withRef stx <| withoutErrToSorry do
+  let expectedType? ← expectedType?.mapM instantiateMVars
+  unless expectedType?.all complete do
+    throwError "priority-independent instance: incomplete evidence: unresolved expected type"
+  let before ← getMCtx
+  let goal ← instantiateMVars (← elabType stx)
+  if ← insertedInstanceInType before then
+    throwError "priority-independent instance: incomplete evidence: implicit instance \
+      in the query type"
+  let holes ← try
+    instanceOutputHoles before goal
+  catch ex =>
+    if ex.isInterrupt then throw ex
+    throwError "priority-independent instance: incomplete evidence: {ex.toMessageData}"
+  checkInstance ⟨← mkFreshId, stx⟩ goal holes expectedType?
+
+/--
+Check an explicitly selected natural-number literal before Lean's defaulting step. An
+independently known carrier determines the `OfNat` goal. A missing or unresolved carrier
+provides insufficient evidence, even when the native default search would return a value.
+-/
+def elabNumeral (stx : Syntax) (expectedType? : Option Expr) : TermElabM Expr :=
+    withRef stx <| withoutErrToSorry do
+  let some n := stx.isNatLit? | throwError "expected a natural-number literal"
+  let some carrier ← expectedType?.mapM instantiateMVars |
+    throwError "priority-independent numeral: incomplete evidence: no independently known type"
+  unless complete carrier do
+    throwError "priority-independent numeral: incomplete evidence: unresolved expected type"
+  let number := mkRawNatLit n
+  let goal ← mkAppM ``OfNat #[carrier, number]
+  let dictionary ← checkInstance ⟨← mkFreshId, stx⟩ goal #[] none
+  let value := mkApp3 (mkConst ``OfNat.ofNat goal.getAppFn.constLevels!) carrier number dictionary
+  let native ← instantiateMVars (← elabTermEnsuringType stx (some carrier))
+  unless (← compareValues native value) == some true do
+    throwError "priority-independent numeral: the native literal does not match the checked result"
+  return native
+
+/--
+Check the relation used by an explicitly selected `termination_by` measure. For a closed
+measure type with no local instances, Lean's well-founded elaborator synthesizes
+`WellFoundedRelation` for this same type. The relation is the outcome of the choice.
+-/
+def elabTerminationMeasure (stx : Syntax) : TermElabM Expr := withRef stx <| withoutErrToSorry do
+  let measure ← withSynthesize (postpone := .no) <| elabTermEnsuringType stx none
+  let measure ← instantiateMVars measure
+  let carrier ← instantiateMVars (← inferType measure)
+  unless complete measure && complete carrier && !carrier.hasFVar &&
+      (← getLocalInstances).isEmpty do
+    throwError "priority-independent termination: incomplete evidence: expected a closed \
+      measure type with no local instances"
+  let goal ← mkAppM ``WellFoundedRelation #[carrier]
+  let projection := mkApp (mkConst ``WellFoundedRelation.rel goal.getAppFn.constLevels!) carrier
+  let site : ChoiceSite := ⟨← mkFreshId, stx⟩
+  let capture ← search site (pure goal) (fun witness => return some (mkApp projection witness))
+    (fun _ => true)
+  match (← decide capture).decision with
+  | .noInterpretation =>
+    throwError "priority-independent termination: no admissible relation"
+  | .ambiguous first second =>
+    throwError "priority-independent termination: definitionally distinct relations\
+      \n  {describe first}\n  {describe second}"
+  | .unknown reason => throwError "priority-independent termination: incomplete evidence: {reason}"
+  | .coherent relation =>
+    let native ← synthInstance goal
+    unless (← compareValues (mkApp projection native) relation) == some true do
+      throwError "priority-independent termination: the native relation does not match the \
+        checked result"
+    return measure
 
 end Mathlib.Elab.PriorityIndependent

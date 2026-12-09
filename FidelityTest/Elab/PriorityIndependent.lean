@@ -64,13 +64,13 @@ local elab (name := auditCompositeCast) "audit_composite_cast% " cast:term:max :
   unless capture.outcomes.any (fun outcome =>
       outcome.route.contains ``instCoeHTCTOfCoeTailOfCoeHTC) do
     throwError "expected a completed coercion through CoeTail"
-  acceptCast site (some capture) (some (← decideCast capture))
+  acceptCast site (some capture) (some (← decide capture))
 
 example : audit_composite_cast% (q : K) = Rat.cast (K := K) q := by with_unfolding_all rfl
 
 local elab (name := castWithoutCapture) "cast_without_capture% " cast:term:max : term => do
   let site ← prepareCast cast
-  let verdict ← decideCast (← captureCast site)
+  let verdict ← decide (← captureCast site)
   acceptCast site none (some verdict)
 
 /-- error: priority-independent coercion: missing capture for this ascription -/
@@ -118,3 +118,20 @@ error: priority-independent coercion: incomplete evidence: higher-order matching
 example : K := audit_cast% (q : K)
 
 end HigherOrder
+
+section DependentCoercions
+
+variable {K : Type} [DivisionRing K] [CharZero K] (q : ℚ)
+
+example :
+    (letI : CoeDep ℚ q K := ⟨Rat.cast q⟩
+     audit_cast% (q : K)) = Rat.cast q := by
+  with_unfolding_all rfl
+
+/-- error: priority-independent coercion: definitionally distinct casts -/
+#guard_msgs (substring := true) in
+example (value : K) : K :=
+  letI : CoeDep ℚ q K := ⟨value⟩
+  audit_cast% (q : K)
+
+end DependentCoercions

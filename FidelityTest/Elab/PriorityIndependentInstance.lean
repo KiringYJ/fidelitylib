@@ -1,0 +1,321 @@
+/-
+Copyright (c) 2026 Yi-Jing Tseng. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Yi-Jing Tseng
+-/
+module
+
+public import Lean.Elab.Term.TermElabM
+public meta import Mathlib.Lean.Elab.PriorityIndependent
+
+/-! # End-to-end priority-independence checks for instance synthesis -/
+
+open Lean Elab Term Mathlib.Elab.PriorityIndependent
+
+local elab (name := auditInstanceTerm) "audit_instance% " goal:term:max : term => elabInstance goal
+
+local syntax (name := auditExpectedInstanceTerm) "audit_expected_instance% " term:max : term
+
+@[local term_elab auditExpectedInstanceTerm]
+meta def elabExpectedInstance : TermElab
+  | `(audit_expected_instance% $goal), expectedType? => elabInstance goal expectedType?
+  | _, _ => throwUnsupportedSyntax
+
+section Recursive
+
+class Choice (α : Type) where
+  tag : Nat
+
+local instance (priority := high) choiceHigh : Choice Unit := ⟨0⟩
+local instance (priority := low) choiceLow : Choice Unit := ⟨1⟩
+
+class Result (α : Type) where
+  tag : Nat
+
+local instance resultOfChoice {α : Type} [choice : Choice α] : Result α := ⟨choice.tag⟩
+
+-- The outer declaration is unique. Its two completions disagree on the inner dictionary.
+/-- error: priority-independent instance: definitionally distinct instances -/
+#guard_msgs (substring := true) in
+example : Result Unit := audit_instance% (Result Unit)
+
+example : @Result.tag Unit (resultOfChoice (choice := choiceHigh)) = 0 := rfl
+example : @Result.tag Unit (resultOfChoice (choice := choiceLow)) = 1 := rfl
+
+example [choice : Choice Bool] : (audit_instance% (Choice Bool)).tag = choice.tag := rfl
+
+local instance choiceBool : Choice Bool := ⟨0⟩
+
+/-- error: priority-independent instance: definitionally distinct instances -/
+#guard_msgs (substring := true) in
+example [Choice Bool] : Choice Bool := audit_instance% (Choice Bool)
+
+class Gate (tag : Nat) : Prop where
+  valid : True
+
+class GatedResult (α : Type) where
+  tag : Nat
+
+local instance gatedResult {α : Type} [choice : Choice α] [Gate choice.tag] : GatedResult α :=
+  ⟨choice.tag⟩
+
+section
+
+local instance gateOne : Gate 1 := ⟨trivial⟩
+
+-- The dependent premise admits only the lower-priority inner dictionary.
+example : (audit_instance% (GatedResult Unit)).tag = 1 := rfl
+
+end
+
+section
+
+local instance gateTwo : Gate 2 := ⟨trivial⟩
+
+/-- error: priority-independent instance: no admissible instance -/
+#guard_msgs (substring := true) in
+example : GatedResult Unit := audit_instance% (GatedResult Unit)
+
+end
+
+class Diamond (α : Type) where
+  tag : Nat
+
+local instance diamondOfChoice {α : Type} [Choice α] : Diamond α := ⟨7⟩
+local instance diamondDirect : Diamond Unit := ⟨7⟩
+
+example : (audit_instance% (Diamond Unit)).tag = 7 := rfl
+
+end Recursive
+
+section Outputs
+
+class Output (α : Type) (β : outParam Type) where
+  value : β
+
+local instance (priority := high) outputNat : Output Unit Nat := ⟨2⟩
+local instance (priority := low) outputBool : Output Unit Bool := ⟨true⟩
+local instance outputUnique : Output Bool Nat := ⟨3⟩
+
+example : (audit_instance% (Output Unit Nat)).value = 2 := rfl
+example : (audit_instance% (Output Unit Bool)).value = true := rfl
+
+example : (audit_expected_instance% (Output Unit _) : Output Unit Bool).value = true := rfl
+
+/-- error: priority-independent instance: definitionally distinct instances -/
+#guard_msgs (substring := true) in
+example : Unit := let _ := audit_instance% (Output Unit _); ()
+
+example : (let inferred := audit_instance% (Output Bool _); inferred.value) = 3 := rfl
+
+/-- error: priority-independent instance: incomplete evidence -/
+#guard_msgs (substring := true) in
+example : Unit := let _ := audit_instance% (Output Unit (Option _)); ()
+
+class SemiOutput (α : Type) (β : semiOutParam Type) where
+  value : β
+
+local instance (priority := high) semiOutputNat : SemiOutput Unit Nat := ⟨2⟩
+local instance (priority := low) semiOutputBool : SemiOutput Unit Bool := ⟨true⟩
+local instance semiOutputUnique : SemiOutput Bool Nat := ⟨3⟩
+
+example : (audit_instance% (SemiOutput Unit Nat)).value = 2 := rfl
+example : (audit_instance% (SemiOutput Unit Bool)).value = true := rfl
+
+/-- error: priority-independent instance: definitionally distinct instances -/
+#guard_msgs (substring := true) in
+example : Unit := let _ := audit_instance% (SemiOutput Unit _); ()
+
+example : (let inferred := audit_instance% (SemiOutput Bool _); inferred.value) = 3 := rfl
+
+class PairedOutput (α : Type) (first second : outParam Nat) where
+  tag : Nat
+
+local instance (priority := high) differentOutputs : PairedOutput Unit 0 1 := ⟨1⟩
+local instance (priority := low) identicalOutputs : PairedOutput Unit 2 2 := ⟨2⟩
+
+example : (audit_instance% (PairedOutput Unit ?index ?index)).tag = 2 := rfl
+
+end Outputs
+
+section InstanceArgumentsInType
+
+class InputChoice (α : Type) where
+  tag : Nat
+
+instance lowInput : InputChoice Unit := ⟨0⟩
+
+class IndexedInstance (α : Type) [InputChoice α] where
+  value : Nat
+
+instance fromInput {α : Type} [input : InputChoice α] : IndexedInstance α :=
+  ⟨input.tag⟩
+
+variable [input : InputChoice Unit]
+
+-- Elaboration of the class application itself can select a dictionary before the search.
+/--
+error: priority-independent instance: incomplete evidence: implicit instance in the query type
+-/
+#guard_msgs in
+example : Unit := let _ := audit_instance% (IndexedInstance Unit); ()
+
+/--
+error: priority-independent instance: incomplete evidence: implicit instance in the query type
+-/
+#guard_msgs in
+example : Unit := let _ := audit_instance% (@IndexedInstance Unit inferInstance); ()
+
+example : @IndexedInstance.value Unit lowInput (@fromInput Unit lowInput) = 0 := rfl
+example : @IndexedInstance.value Unit input (@fromInput Unit input) = input.tag := rfl
+
+example : (audit_instance% (@IndexedInstance Unit input)).value = input.tag := rfl
+
+end InstanceArgumentsInType
+
+section ProofRelevance
+
+inductive DecisionProposition : Prop where
+  | holds
+
+opaque hiddenDecision : Decidable DecisionProposition := isTrue .holds
+
+local instance decisionDirect : Decidable DecisionProposition := isTrue .holds
+local instance decisionHidden : Decidable DecisionProposition := hiddenDecision
+
+example : decisionDirect = decisionHidden := Subsingleton.elim _ _
+
+/-- error: priority-independent instance: definitionally distinct instances -/
+#guard_msgs (substring := true) in
+example : Decidable DecisionProposition := audit_instance% (Decidable DecisionProposition)
+
+class ProofOnly : Prop where
+  valid : True
+
+theorem proofOne : ProofOnly := ⟨trivial⟩
+theorem proofTwo : ProofOnly := ⟨trivial⟩
+
+attribute [local instance] proofOne proofTwo
+
+example : audit_instance% ProofOnly = proofOne := rfl
+
+end ProofRelevance
+
+section IncompleteSearch
+
+class Unbounded (α : Type) where
+  tag : Nat
+
+local instance (priority := low) unboundedStep {α : Type} [Unbounded (Option α)] : Unbounded α :=
+  ⟨0⟩
+
+/-- error: priority-independent instance: incomplete evidence -/
+#guard_msgs (substring := true) in
+example : Unbounded Unit := audit_instance% (Unbounded Unit)
+
+local instance unboundedOne : Unbounded Unit := ⟨1⟩
+
+/-- error: priority-independent instance: incomplete evidence -/
+#guard_msgs (substring := true) in
+example : Unbounded Unit := audit_instance% (Unbounded Unit)
+
+local instance unboundedTwo : Unbounded Unit := ⟨2⟩
+
+/-- error: priority-independent instance: definitionally distinct instances -/
+#guard_msgs (substring := true) in
+example : Unbounded Unit := audit_instance% (Unbounded Unit)
+
+end IncompleteSearch
+
+namespace Visibility
+
+public class VisibleChoice where
+  tag : Nat
+
+public def hiddenTagOne : Nat := 4
+public def hiddenTagTwo : Nat := 4
+
+@[expose, implicit_reducible] public def visibleChoiceOne : VisibleChoice := ⟨hiddenTagOne⟩
+@[expose, implicit_reducible] public def visibleChoiceTwo : VisibleChoice := ⟨hiddenTagTwo⟩
+
+attribute [local instance] visibleChoiceOne visibleChoiceTwo
+
+example : (audit_instance% VisibleChoice).tag = 4 := by with_unfolding_all rfl
+
+/-- error: priority-independent instance: definitionally distinct instances -/
+#guard_msgs (substring := true) in
+@[expose, implicit_reducible] public def exportedChoice : VisibleChoice :=
+  audit_instance% VisibleChoice
+
+end Visibility
+
+section Numerals
+
+local syntax (name := auditNumeralToken) "audit_numeral% " num : term
+
+@[local term_elab auditNumeralToken]
+private meta def elabAuditNumeral : TermElab := fun stx expectedType? => do
+  let `(audit_numeral% $n:num) := stx | throwUnsupportedSyntax
+  elabNumeral n expectedType?
+
+structure NumeralValue where
+  value : Nat
+
+local instance numeralOne : OfNat NumeralValue 17 := ⟨⟨1⟩⟩
+
+example : (audit_numeral% 17 : NumeralValue).value = 1 := rfl
+example : (audit_numeral% 17 : Nat) = 17 := rfl
+
+-- The unannotated native numeral defaults to Nat, which does not settle its intended type.
+example : (let n := 17; n) = (17 : Nat) := rfl
+
+/-- error: priority-independent numeral: incomplete evidence: unresolved expected type -/
+#guard_msgs in
+example : Unit := let _ := audit_numeral% 17; ()
+
+local instance numeralTwo : OfNat NumeralValue 17 := ⟨⟨2⟩⟩
+
+/-- error: priority-independent instance: definitionally distinct instances -/
+#guard_msgs (substring := true) in
+example : NumeralValue := audit_numeral% 17
+
+end Numerals
+
+section TerminationMeasure
+
+local elab (name := auditTerminationMeasureTerm) "audit_measure% " measure:term:max : term =>
+  elabTerminationMeasure measure
+
+private def AuditMeasure := Nat
+
+private def auditMeasure (n : Nat) : AuditMeasure := n
+
+local instance (priority := high) smaller : WellFoundedRelation AuditMeasure :=
+  measure fun n ↦ (n : Nat)
+
+local instance (priority := low) smallerAgain : WellFoundedRelation AuditMeasure where
+  rel := smaller.rel
+  wf := smaller.wf
+
+attribute [-instance] sizeOfWFRel in
+private def count : Nat → Nat
+  | 0 => 0
+  | n + 1 => count n + 1
+termination_by n => audit_measure% (auditMeasure n)
+decreasing_by exact Nat.lt_succ_self _
+
+example : count 3 = 3 := by simp [count]
+
+local instance (priority := low) doubled : WellFoundedRelation AuditMeasure :=
+  measure fun n ↦ Nat.mul 2 (show Nat from n)
+
+/-- error: priority-independent termination: definitionally distinct relations -/
+#guard_msgs (substring := true) in
+attribute [-instance] sizeOfWFRel in
+private def countAmbiguous : Nat → Nat
+  | 0 => 0
+  | n + 1 => countAmbiguous n + 1
+termination_by n => audit_measure% (auditMeasure n)
+decreasing_by exact Nat.lt_succ_self _
+
+end TerminationMeasure

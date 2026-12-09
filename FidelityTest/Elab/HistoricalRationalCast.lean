@@ -64,7 +64,7 @@ attribute [local instance 2000] HistoricalAlgebraMap.coeHTCT
 
 local elab (name := requireAmbiguousCast) "require_ambiguous_cast% " cast:term:max : term => do
   let site ← prepareCast cast
-  let verdict ← decideCast (← captureCast site)
+  let verdict ← decide (← captureCast site)
   let .ambiguous .. := verdict.decision | throwError "expected the rational cast to remain ambiguous"
   Term.ensureHasType site.target site.operand
 
