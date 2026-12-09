@@ -258,6 +258,22 @@ to module `Foo.Bar` (no `srcDir` indirection).
   and FidelityTest.
   Run `python scripts/operator_fidelity_packages.py` after building those targets. The reports
   are saved under `.lake/operator-fidelity-packages`.
+- `priority_independence_inventory.lean`
+  enumerates tracked Lean inputs and their Lake or standalone invocation contexts.
+  Run `lake env lean --run scripts/priority_independence_inventory.lean`.
+- `priority_independence_capture.lean`, `test_priority_independence_capture.py`
+  replay a source file with its Lake setup and record the commands and generated outputs.
+  The tests exercise the live frontend's diagnostic and query collection and join rational-cast
+  captures with verdicts at their original source positions.
+- `priority_independence_audit.py`
+  runs the source replay and checks the collected evidence. Run
+  `python3 -B scripts/priority_independence_audit.py --first-wave --report-only`
+  to inspect the first migration wave. Omit `--report-only` to require complete evidence for
+  the selected paths. Each run writes its records under `.lake/priority-independence`.
+- `priority_independence_gate.py`, `test_priority_independence_gate.py`
+  match a worklist and source-command inventory against audit verdicts and current input
+  fingerprints. Run the gate regressions with
+  `python3 -B -m unittest discover -s scripts -p 'test_priority_independence_gate.py'`.
 - `check_title_labels.lean` verifies that a (non-WIP, non-draft) PR has a well-formed title.
   In the future, it may also check that a feature PR has a topic label.
 - `lint-bib.sh`

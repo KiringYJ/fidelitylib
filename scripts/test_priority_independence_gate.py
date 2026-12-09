@@ -1,0 +1,435 @@
+"""Regression tests for the priority-independence evidence join."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import priority_independence_audit as audit
+from priority_independence_gate import GateError, check_gate, evidence_fingerprint
+
+
+class PriorityIndependenceGateTest(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.worklist = self.root / "worklist.json"
+        self.expected = self.root / "expected.json"
+        self.shard = self.root / "verdict.json"
+        self.audit_inputs = ["Auditor.lean"]
+        self.write("lean-toolchain", "leanprover/lean4:v4.34.0")
+        self.write("Auditor.lean", "def auditorVersion := 1")
+        self.write("lakefile.lean", "import Lake")
+        self.write("Core.olean", "compiled import")
+        self.work = []
+        self.expected_files = []
+        self.verdicts = []
+        self.add_source("A", "def α := (0 : Nat)\n", b"(0 : Nat)", producer="Alpha.inst")
+        self.add_source("B", "#check (x : Nat)\n", b"(x : Nat)", diagnostic="unknown identifier 'x'")
+
+    def write(self, name: str, text: str) -> None:
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+
+    def add_source(self, module: str, source: str, site_text: bytes, *,
+                   producer: str | None = None, diagnostic: str | None = None) -> None:
+        path = f"{module}.lean"
+        self.write(path, source)
+        data = source.replace("\r\n", "\n").encode("utf-8")
+        start = data.index(site_text)
+        command = f"0:{len(data.rstrip())}:0"
+        site = f"{start}:{start + len(site_text)}:0"
+        work = {
+            "path": path, "package": ".", "module": module, "targets": [module], "invocation": "lake-module",
+        }
+        coverage = [{"key": command, "coverage": "sites", "reason": None}]
+        sites = [{
+            "command": command, "key": site, "kind": "coercion",
+            "outcome": "accepted" if diagnostic is None else "rejected",
+            "diagnostic": diagnostic, "producer": "p0" if producer else None,
+        }]
+        producers = [{"key": "p0", "command": command, "declaration": producer}] if producer else []
+        expected = {
+            "path": path, "invocation_reason": None, "empty_reason": None,
+            "arguments": ["lean", path], "configuration": ["lakefile.lean"], "imports": ["Core.olean"],
+            "commands": coverage, "sites": sites, "producers": producers,
+        }
+        verdict = {key: deepcopy(expected[key]) for key in ("path", "commands", "sites", "producers")}
+        verdict["fingerprint"] = evidence_fingerprint(self.root, work, expected, self.audit_inputs)
+        self.work.append(work)
+        self.expected_files.append(expected)
+        self.verdicts.append(verdict)
+
+    def refresh_fingerprint(self, index: int) -> None:
+        self.verdicts[index]["fingerprint"] = evidence_fingerprint(
+            self.root, self.work[index], self.expected_files[index], self.audit_inputs,
+        )
+
+    def write_report(self, path: Path, rows: list) -> None:
+        path.write_text(json.dumps({"schema_version": 1, "files": rows}), encoding="utf-8")
+
+    def write_reports(self) -> None:
+        self.write_report(self.worklist, self.work)
+        self.write_report(self.expected, self.expected_files)
+        self.write_report(self.shard, self.verdicts)
+
+    def run_gate(self, *selected: str, extra_shard: Path | None = None) -> int:
+        self.write_reports()
+        shards = [self.shard] if extra_shard is None else [self.shard, extra_shard]
+        return check_gate(self.root, self.worklist, self.expected, shards, self.audit_inputs, selected)
+
+    def capture_report(self) -> dict:
+        expected = self.expected_files[0]
+        verdict = self.verdicts[0]
+        return {
+            "schema_version": 1, "module": "A", "path": "A.lean", "reached_end": True,
+            "errors": [], "native_queries": [],
+            "commands": deepcopy(expected["commands"]), "sites": deepcopy(expected["sites"]),
+            "producers": deepcopy(expected["producers"]),
+            "command_verdicts": deepcopy(verdict["commands"]), "site_verdicts": deepcopy(verdict["sites"]),
+            "producer_verdicts": deepcopy(verdict["producers"]),
+            "cast_sites": [], "cast_captures": [], "cast_verdicts": [],
+        }
+
+    def cast_report(self) -> dict:
+        report = self.capture_report()
+        site = report["sites"][0]
+        key, command = site["key"], site["command"]
+        start, end, _ = map(int, key.split(":"))
+        report["cast_sites"] = [{"key": key, "command": command, "start": start, "end": end}]
+        report["cast_captures"] = [{
+            "key": key, "command": command, "evidence": {
+                "occurrence": "_uniq.0", "source": "ℚ", "target": "K", "native": "Rat.cast q",
+                "locals": [{"name": "q", "type": "ℚ"}],
+                "outcomes": [
+                    {"route": ["RatCastRoute"], "value": "Rat.cast q", "type": "K"},
+                    {"route": ["AlgebraMapRoute"], "value": "algebraMap ℚ K q", "type": "K"},
+                ],
+            },
+        }]
+        report["cast_verdicts"] = [{
+            "key": key, "command": command, "evidence": {
+                "occurrence": "_uniq.0", "outcome": "ambiguous", "diagnostic": "definitionally distinct casts",
+            },
+        }]
+        return report
+
+    def ingest_capture(self, report: dict) -> None:
+        self.write("lake-manifest.json", "{}")
+        directory = Path(tempfile.mkdtemp(dir=self.root)) / "capture"
+
+        def executable(arguments: list[str]) -> str:
+            if arguments == ["lake", "setup-file", "A.lean"]:
+                return json.dumps({"name": "A", "importArts": {"Core": [["Core.olean"]]}})
+            self.assertEqual(arguments[:5], ["lake", "env", "lean", "--run", audit.COLLECTOR])
+            self.write(arguments[-1], json.dumps(report))
+            return ""
+
+        with (
+            patch.object(audit, "ROOT", self.root),
+            patch.object(audit, "AUDIT_INPUTS", self.audit_inputs),
+            patch.object(audit, "executable", executable),
+        ):
+            self.expected_files[0], self.verdicts[0], *_ = audit.capture(self.work[0], directory, "Lean test")
+
+    def test_whole_worklist_and_exact_named_subset(self) -> None:
+        self.assertEqual(self.run_gate(), 2)
+        self.verdicts.pop()
+        self.assertEqual(self.run_gate("A.lean"), 1)
+        with self.assertRaisesRegex(GateError, r"selected verdicts: missing keys .*B\.lean"):
+            self.run_gate()
+
+    def test_frontend_anchors_are_normalized_but_raw_source_bytes_are_bound(self) -> None:
+        source = "-- comment\r\ndef α := 0\r\n"
+        self.add_source("Windows", source, "α".encode("utf-8"))
+        self.assertEqual(self.run_gate(), 3)
+        self.write("Windows.lean", source.replace("\r\n", "\n"))
+        with self.assertRaisesRegex(GateError, r"Windows\.lean: stale evidence fingerprint"):
+            self.run_gate()
+
+    def test_named_subset_does_not_drop_missing_path(self) -> None:
+        self.expected_files.pop()
+        self.verdicts.pop()
+        with self.assertRaisesRegex(GateError, r"missing expected inventory .*B\.lean"):
+            self.run_gate("A.lean", "B.lean")
+        with self.assertRaisesRegex(GateError, r"unknown worklist paths: .*Missing\.lean"):
+            self.run_gate("Missing.lean")
+
+    def test_unresolved_nested_worklist_note_blocks_only_if_selected(self) -> None:
+        self.work[0]["note"] = None
+        self.refresh_fingerprint(0)
+        self.work.append({
+            "path": "nested/Example.lean", "package": "nested", "module": None, "targets": [],
+            "invocation": "nested-lake", "note": "The nested Lake configuration could not be loaded.",
+        })
+        with self.assertRaisesRegex(GateError, r"nested/Example\.lean: unresolved worklist invocation"):
+            self.run_gate()
+        self.verdicts.pop()
+        self.assertEqual(self.run_gate("A.lean"), 1)
+
+    def test_new_site_omission_in_an_otherwise_valid_shard(self) -> None:
+        expected = self.expected_files[0]
+        new_site = deepcopy(expected["sites"][0])
+        new_site["key"] = new_site["key"].removesuffix(":0") + ":1"
+        expected["sites"].append(new_site)
+        self.refresh_fingerprint(0)
+        with self.assertRaisesRegex(GateError, r"A\.lean: sites: missing keys"):
+            self.run_gate()
+
+    def test_duplicate_file_verdict_across_shards(self) -> None:
+        extra = self.root / "extra.json"
+        self.write_report(extra, [self.verdicts[0]])
+        with self.assertRaisesRegex(GateError, r"A\.lean: duplicate verdict record"):
+            self.run_gate(extra_shard=extra)
+
+    def test_duplicate_command_site_and_producer_keys(self) -> None:
+        for name in ("commands", "sites", "producers"):
+            with self.subTest(name=name):
+                rows = self.verdicts[0][name]
+                rows.append(deepcopy(rows[0]))
+                with self.assertRaisesRegex(GateError, "duplicate key"):
+                    self.run_gate()
+                rows.pop()
+
+    def test_expected_rejection_requires_actual_matching_diagnostic(self) -> None:
+        observed = self.verdicts[1]["sites"][0]
+        observed["diagnostic"] = None
+        with self.assertRaisesRegex(GateError, "verdict does not match expected outcome or diagnostic"):
+            self.run_gate()
+        observed["diagnostic"] = "different Lean error"
+        with self.assertRaisesRegex(GateError, "verdict does not match expected outcome or diagnostic"):
+            self.run_gate()
+        self.expected_files[1]["sites"][0]["diagnostic"] = None
+        self.refresh_fingerprint(1)
+        with self.assertRaisesRegex(GateError, "expected rejection diagnostic"):
+            self.run_gate()
+
+    def test_producer_must_exist_and_match_its_declared_output(self) -> None:
+        producer = self.verdicts[0]["producers"].pop()
+        with self.assertRaisesRegex(GateError, r"A\.lean: producers: missing keys"):
+            self.run_gate()
+        self.verdicts[0]["producers"].append(producer)
+        producer["declaration"] = "Unrelated.inst"
+        with self.assertRaisesRegex(GateError, "verdict does not match expected declaration"):
+            self.run_gate()
+        self.expected_files[0]["producers"].clear()
+        self.refresh_fingerprint(0)
+        with self.assertRaisesRegex(GateError, "missing producer 'p0'"):
+            self.run_gate()
+
+    def test_site_cannot_borrow_a_producer_from_another_command(self) -> None:
+        source = (self.root / "A.lean").read_bytes()
+        second = b"def beta := (1 : Nat)"
+        self.write("A.lean", (source + second + b"\n").decode("utf-8"))
+        command = f"{len(source)}:{len(source) + len(second)}:1"
+        start = len(source) + second.index(b"(")
+        expected = self.expected_files[0]
+        expected["commands"].append({"key": command, "coverage": "sites", "reason": None})
+        expected["sites"].append({**expected["sites"][0], "command": command,
+                                  "key": f"{start}:{len(source) + len(second)}:0", "producer": "p1"})
+        expected["producers"].append({"key": "p1", "command": command, "declaration": "beta"})
+        for field in ("commands", "sites", "producers"):
+            self.verdicts[0][field] = deepcopy(expected[field])
+        self.refresh_fingerprint(0)
+        self.assertEqual(self.run_gate(), 2)
+
+        expected["sites"][0]["producer"] = "p1"
+        self.verdicts[0]["sites"][0]["producer"] = "p1"
+        self.refresh_fingerprint(0)
+        with self.assertRaisesRegex(GateError, "producer 'p1' belongs to a different command"):
+            self.run_gate()
+
+    def test_capture_keeps_producer_inventory_when_observed_receipt_is_omitted(self) -> None:
+        report = self.capture_report()
+        self.ingest_capture(report)
+        self.assertEqual(self.run_gate(), 2)
+        report["producer_verdicts"].clear()
+        for coverage in ("sites", "unknown"):
+            with self.subTest(coverage=coverage):
+                report["command_verdicts"][0]["coverage"] = coverage
+                self.ingest_capture(report)
+                self.assertEqual(self.expected_files[0]["producers"], report["producers"])
+                self.assertEqual(self.verdicts[0]["producers"], [])
+                with self.assertRaisesRegex(GateError, r"A\.lean: producers: missing keys .*p0"):
+                    self.run_gate()
+
+    def test_capture_rejects_missing_or_malformed_producer_streams(self) -> None:
+        for field in ("producers", "producer_verdicts"):
+            with self.subTest(field=field):
+                report = self.capture_report()
+                del report[field]
+                with self.assertRaisesRegex(GateError, f"capture is missing the {field} array"):
+                    self.ingest_capture(report)
+                report[field] = None
+                with self.assertRaisesRegex(GateError, f"{field}: expected an array"):
+                    self.ingest_capture(report)
+                report[field] = [{"key": "p0", "command": "0:1:0", "declaration": ""}]
+                with self.assertRaisesRegex(GateError, f"{field}: p0: declaration"):
+                    self.ingest_capture(report)
+
+    def test_cast_handoff_rejects_omission_before_merging_verdicts(self) -> None:
+        self.ingest_capture(self.cast_report())
+        for field in ("cast_captures", "cast_verdicts"):
+            with self.subTest(field=field):
+                report = self.cast_report()
+                report[field].clear()
+                with self.assertRaisesRegex(GateError, rf"{field.replace('_', ' ')}: missing keys"):
+                    self.ingest_capture(report)
+                del report[field]
+                with self.assertRaisesRegex(GateError, f"capture is missing the {field} array"):
+                    self.ingest_capture(report)
+
+    def test_cast_handoff_requires_matching_source_and_lean_occurrences(self) -> None:
+        report = self.cast_report()
+        report["cast_sites"][0]["start"] += 1
+        with self.assertRaisesRegex(GateError, "invalid byte anchor"):
+            audit.check_cast_handoff(report)
+        report = self.cast_report()
+        report["cast_captures"][0]["command"] = "0:1:1"
+        with self.assertRaisesRegex(GateError, "different command key"):
+            audit.check_cast_handoff(report)
+        report = self.cast_report()
+        report["cast_verdicts"][0]["evidence"]["occurrence"] = "_uniq.1"
+        with self.assertRaisesRegex(GateError, "different Lean occurrence key"):
+            audit.check_cast_handoff(report)
+
+    def test_cast_handoff_requires_completed_outcomes_and_observed_diagnostics(self) -> None:
+        report = self.cast_report()
+        capture = report["cast_captures"][0]["evidence"]
+        verdict = report["cast_verdicts"][0]["evidence"]
+        capture["outcomes"][0]["type"] = ""
+        with self.assertRaisesRegex(GateError, "outcome type"):
+            audit.check_cast_handoff(report)
+        capture["outcomes"][0]["type"] = "K"
+        verdict["diagnostic"] = None
+        with self.assertRaisesRegex(GateError, "observed ambiguity diagnostic"):
+            audit.check_cast_handoff(report)
+        capture["outcomes"].pop()
+        with self.assertRaisesRegex(GateError, "ambiguous verdict requires two completed outcomes"):
+            audit.check_cast_handoff(report)
+        verdict["outcome"] = "coherent"
+        audit.check_cast_handoff(report)
+        verdict["outcome"] = "unknown"
+        with self.assertRaisesRegex(GateError, "unsupported cast verdict"):
+            audit.check_cast_handoff(report)
+
+    def test_cast_handoff_preserves_unknown_command_status(self) -> None:
+        report = self.cast_report()
+        report["commands"][0]["coverage"] = "unknown"
+        report["command_verdicts"][0]["coverage"] = "unknown"
+        self.ingest_capture(report)
+        self.assertEqual(self.verdicts[0]["commands"][0]["coverage"], "unknown")
+        with self.assertRaisesRegex(GateError, "inventory coverage is unknown"):
+            self.run_gate()
+
+    def test_auditor_only_change_invalidates_all_prior_verdicts(self) -> None:
+        self.assertEqual(self.run_gate(), 2)
+        self.write("Auditor.lean", "def auditorVersion := 2")
+        with self.assertRaisesRegex(GateError, "stale evidence fingerprint"):
+            self.run_gate()
+        self.refresh_fingerprint(0)
+        with self.assertRaisesRegex(GateError, r"B\.lean: stale evidence fingerprint"):
+            self.run_gate()
+        self.refresh_fingerprint(1)
+        self.assertEqual(self.run_gate(), 2)
+
+    def test_current_source_toolchain_configuration_and_import_bytes_are_bound(self) -> None:
+        for name in ("A.lean", "lean-toolchain", "lakefile.lean", "Core.olean"):
+            with self.subTest(name=name):
+                original = (self.root / name).read_bytes()
+                self.write(name, original.decode("utf-8") + "\n")
+                with self.assertRaisesRegex(GateError, "stale evidence fingerprint"):
+                    self.run_gate()
+                (self.root / name).write_bytes(original)
+        self.expected_files[0]["arguments"].append("-Dauditor.enabled=true")
+        with self.assertRaisesRegex(GateError, "stale evidence fingerprint"):
+            self.run_gate()
+
+    def test_warm_unaudited_input_fails(self) -> None:
+        self.write(".lake/build/lib/lean/B.olean", "warm compiled input")
+        self.write(".lake/build/lib/lean/B.trace", "successful non-audited build")
+        self.verdicts.pop()
+        with self.assertRaisesRegex(GateError, r"selected verdicts: missing keys .*B\.lean"):
+            self.run_gate()
+
+    def test_missing_import_does_not_fall_back_to_old_fingerprint(self) -> None:
+        (self.root / "Core.olean").unlink()
+        with self.assertRaisesRegex(GateError, r"Core\.olean: missing evidence file"):
+            self.run_gate()
+
+    def test_empty_command_inventory_requires_a_reason(self) -> None:
+        self.write("A.lean", "-- file has only comments\n")
+        for report in (self.expected_files, self.verdicts):
+            for key in ("commands", "sites", "producers"):
+                report[0][key].clear()
+        self.refresh_fingerprint(0)
+        with self.assertRaisesRegex(GateError, "reason for empty command inventory"):
+            self.run_gate()
+        self.expected_files[0]["empty_reason"] = "Parser observed comments only"
+        self.refresh_fingerprint(0)
+        self.assertEqual(self.run_gate(), 2)
+
+    def test_no_choice_and_standalone_require_explicit_reasons(self) -> None:
+        expected = self.expected_files[0]
+        self.work[0]["invocation"] = "standalone"
+        expected["commands"][0].update({"coverage": "no-choice", "reason": None})
+        expected["sites"].clear()
+        expected["producers"].clear()
+        self.verdicts[0].update({key: deepcopy(expected[key]) for key in ("commands", "sites", "producers")})
+        self.refresh_fingerprint(0)
+        with self.assertRaisesRegex(GateError, "standalone invocation reason"):
+            self.run_gate()
+        expected["invocation_reason"] = "This example is outside the Lake module targets"
+        self.refresh_fingerprint(0)
+        with self.assertRaisesRegex(GateError, "no-choice command .* reason"):
+            self.run_gate()
+        reason = "Parser observed a declaration with no choice sites"
+        expected["commands"][0]["reason"] = self.verdicts[0]["commands"][0]["reason"] = reason
+        self.refresh_fingerprint(0)
+        self.assertEqual(self.run_gate(), 2)
+
+    def test_unknown_command_and_site_outcomes_fail(self) -> None:
+        for files in (self.verdicts, self.expected_files):
+            for name, field, message in (
+                ("commands", "coverage", "coverage is unknown"), ("sites", "outcome", "outcome is unknown"),
+            ):
+                with self.subTest(files=files is self.verdicts, name=name):
+                    old = files[0][name][0][field]
+                    files[0][name][0][field] = "unknown"
+                    with self.assertRaisesRegex(GateError, message):
+                        self.run_gate()
+                    files[0][name][0][field] = old
+
+    def test_site_span_must_anchor_within_command(self) -> None:
+        # A's Greek letter lies at bytes 4 and 5. Byte 5 is not a character boundary.
+        self.expected_files[0]["sites"][0]["key"] = "5:6:0"
+        with self.assertRaisesRegex(GateError, "splits UTF-8 data"):
+            self.run_gate()
+        self.expected_files[0]["commands"][0]["key"] = "0:6:0"
+        self.expected_files[0]["producers"][0]["command"] = "0:6:0"
+        self.expected_files[0]["sites"][0].update({"command": "0:6:0", "key": "10:13:0"})
+        with self.assertRaisesRegex(GateError, "site lies outside its command"):
+            self.run_gate()
+
+    def test_cli_fails_closed(self) -> None:
+        self.verdicts.pop()
+        self.write_reports()
+        script = Path(__file__).with_name("priority_independence_gate.py")
+        result = subprocess.run([
+            sys.executable, str(script), "--root", str(self.root), "--inventory", str(self.worklist),
+            "--expected", str(self.expected), "--verdict", str(self.shard), "--audit-input", "Auditor.lean",
+        ], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("B.lean", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -109,6 +109,31 @@ The declaration audit checks the resulting dependencies, including explicit
 references and generated declarations in its scope. The general checks are tracked
 in the [priority-independent elaboration issue](https://github.com/KiringYJ/fidelitylib/issues/16).
 
+## Priority-independence evidence
+
+CI runs the evidence gate regressions and replays the audited-definition pilot from its own
+source after the ordinary build. The driver regenerates the tracked Lean worklist using Lake
+targets and obtains each selected module's effective setup from `lake setup-file`. It records
+source commands and produced declarations independently of the verdicts. A producer receipt
+identifies the checked declaration at its actual insertion. The rational-cast replay joins the typed
+capture and verdict at the written ascription, using its source span and Lean occurrence key.
+The regression exercises the historical ambiguity, its coherent control, the repaired interface,
+and omission of either handoff record. The gate fingerprints the source, toolchain, configuration,
+import artifacts, and audit implementation.
+
+Replay one module or inspect the first wave from the repository root.
+
+```sh
+python3 -B scripts/priority_independence_audit.py --path FidelityTest/Elab/PriorityIndependenceAuditPilot.lean
+python3 -B scripts/priority_independence_audit.py --first-wave --report-only
+```
+
+Each run writes its worklist and capture records under `.lake/priority-independence`.
+`--report-only` exposes unresolved commands without approving them. The strict pilot uses the
+warm build's import artifacts and collects new evidence from the selected source. Repository-wide
+coverage and the first-wave acceptance conditions remain tracked in [#16](https://github.com/KiringYJ/fidelitylib/issues/16)
+and [#271](https://github.com/KiringYJ/fidelitylib/issues/271).
+
 ## Workflow lint before pushing
 
 Install the `pre-push` hook in each clone used to publish `main`. It runs
