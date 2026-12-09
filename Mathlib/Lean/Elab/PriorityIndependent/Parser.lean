@@ -100,7 +100,7 @@ private def elaborateHandler (handler : KeyedDeclsAttribute.AttributeEntry Macro
   if let some expected := expectedType? then
     unless ← isDefEq type expected do failure
   if (← Core.getMessageLog).hasErrors then failure
-  return some ⟨[stx.getKind, handler.declName], value, type⟩
+  return some { route := [stx.getKind, handler.declName], value, type }
 
 /-- Check the readings collected at this occurrence and return a coherent elaborated term. -/
 private def checkReadings (stx : Syntax) (expectedType? : Option Expr) : TermElabM Expr := do

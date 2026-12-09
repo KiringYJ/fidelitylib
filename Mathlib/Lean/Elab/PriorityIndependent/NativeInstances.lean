@@ -136,11 +136,16 @@ private def auditQuery (rhs : Syntax) (callee : Name) (definitionBody : Expr)
         !query.goal.hasSorry && (← isClass? domain).isSome do
       throwError "priority-independent native instance: the declaration does not fix this query"
     let capture ← captureRigidInstance ⟨← mkFreshId, rhs⟩ query.goal
-    match (← decide capture).decision with
+    let verdict ← decide capture
+    match verdict.decision with
     | .noInterpretation => throwError "priority-independent native instance: no admissible instance"
     | .unknown reason =>
       throwError "priority-independent native instance: incomplete evidence: {reason}"
-    | .ambiguous _ _ => throwError "priority-independent native instance: distinct dictionaries"
+    | .ambiguous _ _ =>
+      if let some conflict := verdict.prerequisiteConflict then
+        throwError "priority-independent native instance: distinct prerequisite dictionaries\
+          {describePrerequisites conflict}"
+      throwError "priority-independent native instance: distinct dictionaries"
     | .coherent witness =>
       unless !native.hasMVar && !native.hasFVar && !native.hasSorry &&
           (← withoutModifyingState <| withNewMCtxDepth <| withTransparency .all <|
@@ -329,8 +334,13 @@ def verifyNumeralDefinition (input : Parser.InputContext) (pmctx : Parser.Parser
       unless (← getDefaultInstances ``OfNat).all (fun entry => entry.1 == ``instOfNatNat) do
         throwError "priority-independent numeral: unsupported additional default instance"
       let capture ← captureRigidInstance ⟨← mkFreshId, rhs⟩ goal
-      match (← decide capture).decision with
-      | .ambiguous .. => throwError "priority-independent numeral: distinct dictionaries"
+      let verdict ← decide capture
+      match verdict.decision with
+      | .ambiguous .. =>
+        if let some conflict := verdict.prerequisiteConflict then
+          throwError "priority-independent numeral: distinct prerequisite dictionaries\
+            {describePrerequisites conflict}"
+        throwError "priority-independent numeral: distinct dictionaries"
       | .noInterpretation => throwError "priority-independent numeral: no admissible dictionary"
       | .unknown reason => throwError "priority-independent numeral: incomplete evidence: {reason}"
       | .coherent witness =>

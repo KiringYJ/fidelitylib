@@ -22,7 +22,9 @@ scope, and compares the resulting cast values. A cutoff or unsupported choice ca
 coherence. The capture and verdict belong to the same live elaboration occurrence.
 
 The same branch search checks an explicitly selected instance query, including the instance data
-and its inferred class type. A fresh output hole is considered independently in each branch.
+and its inferred class type. Corresponding premises of completed branches must also agree,
+including dictionaries unused by the outer instance. A fresh output hole is considered
+independently in each branch.
 -/
 
 public meta section
@@ -56,6 +58,18 @@ def prepareCast (stx : Syntax) : TermElabM CastSite := withRef stx <| withoutErr
     source := ← instantiateMVars (← inferType operand)
     target := ← instantiateMVars target }
 
+/-- A prerequisite dictionary in a completed branch. -/
+structure PrerequisiteOutcome where
+  /-- Ancestor candidates and their premise indices, from the root to this prerequisite.
+  Global declaration names and local dictionary identifiers occupy separate namespaces. -/
+  path : List (Sum Name FVarId × Nat)
+  /-- The dictionary after solving every constraint in the branch. -/
+  value : Expr
+  /-- The inferred class type of the dictionary. -/
+  type : Expr
+  /-- Arguments that were bare metavariables before this premise was selected. -/
+  openArguments : Array Nat
+
 /-- A completed interpretation and the instance path that produced it. -/
 structure ChoiceOutcome where
   route : List Name
@@ -63,6 +77,8 @@ structure ChoiceOutcome where
   value : Expr
   /-- The inferred type after branch-local constraints have been solved. -/
   type : Expr
+  /-- Recursive dictionaries from this same jointly completed branch. -/
+  prerequisites : Array PrerequisiteOutcome := #[]
 
 /-- Branch evidence captured in the live elaboration context of a choice. -/
 structure ChoiceCapture where
@@ -152,9 +168,15 @@ private def hasRigidConflict (goal head : Expr) (mode : TransparencyMode := .all
         return true
   return false
 
+private abbrev Premise := Expr × List (Sum Name FVarId × Nat)
+
+private structure SelectedPremise where
+  premise : Premise
+  openArguments : Array Nat
+
 private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep : Name → Bool)
-    (requireExclusion : Bool) (root : Expr) (route : List Name)
-    (pending : List (Expr × Nat)) : StateRefT SearchState MetaM Unit := do
+    (requireExclusion : Bool) (root : Expr) (route : List Name) (chosen : List SelectedPremise)
+    (pending : List Premise) : StateRefT SearchState MetaM Unit := do
   match pending with
   | [] =>
     let dictionary ← instantiateMVars root
@@ -165,19 +187,27 @@ private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep 
     let type ← instantiateMVars (← inferType value)
     unless complete type do
       return ← recordIncomplete "an instance result has an unresolved type"
+    let prerequisites ← chosen.reverse.toArray.mapM fun ⟨(premise, path), openArguments⟩ => do
+      let witness ← instantiateMVars premise
+      let type ← instantiateMVars (← inferType witness)
+      return (⟨path.reverse, witness, type, openArguments⟩ : PrerequisiteOutcome)
     modify fun state => { state with
-      outcomes := state.outcomes.push ⟨route.reverse, value, type⟩ }
-  | (premise, depth) :: rest =>
+      outcomes := state.outcomes.push ⟨route.reverse, value, type, prerequisites⟩ }
+  | (premise, path) :: rest =>
     let goal ← instantiateMVars premise
     let type ← instantiateMVars (← inferType goal)
+    let reduced ← whnf type
+    let openArguments := reduced.getAppArgs.zipIdx.filterMap fun (arg, i) =>
+      if arg.isMVar then some i else none
+    let chosen := if path.isEmpty then chosen else ⟨(premise, path), openArguments⟩ :: chosen
     unless goal.isMVar do
       -- Unification with a rigid input can fix one of the premises to a local dictionary.
       if goal.isFVar then
-        return ← explore finish recordStep requireExclusion root route rest
+        return ← explore finish recordStep requireExclusion root route chosen rest
       return ← recordIncomplete m!"unaccounted assignment for {type}"
-    if depth >= 24 || (← get).visited >= 4096 then
+    if path.length >= 24 || (← get).visited >= 4096 then
       return ← recordIncomplete m!"instance search limit at {type}"
-    if (← whnf type).isForall then
+    if reduced.isForall then
       return ← recordIncomplete m!"higher-rank instance premise {type}"
     modify fun state => { state with visited := state.visited + 1 }
     Core.checkInterrupted
@@ -206,8 +236,12 @@ private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep 
             pure (name :: route)
           else
             pure route
-          let pending := subgoals.map (·, depth + 1) ++ rest
-          withMCtx context <| explore finish recordStep requireExclusion root route pending
+          let owner := match candidate.val with
+            | .fvar id => Sum.inr id
+            | value => Sum.inl value.getAppFn.constName!
+          let pending := (subgoals.zip candidate.synthOrder.toList).map (fun (premise, index) =>
+            (premise, (owner, index) :: path)) ++ rest
+          withMCtx context <| explore finish recordStep requireExclusion root route chosen pending
       catch ex =>
         if ex.isInterrupt then throw ex
         recordIncomplete m!"could not resolve a candidate for {type}"
@@ -228,7 +262,7 @@ private def search (site : ChoiceSite) (prepare : MetaM Expr)
         constApprox := false
         univApprox := false }) do
         let root ← mkFreshExprMVar (← prepare)
-        (explore finish recordStep requireExclusion root [] [(root, 0)]).run {}
+        (explore finish recordStep requireExclusion root [] [] [(root, [])]).run {}
     return ⟨site, state.outcomes, state.incomplete⟩
   catch ex =>
     if ex.isInterrupt then throw ex
@@ -237,11 +271,12 @@ private def search (site : ChoiceSite) (prepare : MetaM Expr)
 /-- Capture complete `CoeT` branches and record any limit of the search. -/
 def captureCast (site : CastSite) : MetaM ChoiceCapture := do
   -- A rigid local target cannot trigger the function or monadic coercion paths.
-  unless site.operand.isFVar && site.source.isConstOf ``Rat && site.target.isFVar &&
-      !(← getFVarLocalDecl site.target).isLet &&
-      #[site.operand, site.source, site.target].all complete do
-    return ⟨site.toChoiceSite, #[],
-      some "expected a local rational value and a rigid local target type"⟩
+  let unsupported : ChoiceCapture := ⟨site.toChoiceSite, #[],
+    some "expected a local rational value and a rigid local target type"⟩
+  let .fvar target := site.target | return unsupported
+  let some decl := (← getLCtx).find? target | return unsupported
+  unless site.operand.isFVar && site.source.isConstOf ``Rat && !decl.isLet &&
+      #[site.operand, site.source, site.target].all complete do return unsupported
   let levels := [← getLevel site.source, ← getLevel site.target]
   let goal := mkApp3 (mkConst ``CoeT levels) site.source site.operand site.target
   search site.toChoiceSite (pure goal) (fun dictionary => do
@@ -261,56 +296,115 @@ structure ChoiceVerdict where
   private mk ::
   key : Name
   decision : ChoiceDecision
+  /-- The disagreeing prerequisites when they witness the ambiguity. -/
+  prerequisiteConflict : Option (PrerequisiteOutcome × PrerequisiteOutcome)
   private outcomes : Array ChoiceOutcome
   private wasIncomplete : Bool
+
+/-- Compare the identities of captured branches, including the recursive evidence. -/
+def ChoiceOutcome.sameEvidence (a b : ChoiceOutcome) : Bool :=
+  a.route == b.route && a.value.equal b.value && a.type.equal b.type &&
+    a.prerequisites.size == b.prerequisites.size &&
+    (a.prerequisites.zip b.prerequisites).all fun (x, y) =>
+      x.path == y.path && x.value.equal y.value && x.type.equal y.type &&
+        x.openArguments == y.openArguments
 
 private def ChoiceVerdict.matchesCapture (v : ChoiceVerdict) (c : ChoiceCapture) : Bool :=
   v.key == c.site.key && v.wasIncomplete == c.incomplete.isSome &&
     v.outcomes.size == c.outcomes.size && (v.outcomes.zip c.outcomes).all fun (a, b) =>
-      a.route == b.route && a.value.equal b.value && a.type.equal b.type
+      a.sameEvidence b
 
 -- A producer-supplied type is evidence to check, including for a singleton capture.
-private def validateOutcome (o : ChoiceOutcome) : MetaM Bool := do
+private def validateWitness (value type : Expr) : MetaM Bool := do
   let lctx ← getLCtx
-  unless #[o.value, o.type].all (fun e => complete e && !e.hasLooseBVars &&
+  unless #[value, type].all (fun e => complete e && !e.hasLooseBVars &&
       !e.hasAnyFVar fun id => !lctx.contains id) do return false
   try
     withoutModifyingState <| withNewMCtxDepth <| withTransparency .all do
-      Meta.check o.type
-      unless (← whnf (← inferType o.type)).isSort do return false
-      Meta.check o.value
-      isDefEq (← inferType o.value) o.type
+      Meta.check type
+      unless (← whnf (← inferType type)).isSort do return false
+      Meta.check value
+      isDefEq (← inferType value) type
   catch ex =>
     if ex.isInterrupt then throw ex
     return false
 
-/-- Compare the completed types and values with the original environment's visibility. -/
+private def compareWitnesses (firstValue firstType secondValue secondType : Expr) :
+    MetaM (Option Bool) := do
+  match ← compareValues firstType secondType with
+  | some true => compareValues firstValue secondValue
+  | other => pure other
+
+private def instanceOutputPositions (goal : Expr) : MetaM (Array Nat) := do
+  let some className := goal.getAppFn.constName? |
+    throwError "expected a class application"
+  let ordinary := (getOutParamPositions? (← getEnv) className).getD #[]
+  forallTelescopeReducing (← inferType goal.getAppFn) fun params _ => do
+    let mut positions := ordinary
+    for param in params, i in *...params.size do
+      if (← inferType param).isSemiOutParam then
+        positions := positions.push i
+    return positions
+
+private def comparePrerequisites (first second : PrerequisiteOutcome) : MetaM (Option Bool) := do
+  match ← compareValues first.type second.type with
+  | some true => compareValues first.value second.value
+  | none => return none
+  | some false =>
+    -- A dependent premise can receive different inputs in two branches. Only an
+    -- output left open in both branches can differ at the same query.
+    try
+      withoutModifyingState <| withNewMCtxDepth <| withTransparency .all do
+        let left ← whnf first.type
+        let right ← whnf second.type
+        unless (← compareValues left.getAppFn right.getAppFn) == some true &&
+            left.getAppNumArgs == right.getAppNumArgs do return none
+        let outputs ← instanceOutputPositions left
+        for (a, b) in left.getAppArgs.zip right.getAppArgs, i in *...left.getAppNumArgs do
+          if outputs.contains i && first.openArguments.contains i && second.openArguments.contains i
+          then continue
+          unless (← compareValues a b) == some true do return none
+        return some false
+    catch ex =>
+      if ex.isInterrupt then throw ex
+      return none
+
+/-- Compare the completed results and their corresponding prerequisites in the original scope. -/
 def decide (capture : ChoiceCapture) : MetaM ChoiceVerdict := do
-  let verdict := fun decision =>
-    ChoiceVerdict.mk capture.site.key decision capture.outcomes capture.incomplete.isSome
+  let verdict := fun decision conflict =>
+    ChoiceVerdict.mk capture.site.key decision conflict capture.outcomes capture.incomplete.isSome
   unless ← withoutModifyingState <| withNewMCtxDepth rigidContext do
-    return verdict (.unknown "the local context contains unresolved or recovered terms")
+    return verdict (.unknown "the local context contains unresolved or recovered terms") none
   let mut incomplete := capture.incomplete
   let mut valid : Array ChoiceOutcome := #[]
   for second in capture.outcomes do
-    unless ← validateOutcome second do
+    unless (← validateWitness second.value second.type) &&
+        (← second.prerequisites.allM fun premise => validateWitness premise.value premise.type) do
       incomplete := incomplete.orElse fun _ =>
         some m!"unresolved or invalid outcome: {second.route}"
       continue
     for first in valid do
-      let comparison ← match ← compareValues first.type second.type with
-        | some true => compareValues first.value second.value
-        | other => pure other
-      match comparison with
-      | some false => return verdict (.ambiguous first second)
-      | some true => pure ()
+      match ← compareWitnesses first.value first.type second.value second.type with
+      | some false => return verdict (.ambiguous first second) none
       | none => incomplete := incomplete.orElse fun _ => some "could not compare the outcomes"
+      | some true => pure ()
+      for left in first.prerequisites do
+        let some right := second.prerequisites.find? (·.path == left.path) | continue
+        match ← comparePrerequisites left right with
+        | some false => return verdict (.ambiguous first second) (some (left, right))
+        | some true => pure ()
+        | none =>
+          incomplete := incomplete.orElse fun _ => some "could not compare prerequisite instances"
     valid := valid.push second
-  if let some reason := incomplete then return verdict (.unknown reason)
-  return verdict (valid[0]?.elim .noInterpretation fun outcome => .coherent outcome.value)
+  if let some reason := incomplete then return verdict (.unknown reason) none
+  return verdict (valid[0]?.elim .noInterpretation fun outcome => .coherent outcome.value) none
 
 private def describe (outcome : ChoiceOutcome) : MessageData :=
   MessageData.joinSep (outcome.route.map MessageData.ofName) " → "
+
+/-- Show the two dictionaries at an ambiguous prerequisite site. -/
+def describePrerequisites (conflict : PrerequisiteOutcome × PrerequisiteOutcome) : MessageData :=
+  m!"\n  {conflict.1.value} : {conflict.1.type}\n  {conflict.2.value} : {conflict.2.type}"
 
 private def isOutcomeOfCast (site : CastSite) (value : Expr) : Bool := Id.run do
   let value := value.consumeMData
@@ -332,6 +426,10 @@ def acceptCast (site : CastSite) (capture : Option ChoiceCapture) (verdict : Opt
   | .ambiguous first second =>
     unless isOutcomeOfCast site first.value && isOutcomeOfCast site second.value do
       throwError "priority-independent coercion: the witnesses belong to a different choice"
+    if let some conflict := verdict.prerequisiteConflict then
+      withOptions (fun opts => pp.explicit.set opts true) do
+        throwError "priority-independent coercion: definitionally distinct prerequisite instances\
+          {describePrerequisites conflict}"
     if first.route == second.route then
       withOptions (fun opts => pp.explicit.set (pp.notation.set opts false) true) do
         let firstValue := (← expandCoe first.value).1
@@ -355,17 +453,6 @@ def elabCast (stx : Syntax) : TermElabM Expr := do
   let capture ← captureCast site
   let verdict ← decide capture
   acceptCast site (some capture) (some verdict)
-
-private def instanceOutputPositions (goal : Expr) : MetaM (Array Nat) := do
-  let some className := goal.getAppFn.constName? |
-    throwError "expected a class application"
-  let ordinary := (getOutParamPositions? (← getEnv) className).getD #[]
-  forallTelescopeReducing (← inferType goal.getAppFn) fun params _ => do
-    let mut positions := ordinary
-    for param in params, i in *...params.size do
-      if (← inferType param).isSemiOutParam then
-        positions := positions.push i
-    return positions
 
 -- Only bare output holes introduced while elaborating this explicit query can be
 -- varied. Ambient metavariables can carry independent constraints outside the query.
@@ -453,6 +540,9 @@ private def checkInstance (site : ChoiceSite) (goal : Expr) (holes : Array (Nat 
     throwError "priority-independent instance: no admissible instance for {goal}"
   | .ambiguous first second =>
     withOptions (fun opts => pp.explicit.set opts true) do
+      if let some conflict := verdict.prerequisiteConflict then
+        throwError "priority-independent instance: definitionally distinct prerequisite instances\
+          {describePrerequisites conflict}"
       throwError "priority-independent instance: definitionally distinct instances\
         \n  {describe first} : {first.type}\n  {describe second} : {second.type}"
   | .unknown reason => throwError "priority-independent instance: incomplete evidence: {reason}"
@@ -534,10 +624,15 @@ def elabTerminationMeasure (stx : Syntax) : TermElabM Expr := withRef stx <| wit
   let site : ChoiceSite := ⟨← mkFreshId, stx⟩
   let capture ← search site (pure goal) (fun witness => return some (mkApp projection witness))
     (fun _ => true)
-  match (← decide capture).decision with
+  let verdict ← decide capture
+  match verdict.decision with
   | .noInterpretation =>
     throwError "priority-independent termination: no admissible relation"
   | .ambiguous first second =>
+    if let some conflict := verdict.prerequisiteConflict then
+      withOptions (fun opts => pp.explicit.set opts true) do
+        throwError "priority-independent termination: definitionally distinct prerequisite \
+          instances{describePrerequisites conflict}"
     throwError "priority-independent termination: definitionally distinct relations\
       \n  {describe first}\n  {describe second}"
   | .unknown reason => throwError "priority-independent termination: incomplete evidence: {reason}"

@@ -6,6 +6,8 @@ Authors: Yi-Jing Tseng
 module
 
 public import Lean.Elab.Term.TermElabM
+import Mathlib.Data.Finset.Insert
+import Mathlib.Data.Fintype.Defs
 public meta import Mathlib.Lean.Elab.PriorityIndependent
 
 /-! # End-to-end priority-independence checks for instance synthesis -/
@@ -28,13 +30,17 @@ open Lean.Meta
 run_meta do
   let site : ChoiceSite := ⟨← mkFreshId, ← getRef⟩
   let nat := Lean.mkConst ``Nat
-  let zero : ChoiceOutcome := ⟨[`zero], mkNatLit 0, nat⟩
-  let one : ChoiceOutcome := ⟨[`one], mkNatLit 1, nat⟩
+  let zero : ChoiceOutcome := { route := [`zero], value := mkNatLit 0, type := nat }
+  let one : ChoiceOutcome := { route := [`one], value := mkNatLit 1, type := nat }
   let hole ← mkFreshExprMVar nat
   let unresolved := { zero with value := hole }
+  let unresolvedPrerequisite :=
+    { zero with prerequisites := #[⟨[(.inl `parent, 0)], hole, nat, #[]⟩] }
   let mistyped := { zero with type := Lean.mkConst ``Bool }
   let illFormed := { zero with value := mkApp (Lean.mkConst ``Nat.succ) (Lean.mkConst ``Bool.true) }
-  for outcomes in #[#[unresolved], #[mistyped, zero], #[illFormed, one]] do
+  let invalidCaptures :=
+    #[#[unresolved], #[mistyped, zero], #[illFormed, one], #[unresolvedPrerequisite]]
+  for outcomes in invalidCaptures do
     let verdict ← decide ⟨site, outcomes, none⟩
     unless verdict.key == site.key && verdict.decision matches .unknown _ do
       throwError "expected unknown for an invalid or unfinished witness"
@@ -46,7 +52,8 @@ run_meta do
 
 local elab "mismatched_capture% " stx:term:max : term => do
   let site ← prepareCast stx
-  let outcome : ChoiceOutcome := ⟨[`original], site.operand, site.source⟩
+  let outcome : ChoiceOutcome :=
+    { route := [`original], value := site.operand, type := site.source }
   let original : ChoiceCapture := ⟨site.toChoiceSite, #[outcome], none⟩
   let different := { original with outcomes := #[{ outcome with route := [`different] }] }
   acceptCast site (some different) (some (← decide original))
@@ -58,7 +65,9 @@ example (q : Rat) : Rat := mismatched_capture% (q : Rat)
 local elab "foreign_cast_outcomes% " stx:term:max : term => do
   let site ← prepareCast stx
   let nat := Lean.mkConst ``Nat
-  let outcomes : Array ChoiceOutcome := #[⟨[`zero], mkNatLit 0, nat⟩, ⟨[`one], mkNatLit 1, nat⟩]
+  let outcomes : Array ChoiceOutcome :=
+    #[{ route := [`zero], value := mkNatLit 0, type := nat },
+      { route := [`one], value := mkNatLit 1, type := nat }]
   let capture : ChoiceCapture := ⟨site.toChoiceSite, outcomes, none⟩
   acceptCast site (some capture) (some (← decide capture))
 
@@ -106,12 +115,19 @@ class GatedResult (α : Type) where
 local instance gatedResult {α : Type} [choice : Choice α] [Gate choice.tag] : GatedResult α :=
   ⟨choice.tag⟩
 
+class GatedConstant (α : Type) where
+  tag : Nat
+
+local instance gatedConstant {α : Type} [choice : Choice α] [Gate choice.tag] : GatedConstant α :=
+  ⟨7⟩
+
 section
 
 local instance gateOne : Gate 1 := ⟨trivial⟩
 
 -- The dependent premise admits only the lower-priority inner dictionary.
 example : (audit_instance% (GatedResult Unit)).tag = 1 := rfl
+example : (audit_instance% (GatedConstant Unit)).tag = 7 := rfl
 
 end
 
@@ -125,13 +141,63 @@ example : GatedResult Unit := audit_instance% (GatedResult Unit)
 
 end
 
+section
+
+local instance gateZeroForBoth : Gate 0 := ⟨trivial⟩
+local instance gateOneForBoth : Gate 1 := ⟨trivial⟩
+
+-- The data choice comes before the conditional `Gate` proofs.
+/--
+error: priority-independent instance: definitionally distinct prerequisite instances
+  choiceHigh : Choice Unit
+  choiceLow : Choice Unit
+-/
+#guard_msgs in
+example : GatedConstant Unit := audit_instance% (GatedConstant Unit)
+
+end
+
+section
+
+class OtherGate (tag : Nat) : Prop where
+  valid : True
+
+local instance gateZero : Gate 0 := ⟨trivial⟩
+local instance otherGateOne : OtherGate 1 := ⟨trivial⟩
+local instance otherGatedConstant {α : Type} [choice : Choice α] [OtherGate choice.tag] :
+    GatedConstant α := ⟨7⟩
+
+-- The same argument position of two different parent candidates denotes two different choices.
+example : (audit_instance% (GatedConstant Unit)).tag = 7 := rfl
+
+end
+
 class Diamond (α : Type) where
   tag : Nat
 
 local instance diamondOfChoice {α : Type} [Choice α] : Diamond α := ⟨7⟩
-local instance diamondDirect : Diamond Unit := ⟨7⟩
+local instance diamondDirect {α : Type} : Diamond α := ⟨7⟩
 
-example : (audit_instance% (Diamond Unit)).tag = 7 := rfl
+-- The outer result agrees, but two completed branches select different prerequisite dictionaries.
+example : @diamondOfChoice Unit choiceHigh = @diamondOfChoice Unit choiceLow := rfl
+
+/-- error: priority-independent instance: definitionally distinct prerequisite instances -/
+#guard_msgs (substring := true) in
+example : Diamond Unit := audit_instance% (Diamond Unit)
+
+class UsesDiamond where
+  tag : Nat
+
+local instance usesDiamond [Diamond Unit] : UsesDiamond := ⟨8⟩
+
+/-- error: priority-independent instance: definitionally distinct prerequisite instances -/
+#guard_msgs (substring := true) in
+example : UsesDiamond := audit_instance% UsesDiamond
+
+local instance choiceNatOne : Choice Nat := ⟨5⟩
+local instance choiceNatTwo : Choice Nat := ⟨5⟩
+
+example : (audit_instance% (Diamond Nat)).tag = 7 := rfl
 
 end Recursive
 
@@ -182,6 +248,21 @@ local instance (priority := high) differentOutputs : PairedOutput Unit 0 1 := �
 local instance (priority := low) identicalOutputs : PairedOutput Unit 2 2 := ⟨2⟩
 
 example : (audit_instance% (PairedOutput Unit ?index ?index)).tag = 2 := rfl
+
+class Flexible (index : outParam Nat) where
+  tag : Nat
+
+local instance flexibleZero : Flexible 0 := ⟨5⟩
+local instance flexibleOne : Flexible 1 := ⟨5⟩
+
+class UsesFlexible where
+  tag : Nat
+
+local instance usesFlexible {index : Nat} [Flexible index] : UsesFlexible := ⟨7⟩
+
+/-- error: priority-independent instance: definitionally distinct prerequisite instances -/
+#guard_msgs (substring := true) in
+example : UsesFlexible := audit_instance% UsesFlexible
 
 end Outputs
 
@@ -246,7 +327,41 @@ attribute [local instance] proofOne proofTwo
 
 example : audit_instance% ProofOnly = proofOne := rfl
 
+class UsesProof where
+  witness : Nat
+
+local instance usesProof [ProofOnly] : UsesProof := ⟨7⟩
+
+example : (audit_instance% UsesProof).witness = 7 := rfl
+
 end ProofRelevance
+
+section FintypePrerequisite
+
+inductive FiniteCarrier where
+  | point
+  deriving DecidableEq
+
+local instance directEnumeration : Fintype FiniteCarrier :=
+  ⟨{FiniteCarrier.point}, fun x => by cases x; simp⟩
+
+opaque hiddenEnumeration : Fintype FiniteCarrier := directEnumeration
+
+attribute [local instance] hiddenEnumeration
+
+class UsesFintype where
+  witness : Nat
+
+local instance usesFintype [Fintype FiniteCarrier] : UsesFintype := ⟨7⟩
+
+example : directEnumeration = hiddenEnumeration := Subsingleton.elim _ _
+example : @usesFintype directEnumeration = @usesFintype hiddenEnumeration := rfl
+
+/-- error: priority-independent instance: definitionally distinct prerequisite instances -/
+#guard_msgs (substring := true) in
+example : UsesFintype := audit_instance% UsesFintype
+
+end FintypePrerequisite
 
 section IncompleteSearch
 
