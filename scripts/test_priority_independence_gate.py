@@ -122,14 +122,28 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         }]
         return report
 
-    def ingest_capture(self, report: dict) -> None:
+    def ingest_capture(self, report: dict, *, stale_collector: bool = False) -> None:
         self.write("lake-manifest.json", "{}")
+        self.write("Collector.olean", "compiled collector import")
         directory = Path(tempfile.mkdtemp(dir=self.root)) / "capture"
 
-        def executable(arguments: list[str]) -> str:
-            if arguments == ["lake", "setup-file", "A.lean"]:
-                return json.dumps({"name": "A", "importArts": {"Core": [["Core.olean"]]}})
-            self.assertEqual(arguments[:5], ["lake", "env", "lean", "--run", audit.COLLECTOR])
+        def warm_setup(cwd: Path, source: str, version: str) -> tuple[dict, list[str]]:
+            self.assertEqual((cwd, version), (self.root, "Lean test"))
+            if source == "A.lean":
+                setup = {"name": "A", "importArts": {"Core": [["Core.olean"]]}}
+            else:
+                self.assertEqual(source, audit.COLLECTOR)
+                if stale_collector:
+                    raise GateError("collector import target is out-of-date and needs to be rebuilt")
+                setup = {"name": "_unknown", "importArts": {"Collector": [[str(self.root / "Collector.olean")]]}}
+            return setup, ["lake-manifest.json"]
+
+        def executable(arguments: list[str], *, cwd: Path) -> str:
+            self.assertEqual(cwd, self.root)
+            self.assertFalse(stale_collector, "replay used stale collector imports")
+            self.assertEqual(arguments[1:7], ["--run-existing", f"--root={self.root}",
+                                               f"--setup={directory / 'collector-setup.json'}",
+                                               "--run", audit.COLLECTOR, "A.lean"])
             self.write(arguments[-1], json.dumps(report))
             return ""
 
@@ -137,8 +151,22 @@ class PriorityIndependenceGateTest(unittest.TestCase):
             patch.object(audit, "ROOT", self.root),
             patch.object(audit, "AUDIT_INPUTS", self.audit_inputs),
             patch.object(audit, "executable", executable),
+            patch.object(audit, "warm_setup", warm_setup),
+            patch.object(audit, "existing_workspace_command", lambda cwd, *args: ["lean", *args]),
         ):
             self.expected_files[0], self.verdicts[0], *_ = audit.capture(self.work[0], directory, "Lean test")
+
+    def test_root_capture_binds_collector_and_subject_imports_and_rejects_stale_collector(self) -> None:
+        with self.assertRaisesRegex(GateError, "collector import target is out-of-date"):
+            self.ingest_capture(self.capture_report(), stale_collector=True)
+        self.ingest_capture(self.capture_report())
+        expected = self.expected_files[0]
+        self.assertEqual(expected["imports"], ["Collector.olean", "Core.olean"])
+        self.assertTrue(any(file.endswith("/collector-setup.json") for file in expected["configuration"]))
+        self.assertEqual(self.run_gate(), 2)
+        self.write("Collector.olean", "changed collector import")
+        with self.assertRaisesRegex(GateError, "stale evidence fingerprint"):
+            self.run_gate()
 
     def test_whole_worklist_and_exact_named_subset(self) -> None:
         self.assertEqual(self.run_gate(), 2)

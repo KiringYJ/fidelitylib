@@ -260,7 +260,7 @@ to module `Foo.Bar` (no `srcDir` indirection).
   are saved under `.lake/operator-fidelity-packages`.
 - `priority_independence_inventory.lean`
   enumerates tracked Lean inputs and their Lake or standalone invocation contexts.
-  Run `lake env lean --run scripts/priority_independence_inventory.lean`.
+  Run `python3 -B scripts/priority_independence_audit.py --inventory-only`.
 - `priority_independence_capture.lean`, `test_priority_independence_capture.py`
   replay a source file with its Lake setup and record the commands and generated outputs.
   The tests exercise the live frontend's diagnostic and query collection and join rational-cast
@@ -270,6 +270,8 @@ to module `Foo.Bar` (no `srcDir` indirection).
   `python3 -B scripts/priority_independence_audit.py --first-wave --report-only`
   to inspect the first migration wave. Omit `--report-only` to require complete evidence for
   the selected paths. Each run writes its records under `.lake/priority-independence`.
+- `test_priority_independence_invocations.py` verifies the native setup of nested packages and
+  standalone scripts, including module identity, pinned imports and stale-artifact rejection.
 - `priority_independence_gate.py`, `test_priority_independence_gate.py`
   match a worklist and source-command inventory against audit verdicts and current input
   fingerprints. Run the gate regressions with

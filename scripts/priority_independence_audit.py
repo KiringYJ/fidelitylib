@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -62,8 +63,26 @@ FIRST_WAVE = tuple(
 )
 
 
-def executable(arguments: list[str]) -> str:
-    result = subprocess.run(arguments, cwd=ROOT, encoding="utf-8", capture_output=True)
+STANDALONE_RUNS = {
+    "scripts/extract-unique-nonascii.lean": (
+        "scripts/extract-unique-nonascii.lean",
+        "curl $URL | lake env lean --run scripts/extract-unique-nonascii.lean",
+    ),
+    COLLECTOR: (
+        "scripts/test_priority_independence_capture.py",
+        '"lake", "env", "lean", "--run", "scripts/priority_independence_capture.lean",',
+    ),
+}
+
+
+def executable(arguments: list[str], *, cwd: Path | None = None) -> str:
+    env = None
+    if cwd is not None:
+        # Let the owning Lake workspace construct its own Lean import paths.
+        env = {key: value for key, value in os.environ.items()
+               if key.upper() not in {"LEAN_PATH", "LEAN_SRC_PATH"}}
+    result = subprocess.run(arguments, cwd=ROOT if cwd is None else cwd, env=env,
+                            encoding="utf-8", capture_output=True)
     if result.returncode:
         details = (result.stderr + "\n" + result.stdout).strip()
         raise GateError(f"{' '.join(arguments)} failed ({result.returncode})\n{details[-2500:]}")
@@ -72,7 +91,7 @@ def executable(arguments: list[str]) -> str:
 
 def relative(path: str | Path) -> str:
     try:
-        return (ROOT / path).resolve().relative_to(ROOT).as_posix()
+        return (ROOT / path).resolve().relative_to(ROOT.resolve()).as_posix()
     except ValueError:
         raise GateError(f"an audit input is outside the workspace: {path}") from None
 
@@ -81,15 +100,94 @@ def save_json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def setup_inputs(setup: dict) -> list[str]:
-    inputs = set()
+def setup_inputs(setup: dict, base: Path | None = None, *, require_absolute: bool = False) -> list[str]:
+    base = ROOT if base is None else base
+    paths = []
     for components in setup.get("importArts", {}).values():
         for component in components:
-            inputs.update(relative(path) for path in component if path)
-    inputs.update(relative(path) for path in setup.get("dynlibs", []))
+            paths.extend(path for path in component if path)
+    paths.extend(setup.get("dynlibs", []))
     for plugin in setup.get("plugins", []):
-        inputs.add(relative(plugin if isinstance(plugin, str) else plugin["path"]))
-    return sorted(inputs)
+        paths.append(plugin if isinstance(plugin, str) else plugin["path"])
+    if require_absolute and any(not Path(path).is_absolute() for path in paths):
+        raise GateError("collector setup contains artifacts relative to a different package")
+    return sorted({relative(base / path) for path in paths})
+
+
+def existing_workspace_command(cwd: Path, *args: str) -> list[str]:
+    prefix = Path(executable(["lean", "--print-prefix"], cwd=cwd).strip())
+    if os.name == "nt":
+        library = prefix / "bin/libLake_shared.dll"
+    else:
+        suffix = "dylib" if sys.platform == "darwin" else "so"
+        library = prefix / f"lib/lean/libLake_shared.{suffix}"
+    if not library.is_file():
+        raise GateError(f"cannot locate the pinned Lake native library: {library}")
+    bootstrap = ["--bootstrap", str(ROOT)] if cwd != ROOT else []
+    return ["lean", f"--load-dynlib={library}", f"--root={ROOT}", "--run", str(ROOT / INVENTORY), *bootstrap, *args]
+
+
+def warm_setup(cwd: Path, source: str, lean_version: str) -> tuple[dict, list[str]]:
+    command = existing_workspace_command(cwd, "--setup-existing", source)
+    native = json.loads(executable(command, cwd=cwd))
+    if native["lean_version"] != lean_version:
+        raise GateError(f"{source}: owning Lake environment runs a different Lean compiler")
+    return native["setup"], [relative(file) for file in native["configuration"]]
+
+
+def standalone_run_setup(cwd: Path, source: str, lean_version: str) -> tuple[dict, list[str], dict]:
+    command = existing_workspace_command(cwd, "--setup-standalone-run", source)
+    native = json.loads(executable(command, cwd=cwd))
+    if native["lean_version"] != lean_version:
+        raise GateError(f"{source}: standalone Lake environment runs a different Lean compiler")
+    return native["setup"], [relative(file) for file in native["configuration"]], native["standalone_evidence"]
+
+
+def nested_module_setup(work: dict, source: str, lean_version: str) -> tuple[Path, dict, list[str]]:
+    """Resolve a native module with the Lake configuration and compiler of its owning package."""
+    package = (ROOT / repo_path(work["package"], "nested package")).resolve()
+    relative(package)
+    subject = (ROOT / source).resolve()
+    try:
+        local_source = subject.relative_to(package).as_posix()
+    except ValueError:
+        raise GateError(f"{source}: source lies outside its owning package") from None
+    if not subject.is_file() or relative(subject) != source:
+        raise GateError(f"{source}: missing source or source path resolves to a different file")
+
+    root_toolchain = ROOT / "lean-toolchain"
+    toolchain = next((directory / "lean-toolchain" for directory in (package, *package.parents)
+                      if directory.is_relative_to(ROOT.resolve()) and (directory / "lean-toolchain").is_file()),
+                     root_toolchain)
+    if toolchain.read_text(encoding="utf-8").strip() != root_toolchain.read_text(encoding="utf-8").strip():
+        raise GateError(f"{source}: owning package selects a different Lean toolchain")
+    if executable(["lean", "--version"], cwd=package).strip() != lean_version:
+        raise GateError(f"{source}: owning package runs a different Lean compiler")
+
+    identity = json.loads(executable(existing_workspace_command(package, "--describe-module", local_source),
+                                     cwd=package))
+    if (Path(identity["directory"]).resolve() != package or identity["module"] != work["module"] or
+            sorted(identity["targets"]) != sorted(work["targets"])):
+        raise GateError(f"{source}: live Lake module or targets differ from the tracked worklist")
+
+    config, manifest = (Path(identity[field]).resolve() for field in ("config", "manifest"))
+    if not config.is_relative_to(package) or not manifest.is_relative_to(package):
+        raise GateError(f"{source}: the owning Lake configuration or manifest lies outside its package")
+    if identity["dependency_count"] and not manifest.is_file():
+        raise GateError(f"{source}: owning Lake package has dependencies but no resolved manifest")
+    input_bytes = {file: file.read_bytes() for file in (config, manifest, toolchain) if file.is_file()}
+    setup, configuration = warm_setup(package, local_source, lean_version)
+    if setup["name"] != work["module"] or setup.get("package") != identity["package"]:
+        raise GateError(f"{source}: Lake setup module or package identity differs from the inventory "
+                        f"({setup['name']!r}, {setup.get('package')!r})")
+    if any(file.read_bytes() != contents for file, contents in input_bytes.items()):
+        raise GateError(f"{source}: owning Lake inputs changed while resolving the module")
+
+    if relative(config) not in configuration or manifest.is_file() and relative(manifest) not in configuration:
+        raise GateError(f"{source}: Lake setup did not use the expected configuration or manifest")
+    if toolchain != root_toolchain:
+        configuration.append(relative(toolchain))
+    return package, setup, configuration
 
 
 def check_cast_handoff(report: dict) -> None:
@@ -157,47 +255,96 @@ def check_cast_handoff(report: dict) -> None:
 
 def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict, int, int]:
     path = repo_path(work["path"], "worklist path")
-    if work["invocation"] != "lake-module" or work.get("note") is not None:
-        raise GateError(f"{path}: no resolved root Lake invocation for source replay")
+    if note := work.get("note"):
+        raise GateError(f"{path}: unresolved worklist invocation: {note}")
+    invocation = work["invocation"]
+    standalone = invocation == "standalone"
+    route = STANDALONE_RUNS.get(path) if standalone else None
+    if invocation not in {"lake-module", "nested-lake"} and route is None:
+        raise GateError(f"{path}: no verified {invocation} invocation for source replay")
 
-    # Ask Lake for the very inputs used by a native module build.
-    setup = json.loads(executable(["lake", "setup-file", path]))
-    if setup["name"] != work["module"]:
-        raise GateError(f"{path}: Lake module name differs from the inventory")
+    source_file = ROOT / path
+    if relative(source_file) != path:
+        raise GateError(f"{path}: source path resolves to a different file")
+    source_bytes = source_file.read_bytes()
+    auditor_bytes = {name: (ROOT / name).read_bytes() for name in AUDIT_INPUTS}
+    nested = invocation == "nested-lake"
+    invocation_reason = None
+    if nested:
+        package, setup, configuration = nested_module_setup(work, path, lean_version)
+    elif route is not None:
+        if work["package"] != "." or work["module"] is not None or work["targets"]:
+            raise GateError(f"{path}: documented standalone invocation differs from the Lake worklist")
+        owner, command_marker = route
+        owner_bytes = (ROOT / owner).read_bytes()
+        if command_marker not in [line.strip() for line in owner_bytes.decode("utf-8").splitlines()]:
+            raise GateError(f"{path}: owning source {owner} no longer documents the verified invocation")
+        package = ROOT
+        setup, configuration, standalone_evidence = standalone_run_setup(package, path, lean_version)
+        configuration.append(owner)
+        invocation_reason = f"Root lake env lean --run {path}, documented in {owner}. Only the frontend is replayed."
+    else:
+        if work["package"] != ".":
+            raise GateError(f"{path}: root Lake invocation has a nested owning package")
+        package = ROOT
+        setup, configuration = warm_setup(package, path, lean_version)
+        if setup["name"] != work["module"]:
+            raise GateError(f"{path}: Lake module name differs from the inventory")
+    collector_setup, collector_configuration = warm_setup(ROOT, COLLECTOR, lean_version)
     directory.mkdir()
     setup_file = directory / "setup.json"
+    collector_setup_file = directory / "collector-setup.json"
     report_file = directory / "capture.json"
     compiler_file = directory / "compiler.txt"
     save_json(setup_file, setup)
+    save_json(collector_setup_file, collector_setup)
     compiler_file.write_text(lean_version + "\n", encoding="utf-8")
 
-    arguments = [
-        "lake", "env", "lean", "--run", COLLECTOR, path, relative(setup_file),
-        relative(report_file),
-    ]
+    imports = sorted(set(setup_inputs(setup, package)) | set(setup_inputs(collector_setup, require_absolute=True)))
+    configuration = sorted(set(configuration) | set(collector_configuration))
+    configuration += [relative(setup_file), relative(collector_setup_file), relative(compiler_file)]
+    if route is not None:
+        standalone_file = directory / "standalone-invocation.json"
+        save_json(standalone_file, {
+            "cwd": ".", "original_arguments": ["lake", "env", "lean", "--run", path],
+            "documentation": owner, "evidence": standalone_evidence,
+        })
+        configuration.append(relative(standalone_file))
+    source_argument = str(source_file) if nested else path
+    subject_arguments = [str(file) if nested else relative(file) for file in (setup_file, report_file)]
+    arguments = existing_workspace_command(
+        package, "--run-existing", f"--root={ROOT}", f"--setup={collector_setup_file}",
+        "--run", str(ROOT / COLLECTOR) if nested else COLLECTOR, source_argument, *subject_arguments,
+    )
     expected = {
         "path": path,
-        "invocation_reason": None,
+        "invocation_reason": invocation_reason,
         "empty_reason": None,
         "arguments": arguments,
-        "configuration": [
-            "lakefile.lean", "lake-manifest.json", relative(setup_file), relative(compiler_file),
-        ],
-        "imports": setup_inputs(setup),
+        "configuration": configuration,
+        "imports": imports,
         "commands": [],
         "sites": [],
         "producers": [],
     }
+    if source_file.read_bytes() != source_bytes:
+        raise GateError(f"{path}: source changed while resolving the audit invocation")
+    if any((ROOT / name).read_bytes() != contents for name, contents in auditor_bytes.items()):
+        raise GateError(f"{path}: auditor sources changed while resolving the collector setup")
+    if route is not None and (ROOT / owner).read_bytes() != owner_bytes:
+        raise GateError(f"{path}: documented standalone invocation changed while resolving the setup")
     before = evidence_fingerprint(ROOT, work, expected, AUDIT_INPUTS)
-    executable(arguments)
+    executable(arguments, cwd=package)
     report = json.loads(report_file.read_text(encoding="utf-8"))
-    if (report["schema_version"] != 1 or report["module"] != work["module"] or
-            report["path"] != path):
+    if (report["schema_version"] != 1 or report["module"] != setup["name"] or
+            report["path"] != source_argument):
         raise GateError(f"{path}: capture returned a different source identity")
     if not report["reached_end"]:
         raise GateError(f"{path}: frontend stopped before end of input")
     if report["errors"]:
         raise GateError(f"{path}: frontend errors\n" + "\n".join(report["errors"][:5]))
+    if route is not None and (ROOT / owner).read_bytes() != owner_bytes:
+        raise GateError(f"{path}: documented standalone invocation changed during elaboration")
     if before != evidence_fingerprint(ROOT, work, expected, AUDIT_INPUTS):
         raise GateError(f"{path}: the audit inputs changed during elaboration")
 
@@ -233,6 +380,7 @@ def main() -> int:
     scope.add_argument("--first-wave", action="store_true", help="select the 14 modules of #271")
     scope.add_argument("--path", action="append", help="select a tracked Lean path (repeatable)")
     scope.add_argument("--all", action="store_true", help="select the entire tracked worklist")
+    scope.add_argument("--inventory-only", action="store_true", help="print the tracked Lake worklist")
     parser.add_argument("--report-only", action="store_true",
                         help="collect and report unknown commands without approving them")
     parser.add_argument("--output", default=".lake/priority-independence",
@@ -240,10 +388,14 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
+        inventory_text = executable(existing_workspace_command(ROOT), cwd=ROOT)
+        if args.inventory_only:
+            print(inventory_text, end="")
+            return 0
         output_root = ROOT / relative(args.output)
         output_root.mkdir(parents=True, exist_ok=True)
         directory = Path(tempfile.mkdtemp(prefix="audit-", dir=output_root))
-        inventory = json.loads(executable(["lake", "env", "lean", "--run", INVENTORY]))
+        inventory = json.loads(inventory_text)
         indices = {row["path"]: row for row in inventory["files"]}
         if inventory["schema_version"] != 1 or len(indices) != len(inventory["files"]):
             raise GateError("invalid or duplicate entries in the Lake source worklist")
@@ -260,7 +412,7 @@ def main() -> int:
         expected_path = directory / "expected.json"
         verdict_path = directory / "verdict.json"
         save_json(inventory_path, inventory)
-        lean_version = executable(["lake", "env", "lean", "--version"]).strip()
+        lean_version = executable(["lean", "--version"], cwd=ROOT).strip()
         expected_files, verdicts = [], []
         errors = 0
         for i, path in enumerate(selected):
