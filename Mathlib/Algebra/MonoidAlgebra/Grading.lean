@@ -18,10 +18,10 @@ In this file, we show that an `AddMonoidAlgebra` has an internal direct sum stru
 
 ## Main results
 
-* `AddMonoidAlgebra.gradeBy R f i`: the `i`th grade of an `R[M]` given by the
-  degree function `f`.
-* `AddMonoidAlgebra.grade R i`: the `i`th grade of an `R[M]` when the degree
-  function is the identity.
+* `AddMonoidAlgebra.gradeBy R f i` gives the `i`th grade of `AddMonoidAlgebra R M` for the degree
+  function `f`.
+* `AddMonoidAlgebra.grade R i` gives the `i`th grade of `AddMonoidAlgebra R M` for the identity
+  degree function.
 * `AddMonoidAlgebra.gradeBy.gradedAlgebra`: `AddMonoidAlgebra` is an algebra graded by
   `AddMonoidAlgebra.gradeBy`.
 * `AddMonoidAlgebra.grade.gradedAlgebra`: `AddMonoidAlgebra` is an algebra graded by
@@ -47,7 +47,7 @@ section
 variable (R) [CommSemiring R]
 
 /-- The submodule corresponding to each grade given by the degree function `f`. -/
-abbrev gradeBy (f : M → ι) (i : ι) : Submodule R R[M] where
+abbrev gradeBy (f : M → ι) (i : ι) : Submodule R (AddMonoidAlgebra R M) where
   carrier := { a | ∀ m, m ∈ a.coeff.support → f m = i }
   zero_mem' m h := by cases h
   add_mem' {a b} ha hb m h := by
@@ -55,19 +55,20 @@ abbrev gradeBy (f : M → ι) (i : ι) : Submodule R R[M] where
   smul_mem' _ _ h := Set.Subset.trans Finsupp.support_smul h
 
 /-- The submodule corresponding to each grade. -/
-abbrev grade (m : M) : Submodule R R[M] :=
+abbrev grade (m : M) : Submodule R (AddMonoidAlgebra R M) :=
   gradeBy R id m
 
 theorem gradeBy_id : gradeBy R (id : M → M) = grade R := rfl
 
-theorem mem_gradeBy_iff (f : M → ι) (i : ι) (a : R[M]) :
+theorem mem_gradeBy_iff (f : M → ι) (i : ι) (a : AddMonoidAlgebra R M) :
     a ∈ gradeBy R f i ↔ (a.coeff.support : Set M) ⊆ f ⁻¹' {i} := by rfl
 
-theorem mem_grade_iff (m : M) (a : R[M]) : a ∈ grade R m ↔ a.coeff.support ⊆ {m} := by
+theorem mem_grade_iff (m : M) (a : AddMonoidAlgebra R M) :
+    a ∈ grade R m ↔ a.coeff.support ⊆ {m} := by
   rw [← Finset.coe_subset, Finset.coe_singleton]
   rfl
 
-theorem mem_grade_iff' (m : M) (a : R[M]) :
+theorem mem_grade_iff' (m : M) (a : AddMonoidAlgebra R M) :
     a ∈ grade R m ↔ a ∈ LinearMap.range (lsingle (R := R) m) := by
   rw [mem_grade_iff, Finsupp.support_subset_singleton']; simp [← coeff_inj, eq_comm]
 
@@ -88,7 +89,7 @@ end
 open DirectSum
 
 instance gradeBy.gradedMonoid [AddMonoid M] [AddMonoid ι] [CommSemiring R] (f : M →+ ι) :
-    SetLike.GradedMonoid (gradeBy R f : ι → Submodule R R[M]) where
+    SetLike.GradedMonoid (gradeBy R f : ι → Submodule R (AddMonoidAlgebra R M)) where
   one_mem m h := by
     rw [one_def] at h
     obtain rfl : m = 0 := Finset.mem_singleton.1 <| Finsupp.support_single_subset h
@@ -100,7 +101,7 @@ instance gradeBy.gradedMonoid [AddMonoid M] [AddMonoid ι] [CommSemiring R] (f :
     rw [map_add, ha ma hma, hb mb hmb]
 
 instance grade.gradedMonoid [AddMonoid M] [CommSemiring R] :
-    SetLike.GradedMonoid (grade R : M → Submodule R R[M]) := by
+    SetLike.GradedMonoid (grade R : M → Submodule R (AddMonoidAlgebra R M)) := by
   apply gradeBy.gradedMonoid (AddMonoidHom.id _)
 
 variable [AddMonoid M] [DecidableEq ι] [AddMonoid ι] [CommSemiring R] (f : M →+ ι)
@@ -108,7 +109,7 @@ variable [AddMonoid M] [DecidableEq ι] [AddMonoid ι] [CommSemiring R] (f : M �
 set_option backward.isDefEq.respectTransparency false in
 /-- Auxiliary definition; the canonical grade decomposition, used to provide
 `DirectSum.decompose`. -/
-def decomposeAux : R[M] →ₐ[R] ⨁ i : ι, gradeBy R f i :=
+def decomposeAux : AddMonoidAlgebra R M →ₐ[R] ⨁ i : ι, gradeBy R f i :=
   lift R _ M {
     toFun m := .of (fun i ↦ gradeBy R f i) (f m.toAdd) ⟨single m.toAdd 1, single_mem_gradeBy _ _ _⟩
     map_one' := of_eq_of_gradedMonoid_eq (by congr 2 <;> simp)
@@ -159,12 +160,12 @@ instance gradeBy.gradedAlgebra : GradedAlgebra (gradeBy R f) :=
 
 @[simp]
 theorem decomposeAux_eq_decompose :
-    ⇑(decomposeAux f : R[M] →ₐ[R] ⨁ i : ι, gradeBy R f i) =
+    ⇑(decomposeAux f : AddMonoidAlgebra R M →ₐ[R] ⨁ i : ι, gradeBy R f i) =
       DirectSum.decompose (gradeBy R f) :=
   rfl
 
 theorem GradesBy.decompose_single (m : M) (r : R) :
-    DirectSum.decompose (gradeBy R f) (single m r : R[M]) =
+    DirectSum.decompose (gradeBy R f) (single m r : AddMonoidAlgebra R M) =
       .of (fun i ↦ gradeBy R f i) (f m) ⟨single m r, single_mem_gradeBy _ _ _⟩ :=
   decomposeAux_single _ _ _
 

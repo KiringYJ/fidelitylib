@@ -49,40 +49,41 @@ section DistribMulAction
 variable [Monoid S] [Semiring R] [DistribMulAction S R]
 
 @[to_additive (dont_translate := S) distribMulAction]
-instance distribMulAction : DistribMulAction S R[M] :=
+instance distribMulAction : DistribMulAction S (MonoidAlgebra R M) :=
   fast_instance% coeffAddEquiv.distribMulAction _
 
 @[to_additive (dont_translate := S) (attr := simp)]
-lemma mapDomain_smul (f : M → N) (s : S) (x : R[M]) : mapDomain f (s • x) = s • mapDomain f x := by
+lemma mapDomain_smul (f : M → N) (s : S) (x : MonoidAlgebra R M) :
+    mapDomain f (s • x) = s • mapDomain f x := by
   ext; simp [Finsupp.mapDomain_smul]
 
 end DistribMulAction
 
 section Module
-variable [Semiring R] [Semiring S] [Module R S] {s t : Set M} {x : S[M]}
+variable [Semiring R] [Semiring S] [Module R S] {s t : Set M} {x : MonoidAlgebra S M}
 
 @[to_additive (dont_translate := R)]
-instance : Module R S[M] := fast_instance% coeffAddEquiv.module _
+instance : Module R (MonoidAlgebra S M) := fast_instance% coeffAddEquiv.module _
 
 @[to_additive]
-instance instIsTorsionFree [IsTorsionFree R S] : IsTorsionFree R S[M] :=
+instance instIsTorsionFree [IsTorsionFree R S] : IsTorsionFree R (MonoidAlgebra S M) :=
   coeffAddEquiv.moduleIsTorsionFree _
 
 variable (R) in
 /-- `MonoidAlgebra.coeff` as a linear equiv. -/
 @[to_additive (attr := simps! apply symm_apply)
 /-- `MonoidAlgebra.coeff` as a linear equiv. -/]
-def coeffLinearEquiv : S[M] ≃ₗ[R] M →₀ S := coeffAddEquiv.linearEquiv _
+def coeffLinearEquiv : MonoidAlgebra S M ≃ₗ[R] M →₀ S := coeffAddEquiv.linearEquiv _
 
 variable (R S) in
 /-- `MonoidAlgebra.mapDomain` as a linear map. -/
 @[to_additive /-- `AddMonoidAlgebra.mapDomain` as a linear map. -/]
-def mapDomainLinearMap (f : M → N) : S[M] →ₗ[R] S[N] :=
+def mapDomainLinearMap (f : M → N) : MonoidAlgebra S M →ₗ[R] (MonoidAlgebra S N) :=
   (coeffLinearEquiv _).symm.toLinearMap ∘ₗ Finsupp.lmapDomain _ _ f ∘ₗ
     (coeffLinearEquiv _).toLinearMap
 
 @[to_additive (attr := simp)]
-lemma coeff_mapDomainLinearMap (f : M → N) (x : S[M]) :
+lemma coeff_mapDomainLinearMap (f : M → N) (x : MonoidAlgebra S M) :
     (mapDomainLinearMap R S f x).coeff = x.coeff.mapDomain f := rfl
 
 @[to_additive (attr := simp)]
@@ -97,11 +98,11 @@ lemma mapDomainLinearMap_comp (f : M → N) (g : N → O) :
 variable (R S) in
 /-- `MonoidAlgebra.mapDomain` as a linear equiv. -/
 @[to_additive /-- `AddMonoidAlgebra.mapDomain` as a linear equiv. -/]
-def mapDomainLinearEquiv (e : M ≃ N) : S[M] ≃ₗ[R] S[N] :=
+def mapDomainLinearEquiv (e : M ≃ N) : MonoidAlgebra S M ≃ₗ[R] (MonoidAlgebra S N) :=
   (coeffLinearEquiv _).trans <| (Finsupp.domLCongr e).trans <| (coeffLinearEquiv _).symm
 
 @[to_additive (attr := simp)]
-lemma coeff_mapDomainLinearEquiv (e : M ≃ N) (x : S[M]) :
+lemma coeff_mapDomainLinearEquiv (e : M ≃ N) (x : MonoidAlgebra S M) :
     (mapDomainLinearEquiv R S e x).coeff = equivMapDomain e x.coeff := rfl
 
 @[to_additive (attr := simp)]
@@ -121,13 +122,13 @@ variable (R M) in
 /-- The trivial monoid algebra is the base ring. -/
 @[to_additive (dont_translate := R)
 /-- The trivial monoid algebra is the base ring. -/]
-def uniqueLinearEquiv [One M] [Subsingleton M] : S[M] ≃ₗ[R] S where
+def uniqueLinearEquiv [One M] [Subsingleton M] : MonoidAlgebra S M ≃ₗ[R] S where
   toAddEquiv := coeffAddEquiv.trans <| Finsupp.uniqueAddEquiv 1
   map_smul' r x := by simp
 
 variable (R) in
 @[to_additive (attr := simp)]
-lemma uniqueLinearEquiv_apply [One M] [Subsingleton M] (x : S[M]) :
+lemma uniqueLinearEquiv_apply [One M] [Subsingleton M] (x : MonoidAlgebra S M) :
     uniqueLinearEquiv R M x = x.coeff 1 := rfl
 
 variable (R M) in
@@ -136,10 +137,11 @@ lemma uniqueLinearEquiv_symm_apply [One M] [Subsingleton M] (s : S) :
     (uniqueLinearEquiv R M).symm s = .single 1 s := rfl
 
 variable (R S s) in
-/-- The `R`-submodule of all elements of `S[M]` supported on a subset `s` of `M`. -/
+/-- The `R`-submodule of all elements of `MonoidAlgebra S M` supported on a subset `s` of `M`. -/
 @[to_additive
-/-- The `R`-submodule of all elements of `S[M]` supported on a subset `s` of `M`. -/]
-def supported : Submodule R S[M] := (Finsupp.supported S R s).comap (coeffLinearEquiv R).toLinearMap
+/-- The `R`-submodule of elements of `AddMonoidAlgebra S M` supported on a subset `s` of `M`. -/]
+def supported : Submodule R (MonoidAlgebra S M) :=
+  (Finsupp.supported S R s).comap (coeffLinearEquiv R).toLinearMap
 
 @[to_additive] lemma mem_supported : x ∈ supported R S s ↔ ↑x.coeff.support ⊆ s := .rfl
 
@@ -184,7 +186,7 @@ end Module
 
 @[to_additive (dont_translate := R) faithfulSMul]
 instance faithfulSMul [Semiring S] [SMulZeroClass R S] [FaithfulSMul R S] [Nonempty M] :
-    FaithfulSMul R S[M] := coeffEquiv.faithfulSMul _
+    FaithfulSMul R (MonoidAlgebra S M) := coeffEquiv.faithfulSMul _
 
 /-- The standard basis for a monoid algebra. -/
 @[to_additive /-- The standard basis for an additive monoid algebra. -/]
@@ -198,11 +200,11 @@ lemma basis_apply (k) [Semiring k] (r : R) :
 
 /-- This is not an instance as it conflicts with `MonoidAlgebra.distribMulAction` when `M = kˣ`.
 
-TODO: Change the type to `DistribMulAction Gᵈᵐᵃ S[M]` and then it can be an instance.
+TODO: Change the type to `DistribMulAction Gᵈᵐᵃ (MonoidAlgebra S M)` and then it can be an instance.
 TODO: Generalise to a group acting on another, instead of just the left multiplication action.
 -/
 @[implicit_reducible]
-def comapDistribMulActionSelf [Group G] [Semiring S] : DistribMulAction G S[G] :=
+def comapDistribMulActionSelf [Group G] [Semiring S] : DistribMulAction G (MonoidAlgebra S G) :=
   have := Finsupp.comapDistribMulAction (G := G) (α := G) (M := S)
   fast_instance% coeffAddEquiv.distribMulAction _
 
@@ -224,7 +226,8 @@ variable [Semiring S]
 /-- `MonoidAlgebra.single` as a `DistribMulActionHom`. -/
 @[to_additive (dont_translate := R) singleDistribMulActionHom
 /-- `AddMonoidAlgebra.single` as a `DistribMulActionHom`. -/]
-def singleDistribMulActionHom [Monoid R] [DistribMulAction R S] (a : M) : S →+[R] S[M] where
+def singleDistribMulActionHom [Monoid R] [DistribMulAction R S] (a : M) :
+    S →+[R] (MonoidAlgebra S M) where
   __ := singleAddHom a
   map_smul' S m := by simp
 
@@ -232,14 +235,14 @@ def singleDistribMulActionHom [Monoid R] [DistribMulAction R S] (a : M) : S →+
 @[to_additive (dont_translate := R) (attr := ext) distribMulActionHom_ext'
 /-- A copy of `Finsupp.distribMulActionHom_ext'` for `AddMonoidAlgebra`. -/]
 theorem distribMulActionHom_ext' {N : Type*} [Monoid R] [AddMonoid N] [DistribMulAction R N]
-    [DistribMulAction R S] {f g : S[M] →+[R] N}
+    [DistribMulAction R S] {f g : MonoidAlgebra S M →+[R] N}
     (h : ∀ a, f.comp (singleDistribMulActionHom a) = g.comp (singleDistribMulActionHom a)) :
     f = g :=
   DistribMulActionHom.toAddMonoidHom_injective <| addMonoidHom_ext fun a x ↦ congr($(h a) x)
 
 /-- A copy of `Finsupp.lsingle` for `MonoidAlgebra`. -/
 @[to_additive (dont_translate := R) /-- A copy of `Finsupp.lsingle` for `AddMonoidAlgebra`. -/]
-def lsingle [Semiring R] [Module R S] (a : M) : S →ₗ[R] S[M] :=
+def lsingle [Semiring R] [Module R S] (a : M) : S →ₗ[R] (MonoidAlgebra S M) :=
   (coeffLinearEquiv _).symm.toLinearMap.comp <| Finsupp.lsingle a
 
 @[to_additive (attr := simp)]
@@ -250,7 +253,7 @@ lemma lsingle_apply [Semiring R] [Module R S] (a : M) (b : S) :
 /-- A copy of `Finsupp.lhom_ext'` for `MonoidAlgebra`. -/
 @[to_additive (attr := ext high)]
 lemma lhom_ext' {N : Type*} [Semiring R] [AddCommMonoid N] [Module R N] [Module R S]
-    ⦃f g : S[M] →ₗ[R] N⦄
+    ⦃f g : MonoidAlgebra S M →ₗ[R] N⦄
     (H : ∀ (x : M), LinearMap.comp f (lsingle x) = LinearMap.comp g (lsingle x)) : f = g :=
   LinearMap.toAddMonoidHom_injective <| addMonoidHom_ext fun a x ↦ congr($(H a) x)
 
@@ -261,21 +264,21 @@ variable [Semiring R] [Semiring S] [MulOneClass M] {s : Set M} {m : M}
 
 lemma smul_of (m : M) (r : R) : r • of R M m = single m r := by simp
 
-/-- The image of an element `m : M` in `R[M]` belongs to the submodule generated by
+/-- The image of an element `m : M` in `MonoidAlgebra R M` belongs to the submodule generated by
 `s : Set M` if and only if `m ∈ s`. -/
 lemma of_mem_span_of_iff [Nontrivial R] : of R M m ∈ Submodule.span R (of R M '' s) ↔ m ∈ s :=
   single_mem_span_single
 
-/-- If the image of an element `m : M` in `R[M]` belongs to the submodule generated by the
-closure of some `s : Set M` then `m ∈ closure s`. -/
+/-- If the image of an element `m : M` in `MonoidAlgebra R M` belongs to the submodule generated by
+the closure of some `s : Set M`, then `m ∈ closure s`. -/
 lemma mem_closure_of_mem_span_closure [Nontrivial R]
     (h : of R M m ∈ Submodule.span R (Submonoid.closure <| of R M '' s)) :
     m ∈ Submonoid.closure s := by
   rw [← MonoidHom.map_mclosure] at h; simpa using of_mem_span_of_iff.1 h
 
-theorem liftNC_smul (f : S →+* R) (g : M →* R) (c : S) (φ : S[M]) :
+theorem liftNC_smul (f : S →+* R) (g : M →* R) (c : S) (φ : MonoidAlgebra S M) :
     liftNC (f : S →+ R) g (c • φ) = f c * liftNC (f : S →+ R) g φ := by
-  suffices (liftNC (↑f) g).comp (smulAddHom S S[M] c) =
+  suffices (liftNC (↑f) g).comp (smulAddHom S (MonoidAlgebra S M) c) =
       (AddMonoidHom.mulLeft (f c)).comp (liftNC (↑f) g) from
     DFunLike.congr_fun this φ
   ext
@@ -289,7 +292,8 @@ section NonUnitalNonAssocAlgebra
 variable (S) [Semiring S] [DistribSMul R S] [Mul M]
 
 @[to_additive (dont_translate := R S) isScalarTower_self]
-instance isScalarTower_self [IsScalarTower R S S] : IsScalarTower R S[M] S[M] where
+instance isScalarTower_self [IsScalarTower R S S] :
+    IsScalarTower R (MonoidAlgebra S M) (MonoidAlgebra S M) where
   smul_assoc t a b := by
     classical ext; simp [coeff_mul, sum_smul_index', Finsupp.smul_sum, smul_mul_assoc]
 
@@ -297,12 +301,14 @@ instance isScalarTower_self [IsScalarTower R S S] : IsScalarTower R S[M] S[M] wh
 `R = S` in the below. In other words, if the coefficients are commutative amongst themselves, they
 also commute with the algebra multiplication. -/
 @[to_additive (dont_translate := R S) smulCommClass_self]
-instance smulCommClass_self [SMulCommClass R S S] : SMulCommClass R S[M] S[M] where
+instance smulCommClass_self [SMulCommClass R S S] :
+    SMulCommClass R (MonoidAlgebra S M) (MonoidAlgebra S M) where
   smul_comm t a b := by
     classical ext; simp [coeff_mul, sum_smul_index', Finsupp.smul_sum, mul_smul_comm]
 
 @[to_additive (dont_translate := R S) smulCommClass_symm_self]
-instance smulCommClass_symm_self [SMulCommClass S R S] : SMulCommClass S[M] R S[M] :=
+instance smulCommClass_symm_self [SMulCommClass S R S] :
+    SMulCommClass (MonoidAlgebra S M) R (MonoidAlgebra S M) :=
   have := SMulCommClass.symm S R S; .symm ..
 
 end NonUnitalNonAssocAlgebra
@@ -311,12 +317,12 @@ section Submodule
 
 variable [CommSemiring S] [Monoid M]
 variable {V : Type*} [AddCommMonoid V]
-variable [Module S V] [Module S[M] V] [IsScalarTower S S[M] V]
+variable [Module S V] [Module (MonoidAlgebra S M) V] [IsScalarTower S (MonoidAlgebra S M) V]
 
 /-- A submodule over `S` which is stable under scalar multiplication by elements of `M` is a
-submodule over `S[M]` -/
+submodule over `MonoidAlgebra S M` -/
 def submoduleOfSMulMem (W : Submodule S V) (h : ∀ (g : M) (v : V), v ∈ W → of S M g • v ∈ W) :
-    Submodule S[M] V where
+    Submodule (MonoidAlgebra S M) V where
   carrier := W
   zero_mem' := W.zero_mem'
   add_mem' := W.add_mem'
@@ -335,13 +341,13 @@ namespace AddMonoidAlgebra
 section Semiring
 variable [Semiring R] [Semiring S]
 
-/-- The image of an element `m : M` in `R[M]` belongs the submodule generated by
+/-- The image of an element `m : M` in `AddMonoidAlgebra R M` belongs the submodule generated by
 `s : Set M` if and only if `m ∈ s`. -/
 lemma of'_mem_span [Nontrivial R] {m : M} {s : Set M} :
     of' R M m ∈ Submodule.span R (of' R M '' s) ↔ m ∈ s := single_mem_span_single
 
 set_option backward.isDefEq.respectTransparency false in
-/-- If the image of an element `m : M` in `R[M]` belongs the submodule generated by
+/-- If the image of an element `m : M` in `AddMonoidAlgebra R M` belongs the submodule generated by
 the closure of some `s : Set M` then `m ∈ closure s`. -/
 lemma mem_closure_of_mem_span_closure [AddMonoid M] [Nontrivial R] {m : M} {s : Set M}
     (h : of' R M m ∈ Submodule.span R (Submonoid.closure <| of' R M '' s)) :
@@ -354,9 +360,10 @@ lemma mem_closure_of_mem_span_closure [AddMonoid M] [Nontrivial R] {m : M} {s : 
   rw [Set.image_congr' (show ∀ x, of' R M x = of R M x from fun x => of'_eq_of x), ← h'] at h
   simpa using! of'_mem_span.1 h
 
-lemma liftNC_smul [AddZeroClass M] (f : S →+* R) (g : Multiplicative M →* R) (c : S) (φ : S[M]) :
+lemma liftNC_smul [AddZeroClass M] (f : S →+* R) (g : Multiplicative M →* R) (c : S)
+    (φ : AddMonoidAlgebra S M) :
     liftNC (f : S →+ R) g (c • φ) = f c * liftNC (f : S →+ R) g φ := by
-  suffices (liftNC (↑f) g).comp (smulAddHom S S[M] c) =
+  suffices (liftNC (↑f) g).comp (smulAddHom S (AddMonoidAlgebra S M) c) =
       (AddMonoidHom.mulLeft (f c)).comp (liftNC f g) from DFunLike.congr_fun this φ
   ext
   simp [mul_assoc]

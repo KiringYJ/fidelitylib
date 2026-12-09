@@ -29,10 +29,10 @@ representations.
 Representations of a monoid `G` on a `k`-module `V` are implemented as
 homomorphisms `G →* (V →ₗ[k] V)`. We use the abbreviation `Representation` for this hom space.
 
-The theorem `asAlgebraHom_def` constructs a module over the group `k`-algebra of `G` (implemented
-as `k[G]`) corresponding to a representation. If `ρ : Representation k G V`, this
-module can be accessed via `ρ.asModule`. Conversely, given a `k[G]`-module `M`,
-`M.ofModule` is the associated representation seen as a homomorphism.
+The map `asAlgebraHom` extends a representation to an algebra homomorphism from
+`MonoidAlgebra k G`. For `ρ : Representation k G V`, the associated module is `ρ.asModule`.
+Conversely, `ofModule M` gives the associated representation of a module `M` over
+`MonoidAlgebra k G`.
 -/
 
 @[expose] public section
@@ -117,7 +117,7 @@ variable (ρ : Representation k G V)
 /-- A `k`-linear representation of `G` on `V` can be thought of as
 an algebra map from `k[G]` into the `k`-linear endomorphisms of `V`.
 -/
-noncomputable def asAlgebraHom : k[G] →ₐ[k] Module.End k V := lift k _ G ρ
+noncomputable def asAlgebraHom : MonoidAlgebra k G →ₐ[k] Module.End k V := lift k _ G ρ
 
 theorem asAlgebraHom_def : asAlgebraHom ρ = lift k _ G ρ := rfl
 
@@ -135,7 +135,7 @@ section
 
 variable {k G V : Type*} [Semiring k] [Monoid G] [AddCommMonoid V] [Module k V]
 /-- If `ρ : Representation k G V`, then `ρ.asModule` is a type synonym for `V`,
-which we equip with an instance `Module k[G] ρ.asModule`.
+which we equip with an instance `Module (MonoidAlgebra k G) ρ.asModule`.
 
 You should use `asModuleEquiv : ρ.asModule ≃+ V` to translate terms.
 -/
@@ -146,8 +146,7 @@ deriving AddCommMonoid, Module k
 instance (ρ : Representation k G V) : Inhabited ρ.asModule where
   default := 0
 
-/-- The additive equivalence from the `Module k[G]` to the original vector space
-of the representative.
+/-- The additive equivalence from `ρ.asModule` to the underlying `k`-module of the representation.
 
 This is just the identity, but it is helpful for typechecking and keeping track of instances.
 -/
@@ -161,16 +160,16 @@ end
 
 /-- A `k`-linear representation of `G` on `V` can be thought of as a module over `k[G]`.
 -/
-noncomputable instance : Module k[G] ρ.asModule :=
+noncomputable instance : Module (MonoidAlgebra k G) ρ.asModule :=
   Module.compHom V (asAlgebraHom ρ).toRingHom
 
 @[simp]
-theorem asModuleEquiv_map_smul (r : k[G]) (x : ρ.asModule) :
+theorem asModuleEquiv_map_smul (r : MonoidAlgebra k G) (x : ρ.asModule) :
     ρ.asModuleEquiv (r • x) = ρ.asAlgebraHom r (ρ.asModuleEquiv x) :=
   rfl
 
 theorem asModuleEquiv_symm_map_smul (r : k) (x : V) :
-    ρ.asModuleEquiv.symm (r • x) = algebraMap k k[G] r • ρ.asModuleEquiv.symm x := by
+    ρ.asModuleEquiv.symm (r • x) = algebraMap k (MonoidAlgebra k G) r • ρ.asModuleEquiv.symm x := by
   rw [LinearEquiv.symm_apply_eq]
   simp
 
@@ -180,30 +179,29 @@ theorem asModuleEquiv_symm_map_rho (g : G) (x : V) :
   rw [LinearEquiv.symm_apply_eq]
   simp
 
-/-- Build a `Representation k G M` from a `[Module k[G] M]`.
+/-- Build a `Representation k G M` from a `[Module (MonoidAlgebra k G) M]`.
 
 This version is not always what we want, as it relies on an existing `[Module k M]` instance,
-along with a `[IsScalarTower k k[G] M]` instance.
+along with a `[IsScalarTower k (MonoidAlgebra k G) M]` instance.
 
 We remedy this below in `ofModule`
 (with the tradeoff that the representation is defined
 only on a type synonym of the original module.)
 -/
-noncomputable def ofModule' (M : Type*) [AddCommMonoid M] [Module k M] [Module k[G] M]
-    [IsScalarTower k k[G] M] : Representation k G M :=
+noncomputable def ofModule' (M : Type*) [AddCommMonoid M] [Module k M]
+    [Module (MonoidAlgebra k G) M]
+    [IsScalarTower k (MonoidAlgebra k G) M] : Representation k G M :=
   (MonoidAlgebra.lift k (M →ₗ[k] M) G).symm (Algebra.lsmul k k M)
 
 section
 
-variable (M : Type*) [AddCommMonoid M] [Module k[G] M]
+variable (M : Type*) [AddCommMonoid M] [Module (MonoidAlgebra k G) M]
 
-/-- Build a `Representation` from a `[Module k[G] M]`.
-
-Note that the representation is built on `restrictScalars k k[G] M`,
-rather than on `M` itself.
+/-- Build a `Representation` on `RestrictScalars k (MonoidAlgebra k G) M` from a
+`[Module (MonoidAlgebra k G) M]`.
 -/
-noncomputable def ofModule : Representation k G (RestrictScalars k k[G] M) :=
-  (MonoidAlgebra.lift k _ G).symm (RestrictScalars.lsmul k k[G] M)
+noncomputable def ofModule : Representation k G (RestrictScalars k (MonoidAlgebra k G) M) :=
+  (MonoidAlgebra.lift k _ G).symm (RestrictScalars.lsmul k (MonoidAlgebra k G) M)
 
 /-!
 ## `ofModule` and `asModule` are inverses.
@@ -214,18 +212,18 @@ this is a categorical equivalence, not an isomorphism.
 See `Rep.equivalenceModuleMonoidAlgebra` for the full statement.
 
 Starting with `ρ : Representation k G V`, converting to a module and back again
-we have a `Representation k G (restrictScalars k k[G] ρ.asModule)`.
-To compare these, we use the composition of `restrictScalarsAddEquiv` and `ρ.asModuleEquiv`.
+we have a `Representation k G (RestrictScalars k (MonoidAlgebra k G) ρ.asModule)`.
+To compare these, we use the composition of `RestrictScalars.addEquiv` and `ρ.asModuleEquiv`.
 
-Similarly, starting with `Module k[G] M`,
+Similarly, starting with `Module (MonoidAlgebra k G) M`,
 after we convert to a representation and back to a module,
-we have `Module k[G] (restrictScalars k k[G] M)`.
+we have `Module (MonoidAlgebra k G) (RestrictScalars k (MonoidAlgebra k G) M)`.
 -/
 
 
 @[simp]
-theorem ofModule_asAlgebraHom_apply_apply (r : k[G])
-    (m : RestrictScalars k k[G] M) :
+theorem ofModule_asAlgebraHom_apply_apply (r : MonoidAlgebra k G)
+    (m : RestrictScalars k (MonoidAlgebra k G) M) :
     ((ofModule M).asAlgebraHom r) m =
       (RestrictScalars.addEquiv _ _ _).symm (r • RestrictScalars.addEquiv _ _ _ m) := by
   apply MonoidAlgebra.induction_on r
@@ -239,14 +237,14 @@ theorem ofModule_asAlgebraHom_apply_apply (r : k[G])
     simp only [w, map_smul, LinearMap.smul_apply, RestrictScalars.addEquiv_symm_map_smul_smul]
 
 @[simp]
-theorem ofModule_asModule_act (g : G) (x : RestrictScalars k k[G] ρ.asModule) :
+theorem ofModule_asModule_act (g : G) (x : RestrictScalars k (MonoidAlgebra k G) ρ.asModule) :
     ofModule ρ.asModule g x =
       (RestrictScalars.addEquiv _ _ _).symm
         (ρ.asModuleEquiv.symm (ρ g (ρ.asModuleEquiv (RestrictScalars.addEquiv _ _ _ x)))) := by
   dsimp [ofModule, RestrictScalars.lsmul_apply_apply]
   simp
 
-theorem smul_ofModule_asModule (r : k[G]) (m : (ofModule M).asModule) :
+theorem smul_ofModule_asModule (r : MonoidAlgebra k G) (m : (ofModule M).asModule) :
     (RestrictScalars.addEquiv k _ _) ((ofModule M).asModuleEquiv (r • m)) =
       r • (RestrictScalars.addEquiv k _ _) ((ofModule M).asModuleEquiv (G := G) m) := by
   dsimp
@@ -261,7 +259,7 @@ lemma single_smul (t : k) (g : G) (v : ρ.asModule) :
   rfl
 
 set_option backward.isDefEq.respectTransparency false in
-instance : IsScalarTower k k[G] ρ.asModule where
+instance : IsScalarTower k (MonoidAlgebra k G) ρ.asModule where
   smul_assoc t x v := by
     revert t
     apply x.induction_on
@@ -393,7 +391,7 @@ section MulAction
 variable (k : Type*) [Semiring k] (G : Type*) [Monoid G] (H : Type*) [MulAction G H]
 
 /-- A `G`-action on `H` induces a representation `G →* End(k[H])` in the natural way. -/
-noncomputable def ofMulAction : Representation k G k[H] where
+noncomputable def ofMulAction : Representation k G (MonoidAlgebra k H) where
   toFun g := (coeffLinearEquiv k).symm.toLinearMap ∘ₗ Finsupp.lmapDomain k k (g • ·) ∘ₗ
     (coeffLinearEquiv k).toLinearMap
   map_one' := by ext; simp
@@ -468,7 +466,7 @@ section
 
 variable {k G : Type*} [Semiring k] [Group G]
 @[simp]
-theorem coeff_ofMulAction {H : Type*} [MulAction G H] (g : G) (f : k[H]) (h : H) :
+theorem coeff_ofMulAction {H : Type*} [MulAction G H] (g : G) (f : MonoidAlgebra k H) (h : H) :
     (ofMulAction k G H g f).coeff h = f.coeff (g⁻¹ • h) := by
   conv_lhs => rw [← smul_inv_smul g h]
   set h' := g⁻¹ • h
@@ -480,7 +478,8 @@ theorem coeff_ofMulAction {H : Type*} [MulAction G H] (g : G) (f : k[H]) (h : H)
 @[deprecated (since := "2026-06-18")] alias ofMulAction_apply := coeff_ofMulAction
 
 -- Noncomputable since `MonoidAlgebra.instMul` is now noncomputable
-noncomputable instance : HMul k[G] (ofMulAction k G G).asModule k[G] where
+noncomputable instance :
+    HMul (MonoidAlgebra k G) (ofMulAction k G G).asModule (MonoidAlgebra k G) where
   hMul x y := x * (ofMulAction k G G).asModuleEquiv y
 
 end
@@ -489,7 +488,7 @@ variable {k G V : Type*} [CommSemiring k] [Group G] [AddCommMonoid V] [Module k 
   (ρ : Representation k G V)
 
 @[simp]
-lemma asAlgebraHom_ofMulAction_smul_eq_mul (x y : k[G]) :
+lemma asAlgebraHom_ofMulAction_smul_eq_mul (x y : MonoidAlgebra k G) :
     (ofMulAction k G G).asAlgebraHom x y = x * y := by
   induction x using induction_on with
   | of g => ext; simp [MonoidAlgebra.coeff_single_mul_apply]
@@ -503,7 +502,8 @@ alias ofMulAction_self_smul_eq_mul := asAlgebraHom_ofMulAction_smul_eq_mul
 `G` on itself, the resulting object is isomorphic as a `k[G]`-module to `k[G]` with its natural
 `k[G]`-module structure. -/
 @[simps]
-noncomputable def ofMulActionSelfAsModuleEquiv : (ofMulAction k G G).asModule ≃ₗ[k[G]] k[G] where
+noncomputable def ofMulActionSelfAsModuleEquiv :
+    (ofMulAction k G G).asModule ≃ₗ[MonoidAlgebra k G] (MonoidAlgebra k G) where
   toAddEquiv := (asModuleEquiv _).toAddEquiv
   map_smul' := by simp
 
@@ -530,7 +530,7 @@ lemma leftRegular_norm_apply :
   simpa [Representation.norm] using Finset.sum_bijective _
     (Group.mulRight_bijective i) (by simp) (by simp)
 
-lemma leftRegular_norm_eq_zero_iff (x : k[G]) :
+lemma leftRegular_norm_eq_zero_iff (x : MonoidAlgebra k G) :
     (leftRegular k G).norm x = 0 ↔ x.coeff.linearCombination k (fun _ => (1 : k)) = 0 := by
   rw [leftRegular_norm_apply]
   constructor
@@ -551,7 +551,7 @@ end Finite
 section Cyclic
 
 lemma coeff_of_leftRegular_of_generator (g : G) (hg : ∀ x, x ∈ Subgroup.zpowers g)
-    (x : k[G]) (hx : leftRegular k G g x = x) (γ : G) :
+    (x : MonoidAlgebra k G) (hx : leftRegular k G g x = x) (γ : G) :
     x.coeff γ = x.coeff g := by
   rw [MonoidAlgebra.ext_iff, Finsupp.ext_iff] at hx
   rcases hg γ with ⟨i, rfl⟩
@@ -627,7 +627,7 @@ local notation ρV " ⊗ " ρW => tprod ρV ρW
 theorem tprod_apply (g : G) : (ρV ⊗ ρW) g = TensorProduct.map (ρV g) (ρW g) :=
   rfl
 
-theorem smul_tprod_one_asModule (r : k[G]) (x : V) (y : W) :
+theorem smul_tprod_one_asModule (r : MonoidAlgebra k G) (x : V) (y : W) :
     r • (show (ρV.tprod 1).asModule from x ⊗ₜ y) = (r • show ρV.asModule from x) ⊗ₜ y := by
   change asAlgebraHom (ρV ⊗ 1) _ _ = asAlgebraHom ρV _ _ ⊗ₜ _
   simp only [asAlgebraHom_def, MonoidAlgebra.lift_apply, tprod_apply, MonoidHom.one_apply,
@@ -635,7 +635,7 @@ theorem smul_tprod_one_asModule (r : k[G]) (x : V) (y : W) :
   simp only [Finsupp.sum, TensorProduct.sum_tmul]
   rfl
 
-theorem smul_one_tprod_asModule (r : k[G]) (x : V) (y : W) :
+theorem smul_one_tprod_asModule (r : MonoidAlgebra k G) (x : V) (y : W) :
     r • (show (1 ⊗ ρW).asModule from x ⊗ₜ y) = x ⊗ₜ (r • show ρW.asModule from y) := by
   change asAlgebraHom (1 ⊗ ρW) _ _ = _ ⊗ₜ asAlgebraHom ρW _ _
   simp only [asAlgebraHom_def, MonoidAlgebra.lift_apply, tprod_apply, MonoidHom.one_apply,
@@ -715,12 +715,12 @@ lemma finsupp_single (g : G) (x : α) (a : A) :
 
 /-- The representation on `α →₀ k[G]` defined pointwise by the left regular representation. -/
 noncomputable abbrev free (k G : Type*) [CommSemiring k] [Monoid G] (α : Type*) :
-    Representation k G (α →₀ k[G]) :=
+    Representation k G (α →₀ (MonoidAlgebra k G)) :=
   finsupp (leftRegular k G) α
 
 noncomputable instance (k G : Type*) [CommRing k] [Monoid G] (α : Type*) :
     AddCommGroup (free k G α).asModule :=
-  inferInstanceAs <| AddCommGroup (α →₀ k[G])
+  inferInstanceAs <| AddCommGroup (α →₀ (MonoidAlgebra k G))
 
 lemma free_single_single (g h : G) (i : α) (r : k) :
     free k G α g (single i (single h r)) = .single i (single (g * h) r) := by
@@ -729,7 +729,8 @@ lemma free_single_single (g h : G) (i : α) (r : k) :
 variable (k G) (α : Type*)
 
 /-- The free `k[G]`-module on a type `α` is isomorphic to the representation `free k G α`. -/
-noncomputable def finsuppLEquivFreeAsModule : (α →₀ k[G]) ≃ₗ[k[G]] (free k G α).asModule where
+noncomputable def finsuppLEquivFreeAsModule :
+    (α →₀ (MonoidAlgebra k G)) ≃ₗ[MonoidAlgebra k G] (free k G α).asModule where
   toAddEquiv := (asModuleEquiv _).symm.toAddEquiv
   map_smul' x y := by
     simp only [AddHom.toFun_eq_coe, coe_toAddHom, LinearEquiv.coe_coe, RingHom.id_apply,
@@ -749,10 +750,10 @@ noncomputable def finsuppLEquivFreeAsModule : (α →₀ k[G]) ≃ₗ[k[G]] (fre
     | single i b => simp
 
 /-- `α` gives a `k[G]`-basis of the representation `free k G α`. -/
-noncomputable def freeAsModuleBasis : Basis α k[G] (free k G α).asModule where
+noncomputable def freeAsModuleBasis : Basis α (MonoidAlgebra k G) (free k G α).asModule where
   repr := (finsuppLEquivFreeAsModule k G α).symm
 
-theorem free_asModule_free : Module.Free k[G] (free k G α).asModule :=
+theorem free_asModule_free : Module.Free (MonoidAlgebra k G) (free k G α).asModule :=
   Module.Free.of_basis (freeAsModuleBasis k G α)
 
 end

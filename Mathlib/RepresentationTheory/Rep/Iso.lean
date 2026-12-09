@@ -22,8 +22,6 @@ universe w w' u u' v v'
 namespace Rep
 
 open CategoryTheory
-open scoped MonoidAlgebra
-
 suppress_compilation
 
 section Group
@@ -37,7 +35,7 @@ which `G` acts by `ρ(g₁)(g₂ ⊗ x) = (g₁ * g₂) ⊗ x`) sending `(g₀, 
 `g₀ ⊗ (g₀⁻¹g₁, g₁⁻¹g₂, ..., gₙ₋₁⁻¹gₙ)`. The inverse sends `g₀ ⊗ (g₁, ..., gₙ)` to
 `(g₀, g₀g₁, ..., g₀g₁...gₙ)`. -/
 abbrev diagonalSuccIsoTensorTrivial :
-    diagonal k G (n + 1) ≅ leftRegular k G ⊗ trivial k G k[Fin n → G] :=
+    diagonal k G (n + 1) ≅ leftRegular k G ⊗ trivial k G (MonoidAlgebra k (Fin n → G)) :=
   linearizationOfMulActionIso k G (Fin (n + 1) → G) ≪≫ (linearization k G).mapIso
     (Action.diagonalSuccIsoTensorTrivial G n) ≪≫
     (Functor.Monoidal.μIso (linearization k G) _ _).symm ≪≫
@@ -73,7 +71,7 @@ open MonoidAlgebra
 theorem to_Module_monoidAlgebra_map_aux {k G : Type*} [CommRing k] [Monoid G] (V W : Type*)
     [AddCommGroup V] [AddCommGroup W] [Module k V] [Module k W] (ρ : G →* V →ₗ[k] V)
     (σ : G →* W →ₗ[k] W) (f : V →ₗ[k] W) (w : ∀ g : G, f.comp (ρ g) = (σ g).comp f)
-    (r : k[G]) (x : V) :
+    (r : MonoidAlgebra k G) (x : V) :
     f (MonoidAlgebra.lift k (V →ₗ[k] V) G ρ r x) =
       MonoidAlgebra.lift k (W →ₗ[k] W) G σ r (f x) := by
   apply MonoidAlgebra.induction_on r
@@ -86,20 +84,20 @@ theorem to_Module_monoidAlgebra_map_aux {k G : Type*} [CommRing k] [Monoid G] (V
 
 /-- Auxiliary definition for `toModuleMonoidAlgebra`. -/
 def toModuleMonoidAlgebraMap {V W : Rep.{w} k G} (f : V ⟶ W) :
-    ModuleCat.of k[G] V.ρ.asModule ⟶ ModuleCat.of k[G] W.ρ.asModule :=
+    ModuleCat.of (MonoidAlgebra k G) V.ρ.asModule ⟶ ModuleCat.of (MonoidAlgebra k G) W.ρ.asModule :=
   ModuleCat.ofHom
     { f.hom.toLinearMap with
       map_smul' := fun r x => to_Module_monoidAlgebra_map_aux V.V W.V V.ρ W.ρ
         f.hom.toLinearMap f.hom.2 r x }
 
 /-- Functorially convert a representation of `G` into a module over `k[G]`. -/
-def toModuleMonoidAlgebra : Rep.{w} k G ⥤ ModuleCat k[G] where
+def toModuleMonoidAlgebra : Rep.{w} k G ⥤ ModuleCat (MonoidAlgebra k G) where
   obj V := ↧V.ρ.asModule
   map f := toModuleMonoidAlgebraMap f
 
 set_option backward.isDefEq.respectTransparency false in
 /-- Functorially convert a module over `k[G]` into a representation of `G`. -/
-def ofModuleMonoidAlgebra : ModuleCat k[G] ⥤ Rep.{w} k G where
+def ofModuleMonoidAlgebra : ModuleCat (MonoidAlgebra k G) ⥤ Rep.{w} k G where
   obj M := Rep.of (Representation.ofModule M)
   map f := ofHom {
     __ := f.hom
@@ -107,20 +105,20 @@ def ofModuleMonoidAlgebra : ModuleCat k[G] ⥤ Rep.{w} k G where
     isIntertwining' g := by ext; apply f.hom.map_smul
   }
 
-theorem ofModuleMonoidAlgebra_obj_coe (M : ModuleCat.{w} k[G]) :
-    ofModuleMonoidAlgebra.obj M = RestrictScalars k k[G] M :=
+theorem ofModuleMonoidAlgebra_obj_coe (M : ModuleCat.{w} (MonoidAlgebra k G)) :
+    ofModuleMonoidAlgebra.obj M = RestrictScalars k (MonoidAlgebra k G) M :=
   rfl
 
-theorem ofModuleMonoidAlgebra_obj_ρ (M : ModuleCat.{w} k[G]) :
+theorem ofModuleMonoidAlgebra_obj_ρ (M : ModuleCat.{w} (MonoidAlgebra k G)) :
     (ofModuleMonoidAlgebra.obj M).ρ = Representation.ofModule M :=
   rfl
 
 /-- Auxiliary definition for `equivalenceModuleMonoidAlgebra`. -/
-def counitIsoAddEquiv {M : ModuleCat.{w} k[G]} :
+def counitIsoAddEquiv {M : ModuleCat.{w} (MonoidAlgebra k G)} :
     (ofModuleMonoidAlgebra ⋙ toModuleMonoidAlgebra).obj M ≃+ M := by
   dsimp [ofModuleMonoidAlgebra, toModuleMonoidAlgebra]
   exact (Representation.ofModule M).asModuleEquiv.toAddEquiv.trans
-    (RestrictScalars.addEquiv k k[G] _)
+    (RestrictScalars.addEquiv k (MonoidAlgebra k G) _)
 
 set_option backward.defeqAttrib.useBackward true in
 /-- Auxiliary definition for `equivalenceModuleMonoidAlgebra`. -/
@@ -131,7 +129,7 @@ def unitIsoAddEquiv {V : Rep.{w} k G} : V ≃+ (toModuleMonoidAlgebra ⋙
 
 set_option backward.isDefEq.respectTransparency false in
 /-- Auxiliary definition for `equivalenceModuleMonoidAlgebra`. -/
-def counitIso (M : ModuleCat.{w} k[G]) :
+def counitIso (M : ModuleCat.{w} (MonoidAlgebra k G)) :
     (ofModuleMonoidAlgebra ⋙ toModuleMonoidAlgebra).obj M ≅ M :=
   LinearEquiv.toModuleIso
     { counitIsoAddEquiv with
@@ -156,7 +154,7 @@ def unitIso (V : Rep.{w} k G) : V ≅ (toModuleMonoidAlgebra ⋙ ofModuleMonoidA
       rfl } fun g ↦ by ext; exact unit_iso_comm ..
 
 /-- The categorical equivalence `Rep k G ≌ ModuleCat k[G]`. -/
-def equivalenceModuleMonoidAlgebra : Rep.{w} k G ≌ ModuleCat k[G] where
+def equivalenceModuleMonoidAlgebra : Rep.{w} k G ≌ ModuleCat (MonoidAlgebra k G) where
   functor := toModuleMonoidAlgebra
   inverse := ofModuleMonoidAlgebra
   unitIso := NatIso.ofComponents (fun V => unitIso V) (by cat_disch)
@@ -178,7 +176,7 @@ instance free_projective {α : Type (max w u)} :
     Projective (free k G α) :=
   equivalenceModuleMonoidAlgebra.toAdjunction.projective_of_map_projective _ <|
     @ModuleCat.projective_of_free _ _
-      (ModuleCat.of k[G] (Representation.free k G α).asModule)
+      (ModuleCat.of (MonoidAlgebra k G) (Representation.free k G α).asModule)
       _ (Representation.freeAsModuleBasis k G α)
 
 section

@@ -11,7 +11,7 @@ public import Mathlib.SetTheory.Cardinal.Finsupp
 /-!
 # Cardinality of monoid algebras
 
-This file computes the cardinality of `R[M]` in terms of `#R` and `#M`.
+This file computes the cardinality of `MonoidAlgebra R M` in terms of `#R` and `#M`.
 -/
 
 public section
@@ -24,45 +24,50 @@ variable (R M : Type u) (M' : Type v) [Semiring R]
 namespace MonoidAlgebra
 
 @[to_additive (attr := simp)]
-lemma cardinalMk_eq_lift_of_fintype [Fintype M'] : #R[M'] = lift.{v} #R ^ card M' := by
+lemma cardinalMk_eq_lift_of_fintype [Fintype M'] :
+    #(MonoidAlgebra R M') = lift.{v} #R ^ card M' := by
   simp [coeffEquiv.cardinal_eq]
 
 @[deprecated (since := "2026-03-26")]
 alias cardinalMk_lift_of_fintype := cardinalMk_eq_lift_of_fintype
 
 @[to_additive]
-lemma cardinalMk_of_fintype [Fintype M] : #R[M] = #R ^ card M := by simp
+lemma cardinalMk_of_fintype [Fintype M] : #(MonoidAlgebra R M) = #R ^ card M := by simp
 
 @[to_additive (attr := simp)]
 lemma cardinalMk_eq_max_lift_of_infinite [Infinite M'] [Nontrivial R] :
-    #R[M'] = max (lift.{v} #R) (lift.{u} #M') := by simp [coeffEquiv.cardinal_eq, max_comm]
+    #(MonoidAlgebra R M') = max (lift.{v} #R) (lift.{u} #M') := by
+    simp [coeffEquiv.cardinal_eq, max_comm]
 
 @[deprecated (since := "2026-03-26")]
 alias cardinalMk_lift_of_infinite := cardinalMk_eq_max_lift_of_infinite
 
 @[to_additive]
-lemma cardinalMk_of_infinite [Infinite M] [Nontrivial R] : #R[M] = max #R #M := by simp
+lemma cardinalMk_of_infinite [Infinite M] [Nontrivial R] : #(MonoidAlgebra R M) = max #R #M := by
+  simp
 
 @[to_additive (attr := simp)]
 lemma cardinalMk_eq_max_lift_of_infinite' [Nonempty M'] [Infinite R] :
-    #R[M'] = max (lift.{v} #R) (lift.{u} #M') := by simp [coeffEquiv.cardinal_eq, max_comm]
+    #(MonoidAlgebra R M') = max (lift.{v} #R) (lift.{u} #M') := by
+    simp [coeffEquiv.cardinal_eq, max_comm]
 
 @[deprecated (since := "2026-03-26")]
 alias cardinalMk_lift_of_infinite' := cardinalMk_eq_max_lift_of_infinite'
 
 @[to_additive]
-lemma cardinalMk_of_infinite' [Nonempty M] [Infinite R] : #R[M] = max #R #M := by simp
+lemma cardinalMk_of_infinite' [Nonempty M] [Infinite R] : #(MonoidAlgebra R M) = max #R #M := by
+  simp
 
 @[to_additive]
-instance [Infinite R] [Nonempty M'] : Infinite R[M'] :=
+instance [Infinite R] [Nonempty M'] : Infinite (MonoidAlgebra R M') :=
   ‹Nonempty M'›.elim fun m => .of_injective (single m) single_right_injective
 
 @[to_additive]
-instance [Nontrivial R] [Infinite M'] : Infinite R[M'] :=
+instance [Nontrivial R] [Infinite M'] : Infinite (MonoidAlgebra R M') :=
   (exists_ne 0).elim fun r hr => .of_injective (single · r) (single_left_injective hr)
 
 @[to_additive]
-instance [Countable R] [Countable M'] : Countable R[M'] := by
+instance [Countable R] [Countable M'] : Countable (MonoidAlgebra R M') := by
   nontriviality R
   rw [← mk_le_aleph0_iff]
   cases fintypeOrInfinite M'
@@ -73,7 +78,7 @@ instance [Countable R] [Countable M'] : Countable R[M'] := by
 
 universe w in
 @[to_additive]
-instance [Small.{w} R] [Small.{w} M'] : Small.{w} R[M'] := by
+instance [Small.{w} R] [Small.{w} M'] : Small.{w} (MonoidAlgebra R M') := by
   nontriviality R
   rw [small_iff_lift_mk_lt_univ]
   cases fintypeOrInfinite M'

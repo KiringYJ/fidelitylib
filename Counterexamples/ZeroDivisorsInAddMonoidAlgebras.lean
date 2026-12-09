@@ -17,7 +17,7 @@ public import Mathlib.Data.ZMod.Basic
 
 This file contains an easy source of zero-divisors in an `AddMonoidAlgebra`.
 If `k` is a field and `G` is an additive group containing a non-zero torsion element, then
-`k[G]` contains non-zero zero-divisors: this is lemma `zero_divisors_of_torsion`.
+`AddMonoidAlgebra k G` contains non-zero zero-divisors: this is lemma `zero_divisors_of_torsion`.
 
 There is also a version for periodic elements of an additive monoid: `zero_divisors_of_periodic`.
 
@@ -52,38 +52,38 @@ namespace Counterexample
 
 /-- This is a simple example showing that if `R` is a non-trivial ring and `A` is an additive
 monoid with an element `a` satisfying `n • a = a` and `(n - 1) • a ≠ a`, for some `2 ≤ n`,
-then `R[A]` contains non-zero zero-divisors.  The elements are easy to write down:
-`[a]` and `[a] ^ (n - 1) - 1` are non-zero elements of `R[A]` whose product
+then `AddMonoidAlgebra R A` contains non-zero zero-divisors.  The elements are easy to write down:
+`[a]` and `[a] ^ (n - 1) - 1` are non-zero elements of `AddMonoidAlgebra R A` whose product
 is zero.
 
 Observe that such an element `a` *cannot* be invertible.  In particular, this lemma never applies
 if `A` is a group. -/
 theorem zero_divisors_of_periodic {R A} [Nontrivial R] [Ring R] [AddMonoid A] {n : ℕ} (a : A)
     (n2 : 2 ≤ n) (na : n • a = a) (na1 : (n ∸ 1) • a ≠ 0) :
-    ∃ f g : R[A], f ≠ 0 ∧ g ≠ 0 ∧ f * g = 0 := by
+    ∃ f g : AddMonoidAlgebra R A, f ≠ 0 ∧ g ≠ 0 ∧ f * g = 0 := by
   refine ⟨single a 1, single ((n ∸ 1) • a) 1 - single 0 1, by simp, ?_, ?_⟩
   · simpa [sub_ne_zero, single_inj]
   · rw [mul_sub, AddMonoidAlgebra.single_mul_single, AddMonoidAlgebra.single_mul_single,
       sub_eq_zero, add_zero, ← succ_nsmul', Nat.monus_add_cancel_of_le (one_le_two.trans n2), na]
 
 theorem single_zero_one {R A} [Semiring R] [Zero A] :
-    single (0 : A) (1 : R) = (1 : R[A]) :=
+    single (0 : A) (1 : R) = (1 : AddMonoidAlgebra R A) :=
   rfl
 
 /-- This is a simple example showing that if `R` is a non-trivial ring and `A` is an additive
-monoid with a non-zero element `a` of finite order `oa`, then `R[A]` contains
+monoid with a non-zero element `a` of finite order `oa`, then `AddMonoidAlgebra R A` contains
 non-zero zero-divisors.  The elements are easy to write down:
-`∑ i ∈ Finset.range oa, [a] ^ i` and `[a] - 1` are non-zero elements of `R[A]`
+`∑ i ∈ Finset.range oa, [a] ^ i` and `[a] - 1` are non-zero elements of `AddMonoidAlgebra R A`
 whose product is zero.
 
 In particular, this applies whenever the additive monoid `A` is an additive group with a non-zero
 torsion element. -/
 theorem zero_divisors_of_torsion {R A} [Nontrivial R] [Ring R] [AddMonoid A] (a : A)
-    (o2 : 2 ≤ addOrderOf a) : ∃ f g : R[A], f ≠ 0 ∧ g ≠ 0 ∧ f * g = 0 := by
+    (o2 : 2 ≤ addOrderOf a) : ∃ f g : AddMonoidAlgebra R A, f ≠ 0 ∧ g ≠ 0 ∧ f * g = 0 := by
   refine
     ⟨(Finset.range (addOrderOf a)).sum fun i : ℕ => single a 1 ^ i, single a 1 - single 0 1, ?_, ?_,
       ?_⟩
-  · apply_fun fun x : R[A] => x.coeff 0
+  · apply_fun fun x : AddMonoidAlgebra R A => x.coeff 0
     refine ne_of_eq_of_ne (?_ : (_ : R) = 1) one_ne_zero
     simp only [single_pow, one_pow, coeff_sum, coeff_single, Finset.sum_apply']
     refine (Finset.sum_eq_single 0 ?_ ?_).trans ?_
@@ -92,7 +92,7 @@ theorem zero_divisors_of_torsion {R A} [Nontrivial R] [Ring R] [AddMonoid A] (a 
       exact nsmul_ne_zero_of_lt_addOrderOf b0 (Finset.mem_range.mp hb)
     · grind
     · simp
-  · apply_fun fun x : R[A] => x.coeff 0
+  · apply_fun fun x : AddMonoidAlgebra R A => x.coeff 0
     have a0 : a ≠ 0 := by rintro rfl; simp at o2
     simp [a0]
   · convert Commute.geom_sum₂_mul (R := AddMonoidAlgebra R A) _ (addOrderOf a)

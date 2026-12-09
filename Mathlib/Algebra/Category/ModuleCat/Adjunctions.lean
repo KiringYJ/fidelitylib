@@ -22,8 +22,6 @@ the forgetful functor from `R`-modules to types.
 assert_not_exists Cardinal
 
 open CategoryTheory
-open scoped MonoidAlgebra
-
 namespace ModuleCat
 
 universe u
@@ -42,11 +40,11 @@ def free : Type u ⥤ ModuleCat R where
   map {_ _} f := ofHom <| Finsupp.lmapDomain _ _ (f : _ → _)
 
 /-- The free functor `Type u ⥤ ModuleCat R` sending a type `X` to the
-free `R`-module with generators `x : X`, implemented as the monoid algebra `R[X]`.
+free `R`-module with generators `x : X`, implemented as `MonoidAlgebra R X`.
 -/
 @[simps]
 def monoidAlgebraFree : Type u ⥤ ModuleCat.{u} R where
-  obj X := ↧R[X]
+  obj X := ↧(MonoidAlgebra R X)
   map f := ofHom (MonoidAlgebra.mapDomainLinearMap R R f)
 
 variable {R}

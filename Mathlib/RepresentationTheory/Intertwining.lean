@@ -16,8 +16,6 @@ This file gives defines intertwining maps of representations (aka equivariant li
 
 @[expose] public section
 
-open scoped MonoidAlgebra
-
 namespace Representation
 
 section non_comm
@@ -492,7 +490,7 @@ instance : Module A (IntertwiningMap ρ σ) :=
 set_option backward.isDefEq.respectTransparency false in
 /-- An intertwining map is the same thing as a linear map over the group ring. -/
 def equivLinearMapAsModule :
-    IntertwiningMap ρ σ ≃ₗ[A] ρ.asModule →ₗ[A[G]] σ.asModule where
+    IntertwiningMap ρ σ ≃ₗ[A] ρ.asModule →ₗ[MonoidAlgebra A G] σ.asModule where
   toFun f :=
     { toFun := f.toLinearMap
       map_add' := f.toLinearMap.map_add'
@@ -576,7 +574,7 @@ instance : Algebra A (IntertwiningMap ρ ρ) :=
 
 /-- Intertwining maps from `ρ` to itself are the same as `A[G]`-linear endomorphisms. -/
 noncomputable def equivAlgEnd :
-    IntertwiningMap ρ ρ ≃ₐ[A] Module.End A[G] ρ.asModule :=
+    IntertwiningMap ρ ρ ≃ₐ[A] Module.End (MonoidAlgebra A G) ρ.asModule :=
   AlgEquiv.ofLinearEquiv
     (equivLinearMapAsModule ρ ρ)
     rfl
@@ -597,18 +595,21 @@ def centralMul (g : G) (hg : g ∈ Submonoid.center G) : IntertwiningMap ρ ρ w
 
 /-- If `z` is a central element of the monoid algebra `A[G]`, then this is the action of `z`,
   considered as an intertwining map from any representation of `G` to itself. -/
-noncomputable def centralAlgebraMul {z : A[G]} (hz : z ∈ Submonoid.center A[G]) :
+noncomputable def centralAlgebraMul {z : MonoidAlgebra A G}
+    (hz : z ∈ Submonoid.center (MonoidAlgebra A G)) :
     ρ.IntertwiningMap ρ where
   toLinearMap := ρ.asAlgebraHom z
   isIntertwining' _ := by simp_rw [← ρ.asAlgebraHom_of, ← Module.End.mul_eq_comp,
     ← map_mul, Submonoid.mem_center_iff.1 hz]
 
-@[simp] lemma centralAlgebraMul_apply {z : A[G]} (hz : z ∈ Submonoid.center A[G]) (v : V) :
+@[simp] lemma centralAlgebraMul_apply {z : MonoidAlgebra A G}
+    (hz : z ∈ Submonoid.center (MonoidAlgebra A G)) (v : V) :
     centralAlgebraMul ρ hz v = ρ.asAlgebraHom z v := rfl
 
 /-- `centralAlgebraMul` as monoid homomorphism from the center of `A[G]` to intertwining map
   from any representation of `G` to itself. -/
-@[simps] noncomputable def centralAlgebraMulHom : Submonoid.center A[G] →* ρ.IntertwiningMap ρ where
+@[simps] noncomputable def centralAlgebraMulHom :
+    Submonoid.center (MonoidAlgebra A G) →* ρ.IntertwiningMap ρ where
   toFun z := centralAlgebraMul _ z.2
   map_one' := by ext; simp
   map_mul' _ _ := by ext; simp

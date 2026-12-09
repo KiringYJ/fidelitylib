@@ -39,8 +39,6 @@ left adjoint to the functor equipping a module with the trivial representation.
 
 @[expose] public section
 
-open scoped MonoidAlgebra
-
 universe w w' u u' v v'
 
 namespace Representation
@@ -283,7 +281,7 @@ lemma ofCoinvariantsTprodLeftRegular_mk_tmul_single (x : V) (g : G) (r : k) :
 noncomputable def coinvariantsTprodLeftRegularLEquiv :
     Coinvariants (ρ.tprod (leftRegular k G)) ≃ₗ[k] V :=
   LinearEquiv.ofLinearMap (ofCoinvariantsTprodLeftRegular ρ)
-    (Coinvariants.mk _ ∘ₗ (TensorProduct.mk k V k[G]).flip (.single 1 1))
+    (Coinvariants.mk _ ∘ₗ (TensorProduct.mk k V (MonoidAlgebra k G)).flip (.single 1 1))
     (by ext; simp) (by ext; simp)
 
 @[simp]

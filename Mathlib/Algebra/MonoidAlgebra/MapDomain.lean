@@ -26,23 +26,25 @@ namespace MonoidAlgebra
 section Semiring
 variable [Semiring R] [Semiring S] [Semiring T] {f : M → N} {a : M} {r : R}
 
-/-- Given a function `f : M → N` between magmas, return the corresponding map `R[M] → R[N]` obtained
-by summing the coefficients along each fiber of `f`. -/
+/-- Given a function `f : M → N` between magmas, return the corresponding map
+`MonoidAlgebra R M → MonoidAlgebra R N` obtained by summing the coefficients along each fiber
+of `f`. -/
 @[to_additive (attr := simps)
-/-- Given a function `f : M → N` between magmas, return the corresponding map `R[M] → R[N]` obtained
-by summing the coefficients along each fiber of `f`. -/]
-def mapDomain (f : M → N) (x : R[M]) : R[N] := .ofCoeff <| Finsupp.mapDomain f x.coeff
+/-- A function `f : M → N` between additive magmas induces the map
+`AddMonoidAlgebra R M → AddMonoidAlgebra R N` that sums coefficients along each fiber of `f`. -/]
+def mapDomain (f : M → N) (x : MonoidAlgebra R M) : MonoidAlgebra R N :=
+  .ofCoeff <| Finsupp.mapDomain f x.coeff
 
 @[to_additive (attr := simp)]
-lemma mapDomain_zero (f : M → N) : mapDomain f (0 : R[M]) = 0 := by ext; simp
+lemma mapDomain_zero (f : M → N) : mapDomain f (0 : MonoidAlgebra R M) = 0 := by ext; simp
 
 @[to_additive]
-lemma mapDomain_add (f : M → N) (x y : R[M]) :
+lemma mapDomain_add (f : M → N) (x y : MonoidAlgebra R M) :
     mapDomain f (x + y) = mapDomain f x + mapDomain f y := by
   ext; simp [Finsupp.mapDomain_add]
 
 @[to_additive]
-lemma mapDomain_sum (f : M → N) (x : S[M]) (v : M → S → R[M]) :
+lemma mapDomain_sum (f : M → N) (x : MonoidAlgebra S M) (v : M → S → MonoidAlgebra R M) :
     mapDomain f (x.coeff.sum v) = x.coeff.sum fun a b ↦ mapDomain f (v a b) := by
   ext; simp [Finsupp.mapDomain_sum]
 
@@ -55,18 +57,19 @@ lemma mapDomain_injective (hf : Injective f) : Injective (mapDomain (R := R) f) 
 
 @[to_additive (dont_translate := R) (attr := simp) mapDomain_one]
 theorem mapDomain_one [One M] [One N] {F : Type*} [FunLike F M N] [OneHomClass F M N] (f : F) :
-    mapDomain f (1 : R[M]) = (1 : R[N]) := by
+    mapDomain f (1 : MonoidAlgebra R M) = (1 : MonoidAlgebra R N) := by
   simp [one_def]
 
-/-- Given a map `f : R →+ S`, return the corresponding map `R[M] → S[M]` obtained by mapping
-each coefficient along `f`. -/
+/-- Given a map `f : R →+ S`, return the corresponding map `MonoidAlgebra R M → MonoidAlgebra S M`
+obtained by mapping each coefficient along `f`. -/
 @[to_additive
-/-- Given a map `f : R →+ S`, return the corresponding map `R[M] → S[M]` obtained by mapping
-each coefficient along `f`. -/]
-def map (f : R →+ S) (x : R[M]) : S[M] := .ofCoeff <| x.coeff.mapRange f f.map_zero
+/-- An additive map `f : R →+ S` induces the map `AddMonoidAlgebra R M → AddMonoidAlgebra S M`
+that applies `f` to each coefficient. -/]
+def map (f : R →+ S) (x : MonoidAlgebra R M) : MonoidAlgebra S M :=
+  .ofCoeff <| x.coeff.mapRange f f.map_zero
 
 @[to_additive (attr := simp)]
-lemma coeff_map (f : R →+ S) (x : R[M]) :
+lemma coeff_map (f : R →+ S) (x : MonoidAlgebra R M) :
     (map f x).coeff = x.coeff.mapRange f f.map_zero := rfl
 
 /-- This isn't marked as simp to avoid looping with unfolding `coeff`. -/
@@ -75,24 +78,26 @@ lemma ofCoeff_mapRange (f : R →+ S) (x : M →₀ R) :
     ofCoeff (.mapRange f f.map_zero x) = map f (ofCoeff x) := rfl
 
 @[to_additive (attr := simp)]
-protected lemma map_zero (f : R →+ S) : map f (0 : R[M]) = 0 := by ext; simp
+protected lemma map_zero (f : R →+ S) : map f (0 : MonoidAlgebra R M) = 0 := by ext; simp
 
 @[to_additive]
-protected lemma map_add (f : R →+ S) (x y : R[M]) : map f (x + y) = map f x + map f y := by
+protected lemma map_add (f : R →+ S) (x y : MonoidAlgebra R M) :
+    map f (x + y) = map f x + map f y := by
   ext; simp
 
 @[to_additive]
-protected lemma map_sum (f : R →+ S) (s : Finset ι) (x : ι → R[M]) :
+protected lemma map_sum (f : R →+ S) (s : Finset ι) (x : ι → MonoidAlgebra R M) :
     map f (∑ i ∈ s, x i) = ∑ i ∈ s, map f (x i) := by ext; simp
 
 @[to_additive (attr := simp)]
 lemma map_single (f : R →+ S) (r : R) (m : M) : map f (single m r) = single m (f r) := by ext; simp
 
 @[to_additive (attr := simp)]
-lemma map_id (x : R[M]) : map (.id R) x = x := by ext; simp
+lemma map_id (x : MonoidAlgebra R M) : map (.id R) x = x := by ext; simp
 
 @[to_additive (attr := simp)]
-lemma map_map (f : S →+ T) (g : R →+ S) (x : R[M]) : map f (map g x) = map (f.comp g) x := by
+lemma map_map (f : S →+ T) (g : R →+ S) (x : MonoidAlgebra R M) :
+    map f (map g x) = map (f.comp g) x := by
   ext; simp
 
 @[to_additive]
@@ -117,25 +122,26 @@ lemma map_surjective (f : R →+ S) (he : Surjective f) : Surjective (map (M := 
     ext; simp [ofCoeff_mapRange]
   simpa [this] using mapRange_surjective _ (map_zero f) he
 
-/-- Pullback the coefficients of an element of `R[N]` under an injective `f : M → N`.
+/-- Pullback the coefficients of an element of `MonoidAlgebra R N` under an injective `f : M → N`.
 
 Coefficients not in the range of `f` are dropped. -/
 @[to_additive
-/-- Pullback the coefficients of an element of `R[N]` under an injective `f : M → N`.
+/-- Pull back the coefficients of `AddMonoidAlgebra R N` under an injective `f : M → N`.
 
 Coefficients not in the range of `f` are dropped. -/]
-def comapDomain (f : M → N) (hf : Injective f) (x : R[N]) : R[M] :=
+def comapDomain (f : M → N) (hf : Injective f) (x : MonoidAlgebra R N) : MonoidAlgebra R M :=
   .ofCoeff <| x.coeff.comapDomain f hf.injOn
 
 @[to_additive (attr := simp)]
-lemma coeff_comapDomain (f : M → N) (hf) (x : R[N]) :
+lemma coeff_comapDomain (f : M → N) (hf) (x : MonoidAlgebra R N) :
     (comapDomain f hf x).coeff = x.coeff.comapDomain f hf.injOn := by simp [comapDomain]
 
 @[to_additive (attr := simp)]
-lemma comapDomain_zero (f : M → N) (hf) : comapDomain f hf (0 : R[N]) = 0 := by ext; simp
+lemma comapDomain_zero (f : M → N) (hf) : comapDomain f hf (0 : MonoidAlgebra R N) = 0 := by
+  ext; simp
 
 @[to_additive (attr := simp)]
-lemma comapDomain_add (f : M → N) (hf) (x y : R[N]) :
+lemma comapDomain_add (f : M → N) (hf) (x y : MonoidAlgebra R N) :
     comapDomain f hf (x + y) = comapDomain f hf x + comapDomain f hf y := by
   ext; simp [comapDomain_add_of_injective hf]
 
@@ -145,7 +151,8 @@ lemma comapDomain_single_of_not_mem_range {r : R} {n : N} (hn : n ∉ Set.range 
 
 /-- `comapDomain` as an `AddMonoidHom`. -/
 @[to_additive (attr := simps) comapDomainAddMonoidHom /-- `comapDomain` as an `AddMonoidHom`. -/]
-def comapDomainAddMonoidHom (f : M → N) (hf : Injective f) : R[N] →+ R[M] where
+def comapDomainAddMonoidHom (f : M → N) (hf : Injective f) :
+    MonoidAlgebra R N →+ (MonoidAlgebra R M) where
   toFun := comapDomain f hf
   map_zero' := by simp
   map_add' := by simp
@@ -155,7 +162,8 @@ lemma comapDomain_single_map (f : M → N) (hf) (m : M) (r : R) :
     comapDomain f hf (single (f m) r) = single m r := by ext; simp
 
 @[to_additive]
-lemma mapDomain_comapDomain {f : M → N} {x : R[N]} (hx : ↑x.coeff.support ⊆ Set.range f) (hf) :
+lemma mapDomain_comapDomain {f : M → N} {x : MonoidAlgebra R N}
+    (hx : ↑x.coeff.support ⊆ Set.range f) (hf) :
     mapDomain f (comapDomain f hf x) = x := by
   ext : 1; exact Finsupp.mapDomain_comapDomain _ hf _ hx
 
@@ -163,7 +171,8 @@ section Mul
 variable [Mul M] [Mul N] [Mul O] [FunLike F M N] [MulHomClass F M N]
 
 @[to_additive (dont_translate := R) mapDomain_mul]
-lemma mapDomain_mul (f : F) (x y : R[M]) : mapDomain f (x * y) = mapDomain f x * mapDomain f y := by
+lemma mapDomain_mul (f : F) (x y : MonoidAlgebra R M) :
+    mapDomain f (x * y) = mapDomain f x * mapDomain f y := by
   simp [mul_def, mapDomain_sum, add_mul, mul_add, sum_mapDomain_index]
 
 variable (R) in
@@ -172,14 +181,16 @@ variable (R) in
 @[to_additive (attr := simps) /--
 If `f : G → H` is a multiplicative homomorphism between two additive monoids, then
 `AddMonoidAlgebra.mapDomain f` is a ring homomorphism between their additive monoid algebras. -/]
-def mapDomainNonUnitalRingHom (f : M →ₙ* N) : R[M] →ₙ+* R[N] where
+def mapDomainNonUnitalRingHom (f : M →ₙ* N) : MonoidAlgebra R M →ₙ+* (MonoidAlgebra R N) where
   toFun := mapDomain f
   map_zero' := mapDomain_zero _
   map_add' := mapDomain_add _
   map_mul' := mapDomain_mul f
 
 @[to_additive (dont_translate := R) (attr := simp)]
-lemma mapDomainNonUnitalRingHom_id : mapDomainNonUnitalRingHom R (.id M) = .id R[M] := by ext; simp
+lemma mapDomainNonUnitalRingHom_id :
+    mapDomainNonUnitalRingHom R (.id M) = .id (MonoidAlgebra R M) := by
+  ext; simp
 
 @[to_additive (dont_translate := R) (attr := simp)]
 lemma mapDomainNonUnitalRingHom_comp (f : N →ₙ* O) (g : M →ₙ* N) :
@@ -195,7 +206,7 @@ variable (R) in
 /-- Equivalent additive monoids have additively isomorphic additive monoid algebras.
 
 `AddMonoidAlgebra.mapDomain` as an `AddEquiv`. -/]
-def mapDomainAddEquiv (e : M ≃ N) : R[M] ≃+ R[N] where
+def mapDomainAddEquiv (e : M ≃ N) : MonoidAlgebra R M ≃+ (MonoidAlgebra R N) where
   toFun x := x.mapDomain e
   invFun x := x.mapDomain e.symm
   left_inv x := by ext; simp
@@ -203,7 +214,7 @@ def mapDomainAddEquiv (e : M ≃ N) : R[M] ≃+ R[N] where
   map_add' x y := by ext; simp
 
 @[to_additive (attr := simp)]
-lemma coeff_mapDomainAddEquiv (e : M ≃ N) (x : R[M]) :
+lemma coeff_mapDomainAddEquiv (e : M ≃ N) (x : MonoidAlgebra R M) :
     (mapDomainAddEquiv R e x).coeff = equivMapDomain e x.coeff := by ext; simp [mapDomainAddEquiv]
 
 @[deprecated (since := "2026-06-18")] alias mapDomainAddEquiv_apply := coeff_mapDomainAddEquiv
@@ -229,7 +240,7 @@ variable (M) in
 /-- Additively isomorphic rings have additively isomorphic additive monoid algebras.
 
 `AddMonoidAlgebra.map` as an `AddEquiv`. -/]
-def mapAddEquiv (e : R ≃+ S) : R[M] ≃+ S[M] where
+def mapAddEquiv (e : R ≃+ S) : MonoidAlgebra R M ≃+ (MonoidAlgebra S M) where
   toFun := .map e
   invFun := .map e.symm
   left_inv x := by ext; simp
@@ -239,7 +250,7 @@ def mapAddEquiv (e : R ≃+ S) : R[M] ≃+ S[M] where
 @[deprecated (since := "2026-03-20")] alias mapRangeAddEquiv := mapAddEquiv
 
 @[to_additive (attr := simp)]
-lemma coeff_mapAddEquiv (e : R ≃+ S) (x : R[M]) (m : M) :
+lemma coeff_mapAddEquiv (e : R ≃+ S) (x : MonoidAlgebra R M) (m : M) :
     (mapAddEquiv M e x).coeff m = e (x.coeff m) := by simp [mapAddEquiv]
 
 @[deprecated (since := "2026-06-18")] alias mapAddEquiv_apply := coeff_mapAddEquiv
@@ -266,7 +277,7 @@ lemma mapAddEquiv_trans (e₁ : R ≃+ S) (e₂ : S ≃+ T) :
 @[deprecated (since := "2026-03-20")] alias mapRangeAddEquiv_trans := mapAddEquiv_trans
 
 @[to_additive (attr := simp) (dont_translate := R S) map_mul]
-protected lemma map_mul (f : R →+* S) (x y : R[M]) :
+protected lemma map_mul (f : R →+* S) (x y : MonoidAlgebra R M) :
     map (f : R →+ S) (x * y) = map f x * map f y := by
   classical
   ext
@@ -282,7 +293,7 @@ variable (R) in
 @[to_additive (attr := simps) /--
 If `f : G → H` is a multiplicative homomorphism between two additive monoids, then
 `AddMonoidAlgebra.mapDomain f` is a ring homomorphism between their additive monoid algebras. -/]
-def mapDomainRingHom (f : M →* N) : R[M] →+* R[N] where
+def mapDomainRingHom (f : M →* N) : MonoidAlgebra R M →+* (MonoidAlgebra R N) where
   toFun := mapDomain f
   map_zero' := mapDomain_zero _
   map_add' := mapDomain_add _
@@ -292,7 +303,7 @@ def mapDomainRingHom (f : M →* N) : R[M] →+* R[N] where
 attribute [local ext high] ringHom_ext
 
 @[to_additive (dont_translate := R) (attr := simp)]
-lemma mapDomainRingHom_id : mapDomainRingHom R (.id M) = .id R[M] := by ext <;> simp
+lemma mapDomainRingHom_id : mapDomainRingHom R (.id M) = .id (MonoidAlgebra R M) := by ext <;> simp
 
 @[to_additive (dont_translate := R) (attr := simp)]
 lemma mapDomainRingHom_comp (f : N →* O) (g : M →* N) :
@@ -300,14 +311,16 @@ lemma mapDomainRingHom_comp (f : N →* O) (g : M →* N) :
   ext <;> simp
 
 @[to_additive (attr := simp) (dont_translate := R S) map_one]
-protected lemma map_one (f : R →+* S) : map f (1 : R[M]) = (1 : S[M]) := by ext; simp [one_def]
+protected lemma map_one (f : R →+* S) :
+    map f (1 : MonoidAlgebra R M) = (1 : MonoidAlgebra S M) := by
+  ext; simp [one_def]
 
 variable (M) in
 /-- The ring homomorphism of monoid algebras induced by a homomorphism of the base rings. -/
 @[to_additive (dont_translate := R S)
 /-- The ring homomorphism of additive monoid algebras induced by a homomorphism of the base rings.
 -/]
-noncomputable def mapRingHom (f : R →+* S) : R[M] →+* S[M] where
+noncomputable def mapRingHom (f : R →+* S) : MonoidAlgebra R M →+* (MonoidAlgebra S M) where
   toFun := .map f
   map_zero' := MonoidAlgebra.map_zero _
   map_add' := MonoidAlgebra.map_add _
@@ -322,7 +335,7 @@ lemma coe_mapRingHom (f : R →+* S) : ⇑(mapRingHom M f) = map f := rfl
 @[deprecated (since := "2026-03-20")] alias coe_mapRangeRingHom := coe_mapRingHom
 
 @[to_additive (attr := simp)]
-lemma coeff_mapRingHom (f : R →+* S) (x : R[M]) (m : M) :
+lemma coeff_mapRingHom (f : R →+* S) (x : MonoidAlgebra R M) (m : M) :
     (mapRingHom M f x).coeff m = f (x.coeff m) := by simp [mapRingHom]
 
 @[deprecated (since := "2026-06-18")] alias mapRingHom_apply := coeff_mapRingHom
@@ -336,7 +349,7 @@ lemma mapRingHom_single (f : R →+* S) (a : M) (b : R) :
 @[deprecated (since := "2026-03-20")] alias mapRangeRingHom_single := mapRingHom_single
 
 @[to_additive (dont_translate := R) (attr := simp)]
-lemma mapRingHom_id : mapRingHom M (.id R) = .id R[M] := by ext <;> simp
+lemma mapRingHom_id : mapRingHom M (.id R) = .id (MonoidAlgebra R M) := by ext <;> simp
 
 @[deprecated (since := "2026-03-20")] alias mapRangeRingHom_id := mapRingHom_id
 
@@ -359,12 +372,12 @@ variable (R) in
 /-- Isomorphic monoids have isomorphic monoid algebras. -/
 @[to_additive (dont_translate := R)
 /-- Isomorphic monoids have isomorphic additive monoid algebras. -/]
-def mapDomainRingEquiv (e : M ≃* N) : R[M] ≃+* R[N] :=
+def mapDomainRingEquiv (e : M ≃* N) : MonoidAlgebra R M ≃+* (MonoidAlgebra R N) :=
   .ofRingHom (MonoidAlgebra.mapDomainRingHom R e) (MonoidAlgebra.mapDomainRingHom R e.symm)
     (by apply MonoidAlgebra.ringHom_ext <;> simp) (by apply MonoidAlgebra.ringHom_ext <;> simp)
 
 @[to_additive (attr := simp)]
-lemma coeff_mapDomainRingEquiv (e : M ≃* N) (x : R[M]) :
+lemma coeff_mapDomainRingEquiv (e : M ≃* N) (x : MonoidAlgebra R M) :
     (mapDomainRingEquiv R e x).coeff = equivMapDomain e x.coeff := coeff_mapDomainAddEquiv ..
 
 @[deprecated (since := "2026-06-18")] alias mapDomainRingEquiv_apply := coeff_mapDomainRingEquiv
@@ -390,14 +403,14 @@ variable (M) in
 /-- Isomorphic rings have isomorphic monoid algebras. -/
 @[to_additive (dont_translate := R S)
 /-- Isomorphic rings have isomorphic additive monoid algebras. -/]
-def mapRingEquiv (e : R ≃+* S) : R[M] ≃+* S[M] :=
+def mapRingEquiv (e : R ≃+* S) : MonoidAlgebra R M ≃+* (MonoidAlgebra S M) :=
   .ofRingHom (MonoidAlgebra.mapRingHom M e) (MonoidAlgebra.mapRingHom M e.symm)
     (by apply MonoidAlgebra.ringHom_ext <;> simp) (by apply MonoidAlgebra.ringHom_ext <;> simp)
 
 @[deprecated (since := "2026-03-20")] alias mapRangeRingEquiv := mapRingEquiv
 
 @[to_additive (attr := simp)]
-lemma coeff_mapRingEquiv (e : R ≃+* S) (x : R[M]) (m : M) :
+lemma coeff_mapRingEquiv (e : R ≃+* S) (x : MonoidAlgebra R M) (m : M) :
     (mapRingEquiv M e x).coeff m = e (x.coeff m) := by simp [mapRingEquiv]
 
 @[deprecated (since := "2026-06-18")] alias mapRingEquiv_apply := coeff_mapRingEquiv
@@ -433,11 +446,14 @@ lemma mapRingEquiv_trans (e₁ : R ≃+* S) (e₂ : S ≃+* T) :
 /-- Nested monoid algebras can be taken in an arbitrary order. -/
 @[to_additive (dont_translate := R)
 /-- Nested additive monoid algebras can be taken in an arbitrary order. -/]
-def commRingEquiv : R[M][N] ≃+* R[N][M] :=
+def commRingEquiv : MonoidAlgebra (MonoidAlgebra R M) N ≃+* MonoidAlgebra (MonoidAlgebra R N) M :=
   curryRingEquiv.symm.trans <| .trans (mapDomainRingEquiv _ <| .prodComm ..) curryRingEquiv
 
 @[to_additive (attr := simp)]
-lemma symm_commRingEquiv : (commRingEquiv : R[M][N] ≃+* R[N][M]).symm = commRingEquiv := rfl
+lemma symm_commRingEquiv : (commRingEquiv :
+    MonoidAlgebra (MonoidAlgebra R M) N ≃+* MonoidAlgebra (MonoidAlgebra R N) M).symm =
+      commRingEquiv :=
+  rfl
 
 @[to_additive (attr := simp)]
 lemma commRingEquiv_single_single (m : M) (n : N) (r : R) :
@@ -445,12 +461,14 @@ lemma commRingEquiv_single_single (m : M) (n : N) (r : R) :
 
 @[to_additive (dont_translate := R) (attr := simp)]
 lemma commRingEquiv_single_one (m : M) :
-    commRingEquiv (single m (1 : R[N])) = single 1 (single m 1) := commRingEquiv_single_single ..
+    commRingEquiv (single m (1 : MonoidAlgebra R N)) = single 1 (single m 1) :=
+    commRingEquiv_single_single ..
 
 -- We want this to have higher priority than `commRingEquiv_single_single`
 @[to_additive (dont_translate := R) (attr := simp high)]
 lemma commRingEquiv_single_one_single (m : M) :
-    commRingEquiv (single 1 <| single m 1) = (single m (1 : R[N])) := commRingEquiv_single_single ..
+    commRingEquiv (single 1 <| single m 1) = (single m (1 : MonoidAlgebra R N)) :=
+    commRingEquiv_single_single ..
 
 end Semiring
 
@@ -458,10 +476,11 @@ section Ring
 variable [Ring R] [Ring S]
 
 @[to_additive]
-protected lemma map_neg (f : R →+ S) (x : R[M]) : map f (-x) = -map f x := by ext; simp
+protected lemma map_neg (f : R →+ S) (x : MonoidAlgebra R M) : map f (-x) = -map f x := by ext; simp
 
 @[to_additive]
-protected lemma map_sub (f : R →+ S) (x y : R[M]) : map f (x - y) = map f x - map f y := by
+protected lemma map_sub (f : R →+ S) (x y : MonoidAlgebra R M) :
+    map f (x - y) = map f x - map f y := by
   ext; simp
 
 end Ring

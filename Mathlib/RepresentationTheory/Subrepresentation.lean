@@ -18,12 +18,10 @@ This file defines subrepresentations of a monoid representation.
 @[expose] public section
 
 open scoped Pointwise
-open scoped MonoidAlgebra
-
 variable {A G W M : Type*}
 
 variable [Semiring A] [Monoid G] [AddCommMonoid W] [Module A W]
-  (ρ : Representation A G W) [AddCommMonoid M] [Module A[G] M] in
+  (ρ : Representation A G W) [AddCommMonoid M] [Module (MonoidAlgebra A G) M] in
 /-- A subrepresentation of `G` of the `A`-module `W` is a submodule of `W`
 which is stable under the `G`-action.
 -/
@@ -38,7 +36,7 @@ namespace Subrepresentation
 section non_comm
 
 variable [Semiring A] [Monoid G] [AddCommMonoid W] [Module A W] {ρ : Representation A G W}
-  [AddCommMonoid M] [Module A[G] M]
+  [AddCommMonoid M] [Module (MonoidAlgebra A G) M]
 
 lemma toSubmodule_injective :
     Function.Injective (toSubmodule : Subrepresentation ρ → Submodule A W) := by
@@ -98,12 +96,12 @@ instance : BoundedOrder (Subrepresentation ρ) where
 end non_comm
 
 variable [CommSemiring A] [Monoid G] [AddCommMonoid W] [Module A W]
-  {ρ : Representation A G W} [AddCommMonoid M] [Module A[G] M]
+  {ρ : Representation A G W} [AddCommMonoid M] [Module (MonoidAlgebra A G) M]
 
 set_option backward.isDefEq.respectTransparency false in
 /-- A subrepresentation of `ρ` can be thought of as an `A[G]` submodule of `ρ.asModule`.
 -/
-def asSubmodule (σ : Subrepresentation ρ) : Submodule A[G] ρ.asModule where
+def asSubmodule (σ : Subrepresentation ρ) : Submodule (MonoidAlgebra A G) ρ.asModule where
   __ := σ.toSubmodule
   smul_mem' c v hv := by
     induction c using MonoidAlgebra.induction_linear with
@@ -119,7 +117,7 @@ lemma mem_asSubmodule_iff {σ : Subrepresentation ρ} {v : W} : v ∈ asSubmodul
 /-- A subrepresentation of `ofModule M` can be thought of as an `A[G]` submodule of `M`.
 -/
 def asSubmodule' (σ : Subrepresentation (Representation.ofModule (k := A) (G := G) M)) :
-    Submodule A[G] M where
+    Submodule (MonoidAlgebra A G) M where
   __ := σ.toSubmodule
   smul_mem' c m hm := by
     induction c using MonoidAlgebra.induction_linear with
@@ -136,38 +134,42 @@ lemma mem_asSubmodule'_iff {σ : Subrepresentation (Representation.ofModule (k :
 
 /-- A submodule of an `A[G]`-module `M` can be thought of as a subrepresentation of `ofModule M`.
 -/
-def ofSubmodule (N : Submodule A[G] M) :
+def ofSubmodule (N : Submodule (MonoidAlgebra A G) M) :
     Subrepresentation (Representation.ofModule (k := A) (G := G) M) where
   toSubmodule := { N with
-    smul_mem' a m hm := N.smul_mem' (algebraMap A A[G] a) hm }
+    smul_mem' a m hm := N.smul_mem' (algebraMap A (MonoidAlgebra A G) a) hm }
   apply_mem_toSubmodule g v hv := by
     simpa [Representation.ofModule, RestrictScalars.lsmul] using!
       Submodule.smul_of_tower_mem N (MonoidAlgebra.single g 1) hv
 
 @[simp]
-lemma mem_ofSubmodule_iff {N : Submodule A[G] M} {m : M} : m ∈ ofSubmodule N ↔ m ∈ N := by rfl
+lemma mem_ofSubmodule_iff {N : Submodule (MonoidAlgebra A G) M} {m : M} :
+    m ∈ ofSubmodule N ↔ m ∈ N := by
+  rfl
 
 set_option backward.isDefEq.respectTransparency false in
 /-- An `A[G]`-submodule of `ρ.asModule` can be thought of as a subrepresentation of `ρ`.
 -/
-def ofSubmodule' (N : Submodule A[G] ρ.asModule) : Subrepresentation ρ where
+def ofSubmodule' (N : Submodule (MonoidAlgebra A G) ρ.asModule) : Subrepresentation ρ where
   toSubmodule := { N with
-    smul_mem' a w hw := by simpa using! (N.smul_mem (algebraMap A A[G] a) hw) }
+    smul_mem' a w hw := by simpa using! (N.smul_mem (algebraMap A (MonoidAlgebra A G) a) hw) }
   apply_mem_toSubmodule g w hw := by
-    let _ : Module A[G] W := ρ.instModuleMonoidAlgebraAsModule
+    let _ : Module (MonoidAlgebra A G) W := ρ.instModuleMonoidAlgebraAsModule
     have h : (MonoidAlgebra.single g (1 : A)) • w ∈ N :=
       Submodule.smul_of_tower_mem N _ hw
     rw [Representation.single_smul, one_smul] at h
     exact h
 
 @[simp]
-lemma mem_ofSubmodule'_iff {N : Submodule A[G] ρ.asModule} {w : W} : w ∈ ofSubmodule' N ↔ w ∈ N :=
+lemma mem_ofSubmodule'_iff {N : Submodule (MonoidAlgebra A G) ρ.asModule} {w : W} :
+    w ∈ ofSubmodule' N ↔ w ∈ N :=
   .rfl
 
 /-- An order-preserving equivalence between subrepresentations of `ρ` and submodules of
 `ρ.asModule`. -/
 @[simps]
-def subrepresentationSubmoduleOrderIso : Subrepresentation ρ ≃o Submodule A[G] ρ.asModule where
+def subrepresentationSubmoduleOrderIso :
+    Subrepresentation ρ ≃o Submodule (MonoidAlgebra A G) ρ.asModule where
   toFun := asSubmodule
   invFun := ofSubmodule'
   left_inv σ := rfl
@@ -177,7 +179,7 @@ def subrepresentationSubmoduleOrderIso : Subrepresentation ρ ≃o Submodule A[G
 /-- An order-preserving equivalence between `A[G]`-submodules of an `A[G]`-module M and
 subrepresentations of `ρ`. -/
 @[simps]
-def submoduleSubrepresentationOrderIso : Submodule A[G] M ≃o
+def submoduleSubrepresentationOrderIso : Submodule (MonoidAlgebra A G) M ≃o
     Subrepresentation (Representation.ofModule (k := A) (G := G) M) where
   toFun := ofSubmodule
   invFun := asSubmodule'

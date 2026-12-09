@@ -38,28 +38,28 @@ section NonUnitalNonAssocAlgebra
 
 variable (R) [Semiring R] [Mul M] [NonUnitalNonAssocSemiring A]
 
-/-- A non-unital `R`-algebra homomorphism from `R[M]` is uniquely defined by its
+/-- A non-unital `R`-algebra homomorphism from `MonoidAlgebra R M` is uniquely defined by its
 values on the monomials `single a 1`. -/
 @[to_additive (dont_translate := R) /--
-A non-unital `R`-algebra homomorphism from `R[M]` is uniquely defined by its
+A non-unital `R`-algebra homomorphism from `AddMonoidAlgebra R M` is uniquely defined by its
 values on the monomials `single a 1`. -/]
-theorem nonUnitalAlgHom_ext [DistribMulAction R A] {φ₁ φ₂ : R[M] →ₙₐ[R] A}
+theorem nonUnitalAlgHom_ext [DistribMulAction R A] {φ₁ φ₂ : MonoidAlgebra R M →ₙₐ[R] A}
     (h : ∀ x, φ₁ (single x 1) = φ₂ (single x 1)) : φ₁ = φ₂ :=
   NonUnitalAlgHom.to_distribMulActionHom_injective <|
     MonoidAlgebra.distribMulActionHom_ext' fun a => DistribMulActionHom.ext_ring (h a)
 
 /-- See note [partially-applied ext lemmas]. -/
 @[ext high]
-theorem nonUnitalAlgHom_ext' [DistribMulAction R A] {φ₁ φ₂ : R[M] →ₙₐ[R] A}
+theorem nonUnitalAlgHom_ext' [DistribMulAction R A] {φ₁ φ₂ : MonoidAlgebra R M →ₙₐ[R] A}
     (h : φ₁.toMulHom.comp (ofMagma R M) = φ₂.toMulHom.comp (ofMagma R M)) : φ₁ = φ₂ :=
   nonUnitalAlgHom_ext R <| DFunLike.congr_fun h
 
 set_option backward.isDefEq.respectTransparency false in
-/-- The functor `M ↦ R[M]`, from the category of magmas to the category of non-unital,
+/-- The functor `M ↦ MonoidAlgebra R M`, from the category of magmas to the category of non-unital,
 non-associative algebras over `R` is adjoint to the forgetful functor in the other direction. -/
 @[simps apply_apply symm_apply]
 def liftMagma [Module R A] [IsScalarTower R A A] [SMulCommClass R A A] :
-    (M →ₙ* A) ≃ (R[M] →ₙₐ[R] A) where
+    (M →ₙ* A) ≃ ((MonoidAlgebra R M) →ₙₐ[R] A) where
   toFun f := {
     toAddMonoidHom :=
       (liftAddHom fun x ↦ (smulAddHom R A).flip (f x)).comp coeffAddEquiv.toAddMonoidHom
@@ -80,14 +80,14 @@ section Algebra
 variable [CommSemiring R] [Semiring A] [Algebra R A] [Monoid M] [Monoid N]
 
 set_option backward.defeqAttrib.useBackward true in
-/-- The instance `Algebra R A[M]` whenever we have `Algebra R A`.
+/-- The instance `Algebra R (MonoidAlgebra A M)` whenever we have `Algebra R A`.
 
-In particular this provides the instance `Algebra R R[M]`. -/
+In particular this provides the instance `Algebra R (MonoidAlgebra R M)`. -/
 @[to_additive (dont_translate := R A)
-/-- The instance `Algebra R R[M]` whenever we have `Algebra R R`.
+/-- The instance `Algebra R (AddMonoidAlgebra R M)` whenever we have `Algebra R R`.
 
-In particular this provides the instance `Algebra R R[M]`. -/]
-instance algebra : Algebra R A[M] where
+In particular this provides the instance `Algebra R (AddMonoidAlgebra R M)`. -/]
+instance algebra : Algebra R (MonoidAlgebra A M) where
   algebraMap := singleOneRingHom.comp (algebraMap R A)
   smul_def' r a := by ext; simp [coeff_single_one_mul, Algebra.smul_def]
   commutes' r f := by ext; simp [coeff_single_one_mul, coeff_mul_single_one, Algebra.commutes]
@@ -95,33 +95,34 @@ instance algebra : Algebra R A[M] where
 /-- `MonoidAlgebra.single 1` as an `AlgHom` -/
 @[to_additive (dont_translate := R A) (attr := simps! apply)
 /-- `AddMonoidAlgebra.single 0` as an `AlgHom` -/]
-def singleOneAlgHom : A →ₐ[R] A[M] where
+def singleOneAlgHom : A →ₐ[R] (MonoidAlgebra A M) where
   __ := singleOneRingHom
   commutes' r := by ext; simp; rfl
 
 @[to_additive (attr := simp)]
-lemma coe_algebraMap : ⇑(algebraMap R A[M]) = single 1 ∘ algebraMap R A := rfl
+lemma coe_algebraMap : ⇑(algebraMap R (MonoidAlgebra A M)) = single 1 ∘ algebraMap R A := rfl
 
 lemma single_eq_algebraMap_mul_of (m : M) (r : R) :
-    single m r = algebraMap R R[M] r * of R M m := by simp
+    single m r = algebraMap R (MonoidAlgebra R M) r * of R M m := by simp
 
 theorem single_algebraMap_eq_algebraMap_mul_of (m : M) (r : R) :
-    single m (algebraMap R A r) = algebraMap R A[M] r * of A M m := by simp
+    single m (algebraMap R A r) = algebraMap R (MonoidAlgebra A M) r * of A M m := by simp
 
 @[to_additive]
-instance isLocalHom_singleOneAlgHom : IsLocalHom (singleOneAlgHom : A →ₐ[R] A[M]) where
+instance isLocalHom_singleOneAlgHom :
+    IsLocalHom (singleOneAlgHom : A →ₐ[R] (MonoidAlgebra A M)) where
   map_nonunit := isLocalHom_singleOneRingHom.map_nonunit
 
 @[to_additive (dont_translate := R)]
 instance isLocalHom_algebraMap [IsLocalHom (algebraMap R A)] :
-    IsLocalHom (algebraMap R A[M]) where
+    IsLocalHom (algebraMap R (MonoidAlgebra A M)) where
   map_nonunit _ hx := .of_map _ _ <| isLocalHom_singleOneAlgHom (R := R).map_nonunit _ hx
 
 variable (R M) in
 /-- The trivial monoid algebra is the base ring. -/
 @[to_additive (dont_translate := R A)
 /-- The trivial monoid algebra is the base ring. -/]
-def uniqueAlgEquiv [Subsingleton M] : A[M] ≃ₐ[R] A where
+def uniqueAlgEquiv [Subsingleton M] : MonoidAlgebra A M ≃ₐ[R] A where
   toRingEquiv := uniqueRingEquiv _
   commutes' r := by simp
 
@@ -152,7 +153,7 @@ variable (R) in
 /-- A product monoid algebra is a nested monoid algebra. -/
 @[to_additive (dont_translate := R A)
 /-- A product monoid algebra is a nested monoid algebra. -/]
-def curryAlgEquiv : A[M × N] ≃ₐ[R] A[N][M] where
+def curryAlgEquiv : MonoidAlgebra A (M × N) ≃ₐ[R] MonoidAlgebra (MonoidAlgebra A N) M where
   toRingEquiv := curryRingEquiv
   commutes' r := by
     ext
@@ -179,7 +180,7 @@ is a non-unital algebra homomorphism between their magma algebras. -/
 then `AddMonoidAlgebra.mapDomain f` is a non-unital algebra homomorphism
 between their additive magma algebras. -/]
 def mapDomainNonUnitalAlgHom [CommSemiring R] [Semiring A] [Algebra R A]
-    [Mul M] [Mul N] (f : M →ₙ* N) : A[M] →ₙₐ[R] A[N] where
+    [Mul M] [Mul N] (f : M →ₙ* N) : MonoidAlgebra A M →ₙₐ[R] (MonoidAlgebra A N) where
   __ := mapDomainNonUnitalRingHom A f
   map_mul' := mapDomain_mul f
   map_smul' _ _ := mapDomain_smul ..
@@ -188,7 +189,7 @@ variable (A) in
 @[to_additive]
 theorem mapDomain_algebraMap {F : Type*} [CommSemiring R] [Semiring A] [Algebra R A]
     [Monoid M] [Monoid N] [FunLike F M N] [MonoidHomClass F M N] (f : F) (r : R) :
-    mapDomain f (algebraMap R A[M] r) = algebraMap R A[N] r := by
+    mapDomain f (algebraMap R (MonoidAlgebra A M) r) = algebraMap R (MonoidAlgebra A N) r := by
   simp only [coe_algebraMap, mapDomain_single, map_one, (· ∘ ·)]
 
 section lift
@@ -197,7 +198,7 @@ variable [CommSemiring R] [Semiring A] [Semiring B] [Algebra R A] [Algebra R B]
 
 /-- `liftNCRingHom` as an `AlgHom`, for when `f` is an `AlgHom` -/
 def liftNCAlgHom (f : A →ₐ[R] B) (g : M →* B) (h_comm : ∀ x y, Commute (f x) (g y)) :
-    A[M] →ₐ[R] B :=
+    (MonoidAlgebra A M) →ₐ[R] B :=
   { liftNCRingHom (f : A →+* B) g h_comm with
     commutes' := by simp [liftNCRingHom] }
 
@@ -205,18 +206,19 @@ def liftNCAlgHom (f : A →ₐ[R] B) (g : M →* B) (h_comm : ∀ x y, Commute (
     ⇑(liftNCAlgHom f g h_comm) = liftNC f g := rfl
 
 -- The priority must be `high`.
-/-- A `R`-algebra homomorphism from `A[M]` is uniquely defined by its
+/-- A `R`-algebra homomorphism from `MonoidAlgebra A M` is uniquely defined by its
 values on the functions `single m 1` and `single 1 a`.
 
 See note [partially-applied ext lemmas]. Note that the first assumption isn't written as an
 equality of `MonoidHom`s because `of` doesn't additivise. -/
 @[to_additive (dont_translate := R A B) (attr := ext high) /--
-A `R`-algebra homomorphism from `A[M]` is uniquely defined by its
+A `R`-algebra homomorphism from `AddMonoidAlgebra A M` is uniquely defined by its
 values on the functions `single m 1` and `single 1 a`.
 
 See note [partially-applied ext lemmas]. Note that the first assumption isn't written as an
 equality of `AddMonoidHom`s because `of` doesn't multiplicativise. -/]
-lemma algHom_ext ⦃φ₁ φ₂ : A[M] →ₐ[R] B⦄ (single_one_right : ∀ m, φ₁ (single m 1) = φ₂ (single m 1))
+lemma algHom_ext ⦃φ₁ φ₂ : MonoidAlgebra A M →ₐ[R] B⦄
+    (single_one_right : ∀ m, φ₁ (single m 1) = φ₂ (single m 1))
     (single_one_left : φ₁.comp singleOneAlgHom = φ₂.comp singleOneAlgHom) :
     φ₁ = φ₂ := by
   ext x
@@ -226,31 +228,35 @@ lemma algHom_ext ⦃φ₁ φ₂ : A[M] →ₐ[R] B⦄ (single_one_right : ∀ m,
   | single m a => simpa [← map_mul] using congr($(single_one_right m) * $single_one_left a)
 
 /-- Version of `algHom_ext` where both assumptions are written as equalities of bundled homs. -/
-lemma algHom_ext' ⦃φ₁ φ₂ : A[M] →ₐ[R] B⦄
-    (single_one_right : (φ₁ : A[M] →* B).comp (of A M) = (φ₂ : A[M] →* B).comp (of A M))
+lemma algHom_ext' ⦃φ₁ φ₂ : MonoidAlgebra A M →ₐ[R] B⦄
+    (single_one_right :
+      (φ₁ : MonoidAlgebra A M →* B).comp (of A M) = (φ₂ : MonoidAlgebra A M →* B).comp (of A M))
     (single_one_left : φ₁.comp singleOneAlgHom = φ₂.comp singleOneAlgHom) : φ₁ = φ₂ :=
   algHom_ext (congr($single_one_right ·)) single_one_left
 
 set_option backward.isDefEq.respectTransparency false in
 variable (R A M) in
-/-- Any monoid homomorphism `M →* A` can be lifted to an algebra homomorphism `R[M] →ₐ[R] A`. -/
-def lift : (M →* A) ≃ (R[M] →ₐ[R] A) where
+/-- Any monoid homomorphism `M →* A` can be lifted to an algebra homomorphism
+`MonoidAlgebra R M →ₐ[R] A`. -/
+def lift : (M →* A) ≃ ((MonoidAlgebra R M) →ₐ[R] A) where
   toFun F := liftNCAlgHom (Algebra.ofId R A) F fun _ _ ↦ Algebra.commutes _ _
-  invFun f := (f : R[M] →* A).comp (of R M)
+  invFun f := (f : MonoidAlgebra R M →* A).comp (of R M)
   left_inv f := by ext; simp
   right_inv F := by ext; simp
 
-theorem lift_apply' (F : M →* A) (f : R[M]) :
+theorem lift_apply' (F : M →* A) (f : MonoidAlgebra R M) :
     lift R A M F f = f.coeff.sum fun a b => algebraMap R A b * F a :=
   rfl
 
-theorem lift_apply (F : M →* A) (f : R[M]) :
+theorem lift_apply (F : M →* A) (f : MonoidAlgebra R M) :
     lift R A M F f = f.coeff.sum fun a b => b • F a := by simp only [lift_apply', Algebra.smul_def]
 
 theorem lift_def (F : M →* A) : ⇑(lift R A M F) = liftNC (algebraMap R A) F := rfl
 
 @[simp]
-theorem lift_symm_apply (F : R[M] →ₐ[R] A) (m : M) : (lift R A M).symm F m = F (single m 1) := rfl
+theorem lift_symm_apply (F : MonoidAlgebra R M →ₐ[R] A) (m : M) :
+    (lift R A M).symm F m = F (single m 1) :=
+  rfl
 
 @[simp]
 theorem lift_single (F : M →* A) (a b) : lift R A M F (single a b) = b • F a := by
@@ -258,12 +264,13 @@ theorem lift_single (F : M →* A) (a b) : lift R A M F (single a b) = b • F a
 
 theorem lift_of (F : M →* A) (m : M) : lift R A M F (of R M m) = F m := by simp
 
-theorem lift_unique' (F : R[M] →ₐ[R] A) : F = lift R A M ((F : R[M] →* A).comp (of R M)) :=
+theorem lift_unique' (F : MonoidAlgebra R M →ₐ[R] A) :
+    F = lift R A M ((F : MonoidAlgebra R M →* A).comp (of R M)) :=
   ((lift R A M).apply_symm_apply F).symm
 
-/-- Decomposition of a `R`-algebra homomorphism from `R[M]` by
+/-- Decomposition of a `R`-algebra homomorphism from `MonoidAlgebra R M` by
 its values on `F (single a 1)`. -/
-theorem lift_unique (F : R[M] →ₐ[R] A) (f : R[M]) :
+theorem lift_unique (F : MonoidAlgebra R M →ₐ[R] A) (f : MonoidAlgebra R M) :
     F f = f.coeff.sum fun a b => b • F (single a 1) := by
   conv_lhs =>
     rw [lift_unique' F]
@@ -271,7 +278,7 @@ theorem lift_unique (F : R[M] →ₐ[R] A) (f : R[M]) :
 
 theorem lift_mapRingHom_algebraMap [CommSemiring S] [Algebra S A]
     [Algebra R S] [IsScalarTower R S A]
-    (f : M →* A) (x : R[M]) :
+    (f : M →* A) (x : MonoidAlgebra R M) :
     lift _ _ _ f (mapRingHom _ (algebraMap R S) x) = lift _ _ _ f x := by
   induction x using induction with
   | zero => simp
@@ -286,12 +293,13 @@ homomorphism between their monoid algebras. -/
 @[to_additive (dont_translate := R A) (attr := simps! apply)
 /-- If `f : M → N` is an additive monoid homomorphism, then `MonoidAlgebra.mapDomain f` is an
 algebra homomorphism between their additive monoid algebras. -/]
-def mapDomainAlgHom (f : M →* N) : A[M] →ₐ[R] A[N] where
+def mapDomainAlgHom (f : M →* N) : MonoidAlgebra A M →ₐ[R] (MonoidAlgebra A N) where
   toRingHom := mapDomainRingHom A f
   commutes' := by simp
 
 @[to_additive (dont_translate := A) (attr := simp)]
-lemma mapDomainAlgHom_id : mapDomainAlgHom R A (.id M) = .id R A[M] := by ext <;> simp
+lemma mapDomainAlgHom_id : mapDomainAlgHom R A (.id M) = .id R (MonoidAlgebra A M) := by
+  ext <;> simp
 
 @[to_additive (dont_translate := A) (attr := simp)]
 lemma mapDomainAlgHom_comp (f : M →* N) (g : N →* O) :
@@ -304,12 +312,12 @@ variable (R A) in
 @[to_additive (dont_translate := A)
 /-- If `e : M ≃+ N` is an additive equivalence between two additive monoids, then
 `AddMonoidAlgebra.domCongr e` is an algebra equivalence between their additive monoid algebras. -/]
-def domCongr (e : M ≃* N) : A[M] ≃ₐ[R] A[N] where
+def domCongr (e : M ≃* N) : MonoidAlgebra A M ≃ₐ[R] (MonoidAlgebra A N) where
   toRingEquiv := mapDomainRingEquiv A e
   commutes' _ := by ext; simp
 
 @[to_additive (attr := simp)]
-lemma coeff_domCongr (e : M ≃* N) (f : A[M]) (n : N) :
+lemma coeff_domCongr (e : M ≃* N) (f : MonoidAlgebra A M) (n : N) :
     (domCongr R A e f).coeff n = f.coeff (e.symm n) := by simp [domCongr]
 
 @[deprecated (since := "2026-06-18")] alias domCongr_apply := coeff_domCongr
@@ -318,7 +326,7 @@ lemma coeff_domCongr (e : M ≃* N) (f : A[M]) (n : N) :
 theorem domCongr_toAlgHom (e : M ≃* N) : (domCongr R A e).toAlgHom = mapDomainAlgHom R A e := rfl
 
 @[to_additive (attr := simp)]
-lemma domCongr_support (e : M ≃* N) (x : A[M]) :
+lemma domCongr_support (e : M ≃* N) (x : MonoidAlgebra A M) :
     (domCongr R A e x).coeff.support = x.coeff.support.map e := by simp [domCongr, equivMapDomain]
 
 @[to_additive (attr := simp)]
@@ -343,7 +351,7 @@ theorem trans_domCongr_domCongr (e : M ≃* N) (f : N ≃* O) :
 
 /-- `MonoidAlgebra.domCongr` as a `MonoidHom` from `MulAut`. -/
 @[simps]
-def domCongrAut : MulAut M →* A[M] ≃ₐ[R] A[M] where
+def domCongrAut : MulAut M →* (MonoidAlgebra A M) ≃ₐ[R] (MonoidAlgebra A M) where
   toFun := MonoidAlgebra.domCongr R A
   map_one' := by rw [MulAut.one_def, AlgEquiv.aut_one, domCongr_refl]
   map_mul' _ _ := by rw [MulAut.mul_def, AlgEquiv.aut_mul, trans_domCongr_domCongr]
@@ -352,11 +360,14 @@ variable (R) in
 /-- Nested monoid algebras can be taken in an arbitrary order. -/
 @[to_additive
 /-- Nested monoid algebras can be taken in an arbitrary order. -/]
-def commAlgEquiv : A[M][N] ≃ₐ[R] A[N][M] :=
+def commAlgEquiv : MonoidAlgebra (MonoidAlgebra A M) N ≃ₐ[R] MonoidAlgebra (MonoidAlgebra A N) M :=
   (curryAlgEquiv _).symm.trans <| .trans (domCongr _ _ <| .prodComm ..) (curryAlgEquiv _)
 
 @[to_additive (attr := simp)]
-lemma symm_commAlgEquiv : (commAlgEquiv R : A[M][N] ≃ₐ[R] A[N][M]).symm = commAlgEquiv R := rfl
+lemma symm_commAlgEquiv : (commAlgEquiv R :
+    MonoidAlgebra (MonoidAlgebra A M) N ≃ₐ[R] MonoidAlgebra (MonoidAlgebra A N) M).symm =
+      commAlgEquiv R :=
+  rfl
 
 @[to_additive (attr := simp)]
 lemma commAlgEquiv_single_single (m : M) (n : N) (a : A) :
@@ -365,12 +376,13 @@ lemma commAlgEquiv_single_single (m : M) (n : N) (a : A) :
 
 @[to_additive (dont_translate := A) (attr := simp)]
 lemma commAlgEquiv_single_one (m : M) :
-    commAlgEquiv R (single m (1 : A[N])) = single 1 (single m 1) := commRingEquiv_single_one ..
+    commAlgEquiv R (single m (1 : MonoidAlgebra A N)) = single 1 (single m 1) :=
+    commRingEquiv_single_one ..
 
 -- We want this lemma to be tried before `commAlgEquiv_single_single`.
 @[to_additive (dont_translate := A) (attr := simp high)]
 lemma commAlgEquiv_single_one_single (m : M) :
-    commAlgEquiv R (single 1 <| single m 1) = (single m (1 : A[N])) :=
+    commAlgEquiv R (single 1 <| single m 1) = (single m (1 : MonoidAlgebra A N)) :=
   commRingEquiv_single_one_single ..
 
 end lift
@@ -381,7 +393,9 @@ variable [CommSemiring R] [CommSemiring S] [Semiring A] [Semiring B] [Semiring C
 
 @[to_additive (attr := simp)]
 lemma mapDomainRingHom_comp_algebraMap (f : M →* N) :
-    (mapDomainRingHom A f).comp (algebraMap R A[M]) = algebraMap R A[N] := by ext; simp
+    (mapDomainRingHom A f).comp (algebraMap R (MonoidAlgebra A M)) = algebraMap R
+    (MonoidAlgebra A N) := by
+    ext; simp
 
 @[to_additive (attr := simp)]
 lemma mapRingHom_comp_algebraMap (f : R →+* S) :
@@ -395,7 +409,7 @@ variable (M) in
 @[to_additive
 /-- The algebra homomorphism of additive monoid algebras induced by a homomorphism of the base
 algebras. -/]
-noncomputable def mapAlgHom (f : A →ₐ[R] B) : A[M] →ₐ[R] B[M] where
+noncomputable def mapAlgHom (f : A →ₐ[R] B) : MonoidAlgebra A M →ₐ[R] (MonoidAlgebra B M) where
   __ := mapRingHom M f
   commutes' := by simp
 
@@ -409,7 +423,7 @@ lemma toRingHom_mapAlgHom (f : A →ₐ[R] B) :
 @[deprecated (since := "2026-06-18")] alias toRingHom_mapRangeAlgHom := toRingHom_mapAlgHom
 
 @[to_additive (attr := simp)]
-lemma coeff_mapAlgHom (f : A →ₐ[R] B) (x : A[M]) (m : M) :
+lemma coeff_mapAlgHom (f : A →ₐ[R] B) (x : MonoidAlgebra A M) (m : M) :
     (mapAlgHom M f x).coeff m = f (x.coeff m) := by simp [mapAlgHom]
 
 @[deprecated (since := "2026-06-18")] alias mapAlgHom_apply := coeff_mapAlgHom
@@ -421,7 +435,7 @@ lemma mapAlgHom_single (f : A →ₐ[R] B) (m : M) (a : A) :
   classical ext; simp [single_apply, apply_ite f]
 
 @[to_additive (dont_translate := A) (attr := simp)]
-lemma mapAlgHom_id : mapAlgHom M (.id R A) = .id R A[M] := by ext <;> simp
+lemma mapAlgHom_id : mapAlgHom M (.id R A) = .id R (MonoidAlgebra A M) := by ext <;> simp
 
 @[to_additive (dont_translate := A B C) (attr := simp)]
 lemma mapRangeAlgHom_comp (f : A →ₐ[R] B) (g : B →ₐ[R] C) :
@@ -434,7 +448,7 @@ variable (R M) in
 @[to_additive (attr := simps apply)
 /-- The algebra isomorphism of additive monoid algebras induced by an isomorphism of the base
 algebras. -/]
-noncomputable def mapAlgEquiv (e : A ≃ₐ[R] B) : A[M] ≃ₐ[R] B[M] where
+noncomputable def mapAlgEquiv (e : A ≃ₐ[R] B) : MonoidAlgebra A M ≃ₐ[R] (MonoidAlgebra B M) where
   __ := mapAlgHom M e
   invFun := mapAlgHom M (e.symm : B →ₐ[R] A)
   left_inv _ := by aesop
@@ -456,7 +470,7 @@ lemma mapAlgEquiv_trans (e₁ : A ≃ₐ[R] B) (e₂ : B ≃ₐ[R] C) :
 variable (R M) in
 /-- `MonoidAlgebra.mapRangeAlgEquiv` as a `MonoidHom` from `A ≃ₐ[R] A`. -/
 @[simps]
-def mapRangeAlgAut : (A ≃ₐ[R] A) →* A[M] ≃ₐ[R] A[M] where
+def mapRangeAlgAut : (A ≃ₐ[R] A) →* (MonoidAlgebra A M) ≃ₐ[R] (MonoidAlgebra A M) where
   toFun f := mapAlgEquiv _ _ f
   map_one' := by ext; simp
   map_mul' x y := by ext; simp
@@ -466,9 +480,10 @@ end mapRange
 section
 
 variable (R) in
-/-- When `V` is a `R[M]`-module, multiplication by a group element `g` is a `R`-linear map. -/
+/-- When `V` is a `MonoidAlgebra R M`-module, multiplication by a group element `g` is an
+`R`-linear map. -/
 def GroupSMul.linearMap [Monoid M] [CommSemiring R] (V : Type*) [AddCommMonoid V] [Module R V]
-    [Module R[M] V] [IsScalarTower R R[M] V] (g : M) : V →ₗ[R] V where
+    [Module (MonoidAlgebra R M) V] [IsScalarTower R (MonoidAlgebra R M) V] (g : M) : V →ₗ[R] V where
   toFun v := single g (1 : R) • v
   map_add' x y := smul_add (single g (1 : R)) x y
   map_smul' _c _x := smul_algebra_smul_comm _ _ _
@@ -476,19 +491,21 @@ def GroupSMul.linearMap [Monoid M] [CommSemiring R] (V : Type*) [AddCommMonoid V
 variable (R) in
 @[simp]
 theorem GroupSMul.linearMap_apply [Monoid M] [CommSemiring R] (V : Type*) [AddCommMonoid V]
-    [Module R V] [Module R[M] V] [IsScalarTower R R[M] V] (g : M) (v : V) :
+    [Module R V] [Module (MonoidAlgebra R M) V] [IsScalarTower R (MonoidAlgebra R M) V] (g : M)
+    (v : V) :
     (GroupSMul.linearMap R V g) v = single g (1 : R) • v :=
   rfl
 
 variable [Monoid M] [CommSemiring R] {V W : Type*} [AddCommMonoid V] [Module R V]
-  [Module R[M] V] [IsScalarTower R R[M] V] [AddCommMonoid W]
-  [Module R W] [Module R[M] W] [IsScalarTower R R[M] W]
+  [Module (MonoidAlgebra R M) V] [IsScalarTower R (MonoidAlgebra R M) V] [AddCommMonoid W]
+  [Module R W] [Module (MonoidAlgebra R M) W] [IsScalarTower R (MonoidAlgebra R M) W]
   (f : V →ₗ[R] W)
 
-/-- Build a `R[M]`-linear map from a `R`-linear map and evidence that it is `M`-equivariant. -/
+/-- Build a `MonoidAlgebra R M`-linear map from an `R`-linear map and evidence that it is
+`M`-equivariant. -/
 def equivariantOfLinearOfComm
     (h : ∀ (g : M) (v : V), f (single g (1 : R) • v) = single g (1 : R) • f v) :
-    V →ₗ[R[M]] W where
+    V →ₗ[MonoidAlgebra R M] W where
   toFun := f
   map_add' v v' := by simp
   map_smul' c v := by
@@ -509,16 +526,20 @@ end
 
 variable [CommMonoid M] [CommSemiring R] [CommSemiring S] [Algebra R S]
 
-/-- If `S` is an `R`-algebra, then `S[M]` is a `R[M]` algebra.
+/-- If `S` is an `R`-algebra, then `MonoidAlgebra S M` is a `MonoidAlgebra R M`-algebra.
 
-Warning: This produces a diamond for `Algebra R[M] S[M][M]` and another one for `Algebra R[M] R[M]`.
+This produces a diamond for
+`Algebra (MonoidAlgebra R M) (MonoidAlgebra (MonoidAlgebra S M) M)` and another one for
+`Algebra (MonoidAlgebra R M) (MonoidAlgebra R M)`.
 That's why it is not a global instance. -/
 @[to_additive
-/-- If `S` is an `R`-algebra, then `S[M]` is an `R[M]`-algebra.
+/-- If `S` is an `R`-algebra, then `AddMonoidAlgebra S M` is an `AddMonoidAlgebra R M`-algebra.
 
-Warning: This produces a diamond for `Algebra R[M] S[M][M]` and another one for `Algebra R[M] R[M]`.
+This produces diamonds for
+`Algebra (AddMonoidAlgebra R M) (AddMonoidAlgebra (AddMonoidAlgebra S M) M)` and
+`Algebra (AddMonoidAlgebra R M) (AddMonoidAlgebra R M)`.
 That's why it is not a global instance. -/]
-noncomputable abbrev algebraMonoidAlgebra : Algebra R[M] S[M] :=
+noncomputable abbrev algebraMonoidAlgebra : Algebra (MonoidAlgebra R M) (MonoidAlgebra S M) :=
   (mapRingHom M (algebraMap R S)).toAlgebra
 
 scoped[AlgebraMonoidAlgebra] attribute [instance] MonoidAlgebra.algebraMonoidAlgebra
@@ -527,11 +548,13 @@ scoped[AlgebraMonoidAlgebra] attribute [instance] MonoidAlgebra.algebraMonoidAlg
 open scoped AlgebraMonoidAlgebra
 
 @[to_additive (attr := simp)]
-lemma algebraMap_def : algebraMap R[M] S[M] = mapRingHom M (algebraMap R S) := rfl
+lemma algebraMap_def :
+    algebraMap (MonoidAlgebra R M) (MonoidAlgebra S M) = mapRingHom M (algebraMap R S) :=
+  rfl
 
 @[to_additive (dont_translate := R)]
 lemma isScalarTower_monoidAlgebra [CommSemiring T] [Algebra R T] [Algebra S T]
-    [IsScalarTower R S T] : IsScalarTower R S[M] T[M] :=
+    [IsScalarTower R S T] : IsScalarTower R (MonoidAlgebra S M) (MonoidAlgebra T M) :=
   .of_algebraMap_eq' (mapAlgHom _ (IsScalarTower.toAlgHom R S T)).comp_algebraMap.symm
 
 scoped[AlgebraMonoidAlgebra] attribute [instance] MonoidAlgebra.isScalarTower_monoidAlgebra
@@ -549,17 +572,17 @@ variable (R) [Semiring R] [Add M] [NonUnitalNonAssocSemiring A]
 
 /-- See note [partially-applied ext lemmas]. -/
 @[ext high]
-theorem nonUnitalAlgHom_ext' [DistribMulAction R A] {φ₁ φ₂ : R[M] →ₙₐ[R] A}
+theorem nonUnitalAlgHom_ext' [DistribMulAction R A] {φ₁ φ₂ : AddMonoidAlgebra R M →ₙₐ[R] A}
     (h : φ₁.toMulHom.comp (ofMagma R M) = φ₂.toMulHom.comp (ofMagma R M)) : φ₁ = φ₂ :=
   nonUnitalAlgHom_ext R <| DFunLike.congr_fun h
 
 set_option backward.isDefEq.respectTransparency false in
-/-- The functor `M ↦ R[M]`, from the category of magmas to the category of
+/-- The functor `M ↦ AddMonoidAlgebra R M`, from the category of magmas to the category of
 non-unital, non-associative algebras over `R` is adjoint to the forgetful functor in the other
 direction. -/
 @[simps apply_apply symm_apply]
 def liftMagma [Module R A] [IsScalarTower R A A] [SMulCommClass R A A] :
-    (Multiplicative M →ₙ* A) ≃ (R[M] →ₙₐ[R] A) where
+    (Multiplicative M →ₙ* A) ≃ ((AddMonoidAlgebra R M) →ₙₐ[R] A) where
   toFun f := {
     toAddMonoidHom :=
       (liftAddHom fun x ↦ (smulAddHom R A).flip (f <| .ofAdd x)).comp coeffAddEquiv.toAddMonoidHom
@@ -582,7 +605,7 @@ variable [CommSemiring R] [AddMonoid M] [Semiring A] [Algebra R A] [Semiring B] 
 
 /-- `liftNCRingHom` as an `AlgHom`, for when `f` is an `AlgHom` -/
 def liftNCAlgHom (f : A →ₐ[R] B) (g : Multiplicative M →* B) (h_comm : ∀ x y, Commute (f x) (g y)) :
-    A[M] →ₐ[R] B :=
+    (AddMonoidAlgebra A M) →ₐ[R] B :=
   { liftNCRingHom (f : A →+* B) g h_comm with
     commutes' := by simp [liftNCRingHom] }
 
@@ -590,25 +613,26 @@ def liftNCAlgHom (f : A →ₐ[R] B) (g : Multiplicative M →* B) (h_comm : ∀
     ⇑(liftNCAlgHom f g h_comm) = liftNC f g := rfl
 
 /-- Version of `algHom_ext` where both assumptions are written as equalities of bundled homs. -/
-lemma algHom_ext' ⦃φ₁ φ₂ : A[M] →ₐ[R] B⦄
-    (single_one_right : (φ₁ : A[M] →* B).comp (of A M) = (φ₂ : A[M] →* B).comp (of A M))
+lemma algHom_ext' ⦃φ₁ φ₂ : AddMonoidAlgebra A M →ₐ[R] B⦄
+    (single_one_right : (φ₁ : AddMonoidAlgebra A M →* B).comp (of A M) =
+      (φ₂ : AddMonoidAlgebra A M →* B).comp (of A M))
     (single_one_left : φ₁.comp singleZeroAlgHom = φ₂.comp singleZeroAlgHom) : φ₁ = φ₂ :=
   algHom_ext (congr($single_one_right ·)) single_one_left
 
 set_option backward.isDefEq.respectTransparency false in
 variable (R M A) in
 /-- Any monoid homomorphism `M →* A` can be lifted to an algebra homomorphism
-`R[M] →ₐ[R] A`. -/
-def lift : (Multiplicative M →* A) ≃ (R[M] →ₐ[R] A) where
+`AddMonoidAlgebra R M →ₐ[R] A`. -/
+def lift : (Multiplicative M →* A) ≃ ((AddMonoidAlgebra R M) →ₐ[R] A) where
   toFun F := liftNCAlgHom (Algebra.ofId R A) F fun _ _ => Algebra.commutes _ _
-  invFun f := (f : R[M] →* A).comp (of R M)
+  invFun f := (f : AddMonoidAlgebra R M →* A).comp (of R M)
   left_inv f := by ext; simp
   right_inv F := by ext; simp
 
-theorem lift_apply' (F : Multiplicative M →* A) (f : R[M]) :
+theorem lift_apply' (F : Multiplicative M →* A) (f : AddMonoidAlgebra R M) :
     lift R A M F f = f.coeff.sum fun a b => algebraMap R A b * F (.ofAdd a) := rfl
 
-theorem lift_apply (F : Multiplicative M →* A) (f : R[M]) :
+theorem lift_apply (F : Multiplicative M →* A) (f : AddMonoidAlgebra R M) :
     lift R A M F f = f.coeff.sum fun a b => b • F (.ofAdd a) := by
   simp only [lift_apply', Algebra.smul_def]
 
@@ -617,7 +641,7 @@ theorem lift_def (F : Multiplicative M →* A) :
   rfl
 
 @[simp]
-theorem lift_symm_apply (F : R[M] →ₐ[R] A) (x : Multiplicative M) :
+theorem lift_symm_apply (F : AddMonoidAlgebra R M →ₐ[R] A) (x : Multiplicative M) :
     (lift R A M).symm F x = F (single x.toAdd 1) :=
   rfl
 
@@ -633,20 +657,20 @@ lemma lift_of' (F : Multiplicative M →* A) (x : M) :
     lift R A M F (of' R M x) = F (Multiplicative.ofAdd x) :=
   lift_of F x
 
-theorem lift_unique' (F : R[M] →ₐ[R] A) :
-    F = lift R A M ((F : R[M] →* A).comp (of R M)) :=
+theorem lift_unique' (F : AddMonoidAlgebra R M →ₐ[R] A) :
+    F = lift R A M ((F : AddMonoidAlgebra R M →* A).comp (of R M)) :=
   ((lift R A M).apply_symm_apply F).symm
 
-/-- Decomposition of a `R`-algebra homomorphism from `R[M]` by
+/-- Decomposition of a `R`-algebra homomorphism from `AddMonoidAlgebra R M` by
 its values on `F (single a 1)`. -/
-theorem lift_unique (F : R[M] →ₐ[R] A) (f : R[M]) :
+theorem lift_unique (F : AddMonoidAlgebra R M →ₐ[R] A) (f : AddMonoidAlgebra R M) :
     F f = f.coeff.sum fun m r => r • F (single m 1) := by
   conv_lhs =>
     rw [lift_unique' F]
     simp [lift_apply]
 
 lemma lift_mapRingHom_algebraMap [CommSemiring S] [Algebra S A] [Algebra R S] [IsScalarTower R S A]
-    (f : Multiplicative M →* A) (x : R[M]) :
+    (f : Multiplicative M →* A) (x : AddMonoidAlgebra R M) :
     lift _ _ _ f (mapRingHom _ (algebraMap R S) x) = lift _ _ _ f x := by
   induction x using induction with
   | zero => simp
@@ -658,7 +682,7 @@ alias lift_mapRangeRingHom_algebraMap := lift_mapRingHom_algebraMap
 variable (R A) in
 /-- `AddMonoidAlgebra.domCongr` as an `AddMonoidHom` from `AddAut`. -/
 @[simps]
-def domCongrAut : AddAut M →+ Additive (A[M] ≃ₐ[R] A[M]) where
+def domCongrAut : AddAut M →+ Additive ((AddMonoidAlgebra A M) ≃ₐ[R] (AddMonoidAlgebra A M)) where
   toFun f := .ofMul (AddMonoidAlgebra.domCongr R A f)
   map_zero' := by ext; simp [AddAut.zero_def]
   map_add' _ _ := by ext; simp [AddAut.add_def]
@@ -670,7 +694,7 @@ variable [CommSemiring R] [AddMonoid M] [Semiring A] [Algebra R A]
 variable (R M) in
 /-- `AddMonoidAlgebra.mapAlgEquiv` as an `AddMonoidHom` from `R ≃ₐ[k] R`. -/
 @[simps]
-def mapAlgAut : (A ≃ₐ[R] A) →* A[M] ≃ₐ[R] A[M] where
+def mapAlgAut : (A ≃ₐ[R] A) →* (AddMonoidAlgebra A M) ≃ₐ[R] (AddMonoidAlgebra A M) where
   toFun f := mapAlgEquiv _ _ f
   map_one' := by ext; simp
   map_mul' x y := by ext; simp

@@ -26,8 +26,6 @@ universe w w' u u' v v'
 namespace Representation
 
 open Representation.IntertwiningMap Representation.TensorProduct
-open scoped MonoidAlgebra
-
 noncomputable section
 
 variable {k : Type u} {G : Type v} {V : Type u'} {W : Type v'} [Monoid G] [Semiring k]
@@ -40,7 +38,7 @@ variable (k G X) in
 /-- Every Set `X` that has a `G`-action on it can be made into a `G`-rep by using `X →₀ k` as
   the base module and `G`-action on it is induced by the `G`-action on `X`. -/
 @[simps]
-def linearize : Representation k G k[X.V] where
+def linearize : Representation k G (MonoidAlgebra k X.V) where
   toFun g := MonoidAlgebra.mapDomainLinearMap k k (X.ρ g)
   map_one' := by ext; simp
   map_mul' _ _ := by ext; simp
@@ -123,7 +121,7 @@ lemma μ_apply_single_single (x : X.V) (y : Y.V) (r s : k) :
     μ (k := k) X Y (.single x r ⊗ₜ .single y s) = .single (x, y) (r * s) := by
   ext; simp [← toLinearMap_apply]
 
-lemma coeff_μ_tmul (l1 : k[X.V]) (l2 : k[Y.V]) (xy : (X ⊗ Y).V) :
+lemma coeff_μ_tmul (l1 : MonoidAlgebra k X.V) (l2 : MonoidAlgebra k Y.V) (xy : (X ⊗ Y).V) :
     (μ X Y (l1 ⊗ₜ l2)).coeff xy = l1.coeff xy.1 * l2.coeff xy.2 := by
   simp [← toLinearMap_apply, types_tensorObj_def, finsuppTensorFinsupp'_apply_apply _]
 
@@ -236,14 +234,15 @@ lemma linearizeTrivial_def (X : Type w) (g : G) :
 variable (k G) in
 /-- This a type-changing equivalence (which requires a non-trivial proof that
   `LinearEquiv.refl _ _` is `G`-equivariant) to avoid abusing defeq. -/
-def linearizeTrivialIso (X : Type w) : (linearize k G (.trivial _ X)).Equiv (trivial k G k[X]) :=
+def linearizeTrivialIso (X : Type w) :
+    (linearize k G (.trivial _ X)).Equiv (trivial k G (MonoidAlgebra k X)) :=
   .mk (.refl ..) fun g ↦ by erw [linearizeTrivial_def, LinearMap.comp_id]
 
 open CategoryTheory
-lemma linearizeTrivialIso_apply {X : Type w} (f : k[(Action.trivial _ X).V]) :
+lemma linearizeTrivialIso_apply {X : Type w} (f : MonoidAlgebra k ((Action.trivial _ X).V)) :
     linearizeTrivialIso k G X f = f := rfl
 
-lemma linearizeTrivialIso_symm_apply {X : Type w} (f : k[X]) :
+lemma linearizeTrivialIso_symm_apply {X : Type w} (f : MonoidAlgebra k X) :
     (linearizeTrivialIso k G X).symm f = f := rfl
 
 variable (k G) in

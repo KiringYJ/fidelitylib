@@ -11,14 +11,14 @@ public import Mathlib.RingTheory.HopfAlgebra.Basic
 /-!
 # The Hopf algebra structure on group algebras
 
-Given a group `G`, a commutative semiring `R` and an `R`-Hopf algebra `A`, this file collects
-results about the `R`-Hopf algebra instance on `A[G]`, building upon results in
+Given a group `G`, a commutative semiring `R` and an `R`-Hopf algebra `A`, this file constructs the
+`R`-Hopf algebra instance on `MonoidAlgebra A G`, building on the results in
 `Mathlib/RingTheory/Bialgebra/MonoidAlgebra.lean` about the bialgebra structure.
 
 ## Main definitions
 
-* `(Add)MonoidAlgebra.instHopfAlgebra`: the `R`-Hopf algebra structure on `A[G]` when `G` is an
-  (add) group and `A` is an `R`-Hopf algebra.
+* `(Add)MonoidAlgebra.instHopfAlgebra` gives the `R`-Hopf algebra structure on the corresponding
+  group algebra when `G` is a group or an additive group and `A` is an `R`-Hopf algebra.
 * `LaurentPolynomial.instHopfAlgebra`: the `R`-Hopf algebra structure on the Laurent polynomials
   `A[T;T⁻¹]` when `A` is an `R`-Hopf algebra. When `A = R` this corresponds to the fact that `𝔾ₘ/R`
   is a group scheme.
@@ -37,7 +37,7 @@ variable {G : Type*} [Group G]
 
 variable (R A G) in
 @[to_additive (dont_translate := R)]
-instance instHopfAlgebraStruct : HopfAlgebraStruct R A[G] where
+instance instHopfAlgebraStruct : HopfAlgebraStruct R (MonoidAlgebra A G) where
   antipode := Finsupp.lsum R (fun g ↦ lsingle g⁻¹ ∘ₗ antipode R) ∘ₗ (coeffLinearEquiv _).toLinearMap
 
 @[to_additive (attr := simp)]
@@ -46,7 +46,7 @@ lemma antipode_single (g : G) (a : A) : antipode R (single g a) = single g⁻¹ 
 
 open Coalgebra in
 @[to_additive (dont_translate := R A)]
-instance instHopfAlgebra : HopfAlgebra R A[G] where
+instance instHopfAlgebra : HopfAlgebra R (MonoidAlgebra A G) where
   mul_antipode_rTensor_comul := by
     ext a b : 2
     simpa [← (ℛ R b).eq] using congr(lsingle (R := R) (1 : G)

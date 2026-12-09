@@ -9,10 +9,10 @@ public import Mathlib.Algebra.Group.UniqueProds.Basic
 public import Mathlib.Algebra.MonoidAlgebra.Opposite
 
 /-!
-# Variations on non-zero divisors in `AddMonoidAlgebra`s
+# Variations on non-zero divisors in monoid algebras
 
-This file studies the interaction between typeclass assumptions on two Types `R` and `A` and
-whether `R[A]` has non-zero zero-divisors.  For some background on related
+This file studies which typeclass assumptions on `R` and `A` rule out non-zero zero divisors
+in `MonoidAlgebra R A` and `AddMonoidAlgebra R A`. For background on related
 questions, see [Kaplansky's Conjectures](https://en.wikipedia.org/wiki/Kaplansky%27s_conjectures),
 especially the *zero divisor conjecture*.
 
@@ -25,8 +25,8 @@ In this file we show that if `R` satisfies `NoZeroDivisors` and `A` is a grading
 also satisfies `NoZeroDivisors`.
 
 Because of the instances to `UniqueProds/Sums`, we obtain a formalization of the well-known result
-that if `R` is a field and `A` is a left-ordered group, then `R[A]` contains no non-zero
-zero-divisors.
+that if `R` is a field and `A` is a left-ordered group, then `MonoidAlgebra R A` contains no
+non-zero zero divisors.
 The actual assumptions on `R` are weaker.
 
 ## Main results
@@ -36,17 +36,17 @@ The actual assumptions on `R` are weaker.
   general sufficient results stating that certain monomials in a product have as coefficient a
   product of coefficients of the factors.
 * The instance showing that `Semiring R, NoZeroDivisors R, Mul A, UniqueProds A` imply
-  `NoZeroDivisors R[A]`.
+  `NoZeroDivisors (MonoidAlgebra R A)`.
 * The instance showing that `Semiring R, NoZeroDivisors R, Add A, UniqueSums A` imply
-  `NoZeroDivisors R[A]`.
+  `NoZeroDivisors (AddMonoidAlgebra R A)`.
 
 TODO: move the rest of the docs to UniqueProds?
 * `NoZeroDivisors.of_left_ordered` shows that if `R` is a semiring with no non-zero
   zero-divisors, `A` is a linearly ordered, add right cancel semigroup with strictly monotone
-  left addition, then `R[A]` has no non-zero zero-divisors.
+  left addition, then `AddMonoidAlgebra R A` has no non-zero zero-divisors.
 * `NoZeroDivisors.of_right_ordered` shows that if `R` is a semiring with no non-zero
   zero-divisors, `A` is a linearly ordered, add left cancel semigroup with strictly monotone
-  right addition, then `R[A]` has no non-zero zero-divisors.
+  right addition, then `AddMonoidAlgebra R A` has no non-zero zero-divisors.
 
 The conditions on `A` imposed in `NoZeroDivisors.of_left_ordered` are sometimes referred to as
 `left-ordered`.
@@ -70,7 +70,7 @@ as a product of monomials in the supports of `f` and `g` is a product. -/
 @[to_additive (dont_translate := R) coeff_mul_add_of_uniqueAdd
 /-- The coefficient of a monomial in a product `f * g` that can be reached in at most one way
 as a product of monomials in the supports of `f` and `g` is a product. -/]
-theorem coeff_mul_mul_of_uniqueMul [Mul A] {f g : R[A]} {a0 b0 : A}
+theorem coeff_mul_mul_of_uniqueMul [Mul A] {f g : MonoidAlgebra R A} {a0 b0 : A}
     (h : UniqueMul f.coeff.support g.coeff.support a0 b0) :
     (f * g).coeff (a0 * b0) = f.coeff a0 * g.coeff b0 := by
   classical
@@ -88,7 +88,7 @@ theorem coeff_mul_mul_of_uniqueMul [Mul A] {f g : R[A]} {a0 b0 : A}
 alias mul_apply_mul_eq_mul_of_uniqueMul := coeff_mul_mul_of_uniqueMul
 
 @[to_additive (dont_translate := R)]
-instance [NoZeroDivisors R] [Mul A] [UniqueProds A] : NoZeroDivisors R[A] where
+instance [NoZeroDivisors R] [Mul A] [UniqueProds A] : NoZeroDivisors (MonoidAlgebra R A) where
   eq_zero_or_eq_zero_of_mul_eq_zero {a b} hab := by
     contrapose! hab
     simp only [ne_eq, ← coeff_eq_zero, ← support_nonempty_iff] at hab ⊢
@@ -99,7 +99,7 @@ instance [NoZeroDivisors R] [Mul A] [UniqueProds A] : NoZeroDivisors R[A] where
 
 @[to_additive (dont_translate := R)]
 instance [IsCancelAdd R] [IsLeftCancelMulZero R] [Mul A] [UniqueProds A] :
-    IsLeftCancelMulZero R[A] where
+    IsLeftCancelMulZero (MonoidAlgebra R A) where
   mul_left_cancel_of_ne_zero {f} hf {g₁ g₂} eq := by
     classical
     induction hg : g₁.coeff.support ∪ g₂.coeff.support
@@ -120,14 +120,16 @@ instance [IsCancelAdd R] [IsLeftCancelMulZero R] [Mul A] [UniqueProds A] :
 
 @[to_additive (dont_translate := R)]
 instance [IsCancelAdd R] [IsRightCancelMulZero R] [Mul A] [UniqueProds A] :
-    IsRightCancelMulZero R[A] :=
+    IsRightCancelMulZero (MonoidAlgebra R A) :=
   MulOpposite.isLeftCancelMulZero_iff.mp <|
     MonoidAlgebra.opRingEquiv.injective.isLeftCancelMulZero _ (map_zero _) (map_mul _)
 
 @[to_additive (dont_translate := R)]
-instance [IsCancelAdd R] [IsCancelMulZero R] [Mul A] [UniqueProds A] : IsCancelMulZero R[A] where
+instance [IsCancelAdd R] [IsCancelMulZero R] [Mul A] [UniqueProds A] :
+    IsCancelMulZero (MonoidAlgebra R A) where
 
 @[to_additive (dont_translate := R)]
-instance [IsCancelAdd R] [IsDomain R] [Monoid A] [UniqueProds A] : IsDomain R[A] where
+instance [IsCancelAdd R] [IsDomain R] [Monoid A] [UniqueProds A] :
+    IsDomain (MonoidAlgebra R A) where
 
 end MonoidAlgebra

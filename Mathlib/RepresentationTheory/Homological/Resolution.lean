@@ -68,8 +68,6 @@ TODO: There's bad DefEq abuses in `Action` and the way we do `Rep.standardComple
 suppress_compilation
 
 open CategoryTheory Finsupp
-open scoped MonoidAlgebra
-
 universe u v w
 
 variable {k G : Type u} [CommRing k] {n : ℕ}
@@ -176,8 +174,9 @@ open classifyingSpaceUniversalCover AlgebraicTopology CategoryTheory.Limits
 
 /-- The `k`-linear map underlying the differential in the standard resolution of `k` as a trivial
 `k`-linear `G`-representation. It sends `(g₀, ..., gₙ) ↦ ∑ (-1)ⁱ • (g₀, ..., ĝᵢ, ..., gₙ)`. -/
-def d (G : Type u) (n : ℕ) : k[Fin (n + 1) → G] →ₗ[k] k[Fin n → G] :=
-  (Finsupp.lift k[Fin n → G] k (Fin (n + 1) → G) fun g =>
+def d (G : Type u) (n : ℕ) :
+    MonoidAlgebra k (Fin (n + 1) → G) →ₗ[k] (MonoidAlgebra k (Fin n → G)) :=
+  (Finsupp.lift (MonoidAlgebra k (Fin n → G)) k (Fin (n + 1) → G) fun g =>
     (@Finset.univ (Fin (n + 1)) _).sum fun p =>
       .single (g ∘ p.succAbove) ((-1 : k) ^ (p : ℕ))) ∘ₗ
     (MonoidAlgebra.coeffLinearEquiv k).toLinearMap
@@ -221,7 +220,7 @@ theorem d_eq (n : ℕ) : ((standardComplex k G).d (n + 1) n).hom.toLinearMap =
     smul_eq_mul, mul_one]
 
 set_option backward.isDefEq.respectTransparency.types false in
-lemma d_apply {n : ℕ} (f : k[Fin (n + 1 + 1) → G]) :
+lemma d_apply {n : ℕ} (f : MonoidAlgebra k (Fin (n + 1 + 1) → G)) :
     ((standardComplex k G).d (n + 1) n).hom f = d k G (n + 1) f := by
   rw [← Representation.IntertwiningMap.toLinearMap_apply, d_eq]; rfl
 
@@ -355,7 +354,8 @@ lemma d_single (x : Gⁿ⁺¹) :
 
 set_option backward.defeqAttrib.useBackward true in
 unif_hint (X : Type*) where ⊢ Action.V (Action.trivial G X) ≟ X in
-unif_hint where ⊢ (HomologicalComplex.X (standardComplex k G) n).V ≟ k[Fin (n + 1) → G] in
+unif_hint where ⊢ (HomologicalComplex.X (standardComplex k G) n).V ≟
+    (MonoidAlgebra k (Fin (n + 1) → G)) in
 set_option backward.isDefEq.respectTransparency false in
 lemma d_comp_diagonalSuccIsoFree_inv_eq :
     d k G n ≫ (diagonalSuccIsoFree k G n).inv =

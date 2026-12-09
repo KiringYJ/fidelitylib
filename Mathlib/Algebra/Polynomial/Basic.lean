@@ -43,9 +43,9 @@ the polynomials. For instance,
 
 ## Implementation
 
-Polynomials are defined using `R[ℕ]`, where `R` is a semiring.
+Polynomials are defined using `AddMonoidAlgebra R ℕ`, where `R` is a semiring.
 The variable `X` commutes with every polynomial `p`: lemma `X_mul` proves the identity
-`X * p = p * X`.  The relationship to `R[ℕ]` is through a structure
+`X * p = p * X`. The relationship to `AddMonoidAlgebra R ℕ` is through a structure
 to make polynomials irreducible from the point of view of the kernel. Most operations
 are irreducible since Lean cannot compute anyway with `AddMonoidAlgebra`. There are two
 exceptions that we make semireducible:
@@ -53,9 +53,9 @@ exceptions that we make semireducible:
 * The scalar action, to permit typeclass search to unfold it to resolve potential instance
   diamonds.
 
-The raw implementation of the equivalence between `R[X]` and `R[ℕ]` is
+The raw implementation of the equivalence between `R[X]` and `AddMonoidAlgebra R ℕ` is
 done through `ofFinsupp` and `toFinsupp` (or, equivalently, `rcases p` when `p` is a polynomial
-gives an element `q` of `R[ℕ]`, and conversely `⟨q⟩` gives back `p`). The
+gives an element `q` of `AddMonoidAlgebra R ℕ`, and conversely `⟨q⟩` gives back `p`). The
 equivalence is also registered as a ring equiv in `Polynomial.toFinsuppIso`. These should
 in general not be used once the basic API for polynomials is constructed.
 -/
@@ -91,11 +91,11 @@ section Semiring
 variable [Semiring R] {p q : R[X]}
 
 theorem forall_iff_forall_finsupp (P : R[X] → Prop) :
-    (∀ p, P p) ↔ ∀ q : R[ℕ], P ⟨q⟩ :=
+    (∀ p, P p) ↔ ∀ q : AddMonoidAlgebra R ℕ, P ⟨q⟩ :=
   ⟨fun h q ↦ h ⟨q⟩, fun h ⟨p⟩ ↦ h p⟩
 
 theorem exists_iff_exists_finsupp (P : R[X] → Prop) :
-    (∃ p, P p) ↔ ∃ q : R[ℕ], P ⟨q⟩ :=
+    (∃ p, P p) ↔ ∃ q : AddMonoidAlgebra R ℕ, P ⟨q⟩ :=
   ⟨fun ⟨⟨p⟩, hp⟩ ↦ ⟨p, hp⟩, fun ⟨q, hq⟩ ↦ ⟨⟨q⟩, hq⟩⟩
 
 @[simp]
@@ -103,9 +103,8 @@ theorem eta (f : R[X]) : Polynomial.ofFinsupp f.toFinsupp = f := by constructor
 
 /-! ### Conversions to and from `AddMonoidAlgebra`
 
-Since `R[X]` is not defeq to `R[ℕ]`, but instead is a structure wrapping
-it, we have to copy across all the arithmetic operators manually, along with the lemmas about how
-they unfold around `Polynomial.ofFinsupp` and `Polynomial.toFinsupp`.
+The structure `R[X]` wraps `AddMonoidAlgebra R ℕ`. We transfer the arithmetic operators and
+describe their interaction with `Polynomial.ofFinsupp` and `Polynomial.toFinsupp`.
 -/
 
 
@@ -281,7 +280,8 @@ instance distribMulAction {S} [Monoid S] [DistribMulAction S R] : DistribMulActi
     ⟨⟨toFinsupp, toFinsupp_zero (R := R)⟩, toFinsupp_add⟩ toFinsupp_injective toFinsupp_smul
 
 instance faithfulSMul {S} [SMulZeroClass S R] [FaithfulSMul S R] : FaithfulSMul S R[X] where
-  eq_of_smul_eq_smul {_s₁ _s₂} h := eq_of_smul_eq_smul fun a : R[ℕ] ↦ congr(($(h ⟨a⟩)).toFinsupp)
+  eq_of_smul_eq_smul {_s₁ _s₂} h :=
+    eq_of_smul_eq_smul fun a : AddMonoidAlgebra R ℕ ↦ congr(($(h ⟨a⟩)).toFinsupp)
 
 instance module {S} [Semiring S] [Module S R] : Module S R[X] :=
   fast_instance% Function.Injective.module _ ⟨⟨toFinsupp, toFinsupp_zero⟩, toFinsupp_add⟩
@@ -324,10 +324,10 @@ instance unique [Subsingleton R] : Unique R[X] :=
 
 variable (R)
 
-/-- Ring isomorphism between `R[X]` and `R[ℕ]`. This is just an
+/-- Ring isomorphism between `R[X]` and `AddMonoidAlgebra R ℕ`. This is just an
 implementation detail, but it can be useful to transfer results from `Finsupp` to polynomials. -/
 @[simps apply symm_apply]
-def toFinsuppIso : R[X] ≃+* R[ℕ] where
+def toFinsuppIso : R[X] ≃+* AddMonoidAlgebra R ℕ where
   toFun := toFinsupp
   invFun := ofFinsupp
   map_mul' := toFinsupp_mul
@@ -335,16 +335,16 @@ def toFinsuppIso : R[X] ≃+* R[ℕ] where
 
 instance [DecidableEq R] : DecidableEq R[X] := (toFinsuppIso R).toEquiv.decidableEq
 
-/-- Linear isomorphism between `R[X]` and `R[ℕ]`. This is just an
+/-- Linear isomorphism between `R[X]` and `AddMonoidAlgebra R ℕ`. This is just an
 implementation detail, but it can be useful to transfer results from `Finsupp` to polynomials. -/
 @[simps!]
-def toFinsuppIsoLinear : R[X] ≃ₗ[R] R[ℕ] where
+def toFinsuppIsoLinear : R[X] ≃ₗ[R] AddMonoidAlgebra R ℕ where
   __ := toFinsuppIso R
   map_smul' _ _ := rfl
 
 end AddMonoidAlgebra
 
-theorem ofFinsupp_sum {ι : Type*} (s : Finset ι) (f : ι → R[ℕ]) :
+theorem ofFinsupp_sum {ι : Type*} (s : Finset ι) (f : ι → AddMonoidAlgebra R ℕ) :
     (⟨∑ i ∈ s, f i⟩ : R[X]) = ∑ i ∈ s, ⟨f i⟩ :=
   map_sum (toFinsuppIso R).symm f s
 
@@ -959,7 +959,7 @@ theorem toFinsupp_erase (p : R[X]) (n : ℕ) : toFinsupp (p.erase n) = p.toFinsu
   simp only [erase_def]
 
 @[simp]
-theorem ofFinsupp_erase (p : R[ℕ]) (n : ℕ) :
+theorem ofFinsupp_erase (p : AddMonoidAlgebra R ℕ) (n : ℕ) :
     (⟨p.erase n⟩ : R[X]) = (⟨p⟩ : R[X]).erase n := by
   simp only [erase_def]
 
@@ -1150,7 +1150,7 @@ section Semiring
 variable [Semiring R]
 
 instance nontrivial [Nontrivial R] : Nontrivial R[X] := by
-  have h : Nontrivial R[ℕ] := by infer_instance
+  have h : Nontrivial (AddMonoidAlgebra R ℕ) := by infer_instance
   rcases h.exists_pair_ne with ⟨x, y, hxy⟩
   refine ⟨⟨⟨x⟩, ⟨y⟩, ?_⟩⟩
   simp [hxy]

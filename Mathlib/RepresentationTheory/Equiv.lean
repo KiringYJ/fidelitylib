@@ -20,8 +20,6 @@ all the `Iso`s in `Rep` using the equivs in this file.
 
 @[expose] public section
 
-open scoped MonoidAlgebra
-
 universe u u' v v' w w'
 
 variable {k : Type u} [Semiring k] {G : Type v} [Monoid G] {V : Type v'} [AddCommMonoid V]
@@ -39,7 +37,7 @@ def ofMulActionSubsingletonEquivTrivial : (ofMulAction k G H).Equiv (trivial k G
   .mk (MonoidAlgebra.uniqueLinearEquiv k H) fun g ↦ by ext a; simp [Subsingleton.elim (g • a) a]
 
 @[simp]
-lemma ofMulActionSubsingletonEquivTrivial_apply (f : k[H]) :
+lemma ofMulActionSubsingletonEquivTrivial_apply (f : MonoidAlgebra k H) :
     (ofMulActionSubsingletonEquivTrivial k G H).toIntertwiningMap.toLinearMap f = f.coeff 1 := rfl
 
 @[simp]
@@ -141,7 +139,7 @@ lemma finsuppTensorRight_symm_apply_single {α : Type w'} [DecidableEq α] (i : 
 /-- Equiv between representations induced by linear equiv between `(G →₀ k) ⊗[k] (α →₀ k)` and
   `α →₀ G →₀ k`. -/
 def leftRegularTensorTrivialIsoFree (α : Type w') :
-    ((leftRegular k G).tprod (trivial k G k[α])).Equiv (free k G α) :=
+    ((leftRegular k G).tprod (trivial k G (MonoidAlgebra k α))).Equiv (free k G α) :=
   .mk (TensorProduct.congr (MonoidAlgebra.coeffLinearEquiv _) (MonoidAlgebra.coeffLinearEquiv _) ≪≫ₗ
     finsuppTensorFinsupp' k G α ≪≫ₗ Finsupp.domLCongr (Equiv.prodComm G α) ≪≫ₗ curryLinearEquiv k
       ≪≫ₗ Finsupp.mapRange.linearEquiv (MonoidAlgebra.coeffLinearEquiv _).symm) fun g ↦ by ext; simp

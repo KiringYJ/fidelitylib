@@ -39,8 +39,6 @@ forgetful functor, adjoint functor
 
 @[expose] public noncomputable section
 
-open scoped MonoidAlgebra
-
 variable (R X A : Type*) [Semiring R]
 
 /--
@@ -59,7 +57,7 @@ For example if `x` and `y` are terms of type `α` and
 `a`, `b` are terms of type `R` then `(3 * a * a) • (x * (y * x)) + (2 * b + 1) • (y * x)` is a
 "typical" element of `FreeNonUnitalNonAssocAlgebra R α`.
 -/
-abbrev FreeNonUnitalNonAssocAlgebra := R[FreeMagma X]
+abbrev FreeNonUnitalNonAssocAlgebra := MonoidAlgebra R (FreeMagma X)
 
 namespace FreeNonUnitalNonAssocAlgebra
 

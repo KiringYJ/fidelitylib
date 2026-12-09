@@ -24,8 +24,6 @@ module as `A.V` and the representation on it as `A.ρ`.
 universe w w' u u' v v'
 
 open CategoryTheory
-open scoped MonoidAlgebra
-
 /-- The category of representations of monoid `G` and their morphisms. -/
 structure Rep (k : Type u) (G : Type v) [Semiring k] [Monoid G] where
   _mkInternal ::
@@ -944,7 +942,8 @@ section
 variable (k G α : Type u) [DecidableEq α] [CommRing k] [Monoid G]
 
 /-- The natural isomorphism sending `single g r₁ ⊗ single a r₂ ↦ single a (single g r₁r₂)`. -/
-abbrev leftRegularTensorTrivialIsoFree : leftRegular k G ⊗ trivial k G k[α] ≅ free k G α :=
+abbrev leftRegularTensorTrivialIsoFree :
+    leftRegular k G ⊗ trivial k G (MonoidAlgebra k α) ≅ free k G α :=
   mkIso (Representation.leftRegularTensorTrivialIsoFree α)
 
 end
@@ -1021,7 +1020,7 @@ variable (k G) in
 /-- The linearization of a type `X` on which `G` acts trivially is the trivial `G`-representation
 on `k[X]`. -/
 abbrev linearizationTrivialIso (X : Type u) :
-    (linearization k G).obj (Action.trivial _ X) ≅ trivial k G k[X] :=
+    (linearization k G).obj (Action.trivial _ X) ≅ trivial k G (MonoidAlgebra k X) :=
   Rep.mkIso (Representation.linearizeTrivialIso k G X)
 
 variable (k G) in

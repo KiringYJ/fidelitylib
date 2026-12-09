@@ -106,11 +106,10 @@ theorem algHom_ext' {f g : A[X] →ₐ[R] B}
 
 set_option backward.defeqAttrib.useBackward true in
 variable (R) in
-open AddMonoidAlgebra in
-/-- Algebra isomorphism between `R[X]` and `R[ℕ]`. This is just an
+/-- Algebra isomorphism between `R[X]` and `AddMonoidAlgebra R ℕ`. This is just an
 implementation detail, but it can be useful to transfer results from `Finsupp` to polynomials. -/
 @[simps!]
-def toFinsuppIsoAlg : R[X] ≃ₐ[R] R[ℕ] :=
+def toFinsuppIsoAlg : R[X] ≃ₐ[R] AddMonoidAlgebra R ℕ :=
   { toFinsuppIso R with
     commutes' := fun r => by
       dsimp }

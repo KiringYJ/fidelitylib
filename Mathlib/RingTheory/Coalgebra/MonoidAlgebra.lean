@@ -12,13 +12,13 @@ public import Mathlib.RingTheory.Coalgebra.Basic
 # The coalgebra structure on monoid algebras
 
 Given a type `X`, a commutative semiring `R` and a semiring `A` which is also an `R`-coalgebra,
-this file collects results about the `R`-coalgebra instance on `A[X]` inherited from the
-corresponding structure on its coefficients, defined in `Mathlib/RingTheory/Coalgebra/Basic.lean`.
+this file constructs the `R`-coalgebra structures on `MonoidAlgebra A X` and `AddMonoidAlgebra A X`
+from the structure on the coefficients defined in `Mathlib/RingTheory/Coalgebra/Basic.lean`.
 
 ## Main definitions
 
-* `(Add)MonoidAlgebra.instCoalgebra`: the `R`-coalgebra structure on `A[X]` when `A` is an
-  `R`-coalgebra.
+* `(Add)MonoidAlgebra.instCoalgebra` gives the `R`-coalgebra structure on the corresponding monoid
+  algebra when `A` is an `R`-coalgebra.
 * `LaurentPolynomial.instCoalgebra`: the `R`-coalgebra structure on the Laurent polynomials
   `A[T;T⁻¹]` when `A` is an `R`-coalgebra.
 -/
@@ -36,10 +36,11 @@ variable {R : Type*} [CommSemiring R] {A : Type*} [Semiring A]
 
 variable (R A X) in
 @[to_additive]
-instance instCoalgebra : Coalgebra R A[X] := (coeffLinearEquiv R).coalgebra _
+instance instCoalgebra : Coalgebra R (MonoidAlgebra A X) := (coeffLinearEquiv R).coalgebra _
 
 @[to_additive]
-instance instIsCocomm [IsCocomm R A] : IsCocomm R A[X] := (coeffLinearEquiv R).coalgebraIsCocomm _
+instance instIsCocomm [IsCocomm R A] : IsCocomm R (MonoidAlgebra A X) :=
+  (coeffLinearEquiv R).coalgebraIsCocomm _
 
 @[to_additive (attr := simp)]
 lemma counit_single (x : X) (a : A) :
@@ -48,7 +49,7 @@ lemma counit_single (x : X) (a : A) :
 
 @[to_additive]
 lemma comul_def :
-    Coalgebra.comul (R := R) (A := A[X]) =
+    Coalgebra.comul (R := R) (A := MonoidAlgebra A X) =
       TensorProduct.map (coeffLinearEquiv R).symm.toLinearMap (coeffLinearEquiv R).symm.toLinearMap
         ∘ₗ comul ∘ₗ (coeffLinearEquiv R).toLinearMap := rfl
 
@@ -66,9 +67,11 @@ open AddMonoidAlgebra
 
 variable (R A : Type*) [CommSemiring R] [Semiring A] [Module R A] [Coalgebra R A]
 
-instance instCoalgebra : Coalgebra R A[T;T⁻¹] := inferInstanceAs <| Coalgebra R A[ℤ]
+instance instCoalgebra : Coalgebra R A[T;T⁻¹] :=
+  inferInstanceAs <| Coalgebra R (AddMonoidAlgebra A ℤ)
 
-instance instIsCocomm [IsCocomm R A] : IsCocomm R A[T;T⁻¹] := inferInstanceAs <| IsCocomm R A[ℤ]
+instance instIsCocomm [IsCocomm R A] : IsCocomm R A[T;T⁻¹] :=
+  inferInstanceAs <| IsCocomm R (AddMonoidAlgebra A ℤ)
 
 variable {R A}
 

@@ -28,7 +28,7 @@ opposite ring. -/
 @[to_additive (dont_translate := R) (attr := simps! +simpRhs apply symm_apply)
 /-- The opposite of a monoid algebra is equivalent as a ring to the opposite monoid algebra over the
 opposite ring. -/]
-protected noncomputable def opRingEquiv : R[M]ᵐᵒᵖ ≃+* Rᵐᵒᵖ[Mᵐᵒᵖ] where
+protected noncomputable def opRingEquiv : (MonoidAlgebra R M)ᵐᵒᵖ ≃+* (MonoidAlgebra Rᵐᵒᵖ Mᵐᵒᵖ) where
   toAddEquiv :=
     opAddEquiv.symm.trans <| (mapDomainAddEquiv _ opEquiv).trans <| mapAddEquiv _ opAddEquiv
   map_mul' := by

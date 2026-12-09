@@ -135,7 +135,7 @@ theorem eval₂_finsetSum (s : Finset ι) (g : ι → R[X]) (x : S) :
 
 @[deprecated (since := "2026-04-08")] alias eval₂_finset_sum := eval₂_finsetSum
 
-theorem eval₂_ofFinsupp {f : R →+* S} {x : S} {p : R[ℕ]} :
+theorem eval₂_ofFinsupp {f : R →+* S} {x : S} {p : AddMonoidAlgebra R ℕ} :
     eval₂ f x (⟨p⟩ : R[X]) = liftNC (↑f) (powersHom S x) p := by
   simp only [eval₂_eq_sum, sum, support, coeff]
   rfl

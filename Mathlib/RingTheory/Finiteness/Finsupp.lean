@@ -182,14 +182,15 @@ end
 namespace AddMonoidAlgebra
 variable {M R S : Type*} [Finite M] [Semiring R] [Semiring S] [Module R S] [Module.Finite R S]
 
-instance moduleFinite : Module.Finite R S[M] := .equiv <| .symm <| coeffLinearEquiv _
+instance moduleFinite : Module.Finite R (AddMonoidAlgebra S M) :=
+  .equiv <| .symm <| coeffLinearEquiv _
 
 end AddMonoidAlgebra
 
 namespace MonoidAlgebra
 variable {M R S : Type*} [Finite M] [Semiring R] [Semiring S] [Module R S] [Module.Finite R S]
 
-instance moduleFinite : Module.Finite R S[M] := .equiv <| .symm <| coeffLinearEquiv _
+instance moduleFinite : Module.Finite R (MonoidAlgebra S M) := .equiv <| .symm <| coeffLinearEquiv _
 
 end MonoidAlgebra
 

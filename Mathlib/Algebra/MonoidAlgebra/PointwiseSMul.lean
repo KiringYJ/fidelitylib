@@ -13,7 +13,7 @@ public import Mathlib.Data.Finset.SMulAntidiagonal
 
 Given sets `G` and `P`, with a left-cancellative scalar-multiplication (or vector-addition) of `G`
 on `P`, together with a module `V` over a semiring `R`, we define a convolution action of the monoid
-algebra `R[G]` on the set of functions `P → V`.
+algebra `MonoidAlgebra R G` on the set of functions `P → V`.
 
 -/
 
@@ -27,7 +27,7 @@ namespace MonoidAlgebra
 
 @[to_additive]
 theorem mem_smulAntidiagonal_of_group [Group G] [MulAction G P] [Semiring R] [Zero V]
-    (f : R[G]) (x : P → V) (p : P) (gh : G × P) :
+    (f : MonoidAlgebra R G) (x : P → V) (p : P) (gh : G × P) :
     gh ∈ Finset.SMulAntidiagonal p
       (Set.SMulAntidiagonal.finite_of_finite_fst f.coeff.support.finite_toSet x.support p) ↔
       f.coeff gh.1 ≠ 0 ∧ x gh.2 ≠ 0 ∧ gh.2 = gh.1⁻¹ • p := by
@@ -40,14 +40,14 @@ functions. -/
 monoid algebra on the set of formal functions. -/]
 scoped instance [SMul G P] [IsLeftCancelSMul G P] [Semiring R] [AddCommMonoid V]
     [SMulWithZero R V] :
-    SMul (R[G]) (P → V) where
+    SMul (MonoidAlgebra R G) (P → V) where
   smul f x p := ∑ gh ∈ Finset.SMulAntidiagonal p
     (Set.SMulAntidiagonal.finite_of_finite_fst f.coeff.support.finite_toSet x.support p),
       f.coeff gh.1 • x gh.2
 
 @[to_additive (dont_translate := R) smul_eq]
 theorem smul_eq [SMul G P] [IsLeftCancelSMul G P] [Semiring R] [AddCommMonoid V] [SMulWithZero R V]
-    (f : R[G]) (x : P → V) (p : P)
+    (f : MonoidAlgebra R G) (x : P → V) (p : P)
     (hp : ((f.coeff.support : Set G).smulAntidiagonal (Function.support x) p).Finite :=
       Set.SMulAntidiagonal.finite_of_finite_fst f.coeff.support.finite_toSet x.support p) :
     (f • x) p = ∑ gh ∈ Finset.SMulAntidiagonal p hp, f.coeff gh.1 • x gh.2 :=

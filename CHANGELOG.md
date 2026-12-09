@@ -50,6 +50,9 @@ When tagging a release, move its notes under the Fidelity tag and release date a
   with a nonzero divisor. `Int.exactQuotient` also requires divisibility. On `Nat` and `Int`, use
   the named quotients in place of `/`. The remainder law `a % 0 = a` continues to apply on these
   carriers. See the [native quotient examples](FidelityTest/Data/NativeDivision.lean).
+- **Monoid algebras.** Write `MonoidAlgebra R M` for convolution over multiplication on `M` and
+  `AddMonoidAlgebra R M` for convolution over addition. These replace the shared `R[M]` notation.
+  See [#99](https://github.com/KiringYJ/fidelitylib/issues/99).
 - **Polynomial and arithmetic APIs.** Monic division requires monicity. Finite root multisets and
   root multiplicities require a nonzero polynomial. The additive `p`-adic valuations require
   nonzero inputs, and `DirichletCharacter.rootNumber` requires primitivity. Use `RatFunc K` for

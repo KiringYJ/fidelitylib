@@ -54,7 +54,7 @@ Lots is missing!
 -- A "better" definition of `trunc` would be as an `R`-linear map.  This works:
 --  ```
 --  def trunc : R[T;T⁻¹] →[R] R[X] :=
---    refine (?_ : R[ℕ] →[R] R[X]).comp ?_
+--    refine (?_ : AddMonoidAlgebra R ℕ →[R] R[X]).comp ?_
 --    · exact ⟨(toFinsuppIso R).symm, by simp⟩
 --    · refine ⟨fun r ↦ comapDomain _ r
 --        (Set.injOn_of_injective (fun _ _ ↦ Int.ofNat.inj) _), ?_⟩

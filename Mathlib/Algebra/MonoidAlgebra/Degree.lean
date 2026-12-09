@@ -31,7 +31,7 @@ namespace AddMonoidAlgebra
 ## sup-degree and inf-degree of an `AddMonoidAlgebra`
 
 Let `R` be a semiring and let `A` be a `SemilatticeSup`.
-For an element `f : R[A]`, this file defines
+For an element `f : AddMonoidAlgebra R A`, this file defines
 * `AddMonoidAlgebra.supDegree`: the sup-degree taking values in `WithBot A`,
 * `AddMonoidAlgebra.infDegree`: the inf-degree taking values in `WithTop A`.
 
@@ -84,7 +84,7 @@ a type with *b*ot or *t*op respectively.
 -/
 
 
-variable (degb : A → B) (degt : A → T) (f g : R[A])
+variable (degb : A → B) (degt : A → T) (f g : AddMonoidAlgebra R A)
 
 theorem sup_support_coeff_add_le :
     (f + g).coeff.support.sup degb ≤ f.coeff.support.sup degb ⊔ g.coeff.support.sup degb := by
@@ -108,7 +108,7 @@ variable [Add A] [Add B] [Add T] [AddLeftMono B] [AddRightMono B]
   [AddLeftMono T] [AddRightMono T]
 
 theorem sup_support_coeff_mul_le {degb : A → B} (degbm : ∀ a b, degb (a + b) ≤ degb a + degb b)
-    (f g : R[A]) :
+    (f g : AddMonoidAlgebra R A) :
     (f * g).coeff.support.sup degb ≤ f.coeff.support.sup degb + g.coeff.support.sup degb := by
   classical
   grw [support_coeff_mul_subset, Finset.sup_add_le]
@@ -118,7 +118,7 @@ theorem sup_support_coeff_mul_le {degb : A → B} (degbm : ∀ a b, degb (a + b)
 @[deprecated (since := "2026-06-18")] alias sup_support_mul_le := sup_support_coeff_mul_le
 
 theorem le_inf_support_coeff_mul {degt : A → T} (degtm : ∀ a b, degt a + degt b ≤ degt (a + b))
-    (f g : R[A]) :
+    (f g : AddMonoidAlgebra R A) :
     f.coeff.support.inf degt + g.coeff.support.inf degt ≤ (f * g).coeff.support.inf degt := by
   classical
   rw [Finset.le_inf_iff]
@@ -138,8 +138,9 @@ variable [AddMonoid A] [AddMonoid B] [AddLeftMono B] [AddRightMono B]
 
 theorem sup_support_list_prod_le (degb0 : degb 0 ≤ 0)
     (degbm : ∀ a b, degb (a + b) ≤ degb a + degb b) :
-    ∀ l : List R[A],
-      l.prod.coeff.support.sup degb ≤ (l.map fun f : R[A] => f.coeff.support.sup degb).sum
+    ∀ l : List (AddMonoidAlgebra R A),
+      l.prod.coeff.support.sup degb ≤
+      (l.map fun f : AddMonoidAlgebra R A => f.coeff.support.sup degb).sum
   | [] => by
     rw [List.map_nil, Finset.sup_le_iff, List.prod_nil, List.sum_nil]
     exact fun a ha => by rwa [Finset.mem_singleton.mp (Finsupp.support_single_subset ha)]
@@ -149,8 +150,9 @@ theorem sup_support_list_prod_le (degb0 : degb 0 ≤ 0)
 
 theorem le_inf_support_list_prod (degt0 : 0 ≤ degt 0)
     (degtm : ∀ a b, degt a + degt b ≤ degt (a + b)) :
-    ∀ l : List R[A],
-      (l.map fun f : R[A] => f.coeff.support.inf degt).sum ≤ l.prod.coeff.support.inf degt
+    ∀ l : List (AddMonoidAlgebra R A),
+      (l.map fun f : AddMonoidAlgebra R A => f.coeff.support.inf degt).sum ≤
+        l.prod.coeff.support.inf degt
   | [] => by
     rw [List.map_nil, Finset.le_inf_iff, List.prod_nil, List.sum_nil]
     exact fun a ha => by rwa [Finset.mem_singleton.mp (Finsupp.support_single_subset ha)]
@@ -159,13 +161,15 @@ theorem le_inf_support_list_prod (degt0 : 0 ≤ degt 0)
     grw [← le_inf_support_coeff_mul degtm, le_inf_support_list_prod degt0 degtm]
 
 theorem sup_support_pow_le (degb0 : degb 0 ≤ 0) (degbm : ∀ a b, degb (a + b) ≤ degb a + degb b)
-    (n : ℕ) (f : R[A]) : (f ^ n).coeff.support.sup degb ≤ n • f.coeff.support.sup degb := by
+    (n : ℕ) (f : AddMonoidAlgebra R A) :
+    (f ^ n).coeff.support.sup degb ≤ n • f.coeff.support.sup degb := by
   rw [← List.prod_replicate, ← List.sum_replicate]
   refine (sup_support_list_prod_le degb0 degbm _).trans_eq ?_
   rw [List.map_replicate]
 
 theorem le_inf_support_pow (degt0 : 0 ≤ degt 0) (degtm : ∀ a b, degt a + degt b ≤ degt (a + b))
-    (n : ℕ) (f : R[A]) : n • f.coeff.support.inf degt ≤ (f ^ n).coeff.support.inf degt := by
+    (n : ℕ) (f : AddMonoidAlgebra R A) :
+    n • f.coeff.support.inf degt ≤ (f ^ n).coeff.support.inf degt := by
   rw [← List.prod_replicate, ← List.sum_replicate]
   refine le_trans ?_ (le_inf_support_list_prod degt0 degtm _)
   rw [List.map_replicate]
@@ -181,8 +185,9 @@ variable [CommSemiring R] [AddCommMonoid A] [AddCommMonoid B] [AddLeftMono B] [A
   {degb : A → B} {degt : A → T}
 
 theorem sup_support_coeff_multisetProd_le (degb0 : degb 0 ≤ 0)
-    (degbm : ∀ a b, degb (a + b) ≤ degb a + degb b) (m : Multiset R[A]) :
-    m.prod.coeff.support.sup degb ≤ (m.map fun f : R[A] => f.coeff.support.sup degb).sum := by
+    (degbm : ∀ a b, degb (a + b) ≤ degb a + degb b) (m : Multiset (AddMonoidAlgebra R A)) :
+    m.prod.coeff.support.sup degb ≤
+    (m.map fun f : AddMonoidAlgebra R A => f.coeff.support.sup degb).sum := by
   induction m using Quot.inductionOn
   rw [Multiset.quot_mk_to_coe'', Multiset.map_coe, Multiset.sum_coe, Multiset.prod_coe]
   exact sup_support_list_prod_le degb0 degbm _
@@ -191,8 +196,9 @@ theorem sup_support_coeff_multisetProd_le (degb0 : degb 0 ≤ 0)
 alias sup_support_multiset_prod_le := sup_support_coeff_multisetProd_le
 
 theorem le_inf_support_coeff_multisetProd (degt0 : 0 ≤ degt 0)
-    (degtm : ∀ a b, degt a + degt b ≤ degt (a + b)) (m : Multiset R[A]) :
-    (m.map fun f : R[A] => f.coeff.support.inf degt).sum ≤ m.prod.coeff.support.inf degt := by
+    (degtm : ∀ a b, degt a + degt b ≤ degt (a + b)) (m : Multiset (AddMonoidAlgebra R A)) :
+    (m.map fun f : AddMonoidAlgebra R A => f.coeff.support.inf degt).sum ≤
+      m.prod.coeff.support.inf degt := by
   induction m using Quot.inductionOn
   rw [Multiset.quot_mk_to_coe'', Multiset.map_coe, Multiset.sum_coe, Multiset.prod_coe]
   exact le_inf_support_list_prod degt0 degtm _
@@ -201,7 +207,7 @@ theorem le_inf_support_coeff_multisetProd (degt0 : 0 ≤ degt 0)
 alias le_inf_support_multiset_prod := le_inf_support_coeff_multisetProd
 
 theorem sup_support_coeff_finsetProd_le (degb0 : degb 0 ≤ 0)
-    (degbm : ∀ a b, degb (a + b) ≤ degb a + degb b) (s : Finset ι) (f : ι → R[A]) :
+    (degbm : ∀ a b, degb (a + b) ≤ degb a + degb b) (s : Finset ι) (f : ι → AddMonoidAlgebra R A) :
     (∏ i ∈ s, f i).coeff.support.sup degb ≤ ∑ i ∈ s, (f i).coeff.support.sup degb :=
   (sup_support_coeff_multisetProd_le degb0 degbm _).trans_eq <| congr_arg _ <| Multiset.map_map ..
 
@@ -212,7 +218,7 @@ alias sup_support_finsetProd_le := sup_support_coeff_finsetProd_le
 alias sup_support_finset_prod_le := sup_support_coeff_finsetProd_le
 
 theorem le_inf_support_coeff_finsetProd (degt0 : 0 ≤ degt 0)
-    (degtm : ∀ a b, degt a + degt b ≤ degt (a + b)) (s : Finset ι) (f : ι → R[A]) :
+    (degtm : ∀ a b, degt a + degt b ≤ degt (a + b)) (s : Finset ι) (f : ι → AddMonoidAlgebra R A) :
     (∑ i ∈ s, (f i).coeff.support.inf degt) ≤ (∏ i ∈ s, f i).coeff.support.inf degt :=
   le_of_eq_of_le (by rw [Multiset.map_map]; rfl) (le_inf_support_coeff_multisetProd degt0 degtm _)
 
@@ -242,35 +248,37 @@ variable [SemilatticeSup B] [OrderBot B] (D : A → B)
 
 /-- Let `R` be a semiring, let `A` be an `AddZeroClass`, let `B` be an `OrderBot`,
 and let `D : A → B` be a "degree" function.
-For an element `f : R[A]`, the element `supDegree f : B` is the supremum of all the elements in the
-support of `f`, or `⊥` if `f` is zero.
+For an element `f : AddMonoidAlgebra R A`, the element `supDegree f : B` is the supremum of all
+the elements in the support of `f`, or `⊥` if `f` is zero.
 Often, the Type `B` is `WithBot A`,
 If, further, `A` has a linear order, then this notion coincides with the usual one,
 using the maximum of the exponents.
 
-If `A := σ →₀ ℕ` then `R[A] = MvPolynomial σ R`, and if we equip `σ` with a linear order then
-the induced linear order on `Lex A` equips `MvPolynomial` ring with a
+If `A := σ →₀ ℕ` then `AddMonoidAlgebra R A = MvPolynomial σ R`, and if we equip `σ` with a
+linear order then the induced linear order on `Lex A` equips `MvPolynomial` ring with a
 [monomial order](https://en.wikipedia.org/wiki/Monomial_order) (i.e. a linear order on `A`, the
-type of (monic) monomials in `R[A]`, that respects addition). We make use of this monomial order
+type of (monic) monomials in `AddMonoidAlgebra R A`, that respects addition). We make use of this
+monomial order
 by taking `D := toLex`, and different monomial orders could be accessed via different type
 synonyms once they are added. -/
-abbrev supDegree (f : R[A]) : B :=
+abbrev supDegree (f : AddMonoidAlgebra R A) : B :=
   f.coeff.support.sup D
 
 variable {D}
 
-theorem supDegree_add_le {f g : R[A]} :
+theorem supDegree_add_le {f g : AddMonoidAlgebra R A} :
     (f + g).supDegree D ≤ (f.supDegree D) ⊔ (g.supDegree D) :=
   sup_support_coeff_add_le D f g
 
 @[simp]
-theorem supDegree_neg {f : R'[A]} : (-f).supDegree D = f.supDegree D := by simp [supDegree]
+theorem supDegree_neg {f : AddMonoidAlgebra R' A} : (-f).supDegree D = f.supDegree D := by
+  simp [supDegree]
 
-theorem supDegree_sub_le {f g : R'[A]} :
+theorem supDegree_sub_le {f g : AddMonoidAlgebra R' A} :
     (f - g).supDegree D ≤ f.supDegree D ⊔ g.supDegree D := by
   rw [sub_eq_add_neg, ← supDegree_neg (f := g)]; apply supDegree_add_le
 
-theorem supDegree_sum_le {ι} {s : Finset ι} {f : ι → R[A]} :
+theorem supDegree_sum_le {ι} {s : Finset ι} {f : ι → AddMonoidAlgebra R A} :
     (∑ i ∈ s, f i).supDegree D ≤ s.sup (fun i => (f i).supDegree D) := by
   classical
   simp only [supDegree, coeff_sum]
@@ -285,7 +293,8 @@ theorem supDegree_single (a : A) (r : R) :
     (single a r).supDegree D = if r = 0 then ⊥ else D a := by
   split_ifs with hr <;> simp [supDegree_single_ne_zero, hr]
 
-theorem coeff_eq_zero_of_not_le_supDegree {p : R[A]} {a : A} (hlt : ¬ D a ≤ p.supDegree D) :
+theorem coeff_eq_zero_of_not_le_supDegree {p : AddMonoidAlgebra R A} {a : A}
+    (hlt : ¬ D a ≤ p.supDegree D) :
     p.coeff a = 0 := by
   contrapose! hlt
   exact Finset.le_sup (Finsupp.mem_support_iff.2 hlt)
@@ -298,14 +307,14 @@ theorem supDegree_withBot_some_comp {s : AddMonoidAlgebra R A} (hs : s.coeff.sup
   unfold AddMonoidAlgebra.supDegree
   rw [← Finset.coe_sup' hs, Finset.sup'_eq_sup]
 
-theorem supDegree_eq_of_isMaxOn {p : R[A]} {a : A} (hmem : a ∈ p.coeff.support)
+theorem supDegree_eq_of_isMaxOn {p : AddMonoidAlgebra R A} {a : A} (hmem : a ∈ p.coeff.support)
     (hmax : IsMaxOn D p.coeff.support a) : p.supDegree D = D a :=
   sup_eq_of_isMaxOn hmem hmax
 
-variable {p q : R[A]}
+variable {p q : AddMonoidAlgebra R A}
 
 @[simp]
-theorem supDegree_zero : (0 : R[A]).supDegree D = ⊥ := by simp [supDegree]
+theorem supDegree_zero : (0 : AddMonoidAlgebra R A).supDegree D = ⊥ := by simp [supDegree]
 
 theorem ne_zero_of_supDegree_ne_bot : p.supDegree D ≠ ⊥ → p ≠ 0 := mt (fun h => h ▸ supDegree_zero)
 
@@ -329,7 +338,7 @@ theorem supDegree_prod_le {R A B : Type*} [CommSemiring R] [AddCommMonoid A] [Ad
     [SemilatticeSup B] [OrderBot B]
     [AddLeftMono B] [AddRightMono B]
     {D : A → B} (hzero : D 0 = 0) (hadd : ∀ a1 a2, D (a1 + a2) = D a1 + D a2)
-    {ι} {s : Finset ι} {f : ι → R[A]} :
+    {ι} {s : Finset ι} {f : ι → AddMonoidAlgebra R A} :
     (∏ i ∈ s, f i).supDegree D ≤ ∑ i ∈ s, (f i).supDegree D := by
   classical
   refine s.induction ?_ ?_
@@ -365,15 +374,17 @@ end SupDegree
 
 section LinearOrder
 
-variable [LinearOrder B] [OrderBot B] {p q : R[A]} (D : A → B)
+variable [LinearOrder B] [OrderBot B] {p q : AddMonoidAlgebra R A} (D : A → B)
 
-/-- If `D` is an injection into a linear order `B`, the leading coefficient of `f : R[A]` is the
-  nonzero coefficient of highest degree according to `D`, or 0 if `f = 0`. In general, it is defined
+/-- If `D` is an injection into a linear order `B`, the leading coefficient of
+`f : AddMonoidAlgebra R A` is the nonzero coefficient of highest degree according to `D`, or zero
+if `f = 0`. In general, it is defined
   to be the coefficient at an inverse image of `supDegree f` (if such exists). -/
-noncomputable def leadingCoeff [Nonempty A] (f : R[A]) : R := f.coeff <| D.invFun <| f.supDegree D
+noncomputable def leadingCoeff [Nonempty A] (f : AddMonoidAlgebra R A) : R :=
+  f.coeff <| D.invFun <| f.supDegree D
 
-/-- An element `f : R[A]` is monic if its leading coefficient is one. -/
-@[reducible] def Monic [Nonempty A] (f : R[A]) : Prop :=
+/-- An element `f : AddMonoidAlgebra R A` is monic if its leading coefficient is one. -/
+@[reducible] def Monic [Nonempty A] (f : AddMonoidAlgebra R A) : Prop :=
   f.leadingCoeff D = 1
 
 variable {D}
@@ -388,13 +399,13 @@ theorem leadingCoeff_single [Nonempty A] (hD : D.Injective) (a : A) (r : R) :
     simp
 
 @[simp]
-theorem leadingCoeff_zero [Nonempty A] : (0 : R[A]).leadingCoeff D = 0 := rfl
+theorem leadingCoeff_zero [Nonempty A] : (0 : AddMonoidAlgebra R A).leadingCoeff D = 0 := rfl
 
 lemma Monic.ne_zero [Nonempty A] [Nontrivial R] (hp : p.Monic D) : p ≠ 0 := fun h => by
   simp_rw [Monic, h, leadingCoeff_zero, zero_ne_one] at hp
 
 @[simp]
-theorem monic_one [AddZeroClass A] (hD : D.Injective) : (1 : R[A]).Monic D := by
+theorem monic_one [AddZeroClass A] (hD : D.Injective) : (1 : AddMonoidAlgebra R A).Monic D := by
   rw [Monic, one_def, leadingCoeff_single hD]
 
 variable (D) in
@@ -405,7 +416,7 @@ variable (D) in
 lemma supDegree_mem_range (hp : p ≠ 0) : p.supDegree D ∈ Set.range D := by
   obtain ⟨a, -, he⟩ := exists_supDegree_mem_support D hp; exact ⟨a, he.symm⟩
 
-variable {ι : Type*} {s : Finset ι} {i : ι} (hi : i ∈ s) {f : ι → R[A]}
+variable {ι : Type*} {s : Finset ι} {i : ι} (hi : i ∈ s) {f : ι → AddMonoidAlgebra R A}
 
 lemma supDegree_sum_lt (hs : s.Nonempty) {b : B}
     (h : ∀ i ∈ s, (f i).supDegree D < b) : (∑ i ∈ s, f i).supDegree D < b := by
@@ -452,7 +463,8 @@ lemma leadingCoeff_eq_zero (hD : D.Injective) : p.leadingCoeff D = 0 ↔ p = 0 :
 lemma leadingCoeff_ne_zero (hD : D.Injective) : p.leadingCoeff D ≠ 0 ↔ p ≠ 0 :=
   (leadingCoeff_eq_zero hD).ne
 
-lemma supDegree_sub_lt_of_leadingCoeff_eq (hD : D.Injective) {R} [Ring R] {p q : R[A]}
+lemma supDegree_sub_lt_of_leadingCoeff_eq (hD : D.Injective) {R} [Ring R]
+    {p q : AddMonoidAlgebra R A}
     (hd : p.supDegree D = q.supDegree D) (hc : p.leadingCoeff D = q.leadingCoeff D) :
     (p - q).supDegree D < p.supDegree D ∨ p = q := by
   rw [or_iff_not_imp_right]
@@ -589,7 +601,7 @@ section AddMonoid
 
 variable {A B : Type*} [AddMonoid A] [AddMonoid B] [LinearOrder B] [OrderBot B]
   [AddLeftStrictMono B] [AddRightStrictMono B]
-  {D : A → B} {p : R[A]} {n : ℕ}
+  {D : A → B} {p : AddMonoidAlgebra R A} {n : ℕ}
 
 lemma Monic.pow
     (hadd : ∀ a1 a2, D (a1 + a2) = D a1 + D a2) (hD : D.Injective)
@@ -619,15 +631,15 @@ variable [SemilatticeInf T] [OrderTop T] (D : A → T)
 
 /-- Let `R` be a semiring, let `A` be an `AddZeroClass`, let `T` be an `OrderTop`,
 and let `D : A → T` be a "degree" function.
-For an element `f : R[A]`, the element `infDegree f : T` is the infimum of all the elements in the
-support of `f`, or `⊤` if `f` is zero.
+For an element `f : AddMonoidAlgebra R A`, the element `infDegree f : T` is the infimum of all
+the elements in the support of `f`, or `⊤` if `f` is zero.
 Often, the Type `T` is `WithTop A`,
 If, further, `A` has a linear order, then this notion coincides with the usual one,
 using the minimum of the exponents. -/
-abbrev infDegree (f : R[A]) : T :=
+abbrev infDegree (f : AddMonoidAlgebra R A) : T :=
   f.coeff.support.inf D
 
-theorem le_infDegree_add (f g : R[A]) :
+theorem le_infDegree_add (f g : AddMonoidAlgebra R A) :
     (f.infDegree D) ⊓ (g.infDegree D) ≤ (f + g).infDegree D :=
   le_inf_support_coeff_add D f g
 
@@ -638,7 +650,7 @@ theorem infDegree_withTop_some_comp {s : AddMonoidAlgebra R A} (hs : s.coeff.sup
   rw [← Finset.coe_inf' hs, Finset.inf'_eq_inf]
 
 theorem le_infDegree_mul [AddZeroClass A] [Add T] [AddLeftMono T] [AddRightMono T]
-    (D : AddHom A T) (f g : R[A]) :
+    (D : AddHom A T) (f g : AddMonoidAlgebra R A) :
     f.infDegree D + g.infDegree D ≤ (f * g).infDegree D :=
   le_inf_support_coeff_mul (fun {a b : A} => (map_add D a b).ge) _ _
 

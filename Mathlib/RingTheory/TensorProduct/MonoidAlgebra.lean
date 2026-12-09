@@ -36,7 +36,7 @@ noncomputable def _root_.AddMonoidAlgebra.rTensorEquivAlgEquiv.invFun [AddCommMo
 
 /-- Implementation detail. -/
 @[to_additive existing (dont_translate := R)]
-def rTensorEquivAlgEquiv.invFun : (A ⊗[R] B)[M] →ₐ[S] A ⊗[R] B[M] :=
+def rTensorEquivAlgEquiv.invFun : MonoidAlgebra (A ⊗[R] B) M →ₐ[S] A ⊗[R] (MonoidAlgebra B M) :=
   MonoidAlgebra.liftNCAlgHom (Algebra.TensorProduct.map (.id _ _) singleOneAlgHom)
     (Algebra.TensorProduct.includeRight.toMonoidHom.comp (of B M)) fun _ _ ↦ .all ..
 
@@ -53,12 +53,13 @@ lemma rTensorEquivAlgEquiv.invFun_tmul (a : A) (m : M) (b : B) :
   simp [rTensorEquivAlgEquiv.invFun]
 
 variable (R S A B) in
-/-- The base change of `B[M]` to an `R`-algebra `A` is isomorphic to `(A ⊗[R] B)[M]`
-as an `A`-algebra. -/
+/-- The base change of `MonoidAlgebra B M` to an `R`-algebra `A` is isomorphic to
+`MonoidAlgebra (A ⊗[R] B) M` as an `A`-algebra. -/
 @[to_additive (dont_translate := R S A B)
-/-- The base change of `B[M]` to an `R`-algebra `A` is isomorphic to `(A ⊗[R] B)[M]`
-as an `A`-algebra. -/]
-noncomputable def rTensorEquivAlgEquiv : A ⊗[R] B[M] ≃ₐ[S] (A ⊗[R] B)[M] := by
+/-- The base change of `AddMonoidAlgebra B M` to an `R`-algebra `A` is isomorphic to
+`AddMonoidAlgebra (A ⊗[R] B) M` as an `A`-algebra. -/]
+noncomputable def rTensorEquivAlgEquiv :
+    A ⊗[R] (MonoidAlgebra B M) ≃ₐ[S] MonoidAlgebra (A ⊗[R] B) M := by
   refine .restrictScalars S <| .ofAlgHom
     (Algebra.TensorProduct.lift
       ((IsScalarTower.toAlgHom A (A ⊗[R] B) _).comp Algebra.TensorProduct.includeLeft)
@@ -73,7 +74,7 @@ noncomputable def rTensorEquivAlgEquiv : A ⊗[R] B[M] ≃ₐ[S] (A ⊗[R] B)[M]
     simp
 
 @[to_additive (dont_translate := R A B) (attr := simp)]
-lemma rTensorEquiv_tmulAlgEquiv (a : A) (p : B[M]) :
+lemma rTensorEquiv_tmulAlgEquiv (a : A) (p : MonoidAlgebra B M) :
     rTensorEquivAlgEquiv R S A B (a ⊗ₜ p) =
       a • mapAlgHom M Algebra.TensorProduct.includeRight p := by
   simp [rTensorEquivAlgEquiv, Algebra.smul_def]
@@ -84,12 +85,12 @@ lemma rTensorEquiv_symm_singleAlgEquiv (m : M) (a : A) (b : B) :
   rTensorEquivAlgEquiv.invFun_tmul ..
 
 variable (R A B) in
-/-- The base change of `B[M]` to an `R`-algebra `A` is isomorphic to `(A ⊗[R] B)[M]`
-as an `A`-algebra. -/
+/-- The base change of `MonoidAlgebra B M` to an `R`-algebra `A` is isomorphic to
+`MonoidAlgebra (A ⊗[R] B) M` as an `A`-algebra. -/
 @[to_additive (dont_translate := R A B)
-/-- The base change of `B[M]` to an `R`-algebra `A` is isomorphic to `(A ⊗[R] B)[M]`
-as an `A`-algebra. -/]
-noncomputable def lTensorAlgEquiv : A[M] ⊗[R] B ≃ₐ[R] (A ⊗[R] B)[M] :=
+/-- The base change of `AddMonoidAlgebra B M` to an `R`-algebra `A` is isomorphic to
+`AddMonoidAlgebra (A ⊗[R] B) M` as an `A`-algebra. -/]
+noncomputable def lTensorAlgEquiv : (MonoidAlgebra A M) ⊗[R] B ≃ₐ[R] MonoidAlgebra (A ⊗[R] B) M :=
   (Algebra.TensorProduct.comm ..).trans <| (rTensorEquivAlgEquiv _ _ _ _).trans <|
     mapAlgEquiv _ _ <| Algebra.TensorProduct.comm ..
 
@@ -99,14 +100,16 @@ lemma lTensorAlgEquiv_symm_single (m : M) (a : A) (b : B) :
   simp [lTensorAlgEquiv]
 
 variable (R A) in
-/-- The base change of `R[M]` to an `R`-algebra `A` is isomorphic to `A[M]` as an `A`-algebra. -/
+/-- The base change of `MonoidAlgebra R M` to an `R`-algebra `A` is isomorphic to
+`MonoidAlgebra A M` as an `A`-algebra. -/
 @[to_additive (dont_translate := R A)
-/-- The base change of `R[M]` to an `R`-algebra `A` is isomorphic to `A[M]` as an `A`-algebra. -/]
-noncomputable def scalarTensorEquiv : A ⊗[R] R[M] ≃ₐ[A] A[M] :=
+/-- The base change of `AddMonoidAlgebra R M` to an `R`-algebra `A` is isomorphic to
+`AddMonoidAlgebra A M` as an `A`-algebra. -/]
+noncomputable def scalarTensorEquiv : A ⊗[R] (MonoidAlgebra R M) ≃ₐ[A] (MonoidAlgebra A M) :=
   (rTensorEquivAlgEquiv ..).trans <| mapAlgEquiv A M <| Algebra.TensorProduct.rid R A A
 
 @[to_additive (dont_translate := R A) (attr := simp)]
-lemma scalarTensorEquiv_tmul (a : A) (p : R[M]) :
+lemma scalarTensorEquiv_tmul (a : A) (p : MonoidAlgebra R M) :
     scalarTensorEquiv R A (a ⊗ₜ p) = a • mapAlgHom M (Algebra.ofId ..) p := by
   ext; simp [scalarTensorEquiv]; simp [Algebra.smul_def, Algebra.commutes]
 
@@ -119,13 +122,15 @@ open scoped AlgebraMonoidAlgebra
 variable [Algebra S B] [Algebra A B] [IsScalarTower R A B] [IsScalarTower R S B]
 
 @[to_additive (dont_translate := R S B)]
-instance instIsPushout [IsPushout R S A B] : IsPushout R S A[M] B[M] where
+instance instIsPushout [IsPushout R S A B] :
+    IsPushout R S (MonoidAlgebra A M) (MonoidAlgebra B M) where
   out := .of_equiv ((rTensorEquivAlgEquiv R S S A (M := M)).trans <|
       mapAlgEquiv S M <| IsPushout.equiv R S A B).toLinearEquiv fun x ↦ by
     induction x using induction_linear <;> simp_all [IsPushout.equiv_tmul]
 
 @[to_additive (dont_translate := R)]
-instance instIsPushout' [IsPushout R A S B] : IsPushout R A[M] S B[M] :=
+instance instIsPushout' [IsPushout R A S B] :
+    IsPushout R (MonoidAlgebra A M) S (MonoidAlgebra B M) :=
   have : IsPushout R S A B := .symm ‹_›; .symm inferInstance
 
 omit [CommMonoid M] [CommMonoid N]
@@ -135,7 +140,8 @@ variable (R) in
 /-- The tensor product of two monoid algebras is the monoid algebra of their product. -/
 @[to_additive (dont_translate := R) (attr := simps! apply_coeff)
 /-- The tensor product of two monoid algebras is the monoid algebra of their product. -/]
-noncomputable def tensorEquiv : R[M] ⊗[R] R[N] ≃ₗ[R] R[M × N] :=
+noncomputable def tensorEquiv :
+    (MonoidAlgebra R M) ⊗[R] (MonoidAlgebra R N) ≃ₗ[R] (MonoidAlgebra R (M × N)) :=
   TensorProduct.congr (coeffLinearEquiv _) (coeffLinearEquiv _) ≪≫ₗ
     finsuppTensorFinsupp' .. ≪≫ₗ (coeffLinearEquiv _).symm
 

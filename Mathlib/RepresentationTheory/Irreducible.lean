@@ -20,8 +20,6 @@ public section
 
 namespace Representation
 
-open scoped MonoidAlgebra
-
 variable {G k V W : Type*} [Monoid G] [Field k] [AddCommGroup V] [Module k V] [AddCommGroup W]
     [Module k W] (ρ : Representation k G V) (σ : Representation k G W)
 
@@ -31,13 +29,14 @@ abbrev IsIrreducible :=
   IsSimpleOrder (Subrepresentation ρ)
 
 theorem irreducible_iff_isSimpleModule_asModule :
-    IsIrreducible ρ ↔ IsSimpleModule k[G] ρ.asModule := by
+    IsIrreducible ρ ↔ IsSimpleModule (MonoidAlgebra k G) ρ.asModule := by
   rw [isSimpleModule_iff]
   exact OrderIso.isSimpleOrder_iff Subrepresentation.subrepresentationSubmoduleOrderIso
 
 set_option backward.isDefEq.respectTransparency false in
-theorem isSimpleModule_iff_irreducible_ofModule (M : Type*) [AddCommGroup M] [Module k[G] M] :
-    IsSimpleModule k[G] M ↔ IsIrreducible (ofModule (k := k) (G := G) M) := by
+theorem isSimpleModule_iff_irreducible_ofModule (M : Type*) [AddCommGroup M]
+    [Module (MonoidAlgebra k G) M] :
+    IsSimpleModule (MonoidAlgebra k G) M ↔ IsIrreducible (ofModule (k := k) (G := G) M) := by
   rw [isSimpleModule_iff]
   exact OrderIso.isSimpleOrder_iff Subrepresentation.submoduleSubrepresentationOrderIso
 
@@ -45,7 +44,7 @@ namespace IsIrreducible
 
 variable {ρ σ} (f : IntertwiningMap ρ σ) [IsIrreducible ρ]
 
-instance : IsSimpleModule k[G] ρ.asModule :=
+instance : IsSimpleModule (MonoidAlgebra k G) ρ.asModule :=
   (irreducible_iff_isSimpleModule_asModule ρ).mp inferInstance
 
 open Function IntertwiningMap
@@ -70,7 +69,7 @@ variable [FiniteDimensional k V] [IsAlgClosed k]
 variable (f : IntertwiningMap ρ ρ) in
 theorem algebraMap_intertwiningMap_bijective_of_isAlgClosed :
     Bijective (algebraMap k (IntertwiningMap ρ ρ)) := by
-  have : Bijective (algebraMap k (Module.End k[G] ρ.asModule)) :=
+  have : Bijective (algebraMap k (Module.End (MonoidAlgebra k G) ρ.asModule)) :=
     IsSimpleModule.algebraMap_end_bijective_of_isAlgClosed k
   exact (Bijective.of_comp_iff' (IntertwiningMap.equivAlgEnd (ρ := ρ)).bijective _).1 this
 
@@ -84,7 +83,7 @@ open scoped IsMulCommutative in
 include ρ in
 variable (ρ) in
 theorem finrank_eq_one_of_isMulCommutative [IsMulCommutative G] : Module.finrank k V = 1 := by
-  exact IsSimpleModule.finrank_eq_one_of_isMulCommutative k[G] ρ.asModule k
+  exact IsSimpleModule.finrank_eq_one_of_isMulCommutative (MonoidAlgebra k G) ρ.asModule k
 
 end IsIrreducible
 
