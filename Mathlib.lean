@@ -5070,6 +5070,7 @@ public import Mathlib.Lean.Elab.NativeDivision
 public import Mathlib.Lean.Elab.OperatorPolicy
 public import Mathlib.Lean.Elab.OperatorTree
 public import Mathlib.Lean.Elab.PriorityIndependent
+public import Mathlib.Lean.Elab.PriorityIndependent.Aliases
 public import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 public import Mathlib.Lean.Elab.PriorityIndependent.DeprecatedModules
 public import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
@@ -7832,6 +7833,7 @@ public import Mathlib.Tactic.Trace
 public import Mathlib.Tactic.Translate.Attributes
 public import Mathlib.Tactic.Translate.Core
 public import Mathlib.Tactic.Translate.GuessName
+public import Mathlib.Tactic.Translate.PriorityIndependent
 public import Mathlib.Tactic.Translate.Reorder
 public import Mathlib.Tactic.Translate.TagUnfoldBoundary
 public import Mathlib.Tactic.Translate.ToAdditive

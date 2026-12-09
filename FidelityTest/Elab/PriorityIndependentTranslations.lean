@@ -1,0 +1,82 @@
+/-
+Copyright (c) 2026 Yi-Jing Tseng. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Yi-Jing Tseng
+-/
+module
+
+public meta import Mathlib.Tactic.Translate.PriorityIndependent
+public import Mathlib.Order.Basic
+
+/-! # Source producer receipts for dual translations -/
+
+open Lean Elab Command Frontend Mathlib.Elab.PriorityIndependent
+
+private meta def checkTranslation (source : String) (expected : Option (Array Name)) :
+    CommandElabM Unit := do
+  let input := Parser.mkInputContext source "<translation producer>"
+  let opts := (Elab.async.set (← getOptions) false).setBool `linter.overlappingInstances false
+  let opts := opts.setBool `linter.translateGenerateName false
+  let run : FrontendM Unit := do
+    repeat
+      let before ← getCommandState
+      let initial := (← get).parserState
+      let done ← processCommand
+      let stx := (← get).commands.back!
+      let after ← getCommandState
+      if let some err := (Producer.commandErrors after)[0]? then
+        throw <| IO.userError (← err.toString)
+      if done then throw <| IO.userError "missing translation test declaration"
+      unless stx.isOfKind ``Parser.Command.declaration do continue
+      let obs ← IO.ofExcept <| Producer.observe stx before.env after.env
+      let check := fun after obs => runCommandElabM <|
+        Translations.verifyToDual? input initial stx before after obs
+      let records ← check after obs
+      unless records.map (·.map (·.declName)) == expected do
+        throw <| IO.userError s!"wrong receipts: {toJson records}"
+      if let some entries := records then
+        unless entries.all (·.site == obs.site) do throw <| IO.userError "wrong producer site"
+        unless after.env.isImportedConst ``Pi.instHNot do
+          throw <| IO.userError "missing independent downstream candidate"
+        let missing := { after with infoState := { after.infoState with trees := {} } }
+        if (← check missing obs).isSome then
+          throw <| IO.userError "accepted missing invocation evidence"
+        let forged := { obs with outputs := obs.outputs.push ``Pi.instHNot }
+        if (← check after forged).isSome then
+          throw <| IO.userError "accepted an imported candidate as a producer output"
+        let badSite := { obs with site := { obs.site with startByte := obs.site.startByte + 1 } }
+        if (← check after badSite).isSome then
+          throw <| IO.userError "accepted the wrong source position"
+        if let some first := entries[0]? then
+          let translations := Mathlib.Tactic.ToDual.data.translations
+          let corrupt := translations.addEntry after.env (first.declName, { translation := `Nat })
+          if (← check { after with env := corrupt } obs).isSome then
+            throw <| IO.userError "accepted contradictory translation metadata"
+          if entries.size > 1 then
+            IO.ofExcept <| obs.checkRecords entries
+            if (obs.checkRecords (entries.eraseIdx! 1)).isOk then
+              throw <| IO.userError "accepted an omitted generated declaration"
+      break
+  let state := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
+  discard <| run.run ⟨input⟩ |>.run { commandState := state, parserState := {}, cmdPos := 0 }
+
+run_cmd do
+  checkTranslation r#"
+    public section
+    universe u v
+    variable {ι : Type u} {π : ι → Type v}
+    @[to_dual generatedHNot]
+    instance ReceiptFixture.writtenCompl [∀ i, Compl (π i)] : Compl (∀ i, π i) :=
+      ⟨fun x i ↦ (x i)ᶜ⟩
+  "# (some #[`ReceiptFixture.writtenCompl, `ReceiptFixture.generatedHNot,
+    `ReceiptFixture.writtenCompl.eq_1, `ReceiptFixture.generatedHNot.eq_1])
+  checkTranslation r#"
+    public section
+    @[to_dual self (reorder := first second)]
+    abbrev ReceiptFixture.selfControl (first second : Nat) : Nat := first + second
+  "# (some #[`ReceiptFixture.selfControl])
+  checkTranslation r#"
+    public section
+    @[to_dual self (reorder := first second)]
+    private abbrev hiddenControl (first second : Nat) : Nat := first + second
+  "# none
