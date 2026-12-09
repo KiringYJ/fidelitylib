@@ -27,11 +27,11 @@ private meta def checkPublicSection (source : String) (expected : Bool) : Comman
     throwError "unexpected public-section classification for {source}"
 
 run_cmd do
-  for source in ["section", "section Example", "namespace Example", "end", "end Example",
+  for source in ["section", "section Example", "end", "end Example",
       "/-! Plain module documentation. -/"] do
     checkScopeCommand source true
   for source in ["def test := 0", "section Example in def test := 0", "variable (x : Nat)",
-      "public section", "set_option pp.all true"] do
+      "public section", "namespace Example", "set_option pp.all true"] do
     checkScopeCommand source false
   let env ← getEnv
   let doc ← ofExcept <| Parser.runParserCategory env `command "/-! Documentation. -/"
@@ -47,22 +47,22 @@ private meta def declineNamespaceMacro : Macro := fun _ => Macro.throwUnsupporte
 
 section
 
-attribute [local command_elab Lean.Parser.Command.namespace] declineNamespace
-run_cmd checkScopeCommand "namespace Example" false
+attribute [local command_elab Lean.Parser.Command.section] declineNamespace
+run_cmd checkScopeCommand "section Example" false
 
 end
 
 section
 
-attribute [local macro Lean.Parser.Command.namespace] declineNamespaceMacro
-run_cmd checkScopeCommand "namespace Example" false
+attribute [local macro Lean.Parser.Command.section] declineNamespaceMacro
+run_cmd checkScopeCommand "section Example" false
 
 end
 
 section
 
-local syntax (priority := low) "namespace" ident : command
-run_cmd checkScopeCommand "namespace Example" false
+local syntax (priority := low) "section" ident : command
+run_cmd checkScopeCommand "section Example" false
 
 end
 
@@ -70,6 +70,87 @@ section
 
 local syntax (priority := low) "public " "section" : command
 run_cmd checkPublicSection "public section" false
+
+end
+
+private meta def checkScopeChanges (source : String) (expected : Array Bool)
+    (classify : Parser.InputContext → Command.State → Command.State →
+      Parser.ModuleParserState → Syntax → Bool) : CommandElabM Unit := do
+  let input := Parser.mkInputContext source "<sort binders>"
+  let opts := Elab.async.set (← getOptions) false
+  let visit : Frontend.FrontendM Unit := do
+    for expect in expected do
+      let before ← Frontend.getCommandState
+      let ps ← Frontend.getParserState
+      if ← Frontend.processCommand then throw <| IO.userError "missing binder command"
+      let cmd := (← get).commands.back!
+      let after ← Frontend.getCommandState
+      if let some msg := (commandErrors after)[0]? then throw <| IO.userError (← msg.toString)
+      let obs ← IO.ofExcept <| observe cmd before.env after.env
+      unless obs.outputs.isEmpty && classify input before after ps cmd == expect do
+        throw <| IO.userError s!"wrong directive classification for {cmd}"
+      if expect then
+        let erased := { after with infoState := { after.infoState with trees := {} } }
+        let reverted := { after with scopes := before.scopes, env := before.env }
+        if classify input before erased ps cmd || classify input before reverted ps cmd then
+          throw <| IO.userError "accepted missing elaboration info or state update"
+    unless ← Frontend.processCommand do throw <| IO.userError "unexpected extra binder command"
+  let state := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
+  discard <| visit.run ⟨input⟩ |>.run { commandState := state, parserState := {}, cmdPos := 0 }
+
+private meta def checkBinderCommands (source : String) (expected : Array Bool) :=
+  checkScopeChanges source expected fun input before after _ stx =>
+    isPureBinderCommand input before after stx
+
+run_cmd do
+  checkBinderCommands "universe u_1 u\nvariable {A B : Type*} (C D : Type u)" #[true, true]
+  checkBinderCommands "variable {A : Type*} [Inhabited A]\nvariable {B : Type*}" #[false, false]
+  checkBinderCommands "variable {A : Type _}" #[false]
+
+section
+
+attribute [local command_elab Lean.Parser.Command.universe] declineNamespace
+run_cmd checkBinderCommands "universe u" #[false]
+
+end
+
+section
+
+local syntax (priority := low) "Type*" : term
+run_cmd checkBinderCommands "variable {A : Type*}" #[false]
+
+end
+
+namespace DirectiveLeft
+public def ambiguousTestName : Nat := 1
+end DirectiveLeft
+
+namespace DirectiveRight
+public def ambiguousTestName : Nat := 2
+end DirectiveRight
+
+run_cmd do
+  checkScopeChanges "@[expose] public section\n@[expose] public noncomputable section"
+    #[true, true] isPureDirective
+  checkScopeChanges "@[expose] public section Named" #[false] isPureDirective
+  checkScopeChanges "@[expose] public section in set_option pp.all true" #[false] isPureDirective
+  checkScopeChanges "assert_not_exists UnavailableDirectiveName Nat.unavailableProjection"
+    #[true] isPureDirective
+  -- Native Lean catches ambiguity too. Its extension records the command although the name exists.
+  checkScopeChanges "open DirectiveLeft DirectiveRight\nassert_not_exists ambiguousTestName"
+    #[false, false] isPureDirective
+
+section
+
+local syntax (priority := low) "@[" "expose" "]" "public" "section" : command
+run_cmd checkScopeChanges "@[expose] public section" #[false] isPureDirective
+
+end
+
+section
+
+attribute [local command_elab Lean.Parser.Command.assertNotExists] declineNamespace
+run_cmd checkScopeChanges "assert_not_exists UnavailableDirectiveName" #[false] isPureDirective
 
 end
 
@@ -105,6 +186,75 @@ insert_declaration omittedOutput
 
 end
 
+-- Use the real command frontend: the consumer receives the command info and kernel environment
+-- that Lean actually produced while processing this source, including namespace/visibility.
+private meta def checkAuthored (source : String) (expected : Option Name)
+    (hasAux := false) : CommandElabM Unit := do
+  let input := Parser.mkInputContext source "<declaration producer>"
+  let opts := Elab.async.set (← getOptions) false
+  let run : Frontend.FrontendM Unit := do
+    repeat
+      let state ← Frontend.getCommandState
+      let scope := state.scopes.head!
+      let pmctx : Parser.ParserModuleContext :=
+        ⟨state.env, scope.opts, scope.currNamespace, scope.openDecls⟩
+      let done ← Frontend.processCommand
+      let stx := (← get).commands.back!
+      let after ← Frontend.getCommandState
+      if let some msg := (commandErrors after)[0]? then throw <| IO.userError (← msg.toString)
+      if done then throw <| IO.userError "missing fixture command"
+      unless stx.isOfKind ``Parser.Command.declaration || stx.isOfKind ``Parser.Command.mutual do
+        continue
+      let obs ← IO.ofExcept <| observe stx state.env after.env
+      let key ← Frontend.runCommandElabM <| authoredDeclarationOutput? input pmctx stx after obs
+      unless key.map (·.declName) == expected do
+        throw <| IO.userError s!"wrong producer for {source}: {toJson key}"
+      if let some key := key then
+        unless key.site == obs.site do throw <| IO.userError "wrong source site"
+        if hasAux && !obs.outputs.any (· != key.declName) then
+          throw <| IO.userError "expected auxiliary"
+        let wrong := { obs with site := { obs.site with startByte := obs.site.startByte + 1 } }
+        let missing := { after with infoState := { after.infoState with trees := {} } }
+        let ranges? ← Frontend.runCommandElabM (Lean.findDeclarationRanges? key.declName)
+        let some ranges := ranges? | throw <| IO.userError "missing test declaration ranges"
+        let wrongRanges := { ranges with selectionRange := ranges.range }
+        let copied := { after with env := declRangeExt.insert after.env key.declName wrongRanges }
+        for (state', obs') in #[(after, wrong), (missing, obs), (copied, obs)] do
+          let falseKey ← Frontend.runCommandElabM <|
+            authoredDeclarationOutput? input pmctx stx state' obs'
+          if falseKey.isSome then throw <| IO.userError "accepted mismatched producer evidence"
+      break
+  let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
+  discard <| run.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
+
+run_cmd do
+  checkAuthored "public theorem ScopedProducer.ok : True := True.intro" (some `ScopedProducer.ok)
+  let name := mkPrivateName (← getEnv) `ScopedProducer.secret
+  checkAuthored "namespace ScopedProducer\nprivate def secret : Nat := 1" (some name)
+  checkAuthored "public def withHelper : Nat := localHelper where\n  localHelper := 1"
+    (some `withHelper) true
+  checkAuthored "mutual\n def notCovered : Nat := 0\nend" none
+
+private meta def declineDeclarationProducer : CommandElab := fun _ => throwUnsupportedSyntax
+
+section
+
+attribute [local command_elab Lean.Parser.Command.declaration] declineDeclarationProducer
+run_cmd checkAuthored "public theorem unsupportedDispatch : True := True.intro" none
+
+end
+
+run_cmd do
+  let env ← getEnv
+  unless env.isImportedConst ``LinearOrder.lift do throwError "missing test import"
+  let input := Parser.mkInputContext "abbrev LinearOrder.lift : Nat := 0" "<imported>"
+  let pmctx : Parser.ParserModuleContext := ⟨env, ← getOptions, .anonymous, []⟩
+  let (stx, _, _) := Parser.parseCommand input pmctx {} {}
+  let obs ← ofExcept (observe stx env env)
+  let claimed := { obs with outputs := #[``LinearOrder.lift] }
+  if (← authoredDeclarationOutput? input pmctx stx (← get) claimed).isSome then
+    throwError "accepted existing imported declaration as current output"
+
 /- A fresh Lean process initializes the owning imports before elaborating the original file.
 Running module initializers again in the compiler that is building this fixture is unsafe. -/
 private meta def orderReplay : String := r#"
@@ -128,8 +278,10 @@ unsafe def main : IO Unit := do
   let opts := Elab.async.set (← Language.Lean.reparseOptions opts) false
   let visit : FrontendM (Array Observation) := do
     let mut observations := #[]
+    let mut authored := #[]
     repeat
-      let before := (← getCommandState).env
+      let stateBefore ← getCommandState
+      let before := stateBefore.env
       let done ← processCommand
       let state ← getCommandState
       if let some msg := (commandErrors state)[0]? then throw <| IO.userError (← msg.toString)
@@ -137,12 +289,24 @@ unsafe def main : IO Unit := do
       if stx.isOfKind ``Parser.Command.eoi then break
       if done then throw <| IO.userError "producer observation terminated before end of input"
       let obs ← IO.ofExcept (observe stx before state.env)
+      for name in [`Order.Preimage, `not_lt_iff_not_le_or_ge, `LinearOrder.lift] do
+        if obs.outputs.contains name then
+          let sc := stateBefore.scopes.head!
+          let pmctx : Parser.ParserModuleContext :=
+            ⟨before, sc.opts, sc.currNamespace, sc.openDecls⟩
+          let key ← runCommandElabM (authoredDeclarationOutput? ctx pmctx stx state obs)
+          unless key.map (·.declName) == some name do
+            throw <| IO.userError s!"missing producer {name}"
+          authored := authored.push name
       if obs.outputs.contains `Pi.instCompl || obs.outputs.contains `LinearOrder.lift then
         observations := observations.push obs
         if observations.size == 2 then break
+    unless authored == #[`Order.Preimage, `not_lt_iff_not_le_or_ge, `LinearOrder.lift] do
+      throw <| IO.userError "missing authored Order.Basic declarations"
     return observations
+  let initial := { Command.mkState env messages opts with infoState := {enabled := true} }
   let (observations, _) ← visit.run {inputCtx := ctx} |>.run {
-    commandState := Command.mkState env messages opts, parserState, cmdPos := 0 }
+    commandState := initial, parserState, cmdPos := 0 }
   let bad := Parser.mkInputContext "theorem asyncFailure : False := True.intro" "<async control>"
   let (_, failed) ← processCommand.run {inputCtx := bad} |>.run {
     commandState := Command.mkState env {} (Elab.async.set opts true)

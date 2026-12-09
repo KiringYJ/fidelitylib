@@ -5072,6 +5072,7 @@ public import Mathlib.Lean.Elab.OperatorTree
 public import Mathlib.Lean.Elab.PriorityIndependent
 public import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 public import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
+public import Mathlib.Lean.Elab.PriorityIndependent.Inductives
 public import Mathlib.Lean.Elab.PriorityIndependent.NativeInstances
 public import Mathlib.Lean.Elab.PriorityIndependent.Parser
 public import Mathlib.Lean.Elab.PriorityIndependent.Producers
