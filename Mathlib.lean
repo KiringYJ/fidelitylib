@@ -5071,6 +5071,7 @@ public import Mathlib.Lean.Elab.OperatorPolicy
 public import Mathlib.Lean.Elab.OperatorTree
 public import Mathlib.Lean.Elab.PriorityIndependent
 public import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
+public import Mathlib.Lean.Elab.PriorityIndependent.DeprecatedModules
 public import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 public import Mathlib.Lean.Elab.PriorityIndependent.Inductives
 public import Mathlib.Lean.Elab.PriorityIndependent.NativeInstances
