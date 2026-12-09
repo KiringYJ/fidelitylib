@@ -5074,6 +5074,7 @@ public import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 public import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 public import Mathlib.Lean.Elab.PriorityIndependent.Inductives
 public import Mathlib.Lean.Elab.PriorityIndependent.NativeInstances
+public import Mathlib.Lean.Elab.PriorityIndependent.Opens
 public import Mathlib.Lean.Elab.PriorityIndependent.Parser
 public import Mathlib.Lean.Elab.PriorityIndependent.Producers
 public import Mathlib.Lean.Elab.Tactic.Basic
