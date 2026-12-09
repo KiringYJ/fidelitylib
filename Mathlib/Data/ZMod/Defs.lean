@@ -114,16 +114,10 @@ instance instHasDistribNeg (n : ℕ) : HasDistribNeg (Fin n) where
 /--
 Commutative ring structure on `Fin n`.
 
-This is not a global instance, but can introduced locally using `open Fin.CommRing in ...`.
-
-This is not an instance because the `binop%` elaborator assumes that
-there are no non-trivial coercion loops,
-but this instance would introduce a coercion from `Nat` to `Fin n` and back.
-Non-trivial loops lead to undesirable and counterintuitive elaboration behavior.
-
-For example, for `x : Fin k` and `n : Nat`,
-it causes `x < n` to be elaborated as `x < ↑n` rather than `↑x < n`,
-silently introducing wraparound arithmetic.
+Enable this scoped instance with `open scoped Fin.CommRing in ...` to use ring operations and
+the modular cast from `Nat` to `Fin n`. There is also a coercion from `Fin n` to `Nat`.
+For `x : Fin k` and `n : Nat`, write `x.val < n` for a comparison in `Nat` or
+`x < (Nat.cast n : Fin k)` for a comparison after reducing `n` modulo `k`.
 -/
 @[instance_reducible]
 def instCommRing (n : ℕ) [NeZero n] : CommRing (Fin n) where

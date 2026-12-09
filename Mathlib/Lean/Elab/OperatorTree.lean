@@ -1120,6 +1120,30 @@ def elabOp (rules : Rules) : TermElab := fun stx expectedType? => withSynthesize
 /-- Elaborate unary operators through the common operator tree. -/
 @[term_elab Lean.Parser.Term.unop] def elabUnOp : TermElab := elabOp {}
 
+-- A leaf was elaborated without the relation's common carrier. Its rigid type can
+-- distinguish an explicit conversion from a conversion the relation would insert.
+private partial def comparisonCarrier? : Tree → MetaM (Option Expr)
+  | .macroExpansion _ _ _ nested => comparisonCarrier? nested
+  | .term _ _ value => do
+    let value ← instantiateMVars value
+    if value.hasMVar || value.hasSorry then return none
+    let carrier ← withReducible <| whnf (← instantiateMVars (← inferType value))
+    return if carrier.hasMVar then none else some carrier
+  | _ => pure none
+
+private def checkFinNatComparison (f : Expr) (lhs rhs : Tree) : TermElabM Unit := do
+  unless f.isConstOf ``LT.lt || f.isConstOf ``LE.le do return
+  let some lhsType ← comparisonCarrier? lhs | return
+  let some rhsType ← comparisonCarrier? rhs | return
+  let isFin (type : Expr) := type.isAppOfArity ``Fin 1
+  unless (lhsType.isConstOf ``Nat && isFin rhsType) ||
+      (rhsType.isConstOf ``Nat && isFin lhsType) do return
+  let both ← withoutModifyingState do
+    return (← hasCoe lhsType rhsType) && (← hasCoe rhsType lhsType)
+  if both then
+    throwError "ambiguous comparison between Fin and Nat; use Fin.val for a comparison in Nat \
+      or an explicit Nat.cast for a comparison in Fin"
+
 /--
 Elaboration functions for `binrel%` and `binrel_no_prop%` notations.
 We use the infrastructure for `binop%` to make sure we propagate information between the left and
@@ -1179,6 +1203,7 @@ def elabBinRelCore (rules : Rules) (noProp : Bool) (stx : Syntax)
     let rhsStx := stx[3]
     let lhs ← withRef lhsStx <| toCheckedTree rules lhsStx
     let rhs ← withRef rhsStx <| toCheckedTree rules rhsStx
+    checkFinNatComparison f lhs rhs
     let tree := .binop stx .regular f lhs rhs
     let r ← analyze tree none
     trace[Elab.binrel] "hasUncomparable: {r.hasUncomparable}, \

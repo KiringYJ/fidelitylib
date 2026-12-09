@@ -415,23 +415,27 @@ theorem one_eq_mk_of_lt {n : ℕ} (h : 1 < n) : have : NeZero n := ⟨Nat.ne_zer
     1 = Fin.mk 1 h :=
   Fin.val_inj.mp (Nat.mod_eq_of_lt h)
 
-theorem le_val_last (i : Fin (n + 1)) : i ≤ n := by
+theorem le_val_last (i : Fin (n + 1)) : i ≤ (n : Fin (n + 1)) := by
   rw [Fin.natCast_eq_last]
   exact Fin.le_last i
 
 variable {a b : ℕ}
 
-lemma natCast_le_natCast (han : a ≤ n) (hbn : b ≤ n) : (a : Fin (n + 1)) ≤ b ↔ a ≤ b := by
+lemma natCast_le_natCast (han : a ≤ n) (hbn : b ≤ n) :
+    (a : Fin (n + 1)) ≤ (b : Fin (n + 1)) ↔ a ≤ b := by
   rw [← Nat.lt_succ_iff] at han hbn
   simp [le_iff_val_le_val, -val_fin_le, Nat.mod_eq_of_lt, han, hbn]
 
-lemma natCast_lt_natCast (han : a ≤ n) (hbn : b ≤ n) : (a : Fin (n + 1)) < b ↔ a < b := by
+lemma natCast_lt_natCast (han : a ≤ n) (hbn : b ≤ n) :
+    (a : Fin (n + 1)) < (b : Fin (n + 1)) ↔ a < b := by
   rw [← Nat.lt_succ_iff] at han hbn; simp [lt_def, Nat.mod_eq_of_lt, han, hbn]
 
-lemma natCast_mono (hbn : b ≤ n) (hab : a ≤ b) : (a : Fin (n + 1)) ≤ b :=
+lemma natCast_mono (hbn : b ≤ n) (hab : a ≤ b) :
+    (a : Fin (n + 1)) ≤ (b : Fin (n + 1)) :=
   (natCast_le_natCast (Nat.le_trans hab hbn) hbn).2 hab
 
-lemma natCast_strictMono (hbn : b ≤ n) (hab : a < b) : (a : Fin (n + 1)) < b :=
+lemma natCast_strictMono (hbn : b ≤ n) (hab : a < b) :
+    (a : Fin (n + 1)) < (b : Fin (n + 1)) :=
   (natCast_lt_natCast (Nat.le_trans (Nat.le_of_lt hab) hbn) hbn).2 hab
 
 @[simp]
