@@ -111,20 +111,33 @@ in the [priority-independent elaboration issue](https://github.com/KiringYJ/fide
 
 ## Priority-independence evidence
 
-CI runs the evidence gate regressions and replays the audited-definition pilot from its own
-source after the ordinary build. The driver regenerates the tracked Lean worklist using Lake
-targets and obtains each selected module's effective setup from `lake setup-file`. It records
+CI requires complete evidence for the audited-definition pilot, `Mathlib.Algebra.Algebra.Field`
+and the paired `Data.Set.Accumulate` and `Data.Set.Dissipate` forwarding modules. For the last two,
+the replay checks the original deprecation directive against the module metadata it wrote.
+The driver regenerates the tracked Lean worklist
+using Lake targets and loads each selected module with its owning package's setup. It records
 source commands and produced declarations independently of the verdicts. A producer receipt
-identifies the checked declaration at its actual insertion. The rational-cast replay joins the typed
-capture and verdict at the written ascription, using its source span and Lean occurrence key.
-The regression exercises the historical ambiguity, its coherent control, the repaired interface,
-and omission of either handoff record. The gate fingerprints the source, toolchain, configuration,
-import artifacts, and audit implementation.
+identifies a declaration at its actual insertion. The explicit theorem in `Field` supplies its
+telescope, statement and proof directly to the kernel. The rational-cast replay joins native
+dispatch frames, typed captures and verdicts by source span and Lean occurrence key.
+The regression exercises the historical ambiguity, the definitionally equal native routes for
+the canonical algebra, the repaired explicit map and omission of either handoff record.
+For the canonical and repaired implicit casts, the captured native routes agree. The strict
+ambient check still reports unresolved alternatives, which blocks a complete cast certificate.
+Postponed instances retain their original hole and local
+instances along with the later written arguments that determine their inputs. The gate checks
+those records again when it reads saved evidence. It fingerprints the source, toolchain,
+configuration, import artifacts of both the collector and target, and audit implementation.
+
+CI also re-elaborates the uniform-convergence regression required by #271. For functions
+from `PUnit` to `ℕ`, it checks continuity and uniform continuity from the whole family to the
+empty family, and proves discontinuity in the reverse direction using both explicit topologies.
+It checks both family-indexed carriers and the one-way comparison for continuous semilinear maps.
 
 Replay one module or inspect the first wave from the repository root.
 
 ```sh
-python3 -B scripts/priority_independence_audit.py --path FidelityTest/Elab/PriorityIndependenceAuditPilot.lean
+python3 -B scripts/priority_independence_audit.py --path Mathlib/Algebra/Algebra/Field.lean
 python3 -B scripts/priority_independence_audit.py --first-wave --report-only
 ```
 
