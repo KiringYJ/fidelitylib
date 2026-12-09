@@ -8,7 +8,7 @@ module
 public import Lean.Elab.Term.TermElabM
 import Mathlib.Algebra.Algebra.Field
 import Mathlib.Algebra.Algebra.Rat
-public meta import Mathlib.Lean.Elab.PriorityIndependent
+public meta import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 
 /-! # End-to-end priority-independence checks for rational casts -/
 
@@ -28,6 +28,7 @@ section
 
 open scoped algebraMap
 
+attribute [local term_elab Lean.Parser.Term.typeAscription] elabRecordedRationalCast in
 example : (q : K) = Rat.cast (K := K) q := by with_unfolding_all rfl
 
 example : algebraMap ℚ K q = audit_cast% (q : K) := Rat.algebraMap_eq_cast q

@@ -8,7 +8,7 @@ module
 public import Lean.Elab.Term.TermElabM
 public import Mathlib.Algebra.Algebra.Field
 import Mathlib.Algebra.Algebra.Rat
-public meta import Mathlib.Lean.Elab.PriorityIndependent
+public meta import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 
 /-!
 # Historical ambiguity between the rational cast and the algebra map
@@ -19,9 +19,6 @@ different term even though the maps are propositionally equal.
 -/
 
 open Lean Elab Term Mathlib.Elab.PriorityIndependent
-
-local elab (name := auditHistoricalCast) "audit_historical_cast% " cast:term:max : term =>
-  elabCast cast
 
 public section
 
@@ -54,7 +51,8 @@ error: priority-independent coercion: definitionally distinct casts
   instCoeTOfCoeHTCT → HistoricalAlgebraMap.coeHTCT
 -/
 #guard_msgs in
-example : K := audit_historical_cast% (q : K)
+attribute [local term_elab Lean.Parser.Term.typeAscription] elabRecordedRationalCast in
+example : K := (q : K)
 
 example : Rat.cast (K := K) q = algebraMap ℚ K q := by
   fail_if_success with_unfolding_all rfl
@@ -72,5 +70,6 @@ example : require_ambiguous_cast% (q : K) = algebraMap ℚ K q := by with_unfold
 
 end
 
+attribute [local term_elab Lean.Parser.Term.typeAscription] elabRecordedRationalCast in
 example {K : Type} [DivisionRing K] [CharZero K] (q : ℚ) :
-    audit_historical_cast% (q : K) = algebraMap ℚ K q := by with_unfolding_all rfl
+    (q : K) = algebraMap ℚ K q := by with_unfolding_all rfl

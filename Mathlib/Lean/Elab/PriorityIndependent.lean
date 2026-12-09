@@ -258,38 +258,80 @@ inductive ChoiceDecision where
 
 /-- A decision attached to the same key as its capture. -/
 structure ChoiceVerdict where
+  private mk ::
   key : Name
   decision : ChoiceDecision
+  private outcomes : Array ChoiceOutcome
+  private wasIncomplete : Bool
+
+private def ChoiceVerdict.matchesCapture (v : ChoiceVerdict) (c : ChoiceCapture) : Bool :=
+  v.key == c.site.key && v.wasIncomplete == c.incomplete.isSome &&
+    v.outcomes.size == c.outcomes.size && (v.outcomes.zip c.outcomes).all fun (a, b) =>
+      a.route == b.route && a.value.equal b.value && a.type.equal b.type
+
+-- A producer-supplied type is evidence to check, including for a singleton capture.
+private def validateOutcome (o : ChoiceOutcome) : MetaM Bool := do
+  let lctx ← getLCtx
+  unless #[o.value, o.type].all (fun e => complete e && !e.hasLooseBVars &&
+      !e.hasAnyFVar fun id => !lctx.contains id) do return false
+  try
+    withoutModifyingState <| withNewMCtxDepth <| withTransparency .all do
+      Meta.check o.type
+      unless (← whnf (← inferType o.type)).isSort do return false
+      Meta.check o.value
+      isDefEq (← inferType o.value) o.type
+  catch ex =>
+    if ex.isInterrupt then throw ex
+    return false
 
 /-- Compare the completed types and values with the original environment's visibility. -/
 def decide (capture : ChoiceCapture) : MetaM ChoiceVerdict := do
+  let verdict := fun decision =>
+    ChoiceVerdict.mk capture.site.key decision capture.outcomes capture.incomplete.isSome
+  unless ← withoutModifyingState <| withNewMCtxDepth rigidContext do
+    return verdict (.unknown "the local context contains unresolved or recovered terms")
   let mut incomplete := capture.incomplete
-  for first in capture.outcomes, i in *...capture.outcomes.size do
-    for second in capture.outcomes[i + 1:] do
+  let mut valid : Array ChoiceOutcome := #[]
+  for second in capture.outcomes do
+    unless ← validateOutcome second do
+      incomplete := incomplete.orElse fun _ =>
+        some m!"unresolved or invalid outcome: {second.route}"
+      continue
+    for first in valid do
       let comparison ← match ← compareValues first.type second.type with
         | some true => compareValues first.value second.value
         | other => pure other
       match comparison with
-      | some false => return ⟨capture.site.key, .ambiguous first second⟩
+      | some false => return verdict (.ambiguous first second)
       | some true => pure ()
-      | none => incomplete := some "could not compare the completed outcomes"
-  if let some reason := incomplete then return ⟨capture.site.key, .unknown reason⟩
-  let decision := capture.outcomes[0]?.elim .noInterpretation fun outcome => .coherent outcome.value
-  return ⟨capture.site.key, decision⟩
+      | none => incomplete := incomplete.orElse fun _ => some "could not compare the outcomes"
+    valid := valid.push second
+  if let some reason := incomplete then return verdict (.unknown reason)
+  return verdict (valid[0]?.elim .noInterpretation fun outcome => .coherent outcome.value)
 
 private def describe (outcome : ChoiceOutcome) : MessageData :=
   MessageData.joinSep (outcome.route.map MessageData.ofName) " → "
 
+private def isOutcomeOfCast (site : CastSite) (value : Expr) : Bool := Id.run do
+  let value := value.consumeMData
+  unless value.getAppFn.isConstOf ``CoeT.coe do return false
+  let #[source, operand, target, _] := value.getAppArgs | return false
+  return source.equal site.source && operand.equal site.operand && target.equal site.target
+
 /-- Require a capture and a verdict for this occurrence before returning the native cast. -/
 def acceptCast (site : CastSite) (capture : Option ChoiceCapture) (verdict : Option ChoiceVerdict) :
     TermElabM Expr := withRef site.ref <| withoutErrToSorry do
-  unless capture.any (·.site.key == site.key) do
+  let some capture := capture.filter (fun c => c.site.key == site.key && c.site.ref == site.ref) |
     throwError "priority-independent coercion: missing capture for this ascription"
   let some verdict := verdict.filter (·.key == site.key) |
     throwError "priority-independent coercion: missing verdict for this ascription"
+  unless verdict.matchesCapture capture do
+    throwError "priority-independent coercion: verdict does not match the captured evidence"
   match verdict.decision with
   | .noInterpretation => throwError "priority-independent coercion: no admissible cast"
   | .ambiguous first second =>
+    unless isOutcomeOfCast site first.value && isOutcomeOfCast site second.value do
+      throwError "priority-independent coercion: the witnesses belong to a different choice"
     if first.route == second.route then
       withOptions (fun opts => pp.explicit.set (pp.notation.set opts false) true) do
         let firstValue := (← expandCoe first.value).1
@@ -300,6 +342,8 @@ def acceptCast (site : CastSite) (capture : Option ChoiceCapture) (verdict : Opt
       \n  {describe first}\n  {describe second}"
   | .unknown reason => throwError "priority-independent coercion: incomplete evidence: {reason}"
   | .coherent value =>
+    unless isOutcomeOfCast site value do
+      throwError "priority-independent coercion: the witness belongs to a different choice"
     let native ← instantiateMVars (← Term.ensureHasType site.target site.operand)
     unless (← compareValues native value) == some true do
       throwError "priority-independent coercion: the native cast does not match the checked result"
@@ -378,6 +422,19 @@ private def instanceAssignments (goal : Expr) (holes : Array (Nat × MVarId)) (w
   | some true => return some assignments
   | some false => return none
   | none => throwError "could not check the original instance constraints"
+
+/--
+Capture a class query whose inputs are already fixed by independent constraints.
+The caller supplies the original visibility and local context. This routine does not establish
+that a query taken after native elaboration had independent inputs.
+-/
+def captureRigidInstance (site : ChoiceSite) (goal : Expr) : MetaM ChoiceCapture := do
+  let goal ← instantiateMVars goal
+  unless complete goal && goal.getAppFn.isConst && (← isClass? goal).isSome do
+    return ⟨site, #[], some "expected a fixed class query"⟩
+  search site (instanceSearchType goal #[])
+    (fun witness => return (← instanceAssignments goal #[] witness).map fun _ => witness)
+    (fun _ => true)
 
 private def checkInstance (site : ChoiceSite) (goal : Expr) (holes : Array (Nat × MVarId))
     (expectedType? : Option Expr) : MetaM Expr := do

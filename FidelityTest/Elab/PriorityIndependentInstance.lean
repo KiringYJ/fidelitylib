@@ -21,6 +21,53 @@ meta def elabExpectedInstance : TermElab
   | `(audit_expected_instance% $goal), expectedType? => elabInstance goal expectedType?
   | _, _ => throwUnsupportedSyntax
 
+section CaptureValidation
+
+open Lean.Meta
+
+run_meta do
+  let site : ChoiceSite := ⟨← mkFreshId, ← getRef⟩
+  let nat := Lean.mkConst ``Nat
+  let zero : ChoiceOutcome := ⟨[`zero], mkNatLit 0, nat⟩
+  let one : ChoiceOutcome := ⟨[`one], mkNatLit 1, nat⟩
+  let hole ← mkFreshExprMVar nat
+  let unresolved := { zero with value := hole }
+  let mistyped := { zero with type := Lean.mkConst ``Bool }
+  let illFormed := { zero with value := mkApp (Lean.mkConst ``Nat.succ) (Lean.mkConst ``Bool.true) }
+  for outcomes in #[#[unresolved], #[mistyped, zero], #[illFormed, one]] do
+    let verdict ← decide ⟨site, outcomes, none⟩
+    unless verdict.key == site.key && verdict.decision matches .unknown _ do
+      throwError "expected unknown for an invalid or unfinished witness"
+  let verdict ← decide ⟨site, #[mistyped, zero, unresolved, one], none⟩
+  let .ambiguous first second := verdict.decision | throwError "missing the two valid witnesses"
+  unless first.route == zero.route && second.route == one.route do
+    throwError "invalid evidence was used to witness ambiguity"
+  if ← hole.mvarId!.isAssigned then throwError "checking evidence assigned the original hole"
+
+local elab "mismatched_capture% " stx:term:max : term => do
+  let site ← prepareCast stx
+  let outcome : ChoiceOutcome := ⟨[`original], site.operand, site.source⟩
+  let original : ChoiceCapture := ⟨site.toChoiceSite, #[outcome], none⟩
+  let different := { original with outcomes := #[{ outcome with route := [`different] }] }
+  acceptCast site (some different) (some (← decide original))
+
+/-- error: priority-independent coercion: verdict does not match the captured evidence -/
+#guard_msgs in
+example (q : Rat) : Rat := mismatched_capture% (q : Rat)
+
+local elab "foreign_cast_outcomes% " stx:term:max : term => do
+  let site ← prepareCast stx
+  let nat := Lean.mkConst ``Nat
+  let outcomes : Array ChoiceOutcome := #[⟨[`zero], mkNatLit 0, nat⟩, ⟨[`one], mkNatLit 1, nat⟩]
+  let capture : ChoiceCapture := ⟨site.toChoiceSite, outcomes, none⟩
+  acceptCast site (some capture) (some (← decide capture))
+
+/-- error: priority-independent coercion: the witnesses belong to a different choice -/
+#guard_msgs in
+example (q : Rat) : Rat := foreign_cast_outcomes% (q : Rat)
+
+end CaptureValidation
+
 section Recursive
 
 class Choice (α : Type) where

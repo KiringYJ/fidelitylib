@@ -5070,7 +5070,10 @@ public import Mathlib.Lean.Elab.NativeDivision
 public import Mathlib.Lean.Elab.OperatorPolicy
 public import Mathlib.Lean.Elab.OperatorTree
 public import Mathlib.Lean.Elab.PriorityIndependent
+public import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
+public import Mathlib.Lean.Elab.PriorityIndependent.NativeInstances
 public import Mathlib.Lean.Elab.PriorityIndependent.Parser
+public import Mathlib.Lean.Elab.PriorityIndependent.Producers
 public import Mathlib.Lean.Elab.Tactic.Basic
 public import Mathlib.Lean.Elab.Tactic.Meta
 public import Mathlib.Lean.Elab.Term
