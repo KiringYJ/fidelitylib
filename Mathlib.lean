@@ -5078,6 +5078,7 @@ public import Mathlib.Lean.Elab.PriorityIndependent.Inductives
 public import Mathlib.Lean.Elab.PriorityIndependent.NativeInstances
 public import Mathlib.Lean.Elab.PriorityIndependent.Opens
 public import Mathlib.Lean.Elab.PriorityIndependent.Parser
+public import Mathlib.Lean.Elab.PriorityIndependent.Postponed
 public import Mathlib.Lean.Elab.PriorityIndependent.Producers
 public import Mathlib.Lean.Elab.Tactic.Basic
 public import Mathlib.Lean.Elab.Tactic.Meta
