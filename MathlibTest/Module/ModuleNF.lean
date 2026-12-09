@@ -187,6 +187,12 @@ example {S : Type*} [CommRing S] [Algebra R S] [Module S M] [IsScalarTower R S M
   module_nf at h ⊢
   exact h
 
+example {S : Type*} [CommRing S] [Algebra R S] [Module S M] [IsScalarTower R S M]
+    (a b : R) (u : S) (x y : M) (P : M → Prop) (h : P ((a * b) • x + u • y)) :
+    P (((a + b) * a) • x - (a ^ 2) • x + u • y) := by
+  module_nf at h ⊢
+  exact h
+
 example {K : Type*} [Field K] [Module K M] (a : K) (ha : a ≠ 0) (x : M) :
     a⁻¹ • a • x = x := by
   module_nf

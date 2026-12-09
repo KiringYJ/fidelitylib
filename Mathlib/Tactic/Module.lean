@@ -586,10 +586,13 @@ def matchScalarsAux (g : MVarId) : AtomM (List MVarId) := do
   g.assign q(NF.eq_of_eval_eq_eval $pf₁ $pf₂ $pf₁' $pf₂' $pf)
   return mvars
 
-/-- Lemmas used to post-process the result of the `match_scalars` and `module` tactics by converting
-the `algebraMap` operations which (which proliferate in the constructed scalar goals) to more
-familiar forms: `ℕ`, `ℤ` and `ℚ` casts. -/
-def algebraMapThms : Array Name := #[``eq_natCast, ``eq_intCast, ``eq_ratCast]
+/-- Lemmas for normalizing arithmetic under scalar maps and rewriting maps from `ℕ`, `ℤ` and `ℚ`
+as the corresponding casts. -/
+def algebraMapThms : Array Name :=
+  #[``eq_natCast, ``eq_intCast, ``eq_ratCast, ``map_natCast, ``map_intCast, ``map_ratCast,
+    ``map_zero, ``map_one, ``map_add, ``map_sub, ``map_mul, ``map_neg, ``map_pow,
+    ``map_inv₀, ``map_div₀, ``map_zpow₀, ``map_sum, ``map_prod,
+    ``algebraMap.smul, ``algebraMap.smul']
 
 /-- A `Simp.Context` containing `push_cast` and `algebraMapThms` lemmas. -/
 def postprocessCtx : MetaM Simp.Context := do
@@ -607,7 +610,8 @@ def postprocessCtx : MetaM Simp.Context := do
 These goals feature a proliferation of `algebraMap` operations (because the scalars start in `ℕ` and
 get successively bumped up by `algebraMap`s as new semirings are encountered), so we reinterpret the
 most commonly occurring `algebraMap`s (those out of `ℕ`, `ℤ` and `ℚ`) into their standard forms
-(`ℕ`, `ℤ` and `ℚ` casts) and then try to disperse the casts using the various `push_cast` lemmas.
+(`ℕ`, `ℤ` and `ℚ` casts). We push explicit scalar maps through arithmetic with the map lemmas
+and disperse the casts using the `push_cast` lemmas.
 The `* 1` tags which the parser marks atoms are also cleared. -/
 def postprocess (mvarId : MVarId) : MetaM MVarId := do
   -- run `simp` with these lemmas, and (importantly) *no* simprocs

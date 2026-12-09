@@ -217,7 +217,7 @@ private lemma absNorm_mul_finprod_finitePlace_eq_one_aux [Nonempty ι] (hx : ∀
     iSup_eq_bot.not.mpr <| not_forall.mpr ⟨Classical.ofNonempty, H _⟩
   rw [span_range_eq_iSup, ← finprod_finitePlace_pow_multiplicity hx',
     map_finprod _ <| hasFiniteMulSupport_fun_pow_multiplicity hx' (·), Nat.cast_finprod',
-    ← finprod_mul_distrib ?hf <| .iSup (FinitePlace.hasFiniteMulSupport <| mod_cast hx ·)]
+    ← finprod_mul_distrib ?hf <| .iSup fun i ↦ FinitePlace.hasFiniteMulSupport_int (hx i)]
   case hf =>
     simp only [map_pow, Nat.cast_pow]
     exact hasFiniteMulSupport_fun_pow_multiplicity hx' fun v ↦ (v.absNorm : ℝ)
@@ -250,13 +250,17 @@ by the values of `x`. We state it in a way that avoids taking an inverse. -/
 lemma absNorm_mul_finprod_finitePlace_eq_one (hx : x ≠ 0) :
     (span <| Set.range x).absNorm * ∏ᶠ v : FinitePlace K, ⨆ i, v (x i) = 1 := by
   obtain ⟨i₀, hi₀⟩ := Function.ne_iff.mp hx
-  let i' : { j // (x j : K) ≠ 0 } := ⟨i₀, mod_cast hi₀⟩
+  let i' : { j // (x j : K) ≠ 0 } := ⟨i₀, RingOfIntegers.coe_ne_zero_iff.mpr hi₀⟩
   have : Nonempty _ := .intro i'
   have hI : span (Set.range x) = span (Set.range fun i : { j // (x j : K) ≠ 0 } ↦ x i.val) := by
-    convert span_range_eq_span_range_support x <;> norm_cast
+    rw [span_range_eq_span_range_support x]
+    congr 1
+    ext y
+    simp only [Set.mem_range, Subtype.exists, Function.mem_support, RingOfIntegers.coe_ne_zero_iff]
   have hx₀ : (fun i ↦ (x i : K)) ≠ 0 := Function.ne_iff.mpr ⟨_, i'.prop⟩
   simp_rw [Finite.iSup_eq_iSup_subtype hx₀, hI]
-  exact absNorm_mul_finprod_finitePlace_eq_one_aux fun j ↦ mod_cast j.prop
+  exact absNorm_mul_finprod_finitePlace_eq_one_aux fun j ↦
+    RingOfIntegers.coe_ne_zero_iff.mp j.prop
 
 end NumberField
 
@@ -324,7 +328,7 @@ lemma exists_nat_ne_zero_exists_integer_mul_eq_and_absNorm_span_eq_pow (x : K) :
   have ha : n * x = a := by
     refine mul_left_cancel₀ (mod_cast hm : (m : K) ≠ 0) ?_
     rw [mul_left_comm, ← nsmul_eq_mul m, hmr]
-    exact_mod_cast ha'.symm
+    simpa only [map_mul, map_natCast] using congrArg (algebraMap (𝓞 K) K) ha'.symm
   refine ⟨n, hn, a, ha, mul_left_cancel₀ hn ?_⟩
   nth_rewrite 1 [hndef]
   rw [absNorm_eq_index, mul_pow_sub_one finrank_pos.ne', ← RingOfIntegers.rank,
