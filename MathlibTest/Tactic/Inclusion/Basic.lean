@@ -108,6 +108,12 @@ example {x y : ℝ} (hx : x ∈ Set.Icc (-2) 3) (hy : y ∈ Set.Icc (-5) 7) :
 
 example {x y : ℝ} (hx : 3 ≤ x) (hy : 2 ≤ y) : 6 ≤ x * y := by dyadic_interval
 
+example {x y : ℝ} (hx : x ≤ -2) (hy : 3 ≤ y) : x * y ≤ -6 := by dyadic_interval
+
+example (x : ℝ) : (0 : ℝ) * x = 0 := by dyadic_interval +kernel
+
+example (x : ℝ) : x * 0 = 0 := by dyadic_interval +kernel
+
 example {x : ℝ} (hx : x ∈ Set.Icc (-2) 1) : -x ∈ Set.Icc (-1) 2 := by dyadic_interval
 
 example {x y : ℝ} (hx₀ : 2 ≤ x) (hx₁ : x ≤ 3) (hy₀ : 0 ≤ y) (hy₁ : y ≤ 1) :

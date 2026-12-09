@@ -410,7 +410,7 @@ theorem Valid'.glue_aux {l r o₁ o₂} (hl : Valid' o₁ l o₂) (hr : Valid' o
     · obtain ⟨v, e⟩ := Valid'.eraseMax_aux hl
       suffices H : _ by
         refine ⟨Valid'.balanceR v (hr.of_gt ?_ ?_) H, ?_⟩
-        · refine findMax'_all (P := fun a : α => Bounded nil (a : WithTop α) o₂)
+        · refine findMax'_all (P := fun a : α => Bounded nil (a : WithBot α) o₂)
             lx lr hl.1.2.to_nil (sep.2.2.imp ?_)
           exact fun x h => hr.1.2.to_nil.mono_left (le_of_lt h.2.1)
         · exact @findMax'_all _ (fun a => All (· > a) (.node rs rl rx rr)) lx lr sep.2.1 sep.2.2
@@ -421,7 +421,7 @@ theorem Valid'.glue_aux {l r o₁ o₂} (hl : Valid' o₁ l o₂) (hr : Valid' o
     · obtain ⟨v, e⟩ := Valid'.eraseMin_aux hr
       suffices H : _ by
         refine ⟨Valid'.balanceL (hl.of_lt ?_ ?_) v H, ?_⟩
-        · refine @findMin'_all (P := fun a : α => Bounded nil o₁ (a : WithBot α))
+        · refine @findMin'_all (P := fun a : α => Bounded nil o₁ (a : WithTop α))
             _ rl rx (sep.2.1.1.imp ?_) hr.1.1.to_nil
           exact fun y h => hl.1.1.to_nil.mono_right (le_of_lt h)
         · exact
@@ -537,13 +537,13 @@ theorem insert'.valid [@Std.Total α (· ≤ ·)] [DecidableLE α]
 
 theorem Valid'.map_aux {β} [Preorder β] {f : α → β} (f_strict_mono : StrictMono f) {t a₁ a₂}
     (h : Valid' a₁ t a₂) :
-    Valid' (Option.map f a₁) (map f t) (Option.map f a₂) ∧ (map f t).size = t.size := by
+    Valid' (a₁.map f) (map f t) (a₂.map f) ∧ (map f t).size = t.size := by
   induction t generalizing a₁ a₂ with
   | nil =>
     simp only [map, size_nil, and_true]; apply valid'_nil
-    cases a₁; · trivial
-    cases a₂; · trivial
-    simp only [Option.map, Bounded]
+    cases a₁ using WithBot.recBotCoe; · trivial
+    cases a₂ using WithTop.recTopCoe; · trivial
+    simp only [WithBot.map_coe, WithTop.map_coe, Bounded]
     exact f_strict_mono h.ord
   | node _ _ _ _ t_ih_l t_ih_r =>
     have t_ih_l' := t_ih_l h.left

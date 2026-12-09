@@ -97,10 +97,7 @@ theorem coe_zero : ((0 : ℝ) : EReal) = 0 := rfl
 @[simp, norm_cast]
 theorem coe_one : ((1 : ℝ) : EReal) = 1 := rfl
 
-/-- A recursor for `EReal` in terms of the coercion.
-
-When working in term mode, note that pattern matching can be used directly,
-although this is prone to leaking the implementation details in terms of `Option`. -/
+/-- A recursor for `EReal` with cases for `⊥`, finite reals, and `⊤`. -/
 @[elab_as_elim, induction_eliminator, cases_eliminator]
 protected def rec {motive : EReal → Sort*}
     (bot : motive ⊥) (coe : ∀ a : ℝ, motive a) (top : motive ⊤) : ∀ a : EReal, motive a

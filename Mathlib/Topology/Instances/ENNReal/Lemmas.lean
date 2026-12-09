@@ -438,8 +438,8 @@ theorem continuous_nnreal_monus {a : ℝ≥0} : Continuous fun x : ℝ≥0∞ =>
 theorem continuousOn_monus_left (a : ℝ≥0∞) : ContinuousOn (monus a) { x : ℝ≥0∞ | x ≠ ∞ } := by
   change ContinuousOn (Function.uncurry monus ∘ (a, ·)) _
   apply continuousOn_monus.comp (by fun_prop)
-  rintro _ h (_ | _)
-  exact h none_eq_top
+  intro x hx h
+  exact hx (congrArg Prod.snd h)
 
 theorem continuous_monus_right (a : ℝ≥0∞) : Continuous fun x : ℝ≥0∞ => monus x a := by
   by_cases a_infty : a = ∞

@@ -536,8 +536,10 @@ instance [DenselyOrdered X] : DenselyOrdered (Additive X) :=
   denselyOrdered_additive_iff.2 ‹_›
 
 lemma WithZero.denselyOrdered_iff {M : Type*} [Preorder M] [NoMinOrder M] :
-    DenselyOrdered (WithZero M) ↔ DenselyOrdered M :=
-  WithBot.denselyOrdered_iff
+    DenselyOrdered (WithZero M) ↔ DenselyOrdered M := by
+  let e : WithZero M ≃o WithBot M :=
+    ⟨WithZero.toWithBot, WithZero.toWithBot_le_toWithBot⟩
+  exact (denselyOrdered_iff_of_orderIsoClass e).trans WithBot.denselyOrdered_iff
 
 instance {X : Type*} [Preorder X] [NoMinOrder X] [DenselyOrdered X] :
     DenselyOrdered (WithZero X) :=
@@ -551,7 +553,10 @@ lemma not_denselyOrdered_withZero_int : ¬ DenselyOrdered ℤᵐ⁰ :=
 
 lemma WithZero.denselyOrdered_set_iff_subsingleton {X : Type*} [LinearOrder X]
     [LocallyFiniteOrder X] {s : Set (WithZero X)} :
-    DenselyOrdered s ↔ s.Subsingleton :=
-  WithBot.denselyOrdered_set_iff_subsingleton
+    DenselyOrdered s ↔ s.Subsingleton := by
+  let e : WithZero X ≃ WithBot X := WithZero.toWithBot
+  let iso : s ≃o e '' s := ⟨e.image s, WithZero.toWithBot_le_toWithBot⟩
+  exact (denselyOrdered_iff_of_orderIsoClass iso).trans
+    (WithBot.denselyOrdered_set_iff_subsingleton.trans e.injective.subsingleton_image_iff)
 
 end DenselyOrdered

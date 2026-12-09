@@ -17,9 +17,25 @@ open Set
 variable {α β : Type*}
 
 theorem WithBot.range_eq (f : WithBot α → β) :
-    range f = insert (f ⊥) (range (f ∘ WithBot.some : α → β)) :=
-  Option.range_eq f
+    range f = insert (f ⊥) (range (f ∘ WithBot.some : α → β)) := by
+  ext y
+  constructor
+  · rintro ⟨x, rfl⟩
+    cases x with
+    | bot => exact Or.inl rfl
+    | coe a => exact Or.inr ⟨a, rfl⟩
+  · rintro (rfl | ⟨a, rfl⟩)
+    · exact ⟨⊥, rfl⟩
+    · exact ⟨a, rfl⟩
 
 theorem WithTop.range_eq (f : WithTop α → β) :
-    range f = insert (f ⊤) (range (f ∘ WithBot.some : α → β)) :=
-  Option.range_eq f
+    range f = insert (f ⊤) (range (f ∘ WithTop.some : α → β)) := by
+  ext y
+  constructor
+  · rintro ⟨x, rfl⟩
+    cases x with
+    | top => exact Or.inl rfl
+    | coe a => exact Or.inr ⟨a, rfl⟩
+  · rintro (rfl | ⟨a, rfl⟩)
+    · exact ⟨⊤, rfl⟩
+    · exact ⟨a, rfl⟩

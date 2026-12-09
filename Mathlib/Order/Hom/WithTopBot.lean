@@ -238,24 +238,24 @@ theorem withBot_comp (f : SupHom β γ) (g : SupHom α β) :
 /-- Adjoins a `⊤` to the domain of a `SupHom`. -/
 @[to_dual (attr := simps) /-- Adjoins a `⊥` to the domain of an `InfHom`. -/]
 def withTop' [OrderTop β] (f : SupHom α β) : SupHom (WithTop α) β where
-  toFun a := a.elim ⊤ f
+  toFun := WithTop.recTopCoe (C := fun _ => β) ⊤ f
   map_sup' a b :=
     match a, b with
     | ⊤, ⊤ => (top_sup_eq _).symm
     | ⊤, (b : α) => (top_sup_eq _).symm
     | (a : α), ⊤ => (sup_top_eq _).symm
-    | (a : α), (b : α) => f.map_sup' _ _
+    | (a : α), (b : α) => show f (a ⊔ b) = f a ⊔ f b from f.map_sup' a b
 
 /-- Adjoins a `⊥` to the domain of a `SupHom`. -/
 @[to_dual (attr := simps) /-- Adjoins a `⊤` to the domain of an `InfHom`. -/]
 def withBot' [OrderBot β] (f : SupHom α β) : SupBotHom (WithBot α) β where
-  toFun a := a.elim ⊥ f
+  toFun := WithBot.recBotCoe (C := fun _ => β) ⊥ f
   map_sup' a b :=
     match a, b with
     | ⊥, ⊥ => (bot_sup_eq _).symm
     | ⊥, (b : α) => (bot_sup_eq _).symm
     | (a : α), ⊥ => (sup_bot_eq _).symm
-    | (a : α), (b : α) => f.map_sup' _ _
+    | (a : α), (b : α) => show f (a ⊔ b) = f a ⊔ f b from f.map_sup' a b
   map_bot' := rfl
 
 end SupHom

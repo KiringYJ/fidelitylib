@@ -125,20 +125,19 @@ lemma coe_add_eq_top_iff : a + y = ⊤ ↔ y = ⊤ := by simp
 
 lemma _root_.IsAddLeftRegular.withTop (ha : IsAddLeftRegular a) :
     IsAddLeftRegular (a : WithTop α) := by
-  rintro (_ | b) (_ | c) <;> simp [none_eq_top, some_eq_coe, ← coe_add, ha.eq_iff]
+  rintro (_ | b) (_ | c) <;> simp [← coe_add, ha.eq_iff]
 
 lemma _root_.IsAddRightRegular.withTop (ha : IsAddRightRegular a) :
     IsAddRightRegular (a : WithTop α) := by
-  rintro (_ | b) (_ | c) <;> simp [none_eq_top, some_eq_coe, ← coe_add, ha.eq_iff]
+  rintro (_ | b) (_ | c) <;> simp [← coe_add, ha.eq_iff]
 
-set_option backward.isDefEq.respectTransparency false in
 lemma _root_.AddLECancellable.withTop [LE α] (ha : AddLECancellable a) :
     AddLECancellable (a : WithTop α) := by
   rintro (_ | b) (_ | c)
-  · simp [none_eq_top]
-  · simp [none_eq_top]
-  · simp [some_eq_coe, ← coe_add, none_eq_top]
-  · simpa [none_eq_top, some_eq_coe, ← coe_add] using fun a ↦ ha a
+  · simp
+  · simp
+  · simp [← coe_add]
+  · simpa [← coe_add] using fun h ↦ ha h
 
 lemma add_right_inj [IsRightCancelAdd α] (hz : z ≠ ⊤) : x + z = y + z ↔ x = y := by
   lift z to α using hz; exact (IsAddRightRegular.all _).withTop.eq_iff
@@ -244,16 +243,16 @@ end Add
 
 instance addSemigroup [AddSemigroup α] : AddSemigroup (WithTop α) :=
   { WithTop.add with
-    add_assoc := fun _ _ _ => Option.map₂_assoc add_assoc }
+    add_assoc := fun a b c => by cases a <;> cases b <;> cases c <;> simp [← coe_add, add_assoc] }
 
 instance addCommSemigroup [AddCommSemigroup α] : AddCommSemigroup (WithTop α) :=
   { WithTop.addSemigroup with
-    add_comm := fun _ _ => Option.map₂_comm add_comm }
+    add_comm := fun a b => by cases a <;> cases b <;> simp [← coe_add, add_comm] }
 
 instance addZeroClass [AddZeroClass α] : AddZeroClass (WithTop α) :=
   { WithTop.zero, WithTop.add with
-    zero_add := Option.map₂_left_identity zero_add
-    add_zero := Option.map₂_right_identity add_zero }
+    zero_add := fun a => by cases a <;> simp [← coe_zero, ← coe_add]
+    add_zero := fun a => by cases a <;> simp [← coe_zero, ← coe_add] }
 
 section AddMonoid
 variable [AddMonoid α]
@@ -459,6 +458,7 @@ end One
 section Add
 variable [Add α] {w x y z : WithBot α} {a b : α}
 
+@[to_dual existing]
 instance add : Add (WithBot α) :=
   ⟨WithBot.map₂ (· + ·)⟩
 
@@ -486,20 +486,19 @@ lemma coe_add_eq_bot_iff : a + y = ⊥ ↔ y = ⊥ := by simp
 
 lemma _root_.IsAddLeftRegular.withBot (ha : IsAddLeftRegular a) :
     IsAddLeftRegular (a : WithBot α) := by
-  rintro (_ | b) (_ | c) <;> simp [none_eq_bot, some_eq_coe, ← coe_add]; simpa using @ha _ _
+  rintro (_ | b) (_ | c) <;> simp [← coe_add]; simpa using @ha _ _
 
 lemma _root_.IsAddRightRegular.withBot (ha : IsAddRightRegular a) :
     IsAddRightRegular (a : WithBot α) := by
-  rintro (_ | b) (_ | c) <;> simp [none_eq_bot, some_eq_coe, ← coe_add]; simpa using @ha _ _
+  rintro (_ | b) (_ | c) <;> simp [← coe_add]; simpa using @ha _ _
 
-set_option backward.isDefEq.respectTransparency false in
 lemma _root_.AddLECancellable.withBot [LE α] (ha : AddLECancellable a) :
     AddLECancellable (a : WithBot α) := by
   rintro (_ | b) (_ | c)
-  · simp [none_eq_bot]
-  · simp [none_eq_bot]
-  · simp [some_eq_coe, ← coe_add, none_eq_bot]
-  · simpa [none_eq_bot, some_eq_coe, ← coe_add] using fun a ↦ ha a
+  · simp
+  · simp
+  · simp [← coe_add]
+  · simpa [← coe_add] using fun h ↦ ha h
 
 lemma add_right_inj [IsRightCancelAdd α] (hz : z ≠ ⊥) : x + z = y + z ↔ x = y := by
   lift z to α using hz; cases x <;> cases y <;> simp [← coe_add]
@@ -607,23 +606,36 @@ protected theorem map_add {F} [Add β] [FunLike F α β] [AddHomClass F α β]
 end Add
 
 instance addSemigroup [AddSemigroup α] : AddSemigroup (WithBot α) :=
-  inferInstanceAs <| AddSemigroup (WithTop α)
+  { WithBot.add with
+    add_assoc := fun a b c => by cases a <;> cases b <;> cases c <;> simp [← coe_add, add_assoc] }
 
 instance addCommSemigroup [AddCommSemigroup α] : AddCommSemigroup (WithBot α) :=
-  inferInstanceAs <| AddCommSemigroup (WithTop α)
+  { WithBot.addSemigroup with
+    add_comm := fun a b => by cases a <;> cases b <;> simp [← coe_add, add_comm] }
 
 instance addZeroClass [AddZeroClass α] : AddZeroClass (WithBot α) :=
-  inferInstanceAs <| AddZeroClass (WithTop α)
+  { WithBot.zero, WithBot.add with
+    zero_add := fun a => by cases a <;> simp [← coe_zero, ← coe_add]
+    add_zero := fun a => by cases a <;> simp [← coe_zero, ← coe_add] }
 
 section AddMonoid
 variable [AddMonoid α]
 
-instance addMonoid : AddMonoid (WithBot α) :=
-  inferInstanceAs <| AddMonoid (WithTop α)
+instance addMonoid : AddMonoid (WithBot α) where
+  __ := WithBot.addSemigroup
+  __ := WithBot.addZeroClass
+  nsmul n a := match a, n with
+    | (a : α), n => ↑(n • a)
+    | ⊥, 0 => 0
+    | ⊥, _n + 1 => ⊥
+  nsmul_zero a := by simp_rw [HSMul.hSMul, SMul.smul]; cases a <;> simp [zero_nsmul]
+  nsmul_succ n a := by
+    simp_rw [HSMul.hSMul, SMul.smul]
+    cases a <;> cases n <;> simp [succ_nsmul, coe_add]
 
 /-- Coercion from `α` to `WithBot α` as an `AddMonoidHom`. -/
 def addHom : α →+ WithBot α where
-  toFun := WithTop.some
+  toFun := WithBot.some
   map_zero' := rfl
   map_add' _ _ := rfl
 
@@ -636,12 +648,13 @@ lemma coe_nsmul (a : α) (n : ℕ) : ↑(n • a) = n • (a : WithBot α) :=
 end AddMonoid
 
 instance addCommMonoid [AddCommMonoid α] : AddCommMonoid (WithBot α) :=
-  inferInstanceAs <| AddCommMonoid (WithTop α)
+  { WithBot.addMonoid, WithBot.addCommSemigroup with }
 
 section NatCast
 variable [NatCast α]
 
-instance : NatCast (WithBot α) where natCast n := (n : α)
+@[to_dual existing]
+instance natCast : NatCast (WithBot α) where natCast n := (n : α)
 
 @[to_dual (attr := simp)] lemma unbotD_natCast (d : α) (n : ℕ) : unbotD d n = n := rfl
 
@@ -653,8 +666,9 @@ end NatCast
 section AddMonoidWithOne
 variable [AddMonoidWithOne α]
 
-instance addMonoidWithOne : AddMonoidWithOne (WithBot α) :=
-  inferInstanceAs <| AddMonoidWithOne (WithTop α)
+instance addMonoidWithOne : AddMonoidWithOne (WithBot α) where
+  natCast_zero := by simp [NatCast.natCast]
+  natCast_succ := fun n => by simp [NatCast.natCast]
 
 @[norm_cast] lemma coe_natCast (n : ℕ) : ((n : α) : WithBot α) = n := rfl
 
@@ -699,10 +713,11 @@ lemma natCast_eq_map_iff {f : β → α} {n : ℕ} {a : WithBot β} :
 end AddMonoidWithOne
 
 instance charZero [AddMonoidWithOne α] [CharZero α] : CharZero (WithBot α) :=
-  inferInstanceAs <| CharZero (WithTop α)
+  { cast_injective := Function.Injective.comp (f := Nat.cast (R := α))
+      (fun _ _ => WithBot.coe_eq_coe.1) Nat.cast_injective }
 
 instance addCommMonoidWithOne [AddCommMonoidWithOne α] : AddCommMonoidWithOne (WithBot α) :=
-  inferInstanceAs <| AddCommMonoidWithOne (WithTop α)
+  { WithBot.addMonoidWithOne, WithBot.addCommMonoid with }
 
 /-- A version of `WithBot.map` for `OneHom`s. -/
 @[to_additive (attr := simps -fullyApplied)
@@ -713,7 +728,7 @@ protected def _root_.OneHom.withBotMap {M N : Type*} [One M] [One N] (f : OneHom
   map_one' := by rw [WithBot.map_one, map_one, coe_one]
 
 /-- A version of `WithBot.map` for `AddHom`s. -/
-@[simps -fullyApplied]
+@[to_dual existing, simps -fullyApplied]
 protected def _root_.AddHom.withBotMap {M N : Type*} [Add M] [Add N] (f : AddHom M N) :
     AddHom (WithBot M) (WithBot N) where
   toFun := WithBot.map f

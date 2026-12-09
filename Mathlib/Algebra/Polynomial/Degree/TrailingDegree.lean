@@ -43,7 +43,7 @@ variable [Semiring R] {p q r : R[X]}
 
 /-- `trailingDegree p` is the multiplicity of `x` in the polynomial `p`, i.e. the smallest
 `X`-exponent in `p`.
-`trailingDegree p = some n` when `p ≠ 0` and `n` is the smallest power of `X` that appears
+`trailingDegree p = ↑n` when `p ≠ 0` and `n` is the smallest power of `X` that appears
 in `p`, otherwise
 `trailingDegree 0 = ⊤`. -/
 def trailingDegree (p : R[X]) : ℕ∞ :=

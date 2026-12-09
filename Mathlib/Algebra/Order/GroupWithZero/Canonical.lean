@@ -200,21 +200,43 @@ lemma zero_eq_bot : (0 : WithZero α) = ⊥ := rfl
 
 end Bot
 
+/-- The equivalence sending the adjoined zero to bottom and preserving embedded values. -/
+def toWithBot : WithZero α ≃ WithBot α where
+  toFun := recZeroCoe ⊥ (↑)
+  invFun := WithBot.recBotCoe 0 (↑)
+  left_inv x := by cases x <;> rfl
+  right_inv x := by cases x <;> rfl
+
+@[simp] lemma toWithBot_zero : toWithBot (0 : WithZero α) = ⊥ := rfl
+
+@[simp] lemma toWithBot_coe (a : α) : toWithBot (a : WithZero α) = ↑a := rfl
+
+@[simp] lemma toWithBot_symm_bot : (toWithBot (α := α)).symm ⊥ = 0 := rfl
+
+@[simp] lemma toWithBot_symm_coe (a : α) : toWithBot.symm (a : WithBot α) = ↑a := rfl
+
 section LE
 variable [LE α] {x y : WithZero α} {a b : α}
 
-instance (priority := 10) le : LE (WithZero α) := inferInstanceAs <| LE (WithBot α)
+instance (priority := 10) le : LE (WithZero α) :=
+  ⟨fun x y ↦ toWithBot x ≤ toWithBot y⟩
 
-lemma le_def : x ≤ y ↔ ∀ a : α, x = ↑a → ∃ b : α, y = ↑b ∧ a ≤ b := WithBot.le_iff_forall
+@[simp] lemma toWithBot_le_toWithBot : toWithBot x ≤ toWithBot y ↔ x ≤ y := Iff.rfl
+
+lemma le_def : x ≤ y ↔ ∀ a : α, x = ↑a → ∃ b : α, y = ↑b ∧ a ≤ b := by
+  simpa only [toWithBot_le_toWithBot, ← toWithBot_coe, Equiv.apply_eq_iff_eq] using
+    (WithBot.le_iff_forall (x := toWithBot x) (y := toWithBot y))
 
 @[simp, norm_cast] lemma coe_le_coe : (a : WithZero α) ≤ b ↔ a ≤ b := WithBot.coe_le_coe
 
 lemma not_coe_le_zero (a : α) : ¬(a : WithZero α) ≤ 0 := WithBot.not_coe_le_bot _
 
-instance instOrderBot : OrderBot (WithZero α) := inferInstanceAs <| OrderBot (WithBot α)
+instance instOrderBot : OrderBot (WithZero α) where
+  bot_le x := (bot_le : ⊥ ≤ toWithBot x)
 
-instance instBoundedOrder [OrderTop α] : BoundedOrder (WithZero α) :=
-  inferInstanceAs <| BoundedOrder (WithBot α)
+instance instBoundedOrder [OrderTop α] : BoundedOrder (WithZero α) where
+  top := (⊤ : α)
+  le_top x := (le_top : toWithBot x ≤ ⊤)
 
 instance : IsBotZeroClass (WithZero α) where
   isBot_zero _ := bot_le
@@ -224,21 +246,26 @@ protected lemma zero_le (a : WithZero α) : 0 ≤ a := by simp
 
 /-- There is a general version `le_zero_iff`, but this lemma does not require a `PartialOrder`. -/
 @[simp]
-protected lemma nonpos_iff_eq_zero : x ≤ 0 ↔ x = 0 := WithBot.le_bot_iff
+protected lemma nonpos_iff_eq_zero : x ≤ 0 ↔ x = 0 := by
+  simpa only [← toWithBot_zero, toWithBot_le_toWithBot, Equiv.apply_eq_iff_eq] using
+    (WithBot.le_bot_iff (x := toWithBot x))
 
-lemma coe_le_iff : a ≤ x ↔ ∃ b : α, x = b ∧ a ≤ b := WithBot.coe_le_iff
-lemma le_coe_iff : x ≤ b ↔ ∀ a : α, x = ↑a → a ≤ b := WithBot.le_coe_iff
+lemma coe_le_iff : a ≤ x ↔ ∃ b : α, x = b ∧ a ≤ b := by simp [le_def]
+lemma le_coe_iff : x ≤ b ↔ ∀ a : α, x = ↑a → a ≤ b := by simp [le_def]
 
-protected lemma _root_.IsMax.withZero (h : IsMax a) : IsMax (a : WithZero α) := h.withBot
+protected lemma _root_.IsMax.withZero (h : IsMax a) : IsMax (a : WithZero α) :=
+  fun _ hab ↦ h.withBot hab
 
-lemma le_unzero_iff (hy : y ≠ 0) : a ≤ unzero hy ↔ a ≤ y := WithBot.le_unbot_iff _
-lemma unbot_le_iff (hx : x ≠ 0) : unzero hx ≤ b ↔ x ≤ b := WithBot.unbot_le_iff _
+lemma le_unzero_iff (hy : y ≠ 0) : a ≤ unzero hy ↔ a ≤ y := by
+  rw [← coe_le_coe, coe_unzero hy]
+lemma unbot_le_iff (hx : x ≠ 0) : unzero hx ≤ b ↔ x ≤ b := by
+  rw [← coe_le_coe, coe_unzero hx]
 
 @[simp, norm_cast] lemma one_le_coe [One α] : 1 ≤ (a : WithZero α) ↔ 1 ≤ a := coe_le_coe
 @[simp, norm_cast] lemma coe_le_one [One α] : (a : WithZero α) ≤ 1 ↔ a ≤ 1 := coe_le_coe
 
-@[simp] lemma unzero_le_unzero (hx : x ≠ 0) (hy : y ≠ 0) : unzero hx ≤ unzero hy ↔ x ≤ y :=
-  WithBot.unbot_le_unbot_iff ..
+@[simp] lemma unzero_le_unzero (hx : x ≠ 0) (hy : y ≠ 0) : unzero hx ≤ unzero hy ↔ x ≤ y := by
+  rw [← coe_le_coe, coe_unzero hx, coe_unzero hy]
 
 end LE
 
@@ -247,27 +274,40 @@ section LT
 variable [LT α] {x y : WithZero α} {a b : α}
 
 /-- The order on `WithZero α`, defined by `⊥ < ↑a` and `a < b → ↑a < ↑b`. -/
-instance (priority := 10) instLT : LT (WithZero α) := inferInstanceAs <| LT (WithBot α)
+instance (priority := 10) instLT : LT (WithZero α) :=
+  ⟨fun x y ↦ toWithBot x < toWithBot y⟩
 
-lemma lt_def : x < y ↔ x = 0 ∧ (∃ b : α, y = b) ∨ ∃ a b : α, a < b ∧ x = ↑a ∧ y = ↑b :=
-  WithBot.lt_def
+@[simp] lemma toWithBot_lt_toWithBot : toWithBot x < toWithBot y ↔ x < y := Iff.rfl
 
-lemma lt_iff_exists : x < y ↔ ∃ b : α, y = ↑b ∧ ∀ a : α, x = ↑a → a < b := WithBot.lt_iff_exists
+lemma lt_def : x < y ↔ x = 0 ∧ (∃ b : α, y = b) ∨ ∃ a b : α, a < b ∧ x = ↑a ∧ y = ↑b := by
+  simpa only [← toWithBot_zero, ← toWithBot_coe, toWithBot_lt_toWithBot, Equiv.apply_eq_iff_eq]
+    using (WithBot.lt_def (x := toWithBot x) (y := toWithBot y))
+
+lemma lt_iff_exists : x < y ↔ ∃ b : α, y = ↑b ∧ ∀ a : α, x = ↑a → a < b := by
+  simpa only [← toWithBot_coe, toWithBot_lt_toWithBot, Equiv.apply_eq_iff_eq] using
+    (WithBot.lt_iff_exists (x := toWithBot x) (y := toWithBot y))
 
 @[simp, norm_cast] lemma coe_lt_coe : (a : WithZero α) < b ↔ a < b := by simp [lt_def]
 @[simp] lemma zero_lt_coe (a : α) : 0 < (a : WithZero α) := by simp [lt_def]
 @[simp] protected lemma not_lt_zero (a : WithZero α) : ¬a < 0 := by simp [lt_def]
 
-lemma lt_iff_exists_coe : x < y ↔ ∃ b : α, y = b ∧ x < b := WithBot.lt_iff_exists_coe
+lemma lt_iff_exists_coe : x < y ↔ ∃ b : α, y = b ∧ x < b := by
+  simpa only [← toWithBot_coe, toWithBot_lt_toWithBot, Equiv.apply_eq_iff_eq] using
+    (WithBot.lt_iff_exists_coe (x := toWithBot x) (y := toWithBot y))
 
-lemma lt_coe_iff : x < b ↔ ∀ a : α, x = a → a < b := WithBot.lt_coe_iff
+lemma lt_coe_iff : x < b ↔ ∀ a : α, x = a → a < b := by simp [lt_iff_exists]
 
 /-- A version of `pos_iff_ne_zero` for `WithZero` that only requires `LT α`,
 not `PartialOrder α`. -/
-protected lemma pos_iff_ne_zero : 0 < x ↔ x ≠ 0 := WithBot.bot_lt_iff_ne_bot
+protected lemma pos_iff_ne_zero : 0 < x ↔ x ≠ 0 := by
+  change (⊥ : WithBot α) < toWithBot x ↔ x ≠ 0
+  rw [WithBot.bot_lt_iff_ne_bot, ← toWithBot_zero]
+  exact not_congr toWithBot.injective.eq_iff
 
-lemma lt_unzero_iff (hy : y ≠ 0) : a < unzero hy ↔ a < y := WithBot.lt_unbot_iff _
-lemma unzero_lt_iff (hx : x ≠ 0) : unzero hx < b ↔ x < b := WithBot.unbot_lt_iff _
+lemma lt_unzero_iff (hy : y ≠ 0) : a < unzero hy ↔ a < y := by
+  rw [← coe_lt_coe, coe_unzero hy]
+lemma unzero_lt_iff (hx : x ≠ 0) : unzero hx < b ↔ x < b := by
+  rw [← coe_lt_coe, coe_unzero hx]
 
 @[simp, norm_cast] lemma one_lt_coe [One α] : 1 < (a : WithZero α) ↔ 1 < a := coe_lt_coe
 @[simp, norm_cast] lemma coe_lt_one [One α] : (a : WithZero α) < 1 ↔ a < 1 := coe_lt_coe
@@ -278,7 +318,10 @@ section Preorder
 
 variable [Preorder α] [Preorder β] {x y : WithZero α} {a b : α}
 
-instance instPreorder : Preorder (WithZero α) := inferInstanceAs <| Preorder (WithBot α)
+instance instPreorder : Preorder (WithZero α) where
+  le_refl x := le_refl (toWithBot x)
+  le_trans x y z := @le_trans (WithBot α) _ (toWithBot x) (toWithBot y) (toWithBot z)
+  lt_iff_le_not_ge x y := @lt_iff_le_not_ge (WithBot α) _ (toWithBot x) (toWithBot y)
 
 instance instMulLeftMono [Mul α] [MulLeftMono α] :
     MulLeftMono (WithZero α) := by
@@ -371,8 +414,9 @@ end Preorder
 section PartialOrder
 variable [PartialOrder α]
 
-instance instPartialOrder : PartialOrder (WithZero α) :=
-  inferInstanceAs <| PartialOrder (WithBot α)
+instance instPartialOrder : PartialOrder (WithZero α) where
+  le_antisymm x y hxy hyx := toWithBot.injective <|
+    @le_antisymm (WithBot α) _ (toWithBot x) (toWithBot y) hxy hyx
 
 instance instMulLeftReflectLT [Mul α] [MulLeftReflectLT α] :
     MulLeftReflectLT (WithZero α) := by

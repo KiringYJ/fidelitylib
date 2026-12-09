@@ -5,7 +5,7 @@ Authors: Yury Kudryashov
 -/
 module
 
-public import Mathlib.Algebra.BigOperators.Option
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Analysis.BoxIntegral.Box.Basic
 public import Mathlib.Data.Set.Pairwise.Lattice
 
@@ -355,25 +355,31 @@ theorem biUnion_assoc (πi : ∀ J, Prepartition J) (πi' : Box ι → ∀ J : B
     refine ⟨J₂, hJ₂, J₁, hJ₁, ?_⟩
     rwa [π.biUnionIndex_of_mem hJ₂ hJ₁] at hJ
 
-set_option backward.isDefEq.respectTransparency false in
 /-- Create a `BoxIntegral.Prepartition` from a collection of possibly empty boxes by filtering out
 the empty one if it exists. -/
 def ofWithBot (boxes : Finset (WithBot (Box ι)))
     (le_of_mem : ∀ J ∈ boxes, (J : WithBot (Box ι)) ≤ I)
     (pairwise_disjoint : Set.Pairwise (boxes : Set (WithBot (Box ι))) Disjoint) :
-    Prepartition I where
-  boxes := Finset.eraseNone boxes
-  le_of_mem' J hJ := by
-    rw [mem_eraseNone] at hJ
-    simpa only [WithBot.some_eq_coe, WithBot.coe_le_coe] using le_of_mem _ hJ
-  pairwiseDisjoint J₁ h₁ J₂ h₂ hne := by
-    simp only [mem_coe, mem_eraseNone] at h₁ h₂
-    exact Box.disjoint_coe.1 (pairwise_disjoint h₁ h₂ (mt Option.some_inj.1 hne))
+    Prepartition I := by
+  letI : DecidablePred (· ≠ (⊥ : WithBot (Box ι))) :=
+    WithBot.recBotCoe (isFalse fun h => h rfl) (fun _ => isTrue WithBot.coe_ne_bot)
+  let nonemptyBoxes := (boxes.subtype (· ≠ ⊥)).map Equiv.withBotSubtypeNe.toEmbedding
+  have mem_nonemptyBoxes (J : Box ι) : J ∈ nonemptyBoxes ↔ (J : WithBot (Box ι)) ∈ boxes := by
+    simp only [nonemptyBoxes, Finset.mem_map_equiv, Finset.mem_subtype]
+    rfl
+  exact
+    { boxes := nonemptyBoxes
+      le_of_mem' := fun J hJ => WithBot.coe_le_coe.1 (le_of_mem _ ((mem_nonemptyBoxes J).1 hJ))
+      pairwiseDisjoint := by
+        intro J₁ h₁ J₂ h₂ hne
+        simp only [mem_coe, mem_nonemptyBoxes] at h₁ h₂
+        exact Box.disjoint_coe.1 (pairwise_disjoint h₁ h₂ (mt WithBot.coe_inj.1 hne)) }
 
 @[simp]
 theorem mem_ofWithBot {boxes : Finset (WithBot (Box ι))} {h₁ h₂} :
-    J ∈ (ofWithBot boxes h₁ h₂ : Prepartition I) ↔ (J : WithBot (Box ι)) ∈ boxes :=
-  mem_eraseNone
+    J ∈ (ofWithBot boxes h₁ h₂ : Prepartition I) ↔ (J : WithBot (Box ι)) ∈ boxes := by
+  simp only [ofWithBot, Prepartition.mem_mk, Finset.mem_map_equiv, Finset.mem_subtype]
+  rfl
 
 set_option backward.isDefEq.respectTransparency false in
 @[simp]
@@ -382,19 +388,17 @@ theorem iUnion_ofWithBot (boxes : Finset (WithBot (Box ι)))
     (pairwise_disjoint : Set.Pairwise (boxes : Set (WithBot (Box ι))) Disjoint) :
     (ofWithBot boxes le_of_mem pairwise_disjoint).iUnion = ⋃ J ∈ boxes, ↑J := by
   suffices ⋃ (J : Box ι) (_ : ↑J ∈ boxes), ↑J = ⋃ J ∈ boxes, (J : Set (ι → ℝ)) by
-    simpa [ofWithBot, Prepartition.iUnion]
+    simpa only [Prepartition.iUnion, mem_ofWithBot]
   simp only [← Box.biUnion_coe_eq_coe, @iUnion_comm _ _ (Box ι), @iUnion_comm _ _ (@Eq _ _ _),
     iUnion_iUnion_eq_right]
 
-set_option backward.isDefEq.respectTransparency false in
 theorem ofWithBot_le {boxes : Finset (WithBot (Box ι))}
     {le_of_mem : ∀ J ∈ boxes, (J : WithBot (Box ι)) ≤ I}
     {pairwise_disjoint : Set.Pairwise (boxes : Set (WithBot (Box ι))) Disjoint}
     (H : ∀ J ∈ boxes, J ≠ ⊥ → ∃ J' ∈ π, J ≤ ↑J') :
     ofWithBot boxes le_of_mem pairwise_disjoint ≤ π := by
-  have : ∀ J : Box ι, ↑J ∈ boxes → ∃ J' ∈ π, J ≤ J' := fun J hJ => by
-    simpa only [WithBot.coe_le_coe] using H J hJ WithBot.coe_ne_bot
-  simpa [ofWithBot, le_def]
+  intro J hJ
+  simpa only [WithBot.coe_le_coe] using H J (mem_ofWithBot.1 hJ) WithBot.coe_ne_bot
 
 theorem le_ofWithBot {boxes : Finset (WithBot (Box ι))}
     {le_of_mem : ∀ J ∈ boxes, (J : WithBot (Box ι)) ≤ I}
@@ -419,8 +423,21 @@ theorem sum_ofWithBot {M : Type*} [AddCommMonoid M] (boxes : Finset (WithBot (Bo
     (le_of_mem : ∀ J ∈ boxes, (J : WithBot (Box ι)) ≤ I)
     (pairwise_disjoint : Set.Pairwise (boxes : Set (WithBot (Box ι))) Disjoint) (f : Box ι → M) :
     (∑ J ∈ (ofWithBot boxes le_of_mem pairwise_disjoint).boxes, f J) =
-      ∑ J ∈ boxes, Option.elim' 0 f J :=
-  Finset.sum_eraseNone _ _
+      ∑ J ∈ boxes, WithBot.recBotCoe 0 f J := by
+  let π := ofWithBot boxes le_of_mem pairwise_disjoint
+  let e : Box ι ↪ WithBot (Box ι) := ⟨(↑), WithBot.coe_injective⟩
+  let g : WithBot (Box ι) → M := WithBot.recBotCoe 0 f
+  calc
+    _ = ∑ J ∈ π.boxes.map e, g J := (Finset.sum_map _ _ _).symm
+    _ = _ := by
+      refine Finset.sum_subset ?_ ?_
+      · intro K hK
+        obtain ⟨J, hJ, rfl⟩ := Finset.mem_map.1 hK
+        exact mem_ofWithBot.1 hJ
+      · intro J hJ hnot
+        induction J with
+        | bot => rfl
+        | coe J => exact (hnot (Finset.mem_map.2 ⟨J, mem_ofWithBot.2 hJ, rfl⟩)).elim
 
 open scoped Classical in
 /-- Restrict a prepartition to a box. -/
@@ -455,17 +472,17 @@ theorem restrict_mono {π₁ π₂ : Prepartition I} (Hle : π₁ ≤ π₂) : �
 theorem monotone_restrict : Monotone fun π : Prepartition I => restrict π J :=
   fun _ _ => restrict_mono
 
-set_option backward.isDefEq.respectTransparency false in
 /-- Restricting to a larger box does not change the set of boxes. We cannot claim equality
 of prepartitions because they have different types. -/
 theorem restrict_boxes_of_le (π : Prepartition I) (h : I ≤ J) : (π.restrict J).boxes = π.boxes := by
-  classical
-  simp only [restrict, ofWithBot, eraseNone_eq_biUnion]
-  refine Finset.image_biUnion.trans ?_
-  refine (Finset.biUnion_congr rfl ?_).trans Finset.biUnion_singleton_eq_self
-  intro J' hJ'
-  rw [inf_of_le_right, ← WithBot.some_eq_coe, Option.toFinset_some]
-  exact WithBot.coe_le_coe.2 ((π.le_of_mem hJ').trans h)
+  ext K
+  simp only [mem_boxes, mem_restrict]
+  constructor
+  · rintro ⟨J', hJ', hK⟩
+    rw [inf_of_le_right (WithBot.coe_le_coe.2 ((π.le_of_mem hJ').trans h))] at hK
+    exact (WithBot.coe_inj.1 hK).symm ▸ hJ'
+  · intro hK
+    exact ⟨K, hK, (inf_of_le_right (WithBot.coe_le_coe.2 ((π.le_of_mem hK).trans h))).symm⟩
 
 @[simp]
 theorem restrict_self : π.restrict I = π :=

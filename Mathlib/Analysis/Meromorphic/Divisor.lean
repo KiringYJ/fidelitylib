@@ -262,9 +262,8 @@ theorem divisor_const (e : E) {hf : MeromorphicOn (fun _ ↦ e) U}
   · have := h x hx
     have h₂ := coe_divisor_apply hf hx (h := h)
     rw [meromorphicOrderAt_const] at this h₂
-    split_ifs at this h₂ with he
-    · exact absurd rfl this
-    · exact_mod_cast h₂
+    split_ifs at this h₂
+    exact_mod_cast h₂
   · simp [Function.locallyFinsuppWithin.apply_eq_zero_of_notMem _ hx]
 
 /--

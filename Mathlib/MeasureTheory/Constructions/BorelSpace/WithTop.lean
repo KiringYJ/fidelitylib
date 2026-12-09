@@ -73,9 +73,12 @@ lemma _root_.Measurable.untopA {α} {mα : SigmaAlgebra α} [Nonempty ι]
     Measurable (fun x ↦ (f x).untopA) := hf.untopD _
 
 /-- Measurable equivalence between `WithTop ι` and `ι ⊕ Unit`. -/
-def measurableEquivSum : WithTop ι ≃ᵐ ι ⊕ Unit :=
-  { Equiv.optionEquivSumPUnit ι with
-    measurable_toFun := measurable_of_measurable_comp_coe measurable_inl
-    measurable_invFun := measurable_fun_sum measurable_coe (@measurable_const _ Unit _ _ ⊤) }
+def measurableEquivSum : WithTop ι ≃ᵐ ι ⊕ Unit where
+  toFun := recTopCoe (Sum.inr ()) Sum.inl
+  invFun := Sum.elim (↑) (fun _ => ⊤)
+  left_inv x := by cases x <;> rfl
+  right_inv := by rintro (x | ⟨⟩) <;> rfl
+  measurable_toFun := measurable_of_measurable_comp_coe measurable_inl
+  measurable_invFun := measurable_fun_sum measurable_coe (@measurable_const _ Unit _ _ ⊤)
 
 end WithTop

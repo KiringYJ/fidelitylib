@@ -196,7 +196,7 @@ variable [Preorder α] [DecidableLT α] {l : List α} {a m : α}
 /-- `minimum l` returns a `WithTop α`, the smallest element of `l` for nonempty lists, and `⊤` for
 `[]` -/]
 def maximum (l : List α) : WithBot α :=
-  argmax id l
+  (argmax id l).elim ⊥ WithBot.some
 
 @[to_dual (attr := simp)]
 theorem maximum_nil : maximum ([] : List α) = ⊥ :=
@@ -207,16 +207,28 @@ theorem maximum_singleton (a : α) : maximum [a] = a :=
   rfl
 
 @[to_dual]
-theorem maximum_mem {l : List α} {m : α} : (maximum l : WithTop α) = m → m ∈ l :=
-  argmax_mem
+theorem maximum_mem {l : List α} {m : α} : (maximum l : WithBot α) = m → m ∈ l := by
+  cases h : argmax id l with
+  | none => simp [maximum, h]
+  | some b =>
+    simp only [maximum, h, Option.elim_some, WithBot.coe_inj]
+    rintro rfl
+    exact argmax_mem h
 
 @[to_dual (attr := simp)]
-theorem maximum_eq_bot {l : List α} : l.maximum = ⊥ ↔ l = [] :=
-  argmax_eq_none
+theorem maximum_eq_bot {l : List α} : l.maximum = ⊥ ↔ l = [] := by
+  rw [← argmax_eq_none (f := id), maximum]
+  cases argmax id l <;> simp
 
 @[to_dual not_lt_minimum_of_mem]
-theorem not_maximum_lt_of_mem : a ∈ l → (maximum l : WithBot α) = m → ¬m < a :=
-  not_lt_of_mem_argmax
+theorem not_maximum_lt_of_mem : a ∈ l → (maximum l : WithBot α) = m → ¬m < a := by
+  intro ha
+  cases h : argmax id l with
+  | none => simp [maximum, h]
+  | some b =>
+    simp only [maximum, h, Option.elim_some, WithBot.coe_inj]
+    rintro rfl
+    exact not_lt_of_mem_argmax ha h
 
 @[to_dual not_lt_minimum_of_mem']
 theorem not_maximum_lt_of_mem' (ha : a ∈ l) : ¬maximum l < (a : WithBot α) := by
@@ -228,17 +240,24 @@ section LinearOrder
 
 variable [LinearOrder α] {l : List α} {a m : α}
 
-set_option backward.isDefEq.respectTransparency false in
 @[to_dual]
 theorem maximum_concat (a : α) (l : List α) : maximum (l ++ [a]) = max (maximum l) a := by
   simp only [maximum, argmax_concat, id]
-  cases argmax id l
-  · exact (max_eq_right bot_le).symm
-  · simp [WithBot.some_eq_coe, max_def_lt, WithBot.coe_lt_coe]
+  cases argmax id l with
+  | none => exact (max_eq_right bot_le).symm
+  | some b =>
+    simp only [Option.elim_some, max_def_lt, WithBot.coe_lt_coe]
+    split_ifs <;> rfl
 
 @[to_dual minimum_le_of_mem]
-theorem le_maximum_of_mem : a ∈ l → (maximum l : WithBot α) = m → a ≤ m :=
-  le_of_mem_argmax
+theorem le_maximum_of_mem : a ∈ l → (maximum l : WithBot α) = m → a ≤ m := by
+  intro ha
+  cases h : argmax id l with
+  | none => simp [maximum, h]
+  | some b =>
+    simp only [maximum, h, Option.elim_some, WithBot.coe_inj]
+    rintro rfl
+    exact le_of_mem_argmax ha h
 
 @[to_dual minimum_le_of_mem']
 theorem le_maximum_of_mem' (ha : a ∈ l) : (a : WithBot α) ≤ maximum l :=
@@ -267,10 +286,12 @@ theorem maximum_le_of_forall_le {b : WithBot α} (h : ∀ a ∈ l, a ≤ b) : l.
 theorem maximum_mono {l₁ l₂ : List α} (h : l₁ ⊆ l₂) : l₁.maximum ≤ l₂.maximum :=
   maximum_le_of_forall_le fun _ ↦ (le_maximum_of_mem' <| h ·)
 
-set_option backward.isDefEq.respectTransparency false in
 @[to_dual]
 theorem maximum_eq_coe_iff : maximum l = m ↔ m ∈ l ∧ ∀ a ∈ l, a ≤ m := by
-  rw [maximum, ← WithBot.some_eq_coe, argmax_eq_some_iff]
+  have h : maximum l = m ↔ argmax id l = some m := by
+    simp only [maximum]
+    cases argmax id l <;> simp
+  rw [h, argmax_eq_some_iff]
   simp only [id_eq, and_congr_right_iff, and_iff_left_iff_imp]
   intro _ h a hal hma
   rw [_root_.le_antisymm hma (h a hal)]

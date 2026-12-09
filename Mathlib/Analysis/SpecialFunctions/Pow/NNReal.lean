@@ -509,8 +509,8 @@ namespace ENNReal
 for `0` and `⊤` (i.e., `0 ^ x = 0` for `x > 0`, `1` for `x = 0` and `⊤` for `x < 0`, and
 `⊤ ^ x = (0 ^ x)⁻¹`). -/
 noncomputable def rpow : ℝ≥0∞ → ℝ → ℝ≥0∞
-  | some x, y => if x = 0 ∧ y < 0 then ⊤ else (x ^ y : ℝ≥0)
-  | none, y => if 0 < y then ⊤ else if y = 0 then 1 else 0
+  | (x : ℝ≥0), y => if x = 0 ∧ y < 0 then ⊤ else (x ^ y : ℝ≥0)
+  | ⊤, y => if 0 < y then ⊤ else if y = 0 then 1 else 0
 
 noncomputable instance : Pow ℝ≥0∞ ℝ :=
   ⟨rpow⟩
@@ -519,16 +519,20 @@ noncomputable instance : Pow ℝ≥0∞ ℝ :=
 theorem rpow_eq_pow (x : ℝ≥0∞) (y : ℝ) : rpow x y = x ^ y :=
   rfl
 
-@[simp]
-theorem rpow_zero {x : ℝ≥0∞} : x ^ (0 : ℝ) = 1 := by
-  cases x <;>
-    · dsimp only [(· ^ ·), Pow.pow, rpow]
-      simp [← none_eq_top]
-
-theorem rpow_zero_pos (x : ℝ≥0∞) : 0 < x ^ (0 : ℝ) := by rw [rpow_zero]; exact one_pos
-
 theorem top_rpow_def (y : ℝ) : (⊤ : ℝ≥0∞) ^ y = if 0 < y then ⊤ else if y = 0 then 1 else 0 :=
   rfl
+
+theorem coe_rpow_def (x : ℝ≥0) (y : ℝ) :
+    (x : ℝ≥0∞) ^ y = if x = 0 ∧ y < 0 then ⊤ else ↑(x ^ y) :=
+  rfl
+
+@[simp]
+theorem rpow_zero {x : ℝ≥0∞} : x ^ (0 : ℝ) = 1 := by
+  cases x with
+  | top => simp [top_rpow_def]
+  | coe r => simp [coe_rpow_def]
+
+theorem rpow_zero_pos (x : ℝ≥0∞) : 0 < x ^ (0 : ℝ) := by rw [rpow_zero]; exact one_pos
 
 @[simp]
 theorem top_rpow_of_pos {y : ℝ} (h : 0 < y) : (⊤ : ℝ≥0∞) ^ y = ⊤ := by simp [top_rpow_def, h]
@@ -539,14 +543,12 @@ theorem top_rpow_of_neg {y : ℝ} (h : y < 0) : (⊤ : ℝ≥0∞) ^ y = 0 := by
 
 @[simp]
 theorem zero_rpow_of_pos {y : ℝ} (h : 0 < y) : (0 : ℝ≥0∞) ^ y = 0 := by
-  rw [← ENNReal.coe_zero, ← ENNReal.some_eq_coe]
-  dsimp only [(· ^ ·), rpow, Pow.pow]
+  rw [← ENNReal.coe_zero, coe_rpow_def]
   simp [asymm h, ne_of_gt h]
 
 @[simp]
 theorem zero_rpow_of_neg {y : ℝ} (h : y < 0) : (0 : ℝ≥0∞) ^ y = ⊤ := by
-  rw [← ENNReal.coe_zero, ← ENNReal.some_eq_coe]
-  dsimp only [(· ^ ·), rpow, Pow.pow]
+  rw [← ENNReal.coe_zero, coe_rpow_def]
   simp [h]
 
 theorem zero_rpow_def (y : ℝ) : (0 : ℝ≥0∞) ^ y = if 0 < y then 0 else if y = 0 then 1 else ⊤ := by
@@ -563,9 +565,7 @@ theorem zero_rpow_mul_self (y : ℝ) : (0 : ℝ≥0∞) ^ y * (0 : ℝ≥0∞) ^
 
 @[norm_cast]
 theorem coe_rpow_of_ne_zero {x : ℝ≥0} (h : x ≠ 0) (y : ℝ) : (↑(x ^ y) : ℝ≥0∞) = x ^ y := by
-  rw [← ENNReal.some_eq_coe]
-  dsimp only [(· ^ ·), Pow.pow, rpow]
-  simp [h]
+  simp [coe_rpow_def, h]
 
 @[norm_cast]
 theorem coe_rpow_of_nonneg (x : ℝ≥0) {y : ℝ} (h : 0 ≤ y) : ↑(x ^ y) = (x : ℝ≥0∞) ^ y := by
@@ -574,10 +574,6 @@ theorem coe_rpow_of_nonneg (x : ℝ≥0) {y : ℝ} (h : 0 ≤ y) : ↑(x ^ y) = 
     · simp [hx, H.symm]
     · simp [hx, zero_rpow_of_pos H, NNReal.zero_rpow (ne_of_gt H)]
   · exact coe_rpow_of_ne_zero hx _
-
-theorem coe_rpow_def (x : ℝ≥0) (y : ℝ) :
-    (x : ℝ≥0∞) ^ y = if x = 0 ∧ y < 0 then ⊤ else ↑(x ^ y) :=
-  rfl
 
 theorem rpow_ofNNReal {M : ℝ≥0} {P : ℝ} (hP : 0 ≤ P) : (M : ℝ≥0∞) ^ P = ↑(M ^ P) := by
   rw [ENNReal.coe_rpow_of_nonneg _ hP, ← ENNReal.rpow_eq_pow]

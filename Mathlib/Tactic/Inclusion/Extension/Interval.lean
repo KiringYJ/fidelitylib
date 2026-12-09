@@ -25,9 +25,8 @@ type represents a possibly unbounded interval with closed endpoints.
 namespace Inclusion
 
 -- local `grind` rules
-attribute [local grind unfold] WithBot.some WithTop.some
 attribute [local grind norm ←] WithBot.coe_zero WithTop.coe_zero
-  WithBot.none_eq_bot WithTop.none_eq_top
+  WithBot.bot_eq WithTop.top_eq
 attribute [local grind norm] WithBot.coe_le_coe WithTop.coe_le_coe
 attribute [local grind =] WithBot.coe_le_iff WithTop.le_coe_iff
 
@@ -210,10 +209,10 @@ theorem Interval.hull_mem_right [LinearOrder α] [LinearOrder β] (f : α ↪o �
 /-- Add two intervals. -/
 def Interval.add [Add α] (I J : Interval α) : Interval α where
   lb := match I.lb, J.lb with
-    | some a, some b => some (a + b)
+    | .some a, .some b => .some (a + b)
     | _, _ => ⊥
   ub := match I.ub, J.ub with
-    | some a, some b => some (a + b)
+    | .some a, .some b => .some (a + b)
     | _, _ => ⊤
 
 @[simp]
@@ -232,11 +231,11 @@ theorem Interval.add_mem [AddZero α] [AddCommMonoid β] [Preorder β] [IsOrdere
 /-- Negate an interval. -/
 def Interval.neg [Neg α] (I : Interval α) : Interval α where
   lb := match I.ub with
-    | some a => some (-a)
-    | ⊤ => ⊥
+    | .some a => .some (-a)
+    | .top => ⊥
   ub := match I.lb with
-    | some a => some (-a)
-    | ⊥ => ⊤
+    | .some a => .some (-a)
+    | .bot => ⊤
 
 theorem Interval.neg_mem [AddGroup α] [AddCommGroup β] [Preorder β] [IsOrderedAddMonoid β]
     (f : α →+ β) {x : β} {I : Interval α} (hx : x ∈ I.map f) : -x ∈ I.neg.map f := by
@@ -245,10 +244,10 @@ theorem Interval.neg_mem [AddGroup α] [AddCommGroup β] [Preorder β] [IsOrdere
 /-- Subtract one interval from another. -/
 def Interval.sub [Sub α] (I J : Interval α) : Interval α where
   lb := match I.lb, J.ub with
-    | some a, some b => some (a - b)
+    | .some a, .some b => .some (a - b)
     | _, _ => ⊥
   ub := match I.ub, J.lb with
-    | some a, some b => some (a - b)
+    | .some a, .some b => .some (a - b)
     | _, _ => ⊤
 
 theorem Interval.sub_eq_add_neg [AddGroup α] (I J : Interval α) : I.sub J = I.add J.neg := by
@@ -260,7 +259,7 @@ theorem Interval.sub_mem [AddGroup α] [AddCommGroup β] [Preorder β] [IsOrdere
   rw [_root_.sub_eq_add_neg, Interval.sub_eq_add_neg]
   exact Interval.add_mem f hx (Interval.neg_mem f hy)
 
-/-- Multiply two finite or infinite interval bounds. -/
+/-- Compute the finite part of an endpoint product, given the finite parts of its factors. -/
 def Interval.mulBound [Mul α] [Zero α] [DecidableEq α] :
     Option α → Option α → Option α
   | some a, some b => some (a * b)
@@ -273,34 +272,58 @@ theorem Interval.map_mulBound_le [Mul α] [Zero α] [DecidableEq α] [LE β]
     (f : α → β) (a b : Option α) {z : β}
     (hmul : ∀ x y, a = some x → b = some y → f (x * y) ≤ z)
     (hzero : (a = none ∧ b = some 0 ∨ a = some 0 ∧ b = none) → f 0 ≤ z) :
-    WithBot.map f (Interval.mulBound a b : WithBot α) ≤ z := by
-  cases a <;> cases b <;>
-    grind [Interval.mulBound, WithBot.map_eq_some_iff, WithBot.le_coe_iff]
+    WithBot.map f ((Interval.mulBound a b).elim ⊥ WithBot.some) ≤ z := by
+  cases a <;> cases b <;> simp_all [Interval.mulBound] <;> split_ifs <;> simp_all
+
+@[local grind =]
+private theorem lowerFinite_eq_some {x : WithBot α} {a : α} :
+    WithBot.recBotCoe none some x = some a ↔ x = ↑a := by
+  cases x <;> simp
+
+@[local grind =]
+private theorem lowerFinite_eq_none {x : WithBot α} :
+    WithBot.recBotCoe none some x = none ↔ x = ⊥ := by
+  cases x <;> simp
+
+@[local grind =]
+private theorem upperFinite_eq_some {x : WithTop α} {a : α} :
+    WithTop.recTopCoe none some x = some a ↔ x = ↑a := by
+  cases x <;> simp
+
+@[local grind =]
+private theorem upperFinite_eq_none {x : WithTop α} :
+    WithTop.recTopCoe none some x = none ↔ x = ⊤ := by
+  cases x <;> simp
 
 /-- Multiply two intervals. -/
 def Interval.mul [Mul α] [Zero α] [LinearOrder α] (I J : Interval α) : Interval α :=
+  let il := WithBot.recBotCoe none some I.lb
+  let iu := WithTop.recTopCoe none some I.ub
+  let jl := WithBot.recBotCoe none some J.lb
+  let ju := WithTop.recTopCoe none some J.ub
+  let lower a b := (Interval.mulBound a b).elim ⊥ WithBot.some
+  let upper a b := (Interval.mulBound a b).elim ⊤ WithTop.some
   if 0 ≤ I.lb then
     if 0 ≤ J.lb then
-      ⟨Interval.mulBound I.lb J.lb, Interval.mulBound I.ub J.ub⟩
+      ⟨lower il jl, upper iu ju⟩
     else if J.ub ≤ 0 then
-      ⟨Interval.mulBound I.ub J.lb, Interval.mulBound I.lb J.ub⟩
+      ⟨lower iu jl, upper il ju⟩
     else
-      ⟨Interval.mulBound I.ub J.lb, Interval.mulBound I.ub J.ub⟩
+      ⟨lower iu jl, upper iu ju⟩
   else if I.ub ≤ 0 then
     if 0 ≤ J.lb then
-      ⟨Interval.mulBound I.lb J.ub, Interval.mulBound I.ub J.lb⟩
+      ⟨lower il ju, upper iu jl⟩
     else if J.ub ≤ 0 then
-      ⟨Interval.mulBound I.ub J.ub, Interval.mulBound I.lb J.lb⟩
+      ⟨lower iu ju, upper il jl⟩
     else
-      ⟨Interval.mulBound I.lb J.ub, Interval.mulBound I.lb J.lb⟩
+      ⟨lower il ju, upper il jl⟩
   else
     if 0 ≤ J.lb then
-      ⟨Interval.mulBound I.lb J.ub, Interval.mulBound I.ub J.ub⟩
+      ⟨lower il ju, upper iu ju⟩
     else if J.ub ≤ 0 then
-      ⟨Interval.mulBound I.ub J.lb, Interval.mulBound I.lb J.lb⟩
+      ⟨lower iu jl, upper il jl⟩
     else
-      ⟨min (Interval.mulBound I.lb J.ub) (Interval.mulBound I.ub J.lb),
-        max (Interval.mulBound I.lb J.lb) (Interval.mulBound I.ub J.ub)⟩
+      ⟨min (lower il ju) (lower iu jl), max (upper il jl) (upper iu ju)⟩
 
 theorem Interval.mul_mem [Mul α] [Zero α] [LinearOrder α] [Ring β] [LinearOrder β]
     [IsStrictOrderedRing β] (f : α ↪o β) (map_zero : f 0 = 0)
@@ -339,7 +362,7 @@ theorem Interval.mul_mem [Mul α] [Zero α] [LinearOrder α] [Ring β] [LinearOr
 def Interval.orderRelFalse (r : α → α → Prop) [DecidableRel r]
     (I J : Interval α) : IntervalBool :=
   match I.lb, J.ub with
-  | some il, some ju => if r il ju then .undetermined else .false
+  | .some il, .some ju => if r il ju then .undetermined else .false
   | _, _ => .undetermined
 
 theorem Interval.orderRelFalse_mem [Preorder β] {r : α → α → Prop} {s : β → β → Prop}
@@ -360,7 +383,7 @@ theorem Interval.orderRelFalse_mem [Preorder β] {r : α → α → Prop} {s : �
 def Interval.orderRel (r : α → α → Prop) [DecidableRel r]
     (I J : Interval α) : IntervalBool :=
   match I.ub, J.lb with
-  | some iu, some jl =>
+  | .some iu, .some jl =>
       if r iu jl then
         .true
       else
@@ -385,15 +408,15 @@ theorem Interval.orderRel_mem [Preorder β] {r : α → α → Prop} {s : β →
 /-- Check if `x ≤ y` is implied (true or false) by `x ∈ I` and `y ∈ J` -/
 def Interval.le [LE α] [DecidableLE α] (I J : Interval α) : IntervalBool :=
   match I.ub, J.lb with
-  | some iu, some jl =>
+  | .some iu, .some jl =>
       if iu ≤ jl then .true
       else
         match I.lb, J.ub with
-        | some il, some ju => if il ≤ ju then .undetermined else .false
+        | .some il, .some ju => if il ≤ ju then .undetermined else .false
         | _, _ => .undetermined
   | _, _ =>
       match I.lb, J.ub with
-      | some il, some ju => if il ≤ ju then .undetermined else .false
+      | .some il, .some ju => if il ≤ ju then .undetermined else .false
       | _, _ => .undetermined
 
 theorem Interval.le_mem [Preorder α] [Preorder β] [DecidableLE α] (f : α ↪o β)
@@ -404,15 +427,15 @@ theorem Interval.le_mem [Preorder α] [Preorder β] [DecidableLE α] (f : α ↪
 /-- Check if `x < y` is implied (true or false) by `x ∈ I` and `y ∈ J`. -/
 def Interval.lt [LT α] [DecidableLT α] (I J : Interval α) : IntervalBool :=
   match I.ub, J.lb with
-  | some iu, some jl =>
+  | .some iu, .some jl =>
       if iu < jl then .true
       else
         match I.lb, J.ub with
-        | some il, some ju => if il < ju then .undetermined else .false
+        | .some il, .some ju => if il < ju then .undetermined else .false
         | _, _ => .undetermined
   | _, _ =>
       match I.lb, J.ub with
-      | some il, some ju => if il < ju then .undetermined else .false
+      | .some il, .some ju => if il < ju then .undetermined else .false
       | _, _ => .undetermined
 
 theorem Interval.lt_mem [Preorder α] [Preorder β] [DecidableLT α] (f : α ↪o β)

@@ -215,22 +215,23 @@ def latToBddLatForgetAdjunction : latToBddLat.{u} ⊣ forget₂ BddLat Lat :=
   Adjunction.mkOfHomEquiv
     { homEquiv X _ :=
         { toFun f := Lat.ofHom
-            { toFun := f ∘ some ∘ some
+            { toFun := fun a => f (↑(a : WithBot X) : WithTop (WithBot X))
               map_sup' := fun a b => (congr_arg f <| by rfl).trans (f.hom.map_sup' _ _)
               map_inf' := fun a b => (congr_arg f <| by rfl).trans (f.hom.map_inf' _ _) }
           invFun f := BddLat.ofHom <| LatticeHom.withTopWithBot' f.hom
           left_inv := fun f =>
-            BddLat.ext fun a =>
-              match a with
-              | none => f.hom.map_top'.symm
-              | some none => f.hom.map_bot'.symm
-              | some (some _) => rfl }
+            BddLat.ext fun a => by
+              induction a using WithTop.recTopCoe with
+              | top => exact f.hom.map_top'.symm
+              | coe a =>
+                induction a using WithBot.recBotCoe with
+                | bot => exact f.hom.map_bot'.symm
+                | coe a => rfl }
       homEquiv_naturality_left_symm := fun _ _ =>
-        BddLat.ext fun a =>
-          match a with
-          | none => rfl
-          | some none => rfl
-          | some (some _) => rfl
+        BddLat.ext fun a => by
+          induction a using WithTop.recTopCoe with
+          | top => rfl
+          | coe a => cases a <;> rfl
       homEquiv_naturality_right := fun _ _ => Lat.ext fun _ => rfl }
 
 /-- `latToBddLat` and `OrderDual` commute. -/

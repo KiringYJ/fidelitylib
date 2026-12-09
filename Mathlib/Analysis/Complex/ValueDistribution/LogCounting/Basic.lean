@@ -424,8 +424,8 @@ noncomputable def logCounting (hf : Meromorphic f := by fun_prop_default)
       value_distribution_frequently_ne) :
     ℝ → ℝ :=
   match a, ha with
-  | none, _ => (poleDivisor f univ hf.meromorphicOn).logCounting
-  | some a₀, ha => (divisor (f · - a₀) univ (hf := (hf.fun_sub (.const a₀)).meromorphicOn)
+  | ⊤, _ => (poleDivisor f univ hf.meromorphicOn).logCounting
+  | (a₀ : E), ha => (divisor (f · - a₀) univ (hf := (hf.fun_sub (.const a₀)).meromorphicOn)
       fun z _ ↦ (frequently_coe_ne_coe_iff (hf z)).1 (ha z))⁺.logCounting
 
 /--

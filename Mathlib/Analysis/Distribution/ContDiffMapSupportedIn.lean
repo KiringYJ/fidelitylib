@@ -288,7 +288,7 @@ protected def of_support_subset {f : E → F} (hf : ContDiff ℝ n f) (hsupp : s
 protected theorem bounded_iteratedFDeriv (f : 𝓓^{n}_{K}(E, F)) {i : ℕ} (hi : i ≤ n) :
     ∃ C, ∀ x, ‖iteratedFDeriv ℝ i f x‖ ≤ C :=
   Continuous.bounded_above_of_compact_support
-    (f.contDiff.continuous_iteratedFDeriv <| (WithTop.le_coe rfl).mpr hi)
+    (f.contDiff.continuous_iteratedFDeriv <| WithTop.coe_le_coe.mpr hi)
     (f.hasCompactSupport.iteratedFDeriv i)
 
 protected theorem iteratedFDeriv_zero_on_compl (f : 𝓓^{n}_{K}(E, F)) {i : ℕ} :

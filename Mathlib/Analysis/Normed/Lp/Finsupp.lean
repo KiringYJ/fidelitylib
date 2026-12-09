@@ -23,9 +23,8 @@ L^p metric.
 
 ## TODO
 
-Allow the L^∞ metric too. Currently, there is no easy way to perform the proofs:
-`match` on `ℝ≥0∞` exposes the underlying `Option` and `induction p using ENNReal.recTopCoe` in the
-`EMetricSpace` instance chokes on the `PseudoEMetricSpace` one.
+Allow the L^∞ metric too. Induction on `p` using `ENNReal.recTopCoe` in the
+`EMetricSpace` instance has to account for its dependence on the `PseudoEMetricSpace` instance.
 -/
 
 open scoped ENNReal NNReal

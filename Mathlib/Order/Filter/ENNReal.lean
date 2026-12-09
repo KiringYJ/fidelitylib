@@ -251,7 +251,7 @@ lemma ofReal_limsup {u : α → ℝ}
   rw [limsup_le_iff, limsup_le_iff]
   constructor
   · rintro h (_ | x) hx
-    · simp
+    · exact .of_forall fun _ => ofReal_lt_top
     filter_upwards [h x (by simpa using hx)] with a ha
     obtain ha₀ | ha₀ := le_total (u a) 0
     · simpa [ofReal_of_nonpos, *] using hx.bot_lt
@@ -290,7 +290,7 @@ lemma toReal_limsup {u : α → ℝ≥0∞} (h₁ : ∀ᶠ a in f, u a ≠ ∞)
     filter_upwards [h (.ofReal x) (by simpa [this] using hx)] with i hi
     exact toReal_lt_of_lt_ofReal hi
   · rintro h (_ | x) hx
-    · simpa [lt_top_iff_ne_top]
+    · exact h₁.mono fun _ ha => lt_top_iff_ne_top.2 ha
     filter_upwards [h₁, h x (by simpa [ofReal_lt_coe_iff hr] using hx)] with i hi
     simp [← lt_ofReal_iff_toReal_lt hi]
   obtain ⟨x, hx⟩ := h₂

@@ -49,8 +49,11 @@ theorem ENat.measurable_iff {α : Type*} [SigmaAlgebra α] {f : α → ℕ∞} :
   refine ⟨fun hf n ↦ hf <| measurableSet_singleton _, fun h ↦ measurable_to_countable' fun n ↦ ?_⟩
   cases n with
   | top =>
-    rw [← WithTop.none_eq_top, ← compl_range_some, preimage_compl, ← iUnion_singleton_eq_range,
-      preimage_iUnion]
+    have htop : ({⊤} : Set ℕ∞) = (range ((↑) : ℕ → ℕ∞))ᶜ := by
+      ext n
+      simp only [mem_singleton_iff, mem_compl_iff, mem_range, not_exists]
+      exact WithTop.eq_top_iff_forall_ne
+    rw [htop, preimage_compl, ← iUnion_singleton_eq_range, preimage_iUnion]
     exact .compl <| .iUnion h
   | coe n => exact h n
 

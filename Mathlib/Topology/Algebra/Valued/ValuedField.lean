@@ -330,8 +330,10 @@ noncomputable def extensionValuation : Valuation (hat K) Γ₀ where
     apply Completion.induction_on₂ x y
       (p := fun x y => extension (x + y) ≤ extension x ∨ extension (x + y) ≤ extension y)
     · have cont : Continuous (Valued.extension : hat K → _) := Valued.continuous_extension
-      exact (isClosed_le (by fun_prop) <| cont.comp continuous_fst).union
-          (isClosed_le (by fun_prop) <| cont.comp continuous_snd)
+      have c : Continuous fun p : hat K × hat K => Valued.extension (p.1 + p.2) :=
+        cont.comp (continuous_fst.add continuous_snd)
+      exact (isClosed_le (α := ValueGroup₀ (.ofClass hv.v)) c (cont.comp continuous_fst)).union
+        (isClosed_le (α := ValueGroup₀ (.ofClass hv.v)) c (cont.comp continuous_snd))
     · intro x y
       norm_cast
       exact le_max_iff.mp (v.restrict.map_add x y)

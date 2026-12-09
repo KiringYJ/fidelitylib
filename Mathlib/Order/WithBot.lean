@@ -21,7 +21,7 @@ Adding a `bot` or a `top` to an order.
 
 ## Main declarations
 
-* `With<Top/Bot> α`: Equips `Option α` with the order on `α` plus `none` as the top/bottom element.
+* `With<Top/Bot> α`: Adjoins a fresh top/bottom element to `α` with the extended order.
 
 -/
 
@@ -35,37 +35,40 @@ variable {a b : α}
 
 @[to_dual]
 instance nontrivial [Nonempty α] : Nontrivial (WithBot α) :=
-  inferInstanceAs <| Nontrivial (Option α)
+  let ⟨a⟩ := ‹Nonempty α›
+  ⟨⊥, a, nofun⟩
 
 @[to_dual]
-instance [IsEmpty α] : Unique (WithBot α) :=
-  inferInstanceAs <| Unique (Option α)
+instance [IsEmpty α] : Unique (WithBot α) where
+  default := ⊥
+  uniq
+    | ⊥ => rfl
+    | (a : α) => IsEmpty.elim ‹_› a
 
 open Function
 
 @[to_dual]
 theorem coe_injective : Injective ((↑) : α → WithBot α) :=
-  Option.some_injective _
+  fun _ _ h => WithBot.some.inj h
 
-@[to_dual (attr := simp, norm_cast)]
+@[to_dual (attr := norm_cast)]
 theorem coe_inj : (a : WithBot α) = b ↔ a = b :=
-  Option.some_inj
+  ⟨WithBot.some.inj, congrArg some⟩
 
 @[to_dual]
 protected theorem «forall» {p : WithBot α → Prop} : (∀ x, p x) ↔ p ⊥ ∧ ∀ x : α, p x :=
-  Option.forall
+  ⟨fun h => ⟨h ⊥, fun x => h x⟩, fun ⟨h₁, h₂⟩ => fun
+    | ⊥ => h₁
+    | (a : α) => h₂ a⟩
 
 @[to_dual]
 protected theorem «exists» {p : WithBot α → Prop} : (∃ x, p x) ↔ p ⊥ ∨ ∃ x : α, p x :=
-  Option.exists
-
-@[to_dual]
-theorem none_eq_bot : (none : WithBot α) = (⊥ : WithBot α) :=
-  rfl
-
-@[to_dual]
-theorem some_eq_coe (a : α) : (Option.some a : WithBot α) = (↑a : WithBot α) :=
-  rfl
+  ⟨fun
+    | ⟨⊥, h⟩ => Or.inl h
+    | ⟨(a : α), h⟩ => Or.inr ⟨a, h⟩,
+   fun
+    | Or.inl h => ⟨⊥, h⟩
+    | Or.inr ⟨a, h⟩ => ⟨a, h⟩⟩
 
 @[to_dual (attr := simp)]
 theorem bot_ne_coe : ⊥ ≠ (a : WithBot α) :=
@@ -111,11 +114,12 @@ theorem unbotD_eq_unbotD_iff {d : α} {x y : WithBot α} :
     unbotD d x = unbotD d y ↔ x = y ∨ x = d ∧ y = ⊥ ∨ x = ⊥ ∧ y = d := by
   induction y <;> simp [unbotD_eq_iff, or_comm]
 
-/-- Lift a map `f : α → β` to `WithBot α → WithBot β`. Implemented using `Option.map`. -/
+/-- Lift a map `f : α → β` to `WithBot α → WithBot β`. -/
 @[to_dual
-/-- Lift a map `f : α → β` to `WithTop α → WithTop β`. Implemented using `Option.map`. -/]
-def map (f : α → β) : WithBot α → WithBot β :=
-  Option.map f
+/-- Lift a map `f : α → β` to `WithTop α → WithTop β`. -/]
+def map (f : α → β) : WithBot α → WithBot β
+  | ⊥ => ⊥
+  | (a : α) => f a
 
 @[to_dual (attr := simp)]
 theorem map_bot (f : α → β) : map f ⊥ = ⊥ :=
@@ -127,11 +131,13 @@ theorem map_coe (f : α → β) (a : α) : map f a = f a :=
 
 @[to_dual (attr := simp)]
 lemma map_eq_bot_iff {f : α → β} {a : WithBot α} :
-    map f a = ⊥ ↔ a = ⊥ := Option.map_eq_none_iff
+    map f a = ⊥ ↔ a = ⊥ := by
+  cases a <;> simp
 
 @[to_dual]
 theorem map_eq_some_iff {f : α → β} {y : β} {v : WithBot α} :
-    WithBot.map f v = .some y ↔ ∃ x, v = .some x ∧ f x = y := Option.map_eq_some_iff
+    WithBot.map f v = .some y ↔ ∃ x, v = .some x ∧ f x = y := by
+  cases v <;> simp
 
 @[to_dual]
 theorem some_eq_map_iff {f : α → β} {y : β} {v : WithBot α} :
@@ -139,12 +145,13 @@ theorem some_eq_map_iff {f : α → β} {y : β} {v : WithBot α} :
   cases v <;> simp [eq_comm]
 
 @[to_dual (attr := simp)]
-theorem map_id : map (id : α → α) = id :=
-  Option.map_id
+theorem map_id : map (id : α → α) = id := by
+  funext x
+  cases x <;> rfl
 
 @[to_dual (attr := simp)]
-theorem map_map (h : β → γ) (g : α → β) (a : WithBot α) : map h (map g a) = map (h ∘ g) a :=
-  Option.map_map h g a
+theorem map_map (h : β → γ) (g : α → β) (a : WithBot α) : map h (map g a) = map (h ∘ g) a := by
+  cases a <;> rfl
 
 @[to_dual]
 theorem comp_map (h : β → γ) (g : α → β) (x : WithBot α) : x.map (h ∘ g) = (x.map g).map h :=
@@ -152,18 +159,20 @@ theorem comp_map (h : β → γ) (g : α → β) (x : WithBot α) : x.map (h ∘
 
 @[to_dual (attr := simp)]
 theorem map_comp_map (f : α → β) (g : β → γ) :
-    WithBot.map g ∘ WithBot.map f = WithBot.map (g ∘ f) :=
-  Option.map_comp_map f g
+    WithBot.map g ∘ WithBot.map f = WithBot.map (g ∘ f) := by
+  funext x
+  cases x <;> rfl
 
 @[to_dual]
 theorem map_comm {f₁ : α → β} {f₂ : α → γ} {g₁ : β → δ} {g₂ : γ → δ}
     (h : g₁ ∘ f₁ = g₂ ∘ f₂) (a : α) :
-    map g₁ (map f₁ a) = map g₂ (map f₂ a) :=
-  Option.map_comm h _
+    map g₁ (map f₁ a) = map g₂ (map f₂ a) := by
+  simpa using congrArg (WithBot.some : δ → WithBot δ) (congrFun h a)
 
 @[to_dual]
-theorem map_injective {f : α → β} (Hf : Injective f) : Injective (WithBot.map f) :=
-  Option.map_injective Hf
+theorem map_injective {f : α → β} (Hf : Injective f) : Injective (WithBot.map f) := by
+  intro x y h
+  cases x <;> cases y <;> simp_all [Hf.eq_iff]
 
 /-- The image of a binary function `f : α → β → γ` as a function
 `WithBot α → WithBot β → WithBot γ`.
@@ -174,7 +183,9 @@ Mathematically this should be thought of as the image of the corresponding funct
 `WithTop α → WithTop β → WithTop γ`.
 
 Mathematically this should be thought of as the image of the corresponding function `α × β → γ`. -/]
-def map₂ : (α → β → γ) → WithBot α → WithBot β → WithBot γ := Option.map₂
+def map₂ (f : α → β → γ) : WithBot α → WithBot β → WithBot γ
+  | ⊥, _ => ⊥
+  | (a : α), b => b.map (f a)
 
 @[to_dual] lemma map₂_coe_coe (f : α → β → γ) (a : α) (b : β) : map₂ f a b = f a b := rfl
 
@@ -190,14 +201,16 @@ lemma map₂_coe_right (f : α → β → γ) (a) (b : β) : map₂ f a b = a.ma
 
 @[to_dual (attr := simp)]
 lemma map₂_eq_bot_iff {f : α → β → γ} {a : WithBot α} {b : WithBot β} :
-    map₂ f a b = ⊥ ↔ a = ⊥ ∨ b = ⊥ := Option.map₂_eq_none_iff
+    map₂ f a b = ⊥ ↔ a = ⊥ ∨ b = ⊥ := by
+  cases a <;> cases b <;> simp
 
 @[to_dual]
-lemma ne_bot_iff_exists {x : WithBot α} : x ≠ ⊥ ↔ ∃ a : α, ↑a = x := Option.ne_none_iff_exists
+lemma ne_bot_iff_exists {x : WithBot α} : x ≠ ⊥ ↔ ∃ a : α, ↑a = x := by
+  cases x <;> simp
 
 @[to_dual]
-lemma eq_bot_iff_forall_ne {x : WithBot α} : x = ⊥ ↔ ∀ a : α, ↑a ≠ x :=
-  Option.eq_none_iff_forall_some_ne
+lemma eq_bot_iff_forall_ne {x : WithBot α} : x = ⊥ ↔ ∀ a : α, ↑a ≠ x := by
+  cases x <;> simp
 
 @[to_dual]
 theorem forall_ne_bot {p : WithBot α → Prop} : (∀ x ≠ ⊥, p x) ↔ ∀ x : α, p x := by
@@ -425,10 +438,6 @@ protected theorem le_bot_iff : ∀ {x : WithBot α}, x ≤ ⊥ ↔ x = ⊥
   | (a : α) => by simp [not_coe_le_bot]
   | ⊥ => by simp
 
-@[to_dual le_coe]
-theorem coe_le : ∀ {o : Option α}, b ∈ o → ((a : WithBot α) ≤ o ↔ a ≤ b)
-  | _, rfl => coe_le_coe
-
 @[to_dual le_coe_iff]
 theorem coe_le_iff : a ≤ x ↔ ∃ b : α, x = b ∧ a ≤ b := by simp [le_iff_forall]
 @[to_dual coe_le_iff]
@@ -611,15 +620,15 @@ lemma eq_bot_iff_forall_le [NoBotOrder α] : x = ⊥ ↔ ∀ b : α, x ≤ b := 
 
 @[to_dual forall_le_coe_iff_le]
 lemma forall_coe_le_iff_le [NoBotOrder α] : (∀ a : α, a ≤ x → a ≤ y) ↔ x ≤ y := by
-  obtain _ | a := x
-  · simpa [WithBot.none_eq_bot, eq_bot_iff_forall_le] using! fun a ha ↦ (not_isBot _ ha).elim
-  · exact ⟨fun h ↦ h _ le_rfl, fun hay b ↦ hay.trans'⟩
+  cases x with
+  | bot => simpa [eq_bot_iff_forall_le] using! fun a ha ↦ (not_isBot _ ha).elim
+  | coe a => exact ⟨fun h ↦ h _ le_rfl, fun hay b ↦ hay.trans'⟩
 
 @[to_dual forall_coe_le_iff_le]
 lemma forall_le_coe_iff_le [NoBotOrder α] : (∀ a : α, y ≤ a → x ≤ a) ↔ x ≤ y := by
-  obtain _ | y := y
-  · simp [WithBot.none_eq_bot, eq_bot_iff_forall_le]
-  · exact ⟨fun h ↦ h _ le_rfl, fun hmn a ham ↦ hmn.trans ham⟩
+  cases y with
+  | bot => simp [eq_bot_iff_forall_le]
+  | coe y => exact ⟨fun h ↦ h _ le_rfl, fun hmn a ham ↦ hmn.trans ham⟩
 
 @[to_dual (attr := simp) forall_lt_coe]
 theorem forall_coe_lt {p : WithBot α → Prop} :
@@ -739,8 +748,11 @@ instance _root_.WithTop.distribLattice [DistribLattice α] : DistribLattice (Wit
     simpa [← coe_inf, ← coe_sup] using le_sup_inf
 
 @[to_dual]
-instance decidableEq [DecidableEq α] : DecidableEq (WithBot α) :=
-  inferInstanceAs <| DecidableEq (Option α)
+instance decidableEq [DecidableEq α] : DecidableEq (WithBot α)
+  | ⊥, ⊥ => isTrue rfl
+  | ⊥, (_ : α) => isFalse nofun
+  | (_ : α), ⊥ => isFalse nofun
+  | (a : α), (b : α) => decidable_of_iff (a = b) coe_inj.symm
 
 @[to_dual]
 instance decidableLE [LE α] [DecidableLE α] : DecidableLE (WithBot α)

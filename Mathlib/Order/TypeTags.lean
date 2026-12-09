@@ -8,9 +8,10 @@ module
 public import Mathlib.Order.Notation
 
 /-!
-# Order-related type synonyms
+# Adjoined bottom and top types
 
-In this file we define `WithBot` and `WithTop`.
+In this file we define `WithBot` and `WithTop` as distinct inductive types adjoining a fresh least
+element `⊥` or greatest element `⊤`, respectively.
 -/
 
 @[expose] public section
@@ -18,36 +19,54 @@ In this file we define `WithBot` and `WithTop`.
 variable {α : Type*}
 
 /-- Attach `⊥` to a type. -/
-@[to_dual /-- Attach `⊤` to a type. -/]
-def WithBot (α : Type*) := Option α
+inductive WithBot (α : Type*)
+  /-- The adjoined bottom element. -/
+  | bot : WithBot α
+  /-- An embedded element of `α`. -/
+  | some (a : α) : WithBot α
+
+/-- Attach `⊤` to a type. -/
+@[to_dual existing]
+inductive WithTop (α : Type*)
+  /-- The adjoined top element. -/
+  | top : WithTop α
+  /-- An embedded element of `α`. -/
+  | some (a : α) : WithTop α
+
+attribute [to_dual existing] WithBot.casesOn WithBot.rec
+attribute [coe] WithBot.some WithTop.some
+attribute [-simp] WithBot.bot.sizeOf_spec WithTop.top.sizeOf_spec
 
 instance WithBot.instRepr [Repr α] : Repr (WithBot α) :=
   ⟨fun o _ =>
     match o with
-    | none => "⊥"
-    | some a => "↑" ++ repr a⟩
+    | .bot => "⊥"
+    | .some a => "↑" ++ repr a⟩
 
 @[to_dual existing]
 instance WithTop.instRepr [Repr α] : Repr (WithTop α) :=
   ⟨fun o _ =>
     match o with
-    | none => "⊤"
-    | some a => "↑" ++ repr a⟩
+    | .top => "⊤"
+    | .some a => "↑" ++ repr a⟩
 
 namespace WithBot
-
-/-- The canonical map from `α` into `WithBot α` -/
-@[to_dual (attr := coe, match_pattern) /-- The canonical map from `α` into `WithTop α` -/]
-def some : α → WithBot α :=
-  Option.some
 
 @[to_dual]
 instance coe : Coe α (WithBot α) :=
   ⟨some⟩
 
 @[to_dual]
-instance bot : Bot (WithBot α) :=
-  ⟨none⟩
+instance instBot : Bot (WithBot α) :=
+  ⟨.bot⟩
+
+@[to_dual (attr := simp)]
+theorem bot_eq : (WithBot.bot : WithBot α) = ⊥ :=
+  rfl
+
+@[simp] theorem sizeOf_bot [SizeOf α] : sizeOf (⊥ : WithBot α) = 1 := rfl
+
+@[simp] theorem _root_.WithTop.sizeOf_top [SizeOf α] : sizeOf (⊤ : WithTop α) = 1 := rfl
 
 @[to_dual]
 instance inhabited : Inhabited (WithBot α) :=

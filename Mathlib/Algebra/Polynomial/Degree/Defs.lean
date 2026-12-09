@@ -45,7 +45,7 @@ section Semiring
 variable [Semiring R] {p q r : R[X]}
 
 /-- `degree p` is the degree of the polynomial `p`, i.e. the largest `X`-exponent in `p`.
-`degree p = some n` when `p ≠ 0` and `n` is the highest power of `X` that appears in `p`, otherwise
+`degree p = ↑n` when `p ≠ 0` and `n` is the highest power of `X` that appears in `p`, otherwise
 `degree 0 = ⊥`. -/
 def degree (p : R[X]) : WithBot ℕ :=
   p.support.max
@@ -97,9 +97,8 @@ theorem degree_eq_bot : degree p = ⊥ ↔ p = 0 :=
 theorem degree_ne_bot : degree p ≠ ⊥ ↔ p ≠ 0 := degree_eq_bot.not
 
 theorem degree_eq_natDegree (hp : p ≠ 0) : degree p = (natDegree p : WithBot ℕ) := by
-  let ⟨n, hn⟩ := not_forall.1 (mt Option.eq_none_iff_forall_not_mem.2 (mt degree_eq_bot.1 hp))
-  have hn : degree p = some n := Classical.not_not.1 hn
-  rw [natDegree, hn]; rfl
+  obtain ⟨n, hn⟩ := WithBot.ne_bot_iff_exists.mp (degree_ne_bot.mpr hp)
+  rw [Nat.cast_withBot, natDegree, ← hn, WithBot.unbotD_coe]
 
 theorem degree_eq_iff_natDegree_eq {n : ℕ} (hp : p ≠ 0) :
     p.degree = n ↔ p.natDegree = n := by rw [degree_eq_natDegree hp]; exact WithBot.coe_eq_coe

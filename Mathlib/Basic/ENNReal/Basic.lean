@@ -235,11 +235,7 @@ def recTopCoe {C : ℝ≥0∞ → Sort*} (top : C ∞) (coe : ∀ x : ℝ≥0, C
 
 instance canLift : CanLift ℝ≥0∞ ℝ≥0 ofNNReal (· ≠ ∞) := WithTop.canLift
 
-@[simp] theorem none_eq_top : (none : ℝ≥0∞) = ∞ := rfl
-
-@[simp] theorem some_eq_coe (a : ℝ≥0) : (Option.some a : ℝ≥0∞) = (↑a : ℝ≥0∞) := rfl
-
-@[simp] theorem some_eq_coe' (a : ℝ≥0) : (WithTop.some a : ℝ≥0∞) = (↑a : ℝ≥0∞) := rfl
+@[simp] theorem some_eq_coe (a : ℝ≥0) : (WithTop.some a : ℝ≥0∞) = (↑a : ℝ≥0∞) := rfl
 
 lemma coe_injective : Injective ((↑) : ℝ≥0 → ℝ≥0∞) := WithTop.coe_injective
 
@@ -248,7 +244,7 @@ lemma coe_injective : Injective ((↑) : ℝ≥0 → ℝ≥0∞) := WithTop.coe_
 lemma coe_ne_coe : (p : ℝ≥0∞) ≠ q ↔ p ≠ q := coe_inj.not
 
 theorem range_coe' : range ofNNReal = Iio ∞ := WithTop.range_coe
-theorem range_coe : range ofNNReal = {∞}ᶜ := (isCompl_range_some_none ℝ≥0).symm.compl_eq.symm
+theorem range_coe : range ofNNReal = {∞}ᶜ := range_coe'.trans Iio_top
 
 instance : NNRatCast ℝ≥0∞ where
   nnratCast r := ofNNReal r
@@ -496,12 +492,20 @@ theorem iSup_ne_top [CompleteLattice α] (f : ℝ≥0∞ → α) :
     ⨆ (x) (_ : x ≠ ∞), f x = ⨆ x : ℝ≥0, f x := by rw [iSup_subtype', csupr_ne_top]
 
 theorem iInf_ennreal {α : Type*} [CompleteLattice α] {f : ℝ≥0∞ → α} :
-    ⨅ n, f n = (⨅ n : ℝ≥0, f n) ⊓ f ∞ :=
-  (iInf_option f).trans (inf_comm _ _)
+    ⨅ n, f n = (⨅ n : ℝ≥0, f n) ⊓ f ∞ := by
+  refine le_antisymm (le_inf (le_iInf fun n => iInf_le _ (n : ℝ≥0∞)) (iInf_le _ ∞)) ?_
+  refine le_iInf fun n => ?_
+  cases n with
+  | top => exact inf_le_right
+  | coe n => exact inf_le_left.trans (iInf_le _ n)
 
 theorem iSup_ennreal {α : Type*} [CompleteLattice α] {f : ℝ≥0∞ → α} :
-    ⨆ n, f n = (⨆ n : ℝ≥0, f n) ⊔ f ∞ :=
-  (iSup_option f).trans (sup_comm _ _)
+    ⨆ n, f n = (⨆ n : ℝ≥0, f n) ⊔ f ∞ := by
+  refine le_antisymm (iSup_le fun n => ?_)
+    (sup_le (iSup_le fun n => le_iSup _ (n : ℝ≥0∞)) (le_iSup _ ∞))
+  cases n with
+  | top => exact le_sup_right
+  | coe n => exact (le_iSup (fun r : ℝ≥0 => f r) n).trans le_sup_left
 
 /-- Coercion `ℝ≥0 → ℝ≥0∞` as a `RingHom`. -/
 noncomputable def ofNNRealHom : ℝ≥0 →+* ℝ≥0∞ where

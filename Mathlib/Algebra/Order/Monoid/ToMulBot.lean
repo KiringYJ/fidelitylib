@@ -29,8 +29,10 @@ variable [Add α]
 
 /-- Making an additive monoid multiplicative then adding a zero is the same as adding a bottom
 element then making it multiplicative. -/
-def toMulBot : WithZero (Multiplicative α) ≃* Multiplicative (WithBot α) :=
-  MulEquiv.refl _
+def toMulBot : WithZero (Multiplicative α) ≃* Multiplicative (WithBot α) where
+  toEquiv := toWithBot.trans <| Multiplicative.toAdd.withBotCongr.trans Multiplicative.ofAdd
+  map_mul' a b := by
+    induction a using WithZero.recZeroCoe <;> induction b using WithZero.recZeroCoe <;> rfl
 
 @[simp]
 theorem toMulBot_zero : toMulBot (0 : WithZero (Multiplicative α)) = Multiplicative.ofAdd ⊥ :=
@@ -52,14 +54,17 @@ theorem toMulBot_coe_ofAdd (x : α) :
 
 variable [Preorder α] (a b : WithZero (Multiplicative α))
 
-theorem toMulBot_strictMono : StrictMono (@toMulBot α _) := fun _ _ => id
+@[simp]
+theorem toMulBot_le : toMulBot a ≤ toMulBot b ↔ a ≤ b := by
+  change WithBot.map Multiplicative.toAdd (toWithBot a) ≤
+    WithBot.map Multiplicative.toAdd (toWithBot b) ↔ a ≤ b
+  exact (WithBot.map_le_iff _ Multiplicative.toAdd_le).trans toWithBot_le_toWithBot
 
 @[simp]
-theorem toMulBot_le : toMulBot a ≤ toMulBot b ↔ a ≤ b :=
-  Iff.rfl
+theorem toMulBot_lt : toMulBot a < toMulBot b ↔ a < b := by
+  simp only [lt_iff_le_not_ge, toMulBot_le]
 
-@[simp]
-theorem toMulBot_lt : toMulBot a < toMulBot b ↔ a < b :=
-  Iff.rfl
+theorem toMulBot_strictMono : StrictMono (@toMulBot α _) :=
+  fun a b h ↦ (toMulBot_lt a b).2 h
 
 end WithZero

@@ -210,7 +210,7 @@ theorem leadingCoeff_le_of_forall_abs_le_one {n : ℕ} {P : ℝ[X]}
   case pos hP => simp [hP]
   case neg hP =>
     lift P.degree to ℕ using degree_ne_bot.mpr hP with d hd
-    replace hPdeg : d ≤ n := (WithBot.coe_le rfl).mp hPdeg
+    replace hPdeg : d ≤ n := by simpa only [Nat.cast_withBot, WithBot.coe_le_coe] using hPdeg
     rw [leadingCoeff, natDegree_eq_of_degree_eq_some hd.symm]
     grw [coeff_le_of_forall_abs_le_one (le_of_eq hd.symm) hPbnd, hPdeg]
     norm_num

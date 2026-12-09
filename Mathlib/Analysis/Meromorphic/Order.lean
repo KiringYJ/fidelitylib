@@ -211,8 +211,8 @@ theorem meromorphicOrderAt_ne_top_iff {f : 𝕜 → E} {z₀ : 𝕜} (hf : Merom
         f z = Checked.zpow (z.val - z₀) ((meromorphicOrderAt f z₀ hf).untop₀)
           (fun _ ↦ (sub_ne_zero.mpr z.property).isUnit) • g z :=
   ⟨fun h ↦ (meromorphicOrderAt_eq_int_iff hf).1 (WithTop.coe_untop₀_of_ne_top h).symm,
-    fun h ↦ Option.ne_none_iff_exists'.2
-      ⟨(meromorphicOrderAt f z₀ hf).untopD 0, (meromorphicOrderAt_eq_int_iff hf).2 h⟩⟩
+    fun h ↦ WithTop.ne_top_iff_exists.2
+      ⟨(meromorphicOrderAt f z₀ hf).untopD 0, ((meromorphicOrderAt_eq_int_iff hf).2 h).symm⟩⟩
 
 /--
 The order of a meromorphic function `f` at `z₀` is finite iff `f` does not have

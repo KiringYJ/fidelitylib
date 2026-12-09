@@ -241,8 +241,10 @@ instance Interval.mulOneClass [CommMonoid α] [Preorder α] [IsOrderedMonoid α]
 @[to_additive]
 instance Interval.commMonoid [CommMonoid α] [Preorder α] [IsOrderedMonoid α] :
     CommMonoid (Interval α) where
-  mul_comm := fun _ _ => Option.map₂_comm mul_comm
-  mul_assoc := fun _ _ _ => Option.map₂_assoc mul_assoc
+  mul_comm s t := by
+    cases s <;> cases t <;> simp [← NonemptyInterval.coe_mul_interval, mul_comm]
+  mul_assoc s t u := by
+    cases s <;> cases t <;> cases u <;> simp [← NonemptyInterval.coe_mul_interval, mul_assoc]
 
 namespace NonemptyInterval
 

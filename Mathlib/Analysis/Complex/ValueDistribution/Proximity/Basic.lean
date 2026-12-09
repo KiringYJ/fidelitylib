@@ -64,8 +64,8 @@ noncomputable def proximity (f : ℂ → E) (a : WithTop E) (_hf : Meromorphic f
     (_ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a := by value_distribution_frequently_ne)
     (r : ℝ) (hr : r = 0 → (f 0 : WithTop E) ≠ a := by value_distribution_radius) : ℝ :=
   match a, hr with
-  | none, _ => circleAverage (log⁺ ‖f ·‖) 0 r
-  | some a₀, _ => (2 * π)⁻¹ • intervalIntegral.integralSubtypeOn
+  | ⊤, _ => circleAverage (log⁺ ‖f ·‖) 0 r
+  | (a₀ : E), _ => (2 * π)⁻¹ • intervalIntegral.integralSubtypeOn
       (fun θ : {θ : ℝ | f (circleMap 0 r θ) ≠ a₀} ↦
         log⁺ (Checked.inv ‖f (circleMap 0 r θ.val) - a₀‖
           (norm_ne_zero_iff.mpr (sub_ne_zero.mpr θ.property)).isUnit)) 0 (2 * π)

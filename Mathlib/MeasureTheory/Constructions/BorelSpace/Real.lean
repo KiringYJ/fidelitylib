@@ -216,11 +216,14 @@ theorem measurable_of_measurable_nnreal {f : ℝ≥0∞ → α} (h : Measurable 
     (MeasurableEquiv.ennrealEquivNNReal.symm.measurable_comp_iff.1 h)
 
 /-- `ℝ≥0∞` is `MeasurableEquiv` to `ℝ≥0 ⊕ Unit`. -/
-def ennrealEquivSum : ℝ≥0∞ ≃ᵐ ℝ≥0 ⊕ Unit :=
-  { Equiv.optionEquivSumPUnit ℝ≥0 with
-    measurable_toFun := measurable_of_measurable_nnreal measurable_inl
-    measurable_invFun :=
-      measurable_fun_sum measurable_coe_nnreal_ennreal (@measurable_const ℝ≥0∞ Unit _ _ ∞) }
+def ennrealEquivSum : ℝ≥0∞ ≃ᵐ ℝ≥0 ⊕ Unit where
+  toFun := recTopCoe (Sum.inr ()) Sum.inl
+  invFun := Sum.elim (↑) (fun _ => ∞)
+  left_inv x := by cases x <;> rfl
+  right_inv := by rintro (x | ⟨⟩) <;> rfl
+  measurable_toFun := measurable_of_measurable_nnreal measurable_inl
+  measurable_invFun :=
+    measurable_fun_sum measurable_coe_nnreal_ennreal (@measurable_const ℝ≥0∞ Unit _ _ ∞)
 
 open Function (uncurry)
 

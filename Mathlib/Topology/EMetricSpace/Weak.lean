@@ -17,7 +17,7 @@ public import Mathlib.Topology.Order.WithTop
 
 In this file we show that whenever `some : α → Option α` is an open embedding and `α` is a
 `WeakPseudoEMetricSpace`, then `Option α` is as well in a natural manner. We then use this to prove
-`ℝ≥0` and `EReal` are weak extended metric spaces.
+`ℝ≥0∞` and `EReal` are weak extended metric spaces.
 
 ## Main statements
 
@@ -185,44 +185,88 @@ variable [LinearOrder α] [OrderTopology α]
 /-- If `α` has a linear order topology, `some : α → WithTop α` is an open embedding with respect to
 the order topologies. -/
 @[to_dual]
-theorem WithTop.isOpenEmbedding_some : IsOpenEmbedding (some (α := α)) :=
+theorem WithTop.isOpenEmbedding_some : IsOpenEmbedding (WithTop.some (α := α)) :=
   ⟨WithTop.coe_strictMono.isEmbedding_of_ordConnected (range_coe (α := α) ▸ ordConnected_Iio),
    range_coe (α := α) ▸ isOpen_Iio' ⊤⟩
 
+namespace WithTop
+
 @[to_dual]
-instance [EDist α] : EDist (WithTop α) where
-  edist
-  | ⊤, (x : α) => ∞
-  | ⊤, ⊤ => 0
-  | (x : α), ⊤ => ∞
-  | (x : α), (y : α) => edist x y
+private def equivOption (α : Type u) : WithTop α ≃ Option α where
+  toFun := recTopCoe none Option.some
+  invFun
+    | none => ⊤
+    | Option.some a => ↑a
+  left_inv x := by cases x <;> rfl
+  right_inv x := by cases x <;> rfl
+
+@[to_dual]
+private abbrev optionTopology [TopologicalSpace (WithTop α)] : TopologicalSpace (Option α) :=
+  TopologicalSpace.induced (equivOption α).symm inferInstance
+
+@[to_dual]
+private def optionHomeomorph [TopologicalSpace (WithTop α)] :
+    @Homeomorph (WithTop α) (Option α) inferInstance optionTopology :=
+  letI : TopologicalSpace (Option α) := optionTopology
+  { toEquiv := equivOption α
+    continuous_toFun := continuous_induced_rng.mpr <| by
+      change Continuous ((equivOption α).symm ∘ equivOption α)
+      rw [Equiv.symm_comp_self]
+      exact continuous_id
+    continuous_invFun := continuous_induced_dom }
+
+@[to_dual]
+private theorem isOpenEmbedding_optionSome :
+    @IsOpenEmbedding α (Option α) _ optionTopology Option.some :=
+  letI : TopologicalSpace (Option α) := optionTopology
+  optionHomeomorph.symm.comp_isOpenEmbedding_iff.mp isOpenEmbedding_some
+
+@[to_dual]
+instance _root_.instEDistWithTop [EDist α] : EDist (WithTop α) where
+  edist x y :=
+    let toOption : WithTop α → Option α := recTopCoe none Option.some
+    edist (self := Option.toEDist) (toOption x) (toOption y)
+
+@[to_dual]
+private abbrev weakPseudoEMetricSpaceOption [m : WeakPseudoEMetricSpace α] :
+    WeakPseudoEMetricSpace (WithTop α) :=
+  letI : TopologicalSpace (Option α) := optionTopology
+  WeakPseudoEMetricSpace.IsInducing optionHomeomorph.isInducing
+    (Option.WeakPseudoEMetricSpace.OfIsOpenEmbedding (m := m) (inst := Option.toEDist) rfl
+      isOpenEmbedding_optionSome)
 
 /-- If `α` has a topology induced by a linear order and is a weak pseudo extended metric space,
 so is `WithTop α` -/
 @[to_dual]
-instance instWeakPseudoEMetricSpaceWithTop [m : WeakPseudoEMetricSpace α] :
-    WeakPseudoEMetricSpace (WithTop α) :=
-  letI : TopologicalSpace (Option α) := TopologicalSpace.instWithTopOfOrderTopology
-  letI : WeakPseudoEMetricSpace (Option α) :=
-    Option.WeakPseudoEMetricSpace.OfIsOpenEmbedding (inst := instEDistWithTop) rfl
-    WithTop.isOpenEmbedding_some
-  inferInstanceAs <| WeakPseudoEMetricSpace (Option α)
+instance _root_.instWeakPseudoEMetricSpaceWithTop [m : WeakPseudoEMetricSpace α] :
+    WeakPseudoEMetricSpace (WithTop α) where
+  toEDist := instEDistWithTop
+  edist_self := by exact weakPseudoEMetricSpaceOption.edist_self
+  edist_comm := by exact weakPseudoEMetricSpaceOption.edist_comm
+  edist_triangle := by exact weakPseudoEMetricSpaceOption.edist_triangle
+  topology_le := by exact weakPseudoEMetricSpaceOption.topology_le
+  topology_eq_on_restrict := by exact weakPseudoEMetricSpaceOption.topology_eq_on_restrict
 
 /-- If `α` has a topology induced by a linear order and is a weak extended metric space,
 so is `WithTop α` -/
 @[to_dual]
-instance instWeakEMetricSpaceWithTop [m : WeakEMetricSpace α] : WeakEMetricSpace (WithTop α) :=
-  let : TopologicalSpace (Option α) := TopologicalSpace.instWithTopOfOrderTopology
-  let : WeakEMetricSpace (Option α) := Option.WeakEMetricSpace.OfIsOpenEmbedding
-    (inst := instEDistWithTop) rfl WithTop.isOpenEmbedding_some
-  inferInstanceAs <| WeakEMetricSpace (Option α)
+instance _root_.instWeakEMetricSpaceWithTop [m : WeakEMetricSpace α] :
+    WeakEMetricSpace (WithTop α) where
+  toWeakPseudoEMetricSpace := instWeakPseudoEMetricSpaceWithTop
+  eq_of_edist_eq_zero {x y} h := by
+    let : TopologicalSpace (Option α) := optionTopology
+    let mOption := Option.WeakEMetricSpace.OfIsOpenEmbedding (m := m) (inst := Option.toEDist) rfl
+      isOpenEmbedding_optionSome
+    exact (equivOption α).injective (mOption.eq_of_edist_eq_zero h)
+
+end WithTop
 
 open scoped OnePoint in
 instance [EDist α] : EDist (OnePoint α) where
   edist
-  | ∞, (x : α) => none
+  | ∞, (x : α) => ⊤
   | ∞, ∞ => 0
-  | (x : α), ∞ => none
+  | (x : α), ∞ => ⊤
   | (x : α), (y : α) => edist x y
 
 /-- The one point compactification of a weak pseudo extended metric space is again a weak pseudo

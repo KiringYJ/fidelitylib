@@ -752,20 +752,23 @@ variable [LE α]
 
 namespace WithBot
 
-set_option backward.isDefEq.respectTransparency false in
 /-- `WithBot α` is order-isomorphic to `PUnit ⊕ₗ α`, by sending `⊥` to `Unit` and `↑a` to
 `a`. -/
-def orderIsoPUnitSumLex : WithBot α ≃o PUnit ⊕ₗ α :=
-  ⟨(Equiv.optionEquivSumPUnit α).trans <| (Equiv.sumComm _ _).trans toLex, fun {a b} => by
-    simp only [Equiv.optionEquivSumPUnit, Option.elim, Equiv.trans_apply, Equiv.coe_fn_mk,
-      Equiv.sumComm_apply, swap, Lex.toLex_le_toLex, le_refl]
-    cases a <;> cases b
-    · simp only [elim_inr, lex_inl_inl, bot_le]
-    · simp only [elim_inr, elim_inl, Lex.sep, bot_le]
-    · simp only [elim_inl, elim_inr, lex_inr_inl, false_iff]
-      exact not_coe_le_bot _
-    · simp only [elim_inl, lex_inr_inr, coe_le_coe]
-  ⟩
+def orderIsoPUnitSumLex : WithBot α ≃o PUnit ⊕ₗ α where
+  toFun
+    | ⊥ => toLex (inl PUnit.unit)
+    | (a : α) => toLex (inr a)
+  invFun x := match ofLex x with
+    | inl _ => ⊥
+    | inr a => a
+  left_inv x := by cases x <;> rfl
+  right_inv x := by
+    obtain ⟨x, rfl⟩ := toLex.surjective x
+    cases x with
+    | inl u => cases u; rfl
+    | inr a => rfl
+  map_rel_iff' {a b} := by
+    cases a <;> cases b <;> simp [Lex.sep]
 
 @[simp]
 theorem orderIsoPUnitSumLex_bot : @orderIsoPUnitSumLex α _ ⊥ = toLex (inl PUnit.unit) :=
@@ -788,19 +791,23 @@ end WithBot
 
 namespace WithTop
 
-set_option backward.isDefEq.respectTransparency false in
 /-- `WithTop α` is order-isomorphic to `α ⊕ₗ PUnit`, by sending `⊤` to `Unit` and `↑a` to
 `a`. -/
-def orderIsoSumLexPUnit : WithTop α ≃o α ⊕ₗ PUnit :=
-  ⟨(Equiv.optionEquivSumPUnit α).trans toLex, fun {a b} => by
-    simp only [Equiv.optionEquivSumPUnit, Option.elim, Equiv.trans_apply, Equiv.coe_fn_mk,
-      Lex.toLex_le_toLex, le_refl]
-    cases a <;> cases b
-    · simp only [lex_inr_inr, le_top]
-    · simp only [lex_inr_inl, false_iff]
-      exact not_top_le_coe _
-    · simp only [Lex.sep, le_top]
-    · simp only [lex_inl_inl, coe_le_coe]⟩
+def orderIsoSumLexPUnit : WithTop α ≃o α ⊕ₗ PUnit where
+  toFun
+    | ⊤ => toLex (inr PUnit.unit)
+    | (a : α) => toLex (inl a)
+  invFun x := match ofLex x with
+    | inl a => a
+    | inr _ => ⊤
+  left_inv x := by cases x <;> rfl
+  right_inv x := by
+    obtain ⟨x, rfl⟩ := toLex.surjective x
+    cases x with
+    | inl a => rfl
+    | inr u => cases u; rfl
+  map_rel_iff' {a b} := by
+    cases a <;> cases b <;> simp [Lex.sep]
 
 @[simp]
 theorem orderIsoSumLexPUnit_top : @orderIsoSumLexPUnit α _ ⊤ = toLex (inr PUnit.unit) :=

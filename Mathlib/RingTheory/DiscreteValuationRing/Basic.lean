@@ -579,13 +579,15 @@ def remainder (x y : R) : R :=
 
 /-- A modification of the valuation, sending `0` to `⊥` instead of `⊤`. -/
 def toWithBotNat (x : R) : WithBot ℕ :=
-  addVal R x
+  (addVal R x).recTopCoe ⊥ (↑)
 
-@[simp] lemma toWithBotNat_zero : toWithBotNat (R := R) 0 = ⊥ :=
-  addVal_zero
+@[simp] lemma toWithBotNat_zero : toWithBotNat (R := R) 0 = ⊥ := by
+  simp [toWithBotNat]
 
-@[simp] lemma toWithBotNat_eq_bot_iff (x : R) : toWithBotNat x = ⊥ ↔ x = 0 :=
-  addVal_eq_top_iff
+@[simp] lemma toWithBotNat_eq_bot_iff (x : R) : toWithBotNat x = ⊥ ↔ x = 0 := by
+  rw [← addVal_eq_top_iff]
+  unfold toWithBotNat
+  cases addVal R x <;> simp
 
 @[simp] lemma bot_lt_toWithBotNat_iff (x : R) : ⊥ < toWithBotNat x ↔ x ≠ 0 := by
   rw [bot_lt_iff_ne_bot]; simp
@@ -602,6 +604,7 @@ lemma toWithBotNat_le_toWithBotNat_iff {x y : R} (hx : x ≠ 0) (hy : y ≠ 0) :
     | top => rw [addVal_eq_top_iff] at hvy; tauto
     | coe vy =>
       rw [← addVal_le_iff_dvd, hvx, hvy]
+      simp only [ENat.recTopCoe_natCast]
       exact WithBot.coe_le_coe.trans WithTop.coe_le_coe.symm
 
 lemma dvd_of_toWithBotNat_le_toWithBotNat (x y : R) (hx : x ≠ 0)

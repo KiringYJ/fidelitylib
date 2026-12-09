@@ -74,15 +74,30 @@ instance Sum.uncountable_inr [Uncountable β] : Uncountable (α ⊕ β) :=
 instance Option.instCountable [Countable α] : Countable (Option α) :=
   Countable.of_equiv _ (Equiv.optionEquivSumPUnit.{0, _} α).symm
 
-instance WithTop.instCountable [Countable α] : Countable (WithTop α) := Option.instCountable
-instance WithBot.instCountable [Countable α] : Countable (WithBot α) := Option.instCountable
-instance ENat.instCountable : Countable ℕ∞ := Option.instCountable
+instance WithTop.instCountable [Countable α] : Countable (WithTop α) :=
+  Countable.of_equiv (Option α)
+    ⟨fun | none => ⊤ | Option.some a => a,
+     WithTop.recTopCoe none Option.some,
+     fun | none => rfl | Option.some _ => rfl,
+     fun | ⊤ => rfl | (_ : α) => rfl⟩
+
+instance WithBot.instCountable [Countable α] : Countable (WithBot α) :=
+  Countable.of_equiv (Option α)
+    ⟨fun | none => ⊥ | Option.some a => a,
+     WithBot.recBotCoe none Option.some,
+     fun | none => rfl | Option.some _ => rfl,
+     fun | ⊥ => rfl | (_ : α) => rfl⟩
+
+instance ENat.instCountable : Countable ℕ∞ := WithTop.instCountable
 
 instance Option.instUncountable [Uncountable α] : Uncountable (Option α) :=
   Injective.uncountable fun _ _ ↦ Option.some_inj.1
 
-instance WithTop.instUncountable [Uncountable α] : Uncountable (WithTop α) := Option.instUncountable
-instance WithBot.instUncountable [Uncountable α] : Uncountable (WithBot α) := Option.instUncountable
+instance WithTop.instUncountable [Uncountable α] : Uncountable (WithTop α) :=
+  Injective.uncountable fun _ _ h ↦ WithTop.some.inj h
+
+instance WithBot.instUncountable [Uncountable α] : Uncountable (WithBot α) :=
+  Injective.uncountable fun _ _ h ↦ WithBot.some.inj h
 
 @[simp] lemma untopD_coe_enat (d n : ℕ) : WithTop.untopD d (n : ℕ∞) = n := rfl
 

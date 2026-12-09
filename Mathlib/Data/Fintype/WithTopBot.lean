@@ -18,7 +18,11 @@ variable {α : Type*}
 
 @[to_dual]
 instance [Fintype α] : Fintype (WithTop α) :=
-  inferInstanceAs <| Fintype (Option α)
+  Fintype.ofEquiv (Option α)
+    ⟨fun | none => ⊤ | some a => a,
+     WithTop.recTopCoe none Option.some,
+     fun | none => rfl | some _ => rfl,
+     fun | ⊤ => rfl | (_ : α) => rfl⟩
 
 @[to_dual]
 instance [Finite α] : Finite (WithTop α) :=
