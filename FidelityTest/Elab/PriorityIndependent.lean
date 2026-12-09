@@ -53,6 +53,17 @@ example : A := algebraMap R A r
 
 end LiveInterface
 
+section ExplicitTheoremInterface
+
+local instance (priority := high) zeroRatCast : RatCast ℚ := ⟨fun _ ↦ 0⟩
+
+-- The locally preferred cast changes the value of the same input used in the next example.
+example : Rat.cast (K := ℚ) (1 : ℚ) = 0 := rfl
+
+example : algebraMap ℚ ℚ (1 : ℚ) = 1 := Rat.algebraMap_eq_cast 1
+
+end ExplicitTheoremInterface
+
 section
 
 variable {K : Type} [DivisionRing K] [CharZero K] (q : ℚ)
