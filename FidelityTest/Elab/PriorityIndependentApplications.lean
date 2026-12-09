@@ -1,0 +1,103 @@
+/-
+Copyright (c) 2026 Yi-Jing Tseng. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Yi-Jing Tseng
+-/
+module
+
+public meta import Mathlib.Lean.Elab.PriorityIndependent.NativeApplications
+import Mathlib.Algebra.GroupWithZero.Defs
+
+/-! # Native instance argument allocation and retained application spines -/
+
+open Lean Elab Command Mathlib.Elab.PriorityIndependent.NativeApplications
+
+local elab "#verify_native_app " mode:ident cmd:command : command => do
+  let before ← get
+  modify fun s => { s with infoState := { enabled := true }, messages := {} }
+  withScope (fun s => { s with opts :=
+    (s.opts.setBool `trace.Elab.app.args true).setBool `Elab.async false }) <|
+    withoutCommandIncrementality true <| elabCommand cmd
+  let after ← get
+  if after.messages.hasErrors then throwError "native command failed"
+  modify fun s => { s with messages := before.messages }
+  let file ← getFileMap
+  let fileName ← getFileName
+  let report ← observe fileName file cmd after
+  let body? := cmd.raw[1].getArgs.find? (·.isOfKind ``Parser.Command.declValSimple)
+  let some rhs := body?.map (·[1]) |
+    throwError "expected a direct RHS"
+  let rows := report.observations.filter fun r => r.site.ref.getRange? == rhs.getRange?
+  if mode.getId == `firstWave then
+    unless !rows.isEmpty && rows.all (fun r => r.site.key == r.mvarId.name) do
+      throwError "missing original instance arguments at the first-wave RHS"
+    return
+  let #[p, q] := rows | throwError m!"missing native pair: {report.unresolved.map (·.2)}"
+  unless p.slot == 1 && q.slot == 2 && p.mvarId != q.mvarId &&
+      p.original.type.equal q.original.type && p.original.type.hasMVar &&
+      p.original.localInstances.any (·.fvar == p.dictionary) &&
+      q.original.localInstances.any (·.fvar == q.dictionary) do
+    throwError "expected distinct slot identities and the original local instance"
+  for row in rows do
+    let json ← evidence file row
+    unless (json.getObjVal? "instance_hole").toOption == some (toJson row.mvarId.name.toString) &&
+        (json.getObjVal? "slot").toOption == some (toJson row.slot) do
+      throwError "wrong serialized identity"
+    match mode.getId, row.decision with
+    | `coherent, .coherent _ | `ambiguous, .ambiguous .. =>
+      let #[arg] := row.constraints | throwError "missing independent written argument"
+      let some range := arg.ref.getRange? | throwError "missing written argument span"
+      unless String.Pos.Raw.extract file.source range.start range.stop == "n" &&
+          arg.type.isConstOf ``Nat do throwError "different source constraint"
+    | `coupled, .unknown reason =>
+      unless (← reason.toString).contains "unsettled application constraints" do
+        throwError m!"unexpected cause of unresolved dependent result: {reason}"
+    | _, .unknown reason => throwError m!"unexpected unsupported application: {reason}"
+    | _, _ => throwError "unexpected instance decision"
+  let absent ← observe fileName file cmd { after with messages := {} }
+  unless (absent.slots.filter (·.ref.getRange? == rhs.getRange?)).size == 2 &&
+      absent.observations.isEmpty do throwError "missing traces erased or certified a native slot"
+  let doubled := after.messages ++ after.messages
+  let duplicate ← observe fileName file cmd { after with messages := doubled }
+  unless duplicate.observations.isEmpty do throwError "duplicate origins certified a slot"
+  let repeated := after.infoState.trees ++ after.infoState.trees
+  let duplicates ← observe fileName file cmd { after with infoState.trees := repeated }
+  unless duplicates.observations.isEmpty &&
+      (duplicates.slots.filter (·.ref.getRange? == rhs.getRange?)).size == 2 do
+    throwError "non-unique retained application certified or lost a slot"
+
+private class AppChoice (α : Type) where
+  tag : Nat
+
+-- The enclosing function erases both dictionaries. The actual dictionary slots remain relevant.
+set_option linter.overlappingInstances false in
+private def readBoth {α : Type} [_p : AppChoice α] [_q : AppChoice α] (_x : α) : Nat := 7
+
+#verify_native_app coherent
+private def sourceBoth [AppChoice Nat] (n : Nat) : Nat := readBoth n
+
+private instance otherChoice : AppChoice Nat := ⟨42⟩
+
+#verify_native_app ambiguous
+private def sourceConflict [AppChoice Nat] (n : Nat) : Nat := readBoth n
+
+private structure Indexed (a b : Nat) where
+
+set_option linter.overlappingInstances false in
+private def indexedBoth {α : Type} [p : AppChoice α] [q : AppChoice α] (_x : α) :
+    Indexed p.tag q.tag := ⟨⟩
+
+-- A dependent result couples the two dictionaries; per-slot replay cannot certify it.
+#verify_native_app coupled
+private def sourceCoupled [h : AppChoice Nat] (n : Nat) : Indexed h.tag h.tag := indexedBoth n
+
+namespace FirstWaveApplication
+
+variable {M₀ : Type u} [Mul M₀] [Zero M₀] [IsLeftCancelMulZero M₀] {a b c : M₀}
+
+-- The ordinary theorem command from Mathlib/Algebra/GroupWithZero/Defs.lean.
+#verify_native_app firstWave
+theorem mul_left_cancel₀ (ha : a ≠ 0) (h : a * b = a * c) : b = c :=
+  IsLeftCancelMulZero.mul_left_cancel_of_ne_zero ha h
+
+end FirstWaveApplication

@@ -1,0 +1,436 @@
+/-
+Copyright (c) 2026 Yi-Jing Tseng. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Yi-Jing Tseng
+-/
+module
+
+public meta import Mathlib.Lean.Elab.PriorityIndependent
+public meta import Lean.Elab.Command
+public meta import Lean.Elab.App
+public meta import Lean.Server.InfoUtils
+public meta import Lean.Data.Json.FromToJson.Basic
+meta import Lean.Util.PPExt
+meta import Lean.Util.Sorry
+
+/-!
+# Observing native instance arguments
+
+On Lean 4.34 the ordinary application elaborator reports each newly inserted argument through
+`trace.Elab.app.args`. Its structured payload contains the actual expression and metavariable
+context before the elaborator advances to the next argument. A retained term info can still have
+that very metavariable in its application spine. This observer joins those objects by identity
+and binder index. It does not match search queries by type.
+
+Certification is narrower than observation. The committed declaration must have this ordinary
+application as its body. A monomorphic callee's signature and independently resolved written
+identifiers must determine its instance inputs. Dependent dictionary choices and constraints
+outside this fragment remain unresolved. The result is evidence about individual binder slots.
+-/
+
+public meta section
+
+namespace Mathlib.Elab.PriorityIndependent.NativeApplications
+
+open Lean Elab Command Meta
+
+/-- A written argument whose independently resolved carrier determines an implicit input. -/
+structure WrittenConstraint where
+  ref : Syntax
+  hole : MVarId
+  value : Expr
+  type : Expr
+
+/-- Native creation and completion of the same metavariable at a zero-based application slot. -/
+structure Observation where
+  site : ChoiceSite
+  slot : Nat
+  parentDecl? : Option Name
+  origin : MessageDataContext
+  mvarId : MVarId
+  original : MetavarDecl
+  application : Expr
+  goal : Expr
+  dictionary : Expr
+  constraints : Array WrittenConstraint
+  decision : ChoiceDecision
+  prerequisiteConflict : Option (PrerequisiteOutcome × PrerequisiteOutcome)
+
+/-- Independent slot inventory from the native application and its telescope, without traces. -/
+structure NativeSlot where
+  ref : Syntax
+  startByte : Nat
+  endByte : Nat
+  slot : Nat
+  parentDecl? : Option Name
+  mvarId? : Option MVarId
+  dictionary : Expr
+
+/-- Source applications with unavailable or non-unique evidence cannot certify a slot. -/
+structure Report where
+  slots : Array NativeSlot := #[]
+  observations : Array Observation := #[]
+  unresolved : Array (Syntax × String) := #[]
+
+private structure Creation where
+  slot : Nat
+  id : MVarId
+  ctx : MessageDataContext
+  decl : MetavarDecl
+  successful : Bool
+
+private def creation? (message : MessageData) (successful : Bool) : BaseIO (Option Creation) := do
+  let .trace td (.withContext ctx (.compose (.compose (.compose (.compose (.ofFormatWithInfos tag)
+      (.ofFormatWithInfos number)) _) (.ofFormatWithInfos colon)) (.ofLazy thunk _))) #[] := message
+    | return none
+  unless td.cls == `Elab.app.args && (tag.fmt matches .text "arg ") &&
+      (colon.fmt matches .text ": ") do return none
+  let some (.succ slot) := number.fmt.pretty.toNat? | return none
+  -- Only the argument-number marker is textual. Intercept its Expr thunk with a private printer
+  -- so the original MVarId survives delaboration and printing.
+  let raw ← IO.mkRef (#[] : Array Expr)
+  let env := ppExt.modifyState ctx.env fun fns => { fns with
+    ppExprWithInfos := fun _ e => do
+      raw.modify (·.push e)
+      return (Format.nil : Format) }
+  let ppCtx : PPContext := {
+    env, mctx := ctx.mctx, lctx := ctx.lctx, opts := pp.raw.set ctx.opts false }
+  let _ ← thunk (some ppCtx)
+  let #[.mvar id] ← raw.get | return none
+  let some decl := ctx.mctx.findDecl? id | return none
+  unless decl.kind matches .synthetic do return none
+  return some ⟨slot, id, ctx, decl, successful⟩
+
+private partial def creations (msg : MessageData) (successful := true) :
+    BaseIO (Array Creation) := do
+  if let some e ← creation? msg successful then return #[e]
+  match msg with
+  | .withContext _ m | .withNamingContext _ m | .tagged _ m => creations m successful
+  | .trace data _ children =>
+    let ok := successful && (data.result? matches none | some .success)
+    return (← children.mapM (creations · ok)).flatten
+  | _ => return #[]
+
+private def originalIdent (file : FileMap) (stx : Syntax) : Bool := Id.run do
+  let .ident (.original ..) raw .. := stx | return false
+  let some span := stx.getRange? (canonicalOnly := true) | return false
+  return span.start < span.stop && span.stop.byteIdx ≤ file.source.utf8ByteSize &&
+    String.Pos.Raw.extract file.source span.start span.stop == raw.toString
+
+private def sourceParts? (stx : Syntax) : Option (Syntax × Array Syntax) := do
+  let `($f:term $xs:term*) := stx | none
+  guard <| stx.isOfKind ``Parser.Term.app && f.raw.isIdent && !xs.isEmpty
+  return (f.raw, xs.map (·.raw))
+
+/-- Select small ordinary declarations with a direct application to written identifiers.
+This is a trace-volume filter, not a command-coverage judgment. -/
+def needsTrace (cmd : Syntax) : Bool := Id.run do
+  unless cmd.isOfKind ``Parser.Command.declaration &&
+      (cmd[1].isOfKind ``Parser.Command.definition || cmd[1].isOfKind ``Parser.Command.«theorem»)
+      do return false
+  let some span := cmd.getRange? (canonicalOnly := true) | return false
+  unless span.stop.byteIdx ≤ span.start.byteIdx + 4096 &&
+      (cmd.find? (·.isOfKind ``Parser.Term.byTactic)).isNone &&
+      (cmd.find? (·.isOfKind ``Parser.Term.attributes)).isNone do return false
+  let some body := cmd[1].getArgs.find? (·.isOfKind ``Parser.Command.declValSimple) | return false
+  if body[2].getRange?.isSome || body[3].getRange?.isSome then return false
+  let some (fn, args) := sourceParts? body[1] | return false
+  return args.size ≤ 4 &&
+    (args.push fn).all fun id => id.isIdent && (id.getHeadInfo matches .original ..)
+
+private def rigid (e : Expr) : Bool := !e.hasMVar && !e.hasSorry && !e.hasLooseBVars
+
+private def sameLocals (a b : LocalContext) : Bool :=
+  let ids := a.getFVarIds
+  ids == b.getFVarIds && ids.all fun id => Id.run do
+    let some x := a.find? id | return false
+    let some y := b.find? id | return false
+    return x.userName == y.userName && x.binderInfo == y.binderInfo &&
+      x.type.equal y.type && x.value? == y.value? &&
+      x.isImplementationDetail == y.isImplementationDetail
+
+private def sameCreation (a b : MetavarDecl) : Bool :=
+  (a.kind matches .synthetic) && (b.kind matches .synthetic) && a.type.equal b.type &&
+    sameLocals a.lctx b.lctx && a.localInstances.size == b.localInstances.size &&
+    (a.localInstances.zip b.localInstances).all fun (x, y) =>
+      x.className == y.className && x.fvar.equal y.fvar
+
+private def binderKinds (rawApp : Expr) : MetaM (Array BinderInfo) := do
+  let mut ty ← inferType rawApp.getAppFn
+  let mut kinds := #[]
+  for arg in rawApp.getAppArgs do
+    let .forallE _ _ body bi ← whnf ty | throwError "unsupported native application telescope"
+    kinds := kinds.push bi
+    ty := body.instantiate1 (← instantiateMVars arg)
+  return kinds
+
+private def independentIdentifier (stx : Syntax) : MetaM (Expr × Expr) := do
+  let locals := (← getLCtx).decls.toArray.filterMap id |>.filter fun d =>
+    !d.isImplementationDetail && d.userName == stx.getId
+  let e ← match locals with
+    | #[d] => pure d.toExpr
+    | #[] => do
+      let n ← resolveGlobalConstNoOverload stx
+      unless (← getConstInfo n).levelParams.isEmpty do throwError "polymorphic written identifier"
+      pure (mkConst n)
+    | _ => throwError "shadowed written identifier"
+  let ty ← inferType e
+  unless rigid ty && !ty.isForall do throwError "unsettled written identifier"
+  return (e, ty)
+
+-- Only natural type holes may vary. Previous instance arguments must not fix an input, and
+-- neither the result type nor another premise may impose a condition on the dictionary.
+private def inputs (file : FileMap) (f : Syntax) (xs : Array Syntax) (rawApp : Expr)
+    (target : Creation) (finalCtx : MetavarContext) : MetaM (Expr × Array WrittenConstraint) := do
+  unless (xs.push f).all (originalIdent file) do throwError "unsupported written argument"
+  let env ← getEnv
+  let nativeDecls := [`Lean.Elab.Command.elabDeclaration]
+  let handlers :=
+    (commandElabAttribute.getEntries env ``Parser.Command.declaration).map (·.declName)
+  let guardedDecls := `Mathlib.OperatorPolicy.elabDeclaration :: nativeDecls
+  unless (handlers == nativeDecls || handlers == guardedDecls) &&
+      (macroAttribute.getEntries env ``Parser.Command.declaration).map (·.declName) ==
+        [`Lean.Elab.Tactic.Do.expandDefContract, `Lean.Elab.Command.expandNamespacedDeclaration] do
+    throwError "unsupported declaration dispatch"
+  for (kind, builtin) in [(identKind, `Lean.Elab.Term.elabIdent),
+      (``Parser.Term.app, `Lean.Elab.Term.elabApp)] do
+    unless (macroAttribute.getEntries env kind).isEmpty &&
+        (Term.termElabAttribute.getEntries env kind).map (·.declName) == [builtin] do
+      throwError "unsupported application dispatch"
+  let .const name [] := rawApp.getAppFn | throwError "unsupported or polymorphic callee"
+  unless (← resolveGlobalConstNoOverload f) == name do throwError "callee differs from source"
+  let info ← getConstInfo name
+  unless info.levelParams.isEmpty && !Lean.Elab.Term.elabAsElim.hasTag env name &&
+      (env.getProjectionFnInfo? name).isNone &&
+      !Lean.Elab.Term.hasElabWithoutExpectedType env name &&
+      !(← isRec name) && !isCasesOnRecursor env name && !isBRecOnRecursor env name &&
+      !isRecOnRecursor env name do throwError "unsupported callee"
+  let mut ty := info.type
+  let mut holes : Array MVarId := #[]
+  let mut evidence := #[]
+  let mut written := 0
+  let mut template? := none
+  for arg in rawApp.getAppArgs, i in *...rawApp.getAppNumArgs do
+    let .forallE _ domain body bi := ty | throwError "unsupported application telescope"
+    match bi with
+    | .implicit =>
+      unless domain.isSort && arg.isMVar && !holes.contains arg.mvarId! do
+        throwError "unsupported implicit input"
+      let id := arg.mvarId!
+      unless (← getMCtx).findDecl? id |>.isSome do throwError "input absent at creation"
+      if ← id.isAssignedOrDelayedAssigned then throwError "input already assigned at creation"
+      holes := holes.push id
+    | .instImplicit =>
+      if domain.hasLevelMVar ||
+          (domain.find? fun e => e.isMVar && !holes.contains e.mvarId!).isSome then
+        throwError "coupled instance inputs"
+      if i == target.slot then
+        unless arg == mkMVar target.id && domain.equal target.decl.type do
+          throwError "different original instance binder"
+        template? := some domain
+    | .default =>
+      let some ref := xs[written]? | throwError "missing written argument"
+      let (value, carrier) ← independentIdentifier ref
+      unless (instantiateMVarsCore finalCtx arg).1.consumeMData.equal value do
+        throwError "native argument differs from written identifier"
+      if let .mvar h := domain then
+        unless holes.contains h do throwError "argument depends on an instance choice"
+        if let some other := evidence.find? (fun (a : WrittenConstraint) => a.hole == h) then
+          unless other.type.equal carrier do throwError "conflicting later carriers"
+        evidence := evidence.push ⟨ref, h, value, carrier⟩
+      else
+        unless rigid domain && (← isDefEq domain carrier) do throwError "dependent written input"
+      written := written + 1
+    | _ => throwError "unsupported strict implicit input"
+    ty := body.instantiate1 arg
+  unless written == xs.size && rigid ty && !ty.isForall &&
+      holes.all (fun h => evidence.any (·.hole == h)) do
+    throwError "unsettled application constraints"
+  let some template := template? | throwError "not an instance binder"
+  for item in evidence do
+    unless (← isDefEq (← item.hole.getType) (← inferType item.type)) do
+      throwError "different input universe"
+    item.hole.assign item.type
+  let goal ← instantiateMVars template
+  unless rigid goal do throwError "incomplete original goal"
+  return (goal, evidence)
+
+private def rootValue? (state : Command.State) (owner : Option Name) : Option Expr := do
+  match ← state.env.checked.get.find? (← owner) with
+  | .defnInfo d => return d.value
+  | .thmInfo d => return d.value
+  | _ => none
+
+private def check (file : FileMap) (src : Syntax) (ci : ContextInfo) (term : TermInfo)
+    (c : Creation) (committed? : Option Expr) : MetaM Observation := do
+  let ctx := c.ctx
+  let site : ChoiceSite := ⟨c.id.name, src⟩
+  let completeApp := (instantiateMVarsCore ci.mctx term.expr).1
+  let goal := (instantiateMVarsCore ci.mctx c.decl.type).1
+  let dictionary := (instantiateMVarsCore ci.mctx (mkMVar c.id)).1
+  let base : Observation := ⟨site, c.slot, ci.parentDecl?, ctx, c.id, c.decl, completeApp, goal,
+    dictionary, #[], .unknown "native creation observed without complete coverage", none⟩
+  try
+    let some committed := committed? | throwError "application is not a verified declaration body"
+    unless rigid completeApp && rigid goal && rigid dictionary do
+      throwError "unresolved native result"
+    let xs := term.lctx.decls.toArray.filterMap id |>.filterMap fun d =>
+      if d.isImplementationDetail then none else some d.toExpr
+    let closed ← mkLambdaFVars xs completeApp
+    unless closed.consumeMData == committed.consumeMData do
+      throwError "different committed application"
+    let some (f, args) := sourceParts? src | throwError "unsupported source application"
+    withEnv ctx.env <| withOptions (fun _ => ctx.opts.setBool `trace.Elab.app.args false) <|
+        withMCtx ctx.mctx <| withLCtx c.decl.lctx c.decl.localInstances do
+      if ← c.id.isAssignedOrDelayedAssigned then throwError "instance already assigned at creation"
+      let (fixed, evidence) ← inputs file f args term.expr c ci.mctx
+      unless (← withTransparency .all (isDefEq fixed goal)) do throwError "native goal differs"
+      Meta.check dictionary
+      unless ← withTransparency .all (isDefEq (← inferType dictionary) fixed) do
+        throwError "native dictionary has a different type"
+      let verdict ← decide (← captureRigidInstance site fixed)
+      if verdict.decision matches .noInterpretation then throwError "native completion was omitted"
+      if let .coherent witness := verdict.decision then
+        unless ← withTransparency .all (isDefEq witness dictionary) do
+          throwError "native dictionary differs from the checked result"
+      return { base with
+        constraints := evidence, decision := verdict.decision
+        prerequisiteConflict := verdict.prerequisiteConflict }
+  catch ex =>
+    if ex.isInterrupt then throw ex
+    return { base with decision := .unknown ex.toMessageData }
+
+private structure Kept where
+  ci : ContextInfo
+  info : TermInfo
+
+private def Report.missing (r : Report) (ref : Syntax) (reason : String) : Report :=
+  { r with unresolved := r.unresolved.push (ref, reason) }
+
+private partial def missingRefs (found : Array Syntax.Range) (src : Syntax)
+    (acc : Array (Syntax × String)) : Array (Syntax × String) := Id.run do
+  let mut acc := acc
+  if (sourceParts? src).isSome then
+    if let some range := src.getRange? (canonicalOnly := true) then
+      unless found.contains range do acc := acc.push (src, "missing retained native application")
+  for arg in src.getArgs do acc := missingRefs found arg acc
+  return acc
+
+/-- Read native application argument traces and retained source term infos for one command.
+Enable `trace.Elab.app.args` and info collection when elaborating the original command.
+Missing, discarded or unsupported paths never acquire a coherence verdict. -/
+def observe (fileName : String) (file : FileMap) (command : Syntax) (state : Command.State) :
+    CommandElabM Report := do
+  if state.messages.hasErrors then return { unresolved := #[(command, "command reported errors")] }
+  let mut origins := #[]
+  for batch in #[state.messages.reported, state.messages.unreported] do
+    for msg in batch do
+      if msg.fileName == fileName then origins := origins ++ (← creations msg.data)
+  let mut terms : Array Kept := #[]
+  let mut failed := false
+  for tree in state.infoState.trees do
+    let (more, bad) := tree.foldInfo (init := (#[], false)) fun ci i (ts, bad) =>
+      match i with
+      | .ofTermInfo t => if t.elaborator == `Lean.Elab.Term.elabApp && (sourceParts? t.stx).isSome
+        then (ts.push ⟨ci, t⟩, bad) else (ts, bad)
+      | .ofPartialTermInfo _ | .ofChoiceInfo _ => (ts, true)
+      | _ => (ts, bad)
+    terms := terms ++ more
+    failed := failed || bad
+  let mut result : Report := {}
+  let root? := command[1].getArgs.find? (·.isOfKind ``Parser.Command.declValSimple)
+  let mut found := #[]
+  for t in terms do
+    let src := t.info.stx
+    let some range := src.getRange? (canonicalOnly := true) | continue
+    unless (command.find? fun stx => stx == src && stx.getRange? == some range).isSome do continue
+    found := found.push range
+    let kinds ← try t.ci.runMetaM t.info.lctx <| binderKinds t.info.expr catch ex =>
+      if ex.isInterrupt then throw ex
+      result := result.missing src "native telescope unavailable"
+      continue
+    let unique := (terms.filter fun i => i.info.stx.getRange? == some range).size == 1 && !failed
+    let committed? := if needsTrace command &&
+        root?.any (fun r => r[1] == src && r[1].getRange? == some range) then
+      rootValue? state t.ci.parentDecl? else none
+    for arg in t.info.expr.getAppArgs, slot in *...t.info.expr.getAppNumArgs do
+      unless kinds[slot]?.any BinderInfo.isInstImplicit do continue
+      let item : NativeSlot := {
+        ref := src, startByte := range.start.byteIdx, endByte := range.stop.byteIdx, slot
+        parentDecl? := t.ci.parentDecl?, mvarId? := if arg.isMVar then some arg.mvarId! else none
+        dictionary := (instantiateMVarsCore t.ci.mctx arg).1 }
+      unless result.slots.any (fun old => old.startByte == item.startByte &&
+          old.endByte == item.endByte && old.slot == slot) do
+        result := { result with slots := result.slots.push item }
+      unless unique do
+        result := result.missing src "non-unique or failed term info"
+        continue
+      let .mvar id := arg |
+        result := result.missing src "native instance ID unavailable"
+        continue
+      let some decl := t.ci.mctx.findDecl? id |
+        result := result.missing src "missing final metavariable"
+        continue
+      let #[origin] := origins.filter (·.id == id) |
+        result := result.missing src "missing or duplicate allocation"
+        continue
+      unless origin.successful && origin.slot == slot && sameCreation origin.decl decl &&
+          !origin.ctx.mctx.eAssignment.contains id && !origin.ctx.mctx.dAssignment.contains id &&
+          sameLocals origin.ctx.lctx origin.decl.lctx do
+        result := result.missing src "allocation does not match retained slot"
+        continue
+      let row ← t.ci.runMetaM t.info.lctx <| check file src t.ci t.info origin committed?
+      result := { result with observations := result.observations.push row }
+  result := { result with unresolved := missingRefs found command result.unresolved }
+  return result
+
+private def rendered (e : Expr) : MetaM String := do return (← ppExpr e).pretty
+
+private def premiseJson (p : PrerequisiteOutcome) : MetaM Json := do
+  let path := p.path.map fun (key, index) =>
+    let (kind, name) := match key with
+      | .inl n => ("global", n)
+      | .inr f => ("local", f.name)
+    Json.mkObj [("kind", toJson kind), ("name", toJson name.toString), ("index", toJson index)]
+  return Json.mkObj [("path", toJson path), ("value", toJson (← rendered p.value)),
+    ("type", toJson (← rendered p.type)), ("open_arguments", toJson p.openArguments)]
+
+private def branchJson (o : ChoiceOutcome) : MetaM Json := do
+  return Json.mkObj [("route", toJson (o.route.map Name.toString)),
+    ("value", toJson (← rendered o.value)), ("type", toJson (← rendered o.type)),
+    ("prerequisites", .arr (← o.prerequisites.mapM premiseJson))]
+
+/-- Render a typed observation in its creation environment. Source and slot identity, original
+and fixed class goals, native result, written constraints and any two ambiguity witnesses are
+reported separately. An unknown status carries the reason; it never counts as acceptance. -/
+def evidence (file : FileMap) (o : Observation) : CommandElabM Json := liftCoreM <| MetaM.run' do
+  let opts := ([`pp.explicit, `pp.fullNames, `pp.proofs] : List Name).foldl
+    (fun opts n => opts.setBool n true) (o.origin.opts.setBool `pp.notation false)
+  withEnv o.origin.env <| withOptions (fun _ => opts.setBool `pp.mvars.anonymous false) <|
+      withMCtx o.origin.mctx <| withLCtx o.original.lctx o.original.localInstances do
+    let locals := o.original.localInstances.map fun i => Json.mkObj [
+      ("id", toJson i.fvar.fvarId!.name.toString), ("class", toJson i.className.toString)]
+    let args ← o.constraints.mapM fun a => do
+      let some r := a.ref.getRange? (canonicalOnly := true) | throwError "missing argument span"
+      unless originalIdent file a.ref do throwError "written argument differs from source"
+      return Json.mkObj [("start", toJson r.start.byteIdx), ("end", toJson r.stop.byteIdx),
+        ("written", toJson (String.Pos.Raw.extract file.source r.start r.stop)),
+        ("hole", toJson a.hole.name.toString), ("type", toJson (← rendered a.type))]
+    let (status, diagnostic, witnesses) ← match o.decision with
+      | .coherent _ => pure ("coherent", Json.null, #[])
+      | .noInterpretation => pure ("no-interpretation", toJson "no admissible instance", #[])
+      | .unknown reason => pure ("unknown", toJson (← reason.toString), #[])
+      | .ambiguous a b => pure ("ambiguous", toJson "definitionally distinct dictionary choices",
+        #[← branchJson a, ← branchJson b])
+    let conflict ← o.prerequisiteConflict.mapM fun (a, b) => do
+      return Json.arr #[← premiseJson a, ← premiseJson b]
+    return Json.mkObj [("instance_hole", toJson o.mvarId.name.toString), ("slot", toJson o.slot),
+      ("exporting", toJson o.origin.env.isExporting),
+      ("original_goal", toJson (← rendered o.original.type)),
+      ("fixed_goal", toJson (← rendered o.goal)),
+      ("native_dictionary", toJson (← rendered o.dictionary)),
+      ("local_instances", .arr locals), ("later_arguments", .arr args), ("status", toJson status),
+      ("diagnostic", diagnostic), ("witnesses", .arr witnesses),
+      ("prerequisite_conflict", toJson conflict)]
+
+end Mathlib.Elab.PriorityIndependent.NativeApplications
