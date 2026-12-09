@@ -188,11 +188,6 @@ theorem self_iff_surjective : IsFractionRing R R ↔ Function.Surjective (algebr
 
 variable {K}
 
-open algebraMap in
-@[norm_cast]
-theorem coe_inj {a b : R} : (↑a : K) = ↑b ↔ a = b :=
-  algebraMap.coe_inj _ _
-
 protected theorem to_map_ne_zero_of_mem_nonZeroDivisors [Nontrivial R] {x : R}
     (hx : x ∈ nonZeroDivisors R) : algebraMap R K x ≠ 0 :=
   IsLocalization.to_map_ne_zero_of_mem_nonZeroDivisors _ le_rfl hx
@@ -656,7 +651,8 @@ instance smulDistribClass :
 variable [MulSemiringAction G L] [SMulDistribClass G B L]
 
 protected theorem faithfulSMul [FaithfulSMul G B] : FaithfulSMul G L :=
-  ⟨fun h ↦ eq_of_smul_eq_smul fun x ↦ by simpa [← algebraMap.coe_smul'] using h (algebraMap B L x)⟩
+  ⟨fun h ↦ eq_of_smul_eq_smul fun x ↦ IsFractionRing.injective B L <| by
+    simpa only [algebraMap.smul'] using h (algebraMap B L x)⟩
 
 protected theorem smulCommClass [SMulCommClass G A B] : SMulCommClass G K L :=
   ⟨fun g x y ↦ by
@@ -664,7 +660,7 @@ protected theorem smulCommClass [SMulCommClass G A B] : SMulCommClass G K L :=
     obtain ⟨c, d, hd, rfl⟩ := IsFractionRing.div_surjective B y
     simp [Algebra.smul_def, map_div₀, ← IsScalarTower.algebraMap_apply A K L,
       IsScalarTower.algebraMap_apply A B L, smul_mul', smul_div₀',
-      ← algebraMap.coe_smul', smul_algebraMap]⟩
+      ← algebraMap.smul', smul_algebraMap]⟩
 
 variable {A B} in
 /-- If `K` is the fraction field of `A` and `L` is the fraction field of `B` with `A ⊆ B`,

@@ -355,7 +355,7 @@ theorem eval_map (f : M →ₗ[R] M') (q : PolynomialModule R M) (r : R) :
   induction q using induction_linear with
   | zero => simp_rw [map_zero]
   | add f g e₁ e₂ => simp_rw [map_add, e₁, e₂]
-  | single i m => simp only [map_single, eval_single, f.map_smul]; module
+  | single i m => simp only [map_single, eval_single, f.map_smul, ← map_pow, algebraMap_smul]
 
 @[simp]
 theorem eval_map' (f : M →ₗ[R] M) (q : PolynomialModule R M) (r : R) :

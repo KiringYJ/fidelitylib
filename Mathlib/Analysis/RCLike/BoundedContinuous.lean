@@ -39,7 +39,7 @@ theorem restrict_toContinuousMap_eq_toContinuousMapStar_restrict
     use (@ofRealAm 𝕜 _).compLeftContinuousBounded ℝ lipschitzWith_ofReal x, hxA
     ext a
     simp only [toContinuousMapStarₐ_apply_apply, AlgHom.compLeftContinuousBounded_apply_apply,
-      ofRealAm_coe, AlgHom.compLeftContinuous_apply_apply, algebraMap.coe_inj]
+      ofRealAm_coe, AlgHom.compLeftContinuous_apply_apply, ofReal_inj]
     exact DFunLike.congr_fun hxg a
   · intro ⟨x, hxA, hxg⟩
     have hg_apply (a : E) := DFunLike.congr_fun hxg a

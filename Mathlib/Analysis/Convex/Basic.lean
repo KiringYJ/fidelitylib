@@ -667,7 +667,7 @@ lemma convex_of_nonneg_surjective_algebraMap [FaithfulSMul R A] {s : Set M}
   convert hs hu hv hc1 hd1 _
   · rw [← hc2, algebraMap_smul]
   · rw [← hd2, algebraMap_smul]
-  rw [← hc2, ← hd2, ← algebraMap.coe_add] at hab
+  rw [← hc2, ← hd2, ← map_add] at hab
   exact (FaithfulSMul.algebraMap_eq_one_iff R A).mp hab
 
 end CommSemiring

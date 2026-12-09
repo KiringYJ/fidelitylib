@@ -213,8 +213,9 @@ theorem det_projVandermonde (v w : Fin n → R) : (projVandermonde v w).det =
     (FractionRing (MvPolynomial (Fin n × Bool) ℤ))) (MvPolynomial.X ⟨i, b⟩)
   have hdet := det_projVandermonde_of_field (u true) (u false)
   simp only [u] at hdet
-  norm_cast at hdet
-  rw [projVandermonde_map, ← RingHom.map_det, IsFractionRing.coe_inj] at hdet
+  rw [projVandermonde_map, ← RingHom.map_det] at hdet
+  simp only [← map_mul, ← map_sub, ← map_prod] at hdet
+  replace hdet := IsFractionRing.injective _ _ hdet
   apply_fun MvPolynomial.eval₂Hom (Int.castRingHom R) (fun x ↦ (if x.2 then v else w) x.1) at hdet
   rw [RingHom.map_det] at hdet
   convert! hdet <;>

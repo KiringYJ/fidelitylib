@@ -509,7 +509,7 @@ theorem map_quotientMk' [Finite G] [IsGaloisGroup G K L] (h : E ≤ F) :
     commutes := ⟨by
       intro ⟨_, g, hg, rfl⟩ x y
       apply FaithfulSMul.algebraMap_injective F L
-      simpa [MulAction.subgroup_smul_def, algebraMap.coe_smul', algebraMap.coe_smul]
+      simpa [MulAction.subgroup_smul_def, algebraMap.smul', algebraMap.smul]
         using hE.commutes.smul_comm ⟨g, hg⟩ x (y : L)⟩
     isInvariant := ⟨fun x h ↦ by
       obtain ⟨a, ha⟩ := hE.isInvariant.isInvariant (algebraMap F L x) (by

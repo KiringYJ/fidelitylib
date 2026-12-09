@@ -57,10 +57,10 @@ The names of these lemmas depict only the final equality `f / g = q + ∑ r / g`
 They are named structurally, except the bound variable `q` is called `quo` (for quotient)
 and the bound variable `r` is called `rem` (for remainder), since they are the quotient
 and remainder of the division `f / g`.
-For example, `div_prod_eq_quo_add_sum_rem_div` has the conclusion
+For example, writing `φ = algebraMap R[X] K`, `div_prod_eq_quo_add_sum_rem_div` has the conclusion
 ```
 ∃ q r, (∀ i ∈ s, (r i).degree < (g i).degree) ∧
-  ↑f / ∏ i ∈ s, ↑(g i) = ↑q + ∑ i : s, ↑(r i) / ↑(g i)
+  φ f / ∏ i ∈ s, φ (g i) = φ q + ∑ i : s, φ (r i) / φ (g i)
 ```
 The name of the lemma only shows the final equality, and in order we have
 `/` (`div`), `∏` (`prod`), `=` (`eq`), `q` (`quo`),
@@ -75,7 +75,7 @@ and referred to as `quo` in the name of the lemma and the variables `rᵢ` are c
 and referred to as `rem` in the name of the lemma.
 For example, `quo_add_sum_rem_div_unique` has the conclusion
 ```
-↑q₁ + ∑ i : s, ↑(r₁ i) / ↑(g i) = ↑q₂ + ∑ i : s, ↑(r₂ i) / ↑(g i)) →
+φ q₁ + ∑ i : s, φ (r₁ i) / φ (g i) = φ q₂ + ∑ i : s, φ (r₂ i) / φ (g i) →
   q₁ = q₂ ∧ ∀ i ∈ s, r₁ i = r₂ i
 ```
 The name of the lemmas shows one side of the equality hypothesis (the other is the same),
@@ -430,8 +430,6 @@ theorem Monic.isUnit_algebraMap {g : R[X]} (hg : g.Monic) : IsUnit (algebraMap R
 
 section NDenominators
 
-open algebraMap
-
 /-- Let `R` be an integral domain and `f : R[X]`. Let `s` be a finite index set.
 Then a fraction of the form `f / ∏ i ∈ s, g i` evaluated in a field `K` containing `R[X]`
 can be rewritten as `q + ∑ i ∈ s, r i / g i`, where
@@ -442,9 +440,10 @@ theorem div_prod_eq_quo_add_sum_rem_div (f : R[X]) {ι : Type*} {g : ι → R[X]
     (hg : ∀ i ∈ s, (g i).Monic) (hcop : Set.Pairwise ↑s fun i j => IsCoprime (g i) (g j)) :
     ∃ (q : R[X]) (r : ι → R[X]),
       (∀ i ∈ s, (r i).degree < (g i).degree) ∧
-        Checked.div (↑f : K) (∏ i ∈ s, ↑(g i))
+        Checked.div (algebraMap R[X] K f) (∏ i ∈ s, algebraMap R[X] K (g i))
             (IsUnit.prod_iff.2 fun i hi ↦ (hg i hi).isUnit_algebraMap K) =
-          ↑q + ∑ i : s, Checked.div (r i : K) (g i : K) ((hg i i.2).isUnit_algebraMap K) := by
+          algebraMap R[X] K q + ∑ i : s, Checked.div (algebraMap R[X] K (r i))
+            (algebraMap R[X] K (g i)) ((hg i i.2).isUnit_algebraMap K) := by
   classical
   have : Nontrivial R :=
     have : Nontrivial R[X] := Module.nontrivial R[X] K
@@ -469,7 +468,6 @@ theorem div_prod_eq_quo_add_sum_rem_div (f : R[X]) {ι : Type*} {g : ι → R[X]
     rw [← Finset.sum_coe_sort s]
     refine Fintype.sum_congr _ _ fun i ↦ ?_
     simp only [gi, i.2, ↓reduceDIte, div_eq_mul_inv₀]
-  simp only [Algebra.cast]
   rw [div_eq_mul_inv₀, hprod, hsum]
   exact hf
 
@@ -484,8 +482,10 @@ theorem quo_add_sum_rem_div_unique {ι : Type*} {g : ι → R[X]} {s : Finset ι
     {q₁ q₂ : R[X]} {r₁ r₂ : ι → R[X]}
     (hr₁ : ∀ i ∈ s, (r₁ i).degree < (g i).degree)
     (hr₂ : ∀ i ∈ s, (r₂ i).degree < (g i).degree)
-    (hf : ↑q₁ + ∑ i : s, Checked.div (r₁ i : K) (g i : K) ((hg i i.2).isUnit_algebraMap K) =
-      ↑q₂ + ∑ i : s, Checked.div (r₂ i : K) (g i : K) ((hg i i.2).isUnit_algebraMap K)) :
+    (hf : algebraMap R[X] K q₁ + ∑ i : s, Checked.div (algebraMap R[X] K (r₁ i))
+        (algebraMap R[X] K (g i)) ((hg i i.2).isUnit_algebraMap K) =
+      algebraMap R[X] K q₂ + ∑ i : s, Checked.div (algebraMap R[X] K (r₂ i))
+        (algebraMap R[X] K (g i)) ((hg i i.2).isUnit_algebraMap K)) :
     q₁ = q₂ ∧ ∀ i ∈ s, r₁ i = r₂ i := by
   classical
   have hgK (i : ι) (hi : i ∈ s) : IsUnit (algebraMap R[X] K (g i)) :=
@@ -503,14 +503,11 @@ theorem quo_add_sum_rem_div_unique {ι : Type*} {g : ι → R[X]} {s : Finset ι
       hg hcop hgi (fun i hi _ => hr₁ i hi) (fun i hi _ => hr₂ i hi) ?_).imp_right
       fun h i hi => congrFun (h i hi) 0
   simp_rw [Fin.sum_univ_one, Fin.val_zero, zero_add, pow_one]
-  simp only [Algebra.cast] at hf
   rwa [hsum r₁, hsum r₂] at hf
 
 end NDenominators
 
 section TwoDenominators
-
-open scoped algebraMap
 
 /-- Let `R` be an integral domain and `f, g₁, g₂ : R[X]`. Let `g₁` and `g₂` be monic and coprime.
 Then `∃ q, r₁, r₂ : R[X]` such that `f / (g₁ * g₂) = q + r₁ / g₁ + r₂ / g₂` and
@@ -523,8 +520,9 @@ theorem div_eq_quo_add_rem_div_add_rem_div (f : R[X]) {g₁ g₂ : R[X]} (hg₁ 
     ∃ q r₁ r₂ : R[X],
       r₁.degree < g₁.degree ∧
         r₂.degree < g₂.degree ∧
-          (f : K) / ((g₁ : K) * (g₂ : K)) =
-            (q : K) + (r₁ : K) / (g₁ : K) + (r₂ : K) / (g₂ : K) := by
+          algebraMap R[X] K f / (algebraMap R[X] K g₁ * algebraMap R[X] K g₂) =
+            algebraMap R[X] K q + algebraMap R[X] K r₁ / algebraMap R[X] K g₁ +
+              algebraMap R[X] K r₂ / algebraMap R[X] K g₂ := by
   have : Nontrivial R :=
     have : Nontrivial R[X] := Module.nontrivial R[X] K
     Module.nontrivial R R[X]
@@ -540,7 +538,7 @@ theorem div_eq_quo_add_rem_div_add_rem_div (f : R[X]) {g₁ g₂ : R[X]} (hg₁ 
     hr false (Finset.mem_univ false) 0, ?_⟩
   simp only [Fintype.prod_bool, Fintype.sum_bool, Fin.sum_univ_one, Fin.val_zero, zero_add,
     pow_one, g] at hf
-  simp only [Algebra.cast, div_eq_mul_inv₀, mul_inv₀]
+  simp only [div_eq_mul_inv₀, mul_inv₀]
   rw [hf, add_assoc]
 
 /-- Let `R` be an integral domain and `f, g₁, g₂ : R[X]`. Let `g₁` and `g₂` be monic and coprime.
@@ -555,8 +553,10 @@ theorem quo_add_rem_div_add_rem_div_unique {g₁ g₂ : R[X]} (hg₁ : g₁.Moni
     (hf :
       haveI := hg₁.isUnit_algebraMap K
       haveI := hg₂.isUnit_algebraMap K
-      (q₁ : K) + (r₁₁ : K) / (g₁ : K) + (r₂₁ : K) / (g₂ : K) =
-        (q₂ : K) + (r₁₂ : K) / (g₁ : K) + (r₂₂ : K) / (g₂ : K)) :
+      algebraMap R[X] K q₁ + algebraMap R[X] K r₁₁ / algebraMap R[X] K g₁ +
+          algebraMap R[X] K r₂₁ / algebraMap R[X] K g₂ =
+        algebraMap R[X] K q₂ + algebraMap R[X] K r₁₂ / algebraMap R[X] K g₁ +
+          algebraMap R[X] K r₂₂ / algebraMap R[X] K g₂) :
     q₁ = q₂ ∧ r₁₁ = r₁₂ ∧ r₂₁ = r₂₂ := by
   let g : Bool → R[X] := Bool.rec g₂ g₁
   let r₁ : Bool → R[X] := Bool.rec r₂₁ r₁₁
@@ -573,7 +573,7 @@ theorem quo_add_rem_div_add_rem_div_unique {g₁ g₂ : R[X]} (hg₁ : g₁.Moni
       (fun i hi _ => hr₁ i hi) (fun i hi _ => hr₂ i hi) ?_).imp_right fun h =>
     ⟨congrFun (h true (Finset.mem_univ true)) 0, congrFun (h false (Finset.mem_univ false)) 0⟩
   simp only [Fintype.sum_bool, Fin.sum_univ_one, Fin.val_zero, zero_add, pow_one, g, r₁, r₂]
-  simp only [Algebra.cast, div_eq_mul_inv₀] at hf
+  simp only [div_eq_mul_inv₀] at hf
   rwa [← add_assoc, ← add_assoc]
 
 end TwoDenominators

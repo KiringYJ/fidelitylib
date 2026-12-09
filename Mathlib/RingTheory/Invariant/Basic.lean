@@ -535,11 +535,11 @@ variable [MulSemiringAction G R] [SMulDistribClass G R S]
 
 theorem stabilizer_quotient : stabilizer (G ⧸ H) p = (stabilizer G q).map (QuotientGroup.mk' H) :=
   .symm <| map_stabilizer_of_surjective (QuotientGroup.mk' H) H p q (QuotientGroup.mk'_surjective H)
-    (QuotientGroup.ker_mk' H).ge (by simp [algebraMap.coe_smul'])
+    (QuotientGroup.ker_mk' H).ge (by simp [algebraMap.smul'])
 
 theorem inertia_quotient : p.inertia (G ⧸ H) = (q.inertia G).map (QuotientGroup.mk' H) :=
   .symm <| map_inertia_of_surjective (QuotientGroup.mk' H) H p q (QuotientGroup.mk'_surjective H)
-    (QuotientGroup.ker_mk' H).ge (by simp [algebraMap.coe_smul'])
+    (QuotientGroup.ker_mk' H).ge (by simp [algebraMap.smul'])
 
 end Ideal
 
@@ -567,7 +567,7 @@ theorem isInvariant_of_isIntegral [Algebra.IsIntegral A B] : Algebra.IsInvariant
     algebraMap B L b / algebraMap B L (algebraMap A B a) := by
     rw [div_eq_div_iff, ← map_mul, hb, map_mul]
   obtain ⟨b, rfl⟩ := hAB.isInvariant b
-    (by simpa [ha, hxy, smul_div₀', ← algebraMap.coe_smul', div_left_inj'] using h)
+    (by simpa [ha, hxy, smul_div₀', ← algebraMap.smul', div_left_inj'] using h)
   have ha' : algebraMap A K a ≠ 0 := fun h0 ↦ ha (by rw [← hc, h0, map_zero])
   use algebraMap A K b / algebraMap A K a
   rw [hxy, map_div₀]

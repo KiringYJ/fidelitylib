@@ -9,48 +9,15 @@ public import Mathlib.Algebra.Algebra.Defs
 public import Mathlib.Data.Rat.Cast.CharZero
 
 /-!
-# Facts about `algebraMap` when the coefficient ring is a field.
+# The rational algebra map
 
-The algebra map commutes with inversion of an invertible element, division by an invertible
-element and integer powers (of an invertible element when the exponent is negative); the
-invertibility evidence on the image is the image of the original evidence. Rational casts exist
-in characteristic zero, where the algebra map commutes with them.
+In a division ring of characteristic zero, the map supplied by a rational algebra structure agrees
+pointwise with the canonical rational cast.
 -/
 
 public section
 
-namespace algebraMap
-
-universe u v w u₁ v₁
-
-section SemifieldSemidivisionRing
-
-variable {R : Type*} (A : Type*) [Semifield R] [DivisionSemiring A] [Algebra R A]
-
-@[norm_cast]
-theorem coe_inv (r : R) {hr : IsUnit r} :
-    ↑r⁻¹ = (Checked.inv (↑r) (hr.map (algebraMap R A)) : A) :=
-  map_inv₀ (algebraMap R A) r
-
-@[norm_cast]
-theorem coe_div (r s : R) {hs : IsUnit s} :
-    ↑(r / s) = (Checked.div (↑r) (↑s) (hs.map (algebraMap R A)) : A) :=
-  map_div₀ (algebraMap R A) r s
-
-@[norm_cast]
-theorem coe_zpow (r : R) (z : ℤ) {h : z < 0 → IsUnit r} :
-    ↑(r ^ z) = Checked.zpow (r : A) z fun hz => (h hz).map (algebraMap R A) :=
-  map_zpow₀ (algebraMap R A) r z
-
-end SemifieldSemidivisionRing
-
-section FieldDivisionRing
-
-variable (R A : Type*) [Field R] [CharZero R] [DivisionRing A] [CharZero A] [Algebra R A]
-
-@[norm_cast]
-theorem coe_ratCast (q : ℚ) : ↑(q : R) = (q : A) := map_ratCast (algebraMap R A) q
-
-end FieldDivisionRing
-
-end algebraMap
+/-- The map of the chosen rational algebra sends a rational to its canonical cast. -/
+theorem Rat.algebraMap_eq_cast {K : Type*} [DivisionRing K] [CharZero K] [Algebra ℚ K]
+    (q : ℚ) : algebraMap ℚ K q = Rat.cast q := by
+  simpa only [Rat.cast_id] using map_ratCast (algebraMap ℚ K) q

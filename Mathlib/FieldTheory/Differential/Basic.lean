@@ -19,7 +19,7 @@ This is defined algebraically, compared to `logDeriv` which is analytical.
 
 namespace Differential
 
-open algebraMap Polynomial IntermediateField
+open Polynomial IntermediateField
 
 variable {R : Type*} [Field R] [Differential R] (a b : R)
 
@@ -93,12 +93,6 @@ lemma logDeriv_algebraMap {F K : Type*} [Field F] [Field K] [Differential F] [Di
     logDeriv (algebraMap F K a) (ha.map _) = algebraMap F K (logDeriv a) := by
   unfold logDeriv
   simp [deriv_algebraMap]
-
-@[norm_cast]
-lemma _root_.algebraMap.coe_logDeriv {F K : Type*} [Field F] [Field K] [Differential F]
-    [Differential K] [Algebra F K] [DifferentialAlgebra F K]
-    (a : F) {ha : IsUnit a} : logDeriv a = logDeriv (a : K) (ha.map _) :=
-  (logDeriv_algebraMap a).symm
 
 variable {F : Type*} [Field F] [Differential F] [CharZero F]
 

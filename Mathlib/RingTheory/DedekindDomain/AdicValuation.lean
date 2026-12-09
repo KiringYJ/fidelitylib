@@ -336,26 +336,22 @@ theorem valuation_of_mk' {r : R} {s : nonZeroDivisors R} :
   rw [valuation_def, Valuation.extendToLocalization_mk', div_eq_mul_inv₀]
 
 set_option backward.isDefEq.respectTransparency.types false in
-open scoped algebraMap in
 /-- The `v`-adic valuation on `K` extends the `v`-adic valuation on `R`. -/
-theorem valuation_of_algebraMap (r : R) : v.valuation K r = v.intValuation r := by
+theorem valuation_of_algebraMap (r : R) : v.valuation K (algebraMap R K r) = v.intValuation r := by
   rw [valuation_def, Valuation.extendToLocalization_apply_map_apply]
 
-open scoped algebraMap in
 /-- The `v`-adic valuation on `R` is bounded above by 1. -/
-theorem valuation_le_one (r : R) : v.valuation K r ≤ 1 := by
+theorem valuation_le_one (r : R) : v.valuation K (algebraMap R K r) ≤ 1 := by
   rw [valuation_of_algebraMap]; exact v.intValuation_le_one r
 
-open scoped algebraMap in
 /-- The `v`-adic valuation of `r : R` is less than 1 if and only if `v` divides the ideal `(r)`. -/
 theorem valuation_lt_one_iff_dvd (r : R) :
-    v.valuation K r < 1 ↔ v.asIdeal ∣ Ideal.span {r} := by
+    v.valuation K (algebraMap R K r) < 1 ↔ v.asIdeal ∣ Ideal.span {r} := by
   rw [valuation_of_algebraMap]; exact v.intValuation_lt_one_iff_dvd r
 
-open scoped algebraMap in
 /-- The `v`-adic valuation of `r : R` is less than 1 if and only if `r ∈ v`. -/
 theorem valuation_lt_one_iff_mem (r : R) :
-    v.valuation K r < 1 ↔ r ∈ v.asIdeal := by
+    v.valuation K (algebraMap R K r) < 1 ↔ r ∈ v.asIdeal := by
   rw [valuation_of_algebraMap]; exact v.intValuation_lt_one_iff_mem r
 
 @[simp]
@@ -365,18 +361,17 @@ theorem valuation_eq_one_iff_notMem {r : R} :
   simp [HeightOneSpectrum.valuation_le_one]
 
 variable (K) in
-open scoped algebraMap in
 /-- The `v` adic valuation of `a / b : K` is `≤ 1` if and only if `b ∉ v`, provided that `a` and
 `b` are coprime at `v`. -/
 theorem valuation_div_le_one_iff (a : R) {b : R} (hb : b ≠ 0)
     (h : b ∈ v.asIdeal → a ∉ v.asIdeal) :
-    v.valuation K ((a : K) / (b : K)) ≤ 1 ↔ b ∉ v.asIdeal := by
+    v.valuation K (algebraMap R K a / algebraMap R K b) ≤ 1 ↔ b ∉ v.asIdeal := by
   refine ⟨fun hv ↦ ?_, fun hb ↦ by
     simp [valuation_of_algebraMap, intValuation_eq_one_iff.2 hb, intValuation_le_one]⟩
   contrapose! hv
   have ha₀ : a ≠ 0 := fun _ ↦ by simp_all
-  have hva : v.valuation K a ≠ 0 := (Valuation.ne_zero_iff _).2 (by simp [ha₀])
-  have hvb : v.valuation K b ≠ 0 := (Valuation.ne_zero_iff _).2 (by simp [hb])
+  have hva : v.valuation K (algebraMap R K a) ≠ 0 := (Valuation.ne_zero_iff _).2 (by simp [ha₀])
+  have hvb : v.valuation K (algebraMap R K b) ≠ 0 := (Valuation.ne_zero_iff _).2 (by simp [hb])
   rw [← WithZero.log_lt_log one_ne_zero ((Valuation.ne_zero_iff _).2 (by simp [ha₀])),
     map_div₀, WithZero.log_div hva, WithZero.log_one, Int.sub_pos,
     WithZero.log_lt_log hvb hva]
@@ -384,10 +379,9 @@ theorem valuation_div_le_one_iff (a : R) {b : R} (hb : b ≠ 0)
 
 variable (K)
 
-open scoped algebraMap in
 /-- There exists `π : R` with `v`-adic valuation `WithZero.exp (-1)`. -/
 theorem valuation_exists_uniformizer' :
-    ∃ (π : R), (valuation K v) π = WithZero.exp (-1) := by
+    ∃ (π : R), v.valuation K (algebraMap R K π) = WithZero.exp (-1) := by
   have ⟨π, hπ⟩ := intValuation_exists_uniformizer v
   use π
   grind [valuation_of_algebraMap]
@@ -484,12 +478,11 @@ open IsDedekindDomain
 theorem valuationSubringAtPrime_toSubring : (valuationSubringAtPrime K v).toSubring
     = (subalgebra.ofField K _ v.asIdeal.primeCompl_le_nonZeroDivisors).toSubring := rfl
 
-open scoped algebraMap in
 theorem valuationSubringAtPrime_le_valuation :
     valuationSubringAtPrime K v ≤ (valuation K v).valuationSubring := by
   rintro x ⟨a, s, hs, rfl⟩
   have hs0 : s ≠ 0 := fun h ↦ hs (h ▸ v.asIdeal.zero_mem)
-  suffices (valuation K v) ((a : K) / (s : K)) ≤ 1 by rwa [div_eq_mul_inv₀] at this
+  suffices v.valuation K (algebraMap R K a / algebraMap R K s) ≤ 1 by rwa [div_eq_mul_inv₀] at this
   rwa [valuation_div_le_one_iff (K := K) v a hs0 (fun _ ↦ by contradiction)]
 
 instance : Algebra R (valuationSubringAtPrime K v) :=
@@ -585,7 +578,7 @@ theorem exists_valuation_sub_lt_of_integer {x : K} (hv : v.valuation K x ≤ 1)
   use a
   -- `v d = 1`, so `v (a - x) = v (x - a) = v (x - a) * v d = v (n - a * d) < γ`.
   suffices h : v.valuation K (algebraMap R K a - x) = v.intValuation (n - a * d) by rwa [h]
-  rw [← valuation_of_algebraMap (K := K), Algebra.cast, map_sub _ n, map_mul, ← hnd, ← sub_mul,
+  rw [← valuation_of_algebraMap (K := K), map_sub _ n, map_mul, ← hnd, ← sub_mul,
     map_mul, valuation_of_algebraMap, hd, mul_one, Valuation.map_sub_swap]
 
 /-! ### Completions with respect to adic valuations
@@ -942,11 +935,10 @@ instance [FaithfulSMul R K] : FaithfulSMul R (v.adicCompletionIntegers K) := by
   simp
 
 variable {R K} in
-open scoped algebraMap in -- to make the coercions from `R` fire
 /-- The valuation on the completion agrees with the global valuation on elements of the
 integer ring. -/
 theorem valuedAdicCompletion_eq_valuation (r : R) :
-    Valued.v (r : v.adicCompletion K) = v.valuation K r := by
+    Valued.v (algebraMap R (v.adicCompletion K) r) = v.valuation K (algebraMap R K r) := by
   rw [← adicCompletion.valued_toCompletion]
   exact Valued.valuedCompletion_apply _
 
@@ -958,10 +950,9 @@ theorem valuedAdicCompletion_eq_valuation' (k : K) :
   exact Valued.valuedCompletion_apply _
 
 variable {R K} in
-open scoped algebraMap in -- to make the coercion from `R` fire
 /-- A global integer is in the local integers. -/
-lemma coe_mem_adicCompletionIntegers (r : R) :
-    (r : adicCompletion K v) ∈ adicCompletionIntegers K v := by
+lemma algebraMap_mem_adicCompletionIntegers (r : R) :
+    algebraMap R (v.adicCompletion K) r ∈ adicCompletionIntegers K v := by
   rw [mem_adicCompletionIntegers, valuedAdicCompletion_eq_valuation]
   exact valuation_le_one v r
 
@@ -980,10 +971,11 @@ end AlgebraInstances
 
 variable {R}
 
-open nonZeroDivisors algebraMap in
+open nonZeroDivisors in
 variable {K} in
 lemma adicCompletion.mul_nonZeroDivisor_mem_adicCompletionIntegers (v : HeightOneSpectrum R)
-    (a : v.adicCompletion K) : ∃ b ∈ R⁰, a * b ∈ v.adicCompletionIntegers K := by
+    (a : v.adicCompletion K) : ∃ b ∈ R⁰, a * algebraMap R (v.adicCompletion K) b ∈
+      v.adicCompletionIntegers K := by
   by_cases ha : a ∈ v.adicCompletionIntegers K
   · use 1
     simp [ha]

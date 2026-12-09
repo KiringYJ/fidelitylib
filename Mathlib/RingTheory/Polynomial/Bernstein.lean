@@ -107,7 +107,7 @@ theorem derivative_succ_aux (n ν : ℕ) :
         (n.choose (ν + 1) : R[X]) * X ^ (ν + 1) * ((1 : R[X]) - X) ^ (n ∸ (ν + 1))) by
     simpa [Polynomial.derivative_pow, ← sub_eq_add_neg, Nat.succ_monus_succ,
       Polynomial.derivative_mul, Polynomial.derivative_natCast, zero_mul,
-      Nat.cast_add, algebraMap.coe_one, Polynomial.derivative_X, mul_one, zero_add,
+      Nat.cast_add, Polynomial.derivative_X, mul_one, zero_add,
       Polynomial.derivative_sub, Polynomial.derivative_one, zero_sub, mul_neg, Nat.monus_zero,
       bernsteinPolynomial, map_add, map_natCast, Nat.cast_one]
   conv_rhs => rw [mul_sub]

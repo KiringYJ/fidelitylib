@@ -151,7 +151,7 @@ theorem eigenvalues_eq (i : n) :
   rw [dotProduct_comm]
   simp only [mulVec_eigenvectorBasis, smul_dotProduct, ← EuclideanSpace.inner_eq_star_dotProduct,
     inner_self_eq_norm_sq_to_K, RCLike.smul_re, hA.eigenvectorBasis.orthonormal.1 i,
-    mul_one, algebraMap.coe_one, one_pow, RCLike.one_re]
+    mul_one, RCLike.ofReal_one, one_pow, RCLike.one_re]
 
 open Polynomial in
 lemma charpoly_eq : A.charpoly = ∏ i, (X - C (hA.eigenvalues i : 𝕜)) := by

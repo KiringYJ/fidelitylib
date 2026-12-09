@@ -90,14 +90,14 @@ theorem IsGaloisGroup.of_isFractionRing [hGKL : IsGaloisGroup G K L]
   · have := hGKL.faithful
     refine eq_of_smul_eq_smul fun (y : L) ↦ ?_
     obtain ⟨a, b, hb, rfl⟩ := IsFractionRing.div_surjective B y
-    simp only [smul_div₀', ← algebraMap.coe_smul', h]
-  · simp [Algebra.smul_def, algebraMap.coe_smul', ← hc]
+    simp only [smul_div₀', ← algebraMap.smul', h]
+  · simp [Algebra.smul_def, algebraMap.smul', ← hc]
   · obtain ⟨b, hb⟩ := hGKL.isInvariant.isInvariant (algebraMap B L x)
-      (by simpa [← algebraMap.coe_smul'])
+      (by simpa [← algebraMap.smul'])
     have hx : IsIntegral A (algebraMap B L x) := (Algebra.IsIntegral.isIntegral x).algebraMap
     rw [← hb, isIntegral_algebraMap_iff, IsIntegrallyClosedIn.isIntegral_iff] at hx
     obtain ⟨a, rfl⟩ := hx
-    exact ⟨a, by rwa [hc, IsFractionRing.coe_inj] at hb⟩
+    exact ⟨a, by rwa [hc, (IsFractionRing.injective B L).eq_iff] at hb⟩
 
 /-- If `G` is finite and `A` is integrally closed then `IsGaloisGroup G A B` is equivalent to `B/A`
 being integral and the fields of fractions `Frac(B)/Frac(A)` being Galois with Galois group `G`. -/

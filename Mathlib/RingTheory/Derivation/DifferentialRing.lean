@@ -49,12 +49,6 @@ class DifferentialAlgebra (A B : Type*) [CommRing A] [CommRing B] [Algebra A B]
 
 export DifferentialAlgebra (deriv_algebraMap)
 
-@[norm_cast]
-lemma algebraMap.coe_deriv {A : Type*} {B : Type*} [CommRing A] [CommRing B] [Algebra A B]
-    [Differential A] [Differential B] [DifferentialAlgebra A B] (a : A) :
-    (a′ : A) = (a : B)′ :=
-  (DifferentialAlgebra.deriv_algebraMap _).symm
-
 /--
 A differential ring `A` and an algebra over it `B` share constants if all
 constants in B are in the range of `algebraMap A B`.

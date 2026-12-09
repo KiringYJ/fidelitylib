@@ -337,6 +337,10 @@ lemma algebraMap_injective : Injective (algebraMap R A) :=
   (faithfulSMul_iff_algebraMap_injective R A).mp inferInstance
 
 @[simp]
+lemma algebraMap_inj {a b : R} : algebraMap R A a = algebraMap R A b ↔ a = b :=
+  (algebraMap_injective R A).eq_iff
+
+@[simp]
 lemma algebraMap_eq_zero_iff {r : R} : algebraMap R A r = 0 ↔ r = 0 :=
   map_eq_zero_iff (algebraMap R A) <| algebraMap_injective R A
 
@@ -371,18 +375,6 @@ noncomputable def mulSemiringActionOfSmulDistribClass (G : Type*) [Monoid G]
     apply FaithfulSMul.algebraMap_injective R A
     rw [algebraMap.smul', map_mul, map_mul, algebraMap.smul', algebraMap.smul',
       MulSemiringAction.smul_mul]
-
-namespace algebraMap
-
-@[norm_cast, simp]
-theorem coe_inj {a b : R} : (↑a : A) = ↑b ↔ a = b :=
-  (FaithfulSMul.algebraMap_injective _ _).eq_iff
-
-@[norm_cast]
-theorem coe_eq_zero_iff (a : R) : (↑a : A) = 0 ↔ a = 0 :=
-  FaithfulSMul.algebraMap_eq_zero_iff _ _
-
-end algebraMap
 
 lemma Algebra.charZero_of_charZero [CharZero R] : CharZero A :=
   have := algebraMap_comp_natCast R A
@@ -598,21 +590,3 @@ lemma LinearEquiv.extendScalarsOfSurjective_symm (f : M ≃ₗ[R] N) :
     (f.extendScalarsOfSurjective h).symm = f.symm.extendScalarsOfSurjective h := rfl
 
 end surjective
-
-namespace algebraMap
-
-section CommSemiringCommSemiring
-
-variable {R A : Type*} [CommSemiring R] [CommSemiring A] [Algebra R A] {ι : Type*} {s : Finset ι}
-
-@[norm_cast]
-theorem coe_prod (a : ι → R) : (↑(∏ i ∈ s, a i : R) : A) = ∏ i ∈ s, (↑(a i) : A) :=
-  map_prod (algebraMap R A) a s
-
-@[norm_cast]
-theorem coe_sum (a : ι → R) : ↑(∑ i ∈ s, a i) = ∑ i ∈ s, (↑(a i) : A) :=
-  map_sum (algebraMap R A) a s
-
-end CommSemiringCommSemiring
-
-end algebraMap

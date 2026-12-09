@@ -56,7 +56,7 @@ lemma ResidueField.exists_smul_eq_tmul_one
   rw [Algebra.smul_def, ← Algebra.TensorProduct.includeRight.commutes, smul_tmul,
     ← Algebra.algebraMap_eq_smul_one, Algebra.TensorProduct.includeRight_apply]
   simpa [← tmul_smul, Submonoid.smul_def, ← smul_mul_assoc, smul_comm _ r,
-    ← IsLocalRing.ResidueField.algebraMap_eq, ← algebraMap.coe_smul,
+    ← IsLocalRing.ResidueField.algebraMap_eq, ← algebraMap.smul,
     ← IsScalarTower.algebraMap_apply] using congr(t • $e)
 
 /-- The fiber of a prime `p` of `R` in an `R`-algebra `S`, defined to be `κ(p) ⊗ S`.

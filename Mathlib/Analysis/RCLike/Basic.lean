@@ -94,7 +94,7 @@ variable {K E : Type*} [RCLike K]
 namespace RCLike
 
 /-- Coercion from `ℝ` to an `RCLike` field. -/
-@[coe] abbrev ofReal : ℝ → K := Algebra.cast
+@[coe] abbrev ofReal : ℝ → K := algebraMap ℝ K
 
 /-- The priority must be set at 900 to ensure that coercions are tried in the right order.
 See Note [coercion into rings], or `Mathlib/Data/Nat/Cast/Basic.lean` for more details. -/
@@ -141,7 +141,7 @@ theorem ext {z w : K} (hre : re z = re w) (him : im z = im w) : z = w :=
 
 @[norm_cast]
 theorem ofReal_zero : ((0 : ℝ) : K) = 0 :=
-  algebraMap.coe_zero
+  map_zero (algebraMap ℝ K)
 
 @[rclike_simps]
 theorem zero_re : re (0 : K) = (0 : ℝ) :=
@@ -166,21 +166,21 @@ theorem ofReal_injective : Function.Injective ((↑) : ℝ → K) :=
 
 @[norm_cast]
 theorem ofReal_inj {z w : ℝ} : (z : K) = (w : K) ↔ z = w :=
-  algebraMap.coe_inj _ _
+  (ofReal_injective (K := K)).eq_iff
 
 theorem ofReal_eq_zero {x : ℝ} : (x : K) = 0 ↔ x = 0 :=
-  algebraMap.coe_eq_zero_iff _ _ _
+  FaithfulSMul.algebraMap_eq_zero_iff ℝ K
 
 theorem ofReal_ne_zero {x : ℝ} : (x : K) ≠ 0 ↔ x ≠ 0 :=
   ofReal_eq_zero.not
 
 @[rclike_simps, norm_cast]
 theorem ofReal_add (r s : ℝ) : ((r + s : ℝ) : K) = r + s :=
-  algebraMap.coe_add _ _
+  map_add (algebraMap ℝ K) r s
 
 @[rclike_simps, norm_cast]
 theorem ofReal_neg (r : ℝ) : ((-r : ℝ) : K) = -r :=
-  algebraMap.coe_neg r
+  map_neg (algebraMap ℝ K) r
 
 @[rclike_simps, norm_cast]
 theorem ofReal_sub (r s : ℝ) : ((r - s : ℝ) : K) = r - s :=
@@ -198,7 +198,7 @@ theorem ofReal_finsupp_sum {α M : Type*} [Zero M] (f : α →₀ M) (g : α →
 
 @[rclike_simps, norm_cast]
 theorem ofReal_mul (r s : ℝ) : ((r * s : ℝ) : K) = r * s :=
-  algebraMap.coe_mul _ _
+  map_mul (algebraMap ℝ K) r s
 
 @[rclike_simps, norm_cast]
 theorem ofReal_pow (r : ℝ) (n : ℕ) : ((r ^ n : ℝ) : K) = (r : K) ^ n :=
@@ -471,7 +471,7 @@ theorem conj_mul (z : K) : conj z * z = ‖z‖ ^ 2 := by rw [mul_comm, mul_conj
 
 lemma inv_eq_conj (hz : ‖z‖ = 1) :
     Checked.inv z (ne_zero_of_norm_ne_zero (hz.trans_ne one_ne_zero)).isUnit = conj z :=
-  inv_eq_of_mul_eq_one_left₀ <| by simp_rw [conj_mul, hz, algebraMap.coe_one, one_pow]
+  inv_eq_of_mul_eq_one_left₀ <| by simp_rw [conj_mul, hz, ofReal_one, one_pow]
 
 theorem normSq_sub (z w : K) : normSq (z - w) = normSq z + normSq w - 2 * re (z * conj w) := by
   simp only [normSq_add, sub_eq_add_neg, map_neg, mul_neg, normSq_neg, map_neg]

@@ -624,8 +624,7 @@ private theorem det_ofDomain [Free R V] [Module.Finite R V] [IsDomain R] (f : Du
   let : Field K := inferInstance
   apply FaithfulSMul.algebraMap_injective R K
   have := det_ofField (f.baseChange K) (1 ⊗ₜ[R] v)
-  rw [← transvection.baseChange, det_baseChange,
-    ← algebraMap.coe_one (R := R) (A := K)] at this
+  rw [← transvection.baseChange, det_baseChange, ← map_one (algebraMap R K)] at this
   simpa [Algebra.algebraMap_eq_smul_one, add_smul] using this
 
 open IsBaseChange

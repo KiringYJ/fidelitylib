@@ -16,7 +16,7 @@ stated for nonzero `uᵢ`, both in its hypothesis and in its conclusion.
 
 namespace DifferentialLogDerivStrict
 
-open Differential algebraMap
+open Differential
 
 /-- info: Unknown constant `Differential.logDeriv_zero` -/
 #guard_msgs in
@@ -92,7 +92,7 @@ example [IsLiouville F K] (a : F) (ι : Type) [Fintype ι] (c : ι → F) (hc : 
 
 example [IsLiouville F K] (a : F) (ι : Type) [Fintype ι] (c : ι → F) (hc : ∀ x, (c x)′ = 0)
     (u : ι → K) (hu : ∀ x, u x ≠ 0) (v : K)
-    (h : a = ∑ x, c x * logDeriv (u x) (hu x).isUnit + v′) :
+    (h : algebraMap F K a = ∑ x, algebraMap F K (c x) * logDeriv (u x) (hu x).isUnit + v′) :
     ∃ (ι₀ : Type) (_ : Fintype ι₀) (c₀ : ι₀ → F) (_ : ∀ x, (c₀ x)′ = 0)
       (u₀ : ι₀ → F) (hu₀ : ∀ x, u₀ x ≠ 0) (v₀ : F),
       a = ∑ x, c₀ x * logDeriv (u₀ x) (hu₀ x).isUnit + v₀′ :=

@@ -357,7 +357,7 @@ theorem norm_iteratedFDerivWithin_comp_le_aux {Fu Gu : Type u} [NormedAddCommGro
     on `D^n (g ' ∘ f ⬝ f')`. -/
   induction n using Nat.case_strong_induction_on generalizing Gu with
   | hz =>
-    simpa [norm_iteratedFDerivWithin_zero, Nat.factorial_zero, algebraMap.coe_one, one_mul,
+    simpa [norm_iteratedFDerivWithin_zero, Nat.factorial_zero, one_mul,
       pow_zero, mul_one, comp_apply] using! hC 0 le_rfl
   | hi n IH =>
   have M : (n : ℕ∞ω) < n.succ := Nat.cast_lt.2 n.lt_succ_self

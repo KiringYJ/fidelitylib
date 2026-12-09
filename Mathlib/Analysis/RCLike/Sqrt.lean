@@ -51,7 +51,7 @@ theorem RCLike.sqrt_eq_ite {a : 𝕜} :
   · simp
   have : (I : 𝕜) = 0 := by grind [I_eq_zero_or_im_I_eq_one]
   simp_all only [Complex.sqrt, im_eq_zero this, map_apply, add_zero, re_to_complex, im_to_complex,
-    mul_zero, algebraMap.coe_inj, Complex.cpow_inv_two_re]
+    mul_zero, ofReal_inj, Complex.cpow_inv_two_re]
   by_cases! ha' : 0 ≤ re a
   · simp [abs_of_nonneg ha', ← two_mul]
   simp [abs_of_nonpos ha'.le, Real.sqrt_eq_zero', ha'.le]

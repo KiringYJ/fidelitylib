@@ -474,16 +474,12 @@ end Semifield
 
 end Finset
 
-namespace algebraMap
-variable [Semifield M] [CharZero M] [Semifield N] [CharZero N] [Algebra M N]
-
-@[simp, norm_cast]
-lemma coe_expect (s : Finset ι) (f : ι → M)
+@[simp]
+lemma algebraMap.map_expect [Semifield M] [CharZero M] [Semifield N] [CharZero N] [Algebra M N]
+    (s : Finset ι) (f : ι → M)
     (hs : s.Nonempty := by first | assumption | exact Finset.univ_nonempty) :
-    𝔼 i ∈ s, f i = 𝔼 i ∈ s, (f i : N) :=
-  map_expect (algebraMap _ _) _ _
-
-end algebraMap
+    algebraMap M N (𝔼 i ∈ s, f i) = 𝔼 i ∈ s, algebraMap M N (f i) :=
+  _root_.map_expect (algebraMap M N) f s
 
 namespace Fintype
 variable [Fintype ι] [Nonempty ι] [Fintype κ] [Nonempty κ]

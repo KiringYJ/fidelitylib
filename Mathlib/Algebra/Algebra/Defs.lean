@@ -27,7 +27,7 @@ See the implementation notes for remarks about non-associative and non-unital al
 
 * `Algebra R A`: the algebra typeclass.
 * `algebraMap R A : R →+* A`: the canonical map from `R` to `A`, as a `RingHom`. This is the
-  preferred spelling of this map, it is also available as:
+  explicit map attached to the chosen algebra structure. It is also available as:
   * `Algebra.linearMap R A : R →ₗ[R] A`, a `LinearMap`.
   * `Algebra.ofId R A : R →ₐ[R] A`, an `AlgHom` (defined in a later file).
 
@@ -103,64 +103,6 @@ export Algebra (algebraMap)
 theorem Algebra.subsingleton (R : Type u) (A : Type v) [CommSemiring R] [Semiring A] [Algebra R A]
     [Subsingleton R] : Subsingleton A :=
   (algebraMap R A).codomain_trivial
-
-/-- Coercion from a commutative semiring to an algebra over this semiring. -/
-@[coe, reducible]
-def Algebra.cast {R A : Type*} [CommSemiring R] [Semiring A] [Algebra R A] : R → A :=
-  algebraMap R A
-
-namespace algebraMap
-
-scoped instance coeHTCT (R A : Type*) [CommSemiring R] [Semiring A] [Algebra R A] :
-    CoeHTCT R A :=
-  ⟨Algebra.cast⟩
-
-section CommSemiringSemiring
-
-variable {R A : Type*} [CommSemiring R] [Semiring A] [Algebra R A]
-
-@[norm_cast]
-theorem coe_zero : (↑(0 : R) : A) = 0 :=
-  map_zero (algebraMap R A)
-
-@[norm_cast]
-theorem coe_one : (↑(1 : R) : A) = 1 :=
-  map_one (algebraMap R A)
-
-@[norm_cast]
-theorem coe_natCast (a : ℕ) : (↑(a : R) : A) = a :=
-  map_natCast (algebraMap R A) a
-
-@[norm_cast]
-theorem coe_add (a b : R) : (↑(a + b : R) : A) = ↑a + ↑b :=
-  map_add (algebraMap R A) a b
-
-@[norm_cast]
-theorem coe_mul (a b : R) : (↑(a * b : R) : A) = ↑a * ↑b :=
-  map_mul (algebraMap R A) a b
-
-@[norm_cast]
-theorem coe_pow (a : R) (n : ℕ) : (↑(a ^ n : R) : A) = (a : A) ^ n :=
-  map_pow (algebraMap R A) _ _
-
-end CommSemiringSemiring
-
-section CommRingRing
-
-variable {R A : Type*} [CommRing R] [Ring A] [Algebra R A]
-
-@[norm_cast]
-theorem coe_neg (x : R) : (↑(-x : R) : A) = -↑x :=
-  map_neg (algebraMap R A) x
-
-@[norm_cast]
-theorem coe_sub (a b : R) :
-    (↑(a - b : R) : A) = ↑a - ↑b :=
-  map_sub (algebraMap R A) a b
-
-end CommRingRing
-
-end algebraMap
 
 /-- Creating an algebra from a morphism to the center of a semiring.
 See note [reducible non-instances].
@@ -405,20 +347,13 @@ section algebraMap
 variable {A B : Type*} (a : A) (b : B) (C : Type*)
   [SMul A B] [CommSemiring B] [Semiring C] [Algebra B C]
 
-@[norm_cast]
-theorem algebraMap.coe_smul [SMul A C] [IsScalarTower A B C] : (a • b : B) = a • (b : C) := by
+theorem algebraMap.smul [SMul A C] [IsScalarTower A B C] :
+    algebraMap B C (a • b) = a • (algebraMap B C b) := by
   simp [Algebra.algebraMap_eq_smul_one]
 
-@[norm_cast]
-theorem algebraMap.coe_smul' [Monoid A] [MulDistribMulAction A C] [SMulDistribClass A B C] :
-    (a • b : B) = a • (b : C) := by
-  simp [Algebra.algebraMap_eq_smul_one, smul_distrib_smul]
-
-theorem algebraMap.smul [SMul A C] [IsScalarTower A B C] :
-    algebraMap B C (a • b) = a • (algebraMap B C b) := coe_smul _ _ _
-
 theorem algebraMap.smul' [Monoid A] [MulDistribMulAction A C] [SMulDistribClass A B C] :
-    algebraMap B C (a • b) = a • (algebraMap B C b) := coe_smul' _ _ _
+    algebraMap B C (a • b) = a • (algebraMap B C b) := by
+  simp [Algebra.algebraMap_eq_smul_one, smul_distrib_smul]
 
 end algebraMap
 
