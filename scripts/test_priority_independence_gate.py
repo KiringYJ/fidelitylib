@@ -12,7 +12,9 @@ import unittest
 from unittest.mock import patch
 
 import priority_independence_audit as audit
-from priority_independence_gate import GateError, check_gate, evidence_fingerprint
+from priority_independence_gate import (
+    EVIDENCE_SCHEMA_VERSION, WORKLIST_SCHEMA_VERSION, GateError, check_gate, evidence_fingerprint, handoff_digest,
+)
 
 
 class PriorityIndependenceGateTest(unittest.TestCase):
@@ -60,9 +62,11 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         expected = {
             "path": path, "invocation_reason": None, "empty_reason": None,
             "arguments": ["lean", path], "configuration": ["lakefile.lean"], "imports": ["Core.olean"],
-            "commands": coverage, "sites": sites, "producers": producers,
+            "commands": coverage, "sites": sites, "producers": producers, "cast_sites": [],
         }
         verdict = {key: deepcopy(expected[key]) for key in ("path", "commands", "sites", "producers")}
+        verdict.update(cast_captures=[], cast_verdicts=[], postponed_evidence=[], application_evidence=[])
+        expected["handoff_sha256"] = handoff_digest(verdict)
         verdict["fingerprint"] = evidence_fingerprint(self.root, work, expected, self.audit_inputs)
         self.work.append(work)
         self.expected_files.append(expected)
@@ -74,7 +78,8 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         )
 
     def write_report(self, path: Path, rows: list) -> None:
-        path.write_text(json.dumps({"schema_version": 1, "files": rows}), encoding="utf-8")
+        version = WORKLIST_SCHEMA_VERSION if path == self.worklist else EVIDENCE_SCHEMA_VERSION
+        path.write_text(json.dumps({"schema_version": version, "files": rows}), encoding="utf-8")
 
     def write_reports(self) -> None:
         self.write_report(self.worklist, self.work)
@@ -96,19 +101,24 @@ class PriorityIndependenceGateTest(unittest.TestCase):
             "producers": deepcopy(expected["producers"]),
             "command_verdicts": deepcopy(verdict["commands"]), "site_verdicts": deepcopy(verdict["sites"]),
             "producer_verdicts": deepcopy(verdict["producers"]),
-            "cast_sites": [], "cast_captures": [], "cast_verdicts": [],
+            "cast_sites": [], "cast_captures": [], "cast_verdicts": [], "postponed_evidence": [],
+            "application_evidence": [],
         }
 
     def cast_report(self) -> dict:
         report = self.capture_report()
         site = report["sites"][0]
+        for field in ("sites", "site_verdicts"):
+            report[field][0].update(kind="rational-cast", outcome="rejected",
+                                    diagnostic="definitionally distinct casts")
         key, command = site["key"], site["command"]
         start, end, _ = map(int, key.split(":"))
         report["cast_sites"] = [{"key": key, "command": command, "start": start, "end": end}]
         report["cast_captures"] = [{
             "key": key, "command": command, "evidence": {
                 "occurrence": "_uniq.0", "source": "ℚ", "target": "K", "native": "Rat.cast q",
-                "locals": [{"name": "q", "type": "ℚ"}],
+                "exporting": False, "namespace": "Demo", "open_decls": ["Rat"],
+                "locals": [{"id": "_q", "name": "q", "type": "ℚ"}], "local_instances": [],
                 "outcomes": [
                     {"route": ["RatCastRoute"], "value": "Rat.cast q", "type": "K"},
                     {"route": ["AlgebraMapRoute"], "value": "algebraMap ℚ K q", "type": "K"},
@@ -118,6 +128,7 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         report["cast_verdicts"] = [{
             "key": key, "command": command, "evidence": {
                 "occurrence": "_uniq.0", "outcome": "ambiguous", "diagnostic": "definitionally distinct casts",
+                "ambient": "ambiguous", "ambient_diagnostic": None,
             },
         }]
         return report
@@ -167,6 +178,12 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         self.write("Collector.olean", "changed collector import")
         with self.assertRaisesRegex(GateError, "stale evidence fingerprint"):
             self.run_gate()
+
+    def test_root_capture_validates_postponed_stream_during_ingestion(self) -> None:
+        report = self.capture_report()
+        report["sites"][0]["kind"] = "postponed-instance"
+        with self.assertRaisesRegex(GateError, "postponements: missing keys"):
+            self.ingest_capture(report)
 
     def test_whole_worklist_and_exact_named_subset(self) -> None:
         self.assertEqual(self.run_gate(), 2)
@@ -315,6 +332,61 @@ class PriorityIndependenceGateTest(unittest.TestCase):
                 with self.assertRaisesRegex(GateError, f"capture is missing the {field} array"):
                     self.ingest_capture(report)
 
+    def test_shard_must_retain_the_observed_cast_and_its_verdict(self) -> None:
+        report = self.cast_report()
+        self.ingest_capture(report)
+        self.assertEqual(self.run_gate(), 2)
+        self.assertEqual(self.expected_files[0]["cast_sites"], report["cast_sites"])
+        for field in ("cast_captures", "cast_verdicts"):
+            self.verdicts[0][field] = []
+            with self.subTest(field=field), self.assertRaisesRegex(GateError, "missing keys"):
+                self.run_gate()
+            self.verdicts[0][field] = deepcopy(report[field])
+        self.verdicts[0]["cast_verdicts"][0]["evidence"]["diagnostic"] = "unrelated failure"
+        with self.assertRaisesRegex(GateError, "cast verdict differs from its source site"):
+            self.run_gate()
+
+    def test_unknown_parent_retains_the_source_cast_and_its_diagnostic(self) -> None:
+        report = self.cast_report()
+        for field in ("commands", "command_verdicts"):
+            report[field][0].update(coverage="unknown", reason="other source choices still need evidence")
+        for change in ("diagnostic", "omission"):
+            broken = deepcopy(report)
+            if change == "diagnostic":
+                broken["sites"][0]["diagnostic"] = "an error from another command"
+            else:
+                broken["sites"] = []
+            with self.subTest(change=change), self.assertRaisesRegex(GateError, "source site"):
+                self.ingest_capture(broken)
+
+    def test_cast_local_instance_must_belong_to_the_captured_scope(self) -> None:
+        report = self.cast_report()
+        report["cast_captures"][0]["evidence"]["local_instances"] = [{"id": "_other", "class": "RatCast"}]
+        with self.assertRaisesRegex(GateError, "missing from the original context"):
+            self.ingest_capture(report)
+
+    def test_coherent_native_routes_cannot_approve_an_unresolved_ambient_cast(self) -> None:
+        report = self.cast_report()
+        decision = report["cast_verdicts"][0]["evidence"]
+        decision.update(outcome="coherent", diagnostic=None, ambient="unknown",
+                        ambient_diagnostic="unexcluded implicit cast")
+        report["cast_captures"][0]["evidence"]["outcomes"].pop()
+        for field in ("sites", "site_verdicts"):
+            report[field][0].update(outcome="unknown", diagnostic=decision["ambient_diagnostic"])
+        self.ingest_capture(report)
+        with self.assertRaisesRegex(GateError, "site inventory outcome is unknown"):
+            self.run_gate()
+        report["sites"][0].update(outcome="accepted", diagnostic=None)
+        with self.assertRaisesRegex(GateError, "cast verdict differs from its source site"):
+            self.ingest_capture(report)
+
+    def test_saved_cast_values_cannot_be_replaced_after_live_checking(self) -> None:
+        self.ingest_capture(self.cast_report())
+        self.assertEqual(self.run_gate(), 2)
+        self.verdicts[0]["cast_captures"][0]["evidence"]["outcomes"][0]["value"] = "a different typed expression"
+        with self.assertRaisesRegex(GateError, "saved handoff differs"):
+            self.run_gate()
+
     def test_cast_handoff_requires_matching_source_and_lean_occurrences(self) -> None:
         report = self.cast_report()
         report["cast_sites"][0]["start"] += 1
@@ -344,6 +416,7 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         with self.assertRaisesRegex(GateError, "ambiguous verdict requires two completed outcomes"):
             audit.check_cast_handoff(report)
         verdict["outcome"] = "coherent"
+        verdict["ambient"] = "coherent"
         audit.check_cast_handoff(report)
         verdict["outcome"] = "unknown"
         with self.assertRaisesRegex(GateError, "unsupported cast verdict"):

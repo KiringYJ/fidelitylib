@@ -77,6 +77,139 @@ example (q : Rat) : Rat := foreign_cast_outcomes% (q : Rat)
 
 end CaptureValidation
 
+section LiberalCoercionCandidates
+
+open Lean.Meta
+
+class CastLookupGate (α : Type) where
+  tag : Nat
+
+@[instance_reducible] def applyCastLookupType (f : Type → Type) (α : Type) := f α
+
+local instance castLookupViaApplication {f : Type → Type} :
+    CastLookupGate (applyCastLookupType f Nat) := ⟨1⟩
+
+class LookupCastValues (K : Type) where
+  preferred : K
+  alternative : K
+
+local instance preferredLookupCast {K : Type} [values : LookupCastValues K] {q : Rat} :
+    CoeT Rat q K := ⟨values.preferred⟩
+
+local instance castViaLookupGate {K : Type} [values : LookupCastValues K]
+    [CastLookupGate (Option Nat)] {q : Rat} : CoeT Rat q K := ⟨values.alternative⟩
+
+run_meta do
+  let type := mkApp (mkConst ``CastLookupGate) (mkApp (mkConst ``Option [.zero]) (mkConst ``Nat))
+  let isCandidate := fun value : Expr => value.isConstOf ``castLookupViaApplication
+  if (← SynthInstance.getInstances type).any (isCandidate ·.val) then
+    throwError "the candidate should be absent from the exact instance index"
+  let tree ← getGlobalInstancesIndex
+  let (headOnly, _) ← tree.getMatchLiberal type.getAppFn
+  if headOnly.any (isCandidate ·.val) then
+    throwError "the bare class head should miss the application key"
+  let (broad, _) ← tree.getMatchLiberal type
+  let some candidate := broad.find? (isCandidate ·.val) |
+    throwError "the candidate should be present after liberal lookup"
+  withConfig (fun cfg => { cfg with
+      transparency := .instances, foApprox := true, ctxApprox := true }) do
+    let goal ← mkFreshExprMVar type
+    let some (ctx, []) ← SynthInstance.tryResolve goal
+        { val := candidate.val, synthOrder := candidate.synthOrder } |
+      throwError "stock Lean unification should match the candidate"
+    withMCtx ctx do
+      let witness ← instantiateMVars goal
+      unless isCandidate witness.getAppFn && !witness.hasMVar do
+        throwError "expected a completed matching instance"
+
+example {K : Type} [LookupCastValues K] (q : Rat) : CoeT Rat q K :=
+  @castViaLookupGate K inferInstance (castLookupViaApplication (f := Option)) q
+
+local elab "audit_lookup_cast% " cast:term:max : term => elabCast cast
+
+/-- error: priority-independent coercion: incomplete evidence: native unification approximations -/
+#guard_msgs (substring := true) in
+example {K : Type} [LookupCastValues K] (q : Rat) : K := audit_lookup_cast% (q : K)
+
+local elab "audit_registered_lookup_cast% " cast:term:max : term => elabRegisteredCast cast
+
+-- Erasure leaves the preferred cast among the registered native routes.
+attribute [-instance] castLookupViaApplication in
+example {K : Type} [values : LookupCastValues K] (q : Rat) :
+    audit_registered_lookup_cast% (q : K) = values.preferred := by with_unfolding_all rfl
+
+end LiberalCoercionCandidates
+
+section RegularAliasCandidate
+
+open Lean.Meta
+
+class RegularCastGate (α : Type) where
+  tag : Nat
+
+def RegularCastInput := Option Nat
+
+local instance regularAliasGate : RegularCastGate RegularCastInput := ⟨1⟩
+
+class RegularCastValues (K : Type) where
+  preferred : K
+  zero : K
+
+local instance preferredRegularCast {K : Type} [values : RegularCastValues K] {q : Rat} :
+    CoeT Rat q K := ⟨values.preferred⟩
+
+local instance zeroViaRegularAlias {K : Type} [values : RegularCastValues K]
+    [RegularCastGate (Option Nat)] {q : Rat} : CoeT Rat q K := ⟨values.zero⟩
+
+example (q : Rat) :
+    @CoeT.coe Rat q Nat (@zeroViaRegularAlias Nat ⟨1, 0⟩ regularAliasGate q) = 0 := rfl
+example (q : Rat) : @CoeT.coe Rat q Nat (@preferredRegularCast Nat ⟨1, 0⟩ q) = 1 := rfl
+
+run_meta do
+  let type := mkApp (mkConst ``RegularCastGate) (mkApp (mkConst ``Option [.zero]) (mkConst ``Nat))
+  let isCandidate := fun value : Expr => value.isConstOf ``regularAliasGate
+  if (← SynthInstance.getInstances type).any (isCandidate ·.val) then
+    throwError "regular alias should be absent from the exact instance index"
+  let (broad, _) ← (← getGlobalInstancesIndex).getMatchLiberal type
+  let some candidate := broad.find? (isCandidate ·.val) | throwError "missing liberal candidate"
+  let registered : SynthInstance.Instance :=
+    { val := candidate.val, synthOrder := candidate.synthOrder }
+  for approx in #[false, true] do
+    withConfig (fun cfg => { cfg with
+        transparency := .instances, foApprox := approx, ctxApprox := approx }) do
+      let goal ← mkFreshExprMVar type
+      if (← SynthInstance.tryResolve goal registered).isSome then
+        throwError "instance transparency should leave the regular alias unresolved"
+  withTransparency .all do
+    let goal ← mkFreshExprMVar type
+    unless (← SynthInstance.tryResolve goal registered).isSome do
+      throwError "the regular alias should match under full visible transparency"
+
+local elab "assert_unsettled_regular_cast% " cast:term:max : term => do
+  let site ← prepareCast cast
+  unless (← decide (← captureRegisteredCast site)).decision matches .coherent _ do
+    throwError "expected agreement among the registered native routes"
+  let capture ← captureCast site
+  unless capture.outcomes.any (fun outcome => outcome.route.contains ``preferredRegularCast) do
+    throwError "expected a complete preferred cast"
+  match (← decide capture).decision with
+  | .unknown _ | .ambiguous .. => return mkConst ``True.intro
+  | _ => throwError "the regular alias must prevent a coherent verdict"
+
+example {K : Type} [RegularCastValues K] (q : Rat) : True :=
+  assert_unsettled_regular_cast% (q : K)
+
+local instance zeroRegularCast {K : Type} [values : RegularCastValues K] {q : Rat} :
+    CoeT Rat q K := ⟨values.zero⟩
+
+local elab "audit_ambient_regular_cast% " cast:term:max : term => elabCast cast
+
+/-- error: priority-independent coercion: definitionally distinct casts -/
+#guard_msgs (substring := true) in
+example {K : Type} [RegularCastValues K] (q : Rat) : K := audit_ambient_regular_cast% (q : K)
+
+end RegularAliasCandidate
+
 section Recursive
 
 class Choice (α : Type) where

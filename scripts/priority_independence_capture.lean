@@ -4,9 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Yi-Jing Tseng
 -/
 import Lean.Elab.Frontend
+import Mathlib.Lean.Elab.PriorityIndependent.Aliases
 import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
+import Mathlib.Lean.Elab.PriorityIndependent.DeprecatedModules
+import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
+import Mathlib.Lean.Elab.PriorityIndependent.Inductives
+import Mathlib.Lean.Elab.PriorityIndependent.NativeApplications
 import Mathlib.Lean.Elab.PriorityIndependent.NativeInstances
+import Mathlib.Lean.Elab.PriorityIndependent.Opens
+import Mathlib.Lean.Elab.PriorityIndependent.Postponed
 import Mathlib.Lean.Elab.PriorityIndependent.Producers
+import Mathlib.Tactic.Translate.PriorityIndependent
 
 /-!
 # Source-command inventory for priority-independence evidence
@@ -51,7 +59,7 @@ private structure CastSiteRecord where
   «end» : Nat
   deriving ToJson
 
-private structure CastRecord (α : Type) where
+private structure EvidenceRecord (α : Type) where
   key : String
   command : String
   evidence : α
@@ -65,33 +73,66 @@ private structure Inventory where
   sites : Array SiteRecord := #[]
   siteVerdicts : Array SiteRecord := #[]
   castSites : Array CastSiteRecord := #[]
-  castCaptures : Array (CastRecord CastCaptureEvidence) := #[]
-  castVerdicts : Array (CastRecord CastVerdictEvidence) := #[]
+  castCaptures : Array (EvidenceRecord CastCaptureEvidence) := #[]
+  castVerdicts : Array (EvidenceRecord CastVerdictEvidence) := #[]
+  postponed : Array (EvidenceRecord Json) := #[]
+  applications : Array (EvidenceRecord Json) := #[]
   errors : Array String := #[]
   queries : Array (Position × Option Position × Nat) := #[]
 
 private def commandKey (inventory : Inventory) (obs : Producer.Observation) : String :=
   s!"{obs.site.startByte}:{obs.site.endByte}:{inventory.commands.size}"
 
+private def checkedTheoremOutput? (stx : Syntax) (before after : Environment) : Option Name := do
+  guard <| ExplicitTheorems.hasTrustedTheoremDispatch before stx
+  let id ← ExplicitTheorems.checkedTheoremSite? stx
+  let range ← id.getRange? (canonicalOnly := true)
+  let start := (ExplicitTheorems.checkedTheorems before).size
+  let #[receipt] := (ExplicitTheorems.checkedTheorems after)[start:].toArray | none
+  guard <| !before.contains receipt.declaration && receipt.startByte == range.start.byteIdx &&
+    receipt.endByte == range.stop.byteIdx
+  let .thmInfo actual ← after.checked.get.find? receipt.declaration | none
+  guard <| actual.levelParams == receipt.levelParams && actual.type.equal receipt.type &&
+    actual.value.equal receipt.value
+  return receipt.declaration
+
+private def definitionSite? (stx : Syntax) (before after : Environment)
+    (numeral : Option NativeInstances.CheckedDefinition) :
+    Option (Syntax × String × Array NativeInstances.CheckedDefinition) := do
+  if NativeInstances.hasTrustedDefinitionDispatch before stx then
+    let site ← NativeInstances.checkedDefinitionSite? stx
+    let start := (NativeInstances.checkedDefinitions before).size
+    return (site, "native-instance", (NativeInstances.checkedDefinitions after)[start:].toArray)
+  if Postponed.hasTrustedDefinitionDispatch before stx then
+    let site ← Postponed.checkedDefinitionSite? stx
+    let start := (Postponed.checkedDefinitions before).size
+    return (site, "postponed-instance", (Postponed.checkedDefinitions after)[start:].toArray)
+  let receipt ← numeral
+  let site ← NativeInstances.numeralDefinitionSite? stx
+  return (site, "native-numeral", #[receipt])
+
 private def record (inventory : Inventory) (stx : Syntax) (obs : Producer.Observation)
-    (before after : Environment) (publicSection : Bool)
-    (numeral : Option NativeInstances.CheckedDefinition) : Inventory := Id.run do
+    (before after : Environment) (choiceFree : Option (String × Array Name))
+    (numeral : Option NativeInstances.CheckedDefinition) (witnessed : Array Name) :
+    Inventory := Id.run do
   let key := commandKey inventory obs
-  let outputs : Array ProducerRecord := obs.outputs.map fun name =>
-    ⟨s!"{key}/{name}", key, name.toString⟩
-  let inventory := { inventory with producers := inventory.producers ++ outputs }
+  let producer (name : Name) : ProducerRecord := ⟨s!"{key}/{name}", key, name.toString⟩
+  let outputs := obs.outputs.map producer
+  let inventory := { inventory with
+    producers := inventory.producers ++ outputs
+    producerVerdicts := inventory.producerVerdicts ++ witnessed.map producer }
+  let addReceipts (inv : Inventory) (names : Array Name) : Inventory := { inv with
+    producerVerdicts := inv.producerVerdicts ++
+      ((names.filter fun n => !witnessed.contains n).map producer) }
   let unknown : CommandRecord :=
-    ⟨key, "unknown", some "No complete choice coverage was established."⟩
-  if outputs.isEmpty && (publicSection || Producer.isBuiltinScopeCommand before stx) then
-    let command : CommandRecord := ⟨key, "no-choice",
-      some "A native scope or documentation command produced no mathematical declarations."⟩
-    return { inventory with
-      commands := inventory.commands.push command
-      commandVerdicts := inventory.commandVerdicts.push command }
-  let wrapped := NativeInstances.hasTrustedDefinitionDispatch before stx
-  let rhs? := if wrapped then NativeInstances.checkedDefinitionSite? stx
-    else numeral.bind fun _ => NativeInstances.numeralDefinitionSite? stx
-  let some rhs := rhs? |
+    ⟨key, "unknown", some s!"Incomplete choice coverage for {obs.site.commandKind}."⟩
+  if let some (reason, names) := choiceFree then
+    if names.size == obs.outputs.size && obs.outputs.all (names.contains ·) then
+      let command : CommandRecord := ⟨key, "no-choice", some reason⟩
+      return { (addReceipts inventory names) with
+        commands := inventory.commands.push command
+        commandVerdicts := inventory.commandVerdicts.push command }
+  let some (rhs, kind, actual) := definitionSite? stx before after numeral |
     return { inventory with
       commands := inventory.commands.push unknown
       commandVerdicts := inventory.commandVerdicts.push unknown }
@@ -101,66 +142,167 @@ private def record (inventory : Inventory) (stx : Syntax) (obs : Producer.Observ
       commandVerdicts := inventory.commandVerdicts.push unknown }
   let command : CommandRecord := ⟨key, "sites", none⟩
   let siteKey := s!"{range.start.byteIdx}:{range.stop.byteIdx}:0"
-  let kind := if wrapped then "native-instance" else "native-numeral"
+  let owner? := match outputs with | #[output] => some output.key | _ => none
   let site : SiteRecord :=
-    ⟨siteKey, key, kind, "accepted", none, outputs[0]?.map (·.key)⟩
+    ⟨siteKey, key, kind, "accepted", none, owner?⟩
   let inventory := { inventory with
     commands := inventory.commands.push command
     sites := inventory.sites.push site }
   let #[output] := obs.outputs |
     return { inventory with commandVerdicts := inventory.commandVerdicts.push unknown }
-  let actual := if wrapped then
-      let prior := NativeInstances.checkedDefinitions before
-      (NativeInstances.checkedDefinitions after)[prior.size:].toArray
-    else numeral.toArray
   return match actual with
   | #[entry] =>
-    let sameDeclaration := match after.find? output with
-      | some (.defnInfo info) => info.type == entry.type && info.value == entry.value
+    let sameDeclaration := match after.checked.get.find? output with
+      | some (.defnInfo info) => info.type.equal entry.type && info.value.equal entry.value
       | _ => false
     if sameDeclaration && entry.declaration == output &&
         entry.startByte == range.start.byteIdx && entry.endByte == range.stop.byteIdx then
-      let checkedProducer : ProducerRecord :=
-        ⟨s!"{key}/{entry.declaration}", key, entry.declaration.toString⟩
-      { inventory with
+      { (addReceipts inventory #[entry.declaration]) with
         commandVerdicts := inventory.commandVerdicts.push command
-        producerVerdicts := inventory.producerVerdicts.push checkedProducer
         siteVerdicts := inventory.siteVerdicts.push site }
     else { inventory with commandVerdicts := inventory.commandVerdicts.push unknown }
   | _ => { inventory with commandVerdicts := inventory.commandVerdicts.push unknown }
 
-private partial def castLeaves (found : Array (Syntax × CastHandoff)) :
-    InfoTree → Array (Syntax × CastHandoff)
-  | .hole _ => found
-  | .context _ child => castLeaves found child
-  | .node info children =>
-    let found := match info with
-      | .ofCustomInfo i => match i.value.get? CastHandoff with
-        | some handoff => found.push (i.stx, handoff)
-        | none => found
-      | _ => found
-    children.foldl castLeaves found
+private structure CastAttempt where
+  stx : Syntax
+  completed : Bool
+  handoff : Option CastHandoff := none
+
+-- Native dispatch identifies the required occurrence even when the checker emits no evidence.
+private def castFrame? (info : Info) : Option CastAttempt := do
+  let (elabInfo, completed) ← match info with
+    | .ofTermInfo i => some (i.toElabInfo, !i.expr.hasSorry)
+    | .ofPartialTermInfo i => some (i.toElabInfo, false)
+    | _ => none
+  guard <| elabInfo.elaborator == ``elabRecordedRationalCast &&
+    elabInfo.stx.isOfKind ``Parser.Term.typeAscription
+  return ⟨elabInfo.stx, completed, none⟩
+
+private partial def castAttempts (owner : Option Nat) (found : Array CastAttempt) :
+    InfoTree → Except String (Array CastAttempt)
+  | .hole _ => do
+    if owner.isSome then throw "unresolved info tree at a rational cast"
+    return found
+  | .context _ child => castAttempts owner found child
+  | .node info children => do
+    let (owner, found) := match castFrame? info with
+      | some frame => (some found.size, found.push frame)
+      | none => (owner, found)
+    let mut found := found
+    if let .ofCustomInfo leaf := info then
+      if let some handoff := leaf.value.get? CastHandoff then
+        let some i := owner | throw "rational cast handoff has no native dispatch"
+        let some frame := found[i]? | throw "missing rational cast dispatch frame"
+        let originalRange := frame.stx.getRange? (canonicalOnly := true)
+        unless frame.stx == leaf.stx &&
+            originalRange == leaf.stx.getRange? (canonicalOnly := true) do
+          throw "rational cast handoff belongs to a different source occurrence"
+        if frame.handoff.isSome then throw "duplicate handoff for a rational cast"
+        unless frame.completed == (handoff.verdict.outcome == "coherent") do
+          throw "rational cast handoff disagrees with the native dispatch result"
+        found := found.modify i fun f => { f with handoff := some handoff }
+    children.foldlM (castAttempts owner) found
 
 private def recordCasts (inventory : Inventory) (obs : Producer.Observation)
     (info : InfoState) : Except String Inventory := do
   let command := commandKey inventory obs
   let mut inventory := inventory
   let mut ordinal : Nat := 0
-  for (stx, handoff) in info.trees.foldl castLeaves #[] do
-    let some range := stx.getRange? (canonicalOnly := true) |
-      throw "rational cast handoff has no original source span"
+  let attempts ← info.trees.foldlM
+    (fun acc t => castAttempts none acc (t.substitute info.assignment)) #[]
+  for frame in attempts do
+    let some range := frame.stx.getRange? (canonicalOnly := true) |
+      throw "rational cast dispatch has no original source span"
     let start := range.start.byteIdx
     let stop := range.stop.byteIdx
     unless obs.site.startByte ≤ start && start < stop && stop ≤ obs.site.endByte do
       throw "rational cast handoff lies outside its original command"
-    unless handoff.capture.occurrence == handoff.verdict.occurrence do
-      throw "rational cast handoff has mismatched occurrences"
     let key := s!"{start}:{stop}:{ordinal}"
     ordinal := ordinal + 1
+    let uncertain := frame.handoff.all (fun h => h.verdict.ambient == "unknown")
+    let outcome := if uncertain then "unknown" else if frame.completed then "accepted" else "rejected"
+    let diagnostic := frame.handoff.bind fun h =>
+      if uncertain then h.verdict.ambientDiagnostic else h.verdict.diagnostic
+    let site : SiteRecord :=
+      ⟨key, command, "rational-cast", outcome, diagnostic, none⟩
     inventory := { inventory with
-      castSites := inventory.castSites.push ⟨key, command, start, stop⟩
+      sites := inventory.sites.push site
+      castSites := inventory.castSites.push ⟨key, command, start, stop⟩ }
+    let some handoff := frame.handoff | continue
+    unless handoff.capture.occurrence == handoff.verdict.occurrence do
+      throw "rational cast handoff has mismatched occurrences"
+    inventory := { inventory with
+      siteVerdicts := inventory.siteVerdicts.push site
       castCaptures := inventory.castCaptures.push ⟨key, command, handoff.capture⟩
       castVerdicts := inventory.castVerdicts.push ⟨key, command, handoff.verdict⟩ }
+  return inventory
+
+-- Render the open goal in its creation state. Pretty-printing the dictionary after ordinary
+-- synthesis alone would lose the input holes and the local instances used by this replay.
+open Lean.Meta in
+private def postponedEvidence (input : Parser.InputContext)
+    (entry : Postponed.CheckedPostponement) :
+    Command.CommandElabM Json := Command.liftCoreM <| MetaM.run' do
+  let app := entry.application
+  withExporting (isExporting := app.isExporting) <| withMCtx app.originalMCtx <|
+    withLCtx app.original.lctx app.original.localInstances do
+    let showExpr (e : Expr) : MetaM String := do return (← ppExpr e).pretty
+    let instanceDecls ← app.original.localInstances.mapM fun inst => do
+      return Json.mkObj [("class", toJson inst.className.toString),
+        ("value", toJson (← showExpr inst.fvar))]
+    let locals ← app.original.lctx.getFVarIds.mapM fun id => do
+      let decl ← id.getDecl
+      return Json.mkObj [("name", toJson decl.userName.toString),
+        ("type", toJson (← showExpr decl.type))]
+    let inputs ← app.laterArguments.mapM fun arg => do
+      let written := String.Pos.Raw.extract input.inputString ⟨arg.startByte⟩ ⟨arg.endByte⟩
+      return Json.mkObj [("start", toJson arg.startByte), ("end", toJson arg.endByte),
+        ("written", toJson written), ("parameter", toJson arg.parameterIndex),
+        ("hole", toJson arg.hole.name.toString), ("type", toJson (← showExpr arg.type))]
+    return Json.mkObj [("occurrence", toJson app.site.key.toString),
+      ("instance_hole", toJson app.mvarId.name.toString), ("exporting", toJson app.isExporting),
+      ("original_goal", toJson (← showExpr app.original.type)), ("locals", toJson locals),
+      ("local_instances", toJson instanceDecls), ("later_arguments", toJson inputs),
+      ("dictionary_index", toJson app.dictionaryIndex),
+      ("fixed_goal", toJson (← showExpr app.goal)),
+      ("checked_dictionary", toJson (← showExpr app.dictionary)),
+      ("native_dictionary", toJson (← showExpr app.nativeDictionary)),
+      ("definition_dictionary", toJson (← showExpr entry.definitionDictionary))]
+
+private def recordApplications (inventory : Inventory) (file : FileMap) (command : String)
+    (report : NativeApplications.Report) : Command.CommandElabM Inventory := do
+  let mut inventory := inventory
+  for slot in report.slots do
+    let key := s!"{slot.startByte}:{slot.endByte}:{slot.slot}"
+    let creation := report.observations.filter fun row =>
+      row.slot == slot.slot && row.site.ref.getRange? == slot.ref.getRange? &&
+      row.parentDecl? == slot.parentDecl? && some row.mvarId == slot.mvarId?
+    let owner := inventory.producers.find? fun p =>
+      p.command == command && some p.declaration == slot.parentDecl?.map Name.toString
+    let absent : SiteRecord := ⟨key, command, "native-application-instance", "unknown",
+      some "Missing or non-unique creation for the native instance argument.", owner.map (·.key)⟩
+    let #[row] := creation | do
+      inventory := { inventory with sites := inventory.sites.push absent }
+      continue
+    let (outcome, diagnostic) ← match row.decision with
+      | .coherent _ => pure ("accepted", none)
+      | .ambiguous .. => pure ("ambiguous", some "Distinct native instance interpretations.")
+      | .noInterpretation => pure ("no-interpretation", some "No admissible instance.")
+      | .unknown why => do pure ("unknown", some (← why.toString))
+    let site : SiteRecord := { absent with outcome, diagnostic }
+    let data ← NativeApplications.evidence file row
+    inventory := { inventory with
+      sites := inventory.sites.push site, siteVerdicts := inventory.siteVerdicts.push site
+      applications := inventory.applications.push ⟨key, command, data⟩ }
+  for (ref, reason) in report.unresolved do
+    let some span := ref.getRange? (canonicalOnly := true) |
+      throwError "native application has no source range"
+    unless report.slots.any (fun s => s.startByte == span.start.byteIdx &&
+        s.endByte == span.stop.byteIdx) do
+      let key := s!"{span.start.byteIdx}:{span.stop.byteIdx}:0"
+      unless inventory.sites.any (fun s => s.command == command && s.key == key) do
+        let site : SiteRecord := ⟨key, command, "native-application", "unknown", some reason, none⟩
+        inventory := { inventory with sites := inventory.sites.push site }
   return inventory
 
 /-- Replay the commands, independently of any later verdict records. -/
@@ -177,9 +319,13 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
   let (stx, nextState, parseMessages) := Parser.parseCommand ctx moduleContext parserState {}
   Frontend.setParserState nextState
   let traceNumeral := (NativeInstances.numeralDefinitionSite? stx).isSome
-  if traceNumeral then
+  let traceApp := NativeApplications.needsTrace stx
+  if traceNumeral || traceApp then
+    let traceOpts := fun (opts : Options) =>
+      let opts := if traceNumeral then opts.setBool `trace.Meta.synthInstance.cache true else opts
+      if traceApp then opts.setBool `trace.Elab.app.args true else opts
     Frontend.runCommandElabM <|
-      Command.withScope (fun s => { s with opts := s.opts.setBool `trace.Meta.synthInstance.cache true }) <|
+      Command.withScope (fun s => { s with opts := traceOpts s.opts }) <|
         Command.elabCommandTopLevel stx #[]
   else
     Frontend.elabCommandAtFrontend stx
@@ -198,13 +344,59 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
     | .error msg => throw (IO.userError msg)
   let inventory ← IO.ofExcept (recordCasts inventory obs afterState.infoState)
   let numeral ← if traceNumeral then Frontend.runCommandElabM do
-      try return some (← NativeInstances.verifyNumeralDefinition ctx moduleContext parserState stx afterState)
+      try
+        return some (← NativeInstances.verifyNumeralDefinition
+          ctx moduleContext parserState stx afterState)
       catch ex =>
         if ex.isInterrupt then throw ex
         return none
     else pure none
-  let publicSection := Producer.isBuiltinPublicSection ctx moduleContext parserState stx
-  let inventory := record inventory stx obs state.env afterState.env publicSection numeral
+  let authored ← Frontend.runCommandElabM <|
+    Producer.authoredDeclarationOutput? ctx moduleContext stx afterState obs
+  let inductives ← Frontend.runCommandElabM <|
+    Producer.authoredInductiveOutputs ctx moduleContext stx afterState obs
+  let dual ← Frontend.runCommandElabM <|
+    Translations.verifyToDual? ctx parserState stx state afterState obs
+  let mut witnessed := #[]
+  for receipt in authored.toArray ++ inductives ++ dual.getD #[] do
+    unless receipt.site == obs.site && obs.outputs.contains receipt.declName do
+      throw (IO.userError "producer receipt does not belong to an output of this command")
+    unless witnessed.contains receipt.declName do witnessed := witnessed.push receipt.declName
+  let aliases ← Frontend.runCommandElabM do
+    if let some entries ← Aliases.verifyAlias? ctx parserState stx state afterState obs then
+      return some entries
+    Translations.verifyDualAlias? ctx parserState stx state afterState obs
+  let deprecated := DeprecatedModules.verifyDirective? ctx parserState stx state afterState obs
+  let opening ← Opens.isPureNamespaceDirective ctx state afterState stx
+  let choiceFree := if obs.outputs.isEmpty && (opening ||
+      Producer.isBuiltinScopeCommand state.env stx ||
+      Producer.isBuiltinPublicSection ctx moduleContext parserState stx ||
+      Producer.isPureBinderCommand ctx state afterState stx ||
+      Producer.isPureDirective ctx state afterState parserState stx || deprecated.isSome) then
+      some ("The native command performed a verified scope, binder or directive update.", #[])
+    else if let some keys := aliases then
+      if keys.all (·.site == obs.site) then
+        some ("The alias targets determine the checked declaration outputs.", keys.map (·.declName))
+      else none
+    else
+      (checkedTheoremOutput? stx state.env afterState.env).map fun n =>
+        ("The written telescope, statement and proof specify the checked kernel theorem.", #[n])
+  let command := commandKey inventory obs
+  let mut inventory :=
+    record inventory stx obs state.env afterState.env choiceFree numeral witnessed
+  if traceApp then
+    inventory ← Frontend.runCommandElabM do
+      let report ← NativeApplications.observe ctx.fileName ctx.fileMap stx afterState
+      recordApplications inventory ctx.fileMap command report
+  if Postponed.hasTrustedDefinitionDispatch state.env stx then
+    let start := (Postponed.checkedPostponements state.env).size
+    if let #[entry] := (Postponed.checkedPostponements afterState.env)[start:].toArray then
+      let key := s!"{entry.definition.startByte}:{entry.definition.endByte}:0"
+      if inventory.siteVerdicts.back?.any (fun s => s.command == command && s.key == key &&
+          s.kind == "postponed-instance") then
+        let evidence ← Frontend.runCommandElabM <| postponedEvidence ctx entry
+        inventory := { inventory with
+          postponed := inventory.postponed.push ⟨key, command, evidence⟩ }
   if Parser.isTerminalCommand stx then
     return (inventory, false)
   collect inventory
@@ -258,6 +450,8 @@ unsafe def capture (file : String) (setup : ModuleSetup) : IO Json := do
     ("cast_sites", toJson inventory.castSites),
     ("cast_captures", toJson inventory.castCaptures),
     ("cast_verdicts", toJson inventory.castVerdicts),
+    ("postponed_evidence", toJson inventory.postponed),
+    ("application_evidence", toJson inventory.applications),
     ("native_queries", Json.arr queryRows)]
 
 end PriorityIndependenceCapture

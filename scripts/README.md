@@ -263,13 +263,16 @@ to module `Foo.Bar` (no `srcDir` indirection).
   Run `python3 -B scripts/priority_independence_audit.py --inventory-only`.
 - `priority_independence_capture.lean`, `test_priority_independence_capture.py`
   replay a source file with its Lake setup and record the commands and generated outputs.
-  The tests exercise the live frontend's diagnostic and query collection and join rational-cast
-  captures with verdicts at their original source positions.
+  Tests join native rational-cast dispatches, typed alternatives and diagnostics at the
+  written ascription. Postponement receipts retain the original instance hole and the
+  source arguments that fixed its input types.
 - `priority_independence_audit.py`
   runs the source replay and checks the collected evidence. Run
   `python3 -B scripts/priority_independence_audit.py --first-wave --report-only`
   to inspect the first migration wave. Omit `--report-only` to require complete evidence for
-  the selected paths. Each run writes its records under `.lake/priority-independence`.
+  the selected paths. Both the source and the collector use their own warm Lake setup.
+  A nested package needs its pinned dependencies and compiled imports in its owning workspace.
+  Each run writes its records under `.lake/priority-independence`.
 - `test_priority_independence_invocations.py` verifies the native setup of nested packages and
   standalone scripts, including module identity, pinned imports and stale-artifact rejection.
 - `priority_independence_gate.py`, `test_priority_independence_gate.py`

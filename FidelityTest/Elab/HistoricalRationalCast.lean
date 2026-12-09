@@ -16,6 +16,10 @@ public meta import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 The reproduction restores the former scoped algebra coercion in this test fixture. Raising its
 priority changes the native interpretation. A supplied rational algebra structure can yield a
 different term even though the maps are propositionally equal.
+
+The observer reports the registered comparison at the marked ascriptions separately from the
+strict ambient verdict. The canonical example can therefore elaborate while the ambient comparison
+remains incomplete.
 -/
 
 open Lean Elab Term Mathlib.Elab.PriorityIndependent
@@ -62,7 +66,7 @@ attribute [local instance 2000] HistoricalAlgebraMap.coeHTCT
 
 local elab (name := requireAmbiguousCast) "require_ambiguous_cast% " cast:term:max : term => do
   let site ← prepareCast cast
-  let verdict ← decide (← captureCast site)
+  let verdict ← decide (← captureRegisteredCast site)
   let .ambiguous .. := verdict.decision | throwError "expected the rational cast to remain ambiguous"
   Term.ensureHasType site.target site.operand
 

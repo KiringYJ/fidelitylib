@@ -17,9 +17,10 @@ import Mathlib.Init
 # Priority-independent instance and coercion choices
 
 This audit covers an outer type ascription on a local rational value with a rigid local type as
-its target. It elaborates the type and operand in place, enumerates `CoeT` branches in the same
-scope, and compares the resulting cast values. A cutoff or unsupported choice cannot certify
-coherence. The capture and verdict belong to the same live elaboration occurrence.
+its target. It elaborates the type and operand in place, explores `CoeT` branches in the same
+scope, and compares the resulting cast values. The strict audit requires evidence for exclusions
+in the liberal instance index. A separate audit is limited to the registered native search
+routes and their checked matches. The capture and verdict belong to the same live occurrence.
 
 The same branch search checks an explicitly selected instance query, including the instance data
 and its inferred class type. Corresponding premises of completed branches must also agree,
@@ -117,7 +118,8 @@ private def rigidContext : MetaM Bool := do
 
 private def getCandidates (type : Expr) : MetaM (Array (SynthInstance.Instance × Bool)) := do
   let indexed ← SynthInstance.getInstances type
-  -- Use the class head for discovery. Check each candidate against the full constraint below.
+  -- The liberal lookup uses the root key (class name and arity) of the application.
+  -- Check each candidate against the full constraint below.
   let (entries, _) ← (← getGlobalInstancesIndex).getMatchLiberal type
   let erased ← getErasedInstances
   let env ← getEnv
@@ -137,20 +139,40 @@ private def hasNonPatternApplication (e : Expr) : Bool :=
       !args.all Expr.isBVar || args.toList.eraseDups.length != args.size
     else false).isSome
 
-private def rigidTypeHead (e : Expr) (mode : TransparencyMode) : MetaM (Option Name) := do
+private inductive RigidTypeHead where
+  | constant (name : Name)
+  | localVariable (id : FVarId)
+  | function
+  | sort
+  deriving BEq
+
+private def rigidTypeHead (e : Expr) (mode : TransparencyMode) (strictCast : Bool) :
+    MetaM (Option RigidTypeHead) := do
   let reduced ← withoutModifyingState <| withNewMCtxDepth <| withTransparency mode <| whnf e
+  if strictCast then
+    match reduced.getAppFn with
+    | .forallE .. => return some .function
+    | .sort _ => return some .sort
+    | .fvar id => return if (← id.getDecl).isLet then none else some (.localVariable id)
+    | _ => pure ()
   let some name := reduced.getAppFn.constName? | return none
   let info ← getConstInfo name
   match info with
-  | .inductInfo _ => return some name
-  | .quotInfo _ => return if name == ``Quot then some name else none
+  | .inductInfo _ => return some (.constant name)
+  | .quotInfo _ => return if name == ``Quot then some (.constant name) else none
   | .defnInfo _ =>
-    return if ← withTransparency mode (canUnfold info) then none else some name
+    if strictCast || (← withTransparency mode (canUnfold info)) then return none
+    return some (.constant name)
   | _ => return none
 
 -- An inductive class head cannot match distinct rigid inputs at positions the candidate
 -- equates. This also admits exclusions against an independently fixed candidate argument.
-private def hasRigidConflict (goal head : Expr) (mode : TransparencyMode := .all) : MetaM Bool := do
+private def hasRigidConflict (goal head : Expr) (mode : TransparencyMode) (strictCast : Bool) :
+    MetaM Bool := do
+  let (goal, head) ← if strictCast then
+      withoutModifyingState <| withNewMCtxDepth <| withTransparency .all do
+        return (← whnf goal, ← whnf head)
+    else pure (goal, head)
   let some className := goal.getAppFn.constName? | return false
   unless head.getAppFn.isConstOf className do return false
   let .inductInfo _ ← getConstInfo className | return false
@@ -160,8 +182,8 @@ private def hasRigidConflict (goal head : Expr) (mode : TransparencyMode := .all
   for pattern in patterns, i in *...patterns.size do
     if (← compareValues inputs[i]! pattern) == some false then return true
     if pattern.hasMVar then
-      if let some left ← rigidTypeHead inputs[i]! mode then
-        if let some right ← rigidTypeHead pattern mode then
+      if let some left ← rigidTypeHead inputs[i]! mode strictCast then
+        if let some right ← rigidTypeHead pattern mode strictCast then
           if left != right then return true
     for j in *...i do
       if pattern == patterns[j]! && (← compareValues inputs[i]! inputs[j]!) == some false then
@@ -174,8 +196,14 @@ private structure SelectedPremise where
   premise : Premise
   openArguments : Array Nat
 
+private inductive SearchMode where
+  | instanceQuery
+  | strictCast
+  | registeredCast
+  deriving BEq
+
 private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep : Name → Bool)
-    (requireExclusion : Bool) (root : Expr) (route : List Name) (chosen : List SelectedPremise)
+    (mode : SearchMode) (root : Expr) (route : List Name) (chosen : List SelectedPremise)
     (pending : List Premise) : StateRefT SearchState MetaM Unit := do
   match pending with
   | [] =>
@@ -203,7 +231,7 @@ private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep 
     unless goal.isMVar do
       -- Unification with a rigid input can fix one of the premises to a local dictionary.
       if goal.isFVar then
-        return ← explore finish recordStep requireExclusion root route chosen rest
+        return ← explore finish recordStep mode root route chosen rest
       return ← recordIncomplete m!"unaccounted assignment for {type}"
     if path.length >= 24 || (← get).visited >= 4096 then
       return ← recordIncomplete m!"instance search limit at {type}"
@@ -215,14 +243,25 @@ private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep 
     for (candidate, indexed) in instances.reverse do
       try
         let resolved ← (withoutModifyingState <| SynthInstance.tryResolve goal candidate : MetaM _)
-        if requireExclusion || indexed || resolved.isSome then
+        if mode != .instanceQuery && !indexed && resolved.isNone then
+          -- A miss in the discriminant index and in the strict matcher can still hide a
+          -- route under stock Lean's approximations. This probe can only block certification.
+          let approximate ← (withoutModifyingState <| withConfig
+            (fun cfg => { cfg with foApprox := true, ctxApprox := true }) <|
+              SynthInstance.tryResolve goal candidate : MetaM _)
+          if approximate.isSome then
+            recordIncomplete m!"native unification approximations could match {candidate.val} \
+              at {type}"
+        if mode != .registeredCast || indexed || resolved.isSome then
           let (_, _, head) ← forallMetaTelescopeReducing (← inferType candidate.val)
           let higherOrder := hasNonPatternApplication head || hasNonPatternApplication type
           -- For extra registrations from the broad class-head lookup, an opaque type head
           -- at the native instance transparency can rule out selection. An indexed candidate
           -- requires the stronger rigid-constraint comparison.
-          let mode := if indexed || resolved.isSome then .all else .instances
-          if (higherOrder || resolved.isNone) && !(← hasRigidConflict type head mode) then
+          let strictCast := mode == .strictCast
+          let transparency := if strictCast || indexed || resolved.isSome then .all else .instances
+          if (higherOrder || resolved.isNone) &&
+              !(← hasRigidConflict type head transparency strictCast) then
             -- A failed unifier call in the supported search is not by itself an exclusion.
             if higherOrder then
               recordIncomplete m!"higher-order matching at {type}"
@@ -241,14 +280,14 @@ private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep 
             | value => Sum.inl value.getAppFn.constName!
           let pending := (subgoals.zip candidate.synthOrder.toList).map (fun (premise, index) =>
             (premise, (owner, index) :: path)) ++ rest
-          withMCtx context <| explore finish recordStep requireExclusion root route chosen pending
+          withMCtx context <| explore finish recordStep mode root route chosen pending
       catch ex =>
         if ex.isInterrupt then throw ex
         recordIncomplete m!"could not resolve a candidate for {type}"
 
 private def search (site : ChoiceSite) (prepare : MetaM Expr)
     (finish : Expr → MetaM (Option Expr)) (recordStep : Name → Bool)
-    (requireExclusion : Bool := true) : MetaM ChoiceCapture := do
+    (mode : SearchMode := .instanceQuery) : MetaM ChoiceCapture := do
   unless ← rigidContext do
     return ⟨site, #[], some "the local context contains unresolved or recovered terms"⟩
   try
@@ -262,14 +301,13 @@ private def search (site : ChoiceSite) (prepare : MetaM Expr)
         constApprox := false
         univApprox := false }) do
         let root ← mkFreshExprMVar (← prepare)
-        (explore finish recordStep requireExclusion root [] [] [(root, [])]).run {}
+        (explore finish recordStep mode root [] [] [(root, [])]).run {}
     return ⟨site, state.outcomes, state.incomplete⟩
   catch ex =>
     if ex.isInterrupt then throw ex
     return ⟨site, #[], some "could not finish instance search"⟩
 
-/-- Capture complete `CoeT` branches and record any limit of the search. -/
-def captureCast (site : CastSite) : MetaM ChoiceCapture := do
+private def captureCastCore (site : CastSite) (mode : SearchMode) : MetaM ChoiceCapture := do
   -- A rigid local target cannot trigger the function or monadic coercion paths.
   let unsupported : ChoiceCapture := ⟨site.toChoiceSite, #[],
     some "expected a local rational value and a rigid local target type"⟩
@@ -282,7 +320,18 @@ def captureCast (site : CastSite) : MetaM ChoiceCapture := do
   search site.toChoiceSite (pure goal) (fun dictionary => do
     let value := mkApp4 (mkConst ``CoeT.coe levels) site.source site.operand site.target dictionary
     return some value)
-    coercionClasses.contains (requireExclusion := false)
+    coercionClasses.contains mode
+
+/-- Explore the cast and require rigid evidence for excluding liberal candidates. A surviving
+unresolved candidate or a search bound gives incomplete evidence. -/
+def captureCast (site : CastSite) : MetaM ChoiceCapture :=
+  captureCastCore site .strictCast
+
+/-- Explore registered native cast routes and check successful liberal matches. A liberal-only
+registration missed by both native matchers is outside this bounded audit. A coherent verdict here
+describes the checked native routes and cannot establish ambient cast coherence. -/
+def captureRegisteredCast (site : CastSite) : MetaM ChoiceCapture :=
+  captureCastCore site .registeredCast
 
 /-- The four decisions made from the evidence for a choice. -/
 inductive ChoiceDecision where
@@ -451,6 +500,13 @@ def acceptCast (site : CastSite) (capture : Option ChoiceCapture) (verdict : Opt
 def elabCast (stx : Syntax) : TermElabM Expr := do
   let site ← prepareCast stx
   let capture ← captureCast site
+  let verdict ← decide capture
+  acceptCast site (some capture) (some verdict)
+
+/-- Check a rational cast against the bounded family explored by `captureRegisteredCast`. -/
+def elabRegisteredCast (stx : Syntax) : TermElabM Expr := do
+  let site ← prepareCast stx
+  let capture ← captureRegisteredCast site
   let verdict ← decide capture
   acceptCast site (some capture) (some verdict)
 

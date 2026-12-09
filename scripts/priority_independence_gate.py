@@ -22,16 +22,21 @@ import re
 import sys
 
 
-SCHEMA_VERSION = 1
+WORKLIST_SCHEMA_VERSION = 1
+EVIDENCE_SCHEMA_VERSION = 2
 SHA256 = re.compile(r"[0-9a-f]{64}")
 ANCHOR = re.compile(r"(0|[1-9][0-9]*):(0|[1-9][0-9]*):(0|[1-9][0-9]*)")
 INVOCATIONS = {"lake-module", "nested-lake", "standalone", "lake-config"}
 WORKLIST_FIELDS = {"path", "package", "module", "targets", "invocation"}
 EXPECTED_FIELDS = {
     "path", "invocation_reason", "empty_reason", "arguments", "configuration", "imports",
-    "commands", "sites", "producers",
+    "commands", "sites", "producers", "cast_sites", "handoff_sha256",
 }
-VERDICT_FIELDS = {"path", "fingerprint", "commands", "sites", "producers"}
+VERDICT_FIELDS = {
+    "path", "fingerprint", "commands", "sites", "producers",
+    "cast_captures", "cast_verdicts", "postponed_evidence", "application_evidence",
+}
+HANDOFF_FIELDS = ("cast_captures", "cast_verdicts", "postponed_evidence", "application_evidence")
 COMMAND_FIELDS = {"key", "coverage", "reason"}
 SITE_FIELDS = {"command", "key", "kind", "outcome", "diagnostic", "producer"}
 PRODUCER_FIELDS = {"command", "key", "declaration"}
@@ -94,11 +99,11 @@ def unique_json_keys(pairs: list[tuple[str, object]]) -> dict:
     return obj
 
 
-def load_files(path: Path) -> list:
+def load_files(path: Path, version: int) -> list:
     try:
         data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_keys)
         envelope = record(data, {"schema_version", "files"}, str(path))
-        if type(envelope["schema_version"]) is not int or envelope["schema_version"] != SCHEMA_VERSION:
+        if type(envelope["schema_version"]) is not int or envelope["schema_version"] != version:
             raise GateError("unsupported schema version")
         return array(envelope["files"], str(path))
     except (OSError, ValueError) as error:
@@ -144,7 +149,7 @@ def evidence_fingerprint(
         *expected_entry["configuration"], *expected_entry["imports"],
     })
     identity = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": EVIDENCE_SCHEMA_VERSION,
         "gate": digests.gate_digest,
         "worklist": lake_entry,
         "expected": expected_entry,
@@ -233,6 +238,251 @@ def require_matching_keys(expected: dict, actual: dict, label: str) -> None:
         raise GateError(f"{label}: missing keys {missing}, unknown keys {unknown}")
 
 
+def handoff_digest(row: dict) -> str:
+    """Bind the typed payloads checked during live replay to the independent inventory."""
+    streams = {name: sorted(row[name], key=lambda entry: (entry["command"], entry["key"]))
+               for name in HANDOFF_FIELDS}
+    data = json.dumps(streams, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
+    return hashlib.sha256(data.encode("ascii")).hexdigest()
+
+
+def prerequisite_path(value: object, label: str) -> tuple[tuple[str, bool, int], ...]:
+    steps = []
+    for item in array(value, label):
+        step = record(item, {"candidate", "isLocal", "argument"}, label)
+        candidate = nonempty_string(step["candidate"], f"{label}: candidate")
+        local, argument = step["isLocal"], step["argument"]
+        if type(local) is not bool or type(argument) is not int or argument < 0:
+            raise GateError(f"{label}: expected a locality flag and a natural argument index")
+        steps.append((candidate, local, argument))
+    if not steps:
+        raise GateError(f"{label}: empty prerequisite path")
+    return tuple(steps)
+
+
+def check_cast_handoff(report: dict, source_sites: dict | None = None) -> None:
+    """Join the independent cast site inventory, typed captures and Lean verdicts."""
+    path = report["path"]
+    for field in ("cast_sites", "cast_captures", "cast_verdicts"):
+        if field not in report:
+            raise GateError(f"{path}: capture is missing the {field} array")
+    sites = keyed(report["cast_sites"], {"key", "command", "start", "end"}, ("key",), f"{path}: cast sites")
+    fields = {"key", "command", "evidence"}
+    captures = keyed(report["cast_captures"], fields, ("key",), f"{path}: cast captures")
+    verdicts = keyed(report["cast_verdicts"], fields, ("key",), f"{path}: cast verdicts")
+    require_matching_keys(sites, captures, f"{path}: cast captures")
+    require_matching_keys(sites, verdicts, f"{path}: cast verdicts")
+    commands = keyed(report["commands"], COMMAND_FIELDS, ("key",), f"{path}: command inventory")
+    for (key,), site in sites.items():
+        label = f"{path}: cast site {key}"
+        command = nonempty_string(site["command"], f"{label}: command")
+        if (command,) not in commands:
+            raise GateError(f"{label}: unknown parent command {command!r}")
+        start, end = site["start"], site["end"]
+        match = ANCHOR.fullmatch(key)
+        parent = ANCHOR.fullmatch(command)
+        if (type(start) is not int or type(end) is not int or not 0 <= start < end or
+                not match or not parent or (start, end) != tuple(map(int, match.groups()[:2])) or
+                start < int(parent[1]) or end > int(parent[2])):
+            raise GateError(f"{label}: invalid byte anchor within command {command!r}")
+        capture = captures[key,]
+        verdict = verdicts[key,]
+        if capture["command"] != command or verdict["command"] != command:
+            raise GateError(f"{label}: capture or verdict has a different command key")
+
+        evidence = record(capture["evidence"], {
+            "occurrence", "source", "target", "exporting", "namespace", "open_decls",
+            "locals", "local_instances", "native", "outcomes",
+        }, f"{label}: typed capture")
+        for field in ("occurrence", "source", "target", "namespace", "native"):
+            nonempty_string(evidence[field], f"{label}: {field}")
+        if type(evidence["exporting"]) is not bool:
+            raise GateError(f"{label}: invalid original visibility")
+        for decl in array(evidence["open_decls"], f"{label}: open declarations"):
+            nonempty_string(decl, f"{label}: open declaration")
+        locals_by_id = keyed(evidence["locals"], {"id", "name", "type"}, ("id",), f"{label}: local context")
+        for local in locals_by_id.values():
+            nonempty_string(local["name"], f"{label}: local name")
+            nonempty_string(local["type"], f"{label}: local type")
+        local_instances = keyed(evidence["local_instances"], {"id", "class"}, ("id",), f"{label}: local instances")
+        for ident, inst in local_instances.items():
+            nonempty_string(inst["class"], f"{label}: local instance class")
+            if ident not in locals_by_id:
+                raise GateError(f"{label}: local instance is missing from the original context")
+        outcomes = array(evidence["outcomes"], f"{label}: typed outcomes")
+        branch_paths = []
+        for item in outcomes:
+            outcome = record(item, {"route", "value", "type"}, f"{label}: typed outcome",
+                             optional=("prerequisites",))
+            route = array(outcome["route"], f"{label}: outcome route")
+            if not route:
+                raise GateError(f"{label}: empty outcome route")
+            for step in route:
+                nonempty_string(step, f"{label}: route name")
+            nonempty_string(outcome["value"], f"{label}: outcome value")
+            nonempty_string(outcome["type"], f"{label}: outcome type")
+            paths = set()
+            for item in array(outcome.get("prerequisites", []), f"{label}: prerequisites"):
+                prerequisite = record(item, {"path", "value", "type"}, f"{label}: typed prerequisite")
+                steps = prerequisite_path(prerequisite["path"], f"{label}: prerequisite path")
+                if steps in paths:
+                    raise GateError(f"{label}: duplicate prerequisite path in a completed branch")
+                paths.add(steps)
+                nonempty_string(prerequisite["value"], f"{label}: prerequisite value")
+                nonempty_string(prerequisite["type"], f"{label}: prerequisite type")
+            branch_paths.append(paths)
+
+        decision = record(verdict["evidence"], {"occurrence", "outcome", "diagnostic", "ambient",
+                                               "ambient_diagnostic"}, f"{label}: verdict",
+                          optional=("prerequisite",))
+        if decision["occurrence"] != evidence["occurrence"]:
+            raise GateError(f"{label}: verdict has a different Lean occurrence key")
+        if decision["outcome"] != "ambiguous-prerequisite" and "prerequisite" in decision:
+            raise GateError(f"{label}: unexpected prerequisite witness for {decision['outcome']!r} verdict")
+        if decision["outcome"] == "coherent":
+            if not outcomes or decision["diagnostic"] is not None:
+                raise GateError(f"{label}: coherent verdict requires a completed outcome and no diagnostic")
+        elif decision["outcome"] == "ambiguous":
+            if len(outcomes) < 2:
+                raise GateError(f"{label}: ambiguous verdict requires two completed outcomes")
+            nonempty_string(decision["diagnostic"], f"{label}: observed ambiguity diagnostic")
+        elif decision["outcome"] == "ambiguous-prerequisite":
+            nonempty_string(decision["diagnostic"], f"{label}: observed prerequisite ambiguity diagnostic")
+            witness = record(decision.get("prerequisite"), {"path", "left", "right"},
+                             f"{label}: prerequisite witness")
+            left, right = witness["left"], witness["right"]
+            if (type(left) is not int or type(right) is not int or left == right or
+                    not 0 <= left < len(outcomes) or not 0 <= right < len(outcomes)):
+                raise GateError(f"{label}: prerequisite witness requires two distinct completed branch indices")
+            steps = prerequisite_path(witness["path"], f"{label}: witness prerequisite path")
+            if steps not in branch_paths[left] or steps not in branch_paths[right]:
+                raise GateError(f"{label}: witness prerequisite path is absent from a referenced branch")
+        else:
+            raise GateError(f"{label}: unsupported cast verdict {decision['outcome']!r}")
+        ambient = decision["ambient"]
+        if ambient == "unknown":
+            nonempty_string(decision["ambient_diagnostic"], f"{label}: missing ambient coverage")
+        elif ambient not in {"coherent", "ambiguous"} or decision["ambient_diagnostic"] is not None:
+            raise GateError(f"{label}: invalid ambient cast verdict")
+        if (ambient == "ambiguous") != (decision["outcome"] in {"ambiguous", "ambiguous-prerequisite"}):
+            raise GateError(f"{label}: ambient ambiguity requires the completed conflicting branches")
+
+    if source_sites is not None:
+        required = {k: row for k, row in source_sites.items() if row["kind"] == "rational-cast"}
+        completed = {(row["command"], row["key"]): row["evidence"] for row in verdicts.values()}
+        require_matching_keys(required, completed, f"{path}: rational casts in the source site inventory")
+        for site_key, decision in completed.items():
+            expected = required[site_key]
+            outcome = {"coherent": "accepted", "ambiguous": "rejected", "unknown": "unknown"}[decision["ambient"]]
+            diagnostic = decision["ambient_diagnostic"] if outcome == "unknown" else decision["diagnostic"]
+            if expected["outcome"] != outcome or expected["diagnostic"] != diagnostic:
+                raise GateError(f"{path}: cast verdict differs from its source site {site_key[1]}")
+
+
+def check_postponed_handoff(path: str, source: bytes, sites: dict, rows: list) -> None:
+    """Match the instance hole and later written arguments to their original application."""
+    selected = {key: row for key, row in sites.items() if row["kind"] == "postponed-instance"}
+    observed = keyed(rows, {"command", "key", "evidence"}, ("command", "key"), f"{path}: postponements")
+    require_matching_keys(selected, observed, f"{path}: postponements")
+    texts = ("occurrence", "instance_hole", "original_goal", "fixed_goal", "checked_dictionary",
+             "native_dictionary", "definition_dictionary")
+    for (_, key), row in observed.items():
+        label = f"{path}: postponed instance {key}"
+        evidence = record(row["evidence"], {*texts, "exporting", "locals", "local_instances",
+                                           "dictionary_index", "later_arguments"}, label)
+        for name in texts:
+            nonempty_string(evidence[name], f"{label}: {name}")
+        if type(evidence["exporting"]) is not bool:
+            raise GateError(f"{label}: invalid original visibility")
+        for field, names in (("locals", ("name", "type")), ("local_instances", ("class", "value"))):
+            for item in array(evidence[field], f"{label}: {field}"):
+                local = record(item, set(names), f"{label}: {field}")
+                for name in names:
+                    nonempty_string(local[name], f"{label}: {field} {name}")
+        inputs = array(evidence["later_arguments"], f"{label}: later arguments")
+        if not inputs or type(evidence["dictionary_index"]) is not int or evidence["dictionary_index"] != len(inputs):
+            raise GateError(f"{label}: later arguments do not fix the declared parameter slots")
+        previous_end, site_end = anchored_span(key, source, label)
+        holes = {evidence["instance_hole"]}
+        parameters = set()
+        for item in inputs:
+            arg = record(item, {"start", "end", "hole", "type", "written", "parameter"}, label)
+            start, end = arg["start"], arg["end"]
+            spelling = nonempty_string(arg["written"], f"{label}: written identifier")
+            if (type(start) is not int or type(end) is not int or not previous_end <= start < end <= site_end or
+                    source[start:end] != spelling.encode("utf-8")):
+                raise GateError(f"{label}: later argument does not match its source range")
+            previous_end = end
+            hole = nonempty_string(arg["hole"], f"{label}: input hole")
+            nonempty_string(arg["type"], f"{label}: later argument type")
+            parameter = arg["parameter"]
+            if (hole in holes or type(parameter) is not int or not 0 <= parameter < len(inputs) or
+                    parameter in parameters):
+                raise GateError(f"{label}: repeated or invalid input hole or parameter slot")
+            holes.add(hole)
+            parameters.add(parameter)
+
+
+def check_native_applications(path: str, source: bytes, sites: dict, rows: list) -> None:
+    """Match original instance holes to retained native argument slots at the same application."""
+    expected = {k: row for k, row in sites.items() if row["kind"] == "native-application-instance"}
+    origins = keyed(rows, {"command", "key", "evidence"}, ("command", "key"), f"{path}: native applications")
+    required = {k for k, row in expected.items() if row["outcome"] != "unknown"}
+    if not required <= origins.keys() <= expected.keys():
+        raise GateError(f"{path}: missing or unexpected native application evidence")
+    seen = set()
+    for (command, key), row in origins.items():
+        label = f"{path}: native application {key}"
+        start, end = anchored_span(key, source, label)
+        evidence = record(row["evidence"], {
+            "instance_hole", "slot", "exporting", "original_goal", "fixed_goal", "native_dictionary",
+            "local_instances", "later_arguments", "status", "diagnostic", "witnesses", "prerequisite_conflict",
+        }, label)
+        hole = nonempty_string(evidence["instance_hole"], f"{label}: instance hole")
+        if (type(evidence["slot"]) is not int or evidence["slot"] != int(key.rsplit(":", 1)[1]) or
+                (command, start, end, hole) in seen or type(evidence["exporting"]) is not bool):
+            raise GateError(f"{label}: mismatched native slot, hole or visibility")
+        seen.add((command, start, end, hole))
+        for name in ("original_goal", "fixed_goal", "native_dictionary"):
+            nonempty_string(evidence[name], f"{label}: {name}")
+        for local in keyed(evidence["local_instances"], {"id", "class"}, ("id",), label).values():
+            nonempty_string(local["class"], f"{label}: local instance class")
+        cursor = start
+        for item in array(evidence["later_arguments"], label):
+            arg = record(item, {"start", "end", "written", "hole", "type"}, label)
+            left, right = arg["start"], arg["end"]
+            text = nonempty_string(arg["written"], f"{label}: later argument")
+            if (type(left) is not int or type(right) is not int or not cursor <= left < right <= end or
+                    source[left:right] != text.encode("utf-8") or
+                    nonempty_string(arg["hole"], f"{label}: input hole") == hole):
+                raise GateError(f"{label}: independent argument has a different source range or hole")
+            nonempty_string(arg["type"], f"{label}: independent argument type")
+            cursor = right
+        status = evidence["status"]
+        if status not in {"coherent", "ambiguous", "no-interpretation", "unknown"}:
+            raise GateError(f"{label}: unexpected native instance decision")
+        outcome = "accepted" if status == "coherent" else status
+        if outcome != expected[command, key]["outcome"]:
+            raise GateError(f"{label}: native decision differs from the site inventory")
+        witnesses = array(evidence["witnesses"], label)
+        if len(witnesses) != (2 if status == "ambiguous" else 0):
+            raise GateError(f"{label}: native ambiguity requires two completed witnesses")
+        if status == "coherent":
+            if evidence["diagnostic"] is not None:
+                raise GateError(f"{label}: coherent native slot has a diagnostic")
+        else:
+            nonempty_string(evidence["diagnostic"], f"{label}: decision diagnostic")
+        for branch in witnesses:
+            witness = record(branch, {"route", "value", "type", "prerequisites"}, label)
+            for name in ("value", "type"):
+                nonempty_string(witness[name], f"{label}: witness {name}")
+            array(witness["route"], label)
+            array(witness["prerequisites"], label)
+        conflict = evidence["prerequisite_conflict"]
+        if conflict is not None and (status != "ambiguous" or len(array(conflict, label)) != 2):
+            raise GateError(f"{label}: prerequisite conflict requires two completed witnesses")
+
+
 def check_file(work: dict, expected: dict, verdict: dict, digests: InputDigests,
                audit_inputs: Sequence[str]) -> None:
     path = work["path"]
@@ -256,6 +506,10 @@ def check_file(work: dict, expected: dict, verdict: dict, digests: InputDigests,
     commands = keyed(expected["commands"], COMMAND_FIELDS, ("key",), f"{path}: command inventory")
     sites = keyed(expected["sites"], SITE_FIELDS, ("command", "key"), f"{path}: site inventory")
     producers = index_producers(expected["producers"], f"{path}: producer inventory")
+    check_postponed_handoff(path, source, sites, verdict["postponed_evidence"])
+    check_native_applications(path, source, sites, verdict["application_evidence"])
+    check_cast_handoff({"path": path, "commands": expected["commands"], "cast_sites": expected["cast_sites"],
+                        "cast_captures": verdict["cast_captures"], "cast_verdicts": verdict["cast_verdicts"]}, sites)
     if not commands:
         nonempty_string(expected["empty_reason"], f"{path}: reason for empty command inventory")
     elif expected["empty_reason"] is not None:
@@ -280,6 +534,8 @@ def check_file(work: dict, expected: dict, verdict: dict, digests: InputDigests,
         nonempty_string(site["kind"], f"{label}: kind")
         if site["outcome"] == "unknown":
             raise GateError(f"{label}: site inventory outcome is unknown")
+        if site["outcome"] in {"ambiguous", "no-interpretation"}:
+            raise GateError(f"{label}: {site['outcome']}: {site['diagnostic']}")
         if site["outcome"] == "rejected":
             nonempty_string(site["diagnostic"], f"{label}: expected rejection diagnostic")
         elif site["outcome"] != "accepted" or site["diagnostic"] is not None:
@@ -320,6 +576,8 @@ def check_file(work: dict, expected: dict, verdict: dict, digests: InputDigests,
             raise GateError(f"{path}: site {key[1]}: verdict outcome is unknown")
         if site != verified_sites[key]:
             raise GateError(f"{path}: site {key[1]}: verdict does not match expected outcome or diagnostic")
+    if handoff_digest(verdict) != sha256(expected["handoff_sha256"], f"{path}: source handoff digest"):
+        raise GateError(f"{path}: saved handoff differs from the evidence collected at the source")
     fingerprint = sha256(verdict["fingerprint"], f"{path}: evidence fingerprint")
     if fingerprint != evidence_fingerprint(digests.root, work, expected, audit_inputs, digests=digests):
         raise GateError(f"{path}: stale evidence fingerprint")
@@ -328,9 +586,11 @@ def check_file(work: dict, expected: dict, verdict: dict, digests: InputDigests,
 def check_gate(root: Path, inventory: Path, expected_inventory: Path, shards: Iterable[Path],
                audit_inputs: Sequence[str], selected_paths: Sequence[str] = ()) -> int:
     """Validate every selected file and return the number of verified sources."""
-    worklist = by_path(load_files(inventory), WORKLIST_FIELDS, "worklist", optional=("note",))
-    expected = by_path(load_files(expected_inventory), EXPECTED_FIELDS, "expected inventory")
-    verdicts = by_path((item for shard in shards for item in load_files(shard)), VERDICT_FIELDS, "verdict")
+    worklist = by_path(load_files(inventory, WORKLIST_SCHEMA_VERSION), WORKLIST_FIELDS, "worklist",
+                       optional=("note",))
+    expected = by_path(load_files(expected_inventory, EVIDENCE_SCHEMA_VERSION), EXPECTED_FIELDS, "expected inventory")
+    verdicts = by_path((item for shard in shards for item in load_files(shard, EVIDENCE_SCHEMA_VERSION)),
+                       VERDICT_FIELDS, "verdict")
     if not worklist:
         raise GateError("Lake worklist contains no sources")
     inputs = distinct_strings(list(audit_inputs), "auditor inputs")

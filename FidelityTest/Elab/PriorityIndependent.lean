@@ -15,6 +15,8 @@ public meta import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 open Lean Elab Term Mathlib.Elab.PriorityIndependent
 
 local elab (name := auditCastTerm) "audit_cast% " cast:term:max : term => elabCast cast
+local elab (name := auditRegisteredCastTerm) "audit_registered_cast% " cast:term:max : term =>
+  elabRegisteredCast cast
 
 assert_not_exists Algebra.cast algebraMap.coeHTCT
 
@@ -22,7 +24,7 @@ section LiveInterface
 
 variable {K : Type} [DivisionRing K] [CharZero K] [Algebra ℚ K] (q : ℚ)
 
-example : audit_cast% (q : K) = Rat.cast (K := K) q := by with_unfolding_all rfl
+example : audit_registered_cast% (q : K) = Rat.cast (K := K) q := by with_unfolding_all rfl
 
 section
 
@@ -31,7 +33,7 @@ open scoped algebraMap
 attribute [local term_elab Lean.Parser.Term.typeAscription] elabRecordedRationalCast in
 example : (q : K) = Rat.cast (K := K) q := by with_unfolding_all rfl
 
-example : algebraMap ℚ K q = audit_cast% (q : K) := Rat.algebraMap_eq_cast q
+example : algebraMap ℚ K q = audit_registered_cast% (q : K) := Rat.algebraMap_eq_cast q
 
 end
 
@@ -68,11 +70,11 @@ section
 
 variable {K : Type} [DivisionRing K] [CharZero K] (q : ℚ)
 
-example : audit_cast% (q : K) = algebraMap ℚ K q := by with_unfolding_all rfl
+example : audit_registered_cast% (q : K) = algebraMap ℚ K q := by with_unfolding_all rfl
 
 local elab (name := auditCompositeCast) "audit_composite_cast% " cast:term:max : term => do
   let site ← prepareCast cast
-  let capture ← captureCast site
+  let capture ← captureRegisteredCast site
   unless capture.outcomes.any (fun outcome =>
       outcome.route.contains ``instCoeHTCTOfCoeTailOfCoeHTC) do
     throwError "expected a completed coercion through CoeTail"
@@ -100,9 +102,15 @@ example : K := cast_without_verdict% (q : K)
 
 end
 
-/-- error: priority-independent coercion: no admissible cast -/
+/--
+error: priority-independent coercion: incomplete evidence: could not exclude @Lex.instField at Field K
+-/
 #guard_msgs in
 example {K : Type} (q : ℚ) : K := audit_cast% (q : K)
+
+/-- error: priority-independent coercion: no admissible cast -/
+#guard_msgs in
+example {K : Type} (q : ℚ) : K := audit_registered_cast% (q : K)
 
 section HigherOrder
 
@@ -124,10 +132,16 @@ attribute [local instance 3000] castViaGate in
 example : (q : K) = (default : K) := rfl
 
 /--
-error: priority-independent coercion: incomplete evidence: higher-order matching at CastGate (Option ℕ)
+error: priority-independent coercion: incomplete evidence: could not exclude @Lex.instField at Field K
 -/
 #guard_msgs in
 example : K := audit_cast% (q : K)
+
+/--
+error: priority-independent coercion: incomplete evidence: higher-order matching at CastGate (Option ℕ)
+-/
+#guard_msgs in
+example : K := audit_registered_cast% (q : K)
 
 end HigherOrder
 
@@ -137,7 +151,7 @@ variable {K : Type} [DivisionRing K] [CharZero K] (q : ℚ)
 
 example :
     (letI : CoeDep ℚ q K := ⟨Rat.cast q⟩
-     audit_cast% (q : K)) = Rat.cast q := by
+     audit_registered_cast% (q : K)) = Rat.cast q := by
   with_unfolding_all rfl
 
 /-- error: priority-independent coercion: definitionally distinct casts -/
@@ -147,3 +161,21 @@ example (value : K) : K :=
   audit_cast% (q : K)
 
 end DependentCoercions
+
+section DiscardedPrerequisite
+
+private class CastParameter where
+  tag : Nat
+
+local instance (priority := high) firstParameter : CastParameter := ⟨1⟩
+local instance (priority := low) secondParameter : CastParameter := ⟨2⟩
+
+local instance castWithIgnoredChoice {K : Type} [DivisionRing K] [CharZero K] [CastParameter]
+    {q : ℚ} : CoeT ℚ q K := ⟨Rat.cast q⟩
+
+/-- error: priority-independent coercion: definitionally distinct prerequisite instances -/
+#guard_msgs (substring := true) in
+attribute [local term_elab Lean.Parser.Term.typeAscription] elabRecordedRationalCast in
+example {K : Type} [DivisionRing K] [CharZero K] (q : ℚ) : K := (q : K)
+
+end DiscardedPrerequisite

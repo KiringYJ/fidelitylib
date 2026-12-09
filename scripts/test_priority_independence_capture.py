@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
-from priority_independence_audit import check_cast_handoff
-from priority_independence_gate import GateError
+from priority_independence_audit import existing_workspace_command
+from priority_independence_gate import (
+    SITE_FIELDS, GateError, check_cast_handoff, check_native_applications, check_postponed_handoff, keyed,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +28,14 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
         observed = json.loads(report.read_text(encoding="utf-8"))
         self.assertTrue(observed["reached_end"])
         return observed
+
+    def replay_module(self, source_name: str, directory: Path) -> dict:
+        result = subprocess.run(existing_workspace_command(ROOT, "--setup-existing", source_name), cwd=ROOT,
+                                encoding="utf-8", capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        setup = directory / "setup.json"
+        setup.write_text(json.dumps(json.loads(result.stdout)["setup"]), encoding="utf-8")
+        return self.replay(ROOT / source_name, setup, directory / "capture.json")
 
     def test_collects_diagnostics_and_queries_before_eof_resets_the_log(self) -> None:
         with tempfile.TemporaryDirectory(prefix="priority-diagnostics-") as temporary:
@@ -58,32 +69,132 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
             self.assertGreater(sum(query["count"] for query in observed["native_queries"]), 0)
             self.assertEqual([(site["kind"], site["outcome"]) for site in observed["site_verdicts"]],
                              [("native-numeral", "accepted")])
-            self.assertEqual([receipt["declaration"] for receipt in observed["producer_verdicts"]],
-                             ["AuditDiagnostics.selected"])
+            receipts = {r["declaration"]: r["command"] for r in observed["producer_verdicts"]}
+            covered = {r["key"]: r["coverage"] for r in observed["command_verdicts"]}
+            self.assertEqual(covered[receipts["AuditDiagnostics.witnessed"]], "unknown")
+            self.assertEqual(covered[receipts["AuditDiagnostics.selected"]], "sites")
+
+    def test_native_cast_frame_survives_a_missing_handoff(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            source = directory / "MissingCast.lean"
+            source.write_text(
+                "import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence\n"
+                "open Mathlib.Elab.PriorityIndependent\n"
+                "/-- error: priority-independent coercion: incomplete evidence: "
+                "expected a local rational value and a rigid local target type -/\n"
+                "#guard_msgs in\n"
+                "attribute [local term_elab Lean.Parser.Term.typeAscription] elabRecordedRationalCast in\n"
+                "example (n : Nat) : Nat := (n : Nat)\n", encoding="utf-8",
+            )
+            setup = directory / "setup.json"
+            setup.write_text(json.dumps({"name": "MissingCast", "isModule": False, "importArts": {},
+                                         "options": {}, "dynlibs": [], "plugins": []}), encoding="utf-8")
+            report = self.replay(source, setup, directory / "report.json")
+            self.assertEqual(report["errors"], [])
+            self.assertEqual(len(report["cast_sites"]), 1)
+            self.assertEqual([(site["kind"], site["outcome"]) for site in report["sites"]],
+                             [("rational-cast", "unknown")])
+            self.assertEqual(report["cast_captures"], [])
+            self.assertEqual(report["cast_verdicts"], [])
+            with self.assertRaisesRegex(GateError, "cast captures: missing keys"):
+                check_cast_handoff(report)
+
+    def test_ordinary_native_application_preserves_each_erased_instance_slot(self) -> None:
+        text = (
+            "module\nimport Mathlib.Lean.Elab.PriorityIndependent.NativeApplications\n"
+            "private class Choice (α : Type) where tag : Nat\n"
+            "set_option linter.overlappingInstances false in\n"
+            "private def readBoth {α : Type} [_p : Choice α] [_q : Choice α] (_x : α) : Nat := 7\n"
+            "private def kept [Choice Nat] (n : Nat) : Nat := readBoth n\n"
+            "private instance : Choice Nat := ⟨42⟩\n"
+            "private def conflicted [Choice Nat] (n : Nat) : Nat := readBoth n\n"
+        )
+        source = text.encode("utf-8")
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            target = directory / "ActualNative.lean"
+            target.write_bytes(source)
+            setup = directory / "setup.json"
+            setup.write_text(json.dumps({"name": "ActualNative", "isModule": True, "importArts": {},
+                                         "options": {}, "dynlibs": [], "plugins": []}), encoding="utf-8")
+            report = self.replay(target, setup, directory / "capture.json")
+        self.assertEqual(report["errors"], [])
+        sites = keyed(report["sites"], SITE_FIELDS, ("command", "key"), "term sites")
+        entries = report["application_evidence"]
+        check_native_applications("ActualNative.lean", source, sites, entries)
+        self.assertEqual([r["evidence"]["status"] for r in entries],
+                         ["coherent", "coherent", "ambiguous", "ambiguous"])
+        self.assertEqual([r["evidence"]["slot"] for r in entries], [1, 2, 1, 2])
+        self.assertNotEqual(entries[0]["evidence"]["instance_hole"], entries[1]["evidence"]["instance_hole"])
+        for r in entries:
+            self.assertEqual([a["written"] for a in r["evidence"]["later_arguments"]], ["n"])
+        with self.assertRaisesRegex(GateError, "missing or unexpected native application evidence"):
+            check_native_applications("ActualNative.lean", source, sites, entries[1:])
+        corrupt = deepcopy(entries)
+        corrupt[1]["evidence"]["instance_hole"] = entries[0]["evidence"]["instance_hole"]
+        with self.assertRaisesRegex(GateError, "mismatched native slot, hole"):
+            check_native_applications("ActualNative.lean", source, sites, corrupt)
+
+    def test_postponed_query_retains_the_independently_written_inputs(self) -> None:
+        source_name = "FidelityTest/Elab/PriorityIndependentPostponed.lean"
+        source = (ROOT / source_name).read_bytes().replace(b"\r\n", b"\n")
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.replay_module(source_name, Path(temporary))
+        self.assertEqual(report["errors"], [])
+        sites = keyed(report["sites"], SITE_FIELDS, ("command", "key"), "term sites")
+        entries = report["postponed_evidence"]
+        check_postponed_handoff(source_name, source, sites, entries)
+        self.assertEqual(len(entries), 4)
+        for entry in entries:
+            start, end, _ = map(int, entry["key"].split(":"))
+            if source[start:end] == b"readPermuted writtenUnit writtenBool":
+                evidence = entry["evidence"]
+                break
+        else:
+            self.fail("missing source receipt for the permuted application")
+        self.assertEqual([arg["parameter"] for arg in evidence["later_arguments"]], [1, 0])
+        self.assertEqual([arg["written"] for arg in evidence["later_arguments"]],
+                         ["writtenUnit", "writtenBool"])
+        self.assertNotEqual(evidence["original_goal"], evidence["fixed_goal"])
+        with self.assertRaisesRegex(GateError, "postponements: missing keys"):
+            check_postponed_handoff(source_name, source, sites, entries[1:])
+        corrupt = deepcopy(entries)
+        first = corrupt[0]["evidence"]
+        first["later_arguments"][0]["hole"] = first["instance_hole"]
+        with self.assertRaisesRegex(GateError, "repeated or invalid input hole"):
+            check_postponed_handoff(source_name, source, sites, corrupt)
 
     def test_rational_cast_handoff_at_the_written_ascriptions(self) -> None:
         fixtures = {
             "FidelityTest/Elab/HistoricalRationalCast.lean": ["ambiguous", "coherent"],
-            "FidelityTest/Elab/PriorityIndependent.lean": ["coherent"],
+            "FidelityTest/Elab/PriorityIndependent.lean": ["coherent", "ambiguous-prerequisite"],
         }
         for source_name, expected in fixtures.items():
             with self.subTest(source=source_name), tempfile.TemporaryDirectory() as temporary:
-                result = subprocess.run(["lake", "setup-file", source_name], cwd=ROOT,
-                                        encoding="utf-8", capture_output=True)
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                directory = Path(temporary)
-                setup = directory / "setup.json"
-                setup.write_text(result.stdout, encoding="utf-8")
-                observed = self.replay(ROOT / source_name, setup, directory / "capture.json")
+                observed = self.replay_module(source_name, Path(temporary))
                 self.assertEqual(observed["errors"], [])
-                check_cast_handoff(observed)
+                sites = keyed(observed["sites"], SITE_FIELDS, ("command", "key"), "term sites")
+                check_cast_handoff(observed, sites)
 
                 self.assertEqual([verdict["evidence"]["outcome"]
                                   for verdict in observed["cast_verdicts"]], expected)
+                for verdict in observed["cast_verdicts"]:
+                    decision = verdict["evidence"]
+                    if decision["outcome"] == "coherent":
+                        self.assertEqual(decision["ambient"], "unknown")
+                        self.assertTrue(decision["ambient_diagnostic"])
+                    else:
+                        self.assertEqual(decision["ambient"], "ambiguous")
                 self.assertEqual(len(observed["cast_sites"]), len(expected))
                 source = (ROOT / source_name).read_bytes().replace(b"\r\n", b"\n")
                 for site in observed["cast_sites"]:
                     self.assertEqual(source[site["start"]:site["end"]], b"(q : K)")
+                    self.assertEqual(sites[site["command"], site["key"]]["kind"], "rational-cast")
+                for capture in observed["cast_captures"]:
+                    local_instances = {row["class"] for row in capture["evidence"]["local_instances"]}
+                    self.assertIn("DivisionRing", local_instances)
+                    self.assertIn("CharZero", local_instances)
                 if expected[0] == "ambiguous":
                     for capture in observed["cast_captures"]:
                         routes = {step for outcome in capture["evidence"]["outcomes"]
@@ -98,6 +209,10 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
                               for step in outcome["route"]}
                     self.assertIn("instCoeHTCTRatOfRatCast", routes)
                     self.assertNotIn("HistoricalAlgebraMap.coeHTCT", routes)
+                    conflict = observed["cast_verdicts"][1]["evidence"]["prerequisite"]
+                    self.assertNotEqual(conflict["left"], conflict["right"])
+                    self.assertTrue(any(step["candidate"].endswith("castWithIgnoredChoice")
+                                        for step in conflict["path"]))
 
 
 if __name__ == "__main__":

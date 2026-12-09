@@ -258,5 +258,53 @@ name = "Probe"
                 executable.assert_not_called()
 
 
+class PriorityIndependencePrerequisiteTest(unittest.TestCase):
+    def setUp(self) -> None:
+        key, command = "4:16:0", "0:20:0"
+        self.path = [{"candidate": "localChoice", "isLocal": True, "argument": 0}]
+        branch = {
+            "route": ["SomeCast"], "type": "K", "value": "0",
+            "prerequisites": [{"path": self.path, "value": "dictionary", "type": "Instance K"}],
+        }
+        self.outcomes = [branch, deepcopy(branch)]
+        self.decision = {
+            "occurrence": "_uniq.0", "outcome": "ambiguous-prerequisite", "diagnostic": "nested ambiguity",
+            "ambient": "ambiguous", "ambient_diagnostic": None,
+            "prerequisite": {"path": deepcopy(self.path), "left": 0, "right": 1},
+        }
+        self.report = {
+            "path": "Probe.lean", "commands": [{"key": command, "coverage": "unknown", "reason": None}],
+            "cast_sites": [{"key": key, "command": command, "start": 4, "end": 16}],
+            "cast_captures": [{"key": key, "command": command, "evidence": {
+                "occurrence": "_uniq.0", "source": "ℚ", "target": "K", "locals": [], "native": "0",
+                "outcomes": self.outcomes, "exporting": False, "namespace": "Probe",
+                "open_decls": [], "local_instances": [],
+            }}],
+            "cast_verdicts": [{"key": key, "command": command, "evidence": self.decision}],
+        }
+
+    def test_prerequisite_witness_joins_branches_even_with_equal_rendered_values(self) -> None:
+        audit.check_cast_handoff(self.report)
+
+    def test_prerequisite_witness_requires_distinct_indices_and_observed_path(self) -> None:
+        witness = self.decision["prerequisite"]
+        witness["right"] = 0
+        with self.assertRaisesRegex(GateError, "two distinct completed branch indices"):
+            audit.check_cast_handoff(self.report)
+        witness["right"] = 1
+        self.outcomes[1]["prerequisites"].clear()
+        with self.assertRaisesRegex(GateError, "path is absent from a referenced branch"):
+            audit.check_cast_handoff(self.report)
+
+    def test_prerequisite_paths_require_typed_steps_and_unique_branch_keys(self) -> None:
+        self.path[0]["argument"] = True
+        with self.assertRaisesRegex(GateError, "natural argument index"):
+            audit.check_cast_handoff(self.report)
+        self.path[0]["argument"] = 0
+        self.outcomes[0]["prerequisites"] *= 2
+        with self.assertRaisesRegex(GateError, "duplicate prerequisite path"):
+            audit.check_cast_handoff(self.report)
+
+
 if __name__ == "__main__":
     unittest.main()
