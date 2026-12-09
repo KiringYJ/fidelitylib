@@ -198,10 +198,11 @@ section DiracDelta
 /-- The Dirac delta distribution. This is zero if `x` does not belong to `Ω`. -/
 @[wikidata Q209675]
 noncomputable def delta (x : E) : 𝓓'^{n}(Ω, ℝ) where
-  toFun f := f x
-  map_add' _ _ := rfl
-  map_smul' _ _ := rfl
-  cont := continuous_eval_const _
+  toContinuousLinearMap :=
+    { toFun := fun f ↦ f x
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl
+      cont := continuous_eval_const _ }
 
 @[simp]
 theorem delta_apply (x : E) (f : 𝓓^{n}(Ω, ℝ)) : delta x f = f x := by
@@ -299,7 +300,7 @@ variable (Ω) in
 respect to a measure `μ`, sending a test function `φ` to `∫ x, φ x • f x ∂μ`. -/
 noncomputable def ofFun (f : E → F) (μ : Measure E := by volume_tac) (n : ℕ∞)
     (hf : LocallyIntegrableOn f Ω μ) : 𝓓'^{n}(Ω, F) :=
-  TestFunction.integralAgainstBilinCLM (ContinuousLinearMap.lsmul ℝ ℝ) μ f hf
+  ⟨TestFunction.integralAgainstBilinCLM (ContinuousLinearMap.lsmul ℝ ℝ) μ f hf⟩
 
 @[grind =]
 theorem ofFun_apply {f : E → F} {μ : Measure E} {hf : LocallyIntegrableOn f Ω μ}

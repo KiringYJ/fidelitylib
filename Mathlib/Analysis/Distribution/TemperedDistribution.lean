@@ -401,7 +401,8 @@ set_option backward.isDefEq.respectTransparency false in
 instance : LineDerivLeftSMul ℝ E 𝓢'(E, F) 𝓢'(E, F) where
   lineDerivOp_left_smul r x f := by
     ext u
-    simp [lineDerivOp_left_smul, map_smul_of_tower f]
+    simp only [lineDerivOp_apply_apply, lineDerivOp_left_smul, _root_.smul_apply, ← smul_neg]
+    exact map_smul_of_tower f.toContinuousLinearMap r (- ∂_{x} u)
 
 variable
   [SigmaAlgebra E] [BorelSpace E] [SecondCountableTopology E] [FiniteDimensional ℝ E]

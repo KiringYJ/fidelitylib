@@ -10,13 +10,13 @@ public import Mathlib.Topology.Algebra.Module.Spaces.UniformConvergenceCLM
 /-!
 # Topology of compact convergence on the space of continuous linear maps
 
-In this file, we define a type alias `CompactConvergenceCLM` for `E →L[𝕜] F`,
+In this file, we define `CompactConvergenceCLM` for continuous linear maps
 endowed with the topology of uniform convergence on compact subsets.
 
 More concretely, `CompactConvergenceCLM` is an abbreviation for
 `UniformConvergenceCLM σ F {(S : Set E) | IsCompact S}`. We denote it by `E →SL_c[σ] F`.
 
-Here is a list of type aliases for `E →L[𝕜] F` endowed with various topologies :
+Here are the spaces of continuous linear maps with the available convergence topologies:
 * `ContinuousLinearMap`: topology of bounded convergence
 * `UniformConvergenceCLM`: topology of `𝔖`-convergence, for a general `𝔖 : Set (Set E)`
 * `CompactConvergenceCLM`: topology of compact convergence
@@ -136,10 +136,8 @@ variable (𝕜₁ E) in
 /-- `ContinuousLinearMap.pi`, upgraded to a continuous linear equivalence between
 `Π i, E →L_c[𝕜] F i` and `E →L_c[𝕜] Π i, F i`. -/
 def CompactConvergenceCLM.piEquivL :
-    (Π i, E →L_c[𝕜₁] F i) ≃L[𝕜₁] (E →L_c[𝕜₁] Π i, F i) where
-  toFun F := ContinuousLinearMap.pi F
-  invFun f i := (ContinuousLinearMap.proj i).comp f
-  __ := UniformConvergenceCLM.piEquivL _ _ _
+    (Π i, E →L_c[𝕜₁] F i) ≃L[𝕜₁] (E →L_c[𝕜₁] Π i, F i) :=
+  UniformConvergenceCLM.piEquivL _ _ _
 
 @[simp]
 lemma CompactConvergenceCLM.piEquivL_apply

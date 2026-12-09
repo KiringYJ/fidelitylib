@@ -21,7 +21,7 @@ with the operator norm topology.
 Note that, more generally, we defined the "topology of `𝔖`-convergence" for any
 `𝔖 : Set (Set E)` in `Mathlib.Topology.Algebra.Module.Spaces.UniformConvergenceCLM`.
 
-Here is a list of type aliases for `E →L[𝕜] F` endowed with various topologies :
+Here are the spaces of continuous linear maps with the available convergence topologies:
 * `ContinuousLinearMap`: topology of bounded convergence
 * `UniformConvergenceCLM`: topology of `𝔖`-convergence, for a general `𝔖 : Set (Set E)`
 * `CompactConvergenceCLM`: topology of compact convergence
@@ -53,7 +53,7 @@ uniform convergence, bounded convergence
 @[expose] public section
 
 open Bornology Filter Function Set Topology
-open scoped UniformConvergence Uniformity
+open scoped UniformConvergence UniformConvergenceCLM Uniformity
 
 namespace ContinuousLinearMap
 
@@ -66,44 +66,58 @@ variable {𝕜₁ 𝕜₂ 𝕜₃ : Type*} [NormedField 𝕜₁] [NormedField �
   [Module 𝕜₁ E] [AddCommGroup F] [Module 𝕜₂ F]
   [AddCommGroup G] [Module 𝕜₃ G] [TopologicalSpace E]
 
+local notation "𝔅" => Set.ofPred (IsVonNBounded (E := E) 𝕜₁)
+
 /-- The topology of bounded convergence on `E →L[𝕜] F`. This coincides with the topology induced by
 the operator norm when `E` and `F` are normed spaces. -/
 instance topologicalSpace [TopologicalSpace F] [IsTopologicalAddGroup F] :
     TopologicalSpace (E →SL[σ] F) :=
-  fast_instance% UniformConvergenceCLM.instTopologicalSpace σ F { S | IsVonNBounded 𝕜₁ S }
+  fast_instance% .induced (UniformConvergenceCLM.ofFun σ F 𝔅) inferInstance
+
+theorem isEmbedding_ofFun_bounded [TopologicalSpace F] [IsTopologicalAddGroup F] :
+    IsEmbedding (UniformConvergenceCLM.ofFun σ F 𝔅) :=
+  ⟨.induced _, (UniformConvergenceCLM.ofFun σ F 𝔅).injective⟩
 
 instance isTopologicalAddGroup [TopologicalSpace F] [IsTopologicalAddGroup F] :
     IsTopologicalAddGroup (E →SL[σ] F) :=
-  UniformConvergenceCLM.instIsTopologicalAddGroup σ F _
+  isTopologicalAddGroup_induced (UniformConvergenceCLM.toContinuousLinearMapAddEquiv σ F 𝔅).symm
 
 @[deprecated (since := "2026-08-21")] alias topologicalAddGroup := isTopologicalAddGroup
 
 instance continuousSMul [RingHomSurjective σ] [RingHomIsometric σ] [TopologicalSpace F]
-    [IsTopologicalAddGroup F] [ContinuousSMul 𝕜₂ F] : ContinuousSMul 𝕜₂ (E →SL[σ] F) :=
-  UniformConvergenceCLM.continuousSMul σ F { S | IsVonNBounded 𝕜₁ S } fun _ hs => hs
+    [IsTopologicalAddGroup F] [ContinuousSMul 𝕜₂ F] : ContinuousSMul 𝕜₂ (E →SL[σ] F) := by
+  let := UniformConvergenceCLM.continuousSMul σ F 𝔅 fun _ hs => hs
+  exact ContinuousSMul.induced (toUniformConvergenceCLM σ F 𝔅)
 
 instance uniformSpace [UniformSpace F] [IsUniformAddGroup F] : UniformSpace (E →SL[σ] F) :=
-  fast_instance% UniformConvergenceCLM.instUniformSpace σ F { S | IsVonNBounded 𝕜₁ S }
+  fast_instance% UniformSpace.comap (UniformConvergenceCLM.ofFun σ F 𝔅) inferInstance
+
+theorem isUniformEmbedding_ofFun_bounded [UniformSpace F] [IsUniformAddGroup F] :
+    IsUniformEmbedding (UniformConvergenceCLM.ofFun σ F 𝔅) :=
+  ⟨⟨rfl⟩, (UniformConvergenceCLM.ofFun σ F 𝔅).injective⟩
 
 instance isUniformAddGroup [UniformSpace F] [IsUniformAddGroup F] :
     IsUniformAddGroup (E →SL[σ] F) :=
-  UniformConvergenceCLM.instIsUniformAddGroup σ F _
+  isUniformEmbedding_ofFun_bounded.isUniformInducing.isUniformAddGroup
+    (UniformConvergenceCLM.toContinuousLinearMapAddEquiv σ F 𝔅).symm
 
 instance instContinuousEvalConst [TopologicalSpace F] [IsTopologicalAddGroup F]
-    [ContinuousSMul 𝕜₁ E] : ContinuousEvalConst (E →SL[σ] F) E F :=
-  UniformConvergenceCLM.continuousEvalConst σ F _ Bornology.sUnion_isVonNBounded_eq_univ
+    [ContinuousSMul 𝕜₁ E] : ContinuousEvalConst (E →SL[σ] F) E F := by
+  let := UniformConvergenceCLM.continuousEvalConst σ F 𝔅 Bornology.sUnion_isVonNBounded_eq_univ
+  exact .of_continuous_forget isEmbedding_ofFun_bounded.continuous
 
 instance instT2Space [TopologicalSpace F] [IsTopologicalAddGroup F] [ContinuousSMul 𝕜₁ E]
-    [T2Space F] : T2Space (E →SL[σ] F) :=
-  UniformConvergenceCLM.t2Space σ F _ Bornology.sUnion_isVonNBounded_eq_univ
+    [T2Space F] : T2Space (E →SL[σ] F) := by
+  let := UniformConvergenceCLM.t2Space σ F 𝔅 Bornology.sUnion_isVonNBounded_eq_univ
+  exact isEmbedding_ofFun_bounded.t2Space
 
 protected theorem hasBasis_nhds_zero_of_basis [TopologicalSpace F] [IsTopologicalAddGroup F]
     {ι : Type*} {p : ι → Prop} {b : ι → Set F} (h : (𝓝 0 : Filter F).HasBasis p b) :
     (𝓝 (0 : E →SL[σ] F)).HasBasis (fun Si : Set E × ι => IsVonNBounded 𝕜₁ Si.1 ∧ p Si.2)
-      fun Si => { f : E →SL[σ] F | ∀ x ∈ Si.1, f x ∈ b Si.2 } :=
-  UniformConvergenceCLM.hasBasis_nhds_zero_of_basis σ F { S | IsVonNBounded 𝕜₁ S }
-    ⟨∅, isVonNBounded_empty 𝕜₁ E⟩
-    (directedOn_of_sup_mem fun _ _ => IsVonNBounded.union) h
+      fun Si => { f : E →SL[σ] F | ∀ x ∈ Si.1, f x ∈ b Si.2 } := by
+  rw [isEmbedding_ofFun_bounded.isInducing.nhds_eq_comap]
+  exact (UniformConvergenceCLM.hasBasis_nhds_zero_of_basis σ F 𝔅
+    ⟨∅, isVonNBounded_empty 𝕜₁ E⟩ (directedOn_of_sup_mem fun _ _ => IsVonNBounded.union) h).comap _
 
 protected theorem hasBasis_nhds_zero [TopologicalSpace F] [IsTopologicalAddGroup F] :
     (𝓝 (0 : E →SL[σ] F)).HasBasis
@@ -114,38 +128,44 @@ protected theorem hasBasis_nhds_zero [TopologicalSpace F] [IsTopologicalAddGroup
 theorem isUniformEmbedding_toUniformOnFun [UniformSpace F] [IsUniformAddGroup F] :
     IsUniformEmbedding
       fun f : E →SL[σ] F ↦ UniformOnFun.ofFun {s | Bornology.IsVonNBounded 𝕜₁ s} f :=
-  UniformConvergenceCLM.isUniformEmbedding_coeFn ..
+  (UniformConvergenceCLM.isUniformEmbedding_coeFn σ F 𝔅).comp isUniformEmbedding_ofFun_bounded
 
 instance uniformContinuousConstSMul
     {M : Type*} [Monoid M] [DistribMulAction M F] [SMulCommClass 𝕜₂ M F]
     [UniformSpace F] [IsUniformAddGroup F] [UniformContinuousConstSMul M F] :
     UniformContinuousConstSMul M (E →SL[σ] F) :=
-  UniformConvergenceCLM.instUniformContinuousConstSMul σ F _ _
+  isUniformEmbedding_ofFun_bounded.isUniformInducing.uniformContinuousConstSMul
+    (fun _ _ ↦ rfl)
 
 instance continuousConstSMul {M : Type*} [Monoid M] [DistribMulAction M F] [SMulCommClass 𝕜₂ M F]
     [TopologicalSpace F] [IsTopologicalAddGroup F] [ContinuousConstSMul M F] :
     ContinuousConstSMul M (E →SL[σ] F) :=
-  UniformConvergenceCLM.instContinuousConstSMul σ F _ _
+  isEmbedding_ofFun_bounded.isInducing.continuousConstSMul id (by intros; rfl)
 
 protected theorem nhds_zero_eq_of_basis [TopologicalSpace F] [IsTopologicalAddGroup F]
     {ι : Type*} {p : ι → Prop} {b : ι → Set F} (h : (𝓝 0 : Filter F).HasBasis p b) :
     𝓝 (0 : E →SL[σ] F) =
       ⨅ (s : Set E) (_ : IsVonNBounded 𝕜₁ s) (i : ι) (_ : p i),
-        𝓟 {f : E →SL[σ] F | MapsTo f s (b i)} :=
-  UniformConvergenceCLM.nhds_zero_eq_of_basis _ _ _ h
+        𝓟 {f : E →SL[σ] F | MapsTo f s (b i)} := by
+  rw [isEmbedding_ofFun_bounded.isInducing.nhds_eq_comap]
+  change comap (UniformConvergenceCLM.ofFun σ F 𝔅) (𝓝 0) = _
+  rw [UniformConvergenceCLM.nhds_zero_eq_of_basis _ _ _ h]
+  simp only [Filter.comap_iInf, Filter.comap_principal]
+  rfl
 
 protected theorem nhds_zero_eq [TopologicalSpace F] [IsTopologicalAddGroup F] :
     𝓝 (0 : E →SL[σ] F) =
       ⨅ (s : Set E) (_ : IsVonNBounded 𝕜₁ s) (U : Set F) (_ : U ∈ 𝓝 0),
         𝓟 {f : E →SL[σ] F | MapsTo f s U} :=
-  UniformConvergenceCLM.nhds_zero_eq ..
+  ContinuousLinearMap.nhds_zero_eq_of_basis (𝓝 0).basis_sets
 
 /-- If `s` is a von Neumann bounded set and `U` is a neighbourhood of zero,
 then sufficiently small continuous linear maps map `s` to `U`. -/
 theorem eventually_nhds_zero_mapsTo [TopologicalSpace F] [IsTopologicalAddGroup F]
     {s : Set E} (hs : IsVonNBounded 𝕜₁ s) {U : Set F} (hu : U ∈ 𝓝 0) :
-    ∀ᶠ f : E →SL[σ] F in 𝓝 0, MapsTo f s U :=
-  UniformConvergenceCLM.eventually_nhds_zero_mapsTo _ hs hu
+    ∀ᶠ f : E →SL[σ] F in 𝓝 0, MapsTo f s U := by
+  rw [ContinuousLinearMap.nhds_zero_eq]
+  apply_rules [mem_iInf_of_mem, mem_principal_self]
 
 /-- If `S` is a von Neumann bounded set of continuous linear maps `f : E →SL[σ] F`
 and `s` is a von Neumann bounded set in the domain,
@@ -156,8 +176,13 @@ theorem isVonNBounded_image2_apply {R : Type*} [SeminormedRing R]
     [TopologicalSpace F] [IsTopologicalAddGroup F]
     [DistribMulAction R F] [ContinuousConstSMul R F] [SMulCommClass 𝕜₂ R F]
     {S : Set (E →SL[σ] F)} (hS : IsVonNBounded R S) {s : Set E} (hs : IsVonNBounded 𝕜₁ s) :
-    IsVonNBounded R (Set.image2 (fun f x ↦ f x) S s) :=
-  UniformConvergenceCLM.isVonNBounded_image2_apply hS hs
+    IsVonNBounded R (Set.image2 (fun f x ↦ f x) S s) := by
+  intro U hU
+  filter_upwards [hS (eventually_nhds_zero_mapsTo hs hU)] with c hc
+  rw [image2_subset_iff]
+  intro f hf x hx
+  rcases hc hf with ⟨g, hg, rfl⟩
+  exact smul_mem_smul_set (hg hx)
 
 /-- A set `S` of continuous linear maps is von Neumann bounded
 iff for any von Neumann bounded set `s`,
@@ -169,13 +194,23 @@ theorem isVonNBounded_iff {R : Type*} [NormedDivisionRing R]
     [Module R F] [ContinuousConstSMul R F] [SMulCommClass 𝕜₂ R F]
     {S : Set (E →SL[σ] F)} :
     IsVonNBounded R S ↔
-      ∀ s, IsVonNBounded 𝕜₁ s → IsVonNBounded R (Set.image2 (fun f x ↦ f x) S s) :=
-  UniformConvergenceCLM.isVonNBounded_iff
+      ∀ s, IsVonNBounded 𝕜₁ s → IsVonNBounded R (Set.image2 (fun f x ↦ f x) S s) := by
+  refine ⟨fun hS s hs ↦ isVonNBounded_image2_apply hS hs, fun h ↦ ?_⟩
+  simp_rw [isVonNBounded_iff_absorbing_le, ContinuousLinearMap.nhds_zero_eq, le_iInf_iff,
+    le_principal_iff]
+  intro s hs U hU
+  rw [Filter.mem_absorbing, Absorbs]
+  filter_upwards [h s hs hU, eventually_ne_cobounded 0] with c hc hc₀ f hf
+  rw [mem_smul_set_iff_inv_smul_mem₀ hc₀]
+  intro x hx
+  simpa only [mem_smul_set_iff_inv_smul_mem₀ hc₀] using! hc (mem_image2_of_mem hf hx)
 
 theorem completeSpace [UniformSpace F] [IsUniformAddGroup F] [ContinuousSMul 𝕜₂ F] [CompleteSpace F]
     [ContinuousSMul 𝕜₁ E] (h : IsCoherentWith {s : Set E | IsVonNBounded 𝕜₁ s}) :
     CompleteSpace (E →SL[σ] F) :=
-  UniformConvergenceCLM.completeSpace _ _ h sUnion_isVonNBounded_eq_univ
+  (isUniformEmbedding_ofFun_bounded.isUniformInducing.completeSpace_congr
+    (UniformConvergenceCLM.ofFun σ F 𝔅).surjective).2
+    (UniformConvergenceCLM.completeSpace _ _ h sUnion_isVonNBounded_eq_univ)
 
 instance instCompleteSpace [IsTopologicalAddGroup E] [ContinuousSMul 𝕜₁ E] [SequentialSpace E]
     [UniformSpace F] [IsUniformAddGroup F] [ContinuousSMul 𝕜₂ F] [CompleteSpace F] :
@@ -184,13 +219,15 @@ instance instCompleteSpace [IsTopologicalAddGroup E] [ContinuousSMul 𝕜₁ E] 
 
 theorem isUniformInducing_postcomp [UniformSpace F] [IsUniformAddGroup F]
     [UniformSpace G] [IsUniformAddGroup G] (f : F →SL[τ] G) (hf : IsUniformInducing f) :
-    IsUniformInducing (f.comp : (E →SL[σ] F) → (E →SL[ρ] G)) :=
-  UniformConvergenceCLM.isUniformInducing_postcomp _ f hf _
+    IsUniformInducing (f.comp : (E →SL[σ] F) → (E →SL[ρ] G)) := by
+  rw [← (isUniformEmbedding_ofFun_bounded (σ := ρ) (F := G)).isUniformInducing.of_comp_iff]
+  exact (UniformConvergenceCLM.isUniformInducing_postcomp _ f hf 𝔅).comp
+    isUniformEmbedding_ofFun_bounded.isUniformInducing
 
 theorem isUniformEmbedding_postcomp [UniformSpace F] [IsUniformAddGroup F]
     [UniformSpace G] [IsUniformAddGroup G] (f : F →SL[τ] G) (hf : IsUniformEmbedding f) :
     IsUniformEmbedding (f.comp : (E →SL[σ] F) → (E →SL[ρ] G)) :=
-  UniformConvergenceCLM.isUniformEmbedding_postcomp _ f hf _
+  ⟨isUniformInducing_postcomp f hf.isUniformInducing, fun _ _ ↦ f.cancel_left hf.injective⟩
 
 variable [TopologicalSpace F] [TopologicalSpace G] (𝔖 : Set (Set E)) (𝔗 : Set (Set F))
 
@@ -208,6 +245,14 @@ theorem isEmbedding_postcomp [IsTopologicalAddGroup F] [IsTopologicalAddGroup G]
     IsEmbedding (f.comp : (E →SL[σ] F) → (E →SL[ρ] G)) :=
   .mk (isInducing_postcomp f hf.isInducing) fun _ _ ↦ f.cancel_left hf.injective
 
+/-- The equivalence between continuous linear maps with their usual topology and their
+representation as maps with uniform convergence on the von Neumann bounded sets. -/
+def toBoundedConvergenceCLM [IsTopologicalAddGroup F] [ContinuousConstSMul 𝕜₂ F] :
+    (E →SL[σ] F) ≃L[𝕜₂] UniformConvergenceCLM σ F 𝔅 where
+  __ := toUniformConvergenceCLM σ F 𝔅
+  continuous_toFun := isEmbedding_ofFun_bounded.continuous
+  continuous_invFun := isEmbedding_ofFun_bounded.isInducing.continuous_iff.2 continuous_id
+
 variable (G) in
 /-- Pre-composition by a *fixed* continuous linear map as a continuous linear map.
 
@@ -217,8 +262,9 @@ in both variables, so we have to fix one of them. -/
 def precomp [IsTopologicalAddGroup G] [ContinuousConstSMul 𝕜₃ G] [RingHomSurjective σ]
     [RingHomIsometric σ] (L : E →SL[σ] F) : (F →SL[τ] G) →L[𝕜₃] E →SL[ρ] G where
   toFun f := f.comp L
-  __ := precompUniformConvergenceCLM G { S | IsVonNBounded 𝕜₁ S } { S | IsVonNBounded 𝕜₂ S } L
-    (fun _ hS ↦ hS.image L)
+  __ := toBoundedConvergenceCLM.symm.toContinuousLinearMap.comp <|
+    (precompUniformConvergenceCLM G 𝔅 {S | IsVonNBounded 𝕜₂ S} L
+      (fun _ hS ↦ hS.image L)).comp toBoundedConvergenceCLM.toContinuousLinearMap
 
 variable (E) in
 /-- Post-composition by a *fixed* continuous linear map as a continuous linear map.
@@ -229,14 +275,15 @@ in both variables, so we have to fix one of them. -/
 def postcomp [IsTopologicalAddGroup F] [IsTopologicalAddGroup G] [ContinuousConstSMul 𝕜₃ G]
     [ContinuousConstSMul 𝕜₂ F] (L : F →SL[τ] G) : (E →SL[σ] F) →SL[τ] E →SL[ρ] G where
   toFun f := L.comp f
-  __ := postcompUniformConvergenceCLM { S | IsVonNBounded 𝕜₁ S } L
+  __ := toBoundedConvergenceCLM.symm.toContinuousLinearMap.comp <|
+    (postcompUniformConvergenceCLM 𝔅 L).comp toBoundedConvergenceCLM.toContinuousLinearMap
 
 variable (σ F) in
 lemma toUniformConvergenceCLM_continuous [IsTopologicalAddGroup F]
     [ContinuousConstSMul 𝕜₂ F]
     (𝔖 : Set (Set E)) (h : 𝔖 ⊆ {S | IsVonNBounded 𝕜₁ S}) :
     Continuous (ContinuousLinearMap.toUniformConvergenceCLM σ F 𝔖) :=
-  continuous_id_of_le <| UniformConvergenceCLM.topologicalSpace_mono _ _ h
+  (UniformConvergenceCLM.continuous_mono σ F h).comp isEmbedding_ofFun_bounded.continuous
 
 /-- A bilinear map `B : E × F → G` which is (jointly) continuous is **hypocontinuous**:
 in curried form, it defines a continuous linear map `E →L[𝕜] F →L[𝕜] G`.
@@ -251,7 +298,9 @@ theorem continuous_of_continuous_uncurry
     (B : G →ₛₗ[τ] (E →SL[σ] F))
     (hB : Continuous (fun p : G × E ↦ B p.1 p.2)) :
     Continuous B :=
-  UniformConvergenceCLM.continuous_of_continuous_uncurry (fun _ ↦ id) B hB
+  isEmbedding_ofFun_bounded.isInducing.continuous_iff.2 <|
+    UniformConvergenceCLM.continuous_of_continuous_uncurry (fun _ ↦ id)
+      ((toUniformConvergenceCLM σ F _).toLinearMap.comp B) hB
 
 end BoundedConvergence
 
@@ -269,7 +318,8 @@ def piEquivL :
     (Π i, E →L[𝕜] F i) ≃L[𝕜] (E →L[𝕜] Π i, F i) where
   toFun F := ContinuousLinearMap.pi F
   invFun f i := (ContinuousLinearMap.proj i).comp f
-  __ := UniformConvergenceCLM.piEquivL _ _ _
+  __ := (ContinuousLinearEquiv.piCongrRight fun _ ↦ toBoundedConvergenceCLM).trans <|
+    (UniformConvergenceCLM.piEquivL _ _ _).trans toBoundedConvergenceCLM.symm
 
 end Pi
 
@@ -388,9 +438,14 @@ variable [UniformSpace F] [IsUniformAddGroup F] [Module 𝕜 F]
 set_option backward.isDefEq.respectTransparency false in
 theorem isUniformEmbedding_restrictScalars :
     IsUniformEmbedding (restrictScalars 𝕜' : (E →L[𝕜] F) → (E →L[𝕜'] F)) := by
-  rw [← isUniformEmbedding_toUniformOnFun.of_comp_iff]
-  convert! isUniformEmbedding_toUniformOnFun using 4 with s
-  exact ⟨fun h ↦ h.extend_scalars _, fun h ↦ h.restrict_scalars _⟩
+  rw [← (isUniformEmbedding_toUniformOnFun (σ := RingHom.id 𝕜')).of_comp_iff]
+  change IsUniformEmbedding fun f : E →L[𝕜] F ↦
+    UniformOnFun.ofFun {s | IsVonNBounded 𝕜' s} f
+  have h : {s : Set E | IsVonNBounded 𝕜' s} = {s : Set E | IsVonNBounded 𝕜 s} := by
+    ext s
+    exact ⟨fun h ↦ h.extend_scalars _, fun h ↦ h.restrict_scalars _⟩
+  rw [h]
+  exact isUniformEmbedding_toUniformOnFun
 
 theorem uniformContinuous_restrictScalars :
     UniformContinuous (restrictScalars 𝕜' : (E →L[𝕜] F) → (E →L[𝕜'] F)) :=

@@ -84,35 +84,18 @@ variable {E F : Type*}
 
 open CompactConvergenceCLM
 
-set_option backward.privateInPublic true in
-variable (σ E F) in
-/-- The linear equivalence that sends a continuous linear map to the type copy endowed with the
-topology of compact convergence.
-
-This definition is only used to prove the continuous linear equivalence. -/
-private def _root_.LinearEquiv.toCompactConvergenceCLM :
-    (E →SL[σ] F) ≃ₗ[𝕜₂] E →SL_c[σ] F :=
-  LinearEquiv.refl 𝕜₂ _
-
-set_option backward.privateInPublic true in
-set_option backward.privateInPublic.warn false in
 variable (σ E F) in
 /-- If `E` is a Montel space, then the strong topology on `E →L[𝕜] F` coincides with the topology
 of compact convergence.
 
-We realize this equality in terms of a continuous linear equivalence between the type synonyms. -/
+We realize this equality in terms of a continuous linear equivalence. -/
 def _root_.ContinuousLinearEquiv.toCompactConvergenceCLM [T1Space E] [MontelSpace 𝕜₁ E] :
     (E →SL[σ] F) ≃L[𝕜₂] E →SL_c[σ] F where
-  __ := LinearEquiv.toCompactConvergenceCLM σ E F
-  continuous_toFun := by
-    simp only [AddHom.toFun_eq_coe, LinearMap.coe_toAddHom, LinearEquiv.coe_coe, continuous_def]
-    intro s hs
-    apply hs.mono
-    apply UniformConvergenceCLM.topologicalSpace_mono
-    intro x hx
-    exact hx.isVonNBounded 𝕜₁
+  __ := toUniformConvergenceCLM σ F {s : Set E | IsCompact s}
+  continuous_toFun := toUniformConvergenceCLM_continuous σ F _ fun _ hs ↦ hs.isVonNBounded 𝕜₁
   continuous_invFun := by
-    apply continuous_of_continuousAt_zero (LinearEquiv.toCompactConvergenceCLM σ E F).symm
+    apply continuous_of_continuousAt_zero
+      (toUniformConvergenceCLM σ F {s : Set E | IsCompact s}).symm
     rw [ContinuousAt, _root_.map_zero, CompactConvergenceCLM.hasBasis_nhds_zero.tendsto_iff
       ContinuousLinearMap.hasBasis_nhds_zero]
     rintro ⟨a, b⟩ ⟨ha, hb⟩

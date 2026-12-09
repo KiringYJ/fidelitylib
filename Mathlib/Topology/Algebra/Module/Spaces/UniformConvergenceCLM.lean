@@ -5,6 +5,7 @@ Authors: Anatole Dedecker, Yury Kudryashov
 -/
 module
 
+public import Mathlib.Algebra.Group.TransferInstance
 public import Mathlib.Analysis.LocallyConvex.Bounded
 public import Mathlib.Analysis.Normed.Field.Basic
 public import Mathlib.Topology.Hom.ContinuousEvalConst
@@ -20,7 +21,7 @@ public import Mathlib.Topology.Algebra.Module.Equiv
 
 In this file, we define the "topology of `𝔖`-convergence" on `E →L[𝕜] F`, where
 `𝔖 : Set (Set E)`. It is the topology of uniform convergence on the elements of `𝔖`.
-Similarly to `UniformOnFun`, we define a type synonym `UniformConvergenceCLM` for
+Similarly to `UniformOnFun`, we define a structure `UniformConvergenceCLM` for
 `E →L[𝕜] F` endowed with this topology.
 
 The lemma `UniformOnFun.continuousSMul_of_image_bounded` tells us that this is a
@@ -40,7 +41,7 @@ The most important examples for such topologies are:
 
 ## Main definitions
 
-* `UniformConvergenceCLM` is a type synonym for `E →SL[σ] F` equipped with the `𝔖`-topology.
+* `UniformConvergenceCLM` stores `E →SL[σ] F` equipped with the `𝔖`-topology.
   We denote it by `E →SLᵤ[σ, 𝔖] F`.
 * `UniformConvergenceCLM.instTopologicalSpace` is the topology mentioned above for an arbitrary `𝔖`.
 
@@ -78,13 +79,14 @@ variable {𝕜₁ 𝕜₂ : Type*} [NormedField 𝕜₁] [NormedField 𝕜₂] (
 variable (F)
 
 /-- Given `E` and `F` two topological vector spaces and `𝔖 : Set (Set E)`, then
-`UniformConvergenceCLM σ F 𝔖` (denoted `E →SLᵤ[σ, 𝔖] F`) is a type synonym of `E →SL[σ] F` equipped
-with the "topology of uniform convergence on the elements of `𝔖`".
+`UniformConvergenceCLM σ F 𝔖` (denoted `E →SLᵤ[σ, 𝔖] F`) stores a continuous semilinear map and
+carries the topology of uniform convergence on the elements of `𝔖`.
 
 If the continuous linear image of any element of `𝔖` is bounded, this makes `E →SL[σ] F` a
 topological vector space. -/
-@[nolint unusedArguments]
-def UniformConvergenceCLM [TopologicalSpace F] (_ : Set (Set E)) := E →SL[σ] F
+structure UniformConvergenceCLM [TopologicalSpace F] (𝔖 : Set (Set E)) where
+  /-- The underlying continuous semilinear map. -/
+  toContinuousLinearMap : E →SL[σ] F
 
 -- There seems to be a Lean bug here: the following causes troubles later
 -- `notation:25 E " →SLᵤ[" σ ", " 𝔖 "] " F => UniformConvergenceCLM σ (E := E) F 𝔖`
@@ -103,12 +105,13 @@ namespace UniformConvergenceCLM
 /-- Reinterpret `f : E →SL[σ] F` as an element of `E →SLᵤ[σ, 𝔖] F`. -/
 @[instance_reducible]
 def ofFun [TopologicalSpace F] (𝔖 : Set (Set E)) : (E →SL[σ] F) ≃ (E →SLᵤ[σ, 𝔖] F) :=
-  ⟨fun x => x, fun x => x, fun _ => rfl, fun _ => rfl⟩
+  ⟨UniformConvergenceCLM.mk, toContinuousLinearMap, fun _ => rfl, fun _ => rfl⟩
 
 @[macro_inline]
 instance instFunLike [TopologicalSpace F] (𝔖 : Set (Set E)) :
-    FunLike (E →SLᵤ[σ, 𝔖] F) E F :=
-  inferInstanceAs <| FunLike (E →SL[σ] F) E F
+    FunLike (E →SLᵤ[σ, 𝔖] F) E F where
+  coe f := f.toContinuousLinearMap
+  coe_injective := (DFunLike.coe_injective (F := E →SL[σ] F)).comp (ofFun σ F 𝔖).symm.injective
 
 @[ext]
 theorem ext [TopologicalSpace F] {𝔖 : Set (Set E)} {f g : E →SLᵤ[σ, 𝔖] F}
@@ -116,13 +119,15 @@ theorem ext [TopologicalSpace F] {𝔖 : Set (Set E)} {f g : E →SLᵤ[σ, 𝔖
   DFunLike.ext f g h
 
 instance instContinuousSemilinearMapClass [TopologicalSpace F] (𝔖 : Set (Set E)) :
-    ContinuousSemilinearMapClass (E →SLᵤ[σ, 𝔖] F) σ E F :=
-  inferInstanceAs <| ContinuousSemilinearMapClass (E →SL[σ] F) σ E F
+    ContinuousSemilinearMapClass (E →SLᵤ[σ, 𝔖] F) σ E F where
+  map_add f := map_add f.toContinuousLinearMap
+  map_smulₛₗ f := map_smulₛₗ f.toContinuousLinearMap
+  map_continuous f := f.toContinuousLinearMap.continuous
 
 instance instTopologicalSpace [TopologicalSpace F] [IsTopologicalAddGroup F] (𝔖 : Set (Set E)) :
     TopologicalSpace (E →SLᵤ[σ, 𝔖] F) :=
   (@UniformOnFun.topologicalSpace E F (IsTopologicalAddGroup.rightUniformSpace F) 𝔖).induced
-    (DFunLike.coe : (E →SLᵤ[σ, 𝔖] F) → (E →ᵤ[𝔖] F))
+    (UniformOnFun.ofFun 𝔖 ∘ DFunLike.coe)
 
 theorem topologicalSpace_eq [UniformSpace F] [IsUniformAddGroup F] (𝔖 : Set (Set E)) :
     instTopologicalSpace σ F 𝔖 = TopologicalSpace.induced (UniformOnFun.ofFun 𝔖 ∘ DFunLike.coe)
@@ -158,7 +163,7 @@ theorem isUniformInducing_coeFn [UniformSpace F] [IsUniformAddGroup F] (𝔖 : S
 
 theorem isUniformEmbedding_coeFn [UniformSpace F] [IsUniformAddGroup F] (𝔖 : Set (Set E)) :
     IsUniformEmbedding (α := E →SLᵤ[σ, 𝔖] F) (UniformOnFun.ofFun 𝔖 ∘ DFunLike.coe) :=
-  ⟨isUniformInducing_coeFn .., DFunLike.coe_injective⟩
+  ⟨isUniformInducing_coeFn .., (UniformOnFun.ofFun 𝔖).injective.comp DFunLike.coe_injective⟩
 
 theorem isEmbedding_coeFn [UniformSpace F] [IsUniformAddGroup F] (𝔖 : Set (Set E)) :
     IsEmbedding (X := E →SLᵤ[σ, 𝔖] F) (Y := E →ᵤ[𝔖] F)
@@ -173,7 +178,13 @@ instance (M : Type*) [Monoid M] [DistribMulAction M F] [SMulCommClass 𝕜₂ M 
 
 instance instAddCommGroup [TopologicalSpace F] [IsTopologicalAddGroup F] (𝔖 : Set (Set E)) :
     AddCommGroup (E →SLᵤ[σ, 𝔖] F) :=
-  inferInstanceAs <| AddCommGroup (E →SL[σ] F)
+  (ofFun σ F 𝔖).symm.addCommGroup
+
+/-- Forget the topology of uniform convergence as an additive equivalence. -/
+def toContinuousLinearMapAddEquiv [TopologicalSpace F] [IsTopologicalAddGroup F]
+    (𝔖 : Set (Set E)) : (E →SLᵤ[σ, 𝔖] F) ≃+ (E →SL[σ] F) where
+  __ := (ofFun σ F 𝔖).symm
+  map_add' _ _ := rfl
 
 instance [TopologicalSpace F] [IsTopologicalAddGroup F] (𝔖 : Set (Set E)) :
     IsNegApply (E →SLᵤ[σ, 𝔖] F) E F where
@@ -204,7 +215,7 @@ instance [TopologicalSpace F] [IsTopologicalAddGroup F] (𝔖 : Set (Set E)) :
 instance instIsUniformAddGroup [UniformSpace F] [IsUniformAddGroup F] (𝔖 : Set (Set E)) :
     IsUniformAddGroup (E →SLᵤ[σ, 𝔖] F) := by
   let φ : (E →SLᵤ[σ, 𝔖] F) →+ E →ᵤ[𝔖] F :=
-    ⟨⟨(DFunLike.coe : (E →SLᵤ[σ, 𝔖] F) → E →ᵤ[𝔖] F), rfl⟩, fun _ _ => rfl⟩
+    ⟨⟨UniformOnFun.ofFun 𝔖 ∘ DFunLike.coe, rfl⟩, fun _ _ => rfl⟩
   exact (isUniformEmbedding_coeFn _ _ _).isUniformAddGroup φ
 
 instance instIsTopologicalAddGroup [TopologicalSpace F] [IsTopologicalAddGroup F]
@@ -231,8 +242,9 @@ theorem t2Space [TopologicalSpace F] [IsTopologicalAddGroup F] [T2Space F]
 
 instance instDistribMulAction (M : Type*) [Monoid M] [DistribMulAction M F] [SMulCommClass 𝕜₂ M F]
     [TopologicalSpace F] [IsTopologicalAddGroup F] [ContinuousConstSMul M F] (𝔖 : Set (Set E)) :
-    DistribMulAction M (E →SLᵤ[σ, 𝔖] F) :=
-  inferInstanceAs <| DistribMulAction M (E →SL[σ] F)
+    DistribMulAction M (E →SLᵤ[σ, 𝔖] F) := by
+  let e := toContinuousLinearMapAddEquiv σ F 𝔖
+  exact e.injective.distribMulAction e.toAddMonoidHom fun _ _ => rfl
 
 instance {M : Type*} [Monoid M] [DistribMulAction M F] [SMulCommClass 𝕜₂ M F]
     [TopologicalSpace F] [ContinuousConstSMul M F] (𝔖 : Set (Set E)) :
@@ -243,8 +255,9 @@ instance {M : Type*} [Monoid M] [DistribMulAction M F] [SMulCommClass 𝕜₂ M 
 
 instance instModule (R : Type*) [Semiring R] [Module R F] [SMulCommClass 𝕜₂ R F]
     [TopologicalSpace F] [ContinuousConstSMul R F] [IsTopologicalAddGroup F] (𝔖 : Set (Set E)) :
-    Module R (E →SLᵤ[σ, 𝔖] F) :=
-  inferInstanceAs <| Module R (E →SL[σ] F)
+    Module R (E →SLᵤ[σ, 𝔖] F) := by
+  let e := toContinuousLinearMapAddEquiv σ F 𝔖
+  exact Function.Injective.module R e.toAddMonoidHom e.injective fun _ _ => rfl
 
 section Tower
 
@@ -270,7 +283,7 @@ theorem continuousSMul [RingHomSurjective σ] [RingHomIsometric σ]
   let φ : (E →SLᵤ[σ, 𝔖] F) →ₗ[𝕜₂] E → F :=
     ⟨⟨DFunLike.coe, fun _ _ => rfl⟩, fun _ _ => rfl⟩
   exact UniformOnFun.continuousSMul_induced_of_image_bounded 𝕜₂ E F (E →SLᵤ[σ, 𝔖] F) φ
-    ⟨rfl⟩ fun u s hs => (h𝔖₃ s hs).image u
+    ⟨rfl⟩ fun u s hs => (h𝔖₃ s hs).image u.toContinuousLinearMap
 
 theorem hasBasis_nhds_zero_of_basis [TopologicalSpace F] [IsTopologicalAddGroup F]
     {ι : Type*} (𝔖 : Set (Set E)) (h𝔖₁ : 𝔖.Nonempty) (h𝔖₂ : DirectedOn (· ⊆ ·) 𝔖) {p : ι → Prop}
@@ -281,7 +294,8 @@ theorem hasBasis_nhds_zero_of_basis [TopologicalSpace F] [IsTopologicalAddGroup 
   let : UniformSpace F := IsTopologicalAddGroup.rightUniformSpace F
   have : IsUniformAddGroup F := isUniformAddGroup_of_addCommGroup
   rw [(isEmbedding_coeFn σ F 𝔖).isInducing.nhds_eq_comap]
-  exact (UniformOnFun.hasBasis_nhds_zero_of_basis 𝔖 h𝔖₁ h𝔖₂ h).comap DFunLike.coe
+  exact (UniformOnFun.hasBasis_nhds_zero_of_basis 𝔖 h𝔖₁ h𝔖₂ h).comap
+    (UniformOnFun.ofFun 𝔖 ∘ (DFunLike.coe : (E →SLᵤ[σ, 𝔖] F) → E → F))
 
 theorem hasBasis_nhds_zero [TopologicalSpace F] [IsTopologicalAddGroup F]
     (𝔖 : Set (Set E)) (h𝔖₁ : 𝔖.Nonempty) (h𝔖₂ : DirectedOn (· ⊆ ·) 𝔖) :
@@ -375,7 +389,7 @@ theorem isUniformInducing_postcomp
     {τ : 𝕜₂ →+* 𝕜₃} {ρ : 𝕜₁ →+* 𝕜₃} [RingHomCompTriple σ τ ρ] [UniformSpace F] [IsUniformAddGroup F]
     (g : F →SL[τ] G) (hg : IsUniformInducing g) (𝔖 : Set (Set E)) :
     IsUniformInducing (α := E →SLᵤ[σ, 𝔖] F) (β := E →SLᵤ[ρ, 𝔖] G)
-      g.comp := by
+      (fun f ↦ ofFun ρ G 𝔖 (g.comp f.toContinuousLinearMap)) := by
   rw [← (isUniformInducing_coeFn _ _ _).of_comp_iff]
   exact (UniformOnFun.postcomp_isUniformInducing hg).comp (isUniformInducing_coeFn _ _ _)
 
@@ -386,8 +400,9 @@ theorem isUniformEmbedding_postcomp
     {τ : 𝕜₂ →+* 𝕜₃} {ρ : 𝕜₁ →+* 𝕜₃} [RingHomCompTriple σ τ ρ] [UniformSpace F] [IsUniformAddGroup F]
     (g : F →SL[τ] G) (hg : IsUniformEmbedding g) (𝔖 : Set (Set E)) :
     IsUniformEmbedding (α := E →SLᵤ[σ, 𝔖] F) (β := E →SLᵤ[ρ, 𝔖] G)
-      g.comp :=
-  .mk (isUniformInducing_postcomp _ g hg.isUniformInducing _) fun _ _ ↦ g.cancel_left hg.injective
+      (fun f ↦ ofFun ρ G 𝔖 (g.comp f.toContinuousLinearMap)) :=
+  .mk (isUniformInducing_postcomp _ g hg.isUniformInducing _) fun _ _ h ↦
+    (ofFun σ F 𝔖).symm.injective (g.cancel_left hg.injective ((ofFun ρ G 𝔖).injective h))
 
 theorem completeSpace [UniformSpace F] [IsUniformAddGroup F] [ContinuousSMul 𝕜₂ F] [CompleteSpace F]
     {𝔖 : Set (Set E)} (h𝔖 : IsCoherentWith 𝔖) (h𝔖U : ⋃₀ 𝔖 = univ) :
@@ -395,30 +410,41 @@ theorem completeSpace [UniformSpace F] [IsUniformAddGroup F] [ContinuousSMul �
   wlog hF : T2Space F generalizing F
   · rw [(isUniformInducing_postcomp σ (SeparationQuotient.mkCLM 𝕜₂ F)
       SeparationQuotient.isUniformInducing_mk _).completeSpace_congr]
-    exacts [this _ inferInstance, SeparationQuotient.postcomp_mkCLM_surjective F σ E]
+    · exact this _ inferInstance
+    · exact (ofFun σ _ 𝔖).surjective.comp <|
+        (SeparationQuotient.postcomp_mkCLM_surjective F σ E).comp (ofFun σ F 𝔖).symm.surjective
   rw [completeSpace_iff_isComplete_range (isUniformInducing_coeFn _ _ _)]
   apply IsClosed.isComplete
   have H₁ : IsClosed {f : E →ᵤ[𝔖] F | Continuous ((UniformOnFun.toFun 𝔖) f)} :=
     UniformOnFun.isClosed_setOfPred_continuous h𝔖
-  convert!
-    H₁.inter <|
-      (LinearMap.isClosed_range_coe E F σ).preimage
-        (UniformOnFun.uniformContinuous_toFun h𝔖U).continuous
-  exact ContinuousLinearMap.range_coeFn_eq
+  have H₂ := (LinearMap.isClosed_range_coe E F σ).preimage
+    (UniformOnFun.uniformContinuous_toFun h𝔖U).continuous
+  convert H₁.inter H₂ using 1
+  ext f
+  change (∃ g : E →SLᵤ[σ, 𝔖] F, UniformOnFun.ofFun 𝔖 g = f) ↔
+    UniformOnFun.toFun 𝔖 f ∈ {f | Continuous f} ∩ Set.range ((⇑) : (E →ₛₗ[σ] F) → E → F)
+  rw [← ContinuousLinearMap.range_coeFn_eq]
+  constructor
+  · rintro ⟨g, rfl⟩
+    exact ⟨g.toContinuousLinearMap, rfl⟩
+  · rintro ⟨g, hg⟩
+    exact ⟨ofFun σ F 𝔖 g, (UniformOnFun.toFun 𝔖).injective hg⟩
 
 variable {𝔖₁ 𝔖₂ : Set (Set E)}
 
-theorem uniformSpace_mono [UniformSpace F] [IsUniformAddGroup F] (h : 𝔖₂ ⊆ 𝔖₁) :
-    instUniformSpace σ F 𝔖₁ ≤ instUniformSpace σ F 𝔖₂ := by
-  simp_rw [uniformSpace_eq]
-  exact UniformSpace.comap_mono (UniformOnFun.mono (le_refl _) h)
+/-- Passing to a smaller family of subsets is uniformly continuous. -/
+theorem uniformContinuous_mono [UniformSpace F] [IsUniformAddGroup F] (h : 𝔖₂ ⊆ 𝔖₁) :
+    UniformContinuous (ofFun σ F 𝔖₂ ∘ (ofFun σ F 𝔖₁).symm) := by
+  apply (isUniformInducing_coeFn σ F 𝔖₂).uniformContinuous_iff.mpr
+  exact (uniformContinuous_iff_le_comap.mpr (UniformOnFun.mono (le_refl _) h)).comp
+    (isUniformInducing_coeFn σ F 𝔖₁).uniformContinuous
 
-theorem topologicalSpace_mono [TopologicalSpace F] [IsTopologicalAddGroup F] (h : 𝔖₂ ⊆ 𝔖₁) :
-    instTopologicalSpace σ F 𝔖₁ ≤ instTopologicalSpace σ F 𝔖₂ := by
+/-- Passing to a smaller family of subsets is continuous. -/
+theorem continuous_mono [TopologicalSpace F] [IsTopologicalAddGroup F] (h : 𝔖₂ ⊆ 𝔖₁) :
+    Continuous (ofFun σ F 𝔖₂ ∘ (ofFun σ F 𝔖₁).symm) := by
   let := IsTopologicalAddGroup.rightUniformSpace F
   have : IsUniformAddGroup F := isUniformAddGroup_of_addCommGroup
-  simp_rw [← uniformity_toTopologicalSpace_eq]
-  exact UniformSpace.toTopologicalSpace_mono (uniformSpace_mono σ F h)
+  exact (uniformContinuous_mono σ F h).continuous
 
 variable {𝕜₁ : Type*} [NontriviallyNormedField 𝕜₁] {σ : 𝕜₁ →+* 𝕜₂} [Module 𝕜₁ E] in
 variable {F} in
@@ -460,7 +486,8 @@ variable [TopologicalSpace F] [IsTopologicalAddGroup F] [ContinuousConstSMul �
 uniform convergence topology. -/
 def _root_.ContinuousLinearMap.toUniformConvergenceCLM :
     (E →SL[σ] F) ≃ₗ[𝕜₂] E →SLᵤ[σ, 𝔖] F where
-  __ := LinearEquiv.refl _ _
+  __ := (toContinuousLinearMapAddEquiv σ F 𝔖).symm
+  map_smul' _ _ := rfl
 
 variable {σ F 𝔖}
 
@@ -496,9 +523,11 @@ convergence topology. -/
 def precompUniformConvergenceCLM [IsTopologicalAddGroup G] [ContinuousConstSMul 𝕜₃ G]
     (L : E →SL[σ] F) (hL : MapsTo (L '' ·) 𝔖 𝔗) :
     (F →SLᵤ[τ, 𝔗] G) →L[𝕜₃] (E →SLᵤ[ρ, 𝔖] G) where
-  toFun f := f.comp L
-  map_add' f g := add_comp f g L
-  map_smul' a f := smul_comp a f L
+  toFun f := UniformConvergenceCLM.ofFun ρ G 𝔖 (f.toContinuousLinearMap.comp L)
+  map_add' f g := congrArg (UniformConvergenceCLM.ofFun ρ G 𝔖)
+    (add_comp f.toContinuousLinearMap g.toContinuousLinearMap L)
+  map_smul' a f := congrArg (UniformConvergenceCLM.ofFun ρ G 𝔖)
+    (smul_comp a f.toContinuousLinearMap L)
   cont := by
     let : UniformSpace G := IsTopologicalAddGroup.rightUniformSpace G
     have : IsUniformAddGroup G := isUniformAddGroup_of_addCommGroup
@@ -513,9 +542,11 @@ convergence topology. -/
 def postcompUniformConvergenceCLM [IsTopologicalAddGroup F] [IsTopologicalAddGroup G]
     [ContinuousConstSMul 𝕜₃ G] [ContinuousConstSMul 𝕜₂ F] (L : F →SL[τ] G) :
     (E →SLᵤ[σ, 𝔖] F) →SL[τ] (E →SLᵤ[ρ, 𝔖] G) where
-  toFun f := L.comp f
-  map_add' := comp_add L
-  map_smul' := comp_smulₛₗ L
+  toFun f := UniformConvergenceCLM.ofFun ρ G 𝔖 (L.comp f.toContinuousLinearMap)
+  map_add' f g := congrArg (UniformConvergenceCLM.ofFun ρ G 𝔖)
+    (comp_add L f.toContinuousLinearMap g.toContinuousLinearMap)
+  map_smul' a f := congrArg (UniformConvergenceCLM.ofFun ρ G 𝔖)
+    (comp_smulₛₗ L a f.toContinuousLinearMap)
   cont := by
     let : UniformSpace G := IsTopologicalAddGroup.rightUniformSpace G
     have : IsUniformAddGroup G := isUniformAddGroup_of_addCommGroup
@@ -546,8 +577,10 @@ def UniformConvergenceCLM.piEquivL (𝔖 : Set (Set E)) :
     (Π i, E →Lᵤ[𝕜, 𝔖] F i) ≃L[𝕜] (E →Lᵤ[𝕜, 𝔖] Π i, F i) :=
   letI : ∀ i, UniformSpace (F i) := fun i ↦ IsTopologicalAddGroup.rightUniformSpace (F i)
   haveI : ∀ i, IsUniformAddGroup (F i) := fun i ↦ isUniformAddGroup_of_addCommGroup
-  { toFun F := ContinuousLinearMap.pi F
-    invFun f i := (ContinuousLinearMap.proj i).comp f
+  { toFun T :=
+      ofFun (.id 𝕜) (Π i, F i) 𝔖 (ContinuousLinearMap.pi fun i ↦ (T i).toContinuousLinearMap)
+    invFun f i :=
+      ofFun (.id 𝕜) (F i) 𝔖 ((ContinuousLinearMap.proj i).comp f.toContinuousLinearMap)
     map_add' _ _ := by ext; rfl
     map_smul' _ _ := by ext; rfl
     left_inv _ := by ext; rfl
@@ -598,7 +631,7 @@ variable {𝕜 : Type*} {𝕜₂ : Type*} {𝕜₃ : Type*} {𝕜₄ : Type*} {E
   [RingHomCompTriple σ₁₃ σ₃₄ σ₁₄] [RingHomCompTriple σ₂₃ σ₃₄ σ₂₄] [RingHomCompTriple σ₁₂ σ₂₄ σ₁₄]
 
 /-- A pair of continuous (semi)linear equivalences generates a (semi)linear equivalence between the
-spaces of continuous (semi)linear maps. This version is for the type alias
+spaces of continuous (semi)linear maps. This version is for the structure
 `UniformConvergenceCLM`. -/
 def uniformConvergenceCLMCongrSL (e₁₂ : E ≃SL[σ₁₂] F) (e₄₃ : H ≃SL[σ₄₃] G)
     (𝔖 : Set (Set E)) (𝔗 : Set (Set F))
@@ -606,16 +639,17 @@ def uniformConvergenceCLMCongrSL (e₁₂ : E ≃SL[σ₁₂] F) (e₄₃ : H �
     (E →SLᵤ[σ₁₄, 𝔖] H) ≃SL[σ₄₃] (F →SLᵤ[σ₂₃, 𝔗] G) :=
   haveI mapsto₁ : MapsTo (e₁₂ '' ·) 𝔖 𝔗 := fun s ↦ by simp [h, preimage_image_eq _ e₁₂.injective]
   haveI mapsto₂ : MapsTo (e₁₂.symm '' ·) 𝔗 𝔖 := fun t ↦ by simp [h, e₁₂.image_symm_eq_preimage]
-  { e₁₂.arrowCongrEquivₛₗ e₄₃ with
-    -- given explicitly to help `simps`
-    toFun := fun L => (e₄₃ : H →SL[σ₄₃] G).comp (L.comp (e₁₂.symm : F →SL[σ₂₁] E))
-    -- given explicitly to help `simps`
-    invFun := fun L => (e₄₃.symm : G →SL[σ₃₄] H).comp (L.comp (e₁₂ : E →SL[σ₁₂] F))
-    continuous_toFun := ((postcompUniformConvergenceCLM _ e₄₃.toContinuousLinearMap).comp
-      (precompUniformConvergenceCLM H _ _ e₁₂.symm.toContinuousLinearMap mapsto₂)).continuous
+  { ((toUniformConvergenceCLM σ₁₄ H 𝔖).symm.trans (e₁₂.arrowCongrEquivₛₗ e₄₃)).trans
+      (toUniformConvergenceCLM σ₂₃ G 𝔗) with
+    continuous_toFun := ((postcompUniformConvergenceCLM (σ := σ₂₄) (ρ := σ₂₃)
+      _ e₄₃.toContinuousLinearMap).comp
+      (precompUniformConvergenceCLM (τ := σ₁₄) (ρ := σ₂₄)
+        H _ _ e₁₂.symm.toContinuousLinearMap mapsto₂)).continuous
     continuous_invFun :=
-      ((precompUniformConvergenceCLM H _ _ e₁₂.toContinuousLinearMap mapsto₁).comp
-        (postcompUniformConvergenceCLM _ e₄₃.symm.toContinuousLinearMap)).continuous }
+      ((precompUniformConvergenceCLM (τ := σ₂₄) (ρ := σ₁₄)
+        H _ _ e₁₂.toContinuousLinearMap mapsto₁).comp
+        (postcompUniformConvergenceCLM (σ := σ₂₃) (ρ := σ₂₄)
+          _ e₄₃.symm.toContinuousLinearMap)).continuous }
 
 @[simp]
 lemma uniformConvergenceCLMCongrSL_apply (e₁₂ : E ≃SL[σ₁₂] F) (e₄₃ : H ≃SL[σ₄₃] G)
@@ -643,7 +677,7 @@ variable {𝕜 : Type*} {E : Type*} {F : Type*} {G : Type*} {H : Type*}
   [ContinuousConstSMul 𝕜 G] [ContinuousConstSMul 𝕜 H]
 
 /-- A pair of continuous linear equivalences generates a continuous linear equivalence between
-the spaces of continuous linear maps. This version is for the type alias
+the spaces of continuous linear maps. This version is for the structure
 `UniformConvergenceCLM`. -/
 def uniformConvergenceCLMCongr (e₁ : E ≃L[𝕜] F) (e₂ : H ≃L[𝕜] G)
     (𝔖 : Set (Set E)) (𝔗 : Set (Set F))

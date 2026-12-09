@@ -13,7 +13,7 @@ public import Mathlib.Topology.Algebra.Module.Spaces.WeakDual
 
 ## Main definitions
 
-* `PointwiseConvergenceCLM`: Type synonym of `E →SL[σ] F` equipped with the uniform convergence
+* `PointwiseConvergenceCLM`: Continuous linear maps equipped with the uniform convergence
   topology on finite sets.
 * `PointwiseConvergenceCLM.evalCLM`: The evaluation map `(f : E →SLₚₜ[σ] F) ↦ f a` for fixed `a : E`
   as a continuous linear map.
@@ -108,12 +108,14 @@ variable (σ E F) in
 /-- Coercion from `E →SLₚₜ[σ] F` to `E →ₛₗ[σ] F` as a `𝕜₂`-linear map. -/
 @[simps!]
 def coeLMₛₗ [ContinuousConstSMul 𝕜₂ F] : (E →SLₚₜ[σ] F) →ₗ[𝕜₂] E →ₛₗ[σ] F :=
-  ContinuousLinearMap.coeLMₛₗ σ
+  (ContinuousLinearMap.coeLMₛₗ σ).comp
+    (ContinuousLinearMap.toUniformConvergenceCLM σ F _).symm.toLinearMap
 
 variable (𝕜 E F) in
 /-- Coercion from `E →Lₚₜ[𝕜] F` to `E →ₗ[𝕜] F` as a `𝕜`-linear map. -/
 @[simps!]
-def coeLM [ContinuousConstSMul 𝕜 F] : (E →Lₚₜ[𝕜] F) →ₗ[𝕜] E →ₗ[𝕜] F := ContinuousLinearMap.coeLM 𝕜
+def coeLM [ContinuousConstSMul 𝕜 F] : (E →Lₚₜ[𝕜] F) →ₗ[𝕜] E →ₗ[𝕜] F :=
+  coeLMₛₗ (RingHom.id 𝕜) E F
 
 #adaptation_note
 /-- `respectTransparency.types true` changes the auto-generated lemmas' signature -/
@@ -135,9 +137,8 @@ variable (G) in
 /-- Pre-composition by a *fixed* continuous linear map as a continuous linear map for the pointwise
 convergence topology. -/
 @[simps! apply]
-def precomp [ContinuousConstSMul 𝕜₃ G] (L : E →SL[σ] F) : (F →SLₚₜ[τ] G) →L[𝕜₃] E →SLₚₜ[ρ] G where
-  toFun f := f.comp L
-  __ := ContinuousLinearMap.precompUniformConvergenceCLM G {(S : Set E) | Finite S}
+def precomp [ContinuousConstSMul 𝕜₃ G] (L : E →SL[σ] F) : (F →SLₚₜ[τ] G) →L[𝕜₃] E →SLₚₜ[ρ] G :=
+  ContinuousLinearMap.precompUniformConvergenceCLM G {(S : Set E) | Finite S}
     {(S : Set F) | Finite S} L (fun S hS ↦ letI : Finite S := hS; Finite.Set.finite_image _ _)
 
 variable (E) in
@@ -145,24 +146,27 @@ variable (E) in
 convergence topology. -/
 @[simps! apply]
 def postcomp [ContinuousConstSMul 𝕜₂ F] [ContinuousConstSMul 𝕜₃ G] (L : F →SL[τ] G) :
-    (E →SLₚₜ[σ] F) →SL[τ] E →SLₚₜ[ρ] G where
-  toFun f := L.comp f
-  __ := ContinuousLinearMap.postcompUniformConvergenceCLM {(S : Set E) | Finite S} L
+    (E →SLₚₜ[σ] F) →SL[τ] E →SLₚₜ[ρ] G :=
+  ContinuousLinearMap.postcompUniformConvergenceCLM {(S : Set E) | Finite S} L
 
 variable (𝕜₂ σ E F) in
 /-- The topology of bounded convergence is stronger than the topology of pointwise convergence. -/
-@[simps!]
 def _root_.ContinuousLinearMap.toPointwiseConvergenceCLM [ContinuousSMul 𝕜₁ E]
     [ContinuousConstSMul 𝕜₂ F] : (E →SL[σ] F) →L[𝕜₂] (E →SLₚₜ[σ] F) where
-  __ := LinearMap.id
+  __ := (ContinuousLinearMap.toUniformConvergenceCLM σ F _).toLinearMap
   cont := _root_.ContinuousLinearMap.toUniformConvergenceCLM_continuous σ F _
     (fun _ ↦ Set.Finite.isVonNBounded)
+
+@[simp]
+theorem _root_.ContinuousLinearMap.toPointwiseConvergenceCLM_apply [ContinuousSMul 𝕜₁ E]
+    [ContinuousConstSMul 𝕜₂ F] (f : E →SL[σ] F) (x : E) :
+    ContinuousLinearMap.toPointwiseConvergenceCLM 𝕜₂ σ E F f x = f x := rfl
 
 variable (𝕜 E) in
 /-- The topology of pointwise convergence on `E →Lₚₜ[𝕜] 𝕜` coincides with the weak-\* topology. -/
 @[simps!]
 def equivWeakDual : (E →Lₚₜ[𝕜] 𝕜) ≃L[𝕜] WeakDual 𝕜 E where
-  __ := LinearEquiv.refl 𝕜 (E →L[𝕜] 𝕜)
+  __ := (ContinuousLinearMap.toUniformConvergenceCLM (RingHom.id 𝕜) 𝕜 _).symm
   continuous_toFun :=
     WeakDual.continuous_of_continuous_eval (fun y ↦ (evalCLM _ 𝕜 y).continuous)
   continuous_invFun := continuous_of_continuous_eval (WeakBilin.eval_continuous _)
@@ -177,10 +181,8 @@ variable (𝕜 E) in
 /-- `ContinuousLinearMap.pi`, upgraded to a continuous linear equivalence between
 `Π i, E →Lₚₜ[𝕜] F i` and `E →Lₚₜ[𝕜] Π i, F i`. -/
 def piEquivL :
-    (Π i, E →Lₚₜ[𝕜] F i) ≃L[𝕜] (E →Lₚₜ[𝕜] Π i, F i) where
-  toFun F := ContinuousLinearMap.pi F
-  invFun f i := (ContinuousLinearMap.proj i).comp f
-  __ := UniformConvergenceCLM.piEquivL _ _ _
+    (Π i, E →Lₚₜ[𝕜] F i) ≃L[𝕜] (E →Lₚₜ[𝕜] Π i, F i) :=
+  UniformConvergenceCLM.piEquivL _ _ _
 
 @[simp]
 lemma piEquivL_apply (T : Π i, E →Lₚₜ[𝕜] F i) (e : E) (i : ι) :

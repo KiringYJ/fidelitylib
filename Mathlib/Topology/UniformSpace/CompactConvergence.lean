@@ -177,7 +177,7 @@ instance compactConvergenceUniformSpace : UniformSpace C(α, β) :=
 theorem isUniformEmbedding_toUniformOnFunIsCompact :
     IsUniformEmbedding (toUniformOnFunIsCompact : C(α, β) → α →ᵤ[{K | IsCompact K}] β) where
   comap_uniformity := rfl
-  injective := DFunLike.coe_injective
+  injective := (UniformOnFun.ofFun _).injective.comp DFunLike.coe_injective
 
 open UniformOnFun in
 /-- `f : X → C(α, β)` is continuous if any only if it is continuous when reinterpreted as a

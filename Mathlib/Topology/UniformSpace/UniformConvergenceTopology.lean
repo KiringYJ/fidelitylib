@@ -19,7 +19,7 @@ This file endows `α → β` with the topologies / uniform structures of
 - uniform convergence on a specified family `𝔖` of sets of `α`, also called `𝔖`-convergence
 
 Since `α → β` is already endowed with the topologies and uniform structures of pointwise
-convergence, we introduce type aliases `UniformFun α β` (denoted `α →ᵤ β`) and
+convergence, we introduce the types `UniformFun α β` (denoted `α →ᵤ β`) and
 `UniformOnFun α β 𝔖` (denoted `α →ᵤ[𝔖] β`) and we actually endow *these* with the structures
 of uniform and `𝔖`-convergence respectively.
 
@@ -75,8 +75,8 @@ results for uniform convergence can easily be guessed.
 
 #### Order statements
 
-* `UniformOnFun.mono`: let `u₁`, `u₂` be two uniform structures on `γ` and
-  `𝔖₁ 𝔖₂ : Set (Set α)`. If `u₁ ≤ u₂` and `𝔖₂ ⊆ 𝔖₁` then `𝒱(α, γ, 𝔖₁, u₁) ≤ 𝒱(α, γ, 𝔖₂, u₂)`.
+* `UniformOnFun.mono`: if `u₁ ≤ u₂` and `𝔖₂ ⊆ 𝔖₁`, then `𝒱(α, γ, 𝔖₁, u₁)` is finer than
+  the pullback of `𝒱(α, γ, 𝔖₂, u₂)` along `ofFun 𝔖₂ ∘ toFun 𝔖₁`.
 * `UniformOnFun.iInf_eq`: if `u` is a family of uniform structures on `γ`, then
   `𝒱(α, γ, 𝔖, (⨅ i, u i)) = ⨅ i, 𝒱(α, γ, 𝔖, u i)`.
 * `UniformOnFun.comap_eq`: if `u` is a uniform structures on `β` and `f : γ → β`, then
@@ -141,7 +141,7 @@ noncomputable section
 open Filter Set Topology
 open scoped Uniformity
 
-section TypeAlias
+section FunctionSpaces
 
 /-- The type of functions from `α` to `β` equipped with the uniform structure and topology of
 uniform convergence. We denote it `α →ᵤ β`. -/
@@ -150,9 +150,9 @@ def UniformFun (α β : Type*) :=
 
 /-- The type of functions from `α` to `β` equipped with the uniform structure and topology of
 uniform convergence on some family `𝔖` of subsets of `α`. We denote it `α →ᵤ[𝔖] β`. -/
-@[nolint unusedArguments]
-def UniformOnFun (α β : Type*) (_ : Set (Set α)) :=
-  α → β
+structure UniformOnFun (α β : Type*) (𝔖 : Set (Set α)) where
+  /-- The underlying function. -/
+  underlying : α → β
 
 @[inherit_doc] scoped[UniformConvergence] notation:25 α " →ᵤ " β:0 => UniformFun α β
 
@@ -164,13 +164,18 @@ variable {α β : Type*} {𝔖 : Set (Set α)}
 
 instance [Nonempty β] : Nonempty (α →ᵤ β) := Pi.instNonempty
 
-instance [Nonempty β] : Nonempty (α →ᵤ[𝔖] β) := Pi.instNonempty
+instance : FunLike (α →ᵤ[𝔖] β) α β where
+  coe := UniformOnFun.underlying
+  coe_injective _ _ h := congrArg UniformOnFun.mk h
+
+instance [Nonempty β] : Nonempty (α →ᵤ[𝔖] β) :=
+  Nonempty.map UniformOnFun.mk (Pi.instNonempty : Nonempty (α → β))
 
 instance [Subsingleton β] : Subsingleton (α →ᵤ β) :=
   inferInstanceAs <| Subsingleton <| α → β
 
 instance [Subsingleton β] : Subsingleton (α →ᵤ[𝔖] β) :=
-  inferInstanceAs <| Subsingleton <| α → β
+  ⟨fun _ _ => DFunLike.ext _ _ fun _ => Subsingleton.elim _ _⟩
 
 /-- Reinterpret `f : α → β` as an element of `α →ᵤ β`. -/
 def UniformFun.ofFun : (α → β) ≃ (α →ᵤ β) :=
@@ -178,7 +183,7 @@ def UniformFun.ofFun : (α → β) ≃ (α →ᵤ β) :=
 
 /-- Reinterpret `f : α → β` as an element of `α →ᵤ[𝔖] β`. -/
 def UniformOnFun.ofFun (𝔖) : (α → β) ≃ (α →ᵤ[𝔖] β) :=
-  ⟨fun x => x, fun x => x, fun _ => rfl, fun _ => rfl⟩
+  ⟨UniformOnFun.mk, UniformOnFun.underlying, fun _ => rfl, fun _ => rfl⟩
 
 /-- Reinterpret `f : α →ᵤ β` as an element of `α → β`. -/
 def UniformFun.toFun : (α →ᵤ β) ≃ (α → β) :=
@@ -193,9 +198,7 @@ def UniformOnFun.toFun (𝔖) : (α →ᵤ[𝔖] β) ≃ (α → β) :=
 @[simp] lemma UniformOnFun.toFun_ofFun (f : α → β) : toFun 𝔖 (ofFun 𝔖 f) = f := rfl
 @[simp] lemma UniformOnFun.ofFun_toFun (f : α →ᵤ[𝔖] β) : ofFun 𝔖 (toFun 𝔖 f) = f := rfl
 
--- Note: we don't declare a `CoeFun` instance because Lean wouldn't insert it when writing
--- `f x` (because of definitional equality with `α → β`).
-end TypeAlias
+end FunctionSpaces
 
 open UniformConvergence
 
@@ -575,7 +578,7 @@ This is the crucial fact for proving that the family `UniformOnFun.gen S V` for 
 the uniform structure of `𝔖`-convergence, as defined in `UniformOnFun.uniformSpace`. -/
 protected theorem gen_eq_preimage_restrict {𝔖} (S : Set α) (V : Set (β × β)) :
     UniformOnFun.gen 𝔖 S V =
-      Prod.map (S.domRestrict ∘ UniformFun.toFun) (S.domRestrict ∘ UniformFun.toFun) ⁻¹'
+      Prod.map (S.domRestrict ∘ toFun 𝔖) (S.domRestrict ∘ toFun 𝔖) ⁻¹'
         UniformFun.gen S β V := by
   ext uv
   exact ⟨fun h ⟨x, hx⟩ => h x hx, fun h x hx => h ⟨x, hx⟩⟩
@@ -630,9 +633,9 @@ protected theorem topologicalSpace_eq :
 set_option backward.isDefEq.respectTransparency false in
 protected theorem hasBasis_uniformity_of_basis_aux₁ {p : ι → Prop} {s : ι → Set (β × β)}
     (hb : HasBasis (𝓤 β) p s) (S : Set α) :
-    (@uniformity (α →ᵤ[𝔖] β) ((UniformFun.uniformSpace S β).comap S.domRestrict)).HasBasis p
-      fun i =>
-      UniformOnFun.gen 𝔖 S (s i) := by
+    (@uniformity (α →ᵤ[𝔖] β)
+      ((UniformFun.uniformSpace S β).comap (S.domRestrict ∘ toFun 𝔖))).HasBasis
+        p (fun i => UniformOnFun.gen 𝔖 S (s i)) := by
   simp_rw [UniformOnFun.gen_eq_preimage_restrict, uniformity_comap]
   exact (UniformFun.hasBasis_uniformity_of_basis S β hb).comap _
 
@@ -640,7 +643,7 @@ protected theorem hasBasis_uniformity_of_basis_aux₂ (h : DirectedOn (· ⊆ ·
     {s : ι → Set (β × β)} (hb : HasBasis (𝓤 β) p s) :
     DirectedOn
       ((fun s : Set α =>
-        (UniformFun.uniformSpace s β).comap (s.domRestrict : (α →ᵤ β) → s →ᵤ β)) ⁻¹'o
+        (UniformFun.uniformSpace s β).comap (s.domRestrict ∘ toFun 𝔖)) ⁻¹'o
         GE.ge)
       𝔖 :=
   h.mono fun _ _ hst =>
@@ -722,7 +725,6 @@ protected theorem hasBasis_nhds_of_basis (f : α →ᵤ[𝔖] β) (h : 𝔖.None
     (h' : DirectedOn (· ⊆ ·) 𝔖) {p : ι → Prop} {s : ι → Set (β × β)} (hb : HasBasis (𝓤 β) p s) :
     (𝓝 f).HasBasis (fun Si : Set α × ι => Si.1 ∈ 𝔖 ∧ p Si.2) fun Si =>
       { g | (g, f) ∈ UniformOnFun.gen 𝔖 Si.1 (s Si.2) } :=
-  letI : UniformSpace (α → β) := UniformOnFun.uniformSpace α β 𝔖
   nhds_basis_uniformity (UniformOnFun.hasBasis_uniformity_of_basis α β 𝔖 h h' hb)
 
 /-- For `f : α →ᵤ[𝔖] β`, where `𝔖 : Set (Set α)` is nonempty and directed, `𝓝 f` admits the
@@ -742,7 +744,7 @@ protected theorem uniformContinuous_restrict (h : s ∈ 𝔖) :
 
 theorem isUniformEmbedding_toFun_finite :
     IsUniformEmbedding (toFun _ : (α →ᵤ[{s | s.Finite}] β) → (α → β)) := by
-  refine ⟨⟨?_⟩, Function.injective_id⟩
+  refine ⟨⟨?_⟩, (toFun _).injective⟩
   simp_rw [Pi.uniformity, comap_iInf, comap_comap]
   refine HasBasis.ext (HasBasis.iInf' fun i ↦ (basis_sets _).comap _)
     (UniformOnFun.hasBasis_uniformity α β _ ⟨∅, finite_empty⟩
@@ -818,13 +820,13 @@ def uniformEquivUniformFun (h : univ ∈ 𝔖) : (α →ᵤ[𝔖] β) ≃ᵤ (α
     filter_upwards [UniformOnFun.gen_mem_uniformity _ _ h hU] with f hf x using hf x (mem_univ _)
   uniformContinuous_invFun := uniformContinuous_ofUniformFun _ _
 
-/-- If `𝔖` and `𝔗` are families of sets in `α`, then the identity map
+/-- If `𝔖` and `𝔗` are families of sets in `α`, then the comparison map
 `(α →ᵤ[𝔗] β) → (α →ᵤ[𝔖] β)` is uniformly continuous if every `s ∈ 𝔖` is contained in a finite
 union of elements of `𝔗`.
 
 With more API around `Order.Ideal`, this could be phrased in that language instead. -/
 lemma uniformContinuous_ofFun_toFun (𝔗 : Set (Set α)) (h : ∀ s ∈ 𝔖, ∃ T ⊆ 𝔗, T.Finite ∧ s ⊆ ⋃₀ T) :
-    UniformContinuous (ofFun 𝔗 ∘ toFun 𝔖 : (α →ᵤ[𝔗] β) → α →ᵤ[𝔖] β) := by
+    UniformContinuous (ofFun 𝔖 ∘ toFun 𝔗 : (α →ᵤ[𝔗] β) → α →ᵤ[𝔖] β) := by
   simp only [UniformContinuous, UniformOnFun.uniformity_eq, iInf₂_comm (ι₂ := Set (β × β))]
   refine tendsto_iInf_iInf fun V ↦ tendsto_iInf_iInf fun hV ↦ ?_
   simp only [tendsto_iInf, tendsto_principal, Filter.Eventually, mem_biInf_principal]
@@ -838,22 +840,22 @@ lemma uniformContinuous_ofFun_toFun (𝔗 : Set (Set α)) (h : ∀ s ∈ 𝔖, �
 
 /-- A specialized version of `UniformOnFun.uniformContinuous_ofFun_toFun` for convenience. -/
 theorem uniformContinuous_ofFun_toFun_of_subset (𝔗 : Set (Set α)) (h : 𝔖 ⊆ 𝔗) :
-    UniformContinuous (ofFun 𝔗 ∘ toFun 𝔖 : (α →ᵤ[𝔗] β) → α →ᵤ[𝔖] β) :=
+    UniformContinuous (ofFun 𝔖 ∘ toFun 𝔗 : (α →ᵤ[𝔗] β) → α →ᵤ[𝔖] β) :=
   uniformContinuous_ofFun_toFun _ _ _ fun s _ ↦ ⟨{s}, by grind, by simp⟩
 
 /-- A specialized version of `UniformOnFun.uniformContinuous_ofFun_toFun` for convenience. -/
 theorem uniformContinuous_ofFun_toFun_of_mem (s : Set α) (h : s ∈ 𝔖) :
-    UniformContinuous (ofFun 𝔖 ∘ toFun {s} : (α →ᵤ[𝔖] β) → α →ᵤ[{s}] β) :=
+    UniformContinuous (ofFun {s} ∘ toFun 𝔖 : (α →ᵤ[𝔖] β) → α →ᵤ[{s}] β) :=
   uniformContinuous_ofFun_toFun_of_subset _ _ _ (by simpa)
 
 set_option backward.isDefEq.respectTransparency false in
-/-- Let `u₁`, `u₂` be two uniform structures on `γ` and `𝔖₁ 𝔖₂ : Set (Set α)`. If `u₁ ≤ u₂` and
-`𝔖₂ ⊆ 𝔖₁` then `𝒱(α, γ, 𝔖₁, u₁) ≤ 𝒱(α, γ, 𝔖₂, u₂)`. -/
+/-- If `u₁ ≤ u₂` and `𝔖₂ ⊆ 𝔖₁`, the uniform structure of `𝔖₁`-convergence for `u₁` is finer
+than the pullback of the uniform structure of `𝔖₂`-convergence for `u₂` along the comparison map. -/
 protected theorem mono ⦃u₁ u₂ : UniformSpace γ⦄ (hu : u₁ ≤ u₂) ⦃𝔖₁ 𝔖₂ : Set (Set α)⦄
-    (h𝔖 : 𝔖₂ ⊆ 𝔖₁) : 𝒱(α, γ, 𝔖₁, u₁) ≤ 𝒱(α, γ, 𝔖₂, u₂) :=
-  calc
-    𝒱(α, γ, 𝔖₁, u₁) ≤ 𝒱(α, γ, 𝔖₂, u₁) := iInf_le_iInf_of_subset h𝔖
-    _ ≤ 𝒱(α, γ, 𝔖₂, u₂) := iInf₂_mono fun _i _hi => UniformSpace.comap_mono <| UniformFun.mono hu
+    (h𝔖 : 𝔖₂ ⊆ 𝔖₁) :
+    𝒱(α, γ, 𝔖₁, u₁) ≤ 𝒱(α, γ, 𝔖₂, u₂).comap (ofFun 𝔖₂ ∘ toFun 𝔖₁) := by
+  simp only [UniformOnFun.uniformSpace, UniformSpace.comap_iInf, ← UniformSpace.comap_comap]
+  exact le_iInf₂ fun s hs => iInf₂_le_of_le s (h𝔖 hs) (UniformSpace.comap_mono (UniformFun.mono hu))
 
 /-- If `x : α` is in some `S ∈ 𝔖`, then evaluation at `x` is uniformly continuous on
 `α →ᵤ[𝔖] β`. -/
@@ -893,7 +895,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- If `u` is a uniform structure on `β` and `f : γ → β`, then
 `𝒱(α, γ, 𝔖, comap f u) = comap (fun g ↦ f ∘ g) 𝒱(α, γ, 𝔖, u₁)`. -/
 protected theorem comap_eq {f : γ → β} :
-    𝒱(α, γ, 𝔖, ‹UniformSpace β›.comap f) = 𝒱(α, β, 𝔖, _).comap (f ∘ ·) := by
+    𝒱(α, γ, 𝔖, ‹UniformSpace β›.comap f) = 𝒱(α, β, 𝔖, _).comap (ofFun 𝔖 ∘ (f ∘ ·) ∘ toFun 𝔖) := by
   -- We reduce this to `UniformFun.comap_eq` using the fact that `comap` distributes
   -- on `iInf`.
   simp_rw [UniformOnFun.uniformSpace, UniformSpace.comap_iInf, UniformFun.comap_eq, ←
@@ -909,9 +911,9 @@ More precisely, if `f : γ → β` is uniformly continuous, then
 protected theorem postcomp_uniformContinuous [UniformSpace γ] {f : γ → β}
     (hf : UniformContinuous f) : UniformContinuous (ofFun 𝔖 ∘ (f ∘ ·) ∘ toFun 𝔖) := by
   -- This is a direct consequence of `UniformOnFun.comap_eq`
-  rw [uniformContinuous_iff_le_comap]
-  exact (UniformOnFun.mono (uniformContinuous_iff_le_comap.mp hf)
-    subset_rfl).trans_eq UniformOnFun.comap_eq
+  rw [uniformContinuous_iff_le_comap, ← UniformOnFun.comap_eq]
+  exact iInf₂_mono fun _ _ =>
+    UniformSpace.comap_mono (UniformFun.mono (uniformContinuous_iff_le_comap.mp hf))
 
 /-- Post-composition by a uniform inducing is a uniform inducing for the
 uniform structures of `𝔖`-convergence.
@@ -927,7 +929,6 @@ lemma postcomp_isUniformInducing [UniformSpace γ] {f : γ → β}
   rw [← uniformity_comap] at hf ⊢
   congr
   rw [← UniformSpace.ext hf, UniformOnFun.comap_eq]
-  rfl
 
 /-- Post-composition by a uniform embedding is a uniform embedding for the
 uniform structures of `𝔖`-convergence.
@@ -937,21 +938,20 @@ More precisely, if `f : γ → β` is a uniform embedding, then
 protected theorem postcomp_isUniformEmbedding [UniformSpace γ] {f : γ → β}
     (hf : IsUniformEmbedding f) : IsUniformEmbedding (ofFun 𝔖 ∘ (f ∘ ·) ∘ toFun 𝔖) where
   toIsUniformInducing := UniformOnFun.postcomp_isUniformInducing hf.isUniformInducing
-  injective _ _ H := funext fun _ ↦ hf.injective (congrFun H _)
+  injective _ _ H := DFunLike.ext _ _ fun x ↦ hf.injective (congrArg (fun g => toFun 𝔖 g x) H)
 
 /-- Turn a uniform isomorphism `γ ≃ᵤ β` into a uniform isomorphism `(α →ᵤ[𝔖] γ) ≃ᵤ (α →ᵤ[𝔖] β)`
 by post-composing. -/
 protected def congrRight [UniformSpace γ] (e : γ ≃ᵤ β) : (α →ᵤ[𝔖] γ) ≃ᵤ (α →ᵤ[𝔖] β) :=
-  { Equiv.piCongrRight fun _a => e.toEquiv with
+  { (toFun 𝔖).trans ((Equiv.piCongrRight fun _a => e.toEquiv).trans (ofFun 𝔖)) with
     uniformContinuous_toFun := UniformOnFun.postcomp_uniformContinuous e.uniformContinuous
     uniformContinuous_invFun := UniformOnFun.postcomp_uniformContinuous e.symm.uniformContinuous }
 
 /-- Let `f : γ → α`, `𝔖 : Set (Set α)`, `𝔗 : Set (Set γ)`, and assume that `∀ T ∈ 𝔗, f '' T ∈ 𝔖`.
 Then, the function `(fun g ↦ g ∘ f) : (α →ᵤ[𝔖] β) → (γ →ᵤ[𝔗] β)` is uniformly continuous.
 
-Note that one can easily see that assuming `∀ T ∈ 𝔗, ∃ S ∈ 𝔖, f '' T ⊆ S` would work too, but
-we will get this for free when we prove that `𝒱(α, β, 𝔖, uβ) = 𝒱(α, β, 𝔖', uβ)` where `𝔖'` is the
-***noncovering*** bornology generated by `𝔖`. -/
+The weaker assumption `∀ T ∈ 𝔗, ∃ S ∈ 𝔖, f '' T ⊆ S` would suffice as well, since the
+noncovering bornology generated by `𝔖` gives the same notion of convergence. -/
 protected theorem precomp_uniformContinuous {𝔗 : Set (Set γ)} {f : γ → α}
     (hf : MapsTo (f '' ·) 𝔗 𝔖) :
     UniformContinuous fun g : α →ᵤ[𝔖] β => ofFun 𝔗 (toFun 𝔖 g ∘ f) := by
@@ -965,7 +965,7 @@ protected theorem precomp_uniformContinuous {𝔗 : Set (Set γ)} {f : γ → α
 `∀ S ∈ 𝔖, e ⁻¹' S ∈ 𝔗` into a uniform isomorphism `(γ →ᵤ[𝔗] β) ≃ᵤ (α →ᵤ[𝔖] β)` by pre-composing. -/
 protected def congrLeft {𝔗 : Set (Set γ)} (e : γ ≃ α) (he : 𝔗 ⊆ image e ⁻¹' 𝔖)
     (he' : 𝔖 ⊆ preimage e ⁻¹' 𝔗) : (γ →ᵤ[𝔗] β) ≃ᵤ (α →ᵤ[𝔖] β) :=
-  { Equiv.arrowCongr e (Equiv.refl _) with
+  { (toFun 𝔗).trans ((Equiv.arrowCongr e (Equiv.refl _)).trans (ofFun 𝔖)) with
     uniformContinuous_toFun := UniformOnFun.precomp_uniformContinuous fun s hs ↦ by
       change e.symm '' s ∈ 𝔗
       rw [Equiv.image_symm_eq_preimage]
@@ -975,7 +975,7 @@ protected def congrLeft {𝔗 : Set (Set γ)} (e : γ ≃ α) (he : 𝔗 ⊆ ima
 /-- If `𝔖` covers `α`, then the topology of `𝔖`-convergence is T₂. -/
 theorem t2Space_of_covering [T2Space β] (h : ⋃₀ 𝔖 = univ) : T2Space (α →ᵤ[𝔖] β) where
   t2 f g hfg := by
-    obtain ⟨x, hx⟩ := not_forall.mp (mt funext hfg)
+    obtain ⟨x, hx⟩ := not_forall.mp (mt (DFunLike.ext f g) hfg)
     obtain ⟨s, hs, hxs⟩ : ∃ s ∈ 𝔖, x ∈ s := mem_sUnion.mp (h.symm ▸ True.intro)
     exact separated_by_continuous (uniformContinuous_eval_of_mem β 𝔖 hxs hs).continuous hx
 
@@ -1101,9 +1101,8 @@ protected def uniformEquivPiComm : (α →ᵤ[𝔖] ((i : ι) → δ i)) ≃ᵤ 
   -- We could also deduce this from `UniformFun.uniformEquivPiComm`, but it turns out
   -- to be more annoying.
   @Equiv.toUniformEquivOfIsUniformInducing (α →ᵤ[𝔖] ((i : ι) → δ i)) ((i : ι) → α →ᵤ[𝔖] δ i)
-      _ _ (Equiv.piComm _) <| by
+      _ _ ((toFun 𝔖).trans ((Equiv.piComm _).trans (Equiv.piCongrRight fun _ => ofFun 𝔖))) <| by
     constructor
-    change comap (Prod.map Function.swap Function.swap) _ = _
     erw [← uniformity_comap]
     congr
     rw [Pi.uniformSpace, UniformSpace.ofCoreEq_toCore, Pi.uniformSpace,

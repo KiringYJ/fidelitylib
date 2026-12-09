@@ -53,12 +53,13 @@ def MultipliableUniformlyOn : Prop := Multipliable (UniformOnFun.ofFun {s} ∘ f
 @[to_additive]
 lemma MultipliableUniformlyOn.exists (h : MultipliableUniformlyOn f s) :
     ∃ g, HasProdUniformlyOn f g s :=
-  h
+  let ⟨g, hg⟩ := h
+  ⟨UniformOnFun.toFun {s} g, hg⟩
 
 @[to_additive]
 theorem HasProdUniformlyOn.multipliableUniformlyOn (h : HasProdUniformlyOn f g s) :
     MultipliableUniformlyOn f s :=
-  ⟨g, h⟩
+  ⟨UniformOnFun.ofFun {s} g, h⟩
 
 @[to_additive]
 lemma hasProdUniformlyOn_iff_tendstoUniformlyOn :

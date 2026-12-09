@@ -5,8 +5,9 @@ Authors: Anatole Dedecker
 -/
 module
 
-public import Mathlib.Topology.Algebra.UniformMulAction
 public import Mathlib.Algebra.Module.Pi
+public import Mathlib.Algebra.Module.TransferInstance
+public import Mathlib.Topology.Algebra.UniformMulAction
 public import Mathlib.Topology.UniformSpace.UniformConvergenceTopology
 
 /-!
@@ -24,7 +25,7 @@ space of continuous linear maps between two topological vector spaces.
 
 ## Implementation notes
 
-Like in `Mathlib/Topology/UniformSpace/UniformConvergenceTopology.lean`, we use the type aliases
+Like in `Mathlib/Topology/UniformSpace/UniformConvergenceTopology.lean`, we use the types
 `UniformFun` (denoted `α →ᵤ β`) and `UniformOnFun` (denoted `α →ᵤ[𝔖] β`) for functions from `α`
 to `β` endowed with the structures of uniform convergence and `𝔖`-convergence.
 
@@ -57,7 +58,7 @@ lemma UniformFun.toFun_one [One β] : toFun (1 : α →ᵤ β) = 1 := rfl
 @[to_additive (attr := simp)]
 lemma UniformFun.ofFun_one [One β] : ofFun (1 : α → β) = 1 := rfl
 
-@[to_additive] instance [One β] : One (α →ᵤ[𝔖] β) := inferInstanceAs <| One (α → β)
+@[to_additive] instance [One β] : One (α →ᵤ[𝔖] β) := (UniformOnFun.toFun 𝔖).one
 
 @[to_additive (attr := simp)]
 lemma UniformOnFun.toFun_one [One β] : toFun 𝔖 (1 : α →ᵤ[𝔖] β) = 1 := rfl
@@ -73,7 +74,7 @@ lemma UniformFun.toFun_mul [Mul β] (f g : α →ᵤ β) : toFun (f * g) = toFun
 @[to_additive (attr := simp)]
 lemma UniformFun.ofFun_mul [Mul β] (f g : α → β) : ofFun (f * g) = ofFun f * ofFun g := rfl
 
-@[to_additive] instance [Mul β] : Mul (α →ᵤ[𝔖] β) := inferInstanceAs <| Mul (α → β)
+@[to_additive] instance [Mul β] : Mul (α →ᵤ[𝔖] β) := (UniformOnFun.toFun 𝔖).mul
 
 @[to_additive (attr := simp)]
 lemma UniformOnFun.toFun_mul [Mul β] (f g : α →ᵤ[𝔖] β) :
@@ -91,7 +92,7 @@ lemma UniformFun.toFun_inv [Inv β] (f : α →ᵤ β) : toFun (f⁻¹) = (toFun
 @[to_additive (attr := simp)]
 lemma UniformFun.ofFun_inv [Inv β] (f : α → β) : ofFun (f⁻¹) = (ofFun f)⁻¹ := rfl
 
-@[to_additive] instance [Inv β] : Inv (α →ᵤ[𝔖] β) := inferInstanceAs <| Inv (α → β)
+@[to_additive] instance [Inv β] : Inv (α →ᵤ[𝔖] β) := (UniformOnFun.toFun 𝔖).Inv
 
 @[to_additive (attr := simp)]
 lemma UniformOnFun.toFun_inv [Inv β] (f : α →ᵤ[𝔖] β) : toFun 𝔖 (f⁻¹) = (toFun 𝔖 f)⁻¹ := rfl
@@ -100,7 +101,7 @@ lemma UniformOnFun.toFun_inv [Inv β] (f : α →ᵤ[𝔖] β) : toFun 𝔖 (f�
 lemma UniformOnFun.ofFun_inv [Inv β] (f : α → β) : ofFun 𝔖 (f⁻¹) = (ofFun 𝔖 f)⁻¹ := rfl
 
 instance [Div β] : Div (α →ᵤ β) := inferInstanceAs <| Div (α → β)
-instance [Div β] : Div (α →ᵤ[𝔖] β) := inferInstanceAs <| Div (α → β)
+instance [Div β] : Div (α →ᵤ[𝔖] β) := (UniformOnFun.toFun 𝔖).div
 
 instance [Sub β] : Sub (α →ᵤ β) := inferInstanceAs <| Sub (α → β)
 
@@ -110,7 +111,7 @@ lemma UniformFun.toFun_sub [Sub β] (f g : α →ᵤ β) : toFun (f - g) = toFun
 @[simp]
 lemma UniformFun.ofFun_sub [Sub β] (f g : α → β) : ofFun (f - g) = ofFun f - ofFun g := rfl
 
-instance [Sub β] : Sub (α →ᵤ[𝔖] β) := inferInstanceAs <| Sub (α → β)
+instance [Sub β] : Sub (α →ᵤ[𝔖] β) := (UniformOnFun.toFun 𝔖).sub
 
 @[simp]
 lemma UniformOnFun.toFun_sub [Sub β] (f g : α →ᵤ[𝔖] β) :
@@ -134,7 +135,7 @@ lemma UniformFun.ofFun_pow {M : Type*} [Pow β M] (c : M) (f : α → β) :
   rfl
 
 @[to_additive]
-instance {M : Type*} [Pow β M] : Pow (α →ᵤ[𝔖] β) M := inferInstanceAs <| Pow (α → β) M
+instance {M : Type*} [Pow β M] : Pow (α →ᵤ[𝔖] β) M := (UniformOnFun.toFun 𝔖).pow M
 
 @[to_additive (attr := simp) toFun_smul]
 lemma UniformOnFun.toFun_pow {M : Type*} [Pow β M] (c : M) (f : α →ᵤ[𝔖] β) :
@@ -150,23 +151,23 @@ lemma UniformOnFun.ofFun_pow {M : Type*} [Pow β M] (c : M) (f : α → β) :
 instance [Monoid β] : Monoid (α →ᵤ β) := inferInstanceAs <| Monoid (α → β)
 
 @[to_additive]
-instance [Monoid β] : Monoid (α →ᵤ[𝔖] β) := inferInstanceAs <| Monoid (α → β)
+instance [Monoid β] : Monoid (α →ᵤ[𝔖] β) := (UniformOnFun.toFun 𝔖).monoid
 
 @[to_additive]
 instance [CommMonoid β] : CommMonoid (α →ᵤ β) := inferInstanceAs <| CommMonoid (α → β)
 
 @[to_additive]
-instance [CommMonoid β] : CommMonoid (α →ᵤ[𝔖] β) := inferInstanceAs <| CommMonoid (α → β)
+instance [CommMonoid β] : CommMonoid (α →ᵤ[𝔖] β) := (UniformOnFun.toFun 𝔖).commMonoid
 
 instance [AddGroup β] : AddGroup (α →ᵤ β) := inferInstanceAs <| AddGroup (α → β)
 
 @[to_additive existing]
 instance [Group β] : Group (α →ᵤ β) := inferInstanceAs <| Group (α → β)
 
-instance [AddGroup β] : AddGroup (α →ᵤ[𝔖] β) := inferInstanceAs <| AddGroup (α → β)
+instance [AddGroup β] : AddGroup (α →ᵤ[𝔖] β) := (UniformOnFun.toFun 𝔖).addGroup
 
 @[to_additive existing]
-instance [Group β] : Group (α →ᵤ[𝔖] β) := inferInstanceAs <| Group (α → β)
+instance [Group β] : Group (α →ᵤ[𝔖] β) := (UniformOnFun.toFun 𝔖).group
 
 @[simp]
 lemma UniformFun.toFun_div [Div β] (f g : α →ᵤ β) : toFun (f / g) = toFun f / toFun g := rfl
@@ -187,7 +188,7 @@ lemma UniformOnFun.ofFun_div [Div β] (f g : α → β) :
 instance [CommGroup β] : CommGroup (α →ᵤ β) := inferInstanceAs <| CommGroup (α → β)
 
 @[to_additive]
-instance [CommGroup β] : CommGroup (α →ᵤ[𝔖] β) := inferInstanceAs <| CommGroup (α → β)
+instance [CommGroup β] : CommGroup (α →ᵤ[𝔖] β) := (UniformOnFun.toFun 𝔖).commGroup
 
 instance {M N : Type*} [SMul M N] [SMul M β] [SMul N β] [IsScalarTower M N β] :
     IsScalarTower M N (α →ᵤ β) :=
@@ -195,7 +196,7 @@ instance {M N : Type*} [SMul M N] [SMul M β] [SMul N β] [IsScalarTower M N β]
 
 instance {M N : Type*} [SMul M N] [SMul M β] [SMul N β] [IsScalarTower M N β] :
     IsScalarTower M N (α →ᵤ[𝔖] β) :=
-  inferInstanceAs <| IsScalarTower M N (α → β)
+  (UniformOnFun.toFun 𝔖).isScalarTower M N
 
 instance {M N : Type*} [SMul M β] [SMul N β] [SMulCommClass M N β] :
     SMulCommClass M N (α →ᵤ β) :=
@@ -203,13 +204,13 @@ instance {M N : Type*} [SMul M β] [SMul N β] [SMulCommClass M N β] :
 
 instance {M N : Type*} [SMul M β] [SMul N β] [SMulCommClass M N β] :
     SMulCommClass M N (α →ᵤ[𝔖] β) :=
-  inferInstanceAs <| SMulCommClass M N (α → β)
+  (UniformOnFun.toFun 𝔖).smulCommClass M N
 
 instance {M : Type*} [Monoid M] [MulAction M β] : MulAction M (α →ᵤ β) :=
   inferInstanceAs <| MulAction M (α → β)
 
 instance {M : Type*} [Monoid M] [MulAction M β] : MulAction M (α →ᵤ[𝔖] β) :=
-  inferInstanceAs <| MulAction M (α → β)
+  (UniformOnFun.toFun 𝔖).mulAction M
 
 instance {M : Type*} [Monoid M] [AddMonoid β] [DistribMulAction M β] :
     DistribMulAction M (α →ᵤ β) :=
@@ -217,13 +218,13 @@ instance {M : Type*} [Monoid M] [AddMonoid β] [DistribMulAction M β] :
 
 instance {M : Type*} [Monoid M] [AddMonoid β] [DistribMulAction M β] :
     DistribMulAction M (α →ᵤ[𝔖] β) :=
-  inferInstanceAs <| DistribMulAction M (α → β)
+  ((UniformOnFun.toFun 𝔖).addEquiv).distribMulAction M
 
 instance [Semiring R] [AddCommMonoid β] [Module R β] : Module R (α →ᵤ β) :=
   inferInstanceAs <| Module R (α → β)
 
 instance [Semiring R] [AddCommMonoid β] [Module R β] : Module R (α →ᵤ[𝔖] β) :=
-  inferInstanceAs <| Module R (α → β)
+  ((UniformOnFun.toFun 𝔖).addEquiv).module R
 
 end AlgebraicInstances
 
@@ -288,13 +289,17 @@ protected theorem UniformOnFun.hasBasis_nhds_one (𝔖 : Set <| Set α) (h𝔖�
 
 @[to_additive (attr := simp)]
 lemma UniformOnFun.ofFun_prod {β : Type*} [CommMonoid β] {f : ι → α → β} (I : Finset ι) :
-    ofFun 𝔖 (∏ i ∈ I, f i) = ∏ i ∈ I, ofFun 𝔖 (f i) :=
-  rfl
+    ofFun 𝔖 (∏ i ∈ I, f i) = ∏ i ∈ I, ofFun 𝔖 (f i) := by
+  let e : (α → β) →* (α →ᵤ[𝔖] β) :=
+    { toFun := ofFun 𝔖, map_one' := rfl, map_mul' := fun _ _ ↦ rfl }
+  exact map_prod e f I
 
 @[to_additive (attr := simp)]
-lemma UniformOnFun.toFun_prod {β : Type*} [CommMonoid β] {f : ι → α → β} (I : Finset ι) :
-    toFun 𝔖 (∏ i ∈ I, f i) = ∏ i ∈ I, toFun 𝔖 (f i) :=
-  rfl
+lemma UniformOnFun.toFun_prod {β : Type*} [CommMonoid β] {f : ι → α →ᵤ[𝔖] β} (I : Finset ι) :
+    toFun 𝔖 (∏ i ∈ I, f i) = ∏ i ∈ I, toFun 𝔖 (f i) := by
+  let e : (α →ᵤ[𝔖] β) →* (α → β) :=
+    { toFun := toFun 𝔖, map_one' := rfl, map_mul' := fun _ _ ↦ rfl }
+  exact map_prod e f I
 
 @[to_additive (attr := simp)]
 lemma UniformFun.ofFun_prod {β : Type*} [CommMonoid β] {f : ι → α → β} (I : Finset ι) :

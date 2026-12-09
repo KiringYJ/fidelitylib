@@ -80,7 +80,7 @@ lemma isUniformInducing_toUniformOnFun :
 
 lemma isUniformEmbedding_toUniformOnFun :
     IsUniformEmbedding (toUniformOnFun : ContinuousMultilinearMap 𝕜 E F → _) :=
-  ⟨isUniformInducing_toUniformOnFun, DFunLike.coe_injective⟩
+  ⟨isUniformInducing_toUniformOnFun, (UniformOnFun.ofFun _).injective.comp DFunLike.coe_injective⟩
 
 lemma isEmbedding_toUniformOnFun :
     IsEmbedding (toUniformOnFun : ContinuousMultilinearMap 𝕜 E F →
@@ -89,8 +89,10 @@ lemma isEmbedding_toUniformOnFun :
 
 @[fun_prop]
 theorem uniformContinuous_coe_fun [∀ i, ContinuousSMul 𝕜 (E i)] :
-    UniformContinuous (DFunLike.coe : ContinuousMultilinearMap 𝕜 E F → (Π i, E i) → F) :=
-  (UniformOnFun.uniformContinuous_toFun sUnion_isVonNBounded_eq_univ).comp
+    UniformContinuous (DFunLike.coe : ContinuousMultilinearMap 𝕜 E F → (Π i, E i) → F) := by
+  change UniformContinuous (UniformOnFun.toFun _ ∘
+    (toUniformOnFun : ContinuousMultilinearMap 𝕜 E F → _))
+  exact (UniformOnFun.uniformContinuous_toFun sUnion_isVonNBounded_eq_univ).comp
     isUniformEmbedding_toUniformOnFun.uniformContinuous
 
 @[fun_prop]
@@ -164,9 +166,15 @@ theorem isUniformEmbedding_restrictScalars :
       (restrictScalars 𝕜' : ContinuousMultilinearMap 𝕜 E F → ContinuousMultilinearMap 𝕜' E F) := by
   let : NontriviallyNormedField 𝕜 :=
     ⟨let ⟨x, hx⟩ := @NontriviallyNormedField.non_trivial 𝕜' _; ⟨algebraMap 𝕜' 𝕜 x, by simpa⟩⟩
+  have h : {s : Set (Π i, E i) | IsVonNBounded 𝕜' s} = {s | IsVonNBounded 𝕜 s} :=
+    Set.ext fun s ↦ ⟨fun hs ↦ hs.extend_scalars _, fun hs ↦ hs.restrict_scalars _⟩
+  have hcomp : IsUniformEmbedding (UniformOnFun.ofFun {s : Set (Π i, E i) | IsVonNBounded 𝕜' s} ∘
+      UniformOnFun.toFun {s | IsVonNBounded 𝕜 s} : (_ →ᵤ[_] F) → (_ →ᵤ[_] F)) := by
+    rw [h]
+    change IsUniformEmbedding (id : (_ →ᵤ[_] F) → _)
+    exact ⟨IsUniformInducing.id, Function.injective_id⟩
   rw [← isUniformEmbedding_toUniformOnFun.of_comp_iff]
-  convert! isUniformEmbedding_toUniformOnFun using 4 with s
-  exact ⟨fun h ↦ h.extend_scalars _, fun h ↦ h.restrict_scalars _⟩
+  exact hcomp.comp isUniformEmbedding_toUniformOnFun
 
 @[fun_prop]
 theorem uniformContinuous_restrictScalars :
@@ -209,7 +217,7 @@ theorem hasBasis_nhds_zero_of_basis {ι : Type*} {p : ι → Prop} {b : ι → S
   let : UniformSpace F := IsTopologicalAddGroup.rightUniformSpace F
   have : IsUniformAddGroup F := isUniformAddGroup_of_addCommGroup
   rw [nhds_induced]
-  refine (UniformOnFun.hasBasis_nhds_zero_of_basis _ ?_ ?_ h).comap DFunLike.coe
+  refine (UniformOnFun.hasBasis_nhds_zero_of_basis _ ?_ ?_ h).comap toUniformOnFun
   · exact ⟨∅, isVonNBounded_empty _ _⟩
   · exact directedOn_of_sup_mem fun _ _ => Bornology.IsVonNBounded.union
 

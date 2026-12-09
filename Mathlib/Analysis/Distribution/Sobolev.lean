@@ -265,15 +265,16 @@ theorem MemSobolev.fourier_memL1 {s : ℝ} (hs : Module.finrank ℝ E < 2 * s) {
   use this.toLp • u
   rw [MeasureTheory.Lp.toTemperedDistribution_smul_eq]
   · rw [← hu, smulLeftCLM_smulLeftCLM_apply]
-    convert! (smulLeftCLM_const (hc := by fun_prop) 1 (𝓕 f)).symm using 1
-    · simp
-    · congr
-      ext x
+    have hmul :
+        (fun x : E ↦ ((1 + ‖x‖ ^ 2) ^ (s / 2) : ℝ) : E → ℂ) *
+          (fun x : E ↦ ((1 + ‖x‖ ^ 2) ^ (-s / 2) : ℝ) : E → ℂ) = fun _ ↦ 1 := by
+      funext x
       rw [Pi.mul_apply]
       norm_cast
       rw [← Real.rpow_add (by positivity)]
       ring_nf
       simp
+    simp only [hmul, smulLeftCLM_const, one_smul]
   · fun_prop
 
 open scoped BoundedContinuousFunction

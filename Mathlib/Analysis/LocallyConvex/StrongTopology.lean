@@ -64,9 +64,17 @@ variable [Semiring R] [PartialOrder R]
 variable [NormedField 𝕜₁] [NormedField 𝕜₂] [Module 𝕜₁ E] [Module 𝕜₂ F] {σ : 𝕜₁ →+* 𝕜₂}
 variable [Module R F] [ContinuousConstSMul R F] [LocallyConvexSpace R F] [SMulCommClass 𝕜₂ R F]
 
-instance instLocallyConvexSpace : LocallyConvexSpace R (E →SL[σ] F) :=
-  UniformConvergenceCLM.locallyConvexSpace R _ ⟨∅, Bornology.isVonNBounded_empty 𝕜₁ E⟩
+instance instLocallyConvexSpace : LocallyConvexSpace R (E →SL[σ] F) := by
+  let 𝔅 := {s : Set E | Bornology.IsVonNBounded 𝕜₁ s}
+  let := UniformConvergenceCLM.locallyConvexSpace (σ := σ) (F := F) R 𝔅
+    ⟨∅, Bornology.isVonNBounded_empty 𝕜₁ E⟩
     (directedOn_of_sup_mem fun _ _ => Bornology.IsVonNBounded.union)
+  let f : (E →SL[σ] F) →ₗ[R] UniformConvergenceCLM σ F 𝔅 :=
+    { toFun := UniformConvergenceCLM.ofFun σ F 𝔅
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+  exact Topology.IsInducing.locallyConvexSpace
+    (f := f) isEmbedding_ofFun_bounded.isInducing
 
 end ContinuousLinearMap
 

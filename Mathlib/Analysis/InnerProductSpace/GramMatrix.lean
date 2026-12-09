@@ -152,7 +152,7 @@ theorem posSemidef_opNorm_smul_gram_sub_gram {F} [NormedAddCommGroup F] [InnerPr
     _ = (‖f (∑ x ∈ c.support, c x • v x)‖ : 𝕜) ^ 2 := ?h1
     _ ≤ ‖f‖ ^ 2 • (‖∑ i ∈ c.support, c i • v i‖ : 𝕜) ^ 2 := by
       norm_cast
-      grw [f.le_opNorm _, smul_eq_mul, ← mul_pow]
+      grw [f.le_opNorm _, ← mul_pow]
     _ = ∑ x ∈ c.support, ∑ y ∈ c.support, star (c x) * ‖f‖ ^ 2 • gram 𝕜 v x y * c y := ?h2
   all_goals
     rw [Finset.sum_comm]

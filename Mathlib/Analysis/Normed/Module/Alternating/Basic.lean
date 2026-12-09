@@ -442,9 +442,9 @@ theorem continuous_compContinuousLinearMapCLM [Finite ι] :
     Continuous
       (compContinuousLinearMapCLM : (E →L[𝕜] F) → (F [⋀^ι]→L[𝕜] G) →L[𝕜] (E [⋀^ι]→L[𝕜] G)) := by
   rcases nonempty_fintype ι
-  refine UniformConvergenceCLM.isUniformInducing_postcomp (.id 𝕜)
+  refine ContinuousLinearMap.isUniformInducing_postcomp (σ := .id 𝕜)
     (toContinuousMultilinearMapCLM 𝕜 : (E [⋀^ι]→L[𝕜] G) →L[𝕜] _)
-    isUniformEmbedding_toContinuousMultilinearMap.isUniformInducing _ |>.isInducing
+    isUniformEmbedding_toContinuousMultilinearMap.isUniformInducing |>.isInducing
     |>.continuous_iff |>.mpr ?_
   change Continuous <|
     (toContinuousMultilinearMapCLM 𝕜 : (F [⋀^ι]→L[𝕜] G) →L[𝕜] _).precomp _ ∘
