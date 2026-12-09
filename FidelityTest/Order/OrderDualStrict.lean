@@ -94,17 +94,6 @@ example (d : ℕᵒᵈ) (n : ℕ) : Prop := d ≤ n
 /-! ### `ℕ` and `ℕᵒᵈ` are not definitionally equal even under full unfolding -/
 
 /--
-error: Type mismatch
-  rfl
-has type
-  ?_ = ?_
-but is expected to have type
-  ℕ = ℕᵒᵈ
--/
-#guard_msgs in
-example : ℕ = ℕᵒᵈ := rfl
-
-/--
 error: Tactic `rfl` failed: The left-hand side
   ℕ
 is not definitionally equal to the right-hand side
@@ -116,6 +105,11 @@ is not definitionally equal to the right-hand side
 example : ℕ = ℕᵒᵈ := by with_unfolding_all rfl
 
 /-! ### Positive controls -/
+
+example : (3 : ℕ) < 5 := by decide
+example : ¬ (5 : ℕ) ≤ 3 := by decide
+example : (3 : ℕ) < ofDual (toDual (5 : ℕ)) := by decide
+example : ofDual (toDual (3 : ℕ)) ≤ (5 : ℕ) := by decide
 
 example : toDual (5 : ℕ) < toDual 3 :=
   OrderDual.toDual_lt_toDual.mpr (by decide)
