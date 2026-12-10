@@ -75,19 +75,28 @@ private def trustedDispatch (input : Parser.InputContext) (pmctx : Parser.Parser
   for (key, rules) in cat.tables.trailingTable do
     unless key == `in && rules.length == 1 do return false
   let [(active, _)] := cat.tables.leadingTable.getD `deprecated_module [] | return false
+  let tokens := Parser.getTokenTable env
+  let cache := Parser.initCacheForInput input.inputString
   let replay := fun (p : Parser.ParserFn) =>
-    let result := (Parser.withPosition { fn := p }).fn.run input pmctx (Parser.getTokenTable env) {
-      cache := Parser.initCacheForInput input.inputString, pos := range.start,
-      lhsPrec := Parser.maxPrec }
-    !result.hasError && result.recoveredErrors.isEmpty &&
-      result.stxStack.extract 0 2 == #[stx] &&
-      (result.stxStack.extract 0 2)[0]?.bind Syntax.getRange? == some range
-  -- Check the stock parser and the active registration. Then replay the complete command with
-  -- normal trailing parsing so that, for example, `in` cannot be hidden behind a valid prefix.
-  unless replay active.fn && replay (Parser.evalParserConst kind) do return false
-  let (parsed, state, messages) := Parser.parseCommand input pmctx initial {}
-  return !state.recovering && messages.reported.isEmpty && messages.unreported.isEmpty &&
-    parsed == stx && parsed.getRange? == some range
+    let leading := Parser.andthenFn Parser.whitespace (Parser.withPosition { fn := p }).fn
+    let result := leading.run input pmctx tokens {
+      cache := cache, pos := initial.pos, lhsPrec := Parser.maxPrec }
+    if result.hasError || !result.recoveredErrors.isEmpty then none else do
+      let #[parsed] := result.stxStack.extract 0 2 | none
+      guard (parsed == stx && parsed.getRange? == some range)
+      return result
+  -- This is the nonrecovering leading pass of the frontend parser. Its only possible trailing
+  -- dispatch key is `in`. Lean selects that keyword only when it spans the entire identifier.
+  -- Scan the raw identifier to distinguish `in` from `inside`, `in.foo`, and `«in»`.
+  let some stock := replay (Parser.evalParserConst kind) | return false
+  let some parsed := replay active.fn | return false
+  unless parsed.pos == stock.pos do return false
+  let next := Parser.whitespace.run input pmctx tokens { cache := parsed.cache, pos := parsed.pos }
+  unless !next.hasError && next.recoveredErrors.isEmpty do return false
+  let lexed := (Parser.rawIdentFn (includeWhitespace := false)).run input pmctx tokens next
+  if lexed.hasError then return true
+  let #[.ident _ spelling _ _] := lexed.stxStack.extract 0 2 | return false
+  return spelling.toString != "in"
 
 private partial def handlerWitnessCount (input : Parser.InputContext) (moduleName : Name)
     (stx : Syntax) (entry : DeprecatedModuleEntry) (ctx? : Option CommandContextInfo := none) :

@@ -5,7 +5,8 @@ Authors: Yi-Jing Tseng
 -/
 module
 
-public meta import Mathlib.Lean.Elab.PriorityIndependent.DeprecatedModules
+public meta import Lean.Elab.Command
+meta import all Mathlib.Lean.Elab.PriorityIndependent.DeprecatedModules
 
 /-! # Native forwarding module deprecation receipts -/
 
@@ -65,6 +66,35 @@ run_cmd do
   checkDirectives "set_option pp.universes true in deprecated_module (since := \"v2.1\")" #[none]
   checkDirectives "deprecated_module (since := \"v2.1\")\ndeprecated_module (since := \"v2.2\")"
     #[some (none, "v2.1"), none]
+  checkDirectives "deprecated_module (since := \"v2.1\") -- in a comment"
+    #[some (none, "v2.1")]
+
+local elab "insideForwarder" : command => pure ()
+
+run_cmd do
+  checkDirectives "deprecated_module (since := \"v2.1\")\ninsideForwarder"
+    #[some (none, "v2.1"), none]
+
+-- Supply the same native leading syntax when varying the following source lexeme. This checks
+-- the dispatch guard itself before the independent top-level command-info check can reject `in`.
+run_cmd do
+  let sourceStart := "deprecated_module (since := \"v2.1\")\n"
+  let input := Parser.mkInputContext sourceStart "<deprecation continuation>"
+  let opts := Elab.async.set (← getOptions) false
+  let env ← getEnv
+  let state := { Command.mkState env {} opts with infoState := { enabled := true } }
+  let run : FrontendM Syntax := do
+    if ← processCommand then throw <| IO.userError "expected a native command"
+    return (← get).commands.back!
+  let (stx, _) ← run.run ⟨input⟩ |>.run { commandState := state, parserState := {}, cmdPos := 0 }
+  let some range := stx.getRange? (canonicalOnly := true) | throwError "missing native range"
+  let pmctx : Parser.ParserModuleContext := ⟨env, opts, .anonymous, []⟩
+  for (suffix, expected) in #[
+      ("", true), ("-- in a comment", true), ("insideForwarder", true), ("«in»", true),
+      ("in.foo", true), ("in\nsection", false), ("/- trivia -/ in\nsection", false)] do
+    let input := Parser.mkInputContext (sourceStart ++ suffix) "<deprecation continuation>"
+    unless DeprecatedModules.trustedDispatch input pmctx {} stx range == expected do
+      throwError "unexpected continuation classification for {suffix}"
 
 section
 
