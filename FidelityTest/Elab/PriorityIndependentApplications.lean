@@ -28,9 +28,32 @@ local elab "#verify_native_app " mode:ident cmd:command : command => do
   let some rhs := body?.map (·[1]) |
     throwError "expected a direct RHS"
   let rows := report.observations.filter fun r => r.site.ref.getRange? == rhs.getRange?
-  if mode.getId == `firstWave then
-    unless !rows.isEmpty && rows.all (fun r => r.site.key == r.mvarId.name) do
-      throwError "missing original instance arguments at the first-wave RHS"
+  if mode.getId == `firstWave || mode.getId == `polyEquality ||
+      mode.getId == `unanchoredPredecessor then
+    let #[row] := rows | throwError "missing unique original projection slot"
+    unless row.site.key == row.mvarId.name && row.original.type.hasMVar &&
+        row.original.localInstances.any (·.fvar == row.dictionary) do
+      throwError "missing original projection instance argument"
+    if mode.getId == `unanchoredPredecessor then
+      let .unknown reason := row.decision | throwError "unwritten predecessor was certified"
+      unless (← reason.toString).contains "projection input is not fixed by a written proof" do
+        throwError m!"wrong unanchored predecessor evidence: {reason}"
+      return
+    unless !row.constraints.isEmpty do
+      let detail ← evidence file row
+      throwError m!"missing written proof constraints: {detail.compress}"
+    if mode.getId == `polyEquality then
+      let .coherent _ := row.decision | throwError "expected coherent proof projection"
+      unless row.slot == 1 do throwError "expected the law at slot 1"
+    else
+      unless row.slot == 3 && row.original.type.getAppFn.isConstOf ``IsLeftCancelMulZero do
+        throwError "expected the actual cancellation law at slot 3"
+      unless row.constraints.size == 6 &&
+          row.constraints.any (·.ref.getId == `ha) && row.constraints.any (·.ref.getId == `h) do
+        throwError "expected the cancellation inputs from both written proofs"
+      let .unknown reason := row.decision | throwError "unsettled multiplication was certified"
+      unless (← reason.toString).contains "no coherent proof of predecessor Mul" do
+        throwError m!"wrong first-wave evidence: {reason}"
     return
   let #[p, q] := rows | throwError m!"missing native pair: {report.unresolved.map (·.2)}"
   unless p.slot == 1 && q.slot == 2 && p.mvarId != q.mvarId &&
@@ -90,6 +113,24 @@ private def indexedBoth {α : Type} [p : AppChoice α] [q : AppChoice α] (_x : 
 -- A dependent result couples the two dictionaries; per-slot replay cannot certify it.
 #verify_native_app coupled
 private def sourceCoupled [h : AppChoice Nat] (n : Nat) : Indexed h.tag h.tag := indexedBoth n
+
+private class EqualityLaw (α : Type u) : Prop where
+  preserve : ∀ {x y : α}, x = y → x = y
+
+#verify_native_app polyEquality
+private theorem sourceEquality {α : Type u} [EqualityLaw α] {x y : α} (h : x = y) : x = y :=
+  EqualityLaw.preserve h
+
+private class ProjectionParameter (α : Type u) where
+  tag : Nat
+
+private class ParameterizedLaw (α : Type u) [ProjectionParameter α] : Prop where
+  preserve : ∀ {x y : α}, x = y → x = y
+
+#verify_native_app unanchoredPredecessor
+private theorem sourceUnanchored {α : Type u} [ProjectionParameter α] [ParameterizedLaw α]
+    {x y : α} (h : x = y) : x = y :=
+  ParameterizedLaw.preserve h
 
 namespace FirstWaveApplication
 

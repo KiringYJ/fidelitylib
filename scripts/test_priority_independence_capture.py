@@ -165,6 +165,51 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
         with self.assertRaisesRegex(GateError, "repeated or invalid input hole"):
             check_postponed_handoff(source_name, source, sites, corrupt)
 
+    def test_cancellation_proof_types_do_not_fix_the_multiplication_dictionary(self) -> None:
+        source_name = "CancellationProjection.lean"
+        # The original ordinary applications are retained as a negative control.
+        source = (
+            "module\nimport Mathlib.Algebra.GroupWithZero.Defs\n"
+            "variable {M₀ : Type u} [Mul M₀] [Zero M₀] {a b c : M₀}\n"
+            "theorem left [IsLeftCancelMulZero M₀] (ha : a ≠ 0) (h : a * b = a * c) : b = c :=\n"
+            "  IsLeftCancelMulZero.mul_left_cancel_of_ne_zero ha h\n"
+            "theorem right [IsRightCancelMulZero M₀] (hb : b ≠ 0) (h : a * b = c * b) : a = c :=\n"
+            "  IsRightCancelMulZero.mul_right_cancel_of_ne_zero hb h\n"
+        ).encode("utf-8")
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            target = directory / source_name
+            target.write_bytes(source)
+            setup = directory / "setup.json"
+            setup.write_text(json.dumps({"name": "CancellationProjection", "isModule": True, "importArts": {},
+                                         "options": {}, "dynlibs": [], "plugins": []}), encoding="utf-8")
+            report = self.replay(target, setup, directory / "capture.json")
+        self.assertEqual(report["errors"], [])
+        sites = keyed(report["sites"], SITE_FIELDS, ("command", "key"), "term sites")
+        entries = report["application_evidence"]
+        check_native_applications(source_name, source, sites, entries)
+        expected = {
+            b"IsLeftCancelMulZero.mul_left_cancel_of_ne_zero ha h",
+            b"IsRightCancelMulZero.mul_right_cancel_of_ne_zero hb h",
+        }
+        for row in entries:
+            start, end, slot = map(int, row["key"].split(":"))
+            if source[start:end] not in expected:
+                continue
+            expected.remove(source[start:end])
+            evidence = row["evidence"]
+            self.assertEqual(slot, 3)
+            self.assertEqual(evidence["status"], "unknown")
+            self.assertIn("no coherent proof of predecessor Mul", evidence["diagnostic"])
+            self.assertEqual(len(evidence["later_arguments"]), 6)
+            broken = deepcopy(row)
+            args = broken["evidence"]["later_arguments"]
+            args.append(deepcopy(args[0]))
+            with self.assertRaisesRegex(GateError, "repeated constraint from the same written argument"):
+                check_native_applications(source_name, source, sites,
+                                          [broken if current is row else current for current in entries])
+        self.assertEqual(expected, set())
+
     def test_rational_cast_handoff_at_the_written_ascriptions(self) -> None:
         fixtures = {
             "FidelityTest/Elab/HistoricalRationalCast.lean": ["ambiguous", "coherent"],

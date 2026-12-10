@@ -447,17 +447,26 @@ def check_native_applications(path: str, source: bytes, sites: dict, rows: list)
             nonempty_string(evidence[name], f"{label}: {name}")
         for local in keyed(evidence["local_instances"], {"id", "class"}, ("id",), label).values():
             nonempty_string(local["class"], f"{label}: local instance class")
-        cursor = start
+        argument_ranges = set()
+        argument_holes = set()
         for item in array(evidence["later_arguments"], label):
             arg = record(item, {"start", "end", "written", "hole", "type"}, label)
             left, right = arg["start"], arg["end"]
             text = nonempty_string(arg["written"], f"{label}: later argument")
-            if (type(left) is not int or type(right) is not int or not cursor <= left < right <= end or
+            input_hole = nonempty_string(arg["hole"], f"{label}: input hole")
+            if (type(left) is not int or type(right) is not int or not start <= left < right <= end or
                     source[left:right] != text.encode("utf-8") or
-                    nonempty_string(arg["hole"], f"{label}: input hole") == hole):
+                    input_hole == hole):
                 raise GateError(f"{label}: independent argument has a different source range or hole")
             nonempty_string(arg["type"], f"{label}: independent argument type")
-            cursor = right
+            constraint = (left, right, input_hole)
+            if constraint in argument_holes:
+                raise GateError(f"{label}: repeated constraint from the same written argument")
+            argument_holes.add(constraint)
+            argument_ranges.add((left, right))
+        spans = sorted(argument_ranges)
+        if any(right > left for (_, right), (left, _) in zip(spans, spans[1:])):
+            raise GateError(f"{label}: overlapping written argument ranges")
         status = evidence["status"]
         if status not in {"coherent", "ambiguous", "no-interpretation", "unknown"}:
             raise GateError(f"{label}: unexpected native instance decision")

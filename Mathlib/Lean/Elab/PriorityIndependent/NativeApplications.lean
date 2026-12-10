@@ -23,9 +23,10 @@ that very metavariable in its application spine. This observer joins those objec
 and binder index. It does not match search queries by type.
 
 Certification is narrower than observation. The committed declaration must have this ordinary
-application as its body. A monomorphic callee's signature and independently resolved written
-identifiers must determine its instance inputs. Dependent dictionary choices and constraints
-outside this fragment remain unresolved. The result is evidence about individual binder slots.
+application as its body. A callee's signature and independently resolved written identifiers must
+determine its instance inputs. For a polymorphic proof projection, exact matches against written
+local proof types can also determine preceding arguments and universe parameters. The target
+dictionary must be absent from the remaining signature. The result concerns individual slots.
 -/
 
 public meta section
@@ -42,7 +43,7 @@ structure WrittenConstraint where
   hole : MVarId
   /-- Local variable or global constant obtained by independently resolving the identifier. -/
   value : Expr
-  /-- Type of `value` used to instantiate `hole`. -/
+  /-- Type of `value` from which the input for `hole` was recovered. -/
   type : Expr
 
 /-- Native creation and completion of the same metavariable at a zero-based application slot. -/
@@ -211,10 +212,179 @@ private def independentIdentifier (stx : Syntax) : MetaM (Expr × Expr) := do
   unless rigid ty && !ty.isForall do throwError "unsettled written identifier"
   return (e, ty)
 
+private structure ProofInputs where
+  terms : Array (FVarId × Expr × Nat) := #[]
+  levels : Array (Name × Level) := #[]
+
+private structure ReconstructedInputs where
+  goal : Expr
+  constraints : Array WrittenConstraint
+  unresolvedPredecessor : Option MessageData := none
+
+private partial def matchInputLevel (params : List Name) (pattern actual : Level) :
+    StateT ProofInputs Option Unit := do
+  match pattern, actual with
+  | .param name, value =>
+    if params.contains name then
+      if let some (_, prior) := (← get).levels.find? (·.1 == name) then
+        guard (prior == value)
+      else
+        modify fun s => { s with levels := s.levels.push (name, value) }
+    else
+      guard (pattern == actual)
+  | .succ l, .succ r => matchInputLevel params l r
+  | _, _ => guard (pattern == actual)
+
+private def matchInputTerm (id : FVarId) (value : Expr) (written : Nat) :
+    StateT ProofInputs Option Unit := do
+  if let some (_, prior, _) := (← get).terms.find? (·.1 == id) then
+    guard (prior.equal value)
+  else
+    modify fun s => { s with terms := s.terms.push (id, value, written) }
+
+-- Match expressions as written in the kernel types, modulo annotations and head beta reduction.
+-- Only a bare telescope variable or level parameter can acquire a value. In particular, a
+-- universe expression under max does not determine its constituent parameters.
+private partial def matchProofType (params : Array Expr) (levels : List Name) (written : Nat)
+    (pattern actual : Expr) : StateT ProofInputs Option Unit := do
+  let pattern := pattern.consumeMData.headBeta
+  let actual := actual.consumeMData.headBeta
+  match pattern, actual with
+  | .fvar id, _ =>
+    if params.contains pattern then matchInputTerm id actual written
+    else guard (pattern.equal actual)
+  | .const f us, .const g vs =>
+    guard (f == g && us.length == vs.length)
+    for (u, v) in us.zip vs do matchInputLevel levels u v
+  | .sort u, .sort v => matchInputLevel levels u v
+  | .app f x, .app g y =>
+    matchProofType params levels written f g
+    matchProofType params levels written x y
+  | .proj f i x, .proj g j y =>
+    guard (f == g && i == j)
+    matchProofType params levels written x y
+  | _, _ => guard (pattern.equal actual)
+
+private def proofProjectionInputs (xs : Array Syntax) (rawApp : Expr) (target : Creation)
+    (finalCtx : MetavarContext) (info : ConstantInfo) (projection : ProjectionFunctionInfo) :
+    MetaM ReconstructedInputs := do
+  let arguments := rawApp.getAppArgs
+  let ids := arguments.filterMap fun a => if a.isMVar then some a.mvarId! else none
+  unless projection.fromClass && projection.numParams == target.slot &&
+      arguments[target.slot]? == some (mkMVar target.id) &&
+      ids.toList.eraseDups.length == ids.size do
+    throwError "unsupported or reused projection argument"
+  let written ← xs.mapM fun ref => do
+    let (value, type) ← independentIdentifier ref
+    unless value.isFVar && (← isProp type) do throwError "expected a written local proof"
+    return (value, type)
+  let context ← getLCtx
+  let rigidLocal := fun e : Expr => e.fvarId?.any fun id =>
+    (context.find? id).any fun decl => !decl.isLet
+  let native ← withMCtx finalCtx (instantiateMVars rawApp)
+  let (goal, evidence, predecessors) ←
+    forallBoundedTelescope info.type (some target.slot) fun parameters suffix => do
+    let .forallE _ _ body .instImplicit := suffix | throwError "different projection binder"
+    unless !body.hasLooseBVar 0 do throwError "the result or another binder uses the dictionary"
+    let count := (arguments.toList.drop target.slot).length
+    forallBoundedTelescope suffix (some count) (whnfType := true) fun rest result => do
+      let params := parameters ++ rest
+      unless params.size == arguments.size && !result.isForall do
+        throwError "unsettled proof projection telescope"
+      let signature ← params.mapM (fun x => x.fvarId!.getDecl)
+      let matchWritten : StateT ProofInputs Option (Array FVarId × Array Name) := do
+        let mut index := 0
+        let mut carriers := #[]
+        let mut universes := #[]
+        for decl in signature do
+          if decl.binderInfo == .default then
+            let some (value, type) := written[index]? | failure
+            matchProofType params info.levelParams index decl.type type
+            matchInputTerm decl.fvarId value index
+            let expected := decl.type.consumeMData.headBeta
+            let actual := type.consumeMData.headBeta
+            -- Only the rigid equality head anchors the carrier and its universe. A match
+            -- inside an application of a multiplication or numeral projection cannot do this.
+            if expected.isAppOfArity ``Eq 3 && actual.isAppOfArity ``Eq 3 then
+              if let .fvar carrier := (expected.getArg! 0).consumeMData then
+                carriers := carriers.push carrier
+              if let [Level.succ (Level.param levelName)] := expected.getAppFn.constLevels! then
+                universes := universes.push levelName
+            index := index + 1
+        guard (index == written.size)
+        return (carriers, universes)
+      let some ((carriers, universes), solution) := matchWritten.run {} |
+        throwError "written proof types do not match the projection signature"
+      let levels ← info.levelParams.mapM fun name => do
+        unless universes.contains name do throwError "universe has no written equality anchor"
+        let some (_, level) := solution.levels.find? (·.1 == name) |
+          throwError "universe is not fixed by an independent written type"
+        return level
+      unless native.getAppFn.constLevels! == levels do throwError "different native universes"
+      let mut replacements := #[]
+      let mut evidence := #[]
+      for decl in signature, i in *...signature.size do
+        if i == target.slot then
+          replacements := replacements.push decl.toExpr
+        else
+          let hidden := decl.binderInfo == .implicit ||
+            (decl.binderInfo == .strictImplicit && target.slot < i)
+          unless hidden || decl.binderInfo == .default do
+            throwError "unsupported projection binder"
+          let some (_, value, index) := solution.terms.find? (·.1 == decl.fvarId) |
+            throwError "projection input is not fixed by a written proof"
+          unless (native.getArg! i).consumeMData.equal value do
+            throwError "native projection input differs from the written evidence"
+          if hidden && arguments[i]!.isMVar then
+            let (proof, type) := written[index]!
+            evidence := evidence.push ⟨xs[index]!, arguments[i]!.mvarId!, proof, type⟩
+          replacements := replacements.push value
+      let fix := fun e : Expr =>
+        (e.instantiateLevelParams info.levelParams levels).replaceFVars params replacements
+      let targetType := signature[target.slot]!.type
+      let goal := fix targetType
+      unless rigid goal && goal.getAppArgs.all rigidLocal &&
+          (← isProp goal) do throwError "unsettled projection class goal"
+      let mut predecessors := #[]
+      for decl in signature, i in *...signature.size do
+        unless i == target.slot do
+          let type ← inferType replacements[i]!
+          let expected := fix decl.type
+          unless ← withNewMCtxDepth <| withTransparency .all <| isDefEq expected type do
+            throwError "written projection inputs have different types"
+          if decl.binderInfo.isImplicit && i < target.slot then
+            if decl.type.isSort then
+              unless carriers.contains decl.fvarId do
+                throwError "projection carrier has no written equality anchor"
+            else
+              unless rigid expected && expected.getAppArgs.all rigidLocal &&
+                  (← isClass? expected).isSome do
+                throwError "dependent projection input is not independently fixed"
+              predecessors := predecessors.push (expected, replacements[i]!)
+      let env ← getEnv
+      unless goal.getAppFn.constName? == env.getProjectionStructureName? info.name do
+        throwError "projection class differs from the observed slot"
+      return (goal, evidence, predecessors)
+  -- The symbolic telescope is gone. None of its placeholders can supply an instance.
+  for (goal', value) in predecessors do
+    let site : ChoiceSite := ⟨← mkFreshId, xs[0]!⟩
+    let verdict ← decide (← captureRigidInstance site goal')
+    let display ← ppExpr goal'
+    let .coherent witness := verdict.decision | return {
+      goal
+      constraints := evidence
+      unresolvedPredecessor := some m!"no coherent proof of predecessor {display}" }
+    unless ← withNewMCtxDepth <| withTransparency .all <| isDefEq witness value do
+      return {
+        goal
+        constraints := evidence
+        unresolvedPredecessor := some m!"written dictionary differs for predecessor {display}" }
+  return ⟨goal, evidence, none⟩
+
 -- Only natural type holes may vary. Previous instance arguments must not fix an input, and
 -- neither the result type nor another premise may impose a condition on the dictionary.
 private def inputs (file : FileMap) (f : Syntax) (xs : Array Syntax) (rawApp : Expr)
-    (target : Creation) (finalCtx : MetavarContext) : MetaM (Expr × Array WrittenConstraint) := do
+    (target : Creation) (finalCtx : MetavarContext) : MetaM ReconstructedInputs := do
   unless (xs.push f).all (originalIdent file) do throwError "unsupported written argument"
   let env ← getEnv
   let nativeDecls := [`Lean.Elab.Command.elabDeclaration]
@@ -230,14 +400,18 @@ private def inputs (file : FileMap) (f : Syntax) (xs : Array Syntax) (rawApp : E
     unless (macroAttribute.getEntries env kind).isEmpty &&
         (Term.termElabAttribute.getEntries env kind).map (·.declName) == [builtin] do
       throwError "unsupported application dispatch"
-  let .const name [] := rawApp.getAppFn | throwError "unsupported or polymorphic callee"
-  unless (← resolveGlobalConstNoOverload f) == name do throwError "callee differs from source"
+  let .const name levels := rawApp.getAppFn | throwError "unsupported callee"
+  unless !(← getLCtx).decls.toArray.any (fun d => d.any (·.userName == f.getId)) &&
+      (← resolveGlobalConstNoOverload f) == name do throwError "callee differs from source"
   let info ← getConstInfo name
-  unless info.levelParams.isEmpty && !Lean.Elab.Term.elabAsElim.hasTag env name &&
-      (env.getProjectionFnInfo? name).isNone &&
+  unless !Lean.Elab.Term.elabAsElim.hasTag env name &&
       !Lean.Elab.Term.hasElabWithoutExpectedType env name &&
       !(← isRec name) && !isCasesOnRecursor env name && !isBRecOnRecursor env name &&
       !isRecOnRecursor env name do throwError "unsupported callee"
+  if let some projection := env.getProjectionFnInfo? name then
+    unless !levels.isEmpty && !info.levelParams.isEmpty do throwError "unsupported callee"
+    return ← proofProjectionInputs xs rawApp target finalCtx info projection
+  unless levels.isEmpty && info.levelParams.isEmpty do throwError "unsupported polymorphic callee"
   let mut ty := info.type
   let mut holes : Array MVarId := #[]
   let mut evidence := #[]
@@ -287,7 +461,7 @@ private def inputs (file : FileMap) (f : Syntax) (xs : Array Syntax) (rawApp : E
     item.hole.assign item.type
   let goal ← instantiateMVars template
   unless rigid goal do throwError "incomplete original goal"
-  return (goal, evidence)
+  return ⟨goal, evidence, none⟩
 
 private def rootValue? (state : Command.State) (owner : Option Name) : Option Expr := do
   match ← state.env.checked.get.find? (← owner) with
@@ -317,18 +491,21 @@ private def check (file : FileMap) (src : Syntax) (ci : ContextInfo) (term : Ter
     withEnv ctx.env <| withOptions (fun _ => ctx.opts.setBool `trace.Elab.app.args false) <|
         withMCtx ctx.mctx <| withLCtx c.decl.lctx c.decl.localInstances do
       if ← c.id.isAssignedOrDelayedAssigned then throwError "instance already assigned at creation"
-      let (fixed, evidence) ← inputs file f args term.expr c ci.mctx
+      let replay ← inputs file f args term.expr c ci.mctx
+      let fixed := replay.goal
       unless (← withTransparency .all (isDefEq fixed goal)) do throwError "native goal differs"
       Meta.check dictionary
       unless ← withTransparency .all (isDefEq (← inferType dictionary) fixed) do
         throwError "native dictionary has a different type"
+      if let some reason := replay.unresolvedPredecessor then
+        return { base with constraints := replay.constraints, decision := .unknown reason }
       let verdict ← decide (← captureRigidInstance site fixed)
       if verdict.decision matches .noInterpretation then throwError "native completion was omitted"
       if let .coherent witness := verdict.decision then
         unless ← withTransparency .all (isDefEq witness dictionary) do
           throwError "native dictionary differs from the checked result"
       return { base with
-        constraints := evidence, decision := verdict.decision
+        constraints := replay.constraints, decision := verdict.decision
         prerequisiteConflict := verdict.prerequisiteConflict }
   catch ex =>
     if ex.isInterrupt then throw ex
