@@ -8,6 +8,7 @@ module
 public meta import Mathlib.Lean.Elab.PriorityIndependent.Aliases
 public meta import Mathlib.Lean.Elab.PriorityIndependent.Producers
 public meta import Mathlib.Tactic.Translate.ToDual
+meta import Lean.Elab.Declaration
 meta import Lean.Util.Sorry
 
 /-!
@@ -18,6 +19,10 @@ bounded reader supports one plain `to_dual` attribute on a named instance, defin
 abbreviation. The attribute must name its new target explicitly or say `self`. A `self` command
 can record the primary declaration but has no translated declaration to record. Neither kind of
 receipt certifies coverage of choices inside the declaration or the translation.
+
+The standalone `attribute [to_dual self]` check verifies registrations on named existing
+declarations, including nested named reorders. It checks the dictionary entries and native
+frontend evidence without certifying later uses of the translation.
 -/
 
 public meta section
@@ -89,6 +94,27 @@ private def handlerRef : String :=
   "_private.Mathlib.Tactic.Translate.ToDual.0.Mathlib.Tactic.ToDual." ++
     "initFn._@.Mathlib.Tactic.Translate.ToDual.1319075495._hygCtx._hyg.2"
 
+private def leadingReplay (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
+    (extent : Syntax.Range) (p : Parser.ParserFn) : Parser.ParserState :=
+  (Parser.withPosition { fn := p }).fn.run input pmctx (Parser.getTokenTable pmctx.env)
+    { cache := Parser.initCacheForInput input.inputString, pos := extent.start,
+      lhsPrec := Parser.maxPrec }
+
+-- A category can have unindexed leading parsers that do not accept this occurrence.
+private def uniqueLeadingSyntax (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
+    (candidates : List (Parser.Parser × Nat)) (stx : Syntax) (extent : Syntax.Range) : Bool :=
+  !(leadingReplay input pmctx extent fun c s => Id.run do
+    let mut found := false
+    for (parser, _) in candidates do
+      let parsed := parser.fn c { s with lhsPrec := Parser.maxPrec }
+      unless parsed.recoveredErrors.isEmpty do return s.mkError "recovered parser"
+      if parsed.hasError then continue
+      let #[candidate] := parsed.stxStack.extract 0 2 | return s.mkError "invalid syntax stack"
+      unless !found && candidate == stx && candidate.getRange? == some extent do
+        return s.mkError "competing parser"
+      found := true
+    return if found then s else s.mkError "missing parser").hasError
+
 private def trustedAttribute (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
     (attr : Syntax) : Bool := Id.run do
   let env := pmctx.env
@@ -98,19 +124,16 @@ private def trustedAttribute (input : Parser.InputContext) (pmctx : Parser.Parse
       impl.ref.toString == handlerRef &&
       (macroAttribute.getEntries env ``ToDual.to_dual).isEmpty do return false
   let some category := Parser.getParserCategory? env `attr | return false
-  unless category.tables.leadingParsers.isEmpty && category.tables.trailingParsers.isEmpty &&
-      category.tables.trailingTable.isEmpty && category.kinds.contains ``ToDual.to_dual do
+  unless category.tables.trailingParsers.isEmpty && category.tables.trailingTable.isEmpty &&
+      category.kinds.contains ``ToDual.to_dual do
     return false
-  let [(parser, _)] := category.tables.leadingTable.getD `to_dual [] | return false
+  let candidates := category.tables.leadingParsers ++ category.tables.leadingTable.getD `to_dual []
   let some range := sourceRange? input attr | return false
-  let run := fun (p : Parser.ParserFn) =>
-    let result := (Parser.withPosition { fn := p }).fn.run input pmctx (Parser.getTokenTable env) {
-      cache := Parser.initCacheForInput input.inputString, pos := range.start,
-      lhsPrec := Parser.maxPrec }
-    !result.hasError && result.recoveredErrors.isEmpty &&
-      result.stxStack.extract 0 2 == #[attr] &&
-      (result.stxStack.extract 0 2)[0]?.bind Syntax.getRange? == some range
-  return run parser.fn && run (Parser.evalParserConst ``ToDual.to_dual)
+  unless uniqueLeadingSyntax input pmctx candidates attr range do return false
+  let native := leadingReplay input pmctx range (Parser.evalParserConst ``ToDual.to_dual)
+  return !native.hasError && native.recoveredErrors.isEmpty &&
+    native.stxStack.extract 0 2 == #[attr] &&
+    (native.stxStack.extract 0 2)[0]?.bind Syntax.getRange? == some range
 
 private def sameConstant (a b : ConstantInfo) : Bool :=
   a.name == b.name && a.levelParams == b.levelParams && a.type.equal b.type &&
@@ -323,11 +346,168 @@ private partial def dualWitness (input : Parser.InputContext) (site : Producer.S
       children.any (dualWitness input site attr ref tgt fresh agrees ctx? invoked)
   | .hole _ => false
 
-private def preservesOtherTranslations (before after : Environment) (src tgt : Name) : Bool :=
+private def preservesTranslationsExcept (before after : Environment) (skip : Name → Bool) : Bool :=
   let unchanged := fun env (name, metadata) =>
-    name == src || name == tgt || (translation? env name).any (sameMetadata metadata)
+    skip name || (translation? env name).any (sameMetadata metadata)
   (ToDual.translations.getState before).get.toList.all (unchanged after) &&
     (ToDual.translations.getState after).get.toList.all (unchanged before)
+
+private def preservesOtherTranslations (before after : Environment) (src tgt : Name) : Bool :=
+  preservesTranslationsExcept before after (fun name => name == src || name == tgt)
+
+private def writtenToken (input : Parser.InputContext) (stx : Syntax) (token : String) : Bool :=
+  stx.isToken token && (stx.getHeadInfo matches .original ..) &&
+    (sourceRange? input stx).any fun r =>
+      String.Pos.Raw.extract input.inputString r.start r.stop == token
+
+private def standaloneSelf? (input : Parser.InputContext) (stx : Syntax) :
+    Option (Syntax × Option (TSyntax `translateReorder) × Array Syntax) := do
+  guard <| stx.isOfKind ``Parser.Command.«attribute» && stx.getNumArgs == 5 &&
+    writtenToken input stx[0] "attribute" && writtenToken input stx[1] "[" &&
+    writtenToken input stx[3] "]"
+  let #[entry] := stx[2].getSepArgs | none
+  guard <| entry.isOfKind ``Parser.Term.attrInstance && entry[0][0].isNone
+  let attr := entry[1]
+  guard <| attr.isOfKind ``ToDual.to_dual && writtenToken input attr[0] "to_dual" && attr[1].isNone
+  let args := attr[2]
+  guard <| args.isOfKind ``Translate.attrArgs && writtenToken input args[0][0][0][0] "self" &&
+    args[2].isNone && args[3].isNone
+  let reorder ← match args[1].getArgs with
+    | #[] => pure none
+    | #[item] =>
+      if let `(Translate.bracketedOption| (reorder := $reorder)) := item then
+        some (some reorder)
+      else none
+    | _ => none
+  let names := stx[4].getArgs
+  guard <| !names.isEmpty
+  return (attr, reorder, names)
+
+private def nativeAttributeCommand (input : Parser.InputContext)
+    (pmctx : Parser.ParserModuleContext) (stx : Syntax) (extent : Syntax.Range) : Bool := Id.run do
+  let env := pmctx.env
+  let kind := ``Parser.Command.«attribute»
+  let some cat := Parser.getParserCategory? env `command | return false
+  unless cat.kinds.contains ``Parser.Command.«in» && cat.tables.trailingParsers.isEmpty &&
+      (macroAttribute.getEntries env kind).isEmpty do return false
+  for (key, parsers) in cat.tables.trailingTable do
+    unless key == `in && parsers.length == 1 do return false
+  let [handler] := commandElabAttribute.getEntries env kind | return false
+  unless handler.isBuiltin && handler.declName == ``Command.elabAttr do return false
+  let candidates := cat.tables.leadingParsers ++ cat.tables.leadingTable.getD `attribute []
+  return uniqueLeadingSyntax input pmctx candidates stx extent
+
+private initialize stockToDual : AttributeImpl ← getBuiltinAttributeImpl `to_dual
+
+private unsafe def stockImplementationImpl (impl : AttributeImpl) : Bool :=
+  impl.ref == stockToDual.ref && ptrAddrUnsafe impl.add == ptrAddrUnsafe stockToDual.add &&
+    ptrAddrUnsafe impl.erase == ptrAddrUnsafe stockToDual.erase
+
+@[implemented_by stockImplementationImpl]
+private opaque stockImplementation (impl : AttributeImpl) : Bool
+
+private def sameAttributeScope (a b : Command.Scope) : Bool :=
+  a.header == b.header && a.opts == b.opts && a.currNamespace == b.currNamespace &&
+  a.openDecls == b.openDecls && a.levelNames == b.levelNames && a.varUIds == b.varUIds &&
+  a.varDecls == b.varDecls && a.attrs == b.attrs && a.isPublic == b.isPublic &&
+  a.isMeta == b.isMeta && a.isNoncomputable == b.isNoncomputable
+
+private partial def standaloneDualWitness (input : Parser.InputContext) (site : Producer.Site)
+    (scope : Command.Scope) (stx attr : Syntax) (src : Name) (agrees : Environment → Bool) :
+    InfoTree → Bool
+  | .context (.commandCtx ctx) (.node (.ofCommandInfo ci) children) =>
+    ctx.env.mainModule == site.moduleName && ctx.fileMap.source == input.inputString &&
+      ctx.currNamespace == scope.currNamespace && ctx.openDecls == scope.openDecls &&
+      ctx.options == scope.opts && ci.elaborator == ``Command.elabAttr && ci.stx == stx &&
+      ci.stx.getRange? == stx.getRange? &&
+      children.any (dualWitness input site attr attr[0] src false agrees (some ctx))
+  | .context _ child => standaloneDualWitness input site scope stx attr src agrees child
+  | _ => false
+
+-- Native argument elaboration uses the first matching telescope name. Require a unique binding
+-- at every written level before replaying the same typed reorder computation.
+private partial def unambiguousNamedReorder (input : Parser.InputContext)
+    (reordering : TSyntax `translateReorder) (xs : Array Expr) : MetaM Bool := do
+  let `(translateReorder| $[$parts],*) := reordering | return false
+  let argNames ← xs.mapM (·.fvarId!.getUserName)
+  for part in parts do
+    let `(Translate.reorderPart| $[$cycle]* $[($inside?)]?) := part | return false
+    for raw in cycle do
+      let some (name, _) := writtenIdent? input raw | return false
+      let #[j] := (Array.range argNames.size).filter (fun i => argNames[i]! == name) | return false
+      if let some inside := inside? then
+        let type ← inferType xs[j]!
+        let okay ← withReducible <| forallTelescopeReducing type fun ys _ =>
+          unambiguousNamedReorder input inside ys
+        unless okay do return false
+  return true
+
+/-- Check a standalone native `attribute [to_dual self]` registration. A successful check covers
+only the metadata added for the named existing declarations. In particular, there are no kernel
+outputs and no receipt for future uses of the translation or a child under `in`. -/
+def isCheckedToDualSelfAttribute (input : Parser.InputContext) (initial : Parser.ModuleParserState)
+    (stx : Syntax) (before after : Command.State) (obs : Producer.Observation) :
+    CommandElabM Bool := do
+  let some (attr, writtenReorder, names) := standaloneSelf? input stx | return false
+  let some scope := before.scopes.head? | return false
+  let some extent := sourceRange? input stx | return false
+  let pmctx : Parser.ParserModuleContext :=
+    ⟨before.env, scope.opts, scope.currNamespace, scope.openDecls⟩
+  unless !initial.recovering && initial.pos ≤ extent.start && !Elab.async.get scope.opts &&
+      after.infoState.enabled && (Producer.commandErrors after).isEmpty &&
+      before.scopes.length == after.scopes.length &&
+      (before.scopes.zip after.scopes).all (fun (a, b) => sameAttributeScope a b) &&
+      nativeAttributeCommand input pmctx stx extent && trustedAttribute input pmctx attr do
+    return false
+  let .ok priorImpl := getAttributeImpl before.env `to_dual | return false
+  let .ok laterImpl := getAttributeImpl after.env `to_dual | return false
+  unless stockImplementation priorImpl && stockImplementation laterImpl do return false
+  let .ok actual := Producer.observe stx before.env after.env | return false
+  unless obs.site == actual.site && obs.outputs.isEmpty && actual.outputs.isEmpty do return false
+  try
+    let mut predicted := before.env
+    let mut checked : Array Name := #[]
+    for id in names do
+      let some (name, _) := writtenIdent? input id | return false
+      let [(src, [])] := ResolveName.resolveGlobalName before.env scope.opts scope.currNamespace
+        scope.openDecls name | return false
+      let some ci := before.env.checked.get.find? src | return false
+      unless !isPrivateName src && !checked.contains src && (translation? before.env src).isNone &&
+          !(ci matches .inductInfo _) && !isStructure before.env src && !ci.type.hasMVar &&
+          !ci.type.hasSorry && (after.env.checked.get.find? src).any (sameConstant ci) do
+        return false
+      let computed ← withScope (fun _ => scope) <| withEnv predicted do
+        let cfg ← liftCoreM <| Translate.elabTranslationAttr src attr
+        unless cfg.self && cfg.existing && !cfg.none && !cfg.trace && cfg.attrs.isEmpty &&
+            cfg.doc.isNone && cfg.rename.isEmpty && cfg.dontTranslate.isEmpty &&
+            cfg.relevantArg?.isNone && cfg.target.isAnonymous && cfg.ref == attr[0] do
+          return none
+        let tgt ← liftCoreM <| Translate.targetName ToDual.data cfg src
+        unless tgt == src do return none
+        liftTermElabM do
+          if let some reorder := writtenReorder then
+            let unique ← forallTelescope ci.type fun xs _ =>
+              unambiguousNamedReorder input reorder xs
+            unless unique do
+              return none
+          let options := fun (opts : Lean.Options) => opts
+            |>.setBool `linter.translateReorder false |>.setBool `linter.translateRedundant false
+          let (reorder, relevant) ← withOptions options <|
+            Translate.checkExistingType ToDual.data src src cfg
+          return some (⟨src, reorder, relevant⟩ : Translate.TranslationInfo)
+      let some metadata := computed | return false
+      unless (translation? after.env src).any (sameMetadata metadata) do return false
+      let agrees := fun env => (env.checked.get.find? src).any (sameConstant ci) &&
+        (translation? env src).any (sameMetadata metadata)
+      let witness := standaloneDualWitness input obs.site scope stx attr src agrees
+      unless after.infoState.trees.any witness do
+        return false
+      predicted := ToDual.translations.addEntry predicted (src, metadata)
+      checked := checked.push src
+    return preservesTranslationsExcept predicted after.env (fun _ => false)
+  catch ex =>
+    if ex.isInterrupt then throw ex
+    return false
 
 -- Reconstruct only the data of a theorem alias and its translation. This does not run a
 -- translation attribute, elaborate a term, or accept auxiliary declarations from it.

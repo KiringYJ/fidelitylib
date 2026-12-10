@@ -80,3 +80,64 @@ run_cmd do
     @[to_dual self (reorder := first second)]
     private abbrev hiddenControl (first second : Nat) : Nat := first + second
   "# none
+
+
+private meta def checkSelfAttribute (source : String) (expected : Bool) : CommandElabM Unit := do
+  let input := Parser.mkInputContext source "<standalone dual attribute>"
+  let opts := Elab.async.set (← getOptions) false
+  let opts := opts.setBool `linter.translateRedundant false |>.setBool `linter.translateReorder false
+  let visit : FrontendM Unit := do
+    repeat
+      let before ← getCommandState
+      let initial := (← get).parserState
+      if ← processCommand then throw <| IO.userError "missing standalone attribute"
+      let stx := (← get).commands.back!
+      let after ← getCommandState
+      if let some err := (Producer.commandErrors after)[0]? then
+        throw <| IO.userError (← err.toString)
+      unless stx.isOfKind ``Parser.Command.«attribute» || stx.isOfKind ``Parser.Command.«in» do
+        continue
+      let observation ← IO.ofExcept <| Producer.observe stx before.env after.env
+      let check := fun state => runCommandElabM <|
+        Translations.isCheckedToDualSelfAttribute input initial stx before state observation
+      unless (← check after) == expected do
+        throw <| IO.userError "wrong standalone dual attribute classification"
+      if expected then
+        let missing := { after with infoState := { after.infoState with trees := {} } }
+        if ← check missing then throw <| IO.userError "accepted missing native attribute evidence"
+        if ← check { after with env := before.env } then
+          throw <| IO.userError "accepted missing translation metadata"
+      break
+  let state := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
+  discard <| visit.run ⟨input⟩ |>.run { commandState := state, parserState := {}, cmdPos := 0 }
+
+run_cmd do
+  checkSelfAttribute r#"
+    public section
+    abbrev ReceiptFixture.firstSelf (first : Nat) : Nat := first
+    abbrev ReceiptFixture.secondSelf (second : Nat) : Nat := second
+    attribute [to_dual self] ReceiptFixture.firstSelf ReceiptFixture.secondSelf
+  "# true
+  checkSelfAttribute r#"
+    public section
+    abbrev ReceiptFixture.nestedSelf (map : (x y : Nat) → Nat) : Nat := map 0 0
+    attribute [to_dual self (reorder := map (x y))] ReceiptFixture.nestedSelf
+  "# true
+  checkSelfAttribute r#"
+    public section
+    abbrev ReceiptFixture.wrappedSelf (first : Nat) : Nat := first
+    set_option pp.universes true in attribute [to_dual self] ReceiptFixture.wrappedSelf
+  "# false
+
+section
+
+local syntax (priority := low) "to_dual" " self" : attr
+
+run_cmd do
+  checkSelfAttribute r#"
+    public section
+    abbrev ReceiptFixture.competingSelf (first : Nat) : Nat := first
+    attribute [to_dual self] ReceiptFixture.competingSelf
+  "# false
+
+end
