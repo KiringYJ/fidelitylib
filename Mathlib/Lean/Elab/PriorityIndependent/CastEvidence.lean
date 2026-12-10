@@ -26,8 +26,11 @@ open Lean Meta Elab Term
 
 /-- A premise slot in the telescope of the chosen parent instance. -/
 structure CastPremiseStep where
+  /-- The declaration name or local free-variable identifier of the parent instance. -/
   candidate : String
+  /-- Whether the parent instance comes from the local context. -/
   isLocal : Bool
+  /-- The argument index of the premise in the parent instance's telescope. -/
   argument : Nat
   deriving ToJson
 
@@ -38,30 +41,47 @@ private def premisePath (w : PrerequisiteOutcome) : List CastPremiseStep :=
 
 /-- A dictionary retained from a jointly admissible cast branch. -/
 structure CastPremiseEvidence where
+  /-- The sequence of premise slots from the cast query to this dictionary. -/
   path : List CastPremiseStep
+  /-- The rendered dictionary expression. -/
   value : String
+  /-- The rendered type of the dictionary. -/
   type : String
   deriving ToJson
 
 /-- A completed cast and the instance route that produced it. -/
 structure CastBranchEvidence where
+  /-- The names of the successive coercion choices in this branch. -/
   route : List String
+  /-- The rendered cast expression produced by this branch. -/
   value : String
+  /-- The rendered type of the cast expression. -/
   type : String
+  /-- The dictionaries completed jointly with this cast. -/
   prerequisites : Array CastPremiseEvidence
   deriving ToJson
 
 /-- The types and native result at the original ascription. -/
 structure CastCaptureEvidence where
+  /-- The elaboration key for the original ascription. -/
   occurrence : String
+  /-- The rendered type of the operand. -/
   source : String
+  /-- The rendered target type written in the ascription. -/
   target : String
+  /-- Whether the original environment used exporting visibility. -/
   exporting : Bool
+  /-- The namespace active at the ascription. -/
   currNamespace : String
+  /-- The rendered open declarations active at the ascription. -/
   openDecls : List String
+  /-- Local declarations as triples of free-variable identifier, user name and rendered type. -/
   locals : Array (String × String × String)
+  /-- Local instances as pairs of free-variable identifier and class name. -/
   localInstances : Array (String × String)
+  /-- The rendered result selected by Lean's stock coercion elaborator. -/
   native : String
+  /-- The completed branches in the bounded comparison of registered routes. -/
   outcomes : Array CastBranchEvidence
 
 instance : ToJson CastCaptureEvidence where
@@ -77,18 +97,28 @@ instance : ToJson CastCaptureEvidence where
 
 /-- The two completed branches that disagree at a common instance premise. -/
 structure CastPremiseConflict where
+  /-- The premise path shared by the conflicting dictionaries. -/
   path : List CastPremiseStep
+  /-- The zero-based index of the first branch in the capture's outcomes. -/
   left : Nat
+  /-- The zero-based index of the second branch in the capture's outcomes. -/
   right : Nat
   deriving ToJson
 
 /-- The registered comparison and the strict ambient verdict at the same ascription. -/
 structure CastVerdictEvidence where
+  /-- The elaboration key shared with the capture at this ascription. -/
   occurrence : String
+  /-- Verdict for the bounded comparison of registered routes. -/
   outcome : String
+  /-- The emitted ambiguity diagnostic, when the registered comparison rejects the cast. -/
   diagnostic : Option String
+  /-- The conflicting premise when two branches disagree at the same instance query. -/
   prerequisite : Option CastPremiseConflict
+  /-- Verdict for the full ambient scope. Two admissible registered witnesses suffice
+  to establish ambiguity. -/
   ambient : String
+  /-- The reason ambient coverage remains unknown, when applicable. -/
   ambientDiagnostic : Option String
 
 instance : ToJson CastVerdictEvidence where
@@ -100,7 +130,10 @@ instance : ToJson CastVerdictEvidence where
 /-- Evidence emitted by the scoped rational ascription handler. -/
 structure CastHandoff where
   private mk ::
+  /-- The source scope, native result and registered outcomes stored at the
+  ascription's byte span. -/
   capture : CastCaptureEvidence
+  /-- Both verdicts for the same source occurrence. -/
   verdict : CastVerdictEvidence
   deriving TypeName
 

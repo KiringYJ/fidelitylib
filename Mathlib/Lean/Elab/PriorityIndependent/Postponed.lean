@@ -33,26 +33,43 @@ open Lean Elab Command Meta Term
 
 /-- A later source identifier and the leading implicit parameter its type independently fixes. -/
 structure LaterArgument where
+  /-- Metavariable for the implicit type parameter fixed by this argument. -/
   hole : MVarId
+  /-- Zero-based index of that parameter among the leading implicit arguments. -/
   parameterIndex : Nat
+  /-- Inclusive UTF-8 byte offset of the written argument in the frontend input. -/
   startByte : Nat
+  /-- Exclusive UTF-8 byte offset of the written argument in the frontend input. -/
   endByte : Nat
+  /-- Value resolved from the written identifier without an expected type. -/
   value : Expr
+  /-- Independently inferred type of the value, used to assign `hole`. -/
   type : Expr
   deriving Inhabited
 
 /-- The creation snapshot, independently resolved inputs, and completed native application. -/
 structure CheckedApplication where
+  /-- Source occurrence of the checked application. -/
   site : ChoiceSite
+  /-- Exact synthetic instance metavariable that was postponed. -/
   mvarId : MVarId
+  /-- Metavariable context captured after allocation and before the first synthesis attempt. -/
   originalMCtx : MetavarContext
+  /-- Original declaration of `mvarId`, including its type, local context, and local instances. -/
   original : MetavarDecl
+  /-- Whether the environment was exporting when the instance metavariable was created. -/
   isExporting : Bool
+  /-- Written arguments and their independently resolved types in source order. -/
   laterArguments : Array LaterArgument
+  /-- Zero-based position of the instance argument in the completed application. -/
   dictionaryIndex : Nat
+  /-- Instance goal after applying the independently established type constraints. -/
   goal : Expr
+  /-- Dictionary from the coherent replay. -/
   dictionary : Expr
+  /-- Dictionary inserted by native elaboration of the application. -/
   nativeDictionary : Expr
+  /-- Completed application returned by native elaboration. -/
   value : Expr
 
 private def rigid (e : Expr) : Bool :=
@@ -266,8 +283,11 @@ def checkedDefinitions (env : Environment) : Array NativeInstances.CheckedDefini
 
 /-- A successful postponement joined to the actual declaration and its inserted dictionary. -/
 structure CheckedPostponement where
+  /-- Receipt for the native declaration containing the checked application. -/
   definition : NativeInstances.CheckedDefinition
+  /-- Postponement and replay evidence for the declaration's application. -/
   application : CheckedApplication
+  /-- Dictionary found in the value of the actual native declaration. -/
   definitionDictionary : Expr
 
 private initialize postponedExt : EnvExtension (Array CheckedPostponement) ←
@@ -307,6 +327,7 @@ def hasTrustedDefinitionDispatch (env : Environment) (stx : Syntax) : Bool := Id
     macros ``Parser.Command.declaration ==
       [`Lean.Elab.Tactic.Do.expandDefContract, `Lean.Elab.Command.expandNamespacedDeclaration]
 
+/-- Elaborate a selected definition and record its independently checked postponement. -/
 @[command_elab checkedPostponedDefinition]
 def elabCheckedPostponedDefinition : CommandElab := fun stx => do
   let some rhs := checkedDefinitionSite? stx |

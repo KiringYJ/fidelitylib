@@ -32,10 +32,15 @@ open Lean Elab Command Meta
 
 /-- A checked declaration and the half-open byte range of its native instance application. -/
 structure CheckedDefinition where
+  /-- Kernel name of the definition produced by the checked source command. -/
   declaration : Name
+  /-- First UTF-8 byte of the checked right-hand-side occurrence in the frontend input. -/
   startByte : Nat
+  /-- Byte immediately after the checked occurrence. -/
   endByte : Nat
+  /-- Type of the resulting kernel definition, retained for comparison with the producer. -/
   type : Expr
+  /-- Body of the resulting kernel definition, including the native dictionary. -/
   value : Expr
   deriving Inhabited
 
@@ -240,6 +245,7 @@ def hasTrustedDefinitionDispatch (env : Environment) (stx : Syntax) : Bool := Id
     macros ``Parser.Command.declaration ==
       [`Lean.Elab.Tactic.Do.expandDefContract, `Lean.Elab.Command.expandNamespacedDeclaration]
 
+/-- Record the checked definition and the source identifier that triggers instance synthesis. -/
 @[command_elab checkedInstanceDefinition] def elabInstanceDefinition : CommandElab := fun stx => do
   let some rhs := checkedDefinitionSite? stx |
     throwError "priority-independent native instance: expected a source definition"

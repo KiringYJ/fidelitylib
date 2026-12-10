@@ -36,13 +36,18 @@ open Lean Meta Elab Term
 
 /-- An occurrence in the current elaboration. Its key is local to this audit run. -/
 structure ChoiceSite where
+  /-- The identifier shared by the capture and verdict within this elaboration. -/
   key : Name
+  /-- The syntax at which the choice was requested. -/
   ref : Syntax
 
 /-- An ascription before Lean inserts the outer coercion. -/
 structure CastSite extends ChoiceSite where
+  /-- The elaborated operand before the outer coercion is inserted. -/
   operand : Expr
+  /-- The inferred type of the operand before coercion. -/
   source : Expr
+  /-- The specified type to which the operand is to be coerced. -/
   target : Expr
 
 /-- Elaborate the type and operand once, following Lean's type ascription elaborator. -/
@@ -73,6 +78,7 @@ structure PrerequisiteOutcome where
 
 /-- A completed interpretation and the instance path that produced it. -/
 structure ChoiceOutcome where
+  /-- The recorded candidate names along the branch, in selection order. -/
   route : List Name
   /-- The resulting value after branch-local constraints have been solved. -/
   value : Expr
@@ -83,8 +89,11 @@ structure ChoiceOutcome where
 
 /-- Branch evidence captured in the live elaboration context of a choice. -/
 structure ChoiceCapture where
+  /-- The occurrence and syntax shared by all branches in this capture. -/
   site : ChoiceSite
+  /-- The interpretations whose search branches completed. -/
   outcomes : Array ChoiceOutcome
+  /-- The first reason an exclusion, branch completion, or search bound remains unresolved. -/
   incomplete : Option MessageData
 
 private structure SearchState where
@@ -343,7 +352,9 @@ inductive ChoiceDecision where
 /-- A decision attached to the same key as its capture. -/
 structure ChoiceVerdict where
   private mk ::
+  /-- The occurrence identifier from the checked capture. -/
   key : Name
+  /-- The result of validating and comparing the outcomes in that capture. -/
   decision : ChoiceDecision
   /-- The disagreeing prerequisites when they witness the ambiguity. -/
   prerequisiteConflict : Option (PrerequisiteOutcome × PrerequisiteOutcome)

@@ -66,7 +66,9 @@ private structure Deprecation where
 
 /-- The original attribute and its explicit target. An omitted target denotes `self`. -/
 structure Dual where
+  /-- The original `to_dual` attribute syntax with its UTF-8 byte range in the command. -/
   attr : Syntax
+  /-- The original target identifier and its byte range, when the attribute names a new theorem. -/
   target : Option Syntax
 
 private inductive Modifier where

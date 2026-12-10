@@ -36,40 +36,66 @@ open Lean Elab Command Meta
 
 /-- A written argument whose independently resolved carrier determines an implicit input. -/
 structure WrittenConstraint where
+  /-- Source identifier whose type supplies the constraint. -/
   ref : Syntax
+  /-- Implicit type metavariable constrained by the identifier. -/
   hole : MVarId
+  /-- Local variable or global constant obtained by independently resolving the identifier. -/
   value : Expr
+  /-- Type of `value` used to instantiate `hole`. -/
   type : Expr
 
 /-- Native creation and completion of the same metavariable at a zero-based application slot. -/
 structure Observation where
+  /-- Source application and occurrence key derived from the allocated metavariable's name. -/
   site : ChoiceSite
+  /-- Zero-based argument position in the elaborated application, including implicit binders. -/
   slot : Nat
+  /-- Enclosing declaration recorded in the application's term information, when available. -/
   parentDecl? : Option Name
+  /-- Environment, options and contexts saved when Lean traced the new argument. -/
   origin : MessageDataContext
+  /-- Dictionary metavariable shared by the creation trace and retained application slot. -/
   mvarId : MVarId
+  /-- Declaration of `mvarId` at creation, including its open goal and local instances. -/
   original : MetavarDecl
+  /-- Native application instantiated in the retained term information's final context. -/
   application : Expr
+  /-- Type of the dictionary slot after applying the native elaborator's assignments. -/
   goal : Expr
+  /-- Value of the native slot obtained from its final metavariable assignment. -/
   dictionary : Expr
+  /-- Later written arguments verified as independent inputs to the replayed instance goal. -/
   constraints : Array WrittenConstraint
+  /-- Checker's verdict for this individual slot, including any reason it remains unresolved. -/
   decision : ChoiceDecision
+  /-- Pair of completed recursive dictionaries witnessing ambiguity at a shared prerequisite. -/
   prerequisiteConflict : Option (PrerequisiteOutcome × PrerequisiteOutcome)
 
 /-- Independent slot inventory from the native application and its telescope, without traces. -/
 structure NativeSlot where
+  /-- Source syntax of the application containing the instance binder. -/
   ref : Syntax
+  /-- First UTF-8 byte of the application in the frontend input. -/
   startByte : Nat
+  /-- Byte immediately after the application in the frontend input. -/
   endByte : Nat
+  /-- Zero-based position of the instance binder in the full application spine. -/
   slot : Nat
+  /-- Enclosing declaration named by the retained term information, when available. -/
   parentDecl? : Option Name
+  /-- Metavariable identifier when the retained argument still has the form `?m`. -/
   mvarId? : Option MVarId
+  /-- Argument expression after instantiating assignments from the retained native context. -/
   dictionary : Expr
 
 /-- Source applications with unavailable or non-unique evidence cannot certify a slot. -/
 structure Report where
+  /-- Instance slots found by inspecting the retained native applications and their telescopes. -/
   slots : Array NativeSlot := #[]
+  /-- Slots joined to a unique native allocation, together with their individual verdicts. -/
   observations : Array Observation := #[]
+  /-- Source locations and reasons for missing, conflicting or unsupported evidence. -/
   unresolved : Array (Syntax × String) := #[]
 
 private structure Creation where

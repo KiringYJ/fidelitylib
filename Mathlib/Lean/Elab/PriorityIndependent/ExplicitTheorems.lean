@@ -35,11 +35,17 @@ open Lean Elab Command
 
 /-- Declaration produced by a successfully kernel-checked explicit theorem command. -/
 structure CheckedTheorem where
+  /-- Kernel name of the theorem added by this command. -/
   declaration : Name
+  /-- First UTF-8 byte of the theorem's written name in the frontend input. -/
   startByte : Nat
+  /-- Byte immediately after the theorem's written name. -/
   endByte : Nat
+  /-- Complete statement, including its telescope, checked against the kernel declaration. -/
   type : Expr
+  /-- Proof term checked against both the statement and the proof stored by the kernel. -/
   value : Expr
+  /-- Universe parameter names in their declared order. -/
   levelParams : List Name
   deriving Inhabited
 
@@ -75,6 +81,7 @@ def explicitBody : Parser.Parser where
     { r with cache.tokenCache := s.cache.tokenCache }
 
 open PrettyPrinter.Formatter Syntax.MonadTraverser in
+/-- Format the original identifiers and delimiters of the explicit theorem body in order. -/
 @[combinator_formatter explicitBody] def explicitBody.formatter : PrettyPrinter.Formatter := do
   let body ← getCur
   visitArgs <| body.getArgs.size.forM fun _ _ => do
@@ -84,6 +91,7 @@ open PrettyPrinter.Formatter Syntax.MonadTraverser in
     else
       visitAtom .anonymous
 
+/-- Treat the token-delimited theorem body as one unit in the enclosing command grammar. -/
 @[combinator_parenthesizer explicitBody] def explicitBody.parenthesizer :
     PrettyPrinter.Parenthesizer :=
   PrettyPrinter.Parenthesizer.visitToken
@@ -254,6 +262,7 @@ private partial def declarationBody (ctx : Context) : Read (Expr × Expr × List
   let proof ← expression { ctx with allowPrivate := true }
   return (statement, proof, [])
 
+/-- Construct the statement and proof from the written telescope and record the checked theorem. -/
 @[command_elab explicitTheorem] def elabExplicitTheorem : CommandElab := fun stx => do
   let some id := checkedTheoremSite? stx | throwError "expected an original explicit theorem"
   unless hasTrustedTheoremDispatch (← getEnv) stx do
