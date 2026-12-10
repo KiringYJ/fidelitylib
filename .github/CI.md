@@ -111,14 +111,15 @@ in the [priority-independent elaboration issue](https://github.com/KiringYJ/fide
 
 ## Priority-independence evidence
 
-CI requires complete evidence for the audited-definition pilot, `Mathlib.Algebra.Algebra.Field`
-and the paired `Data.Set.Accumulate` and `Data.Set.Dissipate` forwarding modules. For the last two,
-the replay checks the original deprecation directive against the module metadata it wrote.
-The driver regenerates the tracked Lean worklist
-using Lake targets and loads each selected module with its owning package's setup. It records
+CI requires complete evidence for the audited-definition pilot, `Mathlib.Algebra.Algebra.Field`,
+`Mathlib.Algebra.Algebra.Rat`, and the paired `Data.Set.Accumulate` and `Data.Set.Dissipate`
+forwarding modules. The forwarding replays check the deprecation directives against the resulting
+module metadata. The driver regenerates the tracked Lean worklist using Lake targets and loads
+each selected module with its owning package's setup. It records
 source commands and produced declarations independently of the verdicts. A producer receipt
-identifies a declaration at its actual insertion. The explicit theorem in `Field` supplies its
-telescope, statement and proof directly to the kernel. The rational-cast replay joins native
+identifies a declaration at its actual insertion. The explicit declarations in `Field` and `Rat`
+supply their telescopes, types and values directly to the kernel. The audit also checks the
+`Rat` declarations' native instance and simp registrations. The rational-cast replay joins native
 dispatch frames, typed captures and verdicts by source span and Lean occurrence key.
 The regression exercises the historical ambiguity, the definitionally equal native routes for
 the canonical algebra, the repaired explicit map and omission of either handoff record.
