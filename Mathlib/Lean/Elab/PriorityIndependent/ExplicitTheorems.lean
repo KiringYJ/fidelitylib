@@ -9,6 +9,10 @@ public meta import Lean.Elab.Command
 meta import Lean.Elab.DeclModifiers
 meta import Lean.Elab.DeclarationRange
 meta import Lean.Meta.Check
+public meta import Lean.Meta.Tactic.Simp.Attr
+public meta import Lean.Meta.DiscrTree.Util
+meta import Lean.Meta.Eqns
+public meta import Lean.Compiler.NoncomputableAttr
 meta import Lean.PrettyPrinter.Formatter
 meta import Lean.PrettyPrinter.Parenthesizer
 meta import Lean.Util.Sorry
@@ -25,6 +29,12 @@ telescope. The command ends at `end_theorem`. No term parser, term elaborator, c
 instance search supplies any part of the resulting declaration. In a proof, or in the signature
 of a private theorem, `private Fully.Qualified.helper` names exactly the private declaration
 with that user name in this module.
+
+`explicit_theorem @[simp]` applies the stock global simp attribute with its default settings.
+`explicit_instance` declares a proof of a class in `Prop` and registers it as a global instance
+at the stock default priority. Both commands use the same written telescope and proof.
+`explicit_instance noncomputable` constructs a data instance from its fully written value with
+the native instance-reducible status and no generated executable code.
 -/
 
 public meta section
@@ -33,7 +43,19 @@ namespace Mathlib.Elab.PriorityIndependent.ExplicitTheorems
 
 open Lean Elab Command
 
-/-- Declaration produced by a successfully kernel-checked explicit theorem command. -/
+/-- Registration requested at the declaration site and verified in the native environment. -/
+structure AttributeReceipt where
+  /-- Canonical registered attribute name. -/
+  attributeName : Name
+  /-- Reference of the attribute implementation installed by Lean. -/
+  handler : Name
+  /-- Priority observed in the native registration. -/
+  priority : Nat
+  /-- Class head for an instance registration. -/
+  className? : Option Name
+  deriving Inhabited
+
+/-- Declaration produced by a kernel-checked explicit theorem or instance command. -/
 structure CheckedTheorem where
   /-- Kernel name of the theorem added by this command. -/
   declaration : Name
@@ -47,6 +69,10 @@ structure CheckedTheorem where
   value : Expr
   /-- Universe parameter names in their declared order. -/
   levelParams : List Name
+  /-- Native registration resulting from this source declaration, if one was requested. -/
+  registration? : Option AttributeReceipt := none
+  /-- Whether the written declaration produces a noncomputable instance of a data class. -/
+  noncomputableInstance : Bool := false
   deriving Inhabited
 
 private initialize theoremExt : EnvExtension (Array CheckedTheorem) ←
@@ -97,31 +123,125 @@ open PrettyPrinter.Formatter Syntax.MonadTraverser in
   PrettyPrinter.Parenthesizer.visitToken
 
 /-- A kernel-checked theorem with explicitly supplied universe and term arguments. -/
-syntax (name := explicitTheorem) "explicit_theorem " (docComment)? ident explicitBody : command
+syntax (name := explicitTheorem)
+  "explicit_theorem " (docComment)? ("@[" &"simp" "]")? ident explicitBody : command
+
+/-- A fully specified proof instance or noncomputable data instance at default global priority. -/
+syntax (name := explicitInstance)
+  "explicit_instance " ("noncomputable ")? (docComment)? ident explicitBody : command
+
+/-- Whether the source explicitly requests a noncomputable data instance. -/
+def isNoncomputableInstance (stx : Syntax) : Bool :=
+  stx.isOfKind ``explicitInstance && !stx[1].getArgs.isEmpty
+
+private def docSyntax (stx : Syntax) : Syntax :=
+  if stx.isOfKind ``explicitInstance then stx[2] else stx[1]
+
+/-- Attribute selected by the literal command syntax at a recognized theorem site. -/
+def expectedAttribute? (stx : Syntax) : Option Name :=
+  if stx.isOfKind ``explicitInstance then some `instance
+  else if stx.isOfKind ``explicitTheorem && !stx[2].getArgs.isEmpty then some `simp
+  else none
 
 /-- The source identifier bearing the obligation for this command. -/
 def checkedTheoremSite? (stx : Syntax) : Option Syntax := do
-  guard <| stx.isOfKind ``explicitTheorem && stx.getNumArgs == 4
-  guard <| stx[0].isToken "explicit_theorem" && stx[2].isIdent
-  guard <| (stx[0].getHeadInfo matches .original ..) && (stx[2].getHeadInfo matches .original ..)
-  guard <| stx[3].getNumArgs > 0 && stx[3].getArgs.all (fun t => t.getHeadInfo matches .original ..)
-  guard <| stx[3].getArgs.back!.isToken "end_theorem"
-  if let some doc := stx[1].getArgs[0]? then
+  let id ← if stx.isOfKind ``explicitTheorem then do
+    guard <| stx.getNumArgs == 5 && stx[0].isToken "explicit_theorem"
+    unless stx[2].getArgs.isEmpty do
+      let #[left, attr, right] := stx[2].getArgs | none
+      guard <| left.isToken "@[" && (attr.isToken "simp" || attr.getId == `simp) &&
+        right.isToken "]" && #[left, attr, right].all (fun t => t.getHeadInfo matches .original ..)
+    pure stx[3]
+  else do
+    guard <| stx.isOfKind ``explicitInstance && stx.getNumArgs == 5 &&
+      stx[0].isToken "explicit_instance"
+    if isNoncomputableInstance stx then
+      let #[nc] := stx[1].getArgs | none
+      guard <| nc.isToken "noncomputable" && (nc.getHeadInfo matches .original ..)
+    pure stx[3]
+  guard <| id.isIdent && (id.getHeadInfo matches .original ..) &&
+    (stx[0].getHeadInfo matches .original ..)
+  let body := stx.getArgs.back!
+  guard <| !body.getArgs.isEmpty && body.getArgs.all (fun t => t.getHeadInfo matches .original ..)
+  guard <| body.getArgs.back!.isToken "end_theorem"
+  if let some doc := (docSyntax stx).getArgs[0]? then
     guard <| doc[1].isAtom && (doc.getHeadInfo matches .original ..)
-  return stx[2]
+  return id
 
 /-- Require the sole command parser and handler and the closed token grammar. -/
 def hasTrustedTheoremDispatch (env : Environment) (stx : Syntax) : Bool := Id.run do
   unless (checkedTheoremSite? stx).isSome do return false
   let some cat := Parser.getParserCategory? env `command | return false
-  unless cat.kinds.contains ``explicitTheorem &&
+  let keyword := Name.mkSimple stx[0].getAtomVal
+  unless cat.kinds.contains stx.getKind &&
       cat.tables.leadingParsers.isEmpty && cat.tables.trailingParsers.isEmpty &&
-      (cat.tables.leadingTable.getD `explicit_theorem []).length == 1 do return false
+      (cat.tables.leadingTable.getD keyword []).length == 1 do return false
+  if let some attr := expectedAttribute? stx then
+    let some attrs := Parser.getParserCategory? env `attr | return false
+    -- Only the written keyword can select an attribute. Generic attribute parsers never run.
+    unless (attrs.tables.leadingTable.getD attr []).length == 1 do return false
   for (token, parsers) in cat.tables.trailingTable do
     unless token == `in && parsers.length == 1 do return false
   return (macroAttribute.getEntries env stx.getKind).isEmpty &&
     (commandElabAttribute.getEntries env stx.getKind).map (·.declName) ==
       [`Mathlib.Elab.PriorityIndependent.ExplicitTheorems.elabExplicitTheorem]
+
+/-- Recheck the global simp or instance registration independently of its stored receipt. -/
+def matchesRegistration (env : Environment) (entry : CheckedTheorem) : Bool := Id.run do
+  let some reg := entry.registration? | return !entry.noncomputableInstance
+  let .ok attr := getAttributeImpl env reg.attributeName | return false
+  unless attr.ref == reg.handler && reg.priority == eval_prio default do return false
+  let n := entry.declaration
+  if reg.attributeName == `simp then
+    let thms := Meta.simpExtension.getState env
+    unless !entry.noncomputableInstance && reg.className?.isNone &&
+        attr.ref == ``Meta.simpExtension &&
+        thms.isLemma (.decl n) && !thms.erased.contains (.decl n) do return false
+    return thms.post.foldValues (init := false) fun found thm => found || match thm.origin with
+      | .decl name true false => name == n && thm.post && thm.priority == reg.priority
+      | _ => false
+  if reg.attributeName == `instance then
+    let instances := Meta.instanceExtension.getState env
+    let some actual := instances.instanceNames.find? n | return false
+    let some cls := reg.className? | return false
+    unless isNoncomputable env n == entry.noncomputableInstance do return false
+    if entry.noncomputableInstance then
+      let some (.defnInfo d) := env.checked.get.find? n | return false
+      let .regular height := d.hints | return false
+      let visible := env.setExporting (!isPrivateName n)
+      unless (d.safety matches .safe) && height == getMaxHeight visible entry.value + 1 &&
+          getReducibilityStatusCore env n == .instanceReducible do return false
+      unless isPrivateName n do
+        let some (.defnInfo exported) := (env.setExporting true).find? n | return false
+        unless exported.value.equal entry.value do return false
+    let key? : Option Meta.DiscrTree.Key := actual.keys[0]?
+    let some (.const registeredClass _) := key? | return false
+    return isClass env cls && registeredClass == cls &&
+      !instances.erased.contains n && actual.globalName? == some n && actual.val.isConstOf n &&
+      actual.attrKind == .global && actual.priority == reg.priority
+  return false
+
+-- Lean rejects duplicate attribute names both at builtin initialization and at user registration.
+-- Pass a fixed native syntax tree to the active builtin callback at its stock application time.
+private def applyRegistration (name : Name) (type : Expr) (attrName : Name) (ref : Syntax) :
+    CommandElabM AttributeReceipt := do
+  let env ← getEnv
+  let .ok active := getAttributeImpl env attrName | throwError "missing native attribute"
+  let some builtin := (← attributeMapRef.get)[attrName]? | throwError "expected a builtin attribute"
+  unless active.name == attrName && active.ref == builtin.ref do
+    throwError "priority-independent theorem: unsupported attribute implementation"
+  let (syntaxTree, className?) ← if attrName == `simp then do
+    unless active.ref == ``Meta.simpExtension do throwError "expected the native simp extension"
+    pure ((← `(attr| simp)).raw, none)
+  else do
+    let some cls ← liftCoreM <| Meta.MetaM.run' <|
+      Meta.forallTelescopeReducing type fun _ target => Meta.isClass? target |
+      throwError "expected an instance class"
+    unless attrName == `instance do throwError "unsupported instance attribute"
+    pure ((← `(attr| instance)).raw, some cls)
+  let native := syntaxTree.copyHeadTailInfoFrom ref
+  liftCoreM <| withRef ref <| Attribute.add name attrName native .global
+  return ⟨attrName, active.ref, eval_prio default, className?⟩
 
 private abbrev Read := StateT (List Syntax) (Except String)
 
@@ -158,6 +278,7 @@ private structure Context where
   env : Environment
   levels : List Name
   allowPrivate : Bool
+  privateValue : Bool
   locals : List (Name × Expr) := []
 
 private def Context.bind (ctx : Context) (name : Name) : Context :=
@@ -259,11 +380,12 @@ private partial def declarationBody (ctx : Context) : Read (Expr × Expr × List
   expectToken ":"
   let statement ← expression ctx
   expectToken ":="
-  let proof ← expression { ctx with allowPrivate := true }
+  let proof ← expression { ctx with allowPrivate := ctx.privateValue }
   return (statement, proof, [])
 
 /-- Construct the statement and proof from the written telescope and record the checked theorem. -/
-@[command_elab explicitTheorem] def elabExplicitTheorem : CommandElab := fun stx => do
+@[command_elab explicitTheorem, command_elab explicitInstance]
+def elabExplicitTheorem : CommandElab := fun stx => do
   let some id := checkedTheoremSite? stx | throwError "expected an original explicit theorem"
   unless hasTrustedTheoremDispatch (← getEnv) stx do
     throwError "priority-independent theorem: unsupported command dispatch"
@@ -273,16 +395,19 @@ private partial def declarationBody (ctx : Context) : Read (Expr × Expr × List
   try withExporting (isExporting := scope.isPublic) do
     let (name, _) ← mkDeclName (← getCurrNamespace) {} id.getId
     let env ← getEnv
-    let input := stx[3].getArgs.pop.toList
+    let body := stx.getArgs.back!
+    let dataInstance := isNoncomputableInstance stx
+    let input := body.getArgs.pop.toList
     let parse : Read (List Name × Expr × Expr × List Expr) := do
       let levels ← universes
-      let (type, value, abbrevs) ←
-        declarationBody { env, levels, allowPrivate := isPrivateName name }
+      let (type, value, abbrevs) ← declarationBody {
+        env, levels, allowPrivate := isPrivateName name
+        privateValue := !dataInstance || isPrivateName name }
       unless (← get).isEmpty do throw "unexpected tokens after the theorem proof"
       return (levels, type, value, abbrevs)
     let (levels, type, value, abbrevs) ← match parse.run input with
       | .ok (result, _) => pure result
-      | .error msg => throwErrorAt stx[3] "priority-independent theorem: {msg}"
+      | .error msg => throwErrorAt body "priority-independent theorem: {msg}"
     unless !type.hasLooseBVars && !value.hasLooseBVars && !type.hasSorry && !value.hasSorry do
       throwError "priority-independent theorem: incomplete statement or proof"
     liftCoreM <| Meta.MetaM.run' <| Meta.withTransparency .all do
@@ -292,25 +417,46 @@ private partial def declarationBody (ctx : Context) : Read (Expr × Expr × List
           throwError "priority-independent theorem: recovered abbreviation"
         Meta.check abbrevValue
       Meta.check type
-      unless ← Meta.isProp type do throwError "priority-independent theorem: expected a proposition"
-      withoutExporting do
+      if dataInstance then
+        if ← Meta.isProp type then throwError "priority-independent instance: expected a data class"
+      else unless ← Meta.isProp type do
+        throwError "priority-independent theorem: expected a proposition"
+      withoutExporting (when := !dataInstance) do
         Meta.check value
         unless ← Meta.isDefEq (← Meta.inferType value) type do
           throwError "priority-independent theorem: proof has a different type"
     let opts := debug.skipKernelTC.set (Elab.async.set (← getOptions) false) false
-    liftCoreM <| withOptions (fun _ => opts) <|
-      addDecl <| .thmDecl {
-      name, levelParams := levels, type, value }
-    let some (.thmInfo actual) := (← getEnv).checked.get.find? name |
-      throwError "priority-independent theorem: missing kernel theorem"
-    unless actual.levelParams == levels && actual.type.equal type && actual.value.equal value do
+    liftCoreM <| withOptions (fun _ => opts) do
+      if dataInstance then
+        let height := getMaxHeight (← getEnv) value + 1
+        addDecl <| .defnDecl {
+          name, levelParams := levels, type, value, safety := .safe, hints := .regular height }
+        setReducibilityStatus name .instanceReducible
+        modifyEnv (addNoncomputable · name)
+      else
+        addDecl <| .thmDecl { name, levelParams := levels, type, value }
+    let some actual := (← getEnv).checked.get.find? name | throwError "missing kernel declaration"
+    let correctValue := match actual with
+      | .defnInfo d => dataInstance && d.value.equal value
+      | .thmInfo d => !dataInstance && d.value.equal value
+      | _ => false
+    unless correctValue && actual.levelParams == levels && actual.type.equal type do
       throwError "priority-independent theorem: kernel declaration differs from the source"
-    if let some doc := stx[1].getArgs[0]? then
+    if let some doc := (docSyntax stx).getArgs[0]? then
       addDocStringCore name (← getDocStringText ⟨doc⟩)
     addDeclarationRangesFromSyntax name stx id
     let some range := id.getRange? | throwError "priority-independent theorem: missing name range"
-    modifyEnv fun e => theoremExt.modifyState e
-      (·.push ⟨name, range.start.byteIdx, range.stop.byteIdx, type, value, levels⟩)
+    let attrRef := if stx.isOfKind ``explicitInstance then stx[0] else stx[2]
+    let registration? ← (expectedAttribute? stx).mapM (applyRegistration name type · attrRef)
+    if dataInstance then
+      liftCoreM <| Meta.MetaM.run' <| Meta.saveEqnAffectingOptions name
+      liftCoreM <| enableRealizationsForConst name
+    let checked : CheckedTheorem :=
+      ⟨name, range.start.byteIdx, range.stop.byteIdx, type, value, levels,
+        registration?, dataInstance⟩
+    unless matchesRegistration (← getEnv) checked && !(← get).messages.hasErrors do
+      throwError "priority-independent theorem: missing or inconsistent native registration"
+    modifyEnv fun e => theoremExt.modifyState e (·.push checked)
   catch ex =>
     set saved
     throw ex
