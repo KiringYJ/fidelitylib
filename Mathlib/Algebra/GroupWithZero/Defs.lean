@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Group.Units.Defs
 public import Mathlib.Basic.Nontrivial.Defs
 public import Mathlib.Basic.Logic.Basic
 public import Batteries.Tactic.SeqFocus
+meta import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 
 /-!
 # Typeclasses for groups with an adjoined zero element
@@ -50,8 +51,17 @@ section IsLeftCancelMulZero
 section Mul
 variable [Mul M₀] [Zero M₀] [IsLeftCancelMulZero M₀] {a b c : M₀}
 
-theorem mul_left_cancel₀ (ha : a ≠ 0) (h : a * b = a * c) : b = c :=
-  IsLeftCancelMulZero.mul_left_cancel_of_ne_zero ha h
+explicit_theorem
+/-- Left multiplication by a nonzero element is cancellative in `IsLeftCancelMulZero`. -/
+mul_left_cancel₀.{u} {M₀ : Type u} [mul : Mul.{u} M₀] [zero : Zero.{u} M₀]
+    [cancel : IsLeftCancelMulZero.{u} M₀ mul zero]
+    let multiply := HMul.hMul.{u, u, u} M₀ M₀ M₀ (instHMul.{u} M₀ mul);
+    let z := OfNat.ofNat.{u} M₀ Nat.zero (Zero.toOfNat0.{u} M₀ zero);
+    {a : M₀} {b : M₀} {c : M₀}
+    (ha : Ne.{(u + 1)} M₀ a z)
+    (h : Eq.{(u + 1)} M₀ (multiply a b) (multiply a c)) : Eq.{(u + 1)} M₀ b c :=
+  IsLeftCancelMulZero.mul_left_cancel_of_ne_zero.{u} M₀ mul zero cancel a ha b c h
+end_theorem
 
 theorem mul_right_injective₀ (ha : a ≠ 0) : Function.Injective (a * ·) :=
   fun _ _ => mul_left_cancel₀ ha
@@ -76,8 +86,17 @@ section IsRightCancelMulZero
 section Mul
 variable [Mul M₀] [Zero M₀] [IsRightCancelMulZero M₀] {a b c : M₀}
 
-theorem mul_right_cancel₀ (hb : b ≠ 0) (h : a * b = c * b) : a = c :=
-  IsRightCancelMulZero.mul_right_cancel_of_ne_zero hb h
+explicit_theorem
+/-- Right multiplication by a nonzero element is cancellative in `IsRightCancelMulZero`. -/
+mul_right_cancel₀.{u} {M₀ : Type u} [mul : Mul.{u} M₀] [zero : Zero.{u} M₀]
+    [cancel : IsRightCancelMulZero.{u} M₀ mul zero]
+    let multiply := HMul.hMul.{u, u, u} M₀ M₀ M₀ (instHMul.{u} M₀ mul);
+    let z := OfNat.ofNat.{u} M₀ Nat.zero (Zero.toOfNat0.{u} M₀ zero);
+    {a : M₀} {b : M₀} {c : M₀}
+    (hb : Ne.{(u + 1)} M₀ b z)
+    (h : Eq.{(u + 1)} M₀ (multiply a b) (multiply c b)) : Eq.{(u + 1)} M₀ a c :=
+  IsRightCancelMulZero.mul_right_cancel_of_ne_zero.{u} M₀ mul zero cancel b hb a c h
+end_theorem
 
 theorem mul_left_injective₀ (hb : b ≠ 0) : Function.Injective fun a => a * b :=
   fun _ _ => mul_right_cancel₀ hb
