@@ -5071,6 +5071,7 @@ public import Mathlib.Lean.Elab.OperatorPolicy
 public import Mathlib.Lean.Elab.OperatorTree
 public import Mathlib.Lean.Elab.PriorityIndependent
 public import Mathlib.Lean.Elab.PriorityIndependent.Aliases
+public import Mathlib.Lean.Elab.PriorityIndependent.Attributes
 public import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 public import Mathlib.Lean.Elab.PriorityIndependent.DeprecatedModules
 public import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
@@ -5078,6 +5079,7 @@ public import Mathlib.Lean.Elab.PriorityIndependent.Inductives
 public import Mathlib.Lean.Elab.PriorityIndependent.NativeApplications
 public import Mathlib.Lean.Elab.PriorityIndependent.NativeInstances
 public import Mathlib.Lean.Elab.PriorityIndependent.Opens
+public import Mathlib.Lean.Elab.PriorityIndependent.Options
 public import Mathlib.Lean.Elab.PriorityIndependent.Parser
 public import Mathlib.Lean.Elab.PriorityIndependent.Postponed
 public import Mathlib.Lean.Elab.PriorityIndependent.Producers
