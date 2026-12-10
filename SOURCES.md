@@ -249,6 +249,7 @@ Review source-reported claims under the ordinary [intake procedure](#intake-proc
 | [tadamcz/erdos548](https://github.com/tadamcz/erdos548) | [#174](https://github.com/KiringYJ/fidelitylib/issues/174) |
 | [tadamcz/erdos571](https://github.com/tadamcz/erdos571) | [#175](https://github.com/KiringYJ/fidelitylib/issues/175) |
 | [Yuren-Tang/erdos-306](https://github.com/Yuren-Tang/erdos-306) | [#176](https://github.com/KiringYJ/fidelitylib/issues/176) |
+| [daizisheng/erdos-306](https://github.com/daizisheng/erdos-306) | `reference-only` pending license review. Compare S. Li's Lean formalization of the elementary proof with Tang's development for [#176](https://github.com/KiringYJ/fidelitylib/issues/176). The [pinned README](https://github.com/daizisheng/erdos-306/blob/1314c9a8bcedaaf986f61fb6cd7129a834116abb/README.md) reports a proof using only Lean's standard axioms. |
 | [openai/NavierStokesAndEuler](https://github.com/openai/NavierStokesAndEuler) | [Navier–Stokes #179](https://github.com/KiringYJ/fidelitylib/issues/179) · [Euler #180](https://github.com/KiringYJ/fidelitylib/issues/180) |
 | [openai/ten-proofs](https://github.com/openai/ten-proofs) | [#193](https://github.com/KiringYJ/fidelitylib/issues/193) |
 | [openai/cdc-lean](https://github.com/openai/cdc-lean) | [#177](https://github.com/KiringYJ/fidelitylib/issues/177) |
