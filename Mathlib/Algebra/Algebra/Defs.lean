@@ -6,6 +6,7 @@ Authors: Kenny Lau, Yury Kudryashov
 module
 
 public import Mathlib.Algebra.Module.LinearMap.Defs
+meta import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 
 /-!
 # Algebras over commutative semirings
@@ -215,8 +216,23 @@ instance (priority := 200) toModule {R A} {_ : CommSemiring R} {_ : Semiring A} 
   add_smul := by simp [smul_def', add_mul]
   zero_smul := by simp [smul_def']
 
-theorem smul_def (r : R) (x : A) : r • x = algebraMap R A r * x :=
-  Algebra.smul_def' r x
+explicit_theorem
+/-- The scalar action is left multiplication by the image of the scalar in the algebra. -/
+smul_def.{u, v} {R : Type u} {A : Type v}
+    [sR : CommSemiring.{u} R] [sA : Semiring.{v} A] [algebra : Algebra.{u, v} R A sR sA]
+    let opsR := Semiring.toNonAssocSemiring.{u} R (CommSemiring.toSemiring.{u} R sR);
+    let opsA := Semiring.toNonAssocSemiring.{v} A sA;
+    let hom := RingHom.{u, v} R A opsR opsA;
+    let map := DFunLike.coe.{(max (u + 1) (v + 1)), (u + 1), (v + 1)}
+      hom R (fun _r : R => A) (RingHom.instFunLike.{u, v} R A opsR opsA)
+      (Algebra.algebraMap.{u, v} R A sR sA algebra);
+    let mul := HMul.hMul.{v, v, v} A A A
+      (instHMul.{v} A (Distrib.toMul.{v} A (instDistribOfSemiring.{v} A sA)));
+    let smul := HSMul.hSMul.{u, v, v} R A A
+      (instHSMul.{u, v} R A (Algebra.toSMul.{u, v} R A sR sA algebra));
+    (r : R) (x : A) : Eq.{(v + 1)} A (smul r x) (mul (map r) x) :=
+  Algebra.smul_def'.{u, v} R A sR sA algebra r x
+end_theorem
 
 theorem algebraMap_eq_smul_one (r : R) : algebraMap R A r = r • (1 : A) :=
   calc
@@ -226,9 +242,21 @@ theorem algebraMap_eq_smul_one (r : R) : algebraMap R A r = r • (1 : A) :=
 theorem algebraMap_eq_smul_one' : ⇑(algebraMap R A) = fun r => r • (1 : A) :=
   funext algebraMap_eq_smul_one
 
-/-- `mul_comm` for `Algebra`s when one element is from the base ring. -/
-theorem commutes (r : R) (x : A) : algebraMap R A r * x = x * algebraMap R A r :=
-  Algebra.commutes' r x
+explicit_theorem
+/-- The image of a scalar commutes with every element of the algebra. -/
+commutes.{u, v} {R : Type u} {A : Type v}
+    [sR : CommSemiring.{u} R] [sA : Semiring.{v} A] [algebra : Algebra.{u, v} R A sR sA]
+    let opsR := Semiring.toNonAssocSemiring.{u} R (CommSemiring.toSemiring.{u} R sR);
+    let opsA := Semiring.toNonAssocSemiring.{v} A sA;
+    let hom := RingHom.{u, v} R A opsR opsA;
+    let map := DFunLike.coe.{(max (u + 1) (v + 1)), (u + 1), (v + 1)}
+      hom R (fun _r : R => A) (RingHom.instFunLike.{u, v} R A opsR opsA)
+      (Algebra.algebraMap.{u, v} R A sR sA algebra);
+    let mul := HMul.hMul.{v, v, v} A A A
+      (instHMul.{v} A (Distrib.toMul.{v} A (instDistribOfSemiring.{v} A sA)));
+    (r : R) (x : A) : Eq.{(v + 1)} A (mul (map r) x) (mul x (map r)) :=
+  Algebra.commutes'.{u, v} R A sR sA algebra r x
+end_theorem
 
 lemma commute_algebraMap_left (r : R) (x : A) : Commute (algebraMap R A r) x :=
   Algebra.commutes r x
