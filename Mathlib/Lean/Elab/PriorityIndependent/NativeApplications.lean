@@ -155,14 +155,21 @@ private def sameCreation (a b : MetavarDecl) : Bool :=
     (a.localInstances.zip b.localInstances).all fun (x, y) =>
       x.className == y.className && x.fvar.equal y.fvar
 
-private def binderKinds (rawApp : Expr) : MetaM (Array BinderInfo) := do
+private structure NativeArgument where
+  binder : BinderInfo
+  value : Expr
+
+private def binderArguments (rawApp : Expr) : MetaM (Array NativeArgument) := do
+  let finalCtx ← getMCtx
   let mut ty ← inferType rawApp.getAppFn
-  let mut kinds := #[]
+  let mut args := #[]
   for arg in rawApp.getAppArgs do
     let .forallE _ _ body bi ← whnf ty | throwError "unsupported native application telescope"
-    kinds := kinds.push bi
+    -- Retain the argument in the original context. The telescope walk can update its own state.
+    let value ← withMCtx finalCtx (instantiateMVars arg)
+    args := args.push ⟨bi, value⟩
     ty := body.instantiate1 (← instantiateMVars arg)
-  return kinds
+  return args
 
 private def independentIdentifier (stx : Syntax) : MetaM (Expr × Expr) := do
   let locals := (← getLCtx).decls.toArray.filterMap id |>.filter fun d =>
@@ -231,7 +238,8 @@ private def inputs (file : FileMap) (f : Syntax) (xs : Array Syntax) (rawApp : E
     | .default =>
       let some ref := xs[written]? | throwError "missing written argument"
       let (value, carrier) ← independentIdentifier ref
-      unless (instantiateMVarsCore finalCtx arg).1.consumeMData.equal value do
+      let nativeArg ← withMCtx finalCtx (instantiateMVars arg)
+      unless nativeArg.consumeMData.equal value do
         throwError "native argument differs from written identifier"
       if let .mvar h := domain then
         unless holes.contains h do throwError "argument depends on an instance choice"
@@ -265,9 +273,9 @@ private def check (file : FileMap) (src : Syntax) (ci : ContextInfo) (term : Ter
     (c : Creation) (committed? : Option Expr) : MetaM Observation := do
   let ctx := c.ctx
   let site : ChoiceSite := ⟨c.id.name, src⟩
-  let completeApp := (instantiateMVarsCore ci.mctx term.expr).1
-  let goal := (instantiateMVarsCore ci.mctx c.decl.type).1
-  let dictionary := (instantiateMVarsCore ci.mctx (mkMVar c.id)).1
+  let completeApp ← withMCtx ci.mctx (instantiateMVars term.expr)
+  let goal ← withMCtx ci.mctx (instantiateMVars c.decl.type)
+  let dictionary ← withMCtx ci.mctx (instantiateMVars (mkMVar c.id))
   let base : Observation := ⟨site, c.slot, ci.parentDecl?, ctx, c.id, c.decl, completeApp, goal,
     dictionary, #[], .unknown "native creation observed without complete coverage", none⟩
   try
@@ -345,7 +353,7 @@ def observe (fileName : String) (file : FileMap) (command : Syntax) (state : Com
     let some range := src.getRange? (canonicalOnly := true) | continue
     unless (command.find? fun stx => stx == src && stx.getRange? == some range).isSome do continue
     found := found.push range
-    let kinds ← try t.ci.runMetaM t.info.lctx <| binderKinds t.info.expr catch ex =>
+    let arguments ← try t.ci.runMetaM t.info.lctx <| binderArguments t.info.expr catch ex =>
       if ex.isInterrupt then throw ex
       result := result.missing src "native telescope unavailable"
       continue
@@ -354,11 +362,12 @@ def observe (fileName : String) (file : FileMap) (command : Syntax) (state : Com
         root?.any (fun r => r[1] == src && r[1].getRange? == some range) then
       rootValue? state t.ci.parentDecl? else none
     for arg in t.info.expr.getAppArgs, slot in *...t.info.expr.getAppNumArgs do
-      unless kinds[slot]?.any BinderInfo.isInstImplicit do continue
+      let some native := arguments[slot]? | continue
+      unless native.binder.isInstImplicit do continue
       let item : NativeSlot := {
         ref := src, startByte := range.start.byteIdx, endByte := range.stop.byteIdx, slot
         parentDecl? := t.ci.parentDecl?, mvarId? := if arg.isMVar then some arg.mvarId! else none
-        dictionary := (instantiateMVarsCore t.ci.mctx arg).1 }
+        dictionary := native.value }
       unless result.slots.any (fun old => old.startByte == item.startByte &&
           old.endByte == item.endByte && old.slot == slot) do
         result := { result with slots := result.slots.push item }
