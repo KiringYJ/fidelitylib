@@ -102,9 +102,32 @@ private meta def checkBinderCommands (source : String) (expected : Array Bool) :
   checkScopeChanges source expected fun input before after _ stx =>
     isPureBinderCommand input before after stx
 
+public class BinderDependency (A : Type*) where
+  tag : Nat
+
+public class UsesBinderDictionary (A : Type*) [BinderDependency A] where
+  tag : Nat
+
+public abbrev ForgetBinderDictionary (A : Type*) [BinderDependency A] := A
+
+public class RankedBinder.{v, u} (A : Type u) where
+  data : Type v
+
 run_cmd do
   checkBinderCommands "universe u_1 u\nvariable {A B : Type*} (C D : Type u)" #[true, true]
-  checkBinderCommands "variable {A : Type*} [Inhabited A]\nvariable {B : Type*}" #[false, false]
+  checkBinderCommands "variable {A : Type*} [Inhabited A]\nvariable {B : Type*}" #[true, true]
+  checkBinderCommands "variable {A : Type*}\nuniverse u_1\nvariable {B : Type*}" #[true, true, true]
+  checkBinderCommands "universe u v\nvariable {A : Type u} [RankedBinder.{v} A]\nvariable (a : A)"
+    #[true, true, true]
+  checkBinderCommands "variable {A B : Type*}\nvariable [d : BinderDependency A] [SMul A B]"
+    #[true, true]
+  checkBinderCommands
+    ("variable {A B : Type*}\nvariable [BinderDependency A] [UsesBinderDictionary A]\n" ++
+      "variable [SMul A B]")
+    #[true, false, false]
+  checkBinderCommands
+    "variable {A B : Type*} [BinderDependency A]\nvariable [SMul (ForgetBinderDictionary A) B]"
+    #[true, false]
   checkBinderCommands "variable {A : Type _}" #[false]
 
 section
@@ -121,6 +144,13 @@ run_cmd checkBinderCommands "variable {A : Type*}" #[false]
 
 end
 
+section
+
+local notation:max "BinderAlias" => _root_.SMul
+run_cmd checkBinderCommands "variable {A B : Type*} [BinderAlias A B]" #[false]
+
+end
+
 namespace DirectiveLeft
 public def ambiguousTestName : Nat := 1
 end DirectiveLeft
@@ -132,6 +162,10 @@ end DirectiveRight
 run_cmd do
   checkScopeChanges "@[expose] public section\n@[expose] public noncomputable section"
     #[true, true] isPureDirective
+  checkScopeChanges "noncomputable section\nnoncomputable section" #[true, true] isPureDirective
+  checkScopeChanges "@[expose] public section\nnoncomputable section" #[true, true] isPureDirective
+  checkScopeChanges "noncomputable section Named" #[false] isPureDirective
+  checkScopeChanges "noncomputable section in set_option pp.all true" #[false] isPureDirective
   checkScopeChanges "@[expose] public section Named" #[false] isPureDirective
   checkScopeChanges "@[expose] public section in set_option pp.all true" #[false] isPureDirective
   checkScopeChanges "assert_not_exists UnavailableDirectiveName Nat.unavailableProjection"
@@ -144,6 +178,13 @@ section
 
 local syntax (priority := low) "@[" "expose" "]" "public" "section" : command
 run_cmd checkScopeChanges "@[expose] public section" #[false] isPureDirective
+
+end
+
+section
+
+local syntax (priority := low) "noncomputable" "section" : command
+run_cmd checkScopeChanges "noncomputable section" #[false] isPureDirective
 
 end
 

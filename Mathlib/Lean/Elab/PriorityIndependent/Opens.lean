@@ -10,13 +10,16 @@ meta import Lean.Elab.Open
 meta import Lean.PrettyPrinter.Delaborator.Basic
 
 /-!
-# Verifying standalone namespace openings
+# Verifying standalone namespace commands
 
 Lean activates scoped extensions on `open`, `open scoped`, and entry into a namespace.
 For each namespace and extension, inspect the registry and local state used by `activateScoped`. An
 already-active namespace or an empty batch invokes no callback. Nonempty batches are supported
 for the pinned parser, macro, delaborator and app-unexpander tables. Their activation inserts
 prepared entries. The registered parser and elaboration functions run later at their use sites.
+
+A stock `export` with unambiguous source namespace and exact declaration names only updates
+the alias table. The audit compares those updates with the aliases actually registered.
 -/
 
 public meta section
@@ -94,9 +97,11 @@ private def uniqueDispatch (env : Environment) (kind keyword handler : Name) : B
     unless key == `in && entries.length == 1 do return false
   let count := (cat.tables.leadingTable.getD keyword []).length
   if count != 1 then
-    -- Batteries' second parser starts with the two reserved tokens `open private`.
-    let other := `Lean.Elab.Command.openPrivate
-    unless keyword == `open && count == 2 && cat.kinds.contains other &&
+    -- The additional Batteries parsers require the reserved second token `private`.
+    let other ← if keyword == `open then pure `Lean.Elab.Command.openPrivate
+      else if keyword == `export then pure `Lean.Elab.Command.exportPrivate
+      else return false
+    unless count == 2 && cat.kinds.contains other &&
         (env.getModuleIdxFor? other).any
           (env.header.moduleNames[·]! == `Batteries.Tactic.OpenPrivate) do
       return false
@@ -117,6 +122,7 @@ private partial def nativeCommand (input : Parser.InputContext) (moduleName hand
 private def inheritedScope (earlier later : Command.Scope) : Bool :=
   earlier.opts == later.opts && earlier.levelNames == later.levelNames &&
     earlier.varUIds == later.varUIds && earlier.varDecls == later.varDecls &&
+    earlier.includedVars == later.includedVars && earlier.omittedVars == later.omittedVars &&
     earlier.attrs == later.attrs && earlier.isPublic == later.isPublic &&
     earlier.isMeta == later.isMeta && earlier.isNoncomputable == later.isNoncomputable
 
@@ -175,5 +181,42 @@ def isPureNamespaceDirective (input : Parser.InputContext) (before after : Comma
       activations := activations.push ns
   unless opens == current.openDecls do return false
   checkedActivations before.env after.env activations false
+
+/-- Verify an original standalone `export` of exactly resolved constants. The native command
+adds alias entries and creates no declarations. The caller checks the declaration delta. -/
+def isPureExport (input : Parser.InputContext) (before after : Command.State)
+    (stx : Syntax) : Bool := Id.run do
+  let `(command| export $ns ($ids*)) := stx | return false
+  let env := before.env
+  let next := after.env
+  let handler := `Lean.Elab.Command.elabExport
+  unless sourceToken input stx[0] "export" && env.mainModule == next.mainModule &&
+      !ids.isEmpty && after.infoState.enabled && (Producer.commandErrors after).isEmpty &&
+      uniqueDispatch env stx.getKind `export handler do return false
+  let some prior := before.scopes.head? | return false
+  unless before.scopes.length == after.scopes.length &&
+      (before.scopes.zip after.scopes).all (fun (a, b) =>
+        a.header == b.header && a.currNamespace == b.currNamespace &&
+          a.openDecls == b.openDecls && inheritedScope a b) do return false
+  unless (after.infoState.trees.toArray.filter
+      (nativeCommand input env.mainModule handler prior stx)).size == 1 do return false
+  let some written := sourceName? input ns.raw | return false
+  if written == `private then return false
+  let [namespaceName] := ResolveName.resolveNamespace env prior.currNamespace prior.openDecls
+    written | return false
+  unless namespaceName != prior.currNamespace &&
+      unshadowed env written namespaceName prior.currNamespace do return false
+  let mut entries : List AliasEntry := []
+  for id in ids do
+    let some localName := sourceName? input id.raw | return false
+    unless localName.isAtomic do return false
+    let source := namespaceName ++ localName
+    let aliasName := prior.currNamespace ++ localName
+    -- The stock handler directly selects a visible exact constant before any fallback lookup.
+    unless env.contains source && !isPrivateName source &&
+        (getAliases env aliasName false).all (· == source) do return false
+    unless getAliases next aliasName false == [source] do return false
+    entries := (aliasName, source) :: entries
+  return aliasExtension.getEntries next == entries ++ aliasExtension.getEntries env
 
 end Mathlib.Elab.PriorityIndependent.Opens

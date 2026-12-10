@@ -30,7 +30,8 @@ end OpenFixture.Function
 private meta def checkCommands (source : String) (expected : Array Bool)
     (instanceActivates := false) : CommandElabM Unit := do
   let input := Parser.mkInputContext source "<namespace activation>"
-  let opts := Elab.async.set (← getOptions) false
+  -- The shadowing controls deliberately trigger the native ambiguity warning.
+  let opts := (Elab.async.set (← getOptions) false).setBool `warningAsError false
   let visit : FrontendM Unit := do
     for expect in expected, ordinal in *...expected.size do
       let before ← getCommandState
@@ -40,13 +41,17 @@ private meta def checkCommands (source : String) (expected : Array Bool)
       if let some msg := (Producer.commandErrors after)[0]? then
         throw <| IO.userError (← msg.toString)
       let obs ← IO.ofExcept <| Producer.observe cmd before.env after.env
-      let actual ← Opens.isPureNamespaceDirective input before after cmd
+      let actual := Opens.isPureExport input before after cmd ||
+        (← Opens.isPureNamespaceDirective input before after cmd)
       unless obs.outputs.isEmpty && actual == expect do
         throw <| IO.userError s!"unexpected namespace classification for {cmd}"
       if expect then
         let missing := { after with infoState := { enabled := true } }
-        if ← Opens.isPureNamespaceDirective input before missing cmd then
+        if Opens.isPureExport input before missing cmd ||
+            (← Opens.isPureNamespaceDirective input before missing cmd) then
           throw <| IO.userError "accepted missing native command evidence"
+        if Opens.isPureExport input before { after with env := before.env } cmd then
+          throw <| IO.userError "accepted missing export alias update"
       if instanceActivates && ordinal == 0 then
         unless !Meta.isInstanceCore before.env ``OpenFixture.Callback.activated &&
             Meta.isInstanceCore after.env ``OpenFixture.Callback.activated do
@@ -64,6 +69,10 @@ run_cmd do
   checkCommands "namespace OpenFixture.NewNamespace.Nested" #[true]
   checkCommands "namespace OpenFixture\nopen Function" #[true, false]
   checkCommands "open Function in #synth Inhabited Nat" #[false]
+  checkCommands "export OpenFixture.Function (token)" #[true]
+  checkCommands "namespace ExportFixture\nexport OpenFixture.Function (token)\nend ExportFixture"
+    #[true, true, false]
+  checkCommands "namespace OpenFixture\nexport Function (token)" #[true, false]
 
 private meta def declineOpen : CommandElab := fun _ => throwUnsupportedSyntax
 

@@ -275,22 +275,39 @@ private def sourceName? (input : Parser.InputContext) (stx : Syntax) (atomic := 
     String.Pos.Raw.extract input.inputString span.start span.stop == raw.toString
   return name
 
-private partial def binderTermInfos (acc : Array TermInfo) : InfoTree → Option (Array TermInfo)
-  | .context _ child => binderTermInfos acc child
+-- A native application can record its universe metavariables before the binder checkpoint.
+-- Read only existing level assignments. Never complete a missing term or dictionary from them.
+private partial def binderLevel? (mctx : MetavarContext) (u : Level) : Option Level := do
+  if !u.hasMVar then return u
+  match u with
+  | .mvar id => binderLevel? mctx (← mctx.lAssignment.find? id)
+  | .succ v => return .succ (← binderLevel? mctx v)
+  | _ => none
+
+private partial def binderTermInfos (mctx : MetavarContext) (acc : Array TermInfo) :
+    InfoTree → Option (Array TermInfo)
+  | .context (.commandCtx ctx) child => binderTermInfos ctx.mctx acc child
+  | .context _ child => binderTermInfos mctx acc child
   | .hole _ => none
   | .node info children => do
     let acc ← match info with
-      | .ofTermInfo term => pure (acc.push term)
+      | .ofTermInfo term =>
+        guard (!term.expr.hasExprMVar)
+        if term.expr.hasLevelMVar then do
+          let .const n us := term.expr.getAppFn | none
+          let fn := mkConst n (← us.mapM (binderLevel? mctx))
+          pure (acc.push { term with expr := mkAppN fn term.expr.getAppArgs })
+        else pure (acc.push term)
       | .ofCommandInfo _ | .ofMacroExpansionInfo _ | .ofPartialTermInfo _ | .ofTacticInfo _ => none
       | _ => pure acc
-    children.foldlM binderTermInfos acc
+    children.foldlM (binderTermInfos mctx) acc
 
 private partial def commandTerms? (input : Parser.InputContext) (moduleName handler : Name)
     (stx : Syntax) : InfoTree → Option (Array TermInfo)
   | .context (.commandCtx ctx) (.node (.ofCommandInfo info) children) => do
     guard <| ctx.env.mainModule == moduleName && ctx.fileMap.source == input.inputString &&
       info.elaborator == handler && info.stx == stx && info.stx.getRange? == stx.getRange?
-    children.foldlM binderTermInfos #[]
+    children.foldlM (binderTermInfos ctx.mctx) #[]
   | .context _ child => commandTerms? input moduleName handler stx child
   | _ => none
 
@@ -327,72 +344,193 @@ private def ExpectedBinderInfo.matches (expect : ExpectedBinderInfo) (actual : T
       return actual.isBinder && !decl.isLet && decl.userName == expect.stx.getId &&
         decl.binderInfo == bi && decl.type == expect.value
 
-private def checkSortBinders (input : Parser.InputContext) (env : Environment)
+private def mapBinderType (b : Syntax) (f : Syntax → Syntax) : Syntax :=
+  if b.isOfKind ``Parser.Term.instBinder then b.modifyArg 2 f
+  else b.modifyArg 2 (·.modifyArg 1 f)
+
+private def wrapBinderInfos (acc : Array ExpectedBinderInfo) (stored : Syntax)
+    (wrapped : Bool) (value : Expr) : Array ExpectedBinderInfo :=
+  if wrapped then
+    (acc.push ⟨stored, value, `Lean.Elab.Term.elabExplicit, none⟩).push
+      ⟨stored[1], value, `Mathlib.Elab.OperatorTree.elabCheckedSubRoot, none⟩
+  else acc
+
+private def rigidIdentGrammar (env : Environment) (id : Name) : Bool := Id.run do
+  let some cat := Parser.getParserCategory? env `term | return false
+  return cat.tables.leadingParsers.isEmpty && cat.tables.trailingParsers.length == 1 &&
+    cat.kinds.contains ``Parser.Term.app &&
+    (cat.tables.leadingTable.getD identKind []).length == 1 &&
+    (cat.tables.leadingTable.getD id []).isEmpty && (cat.tables.trailingTable.getD id []).isEmpty &&
+    (macroAttribute.getEntries env identKind).isEmpty &&
+    (Term.termElabAttribute.getEntries env identKind).map (·.declName) ==
+      [`Lean.Elab.Term.elabIdent]
+
+private def writtenLevel? (input : Parser.InputContext) (env : Environment) (scope : Command.Scope)
+    (stx : Syntax) (closeTk : String) : Option Name := do
+  let u ← sourceName? input stx
+  let levels ← Parser.getParserCategory? env `level
+  let native := [``Parser.Level.ident, ``Parser.Level.max, ``Parser.Level.imax]
+  guard <| scope.levelNames.contains u && u != `max && u != `imax &&
+    levels.tables.leadingParsers.isEmpty && levels.tables.trailingParsers.isEmpty &&
+    native.all levels.kinds.contains &&
+    (levels.tables.leadingTable.getD identKind []).length == 3 &&
+    (levels.tables.leadingTable.getD u []).isEmpty &&
+    (levels.tables.trailingTable.getD (.mkSimple closeTk) []).isEmpty
+  return u
+
+-- Build the class application from the declaration telescope and independently checked local types.
+-- Every term argument must be written, every universe must be supplied or determined by a sort,
+-- and the result must already be a sort. In particular no instance can be inserted here.
+private def explicitClassApp (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope) (locals : NameMap (Expr × Level)) (bound : Array Name) (app : Syntax) :
+    Option (Expr × Array ExpectedBinderInfo) := do
+  guard <| app.isOfKind ``Parser.Term.app && app.getNumArgs == 2 && !app[1].getArgs.isEmpty &&
+    (macroAttribute.getEntries env app.getKind).isEmpty &&
+    (Term.termElabAttribute.getEntries env app.getKind).map (·.declName) ==
+      [`Lean.Elab.Term.elabApp]
+  let head := app[0]
+  let explicit := head.isOfKind ``Parser.Term.explicitUniv
+  let id := if explicit then head[0] else head
+  let written ← sourceName? input id false
+  guard <| !bound.contains written && rigidIdentGrammar env written
+  let [(name, [])] := ResolveName.resolveGlobalName env scope.opts scope.currNamespace
+    scope.openDecls written | none
+  let some (.inductInfo ci) := env.find? name | none
+  guard (isClass env name)
+  let mut levels : NameMap Level := {}
+  let grammar ← Parser.getParserCategory? env `term
+  guard <| (grammar.tables.leadingTable.getD (.mkSimple "]") []).isEmpty &&
+    (grammar.tables.trailingTable.getD (.mkSimple "]") []).isEmpty
+  if explicit then
+    guard <| head.getNumArgs == 4 && head[1].isToken ".{" && head[3].isToken "}" &&
+      head[2].getNumArgs == 1 &&
+      (grammar.tables.trailingTable.getD (.mkSimple ".{") []).length == 1 &&
+      grammar.kinds.contains ``Parser.Term.explicitUniv &&
+      (macroAttribute.getEntries env head.getKind).isEmpty &&
+      (Term.termElabAttribute.getEntries env head.getKind).map (·.declName) ==
+        [`Lean.Elab.Term.elabExplicitUniv]
+    let level ← writtenLevel? input env scope head[2][0] "}"
+    let param ← ci.levelParams.head?
+    levels := levels.insert param (.param level)
+  let mut type := ci.type
+  let mut args := #[]
+  let mut argInfos := #[]
+  for arg in app[1].getArgs do
+    let argName ← sourceName? input arg
+    guard (rigidIdentGrammar env argName)
+    let (localValue, carrierUniverse) ← locals.find? argName
+    let .forallE _ (.sort level) body .default := type | none
+    let (param, actual) ← match level with
+      | .succ (.param p) => pure (p, carrierUniverse)
+      | .param p => pure (p, .succ carrierUniverse)
+      | _ => none
+    guard <| (levels.find? param).all (· == actual)
+    levels := levels.insert param actual
+    args := args.push localValue
+    argInfos := argInfos.push ⟨arg, localValue, `Lean.Elab.Term.elabIdent, none⟩
+    argInfos := argInfos.push ⟨arg, localValue, .anonymous, none⟩
+    type := body.instantiate1 localValue
+  guard type.isSort
+  let fn := mkConst name (← ci.levelParams.mapM levels.find?)
+  let value := mkAppN fn args
+  let headInfos : Array ExpectedBinderInfo :=
+    #[⟨app, value, `Lean.Elab.Term.elabApp, none⟩, ⟨id, fn, .anonymous, none⟩]
+  return (value, headInfos ++ argInfos)
+
+private def checkTelescope (input : Parser.InputContext) (env : Environment)
     (before after : Command.Scope) (stx : Syntax) (wrapped : Bool) (infos : Array TermInfo) :
     Option Unit := do
   -- runTermElabM re-elaborates the previous scope's binders before checking the new ones.
-  guard <| before.varDecls.isEmpty && before.varUIds.isEmpty &&
-    before.levelNames == after.levelNames
-  let binders := stx[1].getArgs
-  guard <| !binders.isEmpty && binders.size == after.varDecls.size
+  guard <| before.levelNames == after.levelNames &&
+    after.varDecls.extract 0 before.varDecls.size == before.varDecls &&
+    after.varUIds.extract 0 before.varUIds.size == before.varUIds
+  let inherited := before.varDecls.map fun b =>
+    if wrapped then mapBinderType b.raw (·[1][0]) else b.raw
+  let binders := inherited ++ stx[1].getArgs
+  guard <| !stx[1].getArgs.isEmpty && binders.size == after.varDecls.size
   let mut used := before.levelNames
   let mut ids := #[]
+  let mut locals : NameMap (Expr × Level) := {}
   let mut expected : Array ExpectedBinderInfo := #[]
   for b in binders, stored in after.varDecls do
     let bi ←
-      if b.isOfKind ``Parser.Term.implicitBinder && b.getNumArgs == 4 then pure BinderInfo.implicit
+      if b.isOfKind ``Parser.Term.instBinder && b.getNumArgs == 4 then pure BinderInfo.instImplicit
+      else if b.isOfKind ``Parser.Term.implicitBinder && b.getNumArgs == 4 then
+        pure BinderInfo.implicit
       else if b.isOfKind ``Parser.Term.explicitBinder && b.getNumArgs == 5 && b[3].isNone then
         pure BinderInfo.default
       else none
-    let sort := b[2][1]
-    guard <| b[2].getNumArgs == 2 && b[2][0].isToken ":" && !b[1].getArgs.isEmpty
-    let elaborator ← sortHandler? env sort
-    let storedSort := stored.raw[2][1]
-    guard <| stored.raw.modifyArg 2 (·.setArg 1 sort) == b
+    let sort := if bi.isInstImplicit then b[2] else b[2][1]
+    let storedSort := if bi.isInstImplicit then stored.raw[2] else stored.raw[2][1]
+    guard <| mapBinderType stored.raw (fun _ => sort) == b
     if wrapped then
       guard <| storedSort.isOfKind ``Parser.Term.explicit && storedSort.getNumArgs == 2 &&
         storedSort[0].isToken "@" &&
         storedSort[1].isOfKind `Mathlib.Elab.OperatorTree.checkedSubRoot &&
         storedSort[1].getArgs == #[sort, .missing]
     else guard <| storedSort == sort
+    if bi.isInstImplicit then
+      let (value, terms) ← explicitClassApp input env before locals ids sort
+      expected := wrapBinderInfos expected storedSort wrapped value ++ terms
+      let binderInfo ← infos[expected.size]?
+      let id ← if b[1].isNone then do
+          guard <| binderInfo.stx.isIdent && binderInfo.stx.getId.hasMacroScopes &&
+            binderInfo.stx.getId.eraseMacroScopes == `inst && binderInfo.stx.getRange?.isNone
+          pure binderInfo.stx
+        else do
+          guard <| b[1].getNumArgs == 2 && b[1][1].isToken ":"
+          let name ← sourceName? input b[1][0]
+          guard (!ids.contains name)
+          pure b[1][0]
+      ids := ids.push (if b[1].isNone then .anonymous else id.getId)
+      expected := expected.push ⟨id, value, .anonymous, some bi⟩
+      continue
+    guard <| b[2].getNumArgs == 2 && b[2][0].isToken ":" && !b[1].getArgs.isEmpty
     let terms ← Parser.getParserCategory? env `term
     let closeTk := if bi.isImplicit then "}" else ")"
     guard <| (terms.tables.leadingTable.getD (.mkSimple closeTk) []).isEmpty &&
       (terms.tables.trailingTable.getD (.mkSimple closeTk) []).isEmpty
+    if sort.isIdent then
+      let carrier ← sourceName? input sort
+      guard (rigidIdentGrammar env carrier)
+      let (value, _) ← locals.find? carrier
+      for id in b[1].getArgs do
+        let name ← sourceName? input id
+        guard (!ids.contains name)
+        ids := ids.push name
+        expected := wrapBinderInfos expected storedSort wrapped value
+        expected := expected.push ⟨sort, value, `Lean.Elab.Term.elabIdent, none⟩
+        expected := expected.push ⟨sort, value, .anonymous, none⟩
+        expected := expected.push ⟨id, value, .anonymous, some bi⟩
+      continue
+    let elaborator ← sortHandler? env sort
     for id in b[1].getArgs do
       let name ← sourceName? input id
       guard <| !ids.contains name
       ids := ids.push name
       let level ← if sort.isOfKind ``Parser.Term.type then do
         guard <| sort.getNumArgs == 2 && sort[1].getNumArgs == 1
-        let u ← sourceName? input sort[1][0]
-        let levels ← Parser.getParserCategory? env `level
-        -- The native identifier parsers are ident, max and imax.
-        let levelParsers := [``Parser.Level.ident, ``Parser.Level.max, ``Parser.Level.imax]
-        guard <| before.levelNames.contains u && u != `max && u != `imax &&
-          levels.tables.leadingParsers.isEmpty && levels.tables.trailingParsers.isEmpty &&
-          levelParsers.all levels.kinds.contains &&
-          (levels.tables.leadingTable.getD identKind []).length == 3 &&
-          (levels.tables.leadingTable.getD u []).isEmpty &&
-          (levels.tables.trailingTable.getD (.mkSimple closeTk) []).isEmpty
-        pure u
+        writtenLevel? input env before sort[1][0] closeTk
       else do
         guard <| sort.getNumArgs == 1
         pure (Term.mkFreshLevelName used)
       unless sort.isOfKind ``Parser.Term.type do used := level :: used
       let value := mkSort (.succ (.param level))
-      if wrapped then
-        expected := expected.push ⟨storedSort, value, `Lean.Elab.Term.elabExplicit, none⟩
-        expected := expected.push
-          ⟨storedSort[1], value, `Mathlib.Elab.OperatorTree.elabCheckedSubRoot, none⟩
+      expected := wrapBinderInfos expected storedSort wrapped value
       expected := expected.push ⟨sort, value, elaborator, none⟩
-      expected := expected.push ⟨id, value, .anonymous, some bi⟩
+      let binder : ExpectedBinderInfo := ⟨id, value, .anonymous, some bi⟩
+      let actual ← infos[expected.size]?
+      guard (binder.matches actual)
+      locals := locals.insert name (actual.expr, .param level)
+      expected := expected.push binder
   guard <| after.varUIds.all Name.hasMacroScopes &&
     after.varUIds.map Name.eraseMacroScopes == ids && expected.size == infos.size
   for e in expected, i in infos do guard (e.matches i)
 
-/-- Verify native universe declarations and simple sort binders from the original command, scopes,
-and actual elaboration info. The caller checks that the command produced no declarations. -/
+/-- Verify native universe declarations and variable commands with a fully determined telescope:
+sort binders, values of earlier carrier types, and class heads with all carrier arguments written.
+Earlier stored binders are checked again against the present scope's actual elaboration. A receipt
+for this command gives no verdict for a subsequent declaration using its variables. -/
 def isPureBinderCommand (input : Parser.InputContext) (before after : Command.State)
     (stx : Syntax) : Bool := (Option.isSome <| do
       let isUniverse := stx.isOfKind ``Parser.Command.«universe»
@@ -438,7 +576,7 @@ def isPureBinderCommand (input : Parser.InputContext) (before after : Command.St
             (macros `Mathlib.Elab.OperatorTree.checkedSubRoot).isEmpty &&
             terms `Mathlib.Elab.OperatorTree.checkedSubRoot ==
               [`Mathlib.Elab.OperatorTree.elabCheckedSubRoot]
-        checkSortBinders input env b a stx wrapped infos)
+        checkTelescope input env b a stx wrapped infos)
 
 private partial def originalTokens (input : Parser.InputContext) : Syntax → Bool
   | .node _ _ args => args.all (originalTokens input)
@@ -454,15 +592,19 @@ private def storedExpose (attr : Syntax) : Bool :=
     attr[1].isOfKind ``Parser.Attr.simple && attr[1].getNumArgs == 2 &&
     attr[1][0].isIdent && attr[1][0].getId.eraseMacroScopes == `expose && attr[1][1].isNone
 
-private def exposedSectionTransition (before after : Command.Scope) (nc : Bool) : Bool := Id.run do
-  let some attr := after.attrs.getLast? | return false
-  return after.attrs == before.attrs ++ [attr] && storedExpose attr.raw &&
+private def sectionTransition (before after : Command.Scope) (nc expose : Bool) : Bool := Id.run do
+  let attrsMatch := if expose then
+    after.attrs.getLast?.any fun attr =>
+      after.attrs == before.attrs ++ [attr] && storedExpose attr.raw
+  else after.attrs == before.attrs
+  return attrsMatch &&
     after.header.isEmpty && after.currNamespace == before.currNamespace &&
     after.openDecls == before.openDecls && after.opts == before.opts &&
-    after.isPublic && after.isMeta == before.isMeta &&
+    after.isPublic == (before.isPublic || expose) && after.isMeta == before.isMeta &&
     after.isNoncomputable == (before.isNoncomputable || nc) &&
     after.levelNames == before.levelNames && after.varUIds == before.varUIds &&
-    after.varDecls == before.varDecls
+    after.varDecls == before.varDecls && after.includedVars == before.includedVars &&
+    after.omittedVars == before.omittedVars
 
 -- The native assertion catches any exception. Only an empty exact-name resolution, reached
 -- before any reserved-name realization can run, establishes absence here.
@@ -494,8 +636,8 @@ private def checkedAbsences (input : Parser.InputContext) (before after : Comman
     expected := expected.insert entry
   return expected == Command.assertExistsExt.getState after.env
 
-/-- Recognize bare `@[expose] public [noncomputable] section` and successful stock
-`assert_not_exists` directives. The caller also checks the declaration delta. -/
+/-- Recognize bare `noncomputable section`, `@[expose] public [noncomputable] section` and
+successful stock `assert_not_exists` directives. The caller also checks the declaration delta. -/
 def isPureDirective (input : Parser.InputContext) (before after : Command.State)
     (initial : Parser.ModuleParserState) (stx : Syntax) : Bool := Id.run do
   let assertion := stx.isOfKind ``Parser.Command.assertNotExists
@@ -518,15 +660,16 @@ def isPureDirective (input : Parser.InputContext) (before after : Command.State)
       prior.isPublic == current.isPublic && prior.isMeta == current.isMeta &&
       prior.isNoncomputable == current.isNoncomputable &&
       checkedAbsences input before after prior stx
-  let nc ← match stx with
-    | `(command| @[expose] public section) => pure false
-    | `(command| @[expose] public noncomputable section) => pure true
+  let (first, nc, expose) ← match stx with
+    | `(command| noncomputable section) => pure (`noncomputable, true, false)
+    | `(command| @[expose] public section) => pure (.mkSimple "@[", false, true)
+    | `(command| @[expose] public noncomputable section) => pure (.mkSimple "@[", true, true)
     | _ => return false
   let pmctx : Parser.ParserModuleContext :=
     ⟨before.env, prior.opts, prior.currNamespace, prior.openDecls⟩
   return after.scopes.length == before.scopes.length + 1 &&
-    uniqueNativeSection (.mkSimple "@[") input pmctx initial stx &&
-    exposedSectionTransition prior current nc
+    uniqueNativeSection first input pmctx initial stx &&
+    sectionTransition prior current nc expose
 
 /-- The expected producer records for all outputs at this occurrence. -/
 def Observation.outputKeys (obs : Observation) : Array OutputKey :=
