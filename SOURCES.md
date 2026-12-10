@@ -173,6 +173,41 @@ repository. [Recurring tracker #277](https://github.com/KiringYJ/fidelitylib/iss
 | [CBirkbeck/resolutionOfSingularities](https://github.com/CBirkbeck/resolutionOfSingularities) | `reference-only` pending license review. Mirror of an anonymous Lean development. Bhatt and Kollár report a build of the original sources for resolution and semistable reduction in positive and mixed characteristic. The mirror also identifies characteristic-zero resolution statements. Statement fidelity and axiom dependencies remain to be audited. The imported sources have no verified reuse license. The comparator's Apache-2.0 license applies to the comparison material. [IAS announcement](https://www.math.ias.edu/~bhatt/resolutions/index.html) · [Pinned mirror and statement index](https://github.com/CBirkbeck/resolutionOfSingularities/blob/a3b7fb2d5c8451b026ddd92aa40477c26adc55db/README.md) · [Comparator license scope](https://github.com/CBirkbeck/resolutionOfSingularities/blob/a3b7fb2d5c8451b026ddd92aa40477c26adc55db/Comparator/README.md) | `main` |
 | [felixpernegger/pibase-lean](https://github.com/felixpernegger/pibase-lean) | Lean formalizations of π-Base topology implications. Compare source definitions with Mathlib before selecting a theorem or counterexample. [Coverage dashboard](https://felixpernegger.github.io/pibase-lean/) | `master` |
 
+#### Symmetric q-stability on the Boolean cube
+
+[google-research/symmetric-q-stability-lean](https://github.com/google-research/symmetric-q-stability-lean)
+is a `candidate` with `reference-only` intake. The pinned revision is release
+`v1.0.0` at [`d891d0d792fccc54fb9d4cd7a61ac6756678141d`](https://github.com/google-research/symmetric-q-stability-lean/commit/d891d0d792fccc54fb9d4cd7a61ac6756678141d).
+It uses Lean `v4.33.1` and Mathlib `0df444a360eaa60ab8c11dca51a86af692955474`.
+[Release assets](https://github.com/google-research/symmetric-q-stability-lean/releases/tag/v1.0.0) ·
+[Apache-2.0](https://github.com/google-research/symmetric-q-stability-lean/blob/d891d0d792fccc54fb9d4cd7a61ac6756678141d/LICENSE) ·
+[Dependency pins and third-party notices](https://github.com/google-research/symmetric-q-stability-lean/blob/d891d0d792fccc54fb9d4cd7a61ac6756678141d/THIRD_PARTY_NOTICES.md)
+
+The `QStab`, `YuHalf`, and `YuQ9` libraries cover symmetric q-stability of
+balanced bounded functions for `q ∈ [1/2, 9]` and `ρ ∈ [-1, 1]`, including
+the balanced Courtade–Kumar entropy inequality. The equality results
+characterize signed dictators at `0 < |ρ| < 1` for the entropy inequality and
+the power inequalities with `q ≠ 1`.
+[Paper by Javanmard, Mirrokni, and Woodruff](https://arxiv.org/abs/2612.11578v1) ·
+[Lean specifications and statement map](https://github.com/google-research/symmetric-q-stability-lean/blob/d891d0d792fccc54fb9d4cd7a61ac6756678141d/REVIEW_GUIDE.md#22-propositions-and-the-papers-theorems)
+
+Upstream reports compositional kernel verification. Its 30 gate runs checked
+the backbone, which includes the nine `YuHalf` headline theorems, and 29
+closed slab theorems. The Lean assembly check matched all 29 slab theorem
+types to the hypotheses of the theorem deriving the 13 `YuQ9` propositions.
+The gated declarations depend only on `propext`, `Classical.choice`, and
+`Quot.sound`. The single-term assembly in `YuQ9/GateCheckFull.lean` remains
+unelaborated and requires more than 220 GiB of RAM according to upstream. The
+full release sources occupy 169.7 GiB unpacked. Verification on the Fidelity
+toolchain remains pending.
+[Verification record](https://github.com/google-research/symmetric-q-stability-lean/blob/d891d0d792fccc54fb9d4cd7a61ac6756678141d/final/VERIFICATION_RECORD.md) ·
+[Rebuild instructions](https://github.com/google-research/symmetric-q-stability-lean/blob/d891d0d792fccc54fb9d4cd7a61ac6756678141d/HOW_TO_VERIFY.md)
+
+A first porting audit could compare the noise operator and Fourier–Walsh
+theory with the current library and assess the balanced Courtade–Kumar
+inequality and its equality case in `YuQ9.HeadlineH0`, reusing `Real.binEntropy`.
+[HeadlineH0 source](https://github.com/google-research/symmetric-q-stability-lean/blob/d891d0d792fccc54fb9d4cd7a61ac6756678141d/browse/YuQ9/HeadlineH0.lean)
+
 #### Elliptic regularity
 
 The initial audit maps `PDEFoundation` to Mathlib and uses a representative
