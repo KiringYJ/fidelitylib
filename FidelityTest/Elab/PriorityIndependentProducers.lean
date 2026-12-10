@@ -203,7 +203,8 @@ private meta def checkAuthored (source : String) (expected : Option Name)
       let after ← Frontend.getCommandState
       if let some msg := (commandErrors after)[0]? then throw <| IO.userError (← msg.toString)
       if done then throw <| IO.userError "missing fixture command"
-      unless stx.isOfKind ``Parser.Command.declaration || stx.isOfKind ``Parser.Command.mutual do
+      unless stx.isOfKind ``Parser.Command.declaration || stx.isOfKind ``Parser.Command.mutual ||
+          stx.isOfKind `lemma do
         continue
       let obs ← IO.ofExcept <| observe stx state.env after.env
       let key ← Frontend.runCommandElabM <| authoredDeclarationOutput? input pmctx stx after obs
@@ -227,8 +228,20 @@ private meta def checkAuthored (source : String) (expected : Option Name)
   let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
   discard <| run.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
 
+public class ProducerFlag : Prop where
+  given : True
+
+public structure ProducerChoice where
+  value : Nat
+
 run_cmd do
   checkAuthored "public theorem ScopedProducer.ok : True := True.intro" (some `ScopedProducer.ok)
+  checkAuthored "public lemma ScopedProducer.synonym : True := True.intro"
+    (some `ScopedProducer.synonym)
+  checkAuthored "public instance namedPropProducer : ProducerFlag := ⟨True.intro⟩"
+    (some `namedPropProducer)
+  checkAuthored "public instance namedDataProducer : Inhabited ProducerChoice := ⟨⟨1⟩⟩"
+    (some `namedDataProducer)
   let name := mkPrivateName (← getEnv) `ScopedProducer.secret
   checkAuthored "namespace ScopedProducer\nprivate def secret : Nat := 1" (some name)
   checkAuthored "public def withHelper : Nat := localHelper where\n  localHelper := 1"
@@ -289,7 +302,8 @@ unsafe def main : IO Unit := do
       if stx.isOfKind ``Parser.Command.eoi then break
       if done then throw <| IO.userError "producer observation terminated before end of input"
       let obs ← IO.ofExcept (observe stx before state.env)
-      for name in [`Order.Preimage, `not_lt_iff_not_le_or_ge, `LinearOrder.lift] do
+      for name in [`Order.Preimage, `not_lt_iff_not_le_or_ge, `not_lt_iff_le_imp_ge,
+          `LinearOrder.lift] do
         if obs.outputs.contains name then
           let sc := stateBefore.scopes.head!
           let pmctx : Parser.ParserModuleContext :=
@@ -301,7 +315,8 @@ unsafe def main : IO Unit := do
       if obs.outputs.contains `Pi.instCompl || obs.outputs.contains `LinearOrder.lift then
         observations := observations.push obs
         if observations.size == 2 then break
-    unless authored == #[`Order.Preimage, `not_lt_iff_not_le_or_ge, `LinearOrder.lift] do
+    unless authored == #[`Order.Preimage, `not_lt_iff_not_le_or_ge, `not_lt_iff_le_imp_ge,
+        `LinearOrder.lift] do
       throw <| IO.userError "missing authored Order.Basic declarations"
     return observations
   let initial := { Command.mkState env messages opts with infoState := {enabled := true} }

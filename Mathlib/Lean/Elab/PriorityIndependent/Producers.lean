@@ -147,6 +147,10 @@ private def trustedDeclarationHandlers (env : Environment) : Bool :=
     (macroAttribute.getEntries env ``Parser.Command.declaration).map (·.declName) ==
       [`Lean.Elab.Tactic.Do.expandDefContract, `Lean.Elab.Command.expandNamespacedDeclaration]
 
+private def primaryDeclarationId (stx : Syntax) : Syntax :=
+  let decl := stx[1]
+  if decl.isOfKind ``Parser.Command.instance then decl[3][0][0] else decl[1][0]
+
 -- Only descend through the native namespace expansion, never through another producer's command.
 private partial def commandWitness (input : Parser.InputContext) (site : Site) (original : Syntax)
     (name : Name) (selection : Syntax.Range) (output : ConstantInfo) (insideExpansion := false)
@@ -166,7 +170,7 @@ private partial def commandWitness (input : Parser.InputContext) (site : Site) (
     unless insideExpansion || cmd == original do return false
     if !insideExpansion && info.elaborator == `Lean.Elab.Command.expandNamespacedDeclaration then
       return children.any (commandWitness input site original name selection output true context?)
-    let id := cmd[1][1][0]
+    let id := primaryDeclarationId cmd
     let some produced := ctx.env.checked.get.find? output.name | return false
     unless produced.type == output.type && produced.levelParams == output.levelParams &&
         produced.value? (allowOpaque := true) == output.value? (allowOpaque := true) do return false
@@ -176,21 +180,59 @@ private partial def commandWitness (input : Parser.InputContext) (site : Site) (
       id.isIdent && id.getRange? == some selection && ctx.currNamespace ++ id.getId == name
   | _ => false
 
-/-- Witness the named primary theorem, definition or abbreviation from its actual command info
-and native declaration ranges. Other outputs of this command need their own producer evidence. -/
+-- Match the actual expansion of Mathlib's declaration synonym, before looking for the native
+-- declaration. A different nested command with the same name and range does not suffice.
+private def lemmaDeclaration? (env : Environment) (stx : Syntax) : Option Syntax := do
+  guard <| stx.isOfKind `lemma && stx[1][0].isToken "lemma" &&
+    (stx[1][0].getHeadInfo matches .original ..) &&
+    (macroAttribute.getEntries env stx.getKind).map (·.declName) == [`expandLemma] &&
+    (Command.commandElabAttribute.getEntries env stx.getKind).isEmpty
+  return (stx.modifyArg 1 fun body =>
+    (body.modifyArg 0 fun token => mkAtomFrom token "theorem" (canonical := true))
+      |>.setKind ``Parser.Command.«theorem»).setKind ``Parser.Command.declaration
+
+private partial def lemmaExpansionWitness (original expanded : Syntax) (accept : InfoTree → Bool) :
+    InfoTree → Bool
+  | .context _ tree => lemmaExpansionWitness original expanded accept tree
+  | .node (.ofMacroExpansionInfo info) children =>
+    info.stx == original && info.stx.getRange? == original.getRange? &&
+    info.output == expanded && info.output.getRange? == expanded.getRange? && children.any accept
+  | _ => false
+
+private partial def lemmaWitness (input : Parser.InputContext) (moduleName : Name)
+    (original expanded : Syntax) (accept : InfoTree → Bool)
+    (context? : Option CommandContextInfo := none) : InfoTree → Bool
+  | .context (.commandCtx ctx) tree => lemmaWitness input moduleName original expanded accept
+      (some ctx) tree
+  | .context _ tree => lemmaWitness input moduleName original expanded accept context? tree
+  | .node (.ofCommandInfo info) children =>
+    (context?.any (fun ctx => ctx.env.mainModule == moduleName &&
+      ctx.fileMap.source == input.inputString)) &&
+    info.elaborator == `expandLemma && info.stx == original &&
+    info.stx.getRange? == original.getRange? &&
+    children.any (lemmaExpansionWitness original expanded accept)
+  | _ => false
+
+/-- Witness the named primary theorem, definition, abbreviation or instance from its native
+command info and declaration ranges. The stock `lemma` synonym also needs its expansion
+witness. Other outputs of this command need their own producer evidence. -/
 def authoredDeclarationOutput? (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
     (stx : Syntax) (after : Command.State) (obs : Observation) :
     Command.CommandElabM (Option OutputKey) := do
   let site := obs.site
   let before := pmctx.env
-  unless stx.isOfKind ``Parser.Command.declaration && site.commandKind == stx.getKind &&
+  unless site.commandKind == stx.getKind &&
       before.mainModule == site.moduleName && after.env.mainModule == site.moduleName &&
       trustedDeclarationHandlers before && after.infoState.enabled do return none
-  let kind := stx[1].getKind
+  let expansion := lemmaDeclaration? before stx
+  let declaration := expansion.getD stx
+  unless declaration.isOfKind ``Parser.Command.declaration do return none
+  let kind := declaration[1].getKind
   let theoremDecl := kind == ``Parser.Command.«theorem»
-  unless theoremDecl || kind == ``Parser.Command.definition || kind == ``Parser.Command.abbrev do
-    return none
-  let id := stx[1][1][0]
+  let instanceDecl := kind == ``Parser.Command.instance
+  unless theoremDecl || instanceDecl || kind == ``Parser.Command.definition ||
+      kind == ``Parser.Command.abbrev do return none
+  let id := primaryDeclarationId declaration
   let .ident (.original ..) raw written [] := id | return none
   if written.hasMacroScopes || (`_root_).isPrefixOf written then return none
   let some span := stx.getRange? (canonicalOnly := true) | return none
@@ -204,10 +246,11 @@ def authoredDeclarationOutput? (input : Parser.InputContext) (pmctx : Parser.Par
   let #[decl] := fullNames.filter (fun n => !before.contains n && obs.outputs.contains n) |
     return none
   if after.env.isImportedConst decl || !(commandErrors after).isEmpty then return none
+  if instanceDecl && !Lean.Meta.isInstanceCore after.env decl then return none
   let some ci := after.env.checked.get.find? decl | return none
   if ci.type.hasSorry then return none
   match ci with
-  | .thmInfo info => unless theoremDecl && !info.value.hasSorry do return none
+  | .thmInfo info => unless (theoremDecl || instanceDecl) && !info.value.hasSorry do return none
   | .defnInfo info => unless !theoremDecl && !info.value.hasSorry do return none
   | _ => return none
   if (← withEnv before (Lean.findDeclarationRanges? decl : Command.CommandElabM _)).isSome then
@@ -216,8 +259,12 @@ def authoredDeclarationOutput? (input : Parser.InputContext) (pmctx : Parser.Par
     return none
   let matchesRange := fun (r : DeclarationRange) (s : Syntax.Range) =>
     r.pos == input.fileMap.toPosition s.start && r.endPos == input.fileMap.toPosition s.stop
+  let nativeSite := { site with commandKind := declaration.getKind }
+  let witness := commandWitness input nativeSite declaration name selection ci
+  let witness := if expansion.isSome then
+    lemmaWitness input site.moduleName stx declaration witness else witness
   unless matchesRange ranges.range span && matchesRange ranges.selectionRange selection &&
-      after.infoState.trees.any (commandWitness input site stx name selection ci) do return none
+      after.infoState.trees.any witness do return none
   return some ⟨site, decl⟩
 
 private def sourceName? (input : Parser.InputContext) (stx : Syntax) (atomic := true) :
