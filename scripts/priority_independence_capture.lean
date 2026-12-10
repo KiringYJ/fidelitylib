@@ -5,6 +5,7 @@ Authors: Yi-Jing Tseng
 -/
 import Lean.Elab.Frontend
 import Mathlib.Lean.Elab.PriorityIndependent.Aliases
+import Mathlib.Lean.Elab.PriorityIndependent.Attributes
 import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 import Mathlib.Lean.Elab.PriorityIndependent.DeprecatedModules
 import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
@@ -12,6 +13,7 @@ import Mathlib.Lean.Elab.PriorityIndependent.Inductives
 import Mathlib.Lean.Elab.PriorityIndependent.NativeApplications
 import Mathlib.Lean.Elab.PriorityIndependent.NativeInstances
 import Mathlib.Lean.Elab.PriorityIndependent.Opens
+import Mathlib.Lean.Elab.PriorityIndependent.Options
 import Mathlib.Lean.Elab.PriorityIndependent.Postponed
 import Mathlib.Lean.Elab.PriorityIndependent.Producers
 import Mathlib.Tactic.Translate.PriorityIndependent
@@ -91,9 +93,16 @@ private def checkedTheoremOutput? (stx : Syntax) (before after : Environment) : 
   let #[receipt] := (ExplicitTheorems.checkedTheorems after)[start:].toArray | none
   guard <| !before.contains receipt.declaration && receipt.startByte == range.start.byteIdx &&
     receipt.endByte == range.stop.byteIdx
-  let .thmInfo actual ← after.checked.get.find? receipt.declaration | none
+  let actual ← after.checked.get.find? receipt.declaration
+  guard <| receipt.noncomputableInstance == ExplicitTheorems.isNoncomputableInstance stx
+  guard <| if receipt.noncomputableInstance then
+    (actual matches .defnInfo _) && isNoncomputable after receipt.declaration
+    else actual matches .thmInfo _
+  let value ← actual.value? (allowOpaque := true)
   guard <| actual.levelParams == receipt.levelParams && actual.type.equal receipt.type &&
-    actual.value.equal receipt.value
+    value.equal receipt.value &&
+    receipt.registration?.map (·.attributeName) == ExplicitTheorems.expectedAttribute? stx &&
+    ExplicitTheorems.matchesRegistration after receipt
   return receipt.declaration
 
 private def definitionSite? (stx : Syntax) (before after : Environment)
@@ -321,7 +330,7 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
   let traceNumeral := (NativeInstances.numeralDefinitionSite? stx).isSome
   let traceApp := NativeApplications.needsTrace stx
   if traceNumeral || traceApp then
-    let traceOpts := fun (opts : Options) =>
+    let traceOpts := fun (opts : Lean.Options) =>
       let opts := if traceNumeral then opts.setBool `trace.Meta.synthInstance.cache true else opts
       if traceApp then opts.setBool `trace.Elab.app.args true else opts
     Frontend.runCommandElabM <|
@@ -368,11 +377,19 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
     Translations.verifyDualAlias? ctx parserState stx state afterState obs
   let deprecated := DeprecatedModules.verifyDirective? ctx parserState stx state afterState obs
   let opening ← Opens.isPureNamespaceDirective ctx state afterState stx
+  let exported := Opens.isPureExport ctx state afterState stx
+  let registeredSimp ← Attributes.isCheckedSimpAttribute ctx state afterState stx
+  let registeredDual ← Frontend.runCommandElabM <|
+    Translations.isCheckedToDualSelfAttribute ctx parserState stx state afterState obs
+  let setting ← Frontend.runCommandElabM <|
+    Options.verifyOption? ctx parserState stx state afterState obs
+  let optionOnly := setting.any (·.child?.isNone)
   let choiceFree := if obs.outputs.isEmpty && (opening ||
       Producer.isBuiltinScopeCommand state.env stx ||
       Producer.isBuiltinPublicSection ctx moduleContext parserState stx ||
       Producer.isPureBinderCommand ctx state afterState stx ||
-      Producer.isPureDirective ctx state afterState parserState stx || deprecated.isSome) then
+      Producer.isPureDirective ctx state afterState parserState stx || deprecated.isSome ||
+      exported || registeredSimp || registeredDual || optionOnly) then
       some ("The native command performed a verified scope, binder or directive update.", #[])
     else if let some keys := aliases then
       if keys.all (·.site == obs.site) then
@@ -380,7 +397,7 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
       else none
     else
       (checkedTheoremOutput? stx state.env afterState.env).map fun n =>
-        ("The written telescope, statement and proof specify the checked kernel theorem.", #[n])
+        ("The written telescope, type and value specify the checked kernel declaration.", #[n])
   let command := commandKey inventory obs
   let mut inventory :=
     record inventory stx obs state.env afterState.env choiceFree numeral witnessed
