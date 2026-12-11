@@ -18,34 +18,28 @@ public def AttrFixture.data : Nat := 5
 public theorem AttrFixture.conjunction (n : Nat) :
     Nat.succ n = n + 1 ∧ Nat.succ n + 1 = Nat.succ (Nat.succ n) := ⟨rfl, rfl⟩
 
-private meta def inspectCurrent (input : Parser.InputContext) (expected : Bool) :
-    FrontendM Unit := do
-  let before ← getCommandState
-  if ← processCommand then throw <| IO.userError "missing attribute fixture command"
-  let stx := (← get).commands.back!
-  let after ← getCommandState
-  if let some error := (Producer.commandErrors after)[0]? then
-    throw <| IO.userError (← error.toString)
-  unless (← Attributes.isCheckedSimpAttribute input before after stx) == expected do
-    throw <| IO.userError s!"unexpected simp attribute classification for {stx}"
-  if expected then
-    let missingInfo := { after with infoState := { enabled := true } }
-    if ← Attributes.isCheckedSimpAttribute input before missingInfo stx then
-      throw <| IO.userError "accepted missing native command evidence"
-    let missingDelta := { after with env := before.env }
-    if ← Attributes.isCheckedSimpAttribute input before missingDelta stx then
-      throw <| IO.userError "accepted missing native simp registration"
-
 private meta def inspect (source : String) (expected : Bool) (child := false) : CommandElabM Unit := do
   let input := Parser.mkInputContext source "<attribute fixture>"
   let opts := Elab.async.set (← getOptions) false
   let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
   let replay : FrontendM Unit := do
-    inspectCurrent input expected
-    if child then
-      let state ← getCommandState
-      unless state.env.contains `AttrFixture.child do
-        throw <| IO.userError "lost the declaration supplied by the child command"
+    let before ← getCommandState
+    if ← processCommand then throw <| IO.userError "missing attribute fixture command"
+    let stx := (← get).commands.back!
+    let after ← getCommandState
+    if let some error := (Producer.commandErrors after)[0]? then
+      throw <| IO.userError (← error.toString)
+    unless (← Attributes.isCheckedSimpAttribute input before after stx) == expected do
+      throw <| IO.userError s!"unexpected simp attribute classification for {stx}"
+    if expected then
+      let missingInfo := { after with infoState := { enabled := true } }
+      if ← Attributes.isCheckedSimpAttribute input before missingInfo stx then
+        throw <| IO.userError "accepted missing native command evidence"
+      let missingDelta := { after with env := before.env }
+      if ← Attributes.isCheckedSimpAttribute input before missingDelta stx then
+        throw <| IO.userError "accepted missing native simp registration"
+    if child && !after.env.contains `AttrFixture.child then
+      throw <| IO.userError "lost the declaration supplied by the child command"
   discard <| replay.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
 
 run_cmd do

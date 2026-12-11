@@ -105,9 +105,9 @@ public structure WrittenNumeralCarrier where
 
 attribute [local instance] writtenNumeralOne
 
--- Elaborate an ordinary source command, then give the observer its original parse and native state.
-private meta def replayNumeral (source : String) (traceQuery := true) :
-    CommandElabM CheckedDefinition := do
+-- Elaborate an ordinary source command and check the receipt inside the test command.
+private meta def replayNumeral (source : String) (traceQuery := true)
+    (check : CheckedDefinition → CommandElabM Unit := fun _ => pure ()) : CommandElabM Unit := do
   let env ← getEnv
   let input := Parser.mkInputContext source "<ordinary numeral definition>"
   let opts := (Elab.async.set (← getOptions) false).setBool
@@ -122,26 +122,26 @@ private meta def replayNumeral (source : String) (traceQuery := true) :
     Frontend.runCommandElabM (verifyNumeralDefinition input pmctx {} cmd after)
   let (receipt, _) ← action.run { inputCtx := input } |>.run {
     commandState := Command.mkState env {} opts, parserState := {}, cmdPos := 0 }
-  return receipt
+  check receipt
 
 run_cmd do
   let source := "def ordinaryNumeral : WrittenNumeralCarrier := 17"
-  let receipt ← replayNumeral source
-  unless (privateToUserName receipt.declaration) == `ordinaryNumeral &&
-      receipt.type.isConstOf ``WrittenNumeralCarrier &&
-      receipt.value.getAppArgs.back!.isConstOf ``writtenNumeralOne &&
-      String.Pos.Raw.extract source ⟨receipt.startByte⟩ ⟨receipt.endByte⟩ == "17" do
-    throwError "numeral receipt does not match native definition and source position"
+  replayNumeral source (check := fun receipt => do
+    unless (privateToUserName receipt.declaration) == `ordinaryNumeral &&
+        receipt.type.isConstOf ``WrittenNumeralCarrier &&
+        receipt.value.getAppArgs.back!.isConstOf ``writtenNumeralOne &&
+        String.Pos.Raw.extract source ⟨receipt.startByte⟩ ⟨receipt.endByte⟩ == "17" do
+      throwError "numeral receipt does not match native definition and source position")
 
 /--
 error: unexpected internal error: priority-independent numeral: explicit closed carrier required
 -/
 #guard_msgs in
-run_cmd discard <| replayNumeral "def defaultedNumeral := 17"
+run_cmd replayNumeral "def defaultedNumeral := 17"
 
 /-- error: unexpected internal error: priority-independent numeral: missing unique literal query -/
 #guard_msgs in
-run_cmd discard <| replayNumeral "def unobservedNumeral : WrittenNumeralCarrier := 17" false
+run_cmd replayNumeral "def unobservedNumeral : WrittenNumeralCarrier := 17" false
 
 section
 
@@ -149,7 +149,7 @@ attribute [local instance] writtenNumeralTwo
 
 /-- error: unexpected internal error: priority-independent numeral: distinct dictionaries -/
 #guard_msgs in
-run_cmd discard <| replayNumeral "def ambiguousNumeral : WrittenNumeralCarrier := 17"
+run_cmd replayNumeral "def ambiguousNumeral : WrittenNumeralCarrier := 17"
 
 end
 
@@ -159,6 +159,6 @@ local syntax (priority := low) num : term
 
 /-- error: unexpected internal error: priority-independent numeral: unsupported source dispatch -/
 #guard_msgs in
-run_cmd discard <| replayNumeral "def shadowedNumeral : WrittenNumeralCarrier := 17"
+run_cmd replayNumeral "def shadowedNumeral : WrittenNumeralCarrier := 17"
 
 end
