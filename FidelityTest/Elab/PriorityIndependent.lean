@@ -8,6 +8,7 @@ module
 public import Lean.Elab.Term.TermElabM
 import Mathlib.Algebra.Algebra.Field
 import Mathlib.Algebra.Algebra.Rat
+meta import Mathlib.Algebra.Algebra.Defs
 public meta import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 
 /-! # End-to-end priority-independence checks for rational casts -/
@@ -52,6 +53,27 @@ but is expected to have type
 example : A := (r : A)
 
 example : A := algebraMap R A r
+
+-- The module instance must use the supplied action even when the two actions agree
+-- only propositionally by `Algebra.smul_def`.
+example (x : A) :
+    (inferInstance : Module R A).toSMul.smul r x = (inferInstance : Algebra R A).toSMul.smul r x :=
+  rfl
+
+example : (algebraMap R A : R → A) = fun s => s • (1 : A) :=
+  funext Algebra.algebraMap_eq_smul_one
+
+/-- info: 42 -/
+#guard_msgs in
+#eval (@Algebra.toModule Nat Nat _ _ (Algebra.id Nat)).toSMul.smul 6 7
+
+run_cmd do
+  let env ← getEnv
+  let some entry := (Meta.instanceExtension.getState env).instanceNames.find? ``Algebra.toModule |
+    throwError "missing Algebra.toModule"
+  unless entry.priority == 200 && entry.attrKind == .global &&
+      getReducibilityStatusCore env ``Algebra.toModule == .instanceReducible do
+    throwError "changed Algebra.toModule registration"
 
 end LiveInterface
 

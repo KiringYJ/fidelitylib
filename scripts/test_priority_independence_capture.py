@@ -100,6 +100,18 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
             with self.assertRaisesRegex(GateError, "cast captures: missing keys"):
                 check_cast_handoff(report)
 
+    def test_algebra_module_instance_keeps_its_proofs_in_one_checked_body(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="priority-algebra-module-") as temporary:
+            observed = self.replay_module("Mathlib/Algebra/Algebra/Defs.lean", Path(temporary))
+        self.assertEqual(observed["errors"], [])
+        name = "Algebra.toModule"
+        instance, = (item for item in observed["producers"] if item["declaration"] == name)
+        command = instance["command"]
+        for field in ("producers", "producer_verdicts"):
+            self.assertEqual([item for item in observed[field] if item["command"] == command], [instance])
+        verdict, = (row for row in observed["command_verdicts"] if row["key"] == command)
+        self.assertEqual(verdict["coverage"], "no-choice")
+
     def test_cancellation_and_unit_producers_match_their_source_commands(self) -> None:
         with tempfile.TemporaryDirectory(prefix="priority-simp-iff-") as temporary:
             observed = self.replay_module("Mathlib/Algebra/GroupWithZero/Defs.lean", Path(temporary))
