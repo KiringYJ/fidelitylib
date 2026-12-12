@@ -9,6 +9,7 @@ public import Mathlib.CategoryTheory.Category.Basic
 public import Mathlib.Combinatorics.Quiver.Prefunctor
 public import Mathlib.Tactic.CategoryTheory.CategoryStar
 public meta import Mathlib.Tactic.ToDual
+meta import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 
 /-!
 # Functors
@@ -130,9 +131,31 @@ theorem comp_map (F : C ⥤ D) (G : D ⥤ E) {X Y : C} (f : X ⟶ Y) :
 -- These are not simp lemmas because rewriting along equalities between functors
 -- is not necessarily a good idea.
 -- Natural isomorphisms are also provided in `Whiskering.lean`.
-protected theorem comp_id (F : C ⥤ D) : F ⋙ 𝟭 D = F := rfl
+explicit_theorem protected
+comp_id.{v₁, v₂, u₁, u₂}
+    {C : Type u₁} [catC : CategoryTheory.Category.{v₁, u₁} C]
+    {D : Type u₂} [catD : CategoryTheory.Category.{v₂, u₂} D]
+    let functor := CategoryTheory.Functor.{v₁, v₂, u₁, u₂} C catC D catD;
+    (F : functor)
+    let identity := CategoryTheory.Functor.id.{v₂, u₂} D catD;
+    let composite := CategoryTheory.Functor.comp.{v₁, v₂, v₂, u₁, u₂, u₂}
+      C catC D catD D catD F identity; :
+    Eq.{(max (max (max (u₁ + 1) (u₂ + 1)) (v₁ + 1)) (v₂ + 1))} functor composite F :=
+  rfl.{(max (max (max (u₁ + 1) (u₂ + 1)) (v₁ + 1)) (v₂ + 1))} functor composite
+end_theorem
 
-protected theorem id_comp (F : C ⥤ D) : 𝟭 C ⋙ F = F := rfl
+explicit_theorem protected
+id_comp.{v₁, v₂, u₁, u₂}
+    {C : Type u₁} [catC : CategoryTheory.Category.{v₁, u₁} C]
+    {D : Type u₂} [catD : CategoryTheory.Category.{v₂, u₂} D]
+    let functor := CategoryTheory.Functor.{v₁, v₂, u₁, u₂} C catC D catD;
+    (F : functor)
+    let identity := CategoryTheory.Functor.id.{v₁, u₁} C catC;
+    let composite := CategoryTheory.Functor.comp.{v₁, v₁, v₂, u₁, u₁, u₂}
+      C catC C catC D catD identity F; :
+    Eq.{(max (max (max (u₁ + 1) (u₂ + 1)) (v₁ + 1)) (v₂ + 1))} functor composite F :=
+  rfl.{(max (max (max (u₁ + 1) (u₂ + 1)) (v₁ + 1)) (v₂ + 1))} functor composite
+end_theorem
 
 @[simp, to_dual self]
 theorem map_dite (F : C ⥤ D) {X Y : C} {P : Prop} [Decidable P]
@@ -140,9 +163,32 @@ theorem map_dite (F : C ⥤ D) {X Y : C} {P : Prop} [Decidable P]
     F.map (if h : P then f h else g h) = if h : P then F.map (f h) else F.map (g h) := by
   cat_disch
 
-@[simp]
-theorem toPrefunctor_comp (F : C ⥤ D) (G : D ⥤ E) :
-    F.toPrefunctor.comp G.toPrefunctor = (F ⋙ G).toPrefunctor := rfl
+explicit_theorem @[simp]
+toPrefunctor_comp.{v₁, v₂, v₃, u₁, u₂, u₃}
+    {C : Type u₁} [catC : CategoryTheory.Category.{v₁, u₁} C]
+    {D : Type u₂} [catD : CategoryTheory.Category.{v₂, u₂} D]
+    {E : Type u₃} [catE : CategoryTheory.Category.{v₃, u₃} E]
+    (F : CategoryTheory.Functor.{v₁, v₂, u₁, u₂} C catC D catD)
+    (G : CategoryTheory.Functor.{v₂, v₃, u₂, u₃} D catD E catE)
+    let quiverC := CategoryTheory.CategoryStruct.toQuiver.{v₁, u₁} C
+      (CategoryTheory.Category.toCategoryStruct.{v₁, u₁} C catC);
+    let quiverD := CategoryTheory.CategoryStruct.toQuiver.{v₂, u₂} D
+      (CategoryTheory.Category.toCategoryStruct.{v₂, u₂} D catD);
+    let quiverE := CategoryTheory.CategoryStruct.toQuiver.{v₃, u₃} E
+      (CategoryTheory.Category.toCategoryStruct.{v₃, u₃} E catE);
+    let prefunctor := Prefunctor.{v₁, v₃, u₁, u₃} C quiverC E quiverE;
+    let preF := CategoryTheory.Functor.toPrefunctor.{v₁, v₂, u₁, u₂} C catC D catD F;
+    let preG := CategoryTheory.Functor.toPrefunctor.{v₂, v₃, u₂, u₃} D catD E catE G;
+    let preComposite := Prefunctor.comp.{u₁, u₂, u₃, v₁, v₂, v₃} C quiverC D quiverD E quiverE
+      preF preG;
+    let composite := CategoryTheory.Functor.comp.{v₁, v₂, v₃, u₁, u₂, u₃}
+      C catC D catD E catE F G;
+    let forgetComposite := CategoryTheory.Functor.toPrefunctor.{v₁, v₃, u₁, u₃}
+      C catC E catE composite; :
+    Eq.{(max (max (max (u₁ + 1) (u₃ + 1)) (v₁ + 1)) (v₃ + 1))}
+      prefunctor preComposite forgetComposite :=
+  rfl.{(max (max (max (u₁ + 1) (u₃ + 1)) (v₁ + 1)) (v₃ + 1))} prefunctor preComposite
+end_theorem
 
 lemma toPrefunctor_injective {F G : C ⥤ D} (h : F.toPrefunctor = G.toPrefunctor) :
     F = G := by
