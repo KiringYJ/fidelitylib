@@ -166,6 +166,7 @@ jobs:
             --path FidelityTest/Elab/PriorityIndependentAuditPilot.lean \
             --path Mathlib/Algebra/Algebra/Field.lean \
             --path Mathlib/Algebra/Algebra/Rat.lean \
+            --path Mathlib/Algebra/Module/Basic.lean \
             --path Mathlib/Data/Set/Accumulate.lean \
             --path Mathlib/Data/Set/Dissipate.lean
 

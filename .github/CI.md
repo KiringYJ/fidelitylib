@@ -112,15 +112,26 @@ in the [priority-independent elaboration issue](https://github.com/KiringYJ/fide
 ## Priority-independence evidence
 
 CI requires complete evidence for the audited-definition pilot, `Mathlib.Algebra.Algebra.Field`,
-`Mathlib.Algebra.Algebra.Rat`, and the paired `Data.Set.Accumulate` and `Data.Set.Dissipate`
-forwarding modules. The forwarding replays check the deprecation directives against the resulting
-module metadata. The driver regenerates the tracked Lean worklist using Lake targets and loads
-each selected module with its owning package's setup. It records
-source commands and produced declarations independently of the verdicts. A producer receipt
-identifies a declaration at its actual insertion. The explicit declarations in `Field` and `Rat`
-supply their telescopes, types and values directly to the kernel. The audit also checks the
-`Rat` declarations' native instance and simp registrations. The rational-cast replay joins native
-dispatch frames, typed captures and verdicts by source span and Lean occurrence key.
+`Mathlib.Algebra.Algebra.Rat`, `Mathlib.Algebra.Module.Basic`, and the paired forwarding modules
+`Data.Set.Accumulate` and `Data.Set.Dissipate`. The forwarding replays check the deprecation
+directives against the resulting module metadata. The driver regenerates the tracked Lean
+worklist using Lake targets and loads each selected module with its owning package's setup.
+It records source commands and produced declarations independently of the verdicts.
+
+A producer receipt identifies a declaration at its actual insertion. The three algebra modules
+supply their explicit declarations' telescopes, types and values directly to the kernel.
+The audit also checks protected visibility, exposed noncomputable definitions, instance
+priorities and simp registrations. The `Algebra.toModule` replay requires a single compiled
+instance with all six laws in its checked body. The `GroupWithZero.Defs` regression checks the declarations
+for nonzero units, their definitional equality and both cancellation instances. It checks the
+eight outputs of each explicit predicate class, including the named equivalence. For a native
+`@[mk_iff]` on a predicate with independent proof fields, the equivalence receipt identifies
+the attribute invocation while the class's own mathematical choices still require evidence.
+When simp turns an equivalence into an equality, the replay checks the generated helper's
+name, telescope and proof against its source theorem and requires both output records.
+
+The rational-cast replay joins native dispatch frames, typed captures and verdicts by
+source span and Lean occurrence key.
 The regression exercises the historical ambiguity, the definitionally equal native routes for
 the canonical algebra, the repaired explicit map and omission of either handoff record.
 For the canonical and repaired implicit casts, the captured native routes agree. The strict
