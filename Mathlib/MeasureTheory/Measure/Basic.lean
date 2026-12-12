@@ -6,6 +6,7 @@ Authors: Johannes Hölzl, Mario Carneiro
 module
 
 public import Mathlib.MeasureTheory.Measure.NullMeasurable
+meta import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 
 /-!
 # Measure spaces
@@ -74,19 +75,95 @@ namespace MeasureTheory
 
 variable {α β ι : Type*} {m : SigmaAlgebra α} {μ : Measure α} {s s₁ s₂ s₃ t u : Set α}
 
-theorem measure_union (hd : Disjoint s₁ s₂) (h : MeasurableSet s₂) : μ (s₁ ∪ s₂) = μ s₁ + μ s₂ :=
-  measure_union₀ h.nullMeasurableSet hd.aedisjoint
+explicit_theorem
+/-- A measure is additive on two disjoint sets when the second set is measurable. -/
+measure_union.{u_1} {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    {μ : MeasureTheory.Measure.{u_1} α m}
+    let sets := Set.{u_1} α;
+    let boolean := CompleteAtomicBooleanAlgebra.toCompleteBooleanAlgebra.{u_1} sets
+      (Set.instCompleteAtomicBooleanAlgebra.{u_1} α);
+    let order := ChainCompletePartialOrder.toPartialOrder.{u_1} sets
+      (ChainCompletePartialOrder.instOfCompleteLattice.{u_1} sets
+        (CompleteBooleanAlgebra.toCompleteLattice.{u_1} sets boolean));
+    let bot := HeytingAlgebra.toOrderBot.{u_1} sets (Order.Frame.toHeytingAlgebra.{u_1} sets
+      (CompleteDistribLattice.toFrame.{u_1} sets
+        (CompleteBooleanAlgebra.toCompleteDistribLattice.{u_1} sets boolean)));
+    let union := Union.union.{u_1} sets (Set.instUnion.{u_1} α);
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} (MeasureTheory.Measure.{u_1} α m)
+      sets (fun _s : sets => ENNReal) (MeasureTheory.Measure.instFunLike.{u_1} α m) μ;
+    let plus := HAdd.hAdd.{0, 0, 0} ENNReal ENNReal ENNReal (instHAdd.{0} ENNReal ENNReal.instAdd);
+    {s₁ : sets} {s₂ : sets} (hd : Disjoint.{u_1} sets order bot s₁ s₂)
+    (h : MeasurableSet.{u_1} α m s₂) :
+    Eq.{1} ENNReal (measure (union s₁ s₂)) (plus (measure s₁) (measure s₂)) :=
+  MeasureTheory.measure_union₀.{u_1} α m μ s₁ s₂
+    (MeasurableSet.nullMeasurableSet.{u_1} α m μ s₂ h)
+    (Disjoint.aedisjoint.{u_1} α m μ s₁ s₂ hd)
+end_theorem
 
-theorem measure_union' (hd : Disjoint s₁ s₂) (h : MeasurableSet s₁) : μ (s₁ ∪ s₂) = μ s₁ + μ s₂ :=
-  measure_union₀' h.nullMeasurableSet hd.aedisjoint
+explicit_theorem
+/-- A measure is additive on two disjoint sets when the first set is measurable. -/
+measure_union'.{u_1} {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    {μ : MeasureTheory.Measure.{u_1} α m}
+    let sets := Set.{u_1} α;
+    let boolean := CompleteAtomicBooleanAlgebra.toCompleteBooleanAlgebra.{u_1} sets
+      (Set.instCompleteAtomicBooleanAlgebra.{u_1} α);
+    let order := ChainCompletePartialOrder.toPartialOrder.{u_1} sets
+      (ChainCompletePartialOrder.instOfCompleteLattice.{u_1} sets
+        (CompleteBooleanAlgebra.toCompleteLattice.{u_1} sets boolean));
+    let bot := HeytingAlgebra.toOrderBot.{u_1} sets (Order.Frame.toHeytingAlgebra.{u_1} sets
+      (CompleteDistribLattice.toFrame.{u_1} sets
+        (CompleteBooleanAlgebra.toCompleteDistribLattice.{u_1} sets boolean)));
+    let union := Union.union.{u_1} sets (Set.instUnion.{u_1} α);
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} (MeasureTheory.Measure.{u_1} α m)
+      sets (fun _s : sets => ENNReal) (MeasureTheory.Measure.instFunLike.{u_1} α m) μ;
+    let plus := HAdd.hAdd.{0, 0, 0} ENNReal ENNReal ENNReal (instHAdd.{0} ENNReal ENNReal.instAdd);
+    {s₁ : sets} {s₂ : sets} (hd : Disjoint.{u_1} sets order bot s₁ s₂)
+    (h : MeasurableSet.{u_1} α m s₁) :
+    Eq.{1} ENNReal (measure (union s₁ s₂)) (plus (measure s₁) (measure s₂)) :=
+  MeasureTheory.measure_union₀'.{u_1} α m μ s₁ s₂
+    (MeasurableSet.nullMeasurableSet.{u_1} α m μ s₁ h)
+    (Disjoint.aedisjoint.{u_1} α m μ s₁ s₂ hd)
+end_theorem
 
-theorem measure_inter_add_sdiff (s : Set α) (ht : MeasurableSet t) : μ (s ∩ t) + μ (s \ t) = μ s :=
-  measure_inter_add_sdiff₀ _ ht.nullMeasurableSet
+explicit_theorem
+/-- Splitting `s` along the measurable set `t` gives `μ (s ∩ t) + μ (s \ t) = μ s`. -/
+measure_inter_add_sdiff.{u_1} {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    {μ : MeasureTheory.Measure.{u_1} α m}
+    let sets := Set.{u_1} α;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} (MeasureTheory.Measure.{u_1} α m)
+      sets (fun _s : sets => ENNReal) (MeasureTheory.Measure.instFunLike.{u_1} α m) μ;
+    let plus := HAdd.hAdd.{0, 0, 0} ENNReal ENNReal ENNReal (instHAdd.{0} ENNReal ENNReal.instAdd);
+    {t : sets} (s : sets) (ht : MeasurableSet.{u_1} α m t)
+    let inside := Inter.inter.{u_1} sets (Set.instInter.{u_1} α) s t;
+    let outside := SDiff.sdiff.{u_1} sets (Set.instSDiff.{u_1} α) s t; :
+    Eq.{1} ENNReal (plus (measure inside) (measure outside)) (measure s) :=
+  MeasureTheory.measure_inter_add_sdiff₀.{u_1} α m μ t s
+    (MeasurableSet.nullMeasurableSet.{u_1} α m μ t ht)
+end_theorem
 
 @[deprecated (since := "2026-06-03")] alias measure_inter_add_diff := measure_inter_add_sdiff
 
-theorem measure_sdiff_add_inter (s : Set α) (ht : MeasurableSet t) : μ (s \ t) + μ (s ∩ t) = μ s :=
-  (add_comm _ _).trans (measure_inter_add_sdiff s ht)
+explicit_theorem
+/-- The measures of the parts of `s` outside and inside the measurable set `t` sum to `μ s`. -/
+measure_sdiff_add_inter.{u_1} {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    {μ : MeasureTheory.Measure.{u_1} α m}
+    let sets := Set.{u_1} α;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} (MeasureTheory.Measure.{u_1} α m)
+      sets (fun _s : sets => ENNReal) (MeasureTheory.Measure.instFunLike.{u_1} α m) μ;
+    let plus := HAdd.hAdd.{0, 0, 0} ENNReal ENNReal ENNReal (instHAdd.{0} ENNReal ENNReal.instAdd);
+    {t : sets} (s : sets) (ht : MeasurableSet.{u_1} α m t)
+    let inside := Inter.inter.{u_1} sets (Set.instInter.{u_1} α) s t;
+    let outside := SDiff.sdiff.{u_1} sets (Set.instSDiff.{u_1} α) s t;
+    let magma := AddCommSemigroup.toAddCommMagma.{0} ENNReal
+      (AddCommMonoid.toAddCommSemigroup.{0} ENNReal ENNReal.instAddCommMonoid);
+    let sum := HAdd.hAdd.{0, 0, 0} ENNReal ENNReal ENNReal
+      (instHAdd.{0} ENNReal (AddCommMagma.toAdd.{0} ENNReal magma)); :
+    Eq.{1} ENNReal (plus (measure outside) (measure inside)) (measure s) :=
+  Eq.trans.{1} ENNReal (sum (measure outside) (measure inside))
+    (sum (measure inside) (measure outside)) (measure s)
+    (add_comm.{0} ENNReal magma (measure outside) (measure inside))
+    (MeasureTheory.measure_inter_add_sdiff.{u_1} α m μ t s ht)
+end_theorem
 
 @[deprecated (since := "2026-06-03")] alias measure_diff_add_inter := measure_sdiff_add_inter
 
@@ -119,8 +196,20 @@ lemma measure_symmDiff_le (s t u : Set α) :
 theorem measure_symmDiff_eq_top (hs : μ s ≠ ∞) (ht : μ t = ∞) : μ (s ∆ t) = ∞ :=
   measure_mono_top subset_union_right (measure_sdiff_eq_top ht hs)
 
-theorem measure_add_measure_compl (h : MeasurableSet s) : μ s + μ sᶜ = μ univ :=
-  measure_add_measure_compl₀ h.nullMeasurableSet
+explicit_theorem
+/-- The measures of a measurable set and its complement sum to the total mass. -/
+measure_add_measure_compl.{u_1} {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    {μ : MeasureTheory.Measure.{u_1} α m}
+    let sets := Set.{u_1} α;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} (MeasureTheory.Measure.{u_1} α m)
+      sets (fun _s : sets => ENNReal) (MeasureTheory.Measure.instFunLike.{u_1} α m) μ;
+    let plus := HAdd.hAdd.{0, 0, 0} ENNReal ENNReal ENNReal (instHAdd.{0} ENNReal ENNReal.instAdd);
+    {s : sets} (h : MeasurableSet.{u_1} α m s)
+    let complement := Compl.compl.{u_1} sets (Set.instCompl.{u_1} α) s; :
+    Eq.{1} ENNReal (plus (measure s) (measure complement)) (measure (Set.univ.{u_1} α)) :=
+  MeasureTheory.measure_add_measure_compl₀.{u_1} α m μ s
+    (MeasurableSet.nullMeasurableSet.{u_1} α m μ s h)
+end_theorem
 
 theorem measure_biUnion₀ {s : Set β} {f : β → Set α} (hs : s.Countable)
     (hd : s.Pairwise (AEDisjoint μ on f)) (h : ∀ b ∈ s, NullMeasurableSet (f b) μ) :
