@@ -6,18 +6,26 @@ Authors: Yi-Jing Tseng
 module
 
 public meta import Mathlib.Lean.Elab.PriorityIndependent.Producers
+public meta import Mathlib.Lean.Name
 public meta import Lean.Elab.MutualInductive
+public meta import Lean.Meta.Constructions.CtorIdx
+meta import Lean.Compiler.InlineAttrs
 meta import Lean.DeclarationRange
 meta import Lean.Elab.Inductive
 meta import Lean.Elab.Structure
+meta import Lean.Meta.CompletionName
+meta import Lean.Meta.Constructions.CasesOn
 meta import Lean.Util.Sorry
 
 /-! # Provenance of native inductive declarations
 
 The original command and declaration ranges identify the primary inductive. Kernel metadata
-links its constructors and recursor. Structure and projection metadata, together with the
-projection body, link direct field and subobject projections. These receipts attest ownership.
-They do not justify choices made while elaborating the declaration.
+links its constructors and recursor. The native recursor determines the two auxiliary
+recursor wrappers. The constructor order and verified case eliminator determine the
+constructor index. For structures without parents the flat constructor can be a direct
+application of the constructor to the full telescope. Structure and projection metadata,
+together with the projection body, link direct field and subobject projections. These receipts
+attest ownership. They do not justify choices made while elaborating the declaration.
 -/
 
 public meta section
@@ -88,6 +96,115 @@ private def isKernelRecursor (ind : InductiveVal) (ctors : List ConstructorVal)
     (recursor.rules.zip ctors).all (fun (rule, ctor) =>
       rule.nfields == ctor.numFields && !rule.rhs.hasSorry)
 
+-- `recOn` moves the indices and major premise before the minor premises.
+private def expectedRecOn (recursor : RecursorVal) (name : Name) :
+    Meta.MetaM (Option DefinitionVal) :=
+  Meta.forallTelescope recursor.type fun params result => do
+    unless params.size == recursor.getMajorIdx + 1 do return none
+    let minor := recursor.getFirstMinorIdx
+    let index := recursor.getFirstIndexIdx
+    let reordered := params.extract 0 minor ++ params.extract index params.size ++
+      params.extract minor index
+    let fn := mkConst recursor.name (recursor.levelParams.map Level.param)
+    return some {
+      name
+      levelParams := recursor.levelParams
+      type := ← Meta.mkForallFVars reordered result
+      value := ← Meta.mkLambdaFVars reordered (mkAppN fn params)
+      hints := .abbrev
+      safety := .safe
+    }
+
+private def matchesDefinition (env : Environment) (expected : DefinitionVal) : Bool := Id.run do
+  let some (.defnInfo actual) := env.checked.get.find? expected.name | return false
+  return actual.name == expected.name && actual.levelParams == expected.levelParams &&
+    actual.type.equal expected.type && actual.value.equal expected.value &&
+    actual.hints == expected.hints && actual.safety == expected.safety &&
+    actual.all == expected.all
+
+private def agreesWithWrapper (env : Environment) (expected : DefinitionVal) : Bool :=
+  matchesDefinition env expected && isAuxRecursor env expected.name &&
+    getReducibilityStatusCore env expected.name == .reducible
+
+-- Reconstruct the native case split from the kernel constructor signatures. Calling mkCtorIdx
+-- on the post-command environment would just find the declaration already present.
+private def expectedCtorIdx (ind : InductiveVal) (ctors : List ConstructorVal) :
+    Meta.MetaM (Option DefinitionVal) := do
+  let casesOn := mkCasesOnName ind.name
+  let some cases := (← getEnv).find? casesOn | return none
+  if ctors.isEmpty || (← Meta.isPropFormerType ind.type) ||
+      cases.levelParams.length != ind.levelParams.length + 1 then return none
+  let name := mkCtorIdxName ind.name
+  let some actual := (← getEnv).checked.get.find? name | return none
+  -- mkArrow gives its anonymous domain a fresh inaccessible name. Reuse only that hygiene
+  -- stamp so both environments must agree on every binder and on the entire type.
+  let mut arrow := actual.type
+  for _ in [:(ind.numParams + ind.numIndices)] do
+    let .forallE _ _ rest _ := arrow | return none
+    arrow := rest
+  let .forallE arg _ _ .default := arrow | return none
+  unless arg.hasMacroScopes && arg.eraseMacroScopes == `x do return none
+  let levels := ind.levelParams.map Level.param
+  let nat := mkConst ``Nat
+  Meta.forallBoundedTelescope ind.type (ind.numParams + ind.numIndices) fun xs _ => do
+    Meta.withImplicitBinderInfos xs do
+      let carrier := mkAppN (mkConst ind.name levels) xs
+      let type ← Meta.mkForallFVars xs (.forallE arg carrier nat .default)
+      let value ← Meta.withLocalDeclD `x carrier fun x => do
+        if ctors.length == 1 then
+          return ← Meta.mkLambdaFVars (xs.push x) (mkRawNatLit 0)
+        let params := xs.extract 0 ind.numParams
+        let indices := xs.extract ind.numParams xs.size
+        let motive ← Meta.mkLambdaFVars (indices.push x) nat
+        let major := mkApp (mkAppN (mkConst casesOn (Level.one :: levels)) params) motive
+        let mut body := mkApp (mkAppN major indices) x
+        for ctor in ctors do
+          let fields ← Meta.instantiateForall ctor.type params
+          let branch ← Meta.forallBoundedTelescope fields ctor.numFields fun ys _ =>
+            Meta.mkLambdaFVars ys (mkRawNatLit ctor.cidx)
+          body := mkApp body branch
+        Meta.mkLambdaFVars (xs.push x) body
+      let hints := ReducibilityHints.regular (getMaxHeight (← getEnv) value + 1)
+      return some {
+        name
+        levelParams := ind.levelParams
+        type, value, hints
+        safety := .safe }
+
+private def agreesWithCtorIdx (env : Environment) (ind : InductiveVal)
+    (expected : DefinitionVal) : Bool :=
+  -- A fresh output must use the current module's attribute state. Imported enum attributes
+  -- live in a separate table and cannot establish the origin of a new constructor index.
+  let localAttrs := Compiler.inlineAttrs.ext.getState (asyncDecl := expected.name) env
+  (env.getModuleIdxFor? expected.name).isNone && matchesDefinition env expected &&
+    isProtected env expected.name &&
+    Meta.completionBlackListExt.isTagged env expected.name &&
+    isMarkedMeta env expected.name == isMarkedMeta env ind.name &&
+    localAttrs.find? expected.name == (if ind.numCtors == 1 then some .macroInline else none)
+
+private def recursorWrappers (ind : InductiveVal) (ctors : List ConstructorVal)
+    (snapshot after : Environment) (eligible : Name → Bool) :
+    Command.CommandElabM (Array Name) := do
+  let recName := mkRecName ind.name
+  let recOn := mkRecOnName ind.name
+  let casesOn := mkCasesOnName ind.name
+  unless eligible recName && (eligible recOn || eligible casesOn) do return #[]
+  let some (.recInfo recursor) := after.checked.get.find? recName | return #[]
+  let some (.recInfo prior) := snapshot.checked.get.find? recName | return #[]
+  unless recursor == prior && !recursor.isUnsafe && recursor.numMotives == 1 &&
+      recursor.numMinors == ctors.length && isKernelRecursor ind ctors recursor do return #[]
+  let agrees := fun defn => agreesWithWrapper snapshot defn && agreesWithWrapper after defn
+  let mut names := #[]
+  if eligible recOn && isProtected snapshot recOn && isProtected after recOn then
+    if let some expected ← withEnv snapshot <| Command.liftCoreM <|
+        Meta.MetaM.run' (expectedRecOn recursor recOn) then
+      if agrees expected then names := names.push recOn
+  if eligible casesOn && snapshot.contains ``PUnit then
+    -- The pinned kernel builder returns a declaration without modifying the environment.
+    if let .ok (.defnDecl expected) := mkCasesOnImp snapshot.toKernelEnv ind.name then
+      if expected.name == casesOn && agrees expected then names := names.push casesOn
+  return names
+
 -- A genuine projection elaborated by `mkProjections` has a constructor field index
 -- in both environment tables and returns the corresponding primitive projection.
 private def isDirectProjection (env : Environment) (ind : InductiveVal)
@@ -102,6 +219,48 @@ private def isDirectProjection (env : Environment) (ind : InductiveVal)
     let .lam _ _ result _ := body.consumeMData | return false
     body := result
   return body.consumeMData == .proj ind.name proj.i (.bvar 0)
+
+-- Without parent fields the flat constructor is the eta expansion of the sole constructor.
+-- Its lambda uses the parameter modes of the structure header, before the constructor's
+-- implicit-parameter inference. Field domains keep their original dependencies.
+private def directFlatCtor? (ind : InductiveVal) (ctors : List ConstructorVal)
+    (before snapshot after : Environment) (eligible : Name → Bool) : Option Name := do
+  let [ctor] := ctors | none
+  let name := mkFlatCtorOfStructCtorName ctor.name
+  guard <| eligible ctor.name && eligible name && !(before.setExporting false).contains name
+  guard <| !ind.isRec && ind.numIndices == 0 && ctor.levelParams == ind.levelParams
+  for env in [snapshot, after] do
+    let info ← getStructureInfo? env ind.name
+    guard <| info.structName == ind.name && info.parentInfo.isEmpty &&
+      info.fieldNames.size == ctor.numFields && info.fieldInfo.all (·.subobject?.isNone)
+  let mut header := ind.type
+  let mut telescope := ctor.type
+  let arity := ind.numParams + ctor.numFields
+  let mut binders := []
+  let mut value := mkConst ctor.name (ctor.levelParams.map Level.param)
+  for i in [:arity] do
+    let .forallE n domain tail info := telescope | none
+    let mut binder := info
+    if i < ind.numParams then
+      let .forallE param ty rest bi := header | none
+      guard <| param == n && ty.equal domain
+      binder := bi
+      header := rest
+    binders := (n, domain, binder) :: binders
+    telescope := tail
+    value := mkApp value (.bvar (arity ∸ (i + 1)))
+  guard <| header.isSort && telescope.isAppOfArity ind.name ind.numParams
+  for (n, domain, info) in binders do
+    value := .lam n domain value info
+  let expected : DefinitionVal := {
+    name
+    levelParams := ctor.levelParams
+    type := ctor.type
+    value
+    hints := .abbrev
+    safety := .safe }
+  guard <| matchesDefinition snapshot expected && matchesDefinition after expected
+  return name
 
 private def isSubobjectProjection (env : Environment) (owner name : Name) : Bool :=
   (getStructureInfo? env owner).any fun info =>
@@ -118,9 +277,73 @@ private def checkedRanges (before snapshot after : Environment) (decl : Name) :
   return if witnessed.range == active.range && witnessed.selectionRange == active.selectionRange
     then some active else none
 
-/-- Collect provenance receipts for the original primary inductive and its witnessed kernel
-constructors, recursor, and direct structure projections. Generated helper definitions,
-mutual and nested inductives, and macro-produced declarations yield no such receipts. -/
+-- On an unindexed proposition with one constructor whose fields are independent proofs,
+-- mk_iff takes the conjunction of the field types, in constructor order.
+private def expectedIff? (ind : InductiveVal) (ctor : ConstructorVal) :
+    Meta.MetaM (Option Expr) :=
+  Meta.forallTelescope ind.type fun params sort => do
+    unless sort.isProp && params.size == ind.numParams && ctor.numFields > 0 do return none
+    let lhs := mkAppN (mkConst ind.name (ind.levelParams.map Level.param)) params
+    let mut telescope ← Meta.instantiateForall ctor.type params
+    let mut fields := []
+    for _ in [:ctor.numFields] do
+      let .forallE _ domain tail _ := telescope | return none
+      if tail.hasLooseBVar 0 || !(← Meta.isProp domain) then return none
+      fields := domain :: fields
+      telescope := tail.lowerLooseBVars 1 1
+    let last :: rest := fields | return none
+    unless telescope.equal lhs do return none
+    let rhs := rest.foldl (fun result field => mkApp2 (mkConst ``And) field result) last
+    return some (← Meta.mkForallFVars params (mkApp2 (mkConst ``Iff) lhs rhs))
+
+private partial def iffWitness (attr : Syntax) (handler name : Name) (input : Parser.InputContext)
+    (range : DeclarationRange) : InfoTree → Bool
+  | .context _ child => iffWitness attr handler name input range child
+  | .node (.ofCommandInfo info) children =>
+    info.elaborator == handler && info.stx.eqWithInfo attr &&
+      children.any (binderWitness input name range)
+  | _ => false
+
+-- Require the attribute command itself to have introduced the theorem at its written span.
+-- The presence of the conventional name in the final environment is insufficient.
+private def generatedIff? (input : Parser.InputContext) (stx : Syntax) (ind : InductiveVal)
+    (ctor : ConstructorVal) (before snapshot after : Environment)
+    (children : PersistentArray InfoTree) (eligible : Name → Bool) :
+    Command.CommandElabM (Option Name) := do
+  let #[inst] := stx[0][1][0][1].getArgs | return none
+  let attr := inst[1]
+  unless inst.isOfKind ``Parser.Term.attrInstance && inst[0][0].isNone &&
+      attr.isOfKind `Mathlib.Tactic.MkIff.mkIff && attr.getNumArgs == 2 &&
+      attr[0].isToken "mk_iff" && attr[1].isNone && (attr[0].getHeadInfo matches .original ..) &&
+      !isPrivateName ind.name && !ind.isRec && ind.numIndices == 0 && eligible ctor.name do
+    return none
+  let some span := attr.getRange? (canonicalOnly := true) | return none
+  unless String.Pos.Raw.extract input.inputString span.start span.stop == "mk_iff" do return none
+  let some cat := Parser.getParserCategory? before `attr | return none
+  let .ok handler := getAttributeImpl before `mkIff | return none
+  let some idx := before.getModuleIdxFor? handler.ref | return none
+  unless (cat.tables.leadingTable.getD `mk_iff []).length == 1 &&
+      (macroAttribute.getEntries before attr.getKind).isEmpty &&
+      before.header.moduleNames[idx]! == `Mathlib.Tactic.MkIffOfInductiveProp &&
+      privateToUserName handler.ref.eraseMacroScopes == `Mathlib.Tactic.MkIff.initFn do return none
+  let name := ind.name.decapitalize.appendAfter "_iff"
+  unless eligible name do return none
+  let some ranges ← checkedRanges before snapshot after name | return none
+  unless matchesRange input ranges.range span && matchesRange input ranges.selectionRange span &&
+      children.any (iffWitness attr handler.ref name input ranges.selectionRange) do return none
+  let some (.thmInfo seen) := snapshot.checked.get.find? name | return none
+  let some (.thmInfo actual) := after.checked.get.find? name | return none
+  unless seen.levelParams == ind.levelParams && actual.levelParams == seen.levelParams &&
+      actual.type.equal seen.type && actual.value.equal seen.value && !actual.value.hasSorry &&
+      actual.value.getLambdaBody.isAppOfArity ``Iff.intro 4 do return none
+  let some expected ← withEnv snapshot <| Command.liftCoreM <|
+      Meta.MetaM.run' (expectedIff? ind ctor) | return none
+  return if actual.type.equal expected then some name else none
+
+/-- Collect provenance receipts for the original primary inductive, its witnessed kernel
+constructors and recursor, `recOn` and `casesOn` wrappers, constructor index, direct flat
+constructor, structure projections, and default `mk_iff` theorems for independent proof fields.
+Other helpers, mutual and nested inductives, and macro-produced declarations are unsupported. -/
 def authoredInductiveOutputs (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
     (stx : Syntax) (after : Command.State) (obs : Observation) :
     Command.CommandElabM (Array OutputKey) := do
@@ -163,7 +386,24 @@ def authoredInductiveOutputs (input : Parser.InputContext) (pmctx : Parser.Parse
       ctor.numParams == ind.numParams && !ctor.type.hasSorry)
     return ctor
   unless ctors.length == ind.ctors.length do return #[]
-  let mut names := #[primary]
+  let eligible := fun name => isNew name && obs.outputs.contains name
+  let mut names := #[primary] ++ (← recursorWrappers ind ctors snapshot after.env eligible)
+  let ctorIdx := mkCtorIdxName primary
+  if names.contains (mkCasesOnName primary) && eligible ctorIdx &&
+      pmctx.options.getBool `genCtorIdx true && !(before.setExporting false).contains ctorIdx then
+    if let some expected ← withEnv snapshot <| Command.liftCoreM <|
+        withExporting (isExporting := !isPrivateName primary) <|
+          Meta.MetaM.run' (expectedCtorIdx ind ctors) then
+      if agreesWithCtorIdx snapshot ind expected && agreesWithCtorIdx after.env ind expected then
+        names := names.push ctorIdx
+  if stx[1].isOfKind ``Parser.Command.«structure» then
+    if let some flat := directFlatCtor? ind ctors before snapshot after.env eligible then
+      names := names.push flat
+    if names.contains (mkCasesOnName primary) then
+      if let [ctor] := ctors then
+        if let some theoremName ← generatedIff? input stx ind ctor before snapshot after.env
+            children eligible then
+          names := names.push theoremName
   for output in obs.outputs do
     unless isNew output && !names.contains output do continue
     let some current := after.env.checked.get.find? output | continue
