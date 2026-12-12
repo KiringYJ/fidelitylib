@@ -8,6 +8,7 @@ module
 public import Mathlib.Algebra.Field.Subfield.Defs
 public import Mathlib.Algebra.Order.Group.Pointwise.Interval
 public import Mathlib.Analysis.Normed.Ring.Basic
+meta import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 
 /-!
 # Normed division rings and fields
@@ -53,17 +54,67 @@ instance (priority := 100) NormedDivisionRing.toNormedRing [β : NormedDivisionR
   { β with norm_mul_le a b := (NormedDivisionRing.norm_mul a b).le }
 
 -- see Note [lower instance priority]
+explicit_instance
 /-- The norm on a normed division ring is strictly multiplicative. -/
-instance (priority := 100) NormedDivisionRing.toNormMulClass [NormedDivisionRing α] :
-    NormMulClass α where
-  norm_mul := NormedDivisionRing.norm_mul
+(priority := 100) NormedDivisionRing.toNormMulClass.{u_1} {α : Type u_1}
+    [normedDivision : NormedDivisionRing.{u_1} α]
+    let norm := NormedDivisionRing.toNorm.{u_1} α normedDivision;
+    let division := NormedDivisionRing.toDivisionRing.{u_1} α normedDivision;
+    let semiring := Ring.toSemiring.{u_1} α (DivisionRing.toRing.{u_1} α division);
+    let mul := Distrib.toMul.{u_1} α (instDistribOfSemiring.{u_1} α semiring); :
+    NormMulClass.{u_1} α norm mul :=
+  NormMulClass.mk.{u_1} α norm mul (NormedDivisionRing.norm_mul.{u_1} α normedDivision)
+end_theorem
 
 section NormedDivisionRing
 
 variable [NormedDivisionRing α] {a b : α}
 
-instance (priority := 900) NormedDivisionRing.to_normOneClass : NormOneClass α :=
-  ⟨mul_left_cancel₀ (mt norm_eq_zero.1 (one_ne_zero' α)) <| by rw [← norm_mul, mul_one, mul_one]⟩
+explicit_instance (priority := 900)
+NormedDivisionRing.to_normOneClass.{u_1} {α : Type u_1}
+    [normedDivision : NormedDivisionRing.{u_1} α]
+    let norm := NormedDivisionRing.toNorm.{u_1} α normedDivision;
+    let division := NormedDivisionRing.toDivisionRing.{u_1} α normedDivision;
+    let ring := DivisionRing.toRing.{u_1} α division;
+    let semiring := Ring.toSemiring.{u_1} α ring;
+    let one := AddMonoidWithOne.toOne.{u_1} α
+      (AddGroupWithOne.toAddMonoidWithOne.{u_1} α (Ring.toAddGroupWithOne.{u_1} α ring));
+    let oneValue := OfNat.ofNat.{u_1} α 1 (One.toOfNat1.{u_1} α one);
+    let mulZeroOne := instMulZeroOneClassOfSemiring.{u_1} α semiring;
+    let zero := MulZeroClass.toZero.{u_1} α (instMulZeroClassOfSemiring.{u_1} α semiring);
+    let zeroValue := OfNat.ofNat.{u_1} α 0 (Zero.toOfNat0.{u_1} α zero);
+    let nontrivial := IsDomain.toNontrivial.{u_1} α semiring
+      (DivisionRing.isDomain.{u_1} α division);
+    let normedAdd := NormedAddCommGroup.toNormedAddGroup.{u_1} α
+      (NonUnitalNormedRing.toNormedAddCommGroup.{u_1} α
+        (NormedRing.toNonUnitalNormedRing.{u_1} α
+          (NormedDivisionRing.toNormedRing.{u_1} α normedDivision)));
+    let normOf := Norm.norm.{u_1} α norm;
+    let normOfOne := normOf oneValue;
+    let realZero := OfNat.ofNat.{0} Real 0 (Zero.toOfNat0.{0} Real Real.instZero);
+    let realOne := OfNat.ofNat.{0} Real 1 (One.toOfNat1.{0} Real Real.instOne);
+    let normNonzero := Iff.mpr (Ne.{1} Real normOfOne realZero)
+      (Ne.{(u_1 + 1)} α oneValue zeroValue)
+      (norm_ne_zero_iff.{u_1} α normedAdd oneValue)
+      (one_ne_zero'.{u_1} α zero one (NeZero.one.{u_1} α mulZeroOne nontrivial));
+    let mulα := HMul.hMul.{u_1, u_1, u_1} α α α
+      (instHMul.{u_1} α (Monoid.toMul.{u_1} α (Semiring.toMonoid.{u_1} α semiring)));
+    let mulReal := HMul.hMul.{0, 0, 0} Real Real Real (instHMul.{0} Real Real.instMul);
+    let realCancel := IsCancelMulZero.toIsLeftCancelMulZero.{0} Real Real.instMul Real.instZero
+      (IsDomain.toIsCancelMulZero.{0} Real Real.semiring Real.instIsDomain);
+    let normSquare := mulReal normOfOne normOfOne;
+    let normOneTimesOne := normOf (mulα oneValue oneValue); :
+    NormOneClass.{u_1} α norm one :=
+  NormOneClass.mk.{u_1} α norm one
+    (Iff.mp (Eq.{1} Real normSquare normOfOne) (Eq.{1} Real normOfOne realOne)
+      (mul_eq_left₀.{0} Real normOfOne normOfOne
+        (instMulZeroOneClassOfSemiring.{0} Real Real.semiring) realCancel normNonzero)
+      (Eq.trans.{1} Real normSquare normOneTimesOne normOfOne
+        (Eq.symm.{1} Real normOneTimesOne normSquare
+          (NormedDivisionRing.norm_mul.{u_1} α normedDivision oneValue oneValue))
+        (congrArg.{(u_1 + 1), 1} α Real (mulα oneValue oneValue) oneValue normOf
+          (mul_one.{u_1} α (MulZeroOneClass.toMulOneClass.{u_1} α mulZeroOne) oneValue))))
+end_theorem
 
 /-! The evidence search `checked_nonzero` also uses that the norm of a nonzero element is nonzero,
 so that the norm of an invertible element can be inverted. -/
