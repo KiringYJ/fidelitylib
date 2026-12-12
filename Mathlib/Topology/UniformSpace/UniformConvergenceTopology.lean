@@ -10,6 +10,7 @@ public import Mathlib.Topology.UniformSpace.Equiv
 public import Mathlib.Topology.UniformSpace.Pi
 public import Mathlib.Topology.UniformSpace.UniformApproximation
 public import Mathlib.Tactic.ApplyFun
+meta import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 
 /-!
 # Topology and uniform structure of uniform convergence
@@ -193,10 +194,91 @@ def UniformFun.toFun : (α →ᵤ β) ≃ (α → β) :=
 def UniformOnFun.toFun (𝔖) : (α →ᵤ[𝔖] β) ≃ (α → β) :=
   (UniformOnFun.ofFun 𝔖).symm
 
-@[simp] lemma UniformFun.toFun_ofFun (f : α → β) : toFun (ofFun f) = f := rfl
-@[simp] lemma UniformFun.ofFun_toFun (f : α →ᵤ β) : ofFun (toFun f) = f := rfl
-@[simp] lemma UniformOnFun.toFun_ofFun (f : α → β) : toFun 𝔖 (ofFun 𝔖 f) = f := rfl
-@[simp] lemma UniformOnFun.ofFun_toFun (f : α →ᵤ[𝔖] β) : ofFun 𝔖 (toFun 𝔖 f) = f := rfl
+explicit_theorem @[simp]
+UniformFun.toFun_ofFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    let functions := ∀ _x : α, β;
+    let wrapped := UniformFun.{u_1, u_2} α β;
+    let ofEquiv := Equiv.{(max (u_1 + 1) (u_2 + 1)), (max (u_2 + 1) (u_1 + 1))} functions wrapped;
+    let toEquiv := Equiv.{(max (u_2 + 1) (u_1 + 1)), (max (u_1 + 1) (u_2 + 1))} wrapped functions;
+    let coe := DFunLike.coe.{
+      (max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1))};
+    let funLike := EquivLike.toFunLike.{
+      (max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1))};
+    let equivLike := Equiv.instEquivLike.{(max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1))};
+    let ofFun := coe ofEquiv functions (fun _f : functions => wrapped)
+      (funLike ofEquiv functions wrapped (equivLike functions wrapped))
+      (UniformFun.ofFun.{u_1, u_2} α β);
+    let toFun := coe toEquiv wrapped (fun _f : wrapped => functions)
+      (funLike toEquiv wrapped functions (equivLike wrapped functions))
+      (UniformFun.toFun.{u_1, u_2} α β);
+    (f : functions) : Eq.{(max (u_1 + 1) (u_2 + 1))} functions (toFun (ofFun f)) f :=
+  rfl.{(max (u_1 + 1) (u_2 + 1))} functions (toFun (ofFun f))
+end_theorem
+
+explicit_theorem @[simp]
+UniformFun.ofFun_toFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    let functions := ∀ _x : α, β;
+    let wrapped := UniformFun.{u_1, u_2} α β;
+    let ofEquiv := Equiv.{(max (u_1 + 1) (u_2 + 1)), (max (u_2 + 1) (u_1 + 1))} functions wrapped;
+    let toEquiv := Equiv.{(max (u_2 + 1) (u_1 + 1)), (max (u_1 + 1) (u_2 + 1))} wrapped functions;
+    let coe := DFunLike.coe.{
+      (max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1))};
+    let funLike := EquivLike.toFunLike.{
+      (max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1))};
+    let equivLike := Equiv.instEquivLike.{(max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1))};
+    let ofFun := coe ofEquiv functions (fun _f : functions => wrapped)
+      (funLike ofEquiv functions wrapped (equivLike functions wrapped))
+      (UniformFun.ofFun.{u_1, u_2} α β);
+    let toFun := coe toEquiv wrapped (fun _f : wrapped => functions)
+      (funLike toEquiv wrapped functions (equivLike wrapped functions))
+      (UniformFun.toFun.{u_1, u_2} α β);
+    (f : wrapped) : Eq.{(max (u_1 + 1) (u_2 + 1))} wrapped (ofFun (toFun f)) f :=
+  rfl.{(max (u_1 + 1) (u_2 + 1))} wrapped (ofFun (toFun f))
+end_theorem
+
+explicit_theorem @[simp]
+UniformOnFun.toFun_ofFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    {𝔖 : Set.{u_1} (Set.{u_1} α)}
+    let functions := ∀ _x : α, β;
+    let wrapped := UniformOnFun.{u_1, u_2} α β 𝔖;
+    let ofEquiv := Equiv.{(max (u_1 + 1) (u_2 + 1)), (max (u_2 + 1) (u_1 + 1))} functions wrapped;
+    let toEquiv := Equiv.{(max (u_2 + 1) (u_1 + 1)), (max (u_1 + 1) (u_2 + 1))} wrapped functions;
+    let coe := DFunLike.coe.{
+      (max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1))};
+    let funLike := EquivLike.toFunLike.{
+      (max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1))};
+    let equivLike := Equiv.instEquivLike.{(max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1))};
+    let ofFun := coe ofEquiv functions (fun _f : functions => wrapped)
+      (funLike ofEquiv functions wrapped (equivLike functions wrapped))
+      (UniformOnFun.ofFun.{u_1, u_2} α β 𝔖);
+    let toFun := coe toEquiv wrapped (fun _f : wrapped => functions)
+      (funLike toEquiv wrapped functions (equivLike wrapped functions))
+      (UniformOnFun.toFun.{u_1, u_2} α β 𝔖);
+    (f : functions) : Eq.{(max (u_1 + 1) (u_2 + 1))} functions (toFun (ofFun f)) f :=
+  rfl.{(max (u_1 + 1) (u_2 + 1))} functions (toFun (ofFun f))
+end_theorem
+
+explicit_theorem @[simp]
+UniformOnFun.ofFun_toFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    {𝔖 : Set.{u_1} (Set.{u_1} α)}
+    let functions := ∀ _x : α, β;
+    let wrapped := UniformOnFun.{u_1, u_2} α β 𝔖;
+    let ofEquiv := Equiv.{(max (u_1 + 1) (u_2 + 1)), (max (u_2 + 1) (u_1 + 1))} functions wrapped;
+    let toEquiv := Equiv.{(max (u_2 + 1) (u_1 + 1)), (max (u_1 + 1) (u_2 + 1))} wrapped functions;
+    let coe := DFunLike.coe.{
+      (max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1))};
+    let funLike := EquivLike.toFunLike.{
+      (max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1))};
+    let equivLike := Equiv.instEquivLike.{(max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1))};
+    let ofFun := coe ofEquiv functions (fun _f : functions => wrapped)
+      (funLike ofEquiv functions wrapped (equivLike functions wrapped))
+      (UniformOnFun.ofFun.{u_1, u_2} α β 𝔖);
+    let toFun := coe toEquiv wrapped (fun _f : wrapped => functions)
+      (funLike toEquiv wrapped functions (equivLike wrapped functions))
+      (UniformOnFun.toFun.{u_1, u_2} α β 𝔖);
+    (f : wrapped) : Eq.{(max (u_1 + 1) (u_2 + 1))} wrapped (ofFun (toFun f)) f :=
+  rfl.{(max (u_1 + 1) (u_2 + 1))} wrapped (ofFun (toFun f))
+end_theorem
 
 end FunctionSpaces
 
