@@ -151,6 +151,9 @@ private def primaryDeclarationId (stx : Syntax) : Syntax :=
   let decl := stx[1]
   if decl.isOfKind ``Parser.Command.instance then decl[3][0][0] else decl[1][0]
 
+private def explicitDeclarationName (ns written : Name) : Name :=
+  if rootNamespace.isPrefixOf written then removeRoot written else ns ++ written
+
 -- Only descend through the native namespace expansion, never through another producer's command.
 private partial def commandWitness (input : Parser.InputContext) (site : Site) (original : Syntax)
     (name : Name) (selection : Syntax.Range) (output : ConstantInfo) (insideExpansion := false)
@@ -177,7 +180,8 @@ private partial def commandWitness (input : Parser.InputContext) (site : Site) (
     return (info.elaborator == `Lean.Elab.Command.elabDeclaration ||
         info.elaborator == `Mathlib.OperatorPolicy.elabDeclaration) &&
       trustedDeclarationHandlers ctx.env && cmd[1].getKind == original[1].getKind &&
-      id.isIdent && id.getRange? == some selection && ctx.currNamespace ++ id.getId == name
+      id.isIdent && id.getRange? == some selection &&
+        explicitDeclarationName ctx.currNamespace id.getId == name
   | _ => false
 
 -- Match the actual expansion of Mathlib's declaration synonym, before looking for the native
@@ -234,14 +238,14 @@ def authoredDeclarationOutput? (input : Parser.InputContext) (pmctx : Parser.Par
       kind == ``Parser.Command.abbrev do return none
   let id := primaryDeclarationId declaration
   let .ident (.original ..) raw written [] := id | return none
-  if written.hasMacroScopes || (`_root_).isPrefixOf written then return none
+  if written.hasMacroScopes || written == rootNamespace then return none
   let some span := stx.getRange? (canonicalOnly := true) | return none
   let some selection := id.getRange? (canonicalOnly := true) | return none
   unless site.startByte == span.start.byteIdx && site.endByte == span.stop.byteIdx &&
       span.start ≤ selection.start && selection.stop ≤ span.stop &&
       String.Pos.Raw.extract input.inputString selection.start selection.stop == raw.toString do
     return none
-  let name := pmctx.currNamespace ++ written
+  let name := explicitDeclarationName pmctx.currNamespace written
   let fullNames := #[name, mkPrivateName before name]
   let #[decl] := fullNames.filter (fun n => !before.contains n && obs.outputs.contains n) |
     return none
@@ -274,6 +278,14 @@ private def sourceName? (input : Parser.InputContext) (stx : Syntax) (atomic := 
   guard <| (!atomic || name.isAtomic) && !name.hasMacroScopes &&
     String.Pos.Raw.extract input.inputString span.start span.stop == raw.toString
   return name
+
+private partial def originalTokens (input : Parser.InputContext) : Syntax → Bool
+  | .node _ _ args => args.all (originalTokens input)
+  | stx@(.atom (.original ..) text) =>
+    stx.getRange?.any fun span =>
+      String.Pos.Raw.extract input.inputString span.start span.stop == text
+  | stx@(.ident ..) => (sourceName? input stx false).isSome
+  | _ => false
 
 -- A native application can record its universe metavariables before the binder checkpoint.
 -- Read only existing level assignments. Never complete a missing term or dictionary from them.
@@ -437,17 +449,17 @@ private def explicitClassApp (input : Parser.InputContext) (env : Environment)
     #[⟨app, value, `Lean.Elab.Term.elabApp, none⟩, ⟨id, fn, .anonymous, none⟩]
   return (value, headInfos ++ argInfos)
 
+private def namedBinderInfo? (stx : Syntax) : Option BinderInfo := do
+  if stx.isOfKind ``Parser.Term.explicitBinder && stx.getNumArgs == 5 && stx[3].isNone &&
+      stx[0].isToken "(" && stx[4].isToken ")" then return .default
+  if stx.isOfKind ``Parser.Term.implicitBinder && stx.getNumArgs == 4 &&
+      stx[0].isToken "{" && stx[3].isToken "}" then return .implicit
+  none
+
 private def checkTelescope (input : Parser.InputContext) (env : Environment)
-    (before after : Command.Scope) (stx : Syntax) (wrapped : Bool) (infos : Array TermInfo) :
-    Option Unit := do
-  -- runTermElabM re-elaborates the previous scope's binders before checking the new ones.
-  guard <| before.levelNames == after.levelNames &&
-    after.varDecls.extract 0 before.varDecls.size == before.varDecls &&
-    after.varUIds.extract 0 before.varUIds.size == before.varUIds
-  let inherited := before.varDecls.map fun b =>
-    if wrapped then mapBinderType b.raw (·[1][0]) else b.raw
-  let binders := inherited ++ stx[1].getArgs
-  guard <| !stx[1].getArgs.isEmpty && binders.size == after.varDecls.size
+    (before after : Command.Scope) (binders : Array Syntax) (wrapped : Bool)
+    (infos : Array TermInfo) : Option Unit := do
+  guard <| binders.size == after.varDecls.size
   let mut used := before.levelNames
   let mut ids := #[]
   let mut locals : NameMap (Expr × Level) := {}
@@ -455,11 +467,7 @@ private def checkTelescope (input : Parser.InputContext) (env : Environment)
   for b in binders, stored in after.varDecls do
     let bi ←
       if b.isOfKind ``Parser.Term.instBinder && b.getNumArgs == 4 then pure BinderInfo.instImplicit
-      else if b.isOfKind ``Parser.Term.implicitBinder && b.getNumArgs == 4 then
-        pure BinderInfo.implicit
-      else if b.isOfKind ``Parser.Term.explicitBinder && b.getNumArgs == 5 && b[3].isNone then
-        pure BinderInfo.default
-      else none
+      else namedBinderInfo? b
     let sort := if bi.isInstImplicit then b[2] else b[2][1]
     let storedSort := if bi.isInstImplicit then stored.raw[2] else stored.raw[2][1]
     guard <| mapBinderType stored.raw (fun _ => sort) == b
@@ -527,10 +535,59 @@ private def checkTelescope (input : Parser.InputContext) (env : Environment)
     after.varUIds.map Name.eraseMacroScopes == ids && expected.size == infos.size
   for e in expected, i in infos do guard (e.matches i)
 
+private def sameScopeExceptVarDecls (before after : Command.Scope) : Bool :=
+  before.header == after.header && before.opts == after.opts &&
+    before.currNamespace == after.currNamespace && before.openDecls == after.openDecls &&
+    before.levelNames == after.levelNames && before.varUIds == after.varUIds &&
+    before.includedVars == after.includedVars && before.omittedVars == after.omittedVars &&
+    before.isNoncomputable == after.isNoncomputable && before.isPublic == after.isPublic &&
+    before.isMeta == after.isMeta && before.attrs == after.attrs
+
+-- Native reclassification splits each affected binder group into singleton binders. The old
+-- identifiers and type syntax are spliced into them, retaining the order and internal IDs.
+private def checkReclassification (input : Parser.InputContext) (before after : Command.Scope)
+    (stx : Syntax) : Option Unit := do
+  let updates := stx[1].getArgs
+  guard <| !updates.isEmpty && sameScopeExceptVarDecls before after
+  let mut changes : NameMap BinderInfo := {}
+  for update in updates do
+    let bi ← namedBinderInfo? update
+    -- With no type or default, the operator policy has no subterm to wrap.
+    guard <| originalTokens input update && update[2].isNone && !update[1].getArgs.isEmpty
+    for id in update[1].getArgs do
+      let name ← sourceName? input id
+      guard (!(changes.contains name))
+      changes := changes.insert name bi
+  let mut idx := 0
+  for stored in before.varDecls do
+    let b := stored.raw
+    let ids := b[1].getArgs
+    if (namedBinderInfo? b).isSome && ids.any (fun id => changes.contains id.getId) then
+      let bi ← namedBinderInfo? b
+      guard <| b[2].getNumArgs == 2 && b[2][0].isToken ":"
+      for id in ids do
+        let name ← sourceName? input id
+        let newBi := (changes.find? name).getD bi
+        if changes.contains name then
+          guard (newBi != bi)
+          changes := changes.erase name
+        let updated ← after.varDecls[idx]?
+        let b' := updated.raw
+        guard <| namedBinderInfo? b' == some newBi &&
+          b'[1].getNumArgs == 1 && b'[1][0].eqWithInfo id &&
+          b'[2].getNumArgs == 2 && b'[2][0].isToken ":" && b'[2][1].eqWithInfo b[2][1]
+        idx := idx + 1
+    else
+      let updated ← after.varDecls[idx]?
+      guard (updated.raw.eqWithInfo b)
+      idx := idx + 1
+  guard <| changes.isEmpty && idx == after.varDecls.size
+
 /-- Verify native universe declarations and variable commands with a fully determined telescope:
 sort binders, values of earlier carrier types, and class heads with all carrier arguments written.
-Earlier stored binders are checked again against the present scope's actual elaboration. A receipt
-for this command gives no verdict for a subsequent declaration using its variables. -/
+This includes explicit/implicit reclassification of previously declared named variables. Earlier
+stored binders are checked again against the present scope's actual elaboration. A receipt for this
+command gives no verdict for a subsequent declaration using its variables. -/
 def isPureBinderCommand (input : Parser.InputContext) (before after : Command.State)
     (stx : Syntax) : Bool := (Option.isSome <| do
       let isUniverse := stx.isOfKind ``Parser.Command.«universe»
@@ -539,20 +596,22 @@ def isPureBinderCommand (input : Parser.InputContext) (before after : Command.St
       let cat ← Parser.getParserCategory? env `command
       let keyword := if isUniverse then "universe" else "variable"
       guard <| (stx.getHeadInfo matches .original ..) && stx.getNumArgs == 2 &&
-        stx[0].isToken keyword && stx[1].isOfKind nullKind &&
+        stx[0].isToken keyword && originalTokens input stx[0] && stx[1].isOfKind nullKind &&
         cat.tables.leadingParsers.isEmpty && cat.tables.trailingParsers.isEmpty &&
         (cat.tables.leadingTable.getD (.mkSimple keyword) []).length == 1 &&
         after.infoState.enabled && env.mainModule == after.env.mainModule &&
         (macroAttribute.getEntries env stx.getKind).isEmpty && (commandErrors after).isEmpty
       for (key, entries) in cat.tables.trailingTable do guard (key == `in && entries.length == 1)
-      let handlers := (Command.commandElabAttribute.getEntries env stx.getKind).map (·.declName)
-      let wrapped := handlers == [`Mathlib.OperatorPolicy.elabVariable, ``Command.elabVariable]
+      let handlers := (Command.commandElabAttribute.getEntries env stx.getKind).map fun handler =>
+        (handler.declName, handler.isBuiltin)
+      let wrapped := handlers ==
+        [(`Mathlib.OperatorPolicy.elabVariable, false), (``Command.elabVariable, true)]
       let handler ← if isUniverse then do
-          guard (handlers == [``Command.elabUniverse])
+          guard (handlers == [(``Command.elabUniverse, true)])
           pure ``Command.elabUniverse
         else if wrapped then pure `Mathlib.OperatorPolicy.elabVariable
         else do
-          guard (handlers == [``Command.elabVariable])
+          guard (handlers == [(``Command.elabVariable, true)])
           pure ``Command.elabVariable
       let #[infos] := after.infoState.trees.toArray.filterMap
         (commandTerms? input env.mainModule handler stx) | none
@@ -576,15 +635,23 @@ def isPureBinderCommand (input : Parser.InputContext) (before after : Command.St
             (macros `Mathlib.Elab.OperatorTree.checkedSubRoot).isEmpty &&
             terms `Mathlib.Elab.OperatorTree.checkedSubRoot ==
               [`Mathlib.Elab.OperatorTree.elabCheckedSubRoot]
-        checkTelescope input env b a stx wrapped infos)
-
-private partial def originalTokens (input : Parser.InputContext) : Syntax → Bool
-  | .node _ _ args => args.all (originalTokens input)
-  | stx@(.atom (.original ..) text) =>
-    stx.getRange?.any fun span =>
-      String.Pos.Raw.extract input.inputString span.start span.stop == text
-  | stx@(.ident ..) => (sourceName? input stx false).isSome
-  | _ => false
+        let unwrapped := fun (scope : Command.Scope) =>
+          scope.varDecls.map fun binder =>
+            if wrapped then mapBinderType binder.raw (·[1][0]) else binder.raw
+        -- runTermElabM re-elaborates the inherited telescope after applying annotation updates.
+        let binders ← if b.varUIds == a.varUIds then do
+            checkReclassification input b a stx
+            guard <| (before.scopes.tail.zip after.scopes.tail).all (fun (prior, current) =>
+              sameScopeExceptVarDecls prior current &&
+              prior.varDecls.size == current.varDecls.size &&
+              (prior.varDecls.zip current.varDecls).all (fun (p, c) => p.raw.eqWithInfo c.raw))
+            pure (unwrapped a)
+          else do
+            guard <| b.levelNames == a.levelNames && !stx[1].getArgs.isEmpty &&
+              a.varDecls.extract 0 b.varDecls.size == b.varDecls &&
+              a.varUIds.extract 0 b.varUIds.size == b.varUIds
+            pure (unwrapped b ++ stx[1].getArgs)
+        checkTelescope input env b a binders wrapped infos)
 
 private def storedExpose (attr : Syntax) : Bool :=
   attr.isOfKind ``Parser.Term.attrInstance && attr.getNumArgs == 2 &&

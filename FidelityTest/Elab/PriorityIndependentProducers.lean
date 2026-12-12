@@ -129,6 +129,30 @@ run_cmd do
     "variable {A B : Type*} [BinderDependency A]\nvariable [SMul (ForgetBinderDictionary A) B]"
     #[true, false]
   checkBinderCommands "variable {A : Type _}" #[false]
+  checkBinderCommands
+    ("section\nuniverse u v\nvariable (A B C : Type u) [RankedBinder.{v} A] (a : A)\n" ++
+      "variable {C A}\nvariable (A) {B}\nvariable (C B)\nend")
+    #[false, true, true, true, true, true, false]
+  checkBinderCommands
+    "variable {A : Type*} [BinderDependency A] [UsesBinderDictionary A]\nvariable (A)"
+    #[false, false]
+  checkBinderCommands "variable {A : Type*}\nvariable {A : Type*}\nvariable (A)"
+    #[true, false, false]
+  checkBinderCommands "variable (A : Type*)\nvariable {A} (a : A)" #[true, false]
+
+section
+
+attribute [local command_elab Lean.Parser.Command.variable] declineNamespace
+run_cmd checkBinderCommands "variable (A : Type*)\nvariable {A}" #[false, false]
+
+end
+
+section
+
+local syntax (priority := low) "variable" "{" ident "}" : command
+run_cmd checkBinderCommands "variable (A : Type*)\nvariable {A}" #[false, false]
+
+end
 
 section
 
@@ -283,6 +307,11 @@ run_cmd do
     (some `namedPropProducer)
   checkAuthored "public instance namedDataProducer : Inhabited ProducerChoice := ⟨⟨1⟩⟩"
     (some `namedDataProducer)
+  checkAuthored "namespace ScopedProducer\npublic theorem _root_.RootProducer.ok : True := True.intro"
+    (some `RootProducer.ok)
+  checkAuthored
+    "namespace ScopedProducer\npublic instance _root_.RootProducer.flag : ProducerFlag := ⟨True.intro⟩"
+    (some `RootProducer.flag)
   let name := mkPrivateName (← getEnv) `ScopedProducer.secret
   checkAuthored "namespace ScopedProducer\nprivate def secret : Nat := 1" (some name)
   checkAuthored "public def withHelper : Nat := localHelper where\n  localHelper := 1"
