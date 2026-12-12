@@ -6,6 +6,9 @@ Authors: Yi-Jing Tseng
 module
 
 public meta import Lean.Elab.Command
+public meta import Lean.Meta.Constructions.RecOn
+public meta import Lean.Meta.Constructions.CasesOn
+public meta import Lean.Meta.Structure
 meta import Lean.Elab.DeclModifiers
 meta import Lean.Elab.DeclarationRange
 public meta import Lean.DefEqAttrib
@@ -18,6 +21,7 @@ meta import Lean.PrettyPrinter.Formatter
 meta import Lean.PrettyPrinter.Parenthesizer
 meta import Lean.Util.Sorry
 import Mathlib.Init
+meta import Mathlib.Data.Nat.Monus.Defs
 
 /-!
 # Fully specified declarations
@@ -51,7 +55,12 @@ status.
 grammar up to `end_def`. The definition is semireducible and can be unfolded by its consumers.
 A theorem proved directly by the fully applied constant `rfl` requests Lean's native definitional
 equality tags before any simp registration.
-A nondependent `A → B` has the native inaccessible binder.
+
+`explicit_class (iff := lemmaName)` declares a public, nonrecursive, one-field class in
+`Prop`. The instance binders are anonymous in the public API. Their local names select exact
+arguments in the field type. The command constructs the equivalence between the predicate and
+its field by elimination and introduction, without invoking a tactic or attribute dispatcher.
+The field ends at `end_class`. A nondependent `A → B` has the native inaccessible binder.
 -/
 
 public meta section
@@ -113,14 +122,15 @@ private partial def bodyFn : Parser.ParserFn := fun c start => Id.run do
     s := Parser.tokenFn [] c s
     if s.hasError then return s
     let token := s.stxStack.back
-    if token.isToken "end_theorem" || token.isToken "end_def" then
+    if token.isToken "end_theorem" || token.isToken "end_def" ||
+        token.isToken "where" || token.isToken "end_class" then
       return s.mkNode nullKind start.stackSize
   return s
 
 private def bodyTokens : Parser.TokenTable :=
   ["(", ")", "[", "]", "{", "}", "⦃", "⦄", ".", ".{", ",", ":", ":=", "=>", ";", "+", "@",
    "Prop", "Sort", "Type", "fun", "∀", "let", "private", "end_theorem", "end_def",
-   "→", "_"].foldl
+   "where", "end_class", "→", "_"].foldl
     (fun table token => table.insert token token) {}
 
 /-- Use Lean's lexical rules with only the theorem body's delimiters and keywords. -/
@@ -629,6 +639,259 @@ def elabExplicitTheorem : CommandElab := fun stx => do
         !(← get).messages.hasErrors do
       throwError "priority-independent theorem: missing or inconsistent native registration"
     modifyEnv fun e => theoremExt.modifyState e (·.push checked)
+  catch ex =>
+    set saved
+    throw ex
+
+/-- A single-field predicate class. The telescope, field type and local abbreviations
+use the closed expression grammar. Instance parameters must name registered classes.
+Their local aliases select the supplied dictionaries within the statement. -/
+syntax (name := explicitLaw)
+  "explicit_class " (docComment)? "(" &"iff" " := " ident ") " ident explicitBody
+  (docComment)? ("protected ")? ident " : " explicitBody : command
+
+private structure LawReceipt where
+  moduleName : Name
+  source : String
+  options : Lean.Options
+  command : Syntax
+  outputs : Array ConstantInfo
+
+private initialize lawExt : EnvExtension (Array LawReceipt) ← registerEnvExtension (pure #[])
+
+private def trustedLawDispatch (env : Environment) (stx : Syntax) : Bool := Id.run do
+  unless stx.isOfKind ``explicitLaw && stx.getNumArgs == 14 &&
+      stx[0].isToken "explicit_class" && stx[2].isToken "(" &&
+      (stx[3].isToken "iff" || stx[3].getId == `iff) && stx[4].isToken ":=" &&
+      stx[6].isToken ")" && stx[12].isToken ":" do return false
+  let original := fun t : Syntax => t.getHeadInfo matches .original ..
+  for i in [0, 2, 3, 4, 6, 12] do unless original stx[i] do return false
+  for i in [5, 7, 11] do
+    let .ident (.original ..) _ name [] := stx[i] | return false
+    unless name.isAtomic && !name.hasMacroScopes do return false
+  for i in [1, 9] do
+    if let some doc := stx[i].getArgs[0]? then
+      unless doc[1].isAtom && original doc do return false
+  unless stx[10].isNone do
+    let #[kw] := stx[10].getArgs | return false
+    unless kw.isToken "protected" && original kw do return false
+  for (i, stop) in [(8, "where"), (13, "end_class")] do
+    let tokens := stx[i].getArgs
+    unless !tokens.isEmpty && tokens.back!.isToken stop && tokens.all original do return false
+  return soleCommandHandler env stx `Mathlib.Elab.PriorityIndependent.ExplicitTheorems.elabLaw
+
+private def lawNames (ns : Name) (stx : Syntax) : Array Name :=
+  let name := ns ++ stx[7].getId
+  let ctor := name ++ `mk
+  #[name, ctor, mkRecName name, mkRecOnName name, mkCasesOnName name,
+    mkFlatCtorOfStructCtorName ctor, name ++ stx[11].getId, ns ++ stx[5].getId]
+
+private def sameLawOutput (a b : ConstantInfo) : Bool :=
+  a.name == b.name && a.levelParams == b.levelParams && a.type.equal b.type &&
+    match a, b with
+    | .inductInfo i, .inductInfo j =>
+      i.numParams == j.numParams && i.ctors == j.ctors && i.all == j.all &&
+        i.isReflexive == j.isReflexive && i.numNested == j.numNested
+    | .ctorInfo i, .ctorInfo j => i == j
+    | .recInfo i, .recInfo j => i == j
+    | .thmInfo i, .thmInfo j => i.value.equal j.value
+    | .defnInfo i, .defnInfo j =>
+      i.hints == j.hints && i.safety == j.safety && i.value.equal j.value
+    | _, _ => false
+
+private def lawOutputs? (env : Environment) (ns : Name) (stx : Syntax) :
+    Option (Array ConstantInfo) := do
+  let names := lawNames ns stx
+  let #[name, ctor, recursor, recOn, casesOn, flat, field, iffName] := names | none
+  let lookup := fun n => env.checked.get.find? n
+  let some (.inductInfo ind) := lookup name | none
+  let some (.ctorInfo c) := lookup ctor | none
+  let some (.recInfo r) := lookup recursor | none
+  let some (.defnInfo f) := lookup flat | none
+  let some (.thmInfo projection) := lookup field | none
+  let some (.thmInfo iffThm) := lookup iffName | none
+  let info ← getStructureInfo? env name
+  let proj ← env.getProjectionFnInfo? field
+  guard <| isClass env name && ind.ctors == [ctor] && !ind.isRec && ind.numIndices == 0 &&
+    ind.all == [name] && ind.type.getForallBody.isProp &&
+    c.induct == name && c.numFields == 1 && r.getMajorInduct == name &&
+    info.fieldNames == #[stx[11].getId] && info.parentInfo.isEmpty &&
+    info.getProjFn? 0 == some field && proj.fromClass && proj.i == 0 &&
+    proj.numParams == ind.numParams && proj.ctorName == ctor &&
+    isProtected env field == !stx[10].isNone && isProtected env recOn &&
+    isAuxRecursor env recOn && isAuxRecursor env casesOn &&
+    getReducibilityStatusCore env recOn == .reducible &&
+    getReducibilityStatusCore env casesOn == .reducible &&
+    f.hints == .abbrev && f.type.equal c.type &&
+    projection.value.getLambdaBody == .proj name 0 (.bvar 0) &&
+    iffThm.value.getLambdaBody.isAppOfArity ``Iff.intro 4
+  let records ← names.mapM lookup
+  guard <| records.all fun entry =>
+    !entry.isUnsafe && !entry.type.hasSorry && (entry.value? (allowOpaque := true)).all
+      (fun v => !v.hasSorry) && (env.setExporting true).contains entry.name
+  return records
+
+/-- Match the original command and all eight kernel outputs to the closed class producer.
+The caller must additionally require the exact independently observed declaration delta. -/
+def verifiedLawOutputs? (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
+    (stx : Syntax) (after : Environment) : Option (Array Name) := do
+  guard <| trustedLawDispatch pmctx.env stx
+  let first := (lawExt.getState pmctx.env).size
+  let #[receipt] := (lawExt.getState after)[first:].toArray | none
+  guard <| receipt.moduleName == pmctx.env.mainModule && receipt.moduleName == after.mainModule &&
+    receipt.source == input.inputString && receipt.options == pmctx.options &&
+    receipt.command.eqWithInfo stx
+  let actual ← lawOutputs? after pmctx.currNamespace stx
+  guard <| receipt.outputs.size == actual.size &&
+    (receipt.outputs.zip actual).all (fun (a, b) => sameLawOutput a b) &&
+    actual.all (fun a => !(pmctx.env.setExporting false).contains a.name)
+  return actual.map (·.name)
+
+private structure Parameter where
+  name : Name
+  type : Expr
+  info : BinderInfo
+
+private partial def lawParameters (ctx : Context) (params : Array Parameter)
+    (abbrevs : Array Expr) : Read (Context × Array Parameter × Array Expr) := do
+  if ← takeToken ":" then
+    expectToken "Prop"
+    expectToken "where"
+    return (ctx, params, abbrevs)
+  if ← takeToken "let" then
+    let n ← binderName
+    if ctx.locals.any (·.1 == n) then throw "duplicate local abbreviation"
+    expectToken ":="
+    let e ← expression ctx
+    expectToken ";"
+    let e' := params.foldr (fun p v => Expr.lam p.name p.type v p.info) e
+    return ← lawParameters { ctx with locals := (n, e) :: ctx.locals } params (abbrevs.push e')
+  let (right, bi) ←
+    if ← takeToken "(" then pure (")", BinderInfo.default)
+    else if ← takeToken "[" then pure ("]", BinderInfo.instImplicit)
+    else throw "expected a parameter or the result sort"
+  let n ← binderName
+  if (ctx.locals.any (·.1 == n)) then throw "duplicate parameter"
+  expectToken ":"
+  let ty ← expression ctx
+  expectToken right
+  if bi.isInstImplicit && !ty.getAppFn.constName?.any (isClass ctx.env) then
+    throw "instance parameter must have a class head"
+  return ← lawParameters (ctx.bind n) (params.push ⟨n, ty, bi⟩) abbrevs
+
+private def addLaw (name iffName : Name) (levels : List Name) (params : Array Parameter)
+    (fieldStx : Syntax) (law : Expr) (protect : Bool) : Meta.MetaM Unit := do
+  -- The aliases name the instance arguments within the grammar. Only the native anonymous
+  -- instance binders are exposed on the generated declarations.
+  let binders ← params.mapM fun b => do
+    if b.info.isInstImplicit then
+      return { b with name := ← mkFreshUserName `inst }
+    return b
+  let close := fun t => binders.foldr (fun b e => Expr.forallE b.name b.type e b.info) t
+  let lvls := levels.map Level.param
+  let cls := close (mkSort .zero)
+  let constructor := name ++ `mk
+  let field := fieldStx.getId
+  let projection := name ++ field
+  -- The final binder is the field proof, so the parameters start at de Bruijn index one.
+  let args := (Array.range binders.size).map fun i => mkBVar (binders.size ∸ i)
+  let result := mkAppN (mkConst name lvls) args
+  let value := mkAppN (mkConst constructor lvls) args
+  let ctorType := (close (.forallE field law result .default)).inferImplicit binders.size true
+  let flat := binders.foldr (fun b e => Expr.lam b.name b.type e b.info)
+    (.lam field law (mkApp value (.bvar 0)) .default)
+  Meta.check (close law)
+  unless ← Meta.isProp (close law) do
+    throwError "priority-independent class: expected a proof field"
+  addDecl <| .inductDecl levels binders.size [⟨name, cls, [⟨constructor, ctorType⟩]⟩] false
+  mkRecOn name
+  mkCasesOn name
+  -- Match the inductive elaborator's realization contexts before installing class projections.
+  enableRealizationsForConst name
+  enableRealizationsForConst constructor
+  Meta.mkProjections name #[{ref := fieldStx, projName := projection}] true
+  if protect then modifyEnv (addProtected · projection)
+  modifyEnv fun env => Lean.registerStructure env {
+    structName := name
+    fields := #[{
+      fieldName := field
+      projFn := projection
+      binderInfo := .default
+      subobject? := none }] }
+  addDecl <| .defnDecl {
+    name := mkFlatCtorOfStructCtorName constructor
+    levelParams := levels
+    type := ctorType
+    value := flat
+    hints := .abbrev
+    safety := .safe }
+  setStructureParents name #[]
+  discard <| computeStructureResolutionOrder name false
+  setEnv (← ofExcept <| addClass (← getEnv) name)
+  enableRealizationsForConst projection
+  -- Prove the named equivalence with casesOn and the constructor. No search occurs here.
+  let proofParams ← binders.mapM fun b => do
+    if b.name.hasMacroScopes then return b
+    return { b with name := ← mkFreshUserName b.name }
+  let closeValue := fun v => proofParams.foldr (fun b e => Expr.lam b.name b.type e b.info) v
+  let lhs := result.lowerLooseBVars 1 1
+  let iffType := close (mkApp2 (mkConst ``Iff) lhs law)
+  let cases := mkAppN (mkConst (mkCasesOnName name) (.zero :: lvls)) args
+  let motive := Expr.lam `x result (law.liftLooseBVars 0 2) .default
+  let step := Expr.lam (← mkFreshUserName field) (law.liftLooseBVars 0 1) (.bvar 0) .default
+  let forward := Expr.lam (← mkFreshUserName `a) lhs (mkApp3 cases motive (.bvar 0) step) .default
+  let reverse := Expr.lam (← mkFreshUserName `a) law (mkApp value (.bvar 0)) .default
+  let body := closeValue (mkApp4 (mkConst ``Iff.intro) lhs law forward reverse)
+  addDecl <| .thmDecl { name := iffName, levelParams := levels, type := iffType, value := body }
+
+/-- Install the explicitly written predicate class and its generated projections. -/
+@[command_elab explicitLaw]
+def elabLaw : CommandElab := fun stx => do
+  unless trustedLawDispatch (← getEnv) stx do
+    throwError "priority-independent class: unsupported command dispatch"
+  let scope ← getScope
+  unless scope.isPublic && !scope.isMeta do throwError "expected a public class"
+  let saved ← get
+  try withExporting (isExporting := true) do
+    let id := stx[7]
+    let field := stx[11]
+    let (name, _) ← mkDeclName (← getCurrNamespace) {} id.getId
+    let (iffName, _) ← mkDeclName (← getCurrNamespace) {} stx[5].getId
+    let env ← getEnv
+    let ns ← getCurrNamespace
+    unless (lawNames ns stx).all (fun n => !(env.setExporting false).contains n) do
+      throwError "priority-independent class: a generated name is already in use"
+    let parse : Read (List Name × Array Parameter × Array Expr × Expr) := do
+      let levels ← universes
+      let (ctx, params, abbrevs) ← lawParameters {
+        env, levels, allowPrivate := false, privateValue := false } #[] #[]
+      let law ← expression ctx
+      expectToken "end_class"
+      unless (← get).isEmpty do throw "extra input"
+      return (levels, params, abbrevs, law)
+    let tokens := stx[8].getArgs ++ stx[13].getArgs
+    let (levels, params, abbrevs, law) ← match parse.run tokens.toList with
+      | .ok (result, _) => pure result
+      | .error e => throwError "priority-independent class: {e}"
+    let opts := debug.skipKernelTC.set (Elab.async.set (← getOptions) false) false
+    liftCoreM <| withOptions (fun _ => opts) <| Meta.MetaM.run' do
+      for a in abbrevs do
+        if a.hasSorry then throwError "recovered parameter abbreviation"
+        Meta.check a
+      if law.hasSorry then throwError "recovered class field"
+      addLaw name iffName levels params field law (!stx[10].isNone)
+    let proj := name ++ field.getId
+    addDeclarationRangesFromSyntax name stx id
+    addDeclarationRangesFromSyntax proj field field
+    addDeclarationRangesFromSyntax (name ++ `mk) stx id
+    if let some doc := stx[1].getArgs[0]? then addDocStringCore name (← getDocStringText ⟨doc⟩)
+    if let some doc := stx[9].getArgs[0]? then addDocStringCore proj (← getDocStringText ⟨doc⟩)
+    addDeclarationRangesFromSyntax iffName stx stx[5]
+    let some outputs := lawOutputs? (← getEnv) ns stx |
+      throwError "priority-independent class: missing or inconsistent outputs"
+    if (← get).messages.hasErrors then throwError "priority-independent class: declaration failed"
+    let receipt : LawReceipt := ⟨env.mainModule, (← getFileMap).source, scope.opts, stx, outputs⟩
+    modifyEnv fun e => lawExt.modifyState e (·.push receipt)
   catch ex =>
     set saved
     throw ex

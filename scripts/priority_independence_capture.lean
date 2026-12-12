@@ -404,6 +404,9 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
       if keys.all (·.site == obs.site) then
         some ("The alias targets determine the checked declaration outputs.", keys.map (·.declName))
       else none
+    else if let some names :=
+        ExplicitTheorems.verifiedLawOutputs? ctx moduleContext stx afterState.env then
+      some ("The written predicate class determines its field and kernel outputs.", names)
     else
       (checkedTheoremOutputs? stx state.env afterState.env).map fun names =>
         ("The written telescope, type and value determine the checked declarations.", names)

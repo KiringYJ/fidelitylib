@@ -7,6 +7,9 @@ module
 
 public meta import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 meta import Lean.DocString
+meta import Lean.Elab.Frontend
+meta import Lean.Meta.CongrTheorems
+meta import Lean.ProjFns
 
 /-! # Source-checked explicit theorem declarations -/
 
@@ -465,6 +468,122 @@ run_cmd
       throwError "rejected definition left a declaration or receipt"
 
 end ExplicitDefinitionFixture
+
+namespace ExplicitLawFixture
+
+explicit_class (iff := witness_iff) Witness (p : Prop) : Prop where
+  ok : p
+end_class
+
+-- Exercise lazy congruence generation before this module has been imported by a consumer.
+#guard_msgs (drop info) in
+#check Witness.hcongr_1
+
+#guard_msgs (drop info) in
+#check Witness.mk.hcongr_1
+
+class Measure (α : Type) where
+  read : α → Nat
+
+instance first : Measure Nat := ⟨fun _ => 0⟩
+instance (priority := 1100) second : Measure Nat := ⟨fun _ => 1⟩
+
+explicit_class
+/-- Two specified measurements agree on every input. -/
+(iff := agreement_iff)
+Agreement (α : Type 0) [left : ExplicitLawFixture.Measure α] [right : ExplicitLawFixture.Measure α]
+    let read := ExplicitLawFixture.Measure.read α; : Prop where
+  /-- Agreement at an individual input. -/
+  protected same : ∀ x : α, Eq.{1} Nat (read left x) (read right x)
+end_class
+
+example : @Agreement Nat first first := @Agreement.mk Nat first first (fun _ => rfl)
+example (h : @Agreement Nat first second) : False := Nat.zero_ne_one (@Agreement.same Nat
+  first second h 0)
+example (h : @Agreement Nat second first) : False :=
+  Nat.zero_ne_one ((@agreement_iff Nat second first).mp h 0).symm
+
+attribute [local instance 2000] first in
+example (h : @Agreement Nat first second) : False :=
+  Nat.zero_ne_one ((@agreement_iff Nat first second).mp h 0)
+
+/-- error: priority-independent class: expected a proof field -/
+#guard_msgs in
+explicit_class (iff := badData_iff) BadData : Prop where
+  data : Nat
+end_class
+
+/-- error: priority-independent class: instance parameter must have a class head -/
+#guard_msgs in
+explicit_class (iff := badParam_iff) BadParam [x : Nat] : Prop where
+  valid : True
+end_class
+
+/-- error: `ExplicitLawFixture.agreement_iff` has already been declared -/
+#guard_msgs in
+explicit_class (iff := agreement_iff) Reuse : Prop where
+  law : True
+end_class
+
+section
+
+@[local command_elab Mathlib.Elab.PriorityIndependent.ExplicitTheorems.explicitLaw]
+private meta def otherLaw : CommandElab := fun _ => throwUnsupportedSyntax
+
+/-- error: priority-independent class: unsupported command dispatch -/
+#guard_msgs in
+explicit_class (iff := shadow_iff) Shadow : Prop where
+  law : True
+end_class
+
+end
+
+run_cmd
+  let env ← getEnv
+  for name in [`BadData, `BadParam, `Reuse, `Shadow] do
+    if env.contains (`ExplicitLawFixture ++ name) then throwError "rejected class was retained"
+  let some (.inductInfo info) := env.find? ``Agreement | throwError "missing class"
+  let instanceBinder := info.type.bindingBody!
+  unless instanceBinder.bindingName!.hasMacroScopes &&
+      instanceBinder.bindingBody!.bindingName!.hasMacroScopes do
+    throwError "internal aliases changed the public binder names"
+
+end ExplicitLawFixture
+
+private meta def checkLawReceipt : CommandElabM Unit := do
+  let input := Parser.mkInputContext
+    "explicit_class (iff := assertion_iff) Assertion (p : Prop) : Prop where ok : p end_class"
+    "<law fixture>"
+  let opts := Elab.async.set (← getOptions) false
+  let action : Frontend.FrontendM Unit := do
+    let before ← Frontend.getCommandState
+    let scope := before.scopes.head!
+    let pmctx : Parser.ParserModuleContext :=
+      ⟨before.env, scope.opts, scope.currNamespace, scope.openDecls⟩
+    if ← Frontend.processCommand then throw <| IO.userError "missing law"
+    let stx := (← get).commands.back!
+    let after ← Frontend.getCommandState
+    if let some err := after.messages.toArray.find? (·.severity == .error) then
+      throw <| IO.userError (← err.toString)
+    let env := after.env
+    let outputs := verifiedLawOutputs? input pmctx stx env
+    let expected := #[`Assertion, `Assertion.mk, `Assertion.rec, `Assertion.recOn,
+      `Assertion.casesOn, `Assertion.mk._flat_ctor, `Assertion.ok, `assertion_iff]
+    unless outputs == some expected do throw <| IO.userError "incomplete law receipt"
+    let changed := Parser.mkInputContext (input.inputString ++ " ") "<law fixture>"
+    let wrongOpts := { pmctx with options := pmctx.options.setBool `pp.all true }
+    let forged := addProjectionFnInfo env `Assertion.ok ``Nat.succ 0 0 false
+    if (verifiedLawOutputs? changed pmctx stx env).isSome ||
+        (verifiedLawOutputs? input wrongOpts stx env).isSome ||
+        (verifiedLawOutputs? input pmctx stx forged).isSome ||
+        (verifiedLawOutputs? input pmctx stx before.env).isSome then
+      throw <| IO.userError "accepted a missing or borrowed law receipt"
+  let initial := Command.mkState (← getEnv) {} opts
+  let commandState := { initial with scopes := initial.scopes.modifyHead fun s =>
+    { s with isPublic := true } }
+  discard <| action.run ⟨input⟩ |>.run { commandState, parserState := {}, cmdPos := 0 }
+
+run_cmd checkLawReceipt
 
 namespace ExplicitProtectedFixture
 
