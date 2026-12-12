@@ -19,8 +19,8 @@ namespace ExplicitFixture
 explicit_theorem
 /-- Reflexivity with the supplied witness and argument. -/
 pointwise.{u} {α : Type u} [w : Nonempty.{(u + 1)} α] (x : α)
-    let y := x ;
-    : Eq.{(u + 1)} α x y := Eq.refl.{(u + 1)} α x
+    let y := x; :
+    Eq.{(u + 1)} α x y := Eq.refl.{(u + 1)} α x
 end_theorem
 
 example {α : Type u} [Nonempty α] (x : α) : x = x := pointwise x
@@ -96,8 +96,8 @@ local syntax "tokenCarrier" : term
 local syntax "((" term "))" : term
 
 explicit_theorem keywordControl.{u} {tokenCarrier : Type u} (x : tokenCarrier)
-    let end_theorem_long := x ;
-    : ((Eq.{(u + 1)} tokenCarrier x x)) :=
+    let end_theorem_long := x; :
+    ((Eq.{(u + 1)} tokenCarrier x x)) :=
     Eq.refl.{(u + 1)} tokenCarrier end_theorem_long end_theorem
 
 end
@@ -137,6 +137,53 @@ end_theorem
 
 example (n : Nat) : marker n = n := by simp
 
+run_cmd
+  let addCollision (name : Name) := liftCoreM <| addDecl <| .thmDecl {
+    name, levelParams := [], type := mkConst ``True, value := mkConst ``True.intro }
+  withExporting (isExporting := true) do
+    addCollision (.str `ExplicitFixture.marker_iff "_simp_1")
+  let privateName := mkPrivateName (← getEnv) (.str `ExplicitFixture.marker_iff "_simp_2")
+  withoutExporting do
+    addCollision privateName
+
+explicit_theorem
+/-- Equality to the marker's input simplifies to truth. -/
+@[simp] marker_iff (n : Nat) :
+    Iff (Eq.{1} Nat (ExplicitFixture.marker n) n) True :=
+  iff_true_intro (Eq.{1} Nat (ExplicitFixture.marker n) n) (Nat.zero_add n)
+end_theorem
+
+example (n : Nat) : marker n = n := by simp [-marker_eq]
+
+run_cmd
+  let env ← getEnv
+  let some entry := (checkedTheorems env).find? (·.declaration == ``marker_iff) |
+    throwError "missing simp Iff receipt"
+  unless registrationOutputs? env entry == some #[``marker_iff, .str ``marker_iff "_simp_3"] do
+    throwError "the simp Iff helper did not bypass both native naming collisions"
+  let .forallE n type body .default := entry.type | throwError "missing explicit binder"
+  let wrongBinder := { entry with type := .forallE n type body .implicit }
+  if matchesRegistration env wrongBinder ||
+      matchesRegistration env { entry with declaration := ``marker_eq } then
+    throwError "accepted a simp helper for a different telescope or theorem"
+
+attribute [-simp] marker_iff in
+run_cmd
+  let env ← getEnv
+  let some entry := (checkedTheorems env).find? (·.declaration == ``marker_iff) |
+    throwError "missing simp Iff receipt"
+  if matchesRegistration env entry then throwError "accepted an erased simp Iff rule"
+
+/-- error: priority-independent theorem: missing or inconsistent native registration -/
+#guard_msgs in
+explicit_theorem @[simp] unsupportedSimpShape : True := True.intro end_theorem
+
+run_cmd
+  let env ← getEnv
+  unless !env.contains `ExplicitFixture.unsupportedSimpShape &&
+      !env.contains (.str `ExplicitFixture.unsupportedSimpShape "_simp_1") do
+    throwError "rejected simp registration left a declaration or helper"
+
 class HasProof : Prop where
   valid : True
 
@@ -148,8 +195,109 @@ hasProof : ExplicitFixture.ProofAlias := ExplicitFixture.HasProof.mk True.intro 
 
 example : HasProof := inferInstance
 
+class RankedProof : Prop where
+  valid : True
+
+explicit_instance (priority := 10)
+rankedProof : ExplicitFixture.RankedProof :=
+  ExplicitFixture.RankedProof.mk True.intro
+end_theorem
+
+example : RankedProof := inferInstance
+
+run_cmd
+  let env ← getEnv
+  let some entry := (checkedTheorems env).find? (·.declaration == ``rankedProof) |
+    throwError "missing the ranked instance receipt"
+  let some reg := entry.registration? | throwError "missing instance registration"
+  unless reg.priority == 10 && matchesRegistration env entry do
+    throwError "the native registration lost the written priority"
+  let forged := { entry with registration? := some { reg with priority := eval_prio default } }
+  if matchesRegistration env forged then throwError "accepted a different instance priority"
+  let .ok source := Parser.runParserCategory env `command
+    "explicit_instance (priority := 10) ranked : True := True.intro end_theorem"
+    | throwError "could not parse the original priority"
+  let synthetic := source.setArg 3 (source[3].setArg 3 (Syntax.mkNumLit "10"))
+  if (checkedTheoremSite? synthetic).isSome || hasTrustedTheoremDispatch env synthetic then
+    throwError "accepted a synthetic priority"
+
 class HasData where
   value : Nat
+
+class CompiledData (α : Type) where
+  value : α
+
+explicit_instance computable (priority := 200)
+compiledData {_ as α : Type 0} [_ as data : Inhabited.{1} α] :
+    ExplicitFixture.CompiledData α :=
+  ExplicitFixture.CompiledData.mk α (Inhabited.default.{1} α data)
+end_theorem
+
+example : (inferInstance : CompiledData Nat).value = 0 := rfl
+
+/-- info: 37 -/
+#guard_msgs in
+#eval (@compiledData Nat ⟨37⟩).value
+
+run_cmd
+  let env ← getEnv
+  let some entry := (checkedTheorems env).find? (·.declaration == ``compiledData) |
+    throwError "missing compiled instance"
+  let .forallE a _ (.forallE b _ _ .instImplicit) .implicit := entry.type |
+    throwError "changed implicit argument modes"
+  unless a.hasMacroScopes && b.hasMacroScopes && a.eraseMacroScopes == `x &&
+      b.eraseMacroScopes == `inst && !isNoncomputable env entry.declaration &&
+      entry.kind == .compiledInstance && entry.registration?.any (·.priority == 200) &&
+      matchesRegistration env entry do
+    throwError "changed compiled instance metadata"
+  if matchesRegistration env { entry with kind := .dataInstance } then
+    throwError "accepted a noncomputable receipt for a compiled instance"
+  let .ok source := Parser.runParserCategory env `command
+    "explicit_instance computable test : HasData := HasData.mk 0 end_theorem" |
+    throwError "could not parse the compiled instance"
+  let token := source[1][0][0]
+  for malformed in [token, mkNullNode #[token], mkNullNode #[mkNullNode #[token]]] do
+    let altered := source.setArg 1 malformed
+    if (declarationKind? altered).isSome || (checkedTheoremSite? altered).isSome ||
+        hasTrustedTheoremDispatch env altered then
+      throwError "accepted a malformed instance mode"
+
+attribute [-instance] compiledData
+
+explicit_instance computable
+renamedData {_ as T : Type 0} [_ as witness : Inhabited.{1} T] :
+    ExplicitFixture.CompiledData T :=
+  ExplicitFixture.CompiledData.mk T (Inhabited.default.{1} T witness)
+end_theorem
+
+run_cmd
+  let env ← getEnv
+  let some (.defnInfo a) := env.checked.get.find? ``compiledData | throwError "missing instance"
+  let some (.defnInfo b) := env.checked.get.find? ``renamedData | throwError "missing renamed instance"
+  unless a.type.equal b.type && a.value.equal b.value do
+    throwError "local aliases escaped into the public instance"
+
+noncomputable def noCode : Nat := Classical.choice (inferInstance : Nonempty Nat)
+
+/--
+error: failed to compile definition, consider marking it as 'noncomputable' because it depends on 'noCode', which is 'noncomputable'
+-/
+#guard_msgs in
+explicit_instance computable uncompiled : ExplicitFixture.HasData :=
+  ExplicitFixture.HasData.mk ExplicitFixture.noCode
+end_theorem
+
+run_cmd
+  let env ← getEnv
+  let n := `ExplicitFixture.uncompiled
+  if env.contains n || Meta.isInstanceCore env n || (checkedTheorems env).any (·.declaration == n) then
+    throwError "failed compilation left a declaration, registration or receipt"
+
+/-- error: priority-independent definition: expected data -/
+#guard_msgs in
+explicit_instance computable badData : ExplicitFixture.HasProof :=
+  ExplicitFixture.HasProof.mk True.intro
+end_theorem
 
 noncomputable instance stockData : HasData := HasData.mk Nat.zero
 attribute [-instance] stockData
@@ -215,3 +363,174 @@ run_cmd
       throwError "rejected registration left a declaration or receipt"
 
 end ExplicitFixture
+
+namespace ExplicitFunctionFixture
+
+explicit_theorem kernelFunext :
+    Eq.{1} (∀ n : Nat, Nat) (fun _n : Nat => 1) (fun _n : Nat => Nat.succ Nat.zero) :=
+  funext.{1, 1} Nat (fun _n : Nat => Nat) (fun _n : Nat => 1)
+    (fun _n : Nat => Nat.succ Nat.zero) (fun _n : Nat => Eq.refl.{1} Nat 1)
+end_theorem
+
+example : (fun _ : Nat => 1) = (fun _ : Nat => Nat.succ Nat.zero) := kernelFunext
+
+explicit_theorem dependentTelescope (all : ∀ n : Nat, Eq.{1} Nat n n) :
+    Eq.{1} Nat 1 1 :=
+  all 1
+end_theorem
+
+explicit_theorem implicitTelescope (all : ∀ {n : Nat}, Eq.{1} Nat n n) :
+    Eq.{1} Nat 1 1 :=
+  all 1
+end_theorem
+
+run_cmd
+  let env ← getEnv
+  let some (.thmInfo checked) := env.checked.get.find? ``kernelFunext |
+    throwError "missing kernel theorem"
+  let some (.thmInfo telescope) := env.checked.get.find? ``implicitTelescope |
+    throwError "missing implicit telescope"
+  unless telescope.type.bindingDomain!.bindingInfo! == .implicit do
+    throwError "an explicitly implicit binder lost its binder annotation"
+  unless (checked.value.find? (·.equal (mkRawNatLit 1))).isSome do
+    throwError "literal did not retain its kernel representation"
+
+public structure NumeralTarget where
+  value : Bool
+
+instance : OfNat NumeralTarget 1 := ⟨⟨true⟩⟩
+
+/-- error: Application type mismatch -/
+#guard_msgs (substring := true) in
+explicit_theorem implicitNumeral : Eq.{1} ExplicitFunctionFixture.NumeralTarget 1 1 :=
+  Eq.refl.{1} ExplicitFunctionFixture.NumeralTarget 1
+end_theorem
+
+end ExplicitFunctionFixture
+
+namespace ExplicitDefinitionFixture
+
+@[expose] noncomputable def native (n : Nat) : Nat := Nat.succ n
+
+explicit_def noncomputable
+/-- A noncomputable function with a visible, explicitly specified body. -/
+@[expose] next (n : Nat) : Nat := Nat.succ n
+end_def
+
+explicit_theorem @[simp]
+next_eq (n : Nat) : Eq.{1} Nat (ExplicitDefinitionFixture.next n) (Nat.succ n) :=
+  rfl.{1} Nat (ExplicitDefinitionFixture.next n)
+end_theorem
+
+example (n : Nat) : next n = Nat.succ n := by dsimp only [next_eq]
+
+run_cmd
+  let env := (← getEnv).setExporting true
+  let some (.defnInfo d) := env.find? ``next | throwError "the definition is hidden"
+  let some (.defnInfo original) := env.find? ``native | throwError "missing native control"
+  unless d.type.equal original.type && d.value.equal original.value &&
+      d.hints == original.hints && d.safety == original.safety && isNoncomputable env d.name &&
+      getReducibilityStatusCore env d.name == getReducibilityStatusCore env original.name &&
+      !Meta.isInstanceCore env d.name do
+    throwError "wrong metadata or implementation for an exposed definition"
+  let some entry := (checkedTheorems env).find? (·.declaration == d.name) |
+    throwError "missing exposed definition"
+  unless entry.kind == .exposedDefinition && entry.registration?.isNone &&
+      matchesRegistration env entry && defeqAttr.hasTag env ``next_eq &&
+      backwardDefeqAttr.hasTag env ``next_eq do
+    throwError "missing definition or reflexivity evidence"
+  if matchesRegistration env { entry with kind := .dataInstance } ||
+      matchesRegistration env { entry with kind := .proof } ||
+      matchesRegistration env { entry with value := mkConst ``Nat.zero } then
+    throwError "accepted forged definition evidence"
+
+/-- error: priority-independent definition: expected data -/
+#guard_msgs in
+explicit_def noncomputable @[expose] rejectedProof : True := True.intro end_def
+
+private def secret : Nat := 3
+
+/-- error: priority-independent theorem: an exported definition cannot use a private name -/
+#guard_msgs in
+explicit_def noncomputable @[expose] privateDependency : Nat :=
+  private ExplicitDefinitionFixture.secret
+end_def
+
+run_cmd
+  let env ← getEnv
+  let rejected := [`ExplicitDefinitionFixture.rejectedProof,
+    `ExplicitDefinitionFixture.privateDependency]
+  for n in rejected do
+    if env.contains n || (checkedTheorems env).any (·.declaration == n) then
+      throwError "rejected definition left a declaration or receipt"
+
+end ExplicitDefinitionFixture
+
+namespace ExplicitProtectedFixture
+
+@[irreducible] def frozenZero : Nat := Nat.zero
+@[irreducible] def frozenTrue : Prop := True
+
+explicit_theorem @[simp] protected rewriteZero :
+    Eq.{1} Nat ExplicitProtectedFixture.frozenZero Nat.zero :=
+  Eq.refl.{1} Nat Nat.zero
+end_theorem
+
+explicit_theorem @[simp] protected rewriteTrue : Iff ExplicitProtectedFixture.frozenTrue True :=
+  Iff.rfl True
+end_theorem
+
+explicit_theorem visible : True := True.intro end_theorem
+
+/-- error: priority-independent theorem: proof has a different type -/
+#guard_msgs in
+explicit_theorem @[simp] protected rejected : False := True.intro end_theorem
+
+run_cmd
+  let env ← getEnv
+  let entries := checkedTheorems env
+  unless isProtected env ``ExplicitProtectedFixture.rewriteZero &&
+      isProtected env ``ExplicitProtectedFixture.rewriteTrue &&
+      !isProtected env ``visible && !isProtected env `ExplicitProtectedFixture.rejected do
+    throwError "wrong protected metadata or rollback"
+  let some equality := entries.find? (·.declaration == ``ExplicitProtectedFixture.rewriteZero) |
+    throwError "missing protected equality receipt"
+  unless registrationOutputs? env equality == some #[equality.declaration] do
+    throwError "wrong direct simp output"
+  let some iffRule := entries.find? (·.declaration == ``ExplicitProtectedFixture.rewriteTrue) |
+    throwError "missing protected Iff receipt"
+  let some #[origin, helper] := registrationOutputs? env iffRule | throwError "missing Iff helper"
+  unless origin == iffRule.declaration && origin.isPrefixOf helper do
+    throwError "wrong native Iff helper"
+  let .ok source := Parser.runParserCategory env `command
+    "explicit_theorem protected marked : True := True.intro end_theorem"
+    | throwError "could not parse the original source"
+  unless (checkedTheoremSite? source).isSome && isProtectedTheorem source do
+    throwError "original protected token was rejected"
+  let synthetic := source.setArg 3 (mkNullNode #[mkAtom "protected"])
+  if (checkedTheoremSite? synthetic).isSome || hasTrustedTheoremDispatch env synthetic then
+    throwError "synthetic protected token was accepted"
+
+end ExplicitProtectedFixture
+
+section
+
+open ExplicitProtectedFixture
+
+/-- error: Unknown identifier `rewriteZero` -/
+#guard_msgs in
+#check rewriteZero
+
+example : True := visible
+example : ExplicitProtectedFixture.frozenZero = 0 := ExplicitProtectedFixture.rewriteZero
+example : ExplicitProtectedFixture.frozenZero = 0 := by simp
+example : ExplicitProtectedFixture.frozenTrue := by simp
+
+end
+
+/-- error: protected declarations must be in a namespace -/
+#guard_msgs in
+explicit_theorem protected rootRejected : True := True.intro end_theorem
+
+run_cmd
+  if isProtected (← getEnv) `rootRejected then throwError "failed root registration was retained"

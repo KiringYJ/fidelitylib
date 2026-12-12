@@ -85,7 +85,8 @@ private structure Inventory where
 private def commandKey (inventory : Inventory) (obs : Producer.Observation) : String :=
   s!"{obs.site.startByte}:{obs.site.endByte}:{inventory.commands.size}"
 
-private def checkedTheoremOutput? (stx : Syntax) (before after : Environment) : Option Name := do
+private def checkedTheoremOutputs? (stx : Syntax) (before after : Environment) :
+    Option (Array Name) := do
   guard <| ExplicitTheorems.hasTrustedTheoremDispatch before stx
   let id ← ExplicitTheorems.checkedTheoremSite? stx
   let range ← id.getRange? (canonicalOnly := true)
@@ -94,16 +95,24 @@ private def checkedTheoremOutput? (stx : Syntax) (before after : Environment) : 
   guard <| !before.contains receipt.declaration && receipt.startByte == range.start.byteIdx &&
     receipt.endByte == range.stop.byteIdx
   let actual ← after.checked.get.find? receipt.declaration
-  guard <| receipt.noncomputableInstance == ExplicitTheorems.isNoncomputableInstance stx
-  guard <| if receipt.noncomputableInstance then
-    (actual matches .defnInfo _) && isNoncomputable after receipt.declaration
+  guard <| some receipt.kind == ExplicitTheorems.declarationKind? stx
+  guard <| isProtected after receipt.declaration == ExplicitTheorems.isProtectedTheorem stx
+  guard <| if receipt.kind != .proof then
+    (actual matches .defnInfo _) &&
+      isNoncomputable after receipt.declaration == (receipt.kind != .compiledInstance)
     else actual matches .thmInfo _
   let value ← actual.value? (allowOpaque := true)
   guard <| actual.levelParams == receipt.levelParams && actual.type.equal receipt.type &&
     value.equal receipt.value &&
     receipt.registration?.map (·.attributeName) == ExplicitTheorems.expectedAttribute? stx &&
-    ExplicitTheorems.matchesRegistration after receipt
-  return receipt.declaration
+    receipt.registration?.map (·.priority) == ExplicitTheorems.registrationPriority? stx
+  let outputs ← ExplicitTheorems.registrationOutputs? after receipt
+  if let #[_, helper] := outputs then
+    let gen : DeclNameGenerator := { namePrefix := receipt.declaration }
+    let visible := before.setExporting (!isPrivateName receipt.declaration)
+    guard <| helper == (gen.mkUniqueName visible `_simp).1
+    guard <| !(before.setExporting false).contains helper
+  return outputs
 
 private def definitionSite? (stx : Syntax) (before after : Environment)
     (numeral : Option NativeInstances.CheckedDefinition) :
@@ -396,8 +405,8 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
         some ("The alias targets determine the checked declaration outputs.", keys.map (·.declName))
       else none
     else
-      (checkedTheoremOutput? stx state.env afterState.env).map fun n =>
-        ("The written telescope, type and value specify the checked kernel declaration.", #[n])
+      (checkedTheoremOutputs? stx state.env afterState.env).map fun names =>
+        ("The written telescope, type and value determine the checked declarations.", names)
   let command := commandKey inventory obs
   let mut inventory :=
     record inventory stx obs state.env afterState.env choiceFree numeral witnessed
