@@ -100,6 +100,48 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
             with self.assertRaisesRegex(GateError, "cast captures: missing keys"):
                 check_cast_handoff(report)
 
+    def test_cancellation_and_unit_producers_match_their_source_commands(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="priority-simp-iff-") as temporary:
+            observed = self.replay_module("Mathlib/Algebra/GroupWithZero/Defs.lean", Path(temporary))
+        self.assertEqual(observed["errors"], [])
+        outputs = {item["declaration"]: item for item in observed["producers"]}
+        receipts = {item["declaration"]: item for item in observed["producer_verdicts"]}
+        coverage = {item["key"]: item["coverage"] for item in observed["command_verdicts"]}
+        expected = {
+            "mul_eq_mul_left_iff": {"mul_eq_mul_left_iff._simp_1"},
+            "mul_eq_mul_right_iff": {"mul_eq_mul_right_iff._simp_1"},
+            "IsLeftCancelMulZero.to_noZeroDivisors": set(),
+            "IsRightCancelMulZero.to_noZeroDivisors": set(),
+            "Units.mk0": set(),
+            "Units.val_mk0": set(),
+        }
+        for name, helpers in expected.items():
+            with self.subTest(declaration=name):
+                command = outputs[name]["command"]
+                siblings = {n for n, item in outputs.items() if item["command"] == command}
+                self.assertEqual(siblings, {name} | helpers)
+                self.assertEqual(coverage[command], "no-choice")
+                for declaration in siblings:
+                    self.assertEqual(receipts[declaration], outputs[declaration])
+        for owner, field, theorem in (
+            ("IsLeftCancelMulZero", "mul_left_cancel_of_ne_zero", "isLeftCancelMulZero_iff"),
+            ("IsRightCancelMulZero", "mul_right_cancel_of_ne_zero", "isRightCancelMulZero_iff"),
+            ("NoZeroDivisors", "eq_zero_or_eq_zero_of_mul_eq_zero", "noZeroDivisors_iff"),
+        ):
+            with self.subTest(generated=theorem):
+                command = outputs[owner]["command"]
+                family = {owner, theorem}
+                family.update(f"{owner}.{suffix}" for suffix in (
+                    "mk", "mk._flat_ctor", "rec", "recOn", "casesOn", field,
+                ))
+                self.assertEqual(coverage[command], "no-choice")
+                self.assertEqual({n for n, item in outputs.items() if item["command"] == command}, family)
+                for declaration in family:
+                    self.assertEqual(receipts[declaration], outputs[declaration])
+        generated = outputs["isCancelMulZero_iff"]
+        self.assertEqual(generated["command"], outputs["IsCancelMulZero"]["command"])
+        self.assertEqual(receipts[generated["declaration"]], generated)
+
     def test_ordinary_native_application_preserves_each_erased_instance_slot(self) -> None:
         text = (
             "module\nimport Mathlib.Lean.Elab.PriorityIndependent.NativeApplications\n"
