@@ -202,6 +202,107 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         with self.assertRaisesRegex(GateError, r"selected verdicts: missing keys .*B\.lean"):
             self.run_gate()
 
+    def write_audit_shard(self, index: int, count: int = 2, *, omitted: bool = False) -> Path:
+        directory = self.root / f"run-{index}"
+        directory.mkdir()
+        self.write_report(directory / "expected.json", [] if omitted else [self.expected_files[index]])
+        self.write_report(directory / "verdict.json", [] if omitted else [self.verdicts[index]])
+        audit.save_json(directory / "inventory.json", {"schema_version": WORKLIST_SCHEMA_VERSION,
+                                                        "files": list(reversed(self.work))})
+        audit.complete_shard(directory, index, count, "Lean test")
+        return directory
+
+    def verify_audit_shards(self, *directories: Path, compiler: str = "Lean test") -> int:
+        with patch.object(audit, "ROOT", self.root), patch.object(audit, "AUDIT_INPUTS", self.audit_inputs):
+            return audit.verify_shards(directories, {entry["path"]: entry for entry in self.work}, compiler)
+
+    def test_audit_shard_partition_is_complete_and_order_independent(self) -> None:
+        paths = ["E.lean", "C.lean", "A.lean", "D.lean", "B.lean"]
+        partitions = [audit.shard_paths(paths, index, 3) for index in range(3)]
+        self.assertEqual(partitions, [["A.lean", "D.lean"], ["B.lean", "E.lean"], ["C.lean"]])
+        self.assertEqual(partitions, [audit.shard_paths(reversed(paths), index, 3) for index in range(3)])
+        for index, count in [(0, 0), (0, 6), (-1, 2), (2, 2)]:
+            with self.subTest(index=index, count=count), self.assertRaises(GateError):
+                audit.shard_paths(paths, index, count)
+
+    def test_aggregation_checks_all_shards_in_any_order(self) -> None:
+        first, second = self.write_audit_shard(0), self.write_audit_shard(1)
+        self.assertEqual(self.verify_audit_shards(second, first), 2)
+        with self.assertRaisesRegex(GateError, "missing audit shard indices: \\[1\\]"):
+            self.verify_audit_shards(first)
+        with self.assertRaisesRegex(GateError, "duplicate audit shard index 0"):
+            self.verify_audit_shards(first, first)
+        with self.assertRaisesRegex(GateError, "different Lean compiler"):
+            self.verify_audit_shards(first, second, compiler="Lean other")
+        self.write("Core.olean", "rebuilt import")
+        with self.assertRaisesRegex(GateError, "stale evidence fingerprint"):
+            self.verify_audit_shards(first, second)
+
+    def test_aggregation_rejects_omitted_evidence_in_an_otherwise_complete_partition(self) -> None:
+        first, second = self.write_audit_shard(0), self.write_audit_shard(1, omitted=True)
+        with self.assertRaisesRegex(GateError, r"missing expected inventory .*B\.lean"):
+            self.verify_audit_shards(first, second)
+
+    def test_aggregation_rejects_a_changed_live_worklist(self) -> None:
+        first, second = self.write_audit_shard(0), self.write_audit_shard(1)
+        self.work[0]["targets"] = ["Other"]
+        with self.assertRaisesRegex(GateError, "differs from the live Lake worklist"):
+            self.verify_audit_shards(first, second)
+
+    def test_aggregation_rejects_mixed_partition_counts(self) -> None:
+        first, second = self.write_audit_shard(0, count=1), self.write_audit_shard(1)
+        with self.assertRaisesRegex(GateError, "different partition counts"):
+            self.verify_audit_shards(first, second)
+
+    def test_aggregation_checks_the_shards_actual_path_assignment(self) -> None:
+        first, second = self.write_audit_shard(0), self.write_audit_shard(1)
+        audit.complete_shard(first, 1, 2, "Lean test")
+        audit.complete_shard(second, 0, 2, "Lean test")
+        with self.assertRaisesRegex(GateError, r"missing expected inventory .*A\.lean"):
+            self.verify_audit_shards(first, second)
+
+    def test_aggregation_rejects_unverified_or_modified_records(self) -> None:
+        first, second = self.write_audit_shard(0), self.write_audit_shard(1)
+        self.write_report(second / "verdict.json", [])
+        with self.assertRaisesRegex(GateError, "changed since shard verification"):
+            self.verify_audit_shards(first, second)
+        (second / audit.SHARD_RECEIPT).unlink()
+        with self.assertRaisesRegex(GateError, "no completed strict audit"):
+            self.verify_audit_shards(first, second)
+
+    def test_aggregation_revalidates_completed_audit_evidence(self) -> None:
+        self.expected_files[1]["commands"][0].update(coverage="unknown")
+        self.verdicts[1]["commands"][0].update(coverage="unknown")
+        self.refresh_fingerprint(1)
+        first, second = self.write_audit_shard(0), self.write_audit_shard(1)
+        with self.assertRaisesRegex(GateError, "inventory coverage is unknown"):
+            self.verify_audit_shards(first, second)
+
+    def test_audit_cli_receipts_require_strict_shard_success(self) -> None:
+        def executable(arguments: list[str], *, cwd: Path | None = None) -> str:
+            if arguments == ["inventory"]:
+                return json.dumps({"schema_version": WORKLIST_SCHEMA_VERSION, "files": self.work})
+            if arguments[0] == "git":
+                return "\0".join([*(entry["path"] for entry in self.work), ""])
+            self.assertEqual(arguments, ["lean", "--version"])
+            return "Lean test"
+
+        output = self.root / "runs"
+        command = ["--all", "--shard-count", "2", "--shard-index", "0", "--output", str(output)]
+        with (
+            patch.object(audit, "ROOT", self.root),
+            patch.object(audit, "AUDIT_INPUTS", self.audit_inputs),
+            patch.object(audit, "existing_workspace_command", return_value=["inventory"]),
+            patch.object(audit, "executable", executable),
+            patch.object(audit, "capture", return_value=(self.expected_files[0], self.verdicts[0], 0, 0)) as capture,
+            patch("builtins.print"),
+        ):
+            self.assertEqual(audit.main([*command, "--report-only"]), 0)
+            self.assertEqual(list(output.glob(f"*/{audit.SHARD_RECEIPT}")), [])
+            self.assertEqual(audit.main(command), 0)
+            self.assertEqual(len(list(output.glob(f"*/{audit.SHARD_RECEIPT}"))), 1)
+            self.assertEqual([call.args[0]["path"] for call in capture.call_args_list], ["A.lean", "A.lean"])
+
     def test_frontend_anchors_are_normalized_but_raw_source_bytes_are_bound(self) -> None:
         source = "-- comment\r\ndef α := 0\r\n"
         self.add_source("Windows", source, "α".encode("utf-8"))

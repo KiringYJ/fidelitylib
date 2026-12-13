@@ -99,15 +99,30 @@ def unique_json_keys(pairs: list[tuple[str, object]]) -> dict:
     return obj
 
 
-def load_files(path: Path, version: int) -> list:
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def load_json(path: Path, digest: str | None = None) -> object:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_keys)
-        envelope = record(data, {"schema_version", "files"}, str(path))
-        if type(envelope["schema_version"]) is not int or envelope["schema_version"] != version:
-            raise GateError("unsupported schema version")
-        return array(envelope["files"], str(path))
+        contents = path.read_bytes()
+        if digest is not None and hashlib.sha256(contents).hexdigest() != digest:
+            raise GateError("changed since shard verification")
+        return json.loads(contents.decode("utf-8"), object_pairs_hook=unique_json_keys)
     except (OSError, ValueError) as error:
         raise GateError(f"{path}: {error}") from error
+
+
+def file_rows(data: object, version: int, label: str) -> list:
+    envelope = record(data, {"schema_version", "files"}, label)
+    if type(envelope["schema_version"]) is not int or envelope["schema_version"] != version:
+        raise GateError(f"{label}: unsupported schema version")
+    return array(envelope["files"], label)
+
+
+def load_files(path: Path, version: int, digest: str | None = None) -> list:
+    return file_rows(load_json(path, digest), version, str(path))
 
 
 class InputDigests:
@@ -116,7 +131,7 @@ class InputDigests:
     def __init__(self, root: Path) -> None:
         self.root = root.resolve()
         self.digests: dict[Path, str] = {}
-        self.gate_digest = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+        self.gate_digest = file_sha256(Path(__file__))
 
     def resolve(self, name: str) -> Path:
         path = self.root / repo_path(name, "evidence path")
@@ -128,8 +143,7 @@ class InputDigests:
     def digest(self, name: str) -> str:
         path = self.resolve(name)
         if path not in self.digests:
-            with path.open("rb") as stream:
-                self.digests[path] = hashlib.file_digest(stream, "sha256").hexdigest()
+            self.digests[path] = file_sha256(path)
         return self.digests[path]
 
 
@@ -195,6 +209,15 @@ def check_worklist_entry(entry: dict) -> None:
         nonempty_string(note, f"{path}: worklist note")
     elif invocation in {"lake-module", "nested-lake"} and (module is None or not targets):
         raise GateError(f"{path}: Lake module invocation needs a module and targets")
+
+
+def index_worklist(rows: Iterable[object]) -> dict[str, dict]:
+    worklist = by_path(rows, WORKLIST_FIELDS, "worklist", optional=("note",))
+    if not worklist:
+        raise GateError("Lake worklist contains no sources")
+    for work in worklist.values():
+        check_worklist_entry(work)
+    return worklist
 
 
 def anchored_span(key: object, source: bytes, label: str) -> tuple[int, int]:
@@ -628,21 +651,15 @@ def check_file(work: dict, expected: dict, verdict: dict, digests: InputDigests,
         raise GateError(f"{path}: stale evidence fingerprint")
 
 
-def check_gate(root: Path, inventory: Path, expected_inventory: Path, shards: Iterable[Path],
-               audit_inputs: Sequence[str], selected_paths: Sequence[str] = ()) -> int:
-    """Validate every selected file and return the number of verified sources."""
-    worklist = by_path(load_files(inventory, WORKLIST_SCHEMA_VERSION), WORKLIST_FIELDS, "worklist",
-                       optional=("note",))
-    expected = by_path(load_files(expected_inventory, EVIDENCE_SCHEMA_VERSION), EXPECTED_FIELDS, "expected inventory")
-    verdicts = by_path((item for shard in shards for item in load_files(shard, EVIDENCE_SCHEMA_VERSION)),
-                       VERDICT_FIELDS, "verdict")
-    if not worklist:
-        raise GateError("Lake worklist contains no sources")
+def check_evidence(worklist: dict[str, dict], expected_rows: Iterable[object], verdict_rows: Iterable[object],
+                   digests: InputDigests, audit_inputs: Sequence[str], selected_paths: Sequence[str] = (),
+                   *, exact_expected: bool = False) -> int:
+    """Validate every selected file against a validated worklist and current input bytes."""
+    expected = by_path(expected_rows, EXPECTED_FIELDS, "expected inventory")
+    verdicts = by_path(verdict_rows, VERDICT_FIELDS, "verdict")
     inputs = distinct_strings(list(audit_inputs), "auditor inputs")
     if not inputs:
         raise GateError("no auditor inputs supplied")
-    for work in worklist.values():
-        check_worklist_entry(work)
     selected = set(distinct_strings(list(selected_paths), "selected paths")) if selected_paths else set(worklist)
     if unknown := (set(expected) | selected) - set(worklist):
         raise GateError(f"unknown worklist paths: {sorted(unknown)}")
@@ -651,11 +668,23 @@ def check_gate(root: Path, inventory: Path, expected_inventory: Path, shards: It
             raise GateError(f"{path}: unresolved worklist invocation: {note}")
     if missing := selected - set(expected):
         raise GateError(f"missing expected inventory for selected paths: {sorted(missing)}")
+    if exact_expected and (extra := set(expected) - selected):
+        raise GateError(f"unexpected expected inventory outside the selected paths: {sorted(extra)}")
     require_matching_keys(dict.fromkeys(selected), verdicts, "selected verdicts")
-    digests = InputDigests(root)
     for path in sorted(selected):
         check_file(worklist[path], expected[path], verdicts[path], digests, inputs)
     return len(selected)
+
+
+def check_gate(root: Path, inventory: Path, expected_inventory: Path, shards: Iterable[Path],
+               audit_inputs: Sequence[str], selected_paths: Sequence[str] = ()) -> int:
+    """Validate every selected file and return the number of verified sources."""
+    worklist = index_worklist(load_files(inventory, WORKLIST_SCHEMA_VERSION))
+    return check_evidence(
+        worklist, load_files(expected_inventory, EVIDENCE_SCHEMA_VERSION),
+        (item for shard in shards for item in load_files(shard, EVIDENCE_SCHEMA_VERSION)),
+        InputDigests(root), audit_inputs, selected_paths,
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:

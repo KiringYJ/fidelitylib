@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable, Sequence
 import json
 import os
 from pathlib import Path
@@ -15,25 +16,36 @@ sys.dont_write_bytecode = True
 
 from priority_independence_gate import (
     GateError,
-    array,
+    InputDigests,
     check_cast_handoff,
+    check_evidence,
     check_gate,
     check_native_applications,
     check_postponed_handoff,
     EVIDENCE_SCHEMA_VERSION,
     evidence_fingerprint,
+    file_rows,
+    file_sha256,
     handoff_digest,
     index_producers,
+    index_worklist,
     keyed,
+    load_files,
+    load_json,
     record,
     repo_path,
+    sha256,
     SITE_FIELDS,
+    unique_json_keys,
+    WORKLIST_SCHEMA_VERSION,
 )
 
 
 ROOT = Path(__file__).resolve().parents[1]
 COLLECTOR = "scripts/priority_independence_capture.lean"
 INVENTORY = "scripts/priority_independence_inventory.lean"
+SHARD_RECEIPT = "shard.json"
+SHARD_FILES = ("inventory.json", "expected.json", "verdict.json")
 AUDIT_INPUTS = (
     "scripts/priority_independence_audit.py",
     COLLECTOR,
@@ -111,6 +123,76 @@ def relative(path: str | Path) -> str:
 
 def save_json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def shard_paths(paths: Iterable[str], index: int, count: int) -> list[str]:
+    ordered = sorted(paths)
+    if (type(index) is not int or type(count) is not int or not 1 <= count <= len(ordered)
+            or not 0 <= index < count):
+        raise GateError("a shard needs 1 <= count <= worklist size and 0 <= index < count")
+    return ordered[index::count]
+
+
+def complete_shard(directory: Path, index: int, count: int, lean_version: str) -> None:
+    """Record the complete strict replay after all files in its partition pass."""
+    pending = directory / (SHARD_RECEIPT + ".tmp")
+    save_json(pending, {
+        "schema_version": 1,
+        "shard_index": index,
+        "shard_count": count,
+        "lean_version": lean_version,
+        "files": {name: file_sha256(directory / name) for name in SHARD_FILES},
+    })
+    pending.replace(directory / SHARD_RECEIPT)
+
+
+def verify_shards(directories: Sequence[Path], live_worklist: dict[str, dict], lean_version: str) -> int:
+    """Verify a whole worklist from independent strict audit runs."""
+    shards = {}
+    partition_count = None
+    for directory in directories:
+        directory = ROOT / relative(directory)
+        receipt_path = directory / SHARD_RECEIPT
+        if not receipt_path.is_file():
+            raise GateError(f"{relative(directory)}: no completed strict audit shard")
+        receipt = record(load_json(receipt_path), {
+            "schema_version", "shard_index", "shard_count", "lean_version", "files",
+        }, str(receipt_path))
+        if type(receipt["schema_version"]) is not int or receipt["schema_version"] != 1:
+            raise GateError(f"{relative(directory)}: unsupported shard schema version")
+        if receipt["lean_version"] != lean_version:
+            raise GateError(f"{relative(directory)}: audit shard used a different Lean compiler")
+        index, count = receipt["shard_index"], receipt["shard_count"]
+        selected = shard_paths(live_worklist, index, count)
+        if partition_count is not None and count != partition_count:
+            raise GateError("audit shards come from different partition counts")
+        partition_count = count
+        if index in shards:
+            raise GateError(f"duplicate audit shard index {index}")
+        files = record(receipt["files"], set(SHARD_FILES), f"{relative(directory)}: shard file digests")
+        digests = {key: sha256(value, f"{relative(directory)}: {key}") for key, value in files.items()}
+        shards[index] = (directory, selected, digests)
+
+    if partition_count is None:
+        raise GateError("no completed audit shards supplied")
+    if missing := set(range(partition_count)) - shards.keys():
+        raise GateError(f"missing audit shard indices: {sorted(missing)}")
+
+    verified = 0
+    inputs = InputDigests(ROOT)
+    for index in range(partition_count):
+        directory, selected, digests = shards[index]
+        inventory, expected, verdict = SHARD_FILES
+        worklist = index_worklist(load_files(directory / inventory, WORKLIST_SCHEMA_VERSION, digests[inventory]))
+        if live_worklist != worklist:
+            raise GateError(f"{relative(directory)}: audit shard differs from the live Lake worklist")
+        verified += check_evidence(
+            live_worklist,
+            load_files(directory / expected, EVIDENCE_SCHEMA_VERSION, digests[expected]),
+            load_files(directory / verdict, EVIDENCE_SCHEMA_VERSION, digests[verdict]),
+            inputs, AUDIT_INPUTS, selected, exact_expected=True,
+        )
+    return verified
 
 
 def setup_inputs(setup: dict, base: Path | None = None, *, require_absolute: bool = False) -> list[str]:
@@ -338,45 +420,57 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
     return expected, verdict, unknown, native_queries
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group(required=True)
     scope.add_argument("--first-wave", action="store_true", help="select the 14 modules of #271")
     scope.add_argument("--path", action="append", help="select a tracked Lean path (repeatable)")
     scope.add_argument("--all", action="store_true", help="select the entire tracked worklist")
     scope.add_argument("--inventory-only", action="store_true", help="print the tracked Lake worklist")
+    scope.add_argument("--verify-shard", type=Path, action="append", metavar="RUN_DIRECTORY",
+                       help="strictly verify all shards of a complete worklist (repeatable)")
+    parser.add_argument("--shard-count", type=int, help="partition --all into this many nonempty shards")
+    parser.add_argument("--shard-index", type=int, help="zero-based shard index for --all")
     parser.add_argument("--report-only", action="store_true",
                         help="collect and report unknown commands without approving them")
     parser.add_argument("--output", default=".lake/priority-independence",
                         help="workspace directory for distinct audit run directories")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    sharded = args.shard_count is not None or args.shard_index is not None
+    if sharded and (not args.all or args.shard_count is None or args.shard_index is None):
+        parser.error("--shard-count and --shard-index must be supplied together with --all")
+    if args.verify_shard and args.report_only:
+        parser.error("--verify-shard requires strict verification")
 
     try:
         inventory_text = executable(existing_workspace_command(ROOT), cwd=ROOT)
         if args.inventory_only:
             print(inventory_text, end="")
             return 0
-        output_root = ROOT / relative(args.output)
-        output_root.mkdir(parents=True, exist_ok=True)
-        directory = Path(tempfile.mkdtemp(prefix="audit-", dir=output_root))
-        inventory = json.loads(inventory_text)
-        indices = {row["path"]: row for row in inventory["files"]}
-        if inventory["schema_version"] != 1 or len(indices) != len(inventory["files"]):
-            raise GateError("invalid or duplicate entries in the Lake source worklist")
-        tracked = set(executable(["git", "ls-files", "-z", "--", "*.lean"]).split("\0")) - {""}
+        inventory = json.loads(inventory_text, object_pairs_hook=unique_json_keys)
+        indices = index_worklist(file_rows(inventory, WORKLIST_SCHEMA_VERSION, "live Lake worklist"))
+        tracked = set(executable(["git", "ls-files", "-z", "--deduplicate", "--", "*.lean"]).split("\0")) - {""}
         if indices.keys() != tracked:
             missing = sorted(tracked - indices.keys())[:5]
             extra = sorted(indices.keys() - tracked)[:5]
             raise GateError(f"Lake worklist differs from current Git sources (missing {missing}, extra {extra})")
-        selected = list(indices) if args.all else list(FIRST_WAVE if args.first_wave else args.path)
+        lean_version = executable(["lean", "--version"], cwd=ROOT).strip()
+        if args.verify_shard:
+            verified = verify_shards(args.verify_shard, indices, lean_version)
+            print(f"Verified all {verified} tracked Lean sources across {len(args.verify_shard)} audit shards")
+            return 0
+        if sharded:
+            selected = shard_paths(indices, args.shard_index, args.shard_count)
+        else:
+            selected = list(indices) if args.all else list(FIRST_WAVE if args.first_wave else args.path)
         if len(selected) != len(set(selected)) or not set(selected).issubset(indices):
             raise GateError("scope contains duplicate paths or paths outside the live worklist")
 
-        inventory_path = directory / "inventory.json"
-        expected_path = directory / "expected.json"
-        verdict_path = directory / "verdict.json"
+        output_root = ROOT / relative(args.output)
+        output_root.mkdir(parents=True, exist_ok=True)
+        directory = Path(tempfile.mkdtemp(prefix="audit-", dir=output_root))
+        inventory_path, expected_path, verdict_path = (directory / name for name in SHARD_FILES)
         save_json(inventory_path, inventory)
-        lean_version = executable(["lean", "--version"], cwd=ROOT).strip()
         expected_files, verdicts = [], []
         errors = 0
         for i, path in enumerate(selected):
@@ -404,6 +498,8 @@ def main() -> int:
         verified = check_gate(
             ROOT, inventory_path, expected_path, [verdict_path], AUDIT_INPUTS, selected,
         )
+        if sharded:
+            complete_shard(directory, args.shard_index, args.shard_count, lean_version)
         print(f"Verified {verified} source file{'s' if verified != 1 else ''} against current audit inputs")
         return 0
     except (GateError, OSError, ValueError, KeyError, TypeError) as error:
