@@ -17,12 +17,7 @@ of fibers. The results apply to sets in a fixed measurable space.
 
 public section
 
-open Set Function Filter ENNReal
-open scoped symmDiff
-
 namespace MeasureTheory
-
-variable {α β ι : Type*} {m : SigmaAlgebra α} {μ : Measure α} {s s₁ s₂ s₃ t u : Set α}
 
 explicit_theorem
 /-- A measure is additive on two disjoint sets when the second set is measurable. -/
@@ -116,22 +111,59 @@ end_theorem
 
 @[deprecated (since := "2026-06-03")] alias measure_diff_add_inter := measure_sdiff_add_inter
 
-theorem measure_sdiff_eq_top (hs : μ s = ∞) (ht : μ t ≠ ∞) : μ (s \ t) = ∞ := by
-  contrapose! hs
-  exact ((measure_mono (subset_sdiff_union s t)).trans_lt
-    ((measure_union_le _ _).trans_lt (ENNReal.add_lt_top.2 ⟨hs.lt_top, ht.lt_top⟩))).ne
+explicit_theorem
+measure_sdiff_eq_top.{u_1} {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    {μ : MeasureTheory.Measure.{u_1} α m}
+    let sets := Set.{u_1} α;
+    {s : sets} {t : sets}
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} (MeasureTheory.Measure.{u_1} α m)
+      sets (fun _s : sets => ENNReal) (MeasureTheory.Measure.instFunLike.{u_1} α m) μ;
+    let top := Top.top.{0} ENNReal ENNReal.instTop;
+    let eq := Eq.{1} ENNReal;
+    (hs : eq (measure s) top) (ht : Ne.{1} ENNReal (measure t) top)
+    let diff := SDiff.sdiff.{u_1} sets (Set.instSDiff.{u_1} α) s t;
+    let union := Union.union.{u_1} sets (Set.instUnion.{u_1} α) diff t;
+    let infinite := eq (measure diff) top; :
+    infinite :=
+  Classical.byContradiction infinite (fun hd : Not infinite =>
+    (MeasureTheory.measure_union_ne_top.{u_1} α m μ diff t hd ht)
+      (MeasureTheory.measure_mono_top.{u_1} α m μ s union
+        (Set.subset_sdiff_union.{u_1} α s t) hs))
+end_theorem
 
 @[deprecated (since := "2026-06-03")] alias measure_diff_eq_top := measure_sdiff_eq_top
 
-theorem measure_union_add_inter (s : Set α) (ht : MeasurableSet t) :
-    μ (s ∪ t) + μ (s ∩ t) = μ s + μ t := by
-  rw [← measure_inter_add_sdiff (s ∪ t) ht, Set.union_inter_cancel_right, union_sdiff_right, ←
-    measure_inter_add_sdiff s ht]
-  ac_rfl
+explicit_theorem
+measure_union_add_inter.{u_1} {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    {μ : MeasureTheory.Measure.{u_1} α m}
+    let sets := Set.{u_1} α;
+    {t : sets} (s : sets) (ht : MeasurableSet.{u_1} α m t)
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} (MeasureTheory.Measure.{u_1} α m)
+      sets (fun _s : sets => ENNReal) (MeasureTheory.Measure.instFunLike.{u_1} α m) μ;
+    let union := Union.union.{u_1} sets (Set.instUnion.{u_1} α) s t;
+    let inter := Inter.inter.{u_1} sets (Set.instInter.{u_1} α) s t;
+    let plus := HAdd.hAdd.{0, 0, 0} ENNReal ENNReal ENNReal
+      (instHAdd.{0} ENNReal ENNReal.instAdd); :
+    Eq.{1} ENNReal (plus (measure union) (measure inter)) (plus (measure s) (measure t)) :=
+  MeasureTheory.measure_union_add_inter₀.{u_1} α m μ t s
+    (MeasurableSet.nullMeasurableSet.{u_1} α m μ t ht)
+end_theorem
 
-theorem measure_union_add_inter' (hs : MeasurableSet s) (t : Set α) :
-    μ (s ∪ t) + μ (s ∩ t) = μ s + μ t := by
-  rw [union_comm, inter_comm, measure_union_add_inter t hs, add_comm]
+explicit_theorem
+measure_union_add_inter'.{u_1} {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    {μ : MeasureTheory.Measure.{u_1} α m}
+    let sets := Set.{u_1} α;
+    {s : sets} (hs : MeasurableSet.{u_1} α m s) (t : sets)
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} (MeasureTheory.Measure.{u_1} α m)
+      sets (fun _s : sets => ENNReal) (MeasureTheory.Measure.instFunLike.{u_1} α m) μ;
+    let union := Union.union.{u_1} sets (Set.instUnion.{u_1} α) s t;
+    let inter := Inter.inter.{u_1} sets (Set.instInter.{u_1} α) s t;
+    let plus := HAdd.hAdd.{0, 0, 0} ENNReal ENNReal ENNReal
+      (instHAdd.{0} ENNReal ENNReal.instAdd); :
+    Eq.{1} ENNReal (plus (measure union) (measure inter)) (plus (measure s) (measure t)) :=
+  MeasureTheory.measure_union_add_inter₀'.{u_1} α m μ s
+    (MeasurableSet.nullMeasurableSet.{u_1} α m μ s hs) t
+end_theorem
 
 explicit_theorem
 /-- The measure of the symmetric difference of null-measurable sets
@@ -171,9 +203,41 @@ measure_symmDiff_eq.{u_1} {α : Type u_1}
       (disjoint_sdiff_sdiff.{u_1} sets s t generalizedBoolean))
 end_theorem
 
-lemma measure_symmDiff_le (s t u : Set α) :
-    μ (s ∆ u) ≤ μ (s ∆ t) + μ (t ∆ u) := by
-  grw [← measure_union_le, symmDiff_triangle s t u]; rfl
+explicit_theorem
+measure_symmDiff_le.{u_1} {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    let measures := MeasureTheory.Measure.{u_1} α m;
+    {μ : measures}
+    let sets := Set.{u_1} α;
+    (s : sets) (t : sets) (u : sets)
+    let boolean := CompleteAtomicBooleanAlgebra.toCompleteBooleanAlgebra.{u_1} sets
+      (Set.instCompleteAtomicBooleanAlgebra.{u_1} α);
+    let setMax :=
+      SemilatticeSup.toMax.{u_1} sets
+        (Lattice.toSemilatticeSup.{u_1} sets
+          (ConditionallyCompleteLattice.toLattice.{u_1} sets
+            (CompleteLattice.toConditionallyCompleteLattice.{u_1} sets
+              (CompleteBooleanAlgebra.toCompleteLattice.{u_1} sets boolean))));
+    let symmetricDiff := symmDiff.{u_1} sets setMax (Set.instSDiff.{u_1} α);
+    let funLike := MeasureTheory.Measure.instFunLike.{u_1} α m;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} measures sets
+      (fun _s : sets => ENNReal) funLike μ;
+    let outer := MeasureTheory.Measure.instOuterMeasureClass.{u_1} α m;
+    let plus := HAdd.hAdd.{0, 0, 0} ENNReal ENNReal ENNReal (instHAdd.{0} ENNReal ENNReal.instAdd);
+    let st := symmetricDiff s t;
+    let tu := symmetricDiff t u;
+    let su := symmetricDiff s u;
+    let union := Union.union.{u_1} sets (Set.instUnion.{u_1} α) st tu;
+    let sum := plus (measure st) (measure tu);
+    let coheyting := CoheytingAlgebra.toGeneralizedCoheytingAlgebra.{u_1} sets
+      (Order.Coframe.toCoheytingAlgebra.{u_1} sets (CompleteDistribLattice.toCoframe.{u_1} sets
+        (CompleteBooleanAlgebra.toCompleteDistribLattice.{u_1} sets boolean))); :
+    LE.le.{0} ENNReal ENNReal.instLE (measure su) sum :=
+  le_trans.{0} ENNReal (PartialOrder.toPreorder.{0} ENNReal ENNReal.instPartialOrder)
+    (measure su) (measure union) sum
+    (MeasureTheory.measure_mono.{u_1, u_1} α measures funLike outer μ su union
+      (symmDiff_triangle.{u_1} sets coheyting s t u))
+    (MeasureTheory.measure_union_le.{u_1, u_1} α measures funLike outer μ st tu)
+end_theorem
 
 explicit_theorem
 /-- The symmetric difference of a finite-measure set and an infinite-measure set
@@ -300,19 +364,122 @@ measure_biUnion.{u_1, u_2} {α : Type u_1}
     (fun b : β => fun hb : mem s b => MeasurableSet.nullMeasurableSet.{u_1} α m μ (f b) (h b hb))
 end_theorem
 
-theorem measure_sUnion₀ {S : Set (Set α)} (hs : S.Countable) (hd : S.Pairwise (AEDisjoint μ))
-    (h : ∀ s ∈ S, NullMeasurableSet s μ) : μ (⋃₀ S) = ∑' s : S, μ s := by
-  rw [sUnion_eq_biUnion, measure_biUnion₀ hs hd h]
+explicit_theorem
+measure_sUnion₀.{u_1}
+    {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    let measures := MeasureTheory.Measure.{u_1} α m;
+    {μ : measures}
+    let sets := Set.{u_1} α;
+    let funLike := MeasureTheory.Measure.instFunLike.{u_1} α m;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} measures sets
+      (fun _s : sets => ENNReal) funLike μ;
+    let collections := Set.{u_1} sets;
+    {S : collections} (hs : Set.Countable.{u_1} sets S)
+    let disjoint := MeasureTheory.AEDisjoint.{u_1} α m μ;
+    (hd : Set.Pairwise.{u_1} sets S disjoint)
+    let mem := Membership.mem.{u_1, u_1} sets collections (Set.instMembership.{u_1} sets) S;
+    (h : ∀ s : sets, mem s → MeasureTheory.NullMeasurableSet.{u_1} α m s μ)
+    let elements := Set.Elem.{u_1} sets S;
+    let val := Subtype.val.{(u_1 + 1)} sets (fun s : sets => mem s);
+    let union := Set.sUnion.{u_1} α S;
+    let indexed := Set.iUnion.{u_1, (u_1 + 1)} α sets
+      (fun s : sets => Set.iUnion.{u_1, 0} α (mem s) (fun _h : mem s => s));
+    let total := tsum.{0, u_1} ENNReal elements ENNReal.instAddCommMonoid
+      ENNReal.instTopologicalSpace (fun s : elements => measure (val s))
+      (SummationFilter.unconditional.{u_1} elements); :
+    Eq.{1} ENNReal (measure union) total :=
+  Eq.trans.{1} ENNReal (measure union) (measure indexed) total
+    (congrArg.{(u_1 + 1), 1} sets ENNReal union indexed measure
+      (Set.sUnion_eq_biUnion.{u_1} α S))
+    (MeasureTheory.measure_biUnion₀.{u_1, u_1} α sets m μ S (id.{(u_1 + 1)} sets) hs hd h)
+end_theorem
 
-theorem measure_sUnion {S : Set (Set α)} (hs : S.Countable) (hd : S.Pairwise Disjoint)
-    (h : ∀ s ∈ S, MeasurableSet s) : μ (⋃₀ S) = ∑' s : S, μ s := by
-  rw [sUnion_eq_biUnion, measure_biUnion hs hd h]
+explicit_theorem
+measure_sUnion.{u_1}
+    {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    let measures := MeasureTheory.Measure.{u_1} α m;
+    {μ : measures}
+    let sets := Set.{u_1} α;
+    let funLike := MeasureTheory.Measure.instFunLike.{u_1} α m;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} measures sets
+      (fun _s : sets => ENNReal) funLike μ;
+    let collections := Set.{u_1} sets;
+    {S : collections} (hs : Set.Countable.{u_1} sets S)
+    let atomicBoolean := Set.instCompleteAtomicBooleanAlgebra.{u_1} α;
+    let boolean := CompleteAtomicBooleanAlgebra.toCompleteBooleanAlgebra.{u_1} sets atomicBoolean;
+    let order := ChainCompletePartialOrder.toPartialOrder.{u_1} sets
+      (ChainCompletePartialOrder.instOfCompleteLattice.{u_1} sets
+        (CompleteBooleanAlgebra.toCompleteLattice.{u_1} sets boolean));
+    let bottom := HeytingAlgebra.toOrderBot.{u_1} sets
+      (Order.Frame.toHeytingAlgebra.{u_1} sets
+        (CompleteDistribLattice.toFrame.{u_1} sets
+          (CompleteBooleanAlgebra.toCompleteDistribLattice.{u_1} sets boolean)));
+    let disjoint := Disjoint.{u_1} sets order bottom;
+    (hd : Set.Pairwise.{u_1} sets S disjoint)
+    let mem := Membership.mem.{u_1, u_1} sets collections (Set.instMembership.{u_1} sets) S;
+    (h : ∀ s : sets, mem s → MeasurableSet.{u_1} α m s)
+    let elements := Set.Elem.{u_1} sets S;
+    let val := Subtype.val.{(u_1 + 1)} sets (fun s : sets => mem s);
+    let union := Set.sUnion.{u_1} α S;
+    let indexed := Set.iUnion.{u_1, (u_1 + 1)} α sets
+      (fun s : sets => Set.iUnion.{u_1, 0} α (mem s) (fun _h : mem s => s));
+    let total := tsum.{0, u_1} ENNReal elements ENNReal.instAddCommMonoid
+      ENNReal.instTopologicalSpace (fun s : elements => measure (val s))
+      (SummationFilter.unconditional.{u_1} elements); :
+    Eq.{1} ENNReal (measure union) total :=
+  Eq.trans.{1} ENNReal (measure union) (measure indexed) total
+    (congrArg.{(u_1 + 1), 1} sets ENNReal union indexed measure
+      (Set.sUnion_eq_biUnion.{u_1} α S))
+    (MeasureTheory.measure_biUnion.{u_1, u_1} α sets m μ S (id.{(u_1 + 1)} sets) hs hd h)
+end_theorem
 
-theorem measure_biUnion_finset₀ {s : Finset ι} {f : ι → Set α}
-    (hd : Set.Pairwise (↑s) (AEDisjoint μ on f)) (hm : ∀ b ∈ s, NullMeasurableSet (f b) μ) :
-    μ (⋃ b ∈ s, f b) = ∑ p ∈ s, μ (f p) := by
-  rw [← Finset.sum_attach, Finset.attach_eq_univ, ← tsum_fintype (L := .unconditional s)]
-  exact measure_biUnion₀ s.countable_toSet hd hm
+explicit_theorem
+measure_biUnion_finset₀.{u_1, u_3}
+    {α : Type u_1} {ι : Type u_3} {m : SigmaAlgebra.{u_1} α}
+    let measures := MeasureTheory.Measure.{u_1} α m;
+    {μ : measures} {s : Finset.{u_3} ι}
+    let sets := Set.{u_1} α;
+    let funLike := MeasureTheory.Measure.instFunLike.{u_1} α m;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} measures sets
+      (fun _s : sets => ENNReal) funLike μ;
+    {f : ι → sets}
+    let toSet := SetLike.coe.{u_3, u_3} (Finset.{u_3} ι) ι (Finset.instSetLike.{u_3} ι);
+    let pair := Function.onFun.{(u_3 + 1), (u_1 + 1), 1} ι sets Prop
+      (MeasureTheory.AEDisjoint.{u_1} α m μ) f;
+    (hd : Set.Pairwise.{u_3} ι (toSet s) pair)
+    let mem := Membership.mem.{u_3, u_3} ι (Finset.{u_3} ι)
+      (SetLike.instMembership.{u_3, u_3} (Finset.{u_3} ι) ι (Finset.instSetLike.{u_3} ι)) s;
+    (hm : ∀ b : ι, mem b → MeasureTheory.NullMeasurableSet.{u_1} α m (f b) μ)
+    let union := Set.iUnion.{u_1, (u_3 + 1)} α ι
+      (fun b : ι => Set.iUnion.{u_1, 0} α (mem b) (fun _h : mem b => f b));
+    let measureF := fun b : ι => measure (f b);
+    let total := Finset.sum.{u_3, 0} ι ENNReal ENNReal.instAddCommMonoid s measureF;
+    let members := Subtype.{(u_3 + 1)} ι (fun b : ι => mem b);
+    let val := Subtype.val.{(u_3 + 1)} ι (fun b : ι => mem b);
+    let summand := fun b : members => measureF (val b);
+    let filter := SummationFilter.unconditional.{u_3} members;
+    let series := tsum.{0, u_3} ENNReal members ENNReal.instAddCommMonoid
+      ENNReal.instTopologicalSpace summand filter;
+    let finite := Finset.Subtype.fintype.{u_3} ι s;
+    let memberFinsets := Finset.{u_3} members;
+    let sum := fun t : memberFinsets =>
+      Finset.sum.{u_3, 0} members ENNReal ENNReal.instAddCommMonoid t summand;
+    let univ := Finset.univ.{u_3} members finite;
+    let attach := Finset.attach.{u_3} ι s;
+    let trans := Eq.trans.{1} ENNReal; :
+    Eq.{1} ENNReal (measure union) total :=
+  trans (measure union) series total
+    (MeasureTheory.measure_biUnion₀.{u_1, u_3} α ι m μ (toSet s) f
+      (Finset.countable_toSet.{u_3} ι s) hd hm)
+    (trans series (sum univ) total
+      (tsum_fintype.{0, u_3} ENNReal members ENNReal.instAddCommMonoid
+        ENNReal.instTopologicalSpace filter (SummationFilter.instLeAtTopUnconditional.{u_3} members)
+        finite summand)
+      (trans (sum univ) (sum attach) total
+        (congrArg.{(u_3 + 1), 1} memberFinsets ENNReal univ attach sum
+          (Eq.symm.{(u_3 + 1)} memberFinsets attach univ (Finset.attach_eq_univ.{u_3} ι s)))
+        (Finset.sum_attach.{u_3, 0} ι ENNReal ENNReal.instAddCommMonoid s measureF)))
+end_theorem
 
 explicit_theorem
 /-- Finite additivity for a pairwise disjoint, measurable family indexed by a finset. -/
@@ -353,16 +520,61 @@ measure_biUnion_finset.{u_1, u_3} {α : Type u_1}
     (fun b : ι => fun hb : mem s b => MeasurableSet.nullMeasurableSet.{u_1} α m μ (f b) (hm b hb))
 end_theorem
 
+explicit_theorem
 /-- The measure of an a.e. disjoint union (even uncountable) of null-measurable sets is at least
 the sum of the measures of the sets. -/
-theorem tsum_meas_le_meas_iUnion_of_disjoint₀ (μ : Measure α)
-    {As : ι → Set α} (As_mble : ∀ i : ι, NullMeasurableSet (As i) μ)
-    (As_disj : Pairwise (AEDisjoint μ on As)) : (∑' i, μ (As i)) ≤ μ (⋃ i, As i) := by
-  rw [ENNReal.tsum_eq_iSup_sum, iSup_le_iff]
-  intro s
-  simp only [← measure_biUnion_finset₀ (fun _i _hi _j _hj hij => As_disj hij) fun i _ => As_mble i]
-  gcongr
-  exact iUnion_subset fun _ ↦ Subset.rfl
+tsum_meas_le_meas_iUnion_of_disjoint₀.{u_1, u_3}
+    {α : Type u_1} {ι : Type u_3} {m : SigmaAlgebra.{u_1} α}
+    let measures := MeasureTheory.Measure.{u_1} α m;
+    (μ : measures)
+    let sets := Set.{u_1} α;
+    let funLike := MeasureTheory.Measure.instFunLike.{u_1} α m;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} measures sets
+      (fun _s : sets => ENNReal) funLike μ;
+    {As : ι → sets}
+    (As_mble : ∀ i : ι, MeasureTheory.NullMeasurableSet.{u_1} α m (As i) μ)
+    let pair := Function.onFun.{(u_3 + 1), (u_1 + 1), 1} ι sets Prop
+      (MeasureTheory.AEDisjoint.{u_1} α m μ) As;
+    (As_disj : Pairwise.{u_3} ι pair)
+    let measureF := fun i : ι => measure (As i);
+    let series := tsum.{0, u_3} ENNReal ι ENNReal.instAddCommMonoid ENNReal.instTopologicalSpace
+      measureF (SummationFilter.unconditional.{u_3} ι);
+    let union := Set.iUnion.{u_1, (u_3 + 1)} α ι (fun i : ι => As i);
+    let value := measure union;
+    let le := LE.le.{0} ENNReal ENNReal.instLE;
+    let bounded := fun x : ENNReal => le x value;
+    let finiteSets := Finset.{u_3} ι;
+    let sum := fun s : finiteSets =>
+      Finset.sum.{u_3, 0} ι ENNReal ENNReal.instAddCommMonoid s measureF;
+    let lattice := CompletelyDistribLattice.toCompleteLattice.{0} ENNReal
+      (CompleteLinearOrder.toCompletelyDistribLattice.{0} ENNReal ENNReal.instCompleteLinearOrder);
+    let supSet := CompleteSemilatticeSup.toSupSet.{0} ENNReal
+      (CompleteLattice.toCompleteSemilatticeSup.{0} ENNReal lattice);
+    let supremum := iSup.{0, (u_3 + 1)} ENNReal finiteSets supSet sum;
+    let mem := Membership.mem.{u_3, u_3} ι finiteSets
+      (SetLike.instMembership.{u_3, u_3} finiteSets ι (Finset.instSetLike.{u_3} ι));
+    let restricted := fun s : finiteSets => fun i : ι =>
+      Set.iUnion.{u_1, 0} α (mem s i) (fun _h : mem s i => As i);
+    let finiteUnion := fun s : finiteSets => Set.iUnion.{u_1, (u_3 + 1)} α ι (restricted s);
+    let outer := MeasureTheory.Measure.instOuterMeasureClass.{u_1} α m; :
+    le series value :=
+  Eq.mpr.{0} (bounded series) (bounded supremum)
+    (congrArg.{1, 1} ENNReal Prop series supremum bounded
+      (ENNReal.tsum_eq_iSup_sum.{u_3} ι measureF))
+    (iSup_le.{0, (u_3 + 1)} ENNReal finiteSets lattice sum value
+      (fun s : finiteSets =>
+        Eq.mp.{0} (bounded (measure (finiteUnion s))) (bounded (sum s))
+          (congrArg.{1, 1} ENNReal Prop (measure (finiteUnion s)) (sum s) bounded
+            (MeasureTheory.measure_biUnion_finset₀.{u_1, u_3} α ι m μ s As
+              (fun i : ι => fun _hi : mem s i => fun j : ι => fun _hj : mem s j =>
+                fun h : Ne.{(u_3 + 1)} ι i j => As_disj i j h)
+              (fun i : ι => fun _hi : mem s i => As_mble i)))
+          (MeasureTheory.measure_mono.{u_1, u_1} α measures funLike outer μ (finiteUnion s) union
+            (Set.iUnion_subset.{u_1, (u_3 + 1)} α ι (restricted s) union
+              (fun i : ι =>
+                Set.iUnion_subset.{u_1, 0} α (mem s i) (fun _h : mem s i => As i) union
+                  (fun _h : mem s i => Set.subset_iUnion.{u_1, (u_3 + 1)} α ι As i))))))
+end_theorem
 
 explicit_theorem
 /-- The measure of a disjoint union (even uncountable) of measurable sets is at least the sum of
@@ -402,29 +614,129 @@ tsum_meas_le_meas_iUnion_of_disjoint.{u_1, u_3} {α : Type u_1}
           Disjoint.aedisjoint.{u_1} α m μ (As x) (As x') (As_disj x x' h))
 end_theorem
 
+explicit_theorem
 /-- If `s` is a countable set, then the measure of its preimage can be found as the sum of measures
 of the fibers `f ⁻¹' {y}`. -/
-theorem tsum_measure_preimage_singleton {s : Set β} (hs : s.Countable) {f : α → β}
-    (hf : ∀ y ∈ s, MeasurableSet (f ⁻¹' {y})) : (∑' b : s, μ (f ⁻¹' {↑b})) = μ (f ⁻¹' s) := by
-  rw [← Set.biUnion_preimage_singleton, measure_biUnion hs (pairwiseDisjoint_fiber f s) hf]
+tsum_measure_preimage_singleton.{u_1, u_2}
+    {α : Type u_1} {β : Type u_2} {m : SigmaAlgebra.{u_1} α}
+    let measures := MeasureTheory.Measure.{u_1} α m;
+    {μ : measures}
+    let sets := Set.{u_1} α;
+    let funLike := MeasureTheory.Measure.instFunLike.{u_1} α m;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} measures sets
+      (fun _s : sets => ENNReal) funLike μ;
+    let indexSets := Set.{u_2} β;
+    {s : indexSets} (hs : Set.Countable.{u_2} β s) {f : α → β}
+    let singleton := Singleton.singleton.{u_2, u_2} β indexSets (Set.instSingletonSet.{u_2} β);
+    let preimage := Set.preimage.{u_1, u_2} α β f;
+    let fibers := fun x : β => preimage (singleton x);
+    let mem := Membership.mem.{u_2, u_2} β indexSets (Set.instMembership.{u_2} β) s;
+    (hf : ∀ y : β, mem y → MeasurableSet.{u_1} α m (preimage (singleton y)))
+    let union := Set.iUnion.{u_1, (u_2 + 1)} α β
+      (fun y : β => Set.iUnion.{u_1, 0} α (mem y) (fun _h : mem y => fibers y));
+    let elements := Set.Elem.{u_2} β s;
+    let val := Subtype.val.{(u_2 + 1)} β (fun y : β => mem y);
+    let total := tsum.{0, u_2} ENNReal elements ENNReal.instAddCommMonoid
+      ENNReal.instTopologicalSpace (fun y : elements => measure (preimage (singleton (val y))))
+      (SummationFilter.unconditional.{u_2} elements); :
+    Eq.{1} ENNReal total (measure (preimage s)) :=
+  Eq.trans.{1} ENNReal total (measure union) (measure (preimage s))
+    (Eq.symm.{1} ENNReal (measure union) total
+      (MeasureTheory.measure_biUnion.{u_1, u_2} α β m μ s fibers hs
+        (Set.pairwiseDisjoint_fiber.{u_2, u_1} β α f s) hf))
+    (congrArg.{(u_1 + 1), 1} sets ENNReal union (preimage s) measure
+      (Set.biUnion_preimage_singleton.{u_1, u_2} α β f s))
+end_theorem
 
-lemma measure_preimage_eq_zero_iff_of_countable {s : Set β} {f : α → β} (hs : s.Countable) :
-    μ (f ⁻¹' s) = 0 ↔ ∀ x ∈ s, μ (f ⁻¹' {x}) = 0 := by
-  rw [← biUnion_preimage_singleton, measure_biUnion_null_iff hs]
+explicit_theorem
+measure_preimage_eq_zero_iff_of_countable.{u_1, u_2}
+    {α : Type u_1} {β : Type u_2} {m : SigmaAlgebra.{u_1} α}
+    let measures := MeasureTheory.Measure.{u_1} α m;
+    {μ : measures}
+    let sets := Set.{u_1} α;
+    let funLike := MeasureTheory.Measure.instFunLike.{u_1} α m;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} measures sets
+      (fun _s : sets => ENNReal) funLike μ;
+    let indexSets := Set.{u_2} β;
+    {s : indexSets} {f : α → β} (hs : Set.Countable.{u_2} β s)
+    let singleton := Singleton.singleton.{u_2, u_2} β indexSets (Set.instSingletonSet.{u_2} β);
+    let preimage := Set.preimage.{u_1, u_2} α β f;
+    let fibers := fun x : β => preimage (singleton x);
+    let mem := Membership.mem.{u_2, u_2} β indexSets (Set.instMembership.{u_2} β) s;
+    let union := Set.iUnion.{u_1, (u_2 + 1)} α β
+      (fun y : β => Set.iUnion.{u_1, 0} α (mem y) (fun _h : mem y => fibers y));
+    let zero := OfNat.ofNat.{0} ENNReal 0 (Zero.toOfNat0.{0} ENNReal ENNReal.instZero);
+    let eq := Eq.{1} ENNReal;
+    let isNull := fun t : sets => eq (measure t) zero;
+    let fiberwise := ∀ x : β, mem x → eq (measure (preimage (singleton x))) zero;
+    let outer := MeasureTheory.Measure.instOuterMeasureClass.{u_1} α m; :
+    Iff (eq (measure (preimage s)) zero) fiberwise :=
+  Iff.trans (isNull (preimage s)) (isNull union) fiberwise
+    (Iff.symm (isNull union) (isNull (preimage s))
+      (Iff.of_eq (isNull union) (isNull (preimage s))
+        (congrArg.{(u_1 + 1), 1} sets Prop union (preimage s) isNull
+          (Set.biUnion_preimage_singleton.{u_1, u_2} α β f s))))
+    (MeasureTheory.measure_biUnion_null_iff.{u_1, u_2, u_1} α β measures funLike outer μ s hs
+      fibers)
+end_theorem
 
+explicit_theorem
 /-- If `s` is a `Finset`, then the measure of its preimage can be found as the sum of measures
 of the fibers `f ⁻¹' {y}`. -/
-theorem sum_measure_preimage_singleton (s : Finset β) {f : α → β}
-    (hf : ∀ y ∈ s, MeasurableSet (f ⁻¹' {y})) : (∑ b ∈ s, μ (f ⁻¹' {b})) = μ (f ⁻¹' ↑s) := by
-  simp only [← measure_biUnion_finset (pairwiseDisjoint_fiber f s) hf,
-    Finset.set_biUnion_preimage_singleton]
+sum_measure_preimage_singleton.{u_1, u_2}
+    {α : Type u_1} {β : Type u_2} {m : SigmaAlgebra.{u_1} α}
+    let measures := MeasureTheory.Measure.{u_1} α m;
+    {μ : measures}
+    let sets := Set.{u_1} α;
+    let funLike := MeasureTheory.Measure.instFunLike.{u_1} α m;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} measures sets
+      (fun _s : sets => ENNReal) funLike μ;
+    let finiteSets := Finset.{u_2} β;
+    (s : finiteSets) {f : α → β}
+    let indexSets := Set.{u_2} β;
+    let singleton := Singleton.singleton.{u_2, u_2} β indexSets (Set.instSingletonSet.{u_2} β);
+    let preimage := Set.preimage.{u_1, u_2} α β f;
+    let fibers := fun x : β => preimage (singleton x);
+    let setLike := Finset.instSetLike.{u_2} β;
+    let support := SetLike.coe.{u_2, u_2} finiteSets β setLike s;
+    let mem := Membership.mem.{u_2, u_2} β finiteSets
+      (SetLike.instMembership.{u_2, u_2} finiteSets β setLike) s;
+    (hf : ∀ y : β, mem y → MeasurableSet.{u_1} α m (preimage (singleton y)))
+    let union := Set.iUnion.{u_1, (u_2 + 1)} α β
+      (fun y : β => Set.iUnion.{u_1, 0} α (mem y) (fun _h : mem y => fibers y));
+    let total := Finset.sum.{u_2, 0} β ENNReal ENNReal.instAddCommMonoid s
+      (fun y : β => measure (preimage (singleton y))); :
+    Eq.{1} ENNReal total (measure (preimage support)) :=
+  Eq.trans.{1} ENNReal total (measure union) (measure (preimage support))
+    (Eq.symm.{1} ENNReal (measure union) total
+      (MeasureTheory.measure_biUnion_finset.{u_1, u_2} α β m μ s fibers
+        (Set.pairwiseDisjoint_fiber.{u_2, u_1} β α f support) hf))
+    (congrArg.{(u_1 + 1), 1} sets ENNReal union (preimage support) measure
+      (Finset.set_biUnion_preimage_singleton.{u_1, u_2} α β f s))
+end_theorem
 
-@[simp] lemma sum_measure_singleton {s : Finset α} [MeasurableSingletonClass α] :
-    ∑ x ∈ s, μ {x} = μ s := by
-  trans ∑ x ∈ s, μ (id ⁻¹' {x})
-  · simp
-  rw [sum_measure_preimage_singleton]
-  · simp
-  · simp
+explicit_theorem
+@[simp]
+sum_measure_singleton.{u_1}
+    {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    let measures := MeasureTheory.Measure.{u_1} α m;
+    {μ : measures}
+    let sets := Set.{u_1} α;
+    let funLike := MeasureTheory.Measure.instFunLike.{u_1} α m;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} measures sets
+      (fun _s : sets => ENNReal) funLike μ;
+    let finiteSets := Finset.{u_1} α;
+    {s : finiteSets} [_ as singletons : MeasurableSingletonClass.{u_1} α m]
+    let setLike := Finset.instSetLike.{u_1} α;
+    let mem := Membership.mem.{u_1, u_1} α finiteSets
+      (SetLike.instMembership.{u_1, u_1} finiteSets α setLike) s;
+    let singleton := Singleton.singleton.{u_1, u_1} α sets (Set.instSingletonSet.{u_1} α); :
+    Eq.{1} ENNReal
+      (Finset.sum.{u_1, 0} α ENNReal ENNReal.instAddCommMonoid s
+        (fun x : α => measure (singleton x)))
+      (measure (SetLike.coe.{u_1, u_1} finiteSets α setLike s)) :=
+  MeasureTheory.sum_measure_preimage_singleton.{u_1, u_1} α α m μ s (id.{(u_1 + 1)} α)
+    (fun x : α => fun _h : mem x => MeasurableSet.singleton.{u_1} α m singletons x)
+end_theorem
 
 end MeasureTheory
