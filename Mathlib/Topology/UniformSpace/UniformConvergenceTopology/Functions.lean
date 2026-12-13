@@ -24,60 +24,128 @@ the same parameters.
 
 noncomputable section
 
-open Filter Set Topology
-open scoped Uniformity
-
-section FunctionSpaces
-
+explicit_def computable
 /-- The type of functions from `α` to `β` equipped with the uniform structure and topology of
 uniform convergence. We denote it `α →ᵤ β`. -/
-def UniformFun (α β : Type*) :=
+@[expose] UniformFun.{u_1, u_2} (α : Type u_1) (β : Type u_2) :
+    Sort (max (u_1 + 1) (u_2 + 1)) :=
   α → β
+end_def
+
+section
+
+universe u_1 u_2
 
 /-- The type of functions from `α` to `β` equipped with the uniform structure and topology of
 uniform convergence on some family `𝔖` of subsets of `α`. We denote it `α →ᵤ[𝔖] β`. -/
-structure UniformOnFun (α β : Type*) (𝔖 : Set (Set α)) where
+structure UniformOnFun (α : Type u_1) (β : Type u_2)
+    (𝔖 : field_type% (α β) [] .{u_1} Set.{u_1} (Set.{u_1} α) end_field) where
   /-- The underlying function. -/
-  underlying : α → β
+  underlying : field_type% (α β 𝔖) [] .{u_1, u_2} α → β end_field
+
+end
 
 @[inherit_doc] scoped[UniformConvergence] notation:25 α " →ᵤ " β:0 => UniformFun α β
 
 @[inherit_doc] scoped[UniformConvergence] notation:25 α " →ᵤ[" 𝔖 "] " β:0 => UniformOnFun α β 𝔖
 
-open UniformConvergence
+explicit_instance instNonemptyUniformFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    [_ as nonempty : Nonempty.{(u_2 + 1)} β] :
+    Nonempty.{(max (u_2 + 1) (u_1 + 1))} (UniformFun.{u_1, u_2} α β) :=
+  Pi.instNonempty.{(u_1 + 1), (u_2 + 1)} α (fun _x : α => β) (fun _x : α => nonempty)
+end_theorem
 
-variable {α β : Type*} {𝔖 : Set (Set α)}
+explicit_instance computable instFunLikeUniformOnFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    {𝔖 : Set.{u_1} (Set.{u_1} α)}
+    let wrapped := UniformOnFun.{u_1, u_2} α β 𝔖;
+    let underlying := UniformOnFun.underlying.{u_1, u_2} α β 𝔖;
+    let wrap := UniformOnFun.mk.{u_1, u_2} α β 𝔖;
+    let functions := α → β; :
+    FunLike.{(max (u_2 + 1) (u_1 + 1)), (u_1 + 1), (u_2 + 1)} wrapped α β :=
+  DFunLike.mk.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)} wrapped α
+    (fun _x : α => β) underlying
+    (fun x : wrapped => fun y : wrapped =>
+      fun h : Eq.{(max (u_1 + 1) (u_2 + 1))} functions (underlying x) (underlying y) =>
+        congrArg.{(max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1))} functions wrapped
+          (underlying x) (underlying y) wrap h)
+end_theorem
 
-instance [Nonempty β] : Nonempty (α →ᵤ β) := Pi.instNonempty
+explicit_instance instNonemptyUniformOnFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    {𝔖 : Set.{u_1} (Set.{u_1} α)} [_ as nonempty : Nonempty.{(u_2 + 1)} β]
+    let wrapped := UniformOnFun.{u_1, u_2} α β 𝔖; :
+    Nonempty.{(max (u_2 + 1) (u_1 + 1))} wrapped :=
+  Nonempty.map.{(max (u_2 + 1) (u_1 + 1)), (max (u_1 + 1) (u_2 + 1))}
+    (α → β) wrapped (UniformOnFun.mk.{u_1, u_2} α β 𝔖)
+    (Pi.instNonempty.{(u_1 + 1), (u_2 + 1)} α (fun _x : α => β) (fun _x : α => nonempty))
+end_theorem
 
-instance : FunLike (α →ᵤ[𝔖] β) α β where
-  coe := UniformOnFun.underlying
-  coe_injective _ _ h := congrArg UniformOnFun.mk h
+explicit_instance instSubsingletonUniformFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    [_ as subsingleton : Subsingleton.{(u_2 + 1)} β] :
+    Subsingleton.{(max (u_2 + 1) (u_1 + 1))} (UniformFun.{u_1, u_2} α β) :=
+  Pi.instSubsingleton.{(u_1 + 1), (u_2 + 1)} α (fun _x : α => β) (fun _x : α => subsingleton)
+end_theorem
 
-instance [Nonempty β] : Nonempty (α →ᵤ[𝔖] β) :=
-  Nonempty.map UniformOnFun.mk (Pi.instNonempty : Nonempty (α → β))
+explicit_instance instSubsingletonUniformOnFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    {𝔖 : Set.{u_1} (Set.{u_1} α)} [_ as subsingleton : Subsingleton.{(u_2 + 1)} β]
+    let wrapped := UniformOnFun.{u_1, u_2} α β 𝔖;
+    let codomain := fun _x : α => β;
+    let funLike := instFunLikeUniformOnFun.{u_1, u_2} α β 𝔖;
+    let underlying := DFunLike.coe.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)}
+      wrapped α codomain funLike; :
+    Subsingleton.{(max (u_2 + 1) (u_1 + 1))} wrapped :=
+  Subsingleton.intro.{(max (u_1 + 1) (u_2 + 1))} wrapped
+    (fun x : wrapped => fun y : wrapped =>
+      DFunLike.ext.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)}
+        wrapped α codomain funLike x y
+        (fun a : α => Subsingleton.elim.{(u_2 + 1)} β subsingleton
+          (underlying x a) (underlying y a)))
+end_theorem
 
-instance [Subsingleton β] : Subsingleton (α →ᵤ β) :=
-  inferInstanceAs <| Subsingleton <| α → β
-
-instance [Subsingleton β] : Subsingleton (α →ᵤ[𝔖] β) :=
-  ⟨fun _ _ => DFunLike.ext _ _ fun _ => Subsingleton.elim _ _⟩
-
+explicit_def computable
 /-- Reinterpret `f : α → β` as an element of `α →ᵤ β`. -/
-def UniformFun.ofFun : (α → β) ≃ (α →ᵤ β) :=
-  ⟨fun x => x, fun x => x, fun _ => rfl, fun _ => rfl⟩
+@[expose] UniformFun.ofFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    let functions := α → β;
+    let wrapped := UniformFun.{u_1, u_2} α β; :
+    Equiv.{(max (u_1 + 1) (u_2 + 1)), (max (u_2 + 1) (u_1 + 1))} functions wrapped :=
+  Equiv.mk.{(max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1))} functions wrapped
+    (fun f : functions => f) (fun f : wrapped => f)
+    (fun f : functions => rfl.{(max (u_1 + 1) (u_2 + 1))} functions f)
+    (fun f : wrapped => rfl.{(max (u_1 + 1) (u_2 + 1))} wrapped f)
+end_def
 
+explicit_def computable
 /-- Reinterpret `f : α → β` as an element of `α →ᵤ[𝔖] β`. -/
-def UniformOnFun.ofFun (𝔖) : (α → β) ≃ (α →ᵤ[𝔖] β) :=
-  ⟨UniformOnFun.mk, UniformOnFun.underlying, fun _ => rfl, fun _ => rfl⟩
+@[expose] UniformOnFun.ofFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    (𝔖 : Set.{u_1} (Set.{u_1} α))
+    let functions := α → β;
+    let wrapped := UniformOnFun.{u_1, u_2} α β 𝔖; :
+    Equiv.{(max (u_1 + 1) (u_2 + 1)), (max (u_2 + 1) (u_1 + 1))} functions wrapped :=
+  Equiv.mk.{(max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1))} functions wrapped
+    (UniformOnFun.mk.{u_1, u_2} α β 𝔖) (UniformOnFun.underlying.{u_1, u_2} α β 𝔖)
+    (fun f : functions => rfl.{(max (u_1 + 1) (u_2 + 1))} functions f)
+    (fun f : wrapped => rfl.{(max (u_1 + 1) (u_2 + 1))} wrapped f)
+end_def
 
+explicit_def computable
 /-- Reinterpret `f : α →ᵤ β` as an element of `α → β`. -/
-def UniformFun.toFun : (α →ᵤ β) ≃ (α → β) :=
-  UniformFun.ofFun.symm
+@[expose] UniformFun.toFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    let functions := α → β;
+    let wrapped := UniformFun.{u_1, u_2} α β; :
+    Equiv.{(max (u_2 + 1) (u_1 + 1)), (max (u_1 + 1) (u_2 + 1))} wrapped functions :=
+  Equiv.symm.{(max (u_2 + 1) (u_1 + 1)), (max (u_2 + 1) (u_1 + 1))} functions wrapped
+    (UniformFun.ofFun.{u_1, u_2} α β)
+end_def
 
+explicit_def computable
 /-- Reinterpret `f : α →ᵤ[𝔖] β` as an element of `α → β`. -/
-def UniformOnFun.toFun (𝔖) : (α →ᵤ[𝔖] β) ≃ (α → β) :=
-  (UniformOnFun.ofFun 𝔖).symm
+@[expose] UniformOnFun.toFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    (𝔖 : Set.{u_1} (Set.{u_1} α))
+    let functions := α → β;
+    let wrapped := UniformOnFun.{u_1, u_2} α β 𝔖; :
+    Equiv.{(max (u_2 + 1) (u_1 + 1)), (max (u_1 + 1) (u_2 + 1))} wrapped functions :=
+  Equiv.symm.{(max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1))} functions wrapped
+    (UniformOnFun.ofFun.{u_1, u_2} α β 𝔖)
+end_def
 
 explicit_theorem @[simp]
 UniformFun.toFun_ofFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
@@ -164,5 +232,3 @@ UniformOnFun.ofFun_toFun.{u_1, u_2} {α : Type u_1} {β : Type u_2}
     (f : wrapped) : Eq.{(max (u_1 + 1) (u_2 + 1))} wrapped (ofFun (toFun f)) f :=
   rfl.{(max (u_1 + 1) (u_2 + 1))} wrapped (ofFun (toFun f))
 end_theorem
-
-end FunctionSpaces
