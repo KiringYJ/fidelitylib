@@ -13,8 +13,9 @@ public import Mathlib.Algebra.Module.Submodule.Defs
 # Archimedean classes for ordered module
 
 ## Main definitions
-* `ArchimedeanClass.ball` are `ArchimedeanClass.ballAddSubgroup` as a submodules.
-* `ArchimedeanClass.closedBall` are `ArchimedeanClass.closedBallAddSubgroup` as a submodules.
+* `FiniteArchimedeanClass.ball` and `FiniteArchimedeanClass.closedBall` are the subgroups
+  `FiniteArchimedeanClass.ballAddSubgroup` and `FiniteArchimedeanClass.closedBallAddSubgroup`, as
+  submodules over Archimedean scalars.
 -/
 
 @[expose] public section
@@ -59,16 +60,18 @@ def submodule (s : UpperSet (FiniteArchimedeanClass M)) : Submodule K M where
 
 theorem submodule_strictAnti : StrictAnti (submodule K (M := M)) := addSubgroup_strictAnti
 
-/-- An open ball defined by `ArchimedeanClass.submodule` of `UpperSet.Ioi c`.
-For `c = ⊤`, we assign the junk value `⊥`.
+/-- An open ball defined by `FiniteArchimedeanClass.submodule` of `UpperSet.Ioi c`.
 
-This has the same carrier as `ArchimedeanClass.ballAddSubgroup`'s. -/
+The open ball always contains `0`, since the passage from finite archimedean classes to all
+archimedean classes adjoins the class `⊤` of `0`, even when `UpperSet.Ioi c` is itself empty.
+
+This has the same carrier as `FiniteArchimedeanClass.ballAddSubgroup`'s. -/
 noncomputable
 abbrev ball (c : FiniteArchimedeanClass M) := submodule K (UpperSet.Ioi c)
 
-/-- A closed ball defined by `ArchimedeanClass.submodule` of `UpperSet.Ici c`.
+/-- A closed ball defined by `FiniteArchimedeanClass.submodule` of `UpperSet.Ici c`.
 
-This has the same carrier as `ArchimedeanClass.closedBallAddSubgroup`'s. -/
+This has the same carrier as `FiniteArchimedeanClass.closedBallAddSubgroup`'s. -/
 noncomputable
 abbrev closedBall (c : FiniteArchimedeanClass M) := submodule K (UpperSet.Ici c)
 
