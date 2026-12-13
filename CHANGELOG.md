@@ -73,6 +73,12 @@ When tagging a release, move its notes under the Fidelity tag and release date a
   including for the Weierstrass function and its derivative. Ordinary Gauss hypergeometric evaluation
   requires nonzero denominators and summability. Bundle coordinate changes take overlap evidence, and
   unoriented angles require nonzero vectors.
+- **Simplicial normal forms.** The raw lift `SimplexCategoryGenRel.simplicialEvalσ` is private: it
+  computes the order map of a `standardσ` normal form only on an admissible list at an in-bounds
+  index, and its other values are not simplex evaluations. The checked evaluation statement is
+  `mem_isAdmissible_iff`, which takes the admissibility of the list, the dimension equality that
+  builds the morphism, and an index of the source simplex, and reads membership in the list off the
+  order map of `standardσ`. See [#26](https://github.com/KiringYJ/fidelitylib/issues/26).
 - **Order and combinatorics.** Graph distance and girth have extended-valued forms with separate
   finite projections, and clique and independence numbers take values in `ℕ∞`. Fundamental
   matroid circuits and cocircuits require their existence hypotheses. Formalized countable

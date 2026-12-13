@@ -219,23 +219,22 @@ lemma standardσ_comp_standardσ (L₁ L₂ : List ℕ) {m₁ m₂ m₃ : ℕ}
 
 variable (m : ℕ) (L : List ℕ)
 
-/-- `simplicialEvalσ` is a lift to ℕ of `(toSimplexCategory.map (standardσ m L _ _)).toOrderHom`.
-Rather than defining it as such, we define it inductively for less painful inductive reasoning,
-(see `simplicialEvalσ_of_isAdmissible`).
-It is expected to produce the correct result only if `L` is admissible, and values for
-non-admissible lists should be considered junk values. Similarly, values for out-of-bounds inputs
-are junk values. -/
+/- Implementation detail: `simplicialEvalσ L` is the right-to-left recursion underlying the order
+map of `standardσ L`. It agrees with that order map on an admissible `L` at an in-bounds argument
+(`simplicialEvalσ_of_isAdmissible`); elsewhere it has no interpretation, so it is private and the
+public statement is `mem_isAdmissible_iff`. -/
 @[local grind]
-def simplicialEvalσ (L : List ℕ) : ℕ → ℕ :=
+private def simplicialEvalσ (L : List ℕ) : ℕ → ℕ :=
   fun j ↦ match L with
   | [] => j
   | a :: L => if a < simplicialEvalσ L j then simplicialEvalσ L j ∸ 1 else simplicialEvalσ L j
 
 @[grind ←]
-lemma simplicialEvalσ_of_le_mem (j : ℕ) (hj : ∀ k ∈ L, j ≤ k) : simplicialEvalσ L j = j := by
+private lemma simplicialEvalσ_of_le_mem (j : ℕ) (hj : ∀ k ∈ L, j ≤ k) :
+    simplicialEvalσ L j = j := by
   induction L with | nil => grind | cons _ _ _ => simp only [List.forall_mem_cons] at hj; grind
 
-lemma simplicialEvalσ_monotone (L : List ℕ) : Monotone (simplicialEvalσ L) := by
+private lemma simplicialEvalσ_monotone (L : List ℕ) : Monotone (simplicialEvalσ L) := by
   induction L <;> grind [Monotone]
 
 variable {m}
@@ -243,7 +242,7 @@ variable {m}
 set_option backward.isDefEq.respectTransparency false in
 /- We prove that `simplicialEvalσ` is indeed a lift of
 `(toSimplexCategory.map (standardσ m L _ _)).toOrderHom` when the list is admissible. -/
-lemma simplicialEvalσ_of_isAdmissible
+private lemma simplicialEvalσ_of_isAdmissible
     (m₁ m₂ : ℕ) (hL : IsAdmissible m₂ L) (hk : m₂ + L.length = m₁)
     (j : ℕ) (hj : j < m₁ + 1) :
     (toSimplexCategory.map <| standardσ L hk).toOrderHom ⟨j, hj⟩ =
@@ -320,8 +319,9 @@ theorem exists_normal_form_P_σ {x y : SimplexCategoryGenRel} (f : x ⟶ y) (hf 
 
 section MemIsAdmissible
 
-lemma IsAdmissible.simplicialEvalσ_succ_getElem (hL : IsAdmissible m L)
-    {k : ℕ} {hk : k < L.length} : simplicialEvalσ L L[k] = simplicialEvalσ L (L[k] + 1) := by
+private lemma IsAdmissible.simplicialEvalσ_succ_getElem
+    (hL : IsAdmissible m L) {k : ℕ} {hk : k < L.length} :
+    simplicialEvalσ L L[k] = simplicialEvalσ L (L[k] + 1) := by
   induction L generalizing m k with
   | nil => exact (Nat.not_lt_zero k hk).elim
   | cons a L ih =>
@@ -339,7 +339,7 @@ lemma IsAdmissible.simplicialEvalσ_succ_getElem (hL : IsAdmissible m L)
 local grind_pattern IsAdmissible.simplicialEvalσ_succ_getElem =>
   IsAdmissible m L, simplicialEvalσ L L[k]
 
-lemma mem_isAdmissible_of_lt_and_eval_eq_eval_add_one (hL : IsAdmissible m L)
+private lemma mem_isAdmissible_of_lt_and_eval_eq_eval_add_one (hL : IsAdmissible m L)
     (j : ℕ) (hj₁ : j < m + L.length) (hj₂ : simplicialEvalσ L j = simplicialEvalσ L (j + 1)) :
     j ∈ L := by
   induction L generalizing m with
@@ -348,16 +348,33 @@ lemma mem_isAdmissible_of_lt_and_eval_eq_eval_add_one (hL : IsAdmissible m L)
     have := simplicialEvalσ_monotone L (a := a + 1)
     rcases lt_trichotomy j a with h | h | h <;> grind
 
-lemma lt_and_eval_eq_eval_add_one_of_mem_isAdmissible (hL : IsAdmissible m L) (j : ℕ) (hj : j ∈ L) :
+private lemma lt_and_eval_eq_eval_add_one_of_mem_isAdmissible
+    (hL : IsAdmissible m L) (j : ℕ) (hj : j ∈ L) :
     j < m + L.length ∧ simplicialEvalσ L j = simplicialEvalσ L (j + 1) := by
   grind [List.mem_iff_getElem]
 
-/-- We can characterize elements in an admissible list as exactly those for which
-`simplicialEvalσ` takes the same value twice in a row. -/
-lemma mem_isAdmissible_iff (hL : IsAdmissible m L) (j : ℕ) :
+/-- Implementation detail: membership in an admissible list is detected by the raw lift. -/
+private lemma mem_isAdmissible_iff_eval (hL : IsAdmissible m L) (j : ℕ) :
     j ∈ L ↔ j < m + L.length ∧ simplicialEvalσ L j = simplicialEvalσ L (j + 1) := by
   grind [lt_and_eval_eq_eval_add_one_of_mem_isAdmissible,
     mem_isAdmissible_of_lt_and_eval_eq_eval_add_one]
+
+/-- An index `j` of the source simplex lies in an admissible list exactly when the order map of
+the corresponding `standardσ` normal form takes the same value at `j` and at its successor. This is
+the checked form of the implementation lift: it is stated only on the admissible domain, with the
+dimension equality that builds the morphism, and at an index of the simplex `[m₁]`. -/
+lemma mem_isAdmissible_iff {m₁ m₂ : ℕ} (hL : IsAdmissible m₂ L) (hk : m₂ + L.length = m₁)
+    (j : ℕ) (hj : j < m₁) :
+    j ∈ L ↔
+      ((toSimplexCategory.map (standardσ L hk)).toOrderHom
+          ⟨j, by simpa using Nat.lt_succ_of_lt hj⟩ : ℕ) =
+        ((toSimplexCategory.map (standardσ L hk)).toOrderHom
+          ⟨j + 1, by simpa using Nat.succ_lt_succ hj⟩ : ℕ) := by
+  have e₁ := simplicialEvalσ_of_isAdmissible (L := L) m₁ m₂ hL hk j (Nat.lt_succ_of_lt hj)
+  have e₂ := simplicialEvalσ_of_isAdmissible (L := L) m₁ m₂ hL hk (j + 1)
+    (Nat.succ_lt_succ hj)
+  rw [e₁, e₂, mem_isAdmissible_iff_eval L hL j, hk]
+  exact ⟨fun h => h.2, fun h => ⟨hj, h⟩⟩
 
 end MemIsAdmissible
 
