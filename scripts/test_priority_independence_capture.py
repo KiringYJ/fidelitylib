@@ -150,9 +150,25 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
                 self.assertEqual({n for n, item in outputs.items() if item["command"] == command}, family)
                 for declaration in family:
                     self.assertEqual(receipts[declaration], outputs[declaration])
-        generated = outputs["isCancelMulZero_iff"]
-        self.assertEqual(generated["command"], outputs["IsCancelMulZero"]["command"])
-        self.assertEqual(receipts[generated["declaration"]], generated)
+        equivalence = outputs["isCancelMulZero_iff"]
+        self.assertNotEqual(equivalence["command"], outputs["IsCancelMulZero"]["command"])
+        self.assertEqual(receipts[equivalence["declaration"]], equivalence)
+        self.assertEqual(coverage[equivalence["command"]], "no-choice")
+        for owner in (
+            "MulZeroClass", "IsCancelMulZero", "SemigroupWithZero", "MulZeroOneClass",
+            "MonoidWithZero", "CommMonoidWithZero", "GroupWithZero", "CommGroupWithZero",
+        ):
+            with self.subTest(inherited=owner):
+                command = outputs[owner]["command"]
+                self.assertEqual(coverage[command], "no-choice")
+                family = {n for n, item in outputs.items() if item["command"] == command}
+                self.assertIn(owner + ".mk._flat_ctor", family)
+                if owner != "IsCancelMulZero":
+                    self.assertTrue({owner + "." + suffix for suffix in (
+                        "noConfusion", "mk.noConfusion", "noConfusionType",
+                    )}.issubset(family))
+                for declaration in family:
+                    self.assertEqual(receipts[declaration], outputs[declaration])
 
     def test_generated_size_numerals_see_the_original_instance_scope(self) -> None:
         source = (

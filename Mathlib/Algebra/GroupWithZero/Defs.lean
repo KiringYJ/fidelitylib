@@ -27,17 +27,23 @@ public section
 
 assert_not_exists DenselyOrdered Ring
 
-universe u
-
-variable {G₀ : Type u} {M₀ : Type*}
+universe u u_2
 
 /-- Typeclass for expressing that a type `M₀` with multiplication and a zero satisfies
 `0 * a = 0` and `a * 0 = 0` for all `a : M₀`. -/
 class MulZeroClass (M₀ : Type u) extends Mul M₀, Zero M₀ where
   /-- Zero is a left absorbing element for multiplication -/
-  zero_mul : ∀ a : M₀, 0 * a = 0
+  zero_mul : field_type% (M₀) [toMul toZero] .{u}
+    let zero := OfNat.ofNat.{u} M₀ 0 (Zero.toOfNat0.{u} M₀ toZero);
+    let mul := HMul.hMul.{u, u, u} M₀ M₀ M₀ (instHMul.{u} M₀ toMul);
+    ∀ a : M₀, Eq.{(u + 1)} M₀ (mul zero a) zero
+  end_field
   /-- Zero is a right absorbing element for multiplication -/
-  mul_zero : ∀ a : M₀, a * 0 = 0
+  mul_zero : field_type% (M₀) [toMul toZero] .{u}
+    let zero := OfNat.ofNat.{u} M₀ 0 (Zero.toOfNat0.{u} M₀ toZero);
+    let mul := HMul.hMul.{u, u, u} M₀ M₀ M₀ (instHMul.{u} M₀ toMul);
+    ∀ a : M₀, Eq.{(u + 1)} M₀ (mul a zero) zero
+  end_field
 
 export MulZeroClass (zero_mul mul_zero)
 attribute [simp] zero_mul mul_zero
@@ -190,8 +196,24 @@ mul_eq_mul_right_iff.{u} {M₀ : Type u} [mulZero : MulZeroClass.{u} M₀]
 end_theorem
 
 /-- A mixin for cancellative multiplication by nonzero elements. -/
-@[mk_iff] class IsCancelMulZero (M₀ : Type u) [Mul M₀] [Zero M₀] : Prop
-  extends IsLeftCancelMulZero M₀, IsRightCancelMulZero M₀
+class IsCancelMulZero (M₀ : Type u) [Mul M₀] [Zero M₀] : Prop
+  extends field_type% (M₀ mul zero) [] .{u} IsLeftCancelMulZero.{u} M₀ mul zero end_field,
+    field_type% (M₀ mul zero) [] .{u} IsRightCancelMulZero.{u} M₀ mul zero end_field
+
+explicit_theorem
+/-- Cancellation by nonzero factors is equivalent to left and right cancellation. -/
+isCancelMulZero_iff.{u} (M₀ : Type u) [_ as mul : Mul.{u} M₀] [_ as zero : Zero.{u} M₀]
+    let both := IsCancelMulZero.{u} M₀ mul zero;
+    let left := IsLeftCancelMulZero.{u} M₀ mul zero;
+    let right := IsRightCancelMulZero.{u} M₀ mul zero; :
+    Iff both (And left right) :=
+  Iff.intro both (And left right)
+    (fun h : both => And.intro left right
+      (IsCancelMulZero.toIsLeftCancelMulZero.{u} M₀ mul zero h)
+      (IsCancelMulZero.toIsRightCancelMulZero.{u} M₀ mul zero h))
+    (fun h : And left right =>
+      IsCancelMulZero.mk.{u} M₀ mul zero (And.left left right h) (And.right left right h))
+end_theorem
 
 explicit_theorem
 isCancelMulZero_iff_forall_isRegular.{u} {M₀ : Type u} [mul : Mul.{u} M₀] [zero : Zero.{u} M₀]
@@ -330,7 +352,7 @@ end_theorem
 
 /-- A type `M` is a commutative “monoid with zero” if it is a commutative monoid with zero
 element, and `0` is left and right absorbing. -/
-class CommMonoidWithZero (M₀ : Type*) extends CommMonoid M₀, MonoidWithZero M₀
+class CommMonoidWithZero (M₀ : Type u_2) extends CommMonoid M₀, MonoidWithZero M₀
 
 -- see Note [lower instance priority]
 explicit_instance (priority := 10)
@@ -430,10 +452,15 @@ end_theorem
 Inversion, division and integer powers are operations on its group of units. -/
 class GroupWithZero (G₀ : Type u) extends MonoidWithZero G₀, Nontrivial G₀ where
   /-- Every nonzero element is a unit. -/
-  isUnit_of_ne_zero : ∀ {a : G₀}, a ≠ 0 → IsUnit a
+  isUnit_of_ne_zero : field_type% (G₀) [toMonoidWithZero] .{u}
+    let zero := MonoidWithZero.toZero.{u} G₀ toMonoidWithZero;
+    let z := OfNat.ofNat.{u} G₀ 0 (Zero.toOfNat0.{u} G₀ zero);
+    let monoid := MonoidWithZero.toMonoid.{u} G₀ toMonoidWithZero;
+    ∀ {a : G₀}, Ne.{(u + 1)} G₀ a z → IsUnit.{u} G₀ monoid a
+  end_field
 
 /-- A commutative monoid with a zero distinct from one whose nonzero elements are units. -/
-class CommGroupWithZero (G₀ : Type*) extends CommMonoidWithZero G₀, GroupWithZero G₀
+class CommGroupWithZero (G₀ : Type u_2) extends CommMonoidWithZero G₀, GroupWithZero G₀
 
 namespace Units
 
