@@ -795,25 +795,63 @@ end_theorem
 
 section Trunc
 
+explicit_def computable
 /-- For `s : Multiset α`, we can lift the existential statement that `∃ x, x ∈ s` to a `Trunc α`.
 -/
-def truncOfMultisetExistsMem {α} (s : Multiset α) : (∃ x, x ∈ s) → Trunc α :=
-  Quotient.recOnSubsingleton s fun l h =>
-    match l, h with
-    | [], _ => False.elim (by tauto)
-    | a :: _, _ => Trunc.mk a
+@[expose] truncOfMultisetExistsMem.{u_3} {α : Type u_3} (s : Multiset.{u_3} α)
+    let lists := List.{u_3} α;
+    let setoid := List.isSetoid.{u_3} α;
+    let ofList := Quotient.mk.{(u_3 + 1)} lists setoid;
+    let multisets := Multiset.{u_3} α;
+    let mem := Membership.mem.{u_3, u_3} α multisets (Multiset.instMembership.{u_3} α);
+    let contains := fun t : multisets => Exists.{(u_3 + 1)} α (fun x : α => mem t x);
+    let result := Trunc.{(u_3 + 1)} α;
+    let motive := fun t : multisets => (contains t) → result;
+    let subsingleton := fun l : lists => Pi.instSubsingleton.{0, (u_3 + 1)}
+      (contains (ofList l)) (fun h : contains (ofList l) => result)
+      (fun h : contains (ofList l) => Trunc.instSubsingletonTrunc.{(u_3 + 1)} α);
+    let empty := ofList (List.nil.{u_3} α); :
+    (contains s) → result :=
+  Quotient.recOnSubsingleton.{(u_3 + 1), (u_3 + 1)} lists setoid motive subsingleton s
+    (fun l : lists => fun h : contains (ofList l) =>
+      List.casesOn.{(u_3 + 1), u_3} α (fun xs : lists => motive (ofList xs)) l
+        (fun impossible : contains empty =>
+          False.elim.{(u_3 + 1)} result
+            (Exists.elim.{(u_3 + 1)} α (mem empty) False impossible (List.not_mem_nil.{u_3} α)))
+        (fun a : α => fun t : lists =>
+          fun witness : contains (ofList (List.cons.{u_3} α a t)) =>
+            Trunc.mk.{(u_3 + 1)} α a) h)
+end_def
 
+explicit_def computable
 /-- A `Nonempty` `Fintype` constructively contains an element.
 -/
-def truncOfNonemptyFintype (α) [Nonempty α] [Fintype α] : Trunc α :=
-  truncOfMultisetExistsMem Finset.univ.val (by simp)
+@[expose] truncOfNonemptyFintype.{u_3} (α : Type u_3) [_ as nonempty : Nonempty.{(u_3 + 1)} α]
+    [_ as finite : Fintype.{u_3} α]
+    let values := Finset.val.{u_3} α (Finset.univ.{u_3} α finite);
+    let mem := Membership.mem.{u_3, u_3} α (Multiset.{u_3} α)
+      (Multiset.instMembership.{u_3} α) values; :
+    Trunc.{(u_3 + 1)} α :=
+  truncOfMultisetExistsMem.{u_3} α values
+    (Nonempty.elim.{(u_3 + 1)} α (Exists.{(u_3 + 1)} α mem) nonempty
+      (fun x : α => Exists.intro.{(u_3 + 1)} α mem x (Finset.mem_univ_val.{u_3} α finite x)))
+end_def
 
+explicit_def computable
 /-- By iterating over the elements of a fintype, we can lift an existential statement `∃ a, P a`
 to `Trunc (Σ' a, P a)`, containing data.
 -/
-def truncSigmaOfExists {α} [Fintype α] {P : α → Prop} [DecidablePred P] (h : ∃ a, P a) :
-    Trunc (Σ' a, P a) :=
-  @truncOfNonemptyFintype (Σ' a, P a) ((Exists.elim h) fun a ha => ⟨⟨a, ha⟩⟩) _
+@[expose] truncSigmaOfExists.{u_3} {α : Type u_3} [_ as finite : Fintype.{u_3} α]
+    {P : α → Prop} [_ as dec : DecidablePred.{(u_3 + 1)} α P]
+    (h : Exists.{(u_3 + 1)} α (fun a : α => P a))
+    let witness := PSigma.{(u_3 + 1), 0} α (fun a : α => P a);
+    let inhabited := Nonempty.{(u_3 + 1)} witness; :
+    Trunc.{(u_3 + 1)} witness :=
+  truncOfNonemptyFintype.{u_3} witness
+    (Exists.elim.{(u_3 + 1)} α P inhabited h (fun a : α => fun ha : P a =>
+      Nonempty.intro.{(u_3 + 1)} witness (PSigma.mk.{(u_3 + 1), 0} α (fun x : α => P x) a ha)))
+    (PSigma.fintypePropRight.{u_3} α P dec finite)
+end_def
 
 end Trunc
 
