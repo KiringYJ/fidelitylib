@@ -399,8 +399,11 @@ private def commandDispatch (env : Environment) (kind handler : Name) (builtin :
 private initialize stockImplicitReducible : AttributeImpl ←
   getBuiltinAttributeImpl `implicit_reducible
 
-/-- Check the native transparency change on one existing definition. -/
-def isCheckedImplicitReducible (input : Parser.InputContext) (before after : Command.State)
+private initialize stockInstanceReducible : AttributeImpl ←
+  getBuiltinAttributeImpl `instance_reducible
+
+/-- Verify an implicit or instance transparency change on one semireducible definition. -/
+def isCheckedReducibilityAttribute (input : Parser.InputContext) (before after : Command.State)
     (stx : Syntax) : Bool := Id.run do
   unless stx.isOfKind ``Parser.Command.«attribute» && stx.getNumArgs == 5 &&
       written input stx[0] "attribute" && written input stx[1] "[" && written input stx[3] "]" &&
@@ -410,8 +413,13 @@ def isCheckedImplicitReducible (input : Parser.InputContext) (before after : Com
   let #[id] := stx[4].getArgs | return false
   let some writtenName := sourceId? input id | return false
   let attr := entry[1]
-  unless entry[0][0].isNone && attr.isOfKind ``Parser.Attr.simple && attr[1].isNone &&
-      sourceId? input attr[0] == some `implicit_reducible do return false
+  unless entry[0][0].isNone && attr.isOfKind ``Parser.Attr.simple && attr[1].isNone do
+    return false
+  let some attrName := sourceId? input attr[0] | return false
+  let (stock, status) ← match attrName with
+    | `implicit_reducible => pure (stockImplicitReducible, ReducibilityStatus.implicitReducible)
+    | `instance_reducible => pure (stockInstanceReducible, ReducibilityStatus.instanceReducible)
+    | _ => return false
   let some scope := before.scopes.head? | return false
   let pmctx : Parser.ParserModuleContext :=
     ⟨before.env, scope.opts, scope.currNamespace, scope.openDecls⟩
@@ -423,13 +431,13 @@ def isCheckedImplicitReducible (input : Parser.InputContext) (before after : Com
     scope.openDecls writtenName | return false
   let .ok obs := Producer.observe stx before.env after.env | return false
   let some (.defnInfo d) := before.env.find? name | return false
-  let .ok active := getAttributeImpl before.env `implicit_reducible | return false
-  let .ok installed := getAttributeImpl after.env `implicit_reducible | return false
+  let .ok active := getAttributeImpl before.env attrName | return false
+  let .ok installed := getAttributeImpl after.env attrName | return false
   return obs.outputs.isEmpty && !isPrivateName name && !d.type.hasSorry && !d.value.hasSorry &&
-    sameImplementation active stockImplicitReducible &&
-    sameImplementation installed stockImplicitReducible &&
+    sameImplementation active stock &&
+    sameImplementation installed stock &&
     getReducibilityStatusCore before.env name == .semireducible &&
-    getReducibilityStatusCore after.env name == .implicitReducible
+    getReducibilityStatusCore after.env name == status
 
 /-- Identify the structure selected by a bare native projection-initialization command.
 The caller must still verify the projections installed in the simps extension. -/

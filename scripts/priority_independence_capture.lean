@@ -568,7 +568,7 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
   let registeredSimp ← Attributes.isCheckedSimpAttribute ctx state afterState stx
   let registeredGrind ← Attributes.isCheckedGrindAttribute ctx state afterState stx
   let registeredInstance ← Attributes.isCheckedInstanceAttribute ctx state afterState stx
-  let reducible := Attributes.isCheckedImplicitReducible ctx state afterState stx
+  let reducible := Attributes.isCheckedReducibilityAttribute ctx state afterState stx
   let initialized ← SimpsEvidence.isCheckedProjectionInit ctx state afterState stx
   let generatedSimps ← SimpsEvidence.checkedOutputs? ctx state afterState stx obs
   let notationNames ← Attributes.checkedScopedNotationOutputs? ctx state afterState stx obs

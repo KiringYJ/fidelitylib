@@ -83,8 +83,10 @@ run_cmd do
     (classify := Attributes.isCheckedInstanceAttribute)
 
 run_cmd do
-  let check : Checker := fun i b a s => pure (Attributes.isCheckedImplicitReducible i b a s)
+  let check : Checker := fun i b a s => pure (Attributes.isCheckedReducibilityAttribute i b a s)
   inspect "attribute [implicit_reducible] AttrFixture.frozen" true (classify := check)
+  inspect "attribute [instance_reducible] AttrFixture.frozen" true (classify := check)
+  inspect "attribute [local instance_reducible] AttrFixture.frozen" false (classify := check)
   inspect "attribute [reducible] AttrFixture.frozen" false (classify := check)
   inspect "initialize_simps_projections AttrFixture.Pair" true
     (classify := SimpsEvidence.isCheckedProjectionInit)
