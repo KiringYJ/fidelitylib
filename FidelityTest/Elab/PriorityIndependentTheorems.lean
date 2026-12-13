@@ -614,6 +614,34 @@ run_cmd
     if env.contains n || (checkedTheorems env).any (·.declaration == n) then
       throwError "rejected definition left a declaration or receipt"
 
+explicit_def noncomputable
+@[expose] nextByFix (base : Nat)
+    let lt := LT.lt.{0} Nat instLTNat;
+    let step := fun n : Nat => fun rec : (∀ m : Nat, (lt m n) → Nat) => Nat.add base n; :
+    Nat → Nat :=
+  WellFounded.Nat.fix.{1, 1} Nat (fun n : Nat => Nat) (fun n : Nat => n) step
+end_def
+
+explicit_nat_fix_eq ExplicitDefinitionFixture.nextByFix
+
+example (base n : Nat) : nextByFix base n = Nat.add base n := by rw [nextByFix]
+
+run_cmd
+  let some #[name] ← liftTermElabM <| Meta.getEqnsFor? ``nextByFix |
+    throwError "missing the one-step equation"
+  unless getReducibilityStatusCore (← getEnv) ``nextByFix == .irreducible &&
+      name == ``nextByFix.eq_1 &&
+      (← liftTermElabM <| Meta.getUnfoldEqnFor? ``nextByFix) == some ``nextByFix.eq_def do
+    throwError "wrong native equations"
+
+/-- error: expected a fresh explicit natural-number recursion with the identity measure -/
+#guard_msgs in
+explicit_nat_fix_eq ExplicitDefinitionFixture.nextByFix
+
+/-- error: expected a fresh explicit natural-number recursion with the identity measure -/
+#guard_msgs in
+explicit_nat_fix_eq ExplicitDefinitionFixture.next
+
 end ExplicitDefinitionFixture
 
 namespace ExplicitLawFixture

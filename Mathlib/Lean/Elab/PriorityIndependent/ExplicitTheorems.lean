@@ -18,6 +18,7 @@ meta import Lean.Meta.Check
 public meta import Lean.Meta.Tactic.Simp.Attr
 public meta import Lean.Meta.DiscrTree.Util
 meta import Lean.Meta.Eqns
+meta import Lean.Meta.RecExt
 public meta import Lean.Compiler.NoncomputableAttr
 meta import Lean.PrettyPrinter.Formatter
 meta import Lean.PrettyPrinter.Parenthesizer
@@ -813,6 +814,94 @@ def elabExplicitTheorem : CommandElab := fun stx => do
         !(← get).messages.hasErrors do
       throwError "priority-independent theorem: missing or inconsistent native registration"
     modifyEnv fun e => theoremExt.modifyState e (·.push checked)
+  catch ex =>
+    set saved
+    throw ex
+
+/-- Generate the one-step equations of an explicit natural-number recursion. The definition
+must use `WellFounded.Nat.fix` with the identity measure and a constant motive. -/
+syntax (name := explicitNatFixEq) "explicit_nat_fix_eq " ident : command
+
+-- Peel only the parameters written before the final Nat argument. Under the remaining
+-- binder x the recursive call is exactly fun y (_ : y < x) => self y.
+private partial def natFixEquation? (type value self : Expr) : Option (Expr × Expr) := do
+  let .forallE n domain body bi := type | none
+  let under := self.liftLooseBVars 0 1
+  let lhs := mkApp under (mkBVar 0)
+  if let .lam _ ty rest info := value then
+    guard <| info == bi && ty.equal domain
+    let (statement, proof) ← natFixEquation? body rest lhs
+    return (.forallE n domain statement bi, .lam n domain proof bi)
+  let .const ``WellFounded.Nat.fix [.succ .zero, level] := value.getAppFn | none
+  let #[carrier, motive, measure, step] := value.getAppArgs | none
+  guard <| domain.isConstOf ``Nat && bi == .default && carrier.isConstOf ``Nat &&
+    motive.isLambda && motive.bindingBody!.equal body && !body.hasLooseBVar 0 &&
+    measure.isLambda && measure.bindingBody! == mkBVar 0 &&
+    step.isLambda && step.bindingBody!.isLambda
+  let nat := mkConst ``Nat
+  let less := mkApp2 (mkConst ``Nat.lt) (mkBVar 0) (mkBVar 1)
+  let call := mkLambda `y .default nat <| mkLambda `h .default less <|
+    mkApp (under.liftLooseBVars 0 2) (mkBVar 1)
+  let rhs := (mkApp2 (step.liftLooseBVars 0 1) (mkBVar 0) call).headBeta
+  let eq := mkApp3 (mkConst ``Eq [level]) body lhs rhs
+  let fixEq := mkAppN (mkConst ``WellFounded.Nat.fix_eq [.one, level]) value.getAppArgs
+  let x := addMacroScope `_internal `x reservedMacroScope
+  return (.forallE x nat eq .default, .lam x nat (mkApp (fixEq.liftLooseBVars 0 1) (mkBVar 0))
+    .default)
+
+private def natFixDeclarations? (env : Environment) (stx : Syntax) :
+    Option (Name × TheoremVal × TheoremVal) := do
+  guard <| stx.isOfKind ``explicitNatFixEq && stx.getNumArgs == 2 &&
+    stx[0].isToken "explicit_nat_fix_eq" && stx[1].isIdent &&
+    (stx[0].getHeadInfo matches .original ..) && (stx[1].getHeadInfo matches .original ..) &&
+    soleCommandHandler env stx
+      `Mathlib.Elab.PriorityIndependent.ExplicitTheorems.elabExplicitNatFixEq
+  let name := stx[1].getId
+  let #[entry] := (checkedTheorems env).filter (·.declaration == name) | none
+  let some (.defnInfo d) := env.checked.get.find? name | none
+  guard <| entry.kind == .exposedDefinition && !isPrivateName name &&
+    !env.isImportedConst name && d.levelParams == entry.levelParams &&
+    d.type.equal entry.type && d.value.equal entry.value && !Meta.recExt.isTagged env name
+  let (type, value) ← natFixEquation? d.type d.value (mkConst name (d.levelParams.map Level.param))
+  let build := fun suffix => ({
+    name := Meta.mkEqLikeNameFor env name suffix
+    levelParams := d.levelParams
+    type, value } : TheoremVal)
+  let unfold := build Meta.unfoldThmSuffix
+  let equation := build Meta.eqn1ThmSuffix
+  guard <| !env.contains unfold.name && !env.contains equation.name &&
+    getReducibilityStatusCore env name == .semireducible
+  return (name, unfold, equation)
+
+/-- Replay the equations against the pre-command definition, including the recursion tag. -/
+def verifiedNatFixOutputs? (before after : Environment) (stx : Syntax) :
+    Option (Array Name) := do
+  let (name, unfold, equation) ← natFixDeclarations? before stx
+  guard <| Meta.recExt.isTagged after name && getReducibilityStatusCore after name == .irreducible
+  for expected in #[unfold, equation] do
+    let some (.thmInfo actual) := after.checked.get.find? expected.name | none
+    guard <| actual.levelParams == expected.levelParams && actual.type.equal expected.type &&
+      actual.value.equal expected.value && actual.all == expected.all
+  return #[unfold.name, equation.name]
+
+/-- Install the verified recursion equations and the native recursive transparency status. -/
+@[command_elab explicitNatFixEq]
+def elabExplicitNatFixEq : CommandElab := fun stx => do
+  let before ← getEnv
+  let some (name, unfold, equation) := natFixDeclarations? before stx |
+    throwError "expected a fresh explicit natural-number recursion with the identity measure"
+  let scope ← getScope
+  unless scope.isPublic && !scope.isMeta do throwError "expected a public non-meta section"
+  let saved ← get
+  try
+    let opts := debug.skipKernelTC.set (Elab.async.set (← getOptions) false) false
+    liftCoreM <| withOptions (fun _ => opts) <| withExporting (isExporting := true) do
+      Meta.markAsRecursive name
+      addDecl (.thmDecl unfold)
+      addDecl (.thmDecl equation)
+      setReducibilityStatus name .irreducible
+    unless (verifiedNatFixOutputs? before (← getEnv) stx).isSome do
+      throwError "inconsistent natural-number recursion equations"
   catch ex =>
     set saved
     throw ex

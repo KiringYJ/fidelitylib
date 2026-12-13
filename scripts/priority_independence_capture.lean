@@ -608,6 +608,9 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
     else if let some names :=
         ExplicitTheorems.verifiedLawOutputs? ctx moduleContext stx afterState.env then
       some ("The written predicate class determines its field and kernel outputs.", names)
+    else if let some names :=
+        ExplicitTheorems.verifiedNatFixOutputs? state.env afterState.env stx then
+      some ("The checked natural-number fixpoint determines both unfolding equations.", names)
     else if let some names := checkedStructure.filter (fun _ => stx[1][0][0].isToken "class") then
       some ("The parameters, parents and explicit fields determine the constructor.", names)
     else
