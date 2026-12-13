@@ -126,6 +126,14 @@ file used by the library's own linters.
   could otherwise trigger on that same push. Archived `.github/upstream-workflows/` files are inert.
   `test_fidelity_workflows.py` tests this boundary with isolated temporary repositories:
   `python3 -B -m unittest discover -s scripts -p test_fidelity_workflows.py`.
+- `fidelity_build_annotations.py`
+  Run `python3 scripts/fidelity_build_annotations.py lake build --iofail` in GitHub Actions
+  to stream the build log and preserve the command's exit status. If the build fails, the
+  wrapper turns Lean diagnostics with source locations into annotations on the affected files.
+  It disables workflow command processing while streaming the raw log.
+  `test_fidelity_build_annotations.py` checks diagnostic parsing, escaping, output limits,
+  and exit status propagation. Run the tests with
+  `python3 -B -m unittest discover -s scripts -p test_fidelity_build_annotations.py`.
 - `find-ci-errors.sh`
   Searches through recent failed CI workflow runs to find open PRs whose current CI
   contains a specific error string. Useful for diagnosing widespread CI issues affecting
