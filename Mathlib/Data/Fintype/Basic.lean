@@ -594,11 +594,22 @@ end_def
 
 attribute [instance_reducible] Fintype.prodRight
 
-instance ULift.fintype (α : Type*) [Fintype α] : Fintype (ULift α) :=
-  Fintype.ofEquiv _ Equiv.ulift.symm
+explicit_instance computable
+ULift.fintype.{u_3, u_4} (α : Type u_3)
+    [_ as inst : Fintype.{u_3} α] :
+    Fintype.{(max u_3 u_4)} (ULift.{u_4, u_3} α) :=
+  Fintype.ofEquiv.{(max u_3 u_4), u_3} (ULift.{u_4, u_3} α) α inst
+    (Equiv.symm.{(max (u_3 + 1) (u_4 + 1)), (u_3 + 1)} (ULift.{u_4, u_3} α) α
+      (Equiv.ulift.{u_4, u_3} α))
+end_theorem
 
-instance PLift.fintype (α : Type*) [Fintype α] : Fintype (PLift α) :=
-  Fintype.ofEquiv _ Equiv.plift.symm
+explicit_instance computable
+PLift.fintype.{u_3} (α : Type u_3)
+    [_ as inst : Fintype.{u_3} α] :
+    Fintype.{(u_3 + 1)} (PLift.{(u_3 + 1)} α) :=
+  Fintype.ofEquiv.{(u_3 + 1), u_3} (PLift.{(u_3 + 1)} α) α inst
+    (Equiv.symm.{((u_3 + 1) + 1), (u_3 + 1)} (PLift.{(u_3 + 1)} α) α (Equiv.plift.{(u_3 + 1)} α))
+end_theorem
 
 explicit_instance computable
 PLift.fintypeProp (p : Prop) [_ as inst : Decidable p]
@@ -620,30 +631,167 @@ PLift.fintypeProp (p : Prop) [_ as inst : Decidable p]
       (Finset.mem_singleton_self.{0} lift x))
 end_theorem
 
-instance Quotient.fintype [Fintype α] (s : Setoid α) [DecidableRel ((· ≈ ·) : α → α → Prop)] :
-    Fintype (Quotient s) :=
-  Fintype.ofSurjective Quotient.mk'' Quotient.mk''_surjective
+explicit_instance computable
+Quotient.fintype.{u_1} {α : Type u_1}
+    [_ as inst : Fintype.{u_1} α]
+    (s : Setoid.{(u_1 + 1)} α)
+    let eqv := HasEquiv.Equiv.{(u_1 + 1), 0} α (instHasEquivOfSetoid.{(u_1 + 1)} α s);
+    [_ as inst' :
+      DecidableRel.{(u_1 + 1), (u_1 + 1)} α α
+        (fun x1 : α =>
+          fun x2 : α => eqv x1 x2)] :
+    Fintype.{u_1} (Quotient.{(u_1 + 1)} α s) :=
+  Fintype.ofSurjective.{u_1, u_1} α (Quotient.{(u_1 + 1)} α s)
+    (fun a : Quotient.{(u_1 + 1)} α s =>
+      fun b : Quotient.{(u_1 + 1)} α s => Quotient.decidableEq.{(u_1 + 1)} α s inst' a b) inst
+    (Quotient.mk''.{(u_1 + 1)} α s) (Quotient.mk''_surjective.{(u_1 + 1)} α s)
+end_theorem
 
-instance PSigma.fintypePropLeft {α : Prop} {β : α → Type*} [Decidable α] [∀ a, Fintype (β a)] :
-    Fintype (Σ' a, β a) :=
-  if h : α then Fintype.ofEquiv (β h) ⟨fun x => ⟨h, x⟩, PSigma.snd, fun _ => rfl, fun ⟨_, _⟩ => rfl⟩
-  else ⟨∅, fun x => (h x.1).elim⟩
+explicit_instance computable
+PSigma.fintypePropLeft.{u_3}
+    {α : Prop}
+    {β : α → Type u_3}
+    [_ as inst : Decidable α]
+    [_ as inst' : ∀ a : α, Fintype.{u_3} (β a)]
+    let carrier := PSigma.{0, (u_3 + 1)} α (fun a : α => β a);
+    let finsets := Finset.{u_3} carrier;
+    let fintype := Fintype.{u_3} carrier;
+    let empty :=
+      EmptyCollection.emptyCollection.{u_3} finsets
+        (Finset.instEmptyCollection.{u_3} carrier); :
+    fintype :=
+  dite.{(u_3 + 1)} fintype α inst
+    (fun h : α =>
+      Fintype.ofEquiv.{u_3, u_3} carrier (β h) (inst' h)
+        (Equiv.mk.{(u_3 + 1), (u_3 + 1)} (β h) carrier
+          (fun x : β h => PSigma.mk.{0, (u_3 + 1)} α (fun a : α => β a) h x)
+          (PSigma.snd.{0, (u_3 + 1)} α (fun a : α => β a))
+          (fun x : β h => Eq.refl.{(u_3 + 1)} (β h) x)
+          (fun x : carrier => Eq.refl.{(u_3 + 1)} carrier x)))
+    (fun h : Not α =>
+      Fintype.mk.{u_3} carrier empty
+        (fun x : carrier =>
+          False.elim.{0}
+            (Membership.mem.{u_3, u_3} carrier finsets
+              (SetLike.instMembership.{u_3, u_3} finsets carrier
+                (Finset.instSetLike.{u_3} carrier)) empty x)
+            (h (PSigma.fst.{0, (u_3 + 1)} α (fun a : α => β a) x))))
+end_theorem
 
-instance PSigma.fintypePropRight {α : Type*} {β : α → Prop} [∀ a, Decidable (β a)] [Fintype α] :
-    Fintype (Σ' a, β a) :=
-  Fintype.ofEquiv { a // β a }
-    ⟨fun ⟨x, y⟩ => ⟨x, y⟩, fun ⟨x, y⟩ => ⟨x, y⟩, fun ⟨_, _⟩ => rfl, fun ⟨_, _⟩ => rfl⟩
+explicit_instance computable
+PSigma.fintypePropRight.{u_3}
+    {α : Type u_3}
+    {β : α → Prop}
+    [_ as inst : ∀ a : α, Decidable (β a)]
+    [_ as inst' : Fintype.{u_3} α]
+    let subtype := Subtype.{(u_3 + 1)} α (fun a : α => β a);
+    let carrier := PSigma.{(u_3 + 1), 0} α (fun a : α => β a);
+    let forward := fun x : subtype =>
+      Subtype.casesOn.{(u_3 + 1), (u_3 + 1)} α (fun a : α => β a)
+        (fun _x : subtype => carrier) x
+        (fun a : α => fun b : β a =>
+          PSigma.mk.{(u_3 + 1), 0} α (fun a' : α => β a') a b);
+    let backward := fun x : carrier =>
+      PSigma.casesOn.{(u_3 + 1), (u_3 + 1), 0} α (fun a : α => β a)
+        (fun _x : carrier => subtype) x
+        (fun a : α => fun b : β a =>
+          Subtype.mk.{(u_3 + 1)} α (fun a' : α => β a') a b); :
+    Fintype.{u_3} carrier :=
+  Fintype.ofEquiv.{u_3, u_3} carrier subtype (Subtype.fintype.{u_3} α β inst inst')
+    (Equiv.mk.{(u_3 + 1), (u_3 + 1)} subtype carrier forward backward
+      (fun x : subtype =>
+        Subtype.casesOn.{0, (u_3 + 1)} α (fun a : α => β a)
+          (fun y : subtype => Eq.{(u_3 + 1)} subtype (backward (forward y)) y) x
+          (fun a : α => fun b : β a =>
+            Eq.refl.{(u_3 + 1)} subtype
+              (Subtype.mk.{(u_3 + 1)} α (fun a' : α => β a') a b)))
+      (fun x : carrier =>
+        PSigma.casesOn.{0, (u_3 + 1), 0} α (fun a : α => β a)
+          (fun y : carrier => Eq.{(u_3 + 1)} carrier (forward (backward y)) y) x
+          (fun a : α => fun b : β a =>
+            Eq.refl.{(u_3 + 1)} carrier
+              (PSigma.mk.{(u_3 + 1), 0} α (fun a' : α => β a') a b))))
+end_theorem
 
-instance PSigma.fintypePropProp {α : Prop} {β : α → Prop} [Decidable α] [∀ a, Decidable (β a)] :
-    Fintype (Σ' a, β a) :=
-  if h : ∃ a, β a then ⟨{⟨h.fst, h.snd⟩}, fun ⟨_, _⟩ => by simp⟩ else ⟨∅, fun ⟨x, y⟩ =>
-    (h ⟨x, y⟩).elim⟩
+explicit_instance computable
+PSigma.fintypePropProp
+    {α : Prop}
+    {β : α → Prop}
+    [_ as inst : Decidable α]
+    [_ as inst' : ∀ a : α, Decidable (β a)]
+    let carrier := PSigma.{0, 0} α (fun a : α => β a);
+    let finsets := Finset.{0} carrier;
+    let fintype := Fintype.{0} carrier;
+    let existsProof := Exists.{0} α (fun a : α => β a);
+    let witness := fun h : existsProof =>
+      Exists.elim.{0} α (fun a : α => β a) α h
+        (fun a : α => fun _b : β a => a);
+    let point := fun h : existsProof =>
+      PSigma.mk.{0, 0} α (fun a : α => β a) (witness h)
+        (Exists.elim.{0} α (fun a : α => β a) (β (witness h)) h
+          (fun a : α => fun b : β a => b));
+    let singleton :=
+      Singleton.singleton.{0, 0} carrier finsets (Finset.instSingleton.{0} carrier);
+    let empty :=
+      EmptyCollection.emptyCollection.{0} finsets (Finset.instEmptyCollection.{0} carrier);
+    let mem := Membership.mem.{0, 0} carrier finsets
+      (SetLike.instMembership.{0, 0} finsets carrier (Finset.instSetLike.{0} carrier)); :
+    fintype :=
+  dite.{1} fintype existsProof (exists_prop_decidable α β inst inst')
+    (fun h : existsProof =>
+      Fintype.mk.{0} carrier (singleton (point h))
+        (fun x : carrier =>
+          PSigma.casesOn.{0, 0, 0} α (fun a : α => β a)
+            (fun y : carrier => mem (singleton (point h)) y) x
+            (fun _a : α => fun _b : β _a =>
+              Finset.mem_singleton_self.{0} carrier (point h))))
+    (fun h : Not existsProof =>
+      Fintype.mk.{0} carrier empty
+        (fun x : carrier =>
+          False.elim.{0} (mem empty x)
+            (h (Exists.intro.{0} α (fun a : α => β a)
+              (PSigma.fst.{0, 0} α (fun a : α => β a) x)
+              (PSigma.snd.{0, 0} α (fun a : α => β a) x)))))
+end_theorem
 
-instance pfunFintype (p : Prop) [Decidable p] (α : p → Type*) [∀ hp, Fintype (α hp)] :
-    Fintype (∀ hp : p, α hp) :=
-  if hp : p then Fintype.ofEquiv (α hp) ⟨fun a _ => a, fun f => f hp, fun _ => rfl, fun _ => rfl⟩
-  else ⟨singleton fun h => (hp h).elim, fun h => mem_singleton.2
-    (funext fun x => by contradiction)⟩
+explicit_instance computable
+pfunFintype.{u_3}
+    (p : Prop)
+    [_ as inst : Decidable p]
+    (α : p → Type u_3)
+    [_ as inst' : ∀ hp : p, Fintype.{u_3} (α hp)]
+    let carrier := ∀ h : p, α h;
+    let finsets := Finset.{u_3} carrier;
+    let fintype := Fintype.{u_3} carrier;
+    let singleton :=
+      Singleton.singleton.{u_3, u_3} carrier finsets (Finset.instSingleton.{u_3} carrier);
+    let mem := Membership.mem.{u_3, u_3} carrier finsets
+      (SetLike.instMembership.{u_3, u_3} finsets carrier (Finset.instSetLike.{u_3} carrier));
+    let impossible := fun hp : Not p => fun h : p =>
+      False.elim.{(u_3 + 1)} (α h) (hp h); :
+    fintype :=
+  dite.{(u_3 + 1)} fintype p inst
+    (fun hp : p =>
+      Fintype.ofEquiv.{u_3, u_3} carrier (α hp) (inst' hp)
+        (Equiv.mk.{(u_3 + 1), (u_3 + 1)} (α hp) carrier
+          (fun a : α hp => fun _h : p => a)
+          (fun f : carrier => f hp)
+          (fun a : α hp => Eq.refl.{(u_3 + 1)} (α hp) a)
+          (fun f : carrier => Eq.refl.{(u_3 + 1)} carrier f)))
+    (fun hp : Not p =>
+      Fintype.mk.{u_3} carrier (singleton (impossible hp))
+        (fun f : carrier =>
+          Eq.mpr.{0}
+            (mem (singleton (impossible hp)) f)
+            (mem (singleton (impossible hp)) (impossible hp))
+            (congrArg.{(u_3 + 1), 1} carrier Prop f (impossible hp)
+              (fun g : carrier => mem (singleton (impossible hp)) g)
+              (funext.{0, (u_3 + 1)} p (fun h : p => α h) f (impossible hp)
+                (fun h : p =>
+                  False.elim.{0} (Eq.{(u_3 + 1)} (α h) (f h) (impossible hp h))
+                    (hp h))))
+            (Finset.mem_singleton_self.{u_3} carrier (impossible hp))))
+end_theorem
 
 section Trunc
 
