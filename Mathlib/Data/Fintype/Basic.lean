@@ -940,15 +940,31 @@ end_theorem
 
 end Multiset
 
+explicit_def noncomputable
 /-- Auxiliary definition to show `exists_seq_of_forall_finset_exists`. -/
-noncomputable def seqOfForallFinsetExistsAux {α : Type*} [DecidableEq α] (P : α → Prop)
-    (r : α → α → Prop) (h : ∀ s : Finset α, ∃ y, (∀ x ∈ s, P x) → P y ∧ ∀ x ∈ s, r x y) : ℕ → α
-  | n =>
-    Classical.choose
-      (h
-        (Finset.image (fun i : Fin n => seqOfForallFinsetExistsAux P r h i)
-          (Finset.univ : Finset (Fin n))))
+@[expose] seqOfForallFinsetExistsAux.{u_3} {α : Type u_3} [_ as dec : DecidableEq.{(u_3 + 1)} α]
+    (P : α → Prop) (r : α → α → Prop)
+    let sets := Finset.{u_3} α;
+    let mem := Membership.mem.{u_3, u_3} α sets
+      (SetLike.instMembership.{u_3, u_3} sets α (Finset.instSetLike.{u_3} α));
+    let all := fun s : sets => ∀ x : α, (mem s x) → P x;
+    let next := fun s : sets => fun y : α =>
+      (all s) → And (P y) (∀ x : α, (mem s x) → r x y);
+    (h : ∀ s : sets, Exists.{(u_3 + 1)} α (next s))
+    let less := LT.lt.{0} Nat instLTNat;
+    let previous := fun n : Nat => ∀ m : Nat, (less m n) → α;
+    let prefix := fun n : Nat => fun f : Fin n → α =>
+      Finset.image.{0, u_3} (Fin n) α dec f (Finset.univ.{0} (Fin n) (Fin.fintype n));
+    let choose := fun s : sets => Classical.choose.{(u_3 + 1)} α (next s) (h s);
+    let step := fun n : Nat => fun rec : previous n =>
+      choose (prefix n (fun i : Fin n => rec (Fin.val n i) (Fin.isLt n i))); :
+    Nat → α :=
+  WellFounded.Nat.fix.{1, (u_3 + 1)} Nat (fun n : Nat => α) (fun n : Nat => n) step
+end_def
 
+explicit_nat_fix_eq seqOfForallFinsetExistsAux
+
+explicit_theorem
 /-- Induction principle to build a sequence, by adding one point at a time satisfying a given
 relation with respect to all the previously chosen points.
 
@@ -956,33 +972,83 @@ More precisely, Assume that, for any finite set `s`, one can find another point 
 some relation `r` with respect to all the points in `s`. Then one may construct a
 function `f : ℕ → α` such that `r (f m) (f n)` holds whenever `m < n`.
 We also ensure that all constructed points satisfy a given predicate `P`. -/
-theorem exists_seq_of_forall_finset_exists {α : Type*} (P : α → Prop) (r : α → α → Prop)
-    (h : ∀ s : Finset α, (∀ x ∈ s, P x) → ∃ y, P y ∧ ∀ x ∈ s, r x y) :
-    ∃ f : ℕ → α, (∀ n, P (f n)) ∧ ∀ m n, m < n → r (f m) (f n) := by
-  classical
-    have : Nonempty α := by
-      rcases h ∅ (by simp) with ⟨y, _⟩
-      exact ⟨y⟩
-    choose! F hF using h
-    have h' : ∀ s : Finset α, ∃ y, (∀ x ∈ s, P x) → P y ∧ ∀ x ∈ s, r x y := fun s => ⟨F s, hF s⟩
-    set f := seqOfForallFinsetExistsAux P r h' with hf
-    have A : ∀ n : ℕ, P (f n) := by
-      intro n
-      induction n using Nat.strong_induction_on with | _ n IH
-      have IH' : ∀ x : Fin n, P (f x) := fun n => IH n.1 n.2
-      rw [hf, seqOfForallFinsetExistsAux]
-      exact
-        (Classical.choose_spec
-            (h' (Finset.image (fun i : Fin n => f i) (Finset.univ : Finset (Fin n))))
-            (by simp [IH'])).1
-    refine ⟨f, A, fun m n hmn => ?_⟩
-    conv_rhs => rw [hf]
-    rw [seqOfForallFinsetExistsAux]
-    apply
-      (Classical.choose_spec
-          (h' (Finset.image (fun i : Fin n => f i) (Finset.univ : Finset (Fin n)))) (by simp [A])).2
-    exact Finset.mem_image.2 ⟨⟨m, hmn⟩, Finset.mem_univ _, rfl⟩
+exists_seq_of_forall_finset_exists.{u_3} {α : Type u_3}
+    (P : α → Prop) (r : α → α → Prop)
+    let fs := Finset.{u_3} α;
+    let mem := Membership.mem.{u_3, u_3} α fs
+      (SetLike.instMembership.{u_3, u_3} fs α (Finset.instSetLike.{u_3} α));
+    let Good := fun s : fs => ∀ x : α, mem s x → P x;
+    let All := fun s : fs => fun y : α => ∀ x : α, mem s x → r x y;
+    let W := fun s : fs => fun y : α => And (P y) (All s y);
+    (h : ∀ s : fs, Good s → Exists.{(u_3 + 1)} α (W s))
+    let lt := LT.lt.{0} Nat instLTNat;
+    let seq := Nat → α;
+    let Points := fun g : seq => ∀ n : Nat, P (g n);
+    let Related := fun g : seq => ∀ m : Nat, ∀ n : Nat, lt m n → r (g m) (g n);
+    let Goal := fun g : seq => And (Points g) (Related g);
+    let dec := Classical.typeDecidableEq.{(u_3 + 1)} α;
+    let empty := EmptyCollection.emptyCollection.{u_3} fs (Finset.instEmptyCollection.{u_3} α);
+    let fallback := Classical.choose.{(u_3 + 1)} α (W empty)
+      (h empty (fun x : α => fun hx : mem empty x =>
+        False.elim.{0} (P x) (Finset.notMem_empty.{u_3} α x hx)));
+    let H := fun s : fs => fun y : α => Good s → W s y;
+    let h' := fun s : fs =>
+      Classical.byCases (Good s) (Exists.{(u_3 + 1)} α (H s))
+        (fun hs : Good s =>
+          Exists.imp.{(u_3 + 1)} α (W s) (H s)
+            (fun y : α => fun hy : W s y => fun ht : Good s => hy) (h s hs))
+        (fun ns : Not (Good s) =>
+          Exists.intro.{(u_3 + 1)} α (H s) fallback
+            (fun hs : Good s => False.elim.{0} (W s fallback) (ns hs)));
+    let f := seqOfForallFinsetExistsAux.{u_3} α dec P r h';
+    let value := fun n : Nat => fun i : Fin n => f (Fin.val n i);
+    let univ := fun n : Nat => Finset.univ.{0} (Fin n) (Fin.fintype n);
+    let image := fun n : Nat => Finset.image.{0, u_3} (Fin n) α dec (value n) (univ n);
+    let inUniv := fun n : Nat =>
+      Membership.mem.{0, 0} (Fin n) (Finset.{0} (Fin n))
+        (SetLike.instMembership.{0, 0} (Finset.{0} (Fin n)) (Fin n)
+          (Finset.instSetLike.{0} (Fin n))) (univ n);
+    let eqAt := fun n : Nat => fun x : α => fun i : Fin n =>
+      Eq.{(u_3 + 1)} α (value n i) x;
+    let Index := fun n : Nat => fun x : α => fun i : Fin n =>
+      And (inUniv n i) (eqAt n x i);
+    let HasIndex := fun n : Nat => fun x : α => Exists.{1} (Fin n) (Index n x);
+    let memImage := fun n : Nat => fun x : α =>
+      Finset.mem_image.{0, u_3} (Fin n) α dec (value n) (univ n) x;
+    let prev := fun n : Nat => fun i : Fin n =>
+      Finset.mem_image_of_mem.{0, u_3} (Fin n) α dec (univ n) (value n) i
+        (Finset.mem_univ.{0} (Fin n) (Fin.fintype n) i);
+    let chosen := fun n : Nat =>
+      Classical.choose.{(u_3 + 1)} α (H (image n)) (h' (image n));
+    let M := fun n : Nat => W (image n) (f n);
+    let point := fun n : Nat => fun hn : M n =>
+      And.left (P (f n)) (All (image n) (f n)) hn;
+    let step := fun n : Nat => fun hs : Good (image n) =>
+      Eq.mpr.{0} (M n) (W (image n) (chosen n))
+        (congrArg.{(u_3 + 1), 1} α Prop (f n) (chosen n) (W (image n))
+          (seqOfForallFinsetExistsAux.eq_1.{u_3} α dec P r h' n))
+        (Classical.choose_spec.{(u_3 + 1)} α (H (image n)) (h' (image n)) hs); :
+    Exists.{(u_3 + 1)} seq Goal :=
+  have A : ∀ n : Nat, M n :=
+    fun n : Nat =>
+      Nat.strong_induction_on M n (fun k : Nat => fun ih : (∀ j : Nat, lt j k → M j) =>
+        step k (fun x : α => fun hx : mem (image k) x =>
+          Exists.elim.{1} (Fin k) (Index k x) (P x)
+            (Iff.mp (mem (image k) x) (HasIndex k x) (memImage k x) hx)
+            (fun i : Fin k => fun hi : Index k x i =>
+              Eq.mp.{0} (P (value k i)) (P x)
+                (congrArg.{(u_3 + 1), 1} α Prop (value k i) x P
+                  (And.right (inUniv k i) (eqAt k x i) hi))
+                (point (Fin.val k i) (ih (Fin.val k i) (Fin.isLt k i))))));
+  Exists.intro.{(u_3 + 1)} seq Goal f
+    (And.intro (Points f) (Related f)
+      (fun n : Nat => point n (A n))
+      (fun m : Nat => fun n : Nat => fun hmn : lt m n =>
+        And.right (P (f n)) (All (image n) (f n)) (A n) (f m)
+          (prev n (Fin.mk n m hmn))))
+end_theorem
 
+explicit_theorem
 /-- Induction principle to build a sequence, by adding one point at a time satisfying a given
 symmetric relation with respect to all the previously chosen points.
 
@@ -990,9 +1056,34 @@ More precisely, Assume that, for any finite set `s`, one can find another point 
 some relation `r` with respect to all the points in `s`. Then one may construct a
 function `f : ℕ → α` such that `r (f m) (f n)` holds whenever `m ≠ n`.
 We also ensure that all constructed points satisfy a given predicate `P`. -/
-theorem exists_seq_of_forall_finset_exists' {α : Type*} (P : α → Prop) (r : α → α → Prop)
-    [Std.Symm r] (h : ∀ s : Finset α, (∀ x ∈ s, P x) → ∃ y, P y ∧ ∀ x ∈ s, r x y) :
-    ∃ f : ℕ → α, (∀ n, P (f n)) ∧ Pairwise (r on f) := by
-  rcases exists_seq_of_forall_finset_exists P r h with ⟨f, hf, hf'⟩
-  refine ⟨f, hf, fun m n hmn => ?_⟩
-  grind +splitIndPred
+exists_seq_of_forall_finset_exists'.{u_3} {α : Type u_3}
+    (P : α → Prop) (r : α → α → Prop) [_ as symm : Std.Symm.{(u_3 + 1)} α r]
+    let fs := Finset.{u_3} α;
+    let mem := Membership.mem.{u_3, u_3} α fs
+      (SetLike.instMembership.{u_3, u_3} fs α (Finset.instSetLike.{u_3} α));
+    let Good := fun s : fs => ∀ x : α, mem s x → P x;
+    let W := fun s : fs => fun y : α => And (P y) (∀ x : α, mem s x → r x y);
+    (h : ∀ s : fs, Good s → Exists.{(u_3 + 1)} α (W s))
+    let lt := LT.lt.{0} Nat instLTNat;
+    let seq := Nat → α;
+    let Points := fun f : seq => ∀ n : Nat, P (f n);
+    let Related := fun f : seq => ∀ m : Nat, ∀ n : Nat, lt m n → r (f m) (f n);
+    let Ordered := fun f : seq => And (Points f) (Related f);
+    let Pair := fun f : seq =>
+      Pairwise.{0} Nat (Function.onFun.{1, (u_3 + 1), 1} Nat α Prop r f);
+    let Out := fun f : seq => And (Points f) (Pair f);
+    let Goal := Exists.{(u_3 + 1)} seq Out; :
+    Goal :=
+  Exists.elim.{(u_3 + 1)} seq Ordered Goal
+    (exists_seq_of_forall_finset_exists.{u_3} α P r h)
+    (fun f : seq => fun hf : Ordered f =>
+      have rel : Related f := And.right (Points f) (Related f) hf;
+      Exists.intro.{(u_3 + 1)} seq Out f
+        (And.intro (Points f) (Pair f)
+          (And.left (Points f) (Related f) hf)
+          (fun m : Nat => fun n : Nat => fun hmn : Ne.{1} Nat m n =>
+            Or.elim (lt m n) (lt n m) (r (f m) (f n)) (Nat.lt_or_gt_of_ne m n hmn)
+              (fun hlt : lt m n => rel m n hlt)
+              (fun hgt : lt n m =>
+                Std.Symm.symm.{(u_3 + 1)} α r symm (f n) (f m) (rel n m hgt)))))
+end_theorem

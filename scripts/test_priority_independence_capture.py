@@ -121,6 +121,24 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
                 verdict, = (row for row in observed["command_verdicts"] if row["key"] == command)
                 self.assertEqual(verdict["coverage"], "no-choice")
 
+    def test_fintype_recursion_accounts_for_both_native_equations(self) -> None:
+        name = "Mathlib/Data/Fintype/Basic.lean"
+        with tempfile.TemporaryDirectory() as temporary:
+            observed = self.replay_module(name, Path(temporary))
+        self.assertEqual(observed["errors"], [])
+        source = (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
+        owner = "seqOfForallFinsetExistsAux"
+        outputs = {p["declaration"]: p for p in observed["producers"]}
+        equation = outputs[owner + ".eq_1"]["command"]
+        self.assertNotEqual(equation, outputs[owner]["command"])
+        start, end, _ = map(int, equation.split(":"))
+        self.assertEqual(source[start:end].decode().strip(), "explicit_nat_fix_eq " + owner)
+        expected = {owner + ".eq_1", owner + ".eq_def"}
+        self.assertEqual({n for n, p in outputs.items() if p["command"] == equation}, expected)
+        receipts = {p["declaration"]: p for p in observed["producer_verdicts"]}
+        for declaration in expected | {owner}:
+            self.assertEqual(receipts[declaration], outputs[declaration])
+
     def test_cancellation_and_unit_producers_match_their_source_commands(self) -> None:
         with tempfile.TemporaryDirectory(prefix="priority-simp-iff-") as temporary:
             observed = self.replay_module("Mathlib/Algebra/GroupWithZero/Defs.lean", Path(temporary))
