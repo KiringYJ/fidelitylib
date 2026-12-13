@@ -106,6 +106,7 @@ inductive DeclarationKind
   | proof
   | dataInstance
   | compiledInstance
+  | unsafeInstance
   | exposedDefinition
   | compiledDefinition
   | abbreviation
@@ -180,12 +181,19 @@ open PrettyPrinter.Formatter Syntax.MonadTraverser in
 /-- Format the original identifiers and delimiters of the explicit theorem body in order. -/
 @[combinator_formatter explicitBody] def explicitBody.formatter : PrettyPrinter.Formatter := do
   let body ← getCur
-  visitArgs <| body.getArgs.size.forM fun _ _ => do
-    if let .ident info raw .. := ← getCur then
-      pushToken info raw.toString true
-      goLeft
-    else
-      visitAtom .anonymous
+  visitArgs do
+    let mut right := Syntax.missing
+    for _ in body.getArgs do
+      let token ← getCur
+      unless right.isMissing || ["(", "[", "{", ".{", "@"].any token.isToken ||
+          [")", "]", "}", ",", ";", ".{"].any right.isToken do
+        pushLine
+      if let .ident info raw .. := token then
+        pushToken info raw.toString true
+        goLeft
+      else
+        visitAtom token.getKind
+      right := token
 
 /-- Treat the token-delimited theorem body as one unit in the enclosing command grammar. -/
 @[combinator_parenthesizer explicitBody] def explicitBody.parenthesizer :
@@ -202,7 +210,7 @@ syntax (name := explicitExt)
 
 /-- A fully specified proof or data instance with a literal or default priority. -/
 syntax (name := explicitInstance)
-  "explicit_instance " ("noncomputable " <|> &"computable ")? (docComment)?
+  "explicit_instance " ("noncomputable " <|> &"computable " <|> &"unsafe ")? (docComment)?
     ("(" &"priority" " := " num ") ")? ident explicitBody : command
 
 /-- An exposed public definition with an explicit choice of code generation. -/
@@ -240,6 +248,8 @@ def declarationKind? (stx : Syntax) : Option DeclarationKind := do
   guard <| kind == nullKind
   if args.isEmpty then return .proof
   let #[mode] := args | none
+  if let .node .none (.str `token "unsafe ") #[.atom (.original ..) "unsafe"] := mode then
+    return .unsafeInstance
   return if ← compiledMode? mode then .compiledInstance else .dataInstance
 
 /-- Whether the written command requests protected visibility. -/
@@ -406,7 +416,7 @@ def registrationOutputs? (env : Environment) (entry : CheckedTheorem) :
         guard <| height == getMaxHeight visible entry.value + 1
         pure (if entry.kind.publicDefinition then .semireducible else .instanceReducible)
     guard <| isNoncomputable env n == entry.kind.noncomputableData &&
-      (d.safety matches .safe) &&
+      d.safety == (if entry.kind == .unsafeInstance then .unsafe else .safe) &&
       d.type.equal entry.type && d.value.equal entry.value && d.levelParams == entry.levelParams &&
       getReducibilityStatusCore env n == reducibility
     unless isPrivateName n do
@@ -551,7 +561,7 @@ private def constantLevels (ctx : Context) : Read (List Level) := do
   return levels.reverse
 
 private def startsAtom (t : Syntax) : Bool :=
-  t.isIdent || t.isNatLit?.isSome ||
+  t.isIdent || t.isNatLit?.isSome || t.isStrLit?.isSome ||
     ["(", "Type", "Sort", "Prop", "fun", "∀", "@", "private", "have"].any
     t.isToken
 
@@ -598,6 +608,9 @@ mutual
     if let some n := token.bind Syntax.isNatLit? then
       discard nextToken
       return mkRawNatLit n
+    if let some s := token.bind Syntax.isStrLit? then
+      discard nextToken
+      return mkStrLit s
     discard <| takeToken "@"
     let isPrivate ← takeToken "private"
     if isPrivate && !ctx.allowPrivate then
@@ -624,7 +637,7 @@ end
 /-- Explicit type of a field of a native class. Parameters are positional and earlier
 fields, including subobjects, are selected by their exact local names. -/
 syntax:max (name := explicitFieldType)
-  "field_type% " "(" ident* ")" "[" ident* "]" explicitBody : term
+  "field_type% " "(" ident* ") " "[" ident* "] " explicitBody : term
 
 /-- Check that the closed field grammar has a unique active parser and handler. -/
 def trustedFieldType (env : Environment) (stx : Syntax) : Bool := Id.run do
@@ -779,7 +792,8 @@ def elabExplicitTheorem : CommandElab := fun stx => do
         let hints := if kind.isAbbrev then ReducibilityHints.abbrev
           else .regular (getMaxHeight env value + 1)
         let decl := Declaration.defnDecl {
-          name, levelParams := levels, type, value, safety := .safe, hints }
+          name, levelParams := levels, type, value, hints
+          safety := if kind == .unsafeInstance then .unsafe else .safe }
         if kind.noncomputableData then
           addDecl decl
           modifyEnv (addNoncomputable · name)

@@ -300,6 +300,31 @@ run_cmd
 
 attribute [-instance] compiledData
 
+class RenderFixture where
+  text : String
+
+explicit_instance unsafe
+renderFixture : ExplicitFixture.RenderFixture :=
+  ExplicitFixture.RenderFixture.mk " ⊗ₜ "
+end_theorem
+
+/-- info: " ⊗ₜ " -/
+#guard_msgs in
+#eval renderFixture.text
+
+run_cmd
+  let env ← getEnv
+  let some entry := (checkedTheorems env).find? (·.declaration == ``renderFixture) |
+    throwError "missing compiled renderer"
+  let some (.defnInfo d) := env.checked.get.find? entry.declaration |
+    throwError "missing kernel definition"
+  unless d.safety == .unsafe && entry.kind == .unsafeInstance &&
+      matchesRegistration env entry &&
+      !matchesRegistration env { entry with kind := .compiledInstance } &&
+      !matchesRegistration env { entry with
+        value := mkApp (mkConst ``RenderFixture.mk) (mkStrLit "tensor") } do
+    throwError "lost the renderer's safety flag or literal"
+
 explicit_instance computable
 renamedData {_ as T : Type 0} [_ as witness : Inhabited.{1} T] :
     ExplicitFixture.CompiledData T :=
