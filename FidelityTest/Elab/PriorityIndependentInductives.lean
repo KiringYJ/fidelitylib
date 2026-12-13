@@ -211,6 +211,9 @@ public class ReceiptDefaultLaw where
 public class ReceiptDependentDefaults extends ReceiptDefaultLaw where
   target : input = input := valid
 
+public class ReceiptDependency (α : Type u) [Zero α] : Prop where
+  holds : True
+
 private meta def checkClassCoverage (declaration : String) (accepted : Bool) :
     CommandElabM Unit := do
   let source := "public section\nuniverse u\n" ++ declaration
@@ -264,6 +267,13 @@ run_cmd do
   checkClassCoverage
     ("class BoxField (α : Type u) [Zero α] extends Inhabited α where\n" ++
       "  value (α) : field_type% (α z) [] .{u} α end_field") true
+  let dependentHeader := "class BoxField (α : Type u) [Zero α] "
+  let dependentBody := " extends Inhabited α where\n" ++
+    "  value : field_type% (α z h) [] .{u} α end_field"
+  checkClassCoverage (dependentHeader ++
+    "[field_type% (α z) [] .{u} ReceiptDependency.{u} α z end_field]" ++ dependentBody) true
+  checkClassCoverage
+    (dependentHeader ++ "[ReceiptDependency α]" ++ dependentBody) false
   checkClassCoverage (header ++
     "  value (α) : field_type% (α) [] .{u} α end_field\n" ++
     "  witness : field_type% (α) [toInhabited value] .{u} " ++
@@ -273,6 +283,75 @@ run_cmd do
   checkClassCoverage (header ++ "  value : α") false
   checkClassCoverage (header ++ "  value : field_type% (α) [] .{u} α end_field := default") false
   checkClassCoverage (header ++ "  value : field_type% (β) [] .{u} β end_field") false
+
+namespace ReceiptCompetingPredicate
+
+scoped syntax (name := competingPredicate) Lean.Parser.Command.inductive : command
+
+end ReceiptCompetingPredicate
+
+private meta def checkPredicateCoverage (declaration : String) (accepted : Bool) :
+    CommandElabM Unit := do
+  let source := "public section\nuniverse u\n" ++ declaration
+  let input := Parser.mkInputContext source "<indexed predicate>"
+  let opts := Elab.async.set (← getOptions) false
+  let visit : Frontend.FrontendM Unit := do
+    for _ in [0:2] do discard Frontend.processCommand
+    let before ← Frontend.getCommandState
+    let ps ← Frontend.getParserState
+    let scope := before.scopes.head!
+    let pmctx : Parser.ParserModuleContext :=
+      ⟨before.env, scope.opts, scope.currNamespace, scope.openDecls⟩
+    if ← Frontend.processCommand then throw <| IO.userError "missing predicate command"
+    let stx := (← get).commands.back!
+    let after ← Frontend.getCommandState
+    if let some msg := (commandErrors after)[0]? then throw <| IO.userError (← msg.toString)
+    let obs ← IO.ofExcept <| observe stx before.env after.env
+    let keys := obs.receipts (← Frontend.runCommandElabM <|
+      authoredInductiveNames input pmctx stx after obs)
+    unless !keys.isEmpty && keys.size == obs.outputs.size do
+      throw <| IO.userError s!"missing native producer receipts for {declaration}"
+    unless (checkedPredicateOutputs? input before after ps stx obs keys).isSome == accepted do
+      throw <| IO.userError s!"wrong predicate coverage for {declaration}"
+    if accepted then
+      let changed := source.replace "Option.some.{u} α x)" "Option.some.{u} α y)"
+      let altered := Parser.mkInputContext changed input.fileName
+      let (parsed, _, errors) := Parser.parseCommand altered pmctx ps {}
+      unless source != changed && !errors.hasErrors && parsed.getRange? == stx.getRange? do
+        throw <| IO.userError "expected a different constructor type at the identical span"
+      if (checkedPredicateOutputs? altered before after ps parsed obs keys).isSome ||
+          (checkedPredicateOutputs? input before after ps stx obs keys.pop).isSome then
+        throw <| IO.userError "accepted stale predicate source or missing producer evidence"
+      let competing ← Frontend.runCommandElabM <| withEnv before.env do
+        liftCoreM <| activateScoped `ReceiptCompetingPredicate
+        getEnv
+      let parserCount := fun env => (Parser.getParserCategory? env `command).elim 0 fun cat =>
+        cat.tables.leadingParsers.length + (cat.tables.leadingTable.getD `inductive []).length
+      unless parserCount competing > parserCount before.env do
+        throw <| IO.userError "missing competing predicate parser"
+      if (checkedPredicateOutputs? input { before with env := competing } after ps
+          stx obs keys).isSome then
+        throw <| IO.userError "accepted a competing predicate parser"
+  let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
+  discard <| visit.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
+
+run_cmd do
+  let header := "inductive ReceiptPredicate (α : Type u) " ++
+    "[field_type% (α) [] .{u} Inhabited.{(u + 1)} α end_field] : "
+  let result := "field_type% (α i) [] .{u} Option.{u} α → Prop end_field where\n"
+  let ctor := "field_type% (α i ReceiptPredicate) [] .{u} "
+  -- A bare variable used at every constructor target can be promoted to a parameter.
+  let target := "ReceiptPredicate α i (Option.some.{u} α x) end_field"
+  let body := "∀ x : α, " ++ target
+  checkPredicateCoverage (header ++ result ++ "  | intro : " ++ ctor ++ body) true
+  checkPredicateCoverage (header ++ "Option α → Prop where\n  | intro : " ++ ctor ++ body) false
+  checkPredicateCoverage
+    (header ++ result ++ "  | intro : ∀ x : α, ReceiptPredicate α (some x)") false
+  checkPredicateCoverage
+    (header ++ result ++ "  | intro (extra : α) : " ++ ctor ++ body) false
+  checkPredicateCoverage (header ++ result ++ "  | intro : " ++ ctor ++
+    "∀ x : optParam.{(u + 1)} α (Inhabited.default.{(u + 1)} α i), " ++
+    target) false
 
 run_cmd do
   checkReceipts
