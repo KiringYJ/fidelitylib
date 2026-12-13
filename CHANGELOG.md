@@ -73,18 +73,12 @@ When tagging a release, move its notes under the Fidelity tag and release date a
   including for the Weierstrass function and its derivative. Ordinary Gauss hypergeometric evaluation
   requires nonzero denominators and summability. Bundle coordinate changes take overlap evidence, and
   unoriented angles require nonzero vectors.
-- **Simplicial normal forms.** The raw lift `SimplexCategoryGenRel.simplicialEvalσ` is private: it
-  computes the order map of a `standardσ` normal form only on an admissible list at an in-bounds
-  index, and its other values are not simplex evaluations. The checked statements are
-  `mem_standardσ_iff`, which reads the entries of an admissible list off the order map of its
-  `standardσ` normal form, and `standardσ_injective`, which states that the normal form determines
-  the list. The normal form itself is the term `normalForm f` of a morphism, with
-  `mem_normalForm_iff` reading its entries off the order map, `normalForm_eq_of_standardσ`
-  identifying it with any admissible list of the right length whose `standardσ` is `f`, and
-  `normalForm_spec` recording that it is admissible, has the expected length, and represents the
-  morphism. `existsUnique_normalForm_P_σ` states the normal form as the unique admissible list of
-  the given length representing the morphism. See
-  [#26](https://github.com/KiringYJ/fidelitylib/issues/26).
+- **Simplicial normal forms.** `SimplexCategoryGenRel.standardσ` now requires `IsσWord` evidence
+  for the index of each codegeneracy. Use `hL.isσWord` for an admissible list. Repeated and
+  decreasing indices remain valid within bounds. The numerical lift `simplicialEvalσ` is private.
+  For a composite of codegeneracies, `normalForm f hf` recovers the unique increasing word from
+  adjacent equal values. `normalForm_spec` reconstructs the original arrow in the presented
+  category. See [#26](https://github.com/KiringYJ/fidelitylib/issues/26).
 - **Order and combinatorics.** Graph distance and girth have extended-valued forms with separate
   finite projections, and clique and independence numbers take values in `ℕ∞`. Fundamental
   matroid circuits and cocircuits require their existence hypotheses. Formalized countable
