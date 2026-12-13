@@ -22,17 +22,32 @@ with the norm coming from a real absolute value.
 
 @[expose] public section
 
-variable {α β : Type*}
-
-open Filter
-open scoped Topology NNReal ENNReal
+universe u_3
 
 /-- A normed field is a field with a norm satisfying ‖x y‖ = ‖x‖ ‖y‖. -/
-class NormedField (α : Type*) extends Norm α, Field α, MetricSpace α where
+class NormedField (α : Type u_3) extends Norm α, Field α, MetricSpace α where
   /-- The distance is induced by the norm. -/
-  dist_eq : ∀ x y, dist x y = norm (-x + y)
+  dist_eq : field_type% (α) [toNorm toField toMetricSpace] .{u_3}
+    let ring := CommRing.toRing.{u_3} α (Field.toCommRing.{u_3} α toField);
+    let monoid := AddCommMonoid.toAddMonoid.{u_3} α
+      (Semiring.toAddCommMonoid.{u_3} α (Ring.toSemiring.{u_3} α ring));
+    let add := HAdd.hAdd.{u_3, u_3, u_3} α α α
+      (instHAdd.{u_3} α (AddMonoid.toAdd.{u_3} α monoid));
+    let neg := Neg.neg.{u_3} α (Ring.toNeg.{u_3} α ring);
+    let metric := MetricSpace.toPseudoMetricSpace.{u_3} α toMetricSpace;
+    let dist := Dist.dist.{u_3} α (PseudoMetricSpace.toDist.{u_3} α metric);
+    ∀ x : α, ∀ y : α, Eq.{1} Real (dist x y) (Norm.norm.{u_3} α toNorm (add (neg x) y))
+  end_field
   /-- The norm is multiplicative. -/
-  protected norm_mul : ∀ a b, norm (a * b) = norm a * norm b
+  protected norm_mul : field_type% (α) [toNorm toField] .{u_3}
+    let ring := CommRing.toRing.{u_3} α (Field.toCommRing.{u_3} α toField);
+    let monoid := Semiring.toMonoid.{u_3} α (Ring.toSemiring.{u_3} α ring);
+    let mul := HMul.hMul.{u_3, u_3, u_3} α α α
+      (instHMul.{u_3} α (Monoid.toMul.{u_3} α monoid));
+    let prod := HMul.hMul.{0, 0, 0} Real Real Real (instHMul.{0} Real Real.instMul);
+    let norm := Norm.norm.{u_3} α toNorm;
+    ∀ a : α, ∀ b : α, Eq.{1} Real (norm (mul a b)) (prod (norm a) (norm b))
+  end_field
 
 -- see Note [lower instance priority]
 attribute [instance 10] NormedField.toField
@@ -40,38 +55,100 @@ attribute [instance 10] NormedField.toField
 /-- A nontrivially normed field is a normed field in which there is an element of norm different
 from `0` and `1`. This makes it possible to bring any element arbitrarily close to `0` by
 multiplication by the powers of any element, and thus to relate algebra and topology. -/
-class NontriviallyNormedField (α : Type*) extends NormedField α where
+class NontriviallyNormedField (α : Type u_3) extends NormedField α where
   /-- The norm attains a value exceeding 1. -/
-  non_trivial : ∃ x : α, 1 < ‖x‖
+  non_trivial : field_type% (α) [toNormedField] .{u_3}
+    let norm := Norm.norm.{u_3} α (NormedField.toNorm.{u_3} α toNormedField);
+    let one := OfNat.ofNat.{0} Real 1 (One.toOfNat1.{0} Real Real.instOne);
+    Exists.{(u_3 + 1)} α (fun x : α => LT.lt.{0} Real Real.instLT one (norm x))
+  end_field
 
 /-- A densely normed field is a normed field for which the image of the norm is dense in `ℝ≥0`,
 which means it is also nontrivially normed. However, not all nontrivially normed fields are densely
 normed; in particular, the `Padic`s exhibit this fact. -/
-class DenselyNormedField (α : Type*) extends NormedField α where
+class DenselyNormedField (α : Type u_3) extends NormedField α where
   /-- The range of the norm is dense in the collection of nonnegative real numbers. -/
-  lt_norm_lt : ∀ x y : ℝ, 0 ≤ x → x < y → ∃ a : α, x < ‖a‖ ∧ ‖a‖ < y
+  lt_norm_lt : field_type% (α) [toNormedField] .{u_3}
+    let norm := Norm.norm.{u_3} α (NormedField.toNorm.{u_3} α toNormedField);
+    let zero := OfNat.ofNat.{0} Real 0 (Zero.toOfNat0.{0} Real Real.instZero);
+    let lt := LT.lt.{0} Real Real.instLT;
+    ∀ x : Real, ∀ y : Real, (LE.le.{0} Real Real.instLE zero x) → (lt x y) →
+      Exists.{(u_3 + 1)} α (fun a : α => And (lt x (norm a)) (lt (norm a) y))
+  end_field
 
-section NormedField
-
+explicit_instance computable
 /-- A densely normed field is always a nontrivially normed field.
 See note [lower instance priority]. -/
-instance (priority := 100) DenselyNormedField.toNontriviallyNormedField [DenselyNormedField α] :
-    NontriviallyNormedField α where
-  non_trivial :=
-    let ⟨a, h, _⟩ := DenselyNormedField.lt_norm_lt 1 2 zero_le_one one_lt_two
-    ⟨a, h⟩
-
-variable [NormedField α]
+(priority := 100) DenselyNormedField.toNontriviallyNormedField.{u_1} {α : Type u_1}
+    [_ as denseField : DenselyNormedField.{u_1} α]
+    let field := DenselyNormedField.toNormedField.{u_1} α denseField;
+    let norm := Norm.norm.{u_1} α (NormedField.toNorm.{u_1} α field);
+    let lt := LT.lt.{0} Real Real.instLT;
+    let one := OfNat.ofNat.{0} Real 1 (One.toOfNat1.{0} Real Real.instOne);
+    let two := OfNat.ofNat.{0} Real 2 (instOfNatAtLeastTwo.{0} Real 2 Real.instNatCast
+      (Nat.instAtLeastTwoHAddOfNatOfNeZero 1 (Nat.instNeZeroSucc 0)));
+    let addMonoidWithOne := AddGroupWithOne.toAddMonoidWithOne.{0} Real
+      (Ring.toAddGroupWithOne.{0} Real Real.instRing);
+    let add := AddSemigroup.toAdd.{0} Real (AddMonoid.toAddSemigroup.{0} Real
+      (AddMonoidWithOne.toAddMonoid.{0} Real addMonoidWithOne));
+    let addLeftMono := IsOrderedAddMonoid.toAddLeftMono.{0} Real Real.instAddCommMonoid
+      Real.instPreorder Real.instIsOrderedAddMonoid;
+    let addLeftReflectLE := AddGroup.addLeftReflectLE_of_addLeftMono.{0} Real Real.instAddGroup
+      (Preorder.toLE.{0} Real (PartialOrder.toPreorder.{0} Real Real.partialOrder)) addLeftMono;
+    let addLeftCancel := instIsLeftCancelAddOfAddLeftReflectLE.{0} Real add Real.partialOrder
+      addLeftReflectLE;
+    let addLeftStrictMono := IsLeftCancelAdd.addLeftStrictMono_of_addLeftMono.{0} Real add
+      addLeftCancel Real.partialOrder addLeftMono;
+    let oneNeZero := NeZero.one.{0} Real (instMulZeroOneClassOfSemiring.{0} Real Real.semiring)
+      Real.instNontrivial;
+    let zeroLeOne := zero_le_one.{0} Real Real.instZero Real.instOne Real.instLE
+      Real.instZeroLEOneClass;
+    let oneLtTwo := one_lt_two.{0} Real addMonoidWithOne Real.partialOrder
+      Real.instZeroLEOneClass oneNeZero addLeftStrictMono;
+    let aboveOne := fun x : α => lt one (norm x);
+    let belowTwo := fun x : α => lt (norm x) two; :
+    NontriviallyNormedField.{u_1} α :=
+  NontriviallyNormedField.mk.{u_1} α field
+    (Exists.imp.{(u_1 + 1)} α (fun x : α => And (aboveOne x) (belowTwo x)) aboveOne
+      (fun x : α => fun h : And (aboveOne x) (belowTwo x) => And.left (aboveOne x) (belowTwo x) h)
+      (DenselyNormedField.lt_norm_lt.{u_1} α denseField one two zeroLeOne oneLtTwo))
+end_theorem
 
 -- see Note [lower instance priority]
-instance (priority := 100) NormedField.toNormedDivisionRing : NormedDivisionRing α :=
-  { ‹NormedField α› with }
+explicit_instance computable (priority := 100) NormedField.toNormedDivisionRing.{u_1}
+    {α : Type u_1} [_ as normedField : NormedField.{u_1} α]
+    let field := NormedField.toField.{u_1} α normedField; :
+    NormedDivisionRing.{u_1} α :=
+  NormedDivisionRing.mk.{u_1} α (NormedField.toNorm.{u_1} α normedField)
+    (Field.toDivisionRing.{u_1} α field) (NormedField.toMetricSpace.{u_1} α normedField)
+    (NormedField.dist_eq.{u_1} α normedField) (NormedField.norm_mul.{u_1} α normedField)
+end_theorem
 
 -- see Note [lower instance priority]
-instance (priority := 100) NormedField.toNormedCommRing : NormedCommRing α :=
-  { ‹NormedField α› with norm_mul_le a b := (norm_mul a b).le }
+explicit_instance computable (priority := 100) NormedField.toNormedCommRing.{u_1}
+    {α : Type u_1} [_ as normedField : NormedField.{u_1} α]
+    let norm := NormedField.toNorm.{u_1} α normedField;
+    let normValue := Norm.norm.{u_1} α norm;
+    let commRing := Field.toCommRing.{u_1} α (NormedField.toField.{u_1} α normedField);
+    let ring := CommRing.toRing.{u_1} α commRing;
+    let mul := HMul.hMul.{u_1, u_1, u_1} α α α
+      (instHMul.{u_1} α (Monoid.toMul.{u_1} α (Semiring.toMonoid.{u_1} α
+        (Ring.toSemiring.{u_1} α ring))));
+    let realMul := HMul.hMul.{0, 0, 0} Real Real Real (instHMul.{0} Real Real.instMul); :
+    NormedCommRing.{u_1} α :=
+  NormedCommRing.mk.{u_1} α
+    (NormedRing.mk.{u_1} α norm ring (NormedField.toMetricSpace.{u_1} α normedField)
+      (NormedField.dist_eq.{u_1} α normedField)
+      (fun a : α => fun b : α =>
+        Eq.le.{0} Real Real.instPreorder (normValue (mul a b))
+          (realMul (normValue a) (normValue b)) (NormedField.norm_mul.{u_1} α normedField a b)))
+    (CommRing.mul_comm.{u_1} α commRing)
+end_theorem
 
-end NormedField
+variable {α β : Type*}
+
+open Filter
+open scoped Topology NNReal ENNReal
 
 namespace NormedField
 
