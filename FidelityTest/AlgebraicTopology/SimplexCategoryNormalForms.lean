@@ -104,6 +104,34 @@ example : normalForm (m := 1) (b := 1) (standardσ (m₁ := 2) (m₂ := 1) [1] (
 example : normalForm (m := 0) (b := 0) (𝟙 (mk 0)) = [] :=
   normalForm_eq_of_standardσ _ (L := []) (IsAdmissible.nil 0) rfl rfl
 
+/-! ### The normal form of a `P_σ` morphism -/
+
+/-- The normal form of the degeneracy `σ 0 : [2] ⟶ [1]` is `[0]`. -/
+example : normalForm (m := 1) (b := 1) (σ (0 : Fin (1 + 1))) = [0] :=
+  normalForm_eq_of_standardσ (m := 1) (b := 1) (f := σ (0 : Fin (1 + 1))) (L := [0])
+    (IsAdmissible.singleton (by decide)) rfl (by simp [standardσ])
+
+/-- `normalForm_spec` records admissibility, the length, and the representation of the morphism. -/
+example : IsAdmissible 1 (normalForm (m := 1) (b := 1) (σ (0 : Fin (1 + 1)))) ∧
+    (normalForm (m := 1) (b := 1) (σ (0 : Fin (1 + 1)))).length = 1 := by
+  obtain ⟨h₁, h₂, -⟩ := normalForm_spec (σ (0 : Fin (1 + 1))) (P_σ.σ (0 : Fin (1 + 1)))
+  exact ⟨h₁, h₂⟩
+
+/-- Any admissible list of length one that represents `σ 0` is `[0]`: the normal form is unique. -/
+example (L : List ℕ) (hL : IsAdmissible 1 L) (hlen : L.length = 1)
+    (h : ∃ hk : 1 + L.length = 1 + 1,
+      toSimplexHom (σ (0 : Fin (1 + 1))) = toSimplexHom (standardσ L hk)) : L = [0] := by
+  have huniq := existsUnique_normalForm_P_σ (m := 1) (b := 1) (σ (0 : Fin (1 + 1)))
+    (P_σ.σ (0 : Fin (1 + 1)))
+  have hspec := normalForm_spec (m := 1) (b := 1) (σ (0 : Fin (1 + 1)))
+    (P_σ.σ (0 : Fin (1 + 1)))
+  have hLNF : L = normalForm (m := 1) (b := 1) (σ (0 : Fin (1 + 1))) :=
+    huniq.unique ⟨hL, hlen, h⟩ hspec
+  have hwf : normalForm (m := 1) (b := 1) (σ (0 : Fin (1 + 1))) = [0] :=
+    normalForm_eq_of_standardσ (m := 1) (b := 1) (f := σ (0 : Fin (1 + 1))) (L := [0])
+      (IsAdmissible.singleton (by decide)) rfl (by simp [standardσ])
+  exact hLNF.trans hwf
+
 /-! ### Injectivity of the normal form -/
 
 /-- Two admissible lists of the same length with different entries give different normal forms. -/

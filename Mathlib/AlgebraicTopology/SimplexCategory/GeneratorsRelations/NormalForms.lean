@@ -458,6 +458,40 @@ theorem normalForm_eq_of_standardσ (f : mk (m + b) ⟶ mk m) {L : List ℕ} (hL
     exact ⟨⟨a, ha_lt⟩,
       Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hmem ⟨a, ha_lt⟩).mp ha⟩, rfl⟩
 
+
+/-- The normal form of a `P_σ` morphism `mk (m + b) ⟶ mk m` is admissible, has length `b`, and
+its `standardσ` is the morphism. -/
+theorem normalForm_spec {m b : ℕ} (f : mk (m + b) ⟶ mk m) (hf : P_σ f) :
+    IsAdmissible m (normalForm f) ∧ (normalForm f).length = b ∧
+      ∃ hk : m + (normalForm f).length = m + b,
+        toSimplexHom f = toSimplexHom (standardσ (normalForm f) hk) := by
+  obtain ⟨L, m', b', h₁, h₂, h, hL, hfL⟩ := exists_normal_form_P_σ f hf
+  have hm : m' = m := by simpa using congrArg (fun x => x.len) h₁
+  subst hm
+  have hb : b' = b := by
+    have hlen := congrArg (fun x => x.len) h₂
+    simp only [mk_len] at hlen
+    omega
+  subst hb
+  have hNF : normalForm f = L :=
+    normalForm_eq_of_standardσ (m := m') (b := b') f hL h (by
+      convert congrArg toSimplexHom hfL
+      rfl)
+  subst hNF
+  exact ⟨hL, h, by rw [h], congrArg toSimplexHom hfL⟩
+
+
+/-- Existence and uniqueness of the `P_σ` normal form: an admissible list of length `b` whose
+`standardσ` is the morphism exists and is unique, namely `normalForm f`. -/
+theorem existsUnique_normalForm_P_σ {m b : ℕ} (f : mk (m + b) ⟶ mk m) (hf : P_σ f) :
+    ∃! L : List ℕ, IsAdmissible m L ∧ L.length = b ∧
+      ∃ hk : m + L.length = m + b, toSimplexHom f = toSimplexHom (standardσ L hk) := by
+  obtain ⟨hL, hlen, hk, hspec⟩ := normalForm_spec f hf
+  refine ⟨normalForm f, ⟨hL, hlen, hk, hspec⟩, ?_⟩
+  rintro L ⟨hL', hlen', hk', hspec'⟩
+  exact (normalForm_eq_of_standardσ (m := m) (b := b) f hL' hlen' (by
+    convert hspec')).symm
+
 end CanonicalNormalForm
 
 end SimplexCategoryGenRel
