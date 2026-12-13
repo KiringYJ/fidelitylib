@@ -551,6 +551,8 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
     Producer.authoredInductiveNames ctx moduleContext stx afterState obs)
   let dual ← Frontend.runCommandElabM <|
     Translations.verifyToDual? ctx parserState stx state afterState obs
+  let anonymousDual ← Frontend.runCommandElabM <|
+    Translations.verifyToDualNoneAttribute? ctx parserState stx state afterState obs
   let mut witnessed := #[]
   for receipt in authored.toArray ++ inductives ++ dual.getD #[] do
     unless receipt.site == obs.site && obs.outputs.contains receipt.declName do
@@ -594,6 +596,10 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
     else if let some keys := aliases then
       if keys.all (·.site == obs.site) then
         some ("The alias targets determine the checked declaration outputs.", keys.map (·.declName))
+      else none
+    else if let some keys := anonymousDual then
+      if keys.all (·.site == obs.site) then
+        some ("The checked translation determines its anonymous dual theorem.", keys.map (·.declName))
       else none
     else if let some names := notationNames then
       some ("The scoped notation determines its parser, macro and unexpander.", names)

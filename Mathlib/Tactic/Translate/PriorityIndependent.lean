@@ -23,6 +23,9 @@ receipt certifies coverage of choices inside the declaration or the translation.
 The standalone `attribute [to_dual self]` check verifies registrations on named existing
 declarations, including nested named reorders. It checks the dictionary entries and native
 frontend evidence without certifying later uses of the translation.
+
+A standalone `attribute [to_dual none]` on a single theorem can supply a receipt for its
+anonymous translated theorem when the pre-command dictionary determines its type and proof.
 -/
 
 public meta section
@@ -110,7 +113,7 @@ private def uniqueLeadingSyntax (input : Parser.InputContext) (pmctx : Parser.Pa
       unless parsed.recoveredErrors.isEmpty do return s.mkError "recovered parser"
       if parsed.hasError then continue
       let #[candidate] := parsed.stxStack.extract 0 2 | return s.mkError "invalid syntax stack"
-      unless !found && candidate == stx && candidate.getRange? == some extent do
+      unless !found && candidate.eqWithInfo stx && candidate.getRange? == some extent do
         return s.mkError "competing parser"
       found := true
     return if found then s else s.mkError "missing parser").hasError
@@ -327,10 +330,13 @@ def verifyToDual? (input : Parser.InputContext) (initial : Parser.ModuleParserSt
 
 private partial def dualWitness (input : Parser.InputContext) (site : Producer.Site)
     (attr ref : Syntax) (tgt : Name) (fresh : Bool) (agrees : Environment → Bool)
-    (ctx? : Option CommandContextInfo := none) (invoked := false) : InfoTree → Bool
+    (ctx? : Option CommandContextInfo := none) (invoked := false)
+    (scopeWitness : CommandContextInfo → Bool := fun _ => true) : InfoTree → Bool
   | .context (.commandCtx ctx) tree =>
-    dualWitness input site attr ref tgt fresh agrees (some ctx) invoked tree
-  | .context _ tree => dualWitness input site attr ref tgt fresh agrees ctx? invoked tree
+    scopeWitness ctx && dualWitness input site attr ref tgt fresh agrees (some ctx)
+      invoked scopeWitness tree
+  | .context _ tree =>
+    dualWitness input site attr ref tgt fresh agrees ctx? invoked scopeWitness tree
   | .node info children =>
     let original := ctx?.any fun ctx =>
       ctx.env.mainModule == site.moduleName && ctx.fileMap.source == input.inputString
@@ -343,7 +349,7 @@ private partial def dualWitness (input : Parser.InputContext) (site : Producer.S
         term.stx == ref && term.stx.getRange? == ref.getRange? &&
           term.isBinder == fresh && term.expr.isConstOf tgt && ctx?.any (agrees ·.env)
       | _ => false)) ||
-      children.any (dualWitness input site attr ref tgt fresh agrees ctx? invoked)
+      children.any (dualWitness input site attr ref tgt fresh agrees ctx? invoked scopeWitness)
   | .hole _ => false
 
 private def preservesTranslationsExcept (before after : Environment) (skip : Name → Bool) : Bool :=
@@ -413,15 +419,19 @@ private def sameAttributeScope (a b : Command.Scope) : Bool :=
   a.isMeta == b.isMeta && a.isNoncomputable == b.isNoncomputable
 
 private partial def standaloneDualWitness (input : Parser.InputContext) (site : Producer.Site)
-    (scope : Command.Scope) (stx attr : Syntax) (src : Name) (agrees : Environment → Bool) :
+    (scope : Command.Scope) (stx attr : Syntax) (target : Name) (fresh : Bool)
+    (agrees : Environment → Bool) :
     InfoTree → Bool
   | .context (.commandCtx ctx) (.node (.ofCommandInfo ci) children) =>
-    ctx.env.mainModule == site.moduleName && ctx.fileMap.source == input.inputString &&
+    let scopeWitness := fun (ctx : CommandContextInfo) =>
       ctx.currNamespace == scope.currNamespace && ctx.openDecls == scope.openDecls &&
-      ctx.options == scope.opts && ci.elaborator == ``Command.elabAttr && ci.stx == stx &&
+        ctx.options == scope.opts
+    ctx.env.mainModule == site.moduleName && ctx.fileMap.source == input.inputString &&
+      scopeWitness ctx && ci.elaborator == ``Command.elabAttr && ci.stx == stx &&
       ci.stx.getRange? == stx.getRange? &&
-      children.any (dualWitness input site attr attr[0] src false agrees (some ctx))
-  | .context _ child => standaloneDualWitness input site scope stx attr src agrees child
+      children.any (dualWitness input site attr attr[0] target fresh agrees (some ctx)
+        (scopeWitness := scopeWitness))
+  | .context _ child => standaloneDualWitness input site scope stx attr target fresh agrees child
   | _ => false
 
 -- Native argument elaboration uses the first matching telescope name. Require a unique binding
@@ -499,7 +509,7 @@ def isCheckedToDualSelfAttribute (input : Parser.InputContext) (initial : Parser
       unless (translation? after.env src).any (sameMetadata metadata) do return false
       let agrees := fun env => (env.checked.get.find? src).any (sameConstant ci) &&
         (translation? env src).any (sameMetadata metadata)
-      let witness := standaloneDualWitness input obs.site scope stx attr src agrees
+      let witness := standaloneDualWitness input obs.site scope stx attr src false agrees
       unless after.infoState.trees.any witness do
         return false
       predicted := ToDual.translations.addEntry predicted (src, metadata)
@@ -508,6 +518,133 @@ def isCheckedToDualSelfAttribute (input : Parser.InputContext) (initial : Parser
   catch ex =>
     if ex.isInterrupt then throw ex
     return false
+
+private def standaloneNone? (input : Parser.InputContext) (stx : Syntax) :
+    Option (Syntax × Syntax) := do
+  guard <| stx.isOfKind ``Parser.Command.«attribute» && stx.getNumArgs == 5 &&
+    writtenToken input stx[0] "attribute" && writtenToken input stx[1] "[" &&
+    writtenToken input stx[3] "]"
+  let #[entry] := stx[2].getSepArgs | none
+  let #[subject] := stx[4].getArgs | none
+  guard <| entry.isOfKind ``Parser.Term.attrInstance && entry[0][0].isNone
+  let attr := entry[1]
+  guard <| attr.isOfKind ``ToDual.to_dual && writtenToken input attr[0] "to_dual" && attr[1].isNone
+  let args := attr[2]
+  guard <| args.isOfKind ``Translate.attrArgs && writtenToken input args[0][0][0][0] "none" &&
+    args[1].isNone && args[2].isNone && args[3].isNone
+  return (attr, subject)
+
+-- Keep the direct theorem path, which performs no extra work for these registrations.
+private def plainTranslationTheorem (env : Environment) (n : Name) : Bool :=
+  !isPrivateName n && !isProtected env n && !isNoncomputable env n && !isMarkedMeta env n &&
+    !defeqAttr.hasTag env n && !backwardDefeqAttr.hasTag env n &&
+    (eqnsAttribute.find? env n).isNone
+
+private def sameTheorem (a : TheoremVal) : ConstantInfo → Bool
+  | .thmInfo b =>
+    a.name == b.name && a.all == b.all && a.levelParams == b.levelParams &&
+    a.type.equal b.type && a.value.equal b.value
+  | _ => false
+
+/-- Verify the sole helper of a standalone native `attribute [to_dual none]` on an earlier theorem.
+The receipt covers the generated theorem and translation entries at this command. The earlier
+theorem's authored type and proof are checked at their own source command. -/
+def verifyToDualNoneAttribute? (input : Parser.InputContext) (initial : Parser.ModuleParserState)
+    (stx : Syntax) (before after : Command.State) (obs : Producer.Observation) :
+    CommandElabM (Option (Array Producer.OutputKey)) := do
+  let some (attr, subject) := standaloneNone? input stx | return none
+  let some scope := before.scopes.head? | return none
+  let some extent := sourceRange? input stx | return none
+  let some attrExtent := sourceRange? input attr | return none
+  let some selection := sourceRange? input attr[0] | return none
+  let some (writtenName, subjectExtent) := writtenIdent? input subject | return none
+  let pmctx : Parser.ParserModuleContext :=
+    ⟨before.env, scope.opts, scope.currNamespace, scope.openDecls⟩
+  unless !initial.recovering && initial.pos ≤ extent.start && !Elab.async.get scope.opts &&
+      !debug.skipKernelTC.get scope.opts && after.infoState.enabled &&
+      (Producer.commandErrors after).isEmpty &&
+      extent.start ≤ attrExtent.start && attrExtent.stop ≤ subjectExtent.start &&
+      subjectExtent.stop ≤ extent.stop && before.scopes.length == after.scopes.length &&
+      (before.scopes.zip after.scopes).all (fun (a, b) =>
+        sameAttributeScope a b && a.includedVars == b.includedVars &&
+          a.omittedVars == b.omittedVars) &&
+      nativeAttributeCommand input pmctx stx extent && trustedAttribute input pmctx attr do
+    return none
+  -- The leading replay above checks the complete syntax, including source information.
+  -- Recheck its boundaries from the original cursor. Only the native trailing `in` rule
+  -- is installed, and it must not turn this command into a scoped modification.
+  let tokens := Parser.getTokenTable before.env
+  let skip := fun pos => Parser.whitespace.run input pmctx tokens
+    { cache := Parser.initCacheForInput input.inputString, pos }
+  let start := skip initial.pos
+  let tail := skip extent.stop
+  unless !start.hasError && start.pos == extent.start && !tail.hasError do return none
+  let next := (Parser.rawIdentFn (includeWhitespace := false)).run input pmctx tokens tail
+  unless next.hasError do
+    let #[.ident _ raw ..] := next.stxStack.extract 0 2 | return none
+    if raw.toString == "in" then return none
+  let .ok priorImpl := getAttributeImpl before.env `to_dual | return none
+  let .ok laterImpl := getAttributeImpl after.env `to_dual | return none
+  unless stockImplementation priorImpl && stockImplementation laterImpl do return none
+  let .ok actual := Producer.observe stx before.env after.env | return none
+  let #[target] := actual.outputs | return none
+  unless obs.site == actual.site && obs.outputs == actual.outputs do return none
+  let [(src, [])] := ResolveName.resolveGlobalName before.env scope.opts scope.currNamespace
+    scope.openDecls writtenName | return none
+  let some source@(.thmInfo sourceVal) := before.env.checked.get.find? src | return none
+  let some (.thmInfo targetVal) := accounted (before.env.setExporting false) after.env obs
+    target | return none
+  let publicSource := (before.env.setExporting true).find? src
+  let publicTarget := (after.env.setExporting true).find? target
+  let exposesProof := publicSource.any (·.hasValue)
+  unless !before.env.isImportedConst src && plainTranslationTheorem before.env src &&
+      plainTranslationTheorem after.env src && plainTranslationTheorem after.env target &&
+      publicSource.isSome && publicTarget.isSome &&
+      exposesProof == publicTarget.any (·.hasValue) &&
+      !sourceVal.type.hasMVar && !sourceVal.type.hasSorry &&
+      !sourceVal.value.hasMVar && !sourceVal.value.hasSorry &&
+      (after.env.checked.get.find? src).any (sameTheorem sourceVal) &&
+      (translation? before.env src).isNone && (translation? before.env target).isNone &&
+      (← freshRanges input before.env after.env target attrExtent selection) do return none
+  try
+    let publicEnv := before.env.setExporting true
+    let result ← withScope (fun _ => scope) <| withEnv publicEnv do
+      let cfg ← liftCoreM <| Translate.elabTranslationAttr src attr
+      unless cfg.none && !cfg.self && !cfg.existing && !cfg.trace && cfg.attrs.isEmpty &&
+          cfg.doc.isNone && cfg.reorder?.isNone && cfg.relevantArg?.isNone &&
+          cfg.dontTranslate.isEmpty && cfg.rename.isEmpty && cfg.target.isAnonymous &&
+          cfg.ref == attr[0] do return none
+      -- The global attribute enters the source declaration's name scope before choosing a name.
+      let generator : DeclNameGenerator := { namePrefix := src }
+      let (predictedTarget, _) := generator.mkUniqueName publicEnv `_to_dual
+      unless predictedTarget == target do return none
+      let prepared ← liftTermElabM <| withoutExporting <| Translate.declUnfoldSimpAuxLemmas source
+      let dependencies ← liftCoreM <| Translate.findAuxDecls prepared src
+      unless sameTheorem sourceVal prepared && dependencies.isEmpty do return none
+      let relevant ← liftTermElabM <| withExporting (isExporting := exposesProof) do
+        let (expected, relevant?) ← Translate.updateDecl ToDual.data target prepared {} [] none {}
+        let .thmInfo expectedVal := expected | return none
+        unless sameTheorem targetVal expected do return none
+        addDecl (.thmDecl expectedVal)
+        return some relevant?
+      let some relevant? := relevant | return none
+      let relevant ← liftCoreM <| Translate.getRelevantArg ToDual.data cfg relevant? src
+      return some relevant
+    let some relevant := result | return none
+    let forward : Translate.TranslationInfo := ⟨target, {}, relevant⟩
+    let reverse : Translate.TranslationInfo := ⟨src, {}, relevant⟩
+    let agrees := fun env =>
+      (env.checked.get.find? src).any (sameTheorem sourceVal) &&
+      (env.checked.get.find? target).any (sameTheorem targetVal) &&
+      (translation? env src).any (sameMetadata forward) &&
+      (translation? env target).any (sameMetadata reverse) &&
+      preservesOtherTranslations before.env env src target
+    unless agrees after.env && after.infoState.trees.any
+          (standaloneDualWitness input obs.site scope stx attr target true agrees) do return none
+    return some #[⟨obs.site, target⟩]
+  catch ex =>
+    if ex.isInterrupt then throw ex
+    return none
 
 -- Reconstruct only the data of a theorem alias and its translation. This does not run a
 -- translation attribute, elaborate a term, or accept auxiliary declarations from it.

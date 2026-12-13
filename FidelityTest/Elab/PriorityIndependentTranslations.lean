@@ -85,7 +85,8 @@ run_cmd do
 private meta def checkSelfAttribute (source : String) (expected : Bool) : CommandElabM Unit := do
   let input := Parser.mkInputContext source "<standalone dual attribute>"
   let opts := Elab.async.set (← getOptions) false
-  let opts := opts.setBool `linter.translateRedundant false |>.setBool `linter.translateReorder false
+  let opts := opts.setBool `linter.translateRedundant false
+    |>.setBool `linter.translateReorder false
   let visit : FrontendM Unit := do
     repeat
       let before ← getCommandState
@@ -139,5 +140,83 @@ run_cmd do
     abbrev ReceiptFixture.competingSelf (first : Nat) : Nat := first
     attribute [to_dual self] ReceiptFixture.competingSelf
   "# false
+
+end
+
+private meta def checkNoneAttribute (source : String) (expected : Option Name) :
+    CommandElabM Unit := do
+  let input := Parser.mkInputContext source "<standalone dual theorem>"
+  let opts := (Elab.async.set (← getOptions) false).setBool `linter.translateRedundant false
+  let visit : FrontendM Unit := do
+    repeat
+      let before ← getCommandState
+      let initial := (← get).parserState
+      if ← processCommand then throw <| IO.userError "missing standalone theorem translation"
+      let stx := (← get).commands.back!
+      let after ← getCommandState
+      if let some err := (Producer.commandErrors after)[0]? then
+        throw <| IO.userError (← err.toString)
+      unless stx.isOfKind ``Parser.Command.«attribute» || stx.isOfKind ``Parser.Command.«in» do
+        continue
+      let observation ← IO.ofExcept <| Producer.observe stx before.env after.env
+      let check := fun state obs => runCommandElabM <|
+        Translations.verifyToDualNoneAttribute? input initial stx before state obs
+      let receipt ← check after observation
+      unless receipt.map (·.map (·.declName)) == expected.map (#[·]) do
+        throw <| IO.userError s!"wrong standalone theorem translation receipt: {toJson receipt}"
+      if let some tgt := expected then
+        let some records := receipt | throw <| IO.userError "missing generated producer"
+        IO.ofExcept <| observation.checkRecords records
+        let erased := { after with infoState := { after.infoState with trees := {} } }
+        if (← check erased observation).isSome ||
+            (← check after { observation with outputs := #[] }).isSome then
+          throw <| IO.userError "accepted missing invocation evidence or generated theorem"
+        let translations := Mathlib.Tactic.ToDual.data.translations
+        let other := translations.addEntry after.env (tgt, { translation := `Nat })
+        if (← check { after with env := other } observation).isSome then
+          throw <| IO.userError "accepted an incorrect reverse translation"
+        let extra := translations.addEntry after.env
+          (`missingTranslationProof, { translation := tgt })
+        if (← check { after with env := extra } observation).isSome then
+          throw <| IO.userError "accepted an unrelated translation entry"
+        let range? ← runCommandElabM (findDeclarationRanges? tgt)
+        let some range := range? | throw <| IO.userError "missing generated theorem range"
+        let corruptRange := { range with selectionRange := range.range }
+        let corrupt := declRangeExt.insert after.env tgt corruptRange
+        if (← check { after with env := corrupt } observation).isSome then
+          throw <| IO.userError "accepted an incorrect generated theorem selection"
+      break
+  let state := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
+  discard <| visit.run ⟨input⟩ |>.run { commandState := state, parserState := {}, cmdPos := 0 }
+
+run_cmd do
+  checkNoneAttribute r#"
+    public section
+    namespace ReceiptFixture
+    public theorem generatedNone {A : Type} [leA : LE A] (a b : A)
+        (h : @LE.le A leA a b) : @LE.le A leA a b := h
+    attribute [to_dual none] ReceiptFixture.generatedNone
+  "# (some `ReceiptFixture.generatedNone._to_dual_1)
+  checkNoneAttribute r#"
+    public section
+    def ReceiptFixture.generatedNoneDef (a : Nat) : Nat := a
+    attribute [to_dual none] ReceiptFixture.generatedNoneDef
+  "# none
+  checkNoneAttribute r#"
+    public section
+    theorem ReceiptFixture.generatedNoneWrapped (P : Prop) (proof : P) : P := proof
+    set_option pp.universes true in attribute [to_dual none] ReceiptFixture.generatedNoneWrapped
+  "# none
+
+section
+
+local syntax (priority := low) "to_dual" " none" : attr
+
+run_cmd do
+  checkNoneAttribute r#"
+    public section
+    theorem ReceiptFixture.competingNone (P : Prop) (proof : P) : P := proof
+    attribute [to_dual none] ReceiptFixture.competingNone
+  "# Option.none
 
 end
