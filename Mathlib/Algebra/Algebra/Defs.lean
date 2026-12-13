@@ -95,9 +95,31 @@ See the implementation notes in this file for discussion of the details of this 
 -/
 class Algebra (R : Type u) (A : Type v) [CommSemiring R] [Semiring A] extends SMul R A where
   /-- Embedding `R →+* A` given by `Algebra` structure. -/
-  algebraMap (R) (A) : R →+* A
-  commutes' : ∀ r x, algebraMap r * x = x * algebraMap r
-  smul_def' : ∀ r x, r • x = algebraMap r * x
+  algebraMap (R) (A) : field_type% (R A sR sA) [] .{u, v}
+    RingHom.{u, v} R A (Semiring.toNonAssocSemiring.{u} R (CommSemiring.toSemiring.{u} R sR))
+      (Semiring.toNonAssocSemiring.{v} A sA)
+  end_field
+  commutes' : field_type% (R A sR sA) [algebraMap] .{u, v}
+    let opsR := Semiring.toNonAssocSemiring.{u} R (CommSemiring.toSemiring.{u} R sR);
+    let opsA := Semiring.toNonAssocSemiring.{v} A sA;
+    let map := DFunLike.coe.{(max (u + 1) (v + 1)), (u + 1), (v + 1)}
+      (RingHom.{u, v} R A opsR opsA) R (fun x : R => A)
+      (RingHom.instFunLike.{u, v} R A opsR opsA) algebraMap;
+    let mul := HMul.hMul.{v, v, v} A A A
+      (instHMul.{v} A (Distrib.toMul.{v} A (instDistribOfSemiring.{v} A sA)));
+    ∀ r : R, ∀ x : A, Eq.{(v + 1)} A (mul (map r) x) (mul x (map r))
+  end_field
+  smul_def' : field_type% (R A sR sA) [toSMul algebraMap] .{u, v}
+    let opsR := Semiring.toNonAssocSemiring.{u} R (CommSemiring.toSemiring.{u} R sR);
+    let opsA := Semiring.toNonAssocSemiring.{v} A sA;
+    let map := DFunLike.coe.{(max (u + 1) (v + 1)), (u + 1), (v + 1)}
+      (RingHom.{u, v} R A opsR opsA) R (fun x : R => A)
+      (RingHom.instFunLike.{u, v} R A opsR opsA) algebraMap;
+    let mul := HMul.hMul.{v, v, v} A A A
+      (instHMul.{v} A (Distrib.toMul.{v} A (instDistribOfSemiring.{v} A sA)));
+    let smul := HSMul.hSMul.{u, v, v} R A A (instHSMul.{u, v} R A toSMul);
+    ∀ r : R, ∀ x : A, Eq.{(v + 1)} A (smul r x) (mul (map r) x)
+  end_field
 
 export Algebra (algebraMap)
 
@@ -112,25 +134,53 @@ Algebra.subsingleton.{u, v} (R : Type u) (A : Type v)
     (Algebra.algebraMap.{u, v} R A sR sA algebra) trivial
 end_theorem
 
+explicit_abbrev
 /-- Creating an algebra from a morphism to the center of a semiring.
 See note [reducible non-instances].
 
 *Warning:* In general this should not be used if `S` already has a `SMul R S`
 instance, since this creates another `SMul R S` instance from the supplied `RingHom` and
 this will likely create a diamond. -/
-abbrev RingHom.toAlgebra' {R S} [CommSemiring R] [Semiring S] (i : R →+* S)
-    (h : ∀ c x, i c * x = x * i c) : Algebra R S where
-  smul c x := i c * x
-  commutes' := h
-  smul_def' _ _ := rfl
-  algebraMap := i
+RingHom.toAlgebra'.{u_1, u_2} {R : Type u_1} {S : Type u_2}
+    [_ as sR : CommSemiring.{u_1} R] [_ as sS : Semiring.{u_2} S]
+    let opsR := Semiring.toNonAssocSemiring.{u_1} R (CommSemiring.toSemiring.{u_1} R sR);
+    let opsS := Semiring.toNonAssocSemiring.{u_2} S sS;
+    let hom := RingHom.{u_1, u_2} R S opsR opsS;
+    (i : hom)
+    let map := DFunLike.coe.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)}
+      hom R (fun x : R => S) (RingHom.instFunLike.{u_1, u_2} R S opsR opsS) i;
+    let mul := HMul.hMul.{u_2, u_2, u_2} S S S
+      (instHMul.{u_2} S (Distrib.toMul.{u_2} S (instDistribOfSemiring.{u_2} S sS)));
+    (h : ∀ c : R, ∀ x : S, Eq.{(u_2 + 1)} S (mul (map c) x) (mul x (map c)))
+    let action := SMul.mk.{u_1, u_2} R S (fun c : R => fun x : S => mul (map c) x); :
+    Algebra.{u_1, u_2} R S sR sS :=
+  Algebra.mk.{u_1, u_2} R S sR sS action i h
+    (fun c : R => fun x : S => rfl.{(u_2 + 1)} S (mul (map c) x))
+end_def
 
--- just simple lemmas for a declaration that is itself primed, no need for docstrings
-set_option linter.docPrime false in
-theorem RingHom.smul_toAlgebra' {R S} [CommSemiring R] [Semiring S] (i : R →+* S)
-    (h : ∀ c x, i c * x = x * i c) (r : R) (s : S) :
-    let _ := RingHom.toAlgebra' i h
-    r • s = i r * s := rfl
+explicit_theorem
+/-- The induced action multiplies by the image of the scalar. -/
+RingHom.smul_toAlgebra'.{u_1, u_2} {R : Type u_1} {S : Type u_2}
+    [_ as sR : CommSemiring.{u_1} R] [_ as sS : Semiring.{u_2} S]
+    let opsR := Semiring.toNonAssocSemiring.{u_1} R (CommSemiring.toSemiring.{u_1} R sR);
+    let opsS := Semiring.toNonAssocSemiring.{u_2} S sS;
+    let hom := RingHom.{u_1, u_2} R S opsR opsS;
+    (i : hom)
+    let map := DFunLike.coe.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)}
+      hom R (fun x : R => S) (RingHom.instFunLike.{u_1, u_2} R S opsR opsS) i;
+    let mul := HMul.hMul.{u_2, u_2, u_2} S S S
+      (instHMul.{u_2} S (Distrib.toMul.{u_2} S (instDistribOfSemiring.{u_2} S sS)));
+    (h : ∀ c : R, ∀ x : S, Eq.{(u_2 + 1)} S (mul (map c) x) (mul x (map c)))
+    let induced := RingHom.toAlgebra'.{u_1, u_2} R S sR sS i h;
+    let act := HSMul.hSMul.{u_1, u_2, u_2} R S S;
+    (r : R) (s : S) :
+    have alg : Algebra.{u_1, u_2} R S sR sS := induced;
+    Eq.{(u_2 + 1)} S (act
+      (instHSMul.{u_1, u_2} R S (Algebra.toSMul.{u_1, u_2} R S sR sS alg)) r s)
+      (mul (map r) s) :=
+  rfl.{(u_2 + 1)} S (act
+    (instHSMul.{u_1, u_2} R S (Algebra.toSMul.{u_1, u_2} R S sR sS induced)) r s)
+end_theorem
 
 explicit_theorem
 /-- The algebra structure induced by a semiring homomorphism with central image has that
@@ -152,19 +202,52 @@ RingHom.algebraMap_toAlgebra'.{u_1, u_2} {R : Type u_1} {S : Type u_2}
   rfl.{(max (u_1 + 1) (u_2 + 1))} hom inducedMap
 end_theorem
 
+explicit_abbrev
 /-- Creating an algebra from a morphism to a commutative semiring.
 See note [reducible non-instances].
 
 *Warning:* In general this should not be used if `S` already has a `SMul R S`
 instance, since this creates another `SMul R S` instance from the supplied `RingHom` and
 this will likely create a diamond. -/
-abbrev RingHom.toAlgebra {R S} [CommSemiring R] [CommSemiring S] (i : R →+* S) : Algebra R S :=
-  i.toAlgebra' fun _ => mul_comm _
+RingHom.toAlgebra.{u_1, u_2} {R : Type u_1} {S : Type u_2}
+    [_ as sR : CommSemiring.{u_1} R] [_ as sS : CommSemiring.{u_2} S]
+    let semiringS := CommSemiring.toSemiring.{u_2} S sS;
+    let opsR := Semiring.toNonAssocSemiring.{u_1} R (CommSemiring.toSemiring.{u_1} R sR);
+    let opsS := Semiring.toNonAssocSemiring.{u_2} S semiringS;
+    let hom := RingHom.{u_1, u_2} R S opsR opsS;
+    (i : hom)
+    let map := DFunLike.coe.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)}
+      hom R (fun x : R => S) (RingHom.instFunLike.{u_1, u_2} R S opsR opsS) i;
+    let monoidS := CommSemiring.toCommMonoid.{u_2} S sS;
+    let semigroupS := CommMonoid.toCommSemigroup.{u_2} S monoidS;
+    let comm := CommSemigroup.toCommMagma.{u_2} S semigroupS; :
+    Algebra.{u_1, u_2} R S sR semiringS :=
+  RingHom.toAlgebra'.{u_1, u_2} R S sR semiringS i
+    (fun r : R => mul_comm.{u_2} S comm (map r))
+end_def
 
-theorem RingHom.smul_toAlgebra {R S} [CommSemiring R] [CommSemiring S] (i : R →+* S)
+explicit_theorem
+RingHom.smul_toAlgebra.{u_1, u_2} {R : Type u_1} {S : Type u_2}
+    [_ as sR : CommSemiring.{u_1} R] [_ as sS : CommSemiring.{u_2} S]
+    let semiringS := CommSemiring.toSemiring.{u_2} S sS;
+    let opsR := Semiring.toNonAssocSemiring.{u_1} R (CommSemiring.toSemiring.{u_1} R sR);
+    let opsS := Semiring.toNonAssocSemiring.{u_2} S semiringS;
+    let hom := RingHom.{u_1, u_2} R S opsR opsS;
+    (i : hom)
+    let map := DFunLike.coe.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)}
+      hom R (fun x : R => S) (RingHom.instFunLike.{u_1, u_2} R S opsR opsS) i;
+    let mul := HMul.hMul.{u_2, u_2, u_2} S S S
+      (instHMul.{u_2} S (Distrib.toMul.{u_2} S (instDistribOfSemiring.{u_2} S semiringS)));
+    let induced := RingHom.toAlgebra.{u_1, u_2} R S sR sS i;
+    let act := HSMul.hSMul.{u_1, u_2, u_2} R S S;
     (r : R) (s : S) :
-    let _ := RingHom.toAlgebra i
-    r • s = i r * s := rfl
+    have alg : Algebra.{u_1, u_2} R S sR semiringS := induced;
+    Eq.{(u_2 + 1)} S (act
+      (instHSMul.{u_1, u_2} R S (Algebra.toSMul.{u_1, u_2} R S sR semiringS alg)) r s)
+      (mul (map r) s) :=
+  rfl.{(u_2 + 1)} S (act
+    (instHSMul.{u_1, u_2} R S (Algebra.toSMul.{u_1, u_2} R S sR semiringS induced)) r s)
+end_theorem
 
 explicit_theorem
 RingHom.algebraMap_toAlgebra.{u_1, u_2} {R : Type u_1} {S : Type u_2}
@@ -182,60 +265,233 @@ end_theorem
 
 namespace Algebra
 
-variable {R : Type u} {S : Type v} {A : Type w}
-
+explicit_abbrev
 /-- Let `R` be a commutative semiring, let `A` be a semiring with a `Module R` structure.
 If `(r • 1) * x = x * (r • 1) = r • x` for all `r : R` and `x : A`, then `A` is an `Algebra`
 over `R`.
 
 See note [reducible non-instances]. -/
-abbrev ofModule' [CommSemiring R] [Semiring A] [Module R A]
-    (h₁ : ∀ (r : R) (x : A), r • (1 : A) * x = r • x)
-    (h₂ : ∀ (r : R) (x : A), x * r • (1 : A) = r • x) : Algebra R A where
-  algebraMap :=
-  { toFun r := r • (1 : A)
-    map_one' := one_smul _ _
-    map_mul' r₁ r₂ := by simp only [h₁, mul_smul]
-    map_zero' := zero_smul _ _
-    map_add' r₁ r₂ := add_smul r₁ r₂ 1 }
-  commutes' r x := by simp [h₁, h₂]
-  smul_def' r x := by simp [h₁]
+ofModule'.{u, w} {R : Type u} {A : Type w}
+    [_ as sR : CommSemiring.{u} R] [_ as sA : Semiring.{w} A]
+    let semiringR := CommSemiring.toSemiring.{u} R sR;
+    let addA := Semiring.toAddCommMonoid.{w} A sA;
+    [_ as m : Module.{u, w} R A semiringR addA]
+    let opsR := Semiring.toNonAssocSemiring.{u} R semiringR;
+    let opsA := Semiring.toNonAssocSemiring.{w} A sA;
+    let addCommOneA := NonAssocSemiring.toAddCommMonoidWithOne.{w} A opsA;
+    let addOneA := AddCommMonoidWithOne.toAddMonoidWithOne.{w} A addCommOneA;
+    let addMonoidA := AddMonoidWithOne.toAddMonoid.{w} A addOneA;
+    let addZeroClassA := AddMonoid.toAddZeroClass.{w} A addMonoidA;
+    let addZeroA := AddZeroClass.toAddZero.{w} A addZeroClassA;
+    let zeroA := AddZero.toZero.{w} A addZeroA;
+    let monoidR := Semiring.toMonoid.{u} R semiringR;
+    let semigroupR := Monoid.toSemigroup.{u} R monoidR;
+    let distribAction := Module.toDistribMulAction.{u, w} R A semiringR addA m;
+    let distribSmul := DistribMulAction.toDistribSMul.{u, w} R A monoidR addMonoidA distribAction;
+    let smulZero := DistribSMul.toSMulZeroClass.{u, w} R A addZeroClassA distribSmul;
+    let smulInst := SMulZeroClass.toSMul.{u, w} R A zeroA smulZero;
+    let smul := HSMul.hSMul.{u, w, w} R A A (instHSMul.{u, w} R A smulInst);
+    let oneA := OfNat.ofNat.{w} A 1
+      (One.toOfNat1.{w} A (AddMonoidWithOne.toOne.{w} A addOneA));
+    let mulA := HMul.hMul.{w, w, w} A A A
+      (instHMul.{w} A (Distrib.toMul.{w} A (instDistribOfSemiring.{w} A sA)));
+    let mulR := HMul.hMul.{u, u, u} R R R
+      (instHMul.{u} R (Semigroup.toMul.{u} R semigroupR));
+    let mulZeroOneR := NonAssocSemiring.toMulZeroOneClass.{u} R opsR;
+    let mulZeroOneA := NonAssocSemiring.toMulZeroOneClass.{w} A opsA;
+    let mulOneClassR := MulZeroOneClass.toMulOneClass.{u} R mulZeroOneR;
+    let mulOneClassA := MulZeroOneClass.toMulOneClass.{w} A mulZeroOneA;
+    let mulOneR := MulOneClass.toMulOne.{u} R mulOneClassR;
+    let mulOneA := MulOneClass.toMulOne.{w} A mulOneClassA;
+    let oneInstR := MulOne.toOne.{u} R mulOneR;
+    let oneInstA := MulOne.toOne.{w} A mulOneA;
+    let mulAction := DistribMulAction.toMulAction.{u, w} R A monoidR addMonoidA distribAction;
+    let semigroupAction := MulAction.toSemigroupAction.{u, w} R A monoidR mulAction;
+    let mapRA := fun r : R => smul r oneA;
+    (h₁ : ∀ r : R, ∀ x : A, Eq.{(w + 1)} A (mulA (smul r oneA) x) (smul r x))
+    (h₂ : ∀ r : R, ∀ x : A, Eq.{(w + 1)} A (mulA x (smul r oneA)) (smul r x)) :
+    Algebra.{u, w} R A sR sA :=
+  Algebra.mk.{u, w} R A sR sA smulInst
+    (RingHom.mk.{u, w} R A opsR opsA
+      (MonoidHom.mk.{u, w} R A mulOneR mulOneA
+        (OneHom.mk.{u, w} R A oneInstR oneInstA mapRA
+          (MulAction.one_smul.{u, w} R A monoidR mulAction oneA))
+        (fun r : R => fun s : R =>
+          Eq.trans.{(w + 1)} A (mapRA (mulR r s)) (smul r (mapRA s))
+            (mulA (mapRA r) (mapRA s))
+            (SemigroupAction.mul_smul.{u, w} R A semigroupR semigroupAction r s oneA)
+            (Eq.symm.{(w + 1)} A (mulA (mapRA r) (mapRA s)) (smul r (mapRA s))
+              (h₁ r (mapRA s)))))
+      (Module.zero_smul.{u, w} R A semiringR addA m oneA)
+      (fun r : R => fun s : R => Module.add_smul.{u, w} R A semiringR addA m r s oneA))
+    (fun r : R => fun x : A =>
+      Eq.trans.{(w + 1)} A (mulA (mapRA r) x) (smul r x) (mulA x (mapRA r))
+        (h₁ r x)
+        (Eq.symm.{(w + 1)} A (mulA x (mapRA r)) (smul r x) (h₂ r x)))
+    (fun r : R => fun x : A =>
+      Eq.symm.{(w + 1)} A (mulA (mapRA r) x) (smul r x) (h₁ r x))
+end_def
 
+explicit_abbrev
 /-- Let `R` be a commutative semiring, let `A` be a semiring with a `Module R` structure.
 If `(r • x) * y = x * (r • y) = r • (x * y)` for all `r : R` and `x y : A`, then `A`
 is an `Algebra` over `R`.
 
 See note [reducible non-instances]. -/
-abbrev ofModule [CommSemiring R] [Semiring A] [Module R A]
-    (h₁ : ∀ (r : R) (x y : A), r • x * y = r • (x * y))
-    (h₂ : ∀ (r : R) (x y : A), x * r • y = r • (x * y)) : Algebra R A :=
-  ofModule' (fun r x => by rw [h₁, one_mul]) fun r x => by rw [h₂, mul_one]
-
-section Semiring
-
-variable [CommSemiring R] [CommSemiring S]
-variable [Semiring A] [Algebra R A]
+ofModule.{u, w} {R : Type u} {A : Type w}
+    [_ as sR : CommSemiring.{u} R] [_ as sA : Semiring.{w} A]
+    let semiringR := CommSemiring.toSemiring.{u} R sR;
+    let addA := Semiring.toAddCommMonoid.{w} A sA;
+    [_ as m : Module.{u, w} R A semiringR addA]
+    let opsA := Semiring.toNonAssocSemiring.{w} A sA;
+    let addCommOneA := NonAssocSemiring.toAddCommMonoidWithOne.{w} A opsA;
+    let addOneA := AddCommMonoidWithOne.toAddMonoidWithOne.{w} A addCommOneA;
+    let addMonoidA := AddMonoidWithOne.toAddMonoid.{w} A addOneA;
+    let addZeroClassA := AddMonoid.toAddZeroClass.{w} A addMonoidA;
+    let addZeroA := AddZeroClass.toAddZero.{w} A addZeroClassA;
+    let zeroA := AddZero.toZero.{w} A addZeroA;
+    let monoidR := Semiring.toMonoid.{u} R semiringR;
+    let distribAction := Module.toDistribMulAction.{u, w} R A semiringR addA m;
+    let distribSmul := DistribMulAction.toDistribSMul.{u, w} R A monoidR addMonoidA distribAction;
+    let smulZero := DistribSMul.toSMulZeroClass.{u, w} R A addZeroClassA distribSmul;
+    let smulInst := SMulZeroClass.toSMul.{u, w} R A zeroA smulZero;
+    let smul := HSMul.hSMul.{u, w, w} R A A (instHSMul.{u, w} R A smulInst);
+    let oneA := OfNat.ofNat.{w} A 1
+      (One.toOfNat1.{w} A (AddMonoidWithOne.toOne.{w} A addOneA));
+    let mulA := HMul.hMul.{w, w, w} A A A
+      (instHMul.{w} A (Distrib.toMul.{w} A (instDistribOfSemiring.{w} A sA)));
+    let mulZeroOneA := NonAssocSemiring.toMulZeroOneClass.{w} A opsA;
+    let mulOneClassA := MulZeroOneClass.toMulOneClass.{w} A mulZeroOneA;
+    (h₁ : ∀ r : R, ∀ x : A, ∀ y : A,
+      Eq.{(w + 1)} A (mulA (smul r x) y) (smul r (mulA x y)))
+    (h₂ : ∀ r : R, ∀ x : A, ∀ y : A,
+      Eq.{(w + 1)} A (mulA x (smul r y)) (smul r (mulA x y))) :
+    Algebra.{u, w} R A sR sA :=
+  Algebra.ofModule'.{u, w} R A sR sA m
+    (fun r : R => fun x : A =>
+      Eq.trans.{(w + 1)} A (mulA (smul r oneA) x) (smul r (mulA oneA x)) (smul r x)
+        (h₁ r oneA x)
+        (congrArg.{(w + 1), (w + 1)} A A (mulA oneA x) x (smul r)
+          (one_mul.{w} A mulOneClassA x)))
+    (fun r : R => fun x : A =>
+      Eq.trans.{(w + 1)} A (mulA x (smul r oneA)) (smul r (mulA x oneA)) (smul r x)
+        (h₂ r x oneA)
+        (congrArg.{(w + 1), (w + 1)} A A (mulA x oneA) x (smul r)
+          (mul_one.{w} A mulOneClassA x)))
+end_def
 
 -- We'll later use this to show `Algebra ℤ M` is a subsingleton.
+explicit_ext
 /-- To prove two algebra structures on a fixed `[CommSemiring R] [Semiring A]` agree,
 it suffices to check the `algebraMap`s agree.
 -/
-@[ext]
-theorem algebra_ext {R : Type*} [CommSemiring R] {A : Type*} [Semiring A] (P Q : Algebra R A)
-    (h : ∀ r : R, (haveI := P; algebraMap R A r) = haveI := Q; algebraMap R A r) :
-    P = Q := by
-  replace h : P.algebraMap = Q.algebraMap := DFunLike.ext _ _ h
-  have h' : (haveI := P; (· • ·) : R → A → A) = (haveI := Q; (· • ·) : R → A → A) := by
-    funext r a
-    rw [P.smul_def', Q.smul_def', h]
-  rcases P with @⟨⟨P⟩⟩
-  congr
+algebra_ext.{u_1, u_2}
+    {R : Type u_1} [_ as sR : CommSemiring.{u_1} R]
+    {A : Type u_2} [_ as sA : Semiring.{u_2} A]
+    let alg := Algebra.{u_1, u_2} R A sR sA;
+    (P : alg) (Q : alg)
+    let opsR := Semiring.toNonAssocSemiring.{u_1} R (CommSemiring.toSemiring.{u_1} R sR);
+    let opsA := Semiring.toNonAssocSemiring.{u_2} A sA;
+    let hom := RingHom.{u_1, u_2} R A opsR opsA;
+    let fnLike := RingHom.instFunLike.{u_1, u_2} R A opsR opsA;
+    let applyMap := DFunLike.coe.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)}
+      hom R (fun x : R => A) fnLike;
+    let pMap := Algebra.algebraMap.{u_1, u_2} R A sR sA P;
+    let qMap := Algebra.algebraMap.{u_1, u_2} R A sR sA Q;
+    (h : ∀ r : R, Eq.{(u_2 + 1)} A (applyMap pMap r) (applyMap qMap r))
+    let smulTy := SMul.{u_1, u_2} R A;
+    let pSm := Algebra.toSMul.{u_1, u_2} R A sR sA P;
+    let qSm := Algebra.toSMul.{u_1, u_2} R A sR sA Q;
+    let endo := ∀ x : A, A;
+    let action := ∀ r : R, endo;
+    let act := fun sm : smulTy => fun r : R => fun x : A =>
+      HSMul.hSMul.{u_1, u_2, u_2} R A A (instHSMul.{u_1, u_2} R A sm) r x;
+    let mulInst := instHMul.{u_2} A (Distrib.toMul.{u_2} A (instDistribOfSemiring.{u_2} A sA));
+    let mul := HMul.hMul.{u_2, u_2, u_2} A A A mulInst;
+    let imageMul := fun map : hom => fun r : R => fun x : A => mul (applyMap map r) x;
+    let commutes := fun map : hom => ∀ r : R, ∀ x : A,
+      Eq.{(u_2 + 1)} A (imageMul map r x) (mul x (applyMap map r));
+    let agrees := fun sm : smulTy => fun map : hom => ∀ r : R, ∀ x : A,
+      Eq.{(u_2 + 1)} A (act sm r x) (imageMul map r x);
+    let family := fun sm : smulTy => fun map : hom =>
+      ∀ h1 : commutes map, ∀ h2 : agrees sm map,
+        Eq.{(max (u_1 + 1) (u_2 + 1))} alg P
+          (Algebra.mk.{u_1, u_2} R A sR sA sm map h1 h2); :
+    Eq.{(max (u_1 + 1) (u_2 + 1))} alg P Q :=
+  (Eq.ndrec.{0, (max (u_1 + 1) (u_2 + 1))}
+    smulTy pSm (fun sm : smulTy => family sm qMap)
+    (Eq.ndrec.{0, (max (u_1 + 1) (u_2 + 1))}
+      hom pMap (fun map : hom => family pSm map)
+      (fun h1 : commutes pMap => fun h2 : agrees pSm pMap =>
+        Eq.refl.{(max (u_1 + 1) (u_2 + 1))} alg P)
+      qMap
+      (DFunLike.ext.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)}
+        hom R (fun x : R => A) fnLike pMap qMap h))
+    qSm
+    (congrArg.{(max (u_1 + 1) (u_2 + 1)), (max (u_1 + 1) (u_2 + 1))}
+      action smulTy (act pSm) (act qSm)
+      (SMul.mk.{u_1, u_2} R A)
+      (funext.{(u_1 + 1), (u_2 + 1)}
+        R (fun r : R => endo) (act pSm) (act qSm)
+        (fun r : R =>
+          funext.{(u_2 + 1), (u_2 + 1)}
+            A (fun x : A => A) (act pSm r) (act qSm r)
+            (fun x : A =>
+              Eq.trans.{(u_2 + 1)} A (act pSm r x) (imageMul pMap r x) (act qSm r x)
+                (Algebra.smul_def'.{u_1, u_2} R A sR sA P r x)
+                (Eq.trans.{(u_2 + 1)} A
+                  (imageMul pMap r x) (imageMul qMap r x) (act qSm r x)
+                  (congrArg.{(u_2 + 1), (u_2 + 1)} A A
+                    (applyMap pMap r) (applyMap qMap r) (fun a : A => mul a x) (h r))
+                  (Eq.symm.{(u_2 + 1)} A (act qSm r x) (imageMul qMap r x)
+                    (Algebra.smul_def'.{u_1, u_2} R A sR sA Q r x))))))))
+    (Algebra.commutes'.{u_1, u_2} R A sR sA Q)
+    (Algebra.smul_def'.{u_1, u_2} R A sR sA Q)
+end_theorem
 
+explicit_theorem
+/-- Algebra structures agree exactly when their structure maps agree pointwise. -/
+protected algebra_ext_iff.{u_1, u_2}
+    {R : Type u_1} [_ as sR : CommSemiring.{u_1} R]
+    {A : Type u_2} [_ as sA : Semiring.{u_2} A]
+    let alg := Algebra.{u_1, u_2} R A sR sA;
+    {P : alg} {Q : alg}
+    let opsR := Semiring.toNonAssocSemiring.{u_1} R (CommSemiring.toSemiring.{u_1} R sR);
+    let opsA := Semiring.toNonAssocSemiring.{u_2} A sA;
+    let hom := RingHom.{u_1, u_2} R A opsR opsA;
+    let fnLike := RingHom.instFunLike.{u_1, u_2} R A opsR opsA;
+    let applyMap := DFunLike.coe.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)}
+      hom R (fun x : R => A) fnLike;
+    let pMap := Algebra.algebraMap.{u_1, u_2} R A sR sA P;
+    let qMap := Algebra.algebraMap.{u_1, u_2} R A sR sA Q;
+    let pointwise := ∀ r : R, Eq.{(u_2 + 1)} A (applyMap pMap r) (applyMap qMap r); :
+    Iff (Eq.{(max (u_1 + 1) (u_2 + 1))} alg P Q) pointwise :=
+  Iff.intro (Eq.{(max (u_1 + 1) (u_2 + 1))} alg P Q) pointwise
+    (fun h : Eq.{(max (u_1 + 1) (u_2 + 1))} alg P Q => fun r : R =>
+      congrArg.{(max (u_1 + 1) (u_2 + 1)), (u_2 + 1)} alg A P Q
+        (fun X : alg => applyMap (Algebra.algebraMap.{u_1, u_2} R A sR sA X) r) h)
+    (fun h : pointwise => Algebra.algebra_ext.{u_1, u_2} R sR A sA P Q h)
+end_theorem
+
+explicit_theorem
 /-- An auxiliary lemma used to prove theorems of the form
 `RingHom.X (algebraMap R S) ↔ Algebra.X R S`. -/
-lemma _root_.toAlgebra_algebraMap [Algebra R S] :
-    (algebraMap R S).toAlgebra = ‹_› :=
-  algebra_ext _ _ fun _ ↦ rfl
+_root_.toAlgebra_algebraMap.{u, v} {R : Type u} {S : Type v}
+    [_ as sR : CommSemiring.{u} R] [_ as sS : CommSemiring.{v} S]
+    let semiringS := CommSemiring.toSemiring.{v} S sS;
+    let alg := Algebra.{u, v} R S sR semiringS;
+    [_ as original : alg]
+    let opsR := Semiring.toNonAssocSemiring.{u} R (CommSemiring.toSemiring.{u} R sR);
+    let opsS := Semiring.toNonAssocSemiring.{v} S semiringS;
+    let map := Algebra.algebraMap.{u, v} R S sR semiringS;
+    let induced := RingHom.toAlgebra.{u, v} R S sR sS (map original);
+    let applyMap := DFunLike.coe.{(max (u + 1) (v + 1)), (u + 1), (v + 1)}
+      (RingHom.{u, v} R S opsR opsS) R (fun x : R => S)
+      (RingHom.instFunLike.{u, v} R S opsR opsS) (map induced); :
+    Eq.{(max (u + 1) (v + 1))} alg induced original :=
+  Algebra.algebra_ext.{u, v} R sR S semiringS induced original
+    (fun x : R => rfl.{(v + 1)} S (applyMap x))
+end_theorem
 
 -- see Note [lower instance priority]
 explicit_instance computable (priority := 200) toModule.{u_1, u_2}
@@ -625,43 +881,151 @@ _root_.smul_algebraMap.{u, w, u_1} {R : Type u} {A : Type w}
         (Eq.symm.{(w + 1)} A mapped smulOne mapEqSmul)))
 end_theorem
 
-section compHom
-
-variable (A) (f : S →+* R)
-
+explicit_abbrev
 /--
 Compose an `Algebra` with a `RingHom`, with action `f s • m`.
 
 This is the algebra version of `Module.compHom`.
 -/
-abbrev compHom : Algebra S A where
-  __ := Module.compHom A f
-  algebraMap := (algebraMap R A).comp f
-  commutes' _ _ := Algebra.commutes _ _
-  smul_def' _ _ := Algebra.smul_def _ _
+compHom.{u, v, w} {R : Type u} {S : Type v} (A : Type w)
+    [_ as sR : CommSemiring.{u} R] [_ as sS : CommSemiring.{v} S]
+    [_ as sA : Semiring.{w} A] [_ as algR : Algebra.{u, w} R A sR sA]
+    let semiringR := CommSemiring.toSemiring.{u} R sR;
+    let semiringS := CommSemiring.toSemiring.{v} S sS;
+    let opsR := Semiring.toNonAssocSemiring.{u} R semiringR;
+    let opsS := Semiring.toNonAssocSemiring.{v} S semiringS;
+    let opsA := Semiring.toNonAssocSemiring.{w} A sA;
+    let homSR := RingHom.{v, u} S R opsS opsR;
+    (f : homSR)
+    let addA := Semiring.toAddCommMonoid.{w} A sA;
+    let moduleR := Algebra.toModule.{u, w} R A sR sA algR;
+    let moduleS := Module.compHom.{u, v, w} R S A semiringR addA moduleR semiringS f;
+    let monoidS := Semiring.toMonoid.{v} S semiringS;
+    let semigroupS := Monoid.toSemigroup.{v} S monoidS;
+    let distribAction := Module.toDistribMulAction.{v, w} S A semiringS addA moduleS;
+    let mulAction := DistribMulAction.toMulAction.{v, w}
+      S A monoidS (AddCommMonoid.toAddMonoid.{w} A addA) distribAction;
+    let semigroupAction := MulAction.toSemigroupAction.{v, w} S A monoidS mulAction;
+    let smulS := SemigroupAction.toSMul.{v, w} S A semigroupS semigroupAction;
+    let mapR := Algebra.algebraMap.{u, w} R A sR sA algR;
+    let mapS := RingHom.comp.{v, u, w} S R A opsS opsR opsA mapR f;
+    let applyF := DFunLike.coe.{(max (u + 1) (v + 1)), (v + 1), (u + 1)}
+      homSR S (fun x : S => R) (RingHom.instFunLike.{v, u} S R opsS opsR) f; :
+    Algebra.{v, w} S A sS sA :=
+  Algebra.mk.{v, w} S A sS sA smulS mapS
+    (fun s : S => fun x : A => Algebra.commutes.{u, w} R A sR sA algR (applyF s) x)
+    (fun s : S => fun x : A => Algebra.smul_def.{u, w} R A sR sA algR (applyF s) x)
+end_def
 
-theorem compHom_smul_def (s : S) (x : A) :
-    letI := compHom A f
-    s • x = f s • x := rfl
+explicit_theorem
+compHom_smul_def.{u, v, w} {R : Type u} {S : Type v} (A : Type w)
+    [_ as sR : CommSemiring.{u} R] [_ as sS : CommSemiring.{v} S]
+    [_ as sA : Semiring.{w} A] [_ as algR : Algebra.{u, w} R A sR sA]
+    let semiringR := CommSemiring.toSemiring.{u} R sR;
+    let semiringS := CommSemiring.toSemiring.{v} S sS;
+    let opsR := Semiring.toNonAssocSemiring.{u} R semiringR;
+    let opsS := Semiring.toNonAssocSemiring.{v} S semiringS;
+    let homSR := RingHom.{v, u} S R opsS opsR;
+    (f : homSR)
+    let algS := Algebra.compHom.{u, v, w} R S A sR sS sA algR f;
+    let smulS := instHSMul.{v, w} S A (Algebra.toSMul.{v, w} S A sS sA algS);
+    let smulR := instHSMul.{u, w} R A (Algebra.toSMul.{u, w} R A sR sA algR);
+    let applyF := DFunLike.coe.{(max (u + 1) (v + 1)), (v + 1), (u + 1)}
+      homSR S (fun x : S => R) (RingHom.instFunLike.{v, u} S R opsS opsR) f;
+    (s : S) (x : A) :
+    Eq.{(w + 1)} A (HSMul.hSMul.{v, w, w} S A A smulS s x)
+      (HSMul.hSMul.{u, w, w} R A A smulR (applyF s) x) :=
+  rfl.{(w + 1)} A (HSMul.hSMul.{v, w, w} S A A smulS s x)
+end_theorem
 
-theorem compHom_algebraMap_eq :
-    letI := compHom A f
-    algebraMap S A = (algebraMap R A).comp f := rfl
+explicit_theorem
+compHom_algebraMap_eq.{u, v, w} {R : Type u} {S : Type v} (A : Type w)
+    [_ as sR : CommSemiring.{u} R] [_ as sS : CommSemiring.{v} S]
+    [_ as sA : Semiring.{w} A] [_ as algR : Algebra.{u, w} R A sR sA]
+    let semiringR := CommSemiring.toSemiring.{u} R sR;
+    let semiringS := CommSemiring.toSemiring.{v} S sS;
+    let opsR := Semiring.toNonAssocSemiring.{u} R semiringR;
+    let opsS := Semiring.toNonAssocSemiring.{v} S semiringS;
+    let opsA := Semiring.toNonAssocSemiring.{w} A sA;
+    (f : RingHom.{v, u} S R opsS opsR)
+    let algS := Algebra.compHom.{u, v, w} R S A sR sS sA algR f;
+    let mapS := Algebra.algebraMap.{v, w} S A sS sA algS;
+    let mapR := Algebra.algebraMap.{u, w} R A sR sA algR;
+    let homSA := RingHom.{v, w} S A opsS opsA; :
+    Eq.{(max (v + 1) (w + 1))} homSA mapS
+      (RingHom.comp.{v, u, w} S R A opsS opsR opsA mapR f) :=
+  rfl.{(max (v + 1) (w + 1))} homSA mapS
+end_theorem
 
-theorem compHom_algebraMap_apply (s : S) :
-    letI := compHom A f
-    algebraMap S A s = (algebraMap R A) (f s) := rfl
+explicit_theorem
+compHom_algebraMap_apply.{u, v, w} {R : Type u} {S : Type v} (A : Type w)
+    [_ as sR : CommSemiring.{u} R] [_ as sS : CommSemiring.{v} S]
+    [_ as sA : Semiring.{w} A] [_ as algR : Algebra.{u, w} R A sR sA]
+    let semiringR := CommSemiring.toSemiring.{u} R sR;
+    let semiringS := CommSemiring.toSemiring.{v} S sS;
+    let opsR := Semiring.toNonAssocSemiring.{u} R semiringR;
+    let opsS := Semiring.toNonAssocSemiring.{v} S semiringS;
+    let opsA := Semiring.toNonAssocSemiring.{w} A sA;
+    let homSR := RingHom.{v, u} S R opsS opsR;
+    (f : homSR)
+    let algS := Algebra.compHom.{u, v, w} R S A sR sS sA algR f;
+    let homSA := RingHom.{v, w} S A opsS opsA;
+    let homRA := RingHom.{u, w} R A opsR opsA;
+    let mapS := DFunLike.coe.{(max (v + 1) (w + 1)), (v + 1), (w + 1)}
+      homSA S (fun x : S => A) (RingHom.instFunLike.{v, w} S A opsS opsA)
+      (Algebra.algebraMap.{v, w} S A sS sA algS);
+    let mapR := DFunLike.coe.{(max (u + 1) (w + 1)), (u + 1), (w + 1)}
+      homRA R (fun x : R => A) (RingHom.instFunLike.{u, w} R A opsR opsA)
+      (Algebra.algebraMap.{u, w} R A sR sA algR);
+    let applyF := DFunLike.coe.{(max (u + 1) (v + 1)), (v + 1), (u + 1)}
+      homSR S (fun x : S => R) (RingHom.instFunLike.{v, u} S R opsS opsR) f;
+    (s : S) : Eq.{(w + 1)} A (mapS s) (mapR (applyF s)) :=
+  rfl.{(w + 1)} A (mapS s)
+end_theorem
 
-end compHom
-
-
-variable (R A)
-
+explicit_def computable
 /-- The canonical ring homomorphism `algebraMap R A : R →+* A` for any `R`-algebra `A`,
 packaged as an `R`-linear map.
 -/
-protected def linearMap : R →ₗ[R] A :=
-  { algebraMap R A with map_smul' := fun x y => by simp [Algebra.smul_def] }
+@[expose] protected linearMap.{u, w} (R : Type u) (A : Type w)
+    [_ as sR : CommSemiring.{u} R] [_ as sA : Semiring.{w} A]
+    [_ as algebra : Algebra.{u, w} R A sR sA]
+    let semiringR := CommSemiring.toSemiring.{u} R sR;
+    let opsR := Semiring.toNonAssocSemiring.{u} R semiringR;
+    let opsA := Semiring.toNonAssocSemiring.{w} A sA;
+    let addR := Semiring.toAddCommMonoid.{u} R semiringR;
+    let addA := Semiring.toAddCommMonoid.{w} A sA;
+    let moduleR := Semiring.toModule.{u} R semiringR;
+    let moduleA := Algebra.toModule.{u, w} R A sR sA algebra;
+    let scalarId := RingHom.id.{u} R opsR;
+    let hom := RingHom.{u, w} R A opsR opsA;
+    let src := Algebra.algebraMap.{u, w} R A sR sA algebra;
+    let codomain := fun _r : R => A;
+    let map := DFunLike.coe.{(max (u + 1) (w + 1)), (u + 1), (w + 1)}
+      hom R codomain (RingHom.instFunLike.{u, w} R A opsR opsA) src;
+    let plusR := AddCommMagma.toAdd.{u} R
+      (AddCommSemigroup.toAddCommMagma.{u} R
+        (AddCommMonoid.toAddCommSemigroup.{u} R addR));
+    let plusA := AddCommMagma.toAdd.{w} A
+      (AddCommSemigroup.toAddCommMagma.{w} A
+        (AddCommMonoid.toAddCommSemigroup.{w} A addA));
+    let mulR := Mul.mul.{u} R
+      (Distrib.toMul.{u} R (instDistribOfSemiring.{u} R semiringR));
+    let mulA := Mul.mul.{w} A
+      (Distrib.toMul.{w} A (instDistribOfSemiring.{w} A sA));
+    let smulA := SMul.smul.{u, w} R A (Algebra.toSMul.{u, w} R A sR sA algebra); :
+    LinearMap.{u, u, u, w}
+      R R semiringR semiringR scalarId R A addR addA moduleR moduleA :=
+  LinearMap.mk.{u, u, u, w}
+    R R semiringR semiringR scalarId R A addR addA moduleR moduleA
+    (AddHom.mk.{u, w} R A plusR plusA map
+      (RingHom.map_add.{u, w} R A opsR opsA src))
+    (fun x : R => fun y : R =>
+      Eq.trans.{(w + 1)} A (map (mulR x y)) (mulA (map x) (map y)) (smulA x (map y))
+        (RingHom.map_mul.{u, w} R A opsR opsA src x y)
+        (Eq.symm.{(w + 1)} A (smulA x (map y)) (mulA (map x) (map y))
+          (Algebra.smul_def.{u, w} R A sR sA algebra x (map y))))
+end_def
 
 @[inherit_doc] scoped[RingTheory.LinearMap] notation "η" => Algebra.linearMap _ _
 @[inherit_doc] scoped[RingTheory.LinearMap] notation "η[" R "]" => Algebra.linearMap R _
@@ -720,13 +1084,24 @@ coe_linearMap.{u, w} (R : Type u) (A : Type w)
 end_theorem
 
 -- see Note [higher instance priority]
+-- We supply `toSMul` directly because `RingHom.id` is not reducible and cannot
+-- be made so without a significant performance hit.
+-- see library note [reducible non-instances].
+explicit_instance computable
 /-- The identity map inducing an `Algebra` structure. -/
-instance (priority := 1100) id : Algebra R R where
-  -- We override `toFun` and `toSMul` because `RingHom.id` is not reducible and cannot
-  -- be made so without a significant performance hit.
-  -- see library note [reducible non-instances].
-  toSMul := instSMulOfMul
-  __ := (RingHom.id R).toAlgebra
+(priority := 1100) id.{u} (R : Type u) [_ as sR : CommSemiring.{u} R]
+    let semiringR := CommSemiring.toSemiring.{u} R sR;
+    let opsR := Semiring.toNonAssocSemiring.{u} R semiringR;
+    let scalarId := RingHom.id.{u} R opsR;
+    let spread := RingHom.toAlgebra.{u, u} R R sR sR scalarId;
+    let smul := instSMulOfMul.{u} R
+      (Distrib.toMul.{u} R (instDistribOfSemiring.{u} R semiringR)); :
+    Algebra.{u, u} R R sR semiringR :=
+  Algebra.mk.{u, u} R R sR semiringR smul
+    (Algebra.algebraMap.{u, u} R R sR semiringR spread)
+    (Algebra.commutes.{u, u} R R sR semiringR spread)
+    (Algebra.smul_def.{u, u} R R sR semiringR spread)
+end_theorem
 
 explicit_theorem @[simp]
 linearMap_self.{u} (R : Type u) [sR : CommSemiring.{u} R]
@@ -744,8 +1119,6 @@ linearMap_self.{u} (R : Type u) [sR : CommSemiring.{u} R]
     Eq.{(u + 1)} linearHom linear linearId :=
   rfl.{(u + 1)} linearHom linear
 end_theorem
-
-variable {R A}
 
 explicit_theorem @[simp]
 algebraMap_self.{u} {R : Type u} [sR : CommSemiring.{u} R]
@@ -770,30 +1143,122 @@ algebraMap_self_apply.{u} {R : Type u} [sR : CommSemiring.{u} R]
   rfl.{(u + 1)} R (map x)
 end_theorem
 
-end Semiring
-
 end Algebra
 
-section algebraMap
+explicit_theorem
+algebraMap.smul.{u_1, u_2, u_3}
+    {A : Type u_1} {B : Type u_2} (a : A) (b : B) (C : Type u_3)
+    [_ as smAB : SMul.{u_1, u_2} A B]
+    [_ as sB : CommSemiring.{u_2} B]
+    [_ as sC : Semiring.{u_3} C]
+    [_ as alg : Algebra.{u_2, u_3} B C sB sC]
+    [_ as smAC : SMul.{u_1, u_3} A C]
+    let smBC := Algebra.toSMul.{u_2, u_3} B C sB sC alg;
+    [_ as tower : IsScalarTower.{u_1, u_2, u_3} A B C smAB smBC smAC]
+    let opsB := Semiring.toNonAssocSemiring.{u_2} B (CommSemiring.toSemiring.{u_2} B sB);
+    let opsC := Semiring.toNonAssocSemiring.{u_3} C sC;
+    let hom := RingHom.{u_2, u_3} B C opsB opsC;
+    let map := DFunLike.coe.{(max (u_2 + 1) (u_3 + 1)), (u_2 + 1), (u_3 + 1)}
+      hom B (fun x : B => C) (RingHom.instFunLike.{u_2, u_3} B C opsB opsC)
+      (Algebra.algebraMap.{u_2, u_3} B C sB sC alg);
+    let smulAB := HSMul.hSMul.{u_1, u_2, u_2} A B B (instHSMul.{u_1, u_2} A B smAB);
+    let smulAC := HSMul.hSMul.{u_1, u_3, u_3} A C C (instHSMul.{u_1, u_3} A C smAC);
+    let smulBC := HSMul.hSMul.{u_2, u_3, u_3} B C C (instHSMul.{u_2, u_3} B C smBC);
+    let one := OfNat.ofNat.{u_3} C 1 (One.toOfNat1.{u_3} C (AddMonoidWithOne.toOne.{u_3} C
+      (AddCommMonoidWithOne.toAddMonoidWithOne.{u_3} C
+        (NonAssocSemiring.toAddCommMonoidWithOne.{u_3} C opsC))));
+    let ab := smulAB a b; :
+    Eq.{(u_3 + 1)} C (map ab) (smulAC a (map b)) :=
+  Eq.trans.{(u_3 + 1)} C (map ab) (smulBC ab one) (smulAC a (map b))
+    (Algebra.algebraMap_eq_smul_one.{u_2, u_3} B C sB sC alg ab)
+    (Eq.trans.{(u_3 + 1)} C (smulBC ab one) (smulAC a (smulBC b one)) (smulAC a (map b))
+      (IsScalarTower.smul_assoc.{u_1, u_2, u_3} A B C smAB smBC smAC tower a b one)
+      (congrArg.{(u_3 + 1), (u_3 + 1)} C C (smulBC b one) (map b)
+        (fun x : C => smulAC a x)
+        (Eq.symm.{(u_3 + 1)} C (map b) (smulBC b one)
+          (Algebra.algebraMap_eq_smul_one.{u_2, u_3} B C sB sC alg b))))
+end_theorem
 
-variable {A B : Type*} (a : A) (b : B) (C : Type*)
-  [SMul A B] [CommSemiring B] [Semiring C] [Algebra B C]
+explicit_theorem
+algebraMap.smul'.{u_1, u_2, u_3}
+    {A : Type u_1} {B : Type u_2} (a : A) (b : B) (C : Type u_3)
+    [_ as smAB : SMul.{u_1, u_2} A B]
+    [_ as sB : CommSemiring.{u_2} B]
+    [_ as sC : Semiring.{u_3} C]
+    [_ as alg : Algebra.{u_2, u_3} B C sB sC]
+    [_ as mA : Monoid.{u_1} A]
+    let mC := Semiring.toMonoid.{u_3} C sC;
+    [_ as act : MulDistribMulAction.{u_1, u_3} A C mA mC]
+    let smAC := SemigroupAction.toSMul.{u_1, u_3} A C (Monoid.toSemigroup.{u_1} A mA)
+      (MulAction.toSemigroupAction.{u_1, u_3} A C mA
+        (MulDistribMulAction.toMulAction.{u_1, u_3} A C mA mC act));
+    let smBC := Algebra.toSMul.{u_2, u_3} B C sB sC alg;
+    [_ as distrib : SMulDistribClass.{u_1, u_2, u_3} A B C smAB smAC smBC]
+    let opsB := Semiring.toNonAssocSemiring.{u_2} B (CommSemiring.toSemiring.{u_2} B sB);
+    let opsC := Semiring.toNonAssocSemiring.{u_3} C sC;
+    let hom := RingHom.{u_2, u_3} B C opsB opsC;
+    let map := DFunLike.coe.{(max (u_2 + 1) (u_3 + 1)), (u_2 + 1), (u_3 + 1)}
+      hom B (fun x : B => C) (RingHom.instFunLike.{u_2, u_3} B C opsB opsC)
+      (Algebra.algebraMap.{u_2, u_3} B C sB sC alg);
+    let smulAB := HSMul.hSMul.{u_1, u_2, u_2} A B B (instHSMul.{u_1, u_2} A B smAB);
+    let smulAC := HSMul.hSMul.{u_1, u_3, u_3} A C C (instHSMul.{u_1, u_3} A C smAC);
+    let smulBC := HSMul.hSMul.{u_2, u_3, u_3} B C C (instHSMul.{u_2, u_3} B C smBC);
+    let one := OfNat.ofNat.{u_3} C 1 (One.toOfNat1.{u_3} C (AddMonoidWithOne.toOne.{u_3} C
+      (AddCommMonoidWithOne.toAddMonoidWithOne.{u_3} C
+        (NonAssocSemiring.toAddCommMonoidWithOne.{u_3} C opsC))));
+    let ab := smulAB a b;
+    let scaledOne := smulBC ab one;
+    let scaledAction := smulBC ab (smulAC a one);
+    let outerAction := smulAC a (smulBC b one); :
+    Eq.{(u_3 + 1)} C (map ab) (smulAC a (map b)) :=
+  Eq.trans.{(u_3 + 1)} C (map ab) scaledOne (smulAC a (map b))
+    (Algebra.algebraMap_eq_smul_one.{u_2, u_3} B C sB sC alg ab)
+    (Eq.trans.{(u_3 + 1)} C scaledOne scaledAction (smulAC a (map b))
+      (congrArg.{(u_3 + 1), (u_3 + 1)} C C one (smulAC a one)
+        (fun x : C => smulBC ab x)
+        (Eq.symm.{(u_3 + 1)} C (smulAC a one) one
+          (MulDistribMulAction.smul_one.{u_1, u_3} A C mA mC act a)))
+      (Eq.trans.{(u_3 + 1)} C scaledAction outerAction (smulAC a (map b))
+        (Eq.symm.{(u_3 + 1)} C outerAction scaledAction
+          (SMulDistribClass.smul_distrib_smul.{u_1, u_2, u_3}
+            A B C smAB smAC smBC distrib a b one))
+        (congrArg.{(u_3 + 1), (u_3 + 1)} C C (smulBC b one) (map b)
+          (fun x : C => smulAC a x)
+          (Eq.symm.{(u_3 + 1)} C (map b) (smulBC b one)
+            (Algebra.algebraMap_eq_smul_one.{u_2, u_3} B C sB sC alg b)))))
+end_theorem
 
-theorem algebraMap.smul [SMul A C] [IsScalarTower A B C] :
-    algebraMap B C (a • b) = a • (algebraMap B C b) := by
-  simp [Algebra.algebraMap_eq_smul_one]
-
-theorem algebraMap.smul' [Monoid A] [MulDistribMulAction A C] [SMulDistribClass A B C] :
-    algebraMap B C (a • b) = a • (algebraMap B C b) := by
-  simp [Algebra.algebraMap_eq_smul_one, smul_distrib_smul]
-
-end algebraMap
-
-attribute [local instance] IsUnital.toSemiring in
+explicit_abbrev noncomputable
 /-- A unital non-unital algebra is an algebra.
 
 This constructor is primarily intended to be used within proofs since it creates bad definitional
 equalities. -/
-noncomputable abbrev IsUnital.toAlgebra {R A : Type*} [CommSemiring R] [NonUnitalSemiring A]
-    [Module R A] [IsScalarTower R A A] [SMulCommClass R A A] [IsUnital A] : Algebra R A :=
-  .ofModule smul_mul_assoc mul_smul_comm
+IsUnital.toAlgebra.{u_1, u_2}
+    {R : Type u_1} {A : Type u_2}
+    [_ as sR : CommSemiring.{u_1} R]
+    [_ as sA : NonUnitalSemiring.{u_2} A]
+    let semiringR := CommSemiring.toSemiring.{u_1} R sR;
+    let opsA := NonUnitalSemiring.toNonUnitalNonAssocSemiring.{u_2} A sA;
+    let addA := NonUnitalNonAssocSemiring.toAddCommMonoid.{u_2} A opsA;
+    [_ as m : Module.{u_1, u_2} R A semiringR addA]
+    let addMonoidA := AddCommMonoid.toAddMonoid.{u_2} A addA;
+    let addZeroClass := AddMonoid.toAddZeroClass.{u_2} A addMonoidA;
+    let addZero := AddZeroClass.toAddZero.{u_2} A addZeroClass;
+    let zero := AddZero.toZero.{u_2} A addZero;
+    let monoidR := Semiring.toMonoid.{u_1} R semiringR;
+    let distribAction := Module.toDistribMulAction.{u_1, u_2} R A semiringR addA m;
+    let distribSmul := DistribMulAction.toDistribSMul.{u_1, u_2}
+      R A monoidR addMonoidA distribAction;
+    let smulZero := DistribSMul.toSMulZeroClass.{u_1, u_2} R A addZeroClass distribSmul;
+    let smul := SMulZeroClass.toSMul.{u_1, u_2} R A zero smulZero;
+    let distrib := NonUnitalNonAssocSemiring.toDistrib.{u_2} A opsA;
+    let mul := Distrib.toMul.{u_2} A distrib;
+    let smAA := instSMulOfMul.{u_2} A mul;
+    [_ as tower : IsScalarTower.{u_1, u_2, u_2} R A A smul smAA smul]
+    [_ as comm : SMulCommClass.{u_1, u_2, u_2} R A A smul smAA]
+    [_ as unit : IsUnital.{u_2} A mul] :
+    Algebra.{u_1, u_2} R A sR (IsUnital.toSemiring.{u_2} A sA unit) :=
+  Algebra.ofModule.{u_1, u_2} R A sR (IsUnital.toSemiring.{u_2} A sA unit) m
+    (smul_mul_assoc.{u_1, u_2} R A mul smul tower)
+    (mul_smul_comm.{u_1, u_2} R A mul smul comm)
+end_def

@@ -79,6 +79,60 @@ run_cmd do
 
 end LiveInterface
 
+section AlgebraComposition
+
+variable {R S A : Type*} [CommSemiring R] [CommSemiring S] [Semiring A] [Algebra R A]
+  (f : S →+* R)
+
+-- Restrict the given scalar action along f, retaining the action even when another
+-- S-algebra structure is available locally.
+example [Algebra S A] (s : S) (x : A) :
+    (Algebra.compHom A f).toSMul.smul s x = f s • x :=
+  Algebra.compHom_smul_def A f s x
+
+example : (Algebra.compHom A f).algebraMap = (algebraMap R A).comp f :=
+  Algebra.compHom_algebraMap_eq A f
+
+example (s : S) : (Algebra.compHom A f).algebraMap s = algebraMap R A (f s) :=
+  Algebra.compHom_algebraMap_apply A f s
+
+open scoped RingTheory.LinearMap in
+example (r : R) : (η[R] : R →ₗ[R] A) r = algebraMap R A r := rfl
+
+example (x y : R) : (Algebra.id R).toSMul.smul x y = x * y := rfl
+
+example (P Q : Algebra R A) (h : ∀ r, P.algebraMap r = Q.algebraMap r) : P = Q := by
+  ext r
+  exact h r
+
+example (P Q : Algebra R A) : P = Q ↔ ∀ r, P.algebraMap r = Q.algebraMap r :=
+  Algebra.algebra_ext_iff
+
+/-- info: 42 -/
+#guard_msgs in
+#eval (Algebra.compHom Nat (RingHom.id Nat)).toSMul.smul 6 7
+
+run_cmd do
+  let env ← getEnv
+  for n in [``Algebra.compHom, ``RingHom.toAlgebra, ``RingHom.toAlgebra',
+      ``Algebra.ofModule, ``Algebra.ofModule', ``IsUnital.toAlgebra] do
+    let some (.defnInfo d) := env.find? n |
+      throwError "missing public abbreviation {n}"
+    unless d.hints == .abbrev && getReducibilityStatusCore env n == .reducible &&
+        isNoncomputable env n == (n == ``IsUnital.toAlgebra) && !Meta.isInstanceCore env n do
+      throwError "changed abbreviation metadata for {n}"
+  let some entry := (Meta.instanceExtension.getState env).instanceNames.find? ``Algebra.id |
+    throwError "missing identity algebra"
+  unless isProtected env ``Algebra.algebra_ext_iff do
+    throwError "the companion equivalence lost protected visibility"
+  unless entry.priority == 1100 && entry.attrKind == .global &&
+      getReducibilityStatusCore env ``Algebra.id == .instanceReducible &&
+      isProtected env ``Algebra.linearMap && !isNoncomputable env ``Algebra.linearMap &&
+      getReducibilityStatusCore env ``Algebra.linearMap == .semireducible do
+    throwError "changed algebra registration or linear map visibility"
+
+end AlgebraComposition
+
 section ExplicitTheoremInterface
 
 local instance (priority := high) zeroRatCast : RatCast ℚ := ⟨fun _ ↦ 0⟩

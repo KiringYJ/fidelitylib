@@ -100,17 +100,26 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
             with self.assertRaisesRegex(GateError, "cast captures: missing keys"):
                 check_cast_handoff(report)
 
-    def test_algebra_module_instance_keeps_its_proofs_in_one_checked_body(self) -> None:
+    def test_algebra_declarations_keep_their_proofs_in_the_checked_bodies(self) -> None:
         with tempfile.TemporaryDirectory(prefix="priority-algebra-module-") as temporary:
             observed = self.replay_module("Mathlib/Algebra/Algebra/Defs.lean", Path(temporary))
         self.assertEqual(observed["errors"], [])
-        name = "Algebra.toModule"
-        instance, = (item for item in observed["producers"] if item["declaration"] == name)
-        command = instance["command"]
-        for field in ("producers", "producer_verdicts"):
-            self.assertEqual([item for item in observed[field] if item["command"] == command], [instance])
-        verdict, = (row for row in observed["command_verdicts"] if row["key"] == command)
-        self.assertEqual(verdict["coverage"], "no-choice")
+        for name in (
+            "Algebra.toModule", "Algebra.compHom", "Algebra.compHom_smul_def",
+            "Algebra.compHom_algebraMap_eq", "Algebra.compHom_algebraMap_apply",
+            "Algebra.linearMap", "Algebra.id", "RingHom.toAlgebra'", "RingHom.toAlgebra",
+            "RingHom.smul_toAlgebra'", "RingHom.smul_toAlgebra", "toAlgebra_algebraMap",
+            "Algebra.ofModule'", "Algebra.ofModule", "algebraMap.smul", "algebraMap.smul'",
+            "IsUnital.toAlgebra", "Algebra.algebra_ext", "Algebra.algebra_ext_iff",
+        ):
+            with self.subTest(declaration=name):
+                output, = (item for item in observed["producers"] if item["declaration"] == name)
+                command = output["command"]
+                for field in ("producers", "producer_verdicts"):
+                    siblings = [item for item in observed[field] if item["command"] == command]
+                    self.assertEqual(siblings, [output])
+                verdict, = (row for row in observed["command_verdicts"] if row["key"] == command)
+                self.assertEqual(verdict["coverage"], "no-choice")
 
     def test_cancellation_and_unit_producers_match_their_source_commands(self) -> None:
         with tempfile.TemporaryDirectory(prefix="priority-simp-iff-") as temporary:
