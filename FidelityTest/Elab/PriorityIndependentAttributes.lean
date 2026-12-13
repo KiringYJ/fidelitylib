@@ -146,11 +146,18 @@ run_cmd inspect "attribute [simp] AttrFixture.equality" false
 
 end
 
-/-- A named operation with two explicit arguments for the quotation fixtures. -/
+/-- An operation with two explicit arguments. -/
 public def AttrFixture.operation (n m : Nat) : Nat := n + m
 
-private meta def inspectNotation (source : String) (expected : Bool) : CommandElabM Unit := do
-  let input := Parser.mkInputContext source "<scoped notation fixture>"
+/-- Encode the argument order in the result. -/
+public def AttrFixture.encode (r m n : Nat) : Nat := 100 * r + 10 * m + n
+
+/-- A pair whose type parameter can be recovered from the two entries. -/
+public def AttrFixture.pairOf (α : Type) (x y : α) : α × α := (x, y)
+
+private meta def inspectNotation (source : String) (expected : Bool) (count := 3) :
+    CommandElabM Unit := do
+  let input := Parser.mkInputContext source "<notation fixture>"
   let opts := Elab.async.set (← getOptions) false
   let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
   let replay : FrontendM Unit := do
@@ -164,20 +171,19 @@ private meta def inspectNotation (source : String) (expected : Bool) : CommandEl
       throw <| IO.userError "missing notation observation"
     let receipt ← Attributes.checkedScopedNotationOutputs? input before after stx obs
     unless receipt.isSome == expected do
-      throw <| IO.userError s!"unexpected scoped notation receipt for {stx}"
+      throw <| IO.userError s!"unexpected notation receipt for {stx}"
     if let some outputs := receipt then
-      unless outputs.size == 3 && outputs == obs.outputs do
-        throw <| IO.userError "scoped notation receipt did not cover all three declarations"
+      unless outputs.size == count && outputs == obs.outputs do
+        throw <| IO.userError "notation receipt did not cover all generated declarations"
       let missingInfo := { after with infoState := { enabled := true } }
       let missingDelta := { after with env := before.env }
       let missingProducer := { obs with outputs := obs.outputs.pop }
-      let otherSource :=
-        Parser.mkInputContext (source.replace "operation" "different") input.fileName
+      let otherSource := Parser.mkInputContext (source.replace "=>" "~>") input.fileName
       for (source, result, observation) in [(input, missingInfo, obs), (input, missingDelta, obs),
           (input, after, missingProducer), (otherSource, after, obs)] do
         let receipt ← Attributes.checkedScopedNotationOutputs? source before result stx observation
         if receipt.isSome then
-          throw <| IO.userError "accepted incomplete scoped notation evidence"
+          throw <| IO.userError "accepted incomplete notation evidence"
   discard <| replay.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
 
 private meta def notationSource : String :=
@@ -191,9 +197,24 @@ run_cmd do
   inspectNotation ("/-- A documented notation. -/ scoped[AttrFixture.Notation] " ++
     "notation \"fixture|\" => AttrFixture.operation") true
   inspectNotation "scoped[AttrFixture.Notation] infixr:26 \" ⊰ \" => AttrFixture.operation" true
-  inspectNotation "scoped[AttrFixture.Notation] infixl:26 \" ⊰ \" => AttrFixture.operation" false
+  inspectNotation "scoped[AttrFixture.Notation] infixl:26 \" ⊰ \" => AttrFixture.operation" true
   inspectNotation (notationSource.replace " y _" " y y") false
-  inspectNotation (notationSource.replace "inherit_doc" "inherit_doc AttrFixture.operation") false
+  inspectNotation (notationSource.replace "inherit_doc" "inherit_doc AttrFixture.encode") false
+
+private meta def tensorNotationSource : String :=
+  "notation:100 x:100 \" ⊛[\" R \"] \" y:101 => AttrFixture.encode R x y"
+
+run_cmd do
+  inspectNotation ("@[inherit_doc] scoped[AttrFixture.Notation] " ++ tensorNotationSource) true
+  inspectNotation ("/-- A documented notation. -/ " ++ tensorNotationSource) true
+  inspectNotation ("@[inherit_doc AttrFixture.pairOf] scoped[AttrFixture.Notation] " ++
+    "infixl:100 \" ⊛ₚ \" => AttrFixture.pairOf _") true 2
+  inspectNotation ("/-- A documented notation. -/ " ++
+    "infixl:100 \" ⊛ₚ \" => AttrFixture.pairOf _") true 2
+  inspectNotation (tensorNotationSource.replace " R x y" " R x y y") false
+  inspectNotation (tensorNotationSource.replace " R x y" " R x (Nat.succ y)") false
+  inspectNotation (tensorNotationSource.replace "x:100" "x:max") false
+  inspectNotation ("local " ++ tensorNotationSource) false
 
 section
 
@@ -211,6 +232,29 @@ local elab (priority := low) "_" : term => return Lean.mkNatLit 0
 run_cmd inspectNotation notationSource false
 
 end
+
+section
+
+@[inherit_doc AttrFixture.pairOf] scoped[AttrFixture.Notation] infixl:100 " ⊛ₚ " =>
+  AttrFixture.pairOf _
+@[inherit_doc] scoped[AttrFixture.Notation] notation:100 x:100 " ⊛[" R "] " y:101 =>
+  AttrFixture.encode R x y
+
+open scoped AttrFixture.Notation
+
+example : 1 ⊛[2] 3 = 213 := rfl
+example : (1 ⊛ₚ 2) = (1, 2) := rfl
+
+end
+
+/-- Subtraction with precedence 100 and left associativity. -/
+infixl:100 " ⊛ₛ " => Nat.sub
+
+/-- Encode the middle operand before the two outer operands. -/
+notation:100 x:100 " ⊛ₛ[" R "] " y:101 => AttrFixture.encode R x y
+
+example : 10 ⊛ₛ 3 ⊛ₛ 2 = 5 := rfl
+example : 1 ⊛ₛ[2] 3 = 213 := rfl
 
 -- Use a fresh process to initialize the source environment and its native callbacks.
 private meta def functorReplay : String := r#"

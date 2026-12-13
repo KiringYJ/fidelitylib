@@ -18,16 +18,16 @@ meta import Lean.Elab.Notation
 meta import Lean.Meta.DiscrTree.Util
 meta import Lean.PrettyPrinter.Delaborator.Basic
 
-/-! # Checking native simp and scoped notation registrations
+/-! # Checking native simp and notation registrations
 
 The attribute checks support standalone native equality registration on existing proofs, including
 fully applied proposition-valued structure projections. They verify the additions to the native
 simp table and to the E-matching table for explicit side selection. They give no receipt for
 definition unfolding, auxiliary theorem generation, custom callbacks, or a child command under `in`.
 
-The supported scoped notation registers a literal or a delimited operand and stores a
-hygienic application template. The receipt covers the parser, macro and unexpander generated
-at this source command. Applying the notation later requires that use site's own evidence.
+The supported notation and infix forms store a hygienic application template under global or
+named scoped registration. The receipt covers the parser, macro and any native unexpander
+generated at this source command. Applying the notation later requires that use site's own evidence.
 -/
 
 public meta section
@@ -469,23 +469,16 @@ def projectionInitOwner? (input : Parser.InputContext) (before after : Command.S
   guard <| obs.outputs.isEmpty && !isPrivateName owner
   return owner
 
-private def scopedDispatch (env : Environment) : Bool := Id.run do
+private def notationDispatch (env : Environment) : Bool := Id.run do
   let some commands := Parser.getParserCategory? env `command | return false
   unless commands.tables.trailingParsers.isEmpty &&
       commands.kinds.contains ``Parser.Command.«in» do return false
   for (key, entries) in commands.tables.trailingTable do
     unless key == `in && entries.length == 1 do return false
-  let macros := (macroAttribute.getEntries env scopedKind).map (·.declName)
-  -- The notation3 clause matches a different child command kind.
-  unless (macros == [scopedMacro] || macros == [notation3Macro, scopedMacro]) &&
-      (Command.commandElabAttribute.getEntries env scopedKind).isEmpty do return false
   let decl := ``Parser.Command.declaration
   let declarationHandlers := (Command.commandElabAttribute.getEntries env decl).map
     (fun entry => (entry.declName, entry.isBuiltin))
-  return commandDispatch env choiceKind `Lean.Elab.Command.elabChoice &&
-    commandDispatch env weakKind weakHandler false &&
-    commandDispatch env ``Parser.Command.withWeakNamespace nativeWeakHandler &&
-    commandDispatch env ``Parser.Command.notation ``Command.elabNotation &&
+  return commandDispatch env ``Parser.Command.notation ``Command.elabNotation &&
     commandDispatch env ``Parser.Command.«macro_rules» ``Command.elabMacroRules &&
     commandDispatch env ``Command.aux_def ``Command.elabAuxDef &&
     (macroAttribute.getEntries env decl).map (·.declName) ==
@@ -493,6 +486,15 @@ private def scopedDispatch (env : Environment) : Bool := Id.run do
     (declarationHandlers == [(``Command.elabDeclaration, true)] ||
       declarationHandlers == [(`Mathlib.OperatorPolicy.elabDeclaration, false),
         (``Command.elabDeclaration, true)])
+
+private def scopedDispatch (env : Environment) : Bool :=
+  let macros := (macroAttribute.getEntries env scopedKind).map (·.declName)
+  -- The notation3 clause matches a different child command kind.
+  (macros == [scopedMacro] || macros == [notation3Macro, scopedMacro]) &&
+    (Command.commandElabAttribute.getEntries env scopedKind).isEmpty &&
+    commandDispatch env choiceKind `Lean.Elab.Command.elabChoice &&
+    commandDispatch env weakKind weakHandler false &&
+    commandDispatch env ``Parser.Command.withWeakNamespace nativeWeakHandler
 
 private def mixfixDispatch (env : Environment) : Bool :=
   let kind := ``Parser.Command.mixfix
@@ -553,53 +555,93 @@ private def closeTemplateHead? (input : Parser.InputContext) (pmctx : Parser.Par
   guard <| pmctx.env.contains target && !isPrivateName target
   return target
 
-private def template? (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
-    (ns : Name) (items rhs : Syntax) : Option Name := do
-  let terms ← Parser.getParserCategory? pmctx.env `term
+private def literalPrecedence? (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
+    (stx : Syntax) : Option Nat := do
+  let prec ← Parser.getParserCategory? pmctx.env `prec
+  guard <| stx.isOfKind ``Parser.precedence && stx.getNumArgs == 2 && written input stx[0] ":" &&
+    prec.tables.trailingParsers.isEmpty && written input stx[1][0] stx[1][0].getAtomVal &&
+    Producer.uniqueLeadingParse input pmctx `prec stx[1] &&
+    noIndexedTail input pmctx prec.tables stx[1]
+  stx[1].isNatLit?
+
+private def optionalPrecedence (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
+    (stx : Syntax) : Bool :=
+  stx.isNone || (stx.getNumArgs == 1 && (literalPrecedence? input pmctx stx[0]).isSome)
+
+private def sourceHole (input : Parser.InputContext) (stx : Syntax) : Bool :=
+  stx.isOfKind ``Parser.Term.hole && stx.getNumArgs == 1 && stx[0].isToken "_" &&
+    written input stx[0] "_"
+
+private def templateTerms? (env : Environment) : Option Parser.PrattParsingTables := do
+  let terms ← Parser.getParserCategory? env `term
   guard <| terms.tables.leadingParsers.isEmpty && terms.tables.trailingParsers.length == 1 &&
     terms.kinds.contains ``Parser.Term.app
-  let operand ← match items.getArgs with
-    | #[first] => do
-      guard (stringToken input first)
-      pure none
-    | #[first, binder, last] => do
-      guard <| stringToken input first && stringToken input last &&
-        binder.isOfKind ``Parser.Command.identPrec && binder.getNumArgs == 2 && binder[1].isNone
-      let name ← sourceId? input binder[0]
-      guard name.isAtomic
-      pure (some name)
-    | _ => none
-  if rhs.isIdent && operand.isNone then
-    return ← closeTemplateHead? input pmctx terms.tables ns rhs
-  guard <| rhs.isOfKind ``Parser.Term.app && rhs.getNumArgs == 2 &&
-    rhs[1].getNumArgs == 2
-  let target ← closeTemplateHead? input pmctx terms.tables ns rhs[0]
+  return terms.tables
+
+private def template? (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
+    (ns : Name) (items rhs : Syntax) : Option (Name × String × Bool) := do
+  let terms ← templateTerms? pmctx.env
+  let mut operands := #[]
+  let mut firstSymbol := none
+  let mut previousOperand := false
+  for item in items.getArgs do
+    if stringToken input item then
+      let symbol ← item.isStrLit?
+      let symbol := symbol.trimAscii.toString
+      guard (!symbol.isEmpty)
+      firstSymbol := firstSymbol.or (some symbol)
+      previousOperand := false
+    else
+      guard <| !previousOperand && item.isOfKind ``Parser.Command.identPrec &&
+        item.getNumArgs == 2 && optionalPrecedence input pmctx item[1]
+      let name ← sourceId? input item[0]
+      guard <| name.isAtomic && !operands.contains name
+      operands := operands.push name
+      previousOperand := true
+  let symbol ← firstSymbol
+  let leading := stringToken input items[0]
+  if rhs.isIdent then
+    guard operands.isEmpty
+    return (← closeTemplateHead? input pmctx terms ns rhs, symbol, leading)
+  guard <| rhs.isOfKind ``Parser.Term.app && rhs.getNumArgs == 2
+  let head ← sourceId? input rhs[0]
+  guard (!operands.contains head)
+  let target ← closeTemplateHead? input pmctx terms ns rhs[0]
   let args := rhs[1].getArgs
-  let mut uses := 0
+  let mut uses := #[]
   for arg in args do
-    unless arg.isOfKind ``Parser.Term.hole && arg[0].isToken "_" && written input arg[0] "_" do
+    unless sourceHole input arg do
       let id ← sourceId? input arg
-      guard (operand == some id)
-      uses := uses + 1
+      guard (operands.contains id && !uses.contains id)
+      uses := uses.push id
     guard <| Producer.uniqueLeadingParse input pmctx `term arg &&
-      noIndexedTail input pmctx terms.tables arg
-  guard (uses == if operand.isSome then 1 else 0)
-  return target
+      noIndexedTail input pmctx terms arg
+  guard (uses.size == operands.size)
+  return (target, symbol, leading)
+
+private def isLeftInfix (stx : Syntax) : Bool := stx[3].isOfKind ``Parser.Command.infixl
 
 private def infixTemplate? (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
-    (ns : Name) (stx : Syntax) : Option Name := do
-  guard <| stx[3].isOfKind ``Parser.Command.infixr && stx[3].getNumArgs == 1 &&
-    written input stx[3][0] "infixr" && written input stx[4][0] ":" &&
+    (ns : Name) (stx : Syntax) : Option (Name × String × Bool) := do
+  let left := isLeftInfix stx
+  guard <| (left || stx[3].isOfKind ``Parser.Command.infixr) && stx[3].getNumArgs == 1 &&
+    written input stx[3][0] (if left then "infixl" else "infixr") &&
     stringToken input stx[7] && mixfixDispatch pmctx.env
-  let some _ ← pure stx[4][1].isNatLit? | none
-  let prec ← Parser.getParserCategory? pmctx.env `prec
-  let terms ← Parser.getParserCategory? pmctx.env `term
-  guard <| written input stx[4][1][0] stx[4][1][0].getAtomVal &&
-    Producer.uniqueLeadingParse input pmctx `prec stx[4][1] &&
-    noIndexedTail input pmctx prec.tables stx[4][1] &&
-    prec.tables.trailingParsers.isEmpty && terms.tables.trailingParsers.length == 1 &&
-    terms.kinds.contains ``Parser.Term.app
-  closeTemplateHead? input pmctx terms.tables ns stx[9]
+  let _ ← literalPrecedence? input pmctx stx[4]
+  let symbol ← stx[7].isStrLit?
+  let symbol := symbol.trimAscii.toString
+  guard (!symbol.isEmpty)
+  let terms ← templateTerms? pmctx.env
+  let rhs := stx[9]
+  if rhs.isIdent then
+    return (← closeTemplateHead? input pmctx terms ns rhs, symbol, true)
+  -- `expandMixfix` uses this application as a nested head, so the native notation produces no
+  -- application unexpander for this form.
+  guard <| rhs.isOfKind ``Parser.Term.app && rhs.getNumArgs == 2 && rhs[1].getNumArgs == 1
+  let hole := rhs[1][0]
+  guard <| sourceHole input hole && Producer.uniqueLeadingParse input pmctx `term hole &&
+    noIndexedTail input pmctx terms hole
+  return (← closeTemplateHead? input pmctx terms ns rhs[0], symbol, false)
 
 private def notationChild (outer : Syntax) (ns : Name) (weak : Syntax) : Bool :=
   let authored := outer[6]
@@ -613,7 +655,10 @@ private def notationChild (outer : Syntax) (ns : Name) (weak : Syntax) : Bool :=
     (if authored.isOfKind ``Parser.Command.mixfix then
       [3, 4, 7].all (fun i => weak[2][i].eqWithInfo authored[i])
     else
-      weak[2][3].isToken "notation" && weak[2][4].isNone &&
+      weak[2][3].isToken "notation" &&
+      (if authored[4].isNone then weak[2][4].isNone
+       else weak[2][4].getNumArgs == 1 && weak[2][4][0][0].isToken ":" &&
+         weak[2][4][0][1].eqWithInfo authored[4][0][1]) &&
       weak[2][7].getArgs.size == authored[7].getArgs.size &&
       (weak[2][7].getArgs.zip authored[7].getArgs).all (fun (a, b) => a.eqWithInfo b))
 
@@ -625,7 +670,7 @@ private def commandContext (input : Parser.InputContext) (env : Environment)
 private def nativeNotation (input : Parser.InputContext) (env : Environment)
     (scope : Command.Scope) (ns : Name) (stx : Syntax) : InfoTree → Bool
   | .context (.commandCtx ctx) (.node (.ofCommandInfo info) _) =>
-    commandContext input env scope ns ctx && ctx.env.isNamespace ns &&
+    commandContext input env scope ns ctx && (ns.isAnonymous || ctx.env.isNamespace ns) &&
       info.elaborator == ``Command.elabNotation && info.stx.eqWithInfo stx
   | _ => false
 
@@ -633,11 +678,15 @@ private def infixExpansion (stx expanded : Syntax) : Bool := Id.run do
   let some prec := stx[4][1].isNatLit? | return false
   let #[left, op, right] := expanded[7].getArgs | return false
   let rhs := expanded[9]
+  let sameAttrs := expanded[1][0][1].getArgs.size == stx[1][0][1].getArgs.size &&
+    (expanded[1][0][1].getArgs.zip stx[1][0][1].getArgs).all (fun (a, b) => a.eqWithInfo b)
+  let leftPrec := if isLeftInfix stx then prec else prec + 1
+  let rightPrec := if isLeftInfix stx then prec + 1 else prec
   return expanded.isOfKind ``Parser.Command.notation && expanded.getNumArgs == 10 &&
-    expanded[0][0].eqWithInfo stx[0][0] && expanded[1].isNone &&
+    expanded[0][0].eqWithInfo stx[0][0] && sameAttrs &&
     expanded[2].eqWithInfo stx[2] && expanded[4][0][1].isNatLit? == some prec &&
     expanded[5].isNone && expanded[6].isNone &&
-    left[1][0][1].isNatLit? == some (prec + 1) && right[1][0][1].isNatLit? == some prec &&
+    left[1][0][1].isNatLit? == some leftPrec && right[1][0][1].isNatLit? == some rightPrec &&
     op.eqWithInfo stx[7] && rhs.isOfKind ``Parser.Term.app && rhs[0].eqWithInfo stx[9] &&
     rhs[1].getArgs == #[left[0], right[0]]
 
@@ -659,7 +708,7 @@ private def notationWitness (input : Parser.InputContext) (env : Environment)
         outer.elaborator == scopedMacro && outer.stx.eqWithInfo stx do return false
     let #[.node (.ofMacroExpansionInfo expansion) branches] := children.toArray | return false
     unless expansion.stx.eqWithInfo stx do return false
-    let weak ← if expansion.output.isOfKind choiceKind then do
+    let (weak, wrappers) ← if expansion.output.isOfKind choiceKind then do
       -- The two retained parsers for this generated wrapper share the same namespace action.
       let #[a, b] := expansion.output.getArgs | return false
       unless [a.getKind, b.getKind].contains weakKind &&
@@ -670,13 +719,13 @@ private def notationWitness (input : Parser.InputContext) (env : Environment)
       unless commandContext input env scope scope.currNamespace ctx &&
           choice.elaborator == `Lean.Elab.Command.elabChoice &&
           choice.stx.eqWithInfo expansion.output do return false
-      pure weak
+      pure (weak, #[a, b])
     else
-      pure branches
+      pure (branches, #[expansion.output])
     let #[.context (.commandCtx weakCtx) (.node (.ofCommandInfo wrapper) child)] :=
       weak.toArray | return false
     unless commandContext input env scope scope.currNamespace weakCtx &&
-        notationChild stx ns wrapper.stx &&
+        wrappers.any (·.eqWithInfo wrapper.stx) && notationChild stx ns wrapper.stx &&
         (wrapper.elaborator == weakHandler || wrapper.elaborator == nativeWeakHandler)
       do return false
     let #[tree] := child.toArray | return false
@@ -688,12 +737,15 @@ private def notationWitness (input : Parser.InputContext) (env : Environment)
 private def parserRegistration : ScopedEnvExtension.Entry Parser.ParserExtension.OLeanEntry →
     Option (Name × Name × Name × Nat)
   | .scoped ns (.parser cat name prio) => some (ns, cat, name, prio)
+  | .global (.parser cat name prio) => some (.anonymous, cat, name, prio)
   | _ => none
 
 private def parserEntryKey : ScopedEnvExtension.Entry Parser.ParserExtension.OLeanEntry →
     Name × Name × Name × Nat
   | .global (.kind kind) => (.anonymous, `kind, kind, 0)
+  | .global (.token token) => (.anonymous, `token, .mkSimple token, 0)
   | .scoped ns (.token token) => (ns, `token, .mkSimple token, 0)
+  | .global (.parser cat name prio) => (.anonymous, cat, name, prio)
   | .scoped ns (.parser cat name prio) => (ns, cat, name, prio)
   | _ => (.anonymous, .anonymous, .anonymous, 0)
 
@@ -712,14 +764,16 @@ private def entriesAdded {α β : Type} [BEq β] (key : α → β) (before after
 private def sameMetaDefinition (expected actual : Environment) (name : Name) : Bool := Id.run do
   let some (.defnInfo a) := expected.checked.get.find? name | return false
   let some (.defnInfo b) := actual.checked.get.find? name | return false
-  return a.safety == b.safety && a.levelParams == b.levelParams &&
+  return a.safety == b.safety && a.hints == b.hints && a.levelParams == b.levelParams &&
     a.type.equal b.type && a.value.equal b.value
 
 private def checkNotationDelta (input : Parser.InputContext) (before after : Command.State)
-    (stx : Syntax) (obs : Producer.Observation) (ns target : Name) (leading : Bool) :
+    (stx : Syntax) (obs : Producer.Observation) (ns target : Name) (symbol : String)
+    (leading unexpands inheritDoc hasDoc : Bool) :
     OptionT IO (Array Name) := do
   let .ok actual := Producer.observe stx before.env after.env | failure
-  guard <| actual.site == obs.site && actual.outputs == obs.outputs && obs.outputs.size == 3
+  guard <| actual.site == obs.site && actual.outputs == obs.outputs &&
+    obs.outputs.size == (if unexpands then 3 else 2)
   -- Replay only after the source grammar, namespace expansion, and registered callbacks have
   -- been checked. The local state retains the exact quotation scope and aux-name allocation.
   let some pos := stx.getPos? (canonicalOnly := true) | failure
@@ -731,7 +785,8 @@ private def checkNotationDelta (input : Parser.InputContext) (before after : Com
   guard (Producer.commandErrors replay).isEmpty
   let .ok expected := Producer.observe stx before.env replay.env | failure
   guard <| expected.outputs == obs.outputs &&
-    obs.outputs.all (sameMetaDefinition replay.env after.env) && after.env.isNamespace ns
+    obs.outputs.all (sameMetaDefinition replay.env after.env) &&
+    (ns.isAnonymous || after.env.isNamespace ns)
   let parserState := Parser.parserExtension.ext.getState (asyncMode := .local)
   let getParsers := fun env => (parserState env).newEntries
   let getMacros := fun env => (macroAttribute.ext.ext.getState (asyncMode := .local) env).newEntries
@@ -740,36 +795,80 @@ private def checkNotationDelta (input : Parser.InputContext) (before after : Com
   let getUnexpanders := fun env => (unexpanderState env).newEntries
   let some parserEntries := entriesAdded parserEntryKey (getParsers before.env)
     (getParsers after.env) | failure
-  guard <| parserEntries.map parserEntryKey ==
-    ((getParsers replay.env).take parserEntries.length).map parserEntryKey
+  let some replayParsers := entriesAdded parserEntryKey (getParsers before.env)
+    (getParsers replay.env) | failure
+  guard <| parserEntries.map parserEntryKey == replayParsers.map parserEntryKey &&
+    parserEntries.all (fun entry => (parserEntryKey entry).2.1 != .anonymous)
   let [(parserNs, category, parser, prio)] := parserEntries.filterMap parserRegistration | failure
   guard <| parserNs == ns && category == `term && prio == eval_prio default &&
     parserEntries.any (fun entry => parserEntryKey entry == (.anonymous, `kind, parser, 0))
-  let some [.scoped macroNs macroEntry] := entriesAdded keyedEntry (getMacros before.env)
-    (getMacros after.env) | failure
-  let some [.scoped unexpanderNs unexpanderEntry] :=
+  let some [addedMacro] := entriesAdded keyedEntry (getMacros before.env) (getMacros after.env) |
+    failure
+  let (macroNs, macroKey, macroName) := keyedEntry addedMacro
+  let some replayMacros := entriesAdded keyedEntry (getMacros before.env) (getMacros replay.env) |
+    failure
+  let some unexpanders :=
     entriesAdded keyedEntry (getUnexpanders before.env) (getUnexpanders after.env) | failure
-  let some (.parser storedCat storedParser storedLeading _ storedPrio) :=
-    ((parserState after.env).scopedEntries.map.find? ns).bind (·.toArray.back?) | failure
-  let macroState := macroAttribute.ext.ext.getState (asyncMode := .local) after.env
-  let some storedMacro := (macroState.scopedEntries.map.find? ns).bind (·.toArray.back?) | failure
-  let some storedUnexpander :=
-    ((unexpanderState after.env).scopedEntries.map.find? ns).bind (·.toArray.back?) | failure
-  guard <| macroNs == ns && unexpanderNs == ns && macroEntry.key == parser &&
-    unexpanderEntry.key == target && storedCat == category && storedParser == parser &&
-    storedLeading == leading && storedPrio == prio && storedMacro.key == parser &&
-    storedMacro.declName == macroEntry.declName &&
-    storedUnexpander.key == target && storedUnexpander.declName == unexpanderEntry.declName &&
-    ((getMacros replay.env).head?).any (fun entry =>
-      keyedEntry entry == (ns, parser, macroEntry.declName)) &&
-    ((getUnexpanders replay.env).head?).any (fun entry =>
-      keyedEntry entry == (ns, target, unexpanderEntry.declName)) &&
-    ([parser, macroEntry.declName, unexpanderEntry.declName].eraseDups.length == 3) &&
-    obs.outputs.all ([parser, macroEntry.declName, unexpanderEntry.declName].contains ·)
+  let some replayUnexpanders :=
+    entriesAdded keyedEntry (getUnexpanders before.env) (getUnexpanders replay.env) | failure
+  guard <| macroNs == ns && macroKey == parser &&
+    replayMacros.map keyedEntry == [keyedEntry addedMacro] &&
+    unexpanders.map keyedEntry == replayUnexpanders.map keyedEntry
+  let unexpanderName ← if unexpands then do
+    let [added] := unexpanders | failure
+    let (unexpanderNs, key, name) := keyedEntry added
+    guard (unexpanderNs == ns && key == target)
+    pure (some name)
+  else do
+    guard unexpanders.isEmpty
+    pure none
+  if ns.isAnonymous then
+    let some oldCategory := Parser.getParserCategory? before.env category | failure
+    let some newCategory := Parser.getParserCategory? after.env category | failure
+    let table := fun (cat : Parser.ParserCategory) =>
+      if leading then cat.tables.leadingTable else cat.tables.trailingTable
+    let oldPriorities := ((table oldCategory).getD (.mkSimple symbol) []).map Prod.snd
+    let newPriorities := ((table newCategory).getD (.mkSimple symbol) []).map Prod.snd
+    guard <| !oldCategory.kinds.contains parser && newCategory.kinds.contains parser &&
+      newPriorities == prio :: oldPriorities &&
+      (macroAttribute.getEntries after.env parser).map (·.declName) == [macroName]
+    let unexpandAttr := PrettyPrinter.Delaborator.appUnexpanderAttribute
+    let oldActive := (unexpandAttr.getEntries before.env target).map (·.declName)
+    let newActive := (unexpandAttr.getEntries after.env target).map (·.declName)
+    guard (newActive == unexpanderName.toList ++ oldActive)
+  else
+    let some (.parser storedCat storedParser storedLeading _ storedPrio) :=
+      ((parserState after.env).scopedEntries.map.find? ns).bind (·.toArray.back?) | failure
+    let macroState := macroAttribute.ext.ext.getState (asyncMode := .local) after.env
+    let some storedMacro := (macroState.scopedEntries.map.find? ns).bind (·.toArray.back?) | failure
+    guard <| storedCat == category && storedParser == parser && storedLeading == leading &&
+      storedPrio == prio && storedMacro.key == parser && storedMacro.declName == macroName
+    if let some name := unexpanderName then
+      let some storedUnexpander :=
+        ((unexpanderState after.env).scopedEntries.map.find? ns).bind (·.toArray.back?) | failure
+      guard (storedUnexpander.key == target && storedUnexpander.declName == name)
+  let doc ← liftM <| findInternalDocString? after.env parser (includeBuiltin := false)
+  let replayDoc ← liftM <| findInternalDocString? replay.env parser (includeBuiltin := false)
+  if inheritDoc then
+    let targetDoc ← liftM <| findInternalDocString? before.env target (includeBuiltin := false)
+    let sameDoc : Bool := match doc, replayDoc, targetDoc with
+      | some (.inl actual), some (.inl expected), some (.inl original) =>
+        actual == expected && actual == original
+      | none, none, none => true
+      | _, _, _ => false
+    guard sameDoc
+  else
+    let sameDoc : Bool := match hasDoc, doc, replayDoc with
+      | true, some (.inl actual), some (.inl expected) => actual == expected
+      | false, none, none => true
+      | _, _, _ => false
+    guard sameDoc
+  let names := [parser, macroName] ++ unexpanderName.toList
+  guard (names.eraseDups == names && obs.outputs.all (names.contains ·))
   return obs.outputs
 
 private def notationModifiers (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
-    (stx : Syntax) : Bool := Id.run do
+    (ns target : Name) (stx : Syntax) : Bool := Id.run do
   if !stx[0].isNone then
     let #[doc] := stx[0].getArgs | return false
     unless !Lean.doc.verso.get pmctx.options && stx[1].isNone &&
@@ -779,44 +878,67 @@ private def notationModifiers (input : Parser.InputContext) (pmctx : Parser.Pars
   let #[attrs] := stx[1].getArgs | return false
   let #[entry] := attrs[1].getArgs | return false
   let attr := entry[1]
+  let docTarget := if attr[1].isNone then some target else do
+    let #[id] := attr[1].getArgs | none
+    let name ← sourceId? input id
+    let [(resolved, [])] := ResolveName.resolveGlobalName pmctx.env pmctx.options ns
+      pmctx.openDecls name | none
+    return resolved
   return attrs.isOfKind ``Parser.Term.attributes && attrs.getNumArgs == 3 &&
     written input attrs[0] "@[" && written input attrs[2] "]" &&
-    entry[0][0].isNone && attr.isOfKind ``Parser.Attr.simple &&
-    attr[1].isNone && sourceId? input attr[0] == some `inherit_doc &&
+    entry.isOfKind ``Parser.Term.attrInstance && entry.getNumArgs == 2 &&
+    entry[0][0].isNone && attr.isOfKind ``Parser.Attr.simple && attr.getNumArgs == 2 &&
+    docTarget == some target && sourceId? input attr[0] == some `inherit_doc &&
     Producer.uniqueLeadingParse input pmctx `attr attr
 
-/-- Check scoped literal notation or right-associative infix notation with a uniquely resolved
-head and its native registrations. Holes and operands remain syntax until each use site. -/
+/-- Check global and scoped notation with a uniquely resolved template head and its native
+registrations. Holes and operands remain syntax until each use site. -/
 def checkedScopedNotationOutputs? (input : Parser.InputContext) (before after : Command.State)
     (stx : Syntax) (obs : Producer.Observation) : IO (Option (Array Name)) := do
   return ← (do
-    guard <| stx.isOfKind scopedKind && stx.getNumArgs == 7 && stx[2].isToken "scoped" &&
-      written input stx[2] "scoped" && written input stx[3] "[" && written input stx[5] "]"
-    let some ns := sourceId? input stx[4] | failure
-    guard <| !ns.isAnonymous && !rootNamespace.isPrefixOf ns
-    let child := stx[6]
-    let leading := child.isOfKind ``Parser.Command.notation
-    guard <| (leading || child.isOfKind ``Parser.Command.mixfix) && child.getNumArgs == 10 &&
-      [0, 1, 5, 6].all (fun i => child[i].isNone) && child[2][0].isNone &&
-      written input child[8] "=>"
-    if leading then
-      guard <| child[4].isNone && written input child[3] "notation"
     let some scope := before.scopes.head? | failure
     let pmctx : Parser.ParserModuleContext :=
       ⟨before.env, scope.opts, scope.currNamespace, scope.openDecls⟩
+    let isScoped := stx.isOfKind scopedKind
+    let ns ← if isScoped then do
+      guard <| stx.getNumArgs == 7 && stx[2].isToken "scoped" &&
+        written input stx[2] "scoped" && written input stx[3] "[" && written input stx[5] "]"
+      let some name := sourceId? input stx[4] | failure
+      guard (!name.isAnonymous && !rootNamespace.isPrefixOf name)
+      pure name
+    else pure Name.anonymous
+    let child := if isScoped then stx[6] else stx
+    let isNotation := child.isOfKind ``Parser.Command.notation
+    guard <| (isNotation || child.isOfKind ``Parser.Command.mixfix) && child.getNumArgs == 10 &&
+      [5, 6].all (fun i => child[i].isNone) && child[2].isOfKind ``Parser.Term.attrKind &&
+      child[2].getNumArgs == 1 && child[2][0].isNone && written input child[8] "=>" &&
+      (!isScoped || (child[0].isNone && child[1].isNone))
+    if isNotation then
+      guard <| optionalPrecedence input pmctx child[4] && written input child[3] "notation"
+    let contextNs := if isScoped then ns else scope.currNamespace
+    let some (target, symbol, leading, unexpands) := (if isNotation then
+      (template? input pmctx contextNs child[7] child[9]).map (fun (name, symbol, leading) =>
+        (name, symbol, leading, true))
+    else
+      (infixTemplate? input pmctx contextNs child).map (fun (name, symbol, unexpands) =>
+        (name, symbol, false, unexpands))) | failure
+    let witness := if isScoped then notationWitness input before.env scope stx ns
+      else if isNotation then nativeNotation input before.env scope contextNs stx
+      else nativeInfix input before.env scope contextNs stx
     guard <| before.env.mainModule == after.env.mainModule &&
       after.infoState.enabled && (Producer.commandErrors after).isEmpty &&
       scope.attrs.all (storedExpose ·.raw) && scope.varDecls.isEmpty &&
       before.scopes.length == after.scopes.length &&
       (before.scopes.zip after.scopes).all (fun (a, b) => sameScope a b) &&
-      scopedDispatch before.env && stockAttributes before.env && stockAttributes after.env &&
-      Producer.uniqueLeadingParse input pmctx `command stx && notationModifiers input pmctx stx &&
-      (after.infoState.trees.toArray.filter
-        (notationWitness input before.env scope stx ns)).size == 1
-    let some target := if leading then template? input pmctx ns child[7] child[9]
-      else infixTemplate? input pmctx ns child | failure
+      notationDispatch before.env && (!isScoped || scopedDispatch before.env) &&
+      stockAttributes before.env && stockAttributes after.env &&
+      Producer.uniqueLeadingParse input pmctx `command stx &&
+      notationModifiers input pmctx contextNs target stx &&
+      !(before.infoState.trees.any witness) &&
+      (after.infoState.trees.toArray.filter witness).size == 1
     guard (← knownParserHooks)
-    let receipt ← checkNotationDelta input before after stx obs ns target leading
+    let receipt ← checkNotationDelta input before after stx obs ns target symbol leading unexpands
+      (!stx[1].isNone) (!stx[0].isNone)
     pure receipt : OptionT IO (Array Name)).run
 
 /-- Extend `checked_nonzero` by applying the reverse implications of explicit lemmas. -/
