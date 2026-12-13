@@ -21,14 +21,22 @@ The simplicial identities allow us to insert a generator into a standard express
 values. The theorems `normalForm_standardσ` and `normalForm_spec` give the two inverse
 laws in `SimplexCategoryGenRel`, and `existsUnique_normalForm_P_σ` gives uniqueness.
 
+Dually, the coface `δ i : [m] ⟶ [m + 1]` skips vertex `i`. For a word of length `b`,
+`IsδWord m L` requires `iₖ ≤ m + 1 + k`. The composite `standardδ` applies the cofaces
+in list order, `δ i₀ ≫ ⋯ ≫ δ i_{b-1} : [m] ⟶ [m + b]`. The empty word is the identity.
+The standard words are exactly the strictly increasing ones (`IsAdmissible (m + 1) L`).
+
+For any simplex map, `omittedIndices` lists the complement of its image. For a composite of
+cofaces (`P_δ f`) this gives its standard word `normalFormδ f hf`. The coface identities
+give existence by insertion, while the omitted vertices determine the word uniquely.
+Thus `normalFormδ_spec` and `existsUnique_normalForm_P_δ` hold in the presented category,
+without assuming the canonical functor is faithful.
+
 ## References
 
 * [Stacks Project, §14.2](https://stacks.math.columbia.edu/tag/0164)
+* [Kerodon, proof of Proposition 1.1.1.9](https://kerodon.net/tag/04FQ)
 * [Kerodon, proof of Proposition 1.1.2.13](https://kerodon.net/tag/04FT)
-
-## TODOs
-
-- Show that every `P_δ` morphism admits a unique normal form.
 -/
 
 @[expose] public section
@@ -471,5 +479,244 @@ theorem existsUnique_normalForm_P_σ (f : x ⟶ y) (hf : P_σ f) :
   exact (normalForm_standardσ hL hk).symm
 
 end CanonicalNormalForm
+
+section NormalFormsP_δ
+
+variable {m n : ℕ} {a : ℕ} {L : List ℕ} {x y : SimplexCategoryGenRel}
+
+/-- A coface word starting at `[m]` has `L[k] ≤ m + 1 + k` at each step.
+These are the same index bounds as for codegeneracies ending at `[m + 1]`. -/
+def IsδWord (m : ℕ) (L : List ℕ) : Prop := IsσWord (m + 1) L
+
+instance (m : ℕ) (L : List ℕ) : Decidable (IsδWord m L) :=
+  inferInstanceAs (Decidable (IsσWord (m + 1) L))
+
+@[simp]
+lemma isδWord_nil (m : ℕ) : IsδWord m [] := isσWord_nil _
+
+@[simp]
+lemma isδWord_cons_iff : IsδWord m (a :: L) ↔ a ≤ m + 1 ∧ IsδWord (m + 1) L :=
+  isσWord_cons_iff
+
+lemma IsAdmissible.isδWord (h : IsAdmissible (m + 1) L) : IsδWord m L :=
+  h.isσWord
+
+/-- Concatenate two composable coface words in the order in which they act. -/
+lemma IsδWord.append {L' : List ℕ} (h : IsδWord m L) (h' : IsδWord n L')
+    (hn : m + L.length = n) : IsδWord m (L ++ L') :=
+  IsσWord.append h h' (by omega)
+
+/-- The composite `δ i₀ ≫ ⋯ ≫ δ i_{b-1} : [m] ⟶ [n]` encoded by the bounded word
+`L = [i₀, …, i_{b-1}]`. It is in standard form when `IsAdmissible (m + 1) L`. -/
+def standardδ (L : List ℕ) {m n : ℕ} (hk : m + L.length = n) (hw : IsδWord m L) :
+    mk m ⟶ mk n :=
+  match L with
+  | [] => eqToHom (by grind)
+  | a :: t => δ ⟨a, Nat.lt_succ_of_le (isδWord_cons_iff.mp hw).1⟩ ≫
+      standardδ t (m := m + 1) (by grind) (isδWord_cons_iff.mp hw).2
+
+@[simp]
+lemma standardδ_nil (m : ℕ) : standardδ [] rfl (isδWord_nil m) = 𝟙 (mk m) := rfl
+
+@[simp, reassoc]
+lemma standardδ_cons (L : List ℕ) (a : ℕ) (hk : m + (a :: L).length = n)
+    (hw : IsδWord m (a :: L)) :
+    standardδ (a :: L) hk hw =
+      δ ⟨a, Nat.lt_succ_of_le (isδWord_cons_iff.mp hw).1⟩ ≫
+        standardδ L (m := m + 1) (by grind) (isδWord_cons_iff.mp hw).2 := rfl
+
+@[reassoc]
+lemma standardδ_comp_standardδ (L₁ L₂ : List ℕ) {m₁ m₂ m₃ : ℕ}
+    (h : m₁ + L₁.length = m₂) (h' : m₂ + L₂.length = m₃)
+    (hw : IsδWord m₁ L₁) (hw' : IsδWord m₂ L₂) :
+    standardδ L₁ h hw ≫ standardδ L₂ h' hw' =
+      standardδ (L₁ ++ L₂) (by grind) (hw.append hw' h) := by
+  induction L₁ generalizing m₁ with
+  | nil =>
+    obtain rfl : m₁ = m₂ := by grind
+    simp
+  | cons a t ih =>
+    simp only [List.cons_append, standardδ_cons, Category.assoc]
+    rw [ih (m₁ := m₁ + 1) (by grind) (isδWord_cons_iff.mp hw).2]
+
+lemma P_δ.standardδ (hk : m + L.length = n) (hw : IsδWord m L) :
+    P_δ (standardδ L hk hw) := by
+  induction L generalizing m with
+  | nil =>
+    obtain rfl : m = n := by grind
+    exact .id _
+  | cons a t ih =>
+    rw [standardδ_cons]
+    exact P_δ.comp_mem _ _ (P_δ.δ _) (ih _ _)
+
+/-- Inserting a coface into a standard expression preserves its composite. -/
+lemma standardδ_simplicialInsert (L : List ℕ) (hL : IsAdmissible (m + 2) L)
+    (j : ℕ) (hj : j < m + 2) (n : ℕ) (hk : m + 1 + L.length = n) :
+    standardδ (simplicialInsert j L) (m := m) (n := n)
+      (by rw [simplicialInsert_length]; omega)
+      (simplicialInsert_isAdmissible (m + 1) L hL j (Nat.le_of_lt_succ hj)).isδWord =
+    δ ⟨j, hj⟩ ≫ standardδ L hk hL.isδWord := by
+  induction L generalizing m j with
+  | nil => simp [simplicialInsert]
+  | cons a L ih =>
+    by_cases h : j < a
+    · simp [simplicialInsert, h]
+    · have h₁ := ih hL.of_cons (j + 1) (Nat.succ_lt_succ hj) (by simp at hk; omega)
+      simp only [simplicialInsert, h, ite_false, standardδ_cons, h₁, ← Category.assoc]
+      rw [δ_comp_δ_nat a j (by omega) hj (by omega)]
+
+/-- Every composite of cofaces has an admissible expression with the same endpoints. -/
+theorem exists_normal_form_P_δ (f : x ⟶ y) (hf : P_δ f) :
+    ∃ L : List ℕ, ∃ hL : IsAdmissible (x.len + 1) L, ∃ hk : x.len + L.length = y.len,
+      f = standardδ L hk hL.isδWord := by
+  change faces.multiplicativeClosure f at hf
+  rw [MorphismProperty.multiplicativeClosure_eq_multiplicativeClosure'] at hf
+  induction hf with
+  | id n => exact ⟨[], .nil _, rfl, rfl⟩
+  | of f hf =>
+    cases hf with | @δ m k =>
+    exact ⟨[k.val], .singleton k.is_le, rfl, (Category.comp_id (δ k)).symm⟩
+  | of_comp g g' hg hg' ih =>
+    cases hg with | @δ m k =>
+    obtain ⟨L, hL, hk, rfl⟩ := ih
+    exact ⟨simplicialInsert k.val L, simplicialInsert_isAdmissible (m + 1) _ hL _ k.is_le,
+      by simp [simplicialInsert_length] at hk ⊢; omega,
+      (standardδ_simplicialInsert L hL k k.prop _ hk).symm⟩
+
+/-- The order map of a composite of cofaces is injective. -/
+lemma injective_toSimplexCategory_map_of_P_δ {f : x ⟶ y} (hf : P_δ f) :
+    Function.Injective (toSimplexCategory.map f).toOrderHom := by
+  rw [← SimplexCategory.mono_iff_injective]
+  exact (isSplitMono_toSimplexCategory_map_of_P_δ hf).exists_splitMono.some.mono
+
+/-- A coface word fixes every vertex below all its indices. -/
+lemma standardδ_apply_of_forall_lt (hk : m + L.length = n) (hw : IsδWord m L)
+    (i : Fin (m + 1)) (hi : ∀ a ∈ L, i.val < a) :
+    ((toSimplexCategory.map (standardδ L hk hw)).toOrderHom i).val = i.val := by
+  induction L generalizing m with
+  | nil =>
+    obtain rfl : m = n := by grind
+    rfl
+  | cons a t ih =>
+    obtain ⟨ha, ht⟩ := List.forall_mem_cons.mp hi
+    rw [standardδ_cons, Functor.map_comp, toSimplexCategory_map_δ]
+    let j : Fin (m + 2) := ⟨a, Nat.lt_succ_of_le (isδWord_cons_iff.mp hw).1⟩
+    change ((toSimplexCategory.map (standardδ t (m := m + 1) (n := n) (by grind)
+      (isδWord_cons_iff.mp hw).2)).toOrderHom (j.succAbove i)).val = _
+    rw [Fin.succAbove_of_castSucc_lt _ _ (show i.castSucc < j from ha)]
+    exact ih _ _ i.castSucc ht
+
+/-- Precomposing an injection with a coface omits one more vertex. -/
+private lemma notMem_range_comp_succAbove {r : ℕ} {g : Fin (r + 1) → Fin (n + 1)}
+    (hg : Function.Injective g) (i : Fin (r + 1)) (j : Fin (n + 1)) :
+    (∀ k, g (i.succAbove k) ≠ j) ↔ j = g i ∨ ∀ k, g k ≠ j := by
+  constructor
+  · intro h
+    refine or_iff_not_imp_left.mpr fun hne k hk => ?_
+    obtain ⟨l, rfl⟩ := Fin.exists_succAbove_eq (show k ≠ i by rintro rfl; exact hne hk.symm)
+    exact h l hk
+  · rintro (rfl | h) k
+    · exact fun he => Fin.succAbove_ne _ _ (hg he)
+    · exact h _
+
+/-- The indices in a standard coface expression are precisely the omitted target vertices. -/
+theorem mem_standardδ_iff (L : List ℕ) (hL : IsAdmissible (m + 1) L)
+    (hk : m + L.length = n) (j : Fin (n + 1)) :
+    j.val ∈ L ↔ ∀ k, (toSimplexCategory.map (standardδ L hk hL.isδWord)).toOrderHom k ≠ j := by
+  induction L generalizing m with
+  | nil =>
+    obtain rfl : m = n := by grind
+    exact iff_of_false List.not_mem_nil (fun h => h j rfl)
+  | cons a t ih =>
+    have ht : m + 1 + t.length = n := by grind
+    have hinj := injective_toSimplexCategory_map_of_P_δ (P_δ.standardδ ht hL.of_cons.isδWord)
+    have hfix := standardδ_apply_of_forall_lt ht hL.of_cons.isδWord hL.head hL.head_lt
+    rw [List.mem_cons, ih hL.of_cons ht, standardδ_cons, Functor.map_comp, toSimplexCategory_map_δ]
+    refine Iff.trans ?_ (notMem_range_comp_succAbove hinj hL.head j).symm
+    exact or_congr ⟨fun h => Fin.ext (h.trans hfix.symm),
+      fun h => (congrArg Fin.val h).trans hfix⟩ Iff.rfl
+
+/-- The target vertices outside the image of a simplex map, listed in increasing order.
+This list describes the image even when the map is not injective. -/
+def omittedIndices (f : x ⟶ y) : List ℕ :=
+  ((Finset.univ.filter fun j : Fin ((toSimplexCategory.obj y).len + 1) =>
+    ∀ k, (toSimplexCategory.map f).toOrderHom k ≠ j).image Fin.val).sort
+
+theorem mem_omittedIndices_iff (f : x ⟶ y) (j : Fin (y.len + 1)) :
+    j.val ∈ omittedIndices f ↔ ∀ k, (toSimplexCategory.map f).toOrderHom k ≠ j := by
+  rw [omittedIndices, Finset.mem_sort, Finset.mem_image]
+  constructor
+  · rintro ⟨k, hk, hval⟩
+    simpa only [show k = j from Fin.ext hval] using (Finset.mem_filter.mp hk).2
+  · exact fun h => ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ j, h⟩, rfl⟩
+
+theorem omittedIndices_sortedLT (f : x ⟶ y) : (omittedIndices f).SortedLT :=
+  Finset.sortedLT_sort _
+
+theorem lt_of_mem_omittedIndices {f : x ⟶ y} (ha : a ∈ omittedIndices f) : a < y.len + 1 := by
+  rw [omittedIndices, Finset.mem_sort, Finset.mem_image] at ha
+  obtain ⟨j, _, rfl⟩ := ha
+  exact j.isLt
+
+/-- The standard expression of a composite of cofaces, in increasing index order. -/
+def normalFormδ (f : x ⟶ y) (_hf : P_δ f) : List ℕ := omittedIndices f
+
+theorem mem_normalFormδ_iff (f : x ⟶ y) (hf : P_δ f) (j : Fin (y.len + 1)) :
+    j.val ∈ normalFormδ f hf ↔ ∀ k, (toSimplexCategory.map f).toOrderHom k ≠ j :=
+  mem_omittedIndices_iff f j
+
+/-- Reading the omitted vertices of a standard coface word recovers the word. -/
+theorem normalFormδ_standardδ (hL : IsAdmissible (m + 1) L) (hk : m + L.length = n) :
+    normalFormδ (standardδ L hk hL.isδWord) (P_δ.standardδ hk hL.isδWord) = L := by
+  refine List.Subset.antisymm_of_sortedLT ?_ ?_ (omittedIndices_sortedLT _) hL.sortedLT
+  · intro a ha
+    let j : Fin (n + 1) := ⟨a, lt_of_mem_omittedIndices ha⟩
+    exact (mem_standardδ_iff L hL hk j).mpr ((mem_omittedIndices_iff _ j).mp ha)
+  · intro a ha
+    have ha_lt : a < n + 1 := by
+      obtain ⟨k, hk', rfl⟩ := List.mem_iff_getElem.mp ha
+      have := hL.getElem_lt (k := k) (hk := hk')
+      omega
+    exact (mem_omittedIndices_iff _ ⟨a, ha_lt⟩).mpr ((mem_standardδ_iff L hL hk ⟨a, ha_lt⟩).mp ha)
+
+/-- Equality of order maps suffices to recognize a standard coface expression. -/
+theorem normalFormδ_eq_of_standardδ (f : mk m ⟶ mk n) (hf : P_δ f)
+    (hL : IsAdmissible (m + 1) L) (hk : m + L.length = n)
+    (he : toSimplexCategory.map f = toSimplexCategory.map (standardδ L hk hL.isδWord)) :
+    normalFormδ f hf = L := by
+  refine Eq.trans ?_ (normalFormδ_standardδ hL hk)
+  unfold normalFormδ omittedIndices
+  rw [he]
+
+/-- Two admissible coface words with the same endpoints agree exactly when their arrows do. -/
+theorem standardδ_injective {L' : List ℕ} (hL : IsAdmissible (m + 1) L)
+    (hL' : IsAdmissible (m + 1) L') (hk : m + L.length = n) (hk' : m + L'.length = n) :
+    standardδ L hk hL.isδWord = standardδ L' hk' hL'.isδWord ↔ L = L' := by
+  constructor
+  · intro h
+    exact (normalFormδ_standardδ hL hk).symm.trans
+      (normalFormδ_eq_of_standardδ _ _ hL' hk' (congrArg _ h))
+  · rintro rfl
+    rfl
+
+/-- The admissible coface word has the prescribed length and reconstructs the original
+arrow in the category presented by generators and relations. -/
+theorem normalFormδ_spec (f : x ⟶ y) (hf : P_δ f) :
+    ∃ hL : IsAdmissible (x.len + 1) (normalFormδ f hf),
+      ∃ hk : x.len + (normalFormδ f hf).length = y.len,
+        f = standardδ (normalFormδ f hf) hk hL.isδWord := by
+  obtain ⟨L, hL, hk, rfl⟩ := exists_normal_form_P_δ f hf
+  erw [normalFormδ_standardδ hL hk]
+  exact ⟨hL, hk, rfl⟩
+
+/-- Each composite of cofaces has a unique admissible word. -/
+theorem existsUnique_normalForm_P_δ (f : x ⟶ y) (hf : P_δ f) :
+    ∃! L : List ℕ, ∃ hL : IsAdmissible (x.len + 1) L, ∃ hk : x.len + L.length = y.len,
+      f = standardδ L hk hL.isδWord := by
+  refine ⟨normalFormδ f hf, normalFormδ_spec f hf, ?_⟩
+  rintro L ⟨hL, hk, rfl⟩
+  exact (normalFormδ_standardδ hL hk).symm
+
+end NormalFormsP_δ
 
 end SimplexCategoryGenRel
