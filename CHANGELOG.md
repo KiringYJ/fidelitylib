@@ -79,6 +79,10 @@ When tagging a release, move its notes under the Fidelity tag and release date a
   For a composite of codegeneracies, `normalForm f hf` recovers the unique increasing word from
   adjacent equal values. `normalForm_spec` reconstructs the original arrow in the presented
   category. See [#26](https://github.com/KiringYJ/fidelitylib/issues/26).
+- **Coface normal forms.** `SimplexCategoryGenRel.standardδ` composes cofaces in list order
+  with `IsδWord` evidence for their indices. For a composite of cofaces, `normalFormδ f hf`
+  reads the unique increasing word from the omitted vertices. `normalFormδ_spec` reconstructs
+  the arrow in the presented category. Use `omittedIndices` for an arbitrary simplex map.
 - **Archimedean ball subgroups.** `MulArchimedeanClass.ballSubgroup` and its additive form require
   evidence that the radius is not the largest class `⊤`, and `subgroup` requires a nonempty class
   cut. The discarded value at the empty cut is gone. The closed ball needs no hypothesis and is
