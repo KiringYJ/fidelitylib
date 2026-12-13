@@ -13,6 +13,7 @@ public import Mathlib.Algebra.Order.Ring.Abs
 public import Mathlib.Data.Set.Monotone
 public import Mathlib.Order.Bounds.OrderIso
 public import Mathlib.Tactic.Positivity.Core
+meta import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 
 /-!
 # Lemmas about (linear) ordered (semi)fields
@@ -95,15 +96,122 @@ theorem div_le_self (ha : 0 ≤ a) (hb : 1 ≤ b) : a / b ≤ a := by
 theorem div_lt_self (ha : 0 < a) (hb : 1 < b) : a / b < a := by
   simpa only [div_one₀] using div_lt_div_of_pos_left ha zero_lt_one hb
 
+explicit_theorem
 /-- For the single implications with fewer assumptions, see `one_div_le_one_div_of_le` and
   `le_of_one_div_le_one_div` -/
-theorem one_div_le_one_div (ha : 0 < a) (hb : 0 < b) : 1 / a ≤ 1 / b ↔ b ≤ a :=
-  div_le_div_iff_of_pos_left zero_lt_one ha hb
+one_div_le_one_div.{u_1}
+    {α : Type u_1} [_ as field : Semifield.{u_1} α]
+    [_ as partialOrder : PartialOrder.{u_1} α]
+    let comm := Semifield.toCommSemiring.{u_1} α field;
+    let preorder := PartialOrder.toPreorder.{u_1} α partialOrder;
+    let semiring := CommSemiring.toSemiring.{u_1} α comm;
+    let zeroClass := MulZeroClass.toZero.{u_1} α (instMulZeroClassOfSemiring.{u_1} α semiring);
+    [_ as reflect :
+      PosMulReflectLT.{u_1} α (Distrib.toMul.{u_1} α (instDistribOfSemiring.{u_1} α semiring))
+        zeroClass preorder]
+    {a : α}
+    {b : α}
+    [_ as ordered : IsStrictOrderedRing.{u_1} α semiring partialOrder]
+    let lt := LT.lt.{u_1} α (Preorder.toLT.{u_1} α preorder);
+    let zero := OfNat.ofNat.{u_1} α 0 (Zero.toOfNat0.{u_1} α zeroClass);
+    (ha : lt zero a)
+    (hb : lt zero b)
+    let division := Semifield.toDivisionSemiring.{u_1} α field;
+    let le := LE.le.{u_1} α (Preorder.toLE.{u_1} α preorder);
+    let group := DivisionSemiring.toGroupWithZero.{u_1} α division;
+    let monoid := Semiring.toMonoid.{u_1} α semiring;
+    let operations := Semiring.toNonAssocSemiring.{u_1} α semiring;
+    let mulZeroOne := instMulZeroOneClassOfSemiring.{u_1} α semiring;
+    let divide := Checked.div.{u_1} α monoid;
+    let withZero := GroupWithZero.toMonoidWithZero.{u_1} α group;
+    let charZero := IsStrictOrderedRing.toCharZero.{u_1} α semiring partialOrder ordered;
+    let zeroLEOne := IsStrictOrderedRing.toZeroLEOneClass.{u_1} α semiring partialOrder ordered;
+    let addCommOne := NonAssocSemiring.toAddCommMonoidWithOne.{u_1} α operations;
+    let zeroOne := MonoidWithZero.toMulZeroOneClass.{u_1} α withZero;
+    let commMagma :=
+      NonUnitalNonAssocCommSemiring.toCommMagma.{u_1} α
+        (NonUnitalCommSemiring.toNonUnitalNonAssocCommSemiring.{u_1} α
+          (CommSemiring.toNonUnitalCommSemiring.{u_1} α comm));
+    let zero' :=
+      OfNat.ofNat.{u_1} α 0 (Zero.toOfNat0.{u_1} α (MonoidWithZero.toZero.{u_1} α withZero));
+    let addOne := AddCommMonoidWithOne.toAddMonoidWithOne.{u_1} α addCommOne;
+    let mulZero := MulZeroOneClass.toMulZeroClass.{u_1} α zeroOne;
+    let zeroClass' := MulZeroClass.toZero.{u_1} α mulZero;
+    let oneClass := AddMonoidWithOne.toOne.{u_1} α addOne;
+    let positiveNeZero := ne_of_gt.{u_1} α preorder a zero' ha;
+    let positiveNeZero' := ne_of_gt.{u_1} α preorder b zero' hb;
+    let one := OfNat.ofNat.{u_1} α 1 (One.toOfNat1.{u_1} α oneClass);
+    let nontrivial := instNontrivialOfCharZero.{u_1} α addOne charZero;
+    let unit := GroupWithZero.isUnit_of_ne_zero.{u_1} α group a positiveNeZero;
+    let unit' := GroupWithZero.isUnit_of_ne_zero.{u_1} α group b positiveNeZero';
+    let oneNonzero := NeZero.one.{u_1} α mulZeroOne nontrivial;
+    let reflectRight :=
+      PosMulReflectLT.toMulPosReflectLT.{u_1} α (MulZeroClass.toMul.{u_1} α mulZero) zeroClass'
+        preorder (CommMagma.to_isCommutative.{u_1} α commMagma) reflect; :
+    Iff
+      (le (divide one a (id.{0} (IsUnit.{u_1} α monoid a) unit))
+        (divide one b (id.{0} (IsUnit.{u_1} α monoid b) unit'))) (le b a) :=
+  div_le_div_iff_of_pos_left.{u_1} α group partialOrder reflect reflectRight one a b
+    (zero_lt_one.{u_1} α zeroClass' oneClass partialOrder zeroLEOne oneNonzero) ha hb
+end_theorem
 
+explicit_theorem
 /-- For the single implications with fewer assumptions, see `one_div_lt_one_div_of_lt` and
   `lt_of_one_div_lt_one_div` -/
-theorem one_div_lt_one_div (ha : 0 < a) (hb : 0 < b) : 1 / a < 1 / b ↔ b < a :=
-  div_lt_div_iff_of_pos_left zero_lt_one ha hb
+one_div_lt_one_div.{u_1}
+    {α : Type u_1} [_ as field : Semifield.{u_1} α]
+    [_ as partialOrder : PartialOrder.{u_1} α]
+    let comm := Semifield.toCommSemiring.{u_1} α field;
+    let preorder := PartialOrder.toPreorder.{u_1} α partialOrder;
+    let semiring := CommSemiring.toSemiring.{u_1} α comm;
+    let zeroClass := MulZeroClass.toZero.{u_1} α (instMulZeroClassOfSemiring.{u_1} α semiring);
+    [_ as reflect :
+      PosMulReflectLT.{u_1} α (Distrib.toMul.{u_1} α (instDistribOfSemiring.{u_1} α semiring))
+        zeroClass preorder]
+    {a : α}
+    {b : α}
+    [_ as ordered : IsStrictOrderedRing.{u_1} α semiring partialOrder]
+    let lt := LT.lt.{u_1} α (Preorder.toLT.{u_1} α preorder);
+    let zero := OfNat.ofNat.{u_1} α 0 (Zero.toOfNat0.{u_1} α zeroClass);
+    (ha : lt zero a)
+    (hb : lt zero b)
+    let division := Semifield.toDivisionSemiring.{u_1} α field;
+    let group := DivisionSemiring.toGroupWithZero.{u_1} α division;
+    let monoid := Semiring.toMonoid.{u_1} α semiring;
+    let operations := Semiring.toNonAssocSemiring.{u_1} α semiring;
+    let mulZeroOne := instMulZeroOneClassOfSemiring.{u_1} α semiring;
+    let divide := Checked.div.{u_1} α monoid;
+    let withZero := GroupWithZero.toMonoidWithZero.{u_1} α group;
+    let charZero := IsStrictOrderedRing.toCharZero.{u_1} α semiring partialOrder ordered;
+    let zeroLEOne := IsStrictOrderedRing.toZeroLEOneClass.{u_1} α semiring partialOrder ordered;
+    let addCommOne := NonAssocSemiring.toAddCommMonoidWithOne.{u_1} α operations;
+    let zeroOne := MonoidWithZero.toMulZeroOneClass.{u_1} α withZero;
+    let commMagma :=
+      NonUnitalNonAssocCommSemiring.toCommMagma.{u_1} α
+        (NonUnitalCommSemiring.toNonUnitalNonAssocCommSemiring.{u_1} α
+          (CommSemiring.toNonUnitalCommSemiring.{u_1} α comm));
+    let zero' :=
+      OfNat.ofNat.{u_1} α 0 (Zero.toOfNat0.{u_1} α (MonoidWithZero.toZero.{u_1} α withZero));
+    let addOne := AddCommMonoidWithOne.toAddMonoidWithOne.{u_1} α addCommOne;
+    let mulZero := MulZeroOneClass.toMulZeroClass.{u_1} α zeroOne;
+    let zeroClass' := MulZeroClass.toZero.{u_1} α mulZero;
+    let oneClass := AddMonoidWithOne.toOne.{u_1} α addOne;
+    let positiveNeZero := ne_of_gt.{u_1} α preorder a zero' ha;
+    let positiveNeZero' := ne_of_gt.{u_1} α preorder b zero' hb;
+    let one := OfNat.ofNat.{u_1} α 1 (One.toOfNat1.{u_1} α oneClass);
+    let nontrivial := instNontrivialOfCharZero.{u_1} α addOne charZero;
+    let unit := GroupWithZero.isUnit_of_ne_zero.{u_1} α group a positiveNeZero;
+    let unit' := GroupWithZero.isUnit_of_ne_zero.{u_1} α group b positiveNeZero';
+    let oneNonzero := NeZero.one.{u_1} α mulZeroOne nontrivial;
+    let reflectRight :=
+      PosMulReflectLT.toMulPosReflectLT.{u_1} α (MulZeroClass.toMul.{u_1} α mulZero) zeroClass'
+        preorder (CommMagma.to_isCommutative.{u_1} α commMagma) reflect; :
+    Iff
+      (lt (divide one a (id.{0} (IsUnit.{u_1} α monoid a) unit))
+        (divide one b (id.{0} (IsUnit.{u_1} α monoid b) unit'))) (lt b a) :=
+  div_lt_div_iff_of_pos_left.{u_1} α group partialOrder reflect reflectRight one a b
+    (zero_lt_one.{u_1} α zeroClass' oneClass partialOrder zeroLEOne oneNonzero) ha hb
+end_theorem
 
 theorem one_lt_one_div (h1 : 0 < a) (h2 : a < 1) : 1 < 1 / a := by
   rwa [lt_one_div (@zero_lt_one α _ _ _ _ _) h1, one_div_one₀]
@@ -116,11 +224,101 @@ theorem one_le_one_div (h1 : 0 < a) (h2 : a ≤ 1) : 1 ≤ 1 / a := by
 The equalities also hold in semifields of characteristic `0`.
 -/
 
-theorem half_pos (h : 0 < a) : 0 < a / 2 :=
-  div_pos h zero_lt_two
+explicit_theorem
+half_pos.{u_1}
+    {α : Type u_1} [_ as field : Semifield.{u_1} α]
+    [_ as partialOrder : PartialOrder.{u_1} α]
+    let comm := Semifield.toCommSemiring.{u_1} α field;
+    let preorder := PartialOrder.toPreorder.{u_1} α partialOrder;
+    let semiring := CommSemiring.toSemiring.{u_1} α comm;
+    let zeroClass := MulZeroClass.toZero.{u_1} α (instMulZeroClassOfSemiring.{u_1} α semiring);
+    [_ as reflect :
+      PosMulReflectLT.{u_1} α (Distrib.toMul.{u_1} α (instDistribOfSemiring.{u_1} α semiring))
+        zeroClass preorder]
+    {a : α}
+    [_ as ordered : IsStrictOrderedRing.{u_1} α semiring partialOrder]
+    let lt := LT.lt.{u_1} α (Preorder.toLT.{u_1} α preorder);
+    let zero := OfNat.ofNat.{u_1} α 0 (Zero.toOfNat0.{u_1} α zeroClass);
+    (h : lt zero a)
+    let natOne := OfNat.ofNat.{0} Nat 1 (instOfNatNat 1);
+    let natZero := OfNat.ofNat.{0} Nat 0 (instOfNatNat 0);
+    let division := Semifield.toDivisionSemiring.{u_1} α field;
+    let group := DivisionSemiring.toGroupWithZero.{u_1} α division;
+    let monoid := Semiring.toMonoid.{u_1} α semiring;
+    let operations := Semiring.toNonAssocSemiring.{u_1} α semiring;
+    let mulZeroOne := instMulZeroOneClassOfSemiring.{u_1} α semiring;
+    let divide := Checked.div.{u_1} α monoid;
+    let withZero := GroupWithZero.toMonoidWithZero.{u_1} α group;
+    let charZero := IsStrictOrderedRing.toCharZero.{u_1} α semiring partialOrder ordered;
+    let orderedRing := IsStrictOrderedRing.toIsOrderedRing.{u_1} α semiring partialOrder ordered;
+    let zeroLEOne := IsStrictOrderedRing.toZeroLEOneClass.{u_1} α semiring partialOrder ordered;
+    let addCommOne := NonAssocSemiring.toAddCommMonoidWithOne.{u_1} α operations;
+    let addOne := AddCommMonoidWithOne.toAddMonoidWithOne.{u_1} α addCommOne;
+    let nontrivial := instNontrivialOfCharZero.{u_1} α addOne charZero;
+    let two :=
+      OfNat.ofNat.{u_1} α 2
+        (instOfNatAtLeastTwo.{u_1} α 2 (AddMonoidWithOne.toNatCast.{u_1} α addOne)
+          (Nat.instAtLeastTwoHAddOfNatOfNeZero natOne (Nat.instNeZeroSucc natZero)));
+    let oneNonzero := NeZero.one.{u_1} α mulZeroOne nontrivial;
+    let twoNonzero :=
+      ZeroLEOneClass.neZero.two.{u_1} α addOne partialOrder zeroLEOne oneNonzero
+        (IsOrderedAddMonoid.toAddLeftMono.{u_1} α (Semiring.toAddCommMonoid.{u_1} α semiring)
+          preorder (IsOrderedRing.toIsOrderedAddMonoid.{u_1} α semiring partialOrder orderedRing));
+    let neZero := NeZero.ne.{u_1} α (MonoidWithZero.toZero.{u_1} α withZero) two twoNonzero;
+    let unit := GroupWithZero.isUnit_of_ne_zero.{u_1} α group two neZero; :
+    lt zero (divide a two (id.{0} (IsUnit.{u_1} α monoid two) unit)) :=
+  div_pos.{u_1} α group partialOrder reflect a two h
+    (zero_lt_two.{u_1} α addOne partialOrder zeroLEOne oneNonzero
+      (IsOrderedAddMonoid.toAddLeftMono.{u_1} α (Semiring.toAddCommMonoid.{u_1} α semiring) preorder
+        (IsOrderedRing.toIsOrderedAddMonoid.{u_1} α semiring partialOrder orderedRing)))
+end_theorem
 
-theorem one_half_pos : (0 : α) < 1 / 2 :=
-  half_pos zero_lt_one
+explicit_theorem
+one_half_pos.{u_1}
+    {α : Type u_1} [_ as field : Semifield.{u_1} α]
+    [_ as partialOrder : PartialOrder.{u_1} α]
+    let comm := Semifield.toCommSemiring.{u_1} α field;
+    let preorder := PartialOrder.toPreorder.{u_1} α partialOrder;
+    let semiring := CommSemiring.toSemiring.{u_1} α comm;
+    let zeroClass := MulZeroClass.toZero.{u_1} α (instMulZeroClassOfSemiring.{u_1} α semiring);
+    [_ as reflect :
+      PosMulReflectLT.{u_1} α (Distrib.toMul.{u_1} α (instDistribOfSemiring.{u_1} α semiring))
+        zeroClass preorder]
+    [_ as ordered : IsStrictOrderedRing.{u_1} α semiring partialOrder]
+    let natOne := OfNat.ofNat.{0} Nat 1 (instOfNatNat 1);
+    let natZero := OfNat.ofNat.{0} Nat 0 (instOfNatNat 0);
+    let division := Semifield.toDivisionSemiring.{u_1} α field;
+    let group := DivisionSemiring.toGroupWithZero.{u_1} α division;
+    let monoid := Semiring.toMonoid.{u_1} α semiring;
+    let operations := Semiring.toNonAssocSemiring.{u_1} α semiring;
+    let mulZeroOne := instMulZeroOneClassOfSemiring.{u_1} α semiring;
+    let divide := Checked.div.{u_1} α monoid;
+    let withZero := GroupWithZero.toMonoidWithZero.{u_1} α group;
+    let charZero := IsStrictOrderedRing.toCharZero.{u_1} α semiring partialOrder ordered;
+    let orderedRing := IsStrictOrderedRing.toIsOrderedRing.{u_1} α semiring partialOrder ordered;
+    let zeroLEOne := IsStrictOrderedRing.toZeroLEOneClass.{u_1} α semiring partialOrder ordered;
+    let addCommOne := NonAssocSemiring.toAddCommMonoidWithOne.{u_1} α operations;
+    let zero := OfNat.ofNat.{u_1} α 0 (Zero.toOfNat0.{u_1} α zeroClass);
+    let addOne := AddCommMonoidWithOne.toAddMonoidWithOne.{u_1} α addCommOne;
+    let oneClass := AddMonoidWithOne.toOne.{u_1} α addOne;
+    let one := OfNat.ofNat.{u_1} α 1 (One.toOfNat1.{u_1} α oneClass);
+    let nontrivial := instNontrivialOfCharZero.{u_1} α addOne charZero;
+    let two :=
+      OfNat.ofNat.{u_1} α 2
+        (instOfNatAtLeastTwo.{u_1} α 2 (AddMonoidWithOne.toNatCast.{u_1} α addOne)
+          (Nat.instAtLeastTwoHAddOfNatOfNeZero natOne (Nat.instNeZeroSucc natZero)));
+    let oneNonzero := NeZero.one.{u_1} α mulZeroOne nontrivial;
+    let twoNonzero :=
+      ZeroLEOneClass.neZero.two.{u_1} α addOne partialOrder zeroLEOne oneNonzero
+        (IsOrderedAddMonoid.toAddLeftMono.{u_1} α (Semiring.toAddCommMonoid.{u_1} α semiring)
+          preorder (IsOrderedRing.toIsOrderedAddMonoid.{u_1} α semiring partialOrder orderedRing));
+    let neZero := NeZero.ne.{u_1} α (MonoidWithZero.toZero.{u_1} α withZero) two twoNonzero;
+    let unit := GroupWithZero.isUnit_of_ne_zero.{u_1} α group two neZero; :
+    LT.lt.{u_1} α (Preorder.toLT.{u_1} α preorder) zero
+      (divide one two (id.{0} (IsUnit.{u_1} α monoid two) unit)) :=
+  half_pos.{u_1} α field partialOrder reflect one ordered
+    (zero_lt_one.{u_1} α zeroClass oneClass partialOrder zeroLEOne oneNonzero)
+end_theorem
 
 @[simp]
 theorem half_le_self_iff : a / 2 ≤ a ↔ 0 ≤ a := by
@@ -136,8 +334,51 @@ alias ⟨_, half_lt_self⟩ := half_lt_self_iff
 
 alias div_two_lt_of_pos := half_lt_self
 
-theorem one_half_lt_one : (1 / 2 : α) < 1 :=
-  half_lt_self zero_lt_one
+explicit_theorem
+one_half_lt_one.{u_1}
+    {α : Type u_1} [_ as field : Semifield.{u_1} α]
+    [_ as partialOrder : PartialOrder.{u_1} α]
+    let comm := Semifield.toCommSemiring.{u_1} α field;
+    let preorder := PartialOrder.toPreorder.{u_1} α partialOrder;
+    let semiring := CommSemiring.toSemiring.{u_1} α comm;
+    let zeroClass := MulZeroClass.toZero.{u_1} α (instMulZeroClassOfSemiring.{u_1} α semiring);
+    [_ as reflect :
+      PosMulReflectLT.{u_1} α (Distrib.toMul.{u_1} α (instDistribOfSemiring.{u_1} α semiring))
+        zeroClass preorder]
+    [_ as ordered : IsStrictOrderedRing.{u_1} α semiring partialOrder]
+    let natOne := OfNat.ofNat.{0} Nat 1 (instOfNatNat 1);
+    let natZero := OfNat.ofNat.{0} Nat 0 (instOfNatNat 0);
+    let division := Semifield.toDivisionSemiring.{u_1} α field;
+    let group := DivisionSemiring.toGroupWithZero.{u_1} α division;
+    let monoid := Semiring.toMonoid.{u_1} α semiring;
+    let operations := Semiring.toNonAssocSemiring.{u_1} α semiring;
+    let mulZeroOne := instMulZeroOneClassOfSemiring.{u_1} α semiring;
+    let divide := Checked.div.{u_1} α monoid;
+    let withZero := GroupWithZero.toMonoidWithZero.{u_1} α group;
+    let charZero := IsStrictOrderedRing.toCharZero.{u_1} α semiring partialOrder ordered;
+    let orderedRing := IsStrictOrderedRing.toIsOrderedRing.{u_1} α semiring partialOrder ordered;
+    let zeroLEOne := IsStrictOrderedRing.toZeroLEOneClass.{u_1} α semiring partialOrder ordered;
+    let addCommOne := NonAssocSemiring.toAddCommMonoidWithOne.{u_1} α operations;
+    let addOne := AddCommMonoidWithOne.toAddMonoidWithOne.{u_1} α addCommOne;
+    let oneClass := AddMonoidWithOne.toOne.{u_1} α addOne;
+    let one := OfNat.ofNat.{u_1} α 1 (One.toOfNat1.{u_1} α oneClass);
+    let nontrivial := instNontrivialOfCharZero.{u_1} α addOne charZero;
+    let two :=
+      OfNat.ofNat.{u_1} α 2
+        (instOfNatAtLeastTwo.{u_1} α 2 (AddMonoidWithOne.toNatCast.{u_1} α addOne)
+          (Nat.instAtLeastTwoHAddOfNatOfNeZero natOne (Nat.instNeZeroSucc natZero)));
+    let oneNonzero := NeZero.one.{u_1} α mulZeroOne nontrivial;
+    let twoNonzero :=
+      ZeroLEOneClass.neZero.two.{u_1} α addOne partialOrder zeroLEOne oneNonzero
+        (IsOrderedAddMonoid.toAddLeftMono.{u_1} α (Semiring.toAddCommMonoid.{u_1} α semiring)
+          preorder (IsOrderedRing.toIsOrderedAddMonoid.{u_1} α semiring partialOrder orderedRing));
+    let neZero := NeZero.ne.{u_1} α (MonoidWithZero.toZero.{u_1} α withZero) two twoNonzero;
+    let unit := GroupWithZero.isUnit_of_ne_zero.{u_1} α group two neZero; :
+    LT.lt.{u_1} α (Preorder.toLT.{u_1} α preorder)
+      (divide one two (id.{0} (IsUnit.{u_1} α monoid two) unit)) one :=
+  half_lt_self.{u_1} α field partialOrder reflect one ordered
+    (zero_lt_one.{u_1} α zeroClass oneClass partialOrder zeroLEOne oneNonzero)
+end_theorem
 
 theorem two_inv_lt_one : (2⁻¹ : α) < 1 :=
   (one_div₀ _).symm.trans_lt one_half_lt_one
