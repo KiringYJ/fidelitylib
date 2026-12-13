@@ -986,31 +986,136 @@ end_def
 
 attribute [instance_reducible] NontriviallyNormedField.ofNormNeOne
 
+explicit_instance computable Real.normedField : NormedField.{0} Real :=
+  NormedField.mk.{0} Real (NormedAddCommGroup.toNorm.{0} Real Real.normedAddCommGroup)
+    Real.instField (NormedAddCommGroup.toMetricSpace.{0} Real Real.normedAddCommGroup)
+    (NormedAddCommGroup.dist_eq.{0} Real Real.normedAddCommGroup)
+    (abs_mul.{0} Real Real.instRing Real.linearOrder Real.instIsOrderedRing)
+end_theorem
+
+explicit_instance computable Real.denselyNormedField
+    let norm := Norm.norm.{0} Real (NormedField.toNorm.{0} Real Real.normedField);
+    let lt := LT.lt.{0} Real Real.instLT;
+    let le := LE.le.{0} Real Real.instLE;
+    let zero := OfNat.ofNat.{0} Real 0 (Zero.toOfNat0.{0} Real Real.instZero);
+    let mulZero := instMulZeroClassOfSemiring.{0} Real Real.semiring;
+    let strictMono := IsStrictOrderedRing.toPosMulStrictMono.{0} Real Real.semiring
+      Real.partialOrder Real.instIsStrictOrderedRing;
+    let reflectLE := PosMulStrictMono.toPosMulReflectLE.{0} Real
+      (MulZeroClass.toMul.{0} Real mulZero) (MulZeroClass.toZero.{0} Real mulZero)
+      Real.linearOrder strictMono;
+    let reflectLT := PosMulReflectLE.toPosMulReflectLT.{0} Real mulZero Real.partialOrder
+      reflectLE;
+    let dense := LinearOrderedSemiField.toDenselyOrdered.{0} Real
+      (Field.toSemifield.{0} Real Real.instField) Real.partialOrder reflectLT
+      Real.instIsStrictOrderedRing; :
+    DenselyNormedField.{0} Real :=
+  DenselyNormedField.mk.{0} Real Real.normedField
+    (fun lower : Real => fun upper : Real => fun nonneg : le zero lower =>
+      fun h : lt lower upper =>
+        Exists.imp.{1} Real (fun a : Real => And (lt lower a) (lt a upper))
+          (fun a : Real => And (lt lower (norm a)) (lt (norm a) upper))
+          (fun a : Real => fun between : And (lt lower a) (lt a upper) =>
+            Eq.substr.{1} Real (fun x : Real => And (lt lower x) (lt x upper)) a (norm a)
+              (Real.norm_of_nonneg a
+                (le_trans.{0} Real Real.instPreorder zero lower a nonneg
+                  (LT.lt.le.{0} Real Real.instPreorder lower a
+                    (And.left (lt lower a) (lt a upper) between)))) between)
+          (exists_between.{0} Real Real.instLT dense lower upper h))
+end_theorem
+
+namespace Real
+
+explicit_theorem
+toNNReal_mul_nnnorm
+    {x : Real}
+    (y : Real)
+    (hx :
+      LE.le.{0} Real Real.instLE
+        (OfNat.ofNat.{0} Real 0 (Zero.toOfNat0.{0} Real Real.instZero)) x)
+    let eq := Eq.{1} NNReal;
+    let rmul := HMul.hMul.{0, 0, 0} Real Real Real (instHMul.{0} Real Real.instMul);
+    let nmul :=
+      HMul.hMul.{0, 0, 0} NNReal NNReal NNReal
+        (instHMul.{0} NNReal
+          (Distrib.toMul.{0} NNReal (instDistribOfSemiring.{0} NNReal NNReal.instSemiring)));
+    let addGroup :=
+      NonUnitalSeminormedRing.toSeminormedAddCommGroup.{0} Real
+        (NonUnitalSeminormedCommRing.toNonUnitalSeminormedRing.{0} Real
+          (SeminormedCommRing.toNonUnitalSeminormedCommRing.{0} Real
+            (NormedCommRing.toSeminormedCommRing.{0} Real Real.normedCommRing)));
+    let group := SeminormedAddCommGroup.toSeminormedAddGroup.{0} Real addGroup;
+    let nnnorm := NNNorm.nnnorm.{0} Real (SeminormedAddGroup.toNNNorm.{0} Real group);
+    let norm := Norm.norm.{0} Real (SeminormedAddGroup.toNorm.{0} Real group);
+    let normMul :=
+      nnnorm_mul.{0} Real addGroup Real.instMul
+        (NormedDivisionRing.toNormMulClass.{0} Real
+          (NormedField.toNormedDivisionRing.{0} Real Real.normedField));
+    let hxNorm :=
+      NNReal.eq (Real.toNNReal x) (nnnorm x)
+        (Eq.trans.{1} Real (NNReal.toReal (Real.toNNReal x)) x (norm x)
+          (congrArg.{1, 1} NNReal Real (Real.toNNReal x) (NNReal.mk x hx)
+            NNReal.toReal (Real.toNNReal_of_nonneg x hx))
+          (Eq.symm.{1} Real (norm x) x (Real.norm_of_nonneg x hx))); :
+    eq (nmul (Real.toNNReal x) (nnnorm y)) (nnnorm (rmul x y)) :=
+  Eq.trans.{1} NNReal
+    (nmul (Real.toNNReal x) (nnnorm y))
+    (nmul (nnnorm x) (nnnorm y))
+    (nnnorm (rmul x y))
+    (congrArg.{1, 1} NNReal NNReal (Real.toNNReal x) (nnnorm x)
+      (fun a : NNReal => nmul a (nnnorm y)) hxNorm)
+    (Eq.symm.{1} NNReal (nnnorm (rmul x y)) (nmul (nnnorm x) (nnnorm y))
+      (normMul x y))
+end_theorem
+
+explicit_theorem
+nnnorm_mul_toNNReal
+    (x : Real)
+    {y : Real}
+    (hy :
+      LE.le.{0} Real Real.instLE
+        (OfNat.ofNat.{0} Real 0 (Zero.toOfNat0.{0} Real Real.instZero)) y)
+    let eq := Eq.{1} NNReal;
+    let rmul := HMul.hMul.{0, 0, 0} Real Real Real (instHMul.{0} Real Real.instMul);
+    let nmul :=
+      HMul.hMul.{0, 0, 0} NNReal NNReal NNReal
+        (instHMul.{0} NNReal
+          (Distrib.toMul.{0} NNReal (instDistribOfSemiring.{0} NNReal NNReal.instSemiring)));
+    let addGroup :=
+      NonUnitalSeminormedRing.toSeminormedAddCommGroup.{0} Real
+        (NonUnitalSeminormedCommRing.toNonUnitalSeminormedRing.{0} Real
+          (SeminormedCommRing.toNonUnitalSeminormedCommRing.{0} Real
+            (NormedCommRing.toSeminormedCommRing.{0} Real Real.normedCommRing)));
+    let group := SeminormedAddCommGroup.toSeminormedAddGroup.{0} Real addGroup;
+    let nnnorm := NNNorm.nnnorm.{0} Real (SeminormedAddGroup.toNNNorm.{0} Real group);
+    let norm := Norm.norm.{0} Real (SeminormedAddGroup.toNorm.{0} Real group);
+    let normMul :=
+      nnnorm_mul.{0} Real addGroup Real.instMul
+        (NormedDivisionRing.toNormMulClass.{0} Real
+          (NormedField.toNormedDivisionRing.{0} Real Real.normedField));
+    let hyNorm :=
+      NNReal.eq (Real.toNNReal y) (nnnorm y)
+        (Eq.trans.{1} Real (NNReal.toReal (Real.toNNReal y)) y (norm y)
+          (congrArg.{1, 1} NNReal Real (Real.toNNReal y) (NNReal.mk y hy)
+            NNReal.toReal (Real.toNNReal_of_nonneg y hy))
+          (Eq.symm.{1} Real (norm y) y (Real.norm_of_nonneg y hy))); :
+    eq (nmul (nnnorm x) (Real.toNNReal y)) (nnnorm (rmul x y)) :=
+  Eq.trans.{1} NNReal
+    (nmul (nnnorm x) (Real.toNNReal y))
+    (nmul (nnnorm x) (nnnorm y))
+    (nnnorm (rmul x y))
+    (congrArg.{1, 1} NNReal NNReal (Real.toNNReal y) (nnnorm y)
+      (nmul (nnnorm x)) hyNorm)
+    (Eq.symm.{1} NNReal (nnnorm (rmul x y)) (nmul (nnnorm x) (nnnorm y))
+      (normMul x y))
+end_theorem
+
+end Real
+
 variable {α β : Type*}
 
 open Filter
 open scoped Topology NNReal ENNReal
-
-instance Real.normedField : NormedField ℝ :=
-  { Real.normedAddCommGroup, Real.instField with
-    norm_mul := abs_mul }
-
-instance Real.denselyNormedField : DenselyNormedField ℝ where
-  lt_norm_lt _ _ h₀ hr :=
-    let ⟨x, h⟩ := exists_between hr
-    ⟨x, by rwa [Real.norm_eq_abs, abs_of_nonneg (h₀.trans h.1.le)]⟩
-
-namespace Real
-
-theorem toNNReal_mul_nnnorm {x : ℝ} (y : ℝ) (hx : 0 ≤ x) : x.toNNReal * ‖y‖₊ = ‖x * y‖₊ := by
-  ext
-  simp only [NNReal.coe_mul, nnnorm_mul, coe_nnnorm, Real.toNNReal_of_nonneg, norm_of_nonneg, hx,
-    NNReal.coe_mk]
-
-theorem nnnorm_mul_toNNReal (x : ℝ) {y : ℝ} (hy : 0 ≤ y) : ‖x‖₊ * y.toNNReal = ‖x * y‖₊ := by
-  rw [mul_comm, mul_comm x, toNNReal_mul_nnnorm x hy]
-
-end Real
 
 /-! ### Induced normed structures -/
 
