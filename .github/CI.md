@@ -164,9 +164,20 @@ The original `Mathlib.MeasureTheory.Measure.Basic` scope spans `Measure.Union`,
 and `--first-wave` replay all three sources.
 
 The same checks cover `Mathlib.Analysis.Normed.Field.DivisionRing` and
-`Mathlib.Analysis.Normed.Field.Basic`. The 14 original migration targets now cover 20 source
-files. The nonzero tactic registration records the exact equivalences used by the compiled
-macro. Each subsequent invocation has its own evidence obligations.
+`Mathlib.Analysis.Normed.Field.Basic`. The nonzero tactic registration records the exact
+equivalences used by the compiled macro. Each subsequent invocation has its own evidence
+obligations.
+
+The 14 original migration targets now span 33 sources. For uniform convergence the gate
+replays `Mathlib.Topology.UniformSpace.UniformConvergenceTopology` and its 13 imported
+submodules. It checks the written family parameter against the structure and constructor
+telescopes. The size function and its specification each replay their numeral under the
+original local instances, including function-valued size dictionaries.
+
+`FidelityTest.Topology.UniformConvergenceFamilies` checks the family indices of
+`UniformOnFun` and `UniformConvergenceCLM`. It compares the empty family with the family
+containing the whole space on `PUnit → ℕ` in both directions, with explicit topology and
+uniformity arguments.
 
 In `Fintype.Basic`, the finite sequence construction uses natural-number recursion.
 The audit checks its two unfolding theorems against the original definition and the

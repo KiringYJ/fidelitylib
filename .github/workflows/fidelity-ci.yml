@@ -184,6 +184,20 @@ jobs:
             --path Mathlib/MeasureTheory/Measure/Union.lean \
             --path Mathlib/MeasureTheory/Measure/Difference.lean \
             --path Mathlib/MeasureTheory/Measure/Basic.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/Functions.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/UniformFun.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/Composition.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/Cover.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnFamily.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnBasis.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnNeighborhoods.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/Comparison.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnComposition.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/Completeness.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnProducts.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnCover.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnIndexedCover.lean \
+            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology.lean \
             --path Mathlib/Data/Set/Accumulate.lean \
             --path Mathlib/Data/Set/Dissipate.lean
 
