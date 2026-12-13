@@ -21,6 +21,7 @@ import Mathlib.Lean.Elab.PriorityIndependent.Options
 import Mathlib.Lean.Elab.PriorityIndependent.Postponed
 import Mathlib.Lean.Elab.PriorityIndependent.Producers
 import Mathlib.Tactic.Translate.PriorityIndependent
+import Mathlib.Tactic.Simps.PriorityIndependent
 
 /-!
 # Source-command inventory for priority-independence evidence
@@ -563,6 +564,12 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
   let opening ← Opens.isPureNamespaceDirective ctx state afterState stx
   let exported := Opens.isPureExport ctx state afterState stx
   let registeredSimp ← Attributes.isCheckedSimpAttribute ctx state afterState stx
+  let registeredGrind ← Attributes.isCheckedGrindAttribute ctx state afterState stx
+  let registeredInstance ← Attributes.isCheckedInstanceAttribute ctx state afterState stx
+  let reducible := Attributes.isCheckedImplicitReducible ctx state afterState stx
+  let initialized ← SimpsEvidence.isCheckedProjectionInit ctx state afterState stx
+  let generatedSimps ← SimpsEvidence.checkedOutputs? ctx state afterState stx obs
+  let notationNames ← Attributes.checkedScopedNotationOutputs? ctx state afterState stx obs
   let registeredDual ← Frontend.runCommandElabM <|
     Translations.isCheckedToDualSelfAttribute ctx parserState stx state afterState obs
   let setting ← Frontend.runCommandElabM <|
@@ -581,12 +588,17 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
       Producer.isBuiltinPublicSection ctx moduleContext parserState stx ||
       Producer.isPureBinderCommand ctx state afterState stx ||
       Producer.isPureDirective ctx state afterState parserState stx || deprecated.isSome ||
-      exported || registeredSimp || registeredDual || optionOnly) then
+      exported || registeredSimp || registeredGrind || registeredInstance || registeredDual ||
+      reducible || initialized || optionOnly) then
       some ("The native command performed a verified scope, binder or directive update.", #[])
     else if let some keys := aliases then
       if keys.all (·.site == obs.site) then
         some ("The alias targets determine the checked declaration outputs.", keys.map (·.declName))
       else none
+    else if let some names := notationNames then
+      some ("The scoped notation determines its parser, macro and unexpander.", names)
+    else if let some names := generatedSimps then
+      some ("The constructor application and direct projections determine the simp lemmas.", names)
     else if let some names :=
         ExplicitTheorems.verifiedLawOutputs? ctx moduleContext stx afterState.env then
       some ("The written predicate class determines its field and kernel outputs.", names)

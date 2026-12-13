@@ -72,6 +72,7 @@ AUDIT_INPUTS = (
     "Mathlib/Lean/Elab/PriorityIndependent/Producers.lean",
     "Mathlib/Lean/Elab/PriorityIndependent/NativeInstances.lean",
     "Mathlib/Tactic/Translate/PriorityIndependent.lean",
+    "Mathlib/Tactic/Simps/PriorityIndependent.lean",
 )
 FIRST_WAVE = tuple(
     f"Mathlib/{module.replace('.', '/')}.lean"

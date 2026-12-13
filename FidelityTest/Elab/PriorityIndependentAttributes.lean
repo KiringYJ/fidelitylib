@@ -7,9 +7,11 @@ module
 
 import Mathlib.CategoryTheory.Functor.Basic
 public meta import Mathlib.Lean.Elab.PriorityIndependent.Attributes
+public meta import Mathlib.Tactic.Simps.PriorityIndependent
 meta import Lean.Elab.Frontend
+meta import Mathlib.Tactic.ScopedNS
 
-/-! # Source receipts for native simp registrations -/
+/-! # Source receipts for native simp and scoped notation registrations -/
 
 open Lean Elab Command Frontend Mathlib.Elab.PriorityIndependent
 
@@ -18,7 +20,23 @@ public def AttrFixture.data : Nat := 5
 public theorem AttrFixture.conjunction (n : Nat) :
     Nat.succ n = n + 1 ∧ Nat.succ n + 1 = Nat.succ (Nat.succ n) := ⟨rfl, rfl⟩
 
-private meta def inspect (source : String) (expected : Bool) (child := false) : CommandElabM Unit := do
+public class AttrFixture.Registered where
+  value : Nat
+
+public instance AttrFixture.candidate : AttrFixture.Registered := ⟨5⟩
+
+public structure AttrFixture.Pair where
+  first : Nat
+  second : Nat
+  same : first = second
+
+@[expose] public def AttrFixture.frozen (n : Nat) := Nat.succ n
+
+private meta abbrev Checker :=
+  Parser.InputContext → Command.State → Command.State → Syntax → IO Bool
+
+private meta def inspect (source : String) (expected : Bool) (child := false)
+    (classify : Checker := Attributes.isCheckedSimpAttribute) : CommandElabM Unit := do
   let input := Parser.mkInputContext source "<attribute fixture>"
   let opts := Elab.async.set (← getOptions) false
   let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
@@ -29,15 +47,15 @@ private meta def inspect (source : String) (expected : Bool) (child := false) : 
     let after ← getCommandState
     if let some error := (Producer.commandErrors after)[0]? then
       throw <| IO.userError (← error.toString)
-    unless (← Attributes.isCheckedSimpAttribute input before after stx) == expected do
-      throw <| IO.userError s!"unexpected simp attribute classification for {stx}"
+    unless (← classify input before after stx) == expected do
+      throw <| IO.userError s!"unexpected attribute classification for {stx}"
     if expected then
       let missingInfo := { after with infoState := { enabled := true } }
-      if ← Attributes.isCheckedSimpAttribute input before missingInfo stx then
+      if ← classify input before missingInfo stx then
         throw <| IO.userError "accepted missing native command evidence"
       let missingDelta := { after with env := before.env }
-      if ← Attributes.isCheckedSimpAttribute input before missingDelta stx then
-        throw <| IO.userError "accepted missing native simp registration"
+      if ← classify input before missingDelta stx then
+        throw <| IO.userError "accepted missing native registration"
     if child && !after.env.contains `AttrFixture.child then
       throw <| IO.userError "lost the declaration supplied by the child command"
   discard <| replay.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
@@ -49,6 +67,64 @@ run_cmd do
   inspect "attribute [local simp] AttrFixture.equality" false
   inspect "attribute [local simp] AttrFixture.equality in public def AttrFixture.child : Nat := 5"
     false true
+  inspect "attribute [grind =] AttrFixture.equality" true
+    (classify := Attributes.isCheckedGrindAttribute)
+  inspect "attribute [grind _=_] AttrFixture.equality" true
+    (classify := Attributes.isCheckedGrindAttribute)
+  inspect "attribute [local grind =] AttrFixture.equality" false
+    (classify := Attributes.isCheckedGrindAttribute)
+  inspect "attribute [instance 10] AttrFixture.candidate" true
+    (classify := Attributes.isCheckedInstanceAttribute)
+  inspect "attribute [instance] AttrFixture.candidate" true
+    (classify := Attributes.isCheckedInstanceAttribute)
+  inspect "attribute [local instance 10] AttrFixture.candidate" false
+    (classify := Attributes.isCheckedInstanceAttribute)
+  inspect "attribute [instance high] AttrFixture.candidate" false
+    (classify := Attributes.isCheckedInstanceAttribute)
+
+run_cmd do
+  let check : Checker := fun i b a s => pure (Attributes.isCheckedImplicitReducible i b a s)
+  inspect "attribute [implicit_reducible] AttrFixture.frozen" true (classify := check)
+  inspect "attribute [reducible] AttrFixture.frozen" false (classify := check)
+  inspect "initialize_simps_projections AttrFixture.Pair" true
+    (classify := SimpsEvidence.isCheckedProjectionInit)
+  inspect "initialize_simps_projections AttrFixture.Pair (first → projected)" false
+    (classify := SimpsEvidence.isCheckedProjectionInit)
+
+private meta def projectionEquations (modifier : String) (expect : Bool) : CommandElabM Unit := do
+  let source := "public section\ninitialize_simps_projections AttrFixture.Pair\n" ++
+    "explicit_def computable @[expose] duplicate (x : Nat) : AttrFixture.Pair := " ++
+    "AttrFixture.Pair.mk x x (Eq.refl.{1} Nat x) end_def\n" ++
+    s!"attribute [{modifier}] duplicate"
+  let input := Parser.mkInputContext source "<generated equations>"
+  let opts := Elab.async.set (← getOptions) false
+  let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
+  let visit : FrontendM Unit := do
+    for _ in [0:3] do
+      if ← processCommand then throw <| IO.userError "missing projection setup"
+      if let some msg := (Producer.commandErrors (← getCommandState))[0]? then
+        throw <| IO.userError (← msg.toString)
+    let before ← getCommandState
+    if ← processCommand then throw <| IO.userError "missing simps registration"
+    let stx := (← get).commands.back!
+    let after ← getCommandState
+    if let some msg := (Producer.commandErrors after)[0]? then throw <| IO.userError (← msg.toString)
+    let obs ← IO.ofExcept <| Producer.observe stx before.env after.env
+    let check := SimpsEvidence.checkedOutputs? input before
+    let result ← check after stx obs
+    unless result.isSome == expect && !obs.outputs.isEmpty do
+      throw <| IO.userError s!"unexpected simps evidence for {modifier}"
+    if expect then
+      let missing := { after with infoState := { enabled := true } }
+      unless result == some obs.outputs && (← check missing stx obs).isNone &&
+          (← check after stx { obs with outputs := obs.outputs.pop }).isNone do
+        throw <| IO.userError "incomplete projection registration was accepted"
+  discard <| visit.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
+
+run_cmd do
+  projectionEquations "simps" true
+  projectionEquations "simps (attr := grind =) first" true
+  projectionEquations "simps!" false
 
 private meta def declineAttribute : CommandElab := fun _ => throwUnsupportedSyntax
 
@@ -65,6 +141,72 @@ section
 local elab (priority := low) "attribute " "[" "simp" "]" ident : command => pure ()
 
 run_cmd inspect "attribute [simp] AttrFixture.equality" false
+
+end
+
+/-- A named operation with two explicit arguments for the quotation fixtures. -/
+public def AttrFixture.operation (n m : Nat) : Nat := n + m
+
+private meta def inspectNotation (source : String) (expected : Bool) : CommandElabM Unit := do
+  let input := Parser.mkInputContext source "<scoped notation fixture>"
+  let opts := Elab.async.set (← getOptions) false
+  let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
+  let replay : FrontendM Unit := do
+    let before ← getCommandState
+    if ← processCommand then throw <| IO.userError "missing notation fixture command"
+    let stx := (← get).commands.back!
+    let after ← getCommandState
+    if let some error := (Producer.commandErrors after)[0]? then
+      throw <| IO.userError (← error.toString)
+    let .ok obs := Producer.observe stx before.env after.env |
+      throw <| IO.userError "missing notation observation"
+    let receipt ← Attributes.checkedScopedNotationOutputs? input before after stx obs
+    unless receipt.isSome == expected do
+      throw <| IO.userError s!"unexpected scoped notation receipt for {stx}"
+    if let some outputs := receipt then
+      unless outputs.size == 3 && outputs == obs.outputs do
+        throw <| IO.userError "scoped notation receipt did not cover all three declarations"
+      let missingInfo := { after with infoState := { enabled := true } }
+      let missingDelta := { after with env := before.env }
+      let missingProducer := { obs with outputs := obs.outputs.pop }
+      let otherSource :=
+        Parser.mkInputContext (source.replace "operation" "different") input.fileName
+      for (source, result, observation) in [(input, missingInfo, obs), (input, missingDelta, obs),
+          (input, after, missingProducer), (otherSource, after, obs)] do
+        let receipt ← Attributes.checkedScopedNotationOutputs? source before result stx observation
+        if receipt.isSome then
+          throw <| IO.userError "accepted incomplete scoped notation evidence"
+  discard <| replay.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
+
+private meta def notationSource : String :=
+  "@[inherit_doc] scoped[AttrFixture.Notation] notation \"fixture|[\" y \"]\" => " ++
+    "AttrFixture.operation y _"
+
+run_cmd do
+  inspectNotation ("@[inherit_doc] scoped[AttrFixture.Notation] notation \"fixture|\" => " ++
+    "AttrFixture.operation _ _") true
+  inspectNotation notationSource true
+  inspectNotation ("/-- A documented notation. -/ scoped[AttrFixture.Notation] " ++
+    "notation \"fixture|\" => AttrFixture.operation") true
+  inspectNotation "scoped[AttrFixture.Notation] infixr:26 \" ⊰ \" => AttrFixture.operation" true
+  inspectNotation "scoped[AttrFixture.Notation] infixl:26 \" ⊰ \" => AttrFixture.operation" false
+  inspectNotation (notationSource.replace " y _" " y y") false
+  inspectNotation (notationSource.replace "inherit_doc" "inherit_doc AttrFixture.operation") false
+
+section
+
+local elab (priority := low) "@[" "inherit_doc" "]" "scoped" "[" ident "]"
+  "notation" str ident str "=>" term : command => pure ()
+
+run_cmd inspectNotation notationSource false
+
+end
+
+section
+
+local elab (priority := low) "_" : term => return Lean.mkNatLit 0
+
+run_cmd inspectNotation notationSource false
 
 end
 
@@ -96,9 +238,15 @@ unsafe def main : IO Unit := do
   let opts := Elab.async.set (← Language.Lean.reparseOptions opts) false
   let initial := { Command.mkState env messages opts with infoState := { enabled := true } }
   let visit : FrontendM Unit := do
+    let mut simp := false
+    let mut grind := 0
+    let mut notations := 0
     repeat
       let before ← getCommandState
-      if ← processCommand then throw <| IO.userError "missing the Functor source attribute command"
+      if ← processCommand then
+        unless simp && grind == 2 && notations == 3 do
+          throw <| IO.userError "missing a Functor source registration"
+        return
       let stx := (← get).commands.back!
       let after ← getCommandState
       if let some error := (Producer.commandErrors after)[0]? then
@@ -108,8 +256,21 @@ unsafe def main : IO Unit := do
             "attribute [simp] Functor.map_id Functor.map_comp" then
           unless ← Attributes.isCheckedSimpAttribute input before after stx do
             throw <| IO.userError "the actual Functor simp command lacked a receipt"
-          return
-  discard <| visit.run ⟨input⟩ |>.run { commandState := initial, parserState, cmdPos := parserState.pos }
+          simp := true
+        if ["attribute [grind =] Functor.map_id", "attribute [grind _=_] Functor.map_comp"].contains
+            (String.Pos.Raw.extract input.inputString r.start r.stop) then
+          unless ← Attributes.isCheckedGrindAttribute input before after stx do
+            throw <| IO.userError "an actual Functor grind command lacked a receipt"
+          grind := grind + 1
+      if stx.getKind == `Mathlib.Tactic.scopedNS then
+        let .ok obs := Producer.observe stx before.env after.env |
+          throw <| IO.userError "missing Functor source notation observation"
+        unless (← Attributes.checkedScopedNotationOutputs? input before after stx obs) ==
+            some obs.outputs do
+          throw <| IO.userError "an actual Functor notation lacked its producer receipts"
+        notations := notations + 1
+  discard <| visit.run ⟨input⟩ |>.run {
+    commandState := initial, parserState, cmdPos := parserState.pos }
 "#
 
 run_cmd do
