@@ -13,6 +13,7 @@ public import Mathlib.Data.Fintype.OfMap
 public import Mathlib.Data.Fintype.Sets
 public import Mathlib.Data.List.FinRange
 public import Mathlib.Data.List.OfFn
+meta import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 
 /-!
 # Instances for finite types
@@ -56,13 +57,34 @@ theorem nonempty_fintype (α : Type*) [Finite α] : Nonempty (Fintype α) := by
     Finset.univ.val.map f = List.ofFn f := by
   simp [List.ofFn_eq_map, univ_def]
 
-theorem Fin.univ_image_def {n : ℕ} [DecidableEq α] (f : Fin n → α) :
-    Finset.univ.image f = (List.ofFn f).toFinset := by
-  simp [Finset.image]
+explicit_theorem
+Fin.univ_image_def.{u_1} {α : Type u_1} {n : Nat} [_ as inst : DecidableEq.{(u_1 + 1)} α]
+    (f : Fin n → α)
+    let source := Finset.univ.{0} (Fin n) (Fin.fintype n);
+    let toFinset := Multiset.toFinset.{u_1} α inst;
+    let mapped := Multiset.map.{u_1, 0} (Fin n) α f (Finset.val.{0} (Fin n) source);
+    let values := Multiset.ofList.{u_1} α (List.ofFn.{u_1} α n f); :
+    Eq.{(u_1 + 1)} (Finset.{u_1} α) (Finset.image.{0, u_1} (Fin n) α inst f source)
+      (List.toFinset.{u_1} α inst (List.ofFn.{u_1} α n f)) :=
+  congrArg.{(u_1 + 1), (u_1 + 1)} (Multiset.{u_1} α) (Finset.{u_1} α) mapped values toFinset
+    (Fin.univ_val_map.{u_1} α n f)
+end_theorem
 
-theorem Fin.univ_map_def {n : ℕ} (f : Fin n ↪ α) :
-    Finset.univ.map f = ⟨List.ofFn f, List.nodup_ofFn.mpr f.injective⟩ := by
-  simp [Finset.map]
+explicit_theorem
+Fin.univ_map_def.{u_1} {α : Type u_1} {n : Nat}
+    (f : Function.Embedding.{1, (u_1 + 1)} (Fin n) α)
+    let source := Finset.univ.{0} (Fin n) (Fin.fintype n);
+    let apply := DFunLike.coe.{(u_1 + 1), 1, (u_1 + 1)}
+      (Function.Embedding.{1, (u_1 + 1)} (Fin n) α) (Fin n) (fun x : Fin n => α)
+      (Function.instFunLikeEmbedding.{1, (u_1 + 1)} (Fin n) α) f;
+    let values := List.ofFn.{u_1} α n apply;
+    let nodup := List.nodup_ofFn_ofInjective.{u_1} α n apply
+      (Function.Embedding.inj'.{1, (u_1 + 1)} (Fin n) α f);
+    let lhs := Finset.map.{0, u_1} (Fin n) α f source;
+    let rhs := Finset.mk.{u_1} α (Multiset.ofList.{u_1} α values) nodup; :
+    Eq.{(u_1 + 1)} (Finset.{u_1} α) lhs rhs :=
+  Finset.val_injective.{u_1} α lhs rhs (Fin.univ_val_map.{u_1} α n apply)
+end_theorem
 
 @[simp]
 theorem Fin.image_succAbove_univ {n : ℕ} (i : Fin (n + 1)) : univ.image i.succAbove = {i}ᶜ := by
@@ -92,19 +114,68 @@ theorem Fin.univ_castSuccEmb (n : ℕ) :
       Finset.cons (Fin.last n) (univ.map Fin.castSuccEmb) (by simp [map_eq_image]) := by
   simp [map_eq_image]
 
+explicit_theorem
 /-- Embed `Fin n` into `Fin (n + 1)` by inserting
 around a specified pivot `p : Fin (n + 1)` into the `univ` -/
-theorem Fin.univ_succAbove (n : ℕ) (p : Fin (n + 1)) :
-    (univ : Finset (Fin (n + 1))) = Finset.cons p (univ.map <| Fin.succAboveEmb p) (by simp) := by
-  simp [map_eq_image]
+Fin.univ_succAbove (n : Nat) (p : Fin (Nat.succ n))
+    let carrier := Fin (Nat.succ n);
+    let finsets := Finset.{0} carrier;
+    let finite := Fin.fintype (Nat.succ n);
+    let decEq := instDecidableEqFin (Nat.succ n);
+    let source := Finset.univ.{0} (Fin n) (Fin.fintype n);
+    let target := Finset.univ.{0} carrier finite;
+    let embedding := Fin.succAboveEmb n p;
+    let mapped := Finset.map.{0, 0} (Fin n) carrier embedding source;
+    let image := Finset.image.{0, 0} (Fin n) carrier decEq (Fin.succAbove n p) source;
+    let pivot := Singleton.singleton.{0, 0} carrier finsets (Finset.instSingleton.{0} carrier) p;
+    let others := Compl.compl.{0} finsets
+      (BooleanAlgebra.toCompl.{0} finsets (Finset.booleanAlgebra.{0} carrier finite decEq)) pivot;
+    let mapEq := Eq.trans.{1} finsets mapped image others
+      (Finset.map_eq_image.{0, 0} (Fin n) carrier decEq embedding source)
+      (Fin.image_succAbove_univ n p);
+    let mem := Membership.mem.{0, 0} carrier finsets
+      (SetLike.instMembership.{0, 0} finsets carrier (Finset.instSetLike.{0} carrier));
+    let absent := fun s : finsets => Not (mem s p);
+    let missing := Eq.mpr.{0} (absent mapped) (absent others)
+      (congrArg.{1, 1} finsets Prop mapped others absent mapEq)
+      (Iff.mpr (absent others) (mem pivot p) (Finset.notMem_compl.{0} carrier pivot finite decEq p)
+        (Finset.mem_singleton_self.{0} carrier p));
+    let cons := Finset.cons.{0} carrier p mapped missing;
+    let insert := Insert.insert.{0, 0} carrier finsets (Finset.instInsert.{0} carrier decEq) p; :
+    Eq.{1} finsets target cons :=
+  Eq.symm.{1} finsets cons target
+    (Eq.trans.{1} finsets cons (insert mapped) target
+      (Finset.cons_eq_insert.{0} carrier decEq p mapped missing)
+      (Eq.trans.{1} finsets (insert mapped) (insert others) target
+        (congrArg.{1, 1} finsets finsets mapped others insert mapEq)
+        (Finset.insert_compl_self.{0} carrier finite decEq p)))
+end_theorem
 
 @[simp] theorem Fin.univ_image_get [DecidableEq α] (l : List α) :
     Finset.univ.image l.get = l.toFinset := by
   simp [univ_image_def]
 
-@[simp] theorem Fin.univ_image_getElem' [DecidableEq β] (l : List α) (f : α → β) :
-    Finset.univ.image (fun i : Fin l.length => f <| l[(i : Nat)]) = (l.map f).toFinset := by
-  simp only [univ_image_def, List.ofFn_getElem_eq_map]
+explicit_theorem @[simp]
+Fin.univ_image_getElem'.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    [_ as inst : DecidableEq.{(u_2 + 1)} β] (l : List.{u_1} α) (f : α → β)
+    let length := List.length.{u_1} α l;
+    let source := Finset.univ.{0} (Fin length) (Fin.fintype length);
+    let toFinset := List.toFinset.{u_2} β inst;
+    let get := GetElem.getElem.{u_1, 0, u_1} (List.{u_1} α) Nat α
+      (fun xs : List.{u_1} α => fun i : Nat => LT.lt.{0} Nat instLTNat i (List.length.{u_1} α xs))
+      (List.instGetElemNatLtLength.{u_1} α) l;
+    let apply := fun i : Fin length => f (get (Fin.val length i) (Fin.isLt length i));
+    let lhs := Finset.image.{0, u_2} (Fin length) β inst apply source;
+    let values := List.ofFn.{u_2} β length apply;
+    let mapped := List.map.{u_1, u_2} α β f l;
+    let middle := toFinset values;
+    let rhs := toFinset mapped; :
+    Eq.{(u_2 + 1)} (Finset.{u_2} β) lhs rhs :=
+  Eq.trans.{(u_2 + 1)} (Finset.{u_2} β) lhs middle rhs
+    (Fin.univ_image_def.{u_2} β length inst apply)
+    (congrArg.{(u_2 + 1), (u_2 + 1)} (List.{u_2} β) (Finset.{u_2} β) values mapped toFinset
+      (List.ofFn_getElem_eq_map.{u_1, u_2} α β l f))
+end_theorem
 
 theorem Fin.univ_image_get' [DecidableEq β] (l : List α) (f : α → β) :
     Finset.univ.image (f <| l.get ·) = (l.map f).toFinset := by
@@ -116,15 +187,30 @@ lemma Fin.eq_iff_eq_zero_iff (a b : Fin 2) : a = b ↔ (a = 0 ↔ b = 0) :=
 instance Unique.fintype {α : Type*} [Unique α] : Fintype α :=
   Fintype.ofSubsingleton default
 
+explicit_instance computable
 /-- Short-circuit instance to decrease search for `Unique.fintype`,
 since that relies on a subsingleton elimination for `Unique`. -/
-instance Fintype.subtypeEq (y : α) : Fintype { x // x = y } :=
-  Fintype.subtype {y} (by simp)
+Fintype.subtypeEq.{u_1} {α : Type u_1} (y : α)
+    let predicate := fun x : α => Eq.{(u_1 + 1)} α x y;
+    let elems := Singleton.singleton.{u_1, u_1} α
+      (Finset.{u_1} α) (Finset.instSingleton.{u_1} α) y; :
+    Fintype.{u_1} (Subtype.{(u_1 + 1)} α predicate) :=
+  Fintype.subtype.{u_1} α predicate elems (fun x : α => Finset.mem_singleton.{u_1} α y x)
+end_theorem
 
+explicit_instance computable
 /-- Short-circuit instance to decrease search for `Unique.fintype`,
 since that relies on a subsingleton elimination for `Unique`. -/
-instance Fintype.subtypeEq' (y : α) : Fintype { x // y = x } :=
-  Fintype.subtype {y} (by simp [eq_comm])
+Fintype.subtypeEq'.{u_1} {α : Type u_1} (y : α)
+    let predicate := fun x : α => Eq.{(u_1 + 1)} α y x;
+    let elems := Singleton.singleton.{u_1, u_1} α (Finset.{u_1} α) (Finset.instSingleton.{u_1} α) y;
+    let mem := Membership.mem.{u_1, u_1} α (Finset.{u_1} α)
+      (SetLike.instMembership.{u_1, u_1} (Finset.{u_1} α) α (Finset.instSetLike.{u_1} α)) elems; :
+    Fintype.{u_1} (Subtype.{(u_1 + 1)} α predicate) :=
+  Fintype.subtype.{u_1} α predicate elems (fun x : α =>
+    Iff.trans (mem x) (Eq.{(u_1 + 1)} α x y) (predicate x) (Finset.mem_singleton.{u_1} α y x)
+      (eq_comm.{(u_1 + 1)} α x y))
+end_theorem
 
 theorem Fintype.univ_empty : @univ Empty _ = ∅ :=
   rfl
@@ -164,8 +250,25 @@ instance ULift.fintype (α : Type*) [Fintype α] : Fintype (ULift α) :=
 instance PLift.fintype (α : Type*) [Fintype α] : Fintype (PLift α) :=
   Fintype.ofEquiv _ Equiv.plift.symm
 
-instance PLift.fintypeProp (p : Prop) [Decidable p] : Fintype (PLift p) :=
-  ⟨if h : p then {⟨h⟩} else ∅, fun ⟨h⟩ => by simp [h]⟩
+explicit_instance computable
+PLift.fintypeProp (p : Prop) [_ as inst : Decidable p]
+    let lift := PLift.{0} p;
+    let finsets := Finset.{0} lift;
+    let singletonLift := Singleton.singleton.{0, 0} lift finsets (Finset.instSingleton.{0} lift);
+    let emptyLift :=
+      EmptyCollection.emptyCollection.{0} finsets (Finset.instEmptyCollection.{0} lift);
+    let ofTrue := fun h : p => singletonLift (PLift.up.{0} p h);
+    let ofFalse := fun h : Not p => emptyLift;
+    let elems := dite.{1} finsets p inst ofTrue ofFalse;
+    let mem := Membership.mem.{0, 0} lift finsets
+      (SetLike.instMembership.{0, 0} finsets lift (Finset.instSetLike.{0} lift)); :
+    Fintype.{0} lift :=
+  Fintype.mk.{0} lift elems (fun x : lift =>
+    Eq.mpr.{0} (mem elems x) (mem (singletonLift x) x)
+      (congrArg.{1, 1} finsets Prop elems (singletonLift x) (fun s : finsets => mem s x)
+        (dite_eq_left.{1} p inst (PLift.down.{0} p x) finsets ofTrue ofFalse))
+      (Finset.mem_singleton_self.{0} lift x))
+end_theorem
 
 instance Quotient.fintype [Fintype α] (s : Setoid α) [DecidableRel ((· ≈ ·) : α → α → Prop)] :
     Fintype (Quotient s) :=
