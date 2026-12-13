@@ -112,30 +112,50 @@ in the [priority-independent elaboration issue](https://github.com/KiringYJ/fide
 ## Priority-independence evidence
 
 CI requires complete evidence for the audited-definition pilot, `Mathlib.Algebra.Algebra.Field`,
-`Mathlib.Algebra.Algebra.Rat`, `Mathlib.Algebra.Module.Basic`, and the paired forwarding modules
+`Mathlib.Algebra.Algebra.Rat`, `Mathlib.Algebra.Algebra.Defs`,
+`Mathlib.Algebra.GroupWithZero.Defs`, `Mathlib.Algebra.Module.Basic`,
+`Mathlib.CategoryTheory.Functor.Basic`, and the paired forwarding modules
 `Data.Set.Accumulate` and `Data.Set.Dissipate`. The forwarding replays check the deprecation
 directives against the resulting module metadata. The driver regenerates the tracked Lean
 worklist using Lake targets and loads each selected module with its owning package's setup.
 It records source commands and produced declarations independently of the verdicts.
 
-A producer receipt identifies a declaration at its actual insertion. The three algebra modules
+A producer receipt identifies a declaration at its actual insertion. The algebra modules
 supply their explicit declarations' telescopes, types and values directly to the kernel.
-The audit also checks protected visibility, exposed noncomputable definitions, instance
-priorities and simp registrations. The `Algebra.toModule` replay requires a single compiled
-instance with all six laws in its checked body. The `GroupWithZero.Defs` regression checks the declarations
-for nonzero units, their definitional equality and both cancellation instances. It checks the
+The audit checks protected visibility, exposed definitions, abbreviation reducibility, instance
+priorities and registrations for simp and extensionality. The `Algebra.toModule` replay requires a
+single compiled instance with all six laws in its checked body. The `GroupWithZero.Defs` regression
+checks the declarations for nonzero units, their definitional equality and both cancellation
+instances. It checks the
 eight outputs of each explicit predicate class, including the named equivalence. For a native
 `@[mk_iff]` on a predicate with independent proof fields, the equivalence receipt identifies
 the attribute invocation while the class's own mathematical choices still require evidence.
 When simp turns an equivalence into an equality, the replay checks the generated helper's
 name, telescope and proof against its source theorem and requires both output records.
 
+Native classes with explicit field types must match their constructor telescopes, including
+the written parent applications. The independent producer check covers inherited projections,
+constructor wrappers, no-confusion declarations and inherited defaults. For scoped notation,
+the registration check verifies the parser, expansion macro and unexpander. Each use of the
+notation still requires its own evidence in the consuming context.
+
+In `Functor.Basic`, the two `simps` commands generate three projection equations. The checker
+compares their types, proofs and registrations with the checked constructor fields and the
+projection table. The generated size function and its specification each contain a numeral.
+They have separate occurrence keys and producer records even though both are anchored at
+the structure name. A competing dictionary at either occurrence blocks acceptance.
+
 The rational-cast replay joins native dispatch frames, typed captures and verdicts by
 source span and Lean occurrence key.
 The regression exercises the historical ambiguity, the definitionally equal native routes for
 the canonical algebra, the repaired explicit map and omission of either handoff record.
-For the canonical and repaired implicit casts, the captured native routes agree. The strict
-ambient check still reports unresolved alternatives, which blocks a complete cast certificate.
+The canonical and repaired casts require coherence both for the registered routes and for the
+broader class lookup. An identity transport through a type synonym can be removed from a
+finite derivation only after checking that its sole premise has the same class, arguments,
+outputs and dictionary for arbitrary rigid inputs. Such a step cannot supply a missing instance.
+Expected ambiguities require a diagnostic assertion at the same cast occurrence. Dropping the
+error or matching only a generic error prefix does not discharge the obligation.
+
 Postponed instances retain their original hole and local
 instances along with the later written arguments that determine their inputs. The gate checks
 those records again when it reads saved evidence. It fingerprints the source, toolchain,
@@ -158,6 +178,13 @@ Each run writes its worklist and capture records under `.lake/priority-independe
 warm build's import artifacts and collects new evidence from the selected source. Repository-wide
 coverage and the first-wave acceptance conditions remain tracked in [#16](https://github.com/KiringYJ/fidelitylib/issues/16)
 and [#271](https://github.com/KiringYJ/fidelitylib/issues/271).
+
+For a whole-worklist run, use `--all` or partition that same worklist by adding
+`--shard-count N --shard-index I` with each zero-based index exactly once. Keep each run directory
+at its original path in the same warm workspace. Pass one `--verify-shard RUN_DIRECTORY` per
+partition to a single invocation of the driver. It re-enumerates the current worklist, checks
+the partition boundaries, and verifies the original source and import fingerprints. Missing
+partitions, changed inputs and report-only runs cannot establish repository-wide acceptance.
 
 ## Workflow lint before pushing
 
