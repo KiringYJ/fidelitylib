@@ -114,7 +114,8 @@ in the [priority-independent elaboration issue](https://github.com/KiringYJ/fide
 CI requires complete evidence for the audited-definition pilot, `Mathlib.Algebra.Algebra.Field`,
 `Mathlib.Algebra.Algebra.Rat`, `Mathlib.Algebra.Algebra.Defs`,
 `Mathlib.Algebra.GroupWithZero.Defs`, `Mathlib.Algebra.Module.Basic`,
-`Mathlib.CategoryTheory.Functor.Basic`, `Mathlib.Data.Fintype.Basic`, and the paired forwarding modules
+`Mathlib.CategoryTheory.Functor.Basic`, `Mathlib.Data.Fintype.Basic`, the three measure files
+listed below, and the paired forwarding modules
 `Data.Set.Accumulate` and `Data.Set.Dissipate`. The forwarding replays check the deprecation
 directives against the resulting module metadata. The driver regenerates the tracked Lean
 worklist using Lake targets and loads each selected module with its owning package's setup.
@@ -138,6 +139,11 @@ the written parent applications. The independent producer check covers inherited
 constructor wrappers, no-confusion declarations and inherited defaults. For scoped notation,
 the registration check verifies the parser, expansion macro and unexpander. Each use of the
 notation still requires its own evidence in the consuming context.
+
+The original `Mathlib.MeasureTheory.Measure.Basic` scope spans `Measure.Union`,
+`Measure.Difference` and `Measure.Basic` under `Mathlib.MeasureTheory`. Both the CI command
+and `--first-wave` replay all three sources. The 14 original migration targets now cover
+16 source files.
 
 In `Fintype.Basic`, the finite sequence construction uses natural-number recursion.
 The audit checks its two unfolding theorems against the original definition and the
