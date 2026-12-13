@@ -26,6 +26,9 @@ inventory of the tracked Lean sources. The runner loads the pinned Lake native l
 starting this interpreter script. The inventory identifies direct Lake targets for
 each source. It does not infer transitive imports of individual targets.
 
+The migration planner additionally parses each source's direct imports and records the local
+dependencies of loaded Lake packages. It does not elaborate the source's commands.
+
 Nested Lake configurations are loaded without resolving their dependencies. If a
 configuration cannot be loaded, its tracked sources still appear under its package
 directory, with a note explaining that their targets could not be resolved.
@@ -122,16 +125,58 @@ private def inventoryEntry (root : Package) (scopes : Array PackageScope) (path 
     ("note", toJson note?)
   ]
 
-private def emitInventory : IO Unit := do
+private def planningHeader (root : Package) (path : String) : IO Json := do
+  let (imports, errors) ← try
+    let input ← IO.FS.readFile (root.dir / FilePath.mk path)
+    if input.startsWith "#lang" then
+      pure (#[], #["Unsupported #lang dispatch in the import planner."])
+    else
+      let (header, _, messages) ← Parser.parseHeader (Parser.mkInputContext input path)
+      let header : Elab.HeaderSyntax := header
+      let imports := header.imports.map (·.module.toString (escape := false))
+      let errors ← messages.toArray.filterMapM fun message => do
+        if message.severity == .error then
+          return some (← message.toString)
+        return none
+      pure (imports, errors)
+  catch _ => pure (#[], #["The tracked Lean source could not be read."])
+  return Json.mkObj [("path", toJson path), ("imports", toJson imports), ("errors", toJson errors)]
+
+private def planningPackage (root : Package) (scopes : Array PackageScope)
+    (owner : PackageScope) : IO Json := do
+  let mut dependencies := #[]
+  let mut unresolved := #[]
+  if let some package := owner.package? then
+    for dep in package.depConfigs do
+      let some (.path dir) := dep.src? | continue
+      let actual? ← resolvePath? (package.dir / dir)
+      let scope? ← scopes.findM? fun scope => do
+        let expected? ← resolvePath? (root.dir / FilePath.mk scope.path)
+        return actual?.isSome && expected? == actual?
+      match scope? with
+      | some scope => dependencies := dependencies.push scope.path
+      | none => unresolved := unresolved.push (dep.name.toString (escape := false))
+  return Json.mkObj [
+    ("package", toJson owner.path), ("loaded", toJson owner.package?.isSome),
+    ("workspace_dependencies", toJson dependencies.toList.eraseDups),
+    ("unresolved_path_dependencies", toJson unresolved.toList.eraseDups)]
+
+private def emitInventory (planning := false) : IO Unit := do
   let cfg ← readLoadConfig
   let some ws ← (loadWorkspaceRoot cfg).toBaseIO
     | throw <| IO.userError "failed to load the root Lake workspace"
   let root := ws.root
   let paths ← trackedPaths root.dir
   let scopes ← packageScopes cfg root paths
-  let files := paths.filter (·.endsWith ".lean")
-    |>.map (inventoryEntry root scopes)
-  IO.println <| (Json.mkObj [("schema_version", toJson (1 : Nat)), ("files", .arr files)]).compress
+  let sources := paths.filter (·.endsWith ".lean")
+  let files := sources.map (inventoryEntry root scopes)
+  let fields := [("schema_version", toJson (1 : Nat)), ("files", .arr files)]
+  let fields ← if planning then do
+      let headers ← sources.mapM (planningHeader root)
+      let packages ← scopes.mapM (planningPackage root scopes)
+      pure (fields ++ [("headers", .arr headers), ("packages", .arr packages)])
+    else pure fields
+  IO.println <| (Json.mkObj fields).compress
 
 /-- Inspect a native module in the current Lake package without loading its dependencies. -/
 private def describeModule (source : String) : IO Unit := do
@@ -378,6 +423,9 @@ public def main (args : List String) : IO UInt32 := do
     | args => pure args
   if args.isEmpty then
     emitInventory
+    return 0
+  if args == ["--planning-inventory"] then
+    emitInventory true
     return 0
   if let ["--describe-module", source] := args then
     describeModule source

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
@@ -15,6 +17,156 @@ import priority_independence_audit as audit
 from priority_independence_gate import (
     EVIDENCE_SCHEMA_VERSION, WORKLIST_SCHEMA_VERSION, GateError, check_gate, evidence_fingerprint, handoff_digest,
 )
+
+
+class PriorityIndependencePlanTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.first_wave = patch.object(audit, "FIRST_WAVE", ())
+        self.first_wave.start()
+        self.addCleanup(self.first_wave.stop)
+        self.worklist = {}
+        self.headers = []
+        self.packages = [self.package(".")]
+
+    @staticmethod
+    def package(name: str, *dependencies: str) -> dict:
+        return {"package": name, "loaded": True, "workspace_dependencies": list(dependencies),
+                "unresolved_path_dependencies": []}
+
+    def add_source(self, path: str, module: str, *imports: str, package: str = ".",
+                   errors: tuple[str, ...] = ()) -> None:
+        self.worklist[path] = {"path": path, "package": package, "module": module, "targets": ["Library"],
+                               "invocation": "lake-module" if package == "." else "nested-lake", "note": None}
+        self.headers.append({"path": path, "imports": list(imports), "errors": list(errors)})
+
+    def plan(self, *claims: str) -> dict:
+        return audit.migration_plan(self.worklist, self.headers, self.packages, claims)
+
+    def test_layers_cross_partitions_and_keep_claims_distinct_from_dependency_order(self) -> None:
+        root, data = "Mathlib/Init.lean", "Mathlib/Data/Nat.lean"
+        first_wave, suite = "Mathlib/Algebra/Field.lean", "FidelityTest/Example.lean"
+        self.add_source(first_wave, "Mathlib.Algebra.Field", "Mathlib.Data.Nat")
+        self.add_source(suite, "FidelityTest.Example", "Mathlib.Algebra.Field")
+        self.add_source(data, "Mathlib.Data.Nat", "Mathlib.Init", "Batteries.Data", "Batteries.Data")
+        self.add_source(root, "Mathlib.Init", "Init")
+        with patch.object(audit, "FIRST_WAVE", (first_wave,)):
+            plan = self.plan(f"999={data}")
+            self.worklist = dict(reversed(tuple(self.worklist.items())))
+            self.headers.reverse()
+            self.assertEqual(self.plan(f"999={data}"), plan)
+            with self.assertRaisesRegex(GateError, "multiple migration claims"):
+                self.plan(f"999={first_wave}")
+        self.assertEqual(plan["layers"], [[root], [data], [first_wave], [suite]])
+        files = {entry["path"]: entry for entry in plan["files"]}
+        self.assertEqual((files[first_wave]["partition"], files[first_wave]["issue"]), ("first-wave", 271))
+        self.assertEqual((files[data]["partition"], files[data]["issue"]), ("foundations-and-data", 999))
+        self.assertEqual(files[data]["out_of_worklist_imports"], ["Batteries.Data"])
+        self.assertIsNone(files[suite]["issue"])
+        self.assertEqual(plan["summary"]["unclaimed"], 2)
+
+    def test_reports_unassigned_and_missing_first_wave_paths(self) -> None:
+        self.add_source("Mathlib/Future/Example.lean", "Mathlib.Future.Example")
+        self.add_source("Mathlib/Basic.lean", "Mathlib.Basic")
+        self.add_source("Mathlib/Tactic.lean", "Mathlib.Tactic")
+        self.add_source("Archive.lean", "Archive")
+        with patch.object(audit, "FIRST_WAVE", ("Mathlib/Algebra/Missing.lean",)):
+            plan = self.plan()
+        self.assertEqual(plan["missing_first_wave"], ["Mathlib/Algebra/Missing.lean"])
+        self.assertEqual(plan["unscheduled"], ["Mathlib/Basic.lean", "Mathlib/Future/Example.lean"])
+        self.assertEqual(plan["summary"]["partition_counts"],
+                         {"Archive": 1, "tooling-and-support": 1, "unassigned": 2})
+        with self.assertRaisesRegex(GateError, "outside the worklist"):
+            self.plan("41=Mathlib/DoesNotExist.lean")
+
+    def test_partial_headers_preserve_known_edges_and_block_only_affected_files(self) -> None:
+        root, damaged, user = "Mathlib/Init.lean", "Mathlib/Data/Damaged.lean", "Mathlib/Data/User.lean"
+        self.add_source(root, "Mathlib.Init")
+        self.add_source(damaged, "Mathlib.Data.Damaged", "Mathlib.Init", "Mathlib.Future.Missing",
+                        errors=("failed to parse header",))
+        self.add_source(user, "Mathlib.Data.User", "Mathlib.Data.Damaged")
+        plan = self.plan()
+        files = {entry["path"]: entry for entry in plan["files"]}
+        self.assertEqual(plan["layers"], [[root]])
+        self.assertEqual(plan["unscheduled"], [damaged, user])
+        self.assertEqual(files[damaged]["dependencies"], [root])
+        self.assertEqual(files[damaged]["unresolved_imports"][0]["module"], "Mathlib.Future.Missing")
+        self.assertEqual(files[user]["blocking_dependencies"], [damaged])
+        self.headers.pop()
+        with self.assertRaisesRegex(GateError, "planning headers differ from the worklist"):
+            self.plan()
+
+    def test_uses_native_owner_context_and_reports_visible_module_collisions(self) -> None:
+        self.packages.append(self.package("DownstreamTest"))
+        root, nested = "Mathlib/Data/Shared.lean", "DownstreamTest/Shared.lean"
+        user = "DownstreamTest/User.lean"
+        self.add_source(root, "Shared")
+        self.add_source(nested, "Shared", package="DownstreamTest")
+        self.add_source(user, "User", "Shared", package="DownstreamTest")
+        plan = self.plan()
+        files = {entry["path"]: entry for entry in plan["files"]}
+        self.assertEqual(files[user]["dependencies"], [nested])
+        self.assertEqual(plan["module_collisions"], {"Shared": [nested, root]})
+        self.packages[-1] = self.package("DownstreamTest", ".")
+        plan = self.plan()
+        files = {entry["path"]: entry for entry in plan["files"]}
+        self.assertEqual(plan["unscheduled"], [user])
+        self.assertEqual(files[user]["unresolved_imports"], [
+            {"module": "Shared", "reason": "multiple visible worklist modules", "paths": [nested, root]},
+        ])
+
+    def test_keeps_cycles_and_their_dependents_visible_without_scheduling_them(self) -> None:
+        paths = [f"Mathlib/Logic/{module}.lean" for module in "ABCD"]
+        self.add_source(paths[0], "A", "B")
+        self.add_source(paths[1], "B", "A")
+        self.add_source(paths[2], "C", "B")
+        self.add_source(paths[3], "D")
+        plan = self.plan()
+        self.assertEqual(plan["layers"], [[paths[3]]])
+        self.assertEqual(set(plan["dependency_cycle"]), set(paths[:2]))
+        self.assertEqual(plan["unscheduled"], paths[:3])
+
+    def test_reports_unresolved_native_package_dependencies(self) -> None:
+        self.packages[0]["unresolved_path_dependencies"] = ["unloaded"]
+        self.packages.append(self.package("DownstreamTest", "."))
+        nested = "DownstreamTest/Simple.lean"
+        self.add_source(nested, "Simple", package="DownstreamTest")
+        plan = self.plan()
+        self.assertEqual(plan["unscheduled"], [nested])
+        self.assertIn("Path dependency unloaded", plan["package_problems"]["."][0])
+        self.assertIn("Dependency package . has unresolved planning problems.",
+                      plan["files"][0]["planning_errors"])
+
+    def test_blocks_all_package_cycles_even_if_their_sources_have_no_import_cycle(self) -> None:
+        packages = [f"scripts/{name}" for name in "ABCD"]
+        for name, partner in zip(packages, "BADC"):
+            self.packages.append(self.package(name, f"scripts/{partner}"))
+            self.add_source(f"{name}/Module.lean", f"Module{name[-1]}", package=name)
+        plan = self.plan()
+        self.assertEqual(plan["unscheduled"], [f"{name}/Module.lean" for name in packages])
+        self.assertEqual(set(plan["package_problems"]), set(packages))
+        self.assertTrue(any("Lake package dependency cycle" in error
+                            for errors in plan["package_problems"].values() for error in errors))
+
+    def test_planning_cli_requires_exact_git_inventory_and_never_replays_files(self) -> None:
+        path = "Mathlib/Init.lean"
+        self.add_source(path, "Mathlib.Init", "Init")
+        native = json.dumps({"schema_version": WORKLIST_SCHEMA_VERSION, "files": list(self.worklist.values()),
+                             "headers": self.headers, "packages": self.packages})
+        for tracked, code in ((f"{path}\0", 0), (f"{path}\0Missing.lean\0", 1)):
+            stdout, stderr = StringIO(), StringIO()
+            with (
+                patch.object(audit, "existing_workspace_command", return_value=["native-plan"]) as command,
+                patch.object(audit, "executable", side_effect=[native, tracked]),
+                patch.object(audit, "capture") as capture,
+                redirect_stdout(stdout), redirect_stderr(stderr),
+            ):
+                self.assertEqual(audit.main(["--plan"]), code)
+                command.assert_called_once_with(audit.ROOT, "--planning-inventory")
+                capture.assert_not_called()
+            if code:
+                self.assertIn("Missing.lean", stderr.getvalue())
+            else:
+                self.assertEqual(json.loads(stdout.getvalue())["kind"], "priority-independence-migration-plan")
 
 
 class PriorityIndependenceGateTest(unittest.TestCase):

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Collect priority-independence evidence by replaying selected Lake sources."""
+"""Plan priority-independence migration or collect evidence by replaying Lake sources."""
 
 from __future__ import annotations
 
 import argparse
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
+from graphlib import CycleError, TopologicalSorter
 import json
 import os
 from pathlib import Path
@@ -18,12 +20,14 @@ from priority_independence_gate import (
     DEPRECATION_TOOL,
     GateError,
     InputDigests,
+    array,
     check_cast_handoff,
     check_evidence,
     check_gate,
     check_native_applications,
     check_postponed_handoff,
     deprecation_history_fingerprint,
+    distinct_strings,
     EVIDENCE_SCHEMA_VERSION,
     evidence_fingerprint,
     file_rows,
@@ -34,6 +38,7 @@ from priority_independence_gate import (
     keyed,
     load_files,
     load_json,
+    nonempty_string,
     record,
     repo_path,
     sha256,
@@ -87,6 +92,25 @@ FIRST_WAVE = tuple(
         "CategoryTheory.Functor.Basic",
     )
 )
+# Directory ownership in #16. Known root files are listed explicitly.
+MATHLIB_PARTITIONS = {
+    "foundations-and-data": {"Basic", "Logic", "SetTheory", "Data", "Order", "Init.lean"},
+    "algebra-and-arithmetic": {
+        "Algebra", "GroupTheory", "RingTheory", "FieldTheory", "LinearAlgebra", "RepresentationTheory", "NumberTheory",
+    },
+    "topology-analysis-and-geometry": {
+        "Topology", "Analysis", "MeasureTheory", "Probability", "Dynamics", "Geometry",
+        "AlgebraicGeometry", "AlgebraicTopology",
+    },
+    "categories-and-other-domains": {
+        "CategoryTheory", "Condensed", "Combinatorics", "Computability", "InformationTheory", "ModelTheory",
+    },
+    "tooling-and-support": {"Control", "Lean", "Tactic", "Tactic.lean", "Testing", "Util", "Deprecated"},
+}
+OTHER_PARTITIONS = {
+    "Archive", "Counterexamples", "Wanted", "MathlibTest", "FidelityTest", "FidelityAudit",
+    "DownstreamTest", "Cache", "docs", "scripts",
+}
 
 # These root invocations are stated by the script or used by its owning regression.
 # The command marker must still be present when the route is selected.
@@ -146,6 +170,187 @@ def relative(path: str | Path) -> str:
 
 def save_json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def plan_partitions(path: str, first_wave: set[str]) -> list[str]:
+    if path in first_wave:
+        return ["first-wave"]
+    if path.startswith("Mathlib/"):
+        first, separator, _ = path.removeprefix("Mathlib/").partition("/")
+        if separator and first.endswith(".lean"):
+            return []
+        return [name for name, parts in MATHLIB_PARTITIONS.items() if first in parts]
+    if path in {"Mathlib.lean", "lakefile.lean"}:
+        return ["repository-entry-points"]
+    first, separator, _ = path.partition("/")
+    if not separator:
+        first = first.removesuffix(".lean")
+    return [first] if first in OTHER_PARTITIONS else []
+
+
+def migration_claims(paths: set[str], explicit: Sequence[str]) -> dict[str, int]:
+    claims = dict.fromkeys(paths.intersection(FIRST_WAVE), 271)
+    for value in explicit:
+        number, separator, path = value.partition("=")
+        if not separator or not number.isascii() or not number.isdecimal() or not int(number):
+            raise GateError(f"invalid migration claim {value!r}; expected ISSUE_NUMBER=PATH")
+        if repo_path(path, "migration claim") not in paths:
+            raise GateError(f"migration claim names a path outside the worklist: {path}")
+        if path in claims:
+            raise GateError(f"{path}: multiple migration claims")
+        claims[path] = int(number)
+    return claims
+
+
+def dependency_layers(dependencies: dict[str, Sequence[str]], blocked: set[str]) -> tuple[list[list[str]], list[str]]:
+    """Schedule ready dependency layers, leaving cyclic or blocked entries unscheduled."""
+    sorter = TopologicalSorter({key: list(dependencies[key]) for key in sorted(dependencies)})
+    cycle = []
+    try:
+        sorter.prepare()
+    except CycleError as error:
+        cycle = error.args[1]
+    layers = []
+    while ready := sorter.get_ready():
+        layer = sorted(set(ready) - blocked)
+        if layer:
+            layers.append(layer)
+            sorter.done(*layer)
+    return layers, cycle
+
+
+def plan_packages(raw_packages: object, owners: set[str]) -> tuple[dict[str, set[str]], dict[str, list[str]]]:
+    packages, problems = {}, defaultdict(list)
+    for value in array(raw_packages, "planning packages"):
+        pkg = record(value, {"package", "loaded", "workspace_dependencies", "unresolved_path_dependencies"},
+                     "planning package")
+        name = "." if pkg["package"] == "." else repo_path(pkg["package"], "planning package")
+        if name in packages or type(pkg["loaded"]) is not bool:
+            raise GateError(f"{name}: duplicate or invalid planning package")
+        packages[name] = sorted(distinct_strings(pkg["workspace_dependencies"], f"{name}: workspace dependencies"))
+        if not pkg["loaded"]:
+            problems[name].append("The native Lake configuration could not be loaded.")
+        unresolved = distinct_strings(pkg["unresolved_path_dependencies"], f"{name}: unresolved path dependencies")
+        for dep in sorted(unresolved):
+            problems[name].append(f"Path dependency {dep} is outside the loaded workspace inventory.")
+    if missing := owners - packages.keys():
+        raise GateError(f"no planning package for worklist owners: {sorted(missing)}")
+    for name, dependencies in packages.items():
+        if missing := set(dependencies) - packages.keys():
+            raise GateError(f"{name}: dependencies outside the package inventory: {sorted(missing)}")
+    layers, cycle = dependency_layers(packages, set(problems))
+    for name in set(cycle):
+        problems[name].append(f"Lake package dependency cycle: {' -> '.join(cycle)}")
+    scheduled = {name for layer in layers for name in layer}
+    for name in sorted(packages.keys() - scheduled - problems.keys()):
+        problems[name].append("Lake package depends on blocked or cyclic packages.")
+
+    visible = {}
+    for name in sorted(packages):
+        visited = set()
+        pending = [name]
+        while pending:
+            package = pending.pop()
+            if package not in visited:
+                visited.add(package)
+                pending.extend(packages[package])
+        visible[name] = visited
+    return visible, problems
+
+
+def migration_plan(worklist: dict[str, dict], raw_headers: object, raw_packages: object,
+                   explicit_claims: Sequence[str] = ()) -> dict:
+    """Build a planning schedule from source headers and native Lake ownership."""
+    headers = {}
+    for value in array(raw_headers, "planning headers"):
+        header = record(value, {"path", "imports", "errors"}, "planning header")
+        path = repo_path(header["path"], "planning header")
+        if path in headers:
+            raise GateError(f"{path}: duplicate planning header")
+        headers[path] = header
+    if headers.keys() != worklist.keys():
+        missing, extra = sorted(worklist.keys() - headers.keys()), sorted(headers.keys() - worklist.keys())
+        raise GateError(f"planning headers differ from the worklist (missing {missing}, extra {extra})")
+    visible, package_problems = plan_packages(raw_packages, {entry["package"] for entry in worklist.values()})
+    claims = migration_claims(set(worklist), explicit_claims)
+    first_wave = set(FIRST_WAVE)
+    modules = defaultdict(list)
+    for path, entry in sorted(worklist.items()):
+        if entry["module"] is not None:
+            modules[entry["module"]].append(path)
+    first_party_roots = {module.split(".")[0] for module in modules}
+    collisions = {module: matches for module, matches in modules.items() if len(matches) > 1}
+
+    sources = {}
+    dependencies = {}
+    blocked = set()
+    for path, entry in sorted(worklist.items()):
+        partitions = plan_partitions(path, first_wave)
+        owner = entry["package"]
+        errors = list(package_problems.get(owner, ()))
+        for dependency in sorted(visible[owner] - {owner}):
+            if dependency in package_problems:
+                errors.append(f"Dependency package {dependency} has unresolved planning problems.")
+        if entry.get("note"):
+            errors.append(entry["note"])
+        if len(partitions) != 1:
+            errors.append(f"Expected one #16 ownership partition, found {partitions}.")
+        if entry["module"] in collisions:
+            same_owner = [p for p in collisions[entry["module"]] if worklist[p]["package"] == owner]
+            if len(same_owner) > 1:
+                errors.append(f"Multiple sources in this package declare module {entry['module']}: {same_owner}")
+        header = headers[path]
+        errors.extend(nonempty_string(error, f"{path}: parser diagnostic")
+                      for error in array(header["errors"], f"{path}: parser diagnostics"))
+        imports = sorted({nonempty_string(module, f"{path}: import")
+                          for module in array(header["imports"], f"{path}: imports")})
+        local, unresolved, outside = [], [], []
+        for module in imports:
+            candidates = modules.get(module, [])
+            matches = [p for p in candidates if worklist[p]["package"] in visible[owner]]
+            if len(matches) == 1:
+                local.append(matches[0])
+            elif len(matches) > 1:
+                unresolved.append({"module": module, "reason": "multiple visible worklist modules", "paths": matches})
+            elif candidates:
+                unresolved.append({"module": module, "reason": "worklist module outside owning Lake context",
+                                   "paths": candidates})
+            elif module.split(".")[0] in first_party_roots:
+                unresolved.append({"module": module, "reason": "first-party module missing from the worklist",
+                                   "paths": []})
+            else:
+                outside.append(module)
+        dependencies[path] = sorted(set(local))
+        if errors or unresolved:
+            blocked.add(path)
+        sources[path] = {
+            **entry, "partition": partitions[0] if len(partitions) == 1 else None,
+            "issue": claims.get(path), "imports": imports, "dependencies": dependencies[path],
+            "out_of_worklist_imports": outside, "unresolved_imports": unresolved,
+            "planning_errors": errors, "layer": None,
+        }
+    layers, cycle = dependency_layers(dependencies, blocked)
+    for index, layer in enumerate(layers):
+        for path in layer:
+            sources[path]["layer"] = index
+    unscheduled = sorted(path for path, entry in sources.items() if entry["layer"] is None)
+    unscheduled_paths = set(unscheduled)
+    for path in unscheduled:
+        sources[path]["blocking_dependencies"] = sorted(set(dependencies[path]) & unscheduled_paths)
+    missing_first_wave = sorted(first_wave - worklist.keys())
+    partition_counts = Counter(entry["partition"] or "unassigned" for entry in sources.values())
+    return {
+        "schema_version": 1, "kind": "priority-independence-migration-plan",
+        "files": list(sources.values()), "layers": layers,
+        "missing_first_wave": missing_first_wave, "module_collisions": dict(sorted(collisions.items())),
+        "package_problems": dict(sorted(package_problems.items())), "dependency_cycle": cycle,
+        "unscheduled": unscheduled,
+        "summary": {
+            "files": len(sources), "partition_counts": dict(sorted(partition_counts.items())),
+            "claimed": len(claims), "unclaimed": len(sources) - len(claims),
+            "scheduled": len(sources) - len(unscheduled), "unscheduled": len(unscheduled),
+        },
+    }
 
 
 def shard_paths(paths: Iterable[str], index: int, count: int) -> list[str]:
@@ -544,12 +749,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     scope.add_argument("--path", action="append", help="select a tracked Lean path (repeatable)")
     scope.add_argument("--all", action="store_true", help="select the entire tracked worklist")
     scope.add_argument("--inventory-only", action="store_true", help="print the tracked Lake worklist")
+    scope.add_argument("--plan", action="store_true", help="print the #16 migration plan in import dependency order")
     scope.add_argument("--verify-shard", type=Path, action="append", metavar="RUN_DIRECTORY",
                        help="strictly verify all shards of a complete worklist (repeatable)")
     parser.add_argument("--shard-count", type=int, help="partition --all into this many nonempty shards")
     parser.add_argument("--shard-index", type=int, help="zero-based shard index for --all")
     parser.add_argument("--report-only", action="store_true",
                         help="collect and report unknown commands without approving them")
+    parser.add_argument("--claim", action="append", default=[], metavar="ISSUE_NUMBER=PATH",
+                        help="record a migration work claim in --plan (repeatable)")
     parser.add_argument("--output", default=".lake/priority-independence",
                         help="workspace directory for distinct audit run directories")
     args = parser.parse_args(argv)
@@ -558,19 +766,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--shard-count and --shard-index must be supplied together with --all")
     if args.verify_shard and args.report_only:
         parser.error("--verify-shard requires strict verification")
+    if args.claim and not args.plan:
+        parser.error("--claim requires --plan")
+    if args.plan and args.report_only:
+        parser.error("--plan does not replay source commands")
 
     try:
-        inventory_text = executable(existing_workspace_command(ROOT), cwd=ROOT)
+        mode = ["--planning-inventory"] if args.plan else []
+        inventory_text = executable(existing_workspace_command(ROOT, *mode), cwd=ROOT)
         if args.inventory_only:
             print(inventory_text, end="")
             return 0
         inventory = json.loads(inventory_text, object_pairs_hook=unique_json_keys)
+        if args.plan:
+            planning = record(inventory, {"schema_version", "files", "headers", "packages"}, "native planning inventory")
+            inventory = {key: planning[key] for key in ("schema_version", "files")}
         indices = index_worklist(file_rows(inventory, WORKLIST_SCHEMA_VERSION, "live Lake worklist"))
         tracked = set(executable(["git", "ls-files", "-z", "--deduplicate", "--", "*.lean"]).split("\0")) - {""}
         if indices.keys() != tracked:
             missing = sorted(tracked - indices.keys())[:5]
             extra = sorted(indices.keys() - tracked)[:5]
             raise GateError(f"Lake worklist differs from current Git sources (missing {missing}, extra {extra})")
+        if args.plan:
+            plan = migration_plan(indices, planning["headers"], planning["packages"], args.claim)
+            json.dump(plan, sys.stdout, indent=2)
+            print()
+            return int(bool(plan["unscheduled"] or plan["missing_first_wave"] or plan["package_problems"]))
         lean_version = executable(["lean", "--version"], cwd=ROOT).strip()
         if args.verify_shard:
             verified = verify_shards(args.verify_shard, indices, lean_version)
