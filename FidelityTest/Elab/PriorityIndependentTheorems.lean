@@ -177,15 +177,48 @@ run_cmd
     throwError "missing simp Iff receipt"
   if matchesRegistration env entry then throwError "accepted an erased simp Iff rule"
 
-/-- error: priority-independent theorem: missing or inconsistent native registration -/
-#guard_msgs in
-explicit_theorem @[simp] unsupportedSimpShape : True := True.intro end_theorem
+explicit_theorem @[simp]
+natZeroLe (n : Nat) : Nat.le Nat.zero n :=
+  Nat.zero_le n
+end_theorem
+
+example (n : Nat) : Nat.le 0 n := by simp only [natZeroLe]
 
 run_cmd
   let env ← getEnv
-  unless !env.contains `ExplicitFixture.unsupportedSimpShape &&
-      !env.contains (.str `ExplicitFixture.unsupportedSimpShape "_simp_1") do
-    throwError "rejected simp registration left a declaration or helper"
+  let some entry := (checkedTheorems env).find? (·.declaration == ``natZeroLe) |
+    throwError "missing proposition simp receipt"
+  unless registrationOutputs? env entry == some #[``natZeroLe, .str ``natZeroLe "_simp_1"] do
+    throwError "the proposition simp helper was not recorded"
+  let .forallE n type body .default := entry.type | throwError "missing explicit binder"
+  if matchesRegistration env { entry with type := .forallE n type body .implicit } then
+    throwError "accepted a proposition simp helper with a different binder"
+
+attribute [-simp] natZeroLe in
+run_cmd
+  let env ← getEnv
+  let some entry := (checkedTheorems env).find? (·.declaration == ``natZeroLe) |
+    throwError "missing proposition simp receipt"
+  if matchesRegistration env entry then throwError "accepted an erased proposition simp rule"
+
+/-- error: priority-independent theorem: missing or inconsistent native registration -/
+#guard_msgs in
+explicit_theorem @[simp]
+unsupportedNegatedSimp : Not False := fun h : False => h
+end_theorem
+
+/-- error: priority-independent theorem: missing or inconsistent native registration -/
+#guard_msgs in
+explicit_theorem @[simp]
+unsupportedConjunctionSimp : And True True := And.intro True True True.intro True.intro
+end_theorem
+
+run_cmd
+  let env ← getEnv
+  for name in [`ExplicitFixture.unsupportedNegatedSimp, `ExplicitFixture.unsupportedConjunctionSimp] do
+    unless !env.contains name && !env.contains (.str name "_simp_1") &&
+        !env.contains (.str name "_simp_2") && !(checkedTheorems env).any (·.declaration == name) do
+      throwError "rejected simp registration left a declaration, helper or receipt"
 
 class HasProof : Prop where
   valid : True

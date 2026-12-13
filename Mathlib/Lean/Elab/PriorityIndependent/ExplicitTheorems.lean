@@ -47,8 +47,9 @@ declaration with that user name in this module.
 `explicit_theorem @[simp]` applies the stock global simp attribute with its default settings.
 `explicit_theorem protected` uses Lean's native protected declaration visibility and can be
 combined with `@[simp]`.
-A theorem concluding with `Iff` can generate the native equality rewrite helper. The receipt
-checks its telescope and its application of `propext` to the written theorem.
+A theorem concluding with `Iff` or a proposition that simplifies to `True` can generate the
+native equality rewrite helper. The receipt checks its telescope and its application of
+`propext` or `eq_true` to the written theorem.
 `explicit_ext` registers the written theorem with the native `ext (iff := false)` attribute.
 Write any companion equivalence separately so that its statement and proof have their own
 source locations and neither direction needs tactic search.
@@ -334,16 +335,19 @@ def hasTrustedTheoremDispatch (env : Environment) (stx : Syntax) : Bool := Id.ru
   return soleCommandHandler env stx
     `Mathlib.Elab.PriorityIndependent.ExplicitTheorems.elabExplicitTheorem
 
-private partial def simpIffHelper? (type proof : Expr) : Option (Expr × Expr) := do
+private partial def simpHelper (type proof : Expr) : Expr × Expr :=
   match type with
   | .forallE n domain body info =>
     let applied := mkApp (proof.liftLooseBVars 0 1) (.bvar 0)
-    let (type, proof) ← simpIffHelper? body applied
-    return (.forallE n domain type info, .lam n domain proof info)
+    let (type, proof) := simpHelper body applied
+    (.forallE n domain type info, .lam n domain proof info)
   | _ =>
-    let (lhs, rhs) ← type.iff?
-    let equality := mkApp3 (mkConst ``Eq [1]) (mkSort .zero) lhs rhs
-    return (equality, mkApp3 (mkConst ``propext) lhs rhs proof)
+    if let some (lhs, rhs) := type.iff? then
+      let equality := mkApp3 (mkConst ``Eq [1]) (mkSort .zero) lhs rhs
+      (equality, mkApp3 (mkConst ``propext) lhs rhs proof)
+    else
+      let equality := mkApp3 (mkConst ``Eq [1]) (mkSort .zero) type (mkConst ``True)
+      (equality, mkApp2 (mkConst ``eq_true) type proof)
 
 private def requestsDefEq (value : Expr) : Bool :=
   value.getLambdaBody.isAppOfArity ``rfl 2
@@ -366,11 +370,12 @@ private def simpRegistrationOutputs? (env : Environment) (entry : CheckedTheorem
     guard <| thm.rfl && thm.backwardRfl
   -- The simp table omits universe arguments on constant proofs. The helper declaration
   -- supplies them, and its proof must apply the original theorem at exactly those universes.
+  if thm.proof.equal (mkConst n) then
+    guard entry.type.getForallBody.iff?.isNone
+    return #[n]
   let levels := entry.levelParams.map Level.param
   let authored := mkConst n levels
-  let some (type, proof) := simpIffHelper? entry.type authored | do
-    guard (thm.proof.equal (mkConst n))
-    return #[n]
+  let (type, proof) := simpHelper entry.type authored
   let .const helper helperLevels := thm.proof | none
   guard <| n.isPrefixOf helper && helper != n && helperLevels.isEmpty &&
     isPrivateName helper == isPrivateName n
@@ -799,7 +804,7 @@ def elabExplicitTheorem : CommandElab := fun stx => do
     addDeclarationRangesFromSyntax name stx id
     let some range := id.getRange? | throwError "priority-independent theorem: missing name range"
     let attrRef := if stx.isOfKind ``explicitTheorem then stx[2] else stx[0]
-    -- Native simp preprocessing can add a second kernel declaration for an equivalence.
+    -- Native simp preprocessing can add a second kernel declaration.
     let registration? ← (expectedAttribute? stx).mapM fun attr => do
       let some priority := registrationPriority? stx | throwError "invalid registration priority"
       liftCoreM <| withOptions (fun _ => opts) <| applyRegistration name type attr attrRef priority
