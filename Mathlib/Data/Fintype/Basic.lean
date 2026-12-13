@@ -35,27 +35,100 @@ variable {α β : Type*}
 
 open Finset
 
-instance Fin.fintype (n : ℕ) : Fintype (Fin n) :=
-  ⟨⟨List.finRange n, List.nodup_finRange n⟩, List.mem_finRange⟩
+explicit_instance computable
+Fin.fintype (n : Nat)
+    let fin := Fin n; :
+    Fintype.{0} fin :=
+  Fintype.mk.{0} fin
+    (Finset.mk.{0} fin (Multiset.ofList.{0} fin (List.finRange n)) (List.nodup_finRange n))
+    (List.mem_finRange n)
+end_theorem
 
-theorem Fin.univ_def (n : ℕ) : (univ : Finset (Fin n)) = ⟨List.finRange n, List.nodup_finRange n⟩ :=
-  rfl
+explicit_theorem
+Fin.univ_def (n : Nat)
+    let fin := Fin n;
+    let finsets := Finset.{0} fin;
+    let univ := Finset.univ.{0} fin (Fin.fintype n); :
+    Eq.{1} finsets univ
+      (Finset.mk.{0} fin (Multiset.ofList.{0} fin (List.finRange n)) (List.nodup_finRange n)) :=
+  rfl.{1} finsets univ
+end_theorem
 
-theorem Finset.univ_fin2 : (univ : Finset (Fin 2)) = {0, 1} := rfl
+explicit_theorem
+Finset.univ_fin2
+    let two := OfNat.ofNat.{0} Nat 2 (instOfNatNat 2);
+    let nonzero := Nat.instNeZeroSucc (OfNat.ofNat.{0} Nat 1 (instOfNatNat 1));
+    let fin := Fin two;
+    let finsets := Finset.{0} fin;
+    let univ := Finset.univ.{0} fin (Fin.fintype two);
+    let zero :=
+      OfNat.ofNat.{0} fin 0
+        (Fin.instOfNat two nonzero 0); :
+    Eq.{1} finsets univ
+      (Insert.insert.{0, 0} fin finsets
+        (Finset.instInsert.{0} fin (instDecidableEqFin two))
+        zero
+        (Singleton.singleton.{0, 0} fin finsets (Finset.instSingleton.{0} fin)
+          (OfNat.ofNat.{0} fin 1
+            (Fin.instOfNat two nonzero 1)))) :=
+  rfl.{1} finsets univ
+end_theorem
 
-theorem Finset.val_univ_fin (n : ℕ) : (Finset.univ : Finset (Fin n)).val = List.finRange n := rfl
+explicit_theorem
+Finset.val_univ_fin (n : Nat)
+    let fin := Fin n;
+    let multisets := Multiset.{0} fin;
+    let univ := Finset.univ.{0} fin (Fin.fintype n); :
+    Eq.{1} multisets (Finset.val.{0} fin univ) (Multiset.ofList.{0} fin (List.finRange n)) :=
+  rfl.{1} multisets (Finset.val.{0} fin univ)
+end_theorem
 
+explicit_theorem
 /-- See also `nonempty_encodable`, `nonempty_denumerable`. -/
-theorem nonempty_fintype (α : Type*) [Finite α] : Nonempty (Fintype α) := by
-  rcases Finite.exists_equiv_fin α with ⟨n, ⟨e⟩⟩
-  exact ⟨.ofEquiv _ e.symm⟩
+nonempty_fintype.{u_3} (α : Type u_3) [_ as inst : Finite.{(u_3 + 1)} α]
+    let finite := Fintype.{u_3} α;
+    let equiv := fun n : Nat => Equiv.{(u_3 + 1), 1} α (Fin n);
+    let witness := fun n : Nat => Nonempty.{(u_3 + 1)} (equiv n); :
+    Nonempty.{(u_3 + 1)} finite :=
+  Exists.elim.{1} Nat witness (Nonempty.{(u_3 + 1)} finite)
+    (Finite.exists_equiv_fin.{(u_3 + 1)} α inst)
+    (fun n : Nat =>
+      Nonempty.map.{(u_3 + 1), (u_3 + 1)} (equiv n) finite (fun e : equiv n =>
+        Fintype.ofEquiv.{u_3, 0} α (Fin n) (Fin.fintype n)
+          (Equiv.symm.{(u_3 + 1), 1} α (Fin n) e)))
+end_theorem
 
-@[simp] theorem List.toFinset_finRange (n : ℕ) : (List.finRange n).toFinset = Finset.univ := by
-  ext; simp
+explicit_theorem @[simp]
+List.toFinset_finRange (n : Nat)
+    let fin := Fin n;
+    let dec := instDecidableEqFin n;
+    let range := List.finRange n;
+    let univ := Finset.univ.{0} fin (Fin.fintype n);
+    let elems := List.toFinset.{0} fin dec range;
+    let mem := Membership.mem.{0, 0} fin (Finset.{0} fin)
+      (SetLike.instMembership.{0, 0} (Finset.{0} fin) fin (Finset.instSetLike.{0} fin)); :
+    Eq.{1} (Finset.{0} fin) elems univ :=
+  Finset.ext.{0} fin elems univ (fun a : fin =>
+    iff_of_true (mem elems a) (mem univ a)
+      (Iff.mpr (mem elems a)
+        (Membership.mem.{0, 0} fin (List.{0} fin) (List.instMembership.{0} fin) range a)
+        (List.mem_toFinset.{0} fin dec range a) (List.mem_finRange n a))
+      (Finset.mem_univ.{0} fin (Fin.fintype n) a))
+end_theorem
 
-@[simp] theorem Fin.univ_val_map {n : ℕ} (f : Fin n → α) :
-    Finset.univ.val.map f = List.ofFn f := by
-  simp [List.ofFn_eq_map, univ_def]
+explicit_theorem @[simp]
+Fin.univ_val_map.{u_1} {α : Type u_1} {n : Nat} (f : Fin n → α)
+    let source := Finset.univ.{0} (Fin n) (Fin.fintype n);
+    let mapped := List.map.{0, u_1} (Fin n) α f (List.finRange n);
+    let values := List.ofFn.{u_1} α n f;
+    let lists := List.{u_1} α;
+    let multisets := Multiset.{u_1} α; :
+    Eq.{(u_1 + 1)} multisets
+      (Multiset.map.{u_1, 0} (Fin n) α f (Finset.val.{0} (Fin n) source))
+      (Multiset.ofList.{u_1} α values) :=
+  congrArg.{(u_1 + 1), (u_1 + 1)} lists multisets mapped values (Multiset.ofList.{u_1} α)
+    (Eq.symm.{(u_1 + 1)} lists values mapped (List.ofFn_eq_map.{u_1} α n f))
+end_theorem
 
 explicit_theorem
 Fin.univ_image_def.{u_1} {α : Type u_1} {n : Nat} [_ as inst : DecidableEq.{(u_1 + 1)} α]
