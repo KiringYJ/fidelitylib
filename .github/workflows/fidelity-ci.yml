@@ -170,6 +170,7 @@ jobs:
             --path Mathlib/Algebra/GroupWithZero/Defs.lean \
             --path Mathlib/Algebra/Module/Basic.lean \
             --path Mathlib/CategoryTheory/Functor/Basic.lean \
+            --path Mathlib/Data/Fintype/Basic.lean \
             --path Mathlib/Data/Set/Accumulate.lean \
             --path Mathlib/Data/Set/Dissipate.lean
 

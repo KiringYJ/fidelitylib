@@ -114,7 +114,7 @@ in the [priority-independent elaboration issue](https://github.com/KiringYJ/fide
 CI requires complete evidence for the audited-definition pilot, `Mathlib.Algebra.Algebra.Field`,
 `Mathlib.Algebra.Algebra.Rat`, `Mathlib.Algebra.Algebra.Defs`,
 `Mathlib.Algebra.GroupWithZero.Defs`, `Mathlib.Algebra.Module.Basic`,
-`Mathlib.CategoryTheory.Functor.Basic`, and the paired forwarding modules
+`Mathlib.CategoryTheory.Functor.Basic`, `Mathlib.Data.Fintype.Basic`, and the paired forwarding modules
 `Data.Set.Accumulate` and `Data.Set.Dissipate`. The forwarding replays check the deprecation
 directives against the resulting module metadata. The driver regenerates the tracked Lean
 worklist using Lake targets and loads each selected module with its owning package's setup.
@@ -138,6 +138,11 @@ the written parent applications. The independent producer check covers inherited
 constructor wrappers, no-confusion declarations and inherited defaults. For scoped notation,
 the registration check verifies the parser, expansion macro and unexpander. Each use of the
 notation still requires its own evidence in the consuming context.
+
+In `Fintype.Basic`, the finite sequence construction uses natural-number recursion.
+The audit checks its two unfolding theorems against the original definition and the
+one-step law for `WellFounded.Nat.fix`. The product projections retain their original
+`instance_reducible` status. The checker verifies that status and the registered handler.
 
 In `Functor.Basic`, the two `simps` commands generate three projection equations. The checker
 compares their types, proofs and registrations with the checked constructor fields and the
