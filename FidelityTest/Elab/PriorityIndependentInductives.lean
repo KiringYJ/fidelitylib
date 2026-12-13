@@ -51,6 +51,15 @@ private meta def checkReceipts (source : String) (expected : Array Name) : Comma
       let usesCases := fun name =>
         isNoConfusionOutput name || isInjectivityOutput name || isSizeOfOutput name
       let isInheritedDefault := fun (name : Name) => name matches .str _ "_inherited_default"
+      if let some defaultFn := expected.find? isInheritedDefault then
+        let withoutDefault := { obs with outputs := obs.outputs.filter (· != defaultFn) }
+        let remaining := (expected.filter (· != defaultFn)).qsort Name.quickLt
+        let altered ← Frontend.runCommandElabM <| withEnv after.env do
+          setReducibilityStatus defaultFn .reducible
+          return { after with env := ← getEnv }
+        unless (← collect input after withoutDefault).map (·.declName) == remaining &&
+            (← collect input altered obs).map (·.declName) == remaining do
+          throw <| IO.userError "accepted missing or altered inherited default evidence"
       unless obs.outputs.contains recOn && obs.outputs.contains casesOn do
         throw <| IO.userError "missing native recursor wrappers"
       let withoutRecursor := { obs with outputs := obs.outputs.filter (· != recursor) }
@@ -195,6 +204,13 @@ public class ReceiptDefaults where
   seed : Nat
   target : Nat := seed + 1
 
+public class ReceiptDefaultLaw where
+  input : Nat
+  valid : input = input := by rfl
+
+public class ReceiptDependentDefaults extends ReceiptDefaultLaw where
+  target : input = input := valid
+
 private meta def checkClassCoverage (declaration : String) (accepted : Bool) :
     CommandElabM Unit := do
   let source := "public section\nuniverse u\n" ++ declaration
@@ -316,6 +332,15 @@ run_cmd do
       `ReceiptInherited.mk._flat_ctor, `ReceiptInherited.noConfusionType,
       `ReceiptInherited.noConfusion, `ReceiptInherited.mk.noConfusion,
       `ReceiptInherited.target._inherited_default]
+  checkReceipts
+    ("public class ReceiptAnnotatedDefault extends ReceiptDependentDefaults\n" ++
+      "public def ReceiptAnnotatedDefault.unrelatedSibling : Nat := 7")
+    #[`ReceiptAnnotatedDefault, `ReceiptAnnotatedDefault.mk, `ReceiptAnnotatedDefault.rec,
+      `ReceiptAnnotatedDefault.recOn, `ReceiptAnnotatedDefault.casesOn,
+      `ReceiptAnnotatedDefault.ctorIdx, `ReceiptAnnotatedDefault.toReceiptDependentDefaults,
+      `ReceiptAnnotatedDefault.mk._flat_ctor, `ReceiptAnnotatedDefault.noConfusionType,
+      `ReceiptAnnotatedDefault.noConfusion, `ReceiptAnnotatedDefault.mk.noConfusion,
+      `ReceiptAnnotatedDefault.target._inherited_default]
   checkReceipts
     ("public inductive ReceiptProp : Prop where\n  | intro : ReceiptProp\n" ++
       "public def ReceiptProp.unrelatedSibling : Nat := 7")

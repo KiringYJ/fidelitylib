@@ -441,9 +441,11 @@ private def reduceFlatFieldProjections (ancestors : NameSet) (type : Expr) :
 
 -- Flatten the real subobjects in constructor field order. Other parents share fields
 -- already represented by the kernel telescope and contribute no additional arguments.
+-- Default functions use field locals with the constructor annotations removed.
 private partial def withFlatFields {α : Type} (ancestors : NameSet) (structName : Name)
     (type body : Expr) (fields : Array Expr)
-    (finish : Expr → Array Expr → Meta.MetaM (Option α)) : Meta.MetaM (Option α) := do
+    (finish : Expr → Array Expr → Meta.MetaM (Option α)) (stripAnnotations := false) :
+    Meta.MetaM (Option α) := do
   let env ← getEnv
   let some info := getStructureInfo? env structName | return none
   let .const ctorName _ := body.getAppFn | return none
@@ -460,6 +462,7 @@ private partial def withFlatFields {α : Type} (ancestors : NameSet) (structName
       unless proj.ctorName == ctor.name && proj.numParams == ctor.numParams && proj.i == i &&
           proj.fromClass == isClass env structName do
         return none
+      let domain := if stripAnnotations then domain.consumeTypeAnnotations else domain
       let domain ← reduceFlatFieldProjections ancestors domain
       let accept := fun val fields => visit (i + 1) (rest.instantiate1 val) (mkApp body val) fields
       if let some parent := fieldInfo.subobject? then
@@ -470,6 +473,7 @@ private partial def withFlatFields {α : Type} (ancestors : NameSet) (structName
             domain.getAppNumArgs == parentInd.numParams && parentInd.numIndices == 0 do return none
         let parentBody := mkAppN (mkConst parentCtor levels) domain.getAppArgs
         withFlatFields ancestors parent (← Meta.inferType parentBody) parentBody fields accept
+          stripAnnotations
       else
         Meta.withLocalDecl field fieldInfo.binderInfo domain fun val => accept val (fields.push val)
     else
@@ -763,7 +767,7 @@ private def expectedInheritedDefault (ind : InductiveVal) (ctor : ConstructorVal
     let type ← Meta.instantiateForall ctor.type params
     let body := mkAppN (mkConst ctor.name levels) params
     Meta.withImplicitBinderInfos params do
-      withFlatFields ancestors ind.name type body #[] fun _ fields => do
+      withFlatFields ancestors ind.name type body #[] (stripAnnotations := true) fun _ fields => do
         let entries ← fields.mapM fun f => return (← f.fvarId!.getUserName, f)
         let fieldValue := fun name => return (entries.find? (·.1 == name)).map (·.2)
         let some (_, inherited) ← Meta.instantiateStructDefaultValueFn? source (some levels)
