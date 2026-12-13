@@ -127,7 +127,7 @@ in the [priority-independent elaboration issue](https://github.com/KiringYJ/fide
 CI requires complete evidence for the audited-definition pilot, `Mathlib.Algebra.Algebra.Field`,
 `Mathlib.Algebra.Algebra.Rat`, `Mathlib.Algebra.Algebra.Defs`,
 `Mathlib.Algebra.GroupWithZero.Defs`, `Mathlib.Algebra.Module.Basic`,
-`Mathlib.CategoryTheory.Functor.Basic`, `Mathlib.Data.Fintype.Basic`, the three measure files
+`Mathlib.CategoryTheory.Functor.Basic`, `Mathlib.Data.Fintype.Basic`, the normed field and measure files
 listed below, and the paired forwarding modules
 `Data.Set.Accumulate` and `Data.Set.Dissipate`. The forwarding replays check the deprecation
 directives against the resulting module metadata. The driver regenerates the tracked Lean
@@ -155,8 +155,12 @@ notation still requires its own evidence in the consuming context.
 
 The original `Mathlib.MeasureTheory.Measure.Basic` scope spans `Measure.Union`,
 `Measure.Difference` and `Measure.Basic` under `Mathlib.MeasureTheory`. Both the CI command
-and `--first-wave` replay all three sources. The 14 original migration targets now cover
-16 source files.
+and `--first-wave` replay all three sources.
+
+The same checks cover `Mathlib.Analysis.Normed.Field.DivisionRing` and
+`Mathlib.Analysis.Normed.Field.Basic`. The 14 original migration targets now cover 17 source
+files. The nonzero tactic registration records the exact equivalences used by the compiled
+macro. Each subsequent invocation has its own evidence obligations.
 
 In `Fintype.Basic`, the finite sequence construction uses natural-number recursion.
 The audit checks its two unfolding theorems against the original definition and the
