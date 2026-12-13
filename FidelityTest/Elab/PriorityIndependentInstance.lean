@@ -23,6 +23,32 @@ meta def elabExpectedInstance : TermElab
   | `(audit_expected_instance% $goal), expectedType? => elabInstance goal expectedType?
   | _, _ => throwUnsupportedSyntax
 
+section FunctionHeads
+
+class FamilyChoice (F : Nat → Type) (T : Type) where
+  tag : Nat
+
+local instance baseline : FamilyChoice (fun _ => Nat → Nat) (Nat → Nat) := ⟨0⟩
+
+section
+
+-- Matching the family fixes the type of its value at zero. It may itself be a function.
+local instance sameFamily (F : Nat → Type) : FamilyChoice F (F 0) := ⟨1⟩
+
+/-- error: priority-independent instance: definitionally distinct instances -/
+#guard_msgs (substring := true) in
+example : FamilyChoice (fun _ => Nat → Nat) (Nat → Nat) :=
+  audit_instance% (FamilyChoice (fun _ => Nat → Nat) (Nat → Nat))
+
+end
+
+-- Even an unknown family cannot make the outer Option constructor a function space.
+local instance differentHead (F : Nat → Type) : FamilyChoice F (Option (F 0)) := ⟨1⟩
+
+example : (audit_instance% (FamilyChoice (fun _ => Nat → Nat) (Nat → Nat))).tag = 0 := rfl
+
+end FunctionHeads
+
 section CaptureValidation
 
 open Lean.Meta

@@ -158,9 +158,10 @@ private inductive RigidTypeHead where
 private def rigidTypeHead (e : Expr) (mode : TransparencyMode) (strictCast : Bool) :
     MetaM (Option RigidTypeHead) := do
   let reduced ← withoutModifyingState <| withNewMCtxDepth <| withTransparency mode <| whnf e
+  -- Substitution for unresolved inputs cannot change an outer Pi binder.
+  if reduced.isForall then return some .function
   if strictCast then
     match reduced.getAppFn with
-    | .forallE .. => return some .function
     | .sort _ => return some .sort
     | .fvar id => return if (← id.getDecl).isLet then none else some (.localVariable id)
     | _ => pure ()
