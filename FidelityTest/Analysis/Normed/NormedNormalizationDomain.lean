@@ -6,14 +6,47 @@ Authors: Yi-Jing Tseng
 module
 
 public import Mathlib.Analysis.Normed.Module.RCLike.Real
+meta import Mathlib.Lean.Elab.PriorityIndependent.Attributes
 
 /-! Domain evidence for normalization and for rewriting norms of checked operations. -/
+
+-- Compare the imported handler with the original rule in a common quotation context.
+-- This checks the branch order and the pre-resolved projections, including their hygiene.
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  let input ← `(tactic| checked_nonzero)
+  let handlers := (macroAttribute.getEntries env input.raw.getKind).filter fun entry =>
+    (env.getModuleIdxFor? entry.declName).any fun i =>
+      env.header.moduleNames[i]! == `Mathlib.Analysis.Normed.Field.DivisionRing
+  let [entry] := handlers | throwError "expected one imported nonzero rule for norms"
+  let original : Macro := fun stx => match stx with
+    | `(tactic| checked_nonzero) => `(tactic|
+        solve
+        | assumption
+        | ((with_reducible apply norm_ne_zero_iff.mpr); checked_nonzero)
+        | ((with_reducible apply nnnorm_ne_zero_iff.mpr); checked_nonzero))
+    | _ => Macro.throwUnsupported
+  let (expected, actual) ← liftMacroM do
+    return (← original input.raw, ← entry.value input.raw)
+  unless expected.eqWithInfo actual do throwError "changed nonzero rule for norms"
+
+/-- error: expected distinct public equivalences for checked_nonzero -/
+#guard_msgs in
+explicit_nonzero_iff_rules norm_ne_zero_iff, norm_ne_zero_iff
+
+/-- error: expected distinct public equivalences for checked_nonzero -/
+#guard_msgs in
+explicit_nonzero_iff_rules norm_eq_zero
 
 section
 
 open scoped NNReal
 
 variable {K : Type*} [NormedDivisionRing K] (a b : K)
+
+example (h : a ≠ 0) : ‖a‖ ≠ 0 := by checked_nonzero
+example (h : a ≠ 0) : ‖a‖₊ ≠ 0 := by checked_nonzero
 
 -- Use independently supplied witnesses so the rewrite cannot depend on a particular
 -- proof that a norm is invertible.
