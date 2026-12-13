@@ -9,30 +9,26 @@ public import Mathlib.Data.Nat.Monus
 public import Mathlib.AlgebraicTopology.SimplexCategory.GeneratorsRelations.EpiMono
 /-! # Normal forms for morphisms in `SimplexCategoryGenRel`.
 
-In this file, we establish that `P_δ` and `P_σ` morphisms in `SimplexCategoryGenRel`
-each admits a normal form.
+The codegeneracy `σ i : [m + 1] ⟶ [m]` identifies the vertices `i` and `i + 1`.
+For a word `L = [i₀, …, i_{b-1}]`, `IsσWord m L` requires `iₖ ≤ m + k` at every step.
+Then `standardσ` forms the composite `σ i_{b-1} ≫ ⋯ ≫ σ i₀ : [m + b] ⟶ [m]`.
+The empty word represents the identity.
 
-In both cases, the normal forms are encoded as an integer `m`, and a strictly increasing
-list of integers `[i₀,…,iₙ]` such that `iₖ ≤ m + k` for all `k`. We define a predicate
-`isAdmissible m : List ℕ → Prop` encoding this property. And provide some lemmas to help
-work with such lists.
+A standard expression also has strictly increasing indices (`IsAdmissible m L`).
+The simplicial identities allow us to insert a generator into a standard expression
+(`standardσ_simplicialInsert`). For any composite `f` of codegeneracies (`P_σ f`),
+`normalForm` lists the positions at which the induced order map has equal adjacent
+values. The theorems `normalForm_standardσ` and `normalForm_spec` give the two inverse
+laws in `SimplexCategoryGenRel`, and `existsUnique_normalForm_P_σ` gives uniqueness.
 
-Normal forms for `P_σ` morphisms are encoded by `m`-admissible lists, in which case the list
-`[i₀,…,iₙ]` represents the morphism `σ iₙ ≫ ⋯ ≫ σ i₀ : .mk (m + n) ⟶ .mk n`.
+## References
 
-Normal forms for `P_δ` morphisms are encoded by `(m + 1)`-admissible lists, in which case the list
-`[i₀,…,iₙ]` represents the morphism `δ i₀ ≫ ⋯ ≫ δ iₙ : .mk n ⟶ .mk (m + n)`.
+* [Stacks Project, §14.2](https://stacks.math.columbia.edu/tag/0164)
+* [Kerodon, proof of Proposition 1.1.2.13](https://kerodon.net/tag/04FT)
 
-The results in this file are to be treated as implementation-only, and they only serve as stepping
-stones towards proving that the canonical functor
-`toSimplexCategory : SimplexCategoryGenRel ⥤ SimplexCategory` is an equivalence.
+## TODOs
 
-## References:
-* [Kerodon Tag 04FQ](https://kerodon.net/tag/04FQ)
-* [Kerodon Tag 04FT](https://kerodon.net/tag/04FT)
-
-## TODOs:
-- Show that every `P_δ` admits a unique normal form.
+- Show that every `P_δ` morphism admits a unique normal form.
 -/
 
 @[expose] public section
@@ -184,69 +180,108 @@ end AdmissibleLists
 
 section NormalFormsP_σ
 
--- Impl note.: The definition is a bit awkward with the extra parameters, but this
--- is necessary in order to avoid some type theory hell when proving that `orderedInsert`
--- behaves as expected...
+/-- A word in codegeneracies with target `[m]`. Each generator index is bounded by
+the dimension of its target. A word need not be in increasing order. -/
+def IsσWord (m : ℕ) (L : List ℕ) : Prop :=
+  ∀ k : Fin L.length, L[k.val] ≤ m + k.val
 
-/-- Given a sequence `L = [ i 0, ..., i b ]`, `standardσ m L` i is the morphism
-`σ (i b) ≫ … ≫ σ (i 0)`. The construction is provided for any list of natural numbers,
-but it is intended to behave well only when the list is admissible. -/
-def standardσ (L : List ℕ) {m₁ m₂ : ℕ} (h : m₂ + L.length = m₁) : mk m₁ ⟶ mk m₂ :=
-  match L with
-  | .nil => eqToHom (by grind)
-  | .cons a t => standardσ t (by grind) ≫ σ (Fin.ofNat _ a)
+instance (m : ℕ) (L : List ℕ) : Decidable (IsσWord m L) := by
+  unfold IsσWord
+  infer_instance
+
+variable {m n : ℕ} {a : ℕ} {L : List ℕ}
 
 @[simp]
-lemma standardσ_nil (m : ℕ) : standardσ .nil (by grind) = 𝟙 (mk m) := rfl
+lemma isσWord_nil (m : ℕ) : IsσWord m [] := fun k => Fin.elim0 k
+
+@[simp]
+lemma isσWord_cons_iff : IsσWord m (a :: L) ↔ a ≤ m ∧ IsσWord (m + 1) L := by
+  constructor
+  · intro h
+    refine ⟨h ⟨0, by simp⟩, fun k => ?_⟩
+    simpa [Nat.add_right_comm m 1, ← Nat.add_assoc] using h ⟨k.val + 1, Nat.succ_lt_succ k.isLt⟩
+  · rintro ⟨ha, hL⟩ ⟨_ | k, hk⟩
+    · exact ha
+    · simpa [Nat.add_right_comm m 1, ← Nat.add_assoc] using hL ⟨k, Nat.lt_of_succ_lt_succ hk⟩
+
+lemma IsAdmissible.isσWord (h : IsAdmissible m L) : IsσWord m L :=
+  fun k => h.le k.val k.isLt
+
+/-- Concatenation in list order composes words in the opposite order. -/
+lemma IsσWord.append {L' : List ℕ} (h : IsσWord m L) (h' : IsσWord n L')
+    (hn : m + L.length = n) : IsσWord m (L ++ L') := by
+  induction L generalizing m with
+  | nil => simpa [← hn] using h'
+  | cons a L ih =>
+    obtain ⟨ha, ht⟩ := isσWord_cons_iff.mp h
+    exact isσWord_cons_iff.mpr ⟨ha, ih ht (by simp at hn; omega)⟩
+
+/-- The composite `σ i_{b-1} ≫ ⋯ ≫ σ i₀ : [n] ⟶ [m]` encoded by a bounded word
+`L = [i₀, …, i_{b-1}]`. For `IsAdmissible m L` this is its standard expression. -/
+def standardσ (L : List ℕ) {m₁ m₂ : ℕ} (h : m₂ + L.length = m₁) (hw : IsσWord m₂ L) :
+    mk m₁ ⟶ mk m₂ :=
+  match L with
+  | [] => eqToHom (by grind)
+  | a :: t => standardσ t (m₂ := m₂ + 1) (by grind) (isσWord_cons_iff.mp hw).2 ≫
+      σ ⟨a, Nat.lt_succ_of_le (isσWord_cons_iff.mp hw).1⟩
+
+@[simp]
+lemma standardσ_nil (m : ℕ) : standardσ [] rfl (isσWord_nil m) = 𝟙 (mk m) := rfl
 
 @[simp, reassoc]
-lemma standardσ_cons (L : List ℕ) (a : ℕ) {m₁ m₂ : ℕ} (h : m₂ + (a :: L).length = m₁) :
-    standardσ (L.cons a) h = standardσ L (by grind) ≫ σ (Fin.ofNat _ a) := rfl
+lemma standardσ_cons (L : List ℕ) (a : ℕ) (h : m + (a :: L).length = n)
+    (hw : IsσWord m (a :: L)) :
+    standardσ (a :: L) h hw =
+      standardσ L (m₂ := m + 1) (by grind) (isσWord_cons_iff.mp hw).2 ≫
+        σ ⟨a, Nat.lt_succ_of_le (isσWord_cons_iff.mp hw).1⟩ := rfl
 
 @[reassoc]
 lemma standardσ_comp_standardσ (L₁ L₂ : List ℕ) {m₁ m₂ m₃ : ℕ}
-    (h : m₂ + L₁.length = m₁) (h' : m₃ + L₂.length = m₂) :
-    standardσ L₁ h ≫ standardσ L₂ h' = standardσ (L₂ ++ L₁) (by grind) := by
-  induction L₂ generalizing L₁ m₁ m₂ m₃ with
+    (h : m₂ + L₁.length = m₁) (h' : m₃ + L₂.length = m₂)
+    (hw : IsσWord m₂ L₁) (hw' : IsσWord m₃ L₂) :
+    standardσ L₁ h hw ≫ standardσ L₂ h' hw' =
+      standardσ (L₂ ++ L₁) (by grind) (hw'.append hw h') := by
+  induction L₂ generalizing m₃ with
   | nil =>
     obtain rfl : m₃ = m₂ := by grind
     simp
-  | cons a t H =>
-    dsimp at h' ⊢
-    obtain rfl : m₂ = (m₃ + t.length) + 1 := by grind
-    simp [reassoc_of% (H L₁ (m₁ := m₁) (m₂ := m₃ + t.length + 1) (m₃ := m₃ + 1)
-      (by grind) (by grind))]
+  | cons a t ih =>
+    simp only [List.cons_append, standardσ_cons, ← Category.assoc]
+    rw [ih (m₃ := m₃ + 1) (by grind) (isσWord_cons_iff.mp hw').2]
 
-variable (m : ℕ) (L : List ℕ)
+lemma P_σ.standardσ (h : m + L.length = n) (hw : IsσWord m L) :
+    P_σ (standardσ L h hw) := by
+  induction L generalizing m with
+  | nil =>
+    obtain rfl : m = n := by grind
+    exact .id _
+  | cons a t ih =>
+    rw [standardσ_cons]
+    exact .comp_of _ _ (ih _ _) (.σ _)
 
-/-- `simplicialEvalσ` is a lift to ℕ of `(toSimplexCategory.map (standardσ m L _ _)).toOrderHom`.
-Rather than defining it as such, we define it inductively for less painful inductive reasoning,
-(see `simplicialEvalσ_of_isAdmissible`).
-It is expected to produce the correct result only if `L` is admissible, and values for
-non-admissible lists should be considered junk values. Similarly, values for out-of-bounds inputs
-are junk values. -/
+variable (L : List ℕ)
+
+/- This recursion on naturals is used only in the proof of `mem_standardσ_iff`.
+The agreement lemma applies to every bounded word at each source vertex. -/
 @[local grind]
-def simplicialEvalσ (L : List ℕ) : ℕ → ℕ :=
+private def simplicialEvalσ (L : List ℕ) : ℕ → ℕ :=
   fun j ↦ match L with
   | [] => j
   | a :: L => if a < simplicialEvalσ L j then simplicialEvalσ L j ∸ 1 else simplicialEvalσ L j
 
 @[grind ←]
-lemma simplicialEvalσ_of_le_mem (j : ℕ) (hj : ∀ k ∈ L, j ≤ k) : simplicialEvalσ L j = j := by
+private lemma simplicialEvalσ_of_le_mem (j : ℕ) (hj : ∀ k ∈ L, j ≤ k) :
+    simplicialEvalσ L j = j := by
   induction L with | nil => grind | cons _ _ _ => simp only [List.forall_mem_cons] at hj; grind
 
-lemma simplicialEvalσ_monotone (L : List ℕ) : Monotone (simplicialEvalσ L) := by
+private lemma simplicialEvalσ_monotone (L : List ℕ) : Monotone (simplicialEvalσ L) := by
   induction L <;> grind [Monotone]
 
-variable {m}
-
 set_option backward.isDefEq.respectTransparency false in
-/- We prove that `simplicialEvalσ` is indeed a lift of
-`(toSimplexCategory.map (standardσ m L _ _)).toOrderHom` when the list is admissible. -/
-lemma simplicialEvalσ_of_isAdmissible
-    (m₁ m₂ : ℕ) (hL : IsAdmissible m₂ L) (hk : m₂ + L.length = m₁)
+private lemma simplicialEvalσ_of_isσWord
+    (m₁ m₂ : ℕ) (hL : IsσWord m₂ L) (hk : m₂ + L.length = m₁)
     (j : ℕ) (hj : j < m₁ + 1) :
-    (toSimplexCategory.map <| standardσ L hk).toOrderHom ⟨j, hj⟩ =
+    (toSimplexCategory.map <| standardσ L hk hL).toOrderHom ⟨j, hj⟩ =
     simplicialEvalσ L j := by
   induction L generalizing m₁ m₂ with
   | nil =>
@@ -255,73 +290,60 @@ lemma simplicialEvalσ_of_isAdmissible
   | cons a L h_rec =>
     simp only [List.length_cons] at hk
     subst hk
-    set a₀ := hL.head
+    let a₀ : Fin (m₂ + 1) := ⟨a, Nat.lt_succ_of_le (isσWord_cons_iff.mp hL).1⟩
     have aux (t : Fin (m₂ + 2)) :
         (a₀.predAbove t : ℕ) = if a < ↑t then (t : ℕ) ∸ 1 else ↑t := by
       simp only [Fin.predAbove, a₀]
       split_ifs with h₁ h₂ h₂
       · rfl
-      · simp only [Fin.lt_def, Fin.val_castSucc, IsAdmissible.head_val] at h₁; grind
-      · simp only [Fin.lt_def, Fin.val_castSucc, IsAdmissible.head_val, not_lt] at h₁; grind
+      · simp only [Fin.lt_def, Fin.val_castSucc] at h₁; grind
+      · simp only [Fin.lt_def, Fin.val_castSucc, not_lt] at h₁; grind
       · rfl
-    have := h_rec _ _ hL.of_cons (by grind) hj
-    have ha₀ : Fin.ofNat (m₂ + 1) a = a₀ := by ext; simpa [a₀] using hL.head.prop
+    have := h_rec _ _ (isσWord_cons_iff.mp hL).2 (by grind) hj
     simpa only [toSimplexCategory_obj_mk, SimplexCategory.len_mk, standardσ_cons, Functor.map_comp,
       toSimplexCategory_map_σ, SimplexCategory.σ, SimplexCategory.mkHom,
       SimplexCategory.comp_toOrderHom, SimplexCategory.Hom.toOrderHom_mk, OrderHom.comp_coe,
-      Function.comp_apply, Fin.predAboveOrderHom_coe, simplicialEvalσ, ha₀, ← this] using aux _
+      Function.comp_apply, Fin.predAboveOrderHom_coe, simplicialEvalσ, a₀, ← this] using aux _
 
-/-- Performing a simplicial insertion in a list is the same as composition on the right by the
-corresponding degeneracy operator. -/
+/-- Inserting a codegeneracy into a standard expression preserves its composite. -/
 lemma standardσ_simplicialInsert (hL : IsAdmissible (m + 1) L) (j : ℕ) (hj : j < m + 1)
     (m₁ : ℕ) (hm₁ : m + L.length + 1 = m₁) :
     standardσ (m₂ := m) (simplicialInsert j L) (m₁ := m₁)
-      (by simpa only [simplicialInsert_length, add_assoc]) =
-    standardσ (m₂ := m + 1) L (by grind) ≫ σ (Fin.ofNat _ j) := by
+      (by simpa only [simplicialInsert_length, add_assoc])
+      (simplicialInsert_isAdmissible m L hL j (Nat.le_of_lt_succ hj)).isσWord =
+    standardσ L (by grind) hL.isσWord ≫ σ ⟨j, hj⟩ := by
   induction L generalizing m j with
   | nil => simp [standardσ, simplicialInsert]
-  | cons a L h_rec =>
-    simp only [simplicialInsert]
-    split_ifs
-    · simp
-    · have : ∀ (j k : ℕ) (h : j < (k + 1)), Fin.ofNat (k + 1) j = j := by simp -- helps grind below
-      have : a < m + 2 := by grind -- helps grind below
-      have : σ (Fin.ofNat (m + 2) a) ≫ σ (.ofNat _ j) = σ (.ofNat _ (j + 1)) ≫ σ (.ofNat _ a) := by
-        convert! σ_comp_σ_nat (n := m) a j (by grind) (by grind) (by grind) <;> grind
-      grind [standardσ_cons]
+  | cons a L ih =>
+    have ha : a < m + 2 := Nat.lt_succ_of_le (isAdmissible_cons_iff.mp hL).1
+    by_cases h : j < a
+    · simp [simplicialInsert, h]
+    · have hja := Nat.le_of_lt_succ hj
+      have h₁ := ih hL.of_cons (j + 1) (Nat.succ_lt_succ hj) (by simp at hm₁; omega)
+      simp only [simplicialInsert, h, ite_false, standardσ_cons, h₁, Category.assoc]
+      rw [σ_comp_σ_nat a j (by omega) hj (by omega)]
 
-set_option backward.isDefEq.respectTransparency false in
-attribute [local grind! .] simplicialInsert_length simplicialInsert_isAdmissible in
-/-- Using `standardσ_simplicialInsert`, we can prove that every morphism satisfying `P_σ` is equal
-to some `standardσ` for some admissible list of indices. -/
+/-- Every composite of codegeneracies has an admissible expression with the same endpoints. -/
 theorem exists_normal_form_P_σ {x y : SimplexCategoryGenRel} (f : x ⟶ y) (hf : P_σ f) :
-    ∃ L : List ℕ,
-    ∃ m : ℕ, ∃ b : ℕ,
-    ∃ h₁ : mk m = y, ∃ h₂ : x = mk (m + b), ∃ h : L.length = b,
-    IsAdmissible m L ∧ f = standardσ L (by rw [h, h₁.symm, h₂]; rfl) := by
+    ∃ L : List ℕ, ∃ hL : IsAdmissible y.len L, ∃ hk : y.len + L.length = x.len,
+      f = standardσ L hk hL.isσWord := by
   induction hf with
-  | id n =>
-    use [], n.len, 0, rfl, rfl, rfl, IsAdmissible.nil _
-    rfl
+  | id n => exact ⟨[], .nil _, rfl, rfl⟩
   | of f hf =>
     cases hf with | @σ m k =>
-    use [k.val], m, 1, rfl, rfl, rfl, IsAdmissible.singleton k.is_le
-    simp [standardσ]
-  | @comp_of _ j x' g g' hg hg' h_rec =>
+    exact ⟨[k.val], .singleton k.is_le, rfl, (Category.id_comp (σ k)).symm⟩
+  | comp_of g g' hg hg' ih =>
     cases hg' with | @σ m k =>
-    obtain ⟨L₁, m₁, b₁, h₁', rfl, h', hL₁, e₁⟩ := h_rec
-    obtain rfl : m₁ = m + 1 := congrArg (fun x ↦ x.len) h₁'
-    use simplicialInsert k.val L₁, m, b₁ + 1, rfl, by grind, by grind, by grind
-    subst_vars
-    have := standardσ (m₁ := m + 1 + L₁.length) [] (by grind) ≫=
-      (standardσ_simplicialInsert L₁ hL₁ k k.prop _ rfl).symm
-    simp_all [Fin.ofNat_eq_cast, Fin.cast_val_eq_self, standardσ_comp_standardσ_assoc,
-      standardσ_comp_standardσ]
+    obtain ⟨L, hL, hk, rfl⟩ := ih
+    exact ⟨simplicialInsert k.val L, simplicialInsert_isAdmissible m _ hL _ k.is_le,
+      by simp [simplicialInsert_length] at hk ⊢; omega,
+      (standardσ_simplicialInsert L hL k k.prop _ (by simp at hk; omega)).symm⟩
 
 section MemIsAdmissible
 
-lemma IsAdmissible.simplicialEvalσ_succ_getElem (hL : IsAdmissible m L)
-    {k : ℕ} {hk : k < L.length} : simplicialEvalσ L L[k] = simplicialEvalσ L (L[k] + 1) := by
+private lemma IsAdmissible.simplicialEvalσ_succ_getElem
+    (hL : IsAdmissible m L) {k : ℕ} {hk : k < L.length} :
+    simplicialEvalσ L L[k] = simplicialEvalσ L (L[k] + 1) := by
   induction L generalizing m k with
   | nil => exact (Nat.not_lt_zero k hk).elim
   | cons a L ih =>
@@ -339,7 +361,7 @@ lemma IsAdmissible.simplicialEvalσ_succ_getElem (hL : IsAdmissible m L)
 local grind_pattern IsAdmissible.simplicialEvalσ_succ_getElem =>
   IsAdmissible m L, simplicialEvalσ L L[k]
 
-lemma mem_isAdmissible_of_lt_and_eval_eq_eval_add_one (hL : IsAdmissible m L)
+private lemma mem_isAdmissible_of_lt_and_eval_eq_eval_add_one (hL : IsAdmissible m L)
     (j : ℕ) (hj₁ : j < m + L.length) (hj₂ : simplicialEvalσ L j = simplicialEvalσ L (j + 1)) :
     j ∈ L := by
   induction L generalizing m with
@@ -348,13 +370,13 @@ lemma mem_isAdmissible_of_lt_and_eval_eq_eval_add_one (hL : IsAdmissible m L)
     have := simplicialEvalσ_monotone L (a := a + 1)
     rcases lt_trichotomy j a with h | h | h <;> grind
 
-lemma lt_and_eval_eq_eval_add_one_of_mem_isAdmissible (hL : IsAdmissible m L) (j : ℕ) (hj : j ∈ L) :
+private lemma lt_and_eval_eq_eval_add_one_of_mem_isAdmissible
+    (hL : IsAdmissible m L) (j : ℕ) (hj : j ∈ L) :
     j < m + L.length ∧ simplicialEvalσ L j = simplicialEvalσ L (j + 1) := by
   grind [List.mem_iff_getElem]
 
-/-- We can characterize elements in an admissible list as exactly those for which
-`simplicialEvalσ` takes the same value twice in a row. -/
-lemma mem_isAdmissible_iff (hL : IsAdmissible m L) (j : ℕ) :
+/-- Implementation detail: membership in an admissible list is detected by the raw lift. -/
+private lemma mem_isAdmissible_iff_eval (hL : IsAdmissible m L) (j : ℕ) :
     j ∈ L ↔ j < m + L.length ∧ simplicialEvalσ L j = simplicialEvalσ L (j + 1) := by
   grind [lt_and_eval_eq_eval_add_one_of_mem_isAdmissible,
     mem_isAdmissible_of_lt_and_eval_eq_eval_add_one]
@@ -362,5 +384,92 @@ lemma mem_isAdmissible_iff (hL : IsAdmissible m L) (j : ℕ) :
 end MemIsAdmissible
 
 end NormalFormsP_σ
+
+section CanonicalNormalForm
+
+variable {m n : ℕ} {x y : SimplexCategoryGenRel}
+
+/-- An admissible word consists precisely of the positions of adjacent equal values. -/
+theorem mem_standardσ_iff (L : List ℕ) (hL : IsAdmissible m L) (hk : m + L.length = n)
+    (j : Fin n) :
+    j.val ∈ L ↔
+      (toSimplexCategory.map (standardσ L hk hL.isσWord)).toOrderHom j.castSucc =
+        (toSimplexCategory.map (standardσ L hk hL.isσWord)).toOrderHom j.succ := by
+  erw [Fin.ext_iff, simplicialEvalσ_of_isσWord L n m hL.isσWord hk j.val
+    (Nat.lt_succ_of_lt j.isLt), simplicialEvalσ_of_isσWord L n m hL.isσWord hk (j.val + 1)
+    (Nat.succ_lt_succ j.isLt), mem_isAdmissible_iff_eval L hL j.val]
+  exact ⟨fun h => h.2, fun h => ⟨by omega, h⟩⟩
+
+/-- The standard expression of a composite of codegeneracies, in increasing index order.
+The source positions at which consecutive vertices have the same image determine the word. -/
+def normalForm (f : x ⟶ y) (_hf : P_σ f) : List ℕ :=
+  ((Finset.univ.filter fun j : Fin x.len =>
+    (toSimplexCategory.map f).toOrderHom j.castSucc =
+      (toSimplexCategory.map f).toOrderHom j.succ).image Fin.val).sort
+
+/-- Read off the entries of the standard expression from the order map. -/
+theorem mem_normalForm_iff (f : x ⟶ y) (hf : P_σ f) (j : Fin x.len) :
+    j.val ∈ normalForm f hf ↔
+      (toSimplexCategory.map f).toOrderHom j.castSucc =
+        (toSimplexCategory.map f).toOrderHom j.succ := by
+  rw [normalForm, Finset.mem_sort, Finset.mem_image]
+  constructor
+  · rintro ⟨k, hk, hval⟩
+    simpa only [show k = j from Fin.ext hval] using (Finset.mem_filter.mp hk).2
+  · exact fun h => ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ j, h⟩, rfl⟩
+
+/-- Taking the normal form recovers an admissible word. -/
+theorem normalForm_standardσ {L : List ℕ} (hL : IsAdmissible m L) (hk : m + L.length = n) :
+    normalForm (standardσ L hk hL.isσWord) (P_σ.standardσ hk hL.isσWord) = L := by
+  refine List.Subset.antisymm_of_sortedLT ?_ ?_ (Finset.sortedLT_sort _) hL.sortedLT
+  · intro a ha
+    rw [normalForm, Finset.mem_sort, Finset.mem_image] at ha
+    obtain ⟨j, hj, rfl⟩ := ha
+    exact (mem_standardσ_iff L hL hk j).mpr (Finset.mem_filter.mp hj).2
+  · intro a ha
+    have ha_lt : a < n := by
+      obtain ⟨k, hk', rfl⟩ := List.mem_iff_getElem.mp ha
+      rw [← hk]
+      exact hL.getElem_lt (k := k)
+    exact (mem_normalForm_iff _ _ ⟨a, ha_lt⟩).mpr ((mem_standardσ_iff L hL hk ⟨a, ha_lt⟩).mp ha)
+
+/-- Equality of order maps suffices to identify the normal form of a composite. -/
+theorem normalForm_eq_of_standardσ (f : mk n ⟶ mk m) (hf : P_σ f) {L : List ℕ}
+    (hL : IsAdmissible m L) (hk : m + L.length = n)
+    (he : toSimplexCategory.map f = toSimplexCategory.map (standardσ L hk hL.isσWord)) :
+    normalForm f hf = L := by
+  refine Eq.trans ?_ (normalForm_standardσ hL hk)
+  unfold normalForm
+  rw [he]
+
+/-- Admissible words with the same endpoints represent the same arrow exactly when equal. -/
+theorem standardσ_injective {L L' : List ℕ} (hL : IsAdmissible m L) (hL' : IsAdmissible m L')
+    (hk : m + L.length = n) (hk' : m + L'.length = n) :
+    standardσ L hk hL.isσWord = standardσ L' hk' hL'.isσWord ↔ L = L' := by
+  constructor
+  · intro h
+    exact (normalForm_standardσ hL hk).symm.trans
+      (normalForm_eq_of_standardσ _ _ hL' hk' (congrArg _ h))
+  · rintro rfl
+    rfl
+
+/-- The normal form is admissible, has the prescribed length, and reconstructs the
+original morphism in `SimplexCategoryGenRel`. -/
+theorem normalForm_spec (f : x ⟶ y) (hf : P_σ f) :
+    ∃ hL : IsAdmissible y.len (normalForm f hf), ∃ hk : y.len + (normalForm f hf).length = x.len,
+      f = standardσ (normalForm f hf) hk hL.isσWord := by
+  obtain ⟨L, hL, hk, rfl⟩ := exists_normal_form_P_σ f hf
+  erw [normalForm_standardσ hL hk]
+  exact ⟨hL, hk, rfl⟩
+
+/-- Each composite of codegeneracies has a unique admissible word. -/
+theorem existsUnique_normalForm_P_σ (f : x ⟶ y) (hf : P_σ f) :
+    ∃! L : List ℕ, ∃ hL : IsAdmissible y.len L, ∃ hk : y.len + L.length = x.len,
+      f = standardσ L hk hL.isσWord := by
+  refine ⟨normalForm f hf, normalForm_spec f hf, ?_⟩
+  rintro L ⟨hL, hk, rfl⟩
+  exact (normalForm_standardσ hL hk).symm
+
+end CanonicalNormalForm
 
 end SimplexCategoryGenRel

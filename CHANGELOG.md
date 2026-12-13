@@ -73,6 +73,12 @@ When tagging a release, move its notes under the Fidelity tag and release date a
   including for the Weierstrass function and its derivative. Ordinary Gauss hypergeometric evaluation
   requires nonzero denominators and summability. Bundle coordinate changes take overlap evidence, and
   unoriented angles require nonzero vectors.
+- **Simplicial normal forms.** `SimplexCategoryGenRel.standardσ` now requires `IsσWord` evidence
+  for the index of each codegeneracy. Use `hL.isσWord` for an admissible list. Repeated and
+  decreasing indices remain valid within bounds. The numerical lift `simplicialEvalσ` is private.
+  For a composite of codegeneracies, `normalForm f hf` recovers the unique increasing word from
+  adjacent equal values. `normalForm_spec` reconstructs the original arrow in the presented
+  category. See [#26](https://github.com/KiringYJ/fidelitylib/issues/26).
 - **Archimedean ball subgroups.** `MulArchimedeanClass.ballSubgroup` and its additive form require
   evidence that the radius is not the largest class `⊤`, and `subgroup` requires a nonempty class
   cut. The discarded value at the empty cut is gone. The closed ball needs no hypothesis and is
