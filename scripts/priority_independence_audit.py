@@ -93,6 +93,7 @@ FIRST_WAVE = tuple(
         "MeasureTheory.Measure.Union",
         "MeasureTheory.Measure.Difference",
         "MeasureTheory.Measure.Basic",
+        "Analysis.Normed.Field.DivisionRing",
         "Analysis.Normed.Field.Basic",
         "CategoryTheory.Functor.Basic",
     )
