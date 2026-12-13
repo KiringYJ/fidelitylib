@@ -17,12 +17,7 @@ gives criteria for almost everywhere equality and bounds using symmetric differe
 
 public section
 
-open Set Function Filter ENNReal
-open scoped symmDiff
-
 namespace MeasureTheory
-
-variable {α β ι : Type*} {m : SigmaAlgebra α} {μ : Measure α} {s s₁ s₂ s₃ t u : Set α}
 
 explicit_theorem
 /-- Removing a set whose intersection with the original set is null preserves measure. -/
@@ -642,13 +637,48 @@ union_ae_eq_right_iff_ae_subset.{u_1} {α : Type u_1} {m : SigmaAlgebra.{u_1} α
     (MeasureTheory.union_ae_eq_left_iff_ae_subset.{u_1} α m μ t s)
 end_theorem
 
-theorem ae_eq_of_ae_subset_of_measure_ge (h₁ : s ≤ᵐ[μ] t) (h₂ : μ t ≤ μ s)
-    (hsm : NullMeasurableSet s μ) (ht : μ t ≠ ∞) : s =ᵐ[μ] t := by
-  refine eventuallySubset_antisymm_iff.mpr ⟨h₁, ae_le_set.mpr ?_⟩
-  replace h₂ : μ t = μ s := h₂.antisymm (measure_mono_ae h₁)
-  replace ht : μ s ≠ ∞ := h₂ ▸ ht
-  rw [measure_sdiff' t hsm ht, measure_congr (union_ae_eq_left_iff_ae_subset.mpr h₁),
-    h₂, ENNReal.monus_self]
+explicit_theorem
+ae_eq_of_ae_subset_of_measure_ge.{u_1} {α : Type u_1} {m : SigmaAlgebra.{u_1} α}
+    let measures := MeasureTheory.Measure.{u_1} α m;
+    {μ : measures}
+    let sets := Set.{u_1} α;
+    {s : sets} {t : sets}
+    let like := MeasureTheory.Measure.instFunLike.{u_1} α m;
+    let outer := MeasureTheory.Measure.instOuterMeasureClass.{u_1} α m;
+    let ae := MeasureTheory.ae.{u_1, u_1} α measures like outer μ;
+    let aeSubset := Filter.EventuallySubset.{u_1} α ae;
+    let aeEq := Filter.EventuallyEqSet.{u_1} α ae;
+    let measure := DFunLike.coe.{(u_1 + 1), (u_1 + 1), 1} measures sets (fun x : sets => ENNReal)
+      like μ;
+    let top := Top.top.{0} ENNReal ENNReal.instTop;
+    (h₁ : aeSubset s t)
+    (h₂ : LE.le.{0} ENNReal ENNReal.instLE (measure t) (measure s))
+    (hsm : MeasureTheory.NullMeasurableSet.{u_1} α m s μ) (ht : Ne.{1} ENNReal (measure t) top)
+    let eq := LE.le.antisymm.{0} ENNReal ENNReal.instPartialOrder (measure t) (measure s) h₂
+      (MeasureTheory.measure_mono_ae.{u_1, u_1} α measures like outer μ s t h₁);
+    let finite := Eq.subst.{1} ENNReal (fun x : ENNReal => Ne.{1} ENNReal x top)
+      (measure t) (measure s) eq ht;
+    let diff := SDiff.sdiff.{u_1} sets (Set.instSDiff.{u_1} α) t s;
+    let union := Union.union.{u_1} sets (Set.instUnion.{u_1} α) t s;
+    let zero := OfNat.ofNat.{0} ENNReal 0 (Zero.toOfNat0.{0} ENNReal ENNReal.instZero);
+    let trans := Eq.trans.{1} ENNReal;
+    let unionEq := trans (measure union) (measure t) (measure s)
+      (MeasureTheory.measure_congr.{u_1, u_1} α measures like outer μ union t
+        (Iff.mpr (aeEq union t) (aeSubset s t)
+          (MeasureTheory.union_ae_eq_left_iff_ae_subset.{u_1} α m μ t s) h₁)) eq;
+    let subtract := fun x : ENNReal => ENNReal.monus x (measure s);
+    let null := trans (measure diff) (subtract (measure union)) zero
+      (MeasureTheory.measure_sdiff'.{u_1} α m μ s t hsm finite)
+      (trans (subtract (measure union)) (subtract (measure s)) zero
+        (congrArg.{1, 1} ENNReal ENNReal (measure union) (measure s) subtract unionEq)
+        (ENNReal.monus_self (measure s))); :
+    aeEq s t :=
+  Iff.mpr (aeEq s t) (And (aeSubset s t) (aeSubset t s))
+    (Filter.eventuallySubset_antisymm_iff.{u_1} α s t ae)
+    (And.intro (aeSubset s t) (aeSubset t s) h₁
+      (Iff.mpr (aeSubset t s) (Eq.{1} ENNReal (measure diff) zero)
+        (MeasureTheory.ae_le_set.{u_1, u_1} α measures like outer μ t s) null))
+end_theorem
 
 explicit_theorem
 /-- If `s ⊆ t`, `μ t ≤ μ s`, `μ t ≠ ∞`, and `s` is measurable, then `s =ᵐ[μ] t`. -/
