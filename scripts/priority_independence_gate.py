@@ -19,11 +19,13 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
+import subprocess
 import sys
 
 
 WORKLIST_SCHEMA_VERSION = 1
 EVIDENCE_SCHEMA_VERSION = 2
+DEPRECATION_TOOL = "scripts/create_deprecated_modules.lean"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 ANCHOR = re.compile(r"(0|[1-9][0-9]*):(0|[1-9][0-9]*):(0|[1-9][0-9]*)")
 INVOCATIONS = {"lake-module", "nested-lake", "standalone", "lake-config"}
@@ -147,6 +149,29 @@ class InputDigests:
         return self.digests[path]
 
 
+def deprecation_history_fingerprint(root: Path) -> str:
+    """Bind the live Git inputs read by the deprecation script's active command."""
+    digests = hashlib.sha256()
+
+    def obtain(*args: str) -> bytes:
+        result = subprocess.run(["git", *args], cwd=root, capture_output=True)
+        if result.returncode:
+            diagnostic = result.stderr.decode("utf-8", errors="replace").strip()
+            raise GateError(f"{DEPRECATION_TOOL}: documented frontend requires git {' '.join(args)}: {diagnostic}")
+        digests.update(hashlib.sha256(result.stdout).digest())
+        return result.stdout
+
+    history = obtain("log", "--pretty=oneline", "-500").splitlines()
+    if not history:
+        raise GateError(f"{DEPRECATION_TOOL}: documented frontend requires repository history")
+    current, past = (line.split(maxsplit=1)[0].decode("ascii") for line in (history[0], history[-1]))
+    current_files = set(obtain("ls-tree", "-r", "--name-only", current, "Mathlib/").splitlines())
+    past_files = set(obtain("ls-tree", "-r", "--name-only", past, "Mathlib/").splitlines())
+    if any(file.endswith(b".lean") for file in past_files - current_files):
+        obtain("diff", "--name-status", "refs/remotes/origin/HEAD...HEAD")
+    return digests.hexdigest()
+
+
 def evidence_fingerprint(
     root: Path,
     lake_entry: dict,
@@ -170,6 +195,8 @@ def evidence_fingerprint(
         "auditors": auditors,
         "input_digests": {name: digests.digest(name) for name in inputs},
     }
+    if lake_entry["path"] == DEPRECATION_TOOL:
+        identity["history"] = deprecation_history_fingerprint(digests.root)
     payload = json.dumps(identity, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
     return hashlib.sha256(payload.encode("ascii")).hexdigest()
 

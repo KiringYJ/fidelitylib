@@ -8,6 +8,9 @@ module
 import Lake.Build.Module
 import Lake.Build.Run
 import Lake.CLI.Main
+import all Lake.Load.Lean.Elab
+import Lake.Load.Lean.Eval
+import Lake.Load.Package
 import all Lake.Load.Resolve
 import Lake.Load.Workspace
 import Lake.Util.Git
@@ -225,27 +228,30 @@ private def existingWorkspace : IO Workspace := do
     | throw <| IO.userError "could not load the existing Lake workspace"
   return ws
 
--- A plain `lake env lean --run` uses Lean's module-name inference, CLI options and
--- search path. Lake's external editor setup is used for the warm check only.
-private def standaloneRunSetup (ws : Workspace) (source : String) (warm : ModuleSetup) :
+-- For stock Lean invocations, Lake's external editor setup just checks the
+-- workspace artifacts. Lean's CLI determines the actual module and options.
+private def standaloneSetup (source : String) (compiler : LeanInstall) (run : Bool)
+    (workspace : Option (Workspace × ModuleSetup)) (rootDir? : Option FilePath := none) :
     IO (ModuleSetup × Json) := do
-  if warm.name != `_unknown || warm.package?.isSome then
-    throw <| IO.userError "the standalone source now belongs to a Lake module"
+  if let some (_, warm) := workspace then
+    if warm.name != `_unknown || warm.package?.isSome then
+      throw <| IO.userError "the standalone source now belongs to a Lake module"
   let input ← IO.FS.readFile source
   if input.startsWith "#lang" then throw <| IO.userError "standalone #lang dispatch is unsupported"
   let inputCtx := Parser.mkInputContext input source
   let (header, _, messages) ← Parser.parseHeader inputCtx
   let header : Elab.HeaderSyntax := header
-  if messages.hasErrors || header.isModule then
-    throw <| IO.userError "expected a plain standalone Lean header"
+  if messages.hasErrors then
+    throw <| IO.userError "standalone Lean header has parser errors"
 
-  let sysroot := ws.lakeEnv.lean.sysroot
-  let builtin ← getLibDir sysroot
-  Lean.searchPathRef.set (ws.augmentedLeanPath ++ [builtin])
+  let builtin ← getLibDir compiler.sysroot
+  let leanPath := workspace.map (·.1.augmentedLeanPath) |>.getD []
+  let envVars := workspace.map (·.1.augmentedEnvVars) |>.getD #[]
+  Lean.searchPathRef.set (leanPath ++ [builtin])
   let original ← IO.Process.output {
-    cmd := ws.lakeEnv.lean.lean.toString
+    cmd := compiler.lean.toString
     args := #["--deps", source]
-    env := ws.augmentedEnvVars
+    env := envVars
   }
   if original.exitCode != 0 then
     throw <| IO.userError ("standalone lean --deps failed:\n" ++ original.stderr)
@@ -254,7 +260,7 @@ private def standaloneRunSetup (ws : Workspace) (source : String) (warm : Module
   if direct.toList != reported then
     throw <| IO.userError "standalone import paths differ from stock lean --deps"
 
-  let opts := Compiler.compiler.postponeCompile.set {} false
+  let opts := if run then Compiler.compiler.postponeCompile.set {} false else {}
   let opts := Elab.async.set (internal.cmdlineSnapshots.set opts true) true
   let some options := LeanOptions.fromOptions? opts
     | throw <| IO.userError "could not record the stock Lean frontend options"
@@ -277,23 +283,33 @@ private def standaloneRunSetup (ws : Workspace) (source : String) (warm : Module
     if builtinPrefix.isPrefixOf resolved.normalize.toString then
       compilerImports := compilerImports ++ (olean ++ ir).map (·.toString)
     else
-      let some expected := warm.importArts.find? name
+      let some expected := workspace.bind (·.2.importArts.find? name)
         | throw <| IO.userError s!"standalone import {name} has no verified warm Lake artifact"
       unless (olean ++ ir).all (fun file => expected.toArrays.any (·.contains file)) do
         throw <| IO.userError s!"standalone import {name} differs from the verified warm Lake artifacts"
       importArts := importArts.insert name actual
-  let name ← moduleNameOfFileName source none
-  return ({name, options, importArts}, Json.mkObj [
+  let name ← moduleNameOfFileName source rootDir?
+  return ({name, options, isModule := header.isModule, importArts}, Json.mkObj [
     ("direct_imports", toJson direct), ("compiler_imports", toJson compilerImports),
     ("module", toJson name)])
 
-private def emitSetup (source : String) (standalone := false) : IO Unit := do
+private def emitSetupResult (setup : ModuleSetup) (inputs : Array String) (evidence : Json)
+    (compiler : LeanInstall) (lakeContext : Json := Json.null) : IO Unit := do
+  let version ← IO.Process.output {cmd := compiler.lean.toString, args := #["--version"]}
+  unless version.exitCode == 0 do throw <| IO.userError "could not identify the Lean compiler"
+  IO.println <| (Json.mkObj [("setup", toJson setup), ("configuration", toJson inputs),
+    ("lean_version", toJson version.stdout.trimAscii.toString), ("standalone_evidence", evidence),
+    ("lake_context", lakeContext)]).compress
+
+private def emitSetup (source : String) (standaloneRun? : Option Bool := none) : IO Unit := do
   let ws ← existingWorkspace
   -- Use Lake's normalized workspace spelling for the module lookup on Windows.
   let path := (ws.dir / FilePath.mk source).normalize
   let warm ← ws.runBuild (cfg := {noBuild := true, out := .stderr}) do
     setupServerModule source path none
-  let (setup, evidence) ← if standalone then standaloneRunSetup ws source warm else pure (warm, Json.null)
+  let (setup, evidence) ← match standaloneRun? with
+    | some run => standaloneSetup source ws.lakeEnv.lean run (some (ws, warm))
+    | none => pure (warm, Json.null)
   let mut inputs := #[]
   for pkg in ws.packages do
     inputs := inputs.push pkg.configFile.toString
@@ -301,10 +317,37 @@ private def emitSetup (source : String) (standalone := false) : IO Unit := do
       inputs := inputs.push pkg.manifestFile.toString
   if ← ws.packageOverridesFile.pathExists then
     inputs := inputs.push ws.packageOverridesFile.toString
-  let version ← IO.Process.output {cmd := ws.lakeEnv.lean.lean.toString, args := #["--version"]}
-  unless version.exitCode == 0 do throw <| IO.userError "could not identify the Lake compiler"
-  IO.println <| (Json.mkObj [("setup", toJson setup), ("configuration", toJson inputs),
-    ("lean_version", toJson version.stdout.trimAscii.toString), ("standalone_evidence", evidence)]).compress
+  emitSetupResult setup inputs evidence ws.lakeEnv.lean
+
+private def emitDirectRunSetup (source rootDir : String) : IO Unit := do
+  let (_, some compiler, _) ← findInstall?
+    | throw <| IO.userError "could not identify the standalone Lean compiler"
+  let (setup, evidence) ← standaloneSetup source compiler true none (FilePath.mk rootDir)
+  emitSetupResult setup #[] evidence compiler
+
+-- Check the same fresh frontend Lake uses to load its root package. The
+-- configuration imports must come from the pinned compiler, without dependency resolution.
+private def emitLakeConfigSetup (source : String) : IO Unit := do
+  let original ← readLoadConfig
+  let action : LogIO (LoadConfig × LakefileConfig) := do
+    let ⟨cfg, h⟩ ← resolveConfigFile "[root]" {original with pkgIdx := 0}
+    unless cfg.configLang?.get h == .lean do error "expected a native Lean configuration"
+    unless cfg.configFile.normalize == (cfg.pkgDir / FilePath.mk source).normalize do
+      error "the selected file is not the owning workspace's active Lake configuration"
+    Lean.searchPathRef.set cfg.lakeEnv.leanSearchPath
+    let env ← elabConfigFile cfg.pkgIdx cfg.pkgName cfg.pkgDir cfg.lakeOpts cfg.leanOpts cfg.configFile
+    let loaded ← LakefileConfig.loadFromEnv env cfg.leanOpts
+    return (cfg, loaded)
+  let some (cfg, loaded) ← action.toBaseIO
+    | throw <| IO.userError "could not load the native Lake configuration"
+  let (_, evidence) ← standaloneSetup cfg.configFile.toString cfg.lakeEnv.lean false none (some cfg.pkgDir)
+  let some options := LeanOptions.fromOptions? cfg.leanOpts
+    | throw <| IO.userError "could not record the Lake configuration's Lean options"
+  let context := Json.mkObj [
+    ("lake_package_directory", toJson cfg.pkgDir), ("lake_package_index", toJson cfg.pkgIdx),
+    ("lake_package_name", toJson cfg.pkgName), ("lake_options", toJson cfg.lakeOpts),
+    ("lake_loaded_package", toJson (loaded.pkgDecl.baseName.toString (escape := false)))]
+  emitSetupResult {name := configModuleName, options} #[cfg.configFile.toString] evidence cfg.lakeEnv.lean context
 
 private def runInExistingWorkspace (args : List String) : IO UInt32 := do
   let ws ← existingWorkspace
@@ -343,7 +386,16 @@ public def main (args : List String) : IO UInt32 := do
     emitSetup source
     return 0
   if let ["--setup-standalone-run", source] := args then
-    emitSetup source true
+    emitSetup source (some true)
+    return 0
+  if let ["--setup-standalone-check", source] := args then
+    emitSetup source (some false)
+    return 0
+  if let ["--setup-direct-run", source, rootDir] := args then
+    emitDirectRunSetup source rootDir
+    return 0
+  if let ["--setup-lake-config", source] := args then
+    emitLakeConfigSetup source
     return 0
   if let "--run-existing" :: leanArgs := args then
     return ← runInExistingWorkspace leanArgs

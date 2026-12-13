@@ -146,7 +146,7 @@ def processPrettyOneLine (log msg fname : String.Slice) : IO (String.Slice × Me
 `mkRenamesDict pct` takes as optional input a natural number.
 
 It computes the `git` status of the files at the current `HEAD` commit,
-comparing them with `master`.
+comparing them with the default branch of `origin`.
 
 It returns a `HashMap` with keys the old names and values the new names of all the files that
 git considers renames with likelihood at least the input `percent`.
@@ -155,7 +155,7 @@ If no input is provided, the default percentage is `100`.
 -/
 def mkRenamesDict (percent : Nat := 100) : IO (Std.HashMap String String) := do
   let mut dict := ∅
-  let gitDiff ← runCmd s!"git diff --name-status origin/master...HEAD"
+  let gitDiff ← runCmd "git diff --name-status refs/remotes/origin/HEAD...HEAD"
   let lines := gitDiff.trimAscii.lines
   for git in lines do
     -- If `git` corresponds to a rename, it contains `3` segments, separated by a

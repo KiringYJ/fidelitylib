@@ -180,6 +180,75 @@ def main : IO Unit := pure ()
         self.write("run-setup.json", json.dumps(setup))
         audit.executable(["lake", "env", "lean", "--setup=run-setup.json", "Tool.lean"], cwd=self.package)
 
+    def test_standalone_check_keeps_stock_compiler_options(self) -> None:
+        self.write("Tool.lean", '''import Lean
+
+open Lean Elab Command in
+run_cmd do
+  unless (← getEnv).mainModule == `Tool do throwError "wrong standalone module name"
+  if Compiler.compiler.postponeCompile.get (← getOptions) then
+    throwError "wrong compiler option in ordinary elaboration"
+''')
+        stock = ["lake", "env", "lean"]
+        audit.executable([*stock, "Tool.lean"], cwd=self.package)
+        setup, _, evidence = audit.standalone_setup(
+            self.package, self.lean_version, "--setup-standalone-check", "Tool.lean",
+        )
+        self.assertEqual(evidence["module"], "Tool")
+        self.assertNotIn("compiler.postponeCompile", setup["options"])
+        self.write("check-setup.json", json.dumps(setup))
+        audit.executable([*stock, "--setup=check-setup.json", "Tool.lean"], cwd=self.package)
+
+    def test_direct_run_uses_module_header_and_explicit_source_root(self) -> None:
+        self.write("Tool.lean", '''module
+
+public import Lean
+
+open Lean Elab Command in
+run_cmd do
+  unless (← getEnv).mainModule == `Tool do throwError "wrong standalone module name"
+  unless (← getEnv).header.isModule do throwError "expected module visibility"
+
+public def main : IO Unit := pure ()
+''')
+        source = self.package / "Tool.lean"
+        audit.executable(["lean", "--run", source.name], cwd=self.package)
+        setup, configuration, evidence = audit.standalone_setup(
+            audit.ROOT, self.lean_version, "--setup-direct-run", str(source), str(self.package),
+        )
+        self.assertEqual(configuration, [])
+        self.assertEqual(evidence["module"], "Tool")
+        self.assertTrue(setup["isModule"])
+        self.assertIs(setup["options"]["compiler.postponeCompile"], False)
+        self.assertEqual(setup["importArts"], {})
+        self.write("direct-setup.json", json.dumps(setup))
+        audit.executable(["lean", "--setup=direct-setup.json", "--run", source.name], cwd=self.package)
+
+    def test_replays_a_native_lake_configuration_in_its_own_package(self) -> None:
+        self.write("lakefile.lean", '''import Lake
+
+open Lake DSL Lean Elab Command
+
+package configProbe
+
+run_cmd do
+  let env ← getEnv
+  unless env.mainModule == `lakefile do throwError "wrong Lake configuration module"
+  unless (Lake.dirExt.getState env).map System.FilePath.normalize == some (← IO.currentDir).normalize do
+    throwError "Lake configuration did not retain its owning directory"
+  unless (Lake.optsExt.getState env).isSome do throwError "Lake configuration options missing"
+''')
+        source = audit.relative(self.package / "lakefile.lean")
+        work = {**self.work("lakefile.lean"), "module": None, "targets": [], "invocation": "lake-config"}
+        replay = self.directory / "config-replay"
+        expected, _, _, _ = audit.capture(work, replay, self.lean_version)
+        report = json.loads((replay / "capture.json").read_text(encoding="utf-8"))
+        self.assertTrue(report["reached_end"])
+        self.assertEqual(report["module"], "lakefile")
+        self.assertEqual(report["lake_package"], "configProbe")
+        self.assertEqual(report["errors"], [])
+        self.assertIn(source, expected["configuration"])
+
     def test_standalone_frontend_requires_current_owner_evidence(self) -> None:
         self.write("Tool.lean", "def main : IO Unit := pure ()\n")
         self.write("usage.md", "The old invocation was removed.\n")
@@ -250,11 +319,15 @@ name = "Probe"
         self.assertEqual((self.package / ".lake/packages/unavailable/keep").read_text(), "existing data")
 
     def test_rejects_unverified_standalone_and_configuration_invocations(self) -> None:
-        for invocation in ("standalone", "lake-config"):
+        self.write("Probe.lean", "def marker := 1\n")
+        for invocation, diagnostic in (
+            ("standalone", "no verified standalone invocation"),
+            ("lake-config", "not the owning workspace's configuration source"),
+        ):
             with self.subTest(invocation=invocation), patch.object(audit, "executable") as executable:
                 work = {**self.work(), "invocation": invocation}
-                with self.assertRaisesRegex(GateError, f"no verified {invocation} invocation"):
-                    audit.capture(work, self.directory / "replay", self.lean_version)
+                with self.assertRaisesRegex(GateError, diagnostic):
+                    audit.capture(work, self.directory / "unverified", self.lean_version)
                 executable.assert_not_called()
 
 

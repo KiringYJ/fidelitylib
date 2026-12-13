@@ -15,6 +15,7 @@ import tempfile
 sys.dont_write_bytecode = True
 
 from priority_independence_gate import (
+    DEPRECATION_TOOL,
     GateError,
     InputDigests,
     check_cast_handoff,
@@ -22,6 +23,7 @@ from priority_independence_gate import (
     check_gate,
     check_native_applications,
     check_postponed_handoff,
+    deprecation_history_fingerprint,
     EVIDENCE_SCHEMA_VERSION,
     evidence_fingerprint,
     file_rows,
@@ -98,14 +100,35 @@ STANDALONE_RUNS = {
         '"lake", "env", "lean", "--run", "scripts/priority_independence_capture.lean",',
     ),
 }
+STANDALONE_CHECKS = {
+    "scripts/export_crossrefs.lean": (
+        "scripts/export_crossrefs.lean",
+        "lake env lean scripts/export_crossrefs.lean",
+    ),
+    DEPRECATION_TOOL: (
+        ".github/upstream-workflows/build_template.yml",
+        f"lake env lean {DEPRECATION_TOOL}",
+    ),
+}
+COMMAND_RANGE = "scripts/find_command_range.lean"
+COMMAND_RANGE_OWNER = "scripts/nightly-testing-checklist.lean"
+COMMAND_RANGE_MARKERS = (
+    'let helperSrc := "scripts/find_command_range.lean"',
+    'let helperDst := s!"{dir}/find_command_range.lean"',
+    'let _ ← IO.Process.output { cmd := "cp", args := #[helperSrc, helperDst] }',
+    'let helperArgs := #["env", "lean", "--run", "find_command_range.lean", file,',
+    'let r ← IO.Process.output { cmd := "lake", args := helperArgs, cwd := dir }',
+)
 
 
-def executable(arguments: list[str], *, cwd: Path | None = None) -> str:
+def executable(arguments: list[str], *, cwd: Path | None = None,
+               environment: dict[str, str] | None = None) -> str:
     env = None
-    if cwd is not None:
+    if cwd is not None or environment is not None:
         # Let the owning Lake workspace construct its own Lean import paths.
         env = {key: value for key, value in os.environ.items()
                if key.upper() not in {"LEAN_PATH", "LEAN_SRC_PATH"}}
+        env.update(environment or {})
     result = subprocess.run(arguments, cwd=ROOT if cwd is None else cwd, env=env,
                             encoding="utf-8", capture_output=True)
     if result.returncode:
@@ -209,7 +232,7 @@ def setup_inputs(setup: dict, base: Path | None = None, *, require_absolute: boo
     return sorted({relative(base / path) for path in paths})
 
 
-def existing_workspace_command(cwd: Path, *args: str) -> list[str]:
+def lake_native_library(cwd: Path) -> Path:
     prefix = Path(executable(["lean", "--print-prefix"], cwd=cwd).strip())
     if os.name == "nt":
         library = prefix / "bin/libLake_shared.dll"
@@ -218,6 +241,11 @@ def existing_workspace_command(cwd: Path, *args: str) -> list[str]:
         library = prefix / f"lib/lean/libLake_shared.{suffix}"
     if not library.is_file():
         raise GateError(f"cannot locate the pinned Lake native library: {library}")
+    return library
+
+
+def existing_workspace_command(cwd: Path, *args: str) -> list[str]:
+    library = lake_native_library(cwd)
     bootstrap = ["--bootstrap", str(ROOT)] if cwd != ROOT else []
     return ["lean", f"--load-dynlib={library}", f"--root={ROOT}", "--run", str(ROOT / INVENTORY), *bootstrap, *args]
 
@@ -231,11 +259,34 @@ def warm_setup(cwd: Path, source: str, lean_version: str) -> tuple[dict, list[st
 
 
 def standalone_run_setup(cwd: Path, source: str, lean_version: str) -> tuple[dict, list[str], dict]:
-    command = existing_workspace_command(cwd, "--setup-standalone-run", source)
+    return standalone_setup(cwd, lean_version, "--setup-standalone-run", source)
+
+
+def standalone_setup(cwd: Path, lean_version: str, *args: str) -> tuple[dict, list[str], dict]:
+    command = existing_workspace_command(cwd, *args)
     native = json.loads(executable(command, cwd=cwd))
     if native["lean_version"] != lean_version:
-        raise GateError(f"{source}: standalone Lake environment runs a different Lean compiler")
+        raise GateError(f"{args[1]}: standalone invocation runs a different Lean compiler")
     return native["setup"], [relative(file) for file in native["configuration"]], native["standalone_evidence"]
+
+
+def lake_config_setup(work: dict, lean_version: str) -> tuple[Path, dict, list[str]]:
+    source = work["path"]
+    owner = work["package"]
+    package = ROOT if owner == "." else (ROOT / repo_path(owner, "Lake configuration owner")).resolve()
+    if relative(package / "lakefile.lean") != source or work["module"] is not None or work["targets"]:
+        raise GateError(f"{source}: not the owning workspace's configuration source")
+    native = json.loads(executable(existing_workspace_command(package, "--setup-lake-config", "lakefile.lean"),
+                                   cwd=package))
+    configuration = [relative(file) for file in native["configuration"]]
+    context = native["lake_context"]
+    if (native["lean_version"] != lean_version or Path(context["lake_package_directory"]).resolve() != package
+            or native["setup"]["name"] != "lakefile" or configuration != [source]):
+        raise GateError(f"{source}: native Lake configuration does not match the tracked worklist")
+    local_toolchain = package / "lean-toolchain"
+    if local_toolchain.is_file() and local_toolchain != ROOT / "lean-toolchain":
+        configuration.append(relative(local_toolchain))
+    return package, native["setup"] | context, configuration
 
 
 def nested_module_setup(work: dict, source: str, lean_version: str) -> tuple[Path, dict, list[str]]:
@@ -292,7 +343,11 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
     invocation = work["invocation"]
     standalone = invocation == "standalone"
     route = STANDALONE_RUNS.get(path) if standalone else None
-    if invocation not in {"lake-module", "nested-lake"} and route is None:
+    check_route = STANDALONE_CHECKS.get(path) if standalone else None
+    copied_helper = standalone and path == COMMAND_RANGE
+    inventory_script = standalone and path == INVENTORY
+    if invocation not in {"lake-module", "nested-lake", "lake-config"} and not (
+            route or check_route or copied_helper or inventory_script):
         raise GateError(f"{path}: no verified {invocation} invocation for source replay")
 
     source_file = ROOT / path
@@ -301,20 +356,73 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
     source_bytes = source_file.read_bytes()
     auditor_bytes = {name: (ROOT / name).read_bytes() for name in AUDIT_INPUTS}
     nested = invocation == "nested-lake"
+    lake_config = invocation == "lake-config"
     invocation_reason = None
+    original_arguments = []
+    environment = {}
+    native_flags = []
+    owner = None
+    source_argument = str(source_file) if nested or lake_config else path
+    directory.mkdir()
     if nested:
         package, setup, configuration = nested_module_setup(work, path, lean_version)
-    elif route is not None:
+    elif lake_config:
+        package, setup, configuration = lake_config_setup(work, lean_version)
+        native_flags = [f"--load-dynlib={lake_native_library(package)}"]
+        invocation_reason = f"Fresh native root configuration load in {work['package']}."
+    elif standalone:
         if work["package"] != "." or work["module"] is not None or work["targets"]:
             raise GateError(f"{path}: documented standalone invocation differs from the Lake worklist")
-        owner, command_marker = route
-        owner_bytes = (ROOT / owner).read_bytes()
-        if command_marker not in [line.strip() for line in owner_bytes.decode("utf-8").splitlines()]:
-            raise GateError(f"{path}: owning source {owner} no longer documents the verified invocation")
+        if route or check_route:
+            owner, marker = route or check_route
+            markers = (marker,)
+        elif copied_helper:
+            owner, markers = COMMAND_RANGE_OWNER, COMMAND_RANGE_MARKERS
+        if owner is not None:
+            owner_bytes = (ROOT / owner).read_bytes()
+            lines = {line.strip() for line in owner_bytes.decode("utf-8").splitlines()}
+            if not set(markers) <= lines:
+                raise GateError(f"{path}: owning source {owner} no longer documents the verified invocation")
+
         package = ROOT
-        setup, configuration, standalone_evidence = standalone_run_setup(package, path, lean_version)
-        configuration.append(owner)
-        invocation_reason = f"Root lake env lean --run {path}, documented in {owner}. Only the frontend is replayed."
+        if route:
+            setup, configuration, standalone_evidence = standalone_run_setup(package, path, lean_version)
+            original_arguments = ["lake", "env", "lean", "--run", path]
+            invocation_reason = f"Root {' '.join(original_arguments)}, documented in {owner}."
+        elif check_route:
+            if path == DEPRECATION_TOOL:
+                deprecation_history_fingerprint(ROOT)
+            setup, configuration, standalone_evidence = standalone_setup(
+                ROOT, lean_version, "--setup-standalone-check", path,
+            )
+            original_arguments = ["lake", "env", "lean", path]
+            invocation_reason = f"Root {' '.join(original_arguments)}, documented in {owner}."
+            if path == "scripts/export_crossrefs.lean":
+                environment = {"CROSSREFS_OUT": str(directory / "crossrefs.json"), "CROSSREFS_COMMIT": "unknown"}
+                invocation_reason += " Its report is directed to the audit directory."
+        elif copied_helper:
+            package = directory
+            source_argument = source_file.name
+            staged = directory / source_argument
+            staged.write_bytes(source_bytes)
+            setup, configuration, standalone_evidence = standalone_setup(
+                ROOT, lean_version, "--setup-direct-run", str(staged), str(directory),
+            )
+            configuration.append(relative(staged))
+            original_arguments = ["lake", "env", "lean", "--run", source_argument, "<file>", "<line>", "<column>"]
+            invocation_reason = (f"The invocation in {owner} runs an exact copy at the target workspace root. "
+                                 "Its imports resolve exclusively to the pinned compiler in this replay.")
+        else:
+            original_arguments = existing_workspace_command(ROOT)
+            native_flags = original_arguments[1:2]
+            setup, configuration, standalone_evidence = standalone_setup(
+                ROOT, lean_version, "--setup-direct-run", str(source_file), str(ROOT),
+            )
+            invocation_reason = "The inventory runs directly with the pinned Lean and Lake native library."
+
+        if owner is not None:
+            configuration.append(owner)
+        invocation_reason += " Only the frontend is replayed."
     else:
         if work["package"] != ".":
             raise GateError(f"{path}: root Lake invocation has a nested owning package")
@@ -323,7 +431,6 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
         if setup["name"] != work["module"]:
             raise GateError(f"{path}: Lake module name differs from the inventory")
     collector_setup, collector_configuration = warm_setup(ROOT, COLLECTOR, lean_version)
-    directory.mkdir()
     setup_file = directory / "setup.json"
     collector_setup_file = directory / "collector-setup.json"
     report_file = directory / "capture.json"
@@ -335,19 +442,21 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
     imports = sorted(set(setup_inputs(setup, package)) | set(setup_inputs(collector_setup, require_absolute=True)))
     configuration = sorted(set(configuration) | set(collector_configuration))
     configuration += [relative(setup_file), relative(collector_setup_file), relative(compiler_file)]
-    if route is not None:
+    if standalone:
         standalone_file = directory / "standalone-invocation.json"
         save_json(standalone_file, {
-            "cwd": ".", "original_arguments": ["lake", "env", "lean", "--run", path],
+            "cwd": relative(package), "original_arguments": original_arguments, "environment": environment,
             "documentation": owner, "evidence": standalone_evidence,
         })
         configuration.append(relative(standalone_file))
-    source_argument = str(source_file) if nested else path
-    subject_arguments = [str(file) if nested else relative(file) for file in (setup_file, report_file)]
-    arguments = existing_workspace_command(
-        package, "--run-existing", f"--root={ROOT}", f"--setup={collector_setup_file}",
-        "--run", str(ROOT / COLLECTOR) if nested else COLLECTOR, source_argument, *subject_arguments,
-    )
+    external_cwd = nested or copied_helper or lake_config
+    subject_arguments = [str(file) if external_cwd else relative(file) for file in (setup_file, report_file)]
+    collector_arguments = [*native_flags, f"--root={ROOT}", f"--setup={collector_setup_file}", "--run",
+                           str(ROOT / COLLECTOR) if external_cwd else COLLECTOR,
+                           *(["--lake-config"] if lake_config else []),
+                           source_argument, *subject_arguments]
+    arguments = (["lean", *collector_arguments] if copied_helper or inventory_script or lake_config else
+                 existing_workspace_command(package, "--run-existing", *collector_arguments))
     expected = {
         "path": path,
         "invocation_reason": invocation_reason,
@@ -364,19 +473,26 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
         raise GateError(f"{path}: source changed while resolving the audit invocation")
     if any((ROOT / name).read_bytes() != contents for name, contents in auditor_bytes.items()):
         raise GateError(f"{path}: auditor sources changed while resolving the collector setup")
-    if route is not None and (ROOT / owner).read_bytes() != owner_bytes:
+    if owner is not None and (ROOT / owner).read_bytes() != owner_bytes:
         raise GateError(f"{path}: documented standalone invocation changed while resolving the setup")
+    if copied_helper and staged.read_bytes() != source_bytes:
+        raise GateError(f"{path}: staged standalone source differs from the tracked source")
     before = evidence_fingerprint(ROOT, work, expected, AUDIT_INPUTS)
-    executable(arguments, cwd=package)
+    if environment:
+        executable(arguments, cwd=package, environment=environment)
+    else:
+        executable(arguments, cwd=package)
     report = json.loads(report_file.read_text(encoding="utf-8"))
     if (report["schema_version"] != 1 or report["module"] != setup["name"] or
             report["path"] != source_argument):
         raise GateError(f"{path}: capture returned a different source identity")
+    if lake_config and report.get("lake_package") != setup["lake_loaded_package"]:
+        raise GateError(f"{path}: replay did not produce the original Lake package identity")
     if not report["reached_end"]:
         raise GateError(f"{path}: frontend stopped before end of input")
     if report["errors"]:
         raise GateError(f"{path}: frontend errors\n" + "\n".join(report["errors"][:5]))
-    if route is not None and (ROOT / owner).read_bytes() != owner_bytes:
+    if owner is not None and (ROOT / owner).read_bytes() != owner_bytes:
         raise GateError(f"{path}: documented standalone invocation changed during elaboration")
     if before != evidence_fingerprint(ROOT, work, expected, AUDIT_INPUTS):
         raise GateError(f"{path}: the audit inputs changed during elaboration")
@@ -389,11 +505,12 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
     if "postponed_evidence" not in report:
         raise GateError(f"{path}: capture is missing the postponed_evidence array")
     sites = keyed(report["sites"], SITE_FIELDS, ("command", "key"), f"{path}: site inventory")
-    check_cast_handoff(report, sites, source_bytes.replace(b"\r\n", b"\n"))
-    check_postponed_handoff(path, source_bytes.replace(b"\r\n", b"\n"), sites, report["postponed_evidence"])
+    normalized_source = source_bytes.replace(b"\r\n", b"\n")
+    check_cast_handoff(report, sites, normalized_source)
+    check_postponed_handoff(path, normalized_source, sites, report["postponed_evidence"])
     if "application_evidence" not in report:
         raise GateError(f"{path}: capture is missing the application_evidence array")
-    check_native_applications(path, source_bytes.replace(b"\r\n", b"\n"), sites, report["application_evidence"])
+    check_native_applications(path, normalized_source, sites, report["application_evidence"])
 
     expected["commands"] = report["commands"]
     expected["sites"] = report["sites"]

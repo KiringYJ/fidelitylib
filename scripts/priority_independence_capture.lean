@@ -5,6 +5,9 @@ Authors: Yi-Jing Tseng
 -/
 import Lean.Elab.Frontend
 import Lean.Elab.GuardMsgs
+import Lake.DSL.Extensions
+import Lake.Load.Lean.Elab
+import Lake.Load.Lean.Eval
 import Mathlib.Lean.Elab.PriorityIndependent.Aliases
 import Mathlib.Lean.Elab.PriorityIndependent.Attributes
 import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
@@ -500,18 +503,9 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
 private def jsonPosition (position : Position) : Json :=
   Json.mkObj [("line", toJson position.line), ("column", toJson position.column)]
 
-/-- Replay against the actual source and Lake-resolved direct and transitive imports. -/
-unsafe def capture (file : String) (setup : ModuleSetup) : IO Json := do
-  let text ← IO.FS.readFile file
-  let inputCtx := Parser.mkInputContext text file
-  let (header, parserState, messages) ← Parser.parseHeader inputCtx
-  let header : HeaderSyntax := header
-  let opts := setup.options.toOptions
-  setup.dynlibs.forM Lean.loadDynlib
-  let (env, messages) ← processHeaderCore header.startPos (setup.imports?.getD header.imports)
-    (strictOr setup.isModule header.isModule) opts messages inputCtx
-    (plugins := setup.plugins) (mainModule := setup.name) (package? := setup.package?)
-    (arts := setup.importArts) (headerStx? := some header)
+private unsafe def captureCommands (inputCtx : Parser.InputContext)
+    (parserState : Parser.ModuleParserState) (env : Environment)
+    (messages : MessageLog) (opts : Options) : IO (Json × Environment) := do
   if messages.hasErrors then
     let descriptions ← messages.toList.mapM fun msg => do
       return ← msg.toString
@@ -526,15 +520,15 @@ unsafe def capture (file : String) (setup : ModuleSetup) : IO Json := do
   let initial : Frontend.State := { commandState, parserState, cmdPos := parserState.pos }
   let initialInventory : Inventory :=
     { commands := headerRecords, commandVerdicts := headerRecords }
-  let ((inventory, reachedEnd), _) ← ((collect initialInventory).run ⟨inputCtx⟩).run initial
+  let ((inventory, reachedEnd), final) ← ((collect initialInventory).run ⟨inputCtx⟩).run initial
   let queryRows := inventory.queries.map fun (start, stop, count) => Json.mkObj [
     ("start", jsonPosition start),
     ("end", (stop.map jsonPosition).getD Json.null),
     ("count", toJson count)]
-  return Json.mkObj [
+  let report := Json.mkObj [
     ("schema_version", toJson (1 : Nat)),
-    ("module", toJson setup.name.toString),
-    ("path", toJson file),
+    ("module", toJson env.mainModule.toString),
+    ("path", toJson inputCtx.fileName),
     ("reached_end", toJson reachedEnd),
     ("errors", toJson inventory.errors),
     ("commands", toJson inventory.commands),
@@ -549,16 +543,62 @@ unsafe def capture (file : String) (setup : ModuleSetup) : IO Json := do
     ("postponed_evidence", toJson inventory.postponed),
     ("application_evidence", toJson inventory.applications),
     ("native_queries", Json.arr queryRows)]
+  return (report, final.commandState.env)
+
+/-- Replay against the actual source and Lake-resolved direct and transitive imports. -/
+unsafe def capture (file : String) (setup : ModuleSetup) : IO Json := do
+  let text ← IO.FS.readFile file
+  let inputCtx := Parser.mkInputContext text file
+  let (header, parserState, messages) ← Parser.parseHeader inputCtx
+  let header : HeaderSyntax := header
+  let opts := setup.options.toOptions
+  setup.dynlibs.forM Lean.loadDynlib
+  let (env, messages) ← processHeaderCore header.startPos (setup.imports?.getD header.imports)
+    (strictOr setup.isModule header.isModule) opts messages inputCtx
+    (plugins := setup.plugins) (mainModule := setup.name) (package? := setup.package?)
+    (arts := setup.importArts) (headerStx? := some header)
+  return (← captureCommands inputCtx parserState env messages opts).1
+
+private structure LakeConfigSetup where
+  options : LeanOptions
+  lake_package_directory : System.FilePath
+  lake_package_index : Nat
+  lake_package_name : Name
+  lake_options : NameMap String
+  deriving FromJson
+
+/-- Replay the configuration language with the environment of Lake's native loader. -/
+private unsafe def captureLakeConfig (file : String) (setupFile : String) : IO Json := do
+  let setupJson ← IO.ofExcept <| Json.parse (← IO.FS.readFile setupFile)
+  let setup : LakeConfigSetup ← IO.ofExcept <| fromJson? setupJson
+  let inputCtx := Parser.mkInputContext (← IO.FS.readFile file) file
+  let (header, parserState, messages) ← Parser.parseHeader inputCtx
+  let opts := setup.options.toOptions
+  -- Lake.Load.Lean.Elab.elabConfigFile installs these extensions before the first command.
+  let env ← Lake.importModulesUsingCache (Elab.headerToImports header) opts 1024
+  let env := env.setMainModule Lake.configModuleName
+  let env := Lake.nameExt.setState env (setup.lake_package_index, setup.lake_package_name)
+  let env := Lake.dirExt.setState env setup.lake_package_directory
+  let env := Lake.optsExt.setState env setup.lake_options
+  let (report, env) ← captureCommands inputCtx parserState env messages opts
+  let some cfg ← (Lake.LakefileConfig.loadFromEnv env opts).toBaseIO
+    | throw <| IO.userError "the replayed configuration could not be extracted by Lake"
+  return report.setObjVal! "lake_package" (toJson (cfg.pkgDecl.baseName.toString (escape := false)))
 
 end PriorityIndependenceCapture
 
 unsafe def main (args : List String) : IO UInt32 := do
-  let [file, setupFile, output] := args | do
-    IO.eprintln "usage: priority_independence_capture.lean SOURCE LAKE_SETUP_JSON OUTPUT_JSON"
-    return 2
   Lean.initSearchPath (← Lean.findSysroot)
   Lean.enableInitializersExecution
-  let setup ← ModuleSetup.load setupFile
-  let report ← PriorityIndependenceCapture.capture file setup
+  let action : Option (String × IO Json) := match args with
+    | ["--lake-config", file, setupFile, output] =>
+      some (output, PriorityIndependenceCapture.captureLakeConfig file setupFile)
+    | [file, setupFile, output] =>
+      some (output, do PriorityIndependenceCapture.capture file (← ModuleSetup.load setupFile))
+    | _ => none
+  let some (output, capture) := action | do
+    IO.eprintln "usage: priority_independence_capture.lean [--lake-config] SOURCE LAKE_SETUP_JSON OUTPUT_JSON"
+    return 2
+  let report ← capture
   IO.FS.writeFile output (report.compress ++ "\n")
   return 0
