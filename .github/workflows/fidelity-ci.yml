@@ -177,6 +177,10 @@ jobs:
             --path Mathlib/Analysis/Normed/Field/Basic.lean \
             --path Mathlib/CategoryTheory/Functor/Basic.lean \
             --path Mathlib/Data/Fintype/Basic.lean \
+            --path Mathlib/LinearAlgebra/TensorProduct/Construction.lean \
+            --path Mathlib/LinearAlgebra/TensorProduct/Action.lean \
+            --path Mathlib/LinearAlgebra/TensorProduct/ModuleStructure.lean \
+            --path Mathlib/LinearAlgebra/TensorProduct/Defs.lean \
             --path Mathlib/MeasureTheory/Measure/Union.lean \
             --path Mathlib/MeasureTheory/Measure/Difference.lean \
             --path Mathlib/MeasureTheory/Measure/Basic.lean \
