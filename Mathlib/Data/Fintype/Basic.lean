@@ -452,8 +452,14 @@ Fin.eq_iff_eq_zero_iff
         h) (Fin.fin_two_eq_of_eq_zero_iff a b)
 end_theorem
 
-instance Unique.fintype {α : Type*} [Unique α] : Fintype α :=
-  Fintype.ofSubsingleton default
+explicit_instance computable
+Unique.fintype.{u_3} {α : Type u_3}
+    [_ as inst : Unique.{(u_3 + 1)} α] :
+    Fintype.{u_3} α :=
+  Fintype.ofSubsingleton.{u_3} α
+    (Inhabited.default.{(u_3 + 1)} α (Unique.instInhabited.{(u_3 + 1)} α inst))
+    (Unique.instSubsingleton.{(u_3 + 1)} α inst)
+end_theorem
 
 explicit_instance computable
 /-- Short-circuit instance to decrease search for `Unique.fintype`,
@@ -480,37 +486,113 @@ Fintype.subtypeEq'.{u_1} {α : Type u_1} (y : α)
       (eq_comm.{(u_1 + 1)} α x y))
 end_theorem
 
-theorem Fintype.univ_empty : @univ Empty _ = ∅ :=
-  rfl
+explicit_theorem
+Fintype.univ_empty
+    let finsets := Finset.{0} Empty;
+    let univ := Finset.univ.{0} Empty Fintype.instEmpty; :
+    Eq.{1} finsets univ
+      (EmptyCollection.emptyCollection.{0} finsets (Finset.instEmptyCollection.{0} Empty)) :=
+  rfl.{1} finsets univ
+end_theorem
 
-theorem Fintype.univ_pempty : @univ PEmpty _ = ∅ :=
-  rfl
+explicit_theorem
+Fintype.univ_pempty.{u_3}
+    let finsets := Finset.{u_3} PEmpty.{(u_3 + 1)};
+    let univ := Finset.univ.{u_3} PEmpty.{(u_3 + 1)} Fintype.instPEmpty.{u_3}; :
+    Eq.{(u_3 + 1)} finsets univ
+      (EmptyCollection.emptyCollection.{u_3} finsets
+        (Finset.instEmptyCollection.{u_3} PEmpty.{(u_3 + 1)})) :=
+  rfl.{(u_3 + 1)} finsets univ
+end_theorem
 
-instance Unit.fintype : Fintype Unit :=
-  Fintype.ofSubsingleton ()
+explicit_instance computable
+Unit.fintype :
+    Fintype.{0} Unit :=
+  Fintype.ofSubsingleton.{0} Unit Unit.unit instSubsingletonPUnit.{1}
+end_theorem
 
-theorem Fintype.univ_unit : @univ Unit _ = {()} :=
-  rfl
+explicit_theorem
+Fintype.univ_unit
+    let finsets := Finset.{0} Unit;
+    let univ := Finset.univ.{0} Unit Unit.fintype; :
+    Eq.{1} finsets univ
+      (Singleton.singleton.{0, 0} Unit finsets (Finset.instSingleton.{0} Unit) Unit.unit) :=
+  rfl.{1} finsets univ
+end_theorem
 
-instance PUnit.fintype : Fintype PUnit :=
-  Fintype.ofSubsingleton PUnit.unit
+explicit_instance computable
+PUnit.fintype.{u_3} :
+    Fintype.{u_3} PUnit.{(u_3 + 1)} :=
+  Fintype.ofSubsingleton.{u_3} PUnit.{(u_3 + 1)} PUnit.unit.{(u_3 + 1)}
+    instSubsingletonPUnit.{(u_3 + 1)}
+end_theorem
 
-theorem Fintype.univ_punit : @univ PUnit _ = {PUnit.unit} :=
-  rfl
+explicit_theorem
+Fintype.univ_punit.{u_3}
+    let finsets := Finset.{u_3} PUnit.{(u_3 + 1)};
+    let univ := Finset.univ.{u_3} PUnit.{(u_3 + 1)} PUnit.fintype.{u_3}; :
+    Eq.{(u_3 + 1)} finsets univ
+      (Singleton.singleton.{u_3, u_3} PUnit.{(u_3 + 1)} finsets
+        (Finset.instSingleton.{u_3} PUnit.{(u_3 + 1)}) PUnit.unit.{(u_3 + 1)}) :=
+  rfl.{(u_3 + 1)} finsets univ
+end_theorem
 
+explicit_theorem
 @[simp]
-theorem Fintype.univ_bool : @univ Bool _ = {true, false} :=
-  rfl
+Fintype.univ_bool
+    let finsets := Finset.{0} Bool;
+    let univ := Finset.univ.{0} Bool Bool.fintype; :
+    Eq.{1} finsets univ
+      (Insert.insert.{0, 0} Bool finsets (Finset.instInsert.{0} Bool instDecidableEqBool) Bool.true
+        (Singleton.singleton.{0, 0} Bool finsets (Finset.instSingleton.{0} Bool) Bool.false)) :=
+  rfl.{1} finsets univ
+end_theorem
 
+explicit_def computable
 /-- Given that `α × β` is a fintype, `α` is also a fintype. -/
-@[instance_reducible]
-def Fintype.prodLeft {α β} [DecidableEq α] [Fintype (α × β)] [Nonempty β] : Fintype α :=
-  ⟨(@univ (α × β) _).image Prod.fst, fun a => by simp⟩
+@[expose] Fintype.prodLeft.{u_3, u_4} {α : Type u_3} {β : Type u_4}
+    [_ as dec : DecidableEq.{(u_3 + 1)} α]
+    let product := Prod.{u_3, u_4} α β;
+    [_ as finite : Fintype.{(max u_4 u_3)} product]
+    [_ as nonempty : Nonempty.{(u_4 + 1)} β]
+    let proj := Prod.fst.{u_3, u_4} α β;
+    let source := Finset.univ.{(max u_4 u_3)} product finite;
+    let values := Finset.image.{(max u_4 u_3), u_3} product α dec proj source;
+    let sets := Finset.{u_3} α;
+    let mem := Membership.mem.{u_3, u_3} α sets
+      (SetLike.instMembership.{u_3, u_3} sets α (Finset.instSetLike.{u_3} α)) values; :
+    Fintype.{u_3} α :=
+  Fintype.mk.{u_3} α values (fun a : α =>
+    Nonempty.elim.{(u_4 + 1)} β (mem a) nonempty (fun b : β =>
+      Finset.mem_image_of_mem.{(max u_4 u_3), u_3} product α dec source proj
+        (Prod.mk.{u_3, u_4} α β a b)
+        (Finset.mem_univ.{(max u_4 u_3)} product finite (Prod.mk.{u_3, u_4} α β a b))))
+end_def
 
+attribute [instance_reducible] Fintype.prodLeft
+
+explicit_def computable
 /-- Given that `α × β` is a fintype, `β` is also a fintype. -/
-@[instance_reducible]
-def Fintype.prodRight {α β} [DecidableEq β] [Fintype (α × β)] [Nonempty α] : Fintype β :=
-  ⟨(@univ (α × β) _).image Prod.snd, fun b => by simp⟩
+@[expose] Fintype.prodRight.{u_3, u_4} {α : Type u_3} {β : Type u_4}
+    [_ as dec : DecidableEq.{(u_4 + 1)} β]
+    let product := Prod.{u_3, u_4} α β;
+    [_ as finite : Fintype.{(max u_4 u_3)} product]
+    [_ as nonempty : Nonempty.{(u_3 + 1)} α]
+    let proj := Prod.snd.{u_3, u_4} α β;
+    let source := Finset.univ.{(max u_4 u_3)} product finite;
+    let values := Finset.image.{(max u_4 u_3), u_4} product β dec proj source;
+    let sets := Finset.{u_4} β;
+    let mem := Membership.mem.{u_4, u_4} β sets
+      (SetLike.instMembership.{u_4, u_4} sets β (Finset.instSetLike.{u_4} β)) values; :
+    Fintype.{u_4} β :=
+  Fintype.mk.{u_4} β values (fun b : β =>
+    Nonempty.elim.{(u_3 + 1)} α (mem b) nonempty (fun a : α =>
+      Finset.mem_image_of_mem.{(max u_4 u_3), u_4} product β dec source proj
+        (Prod.mk.{u_3, u_4} α β a b)
+        (Finset.mem_univ.{(max u_4 u_3)} product finite (Prod.mk.{u_3, u_4} α β a b))))
+end_def
+
+attribute [instance_reducible] Fintype.prodRight
 
 instance ULift.fintype (α : Type*) [Fintype α] : Fintype (ULift α) :=
   Fintype.ofEquiv _ Equiv.ulift.symm
