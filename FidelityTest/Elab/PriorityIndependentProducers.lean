@@ -113,6 +113,10 @@ public abbrev ForgetBinderDictionary (A : Type*) [BinderDependency A] := A
 public class RankedBinder.{v, u} (A : Type u) where
   data : Type v
 
+public def BinderFamily (A : Type*) := A → Prop
+
+public def BinderDictionaryFamily (A : Type*) [BinderDependency A] := A
+
 run_cmd do
   checkBinderCommands "universe u_1 u\nvariable {A B : Type*} (C D : Type u)" #[true, true]
   checkBinderCommands "variable {A : Type*} [Inhabited A]\nvariable {B : Type*}" #[true, true]
@@ -139,6 +143,31 @@ run_cmd do
   checkBinderCommands "variable {A : Type*}\nvariable {A : Type*}\nvariable (A)"
     #[true, false, false]
   checkBinderCommands "variable (A : Type*)\nvariable {A} (a : A)" #[true, false]
+  checkBinderCommands
+    ("universe u\nvariable {A : Type u} {X : Sort u} {f g : A → Type*} {p : X → Prop}\n" ++
+      "variable {B : Type*} {h : A → B} {s t : BinderFamily A} {U : BinderFamily (BinderFamily A)}\n" ++
+      "variable (f U)")
+    #[true, true, true, true]
+  checkBinderCommands
+    "variable {A : Type*} [BinderDependency A]\nvariable {B : BinderDictionaryFamily A}"
+    #[true, false]
+  checkBinderCommands
+    "variable {A : Type*} [BinderDependency A]\nvariable {B : BinderFamily A}" #[true, true]
+
+section
+
+local syntax (priority := low) "(" term ")" : term
+run_cmd do
+  checkBinderCommands "variable {A : Type*} {x : BinderFamily (BinderFamily A)}" #[false]
+
+end
+
+section
+
+local syntax:25 (priority := low) term:26 " → " term:25 : term
+run_cmd checkBinderCommands "variable {A B : Type*}\nvariable {f : A → B}" #[true, false]
+
+end
 
 section
 

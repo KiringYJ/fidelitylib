@@ -52,22 +52,82 @@ def isBuiltinScopeCommand (env : Environment) (stx : Syntax) : Bool := Id.run do
   let [entry] := Command.commandElabAttribute.getEntries env stx.getKind | return false
   return entry.isBuiltin && entry.declName == native
 
--- A modified section shares its first token with many declaration parsers.
-private def uniqueNativeSection (first : Name) (input : Parser.InputContext)
+/-- Read the dispatch token at a fresh replay position. Use the same token trie and native
+lexers as Lean, but take the single result from an empty stack. Quoted names, characters and
+raw strings are outside the supported declaration syntax. -/
+def dispatchToken? (c : Parser.ParserContext) (s : Parser.ParserState) :
+    Option Parser.TokenCacheEntry := do
+  let i := s.pos
+  guard (!c.atEnd i)
+  let ch := c.get i
+  guard <| ch != '\'' && ch != '`' && !(ch == 'r' && Parser.isRawStrLitStart c (c.next i))
+  let result := if ch == '"' then Parser.strLitFnAux i true c (s.next c i)
+    else if ch.isDigit then Parser.numberFnAux true c s
+    else
+      let tk := c.tokens.matchPrefix c.inputString i c.endPos.byteIdx <| by
+        have := c.endPos_valid
+        rw [String.rawEndPos] at this
+        omega
+      Parser.identFnAux i tk .anonymous true c s
+  guard <| !result.hasError && result.recoveredErrors.isEmpty
+  let #[token] := result.stxStack.extract 0 2 | none
+  return { startPos := i, stopPos := result.pos, token }
+
+/-- Match Lean's keyword and identifier dispatch, including grammars which try both. -/
+def indexedParsers? (table : Parser.TokenMap (Parser.Parser × Nat))
+    (behavior : Parser.LeadingIdentBehavior) (token : Syntax) :
+    Option (List (Parser.Parser × Nat)) := do
+  match token with
+  | .atom _ sym => return table.getD (.mkSimple sym) []
+  | .ident _ _ val _ =>
+    let ids := table.getD identKind []
+    match behavior with
+    | .default => return ids
+    | .symbol => return table.getD val ids
+    | .both => return if val == identKind then ids else table.getD val [] ++ ids
+  | .node _ kind _ => return table.getD kind []
+  | .missing => none
+
+/-- Replay every active leading parser at the source position. Callers check separately
+that no trailing rule can change the command or expression under consideration. -/
+def uniqueLeadingParse (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
+    (catName : Name) (stx : Syntax) : Bool := Id.run do
+  let some cat := Parser.getParserCategory? pmctx.env catName | return false
+  let some pos := stx.getPos? (canonicalOnly := true) | return false
+  let replay : Parser.Parser := { fn := fun c s => Id.run do
+    let some token := dispatchToken? c s | return s.mkError "unverified source token"
+    let some indexed := indexedParsers? cat.tables.leadingTable cat.behavior token.token |
+      return s.mkError "invalid source token"
+    let s := { s with cache.tokenCache := token }
+    let mut found := false
+    for (parser, _) in cat.tables.leadingParsers ++ indexed do
+      let attempt := parser.fn c { s with lhsPrec := Parser.maxPrec }
+      unless attempt.recoveredErrors.isEmpty do return s.mkError "recovered source parser"
+      if attempt.hasError then continue
+      let #[parsed] := attempt.stxStack.extract 0 2 |
+        return s.mkError "invalid source parser stack"
+      unless !found && parsed == stx && parsed.getRange? == stx.getRange? do
+        return s.mkError "competing source parser"
+      found := true
+    return if found then s else s.mkError "missing source parser" }
+  let result := (Parser.withPosition replay).fn.run input pmctx (Parser.getTokenTable pmctx.env)
+    { cache := Parser.initCacheForInput input.inputString, pos }
+  return !result.hasError
+
+-- Modified sections and declarations can share a leading token with other commands.
+private def uniqueCommandParse (first : Name) (input : Parser.InputContext)
     (pmctx : Parser.ParserModuleContext)
     (initial : Parser.ModuleParserState) (stx : Syntax) : Bool := Id.run do
   let .original .. := stx.getHeadInfo | return false
   let some pos := stx.getPos? | return false
   let env := pmctx.env
   let some cat := Parser.getParserCategory? env `command | return false
-  unless !initial.recovering && initial.pos ≤ pos && cat.tables.trailingParsers.isEmpty &&
-      (macroAttribute.getEntries env stx.getKind).isEmpty do return false
+  unless !initial.recovering && initial.pos ≤ pos && cat.tables.trailingParsers.isEmpty do
+    return false
   -- Native `in` would produce a different outer syntax kind. Any other trailing rule is unknown.
   unless cat.kinds.contains ``Parser.Command.«in» do return false
   for (key, parsers) in cat.tables.trailingTable do
     unless key == `in && parsers.length == 1 do return false
-  let [handler] := Command.commandElabAttribute.getEntries env stx.getKind | return false
-  unless handler.isBuiltin && handler.declName == ``Command.elabSection do return false
   let replay : Parser.Parser := { fn := fun c s => Id.run do
     let mut found := false
     for (parser, _) in cat.tables.leadingParsers ++ cat.tables.leadingTable.getD first [] do
@@ -81,10 +141,19 @@ private def uniqueNativeSection (first : Name) (input : Parser.InputContext)
       unless !found && parsed == stx &&
           parsed.getRange? == stx.getRange? do return s.mkError "competing command parser"
       found := true
-    return if found then s else s.mkError "missing section parser" }
+    return if found then s else s.mkError "missing command parser" }
   let result := (Parser.withPosition replay).fn.run input pmctx (Parser.getTokenTable env)
     { cache := Parser.initCacheForInput input.inputString, pos }
   return !result.hasError
+
+private def uniqueNativeSection (first : Name) (input : Parser.InputContext)
+    (pmctx : Parser.ParserModuleContext)
+    (initial : Parser.ModuleParserState) (stx : Syntax) : Bool := Id.run do
+  let env := pmctx.env
+  let [handler] := Command.commandElabAttribute.getEntries env stx.getKind | return false
+  return handler.isBuiltin && handler.declName == ``Command.elabSection &&
+    (macroAttribute.getEntries env stx.getKind).isEmpty &&
+    uniqueCommandParse first input pmctx initial stx
 
 /-- Recognize a standalone `public section` by replaying all active leading parsers. -/
 def isBuiltinPublicSection (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
@@ -294,6 +363,18 @@ private partial def binderLevel? (mctx : MetavarContext) (u : Level) : Option Le
   match u with
   | .mvar id => binderLevel? mctx (← mctx.lAssignment.find? id)
   | .succ v => return .succ (← binderLevel? mctx v)
+  | .max u v => return .max (← binderLevel? mctx u) (← binderLevel? mctx v)
+  | .imax u v => return .imax (← binderLevel? mctx u) (← binderLevel? mctx v)
+  | _ => none
+
+private partial def binderExpr? (mctx : MetavarContext) (e : Expr) : Option Expr := do
+  guard (!e.hasExprMVar)
+  if !e.hasLevelMVar then return e
+  match e with
+  | .const n us => return mkConst n (← us.mapM (binderLevel? mctx))
+  | .sort u => return mkSort (← binderLevel? mctx u)
+  | .app f a => return mkApp (← binderExpr? mctx f) (← binderExpr? mctx a)
+  | .forallE n d r bi => return mkForall n bi (← binderExpr? mctx d) (← binderExpr? mctx r)
   | _ => none
 
 private partial def binderTermInfos (mctx : MetavarContext) (acc : Array TermInfo) :
@@ -303,14 +384,11 @@ private partial def binderTermInfos (mctx : MetavarContext) (acc : Array TermInf
   | .hole _ => none
   | .node info children => do
     let acc ← match info with
-      | .ofTermInfo term =>
-        guard (!term.expr.hasExprMVar)
-        if term.expr.hasLevelMVar then do
-          let .const n us := term.expr.getAppFn | none
-          let fn := mkConst n (← us.mapM (binderLevel? mctx))
-          pure (acc.push { term with expr := mkAppN fn term.expr.getAppArgs })
-        else pure (acc.push term)
-      | .ofCommandInfo _ | .ofMacroExpansionInfo _ | .ofPartialTermInfo _ | .ofTacticInfo _ => none
+      | .ofTermInfo term => pure (acc.push { term with expr := ← binderExpr? mctx term.expr })
+      | .ofMacroExpansionInfo m => do
+        guard <| m.stx.isOfKind ``Parser.Term.paren && m.output.eqWithInfo m.stx[1]
+        pure acc
+      | .ofCommandInfo _ | .ofPartialTermInfo _ | .ofTacticInfo _ => none
       | _ => pure acc
     children.foldlM (binderTermInfos mctx) acc
 
@@ -330,6 +408,8 @@ private def sortHandler? (env : Environment) (sort : Syntax) : Option Name := do
   let kind := sort.getKind
   let (token, handler) ←
     if kind == ``Parser.Term.type then pure ("Type", `Lean.Elab.Term.elabTypeStx)
+    else if kind == ``Parser.Term.sort then pure ("Sort", `Lean.Elab.Term.elabSort)
+    else if kind == ``Parser.Term.prop then pure ("Prop", `Lean.Elab.Term.elabProp)
     else if kind == `Lean.Elab.Term.«termType*» then
       pure ("Type*",
         `Lean.Elab.Term.«_aux_Mathlib_Tactic_TypeStar___elabRules_Lean_Elab_Term_termType*_1»)
@@ -456,6 +536,140 @@ private def namedBinderInfo? (stx : Syntax) : Option BinderInfo := do
       stx[0].isToken "{" && stx[3].isToken "}" then return .implicit
   none
 
+private def storedExpose (attr : Syntax) : Bool :=
+  attr.isOfKind ``Parser.Term.attrInstance && attr.getNumArgs == 2 &&
+    attr[0].isOfKind ``Parser.Term.attrKind && attr[0].getNumArgs == 1 && attr[0][0].isNone &&
+    attr[1].isOfKind ``Parser.Attr.simple && attr[1].getNumArgs == 2 &&
+    attr[1][0].isIdent && attr[1][0].getId.eraseMacroScopes == `expose && attr[1][1].isNone
+
+-- Only plain, non-executable documentation may accompany these declarations and fields.
+private def uniqueBinderParen (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope) (stx : Syntax) : Bool := Id.run do
+  let some pos := stx.getPos? (canonicalOnly := true) | return false
+  let some cat := Parser.getParserCategory? env `term | return false
+  unless cat.tables.leadingParsers.isEmpty &&
+      (cat.tables.trailingTable.getD (.mkSimple ")") []).isEmpty do return false
+  let parsers := cat.tables.leadingTable.getD (.mkSimple "(") []
+  let replay : Parser.Parser := { fn := fun c s => Id.run do
+    let mut found := false
+    for (parser, _) in parsers do
+      let attempt := parser.fn c { s with lhsPrec := Parser.maxPrec }
+      unless attempt.recoveredErrors.isEmpty do return s.mkError "recovered parenthesis parser"
+      if attempt.hasError then continue
+      let #[parsed] := attempt.stxStack.extract 0 2 |
+        return s.mkError "invalid parenthesis parser stack"
+      unless !found && parsed.eqWithInfo stx do return s.mkError "competing parenthesis parser"
+      found := true
+    return if found then s else s.mkError "missing parenthesis parser" }
+  let pmctx : Parser.ParserModuleContext := ⟨env, scope.opts, scope.currNamespace, scope.openDecls⟩
+  let result := (Parser.withPosition replay).fn.run input pmctx (Parser.getTokenTable env)
+    { cache := Parser.initCacheForInput input.inputString, pos }
+  return !result.hasError
+
+private structure CheckedBinderType where
+  value : Expr
+  sort : Level
+  terms : Array ExpectedBinderInfo
+  usedLevels : List Name
+
+-- Reconstruct only types whose written application spine consumes a telescope of explicit
+-- sorts. Level parameters are fixed by direct equations against the checked argument sorts.
+-- The matcher separately compares the resulting expression with the native elaboration.
+private partial def checkedBinderType (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope) (locals : NameMap (Expr × Level)) (bound : Array Name)
+    (used : List Name) (closeTk : String) (stx : Syntax) : Option CheckedBinderType := do
+  let cat ← Parser.getParserCategory? env `term
+  let kind := stx.getKind
+  if stx.isIdent then
+    let name ← sourceName? input stx
+    guard (rigidIdentGrammar env name)
+    let (value, sort) ← locals.find? name
+    return ⟨value, sort, #[⟨stx, value, `Lean.Elab.Term.elabIdent, none⟩,
+      ⟨stx, value, .anonymous, none⟩], used⟩
+  if kind == ``Parser.Term.paren then
+    let handler := `Lean.Elab.Term.expandParen
+    guard <| stx.getNumArgs == 3 &&
+      (macroAttribute.getEntries env kind).map (·.declName) == [handler] &&
+      (Term.termElabAttribute.getEntries env kind).isEmpty && uniqueBinderParen input env scope stx
+    let body ← checkedBinderType input env scope locals bound used ")" stx[1]
+    return { body with terms := #[⟨stx, body.value, handler, none⟩] ++ body.terms }
+  if kind == ``Parser.Term.arrow then
+    let handler := `Lean.Elab.Term.elabArrow
+    let arrow := stx[1].getAtomVal
+    guard <| stx.getNumArgs == 3 && (arrow == "→" || arrow == "->") &&
+      originalTokens input stx[1] && cat.kinds.contains kind &&
+      (cat.tables.leadingTable.getD (.mkSimple arrow) []).isEmpty &&
+      (cat.tables.trailingTable.getD (.mkSimple arrow) []).length == 1 &&
+      (macroAttribute.getEntries env kind).isEmpty &&
+      (Term.termElabAttribute.getEntries env kind).map (·.declName) == [handler]
+    let dom ← checkedBinderType input env scope locals bound used arrow stx[0]
+    let rng ← checkedBinderType input env scope locals bound dom.usedLevels closeTk stx[2]
+    let value :=
+      mkForall (addMacroScope `_internal `a reservedMacroScope) .default dom.value rng.value
+    let terms := #[⟨stx, value, handler, none⟩] ++ dom.terms ++ rng.terms
+    return ⟨value, mkLevelIMax dom.sort rng.sort, terms, rng.usedLevels⟩
+  if kind == ``Parser.Term.app then
+    let handler := `Lean.Elab.Term.elabApp
+    guard <| stx.getNumArgs == 2 && !stx[1].getArgs.isEmpty &&
+      (macroAttribute.getEntries env kind).isEmpty &&
+      (Term.termElabAttribute.getEntries env kind).map (·.declName) == [handler]
+    let head := stx[0]
+    let written ← sourceName? input head false
+    guard <| !bound.any (fun n => !n.isAnonymous && n.isPrefixOf written) &&
+      rigidIdentGrammar env written
+    let [(name, [])] := ResolveName.resolveGlobalName env scope.opts scope.currNamespace
+      scope.openDecls written | none
+    let ci ← env.find? name
+    let supported : Bool := match ci with
+      | .inductInfo _ | .defnInfo _ => true
+      | _ => false
+    guard supported
+    let mut type := ci.type
+    let mut levels : NameMap Level := {}
+    let mut args := #[]
+    let mut terms := #[]
+    let mut used := used
+    for arg in stx[1].getArgs do
+      let .forallE _ (.sort formal) body .default := type | none
+      let actual ← checkedBinderType input env scope locals bound used closeTk arg
+      match formal with
+      | .param p =>
+        guard <| (levels.find? p).all (· == actual.sort)
+        levels := levels.insert p actual.sort
+      | .succ (.param p) =>
+        let .succ level := actual.sort | none
+        guard <| (levels.find? p).all (· == level)
+        levels := levels.insert p level
+      | other => guard <| !other.hasParam && other == actual.sort
+      type := body.instantiate1 actual.value
+      args := args.push actual.value
+      terms := terms ++ actual.terms
+      used := actual.usedLevels
+    let us ← ci.levelParams.mapM levels.find?
+    let .sort result := type.instantiateLevelParams ci.levelParams us | none
+    let fn := mkConst name us
+    let value := mkAppN fn args
+    let headInfos := #[⟨stx, value, handler, none⟩, ⟨head, fn, .anonymous, none⟩]
+    return ⟨value, result, headInfos ++ terms, used⟩
+  let handler ← sortHandler? env stx
+  guard (originalTokens input stx)
+  let (sort, used) ←
+    if kind == `Lean.Elab.Term.«termType*» then do
+      guard (stx.getNumArgs == 1)
+      let u := Term.mkFreshLevelName used
+      pure (.succ (.param u), u :: used)
+    else if kind == ``Parser.Term.prop then do
+      guard (stx.getNumArgs == 1)
+      pure (.zero, used)
+    else do
+      guard (stx.getNumArgs == 2)
+      let u ← if stx[1].isNone then pure Level.zero else do
+        guard (stx[1].getNumArgs == 1)
+        pure (.param (← writtenLevel? input env scope stx[1][0] closeTk))
+      pure ((if kind == ``Parser.Term.type then .succ u else u), used)
+  let value := mkSort sort
+  return ⟨value, .succ sort, #[⟨stx, value, handler, none⟩], used⟩
+
 private def checkTelescope (input : Parser.InputContext) (env : Environment)
     (before after : Command.Scope) (binders : Array Syntax) (wrapped : Bool)
     (infos : Array TermInfo) : Option Unit := do
@@ -463,6 +677,7 @@ private def checkTelescope (input : Parser.InputContext) (env : Environment)
   let mut used := before.levelNames
   let mut ids := #[]
   let mut locals : NameMap (Expr × Level) := {}
+  let mut carriers : NameMap (Expr × Level) := {}
   let mut expected : Array ExpectedBinderInfo := #[]
   for b in binders, stored in after.varDecls do
     let bi ←
@@ -478,7 +693,7 @@ private def checkTelescope (input : Parser.InputContext) (env : Environment)
         storedSort[1].getArgs == #[sort, .missing]
     else guard <| storedSort == sort
     if bi.isInstImplicit then
-      let (value, terms) ← explicitClassApp input env before locals ids sort
+      let (value, terms) ← explicitClassApp input env before carriers ids sort
       expected := wrapBinderInfos expected storedSort wrapped value ++ terms
       let binderInfo ← infos[expected.size]?
       let id ← if b[1].isNone then do
@@ -498,38 +713,20 @@ private def checkTelescope (input : Parser.InputContext) (env : Environment)
     let closeTk := if bi.isImplicit then "}" else ")"
     guard <| (terms.tables.leadingTable.getD (.mkSimple closeTk) []).isEmpty &&
       (terms.tables.trailingTable.getD (.mkSimple closeTk) []).isEmpty
-    if sort.isIdent then
-      let carrier ← sourceName? input sort
-      guard (rigidIdentGrammar env carrier)
-      let (value, _) ← locals.find? carrier
-      for id in b[1].getArgs do
-        let name ← sourceName? input id
-        guard (!ids.contains name)
-        ids := ids.push name
-        expected := wrapBinderInfos expected storedSort wrapped value
-        expected := expected.push ⟨sort, value, `Lean.Elab.Term.elabIdent, none⟩
-        expected := expected.push ⟨sort, value, .anonymous, none⟩
-        expected := expected.push ⟨id, value, .anonymous, some bi⟩
-      continue
-    let elaborator ← sortHandler? env sort
     for id in b[1].getArgs do
       let name ← sourceName? input id
       guard <| !ids.contains name
+      let checked ← checkedBinderType input env before locals ids used closeTk sort
       ids := ids.push name
-      let level ← if sort.isOfKind ``Parser.Term.type then do
-        guard <| sort.getNumArgs == 2 && sort[1].getNumArgs == 1
-        writtenLevel? input env before sort[1][0] closeTk
-      else do
-        guard <| sort.getNumArgs == 1
-        pure (Term.mkFreshLevelName used)
-      unless sort.isOfKind ``Parser.Term.type do used := level :: used
-      let value := mkSort (.succ (.param level))
-      expected := wrapBinderInfos expected storedSort wrapped value
-      expected := expected.push ⟨sort, value, elaborator, none⟩
-      let binder : ExpectedBinderInfo := ⟨id, value, .anonymous, some bi⟩
+      used := checked.usedLevels
+      expected := wrapBinderInfos expected storedSort wrapped checked.value ++ checked.terms
+      let binder : ExpectedBinderInfo := ⟨id, checked.value, .anonymous, some bi⟩
       let actual ← infos[expected.size]?
       guard (binder.matches actual)
-      locals := locals.insert name (actual.expr, .param level)
+      if let .sort level := checked.value then
+        locals := locals.insert name (actual.expr, level)
+        if let .succ u := level then
+          carriers := carriers.insert name (actual.expr, u)
       expected := expected.push binder
   guard <| after.varUIds.all Name.hasMacroScopes &&
     after.varUIds.map Name.eraseMacroScopes == ids && expected.size == infos.size
@@ -584,7 +781,9 @@ private def checkReclassification (input : Parser.InputContext) (before after : 
   guard <| changes.isEmpty && idx == after.varDecls.size
 
 /-- Verify native universe declarations and variable commands with a fully determined telescope:
-sort binders, values of earlier carrier types, and class heads with all carrier arguments written.
+sort binders, values of earlier carrier types, nondependent arrows, and explicit applications
+whose arguments and universes determine the result. Instance binders require class heads with
+all carrier arguments written.
 This includes explicit/implicit reclassification of previously declared named variables. Earlier
 stored binders are checked again against the present scope's actual elaboration. A receipt for this
 command gives no verdict for a subsequent declaration using its variables. -/
@@ -652,12 +851,6 @@ def isPureBinderCommand (input : Parser.InputContext) (before after : Command.St
               a.varUIds.extract 0 b.varUIds.size == b.varUIds
             pure (unwrapped b ++ stx[1].getArgs)
         checkTelescope input env b a binders wrapped infos)
-
-private def storedExpose (attr : Syntax) : Bool :=
-  attr.isOfKind ``Parser.Term.attrInstance && attr.getNumArgs == 2 &&
-    attr[0].isOfKind ``Parser.Term.attrKind && attr[0].getNumArgs == 1 && attr[0][0].isNone &&
-    attr[1].isOfKind ``Parser.Attr.simple && attr[1].getNumArgs == 2 &&
-    attr[1][0].isIdent && attr[1][0].getId.eraseMacroScopes == `expose && attr[1][1].isNone
 
 private def sectionTransition (before after : Command.Scope) (nc expose : Bool) : Bool := Id.run do
   let attrsMatch := if expose then
@@ -738,9 +931,13 @@ def isPureDirective (input : Parser.InputContext) (before after : Command.State)
     uniqueNativeSection first input pmctx initial stx &&
     sectionTransition prior current nc expose
 
+/-- Attach the command identity to kernel names checked under this observation. -/
+def Observation.receipts (obs : Observation) (names : Array Name) : Array OutputKey :=
+  names.map (⟨obs.site, ·⟩)
+
 /-- The expected producer records for all outputs at this occurrence. -/
 def Observation.outputKeys (obs : Observation) : Array OutputKey :=
-  obs.outputs.map (⟨obs.site, ·⟩)
+  obs.receipts obs.outputs
 
 /-- Match independently supplied records against the observed local declaration delta. -/
 def Observation.checkRecords (obs : Observation) (records : Array OutputKey) :
