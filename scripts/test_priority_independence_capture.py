@@ -154,6 +154,46 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
         self.assertEqual(generated["command"], outputs["IsCancelMulZero"]["command"])
         self.assertEqual(receipts[generated["declaration"]], generated)
 
+    def test_generated_size_numerals_see_the_original_instance_scope(self) -> None:
+        source = (
+            "module\nimport Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems\n"
+            "public section\nuniverse u\n"
+            "structure Before (α : Type u) where\n"
+            "  apply : field_type% (α) [] .{u} α → α end_field\n"
+            "section\nlocal instance (priority := 1) otherOne : OfNat Nat 1 := ⟨Nat.zero⟩\n"
+            "structure Contested (α : Type u) where\n"
+            "  apply : field_type% (α) [] .{u} α → α end_field\n"
+            "end\n"
+            "structure After (α : Type u) where\n"
+            "  apply : field_type% (α) [] .{u} α → α end_field\n"
+            "class FieldGate (n : Nat) where\n  value : Bool\n"
+            "local instance (priority := 1) alternative [FieldGate 0] : OfNat Nat 1 := ⟨Nat.zero⟩\n"
+            "structure Conditional (α : Type u) where\n"
+            "  gate : field_type% (α) [] .{u} ∀ n : Nat, FieldGate n end_field\n"
+            "example : sizeOf (Conditional.mk (α := Nat) fun _ => ⟨true⟩) = Nat.succ Nat.zero := rfl\n"
+            "attribute [local instance 3000] alternative\n"
+            "structure Raised (α : Type u) where\n"
+            "  gate : field_type% (α) [] .{u} ∀ n : Nat, FieldGate n end_field\n"
+            "example : sizeOf (Raised.mk (α := Nat) fun _ => ⟨true⟩) = Nat.zero := rfl\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            file, setup = directory / "SizeNumerals.lean", directory / "setup.json"
+            file.write_text(source, encoding="utf-8")
+            setup.write_text(json.dumps({"name": "SizeNumerals", "isModule": True, "importArts": {},
+                                         "options": {}, "dynlibs": [], "plugins": []}), encoding="utf-8")
+            report = self.replay(file, setup, directory / "report.json")
+        self.assertEqual(report["errors"], [])
+        rows = [site for site in report["sites"] if site["kind"] == "generated-sizeof-numeral"]
+        self.assertEqual([site["outcome"] for site in rows],
+                         ["accepted"] * 2 + ["ambiguous"] * 2 + ["accepted"] * 2 + ["ambiguous"] * 4)
+        for i, name in enumerate(("Before", "Contested", "After", "Conditional", "Raised")):
+            for j, suffix in enumerate(("._sizeOf_1", ".mk.sizeOf_spec")):
+                row = rows[2 * i + j]
+                self.assertEqual(row["producer"], f'{row["command"]}/{name}{suffix}')
+                start, end, ordinal = map(int, row["key"].split(":"))
+                self.assertEqual((source.encode()[start:end], ordinal), (name.encode(), j))
+
     def test_ordinary_native_application_preserves_each_erased_instance_slot(self) -> None:
         text = (
             "module\nimport Mathlib.Lean.Elab.PriorityIndependent.NativeApplications\n"

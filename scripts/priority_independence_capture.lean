@@ -133,9 +133,107 @@ private def definitionSite? (stx : Syntax) (before after : Environment)
   let site ← NativeInstances.numeralDefinitionSite? stx
   return (site, "native-numeral", #[receipt])
 
+-- Reopen the local SizeOf dictionaries retained in the verified size function.
+-- The acceptance route admits only unindexed structures, so the last argument is
+-- the major premise, preceded by the size dictionaries for the type parameters.
+private def withSizeParams (sizeType : Expr) (params : Array Expr)
+    (k : MetaM α) : MetaM α := do
+  let mut rest := sizeType
+  for param in params do
+    let .forallE _ _ body _ := rest | failure
+    rest := body.instantiate1 param
+  let count := rest.getNumHeadForalls.pred
+  Meta.forallBoundedTelescope rest count fun locals body => do
+    unless body.isForall && body.bindingBody!.isConstOf ``Nat do failure
+    for x in locals do
+      unless (← Meta.inferType x).isAppOf ``SizeOf do failure
+    k
+
+-- The native size function opens *two* minor telescopes before building the
+-- numeral. Scanning its finished body without these binders misses local instances
+-- provided by function-valued fields. The specification instead opens the constructor.
+private def withSizeContext (owner : Name) (spec : Bool) (k : MetaM α) : MetaM α := do
+  let fn ← getConstInfo (owner.str "_sizeOf_1")
+  let ctor ← getConstInfoCtor (owner ++ `mk)
+  if spec then
+    return ← Meta.forallTelescopeReducing ctor.type fun xs _ =>
+      withSizeParams fn.type (xs.extract 0 ctor.numParams) k
+  let recInfo ← getConstInfoRec (mkRecName owner)
+  unless recInfo.numMotives == 1 && recInfo.numMinors == 1 && recInfo.numIndices == 0 do failure
+  Meta.forallTelescopeReducing recInfo.type fun xs _ => do
+    let params := xs.extract 0 recInfo.numParams
+    let some minor := xs[recInfo.getFirstMinorIdx]? | failure
+    let some motive := xs[recInfo.numParams]? | failure
+    withSizeParams fn.type params do
+      let toNat ← Meta.forallTelescopeReducing (← Meta.inferType motive) fun args _ =>
+        Meta.mkLambdaFVars args (mkConst ``Nat)
+      let recursor := mkConst recInfo.name (.one :: ctor.levelParams.map Level.param)
+      let applied := mkAppN recursor (params.push toNat)
+      Meta.forallBoundedTelescope (← Meta.inferType applied) (some 1) fun minors _ => do
+        let #[specialized] := minors | failure
+        Meta.forallTelescopeReducing (← Meta.inferType minor) fun fields _ => do
+          unless fields.size == ctor.numFields do failure
+          Meta.forallBoundedTelescope (← Meta.inferType specialized) fields.size fun _ _ => k
+
+-- For a nonrecursive structure with only unmeasured fields Lean builds a single numeral
+-- in its size function and one in its specification. The function and theorem receipts
+-- alone cannot certify that the dictionary for either numeral is unambiguous.
+private def checkSizeNumeral (ci : ConstantInfo) (stx : Syntax) :
+    MetaM (String × Option String) := do
+  let unknown := ("unknown", some "Missing or incomplete SizeOf numeral evidence.")
+  let expr ← match ci with
+    | .defnInfo d => pure d.value
+    | .thmInfo t => pure t.type
+    | _ => return unknown
+  let check : Expr → MetaM (String × Option String) := fun body => do
+    let collect : StateRefT (Array Expr) MetaM Unit := body.forEach fun e => do
+      if e.isAppOfArity ``OfNat.ofNat 3 then modify (·.push e)
+    let (_, numerals) ← collect.run #[]
+    let some num := numerals.find? (fun e => e.appFn!.appArg! == mkRawNatLit 1 &&
+      e.appFn!.appFn!.appArg!.isConstOf ``Nat) | return unknown
+    let #[ty, n, dict] := num.getAppArgs | return unknown
+    unless ty.isConstOf ``Nat && n == mkRawNatLit 1 && !dict.hasMVar && !dict.hasFVar &&
+        !dict.hasSorry do return unknown
+    let goal := mkApp2 (mkConst ``OfNat [.zero]) ty n
+    let site : ChoiceSite := ⟨← mkFreshId, stx⟩
+    let verdict ← Mathlib.Elab.PriorityIndependent.decide (← captureRigidInstance site goal)
+    match verdict.decision with
+    | .coherent witness =>
+      unless numerals.size == 1 && !dict.hasLooseBVars do return unknown
+      if ← withoutModifyingState <| Meta.withNewMCtxDepth <| Meta.withTransparency .all <|
+          Meta.isDefEq witness dict then return ("accepted", none)
+      return unknown
+    | .ambiguous .. => return ("ambiguous", some "Distinct dictionaries for the SizeOf numeral.")
+    | .noInterpretation => return ("no-interpretation", some "No dictionary for the SizeOf numeral.")
+    | .unknown why => return ("unknown", some (← why.toString))
+  check (if expr.isLambda then expr.getLambdaBody else expr.getForallBody)
+
+private def sizeSites (command : String) (stx : Syntax) (before after : Command.State)
+    (names : Array Name) : Command.CommandElabM (Array SiteRecord) := do
+  let id := stx[1][1][0]
+  let some span := id.getRange? (canonicalOnly := true) | return #[]
+  let owner := before.scopes.head!.currNamespace ++ id.getId
+  let sizeFn := owner.str "_sizeOf_1"
+  let sizeSpec := Meta.mkSizeOfSpecLemmaName (owner ++ `mk)
+  let mut sites := #[]
+  for name in #[sizeFn, sizeSpec], i in [:2] do
+    let (outcome, diagnostic) ← try
+      let some ci := after.env.checked.get.find? name | return #[]
+      unless names.contains name do return #[]
+      withEnv after.env <| Command.liftCoreM <| withExporting (isExporting := true) <|
+        Meta.MetaM.run' (withSizeContext owner (name == sizeSpec) (checkSizeNumeral ci id))
+    catch e =>
+      if e.isInterrupt then throw e
+      pure ("unknown", some "Could not check a generated SizeOf numeral.")
+    let key := s!"{span.start.byteIdx}:{span.stop.byteIdx}:{i}"
+    sites := sites.push ⟨key, command, "generated-sizeof-numeral", outcome, diagnostic,
+      some s!"{command}/{name}"⟩
+  return sites
+
 private def record (inventory : Inventory) (stx : Syntax) (obs : Producer.Observation)
     (before after : Environment) (choiceFree : Option (String × Array Name))
-    (numeral : Option NativeInstances.CheckedDefinition) (witnessed : Array Name) :
+    (numeral : Option NativeInstances.CheckedDefinition) (witnessed : Array Name)
+    (generated : Array SiteRecord) :
     Inventory := Id.run do
   let key := commandKey inventory obs
   let producer (name : Name) : ProducerRecord := ⟨s!"{key}/{name}", key, name.toString⟩
@@ -148,6 +246,13 @@ private def record (inventory : Inventory) (stx : Syntax) (obs : Producer.Observ
       ((names.filter fun n => !witnessed.contains n).map producer) }
   let unknown : CommandRecord :=
     ⟨key, "unknown", some s!"Incomplete choice coverage for {obs.site.commandKind}."⟩
+  if !generated.isEmpty then
+    let command : CommandRecord := ⟨key, "sites", none⟩
+    return { inventory with
+      commands := inventory.commands.push command
+      commandVerdicts := inventory.commandVerdicts.push command
+      sites := inventory.sites ++ generated
+      siteVerdicts := inventory.siteVerdicts ++ generated }
   if let some (reason, names) := choiceFree then
     if names.size == obs.outputs.size && obs.outputs.all (names.contains ·) then
       let command : CommandRecord := ⟨key, "no-choice", some reason⟩
@@ -441,8 +546,8 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
     else pure none
   let authored ← Frontend.runCommandElabM <|
     Producer.authoredDeclarationOutput? ctx moduleContext stx afterState obs
-  let inductives ← Frontend.runCommandElabM <|
-    Producer.authoredInductiveOutputs ctx moduleContext stx afterState obs
+  let inductives := obs.receipts (← Frontend.runCommandElabM <|
+    Producer.authoredInductiveNames ctx moduleContext stx afterState obs)
   let dual ← Frontend.runCommandElabM <|
     Translations.verifyToDual? ctx parserState stx state afterState obs
   let mut witnessed := #[]
@@ -463,6 +568,14 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
   let setting ← Frontend.runCommandElabM <|
     Options.verifyOption? ctx parserState stx state afterState obs
   let optionOnly := setting.any (·.child?.isNone)
+  let command := commandKey inventory obs
+  let checkedStructure := Producer.checkedStructureOutputs? ctx state afterState parserState stx obs
+    inductives
+  let generated ← if let some names := checkedStructure then
+      if stx[1][0][0].isToken "structure" then
+        Frontend.runCommandElabM <| sizeSites command stx state afterState names
+      else pure #[]
+    else pure #[]
   let choiceFree := if obs.outputs.isEmpty && (opening ||
       Producer.isBuiltinScopeCommand state.env stx ||
       Producer.isBuiltinPublicSection ctx moduleContext parserState stx ||
@@ -477,12 +590,13 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
     else if let some names :=
         ExplicitTheorems.verifiedLawOutputs? ctx moduleContext stx afterState.env then
       some ("The written predicate class determines its field and kernel outputs.", names)
+    else if let some names := checkedStructure.filter (fun _ => stx[1][0][0].isToken "class") then
+      some ("The parameters, parents and explicit fields determine the constructor.", names)
     else
       (checkedTheoremOutputs? stx state.env afterState.env).map fun names =>
         ("The written telescope, type and value determine the checked declarations.", names)
-  let command := commandKey inventory obs
   let mut inventory :=
-    record inventory stx obs state.env afterState.env choiceFree numeral witnessed
+    record inventory stx obs state.env afterState.env choiceFree numeral witnessed generated
   if traceApp then
     inventory ← Frontend.runCommandElabM do
       let report ← NativeApplications.observe ctx.fileName ctx.fileMap stx afterState

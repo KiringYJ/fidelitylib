@@ -27,8 +27,8 @@ private meta def checkReceipts (source : String) (expected : Array Name) : Comma
     let after ← Frontend.getCommandState
     if let some msg := (commandErrors after)[0]? then throw <| IO.userError (← msg.toString)
     let obs ← IO.ofExcept <| observe stx before.env after.env
-    let collect := fun input' state observation => Frontend.runCommandElabM <|
-      authoredInductiveOutputs input' pmctx stx state observation
+    let collect := fun input' state (observation : Observation) => observation.receipts <$>
+      Frontend.runCommandElabM (authoredInductiveNames input' pmctx stx state observation)
     let keys ← collect input after obs
     unless keys.map (·.declName) == expected.qsort Name.quickLt &&
         keys.all (·.site == obs.site) do
@@ -39,23 +39,36 @@ private meta def checkReceipts (source : String) (expected : Array Name) : Comma
       let casesOn := mkCasesOnName primary
       let ctorIdx := mkCtorIdxName primary
       let iffName := primary.decapitalize.appendAfter "_iff"
+      let noConfusion := primary.str "noConfusion"
+      let noConfusionType := primary.str "noConfusionType"
+      let isNoConfusionOutput := fun (name : Name) =>
+        name == noConfusionType || (name matches .str _ "noConfusion")
+      let isInjectivityOutput := fun (name : Name) =>
+        name == primary ++ `mk.inj || name == primary ++ `mk.injEq
+      let isSizeOfOutput := fun (name : Name) =>
+        name == primary ++ `_sizeOf_1 || name == primary ++ `_sizeOf_inst ||
+          name == primary ++ `mk.sizeOf_spec
+      let usesCases := fun name =>
+        isNoConfusionOutput name || isInjectivityOutput name || isSizeOfOutput name
+      let isInheritedDefault := fun (name : Name) => name matches .str _ "_inherited_default"
       unless obs.outputs.contains recOn && obs.outputs.contains casesOn do
         throw <| IO.userError "missing native recursor wrappers"
       let withoutRecursor := { obs with outputs := obs.outputs.filter (· != recursor) }
       let other := expected.filter fun name =>
-        name != recursor && name != recOn && name != casesOn && name != ctorIdx && name != iffName
+        name != recursor && name != recOn && name != casesOn && name != ctorIdx &&
+          name != iffName && !usesCases name
       unless (← collect input after withoutRecursor).map (·.declName) == other.qsort Name.quickLt do
         throw <| IO.userError "credited wrappers without an observed kernel recursor"
       let withoutCases := { obs with outputs := obs.outputs.filter (· != casesOn) }
       let independent := expected.filter fun name =>
-        name != casesOn && name != ctorIdx && name != iffName
+        name != casesOn && name != ctorIdx && name != iffName && !usesCases name
       unless (← collect input after withoutCases).map (·.declName) ==
           independent.qsort Name.quickLt do
         throw <| IO.userError "credited a constructor index without its casesOn producer"
       let disabled := { pmctx with options := pmctx.options.setBool `genCtorIdx false }
       let noIndex ← Frontend.runCommandElabM <|
-        authoredInductiveOutputs input disabled stx after obs
-      unless noIndex.map (·.declName) == (expected.filter (· != ctorIdx)).qsort Name.quickLt do
+        authoredInductiveNames input disabled stx after obs
+      unless noIndex == (expected.filter (· != ctorIdx)).qsort Name.quickLt do
         throw <| IO.userError "credited a constructor index under different generation options"
       let differentMetadata ← Frontend.runCommandElabM <| withEnv after.env do
         setReducibilityStatus casesOn .irreducible
@@ -63,6 +76,50 @@ private meta def checkReceipts (source : String) (expected : Array Name) : Comma
       unless (← collect input { after with env := differentMetadata } obs).map (·.declName) ==
           independent.qsort Name.quickLt do
         throw <| IO.userError "accepted different wrapper metadata"
+      if expected.contains noConfusion then
+        let badMetadata := markNoConfusion after.env noConfusion (.regular 0 0 0)
+        let receipts ← collect input { after with env := badMetadata } obs
+        unless receipts.map (·.declName) ==
+            (expected.filter fun n => !isNoConfusionOutput n && !isInjectivityOutput n).qsort
+              Name.quickLt do
+          throw <| IO.userError "accepted different no-confusion metadata"
+      let flags := #[(`genSizeOf, isSizeOfOutput), (`genInjectivity, isInjectivityOutput)]
+      for (option, excluded) in flags do
+        if expected.any excluded then
+          let disabled := { pmctx with options := pmctx.options.setBool option false }
+          let names ← Frontend.runCommandElabM <|
+            authoredInductiveNames input disabled stx after obs
+          unless names == (expected.filter (!excluded ·)).qsort Name.quickLt do
+            throw <| IO.userError s!"credited a helper under different {option} options"
+      if let some auto := expected.find? (· matches .str _ "_autoParam") then
+        let absent := { obs with outputs := obs.outputs.filter (· != auto) }
+        unless (← collect input after absent).map (·.declName) ==
+            (expected.filter fun n => n != auto && !usesCases n).qsort Name.quickLt do
+          throw <| IO.userError "replayed auxiliaries with unverified autoParam syntax"
+        let projection := auto.getPrefix
+        let differentProjection := { after with
+          env := addProjectionFnInfo after.env projection ``Nat.succ 0 0 false }
+        unless (← collect input differentProjection obs).map (·.declName) ==
+            (expected.filter fun n => n != auto && n != projection && !usesCases n).qsort
+              Name.quickLt do
+          throw <| IO.userError "accepted syntax linked to a different constructor field"
+      let sizeInst := primary ++ `_sizeOf_inst
+      let sizeSpec := primary ++ `mk.sizeOf_spec
+      if expected.contains sizeInst then
+        let suppressed ← Frontend.runCommandElabM <| withEnv after.env do
+          liftCoreM <| Attribute.erase sizeInst `instance
+          return { after with env := ← getEnv }
+        unless (← collect input suppressed obs).map (·.declName) ==
+            (expected.filter fun n => n != sizeInst && n != sizeSpec).qsort Name.quickLt do
+          throw <| IO.userError "accepted an erased sizeOf instance"
+      let injEq := primary ++ `mk.injEq
+      if expected.contains injEq then
+        let suppressed ← Frontend.runCommandElabM <| withEnv after.env do
+          liftCoreM <| Attribute.erase injEq `simp
+          return { after with env := ← getEnv }
+        unless (← collect input suppressed obs).map (·.declName) ==
+            (expected.filter (· != injEq)).qsort Name.quickLt do
+          throw <| IO.userError "accepted an erased injectivity simp rule"
       let missing := { after with infoState := { after.infoState with trees := {} } }
       let wrongSite := { obs with site := { obs.site with startByte := obs.site.startByte + 1 } }
       let wrongInput := Parser.mkInputContext (source ++ "\n/- borrowed -/") "<inductive producer>"
@@ -88,16 +145,29 @@ private meta def checkReceipts (source : String) (expected : Array Name) : Comma
       let amended := { obs with
         outputs := ((obs.outputs.filter (· != sibling)).push ``Nat.succ).push primary }
       let flat := mkFlatCtorOfStructCtorName sibling
-      unless (← collect input after amended).map (·.declName) ==
-          (expected.filter fun n => n != sibling && n != flat && n != iffName).qsort
-            Name.quickLt do
+      let retained := expected.filter fun name =>
+        name != sibling && name != flat && name != iffName && !isInheritedDefault name &&
+          !((usesCases name || name matches .str _ "_autoParam") &&
+            expected.contains (sibling.str "noConfusion"))
+      unless (← collect input after amended).map (·.declName) == retained.qsort Name.quickLt do
         throw <| IO.userError "accepted an imported output or filled a missing output"
       if let some projection := expected.find? (after.env.isProjectionFn ·) then
         let patched := { after with
           env := addProjectionFnInfo after.env projection ``Nat.succ 0 0 false }
+        let reliesOnProjection := (getStructureInfo? after.env primary).any
+          (!·.parentInfo.isEmpty)
         unless (← collect input patched obs).map (·.declName) ==
-            (expected.filter (· != projection)).qsort Name.quickLt do
+            (expected.filter fun name =>
+              name != projection &&
+                !(reliesOnProjection && (name == flat || isInheritedDefault name))).qsort
+                  Name.quickLt do
           throw <| IO.userError "accepted borrowed projection metadata"
+      let isAuxParent := fun n => (after.env.getAuxParentProjectionInfo? n).isSome
+      if let some aux := expected.find? isAuxParent then
+        let patched := { after with env := addAuxParentProjectionInfo after.env aux 5 false }
+        unless (← collect input patched obs).map (·.declName) ==
+            (expected.filter (· != aux)).qsort Name.quickLt do
+          throw <| IO.userError "accepted borrowed auxiliary parent metadata"
       if ← Frontend.processCommand then throw <| IO.userError "missing new sibling fixture"
       let later ← Frontend.getCommandState
       if let some msg := (commandErrors later)[0]? then throw <| IO.userError (← msg.toString)
@@ -108,6 +178,82 @@ private meta def checkReceipts (source : String) (expected : Array Name) : Comma
       unless receipts == keys do throw <| IO.userError "accepted an unrelated new sibling"
   let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
   discard <| run.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
+
+public class ReceiptRoot where
+  op : Nat → Nat
+
+public class ReceiptLeft extends ReceiptRoot where
+  stamp : Bool
+
+public class ReceiptExtra where
+  label : Nat
+
+public class ReceiptRight extends ReceiptRoot, ReceiptExtra where
+  rule : op 0 = 0
+
+public class ReceiptDefaults where
+  seed : Nat
+  target : Nat := seed + 1
+
+private meta def checkClassCoverage (declaration : String) (accepted : Bool) :
+    CommandElabM Unit := do
+  let source := "public section\nuniverse u\n" ++ declaration
+  let input := Parser.mkInputContext source "<class fields>"
+  let opts := Elab.async.set (← getOptions) false
+  let visit : Frontend.FrontendM Unit := do
+    for _ in [0:2] do discard Frontend.processCommand
+    let before ← Frontend.getCommandState
+    let ps ← Frontend.getParserState
+    let scope := before.scopes.head!
+    let pmctx : Parser.ParserModuleContext :=
+      ⟨before.env, scope.opts, scope.currNamespace, scope.openDecls⟩
+    if ← Frontend.processCommand then throw <| IO.userError "missing class command"
+    let stx := (← get).commands.back!
+    let after ← Frontend.getCommandState
+    if let some msg := (commandErrors after)[0]? then throw <| IO.userError (← msg.toString)
+    let obs ← IO.ofExcept <| observe stx before.env after.env
+    let keys := obs.receipts (← Frontend.runCommandElabM <|
+      authoredInductiveNames input pmctx stx after obs)
+    let check := fun input' keys' =>
+      checkedStructureOutputs? input' before after ps stx obs keys'
+    unless (check input keys).isSome == accepted do
+      throw <| IO.userError s!"wrong class coverage for {declaration}"
+    if accepted then
+      let altered := Parser.mkInputContext (source.replace "BoxField" "OtherBox") input.fileName
+      if (check input keys.pop).isSome || (check altered keys).isSome then
+        throw <| IO.userError "accepted stale class source or missing producer evidence"
+      let changed := (source.replace "∀  x : α , α" "∀ {x : α}, α").replace " (α) :" "      :"
+      let swapped := Parser.mkInputContext changed input.fileName
+      let (parsed, _, errors) := Parser.parseCommand swapped pmctx ps {}
+      unless !errors.hasErrors && source != changed && parsed.getRange? == stx.getRange? do
+        throw <| IO.userError "expected a different class command at the identical span"
+      if (checkedStructureOutputs? swapped before after ps parsed obs keys).isSome then
+        throw <| IO.userError "accepted different field binders under the same key"
+      let proj := `BoxField.toInhabited
+      let erased ← Frontend.runCommandElabM <| withEnv after.env do
+        liftCoreM <| Attribute.erase proj `instance
+        return { after with env := ← getEnv }
+      let fewer := obs.receipts (← Frontend.runCommandElabM <|
+        authoredInductiveNames input pmctx stx erased obs)
+      if fewer.any (·.declName == proj) ||
+          (checkedStructureOutputs? input before erased ps stx obs fewer).isSome then
+        throw <| IO.userError "accepted a missing parent instance"
+  let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
+  discard <| visit.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
+
+run_cmd do
+  let header := "class BoxField (α : Type u) extends Inhabited α where\n"
+  checkClassCoverage (header ++ "  value : field_type% (α) [] .{u} ∀  x : α , α end_field") true
+  checkClassCoverage
+    ("class BoxField (α : Type u) [Zero α] extends Inhabited α where\n" ++
+      "  value (α) : field_type% (α z) [] .{u} α end_field") true
+  checkClassCoverage (header ++
+    "  value (α) : field_type% (α) [] .{u} α end_field\n" ++
+    "  witness : field_type% (α) [toInhabited value] .{u} " ++
+    "Eq.{(u + 1)} α value (Inhabited.default.{(u + 1)} α toInhabited) end_field") true
+  checkClassCoverage (header ++ "  value : α") false
+  checkClassCoverage (header ++ "  value : field_type% (α) [] .{u} α end_field := default") false
+  checkClassCoverage (header ++ "  value : field_type% (β) [] .{u} β end_field") false
 
 run_cmd do
   checkReceipts
@@ -123,11 +269,14 @@ run_cmd do
     #[`ReceiptIndexed, `ReceiptIndexed.zero, `ReceiptIndexed.step, `ReceiptIndexed.rec,
       `ReceiptIndexed.recOn, `ReceiptIndexed.casesOn, `ReceiptIndexed.ctorIdx]
   checkReceipts
-    ("public structure ReceiptStruct where\n  value : Nat\n  valid : value = 0\n" ++
+    ("public structure ReceiptStruct where\n  value : Nat\n  valid : value = value := by rfl\n" ++
       "public def ReceiptStruct.unrelatedSibling : Nat := 7")
     #[`ReceiptStruct, `ReceiptStruct.mk, `ReceiptStruct.rec, `ReceiptStruct.recOn,
       `ReceiptStruct.casesOn, `ReceiptStruct.ctorIdx, `ReceiptStruct.value, `ReceiptStruct.valid,
-      `ReceiptStruct.mk._flat_ctor]
+      `ReceiptStruct.mk._flat_ctor, `ReceiptStruct.noConfusionType, `ReceiptStruct.noConfusion,
+      `ReceiptStruct.mk.noConfusion, `ReceiptStruct.valid._autoParam, `ReceiptStruct._sizeOf_1,
+      `ReceiptStruct._sizeOf_inst, `ReceiptStruct.mk.sizeOf_spec, `ReceiptStruct.mk.inj,
+      `ReceiptStruct.mk.injEq]
   checkReceipts
     ("@[mk_iff] public class ReceiptLaw (α : Type) [Inhabited α] : Prop where\n" ++
       "  valid : ∀ x : α, x = default\n" ++
@@ -148,7 +297,25 @@ run_cmd do
     ("public class ReceiptClass (α : Type) extends Inhabited α where\n  value : Nat\n" ++
       "public def ReceiptClass.unrelatedSibling : Nat := 7")
     #[`ReceiptClass, `ReceiptClass.mk, `ReceiptClass.rec, `ReceiptClass.recOn,
-      `ReceiptClass.casesOn, `ReceiptClass.ctorIdx, `ReceiptClass.toInhabited, `ReceiptClass.value]
+      `ReceiptClass.casesOn, `ReceiptClass.ctorIdx, `ReceiptClass.toInhabited, `ReceiptClass.value,
+      `ReceiptClass.mk._flat_ctor, `ReceiptClass.noConfusionType, `ReceiptClass.noConfusion,
+      `ReceiptClass.mk.noConfusion]
+  checkReceipts
+    ("public class ReceiptDiamond extends ReceiptLeft, ReceiptRight\n" ++
+      "public def ReceiptDiamond.unrelatedSibling : Nat := 7")
+    #[`ReceiptDiamond, `ReceiptDiamond.mk, `ReceiptDiamond.rec, `ReceiptDiamond.recOn,
+      `ReceiptDiamond.casesOn, `ReceiptDiamond.ctorIdx, `ReceiptDiamond.toReceiptLeft,
+      `ReceiptDiamond.toReceiptExtra,
+      `ReceiptDiamond.mk._flat_ctor, `ReceiptDiamond.noConfusionType, `ReceiptDiamond.noConfusion,
+      `ReceiptDiamond.mk.noConfusion, `ReceiptDiamond.rule, `ReceiptDiamond.toReceiptRight]
+  checkReceipts
+    ("public class ReceiptInherited extends ReceiptDefaults\n" ++
+      "public def ReceiptInherited.unrelatedSibling : Nat := 7")
+    #[`ReceiptInherited, `ReceiptInherited.mk, `ReceiptInherited.rec, `ReceiptInherited.recOn,
+      `ReceiptInherited.casesOn, `ReceiptInherited.ctorIdx, `ReceiptInherited.toReceiptDefaults,
+      `ReceiptInherited.mk._flat_ctor, `ReceiptInherited.noConfusionType,
+      `ReceiptInherited.noConfusion, `ReceiptInherited.mk.noConfusion,
+      `ReceiptInherited.target._inherited_default]
   checkReceipts
     ("public inductive ReceiptProp : Prop where\n  | intro : ReceiptProp\n" ++
       "public def ReceiptProp.unrelatedSibling : Nat := 7")

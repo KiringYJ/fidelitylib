@@ -575,6 +575,39 @@ def check_native_applications(path: str, source: bytes, sites: dict, rows: list)
             raise GateError(f"{label}: prerequisite conflict requires two completed witnesses")
 
 
+def check_size_numerals(path: str, source: bytes, producers: dict, sites: dict) -> None:
+    """Match the generation family to both numeral occurrences, even at one source range."""
+    families: dict[tuple[str, str], dict[str, int]] = {}
+    for (key,), output in producers.items():
+        name = output["declaration"]
+        for index, suffix in enumerate(("._sizeOf_1", ".mk.sizeOf_spec")):
+            if name.endswith(suffix):
+                family = output["command"], name.removesuffix(suffix)
+                families.setdefault(family, {})[key] = index
+    required = {key: (command, owner, ordinal)
+                for (command, owner), entries in families.items()
+                if set(entries.values()) == {0, 1}
+                for key, ordinal in entries.items()}
+    seen, spans = set(), {}
+    for (command, key), site in sites.items():
+        if site["kind"] != "generated-sizeof-numeral":
+            continue
+        producer = site["producer"]
+        label = f"{path}: generated SizeOf numeral {key}"
+        if producer not in required or producer in seen:
+            raise GateError(f"{label}: unexpected or repeated producer")
+        owning_command, owner, ordinal = required[producer]
+        start, end = anchored_span(key, source, label)
+        if (command != owning_command or not key.endswith(f":{ordinal}") or
+                source[start:end] != owner.rsplit(".", 1)[-1].encode("utf-8") or
+                spans.setdefault((command, owner), (start, end)) != (start, end)):
+            raise GateError(f"{label}: wrong source or producer occurrence")
+        seen.add(producer)
+    if seen != required.keys():
+        missing = sorted(required.keys() - seen)
+        raise GateError(f"{path}: missing generated SizeOf numeral evidence for {missing}")
+
+
 def check_file(work: dict, expected: dict, verdict: dict, digests: InputDigests,
                audit_inputs: Sequence[str]) -> None:
     path = work["path"]
@@ -642,6 +675,7 @@ def check_file(work: dict, expected: dict, verdict: dict, digests: InputDigests,
             if producers[producer,]["command"] != command:
                 raise GateError(f"{label}: producer {producer!r} belongs to a different command")
 
+    check_size_numerals(path, source, producers, sites)
     verified_producers = index_producers(verdict["producers"], f"{path}: producer verdict")
     require_matching_keys(producers, verified_producers, f"{path}: producers")
     for key, producer in producers.items():

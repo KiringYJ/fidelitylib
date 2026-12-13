@@ -498,6 +498,32 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         with self.assertRaisesRegex(GateError, r"A\.lean: duplicate verdict record"):
             self.run_gate(extra_shard=extra)
 
+    def test_size_function_and_specification_require_distinct_numerals(self) -> None:
+        self.add_source("C", "structure Box where\n  f : Nat → Nat\n", b"Box")
+        expected, verdict = self.expected_files[-1], self.verdicts[-1]
+        origin = expected["sites"][0]
+        outputs, sites = [], []
+        for ordinal, suffix in enumerate(("._sizeOf_1", ".mk.sizeOf_spec")):
+            name = "Test.Box" + suffix
+            outputs.append({"command": origin["command"], "key": name, "declaration": name})
+            sites.append({**origin, "kind": "generated-sizeof-numeral", "producer": name,
+                          "key": origin["key"].rsplit(":", 1)[0] + f":{ordinal}"})
+        for row in (expected, verdict):
+            row.update(sites=deepcopy(sites), producers=deepcopy(outputs))
+        self.refresh_fingerprint(-1)
+        self.assertEqual(self.run_gate(), 3)
+        for row in (expected, verdict):
+            row["sites"][0]["producer"], row["sites"][1]["producer"] = (
+                row["sites"][1]["producer"], row["sites"][0]["producer"])
+        self.refresh_fingerprint(-1)
+        with self.assertRaisesRegex(GateError, "wrong source or producer occurrence"):
+            self.run_gate()
+        for row in (expected, verdict):
+            row["sites"] = deepcopy(sites[:1])
+        self.refresh_fingerprint(-1)
+        with self.assertRaisesRegex(GateError, "missing generated SizeOf numeral"):
+            self.run_gate()
+
     def test_duplicate_command_site_and_producer_keys(self) -> None:
         for name in ("commands", "sites", "producers"):
             with self.subTest(name=name):
