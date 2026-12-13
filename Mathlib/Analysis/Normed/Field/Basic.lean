@@ -1112,57 +1112,149 @@ end_theorem
 
 end Real
 
-variable {α β : Type*}
-
-open Filter
-open scoped Topology NNReal ENNReal
-
 /-! ### Induced normed structures -/
 
-section Induced
-
-variable {F : Type*} (R S : Type*) [FunLike F R S]
-
+explicit_abbrev
 /-- An injective non-unital ring homomorphism from a `DivisionRing` to a `NormedRing` induces a
 `NormedDivisionRing` structure on the domain.
 
 See note [reducible non-instances] -/
-abbrev NormedDivisionRing.induced [DivisionRing R] [NormedDivisionRing S]
-    [NonUnitalRingHomClass F R S] (f : F) (hf : Function.Injective f) : NormedDivisionRing R :=
-  fast_instance% { NormedAddCommGroup.induced R S f hf, ‹DivisionRing R› with
-    norm_mul x y := show ‖f _‖ = _ from (map_mul f x y).symm ▸ norm_mul (f x) (f y) }
+NormedDivisionRing.induced.{u_3, u_4, u_5}
+    {F : Type u_3} (R : Type u_4) (S : Type u_5)
+    [_ as funLike : FunLike.{(u_3 + 1), (u_4 + 1), (u_5 + 1)} F R S]
+    [_ as divisionR : DivisionRing.{u_4} R]
+    [_ as normedDivisionS : NormedDivisionRing.{u_5} S]
+    let divisionS := NormedDivisionRing.toDivisionRing.{u_5} S normedDivisionS;
+    let ringR := DivisionRing.toRing.{u_4} R divisionR;
+    let ringS := DivisionRing.toRing.{u_5} S divisionS;
+    let semiringR := NonUnitalNonAssocRing.toNonUnitalNonAssocSemiring.{u_4} R
+      (NonAssocRing.toNonUnitalNonAssocRing.{u_4} R (Ring.toNonAssocRing.{u_4} R ringR));
+    let semiringS := NonUnitalNonAssocRing.toNonUnitalNonAssocSemiring.{u_5} S
+      (NonAssocRing.toNonUnitalNonAssocRing.{u_5} S (Ring.toNonAssocRing.{u_5} S ringS));
+    [_ as hom : NonUnitalRingHomClass.{u_3, u_4, u_5} F R S semiringR semiringS funLike]
+    (f : F)
+    let map := DFunLike.coe.{(u_3 + 1), (u_4 + 1), (u_5 + 1)} F R (fun _x : R => S) funLike f;
+    (hf : Function.Injective.{(u_4 + 1), (u_5 + 1)} R S map)
+    let normedAddS := NormedAddCommGroup.toNormedAddGroup.{u_5} S
+      (NonUnitalNormedRing.toNormedAddCommGroup.{u_5} S
+        (NormedRing.toNonUnitalNormedRing.{u_5} S
+          (NormedDivisionRing.toNormedRing.{u_5} S normedDivisionS)));
+    let additiveHom := NonUnitalRingHomClass.toAddMonoidHomClass.{u_3, u_4, u_5}
+      F R S semiringR semiringS funLike hom;
+    let inducedAdd := NormedAddCommGroup.induced.{u_3, u_4, u_5} F R S funLike
+      (Ring.toAddCommGroup.{u_4} R ringR) normedAddS additiveHom f hf;
+    let normS := Norm.norm.{u_5} S (NormedDivisionRing.toNorm.{u_5} S normedDivisionS);
+    let mulR := Distrib.toMul.{u_4} R (NonUnitalNonAssocSemiring.toDistrib.{u_4} R semiringR);
+    let mulS := Distrib.toMul.{u_5} S (NonUnitalNonAssocSemiring.toDistrib.{u_5} S semiringS);
+    let productR := Mul.mul.{u_4} R mulR;
+    let productS := Mul.mul.{u_5} S mulS;
+    let productReal := Mul.mul.{0} Real Real.instMul;
+    let multiplicativeHom := NonUnitalRingHomClass.toMulHomClass.{u_3, u_4, u_5}
+      F R S semiringR semiringS funLike hom; :
+    NormedDivisionRing.{u_4} R :=
+  NormedDivisionRing.mk.{u_4} R (NormedAddCommGroup.toNorm.{u_4} R inducedAdd) divisionR
+    (NormedAddCommGroup.toMetricSpace.{u_4} R inducedAdd)
+    (NormedAddCommGroup.dist_eq.{u_4} R inducedAdd)
+    (fun x : R => fun y : R =>
+      Eq.trans.{1} Real (normS (map (productR x y))) (normS (productS (map x) (map y)))
+        (productReal (normS (map x)) (normS (map y)))
+        (congrArg.{(u_5 + 1), 1} S Real (map (productR x y)) (productS (map x) (map y)) normS
+          (map_mul.{u_4, u_5, u_3} R S F mulR mulS funLike multiplicativeHom f x y))
+        (NormedDivisionRing.norm_mul.{u_5} S normedDivisionS (map x) (map y)))
+end_def
 
+explicit_abbrev
 /-- An injective non-unital ring homomorphism from a `Field` to a `NormedRing` induces a
 `NormedField` structure on the domain.
 
 See note [reducible non-instances] -/
-abbrev NormedField.induced [Field R] [NormedField S] [NonUnitalRingHomClass F R S] (f : F)
-    (hf : Function.Injective f) : NormedField R :=
-  fast_instance% { NormedDivisionRing.induced R S f hf with
-    toField := ‹Field R› }
-
-end Induced
+NormedField.induced.{u_3, u_4, u_5}
+    {F : Type u_3} (R : Type u_4) (S : Type u_5)
+    [_ as funLike : FunLike.{(u_3 + 1), (u_4 + 1), (u_5 + 1)} F R S]
+    [_ as fieldR : Field.{u_4} R] [_ as normedFieldS : NormedField.{u_5} S]
+    let fieldS := NormedField.toField.{u_5} S normedFieldS;
+    let semiringR := NonUnitalNonAssocRing.toNonUnitalNonAssocSemiring.{u_4} R
+      (NonUnitalNonAssocCommRing.toNonUnitalNonAssocRing.{u_4} R
+        (NonUnitalCommRing.toNonUnitalNonAssocCommRing.{u_4} R
+          (CommRing.toNonUnitalCommRing.{u_4} R (Field.toCommRing.{u_4} R fieldR))));
+    let semiringS := NonUnitalNonAssocRing.toNonUnitalNonAssocSemiring.{u_5} S
+      (NonUnitalNonAssocCommRing.toNonUnitalNonAssocRing.{u_5} S
+        (NonUnitalCommRing.toNonUnitalNonAssocCommRing.{u_5} S
+          (CommRing.toNonUnitalCommRing.{u_5} S (Field.toCommRing.{u_5} S fieldS))));
+    [_ as hom : NonUnitalRingHomClass.{u_3, u_4, u_5} F R S semiringR semiringS funLike]
+    (f : F)
+    let map := DFunLike.coe.{(u_3 + 1), (u_4 + 1), (u_5 + 1)} F R (fun _x : R => S) funLike f;
+    (hf : Function.Injective.{(u_4 + 1), (u_5 + 1)} R S map)
+    let inducedDivision := NormedDivisionRing.induced.{u_3, u_4, u_5} F R S funLike
+      (Field.toDivisionRing.{u_4} R fieldR) (NormedField.toNormedDivisionRing.{u_5} S normedFieldS)
+      hom f hf; :
+    NormedField.{u_4} R :=
+  NormedField.mk.{u_4} R (NormedDivisionRing.toNorm.{u_4} R inducedDivision) fieldR
+    (NormedDivisionRing.toMetricSpace.{u_4} R inducedDivision)
+    (NormedDivisionRing.dist_eq.{u_4} R inducedDivision)
+    (NormedDivisionRing.norm_mul.{u_4} R inducedDivision)
+end_def
 
 namespace SubfieldClass
 
-variable {S F : Type*} [SetLike S F]
-
+explicit_instance computable
 /--
 If `s` is a subfield of a normed field `F`, then `s` is equipped with an induced normed
 field structure.
 -/
-instance toNormedField [NormedField F] [SubfieldClass S F] (s : S) : NormedField s :=
-  fast_instance% NormedField.induced s F (SubringClass.subtype s) Subtype.val_injective
+toNormedField.{u_3, u_4} {S : Type u_3} {F : Type u_4}
+    [_ as setLike : SetLike.{u_3, u_4} S F] [_ as normedField : NormedField.{u_4} F]
+    let field := NormedField.toField.{u_4} F normedField;
+    let division := Field.toDivisionRing.{u_4} F field;
+    [_ as subfield : SubfieldClass.{u_3, u_4} S F division setLike]
+    (s : S)
+    let mem := Membership.mem.{u_4, u_3} F S (SetLike.instMembership.{u_3, u_4} S F setLike);
+    let member := fun x : F => mem s x;
+    let carrier := Subtype.{(u_4 + 1)} F member;
+    let ring := Ring.toNonAssocRing.{u_4} F (DivisionRing.toRing.{u_4} F division);
+    let subring := SubfieldClass.toSubringClass.{u_3, u_4} S F division setLike subfield;
+    let carrierRing := SubringClass.toNonAssocRing.{u_4, u_3} F S ring setLike subring s;
+    let carrierSemiring := NonAssocRing.toNonAssocSemiring.{u_4} carrier carrierRing;
+    let semiring := NonAssocRing.toNonAssocSemiring.{u_4} F ring;
+    let carrierField := SubfieldClass.toField.{u_3, u_4} S F field setLike subfield s;
+    let homType := RingHom.{u_4, u_4} carrier F carrierSemiring semiring;
+    let funLike := RingHom.instFunLike.{u_4, u_4} carrier F carrierSemiring semiring;
+    let ringHom := RingHom.instRingHomClass.{u_4, u_4} carrier F carrierSemiring semiring;
+    let hom := RingHomClass.toNonUnitalRingHomClass.{u_4, u_4, u_4}
+      homType carrier F funLike carrierSemiring semiring ringHom;
+    let inclusion := SubringClass.subtype.{u_4, u_3} F S ring setLike subring s;
+    let induced := NormedField.induced.{u_4, u_4, u_4} homType carrier F funLike carrierField
+      normedField hom inclusion (Subtype.val_injective.{(u_4 + 1)} F member);
+    let normedRing := NormedCommRing.toNormedRing.{u_4} F
+      (NormedField.toNormedCommRing.{u_4} F normedField);
+    let norm := NormedRing.toNorm.{u_4} carrier
+      (SubringClass.toNormedRing.{u_3, u_4} S F setLike normedRing subring s);
+    let metric :=
+      Subtype.metricSpace.{u_4} F member (NormedField.toMetricSpace.{u_4} F normedField); :
+    NormedField.{u_4} carrier :=
+  NormedField.mk.{u_4} carrier norm carrierField metric
+    (NormedField.dist_eq.{u_4} carrier induced) (NormedField.norm_mul.{u_4} carrier induced)
+end_theorem
 
 end SubfieldClass
 
 namespace AbsoluteValue
 
+explicit_def noncomputable
 /-- A real absolute value on a field determines a `NormedField` structure. -/
-@[instance_reducible]
-noncomputable def toNormedField {K : Type*} [Field K] (v : AbsoluteValue K ℝ) : NormedField K where
-  toField := inferInstanceAs (Field K)
-  __ := v.toNormedRing
-  norm_mul := v.map_mul
+@[expose]
+toNormedField.{u_3} {K : Type u_3} [_ as field : Field.{u_3} K]
+    let semiring := CommSemiring.toSemiring.{u_3} K
+      (Semifield.toCommSemiring.{u_3} K (Field.toSemifield.{u_3} K field));
+    (v : AbsoluteValue.{u_3, 0} K Real semiring Real.semiring Real.partialOrder)
+    let ring := DivisionRing.toRing.{u_3} K (Field.toDivisionRing.{u_3} K field);
+    let normed := AbsoluteValue.toNormedRing.{u_3} K ring v; :
+    NormedField.{u_3} K :=
+  NormedField.mk.{u_3} K (NormedRing.toNorm.{u_3} K normed) field
+    (NormedRing.toMetricSpace.{u_3} K normed) (NormedRing.dist_eq.{u_3} K normed)
+    (AbsoluteValue.map_mul.{u_3, 0} K Real semiring Real.semiring Real.partialOrder v)
+end_def
+
+attribute [instance_reducible] toNormedField
 
 end AbsoluteValue
