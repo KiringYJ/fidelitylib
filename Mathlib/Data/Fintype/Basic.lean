@@ -159,33 +159,189 @@ Fin.univ_map_def.{u_1} {α : Type u_1} {n : Nat}
   Finset.val_injective.{u_1} α lhs rhs (Fin.univ_val_map.{u_1} α n apply)
 end_theorem
 
-@[simp]
-theorem Fin.image_succAbove_univ {n : ℕ} (i : Fin (n + 1)) : univ.image i.succAbove = {i}ᶜ := by
-  ext m
-  simp
+explicit_theorem @[simp]
+Fin.image_succAbove_univ {n : Nat}
+    let plus := HAdd.hAdd.{0, 0, 0} Nat Nat Nat (instHAdd.{0} Nat instAddNat);
+    let one := OfNat.ofNat.{0} Nat 1 (instOfNatNat 1);
+    let size := plus n one;
+    let carrier := Fin size;
+    (i : carrier)
+    let source := Fin n;
+    let finsets := Finset.{0} carrier;
+    let dec := instDecidableEqFin size;
+    let finite := Fin.fintype size;
+    let embed := Fin.succAbove n i;
+    let univ := Finset.univ.{0} source (Fin.fintype n);
+    let image := Finset.image.{0, 0} source carrier dec embed univ;
+    let pivot := Singleton.singleton.{0, 0} carrier finsets (Finset.instSingleton.{0} carrier) i;
+    let others := Compl.compl.{0} finsets
+      (BooleanAlgebra.toCompl.{0} finsets (Finset.booleanAlgebra.{0} carrier finite dec)) pivot;
+    let mem := Membership.mem.{0, 0} carrier finsets
+      (SetLike.instMembership.{0, 0} finsets carrier (Finset.instSetLike.{0} carrier));
+    let contains := Membership.mem.{0, 0} source (Finset.{0} source)
+      (SetLike.instMembership.{0, 0} (Finset.{0} source) source (Finset.instSetLike.{0} source))
+      univ;
+    let eq := Eq.{1} carrier;
+    let hits := fun y : carrier => fun x : source => eq (embed x) y;
+    let member := fun y : carrier => fun x : source => And (contains x) (hits y x);
+    let exists := Exists.{1} source; :
+    Eq.{1} finsets image others :=
+  Finset.ext.{0} carrier image others (fun y : carrier =>
+    Iff.trans (mem image y) (exists (member y)) (mem others y)
+      (Finset.mem_image.{0, 0} source carrier dec embed univ y)
+      (Iff.trans (exists (member y)) (exists (hits y)) (mem others y)
+        (exists_congr.{1} source (member y) (hits y) (fun x : source =>
+          and_iff_right (contains x) (hits y x) (Finset.mem_univ.{0} source (Fin.fintype n) x)))
+        (Iff.trans (exists (hits y)) (Not (eq y i)) (mem others y)
+          (Fin.exists_succAbove_eq_iff n i y)
+          (Iff.symm (mem others y) (Not (eq y i))
+            (Iff.trans (mem others y) (Not (mem pivot y)) (Not (eq y i))
+              (Finset.mem_compl.{0} carrier pivot finite dec y)
+              (not_congr (mem pivot y) (eq y i) (Finset.mem_singleton.{0} carrier i y)))))))
+end_theorem
 
-@[simp]
-theorem Fin.image_succ_univ (n : ℕ) : (univ : Finset (Fin n)).image Fin.succ = {0}ᶜ := by
-  rw [← Fin.succAbove_zero, Fin.image_succAbove_univ]
+explicit_theorem @[simp]
+Fin.image_succ_univ (n : Nat)
+    let source := Fin n;
+    let plus := HAdd.hAdd.{0, 0, 0} Nat Nat Nat (instHAdd.{0} Nat instAddNat);
+    let one := OfNat.ofNat.{0} Nat 1 (instOfNatNat 1);
+    let size := plus n one;
+    let carrier := Fin size;
+    let finsets := Finset.{0} carrier;
+    let decEq := instDecidableEqFin size;
+    let univ := Finset.univ.{0} source (Fin.fintype n);
+    let zero := OfNat.ofNat.{0} Nat 0 (instOfNatNat 0);
+    let nonzero := instNeZeroNatHAdd_1 n one (Nat.instNeZeroSucc zero);
+    let p := OfNat.ofNat.{0} carrier 0 (Fin.instOfNat size nonzero 0);
+    let image := fun f : (source → carrier) =>
+      Finset.image.{0, 0} source carrier decEq f univ;
+    let pivot := Singleton.singleton.{0, 0} carrier finsets (Finset.instSingleton.{0} carrier) p;
+    let others := Compl.compl.{0} finsets
+      (BooleanAlgebra.toCompl.{0} finsets
+        (Finset.booleanAlgebra.{0} carrier (Fin.fintype size) decEq)) pivot; :
+    Eq.{1} finsets (Finset.image.{0, 0} source carrier decEq (Fin.succ n) univ) others :=
+  Eq.trans.{1} finsets (image (Fin.succ n)) (image (Fin.succAbove n p)) others
+    (congrArg.{1, 1} (source → carrier) finsets (Fin.succ n) (Fin.succAbove n p) image
+      (Eq.symm.{1} (source → carrier) (Fin.succAbove n p) (Fin.succ n)
+        (Fin.succAbove_zero n)))
+    (Fin.image_succAbove_univ n p)
+end_theorem
 
-@[simp]
-theorem Fin.image_castSucc (n : ℕ) :
-    (univ : Finset (Fin n)).image Fin.castSucc = {Fin.last n}ᶜ := by
-  rw [← Fin.succAbove_last, Fin.image_succAbove_univ]
+explicit_theorem @[simp]
+Fin.image_castSucc (n : Nat)
+    let source := Fin n;
+    let plus := HAdd.hAdd.{0, 0, 0} Nat Nat Nat (instHAdd.{0} Nat instAddNat);
+    let one := OfNat.ofNat.{0} Nat 1 (instOfNatNat 1);
+    let size := plus n one;
+    let carrier := Fin size;
+    let finsets := Finset.{0} carrier;
+    let decEq := instDecidableEqFin size;
+    let univ := Finset.univ.{0} source (Fin.fintype n);
+    let p := Fin.last n;
+    let image := fun f : (source → carrier) =>
+      Finset.image.{0, 0} source carrier decEq f univ;
+    let pivot := Singleton.singleton.{0, 0} carrier finsets (Finset.instSingleton.{0} carrier) p;
+    let others := Compl.compl.{0} finsets
+      (BooleanAlgebra.toCompl.{0} finsets
+        (Finset.booleanAlgebra.{0} carrier (Fin.fintype size) decEq)) pivot; :
+    Eq.{1} finsets (Finset.image.{0, 0} source carrier decEq (Fin.castSucc n) univ) others :=
+  Eq.trans.{1} finsets (image (Fin.castSucc n)) (image (Fin.succAbove n p)) others
+    (congrArg.{1, 1} (source → carrier) finsets (Fin.castSucc n) (Fin.succAbove n p) image
+      (Eq.symm.{1} (source → carrier) (Fin.succAbove n p) (Fin.castSucc n)
+        (Fin.succAbove_last n)))
+    (Fin.image_succAbove_univ n p)
+end_theorem
 
 /- The following three lemmas use `Finset.cons` instead of `insert` and `Finset.map` instead of
 `Finset.image` to reduce proof obligations downstream. -/
+explicit_theorem
 /-- Embed `Fin n` into `Fin (n + 1)` by prepending zero to the `univ` -/
-theorem Fin.univ_succ (n : ℕ) :
-    (univ : Finset (Fin (n + 1))) =
-      Finset.cons 0 (univ.map ⟨Fin.succ, Fin.succ_injective _⟩) (by simp [map_eq_image]) := by
-  simp [map_eq_image]
+Fin.univ_succ (n : Nat)
+    let source := Fin n;
+    let plus := HAdd.hAdd.{0, 0, 0} Nat Nat Nat (instHAdd.{0} Nat instAddNat);
+    let one := OfNat.ofNat.{0} Nat 1 (instOfNatNat 1);
+    let size := plus n one;
+    let carrier := Fin size;
+    let finsets := Finset.{0} carrier;
+    let finite := Fin.fintype size;
+    let decEq := instDecidableEqFin size;
+    let univ := Finset.univ.{0} source (Fin.fintype n);
+    let target := Finset.univ.{0} carrier finite;
+    let zero := OfNat.ofNat.{0} Nat 0 (instOfNatNat 0);
+    let nonzero := instNeZeroNatHAdd_1 n one (Nat.instNeZeroSucc zero);
+    let p := OfNat.ofNat.{0} carrier 0 (Fin.instOfNat size nonzero 0);
+    let embedding :=
+      Function.Embedding.mk.{1, 1} source carrier (Fin.succ n) (Fin.succ_injective n);
+    let mapped := Finset.map.{0, 0} source carrier embedding univ;
+    let image := Finset.image.{0, 0} source carrier decEq (Fin.succ n) univ;
+    let pivot := Singleton.singleton.{0, 0} carrier finsets (Finset.instSingleton.{0} carrier) p;
+    let others := Compl.compl.{0} finsets
+      (BooleanAlgebra.toCompl.{0} finsets
+        (Finset.booleanAlgebra.{0} carrier finite decEq)) pivot;
+    let mem := Membership.mem.{0, 0} carrier finsets
+      (SetLike.instMembership.{0, 0} finsets carrier (Finset.instSetLike.{0} carrier));
+    let absent := fun s : finsets => Not (mem s p);
+    let mapEq := Eq.trans.{1} finsets mapped image others
+      (Finset.map_eq_image.{0, 0} source carrier decEq embedding univ)
+      (Fin.image_succ_univ n);
+    let missing := Eq.mpr.{0} (absent mapped) (absent others)
+      (congrArg.{1, 1} finsets Prop mapped others absent mapEq)
+      (Iff.mpr (absent others) (mem pivot p)
+        (Finset.notMem_compl.{0} carrier pivot finite decEq p)
+        (Finset.mem_singleton_self.{0} carrier p));
+    let cons := Finset.cons.{0} carrier p mapped missing;
+    let insert := Insert.insert.{0, 0} carrier finsets (Finset.instInsert.{0} carrier decEq) p; :
+    Eq.{1} finsets target cons :=
+  Eq.symm.{1} finsets cons target
+    (Eq.trans.{1} finsets cons (insert mapped) target
+      (Finset.cons_eq_insert.{0} carrier decEq p mapped missing)
+      (Eq.trans.{1} finsets (insert mapped) (insert others) target
+        (congrArg.{1, 1} finsets finsets mapped others insert mapEq)
+        (Finset.insert_compl_self.{0} carrier finite decEq p)))
+end_theorem
 
+explicit_theorem
 /-- Embed `Fin n` into `Fin (n + 1)` by appending a new `Fin.last n` to the `univ` -/
-theorem Fin.univ_castSuccEmb (n : ℕ) :
-    (univ : Finset (Fin (n + 1))) =
-      Finset.cons (Fin.last n) (univ.map Fin.castSuccEmb) (by simp [map_eq_image]) := by
-  simp [map_eq_image]
+Fin.univ_castSuccEmb (n : Nat)
+    let source := Fin n;
+    let plus := HAdd.hAdd.{0, 0, 0} Nat Nat Nat (instHAdd.{0} Nat instAddNat);
+    let one := OfNat.ofNat.{0} Nat 1 (instOfNatNat 1);
+    let size := plus n one;
+    let carrier := Fin size;
+    let finsets := Finset.{0} carrier;
+    let finite := Fin.fintype size;
+    let decEq := instDecidableEqFin size;
+    let univ := Finset.univ.{0} source (Fin.fintype n);
+    let target := Finset.univ.{0} carrier finite;
+    let p := Fin.last n;
+    let embedding := Fin.castSuccEmb n;
+    let mapped := Finset.map.{0, 0} source carrier embedding univ;
+    let image := Finset.image.{0, 0} source carrier decEq (Fin.castSucc n) univ;
+    let pivot := Singleton.singleton.{0, 0} carrier finsets (Finset.instSingleton.{0} carrier) p;
+    let others := Compl.compl.{0} finsets
+      (BooleanAlgebra.toCompl.{0} finsets
+        (Finset.booleanAlgebra.{0} carrier finite decEq)) pivot;
+    let mem := Membership.mem.{0, 0} carrier finsets
+      (SetLike.instMembership.{0, 0} finsets carrier (Finset.instSetLike.{0} carrier));
+    let absent := fun s : finsets => Not (mem s p);
+    let mapEq := Eq.trans.{1} finsets mapped image others
+      (Finset.map_eq_image.{0, 0} source carrier decEq embedding univ)
+      (Fin.image_castSucc n);
+    let missing := Eq.mpr.{0} (absent mapped) (absent others)
+      (congrArg.{1, 1} finsets Prop mapped others absent mapEq)
+      (Iff.mpr (absent others) (mem pivot p)
+        (Finset.notMem_compl.{0} carrier pivot finite decEq p)
+        (Finset.mem_singleton_self.{0} carrier p));
+    let cons := Finset.cons.{0} carrier p mapped missing;
+    let insert := Insert.insert.{0, 0} carrier finsets (Finset.instInsert.{0} carrier decEq) p; :
+    Eq.{1} finsets target cons :=
+  Eq.symm.{1} finsets cons target
+    (Eq.trans.{1} finsets cons (insert mapped) target
+      (Finset.cons_eq_insert.{0} carrier decEq p mapped missing)
+      (Eq.trans.{1} finsets (insert mapped) (insert others) target
+        (congrArg.{1, 1} finsets finsets mapped others insert mapEq)
+        (Finset.insert_compl_self.{0} carrier finite decEq p)))
+end_theorem
 
 explicit_theorem
 /-- Embed `Fin n` into `Fin (n + 1)` by inserting
@@ -224,9 +380,22 @@ Fin.univ_succAbove (n : Nat) (p : Fin (Nat.succ n))
         (Finset.insert_compl_self.{0} carrier finite decEq p)))
 end_theorem
 
-@[simp] theorem Fin.univ_image_get [DecidableEq α] (l : List α) :
-    Finset.univ.image l.get = l.toFinset := by
-  simp [univ_image_def]
+explicit_theorem @[simp]
+Fin.univ_image_get.{u_1} {α : Type u_1} [_ as inst : DecidableEq.{(u_1 + 1)} α]
+    (l : List.{u_1} α)
+    let length := List.length.{u_1} α l;
+    let get := List.get.{u_1} α l;
+    let univ := Finset.univ.{0} (Fin length) (Fin.fintype length);
+    let image := Finset.image.{0, u_1} (Fin length) α inst get univ;
+    let values := List.ofFn.{u_1} α length get;
+    let toFinset := List.toFinset.{u_1} α inst;
+    let finsets := Finset.{u_1} α; :
+    Eq.{(u_1 + 1)} finsets image (toFinset l) :=
+  Eq.trans.{(u_1 + 1)} finsets image (toFinset values) (toFinset l)
+    (Fin.univ_image_def.{u_1} α length inst get)
+    (congrArg.{(u_1 + 1), (u_1 + 1)} (List.{u_1} α) finsets values l toFinset
+      (List.ofFn_get.{u_1} α l))
+end_theorem
 
 explicit_theorem @[simp]
 Fin.univ_image_getElem'.{u_1, u_2} {α : Type u_1} {β : Type u_2}
@@ -250,12 +419,38 @@ Fin.univ_image_getElem'.{u_1, u_2} {α : Type u_1} {β : Type u_2}
       (List.ofFn_getElem_eq_map.{u_1, u_2} α β l f))
 end_theorem
 
-theorem Fin.univ_image_get' [DecidableEq β] (l : List α) (f : α → β) :
-    Finset.univ.image (f <| l.get ·) = (l.map f).toFinset := by
-  simp
+explicit_theorem
+Fin.univ_image_get'.{u_1, u_2}
+    {α : Type u_1}
+    {β : Type u_2}
+    [_ as inst : DecidableEq.{(u_2 + 1)} β]
+    (l : List.{u_1} α)
+    (f : α → β)
+    let finsets := Finset.{u_2} β;
+    let toFinset := List.toFinset.{u_2} β inst;
+    let fin := Fin (List.length.{u_1} α l);
+    let eq := Eq.{(u_2 + 1)} finsets;
+    let univ := Finset.univ.{0} fin (Fin.fintype (List.length.{u_1} α l));
+    let image := Finset.image.{0, u_2} fin β inst (fun x : fin => f (List.get.{u_1} α l x)); :
+    eq (image univ) (toFinset (List.map.{u_1, u_2} α β f l)) :=
+  Fin.univ_image_getElem'.{u_1, u_2} α β inst l f
+end_theorem
 
-lemma Fin.eq_iff_eq_zero_iff (a b : Fin 2) : a = b ↔ (a = 0 ↔ b = 0) :=
-  ⟨by rintro rfl; rfl, fin_two_eq_of_eq_zero_iff⟩
+explicit_theorem
+Fin.eq_iff_eq_zero_iff
+    let fin := Fin (OfNat.ofNat.{0} Nat 2 (instOfNatNat 2));
+    (a : fin) (b : fin)
+    let eq := Eq.{1} fin;
+    let zero :=
+      OfNat.ofNat.{0} fin 0
+        (Fin.instOfNat (OfNat.ofNat.{0} Nat 2 (instOfNatNat 2))
+          (Nat.instNeZeroSucc (OfNat.ofNat.{0} Nat 1 (instOfNatNat 1))) 0); :
+    Iff (eq a b) (Iff (eq a zero) (eq b zero)) :=
+  Iff.intro (eq a b) (Iff (eq a zero) (eq b zero))
+    (fun h : eq a b =>
+      Eq.ndrec.{0, 1} fin a (fun b' : fin => Iff (eq a zero) (eq b' zero)) (Iff.rfl (eq a zero)) b
+        h) (Fin.fin_two_eq_of_eq_zero_iff a b)
+end_theorem
 
 instance Unique.fintype {α : Type*} [Unique α] : Fintype α :=
   Fintype.ofSubsingleton default
