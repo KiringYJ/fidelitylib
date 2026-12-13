@@ -359,25 +359,55 @@ private lemma mem_isAdmissible_iff_eval (hL : IsAdmissible m L) (j : ℕ) :
   grind [lt_and_eval_eq_eval_add_one_of_mem_isAdmissible,
     mem_isAdmissible_of_lt_and_eval_eq_eval_add_one]
 
-/-- An index `j` of the source simplex lies in an admissible list exactly when the order map of
-the corresponding `standardσ` normal form takes the same value at `j` and at its successor. This is
-the checked form of the implementation lift: it is stated only on the admissible domain, with the
-dimension equality that builds the morphism, and at an index of the simplex `[m₁]`. -/
-lemma mem_isAdmissible_iff {m₁ m₂ : ℕ} (hL : IsAdmissible m₂ L) (hk : m₂ + L.length = m₁)
-    (j : ℕ) (hj : j < m₁) :
-    j ∈ L ↔
-      ((toSimplexCategory.map (standardσ L hk)).toOrderHom
-          ⟨j, by simpa using Nat.lt_succ_of_lt hj⟩ : ℕ) =
-        ((toSimplexCategory.map (standardσ L hk)).toOrderHom
-          ⟨j + 1, by simpa using Nat.succ_lt_succ hj⟩ : ℕ) := by
-  have e₁ := simplicialEvalσ_of_isAdmissible (L := L) m₁ m₂ hL hk j (Nat.lt_succ_of_lt hj)
-  have e₂ := simplicialEvalσ_of_isAdmissible (L := L) m₁ m₂ hL hk (j + 1)
-    (Nat.succ_lt_succ hj)
-  rw [e₁, e₂, mem_isAdmissible_iff_eval L hL j, hk]
-  exact ⟨fun h => h.2, fun h => ⟨hj, h⟩⟩
-
 end MemIsAdmissible
 
 end NormalFormsP_σ
+
+section CanonicalNormalForm
+
+variable {m n b : ℕ}
+
+/-- The entries of an admissible list are exactly the indices at which the order map of its
+`standardσ` normal form is constant on the index and on its successor. This is the recovery half of
+the normal-form specification: the morphism determines which degeneracies it is built from. -/
+theorem mem_standardσ_iff (L : List ℕ) (hL : IsAdmissible m L) (hk : m + L.length = n)
+    (j : Fin n) :
+    (j : ℕ) ∈ L ↔
+      ((toSimplexCategory.map (standardσ L hk)).toOrderHom
+          ⟨j, Nat.lt_succ_of_lt j.isLt⟩ : ℕ) =
+        ((toSimplexCategory.map (standardσ L hk)).toOrderHom
+          ⟨j + 1, Nat.succ_lt_succ j.isLt⟩ : ℕ) := by
+  have e₁ := simplicialEvalσ_of_isAdmissible (L := L) n m hL hk (j : ℕ)
+    (Nat.lt_succ_of_lt j.isLt)
+  have e₂ := simplicialEvalσ_of_isAdmissible (L := L) n m hL hk ((j : ℕ) + 1) (by omega)
+  rw [e₁, e₂, mem_isAdmissible_iff_eval L hL (j : ℕ)]
+  exact ⟨fun h => h.2, fun h => ⟨by omega, h⟩⟩
+
+/-- Admissible lists that give the same `standardσ` normal form are equal: the list is determined
+by the morphism. -/
+theorem standardσ_injective {L L' : List ℕ} (hL : IsAdmissible m L) (hL' : IsAdmissible m L')
+    (hk : m + L.length = n) (hk' : m + L'.length = n) :
+    standardσ L hk = standardσ L' hk' ↔ L = L' := by
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · have hfun : (toSimplexCategory.map (standardσ L hk)).toOrderHom =
+        (toSimplexCategory.map (standardσ L' hk')).toOrderHom :=
+      SimplexCategory.Hom.ext_iff.mp (congrArg _ h)
+    have hsub₁ : L ⊆ L' := by
+      intro a ha
+      obtain ⟨k, hkL, rfl⟩ := List.mem_iff_getElem.mp ha
+      have ha_lt : L[k] < n := by rw [← hk]; exact hL.getElem_lt (k := k)
+      have h₁ := (mem_standardσ_iff L hL hk ⟨L[k], ha_lt⟩).mp ha
+      exact (mem_standardσ_iff L' hL' hk' ⟨L[k], ha_lt⟩).mpr (by rw [← hfun]; exact h₁)
+    have hsub₂ : L' ⊆ L := by
+      intro a ha
+      obtain ⟨k, hkL, rfl⟩ := List.mem_iff_getElem.mp ha
+      have ha_lt : L'[k] < n := by rw [← hk']; exact hL'.getElem_lt (k := k)
+      have h₁ := (mem_standardσ_iff L' hL' hk' ⟨L'[k], ha_lt⟩).mp ha
+      exact (mem_standardσ_iff L hL hk ⟨L'[k], ha_lt⟩).mpr (by rw [hfun]; exact h₁)
+    exact List.Subset.antisymm_of_sortedLT hsub₁ hsub₂ hL.sortedLT hL'.sortedLT
+  · subst h
+    rfl
+
+end CanonicalNormalForm
 
 end SimplexCategoryGenRel

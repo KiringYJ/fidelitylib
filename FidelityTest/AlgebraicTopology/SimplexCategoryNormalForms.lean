@@ -13,12 +13,13 @@ import Mathlib.AlgebraicTopology.SimplexCategory.GeneratorsRelations.NormalForms
 `SimplexCategoryGenRel.simplicialEvalσ` was the raw recursive lift of the order map of a composite
 of degeneracies. It is defined for every list of natural numbers, so it also returns values on
 non-admissible lists and on out-of-bounds indices, where it does not describe a simplex-map
-evaluation. The lift is private now, and the public evaluation statement is
-`SimplexCategoryGenRel.mem_isAdmissible_iff`, which reads membership in the admissible list off the
-order map of `standardσ` itself.
+evaluation. The lift is private now, and the public statements are the recovery criterion
+`mem_standardσ_iff` and the injectivity `standardσ_injective`.
 
 These regressions pin the privacy of the raw lift, the degenerate normal form `m = 0`, `L = [0]`
-whose two source indices are both sent to `0`, and a genuine repeated adjacent value at `L = [1]`.
+whose two source indices are both sent to `0`, the entry of `L = [1]` as a genuine repeated adjacent
+value, the rejection of the non-entry `0` of `[1]`, and the injectivity on two admissible lists of
+the same length.
 -/
 
 namespace SimplexCategoryGenRel
@@ -45,15 +46,15 @@ example :
         (⟨1, by decide⟩ : Fin (1 + 1)) : ℕ) = 0 := by
   decide
 
-/-- The public criterion detects the entry `0` of `[0]`. -/
+/-- The recovery criterion detects the entry `0` of `[0]`. -/
 example :
-    (0 : ℕ) ∈ [0] ↔
+    ((toSimplexCategory.map (standardσ [0] (m₁ := 1) (m₂ := 0) (by decide))).toOrderHom
+        (⟨0, by decide⟩ : Fin (1 + 1)) : ℕ) =
       ((toSimplexCategory.map (standardσ [0] (m₁ := 1) (m₂ := 0) (by decide))).toOrderHom
-          (⟨0, by decide⟩ : Fin (1 + 1)) : ℕ) =
-        ((toSimplexCategory.map (standardσ [0] (m₁ := 1) (m₂ := 0) (by decide))).toOrderHom
-          (⟨1, by decide⟩ : Fin (1 + 1)) : ℕ) :=
-  mem_isAdmissible_iff (L := [0]) (m₂ := 0) (m₁ := 1)
-    (IsAdmissible.singleton (by decide)) (by decide) 0 (by decide)
+        (⟨1, by decide⟩ : Fin (1 + 1)) : ℕ) := by
+  have h := (mem_standardσ_iff (L := [0]) (m := 0) (n := 1) (IsAdmissible.singleton (by decide))
+    (by decide) ⟨0, by decide⟩).mp (by decide : (0 : ℕ) ∈ [0])
+  simp
 
 /-! ### A nonempty admissible list -/
 
@@ -68,15 +69,15 @@ example :
         (⟨2, by decide⟩ : Fin (2 + 1)) : ℕ) = 1 := by
   decide
 
-/-- The public criterion detects that single entry. -/
+/-- The recovery criterion detects that single entry. -/
 example :
-    (1 : ℕ) ∈ [1] ↔
+    ((toSimplexCategory.map (standardσ [1] (m₁ := 2) (m₂ := 1) (by decide))).toOrderHom
+        (⟨1, by decide⟩ : Fin (2 + 1)) : ℕ) =
       ((toSimplexCategory.map (standardσ [1] (m₁ := 2) (m₂ := 1) (by decide))).toOrderHom
-          (⟨1, by decide⟩ : Fin (2 + 1)) : ℕ) =
-        ((toSimplexCategory.map (standardσ [1] (m₁ := 2) (m₂ := 1) (by decide))).toOrderHom
-          (⟨2, by decide⟩ : Fin (2 + 1)) : ℕ) :=
-  mem_isAdmissible_iff (L := [1]) (m₂ := 1) (m₁ := 2)
-    (IsAdmissible.singleton (by decide)) (by decide) 1 (by decide)
+        (⟨2, by decide⟩ : Fin (2 + 1)) : ℕ) := by
+  have h := (mem_standardσ_iff (L := [1]) (m := 1) (n := 2) (IsAdmissible.singleton (by decide))
+    (by decide) ⟨1, by decide⟩).mp (by decide : (1 : ℕ) ∈ [1])
+  simpa using h
 
 /-- The criterion rejects the index `0` of `[1]`: the order map moves there, so the index is not an
 entry of the list. -/
@@ -85,14 +86,24 @@ example :
         (⟨0, by decide⟩ : Fin (2 + 1)) : ℕ) ≠
       ((toSimplexCategory.map (standardσ [1] (m₁ := 2) (m₂ := 1) (by decide))).toOrderHom
         (⟨1, by decide⟩ : Fin (2 + 1)) : ℕ) := by
-  have h := (mem_isAdmissible_iff (L := [1]) (m₂ := 1) (m₁ := 2)
-    (IsAdmissible.singleton (by decide)) (by decide) 0 (by decide)).not
+  have h := (mem_standardσ_iff (L := [1]) (m := 1) (n := 2) (IsAdmissible.singleton (by decide))
+    (by decide) ⟨0, by decide⟩).not
   simpa using h
+
+/-! ### Injectivity of the normal form -/
+
+/-- Two admissible lists of the same length with different entries give different normal forms. -/
+example : standardσ (m₁ := 2) (m₂ := 1) [0] (by decide) ≠
+    standardσ (m₁ := 2) (m₂ := 1) [1] (by decide) := by
+  intro h
+  have := (standardσ_injective (L := [0]) (L' := [1]) (IsAdmissible.singleton (by decide))
+    (IsAdmissible.singleton (by decide)) (by decide) (by decide)).mp h
+  simp at this
 
 /-! ### The checked domain -/
 
 /-- `[1]` is not `0`-admissible, so the checked evaluation is unavailable there: the raw recursion
-would still compute, but no `standardσ` membership statement applies. -/
+would still compute, but no `standardσ` statement applies. -/
 example : ¬ IsAdmissible 0 [1] := by
   rw [isAdmissible_singleton_iff]
   decide
