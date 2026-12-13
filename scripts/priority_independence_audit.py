@@ -65,6 +65,7 @@ AUDIT_INPUTS = (
     "Mathlib/Lean/Elab/PriorityIndependent/ExplicitTheorems.lean",
     "Mathlib/Lean/Elab/PriorityIndependent/Inductives.lean",
     "Mathlib/Lean/Elab/PriorityIndependent/NativeApplications.lean",
+    "Mathlib/Lean/Elab/PriorityIndependent/Nonzero.lean",
     "Mathlib/Lean/Elab/PriorityIndependent/Opens.lean",
     "Mathlib/Lean/Elab/PriorityIndependent/Options.lean",
     "Mathlib/Lean/Elab/PriorityIndependent/Parser.lean",

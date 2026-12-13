@@ -10,6 +10,7 @@ public meta import Lean.Meta.Tactic.Simp.Attr
 public meta import Lean.Meta.Tactic.Simp.Simproc
 public meta import Lean.Meta.Tactic.Simp.SimpTheorems
 public meta import Lean.Meta.Tactic.Grind.Attr
+meta import Mathlib.Lean.Elab.PriorityIndependent.Nonzero
 meta import Lean.Elab.Declaration
 meta import Lean.Elab.MacroRules
 meta import Lean.Elab.Mixfix
@@ -817,5 +818,111 @@ def checkedScopedNotationOutputs? (input : Parser.InputContext) (before after : 
     guard (← knownParserHooks)
     let receipt ← checkNotationDelta input before after stx obs ns target leading
     pure receipt : OptionT IO (Array Name)).run
+
+/-- Extend `checked_nonzero` by applying the reverse implications of explicit lemmas. -/
+syntax (name := nonzeroIffCommand) "explicit_nonzero_iff_rules " ident,+ : command
+
+private def isZeroLiteral (e : Expr) : Bool :=
+  e.isAppOfArity ``OfNat.ofNat 3 && e.appFn!.appArg! == mkRawNatLit 0 &&
+    e.appArg!.isAppOfArity ``Zero.toOfNat0 2
+
+private def nonzeroRules? (env : Environment) (stx : Syntax) :
+    Option (Name × Expr) := do
+  guard <| stx.isOfKind ``nonzeroIffCommand && stx.getNumArgs == 2 &&
+    stx[0].isToken "explicit_nonzero_iff_rules" && (stx[0].getHeadInfo matches .original ..) &&
+    commandDispatch env stx.getKind
+      `Mathlib.Elab.PriorityIndependent.Attributes.elabNonzeroIffRules false
+  let some cat := Parser.getParserCategory? env `command | none
+  guard <| cat.tables.leadingParsers.isEmpty && cat.tables.trailingParsers.isEmpty &&
+    (cat.tables.leadingTable.getD `explicit_nonzero_iff_rules []).length == 1 &&
+    (Parser.getParserCategory? env `tactic).any (·.kinds.contains `checkedNonzero)
+  for (key, parsers) in cat.tables.trailingTable do
+    guard <| key == `in && parsers.length == 1
+  guard <| stx[1].isOfKind nullKind && stx[1].getNumArgs % 2 == 1
+  for token in stx[1].getArgs, i in [:stx[1].getNumArgs] do
+    if i % 2 == 1 then guard (token.isToken "," && (token.getHeadInfo matches .original ..))
+  let names ← stx[1].getSepArgs.mapM fun arg => do
+    let .ident (.original ..) raw id [] := arg | none
+    guard <| !id.hasMacroScopes && !isPrivateName id && raw.toString == id.toString
+    let some decl := env.find? id | none
+    guard (wasOriginallyTheorem env id)
+    guard ((env.setExporting true).contains id)
+    let (result, premise) ← decl.type.getForallBody.iff?
+    guard <| result.isAppOfArity ``Ne 3 && premise.isAppOfArity ``Ne 3 &&
+      isZeroLiteral result.appArg! && isZeroLiteral premise.appArg!
+    -- The recursive goal concerns the input, a strict subterm of the mapped expression.
+    let input := premise.appFn!.appArg!
+    let mapped := result.appFn!.appArg!
+    guard <| input.isBVar && mapped.isApp && mapped.getAppFn.isConst && mapped.appArg! == input
+    pure id
+  guard <| !names.isEmpty && names.toList.eraseDups == names.toList
+  let suggestion := `_aux ++ env.mainModule ++ `_ ++ `macroRules ++ `checkedNonzero
+  let stem := String.intercalate "_" (suggestion.components.map (·.toString (escape := false)))
+  let gen := DeclNameGenerator.ofPrefix .anonymous
+  let (output, _) := gen.mkUniqueName (env.setExporting true) (Name.mkSimple stem)
+  return (output, mkApp (mkConst ``nonzeroIffRules) (toExpr names.toList))
+
+private initialize stockMacro : AttributeImpl ← getBuiltinAttributeImpl `macro
+
+private def nonzeroOutputs? (before after : Environment) (stx : Syntax) :
+    Option (Array Name) := do
+  let (name, value) ← nonzeroRules? before stx
+  let .ok delta := Producer.observe stx before after | none
+  guard <| delta.outputs == #[name] && [before, after].all fun env =>
+    (getAttributeImpl env `macro).toOption.any (sameImplementation stockMacro)
+  let some (.defnInfo d) := after.checked.get.find? name | none
+  guard <| !before.contains name && d.levelParams.isEmpty && d.type.isConstOf ``Macro &&
+    d.safety == .safe && d.hints == .regular (getMaxHeight before value + 1) &&
+    d.value.equal value && isMarkedMeta after name && (after.setExporting true).contains name
+  let entries := fun env => (macroAttribute.ext.ext.getState (asyncMode := .local) env).newEntries
+  let some [.global entry] := entriesAdded keyedEntry (entries before) (entries after) | none
+  let active := fun env =>
+    (macroAttribute.getEntries env `checkedNonzero).map (·.declName)
+  guard <| entry.key == `checkedNonzero && entry.declName == name &&
+    active after == name :: active before
+  return #[name]
+
+/-- Compile and register a fixed tactic template, with the theorem names supplied explicitly. -/
+@[command_elab nonzeroIffCommand]
+def elabNonzeroIffRules : Command.CommandElab := fun stx => do
+  let env ← getEnv
+  let scope ← Command.getScope
+  let some (name, value) := nonzeroRules? env stx |
+    throwError "expected distinct public equivalences for checked_nonzero"
+  let .ok attr := getAttributeImpl env `macro | throwError "missing macro attribute"
+  unless scope.isPublic && scope.currNamespace.isAnonymous &&
+      sameImplementation attr stockMacro do throwError "expected global macro registration"
+  let saved ← get
+  try
+    let opts := debug.skipKernelTC.set (Elab.async.set (← getOptions) false) false
+    Command.liftCoreM <| withOptions (fun _ => opts) <| withExporting (isExporting := true) do
+      let decl := Declaration.defnDecl {
+        name, levelParams := [], type := mkConst ``Macro, value
+        safety := .safe, hints := .regular (getMaxHeight env value + 1) }
+      addAndCompile decl (markMeta := true)
+      Attribute.add name `macro (← `(attr| macro $(mkIdent `checkedNonzero))).raw .global
+    unless (nonzeroOutputs? env (← getEnv) stx).isSome do
+      throwError "inconsistent checked_nonzero registration"
+  catch ex =>
+    set saved
+    throw ex
+
+/-- Verify the authored nonzero rule, the compiled macro and its global registration.
+The receipt is for this command only and does not certify any later tactic invocation. -/
+def verifiedNonzeroRules? (input : Parser.InputContext) (before after : Command.State)
+    (stx : Syntax) : Option (Array Name) := do
+  guard <| stx.isOfKind ``nonzeroIffCommand && after.infoState.enabled &&
+    (Producer.commandErrors after).isEmpty
+  let scope ← before.scopes.head?
+  let pmctx : Parser.ParserModuleContext :=
+    ⟨before.env, scope.opts, scope.currNamespace, scope.openDecls⟩
+  guard <| scope.isPublic && scope.currNamespace.isAnonymous &&
+    before.scopes.length == after.scopes.length &&
+    (before.scopes.zip after.scopes).all (fun (a, b) => sameScope a b) &&
+    written input stx[0] "explicit_nonzero_iff_rules" &&
+    (stx[1].getSepArgs.all fun id => (sourceId? input id).isSome) &&
+    Producer.uniqueLeadingParse input pmctx `command stx &&
+    after.infoState.trees.any (commandEvent input before.env scope stx ``elabNonzeroIffRules)
+  nonzeroOutputs? before.env after.env stx
 
 end Mathlib.Elab.PriorityIndependent.Attributes

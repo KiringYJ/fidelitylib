@@ -601,6 +601,8 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
       if keys.all (·.site == obs.site) then
         some ("The checked translation determines its anonymous dual theorem.", keys.map (·.declName))
       else none
+    else if let some names := Attributes.verifiedNonzeroRules? ctx state afterState stx then
+      some ("The named equivalences determine the registered nonzero tactic.", names)
     else if let some names := notationNames then
       some ("The scoped notation determines its parser, macro and unexpander.", names)
     else if let some names := generatedSimps then
