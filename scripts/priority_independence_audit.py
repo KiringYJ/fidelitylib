@@ -88,6 +88,9 @@ FIRST_WAVE = tuple(
         "Order.Filter.Basic",
         "Data.Fintype.Basic",
         "Topology.UniformSpace.UniformConvergenceTopology",
+        # Keep both parts split from Measure.Basic in the same acceptance scope.
+        "MeasureTheory.Measure.Union",
+        "MeasureTheory.Measure.Difference",
         "MeasureTheory.Measure.Basic",
         "Analysis.Normed.Field.Basic",
         "CategoryTheory.Functor.Basic",
@@ -746,7 +749,7 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group(required=True)
-    scope.add_argument("--first-wave", action="store_true", help="select the 14 modules of #271")
+    scope.add_argument("--first-wave", action="store_true", help="select #271 and its split modules")
     scope.add_argument("--path", action="append", help="select a tracked Lean path (repeatable)")
     scope.add_argument("--all", action="store_true", help="select the entire tracked worklist")
     scope.add_argument("--inventory-only", action="store_true", help="print the tracked Lake worklist")
