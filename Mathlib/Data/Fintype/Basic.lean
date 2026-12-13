@@ -859,23 +859,84 @@ namespace Multiset
 
 variable [Fintype α] [Fintype β]
 
+explicit_theorem
 @[simp]
-theorem count_univ [DecidableEq α] (a : α) : count a Finset.univ.val = 1 :=
-  count_eq_one_of_mem Finset.univ.nodup (Finset.mem_univ _)
+count_univ.{u_1} {α : Type u_1}
+    [_ as inst : Fintype.{u_1} α]
+    [_ as inst' : DecidableEq.{(u_1 + 1)} α]
+    (a : α)
+    let univ := Finset.univ.{u_1} α inst; :
+    Eq.{1} Nat (Multiset.count.{u_1} α inst' a (Finset.val.{u_1} α univ))
+      (OfNat.ofNat.{0} Nat 1 (instOfNatNat 1)) :=
+  Multiset.count_eq_one_of_mem.{u_1} α inst' a (Finset.val.{u_1} α univ) (Finset.nodup.{u_1} α univ)
+    (Finset.mem_univ.{u_1} α inst a)
+end_theorem
 
-@[simp]
-theorem map_univ_val_equiv (e : α ≃ β) :
-    map e univ.val = univ.val := by
-  rw [← congr_arg Finset.val (Finset.map_univ_equiv e), Finset.map_val, Equiv.coe_toEmbedding]
+explicit_theorem @[simp]
+map_univ_val_equiv.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    [_ as source : Fintype.{u_1} α] [_ as target : Fintype.{u_2} β]
+    (e : Equiv.{(u_1 + 1), (u_2 + 1)} α β)
+    let equiv := Equiv.{(u_1 + 1), (u_2 + 1)} α β;
+    let apply := DFunLike.coe.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)}
+      equiv α (fun x : α => β)
+      (EquivLike.toFunLike.{(max (u_1 + 1) (u_2 + 1)), (u_1 + 1), (u_2 + 1)}
+        equiv α β (Equiv.instEquivLike.{(u_1 + 1), (u_2 + 1)} α β)) e;
+    let sourceSet := Finset.univ.{u_1} α source;
+    let targetSet := Finset.univ.{u_2} β target;
+    let embedding := Equiv.toEmbedding.{(u_1 + 1), (u_2 + 1)} α β e;
+    let mapped := Finset.map.{u_1, u_2} α β embedding sourceSet;
+    let val := Finset.val.{u_2} β; :
+    Eq.{(u_2 + 1)} (Multiset.{u_2} β)
+      (Multiset.map.{u_2, u_1} α β apply (Finset.val.{u_1} α sourceSet)) (val targetSet) :=
+  congrArg.{(u_2 + 1), (u_2 + 1)} (Finset.{u_2} β) (Multiset.{u_2} β) mapped targetSet val
+    (Finset.map_univ_equiv.{u_2, u_1} β α target source e)
+end_theorem
 
+explicit_theorem
 /-- For functions on finite sets, they are bijections iff they map universes into universes. -/
 @[simp]
-theorem bijective_iff_map_univ_eq_univ (f : α → β) :
-    f.Bijective ↔ map f (Finset.univ : Finset α).val = univ.val :=
-  ⟨fun bij ↦ congr_arg (·.val) (map_univ_equiv <| Equiv.ofBijective f bij),
-    fun eq ↦ ⟨
-      fun a₁ a₂ ↦ inj_on_of_nodup_map (eq.symm ▸ univ.nodup) _ (mem_univ a₁) _ (mem_univ a₂),
-      fun b ↦ have ⟨a, _, h⟩ := mem_map.mp (eq.symm ▸ mem_univ_val b); ⟨a, h⟩⟩⟩
+bijective_iff_map_univ_eq_univ.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+    [_ as source : Fintype.{u_1} α] [_ as target : Fintype.{u_2} β] (f : α → β)
+    let bijective := Function.Bijective.{(u_1 + 1), (u_2 + 1)} α β f;
+    let injective := Function.Injective.{(u_1 + 1), (u_2 + 1)} α β f;
+    let surjective := Function.Surjective.{(u_1 + 1), (u_2 + 1)} α β f;
+    let values := Finset.val.{u_1} α (Finset.univ.{u_1} α source);
+    let univ := Finset.univ.{u_2} β target;
+    let elems := Finset.val.{u_2} β univ;
+    let multisets := Multiset.{u_2} β;
+    let mapped := Multiset.map.{u_2, u_1} α β f values;
+    let equality := Eq.{(u_2 + 1)} multisets mapped elems;
+    let nodup := Multiset.Nodup.{u_2} β;
+    let contains := Membership.mem.{u_1, u_1} α (Multiset.{u_1} α)
+      (Multiset.instMembership.{u_1} α) values;
+    let present := Finset.mem_univ_val.{u_1} α source;
+    let mem := Membership.mem.{u_2, u_2} β multisets (Multiset.instMembership.{u_2} β);
+    let hits := fun b : β => fun a : α => Eq.{(u_2 + 1)} β (f a) b;
+    let witness := fun b : β => fun a : α => And (contains a) (hits b a);
+    let exists := Exists.{(u_1 + 1)} α;
+    let distinct := fun h : equality =>
+      Eq.subst.{(u_2 + 1)} multisets nodup elems mapped
+        (Eq.symm.{(u_2 + 1)} multisets mapped elems h) (Finset.nodup.{u_2} β univ);
+    let covers := fun h : equality => fun b : β =>
+      Eq.subst.{(u_2 + 1)} multisets (fun s : multisets => mem s b) elems mapped
+        (Eq.symm.{(u_2 + 1)} multisets mapped elems h) (Finset.mem_univ_val.{u_2} β target b); :
+    Iff bijective equality :=
+  Iff.intro bijective equality
+    (fun bij : bijective =>
+      Multiset.map_univ_val_equiv.{u_1, u_2} α β source target
+        (Equiv.ofBijective.{(u_1 + 1), (u_2 + 1)} α β f bij))
+    (fun h : equality =>
+      And.intro injective surjective
+        (fun a : α => fun a' : α =>
+          Multiset.inj_on_of_nodup_map.{u_2, u_1} α β f values (distinct h) a (present a)
+            a' (present a'))
+        (fun b : β =>
+          Iff.mp (exists (witness b)) (exists (hits b))
+            (exists_congr.{(u_1 + 1)} α (witness b) (hits b) (fun a : α =>
+              and_iff_right (contains a) (hits b a) (present a)))
+            (Iff.mp (mem mapped b) (exists (witness b))
+              (Multiset.mem_map.{u_2, u_1} α β f b values) (covers h b))))
+end_theorem
 
 end Multiset
 
