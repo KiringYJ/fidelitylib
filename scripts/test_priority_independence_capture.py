@@ -199,7 +199,8 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
 
     def test_generated_size_numerals_see_the_original_instance_scope(self) -> None:
         source = (
-            "module\nimport Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems\n"
+            "module\nimport Mathlib.Algebra.Group.Pi.Basic\n"
+            "import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems\n"
             "public section\nuniverse u\n"
             "structure Before (α : Type u) where\n"
             "  apply : field_type% (α) [] .{u} α → α end_field\n"
@@ -209,6 +210,11 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
             "end\n"
             "structure After (α : Type u) where\n"
             "  apply : field_type% (α) [] .{u} α → α end_field\n"
+            "structure Family (α : Type u)\n"
+            "    (family : field_type% (α) [] .{u} α → Prop end_field) where\n"
+            "  apply : field_type% (α family) [] .{u} α → α end_field\n"
+            "structure UncheckedFamily (α : Type u) (family : α → Prop) where\n"
+            "  apply : field_type% (α family) [] .{u} α → α end_field\n"
             "class FieldGate (n : Nat) where\n  value : Bool\n"
             "local instance (priority := 1) alternative [FieldGate 0] : OfNat Nat 1 := ⟨Nat.zero⟩\n"
             "structure Conditional (α : Type u) where\n"
@@ -227,10 +233,14 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
                                          "options": {}, "dynlibs": [], "plugins": []}), encoding="utf-8")
             report = self.replay(file, setup, directory / "report.json")
         self.assertEqual(report["errors"], [])
+        outputs = {item["declaration"]: item["command"] for item in report["producers"]}
+        coverage = {item["key"]: item["coverage"] for item in report["command_verdicts"]}
+        self.assertEqual(coverage[outputs["Family"]], "sites")
+        self.assertEqual(coverage[outputs["UncheckedFamily"]], "unknown")
         rows = [site for site in report["sites"] if site["kind"] == "generated-sizeof-numeral"]
         self.assertEqual([site["outcome"] for site in rows],
-                         ["accepted"] * 2 + ["ambiguous"] * 2 + ["accepted"] * 2 + ["ambiguous"] * 4)
-        for i, name in enumerate(("Before", "Contested", "After", "Conditional", "Raised")):
+                         ["accepted"] * 2 + ["ambiguous"] * 2 + ["accepted"] * 4 + ["ambiguous"] * 4)
+        for i, name in enumerate(("Before", "Contested", "After", "Family", "Conditional", "Raised")):
             for j, suffix in enumerate(("._sizeOf_1", ".mk.sizeOf_spec")):
                 row = rows[2 * i + j]
                 self.assertEqual(row["producer"], f'{row["command"]}/{name}{suffix}')

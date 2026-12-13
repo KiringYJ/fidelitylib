@@ -599,7 +599,7 @@ private def structureModifiers (input : Parser.InputContext) (pmctx : Parser.Par
         impl.applicationTime == .beforeElaboration do return false
   return true
 
-private structure ClassParams where
+private structure StructureParams where
   names : Array Name := #[]
   values : Array Expr := #[]
   carriers : NameMap (Expr × Level) := {}
@@ -617,12 +617,15 @@ private def anonymousInstanceBinder (name : Name) (stx : Syntax) : Bool :=
     stx[0].isToken "[" && stx[3].isToken "]" && name.hasMacroScopes &&
     name.eraseMacroScopes == `inst
 
-private def writtenCarrierLevel? (input : Parser.InputContext) (env : Environment)
-    (scope : Command.Scope) (name : Name) (type : Expr) (binder : Syntax) : Option Name := do
+private def writtenParameterType? (input : Parser.InputContext) (name : Name)
+    (binder : Syntax) : Option Syntax := do
   guard <| namedBinderInfo? binder == some .default && binder[1].getNumArgs == 1 &&
     binder[2].getNumArgs == 2 && binder[2][0].isToken ":" &&
     sourceName? input binder[1][0] == some name
-  let sort := binder[2][1]
+  return binder[2][1]
+
+private def writtenCarrierLevel? (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope) (type : Expr) (sort : Syntax) : Option Name := do
   guard <| sort.isOfKind ``Parser.Term.type && (sortHandler? env sort).isSome &&
     sort[1].getNumArgs == 1
   let level ← writtenLevel? input env scope sort[1][0] ")"
@@ -641,12 +644,13 @@ private def closedInstanceType? (env : Environment) (levels : List Name)
 
 -- The fresh placeholders are never unified. They serve only to compare the two written
 -- telescopes with the kernel's parameter and constructor types, including dependencies.
-private def classParams? (input : Parser.InputContext) (env : Environment) (scope : Command.Scope)
+private def structureParams? (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope)
     (binders : Array Syntax) (ind : InductiveVal) (ctor : ConstructorVal) :
-    Option ClassParams := do
+    Option StructureParams := do
   guard <| binders.size == ind.numParams && ind.levelParams == ctor.levelParams
   let mut cls := ind.type
-  let mut params : ClassParams := { ctorBody := ctor.type }
+  let mut params : StructureParams := { ctorBody := ctor.type }
   for b in binders do
     let .forallE n ty body bi := cls | none
     let .forallE _ cty cbody _ := params.ctorBody | none
@@ -661,8 +665,14 @@ private def classParams? (input : Parser.InputContext) (env : Environment) (scop
       guard <| ty.equal expected
     else
       guard <| bi == .default && !params.names.contains n
-      let level ← writtenCarrierLevel? input env scope n ty b
-      params := { params with carriers := params.carriers.insert n (x, .param level) }
+      let written ← writtenParameterType? input n b
+      if written.isOfKind ``ExplicitTheorems.explicitFieldType then
+        guard written[5].isNone
+        let (levels, expected) ← sourceFieldType? env params.names params.values #[] written
+        guard <| levels.all ind.levelParams.contains && ty.equal expected
+      else
+        let level ← writtenCarrierLevel? input env scope ty written
+        params := { params with carriers := params.carriers.insert n (x, .param level) }
     cls := body.instantiate1 x
     params := { params with
       names := params.names.push n
@@ -674,7 +684,7 @@ private def classParams? (input : Parser.InputContext) (env : Environment) (scop
 -- A projection may change the visibility of a class parameter, but may not introduce
 -- more arguments or defaults here. The field expression supplies the whole domain.
 private def checkedField? (input : Parser.InputContext) (env after : Environment) (owner : Name)
-    (params : ClassParams) (fields : Array (Name × Expr)) (field : Syntax) :
+    (params : StructureParams) (fields : Array (Name × Expr)) (field : Syntax) :
     Option (Name × Expr) := do
   guard <| field.isOfKind ``Parser.Command.structSimpleBinder && field.getNumArgs == 4
   let modifiers := field[0]
@@ -743,7 +753,7 @@ private def classResultMatches (input : Parser.InputContext) (env : Environment)
       (Term.termElabAttribute.getEntries env kind).map (·.declName) == [`Lean.Elab.Term.elabProp]
 
 private def parentType? (input : Parser.InputContext) (env : Environment) (scope : Command.Scope)
-    (params : ClassParams) (stx : Syntax) : Option Expr := do
+    (params : StructureParams) (stx : Syntax) : Option Expr := do
   if stx.isOfKind ``ExplicitTheorems.explicitFieldType then
     return (← sourceFieldType? env params.names params.values #[] stx).2
   return (← explicitClassApp input env scope params.carriers params.names stx).1
@@ -751,8 +761,8 @@ private def parentType? (input : Parser.InputContext) (env : Environment) (scope
 -- A copied parent has no single constructor binder. Its independently checked projection
 -- reconstructs all of its fields. Check that its result is precisely the written parent,
 -- with the child's parameters in the correct positions, before admitting any copied field.
-private def parentProjectionMatches (env : Environment) (ind : InductiveVal) (params : ClassParams)
-    (parent : StructureParentInfo) (expected : Expr) : Bool := Id.run do
+private def parentProjectionMatches (env : Environment) (ind : InductiveVal)
+    (params : StructureParams) (parent : StructureParentInfo) (expected : Expr) : Bool := Id.run do
   let some ci := env.checked.get.find? parent.projFn | return false
   unless ci.levelParams == ind.levelParams do return false
   let mut ty := ci.type
@@ -799,7 +809,7 @@ def checkedStructureOutputs? (input : Parser.InputContext) (before after : Comma
   let some (.ctorInfo ctor) := after.env.checked.get.find? (name ++ `mk) | none
   guard <| ind.ctors == [ctor.name] && !ind.isRec && ind.numIndices == 0 &&
     classResultMatches input env scope decl[2][1] ind
-  let params ← classParams? input env scope decl[2][0].getArgs ind ctor
+  let params ← structureParams? input env scope decl[2][0].getArgs ind ctor
   let info ← getStructureInfo? after.env name
   let bases ← if decl[3].isNone then pure #[] else do
     let #[parents] := decl[3].getArgs | none
@@ -881,7 +891,8 @@ private def predicateParams? (input : Parser.InputContext) (env : Environment)
       guard <| domain.equal expected
     else
       guard <| mode == .default && !params.names.contains name
-      discard <| writtenCarrierLevel? input env scope name domain binder
+      let written ← writtenParameterType? input name binder
+      discard <| writtenCarrierLevel? input env scope domain written
     let x := mkFVar ⟨.num `param params.values.size⟩
     params := {
       names := params.names.push name

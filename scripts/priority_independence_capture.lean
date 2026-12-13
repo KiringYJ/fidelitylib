@@ -136,7 +136,9 @@ private def definitionSite? (stx : Syntax) (before after : Environment)
 
 -- Reopen the local SizeOf dictionaries retained in the verified size function.
 -- The acceptance route admits only unindexed structures, so the last argument is
--- the major premise, preceded by the size dictionaries for the type parameters.
+-- the major premise, preceded by the size dictionaries for the parameters.
+-- A parameter can produce a type only after application, so its dictionary
+-- can itself take arguments.
 private def withSizeParams (sizeType : Expr) (params : Array Expr)
     (k : MetaM α) : MetaM α := do
   let mut rest := sizeType
@@ -147,7 +149,9 @@ private def withSizeParams (sizeType : Expr) (params : Array Expr)
   Meta.forallBoundedTelescope rest count fun locals body => do
     unless body.isForall && body.bindingBody!.isConstOf ``Nat do failure
     for x in locals do
-      unless (← Meta.inferType x).isAppOf ``SizeOf do failure
+      let decl ← x.fvarId!.getDecl
+      unless decl.binderInfo.isInstImplicit &&
+          decl.type.getForallBody.isAppOfArity ``SizeOf 1 do failure
     k
 
 -- The native size function opens *two* minor telescopes before building the
