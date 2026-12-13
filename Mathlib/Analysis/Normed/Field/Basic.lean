@@ -125,33 +125,237 @@ macro_rules | `(tactic| checked_nonzero) => `(tactic|
     | ((with_reducible apply norm_ne_zero_iff.mpr); checked_nonzero)
     | ((with_reducible apply nnnorm_ne_zero_iff.mpr); checked_nonzero))
 
-@[simp]
-theorem norm_div (a b : α) {hb : IsUnit b} : ‖a / b‖ = ‖a‖ / ‖b‖ :=
-  map_div₀ (normHom : α →*₀ ℝ) a b
+-- Keep the type of each mapped unit witness at the public norm and codomain monoid.
+-- This lets rewrite match a caller's proof without unfolding the norm homomorphism.
+explicit_theorem @[simp]
+norm_div.{u_1} {α : Type u_1}
+    [_ as nring : NormedDivisionRing.{u_1} α]
+    (a : α) (b : α)
+    let division := NormedDivisionRing.toDivisionRing.{u_1} α nring;
+    let ring := DivisionRing.toRing.{u_1} α division;
+    let monoid := Semiring.toMonoid.{u_1} α (Ring.toSemiring.{u_1} α ring);
+    {hb : IsUnit.{u_1} α monoid b}
+    let normed := NormedDivisionRing.toNormedRing.{u_1} α nring;
+    let targetOps := instMulZeroOneClassOfSemiring.{0} Real Real.semiring;
+    let norm := Norm.norm.{u_1} α (NormedDivisionRing.toNorm.{u_1} α nring);
+    let group := DivisionRing.toGroupWithZero.{0} Real Real.instDivisionRing;
+    let seminormed := NormedRing.toSeminormedRing.{u_1} α normed;
+    let sourceOps :=
+      instMulZeroOneClassOfSemiring.{u_1} α
+        (Ring.toSemiring.{u_1} α (SeminormedRing.toRing.{u_1} α seminormed));
+    let map := normHom.{u_1} α seminormed
+      (NormedDivisionRing.to_normOneClass.{u_1} α nring)
+      (NormedDivisionRing.toNormMulClass.{u_1} α nring);
+    let hom := MonoidWithZeroHom.{u_1, 0} α Real sourceOps targetOps;
+    let like := MonoidWithZeroHom.funLike.{u_1, 0} α Real sourceOps targetOps;
+    let preserves :=
+      MonoidWithZeroHomClass.toMonoidHomClass.{u_1, u_1, 0} hom α Real sourceOps targetOps like
+        (MonoidWithZeroHom.monoidWithZeroHomClass.{u_1, 0} α Real sourceOps targetOps); :
+    Eq.{1} Real (norm (Checked.div.{u_1} α monoid a b hb))
+      (Checked.div.{0} Real Real.instMonoid (norm a) (norm b)
+        (id.{0} (IsUnit.{0} Real Real.instMonoid (norm b))
+          (IsUnit.map.{u_1, u_1, 0} hom α Real like monoid
+            Real.instMonoid preserves map b hb))) :=
+  map_div₀.{u_1, 0, u_1} α Real hom monoid group like preserves map a b hb
+end_theorem
 
-@[simp]
-theorem nnnorm_div (a b : α) {hb : IsUnit b} : ‖a / b‖₊ = ‖a‖₊ / ‖b‖₊ :=
-  map_div₀ (nnnormHom : α →*₀ ℝ≥0) a b
+explicit_theorem @[simp]
+nnnorm_div.{u_1} {α : Type u_1}
+    [_ as nring : NormedDivisionRing.{u_1} α]
+    (a : α) (b : α)
+    let division := NormedDivisionRing.toDivisionRing.{u_1} α nring;
+    let ring := DivisionRing.toRing.{u_1} α division;
+    let monoid := Semiring.toMonoid.{u_1} α (Ring.toSemiring.{u_1} α ring);
+    {hb : IsUnit.{u_1} α monoid b}
+    let normed := NormedDivisionRing.toNormedRing.{u_1} α nring;
+    let targetOps := instMulZeroOneClassOfSemiring.{0} NNReal NNReal.instSemiring;
+    let seminormed := NormedRing.toSeminormedRing.{u_1} α normed;
+    let group :=
+      DivisionSemiring.toGroupWithZero.{0} NNReal
+        (Semifield.toDivisionSemiring.{0} NNReal NNReal.instSemifield);
+    let sourceOps :=
+      instMulZeroOneClassOfSemiring.{u_1} α
+        (Ring.toSemiring.{u_1} α (SeminormedRing.toRing.{u_1} α seminormed));
+    let map := nnnormHom.{u_1} α seminormed
+      (NormedDivisionRing.to_normOneClass.{u_1} α nring)
+      (NormedDivisionRing.toNormMulClass.{u_1} α nring);
+    let addGroup :=
+      NonUnitalSeminormedRing.toSeminormedAddCommGroup.{u_1} α
+        (NonUnitalNormedRing.toNonUnitalSeminormedRing.{u_1} α
+          (NormedRing.toNonUnitalNormedRing.{u_1} α normed));
+    let hom := MonoidWithZeroHom.{u_1, 0} α NNReal sourceOps targetOps;
+    let like := MonoidWithZeroHom.funLike.{u_1, 0} α NNReal sourceOps targetOps;
+    let nnnorm :=
+      NNNorm.nnnorm.{u_1} α
+        (SeminormedAddGroup.toNNNorm.{u_1} α
+          (SeminormedAddCommGroup.toSeminormedAddGroup.{u_1} α addGroup));
+    let preserves :=
+      MonoidWithZeroHomClass.toMonoidHomClass.{u_1, u_1, 0} hom α NNReal sourceOps targetOps like
+        (MonoidWithZeroHom.monoidWithZeroHomClass.{u_1, 0} α NNReal sourceOps targetOps); :
+    Eq.{1} NNReal (nnnorm (Checked.div.{u_1} α monoid a b hb))
+      (Checked.div.{0} NNReal (Semiring.toMonoid.{0} NNReal NNReal.instSemiring) (nnnorm a)
+        (nnnorm b)
+        (id.{0} (IsUnit.{0} NNReal (Semiring.toMonoid.{0} NNReal NNReal.instSemiring) (nnnorm b))
+          (IsUnit.map.{u_1, u_1, 0} hom α NNReal like monoid
+            (Semiring.toMonoid.{0} NNReal NNReal.instSemiring) preserves map b hb))) :=
+  map_div₀.{u_1, 0, u_1} α NNReal hom monoid group like preserves map a b hb
+end_theorem
 
-@[simp]
-theorem norm_inv (a : α) {ha : IsUnit a} : ‖a⁻¹‖ = ‖a‖⁻¹ :=
-  map_inv₀ (normHom : α →*₀ ℝ) a
+explicit_theorem @[simp]
+norm_inv.{u_1} {α : Type u_1}
+    [_ as nring : NormedDivisionRing.{u_1} α]
+    (a : α)
+    let division := NormedDivisionRing.toDivisionRing.{u_1} α nring;
+    let ring := DivisionRing.toRing.{u_1} α division;
+    let monoid := Semiring.toMonoid.{u_1} α (Ring.toSemiring.{u_1} α ring);
+    {ha : IsUnit.{u_1} α monoid a}
+    let normed := NormedDivisionRing.toNormedRing.{u_1} α nring;
+    let targetOps := instMulZeroOneClassOfSemiring.{0} Real Real.semiring;
+    let norm := Norm.norm.{u_1} α (NormedDivisionRing.toNorm.{u_1} α nring);
+    let group := DivisionRing.toGroupWithZero.{0} Real Real.instDivisionRing;
+    let seminormed := NormedRing.toSeminormedRing.{u_1} α normed;
+    let sourceOps :=
+      instMulZeroOneClassOfSemiring.{u_1} α
+        (Ring.toSemiring.{u_1} α (SeminormedRing.toRing.{u_1} α seminormed));
+    let map := normHom.{u_1} α seminormed
+      (NormedDivisionRing.to_normOneClass.{u_1} α nring)
+      (NormedDivisionRing.toNormMulClass.{u_1} α nring);
+    let hom := MonoidWithZeroHom.{u_1, 0} α Real sourceOps targetOps;
+    let like := MonoidWithZeroHom.funLike.{u_1, 0} α Real sourceOps targetOps;
+    let preserves :=
+      MonoidWithZeroHomClass.toMonoidHomClass.{u_1, u_1, 0} hom α Real sourceOps targetOps like
+        (MonoidWithZeroHom.monoidWithZeroHomClass.{u_1, 0} α Real sourceOps targetOps); :
+    Eq.{1} Real (norm (Checked.inv.{u_1} α monoid a ha))
+      (Checked.inv.{0} Real Real.instMonoid (norm a)
+        (id.{0} (IsUnit.{0} Real Real.instMonoid (norm a))
+          (IsUnit.map.{u_1, u_1, 0} hom α Real like monoid
+            Real.instMonoid preserves map a ha))) :=
+  map_inv₀.{u_1, 0, u_1} α Real hom monoid group like preserves map a ha
+end_theorem
 
-@[simp]
-theorem nnnorm_inv (a : α) {ha : IsUnit a} : ‖a⁻¹‖₊ = ‖a‖₊⁻¹ :=
-  map_inv₀ (nnnormHom : α →*₀ ℝ≥0) a
+explicit_theorem @[simp]
+nnnorm_inv.{u_1} {α : Type u_1}
+    [_ as nring : NormedDivisionRing.{u_1} α]
+    (a : α)
+    let division := NormedDivisionRing.toDivisionRing.{u_1} α nring;
+    let ring := DivisionRing.toRing.{u_1} α division;
+    let monoid := Semiring.toMonoid.{u_1} α (Ring.toSemiring.{u_1} α ring);
+    {ha : IsUnit.{u_1} α monoid a}
+    let normed := NormedDivisionRing.toNormedRing.{u_1} α nring;
+    let targetOps := instMulZeroOneClassOfSemiring.{0} NNReal NNReal.instSemiring;
+    let seminormed := NormedRing.toSeminormedRing.{u_1} α normed;
+    let group :=
+      DivisionSemiring.toGroupWithZero.{0} NNReal
+        (Semifield.toDivisionSemiring.{0} NNReal NNReal.instSemifield);
+    let sourceOps :=
+      instMulZeroOneClassOfSemiring.{u_1} α
+        (Ring.toSemiring.{u_1} α (SeminormedRing.toRing.{u_1} α seminormed));
+    let map := nnnormHom.{u_1} α seminormed
+      (NormedDivisionRing.to_normOneClass.{u_1} α nring)
+      (NormedDivisionRing.toNormMulClass.{u_1} α nring);
+    let addGroup :=
+      NonUnitalSeminormedRing.toSeminormedAddCommGroup.{u_1} α
+        (NonUnitalNormedRing.toNonUnitalSeminormedRing.{u_1} α
+          (NormedRing.toNonUnitalNormedRing.{u_1} α normed));
+    let hom := MonoidWithZeroHom.{u_1, 0} α NNReal sourceOps targetOps;
+    let like := MonoidWithZeroHom.funLike.{u_1, 0} α NNReal sourceOps targetOps;
+    let nnnorm :=
+      NNNorm.nnnorm.{u_1} α
+        (SeminormedAddGroup.toNNNorm.{u_1} α
+          (SeminormedAddCommGroup.toSeminormedAddGroup.{u_1} α addGroup));
+    let preserves :=
+      MonoidWithZeroHomClass.toMonoidHomClass.{u_1, u_1, 0} hom α NNReal sourceOps targetOps like
+        (MonoidWithZeroHom.monoidWithZeroHomClass.{u_1, 0} α NNReal sourceOps targetOps); :
+    Eq.{1} NNReal (nnnorm (Checked.inv.{u_1} α monoid a ha))
+      (Checked.inv.{0} NNReal (Semiring.toMonoid.{0} NNReal NNReal.instSemiring) (nnnorm a)
+        (id.{0} (IsUnit.{0} NNReal (Semiring.toMonoid.{0} NNReal NNReal.instSemiring) (nnnorm a))
+          (IsUnit.map.{u_1, u_1, 0} hom α NNReal like monoid
+            (Semiring.toMonoid.{0} NNReal NNReal.instSemiring) preserves map a ha))) :=
+  map_inv₀.{u_1, 0, u_1} α NNReal hom monoid group like preserves map a ha
+end_theorem
 
 @[simp]
 lemma enorm_inv {a : α} {ha : IsUnit a} : ‖a⁻¹‖ₑ = ‖a‖ₑ⁻¹ :=
   ENNReal.eq_inv_of_mul_eq_one_left <| by rw [← enorm_mul, inv_mul_cancel₀, enorm_one]
 
-@[simp]
-theorem norm_zpow (a : α) (n : ℤ) {h : n < 0 → IsUnit a} : ‖a ^ n‖ = ‖a‖ ^ n :=
-  map_zpow₀ (normHom : α →*₀ ℝ) a n
+explicit_theorem @[simp]
+norm_zpow.{u_1} {α : Type u_1}
+    [_ as nring : NormedDivisionRing.{u_1} α]
+    (a : α) (n : Int)
+    let lt := LT.lt.{0} Int Int.instLTInt;
+    let zero := OfNat.ofNat.{0} Int 0 (instOfNat 0);
+    let division := NormedDivisionRing.toDivisionRing.{u_1} α nring;
+    let ring := DivisionRing.toRing.{u_1} α division;
+    let monoid := Semiring.toMonoid.{u_1} α (Ring.toSemiring.{u_1} α ring);
+    {h : lt n zero → IsUnit.{u_1} α monoid a}
+    let normed := NormedDivisionRing.toNormedRing.{u_1} α nring;
+    let targetOps := instMulZeroOneClassOfSemiring.{0} Real Real.semiring;
+    let norm := Norm.norm.{u_1} α (NormedDivisionRing.toNorm.{u_1} α nring);
+    let group := DivisionRing.toGroupWithZero.{0} Real Real.instDivisionRing;
+    let seminormed := NormedRing.toSeminormedRing.{u_1} α normed;
+    let sourceOps :=
+      instMulZeroOneClassOfSemiring.{u_1} α
+        (Ring.toSemiring.{u_1} α (SeminormedRing.toRing.{u_1} α seminormed));
+    let map := normHom.{u_1} α seminormed
+      (NormedDivisionRing.to_normOneClass.{u_1} α nring)
+      (NormedDivisionRing.toNormMulClass.{u_1} α nring);
+    let hom := MonoidWithZeroHom.{u_1, 0} α Real sourceOps targetOps;
+    let like := MonoidWithZeroHom.funLike.{u_1, 0} α Real sourceOps targetOps;
+    let preserves :=
+      MonoidWithZeroHomClass.toMonoidHomClass.{u_1, u_1, 0} hom α Real sourceOps targetOps like
+        (MonoidWithZeroHom.monoidWithZeroHomClass.{u_1, 0} α Real sourceOps targetOps); :
+    Eq.{1} Real (norm (Checked.zpow.{u_1} α monoid a n h))
+      (Checked.zpow.{0} Real Real.instMonoid (norm a) n
+        (fun hn : lt n zero =>
+          IsUnit.map.{u_1, u_1, 0} hom α Real like monoid
+            Real.instMonoid
+            preserves map a (h hn))) :=
+  map_zpow₀.{u_1, 0, u_1} α Real hom monoid group like preserves map a n h
+end_theorem
 
-@[simp]
-theorem nnnorm_zpow (a : α) (n : ℤ) {h : n < 0 → IsUnit a} : ‖a ^ n‖₊ = ‖a‖₊ ^ n :=
-  map_zpow₀ (nnnormHom : α →*₀ ℝ≥0) a n
+explicit_theorem @[simp]
+nnnorm_zpow.{u_1} {α : Type u_1}
+    [_ as nring : NormedDivisionRing.{u_1} α]
+    (a : α) (n : Int)
+    let lt := LT.lt.{0} Int Int.instLTInt;
+    let zero := OfNat.ofNat.{0} Int 0 (instOfNat 0);
+    let division := NormedDivisionRing.toDivisionRing.{u_1} α nring;
+    let ring := DivisionRing.toRing.{u_1} α division;
+    let monoid := Semiring.toMonoid.{u_1} α (Ring.toSemiring.{u_1} α ring);
+    {h : lt n zero → IsUnit.{u_1} α monoid a}
+    let normed := NormedDivisionRing.toNormedRing.{u_1} α nring;
+    let targetOps := instMulZeroOneClassOfSemiring.{0} NNReal NNReal.instSemiring;
+    let seminormed := NormedRing.toSeminormedRing.{u_1} α normed;
+    let group :=
+      DivisionSemiring.toGroupWithZero.{0} NNReal
+        (Semifield.toDivisionSemiring.{0} NNReal NNReal.instSemifield);
+    let sourceOps :=
+      instMulZeroOneClassOfSemiring.{u_1} α
+        (Ring.toSemiring.{u_1} α (SeminormedRing.toRing.{u_1} α seminormed));
+    let map := nnnormHom.{u_1} α seminormed
+      (NormedDivisionRing.to_normOneClass.{u_1} α nring)
+      (NormedDivisionRing.toNormMulClass.{u_1} α nring);
+    let addGroup :=
+      NonUnitalSeminormedRing.toSeminormedAddCommGroup.{u_1} α
+        (NonUnitalNormedRing.toNonUnitalSeminormedRing.{u_1} α
+          (NormedRing.toNonUnitalNormedRing.{u_1} α normed));
+    let hom := MonoidWithZeroHom.{u_1, 0} α NNReal sourceOps targetOps;
+    let like := MonoidWithZeroHom.funLike.{u_1, 0} α NNReal sourceOps targetOps;
+    let nnnorm :=
+      NNNorm.nnnorm.{u_1} α
+        (SeminormedAddGroup.toNNNorm.{u_1} α
+          (SeminormedAddCommGroup.toSeminormedAddGroup.{u_1} α addGroup));
+    let preserves :=
+      MonoidWithZeroHomClass.toMonoidHomClass.{u_1, u_1, 0} hom α NNReal sourceOps targetOps like
+        (MonoidWithZeroHom.monoidWithZeroHomClass.{u_1, 0} α NNReal sourceOps targetOps); :
+    Eq.{1} NNReal (nnnorm (Checked.zpow.{u_1} α monoid a n h))
+      (Checked.zpow.{0} NNReal (Semiring.toMonoid.{0} NNReal NNReal.instSemiring) (nnnorm a) n
+        (fun hn : lt n zero =>
+          IsUnit.map.{u_1, u_1, 0} hom α NNReal like monoid
+            (Semiring.toMonoid.{0} NNReal NNReal.instSemiring)
+            preserves map a (h hn))) :=
+  map_zpow₀.{u_1, 0, u_1} α NNReal hom monoid group like preserves map a n h
+end_theorem
 
 theorem dist_inv_inv₀ {z w : α} {hz : IsUnit z} {hw : IsUnit w} :
     dist z⁻¹ w⁻¹ = dist z w / (‖z‖ * ‖w‖) := by
@@ -268,20 +472,108 @@ section Nontrivially
 
 variable (α) [NontriviallyNormedField α]
 
-theorem exists_one_lt_norm : ∃ x : α, 1 < ‖x‖ :=
-  ‹NontriviallyNormedField α›.non_trivial
+explicit_theorem
+exists_one_lt_norm.{u_1} (α : Type u_1)
+    [_ as field : NontriviallyNormedField.{u_1} α] :
+    Exists.{(u_1 + 1)} α
+      (fun x : α =>
+        LT.lt.{0} Real Real.instLT (OfNat.ofNat.{0} Real 1 (One.toOfNat1.{0} Real Real.instOne))
+          (Norm.norm.{u_1} α
+            (NormedField.toNorm.{u_1} α
+              (NontriviallyNormedField.toNormedField.{u_1} α field)) x)) :=
+  NontriviallyNormedField.non_trivial.{u_1} α field
+end_theorem
 
-theorem exists_one_lt_nnnorm : ∃ x : α, 1 < ‖x‖₊ := exists_one_lt_norm α
+explicit_theorem
+exists_one_lt_nnnorm.{u_1} (α : Type u_1)
+    [_ as field : NontriviallyNormedField.{u_1} α]
+    let lt :=
+      LT.lt.{0} NNReal
+        (Preorder.toLT.{0} NNReal (PartialOrder.toPreorder.{0} NNReal NNReal.instPartialOrder));
+    let addGroup :=
+      NonUnitalSeminormedRing.toSeminormedAddCommGroup.{u_1} α
+        (NonUnitalSeminormedCommRing.toNonUnitalSeminormedRing.{u_1} α
+          (SeminormedCommRing.toNonUnitalSeminormedCommRing.{u_1} α
+            (NormedCommRing.toSeminormedCommRing.{u_1} α
+              (NormedField.toNormedCommRing.{u_1} α
+                (NontriviallyNormedField.toNormedField.{u_1} α field)))));
+    let nnnorm :=
+      NNNorm.nnnorm.{u_1} α
+        (SeminormedAddGroup.toNNNorm.{u_1} α
+          (SeminormedAddCommGroup.toSeminormedAddGroup.{u_1} α addGroup)); :
+    Exists.{(u_1 + 1)} α
+      (fun x : α =>
+        lt (OfNat.ofNat.{0} NNReal 1 (One.toOfNat1.{0} NNReal NNReal.instOne)) (nnnorm x)) :=
+  NormedField.exists_one_lt_norm.{u_1} α field
+end_theorem
 
-theorem exists_one_lt_enorm : ∃ x : α, 1 < ‖x‖ₑ :=
-  exists_one_lt_nnnorm α |>.imp fun _ => ENNReal.coe_lt_coe.mpr
+explicit_theorem
+exists_one_lt_enorm.{u_1} (α : Type u_1)
+    [_ as inst : NontriviallyNormedField.{u_1} α]
+    let field := NontriviallyNormedField.toNormedField.{u_1} α inst;
+    let ring := NormedField.toNormedCommRing.{u_1} α field;
+    let lt :=
+      LT.lt.{0} NNReal
+        (Preorder.toLT.{0} NNReal (PartialOrder.toPreorder.{0} NNReal NNReal.instPartialOrder));
+    let lt' :=
+      LT.lt.{0} ENNReal
+        (Preorder.toLT.{0} ENNReal (PartialOrder.toPreorder.{0} ENNReal ENNReal.instPartialOrder));
+    let addGroup :=
+      NonUnitalSeminormedRing.toSeminormedAddCommGroup.{u_1} α
+        (NonUnitalSeminormedCommRing.toNonUnitalSeminormedRing.{u_1} α
+          (SeminormedCommRing.toNonUnitalSeminormedCommRing.{u_1} α
+            (NormedCommRing.toSeminormedCommRing.{u_1} α ring)));
+    let nnnorm :=
+      NNNorm.nnnorm.{u_1} α
+        (SeminormedAddGroup.toNNNorm.{u_1} α
+          (SeminormedAddCommGroup.toSeminormedAddGroup.{u_1} α addGroup));
+    let enorm :=
+      ENorm.enorm.{u_1} α
+        (NNNorm.toENorm.{u_1} α
+          (SeminormedAddGroup.toNNNorm.{u_1} α
+            (SeminormedAddCommGroup.toSeminormedAddGroup.{u_1} α addGroup))); :
+    Exists.{(u_1 + 1)} α
+      (fun x : α =>
+        lt' (OfNat.ofNat.{0} ENNReal 1 (One.toOfNat1.{0} ENNReal ENNReal.instOne)) (enorm x)) :=
+  Exists.imp.{(u_1 + 1)} α
+    (fun x : α => lt (OfNat.ofNat.{0} NNReal 1 (One.toOfNat1.{0} NNReal NNReal.instOne)) (nnnorm x))
+    (fun x : α =>
+      lt' (OfNat.ofNat.{0} ENNReal 1 (One.toOfNat1.{0} ENNReal ENNReal.instOne)) (enorm x))
+    (fun x : α =>
+      Iff.mpr
+        (lt' (ENNReal.ofNNReal (OfNat.ofNat.{0} NNReal 1 (One.toOfNat1.{0} NNReal NNReal.instOne)))
+          (ENNReal.ofNNReal (nnnorm x)))
+        (lt (OfNat.ofNat.{0} NNReal 1 (One.toOfNat1.{0} NNReal NNReal.instOne)) (nnnorm x))
+        (ENNReal.coe_lt_coe (OfNat.ofNat.{0} NNReal 1 (One.toOfNat1.{0} NNReal NNReal.instOne))
+          (nnnorm x))) (NormedField.exists_one_lt_nnnorm.{u_1} α inst)
+end_theorem
 
 theorem exists_lt_norm (r : ℝ) : ∃ x : α, r < ‖x‖ :=
   let ⟨w, hw⟩ := exists_one_lt_norm α
   let ⟨n, hn⟩ := pow_unbounded_of_one_lt r hw
   ⟨w ^ n, by rwa [norm_pow]⟩
 
-theorem exists_lt_nnnorm (r : ℝ≥0) : ∃ x : α, r < ‖x‖₊ := exists_lt_norm α r
+explicit_theorem
+exists_lt_nnnorm.{u_1} (α : Type u_1)
+    [_ as field : NontriviallyNormedField.{u_1} α]
+    (r : NNReal)
+    let lt :=
+      LT.lt.{0} NNReal
+        (Preorder.toLT.{0} NNReal (PartialOrder.toPreorder.{0} NNReal NNReal.instPartialOrder));
+    let addGroup :=
+      NonUnitalSeminormedRing.toSeminormedAddCommGroup.{u_1} α
+        (NonUnitalSeminormedCommRing.toNonUnitalSeminormedRing.{u_1} α
+          (SeminormedCommRing.toNonUnitalSeminormedCommRing.{u_1} α
+            (NormedCommRing.toSeminormedCommRing.{u_1} α
+              (NormedField.toNormedCommRing.{u_1} α
+                (NontriviallyNormedField.toNormedField.{u_1} α field)))));
+    let nnnorm :=
+      NNNorm.nnnorm.{u_1} α
+        (SeminormedAddGroup.toNNNorm.{u_1} α
+          (SeminormedAddCommGroup.toSeminormedAddGroup.{u_1} α addGroup)); :
+    Exists.{(u_1 + 1)} α (fun x : α => lt r (nnnorm x)) :=
+  NormedField.exists_lt_norm.{u_1} α field (NNReal.toReal r)
+end_theorem
 
 theorem exists_lt_enorm {r : ℝ≥0∞} (hr : r ≠ ∞) : ∃ x : α, r < ‖x‖ₑ := by
   lift r to ℝ≥0 using hr
@@ -294,8 +586,33 @@ theorem exists_norm_lt {r : ℝ} (hr : 0 < r) : ∃ x : α, 0 < ‖x‖ ∧ ‖x
   refine ⟨w⁻¹, ?_, ?_⟩ <;> rw [norm_inv]
   exacts [inv_pos_of_pos hw₀, (inv_lt_comm₀ hr hw₀).mp hw]
 
-theorem exists_nnnorm_lt {r : ℝ≥0} (hr : 0 < r) : ∃ x : α, 0 < ‖x‖₊ ∧ ‖x‖₊ < r :=
-  exists_norm_lt α hr
+explicit_theorem
+exists_nnnorm_lt.{u_1} (α : Type u_1)
+    [_ as inst : NontriviallyNormedField.{u_1} α]
+    {r : NNReal}
+    let zero := OfNat.ofNat.{0} NNReal 0 (Zero.toOfNat0.{0} NNReal NNReal.instZero);
+    let lt :=
+      LT.lt.{0} NNReal
+        (Preorder.toLT.{0} NNReal (PartialOrder.toPreorder.{0} NNReal NNReal.instPartialOrder));
+    (hr : lt zero r)
+    let field := NontriviallyNormedField.toNormedField.{u_1} α inst;
+    let ring := NormedField.toNormedCommRing.{u_1} α field;
+    let addGroup :=
+      NonUnitalSeminormedRing.toSeminormedAddCommGroup.{u_1} α
+        (NonUnitalSeminormedCommRing.toNonUnitalSeminormedRing.{u_1} α
+          (SeminormedCommRing.toNonUnitalSeminormedCommRing.{u_1} α
+            (NormedCommRing.toSeminormedCommRing.{u_1} α ring)));
+    let nnnorm :=
+      NNNorm.nnnorm.{u_1} α
+        (SeminormedAddGroup.toNNNorm.{u_1} α
+          (SeminormedAddCommGroup.toSeminormedAddGroup.{u_1} α addGroup)); :
+    Exists.{(u_1 + 1)} α (fun x : α => And (lt zero (nnnorm x)) (lt (nnnorm x) r)) :=
+  NormedField.exists_norm_lt.{u_1} α inst
+    (Subtype.val.{1} Real
+      (fun r' : Real =>
+        LE.le.{0} Real Real.instLE (OfNat.ofNat.{0} Real 0 (Zero.toOfNat0.{0} Real Real.instZero))
+          r') r) hr
+end_theorem
 
 /-- TODO: merge with `_root_.exists_enorm_lt`. -/
 theorem exists_enorm_lt {r : ℝ≥0∞} (hr : 0 < r) : ∃ x : α, 0 < ‖x‖ₑ ∧ ‖x‖ₑ < r :=
@@ -304,12 +621,79 @@ theorem exists_enorm_lt {r : ℝ≥0∞} (hr : 0 < r) : ∃ x : α, 0 < ‖x‖�
   | (r : ℝ≥0) => exists_nnnorm_lt α (ENNReal.coe_pos.mp hr) |>.imp fun _ =>
     And.imp ENNReal.coe_pos.mpr ENNReal.coe_lt_coe.mpr
 
-theorem exists_norm_lt_one : ∃ x : α, 0 < ‖x‖ ∧ ‖x‖ < 1 :=
-  exists_norm_lt α one_pos
+explicit_theorem
+exists_norm_lt_one.{u_1} (α : Type u_1)
+    [_ as inst : NontriviallyNormedField.{u_1} α]
+    let lt := LT.lt.{0} Real Real.instLT;
+    let field := NontriviallyNormedField.toNormedField.{u_1} α inst;
+    let norm := Norm.norm.{u_1} α (NormedField.toNorm.{u_1} α field); :
+    Exists.{(u_1 + 1)} α
+      (fun x : α =>
+        And (lt (OfNat.ofNat.{0} Real 0 (Zero.toOfNat0.{0} Real Real.instZero)) (norm x))
+          (lt (norm x) (OfNat.ofNat.{0} Real 1 (One.toOfNat1.{0} Real Real.instOne)))) :=
+  NormedField.exists_norm_lt.{u_1} α inst
+    (OfNat.ofNat.{0} Real 1 (One.toOfNat1.{0} Real Real.instOne))
+    (one_pos.{0} Real Real.instZero Real.instOne Real.partialOrder Real.instZeroLEOneClass
+      (NeZero.one.{0} Real (instMulZeroOneClassOfSemiring.{0} Real Real.semiring)
+        Real.instNontrivial))
+end_theorem
 
-theorem exists_nnnorm_lt_one : ∃ x : α, 0 < ‖x‖₊ ∧ ‖x‖₊ < 1 := exists_norm_lt_one _
+explicit_theorem
+exists_nnnorm_lt_one.{u_1} (α : Type u_1)
+    [_ as inst : NontriviallyNormedField.{u_1} α]
+    let field := NontriviallyNormedField.toNormedField.{u_1} α inst;
+    let ring := NormedField.toNormedCommRing.{u_1} α field;
+    let lt :=
+      LT.lt.{0} NNReal
+        (Preorder.toLT.{0} NNReal (PartialOrder.toPreorder.{0} NNReal NNReal.instPartialOrder));
+    let addGroup :=
+      NonUnitalSeminormedRing.toSeminormedAddCommGroup.{u_1} α
+        (NonUnitalSeminormedCommRing.toNonUnitalSeminormedRing.{u_1} α
+          (SeminormedCommRing.toNonUnitalSeminormedCommRing.{u_1} α
+            (NormedCommRing.toSeminormedCommRing.{u_1} α ring)));
+    let nnnorm :=
+      NNNorm.nnnorm.{u_1} α
+        (SeminormedAddGroup.toNNNorm.{u_1} α
+          (SeminormedAddCommGroup.toSeminormedAddGroup.{u_1} α addGroup)); :
+    Exists.{(u_1 + 1)} α
+      (fun x : α =>
+        And (lt (OfNat.ofNat.{0} NNReal 0 (Zero.toOfNat0.{0} NNReal NNReal.instZero)) (nnnorm x))
+          (lt (nnnorm x) (OfNat.ofNat.{0} NNReal 1 (One.toOfNat1.{0} NNReal NNReal.instOne)))) :=
+  NormedField.exists_norm_lt_one.{u_1} α inst
+end_theorem
 
-theorem exists_enorm_lt_one : ∃ x : α, 0 < ‖x‖ₑ ∧ ‖x‖ₑ < 1 := exists_enorm_lt _ one_pos
+explicit_theorem
+exists_enorm_lt_one.{u_1} (α : Type u_1)
+    [_ as inst : NontriviallyNormedField.{u_1} α]
+    let field := NontriviallyNormedField.toNormedField.{u_1} α inst;
+    let ring := NormedField.toNormedCommRing.{u_1} α field;
+    let targetOps :=
+      instMulZeroOneClassOfSemiring.{0} ENNReal
+        (CommSemiring.toSemiring.{0} ENNReal ENNReal.instCommSemiring);
+    let lt :=
+      LT.lt.{0} ENNReal
+        (Preorder.toLT.{0} ENNReal (PartialOrder.toPreorder.{0} ENNReal ENNReal.instPartialOrder));
+    let addGroup :=
+      NonUnitalSeminormedRing.toSeminormedAddCommGroup.{u_1} α
+        (NonUnitalSeminormedCommRing.toNonUnitalSeminormedRing.{u_1} α
+          (SeminormedCommRing.toNonUnitalSeminormedCommRing.{u_1} α
+            (NormedCommRing.toSeminormedCommRing.{u_1} α ring)));
+    let enorm :=
+      ENorm.enorm.{u_1} α
+        (NNNorm.toENorm.{u_1} α
+          (SeminormedAddGroup.toNNNorm.{u_1} α
+            (SeminormedAddCommGroup.toSeminormedAddGroup.{u_1} α addGroup))); :
+    Exists.{(u_1 + 1)} α
+      (fun x : α =>
+        And (lt (OfNat.ofNat.{0} ENNReal 0 (Zero.toOfNat0.{0} ENNReal ENNReal.instZero)) (enorm x))
+          (lt (enorm x) (OfNat.ofNat.{0} ENNReal 1 (One.toOfNat1.{0} ENNReal ENNReal.instOne)))) :=
+  NormedField.exists_enorm_lt.{u_1} α inst
+    (OfNat.ofNat.{0} ENNReal 1 (One.toOfNat1.{0} ENNReal ENNReal.instOne))
+    (one_pos.{0} ENNReal ENNReal.instZero ENNReal.instOne ENNReal.instPartialOrder
+      (IsOrderedRing.toZeroLEOneClass.{0} ENNReal
+        (CommSemiring.toSemiring.{0} ENNReal ENNReal.instCommSemiring) ENNReal.instPartialOrder
+        ENNReal.instIsOrderedRing) (NeZero.one.{0} ENNReal targetOps ENNReal.instNontrivial))
+end_theorem
 
 variable {α}
 
@@ -331,8 +715,20 @@ section Densely
 
 variable (α) [DenselyNormedField α]
 
-theorem exists_lt_norm_lt {r₁ r₂ : ℝ} (h₀ : 0 ≤ r₁) (h : r₁ < r₂) : ∃ x : α, r₁ < ‖x‖ ∧ ‖x‖ < r₂ :=
-  DenselyNormedField.lt_norm_lt r₁ r₂ h₀ h
+explicit_theorem
+exists_lt_norm_lt.{u_1} (α : Type u_1)
+    [_ as field : DenselyNormedField.{u_1} α]
+    {r₁ : Real} {r₂ : Real}
+    (h₀ :
+      LE.le.{0} Real Real.instLE (OfNat.ofNat.{0} Real 0 (Zero.toOfNat0.{0} Real Real.instZero)) r₁)
+    let lt := LT.lt.{0} Real Real.instLT;
+    (h : lt r₁ r₂)
+    let norm :=
+      Norm.norm.{u_1} α
+        (NormedField.toNorm.{u_1} α (DenselyNormedField.toNormedField.{u_1} α field)); :
+    Exists.{(u_1 + 1)} α (fun x : α => And (lt r₁ (norm x)) (lt (norm x) r₂)) :=
+  DenselyNormedField.lt_norm_lt.{u_1} α field r₁ r₂ h₀ h
+end_theorem
 
 theorem exists_lt_nnnorm_lt {r₁ r₂ : ℝ≥0} (h : r₁ < r₂) : ∃ x : α, r₁ < ‖x‖₊ ∧ ‖x‖₊ < r₂ :=
   mod_cast exists_lt_norm_lt α r₁.prop h

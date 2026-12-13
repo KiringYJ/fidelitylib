@@ -7,7 +7,29 @@ module
 
 public import Mathlib.Analysis.Normed.Module.RCLike.Real
 
-/-! Normalizing a vector in a seminormed space requires its norm to be nonzero. -/
+/-! Domain evidence for normalization and for rewriting norms of checked operations. -/
+
+section
+
+open scoped NNReal
+
+variable {K : Type*} [NormedDivisionRing K] (a b : K)
+
+-- Use independently supplied witnesses so the rewrite cannot depend on a particular
+-- proof that a norm is invertible.
+example (ha : IsUnit a) (hu : IsUnit ‖a‖₊) :
+    ‖Checked.inv a ha‖₊ = Checked.inv ‖a‖₊ hu := by
+  simp only [nnnorm_inv]
+
+example (hb : IsUnit b) (hu : IsUnit ‖b‖) :
+    ‖Checked.div a b hb‖ = Checked.div ‖a‖ ‖b‖ hu := by
+  simp only [norm_div]
+
+example (n : ℤ) (h : n < 0 → IsUnit a) (hu : n < 0 → IsUnit ‖a‖₊) :
+    ‖Checked.zpow a n h‖₊ = Checked.zpow ‖a‖₊ n hu := by
+  simp only [nnnorm_zpow]
+
+end
 
 example {E : Type*} [SeminormedAddCommGroup E] [NormedSpace ℝ E]
     (x : E) (hx : ‖x‖ ≠ 0) : ‖x‖⁻¹ • x ∈ Metric.closedBall (0 : E) 1 :=

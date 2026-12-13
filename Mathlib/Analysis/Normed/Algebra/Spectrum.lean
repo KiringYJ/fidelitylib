@@ -185,8 +185,8 @@ theorem mem_resolventSet_of_norm_lt_mul {a : A} {k : 𝕜} (h : ‖a‖ * ‖(1 
   have hku : ‖(↑ku⁻¹ : A)‖ * ‖-a‖ < 1 := by
     have hm : ‖k‖⁻¹ * (‖a‖ * ‖(1 : A)‖) < 1 :=
       (inv_mul_lt_one₀ (norm_pos_iff.mpr hk)).mpr h
-    simpa [hkuval, norm_algebraMap, norm_inv,
-      mul_assoc, mul_left_comm, mul_comm] using hm
+    rw [hkuval, norm_algebraMap, norm_inv, norm_neg, mul_assoc, mul_comm ‖(1 : A)‖]
+    exact hm
   simpa [ku, sub_eq_add_neg, Algebra.algebraMap_eq_smul_one] using (ku.add (-a) hku).isUnit
 
 theorem mem_resolventSet_of_norm_lt [NormOneClass A] {a : A} {k : 𝕜} (h : ‖a‖ < ‖k‖) : k ∈ ρ a :=
