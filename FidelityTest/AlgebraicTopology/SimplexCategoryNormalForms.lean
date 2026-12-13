@@ -90,6 +90,20 @@ example :
     (by decide) ⟨0, by decide⟩).not
   simpa using h
 
+/-! ### The normal form as a term -/
+
+/-- The normal form of `standardσ [0]` is `[0]`. -/
+example : normalForm (m := 0) (b := 1) (standardσ (m₁ := 1) (m₂ := 0) [0] (by decide)) = [0] :=
+  normalForm_eq_of_standardσ _ (IsAdmissible.singleton (by decide)) (by decide) rfl
+
+/-- The normal form of `standardσ [1]` is `[1]`. -/
+example : normalForm (m := 1) (b := 1) (standardσ (m₁ := 2) (m₂ := 1) [1] (by decide)) = [1] :=
+  normalForm_eq_of_standardσ _ (IsAdmissible.singleton (by decide)) (by decide) rfl
+
+/-- The normal form of the identity is empty. -/
+example : normalForm (m := 0) (b := 0) (𝟙 (mk 0)) = [] :=
+  normalForm_eq_of_standardσ _ (L := []) (IsAdmissible.nil 0) rfl rfl
+
 /-! ### Injectivity of the normal form -/
 
 /-- Two admissible lists of the same length with different entries give different normal forms. -/

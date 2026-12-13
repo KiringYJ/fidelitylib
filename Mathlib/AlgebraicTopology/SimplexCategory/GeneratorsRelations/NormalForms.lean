@@ -408,6 +408,56 @@ theorem standardσ_injective {L L' : List ℕ} (hL : IsAdmissible m L) (hL' : Is
   · subst h
     rfl
 
+
+/-- The order map of a morphism of `SimplexCategoryGenRel`, as a morphism of the simplex
+category. -/
+abbrev toSimplexHom (f : mk n ⟶ mk m) : SimplexCategory.mk n ⟶ SimplexCategory.mk m :=
+  toSimplexCategory.map f
+
+/-- The normal form of a morphism `f : mk (m + b) ⟶ mk m`: the indices of the source simplex at
+which the order map of `f` is constant on the index and on its successor. For a `P_σ` morphism this
+is the admissible list whose `standardσ` is `f`; the definition makes sense for every morphism, so
+it needs no existence or admissibility argument. -/
+def normalForm (f : mk (m + b) ⟶ mk m) : List ℕ :=
+  ((Finset.univ.filter fun j : Fin (m + b) =>
+    (toSimplexHom f).toOrderHom j.castSucc = (toSimplexHom f).toOrderHom j.succ).image Fin.val).sort
+
+/-- Membership in the normal form of a morphism, read off its order map. -/
+theorem mem_normalForm_iff (f : mk (m + b) ⟶ mk m) (j : Fin (m + b)) :
+    (j : ℕ) ∈ normalForm f ↔
+      (toSimplexHom f).toOrderHom j.castSucc = (toSimplexHom f).toOrderHom j.succ := by
+  rw [normalForm, Finset.mem_sort, Finset.mem_image]
+  constructor
+  · rintro ⟨k, hk, hval⟩
+    have hkj : k = j := Fin.ext hval
+    simpa only [hkj] using (Finset.mem_filter.mp hk).2
+  · exact fun h => ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ j, h⟩, rfl⟩
+
+/-- Every admissible list of length `b` whose `standardσ` is the order map of `f` is the normal
+form of `f`. -/
+theorem normalForm_eq_of_standardσ (f : mk (m + b) ⟶ mk m) {L : List ℕ} (hL : IsAdmissible m L)
+    (hb : L.length = b)
+    (hf : toSimplexHom f = toSimplexHom (standardσ (m₁ := m + b) (m₂ := m) L (by rw [hb]))) :
+    normalForm f = L := by
+  have hmem : ∀ j : Fin (m + b), (j : ℕ) ∈ L ↔
+      (toSimplexHom f).toOrderHom j.castSucc = (toSimplexHom f).toOrderHom j.succ := by
+    intro j
+    rw [hf, Fin.ext_iff]
+    exact mem_standardσ_iff L hL (by rw [hb]) j
+  refine List.Subset.antisymm_of_sortedLT ?_ ?_ (Finset.sortedLT_sort _) hL.sortedLT
+  · intro a ha
+    rw [normalForm, Finset.mem_sort, Finset.mem_image] at ha
+    obtain ⟨j, hj, rfl⟩ := ha
+    exact (hmem j).mpr (Finset.mem_filter.mp hj).2
+  · intro a ha
+    have ha_lt : a < m + b := by
+      rw [← hb]
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp ha
+      exact hL.getElem_lt (k := k)
+    rw [normalForm, Finset.mem_sort, Finset.mem_image]
+    exact ⟨⟨a, ha_lt⟩,
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hmem ⟨a, ha_lt⟩).mp ha⟩, rfl⟩
+
 end CanonicalNormalForm
 
 end SimplexCategoryGenRel
