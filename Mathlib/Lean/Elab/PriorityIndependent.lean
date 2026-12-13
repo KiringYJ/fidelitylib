@@ -211,6 +211,64 @@ private inductive SearchMode where
   | registeredCast
   deriving BEq
 
+-- A type synonym can make a registration invisible to both native matchers. For the
+-- strict cast search, an identity step on the very same class can be contracted in
+-- every finite derivation. The liberal lookup above visits the entire class key, plus
+-- the native local instances, independently of the spelling of its arguments.
+-- Require each argument (including outputs) and the dictionary itself to be unchanged
+-- for *arbitrary rigid* parameters. The premise is the original query again, so this
+-- neither supplies a witness nor discards a distinct prerequisite or a constraint.
+private def identityTransport (goal : Expr) (candidate : SynthInstance.Instance) : MetaM Bool := do
+  let some cls := goal.getAppFn.constName? | return false
+  let .inductInfo _ ← getConstInfo cls | return false
+  unless isClass (← getEnv) cls do return false
+  let .const name _ := candidate.val | return false
+  let .defnInfo info ← getConstInfo name | return false
+  unless info.safety == .safe && !info.value.hasSorry do return false
+  let fn ← mkConstWithLevelParams name
+  forallTelescope info.type fun xs target => do
+    let some witness := xs.back? | return false
+    let params := xs.pop
+    unless (← witness.fvarId!.getBinderInfo).isInstImplicit &&
+        candidate.synthOrder == #[params.size] && goal.getAppNumArgs == params.size do
+      return false
+    for param in params do
+      if (← param.fvarId!.getBinderInfo).isInstImplicit then return false
+    let premise ← inferType witness
+    unless premise.isAppOf cls && premise.getAppArgs == params &&
+        target.getAppFn == premise.getAppFn && target.getAppNumArgs == params.size do
+      return false
+    for x in params, y in target.getAppArgs do
+      unless (← compareValues x y) == some true do return false
+    unless (← compareValues premise target) == some true do return false
+    return (← compareValues (mkAppN fn xs) witness) == some true
+
+-- A ground query may return to exactly itself through two single-premise rules,
+-- e.g. OfNat α 1 → One α → OfNat α 1. Check *both* composites on arbitrary
+-- dictionaries. Checking only the outer composite could hide a choice at the
+-- intermediate class. This removes a redundant derivation, never creates a base case.
+private def inversePremiseSteps (root goal : Expr) (child : MetavarContext)
+    (subgoals : List Expr) : MetaM Bool := do
+  let [leaf] := subgoals | return false
+  unless leaf.isMVar && goal.isMVar do return false
+  let rootType ← inferType root
+  let midType ← instantiateMVars (← inferType goal)
+  unless complete rootType && complete midType && !rootType.hasFVar && !midType.hasFVar &&
+      !(← isProp rootType) && !(← isProp midType) do return false
+  let outer ← instantiateMVars root
+  let (inner, leafType, pending) ← withMCtx child do
+    return (← instantiateMVars goal, ← instantiateMVars (← inferType leaf),
+      ← instantiateMVars leaf)
+  unless pending == leaf && leafType.equal rootType && outer.isApp && inner.isApp &&
+      outer.appArg! == goal && inner.appArg! == leaf &&
+      complete outer.appFn! && complete inner.appFn! do return false
+  let check := fun type f g => withLocalDeclD `d type fun d => do
+    let term := mkApp f (mkApp g d)
+    Meta.check term
+    return (← compareValues term d) == some true
+  return (← check rootType outer.appFn! inner.appFn!) &&
+    (← check midType inner.appFn! outer.appFn!)
+
 private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep : Name → Bool)
     (mode : SearchMode) (root : Expr) (route : List Name) (chosen : List SelectedPremise)
     (pending : List Premise) : StateRefT SearchState MetaM Unit := do
@@ -261,6 +319,8 @@ private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep 
           if approximate.isSome then
             recordIncomplete m!"native unification approximations could match {candidate.val} \
               at {type}"
+          else if mode == .strictCast && (← identityTransport type candidate) then
+            continue
         if mode != .registeredCast || indexed || resolved.isSome then
           let (_, _, head) ← forallMetaTelescopeReducing (← inferType candidate.val)
           let higherOrder := hasNonPatternApplication head || hasNonPatternApplication type
@@ -277,6 +337,9 @@ private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep 
             else
               recordIncomplete m!"could not exclude {candidate.val} at {type}"
         if let some (context, subgoals) := resolved then
+          if mode == .instanceQuery && path.length == 1 && chosen.length == 1 && rest.isEmpty &&
+              (← inversePremiseSteps root goal context subgoals) then
+            continue
           let route ← if type.getAppFn.constName?.any recordStep then do
             let name ← match candidate.val with
               | .fvar _ => pure (← getFVarLocalDecl candidate.val).userName

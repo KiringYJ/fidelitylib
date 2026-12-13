@@ -25,6 +25,8 @@ section LiveInterface
 
 variable {K : Type} [DivisionRing K] [CharZero K] [Algebra ℚ K] (q : ℚ)
 
+example : audit_cast% (q : K) = Rat.cast (K := K) q := by with_unfolding_all rfl
+
 example : audit_registered_cast% (q : K) = Rat.cast (K := K) q := by with_unfolding_all rfl
 
 section
@@ -124,9 +126,7 @@ example : K := cast_without_verdict% (q : K)
 
 end
 
-/--
-error: priority-independent coercion: incomplete evidence: could not exclude @Lex.instField at Field K
--/
+/-- error: priority-independent coercion: no admissible cast -/
 #guard_msgs in
 example {K : Type} (q : ℚ) : K := audit_cast% (q : K)
 
@@ -154,7 +154,7 @@ attribute [local instance 3000] castViaGate in
 example : (q : K) = (default : K) := rfl
 
 /--
-error: priority-independent coercion: incomplete evidence: could not exclude @Lex.instField at Field K
+error: priority-independent coercion: incomplete evidence: higher-order matching at CastGate (Option ℕ)
 -/
 #guard_msgs in
 example : K := audit_cast% (q : K)

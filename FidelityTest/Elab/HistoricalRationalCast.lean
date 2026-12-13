@@ -18,8 +18,7 @@ priority changes the native interpretation. A supplied rational algebra structur
 different term even though the maps are propositionally equal.
 
 The observer reports the registered comparison at the marked ascriptions separately from the
-strict ambient verdict. The canonical example can therefore elaborate while the ambient comparison
-remains incomplete.
+strict ambient verdict. The canonical example requires coherence in both comparisons.
 -/
 
 open Lean Elab Term Mathlib.Elab.PriorityIndependent

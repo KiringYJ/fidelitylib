@@ -281,8 +281,8 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
                 for verdict in observed["cast_verdicts"]:
                     decision = verdict["evidence"]
                     if decision["outcome"] == "coherent":
-                        self.assertEqual(decision["ambient"], "unknown")
-                        self.assertTrue(decision["ambient_diagnostic"])
+                        self.assertEqual(decision["ambient"], "coherent")
+                        self.assertIsNone(decision["ambient_diagnostic"])
                     else:
                         self.assertEqual(decision["ambient"], "ambiguous")
                 self.assertEqual(len(observed["cast_sites"]), len(expected))

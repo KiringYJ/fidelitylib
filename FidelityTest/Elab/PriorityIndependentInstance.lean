@@ -210,6 +210,75 @@ example {K : Type} [RegularCastValues K] (q : Rat) : K := audit_ambient_regular_
 
 end RegularAliasCandidate
 
+namespace IdentityTransport
+
+def Tag (α : Type) := α
+def OtherTag (α : Type) := Tag α
+
+class Gate (α : Type) where
+  bit : Bool
+
+class Values (K : Type) where
+  value : K
+
+local instance viaGate {K : Type} [v : Values K] [Gate K] {q : Rat} : CoeT Rat q K :=
+  ⟨v.value⟩
+
+local instance transport {α : Type} [g : Gate α] : Gate (Tag α) := g
+local instance nested {α : Type} [g : Gate α] : Gate (OtherTag α) := g
+
+local elab "strict_transport% " cast:term:max : term => elabCast cast
+
+-- Identity steps do not supply a missing base case.
+/-- error: priority-independent coercion: no admissible cast -/
+#guard_msgs in
+example {K : Type} [Values K] (q : Rat) : K := strict_transport% (q : K)
+
+example {K : Type} [v : Values K] [Gate K] (q : Rat) :
+    strict_transport% (q : K) = v.value := rfl
+
+attribute [local instance 2000] transport in
+example {K : Type} [v : Values K] [Gate K] (q : Rat) :
+    strict_transport% (q : K) = v.value := rfl
+
+section
+
+-- A second dictionary choice matters even when the cast ignores the gate value.
+local instance off (α : Type) : Gate α := ⟨false⟩
+local instance onBit (α : Type) : Gate α := ⟨true⟩
+
+/-- error: priority-independent coercion: definitionally distinct prerequisite instances -/
+#guard_msgs (substring := true) in
+example {K : Type} [Values K] (q : Rat) : K := strict_transport% (q : K)
+
+end
+
+section
+
+local instance flip {α : Type} [g : Gate α] : Gate (Tag α) := ⟨!g.bit⟩
+
+/-- error: priority-independent coercion: incomplete evidence: could not exclude -/
+#guard_msgs (substring := true) in
+example {K : Type} [Values K] [Gate K] (q : Rat) : K := strict_transport% (q : K)
+
+end
+
+section
+
+-- The result is identical, but the additional premise has its own evidence obligation.
+class Extra (α : Type) where
+  choice : Nat
+
+local instance extra {α : Type} [Extra α] [g : Gate α] : Gate (Tag α) := g
+
+/-- error: priority-independent coercion: incomplete evidence: could not exclude -/
+#guard_msgs (substring := true) in
+example {K : Type} [Values K] [Gate K] (q : Rat) : K := strict_transport% (q : K)
+
+end
+
+end IdentityTransport
+
 section Recursive
 
 class Choice (α : Type) where
@@ -521,6 +590,50 @@ local instance unboundedTwo : Unbounded Unit := ⟨2⟩
 example : Unbounded Unit := audit_instance% (Unbounded Unit)
 
 end IncompleteSearch
+
+namespace InverseSteps
+
+class Original where
+  n : Nat
+
+class Renamed where
+  n : Nat
+
+local instance forward [d : Original] : Renamed := ⟨d.n⟩
+local instance backward [d : Renamed] : Original := ⟨d.n⟩
+
+-- Inverse conversions do not manufacture a dictionary.
+run_meta do
+  let cap ← captureRigidInstance ⟨← mkFreshId, ← getRef⟩ (mkConst ``Original)
+  unless (← decide cap).decision matches .noInterpretation do
+    throwError "the cycle alone must have no finite completion"
+
+local instance source : Original := ⟨7⟩
+
+example : (audit_instance% Original).n = 7 := rfl
+example : (audit_instance% Renamed).n = 7 := rfl
+
+section
+
+-- The outer round trip preserves n but the inner one loses the Boolean. There
+-- is no evidence that it is safe to contract the intermediate dictionary.
+attribute [-instance] backward
+
+class WithFlag where
+  n : Nat
+  flag : Bool
+
+local instance addFlag [d : Original] : WithFlag := ⟨d.n, false⟩
+local instance forgetFlag [d : WithFlag] : Original := ⟨d.n⟩
+
+run_meta do
+  let cap ← captureRigidInstance ⟨← mkFreshId, ← getRef⟩ (mkConst ``Original)
+  unless (← decide cap).decision matches .unknown _ do
+    throwError "one-sided conversion should not discharge an unresolved cycle"
+
+end
+
+end InverseSteps
 
 namespace Visibility
 
