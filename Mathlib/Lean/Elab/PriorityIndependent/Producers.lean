@@ -645,8 +645,15 @@ private def classParams? (input : Parser.InputContext) (env : Environment) (scop
 private def checkedField? (input : Parser.InputContext) (env after : Environment) (owner : Name)
     (params : ClassParams) (fields : Array (Name × Expr)) (field : Syntax) :
     Option (Name × Expr) := do
-  guard <| field.isOfKind ``Parser.Command.structSimpleBinder && field.getNumArgs == 4 &&
-    plainModifiers field[0]
+  guard <| field.isOfKind ``Parser.Command.structSimpleBinder && field.getNumArgs == 4
+  let modifiers := field[0]
+  let protectedField := !modifiers[3].isNone
+  if protectedField then
+    let #[visibility] := modifiers[3].getArgs | none
+    guard <| visibility.isOfKind ``Parser.Command.«protected» &&
+      visibility.getNumArgs == 1 && visibility[0].isToken "protected" &&
+      plainModifiers (modifiers.setArg 3 (mkNullNode #[]))
+  else guard (plainModifiers modifiers)
   unless field[3].isNone do
     let #[tac] := field[3].getArgs | none
     guard <| tac.isOfKind ``Parser.Term.binderTactic
@@ -660,6 +667,7 @@ private def checkedField? (input : Parser.InputContext) (env after : Environment
     guard <| !changed.contains n && params.carriers.contains n
     changed := changed.push n
   let some projection := after.checked.get.find? (owner ++ name) | none
+  guard <| isProtected after projection.name == protectedField
   let mut projectionType := projection.type
   for n in params.names do
     let .forallE _ _ rest bi := projectionType | none

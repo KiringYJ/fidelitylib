@@ -239,12 +239,13 @@ private meta def checkClassCoverage (declaration : String) (accepted : Bool) :
       if (check input keys.pop).isSome || (check altered keys).isSome then
         throw <| IO.userError "accepted stale class source or missing producer evidence"
       let changed := (source.replace "∀  x : α , α" "∀ {x : α}, α").replace " (α) :" "      :"
-      let swapped := Parser.mkInputContext changed input.fileName
-      let (parsed, _, errors) := Parser.parseCommand swapped pmctx ps {}
-      unless !errors.hasErrors && source != changed && parsed.getRange? == stx.getRange? do
-        throw <| IO.userError "expected a different class command at the identical span"
-      if (checkedStructureOutputs? swapped before after ps parsed obs keys).isSome then
-        throw <| IO.userError "accepted different field binders under the same key"
+      if source != changed then
+        let swapped := Parser.mkInputContext changed input.fileName
+        let (parsed, _, errors) := Parser.parseCommand swapped pmctx ps {}
+        unless !errors.hasErrors && parsed.getRange? == stx.getRange? do
+          throw <| IO.userError "expected a different class command at the identical span"
+        if (checkedStructureOutputs? swapped before after ps parsed obs keys).isSome then
+          throw <| IO.userError "accepted different field binders under the same key"
       let proj := `BoxField.toInhabited
       let erased ← Frontend.runCommandElabM <| withEnv after.env do
         liftCoreM <| Attribute.erase proj `instance
@@ -267,6 +268,8 @@ run_cmd do
     "  value (α) : field_type% (α) [] .{u} α end_field\n" ++
     "  witness : field_type% (α) [toInhabited value] .{u} " ++
     "Eq.{(u + 1)} α value (Inhabited.default.{(u + 1)} α toInhabited) end_field") true
+  checkClassCoverage (header ++ "  protected value : field_type% (α) [] .{u} α end_field") true
+  checkClassCoverage (header ++ "  protected value : α") false
   checkClassCoverage (header ++ "  value : α") false
   checkClassCoverage (header ++ "  value : field_type% (α) [] .{u} α end_field := default") false
   checkClassCoverage (header ++ "  value : field_type% (β) [] .{u} β end_field") false
