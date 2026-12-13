@@ -6,6 +6,7 @@ Authors: Yi-Jing Tseng
 module
 
 public meta import Mathlib.Lean.Elab.PriorityIndependent.Producers
+public meta import Lean.Elab.App
 public meta import Lean.Meta.Tactic.Simp.Attr
 public meta import Lean.Meta.Tactic.Simp.Simproc
 public meta import Lean.Meta.Tactic.Simp.SimpTheorems
@@ -1046,5 +1047,138 @@ def verifiedNonzeroRules? (input : Parser.InputContext) (before after : Command.
     Producer.uniqueLeadingParse input pmctx `command stx &&
     after.infoState.trees.any (commandEvent input before.env scope stx ``elabNonzeroIffRules)
   nonzeroOutputs? before.env after.env stx
+
+private initialize stockElabAsElim : AttributeImpl ← getBuiltinAttributeImpl `elab_as_elim
+
+private initialize stockInductionEliminator : AttributeImpl ←
+  getBuiltinAttributeImpl `induction_eliminator
+
+private initialize stockDeprecated : AttributeImpl ← getBuiltinAttributeImpl `deprecated
+
+private def globalAttribute? (entry : Syntax) : Option Syntax := do
+  guard <| entry.isOfKind ``Parser.Term.attrInstance && entry.getNumArgs == 2 &&
+    entry[0].isOfKind ``Parser.Term.attrKind && entry[0].getNumArgs == 1 && entry[0][0].isNone
+  return entry[1]
+
+private def bareAttribute (input : Parser.InputContext) (attr : Syntax) (name : Name) : Bool :=
+  attr.isOfKind ``Parser.Attr.simple && attr.getNumArgs == 2 && attr[1].isNone &&
+    sourceId? input attr[0] == some name
+
+private def sourceString? (input : Parser.InputContext) (stx : Syntax) : Option String := do
+  let value ← stx.isStrLit?
+  let #[token] := stx.getArgs | none
+  guard <| token.isAtom && written input token token.getAtomVal
+  return value
+
+private def deprecationText? (input : Parser.InputContext) (attr : Syntax) :
+    Option (String × String) := do
+  guard <| attr.isOfKind `Lean.deprecated && attr.getNumArgs == 5 &&
+    written input attr[0] "deprecated" && attr[1].isNone && attr[3].isNone
+  let #[message] := attr[2].getArgs | none
+  let since := attr[4]
+  guard <| since.isOfKind nullKind && since.getNumArgs == 5 &&
+    written input since[0] "(" && written input since[1] "since" &&
+    written input since[2] ":=" && written input since[4] ")"
+  return (← sourceString? input message, ← sourceString? input since[3])
+
+private def sameStockAttribute (before after : Environment) (stock : AttributeImpl) : Bool :=
+  [before, after].all fun env =>
+    (getAttributeImpl env stock.name).toOption.any (sameImplementation stock)
+
+private def checkedDeprecation (before after : Environment) (name : Name)
+    (message since : String) : Bool := Id.run do
+  let attr := Linter.deprecatedAttr
+  let ext := attr.ext
+  let old := ext.getState before
+  let actual := ext.getState after
+  let key := fun (d : Linter.DeprecationEntry) => (d.newName?, d.text?, d.since?)
+  let expected : Linter.DeprecationEntry := { text? := some message, since? := some since }
+  let entries := fun (m : NameMap Linter.DeprecationEntry) =>
+    m.toList.map fun (n, d) => (n, key d)
+  -- Only declarations in this module are eligible, so the parameter is in the local map.
+  return (old.2.find? name).isNone &&
+    actual.1 == name :: old.1 &&
+    entries actual.2 == entries (old.2.insert name expected) &&
+    (actual.2.find? name).any (fun d => key d == key expected)
+
+private def checkedInductionEliminator (input : Parser.InputContext) (scope : Command.Scope)
+    (before after : Environment) (name : Name) (elabAttr inductionAttr : Syntax) : IO Bool := do
+  let tag := Elab.Term.elabAsElim
+  unless !tag.hasTag before name && tag.hasTag after name &&
+      (tag.ext.getState after).toList == ((tag.ext.getState before).insert name).toList do
+    return false
+  let ext := customEliminatorExt.ext
+  let old := ext.getState (asyncMode := .local) before
+  let actual := ext.getState (asyncMode := .local) after
+  let .global found :: rest := actual.newEntries | return false
+  unless sameObject rest old.newEntries && sameObject actual.scopedEntries old.scopedEntries &&
+      old.stateStack.length == actual.stateStack.length do return false
+  -- Recover the key from the actual stock callbacks in the original environment.
+  let replay : CoreM Unit := do
+    withRef elabAttr <| stockElabAsElim.add name elabAttr .global
+    withRef inductionAttr <| stockInductionEliminator.add name inductionAttr .global
+  let expected ← try
+    let (_, state) ← replay.toIO {
+      fileName := input.fileName, fileMap := input.fileMap, options := scope.opts
+      currNamespace := scope.currNamespace, openDecls := scope.openDecls } { env := before }
+    let .global result :: tail := (ext.getState (asyncMode := .local) state.env).newEntries |
+      return false
+    unless !state.messages.hasErrors && sameObject tail old.newEntries &&
+        result.induction && result.elimName == name do return false
+    pure result
+  catch _ => return false
+  let key := (true, expected.typeNames)
+  return !expected.typeNames.isEmpty && found.induction && found.elimName == name &&
+    found.typeNames == expected.typeNames &&
+    (old.stateStack.zip actual.stateStack).all fun (a, b) =>
+      a.delimitsLocal == b.delimitsLocal && a.activeScopes.toList == b.activeScopes.toList &&
+      (a.state.map.find? key).isNone &&
+      b.state.map.toList == (a.state.map.insert key name).toList
+
+/-- Verify a standalone stock `elab_as_elim` and `induction_eliminator` registration, or a
+message-only deprecation with a `since` string, on one existing public theorem. The receipt
+covers the authored command and its metadata change. -/
+def isCheckedEliminatorAttribute (input : Parser.InputContext) (before after : Command.State)
+    (stx : Syntax) : IO Bool := do
+  unless stx.isOfKind ``Parser.Command.«attribute» && stx.getNumArgs == 5 &&
+      written input stx[0] "attribute" && written input stx[1] "[" && written input stx[3] "]" &&
+      after.infoState.enabled && (Producer.commandErrors after).isEmpty &&
+      before.env.mainModule == after.env.mainModule do return false
+  let #[id] := stx[4].getArgs | return false
+  let some writtenName := sourceId? input id | return false
+  let some scope := before.scopes.head? | return false
+  let pmctx : Parser.ParserModuleContext :=
+    ⟨before.env, scope.opts, scope.currNamespace, scope.openDecls⟩
+  unless !Elab.async.get scope.opts && before.scopes.length == after.scopes.length &&
+      (before.scopes.zip after.scopes).all (fun (a, b) => sameScope a b) &&
+      (after.infoState.trees.toArray.filter (nativeCommand input before.env scope stx)).size == 1 do
+    return false
+  let [(name, [])] := ResolveName.resolveGlobalName before.env scope.opts scope.currNamespace
+    scope.openDecls writtenName | return false
+  let some (.thmInfo old) := before.env.checked.get.find? name | return false
+  let some (.thmInfo new) := after.env.checked.get.find? name | return false
+  unless !isPrivateName name && (before.env.getModuleIdxFor? name).isNone &&
+      (before.env.setExporting true).contains name && (after.env.setExporting true).contains name &&
+      old.levelParams == new.levelParams && old.type.equal new.type && old.value.equal new.value &&
+      !old.type.hasSorry && !old.value.hasSorry do return false
+  let .ok obs := Producer.observe stx before.env after.env | return false
+  unless obs.outputs.isEmpty do return false
+  match stx[2].getArgs with
+  | #[elabEntry, comma, inductionEntry] =>
+    let some elabAttr := globalAttribute? elabEntry | return false
+    let some inductionAttr := globalAttribute? inductionEntry | return false
+    unless written input comma "," && bareAttribute input elabAttr `elab_as_elim &&
+        bareAttribute input inductionAttr `induction_eliminator &&
+        uniqueDispatch input pmctx stx elabAttr && uniqueDispatch input pmctx stx inductionAttr &&
+        sameStockAttribute before.env after.env stockElabAsElim &&
+        sameStockAttribute before.env after.env stockInductionEliminator do return false
+    checkedInductionEliminator input scope before.env after.env name elabAttr inductionAttr
+  | #[entry] =>
+    let some attr := globalAttribute? entry | return false
+    let some (message, since) := deprecationText? input attr | return false
+    return uniqueDispatch input pmctx stx attr &&
+      sameStockAttribute before.env after.env stockDeprecated &&
+      checkedDeprecation before.env after.env name message since
+  | _ => return false
 
 end Mathlib.Elab.PriorityIndependent.Attributes

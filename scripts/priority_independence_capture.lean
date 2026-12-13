@@ -568,6 +568,7 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
   let registeredSimp ← Attributes.isCheckedSimpAttribute ctx state afterState stx
   let registeredGrind ← Attributes.isCheckedGrindAttribute ctx state afterState stx
   let registeredInstance ← Attributes.isCheckedInstanceAttribute ctx state afterState stx
+  let eliminator ← Attributes.isCheckedEliminatorAttribute ctx state afterState stx
   let reducible := Attributes.isCheckedReducibilityAttribute ctx state afterState stx
   let initialized ← SimpsEvidence.isCheckedProjectionInit ctx state afterState stx
   let generatedSimps ← SimpsEvidence.checkedOutputs? ctx state afterState stx obs
@@ -591,7 +592,7 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
       Producer.isPureBinderCommand ctx state afterState stx ||
       Producer.isPureDirective ctx state afterState parserState stx || deprecated.isSome ||
       exported || registeredSimp || registeredGrind || registeredInstance || registeredDual ||
-      reducible || initialized || optionOnly) then
+      reducible || eliminator || initialized || optionOnly) then
       some ("The native command performed a verified scope, binder or directive update.", #[])
     else if let some keys := aliases then
       if keys.all (·.site == obs.site) then

@@ -328,3 +328,76 @@ run_cmd do
   } (some functorReplay)
   unless result.exitCode == 0 do
     throwError "Functor source replay failed\n{result.stdout}{result.stderr}"
+
+public inductive AttrFixture.Step where
+  | zero
+  | next (step : Step)
+
+public theorem AttrFixture.stepInduction {motive : Step → Prop} (step : Step)
+    (zero : motive .zero) (next : ∀ step, motive step → motive (.next step)) : motive step :=
+  Step.rec zero next step
+
+private meta def eliminatorSource : String :=
+  "attribute [elab_as_elim, induction_eliminator] AttrFixture.stepInduction"
+
+private meta def deprecationSource : String :=
+  "attribute [deprecated \"Use the replacement\" (since := \"2026-12-13\")] AttrFixture.equality"
+
+run_cmd do
+  let check := Attributes.isCheckedEliminatorAttribute
+  inspect eliminatorSource true (classify := check)
+  inspect deprecationSource true (classify := check)
+  inspect "attribute [induction_eliminator] AttrFixture.stepInduction" false (classify := check)
+  inspect "attribute [local induction_eliminator] AttrFixture.stepInduction" false
+    (classify := check)
+  inspect "attribute [deprecated AttrFixture.conjunction (since := \"2026-12-13\")] \
+    AttrFixture.equality" false (classify := check)
+
+private meta def inspectAttributeDelta (source : String) (change : Environment → Environment →
+    Environment) : CommandElabM Unit := do
+  let input := Parser.mkInputContext source "<custom eliminator or deprecation>"
+  let opts := Elab.async.set (← getOptions) false
+  let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
+  let replay : FrontendM Unit := do
+    let before ← getCommandState
+    if ← processCommand then throw <| IO.userError "missing attribute fixture command"
+    let stx := (← get).commands.back!
+    let after ← getCommandState
+    let check := Attributes.isCheckedEliminatorAttribute input before
+    unless ← check after stx do throw <| IO.userError "missing original attribute receipt"
+    if ← check { after with env := change before.env after.env } stx then
+      throw <| IO.userError "accepted a different registration with the original command evidence"
+  discard <| replay.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
+
+run_cmd do
+  let ext := Lean.Meta.customEliminatorExt.ext
+  inspectAttributeDelta eliminatorSource (fun before after =>
+    ext.setState after (ext.getState before))
+  inspectAttributeDelta eliminatorSource (fun before after =>
+    ext.addEntry (ext.setState after (ext.getState before))
+      (.global ⟨true, #[`Nat], `AttrFixture.stepInduction⟩))
+  let tags := Elab.Term.elabAsElim.ext
+  inspectAttributeDelta eliminatorSource (fun before after =>
+    tags.setState after (tags.getState before))
+  let deprecations := Linter.deprecatedAttr.ext
+  inspectAttributeDelta deprecationSource (fun before after =>
+    deprecations.addEntry (deprecations.setState after (deprecations.getState before))
+      (`AttrFixture.equality, { text? := some "Different message", since? := some "2026-12-13" }))
+
+section
+
+attribute [local command_elab Lean.Parser.Command.attribute] declineAttribute
+
+run_cmd do
+  inspect eliminatorSource false (classify := Attributes.isCheckedEliminatorAttribute)
+  inspect deprecationSource false (classify := Attributes.isCheckedEliminatorAttribute)
+
+end
+
+section
+
+local elab (priority := low) "attribute " "[" ident "," ident "]" ident : command => pure ()
+
+run_cmd inspect eliminatorSource false (classify := Attributes.isCheckedEliminatorAttribute)
+
+end
