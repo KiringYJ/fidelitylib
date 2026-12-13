@@ -100,10 +100,10 @@ private def checkedTheoremOutputs? (stx : Syntax) (before after : Environment) :
     receipt.endByte == range.stop.byteIdx
   let actual ← after.checked.get.find? receipt.declaration
   guard <| some receipt.kind == ExplicitTheorems.declarationKind? stx
-  guard <| isProtected after receipt.declaration == ExplicitTheorems.isProtectedTheorem stx
+  guard <| isProtected after receipt.declaration == ExplicitTheorems.requestsProtection stx
   guard <| if receipt.kind != .proof then
     (actual matches .defnInfo _) &&
-      isNoncomputable after receipt.declaration == (receipt.kind != .compiledInstance)
+      isNoncomputable after receipt.declaration == receipt.kind.noncomputableData
     else actual matches .thmInfo _
   let value ← actual.value? (allowOpaque := true)
   guard <| actual.levelParams == receipt.levelParams && actual.type.equal receipt.type &&

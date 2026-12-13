@@ -411,7 +411,153 @@ end_theorem
 
 end ExplicitFunctionFixture
 
+namespace ExplicitExtFixture
+
+structure Box where
+  value : Nat
+
+section
+
+-- The stock ext callback expands the ambient default when no priority is written.
+local macro_rules | `(prio| default) => `(prio| 17)
+
+explicit_ext
+/-- Equality of the contents determines equality of boxes. -/
+same (x : ExplicitExtFixture.Box) (y : ExplicitExtFixture.Box)
+    (h : Eq.{1} Nat (ExplicitExtFixture.Box.value x) (ExplicitExtFixture.Box.value y)) :
+    Eq.{1} ExplicitExtFixture.Box x y :=
+  congrArg.{1, 1} Nat ExplicitExtFixture.Box
+    (ExplicitExtFixture.Box.value x) (ExplicitExtFixture.Box.value y) ExplicitExtFixture.Box.mk h
+end_theorem
+
+end
+
+example (x y : Box) (h : x.value = y.value) : x = y := by
+  ext
+  exact h
+
+run_cmd
+  let env ← getEnv
+  let some entry := (checkedTheorems env).find? (·.declaration == ``same) |
+    throwError "no extensionality receipt"
+  let some reg := entry.registration? | throwError "missing ext registration"
+  unless reg.attributeName == `ext && registrationOutputs? env entry == some #[``same] &&
+      !env.contains `ExplicitExtFixture.same_iff do
+    throwError "expected the written extensionality theorem alone"
+  if matchesRegistration env { entry with registration? := some { reg with priority := 17 } } then
+    throwError "accepted an altered ext priority"
+  let some keys := reg.extKeys? | throwError "missing ext index"
+  let rule : Meta.Ext.ExtTheorem := { declName := ``same, keys, priority := reg.priority }
+  let wrongPath := #[Meta.DiscrTree.Key.const ``Bool 0]
+  for wrong in [rule, { rule with keys := wrongPath }] do
+    let indexed := Meta.Ext.extExtension.modifyState env fun s =>
+      { s with tree := ({} : Meta.DiscrTree Meta.Ext.ExtTheorem).insertKeyValue wrongPath wrong }
+    if matchesRegistration indexed entry then throwError "accepted a misindexed ext theorem"
+
+attribute [-ext] same in
+run_cmd
+  let env ← getEnv
+  let some entry := (checkedTheorems env).find? (·.declaration == ``same) |
+    throwError "no extensionality receipt"
+  if matchesRegistration env entry then throwError "accepted an erased ext theorem"
+
+section
+
+@[local macro num]
+private meta def changePriority : Macro := fun stx => do
+  unless stx.isNatLit? == some 1000 do Macro.throwUnsupported
+  return Syntax.mkNumLit "17"
+
+/-- error: priority-independent theorem: unsupported command dispatch -/
+#guard_msgs in
+explicit_ext altered (x : ExplicitExtFixture.Box) (y : ExplicitExtFixture.Box)
+    (h : Eq.{1} ExplicitExtFixture.Box x y) : Eq.{1} ExplicitExtFixture.Box x y := h
+end_theorem
+
+end
+
+end ExplicitExtFixture
+
 namespace ExplicitDefinitionFixture
+
+abbrev nativeAbbrev (n : Nat) : Nat := Nat.succ n
+
+explicit_abbrev
+/-- A reducible, compiled public function. -/
+successor (n : Nat) : Nat := Nat.succ n
+end_def
+
+explicit_def computable @[expose] protected twice (n : Nat) : Nat :=
+  ExplicitDefinitionFixture.successor (ExplicitDefinitionFixture.successor n)
+end_def
+
+explicit_abbrev noncomputable chosen : Nat :=
+  ExplicitFixture.noCode
+end_def
+
+/-- info: 42 -/
+#guard_msgs in
+#eval ExplicitDefinitionFixture.twice 40
+
+explicit_theorem withBinding (n : Nat) :
+    have m : Nat := ExplicitDefinitionFixture.successor n;
+    Eq.{1} Nat m (Nat.succ n) :=
+  rfl.{1} Nat (ExplicitDefinitionFixture.successor n)
+end_theorem
+
+run_cmd
+  let env := (← getEnv).setExporting true
+  let some (.defnInfo native) := env.find? ``nativeAbbrev | throwError "no native abbreviation"
+  let some (.defnInfo abbrevInfo) := env.find? ``successor | throwError "missing abbreviation"
+  let some (.defnInfo compiled) := env.find? ``ExplicitDefinitionFixture.twice |
+    throwError "missing protected definition"
+  unless native.hints == abbrevInfo.hints && native.value.equal abbrevInfo.value &&
+      getReducibilityStatusCore env abbrevInfo.name == .reducible &&
+      getReducibilityStatusCore env compiled.name == .semireducible &&
+      isProtected env compiled.name && !isProtected env abbrevInfo.name do
+    throwError "wrong visibility or reducibility"
+  for (n, kind) in [(abbrevInfo.name, DeclarationKind.abbreviation),
+      (compiled.name, .compiledDefinition)] do
+    let some entry := (checkedTheorems env).find? (·.declaration == n) |
+      throwError "missing compiled declaration"
+    unless entry.kind == kind && matchesRegistration env entry && !isNoncomputable env n &&
+        !Meta.isInstanceCore env n && entry.registration?.isNone do
+      throwError "incorrect compiled declaration kind"
+    for wrong in [DeclarationKind.abbreviation, .noncomputableAbbrev, .compiledDefinition,
+        .compiledInstance, .exposedDefinition] do
+      if wrong != kind && matchesRegistration env { entry with kind := wrong } then
+        throwError "accepted a different declaration kind"
+  let some chosenEntry := (checkedTheorems env).find? (·.declaration == ``chosen) |
+    throwError "missing noncomputable abbreviation"
+  unless chosenEntry.kind == .noncomputableAbbrev && matchesRegistration env chosenEntry &&
+      isNoncomputable env ``chosen && getReducibilityStatusCore env ``chosen == .reducible &&
+      !matchesRegistration env { chosenEntry with kind := .abbreviation } do
+    throwError "wrong noncomputable abbreviation mode"
+  let some thm := env.find? ``withBinding | throwError "missing theorem"
+  let .letE _ _ value (.app (.app _ (.bvar 0)) _) true := thm.type.getForallBody |
+    throwError "typed local binding was lost"
+  unless value.isAppOf ``successor do throwError "wrong bound function"
+  let .ok source := Parser.runParserCategory env `command
+    "explicit_def computable @[expose] protected test : Nat := Nat.zero end_def" |
+    throwError "could not parse the definition"
+  for altered in [source.setArg 1 source[1][0], source.setArg 6 source[6][0],
+      source.setArg 6 (mkNullNode #[mkAtom "protected"])] do
+    if (checkedTheoremSite? altered).isSome || hasTrustedTheoremDispatch env altered then
+      throwError "accepted a malformed definition mode or visibility"
+
+/-- error: priority-independent definition: expected data -/
+#guard_msgs in
+explicit_abbrev badAbbrev : True := True.intro end_def
+
+section
+
+local syntax (priority := low) "explicit_abbrev " ident explicitBody : command
+
+/-- error: priority-independent theorem: unsupported command dispatch -/
+#guard_msgs in
+explicit_abbrev ambiguous (n : Nat) : Nat := n end_def
+
+end
 
 @[expose] noncomputable def native (n : Nat) : Nat := Nat.succ n
 
@@ -462,7 +608,8 @@ end_def
 run_cmd
   let env ← getEnv
   let rejected := [`ExplicitDefinitionFixture.rejectedProof,
-    `ExplicitDefinitionFixture.privateDependency]
+    `ExplicitDefinitionFixture.privateDependency, `ExplicitDefinitionFixture.badAbbrev,
+    `ExplicitDefinitionFixture.ambiguous]
   for n in rejected do
     if env.contains n || (checkedTheorems env).any (·.declaration == n) then
       throwError "rejected definition left a declaration or receipt"
@@ -624,7 +771,7 @@ run_cmd
   let .ok source := Parser.runParserCategory env `command
     "explicit_theorem protected marked : True := True.intro end_theorem"
     | throwError "could not parse the original source"
-  unless (checkedTheoremSite? source).isSome && isProtectedTheorem source do
+  unless (checkedTheoremSite? source).isSome && requestsProtection source do
     throwError "original protected token was rejected"
   let synthetic := source.setArg 3 (mkNullNode #[mkAtom "protected"])
   if (checkedTheoremSite? synthetic).isSome || hasTrustedTheoremDispatch env synthetic then

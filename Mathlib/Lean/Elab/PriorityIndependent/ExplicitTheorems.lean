@@ -12,6 +12,8 @@ public meta import Lean.Meta.Structure
 meta import Lean.Elab.DeclModifiers
 meta import Lean.Elab.DeclarationRange
 public meta import Lean.DefEqAttrib
+public meta import Lean.Elab.Tactic.Ext
+public meta import Lean.Meta.Tactic.Ext
 meta import Lean.Meta.Check
 public meta import Lean.Meta.Tactic.Simp.Attr
 public meta import Lean.Meta.DiscrTree.Util
@@ -34,8 +36,10 @@ Use `∀ {x : T}, U` for an implicit binder. Applications still supply every arg
 In the telescope, `{_ as x : T}` and `[_ as x : T]` name an anonymous implicit or instance
 argument locally without adding a named argument to the public interface.
 Numerals in terms denote kernel natural-number literals. Local `let x := value;` abbreviations
-expand within the telescope. The command ends at `end_theorem`. No term parser, term elaborator,
-coercion or instance search supplies any part of the resulting declaration. In a proof, or in the
+expand within the telescope. Inside an expression, `have x : T := value; body` instead preserves
+the typed local binding in the kernel term. The command ends at `end_theorem`.
+No term parser, term elaborator, coercion or instance search supplies any part of the resulting
+declaration. In a proof, or in the
 signature of a private theorem, `private Fully.Qualified.helper` names exactly the private
 declaration with that user name in this module.
 
@@ -44,6 +48,9 @@ declaration with that user name in this module.
 combined with `@[simp]`.
 A theorem concluding with `Iff` can generate the native equality rewrite helper. The receipt
 checks its telescope and its application of `propext` to the written theorem.
+`explicit_ext` registers the written theorem with the native `ext (iff := false)` attribute.
+Write any companion equivalence separately so that its statement and proof have their own
+source locations and neither direction needs tactic search.
 `explicit_instance` declares a proof of a class in `Prop` and registers it as a global instance.
 The optional `(priority := n)` accepts a natural literal and otherwise the native default applies.
 Both commands use the same written telescope and proof.
@@ -51,8 +58,11 @@ Both commands use the same written telescope and proof.
 `explicit_instance noncomputable` omits code generation. Both use the native instance-reducible
 status.
 
-`explicit_def noncomputable` requires a public scope and `@[expose]`. Its body uses the same
-grammar up to `end_def`. The definition is semireducible and can be unfolded by its consumers.
+`explicit_def computable` and `explicit_def noncomputable` require a public scope and `@[expose]`.
+They accept `protected` after `@[expose]`. Both are semireducible. A public `explicit_abbrev`
+is reducible, with the kernel hints of an ordinary `abbrev`. It compiles unless marked
+`noncomputable`. These forms use the same grammar up to `end_def` and expose their bodies to
+importing modules.
 A theorem proved directly by the fully applied constant `rfl` requests Lean's native definitional
 equality tags before any simp registration.
 
@@ -61,6 +71,12 @@ equality tags before any simp registration.
 arguments in the field type. The command constructs the equivalence between the predicate and
 its field by elimination and introduction, without invoking a tactic or attribute dispatcher.
 The field ends at `end_class`. A nondependent `A → B` has the native inaccessible binder.
+
+In a native class, `field_type% (R A sR sA) [toSMul] .{u, v} ... end_field` specifies a
+field type in the same grammar. The names in parentheses stand for the class parameters in
+order, including anonymous instance parameters. The bracketed names select earlier fields
+by name. These are the only locals available to the expression. The source audit reconstructs
+the types again from the constructor telescope, independently of the elaborator's local context.
 -/
 
 public meta section
@@ -79,6 +95,8 @@ structure AttributeReceipt where
   priority : Nat
   /-- Class head for an instance registration. -/
   className? : Option Name
+  /-- Index computed from the written equality before the native ext callback runs. -/
+  extKeys? : Option (Array Meta.DiscrTree.Key) := none
   deriving Inhabited
 
 /-- The kernel representation and registration policy of a fully specified declaration. -/
@@ -87,7 +105,21 @@ inductive DeclarationKind
   | dataInstance
   | compiledInstance
   | exposedDefinition
+  | compiledDefinition
+  | abbreviation
+  | noncomputableAbbrev
   deriving BEq, Inhabited
+
+/-- Whether a data declaration must be marked noncomputable. -/
+def DeclarationKind.noncomputableData : DeclarationKind → Bool
+  | .dataInstance | .exposedDefinition | .noncomputableAbbrev => true
+  | _ => false
+
+private def DeclarationKind.isAbbrev (kind : DeclarationKind) : Bool :=
+  kind == .abbreviation || kind == .noncomputableAbbrev
+
+private def DeclarationKind.publicDefinition (kind : DeclarationKind) : Bool :=
+  kind.isAbbrev || kind == .exposedDefinition || kind == .compiledDefinition
 
 /-- Declaration produced by a kernel-checked explicit theorem, instance or definition command. -/
 structure CheckedTheorem where
@@ -118,19 +150,19 @@ def checkedTheorems (env : Environment) : Array CheckedTheorem := theoremExt.get
 private partial def bodyFn : Parser.ParserFn := fun c start => Id.run do
   let mut s := start
   repeat
-    if c.atEnd s.pos then return s.mkError "expected end_theorem or end_def"
+    if c.atEnd s.pos then return s.mkError "expected an explicit declaration terminator"
     s := Parser.tokenFn [] c s
     if s.hasError then return s
     let token := s.stxStack.back
     if token.isToken "end_theorem" || token.isToken "end_def" ||
-        token.isToken "where" || token.isToken "end_class" then
+        token.isToken "where" || token.isToken "end_class" || token.isToken "end_field" then
       return s.mkNode nullKind start.stackSize
   return s
 
 private def bodyTokens : Parser.TokenTable :=
   ["(", ")", "[", "]", "{", "}", "⦃", "⦄", ".", ".{", ",", ":", ":=", "=>", ";", "+", "@",
    "Prop", "Sort", "Type", "fun", "∀", "let", "private", "end_theorem", "end_def",
-   "where", "end_class", "→", "_"].foldl
+   "where", "end_class", "end_field", "→", "_", "have"].foldl
     (fun table token => table.insert token token) {}
 
 /-- Use Lean's lexical rules with only the theorem body's delimiters and keywords. -/
@@ -162,47 +194,77 @@ open PrettyPrinter.Formatter Syntax.MonadTraverser in
 syntax (name := explicitTheorem)
   "explicit_theorem " (docComment)? ("@[" &"simp" "]")? ("protected ")? ident explicitBody : command
 
+/-- Register an extensionality theorem without synthesizing the converse. -/
+syntax (name := explicitExt)
+  "explicit_ext " (docComment)? ident explicitBody : command
+
 /-- A fully specified proof or data instance with a literal or default priority. -/
 syntax (name := explicitInstance)
   "explicit_instance " ("noncomputable " <|> &"computable ")? (docComment)?
     ("(" &"priority" " := " num ") ")? ident explicitBody : command
 
-/-- A public noncomputable definition whose written body is visible to importing modules. -/
+/-- An exposed public definition with an explicit choice of code generation. -/
 syntax (name := explicitDefinition)
-  "explicit_def " "noncomputable " (docComment)? "@[" &"expose" "] " ident explicitBody : command
+  "explicit_def " ("noncomputable " <|> &"computable ") (docComment)? "@[" &"expose" "] "
+    ("protected ")? ident explicitBody : command
+
+/-- A reducible abbreviation with a fully written public value. -/
+syntax (name := explicitAbbrev)
+  "explicit_abbrev " ("noncomputable ")? (docComment)? ident explicitBody : command
+
+private def compiledMode? (mode : Syntax) : Option Bool := do
+  let .node .none wrapper #[.atom (.original ..) kw] := mode | none
+  guard <| wrapper == .str `token (kw ++ " ")
+  match kw with
+  | "computable" => some true
+  | "noncomputable" => some false
+  | _ => none
 
 /-- Decode the optional mode from its original parser nodes, independently of the kernel entry. -/
 def declarationKind? (stx : Syntax) : Option DeclarationKind := do
-  if stx.isOfKind ``explicitDefinition then return .exposedDefinition
-  if stx.isOfKind ``explicitTheorem then return .proof
+  if stx.isOfKind ``explicitAbbrev then
+    guard <| stx.getNumArgs == 5
+    let .node .none kind args := stx[1] | none
+    guard <| kind == nullKind
+    if args.isEmpty then return .abbreviation
+    let #[.atom (.original ..) "noncomputable"] := args | none
+    return .noncomputableAbbrev
+  if stx.isOfKind ``explicitDefinition then
+    guard <| stx.getNumArgs == 9
+    return if ← compiledMode? stx[1] then .compiledDefinition else .exposedDefinition
+  if stx.isOfKind ``explicitTheorem || stx.isOfKind ``explicitExt then return .proof
   guard <| stx.isOfKind ``explicitInstance && stx.getNumArgs == 6
   let .node .none kind args := stx[1] | none
   guard <| kind == nullKind
   if args.isEmpty then return .proof
-  let #[.node .none wrapper #[.atom (.original ..) kw]] := args | none
-  guard <| wrapper == .str `token (kw ++ " ")
-  match kw with
-  | "computable" => some .compiledInstance
-  | "noncomputable" => some .dataInstance
-  | _ => none
+  let #[mode] := args | none
+  return if ← compiledMode? mode then .compiledInstance else .dataInstance
 
-/-- Whether the source requests protected visibility for an explicit theorem. -/
-def isProtectedTheorem (stx : Syntax) : Bool :=
-  stx.isOfKind ``explicitTheorem && !stx[3].getArgs.isEmpty
+/-- Whether the written command requests protected visibility. -/
+def requestsProtection (stx : Syntax) : Bool :=
+  (stx.isOfKind ``explicitTheorem && !stx[3].getArgs.isEmpty) ||
+    (stx.isOfKind ``explicitDefinition && !stx[6].getArgs.isEmpty)
+
+private def validProtection (stx : Syntax) : Bool :=
+  match stx with
+  | .node .none kind #[] => kind == nullKind
+  | .node .none kind #[.atom (.original ..) "protected"] => kind == nullKind
+  | _ => false
 
 private def docSyntax (stx : Syntax) : Syntax :=
-  if stx.isOfKind ``explicitTheorem then stx[1] else stx[2]
+  if stx.isOfKind ``explicitTheorem || stx.isOfKind ``explicitExt then stx[1] else stx[2]
 
 /-- Attribute selected by the literal command syntax at a recognized theorem site. -/
 def expectedAttribute? (stx : Syntax) : Option Name :=
   if stx.isOfKind ``explicitInstance then some `instance
+  else if stx.isOfKind ``explicitExt then some `ext
   else if stx.isOfKind ``explicitTheorem && !stx[2].getArgs.isEmpty then some `simp
   else none
 
 /-- Read the numeric priority in the command grammar without expanding priority macros. -/
 def registrationPriority? (stx : Syntax) : Option Nat := do
   let attr ← expectedAttribute? stx
-  if attr == `simp || stx[3].isNone then return eval_prio default
+  if attr != `instance || stx[3].isNone then return eval_prio default
   let #[left, kw, assign, value, right] := stx[3].getArgs | none
   guard <| left.isToken "(" && (kw.isToken "priority" || kw.getId == `priority) &&
     assign.isToken ":=" && right.isToken ")" &&
@@ -217,16 +279,20 @@ def checkedTheoremSite? (stx : Syntax) : Option Syntax := do
       let #[left, attr, right] := stx[2].getArgs | none
       guard <| left.isToken "@[" && (attr.isToken "simp" || attr.getId == `simp) &&
         right.isToken "]" && #[left, attr, right].all (fun t => t.getHeadInfo matches .original ..)
-    if isProtectedTheorem stx then
-      let #[kw] := stx[3].getArgs | none
-      guard <| kw.isToken "protected" && (kw.getHeadInfo matches .original ..)
+    guard <| validProtection stx[3]
     pure stx[4]
+  else if stx.isOfKind ``explicitExt then do
+    guard <| stx.getNumArgs == 4 && stx[0].isToken "explicit_ext"
+    pure stx[2]
   else if stx.isOfKind ``explicitDefinition then do
-    guard <| stx.getNumArgs == 8 && stx[0].isToken "explicit_def" &&
-      stx[1].isToken "noncomputable" && stx[3].isToken "@[" &&
+    guard <| (declarationKind? stx).isSome && stx[0].isToken "explicit_def" &&
+      stx[3].isToken "@[" && validProtection stx[6] &&
       (stx[4].isToken "expose" || stx[4].getId == `expose) && stx[5].isToken "]" &&
-      #[stx[1], stx[3], stx[4], stx[5]].all (fun t => t.getHeadInfo matches .original ..)
-    pure stx[6]
+      #[stx[3], stx[4], stx[5]].all (fun t => t.getHeadInfo matches .original ..)
+    pure stx[7]
+  else if stx.isOfKind ``explicitAbbrev then do
+    guard <| (declarationKind? stx).isSome && stx[0].isToken "explicit_abbrev"
+    pure stx[3]
   else do
     guard <| stx.isOfKind ``explicitInstance && stx.getNumArgs == 6 &&
       stx[0].isToken "explicit_instance" && (registrationPriority? stx).isSome
@@ -236,7 +302,7 @@ def checkedTheoremSite? (stx : Syntax) : Option Syntax := do
     (stx[0].getHeadInfo matches .original ..)
   let body := stx.getArgs.back!
   guard <| !body.getArgs.isEmpty && body.getArgs.all (fun t => t.getHeadInfo matches .original ..)
-  let stop := if stx.isOfKind ``explicitDefinition then "end_def" else "end_theorem"
+  let stop := if (← declarationKind? stx).publicDefinition then "end_def" else "end_theorem"
   guard <| body.getArgs.back!.isToken stop
   if let some doc := (docSyntax stx).getArgs[0]? then
     guard <| doc[1].isAtom && (doc.getHeadInfo matches .original ..)
@@ -261,6 +327,9 @@ def hasTrustedTheoremDispatch (env : Environment) (stx : Syntax) : Bool := Id.ru
     let some attrs := Parser.getParserCategory? env `attr | return false
     -- Only the written keyword can select an attribute. Generic attribute parsers never run.
     unless (attrs.tables.leadingTable.getD attr []).length == 1 do return false
+    -- Unlike simp and instance, the native ext callback expands priority macros even
+    -- for a numeric argument. Reject competing numeric handlers before calling it.
+    if attr == `ext && !(macroAttribute.getEntries env numLitKind).isEmpty then return false
   return soleCommandHandler env stx
     `Mathlib.Elab.PriorityIndependent.ExplicitTheorems.elabExplicitTheorem
 
@@ -322,26 +391,39 @@ def registrationOutputs? (env : Environment) (entry : CheckedTheorem) :
       guard <| defeqAttr.hasTag env n && backwardDefeqAttr.hasTag env n
   else
     let some (.defnInfo d) := env.checked.get.find? n | none
-    let .regular height := d.hints | none
     let visible := env.setExporting (!isPrivateName n)
-    let reducibility := if entry.kind == .exposedDefinition then ReducibilityStatus.semireducible
-      else .instanceReducible
-    guard <| isNoncomputable env n == (entry.kind != .compiledInstance) &&
+    let reducibility ← if entry.kind.isAbbrev then do
+        guard <| d.hints == .abbrev
+        pure ReducibilityStatus.reducible
+      else do
+        let .regular height := d.hints | none
+        guard <| height == getMaxHeight visible entry.value + 1
+        pure (if entry.kind.publicDefinition then .semireducible else .instanceReducible)
+    guard <| isNoncomputable env n == entry.kind.noncomputableData &&
       (d.safety matches .safe) &&
       d.type.equal entry.type && d.value.equal entry.value && d.levelParams == entry.levelParams &&
-      height == getMaxHeight visible entry.value + 1 &&
       getReducibilityStatusCore env n == reducibility
     unless isPrivateName n do
       let some (.defnInfo exported) := visible.find? n | none
       guard <| exported.value.equal entry.value && exported.type.equal entry.type
-    if entry.kind == .exposedDefinition then
+    if entry.kind.publicDefinition then
       guard <| !isPrivateName n && entry.registration?.isNone && !Meta.isInstanceCore env n
       return #[n]
   let some reg := entry.registration? | if entry.kind == .proof then some #[n] else none
   let .ok attr := getAttributeImpl env reg.attributeName | none
   guard <| attr.ref == reg.handler
+  guard <| reg.extKeys?.isSome == (reg.attributeName == `ext)
   if reg.attributeName == `simp then
     return ← simpRegistrationOutputs? env entry
+  if reg.attributeName == `ext then
+    let ext := Meta.Ext.extExtension.getState env
+    let expected ← reg.extKeys?
+    let #[(path, rule)] := ext.tree.fold (init := #[]) fun acc keys thm =>
+      if thm.declName == n then acc.push (keys, thm) else acc | none
+    guard <| entry.kind == .proof && reg.className?.isNone && reg.priority == eval_prio default &&
+      !ext.erased.contains n && path == expected && rule.keys == expected &&
+      rule.priority == reg.priority
+    return #[n]
   if reg.attributeName == `instance then
     let instances := Meta.instanceExtension.getState env
     let some actual := instances.instanceNames.find? n | none
@@ -371,6 +453,9 @@ private def applyRegistration (name : Name) (type : Expr) (attrName : Name) (ref
   let (syntaxTree, className?) ← if attrName == `simp then do
     unless active.ref == ``Meta.simpExtension do throwError "expected the native simp extension"
     pure ((← `(attr| simp)).raw, none)
+  else if attrName == `ext then
+    let attr := (← `(attr| ext (iff := false))).raw
+    pure (attr.setArg 3 (mkNullNode #[Syntax.mkNumLit (toString priority)]), none)
   else do
     let some cls ← Meta.MetaM.run' <|
       Meta.forallTelescopeReducing type fun _ target => Meta.isClass? target |
@@ -379,9 +464,15 @@ private def applyRegistration (name : Name) (type : Expr) (attrName : Name) (ref
     let attr := (← `(attr| instance)).raw
     pure (attr.setArg 1 (mkNullNode #[Syntax.mkNumLit (toString priority)]), some cls)
   let native := syntaxTree.copyHeadTailInfoFrom ref
+  let extKeys? ← if attrName == `ext then Meta.MetaM.run' do
+      let (_, _, result) ← Meta.withDefault <| Meta.forallMetaTelescopeReducing type
+      let some (carrier, lhs, rhs) := result.eq? | throwError "expected an equality for ext"
+      unless lhs.isMVar && rhs.isMVar do throwError "expected variables on both sides of ext"
+      some <$> Meta.withReducible (Meta.DiscrTree.mkPath carrier)
+    else pure none
   withRef ref <| withDeclNameForAuxNaming name do
     Attribute.add name attrName native .global
-  return ⟨attrName, active.ref, priority, className?⟩
+  return ⟨attrName, active.ref, priority, className?, extKeys?⟩
 
 private abbrev Read := StateT (List Syntax) (Except String)
 
@@ -454,7 +545,8 @@ private def constantLevels (ctx : Context) : Read (List Level) := do
   return levels.reverse
 
 private def startsAtom (t : Syntax) : Bool :=
-  t.isIdent || t.isNatLit?.isSome || ["(", "Type", "Sort", "Prop", "fun", "∀", "@", "private"].any
+  t.isIdent || t.isNatLit?.isSome ||
+    ["(", "Type", "Sort", "Prop", "fun", "∀", "@", "private", "have"].any
     t.isToken
 
 mutual
@@ -475,6 +567,14 @@ mutual
     if ← takeToken "Type" then return .sort (.succ (← level ctx))
     if ← takeToken "Sort" then return .sort (← level ctx)
     if ← takeToken "Prop" then return .sort .zero
+    if ← takeToken "have" then
+      let name ← binderName
+      expectToken ":"
+      let ty ← expression ctx
+      expectToken ":="
+      let value ← expression ctx
+      expectToken ";"
+      return .letE name ty value (← expression (ctx.bind name)) true
     let token := (← get).head?
     let forallBinder := token.any (·.isToken "∀")
     if forallBinder || token.any (·.isToken "fun") then
@@ -515,6 +615,77 @@ mutual
     return .const exactName ls
 end
 
+/-- Explicit type of a field of a native class. Parameters are positional and earlier
+fields, including subobjects, are selected by their exact local names. -/
+syntax:max (name := explicitFieldType)
+  "field_type% " "(" ident* ")" "[" ident* "]" explicitBody : term
+
+/-- Check that the closed field grammar has a unique active parser and handler. -/
+def trustedFieldType (env : Environment) (stx : Syntax) : Bool := Id.run do
+  let some cat := Parser.getParserCategory? env `term | return false
+  let kind := ``explicitFieldType
+  return stx.isOfKind kind && stx.getNumArgs == 8 && stx[0].isToken "field_type%" &&
+    stx[1].isToken "(" && stx[3].isToken ")" && stx[4].isToken "[" && stx[6].isToken "]" &&
+    cat.tables.leadingParsers.isEmpty &&
+    (cat.tables.leadingTable.getD (.mkSimple "field_type%") []).length == 1 &&
+    (macroAttribute.getEntries env kind).isEmpty &&
+    (Term.termElabAttribute.getEntries env kind).map (·.declName) ==
+      [`Mathlib.Elab.PriorityIndependent.ExplicitTheorems.elabFieldType]
+
+private def readField (ctx : Context) : Read (Expr × List Expr) := do
+  let mut ctx := ctx
+  let mut abbrevs := []
+  while ← takeToken "let" do
+    let n ← binderName
+    if ctx.locals.any (·.1 == n) then throw "duplicate field abbreviation"
+    expectToken ":="
+    let value ← expression ctx
+    expectToken ";"
+    abbrevs := value :: abbrevs
+    ctx := { ctx with locals := (n, value) :: ctx.locals }
+  let type ← expression ctx
+  expectToken "end_field"
+  unless (← get).isEmpty do throw "unexpected tokens after a field"
+  return (type, abbrevs)
+
+/-- Reconstruct the field from the supplied telescope, without searching for implicit arguments. -/
+def fieldType (env : Environment) (stx : Syntax) (params : Array Expr)
+    (fields : Array (Name × Expr)) : Except String (List Name × Expr × List Expr) := do
+  unless trustedFieldType env stx && stx[2].getNumArgs == params.size do
+    throw "invalid field dispatch or parameter count"
+  let mut locals := []
+  for id in stx[2].getArgs, value in params do
+    let n := id.getId
+    unless n.isAtomic && !locals.any (·.1 == n) do throw "invalid field parameter"
+    locals := (n, value) :: locals
+  for id in stx[5].getArgs do
+    let n := id.getId
+    let #[(_, value)] := fields.filter (·.1 == n) | throw "missing or ambiguous earlier field"
+    unless n.isAtomic && !locals.any (·.1 == n) do throw "invalid field reference"
+    locals := (n, value) :: locals
+  let parse : Read (List Name × Expr × List Expr) := do
+    let levels ← universes
+    let (type, abbrevs) ← readField {
+      env, levels, locals, allowPrivate := false, privateValue := false }
+    return (levels, type, abbrevs)
+  return (← parse.run stx[7].getArgs.toList).1
+
+/-- Resolve the explicitly named parameters and fields in the native structure elaborator. -/
+@[term_elab explicitFieldType]
+def elabFieldType : Term.TermElab := fun stx _ => do
+  let mut params := #[]
+  let mut fields := #[]
+  for d in ← getLCtx do
+    if params.size < stx[2].getNumArgs then
+      params := params.push d.toExpr
+    else if !d.userName.hasMacroScopes then
+      fields := fields.push (d.userName, d.toExpr)
+  let .ok (_, type, abbrevs) := fieldType (← getEnv) stx params fields |
+    throwError "invalid explicit field type"
+  for value in abbrevs do Meta.check value
+  Meta.check type
+  return type
+
 private partial def declarationBody (ctx : Context) : Read (Expr × Expr × List Expr) := do
   if ← takeToken "let" then
     let name ← binderName
@@ -550,7 +721,8 @@ private partial def declarationBody (ctx : Context) : Read (Expr × Expr × List
   return (statement, proof, [])
 
 /-- Construct the statement and proof from the written telescope and record the checked theorem. -/
-@[command_elab explicitTheorem, command_elab explicitInstance, command_elab explicitDefinition]
+@[command_elab explicitTheorem, command_elab explicitExt, command_elab explicitInstance,
+  command_elab explicitDefinition, command_elab explicitAbbrev]
 def elabExplicitTheorem : CommandElab := fun stx => do
   let some id := checkedTheoremSite? stx | throwError "expected an original explicit theorem"
   unless hasTrustedTheoremDispatch (← getEnv) stx do
@@ -559,13 +731,13 @@ def elabExplicitTheorem : CommandElab := fun stx => do
   if scope.isMeta then throwError "priority-independent theorem: expected a non-meta section"
   let saved ← get
   try withExporting (isExporting := scope.isPublic) do
-    let protectedTheorem := isProtectedTheorem stx
-    let (name, _) ← mkDeclName (← getCurrNamespace) { isProtected := protectedTheorem } id.getId
+    let protectedDecl := requestsProtection stx
+    let (name, _) ← mkDeclName (← getCurrNamespace) { isProtected := protectedDecl } id.getId
     let env ← getEnv
     let body := stx.getArgs.back!
     let some kind := declarationKind? stx | throwError "invalid declaration kind"
     let dataDecl := kind != .proof
-    if kind == .exposedDefinition && (!scope.isPublic || isPrivateName name) then
+    if kind.publicDefinition && (!scope.isPublic || isPrivateName name) then
       throwError "priority-independent definition: expected a public section"
     let input := body.getArgs.pop.toList
     let parse : Read (List Name × Expr × Expr × List Expr) := do
@@ -598,15 +770,17 @@ def elabExplicitTheorem : CommandElab := fun stx => do
     let opts := debug.skipKernelTC.set (Elab.async.set (← getOptions) false) false
     liftCoreM <| withOptions (fun _ => opts) do
       if dataDecl then
-        let height := getMaxHeight (← getEnv) value + 1
+        let hints := if kind.isAbbrev then ReducibilityHints.abbrev
+          else .regular (getMaxHeight env value + 1)
         let decl := Declaration.defnDecl {
-          name, levelParams := levels, type, value, safety := .safe, hints := .regular height }
-        if kind == .compiledInstance then
-          addAndCompile decl
-        else
+          name, levelParams := levels, type, value, safety := .safe, hints }
+        if kind.noncomputableData then
           addDecl decl
           modifyEnv (addNoncomputable · name)
-        if kind != .exposedDefinition then setReducibilityStatus name .instanceReducible
+        else
+          addAndCompile decl
+        if kind.isAbbrev then setReducibilityStatus name .reducible
+        else if !kind.publicDefinition then setReducibilityStatus name .instanceReducible
       else
         addDecl <| .thmDecl { name, levelParams := levels, type, value }
         -- Match the native `:= rfl` path, which validates and applies defeq before simp.
@@ -623,7 +797,7 @@ def elabExplicitTheorem : CommandElab := fun stx => do
       addDocStringCore name (← getDocStringText ⟨doc⟩)
     addDeclarationRangesFromSyntax name stx id
     let some range := id.getRange? | throwError "priority-independent theorem: missing name range"
-    let attrRef := if stx.isOfKind ``explicitInstance then stx[0] else stx[2]
+    let attrRef := if stx.isOfKind ``explicitTheorem then stx[2] else stx[0]
     -- Native simp preprocessing can add a second kernel declaration for an equivalence.
     let registration? ← (expectedAttribute? stx).mapM fun attr => do
       let some priority := registrationPriority? stx | throwError "invalid registration priority"
@@ -635,7 +809,7 @@ def elabExplicitTheorem : CommandElab := fun stx => do
       ⟨name, range.start.byteIdx, range.stop.byteIdx, type, value, levels,
         registration?, kind⟩
     let env ← getEnv
-    unless isProtected env name == protectedTheorem && matchesRegistration env checked &&
+    unless isProtected env name == protectedDecl && matchesRegistration env checked &&
         !(← get).messages.hasErrors do
       throwError "priority-independent theorem: missing or inconsistent native registration"
     modifyEnv fun e => theoremExt.modifyState e (·.push checked)
