@@ -307,7 +307,7 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
     if "postponed_evidence" not in report:
         raise GateError(f"{path}: capture is missing the postponed_evidence array")
     sites = keyed(report["sites"], SITE_FIELDS, ("command", "key"), f"{path}: site inventory")
-    check_cast_handoff(report, sites)
+    check_cast_handoff(report, sites, source_bytes.replace(b"\r\n", b"\n"))
     check_postponed_handoff(path, source_bytes.replace(b"\r\n", b"\n"), sites, report["postponed_evidence"])
     if "application_evidence" not in report:
         raise GateError(f"{path}: capture is missing the application_evidence array")

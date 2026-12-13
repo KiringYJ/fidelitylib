@@ -313,6 +313,35 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
                     self.assertTrue(any(step["candidate"].endswith("castWithIgnoredChoice")
                                         for step in conflict["path"]))
 
+    def test_cast_rejection_requires_its_original_diagnostic_assertion(self) -> None:
+        name = "FidelityTest/Elab/HistoricalRationalCast.lean"
+        original = (ROOT / name).read_text(encoding="utf-8")
+        guard = original.index("#guard_msgs in")
+        doc = original.rindex("/--", 0, guard)
+        after_guard = guard + len("#guard_msgs in")
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            original_report = self.replay_module(name, directory)
+            self.assertEqual(original_report["errors"], [])
+            decision = original_report["cast_verdicts"][0]["evidence"]
+            self.assertEqual(decision["assertion"]["occurrence"], decision["occurrence"])
+            original_sites = keyed(original_report["sites"], SITE_FIELDS, ("command", "key"), "term sites")
+            check_cast_handoff(original_report, original_sites, original.encode("utf-8"))
+            suppressed = directory / "SuppressedFixture.lean"
+            for replacement in ("#guard_msgs (drop error) in",
+                                "/-- error: -/\n#guard_msgs (substring := true) in"):
+                with self.subTest(guard=replacement):
+                    suppressed.write_text(original[:doc] + replacement + original[after_guard:], encoding="utf-8")
+                    observed = self.replay(suppressed, directory / "setup.json", directory / "suppressed.json")
+                    self.assertEqual(observed["errors"], [])
+                    decision = observed["cast_verdicts"][0]["evidence"]
+                    self.assertEqual(decision["ambient"], "ambiguous")
+                    self.assertNotIn("assertion", decision)
+                    sites = keyed(observed["sites"], SITE_FIELDS, ("command", "key"), "term sites")
+                    cast = observed["cast_sites"][0]
+                    self.assertEqual(sites[cast["command"], cast["key"]]["outcome"], "ambiguous")
+                    check_cast_handoff(observed, sites, suppressed.read_bytes().replace(b"\r\n", b"\n"))
+
 
 if __name__ == "__main__":
     unittest.main()

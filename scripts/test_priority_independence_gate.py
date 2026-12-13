@@ -34,7 +34,7 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         self.expected_files = []
         self.verdicts = []
         self.add_source("A", "def α := (0 : Nat)\n", b"(0 : Nat)", producer="Alpha.inst")
-        self.add_source("B", "#check (x : Nat)\n", b"(x : Nat)", diagnostic="unknown identifier 'x'")
+        self.add_source("B", "#check (1 : Nat)\n", b"(1 : Nat)")
 
     def write(self, name: str, text: str) -> None:
         path = self.root / name
@@ -42,7 +42,7 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         path.write_bytes(text.encode("utf-8"))
 
     def add_source(self, module: str, source: str, site_text: bytes, *,
-                   producer: str | None = None, diagnostic: str | None = None) -> None:
+                   producer: str | None = None) -> None:
         path = f"{module}.lean"
         self.write(path, source)
         data = source.replace("\r\n", "\n").encode("utf-8")
@@ -55,8 +55,7 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         coverage = [{"key": command, "coverage": "sites", "reason": None}]
         sites = [{
             "command": command, "key": site, "kind": "coercion",
-            "outcome": "accepted" if diagnostic is None else "rejected",
-            "diagnostic": diagnostic, "producer": "p0" if producer else None,
+            "outcome": "accepted", "diagnostic": None, "producer": "p0" if producer else None,
         }]
         producers = [{"key": "p0", "command": command, "declaration": producer}] if producer else []
         expected = {
@@ -107,12 +106,21 @@ class PriorityIndependenceGateTest(unittest.TestCase):
 
     def cast_report(self) -> dict:
         report = self.capture_report()
-        site = report["sites"][0]
+        diagnostic = "definitionally distinct casts"
+        message = f"error: {diagnostic}"
+        doc = f"/-- {message} -/"
+        source = f"{doc}\n#guard_msgs in\nexample : Nat := (0 : Nat)\n"
+        self.write("A.lean", source)
+        start = source.index("(0 : Nat)")
+        end = start + len("(0 : Nat)")
+        command, key = f"0:{len(source.rstrip())}:0", f"{start}:{end}:0"
+        for field in ("commands", "command_verdicts"):
+            report[field][0]["key"] = command
+        for field in ("producers", "producer_verdicts"):
+            report[field][0]["command"] = command
         for field in ("sites", "site_verdicts"):
-            report[field][0].update(kind="rational-cast", outcome="rejected",
-                                    diagnostic="definitionally distinct casts")
-        key, command = site["key"], site["command"]
-        start, end, _ = map(int, key.split(":"))
+            report[field][0].update(key=key, command=command, kind="rational-cast", outcome="rejected",
+                                    diagnostic=diagnostic)
         report["cast_sites"] = [{"key": key, "command": command, "start": start, "end": end}]
         report["cast_captures"] = [{
             "key": key, "command": command, "evidence": {
@@ -127,8 +135,10 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         }]
         report["cast_verdicts"] = [{
             "key": key, "command": command, "evidence": {
-                "occurrence": "_uniq.0", "outcome": "ambiguous", "diagnostic": "definitionally distinct casts",
+                "occurrence": "_uniq.0", "outcome": "ambiguous", "diagnostic": diagnostic,
                 "ambient": "ambiguous", "ambient_diagnostic": None,
+                "assertion": {"occurrence": "_uniq.0", "start": 0, "end": len(doc), "expected": message,
+                              "substring": False},
             },
         }]
         return report
@@ -245,16 +255,24 @@ class PriorityIndependenceGateTest(unittest.TestCase):
                 rows.pop()
 
     def test_expected_rejection_requires_actual_matching_diagnostic(self) -> None:
-        observed = self.verdicts[1]["sites"][0]
+        self.ingest_capture(self.cast_report())
+        observed = self.verdicts[0]["sites"][0]
         observed["diagnostic"] = None
         with self.assertRaisesRegex(GateError, "verdict does not match expected outcome or diagnostic"):
             self.run_gate()
         observed["diagnostic"] = "different Lean error"
         with self.assertRaisesRegex(GateError, "verdict does not match expected outcome or diagnostic"):
             self.run_gate()
-        self.expected_files[1]["sites"][0]["diagnostic"] = None
+        self.expected_files[0]["sites"][0]["diagnostic"] = None
+        self.refresh_fingerprint(0)
+        with self.assertRaisesRegex(GateError, "cast verdict differs from its source site"):
+            self.run_gate()
+
+    def test_generic_rejection_without_a_verified_diagnostic_assertion_fails(self) -> None:
+        for item in (self.expected_files[1], self.verdicts[1]):
+            item["sites"][0].update(outcome="rejected", diagnostic="unknown name")
         self.refresh_fingerprint(1)
-        with self.assertRaisesRegex(GateError, "expected rejection diagnostic"):
+        with self.assertRaisesRegex(GateError, "missing a verified original diagnostic assertion"):
             self.run_gate()
 
     def test_producer_must_exist_and_match_its_declared_output(self) -> None:
@@ -343,8 +361,31 @@ class PriorityIndependenceGateTest(unittest.TestCase):
                 self.run_gate()
             self.verdicts[0][field] = deepcopy(report[field])
         self.verdicts[0]["cast_verdicts"][0]["evidence"]["diagnostic"] = "unrelated failure"
-        with self.assertRaisesRegex(GateError, "cast verdict differs from its source site"):
+        with self.assertRaisesRegex(GateError, "guard does not assert this cast diagnostic"):
             self.run_gate()
+
+    def test_unasserted_ambiguity_is_not_an_intentional_rejection(self) -> None:
+        report = self.cast_report()
+        del report["cast_verdicts"][0]["evidence"]["assertion"]
+        with self.assertRaisesRegex(GateError, "cast verdict differs from its source site"):
+            self.ingest_capture(report)
+        for field in ("sites", "site_verdicts"):
+            report[field][0]["outcome"] = "ambiguous"
+        self.ingest_capture(report)
+        with self.assertRaisesRegex(GateError, "ambiguous: definitionally distinct casts"):
+            self.run_gate()
+
+    def test_assertion_must_belong_to_the_original_occurrence_and_guard(self) -> None:
+        report = self.cast_report()
+        assertion = report["cast_verdicts"][0]["evidence"]["assertion"]
+        assertion["occurrence"] = "_other"
+        with self.assertRaisesRegex(GateError, "assertion has a different occurrence or source range"):
+            self.ingest_capture(report)
+        assertion["occurrence"] = "_uniq.0"
+        source = self.root / "A.lean"
+        self.write("A.lean", source.read_text(encoding="utf-8").replace("#guard_msgs in", "#guard_panic in"))
+        with self.assertRaisesRegex(GateError, "not followed by the asserted #guard_msgs"):
+            self.ingest_capture(report)
 
     def test_unknown_parent_retains_the_source_cast_and_its_diagnostic(self) -> None:
         report = self.cast_report()
@@ -368,6 +409,7 @@ class PriorityIndependenceGateTest(unittest.TestCase):
     def test_coherent_native_routes_cannot_approve_an_unresolved_ambient_cast(self) -> None:
         report = self.cast_report()
         decision = report["cast_verdicts"][0]["evidence"]
+        del decision["assertion"]
         decision.update(outcome="coherent", diagnostic=None, ambient="unknown",
                         ambient_diagnostic="unexcluded implicit cast")
         report["cast_captures"][0]["evidence"]["outcomes"].pop()
@@ -417,6 +459,7 @@ class PriorityIndependenceGateTest(unittest.TestCase):
             audit.check_cast_handoff(report)
         verdict["outcome"] = "coherent"
         verdict["ambient"] = "coherent"
+        del verdict["assertion"]
         audit.check_cast_handoff(report)
         verdict["outcome"] = "unknown"
         with self.assertRaisesRegex(GateError, "unsupported cast verdict"):

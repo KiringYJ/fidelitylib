@@ -260,7 +260,33 @@ def prerequisite_path(value: object, label: str) -> tuple[tuple[str, bool, int],
     return tuple(steps)
 
 
-def check_cast_handoff(report: dict, source_sites: dict | None = None) -> None:
+def check_cast_assertion(assertion: object, decision: dict, command_start: int, cast_start: int,
+                         source: bytes | None, label: str) -> None:
+    assertion = record(assertion, {"occurrence", "start", "end", "expected", "substring"}, label)
+    start, end, substring = assertion["start"], assertion["end"], assertion["substring"]
+    if (assertion["occurrence"] != decision["occurrence"] or type(substring) is not bool or
+            type(start) is not int or type(end) is not int or not command_start <= start < end < cast_start):
+        raise GateError(f"{label}: assertion has a different occurrence or source range")
+    expected = nonempty_string(assertion["expected"], label)
+    actual = "error: " + decision["diagnostic"]
+    normalized = expected.replace("\n", " ")
+    if substring:
+        matched = normalized.startswith(actual.split("\n", 1)[0]) and actual.replace("\n", " ").startswith(normalized)
+    else:
+        matched = normalized == actual.replace("\n", " ")
+    if not matched:
+        raise GateError(f"{label}: the guard does not assert this cast diagnostic")
+    if source is not None:
+        comment = source[start:end]
+        written = expected.encode("utf-8")
+        if not comment.startswith(b"/--") or not comment.endswith(b"-/") or comment[3:-2].strip() != written:
+            raise GateError(f"{label}: expected diagnostic does not match its source docstring")
+        setting = rb"\s*\(\s*substring\s*:=\s*true\s*\)" if substring else b""
+        if not re.match(rb"\s*#guard_msgs" + setting + rb"\s+in\b", source[end:cast_start]):
+            raise GateError(f"{label}: docstring is not followed by the asserted #guard_msgs command")
+
+
+def check_cast_handoff(report: dict, source_sites: dict | None = None, source: bytes | None = None) -> None:
     """Join the independent cast site inventory, typed captures and Lean verdicts."""
     path = report["path"]
     for field in ("cast_sites", "cast_captures", "cast_verdicts"):
@@ -334,7 +360,7 @@ def check_cast_handoff(report: dict, source_sites: dict | None = None) -> None:
 
         decision = record(verdict["evidence"], {"occurrence", "outcome", "diagnostic", "ambient",
                                                "ambient_diagnostic"}, f"{label}: verdict",
-                          optional=("prerequisite",))
+                          optional=("prerequisite", "assertion"))
         if decision["occurrence"] != evidence["occurrence"]:
             raise GateError(f"{label}: verdict has a different Lean occurrence key")
         if decision["outcome"] != "ambiguous-prerequisite" and "prerequisite" in decision:
@@ -366,6 +392,11 @@ def check_cast_handoff(report: dict, source_sites: dict | None = None) -> None:
             raise GateError(f"{label}: invalid ambient cast verdict")
         if (ambient == "ambiguous") != (decision["outcome"] in {"ambiguous", "ambiguous-prerequisite"}):
             raise GateError(f"{label}: ambient ambiguity requires the completed conflicting branches")
+        if "assertion" in decision:
+            if ambient != "ambiguous":
+                raise GateError(f"{label}: unexpected rejection assertion without ambiguity")
+            check_cast_assertion(decision["assertion"], decision, int(parent[1]), start, source,
+                                 f"{label}: rejection assertion")
 
     if source_sites is not None:
         required = {k: row for k, row in source_sites.items() if row["kind"] == "rational-cast"}
@@ -373,7 +404,9 @@ def check_cast_handoff(report: dict, source_sites: dict | None = None) -> None:
         require_matching_keys(required, completed, f"{path}: rational casts in the source site inventory")
         for site_key, decision in completed.items():
             expected = required[site_key]
-            outcome = {"coherent": "accepted", "ambiguous": "rejected", "unknown": "unknown"}[decision["ambient"]]
+            outcome = {"coherent": "accepted", "ambiguous": "ambiguous", "unknown": "unknown"}[decision["ambient"]]
+            if "assertion" in decision:
+                outcome = "rejected"
             diagnostic = decision["ambient_diagnostic"] if outcome == "unknown" else decision["diagnostic"]
             if expected["outcome"] != outcome or expected["diagnostic"] != diagnostic:
                 raise GateError(f"{path}: cast verdict differs from its source site {site_key[1]}")
@@ -518,7 +551,8 @@ def check_file(work: dict, expected: dict, verdict: dict, digests: InputDigests,
     check_postponed_handoff(path, source, sites, verdict["postponed_evidence"])
     check_native_applications(path, source, sites, verdict["application_evidence"])
     check_cast_handoff({"path": path, "commands": expected["commands"], "cast_sites": expected["cast_sites"],
-                        "cast_captures": verdict["cast_captures"], "cast_verdicts": verdict["cast_verdicts"]}, sites)
+                        "cast_captures": verdict["cast_captures"], "cast_verdicts": verdict["cast_verdicts"]},
+                       sites, source)
     if not commands:
         nonempty_string(expected["empty_reason"], f"{path}: reason for empty command inventory")
     elif expected["empty_reason"] is not None:
@@ -547,6 +581,8 @@ def check_file(work: dict, expected: dict, verdict: dict, digests: InputDigests,
             raise GateError(f"{label}: {site['outcome']}: {site['diagnostic']}")
         if site["outcome"] == "rejected":
             nonempty_string(site["diagnostic"], f"{label}: expected rejection diagnostic")
+            if site["kind"] != "rational-cast":
+                raise GateError(f"{label}: rejection is missing a verified original diagnostic assertion")
         elif site["outcome"] != "accepted" or site["diagnostic"] is not None:
             raise GateError(f"{label}: invalid expected outcome or diagnostic")
         if site["producer"] is not None:

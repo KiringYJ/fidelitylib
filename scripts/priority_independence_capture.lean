@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Yi-Jing Tseng
 -/
 import Lean.Elab.Frontend
+import Lean.Elab.GuardMsgs
 import Mathlib.Lean.Elab.PriorityIndependent.Aliases
 import Mathlib.Lean.Elab.PriorityIndependent.Attributes
 import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
@@ -76,7 +77,7 @@ private structure Inventory where
   siteVerdicts : Array SiteRecord := #[]
   castSites : Array CastSiteRecord := #[]
   castCaptures : Array (EvidenceRecord CastCaptureEvidence) := #[]
-  castVerdicts : Array (EvidenceRecord CastVerdictEvidence) := #[]
+  castVerdicts : Array (EvidenceRecord Json) := #[]
   postponed : Array (EvidenceRecord Json) := #[]
   applications : Array (EvidenceRecord Json) := #[]
   errors : Array String := #[]
@@ -181,10 +182,41 @@ private def record (inventory : Inventory) (stx : Syntax) (obs : Producer.Observ
     else { inventory with commandVerdicts := inventory.commandVerdicts.push unknown }
   | _ => { inventory with commandVerdicts := inventory.commandVerdicts.push unknown }
 
+private structure CastAssertion where
+  commandRange : Syntax.Range
+  docRange : Syntax.Range
+  expected : String
+  substring : Bool
+  rhs : Syntax
+
+private def guardAssertion? (stx : Syntax) : Option CastAssertion := do
+  let `(command| $doc:docComment #guard_msgs $(spec?)? in $child) := stx | none
+  let substring ← match spec? with
+    | none => some false
+    | some spec =>
+      match spec with
+      | `(guardMsgsSpec| (substring := true)) => some true
+      | _ => none
+  let child := if child.raw.isOfKind ``Parser.Command.«in» &&
+      child.raw[0].isOfKind ``Parser.Command.attribute then child.raw[2] else child.raw
+  -- A diagnostic from another branch does not assert a failure of this cast.
+  -- Only a direct example RHS can use this narrow fixture form.
+  guard <| child.isOfKind ``Parser.Command.declaration && child[1].isOfKind ``Parser.Command.example
+  let body ← child[1].getArgs.find? (·.isOfKind ``Parser.Command.declValSimple)
+  let rhs := body[1]
+  guard <| rhs.isOfKind ``Parser.Term.typeAscription
+  let .atom _ text := doc.raw[1] | none
+  let commandRange ← stx.getRange? (canonicalOnly := true)
+  let docRange ← doc.raw.getRange? (canonicalOnly := true)
+  let expected := (text.dropEnd 2).trimAscii.toString
+  guard <| !expected.isEmpty
+  return ⟨commandRange, docRange, expected, substring, rhs⟩
+
 private structure CastAttempt where
   stx : Syntax
   completed : Bool
   handoff : Option CastHandoff := none
+  assertion : Option CastAssertion := none
 
 -- Native dispatch identifies the required occurrence even when the checker emits no evidence.
 private def castFrame? (info : Info) : Option CastAttempt := do
@@ -194,17 +226,25 @@ private def castFrame? (info : Info) : Option CastAttempt := do
     | _ => none
   guard <| elabInfo.elaborator == ``elabRecordedRationalCast &&
     elabInfo.stx.isOfKind ``Parser.Term.typeAscription
-  return ⟨elabInfo.stx, completed, none⟩
+  return ⟨elabInfo.stx, completed, none, none⟩
 
-private partial def castAttempts (owner : Option Nat) (found : Array CastAttempt) :
+private partial def castAttempts (owner : Option Nat) (assertion : Option CastAssertion)
+    (found : Array CastAttempt) :
     InfoTree → Except String (Array CastAttempt)
   | .hole _ => do
     if owner.isSome then throw "unresolved info tree at a rational cast"
     return found
-  | .context _ child => castAttempts owner found child
+  | .context _ child => castAttempts owner assertion found child
   | .node info children => do
+    let assertion := match info with
+      | .ofCommandInfo cmd =>
+        if cmd.elaborator == ``Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs then guardAssertion? cmd.stx
+        else assertion
+      | _ => assertion
     let (owner, found) := match castFrame? info with
-      | some frame => (some found.size, found.push frame)
+      | some frame =>
+        let assertion := assertion.filter fun (a : CastAssertion) => a.rhs == frame.stx
+        (some found.size, found.push { frame with assertion })
       | none => (owner, found)
     let mut found := found
     if let .ofCustomInfo leaf := info then
@@ -219,7 +259,27 @@ private partial def castAttempts (owner : Option Nat) (found : Array CastAttempt
         unless frame.completed == (handoff.verdict.outcome == "coherent") do
           throw "rational cast handoff disagrees with the native dispatch result"
         found := found.modify i fun f => { f with handoff := some handoff }
-    children.foldlM (castAttempts owner) found
+    children.foldlM (castAttempts owner assertion) found
+
+private def castAssertionEvidence? (frame : CastAttempt) (site : Producer.Site)
+    (verdict : CastVerdictEvidence) : Option Json := do
+  guard <| !frame.completed && verdict.ambient == "ambiguous"
+  let assertion ← frame.assertion
+  guard <| assertion.commandRange.start.byteIdx == site.startByte &&
+    assertion.commandRange.stop.byteIdx == site.endByte
+  let diagnostic ← verdict.diagnostic
+  let actual := "error: " ++ diagnostic
+  let normalize (s : String) := s.replace "\n" " "
+  let expected := normalize assertion.expected
+  if assertion.substring then
+    let firstLine := (actual.splitOn "\n").head!
+    guard <| expected.startsWith firstLine && (normalize actual).startsWith expected
+  else
+    guard <| expected == normalize actual
+  return Json.mkObj [
+    ("occurrence", toJson verdict.occurrence),
+    ("start", toJson assertion.docRange.start.byteIdx), ("end", toJson assertion.docRange.stop.byteIdx),
+    ("expected", toJson assertion.expected), ("substring", toJson assertion.substring)]
 
 private def recordCasts (inventory : Inventory) (obs : Producer.Observation)
     (info : InfoState) : Except String Inventory := do
@@ -227,7 +287,8 @@ private def recordCasts (inventory : Inventory) (obs : Producer.Observation)
   let mut inventory := inventory
   let mut ordinal : Nat := 0
   let attempts ← info.trees.foldlM
-    (fun acc t => castAttempts none acc (t.substitute info.assignment)) #[]
+    (fun acc t => castAttempts none none acc (t.substitute info.assignment)) #[]
+  let failed := attempts.countP (! ·.completed)
   for frame in attempts do
     let some range := frame.stx.getRange? (canonicalOnly := true) |
       throw "rational cast dispatch has no original source span"
@@ -238,7 +299,11 @@ private def recordCasts (inventory : Inventory) (obs : Producer.Observation)
     let key := s!"{start}:{stop}:{ordinal}"
     ordinal := ordinal + 1
     let uncertain := frame.handoff.all (fun h => h.verdict.ambient == "unknown")
-    let outcome := if uncertain then "unknown" else if frame.completed then "accepted" else "rejected"
+    let assertion := if failed == 1 then
+      frame.handoff.bind (castAssertionEvidence? frame obs.site ·.verdict)
+      else none
+    let outcome := if uncertain then "unknown" else if frame.completed then "accepted"
+      else if assertion.isSome then "rejected" else "ambiguous"
     let diagnostic := frame.handoff.bind fun h =>
       if uncertain then h.verdict.ambientDiagnostic else h.verdict.diagnostic
     let site : SiteRecord :=
@@ -249,10 +314,12 @@ private def recordCasts (inventory : Inventory) (obs : Producer.Observation)
     let some handoff := frame.handoff | continue
     unless handoff.capture.occurrence == handoff.verdict.occurrence do
       throw "rational cast handoff has mismatched occurrences"
+    let verdict := toJson handoff.verdict
+    let verdict := assertion.elim verdict (verdict.setObjVal! "assertion")
     inventory := { inventory with
       siteVerdicts := inventory.siteVerdicts.push site
       castCaptures := inventory.castCaptures.push ⟨key, command, handoff.capture⟩
-      castVerdicts := inventory.castVerdicts.push ⟨key, command, handoff.verdict⟩ }
+      castVerdicts := inventory.castVerdicts.push ⟨key, command, verdict⟩ }
   return inventory
 
 -- Render the open goal in its creation state. Pretty-printing the dictionary after ordinary
