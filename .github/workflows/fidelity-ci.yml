@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
       - name: Reject unreviewed upstream workflows
         run: python3 scripts/check_fidelity_workflows.py
-      - name: Test workflow inventory and trusted cache selection
+      - name: Test workflow inventory, build annotations and trusted cache selection
         run: python3 -B -m unittest discover -s scripts -p 'test_fidelity_*.py'
       - name: Test priority-independence evidence validation
         run: python3 -B -m unittest discover -s scripts -p 'test_priority_independence_gate.py'
@@ -105,7 +105,7 @@ jobs:
         run: lake --iofail exe mk_all --check
 
       - name: Build the library and reject informational messages and warnings
-        run: lake build --iofail
+        run: python3 scripts/fidelity_build_annotations.py lake build --iofail
 
       - name: Archive the checked build with native file permissions
         run: tar -I 'zstd -T2 -1' -cf "$RUNNER_TEMP/fidelity-build.tar.zst" .lake/build .lake/packages
@@ -147,10 +147,14 @@ jobs:
           lake build --no-build --iofail
 
       - name: Build regression tests and other libraries with strict diagnostics
-        run: lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted Cache docs FidelityAudit
+        run: >-
+          python3 scripts/fidelity_build_annotations.py lake build --iofail
+          MathlibTest FidelityTest Archive Counterexamples Wanted Cache docs FidelityAudit
 
       - name: Build repository tools with strict diagnostics
-        run: lake build --iofail autolabel cache-test check-yaml check_title_labels nightly-testing-checklist
+        run: >-
+          python3 scripts/fidelity_build_annotations.py lake build --iofail
+          autolabel cache-test check-yaml check_title_labels nightly-testing-checklist
 
       - name: Audit companion operator fidelity
         run: python3 scripts/operator_fidelity_packages.py

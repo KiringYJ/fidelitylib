@@ -36,6 +36,19 @@ lake lint
 lake --iofail exe lint-style
 ```
 
+CI runs the three `lake build --iofail` commands above through
+[`fidelity_build_annotations.py`](../scripts/fidelity_build_annotations.py).
+It streams the original log and preserves the build exit status. On failure, it
+reports the first ten located Lean diagnostics per severity as GitHub annotations,
+with errors first, warnings next, and informational messages as notices. Each
+message includes up to 4,096 characters of multiline output. Diagnostics without
+a source location remain in the log.
+
+For a public check run, the
+[annotations endpoint](https://docs.github.com/en/rest/checks/runs#list-check-run-annotations)
+can be read without authentication. Use the failing job's check run ID in
+`GET /repos/{owner}/{repo}/check-runs/{check_run_id}/annotations`.
+
 The scheduled/manual proof workflow calls that same workflow and adds
 **Fresh kernel checks**. This job starts after the strict Mathlib build and
 can run in parallel with the other tests and linters:
