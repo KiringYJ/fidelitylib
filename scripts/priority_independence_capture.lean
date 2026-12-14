@@ -5,6 +5,7 @@ Authors: Yi-Jing Tseng
 -/
 import Lean.Elab.Frontend
 import Lean.Elab.GuardMsgs
+import Lean.Meta.Eqns
 import Lake.DSL.Extensions
 import Lake.Load.Lean.Elab
 import Lake.Load.Lean.Eval
@@ -12,7 +13,6 @@ import Mathlib.Lean.Elab.PriorityIndependent.Aliases
 import Mathlib.Lean.Elab.PriorityIndependent.Attributes
 import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 import Mathlib.Lean.Elab.PriorityIndependent.DeprecatedModules
-import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 import Mathlib.Lean.Elab.PriorityIndependent.Inductives
 import Mathlib.Lean.Elab.PriorityIndependent.NativeApplications
 import Mathlib.Lean.Elab.PriorityIndependent.NativeInstances
@@ -73,6 +73,7 @@ private structure EvidenceRecord (α : Type) where
   deriving ToJson
 
 private structure Inventory where
+  definitions : Array SimpsEvidence.DefinitionReceipt := #[]
   commands : Array CommandRecord := #[]
   commandVerdicts : Array CommandRecord := #[]
   producers : Array ProducerRecord := #[]
@@ -90,34 +91,107 @@ private structure Inventory where
 private def commandKey (inventory : Inventory) (obs : Producer.Observation) : String :=
   s!"{obs.site.startByte}:{obs.site.endByte}:{inventory.commands.size}"
 
-private def checkedTheoremOutputs? (stx : Syntax) (before after : Environment) :
-    Option (Array Name) := do
-  guard <| ExplicitTheorems.hasTrustedTheoremDispatch before stx
-  let id ← ExplicitTheorems.checkedTheoremSite? stx
-  let range ← id.getRange? (canonicalOnly := true)
-  let start := (ExplicitTheorems.checkedTheorems before).size
-  let #[receipt] := (ExplicitTheorems.checkedTheorems after)[start:].toArray | none
-  guard <| !before.contains receipt.declaration && receipt.startByte == range.start.byteIdx &&
-    receipt.endByte == range.stop.byteIdx
-  let actual ← after.checked.get.find? receipt.declaration
-  guard <| some receipt.kind == ExplicitTheorems.declarationKind? stx
-  guard <| isProtected after receipt.declaration == ExplicitTheorems.requestsProtection stx
-  guard <| if receipt.kind != .proof then
-    (actual matches .defnInfo _) &&
-      isNoncomputable after receipt.declaration == receipt.kind.noncomputableData
-    else actual matches .thmInfo _
-  let value ← actual.value? (allowOpaque := true)
-  guard <| actual.levelParams == receipt.levelParams && actual.type.equal receipt.type &&
-    value.equal receipt.value &&
-    receipt.registration?.map (·.attributeName) == ExplicitTheorems.expectedAttribute? stx &&
-    receipt.registration?.map (·.priority) == ExplicitTheorems.registrationPriority? stx
-  let outputs ← ExplicitTheorems.registrationOutputs? after receipt
-  if let #[_, helper] := outputs then
-    let gen : DeclNameGenerator := { namePrefix := receipt.declaration }
-    let visible := before.setExporting (!isPrivateName receipt.declaration)
-    guard <| helper == (gen.mkUniqueName visible `_simp).1
-    guard <| !(before.setExporting false).contains helper
-  return outputs
+-- A local attribute can surround a declaration. Keep the outer command as
+-- the producer, but check the authored identifier against the enclosed command.
+-- This does not certify the attribute or the choices inside the declaration.
+private partial def scopedChildren (stx : Syntax) : InfoTree → Array InfoTree
+  | .context ctx t => (scopedChildren stx t).map (.context ctx ·)
+  | .node (.ofCommandInfo info) children => Id.run do
+    unless info.elaborator == ``Command.expandInCmd && info.stx == stx &&
+        info.stx.getRange? == stx.getRange? do return #[]
+    let #[.node (.ofMacroExpansionInfo m) inner] := children.toArray | return #[]
+    unless m.stx == stx && m.stx.getRange? == stx.getRange? do return #[]
+    return inner.toArray
+  | _ => #[]
+
+private def authoredOutput? (input : Parser.InputContext) (pmctx : Parser.ParserModuleContext)
+    (stx : Syntax) (after : Command.State) (obs : Producer.Observation) :
+    Command.CommandElabM (Option Producer.OutputKey) := do
+  unless stx.isOfKind ``Parser.Command.«in» do
+    return ← Producer.authoredDeclarationOutput? input pmctx stx after obs
+  let [expander] := macroAttribute.getEntries pmctx.env stx.getKind | return none
+  unless expander.isBuiltin && expander.declName == ``Command.expandInCmd &&
+      (Command.commandElabAttribute.getEntries pmctx.env stx.getKind).isEmpty &&
+      stx[0].isOfKind ``Parser.Command.«attribute» && stx[1].isToken "in" do return none
+  let trees := after.infoState.trees.toArray.flatMap (scopedChildren stx)
+  let nested := { after with infoState := { after.infoState with trees := trees.toPArray' } }
+  let .ok child := Producer.observe stx[2] pmctx.env after.env | return none
+  let some output ← Producer.authoredDeclarationOutput? input pmctx stx[2] nested child |
+    return none
+  return some { output with site := obs.site }
+
+private partial def simpHelper (type proof : Expr) : Expr × Expr :=
+  match type with
+  | .forallE n domain body info =>
+    let applied := mkApp (proof.liftLooseBVars 0 1) (.bvar 0)
+    let (type, proof) := simpHelper body applied
+    (.forallE n domain type info, .lam n domain proof info)
+  | _ =>
+    if let some (lhs, rhs) := type.iff? then
+      let equality := mkApp3 (mkConst ``Eq [1]) (mkSort .zero) lhs rhs
+      (equality, mkApp3 (mkConst ``propext) lhs rhs proof)
+    else
+      let equality := mkApp3 (mkConst ``Eq [1]) (mkSort .zero) type (mkConst ``True)
+      (equality, mkApp2 (mkConst ``eq_true) type proof)
+
+-- Check a generated rewrite separately from the mathematical choices in its source.
+private def simpOutput? (before after : Environment) (obs : Producer.Observation)
+    (authored : Producer.OutputKey) : Option Name := do
+  let n := authored.declName
+  let some (.thmInfo entry) := after.checked.get.find? n | none
+  guard <| obs.outputs.size > 1
+  let .ok attr := getAttributeImpl before `simp | none
+  guard <| attr.ref == ``Meta.simpExtension
+  let thms := Meta.simpExtension.getState after
+  let owned (acc : Array Meta.SimpTheorem) (thm : Meta.SimpTheorem) :=
+    if thm.origin.key == n then acc.push thm else acc
+  guard <| thms.isLemma (.decl n) && !thms.erased.contains (.decl n) &&
+    (thms.pre.foldValues (init := #[]) owned).isEmpty
+  let #[thm] := thms.post.foldValues (init := #[]) owned | none
+  let .decl root true false := thm.origin | none
+  guard <| root == n && thm.post && thm.priority == eval_prio default && thm.levelParams.isEmpty
+  let levels := entry.levelParams.map Level.param
+  let authored := mkConst n levels
+  let (type, proof) := simpHelper entry.type authored
+  let .const helper helperLevels := thm.proof | none
+  guard <| helper.getPrefix == n && obs.outputs.contains helper &&
+    !(before.setExporting false).contains helper && helperLevels.isEmpty &&
+    isPrivateName helper == isPrivateName n
+  let some (.thmInfo actual) := after.checked.get.find? helper | none
+  guard <| actual.levelParams == entry.levelParams && actual.type.equal type &&
+    actual.value.equal proof
+  return helper
+
+-- The equation compiler can emit the first equation in the command that first
+-- rewrites with the definition. Check the recurrence at both insertion sites.
+private partial def natFixType? (type value self : Expr) : Option Expr := do
+  let .forallE n domain body bi := type | none
+  let under := self.liftLooseBVars 0 1
+  let lhs := mkApp under (mkBVar 0)
+  if let .lam _ ty rest info := value then
+    guard <| info == bi && ty.equal domain
+    return .forallE n domain (← natFixType? body rest lhs) bi
+  let .const ``WellFounded.Nat.fix [.succ .zero, level] := value.getAppFn | none
+  let #[carrier, motive, measure, step] := value.getAppArgs | none
+  guard <| domain.isConstOf ``Nat && bi == .default && carrier.isConstOf ``Nat &&
+    motive.isLambda && motive.bindingBody!.equal body && !body.hasLooseBVar 0 &&
+    measure.isLambda && measure.bindingBody! == mkBVar 0 &&
+    step.isLambda && step.bindingBody!.isLambda
+  let less := mkApp2 (mkConst ``Nat.lt) (mkBVar 0) (mkBVar 1)
+  let call := mkLambda `y .default domain <| mkLambda `h .default less <|
+    mkApp (under.liftLooseBVars 0 2) (mkBVar 1)
+  let rhs := (mkApp2 (step.liftLooseBVars 0 1) (mkBVar 0) call).headBeta
+  return .forallE n domain (mkApp3 (mkConst ``Eq [level]) body lhs rhs) bi
+
+private def isNatFixEquation (env : Environment) (name : Name) (owner : Name)
+    (dependency : Name) : Bool := Id.run do
+  let some (.defnInfo d) := env.checked.get.find? owner | return false
+  let some (.thmInfo eqn) := env.checked.get.find? name | return false
+  unless eqn.levelParams == d.levelParams && !eqn.value.hasSorry &&
+      eqn.value.getUsedConstants.contains dependency do return false
+  let some expected := natFixType? d.type d.value (mkConst owner (d.levelParams.map Level.param)) |
+    return false
+  return (Kernel.isDefEq env {} eqn.type expected).toOption == some true
 
 private def definitionSite? (stx : Syntax) (before after : Environment)
     (numeral : Option NativeInstances.CheckedDefinition) :
@@ -550,7 +624,7 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
         return none
     else pure none
   let authored ← Frontend.runCommandElabM <|
-    Producer.authoredDeclarationOutput? ctx moduleContext stx afterState obs
+    authoredOutput? ctx moduleContext stx afterState obs
   let inductives := obs.receipts (← Frontend.runCommandElabM <|
     Producer.authoredInductiveNames ctx moduleContext stx afterState obs)
   let dual ← Frontend.runCommandElabM <|
@@ -562,6 +636,19 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
     unless receipt.site == obs.site && obs.outputs.contains receipt.declName do
       throw (IO.userError "producer receipt does not belong to an output of this command")
     unless witnessed.contains receipt.declName do witnessed := witnessed.push receipt.declName
+  if let some primary := authored then
+    if let some helper := simpOutput? state.env afterState.env obs primary then
+      unless witnessed.contains helper do witnessed := witnessed.push helper
+    let owner := primary.declName
+    let unfold := Meta.mkEqLikeNameFor afterState.env owner Meta.unfoldThmSuffix
+    if obs.outputs.contains unfold &&
+        isNatFixEquation afterState.env unfold owner ``WellFounded.Nat.fix_eq then
+      witnessed := witnessed.push unfold
+  for name in obs.outputs do
+    if witnessed.contains name || !name.isStr || name.getString! != Meta.eqn1ThmSuffix then continue
+    let some owner ← Frontend.runCommandElabM (Command.liftCoreM (Meta.isEqnThm? name)) | continue
+    let unfold := Meta.mkEqLikeNameFor afterState.env owner Meta.unfoldThmSuffix
+    if isNatFixEquation afterState.env name owner unfold then witnessed := witnessed.push name
   let aliases ← Frontend.runCommandElabM do
     if let some entries ← Aliases.verifyAlias? ctx parserState stx state afterState obs then
       return some entries
@@ -576,6 +663,12 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
   let reducible := Attributes.isCheckedReducibilityAttribute ctx state afterState stx
   let initialized ← SimpsEvidence.isCheckedProjectionInit ctx state afterState stx
   let generatedSimps ← SimpsEvidence.checkedOutputs? ctx state afterState stx obs
+    inventory.definitions
+  let definition ← Frontend.runCommandElabM <|
+    SimpsEvidence.recordDefinition? ctx state afterState stx obs
+  let inventory := match definition with
+    | some entry => { inventory with definitions := inventory.definitions.push entry }
+    | none => inventory
   let notationNames ← Attributes.checkedScopedNotationOutputs? ctx state afterState stx obs
   let registeredDual ← Frontend.runCommandElabM <|
     Translations.isCheckedToDualSelfAttribute ctx parserState stx state afterState obs
@@ -613,19 +706,11 @@ private partial def collect (inventory : Inventory) : Frontend.FrontendM (Invent
     else if let some names := generatedSimps then
       some ("The constructor application and direct projections determine the simp lemmas.", names)
     else if let some names :=
-        ExplicitTheorems.verifiedLawOutputs? ctx moduleContext stx afterState.env then
-      some ("The written predicate class determines its field and kernel outputs.", names)
-    else if let some names :=
-        ExplicitTheorems.verifiedNatFixOutputs? state.env afterState.env stx then
-      some ("The checked natural-number fixpoint determines both unfolding equations.", names)
-    else if let some names :=
         Producer.checkedPredicateOutputs? ctx state afterState parserState stx obs inductives then
       some ("The written predicate and constructor types determine the kernel outputs.", names)
     else if let some names := checkedStructure.filter (fun _ => stx[1][0][0].isToken "class") then
-      some ("The parameters, parents and explicit fields determine the constructor.", names)
-    else
-      (checkedTheoremOutputs? stx state.env afterState.env).map fun names =>
-        ("The written telescope, type and value determine the checked declarations.", names)
+      some ("The parameters, parents and fields determine the constructor.", names)
+    else none
   let mut inventory :=
     record inventory stx obs state.env afterState.env choiceFree numeral witnessed generated
   if traceApp then

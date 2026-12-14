@@ -126,92 +126,67 @@ in the [priority-independent elaboration issue](https://github.com/KiringYJ/fide
 
 The [design charter](../FORK_DESIGN.md#priority-independent-mathematical-semantics)
 requires evidence for mathematical choices in ordinary Lean declarations.
-The current pilot also uses a restricted declaration language that supplies
-fully specified terms to the kernel. Its receipts cover those declarations
-only. They give no assurance about how ordinary Lean would infer the omitted
-arguments in a rewrite.
-
-The [first migration wave](https://github.com/KiringYJ/fidelitylib/issues/271)
-will replace these commands and their receipt checks together. For each
-native declaration, match the [captured choices](https://github.com/KiringYJ/fidelitylib/issues/270)
+For each native declaration, match the
+[captured choices](https://github.com/KiringYJ/fidelitylib/issues/270)
 and [coherence verdicts](https://github.com/KiringYJ/fidelitylib/issues/269)
 to the source and generated outputs. Check preservation of the mathematical
 API and registrations separately. A matching final term alone cannot rule
 out a competing interpretation. Missing evidence and unresolved choices
 block acceptance even when the ordinary build succeeds.
 
-### Current checks
+### Replay scope and outstanding coverage
 
-CI requires complete evidence for the audited-definition pilot, `Mathlib.Algebra.Algebra.Field`,
-`Mathlib.Algebra.Algebra.Rat`, `Mathlib.Algebra.Algebra.Defs`,
-`Mathlib.Algebra.GroupWithZero.Defs`, `Mathlib.Algebra.Module.Basic`,
-`Mathlib.CategoryTheory.Functor.Basic`, `Mathlib.Data.Fintype.Basic`, the tensor product,
-normed field and measure sources listed below, and the paired forwarding modules
-`Data.Set.Accumulate` and `Data.Set.Dissipate`. The forwarding replays check the deprecation
-directives against the resulting module metadata. The driver regenerates the tracked Lean
-worklist using Lake targets and loads each selected module with its owning package's setup.
-It records source commands and produced declarations independently of the verdicts.
+The [driver](../scripts/priority_independence_audit.py) regenerates the tracked
+Lean worklist using Lake targets. It loads each selected module with its owning
+package's setup and records commands and produced declarations independently
+of their verdicts. Run it with `--plan` to inspect the dependency order.
 
-A producer receipt identifies a declaration at its actual insertion. The algebra modules
-supply their explicit declarations' telescopes, types and values directly to the kernel.
-The audit checks protected visibility, exposed definitions, abbreviation reducibility, instance
-priorities and registrations for simp and extensionality. The `Algebra.toModule` replay requires a
-single compiled instance with all six laws in its checked body. The `GroupWithZero.Defs` regression
-checks the declarations for nonzero units, their definitional equality and both cancellation
-instances. It checks the
-eight outputs of each explicit predicate class, including the named equivalence. For a native
-`@[mk_iff]` on a predicate with independent proof fields, the equivalence receipt identifies
-the attribute invocation while the class's own mathematical choices still require evidence.
-When simp turns an equivalence into an equality, the replay checks the generated helper's
-name, telescope and proof against its source theorem and requires both output records.
+The 14 original targets of [#271](https://github.com/KiringYJ/fidelitylib/issues/271)
+now span 33 sources. The [workflow](workflows/fidelity-ci.yml) selects 30 for
+strict replay, plus the audited-definition pilot and the forwarding modules
+`Data.Set.Accumulate` and `Data.Set.Dissipate`. The `--first-wave` scope covers
+all 33 first-wave sources, including `Mathlib.Algebra.Order.Field.Basic`,
+`Mathlib.Order.Basic`, and `Mathlib.Order.Filter.Basic`. It excludes the pilot
+and forwarding modules.
 
-Native classes with explicit field types must match their constructor telescopes, including
-the written parent applications. The independent producer check covers inherited projections,
-constructor wrappers, no-confusion declarations and inherited defaults. For scoped notation,
-the registration check verifies the parser, expansion macro and unexpander. Each use of the
-notation still requires its own evidence in the consuming context.
+These lists describe the requested checks. Native declarations still have
+unresolved choices and generated outputs that lack receipts. The strict gate
+rejects those gaps. Any earlier evidence for fully specified declarations
+must be collected anew for the ordinary Lean sources.
 
-The `Mathlib.LinearAlgebra.TensorProduct` sources are `Construction`, `Action`,
-`ModuleStructure` and `Defs`. The gate checks the generating relation and its constructors,
-the notation registrations, the induction rule, the scalar actions and the canonical
-bilinear map. It checks the unsafe flag on the representative printer separately from
-the safe mathematical declarations.
+Acceptance includes all sources split from the original targets. These
+include the four tensor product modules, the three measure modules, both
+normed field modules and the uniform convergence entry point with its 13
+submodules. Verify the mathematical interfaces alongside their generated
+declarations, including the laws of `Algebra.toModule`, the cancellation
+instances and predicate equivalences in `GroupWithZero.Defs`, and the two
+unfolding equations of `seqOfForallFinsetExistsAux` in `Fintype.Basic`.
 
-The original `Mathlib.MeasureTheory.Measure.Basic` scope spans `Measure.Union`,
-`Measure.Difference` and `Measure.Basic` under `Mathlib.MeasureTheory`. Both the CI command
-and `--first-wave` replay all three sources.
+### Native evidence
 
-The same checks cover `Mathlib.Analysis.Normed.Field.DivisionRing` and
-`Mathlib.Analysis.Normed.Field.Basic`. The nonzero tactic registration records the exact
-equivalences used by the compiled macro. Each subsequent invocation has its own evidence
-obligations.
+A producer receipt ties a declaration to the source command that introduced
+it. Each generated output needs its own evidence. In particular, a receipt
+for the primary definition does not cover its auxiliary proofs, unfolding
+equations or the implicit choices in its type and body.
 
-The 14 original migration targets now span 33 sources. The
-[workflow](workflows/fidelity-ci.yml) selects 30 of them for strict replay.
-`--first-wave` also includes `Mathlib.Algebra.Order.Field.Basic`,
-`Mathlib.Order.Basic`, and `Mathlib.Order.Filter.Basic`.
+For supported native applications, the collector matches instance arguments
+to the original metavariables and binder positions. It checks the inputs
+against independently written arguments before comparing the synthesized
+dictionary with the admissible outcomes. An unresolved earlier argument
+can prevent certification of a later one.
 
-For uniform convergence the gate replays
-`Mathlib.Topology.UniformSpace.UniformConvergenceTopology` and its 13 imported
-submodules. It checks the written family parameter against the structure and constructor
-telescopes. The size function and its specification each replay their numeral under the
-original local instances, including function-valued size dictionaries.
+The notation checks cover the parser, expansion macro and unexpander for
+supported registrations. The nonzero tactic registration records the named
+equivalences used by the compiled macro. Each application still requires
+evidence in the consuming context.
 
-`FidelityTest.Topology.UniformConvergenceFamilies` checks the family indices of
-`UniformOnFun` and `UniformConvergenceCLM`. It compares the empty family with the family
-containing the whole space on `PUnit → ℕ` in both directions, with explicit topology and
-uniformity arguments.
-
-In `Fintype.Basic`, the finite sequence construction uses natural-number recursion.
-The audit checks its two unfolding theorems against the original definition and the
-one-step law for `WellFounded.Nat.fix`. The product projections retain their original
-`instance_reducible` status. The checker verifies that status and the registered handler.
-
-In `Functor.Basic`, the two `simps` commands generate three projection equations. The checker
-compares their types, proofs and registrations with the checked constructor fields and the
-projection table. The generated size function and its specification each contain a numeral.
-They have separate occurrence keys and producer records even though both are anchored at
-the structure name. A competing dictionary at either occurrence blocks acceptance.
+In `Functor.Basic`, two standalone `simps` commands generate three projection
+equations. The checker matches the earlier native definition's producer
+receipt, derives the equations from its constructor fields and projection
+table, then verifies their types, proofs and registrations. The original
+definition's choices remain separate obligations. For a generated size
+function and its specification, the two numerals require distinct occurrence
+keys and producer records even when they share a source range.
 
 The rational-cast replay joins native dispatch frames, typed captures and verdicts by
 source span and Lean occurrence key.
@@ -229,20 +204,27 @@ instances along with the later written arguments that determine their inputs. Th
 those records again when it reads saved evidence. It fingerprints the source, toolchain,
 configuration, import artifacts of both the collector and target, and audit implementation.
 
-CI also re-elaborates the uniform-convergence regression required by #271. For functions
+CI also re-elaborates [the uniform-convergence regression](../FidelityTest/Topology/UniformConvergenceFamilies.lean)
+required by #271. For functions
 from `PUnit` to `ℕ`, it checks continuity and uniform continuity from the whole family to the
 empty family, and proves discontinuity in the reverse direction using both explicit topologies.
 It checks both family-indexed carriers and the one-way comparison for continuous semilinear maps.
 
-Replay one module or inspect the first wave from the repository root.
+### Running the audit
+
+Replay a single source or require strict acceptance of the entire first wave
+from the repository root.
 
 ```sh
 python3 -B scripts/priority_independence_audit.py --path Mathlib/Algebra/Algebra/Field.lean
-python3 -B scripts/priority_independence_audit.py --first-wave --report-only
+python3 -B scripts/priority_independence_audit.py --first-wave
 ```
 
-Each run writes its worklist and capture records under `.lake/priority-independence`.
-`--report-only` exposes unresolved commands without approving them. The strict pilot uses the
+The driver reports unknown commands, unresolved or conflicting sites, and
+missing producer receipts for each replayed source. It gives the count and
+the first location and occurrence key in each category. The full worklist and
+capture records are under `.lake/priority-independence`. Add `--report-only`
+to inspect gaps without running the acceptance gate. The strict pilot uses the
 warm build's import artifacts and collects new evidence from the selected source. Repository-wide
 coverage and the first-wave acceptance conditions remain tracked in [#16](https://github.com/KiringYJ/fidelitylib/issues/16)
 and [#271](https://github.com/KiringYJ/fidelitylib/issues/271).

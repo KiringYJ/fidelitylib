@@ -20,6 +20,7 @@ from priority_independence_gate import (
     DEPRECATION_TOOL,
     GateError,
     InputDigests,
+    anchored_span,
     array,
     check_cast_handoff,
     check_evidence,
@@ -62,7 +63,6 @@ AUDIT_INPUTS = (
     "Mathlib/Lean/Elab/PriorityIndependent/Attributes.lean",
     "Mathlib/Lean/Elab/PriorityIndependent/CastEvidence.lean",
     "Mathlib/Lean/Elab/PriorityIndependent/DeprecatedModules.lean",
-    "Mathlib/Lean/Elab/PriorityIndependent/ExplicitTheorems.lean",
     "Mathlib/Lean/Elab/PriorityIndependent/Inductives.lean",
     "Mathlib/Lean/Elab/PriorityIndependent/NativeApplications.lean",
     "Mathlib/Lean/Elab/PriorityIndependent/Nonzero.lean",
@@ -764,6 +764,34 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
     return expected, verdict, unknown, native_queries
 
 
+def report_coverage_gaps(expected: dict, verdict: dict) -> None:
+    """Locate the first example of each gap in each replay before the strict gate runs."""
+    gaps = defaultdict(list)
+    for command in verdict["commands"]:
+        if command["coverage"] == "unknown":
+            gaps["unknown command"].append((command["key"], command["reason"]))
+    # A missing creation is an unresolved occurrence even when it has no verdict.
+    for site in expected["sites"]:
+        if site["outcome"] in {"unknown", "ambiguous", "no-interpretation"}:
+            gaps[f"{site['outcome']} site"].append((site["key"], site["diagnostic"]))
+    receipts = {row["key"] for row in verdict["producers"]}
+    for producer in expected["producers"]:
+        if producer["key"] not in receipts:
+            gaps["missing producer receipt"].append((producer["command"], producer["declaration"]))
+    if not gaps:
+        return
+    path = expected["path"]
+    source = (ROOT / path).read_bytes().replace(b"\r\n", b"\n")
+    for category, rows in gaps.items():
+        key, detail = rows[0]
+        start, _ = anchored_span(key, source, path)
+        line = source.count(b"\n", 0, start) + 1
+        column = len(source[source.rfind(b"\n", 0, start) + 1:start].decode("utf-8")) + 1
+        suffix = f": {detail}" if detail else ""
+        print(f"{path}:{line}:{column}: {len(rows)} {category}{'s' if len(rows) != 1 else ''}"
+              f" (first key {key}){suffix}", file=sys.stderr, flush=True)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group(required=True)
@@ -838,6 +866,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 expected, verdict, unknown, queries = capture(
                     indices[path], directory / str(i), lean_version,
                 )
+                report_coverage_gaps(expected, verdict)
             except (GateError, OSError, ValueError, KeyError, TypeError) as error:
                 print(error, file=sys.stderr, flush=True)
                 errors += 1

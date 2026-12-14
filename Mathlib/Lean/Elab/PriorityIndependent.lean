@@ -192,6 +192,15 @@ private def hasRigidConflict (goal head : Expr) (mode : TransparencyMode) (stric
   for pattern in patterns, i in *...patterns.size do
     if (← compareValues inputs[i]! pattern) == some false then return true
     if pattern.hasMVar then
+      -- A type parameter in the original telescope cannot become an inductive
+      -- application (e.g. Units α) by assigning the candidate's metavariables.
+      -- Use full visible reduction here so that an alias may still expose a hole.
+      if let .fvar id := inputs[i]! then
+        let decl ← id.getDecl
+        if !decl.isLet && decl.type.isSort then
+          match ← rigidTypeHead pattern .all true with
+          | some (.constant _) | some .function => return true
+          | _ => pure ()
       if let some left ← rigidTypeHead inputs[i]! mode strictCast then
         if let some right ← rigidTypeHead pattern mode strictCast then
           if left != right then return true
@@ -212,8 +221,8 @@ private inductive SearchMode where
   | registeredCast
   deriving BEq
 
--- A type synonym can make a registration invisible to both native matchers. For the
--- strict cast search, an identity step on the very same class can be contracted in
+-- A type synonym can make a registration invisible to both native matchers. For a
+-- class query or strict cast, an identity step on the same class can be contracted in
 -- every finite derivation. The liberal lookup above visits the entire class key, plus
 -- the native local instances, independently of the spelling of its arguments.
 -- Require each argument (including outputs) and the dictionary itself to be unchanged
@@ -244,7 +253,7 @@ private def identityTransport (goal : Expr) (candidate : SynthInstance.Instance)
     unless (← compareValues premise target) == some true do return false
     return (← compareValues (mkAppN fn xs) witness) == some true
 
--- A ground query may return to exactly itself through two single-premise rules,
+-- A fixed query may return to exactly itself through two single-premise rules,
 -- e.g. OfNat α 1 → One α → OfNat α 1. Check *both* composites on arbitrary
 -- dictionaries. Checking only the outer composite could hide a choice at the
 -- intermediate class. This removes a redundant derivation, never creates a base case.
@@ -254,7 +263,9 @@ private def inversePremiseSteps (root goal : Expr) (child : MetavarContext)
   unless leaf.isMVar && goal.isMVar do return false
   let rootType ← inferType root
   let midType ← instantiateMVars (← inferType goal)
-  unless complete rootType && complete midType && !rootType.hasFVar && !midType.hasFVar &&
+  -- The local telescope is fixed throughout the search. The round trips below
+  -- must be identities for arbitrary dictionaries over those same parameters.
+  unless complete rootType && complete midType &&
       !(← isProp rootType) && !(← isProp midType) do return false
   let outer ← instantiateMVars root
   let (inner, leafType, pending) ← withMCtx child do
@@ -311,7 +322,9 @@ private partial def explore (finish : Expr → MetaM (Option Expr)) (recordStep 
     for (candidate, indexed) in instances.reverse do
       try
         let resolved ← (withoutModifyingState <| SynthInstance.tryResolve goal candidate : MetaM _)
-        if mode != .instanceQuery && !indexed && resolved.isNone then
+        if mode == .instanceQuery && !indexed && resolved.isNone then
+          if ← identityTransport type candidate then continue
+        else if !indexed && resolved.isNone then
           -- A miss in the discriminant index and in the strict matcher can still hide a
           -- route under stock Lean's approximations. This probe can only block certification.
           let approximate ← (withoutModifyingState <| withConfig

@@ -77,6 +77,11 @@ private theorem notContinuous_enlarge : ¬
     rw [he]
     exact Set.mem_univ _
 
+example : ¬ @UniformContinuous EmptyFunctions WholeFunctions
+    (UniformOnFun.uniformSpace Point ℕ emptyFamily)
+    (UniformOnFun.uniformSpace Point ℕ wholeFamily) enlarge :=
+  fun h => notContinuous_enlarge h.continuous
+
 end Functions
 
 section ContinuousSemilinearMaps

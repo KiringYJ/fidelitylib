@@ -10,7 +10,6 @@ public meta import Lean.Elab.MutualInductive
 public meta import Lean.Data.Json.FromToJson.Basic
 public meta import Mathlib.Data.Nat.Monus.Defs
 public meta import Mathlib.Tactic.TypeStar
-public meta import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 meta import Lean.Elab.BuiltinCommand
 meta import Lean.Elab.AssertExists
 meta import Lean.DeclarationRange
@@ -599,394 +598,6 @@ private def structureModifiers (input : Parser.InputContext) (pmctx : Parser.Par
         impl.applicationTime == .beforeElaboration do return false
   return true
 
-private structure StructureParams where
-  names : Array Name := #[]
-  values : Array Expr := #[]
-  carriers : NameMap (Expr × Level) := {}
-  ctorBody : Expr
-
-private def sourceFieldType? (env : Environment) (names : Array Name) (params : Array Expr)
-    (fields : Array (Name × Expr)) (stx : Syntax) : Option (List Name × Expr) := do
-  let .ok (levels, type, _) := ExplicitTheorems.fieldType env stx params fields | none
-  for name in names, written in stx[2].getArgs do
-    guard <| name.hasMacroScopes || written.getId == name
-  return (levels, type)
-
-private def anonymousInstanceBinder (name : Name) (stx : Syntax) : Bool :=
-  stx.isOfKind ``Parser.Term.instBinder && stx.getNumArgs == 4 && stx[1].isNone &&
-    stx[0].isToken "[" && stx[3].isToken "]" && name.hasMacroScopes &&
-    name.eraseMacroScopes == `inst
-
-private def writtenParameterType? (input : Parser.InputContext) (name : Name)
-    (binder : Syntax) : Option Syntax := do
-  guard <| namedBinderInfo? binder == some .default && binder[1].getNumArgs == 1 &&
-    binder[2].getNumArgs == 2 && binder[2][0].isToken ":" &&
-    sourceName? input binder[1][0] == some name
-  return binder[2][1]
-
-private def writtenCarrierLevel? (input : Parser.InputContext) (env : Environment)
-    (scope : Command.Scope) (type : Expr) (sort : Syntax) : Option Name := do
-  guard <| sort.isOfKind ``Parser.Term.type && (sortHandler? env sort).isSome &&
-    sort[1].getNumArgs == 1
-  let level ← writtenLevel? input env scope sort[1][0] ")"
-  guard <| type.equal (mkSort (.succ (.param level)))
-  return level
-
--- The closed grammar supplies any required dictionaries from the written
--- telescope. The caller compares the result with the kernel's binder domain.
-private def closedInstanceType? (env : Environment) (levels : List Name)
-    (names : Array Name) (params : Array Expr) (stx : Syntax) : Option Expr := do
-  guard <| stx[5].isNone
-  let (used, type) ← sourceFieldType? env names params #[] stx
-  let .const cls _ := type.getAppFn | none
-  guard <| isClass env cls && used.all levels.contains
-  return type
-
--- The fresh placeholders are never unified. They serve only to compare the two written
--- telescopes with the kernel's parameter and constructor types, including dependencies.
-private def structureParams? (input : Parser.InputContext) (env : Environment)
-    (scope : Command.Scope)
-    (binders : Array Syntax) (ind : InductiveVal) (ctor : ConstructorVal) :
-    Option StructureParams := do
-  guard <| binders.size == ind.numParams && ind.levelParams == ctor.levelParams
-  let mut cls := ind.type
-  let mut params : StructureParams := { ctorBody := ctor.type }
-  for b in binders do
-    let .forallE n ty body bi := cls | none
-    let .forallE _ cty cbody _ := params.ctorBody | none
-    guard <| ty.equal cty
-    let x := mkFVar ⟨.num `param params.values.size⟩
-    if bi.isInstImplicit then
-      guard <| anonymousInstanceBinder n b
-      let expected ← if b[2].isOfKind ``ExplicitTheorems.explicitFieldType then
-          closedInstanceType? env ind.levelParams params.names params.values b[2]
-        else
-          (·.1) <$> explicitClassApp input env scope params.carriers params.names b[2]
-      guard <| ty.equal expected
-    else
-      guard <| bi == .default && !params.names.contains n
-      let written ← writtenParameterType? input n b
-      if written.isOfKind ``ExplicitTheorems.explicitFieldType then
-        guard written[5].isNone
-        let (levels, expected) ← sourceFieldType? env params.names params.values #[] written
-        guard <| levels.all ind.levelParams.contains && ty.equal expected
-      else
-        let level ← writtenCarrierLevel? input env scope ty written
-        params := { params with carriers := params.carriers.insert n (x, .param level) }
-    cls := body.instantiate1 x
-    params := { params with
-      names := params.names.push n
-      values := params.values.push x
-      ctorBody := cbody.instantiate1 x }
-  guard cls.isSort
-  return params
-
--- A projection may change the visibility of a class parameter, but may not introduce
--- more arguments or defaults here. The field expression supplies the whole domain.
-private def checkedField? (input : Parser.InputContext) (env after : Environment) (owner : Name)
-    (params : StructureParams) (fields : Array (Name × Expr)) (field : Syntax) :
-    Option (Name × Expr) := do
-  guard <| field.isOfKind ``Parser.Command.structSimpleBinder && field.getNumArgs == 4
-  let modifiers := field[0]
-  let protectedField := !modifiers[3].isNone
-  if protectedField then
-    let #[visibility] := modifiers[3].getArgs | none
-    guard <| visibility.isOfKind ``Parser.Command.«protected» &&
-      visibility.getNumArgs == 1 && visibility[0].isToken "protected" &&
-      plainModifiers (modifiers.setArg 3 (mkNullNode #[]))
-  else guard (plainModifiers modifiers)
-  unless field[3].isNone do
-    let #[tac] := field[3].getArgs | none
-    guard <| tac.isOfKind ``Parser.Term.binderTactic
-  let name ← sourceName? input field[1]
-  let sig := field[2]
-  guard <| sig.isOfKind ``Parser.Command.optDeclSig && sig.getNumArgs == 2
-  let mut changed := #[]
-  for b in sig[0].getArgs do
-    guard <| namedBinderInfo? b == some .default && b[1].getNumArgs == 1 && b[2].isNone
-    let n ← sourceName? input b[1][0]
-    guard <| !changed.contains n && params.carriers.contains n
-    changed := changed.push n
-  let some projection := after.checked.get.find? (owner ++ name) | none
-  guard <| isProtected after projection.name == protectedField
-  let mut projectionType := projection.type
-  for n in params.names do
-    let .forallE _ _ rest bi := projectionType | none
-    -- In a class projection Lean makes dictionary parameters ordinary implicits.
-    -- Only the final self binder supplies the instance being projected.
-    let expected := if changed.contains n then BinderInfo.default
-      else if n.hasMacroScopes && !isClass after owner then .instImplicit else .implicit
-    guard (bi == expected)
-    projectionType := rest
-  let .forallE _ self _ selfInfo := projectionType | none
-  guard <| self.isAppOf owner &&
-    selfInfo == (if isClass after owner then .instImplicit else .default)
-  let #[spec] := sig[1].getArgs | none
-  guard <| spec.isOfKind ``Parser.Term.typeSpec && spec[0].isToken ":"
-  let (_, expected) ← sourceFieldType? env params.names params.values fields spec[1]
-  return (name, expected)
-
-private def classResultMatches (input : Parser.InputContext) (env : Environment)
-    (scope : Command.Scope) (spec : Syntax) (ind : InductiveVal) : Bool :=
-  Id.run do
-    if spec.isNone then return true
-    let #[ty] := spec.getArgs | return false
-    unless ty.isOfKind ``Parser.Term.typeSpec && ty[0].isToken ":" do return false
-    if ty[1].isOfKind ``Parser.Term.type then
-      unless (sortHandler? env ty[1]).isSome do return false
-      let #[level] := ty[1][1].getArgs | return false
-      let some levels := Parser.getParserCategory? env `level | return false
-      unless level.isOfKind ``Parser.Level.max && level[0].isToken "max" &&
-          (levels.tables.leadingTable.getD `max []).length == 1 &&
-          (macroAttribute.getEntries env level.getKind).isEmpty do return false
-      let mut result : Option Level := none
-      for u in level[1].getArgs.reverse do
-        let some n := writtenLevel? input env scope u "where" | return false
-        result := some (result.elim (.param n) (.max (.param n) ·))
-      return result.any fun u => ind.type.getForallBody == mkSort (.succ u)
-    let some terms := Parser.getParserCategory? env `term | return false
-    let kind := ``Parser.Term.prop
-    return ind.type.getForallBody.isProp && ty.isOfKind ``Parser.Term.typeSpec &&
-      ty[0].isToken ":" && ty[1].isOfKind kind && ty[1][0].isToken "Prop" &&
-      (terms.tables.leadingTable.getD `Prop []).length == 1 &&
-      (macroAttribute.getEntries env kind).isEmpty &&
-      (Term.termElabAttribute.getEntries env kind).map (·.declName) == [`Lean.Elab.Term.elabProp]
-
-private def parentType? (input : Parser.InputContext) (env : Environment) (scope : Command.Scope)
-    (params : StructureParams) (stx : Syntax) : Option Expr := do
-  if stx.isOfKind ``ExplicitTheorems.explicitFieldType then
-    return (← sourceFieldType? env params.names params.values #[] stx).2
-  return (← explicitClassApp input env scope params.carriers params.names stx).1
-
--- A copied parent has no single constructor binder. Its independently checked projection
--- reconstructs all of its fields. Check that its result is precisely the written parent,
--- with the child's parameters in the correct positions, before admitting any copied field.
-private def parentProjectionMatches (env : Environment) (ind : InductiveVal)
-    (params : StructureParams) (parent : StructureParentInfo) (expected : Expr) : Bool := Id.run do
-  let some ci := env.checked.get.find? parent.projFn | return false
-  unless ci.levelParams == ind.levelParams do return false
-  let mut ty := ci.type
-  for x in params.values do
-    let .forallE _ _ rest _ := ty | return false
-    ty := rest.instantiate1 x
-  let .forallE _ self result .instImplicit := ty | return false
-  return self.equal (mkAppN (mkConst ind.name (ind.levelParams.map Level.param)) params.values) &&
-    result.equal expected
-
-/-- Certify a structure or class with fully applied class parents and explicitly typed fields.
-The caller supplies the independent native inductive receipts for this very command. A
-missing generated declaration or an unverified directive keeps the whole command open. -/
-def checkedStructureOutputs? (input : Parser.InputContext) (before after : Command.State)
-    (initial : Parser.ModuleParserState) (stx : Syntax) (obs : Observation)
-    (receipts : Array OutputKey) : Option (Array Name) := do
-  guard <| stx.isOfKind ``Parser.Command.declaration && stx.getNumArgs == 2 &&
-    stx[1].isOfKind ``Parser.Command.«structure» &&
-    !receipts.isEmpty && receipts.size == obs.outputs.size &&
-    receipts.all (·.site == obs.site) && obs.outputs.all (fun n =>
-      receipts.any fun key => key.declName == n)
-  let decl := stx[1]
-  let env := before.env
-  let scope ← before.scopes.head?
-  let pmctx : Parser.ParserModuleContext := ⟨env, scope.opts, scope.currNamespace, scope.openDecls⟩
-  let asClass := decl[0][0].isToken "class"
-  guard <| asClass || (decl[0][0].isToken "structure" && decl[3].isNone)
-  guard <| after.infoState.enabled && (commandErrors after).isEmpty
-  let #[(snapshot, _)] := after.infoState.trees.toArray.filterMap
-    (inductiveSnapshot? input env.mainModule scope.currNamespace stx) | none
-  let .ok delta := observe stx env after.env | none
-  guard <| obs.site == delta.site && obs.outputs == delta.outputs
-  guard <| scope.isPublic && !scope.isMeta && scope.varDecls.isEmpty &&
-    scope.attrs.all (storedExpose ·.raw) && decl.getNumArgs == 6 && decl[1][1].isNone &&
-    decl[5][0].isNone && structureModifiers input pmctx stx[0] && originalTokens input stx &&
-    trustedDeclarationHandlers env
-  let first := if !stx[0][0].isNone then Name.mkSimple "/--"
-    else if !stx[0][1].isNone then Name.mkSimple "@[" else if asClass then `class else `structure
-  guard <| uniqueCommandParse first input pmctx initial stx
-  let name := scope.currNamespace ++ (← sourceName? input decl[1][0])
-  guard <| obs.outputs.contains name && isClass after.env name == asClass &&
-    isClass snapshot name == asClass
-  let some (.inductInfo ind) := after.env.checked.get.find? name | none
-  let some (.ctorInfo ctor) := after.env.checked.get.find? (name ++ `mk) | none
-  guard <| ind.ctors == [ctor.name] && !ind.isRec && ind.numIndices == 0 &&
-    classResultMatches input env scope decl[2][1] ind
-  let params ← structureParams? input env scope decl[2][0].getArgs ind ctor
-  let info ← getStructureInfo? after.env name
-  let bases ← if decl[3].isNone then pure #[] else do
-    let #[parents] := decl[3].getArgs | none
-    guard <| parents.isOfKind ``Parser.Command.extends && parents[2].isNone
-    pure parents[1].getSepArgs
-  guard <| bases.size == info.parentInfo.size
-  let mut fields := #[]
-  let mut body := params.ctorBody
-  let mut copied := false
-  for base in bases, parent in info.parentInfo do
-    guard <| base.isOfKind ``Parser.Command.structParent && base[0].isNone &&
-      isClass env parent.structName && obs.outputs.contains parent.projFn
-    let expected ← parentType? input env scope params base[1]
-    guard <| expected.isAppOf parent.structName
-    unless parent.subobject do
-      guard <| decl[4].isNone && parentProjectionMatches after.env ind params parent expected
-      copied := true
-      continue
-    guard (!copied)
-    let .forallE n ty rest .instImplicit := body | none
-    guard <| ty.equal expected && parent.projFn == name ++ n
-    let x := mkFVar ⟨.num `field fields.size⟩
-    fields := fields.push (n, x)
-    body := rest.instantiate1 x
-  let whereStx := decl[4]
-  if copied then
-    for field in info.fieldNames[fields.size:] do
-      let .forallE n _ rest _ := body | none
-      guard <| field == n && obs.outputs.contains (name ++ n) &&
-        info.parentInfo.any (fun p => !p.subobject && (findField? env p.structName n).isSome)
-      let x := mkFVar ⟨.num `field fields.size⟩
-      fields := fields.push (n, x)
-      body := rest.instantiate1 x
-  unless whereStx.isNone do
-    guard <| whereStx[0].isToken "where" && whereStx[1].isNone &&
-      whereStx[2].isOfKind ``Parser.Command.structFields
-    for field in whereStx[2][0].getArgs do
-      let (fieldName, expected) ← checkedField? input env after.env name params fields field
-      -- SizeOf ignores function-valued fields, except for Unit arrows. Other fields
-      -- introduce further SizeOf and addition queries, not handled by this route.
-      unless asClass do
-        guard <| expected.isForall &&
-          !(expected.isArrow && expected.bindingDomain!.isConstOf ``Unit)
-      let .forallE n ty rest .default := body | none
-      guard <| fieldName == n
-      if field[3].isNone then guard (ty.equal expected)
-      else
-        -- The tactic here is quoted, not run. The inductive producer must have
-        -- witnessed the quotation itself. Each later invocation has its own obligations.
-        let payload := mkAutoParamFnOfProjFn (name ++ n)
-        guard <| obs.outputs.contains payload && ty.isAppOfArity ``autoParam 2 &&
-          ty.appArg!.isConstOf payload && ty.appFn!.appArg!.equal expected
-      let x := mkFVar ⟨.num `field fields.size⟩
-      fields := fields.push (n, x)
-      body := rest.instantiate1 x
-  guard <| fields.map (·.1) == info.fieldNames &&
-    body.equal (mkAppN (mkConst name (ind.levelParams.map Level.param)) params.values)
-  return obs.outputs
-
-private structure PredicateParams where
-  names : Array Name := #[]
-  values : Array Expr := #[]
-  domains : Array Expr := #[]
-  modes : Array BinderInfo := #[]
-  result : Expr
-
--- Instantiate each kernel binder with a distinct placeholder so that its
--- dependencies can be compared with the closed source telescope.
-private def predicateParams? (input : Parser.InputContext) (env : Environment)
-    (scope : Command.Scope) (binders : Array Syntax) (ind : InductiveVal) :
-    Option PredicateParams := do
-  guard <| binders.size == ind.numParams
-  let mut params : PredicateParams := { result := ind.type }
-  for binder in binders do
-    let .forallE name domain rest mode := params.result | none
-    if mode == .instImplicit then
-      guard <| anonymousInstanceBinder name binder
-      let expected ← closedInstanceType? env ind.levelParams params.names params.values binder[2]
-      guard <| domain.equal expected
-    else
-      guard <| mode == .default && !params.names.contains name
-      let written ← writtenParameterType? input name binder
-      discard <| writtenCarrierLevel? input env scope domain written
-    let x := mkFVar ⟨.num `param params.values.size⟩
-    params := {
-      names := params.names.push name
-      values := params.values.push x
-      domains := params.domains.push domain
-      modes := params.modes.push mode
-      result := rest.instantiate1 x }
-  return params
-
-private def predicateType? (env : Environment) (levels : List Name)
-    (params : PredicateParams) (sig : Syntax) : Option Expr := do
-  guard <| sig.isOfKind ``Parser.Command.optDeclSig && sig.getNumArgs == 2
-  let #[spec] := sig[1].getArgs | none
-  guard <| spec.isOfKind ``Parser.Term.typeSpec && spec.getNumArgs == 2 && spec[0].isToken ":"
-  let stx := spec[1]
-  guard <| stx[5].isNone
-  let (used, type) ← sourceFieldType? env params.names params.values #[] stx
-  guard <| used.all levels.contains && !type.hasSorry
-  return type
-
-private def predicateConstructor? (input : Parser.InputContext) (env : Environment)
-    (ind : InductiveVal) (params : PredicateParams) (actual : ConstructorVal)
-    (written : Syntax) : Option Unit := do
-  guard <| written.isOfKind ``Parser.Command.ctor && written.getNumArgs == 5 &&
-    written[0].isNone && written[1].isToken "|" && plainModifiers written[2]
-  let short ← sourceName? input written[3]
-  guard <| actual.induct == ind.name && actual.name == ind.name ++ short &&
-    actual.levelParams == ind.levelParams && actual.numParams == ind.numParams
-  let sig := written[4]
-  -- The type contains the entire constructor telescope. Native binders can carry
-  -- defaults or change how an existing header parameter is bound.
-  guard sig[0].isNone
-  let self := mkConst ind.name (ind.levelParams.map Level.param)
-  let ctorParams := { params with
-    names := params.names.push (.mkSimple ind.name.getString!)
-    values := params.values.push self }
-  let expected ← predicateType? env ind.levelParams ctorParams sig
-  guard <| expected.getNumHeadForalls == actual.numFields &&
-    (expected.find? fun e => e.isConstOf ``optParam || e.isConstOf ``autoParam).isNone
-  let result := expected.getForallBody
-  guard <| result.getAppFn.equal self && result.getAppNumArgs == ind.numParams + ind.numIndices &&
-    result.getAppArgs.extract 0 ind.numParams == params.values
-  let mut ty := actual.type
-  for name in params.names, x in params.values, domain in params.domains, mode in params.modes do
-    let .forallE n d rest bi := ty | none
-    guard <| n == name && d.equal domain &&
-      bi == (if mode == .instImplicit then .instImplicit else .implicit)
-    ty := rest.instantiate1 x
-  guard <| ty.equal expected
-
-/-- Certify a native nonrecursive indexed proposition with fully specified constructor types.
-The caller supplies the independent native inductive receipts for this command. -/
-def checkedPredicateOutputs? (input : Parser.InputContext) (before after : Command.State)
-    (initial : Parser.ModuleParserState) (stx : Syntax) (obs : Observation)
-    (receipts : Array OutputKey) : Option (Array Name) := do
-  let kind := ``Parser.Command.«inductive»
-  guard <| stx.isOfKind ``Parser.Command.declaration && stx.getNumArgs == 2 &&
-    stx[1].isOfKind kind && receipts.size == obs.outputs.size &&
-    receipts.all (·.site == obs.site) && obs.outputs.all (fun n =>
-      receipts.any fun key => key.declName == n)
-  let decl := stx[1]
-  let env := before.env
-  let scope ← before.scopes.head?
-  let pmctx : Parser.ParserModuleContext := ⟨env, scope.opts, scope.currNamespace, scope.openDecls⟩
-  guard <| after.infoState.enabled && (commandErrors after).isEmpty
-  let #[(snapshot, _)] := after.infoState.trees.toArray.filterMap
-    (inductiveSnapshot? input env.mainModule scope.currNamespace stx) | none
-  let .ok delta := observe stx env after.env | none
-  guard <| obs.site == delta.site && obs.outputs == delta.outputs
-  guard <| scope.isPublic && !scope.isMeta && scope.varDecls.isEmpty &&
-    scope.attrs.all (storedExpose ·.raw) && plainModifiers stx[0] && originalTokens input stx &&
-    decl.getNumArgs == 7 && decl[0].isToken "inductive" && decl[1][1].isNone &&
-    decl[3][0].isToken "where" && decl[5].isNone &&
-    decl[6].isOfKind ``Parser.Command.optDeriving && decl[6][0].isNone &&
-    trustedDeclarationHandlers env && (macroAttribute.getEntries env kind).isEmpty
-  let [handler] := Command.inductiveElabAttr.getEntries env kind | none
-  guard <| handler.isBuiltin && handler.declName == `Lean.Elab.Command.elabInductiveCommand
-  let first := if stx[0][0].isNone then `inductive else Name.mkSimple "/--"
-  guard <| uniqueCommandParse first input pmctx initial stx
-  let name := scope.currNamespace ++ (← sourceName? input decl[1][0])
-  guard <| obs.outputs.contains name && !isClass after.env name && !isClass snapshot name
-  let some (.inductInfo ind) := after.env.checked.get.find? name | none
-  guard <| !ind.isUnsafe && !ind.isNested && !ind.isRec && ind.numIndices > 0 &&
-    ind.type.getForallBody.isProp && !ind.ctors.isEmpty &&
-    ind.ctors.length == decl[4].getArgs.size && ind.levelParams.all scope.levelNames.contains
-  let sig := decl[2]
-  let params ← predicateParams? input env scope sig[0].getArgs ind
-  let expected ← predicateType? env ind.levelParams params sig
-  guard <| expected.equal params.result
-  for ctor in ind.ctors.toArray, written in decl[4].getArgs do
-    let some (.ctorInfo actual) := after.env.checked.get.find? ctor | none
-    predicateConstructor? input env ind params actual written
-  return obs.outputs
-
 private def uniqueBinderParen (input : Parser.InputContext) (env : Environment)
     (scope : Command.Scope) (stx : Syntax) : Bool := Id.run do
   let some pos := stx.getPos? (canonicalOnly := true) | return false
@@ -1113,6 +724,460 @@ private partial def checkedBinderType (input : Parser.InputContext) (env : Envir
       pure ((if kind == ``Parser.Term.type then .succ u else u), used)
   let value := mkSort sort
   return ⟨value, .succ sort, #[⟨stx, value, handler, none⟩], used⟩
+
+private structure StructureParams where
+  names : Array Name := #[]
+  values : Array Expr := #[]
+  carriers : NameMap (Expr × Level) := {}
+  ctorBody : Expr
+
+-- Reconstruct ordinary field types without instance synthesis or defaulting. Type-valued
+-- parameters determine universe arguments, and a written dependent binder introduces a fresh
+-- placeholder. A reference to the inductive under construction uses its fixed universe levels.
+private partial def sourceFieldType? (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope) (carriers : NameMap (Expr × Level)) (locals : Array (Name × Expr))
+    (stx : Syntax) : Option Expr := do
+  let names := locals.map (·.1)
+  let mut sorts : NameMap (Expr × Level) := {}
+  for n in names do
+    if let some (x, u) := carriers.find? n then sorts := sorts.insert n (x, .succ u)
+  if let some ty := checkedBinderType input env scope sorts names scope.levelNames ")" stx then
+    guard (ty.usedLevels == scope.levelNames)
+    return ty.value
+  if stx.isOfKind ``Parser.Term.forall then
+    let pmctx : Parser.ParserModuleContext :=
+      ⟨env, scope.opts, scope.currNamespace, scope.openDecls⟩
+    guard <| stx.getNumArgs == 5 && stx[0].isToken "∀" && stx[3].isToken "," &&
+      uniqueLeadingParse input pmctx `term stx &&
+      (macroAttribute.getEntries env stx.getKind).map (·.declName) ==
+        [`Lean.Elab.Term.expandForall] &&
+      (Term.termElabAttribute.getEntries env stx.getKind).map (·.declName) ==
+        [`Lean.Elab.Term.elabForall]
+    let #[id] := stx[1].getArgs | none
+    let name ← sourceName? input id
+    let #[spec] := stx[2].getArgs | none
+    guard <| !names.contains name && spec.isOfKind ``Parser.Term.typeSpec && spec[0].isToken ":"
+    let dom ← sourceFieldType? input env scope carriers locals spec[1]
+    let x := mkFVar ⟨.num `bound locals.size⟩
+    let body ← sourceFieldType? input env scope carriers (locals.push (name, x)) stx[4]
+    return mkForall name .default dom (body.abstract #[x])
+  let app := stx.isOfKind ``Parser.Term.app
+  if app then
+    guard <| (macroAttribute.getEntries env stx.getKind).isEmpty &&
+      (Term.termElabAttribute.getEntries env stx.getKind).map (·.declName) ==
+        [`Lean.Elab.Term.elabApp]
+  let head := if app then stx[0] else stx
+  let explicit := head.isOfKind ``Parser.Term.explicit
+  if explicit then
+    let grammar ← Parser.getParserCategory? env `term
+    guard <| head[0].isToken "@" &&
+      (grammar.tables.leadingTable.getD (.mkSimple "@") []).length == 1 &&
+      (macroAttribute.getEntries env head.getKind).map (·.declName) ==
+        [`Lean.Elab.Term.expandExplicitFun] &&
+      (Term.termElabAttribute.getEntries env head.getKind).map (·.declName) ==
+        [`Lean.Elab.Term.elabExplicit]
+  let id ← sourceName? input (if explicit then head[1] else head) false
+  guard (rigidIdentGrammar env id)
+  let refs := if app then stx[1].getArgs else #[]
+  let args ← refs.mapM fun ref => do
+    let n ← sourceName? input ref
+    guard (rigidIdentGrammar env n)
+    let #[(_, value)] := locals.filter (·.1 == n) | none
+    return value
+  if names.contains id then
+    let #[(_, value)] := locals.filter (·.1 == id) | none
+    guard <| args.isEmpty || (explicit && value.isConst)
+    return mkAppN value args
+  guard <| !names.any (·.isPrefixOf id)
+  let [(name, [])] := ResolveName.resolveGlobalName env scope.opts scope.currNamespace
+    scope.openDecls id | none
+  let some (.inductInfo info) := env.find? name | none
+  let mut levels : NameMap Level := {}
+  let mut result := info.type
+  for arg in args, ref in refs do
+    let .forallE _ domain body bi := result | none
+    guard <| (explicit || bi == .default) && !domain.isOptParam && !domain.isAutoParam
+    if let .sort level := domain then
+      let (_, u) ← carriers.find? ref.getId
+      let (p, value) ← match level with
+        | .param p => pure (p, Level.succ u)
+        | .succ (.param p) => pure (p, u)
+        | _ => none
+      guard <| (levels.find? p).all (· == value)
+      levels := levels.insert p value
+    result := body.instantiate1 arg
+  guard result.isSort
+  return mkAppN (mkConst name (← info.levelParams.mapM levels.find?)) args
+
+private def instanceBinder (input : Parser.InputContext) (name : Name) (stx : Syntax) : Bool :=
+  stx.isOfKind ``Parser.Term.instBinder && stx.getNumArgs == 4 &&
+    stx[0].isToken "[" && stx[3].isToken "]" &&
+    (if stx[1].isNone then name.hasMacroScopes && name.eraseMacroScopes == `inst
+     else stx[1][1].isToken ":" && sourceName? input stx[1][0] == some name)
+
+private def writtenParameterType? (input : Parser.InputContext) (name : Name)
+    (binder : Syntax) : Option Syntax := do
+  guard <| namedBinderInfo? binder == some .default && binder[1].getNumArgs == 1 &&
+    binder[2].getNumArgs == 2 && binder[2][0].isToken ":" &&
+    sourceName? input binder[1][0] == some name
+  return binder[2][1]
+
+private def writtenCarrierLevel? (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope) (type : Expr) (sort : Syntax) : Option Name := do
+  guard <| sort.isOfKind ``Parser.Term.type && (sortHandler? env sort).isSome &&
+    sort[1].getNumArgs == 1
+  let level ← writtenLevel? input env scope sort[1][0] ")"
+  guard <| type.equal (mkSort (.succ (.param level)))
+  return level
+
+private def writtenClassType? (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope) (carriers : NameMap (Expr × Level)) (names : Array Name)
+    (params : Array Expr) (stx : Syntax) : Option Expr := do
+  if let some (app, _) := explicitClassApp input env scope carriers names stx then return app
+  let type ← sourceFieldType? input env scope carriers (names.zip params) stx
+  let .const cls _ := type.getAppFn | none
+  guard (isClass env cls)
+  return type
+
+-- The fresh placeholders are never unified. They serve only to compare the two written
+-- telescopes with the kernel's parameter and constructor types, including dependencies.
+private def structureParams? (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope)
+    (binders : Array Syntax) (ind : InductiveVal) (ctor : ConstructorVal) :
+    Option StructureParams := do
+  guard <| binders.size == ind.numParams && ind.levelParams == ctor.levelParams
+  let mut cls := ind.type
+  let mut params : StructureParams := { ctorBody := ctor.type }
+  for b in binders do
+    let .forallE n ty body bi := cls | none
+    let .forallE _ cty cbody _ := params.ctorBody | none
+    guard <| ty.equal cty
+    let x := mkFVar ⟨.num `param params.values.size⟩
+    if bi.isInstImplicit then
+      guard <| instanceBinder input n b && !params.names.contains n
+      let expected ← writtenClassType? input env scope params.carriers
+        params.names params.values b[2]
+      guard <| ty.equal expected
+    else
+      guard <| bi == .default && !params.names.contains n
+      let written ← writtenParameterType? input n b
+      if let some level := writtenCarrierLevel? input env scope ty written then
+        params := { params with carriers := params.carriers.insert n (x, .param level) }
+      else
+        let expected ← sourceFieldType? input env scope params.carriers
+          (params.names.zip params.values) written
+        guard (ty.equal expected)
+    cls := body.instantiate1 x
+    params := { params with
+      names := params.names.push n
+      values := params.values.push x
+      ctorBody := cbody.instantiate1 x }
+  guard cls.isSort
+  return params
+
+-- A projection may change the visibility of a class parameter, but may not introduce
+-- more arguments or defaults here. The field expression supplies the whole domain.
+private def checkedField? (input : Parser.InputContext) (env after : Environment)
+    (scope : Command.Scope) (owner : Name)
+    (params : StructureParams) (fields : Array (Name × Expr)) (field : Syntax) :
+    Option (Name × Expr) := do
+  guard <| field.isOfKind ``Parser.Command.structSimpleBinder && field.getNumArgs == 4
+  let modifiers := field[0]
+  let protectedField := !modifiers[3].isNone
+  if protectedField then
+    let #[visibility] := modifiers[3].getArgs | none
+    guard <| visibility.isOfKind ``Parser.Command.«protected» &&
+      visibility.getNumArgs == 1 && visibility[0].isToken "protected" &&
+      plainModifiers (modifiers.setArg 3 (mkNullNode #[]))
+  else guard (plainModifiers modifiers)
+  unless field[3].isNone do
+    let #[tac] := field[3].getArgs | none
+    guard <| tac.isOfKind ``Parser.Term.binderTactic
+  let name ← sourceName? input field[1]
+  let sig := field[2]
+  guard <| sig.isOfKind ``Parser.Command.optDeclSig && sig.getNumArgs == 2
+  let mut changed := #[]
+  for b in sig[0].getArgs do
+    guard <| namedBinderInfo? b == some .default && b[1].getNumArgs == 1 && b[2].isNone
+    let n ← sourceName? input b[1][0]
+    guard <| !changed.contains n && params.carriers.contains n
+    changed := changed.push n
+  let some projection := after.checked.get.find? (owner ++ name) | none
+  guard <| isProtected after projection.name == protectedField
+  let mut projectionType := projection.type
+  for n in params.names do
+    let .forallE _ _ rest bi := projectionType | none
+    -- In a class projection Lean makes dictionary parameters ordinary implicits.
+    -- Only the final self binder supplies the instance being projected.
+    let expected := if changed.contains n then BinderInfo.default
+      else if n.hasMacroScopes && !isClass after owner then .instImplicit else .implicit
+    guard (bi == expected)
+    projectionType := rest
+  let .forallE _ self _ selfInfo := projectionType | none
+  guard <| self.isAppOf owner &&
+    selfInfo == (if isClass after owner then .instImplicit else .default)
+  let #[spec] := sig[1].getArgs | none
+  guard <| spec.isOfKind ``Parser.Term.typeSpec && spec[0].isToken ":"
+  let expected ← sourceFieldType? input env scope params.carriers
+    (params.names.zip params.values ++ fields) spec[1]
+  return (name, expected)
+
+private def classResultMatches (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope) (spec : Syntax) (ind : InductiveVal) : Bool :=
+  Id.run do
+    if spec.isNone then return true
+    let #[ty] := spec.getArgs | return false
+    unless ty.isOfKind ``Parser.Term.typeSpec && ty[0].isToken ":" do return false
+    if ty[1].isOfKind ``Parser.Term.type then
+      unless (sortHandler? env ty[1]).isSome do return false
+      let #[level] := ty[1][1].getArgs | return false
+      let some levels := Parser.getParserCategory? env `level | return false
+      unless level.isOfKind ``Parser.Level.max && level[0].isToken "max" &&
+          (levels.tables.leadingTable.getD `max []).length == 1 &&
+          (macroAttribute.getEntries env level.getKind).isEmpty do return false
+      let mut result : Option Level := none
+      for u in level[1].getArgs.reverse do
+        let some n := writtenLevel? input env scope u "where" | return false
+        result := some (result.elim (.param n) (.max (.param n) ·))
+      return result.any fun u => ind.type.getForallBody == mkSort (.succ u)
+    let some terms := Parser.getParserCategory? env `term | return false
+    let kind := ``Parser.Term.prop
+    return ind.type.getForallBody.isProp && ty.isOfKind ``Parser.Term.typeSpec &&
+      ty[0].isToken ":" && ty[1].isOfKind kind && ty[1][0].isToken "Prop" &&
+      (terms.tables.leadingTable.getD `Prop []).length == 1 &&
+      (macroAttribute.getEntries env kind).isEmpty &&
+      (Term.termElabAttribute.getEntries env kind).map (·.declName) == [`Lean.Elab.Term.elabProp]
+
+-- A copied parent has no single constructor binder. Its independently checked projection
+-- reconstructs all of its fields. Check that its result is precisely the written parent,
+-- with the child's parameters in the correct positions, before admitting any copied field.
+private def parentProjectionMatches (env : Environment) (ind : InductiveVal)
+    (params : StructureParams) (parent : StructureParentInfo) (expected : Expr) : Bool := Id.run do
+  let some ci := env.checked.get.find? parent.projFn | return false
+  unless ci.levelParams == ind.levelParams do return false
+  let mut ty := ci.type
+  for x in params.values do
+    let .forallE _ _ rest _ := ty | return false
+    ty := rest.instantiate1 x
+  let .forallE _ self result .instImplicit := ty | return false
+  return self.equal (mkAppN (mkConst ind.name (ind.levelParams.map Level.param)) params.values) &&
+    result.equal expected
+
+/-- Certify a structure or class with fully applied class parents and explicitly typed fields.
+The caller supplies the independent native inductive receipts for this very command. A
+missing generated declaration or an unverified directive keeps the whole command open. -/
+def checkedStructureOutputs? (input : Parser.InputContext) (before after : Command.State)
+    (initial : Parser.ModuleParserState) (stx : Syntax) (obs : Observation)
+    (receipts : Array OutputKey) : Option (Array Name) := do
+  guard <| stx.isOfKind ``Parser.Command.declaration && stx.getNumArgs == 2 &&
+    stx[1].isOfKind ``Parser.Command.«structure» &&
+    !receipts.isEmpty && receipts.size == obs.outputs.size &&
+    receipts.all (·.site == obs.site) && obs.outputs.all (fun n =>
+      receipts.any fun key => key.declName == n)
+  let decl := stx[1]
+  let env := before.env
+  let scope ← before.scopes.head?
+  let pmctx : Parser.ParserModuleContext := ⟨env, scope.opts, scope.currNamespace, scope.openDecls⟩
+  let asClass := decl[0][0].isToken "class"
+  guard <| asClass || (decl[0][0].isToken "structure" && decl[3].isNone)
+  guard <| after.infoState.enabled && (commandErrors after).isEmpty
+  let #[(snapshot, _)] := after.infoState.trees.toArray.filterMap
+    (inductiveSnapshot? input env.mainModule scope.currNamespace stx) | none
+  let .ok delta := observe stx env after.env | none
+  guard <| obs.site == delta.site && obs.outputs == delta.outputs
+  guard <| scope.isPublic && !scope.isMeta && scope.varDecls.isEmpty &&
+    scope.attrs.all (storedExpose ·.raw) && decl.getNumArgs == 6 && decl[1][1].isNone &&
+    decl[5][0].isNone && structureModifiers input pmctx stx[0] && originalTokens input stx &&
+    trustedDeclarationHandlers env
+  let first := if !stx[0][0].isNone then Name.mkSimple "/--"
+    else if !stx[0][1].isNone then Name.mkSimple "@[" else if asClass then `class else `structure
+  guard <| uniqueCommandParse first input pmctx initial stx
+  let name := scope.currNamespace ++ (← sourceName? input decl[1][0])
+  guard <| obs.outputs.contains name && isClass after.env name == asClass &&
+    isClass snapshot name == asClass
+  let some (.inductInfo ind) := after.env.checked.get.find? name | none
+  let some (.ctorInfo ctor) := after.env.checked.get.find? (name ++ `mk) | none
+  guard <| ind.ctors == [ctor.name] && !ind.isRec && ind.numIndices == 0 &&
+    classResultMatches input env scope decl[2][1] ind
+  let params ← structureParams? input env scope decl[2][0].getArgs ind ctor
+  let info ← getStructureInfo? after.env name
+  let bases ← if decl[3].isNone then pure #[] else do
+    let #[parents] := decl[3].getArgs | none
+    guard <| parents.isOfKind ``Parser.Command.extends && parents[2].isNone
+    pure parents[1].getSepArgs
+  guard <| bases.size == info.parentInfo.size
+  let mut fields := #[]
+  let mut body := params.ctorBody
+  let mut copied := false
+  for base in bases, parent in info.parentInfo do
+    guard <| base.isOfKind ``Parser.Command.structParent && base[0].isNone &&
+      isClass env parent.structName && obs.outputs.contains parent.projFn
+    let expected ← writtenClassType? input env scope params.carriers
+      params.names params.values base[1]
+    guard <| expected.isAppOf parent.structName
+    unless parent.subobject do
+      guard <| decl[4].isNone && parentProjectionMatches after.env ind params parent expected
+      copied := true
+      continue
+    guard (!copied)
+    let .forallE n ty rest .instImplicit := body | none
+    guard <| ty.equal expected && parent.projFn == name ++ n
+    let x := mkFVar ⟨.num `field fields.size⟩
+    fields := fields.push (n, x)
+    body := rest.instantiate1 x
+  let whereStx := decl[4]
+  if copied then
+    for field in info.fieldNames[fields.size:] do
+      let .forallE n _ rest _ := body | none
+      guard <| field == n && obs.outputs.contains (name ++ n) &&
+        info.parentInfo.any (fun p => !p.subobject && (findField? env p.structName n).isSome)
+      let x := mkFVar ⟨.num `field fields.size⟩
+      fields := fields.push (n, x)
+      body := rest.instantiate1 x
+  unless whereStx.isNone do
+    guard <| whereStx[0].isToken "where" && whereStx[1].isNone &&
+      whereStx[2].isOfKind ``Parser.Command.structFields
+    for field in whereStx[2][0].getArgs do
+      let (fieldName, expected) ← checkedField? input env after.env scope name params fields field
+      -- SizeOf ignores function-valued fields, except for Unit arrows. Other fields
+      -- introduce further SizeOf and addition queries, not handled by this route.
+      unless asClass do
+        guard <| expected.isForall &&
+          !(expected.isArrow && expected.bindingDomain!.isConstOf ``Unit)
+      let .forallE n ty rest .default := body | none
+      guard <| fieldName == n
+      if field[3].isNone then guard (ty.equal expected)
+      else
+        -- The tactic here is quoted, not run. The inductive producer must have
+        -- witnessed the quotation itself. Each later invocation has its own obligations.
+        let payload := mkAutoParamFnOfProjFn (name ++ n)
+        guard <| obs.outputs.contains payload && ty.isAppOfArity ``autoParam 2 &&
+          ty.appArg!.isConstOf payload && ty.appFn!.appArg!.equal expected
+      let x := mkFVar ⟨.num `field fields.size⟩
+      fields := fields.push (n, x)
+      body := rest.instantiate1 x
+  guard <| fields.map (·.1) == info.fieldNames &&
+    body.equal (mkAppN (mkConst name (ind.levelParams.map Level.param)) params.values)
+  return obs.outputs
+
+private structure PredicateParams where
+  names : Array Name := #[]
+  values : Array Expr := #[]
+  carriers : NameMap (Expr × Level) := {}
+  domains : Array Expr := #[]
+  modes : Array BinderInfo := #[]
+  result : Expr
+
+-- Instantiate each kernel binder with a distinct placeholder so that its
+-- dependencies can be compared with the closed source telescope.
+private def predicateParams? (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope) (binders : Array Syntax) (ind : InductiveVal) :
+    Option PredicateParams := do
+  guard <| binders.size == ind.numParams
+  let mut params : PredicateParams := { result := ind.type }
+  for binder in binders do
+    let .forallE name domain rest mode := params.result | none
+    let x := mkFVar ⟨.num `param params.values.size⟩
+    let mut carriers := params.carriers
+    if mode == .instImplicit then
+      guard <| instanceBinder input name binder && !params.names.contains name
+      let expected ← writtenClassType? input env scope carriers params.names params.values binder[2]
+      guard <| domain.equal expected
+    else
+      guard <| mode == .default && !params.names.contains name
+      let written ← writtenParameterType? input name binder
+      let u ← writtenCarrierLevel? input env scope domain written
+      carriers := carriers.insert name (x, .param u)
+    params := {
+      carriers
+      names := params.names.push name
+      values := params.values.push x
+      domains := params.domains.push domain
+      modes := params.modes.push mode
+      result := rest.instantiate1 x }
+  return params
+
+private def predicateType? (input : Parser.InputContext) (env : Environment) (scope : Command.Scope)
+    (params : PredicateParams) (sig : Syntax) : Option Expr := do
+  guard <| sig.isOfKind ``Parser.Command.optDeclSig && sig.getNumArgs == 2
+  let #[spec] := sig[1].getArgs | none
+  guard <| spec.isOfKind ``Parser.Term.typeSpec && spec.getNumArgs == 2 && spec[0].isToken ":"
+  sourceFieldType? input env scope params.carriers (params.names.zip params.values) spec[1]
+
+private def predicateConstructor? (input : Parser.InputContext) (env : Environment)
+    (scope : Command.Scope)
+    (ind : InductiveVal) (params : PredicateParams) (actual : ConstructorVal)
+    (written : Syntax) : Option Unit := do
+  guard <| written.isOfKind ``Parser.Command.ctor && written.getNumArgs == 5 &&
+    written[0].isNone && written[1].isToken "|" && plainModifiers written[2]
+  let short ← sourceName? input written[3]
+  guard <| actual.induct == ind.name && actual.name == ind.name ++ short &&
+    actual.levelParams == ind.levelParams && actual.numParams == ind.numParams
+  let sig := written[4]
+  -- The type contains the entire constructor telescope. Native binders can carry
+  -- defaults or change how an existing header parameter is bound.
+  guard sig[0].isNone
+  let self := mkConst ind.name (ind.levelParams.map Level.param)
+  let ctorParams := { params with
+    names := params.names.push (.mkSimple ind.name.getString!)
+    values := params.values.push self }
+  let expected ← predicateType? input env scope ctorParams sig
+  guard <| expected.getNumHeadForalls == actual.numFields &&
+    (expected.find? fun e => e.isConstOf ``optParam || e.isConstOf ``autoParam).isNone
+  let result := expected.getForallBody
+  guard <| result.getAppFn.equal self && result.getAppNumArgs == ind.numParams + ind.numIndices &&
+    result.getAppArgs.extract 0 ind.numParams == params.values
+  let mut ty := actual.type
+  for name in params.names, x in params.values, domain in params.domains, mode in params.modes do
+    let .forallE n d rest bi := ty | none
+    guard <| n == name && d.equal domain &&
+      bi == (if mode == .instImplicit then .instImplicit else .implicit)
+    ty := rest.instantiate1 x
+  guard <| ty.equal expected
+
+/-- Certify a native nonrecursive indexed proposition with fully specified constructor types.
+The caller supplies the independent native inductive receipts for this command. -/
+def checkedPredicateOutputs? (input : Parser.InputContext) (before after : Command.State)
+    (initial : Parser.ModuleParserState) (stx : Syntax) (obs : Observation)
+    (receipts : Array OutputKey) : Option (Array Name) := do
+  let kind := ``Parser.Command.«inductive»
+  guard <| stx.isOfKind ``Parser.Command.declaration && stx.getNumArgs == 2 &&
+    stx[1].isOfKind kind && receipts.size == obs.outputs.size &&
+    receipts.all (·.site == obs.site) && obs.outputs.all (fun n =>
+      receipts.any fun key => key.declName == n)
+  let decl := stx[1]
+  let env := before.env
+  let scope ← before.scopes.head?
+  let pmctx : Parser.ParserModuleContext := ⟨env, scope.opts, scope.currNamespace, scope.openDecls⟩
+  guard <| after.infoState.enabled && (commandErrors after).isEmpty
+  let #[(snapshot, _)] := after.infoState.trees.toArray.filterMap
+    (inductiveSnapshot? input env.mainModule scope.currNamespace stx) | none
+  let .ok delta := observe stx env after.env | none
+  guard <| obs.site == delta.site && obs.outputs == delta.outputs
+  guard <| scope.isPublic && !scope.isMeta && scope.varDecls.isEmpty &&
+    scope.attrs.all (storedExpose ·.raw) && plainModifiers stx[0] && originalTokens input stx &&
+    decl.getNumArgs == 7 && decl[0].isToken "inductive" && decl[1][1].isNone &&
+    decl[3][0].isToken "where" && decl[5].isNone &&
+    decl[6].isOfKind ``Parser.Command.optDeriving && decl[6][0].isNone &&
+    trustedDeclarationHandlers env && (macroAttribute.getEntries env kind).isEmpty
+  let [handler] := Command.inductiveElabAttr.getEntries env kind | none
+  guard <| handler.isBuiltin && handler.declName == `Lean.Elab.Command.elabInductiveCommand
+  let first := if stx[0][0].isNone then `inductive else Name.mkSimple "/--"
+  guard <| uniqueCommandParse first input pmctx initial stx
+  let name := scope.currNamespace ++ (← sourceName? input decl[1][0])
+  guard <| obs.outputs.contains name && !isClass after.env name && !isClass snapshot name
+  let some (.inductInfo ind) := after.env.checked.get.find? name | none
+  guard <| !ind.isUnsafe && !ind.isNested && !ind.isRec && ind.numIndices > 0 &&
+    ind.type.getForallBody.isProp && !ind.ctors.isEmpty &&
+    ind.ctors.length == decl[4].getArgs.size && ind.levelParams.all scope.levelNames.contains
+  let sig := decl[2]
+  let params ← predicateParams? input env scope sig[0].getArgs ind
+  let expected ← predicateType? input env scope params sig
+  guard <| expected.equal params.result
+  for ctor in ind.ctors.toArray, written in decl[4].getArgs do
+    let some (.ctorInfo actual) := after.env.checked.get.find? ctor | none
+    predicateConstructor? input env scope ind params actual written
+  return obs.outputs
 
 private def checkTelescope (input : Parser.InputContext) (env : Environment)
     (before after : Command.Scope) (binders : Array Syntax) (wrapped : Bool)

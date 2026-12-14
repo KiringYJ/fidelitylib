@@ -95,31 +95,42 @@ run_cmd do
 
 private meta def projectionEquations (modifier : String) (expect : Bool) : CommandElabM Unit := do
   let source := "public section\ninitialize_simps_projections AttrFixture.Pair\n" ++
-    "explicit_def computable @[expose] duplicate (x : Nat) : AttrFixture.Pair := " ++
-    "AttrFixture.Pair.mk x x (Eq.refl.{1} Nat x) end_def\n" ++
+    "@[expose] def duplicate (x : Nat) : AttrFixture.Pair := ⟨x, x, rfl⟩\n" ++
     s!"attribute [{modifier}] duplicate"
   let input := Parser.mkInputContext source "<generated equations>"
   let opts := Elab.async.set (← getOptions) false
   let initial := { Command.mkState (← getEnv) {} opts with infoState := { enabled := true } }
   let visit : FrontendM Unit := do
-    for _ in [0:3] do
+    for _ in [0:2] do
       if ← processCommand then throw <| IO.userError "missing projection setup"
       if let some msg := (Producer.commandErrors (← getCommandState))[0]? then
         throw <| IO.userError (← msg.toString)
+    let initial ← getCommandState
+    if ← processCommand then throw <| IO.userError "missing native definition"
+    let decl := (← get).commands.back!
     let before ← getCommandState
+    let producer ← IO.ofExcept <| Producer.observe decl initial.env before.env
+    let record := SimpsEvidence.recordDefinition? input initial
+    let some receipt ← Frontend.runCommandElabM (record before decl producer) |
+      throw <| IO.userError "missing native definition producer"
+    let noInfo := { before with infoState := { enabled := true } }
+    if (← Frontend.runCommandElabM (record noInfo decl producer)).isSome then
+      throw <| IO.userError "accepted a definition without native command evidence"
     if ← processCommand then throw <| IO.userError "missing simps registration"
     let stx := (← get).commands.back!
     let after ← getCommandState
     if let some msg := (Producer.commandErrors after)[0]? then throw <| IO.userError (← msg.toString)
     let obs ← IO.ofExcept <| Producer.observe stx before.env after.env
     let check := SimpsEvidence.checkedOutputs? input before
-    let result ← check after stx obs
+    let result ← check after stx obs #[receipt]
     unless result.isSome == expect && !obs.outputs.isEmpty do
       throw <| IO.userError s!"unexpected simps evidence for {modifier}"
     if expect then
       let missing := { after with infoState := { enabled := true } }
-      unless result == some obs.outputs && (← check missing stx obs).isNone &&
-          (← check after stx { obs with outputs := obs.outputs.pop }).isNone do
+      unless result == some obs.outputs && (← check missing stx obs #[receipt]).isNone &&
+          (← check after stx obs #[]).isNone &&
+          (← check after stx obs #[receipt, receipt]).isNone &&
+          (← check after stx { obs with outputs := obs.outputs.pop } #[receipt]).isNone do
         throw <| IO.userError "incomplete projection registration was accepted"
   discard <| visit.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
 
@@ -259,6 +270,7 @@ example : 1 ⊛ₛ[2] 3 = 213 := rfl
 -- Use a fresh process to initialize the source environment and its native callbacks.
 private meta def functorReplay : String := r#"
 import Mathlib.Lean.Elab.PriorityIndependent.Attributes
+import Mathlib.Tactic.Simps.PriorityIndependent
 import Lean.Elab.Frontend
 
 open Lean Elab Command Frontend Mathlib.Elab.PriorityIndependent
@@ -287,16 +299,27 @@ unsafe def main : IO Unit := do
     let mut simp := false
     let mut grind := 0
     let mut notations := 0
+    let mut definitions := #[]
+    let mut projections := #[]
     repeat
       let before ← getCommandState
       if ← processCommand then
-        unless simp && grind == 2 && notations == 3 do
+        unless simp && grind == 2 && notations == 3 &&
+            projections.size == 3 && [`CategoryTheory.Functor.toPrefunctor_obj,
+              `CategoryTheory.Functor.toPrefunctor_map, `CategoryTheory.Functor.comp_obj].all
+                projections.contains do
           throw <| IO.userError "missing a Functor source registration"
         return
       let stx := (← get).commands.back!
       let after ← getCommandState
       if let some error := (Producer.commandErrors after)[0]? then
         throw <| IO.userError (← error.toString)
+      let obs ← IO.ofExcept <| Producer.observe stx before.env after.env
+      if let some receipt ← Frontend.runCommandElabM <|
+          SimpsEvidence.recordDefinition? input before after stx obs then
+        definitions := definitions.push receipt
+      if let some names ← SimpsEvidence.checkedOutputs? input before after stx obs definitions then
+        projections := projections ++ names
       if let some r := stx.getRange? then
         if String.Pos.Raw.extract input.inputString r.start r.stop ==
             "attribute [simp] Functor.map_id Functor.map_comp" then
@@ -309,8 +332,6 @@ unsafe def main : IO Unit := do
             throw <| IO.userError "an actual Functor grind command lacked a receipt"
           grind := grind + 1
       if stx.getKind == `Mathlib.Tactic.scopedNS then
-        let .ok obs := Producer.observe stx before.env after.env |
-          throw <| IO.userError "missing Functor source notation observation"
         unless (← Attributes.checkedScopedNotationOutputs? input before after stx obs) ==
             some obs.outputs do
           throw <| IO.userError "an actual Functor notation lacked its producer receipts"

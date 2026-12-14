@@ -9,7 +9,6 @@ public import Mathlib.Algebra.Group.Pi.Basic
 public import Mathlib.Data.Set.Lattice.Bounded
 public import Mathlib.Order.Filter.Defs
 public import Mathlib.Tactic.ToFun
-meta import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 
 /-!
 # Theory of filters on sets
@@ -335,19 +334,8 @@ theorem iSup_neBot {f : ι → Filter α} : (⨆ i, f i).NeBot ↔ ∃ i, (f i).
 theorem iInf_eq_generate (s : ι → Filter α) : iInf s = generate (⋃ i, (s i).sets) :=
   eq_of_forall_le_iff fun _ ↦ by simp [le_generate_iff]
 
-explicit_theorem
-mem_iInf_of_mem.{u, x}
-    {α : Type u} {ι : Sort x}
-    let filters := Filter.{u} α;
-    {f : ι → filters} (i : ι)
-    let sets := Set.{u} α;
-    {s : sets}
-    let membership := Filter.instMembership.{u} α;
-    let mem := Membership.mem.{u, u} sets filters membership;
-    (hs : mem (f i) s) :
-    mem (iInf.{u, x} filters ι (Filter.instInfSet.{u} α) (fun i' : ι => f i')) s :=
-  iInf_le.{u, x} filters ι (Filter.instCompleteLatticeFilter.{u} α) f i s hs
-end_theorem
+theorem mem_iInf_of_mem {f : ι → Filter α} (i : ι) {s} (hs : s ∈ f i) : s ∈ ⨅ i, f i :=
+  iInf_le f i hs
 
 @[elab_as_elim]
 theorem iInf_sets_induct {f : ι → Filter α} {s : Set α} (hs : s ∈ iInf f) {p : Set α → Prop}
@@ -673,27 +661,14 @@ theorem eventually_of_mem {f : Filter α} {P : α → Prop} {U : Set α} (hU : U
     (h : ∀ x ∈ U, P x) : ∀ᶠ x in f, P x :=
   mem_of_superset hU h
 
-explicit_theorem protected
-Eventually.and.{u}
-    {α : Type u}
-    {p : α → Prop} {q : α → Prop}
-    {f : Filter.{u} α}
-    let eventually := Filter.Eventually.{u} α; :
-    (eventually p f) → (eventually q f) → eventually (fun x : α => And (p x) (q x)) f :=
-  Filter.inter_mem.{u} α f p q
-end_theorem
+protected theorem Eventually.and {p q : α → Prop} {f : Filter α} :
+    f.Eventually p → f.Eventually q → ∀ᶠ x in f, p x ∧ q x :=
+  inter_mem
 
 @[simp] theorem eventually_true (f : Filter α) : ∀ᶠ _ in f, True := univ_mem
 
-explicit_theorem
-Eventually.of_forall.{u}
-    {α : Type u}
-    {p : α → Prop}
-    {f : Filter.{u} α}
-    (hp : ∀ x : α, p x) :
-    Filter.Eventually.{u} α (fun x : α => p x) f :=
-  Filter.univ_mem'.{u} α f p hp
-end_theorem
+theorem Eventually.of_forall {p : α → Prop} {f : Filter α} (hp : ∀ x, p x) : ∀ᶠ x in f, p x :=
+  univ_mem' hp
 
 @[simp]
 theorem eventually_false_iff_eq_bot {f : Filter α} : (∀ᶠ _ in f, False) ↔ f = ⊥ :=
@@ -711,17 +686,9 @@ theorem Eventually.exists_mem {p : α → Prop} {f : Filter α} (hp : ∀ᶠ x i
     ∃ v ∈ f, ∀ y ∈ v, p y :=
   eventually_iff_exists_mem.1 hp
 
-explicit_theorem
-Eventually.mp.{u}
-    {α : Type u}
-    {p : α → Prop} {q : α → Prop}
-    {f : Filter.{u} α}
-    let eventually := Filter.Eventually.{u} α;
-    (hp : eventually (fun x : α => p x) f)
-    (hq : eventually (fun x : α => (p x) → q x) f) :
-    eventually (fun x : α => q x) f :=
-  Filter.mp_mem.{u} α f p q hp hq
-end_theorem
+theorem Eventually.mp {p q : α → Prop} {f : Filter α} (hp : ∀ᶠ x in f, p x)
+    (hq : ∀ᶠ x in f, p x → q x) : ∀ᶠ x in f, q x :=
+  mp_mem hp hq
 
 @[gcongr]
 theorem Eventually.mono {p q : α → Prop} {f : Filter α} (hp : ∀ᶠ x in f, p x)
@@ -732,30 +699,14 @@ theorem forall_eventually_of_eventually_forall {f : Filter α} {p : α → β �
     (h : ∀ᶠ x in f, ∀ y, p x y) : ∀ y, ∀ᶠ x in f, p x y :=
   fun y => h.mono fun _ h => h y
 
-explicit_theorem @[simp]
-eventually_and.{u}
-    {α : Type u}
-    {p : α → Prop} {q : α → Prop}
-    {f : Filter.{u} α}
-    let eventually := Filter.Eventually.{u} α; :
-    Iff (eventually (fun x : α => And (p x) (q x)) f)
-      (And (eventually (fun x : α => p x) f) (eventually (fun x : α => q x) f)) :=
-  Filter.inter_mem_iff.{u} α f p q
-end_theorem
+@[simp]
+theorem eventually_and {p q : α → Prop} {f : Filter α} :
+    (∀ᶠ x in f, p x ∧ q x) ↔ (∀ᶠ x in f, p x) ∧ ∀ᶠ x in f, q x :=
+  inter_mem_iff
 
-explicit_theorem
-Eventually.congr.{u}
-    {α : Type u}
-    {f : Filter.{u} α}
-    {p : α → Prop} {q : α → Prop}
-    let eventually := Filter.Eventually.{u} α;
-    (h' : eventually (fun x : α => p x) f)
-    (h : eventually (fun x : α => Iff (p x) (q x)) f) :
-    eventually (fun x : α => q x) f :=
-  Filter.Eventually.mp.{u} α p q f h'
-    (Filter.Eventually.mono.{u} α (fun x : α => Iff (p x) (q x)) (fun x : α => (p x) → q x) f h
-      (fun x : α => fun hx : Iff (p x) (q x) => Iff.mp (p x) (q x) hx))
-end_theorem
+theorem Eventually.congr {f : Filter α} {p q : α → Prop} (h' : ∀ᶠ x in f, p x)
+    (h : ∀ᶠ x in f, p x ↔ q x) : ∀ᶠ x in f, q x :=
+  h'.mp (h.mono fun _ hx => hx.mp)
 
 theorem eventually_congr {f : Filter α} {p q : α → Prop} (h : ∀ᶠ x in f, p x ↔ q x) :
     (∀ᶠ x in f, p x) ↔ ∀ᶠ x in f, q x :=
@@ -821,16 +772,9 @@ theorem eventually_iff_all_subsets {f : Filter α} {p : α → Prop} :
 
 /-! ### Frequently -/
 
-explicit_theorem
-Eventually.frequently.{u}
-    {α : Type u}
-    {f : Filter.{u} α}
-    [_ as proper : Filter.NeBot.{u} α f]
-    {p : α → Prop}
-    (h : Filter.Eventually.{u} α (fun x : α => p x) f) :
-    Filter.Frequently.{u} α (fun x : α => p x) f :=
-  Filter.compl_notMem.{u} α f p proper h
-end_theorem
+theorem Eventually.frequently {f : Filter α} [NeBot f] {p : α → Prop} (h : ∀ᶠ x in f, p x) :
+    ∃ᶠ x in f, p x :=
+  compl_notMem h
 
 theorem Frequently.of_forall {f : Filter α} [NeBot f] {p : α → Prop} (h : ∀ x, p x) :
     ∃ᶠ x in f, p x :=
@@ -1273,14 +1217,8 @@ theorem EventuallyEq.le (h : f =ᶠ[l] g) : f ≤ᶠ[l] g :=
 theorem EventuallyLE.refl (l : Filter α) (f : α → β) : f ≤ᶠ[l] f :=
   EventuallyEq.rfl.le
 
-explicit_theorem
-EventuallyLE.rfl.{u, v}
-    {α : Type u} {β : Type v}
-    [_ as order : Preorder.{v} β]
-    {l : Filter.{u} α} {f : α → β} :
-    Filter.EventuallyLE.{u, v} α β (Preorder.toLE.{v} β order) l f f :=
-  Filter.EventuallyLE.refl.{u, v} α β order l f
-end_theorem
+theorem EventuallyLE.rfl : f ≤ᶠ[l] f :=
+  EventuallyLE.refl l f
 
 @[trans, to_dual self (reorder := f h, H₁ H₂)]
 theorem EventuallyLE.trans (H₁ : f ≤ᶠ[l] g) (H₂ : g ≤ᶠ[l] h) : f ≤ᶠ[l] h :=
@@ -1289,34 +1227,14 @@ theorem EventuallyLE.trans (H₁ : f ≤ᶠ[l] g) (H₂ : g ≤ᶠ[l] h) : f ≤
 instance : Trans ((· ≤ᶠ[l] ·) : (α → β) → (α → β) → Prop) (· ≤ᶠ[l] ·) (· ≤ᶠ[l] ·) where
   trans := EventuallyLE.trans
 
-explicit_theorem
-EventuallyEq.trans_le.{u, v}
-    {α : Type u} {β : Type v}
-    [_ as order : Preorder.{v} β]
-    {l : Filter.{u} α} {f : α → β} {g : α → β} {h : α → β}
-    (H₁ : Filter.EventuallyEq.{u, v} α β l f g)
-    let eventuallyLE := Filter.EventuallyLE.{u, v} α β (Preorder.toLE.{v} β order) l;
-    (H₂ : eventuallyLE g h) :
-    eventuallyLE f h :=
-  Filter.EventuallyLE.trans.{u, v} α β order l f g h
-    (Filter.EventuallyEq.le.{u, v} α β order l f g H₁) H₂
-end_theorem
+theorem EventuallyEq.trans_le (H₁ : f =ᶠ[l] g) (H₂ : g ≤ᶠ[l] h) : f ≤ᶠ[l] h :=
+  H₁.le.trans H₂
 
 instance : Trans ((· =ᶠ[l] ·) : (α → β) → (α → β) → Prop) (· ≤ᶠ[l] ·) (· ≤ᶠ[l] ·) where
   trans := EventuallyEq.trans_le
 
-explicit_theorem
-EventuallyLE.trans_eq.{u, v}
-    {α : Type u} {β : Type v}
-    [_ as order : Preorder.{v} β]
-    {l : Filter.{u} α} {f : α → β} {g : α → β} {h : α → β}
-    let eventuallyLE := Filter.EventuallyLE.{u, v} α β (Preorder.toLE.{v} β order) l;
-    (H₁ : eventuallyLE f g)
-    (H₂ : Filter.EventuallyEq.{u, v} α β l g h) :
-    eventuallyLE f h :=
-  Filter.EventuallyLE.trans.{u, v} α β order l f g h H₁
-    (Filter.EventuallyEq.le.{u, v} α β order l g h H₂)
-end_theorem
+theorem EventuallyLE.trans_eq (H₁ : f ≤ᶠ[l] g) (H₂ : g =ᶠ[l] h) : f ≤ᶠ[l] h :=
+  H₁.trans H₂.le
 
 instance : Trans ((· ≤ᶠ[l] ·) : (α → β) → (α → β) → Prop) (· =ᶠ[l] ·) (· ≤ᶠ[l] ·) where
   trans := EventuallyLE.trans_eq

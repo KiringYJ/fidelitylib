@@ -7,12 +7,15 @@ module
 
 public meta import Mathlib.Tactic.Simps.Basic
 public meta import Mathlib.Lean.Elab.PriorityIndependent.Attributes
+meta import Lean.Compiler.NoncomputableAttr
+meta import Lean.Util.Sorry
 
 /-! # Evidence for native simps projection initialization and registration
 
-A structure can initialize its direct projection table explicitly. For a fully specified
-constructor application, the table and the constructor fields determine the projection
-equations. The checks cover the plain `[simps]` form and a single named projection with
+A structure can initialize its direct projection table explicitly. A native definition's
+source receipt identifies the constructor application from which the table and fields
+determine the projection equations. Mathematical choices in the definition itself require
+separate evidence. The checks cover the plain `[simps]` form and a single named projection with
 `grind =`. Recursive generation and custom projection expressions remain unverified.
 -/
 
@@ -137,13 +140,42 @@ private def modifier? (input : Parser.InputContext) (ctx : Parser.ParserModuleCo
     (macroAttribute.getEntries ctx.env grind.getKind).isEmpty
   return some (projection, grind)
 
-private def closedDefinition? (env : Environment) (name : Name) : Option DefinitionVal := do
+/-- A native definition identified at its own source command, before a later `simps` attribute. -/
+structure DefinitionReceipt where
+  private mk ::
+  private input : Parser.InputContext
+  private site : Producer.Site
+  private definition : DefinitionVal
+
+private def dataDefinition? (env : Environment) (name : Name) : Option DefinitionVal := do
   let some (.defnInfo defn) := env.checked.get.find? name | none
-  let #[checked] := (ExplicitTheorems.checkedTheorems env).filter (·.declaration == name) | none
-  guard <| checked.kind == .compiledDefinition && checked.registration?.isNone &&
-    checked.levelParams == defn.levelParams && checked.type.equal defn.type &&
-    checked.value.equal defn.value && !isPrivateName name && !env.isImportedConst name &&
-    !defn.type.hasSorry && !defn.value.hasSorry && !Meta.isInstanceCore env name
+  guard <| defn.safety == .safe && !isPrivateName name && !env.isImportedConst name &&
+    !defn.type.hasSorry && !defn.value.hasSorry && !Meta.isInstanceCore env name &&
+    !isNoncomputable env name && !isMarkedMeta env name && (simpsAttr.getParam? env name).isNone
+  return defn
+
+/-- Retain the native producer's type and value for a subsequent projection check. -/
+def recordDefinition? (input : Parser.InputContext) (before after : Command.State)
+    (stx : Syntax) (obs : Producer.Observation) :
+    Command.CommandElabM (Option DefinitionReceipt) := do
+  unless stx.isOfKind ``Parser.Command.declaration &&
+      stx[1].isOfKind ``Parser.Command.definition do return none
+  let some scope := before.scopes.head? | return none
+  let ctx : Parser.ParserModuleContext :=
+    ⟨before.env, scope.opts, scope.currNamespace, scope.openDecls⟩
+  let some output ← Producer.authoredDeclarationOutput? input ctx stx after obs | return none
+  let some defn := dataDefinition? after.env output.declName | return none
+  return some ⟨input, output.site, defn⟩
+
+private def closedDefinition? (input : Parser.InputContext) (env : Environment) (name : Name)
+    (site : Producer.Site) (definitions : Array DefinitionReceipt) : Option DefinitionVal := do
+  let #[receipt] := definitions.filter (·.definition.name == name) | none
+  let checked := receipt.definition
+  let defn ← dataDefinition? env name
+  guard <| receipt.input.fileName == input.fileName &&
+    receipt.input.inputString == input.inputString && receipt.site.moduleName == site.moduleName &&
+    receipt.site.endByte ≤ site.startByte && checked.levelParams == defn.levelParams &&
+    checked.type.equal defn.type && checked.value.equal defn.value
   return defn
 
 private structure Equation where
@@ -260,7 +292,8 @@ private def sameRecipe (st : Name) (a b : Environment) : Bool := Id.run do
 /-- Verify the mathematical outputs and native registration effects of a standalone `simps`
 command. The checked data definition and each direct projection supply the generated equations. -/
 def checkedOutputs? (input : Parser.InputContext) (before after : Command.State)
-    (stx : Syntax) (obs : Producer.Observation) : IO (Option (Array Name)) := do
+    (stx : Syntax) (obs : Producer.Observation) (definitions : Array DefinitionReceipt) :
+    IO (Option (Array Name)) := do
   unless stx.isOfKind ``Parser.Command.«attribute» && stx.getNumArgs == 5 &&
       authored input stx[0] "attribute" && authored input stx[1] "[" &&
       authored input stx[3] "]" && after.infoState.enabled &&
@@ -285,7 +318,7 @@ def checkedOutputs? (input : Parser.InputContext) (before after : Command.State)
     return none
   let [(name, [])] := ResolveName.resolveGlobalName before.env scope.opts scope.currNamespace
     scope.openDecls written | return none
-  let some d := closedDefinition? before.env name | return none
+  let some d := closedDefinition? input before.env name obs.site definitions | return none
   let .ok actual := Producer.observe stx before.env after.env | return none
   unless actual.site == obs.site && actual.outputs == obs.outputs do return none
   let core : Core.Context := {

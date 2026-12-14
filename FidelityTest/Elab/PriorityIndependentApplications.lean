@@ -24,6 +24,37 @@ local elab "#verify_native_app " mode:ident cmd:command : command => do
   let file ← getFileMap
   let fileName ← getFileName
   let report ← observe fileName file cmd after
+  if mode.getId == `statement || mode.getId == `data || mode.getId == `selected ||
+      mode.getId == `hole || mode.getId == `proof then
+    unless needsTrace cmd do throwError "the driver would skip this declaration"
+    if mode.getId == `hole then
+      unless report.unresolved.map (·.2) == #["unsupported written argument"] &&
+          report.observations.isEmpty do
+        throwError "an underscore supplied no explicit dictionary"
+      return
+    unless report.unresolved.isEmpty do
+      throwError m!"unresolved native application: {report.unresolved.map (·.2)}"
+    let count := if mode.getId == `statement then 2 else if mode.getId == `selected then 0 else 1
+    unless report.slots.size == count && report.observations.size == count do
+      throwError m!"expected {count} inferred dictionary slots, found {report.slots.size}"
+    if let #[first, second] := report.observations then
+      unless first.site.ref.getRange? != second.site.ref.getRange? &&
+          first.mvarId != second.mvarId && first.parentDecl? == second.parentDecl? do
+        throwError "repeated operands must have independent occurrence identities"
+    for row in report.observations do
+      unless row.parentDecl?.isSome && row.slot == 0 && row.site.key == row.mvarId.name do
+        throwError "lost the declaration owner or native slot"
+      match mode.getId, row.decision with
+      | `proof, .coherent _ | `statement, .ambiguous .. | `data, .ambiguous .. => pure ()
+      | _, .unknown reason => throwError m!"unsupported native occurrence: {reason}"
+      | _, _ => throwError "wrong priority-independence verdict"
+    let absent ← observe fileName file cmd { after with messages := {} }
+    unless absent.slots.size == count && absent.observations.isEmpty do
+      throwError "a missing trace erased or certified a slot"
+    let erased ← observe fileName file cmd { after with infoState := { enabled := true } }
+    unless !erased.unresolved.isEmpty && erased.observations.isEmpty do
+      throwError "missing term information escaped the source inventory"
+    return
   let body? := cmd.raw[1].getArgs.find? (·.isOfKind ``Parser.Command.declValSimple)
   let some rhs := body?.map (·[1]) |
     throwError "expected a direct RHS"
@@ -51,9 +82,9 @@ local elab "#verify_native_app " mode:ident cmd:command : command => do
       unless row.constraints.size == 6 &&
           row.constraints.any (·.ref.getId == `ha) && row.constraints.any (·.ref.getId == `h) do
         throwError "expected the cancellation inputs from both written proofs"
-      let .unknown reason := row.decision | throwError "unsettled multiplication was certified"
-      unless (← reason.toString).contains "no coherent proof of predecessor Mul" do
-        throwError m!"wrong first-wave evidence: {reason}"
+      let .coherent _ := row.decision | do
+        let detail ← evidence file row
+        throwError m!"unsettled cancellation law or predecessor: {detail.compress}"
     return
   let #[p, q] := rows | throwError m!"missing native pair: {report.unresolved.map (·.2)}"
   unless p.slot == 1 && q.slot == 2 && p.mvarId != q.mvarId &&
@@ -142,3 +173,65 @@ theorem mul_left_cancel₀ (ha : a ≠ 0) (h : a * b = a * c) : b = c :=
   IsLeftCancelMulZero.mul_left_cancel_of_ne_zero ha h
 
 end FirstWaveApplication
+
+private class Pick where
+  value : Nat
+
+@[instance_reducible] private def firstPick : Pick := ⟨0⟩
+@[instance_reducible] private def secondPick : Pick := ⟨1⟩
+
+section
+
+attribute [local instance 1100] firstPick
+attribute [local instance 1000] secondPick
+
+#verify_native_app statement
+private theorem picksFirst : Pick.value = Pick.value := rfl
+
+#verify_native_app data
+private def firstData : Nat := by exact Pick.value
+
+example : firstData = 0 := rfl
+
+#verify_native_app selected
+private theorem explicitPick : @Pick.value firstPick = @Pick.value firstPick := by rfl
+
+#verify_native_app hole
+private def placeholderPick : Nat := @Pick.value _
+
+end
+
+section
+
+attribute [local instance 1000] firstPick
+attribute [local instance 1100] secondPick
+
+#verify_native_app statement
+private lemma picksSecond : Pick.value = Pick.value := by rfl
+
+#verify_native_app data
+private def secondData : Nat := by exact Pick.value
+
+example : secondData = 1 := rfl
+
+#verify_native_app data
+private abbrev secondAbbrev : Nat := Pick.value
+
+private class FromPick where
+  result : Nat
+
+@[instance_reducible] private def makePick [chosen : Pick] : FromPick := ⟨chosen.value⟩
+
+#verify_native_app data
+private instance inheritedPick : FromPick := makePick
+
+end
+
+private class Established : Prop where
+  holds : True
+
+private instance establishedOne : Established := ⟨trivial⟩
+private instance establishedTwo : Established := ⟨True.intro⟩
+
+#verify_native_app proof
+private theorem sameProposition : True := by exact Established.holds

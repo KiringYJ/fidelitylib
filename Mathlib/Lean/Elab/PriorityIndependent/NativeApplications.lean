@@ -22,9 +22,12 @@ context before the elaborator advances to the next argument. A retained term inf
 that very metavariable in its application spine. This observer joins those objects by identity
 and binder index. It does not match search queries by type.
 
-Certification is narrower than observation. The committed declaration must have this ordinary
-application as its body. A callee's signature and independently resolved written identifiers must
-determine its instance inputs. For a polymorphic proof projection, exact matches against written
+Certification is narrower than observation. An application must match the committed declaration
+body (including a direct `by exact`), result type, or corresponding operand of an equality in its
+result type. Bare identifiers can introduce instance arguments in each position. A callee's
+signature and independently resolved written identifiers must determine its instance inputs.
+An explicit application can supply its own arguments when the written identifiers match the
+committed arguments. For a polymorphic proof projection, exact matches against written
 local proof types can also determine preceding arguments and universe parameters. The target
 dictionary must be absent from the remaining signature. The result concerns individual slots.
 -/
@@ -145,25 +148,49 @@ private def originalIdent (file : FileMap) (stx : Syntax) : Bool := Id.run do
     String.Pos.Raw.extract file.source span.start span.stop == raw.toString
 
 private def sourceParts? (stx : Syntax) : Option (Syntax × Array Syntax) := do
+  if stx.isIdent then return (stx, #[])
   let `($f:term $xs:term*) := stx | none
   guard <| stx.isOfKind ``Parser.Term.app && f.raw.isIdent && !xs.isEmpty
   return (f.raw, xs.map (·.raw))
 
-/-- Select small ordinary declarations with a direct application to written identifiers.
+private def isExplicitApp (stx : Syntax) : Bool :=
+  stx.isOfKind ``Parser.Term.app && stx[0].isOfKind ``Parser.Term.explicit
+
+private inductive Location where
+  | body
+  | result
+  | lhs
+  | rhs
+  deriving BEq
+
+-- Each source range selects a specific subexpression of the kernel declaration. In particular
+-- equal operands of a reflexive statement are distinct sites, even if their values coincide.
+private def locations (cmd : Syntax) : Array (Syntax × Location) := Id.run do
+  unless cmd.isOfKind `lemma || (cmd.isOfKind ``Parser.Command.declaration &&
+      (cmd[1].isOfKind ``Parser.Command.definition || cmd[1].isOfKind ``Parser.Command.«theorem» ||
+        cmd[1].isOfKind ``Parser.Command.abbrev || cmd[1].isOfKind ``Parser.Command.instance)) do
+    return #[]
+  let some body := cmd[1].getArgs.find? (·.isOfKind ``Parser.Command.declValSimple) | return #[]
+  if body[2].getRange?.isSome || body[3].getRange?.isSome then return #[]
+  let value := match body[1] with
+    | `(by exact $e) => e.raw
+    | stx => stx
+  let sites : Array (Syntax × Location) := #[(value, .body)]
+  let signature := if cmd[1].isOfKind ``Parser.Command.instance then cmd[1][4] else cmd[1][2]
+  let spec := if signature.isOfKind ``Parser.Command.declSig then signature[1]
+    else signature[1][0]
+  unless spec.isOfKind ``Parser.Term.typeSpec do return sites
+  match spec[1] with
+  | `($lhs = $rhs) => return sites ++ #[(lhs.raw, .lhs), (rhs.raw, .rhs)]
+  | stx => return sites.push (stx, .result)
+
+/-- Select small ordinary declarations containing a direct application or bare identifier.
 This is a trace-volume filter, not a command-coverage judgment. -/
 def needsTrace (cmd : Syntax) : Bool := Id.run do
-  unless cmd.isOfKind ``Parser.Command.declaration &&
-      (cmd[1].isOfKind ``Parser.Command.definition || cmd[1].isOfKind ``Parser.Command.«theorem»)
-      do return false
   let some span := cmd.getRange? (canonicalOnly := true) | return false
-  unless span.stop.byteIdx ≤ span.start.byteIdx + 4096 &&
-      (cmd.find? (·.isOfKind ``Parser.Term.byTactic)).isNone &&
-      (cmd.find? (·.isOfKind ``Parser.Term.attributes)).isNone do return false
-  let some body := cmd[1].getArgs.find? (·.isOfKind ``Parser.Command.declValSimple) | return false
-  if body[2].getRange?.isSome || body[3].getRange?.isSome then return false
-  let some (fn, args) := sourceParts? body[1] | return false
-  return args.size ≤ 4 &&
-    (args.push fn).all fun id => id.isIdent && (id.getHeadInfo matches .original ..)
+  unless span.stop.byteIdx ≤ span.start.byteIdx + 4096 do return false
+  return (locations cmd).any fun (src, _) =>
+    (sourceParts? src).isSome || src.isOfKind ``Parser.Term.app
 
 private def rigid (e : Expr) : Bool := !e.hasMVar && !e.hasSorry && !e.hasLooseBVars
 
@@ -381,10 +408,8 @@ private def proofProjectionInputs (xs : Array Syntax) (rawApp : Expr) (target : 
         unresolvedPredecessor := some m!"written dictionary differs for predecessor {display}" }
   return ⟨goal, evidence, none⟩
 
--- Only natural type holes may vary. Previous instance arguments must not fix an input, and
--- neither the result type nor another premise may impose a condition on the dictionary.
-private def inputs (file : FileMap) (f : Syntax) (xs : Array Syntax) (rawApp : Expr)
-    (target : Creation) (finalCtx : MetavarContext) : MetaM ReconstructedInputs := do
+private def checkCallee (file : FileMap) (f : Syntax) (xs : Array Syntax) (rawApp : Expr) :
+    MetaM ConstantInfo := do
   unless (xs.push f).all (originalIdent file) do throwError "unsupported written argument"
   let env ← getEnv
   let nativeDecls := [`Lean.Elab.Command.elabDeclaration]
@@ -400,7 +425,7 @@ private def inputs (file : FileMap) (f : Syntax) (xs : Array Syntax) (rawApp : E
     unless (macroAttribute.getEntries env kind).isEmpty &&
         (Term.termElabAttribute.getEntries env kind).map (·.declName) == [builtin] do
       throwError "unsupported application dispatch"
-  let .const name levels := rawApp.getAppFn | throwError "unsupported callee"
+  let .const name _ := rawApp.getAppFn | throwError "unsupported callee"
   unless !(← getLCtx).decls.toArray.any (fun d => d.any (·.userName == f.getId)) &&
       (← resolveGlobalConstNoOverload f) == name do throwError "callee differs from source"
   let info ← getConstInfo name
@@ -408,9 +433,17 @@ private def inputs (file : FileMap) (f : Syntax) (xs : Array Syntax) (rawApp : E
       !Lean.Elab.Term.hasElabWithoutExpectedType env name &&
       !(← isRec name) && !isCasesOnRecursor env name && !isBRecOnRecursor env name &&
       !isRecOnRecursor env name do throwError "unsupported callee"
-  if let some projection := env.getProjectionFnInfo? name then
-    unless !levels.isEmpty && !info.levelParams.isEmpty do throwError "unsupported callee"
-    return ← proofProjectionInputs xs rawApp target finalCtx info projection
+  return info
+
+-- Only natural type holes may vary. Previous instance arguments must not fix an input, and
+-- neither the result type nor another premise may impose a condition on the dictionary.
+private def inputs (file : FileMap) (f : Syntax) (xs : Array Syntax) (rawApp : Expr)
+    (target : Creation) (finalCtx : MetavarContext) : MetaM ReconstructedInputs := do
+  let info ← checkCallee file f xs rawApp
+  let levels := rawApp.getAppFn.constLevels!
+  if let some projection := (← getEnv).getProjectionFnInfo? info.name then
+    if !levels.isEmpty && !info.levelParams.isEmpty then
+      return ← proofProjectionInputs xs rawApp target finalCtx info projection
   unless levels.isEmpty && info.levelParams.isEmpty do throwError "unsupported polymorphic callee"
   let mut ty := info.type
   let mut holes : Array MVarId := #[]
@@ -463,14 +496,45 @@ private def inputs (file : FileMap) (f : Syntax) (xs : Array Syntax) (rawApp : E
   unless rigid goal do throwError "incomplete original goal"
   return ⟨goal, evidence, none⟩
 
-private def rootValue? (state : Command.State) (owner : Option Name) : Option Expr := do
-  match ← state.env.checked.get.find? (← owner) with
-  | .defnInfo d => return d.value
-  | .thmInfo d => return d.value
-  | _ => none
+private def checkCommitted (decl : ConstantInfo) (loc : Location) (app : Expr)
+    (lctx : LocalContext) : MetaM Unit := do
+  let xs := lctx.decls.toArray.filterMap id |>.filterMap fun d =>
+    if d.isImplementationDetail then none else some d.toExpr
+  if loc == .body then
+    let some value := decl.value? (allowOpaque := true) | throwError "missing declaration value"
+    unless (← mkLambdaFVars xs app).consumeMData == value.consumeMData do
+      throwError "different committed application"
+    return
+  let mut ty := decl.type
+  for x in xs do
+    let .forallE _ domain body bi := ty.consumeMData | throwError "different declaration telescope"
+    let d ← x.fvarId!.getDecl
+    unless !d.isLet && bi == d.binderInfo && domain.consumeMData == d.type.consumeMData do
+      throwError "different signature binder"
+    ty := body.instantiate1 x
+  ty := ty.consumeMData
+  if loc == .lhs || loc == .rhs then
+    unless ty.isAppOfArity ``Eq 3 do throwError "the committed result is not an equality"
+    ty := ty.getArg! (if loc == .lhs then 1 else 2)
+  unless ty.consumeMData == app.consumeMData do throwError "different committed signature"
+
+-- An explicit application has no inferred slots here only if every argument is itself
+-- independently determined. In particular `@f _` does not select a dictionary.
+private def checkExplicit (file : FileMap) (term : TermInfo)
+    (committed? : Option (ConstantInfo × Location)) : MetaM Unit := do
+  let some (decl, loc) := committed? | throwError "unsupported explicit application position"
+  let app ← instantiateMVars term.expr
+  let args := term.stx[1].getArgs
+  let info ← checkCallee file term.stx[0][1] args app
+  unless rigid app && info.levelParams.isEmpty && args.size == app.getAppNumArgs do
+    throwError "unsettled explicit application"
+  checkCommitted decl loc app term.lctx
+  for arg in args, value in app.getAppArgs do
+    let (written, _) ← independentIdentifier arg
+    unless written == value.consumeMData do throwError "explicit argument differs from source"
 
 private def check (file : FileMap) (src : Syntax) (ci : ContextInfo) (term : TermInfo)
-    (c : Creation) (committed? : Option Expr) : MetaM Observation := do
+    (c : Creation) (committed? : Option (ConstantInfo × Location)) : MetaM Observation := do
   let ctx := c.ctx
   let site : ChoiceSite := ⟨c.id.name, src⟩
   let completeApp ← withMCtx ci.mctx (instantiateMVars term.expr)
@@ -479,14 +543,10 @@ private def check (file : FileMap) (src : Syntax) (ci : ContextInfo) (term : Ter
   let base : Observation := ⟨site, c.slot, ci.parentDecl?, ctx, c.id, c.decl, completeApp, goal,
     dictionary, #[], .unknown "native creation observed without complete coverage", none⟩
   try
-    let some committed := committed? | throwError "application is not a verified declaration body"
+    let some (decl, loc) := committed? | throwError "unsupported declaration position"
     unless rigid completeApp && rigid goal && rigid dictionary do
       throwError "unresolved native result"
-    let xs := term.lctx.decls.toArray.filterMap id |>.filterMap fun d =>
-      if d.isImplementationDetail then none else some d.toExpr
-    let closed ← mkLambdaFVars xs completeApp
-    unless closed.consumeMData == committed.consumeMData do
-      throwError "different committed application"
+    checkCommitted decl loc completeApp term.lctx
     let some (f, args) := sourceParts? src | throwError "unsupported source application"
     withEnv ctx.env <| withOptions (fun _ => ctx.opts.setBool `trace.Elab.app.args false) <|
         withMCtx ctx.mctx <| withLCtx c.decl.lctx c.decl.localInstances do
@@ -521,7 +581,7 @@ private def Report.missing (r : Report) (ref : Syntax) (reason : String) : Repor
 private partial def missingRefs (found : Array Syntax.Range) (src : Syntax)
     (acc : Array (Syntax × String)) : Array (Syntax × String) := Id.run do
   let mut acc := acc
-  if (sourceParts? src).isSome then
+  if src.isOfKind ``Parser.Term.app && ((sourceParts? src).isSome || isExplicitApp src) then
     if let some range := src.getRange? (canonicalOnly := true) then
       unless found.contains range do acc := acc.push (src, "missing retained native application")
   for arg in src.getArgs do acc := missingRefs found arg acc
@@ -538,18 +598,24 @@ def observe (fileName : String) (file : FileMap) (command : Syntax) (state : Com
     for msg in batch do
       if msg.fileName == fileName then origins := origins ++ (← creations msg.data)
   let mut terms : Array Kept := #[]
+  let sites := locations command
+  let locate := fun (src : Syntax) => sites.find? fun (stx, _) =>
+    stx == src && stx.getRange? == src.getRange?
   let mut failed := false
   for tree in state.infoState.trees do
     let (more, bad) := tree.foldInfo (init := (#[], false)) fun ci i (ts, bad) =>
       match i with
-      | .ofTermInfo t => if t.elaborator == `Lean.Elab.Term.elabApp && (sourceParts? t.stx).isSome
-        then (ts.push ⟨ci, t⟩, bad) else (ts, bad)
+      | .ofTermInfo t =>
+        if (t.elaborator == `Lean.Elab.Term.elabApp &&
+            ((sourceParts? t.stx).isSome || isExplicitApp t.stx)) ||
+            (t.elaborator == `Lean.Elab.Term.elabIdent && (locate t.stx).isSome) then
+          (ts.push ⟨ci, t⟩, bad)
+        else (ts, bad)
       | .ofPartialTermInfo _ | .ofChoiceInfo _ => (ts, true)
       | _ => (ts, bad)
     terms := terms ++ more
     failed := failed || bad
   let mut result : Report := {}
-  let root? := command[1].getArgs.find? (·.isOfKind ``Parser.Command.declValSimple)
   let mut found := #[]
   for t in terms do
     let src := t.info.stx
@@ -561,9 +627,23 @@ def observe (fileName : String) (file : FileMap) (command : Syntax) (state : Com
       result := result.missing src "native telescope unavailable"
       continue
     let unique := (terms.filter fun i => i.info.stx.getRange? == some range).size == 1 && !failed
-    let committed? := if needsTrace command &&
-        root?.any (fun r => r[1] == src && r[1].getRange? == some range) then
-      rootValue? state t.ci.parentDecl? else none
+    let committed? := do
+      guard (needsTrace command)
+      if command.isOfKind `lemma then
+        guard ((macroAttribute.getEntries t.ci.env `lemma).map (·.declName) == [`expandLemma] &&
+          (commandElabAttribute.getEntries t.ci.env `lemma).isEmpty)
+      let (_, loc) ← locate src
+      let decl ← state.env.checked.get.find? (← t.ci.parentDecl?)
+      guard (decl matches .thmInfo _ | .defnInfo _)
+      return (decl, loc)
+    if isExplicitApp src then
+      try
+        unless unique do throwError "non-unique or failed term info"
+        t.ci.runMetaM t.info.lctx <| checkExplicit file t.info committed?
+      catch ex =>
+        if ex.isInterrupt then throw ex
+        result := result.missing src (← ex.toMessageData.toString)
+      continue
     for arg in t.info.expr.getAppArgs, slot in *...t.info.expr.getAppNumArgs do
       let some native := arguments[slot]? | continue
       unless native.binder.isInstImplicit do continue
@@ -593,6 +673,9 @@ def observe (fileName : String) (file : FileMap) (command : Syntax) (state : Com
         continue
       let row ← t.ci.runMetaM t.info.lctx <| check file src t.ci t.info origin committed?
       result := { result with observations := result.observations.push row }
+  for (src, _) in sites do
+    if src.isIdent && !found.any (some · == src.getRange?) then
+      result := result.missing src "missing retained native identifier"
   result := { result with unresolved := missingRefs found command result.unresolved }
   return result
 

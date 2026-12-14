@@ -5075,7 +5075,6 @@ public import Mathlib.Lean.Elab.PriorityIndependent.Aliases
 public import Mathlib.Lean.Elab.PriorityIndependent.Attributes
 public import Mathlib.Lean.Elab.PriorityIndependent.CastEvidence
 public import Mathlib.Lean.Elab.PriorityIndependent.DeprecatedModules
-public import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems
 public import Mathlib.Lean.Elab.PriorityIndependent.Inductives
 public import Mathlib.Lean.Elab.PriorityIndependent.NativeApplications
 public import Mathlib.Lean.Elab.PriorityIndependent.NativeInstances

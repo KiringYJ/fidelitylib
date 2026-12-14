@@ -49,6 +49,34 @@ example : (audit_instance% (FamilyChoice (fun _ => Nat → Nat) (Nat → Nat))).
 
 end FunctionHeads
 
+namespace RigidCarriers
+
+class Tag (α : Type) where
+  n : Nat
+
+local instance optionTag {α : Type} : Tag (Option α) := ⟨1⟩
+local instance functionTag {α : Type} : Tag (α → Nat) := ⟨2⟩
+
+-- A type parameter is fixed in this telescope. Neither candidate can change its head.
+example {α : Type} [t : Tag α] : (audit_instance% (Tag α)).n = t.n := rfl
+
+-- A local abbreviation can expose a competing head.
+/-- error: priority-independent instance: definitionally distinct instances -/
+#guard_msgs (substring := true) in
+example {α : Type} [Tag (Option α)] : Tag (Option α) :=
+  let β := Option α
+  audit_instance% (Tag β)
+
+-- The inverse conversions through OfNat and the identity transport through Id
+-- preserve the local dictionary. They cannot create one without a base case.
+example {α : Type u} [z : Zero α] : (audit_instance% (Zero α)) = z := rfl
+
+/-- error: priority-independent instance: no admissible instance -/
+#guard_msgs (substring := true) in
+example {α : Type u} : Zero α := audit_instance% (Zero α)
+
+end RigidCarriers
+
 section CaptureValidation
 
 open Lean.Meta

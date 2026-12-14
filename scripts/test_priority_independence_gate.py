@@ -463,6 +463,50 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         with self.assertRaisesRegex(GateError, r"Windows\.lean: stale evidence fingerprint"):
             self.run_gate()
 
+    def test_first_wave_reports_gaps_in_each_source_before_strict_rejection(self) -> None:
+        # Command offsets are normalized UTF-8 bytes, even in a CRLF checkout.
+        prefix, body = "-- α\r\n", "def α := (0 : Nat)"
+        self.write("A.lean", prefix + body + "\r\n")
+        start = len(prefix.replace("\r\n", "\n").encode())
+        key = f"{start}:{start + len(body.encode())}:1"
+        for row in (self.expected_files[0], self.verdicts[0]):
+            row["commands"][0].update(key=key, coverage="unknown", reason="Unresolved declaration")
+            row["sites"] = []
+        self.expected_files[0]["producers"][0]["command"] = key
+        self.verdicts[0]["producers"] = []
+        # An observer that misses a slot records it in the inventory without a verdict.
+        self.expected_files[0]["sites"].append({
+            "command": key, "key": "16:25:0", "kind": "native-application-instance",
+            "outcome": "unknown", "diagnostic": "Missing creation", "producer": "p0",
+        })
+        for row in (self.expected_files[1], self.verdicts[1]):
+            row["sites"][0].update(outcome="ambiguous", diagnostic="Two casts")
+        for i in range(2):
+            self.refresh_fingerprint(i)
+        inventory = json.dumps({"schema_version": WORKLIST_SCHEMA_VERSION, "files": self.work})
+        captures = [(self.expected_files[i], self.verdicts[i], 1 - i, 0) for i in range(2)]
+        stderr = StringIO()
+        with (
+            patch.object(audit, "ROOT", self.root),
+            patch.object(audit, "AUDIT_INPUTS", self.audit_inputs),
+            patch.object(audit, "FIRST_WAVE", ("A.lean", "B.lean")),
+            patch.object(audit, "existing_workspace_command", return_value=["inventory"]),
+            patch.object(audit, "executable", side_effect=[inventory, "A.lean\0B.lean\0", "Lean test"]),
+            patch.object(audit, "capture", side_effect=captures),
+            redirect_stdout(StringIO()), redirect_stderr(stderr),
+        ):
+            self.assertEqual(audit.main(["--first-wave"]), 1)
+        errors = stderr.getvalue()
+        self.assertIn("A.lean:2:1: 1 unknown command", errors)
+        self.assertIn("Unresolved declaration", errors)
+        self.assertIn("A.lean:2:1: 1 missing producer receipt", errors)
+        self.assertIn("Alpha.inst", errors)
+        self.assertIn("A.lean:2:10: 1 unknown site", errors)
+        self.assertIn("Missing creation", errors)
+        self.assertIn("B.lean:1:8: 1 ambiguous site", errors)
+        self.assertIn("Two casts", errors)
+        self.assertIn("site inventory outcome is unknown", errors)
+
     def test_named_subset_does_not_drop_missing_path(self) -> None:
         self.expected_files.pop()
         self.verdicts.pop()

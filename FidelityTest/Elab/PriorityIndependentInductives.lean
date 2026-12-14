@@ -263,26 +263,21 @@ private meta def checkClassCoverage (declaration : String) (accepted : Bool) :
 
 run_cmd do
   let header := "class BoxField (α : Type u) extends Inhabited α where\n"
-  checkClassCoverage (header ++ "  value : field_type% (α) [] .{u} ∀  x : α , α end_field") true
+  checkClassCoverage (header ++ "  value : ∀  x : α , α") true
+  checkClassCoverage (header ++ "  value : α → α") true
   checkClassCoverage
     ("class BoxField (α : Type u) [Zero α] extends Inhabited α where\n" ++
-      "  value (α) : field_type% (α z) [] .{u} α end_field") true
-  let dependentHeader := "class BoxField (α : Type u) [Zero α] "
-  let dependentBody := " extends Inhabited α where\n" ++
-    "  value : field_type% (α z h) [] .{u} α end_field"
-  checkClassCoverage (dependentHeader ++
-    "[field_type% (α z) [] .{u} ReceiptDependency.{u} α z end_field]" ++ dependentBody) true
-  checkClassCoverage
-    (dependentHeader ++ "[ReceiptDependency α]" ++ dependentBody) false
-  checkClassCoverage (header ++
-    "  value (α) : field_type% (α) [] .{u} α end_field\n" ++
-    "  witness : field_type% (α) [toInhabited value] .{u} " ++
-    "Eq.{(u + 1)} α value (Inhabited.default.{(u + 1)} α toInhabited) end_field") true
-  checkClassCoverage (header ++ "  protected value : field_type% (α) [] .{u} α end_field") true
-  checkClassCoverage (header ++ "  protected value : α") false
-  checkClassCoverage (header ++ "  value : α") false
-  checkClassCoverage (header ++ "  value : field_type% (α) [] .{u} α end_field := default") false
-  checkClassCoverage (header ++ "  value : field_type% (β) [] .{u} β end_field") false
+      "  value (α) : α") true
+  let dependentHeader := "class BoxField (α : Type u) [z : Zero α] "
+  let dependentBody := " extends Inhabited α where\n  value : α"
+  checkClassCoverage (dependentHeader ++ "[@ReceiptDependency α z]" ++ dependentBody) true
+  checkClassCoverage (dependentHeader ++ "[ReceiptDependency α]" ++ dependentBody) false
+  checkClassCoverage (header ++ "  value (α) : α\n  witness : @Eq α value value") true
+  checkClassCoverage (header ++ "  protected value : α") true
+  checkClassCoverage (header ++ "  value : α") true
+  checkClassCoverage (header ++ "  value : α := default") false
+  checkClassCoverage (header ++ "  value : id α") false
+  checkClassCoverage (header ++ "  value : ∀ {x : α}, α") false
 
 namespace ReceiptCompetingPredicate
 
@@ -314,7 +309,7 @@ private meta def checkPredicateCoverage (declaration : String) (accepted : Bool)
     unless (checkedPredicateOutputs? input before after ps stx obs keys).isSome == accepted do
       throw <| IO.userError s!"wrong predicate coverage for {declaration}"
     if accepted then
-      let changed := source.replace "Option.some.{u} α x)" "Option.some.{u} α y)"
+      let changed := source.replace "@ReceiptPredicate α i x" "@ReceiptPredicate α i y"
       let altered := Parser.mkInputContext changed input.fileName
       let (parsed, _, errors) := Parser.parseCommand altered pmctx ps {}
       unless source != changed && !errors.hasErrors && parsed.getRange? == stx.getRange? do
@@ -336,22 +331,19 @@ private meta def checkPredicateCoverage (declaration : String) (accepted : Bool)
   discard <| visit.run ⟨input⟩ |>.run { commandState := initial, parserState := {}, cmdPos := 0 }
 
 run_cmd do
-  let header := "inductive ReceiptPredicate (α : Type u) " ++
-    "[field_type% (α) [] .{u} Inhabited.{(u + 1)} α end_field] : "
-  let result := "field_type% (α i) [] .{u} Option.{u} α → Prop end_field where\n"
-  let ctor := "field_type% (α i ReceiptPredicate) [] .{u} "
-  -- A bare variable used at every constructor target can be promoted to a parameter.
-  let target := "ReceiptPredicate α i (Option.some.{u} α x) end_field"
-  let body := "∀ x : α, " ++ target
-  checkPredicateCoverage (header ++ result ++ "  | intro : " ++ ctor ++ body) true
-  checkPredicateCoverage (header ++ "Option α → Prop where\n  | intro : " ++ ctor ++ body) false
+  let header := "inductive ReceiptPredicate (α : Type u) [i : Inhabited α] : "
+  let result := "α → Prop where\n"
+  -- Vary the target position to prevent promotion of the index to a parameter.
+  let body := "∀ x : α, @ReceiptPredicate α i x"
+  let second := "\n  | other : ∀ _y : α, ∀ z : α, @ReceiptPredicate α i z"
+  checkPredicateCoverage (header ++ result ++ "  | intro : " ++ body ++ second) true
+  checkPredicateCoverage (header ++ "id α → Prop where\n  | intro : " ++ body ++ second) false
   checkPredicateCoverage
-    (header ++ result ++ "  | intro : ∀ x : α, ReceiptPredicate α (some x)") false
+    (header ++ result ++ "  | intro : ∀ x : α, ReceiptPredicate α x" ++ second) false
   checkPredicateCoverage
-    (header ++ result ++ "  | intro (extra : α) : " ++ ctor ++ body) false
-  checkPredicateCoverage (header ++ result ++ "  | intro : " ++ ctor ++
-    "∀ x : optParam.{(u + 1)} α (Inhabited.default.{(u + 1)} α i), " ++
-    target) false
+    (header ++ result ++ "  | intro (extra : α) : " ++ body ++ second) false
+  checkPredicateCoverage (header ++ result ++
+    "  | intro : ∀ x : optParam α default, @ReceiptPredicate α i x" ++ second) false
 
 run_cmd do
   checkReceipts

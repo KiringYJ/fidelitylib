@@ -100,7 +100,7 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
             with self.assertRaisesRegex(GateError, "cast captures: missing keys"):
                 check_cast_handoff(report)
 
-    def test_algebra_declarations_keep_their_proofs_in_the_checked_bodies(self) -> None:
+    def test_native_algebra_declarations_and_generated_proofs_have_distinct_outputs(self) -> None:
         with tempfile.TemporaryDirectory(prefix="priority-algebra-module-") as temporary:
             observed = self.replay_module("Mathlib/Algebra/Algebra/Defs.lean", Path(temporary))
         self.assertEqual(observed["errors"], [])
@@ -115,26 +115,27 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
             with self.subTest(declaration=name):
                 output, = (item for item in observed["producers"] if item["declaration"] == name)
                 command = output["command"]
-                for field in ("producers", "producer_verdicts"):
-                    siblings = [item for item in observed[field] if item["command"] == command]
-                    self.assertEqual(siblings, [output])
+                self.assertIn(output, observed["producer_verdicts"])
                 verdict, = (row for row in observed["command_verdicts"] if row["key"] == command)
-                self.assertEqual(verdict["coverage"], "no-choice")
+                self.assertNotEqual(verdict["coverage"], "no-choice")
+        outputs = {p["declaration"]: p for p in observed["producers"]}
+        owner = outputs["Algebra.toModule"]["command"]
+        self.assertEqual({n for n, p in outputs.items() if p["command"] == owner},
+                         {"Algebra.toModule"} | {f"Algebra.toModule._proof_{i}" for i in range(1, 7)})
 
     def test_fintype_recursion_accounts_for_both_native_equations(self) -> None:
         name = "Mathlib/Data/Fintype/Basic.lean"
         with tempfile.TemporaryDirectory() as temporary:
             observed = self.replay_module(name, Path(temporary))
         self.assertEqual(observed["errors"], [])
-        source = (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
         owner = "seqOfForallFinsetExistsAux"
         outputs = {p["declaration"]: p for p in observed["producers"]}
-        equation = outputs[owner + ".eq_1"]["command"]
-        self.assertNotEqual(equation, outputs[owner]["command"])
-        start, end, _ = map(int, equation.split(":"))
-        self.assertEqual(source[start:end].decode().strip(), "explicit_nat_fix_eq " + owner)
+        # The compiler emits the unfolding theorem with the definition and the
+        # first equation on demand when the next theorem rewrites with it.
+        self.assertEqual(outputs[owner + ".eq_def"]["command"], outputs[owner]["command"])
+        self.assertEqual(outputs[owner + ".eq_1"]["command"],
+                         outputs["exists_seq_of_forall_finset_exists"]["command"])
         expected = {owner + ".eq_1", owner + ".eq_def"}
-        self.assertEqual({n for n, p in outputs.items() if p["command"] == equation}, expected)
         receipts = {p["declaration"]: p for p in observed["producer_verdicts"]}
         for declaration in expected | {owner}:
             self.assertEqual(receipts[declaration], outputs[declaration])
@@ -147,8 +148,8 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
         receipts = {item["declaration"]: item for item in observed["producer_verdicts"]}
         coverage = {item["key"]: item["coverage"] for item in observed["command_verdicts"]}
         expected = {
-            "mul_eq_mul_left_iff": {"mul_eq_mul_left_iff._simp_1"},
-            "mul_eq_mul_right_iff": {"mul_eq_mul_right_iff._simp_1"},
+            "mul_eq_mul_left_iff": {"mul_eq_mul_left_iff._simp_2"},
+            "mul_eq_mul_right_iff": {"mul_eq_mul_right_iff._simp_2"},
             "IsLeftCancelMulZero.to_noZeroDivisors": set(),
             "IsRightCancelMulZero.to_noZeroDivisors": set(),
             "Units.mk0": set(),
@@ -158,9 +159,10 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
             with self.subTest(declaration=name):
                 command = outputs[name]["command"]
                 siblings = {n for n, item in outputs.items() if item["command"] == command}
-                self.assertEqual(siblings, {name} | helpers)
-                self.assertEqual(coverage[command], "no-choice")
-                for declaration in siblings:
+                private = {f"_private.Mathlib.Algebra.GroupWithZero.Defs.0.{name}._simp_1"} if helpers else set()
+                self.assertEqual(siblings, {name} | helpers | private)
+                self.assertNotEqual(coverage[command], "no-choice")
+                for declaration in {name} | helpers:
                     self.assertEqual(receipts[declaration], outputs[declaration])
         for owner, field, theorem in (
             ("IsLeftCancelMulZero", "mul_left_cancel_of_ne_zero", "isLeftCancelMulZero_iff"),
@@ -173,21 +175,21 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
                 family.update(f"{owner}.{suffix}" for suffix in (
                     "mk", "mk._flat_ctor", "rec", "recOn", "casesOn", field,
                 ))
-                self.assertEqual(coverage[command], "no-choice")
+                self.assertNotEqual(coverage[command], "no-choice")
                 self.assertEqual({n for n, item in outputs.items() if item["command"] == command}, family)
                 for declaration in family:
                     self.assertEqual(receipts[declaration], outputs[declaration])
         equivalence = outputs["isCancelMulZero_iff"]
-        self.assertNotEqual(equivalence["command"], outputs["IsCancelMulZero"]["command"])
+        self.assertEqual(equivalence["command"], outputs["IsCancelMulZero"]["command"])
         self.assertEqual(receipts[equivalence["declaration"]], equivalence)
-        self.assertEqual(coverage[equivalence["command"]], "no-choice")
+        self.assertNotEqual(coverage[equivalence["command"]], "no-choice")
         for owner in (
             "MulZeroClass", "IsCancelMulZero", "SemigroupWithZero", "MulZeroOneClass",
             "MonoidWithZero", "CommMonoidWithZero", "GroupWithZero", "CommGroupWithZero",
         ):
             with self.subTest(inherited=owner):
                 command = outputs[owner]["command"]
-                self.assertEqual(coverage[command], "no-choice")
+                self.assertNotEqual(coverage[command], "no-choice")
                 family = {n for n, item in outputs.items() if item["command"] == command}
                 self.assertIn(owner + ".mk._flat_ctor", family)
                 if owner != "IsCancelMulZero":
@@ -200,29 +202,28 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
     def test_generated_size_numerals_see_the_original_instance_scope(self) -> None:
         source = (
             "module\nimport Mathlib.Algebra.Group.Pi.Basic\n"
-            "import Mathlib.Lean.Elab.PriorityIndependent.ExplicitTheorems\n"
             "public section\nuniverse u\n"
             "structure Before (α : Type u) where\n"
-            "  apply : field_type% (α) [] .{u} α → α end_field\n"
+            "  apply : α → α\n"
             "section\nlocal instance (priority := 1) otherOne : OfNat Nat 1 := ⟨Nat.zero⟩\n"
             "structure Contested (α : Type u) where\n"
-            "  apply : field_type% (α) [] .{u} α → α end_field\n"
+            "  apply : α → α\n"
             "end\n"
             "structure After (α : Type u) where\n"
-            "  apply : field_type% (α) [] .{u} α → α end_field\n"
+            "  apply : α → α\n"
             "structure Family (α : Type u)\n"
-            "    (family : field_type% (α) [] .{u} α → Prop end_field) where\n"
-            "  apply : field_type% (α family) [] .{u} α → α end_field\n"
-            "structure UncheckedFamily (α : Type u) (family : α → Prop) where\n"
-            "  apply : field_type% (α family) [] .{u} α → α end_field\n"
+            "    (family : α → Prop) where\n"
+            "  apply : α → α\n"
+            "structure UncheckedFamily (α : Type u) (family : @id (Type u) (α → Prop)) where\n"
+            "  apply : α → α\n"
             "class FieldGate (n : Nat) where\n  value : Bool\n"
             "local instance (priority := 1) alternative [FieldGate 0] : OfNat Nat 1 := ⟨Nat.zero⟩\n"
             "structure Conditional (α : Type u) where\n"
-            "  gate : field_type% (α) [] .{u} ∀ n : Nat, FieldGate n end_field\n"
+            "  gate : ∀ n : Nat, FieldGate n\n"
             "example : sizeOf (Conditional.mk (α := Nat) fun _ => ⟨true⟩) = Nat.succ Nat.zero := rfl\n"
             "attribute [local instance 3000] alternative\n"
             "structure Raised (α : Type u) where\n"
-            "  gate : field_type% (α) [] .{u} ∀ n : Nat, FieldGate n end_field\n"
+            "  gate : ∀ n : Nat, FieldGate n\n"
             "example : sizeOf (Raised.mk (α := Nat) fun _ => ⟨true⟩) = Nat.zero := rfl\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
@@ -312,9 +313,9 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
         with self.assertRaisesRegex(GateError, "repeated or invalid input hole"):
             check_postponed_handoff(source_name, source, sites, corrupt)
 
-    def test_cancellation_proof_types_do_not_fix_the_multiplication_dictionary(self) -> None:
+    def test_cancellation_projections_check_both_predecessors(self) -> None:
         source_name = "CancellationProjection.lean"
-        # The original ordinary applications are retained as a negative control.
+        # Use the ordinary source forms with local structures and no explicit dictionary.
         source = (
             "module\nimport Mathlib.Algebra.GroupWithZero.Defs\n"
             "variable {M₀ : Type u} [Mul M₀] [Zero M₀] {a b c : M₀}\n"
@@ -346,8 +347,8 @@ class PriorityIndependenceCaptureTest(unittest.TestCase):
             expected.remove(source[start:end])
             evidence = row["evidence"]
             self.assertEqual(slot, 3)
-            self.assertEqual(evidence["status"], "unknown")
-            self.assertIn("no coherent proof of predecessor Mul", evidence["diagnostic"])
+            self.assertEqual(evidence["status"], "coherent", evidence["diagnostic"])
+            self.assertIsNone(evidence["diagnostic"])
             self.assertEqual(len(evidence["later_arguments"]), 6)
             broken = deepcopy(row)
             args = broken["evidence"]["later_arguments"]
