@@ -22,10 +22,12 @@ behavior their coverage supports.
 ## Coequal Design Goals
 
 Mathematical fidelity determines the objects, their domains, and the
-meaning of the statements. Choose a type-theoretically natural interface
-that preserves those semantics, and make it usable through standard
-notation, structure, and automation. Judge all three decisions in real
-formalizations.
+meaning of the statements. Among equally faithful presentations, prefer
+a type-theoretic ontology. Model the objects of a theory as elements of
+types that capture their defining structure and invariants. Choose a
+type-theoretically natural interface and make it usable through standard
+notation, structure, and automation. Judge the model, interface, and
+usability in real formalizations.
 
 ### Mathematical fidelity
 
@@ -99,16 +101,19 @@ they serve.
   surface. Keep representation details behind proved interfaces. A thin
   mathematician-facing interface can reuse a generic core and its theorems.
 - Bundle an invariant when it defines a stable object with useful closed
-  operations. Express one-off obligations as proof arguments. Use explicit
-  partial maps where domains and their composition are part of the
-  mathematics. Expose exactly the closure supported by the object and prefer
-  coercions from constrained objects to their ambient carriers.
+  operations. When a bundled domain and ambient arguments with separate
+  proofs express the same mathematical contract, prefer the bundled domain
+  for function inputs and theorem quantifiers. Express closure in the result
+  type exactly when the operation preserves the invariant. Prefer coercions
+  from constrained objects to their ambient carriers. Express one-off
+  obligations as proof arguments. Use explicit partial maps where domains
+  and their composition are part of the mathematics.
 - Distinguish ambient objects, propositions about them, and objects carrying
-  a property. For a collection, use membership when the structure is
-  explicit and membership is standard mathematical language. Retain a
-  conventional predicate for ambient use or theorem search. Give each
-  context one normal form and make the corresponding statements
-  definitionally equal where possible.
+  a property. When asking whether an ambient object belongs to a domain,
+  use membership where the collection is explicit and membership is standard
+  mathematical language. Retain a conventional predicate for ambient use or
+  theorem search. Give each context one normal form and make the corresponding
+  statements definitionally equal where possible.
 - Give notation a searchable named declaration and a compositional meaning.
   Each operand should have a stable mathematical role under nesting. Prefer
   ordinary application, projection, or membership when it is equally clear.
