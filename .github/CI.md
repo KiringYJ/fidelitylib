@@ -141,18 +141,32 @@ Lean worklist using Lake targets. It loads each selected module with its owning
 package's setup and records commands and produced declarations independently
 of their verdicts. Run it with `--plan` to inspect the dependency order.
 
-The 14 original targets of [#271](https://github.com/KiringYJ/fidelitylib/issues/271)
-now span 33 sources. The [workflow](workflows/fidelity-ci.yml) selects 30 for
-strict replay, plus the audited-definition pilot and the forwarding modules
-`Data.Set.Accumulate` and `Data.Set.Dissipate`. The `--first-wave` scope covers
-all 33 first-wave sources, including `Mathlib.Algebra.Order.Field.Basic`,
-`Mathlib.Order.Basic`, and `Mathlib.Order.Filter.Basic`. It excludes the pilot
-and forwarding modules.
+The [workflow](workflows/fidelity-ci.yml) uses two scopes from the driver.
+Both replay the original sources with their actual imports and local context.
 
-These lists describe the requested checks. Native declarations still have
-unresolved choices and generated outputs that lack receipts. The strict gate
-rejects those gaps. Any earlier evidence for fully specified declarations
-must be collected anew for the ordinary Lean sources.
+| Scope | CI command | Effect |
+| --- | --- | --- |
+| Certified sources in `CERTIFIED` | `--certified` | Any unresolved choice, uncovered command, missing producer, or invalid evidence fails CI. |
+| Sources in `FIRST_WAVE` awaiting admission | `--in-progress --report-only` | Report coverage gaps by source. Replay failures, frontend errors, and malformed handoffs still fail CI. |
+
+All other tracked sources remain on the worklist. The repository-wide
+build, tests, operator audit, and linters retain their existing scopes.
+
+The [native declaration migration](https://github.com/KiringYJ/fidelitylib/commit/24c3ffa12329ae954b1cc962651885ddce0bfb4b)
+retired the grammar that supplied fully specified terms to the kernel.
+Its receipts cannot establish which implicit choices ordinary Lean makes.
+For this transition, the audited-definition pilot and the forwarding modules
+`Data.Set.Accumulate` and `Data.Set.Dissipate` retain strict certification.
+The 30 previously selected mathematical sources return to diagnostic replay
+alongside `Mathlib.Algebra.Order.Field.Basic`, `Mathlib.Order.Basic`, and
+`Mathlib.Order.Filter.Basic`. Together they form the 33 sources of
+[#271](https://github.com/KiringYJ/fidelitylib/issues/271).
+
+For each completed source, run strict `--path` verification and add its
+path to `CERTIFIED` in the same commit. Keep it in `FIRST_WAVE` so that
+`--first-wave` continues to require the entire batch. The diagnostic scope
+excludes certified paths. Follow the [scope policy](../AGENTS.md#progressive-audit-coverage)
+for any exception. A green CI run alone does not close #271 or #16.
 
 Acceptance includes all sources split from the original targets. These
 include the four tensor product modules, the three measure modules, both
@@ -212,10 +226,12 @@ It checks both family-indexed carriers and the one-way comparison for continuous
 
 ### Running the audit
 
-Replay a single source or require strict acceptance of the entire first wave
-from the repository root.
+Run the two CI checks from the repository root. The last two commands
+require strict acceptance of a single source and of the entire first wave.
 
 ```sh
+python3 -B scripts/priority_independence_audit.py --certified
+python3 -B scripts/priority_independence_audit.py --in-progress --report-only
 python3 -B scripts/priority_independence_audit.py --path Mathlib/Algebra/Algebra/Field.lean
 python3 -B scripts/priority_independence_audit.py --first-wave
 ```

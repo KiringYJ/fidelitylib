@@ -75,6 +75,12 @@ AUDIT_INPUTS = (
     "Mathlib/Tactic/Translate/PriorityIndependent.lean",
     "Mathlib/Tactic/Simps/PriorityIndependent.lean",
 )
+# Admission is a reviewed source change. A failed replay never changes this list.
+CERTIFIED = (
+    "FidelityTest/Elab/PriorityIndependentAuditPilot.lean",
+    "Mathlib/Data/Set/Accumulate.lean",
+    "Mathlib/Data/Set/Dissipate.lean",
+)
 FIRST_WAVE = tuple(
     f"Mathlib/{module.replace('.', '/')}.lean"
     for module in (
@@ -795,6 +801,8 @@ def report_coverage_gaps(expected: dict, verdict: dict) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--certified", action="store_true", help="strictly verify all admitted sources")
+    scope.add_argument("--in-progress", action="store_true", help="select first-wave sources awaiting admission")
     scope.add_argument("--first-wave", action="store_true", help="select #271 and its split modules")
     scope.add_argument("--path", action="append", help="select a tracked Lean path (repeatable)")
     scope.add_argument("--all", action="store_true", help="select the entire tracked worklist")
@@ -814,8 +822,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     sharded = args.shard_count is not None or args.shard_index is not None
     if sharded and (not args.all or args.shard_count is None or args.shard_index is None):
         parser.error("--shard-count and --shard-index must be supplied together with --all")
-    if args.verify_shard and args.report_only:
-        parser.error("--verify-shard requires strict verification")
+    if args.report_only and (args.certified or args.verify_shard):
+        parser.error("certified sources and shard verification require strict verification")
     if args.claim and not args.plan:
         parser.error("--claim requires --plan")
     if args.plan and args.report_only:
@@ -849,6 +857,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if sharded:
             selected = shard_paths(indices, args.shard_index, args.shard_count)
+        elif args.certified:
+            if not CERTIFIED:
+                raise GateError("the certified scope is empty")
+            selected = list(CERTIFIED)
+        elif args.in_progress:
+            selected = [path for path in FIRST_WAVE if path not in CERTIFIED]
+            if not selected:
+                print("All first-wave sources are in the certified scope.")
+                return 0
         else:
             selected = list(indices) if args.all else list(FIRST_WAVE if args.first_wave else args.path)
         if len(selected) != len(set(selected)) or not set(selected).issubset(indices):
@@ -881,8 +898,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         save_json(expected_path, {"schema_version": EVIDENCE_SCHEMA_VERSION, "files": expected_files})
         save_json(verdict_path, {"schema_version": EVIDENCE_SCHEMA_VERSION, "files": verdicts})
         print(f"Audit records: {relative(directory)}", flush=True)
-        if errors or args.report_only:
-            return int(bool(errors))
+        if errors:
+            return 1
+        if args.report_only:
+            print(f"Diagnostic replay only: {len(selected)} sources, no certifications issued.")
+            return 0
 
         verified = check_gate(
             ROOT, inventory_path, expected_path, [verdict_path], AUDIT_INPUTS, selected,

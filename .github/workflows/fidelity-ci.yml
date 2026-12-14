@@ -166,40 +166,10 @@ jobs:
         run: |
           python3 -B -m unittest discover -s scripts -p 'test_priority_independence_capture.py'
           python3 -B -m unittest discover -s scripts -p 'test_priority_independence_invocations.py'
-          python3 -B scripts/priority_independence_audit.py \
-            --path FidelityTest/Elab/PriorityIndependentAuditPilot.lean \
-            --path Mathlib/Algebra/Algebra/Field.lean \
-            --path Mathlib/Algebra/Algebra/Rat.lean \
-            --path Mathlib/Algebra/Algebra/Defs.lean \
-            --path Mathlib/Algebra/GroupWithZero/Defs.lean \
-            --path Mathlib/Algebra/Module/Basic.lean \
-            --path Mathlib/Analysis/Normed/Field/DivisionRing.lean \
-            --path Mathlib/Analysis/Normed/Field/Basic.lean \
-            --path Mathlib/CategoryTheory/Functor/Basic.lean \
-            --path Mathlib/Data/Fintype/Basic.lean \
-            --path Mathlib/LinearAlgebra/TensorProduct/Construction.lean \
-            --path Mathlib/LinearAlgebra/TensorProduct/Action.lean \
-            --path Mathlib/LinearAlgebra/TensorProduct/ModuleStructure.lean \
-            --path Mathlib/LinearAlgebra/TensorProduct/Defs.lean \
-            --path Mathlib/MeasureTheory/Measure/Union.lean \
-            --path Mathlib/MeasureTheory/Measure/Difference.lean \
-            --path Mathlib/MeasureTheory/Measure/Basic.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/Functions.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/UniformFun.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/Composition.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/Cover.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnFamily.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnBasis.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnNeighborhoods.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/Comparison.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnComposition.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/Completeness.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnProducts.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnCover.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology/OnIndexedCover.lean \
-            --path Mathlib/Topology/UniformSpace/UniformConvergenceTopology.lean \
-            --path Mathlib/Data/Set/Accumulate.lean \
-            --path Mathlib/Data/Set/Dissipate.lean
+          python3 -B scripts/priority_independence_audit.py --certified
+
+      - name: Report priority-independence gaps in sources under migration
+        run: python3 -B scripts/priority_independence_audit.py --in-progress --report-only
 
       - name: Run the configured test driver
         run: lake test

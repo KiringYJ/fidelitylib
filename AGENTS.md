@@ -273,6 +273,17 @@ API is faithful at the dependency boundary. Complete every caller migration and
 proof required by the selected scope. Keep the completed
 scope and deferred foundation distinct in the final report.
 
+### Progressive audit coverage
+
+Keep repository-wide build, test, and lint requirements in force. Apply
+each migration's strict semantic checks to its certified scope. Replay
+work in progress for diagnostics and keep the rest on the worklist.
+Add each completed scope to strict CI in the same commit as its migration.
+Failing or missing evidence must never automatically remove a certified
+source. Any exceptional change to the scope requires an explicit decision
+and a record of the reason, affected sources, and remaining obligations.
+See the [priority-independence audit](.github/CI.md#priority-independence-evidence).
+
 ### Broad API refactor protocol
 
 For an explicitly authorized public-API canonicalization:

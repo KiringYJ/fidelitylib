@@ -275,7 +275,10 @@ to module `Foo.Bar` (no `srcDir` indirection).
   written ascription. Postponement receipts retain the original instance hole and the
   source arguments that fixed its input types.
 - `priority_independence_audit.py`
-  runs the source replay and checks the collected evidence. Run
+  runs the source replay and checks the collected evidence. CI uses
+  [separate scopes](../.github/CI.md#replay-scope-and-outstanding-coverage)
+  for strict verification (`--certified`) and diagnostics (`--in-progress --report-only`).
+  Run
   `python3 -B scripts/priority_independence_audit.py --first-wave --report-only`
   to inspect the first migration wave. Omit `--report-only` to require complete evidence for
   the selected paths. Both the source and the collector use their own warm Lake setup.

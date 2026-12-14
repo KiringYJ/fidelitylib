@@ -463,6 +463,60 @@ class PriorityIndependenceGateTest(unittest.TestCase):
         with self.assertRaisesRegex(GateError, r"Windows\.lean: stale evidence fingerprint"):
             self.run_gate()
 
+    def run_scope(self, certified: tuple[str, ...], *args: str,
+                  broken: str | None = None) -> tuple[int, list[str], str]:
+        inventory = json.dumps({"schema_version": WORKLIST_SCHEMA_VERSION, "files": self.work})
+        seen = []
+
+        def capture(work, directory, version):
+            seen.append(work["path"])
+            if work["path"] == broken:
+                raise GateError("frontend stopped before end of input")
+            i = self.work.index(work)
+            return self.expected_files[i], self.verdicts[i], 0, 0
+
+        stderr = StringIO()
+        with (
+            patch.object(audit, "ROOT", self.root),
+            patch.object(audit, "AUDIT_INPUTS", self.audit_inputs),
+            patch.object(audit, "FIRST_WAVE", ("A.lean", "B.lean")),
+            patch.object(audit, "CERTIFIED", certified),
+            patch.object(audit, "existing_workspace_command", return_value=["inventory"]),
+            patch.object(audit, "executable", side_effect=[inventory, "A.lean\0B.lean\0", "Lean test"]),
+            patch.object(audit, "capture", side_effect=capture),
+            redirect_stdout(StringIO()), redirect_stderr(stderr),
+        ):
+            status = audit.main(list(args))
+        return status, seen, stderr.getvalue()
+
+    def test_admission_moves_replay_into_strict_scope_without_changing_first_wave(self) -> None:
+        admitted = ("B.lean",)
+        self.verdicts[0]["producers"] = []
+        status, paths, errors = self.run_scope(admitted, "--in-progress", "--report-only")
+        self.assertEqual((status, paths), (0, ["A.lean"]))
+        self.assertIn("missing producer receipt", errors)
+        self.assertEqual(self.run_scope(admitted, "--certified")[:2], (0, ["B.lean"]))
+        self.assertEqual(self.run_scope(admitted, "--first-wave")[:2], (1, ["A.lean", "B.lean"]))
+        admitted += ("A.lean",)
+        self.assertEqual(self.run_scope(admitted, "--in-progress", "--report-only")[:2], (0, []))
+        status, paths, errors = self.run_scope(admitted, "--certified")
+        self.assertEqual((status, paths), (1, ["B.lean", "A.lean"]))
+        self.assertIn("missing keys", errors)
+
+    def test_diagnostic_replay_rejects_collection_failures(self) -> None:
+        status, paths, errors = self.run_scope(("A.lean",), "--in-progress", "--report-only",
+                                               broken="B.lean")
+        self.assertEqual((status, paths), (1, ["B.lean"]))
+        self.assertIn("frontend stopped", errors)
+
+    def test_certified_sources_cannot_be_skipped(self) -> None:
+        for scope in ((), ("A.lean", "A.lean"), ("missing.lean",)):
+            with self.subTest(scope=scope):
+                self.assertEqual(self.run_scope(scope, "--certified")[:2], (1, []))
+        with self.assertRaises(SystemExit) as error:
+            self.run_scope(("A.lean",), "--certified", "--report-only")
+        self.assertEqual(error.exception.code, 2)
+
     def test_first_wave_reports_gaps_in_each_source_before_strict_rejection(self) -> None:
         # Command offsets are normalized UTF-8 bytes, even in a CRLF checkout.
         prefix, body = "-- α\r\n", "def α := (0 : Nat)"
