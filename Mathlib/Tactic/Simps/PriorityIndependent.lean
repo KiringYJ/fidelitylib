@@ -143,15 +143,21 @@ private def modifier? (input : Parser.InputContext) (ctx : Parser.ParserModuleCo
 /-- A native definition identified at its own source command, before a later `simps` attribute. -/
 structure DefinitionReceipt where
   private mk ::
+  /-- The source command that introduced the definition. -/
+  site : Producer.Site
   private input : Parser.InputContext
-  private site : Producer.Site
   private definition : DefinitionVal
+
+-- The definition and its attribute must belong to this module. Use the local
+-- branch of ParametricAttribute.getParam? without searching imported entries.
+private def localSimps? (env : Environment) (name : Name) : Option (Array Name) :=
+  (simpsAttr.ext.getState env).2.find? name
 
 private def dataDefinition? (env : Environment) (name : Name) : Option DefinitionVal := do
   let some (.defnInfo defn) := env.checked.get.find? name | none
   guard <| defn.safety == .safe && !isPrivateName name && !env.isImportedConst name &&
     !defn.type.hasSorry && !defn.value.hasSorry && !Meta.isInstanceCore env name &&
-    !isNoncomputable env name && !isMarkedMeta env name && (simpsAttr.getParam? env name).isNone
+    !isNoncomputable env name && !isMarkedMeta env name && (localSimps? env name).isNone
   return defn
 
 /-- Retain the native producer's type and value for a subsequent projection check. -/
@@ -165,7 +171,7 @@ def recordDefinition? (input : Parser.InputContext) (before after : Command.Stat
     ⟨before.env, scope.opts, scope.currNamespace, scope.openDecls⟩
   let some output ← Producer.authoredDeclarationOutput? input ctx stx after obs | return none
   let some defn := dataDefinition? after.env output.declName | return none
-  return some ⟨input, output.site, defn⟩
+  return some ⟨output.site, input, defn⟩
 
 private def closedDefinition? (input : Parser.InputContext) (env : Environment) (name : Name)
     (site : Producer.Site) (definitions : Array DefinitionReceipt) : Option DefinitionVal := do
@@ -330,8 +336,7 @@ def checkedOutputs? (input : Parser.InputContext) (before after : Command.State)
     catch _ => pure none) | return none
   let names := equations.map (·.name)
   unless names.size == obs.outputs.size && obs.outputs.all names.contains &&
-      (simpsAttr.getParam? before.env name).isNone &&
-      simpsAttr.getParam? after.env name == some names &&
+      !after.env.isImportedConst name && localSimps? after.env name == some names &&
       sameRecipe structureName before.env after.env do return none
   for eq in equations do
     let some (.thmInfo thm) := after.env.checked.get.find? eq.name | return none

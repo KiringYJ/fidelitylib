@@ -113,6 +113,8 @@ private meta def projectionEquations (modifier : String) (expect : Bool) : Comma
     let record := SimpsEvidence.recordDefinition? input initial
     let some receipt ← Frontend.runCommandElabM (record before decl producer) |
       throw <| IO.userError "missing native definition producer"
+    unless receipt.site == producer.site do
+      throw <| IO.userError "definition receipt belongs to a different source command"
     let noInfo := { before with infoState := { enabled := true } }
     if (← Frontend.runCommandElabM (record noInfo decl producer)).isSome then
       throw <| IO.userError "accepted a definition without native command evidence"
@@ -126,6 +128,9 @@ private meta def projectionEquations (modifier : String) (expect : Bool) : Comma
     unless result.isSome == expect && !obs.outputs.isEmpty do
       throw <| IO.userError s!"unexpected simps evidence for {modifier}"
     if expect then
+      let registered := { before with env := after.env }
+      if (← Frontend.runCommandElabM (record registered decl producer)).isSome then
+        throw <| IO.userError "accepted a fresh definition receipt after simps registration"
       let missing := { after with infoState := { enabled := true } }
       unless result == some obs.outputs && (← check missing stx obs #[receipt]).isNone &&
           (← check after stx obs #[]).isNone &&
