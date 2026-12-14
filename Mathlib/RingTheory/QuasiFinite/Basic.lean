@@ -158,8 +158,10 @@ lemma _root_.Module.Finite.of_quasiFinite [IsArtinianRing R] [QuasiFinite R S] :
   have : Fintype (PrimeSpectrum R) := .ofFinite _
   let e' : S ≃ₐ[R] Π p : PrimeSpectrum R, Localization p.asIdeal.primeCompl ⊗[R] S :=
     (Algebra.TensorProduct.rid R R S).symm.trans <| (Algebra.TensorProduct.congr .refl e).trans <|
-      (Algebra.TensorProduct.piRight _ _ _ _).trans <| AlgEquiv.piCongrRight
-      fun _ ↦ Algebra.TensorProduct.comm _ _ _
+      (Algebra.TensorProduct.piRight R R S
+        (fun p : PrimeSpectrum R ↦ Localization p.asIdeal.primeCompl)).trans <|
+      AlgEquiv.piCongrRight fun p ↦
+        Algebra.TensorProduct.comm R S (Localization p.asIdeal.primeCompl)
   have (p : PrimeSpectrum R) : Module.Finite R (Localization p.asIdeal.primeCompl ⊗[R] S) :=
     have : Module.Finite R (Localization.AtPrime p.asIdeal) :=
       .of_surjective (Algebra.linearMap _ _)

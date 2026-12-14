@@ -292,14 +292,15 @@ lemma mono_pushoutSection_of_iSup_eq {ι : Type*} [Finite ι] (VX : ι → X.Ope
   simp_rw [@ConcreteCategory.mono_iff_injective_of_preservesPullback] at hV ⊢
   cases nonempty_fintype ι
   -- And the map at the right
+  let eπ := Algebra.TensorProduct.piRight Γ(S, US) Γ(S, US) Γ(T, UT) (fun i ↦ Γ(X, VX i))
   let φ : (Γ(T, UT) ⊗[Γ(S, US)] Π i, Γ(X, VX i)) →+* Π i, Γ(Y, g ⁻¹ᵁ VX i ⊓ iY ⁻¹ᵁ UT) :=
     (RingHom.pi fun i ↦ (pushoutSection H hUST (show VX i ≤ _ by aesop) rfl).hom.comp
       ((CommRingCat.isPushout_tensorProduct _ _ _).flip.isoPushout.hom.hom.comp
-      (by exact Pi.evalRingHom _ _))).comp (Algebra.TensorProduct.piRight _ Γ(S, US) _ _).toRingHom
+      (by exact Pi.evalRingHom _ _))).comp eπ.toRingHom
   -- ... is also injective by our hypotheses on `Vᵢ`.
   have hφ : Function.Injective φ := by
     dsimp [φ]
-    refine .comp ?_ (Algebra.TensorProduct.piRight _ Γ(S, US) _ _).injective
+    refine .comp ?_ eπ.injective
     exact .piMap fun i ↦ (hV _).comp <| CommRingCat.isPushout_tensorProduct _ _ _
       |>.flip.isoPushout.commRingCatIsoToRingEquiv.injective
   let e : pushout (iX.appLE US UX hUSX) (f.appLE US UT hUST) ≅
