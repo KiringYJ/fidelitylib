@@ -134,23 +134,23 @@ they serve.
 
 #### Priority-independent mathematical semantics
 
-The written expression, its explicit inputs, and the constraints supplied
-by the active context must determine its mathematical types, operations,
-and structures. With the available declarations and scopes fixed, require
-all admissible implicit interpretations to be definitionally equal.
-Priorities, declaration or import order, and search heuristics may affect
-the cost of coherent search. Use defaults, including conventional ones,
-only for data the written expression and context already determine. Proof
-search can choose any proof of the same already determined proposition.
+The written expression, its explicit inputs, and the active context must
+determine its mathematical meaning. With the available declarations and
+scopes fixed, each mathematical choice must admit exactly one interpretation
+up to definitional equality.
 
-Require explicit disambiguation whenever the context leaves distinct
-interpretations. Use a type annotation, a named operation or map, an
-explicit structure argument, a bundled object, or a deliberately selected
-local instance. A propositional equality can justify explicit transport
-between interpretations.
+Priorities, declaration order, import order, and search heuristics may
+affect computational cost. They must preserve mathematical meaning. Use
+defaults only for choices already determined independently of them.
+Proof search may choose any proof of an already determined proposition.
 
-Enforcement and coverage on official Lean are tracked in the
-[priority-independent elaboration issue](https://github.com/KiringYJ/fidelitylib/issues/16).
+Design interfaces to make inference coherent by construction. Preserve
+ordinary Lean syntax and automation wherever the interpretation is
+determined. Require an explicit choice only where genuine ambiguity remains.
+
+Verification tools must establish coherence. Their limitations must not
+dictate mathematical interfaces or force authors to spell out information
+the context already determines.
 
 ### Mathematical vocabulary first
 

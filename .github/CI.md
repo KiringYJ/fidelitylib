@@ -124,6 +124,24 @@ in the [priority-independent elaboration issue](https://github.com/KiringYJ/fide
 
 ## Priority-independence evidence
 
+The [design charter](../FORK_DESIGN.md#priority-independent-mathematical-semantics)
+requires evidence for mathematical choices in ordinary Lean declarations.
+The current pilot also uses a restricted declaration language that supplies
+fully specified terms to the kernel. Its receipts cover those declarations
+only. They give no assurance about how ordinary Lean would infer the omitted
+arguments in a rewrite.
+
+The [first migration wave](https://github.com/KiringYJ/fidelitylib/issues/271)
+will replace these commands and their receipt checks together. For each
+native declaration, match the [captured choices](https://github.com/KiringYJ/fidelitylib/issues/270)
+and [coherence verdicts](https://github.com/KiringYJ/fidelitylib/issues/269)
+to the source and generated outputs. Check preservation of the mathematical
+API and registrations separately. A matching final term alone cannot rule
+out a competing interpretation. Missing evidence and unresolved choices
+block acceptance even when the ordinary build succeeds.
+
+### Current checks
+
 CI requires complete evidence for the audited-definition pilot, `Mathlib.Algebra.Algebra.Field`,
 `Mathlib.Algebra.Algebra.Rat`, `Mathlib.Algebra.Algebra.Defs`,
 `Mathlib.Algebra.GroupWithZero.Defs`, `Mathlib.Algebra.Module.Basic`,
@@ -168,8 +186,13 @@ The same checks cover `Mathlib.Analysis.Normed.Field.DivisionRing` and
 equivalences used by the compiled macro. Each subsequent invocation has its own evidence
 obligations.
 
-The 14 original migration targets now span 33 sources. For uniform convergence the gate
-replays `Mathlib.Topology.UniformSpace.UniformConvergenceTopology` and its 13 imported
+The 14 original migration targets now span 33 sources. The
+[workflow](workflows/fidelity-ci.yml) selects 30 of them for strict replay.
+`--first-wave` also includes `Mathlib.Algebra.Order.Field.Basic`,
+`Mathlib.Order.Basic`, and `Mathlib.Order.Filter.Basic`.
+
+For uniform convergence the gate replays
+`Mathlib.Topology.UniformSpace.UniformConvergenceTopology` and its 13 imported
 submodules. It checks the written family parameter against the structure and constructor
 telescopes. The size function and its specification each replay their numeral under the
 original local instances, including function-valued size dictionaries.
