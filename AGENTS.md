@@ -24,6 +24,16 @@ This file governs branch maintenance, reconciliation, the refactor protocol,
 and verification. The [contribution guide](.github/CONTRIBUTING.md) owns
 contributor-facing requirements.
 
+Keep `FORK_DESIGN.md` concise and independent of the implementation. State
+enduring library-wide principles, semantic requirements, and design trade-offs.
+Before adding a rule, ask whether it would still apply if the implementation,
+tooling, and migration strategy changed.
+
+Include a concrete example only when essential to clarify an ambiguous
+principle. Keep algorithms, implementation details, verification procedures,
+migration plans, and issue-specific decisions in the relevant documentation,
+Lean docstrings, tests, or issues.
+
 The policies below are project-local overrides.
 
 ## Branch Model
