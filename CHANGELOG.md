@@ -12,7 +12,7 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 - Rebased Fidelity onto mathlib `v4.34.0` with the matching official Lean toolchain. See the
   [mathlib release](https://github.com/leanprover-community/mathlib4/releases/tag/v4.34.0).
-- Future upstream updates use [stable release merges](AI_AGENT_PROJECT.md#mathlib-baseline-reconciliation-workflow).
+- Future upstream updates use [stable release merges](AGENTS.md#mathlib-baseline-reconciliation-workflow).
 
 ### Fidelity changes
 

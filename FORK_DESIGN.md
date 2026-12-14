@@ -12,9 +12,9 @@ meaning, design choices, and use. Regression tests and linters check the
 behavior their coverage supports.
 
 - [Contribution guide](.github/CONTRIBUTING.md) and
-  [project maintenance guide](AI_AGENT_PROJECT.md) govern review, intake,
-  reconciliation, and verification. The [fidelity gate](AI_AGENT_PROJECT.md#fidelity-gate)
-  and [release fallback review](AI_AGENT_PROJECT.md#fidelity-release-fallback-review)
+  [project maintenance guide](AGENTS.md) govern review, intake,
+  reconciliation, and verification. The [fidelity gate](AGENTS.md#fidelity-gate)
+  and [release fallback review](AGENTS.md#fidelity-release-fallback-review)
   govern audit work.
 - [Changelog](CHANGELOG.md) records significant changes by release.
   [GitHub Issues](https://github.com/KiringYJ/fidelitylib/issues) tracks scoped work.
@@ -233,7 +233,7 @@ complete final state, exercise accepted and rejected inputs, and verify
 the removal of retired semantics. Experiments and focused checks inform
 the final design during development. Completion requires every in-scope
 proof, consumer migration, and removal. Follow the
-[verification workflow](AI_AGENT_PROJECT.md#complete-migration-workflow).
+[verification workflow](AGENTS.md#complete-migration-workflow).
 
 ### Independent foundational dependencies
 
@@ -302,4 +302,4 @@ mathematical and technical criteria, including evidence from downstream use.
 Fidelity develops its own public API and can change upstream compatibility
 through a complete migration. Fork-only changes serve Fidelity. Reconciliation
 and publication procedures belong in the
-[project maintenance guide](AI_AGENT_PROJECT.md#mathlib-baseline-reconciliation-workflow).
+[project maintenance guide](AGENTS.md#mathlib-baseline-reconciliation-workflow).

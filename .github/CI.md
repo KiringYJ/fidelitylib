@@ -325,7 +325,7 @@ call archived reusable workflows from an active workflow.
 
 After merging an upstream release, review the workflow diff against the
 `pre_merge_main` tip saved in the
-[reconciliation procedure](../AI_AGENT_PROJECT.md#mathlib-baseline-reconciliation-workflow).
+[reconciliation procedure](../AGENTS.md#mathlib-baseline-reconciliation-workflow).
 The merge commit's first parent identifies that tip for later reviews. Run
 the inventory check and its tests before publication.
 

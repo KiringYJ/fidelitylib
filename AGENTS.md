@@ -374,7 +374,7 @@ Desktop chat billing follows its own sign-in.
 - `SOURCES.md` records external source identity, candidate recovery priorities,
   license evidence, provenance, integration mode, and status.
 - `AI_AGENT_GUIDE.md` is generated shared agent policy.
-- `AI_AGENT_PROJECT.md` is the manually maintained policy for this fork and
+- `AGENTS.md` is the manually maintained policy for this fork and
   must be preserved verbatim by future workbench syncs.
 
 ## Build Commands

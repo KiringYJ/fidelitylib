@@ -58,7 +58,7 @@ migration decisions. The [changelog](CHANGELOG.md) records delivered changes.
 
 All publication goes to this fork's `origin`; nothing in this repository
 authorizes pushes or pull requests to upstream. See
-[AI_AGENT_PROJECT.md](AI_AGENT_PROJECT.md) for the complete maintenance policy.
+[AGENTS.md](AGENTS.md) for the complete maintenance policy.
 
 ## Upstream reconciliation
 
@@ -67,7 +67,7 @@ updates, maintainers merge official stable mathlib release tags into local
 `main`. They resolve conflicts, repair API fallout, and verify the result
 before publishing with an authorized fast-forward push. Existing Fidelity
 commit IDs remain in the history of `main`.
-[Maintenance procedure](AI_AGENT_PROJECT.md#mathlib-baseline-reconciliation-workflow)
+[Maintenance procedure](AGENTS.md#mathlib-baseline-reconciliation-workflow)
 
 ## Getting started
 
@@ -175,13 +175,13 @@ prepared, submitted, or forwarded as upstream mathlib pull requests.
 ## Project records
 
 - [CHANGELOG.md](CHANGELOG.md) summarizes significant upstream and Fidelity changes by release.
-- [Project maintenance guide](AI_AGENT_PROJECT.md#fidelity-gate) defines fidelity assessment and
-  the [pre-release fallback review](AI_AGENT_PROJECT.md#fidelity-release-fallback-review).
+- [Project maintenance guide](AGENTS.md#fidelity-gate) defines fidelity assessment and
+  the [pre-release fallback review](AGENTS.md#fidelity-release-fallback-review).
 - [FORK_DESIGN.md](FORK_DESIGN.md) sets the fork's library-wide design principles.
 - [CONTRIBUTING.md](.github/CONTRIBUTING.md) gives admission, review, and testing requirements.
 - [SOURCES.md](SOURCES.md) records external sources, candidate recovery
   priorities, licensing, provenance, integration mode, and status.
-- [AI_AGENT_PROJECT.md](AI_AGENT_PROJECT.md) defines the repository workflow,
+- [AGENTS.md](AGENTS.md) defines the repository workflow,
   branch policy, and verification requirements.
 
 ## Upstream resources

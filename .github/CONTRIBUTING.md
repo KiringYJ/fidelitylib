@@ -3,7 +3,7 @@
 External pull requests to `main` are welcome when they follow this fork's
 policies. Read the [README](../README.md),
 [design charter](../FORK_DESIGN.md), and
-[project-specific requirements](../AI_AGENT_PROJECT.md) before preparing a
+[project-specific requirements](../AGENTS.md) before preparing a
 change.
 
 Policy compliance makes a contribution eligible for review. Maintainers may
@@ -95,7 +95,7 @@ update. See
 If a maintainer rebases the pull request branch, replay only the contributor
 commits and use the captured pre-update head object ID as the explicit lease
 for any force-update.
-[Maintainer branch-update procedure](../AI_AGENT_PROJECT.md#updating-open-pull-requests)
+[Maintainer branch-update procedure](../AGENTS.md#updating-open-pull-requests)
 
 If the contributor's fork contains GitHub Actions workflows, GitHub may present
 this permission as **Allow edits and access to secrets by maintainers**. Authors

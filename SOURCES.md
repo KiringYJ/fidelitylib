@@ -29,7 +29,7 @@ stable names.
 The `v4.34.0` rebase established the shared baseline. Later stable release
 merges are recorded in Git ancestry. The source root `LICENSE` is Apache 2.0.
 Recheck the license and file notices at each import revision.
-[Baseline reconciliation](AI_AGENT_PROJECT.md#mathlib-baseline-reconciliation-workflow)
+[Baseline reconciliation](AGENTS.md#mathlib-baseline-reconciliation-workflow)
 · [Recurring tracker #272](https://github.com/KiringYJ/fidelitylib/issues/272)
 
 ### Official Lean toolchain dependency
