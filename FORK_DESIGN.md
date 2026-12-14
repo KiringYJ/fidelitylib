@@ -265,6 +265,24 @@ the intended result. See the [Lean proof validation guide](https://lean-lang.org
 The [registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3)
 tracks the prerequisites for its dependent status interface and root migrations.
 
+### Computer-assisted proofs
+
+An original proof is computer-assisted if it relies on substantial
+computation. Assess the Lean proof independently under the same trust
+policy as any other proof.
+
+**Trust the kernel, prove the checker, distrust the generator.** When a
+proof relies on a generated certificate, prove in Lean that for every
+input and every certificate, acceptance by the checker implies the claimed
+result for that input. Have the kernel check both this soundness proof and
+the proof of acceptance for the specific instance. Make no assumption
+about how the generator found the certificate.
+
+**Designing the certificate is doing mathematics.** Specify what the
+certificate witnesses and prove why that evidence suffices. For an
+exhaustive argument, prove that the checked cases cover every possibility,
+even when the generator supplies the list of cases.
+
 ## Mathematical scope and placement
 
 Welcome mathematics from every field, including specialized and unpublished
