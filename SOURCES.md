@@ -164,7 +164,7 @@ repository. [Recurring tracker #277](https://github.com/KiringYJ/fidelitylib/iss
 | [platypii/integer-mult-bounds-lean](https://github.com/platypii/integer-mult-bounds-lean) | [#166](https://github.com/KiringYJ/fidelitylib/issues/166) |
 | [smmercuri/zeta](https://github.com/smmercuri/zeta) | [Height 10011 #167](https://github.com/KiringYJ/fidelitylib/issues/167) |
 | [zksecurity/simple-rbr-fri](https://github.com/zksecurity/simple-rbr-fri) | [#168](https://github.com/KiringYJ/fidelitylib/issues/168) |
-| [Harry-Tech-Guide/Lean-4-Four-Color-Theorem-Formalization](https://github.com/Harry-Tech-Guide/Lean-4-Four-Color-Theorem-Formalization) | [#132](https://github.com/KiringYJ/fidelitylib/issues/132) |
+| [Harry-Tech-Guide/Lean-4-Four-Color-Theorem-Formalization](https://github.com/Harry-Tech-Guide/Lean-4-Four-Color-Theorem-Formalization) | [Combinatorial theorem #132](https://github.com/KiringYJ/fidelitylib/issues/132) · [Related formalizations](#four-color-theorem) |
 | [mo271/FormalBook](https://github.com/mo271/FormalBook) | [#198](https://github.com/KiringYJ/fidelitylib/issues/198) |
 | [lean-dojo/LeanMillenniumPrizeProblems](https://github.com/lean-dojo/LeanMillenniumPrizeProblems) | [#200](https://github.com/KiringYJ/fidelitylib/issues/200) |
 
@@ -306,6 +306,60 @@ Review source-reported claims under the ordinary [intake procedure](#intake-proc
 | [anotb/collatz-density-87](https://github.com/anotb/collatz-density-87) | Rahil Banthia's [`density_87`](https://github.com/anotb/collatz-density-87/blob/b4f13fb5773eef57d9d4f98de1f6d2850a8ec2ce/Level/KorobovProof/Target.lean#L118-L130) states that for every `N`, at least `⌊N / 2^(2^(2^87))⌋` odd `n < N` reach 1 within `⌊10.46 log n⌋` ordinary and `⌊3.4881 log n⌋` accelerated Collatz steps. Review the new exponential sum estimate separately from Axiom Math's bundled formalization of Kenny Lau's theorem. [Apache-2.0](https://github.com/anotb/collatz-density-87/blob/b4f13fb5773eef57d9d4f98de1f6d2850a8ec2ce/LICENSE) · [NOTICE](https://github.com/anotb/collatz-density-87/blob/b4f13fb5773eef57d9d4f98de1f6d2850a8ec2ce/NOTICE) | `main` |
 | [AxiomMath/EnumerativeCombinatorics](https://github.com/AxiomMath/EnumerativeCombinatorics) | Colin Defant's [Lean formalization](https://github.com/AxiomMath/EnumerativeCombinatorics/blob/21382f1a5df31de0b713e59fd2bd0f8318cd6bfa/formalization.yaml) of Richard P. Stanley's *Enumerative Combinatorics*, Vols. 1 and 2, including both appendices to Chapter 7. The [comparator configuration](https://github.com/AxiomMath/EnumerativeCombinatorics/blob/21382f1a5df31de0b713e59fd2bd0f8318cd6bfa/Comparator/comparator.json) lists 957 distinct theorem names. Check for overlap with Mathlib's incidence algebras and Catalan numbers. [Apache-2.0](https://github.com/AxiomMath/EnumerativeCombinatorics/blob/21382f1a5df31de0b713e59fd2bd0f8318cd6bfa/LICENSE) | `main` |
 
+#### Property B for five-uniform hypergraphs
+
+[johnaziz23/property-b-41](https://github.com/johnaziz23/property-b-41/blob/1d8270b8cfa37bbcafa628de0e75f81e1fba926e/VERIFICATION.md) ·
+[Proof audit #285](https://github.com/KiringYJ/fidelitylib/issues/285) ·
+`reference-only` pending license review.
+
+John Aziz's [theorem](https://github.com/johnaziz23/property-b-41/blob/1d8270b8cfa37bbcafa628de0e75f81e1fba926e/PropertyB41/Finish41.lean)
+states that every family of at most 40 five-element sets admits a two-coloring
+with both colors on each edge, giving the lower bound `m(5) ≥ 41`.
+The [statement](https://github.com/johnaziz23/property-b-41/blob/1d8270b8cfa37bbcafa628de0e75f81e1fba926e/PropertyB41/Core.lean)
+allows repeated edges and arbitrary ambient types. The
+[axiom report](https://github.com/johnaziz23/property-b-41/blob/1d8270b8cfa37bbcafa628de0e75f81e1fba926e/final-axioms.txt)
+lists 138 compiler-backed `native_decide` dependencies. The saved replay
+reused compiled modules. Review kernel-checkable certificates and compare
+the list representation with [Mathlib's hypergraphs](Mathlib/Combinatorics/Hypergraph/Basic.lean).
+
+#### By-The-Numbers
+
+[John-Colvin/By-The-Numbers](https://github.com/John-Colvin/By-The-Numbers/blob/5580c0f6b130554bd190af72312b662d70b537fb/README.md) ·
+[Recurring tracker #286](https://github.com/KiringYJ/fidelitylib/issues/286) ·
+`reference-only` pending license review.
+
+The initial catalogue covers results 0–16 in number theory, combinatorics
+and probability, including several on odd Collatz orbits. Match the published
+SHA-256 hashes to [original releases](https://github.com/John-Colvin/By-The-Numbers/tree/5580c0f6b130554bd190af72312b662d70b537fb/Results).
+Check [revisions](https://github.com/John-Colvin/By-The-Numbers/tree/5580c0f6b130554bd190af72312b662d70b537fb/Improved)
+separately for corrections and added references. Compare the binary Bₕ code
+bounds in results 4–6 as a family.
+
+#### Four Color Theorem
+
+[Combinatorial theorem #132](https://github.com/KiringYJ/fidelitylib/issues/132)
+tracks the [Harry-Tech-Guide specification](https://github.com/Harry-Tech-Guide/Lean-4-Four-Color-Theorem-Formalization/blob/5827daedcf71c0f9992a29fda7ecb4c588d3a6b2/Spec.lean)
+for face coloring of finite hypermaps with an involutive edge permutation.
+[Real-plane theorem #284](https://github.com/KiringYJ/fidelitylib/issues/284)
+depends on that work. Compare both Lean developments below with
+[Rocq fourcolor](https://github.com/rocq-community/fourcolor) and use one
+combinatorial proof. Check the reduction from general hypermaps to the
+required domain or prove a common generalization.
+
+- [RBarish-UTokyo/FourColorTheorem-Lean4](https://github.com/RBarish-UTokyo/FourColorTheorem-Lean4/blob/20fa34599f5189dd569d96dd22f306c94ab1c446/README.md)
+  is the primary candidate for [simple maps of the real plane](https://github.com/RBarish-UTokyo/FourColorTheorem-Lean4/blob/20fa34599f5189dd569d96dd22f306c94ab1c446/Solution.lean).
+  It generates the 633 reducibility certificates in Lean during the build.
+  [Apache-2.0](https://github.com/RBarish-UTokyo/FourColorTheorem-Lean4/blob/20fa34599f5189dd569d96dd22f306c94ab1c446/LICENSE) ·
+  [NOTICE and CeCILL-B attribution](https://github.com/RBarish-UTokyo/FourColorTheorem-Lean4/blob/20fa34599f5189dd569d96dd22f306c94ab1c446/NOTICE)
+- [corun1024/4ct](https://github.com/corun1024/4ct/blob/3db71e0a786a1f19be04c5266fe3d06fed216885/FourColor/Complete.lean)
+  supplies an alternative proof and [equivalences with Mathlib topology](https://github.com/corun1024/4ct/blob/3db71e0a786a1f19be04c5266fe3d06fed216885/FourColor/RealPlaneMathlib.lean).
+  Its [external generators](https://github.com/corun1024/4ct/blob/3db71e0a786a1f19be04c5266fe3d06fed216885/README.md#reproducing-the-certificates)
+  produce Lean modules for kernel checking.
+  [MIT and CeCILL-B attribution](https://github.com/corun1024/4ct/blob/3db71e0a786a1f19be04c5266fe3d06fed216885/LICENSE)
+
+Both projects report only Lean's three standard axioms for the final
+theorem. Independent replay and statement comparison remain pending.
+
 #### Exotic four-spheres and the smooth four-dimensional Poincaré conjecture
 
 - **OpenAI, `openai/math` (family 381), commit `231fff3d`**. `reference-only`.
@@ -346,7 +400,7 @@ These sources support comparisons across proof assistants under the
 | --- | --- |
 | [hol-light-family/Flyspeck](https://github.com/hol-light-family/Flyspeck) | [#135](https://github.com/KiringYJ/fidelitylib/issues/135) |
 | [agda/cubical](https://github.com/agda/cubical) | [#136](https://github.com/KiringYJ/fidelitylib/issues/136) |
-| [rocq-community/fourcolor](https://github.com/rocq-community/fourcolor) | [Lean comparison #132](https://github.com/KiringYJ/fidelitylib/issues/132) |
+| [rocq-community/fourcolor](https://github.com/rocq-community/fourcolor) | [Combinatorial theorem #132](https://github.com/KiringYJ/fidelitylib/issues/132) · [Real-plane theorem #284](https://github.com/KiringYJ/fidelitylib/issues/284) |
 
 ### Discovery feeds
 
