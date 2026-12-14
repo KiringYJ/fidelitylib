@@ -391,6 +391,29 @@ Alpöge developments at the revisions above. His verification includes Lean
 proofs of the equivalence of their two statements of the counterexample.
 [Independent verification](https://math.mit.edu/~drew/exotic4sphere/)
 
+#### Vaught's conjecture
+
+Both `reference-only` candidates address the perfect-set formulation. Each
+reports exactly ℵ₁ isomorphism classes of countably infinite models and no
+nonempty perfect set of pairwise nonisomorphic models on ℕ. The count alone
+refutes the cardinal formulation only if the continuum exceeds ℵ₁.
+
+- [cameronfreer/vaught-conjecture-counterexample](https://github.com/cameronfreer/vaught-conjecture-counterexample/blob/7c5a55e45a93f3aba053c9afdcc306e3d04c99b3/README.md)
+  by Nathanael Ackerman, Cameron Freer and Robin Knight (AFK) gives an
+  [infinitary counterexample](https://github.com/cameronfreer/vaught-conjecture-counterexample/blob/7c5a55e45a93f3aba053c9afdcc306e3d04c99b3/VaughtConjecture/MainTheorem/GrowthLevelRoute.lean)
+  using the sentence `baseLanguage.densitySentence` in $L_{\omega_1,\omega}$.
+  [Apache-2.0](https://github.com/cameronfreer/vaught-conjecture-counterexample/blob/7c5a55e45a93f3aba053c9afdcc306e3d04c99b3/LICENSE)
+- [MatthewHT/Vaughts-conjecture](https://github.com/MatthewHT/Vaughts-conjecture/blob/b8573d41cce7f417865b19a29c83e49da4bcb05c/lean/README.md)
+  contains Matthew Harrison-Trainor's transfer to a complete first-order
+  theory in a countable language. [`Transfer.complete_spectrum`](https://github.com/MatthewHT/Vaughts-conjecture/blob/b8573d41cce7f417865b19a29c83e49da4bcb05c/lean/VaughtSolution.lean)
+  uses an [adaptation of AFK snapshot `abcfb65`](https://github.com/MatthewHT/Vaughts-conjecture/blob/b8573d41cce7f417865b19a29c83e49da4bcb05c/lean/vendor/README.md).
+  [Apache-2.0 for code only](https://github.com/MatthewHT/Vaughts-conjecture/blob/b8573d41cce7f417865b19a29c83e49da4bcb05c/lean/LICENSE) ·
+  [Third-party notices](https://github.com/MatthewHT/Vaughts-conjecture/blob/b8573d41cce7f417865b19a29c83e49da4bcb05c/lean/NOTICE)
+
+Both projects restrict their main theorem checks to Lean's three standard
+axioms. Independent replay and comparison of the two AFK revisions remain
+pending.
+
 ### Reformalization references
 
 These sources support comparisons across proof assistants under the
