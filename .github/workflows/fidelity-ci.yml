@@ -52,8 +52,6 @@ jobs:
     timeout-minutes: 360
     outputs:
       artifact-id: ${{ steps.build-artifact.outputs.artifact-id }}
-      cache-hit: ${{ steps.lake-cache.outputs.cache-hit }}
-      cache-primary-key: ${{ steps.lake-cache.outputs.cache-primary-key }}
     steps:
       - *checkout
 
@@ -89,13 +87,17 @@ jobs:
         id: lake-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
+          path: &lake-cache-paths |
             .lake/build
             .lake/packages
-          key: fidelity-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ hashFiles('lakefile.lean') }}-${{ github.sha }}
+          key: fidelity-lake-v3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ hashFiles('lakefile.lean') }}-${{ github.sha }}-complete
+          # Complete and partial checkpoints share a compatibility prefix.
           restore-keys: |
+            fidelity-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ hashFiles('lakefile.lean') }}-${{ github.sha }}
+            fidelity-lake-v3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ hashFiles('lakefile.lean') }}-
             fidelity-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ hashFiles('lakefile.lean') }}-
             fidelity-lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.lean') }}-
+            fidelity-lake-v3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
             fidelity-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
 
       - name: Fetch available upstream artifacts
@@ -105,7 +107,36 @@ jobs:
         run: lake --iofail exe mk_all --check
 
       - name: Build the library and reject informational messages and warnings
+        id: mathlib-build
         run: python3 scripts/fidelity_build_annotations.py lake build --iofail
+
+      - name: Check for reusable Mathlib build traces
+        id: checkpoint
+        if: >-
+          ${{ !cancelled() && github.repository_id == '1008669652' &&
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          steps.lake-cache.outputs.cache-hit != 'true' &&
+          (steps.mathlib-build.outcome == 'success' || steps.mathlib-build.outcome == 'failure') }}
+        run: |
+          trace_root=.lake/build/lib/lean/Mathlib
+          if [[ -d "$trace_root" ]] && [[ -n "$(find "$trace_root" -type f -name '*.trace' -size +0c -print -quit)" ]]; then
+            printf 'has-traces=true\n' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkpoint the successful Mathlib build
+        if: steps.checkpoint.outputs.has-traces == 'true' && steps.mathlib-build.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *lake-cache-paths
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
+
+      - name: Checkpoint completed targets from a failed Mathlib build
+        if: ${{ failure() && !cancelled() && steps.checkpoint.outputs.has-traces == 'true' && steps.mathlib-build.outcome == 'failure' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *lake-cache-paths
+          # A failed attempt must leave the immutable complete key free for promotion.
+          key: fidelity-lake-v3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ hashFiles('lakefile.lean') }}-${{ github.sha }}-partial-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Archive the checked build with native file permissions
         run: tar -I 'zstd -T2 -1' -cf "$RUNNER_TEMP/fidelity-build.tar.zst" .lake/build .lake/packages
@@ -146,6 +177,31 @@ jobs:
           rm "$RUNNER_TEMP/fidelity-build.tar.zst"
           lake build --no-build --iofail
 
+      # Keep downstream work warm without overwriting the checked Mathlib artifact.
+      - name: Restore regression and companion builds
+        id: companions
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &companion-paths |
+            .lake/build/lib/lean/MathlibTest
+            .lake/build/lib/lean/FidelityTest
+            .lake/build/lib/lean/FidelityAudit.*
+            .lake/build/lib/lean/Archive*
+            .lake/build/lib/lean/Counterexamples*
+            .lake/build/lib/lean/Wanted*
+            .lake/build/lib/lean/docs*
+            .lake/build/ir/MathlibTest
+            .lake/build/ir/FidelityTest
+            .lake/build/ir/FidelityAudit.*
+            .lake/build/ir/Archive*
+            .lake/build/ir/Counterexamples*
+            .lake/build/ir/Wanted*
+            .lake/build/ir/docs*
+            .lake/build/operator-fidelity-native
+          key: fidelity-companions-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.lean') }}-${{ github.sha }}
+          restore-keys: |
+            fidelity-companions-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.lean') }}-
+
       - name: Build regression tests and other libraries with strict diagnostics
         run: >-
           python3 scripts/fidelity_build_annotations.py lake build --iofail
@@ -159,6 +215,45 @@ jobs:
       - name: Audit companion operator fidelity
         run: python3 scripts/operator_fidelity_packages.py
 
+      - name: Run the configured test driver
+        run: lake test
+
+      - name: Run environment linters
+        run: lake lint
+
+      - name: Save regression and companion builds
+        if: >-
+          github.repository_id == '1008669652' && github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' && steps.companions.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *companion-paths
+          key: ${{ steps.companions.outputs.cache-primary-key }}
+
+      - name: Record validation scope
+        run: |
+          {
+            printf '\nStrict builds passed for Mathlib, regression suites, companion libraries, documentation, and tools. The companion operator audits, test driver, environment linters, and generated import check also passed.\n'
+            printf 'Track the proof-status implementation in [the registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3).\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  priority-evidence:
+    name: Priority-independence replay and source style
+    needs: build-library
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - *checkout
+      - *make-room
+      - *setup-lean
+      - *download-build
+      - *restore-build
+
+      - name: Build the certified pilot's companion import
+        run: >-
+          python3 scripts/fidelity_build_annotations.py lake build --iofail
+          FidelityTest.Elab.PriorityIndependentNativeInstances
+
       - name: Replay the uniform-convergence acceptance for the first migration wave
         run: lake lean FidelityTest/Topology/UniformConvergenceFamilies.lean -- -DwarningAsError=true
 
@@ -171,30 +266,8 @@ jobs:
       - name: Report priority-independence gaps in sources under migration
         run: python3 -B scripts/priority_independence_audit.py --in-progress --report-only
 
-      - name: Run the configured test driver
-        run: lake test
-
-      - name: Run environment linters
-        run: lake lint
-
       - name: Check source style
         run: lake --iofail exe lint-style
-
-      - name: Save a successful main build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build-library.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .lake/build
-            .lake/packages
-          key: ${{ needs.build-library.outputs.cache-primary-key }}
-
-      - name: Record validation scope
-        run: |
-          {
-            printf '\nPassed: strict builds of Mathlib, regression suites, companion libraries, documentation, and tools. Also passed: companion operator audits, test driver, both linter families, generated imports.\n'
-            printf 'Track the proof-status implementation in [the registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3).\n'
-          } >> "$GITHUB_STEP_SUMMARY"
 
   proof-check:
     name: Fresh kernel checks
@@ -220,8 +293,13 @@ jobs:
 
   publish-cache:
     name: Publish portable Mathlib cache
-    if: github.repository_id == '1008669652' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [build-library, lean]
+    if: >-
+      ${{ !cancelled() && github.repository_id == '1008669652' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.build-library.result == 'success' && needs.lean.result == 'success' &&
+      needs.priority-evidence.result == 'success' &&
+      (needs.proof-check.result == 'success' || (!inputs.run-proof-checker && needs.proof-check.result == 'skipped')) }}
+    needs: [build-library, lean, priority-evidence, proof-check]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:

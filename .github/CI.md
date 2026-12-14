@@ -9,7 +9,7 @@ the repository; local validation does not establish a successful hosted run.
 
 | Workflow | Events | Checks |
 | --- | --- | --- |
-| `fidelity-ci.yml` | Push to `main`, PR to `main`, manual, reusable call | Workflow inventory, generated imports, strict builds of all libraries and repository tools, companion operator audits, test driver, both linter families, portable cache publication on main pushes |
+| `fidelity-ci.yml` | Push to `main`, PR to `main`, manual, reusable call | Workflow inventory, generated imports, strict builds of all libraries and repository tools, companion operator audits, test driver, priority-independence replay, both linter families, portable cache publication on main pushes |
 | `fidelity-proof-check.yml` | Monday at 02:23 UTC, manual | All Fidelity CI checks, fresh-kernel replay of `Mathlib` and `Batteries`, Mathlib test executable |
 | `actionlint.yml` | Changes under `.github/` on `main` pushes and PRs, manual | Workflow syntax, expressions, shell snippets, SHA-pinned action references |
 | `pre-commit.yml` | Push to `main`, PR to `main`, manual | Repository pre-commit hooks, without automated writeback |
@@ -24,7 +24,7 @@ lake --iofail exe mk_all --check
 lake build --iofail
 ```
 
-**Build, tests and linters** receives that build and runs:
+**Build, tests and linters** receives that build and runs the following checks.
 
 ```shell
 lake build --no-build --iofail
@@ -33,10 +33,17 @@ lake build --iofail autolabel cache-test check-yaml check_title_labels nightly-t
 python3 scripts/operator_fidelity_packages.py
 lake test
 lake lint
-lake --iofail exe lint-style
 ```
 
-CI runs the three `lake build --iofail` commands above through
+**Priority-independence replay and source style** starts in parallel from the
+same checked Mathlib artifact. It builds the certified pilot's companion import,
+replays the uniform-convergence regression, runs the priority-independence unit
+tests and both [replay scopes](#replay-scope-and-outstanding-coverage),
+and runs `lake --iofail exe lint-style`. The environment linters stay with the
+regression suites so they can reuse the full operator-fidelity test build.
+
+CI runs the strict Mathlib, companion library, repository tool, and pilot import
+builds through
 [`fidelity_build_annotations.py`](../scripts/fidelity_build_annotations.py).
 It streams the original log and preserves the build exit status. On failure, it
 reports the first ten located Lean diagnostics per severity as GitHub annotations,
@@ -291,10 +298,11 @@ to upstream services.
 ## Caches and hosted-runner limits
 
 The Lean jobs use `ubuntu-24.04` and two Lean threads. The Mathlib build has
-six hours, and the tests and linters, fresh kernel checks, and portable cache
-publisher each have their own two-hour limit. Each Lean runner removes unused
-Android, .NET, and GHC installations to make room for Lean artifacts. A cold
-build can still exhaust that runner's time, disk, or memory and fail CI.
+six hours. The tests and linters, priority replay and source style, fresh kernel
+checks, and portable cache publisher each have their own two-hour limit. Each
+Lean runner removes unused Android, .NET, and GHC installations to make room
+for Lean artifacts. A cold build can still exhaust that runner's time, disk,
+or memory and fail CI.
 
 The Mathlib job hands off `.lake/build` and `.lake/packages` by artifact ID
 within the same workflow run. The compressed tar preserves executable
@@ -304,13 +312,27 @@ expiry, rerun all jobs to regenerate it.
 
 The GitHub Actions build cache contains `.lake/build` and `.lake/packages`.
 Keys include OS, architecture, the toolchain and dependency manifest, the
-Lakefile, and the exact commit SHA. Restore prefers a matching Lakefile and
-can reuse an earlier build with the same toolchain and manifest after a
-Lakefile edit. Lake checks traces and rebuilds affected targets. Successful
-`main` push builds save this cache, which is available to subsequent CI runs.
-Cache quotas and eviction can make a run cold again.
+Lakefile, and the commit SHA. On a push to this repository's `main`, the
+strict Mathlib build saves a complete checkpoint before handing off its
+artifacts. If the build command fails and Mathlib traces are available, CI
+saves a partial checkpoint under a key unique to the attempt. A setup failure
+or cancellation before the checkpoint step skips the save.
 
-After the build checks pass on a push to `KiringYJ/fidelitylib:main`,
+Restore prefers the complete checkpoint for the exact commit, then the newest
+compatible complete or partial checkpoint with the same Lakefile. The historical
+key formats still work as fallbacks, and a matching toolchain and manifest can
+supply a checkpoint after a Lakefile edit. Every run checks the restored traces
+through the strict build. A successful retry can save a complete checkpoint
+under the exact commit's key. Cache quotas and eviction can make a run cold again.
+
+The test job restores a separate cache of regression, companion library and
+operator audit outputs after checking the Mathlib handoff. It leaves Mathlib
+and its dependencies intact. Lake checks the companion traces in the strict
+build. Only successful test jobs on main pushes to this repository save these
+outputs, under a separate key for the platform, configuration and commit.
+
+After all required checks in Fidelity CI pass on a push to
+`KiringYJ/fidelitylib:main`,
 **Publish portable Mathlib cache** runs on its own runner. It seeds an isolated
 directory from the latest compatible successful main snapshot when available.
 The seed attempt has a five-minute limit. Lake packs any missing archives and
