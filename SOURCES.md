@@ -175,6 +175,28 @@ repository. [Recurring tracker #277](https://github.com/KiringYJ/fidelitylib/iss
 | [CBirkbeck/resolutionOfSingularities](https://github.com/CBirkbeck/resolutionOfSingularities) | `reference-only` pending license review. Mirror of an anonymous Lean development. Bhatt and Kollár report a build of the original sources for resolution and semistable reduction in positive and mixed characteristic. The mirror also identifies characteristic-zero resolution statements. Statement fidelity and axiom dependencies remain to be audited. The imported sources have no verified reuse license. The comparator's Apache-2.0 license applies to the comparison material. [IAS announcement](https://www.math.ias.edu/~bhatt/resolutions/index.html) · [Pinned mirror and statement index](https://github.com/CBirkbeck/resolutionOfSingularities/blob/a3b7fb2d5c8451b026ddd92aa40477c26adc55db/README.md) · [Comparator license scope](https://github.com/CBirkbeck/resolutionOfSingularities/blob/a3b7fb2d5c8451b026ddd92aa40477c26adc55db/Comparator/README.md) | `main` |
 | [felixpernegger/pibase-lean](https://github.com/felixpernegger/pibase-lean) | Lean formalizations of π-Base topology implications. Compare source definitions with Mathlib before selecting a theorem or counterexample. [Coverage dashboard](https://felixpernegger.github.io/pibase-lean/) | `master` |
 
+#### Penrose polynomial categorification
+
+[dtubbenhauer/graphhomology](https://github.com/dtubbenhauer/graphhomology)
+is a `candidate` with `reference-only` intake. At
+[revision `563d153871d18f3d422868cbfa9a7592de3c1510`](https://github.com/dtubbenhauer/graphhomology/commit/563d153871d18f3d422868cbfa9a7592de3c1510),
+the Lean project is packaged as
+[`penrose_lean.zip`](https://github.com/dtubbenhauer/graphhomology/blob/563d153871d18f3d422868cbfa9a7592de3c1510/penrose_lean.zip)
+(Git blob `5a5b7248917afaea62795312d45b43b470baeeda`).
+It uses Lean `v4.19.0` and Mathlib `c44e0c8ee63ca166450922a373c7409c5d26b00b`.
+[Root license (Unlicense)](https://github.com/dtubbenhauer/graphhomology/blob/563d153871d18f3d422868cbfa9a7592de3c1510/LICENSE)
+
+The `Penrose` library accompanies
+[Collison and Tubbenhauer's paper](https://arxiv.org/abs/2607.01632).
+It covers the signed cube of resolutions for finite ribbon graphs, invariance
+of graded homology, and connections to the Penrose polynomial and face colorings.
+
+Upstream lists 40 numbered results in the archive's `CLAIM_INDEX.md`.
+As documented in `ASSUMPTIONS.md`, Lemma 3A.5 assumes the virtual move
+classification and Theorem 4B.1 uses a fixed-boundary presentation of the
+cobordism category. Independent proof verification and per-file license
+review remain pending.
+
 #### Symmetric q-stability on the Boolean cube
 
 [google-research/symmetric-q-stability-lean](https://github.com/google-research/symmetric-q-stability-lean)
