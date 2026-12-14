@@ -527,11 +527,10 @@ lemma closure_range_union_range_eq_top [CommRing R] [Ring A] [Ring B]
   rintro x -
   induction x with
   | tmul x y =>
-    convert_to (Algebra.TensorProduct.includeLeftRingHom (R := R) x) *
-      (Algebra.TensorProduct.includeRight y) ∈ _
-    · simp
-    · exact mul_mem (Subring.subset_closure (.inl ⟨x, rfl⟩))
-        (Subring.subset_closure (.inr ⟨_, rfl⟩))
+    rw [show x ⊗ₜ[R] y = x ⊗ₜ[R] (1 : B) * (1 : A) ⊗ₜ[R] y by
+      rw [tmul_mul_tmul, mul_one, one_mul]]
+    exact mul_mem (Subring.subset_closure (Or.inl ⟨x, rfl⟩))
+      (Subring.subset_closure (Or.inr ⟨y, rfl⟩))
   | add x y _ _ => exact add_mem ‹_› ‹_›
 
 set_option backward.isDefEq.respectTransparency false in
