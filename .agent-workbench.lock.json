@@ -1,44 +1,44 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-19T14:22:06Z",
+  "generatedAt": "2026-12-14T00:34:25Z",
   "source": {
     "repo": "KiringYJ/agent-workbench",
     "branch": "main",
     "requestedRef": "main",
-    "resolvedCommit": "2065878fbcc9132be8d3170f0b6f540ea278e4ec"
+    "resolvedCommit": "a437e8c9ddc556c837f017f8f96f58d931296c34"
   },
-  "manifestDigest": "sha256:be2e710ac04451cfc8216c401db4d9418bc8540a103272a3cc56e0ebaa868736",
+  "manifestDigest": "sha256:1fa2c9812c399fc2b25a3a6bc36d4ed4370c4df11148de61a95bdf0d996629ba",
   "profile": "research",
   "syncMode": "full",
   "targets": {
     "guide": true,
     "claude": true,
     "codex": true,
-    "gemini": true,
+    "antigravity": true,
     "opencode": true,
     "portable_prompts": true,
     "portable_skills": true
   },
   "scopes": {
     "guide": {
-      "resolvedCommit": "2065878fbcc9132be8d3170f0b6f540ea278e4ec",
-      "manifestDigest": "sha256:be2e710ac04451cfc8216c401db4d9418bc8540a103272a3cc56e0ebaa868736",
-      "lastReconciledAt": "2026-11-19T14:22:06Z"
+      "resolvedCommit": "a437e8c9ddc556c837f017f8f96f58d931296c34",
+      "manifestDigest": "sha256:1fa2c9812c399fc2b25a3a6bc36d4ed4370c4df11148de61a95bdf0d996629ba",
+      "lastReconciledAt": "2026-12-14T00:34:25Z"
     },
     "entrypoints": {
-      "resolvedCommit": "2065878fbcc9132be8d3170f0b6f540ea278e4ec",
-      "manifestDigest": "sha256:be2e710ac04451cfc8216c401db4d9418bc8540a103272a3cc56e0ebaa868736",
-      "lastReconciledAt": "2026-11-19T14:22:06Z"
+      "resolvedCommit": "a437e8c9ddc556c837f017f8f96f58d931296c34",
+      "manifestDigest": "sha256:1fa2c9812c399fc2b25a3a6bc36d4ed4370c4df11148de61a95bdf0d996629ba",
+      "lastReconciledAt": "2026-12-14T00:34:25Z"
     },
     "portable_prompts": {
-      "resolvedCommit": "2065878fbcc9132be8d3170f0b6f540ea278e4ec",
-      "manifestDigest": "sha256:be2e710ac04451cfc8216c401db4d9418bc8540a103272a3cc56e0ebaa868736",
-      "lastReconciledAt": "2026-11-19T14:22:06Z"
+      "resolvedCommit": "a437e8c9ddc556c837f017f8f96f58d931296c34",
+      "manifestDigest": "sha256:1fa2c9812c399fc2b25a3a6bc36d4ed4370c4df11148de61a95bdf0d996629ba",
+      "lastReconciledAt": "2026-12-14T00:34:25Z"
     },
     "portable_skills": {
-      "resolvedCommit": "2065878fbcc9132be8d3170f0b6f540ea278e4ec",
-      "manifestDigest": "sha256:be2e710ac04451cfc8216c401db4d9418bc8540a103272a3cc56e0ebaa868736",
-      "lastReconciledAt": "2026-11-19T14:22:06Z"
+      "resolvedCommit": "a437e8c9ddc556c837f017f8f96f58d931296c34",
+      "manifestDigest": "sha256:1fa2c9812c399fc2b25a3a6bc36d4ed4370c4df11148de61a95bdf0d996629ba",
+      "lastReconciledAt": "2026-12-14T00:34:25Z"
     }
   },
   "installedArtifacts": [
@@ -49,16 +49,16 @@
       "name": "AI_AGENT_GUIDE.md",
       "sourcePath": "templates/AI_AGENT_GUIDE.md.tpl",
       "outputPath": "AI_AGENT_GUIDE.md",
-      "sourceChecksum": "sha256:15c765fdb2074ed57ed9d863a120f2f236a467e7ee542e16110b4a69294e6d00",
-      "lastAppliedOutputChecksum": "sha256:c7e54f93d08953e4b3a2919fc5dfe267807d0b0d9fb030eb5098225f82ed2f74",
+      "sourceChecksum": "sha256:6f46ccfd6a6d10811d7d2ba632180db8903c48ae5a0d7108b8525f49137d172f",
+      "lastAppliedOutputChecksum": "sha256:60320b520189d7028affe23744a19b055f15b7d348e578148fc6269083795aea",
       "resourceManifest": [
         {
           "sourcePath": "guide/base.md",
-          "sourceChecksum": "sha256:7e4d877fe216d73338ec3b1e8623299a7e23e78b56c59aaaf81628dac59839e8"
+          "sourceChecksum": "sha256:5a54bf7a43ed347c301954be0c1a7e24025f29659eff6148b625a50e15cf09e0"
         },
         {
           "sourcePath": "guide/prompting.md",
-          "sourceChecksum": "sha256:f62926c9cf87db9f7a0341d6338abe19540dd5308b834ae4185a7f3e9694b0b7"
+          "sourceChecksum": "sha256:866b3d927e4e7aa57020073e8ac8333c9461cd9342f614d73b7babd7390cf86c"
         },
         {
           "sourcePath": "guide/git.md",
@@ -66,15 +66,15 @@
         },
         {
           "sourcePath": "guide/repository-workspace.md",
-          "sourceChecksum": "sha256:437871586f3d69b1ce3d608add9e20200acef39e3d129945e40453b3ca2c08ea"
+          "sourceChecksum": "sha256:45f49f79c851fafe5c998b59581bd5ac867d5edea2f0a7c6ae6bb644a02022b1"
         },
         {
           "sourcePath": "guide/security.md",
-          "sourceChecksum": "sha256:0d334d158d061ee863fa9bae822dc6cf57c143781fe564b575c5b31e88a1fa18"
+          "sourceChecksum": "sha256:7bb70085e42e855ae14f73de2a42708f137b088e50db9c841e39cd5735c058db"
         },
         {
           "sourcePath": "guide/testing.md",
-          "sourceChecksum": "sha256:c731723aab3d702eb8f0de0b272059fd3fcb9cf57dd45072596a68b3f40a916a"
+          "sourceChecksum": "sha256:1298849c121abb182be9e16105bffa2a4c80a58c4ee549c676692b06a939be5f"
         },
         {
           "sourcePath": "guide/review.md",
@@ -82,7 +82,7 @@
         },
         {
           "sourcePath": "guide/workflows.md",
-          "sourceChecksum": "sha256:9248fa0bcf747a3e1fe4b598d198b25dbabd7f00b984ff4fa78eae1c74b6f6af"
+          "sourceChecksum": "sha256:e253ee398b352b2277c5fdfc69b560eecf10c0b182dbf02d36e5f49349507209"
         },
         {
           "sourcePath": "guide/domains/research.md",
@@ -94,14 +94,28 @@
       "managed": true
     },
     {
+      "id": "platform_binding:.agents/rules/antigravity-routing.md",
+      "kind": "platform_binding",
+      "scope": "entrypoints",
+      "name": ".agents/rules/antigravity-routing.md",
+      "sourcePath": "templates/antigravity.agent-routing.md.tpl",
+      "outputPath": ".agents/rules/antigravity-routing.md",
+      "sourceChecksum": "sha256:1d304bb32869a9d2ff499acb99bdd36a01f73c00a2257e0f3210bb0c6544dbaa",
+      "lastAppliedOutputChecksum": "sha256:1d304bb32869a9d2ff499acb99bdd36a01f73c00a2257e0f3210bb0c6544dbaa",
+      "resourceManifest": [],
+      "markerVersion": "agent-workbench: managed platform-binding",
+      "profile": "research",
+      "managed": true
+    },
+    {
       "id": "platform_binding:.claude/agents/tier-critical-proof.md",
       "kind": "platform_binding",
       "scope": "entrypoints",
       "name": ".claude/agents/tier-critical-proof.md",
       "sourcePath": "templates/claude-agents/tier-critical-proof.md.tpl",
       "outputPath": ".claude/agents/tier-critical-proof.md",
-      "sourceChecksum": "sha256:de5e894eb5430b265ac91d4d4b01e3498ccbedc00d2503ce955324b30b1de678",
-      "lastAppliedOutputChecksum": "sha256:de5e894eb5430b265ac91d4d4b01e3498ccbedc00d2503ce955324b30b1de678",
+      "sourceChecksum": "sha256:a53b19eeaf351b02160b78d243aa569449be396fc312d91ef1f914283f038787",
+      "lastAppliedOutputChecksum": "sha256:a53b19eeaf351b02160b78d243aa569449be396fc312d91ef1f914283f038787",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed platform-binding",
       "profile": "research",
@@ -114,8 +128,8 @@
       "name": ".claude/agents/tier-mixed.md",
       "sourcePath": "templates/claude-agents/tier-mixed.md.tpl",
       "outputPath": ".claude/agents/tier-mixed.md",
-      "sourceChecksum": "sha256:bbbca1b7c2ce3e0968fe39ec57376b73da6295d04b950fe464c5c80ef77cd268",
-      "lastAppliedOutputChecksum": "sha256:bbbca1b7c2ce3e0968fe39ec57376b73da6295d04b950fe464c5c80ef77cd268",
+      "sourceChecksum": "sha256:7dcbeb2a371178dc0d5f10d6912922424395cc3df1d9adef5f05e09f01567c1d",
+      "lastAppliedOutputChecksum": "sha256:7dcbeb2a371178dc0d5f10d6912922424395cc3df1d9adef5f05e09f01567c1d",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed platform-binding",
       "profile": "research",
@@ -128,8 +142,8 @@
       "name": ".claude/agents/tier-peripheral.md",
       "sourcePath": "templates/claude-agents/tier-peripheral.md.tpl",
       "outputPath": ".claude/agents/tier-peripheral.md",
-      "sourceChecksum": "sha256:96f897cf2ab41ceadabb8d9855ca0dc627784c75ab3e49b74c4a133060e9b679",
-      "lastAppliedOutputChecksum": "sha256:96f897cf2ab41ceadabb8d9855ca0dc627784c75ab3e49b74c4a133060e9b679",
+      "sourceChecksum": "sha256:b7e515cc92454f9e043726da3cb020844bdda168fc0723da0d825eadaf8c2415",
+      "lastAppliedOutputChecksum": "sha256:b7e515cc92454f9e043726da3cb020844bdda168fc0723da0d825eadaf8c2415",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed platform-binding",
       "profile": "research",
@@ -142,8 +156,8 @@
       "name": ".claude/agents/tier-research-math.md",
       "sourcePath": "templates/claude-agents/tier-research-math.md.tpl",
       "outputPath": ".claude/agents/tier-research-math.md",
-      "sourceChecksum": "sha256:6197a87c2255e3f1406fea16e1b6869472354da687dcfca15f6e765152fe38f2",
-      "lastAppliedOutputChecksum": "sha256:6197a87c2255e3f1406fea16e1b6869472354da687dcfca15f6e765152fe38f2",
+      "sourceChecksum": "sha256:367e0bd95010a71907461b0f872b2597931c072392ca26c46d2c4d100caf4ef0",
+      "lastAppliedOutputChecksum": "sha256:367e0bd95010a71907461b0f872b2597931c072392ca26c46d2c4d100caf4ef0",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed platform-binding",
       "profile": "research",
@@ -156,8 +170,8 @@
       "name": ".claude/agents/tier-technical.md",
       "sourcePath": "templates/claude-agents/tier-technical.md.tpl",
       "outputPath": ".claude/agents/tier-technical.md",
-      "sourceChecksum": "sha256:350d7d22cef199c8240ea0c3b03a69d818f2661dbf5b428321bc981799958164",
-      "lastAppliedOutputChecksum": "sha256:350d7d22cef199c8240ea0c3b03a69d818f2661dbf5b428321bc981799958164",
+      "sourceChecksum": "sha256:fc8a82bfb1395d0570686eef872b7bd7fee066ba1b100c59f6aceadd001f496d",
+      "lastAppliedOutputChecksum": "sha256:fc8a82bfb1395d0570686eef872b7bd7fee066ba1b100c59f6aceadd001f496d",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed platform-binding",
       "profile": "research",
@@ -170,8 +184,8 @@
       "name": ".claude/rules/agent-routing.md",
       "sourcePath": "templates/claude.agent-routing.md.tpl",
       "outputPath": ".claude/rules/agent-routing.md",
-      "sourceChecksum": "sha256:75a5a2a5ce5219798105f3149d004f1fa81892150e3519ffb673b6b03891a361",
-      "lastAppliedOutputChecksum": "sha256:75a5a2a5ce5219798105f3149d004f1fa81892150e3519ffb673b6b03891a361",
+      "sourceChecksum": "sha256:98d5d5e589133c5d8221dfc3c47b9e9acbac3ceec59dfc0752582ce5cb0a9cc0",
+      "lastAppliedOutputChecksum": "sha256:98d5d5e589133c5d8221dfc3c47b9e9acbac3ceec59dfc0752582ce5cb0a9cc0",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed platform-binding",
       "profile": "research",
@@ -184,8 +198,8 @@
       "name": ".codex/agent-routing.md",
       "sourcePath": "templates/codex.agent-routing.md.tpl",
       "outputPath": ".codex/agent-routing.md",
-      "sourceChecksum": "sha256:7e764bf936851d6a07244012e95413e288283f8ac35aefa0178b07d9ceb4a8bd",
-      "lastAppliedOutputChecksum": "sha256:7e764bf936851d6a07244012e95413e288283f8ac35aefa0178b07d9ceb4a8bd",
+      "sourceChecksum": "sha256:2cfe450c66de95e6c9a29e0a8b4d0fccfa0637a0647ed203cdbc5e817c0f0800",
+      "lastAppliedOutputChecksum": "sha256:2cfe450c66de95e6c9a29e0a8b4d0fccfa0637a0647ed203cdbc5e817c0f0800",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed platform-binding",
       "profile": "research",
@@ -206,56 +220,14 @@
       "managed": true
     },
     {
-      "id": "entrypoint:AGENTS.md",
-      "kind": "entrypoint",
-      "scope": "entrypoints",
-      "name": "AGENTS.md",
-      "sourcePath": "templates/AGENTS.md.tpl",
-      "outputPath": "AGENTS.md",
-      "sourceChecksum": "sha256:a543594c2181b383a5a7ab8a3a90aa30b21c2b10c8b61e2c301d0cb082b1666c",
-      "lastAppliedOutputChecksum": "sha256:a543594c2181b383a5a7ab8a3a90aa30b21c2b10c8b61e2c301d0cb082b1666c",
-      "resourceManifest": [],
-      "markerVersion": "none",
-      "profile": "research",
-      "managed": true
-    },
-    {
-      "id": "entrypoint:CLAUDE.md",
-      "kind": "entrypoint",
-      "scope": "entrypoints",
-      "name": "CLAUDE.md",
-      "sourcePath": "templates/CLAUDE.md.tpl",
-      "outputPath": "CLAUDE.md",
-      "sourceChecksum": "sha256:0f8e11dfaa19e708543d56ad8ea5433dd7d8997d10ee5028ebbc3315d92885bc",
-      "lastAppliedOutputChecksum": "sha256:0f8e11dfaa19e708543d56ad8ea5433dd7d8997d10ee5028ebbc3315d92885bc",
-      "resourceManifest": [],
-      "markerVersion": "none",
-      "profile": "research",
-      "managed": true
-    },
-    {
-      "id": "entrypoint:GEMINI.md",
-      "kind": "entrypoint",
-      "scope": "entrypoints",
-      "name": "GEMINI.md",
-      "sourcePath": "templates/GEMINI.md.tpl",
-      "outputPath": "GEMINI.md",
-      "sourceChecksum": "sha256:1380bf0b3d25f0bde0c0c941cdc65fc86b0031298f51e4903fa1df8d2973ecfb",
-      "lastAppliedOutputChecksum": "sha256:1380bf0b3d25f0bde0c0c941cdc65fc86b0031298f51e4903fa1df8d2973ecfb",
-      "resourceManifest": [],
-      "markerVersion": "none",
-      "profile": "research",
-      "managed": true
-    },
-    {
       "id": "vendor_config:opencode.json",
       "kind": "vendor_config",
       "scope": "entrypoints",
       "name": "opencode.json",
       "sourcePath": "templates/opencode.json.tpl",
       "outputPath": "opencode.json",
-      "sourceChecksum": "sha256:ee9dbf45c7eb850f96d52de666435eb6a2a6952a4eb970735ff96ef72d01dee1",
-      "lastAppliedOutputChecksum": "sha256:ee9dbf45c7eb850f96d52de666435eb6a2a6952a4eb970735ff96ef72d01dee1",
+      "sourceChecksum": "sha256:e5a1e0e813be370eaed0df373f0b9ea6edb2cdab6be02280b1938e85dfaf3154",
+      "lastAppliedOutputChecksum": "sha256:e5a1e0e813be370eaed0df373f0b9ea6edb2cdab6be02280b1938e85dfaf3154",
       "resourceManifest": [],
       "markerVersion": "none",
       "profile": "research",
@@ -268,78 +240,8 @@
       "name": "audit-agent-workbench",
       "sourcePath": "prompts/audit-agent-workbench.md",
       "outputPath": ".agents/prompts/audit-agent-workbench.md",
-      "sourceChecksum": "sha256:b79cf50409a96c476d8b093fd875f0064557e60bf8ee5c83af6d57d64cee2bf1",
-      "lastAppliedOutputChecksum": "sha256:b79cf50409a96c476d8b093fd875f0064557e60bf8ee5c83af6d57d64cee2bf1",
-      "resourceManifest": [],
-      "markerVersion": "agent-workbench: managed portable-prompt",
-      "profile": "research",
-      "managed": true
-    },
-    {
-      "id": "portable_prompt:commit-workflow",
-      "kind": "portable_prompt",
-      "scope": "portable_prompts",
-      "name": "commit-workflow",
-      "sourcePath": "prompts/commit-workflow.md",
-      "outputPath": ".agents/prompts/commit-workflow.md",
-      "sourceChecksum": "sha256:b4bdd8c0262964dc3211e1f893150fec800c783c74661e82b213572552bec931",
-      "lastAppliedOutputChecksum": "sha256:b4bdd8c0262964dc3211e1f893150fec800c783c74661e82b213572552bec931",
-      "resourceManifest": [],
-      "markerVersion": "agent-workbench: managed portable-prompt",
-      "profile": "research",
-      "managed": true
-    },
-    {
-      "id": "portable_prompt:create-agent-skill",
-      "kind": "portable_prompt",
-      "scope": "portable_prompts",
-      "name": "create-agent-skill",
-      "sourcePath": "prompts/create-agent-skill.md",
-      "outputPath": ".agents/prompts/create-agent-skill.md",
-      "sourceChecksum": "sha256:ab29901cfd7c55526231180636c7a1f3d74acde211b238ca9bfeacddfb76d15c",
-      "lastAppliedOutputChecksum": "sha256:ab29901cfd7c55526231180636c7a1f3d74acde211b238ca9bfeacddfb76d15c",
-      "resourceManifest": [],
-      "markerVersion": "agent-workbench: managed portable-prompt",
-      "profile": "research",
-      "managed": true
-    },
-    {
-      "id": "portable_prompt:create-guardrail",
-      "kind": "portable_prompt",
-      "scope": "portable_prompts",
-      "name": "create-guardrail",
-      "sourcePath": "prompts/create-guardrail.md",
-      "outputPath": ".agents/prompts/create-guardrail.md",
-      "sourceChecksum": "sha256:b1f9966aa7c0e62427a79fb1cdac7a9e9aab5d0d2e1883993a2917a59dadf2ed",
-      "lastAppliedOutputChecksum": "sha256:b1f9966aa7c0e62427a79fb1cdac7a9e9aab5d0d2e1883993a2917a59dadf2ed",
-      "resourceManifest": [],
-      "markerVersion": "agent-workbench: managed portable-prompt",
-      "profile": "research",
-      "managed": true
-    },
-    {
-      "id": "portable_prompt:linus-review",
-      "kind": "portable_prompt",
-      "scope": "portable_prompts",
-      "name": "linus-review",
-      "sourcePath": "prompts/linus-review.md",
-      "outputPath": ".agents/prompts/linus-review.md",
-      "sourceChecksum": "sha256:138bf36aea893d46c31ea2c6ef6ad319fd5ddb658e058093571bdea0b08fcf57",
-      "lastAppliedOutputChecksum": "sha256:138bf36aea893d46c31ea2c6ef6ad319fd5ddb658e058093571bdea0b08fcf57",
-      "resourceManifest": [],
-      "markerVersion": "agent-workbench: managed portable-prompt",
-      "profile": "research",
-      "managed": true
-    },
-    {
-      "id": "portable_prompt:loop-until-done",
-      "kind": "portable_prompt",
-      "scope": "portable_prompts",
-      "name": "loop-until-done",
-      "sourcePath": "prompts/loop-until-done.md",
-      "outputPath": ".agents/prompts/loop-until-done.md",
-      "sourceChecksum": "sha256:115d19eab9aef45667187c6f755306db4326afab5bb41269504779f238facf43",
-      "lastAppliedOutputChecksum": "sha256:115d19eab9aef45667187c6f755306db4326afab5bb41269504779f238facf43",
+      "sourceChecksum": "sha256:31a856ee5243d6fbac1e070a0b232124fa0bc78c7ac7ca438dc52c65b20222ae",
+      "lastAppliedOutputChecksum": "sha256:31a856ee5243d6fbac1e070a0b232124fa0bc78c7ac7ca438dc52c65b20222ae",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-prompt",
       "profile": "research",
@@ -352,8 +254,8 @@
       "name": "repair-agent-workbench",
       "sourcePath": "prompts/repair-agent-workbench.md",
       "outputPath": ".agents/prompts/repair-agent-workbench.md",
-      "sourceChecksum": "sha256:38d74c938aa0702e39ddeaa3790e2625471e54e7ca56995b1bcd275646e50fe0",
-      "lastAppliedOutputChecksum": "sha256:38d74c938aa0702e39ddeaa3790e2625471e54e7ca56995b1bcd275646e50fe0",
+      "sourceChecksum": "sha256:9eba3d2b5ef4b49c71bd52f6df63edbffb535707e6360c82579fbee956f44691",
+      "lastAppliedOutputChecksum": "sha256:9eba3d2b5ef4b49c71bd52f6df63edbffb535707e6360c82579fbee956f44691",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-prompt",
       "profile": "research",
@@ -366,8 +268,8 @@
       "name": "sync-agent-workbench",
       "sourcePath": "prompts/sync-agent-workbench.md",
       "outputPath": ".agents/prompts/sync-agent-workbench.md",
-      "sourceChecksum": "sha256:abb8d6e89a0116fad82b8ef7e28e798e3ee16668dd03a95db7ca88d34d9cb30d",
-      "lastAppliedOutputChecksum": "sha256:abb8d6e89a0116fad82b8ef7e28e798e3ee16668dd03a95db7ca88d34d9cb30d",
+      "sourceChecksum": "sha256:3f3dc502b4680bb5af724b118d167e7a23245e16f4b88c4938f7616aa378651f",
+      "lastAppliedOutputChecksum": "sha256:3f3dc502b4680bb5af724b118d167e7a23245e16f4b88c4938f7616aa378651f",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-prompt",
       "profile": "research",
@@ -380,8 +282,8 @@
       "name": "commit-workflow",
       "sourcePath": "skills/commit-workflow/SKILL.md",
       "outputPath": ".agents/skills/commit-workflow/SKILL.md",
-      "sourceChecksum": "sha256:a4f9b3bbb42c5dfb9cfe5b0b54fd322e09b8d03abbaffd552e014f9b489437a1",
-      "lastAppliedOutputChecksum": "sha256:a4f9b3bbb42c5dfb9cfe5b0b54fd322e09b8d03abbaffd552e014f9b489437a1",
+      "sourceChecksum": "sha256:abcf168560f6264ed6f5f6c938f93de2b0969734380fe981a9f10c16cd618fb2",
+      "lastAppliedOutputChecksum": "sha256:abcf168560f6264ed6f5f6c938f93de2b0969734380fe981a9f10c16cd618fb2",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -394,8 +296,8 @@
       "name": "guardrail-authoring",
       "sourcePath": "skills/guardrail-authoring/SKILL.md",
       "outputPath": ".agents/skills/guardrail-authoring/SKILL.md",
-      "sourceChecksum": "sha256:78fe6497ffb1776e8fc866b525db14c7af65433a0e13fc58be0c45fb4a2cb79c",
-      "lastAppliedOutputChecksum": "sha256:78fe6497ffb1776e8fc866b525db14c7af65433a0e13fc58be0c45fb4a2cb79c",
+      "sourceChecksum": "sha256:f5f4144b9e0b8a3d50bf8a33ade0809f050b4d85359760f4af4af69780aec853",
+      "lastAppliedOutputChecksum": "sha256:f5f4144b9e0b8a3d50bf8a33ade0809f050b4d85359760f4af4af69780aec853",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -408,9 +310,40 @@
       "name": "integrate-chatgpt-conversation",
       "sourcePath": "skills/integrate-chatgpt-conversation/SKILL.md",
       "outputPath": ".agents/skills/integrate-chatgpt-conversation/SKILL.md",
-      "sourceChecksum": "sha256:02d028c89bf1ecffaf74ce1f12946c009d65fc13c6dd17ef71a76ff0adcad69e",
-      "lastAppliedOutputChecksum": "sha256:02d028c89bf1ecffaf74ce1f12946c009d65fc13c6dd17ef71a76ff0adcad69e",
-      "resourceManifest": [],
+      "sourceChecksum": "sha256:0e6187966e14d4233372d44cc266901e510faffabe880e8e542394b0466ea4b2",
+      "lastAppliedOutputChecksum": "sha256:0e6187966e14d4233372d44cc266901e510faffabe880e8e542394b0466ea4b2",
+      "resourceManifest": [
+        {
+          "path": "references/browser-recovery.md",
+          "sourceChecksum": "sha256:5d6feb8d627d00eb9fe62a0f20e1455cb26ce508190e8407e91b7a2365127bc3",
+          "lastAppliedOutputChecksum": "sha256:5d6feb8d627d00eb9fe62a0f20e1455cb26ce508190e8407e91b7a2365127bc3"
+        },
+        {
+          "path": "references/downstream-integration.md",
+          "sourceChecksum": "sha256:8f5e0a9f95258da67f646bd145d39a9ce099693f7ae05b15d921b34479d7aca6",
+          "lastAppliedOutputChecksum": "sha256:8f5e0a9f95258da67f646bd145d39a9ce099693f7ae05b15d921b34479d7aca6"
+        },
+        {
+          "path": "references/incremental-retrieval.md",
+          "sourceChecksum": "sha256:d68e4d7be6b2cb2521d16b400313ac91bc14a72261d8e73da7f27f5e70e43940",
+          "lastAppliedOutputChecksum": "sha256:d68e4d7be6b2cb2521d16b400313ac91bc14a72261d8e73da7f27f5e70e43940"
+        },
+        {
+          "path": "references/mathematical-integration.md",
+          "sourceChecksum": "sha256:875adc3ac69e59990d9ff771704b940f35014669d05cc053134c6044026b959a",
+          "lastAppliedOutputChecksum": "sha256:875adc3ac69e59990d9ff771704b940f35014669d05cc053134c6044026b959a"
+        },
+        {
+          "path": "references/mathematical-repair.md",
+          "sourceChecksum": "sha256:68090117335706c31353d4af451e17673427e9edd1357c7f25d15dba85544edc",
+          "lastAppliedOutputChecksum": "sha256:68090117335706c31353d4af451e17673427e9edd1357c7f25d15dba85544edc"
+        },
+        {
+          "path": "references/transcript-completeness.md",
+          "sourceChecksum": "sha256:69f7dbea5221ca827cda846cedbcc3600b4b9073e3222d70066ae1722bd79dff",
+          "lastAppliedOutputChecksum": "sha256:69f7dbea5221ca827cda846cedbcc3600b4b9073e3222d70066ae1722bd79dff"
+        }
+      ],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
       "managed": true
@@ -422,8 +355,8 @@
       "name": "linus-review",
       "sourcePath": "skills/linus-review/SKILL.md",
       "outputPath": ".agents/skills/linus-review/SKILL.md",
-      "sourceChecksum": "sha256:e4e51ae790d7047f354dbe7b45a4079bbb901a20f580a85b0cafe556977da271",
-      "lastAppliedOutputChecksum": "sha256:e4e51ae790d7047f354dbe7b45a4079bbb901a20f580a85b0cafe556977da271",
+      "sourceChecksum": "sha256:6133335e294cfd22a81710413419fcd1bab8f4ef9ab56614f411e341dd58cd69",
+      "lastAppliedOutputChecksum": "sha256:6133335e294cfd22a81710413419fcd1bab8f4ef9ab56614f411e341dd58cd69",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -436,8 +369,8 @@
       "name": "loop-until-done",
       "sourcePath": "skills/loop-until-done/SKILL.md",
       "outputPath": ".agents/skills/loop-until-done/SKILL.md",
-      "sourceChecksum": "sha256:e683c49850ee456829bb6403e20f9d5f212fafd509ca120206cfaab6e751e55a",
-      "lastAppliedOutputChecksum": "sha256:e683c49850ee456829bb6403e20f9d5f212fafd509ca120206cfaab6e751e55a",
+      "sourceChecksum": "sha256:8ac71a4298a12d11697d7f6781ef42b10b92fd40e420e732a9c07c61a8de328e",
+      "lastAppliedOutputChecksum": "sha256:8ac71a4298a12d11697d7f6781ef42b10b92fd40e420e732a9c07c61a8de328e",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -450,8 +383,8 @@
       "name": "math-pdf-reader",
       "sourcePath": "skills/math-pdf-reader/SKILL.md",
       "outputPath": ".agents/skills/math-pdf-reader/SKILL.md",
-      "sourceChecksum": "sha256:f28bd1b86ee26f671516ced6da0e081e0a48a6112f639b14b0d9f3e844b69eec",
-      "lastAppliedOutputChecksum": "sha256:f28bd1b86ee26f671516ced6da0e081e0a48a6112f639b14b0d9f3e844b69eec",
+      "sourceChecksum": "sha256:3f1282d1d73e0337eb7e5ba13a7cd914116072d4d40d08131aedd350169f2e2f",
+      "lastAppliedOutputChecksum": "sha256:3f1282d1d73e0337eb7e5ba13a7cd914116072d4d40d08131aedd350169f2e2f",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -484,8 +417,8 @@
       "name": "skill-authoring",
       "sourcePath": "skills/skill-authoring/SKILL.md",
       "outputPath": ".agents/skills/skill-authoring/SKILL.md",
-      "sourceChecksum": "sha256:12ad794d47218740a01aac6435f056877cff578df7e029108c0dbe1936ce13e2",
-      "lastAppliedOutputChecksum": "sha256:12ad794d47218740a01aac6435f056877cff578df7e029108c0dbe1936ce13e2",
+      "sourceChecksum": "sha256:ff1b3332e337e698d54863eb7c767a5c7759c5aecd048b71cbf72ca31e4551b5",
+      "lastAppliedOutputChecksum": "sha256:ff1b3332e337e698d54863eb7c767a5c7759c5aecd048b71cbf72ca31e4551b5",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -498,18 +431,23 @@
       "name": "sync-agent-workbench",
       "sourcePath": "skills/sync-agent-workbench/SKILL.md",
       "outputPath": ".agents/skills/sync-agent-workbench/SKILL.md",
-      "sourceChecksum": "sha256:15c7bd0871147e6a7fecf161f47d0637e8999ecee48d2b42248213fea897c12d",
-      "lastAppliedOutputChecksum": "sha256:15c7bd0871147e6a7fecf161f47d0637e8999ecee48d2b42248213fea897c12d",
+      "sourceChecksum": "sha256:d9a44b23d7f23562e7cee3cf427843b9f927e7036d41eb5586771a9896384ec2",
+      "lastAppliedOutputChecksum": "sha256:d9a44b23d7f23562e7cee3cf427843b9f927e7036d41eb5586771a9896384ec2",
       "resourceManifest": [
         {
+          "path": "scripts/managed_paths.rb",
+          "sourceChecksum": "sha256:74f86c221f77cdfcc5b7cf4b5d6459639a3bd07c4840bfdc49a6ef2a530f777c",
+          "lastAppliedOutputChecksum": "sha256:74f86c221f77cdfcc5b7cf4b5d6459639a3bd07c4840bfdc49a6ef2a530f777c"
+        },
+        {
           "path": "scripts/migrate_lockfile.rb",
-          "sourceChecksum": "sha256:31dd97b518eaa2f3188f16589248e7a9d48ec447570a15306b899911f3f056b1",
-          "lastAppliedOutputChecksum": "sha256:31dd97b518eaa2f3188f16589248e7a9d48ec447570a15306b899911f3f056b1"
+          "sourceChecksum": "sha256:48f281824752698f81595a66ba5883b63582ed6ab695ad7e90f0e61e39b30906",
+          "lastAppliedOutputChecksum": "sha256:48f281824752698f81595a66ba5883b63582ed6ab695ad7e90f0e61e39b30906"
         },
         {
           "path": "scripts/verify_skill_mirror.rb",
-          "sourceChecksum": "sha256:8d6225339a024e52fe90d2e0d63d04c3cad4f38c1b9a30f12572d2d7bfebb457",
-          "lastAppliedOutputChecksum": "sha256:8d6225339a024e52fe90d2e0d63d04c3cad4f38c1b9a30f12572d2d7bfebb457"
+          "sourceChecksum": "sha256:d262c2b07a99a424083c93d2ddda7afce98ed9fac95140844235a567bec2b5d4",
+          "lastAppliedOutputChecksum": "sha256:d262c2b07a99a424083c93d2ddda7afce98ed9fac95140844235a567bec2b5d4"
         }
       ],
       "markerVersion": "agent-workbench: managed portable-skill",
@@ -523,8 +461,8 @@
       "name": "commit-workflow",
       "sourcePath": "skills/commit-workflow/SKILL.md",
       "outputPath": ".claude/skills/commit-workflow/SKILL.md",
-      "sourceChecksum": "sha256:a4f9b3bbb42c5dfb9cfe5b0b54fd322e09b8d03abbaffd552e014f9b489437a1",
-      "lastAppliedOutputChecksum": "sha256:a4f9b3bbb42c5dfb9cfe5b0b54fd322e09b8d03abbaffd552e014f9b489437a1",
+      "sourceChecksum": "sha256:abcf168560f6264ed6f5f6c938f93de2b0969734380fe981a9f10c16cd618fb2",
+      "lastAppliedOutputChecksum": "sha256:abcf168560f6264ed6f5f6c938f93de2b0969734380fe981a9f10c16cd618fb2",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -537,8 +475,8 @@
       "name": "guardrail-authoring",
       "sourcePath": "skills/guardrail-authoring/SKILL.md",
       "outputPath": ".claude/skills/guardrail-authoring/SKILL.md",
-      "sourceChecksum": "sha256:78fe6497ffb1776e8fc866b525db14c7af65433a0e13fc58be0c45fb4a2cb79c",
-      "lastAppliedOutputChecksum": "sha256:78fe6497ffb1776e8fc866b525db14c7af65433a0e13fc58be0c45fb4a2cb79c",
+      "sourceChecksum": "sha256:f5f4144b9e0b8a3d50bf8a33ade0809f050b4d85359760f4af4af69780aec853",
+      "lastAppliedOutputChecksum": "sha256:f5f4144b9e0b8a3d50bf8a33ade0809f050b4d85359760f4af4af69780aec853",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -551,9 +489,40 @@
       "name": "integrate-chatgpt-conversation",
       "sourcePath": "skills/integrate-chatgpt-conversation/SKILL.md",
       "outputPath": ".claude/skills/integrate-chatgpt-conversation/SKILL.md",
-      "sourceChecksum": "sha256:02d028c89bf1ecffaf74ce1f12946c009d65fc13c6dd17ef71a76ff0adcad69e",
-      "lastAppliedOutputChecksum": "sha256:02d028c89bf1ecffaf74ce1f12946c009d65fc13c6dd17ef71a76ff0adcad69e",
-      "resourceManifest": [],
+      "sourceChecksum": "sha256:0e6187966e14d4233372d44cc266901e510faffabe880e8e542394b0466ea4b2",
+      "lastAppliedOutputChecksum": "sha256:0e6187966e14d4233372d44cc266901e510faffabe880e8e542394b0466ea4b2",
+      "resourceManifest": [
+        {
+          "path": "references/browser-recovery.md",
+          "sourceChecksum": "sha256:5d6feb8d627d00eb9fe62a0f20e1455cb26ce508190e8407e91b7a2365127bc3",
+          "lastAppliedOutputChecksum": "sha256:5d6feb8d627d00eb9fe62a0f20e1455cb26ce508190e8407e91b7a2365127bc3"
+        },
+        {
+          "path": "references/downstream-integration.md",
+          "sourceChecksum": "sha256:8f5e0a9f95258da67f646bd145d39a9ce099693f7ae05b15d921b34479d7aca6",
+          "lastAppliedOutputChecksum": "sha256:8f5e0a9f95258da67f646bd145d39a9ce099693f7ae05b15d921b34479d7aca6"
+        },
+        {
+          "path": "references/incremental-retrieval.md",
+          "sourceChecksum": "sha256:d68e4d7be6b2cb2521d16b400313ac91bc14a72261d8e73da7f27f5e70e43940",
+          "lastAppliedOutputChecksum": "sha256:d68e4d7be6b2cb2521d16b400313ac91bc14a72261d8e73da7f27f5e70e43940"
+        },
+        {
+          "path": "references/mathematical-integration.md",
+          "sourceChecksum": "sha256:875adc3ac69e59990d9ff771704b940f35014669d05cc053134c6044026b959a",
+          "lastAppliedOutputChecksum": "sha256:875adc3ac69e59990d9ff771704b940f35014669d05cc053134c6044026b959a"
+        },
+        {
+          "path": "references/mathematical-repair.md",
+          "sourceChecksum": "sha256:68090117335706c31353d4af451e17673427e9edd1357c7f25d15dba85544edc",
+          "lastAppliedOutputChecksum": "sha256:68090117335706c31353d4af451e17673427e9edd1357c7f25d15dba85544edc"
+        },
+        {
+          "path": "references/transcript-completeness.md",
+          "sourceChecksum": "sha256:69f7dbea5221ca827cda846cedbcc3600b4b9073e3222d70066ae1722bd79dff",
+          "lastAppliedOutputChecksum": "sha256:69f7dbea5221ca827cda846cedbcc3600b4b9073e3222d70066ae1722bd79dff"
+        }
+      ],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
       "managed": true
@@ -565,8 +534,8 @@
       "name": "linus-review",
       "sourcePath": "skills/linus-review/SKILL.md",
       "outputPath": ".claude/skills/linus-review/SKILL.md",
-      "sourceChecksum": "sha256:e4e51ae790d7047f354dbe7b45a4079bbb901a20f580a85b0cafe556977da271",
-      "lastAppliedOutputChecksum": "sha256:e4e51ae790d7047f354dbe7b45a4079bbb901a20f580a85b0cafe556977da271",
+      "sourceChecksum": "sha256:6133335e294cfd22a81710413419fcd1bab8f4ef9ab56614f411e341dd58cd69",
+      "lastAppliedOutputChecksum": "sha256:6133335e294cfd22a81710413419fcd1bab8f4ef9ab56614f411e341dd58cd69",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -579,8 +548,8 @@
       "name": "loop-until-done",
       "sourcePath": "skills/loop-until-done/SKILL.md",
       "outputPath": ".claude/skills/loop-until-done/SKILL.md",
-      "sourceChecksum": "sha256:e683c49850ee456829bb6403e20f9d5f212fafd509ca120206cfaab6e751e55a",
-      "lastAppliedOutputChecksum": "sha256:e683c49850ee456829bb6403e20f9d5f212fafd509ca120206cfaab6e751e55a",
+      "sourceChecksum": "sha256:8ac71a4298a12d11697d7f6781ef42b10b92fd40e420e732a9c07c61a8de328e",
+      "lastAppliedOutputChecksum": "sha256:8ac71a4298a12d11697d7f6781ef42b10b92fd40e420e732a9c07c61a8de328e",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -593,8 +562,8 @@
       "name": "math-pdf-reader",
       "sourcePath": "skills/math-pdf-reader/SKILL.md",
       "outputPath": ".claude/skills/math-pdf-reader/SKILL.md",
-      "sourceChecksum": "sha256:f28bd1b86ee26f671516ced6da0e081e0a48a6112f639b14b0d9f3e844b69eec",
-      "lastAppliedOutputChecksum": "sha256:f28bd1b86ee26f671516ced6da0e081e0a48a6112f639b14b0d9f3e844b69eec",
+      "sourceChecksum": "sha256:3f1282d1d73e0337eb7e5ba13a7cd914116072d4d40d08131aedd350169f2e2f",
+      "lastAppliedOutputChecksum": "sha256:3f1282d1d73e0337eb7e5ba13a7cd914116072d4d40d08131aedd350169f2e2f",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -627,8 +596,8 @@
       "name": "skill-authoring",
       "sourcePath": "skills/skill-authoring/SKILL.md",
       "outputPath": ".claude/skills/skill-authoring/SKILL.md",
-      "sourceChecksum": "sha256:12ad794d47218740a01aac6435f056877cff578df7e029108c0dbe1936ce13e2",
-      "lastAppliedOutputChecksum": "sha256:12ad794d47218740a01aac6435f056877cff578df7e029108c0dbe1936ce13e2",
+      "sourceChecksum": "sha256:ff1b3332e337e698d54863eb7c767a5c7759c5aecd048b71cbf72ca31e4551b5",
+      "lastAppliedOutputChecksum": "sha256:ff1b3332e337e698d54863eb7c767a5c7759c5aecd048b71cbf72ca31e4551b5",
       "resourceManifest": [],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
@@ -641,23 +610,42 @@
       "name": "sync-agent-workbench",
       "sourcePath": "skills/sync-agent-workbench/SKILL.md",
       "outputPath": ".claude/skills/sync-agent-workbench/SKILL.md",
-      "sourceChecksum": "sha256:15c7bd0871147e6a7fecf161f47d0637e8999ecee48d2b42248213fea897c12d",
-      "lastAppliedOutputChecksum": "sha256:15c7bd0871147e6a7fecf161f47d0637e8999ecee48d2b42248213fea897c12d",
+      "sourceChecksum": "sha256:d9a44b23d7f23562e7cee3cf427843b9f927e7036d41eb5586771a9896384ec2",
+      "lastAppliedOutputChecksum": "sha256:d9a44b23d7f23562e7cee3cf427843b9f927e7036d41eb5586771a9896384ec2",
       "resourceManifest": [
         {
+          "path": "scripts/managed_paths.rb",
+          "sourceChecksum": "sha256:74f86c221f77cdfcc5b7cf4b5d6459639a3bd07c4840bfdc49a6ef2a530f777c",
+          "lastAppliedOutputChecksum": "sha256:74f86c221f77cdfcc5b7cf4b5d6459639a3bd07c4840bfdc49a6ef2a530f777c"
+        },
+        {
           "path": "scripts/migrate_lockfile.rb",
-          "sourceChecksum": "sha256:31dd97b518eaa2f3188f16589248e7a9d48ec447570a15306b899911f3f056b1",
-          "lastAppliedOutputChecksum": "sha256:31dd97b518eaa2f3188f16589248e7a9d48ec447570a15306b899911f3f056b1"
+          "sourceChecksum": "sha256:48f281824752698f81595a66ba5883b63582ed6ab695ad7e90f0e61e39b30906",
+          "lastAppliedOutputChecksum": "sha256:48f281824752698f81595a66ba5883b63582ed6ab695ad7e90f0e61e39b30906"
         },
         {
           "path": "scripts/verify_skill_mirror.rb",
-          "sourceChecksum": "sha256:8d6225339a024e52fe90d2e0d63d04c3cad4f38c1b9a30f12572d2d7bfebb457",
-          "lastAppliedOutputChecksum": "sha256:8d6225339a024e52fe90d2e0d63d04c3cad4f38c1b9a30f12572d2d7bfebb457"
+          "sourceChecksum": "sha256:d262c2b07a99a424083c93d2ddda7afce98ed9fac95140844235a567bec2b5d4",
+          "lastAppliedOutputChecksum": "sha256:d262c2b07a99a424083c93d2ddda7afce98ed9fac95140844235a567bec2b5d4"
         }
       ],
       "markerVersion": "agent-workbench: managed portable-skill",
       "profile": "research",
       "managed": true
+    },
+    {
+      "id": "entrypoint:AGENTS.md",
+      "kind": "entrypoint",
+      "scope": "entrypoints",
+      "name": "AGENTS.md",
+      "sourcePath": "templates/AGENTS.md.tpl",
+      "outputPath": "AGENTS.md",
+      "sourceChecksum": "sha256:a543594c2181b383a5a7ab8a3a90aa30b21c2b10c8b61e2c301d0cb082b1666c",
+      "lastAppliedOutputChecksum": "sha256:a543594c2181b383a5a7ab8a3a90aa30b21c2b10c8b61e2c301d0cb082b1666c",
+      "resourceManifest": [],
+      "markerVersion": "none",
+      "profile": "research",
+      "managed": false
     }
   ],
   "retainedRemovals": []
