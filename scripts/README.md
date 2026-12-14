@@ -108,6 +108,57 @@ file used by the library's own linters.
   provided on stdin, outputs only those modules in topological order.
   Usage: `python3 scripts/topological_sort.py [--reverse]`
 
+**Local migration checks**
+
+Use `fidelity_dev.py` from a Git checkout with the pinned Lean toolchain and Lake dependencies.
+On a cold checkout, seed the cache first as described below. A typical session is:
+
+```sh
+python scripts/fidelity_dev.py impact --base origin/main
+python scripts/fidelity_dev.py check Mathlib.Order.SetAccumulate --limit 2
+python scripts/fidelity_dev.py build --background
+python scripts/fidelity_dev.py status
+python scripts/fidelity_dev.py verify
+```
+
+- `impact` and `check` default to staged, unstaged and nonignored new sources relative to
+  `HEAD`. Explicit dotted modules or repository-relative Lean paths select those sources
+  alone. `fidelity_impact.py` uses Lean's header parser and the current import graph. It
+  follows references to deleted modules, flags broad configuration changes, and suggests
+  up to three consumers. Ranking favors direct imports, coverage of different changes
+  and widely imported consumers. Automatic suggestions exclude the Mathlib umbrella
+  and its importers. Use `impact --json` for the complete lists. Counts estimate possible
+  impact. Lake traces determine actual rebuilds.
+- `check` strictly builds selected modules, checks operator dependencies including private
+  declarations, and runs applicable priority replays before building suggested consumers.
+  It also runs focused environment and style lint. Use `--limit 0` to omit suggestions.
+  A changed umbrella can itself require the whole library. Specify a smaller scope during
+  iteration. Review proof reports, real consumers, and migration-specific negative scans
+  separately. A focused pass cannot establish complete coverage.
+- `build` runs `lake build --iofail` for the given modules or the default library.
+  `verify` runs the full local sequence in `fidelity_checks.py`, including import roots,
+  strict builds, operator audits, priority checks, tests, linters and Git whitespace checks.
+  It stops on failure and runs every step again on retry, letting Lake reuse valid outputs.
+  Hosted cache transport, scheduled fresh-kernel checks and the separate Actions workflows
+  are outside this command. See [Fidelity CI](../.github/CI.md).
+- `check`, `build` and `verify` support `--background`. A successful launch confirms startup.
+  Use `status` for the outcome, recent diagnostics, remaining steps and log path. Add
+  `--operation verify` to select the last verification or `--json` for machine-readable
+  results. Lake can silently reuse cached targets. The log lists observed rebuilds and
+  failures, and successful build steps confirm their requested targets. The helper allows
+  one run per checkout. Avoid running a separate Lake build in the same workspace.
+- Each run keeps a separate log in `.lake/fidelity-dev/` and replaces the latest status
+  record for its operation. A successful run
+  returns exit code 2 instead of 0 if its input snapshots differ. Status flags later
+  changes to HEAD, the index, working files, untracked inputs and selected Lean environment
+  variables. Snapshots cannot detect transient edits reverted between reads, local changes
+  inside ignored dependencies or every environment change. Rerun affected checks on stable
+  final inputs. Status never authorizes skipping checks.
+
+`test_fidelity_dev.py`, `test_fidelity_impact.py` and `test_fidelity_checks.py` exercise the
+runner, dependency planning and check selection. Run them with the offline tool suite:
+`python -B -m unittest discover -s scripts -p 'test_fidelity_*.py'`.
+
 **Build cache tools**
 - `fidelity_main_cache.py` seeds the local Mathlib cache with a compatible snapshot from a
   successful `main` push in the Fidelity CI workflow, then runs Lake's usual cache fetch.

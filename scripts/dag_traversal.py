@@ -465,14 +465,14 @@ class TraversalResult:
 
 
 def _parse_all_imports(
-    filepaths: list[Path], project_root: Path,
+    filepaths: list[Path], project_root: Path, *, strict: bool = False,
 ) -> dict[Path, list[str]]:
     """Parse imports for all files using ``lean --deps-json``.
 
     Returns a dict mapping each filepath to its list of imported module names.
     Files that fail to parse are recorded with empty imports and a warning
     is printed to stderr, so a single broken file does not abort the entire
-    DAG build.
+    DAG build. In strict mode any failed header aborts the entire batch.
 
     The output entries are matched to input files by position (``lean`` emits
     one entry per input file in the same order).
@@ -480,7 +480,7 @@ def _parse_all_imports(
     cmd = ["lake", "env", "lean", "--deps-json", "--stdin"]
     stdin_data = "\n".join(str(f) for f in filepaths)
     proc = subprocess.run(
-        cmd, input=stdin_data, capture_output=True, text=True, cwd=project_root,
+        cmd, input=stdin_data, capture_output=True, encoding="utf-8", cwd=project_root,
     )
     if proc.returncode != 0:
         raise RuntimeError(
@@ -500,6 +500,8 @@ def _parse_all_imports(
     for filepath, entry in zip(filepaths, entries):
         if entry.get("errors"):
             errors = "; ".join(entry["errors"])
+            if strict:
+                raise RuntimeError(f"lean --deps-json: {filepath}: {errors}")
             print(
                 f"warning: lean --deps-json: {filepath}: {errors}",
                 file=sys.stderr,
@@ -508,6 +510,8 @@ def _parse_all_imports(
         if entry.get("result"):
             for imp in entry["result"]["imports"]:
                 imports.append(imp["module"])
+        elif strict:
+            raise RuntimeError(f"lean --deps-json: {filepath}: missing dependency result")
         result[filepath] = imports
 
     return result
