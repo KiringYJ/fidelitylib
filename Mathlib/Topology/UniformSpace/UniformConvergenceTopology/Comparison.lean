@@ -65,6 +65,42 @@ lemma uniformContinuous_ofFun_toFun (𝔗 : Set (Set α)) (h : ∀ s ∈ 𝔖, �
   obtain ⟨t, ht, hxt⟩ := Set.mem_sUnion.mp <| hsT hx
   exact hf t ht x hxt
 
+/-- For all functions into a nontrivial separated uniform space, the comparison map is
+continuous precisely when each target set is covered by finitely many source sets.
+Indeed, continuity at a constant function already forces this covering condition. -/
+theorem continuous_ofFun_toFun_iff [Nontrivial β] [T0Space β] (𝔗 : Set (Set α)) :
+    Continuous (ofFun 𝔖 ∘ toFun 𝔗 : (α →ᵤ[𝔗] β) → α →ᵤ[𝔖] β) ↔
+      ∀ s ∈ 𝔖, ∃ T ⊆ 𝔗, T.Finite ∧ s ⊆ ⋃₀ T := by
+  classical
+  refine ⟨fun h s hs ↦ ?_, fun h ↦ (uniformContinuous_ofFun_toFun β 𝔖 𝔗 h).continuous⟩
+  obtain ⟨a, b, hab⟩ := exists_pair_ne β
+  obtain ⟨V, hV, habV⟩ := t0Space_iff_uniformity'.mp ‹T0Space β› hab
+  let f : α →ᵤ[𝔗] β := ofFun 𝔗 (fun _ ↦ a)
+  have hmem : {g : α →ᵤ[𝔗] β | ∀ x ∈ s, (a, toFun 𝔗 g x) ∈ V} ∈ 𝓝 f :=
+    (h.continuousAt (x := f)).preimage_mem_nhds
+      (UniformOnFun.gen_mem_nhds β 𝔖 (ofFun 𝔖 (fun _ ↦ a)) hs hV)
+  -- Exact agreement on a source set implies closeness for every entourage.
+  have hle : (⨅ t ∈ 𝔗, 𝓟 {g : α →ᵤ[𝔗] β | ∀ x ∈ t, toFun 𝔗 g x = a}) ≤ 𝓝 f := by
+    rw [UniformOnFun.nhds_eq]
+    refine iInf₂_mono fun t _ ↦ le_iInf₂ fun U hU ↦ principal_mono.mpr ?_
+    exact fun g hg x hx ↦ mem_uniformity_of_eq hU (hg x hx).symm
+  obtain ⟨T, hT, hT𝔗, hsub⟩ := mem_biInf_principal.mp (hle hmem)
+  refine ⟨T, fun t ht ↦ hT𝔗 t ht, hT, fun x hx ↦ ?_⟩
+  by_contra hmiss
+  let g : α →ᵤ[𝔗] β := ofFun 𝔗 (fun y ↦ if y ∈ ⋃₀ T then a else b)
+  have hg : ∀ t ∈ T, ∀ y ∈ t, toFun 𝔗 g y = a :=
+    fun t ht y hy ↦ ite_eq_left (mem_sUnion.mpr ⟨t, ht, hy⟩)
+  apply habV
+  simpa only [g, toFun_ofFun, ite_eq_right hmiss] using hsub (mem_iInter₂.mpr hg) x hx
+
+/-- For all functions into a nontrivial separated uniform space, finite unions of source
+sets give the exact criterion for uniform continuity of the comparison map. -/
+theorem uniformContinuous_ofFun_toFun_iff [Nontrivial β] [T0Space β] (𝔗 : Set (Set α)) :
+    UniformContinuous (ofFun 𝔖 ∘ toFun 𝔗 : (α →ᵤ[𝔗] β) → α →ᵤ[𝔖] β) ↔
+      ∀ s ∈ 𝔖, ∃ T ⊆ 𝔗, T.Finite ∧ s ⊆ ⋃₀ T :=
+  ⟨fun h ↦ (continuous_ofFun_toFun_iff β 𝔖 𝔗).mp h.continuous,
+    uniformContinuous_ofFun_toFun β 𝔖 𝔗⟩
+
 /-- A specialized version of `UniformOnFun.uniformContinuous_ofFun_toFun` for convenience. -/
 theorem uniformContinuous_ofFun_toFun_of_subset (𝔗 : Set (Set α)) (h : 𝔖 ⊆ 𝔗) :
     UniformContinuous (ofFun 𝔖 ∘ toFun 𝔗 : (α →ᵤ[𝔗] β) → α →ᵤ[𝔖] β) :=
