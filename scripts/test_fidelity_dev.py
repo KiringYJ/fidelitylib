@@ -158,6 +158,45 @@ subprocess.run(['git', '-c', 'user.name=Fixture', '-c', 'user.email=test@example
         path.write_text(json.dumps(record))
         self.assertEqual(self.status()["state"], "stale")
 
+    def test_verify_retry_fresh_ci_and_stale_publication(self):
+        scripts = self.root / "scripts"
+        shutil.copy(Path(__file__).with_name("fidelity_reuse.py"), scripts)
+        (scripts / "priority_independence_audit.py").write_text("AUDIT_INPUTS = ()\n")
+        (self.root / "lean-toolchain").touch()
+        with (scripts / "fidelity_reuse.py").open("a") as f:
+            f.write("\ndef context(excluded): return (ROOT / 'lean-toolchain').read_text() or 'initial'\n")
+        with (scripts / "fidelity_checks.py").open("a") as f:
+            f.write("""
+def verify_steps():
+    return [('priority-gate-tests', [sys.executable, 'task.py']),
+            ('test', [sys.executable, '-c', "import pathlib,sys;sys.exit(int(pathlib.Path('.lake/fail').exists()))"])]
+""")
+        env = {k: v for k, v in os.environ.items() if k not in ("CI", "GITHUB_ACTIONS")}
+        self.task.write_text("""
+from pathlib import Path
+with Path('.lake/calls').open('a') as f: f.write('X')
+if Path('.lake/edit').exists(): Path('Mathlib/Foo.lean').write_text('changed')
+""")
+        state = self.root / ".lake"
+        state.mkdir(exist_ok=True)
+        (state / "fail").touch()
+        self.assertEqual(self.cli("verify", success=False, env=env).returncode, 1)
+        failed = json.loads((state / "fidelity-dev/verify.json").read_bytes())
+        (state / "fail").unlink()
+        self.cli("verify", env=env)
+        retry = json.loads((state / "fidelity-dev/verify.json").read_bytes())
+        self.assertEqual(retry["reused"], {"priority-gate-tests": failed["id"]})
+        self.assertEqual(set(retry["seconds"]), {"priority-gate-tests", "test"})
+        self.cli("verify", env={**env, "CI": "true"})
+        self.cli("verify", "--fresh", env=env)
+        self.assertEqual((state / "calls").read_text(), "XXX")
+        (self.root / "lean-toolchain").write_text("changed")
+        (state / "edit").touch()
+        self.assertEqual(self.cli("verify", success=False, env=env).returncode, 2)
+        (state / "edit").unlink()
+        self.cli("verify", env=env)
+        self.assertEqual((state / "calls").read_text(), "XXXXX")
+
     def test_failure_keeps_exit_code_and_remaining_work(self):
         self.task.write_text("print('error: A.lean:3:0: bad')\nraise SystemExit(17)\n")
         self.assertEqual(self.cli("verify", success=False).returncode, 17)

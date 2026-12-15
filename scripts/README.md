@@ -138,7 +138,9 @@ python scripts/fidelity_dev.py verify
 - `build` runs `lake build --iofail` for the given modules or the default library.
   `verify` runs the full local sequence in `fidelity_checks.py`, including import roots,
   strict builds, operator audits, priority checks, tests, linters and Git whitespace checks.
-  It stops on failure and runs every step again on retry, letting Lake reuse valid outputs.
+  It stops on failure. A retry checks every step and reuses valid local evidence as described
+  below. Use `python -B scripts/fidelity_dev.py verify --fresh` to ignore previous verification
+  results and refresh them. This still lets Lake reuse build outputs.
   Hosted cache transport, scheduled fresh-kernel checks and the separate Actions workflows
   are outside this command. See [Fidelity CI](../.github/CI.md).
 - `check`, `build` and `verify` support `--background`. A successful launch confirms startup.
@@ -160,9 +162,39 @@ python scripts/fidelity_dev.py verify
   `SOURCES.md` can change independently of the Lean checks. README files and nested
   documentation remain inputs. Before confirming a completed `verify`, the helper reruns
   both staged and unstaged Git whitespace checks, including on those root documents.
-  Snapshots cannot detect transient edits reverted between reads, local changes inside
-  ignored dependencies or every environment change. Rerun affected checks on stable
+  Snapshots cannot detect transient edits reverted between reads or every environment change.
+  Keep ignored build outputs and dependencies stable during a run. Rerun affected checks on stable
   final inputs. Status never authorizes skipping checks.
+
+**Local verification reuse**
+
+`fidelity_reuse.py` manages checkout-local evidence under `.lake/fidelity-dev/reuse`.
+Only local `verify` uses it. CI, focused checks and standalone audits keep fresh execution.
+Git checks, workflow policy, import generation, strict Lake builds, `lake test` and source style
+remain live. Lake decides which build outputs to refresh. The JSON status reports elapsed
+`seconds` by step and `reused` maps whole-step hits to their originating run IDs.
+
+- Tool and priority tests, the uniform-convergence check and environment lint can reuse
+  successful results. Keys bind the command, compiler and library files, configuration,
+  scripts, dependency checkouts, relevant environment and declared module inputs. Update
+  `STEP_MODULES` when a test suite starts loading additional Lean modules. Lake setup files
+  identify transitive imports. Keys cover source and compiled bytes including private parts.
+  Missing module evidence forces fresh work. External Lean search paths disable reuse.
+- Companion operator audits rediscover the current modules, reuse disjoint successful groups
+  and check new modules separately. A group with changed inputs runs again. Only import
+  collisions trigger splitting. The verification log lists the current batch report paths
+  and hit counts. Old log files outside that list do not establish coverage.
+- Priority replay always checks the live inventory. Unchanged targets can reuse native
+  reports from `.lake/priority-independence` after checking their hashes, handoffs and input
+  fingerprints. The log identifies each reused report. Strict certification still runs the
+  gate and diagnostic results cannot certify a source.
+- Results become reusable after a stable final input check, including completed steps before
+  a later failure. A failed step, interrupted refresh or stale run publishes no new pass for
+  the affected step. Treat local evidence as trusted workspace data. Never import it from
+  another checkout or use it as hosted CI evidence.
+
+`test_fidelity_reuse.py`, `test_fidelity_operator_groups.py` and `test_fidelity_replay_cache.py`
+cover invalidation, batch membership and replay evidence in the offline suite.
 
 `test_fidelity_dev.py`, `test_fidelity_impact.py` and `test_fidelity_checks.py` exercise the
 runner, dependency planning and check selection. Run them with the offline tool suite:

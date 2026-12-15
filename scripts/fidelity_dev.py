@@ -23,7 +23,7 @@ from fidelity_impact import BROAD_FILES, _changed_paths, _module, plan
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(".lake/fidelity-dev")
 OPERATIONS = ("check", "build", "verify")
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 # Only root documents outside the build and audit inputs. In particular, lint-style
 # reads scripts/README.md and checks all top-level entries in scripts/.
 POLICY_DOCS = {"AGENTS.md", "AI_AGENT_GUIDE.md", "CHANGELOG.md", "FORK_DESIGN.md", "SOURCES.md"}
@@ -73,6 +73,14 @@ def snapshot(record: dict) -> tuple[str, dict[str, str]]:
     for key in ("LEAN_PATH", "LEAN_SRC_PATH", "LEAN_NUM_THREADS", "ELAN_TOOLCHAIN", "LAKE_HOME"):
         if key in os.environ:
             digest.update(os.fsencode(key + "=" + os.environ[key]) + b"\0")
+    if (record["operation"] == "verify" and (ROOT / "lean-toolchain").is_file()
+            and not (os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"))):
+        from fidelity_reuse import context
+        try:
+            provenance["context"] = context(POLICY_DOCS)
+            digest.update(provenance["context"].encode())
+        except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
+            print(f"Local reuse disabled: {exc}", file=sys.stderr)
     return digest.hexdigest(), provenance
 
 
@@ -190,6 +198,7 @@ def status(args):
         if "git_current" in record and record["git_current"] != record["git_start"]:
             print("Git revision or index changed since launch.")
         print("Completed:", ", ".join(record["completed"]) or "-")
+        print("Reused steps:", ", ".join(record.get("reused", {})) or "-")
         print("Remaining:", ", ".join(record["remaining"]) or "-")
         print("Last Lake progress:", record["jobs"] or "-", "  Rebuilt:", len(record["built"]))
         print("Confirmed targets:", ", ".join(record["confirmed"]) or "-")
@@ -217,9 +226,10 @@ def steps(args):
     return check_steps(changed, impact["consumers"])
 
 
-def execute(command, output, background):
+def execute(command, output, background, extra_env=None):
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          env={**os.environ, "LAKE_NO_CACHE": "true", "PYTHONUTF8": "1"}) as child:
+                          env={**os.environ, "LAKE_NO_CACHE": "true", "PYTHONUTF8": "1",
+                               **(extra_env or {})}) as child:
         try:
             for line in child.stdout:
                 output.write(line)
@@ -240,11 +250,18 @@ def run(args):
         log = STATE / f"{args.command}-{token}.log"
         record = dict(schema_version=SCHEMA_VERSION, operation=args.command, id=token,
                       started=time.time(), state="running",
-                      log=log.as_posix(), completed=[], remaining=["planning"],
+                      log=log.as_posix(), completed=[], remaining=["planning"], reused={}, seconds={},
                       base=getattr(args, "base", None), limit=getattr(args, "limit", None),
                       modules=getattr(args, "modules", []))
         record["inputs"], record["git_start"] = snapshot(record)
+        reuse = None
+        if basis := record["git_start"].get("context"):
+            from fidelity_reuse import Verification
+            reuse = Verification(token, basis, args.fresh)
         with log.open("wb", buffering=0) as output:
+            def invoke(command, env=None):
+                return execute(command, output, args.worker, env)
+
             save(record)
             try:
                 commands = steps(args)
@@ -261,9 +278,14 @@ def run(args):
                     output.write(f"\n--- {label} ---\n".encode())
                     if not args.worker:
                         print(f"--- {label} ---", flush=True)
-                    code = execute(command, output, args.worker)
+                    started = time.monotonic()
+                    code = (reuse.run(label, command, invoke, record, output)
+                            if reuse else invoke(command))
+                    record["seconds"][label] = round(time.monotonic() - started, 3)
                     if code:
                         record.update(state="failed", exit_code=code)
+                        if reuse and snapshot(record)[0] == record["inputs"]:
+                            reuse.publish()
                         return code
                     record["completed"].append(record["remaining"].pop(0))
                 inputs, record["git_end"] = snapshot(record)
@@ -271,6 +293,8 @@ def run(args):
                     record.update(state="stale", stale_reason=reason, exit_code=2)
                     print(reason, "Repeat for final evidence.", file=sys.stderr)
                     return 2
+                if reuse:
+                    reuse.publish()
                 record.update(state="passed", exit_code=0)
                 return 0
             except BaseException as error:
@@ -326,6 +350,9 @@ def main():
             cmd.add_argument("--worker", help=argparse.SUPPRESS)
         if name == "status":
             cmd.add_argument("--operation", choices=OPERATIONS)
+        if name == "verify":
+            cmd.add_argument("--fresh", action="store_true",
+                             help="ignore local verification evidence and repopulate it")
     args = parser.parse_args()
     if args.command == "status":
         return status(args)

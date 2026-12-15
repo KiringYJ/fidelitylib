@@ -7,6 +7,7 @@ import argparse
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from graphlib import CycleError, TopologicalSorter
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -42,6 +43,7 @@ from priority_independence_gate import (
     nonempty_string,
     record,
     repo_path,
+    SHA256,
     sha256,
     SITE_FIELDS,
     unique_json_keys,
@@ -569,7 +571,25 @@ def nested_module_setup(work: dict, source: str, lean_version: str) -> tuple[Pat
     return package, setup, configuration
 
 
-def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict, int, int]:
+Capture = tuple[dict, dict, int, int]
+
+
+def read_capture(file: Path, source: str, module: str, digest: str | None = None) -> tuple[dict, str]:
+    raw = file.read_bytes()
+    checksum = hashlib.sha256(raw).hexdigest()
+    if digest is not None and checksum != digest:
+        raise GateError(f"{source}: saved native capture changed")
+    report = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json_keys)
+    if report["schema_version"] != 1 or report["module"] != module or report["path"] != source:
+        raise GateError(f"{source}: capture returned a different source identity")
+    if not report["reached_end"]:
+        raise GateError(f"{source}: frontend stopped before end of input")
+    if report["errors"]:
+        raise GateError(f"{source}: frontend errors\n" + "\n".join(report["errors"][:5]))
+    return report, checksum
+
+
+def capture(work: dict, directory: Path, lean_version: str, *, receipt: dict | None = None) -> Capture:
     path = repo_path(work["path"], "worklist path")
     if note := work.get("note"):
         raise GateError(f"{path}: unresolved worklist invocation: {note}")
@@ -715,21 +735,23 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
         executable(arguments, cwd=package, environment=environment)
     else:
         executable(arguments, cwd=package)
-    report = json.loads(report_file.read_text(encoding="utf-8"))
-    if (report["schema_version"] != 1 or report["module"] != setup["name"] or
-            report["path"] != source_argument):
-        raise GateError(f"{path}: capture returned a different source identity")
+    report, checksum = read_capture(report_file, source_argument, setup["name"])
     if lake_config and report.get("lake_package") != setup["lake_loaded_package"]:
         raise GateError(f"{path}: replay did not produce the original Lake package identity")
-    if not report["reached_end"]:
-        raise GateError(f"{path}: frontend stopped before end of input")
-    if report["errors"]:
-        raise GateError(f"{path}: frontend errors\n" + "\n".join(report["errors"][:5]))
     if owner is not None and (ROOT / owner).read_bytes() != owner_bytes:
         raise GateError(f"{path}: documented standalone invocation changed during elaboration")
     if before != evidence_fingerprint(ROOT, work, expected, AUDIT_INPUTS):
         raise GateError(f"{path}: the audit inputs changed during elaboration")
 
+    if receipt is not None:
+        receipt.update(invocation=expected.copy(), capture_sha256=checksum)
+    return capture_evidence(work, expected, source_bytes, report)
+
+
+def capture_evidence(work: dict, expected: dict, source_bytes: bytes, report: dict,
+                     digests: InputDigests | None = None) -> Capture:
+    """Reconstruct both inventories from the original native report and check the handoffs."""
+    path = work["path"]
     producer_rows = {}
     for field in ("producers", "producer_verdicts"):
         if field not in report:
@@ -756,7 +778,7 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
     # Require independently issued producer receipts in addition to command and site verdicts.
     verdict = {
         "path": path,
-        "fingerprint": evidence_fingerprint(ROOT, work, expected, AUDIT_INPUTS),
+        "fingerprint": evidence_fingerprint(ROOT, work, expected, AUDIT_INPUTS, digests=digests),
         "commands": report["command_verdicts"],
         "sites": report["site_verdicts"],
         "producers": producer_rows["producer_verdicts"],
@@ -768,6 +790,60 @@ def capture(work: dict, directory: Path, lean_version: str) -> tuple[dict, dict,
     unknown = sum(command["coverage"] == "unknown" for command in verdict["commands"])
     native_queries = sum(site["count"] for site in report["native_queries"])
     return expected, verdict, unknown, native_queries
+
+
+class ReplayCache:
+    """Reuse native captures only within the local verifier's stable-input protocol."""
+
+    def __init__(self, context: str, mode: str, lean_version: str) -> None:
+        self.context = context
+        self.mode = mode
+        self.lean_version = lean_version
+        self.digests = InputDigests(ROOT)
+        self.pending: list[tuple[str, str, dict]] = []
+
+    def restore(self, work: dict, receipt: dict) -> Capture:
+        # Keep the original arguments and setup files. Rewriting their paths would
+        # create a fingerprint for an invocation that never actually ran.
+        path = work["path"]
+        expected = dict(receipt["invocation"])
+        report_path = repo_path(expected["arguments"][-1], "native capture")
+        report, _ = read_capture(self.digests.resolve(report_path), path, work["module"],
+                                 sha256(receipt["capture_sha256"], path))
+        result = capture_evidence(work, expected, (ROOT / path).read_bytes(), report, self.digests)
+        if result[1]["fingerprint"] != receipt["fingerprint"]:
+            raise GateError(f"{path}: stale replay inputs")
+        print(f"{path}: reused {report_path}", flush=True)
+        return result
+
+    def collect(self, work: dict, directory: Path) -> Capture:
+        from fidelity_reuse import digest, load_cache, module_key
+
+        path = work["path"]
+        if (work["invocation"] != "lake-module" or work["package"] != "." or work.get("note")
+                or relative(path) != path or not (module := module_key(work["module"]))):
+            return capture(work, directory, self.lean_version)
+        name = f"priority/{self.mode}-{digest(path)}.json"
+        key = digest([self.context, self.mode, self.lean_version, module, work])
+        try:
+            saved = load_cache(name, key)
+            if saved is not None:
+                result = self.restore(work, saved)
+                self.pending.append((name, key, saved))
+                return result
+        except (OSError, ValueError, KeyError, TypeError, IndexError, RecursionError) as error:
+            print(f"{path}: ignoring cached replay ({error})", file=sys.stderr)
+        receipt = {}
+        result = capture(work, directory, self.lean_version, receipt=receipt)
+        receipt["fingerprint"] = result[1]["fingerprint"]
+        self.pending.append((name, key, receipt))
+        return result
+
+    def save(self) -> None:
+        from fidelity_reuse import save_cache
+
+        for name, key, receipt in self.pending:
+            save_cache(name, key, receipt)
 
 
 def report_coverage_gaps(expected: dict, verdict: dict) -> None:
@@ -814,6 +890,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--shard-index", type=int, help="zero-based shard index for --all")
     parser.add_argument("--report-only", action="store_true",
                         help="collect and report unknown commands without approving them")
+    parser.add_argument("--reuse", action="store_true",
+                        help="reuse validated local verify captures in the two regular replay scopes")
     parser.add_argument("--claim", action="append", default=[], metavar="ISSUE_NUMBER=PATH",
                         help="record a migration work claim in --plan (repeatable)")
     parser.add_argument("--output", default=".lake/priority-independence",
@@ -824,6 +902,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--shard-count and --shard-index must be supplied together with --all")
     if args.report_only and (args.certified or args.verify_shard):
         parser.error("certified sources and shard verification require strict verification")
+    if args.reuse and not (args.certified or args.in_progress and args.report_only):
+        parser.error("--reuse requires --certified or --in-progress --report-only")
     if args.claim and not args.plan:
         parser.error("--claim requires --plan")
     if args.plan and args.report_only:
@@ -877,11 +957,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         inventory_path, expected_path, verdict_path = (directory / name for name in SHARD_FILES)
         save_json(inventory_path, inventory)
         expected_files, verdicts = [], []
+        cache = None
+        context = os.environ.get("FIDELITY_CACHE_CONTEXT", "")
+        if (args.reuse and SHA256.fullmatch(context) and os.environ.get("FIDELITY_CACHE_READ")
+                and os.environ.get("FIDELITY_CACHE_WRITE")
+                and not (os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"))):
+            cache = ReplayCache(context, "certified" if args.certified else "in-progress", lean_version)
         errors = 0
         for i, path in enumerate(selected):
             try:
-                expected, verdict, unknown, queries = capture(
-                    indices[path], directory / str(i), lean_version,
+                work, output = indices[path], directory / str(i)
+                expected, verdict, unknown, queries = (
+                    cache.collect(work, output) if cache else capture(work, output, lean_version)
                 )
                 report_coverage_gaps(expected, verdict)
             except (GateError, OSError, ValueError, KeyError, TypeError) as error:
@@ -901,12 +988,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         if errors:
             return 1
         if args.report_only:
+            if cache:
+                cache.save()
             print(f"Diagnostic replay only: {len(selected)} sources, no certifications issued.")
             return 0
 
         verified = check_gate(
             ROOT, inventory_path, expected_path, [verdict_path], AUDIT_INPUTS, selected,
         )
+        if cache:
+            cache.save()
         if sharded:
             complete_shard(directory, args.shard_index, args.shard_count, lean_version)
         print(f"Verified {verified} source file{'s' if verified != 1 else ''} against current audit inputs")
