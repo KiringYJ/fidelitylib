@@ -303,10 +303,13 @@ Keep the warm Lake workspace across iterations.
    errors as they appear. Avoid competing Lake builds in the same workspace.
 4. **Verify stable final inputs.** Keep narrow checks proportional to the change.
    For cross-cutting migrations run `python scripts/fidelity_dev.py verify` once
-   the caller migration is complete. It runs the
-   [local check sequence](scripts/fidelity_checks.py)
-   including the broad refactor checks in step 6 below. Run the migration-specific
-   scans in step 7 and review proof dependencies separately. After a failure,
+   the caller migration is complete. The [full local sequence](scripts/fidelity_checks.py)
+   must cover `lake build --iofail`,
+   `lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted`,
+   `lake test`, `lake lint`, `lake --iofail exe lint-style`,
+   `lake --iofail exe mk_all --check`, and `git diff --check`. Separately review
+   proof dependencies and run the migration-specific scans in the
+   [broad API refactor protocol](#broad-api-refactor-protocol). After a failure,
    fix the cause and rerun verification, letting Lake reuse valid build outputs.
 
 `check`, `build` and `verify` accept `--background`. Launch success confirms startup
@@ -365,12 +368,8 @@ For an explicitly authorized public-API canonicalization:
 5. Rename declarations when their mathematical category changes, not merely
    their typography. Keep established terminology primary and implementation
    class names out of the public mathematical language.
-6. Follow the [incremental workflow](#incremental-development-and-migration).
-   Final verification must cover `lake build --iofail`,
-   `lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted`,
-   `lake test`, `lake lint`, `lake --iofail exe lint-style`,
-   `lake --iofail exe mk_all --check`, and `git diff --check` for a cross-cutting
-   refactor of this scale.
+6. Follow the [incremental workflow](#incremental-development-and-migration)
+   through full verification.
 7. Add repository-wide negative scans for every removed surface, obsolete
    theorem name, compatibility shim, legacy representation, and newly added
    `sorry` or `admit`. Apply the operator-fidelity boundary when classifying
@@ -389,6 +388,13 @@ and report inherited failures accurately without expanding the refactor.
 [`CHANGELOG.md`](CHANGELOG.md) records significant changes between consecutive Fidelity
 releases, with separate entries for the mathlib baseline and the Fidelity API.
 [GitHub Issues](https://github.com/KiringYJ/fidelitylib/issues) tracks scoped pending work.
+
+If a commit, push or issue update awaits authorization, continue all
+independent local work within scope. Report implementation status and local
+verification results separately from pending Git and GitHub actions. Claim
+migration completion only after all in-scope proofs, caller migrations,
+removals and required checks are complete.
+
 Before creating an issue, follow the
 [issue filing requirements](.github/CONTRIBUTING.md#opening-an-issue) for its
 initial body and labels.
@@ -406,15 +412,21 @@ issues. Name the affected files and declarations, state the obligation precisely
 and record any known proof, counterexample, or mathematical source. Before
 recording a question as open, check whether a short argument settles it. Record
 the reason for declining a suggestion in the report. Link each resolution to
-its commit and each remaining scoped obligation to its issue.
+its commit and each remaining scoped obligation to its issue as those records
+become available.
 
 ## Using API credits
 
 Use the workbench `openai-api-credits` skill for useful read-only migration
 and TODO work when its PowerShell runner is available. Select the model
-and reasoning effort with the active routing instructions. Supply relevant
-Lean excerpts and exact Lake diagnostics, then verify accepted results with
-local Lean and Lake under the project's review and build rules.
+and reasoning effort with the active routing instructions.
+
+State the question, requested deliverable and acceptance criteria in each
+prompt. Include the mathematical hypotheses, relevant Lean excerpts and
+exact Lake diagnostics when available. Ask the reviewer to distinguish established
+claims from conjectures and flag missing hypotheses, proof gaps and untested
+Lean suggestions. Verify accepted results with local Lean and Lake under the
+project's review and build rules.
 
 ```powershell
 $mathlibRunner = '.agents/skills/openai-api-credits/scripts/Invoke-OpenAIResponses.ps1'
@@ -446,41 +458,24 @@ Desktop chat billing follows its own sign-in.
 
 ## Build Commands
 
-```powershell
-python scripts/fidelity_main_cache.py
-lake build --iofail Mathlib.Import.Path
-lake build --iofail
-```
-
-Use the [incremental workflow](#incremental-development-and-migration) for
-focused checks and background builds. `--iofail` makes informational
-diagnostics and warnings fail the build. The [CI guide](.github/CI.md) lists the
-separate strict builds for the other libraries and repository tools. A full
-build is proportional to the scope and risk of the change; do not report it
-unless it actually ran.
+Start with the [incremental workflow](#incremental-development-and-migration)
+for cache setup, focused checks, background builds and final verification.
+To build a single module directly, run `lake build --iofail Mathlib.Import.Path`.
+The `--iofail` flag makes informational diagnostics and warnings fail the build.
+The [CI guide](.github/CI.md#validation-scope) lists the other libraries and tools.
+Report a full build only if it ran.
 
 ## Test Commands
 
-```powershell
-lake build --iofail MathlibTest FidelityTest
-lake test
-lake --iofail exe mk_all
-lake --iofail exe lint-style Mathlib.Import.Path
-lake lint
-```
+`lake test` and `lake build --iofail MathlibTest FidelityTest` build both suites
+with the same diagnostic threshold. Lake discovers tests from the suite globs.
+Run `lake --iofail exe mk_all` when adding a module to a generated import root.
 
-Either test command builds both suites with the same diagnostic threshold.
-Use `lake build --iofail MathlibTest FidelityTest` to check both directly.
-Run `lake --iofail exe mk_all` when adding a module to
-a generated import root. Lake discovers test modules from the suite globs.
-CI also runs both linter families: `lake exe lint-style` applies the text-based style linters to the
-listed modules and their imports, and `lake lint` runs the environment linters
-(`batteries/runLinter`) over `Mathlib`. A successful build does not imply that
-the environment linters pass; for example, they reject underscores in
-automatically generated declaration names. For a narrow change,
-`#lint in Mathlib.Import.Path` in a scratch file checks the affected module
-before the full `lake lint`. Reuse relevant upstream documentation checks when
-they remain applicable to the affected area.
+Build success alone does not establish that either linter passed. For a focused check,
+`lake --iofail exe lint-style Mathlib.Import.Path` checks the module and its
+imports for text style. Use `#lint in Mathlib.Import.Path` in a scratch file
+to check the module before running `lake lint` over the full Mathlib environment.
+Reuse applicable upstream documentation checks.
 
 ## Important Files and Directories
 
