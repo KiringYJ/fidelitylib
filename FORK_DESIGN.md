@@ -84,10 +84,14 @@ Evaluate such departures through representative statements and proofs.
 
 Keep the mathematical meaning of public types and operations independent of
 incidental choices of representation. Preserve the distinctions required by
-the specification. Use definitional equality where it gives the same
-mathematical object a common normal form. Express identifications between
-distinct objects through maps, equivalences, or transport, with the relevant
-choices and hypotheses.
+the specification. Mathematical uniqueness can be proved by exhibiting a
+solution and proving that every solution equals it. Such a proof establishes
+agreement even when the constructions differ definitionally.
+
+Prefer definitional equality for interoperability. Where representations
+differ, provide the equalities, maps, or transport needed to use them
+together. Distinguish equality from equivalence and make the relevant
+choices and hypotheses clear.
 
 Review direct uses of public definitions, including through unfolding,
 coercion insertion, and instance synthesis. These uses must respect the same
@@ -166,9 +170,17 @@ they serve.
 For each mathematical choice, consider all interpretations consistent with
 the written expression, its explicit inputs, the available declarations and
 scopes, the local hypotheses, and the type constraints established
-independently of that choice. These constraints must admit exactly one
-interpretation up to definitional equality. A deterministic search result
-alone does not establish uniqueness.
+independently of that choice. Exhibit an admissible interpretation and
+establish that every admissible interpretation yields the same mathematical
+object, by definitional equality or by proof of equality. A deterministic
+search result alone does not establish uniqueness.
+
+Proving equality of the data does not by itself make them interchangeable
+in dependent types or computations. Require definitional agreement wherever
+an implicit choice could otherwise make elaboration, conversion, or
+computation depend on search order. Different constructions may coexist
+when the interface fixes a common representation independently of priority
+and proves that it realizes the intended object.
 
 Priorities, declaration order, import order, and search heuristics may
 affect computational cost. They must preserve mathematical meaning. Use
