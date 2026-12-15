@@ -110,6 +110,7 @@ explicitly designated `reference-only`. Every source requires review before reus
 
 | Topic | Sources |
 | --- | --- |
+| Effective abc over ℚ (Alpöge) | [Original project 11](https://math.mit.edu/~drew/alpoge-anon-claude/project-11/index.html) † · [Deicyde/alpoge-dec14](https://github.com/Deicyde/alpoge-dec14) † · [1337isnot1337/alpoge-lean-deobfuscated](https://github.com/1337isnot1337/alpoge-lean-deobfuscated) (reading guide) † · [MichaelDevine/Alpoge-Anonymous-Claude](https://github.com/MichaelDevine/Alpoge-Anonymous-Claude) † · [SonnyChecksIn/alpoge-abc-lean-deobfuscator](https://github.com/SonnyChecksIn/alpoge-abc-lean-deobfuscator) † · [sunghoojung/alpoge-lean-deobfuscator](https://github.com/sunghoojung/alpoge-lean-deobfuscator) † · [jrobert1430-cyber/alpoge-dec14-reading-guide](https://github.com/jrobert1430-cyber/alpoge-dec14-reading-guide) † · [#320](https://github.com/KiringYJ/fidelitylib/issues/320) |
 | Exceptional set for abc | [b-mehta/ABC-Exceptions](https://github.com/b-mehta/ABC-Exceptions) · [#155](https://github.com/KiringYJ/fidelitylib/issues/155) |
 | Class field theory | [kbuzzard/ClassFieldTheory](https://github.com/kbuzzard/ClassFieldTheory) · [n-yamaguchi-0729/ClassFieldTheory](https://github.com/n-yamaguchi-0729/ClassFieldTheory) · [#143](https://github.com/KiringYJ/fidelitylib/issues/143) |
 | Collatz orbits | [anotb/collatz-density-87](https://github.com/anotb/collatz-density-87) · [#310](https://github.com/KiringYJ/fidelitylib/issues/310) |
