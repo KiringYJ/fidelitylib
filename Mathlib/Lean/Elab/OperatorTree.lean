@@ -16,6 +16,8 @@ import Mathlib.Tactic.Linter.Header
 Slash admits installed division operations outside the native natural and integer carriers.
 Exact division retains its unit witness. Euclidean quotients use their named operations.
 The enclosing tree can supply a type for ambiguous numerals.
+Order comparisons mixing `Fin k` with `Nat` use the natural representatives.
+To compare after modular reduction, supply a `Fin k` operand explicitly.
 Subtraction checks the original operands before inserting coercions. Natural-number operands
 use named monus, and their signed difference requires an explicit cast.
 The tree and its coercion analysis follow the official Lean elaborator in `Lean.Elab.Extra`.
@@ -349,7 +351,17 @@ private def isUnknown : Expr → Bool
   | .mdata _ b      => isUnknown b
   | _               => false
 
-private def analyze (t : Tree) (expectedType? : Option Expr) : TermElabM AnalyzeResult := do
+-- A modular cast need not preserve order. Choose the natural carrier before
+-- trying coercions in either direction, including inside arithmetic subtrees.
+private def mixedFinNat (a b : Expr) : MetaM Bool := withReducible do
+  if a == b then return false
+  let a ← whnf a
+  if a.isConstOf ``Nat then return (← whnf b).isAppOfArity ``Fin 1
+  if a.isAppOfArity ``Fin 1 then return (← whnf b).isConstOf ``Nat
+  return false
+
+private def analyze (t : Tree) (expectedType? : Option Expr) (orderComparison := false) :
+    TermElabM AnalyzeResult := do
   let max? ←
     match expectedType? with
     | none => pure none
@@ -383,6 +395,10 @@ where
              unless (← withNewMCtxDepth <|
                  withConfig (fun config => { config with isDefEqStuckEx := true }) <|
                    isDefEqGuarded max type) do
+               if orderComparison then
+                 if ← mixedFinNat max type then
+                   modify fun s => { s with max? := some (mkConst ``Nat) }
+                   return ()
                if (← hasCoe type max) then
                  return ()
                else if (← hasCoe max type) then
@@ -776,10 +792,23 @@ private def extendedSub? (maxType? : Option Expr) (f lhs rhs : Expr) :
     return some (mkAnnotation `Mathlib.Elab.OperatorTree.guardApplication application)
   return none
 
+private def isOrderComparison (f : Expr) : Bool :=
+  f.isConstOf ``LT.lt || f.isConstOf ``LE.le || f.isConstOf ``GT.gt || f.isConstOf ``GE.ge
+
+-- Heterogeneous operators may only reveal a Nat or Fin result after their
+-- operands have been elaborated. Check the actual operands of the relation
+-- before ordinary application can insert a modular cast.
+private def orderOperands (f lhs rhs : Expr) : TermElabM (Expr × Expr) := do
+  unless isOrderComparison f do return (lhs, rhs)
+  unless ← mixedFinNat (← inferType lhs) (← inferType rhs) do return (lhs, rhs)
+  let nat := Lean.mkConst ``Nat
+  return (← ensureHasType nat lhs, ← ensureHasType nat rhs)
+
 private def mkBinOp (rules : Rules) (maxType? : Option Expr) (lazy : Bool)
     (f lhs rhs : Expr) : TermElabM Expr := do
   if let some result ← extendedSub? maxType? f lhs rhs then return result
   if let some result ← rules.binOp? maxType? f lhs rhs then return result
+  let (lhs, rhs) ← orderOperands f lhs rhs
   let rhs ← if lazy then mkFunUnit rhs else pure rhs
   elabAppArgs f #[] #[Arg.expr lhs, Arg.expr rhs] none
     (explicit := false) (ellipsis := false) (resultIsOutParamSupport := false)
@@ -1120,30 +1149,6 @@ def elabOp (rules : Rules) : TermElab := fun stx expectedType? => withSynthesize
 /-- Elaborate unary operators through the common operator tree. -/
 @[term_elab Lean.Parser.Term.unop] def elabUnOp : TermElab := elabOp {}
 
--- A leaf was elaborated without the relation's common carrier. Its rigid type can
--- distinguish an explicit conversion from a conversion the relation would insert.
-private partial def comparisonCarrier? : Tree → MetaM (Option Expr)
-  | .macroExpansion _ _ _ nested => comparisonCarrier? nested
-  | .term _ _ value => do
-    let value ← instantiateMVars value
-    if value.hasMVar || value.hasSorry then return none
-    let carrier ← withReducible <| whnf (← instantiateMVars (← inferType value))
-    return if carrier.hasMVar then none else some carrier
-  | _ => pure none
-
-private def checkFinNatComparison (f : Expr) (lhs rhs : Tree) : TermElabM Unit := do
-  unless f.isConstOf ``LT.lt || f.isConstOf ``LE.le do return
-  let some lhsType ← comparisonCarrier? lhs | return
-  let some rhsType ← comparisonCarrier? rhs | return
-  let isFin (type : Expr) := type.isAppOfArity ``Fin 1
-  unless (lhsType.isConstOf ``Nat && isFin rhsType) ||
-      (rhsType.isConstOf ``Nat && isFin lhsType) do return
-  let both ← withoutModifyingState do
-    return (← hasCoe lhsType rhsType) && (← hasCoe rhsType lhsType)
-  if both then
-    throwError "ambiguous comparison between Fin and Nat; use Fin.val for a comparison in Nat \
-      or an explicit Nat.cast for a comparison in Fin"
-
 /--
 Elaboration functions for `binrel%` and `binrel_no_prop%` notations.
 We use the infrastructure for `binop%` to make sure we propagate information between the left and
@@ -1203,9 +1208,8 @@ def elabBinRelCore (rules : Rules) (noProp : Bool) (stx : Syntax)
     let rhsStx := stx[3]
     let lhs ← withRef lhsStx <| toCheckedTree rules lhsStx
     let rhs ← withRef rhsStx <| toCheckedTree rules rhsStx
-    checkFinNatComparison f lhs rhs
     let tree := .binop stx .regular f lhs rhs
-    let r ← analyze tree none
+    let r ← analyze tree none (isOrderComparison f)
     trace[Elab.binrel] "hasUncomparable: {r.hasUncomparable}, \
       hasUnknown: {r.hasUnknown}, maxType: {r.max?}"
     if r.hasUncomparable || r.max?.isNone then
@@ -1214,6 +1218,7 @@ def elabBinRelCore (rules : Rules) (noProp : Bool) (stx : Syntax)
       let rhs ← toExprCore rules rhs none
       let lhs ← withRef lhsStx <| toBoolIfNecessary lhs
       let rhs ← withRef rhsStx <| toBoolIfNecessary rhs
+      let (lhs, rhs) ← orderOperands f lhs rhs
       let lhsType ← inferType lhs
       let rhs ← withRef rhsStx <| ensureHasType lhsType rhs
       elabAppArgs f #[] #[Arg.expr lhs, Arg.expr rhs] expectedType?

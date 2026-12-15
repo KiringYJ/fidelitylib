@@ -116,8 +116,8 @@ Commutative ring structure on `Fin n`.
 
 Enable this scoped instance with `open scoped Fin.CommRing in ...` to use ring operations and
 the modular cast from `Nat` to `Fin n`. There is also a coercion from `Fin n` to `Nat`.
-For `x : Fin k` and `n : Nat`, write `x.val < n` for a comparison in `Nat` or
-`x < (Nat.cast n : Fin k)` for a comparison after reducing `n` modulo `k`.
+For `x : Fin k` and `n : Nat`, the mixed comparison `x < n` means `x.val < n` even in this scope.
+Write `x < (Nat.cast n : Fin k)` or `x < Fin.ofNat k n` to compare after reducing `n` modulo `k`.
 -/
 @[instance_reducible]
 def instCommRing (n : ℕ) [NeZero n] : CommRing (Fin n) where
