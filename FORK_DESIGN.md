@@ -22,12 +22,33 @@ behavior their coverage supports.
 ## Coequal Design Goals
 
 Mathematical fidelity determines the objects, their domains, and the
-meaning of the statements. Among equally faithful presentations, prefer
-a type-theoretic ontology. Model the objects of a theory as elements of
-types that capture their defining structure and invariants. Choose a
-type-theoretically natural interface and make it usable through standard
-notation, structure, and automation. Judge the model, interface, and
-usability in real formalizations.
+meaning of statements. Design the public interface around how mathematicians
+formulate definitions, state theorems, and conduct proofs. Preserve the
+structural relationships that allow different theories to work together.
+
+Use type theory to express mathematical distinctions, capture invariants,
+and make valid constructions natural to use. Choose representations according
+to the mathematical role of the objects in the theory. Among designs that
+serve mathematical fidelity, interoperability, and usability equally well,
+prefer the more type-theoretically natural representation.
+
+Judge these choices in substantial mathematical formalizations.
+
+### Mathematical practice
+
+Take established mathematical practice as the starting point for public
+API design. Identify which objects mathematicians treat as given, which
+structures they vary, which choices they leave implicit, and which
+distinctions their arguments depend on.
+
+Preserve conventional terminology, notation, and levels of explicitness
+wherever their mathematical meaning is unambiguous. Make implicit
+mathematical assumptions recoverable and expose genuine choices at the
+point where they matter.
+
+Depart from conventional presentations when necessary to preserve
+mathematical fidelity, resolve ambiguity, or improve interoperability.
+Evaluate such departures through representative statements and proofs.
 
 ### Mathematical fidelity
 
@@ -100,14 +121,17 @@ they serve.
 - Use conventional mathematical operations and proof steps at the public
   surface. Keep representation details behind proved interfaces. A thin
   mathematician-facing interface can reuse a generic core and its theorems.
-- Bundle an invariant when it defines a stable object with useful closed
-  operations. When a bundled domain and ambient arguments with separate
-  proofs express the same mathematical contract, prefer the bundled domain
-  for function inputs and theorem quantifiers. Express closure in the result
-  type exactly when the operation preserves the invariant. Prefer coercions
-  from constrained objects to their ambient carriers. Express one-off
-  obligations as proof arguments. Use explicit partial maps where domains
-  and their composition are part of the mathematics.
+- Model a mathematical object together with its defining structure when
+  the theory treats them as a single object. Keep structures on a fixed
+  carrier independently accessible when the mathematics varies, compares,
+  or transports those structures. Choose bundled and unbundled presentations
+  according to the mathematical role of the arguments. Support natural
+  passage between them through canonical projections, constructions, and
+  proved correspondences.
+- Express closure in the result type exactly when the operation preserves
+  the invariant. Prefer coercions from constrained objects to their ambient
+  carriers. Express one-off obligations as proof arguments. Use explicit
+  partial maps where domains and their composition are part of the mathematics.
 - Distinguish ambient objects, propositions about them, and objects carrying
   a property. When asking whether an ambient object belongs to a domain,
   use membership where the collection is explicit and membership is standard
@@ -139,10 +163,12 @@ they serve.
 
 #### Priority-independent mathematical semantics
 
-The written expression, its explicit inputs, and the active context must
-determine its mathematical meaning. With the available declarations and
-scopes fixed, each mathematical choice must admit exactly one interpretation
-up to definitional equality.
+For each mathematical choice, consider all interpretations consistent with
+the written expression, its explicit inputs, the available declarations and
+scopes, the local hypotheses, and the type constraints established
+independently of that choice. These constraints must admit exactly one
+interpretation up to definitional equality. A deterministic search result
+alone does not establish uniqueness.
 
 Priorities, declaration order, import order, and search heuristics may
 affect computational cost. They must preserve mathematical meaning. Use
