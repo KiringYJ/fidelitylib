@@ -17,39 +17,76 @@ sys.dont_write_bytecode = True
 
 from fidelity_build_annotations import ANSI, LAKE, LEAN
 from fidelity_checks import check_steps, module_name, verify_steps
-from fidelity_impact import plan
+from fidelity_impact import BROAD_FILES, _changed_paths, _module, plan
 
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(".lake/fidelity-dev")
 OPERATIONS = ("check", "build", "verify")
+SCHEMA_VERSION = 2
+# Only root documents outside the build and audit inputs. In particular, lint-style
+# reads scripts/README.md and checks all top-level entries in scripts/.
+POLICY_DOCS = {"AGENTS.md", "AI_AGENT_GUIDE.md", "CHANGELOG.md", "FORK_DESIGN.md", "SOURCES.md"}
 
 
-def fingerprint() -> str:
-    """Compare checkout inputs, including untracked sources, without writing the index."""
+def snapshot(record: dict) -> tuple[str, dict[str, str]]:
+    """Return the effective inputs and, separately, the revision and index provenance."""
     def git(*args):
         return subprocess.check_output(["git", *args])
 
-    digest = hashlib.sha256(git("rev-parse", "HEAD"))
-    digest.update(git("ls-files", "--stage", "-z"))
-    # Git's content filters can hide changes to the bytes that Lean actually reads.
-    files = git("ls-files", "-z", "--cached", "--others", "--exclude-standard")
-    for raw in files.split(b"\0"):
-        if not raw:
-            continue
-        path = Path(os.fsdecode(raw))
-        digest.update(raw + b"\0")
+    head = git("rev-parse", "HEAD").decode().strip()
+    index = git("ls-files", "--stage", "-z")
+    provenance = {"head": head, "index": hashlib.sha256(index).hexdigest()}
+    digest = hashlib.sha256()
+    scope = {key: record[key] for key in ("operation", "modules", "base", "limit")}
+    if record["operation"] == "check" and not record["modules"]:
+        # The impact planner uses the union of staged and unstaged changes.
+        # Untracked inputs are already represented separately below.
+        paths = _changed_paths(ROOT, record["base"], set())
+        scope["changes"] = sorted(
+            path for path in paths
+            if _module(path) or path in BROAD_FILES or path.startswith(".github/workflows/")
+        )
+    digest.update(json.dumps(scope, sort_keys=True).encode())
+
+    def add_file(raw, kind):
+        path = os.fsdecode(raw)
+        if path in POLICY_DOCS:
+            return
+        digest.update(kind + b"\0" + raw + b"\0")
         try:
-            with path.open("rb") as stream:
-                content = hashlib.sha256()
-                for block in iter(lambda: stream.read(1024 * 1024), b""):
-                    content.update(block)
-                digest.update(b"file" + content.digest())
+            with open(path, "rb") as stream:
+                digest.update(b"file" + hashlib.file_digest(stream, "sha256").digest())
         except FileNotFoundError:
             digest.update(b"deleted")
+
+    # Tracked membership determines the audit inventory. Git blob IDs can change
+    # under staging or filters while the bytes read by Lean stay identical.
+    for entry in index.split(b"\0"):
+        if entry:
+            meta, raw = entry.split(b"\t", 1)
+            mode, _, stage = meta.split()
+            add_file(raw, mode + b" " + stage)
+    for raw in git("ls-files", "-z", "--others", "--exclude-standard").split(b"\0"):
+        if raw:
+            add_file(raw, b"untracked")
     for key in ("LEAN_PATH", "LEAN_SRC_PATH", "LEAN_NUM_THREADS", "ELAN_TOOLCHAIN", "LAKE_HOME"):
-        digest.update(os.fsencode(key + "=" + os.environ.get(key, "")) + b"\0")
-    return digest.hexdigest()
+        if key in os.environ:
+            digest.update(os.fsencode(key + "=" + os.environ[key]) + b"\0")
+    return digest.hexdigest(), provenance
+
+
+def stale_reason(record: dict, inputs: str, *, verify: bool) -> str | None:
+    if inputs != record["inputs"]:
+        return "Inputs or selected scope changed."
+    if verify and record["operation"] == "verify":
+        # Even an otherwise irrelevant document can introduce a whitespace error.
+        for command in (["git", "diff", "--check"], ["git", "diff", "--cached", "--check"]):
+            result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if result.returncode:
+                detail = result.stdout.decode(errors="replace").strip()[:1024]
+                return f"{' '.join(command)} failed: {detail}"
+    return None
 
 
 @contextmanager
@@ -71,16 +108,33 @@ def build_lock():
             yield True
 
 
+def _status_io(action, *args, **kwargs):
+    """Windows may briefly deny a read or atomic replace while the other is in flight."""
+    for attempt in range(6):
+        try:
+            return action(*args, **kwargs)
+        except PermissionError as exc:
+            # Python's file open can report only EACCES, without a Windows error code.
+            if os.name != "nt" or getattr(exc, "winerror", None) not in (None, 5, 32, 33) or attempt == 5:
+                raise
+            time.sleep(0.02 * (attempt + 1))
+
+
 def save(record):
     path = STATE / (record["operation"] + ".json")
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(record), encoding="utf-8")
-    temp.replace(path)
+    _status_io(temp.replace, path)
 
 
 def read(operation):
     paths = [STATE / f"{name}.json" for name in OPERATIONS if not operation or name == operation]
-    records = [json.loads(p.read_text(encoding="utf-8")) for p in paths if p.exists()]
+    records = []
+    for path in paths:
+        try:
+            records.append(json.loads(_status_io(path.read_text, encoding="utf-8")))
+        except FileNotFoundError:
+            continue
     return max(records, key=lambda r: r["started"], default=None)
 
 
@@ -118,13 +172,23 @@ def status(args):
     selected = {name for names in targets.values() for name in names}
     record["confirmed"] = sorted(confirmed)
     record["pending"] = sorted(selected.difference(confirmed, record["built"], record["failed"]))
-    record["stale"] = record["state"] == "stale" or record["inputs"] != fingerprint()
+    if record.get("schema_version") != SCHEMA_VERSION:
+        record["stale_reason"] = "Incompatible input snapshot. Repeat the run."
+    elif record["state"] != "stale":
+        try:
+            inputs, record["git_current"] = snapshot(record)
+            record["stale_reason"] = stale_reason(record, inputs, verify=record["state"] == "passed")
+        except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+            record["stale_reason"] = f"Cannot confirm current inputs: {error}"
+    record["stale"] = record["state"] == "stale" or bool(record.get("stale_reason"))
     if record["stale"] and record["state"] == "passed":
         record["state"] = "stale"
     if args.json:
         print(json.dumps(record))
     else:
-        print(record["operation"], record["state"], "(inputs changed)" if record["stale"] else "")
+        print(record["operation"], record["state"], record.get("stale_reason") or "")
+        if "git_current" in record and record["git_current"] != record["git_start"]:
+            print("Git revision or index changed since launch.")
         print("Completed:", ", ".join(record["completed"]) or "-")
         print("Remaining:", ", ".join(record["remaining"]) or "-")
         print("Last Lake progress:", record["jobs"] or "-", "  Rebuilt:", len(record["built"]))
@@ -174,10 +238,12 @@ def run(args):
             raise ValueError("Another fidelity_dev run owns this checkout. Use status.")
         token = uuid.UUID(args.worker).hex if args.worker else uuid.uuid4().hex
         log = STATE / f"{args.command}-{token}.log"
-        record = dict(operation=args.command, id=token,
-                      started=time.time(), state="running", inputs=fingerprint(),
+        record = dict(schema_version=SCHEMA_VERSION, operation=args.command, id=token,
+                      started=time.time(), state="running",
                       log=log.as_posix(), completed=[], remaining=["planning"],
+                      base=getattr(args, "base", None), limit=getattr(args, "limit", None),
                       modules=getattr(args, "modules", []))
+        record["inputs"], record["git_start"] = snapshot(record)
         with log.open("wb", buffering=0) as output:
             save(record)
             try:
@@ -200,9 +266,10 @@ def run(args):
                         record.update(state="failed", exit_code=code)
                         return code
                     record["completed"].append(record["remaining"].pop(0))
-                if record["inputs"] != fingerprint():
-                    record.update(state="stale", exit_code=2)
-                    print("Inputs changed during the run. Repeat for final evidence.", file=sys.stderr)
+                inputs, record["git_end"] = snapshot(record)
+                if reason := stale_reason(record, inputs, verify=True):
+                    record.update(state="stale", stale_reason=reason, exit_code=2)
+                    print(reason, "Repeat for final evidence.", file=sys.stderr)
                     return 2
                 record.update(state="passed", exit_code=0)
                 return 0

@@ -1,6 +1,7 @@
 """Exercise real CLI processes in disposable repositories."""
 
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,7 +9,9 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 import unittest
+from unittest.mock import patch
 
+import fidelity_dev
 from fidelity_dev import progress
 
 
@@ -19,17 +22,23 @@ class DevTests(unittest.TestCase):
         self.root = Path(temp.name)
         scripts = self.root / "scripts"
         scripts.mkdir()
-        for name in ("fidelity_dev.py", "fidelity_build_annotations.py"):
+        for name in ("fidelity_dev.py", "fidelity_build_annotations.py", "fidelity_impact.py", "dag_traversal.py"):
             shutil.copy(Path(__file__).with_name(name), scripts)
-        (scripts / "fidelity_impact.py").write_text("def plan(*args): raise AssertionError\n")
         (scripts / "fidelity_checks.py").write_text("""
 import sys
+import fidelity_impact
+fidelity_impact._parse_all_imports = lambda paths, root, strict: {p: [] for p in paths}
 def module_name(s): return s
-def check_steps(*args): raise AssertionError
+def check_steps(changed, consumers):
+    return [('build-changed', [sys.executable, 'task.py', '--iofail', *changed])]
 def verify_steps():
     return [('first', [sys.executable, 'task.py']), ('last', [sys.executable, '-c', 'pass'])]
 """)
         (self.root / ".gitignore").write_text("/.lake/\n")
+        (self.root / "AGENTS.md").write_text("initial guide\n")
+        (self.root / "Mathlib").mkdir()
+        self.source = self.root / "Mathlib" / "Foo.lean"
+        self.source.write_text("def foo := 1\n")
         self.task = self.root / "task.py"
         self.task.write_text("print('initial')\n")
         self.git("init", "-q")
@@ -41,9 +50,9 @@ def verify_steps():
                         "-c", "commit.gpgsign=false", *args], cwd=self.root, check=True,
                        capture_output=True)
 
-    def cli(self, *args, success=True):
+    def cli(self, *args, success=True, env=None):
         result = subprocess.run([sys.executable, "-B", "scripts/fidelity_dev.py", *args],
-                                cwd=self.root, timeout=30, capture_output=True, encoding="utf-8")
+                                cwd=self.root, timeout=30, capture_output=True, encoding="utf-8", env=env)
         if success:
             self.assertEqual(result.returncode, 0, result.stderr)
         return result
@@ -58,11 +67,96 @@ def verify_steps():
         self.task.write_text("print('different')\n")
         self.assertEqual(self.status()["state"], "stale")
         self.cli("verify")
+        before = self.status()
         self.git("add", "task.py")
-        self.assertTrue(self.status()["stale"])
-        self.cli("verify")
+        staged = self.status()
+        self.assertEqual(staged["state"], "passed")
+        self.assertNotEqual(staged["git_current"]["index"], before["git_current"]["index"])
+        (self.root / "AGENTS.md").write_text("changed guide\n")
+        self.git("commit", "-qm", "documentation only", "--", "AGENTS.md")
+        current = self.status()
+        self.assertFalse(current["stale"])
+        self.assertNotEqual(current["git_start"]["head"], current["git_current"]["head"])
         (self.root / "New.lean").write_text("def x := 0\n")
         self.assertTrue(self.status()["stale"])
+
+    def test_stage_and_commit_docs_during_verify(self):
+        self.source.write_text("def foo := 2\n")
+        self.task.write_text("""
+from pathlib import Path
+import subprocess
+Path('AGENTS.md').write_text('new guide\\n')
+subprocess.run(['git', 'add', 'Mathlib/Foo.lean'], check=True)
+subprocess.run(['git', '-c', 'user.name=Fixture', '-c', 'user.email=test@example.org',
+                '-c', 'commit.gpgsign=false', 'commit', '-qm', 'guide', '--', 'AGENTS.md'], check=True)
+""")
+        self.cli("verify")
+        record = self.status()
+        self.assertEqual(record["state"], "passed")
+        self.assertNotEqual(record["git_start"]["head"], record["git_end"]["head"])
+        self.assertNotEqual(record["git_start"]["index"], record["git_end"]["index"])
+        self.assertEqual(record["git_end"], record["git_current"])
+
+    def test_verification_rechecks_both_whitespace_boundaries(self):
+        self.cli("verify")
+        guide = self.root / "AGENTS.md"
+        guide.write_text("bad  \n")
+        self.assertEqual(self.status()["state"], "stale")
+        self.git("add", "AGENTS.md")
+        guide.write_text("clean\n")
+        self.assertEqual(self.status()["state"], "stale")
+        self.git("add", "AGENTS.md")
+        self.assertEqual(self.status()["state"], "passed")
+        self.task.write_text("from pathlib import Path\nPath('AGENTS.md').write_text('bad  \\n')\n")
+        self.assertNotEqual(self.cli("verify", success=False).returncode, 0)
+        self.assertNotEqual(self.status()["state"], "passed")
+
+    def test_inventory_environment_and_document_boundaries(self):
+        new = self.root / "New.lean"
+        new.write_text("def foo := 3\n")
+        self.cli("verify")
+        self.git("add", "New.lean")
+        self.assertTrue(self.status()["stale"])
+        self.cli("verify")
+        self.git("rm", "--cached", "-q", "New.lean")
+        self.assertTrue(new.exists())
+        self.assertTrue(self.status()["stale"])
+        self.git("add", "New.lean")
+        self.assertFalse(self.status()["stale"])
+        self.source.unlink()
+        self.assertTrue(self.status()["stale"])
+        self.source.write_text("def foo := 1\n")
+        for filename in ("scripts/README.md", "Mathlib/AGENTS.md", "lake-manifest.json"):
+            path = self.root / filename
+            path.write_text("changed\n")
+            self.assertTrue(self.status()["stale"], filename)
+            path.unlink()
+        env = {**os.environ, "LEAN_NUM_THREADS": "unusual"}
+        self.assertTrue(json.loads(self.cli("status", "--json", env=env).stdout)["stale"])
+        self.assertFalse(self.status()["stale"])
+
+    def test_git_selected_scope_changes_but_explicit_scope_survives(self):
+        self.source.write_text("def foo := 2\n")
+        self.task.write_text("print('new task')\n")
+        self.cli("check", "--limit", "0")
+        self.git("add", "Mathlib/Foo.lean")
+        self.assertFalse(self.status()["stale"])
+        self.git("commit", "-qm", "unchanged target selection", "--", "task.py")
+        self.assertFalse(self.status()["stale"])
+        self.git("commit", "-qm", "no working byte change")
+        self.assertTrue(self.status()["stale"])
+        self.source.write_text("def foo := 3\n")
+        self.cli("check", "Mathlib.Foo")
+        self.git("commit", "-qam", "same explicit target")
+        self.assertFalse(self.status()["stale"])
+
+    def test_old_record_cannot_confirm_a_pass(self):
+        self.cli("verify")
+        path = self.root / ".lake/fidelity-dev/verify.json"
+        record = json.loads(path.read_text())
+        record.pop("schema_version", None)
+        path.write_text(json.dumps(record))
+        self.assertEqual(self.status()["state"], "stale")
 
     def test_failure_keeps_exit_code_and_remaining_work(self):
         self.task.write_text("print('error: A.lean:3:0: bad')\nraise SystemExit(17)\n")
@@ -123,6 +217,25 @@ for _ in range(300):
         record["state"] = "running"
         path.write_text(json.dumps(record))
         self.assertEqual(self.status()["state"], "interrupted")
+
+    def test_windows_status_contention_retries_and_surfaces_persistent_errors(self):
+        record = {"operation": "verify", "started": 1, "id": "new"}
+        path = self.root / "verify.json"
+        with (
+            patch.object(fidelity_dev, "STATE", self.root),
+            patch("fidelity_dev.time.sleep"),
+            patch("fidelity_dev.os") as platform,
+            patch.object(Path, "replace", side_effect=[PermissionError(), None]) as publish,
+        ):
+            platform.name = "nt"
+            fidelity_dev.save(record)
+            self.assertEqual(publish.call_count, 2)
+            contents = path.with_suffix(".tmp").read_text(encoding="utf-8")
+            with patch.object(Path, "read_text", side_effect=[PermissionError(), contents]):
+                self.assertEqual(fidelity_dev.read("verify"), record)
+            publish.side_effect = PermissionError()
+            with self.assertRaises(PermissionError):
+                fidelity_dev.save(record)
 
     def test_lake_progress(self):
         log = self.root / "build.log"

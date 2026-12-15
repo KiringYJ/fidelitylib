@@ -148,11 +148,20 @@ python scripts/fidelity_dev.py verify
   failures, and successful build steps confirm their requested targets. The helper allows
   one run per checkout. Avoid running a separate Lake build in the same workspace.
 - Each run keeps a separate log in `.lake/fidelity-dev/` and replaces the latest status
-  record for its operation. A successful run
-  returns exit code 2 instead of 0 if its input snapshots differ. Status flags later
-  changes to HEAD, the index, working files, untracked inputs and selected Lean environment
-  variables. Snapshots cannot detect transient edits reverted between reads, local changes
-  inside ignored dependencies or every environment change. Rerun affected checks on stable
+  record for its operation. Match the run ID and targets, then require `state: passed`
+  and `stale: false`. A run that finishes its steps with changed inputs returns exit code 2.
+  Status reports the reason for stale evidence, including incompatible older snapshots.
+- Snapshots compare working file bytes, tracked membership, nonignored new files, selected
+  Lean environment variables and the requested scope. For an automatic `check`, changing
+  the paths selected relative to `--base` can also invalidate the run. JSON records the
+  HEAD and index digest separately in `git_start`, `git_end` and `git_current`. Staging a
+  tracked edit without changing its contents or scope preserves the result.
+- The root files `AGENTS.md`, `AI_AGENT_GUIDE.md`, `CHANGELOG.md`, `FORK_DESIGN.md` and
+  `SOURCES.md` can change independently of the Lean checks. README files and nested
+  documentation remain inputs. Before confirming a completed `verify`, the helper reruns
+  both staged and unstaged Git whitespace checks, including on those root documents.
+  Snapshots cannot detect transient edits reverted between reads, local changes inside
+  ignored dependencies or every environment change. Rerun affected checks on stable
   final inputs. Status never authorizes skipping checks.
 
 `test_fidelity_dev.py`, `test_fidelity_impact.py` and `test_fidelity_checks.py` exercise the
