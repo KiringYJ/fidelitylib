@@ -273,6 +273,52 @@ API is faithful at the dependency boundary. Complete every caller migration and
 proof required by the selected scope. Keep the completed
 scope and deferred foundation distinct in the final report.
 
+### Incremental development and migration
+
+Use [`scripts/fidelity_dev.py`](scripts/fidelity_dev.py) from the repository root
+to plan and check Lean changes. See [local migration checks](scripts/README.md)
+for options and [CI](.github/CI.md#caches-and-hosted-runner-limits) for cache boundaries.
+On a cold checkout, seed the trusted cache with `python scripts/fidelity_main_cache.py`.
+Keep the warm Lake workspace across iterations.
+
+1. **Plan from the mathematical contract.** Apply the fidelity gate and inventory
+   callers, including implicit uses. Run `python scripts/fidelity_dev.py impact --json`
+   to estimate downstream reach. The default covers staged, unstaged and new
+   nonignored sources relative to `HEAD`. Use `--base <revision>` to include earlier
+   commits or pass explicit modules to plan before editing. Use overlapping
+   downstream sets to schedule related work while keeping independent changes
+   reviewable. Import edges alone cannot identify every semantic dependency.
+2. **Test the core first.** Start with a narrow strict build or run
+   `python scripts/fidelity_dev.py check Mathlib.Order.SetAccumulate --limit 2`,
+   substituting the selected module. Omit module names to check the changed set.
+   Review the scoped operator audit and applicable priority replay, then check
+   structurally different consumers and positive and negative regressions.
+   The limit controls automatic suggestions only. Add important consumers
+   explicitly, especially those importing the full library.
+3. **Overlap compilation with independent work.** Once the core API is stable,
+   run `python scripts/fidelity_dev.py build --background` for Mathlib or supply
+   specific modules for a narrower build. Coordinate one build owner per checkout.
+   While it runs, migrate independent callers, prepare tests or review proofs.
+   Use `python scripts/fidelity_dev.py status` and the reported log to investigate
+   errors as they appear. Avoid competing Lake builds in the same workspace.
+4. **Verify stable final inputs.** Keep narrow checks proportional to the change.
+   For cross-cutting migrations run `python scripts/fidelity_dev.py verify` once
+   the caller migration is complete. It runs the
+   [local check sequence](scripts/fidelity_checks.py)
+   including the broad refactor checks in step 6 below. Run the migration-specific
+   scans in step 7 and review proof dependencies separately. After a failure,
+   fix the cause and rerun verification, letting Lake reuse valid build outputs.
+
+`check`, `build` and `verify` accept `--background`. Launch success confirms startup
+only. For background verification inspect the result with
+`python scripts/fidelity_dev.py status --operation verify --json`.
+Match the run and scope, require `state` to be `passed` and `stale` to be false,
+and check for input changes the snapshots cannot detect, including transient
+edits and changes inside ignored dependencies. Rerun affected checks before
+claiming completion. Report local results separately from hosted CI at the
+tested SHA. Restored checkpoints, including partial builds, provide no proof
+that validation passed.
+
 ### Progressive audit coverage
 
 Keep repository-wide build, test, and lint requirements in force. Apply
@@ -319,8 +365,8 @@ For an explicitly authorized public-API canonicalization:
 5. Rename declarations when their mathematical category changes, not merely
    their typography. Keep established terminology primary and implementation
    class names out of the public mathematical language.
-6. During iteration, build the narrow affected modules with `--iofail`.
-   At the final source state, run `lake build --iofail`,
+6. Follow the [incremental workflow](#incremental-development-and-migration).
+   Final verification must cover `lake build --iofail`,
    `lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted`,
    `lake test`, `lake lint`, `lake --iofail exe lint-style`,
    `lake --iofail exe mk_all --check`, and `git diff --check` for a cross-cutting
@@ -406,7 +452,8 @@ lake build --iofail Mathlib.Import.Path
 lake build --iofail
 ```
 
-Use the narrow module build during iteration. `--iofail` makes informational
+Use the [incremental workflow](#incremental-development-and-migration) for
+focused checks and background builds. `--iofail` makes informational
 diagnostics and warnings fail the build. The [CI guide](.github/CI.md) lists the
 separate strict builds for the other libraries and repository tools. A full
 build is proportional to the scope and risk of the change; do not report it
