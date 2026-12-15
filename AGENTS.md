@@ -417,9 +417,34 @@ become available.
 
 ## Using API credits
 
-Use the workbench `openai-api-credits` skill for useful read-only migration
-and TODO work when its PowerShell runner is available. Select the model
-and reasoning effort with the active routing instructions.
+At the start of each substantive task, identify independent, read-only
+questions that can advance the authorized work. When the PowerShell runner
+is available and a useful question can be shared safely, send at least one
+through the `openai-api-credits` skill as soon as the evidence is ready.
+Do not wait for a local attempt to fail. Select the model and reasoning
+effort with the active routing instructions.
+
+Reassess after major discoveries, implementation milestones, failed checks
+and changes of approach. Run independent requests concurrently where useful
+and continue local work while they run. Use Lake build time for these
+tasks whenever possible.
+
+- Explore alternative proofs, weaker hypotheses and counterexamples.
+- Diagnose Lean errors and propose concrete proof or elaboration fixes.
+- Review mathematical fidelity and API design, check caller coverage and
+  design boundary tests for migrations and in-scope issues or TODOs.
+- Challenge consequential proof and design decisions independently.
+
+Send only the context needed for each question. Exclude secrets, private
+paths and confidential material. Share unpublished research only with
+explicit permission. Keep implementation, integration and verification
+with the parent. Preserve required independent reviews and local checks.
+
+Stop when the question is settled or further work is unlikely to help.
+Never pad prompts, repeat resolved work or start unrelated tasks to
+consume credits.
+
+### Execution and reporting
 
 State the question, requested deliverable and acceptance criteria in each
 prompt. Include the mathematical hypotheses, relevant Lean excerpts and
@@ -439,6 +464,12 @@ The subscription API grant covers Responses requests. The runner uses the
 saved ChatGPT CLI sign-in for a read-only run when the API reports
 `credit_balance_exhausted` or the key is absent. It surfaces other API errors.
 Desktop chat billing follows its own sign-in.
+
+For substantive tasks, report successful Responses API calls, recorded
+input and output token totals and which results helped. Distinguish
+incomplete responses, failures and CLI fallbacks. Mark missing usage as
+unknown. Never infer spend from token counts. If no API request was made,
+briefly explain why.
 
 ## Architecture
 
