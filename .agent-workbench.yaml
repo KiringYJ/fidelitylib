@@ -15,6 +15,16 @@ modules:
   - workflows
   - domains/research
 
+skill_packs:
+  - review
+  - lean
+  - math-research
+  - math-databases
+  - number-theory
+  - combinatorics
+  - algebra
+  - geometry-topology
+
 targets:
   guide: true
   claude: true
