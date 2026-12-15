@@ -49,12 +49,11 @@ lemma absNorm_differentIdeal : (differentIdeal ℤ 𝒪).absNorm = (discr K).nat
   have hMul : FractionalIdeal.dual ℤ ℚ (1 : FractionalIdeal 𝒪⁰ K) *
       (differentIdeal ℤ 𝒪 : FractionalIdeal 𝒪⁰ K) = 1 := by
     rw [coeIdeal_differentIdeal (K := ℚ), mul_inv_cancel₀]
-  have := FractionalIdeal.quotientEquiv (R := 𝒪) (K := K) 1 (differentIdeal ℤ 𝒪)
-    (FractionalIdeal.dual ℤ ℚ 1) 1 (by simpa only [one_mul] using hMul.symm)
-    FractionalIdeal.coeIdeal_le_one (FractionalIdeal.one_le_dual_one ℤ ℚ (L := K) (B := 𝒪))
-    one_ne_zero one_ne_zero
-  have := Nat.card_congr this.toEquiv
-  refine this.trans ?_
+  obtain ⟨e⟩ := FractionalIdeal.nonempty_quotientEquiv (R := 𝒪) (K := K)
+    (I := 1) (J := differentIdeal ℤ 𝒪) (I' := FractionalIdeal.dual ℤ ℚ 1) (J' := 1)
+    (by simpa only [one_mul] using hMul.symm)
+    (FractionalIdeal.one_le_dual_one ℤ ℚ (L := K) (B := 𝒪)) one_ne_zero one_ne_zero
+  refine (Nat.card_congr e.toEquiv).trans ?_
   rw [FractionalIdeal.coe_one]
   let b := integralBasis K
   let b' := (Algebra.traceForm ℚ K).dualBasis (traceForm_nondegenerate ℚ K) b

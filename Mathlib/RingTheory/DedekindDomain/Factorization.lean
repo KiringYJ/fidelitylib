@@ -42,6 +42,10 @@ prove some of its properties. If `I = 0`, we define `val_v(I) = 0`.
   maximal ideals of `R`.
 - `IsDedekindDomain.exists_sup_span_eq`: For all ideals `0 < I ≤ J`,
   there exists `a` such that `J = I + ⟨a⟩`.
+- `IsDedekindDomain.exists_add_spanSingleton_mul_eq_iff` characterizes when `a + (x)b = c`
+  has a solution in the fraction field, including zero fractional ideals.
+- `FractionalIdeal.quotientEquivOfMul` constructs a quotient equivalence for a given scalar.
+  `FractionalIdeal.nonempty_quotientEquiv` proves existence without selecting a map.
 - `Ideal.map_algebraMap_eq_finsetProd_pow`: if `p` is a maximal ideal, then the lift of `p`
   in an extension is the product of the primes over `p` to the power the ramification index.
 
@@ -724,100 +728,150 @@ lemma IsDedekindDomain.exists_add_spanSingleton_mul_eq
     simp_rw [← FractionalIdeal.coeIdeal_span_singleton, ← FractionalIdeal.coeIdeal_mul,
       ← hx, ← FractionalIdeal.coeIdeal_sup]
 
+/-- The exact solvability criterion for `a + (x)b = c`. When `a = c` we can take zero.
+For a strict inclusion we need `b ≠ 0`, and when `a = 0` the quotient must be principal. -/
+lemma IsDedekindDomain.exists_add_spanSingleton_mul_eq_iff
+    {a b c : FractionalIdeal R⁰ K} :
+    (∃ x : K, a + FractionalIdeal.spanSingleton R⁰ x * b = c) ↔
+      a ≤ c ∧ (a = c ∨ ∃ _hb : b ≠ 0, a ≠ 0 ∨ (c * b⁻¹).coeToSubmodule.IsPrincipal) := by
+  constructor
+  · rintro ⟨x, hx⟩
+    refine ⟨?_, ?_⟩
+    · rw [← hx, ← FractionalIdeal.sup_eq_add]
+      exact le_sup_left
+    by_cases e : a = c
+    · exact Or.inl e
+    have hb : b ≠ 0 := by
+      rintro rfl
+      exact e (by simpa using hx)
+    refine Or.inr ⟨hb, ?_⟩
+    by_cases ha : a = 0
+    · right
+      apply (FractionalIdeal.isPrincipal_iff _).mpr
+      exact ⟨x, by rw [← hx, ha, zero_add, mul_assoc, mul_inv_cancel₀, mul_one]⟩
+    exact Or.inl ha
+  · rintro ⟨hac, e | ⟨hb, h⟩⟩
+    · exact ⟨0, by simp [e]⟩
+    by_cases ha : a = 0
+    · obtain ⟨x, hx⟩ := (FractionalIdeal.isPrincipal_iff _).mp (h.resolve_left (not_not.mpr ha))
+      exact ⟨x, by rw [ha, zero_add, ← hx, mul_assoc, inv_mul_cancel₀, mul_one]⟩
+    exact IsDedekindDomain.exists_add_spanSingleton_mul_eq hac ha hb
+
 namespace FractionalIdeal
 
-/-- `c.divMod b a` (i.e. `c / b mod a`) is an arbitrary `x` such that `c = bx + a`.
-This is zero if the above is not possible, i.e. when `a = 0` or `b = 0` or `¬ a ≤ c`. -/
-noncomputable
-def divMod (c b a : FractionalIdeal R⁰ K) : K :=
-  letI := Classical.propDecidable
-  if h : a ≤ c ∧ a ≠ 0 ∧ b ≠ 0 then
-    (IsDedekindDomain.exists_add_spanSingleton_mul_eq h.1 h.2.1 h.2.2).choose else 0
+variable {I J I' J' : FractionalIdeal R⁰ K}
 
+omit [IsDedekindDomain R] in
+/-- The image equation ensures that multiplication by `x` sends `I` into `I'`. -/
+lemma mul_mem_of_add_spanSingleton_mul_eq {x z : K}
+    (hx : J' + spanSingleton R⁰ x * I = I') (hz : z ∈ I) : x * z ∈ I' :=
+  hx.le (Submodule.mem_sup_right (mem_singleton_mul.mpr ⟨z, hz, rfl⟩))
 
-lemma divMod_spec
-    {a b c : FractionalIdeal R⁰ K} (hac : a ≤ c) (ha : a ≠ 0) (hb : b ≠ 0) :
-    a + spanSingleton R⁰ (c.divMod b a) * b = c := by
-  rw [divMod, dite_eq_left ⟨hac, ha, hb⟩]
-  exact (IsDedekindDomain.exists_add_spanSingleton_mul_eq hac ha hb).choose_spec
+/-- The preimage of `J'` in `I` under multiplication by `x` is precisely `J`.
+When `I' = 0`, cross multiplication alone puts no constraint on the source quotient. -/
+lemma mul_mem_iff_of_add_spanSingleton_mul_eq {x z : K} (H : I * J' = I' * J)
+    (hx : J' + spanSingleton R⁰ x * I = I') (h₀ : I' = 0 → J = I) (hz : z ∈ I) :
+    x * z ∈ J' ↔ z ∈ J := by
+  by_cases ht : J' = I'
+  · have hs : J = I := by
+      by_cases h : I' = 0
+      · exact h₀ h
+      rw [ht] at H
+      exact (mul_left_injective₀ h (H.trans (mul_comm _ _))).symm
+    rw [ht, hs]
+    exact iff_of_true (mul_mem_of_add_spanSingleton_mul_eq hx hz) hz
+  have hi : I' ≠ 0 := by
+    intro h
+    apply ht
+    have hle : J' ≤ I' := le_sup_left.trans hx.le
+    simpa [h] using hle
+  have hne : x ≠ 0 := by
+    rintro rfl
+    exact ht (by simpa using hx)
+  have he : J' ⊓ spanSingleton R⁰ x * I = spanSingleton R⁰ x * J := by
+    have t := FractionalIdeal.sup_mul_inf J' (spanSingleton R⁰ x * I)
+    rwa [sup_eq_add, hx, mul_left_comm, mul_comm J' I, H, mul_comm I' J, ← mul_assoc,
+      (mul_left_injective₀ hi).eq_iff] at t
+  constructor
+  · intro hp
+    have hm : x * z ∈ J' ⊓ spanSingleton R⁰ x * I :=
+      ⟨hp, mem_singleton_mul.mpr ⟨z, hz, rfl⟩⟩
+    rw [he, mem_singleton_mul] at hm
+    obtain ⟨w, hw, hwz⟩ := hm
+    rwa [mul_left_cancel₀ hne hwz]
+  · intro hj
+    have hm : x * z ∈ spanSingleton R⁰ x * J := mem_singleton_mul.mpr ⟨z, hj, rfl⟩
+    rw [← he] at hm
+    exact hm.1
 
-@[simp]
-lemma divMod_zero_left {I J : FractionalIdeal R⁰ K} : I.divMod 0 J = 0 := by
-  simp [divMod]
-
-@[simp]
-lemma divMod_zero_right {I J : FractionalIdeal R⁰ K} : I.divMod J 0 = 0 := by
-  simp [divMod]
-
-@[simp]
-lemma zero_divMod {I J : FractionalIdeal R⁰ K} :
-    (0 : FractionalIdeal R⁰ K).divMod I J = 0 := by
-  simp [divMod, ← and_assoc]
-
-lemma divMod_zero_of_not_le {a b c : FractionalIdeal R⁰ K} (hac : ¬ a ≤ c) :
-    c.divMod b a = 0 := by
-  simp [divMod, hac]
-
-/-- Let `I J I' J'` be nonzero fractional ideals in a Dedekind domain with `J ≤ I` and `J' ≤ I'`.
-If `I/J = I'/J'` in the group of fractional ideals (i.e. `I * J' = I' * J`),
-then `I/J ≃ I'/J'` as quotient `R`-modules. -/
-noncomputable
-def quotientEquiv (I J I' J' : FractionalIdeal R⁰ K)
-    (H : I * J' = I' * J) (h : J ≤ I) (h' : J' ≤ I') (hJ' : J' ≠ 0) (hI : I ≠ 0) :
+/-- Multiplication by the specified scalar `x` induces an equivalence from `I/J` to `I'/J'`.
+The image equation implies `J' ≤ I'`. Cross multiplication then gives `J ≤ I` by cancellation
+if `I' ≠ 0`. If `I' = 0`, the source quotient must also vanish, as required by `h₀`.
+Different witnesses can give different equivalences, see `quotientEquivOfMul_eq_iff`. -/
+noncomputable def quotientEquivOfMul (x : K) (H : I * J' = I' * J)
+    (hx : J' + spanSingleton R⁰ x * I = I') (h₀ : I' = 0 → J = I) :
     (I ⧸ J.coeToSubmodule.comap I.coeToSubmodule.subtype) ≃ₗ[R]
       I' ⧸ J'.coeToSubmodule.comap I'.coeToSubmodule.subtype := by
-  haveI : J' ⊓ spanSingleton R⁰ (I'.divMod I J') * I = spanSingleton R⁰ (I'.divMod I J') * J := by
-    have := FractionalIdeal.sup_mul_inf J' (spanSingleton R⁰ (I'.divMod I J') * I)
-    rwa [FractionalIdeal.sup_eq_add, divMod_spec h' hJ' hI, mul_left_comm, mul_comm J' I, H,
-      mul_comm I' J, ← mul_assoc, (mul_left_injective₀ _).eq_iff] at this
-    rintro rfl
-    exact hJ' (by simpa using h')
-  refine .ofBijective (Submodule.mapQ _ _ (LinearMap.restrict
-    (Algebra.lsmul R _ _ (I'.divMod I J')) ?_) ?_) ⟨?_, ?_⟩
-  · intro x hx
-    refine (divMod_spec h' hJ' hI).le ?_
-    exact Submodule.mem_sup_right (mul_mem_mul (mem_spanSingleton_self _ _) hx)
-  · rw [← Submodule.comap_comp, LinearMap.subtype_comp_restrict, LinearMap.domRestrict,
-      Submodule.comap_comp]
-    refine Submodule.comap_mono ?_
-    intro x hx
-    refine (Submodule.mem_inf.mp (this.ge ?_)).1
-    simp only [Algebra.lsmul_coe, smul_eq_mul]
-    exact mul_mem_mul (mem_spanSingleton_self _ _) hx
-  · rw [← LinearMap.ker_eq_bot, Submodule.mapQ, Submodule.ker_liftQ,
-      LinearMap.ker_comp, Submodule.ker_mkQ, ← Submodule.comap_comp,
-      LinearMap.subtype_comp_restrict, ← le_bot_iff, Submodule.map_le_iff_le_comap,
-      Submodule.comap_bot, Submodule.ker_mkQ, LinearMap.domRestrict,
-      Submodule.comap_comp, ← Submodule.map_le_iff_le_comap,
-      Submodule.map_comap_eq, Submodule.range_subtype]
-    by_cases H' : I'.divMod I J' = 0
-    · obtain rfl : J' = I' := by simpa [H'] using divMod_spec h' hJ' hI
-      obtain rfl : I = J := mul_left_injective₀ hJ' (H.trans (mul_comm _ _))
-      exact inf_le_left
-    have hd : IsUnit (spanSingleton R⁰ (I'.divMod I J')) := isUnit_spanSingleton_iff.mpr H'
-    rw [← inv_mul_eq_iff_eq_mul₀ (ha := hd), mul_inf₀ (zero_le _), inv_mul_cancel_left₀] at this
-    rw [← this, inf_comm, coe_inf]
-    refine inf_le_inf ?_ le_rfl
-    intro x hx
-    rw [spanSingleton_inv]
-    convert! mul_mem_mul (mem_spanSingleton_self _ _) hx
-    simp
-  · have H : Submodule.map (Algebra.lsmul R R K (I'.divMod I J')) ↑I =
-        (spanSingleton R⁰ (I'.divMod I J') * I) := by
-      ext x
-      simp [Submodule.mem_span_singleton_mul]
-    rw [← LinearMap.range_eq_top, Submodule.mapQ, Submodule.range_liftQ,
-      LinearMap.range_comp, LinearMap.restrict, LinearMap.range_codRestrict,
-      LinearMap.range_domRestrict, ← top_le_iff, H,
-      ← LinearMap.range_eq_top.mpr (Submodule.mkQ_surjective _),
-      ← Submodule.map_top, Submodule.map_le_iff_le_comap, Submodule.comap_map_eq, Submodule.ker_mkQ,
-      ← Submodule.map_le_map_iff_of_injective I'.coeToSubmodule.injective_subtype,
-      Submodule.map_top, Submodule.map_sup,
-      Submodule.map_comap_eq, Submodule.map_comap_eq, Submodule.range_subtype, sup_comm,
-      inf_eq_right.mpr, inf_eq_right.mpr]
-    · exact le_trans (divMod_spec h' hJ' hI).ge (by simp)
-    · exact le_trans (by simp) (divMod_spec h' hJ' hI).le
-    · exact h'
+  let f : I.coeToSubmodule →ₗ[R] I'.coeToSubmodule :=
+    (Algebra.lsmul R R K x).restrict fun _ hz ↦ mul_mem_of_add_spanSingleton_mul_eq hx hz
+  refine .ofBijective (Submodule.mapQ _ _ f ?_) ⟨?_, ?_⟩
+  · exact fun z hz ↦ (mul_mem_iff_of_add_spanSingleton_mul_eq H hx h₀ z.property).mpr hz
+  · intro a b e
+    obtain ⟨z, rfl⟩ := Submodule.Quotient.mk_surjective _ a
+    obtain ⟨w, rfl⟩ := Submodule.Quotient.mk_surjective _ b
+    erw [Submodule.mapQ_apply, Submodule.mapQ_apply, Submodule.Quotient.eq] at e
+    rw [Submodule.Quotient.eq]
+    apply (mul_mem_iff_of_add_spanSingleton_mul_eq H hx h₀ (z - w).property).mp
+    change x * (z.val - w.val) ∈ J'
+    rw [mul_sub]
+    exact e
+  · intro a
+    obtain ⟨z, rfl⟩ := Submodule.Quotient.mk_surjective _ a
+    obtain ⟨u, hu, v, hv, he⟩ := (mem_add _ _ _).mp (hx.ge z.property)
+    obtain ⟨w, hw, rfl⟩ := mem_singleton_mul.mp hv
+    refine ⟨Submodule.Quotient.mk ⟨w, hw⟩, ?_⟩
+    symm
+    erw [Submodule.mapQ_apply, Submodule.Quotient.eq]
+    change z.val - x * w ∈ J'
+    rwa [← he, add_sub_cancel_right]
+
+/-- On representatives the equivalence is multiplication by the supplied witness. -/
+@[simp]
+lemma quotientEquivOfMul_apply_mk (x : K) (H : I * J' = I' * J)
+    (hx : J' + spanSingleton R⁰ x * I = I') (h₀ : I' = 0 → J = I) (z : I.coeToSubmodule) :
+    quotientEquivOfMul x H hx h₀ (Submodule.Quotient.mk z) =
+      Submodule.Quotient.mk (⟨x * z.val, mul_mem_of_add_spanSingleton_mul_eq hx z.property⟩ :
+        I'.coeToSubmodule) := rfl
+
+/-- Two witnesses induce the same equivalence exactly when their difference sends `I` into `J'`. -/
+lemma quotientEquivOfMul_eq_iff {x y : K} (H : I * J' = I' * J)
+    (hx : J' + spanSingleton R⁰ x * I = I') (hy : J' + spanSingleton R⁰ y * I = I')
+    (h₀ : I' = 0 → J = I) :
+    quotientEquivOfMul x H hx h₀ = quotientEquivOfMul y H hy h₀ ↔
+      spanSingleton R⁰ (x - y) * I ≤ J' := by
+  rw [spanSingleton_mul_le_iff]
+  constructor
+  · intro e z hz
+    have he := DFunLike.congr_fun e (Submodule.Quotient.mk (⟨z, hz⟩ : I.coeToSubmodule))
+    rw [quotientEquivOfMul_apply_mk, quotientEquivOfMul_apply_mk, Submodule.Quotient.eq] at he
+    rw [sub_mul]
+    exact he
+  · intro he
+    apply LinearEquiv.ext
+    intro q
+    obtain ⟨z, rfl⟩ := Submodule.Quotient.mk_surjective _ q
+    rw [quotientEquivOfMul_apply_mk, quotientEquivOfMul_apply_mk, Submodule.Quotient.eq]
+    change x * z.val - y * z.val ∈ J'
+    rw [← sub_mul]
+    exact he _ z.property
+
+/-- Equal ratios of nonzero fractional ideals give isomorphic quotient modules.
+Use `quotientEquivOfMul` to specify the action on representatives. -/
+lemma nonempty_quotientEquiv (H : I * J' = I' * J) (h' : J' ≤ I') (hJ' : J' ≠ 0) (hI : I ≠ 0) :
+    Nonempty ((I ⧸ J.coeToSubmodule.comap I.coeToSubmodule.subtype) ≃ₗ[R]
+      I' ⧸ J'.coeToSubmodule.comap I'.coeToSubmodule.subtype) := by
+  obtain ⟨x, hx⟩ := IsDedekindDomain.exists_add_spanSingleton_mul_eq h' hJ' hI
+  exact ⟨quotientEquivOfMul x H hx fun e ↦ (hJ' (by simpa [e] using h')).elim⟩
 
 end FractionalIdeal
 
