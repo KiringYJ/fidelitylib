@@ -19,10 +19,19 @@ Workflow policy, source hygiene, and workflow linting give feedback separately
 from the full Lean build. After workflow policy passes, **Build Mathlib** runs:
 
 ```shell
+lake env python3 -B scripts/test_archive_imports.py
+lake env lean --run scripts/check_archive_imports.lean
 lake --iofail exe cache get --cache-from=master,legacy
 lake --iofail exe mk_all --check
 lake build --iofail
 ```
+
+The [Archive boundary](../FORK_DESIGN.md#mathematical-scope-and-placement) check
+starts at `Mathlib` and every source under `Mathlib/`, including files missing
+from the generated root. It resolves Lean headers through the Lake source search
+path and follows all imports across packages, including private and meta imports.
+A path to `Archive` or any of its submodules fails the job with the complete chain.
+Missing sources and header errors also fail the check. Archive may import Mathlib.
 
 **Build, tests and linters** receives that build and runs the following checks.
 

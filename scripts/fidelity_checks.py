@@ -78,6 +78,8 @@ def verify_steps() -> list[Step]:
         ("workflow-policy", [*PYTHON, "scripts/check_fidelity_workflows.py"]),
         ("fidelity-tool-tests", suite("test_fidelity_*.py")),
         ("priority-gate-tests", suite("test_priority_independence_gate.py")),
+        ("archive-import-tests", [*LAKE, "env", *PYTHON, "scripts/test_archive_imports.py"]),
+        ("archive-imports", [*LAKE, "env", "lean", "--run", "scripts/check_archive_imports.lean"]),
         ("generated-imports", [*LAKE, "--iofail", "exe", "mk_all", "--check"]),
         ("build-mathlib", [*LAKE, "build", "--iofail"]),
         ("build-libraries", [

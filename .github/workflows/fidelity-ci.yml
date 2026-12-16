@@ -100,6 +100,12 @@ jobs:
             fidelity-lake-v3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
             fidelity-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
 
+      - name: Test the Archive import checker
+        run: lake env python3 -B scripts/test_archive_imports.py
+
+      - name: Check the Archive import boundary
+        run: lake env lean --run scripts/check_archive_imports.lean
+
       - name: Fetch available upstream artifacts
         run: lake --iofail exe cache get --cache-from=master,legacy
 
