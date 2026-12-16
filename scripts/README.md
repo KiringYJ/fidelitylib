@@ -95,6 +95,14 @@ file used by the library's own linters.
   Other subcommands to automate git-related actions may be added in the future.
 
 **Analyzing Mathlib's import structure**
+- `check_archive_imports.lean` follows imports from `Mathlib.lean` and every module under
+  `Mathlib/`, including private imports and paths through other packages. It reports the
+  import chain if it reaches `Archive` or cannot read a required header.
+  Run `lake env lean --run scripts/check_archive_imports.lean` from the repository root.
+- `test_archive_imports.py` tests the checker on temporary Lean projects with direct and
+  transitive imports, permitted imports, missing sources and malformed headers.
+  Run `lake env python3 -B scripts/test_archive_imports.py`.
+
 - `unused_in_pole.sh` (followed by an optional `<target>`, defaulting to `Mathlib`)
   calls `lake exe pole --loc --to <target>` to compute the longest
   pole to a given target module, and then feeds this into
