@@ -180,10 +180,10 @@ remain live. Lake decides which build outputs to refresh. The JSON status report
   `STEP_MODULES` when a test suite starts loading additional Lean modules. Lake setup files
   identify transitive imports. Keys cover source and compiled bytes including private parts.
   Missing module evidence forces fresh work. External Lean search paths disable reuse.
-- Companion operator audits rediscover the current modules, reuse disjoint successful groups
-  and check new modules separately. A group with changed inputs runs again. Only import
-  collisions trigger splitting. The verification log lists the current batch report paths
-  and hit counts. Old log files outside that list do not establish coverage.
+- Companion operator audits rediscover the current modules and check a separate receipt for
+  each one. A changed module or dependency invalidates the affected reports. The current
+  coverage manifest lists the exact targets, report hashes and reuse decisions. Old log
+  files outside that manifest do not establish coverage.
 - Priority replay always checks the live inventory. Unchanged targets can reuse native
   reports from `.lake/priority-independence` after checking their hashes, handoffs and input
   fingerprints. The log identifies each reused report. Strict certification still runs the
@@ -193,8 +193,8 @@ remain live. Lake decides which build outputs to refresh. The JSON status report
   the affected step. Treat local evidence as trusted workspace data. Never import it from
   another checkout or use it as hosted CI evidence.
 
-`test_fidelity_reuse.py`, `test_fidelity_operator_groups.py` and `test_fidelity_replay_cache.py`
-cover invalidation, batch membership and replay evidence in the offline suite.
+`test_fidelity_reuse.py`, `test_fidelity_operator_modules.py` and `test_fidelity_replay_cache.py`
+cover invalidation, module isolation and replay evidence in the offline suite.
 
 `test_fidelity_dev.py`, `test_fidelity_impact.py` and `test_fidelity_checks.py` exercise the
 runner, dependency planning and check selection. Run them with the offline tool suite:
@@ -353,11 +353,14 @@ to module `Foo.Bar` (no `srcDir` indirection).
   lists source references to retired operators with their file and line numbers.
   Run `python scripts/operator_fidelity_source_inventory.py` from the repository root.
   The elaborated operator audit classifies the mathematical and proof dependencies.
-- `operator_fidelity_packages.py`
-  runs the semantic and proof audits for Archive, Counterexamples, Wanted, MathlibTest,
-  and FidelityTest.
-  Run `python scripts/operator_fidelity_packages.py` after building those targets. The reports
-  are saved under `.lake/operator-fidelity-packages`.
+- `operator_fidelity_packages.py` and `operator-fidelity-module.lean`
+  run the semantic and proof audits for Archive, Counterexamples, Wanted, MathlibTest,
+  and FidelityTest. Run `python -B scripts/operator_fidelity_packages.py` after building those
+  targets. Use `--jobs N` to limit concurrent processes. The default uses at most six locally
+  and two in CI. Reports and `coverage.json` live under `.lake/operator-fidelity-packages`.
+  To build and audit one module, run
+  `lake build --iofail +MathlibTest.Attribute.ToAdditive.Basic:operatorFidelity`.
+  This fresh check writes its proof report to `.lake/build/operator-fidelity/<module>.log`.
 - `priority_independence_inventory.lean`
   enumerates tracked Lean inputs and their Lake or standalone invocation contexts.
   Run `python3 -B scripts/priority_independence_audit.py --inventory-only`.

@@ -113,13 +113,23 @@ de Bruijn index range under one more binder. The audit checks the three official
 
 After building the companion packages, Fidelity CI runs
 `python3 scripts/operator_fidelity_packages.py` to audit `Archive`,
-`Counterexamples`, `Wanted`, `MathlibTest`, and `FidelityTest`. Each audit also checks the Mathlib
-declarations referenced by that package and a second layer referenced by those declarations.
-Dependencies beyond these two layers undergo the usual transitive traversal. The script obtains
-the native checker from `lake --json query operatorFidelityPlugin`. A failed package
-audit fails the CI job. To reproduce the check locally, build those targets and
-run the same script from the repository root. The deliberate negative fixture
-runs in its own regression target. See the
+`Counterexamples`, `Wanted`, `MathlibTest`, and `FidelityTest`. Each worker imports one
+compiled module and the checker with private data enabled. Independent test declarations
+can therefore share names. The checker uses the target module's kernel declaration list,
+including generated declarations, and adds two layers of referenced Mathlib declarations.
+Dependencies beyond these layers undergo the usual transitive traversal. If the only
+findings are incomplete traversals of support declarations with no missing constants,
+the checker expands the joint audit by two more layers in the same environment. It
+checks every original root again. A violation, incomplete owner traversal, missing
+dependency or incomplete expanded audit fails the check.
+
+Lake builds the native `operator-fidelity-module` executable once. The script checks the
+receipt for every discovered module, including import roots with no declarations. A failed
+worker or missing receipt fails the job. The deliberate negative fixture and the full Mathlib
+gate run in their own targets. The script writes individual proof reports and a coverage
+manifest under `.lake/operator-fidelity-packages`. Use the same command after building the
+companions locally, or `lake build --iofail +MathlibTest.Simps:operatorFidelity` for a
+single fresh check. See the
 [audit implementation](../Mathlib/Tactic/Linter/OperatorFidelity.lean) for
 the current retired operators and report commands.
 

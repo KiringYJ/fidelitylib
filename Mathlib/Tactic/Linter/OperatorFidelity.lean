@@ -2981,12 +2981,15 @@ private structure ScopeAuditReport where
   failures : Array MessageData
   uses : Array DeclarationProofUse
   incomplete : Bool
+  /-- Only incomplete support declarations can benefit from a larger joint audit. -/
+  expandable : Bool
 
 private def auditBlock (declarations : Array Name) (coveredProofs coveredDefinitions : NameSet)
-    (reportProofs : Bool) : MetaM ScopeAuditReport := do
+    (reportProofs : Bool) (support : NameSet) : MetaM ScopeAuditReport := do
   let mut failures : Array MessageData := #[]
   let mut uses : Array DeclarationProofUse := #[]
   let mut incomplete := false
+  let mut expandable := true
   let mut dependencyCache : DependencyCache := {}
   for declaration in declarations do
     let result ← withFreshCache <|
@@ -2997,6 +3000,8 @@ private def auditBlock (declarations : Array Name) (coveredProofs coveredDefinit
       for use in result.proofUses do
         uses := uses.push { use with declaration }
     if result.hasActionableFinding then
+      expandable := expandable && support.contains declaration && result.incomplete &&
+        result.statementRoots.isEmpty && result.dataRoots.isEmpty && result.unavailableConstants.isEmpty
       let mut parts : Array MessageData := #[m!"{.ofConstName declaration}"]
       if result.incomplete then
         parts := parts.push (match result.incompleteReason with
@@ -3013,35 +3018,42 @@ private def auditBlock (declarations : Array Name) (coveredProofs coveredDefinit
       unless result.dataRoots.isEmpty do
         parts := parts.push (rootsMessage "data" result.dataRoots)
       failures := failures.push <| MessageData.joinSep parts.toList ": "
-  return { failures, uses, incomplete }
+  return { failures, uses, incomplete, expandable }
 
-private def enforceSemanticAudit (declarations : Array Name) (reportProofs : Bool := false) :
-    CommandElabM Unit := do
+private def runSemanticAudit (declarations : Array Name) (reportProofs : Bool)
+    (support : NameSet := {}) : CommandElabM (Array ScopeAuditReport) := do
   let env ← getEnv
   let coveredProofs := coverProofs env declarations
   let coveredDefinitions := coverDefinitions env declarations
   -- Each block gets its own Meta state and dependency cache. All blocks share the
   -- full coverage sets so that auditing a definition never depends on partition order.
-  let reports ← if declarations.size < 2048 then
-      let result ← liftTermElabM <|
-        auditBlock declarations coveredProofs coveredDefinitions reportProofs
-      pure #[result]
-    else do
-      let blockSize := Nat.shiftRight (declarations.size + 7) 3
-      let tasks ← (Array.range 8).mapM fun index => do
-        let start := index * blockSize
-        let declarations := declarations.extract start (start + blockSize)
-        let run ← Command.wrapAsync (fun () =>
-          liftTermElabM <| auditBlock declarations coveredProofs coveredDefinitions reportProofs)
-            (← read).cancelTk?
-        EIO.asTask (run ())
-      tasks.mapM fun task => MonadExcept.ofExcept task.get
+  if declarations.size < 2048 then
+    let result ← liftTermElabM <|
+      auditBlock declarations coveredProofs coveredDefinitions reportProofs support
+    pure #[result]
+  else
+    let blockSize := Nat.shiftRight (declarations.size + 7) 3
+    let tasks ← (Array.range 8).mapM fun index => do
+      let start := index * blockSize
+      let declarations := declarations.extract start (start + blockSize)
+      let run ← Command.wrapAsync (fun () =>
+        liftTermElabM <| auditBlock declarations coveredProofs coveredDefinitions reportProofs support)
+          (← read).cancelTk?
+      EIO.asTask (run ())
+    tasks.mapM fun task => MonadExcept.ofExcept task.get
+
+private def checkReports (reports : Array ScopeAuditReport) (reportProofs : Bool) :
+    CommandElabM Unit := do
   if reportProofs then
     logProofUses (reports.flatMap (·.uses)) (reports.any (·.incomplete))
   let failures := reports.flatMap (·.failures)
   unless failures.isEmpty do
     throwError m!"Operator-fidelity semantic audit failed:{Format.line}
       {MessageData.joinSep failures.toList Format.line}"
+
+private def enforceSemanticAudit (declarations : Array Name) (reportProofs : Bool := false) :
+    CommandElabM Unit := do
+  checkReports (← runSemanticAudit declarations reportProofs) reportProofs
 
 /-- Report proof-only operator dependencies in the current module. -/
 syntax (name := operatorFidelityProofReport) "#operator_fidelity_proofs" : command
@@ -3088,6 +3100,30 @@ private def addPackageSupport (env : Environment) (owners : Array Name) (support
           result := result.push ref
     frontier := next
   return result
+
+/-- Audit the kernel declarations of exactly one imported module with Mathlib support.
+The caller must load private data. Return the owner and total counts only
+after a complete traversal, including the proof dependency report. -/
+public def auditImportedModule (target : Name) : CommandElabM (Nat × Nat) := do
+  let env ← getEnv
+  if env.header.isModule then
+    throwError "The module audit requires a private import environment"
+  let some idx := env.getModuleIdx? target | throwError "Missing audit target {target}"
+  let owners := env.header.moduleData[idx]!.constNames
+  let declarations ← liftCoreM (addPackageSupport env owners `Mathlib)
+  let support := (declarations.extract owners.size declarations.size).foldl
+    (init := ({} : NameSet)) fun names n => names.insert n
+  let reports ← runSemanticAudit declarations true support
+  if reports.any (·.incomplete) && reports.all (·.expandable) then
+    -- A projection such as divByMonic can reach a recursive producer just beyond the
+    -- frontier. Check that producer in its own right, together with every original root.
+    -- No failed owner or concrete violation can take this branch.
+    let expanded ← liftCoreM (addPackageSupport env declarations `Mathlib)
+    if expanded.size > declarations.size then
+      enforceSemanticAudit expanded true
+      return (owners.size, expanded.size)
+  checkReports reports true
+  return (owners.size, declarations.size)
 
 private def getScopeDeclarations (project : Name) : CoreM (Array Name) :=
   if project == `all then Batteries.Tactic.Lint.getAllDecls

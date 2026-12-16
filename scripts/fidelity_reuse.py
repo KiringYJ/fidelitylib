@@ -109,7 +109,19 @@ def context(excluded: set[str]) -> str:
             continue
         if path.suffix != ".lean" or path.parts[0] in ("scripts", ".github") or path.name == "lakefile.lean":
             paths.add(ROOT / path)
-    return digest([tools, [(str(p), file_digest(p)) for p in sorted(paths, key=str)]])
+    return digest([tools, input_files(paths)])
+
+
+def input_files(paths: set[Path]) -> list[tuple[str, str | None]]:
+    """Git still lists tracked deletions before staging. Distinguish them from empty files."""
+    files = []
+    for path in sorted(paths, key=str):
+        try:
+            checksum = file_digest(path)
+        except FileNotFoundError:
+            checksum = None
+        files.append((str(path), checksum))
+    return files
 
 
 @cache

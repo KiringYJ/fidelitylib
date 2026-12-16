@@ -56,6 +56,17 @@ class VerificationTests(unittest.TestCase):
         self.assertFalse(self.verify(command="stricter"))
         self.assertFalse(self.verify(command="stricter", basis="new configuration"))
 
+    def test_tracked_deletion_is_distinct_from_empty_and_unlisted(self):
+        script = self.root / "test.py"
+        script.touch()
+        original = reuse.input_files({script})
+        script.unlink()
+        removed = reuse.input_files({script})
+        self.assertNotEqual(removed, original)
+        self.assertNotEqual(removed, reuse.input_files(set()))
+        script.touch()
+        self.assertEqual(reuse.input_files({script}), original)
+
     def test_transient_search_path_and_tool_replacement(self):
         directory = self.root / "tools"
         directory.mkdir()

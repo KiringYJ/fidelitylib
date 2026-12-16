@@ -1,26 +1,27 @@
 #!/usr/bin/env python3
-"""Run ownership-scoped operator audits on built Lean packages."""
+"""Audit built companion modules in separate Lean environments."""
 
 from __future__ import annotations
 
 import argparse
-import base64
-from collections.abc import Callable
-from dataclasses import dataclass, field
-import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
+
+sys.dont_write_bytecode = True
+
+from fidelity_reuse import digest, file_digest, load_cache, module_key, save_cache
 
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST_PACKAGES = ("MathlibTest", "FidelityTest")
 PACKAGES = ("Archive", "Counterexamples", "Wanted", *TEST_PACKAGES)
 AUDITOR = "Mathlib.Tactic.Linter.OperatorFidelity"
-PARTITION_SCHEMA = "operator-fidelity-batches-v1"
 TEST_EXCLUSIONS = {
     # Deliberate retired operations checked by the linter's negative regression fixture.
     "FidelityTest.Linter.OperatorFidelity",
@@ -29,166 +30,123 @@ TEST_EXCLUSIONS = {
 }
 
 
-Modules = tuple[str, ...]
-
-
-def saved_batches(package: str, payload: dict | None) -> dict[Modules, dict]:
-    """Read a successful partition, treating malformed or overlapping groups as a miss."""
-    batches = payload.get("batches") if payload else None
-    if not isinstance(batches, list):
-        return {}
-    seen: set[str] = set()
-    result: dict[Modules, dict] = {}
-    for batch in batches:
-        modules = batch.get("modules") if isinstance(batch, dict) else None
-        if not isinstance(modules, list) or not modules:
-            return {}
-        for module in modules:
-            if not isinstance(module, str) or module in seen:
-                return {}
-            if package in TEST_PACKAGES and not module.startswith(f"{package}."):
-                return {}
-            if package not in TEST_PACKAGES and module != package:
-                return {}
-            seen.add(module)
-        result[tuple(modules)] = batch
-    return result
-
-
-def plan_batches(modules: Modules, previous: dict[Modules, dict]) -> list[Modules]:
-    """Retain old groups where possible and put newly discovered modules in their own group."""
-    remaining = set(modules)
-    groups = []
-    for old_group in previous:
-        current = tuple(module for module in old_group if module in remaining)
-        if current:
-            groups.append(current)
-            remaining.difference_update(current)
-    if remaining:
-        groups.append(tuple(module for module in modules if module in remaining))
-    return groups
+def discover(package: str) -> list[str]:
+    """Test libraries use submodule globs. The other companions also have import roots."""
+    sources = sorted((ROOT / package).rglob("*.lean"))
+    if package not in TEST_PACKAGES:
+        sources.insert(0, ROOT / f"{package}.lean")
+    modules = []
+    for source in sources:
+        parts = source.relative_to(ROOT).with_suffix("").parts
+        if not source.is_file() or any("." in part for part in parts):
+            raise ValueError(f"Missing or ambiguous module source: {source}")
+        name = ".".join(parts)
+        if name not in TEST_EXCLUSIONS:
+            modules.append(name)
+    if not modules:
+        raise ValueError(f"No {package} source modules found.")
+    return modules
 
 
 def atomic_write(path: Path, payload: bytes) -> None:
-    temp = None
-    try:
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-            temp = Path(stream.name)
-            stream.write(payload)
-        temp.replace(path)
-    finally:
-        if temp is not None:
-            temp.unlink(missing_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        stream.write(payload)
+    Path(stream.name).replace(path)
 
 
-def is_import_collision(source: Path, output: bytes) -> bool:
-    # A collision aborts import processing at the header. Keep every other failure fatal,
-    # including an unsuccessful command that also printed a collision diagnostic.
-    path = "|".join(map(re.escape, {str(source), source.as_posix()}))
-    pattern = re.compile(
-        rf"(?:{path}):1:0: error: import \S+ failed, environment already contains '.+' from \S+"
-    )
-    lines = output.decode("utf-8", errors="replace").strip().splitlines()
-    return bool(lines) and all(pattern.fullmatch(line) for line in lines)
+def worker_environment() -> tuple[Path, dict[str, str]]:
+    """Build one native checker and obtain the Lake search paths once for all workers."""
+    subprocess.run(["lake", "build", "--iofail", "operator-fidelity-module"], cwd=ROOT, check=True)
+    binary = ROOT / ".lake/build/bin/operator-fidelity-module"
+    if os.name == "nt":
+        binary = binary.with_suffix(".exe")
+    search = subprocess.check_output([
+        "lake", "env", sys.executable, "-B", "-c",
+        "import json,os; print(json.dumps({k:v for k,v in os.environ.items() "
+        "if k in ('PATH','LEAN_PATH','LEAN_SYSROOT','LD_LIBRARY_PATH','DYLD_LIBRARY_PATH')}))",
+    ], cwd=ROOT)
+    return binary, {**os.environ, **json.loads(search), "LEAN_NUM_THREADS": "1"}
 
 
-def batch_basis(plugin: str) -> str | None:
-    context = os.environ.get("FIDELITY_CACHE_CONTEXT", "")
-    if not re.fullmatch(r"[a-f0-9]{64}", context):
+def receipt(module: str, report: str) -> tuple[int, int] | None:
+    """A clean exit alone is insufficient. Require a final receipt for this exact module."""
+    match = re.search(rf"(?:^|\n)Verified {re.escape(module)}: ([0-9]+) declarations, "
+                      r"([0-9]+) including Mathlib support\s*\Z", report)
+    if not match:
         return None
-    try:
-        plugin_path = (ROOT / plugin).resolve()
-        with plugin_path.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    except OSError:
-        return None
-    return json.dumps([context, str(plugin_path), digest])
+    owners, total = map(int, match.groups())
+    return (owners, total) if owners <= total else None
 
 
-@dataclass
-class AuditReuse:
-    previous: dict[Modules, dict]
-    basis: str | None
-    module_key: Callable[[str], str | None]
-    completed: list[dict] = field(default_factory=list)
-    hits: int = 0
-    misses: int = 0
+def run_modules(modules: list[str], jobs: int, reuse: bool) -> bool:
+    if not modules or len(set(modules)) != len(modules):
+        raise ValueError("Empty or duplicate operator audit targets")
+    output = ROOT / ".lake/operator-fidelity-packages"
+    output.mkdir(parents=True, exist_ok=True)
+    manifest = output / "coverage.json"
+    binary, env = worker_environment()
+    basis = None
+    if reuse:
+        auditor = module_key(AUDITOR)
+        if auditor:
+            basis = digest([os.environ["FIDELITY_CACHE_CONTEXT"], file_digest(binary), auditor])
 
-    def key(self, modules: Modules, source: str) -> str | None:
-        if self.basis is None:
+    def inputs():
+        # Hash shared dependencies in the producer thread, once per audit invocation.
+        for name in modules:
+            key = module_key(name) if basis else None
+            yield name, digest([basis, name, key]) if key else None
+
+    def audit(item):
+        module, key = item
+        cache_name = f"modules/{module}.json"
+        log = output / f"{module}.log"
+        previous = load_cache(cache_name, key) if key else None
+        report = previous.get("report") if previous else None
+        counts = receipt(module, report) if isinstance(report, str) else None
+        hit = counts is not None
+        if not hit:
+            result = subprocess.run([str(binary), module], cwd=ROOT, env=env, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, check=False)
+            report = result.stdout.decode("utf-8", errors="replace")
+            counts = receipt(module, report) if result.returncode == 0 else None
+        atomic_write(log, report.encode())
+        if counts is None:
+            print(f"{module}: audit failed or missing receipt. {log}\n{report[-2000:]}", flush=True)
             return None
-        keys = [self.module_key(module) for module in (*modules, AUDITOR)]
-        if any(key is None for key in keys):
-            return None
-        return hashlib.sha256(json.dumps([self.basis, source, keys]).encode()).hexdigest()
+        if key:
+            save_cache(cache_name, key, {"report": report})
+        owners, total = counts
+        print(f"{module}: {'reused' if hit else 'verified'} {owners} declarations, "
+              f"{total - owners} support. {log}", flush=True)
+        return {"module": module, "owners": owners, "support": total - owners,
+                "reused": hit, "report": log.name, "sha256": file_digest(log)}
 
-    def report(self, modules: Modules, key: str | None) -> bytes | None:
-        batch = self.previous.get(modules, {})
-        if key is None or batch.get("input") != key:
-            return None
-        try:
-            return base64.b64decode(batch["report"], validate=True) or None
-        except (KeyError, ValueError, TypeError):
-            return None
-
-    def remember(self, modules: Modules, key: str | None, report: bytes) -> None:
-        batch: dict = {"modules": list(modules)}
-        if key is not None and report:
-            batch.update(input=key, report=base64.b64encode(report).decode("ascii"))
-        self.completed.append(batch)
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        results = [result for result in pool.map(audit, inputs()) if result is not None]
+    if [row["module"] for row in results] != modules:
+        print(f"Incomplete operator audit: {len(results)}/{len(modules)} modules.", file=sys.stderr)
+        return False
+    atomic_write(manifest, json.dumps(results, indent=2).encode())
+    print(f"Covered {len(results)} modules, {sum(row['reused'] for row in results)} reused. {manifest}")
+    return True
 
 
-def run_audit(package: str, modules: Modules, output_dir: Path, label: str, plugin: str,
-              reuse: AuditReuse | None = None) -> bool:
-    # Legacy imports load private definitions throughout the imported module graph.
-    command = f"#operator_fidelity with_proofs in {package}"
-    if package != "Mathlib":
-        command += " with_mathlib_support"
-    contents = "\n".join([
-        *(f"import {module}" for module in modules),
-        f"import {AUDITOR}",
-        "",
-        "set_option maxHeartbeats 0",
-        command,
-        "",
-    ])
-    if reuse is not None and package in TEST_PACKAGES:
-        # A group keeps its report path even when another group is added or deleted.
-        digest = hashlib.sha256(contents.encode()).hexdigest()[:16]
-        label = f"{package}-batch-{digest}"
-    source = output_dir / f"{label}.lean"
-    log = output_dir / f"{label}.log"
-    atomic_write(source, contents.encode())
-    key = reuse.key(modules, contents) if reuse is not None else None
-    if reuse is not None:
-        report = reuse.report(modules, key)
-        if report is not None:
-            atomic_write(log, report)
-            reuse.remember(modules, key, report)
-            reuse.hits += 1
-            print(f"{label}: {len(modules)} imports, cached success. {log}", flush=True)
-            return True
-        reuse.misses += 1
-
-    result = subprocess.run(
-        ["lake", "env", "lean", f"--plugin={plugin}", str(source)], cwd=ROOT,
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
-    )
-    atomic_write(log, result.stdout)
-    print(f"{label}: {len(modules)} imports, exit {result.returncode}. {log}", flush=True)
-    if result.returncode == 0:
-        if reuse is not None:
-            reuse.remember(modules, key, result.stdout)
-        return True
-
-    # Independent test fixtures can define the same global name. Only split on import collisions.
-    if (package in TEST_PACKAGES and len(modules) > 1 and result.returncode == 1
-            and is_import_collision(source, result.stdout)):
-        middle = len(modules) // 2
-        left = run_audit(package, modules[:middle], output_dir, f"{label}-1", plugin, reuse)
-        right = run_audit(package, modules[middle:], output_dir, f"{label}-2", plugin, reuse)
-        return left and right
-    return False
+def audit_mathlib() -> bool:
+    """Keep the explicit full-library proof report on the same scope as FidelityAudit."""
+    output = ROOT / ".lake/operator-fidelity-packages"
+    output.mkdir(parents=True, exist_ok=True)
+    source = output / "Mathlib.lean"
+    atomic_write(source, (f"import Mathlib\nimport {AUDITOR}\n\nset_option maxHeartbeats 0\n"
+                          "#operator_fidelity with_proofs in Mathlib\n").encode())
+    plugin = json.loads(subprocess.check_output(
+        ["lake", "--json", "query", "operatorFidelityPlugin"], cwd=ROOT))
+    log = output / "Mathlib.log"
+    with log.open("wb") as stream:
+        result = subprocess.run(["lake", "env", "lean", f"--plugin={plugin}", str(source)],
+                                cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, check=False)
+    print(f"Mathlib: exit {result.returncode}. {log}", flush=True)
+    return result.returncode == 0
 
 
 def main() -> int:
@@ -196,63 +154,29 @@ def main() -> int:
     parser.add_argument("packages", nargs="*", metavar="PACKAGE",
                         help=f"Audit Mathlib or {', '.join(PACKAGES)}. Default is the companions.")
     parser.add_argument("--reuse", action="store_true", help="Reuse local verification evidence.")
+    parser.add_argument("--jobs", type=int, help="Maximum number of concurrent module workers.")
     args = parser.parse_args()
-    for package in args.packages:
-        if package != "Mathlib" and package not in PACKAGES:
-            parser.error(f"unknown package: {package}")
-    output_dir = ROOT / ".lake" / "operator-fidelity-packages"
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    query = subprocess.run(
-        ["lake", "--json", "query", "operatorFidelityPlugin"], cwd=ROOT,
-        stdout=subprocess.PIPE, text=True, encoding="utf-8", check=False,
-    )
-    if query.returncode:
-        return query.returncode
-    plugin = json.loads(query.stdout)
-
-    local = not (os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"))
-    use_cache = args.reuse and local and all(os.environ.get(name) for name in (
-        "FIDELITY_CACHE_READ", "FIDELITY_CACHE_WRITE",
-    ))
-    if use_cache:
-        from fidelity_reuse import load_cache, module_key, save_cache
-
-        basis = batch_basis(plugin)
-    elif args.reuse:
-        print("No local verification cache is available. Running fresh audits.", flush=True)
-
-    success = True
-    for package in args.packages or PACKAGES:
-        modules = (package,)
-        if package in TEST_PACKAGES:
-            candidates = (
-                ".".join(path.relative_to(ROOT).with_suffix("").parts)
-                for path in sorted((ROOT / package).rglob("*.lean"))
-            )
-            modules = tuple(module for module in candidates if module not in TEST_EXCLUSIONS)
-            if not modules:
-                raise SystemExit(f"No {package} source modules found.")
-        if not use_cache:
-            success = run_audit(package, modules, output_dir, package, plugin) and success
-            continue
-        cache_name = f"operator-fidelity-batches/{package}.json"
-        previous = saved_batches(package, load_cache(cache_name, PARTITION_SCHEMA))
-        reuse = AuditReuse(previous, basis, module_key)
-        groups = plan_batches(modules, previous)
-        if package in TEST_PACKAGES:
-            outcome = "hit" if previous else "miss"
-            print(f"{package}: partition {outcome}, {len(modules)} modules in {len(groups)} batches.",
-                  flush=True)
-        passed = True
-        for group in groups:
-            passed = run_audit(package, group, output_dir, package, plugin, reuse) and passed
-        print(f"{package}: {reuse.hits} batch cache hits, {reuse.misses} misses.", flush=True)
-        if passed:
-            save_cache(cache_name, PARTITION_SCHEMA, {"batches": reuse.completed})
-        success = passed and success
-    return int(not success)
+    packages = args.packages or PACKAGES
+    if not set(packages) <= {*PACKAGES, "Mathlib"} or len(set(packages)) != len(packages):
+        parser.error("unknown or repeated package")
+    if args.jobs is not None and args.jobs < 1:
+        parser.error("--jobs must be positive")
+    ci = os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")
+    jobs = args.jobs or min(2 if ci else 6, max(1, (os.cpu_count() or 2) // 2))
+    reuse = bool(args.reuse and not ci
+                 and re.fullmatch("[0-9a-f]{64}", os.environ.get("FIDELITY_CACHE_CONTEXT", ""))
+                 and os.environ.get("FIDELITY_CACHE_READ") and os.environ.get("FIDELITY_CACHE_WRITE"))
+    if any(p != "Mathlib" for p in packages):
+        (ROOT / ".lake/operator-fidelity-packages/coverage.json").unlink(missing_ok=True)
+    if "Mathlib" in packages and not audit_mathlib():
+        return 1
+    modules = [m for p in packages if p != "Mathlib" for m in discover(p)]
+    return int(bool(modules) and not run_modules(modules, jobs, reuse))
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.stdout.reconfigure(errors="backslashreplace")
+    try:
+        sys.exit(main())
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        sys.exit(str(exc))

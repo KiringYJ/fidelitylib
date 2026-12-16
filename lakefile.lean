@@ -156,6 +156,25 @@ lean_lib docs where
 ## Executables provided by Mathlib
 -/
 
+/-- Load one built companion module in isolation and check its operator dependencies. -/
+lean_exe «operator-fidelity-module» where
+  srcDir := "scripts"
+  supportInterpreter := true
+
+/-- Build the target and checker, then audit just this module in a fresh Lean environment. -/
+module_facet operatorFidelity mod : Unit := do
+  let checker ← «operator-fidelity-module».fetch
+  let ready := checker.add (← mod.leanArts.fetch)
+  ready.mapM fun exe => do
+    let report ← captureProc {
+      cmd := exe.toString
+      env := ← getAugmentedEnv
+      args := #[mod.name.toString (escape := false)] }
+    let dir := (← getRootPackage).buildDir / "operator-fidelity"
+    IO.FS.createDirAll dir
+    IO.FS.writeFile (dir / s!"{mod.name}.log") (report ++ "\n")
+    logVerbose report
+
 /--
 `lake exe autolabel 150100` adds a topic label to PR `150100` if there is a unique choice.
 This requires GitHub CLI `gh` to be installed!
