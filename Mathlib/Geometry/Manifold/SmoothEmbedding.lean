@@ -17,6 +17,7 @@ This will be useful to define embedded submanifolds.
 
 * `IsSmoothEmbedding I J n f` means `f : M → N` is a `C^n` embedding:
   it is both a `C^n` immersion and a topological embedding
+* `IsSmoothEmbedding.comp`: embeddings compose for boundaryless intermediate and target models
 * `IsSmoothEmbedding.prodMap`: the product of two smooth embeddings is a smooth embedding
 * `IsSmoothEmbedding.id`: the identity map is a smooth embedding
 * `Manifold.Diffeomorph.isSmoothEmbedding`: every self-diffeomorphism is a smooth embedding
@@ -45,6 +46,7 @@ in the coordinates `(x - y, min x y)`, which identify the quadrant with the half
 The inclusion is already linear. But the composite meets the boundary on just one side
 of zero. A chart preserves the topological boundary, and a straight line through a boundary
 point that stays in the half-plane in both directions must lie in the boundary.
+See `Counterexamples.SmoothEmbedding` for the formal counterexample.
 
 -/
 
@@ -81,6 +83,13 @@ structure IsSmoothEmbedding (f : M → N) where
 namespace IsSmoothEmbedding
 
 variable {f g : M → N}
+
+/-- Smooth embeddings compose when the intermediate and target models have no boundary.
+The source may have corners, and the model spaces need not be complete. -/
+theorem comp {g : N → N'} [J.Boundaryless] [J'.Boundaryless]
+    (hg : IsSmoothEmbedding J J' n g) (hf : IsSmoothEmbedding I J n f) :
+    IsSmoothEmbedding I J' n (g ∘ f) :=
+  ⟨hg.isImmersion.comp hf.isImmersion, hg.isEmbedding.comp hf.isEmbedding⟩
 
 protected lemma id [IsManifold I n M] : IsSmoothEmbedding I I n (@id M) := ⟨.id, .id⟩
 

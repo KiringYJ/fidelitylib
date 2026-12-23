@@ -52,6 +52,7 @@ This shortens the overall argument, as the definition of submersions has the sam
   replacing the complement `F` by an isomorphic copy.
 * `IsOpen.isImmersionAtOfComplement` and `IsOpen.isImmersionAt`:
   the set of points where `IsImmersionAt(OfComplement)` holds is open.
+* `IsImmersion.comp`: immersions compose for boundaryless intermediate and target models.
 * `IsImmersionAt.prodMap` and `IsImmersion.prodMap`: the product of two immersions (at a point)
   is an immersion (at the product point).
 * `IsImmersion.id`: the identity map is an immersion
@@ -98,7 +99,6 @@ This shortens the overall argument, as the definition of submersions has the sam
 * `IsImmersionAt.comp`: if `f : M → N` and `g: N → N'` are maps between Banach manifolds such that
   `f` is an immersion at `x : M` and `g` is an immersion at `f x`, then `g ∘ f` is an immersion
   at `x`.
-* `IsImmersion.comp`: the composition of immersions (between Banach manifolds) is an immersion
 * If `f : M → N` is a map between finite-dimensional manifolds, `mfderiv I J f x` being injective
   implies `f` is an immersion at `x`.
 * `IsLocalDiffeomorphAt.isImmersionAt` and `IsLocalDiffeomorph.isImmersion`:
@@ -492,9 +492,7 @@ lemma _root_.ContMDiffAt.iff_comp_isImmersionAtOfComplement
   refine ⟨hf.continuousWithinAt, ?_⟩
   exact aux p hwritten h' ht hxt
 
--- Special case of "the composition of immersions is an immersion", for post-composing
--- with a diffeomorphism: unlike the former (which requires Banach manifolds and some conditions
--- on the boundary behaviour), this statement is always true.
+-- Post-composition by a diffeomorphism of the same model also works with corners.
 -- Note that generalizing this proof to diffeomorphisms w.r.t. different models with corners is not
 -- trivial: constructing a codomain chart from a chart of `N` requires a nice map between
 -- the topological spaces that `N` and `N'` are modelled on. `Φ` does not induce such a map.
@@ -902,5 +900,115 @@ lemma injective_mfderiv (h : IsImmersion I J n f) (hn : n ≠ 0) (x : M) :
   (h.isImmersionAt x).injective_mfderiv hn
 
 end IsImmersion
+
+open IsManifold
+
+/-- Transfer a change of coordinates along a linear identification of the models. -/
+private theorem immersion_change_mem [J.Boundaryless] [J'.Boundaryless] (L : E'' ≃L[𝕜] E''')
+    {d : OpenPartialHomeomorph G G} (hd : d ∈ contDiffGroupoid n J) :
+    let e := (J.toHomeomorph.trans L.toHomeomorph).trans J'.toHomeomorph.symm
+    (e.symm.transOpenPartialHomeomorph d).transHomeomorph e ∈ contDiffGroupoid n J' := by
+  intro e
+  have aux (d : OpenPartialHomeomorph G G) (hd : d ∈ contDiffGroupoid n J) :
+      ContDiffOn 𝕜 n (J' ∘ e ∘ d ∘ e.symm ∘ J'.symm)
+        (J'.symm ⁻¹' (e.symm ⁻¹' d.source) ∩ range J') := by
+    have h : ContDiffOn 𝕜 n (J ∘ d ∘ J.symm) (J.symm ⁻¹' d.source ∩ range J) := hd.1
+    have inv (x : E''') : e.symm (J'.symm x) = J.symm (L.symm x) := by
+      change J.symm (L.symm (J'.toHomeomorph (J'.toHomeomorph.symm x))) = _
+      rw [Homeomorph.apply_symm_apply]
+    refine (L.contDiff.comp_contDiffOn (h.comp L.symm.contDiff.contDiffOn ?_)).congr ?_
+    · intro x hx
+      refine ⟨?_, J.range_eq_univ.symm ▸ mem_univ _⟩
+      change J.symm (L.symm x) ∈ d.source
+      rw [← inv]
+      exact hx.1
+    · intro x hx
+      simp only [comp_apply, inv]
+      exact J'.toHomeomorph.apply_symm_apply _
+  exact ⟨aux d hd, aux d.symm ((contDiffGroupoid n J).symm hd)⟩
+
+/-- Composing two immersions combines their complements by a product. -/
+theorem IsImmersionOfComplement.comp {g : N → N'} [J.Boundaryless] [J'.Boundaryless]
+    (hg : IsImmersionOfComplement F' J J' n g)
+    (hf : IsImmersionOfComplement F I J n f) :
+    IsImmersionOfComplement (F × F') I J' n (g ∘ f) := by
+  intro x
+  obtain ⟨p⟩ := hf x
+  obtain ⟨q⟩ := hg (f x)
+  obtain ⟨A, hA⟩ := p.property
+  obtain ⟨B, hB⟩ := q.property
+  -- Extend the transition from the second source chart to the first target chart.
+  let d := (q.domChart.symm.trans p.codChart).prod (OpenPartialHomeomorph.refl F')
+  let L := J.prod 𝓘(𝕜, F')
+  let e := (L.toHomeomorph.trans B.toHomeomorph).trans J'.toHomeomorph.symm
+  let τ := (e.symm.transOpenPartialHomeomorph d).transHomeomorph e
+  have hτ : τ ∈ contDiffGroupoid n J' :=
+    immersion_change_mem (J := L) B (contDiffGroupoid_prod
+      (IsManifold.compatible_of_mem_maximalAtlas q.domChart_mem_maximalAtlas
+        p.codChart_mem_maximalAtlas)
+      (contDiffGroupoid n 𝓘(𝕜, F')).id_mem)
+  -- Absorb this transition in the final chart, keeping the first source chart.
+  let ψ := q.codChart.trans τ
+  have hψ : ψ ∈ maximalAtlas J' n N' := by
+    intro c hc
+    obtain ⟨h₁, h₂⟩ := q.codChart_mem_maximalAtlas c hc
+    constructor
+    · rw [OpenPartialHomeomorph.trans_symm_eq_symm_trans_symm, OpenPartialHomeomorph.trans_assoc]
+      exact (contDiffGroupoid n J').trans ((contDiffGroupoid n J').symm hτ) h₁
+    · rw [← OpenPartialHomeomorph.trans_assoc]
+      exact (contDiffGroupoid n J').trans h₂ hτ
+  let s := f ⁻¹' q.domChart.source
+  have hs : IsOpen s := q.domChart.open_source.preimage <|
+    continuous_iff_continuousAt.mpr fun y ↦ (hf y).continuousAt
+  let φ := p.domChart.restr s
+  have hx : x ∈ φ.source := by
+    refine ⟨p.mem_domChart_source, ?_⟩
+    rw [hs.interior_eq]
+    exact q.mem_domChart_source
+  have hcoord (y : M) (hy : y ∈ φ.source) :
+      g (f y) ∈ ψ.source ∧ J' (ψ (g (f y))) = B (J (p.codChart (f y)), 0) := by
+    have hq : f y ∈ q.domChart.source := show y ∈ s from interior_subset hy.2
+    have he : e.symm (q.codChart (g (f y))) = (q.domChart (f y), 0) := by
+      apply e.symm_apply_eq.mpr
+      apply J'.toHomeomorph.injective
+      change J' (q.codChart (g (f y))) = J'.toHomeomorph (J'.toHomeomorph.symm _)
+      rw [Homeomorph.apply_symm_apply]
+      have H := hB ((q.domChart.extend J).map_source (by rwa [q.domChart.extend_source]))
+      rw [comp_apply, comp_apply, q.domChart.extend_left_inv hq] at H
+      exact H
+    constructor
+    · refine ⟨q.source_subset_preimage_source hq, ?_⟩
+      change e.symm (q.codChart (g (f y))) ∈ d.source
+      rw [he]
+      refine ⟨⟨q.domChart.map_source hq, ?_⟩, mem_univ _⟩
+      change q.domChart.symm (q.domChart (f y)) ∈ p.codChart.source
+      rw [q.domChart.left_inv hq]
+      exact p.source_subset_preimage_source hy.1
+    · change J' (e (d (e.symm (q.codChart (g (f y)))))) = _
+      rw [he]
+      change J'.toHomeomorph (J'.toHomeomorph.symm
+        (B (J (p.codChart (q.domChart.symm (q.domChart (f y)))), 0))) = _
+      rw [Homeomorph.apply_symm_apply, q.domChart.left_inv hq]
+  let C := ((ContinuousLinearEquiv.prodAssoc 𝕜 E F F').symm.trans
+    (A.prodCongr (ContinuousLinearEquiv.refl 𝕜 F'))).trans B
+  refine IsImmersionAtOfComplement.mk_of_charts C φ ψ hx (hcoord x hx).1
+    (restr_mem_maximalAtlas _ p.domChart_mem_maximalAtlas hs) hψ
+    (fun y hy ↦ (hcoord y hy).1) ?_
+  rw [φ.extend_target_eq_image_source]
+  rintro _ ⟨y, hy, rfl⟩
+  rw [comp_apply, comp_apply, φ.extend_left_inv hy]
+  have H := hA ((p.domChart.extend I).map_source (by rw [p.domChart.extend_source]; exact hy.1))
+  rw [comp_apply, comp_apply, p.domChart.extend_left_inv hy.1] at H
+  change J (p.codChart (f y)) = A ((φ.extend I) y, 0) at H
+  change J' (ψ (g (f y))) = B (A ((φ.extend I) y, 0), 0)
+  rw [(hcoord y hy).2, H]
+
+/-- Immersions compose when the intermediate and target models have no boundary. -/
+theorem IsImmersion.comp {g : N → N'} [J.Boundaryless] [J'.Boundaryless]
+    (hg : IsImmersion J J' n g) (hf : IsImmersion I J n f) :
+    IsImmersion I J' n (g ∘ f) := by
+  obtain ⟨_, _, _, hf⟩ := hf
+  obtain ⟨_, _, _, hg⟩ := hg
+  exact (hg.comp hf).isImmersion
 
 end Manifold
