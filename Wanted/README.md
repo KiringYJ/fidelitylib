@@ -3,8 +3,9 @@
 [Issue #15](https://github.com/KiringYJ/fidelitylib/issues/15) covered **33 goals in 18 modules**.
 The source links pin the original statements with their variables, universes and instances.
 The name links lead to the corresponding declarations in Mathlib. Thirteen original statements
-and four corrected statements have proofs. Eleven have a registered whole-proof gap.
-Five have counterexamples and no replacement theorem.
+and nine corrected statements have proofs. Eleven have a registered whole-proof gap.
+The five initially rejected goals (17, 19, 28–30) now have both formal counterexamples
+to the original formulations and proved versions under suitable hypotheses.
 
 At [the pinned Batteries revision](https://github.com/leanprover-community/batteries/blob/f2effa3d803fda822b1f97b806c47cf2adfbcbc2/Batteries/Util/ProofWanted.lean),
 a bodyless `proof_wanted` creates a private definition of type `ProofWanted P`.
@@ -32,10 +33,10 @@ remains an empty build target. `Mathlib.Init` still provides the command for the
 | 14 | [`Geometry/Manifold/PoincareConjecture`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/Geometry/Manifold/PoincareConjecture.lean) | [`SimplyConnectedSpace.nonempty_sdiffeomorph_sphere_three`](../Mathlib/Geometry/Manifold/PoincareConjecture.lean) | **Unproved.** Smooth 3-manifold with its specified smooth structure. |
 | 15 | [`Geometry/Manifold/PoincareConjecture`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/Geometry/Manifold/PoincareConjecture.lean) | [`exists_homeomorph_isEmpty_diffeomorph_sphere_seven`](../Mathlib/Geometry/Manifold/PoincareConjecture.lean) | **Unproved.** Milnor’s exotic 7-sphere, retaining the homeomorphism witness. |
 | 16 | [`Geometry/Manifold/PoincareConjecture`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/Geometry/Manifold/PoincareConjecture.lean) | [`exists_open_nonempty_homeomorph_isEmpty_diffeomorph_euclideanSpace_four`](../Mathlib/Geometry/Manifold/PoincareConjecture.lean) | **Unproved.** A small exotic 4-space with its induced smooth structure. |
-| 17 | [`Geometry/Manifold/SmoothEmbedding`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/Geometry/Manifold/SmoothEmbedding.lean) | `Manifold.IsSmoothEmbedding.comp` | **Rejected.** Composition at regularity zero fails for corners. See the quadrant example below. |
+| 17 | [`Geometry/Manifold/SmoothEmbedding`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/Geometry/Manifold/SmoothEmbedding.lean) | [`Manifold.IsSmoothEmbedding.comp`](../Mathlib/Geometry/Manifold/SmoothEmbedding.lean) | **Corrected.** Assume boundaryless intermediate and target models. The source may have corners. |
 | 18 | [`Geometry/Manifold/SmoothEmbedding`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/Geometry/Manifold/SmoothEmbedding.lean) | [`Manifold.Diffeomorph.isSmoothEmbedding`](../Mathlib/Geometry/Manifold/SmoothEmbedding.lean) | **Proved.** Compose the identity immersion with the self-diffeomorphism. |
-| 19 | [`GroupTheory/GroupAction/Jordan`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/GroupTheory/GroupAction/Jordan.lean) | `IsPreprimitive.is_two_pretransitive'` | **Rejected.** A singleton complement makes transitivity vacuous for the trivial group. |
-| 20 | [`GroupTheory/GroupAction/Jordan`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/GroupTheory/GroupAction/Jordan.lean) | [`is_two_preprimitive_strong_jordan`](../Mathlib/GroupTheory/GroupAction/Jordan.lean) | **Proved.** Normality gives transitivity on points and of a stabilizer on the remaining points. Apply Jordan’s criterion again. |
+| 19 | [`GroupTheory/GroupAction/Jordan`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/GroupTheory/GroupAction/Jordan.lean) | [`MulAction.IsPreprimitive.is_two_pretransitive'`](../Mathlib/GroupTheory/GroupAction/Jordan.lean) | **Corrected.** Require at least two points in the complement. Use primitivity of the normal closure. |
+| 20 | [`GroupTheory/GroupAction/Jordan`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/GroupTheory/GroupAction/Jordan.lean) | [`is_two_preprimitive_strong_jordan`](../Mathlib/GroupTheory/GroupAction/Jordan.lean) | **Proved.** Use double transitivity from 19, then apply Jordan’s primitivity criterion to the normal closure. |
 | 21 | [`GroupTheory/GroupAction/Jordan`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/GroupTheory/GroupAction/Jordan.lean) | [`Equiv.Perm.alternatingGroup_le_of_isPreprimitive_of_isCycle_mem`](../Mathlib/GroupTheory/GroupAction/Jordan.lean) | **Unproved.** Jones, Theorem 1.1. The prime cycle fixes at least three points. |
 | 22 | [`Order/KrullDimension`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/Order/KrullDimension.lean) | [`Order.height_of_linearOrder`](../Mathlib/Order/KrullDimension/LinearOrder.lean) | **Proved.** Bound chain length by cardinality and use strict growth of finite heights for the reverse bound. |
 | 23 | [`Order/KrullDimension`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/Order/KrullDimension.lean) | [`Order.coheight_of_linearOrder`](../Mathlib/Order/KrullDimension/LinearOrder.lean) | **Proved.** Apply the height result to the dual order. |
@@ -43,9 +44,9 @@ remains an empty build target. `Mathlib.Init` still provides the command for the
 | 25 | [`Probability/Distributions/Binomial`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/Probability/Distributions/Binomial.lean) | [`ProbabilityTheory.variance_of_hasLaw_binomial`](../Mathlib/Probability/Distributions/BinomialVariance.lean) | **Proved.** Reduce the second moment to the mean by singling out one trial. |
 | 26 | [`RingTheory/Congruence/Basic`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/RingTheory/Congruence/Basic.lean) | [`RingCon.comap_ringConGen_equiv`](../Mathlib/RingTheory/Congruence/Equiv.lean) | **Corrected.** Use the function of the equivalence for both homomorphism laws and transport in both directions. |
 | 27 | [`RingTheory/Etale/Descent`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/RingTheory/Etale/Descent.lean) | [`Algebra.FormallySmooth.of_formallySmooth_tensorProduct_of_faithfullyFlat`](../Mathlib/RingTheory/Etale/Descent.lean) | **Unproved.** Stacks, Lemma 10.138.16, without finite presentation. |
-| 28 | [`RingTheory/KrullDimension/Basic`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/RingTheory/KrullDimension/Basic.lean) | `MvPolynomial.fin_ringKrullDim_eq_add_of_isNoetherianRing` | **Rejected.** The polynomial dimension formula fails for the Boolean semiring. |
-| 29 | [`RingTheory/SimpleModule/Basic`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/RingTheory/SimpleModule/Basic.lean) | `LinearMap.isSemisimpleModule_of_injective` | **Rejected.** Restricting scalars need not preserve semisimplicity. |
-| 30 | [`RingTheory/SimpleModule/Basic`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/RingTheory/SimpleModule/Basic.lean) | `LinearMap.isSemisimpleModule_of_surjective` | **Rejected.** The target may have fewer linear splittings after changing scalars. |
+| 28 | [`RingTheory/KrullDimension/Basic`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/RingTheory/KrullDimension/Basic.lean) | [`MvPolynomial.ringKrullDim_of_isNoetherianRing_of_finite`](../Mathlib/RingTheory/KrullDimension/Polynomial.lean) | **Corrected.** Use the existing result for Noetherian commutative rings with variables indexed by `Fin n`. |
+| 29 | [`RingTheory/SimpleModule/Basic`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/RingTheory/SimpleModule/Basic.lean) | [`LinearMap.isSemisimpleModule_of_injective`](../Mathlib/RingTheory/SimpleModule/Semilinear.lean) | **Corrected.** For a surjective scalar homomorphism, transfer semisimplicity from the range. |
+| 30 | [`RingTheory/SimpleModule/Basic`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/RingTheory/SimpleModule/Basic.lean) | [`LinearMap.isSemisimpleModule_of_surjective`](../Mathlib/RingTheory/SimpleModule/Semilinear.lean) | **Corrected.** For a surjective scalar homomorphism, transfer semisimplicity from the quotient by the kernel. |
 | 31 | [`RingTheory/SimpleModule/WedderburnArtin`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/RingTheory/SimpleModule/WedderburnArtin.lean) | [`IsSemiprimaryRing.mulOpposite`](../Mathlib/RingTheory/Jacobson/SemiprimaryOpposite.lean) | **Proved.** Apply the equivalence below. |
 | 32 | [`RingTheory/SimpleModule/WedderburnArtin`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/RingTheory/SimpleModule/WedderburnArtin.lean) | [`isSemiprimaryRing_mulOpposite_iff`](../Mathlib/RingTheory/Jacobson/SemiprimaryOpposite.lean) | **Proved.** The opposite quotient map has semisimple range and nilpotent kernel. |
 | 33 | [`RingTheory/SimpleModule/WedderburnArtin`](https://github.com/KiringYJ/fidelitylib/blob/6d2bb8cfb2866e7663dabb65e5f5845a46d57088/Wanted/RingTheory/SimpleModule/WedderburnArtin.lean) | [`IsArtinianRing.isNoetherianRing_iff_isArtinianRing_mulOpposite`](../Mathlib/RingTheory/Jacobson/SemiprimaryOpposite.lean) | **Proved.** Apply Hopkins–Levitzki on the opposite semiprimary ring. |
@@ -66,7 +67,7 @@ remains an empty build target. `Mathlib.Init` still provides the command for the
   sphere theorem follows from these statements.
 - **17.** At regularity zero, map a line onto the two boundary rays of a quadrant and include
   the quadrant in the upper half-plane. The two embeddings compose to a curve meeting the
-  boundary on only one side of the origin. See the [chart argument](../Mathlib/Geometry/Manifold/SmoothEmbedding.lean).
+  boundary on only one side of the origin. See the [formal counterexample](../Counterexamples/SmoothEmbedding.lean).
 - **19.** In the natural action of the symmetric group on two points, fix one point. Its
   pointwise stabilizer is trivial and transitive on the singleton complement. Its normal
   closure cannot exchange the two points.
@@ -74,12 +75,12 @@ remains an empty build target. `Mathlib.Init` still provides the command for the
   functions. On a singleton family over ℤ use the zero homomorphism and the identity
   equivalence. For the empty relation the pullback of equality along zero is universal,
   whereas the generated congruence of the empty pullback is equality.
-- **28.** The Boolean semiring is finite, Noetherian and zero-dimensional. In one variable
+- **28.** The [Boolean semiring example](../Counterexamples/PolynomialKrullDimension.lean) is finite, Noetherian and zero-dimensional. In one variable
   let `P_d` consist of zero and polynomials whose support meets two distinct residue classes
   modulo `d`. Addition takes unions and multiplication takes sumsets. Hence this is an ideal,
   and the complement is multiplicatively closed. The proper prime ideals `P₂ ⊊ P₄ ⊊ P₈ ⊊ …`
   form a strict chain since `1 + X^d` belongs to `P_{2d}` but not `P_d`.
-- **29–30.** The injection ℤ → ℚ has simple target over ℚ, but the regular ℤ-module is
+- **29–30.** [Both semilinear counterexamples](../Counterexamples/SemisimpleModule.lean) use a nonsurjective scalar map. The injection ℤ → ℚ has simple target over ℚ, but the regular ℤ-module is
   not semisimple. For the surjection take the identity on ℚ[X] over the scalar map
   ℚ → ℚ[X]. The source is a vector space, while the ideal (X) has no complement in
   the regular module of the domain ℚ[X].

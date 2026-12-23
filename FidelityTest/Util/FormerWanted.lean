@@ -18,6 +18,8 @@ import Mathlib.Probability.Combinatorics.BinomialRandomGraph.EdgeCount
 import Mathlib.Probability.Distributions.BinomialVariance
 import Mathlib.RingTheory.Congruence.Equiv
 import Mathlib.RingTheory.Etale.Descent
+import Mathlib.RingTheory.KrullDimension.Polynomial
+import Mathlib.RingTheory.SimpleModule.Semilinear
 import Mathlib.RingTheory.Jacobson.SemiprimaryOpposite
 import Mathlib.Util.ProofStatus
 
@@ -35,13 +37,18 @@ run_cmd do
     ``hasCountableLimits_of_hasFiniteLimits_and_hasSequentialLimits,
     ``hasCountableColimits_of_hasFiniteColimits_and_hasSequentialColimits,
     ``EReal.recENNReal_neg_coe_ennreal,
+    ``Manifold.IsSmoothEmbedding.comp,
     ``Manifold.Diffeomorph.isSmoothEmbedding,
+    ``MulAction.IsPreprimitive.is_two_pretransitive',
     ``is_two_preprimitive_strong_jordan,
     ``Order.height_of_linearOrder,
     ``Order.coheight_of_linearOrder,
     ``SimpleGraph.binomialRandom_map_ncard_edgeSet_singleton,
     ``ProbabilityTheory.variance_of_hasLaw_binomial,
     ``RingCon.comap_ringConGen_equiv,
+    ``MvPolynomial.ringKrullDim_of_isNoetherianRing_of_finite,
+    ``LinearMap.isSemisimpleModule_of_injective,
+    ``LinearMap.isSemisimpleModule_of_surjective,
     ``IsSemiprimaryRing.mulOpposite,
     ``isSemiprimaryRing_mulOpposite_iff,
     ``IsArtinianRing.isNoetherianRing_iff_isArtinianRing_mulOpposite]

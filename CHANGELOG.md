@@ -16,9 +16,10 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
-- **Former Wanted statements.** Of 33 goals, 17 have proofs (four with corrected
-  hypotheses), 11 are marked `@[unproved]` in their subject modules, and five were
-  rejected with counterexamples. See the [statement and source inventory](Wanted/README.md).
+- **Former Wanted statements.** Of 33 goals, 22 have proofs (nine with corrected
+  hypotheses) and 11 are marked `@[unproved]` in their subject modules. The five
+  initially rejected statements have formal counterexamples and proved corrections.
+  See the [statement and source inventory](Wanted/README.md).
 - **Proof status.** `@[unproved]` marks ordinary theorems whose proofs are missing from
   this library. Use `#status` to see which of these theorems a proof depends on.
 - **Equal sums of powers.** `Counterexample.sumOfPowersConjecture_false` refutes Euler's
