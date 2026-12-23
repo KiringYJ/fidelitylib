@@ -10,6 +10,7 @@ public import Mathlib.Algebra.FiniteSupport.Defs
 public import Mathlib.Algebra.Group.Action.Pi
 public import Mathlib.Algebra.GroupWithZero.Action.Defs
 public import Mathlib.Algebra.Order.Group.Indicator
+public import Mathlib.Data.Int.Cast.Defs
 public import Mathlib.Data.Set.Finite.Lattice
 
 import Mathlib.Algebra.GroupWithZero.Indicator
@@ -212,6 +213,11 @@ lemma HasFiniteMulSupport.of_eq_one_iff {N : Type*} [One N] {f : α → M} {g : 
     (hf : Function.HasFiniteMulSupport f) (hfg : ∀ a, f a = 1 ↔ g a = 1) :
     g.HasFiniteMulSupport := by
   simpa only [Function.HasFiniteMulSupport, Function.mulSupport, ne_eq, ← hfg] using hf
+
+@[fun_prop]
+lemma HasFiniteSupport.intCast {R : Type*} [AddGroupWithOne R] {f : α → ℤ}
+    (hf : f.HasFiniteSupport) : HasFiniteSupport fun i ↦ (f i : R) :=
+  hf.fun_comp Int.cast_zero
 
 section MulZeroClass
 
