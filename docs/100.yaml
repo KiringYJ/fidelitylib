@@ -138,7 +138,7 @@
   title  : The Four Color Problem
 33:
   title  : Fermat’s Last Theorem
-  statement: FermatLastTheorem
+  statement: fermatLastTheorem
   note: "Formalisation of the proof is on-going in https://imperialcollegelondon.github.io/FLT/."
 34:
   title  : Divergence of the Harmonic Series

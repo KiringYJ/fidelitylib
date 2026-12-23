@@ -18,6 +18,9 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 - **Proof status.** `@[unproved]` marks ordinary theorems whose proofs are missing from
   this library. Use `#status` to see which of these theorems a proof depends on.
+- **Fermat's Last Theorem.** `fermatLastTheorem` replaces the proposition alias
+  `FermatLastTheorem`. The odd-prime reduction and the proofs for exponents three and four
+  remain independent. See [#12](https://github.com/KiringYJ/fidelitylib/issues/12).
 - **Riemann hypothesis.** `riemannHypothesis` replaces the proposition alias
   `RiemannHypothesis`. Its external Lean proof has yet to be integrated.
   See [#10](https://github.com/KiringYJ/fidelitylib/issues/10).

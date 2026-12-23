@@ -11,6 +11,8 @@ public import Mathlib.Algebra.GCDMonoid.Nat
 public import Mathlib.Algebra.Order.Ring.Abs
 public import Mathlib.RingTheory.PrincipalIdealDomain
 
+import Mathlib.Util.OpenTheorem
+
 /-!
 # Statement of Fermat's Last Theorem
 
@@ -30,8 +32,11 @@ specific exponent, along with the usual statement over the naturals.
   have `a = 0`, `b = 0` or `c = 0`. Again, this statement is not always true, for
   example `FermatLastTheoremFor 1` is false because `2^1 + 2^1 = 4^1`.
 
-* `FermatLastTheorem` : The statement of Fermat's Last Theorem, namely that the only solutions to
-  `a^n + b^n = c^n` in `ℕ` when `n ≥ 3` have `a = 0`, `b = 0` or `c = 0`.
+## Fermat's Last Theorem
+
+`fermatLastTheorem` states `FermatLastTheoremFor n` for every `n ≥ 3`. Its proof is pending
+in this library. The reduction `FermatLastTheorem.of_odd_primes` in
+`Mathlib.NumberTheory.FLT.Four` and the cases of exponents three and four are proved independently.
 
 ## History
 
@@ -55,13 +60,11 @@ def FermatLastTheoremWith (R : Type*) [Semiring R] (n : ℕ) : Prop :=
 /-- Statement of Fermat's Last Theorem over the naturals for a given exponent. -/
 def FermatLastTheoremFor (n : ℕ) : Prop := FermatLastTheoremWith ℕ n
 
-/-- Statement of Fermat's Last Theorem: `a ^ n + b ^ n = c ^ n` has no nontrivial natural solution
-when `n ≥ 3`.
-
-This is now a theorem of Wiles and Taylor--Wiles; see
-https://github.com/ImperialCollegeLondon/FLT for an ongoing Lean formalisation of
-a proof. -/
-def FermatLastTheorem : Prop := ∀ n ≥ 3, FermatLastTheoremFor n
+/-- **Fermat's Last Theorem**. For `n ≥ 3`, the equation `a ^ n + b ^ n = c ^ n` has no
+solution in nonzero natural numbers. See the papers of Wiles and Taylor–Wiles in
+[Annals of Mathematics 141 (1995)](https://annals.math.princeton.edu/1995/141-3). -/
+@[unproved]
+theorem fermatLastTheorem : ∀ n ≥ 3, FermatLastTheoremFor n := by sorry
 
 lemma fermatLastTheoremFor_zero : FermatLastTheoremFor 0 :=
   fun _ _ _ _ _ _ ↦ by simp

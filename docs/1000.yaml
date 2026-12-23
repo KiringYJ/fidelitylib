@@ -50,7 +50,7 @@ Q132427:
 
 Q132469:
   title: Fermat's Last Theorem
-  statement: FermatLastTheorem
+  statement: fermatLastTheorem
   comment: "Formalisation of the proof is on-going in https://imperialcollegelondon.github.io/FLT/."
 
 Q137164:

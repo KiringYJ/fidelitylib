@@ -51,8 +51,10 @@ theorem fermatLastTheoremWith_of_sumOfPowersConjectureWith (R : Type*) [Semiring
   have : n ≤ 2 := conj [a, b] c (by simp) (by simp [ha.symm, hb.symm]) hc (by simpa)
   lia
 
-/-- Euler's sum of powers conjecture over the naturals implies FLT. -/
-theorem fermatLastTheorem_of_sumOfPowersConjecture : SumOfPowersConjecture → FermatLastTheorem :=
+/-- Euler's universal claim would imply FLT by considering two summands.
+The fourth and fifth powers below refute the premise. -/
+theorem fermatLastTheorem_of_sumOfPowersConjecture :
+    SumOfPowersConjecture → ∀ n ≥ 3, FermatLastTheoremFor n :=
   fun conj n hn ↦ fermatLastTheoremWith_of_sumOfPowersConjectureWith ℕ n hn <| conj n
 
 /-- For `n = 3`, Euler's sum of powers conjecture over a given semiring is equivalent to FLT. -/
