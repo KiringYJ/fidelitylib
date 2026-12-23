@@ -17,6 +17,10 @@ is nonzero as a germ at every point of the neighborhood; its value may vanish.
 
 Sections form a commutative ring, including on disconnected open sets. Evaluation
 is restricted to points where the section's germ belongs to the analytic subring.
+
+See `Mathlib.Analysis.Meromorphic.Continuation` for uniqueness of extension by restriction
+and `Mathlib.Analysis.Meromorphic.AnalyticContinuation` for the comparison with holomorphic
+continuation on the regular locus.
 -/
 
 @[expose] public section

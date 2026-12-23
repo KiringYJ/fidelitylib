@@ -2156,8 +2156,10 @@ public import Mathlib.Analysis.MeanInequalities
 public import Mathlib.Analysis.MeanInequalitiesPow
 public import Mathlib.Analysis.MellinInversion
 public import Mathlib.Analysis.MellinTransform
+public import Mathlib.Analysis.Meromorphic.AnalyticContinuation
 public import Mathlib.Analysis.Meromorphic.Basic
 public import Mathlib.Analysis.Meromorphic.Complex
+public import Mathlib.Analysis.Meromorphic.Continuation
 public import Mathlib.Analysis.Meromorphic.Defs
 public import Mathlib.Analysis.Meromorphic.Divisor
 public import Mathlib.Analysis.Meromorphic.FactorizedRational
