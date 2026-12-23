@@ -6,7 +6,7 @@ Authors: Kexing Ying, Kevin Buzzard, Yury Kudryashov
 module
 
 public import Mathlib.Algebra.BigOperators.Pi
-public import Mathlib.Algebra.FiniteSupport.Defs
+public import Mathlib.Algebra.BigOperators.Finprod.Defs
 public import Mathlib.Algebra.Module.Torsion.Free
 public import Mathlib.Algebra.Notation.FiniteSupport
 public import Mathlib.Algebra.Order.Ring.Defs
@@ -22,6 +22,10 @@ We define products and sums over types and subsets of types, with no finiteness 
 All infinite products and sums are defined to be junk values (i.e. one or zero).
 This approach is sometimes easier to use than `Finset.sum`,
 when issues arise with `Finset` and `Fintype` being data.
+
+The relations `HasFinProd` and `HasFinSum` in `Mathlib.Algebra.BigOperators.Finprod.Defs`
+specify values on the exact finite-support domain. See `HasFinProd.finprod_eq` and
+`HasFinSum.finsum_eq` for agreement with the operations here.
 
 ## Main definitions
 
@@ -429,8 +433,23 @@ theorem hasFiniteSupport_of_finsum_eq_one {R : Type*} [NonAssocSemiring R] {f : 
   finite_support_of_finsum_eq_one := hasFiniteSupport_of_finsum_eq_one
 
 @[to_additive]
+theorem HasFinProd.finprod_eq {f : α → M} {a : M} (ha : HasFinProd f a) :
+    finprod f = a := by
+  obtain ⟨s, hs, rfl⟩ := ha
+  exact finprod_eq_prod_of_mulSupport_subset f hs
+
+@[to_additive]
 theorem finprod_eq_prod (f : α → M) (hf : HasFiniteMulSupport f) :
-    ∏ᶠ i : α, f i = ∏ i ∈ hf.toFinset, f i := by classical rw [finprod_def, dite_eq_left hf]
+    ∏ᶠ i : α, f i = ∏ i ∈ hf.toFinset, f i :=
+  hf.hasFinProd.finprod_eq
+
+@[to_additive]
+theorem hasFinProd_iff {f : α → M} {a : M} (hf : HasFiniteMulSupport f) :
+    HasFinProd f a ↔ finprod f = a := by
+  refine ⟨HasFinProd.finprod_eq, ?_⟩
+  rintro rfl
+  rw [finprod_eq_prod f hf]
+  exact hf.hasFinProd
 
 @[to_additive]
 theorem finprod_eq_prod_of_fintype [Fintype α] (f : α → M) : ∏ᶠ i : α, f i = ∏ i, f i :=
@@ -715,7 +734,7 @@ theorem finprod_mem_mul_distrib (hs : s.Finite) :
 @[to_additive]
 theorem MonoidHom.map_finprod {f : α → M} (g : M →* N) (hf : HasFiniteMulSupport f) :
     g (∏ᶠ i, f i) = ∏ᶠ i, g (f i) :=
-  g.map_finprod_plift f <| hf.preimage Equiv.plift.injective.injOn
+  (((hasFinProd_iff hf).mpr rfl).map g).finprod_eq.symm
 
 @[to_additive]
 theorem map_finprod {G : Type*} [FunLike G M N] [MonoidHomClass G M N] (g : G)
