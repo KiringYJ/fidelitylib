@@ -6011,6 +6011,9 @@ public import Mathlib.NumberTheory.LSeries.Deriv
 public import Mathlib.NumberTheory.LSeries.Dirichlet
 public import Mathlib.NumberTheory.LSeries.DirichletContinuation
 public import Mathlib.NumberTheory.LSeries.HurwitzZeta
+public import Mathlib.NumberTheory.LSeries.HurwitzZeta.Half
+public import Mathlib.NumberTheory.LSeries.HurwitzZeta.Meromorphic
+public import Mathlib.NumberTheory.LSeries.HurwitzZeta.Shift
 public import Mathlib.NumberTheory.LSeries.HurwitzZetaEven
 public import Mathlib.NumberTheory.LSeries.HurwitzZetaOdd
 public import Mathlib.NumberTheory.LSeries.HurwitzZetaValues

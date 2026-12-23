@@ -11,8 +11,6 @@ public import Mathlib.NumberTheory.LSeries.HurwitzZeta
 public import Mathlib.Analysis.PSeriesComplex
 public import Mathlib.Tactic.CrossRefAttribute
 
-import Mathlib.Analysis.Normed.Module.Connected
-import Mathlib.LinearAlgebra.Complex.FiniteDimensional
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Util.OpenTheorem
 
@@ -153,29 +151,6 @@ lemma completedRiemannZeta_residue_one :
 ## The un-completed Riemann zeta function
 -/
 
-/-- The open domain of scalar evaluation of the Riemann zeta function. -/
-def riemannZetaDomain : Opens ℂ := ⟨{s | s ≠ 1}, isClosed_singleton.isOpen_compl⟩
-
-/-- The half-plane of absolute convergence of the defining Dirichlet series of ζ. -/
-def riemannZetaSeriesDomain : Opens ℂ :=
-  ⟨{s | 1 < s.re}, isOpen_lt continuous_const continuous_re⟩
-
-/-- The half-plane of absolute convergence avoids the pole. -/
-theorem riemannZetaSeriesDomain_le : riemannZetaSeriesDomain ≤ riemannZetaDomain := by
-  intro s hs
-  change 1 < s.re at hs
-  change s ≠ 1
-  rintro rfl
-  simp at hs
-
-/-- The initial half-plane contains 2. -/
-theorem riemannZetaSeriesDomain_nonempty : (riemannZetaSeriesDomain : Set ℂ).Nonempty :=
-  ⟨2, by change 1 < (2 : ℂ).re; norm_num⟩
-
-/-- A term of the defining Dirichlet series of ζ. The positive index makes the denominator
-nonzero for every complex exponent, independently of convergence of the series. -/
-abbrev riemannZetaTerm (s : ℂ) (n : ℕ+) : ℂ := 1 / ((n : ℕ) : ℂ) ^ s
-
 /-- The holomorphic characterization of ζ on the punctured plane. Only the sums on
 `1 < re s` are prescribed. No value at the pole or functional equation is assumed. -/
 def IsRiemannZeta (F : {s : ℂ // s ≠ 1} → ℂ) : Prop :=
@@ -201,10 +176,6 @@ lemma HurwitzZeta.cosZeta_zero (s : ℂ) {hs : s ≠ 1} :
   simp only [cosZeta, cosZetaRegularPart, riemannZeta, hurwitzZetaEven,
     hurwitzZetaEvenRegularPart, completedHurwitzZetaEven₀_zero, completedCosZeta₀_zero,
     ↓reduceDIte, ite_true, one_mul]
-
-lemma HurwitzZeta.hurwitzZeta_zero (s : ℂ) {hs : s ≠ 1} :
-    hurwitzZeta 0 s = riemannZeta s := by
-  simpa [hurwitzZeta, hurwitzZetaEven_zero] using hurwitzZetaOdd_neg 0 s
 
 lemma HurwitzZeta.expZeta_zero (s : ℂ) {hs : s ≠ 1} :
     expZeta 0 s (hs := Or.inl hs) = riemannZeta s := by
@@ -272,10 +243,9 @@ theorem hasSum (h : IsRiemannZeta F) (z : {s : ℂ // s ≠ 1}) (hz : 1 < z.val.
 
 /-- The positive-integer series determines the function on the whole punctured plane. -/
 theorem unique (h : IsRiemannZeta F) (g : IsRiemannZeta G) : F = G := by
-  have hr : 1 < Module.rank ℝ ℂ := by rw [Complex.rank_real_complex]; exact Cardinal.one_lt_two
   exact h.analyticOnNhd.eq_of_preconnected_subtype g.analyticOnNhd riemannZetaSeriesDomain_le
     riemannZetaSeriesDomain.isOpen riemannZetaDomain.isOpen
-    (isConnected_compl_singleton_of_one_lt_rank hr 1).isPreconnected
+    isPreconnected_riemannZetaDomain
     riemannZetaSeriesDomain_nonempty (fun z ↦
       (h.hasSum (inclusion riemannZetaSeriesDomain_le z) z.property).unique
         (g.hasSum (inclusion riemannZetaSeriesDomain_le z) z.property))
@@ -328,6 +298,22 @@ theorem analyticOnNhd_of_hasSum_riemannZeta : AnalyticOnNhd ℂ f univ Subtype.v
     isRiemannZeta_riemannZeta).analyticOnNhd_source
 
 end Series
+
+/-- At the zero class the Hurwitz and Riemann specifications coincide, by reindexing
+the nonzero natural numbers as positive integers. -/
+theorem HurwitzZeta.isHurwitzZeta_zero_iff {F : {s : ℂ // s ≠ 1} → ℂ} :
+    IsHurwitzZeta 0 F ↔ IsRiemannZeta F := by
+  rw [isHurwitzZeta_iff_of_mem_Icc (a := 0) (b := 0) (by simp) (by simp), IsRiemannZeta]
+  simp only [hasSum_hurwitzZetaTerm_zero_iff]
+
+/-- The initial positive-integer series determines the zero-shift specialization on
+the whole punctured plane. -/
+theorem HurwitzZeta.hurwitzZetaOn_zero : hurwitzZetaOn 0 = riemannZetaOn :=
+  (isHurwitzZeta_zero_iff.mpr isRiemannZeta_riemannZeta).eq_hurwitzZeta.symm
+
+lemma HurwitzZeta.hurwitzZeta_zero (s : ℂ) {hs : s ≠ 1} :
+    hurwitzZeta 0 s = riemannZeta s :=
+  congrFun hurwitzZetaOn_zero ⟨s, hs⟩
 
 /-- We have `ζ(0) = -1 / 2`. -/
 theorem riemannZeta_zero : riemannZeta 0 = -1 / 2 := by

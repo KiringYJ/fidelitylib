@@ -5,25 +5,30 @@ Authors: David Loeffler
 -/
 module
 
+public import Mathlib.Analysis.Complex.AnalyticContinuation
+public import Mathlib.NumberTheory.LSeries.HurwitzZeta.Shift
+public import Mathlib.Topology.Sets.Opens
 public import Mathlib.NumberTheory.LSeries.HurwitzZetaEven
 public import Mathlib.NumberTheory.LSeries.HurwitzZetaOdd
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Beta
 
+import Mathlib.Analysis.Normed.Module.Connected
+import Mathlib.LinearAlgebra.Complex.FiniteDimensional
+
 /-!
 # The Hurwitz zeta function
 
-This file gives the definition and properties of the following two functions:
+For a fixed shift `a : UnitAddCircle`, `IsHurwitzZeta` characterizes the unique holomorphic
+function of `s` on `ℂ ∖ {1}` with the prescribed series for `1 < re s`. Use a representative
+`0 < b ≤ 1` in the classical series. For the zero class, `b = 0` with index zero omitted
+also works. The classical series for arbitrary positive real shifts is not periodic.
 
-* The **Hurwitz zeta function**, which is the meromorphic continuation to all `s ∈ ℂ` of the
-  function defined for `1 < re s` by the series
+See `Mathlib.NumberTheory.LSeries.HurwitzZeta.Meromorphic` for the whole-plane section,
+its pole and cancellation in differences, and `Mathlib.NumberTheory.LSeries.HurwitzZeta.Half`
+for the comparison at the half shift.
 
-  `∑' n, 1 / (n + a) ^ s`
-
-  for a parameter `a ∈ ℝ`, with the sum taken over all `n` such that `n + a > 0`;
-
-* the related sum, which we call the "**exponential zeta function**" (does it have a standard name?)
-
-  `∑' n : ℕ+, exp (2 * π * I * n * a) / n ^ s`.
+The related **exponential zeta function** has series
+`∑' n : ℕ+, exp (2 * π * I * n * a) / n ^ s`.
 
 ## Main definitions and results
 
@@ -31,7 +36,7 @@ This file gives the definition and properties of the following two functions:
 * `expZeta`: the exponential zeta function
 * `hasSum_hurwitzZeta_of_one_lt_re` and `hasSum_expZeta_of_one_lt_re`:
   relation to Dirichlet series for `1 < re s`
-* ` hurwitzZeta_residue_one` shows that the residue at `s = 1` equals `1`
+* `hurwitzZeta_residue_one` shows that the residue at `s = 1` equals `1`
 * `differentiableAt_hurwitzZeta` and `differentiableAt_expZeta`: analyticity away from `s = 1`
 * `hurwitzZeta_one_sub` and `expZeta_one_sub`: functional equations `s ↔ 1 - s`.
 -/
@@ -42,18 +47,54 @@ open Set Real Complex Filter
 
 open scoped Topology
 
+open TopologicalSpace
+
+/-- The open domain of scalar evaluation shared by Riemann and Hurwitz zeta. -/
+def riemannZetaDomain : Opens ℂ := ⟨{s | s ≠ 1}, isClosed_singleton.isOpen_compl⟩
+
+/-- The half-plane of absolute convergence of the defining Dirichlet series of ζ. -/
+def riemannZetaSeriesDomain : Opens ℂ :=
+  ⟨{s | 1 < s.re}, isOpen_lt continuous_const continuous_re⟩
+
+/-- The half-plane of absolute convergence avoids the pole. -/
+theorem riemannZetaSeriesDomain_le : riemannZetaSeriesDomain ≤ riemannZetaDomain := by
+  intro s hs
+  change 1 < s.re at hs
+  change s ≠ 1
+  rintro rfl
+  simp at hs
+
+/-- The initial half-plane contains 2. -/
+theorem riemannZetaSeriesDomain_nonempty : (riemannZetaSeriesDomain : Set ℂ).Nonempty :=
+  ⟨2, by change 1 < (2 : ℂ).re; norm_num⟩
+
+/-- The punctured plane is preconnected, so agreement on the initial half-plane suffices. -/
+theorem isPreconnected_riemannZetaDomain : IsPreconnected (riemannZetaDomain : Set ℂ) := by
+  have hr : 1 < Module.rank ℝ ℂ := by rw [Complex.rank_real_complex]; exact Cardinal.one_lt_two
+  exact (isConnected_compl_singleton_of_one_lt_rank hr 1).isPreconnected
+
 namespace HurwitzZeta
 
 /-!
 ## The Hurwitz zeta function
 -/
 
-/-- The Hurwitz zeta function, which is the meromorphic continuation of
-`∑ (n : ℕ), 1 / (n + a) ^ s` if `0 ≤ a ≤ 1`. See `hasSum_hurwitzZeta_of_one_lt_re` for the relation
-to the Dirichlet series in the convergence range. -/
+/-- The holomorphic continuation for the fixed class `a`, evaluated away from the pole.
+See `IsHurwitzZeta` for its characterization by normalized source series. -/
 noncomputable def hurwitzZeta (a : UnitAddCircle) (s : ℂ)
     (hs : s ≠ 1 := by checked_nonzero) :=
   hurwitzZetaEven a s (hs := hs) + hurwitzZetaOdd a s
+
+/-- Scalar evaluation of the Hurwitz zeta function on its regular domain. -/
+noncomputable abbrev hurwitzZetaOn (a : UnitAddCircle) (z : {s : ℂ // s ≠ 1}) : ℂ :=
+  hurwitzZeta a z z.property
+
+/-- Holomorphic characterization for a fixed circle shift. Every representative in `[0,1]`
+gives the same sums. At zero the nonzero-denominator index omits precisely the first term. -/
+def IsHurwitzZeta (a : UnitAddCircle) (F : {s : ℂ // s ≠ 1} → ℂ) : Prop :=
+  AnalyticOnNhd ℂ F univ Subtype.val ∧
+    ∀ b : ℝ, b ∈ Icc 0 1 → (b : UnitAddCircle) = a →
+      ∀ z : {s : ℂ // s ≠ 1}, 1 < z.val.re → HasSum (hurwitzZetaTerm b z.val) (F z)
 
 lemma hurwitzZetaEven_eq (a : UnitAddCircle) (s : ℂ)
     {hs : s ≠ 1} :
@@ -142,6 +183,109 @@ lemma hurwitzZeta_sub_eq_regularPart_sub {a b : UnitAddCircle} {s : ℂ} (hs : s
 lemma differentiable_hurwitzZetaRegularPart_sub (a b : UnitAddCircle) :
     Differentiable ℂ (fun s ↦ hurwitzZetaRegularPart a s - hurwitzZetaRegularPart b s) :=
   (differentiable_hurwitzZetaRegularPart a).sub (differentiable_hurwitzZetaRegularPart b)
+
+/-!
+## Characterization by analytic continuation in the exponent
+-/
+
+/-- Each fixed shift gives a holomorphic function on the punctured plane. -/
+theorem analyticOnNhd_hurwitzZeta (a : UnitAddCircle) :
+    AnalyticOnNhd ℂ (hurwitzZetaOn a) univ Subtype.val := by
+  intro z _
+  have hR := ((differentiable_hurwitzZetaEvenRegularPart a).analyticAt (z : ℂ)).comp_domain
+    (g := (Subtype.val : {z : ℂ // z ≠ 1} → ℂ)) (x := z)
+  have hq := (differentiable_reciprocalGammaℝ.analyticAt (z : ℂ)).div
+    (analyticAt_id.sub analyticAt_const) (sub_ne_zero.mpr z.2).isUnit
+  let φ : {z : ℂ // z ≠ 1} → {z : ℂ // IsUnit (z - 1)} :=
+    fun z ↦ ⟨z, (sub_ne_zero.mpr z.2).isUnit⟩
+  exact (hR.add (hq.comp_domain (g := φ) (x := z))).add
+    (((differentiable_hurwitzZetaOdd a).analyticAt (z : ℂ)).comp_domain
+      (g := (Subtype.val : {z : ℂ // z ≠ 1} → ℂ)) (x := z))
+
+/-- The even and odd construction realizes the series characterization. -/
+theorem isHurwitzZeta_hurwitzZeta (a : UnitAddCircle) : IsHurwitzZeta a (hurwitzZetaOn a) := by
+  refine ⟨analyticOnNhd_hurwitzZeta a, ?_⟩
+  rintro b hb rfl z hz
+  exact hasSum_hurwitzZeta_of_one_lt_re hb hz
+
+section
+
+variable {a : UnitAddCircle} {b : ℝ} {F G : {s : ℂ // s ≠ 1} → ℂ}
+
+/-- The candidate is holomorphic in the exponent throughout its domain. -/
+theorem IsHurwitzZeta.analyticOnNhd (h : IsHurwitzZeta a F) :
+    AnalyticOnNhd ℂ F univ Subtype.val := h.1
+
+/-- Use any normalized representative to obtain the sum on the initial half-plane. -/
+theorem IsHurwitzZeta.hasSum (h : IsHurwitzZeta a F) (hb : b ∈ Icc 0 1)
+    (ha : (b : UnitAddCircle) = a) (z : {s : ℂ // s ≠ 1}) (hz : 1 < z.val.re) :
+    HasSum (hurwitzZetaTerm b z.val) (F z) := h.2 b hb ha z hz
+
+/-- Testing the series for one normalized representative suffices, including either
+representation of the zero class. -/
+theorem isHurwitzZeta_iff_of_mem_Icc (hb : b ∈ Icc 0 1) (ha : (b : UnitAddCircle) = a) :
+    IsHurwitzZeta a F ↔ AnalyticOnNhd ℂ F univ Subtype.val ∧
+      ∀ z : {s : ℂ // s ≠ 1}, 1 < z.val.re → HasSum (hurwitzZetaTerm b z.val) (F z) := by
+  refine ⟨fun h ↦ ⟨h.1, h.hasSum hb ha⟩, fun h ↦ ⟨h.1, ?_⟩⟩
+  intro c hc hca z hz
+  exact (hasSum_hurwitzZetaTerm_congr hb hc (ha.trans hca.symm)).mp (h.2 z hz)
+
+/-- The initial series determines the analytic function for every circle shift. -/
+theorem IsHurwitzZeta.unique (h : IsHurwitzZeta a F) (g : IsHurwitzZeta a G) : F = G := by
+  obtain ⟨b, hb, ha⟩ := exists_representative_Ioc a
+  have hb' : b ∈ Icc 0 1 := ⟨hb.1.le, hb.2⟩
+  exact h.analyticOnNhd.eq_of_preconnected_subtype g.analyticOnNhd riemannZetaSeriesDomain_le
+    riemannZetaSeriesDomain.isOpen riemannZetaDomain.isOpen isPreconnected_riemannZetaDomain
+    riemannZetaSeriesDomain_nonempty (fun z ↦
+      (h.hasSum hb' ha (inclusion riemannZetaSeriesDomain_le z) z.property).unique
+        (g.hasSum hb' ha (inclusion riemannZetaSeriesDomain_le z) z.property))
+
+/-- Identify a solution with the checked Hurwitz zeta function. -/
+theorem IsHurwitzZeta.eq_hurwitzZeta (h : IsHurwitzZeta a F) : F = hurwitzZetaOn a :=
+  h.unique (isHurwitzZeta_hurwitzZeta a)
+
+/-- Existence and uniqueness do not require choosing a representative of the shift. -/
+theorem existsUnique_hurwitzZeta (a : UnitAddCircle) : ∃! F, IsHurwitzZeta a F :=
+  ⟨_, isHurwitzZeta_hurwitzZeta a, fun _ h ↦ h.eq_hurwitzZeta⟩
+
+/-- The restriction of Hurwitz zeta supplies the initial sum witnesses. -/
+theorem hasSum_hurwitzZetaOn (hb : b ∈ Icc 0 1) (ha : (b : UnitAddCircle) = a)
+    (z : riemannZetaSeriesDomain) :
+    HasSum (hurwitzZetaTerm b z.val) (hurwitzZetaOn a (inclusion riemannZetaSeriesDomain_le z)) :=
+  (isHurwitzZeta_hurwitzZeta a).hasSum hb ha (inclusion riemannZetaSeriesDomain_le z) z.property
+
+variable {f : riemannZetaSeriesDomain → ℂ} (hb : b ∈ Icc 0 1)
+  (ha : (b : UnitAddCircle) = a)
+  (hf : ∀ z : riemannZetaSeriesDomain, HasSum (hurwitzZetaTerm b z.val) (f z))
+
+include hb ha hf in
+/-- The source is independent of the representative and the choice of sum witnesses. -/
+theorem eq_hurwitzZetaOn_of_hasSum :
+    f = hurwitzZetaOn a ∘ inclusion riemannZetaSeriesDomain_le :=
+  funext fun z ↦ (hf z).unique (hasSum_hurwitzZetaOn hb ha z)
+
+include hb ha hf in
+/-- The sum specification is equivalent to holomorphic continuation of the witnessed source. -/
+theorem isHurwitzZeta_iff_isAnalyticContinuation :
+    IsHurwitzZeta a F ↔ IsAnalyticContinuation riemannZetaSeriesDomain_le f F := by
+  rw [isHurwitzZeta_iff_of_mem_Icc hb ha]
+  constructor
+  · intro h
+    exact ⟨riemannZetaSeriesDomain.isOpen, riemannZetaDomain.isOpen, h.1,
+      fun z ↦ (h.2 (inclusion riemannZetaSeriesDomain_le z) z.property).unique (hf z)⟩
+  · intro h
+    refine ⟨h.analyticOnNhd, fun z hz ↦ ?_⟩
+    have hs := hf ⟨z.val, hz⟩
+    rw [← h.eqOn] at hs
+    exact hs
+
+include hb hf in
+/-- The sum witnesses alone imply analyticity on the initial half-plane. -/
+theorem analyticOnNhd_of_hasSum_hurwitzZeta : AnalyticOnNhd ℂ f univ Subtype.val :=
+  ((isHurwitzZeta_iff_isAnalyticContinuation hb rfl hf).mp
+    (isHurwitzZeta_hurwitzZeta b)).analyticOnNhd_source
+
+end
 
 /-!
 ## The exponential zeta function

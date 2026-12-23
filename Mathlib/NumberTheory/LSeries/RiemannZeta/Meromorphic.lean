@@ -23,32 +23,60 @@ The section is constructed by dividing the entire function `riemannZeta₁` by t
 
 open TopologicalSpace MeromorphicSection Set
 
-private theorem zetaDenominator_ne_zero (s : ℂ) :
+/-- The denominator germ of the Riemann and Hurwitz zeta functions never vanishes. -/
+theorem zetaDenominator_ne_zero (s : ℂ) :
     AnalyticGerm.ofFun (fun z : ℂ ↦ z - 1)
       (analyticAt_id.sub analyticAt_const : AnalyticAt ℂ _ s) ≠ 0 :=
   AnalyticGerm.ofFun_ne_zero_of_preconnected (U := univ)
     (fun _ _ ↦ analyticAt_id.sub analyticAt_const) isPreconnected_univ
     (mem_univ _) (mem_univ 0) (by simp)
 
+/-- The common denominator of the zeta functions is a unit of the section ring.
+Its scalar value vanishes at one, but its germ there is nonzero. -/
+def zetaDenominatorUnit : (MeromorphicSection (⊤ : Opens ℂ))ˣ :=
+  unit (ofAnalyticOn (U := ⊤) (fun z : ℂ ↦ z - 1)
+    (fun _ _ ↦ analyticAt_id.sub analyticAt_const))
+    (fun z ↦ MeromorphicGerm.ofAnalytic_ne_zero.mpr (zetaDenominator_ne_zero z))
+
+/-- An entire numerator nonzero at one gives a simple pole upon division by `s - 1`. -/
+theorem order_zetaSection_one (A : ℂ → ℂ) (hA : Differentiable ℂ A) (h1 : A 1 ≠ 0) :
+    (germ (⟨1, mem_univ _⟩ : (⊤ : Opens ℂ))
+      (ofAnalyticOn A (fun z _ ↦ hA.analyticAt z) * (zetaDenominatorUnit⁻¹).val)).order =
+        ↑(-1 : ℤ) := by
+  let a := AnalyticGerm.ofFun A (hA.analyticAt 1)
+  let S := ofAnalyticOn (U := ⊤) A (fun z _ ↦ hA.analyticAt z) * (zetaDenominatorUnit⁻¹).val
+  have he : S * zetaDenominatorUnit.val = ofAnalyticOn A (fun z _ ↦ hA.analyticAt z) := by
+    dsimp only [S]
+    rw [mul_assoc, show (zetaDenominatorUnit⁻¹).val * zetaDenominatorUnit.val = 1 from
+      zetaDenominatorUnit.inv_val, mul_one]
+  have hg := congrArg (germ (⟨1, mem_univ _⟩ : (⊤ : Opens ℂ))) he
+  rw [map_mul] at hg
+  have h : germ (⟨1, mem_univ _⟩ : (⊤ : Opens ℂ)) S =
+      Checked.div (MeromorphicGerm.ofAnalytic a)
+        (MeromorphicGerm.ofAnalytic (AnalyticGerm.coordinate 1))
+        (MeromorphicGerm.ofAnalytic_ne_zero.mpr (AnalyticGerm.coordinate_ne_zero 1)).isUnit :=
+    eq_div_iff.mpr hg
+  have ha : a.order = 0 := (AnalyticGerm.order_eq_zero_iff _).mpr h1
+  have hb := AnalyticGerm.order_coordinate_pow (z := 1) 1
+  rw [pow_one] at hb
+  change (germ (⟨1, mem_univ _⟩ : (⊤ : Opens ℂ)) S).order = _
+  rw [h, MeromorphicGerm.order_div _ _ (AnalyticGerm.coordinate_ne_zero 1)]
+  simp only [ha, hb]
+  exact WithTop.checked_sub_coe (0 : ℤ) 1 _
+
 /-- The meromorphic Riemann zeta function on the whole complex plane. -/
 def meromorphicRiemannZeta : MeromorphicSection (⊤ : Opens ℂ) :=
   ofAnalyticOn riemannZeta₁ (fun s _ ↦ differentiable_riemannZeta₁.analyticAt s) *
-    ((unit (ofAnalyticOn (U := ⊤) (fun z : ℂ ↦ z - 1)
-      (fun _ _ ↦ analyticAt_id.sub analyticAt_const))
-      (nonvanishing_of_preconnected _ isPreconnected_univ (mem_univ 0) (by simp)))⁻¹).val
+    (zetaDenominatorUnit⁻¹).val
 
 /-- Clearing the pole gives a global identity of sections, including the germ at one. -/
 theorem meromorphicRiemannZeta_mul_sub_one :
     meromorphicRiemannZeta *
         ofAnalyticOn (fun z : ℂ ↦ z - 1) (fun _ _ ↦ analyticAt_id.sub analyticAt_const) =
       ofAnalyticOn riemannZeta₁ (fun s _ ↦ differentiable_riemannZeta₁.analyticAt s) := by
-  unfold meromorphicRiemannZeta
-  rw [mul_assoc]
-  let u := unit (ofAnalyticOn (U := ⊤) (fun z : ℂ ↦ z - 1)
-    (fun _ _ ↦ analyticAt_id.sub analyticAt_const))
-    (nonvanishing_of_preconnected _ isPreconnected_univ (mem_univ 0) (by simp))
-  exact (congrArg (ofAnalyticOn (U := ⊤) riemannZeta₁
-    (fun s _ ↦ differentiable_riemannZeta₁.analyticAt s) * ·) u.inv_val).trans (mul_one _)
+  change (_ * (zetaDenominatorUnit⁻¹).val) * zetaDenominatorUnit.val = _
+  rw [mul_assoc, show (zetaDenominatorUnit⁻¹).val * zetaDenominatorUnit.val = 1 from
+    zetaDenominatorUnit.inv_val, mul_one]
 
 private theorem germ_meromorphicRiemannZeta_mul_sub_one (s : ℂ) :
     germ (⟨s, mem_univ _⟩ : (⊤ : Opens ℂ)) meromorphicRiemannZeta *
@@ -63,19 +91,8 @@ private theorem germ_meromorphicRiemannZeta_mul_sub_one (s : ℂ) :
 
 /-- The Riemann zeta function has a simple pole at one. -/
 theorem order_meromorphicRiemannZeta_one :
-    (germ (⟨1, mem_univ _⟩ : (⊤ : Opens ℂ)) meromorphicRiemannZeta).order = ↑(-1 : ℤ) := by
-  let a := AnalyticGerm.ofFun riemannZeta₁ (differentiable_riemannZeta₁.analyticAt 1)
-  have h : germ (⟨1, mem_univ _⟩ : (⊤ : Opens ℂ)) meromorphicRiemannZeta =
-      Checked.div (MeromorphicGerm.ofAnalytic a)
-        (MeromorphicGerm.ofAnalytic (AnalyticGerm.coordinate 1))
-        (MeromorphicGerm.ofAnalytic_ne_zero.mpr (AnalyticGerm.coordinate_ne_zero 1)).isUnit :=
-    eq_div_iff.mpr (germ_meromorphicRiemannZeta_mul_sub_one 1)
-  have ha : a.order = 0 := (AnalyticGerm.order_eq_zero_iff _).mpr (by simp [a])
-  have hb := AnalyticGerm.order_coordinate_pow (z := 1) 1
-  rw [pow_one] at hb
-  rw [h, MeromorphicGerm.order_div _ _ (AnalyticGerm.coordinate_ne_zero 1)]
-  simp only [ha, hb]
-  exact WithTop.checked_sub_coe (0 : ℤ) 1 _
+    (germ (⟨1, mem_univ _⟩ : (⊤ : Opens ℂ)) meromorphicRiemannZeta).order = ↑(-1 : ℤ) :=
+  order_zetaSection_one riemannZeta₁ differentiable_riemannZeta₁ (by simp)
 
 /-- On the punctured plane, the zeta section is the section of the holomorphic zeta function. -/
 theorem restrict_meromorphicRiemannZeta :

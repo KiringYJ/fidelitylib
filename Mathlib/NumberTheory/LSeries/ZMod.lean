@@ -130,8 +130,10 @@ lemma LFunction_eq_LSeries (Φ : ZMod N → ℂ) {s : ℂ} (hs : 1 < re s) :
   congr 1 with j
   have : ((j.val : ℝ) / (N : ℝ)) ∈ Set.Icc 0 1 := mem_Icc.mpr ⟨by positivity,
     (div_le_one (Nat.cast_pos.mpr <| NeZero.pos _)).mpr <| Nat.cast_le.mpr (val_lt j).le⟩
-  rw [toAddCircle_apply, ← (hasSum_hurwitzZeta_of_one_lt_re this hs).tsum_eq, ← mul_assoc,
-    ← tsum_mul_left]
+  have hsum := (isHurwitzZeta_hurwitzZeta (toAddCircle j)).hasSum this
+    (toAddCircle_apply j).symm ⟨s, ne_one_of_one_lt_re hs⟩ hs
+  simp only [hurwitzZetaOn] at hsum
+  rw [← hsum.tsum_eq, ← mul_assoc, ← tsum_mul_left]
   have hN : (N : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (NeZero.ne N)
   have harg (m : ℕ) : ↑(j.val + N * m : ℕ) =
       (N : ℂ) * ((m : ℂ) + ((j.val : ℝ) / (N : ℝ))) := by
