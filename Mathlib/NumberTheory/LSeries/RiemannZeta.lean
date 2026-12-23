@@ -10,6 +10,7 @@ public import Mathlib.Analysis.PSeriesComplex
 public import Mathlib.Tactic.CrossRefAttribute
 
 import Mathlib.Tactic.LinearCombination
+import Mathlib.Util.OpenTheorem
 
 /-!
 # Definition of the Riemann zeta function
@@ -237,12 +238,13 @@ theorem riemannZeta_one_sub {s : ℂ} (hs : ∀ n : ℕ, s ≠ -n) (hs' : s ≠ 
       2 * (2 * π) ^ (-s) * Gamma s * cos (π * s / 2) * riemannZeta s := by
   rw [riemannZeta, hurwitzZetaEven_one_sub 0 hs (Or.inr hs'), cosZeta_zero _ (hs := hs')]
 
-/-- A formal statement of the **Riemann hypothesis** – constructing a term of this type is worth a
-million dollars. -/
+/-- The **Riemann hypothesis** conjectures that every zero of `ζ` other than the negative
+even integers lies on the critical line `re s = 1 / 2`. -/
 @[wikidata Q205966]
-def RiemannHypothesis : Prop :=
+genuine_conjecture riemannHypothesis :
   ∀ (s : ℂ) (hs : s ≠ 1), riemannZeta s (hs := hs) = 0 →
     (¬∃ n : ℕ, s = -2 * (n + 1)) → s.re = 1 / 2
+  from "Clay Mathematics Institute, https://www.claymath.org/millennium/riemann-hypothesis/"
 
 /-!
 ## Relating the Mellin transform to the Dirichlet series

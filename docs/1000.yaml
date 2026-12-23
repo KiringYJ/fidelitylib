@@ -206,7 +206,8 @@ Q204884:
   comment: "See details for https://formalizedformallogic.github.io/Catalogue/Arithmetic/L___b___s-Theorem/#l___b-theorem"
 
 Q205966:
-  title: Critical line theorem
+  title: Riemann hypothesis
+  statement: riemannHypothesis
 
 Q207014:
   title: Independence of the parallel postulate
