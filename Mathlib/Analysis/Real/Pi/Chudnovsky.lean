@@ -10,12 +10,13 @@ public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Arctan
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.Tactic.Positivity
 
+import Mathlib.Util.OpenTheorem
+
 /-!
 # Chudnovsky's formula for π
 
 This file defines the infinite sum in Chudnovsky's formula for computing `π⁻¹`.
-It does not (yet!) contain a proof; anyone is welcome to adopt this problem,
-but at present we are a long way off.
+The identity `chudnovskySum_eq_pi_inv` still needs a proof in this library.
 
 ## Main definitions
 
@@ -24,8 +25,6 @@ but at present we are a long way off.
 ## Future work
 
 * Use this formula to give approximations for `π`.
-* Prove the sum equals `π⁻¹`, as stated using `proof_wanted` in
-  `Wanted/Analysis/Real/Pi/Chudnovsky.lean`.
 * Show that each imaginary quadratic field of class number 1 (corresponding to Heegner numbers)
   gives a Ramanujan type formula, and that this is the formula coming from 163,
   with `j ((1 + √-163) / 2) = -640320^3`, and the other magic constants coming from
@@ -64,3 +63,8 @@ set_option linter.hashCommand false in
 /-- The infinite sum in Chudnovsky's formula for `π⁻¹` -/
 noncomputable def chudnovskySum : ℝ :=
   12 / (640320 : ℝ) ^ (3 / 2 : ℝ) * ∑' n : ℕ, (chudnovskyTerm n : ℝ)
+
+/-- **Chudnovsky's formula** for the reciprocal of π. See [Milla][Milla_2018, p. 2],
+with the constant factor `12 / 640320 ^ (3 / 2 : ℝ)` taken outside the sum. -/
+@[unproved]
+theorem chudnovskySum_eq_pi_inv : chudnovskySum = π⁻¹ := by sorry

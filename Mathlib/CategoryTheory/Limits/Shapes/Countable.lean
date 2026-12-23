@@ -17,13 +17,8 @@ A typeclass for categories with all countable (co)limits.
 We also prove that all cofiltered limits over countable preorders are isomorphic to sequential
 limits, see `sequentialFunctor_initial`.
 
-## Projects
-
-* There is a series of `proof_wanted` in `Wanted/CategoryTheory/Limits/Shapes/Countable.lean`,
-  implying that all cofiltered limits over countable categories are isomorphic to sequential
-  limits.
-
-* Prove the dual result for filtered colimits.
+For general countable indexing categories, see
+`Mathlib.CategoryTheory.Limits.Constructions.Countable`.
 
 -/
 

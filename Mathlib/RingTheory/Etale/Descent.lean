@@ -9,6 +9,8 @@ public import Mathlib.RingTheory.RingHom.Etale
 public import Mathlib.RingTheory.Finiteness.Descent
 public import Mathlib.RingTheory.Extension.Cotangent.BaseChange
 
+import Mathlib.Util.OpenTheorem
+
 /-!
 # Etale descends along faithfully flat ring maps
 
@@ -23,15 +25,8 @@ base change.
 
 We also provide the corresponding `RingHom.CodescendsAlong` lemmas.
 
-## TODOs
-
-- The lemma `Algebra.FormallySmooth.of_formallySmooth_tensorProduct_of_faithfullyFlat` has an
-  additional `Algebra.FinitePresentation` assumption, because the proof uses that a flat module
-  of finite presentation is projective and the former descends. This also holds without
-  the finite presentation assumption, but requires showing that projectivity descends
-  along faithfully flat base change, which is due to Raynaud and Gruson
-  (see https://stacks.math.columbia.edu/tag/058B). See `Wanted/RingTheory/Etale/Descent.lean`
-  for the precise statement.
+The general formally smooth case remains unproved in this library. The smooth case below
+has an independent proof using finite presentation.
 -/
 
 public section
@@ -42,6 +37,13 @@ namespace Algebra
 
 variable {R S : Type*} [CommRing R] [CommRing S] [Algebra R S]
 variable (T : Type*) [CommRing T] [Algebra R T] [Module.FaithfullyFlat R T]
+
+/-- Formal smoothness descends along faithfully flat base change without a finiteness
+assumption. See [Stacks, Lemma 10.138.16](https://stacks.math.columbia.edu/tag/00TH),
+using faithfully flat descent of projectivity for the module of differentials. -/
+@[unproved]
+theorem FormallySmooth.of_formallySmooth_tensorProduct_of_faithfullyFlat
+    [FormallySmooth T (T ⊗[R] S)] : FormallySmooth R S := by sorry
 
 lemma FormallyUnramified.of_formallyUnramified_tensorProduct_of_faithfullyFlat
     [FormallyUnramified T (T ⊗[R] S)] :

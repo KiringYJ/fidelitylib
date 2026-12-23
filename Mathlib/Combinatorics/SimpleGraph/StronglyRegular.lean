@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2021 Alena Gusakov. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alena Gusakov, Jeremy Tan
+Authors: Alena Gusakov, Jeremy Tan, Tristan Figueroa-Reid
 -/
 module
 
@@ -9,6 +9,8 @@ public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.Enumerative.DoubleCounting
 public import Mathlib.Combinatorics.SimpleGraph.AdjMatrix
 public import Mathlib.Combinatorics.SimpleGraph.Diam
+
+import Mathlib.Util.OpenTheorem
 
 /-!
 # Strongly regular graphs
@@ -53,6 +55,13 @@ structure IsSRGWith (n k ℓ μ : ℕ) : Prop where
   regular : G.IsRegularOfDegree k
   of_adj : ∀ v w, G.Adj v w → Fintype.card (G.commonNeighbors v w) = ℓ
   of_not_adj : Pairwise fun v w ↦ ¬G.Adj v w → Fintype.card (G.commonNeighbors v w) = μ
+
+/-- The affirmative statement of **Conway's 99-graph problem**. The existence question
+is open. See [Conway's problem list](https://oeis.org/A248380/a248380.pdf) and
+[recent work on nonexistence](https://arxiv.org/abs/2610.16266). -/
+@[unproved]
+theorem conway_99 : ∃ (α : Type) (_ : Fintype α) (G : SimpleGraph α) (_ : DecidableRel G.Adj),
+    IsSRGWith G 99 14 1 2 := by sorry
 
 variable {G} {n k ℓ μ : ℕ}
 

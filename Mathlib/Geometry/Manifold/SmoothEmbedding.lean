@@ -19,6 +19,7 @@ This will be useful to define embedded submanifolds.
   it is both a `C^n` immersion and a topological embedding
 * `IsSmoothEmbedding.prodMap`: the product of two smooth embeddings is a smooth embedding
 * `IsSmoothEmbedding.id`: the identity map is a smooth embedding
+* `Manifold.Diffeomorph.isSmoothEmbedding`: every self-diffeomorphism is a smooth embedding
 * `IsSmoothEmbedding.of_opens`: the inclusion of an open subset `s → M` of a smooth manifold
   is a smooth embedding
 * `ModelWithCorners.isSmoothEmbedding`: every model with corners is itself a smooth embedding
@@ -36,11 +37,14 @@ This will be useful to define embedded submanifolds.
   See e.g. https://math.stackexchange.com/a/2583667 and
   https://math.stackexchange.com/a/3769328 for counterexamples.
 
-## TODO
-* `IsSmoothEmbedding.comp`: the composition of smooth embeddings (between Banach manifolds)
-  is a smooth embedding
-* `IsLocalDiffeomorph.isSmoothEmbedding`, `Diffeomorph.isSmoothEmbedding`:
-  a local diffeomorphism (and in particular, a diffeomorphism) is a smooth embedding
+Composition fails in general for `n = 0` with corners, even for complete model spaces.
+Map the real line onto the boundary of the closed first quadrant by
+`t ↦ (max t 0, max (-t) 0)`, then include the quadrant into the closed upper half-plane.
+The first map can be straightened near each point by translating along the boundary
+in the coordinates `(x - y, min x y)`, which identify the quadrant with the half-plane.
+The inclusion is already linear. But the composite meets the boundary on just one side
+of zero. A chart preserves the topological boundary, and a straight line through a boundary
+point that stays in the half-plane in both directions must lie in the boundary.
 
 -/
 
@@ -115,5 +119,10 @@ lemma contMDiff (hf : IsSmoothEmbedding I J n f) :
   hf.isImmersion.contMDiff
 
 end IsSmoothEmbedding
+
+/-- A self-diffeomorphism is a smooth embedding. -/
+theorem Diffeomorph.isSmoothEmbedding [IsManifold I n M]
+    (φ : Diffeomorph I I M M n) : IsSmoothEmbedding I I n φ :=
+  ⟨IsImmersion.id.comp_diffeomorph φ, φ.toHomeomorph.isEmbedding⟩
 
 end Manifold

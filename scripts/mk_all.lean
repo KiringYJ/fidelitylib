@@ -78,6 +78,9 @@ def mkAllCLI (args : Parsed) : IO UInt32 := do
       ("\n".intercalate (allFiles.map ((if useModule then "public " else "") ++ "import " ++ ·)).toList) ++
       (if d == "Mathlib" then "\n\nset_option linter.style.longLine false" else "") ++
       "\n"
+    -- A library with no submodules needs no separator after its module header.
+    let fileContent := if allFiles.isEmpty then fileContent.trimAsciiEnd.toString ++ "\n"
+      else fileContent
     if !fileExists then
       if check then
         IO.println s!"File '{fileName}' does not exist"

@@ -10,6 +10,8 @@ public import Mathlib.Algebra.Group.Pointwise.Set.Card
 public import Mathlib.Data.Set.Card
 public import Mathlib.GroupTheory.GroupAction.MultiplePrimitivity
 
+import Mathlib.Util.OpenTheorem
+
 /-! # Theorems of Jordan
 
 A proof of theorems of Jordan regarding primitive permutation groups.
@@ -35,14 +37,9 @@ This mostly follows the book [Wielandt, *Finite permutation groups*][Wielandt-19
   a primitive subgroup of a permutation group that contains a 3-cycle
   contains the alternating group (Wielandt, 13.3)
 
-## TODO
-
-- Prove `Equiv.Perm.alternatingGroup_le_of_isPreprimitive_of_isCycle_mem`:
-  a primitive subgroup of a permutation group that contains
-  a cycle of *prime* order contains the alternating group (Wielandt, 13.9).
-
-- Prove the stronger versions of the technical lemmas of Jordan (Wielandt, 13.1').
-
+- `is_two_preprimitive_strong_jordan` gives the normal-closure version of the criterion.
+- `Equiv.Perm.alternatingGroup_le_of_isPreprimitive_of_isCycle_mem` states Jordan's
+  prime-cycle theorem. Its proof is still missing from this library.
 -/
 
 public section
@@ -279,6 +276,56 @@ theorem MulAction.IsPreprimitive.isMultiplyPreprimitive
       by_cases hx : x = a <;> simp [hx, mem_ofStabilizer_iff, ha]
     rw [← Set.ncard_pos, hsn]; apply Nat.succ_pos
 
+/-- The normal closure of the pointwise stabilizer is itself doubly primitive
+under the hypotheses of Jordan's primitivity criterion (Wielandt, 13.1'). -/
+theorem is_two_preprimitive_strong_jordan
+    (hG : IsPreprimitive G α)
+    {s : Set α} {n : ℕ} (hsn : s.ncard = n + 1) (hsn' : n + 2 < Nat.card α)
+    (hs_prim : IsPreprimitive (fixingSubgroup G s) (ofFixingSubgroup G s)) :
+    IsMultiplyPreprimitive (Subgroup.normalClosure (fixingSubgroup G s : Set G)) α 2 := by
+  let N := normalClosure (fixingSubgroup G s : Set G)
+  have : Finite α := Nat.finite_of_card_ne_zero (ne_zero_of_lt hsn')
+  obtain ⟨a, ha⟩ := Set.nonempty_of_ncard_ne_zero (show s.ncard ≠ 0 by omega)
+  have hcard : 1 < sᶜ.ncard := by
+    have := s.ncard_add_ncard_compl
+    omega
+  rw [Set.one_lt_ncard] at hcard
+  obtain ⟨x, hx, y, hy, hxy⟩ := hcard
+  obtain ⟨g, hg⟩ := exists_smul_eq (fixingSubgroup G s)
+    (⟨x, hx⟩ : ofFixingSubgroup G s) ⟨y, hy⟩
+  have hmove : (g : G) • x ≠ x := by
+    rw [show (g : G) • x = y from congrArg Subtype.val hg]
+    exact hxy.symm
+  have hgN : (g : G) ∈ N := le_normalClosure g.property
+  have hga : (g : G) ∈ stabilizer G a := (mem_fixingSubgroup_iff G).mp g.property a ha
+  have hN : IsPretransitive N α := by
+    apply IsQuasiPreprimitive.isPretransitive_of_normal
+    intro h
+    have hx' : x ∈ fixedPoints N α := by rw [h]; trivial
+    exact hmove (mem_fixedPoints.mp hx' ⟨g, hgN⟩)
+  have hGa := hG.is_two_preprimitive hsn hsn' hs_prim
+  rw [isMultiplyPreprimitive_succ_iff_ofStabilizer G α le_rfl (a := a),
+    is_one_preprimitive_iff] at hGa
+  have hNa : IsPretransitive (N.subgroupOf (stabilizer G a)) (ofStabilizer G a) := by
+    apply IsQuasiPreprimitive.isPretransitive_of_normal
+    let z : ofStabilizer G a := ⟨x, fun h ↦ hx (h ▸ ha)⟩
+    intro h
+    have hz : z ∈ fixedPoints (N.subgroupOf (stabilizer G a)) (ofStabilizer G a) := by
+      rw [h]; trivial
+    exact hmove (congrArg Subtype.val (mem_fixedPoints.mp hz ⟨⟨g, hga⟩, hgN⟩))
+  have h2 : IsMultiplyPretransitive N α 2 := by
+    rw [ofStabilizer.isMultiplyPretransitive (a := a), is_one_pretransitive_iff]
+    constructor
+    intro u v
+    obtain ⟨⟨⟨k, hk⟩, hkN⟩, h⟩ := hNa.exists_smul_eq ⟨u.val, u.property⟩ ⟨v.val, v.property⟩
+    exact ⟨⟨⟨k, hkN⟩, hk⟩, Subtype.ext (congrArg Subtype.val h)⟩
+  apply (isPreprimitive_of_is_two_pretransitive h2).is_two_preprimitive hsn hsn'
+  let φ : fixingSubgroup G s → fixingSubgroup N s :=
+    fun k ↦ ⟨⟨k, le_normalClosure k.property⟩, k.property⟩
+  let f : ofFixingSubgroup G s →ₑ[φ] ofFixingSubgroup N s :=
+    ⟨fun x ↦ ⟨x.val, x.property⟩, fun _ _ ↦ rfl⟩
+  exact IsPreprimitive.of_surjective (f := f) (fun x ↦ ⟨⟨x.val, x.property⟩, rfl⟩)
+
 end Jordan
 
 section Subgroups
@@ -443,6 +490,17 @@ theorem alternatingGroup_le_of_isPreprimitive_of_isThreeCycle_mem
   apply congr_arg
   ext x
   simp [SubMulAction.mem_ofFixingSubgroup_iff]
+
+/-- **Jordan's prime-cycle theorem**. A primitive permutation group containing a cycle
+of prime length fixing at least three points contains the alternating group.
+See [Wielandt][Wielandt-1964, §13.9] and
+[Jones, Theorem 1.1](https://doi.org/10.1017/S000497271300049X). -/
+@[unproved]
+theorem alternatingGroup_le_of_isPreprimitive_of_isCycle_mem
+    (hG : IsPreprimitive G α)
+    {p : ℕ} (hp : p.Prime) (hp' : p + 3 ≤ Nat.card α)
+    {g : Perm α} (hgc : g.IsCycle) (hgp : g.support.card = p)
+    (hg : g ∈ G) : alternatingGroup α ≤ G := by sorry
 
 end Equiv.Perm
 
