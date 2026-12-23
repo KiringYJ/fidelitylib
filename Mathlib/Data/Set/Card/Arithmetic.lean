@@ -43,13 +43,8 @@ theorem Finset.exists_disjoint_union_of_even_card_iff [DecidableEq α] (s : Fins
     simp_all⟩
 
 @[simp]
-lemma finsum_one {s : Set α} : ∑ᶠ i ∈ s, 1 = s.ncard := by
-  obtain hs | hs := s.infinite_or_finite
-  · rw [hs.ncard]
-    by_cases h : 1 = 0
-    · simp [h]
-    · exact finsum_mem_eq_zero_of_infinite (by simpa [Function.support_const h])
-  · simp [finsum_mem_eq_finite_toFinset_sum _ hs, Set.ncard_eq_toFinset_card s hs]
+lemma finsum_one {s : Set α} (hs : s.Finite) : ∑ᶠ i ∈ s, 1 = s.ncard := by
+  simp [finsum_mem_eq_finite_toFinset_sum _ hs, Set.ncard_eq_toFinset_card s hs]
 
 namespace Finset
 
@@ -110,7 +105,8 @@ open scoped Function
 
 lemma Finite.ncard_biUnion {t : Set ι} (ht : t.Finite) {s : ι → Set α} (hs : ∀ i ∈ t, (s i).Finite)
     (h : t.PairwiseDisjoint s) : (⋃ i ∈ t, s i).ncard = ∑ᶠ i ∈ t, (s i).ncard := by
-  rw [← finsum_one, finsum_mem_biUnion h ht hs, finsum_mem_congr rfl fun i hi ↦ finsum_one]
+  rw [← finsum_one (ht.biUnion hs), finsum_mem_biUnion h ht hs,
+    finsum_mem_congr rfl fun i hi ↦ finsum_one (hs i hi)]
 
 lemma ncard_iUnion_of_finite [Finite ι] {s : ι → Set α} (hs : ∀ i, (s i).Finite)
     (h : Pairwise (Disjoint on s)) : (⋃ i, s i).ncard = ∑ᶠ i : ι, (s i).ncard := by
