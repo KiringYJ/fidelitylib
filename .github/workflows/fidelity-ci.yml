@@ -213,6 +213,9 @@ jobs:
           python3 scripts/fidelity_build_annotations.py lake build --iofail
           MathlibTest FidelityTest Archive Counterexamples Wanted Cache docs FidelityAudit
 
+      - name: Check proof admission in the built libraries
+        run: lake env lean -DwarningAsError=true scripts/check_proof_status.lean
+
       - name: Build repository tools with strict diagnostics
         run: >-
           python3 scripts/fidelity_build_annotations.py lake build --iofail
@@ -240,7 +243,7 @@ jobs:
         run: |
           {
             printf '\nStrict builds passed for Mathlib, regression suites, companion libraries, documentation, and tools. The companion operator audits, test driver, environment linters, and generated import check also passed.\n'
-            printf 'Track the proof-status implementation in [the registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3).\n'
+            printf 'Proof admission passed for Mathlib, Archive, Counterexamples and Wanted.\n'
           } >> "$GITHUB_STEP_SUMMARY"
 
   priority-evidence:

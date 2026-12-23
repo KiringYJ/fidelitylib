@@ -9,7 +9,7 @@ the repository; local validation does not establish a successful hosted run.
 
 | Workflow | Events | Checks |
 | --- | --- | --- |
-| `fidelity-ci.yml` | Push to `main`, PR to `main`, manual, reusable call | Workflow inventory, generated imports, strict builds of all libraries and repository tools, companion operator audits, test driver, priority-independence replay, both linter families, portable cache publication on main pushes |
+| `fidelity-ci.yml` | Push to `main`, PR to `main`, manual, reusable call | Workflow inventory, generated imports, strict builds of all libraries and repository tools, proof admission, companion operator audits, test driver, priority-independence replay, both linter families, portable cache publication on main pushes |
 | `fidelity-proof-check.yml` | Monday at 02:23 UTC, manual | All Fidelity CI checks, fresh-kernel replay of `Mathlib` and `Batteries`, Mathlib test executable |
 | `actionlint.yml` | Changes under `.github/` on `main` pushes and PRs, manual | Workflow syntax, expressions, shell snippets, SHA-pinned action references |
 | `pre-commit.yml` | Push to `main`, PR to `main`, manual | Repository pre-commit hooks, without automated writeback |
@@ -38,6 +38,7 @@ Missing sources and header errors also fail the check. Archive may import Mathli
 ```shell
 lake build --no-build --iofail
 lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted Cache docs FidelityAudit
+lake env lean -DwarningAsError=true scripts/check_proof_status.lean
 lake build --iofail autolabel cache-test check-yaml check_title_labels nightly-testing-checklist
 python3 scripts/operator_fidelity_packages.py
 lake test
@@ -75,16 +76,33 @@ lake env leanchecker --fresh Batteries
 lake --iofail exe mathlib_test_executable
 ```
 
-The bundled `leanchecker` replays declarations through Lean's kernel; it is
-not an independently implemented verifier or an axiom admission audit. No
-nanoda result is claimed by these workflows. The conjecture registry, named
-root dependency analysis, reviewed axiom base, and three-status admission gate
-are tracked as separate implementation work in the
-[registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3).
+The bundled `leanchecker` replays declarations through Lean's kernel. These
+workflows make no claim of independent verification by nanoda.
 The `lake test` driver builds both `MathlibTest` and `FidelityTest` with the same
 diagnostic threshold as `lake build --iofail`.
 Mathematical statement fidelity is evaluated under the
 [fork design policy](../FORK_DESIGN.md#mathematical-fidelity).
+
+## Proof admission
+
+After the strict builds, [the admission check](../scripts/check_proof_status.lean)
+loads the full declarations of `Mathlib`, `Archive`, `Counterexamples` and `Wanted`,
+including private helpers. The regression suites stay outside this environment.
+The same command runs during local `fidelity_dev.py verify`.
+
+Under the [proof-status policy](../FORK_DESIGN.md#conjectures-and-proof-status),
+only registered whole-theorem gaps are permitted. Goal metadata in `Wanted`
+does not supply a proof. Unowned gaps, unapproved trust dependencies or
+incomplete evidence fail the job. This check runs on every regular CI build,
+independently of optional kernel replay.
+
+Review the exact source statement and known refutations before using
+[`genuine_conjecture` or `awaiting_formalization`](../Mathlib/Util/OpenTheorem.lean).
+The [gate](../Mathlib/Util/ProofStatus.lean) allows only `propext`,
+`Classical.choice` and `Quot.sound` as logical axioms. It follows all dependencies
+of kernel-safe declarations and checks unsafe implementations for gaps. It
+grants no exception for compiler-backed evaluation. Replacing the declaration
+with an ordinary proved theorem removes its registration on rebuild.
 
 ## Operator fidelity
 

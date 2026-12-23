@@ -51,6 +51,10 @@ class FidelityChecksTests(unittest.TestCase):
     def test_verify_keeps_lean_audits_and_checks_without_hosted_steps(self):
         steps = dict(verify_steps())
         self.assertIn("FidelityAudit", steps["build-libraries"])
+        self.assertLess(list(steps).index("build-libraries"), list(steps).index("proof-admission"))
+        self.assertEqual(steps["proof-admission"][-4:], [
+            "env", "lean", "-DwarningAsError=true", "scripts/check_proof_status.lean",
+        ])
         self.assertIn("scripts/operator_fidelity_packages.py", steps["companion-operator-fidelity"])
         self.assertEqual(steps["priority-certified"][-1], "--certified")
         self.assertEqual(steps["priority-in-progress"][-2:], ["--in-progress", "--report-only"])

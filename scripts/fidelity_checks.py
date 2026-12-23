@@ -86,6 +86,9 @@ def verify_steps() -> list[Step]:
             *LAKE, "build", "--iofail", "MathlibTest", "FidelityTest", "Archive", "Counterexamples",
             "Wanted", "Cache", "docs", "FidelityAudit",
         ]),
+        ("proof-admission", [
+            *LAKE, "env", "lean", "-DwarningAsError=true", "scripts/check_proof_status.lean",
+        ]),
         ("build-tools", [
             *LAKE, "build", "--iofail", "autolabel", "cache-test", "check-yaml",
             "check_title_labels", "nightly-testing-checklist",

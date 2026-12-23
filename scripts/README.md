@@ -95,6 +95,9 @@ file used by the library's own linters.
   Other subcommands to automate git-related actions may be added in the future.
 
 **Analyzing Mathlib's import structure**
+- `check_proof_status.lean` checks [proof admission](../.github/CI.md#proof-admission)
+  after building Mathlib, Archive, Counterexamples and Wanted. Run
+  `lake env lean -DwarningAsError=true scripts/check_proof_status.lean` with full imports.
 - `check_archive_imports.lean` follows imports from `Mathlib.lean` and every module under
   `Mathlib/`, including private imports and paths through other packages. It reports the
   import chain if it reaches `Archive` or cannot read a required header.
