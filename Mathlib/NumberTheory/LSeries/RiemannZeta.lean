@@ -5,15 +5,26 @@ Authors: David Loeffler
 -/
 module
 
+public import Mathlib.Analysis.Complex.AnalyticContinuation
+public import Mathlib.Topology.Sets.Opens
 public import Mathlib.NumberTheory.LSeries.HurwitzZeta
 public import Mathlib.Analysis.PSeriesComplex
 public import Mathlib.Tactic.CrossRefAttribute
 
+import Mathlib.Analysis.Normed.Module.Connected
+import Mathlib.LinearAlgebra.Complex.FiniteDimensional
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Util.OpenTheorem
 
 /-!
-# Definition of the Riemann zeta function
+# The Riemann zeta function
+
+`IsRiemannZeta` characterizes ζ as the unique holomorphic function on the punctured plane
+whose values on `1 < re s` are the sums of the positive-integer Dirichlet series.
+`existsUnique_riemannZeta` proves existence and uniqueness, and
+`IsRiemannZeta.eq_riemannZeta` identifies any solution with `riemannZetaOn`.
+For the meromorphic continuation to the whole plane, including its germ at 1, see
+`Mathlib.NumberTheory.LSeries.RiemannZeta.Meromorphic`.
 
 ## Main definitions:
 
@@ -50,7 +61,7 @@ proved in `Mathlib/NumberTheory/LSeries/HurwitzZetaEven.lean`.
 @[expose] public section
 
 
-open CharZero Set Filter HurwitzZeta
+open CharZero Set Filter HurwitzZeta TopologicalSpace
 
 open Complex hiding exp continuous_exp
 
@@ -142,10 +153,45 @@ lemma completedRiemannZeta_residue_one :
 ## The un-completed Riemann zeta function
 -/
 
-/-- The Riemann zeta function `ζ(s)`. -/
+/-- The open domain of scalar evaluation of the Riemann zeta function. -/
+def riemannZetaDomain : Opens ℂ := ⟨{s | s ≠ 1}, isClosed_singleton.isOpen_compl⟩
+
+/-- The half-plane of absolute convergence of the defining Dirichlet series of ζ. -/
+def riemannZetaSeriesDomain : Opens ℂ :=
+  ⟨{s | 1 < s.re}, isOpen_lt continuous_const continuous_re⟩
+
+/-- The half-plane of absolute convergence avoids the pole. -/
+theorem riemannZetaSeriesDomain_le : riemannZetaSeriesDomain ≤ riemannZetaDomain := by
+  intro s hs
+  change 1 < s.re at hs
+  change s ≠ 1
+  rintro rfl
+  simp at hs
+
+/-- The initial half-plane contains 2. -/
+theorem riemannZetaSeriesDomain_nonempty : (riemannZetaSeriesDomain : Set ℂ).Nonempty :=
+  ⟨2, by change 1 < (2 : ℂ).re; norm_num⟩
+
+/-- A term of the defining Dirichlet series of ζ. The positive index makes the denominator
+nonzero for every complex exponent, independently of convergence of the series. -/
+abbrev riemannZetaTerm (s : ℂ) (n : ℕ+) : ℂ := 1 / ((n : ℕ) : ℂ) ^ s
+
+/-- The holomorphic characterization of ζ on the punctured plane. Only the sums on
+`1 < re s` are prescribed. No value at the pole or functional equation is assumed. -/
+def IsRiemannZeta (F : {s : ℂ // s ≠ 1} → ℂ) : Prop :=
+  AnalyticOnNhd ℂ F univ Subtype.val ∧
+    ∀ z : {s : ℂ // s ≠ 1}, 1 < z.val.re →
+      HasSum (riemannZetaTerm z.val) (F z)
+
+/-- The Riemann zeta function, uniquely determined by `IsRiemannZeta`.
+Its construction as the even Hurwitz function at zero gives the definitional reduction
+`HurwitzZeta.hurwitzZetaEven_zero`. -/
 @[wikidata Q187235]
 def riemannZeta (s : ℂ) (hs : s ≠ 1 := by checked_nonzero) : ℂ :=
   hurwitzZetaEven 0 s (hs := hs)
+
+/-- The Riemann zeta function on its regular domain, with the domain proof bundled. -/
+abbrev riemannZetaOn (z : {s : ℂ // s ≠ 1}) : ℂ := riemannZeta z z.property
 
 lemma HurwitzZeta.hurwitzZetaEven_zero (s : ℂ) {hs : s ≠ 1} :
     hurwitzZetaEven 0 s = riemannZeta s := rfl
@@ -177,9 +223,7 @@ lemma differentiableOn_riemannZeta :
       Set.univ (fun z ↦ (z : ℂ)) :=
   fun z _ ↦ differentiableWithinAt_univ.mpr (differentiableAt_riemannZeta z.2)
 
-lemma analyticOn_riemannZeta :
-    AnalyticOnNhd ℂ (fun z : {z : ℂ // z ≠ 1} ↦ riemannZeta z (hs := z.2))
-      Set.univ (fun z ↦ (z : ℂ)) := by
+lemma analyticOn_riemannZeta : AnalyticOnNhd ℂ riemannZetaOn univ Subtype.val := by
   intro z _
   have hR := ((differentiable_hurwitzZetaEvenRegularPart 0).analyticAt (z : ℂ)).comp_domain
     (g := (Subtype.val : {z : ℂ // z ≠ 1} → ℂ)) (x := z)
@@ -188,6 +232,102 @@ lemma analyticOn_riemannZeta :
   let φ : {z : ℂ // z ≠ 1} → {z : ℂ // IsUnit (z - 1)} :=
     fun z ↦ ⟨z, (sub_ne_zero.mpr z.2).isUnit⟩
   exact hR.add (hq.comp_domain (g := φ) (x := z))
+
+/-- The entire normalization `(s - 1) * ζ(s)`, including its residue value at one. -/
+def riemannZeta₁ (s : ℂ) : ℂ :=
+  (s - 1) * HurwitzZeta.hurwitzZetaEvenRegularPart 0 s + reciprocalGammaℝ s
+
+@[fun_prop]
+lemma differentiable_riemannZeta₁ : Differentiable ℂ riemannZeta₁ :=
+  ((differentiable_id.sub_const 1).mul
+    (HurwitzZeta.differentiable_hurwitzZetaEvenRegularPart 0)).add
+    differentiable_reciprocalGammaℝ
+
+@[simp]
+lemma riemannZeta₁_one : riemannZeta₁ 1 = 1 := by simp [riemannZeta₁]
+
+lemma riemannZeta_eq_inv_sub_mul {s : ℂ} (hs : s ≠ 1) :
+    riemannZeta s = (s - 1)⁻¹ * riemannZeta₁ s := by
+  rw [riemannZeta, HurwitzZeta.hurwitzZetaEven_eq_regularPart_add hs, riemannZeta₁]
+  field_simp
+
+/-- The construction satisfies the holomorphic characterization, with an actual sum
+witness at each point in the half-plane of convergence. -/
+theorem isRiemannZeta_riemannZeta : IsRiemannZeta riemannZetaOn := by
+  refine ⟨analyticOn_riemannZeta, fun z hz ↦ ?_⟩
+  simpa only [QuotientAddGroup.mk_zero, cosZeta_zero _ (hs := z.property), mul_zero, zero_mul,
+    Real.cos_zero, ofReal_one] using hasSum_nat_cosZeta 0 hz
+
+namespace IsRiemannZeta
+
+variable {F G : {s : ℂ // s ≠ 1} → ℂ}
+
+/-- A candidate for ζ is analytic everywhere on its domain. -/
+theorem analyticOnNhd (h : IsRiemannZeta F) : AnalyticOnNhd ℂ F univ Subtype.val := h.1
+
+/-- The positive-integer Dirichlet series converges to the specified function on its
+initial half-plane. -/
+theorem hasSum (h : IsRiemannZeta F) (z : {s : ℂ // s ≠ 1}) (hz : 1 < z.val.re) :
+    HasSum (riemannZetaTerm z.val) (F z) := h.2 z hz
+
+/-- The positive-integer series determines the function on the whole punctured plane. -/
+theorem unique (h : IsRiemannZeta F) (g : IsRiemannZeta G) : F = G := by
+  have hr : 1 < Module.rank ℝ ℂ := by rw [Complex.rank_real_complex]; exact Cardinal.one_lt_two
+  exact h.analyticOnNhd.eq_of_preconnected_subtype g.analyticOnNhd riemannZetaSeriesDomain_le
+    riemannZetaSeriesDomain.isOpen riemannZetaDomain.isOpen
+    (isConnected_compl_singleton_of_one_lt_rank hr 1).isPreconnected
+    riemannZetaSeriesDomain_nonempty (fun z ↦
+      (h.hasSum (inclusion riemannZetaSeriesDomain_le z) z.property).unique
+        (g.hasSum (inclusion riemannZetaSeriesDomain_le z) z.property))
+
+/-- Identify an arbitrary solution with the checked Riemann zeta function. -/
+theorem eq_riemannZeta (h : IsRiemannZeta F) : F = riemannZetaOn :=
+  h.unique isRiemannZeta_riemannZeta
+
+end IsRiemannZeta
+
+/-- There is exactly one holomorphic function on the punctured plane with these sums. -/
+theorem existsUnique_riemannZeta : ∃! F, IsRiemannZeta F :=
+  ⟨_, isRiemannZeta_riemannZeta, fun _ h ↦ h.eq_riemannZeta⟩
+
+section Series
+
+variable {f : riemannZetaSeriesDomain → ℂ}
+  (hf : ∀ z : riemannZetaSeriesDomain, HasSum (riemannZetaTerm z.val) (f z))
+
+/-- The restriction of ζ supplies a source function with the required sum witnesses. -/
+theorem hasSum_riemannZetaOn (z : riemannZetaSeriesDomain) :
+    HasSum (riemannZetaTerm z.val)
+      (riemannZetaOn (inclusion riemannZetaSeriesDomain_le z)) :=
+  isRiemannZeta_riemannZeta.hasSum (inclusion riemannZetaSeriesDomain_le z) z.property
+
+include hf in
+/-- Any witnessed source gives the same function on the half-plane. -/
+theorem eq_riemannZetaOn_of_hasSum : f = riemannZetaOn ∘ inclusion riemannZetaSeriesDomain_le :=
+  funext fun z ↦ (hf z).unique (hasSum_riemannZetaOn z)
+
+include hf in
+/-- For any witnessed source, the series characterization is exactly holomorphic continuation
+from the initial half-plane to the punctured plane. -/
+theorem isRiemannZeta_iff_isAnalyticContinuation {F : {s : ℂ // s ≠ 1} → ℂ} :
+    IsRiemannZeta F ↔ IsAnalyticContinuation riemannZetaSeriesDomain_le f F := by
+  constructor
+  · intro h
+    exact ⟨riemannZetaSeriesDomain.isOpen, riemannZetaDomain.isOpen, h.analyticOnNhd,
+      fun z ↦ (h.hasSum (inclusion riemannZetaSeriesDomain_le z) z.property).unique (hf z)⟩
+  · intro h
+    refine ⟨h.analyticOnNhd, fun z hz ↦ ?_⟩
+    have hs := hf ⟨z.val, hz⟩
+    rw [← h.eqOn] at hs
+    exact hs
+
+include hf in
+/-- Analyticity on the initial half-plane follows from the sum witnesses alone. -/
+theorem analyticOnNhd_of_hasSum_riemannZeta : AnalyticOnNhd ℂ f univ Subtype.val :=
+  ((isRiemannZeta_iff_isAnalyticContinuation hf).mp
+    isRiemannZeta_riemannZeta).analyticOnNhd_source
+
+end Series
 
 /-- We have `ζ(0) = -1 / 2`. -/
 theorem riemannZeta_zero : riemannZeta 0 = -1 / 2 := by
@@ -268,10 +408,8 @@ theorem completedZeta_eq_tsum_of_one_lt_re {s : ℂ} (hs : 1 < re s) :
 /-- In its half-plane of convergence, zeta is the Dirichlet series over positive integers. -/
 theorem zeta_eq_tsum_one_div_nat_cpow {s : ℂ} (hs : 1 < re s) :
     riemannZeta s (hs := by rintro rfl; simp at hs) =
-      ∑' n : ℕ+, 1 / ((n : ℕ) : ℂ) ^ s := by
-  have hs1 : s ≠ 1 := by rintro rfl; simp at hs
-  simpa only [QuotientAddGroup.mk_zero, cosZeta_zero _ (hs := hs1), mul_zero, zero_mul,
-    Real.cos_zero, ofReal_one] using (hasSum_nat_cosZeta 0 hs).tsum_eq.symm
+      ∑' n : ℕ+, 1 / ((n : ℕ) : ℂ) ^ s :=
+  (hasSum_riemannZetaOn ⟨s, hs⟩).tsum_eq.symm
 
 /-- The positive-integer Dirichlet series indexed by successors of natural numbers. -/
 theorem zeta_eq_tsum_one_div_nat_add_one_cpow {s : ℂ} (hs : 1 < re s) :

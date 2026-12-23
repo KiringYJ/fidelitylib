@@ -505,24 +505,6 @@ lemma completedRiemannZeta₀_one : completedRiemannZeta₀ 1 = (γ - log (4 * �
     ite_true, reciprocalGammaℝ_one, one_mul, mul_one, hG] at hR
   linear_combination hR
 
-/-- The entire normalization `(s - 1) * ζ(s)`, including its residue value at one. -/
-noncomputable def riemannZeta₁ (s : ℂ) : ℂ :=
-  (s - 1) * HurwitzZeta.hurwitzZetaEvenRegularPart 0 s + reciprocalGammaℝ s
-
-@[fun_prop]
-lemma differentiable_riemannZeta₁ : Differentiable ℂ riemannZeta₁ :=
-  ((differentiable_id.sub_const 1).mul
-    (HurwitzZeta.differentiable_hurwitzZetaEvenRegularPart 0)).add
-    differentiable_reciprocalGammaℝ
-
-@[simp]
-lemma riemannZeta₁_one : riemannZeta₁ 1 = 1 := by simp [riemannZeta₁]
-
-lemma riemannZeta_eq_inv_sub_mul {s : ℂ} (hs : s ≠ 1) :
-    riemannZeta s = (s - 1)⁻¹ * riemannZeta₁ s := by
-  rw [riemannZeta, HurwitzZeta.hurwitzZetaEven_eq_regularPart_add hs, riemannZeta₁]
-  field_simp
-
 @[simp]
 lemma deriv_riemannZeta₁_one : deriv riemannZeta₁ 1 = γ := by
   have hG : reciprocalGammaℝ (1 + 2) / 2 / (π : ℂ) = 1 := by

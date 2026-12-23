@@ -261,6 +261,18 @@ lemma LSeries.abscissaOfAbsConv_one : abscissaOfAbsConv 1 = 1 :=
 theorem LSeriesSummable_one_iff {s : ℂ} : LSeriesSummable 1 s ↔ 1 < s.re :=
   modOne_eq_one (χ := χ₁) ▸ LSeriesSummable_iff one_ne_zero χ₁
 
+/-- The defining positive-integer series of the Riemann zeta function gives the sum of
+the L-series with constant coefficients `1` on `1 < re s`. -/
+lemma LSeriesHasSum_one {s : ℂ} (hs : 1 < s.re) :
+    LSeriesHasSum 1 s (riemannZeta s (by exact zeta_regular_of_one_lt_re hs)) :=
+  LSeriesHasSum_iff_hasSum_pnat.mpr
+    (isRiemannZeta_riemannZeta.hasSum ⟨s, zeta_regular_of_one_lt_re hs⟩ hs)
+
+/-- The L-series of the constant sequence `1` equals the Riemann zeta function on its
+domain of convergence `1 < re s`. -/
+lemma LSeries_one_eq_riemannZeta {s : ℂ} (hs : 1 < s.re) :
+    L 1 s = riemannZeta s (by exact zeta_regular_of_one_lt_re hs) :=
+  (LSeriesHasSum_one hs).LSeries_eq
 
 namespace ArithmeticFunction
 
@@ -282,18 +294,17 @@ theorem LSeriesSummable_zeta_iff {s : ℂ} : LSeriesSummable (ζ ·) s ↔ 1 < s
 lemma abscissaOfAbsConv_zeta : abscissaOfAbsConv ↗ζ = 1 := by
   rw [abscissaOfAbsConv_congr (g := 1) fun hn ↦ by simp [hn], abscissaOfAbsConv_one]
 
-/-- The L-series of the arithmetic function `ζ` equals the Riemann Zeta Function on its
-domain of convergence `1 < re s`. -/
-lemma LSeries_zeta_eq_riemannZeta {s : ℂ} (hs : 1 < s.re) :
-    L ↗ζ s = riemannZeta s (by exact zeta_regular_of_one_lt_re hs) := by
-  rw [LSeries_def, zeta_eq_tsum_one_div_nat_cpow hs]
-  exact tsum_congr fun n ↦ by simp [n.ne_zero]
-
-/-- The L-series of the arithmetic function `ζ` equals the Riemann Zeta Function on its
+/-- The L-series of the arithmetic function `ζ` sums to the Riemann zeta function on its
 domain of convergence `1 < re s`. -/
 lemma LSeriesHasSum_zeta {s : ℂ} (hs : 1 < s.re) :
     LSeriesHasSum ↗ζ s (riemannZeta s (by exact zeta_regular_of_one_lt_re hs)) :=
-  LSeries_zeta_eq_riemannZeta hs ▸ (LSeriesSummable_zeta_iff.mpr hs).LSeriesHasSum
+  (LSeriesHasSum_congr s _ const_one_eq_zeta).mp (LSeriesHasSum_one hs)
+
+/-- The L-series of the arithmetic function `ζ` equals the Riemann zeta function on its
+domain of convergence `1 < re s`. -/
+lemma LSeries_zeta_eq_riemannZeta {s : ℂ} (hs : 1 < s.re) :
+    L ↗ζ s = riemannZeta s (by exact zeta_regular_of_one_lt_re hs) :=
+  (LSeriesHasSum_zeta hs).LSeries_eq
 
 /-- The L-series of the arithmetic function `ζ` and of the Möbius function are inverses. -/
 lemma LSeries_zeta_mul_Lseries_moebius {s : ℂ} (hs : 1 < s.re) : L ↗ζ s * L ↗μ s = 1 := by
@@ -309,18 +320,6 @@ lemma LSeries_zeta_ne_zero_of_one_lt_re {s : ℂ} (hs : 1 < s.re) : L ↗ζ s �
 end ArithmeticFunction
 
 open ArithmeticFunction
-
-/-- The L-series of the constant sequence `1` equals the Riemann Zeta Function on its
-domain of convergence `1 < re s`. -/
-lemma LSeries_one_eq_riemannZeta {s : ℂ} (hs : 1 < s.re) :
-    L 1 s = riemannZeta s (by exact zeta_regular_of_one_lt_re hs) :=
-  LSeries_zeta_eq ▸ LSeries_zeta_eq_riemannZeta hs
-
-/-- The L-series of the constant sequence `1` equals the Riemann zeta function on its
-domain of convergence `1 < re s`. -/
-lemma LSeriesHasSum_one {s : ℂ} (hs : 1 < s.re) :
-    LSeriesHasSum 1 s (riemannZeta s (by exact zeta_regular_of_one_lt_re hs)) :=
-  LSeries_one_eq_riemannZeta hs ▸ (LSeriesSummable_one_iff.mpr hs).LSeriesHasSum
 
 open scoped Moebius in -- access notation `μ`
 /-- The L-series of the constant sequence `1` and of the Möbius function are inverses. -/
