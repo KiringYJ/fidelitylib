@@ -33,6 +33,7 @@ public import Counterexamples.ProductMeasure
 public import Counterexamples.Pseudoelement
 public import Counterexamples.QuadraticForm
 public import Counterexamples.SeminormLatticeNotDistrib
+public import Counterexamples.SemisimpleModule
 public import Counterexamples.SeparableNotSecondCountable
 public import Counterexamples.SmoothEmbedding
 public import Counterexamples.SorgenfreyLine
