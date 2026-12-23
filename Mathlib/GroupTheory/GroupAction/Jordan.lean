@@ -37,7 +37,8 @@ This mostly follows the book [Wielandt, *Finite permutation groups*][Wielandt-19
   a primitive subgroup of a permutation group that contains a 3-cycle
   contains the alternating group (Wielandt, 13.3)
 
-- `is_two_preprimitive_strong_jordan` gives the normal-closure version of the criterion.
+- `MulAction.IsPreprimitive.is_two_pretransitive'` and `is_two_preprimitive_strong_jordan`
+  give the normal-closure versions of these criteria.
 - `Equiv.Perm.alternatingGroup_le_of_isPreprimitive_of_isCycle_mem` states Jordan's
   prime-cycle theorem. Its proof is still missing from this library.
 -/
@@ -276,13 +277,14 @@ theorem MulAction.IsPreprimitive.isMultiplyPreprimitive
       by_cases hx : x = a <;> simp [hx, mem_ofStabilizer_iff, ha]
     rw [← Set.ncard_pos, hsn]; apply Nat.succ_pos
 
-/-- The normal closure of the pointwise stabilizer is itself doubly primitive
-under the hypotheses of Jordan's primitivity criterion (Wielandt, 13.1'). -/
-theorem is_two_preprimitive_strong_jordan
-    (hG : IsPreprimitive G α)
-    {s : Set α} {n : ℕ} (hsn : s.ncard = n + 1) (hsn' : n + 2 < Nat.card α)
-    (hs_prim : IsPreprimitive (fixingSubgroup G s) (ofFixingSubgroup G s)) :
-    IsMultiplyPreprimitive (Subgroup.normalClosure (fixingSubgroup G s : Set G)) α 2 := by
+/-- Jordan's double transitivity criterion for the normal closure of the pointwise
+stabilizer (Wielandt, 13.1'). The complement must have at least two elements:
+a trivial stabilizer can be transitive on a singleton. -/
+theorem MulAction.IsPreprimitive.is_two_pretransitive'
+    (hG : IsPreprimitive G α) {s : Set α} {n : ℕ}
+    (hsn : s.ncard = n + 1) (hsn' : n + 2 < Nat.card α)
+    (hs_trans : IsPretransitive (fixingSubgroup G s) (ofFixingSubgroup G s)) :
+    IsMultiplyPretransitive (normalClosure (fixingSubgroup G s : Set G)) α 2 := by
   let N := normalClosure (fixingSubgroup G s : Set G)
   have : Finite α := Nat.finite_of_card_ne_zero (ne_zero_of_lt hsn')
   obtain ⟨a, ha⟩ := Set.nonempty_of_ncard_ne_zero (show s.ncard ≠ 0 by omega)
@@ -291,34 +293,59 @@ theorem is_two_preprimitive_strong_jordan
     omega
   rw [Set.one_lt_ncard] at hcard
   obtain ⟨x, hx, y, hy, hxy⟩ := hcard
-  obtain ⟨g, hg⟩ := exists_smul_eq (fixingSubgroup G s)
-    (⟨x, hx⟩ : ofFixingSubgroup G s) ⟨y, hy⟩
-  have hmove : (g : G) • x ≠ x := by
-    rw [show (g : G) • x = y from congrArg Subtype.val hg]
-    exact hxy.symm
-  have hgN : (g : G) ∈ N := le_normalClosure g.property
-  have hga : (g : G) ∈ stabilizer G a := (mem_fixingSubgroup_iff G).mp g.property a ha
-  have hN : IsPretransitive N α := by
-    apply IsQuasiPreprimitive.isPretransitive_of_normal
-    intro h
-    have hx' : x ∈ fixedPoints N α := by rw [h]; trivial
-    exact hmove (mem_fixedPoints.mp hx' ⟨g, hgN⟩)
-  have hGa := hG.is_two_preprimitive hsn hsn' hs_prim
-  rw [isMultiplyPreprimitive_succ_iff_ofStabilizer G α le_rfl (a := a),
-    is_one_preprimitive_iff] at hGa
-  have hNa : IsPretransitive (N.subgroupOf (stabilizer G a)) (ofStabilizer G a) := by
-    apply IsQuasiPreprimitive.isPretransitive_of_normal
-    let z : ofStabilizer G a := ⟨x, fun h ↦ hx (h ▸ ha)⟩
-    intro h
-    have hz : z ∈ fixedPoints (N.subgroupOf (stabilizer G a)) (ofStabilizer G a) := by
-      rw [h]; trivial
-    exact hmove (congrArg Subtype.val (mem_fixedPoints.mp hz ⟨⟨g, hga⟩, hgN⟩))
-  have h2 : IsMultiplyPretransitive N α 2 := by
-    rw [ofStabilizer.isMultiplyPretransitive (a := a), is_one_pretransitive_iff]
-    constructor
-    intro u v
-    obtain ⟨⟨⟨k, hk⟩, hkN⟩, h⟩ := hNa.exists_smul_eq ⟨u.val, u.property⟩ ⟨v.val, v.property⟩
-    exact ⟨⟨⟨k, hkN⟩, hk⟩, Subtype.ext (congrArg Subtype.val h)⟩
+  have move (z : α) (hz : z ∈ sᶜ) : ∃ g : fixingSubgroup N s, (g : N) • x = z := by
+    obtain ⟨g, hg⟩ := hs_trans.exists_smul_eq ⟨x, hx⟩ ⟨z, hz⟩
+    exact ⟨⟨⟨g, le_normalClosure g.property⟩, g.property⟩, congrArg Subtype.val hg⟩
+  have hN : IsPreprimitive N α := by
+    apply IsPreprimitive.of_isTrivialBlock_of_notMem_fixedPoints (a := x)
+    · obtain ⟨g, hg⟩ := move y hy
+      exact fun h ↦ hxy ((mem_fixedPoints.mp h g).symm.trans hg)
+    intro B hxB hB
+    -- Each translate of B is again an N-block. If it meets both s and its complement,
+    -- the pointwise stabilizer of s preserves it and fills out the complement.
+    have hsub (g : G) (hxg : x ∈ g • B) {z : α} (hz : z ∈ g • B) (hzs : z ∈ s) :
+        sᶜ ⊆ g • B := by
+      have hBg : IsBlock N (g • B) := by
+        have hconj : N.map (MulAut.conj g).toMonoidHom = N := Normal.map_conj_eq N g
+        rw [← hconj]
+        exact hB.of_subgroup_of_conjugate g
+      intro w hw
+      obtain ⟨k, hk⟩ := move w hw
+      have hfix : (k : N) • z = z := (mem_fixingSubgroup_iff N).mp k.property z hzs
+      rw [← hBg.smul_eq_of_mem (g := (k : N)) hz (by rwa [hfix])]
+      exact ⟨x, hxg, hk⟩
+    rcases B.subsingleton_or_nontrivial with hB' | ⟨b, hb, c, hc, hbc⟩
+    · exact Or.inl hB'
+    right
+    by_contra hne
+    -- Move two points of B to x and a to see that B is larger than the complement.
+    obtain ⟨g, hgx, hga⟩ := is_two_pretransitive_iff.mp
+      (hG.is_two_pretransitive hsn hsn' hs_trans) hbc (show x ≠ a from fun h ↦ hx (h ▸ ha))
+    have hga' : a ∈ g • B := ⟨c, hc, hga⟩
+    have hlt : sᶜ.ncard < B.ncard := by
+      rw [← Set.ncard_smul_set g B]
+      exact Set.ncard_lt_ncard ⟨hsub g ⟨b, hb, hgx⟩ hga' ha, fun h ↦ h hga' ha⟩
+    -- A translate separating x and y must therefore meet s as well.
+    obtain ⟨k, hkx, hky⟩ :=
+      exists_mem_smul_and_notMem_smul (G := G) B.toFinite ⟨x, hxB⟩ hne hxy
+    rw [← Set.ncard_smul_set k B] at hlt
+    obtain ⟨z, hz, hzs⟩ := Set.exists_mem_notMem_of_ncard_lt_ncard hlt
+    exact hky (hsub k hkx hz (not_not.mp hzs) hy)
+  apply hN.is_two_pretransitive hsn hsn'
+  rw [isPretransitive_iff_base (⟨x, hx⟩ : ofFixingSubgroup N s)]
+  rintro ⟨z, hz⟩
+  obtain ⟨g, hg⟩ := move z hz
+  exact ⟨g, Subtype.ext hg⟩
+
+/-- The normal closure of the pointwise stabilizer is itself doubly primitive
+under the hypotheses of Jordan's primitivity criterion (Wielandt, 13.1'). -/
+theorem is_two_preprimitive_strong_jordan
+    (hG : IsPreprimitive G α)
+    {s : Set α} {n : ℕ} (hsn : s.ncard = n + 1) (hsn' : n + 2 < Nat.card α)
+    (hs_prim : IsPreprimitive (fixingSubgroup G s) (ofFixingSubgroup G s)) :
+    IsMultiplyPreprimitive (Subgroup.normalClosure (fixingSubgroup G s : Set G)) α 2 := by
+  let N := normalClosure (fixingSubgroup G s : Set G)
+  have h2 := hG.is_two_pretransitive' hsn hsn' hs_prim.toIsPretransitive
   apply (isPreprimitive_of_is_two_pretransitive h2).is_two_preprimitive hsn hsn'
   let φ : fixingSubgroup G s → fixingSubgroup N s :=
     fun k ↦ ⟨⟨k, le_normalClosure k.property⟩, k.property⟩
