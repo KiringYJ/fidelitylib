@@ -18,6 +18,10 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 - **Proof status.** `@[unproved]` marks ordinary theorems whose proofs are missing from
   this library. Use `#status` to see which of these theorems a proof depends on.
+- **Equal sums of powers.** `Counterexample.sumOfPowersConjecture_false` refutes Euler's
+  universal claim. `Counterexample.landerParkinSelfridgeConjecture` states the separate
+  bound for positive exponents and nonempty, disjoint lists of positive integers.
+  See [#14](https://github.com/KiringYJ/fidelitylib/issues/14).
 - **Graham's conjecture.** `Nat.grahamConjecture` replaces the proposition alias
   `Nat.GrahamConjecture`. The squarefree case retains its independent proof.
   See [#13](https://github.com/KiringYJ/fidelitylib/issues/13).

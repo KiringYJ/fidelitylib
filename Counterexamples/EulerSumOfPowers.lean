@@ -7,6 +7,8 @@ module
 
 public import Mathlib.NumberTheory.FLT.Three
 
+import Mathlib.Util.OpenTheorem
+
 /-!
 # Euler's sum of powers conjecture
 
@@ -16,9 +18,9 @@ are required to sum to an nth power of a positive integer.
 This was an attempt to generalize Fermat's Last Theorem,
 which is the special case of summing 2 nth powers.
 
-We demonstrate the connection with FLT, prove that it's true for `n ≤ 3`,
-and provide counterexamples for `n = 4` and `n = 5`.
-The status of the conjecture for `n ≥ 6` is unknown.
+We prove the cases `n ≤ 3` and refute Euler's universal claim by counterexamples for
+`n = 4` and `n = 5`. Both examples have exactly `n` terms across the two sides, so they
+meet the bound in the Lander–Parkin–Selfridge conjecture below.
 
 https://en.wikipedia.org/wiki/Euler%27s_sum_of_powers_conjecture
 http://euler.free.fr/
@@ -41,9 +43,6 @@ abbrev SumOfPowersConjectureWith (R : Type*) [Semiring R] (n : ℕ) : Prop :=
 /-- Euler's sum of powers conjecture over the naturals for a given exponent. -/
 abbrev SumOfPowersConjectureFor (n : ℕ) : Prop := SumOfPowersConjectureWith ℕ n
 
-/-- Euler's sum of powers conjecture over the naturals. -/
-abbrev SumOfPowersConjecture : Prop := ∀ n, SumOfPowersConjectureFor n
-
 /-- Euler's sum of powers conjecture over a given semiring with a specific exponent implies FLT. -/
 theorem fermatLastTheoremWith_of_sumOfPowersConjectureWith (R : Type*) [Semiring R] :
     ∀ n ≥ 3, SumOfPowersConjectureWith R n → FermatLastTheoremWith R n := by
@@ -54,7 +53,7 @@ theorem fermatLastTheoremWith_of_sumOfPowersConjectureWith (R : Type*) [Semiring
 /-- Euler's universal claim would imply FLT by considering two summands.
 The fourth and fifth powers below refute the premise. -/
 theorem fermatLastTheorem_of_sumOfPowersConjecture :
-    SumOfPowersConjecture → ∀ n ≥ 3, FermatLastTheoremFor n :=
+    (∀ n, SumOfPowersConjectureFor n) → ∀ n ≥ 3, FermatLastTheoremFor n :=
   fun conj n hn ↦ fermatLastTheoremWith_of_sumOfPowersConjectureWith ℕ n hn <| conj n
 
 /-- For `n = 3`, Euler's sum of powers conjecture over a given semiring is equivalent to FLT. -/
@@ -119,6 +118,10 @@ theorem sumOfPowersConjectureFor_four_false : ¬SumOfPowersConjectureFor 4 := by
   have : 4 ≤ 3 := conj a b (by simp [a]) (by simp [a]) (by simp) (by decide)
   lia
 
+/-- The fourth-power counterexample refutes Euler's universal claim. -/
+theorem sumOfPowersConjecture_false : ¬ ∀ n, SumOfPowersConjectureFor n :=
+  fun h ↦ sumOfPowersConjectureFor_four_false (h 4)
+
 /--
 For all `(k, m, n)` we define the Diophantine equation `∑ x_i ^ k = ∑ y_i ^ k`
 where `x` and `y` are disjoint with length `m` and `n` respectively.
@@ -137,21 +140,22 @@ theorem existsEqualSumsOfLikePowersFor_of_sumOfPowersConjectureWith (R : Type*) 
     List.eq_cons_of_length_one hy] at hsum
   exact hx ▸ conj x (y.get ⟨0, _⟩) (by lia) hx₀ (by grind) hsum
 
-/--
-After the first counterexample was found, Leon J. Lander, Thomas R. Parkin, and John Selfridge
-made a similar conjecture that is not amenable to the counterexamples found so far.
-The status of this conjecture is unknown.
-<https://en.wikipedia.org/wiki/Lander,_Parkin,_and_Selfridge_conjecture>
-<https://www.ams.org/journals/mcom/1967-21-099/S0025-5718-1967-0222008-0/S0025-5718-1967-0222008-0.pdf>
--/
-abbrev LanderParkinSelfridgeConjecture (R : Type*) [Semiring R] (k m n : ℕ) : Prop :=
-  ExistsEqualSumsOfLikePowersFor R k m n → k ≤ m + n
+/-- The **Lander–Parkin–Selfridge conjecture** bounds the total number of terms in two
+nonempty equal sums of positive `k`th powers. A base may occur repeatedly on one side
+but cannot occur on both. See [Croot and Yip, Conjecture 2.8](https://doi.org/10.1112/jlms.70499).
+
+The [original survey](https://doi.org/10.1090/S0025-5718-1967-0222008-0) considers primitive
+solutions. Dividing all bases by a common factor preserves both lengths and cancels the
+same positive power on each side. -/
+@[unproved]
+theorem landerParkinSelfridgeConjecture (k m n : ℕ) :
+    0 < k → 0 < m → 0 < n → ExistsEqualSumsOfLikePowersFor ℕ k m n → k ≤ m + n := by sorry
 
 /-- Euler's sum of powers conjecture for `k` implies the Lander, Parkin, and Selfridge conjecture
 for `(k, m, 1)`. -/
-theorem LanderParkinSelfridgeConjecture_of_sumOfPowersConjectureWith (R : Type*) [Semiring R]
+theorem landerParkinSelfridgeConjecture_of_sumOfPowersConjectureWith (R : Type*) [Semiring R]
     (k m : ℕ) (hm : 2 ≤ m) :
-    SumOfPowersConjectureWith R k → LanderParkinSelfridgeConjecture R k m 1 := by
+    SumOfPowersConjectureWith R k → ExistsEqualSumsOfLikePowersFor R k m 1 → k ≤ m + 1 := by
   intro conj hsum
   have := existsEqualSumsOfLikePowersFor_of_sumOfPowersConjectureWith R k m hm conj hsum
   lia
