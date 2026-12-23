@@ -3,7 +3,6 @@
 
 import argparse
 import json
-import re
 import subprocess
 import sys
 
@@ -42,15 +41,14 @@ def report(args: argparse.Namespace, rows: list[dict]) -> str:
         if args.unconditional and status != "Unconditional":
             continue
         if args.depends_on and (name == args.depends_on or
-                                not any(r["name"] == args.depends_on for r in roots)):
+                                args.depends_on not in roots):
             continue
         path = row["module"].replace(".", "/") + ".lean"
         if row["line"]:
             path += f'#L{row["line"]}'
         lines.append(f"- [`{name}`]({path}) — **{status}**")
-        for root in roots:
-            source = re.sub(r"([\\`*_<>{}\[\]])", r"\\\1", " ".join(root["source"].split()))
-            lines.append(f'  - `{root["name"]}` ({root["kind"]}) — {source}')
+        if status == "Conditional":
+            lines.append("  - Depends on " + ", ".join(f"`{root}`" for root in roots))
         count += 1
     if not count:
         lines.append("No matching theorems in these modules.")

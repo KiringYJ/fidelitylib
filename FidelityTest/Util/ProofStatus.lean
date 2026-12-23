@@ -12,15 +12,13 @@ open Lean Elab Command AdmissionFixture
 
 run_cmd do
   let roots := openTheorems (← getEnv)
-  unless (roots.find? ``a).map (·.kind) == some .genuineConjecture &&
-      (roots.find? ``b).map (·.kind) == some .awaitingFormalization &&
-      (roots.find? ``b).map (·.source) == some "Fixture B" do
-    throwError "missing imported evidence"
+  unless roots.contains ``a && roots.contains ``b do
+    throwError "missing imported unproved theorems"
   let check (n : Name) (expected : ProofStatus) : CommandElabM Unit := do
     unless (← liftCoreM <| proofStatus n) == expected do
       throwError "unexpected status for {n}"
-  check ``a .conjecture
-  check ``b .conjecture
+  check ``a .unproved
+  check ``b .unproved
   check ``c .conditional
   check ``d .conditional
   check ``e .conditional
@@ -32,7 +30,7 @@ run_cmd do
     | throwError "missing downstream theorem"
   let .ok (.arr deps) := row.getObjVal? "roots" | throwError "missing dependency list"
   unless field row "status" == some (toJson "Conditional") &&
-      deps.filterMap (field · "name") == #[toJson "AdmissionFixture.a",
+      deps == #[toJson "AdmissionFixture.a",
         toJson "AdmissionFixture.b"] do
     throwError "documentation disagrees with the stored proof"
   let value := (← getConstInfo ``a).value! (allowOpaque := true)
@@ -44,16 +42,13 @@ run_cmd do
 
 /--
 info: e — Conditional
-  e → d → c → a — Genuine conjecture — Fixture A
-  e → d → b — Awaiting formalization — Fixture B
+  e → d → c → a
+  e → d → b
 -/
 #guard_msgs in
 #status e +paths
 
-/--
-info: b — Conjecture
-  b — Awaiting formalization — Fixture B
--/
+/-- info: b — Unproved -/
 #guard_msgs in
 #status b
 
@@ -61,16 +56,28 @@ info: b — Conjecture
 #guard_msgs in
 #status closedProof
 
-/-- error: expected a source for the open theorem -/
+/-- error: unproved requires a theorem with proof `by sorry` -/
 #guard_msgs in
-awaiting_formalization noSource : True from " "
+@[unproved] theorem alreadyProved : True := by trivial
 
-/-- error: an open theorem requires a complete type and a single whole-proof gap -/
+/-- error: unproved requires a theorem with proof `by sorry` -/
 #guard_msgs in
-genuine_conjecture badType : (by sorry : Prop) from "invalid"
+@[unproved] theorem partialProof : True ∧ True := by exact ⟨True.intro, by sorry⟩
+
+/-- error: unproved requires a theorem with proof `by sorry` -/
+#guard_msgs in
+@[unproved] def badDefinition : Prop := True
+
+/-- error: unproved requires a complete type and a single whole-proof gap -/
+#guard_msgs in
+@[unproved] theorem badType : (by sorry : Prop) := by sorry
 
 set_option warn.sorry false in
 private theorem copiedGap (P : Prop) (_h : P) : P := by sorry
+
+/-- error: apply unproved directly to the theorem declaration -/
+#guard_msgs in
+attribute [unproved] copiedGap
 
 theorem viaCopy : True := copiedGap True True.intro
 

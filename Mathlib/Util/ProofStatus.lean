@@ -13,8 +13,8 @@ public meta import Lean.DeclarationRange
 # Admission and status of theorem proofs
 
 Use `Lean.auditProofs` on the declarations of a built library, including private declarations.
-Use `Lean.proofStatus` for a single theorem. Both require full imports. The evidence kind and
-citation recorded by `Lean.openTheorems` have no effect on the dependency calculation.
+Use `Lean.proofStatus` for a single theorem. Both require full imports. The status describes
+only the proof available in this library. Consult the theorem docstring for external evidence.
 
 In a file with full imports (omit the `module` header), use `#status T` in the infoview
 or `#status T +paths` to see how the stored proof reaches each open theorem. The names
@@ -57,8 +57,8 @@ def auditProofs (decls : Array Name) : CoreM Unit := do
 
 /-- Formal status of a theorem under the admitted trust base. -/
 inductive ProofStatus where
-  /-- A registered theorem awaiting a Lean proof, of either evidence kind. -/
-  | conjecture
+  /-- A theorem marked `@[unproved]` in this library. -/
+  | unproved
   /-- The stored proof still depends on an open theorem. -/
   | conditional
   /-- The stored theorem has no unresolved dependencies. -/
@@ -66,16 +66,16 @@ inductive ProofStatus where
   deriving BEq, Repr
 
 -- Call only after auditing the queried declarations in this environment.
-private def admittedReport (decl : Name) : CoreM (ProofStatus × List (Name × OpenTheorem)) := do
+private def admittedReport (decl : Name) : CoreM (ProofStatus × List Name) := do
   let env ← getEnv
   unless (env.checked.get.find? decl).any (·.isTheorem) do
     throwError "expected a theorem, got '{decl}'"
   let roots := openTheorems env
   if roots.isEmpty then return (.unconditional, [])
-  let deps ← decl.unresolvedDependencies (.ofList roots.keys)
-  let status := if roots.contains decl then ProofStatus.conjecture
+  let deps ← decl.unresolvedDependencies roots
+  let status := if roots.contains decl then ProofStatus.unproved
     else if deps.isEmpty then .unconditional else .conditional
-  return (status, (roots.filter fun n _ => deps.contains n).toList)
+  return (status, deps.toList)
 
 /-- Check a theorem and its dependencies before returning its current formal status. -/
 def proofStatus (decl : Name) : CoreM ProofStatus := do
@@ -83,13 +83,9 @@ def proofStatus (decl : Name) : CoreM ProofStatus := do
   return (← admittedReport decl).1
 
 private def statusLabel : ProofStatus → String
-  | .conjecture => "Conjecture"
+  | .unproved => "Unproved"
   | .conditional => "Conditional"
   | .unconditional => "Unconditional"
-
-private def evidenceLabel : OpenTheoremKind → String
-  | .genuineConjecture => "Genuine conjecture"
-  | .awaitingFormalization => "Awaiting formalization"
 
 -- Only retain a frontier of reversed paths when an explanation is requested.
 private def proofDependencyPath (decl root : Name) : CoreM (List Name) := do
@@ -118,10 +114,11 @@ elab "#status " id:ident paths:(" +paths")? : command => do
     auditProofs #[decl]
     let (status, roots) ← admittedReport decl
     let mut msg := m!"{.ofConstName decl} — {statusLabel status}"
-    for (root, entry) in roots do
+    for root in roots do
+      if root == decl then continue
       let path ← if paths.isSome then proofDependencyPath decl root else pure [root]
       let names := MessageData.joinSep (path.map MessageData.ofConstName) " → "
-      msg := msg ++ m!"\n  {names} — {evidenceLabel entry.kind} — {entry.source}"
+      msg := msg ++ m!"\n  {names}"
     logInfo msg
 
 /-- Return documentation data for the public theorems of the specified imported modules.
@@ -138,12 +135,9 @@ def proofStatusDocs (modules : Array Name) : CoreM Json := do
   let rows ← selected.mapM fun (decl, mod) => do
     let (status, roots) ← admittedReport decl
     let range ← findDeclarationRanges? decl
-    let evidence := roots.map fun (name, entry) => Json.mkObj [
-      ("name", toJson name.toString), ("kind", toJson (evidenceLabel entry.kind)),
-      ("source", toJson entry.source)]
     return Json.mkObj [("name", toJson decl.toString), ("module", toJson mod.toString),
       ("line", toJson (range.map (·.selectionRange.pos.line) |>.getD 0)),
-      ("status", toJson (statusLabel status)), ("roots", toJson evidence)]
+      ("status", toJson (statusLabel status)), ("roots", toJson (roots.map Name.toString))]
   return .arr rows
 
 end Lean

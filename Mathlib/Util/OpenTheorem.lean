@@ -10,45 +10,26 @@ public meta import Lean.Elab.Command
 public meta import Lean.Meta.Sorry
 
 /-!
-# Open theorems
+# Unproved theorems
 
-`genuine_conjecture foo : P from "source"` and `awaiting_formalization foo : P from "source"`
-declare ordinary theorems. Use `foo` directly in downstream proofs. Once a proof is available,
-replace the command with `theorem foo : P := ...` and keep its callers unchanged.
-
-Before registration, check the exact statement against the cited source and reject any
-refuted claim. This is a mathematical review obligation. The command checks the presence of
-a citation and the shape of the proof. See `Mathlib.Util.ProofStatus` for proof admission.
+Write `@[unproved] theorem foo : P := by sorry` when this library lacks a proof.
+Review the exact statement and known refutations before registration. Cite sources and
+explain external proofs in the docstring. When integrating the proof, remove the attribute
+and replace the whole proof without changing callers. See `Mathlib.Util.ProofStatus`.
 -/
 
 public meta section
 
 namespace Lean
 
-/-- Mathematical evidence for an open theorem. -/
-inductive OpenTheoremKind where
-  /-- The statement is conjectural. -/
-  | genuineConjecture
-  /-- A mathematical proof exists but has yet to be formalized. -/
-  | awaitingFormalization
-  deriving BEq, Repr
-
-/-- Source evidence on a theorem whose Lean proof is pending. -/
-structure OpenTheorem where
-  /-- How the source presents the result. -/
-  kind : OpenTheoremKind
-  /-- Citation for the exact statement. -/
-  source : String
-
-private initialize openTheoremExt :
-    SimplePersistentEnvExtension (Name × OpenTheorem) (NameMap OpenTheorem) ←
+private initialize openTheoremExt : SimplePersistentEnvExtension Name NameSet ←
   registerSimplePersistentEnvExtension {
-    addEntryFn := fun s (n, entry) => s.insert n entry
-    addImportedFn := mkStateFromImportedEntries (fun s (n, entry) => s.insert n entry) {}
+    addEntryFn := NameSet.insert
+    addImportedFn := mkStateFromImportedEntries NameSet.insert {}
   }
 
-/-- The open theorem declarations in this environment, including imported registrations. -/
-def openTheorems (env : Environment) : NameMap OpenTheorem :=
+/-- The names of theorems whose proofs are missing from this environment. -/
+def openTheorems (env : Environment) : NameSet :=
   openTheoremExt.getState env
 
 /-- Recognize a single deliberate proof gap under ordinary binders. Reject applications of
@@ -61,25 +42,39 @@ def isWholeProofSorry : Expr → Bool
 
 open Elab Command
 
-/-- Evidence kind introducing an open theorem declaration. -/
-syntax openTheoremKind := "genuine_conjecture " <|> "awaiting_formalization "
+/-- Mark a theorem whose entire proof is missing locally. -/
+syntax (name := unprovedAttr) &"unproved" : attr
 
-/-- Declare an open theorem with its evidence kind and a source for the statement. -/
-elab (name := openTheoremCmd) mods:declModifiers k:openTheoremKind
-    id:declId sig:declSig " from " citation:str : command => do
-  let source := citation.getString.trimAscii.toString
-  if source.isEmpty then throwErrorAt citation "expected a source for the open theorem"
-  let kind := if k matches `(openTheoremKind| genuine_conjecture) then
-    OpenTheoremKind.genuineConjecture else .awaitingFormalization
-  -- Only the generated theorem receives the warning exemption. Check its final kernel entry.
-  elabCommand <| ← `(set_option warn.sorry false in
-    $mods:declModifiers theorem $id:declId $sig:declSig := by sorry)
-  if (← get).messages.hasErrors then return
-  let name ← resolveGlobalConstNoOverload id.raw[0]
-  let some (.thmInfo info) := (← getEnv).checked.get.find? name
-    | throwError "expected an ordinary theorem"
-  if info.type.hasSorry || !isWholeProofSorry info.value then
-    throwError "an open theorem requires a complete type and a single whole-proof gap"
-  modifyEnv fun env => openTheoremExt.addEntry env (name, { kind, source })
+initialize registerBuiltinAttribute {
+  name := `unprovedAttr
+  descr := "theorem awaiting a proof in this library"
+  add := fun n _ kind => do
+    unless (← getOptions).getBool `Lean.elabUnproved false do
+      throwError "apply unproved directly to the theorem declaration"
+    unless kind == .global do throwError "unproved must be global"
+    let env ← getEnv
+    if env.isImportedConst n then throwError "cannot register an imported declaration"
+    let some (.thmInfo info) := env.checked.get.find? n
+      | throwError "unproved requires a theorem"
+    if info.type.hasSorry || !isWholeProofSorry info.value then
+      throwError "unproved requires a complete type and a single whole-proof gap"
+    modifyEnv fun env => openTheoremExt.addEntry env n
+}
+
+/-- Recognize a declaration carrying `@[unproved]` before Lean emits the kernel-checking
+warning. The attribute itself validates the stored proof after that check. -/
+syntax (name := unprovedDecl) (priority := high)
+  atomic(lookahead((docComment)? "@["
+    (notFollowedBy(&"unproved") Lean.Parser.Term.attrInstance ",")* &"unproved"))
+  Lean.Parser.Command.declaration : command
+
+/-- Elaborate the marked declaration with its local diagnostic exception. -/
+@[command_elab unprovedDecl]
+def elabUnproved : CommandElab := fun stx => do
+  let decl := stx.getArgs.back!
+  unless decl matches `(command| $_:declModifiers theorem $_:declId $_:declSig := by sorry) do
+    throwError "unproved requires a theorem with proof `by sorry`"
+  let opts := (warn.sorry.set (← getOptions) false).setBool `Lean.elabUnproved true
+  withScope (fun scope => { scope with opts }) <| elabCommand decl
 
 end Lean

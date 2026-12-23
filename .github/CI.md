@@ -96,13 +96,15 @@ does not supply a proof. Unowned gaps, unapproved trust dependencies or
 incomplete evidence fail the job. This check runs on every regular CI build,
 independently of optional kernel replay.
 
-Review the exact source statement and known refutations before using
-[`genuine_conjecture` or `awaiting_formalization`](../Mathlib/Util/OpenTheorem.lean).
+Review the exact statement and known refutations before marking an ordinary
+theorem [`@[unproved]`](../Mathlib/Util/OpenTheorem.lean). Give the source and
+any external proof history in its docstring. Only the complete proof `by sorry`
+receives the warning exception. Other warnings still fail the strict build.
 The [gate](../Mathlib/Util/ProofStatus.lean) allows only `propext`,
 `Classical.choice` and `Quot.sound` as logical axioms. It follows all dependencies
 of kernel-safe declarations and checks unsafe implementations for gaps. It
-grants no exception for compiler-backed evaluation. Replacing the declaration
-with an ordinary proved theorem removes its registration on rebuild.
+grants no exception for compiler-backed evaluation. When integrating a proof,
+remove the attribute and replace `by sorry`. Rebuilding updates dependent statuses.
 
 ## Operator fidelity
 

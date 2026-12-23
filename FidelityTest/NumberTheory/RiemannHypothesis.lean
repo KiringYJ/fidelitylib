@@ -26,17 +26,17 @@ set_option maxHeartbeats 0 in
 run_cmd do
   let env ← getEnv
   let roots := openTheorems env
-  unless (roots.find? ``riemannHypothesis).map (·.kind) == some .genuineConjecture do
-    throwError "expected an open Riemann hypothesis"
+  unless roots.contains ``riemannHypothesis do
+    throwError "missing registration for the Riemann hypothesis"
   let (_, tags) := PersistentEnvExtension.getState Mathlib.CrossRef.tagExt env
   unless tags.any (·.any fun t => t.declName == ``riemannHypothesis &&
       t.database == .wikidata && t.tag == "Q205966") do
     throwError "missing Wikidata attribution"
   liftCoreM do
-    unless (← proofStatus ``riemannHypothesis) == .conjecture do
+    unless (← proofStatus ``riemannHypothesis) == .unproved do
       throwError "unexpected status for the Riemann hypothesis"
     for decl in [``onCriticalLine, ``re_pos] do
-      let deps ← decl.unresolvedDependencies (.ofList roots.keys)
+      let deps ← decl.unresolvedDependencies roots
       unless deps.toList == [``riemannHypothesis] do
         throwError "unexpected dependencies for {decl}"
     unless (← proofStatus ``riemannZeta_neg_two_mul_nat_add_one) == .unconditional do

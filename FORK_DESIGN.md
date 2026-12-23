@@ -291,22 +291,23 @@ faithful public API is part of the selected migration.
 
 ## Conjectures and Proof Status
 
-Distinguish the mathematical evidence for a claim from the status of its
-stored Lean proof. The adopted design admits unresolved statements only as
-registered whole-theorem roots. Record source correspondence and whether
-each root is a genuine conjecture or a result awaiting formalization.
+Proof status describes what this library proves. A theorem without a local
+proof is **Unproved**, whether the mathematical question is open, settled
+in the literature or formally verified elsewhere. Document the exact
+statement, sources and external evidence in ordinary mathematical prose.
+New external evidence alone leaves the declaration and its status unchanged.
 
 Derive proof status from actual transitive dependencies under an explicitly
 reviewed axiom and evaluation-trust base. Require ownership of every
 permitted placeholder and reject unowned gaps and unapproved trust.
-Show the unresolved roots on which a proof depends. Keep ordinary
+Admit a gap only as the entire proof of a theorem marked `@[unproved]`.
+Show the unresolved roots on which a proof depends. A completed proof is
+**Conditional** if it reaches such a root and **Unconditional** otherwise.
+Incomplete evidence cannot establish either verdict. Keep ordinary
 mathematical statements, names, and subject placement stable as proofs
 change. Kernel checking validates the elaborated proposition under its
 actual dependencies. Mathematical review establishes correspondence with
 the intended result. See the [Lean proof validation guide](https://lean-lang.org/doc/reference/latest/ValidatingProofs/).
-
-The [registry and admission gate issue](https://github.com/KiringYJ/fidelitylib/issues/3)
-tracks the prerequisites for its dependent status interface and root migrations.
 
 ### Computer-assisted proofs
 

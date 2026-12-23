@@ -11,8 +11,9 @@ public import Mathlib.Util.OpenTheorem
 
 namespace AdmissionFixture
 
-public genuine_conjecture a (P : Prop) (_h : P) : P from "Fixture A"
-public awaiting_formalization b (P : Prop) (_h : P) : P from "Fixture B"
+@[unproved] public theorem a (P : Prop) (_h : P) : P := by sorry
+/-- A different source history has no bearing on local status. -/
+@[unproved] public theorem b (P : Prop) (_h : P) : P := by sorry
 
 public theorem c : True := a True True.intro
 public theorem d : True ∧ True := ⟨c, b True True.intro⟩

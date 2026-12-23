@@ -16,9 +16,11 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
-- **Riemann hypothesis.** The registered open theorem `riemannHypothesis` replaces the
-  proposition alias `RiemannHypothesis`. Proofs can cite it directly. Use `#status` to see
-  which results depend on this conjecture. See [#10](https://github.com/KiringYJ/fidelitylib/issues/10).
+- **Proof status.** `@[unproved]` marks ordinary theorems whose proofs are missing from
+  this library. Use `#status` to see which of these theorems a proof depends on.
+- **Riemann hypothesis.** `riemannHypothesis` replaces the proposition alias
+  `RiemannHypothesis`. Its external Lean proof has yet to be integrated.
+  See [#10](https://github.com/KiringYJ/fidelitylib/issues/10).
 - **Inversion, exact division, and powers.** Partial scalar operations use `Checked.inv`,
   `Checked.div`, and `Checked.zpow`. Ordinary notation can infer unit evidence from the context,
   including nonzero evidence in a field. Nonnegative integer powers retain the monoid domain.
