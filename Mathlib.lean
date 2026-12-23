@@ -8612,6 +8612,7 @@ public import Mathlib.Util.SynthesizeUsing
 public import Mathlib.Util.Tactic
 public import Mathlib.Util.TermReduce
 public import Mathlib.Util.TransImports
+public import Mathlib.Util.UnresolvedDependencies
 public import Mathlib.Util.WhatsNew
 public import Mathlib.Util.WithWeakNamespace
 
