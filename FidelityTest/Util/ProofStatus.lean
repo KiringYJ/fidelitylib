@@ -25,12 +25,41 @@ run_cmd do
   check ``d .conditional
   check ``e .conditional
   check ``closedProof .unconditional
+  let .arr rows ← liftCoreM <| proofStatusDocs #[`FidelityTest.Util.ProofStatus.Fixture]
+    | throwError "expected documentation rows"
+  let field (r : Json) (key : String) := (r.getObjVal? key).toOption
+  let some row := rows.find? (fun r => field r "name" == some (toJson "AdmissionFixture.e"))
+    | throwError "missing downstream theorem"
+  let .ok (.arr deps) := row.getObjVal? "roots" | throwError "missing dependency list"
+  unless field row "status" == some (toJson "Conditional") &&
+      deps.filterMap (field · "name") == #[toJson "AdmissionFixture.a",
+        toJson "AdmissionFixture.b"] do
+    throwError "documentation disagrees with the stored proof"
   let value := (← getConstInfo ``a).value! (allowOpaque := true)
   unless isWholeProofSorry value do throwError "expected a quantified gap"
   let hole := mkApp2 (mkConst ``sorryAx [.zero]) (mkConst ``True) (mkConst ``Bool.false)
   for invalid in #[mkConst ``sorryAx, hole.appFn!, mkApp hole (mkConst ``True.intro),
       mkApp hole.appFn! (mkConst ``Bool.true), mkLambda `x .default hole hole] do
     if isWholeProofSorry invalid then throwError "accepted a malformed or synthetic gap"
+
+/--
+info: e — Conditional
+  e → d → c → a — Genuine conjecture — Fixture A
+  e → d → b — Awaiting formalization — Fixture B
+-/
+#guard_msgs in
+#status e +paths
+
+/--
+info: b — Conjecture
+  b — Awaiting formalization — Fixture B
+-/
+#guard_msgs in
+#status b
+
+/-- info: closedProof — Unconditional -/
+#guard_msgs in
+#status closedProof
 
 /-- error: expected a source for the open theorem -/
 #guard_msgs in

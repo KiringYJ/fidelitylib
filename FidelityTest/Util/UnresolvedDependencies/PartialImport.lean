@@ -5,7 +5,7 @@ Authors: Yi-Jing Tseng
 -/
 module
 
-meta import Mathlib.Util.UnresolvedDependencies
+meta import Mathlib.Util.ProofStatus
 import FidelityTest.Util.UnresolvedDependencies.Fixture
 
 /-! # An exported signature alone cannot establish independence. -/
@@ -16,3 +16,7 @@ open Lean Elab Command DependencyFixture
 #guard_msgs in
 run_cmd do
   discard <| liftCoreM <| (``viaHelper).unresolvedDependencies {``a}
+
+/-- error: proof admission requires full imports -/
+#guard_msgs in
+#status a

@@ -20,6 +20,12 @@ file used by the library's own linters.
 ## Current scripts and their purpose
 
 **Repository analysis and reporting**
+- `proof_status.py` builds the selected modules and writes a Markdown reference for
+  their theorems to stdout. Run `python -B scripts/proof_status.py Mathlib.Data.Nat.Basic`
+  from the repository root. Save the report there for relative source links.
+  Add `--unconditional` to restrict the results or `--depends-on FULL.NAME` to find
+  downstream theorems using a specific open result. Each invocation checks the current
+  build. Regenerate saved reports after changing a proof or its source evidence.
 - `bench` is mathlib's benchmark suite. View its [README.md](bench/README.md) for more details.
 - `user_activity_report.py`
   Generates a comprehensive report of all users with repository access and their last commit activity.
