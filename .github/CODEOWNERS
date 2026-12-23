@@ -1,0 +1,15 @@
+# Keep the admission checks and their trusted execution path under maintainer review.
+/.github/CODEOWNERS @KiringYJ
+/.github/workflows/fidelity-ci.yml @KiringYJ
+/.github/workflows/fidelity-proof-check.yml @KiringYJ
+/scripts/*proof_policy*.py @KiringYJ
+/scripts/*proof_policy*.lean @KiringYJ
+/scripts/ProofPolicy*.lean @KiringYJ
+/scripts/check_proof_status.lean @KiringYJ
+/scripts/check_previous_declarations.lean @KiringYJ
+/Mathlib/Util/OpenTheorem.lean @KiringYJ
+/Mathlib/Util/ProofStatus.lean @KiringYJ
+/Mathlib/Util/UnresolvedDependencies.lean @KiringYJ
+/lakefile.lean @KiringYJ
+/lake-manifest.json @KiringYJ
+/lean-toolchain @KiringYJ

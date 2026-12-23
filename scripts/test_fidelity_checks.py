@@ -1,5 +1,6 @@
 """Regression tests for the migration check scopes."""
 
+import sys
 import unittest
 
 from fidelity_checks import check_steps, module_name, scoped_source, verify_steps
@@ -52,8 +53,8 @@ class FidelityChecksTests(unittest.TestCase):
         steps = dict(verify_steps())
         self.assertIn("FidelityAudit", steps["build-libraries"])
         self.assertLess(list(steps).index("build-libraries"), list(steps).index("proof-admission"))
-        self.assertEqual(steps["proof-admission"][-4:], [
-            "env", "lean", "-DwarningAsError=true", "scripts/check_proof_status.lean",
+        self.assertEqual(steps["proof-admission"], [
+            "lake", "--no-cache", "env", sys.executable, "-B", "scripts/proof_policy.py",
         ])
         self.assertIn("scripts/operator_fidelity_packages.py", steps["companion-operator-fidelity"])
         self.assertEqual(steps["priority-certified"][-1], "--certified")

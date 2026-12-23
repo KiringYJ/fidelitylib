@@ -154,8 +154,12 @@ existing formalizations where the audit supports it.
 
 Admission requires a faithful, audited statement and a complete proof. The
 adopted [proof-status policy](../FORK_DESIGN.md#conjectures-and-proof-status)
-also provides for registered unresolved roots once the admission gate is
-implemented. Disclose assumptions, axioms, trusted evaluation, generated
+allows reviewed `@[unproved]` statements with a complete type, an entire
+`by sorry` proof and a source in the docstring. Review the precise hypotheses
+and known refutations. Do not use this mechanism for temporary proof failures.
+Keep such results and their dependents out of default automation. Follow the
+[proof review procedure](CI.md#review-and-regression-checks) for changes to
+the manifest or existing dependencies. Disclose assumptions, axioms, trusted evaluation, generated
 material, and proof status. External material also requires an exact source
 revision, traceable provenance, and permission to copy, modify, and
 redistribute each imported part. Establish a credible integration route

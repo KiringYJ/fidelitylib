@@ -213,8 +213,8 @@ jobs:
           python3 scripts/fidelity_build_annotations.py lake build --iofail
           MathlibTest FidelityTest Archive Counterexamples Wanted Cache docs FidelityAudit
 
-      - name: Check proof admission in the built libraries
-        run: lake env lean -DwarningAsError=true scripts/check_proof_status.lean
+      - name: Check proof admission, fingerprints and default automation
+        run: lake env python3 -B scripts/proof_policy.py
 
       - name: Build repository tools with strict diagnostics
         run: >-
@@ -245,6 +245,65 @@ jobs:
             printf '\nStrict builds passed for Mathlib, regression suites, companion libraries, documentation, and tools. The companion operator audits, test driver, environment linters, and generated import check also passed.\n'
             printf 'Proof admission passed for Mathlib, Archive, Counterexamples and Wanted.\n'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  proof-review:
+    name: Review proof policy against the base
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select the trusted revision
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git checkout --detach "$BASE"
+          test "$(git rev-parse HEAD)" = "$BASE"
+      - name: Check authorizations with the base revision's policy
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Only the initial rollout predates the review script.
+          if [[ "$(git rev-parse HEAD)" = 64405a94af8e66e0c20c16db30aafb04de9fb035 ]]; then
+            test "$GITHUB_EVENT_NAME" = push
+            test "$GITHUB_ACTOR" = "$GITHUB_REPOSITORY_OWNER"
+            initial=d8d5777e485cf865f47b7bba6bced2d321aaf56b5f8864d5c546bd200ce25659
+            git show "$GITHUB_SHA:.github/proof-policy.json" | sha256sum --check <(echo "$initial  -")
+          else
+            python3 -I -B scripts/review_proof_policy.py
+          fi
+      - name: Configure Lean for a base declaration comparison
+        if: steps.review.outputs.check_names == 'true'
+        uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9 # v1.5.0
+        with:
+          auto-config: 'false'
+          build: 'false'
+          lint: 'false'
+          test: 'false'
+          use-github-cache: 'false'
+          use-mathlib-cache: 'false'
+      - name: Restore the base build cache
+        if: steps.review.outputs.check_names == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *lake-cache-paths
+          key: fidelity-lake-v3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ hashFiles('lakefile.lean') }}-${{ github.event.pull_request.base.sha || github.event.before || github.sha }}-complete
+      - name: Reject previously unconditional declarations gaining dependencies
+        if: steps.review.outputs.check_names == 'true'
+        env:
+          PROOF_POLICY_NAMES: ${{ runner.temp }}/conditional-names.json
+        run: |
+          lake --iofail exe cache get --cache-from=master,legacy
+          lake build --iofail Mathlib Archive Counterexamples Wanted
+          lake env lean -DwarningAsError=true scripts/check_previous_declarations.lean
 
   priority-evidence:
     name: Priority-independence replay and source style
@@ -306,9 +365,10 @@ jobs:
       ${{ !cancelled() && github.repository_id == '1008669652' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       needs.build-library.result == 'success' && needs.lean.result == 'success' &&
+      needs.proof-review.result == 'success' &&
       needs.priority-evidence.result == 'success' &&
       (needs.proof-check.result == 'success' || (!inputs.run-proof-checker && needs.proof-check.result == 'skipped')) }}
-    needs: [build-library, lean, priority-evidence, proof-check]
+    needs: [build-library, lean, proof-review, priority-evidence, proof-check]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:

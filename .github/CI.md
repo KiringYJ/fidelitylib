@@ -38,7 +38,7 @@ Missing sources and header errors also fail the check. Archive may import Mathli
 ```shell
 lake build --no-build --iofail
 lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted Cache docs FidelityAudit
-lake env lean -DwarningAsError=true scripts/check_proof_status.lean
+lake env python3 -B scripts/proof_policy.py
 lake build --iofail autolabel cache-test check-yaml check_title_labels nightly-testing-checklist
 python3 scripts/operator_fidelity_packages.py
 lake test
@@ -85,7 +85,7 @@ Mathematical statement fidelity is evaluated under the
 
 ## Proof admission
 
-After the strict builds, [the admission check](../scripts/check_proof_status.lean)
+After the strict builds, [the admission check](../scripts/proof_policy.py)
 loads the full declarations of `Mathlib`, `Archive`, `Counterexamples` and `Wanted`,
 including private helpers. The regression suites stay outside this environment.
 The same command runs during local `fidelity_dev.py verify`.
@@ -105,6 +105,59 @@ The [gate](../Mathlib/Util/ProofStatus.lean) allows only `propext`,
 of kernel-safe declarations and checks unsafe implementations for gaps. It
 grants no exception for compiler-backed evaluation. When integrating a proof,
 remove the attribute and replace `by sorry`. Rebuilding updates dependent statuses.
+
+### Review and regression checks
+
+The [manifest](proof-policy.json) records a SHA-256 digest for each unproved theorem
+and the nonempty sets of unresolved dependencies of other declarations. The
+[fingerprint](../scripts/ProofPolicyFingerprint.lean) covers the elaborated type
+and recursively referenced definitions, including opaque bodies and inductives.
+It ignores documentation, binder names, metadata and theorem proof bodies.
+Even a mathematically equivalent refactor of a definition may change a digest.
+The digest detects drift. Mathematical review still determines correctness.
+
+After building the affected libraries and the proof-status fixtures, run
+`lake env python3 -B scripts/proof_policy.py`. Inspect the reported differences.
+To propose an intentional change, run the command with `--update` and include
+the generated diff. Do this also when filling a proof or reducing dependencies,
+so obsolete permissions do not survive. Never edit downstream status labels.
+The local check verifies the current manifest. Hosted CI separately verifies authority.
+
+On pushes and PRs the **Review proof policy against the base** job uses the
+[comparison script](../scripts/review_proof_policy.py) from the previous main
+commit or the PR base. It reads the candidate manifest from the exact tested
+commit. The sole bootstrap from `64405a94af8e66e0c20c16db30aafb04de9fb035`
+requires a repository-owner push with the pinned 15-root manifest.
+
+| Change | Review result |
+|---|---|
+| New or changed root, including a proved theorem losing its proof | Owner approval required |
+| Previously unconditional declaration becomes conditional | Reject |
+| Existing conditional declaration gains any root | Owner approval required |
+| Smaller dependency set, completed root, or new conditional declaration | Allowed |
+| Unproved or dependent declaration in default automation | Reject |
+
+Only newly conditional names absent from the old manifest need a full base build.
+The [base check](../scripts/check_previous_declarations.lean) rejects a match with
+any existing declaration. No name inventory or paths are stored in Git. Renames
+are removal and addition. Review renames for disguised regressions.
+
+Owner approval means a direct owner push to main, or an approving review by the
+repository owner for the exact PR head containing the current base. Re-run the
+job after approval. Changes to the enforcement code also require that review.
+Require code-owner review of the [enforcement files](CODEOWNERS) and make both
+**Review proof policy against the base** and **Build, tests and linters** required
+checks in the repository rules. Protect the workflow independently of candidate
+changes. Review build tooling and executable metaprograms. A push
+check detects problems after publication and cannot roll back main.
+
+The automation check examines the active default environment after full imports.
+It covers simp and congruence rules, instances and default instances, grind, lia,
+ext, Aesop default sets, fun_prop, gcongr, mono, norm_num and positivity.
+Anonymous default Aesop tactics without an auditable declaration are rejected.
+Explicit use such as `simp only [h]` remains possible. Local rules that expire,
+opt-in rule sets and arbitrary dynamically generated tactic code are outside
+this check. CI cannot establish consistency of the accepted assumptions.
 
 ## Operator fidelity
 

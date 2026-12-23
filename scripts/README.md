@@ -102,9 +102,16 @@ file used by the library's own linters.
   Other subcommands to automate git-related actions may be added in the future.
 
 **Analyzing Mathlib's import structure**
-- `check_proof_status.lean` checks [proof admission](../.github/CI.md#proof-admission)
-  after building Mathlib, Archive, Counterexamples and Wanted. Run
-  `lake env lean -DwarningAsError=true scripts/check_proof_status.lean` with full imports.
+- `proof_policy.py` runs `check_proof_status.lean` with full imports after the strict
+  library builds. Run `lake env python3 -B scripts/proof_policy.py` for
+  [proof admission](../.github/CI.md#proof-admission). `ProofPolicyFingerprint.lean`
+  serializes statements, while `ProofPolicyAutomation.lean` and `ProofPolicyAesop.lean`
+  check default rules. The driver runs `test_proof_policy_fingerprint.lean`,
+  `test_proof_policy_automation.lean`, `test_proof_policy_aesop.lean` and
+  `test_proof_policy_imports.lean` in separate environments.
+- `review_proof_policy.py` compares the candidate policy with the trusted base in CI.
+  `check_previous_declarations.lean` checks newly conditional names in the base build.
+  `test_fidelity_proof_policy.py` exercises manifest comparison and approvals.
 - `check_archive_imports.lean` follows imports from `Mathlib.lean` and every module under
   `Mathlib/`, including private imports and paths through other packages. It reports the
   import chain if it reaches `Archive` or cannot read a required header.

@@ -1,0 +1,20 @@
+{
+  "dependencies": {},
+  "roots": {
+    "Algebra.FormallySmooth.of_formallySmooth_tensorProduct_of_faithfullyFlat": "61077f74189d6b78069227b9ce884440e7a82cf639675b294179af5c64866af0",
+    "ContinuousMap.HomotopyEquiv.nonempty_homeomorph_sphere": "303cbe0d5d1f8f06101c9226fb867c96e8d009238f357249b872f5d6e9a67cc2",
+    "Counterexample.landerParkinSelfridgeConjecture": "7154f273ac52f888d8f8d9655dbde221636f4196898d2f974ebc0e7be9716848",
+    "Equiv.Perm.alternatingGroup_le_of_isPreprimitive_of_isCycle_mem": "3dabfe0b11063940118398b5d0e0757d56189abf3d26bda7cf2296828c50ba46",
+    "MeasureTheory.Measure.addHaarScalarFactor_hausdorffMeasure_eq": "6b7618a192723572d6a60894b9eeace8e20f3a05a1069186a9a834448d7c6bdc",
+    "Nat.grahamConjecture": "9a50571b542f5140a8667de9e2da7e64084eee8865dda5cda90a61f5a5abce48",
+    "SimpleGraph.conway_99": "e6b0f65c15f3322addc168eb734320c8f485be4b70ec2001f1234dcb53a92213",
+    "SimplyConnectedSpace.nonempty_homeomorph_sphere_three": "aa56dcf8373f98d07020864cf7f56ec368409fe853b9cc0117c3d63fd05bd332",
+    "SimplyConnectedSpace.nonempty_sdiffeomorph_sphere_three": "66bf5351e7cc681e421ac52806df9c8c7759cc2164093312855f5eef4845e4f8",
+    "Turing.TM2ComputableInPolyTime.comp": "ad976ed3a4dddaa209de0192b537971165583a6c3de24c42bf77279686d0829d",
+    "chudnovskySum_eq_pi_inv": "648be311e4685e97b4b91dc8ba8f8d1b3f08d736423be39cce0a7121d488a385",
+    "exists_homeomorph_isEmpty_diffeomorph_sphere_seven": "d41d0d271383ba8088971f6c099d44aa6c3cd9397015aa91b25fbca9f944fa74",
+    "exists_open_nonempty_homeomorph_isEmpty_diffeomorph_euclideanSpace_four": "8c3c23c021d8eae079955e759412650cc37388d1147dfac245e3d1a311967fcb",
+    "fermatLastTheorem": "9c2b78a0371cf643916314ca60b0a677424cc25e531978603d34c4a06bd7a153",
+    "riemannHypothesis": "222e8e95857b06e6b64ba92d406b85a747adde3c3aa53be310d6bcd7b01f038e"
+  }
+}

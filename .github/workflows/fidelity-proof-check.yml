@@ -9,6 +9,7 @@ permissions:
   # The reusable workflow's main-push publisher declares this permission.
   actions: read
   contents: read
+  pull-requests: read
 
 jobs:
   proof-check:
