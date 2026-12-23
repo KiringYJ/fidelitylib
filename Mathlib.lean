@@ -1899,6 +1899,7 @@ public import Mathlib.Analysis.Calculus.UniformLimitsDeriv
 public import Mathlib.Analysis.Calculus.VectorField
 public import Mathlib.Analysis.Complex.AbelLimit
 public import Mathlib.Analysis.Complex.AbsMax
+public import Mathlib.Analysis.Complex.AnalyticContinuation
 public import Mathlib.Analysis.Complex.Angle
 public import Mathlib.Analysis.Complex.Arg
 public import Mathlib.Analysis.Complex.Asymptotics

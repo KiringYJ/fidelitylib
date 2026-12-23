@@ -16,6 +16,10 @@ public import Mathlib.Analysis.Analytic.ChangeOrigin
 
 We show that two analytic functions which coincide around a point coincide on whole connected sets,
 in `AnalyticOnNhd.eqOn_of_preconnected_of_eventuallyEq`.
+
+For functions defined on open complex subtypes, see
+`Mathlib.Analysis.Complex.AnalyticContinuation` for equality on the actual domain and the
+component criterion for uniqueness of an extension.
 -/
 
 public section
