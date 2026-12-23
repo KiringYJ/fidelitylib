@@ -14,6 +14,9 @@ For each fixed circle shift, `HurwitzZeta.meromorphicHurwitzZeta` agrees on the 
 plane with the holomorphic function `HurwitzZeta.hurwitzZetaOn`. Its only pole is simple,
 at one, with residue one. Subtracting two sections cancels this common pole, so the
 difference can be evaluated even at one.
+
+See `Mathlib.NumberTheory.LSeries.HurwitzZeta.Digamma` for the value of this difference
+in terms of digamma and the finite part of each individual Hurwitz zeta function.
 -/
 
 @[expose] public noncomputable section

@@ -2419,6 +2419,7 @@ public import Mathlib.Analysis.SpecialFunctions.Gamma.BohrMollerup
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Deligne
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Digamma
+public import Mathlib.Analysis.SpecialFunctions.Gamma.DigammaSeries
 public import Mathlib.Analysis.SpecialFunctions.Gaussian.FourierTransform
 public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 public import Mathlib.Analysis.SpecialFunctions.Gaussian.PoissonSummation
@@ -6012,6 +6013,7 @@ public import Mathlib.NumberTheory.LSeries.Dirichlet
 public import Mathlib.NumberTheory.LSeries.DirichletContinuation
 public import Mathlib.NumberTheory.LSeries.DirichletContinuation.Meromorphic
 public import Mathlib.NumberTheory.LSeries.HurwitzZeta
+public import Mathlib.NumberTheory.LSeries.HurwitzZeta.Digamma
 public import Mathlib.NumberTheory.LSeries.HurwitzZeta.Half
 public import Mathlib.NumberTheory.LSeries.HurwitzZeta.Meromorphic
 public import Mathlib.NumberTheory.LSeries.HurwitzZeta.Shift

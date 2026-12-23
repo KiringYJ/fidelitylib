@@ -16,6 +16,9 @@ public import Mathlib.NumberTheory.Harmonic.GammaDeriv
 This file defines the digamma function as the logarithmic derivative of the Gamma function and
 proves some basic properties.
 
+For an absolutely convergent series for a difference of digamma values on positive
+real arguments, see `Mathlib.Analysis.SpecialFunctions.Gamma.DigammaSeries`.
+
 ## Main definitions
 
 * `Complex.digamma`: The digamma function of a complex variable.
