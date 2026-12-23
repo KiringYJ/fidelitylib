@@ -22,6 +22,11 @@ The most familiar case is when `Φ` is a Dirichlet character, but the results he
 for general functions; for the specific case of Dirichlet characters see
 `Mathlib/NumberTheory/LSeries/DirichletContinuation.lean`.
 
+The predicate `IsLSeriesContinuationFromOne` specifies holomorphic continuation from the
+half-plane of absolute convergence. `ZMod.existsUnique_LFunction` identifies its unique
+solution on the regular domain. See `Mathlib.NumberTheory.LSeries.ZMod.Meromorphic` for
+continuation to the whole plane and linearity across cancellations of poles.
+
 ## Main definitions
 
 * `ZMod.LFunction Φ s`: the meromorphic continuation of the Dirichlet series
@@ -62,6 +67,91 @@ open HurwitzZeta Complex ZMod Finset Filter Set
 open scoped Topology
 
 open scoped Real
+
+/-- A holomorphic function on the specified open set `D` agreeing with the unconditional
+L-series of `c` on the common initial half-plane `1 < re s`. The series may converge elsewhere,
+and a regular value outside this half-plane need not be an unconditional sum. -/
+def IsLSeriesContinuationFromOne (c : ℕ → ℂ) (D : Set ℂ) (F : D → ℂ) : Prop :=
+  IsOpen D ∧ {s : ℂ | 1 < s.re} ⊆ D ∧ AnalyticOnNhd ℂ F Set.univ Subtype.val ∧
+    ∀ z : D, 1 < z.val.re → LSeriesHasSum c z.val (F z)
+
+namespace IsLSeriesContinuationFromOne
+
+variable {c : ℕ → ℂ} {D : Set ℂ} {F G : D → ℂ}
+
+/-- The continuation is holomorphic throughout the target. -/
+theorem analyticOnNhd (h : IsLSeriesContinuationFromOne c D F) :
+    AnalyticOnNhd ℂ F Set.univ Subtype.val := h.2.2.1
+
+/-- The continuation gives actual sums in the initial half-plane. -/
+theorem hasSum (h : IsLSeriesContinuationFromOne c D F) (z : D) (hz : 1 < z.val.re) :
+    LSeriesHasSum c z.val (F z) := h.2.2.2 z hz
+
+/-- The whole source half-plane lies in the domain of the continuation. -/
+theorem source_subset (h : IsLSeriesContinuationFromOne c D F) :
+    (riemannZetaSeriesDomain : Set ℂ) ⊆ D := h.2.1
+
+/-- Restriction exhibits a source function with sum witnesses. -/
+theorem hasSum_source (h : IsLSeriesContinuationFromOne c D F) (z : riemannZetaSeriesDomain) :
+    LSeriesHasSum c z.val (F (inclusion h.source_subset z)) :=
+  h.hasSum (inclusion h.source_subset z) z.property
+
+/-- A source with the prescribed sums is determined by restriction. -/
+theorem eq_source (h : IsLSeriesContinuationFromOne c D F) {f : riemannZetaSeriesDomain → ℂ}
+    (hf : ∀ z : riemannZetaSeriesDomain, LSeriesHasSum c z.val (f z)) :
+    f = F ∘ inclusion h.source_subset :=
+  funext fun z ↦ HasSum.unique (hf z) (h.hasSum_source z)
+
+/-- The series determines the continuation when the source meets every target component. -/
+theorem unique (h : IsLSeriesContinuationFromOne c D F) (g : IsLSeriesContinuationFromOne c D G)
+    (hit : ∀ x ∈ D, ({s : ℂ | 1 < s.re} ∩ connectedComponentIn D x).Nonempty) : F = G :=
+  h.analyticOnNhd.eq_of_subtype g.analyticOnNhd h.source_subset riemannZetaSeriesDomain.isOpen
+    h.1 hit (fun z ↦ HasSum.unique (h.hasSum_source z) (g.hasSum_source z))
+
+/-- On a preconnected domain, uniqueness follows since the source contains two. -/
+theorem unique_of_preconnected (h : IsLSeriesContinuationFromOne c D F)
+    (g : IsLSeriesContinuationFromOne c D G) (hc : IsPreconnected D) : F = G :=
+  h.analyticOnNhd.eq_of_preconnected_subtype g.analyticOnNhd h.source_subset
+    riemannZetaSeriesDomain.isOpen h.1 hc riemannZetaSeriesDomain_nonempty
+    (fun z ↦ HasSum.unique (h.hasSum_source z) (g.hasSum_source z))
+
+end IsLSeriesContinuationFromOne
+
+/-- For any witnessed source the L-series characterization is precisely holomorphic
+continuation from the half-plane to the specified open target. -/
+theorem isLSeriesContinuationFromOne_iff_isAnalyticContinuation
+    {c : ℕ → ℂ} {D : Set ℂ} {F : D → ℂ} {f : riemannZetaSeriesDomain → ℂ}
+    (i : (riemannZetaSeriesDomain : Set ℂ) ⊆ D)
+    (hf : ∀ z : riemannZetaSeriesDomain, LSeriesHasSum c z.val (f z)) :
+    IsLSeriesContinuationFromOne c D F ↔ IsAnalyticContinuation i f F := by
+  constructor
+  · intro h
+    exact ⟨riemannZetaSeriesDomain.isOpen, h.1, h.analyticOnNhd, congrFun (h.eq_source hf).symm⟩
+  · intro h
+    refine ⟨h.2.1, i, h.analyticOnNhd, fun z hz ↦ ?_⟩
+    have hs := hf ⟨z.val, hz⟩
+    rw [← h.eqOn] at hs
+    exact hs
+
+/-- Any witnessed source of an existing continuation is holomorphic on the half-plane. -/
+theorem IsLSeriesContinuationFromOne.analyticOnNhd_source {c : ℕ → ℂ} {D : Set ℂ}
+    {F : D → ℂ} (h : IsLSeriesContinuationFromOne c D F) {f : riemannZetaSeriesDomain → ℂ}
+    (hf : ∀ z : riemannZetaSeriesDomain, LSeriesHasSum c z.val (f z)) :
+    AnalyticOnNhd ℂ f Set.univ Subtype.val :=
+  ((isLSeriesContinuationFromOne_iff_isAnalyticContinuation h.source_subset hf).mp
+    h).analyticOnNhd_source
+
+/-- Once a continuation exists, uniqueness holds exactly when the initial half-plane
+meets every connected component of the target. -/
+theorem IsLSeriesContinuationFromOne.existsUnique_iff {c : ℕ → ℂ} {D : Set ℂ}
+    {F : D → ℂ} (h : IsLSeriesContinuationFromOne c D F) :
+    (∃! G, IsLSeriesContinuationFromOne c D G) ↔
+      ∀ x ∈ D, ({s : ℂ | 1 < s.re} ∩ connectedComponentIn D x).Nonempty := by
+  have he (G : D → ℂ) : IsLSeriesContinuationFromOne c D G ↔
+      IsAnalyticContinuation h.source_subset (F ∘ inclusion h.source_subset) G :=
+    isLSeriesContinuationFromOne_iff_isAnalyticContinuation h.source_subset h.hasSum_source
+  simp_rw [he]
+  exact ((he F).mp h).existsUnique_iff
 
 namespace ZMod
 
@@ -176,36 +266,93 @@ lemma differentiable_LFunctionRegularPart (Φ : ZMod N → ℂ) :
   (differentiable_id.neg.const_cpow (Or.inl (Nat.cast_ne_zero.mpr (NeZero.ne N)))).mul
     (.fun_sum fun j _ ↦ (differentiable_hurwitzZetaRegularPart (toAddCircle j)).const_mul (Φ j))
 
-lemma differentiableAt_LFunction (Φ : ZMod N → ℂ) (s : ℂ) (hs : s ∈ LFunctionDomain Φ) :
-    DifferentiableAt ℂ (LFunctionOn Φ) ⟨s, hs⟩ Subtype.val := by
-  have hrestrict (f : ℂ → ℂ) (hf : DifferentiableAt ℂ f s) :
-      DifferentiableAt ℂ (fun z : LFunctionDomain Φ ↦ f z) ⟨s, hs⟩ Subtype.val := by
-    obtain ⟨d, hd⟩ := hf
-    exact ⟨d, HasFDerivAtFilter.comp_tendsto hd Subtype.val
-      ((continuous_subtype_val.tendsto ⟨s, hs⟩).prodMap (tendsto_pure_pure ..))⟩
+/-- The entire numerator obtained by clearing the possible simple pole at one. -/
+noncomputable def LFunction₁ (Φ : ZMod N → ℂ) (s : ℂ) : ℂ :=
+  (s - 1) * LFunctionRegularPart Φ s + N ^ (-s) * (∑ j, Φ j) * reciprocalGammaℝ s
+
+theorem differentiable_LFunction₁ (Φ : ZMod N → ℂ) : Differentiable ℂ (LFunction₁ Φ) := by
+  have hn : (N : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (NeZero.ne N)
+  have hp : Differentiable ℂ (fun s : ℂ ↦ (N : ℂ) ^ (-s)) :=
+    differentiable_id.neg.const_cpow (Or.inl hn)
+  exact ((differentiable_id.sub_const 1).mul (differentiable_LFunctionRegularPart Φ)).add
+    ((hp.mul_const _).mul differentiable_reciprocalGammaℝ)
+
+theorem LFunction₁_eq_mul (Φ : ZMod N → ℂ) {s : ℂ} (hs : s ≠ 1) :
+    LFunction₁ Φ s = (s - 1) * LFunction Φ s (Or.inl hs) := by
+  have hs' : s - 1 ≠ 0 := sub_ne_zero.mpr hs
+  unfold LFunction₁ LFunction
+  split_ifs with hΦ
+  · simp [hΦ]
+  · field_simp
+
+/-- The value of the numerator at one is the mean of the coefficients. -/
+theorem LFunction₁_apply_one (Φ : ZMod N → ℂ) :
+    LFunction₁ Φ 1 = (∑ j, Φ j) / (N : ℂ) := by
+  have hn : (N : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (NeZero.ne N)
+  rw [LFunction₁, sub_self, zero_mul, zero_add, reciprocalGammaℝ_one, mul_one,
+    cpow_neg_one _ (hx := hn.isUnit),
+    mul_comm, div_eq_mul_inv₀]
+
+/-- The regular domain is open, including at one when the mean vanishes. -/
+theorem isOpen_LFunctionDomain (Φ : ZMod N → ℂ) : IsOpen (LFunctionDomain Φ) :=
+  isOpen_compl_singleton.union isOpen_const
+
+/-- The regular domain as an open set, for restriction of meromorphic sections. -/
+def LFunctionOpen (Φ : ZMod N → ℂ) : TopologicalSpace.Opens ℂ :=
+  ⟨LFunctionDomain Φ, isOpen_LFunctionDomain Φ⟩
+
+theorem isPreconnected_LFunctionDomain (Φ : ZMod N → ℂ) :
+    IsPreconnected (LFunctionDomain Φ) := by
+  by_cases h : ∑ j, Φ j = 0
+  · simpa [LFunctionDomain, h] using (isPreconnected_univ : IsPreconnected (Set.univ : Set ℂ))
+  · simp only [LFunctionDomain, h, or_false]
+    exact isPreconnected_riemannZetaDomain
+
+/-- Holomorphy on the exact regular domain. If the coefficient sum vanishes, the entire
+regular part gives the value across one without taking any quotient there. -/
+theorem analyticOnNhd_LFunctionOn (Φ : ZMod N → ℂ) :
+    AnalyticOnNhd ℂ (LFunctionOn Φ) Set.univ Subtype.val := by
+  intro z _
   by_cases hΦ : ∑ j, Φ j = 0
-  · change DifferentiableAt ℂ (fun z : LFunctionDomain Φ ↦ LFunction Φ z z.2)
-      ⟨s, hs⟩ Subtype.val
-    simpa only [LFunction_eq_regularPart_of_sum_zero hΦ] using
-      hrestrict _ (differentiable_LFunctionRegularPart Φ s)
-  · let f : LFunctionDomain Φ → {z : ℂ // IsUnit (z - 1)} :=
-      fun z ↦ ⟨z, (sub_ne_zero.mpr (z.2.resolve_right hΦ)).isUnit⟩
-    have hf : Continuous f := continuous_subtype_val.subtype_mk _
-    obtain ⟨d, hd⟩ := ((differentiable_reciprocalGammaℝ s).const_mul (∑ j, Φ j)).div
-      (differentiableAt_id.sub_const 1) (sub_ne_zero.mpr (hs.resolve_right hΦ)).isUnit
-    have hdiv : DifferentiableAt ℂ
-        (fun z : LFunctionDomain Φ ↦ Checked.div ((∑ j, Φ j) * reciprocalGammaℝ z)
-          (z - 1) (f z).2) ⟨s, hs⟩ Subtype.val :=
-      ⟨d, HasFDerivAtFilter.comp_tendsto hd f
-        ((hf.tendsto ⟨s, hs⟩).prodMap (tendsto_pure_pure ..))⟩
-    have hpow : DifferentiableAt ℂ (fun z : LFunctionDomain Φ ↦ (N : ℂ) ^ (-(z : ℂ)))
-        ⟨s, hs⟩ Subtype.val :=
-      hrestrict _ (differentiableAt_id.neg.const_cpow (Or.inl (Nat.cast_ne_zero.mpr (NeZero.ne N))))
-    change DifferentiableAt ℂ (fun z : LFunctionDomain Φ ↦ LFunction Φ z z.2)
-      ⟨s, hs⟩ Subtype.val
-    simpa only [LFunction, dite_eq_right hΦ] using
-      (hrestrict _ (differentiable_LFunctionRegularPart Φ s)).fun_add
-        (hpow.fun_mul hdiv continuousAt_subtype_val)
+  · have he : LFunctionOn Φ = LFunctionRegularPart Φ ∘ Subtype.val :=
+      funext fun w ↦ LFunction_eq_regularPart_of_sum_zero hΦ w
+    rw [he]
+    exact ((differentiable_LFunctionRegularPart Φ).analyticAt z.val).comp_domain
+      (g := Subtype.val) (x := z)
+  · let e : LFunctionDomain Φ → {s : ℂ // IsUnit (s - 1)} :=
+      fun w ↦ ⟨w, (sub_ne_zero.mpr (w.2.resolve_right hΦ)).isUnit⟩
+    have he : LFunctionOn Φ = (fun w : {s : ℂ // IsUnit (s - 1)} ↦
+        Checked.div (LFunction₁ Φ w) (w.val - 1) w.property) ∘ e := by
+      funext w
+      have hw := w.2.resolve_right hΦ
+      change LFunction Φ w w.property = Checked.div (LFunction₁ Φ w) (w.val - 1) (e w).property
+      rw [LFunction₁_eq_mul Φ hw, mul_comm, mul_div_cancel_right₀]
+    rw [he]
+    exact (((differentiable_LFunction₁ Φ).analyticAt z.val).div
+      (analyticAt_id.sub analyticAt_const) (e z).property).comp_domain (g := e) (x := z)
+
+lemma differentiableAt_LFunction (Φ : ZMod N → ℂ) (s : ℂ) (hs : s ∈ LFunctionDomain Φ) :
+    DifferentiableAt ℂ (LFunctionOn Φ) ⟨s, hs⟩ Subtype.val :=
+  (analyticOnNhd_LFunctionOn Φ ⟨s, hs⟩ trivial).differentiableAt continuousAt_subtype_val
+
+/-- The periodic L-function realizes the series specification on its regular domain. -/
+theorem isLSeriesContinuationFromOne_LFunctionOn (Φ : ZMod N → ℂ) :
+    IsLSeriesContinuationFromOne (fun n : ℕ ↦ Φ n) (LFunctionDomain Φ) (LFunctionOn Φ) := by
+  refine ⟨isOpen_LFunctionDomain Φ, fun _ hs ↦ Or.inl (ne_one_of_one_lt_re hs),
+    analyticOnNhd_LFunctionOn Φ, fun z hz ↦ ?_⟩
+  exact LSeriesHasSum_iff.mpr ⟨LSeriesSummable_of_one_lt_re Φ hz, (LFunction_eq_LSeries Φ hz).symm⟩
+
+/-- The sums on the initial half-plane determine the periodic L-function. -/
+theorem eq_LFunctionOn (Φ : ZMod N → ℂ) {F : LFunctionDomain Φ → ℂ}
+    (h : IsLSeriesContinuationFromOne (fun n : ℕ ↦ Φ n) (LFunctionDomain Φ) F) :
+    F = LFunctionOn Φ :=
+  h.unique_of_preconnected (isLSeriesContinuationFromOne_LFunctionOn Φ)
+    (isPreconnected_LFunctionDomain Φ)
+
+/-- Existence and uniqueness of the holomorphic continuation for periodic coefficients. -/
+theorem existsUnique_LFunction (Φ : ZMod N → ℂ) :
+    ∃! F, IsLSeriesContinuationFromOne (fun n : ℕ ↦ Φ n) (LFunctionDomain Φ) F :=
+  ⟨_, isLSeriesContinuationFromOne_LFunctionOn Φ, fun _ h ↦ eq_LFunctionOn Φ h⟩
 
 lemma differentiable_LFunction_of_sum_zero {Φ : ZMod N → ℂ} (hΦ : ∑ j, Φ j = 0) :
     Differentiable ℂ (fun s ↦ LFunction Φ s (Or.inr hΦ)) := by
@@ -215,20 +362,9 @@ lemma differentiable_LFunction_of_sum_zero {Φ : ZMod N → ℂ} (hΦ : ∑ j, �
 lemma LFunction_residue_one (Φ : ZMod N → ℂ) :
     Tendsto (fun s : {z : ℂ // z ≠ 1} ↦ (s - 1) * LFunction Φ s (Or.inl s.2))
       (Filter.comap Subtype.val (𝓝 1)) (𝓝 (∑ j, Φ j / (N : ℂ))) := by
-  have hN : (N : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (NeZero.ne N)
-  have ht : Tendsto (fun s : {z : ℂ // z ≠ 1} ↦ (N : ℂ) ^ (-(s : ℂ)))
-      (Filter.comap Subtype.val (𝓝 1)) (𝓝 ((N : ℂ) ^ (-(1 : ℂ)))) :=
-    ((continuous_neg.const_cpow (Or.inl hN)).tendsto (1 : ℂ)).comp tendsto_comap
-  have hp (j : ZMod N) : Tendsto
-      (fun s : {z : ℂ // z ≠ 1} ↦ (N : ℂ) ^ (-(s : ℂ)) *
-        (Φ j * ((s - 1) * hurwitzZeta (toAddCircle j) s s.2)))
-      (Filter.comap Subtype.val (𝓝 1)) (𝓝 (Φ j / (N : ℂ))) := by
-    rw [div_eq_mul_inv₀, mul_comm, ← cpow_neg_one]
-    simpa only [mul_one] using
-      ht.mul (tendsto_const_nhds.mul (hurwitzZeta_residue_one (toAddCircle j)))
-  convert tendsto_finsetSum univ (fun j _ ↦ hp j) using 2 with s
-  rw [LFunction_eq_hurwitzZeta_sum Φ s.2, mul_sum, mul_sum]
-  exact sum_congr rfl fun j _ ↦ by ring
+  rw [← sum_div, ← LFunction₁_apply_one]
+  refine (((differentiable_LFunction₁ Φ).continuous.tendsto 1).comp tendsto_comap).congr ?_
+  exact fun z ↦ LFunction₁_eq_mul Φ z.property
 
 local notation "𝕖" => stdAddChar
 

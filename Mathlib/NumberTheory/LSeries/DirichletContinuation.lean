@@ -6,6 +6,7 @@ Authors: David Loeffler, Michael Stoll
 module
 
 public import Mathlib.NumberTheory.LSeries.ZMod
+public import Mathlib.Data.Nat.Totient
 public import Mathlib.NumberTheory.DirichletCharacter.Basic
 public import Mathlib.NumberTheory.EulerProduct.DirichletLSeries
 
@@ -15,6 +16,11 @@ public import Mathlib.NumberTheory.EulerProduct.DirichletLSeries
 We show that if `χ` is a Dirichlet character `ZMod N → ℂ`, for a positive integer `N`, then the
 L-series of `χ` has analytic continuation (away from a pole at `s = 1` if `χ` is trivial), and
 similarly for completed L-functions.
+
+The characterization `isLSeriesContinuationFromOne_LFunctionOn` and the uniqueness theorem
+`existsUnique_LFunction` use the same witnessed series as for periodic coefficients.
+For the meromorphic section on the whole plane and its Euler factors under change of level,
+see `Mathlib.NumberTheory.LSeries.DirichletContinuation.Meromorphic`.
 
 All definitions and theorems are in the `DirichletCharacter` namespace.
 
@@ -74,6 +80,61 @@ lemma isOpen_LFunctionDomain (χ : DirichletCharacter ℂ N) : IsOpen (LFunction
   · simp only [LFunctionDomain, hχ, false_or]
     exact isOpen_compl_singleton
 
+/-- The principal character counts the units in one period, including at level one. -/
+theorem sum_trivChar_eq_totient (N : ℕ) [NeZero N] :
+    ∑ j, (1 : DirichletCharacter ℂ N) j = (N.totient : ℂ) := by
+  rw [MulChar.sum_one_eq_card_units, ZMod.card_units_eq_totient]
+
+/-- Among Dirichlet characters, exactly the nonprincipal characters have zero mean. -/
+theorem sum_eq_zero_iff_ne_one (χ : DirichletCharacter ℂ N) :
+    ∑ j, χ j = 0 ↔ χ ≠ 1 := by
+  refine ⟨fun h hχ ↦ ?_, χ.sum_eq_zero_of_ne_one⟩
+  rw [hχ, sum_trivChar_eq_totient] at h
+  exact Nat.cast_ne_zero.mpr (Nat.totient_pos.mpr (NeZero.pos N)).ne' h
+
+/-- The character and periodic-coefficient descriptions give the same regular domain. -/
+theorem LFunctionDomain_eq (χ : DirichletCharacter ℂ N) :
+    χ.LFunctionDomain = ZMod.LFunctionDomain χ := by
+  ext s
+  exact or_comm.trans (or_congr_right χ.sum_eq_zero_iff_ne_one.symm)
+
+/-- The regular domain of a Dirichlet L-function as an open subset of the plane. -/
+def LFunctionOpen (χ : DirichletCharacter ℂ N) : TopologicalSpace.Opens ℂ :=
+  ⟨χ.LFunctionDomain, χ.isOpen_LFunctionDomain⟩
+
+/-- Evaluation agrees under the canonical identification of regular domains. -/
+theorem LFunctionOn_eq (χ : DirichletCharacter ℂ N) (z : χ.LFunctionDomain) :
+    χ.LFunctionOn z = ZMod.LFunctionOn χ (Set.inclusion χ.LFunctionDomain_eq.subset z) := rfl
+
+/-- The sums on `1 < re s` determine the character L-function. For nonprincipal characters,
+including imprimitive ones, the continuation is regular at one. -/
+theorem isLSeriesContinuationFromOne_LFunctionOn (χ : DirichletCharacter ℂ N) :
+    IsLSeriesContinuationFromOne (χ ·) χ.LFunctionDomain χ.LFunctionOn := by
+  have h := ZMod.isLSeriesContinuationFromOne_LFunctionOn (χ : ZMod N → ℂ)
+  have i := χ.LFunctionDomain_eq.subset
+  refine ⟨χ.isOpen_LFunctionDomain, h.2.1.trans χ.LFunctionDomain_eq.symm.subset, ?_, ?_⟩
+  · exact h.analyticOnNhd.restrict_subtype i
+  · intro z hz
+    rw [χ.LFunctionOn_eq]
+    exact h.hasSum (Set.inclusion i z) hz
+
+/-- The checked function is analytic on the full regular domain. -/
+theorem analyticOnNhd_LFunctionOn (χ : DirichletCharacter ℂ N) :
+    AnalyticOnNhd ℂ χ.LFunctionOn Set.univ Subtype.val :=
+  χ.isLSeriesContinuationFromOne_LFunctionOn.analyticOnNhd
+
+/-- The series uniquely determines the L-function on its regular domain. -/
+theorem eq_LFunctionOn (χ : DirichletCharacter ℂ N) {F : χ.LFunctionDomain → ℂ}
+    (h : IsLSeriesContinuationFromOne (χ ·) χ.LFunctionDomain F) : F = χ.LFunctionOn := by
+  apply h.unique_of_preconnected χ.isLSeriesContinuationFromOne_LFunctionOn
+  rw [χ.LFunctionDomain_eq]
+  exact ZMod.isPreconnected_LFunctionDomain χ
+
+/-- Existence and uniqueness of holomorphic continuation for a Dirichlet character. -/
+theorem existsUnique_LFunction (χ : DirichletCharacter ℂ N) :
+    ∃! F, IsLSeriesContinuationFromOne (χ ·) χ.LFunctionDomain F :=
+  ⟨_, χ.isLSeriesContinuationFromOne_LFunctionOn, fun _ ↦ χ.eq_LFunctionOn⟩
+
 private lemma ne_one_of_one_lt_real_part {s : ℂ} (hs : 1 < s.re) : s ≠ 1 := by
   rintro rfl
   simp at hs
@@ -84,9 +145,13 @@ The L-function of the (unique) Dirichlet character mod 1 is the Riemann zeta fun
 -/
 @[simp] lemma LFunction_modOne_eq {χ : DirichletCharacter ℂ 1} {s : ℂ} (hs : s ≠ 1) :
     LFunction χ s (hs := Or.inr hs) = riemannZeta s (hs := hs) := by
-  change ZMod.LFunction χ s (Or.inl hs) = _
-  have hχ : χ (0 : ZMod 1) = 1 := by rw [show (0 : ZMod 1) = 1 from rfl, map_one]
-  rw [ZMod.LFunction_modOne_eq χ s hs, hχ, one_mul]
+  let i : {s : ℂ | s ≠ 1} ⊆ χ.LFunctionDomain := fun _ h ↦ Or.inr h
+  have h : IsRiemannZeta (χ.LFunctionOn ∘ Set.inclusion i) := by
+    refine ⟨χ.analyticOnNhd_LFunctionOn.restrict_subtype i, fun z hz ↦ ?_⟩
+    have hsum := χ.isLSeriesContinuationFromOne_LFunctionOn.hasSum (Set.inclusion i z) hz
+    rw [modOne_eq_one (χ := χ)] at hsum
+    exact LSeriesHasSum_iff_hasSum_pnat.mp hsum
+  exact congrFun h.eq_riemannZeta ⟨s, hs⟩
 
 /--
 For `1 < re s` the L-function of a Dirichlet character agrees with the sum of the naive Dirichlet
@@ -130,13 +195,8 @@ trivial.
 -/
 @[fun_prop]
 lemma differentiableAt_LFunction (χ : DirichletCharacter ℂ N) (s : ℂ) (hs : s ≠ 1 ∨ χ ≠ 1) :
-    DifferentiableAt ℂ (LFunctionOn χ) ⟨s, hs.symm⟩ Subtype.val := by
-  let φ : LFunctionDomain χ → {z : ℂ // z ≠ 1 ∨ ∑ j, χ j = 0} :=
-    fun z ↦ ⟨z.val, z.2.symm.imp_right χ.sum_eq_zero_of_ne_one⟩
-  have hφ : Continuous φ := continuous_subtype_val.subtype_mk _
-  obtain ⟨d, hd⟩ := ZMod.differentiableAt_LFunction χ s (hs.imp_right χ.sum_eq_zero_of_ne_one)
-  exact ⟨d, HasFDerivAtFilter.comp_tendsto hd φ
-    ((hφ.tendsto ⟨s, hs.symm⟩).prodMap (tendsto_pure_pure ..))⟩
+    DifferentiableAt ℂ (LFunctionOn χ) ⟨s, hs.symm⟩ Subtype.val :=
+  (χ.analyticOnNhd_LFunctionOn ⟨s, hs.symm⟩ trivial).differentiableAt continuousAt_subtype_val
 
 /-- The L-function of a non-trivial Dirichlet character is differentiable everywhere. -/
 @[fun_prop]
@@ -181,33 +241,32 @@ lemma Even.LFunction_neg_two_mul_nat {χ : DirichletCharacter ℂ N} (hχ : Even
 
 /-- The entire normalization obtained by multiplying a Dirichlet L-function by `s - 1`. -/
 noncomputable def LFunction₁ (χ : DirichletCharacter ℂ N) (s : ℂ) : ℂ :=
-  (s - 1) * ZMod.LFunctionRegularPart χ s +
-    N ^ (-s) * (∑ j, χ j) * reciprocalGammaℝ s
+  ZMod.LFunction₁ χ s
 
-lemma differentiable_LFunction₁ (χ : DirichletCharacter ℂ N) : Differentiable ℂ (LFunction₁ χ) := by
-  have hn : (N : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (NeZero.ne N)
-  have hp : Differentiable ℂ (fun s : ℂ ↦ (N : ℂ) ^ (-s)) :=
-    differentiable_id.neg.const_cpow (Or.inl hn)
-  have hR := ZMod.differentiable_LFunctionRegularPart (χ : ZMod N → ℂ)
-  exact ((differentiable_id.sub_const 1).mul hR).add
-    ((hp.mul_const _).mul differentiable_reciprocalGammaℝ)
+/-- The entire numerator specializes the periodic numerator to a character. -/
+theorem LFunction₁_eq_ZMod (χ : DirichletCharacter ℂ N) :
+    χ.LFunction₁ = ZMod.LFunction₁ χ := rfl
+
+lemma differentiable_LFunction₁ (χ : DirichletCharacter ℂ N) : Differentiable ℂ (LFunction₁ χ) :=
+  ZMod.differentiable_LFunction₁ χ
 
 lemma LFunction₁_eq_mul (χ : DirichletCharacter ℂ N) {s : ℂ} (hs : s ≠ 1) :
-    LFunction₁ χ s = (s - 1) * LFunction χ s (hs := Or.inr hs) := by
-  have hs' : s - 1 ≠ 0 := sub_ne_zero.mpr hs
-  unfold LFunction₁ LFunction ZMod.LFunction
-  split_ifs with hχ
-  · simp [hχ]
-  · field_simp
+    LFunction₁ χ s = (s - 1) * LFunction χ s (hs := Or.inr hs) :=
+  ZMod.LFunction₁_eq_mul χ hs
 
-private lemma LFunction₁_changeLevel {M N : ℕ} [NeZero M] [NeZero N] (hMN : M ∣ N)
+/-- The finite Euler factor for a change of level is entire. -/
+lemma differentiable_changeLevel_factor {M : ℕ} (N : ℕ) (χ : DirichletCharacter ℂ M) :
+    Differentiable ℂ (fun s : ℂ ↦ ∏ p ∈ N.primeFactors, (1 - χ p * p ^ (-s))) := by
+  refine .fun_finsetProd fun p hp ↦ ?_
+  have : NeZero p := ⟨(Nat.prime_of_mem_primeFactors hp).ne_zero⟩
+  fun_prop
+
+/-- The cleared change-of-level identity holds also at one for principal characters. -/
+lemma LFunction₁_changeLevel {M N : ℕ} [NeZero M] [NeZero N] (hMN : M ∣ N)
     (χ : DirichletCharacter ℂ M) :
     LFunction₁ (changeLevel hMN χ) = fun s ↦
       LFunction₁ χ s * ∏ p ∈ N.primeFactors, (1 - χ p * p ^ (-s)) := by
-  have hprod : Differentiable ℂ (fun s : ℂ ↦ ∏ p ∈ N.primeFactors, (1 - χ p * p ^ (-s))) := by
-    refine .fun_finsetProd fun p hp ↦ ?_
-    have : NeZero p := ⟨(Nat.prime_of_mem_primeFactors hp).ne_zero⟩
-    fun_prop
+  have hprod := differentiable_changeLevel_factor N χ
   have hf := (differentiable_LFunction₁ (changeLevel hMN χ)).differentiableOn.analyticOnNhd
     isOpen_univ
   have hg := ((differentiable_LFunction₁ χ).mul hprod).differentiableOn.analyticOnNhd isOpen_univ
@@ -274,19 +333,26 @@ lemma LFunctionTrivChar_eq_mul_riemannZeta {s : ℂ} (hs : s ≠ 1) :
 noncomputable abbrev LFunctionTrivChar₁ (N : ℕ) [NeZero N] : ℂ → ℂ :=
   LFunction₁ (1 : DirichletCharacter ℂ N)
 
+/-- The principal residue is the density of units in one period. -/
+lemma LFunctionTrivChar₁_apply_one_eq_totient_div (N : ℕ) [NeZero N] :
+    LFunctionTrivChar₁ N 1 = (N.totient : ℂ) / (N : ℂ) := by
+  rw [LFunctionTrivChar₁, LFunction₁_eq_ZMod, ZMod.LFunction₁_apply_one, sum_trivChar_eq_totient]
+
 lemma LFunctionTrivChar₁_apply_one (N : ℕ) [NeZero N] :
     LFunctionTrivChar₁ N 1 = ∏ p ∈ N.primeFactors, (1 - (p : ℂ) ^ (-1 : ℂ)) := by
-  have hzero : (1 : DirichletCharacter ℂ 1) (0 : ZMod 1) = 1 := by
-    rw [show (0 : ZMod 1) = 1 from rfl, map_one]
   have hone : LFunctionTrivChar₁ 1 1 = 1 := by
-    simp only [LFunctionTrivChar₁, LFunction₁, sub_self, zero_mul, zero_add,
-      Nat.cast_one, one_cpow, ← singleton_eq_univ (0 : ZMod 1), sum_singleton,
-      hzero, one_mul, reciprocalGammaℝ_one]
+    simp [LFunctionTrivChar₁_apply_one_eq_totient_div]
   have h := congrFun (LFunction₁_changeLevel N.one_dvd (1 : DirichletCharacter ℂ 1)) (1 : ℂ)
   rw [changeLevel_one N.one_dvd, show LFunction₁ (1 : DirichletCharacter ℂ 1) 1 = 1 from hone,
     one_mul] at h
   refine h.trans (Finset.prod_congr rfl fun p _ ↦ ?_)
   rw [MulChar.one_apply (isUnit_of_subsingleton _), one_mul]
+
+/-- Agreement of the two formulas for the principal residue, including the empty product
+at level one. -/
+lemma totient_div_eq_prod (N : ℕ) [NeZero N] :
+    (N.totient : ℂ) / (N : ℂ) = ∏ p ∈ N.primeFactors, (1 - (p : ℂ) ^ (-1 : ℂ)) :=
+  (LFunctionTrivChar₁_apply_one_eq_totient_div N).symm.trans (LFunctionTrivChar₁_apply_one N)
 
 /-- The L function of the trivial Dirichlet character mod `N` has a simple pole with
 residue `∏ p ∈ N.primeFactors, (1 - p⁻¹)` at `s = 1`. -/
