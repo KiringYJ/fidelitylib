@@ -9,12 +9,15 @@ public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Combinatorics.SetFamily.FourFunctions
 public import Mathlib.Data.Nat.Squarefree
 
+import Mathlib.Util.OpenTheorem
+
 /-!
 # The Marica-Schönheim special case of Graham's conjecture
 
 Graham's conjecture states that if $0 < a_1 < \dots a_n$ are integers, then
 $\max_{i, j} \frac{a_i}{\gcd(a_i, a_j)} \ge n$. This file proves the conjecture when the $a_i$ are
-squarefree as a corollary of the Marica-Schönheim inequality.
+squarefree as a corollary of the Marica-Schönheim inequality. This proof is independent of
+the general theorem `Nat.grahamConjecture`, whose proof is missing from this library.
 
 ## References
 
@@ -28,16 +31,20 @@ open scoped FinsetFamily
 
 namespace Nat
 
-/-- Statement of Graham's conjecture (which is now a theorem in the literature).
+/-- **Graham's conjecture**, proved by Balasubramanian and Soundararajan in
+[On a conjecture of R. L. Graham](https://matwbn.icm.edu.pl/ksiazki/aa/aa75/aa7511.pdf#page=2),
+Theorem 1.1 and the preceding discussion for `n ≤ 4`.
 
-Graham's conjecture states that if $0 < a_1 < \dots a_n$ are integers, then
-$\max_{i, j} \frac{a_i}{\gcd(a_i, a_j)} \ge n$. -/
-def GrahamConjecture (n : ℕ) (f : ℕ → ℕ) : Prop :=
-  n ≠ 0 → StrictMonoOn f (Set.Iio n) → ∃ i < n, ∃ j < n, (f i).gcd (f j) * n ≤ f i
+For positive values, dividing all entries by their common gcd preserves every ratio
+`f i / gcd (f i) (f j)`. Clearing the positive denominator gives the inequality below.
+If a value is zero, taking both indices equal to its index gives `0 ≤ 0`. -/
+@[unproved]
+theorem grahamConjecture (n : ℕ) (f : ℕ → ℕ) :
+    n ≠ 0 → StrictMonoOn f (Set.Iio n) → ∃ i < n, ∃ j < n, (f i).gcd (f j) * n ≤ f i := by sorry
 
 /-- The special case of Graham's conjecture where all numbers are squarefree. -/
 lemma grahamConjecture_of_squarefree {n : ℕ} (f : ℕ → ℕ) (hf' : ∀ k < n, Squarefree (f k)) :
-    GrahamConjecture n f := by
+    n ≠ 0 → StrictMonoOn f (Set.Iio n) → ∃ i < n, ∃ j < n, (f i).gcd (f j) * n ≤ f i := by
   rintro hn hf
   by_contra!
   set 𝒜 := (Iio n).image fun n ↦ primeFactors (f n)

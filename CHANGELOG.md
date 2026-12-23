@@ -18,6 +18,9 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 - **Proof status.** `@[unproved]` marks ordinary theorems whose proofs are missing from
   this library. Use `#status` to see which of these theorems a proof depends on.
+- **Graham's conjecture.** `Nat.grahamConjecture` replaces the proposition alias
+  `Nat.GrahamConjecture`. The squarefree case retains its independent proof.
+  See [#13](https://github.com/KiringYJ/fidelitylib/issues/13).
 - **Fermat's Last Theorem.** `fermatLastTheorem` replaces the proposition alias
   `FermatLastTheorem`. The odd-prime reduction and the proofs for exponents three and four
   remain independent. See [#12](https://github.com/KiringYJ/fidelitylib/issues/12).
