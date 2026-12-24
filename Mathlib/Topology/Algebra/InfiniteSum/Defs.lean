@@ -106,13 +106,17 @@ only add this assumption later, for the lemmas where it is relevant. -/]
 def HasProd (f : β → α) (a : α) (L := unconditional β) : Prop :=
   Tendsto (fun s : Finset β ↦ ∏ b ∈ s, f b) L.filter (𝓝 a)
 
-/-- `Multipliable f` means that `f` has some (infinite) product with respect to `L`. Use `tprod` to
-get the value. -/
+/-- The partial products of `f` have a limit along `L`. This does not assert uniqueness. -/
 @[to_additive
-/-- `Summable f` means that `f` has some (infinite) sum with respect to `L`. Use `tsum` to get the
-value. -/]
+/-- The partial sums of `f` have a limit along `L`. This does not assert uniqueness. -/]
 def Multipliable (f : β → α) (L := unconditional β) : Prop :=
   ∃ a, HasProd f a L
+
+/-- The partial products have exactly one limit along the specified filter. -/
+@[to_additive
+  /-- The partial sums have exactly one limit along the specified filter. -/]
+def HasUniqueProd (f : β → α) (L := unconditional β) : Prop :=
+  ∃! a, HasProd f a L
 
 @[to_additive]
 lemma Multipliable.mono_filter {f : β → α} {L₁ L₂ : SummationFilter β}
@@ -176,6 +180,33 @@ variable {f : β → α} {a : α} {s : Finset β}
 @[to_additive]
 theorem HasProd.multipliable (h : HasProd f a L) : Multipliable f L :=
   ⟨a, h⟩
+
+@[to_additive]
+theorem HasUniqueProd.multipliable (h : HasUniqueProd f L) : Multipliable f L :=
+  ExistsUnique.exists h
+
+@[to_additive]
+theorem HasUniqueProd.unique {b : α} (h : HasUniqueProd f L) (ha : HasProd f a L)
+    (hb : HasProd f b L) : a = b :=
+  ExistsUnique.unique h ha hb
+
+@[to_additive]
+theorem HasUniqueProd.congr {g : γ → α} {K : SummationFilter γ} (h : HasUniqueProd f L)
+    (he : ∀ a, HasProd f a L ↔ HasProd g a K) : HasUniqueProd g K := by
+  obtain ⟨a, ha, hu⟩ := h
+  exact ⟨a, (he a).mp ha, fun b hb ↦ hu b ((he b).mpr hb)⟩
+
+@[to_additive]
+theorem HasUniqueProd.of_subsingleton_cod [Subsingleton α] : HasUniqueProd f L := by
+  refine ⟨1, tendsto_nhds_of_eventually_eq ?_, fun _ _ ↦ Subsingleton.elim ..⟩
+  exact .of_forall fun _ ↦ Subsingleton.elim ..
+
+@[to_additive]
+theorem hasUniqueProd_iff_of_not_neBot (hL : ¬L.NeBot) :
+    HasUniqueProd f L ↔ Subsingleton α := by
+  refine ⟨fun h ↦ ⟨fun a b ↦ h.unique (hasProd_bot hL f a) (hasProd_bot hL f b)⟩, ?_⟩
+  intro h
+  exact HasUniqueProd.of_subsingleton_cod
 
 @[to_additive]
 theorem tprod_eq_one_of_not_multipliable (h : ¬Multipliable f L) : ∏'[L] b, f b = 1 := by
@@ -285,6 +316,21 @@ theorem multipliable_of_ne_finset_one (hf : ∀ b ∉ s, f b = 1) [L.HasSupport]
   exact (hasProd_prod_support_of_ne_finset_one (fun b _ hb ↦ hf b hb)).multipliable
 
 @[to_additive]
+theorem hasProd_prod_inter_mulSupport [L.HasSupport]
+    (hf : (L.support ∩ mulSupport f).Finite) :
+    HasProd f (∏ i ∈ hf.toFinset, f i) L := by
+  classical
+  have h : ∀ i ∈ L.support, i ∉ hf.toFinset → f i = 1 := by
+    intro i hi hn
+    by_contra hne
+    exact hn (hf.mem_toFinset.mpr ⟨hi, hne⟩)
+  have he : (↑hf.toFinset ∩ L.support : Set β).toFinset = hf.toFinset := by
+    ext i
+    simp [and_comm, and_left_comm]
+  have hs := hasProd_prod_support_of_ne_finset_one (L := L) (f := f) (s := hf.toFinset) h
+  rwa [he] at hs
+
+@[to_additive]
 theorem Multipliable.hasProd (ha : Multipliable f L) : HasProd f (∏'[L] b, f b) L := by
   -- This is quite delicate because of the fiddly special-casing for finite products.
   classical
@@ -304,6 +350,19 @@ variable [T2Space α] [L.NeBot]
 theorem HasProd.unique {a₁ a₂ : α} :
     HasProd f a₁ L → HasProd f a₂ L → a₁ = a₂ := by
   exact tendsto_nhds_unique
+
+@[to_additive]
+theorem HasProd.hasUniqueProd (ha : HasProd f a L) : HasUniqueProd f L :=
+  ⟨a, ha, fun _ hb ↦ hb.unique ha⟩
+
+@[to_additive]
+theorem Multipliable.hasUniqueProd (h : Multipliable f L) : HasUniqueProd f L := by
+  obtain ⟨a, ha⟩ := h
+  exact ha.hasUniqueProd
+
+@[to_additive]
+theorem hasUniqueProd_iff_multipliable : HasUniqueProd f L ↔ Multipliable f L :=
+  ⟨HasUniqueProd.multipliable, Multipliable.hasUniqueProd⟩
 
 @[to_additive]
 theorem HasProd.tprod_eq (ha : HasProd f a L) : ∏'[L] b, f b = a :=
