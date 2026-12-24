@@ -1008,13 +1008,14 @@ theorem LocallyFinite.exists_finset_mulSupport {M : Type*} [One M] {f : ι → X
 @[to_additive]
 theorem finprod_eventually_eq_prod {M : Type*} [CommMonoid M] {f : ι → X → M}
     (hf : LocallyFinite fun i => mulSupport (f i)) (x : X) :
-    ∃ s : Finset ι, ∀ᶠ y in 𝓝 x, ∏ᶠ i, f i y = ∏ i ∈ s, f i y :=
+    ∃ s : Finset ι, ∀ᶠ y in 𝓝 x, finprod (fun i ↦ f i y) (hf.point_finite y) = ∏ i ∈ s, f i y :=
   let ⟨I, hI⟩ := hf.exists_finset_mulSupport x
   ⟨I, hI.mono fun _ hy => finprod_eq_prod_of_mulSupport_subset _ fun _ hi => hy hi⟩
 
 @[to_additive]
 theorem continuous_finprod {f : ι → X → M} (hc : ∀ i, Continuous (f i))
-    (hf : LocallyFinite fun i => mulSupport (f i)) : Continuous fun x => ∏ᶠ i, f i x := by
+    (hf : LocallyFinite fun i => mulSupport (f i)) :
+    Continuous fun x ↦ finprod (fun i ↦ f i x) (hf.point_finite x) := by
   refine continuous_iff_continuousAt.2 fun x => ?_
   rcases finprod_eventually_eq_prod hf x with ⟨s, hs⟩
   refine ContinuousAt.congr ?_ (EventuallyEq.symm hs)
@@ -1023,9 +1024,12 @@ theorem continuous_finprod {f : ι → X → M} (hc : ∀ i, Continuous (f i))
 @[to_additive]
 theorem continuous_finprod_cond {f : ι → X → M} {p : ι → Prop} (hc : ∀ i, p i → Continuous (f i))
     (hf : LocallyFinite fun i => mulSupport (f i)) :
-    Continuous fun x => ∏ᶠ (i) (_ : p i), f i x := by
-  simp only [← finprod_subtype_eq_finprod_cond]
-  exact continuous_finprod (fun i => hc i i.2) (hf.comp_injective Subtype.coe_injective)
+    Continuous fun x ↦ finprod (fun i ↦ ∏ᶠ _ : p i, f i x)
+      ((finite_mulSupport_finprod_mem {i | p i} (fun i ↦ f i x)).mpr
+        ((hf.point_finite x).inter_of_right _)) := by
+  refine (continuous_finprod (fun i : Subtype p ↦ hc i i.2)
+    (hf.comp_injective Subtype.coe_injective)).congr fun x ↦ ?_
+  exact finprod_subtype_eq_finprod_cond p ((hf.point_finite x).inter_of_right _)
 
 end
 

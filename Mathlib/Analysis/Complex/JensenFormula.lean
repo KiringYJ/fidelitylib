@@ -259,6 +259,14 @@ theorem circleAverage_re_herglotzRieszKernel_mul_log {w ρ c : ℂ} {R : ℝ} (h
         circleAverage_re_herglotzRieszKernel_mul_log₀ hρ' hw'
 
 
+/-- In a proper metric space a locally finite support in a closed ball is finite. -/
+@[fun_prop]
+lemma Function.locallyFinsuppWithin.hasFiniteSupport_closedBall {E Y : Type*} [MetricSpace E]
+    [ProperSpace E] [Zero Y] {c : E} {r : ℝ}
+    (D : Function.locallyFinsuppWithin (closedBall c r) Y) :
+    Function.HasFiniteSupport (D : E → Y) :=
+  D.finiteSupport (isCompact_closedBall c r)
+
 /--
 Let `D : ℂ → ℤ` be a function with locally finite support within the closed ball with center `c` and
 radius `R`, such as the zero- and pole divisor of a meromorphic function.  Then, the circle average
@@ -268,14 +276,13 @@ of the function `∑ᶠ u, (D u * log ‖· - u‖)` over the boundary of the ba
 @[simp]
 lemma circleAverage_log_norm_factorizedRational {R : ℝ} {c : ℂ}
     (D : Function.locallyFinsuppWithin (closedBall c |R|) ℤ) :
-    circleAverage (∑ᶠ u, (D u * log ‖· - u‖)) c R = ∑ᶠ u, D u * log R := by
+    circleAverage (∑ᶠ u, (D u : ℝ) • (log ‖· - u‖)) c R = ∑ᶠ u, D u * log R := by
   have h := D.finiteSupport (isCompact_closedBall c |R|)
-  calc circleAverage (∑ᶠ u, (D u * log ‖· - u‖)) c R
+  calc circleAverage (∑ᶠ u, (D u : ℝ) • (log ‖· - u‖)) c R
   _ = circleAverage (∑ u ∈ h.toFinset, (D u * log ‖· - u‖)) c R := by
-    rw [finsum_eq_sum_of_support_subset]
-    intro u
-    contrapose
-    aesop
+    exact congrArg (fun g ↦ circleAverage g c R) (finsum_eq_sum_of_support_subset
+      (fun u ↦ (D u : ℝ) • (log ‖· - u‖)) (s := h.toFinset) fun u hu ↦
+        h.mem_toFinset.mpr fun he ↦ hu (by simp [he]))
   _ = ∑ i ∈ h.toFinset, circleAverage (fun x ↦ D i * log ‖x - i‖) c R := by
     rw [circleAverage_sum]
     intro u hu
@@ -333,13 +340,13 @@ theorem MeromorphicOn.circleAverage_log_norm {c : ℂ} {R : ℝ} {f : ℂ → �
   -- Extract zeros & poles and compute
   obtain ⟨g, h₁g, h₂g, h₃g⟩ := h₁f.extract_zeros_poles h₂f h₄f
   calc circleAverage (log ‖f ·‖) c R
-  _ = circleAverage ((∑ᶠ u, (divisor f CB h₂f u * log ‖· - u‖)) + (log ‖g ·‖)) c R := by
+  _ = circleAverage ((∑ᶠ u, (divisor f CB h₂f u : ℝ) • (log ‖· - u‖)) + (log ‖g ·‖)) c R := by
     have h₄g := extract_zeros_poles_log h₂g h₃g
     rw [circleAverage_congr_codiscreteWithin (codiscreteWithin_mono sphere_subset_closedBall h₄g)
       hR]
-  _ = circleAverage (∑ᶠ u, (divisor f CB h₂f u * log ‖· - u‖)) c R
+  _ = circleAverage (∑ᶠ u, (divisor f CB h₂f u : ℝ) • (log ‖· - u‖)) c R
       + circleAverage (log ‖g ·‖) c R :=
-    circleAverage_add (circleIntegrable_log_norm_factorizedRational (divisor f CB h₂f))
+    circleAverage_add (circleIntegrable_log_norm_factorizedRational (divisor f CB h₂f) h₄f)
       ((h₁g.mono sphere_subset_closedBall).meromorphicOn.circleIntegrable_log_norm)
   _ = ∑ᶠ u, divisor f CB h₂f u * log R + log ‖g c‖ := by
     simp only [circleAverage_log_norm_factorizedRational, add_right_inj]
@@ -361,9 +368,11 @@ theorem MeromorphicOn.circleAverage_log_norm {c : ℂ} {R : ℝ} {f : ℂ → �
     ring
   _ = (∑ᶠ u, divisor f CB h₂f u * (log R - log ‖c - u‖))
     + log ‖meromorphicTrailingCoeffAt f c (h₂f c t₀)‖ := by
-    rw [← finsum_sub_distrib]
-    · simp_rw [← mul_sub]
-    repeat apply h₄f.subset (fun _ ↦ (by simp_all))
+    have hD := Function.HasFiniteSupport.intCast (R := ℝ) h₄f
+    apply congrArg (· + _)
+    refine (finsum_sub_distrib (hD.fun_mul_left fun _ ↦ log R)
+      (hD.fun_mul_left fun u ↦ log ‖c - u‖)).symm.trans ?_
+    exact (finsum_congr (fun u ↦ mul_sub _ _ _) (by finite_support)).symm
 
 /--
 A function that is analytic on a neighborhood of a closed ball and does not vanish at its center has
@@ -411,7 +420,8 @@ theorem AnalyticOnNhd.sum_divisor_le {c : ℂ} {r R M : ℝ} {f : ℂ → ℂ} (
   -- Rearrange: move `log R/r` to the LHS and inside the sum.
   have hgap : 0 < Real.log |R| - Real.log |r| := sub_pos.mpr (Real.log_lt_log r_pos r_lt_R)
   apply (le_div_iff₀ hgap).mpr
-  rw [finsum_mul]
+  refine le_trans (finsum_mul (fun u ↦ (divisor f (closedBall c |r|) hr u : ℝ)) _
+    (by fun_prop)).le ?_
   have jensen := h₁f.circleAverage_log_norm (abs_ne_zero.mp (by linarith)) h₂f
   -- Estimate the circleAverage using the bound on f
   have integral_bound : circleAverage (fun x ↦ Real.log ‖f x‖) c R ≤ Real.log M := by
@@ -425,10 +435,6 @@ theorem AnalyticOnNhd.sum_divisor_le {c : ℂ} {r R M : ℝ} {f : ℂ → ℂ} (
   -- Bound by the sum from Jensen's formula
   _ ≤ ∑ᶠ u, ((divisor f (closedBall c |R|) hR') u) * (Real.log R - Real.log ‖c - u‖) := by
     refine finsum_le_finsum ?_ ?_ fun u ↦ ?_
-    · exact (divisor f (closedBall c |r|) hr).finiteSupport (isCompact_closedBall ..) |>.subset
-        fun _ _ ↦ (by simp_all)
-    · exact (divisor f (closedBall c |R|) hR').finiteSupport (isCompact_closedBall ..) |>.subset
-        fun _ _ ↦ (by simp_all)
     · -- Core bound: estimate the summand by splitting on which ball u is in
       by_cases h1 : u ∈ closedBall c |R|
       · by_cases h2 : u ∈ closedBall c |r|

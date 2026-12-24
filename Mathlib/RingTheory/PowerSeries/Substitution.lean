@@ -236,9 +236,9 @@ theorem coeff_subst_finite' (hb : HasSubst b) (f : PowerSeries R) (e : ℕ) :
 theorem coeff_subst (ha : HasSubst a) (f : PowerSeries R) (e : τ →₀ ℕ) :
     MvPowerSeries.coeff e (subst a f) =
       finsum (fun (d : ℕ) ↦
-        coeff d f • (MvPowerSeries.coeff e (a ^ d))) := by
+        coeff d f • (MvPowerSeries.coeff e (a ^ d))) (coeff_subst_finite ha f e) := by
   rw [subst, MvPowerSeries.coeff_subst ha.const f e, ← finsum_comp_equiv
-    (Finsupp.uniqueLinearEquiv ℕ ℕ ()).toEquiv.symm]
+    (Finsupp.uniqueLinearEquiv ℕ ℕ ()).toEquiv.symm (MvPowerSeries.coeff_subst_finite ha.const f e)]
   apply finsum_congr
   intro
   congr
@@ -247,12 +247,13 @@ theorem coeff_subst (ha : HasSubst a) (f : PowerSeries R) (e : τ →₀ ℕ) :
 theorem coeff_subst' {b : S⟦X⟧} (hb : HasSubst b) (f : R⟦X⟧) (e : ℕ) :
     coeff e (f.subst b) =
       finsum (fun (d : ℕ) ↦
-        coeff d f • PowerSeries.coeff e (b ^ d)) := by
+        coeff d f • PowerSeries.coeff e (b ^ d)) (coeff_subst_finite' hb f e) := by
   simp [PowerSeries.coeff, coeff_subst hb]
 
 theorem constantCoeff_subst (ha : HasSubst a) (f : PowerSeries R) :
     MvPowerSeries.constantCoeff (subst a f) =
-      finsum (fun d ↦ coeff d f • MvPowerSeries.constantCoeff (a ^ d)) := by
+      finsum (fun d ↦ coeff d f • MvPowerSeries.constantCoeff (a ^ d))
+        (coeff_subst_finite ha f 0) := by
   simp only [← MvPowerSeries.coeff_zero_eq_constantCoeff_apply, coeff_subst ha f 0]
 
 @[simp]
@@ -476,11 +477,23 @@ lemma coeff_subst_sum_C_substInvFun_mul_X_pow_sub_X (n : ℕ) :
     have hB' : B.constantCoeff = 0 := by simp [← hB, zero_pow_eq, substInvFun]
     simp only [neg_mul, map_neg, map_mul, coeff_X, Nat.add_eq_right, Nat.add_eq_zero_iff,
       one_ne_zero, and_false, ↓reduceIte, sub_zero]
+    simp only [← map_mul]
+    generalize hk : ⅟(P.coeff 1) * coeff (n + 1 + 1) (subst B P) = k
+    have hsubst : HasSubst B := by simp [HasSubst, ← PowerSeries.constantCoeff.eq_def, hB']
+    have hcoeff : Function.HasFiniteSupport (fun d : ℕ ↦
+        P.coeff d * coeff (n + 1 + 1) (B ^ d)) := coeff_subst_finite' hsubst P _
+    have hsingle : Function.HasFiniteSupport (fun d : ℕ ↦
+        P.coeff d * if d = 1 then k else 0) :=
+      .subset (Set.finite_singleton 1) fun _ ↦ by simp +contextual
+    have hdiff : Function.HasFiniteSupport (fun d : ℕ ↦
+        P.coeff d * (coeff (n + 1 + 1) (B ^ d) - if d = 1 then k else 0)) := by
+      simp only [mul_sub]
+      exact hcoeff.sub hsingle
     rw [coeff_subst']
-    · simp only [smul_eq_mul, ← map_mul]
-      generalize hk : ⅟(P.coeff 1) * coeff (n + 1 + 1) (subst B P) = k
+    · simp only [smul_eq_mul]
       trans ∑ᶠ d, P.coeff d * (coeff (n + 1 + 1) (B ^ d) - if d = 1 then k else 0)
-      · refine finsum_congr fun i ↦ ?_
+      · apply finsum_congr
+        intro i
         · congr 1
           obtain (_ | _ | i) := i
           · simp
@@ -495,18 +508,13 @@ lemma coeff_subst_sum_C_substInvFun_mul_X_pow_sub_X (n : ℕ) :
                 simp [mul_assoc, coeff_X_pow_mul']
             · simp
       · simp_rw [mul_sub]
-        rw [finsum_sub_distrib]
+        rw [finsum_sub_distrib hcoeff hsingle]
         · simp only [mul_ite, mul_zero]
           nth_rw 2 [finsum_eq_single (a := 1)]
           · simp only [↓reduceIte, ← hk, mul_invOf_cancel_left', sub_eq_zero]
-            rw [coeff_subst']
-            · rfl
-            · simp [HasSubst, ← PowerSeries.constantCoeff.eq_def, hB']
+            rw [coeff_subst' hsubst]
+            rfl
           · simp +contextual
-        · refine .subset (Set.finite_Iio (n + 3)) fun i ↦ ?_
-          obtain ⟨B, rfl⟩ : X ∣ B := by rwa [X_dvd_iff]
-          simp +contextual [mul_pow, coeff_X_pow_mul', Nat.lt_succ_iff]
-        · exact .subset (Set.finite_singleton 1) (fun _ ↦ by simp +contextual)
     · simp [HasSubst, ← PowerSeries.constantCoeff.eq_def, hB']
 
 include hP in
@@ -516,7 +524,9 @@ lemma subst_substInv_right :
   have := coeff_subst_sum_C_substInvFun_mul_X_pow_sub_X P hP n
   rw [map_sub, sub_eq_zero] at this
   rw [← this, coeff_subst', coeff_subst']
-  · congr! 3 with m
+  · apply finsum_congr
+    intro m
+    congr 1
     generalize hB : (∑ i : Fin (n + 1), C (substInvFun P ↑i) * X ^ i.1) = B
     have : X ^ (n + 1) ∣ mk (substInvFun P) - B := by
       rw [X_pow_dvd_iff]

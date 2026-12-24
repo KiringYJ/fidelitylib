@@ -130,14 +130,10 @@ variable [PseudoMetrizableSpace E] [ContinuousMul E]
 /-- The sum of strongly measurable functions is measurable. -/]
 theorem StronglyMeasurable.tprod' {f : ι → X → E} (h : ∀ i : ι, StronglyMeasurable (f i)) :
     StronglyMeasurable (∏'[L] i : ι, f i) := by
-  rw [tprod_def, finprod_def']
+  rw [tprod_def]
   split_ifs with hm
   any_goals exact stronglyMeasurable_one
-  · refine Finset.stronglyMeasurable_prod _ (fun _ _ ↦ ?_)
-    rw [Set.mulIndicator]
-    split_ifs
-    · fun_prop
-    · exact stronglyMeasurable_one
+  · exact Finset.stronglyMeasurable_prod _ (fun i _ ↦ h i)
   · exact stronglyMeasurable_of_tendsto L.filter (by fun_prop) hm.choose_spec
 
 /-- The product of almost everywhere strongly measurable functions is measurable. -/
@@ -145,12 +141,10 @@ theorem StronglyMeasurable.tprod' {f : ι → X → E} (h : ∀ i : ι, Strongly
 /-- The sum of almost everywhere strongly measurable functions is measurable. -/]
 theorem AEStronglyMeasurable.tprod' {μ : MeasureTheory.Measure X} {f : ι → X → E}
     (h : ∀ i : ι, AEStronglyMeasurable (f i) μ) : AEStronglyMeasurable (∏'[L] i : ι, f i) μ := by
-  rw [tprod_def, finprod_def']
+  rw [tprod_def]
   split_ifs with hm
   any_goals exact aestronglyMeasurable_one
-  · refine Finset.aestronglyMeasurable_prod _ (fun _ _ ↦ ?_)
-    rw [Set.mulIndicator]
-    split_ifs <;> fun_prop
+  · exact Finset.aestronglyMeasurable_prod _ (fun i _ ↦ h i)
   · apply aestronglyMeasurable_of_tendsto_ae L.filter (f := fun s => ∏ i ∈ s, f i) (by fun_prop)
     exact .of_forall fun x ↦ hm.choose_spec.apply_nhds x
 

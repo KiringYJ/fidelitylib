@@ -51,13 +51,6 @@ theorem hasFiniteMulSupport_norm (x : 𝔸ᶠ[R, K]ˣ) : (fun v ↦ ‖x.1 v‖)
   (FiniteAdeleRing.hasFiniteMulSupport_valued x).of_eq_one_iff
     fun _ ↦ Valued.toNormedField.norm_eq_one_iff.symm
 
-private theorem hasProd_subset_valued_one_lt (x : 𝔸ᶠ[R, K]) :
-    HasProd (fun v : {v | 1 < Valued.v (x v)} ↦ ‖x v‖)
-      (∏ᶠ v : {v | 1 < Valued.v (x v)}, ‖x v‖) := by
-  let : Fintype _ := (finite_valued_one_lt x).fintype
-  rw [finprod_eq_prod_of_fintype]
-  exact hasProd_fintype _
-
 open Filter HeightOneSpectrum Valued in
 private theorem hasProd_zero_subset_lt_one_valued {x : 𝔸ᶠ[R, K]} (hx : ¬IsUnit x)
     (hx₀ : ∀ v, x v ≠ 0) : HasProd (fun v : {v | Valued.v (x v) < 1} ↦ ‖x v‖) 0 := by
@@ -87,16 +80,16 @@ theorem hasProd_zero_of_not_isUnit {x : 𝔸ᶠ[R, K]} (hx : ¬IsUnit x) :
   have hT := hasProd_zero_subset_lt_one_valued hx (by simpa using hx₀)
   have h : HasProd (fun v : {v | Valued.v (x v) = 1} ↦ ‖x.1 v‖) 1 := by
     convert hasProd_one; aesop (add simp [Valued.toNormedField.norm_eq_one_iff])
-  have := HasProd.mul_disjoint (by grind) (hasProd_subset_valued_one_lt x) h (f := fun v ↦ ‖x v‖)
+  obtain ⟨_, hgt⟩ := (finite_valued_one_lt x).multipliable (fun v ↦ ‖x v‖)
+  have := HasProd.mul_disjoint (by grind) hgt h (f := fun v ↦ ‖x v‖)
   simpa using this.mul_isCompl ⟨by grind, fun _ _ _ ↦ by grind⟩ hT
 
 theorem tprod_norm_eq_finprod_of_isUnit {x : 𝔸ᶠ[R, K]} (hx : IsUnit x) :
-    ∏' v, ‖x v‖ = ∏ᶠ v, ‖x v‖ := by
-  rw [tprod_eq_finprod]
-  exact hasFiniteMulSupport_norm hx.unit
+    ∏' v, ‖x v‖ = finprod (fun v ↦ ‖x v‖) (hasFiniteMulSupport_norm hx.unit) :=
+  tprod_eq_finprod (hasFiniteMulSupport_norm hx.unit)
 
 theorem tprod_norm_eq_finprod_of_unit (x : 𝔸ᶠ[R, K]ˣ) :
-    ∏' v, ‖(x : 𝔸ᶠ[R, K]) v‖ = ∏ᶠ v, ‖(x : 𝔸ᶠ[R, K]) v‖ :=
+    ∏' v, ‖(x : 𝔸ᶠ[R, K]) v‖ = finprod (fun v ↦ ‖x.1 v‖) (hasFiniteMulSupport_norm x) :=
   tprod_norm_eq_finprod_of_isUnit x.isUnit
 
 theorem tprod_eq_zero_of_not_isUnit {x : 𝔸ᶠ[R, K]} (hx : ¬ IsUnit x) :
@@ -111,7 +104,8 @@ noncomputable instance : Norm 𝔸ᶠ[R, K] where norm x := ∏' v, ‖x v‖
 
 theorem norm_def (x : 𝔸ᶠ[R, K]) : ‖x‖ = ∏' v, ‖x v‖ := rfl
 
-theorem norm_eq_finprod_of_unit (x : 𝔸ᶠ[R, K]ˣ) : ‖(x : 𝔸ᶠ[R, K])‖ = ∏ᶠ v, ‖(x : 𝔸ᶠ[R, K]) v‖ :=
+theorem norm_eq_finprod_of_unit (x : 𝔸ᶠ[R, K]ˣ) :
+    ‖(x : 𝔸ᶠ[R, K])‖ = finprod (fun v ↦ ‖x.1 v‖) (hasFiniteMulSupport_norm x) :=
   tprod_norm_eq_finprod_of_unit x
 
 theorem norm_eq_zero_of_not_isUnit {x : 𝔸ᶠ[R, K]} (hx : ¬IsUnit x) : ‖x‖ = 0 :=
@@ -120,19 +114,23 @@ theorem norm_eq_zero_of_not_isUnit {x : 𝔸ᶠ[R, K]} (hx : ¬IsUnit x) : ‖x�
 variable [NumberField K]
 
 theorem unitEmbedding_norm_apply (x : Kˣ) :
-    ‖(unitEmbedding (𝓞 K) K x : 𝔸ᶠ[𝓞 K, K])‖ = ∏ᶠ v, FinitePlace.mk v (x : K) :=
-      norm_eq_finprod_of_unit _
+    ‖(unitEmbedding (𝓞 K) K x : 𝔸ᶠ[𝓞 K, K])‖ =
+      finprod (fun v ↦ FinitePlace.mk v (x : K))
+        (hasFiniteMulSupport_norm (unitEmbedding (𝓞 K) K x)) :=
+  norm_eq_finprod_of_unit _
 
 theorem unitEmbedding_norm_apply_eq_finprod_finitePlace (x : Kˣ) :
-    ‖(unitEmbedding (𝓞 K) K x : 𝔸ᶠ[𝓞 K, K])‖ = ∏ᶠ v : FinitePlace K, v x := by
-  rw [unitEmbedding_norm_apply, ← finprod_comp FinitePlace.equivHeightOneSpectrum.invFun
-    FinitePlace.equivHeightOneSpectrum.symm.bijective]
-  exact finprod_congr fun _ ↦ rfl
+    ‖(unitEmbedding (𝓞 K) K x : 𝔸ᶠ[𝓞 K, K])‖ =
+      finprod (fun v : FinitePlace K ↦ v x) (FinitePlace.hasFiniteMulSupport x.ne_zero) :=
+  (unitEmbedding_norm_apply x).trans
+    (finprod_comp_equiv FinitePlace.equivHeightOneSpectrum.symm
+      (FinitePlace.hasFiniteMulSupport x.ne_zero))
 
 theorem unitEmbedding_norm_eq_inv_abs_norm (x : Kˣ) :
     ‖(unitEmbedding (𝓞 K) K x : 𝔸ᶠ[𝓞 K, K])‖ = (Checked.inv |Algebra.norm ℚ (x : K)|
-      (abs_ne_zero.mpr (Algebra.norm_ne_zero_iff.mpr x.ne_zero)).isUnit : ℚ) := by
-  rw [← FinitePlace.prod_eq_inv_abs_norm x.ne_zero, unitEmbedding_norm_apply_eq_finprod_finitePlace]
+      (abs_ne_zero.mpr (Algebra.norm_ne_zero_iff.mpr x.ne_zero)).isUnit : ℚ) :=
+  (unitEmbedding_norm_apply_eq_finprod_finitePlace x).trans
+    (FinitePlace.prod_eq_inv_abs_norm x.ne_zero)
 
 theorem coe_norm_eq_inv_abs_norm {x : K} (hx : x ≠ 0) :
     ‖algebraMap K 𝔸ᶠ[K] x‖ = (Checked.inv |Algebra.norm ℚ x|

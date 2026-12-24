@@ -239,13 +239,11 @@ protected theorem sum {ι : Type*} (s : Finset ι) {f : ι → ℂ → E}
 
 /-- `finsum`s of circle integrable functions are circle integrable. -/
 @[fun_prop]
-protected theorem finsum {ι : Type*} {f : ι → ℂ → E} (h : ∀ i, CircleIntegrable (f i) c R) :
+protected theorem finsum {ι : Type*} {f : ι → ℂ → E} (hf : Function.HasFiniteSupport f)
+    (h : ∀ i, CircleIntegrable (f i) c R) :
     CircleIntegrable (∑ᶠ i, f i) c R := by
-  by_cases h₁ : (Function.support f).Finite
-  · rw [finsum_eq_sum f h₁]
-    exact CircleIntegrable.sum h₁.toFinset (fun i _ ↦ h i)
-  · rw [finsum_of_infinite_support h₁]
-    apply circleIntegrable_const
+  rw [finsum_eq_sum f hf]
+  exact CircleIntegrable.sum _ fun i _ ↦ h i
 
 @[to_fun (attr := fun_prop)]
 nonrec theorem neg (hf : CircleIntegrable f c R) : CircleIntegrable (-f) c R :=

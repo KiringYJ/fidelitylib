@@ -172,15 +172,11 @@ theorem finprod_not_dvd (I : Ideal R) (hI : I ≠ 0) :
 
 end Ideal
 
-theorem Associates.finprod_ne_zero (I : Ideal R) :
+theorem Associates.finprod_ne_zero (I : Ideal R)
+    (hf : HasFiniteMulSupport fun v : HeightOneSpectrum R ↦ v.maxPowDividing I) :
     Associates.mk (∏ᶠ v : HeightOneSpectrum R, v.maxPowDividing I) ≠ 0 := by
-  classical
-  rw [Associates.mk_ne_zero, finprod_def]
-  split_ifs
-  · rw [Finset.prod_ne_zero_iff]
-    intro v _
-    apply pow_ne_zero _ v.ne_bot
-  · exact one_ne_zero
+  rw [Associates.mk_ne_zero, finprod_eq_prod _ hf]
+  exact Finset.prod_ne_zero_iff.mpr fun v _ ↦ pow_ne_zero _ v.ne_bot
 
 namespace Ideal
 
@@ -188,7 +184,7 @@ namespace Ideal
 theorem finprod_count (I : Ideal R) (hI : I ≠ 0) : (Associates.mk v.asIdeal).count
     (Associates.mk (∏ᶠ v : HeightOneSpectrum R, v.maxPowDividing I)).factors =
     (Associates.mk v.asIdeal).count (Associates.mk I).factors := by
-  have h_ne_zero := Associates.finprod_ne_zero I
+  have h_ne_zero := Associates.finprod_ne_zero I (hasFiniteMulSupport hI)
   have hv : Irreducible (Associates.mk v.asIdeal) := v.associates_irreducible
   have h_dvd := finprod_mem_dvd v (hasFiniteMulSupport hI)
   have h_not_dvd := Ideal.finprod_not_dvd v I hI
@@ -204,7 +200,7 @@ theorem finprod_heightOneSpectrum_factorization {I : Ideal R} (hI : I ≠ 0) :
     ∏ᶠ v : HeightOneSpectrum R, v.maxPowDividing I = I := by
   rw [← associated_iff_eq, ← Associates.mk_eq_mk_iff_associated]
   apply Associates.eq_of_eq_counts
-  · apply Associates.finprod_ne_zero I
+  · exact Associates.finprod_ne_zero I (hasFiniteMulSupport hI)
   · apply Associates.mk_ne_zero.mpr hI
   intro v hv
   obtain ⟨J, hJv⟩ := Associates.exists_rep v
@@ -219,7 +215,7 @@ theorem iInf_maxPowDividing_eq {I : Ideal R} (h0 : I ≠ 0) :
     ⨅ i : HeightOneSpectrum R, i.maxPowDividing I = I := by
   nth_rw 2 [← Ideal.finprod_heightOneSpectrum_factorization h0]
   classical
-  rw [finprod_def, dite_eq_left (Ideal.hasFiniteMulSupport h0),
+  rw [finprod_eq_prod _ (Ideal.hasFiniteMulSupport h0),
     Ideal.prod_eq_iInf_of_pairwise_isCoprime]
   · ext x
     constructor
@@ -238,7 +234,7 @@ theorem finprod_heightOneSpectrum_factorization_coe {I : Ideal R} (hI : I ≠ 0)
     (∏ᶠ v : HeightOneSpectrum R, (v.asIdeal : FractionalIdeal R⁰ K) ^
       ((Associates.mk v.asIdeal).count (Associates.mk I).factors : ℤ)) = I := by
   conv_rhs => rw [← Ideal.finprod_heightOneSpectrum_factorization hI]
-  rw [FractionalIdeal.coeIdeal_finprod R⁰ K (le_refl _)]
+  rw [FractionalIdeal.coeIdeal_finprod R⁰ K (Ideal.hasFiniteMulSupport hI)]
   simp_rw [IsDedekindDomain.HeightOneSpectrum.maxPowDividing, FractionalIdeal.coeIdeal_pow,
     zpow_natCast₀]
 
@@ -250,16 +246,50 @@ namespace FractionalIdeal
 
 open Int IsLocalization
 
+/-- If `I ≠ 0`, then `val_v(I) = 0` for all but finitely many maximal ideals of `R`. -/
+theorem finite_factors' {I : FractionalIdeal R⁰ K} (hI : I ≠ 0) {a : R}
+    {ha : IsUnit (algebraMap R K a)} {J : Ideal R}
+    (haJ : I = spanSingleton R⁰ ((algebraMap R K) a)⁻¹ * ↑J) :
+    ∀ᶠ v : HeightOneSpectrum R in Filter.cofinite,
+      ((Associates.mk v.asIdeal).count (Associates.mk J).factors : ℤ) -
+        ((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {a})).factors : ℤ) = 0 := by
+  have ha_ne_zero : Ideal.span {a} ≠ 0 :=
+    Ideal.span_singleton_eq_bot.not.mpr fun h ↦ by simp [h] at ha
+  have hJ_ne_zero : J ≠ 0 := ideal_factor_ne_zero hI haJ
+  have h_subset :
+    {v : HeightOneSpectrum R | ¬((Associates.mk v.asIdeal).count (Associates.mk J).factors : ℤ) -
+      ↑((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {a})).factors) = 0} ⊆
+    {v : HeightOneSpectrum R | v.asIdeal ∣ J} ∪
+      {v : HeightOneSpectrum R | v.asIdeal ∣ Ideal.span {a}} := by
+    intro v hv
+    have hv_irred : Irreducible v.asIdeal := v.irreducible
+    by_contra h_notMem
+    rw [mem_union, mem_ofPred_eq, mem_ofPred_eq] at h_notMem
+    push Not at h_notMem
+    rw [← Associates.count_ne_zero_iff_dvd ha_ne_zero hv_irred, not_not,
+      ← Associates.count_ne_zero_iff_dvd hJ_ne_zero hv_irred, not_not] at h_notMem
+    rw [mem_ofPred_eq, h_notMem.1, h_notMem.2, sub_self] at hv
+    exact hv (Eq.refl 0)
+  exact Finite.subset (Finite.union (Ideal.finite_factors hJ_ne_zero)
+    (Ideal.finite_factors ha_ne_zero)) h_subset
+
+theorem hasFiniteMulSupport_zpow {e : HeightOneSpectrum R → ℤ}
+    (h : ∀ᶠ v in Filter.cofinite, e v = 0) :
+    HasFiniteMulSupport (fun v ↦ (v.asIdeal : FractionalIdeal R⁰ K) ^ e v) := by
+  exact (Filter.eventually_cofinite.mp h).subset fun v hv he ↦ hv (by simp [he])
+
 open Ideal in
 /-- If `I` is a nonzero fractional ideal, `a ∈ R`, and `J` is an ideal of `R` such that
 `I = a⁻¹J`, then `I` is equal to the product `∏_v v^(val_v(J) - val_v(a))`. -/
 theorem finprod_heightOneSpectrum_factorization {I : FractionalIdeal R⁰ K} (hI : I ≠ 0) {a : R}
     {ha : IsUnit (algebraMap R K a)} {J : Ideal R}
     (haJ : I = spanSingleton R⁰ ((algebraMap R K) a)⁻¹ * ↑J) :
+    have hf := hasFiniteMulSupport_zpow (K := K) (finite_factors' hI haJ)
     ∏ᶠ v : HeightOneSpectrum R, (v.asIdeal : FractionalIdeal R⁰ K) ^
       (((Associates.mk v.asIdeal).count (Associates.mk J).factors : _root_.Int) -
         ((Associates.mk v.asIdeal).count
           (Associates.mk (Ideal.span {a})).factors : ℤ) : ℤ) = I := by
+  intro hf
   have hJ_ne_zero : J ≠ 0 := ideal_factor_ne_zero hI haJ
   have hJ := Ideal.finprod_heightOneSpectrum_factorization_coe K hJ_ne_zero
   have ha_ne_zero : Ideal.span {a} ≠ 0 :=
@@ -284,13 +314,27 @@ theorem finprod_heightOneSpectrum_factorization {I : FractionalIdeal R⁰ K} (hI
   rw [← zpow_add₀ (hv v)]
   simp only [neg_add_eq_sub]
 
+theorem hasFiniteMulSupport_principal_fraction {n : R} (hn : n ≠ 0) (d : ↥R⁰) :
+    HasFiniteMulSupport fun v : HeightOneSpectrum R ↦ (v.asIdeal : FractionalIdeal R⁰ K) ^
+      (((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {n} : Ideal R)).factors : ℤ) -
+        ((Associates.mk v.asIdeal).count (Associates.mk ((Ideal.span {(↑d : R)}) :
+        Ideal R)).factors : ℤ) : ℤ) := by
+  apply hasFiniteMulSupport_zpow
+  have hn' : (Ideal.span {n} : Ideal R) ≠ 0 := Ideal.span_singleton_eq_bot.not.mpr hn
+  have hd' : (Ideal.span {(d : R)} : Ideal R) ≠ 0 :=
+    Ideal.span_singleton_eq_bot.not.mpr (nonZeroDivisors.ne_zero d.property)
+  filter_upwards [Associates.finite_factors hn', Associates.finite_factors hd'] with v hv hw
+  rw [hv, hw, sub_self]
+
 /-- For a nonzero `k = r/s ∈ K`, the fractional ideal `(k)` is equal to the product
 `∏_v v^(val_v(r) - val_v(s))`. -/
 theorem finprod_heightOneSpectrum_factorization_principal_fraction {n : R} (hn : n ≠ 0) (d : ↥R⁰) :
+    have hf := hasFiniteMulSupport_principal_fraction (K := K) hn d
     ∏ᶠ v : HeightOneSpectrum R, (v.asIdeal : FractionalIdeal R⁰ K) ^
       (((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {n} : Ideal R)).factors : ℤ) -
         ((Associates.mk v.asIdeal).count (Associates.mk ((Ideal.span {(↑d : R)}) :
         Ideal R)).factors : _root_.Int) : ℤ) = spanSingleton R⁰ (mk' K n d) := by
+  intro hf
   have hd_ne_zero : (algebraMap R K) (d : R) ≠ 0 :=
     map_ne_zero_of_mem_nonZeroDivisors _ (IsFractionRing.injective R K) d.property
   have h0 : spanSingleton R⁰ (mk' K n d) ≠ 0 := by
@@ -308,18 +352,20 @@ open Classical in
 `∏_v v^(val_v(r) - val_v(s))`. -/
 theorem finprod_heightOneSpectrum_factorization_principal {I : FractionalIdeal R⁰ K} (hI : I ≠ 0)
     (k : K) (hk : I = spanSingleton R⁰ k) :
+    let n := choose (exists_mk'_eq R⁰ k)
+    let d := choose (choose_spec (exists_mk'_eq R⁰ k))
+    have hn0 : n ≠ 0 := by
+      have hnd : mk' K n d = k := choose_spec (choose_spec (exists_mk'_eq R⁰ k))
+      by_contra h
+      rw [← hnd, h, IsFractionRing.mk'_eq_div, map_zero, zero_div, spanSingleton_zero] at hk
+      exact hI hk
+    have hf := hasFiniteMulSupport_principal_fraction (K := K) hn0 d
     ∏ᶠ v : HeightOneSpectrum R, (v.asIdeal : FractionalIdeal R⁰ K) ^
-      (((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {choose
-          (exists_mk'_eq R⁰ k)} : Ideal R)).factors : _root_.Int) -
-        ((Associates.mk v.asIdeal).count (Associates.mk ((Ideal.span {(↑(choose
-          (choose_spec (exists_mk'_eq R⁰ k)) : ↥R⁰) : R)}) : Ideal R)).factors : ℤ) : ℤ) = I := by
-  set n : R := choose (exists_mk'_eq R⁰ k)
-  set d : ↥R⁰ := choose (choose_spec (exists_mk'_eq R⁰ k))
+      (((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {n} : Ideal R)).factors : ℤ) -
+        ((Associates.mk v.asIdeal).count (Associates.mk ((Ideal.span {(↑d : R)}) :
+        Ideal R)).factors : ℤ) : ℤ) = I := by
+  intro n d hn0 hf
   have hnd : mk' K n d = k := choose_spec (choose_spec (exists_mk'_eq R⁰ k))
-  have hn0 : n ≠ 0 := by
-    by_contra h
-    rw [← hnd, h, IsFractionRing.mk'_eq_div, map_zero, zero_div, spanSingleton_zero] at hk
-    exact hI hk
   rw [finprod_heightOneSpectrum_factorization_principal_fraction hn0 d, hk, hnd]
 
 variable (K)
@@ -528,10 +574,12 @@ theorem count_maximal (w : HeightOneSpectrum R) [Decidable (w = v)] :
   · exact count_maximal_coprime K v h
 
 /-- `val_v(∏_{w ≠ v} w^{exps w}) = 0`. -/
-theorem count_finprod_coprime (exps : HeightOneSpectrum R → ℤ) :
+theorem count_finprod_coprime (exps : HeightOneSpectrum R → ℤ)
+    (hs : ({w | w ≠ v} ∩ mulSupport (fun w : HeightOneSpectrum R ↦
+      (w.asIdeal : FractionalIdeal R⁰ K) ^ exps w)).Finite) :
     count K v (∏ᶠ (w : HeightOneSpectrum R) (_ : w ≠ v),
       (w.asIdeal : (FractionalIdeal R⁰ K)) ^ exps w) = 0 := by
-  apply finprod_mem_induction fun I => count K v I = 0
+  apply finprod_mem_induction (fun I => count K v I = 0) (hs := hs)
   · exact count_one K v
   · intro I I' hI hI'
     classical
@@ -552,8 +600,10 @@ set_option backward.isDefEq.respectTransparency.types false in
 /-- If `exps` is finitely supported, then `val_v(∏_w w^{exps w}) = exps v`. -/
 theorem count_finprod (exps : HeightOneSpectrum R → ℤ)
     (h_exps : ∀ᶠ v : HeightOneSpectrum R in Filter.cofinite, exps v = 0) :
+    have hf := hasFiniteMulSupport_zpow (K := K) h_exps
     count K v (∏ᶠ v : HeightOneSpectrum R,
       (v.asIdeal : FractionalIdeal R⁰ K) ^ exps v) = exps v := by
+  intro hf
   convert! count_finsuppProd K v (Finsupp.mk h_exps.toFinset exps (fun _ ↦ h_exps.mem_toFinset))
   rw [finprod_eq_finsetProd_of_mulSupport_subset (s := h_exps.toFinset), Finsupp.prod]
   · rfl
@@ -587,43 +637,6 @@ theorem count_mono {I J} (hI : I ≠ 0) (h : I ≤ J) : count K v J ≤ count K 
   · exact count_coe_nonneg K v J'
   · exact hJ' ▸ mul_ne_zero inv_ne_zero hI
 
-/-- If `I` is a nonzero fractional ideal, then `I` is equal to the product `∏_v v^(count K v I)`. -/
-theorem finprod_heightOneSpectrum_factorization' {I : FractionalIdeal R⁰ K} (hI : I ≠ 0) :
-    ∏ᶠ v : HeightOneSpectrum R, (v.asIdeal : FractionalIdeal R⁰ K) ^ (count K v I) = I := by
-  have h := (Classical.choose_spec (Classical.choose_spec (exists_eq_spanSingleton_mul I))).2
-  conv_rhs => rw [← finprod_heightOneSpectrum_factorization hI h]
-  refine finprod_congr fun w ↦ ?_
-  simp only [count_ne_zero K w hI]
-
-variable {K}
-
-/-- If `I ≠ 0`, then `val_v(I) = 0` for all but finitely many maximal ideals of `R`. -/
-theorem finite_factors' {I : FractionalIdeal R⁰ K} (hI : I ≠ 0) {a : R}
-    {ha : IsUnit (algebraMap R K a)} {J : Ideal R}
-    (haJ : I = spanSingleton R⁰ ((algebraMap R K) a)⁻¹ * ↑J) :
-    ∀ᶠ v : HeightOneSpectrum R in Filter.cofinite,
-      ((Associates.mk v.asIdeal).count (Associates.mk J).factors : ℤ) -
-        ((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {a})).factors : ℤ) = 0 := by
-  have ha_ne_zero : Ideal.span {a} ≠ 0 :=
-    Ideal.span_singleton_eq_bot.not.mpr fun h ↦ by simp [h] at ha
-  have hJ_ne_zero : J ≠ 0 := ideal_factor_ne_zero hI haJ
-  have h_subset :
-    {v : HeightOneSpectrum R | ¬((Associates.mk v.asIdeal).count (Associates.mk J).factors : ℤ) -
-      ↑((Associates.mk v.asIdeal).count (Associates.mk (Ideal.span {a})).factors) = 0} ⊆
-    {v : HeightOneSpectrum R | v.asIdeal ∣ J} ∪
-      {v : HeightOneSpectrum R | v.asIdeal ∣ Ideal.span {a}} := by
-    intro v hv
-    have hv_irred : Irreducible v.asIdeal := v.irreducible
-    by_contra h_notMem
-    rw [mem_union, mem_ofPred_eq, mem_ofPred_eq] at h_notMem
-    push Not at h_notMem
-    rw [← Associates.count_ne_zero_iff_dvd ha_ne_zero hv_irred, not_not,
-      ← Associates.count_ne_zero_iff_dvd hJ_ne_zero hv_irred, not_not] at h_notMem
-    rw [mem_ofPred_eq, h_notMem.1, h_notMem.2, sub_self] at hv
-    exact hv (Eq.refl 0)
-  exact Finite.subset (Finite.union (Ideal.finite_factors hJ_ne_zero)
-    (Ideal.finite_factors ha_ne_zero)) h_subset
-
 open Classical in
 /-- `val_v(I) = 0` for all but finitely many maximal ideals of `R`. -/
 theorem finite_factors (I : FractionalIdeal R⁰ K) :
@@ -633,6 +646,18 @@ theorem finite_factors (I : FractionalIdeal R⁰ K) :
       finite_empty]
   · convert! finite_factors' hI (choose_spec (choose_spec (exists_eq_spanSingleton_mul I))).2
     rw [count_ne_zero K _ hI]
+
+/-- If `I` is a nonzero fractional ideal, then `I` is equal to the product `∏_v v^(count K v I)`. -/
+theorem finprod_heightOneSpectrum_factorization' {I : FractionalIdeal R⁰ K} (hI : I ≠ 0) :
+    have hf := hasFiniteMulSupport_zpow (K := K) (finite_factors K I)
+    ∏ᶠ v : HeightOneSpectrum R, (v.asIdeal : FractionalIdeal R⁰ K) ^ (count K v I) = I := by
+  intro hf
+  have h := (Classical.choose_spec (Classical.choose_spec (exists_eq_spanSingleton_mul I))).2
+  conv_rhs => rw [← finprod_heightOneSpectrum_factorization hI h]
+  refine finprod_congr fun w ↦ ?_
+  simp only [count_ne_zero K w hI]
+
+variable {K}
 
 end FractionalIdeal
 
@@ -973,8 +998,12 @@ lemma Ideal.emultiplicity_bot {R : Type*} [CommSemiring R] (I : Ideal R) : emult
 variable {R : Type*} [CommRing R] [IsDedekindDomain R]
 
 lemma Ideal.finprod_heightOneSpectrum_pow_multiplicity {I : Ideal R} (hI : I ≠ ⊥) :
+    have hf : HasFiniteMulSupport (fun p : HeightOneSpectrum R ↦
+        p.asIdeal ^ multiplicity p.asIdeal I (p.finiteMultiplicity hI)) := by
+      simpa only [maxPowDividing_eq_pow_multiplicity hI] using Ideal.hasFiniteMulSupport hI
     ∏ᶠ p : HeightOneSpectrum R,
       p.asIdeal ^ multiplicity p.asIdeal I (p.finiteMultiplicity hI) = I := by
+  intro hf
   simpa only [maxPowDividing_eq_pow_multiplicity hI]
     using finprod_heightOneSpectrum_factorization hI
 

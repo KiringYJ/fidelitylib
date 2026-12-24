@@ -309,7 +309,8 @@ theorem coeff_subst_finite (ha : HasSubst a) (f : MvPowerSeries σ R) (e : τ �
 
 theorem coeff_subst (ha : HasSubst a) (f : MvPowerSeries σ R) (e : τ →₀ ℕ) :
     coeff e (subst a f) =
-      finsum (fun d ↦ coeff d f • (coeff e (d.prod fun s e => (a s) ^ e))) := by
+      finsum (fun d ↦ coeff d f • (coeff e (d.prod fun s e => (a s) ^ e)))
+        (coeff_subst_finite ha f e) := by
   let : UniformSpace R := ⊥
   let : UniformSpace S := ⊥
   have := ((hasSum_aeval ha.hasEval f).map (coeff e) (continuous_coeff S e))
@@ -318,7 +319,8 @@ theorem coeff_subst (ha : HasSubst a) (f : MvPowerSeries σ R) (e : τ →₀ �
 
 theorem constantCoeff_subst (ha : HasSubst a) (f : MvPowerSeries σ R) :
     constantCoeff (subst a f) =
-      finsum (fun d ↦ coeff d f • (constantCoeff (d.prod fun s e => (a s) ^ e))) := by
+      finsum (fun d ↦ coeff d f • (constantCoeff (d.prod fun s e => (a s) ^ e)))
+        (coeff_subst_finite ha f 0) := by
   simp only [← coeff_zero_eq_constantCoeff_apply, coeff_subst ha f 0]
 
 theorem constantCoeff_subst_eq_zero (ha : HasSubst a) (ha' : ∀ i, (a i).constantCoeff = 0)
@@ -352,8 +354,9 @@ theorem map_subst {a : σ → MvPowerSeries τ R} (ha : HasSubst a) {h : R →+*
   ext n
   have {r : R} : h r = h.toAddMonoidHom r := rfl
   rw [coeff_subst (ha.map h), coeff_map, coeff_subst ha, this, AddMonoidHom.map_finsum _
-    (coeff_subst_finite ha _ _), finsum_congr]
-  intro d
+    (coeff_subst_finite ha _ _)]
+  refine finsum_congr (fun d ↦ ?_) (by
+    exact (coeff_subst_finite ha f n).fun_comp h.toAddMonoidHom.map_zero)
   simp [smul_eq_mul, RingHom.toAddMonoidHom_eq_coe, AddMonoidHom.coe_coe, map_mul,
     ← coeff_map, Finsupp.prod]
 
@@ -431,7 +434,9 @@ lemma IsNilpotent_subst (ha : HasSubst a)
     IsNilpotent (constantCoeff (f.subst a)) := by
   classical
   rw [constantCoeff_subst ha]
-  refine isNilpotent_finsum fun d => ?_
+  refine isNilpotent_finsum
+    (f := fun d ↦ coeff d f • constantCoeff (d.prod fun s e ↦ (a s) ^ e))
+    (fun d ↦ ?_) (coeff_subst_finite ha f 0)
   by_cases hd : d = 0
   · rw [← algebraMap_smul S, smul_eq_mul, mul_comm, ← smul_eq_mul, hd]
     apply IsNilpotent.smul
@@ -532,15 +537,14 @@ theorem truncTotal_subst_eq_truncTotal_subst_truncTotal_of_le (ha : HasSubst a)
   classical
   ext d
   by_cases hd : d.degree < k
-  · rw [coeff_truncTotal _ hd, coeff_truncTotal _ hd, coeff_subst ha, coeff_subst, finsum_congr]
-    · intro n
-      simp_rw [Finsupp.prod, coeff_prod]
-      congr! 3 with l hl i hi
-      obtain ⟨hl₁, -⟩ := mem_finsuppAntidiag.mp hl
-      have : (l i).degree ≤ d.degree :=
-        hl₁ ▸ Finsupp.degree_mono (single_le_sum_of_canonicallyOrdered hi)
-      exact_mod_cast (coeff_truncTotal_pow _ (by nlinarith [hx i])).symm
-    · exact ha.truncTotal
+  · rw [coeff_truncTotal _ hd, coeff_truncTotal _ hd, coeff_subst ha, coeff_subst ha.truncTotal]
+    refine finsum_congr (fun n ↦ ?_) (coeff_subst_finite ha f d)
+    simp_rw [Finsupp.prod, coeff_prod]
+    congr! 3 with l hl i hi
+    obtain ⟨hl₁, -⟩ := mem_finsuppAntidiag.mp hl
+    have : (l i).degree ≤ d.degree :=
+      hl₁ ▸ Finsupp.degree_mono (single_le_sum_of_canonicallyOrdered hi)
+    exact_mod_cast (coeff_truncTotal_pow _ (by nlinarith [hx i])).symm
   simp_rw [coeff_truncTotal_eq_zero _ (not_lt.mp hd)]
 
 set_option backward.isDefEq.respectTransparency.types false in

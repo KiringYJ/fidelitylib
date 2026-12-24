@@ -336,7 +336,7 @@ theorem ContMDiffWithinAt.prod (h : ∀ i ∈ t, CMDiffAt[s] n (f i) x₀) :
 @[to_additive]
 theorem contMDiffWithinAt_finprod (lf : LocallyFinite fun i ↦ mulSupport <| f i) {x₀ : M}
     (h : ∀ i, CMDiffAt[s] n (f i) x₀) :
-    CMDiffAt[s] n (fun x ↦ ∏ᶠ i, f i x) x₀ :=
+    CMDiffAt[s] n (fun x ↦ finprod (fun i ↦ f i x) (lf.point_finite x)) x₀ :=
   let ⟨_I, hI⟩ := finprod_eventually_eq_prod lf x₀
   (ContMDiffWithinAt.prod fun i _hi ↦ h i).congr_of_eventuallyEq
     (eventually_nhdsWithin_of_eventually_nhds hI) hI.self_of_nhds
@@ -374,7 +374,7 @@ theorem ContMDiffAt.prod (h : ∀ i ∈ t, CMDiffAt n (f i) x₀) :
 @[to_additive]
 theorem contMDiffAt_finprod
     (lf : LocallyFinite fun i ↦ mulSupport <| f i) (h : ∀ i, CMDiffAt n (f i) x₀) :
-    CMDiffAt n (fun x ↦ ∏ᶠ i, f i x) x₀ :=
+    CMDiffAt n (fun x ↦ finprod (fun i ↦ f i x) (lf.point_finite x)) x₀ :=
   contMDiffWithinAt_finprod lf h
 
 @[to_additive]
@@ -400,7 +400,7 @@ alias contMDiffAt_finset_prod := contMDiffAt_finsetProd
 @[to_additive]
 theorem contMDiffOn_finprod
     (lf : LocallyFinite fun i ↦ Function.mulSupport <| f i) (h : ∀ i, CMDiff[s] n (f i)) :
-    CMDiff[s] n (fun x ↦ ∏ᶠ i, f i x) := fun x hx ↦
+    CMDiff[s] n (fun x ↦ finprod (fun i ↦ f i x) (lf.point_finite x)) := fun x hx ↦
   contMDiffWithinAt_finprod lf fun i ↦ h i x hx
 
 @[to_additive]
@@ -449,15 +449,19 @@ alias contMDiff_finset_prod := contMDiff_finsetProd
 
 @[to_additive]
 theorem contMDiff_finprod (h : ∀ i, CMDiff n (f i))
-    (hfin : LocallyFinite fun i ↦ mulSupport (f i)) : CMDiff n fun x ↦ ∏ᶠ i, f i x :=
+    (hfin : LocallyFinite fun i ↦ mulSupport (f i)) :
+    CMDiff n fun x ↦ finprod (fun i ↦ f i x) (hfin.point_finite x) :=
   fun x ↦ contMDiffAt_finprod hfin fun i ↦ h i x
 
 @[to_additive]
 theorem contMDiff_finprod_cond (hc : ∀ i, p i → CMDiff n (f i))
     (hf : LocallyFinite fun i ↦ mulSupport (f i)) :
-    CMDiff n fun x ↦ ∏ᶠ (i) (_ : p i), f i x := by
-  simp only [← finprod_subtype_eq_finprod_cond]
-  exact contMDiff_finprod (fun i ↦ hc i i.2) (hf.comp_injective Subtype.coe_injective)
+    CMDiff n fun x ↦ finprod (fun i ↦ ∏ᶠ _ : p i, f i x)
+      ((finite_mulSupport_finprod_mem {i | p i} (fun i ↦ f i x)).mpr
+        ((hf.point_finite x).inter_of_right _)) := by
+  refine (contMDiff_finprod (fun i : Subtype p ↦ hc i i.2)
+    (hf.comp_injective Subtype.coe_injective)).congr fun x ↦ ?_
+  exact (finprod_subtype_eq_finprod_cond p ((hf.point_finite x).inter_of_right _)).symm
 
 variable {g : M → G}
 

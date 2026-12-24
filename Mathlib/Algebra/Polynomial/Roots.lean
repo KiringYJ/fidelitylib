@@ -857,8 +857,10 @@ theorem monic_prod_X_sub_C {α : Type*} (b : α → R) (s : Finset α) :
     Monic (∏ a ∈ s, (X - C (b a))) :=
   monic_prod_of_monic _ _ fun a _ => monic_X_sub_C (b a)
 
-theorem monic_finprod_X_sub_C {α : Type*} (b : α → R) : Monic (∏ᶠ k, (X - C (b k))) :=
-  monic_finprod_of_monic _ _ fun a _ => monic_X_sub_C (b a)
+theorem monic_finprod_X_sub_C {α : Type*} (b : α → R)
+    (h : Function.HasFiniteMulSupport fun k ↦ X - C (b k) := by finite_support) :
+    Monic (∏ᶠ k, (X - C (b k))) :=
+  monic_finprod_of_monic _ _ (fun a _ => monic_X_sub_C (b a)) h
 
 end
 

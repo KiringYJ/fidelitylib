@@ -104,18 +104,14 @@ noncomputable def logCounting {E : Type*} [NormedAddCommGroup E] [ProperSpace E]
   map_zero' := by aesop
   map_add' D₁ D₂ := by
     ext r
-    have hs := (D₁.toClosedBall r).finiteSupport (isCompact_closedBall 0 |r|)
-    have ht := (D₂.toClosedBall r).finiteSupport (isCompact_closedBall 0 |r|)
     simp only [map_add, coe_add, Pi.add_apply, Int.cast_add, add_mul]
     apply finsum_add_distrib
-    · exact hs.subset fun z hz h ↦ hz (by simp [h])
-    · exact ht.subset fun z hz h ↦ hz (by simp [h])
 
 /-- The log-difference expression includes the central atom with its normalization. -/
 theorem logCounting_eq_finsum {E : Type*} [NormedAddCommGroup E] [ProperSpace E]
     (D : locallyFinsupp E ℤ) (r : ℝ) :
     logCounting D r = ∑ᶠ z, (D.toClosedBall r z : ℝ) * (log r - log ‖z‖) := by
-  apply finsum_congr
+  refine finsum_congr ?_ (by finite_support)
   intro z
   by_cases hz : z = 0 <;> simp [hz]
 

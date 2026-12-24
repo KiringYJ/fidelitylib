@@ -276,7 +276,8 @@ private theorem log_norm_polynomialPart (s : Finset 𝕜) (n : 𝕜 → ℕ) {x 
 
 /-- Removing the central factor gives the logarithm of the norm of the leading value. -/
 theorem log_norm_leadingValue {d : 𝕜 → ℤ} (hd : d.support.Finite) (x : 𝕜) :
-    log ‖leadingValue d hd x‖ = ∑ᶠ u, (d u : ℝ) * log ‖x - u‖ := by
+    log ‖leadingValue d hd x‖ =
+      finsum (fun u ↦ (d u : ℝ) * log ‖x - u‖) ((HasFiniteSupport.intCast hd).fun_mul_left _) := by
   classical
   let s := hd.toFinset.erase x
   have hx : x ∉ s := Finset.notMem_erase _ _
@@ -304,7 +305,8 @@ theorem log_norm_leadingValue {d : 𝕜 → ℤ} (hd : d.support.Finite) (x : �
 multiplicities times the logarithmic distances. -/
 theorem log_norm_meromorphicTrailingCoeffAt {d : 𝕜 → ℤ} (hd : d.support.Finite) (x : 𝕜)
     {h : meromorphicOrderAt (eval d hd) x ((meromorphicNFOn hd univ trivial).meromorphicAt) ≠ ⊤} :
-    log ‖meromorphicTrailingCoeffAt (eval d hd) x h‖ = ∑ᶠ u, (d u : ℝ) * log ‖x - u‖ := by
+    log ‖meromorphicTrailingCoeffAt (eval d hd) x h‖ =
+      finsum (fun u ↦ (d u : ℝ) * log ‖x - u‖) ((HasFiniteSupport.intCast hd).fun_mul_left _) := by
   rw [meromorphicTrailingCoeffAt_factorizedRational, log_norm_leadingValue]
 
 end Function.FactorizedRational
@@ -424,9 +426,11 @@ theorem MeromorphicOn.extract_zeros_poles_log {f g : 𝕜 → E} {D : Function.l
     {hD : D.support.Finite} (hg : ∀ u : U, g u ≠ 0)
     (h : ∀ᶠ z in codiscreteWithin U, ∃ hz : D z = 0,
       f z = Function.FactorizedRational.eval D hD ⟨z, hz.ge⟩ • g z) :
-    (log ‖f ·‖) =ᶠ[codiscreteWithin U] ∑ᶠ u, (D u * log ‖· - u‖) + (log ‖g ·‖) := by
+    (log ‖f ·‖) =ᶠ[codiscreteWithin U]
+      _root_.finsum (fun u ↦ (D u : ℝ) • (log ‖· - u‖))
+        ((HasFiniteSupport.intCast hD).fun_smul_left _) + (log ‖g ·‖) := by
   classical
-  have hs : (fun u ↦ (fun z : 𝕜 ↦ (D u : ℝ) * log ‖z - u‖)).support ⊆ hD.toFinset := by
+  have hs : (fun u ↦ (D u : ℝ) • (fun z : 𝕜 ↦ log ‖z - u‖)).support ⊆ hD.toFinset := by
     intro u hu
     apply hD.mem_toFinset.mpr
     intro hd
@@ -503,12 +507,16 @@ theorem MeromorphicOn.meromorphicTrailingCoeffAt_extract_zeros_poles {x : 𝕜} 
 /-- The logarithm of the leading norm splits into the contributions of the finite divisor
 and the analytic unit at the center. -/
 theorem MeromorphicOn.log_norm_meromorphicTrailingCoeffAt_extract_zeros_poles
-    {x : 𝕜} {f g : 𝕜 → E} {d : 𝕜 → ℤ} (hd : d.support.Finite) (hx : x ∈ U) (hacc : AccPt x (𝓟 U))
+    {x : 𝕜} {f g : 𝕜 → E} {d : 𝕜 → ℤ} (hd : d.support.Finite)
+    (hx : x ∈ U) (hacc : AccPt x (𝓟 U))
     (hf : MeromorphicAt f x) (hg : AnalyticAt 𝕜 g x) (hgx : g x ≠ 0)
     (he : ∀ᶠ z in codiscreteWithin U, ∃ hz : d z = 0,
       f z = Function.FactorizedRational.eval d hd ⟨z, hz.ge⟩ • g z)
     {h : meromorphicOrderAt f x hf ≠ ⊤} :
-    log ‖meromorphicTrailingCoeffAt f x h‖ = ∑ᶠ u, (d u : ℝ) * log ‖x - u‖ + log ‖g x‖ := by
+    log ‖meromorphicTrailingCoeffAt f x h‖ =
+      _root_.finsum (fun u ↦ (d u : ℝ) * log ‖x - u‖)
+        ((HasFiniteSupport.intCast hd).fun_mul_left _) +
+        log ‖g x‖ := by
   rw [MeromorphicOn.meromorphicTrailingCoeffAt_extract_zeros_poles hd hx hacc hf hg hgx he,
     norm_smul, log_mul (norm_ne_zero_iff.mpr (leadingValue_ne_zero d hd x))
     (norm_ne_zero_iff.mpr hgx), log_norm_leadingValue]

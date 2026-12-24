@@ -683,10 +683,11 @@ def coeIdealHom : Ideal R →+* FractionalIdeal S P where
 theorem coeIdeal_pow (I : Ideal R) (n : ℕ) : ↑(I ^ n) = (I : FractionalIdeal S P) ^ n :=
   (coeIdealHom S P).map_pow _ n
 
-theorem coeIdeal_finprod [IsLocalization S P] {α : Sort*} {f : α → Ideal R}
-    (hS : S ≤ nonZeroDivisors R) :
-    ((∏ᶠ a : α, f a : Ideal R) : FractionalIdeal S P) = ∏ᶠ a : α, (f a : FractionalIdeal S P) :=
-  MonoidHom.map_finprod_of_injective (coeIdealHom S P).toMonoidHom (coeIdeal_injective' hS) f
+theorem coeIdeal_finprod {α : Sort*} {f : α → Ideal R} (hf : Finite {i // f i ≠ 1}) :
+    ((∏ᶠ a : α, f a : Ideal R) : FractionalIdeal S P) =
+      finprod (fun a ↦ (f a : FractionalIdeal S P))
+        (finite_mulSupport_map (coeIdealHom S P).toMonoidHom hf) :=
+  (coeIdealHom S P).toMonoidHom.map_finprod_plift f (finite_mulSupport_plift hf)
 
 end Order
 

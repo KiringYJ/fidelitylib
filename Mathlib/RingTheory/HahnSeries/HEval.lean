@@ -209,7 +209,9 @@ theorem heval_unit (u : (PowerSeries R)ˣ) : IsUnit (heval x u) := by
   rw [← heval_mul, Units.val_inv, map_one]
 
 theorem coeff_heval (f : PowerSeries R) (g : Γ) :
-    (heval x f).coeff g = ∑ᶠ n, ((powerSeriesFamily x f).coeff g) n := by
+    (heval x f).coeff g =
+      finsum ((powerSeriesFamily x f).coeff g)
+        ((powerSeriesFamily x f).coeff g).hasFiniteSupport := by
   rw [heval_apply, coeff_hsum]
   exact rfl
 

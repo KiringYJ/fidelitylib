@@ -6,6 +6,7 @@ Authors: Yury Kudryashov
 module
 
 public import Mathlib.Algebra.BigOperators.Finprod
+public import Mathlib.Algebra.FiniteSupport.Basic
 public import Mathlib.Topology.ContinuousMap.Algebra
 public import Mathlib.Topology.Compactness.Paracompact
 public import Mathlib.Topology.ShrinkingLemma
@@ -106,9 +107,9 @@ structure PartitionOfUnity (ι X : Type*) [TopologicalSpace X] (s : Set X := uni
   /-- the functions are non-negative -/
   nonneg' : 0 ≤ toFun
   /-- the functions sum up to one on `s` -/
-  sum_eq_one' : ∀ x ∈ s, ∑ᶠ i, toFun i x = 1
+  sum_eq_one' : ∀ x ∈ s, finsum (fun i ↦ toFun i x) (locallyFinite'.point_finite x) = 1
   /-- the functions sum up to at most one, globally -/
-  sum_le_one' : ∀ x, ∑ᶠ i, toFun i x ≤ 1
+  sum_le_one' : ∀ x, finsum (fun i ↦ toFun i x) (locallyFinite'.point_finite x) ≤ 1
 
 /-- A `BumpCovering ι X s` is an indexed family of functions `f i`, `i : ι`, such that
 
@@ -152,6 +153,10 @@ instance : FunLike (PartitionOfUnity ι X s) ι C(X, ℝ) where
 protected theorem locallyFinite : LocallyFinite fun i => support (f i) :=
   f.locallyFinite'
 
+@[fun_prop]
+theorem hasFiniteSupport (x : X) : HasFiniteSupport (fun i ↦ f i x) :=
+  f.locallyFinite.point_finite x
+
 theorem locallyFinite_tsupport : LocallyFinite fun i => tsupport (f i) :=
   f.locallyFinite.closure
 
@@ -166,7 +171,8 @@ that `0 < f i x`. -/
 theorem exists_pos {x : X} (hx : x ∈ s) : ∃ i, 0 < f i x := by
   have H := f.sum_eq_one hx
   contrapose! H
-  simpa only [fun i => (H i).antisymm (f.nonneg i x), finsum_zero] using zero_ne_one
+  rw [finsum_eq_zero_of_forall_eq_zero (fun i ↦ (H i).antisymm (f.nonneg i x))]
+  exact zero_ne_one
 
 theorem sum_le_one (x : X) : ∑ᶠ i, f i x ≤ 1 :=
   f.sum_le_one' x
@@ -489,6 +495,16 @@ theorem eventuallyEq_one (x : X) (hx : x ∈ s) : f (f.ind x hx) =ᶠ[𝓝 x] 1 
 theorem ind_apply (x : X) (hx : x ∈ s) : f (f.ind x hx) x = 1 :=
   (f.eventuallyEq_one x hx).eq_of_nhds
 
+@[fun_prop]
+theorem hasFiniteMulSupport_one_sub (x : X) : HasFiniteMulSupport (fun i ↦ 1 - f i x) := by
+  rw [HasFiniteMulSupport, mulSupport_one_sub]
+  exact f.point_finite x
+
+theorem hasFiniteMulSupport_one_sub_cond (p : ι → Prop) (x : X) :
+    HasFiniteMulSupport (fun i ↦ ∏ᶠ _ : p i, (1 - f i x)) :=
+  (finite_mulSupport_finprod_mem {i | p i} (fun i ↦ 1 - f i x)).mpr
+    ((f.hasFiniteMulSupport_one_sub x).inter_of_right _)
+
 /-- Partition of unity defined by a `BumpCovering`. We use this auxiliary definition to prove some
 properties of the new family of functions before bundling it into a `PartitionOfUnity`. Do not use
 this definition, use `BumpCovering.toPartitionOfUnity` instead.
@@ -500,13 +516,18 @@ of `1 - f j x` vanishes, and `∑ᶠ i, g i x = 1`.
 
 In order to avoid an assumption `LinearOrder ι`, we use `WellOrderingRel` instead of `(<)`. -/
 def toPOUFun (i : ι) (x : X) : ℝ :=
-  f i x * ∏ᶠ (j) (_ : WellOrderingRel j i), (1 - f j x)
+  f i x * finprod (fun j ↦ ∏ᶠ _ : WellOrderingRel j i, (1 - f j x))
+    (f.hasFiniteMulSupport_one_sub_cond _ x)
 
 theorem toPOUFun_zero_of_zero {i : ι} {x : X} (h : f i x = 0) : f.toPOUFun i x = 0 := by
   rw [toPOUFun, h, zero_mul]
 
 theorem support_toPOUFun_subset (i : ι) : support (f.toPOUFun i) ⊆ support (f i) :=
   fun _ => mt <| f.toPOUFun_zero_of_zero
+
+@[fun_prop]
+theorem hasFiniteSupport_toPOUFun (x : X) : HasFiniteSupport (fun i ↦ f.toPOUFun i x) :=
+  (f.locallyFinite.subset f.support_toPOUFun_subset).point_finite x
 
 open scoped Classical in
 theorem toPOUFun_eq_mul_prod (i : ι) (x : X) (t : Finset ι)
@@ -562,19 +583,20 @@ def toPartitionOfUnity : PartitionOfUnity ι X s where
   toFun i := ⟨f.toPOUFun i, f.continuous_toPOUFun i⟩
   locallyFinite' := f.locallyFinite.subset f.support_toPOUFun_subset
   nonneg' i x :=
-    mul_nonneg (f.nonneg i x) (finprod_cond_nonneg fun j _ => sub_nonneg.2 <| f.le_one j x)
+    mul_nonneg (f.nonneg i x) (finprod_cond_nonneg (fun j _ => sub_nonneg.2 <| f.le_one j x)
+      ((f.hasFiniteMulSupport_one_sub x).inter_of_right _))
   sum_eq_one' x hx := by
     simp only [ContinuousMap.coe_mk, sum_toPOUFun_eq, sub_eq_self]
-    apply finprod_eq_zero (fun i => 1 - f i x) (f.ind x hx)
-    · simp only [f.ind_apply x hx, sub_self]
-    · rw [HasFiniteMulSupport, mulSupport_one_sub]
-      exact f.point_finite x
+    exact finprod_eq_zero (fun i => 1 - f i x) (f.ind x hx)
+      (by simp only [f.ind_apply x hx, sub_self]) (f.hasFiniteMulSupport_one_sub x)
   sum_le_one' x := by
     simp only [ContinuousMap.coe_mk, sum_toPOUFun_eq, sub_le_self_iff]
     exact finprod_nonneg fun i => sub_nonneg.2 <| f.le_one i x
 
 theorem toPartitionOfUnity_apply (i : ι) (x : X) :
-    f.toPartitionOfUnity i x = f i x * ∏ᶠ (j) (_ : WellOrderingRel j i), (1 - f j x) := rfl
+    f.toPartitionOfUnity i x =
+      f i x * finprod (fun j ↦ ∏ᶠ _ : WellOrderingRel j i, (1 - f j x))
+        (f.hasFiniteMulSupport_one_sub_cond _ x) := rfl
 
 open scoped Classical in
 theorem toPartitionOfUnity_eq_mul_prod (i : ι) (x : X) (t : Finset ι)

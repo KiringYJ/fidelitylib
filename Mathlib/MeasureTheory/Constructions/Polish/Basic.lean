@@ -1066,12 +1066,10 @@ variable [PseudoMetrizableSpace E] [SigmaAlgebra E] [BorelSpace E] [MeasurableMu
 /-- The sum of measurable functions is measurable. -/]
 theorem Measurable.tprod' {f : ι → X → E} (h : ∀ i : ι, Measurable (f i)) :
     Measurable (∏'[L] i : ι, f i) := by
-  rw [tprod_def, finprod_def']
+  rw [tprod_def]
   split_ifs with hm
   any_goals exact measurable_one
-  · refine Finset.measurable_prod_apply (fun _ _ ↦ ?_) measurable_id
-    rw [Set.mulIndicator]
-    split_ifs <;> fun_prop
+  · exact Finset.prod_induction _ _ (fun _ _ ↦ Measurable.mul) measurable_one (fun i _ ↦ h i)
   · exact measurable_of_tendsto_metrizable' L.filter (by fun_prop) hm.choose_spec
 
 /-- The product of almost everywhere measurable functions is measurable. -/
@@ -1079,12 +1077,10 @@ theorem Measurable.tprod' {f : ι → X → E} (h : ∀ i : ι, Measurable (f i)
 /-- The sum of almost everywhere measurable functions is measurable. -/]
 theorem AEMeasurable.tprod' {μ : MeasureTheory.Measure X} {f : ι → X → E}
     (h : ∀ i : ι, AEMeasurable (f i) μ) : AEMeasurable (∏'[L] i : ι, f i) μ := by
-  rw [tprod_def, finprod_def']
+  rw [tprod_def]
   split_ifs with hm
   any_goals exact aemeasurable_one
-  · refine Finset.aemeasurable_prod _ (fun _ _ ↦ ?_)
-    rw [Set.mulIndicator]
-    split_ifs <;> fun_prop
+  · exact Finset.aemeasurable_prod _ (fun i _ ↦ h i)
   · apply aemeasurable_of_tendsto_metrizable_ae L.filter (f := fun s => ∏ i ∈ s, f i)
     · fun_prop
     · exact .of_forall fun x ↦ hm.choose_spec.apply_nhds x

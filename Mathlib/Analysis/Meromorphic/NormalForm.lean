@@ -243,12 +243,10 @@ theorem meromorphicNFAt_fun_prod {x : 𝕜} {ι : Type*} {s : Finset ι} {f : ι
 A finprod of meromorphic functions in normal form is in normal form on their common ambient domain.
 -/
 theorem meromorphicNFAt_finprod {x : 𝕜} {ι : Type*} {f : ι → 𝕜 → 𝕜}
-    (h₁f : ∀ i, MeromorphicNFAt (f i) x) :
+    (hf : Function.HasFiniteMulSupport f) (h₁f : ∀ i, MeromorphicNFAt (f i) x) :
     MeromorphicNFAt (∏ᶠ i, f i) x := by
-  by_cases h₃f : Function.HasFiniteMulSupport f
-  · simp_rw [finprod_eq_prod f h₃f]
-    exact meromorphicNFAt_prod (by aesop)
-  · exact finprod_of_not_hasFiniteMulSupport h₃f ▸ analyticAt_const.meromorphicNFAt
+  rw [finprod_eq_prod f hf]
+  exact meromorphicNFAt_prod fun i _ ↦ h₁f i
 
 /-- MeromorphicNFAt is invariant under scaling. -/
 @[to_fun (attr := simp) meromorphicNFAt_fun_const_smul_iff_meromorphicNFAt]
@@ -731,9 +729,10 @@ theorem meromorphicNFOn_fun_prod {ι : Type*} {s : Finset ι} {f : ι → 𝕜 �
 /--
 A finprod of meromorphic functions in normal form is in normal form on their common ambient domain.
 -/
-theorem meromorphicNFOn_finprod {ι : Type*} {f : ι → 𝕜 → 𝕜} (h₁f : ∀ i, MeromorphicNFOn (f i) U) :
+theorem meromorphicNFOn_finprod {ι : Type*} {f : ι → 𝕜 → 𝕜} (hf : Function.HasFiniteMulSupport f)
+    (h₁f : ∀ i, MeromorphicNFOn (f i) U) :
     MeromorphicNFOn (∏ᶠ i, f i) U :=
-  fun _ hx ↦ meromorphicNFAt_finprod (h₁f · hx)
+  fun _ hx ↦ meromorphicNFAt_finprod hf (h₁f · hx)
 
 /-- MeromorphicNFOn is invariant under scaling. -/
 @[to_fun (attr := simp) meromorphicNFOn_fun_const_smul_iff_meromorphicNFOn]

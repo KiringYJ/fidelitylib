@@ -262,21 +262,20 @@ theorem Convex.sum_mem (hs : Convex R s) (h₀ : ∀ i ∈ t, 0 ≤ w i) (h₁ :
   exact hs.centerMass_mem h₀ (h₁.symm ▸ zero_lt_one) hz
 
 /-- A version of `Convex.sum_mem` for `finsum`s. If `s` is a convex set, `w : ι → R` is a family of
-nonnegative weights with sum one and `z : ι → E` is a family of elements of a module over `R` such
-that `z i ∈ s` whenever `w i ≠ 0`, then the sum `∑ᶠ i, w i • z i` belongs to `s`. See also
+finitely supported nonnegative weights with sum one and `z : ι → E` satisfies `z i ∈ s` whenever
+`w i ≠ 0`, then the sum `∑ᶠ i, w i • z i` belongs to `s`. See also
 `PartitionOfUnity.finsum_smul_mem_convex`. -/
 theorem Convex.finsum_mem {ι : Sort*} {w : ι → R} {z : ι → E} {s : Set E} (hs : Convex R s)
-    (h₀ : ∀ i, 0 ≤ w i) (h₁ : ∑ᶠ i, w i = 1) (hz : ∀ i, w i ≠ 0 → z i ∈ s) :
-    (∑ᶠ i, w i • z i) ∈ s := by
-  have hfin_w : HasFiniteSupport (w ∘ PLift.down) := by
-    by_contra H
-    rw [finsum, dite_eq_right H] at h₁
-    exact zero_ne_one h₁
+    (hw : Finite {i // w i ≠ 0}) (h₀ : ∀ i, 0 ≤ w i) (h₁ : ∑ᶠ i, w i = 1)
+    (hz : ∀ i, w i ≠ 0 → z i ∈ s) :
+    finsum (fun i ↦ w i • z i) (finite_support_of_plift
+      ((finite_support_plift hw).subset (support_smul_subset_left _ _))) ∈ s := by
+  have hfin_w := finite_support_plift hw
   have hsub : support ((fun i => w i • z i) ∘ PLift.down) ⊆ hfin_w.toFinset :=
     (support_smul_subset_left _ _).trans hfin_w.coe_toFinset.ge
   rw [finsum_eq_sum_plift_of_support_subset hsub]
   refine hs.sum_mem (fun _ _ => h₀ _) ?_ fun i hi => hz _ ?_
-  · rwa [finsum, dite_eq_left hfin_w] at h₁
+  · rwa [finsum_eq_sum_plift_of_support_subset hfin_w.coe_toFinset.ge] at h₁
   · rwa [hfin_w.mem_toFinset] at hi
 
 theorem convex_iff_sum_mem : Convex R s ↔ ∀ (t : Finset E) (w : E → R),

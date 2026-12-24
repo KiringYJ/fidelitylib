@@ -9,6 +9,8 @@ public import Mathlib.NumberTheory.NumberField.Completion.FinitePlace
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Basic
 public import Mathlib.RingTheory.Flat.TorsionFree
 
+import Mathlib.Algebra.FiniteSupport.Basic
+
 /-!
 # The Product Formula for number fields
 
@@ -47,32 +49,22 @@ theorem FinitePlace.prod_eq_inv_abs_norm_int {x : 𝓞 K} (h_x_nezero : x ≠ 0)
     ∏ᶠ w : FinitePlace K, w x = Checked.inv (|norm ℤ x| : ℝ)
       (abs_ne_zero.mpr
         (Int.cast_ne_zero.mpr (Algebra.norm_ne_zero_iff.mpr h_x_nezero))).isUnit := by
-  simp only [← finprod_comp_equiv equivHeightOneSpectrum.symm, equivHeightOneSpectrum_symm_apply]
+  have hf := hasFiniteMulSupport_int h_x_nezero
+  rw [← finprod_comp_equiv equivHeightOneSpectrum.symm hf]
   refine (inv_eq_of_mul_eq_one_left₀ ?_).symm
   norm_cast
   have h_span_nezero : span {x} ≠ 0 := by simp [h_x_nezero]
   rw [Int.abs_eq_natAbs, ← absNorm_span_singleton,
     ← finprod_heightOneSpectrum_factorization h_span_nezero, Int.cast_natCast]
-  let t₀ := {v : HeightOneSpectrum (𝓞 K) | x ∈ v.asIdeal}
-  have h_fin₀ : t₀.Finite := by simp only [← dvd_span_singleton, finite_factors h_span_nezero, t₀]
-  let t₁ := (fun v : HeightOneSpectrum (𝓞 K) ↦ ‖embedding v (x : K)‖).mulSupport
-  let t₂ :=
-    (fun v : HeightOneSpectrum (𝓞 K) ↦ (absNorm (v.maxPowDividing (span {x})) : ℝ)).mulSupport
-  have h_fin₁ : t₁.Finite := h_fin₀.subset <| by simp [norm_eq_one_iff_notMem, t₁, t₀]
-  have h_fin₂ : t₂.Finite := by
-    refine h_fin₀.subset ?_
-    simp only [mulSupport_subset_iff, Set.mem_ofPred_eq, t₂, t₀,
-      maxPowDividing, ← dvd_span_singleton]
-    intro v hv
-    simp only [map_pow, Nat.cast_pow, ← pow_zero (absNorm v.asIdeal : ℝ)] at hv
-    refine (Associates.count_ne_zero_iff_dvd h_span_nezero (irreducible v)).1 <| fun h ↦ hv ?_
-    congr
-  have h_prod : (absNorm (∏ᶠ (v : HeightOneSpectrum (𝓞 K)), v.maxPowDividing (span {x})) : ℝ) =
-      ∏ᶠ (v : HeightOneSpectrum (𝓞 K)), (absNorm (v.maxPowDividing (span {x})) : ℝ) :=
-    ((Nat.castRingHom ℝ).toMonoidHom.comp absNorm.toMonoidHom).map_finprod_of_preimage_one
-      (by simp) _
-  rw [h_prod, ← finprod_mul_distrib h_fin₁ h_fin₂]
-  exact finprod_eq_one_of_forall_eq_one fun v ↦ embedding_mul_absNorm _ v h_x_nezero
+  let g : Ideal (𝓞 K) →* ℝ := (Nat.castRingHom ℝ).toMonoidHom.comp absNorm.toMonoidHom
+  have hI := Ideal.hasFiniteMulSupport h_span_nezero
+  have hw := hf.fun_comp_of_injective equivHeightOneSpectrum.symm.injective
+  change finprod (fun v ↦ equivHeightOneSpectrum.symm v (x : K)) hw *
+    g (finprod (fun v : HeightOneSpectrum (𝓞 K) ↦ v.maxPowDividing (span {x})) hI) = 1
+  rw [g.map_finprod hI, ← finprod_mul_distrib hw (hI.fun_comp (g := g) (map_one g))]
+  refine finprod_eq_one_of_forall_eq_one fun v ↦ ?_
+  rw [equivHeightOneSpectrum_symm_apply]
+  exact embedding_mul_absNorm _ v h_x_nezero
 
 /-- For any non-zero `x` in `K`, the product of `w x`, where `w` runs over `FinitePlace K`, is
 equal to the inverse of the absolute value of `Algebra.norm ℚ x`. -/

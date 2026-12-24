@@ -873,6 +873,7 @@ theorem ECanonicalDecomp.log_norm_eq (D : ECanonicalDecomp f h R)
     (hw : w ∈ closedBall (0 : ℂ) R) (hR : 0 < R) :
     let d := divisor f (ball (0 : ℂ) R) D.meromorphicOrderAt_ne_top_ball
     let b := divisor f (sphere (0 : ℂ) R) D.meromorphicOrderAt_ne_top_sphere
+    let hb : HasFiniteSupport (b : ℂ → ℤ) := divisor_sphere_support_finite
     let hd : d.support.Finite := D.meromorphicOn.divisor_ball_support_finite
     log ‖h w‖ =
       (∑ u ∈ hd.toFinset.attach,
@@ -909,6 +910,7 @@ theorem ECanonicalDecomp.log_norm_eq_of_order_zero (D : ECanonicalDecomp f h R)
     (hR : 0 < R) :
     let d := divisor f (ball (0 : ℂ) R) D.meromorphicOrderAt_ne_top_ball
     let b := divisor f (sphere (0 : ℂ) R) D.meromorphicOrderAt_ne_top_sphere
+    let hb : HasFiniteSupport (b : ℂ → ℤ) := divisor_sphere_support_finite
     let hd : d.support.Finite := D.meromorphicOn.divisor_ball_support_finite
     let hw₀ : d w = 0 := divisor_apply_eq_zero ho
     log ‖h w‖ =

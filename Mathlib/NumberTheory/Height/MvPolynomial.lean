@@ -138,7 +138,7 @@ theorem mulHeight_linearMap_apply_le [Nonempty ι] (A : ι' × ι → K) (x : ι
   rw [mulHeight_eq h, mulHeight_eq hA, mulHeight_eq hx, mul_mul_mul_comm, ← mul_assoc, ← mul_assoc,
     mul_assoc (_ * _ * _)]
   gcongr
-  · exact finprod_nonneg fun v ↦ Real.iSup_nonneg_of_nonnegHomClass v.val _
+  · exact finprod_iSup_nonarchAbsVal_nonneg h
   · refine mul_nonneg (mul_nonneg (by simp) ?_) ?_ <;>
       exact prod_map_nonneg fun v _ ↦ Real.iSup_nonneg_of_nonnegHomClass v _
   · -- archimedean part: reduce to "local" statement `linearMap_apply_bound`
@@ -147,9 +147,11 @@ theorem mulHeight_linearMap_apply_le [Nonempty ι] (A : ι' × ι → K) (x : ι
     rw [mul_comm (iSup _), ← mul_assoc]
     exact v.iSup_abv_linearMap_apply_le A x
   · -- nonarchimedean part: reduce to "local" statement `linearMap_apply_bound_of_isNonarchimedean`
-    rw [← finprod_mul_distrib (by fun_prop) (by fun_prop)]
-    refine finprod_le_finprod₀ (by fun_prop)
-      (fun v ↦ Real.iSup_nonneg_of_nonnegHomClass v.val _) (by fun_prop) fun v ↦ ?_
+    have h₁ := hasFiniteMulSupport_iSup_nonarchAbsVal hA
+    have h₂ := hasFiniteMulSupport_iSup_nonarchAbsVal hx
+    rw [← finprod_mul_distrib h₁ h₂]
+    refine finprod_le_finprod₀ (hasFiniteMulSupport_iSup_nonarchAbsVal h)
+      (fun v ↦ Real.iSup_nonneg_of_nonnegHomClass v.val _) (h₁.mul h₂) fun v ↦ ?_
     exact (isNonarchimedean _ v.prop).iSup_abv_linearMap_apply_le A x
 
 open Real in
@@ -225,32 +227,6 @@ variable [AdmissibleAbsValues K]
 
 open AdmissibleAbsValues
 
-/-- The constant in the (upper) height bound on values of `p`. -/
-@[expose] noncomputable
-def mulHeightBound (p : ι' → MvPolynomial ι K) : ℝ :=
-  (archAbsVal.map fun v ↦ ⨆ j, (AddMonoidAlgebra.coeff <| p j).sum (fun _ c ↦ v c)).prod *
-    ∏ᶠ v : nonarchAbsVal, ⨆ j, max (⨆ s : (p j).support, v.val ((p j).coeff s)) 1
-
-lemma mulHeightBound_eq (p : ι' → MvPolynomial ι K) :
-    mulHeightBound p =
-     (archAbsVal.map fun v ↦ ⨆ j, (AddMonoidAlgebra.coeff <| p j).sum (fun _ c ↦ v c)).prod *
-        ∏ᶠ v : nonarchAbsVal, ⨆ j, max (⨆ s : (p j).support, v.val ((p j).coeff s)) 1 :=
-  rfl
-
-variable (K ι ι') in
-lemma max_mulHeightBound_zero_one_eq_one :
-    max (mulHeightBound (0 : ι' → MvPolynomial ι K)) 1 = 1 := by
-  simp only [mulHeightBound_eq, Pi.zero_apply, support_zero,
-    Real.iSup_of_isEmpty, zero_le_one, sup_of_le_right, AddMonoidAlgebra.coeff_zero,
-    Finsupp.sum_zero_index, Real.iSup_const_zero, Multiset.map_const', Multiset.prod_replicate,
-    sup_eq_right, zero_pow_eq]
-  rcases isEmpty_or_nonempty ι'
-  · split_ifs
-    · simpa using finprod_zero_le_one
-    · simp
-  · simp
-    grind
-
 variable [Finite ι']
 
 open Function in
@@ -264,21 +240,59 @@ private lemma hasFiniteMulSupport_iSup_max_iSup_one (h : Nonempty ι') (p : ι' 
   have H (s : (p j).support) : (p j).coeff s.val ≠ 0 := mem_support_iff.mp s.prop
   fun_prop (disch := simp [H])
 
+private lemma max_iSup_eq_iSup_max [Nonempty ι'] (f : ι' → ℝ) :
+    max (⨆ j, f j) 1 = ⨆ j, max (f j) 1 := by
+  rw [ciSup_sup_eq (Finite.bddAbove_range f) (Finite.bddAbove_range fun _ : ι' ↦ (1 : ℝ)),
+    ciSup_const]
+
+open Function in
+@[fun_prop]
+private lemma hasFiniteMulSupport_max_iSup_iSup_one (p : ι' → MvPolynomial ι K) :
+    (fun v : nonarchAbsVal ↦
+      max (⨆ j, ⨆ s : (p j).support, v.val ((p j).coeff s.val)) 1).HasFiniteMulSupport := by
+  rcases isEmpty_or_nonempty ι' with h | h
+  · simp [hasFiniteMulSupport_one]
+  simp_rw [max_iSup_eq_iSup_max (ι' := ι')]
+  exact hasFiniteMulSupport_iSup_max_iSup_one h p
+
+/-- The constant in the upper height bound on values of a finite family of polynomials.
+At a nonarchimedean place the local factor is the maximum of 1 and all coefficient
+absolute values. In particular, an empty family contributes 1 at every such place. -/
+@[expose] noncomputable
+def mulHeightBound (p : ι' → MvPolynomial ι K) : ℝ :=
+  (archAbsVal.map fun v ↦ ⨆ j, (AddMonoidAlgebra.coeff <| p j).sum (fun _ c ↦ v c)).prod *
+    ∏ᶠ v : nonarchAbsVal, max (⨆ j, ⨆ s : (p j).support, v.val ((p j).coeff s)) 1
+
+lemma mulHeightBound_eq [Nonempty ι'] (p : ι' → MvPolynomial ι K) :
+    mulHeightBound p =
+     (archAbsVal.map fun v ↦ ⨆ j, (AddMonoidAlgebra.coeff <| p j).sum (fun _ c ↦ v c)).prod *
+        ∏ᶠ v : nonarchAbsVal, ⨆ j, max (⨆ s : (p j).support, v.val ((p j).coeff s)) 1 := by
+  simp only [mulHeightBound, max_iSup_eq_iSup_max (ι' := ι')]
+
+variable (K ι ι') in
+lemma max_mulHeightBound_zero_one_eq_one :
+    max (mulHeightBound (0 : ι' → MvPolynomial ι K)) 1 = 1 := by
+  simp only [mulHeightBound, Pi.zero_apply, support_zero,
+    Real.iSup_of_isEmpty, zero_le_one, sup_of_le_right, AddMonoidAlgebra.coeff_zero,
+    Finsupp.sum_zero_index, Real.iSup_const_zero, Multiset.map_const', Multiset.prod_replicate,
+    sup_eq_right, zero_pow_eq, finprod_one, mul_one]
+  split_ifs <;> simp
+
 open Real Multiset Finsupp in
 private lemma mulHeight_constantCoeff_le_mulHeightBound {p : ι' → MvPolynomial ι K}
     (h : (fun j ↦ constantCoeff (p j)) ≠ 0) :
     mulHeight (fun j ↦ constantCoeff (p j)) ≤ mulHeightBound p := by
+  have := (Function.ne_iff.mp h).nonempty
   simp only [mulHeight_eq h, mulHeightBound_eq]
   gcongr
-  · exact finprod_nonneg fun v ↦ Real.iSup_nonneg_of_nonnegHomClass ..
+  · exact finprod_iSup_nonarchAbsVal_nonneg h
   · exact prod_map_nonneg fun v _ ↦ iSup_nonneg fun _ ↦ sum_nonneg fun _ _ ↦ by positivity
   · have H (v : AbsoluteValue K ℝ) (j : ι') :
         v (constantCoeff (p j)) ≤ (AddMonoidAlgebra.coeff <| p j).sum fun _ c ↦ v c :=
       single_eval_le_sum _ v.map_zero (fun _ ↦ by positivity) _
     exact prod_map_le_prod_map₀ _ _ (fun v _ ↦ Real.iSup_nonneg_of_nonnegHomClass ..)
       fun v _ ↦ Finite.ciSup_mono (H v)
-  · have := (Function.ne_iff.mp h).nonempty
-    refine finprod_le_finprod₀ (by fun_prop)
+  · refine finprod_le_finprod₀ (by fun_prop)
       (fun v ↦ Real.iSup_nonneg_of_nonnegHomClass ..) (by fun_prop) ?_
     refine fun v ↦ Finite.ciSup_mono fun j ↦ ?_
     rw [show constantCoeff (p j) = (p j).coeff 0 from rfl]
@@ -305,6 +319,7 @@ theorem mulHeight_eval_le {N : ℕ} {p : ι' → MvPolynomial ι K} (hp : ∀ i,
   rcases eq_or_ne (fun j ↦ eval x (p j)) 0 with h₀ | h₀
   · grw [← le_max_right]
     simpa [h₀, mulHeight_zero] using one_le_pow₀ <| one_le_mulHeight x
+  have := (Function.ne_iff.mp h₀).nonempty
   have H₀ (v : AbsoluteValue K ℝ) : 0 ≤ ⨆ j, (AddMonoidAlgebra.coeff <| p j).sum fun _ c ↦ v c :=
     iSup_nonneg (fun j ↦ sum_nonneg' <| fun s ↦ by positivity)
   -- The following four statements are used in the `gcongr`s below.
@@ -313,10 +328,8 @@ theorem mulHeight_eval_le {N : ℕ} {p : ι' → MvPolynomial ι K} (hp : ∀ i,
     prod_map_nonneg fun v _ ↦ H₀ v
   have H₂ : 0 ≤ (archAbsVal.map (fun v ↦ ⨆ i, v (x i))).prod :=
     prod_map_nonneg fun _ _ ↦ Real.iSup_nonneg_of_nonnegHomClass ..
-  have H₃ : 0 ≤ ∏ᶠ v : nonarchAbsVal, ⨆ i, v.val ((eval x) (p i)) :=
-    finprod_nonneg fun _ ↦ Real.iSup_nonneg_of_nonnegHomClass ..
-  have H₄ : 0 ≤ ∏ᶠ v : nonarchAbsVal, ⨆ i, v.val (x i) :=
-    finprod_nonneg fun _ ↦ Real.iSup_nonneg_of_nonnegHomClass ..
+  have H₃ := finprod_iSup_nonarchAbsVal_nonneg h₀
+  have H₄ := finprod_iSup_nonarchAbsVal_nonneg hx
   -- The following two statements are helpful for discharging the goals left by `gcongr`.
   have HH₁ (v : AbsoluteValue K ℝ) : 0 ≤ (⨆ i, v (x i)) ^ N :=
     pow_nonneg (Real.iSup_nonneg_of_nonnegHomClass v _) N
@@ -334,7 +347,6 @@ theorem mulHeight_eval_le {N : ℕ} {p : ι' → MvPolynomial ι K} (hp : ∀ i,
     · exact HH₁ v
     · exact HH₂ (fun j ↦ (AddMonoidAlgebra.coeff <| p j).sum fun _ c ↦ v c) j
   · -- nonarchimedean part: reduce to "local" statement `eval_mvPolynomial_le`
-    have := (Function.ne_iff.mp h₀).nonempty
     have F := hasFiniteMulSupport_iSup_nonarchAbsVal hx
     rw [finprod_pow F, ← finprod_mul_distrib (by fun_prop) (by fun_prop)]
     refine finprod_le_finprod₀ (by fun_prop)
@@ -426,7 +438,7 @@ variable [AdmissibleAbsValues K] [Finite ι]
 
 open AdmissibleAbsValues
 
-omit [Finite ι] [Fintype ι'] in
+omit [Fintype ι'] in
 private lemma evaluationFactor_pos [Finite ι'] [Nonempty ι'] (q : ι × ι' → MvPolynomial ι K) :
     0 < (Nat.card ι' : ℝ) ^ totalWeight K * max (mulHeightBound q) 1 :=
   mul_pos (pow_pos (Nat.cast_pos.mpr Nat.card_pos) _)

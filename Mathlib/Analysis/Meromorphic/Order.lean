@@ -675,15 +675,11 @@ lemma meromorphicOrderAt_prod_ne_top {x : 𝕜} {ι : Type*} {s : Finset ι} {f 
 A finprod of functions that do not vanish locally does not vanish locally.
 -/
 lemma meromorphicOrderAt_finprod_ne_top {x : 𝕜} {ι : Type*} {F : ι → 𝕜 → 𝕜}
-    (h₁ : ∀ c, MeromorphicAt (F c) x) (h₂ : ∀ c, meromorphicOrderAt (F c) x (h₁ c) ≠ ⊤) :
-    meromorphicOrderAt (∏ᶠ c, F c) x (MeromorphicAt.finprod h₁) ≠ ⊤ := by
-  classical
-  by_cases hF : F.HasFiniteMulSupport
-  · obtain ⟨t, ht⟩ : ∃ t : Finset ι, ∏ᶠ c, F c = ∏ c ∈ t, F c := ⟨_, finprod_eq_prod F hF⟩
-    rw [meromorphicOrderAt_congr (MeromorphicAt.finprod h₁) (.of_eq ht)]
-    exact meromorphicOrderAt_prod_ne_top (fun c _ ↦ h₁ c) fun c _ ↦ h₂ c
-  · rw [meromorphicOrderAt_ne_top_iff_eventually_ne_zero]
-    simp [finprod_of_not_hasFiniteMulSupport hF]
+    (hF : F.HasFiniteMulSupport) (h₁ : ∀ c, MeromorphicAt (F c) x)
+    (h₂ : ∀ c, meromorphicOrderAt (F c) x (h₁ c) ≠ ⊤) :
+    meromorphicOrderAt (∏ᶠ c, F c) x (MeromorphicAt.finprod hF h₁) ≠ ⊤ := by
+  rw [meromorphicOrderAt_congr (MeromorphicAt.finprod hF h₁) (.of_eq (finprod_eq_prod F hF))]
+  exact meromorphicOrderAt_prod_ne_top (fun c _ ↦ h₁ c) fun c _ ↦ h₂ c
 
 /-- The constant unit germ has order zero on any punctured domain. -/
 theorem MeromorphicAt.order_eq_zero_of_eventuallyEq_one {D : Type*} {coord : D → 𝕜} {f : D → 𝕜'}

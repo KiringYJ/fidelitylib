@@ -623,10 +623,12 @@ lemma equivHeightOneSpectrum_symm_apply_algebraMap
   ring
 
 lemma finprod_finitePlace_pow_multiplicity {I : Ideal (𝓞 K)} (hI : I ≠ ⊥) :
-    ∏ᶠ v : FinitePlace K, v.maximalIdeal.asIdeal ^
-      multiplicity v.maximalIdeal.asIdeal I (v.maximalIdeal.finiteMultiplicity hI) = I := by
-  conv_rhs => rw [← finprod_heightOneSpectrum_pow_multiplicity hI]
-  simp only [← finprod_comp_equiv (equivHeightOneSpectrum (K := K)), equivHeightOneSpectrum_apply]
+    finprod (fun v : FinitePlace K ↦ v.maximalIdeal.asIdeal ^
+      multiplicity v.maximalIdeal.asIdeal I (v.maximalIdeal.finiteMultiplicity hI))
+      (hasFiniteMulSupport_fun_pow_multiplicity hI id) = I := by
+  refine Eq.trans ?_ (finprod_heightOneSpectrum_pow_multiplicity hI)
+  refine finprod_eq_of_bijective equivHeightOneSpectrum equivHeightOneSpectrum.bijective ?_ ?_
+  exact fun _ ↦ rfl
 
 lemma apply_mul_absNorm_pow_eq_one (v : FinitePlace K) {x : 𝓞 K} (hx : x ≠ 0) :
     v x * v.maximalIdeal.asIdeal.absNorm ^ multiplicity v.maximalIdeal.asIdeal (span {x})

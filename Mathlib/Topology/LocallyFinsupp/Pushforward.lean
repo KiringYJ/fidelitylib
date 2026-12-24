@@ -40,6 +40,15 @@ namespace Function.locallyFinsupp
 variable [Semiring R] (c : Function.locallyFinsupp X R)
   [PrespectralSpace Y]
 
+/-- Only finitely many nonzero weighted terms occur in each fibre. -/
+lemma finite_fiber_inter_support (hf : IsSpectralMap f) (y : Y) :
+    (f ⁻¹' {y} ∩ support fun x ↦ c x * w x).Finite := by
+  obtain ⟨U, hU, hyU, _⟩ := (PrespectralSpace.isTopologicalBasis (X := Y)).exists_subset_of_mem_open
+    (mem_univ y) isOpen_univ
+  refine (c.locallyFiniteSupport.finite_inter_support_of_isCompact (hf.2 hU.1 hU.2)).subset ?_
+  rintro x ⟨hx, h⟩
+  exact ⟨show f x ∈ U from (show f x = y from hx).symm ▸ hyU, left_ne_zero_of_mul h⟩
+
 variable (f) in
 /--
 The pushforward of a function `c` of locally finite support by a spectral map with respect to a
@@ -47,7 +56,8 @@ weight function `w`.
 -/
 noncomputable
 def map (hf : IsSpectralMap f) (c : locallyFinsupp X R) : Function.locallyFinsupp Y R where
-  toFun z := ∑ᶠ x ∈ f ⁻¹' {z}, c x * w x
+  toFun z := finsum (fun x ↦ ∑ᶠ _ : x ∈ f ⁻¹' {z}, c x * w x)
+    ((finite_support_finsum_mem _ _).mpr (finite_fiber_inter_support w c hf z))
   supportWithinDomain' := by simp
   supportLocallyFiniteWithinDomain' y _ := by
     obtain ⟨U, hU⟩ := (PrespectralSpace.isTopologicalBasis (X := Y)).exists_subset_of_mem_open
@@ -55,7 +65,8 @@ def map (hf : IsSpectralMap f) (c : locallyFinsupp X R) : Function.locallyFinsup
     refine ⟨U, IsOpen.mem_nhds hU.1.1 hU.2.1, ?_⟩
     suffices h : (U ∩ {z | (f ⁻¹' {z} ∩ support ⇑c).Nonempty}).Finite by
       refine h.subset (inter_subset_inter_right U fun y hy ↦ ?_)
-      obtain ⟨x, (hx : f x = y), h'⟩ := exists_ne_zero_of_finsum_mem_ne_zero hy
+      obtain ⟨x, (hx : f x = y), h'⟩ := exists_ne_zero_of_finsum_mem_ne_zero
+        (finite_fiber_inter_support w c hf y) hy
       use x
       grind [mem_support]
     suffices (f ⁻¹' (U ∩ {z | (f ⁻¹' {z} ∩ c.support).Nonempty}) ∩ c.support).Finite from
@@ -65,12 +76,14 @@ def map (hf : IsSpectralMap f) (c : locallyFinsupp X R) : Function.locallyFinsup
 
 @[simp]
 lemma map_apply (hf : IsSpectralMap f) (c : locallyFinsupp X R) (y : Y) :
-    map f w hf c y = ∑ᶠ x ∈ f ⁻¹' {y}, c x * w x := rfl
+    map f w hf c y = finsum (fun x ↦ ∑ᶠ _ : x ∈ f ⁻¹' {y}, c x * w x)
+      ((finite_support_finsum_mem _ _).mpr (finite_fiber_inter_support w c hf y)) := rfl
 
 lemma support_map_subset_of_forall_mem (s : Set X) (t : Set Y) (hc : c.support ⊆ s)
     (h : ∀ x : X, x ∈ s → w x ≠ 0 → f x ∈ t) : (map f w hf c).support ⊆ t := by
   intro y hy
-  obtain ⟨x, (rfl : f x = y), h'⟩ := exists_ne_zero_of_finsum_mem_ne_zero hy
+  obtain ⟨x, (rfl : f x = y), h'⟩ := exists_ne_zero_of_finsum_mem_ne_zero
+    (finite_fiber_inter_support w c hf y) hy
   grind [mem_support]
 
 @[simp]

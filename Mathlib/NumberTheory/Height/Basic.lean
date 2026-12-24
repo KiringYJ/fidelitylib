@@ -85,8 +85,9 @@ class AdmissibleAbsValues (K : Type*) [Field K] where
   /-- Only finitely many (nonarchimedean) absolute values are `≠ 1` for any nonzero `x : K`. -/
   hasFiniteMulSupport {x : K} (_ : x ≠ 0) : (fun v : nonarchAbsVal ↦ v.val x).HasFiniteMulSupport
   /-- The product formula. The archimedean absolute values are taken with their multiplicity. -/
-  product_formula {x : K} (_ : x ≠ 0) :
-      (archAbsVal.map (· x)).prod * ∏ᶠ v : nonarchAbsVal, v.val x = 1
+  product_formula {x : K} (hx : x ≠ 0) :
+      (archAbsVal.map (· x)).prod * finprod (fun v : nonarchAbsVal ↦ v.val x)
+        (hasFiniteMulSupport hx) = 1
 
 open AdmissibleAbsValues Real Function
 
@@ -109,6 +110,22 @@ variable {K}
 We use the subscript `₁` to denote multiplicative and logarithmic heights of field elements
 (this is because we are in the one-dimensional case of (affine) heights).
 -/
+
+@[fun_prop]
+lemma hasFiniteMulSupport_max_nonarchAbsVal (x : K) :
+    (fun v : nonarchAbsVal ↦ v.val x ⊔ 1).HasFiniteMulSupport := by
+  rcases eq_or_ne x 0 with rfl | hx
+  · simp [HasFiniteMulSupport]
+  fun_prop
+
+@[fun_prop]
+lemma hasFiniteSupport_posLog_nonarchAbsVal (x : K) :
+    (fun v : nonarchAbsVal ↦ log⁺ (v.val x)).HasFiniteSupport := by
+  refine (hasFiniteMulSupport_max_nonarchAbsVal x).subset ?_
+  intro v hv
+  simp only [mem_support, mem_mulSupport, ne_eq] at hv ⊢
+  contrapose! hv
+  rw [posLog_eq_log_max_one (v.val.nonneg x), max_comm, hv, log_one]
 
 /-- The multiplicative height of an element of `K`. -/
 def mulHeight₁ (x : K) : ℝ :=
@@ -173,7 +190,7 @@ lemma logHeight₁_eq (x : K) :
     rw [ha]
     exact Multiset.prod_eq_zero_iff.not.mp <| left_ne_zero_of_mul H
   rw [log_mul (left_ne_zero_of_mul H) (right_ne_zero_of_mul H), log_multiset_prod this,
-    Multiset.map_map, log_finprod (fun _ ↦ by positivity)]
+    Multiset.map_map, log_finprod (hasFiniteMulSupport_max_nonarchAbsVal x) (fun _ ↦ by positivity)]
   congr 2 <;> simp [max_comm, posLog_eq_log_max_one]
 
 end Height
@@ -228,12 +245,37 @@ open AdmissibleAbsValues Real Function
 
 variable {K : Type*} [Field K] [AdmissibleAbsValues K] {ι ι' : Type*}
 
-/-- The multiplicative height of a tuple of elements of `K`.
+variable [Finite ι] [Finite ι']
+
+@[fun_prop]
+lemma hasFiniteMulSupport_iSup_nonarchAbsVal {x : ι → K} (hx : x ≠ 0) :
+    (fun v : nonarchAbsVal ↦ ⨆ i, v.val (x i)).HasFiniteMulSupport := by
+  have : Nonempty {j // x j ≠ 0} := nonempty_subtype.mpr <| ne_iff.mp hx
+  suffices (fun v : nonarchAbsVal ↦ ⨆ i : {j // x j ≠ 0}, v.val (x i)).HasFiniteMulSupport by
+    convert! this with v
+    obtain ⟨i, hi⟩ : ∃ j, x j ≠ 0 := Function.ne_iff.mp hx
+    have : Nonempty ι := .intro i
+    refine le_antisymm (ciSup_le fun j ↦ ?_) (ciSup_le fun ⟨j, hj⟩ ↦ Finite.le_ciSup_of_le j le_rfl)
+    rcases eq_or_ne (x j) 0 with h | h
+    · rw [h, v.val.map_zero]
+      exact Real.iSup_nonneg' ⟨⟨i, hi⟩, v.val.nonneg ..⟩
+    · exact Finite.le_ciSup_of_le ⟨j, h⟩ le_rfl
+  fun_prop (disch := grind)
+
+private lemma finprod_iSup_nonarchAbsVal_nonneg {x : ι → K} (hx : x ≠ 0) :
+    0 ≤ ∏ᶠ v : nonarchAbsVal, ⨆ i, v.val (x i) := by
+  refine finprod_nonneg (f := fun v : nonarchAbsVal ↦ ⨆ i, v.val (x i)) ?_
+    (hasFiniteMulSupport_iSup_nonarchAbsVal hx)
+  exact fun v ↦ Real.iSup_nonneg_of_nonnegHomClass v.val x
+
+/-- The multiplicative height of a finite tuple of elements of `K`.
 For the zero tuple we take the junk value `1`. -/
 def mulHeight (x : ι → K) : ℝ :=
   have : Decidable (x = 0) := Classical.propDecidable _
-  if x = 0 then 1 else
-    (archAbsVal.map fun v ↦ ⨆ i, v (x i)).prod * ∏ᶠ v : nonarchAbsVal, ⨆ i, v.val (x i)
+  if hx : x = 0 then 1 else
+    (archAbsVal.map fun v ↦ ⨆ i, v (x i)).prod *
+      finprod (fun v : nonarchAbsVal ↦ ⨆ i, v.val (x i))
+        (hasFiniteMulSupport_iSup_nonarchAbsVal hx)
 
 lemma mulHeight_eq {x : ι → K} (hx : x ≠ 0) :
     mulHeight x =
@@ -295,10 +337,10 @@ def _root_.Finsupp.mulHeight (x : α →₀ K) : ℝ :=
   Height.mulHeight fun i : x.support ↦ x i
 
 /-- The logarithmic height of a finitely supported function. -/
-def _root_.Finsupp.logHeight (x : α →₀ K) : ℝ := log (mulHeight x)
+def _root_.Finsupp.logHeight (x : α →₀ K) : ℝ := log x.mulHeight
 
 lemma _root_.Finsupp.logHeight_eq_log_mulHeight (x : α →₀ K) :
-    logHeight x = log (mulHeight x) := rfl
+    x.logHeight = log x.mulHeight := rfl
 
 /-!
 ### First properties of heights
@@ -307,30 +349,6 @@ lemma _root_.Finsupp.logHeight_eq_log_mulHeight (x : α →₀ K) :
 private lemma max_eq_iSup {α : Type*} [ConditionallyCompleteLattice α] (a b : α) :
     max a b = iSup ![a, b] :=
   eq_of_forall_ge_iff <| by simp [ciSup_le_iff, Fin.forall_fin_two]
-
-variable [Finite ι] [Finite ι']
-
-@[fun_prop]
-private lemma hasFiniteMulSupport_iSup_nonarchAbsVal {x : ι → K} (hx : x ≠ 0) :
-    (fun v : nonarchAbsVal ↦ ⨆ i, v.val (x i)).HasFiniteMulSupport := by
-  have : Nonempty {j // x j ≠ 0} := nonempty_subtype.mpr <| ne_iff.mp hx
-  suffices (fun v : nonarchAbsVal ↦ ⨆ i : {j // x j ≠ 0}, v.val (x i)).HasFiniteMulSupport by
-    convert! this with v
-    obtain ⟨i, hi⟩ : ∃ j, x j ≠ 0 := Function.ne_iff.mp hx
-    have : Nonempty ι := .intro i
-    refine le_antisymm (ciSup_le fun j ↦ ?_) (ciSup_le fun ⟨j, hj⟩ ↦ Finite.le_ciSup_of_le j le_rfl)
-    rcases eq_or_ne (x j) 0 with h | h
-    · rw [h, v.val.map_zero]
-      exact Real.iSup_nonneg' ⟨⟨i, hi⟩, v.val.nonneg ..⟩
-    · exact Finite.le_ciSup_of_le ⟨j, h⟩ le_rfl
-  fun_prop (disch := grind)
-
-@[fun_prop]
-private lemma hasFiniteMulSupport_max_nonarchAbsVal (x : K) :
-    (fun v : nonarchAbsVal ↦ v.val x ⊔ 1).HasFiniteMulSupport := by
-  rcases eq_or_ne x 0 with rfl | hx
-  · simp [HasFiniteMulSupport]
-  fun_prop
 
 /-- The multiplicative height of a tuple does not change under scaling. -/
 lemma mulHeight_smul_eq_mulHeight (x : ι → K) {c : K} (hc : c ≠ 0) :
@@ -380,7 +398,7 @@ lemma mulHeight_comp_le (f : ι → ι') (x : ι' → K) :
   have H (v : AbsoluteValue K ℝ) : ⨆ i, v ((x ∘ f) i) ≤ ⨆ i, v (x i) :=
     ciSup_le fun i ↦ Finite.le_ciSup_of_le (f i) le_rfl
   gcongr
-  · exact finprod_nonneg fun v ↦ Real.iSup_nonneg_of_nonnegHomClass v.val _
+  · exact finprod_iSup_nonarchAbsVal_nonneg h₀
   · exact Multiset.prod_map_nonneg fun v _ ↦ Real.iSup_nonneg_of_nonnegHomClass v _
   · exact Multiset.prod_map_le_prod_map₀ _ _ (fun v _ ↦ Real.iSup_nonneg_of_nonnegHomClass v _)
       fun v _ ↦ H v
@@ -519,13 +537,9 @@ open Lean.Meta Qq Height
 meta def evalMulHeight : PositivityExt where eval {u α} _ pα? e :=
   match pα? with | none => pure .none | some _ => do
   match u, α, e with
-  | 0, ~q(ℝ), ~q(@mulHeight $K $KF $KA $ι $a) =>
-    -- Check whether there is a `Finite` instance for `$ι` around.
-    match ← trySynthInstanceQ q(Finite $ι) with
-    | .some _instFinite =>
-      assertInstancesCommute
-      return .positive q(mulHeight_pos $a)
-    | _ => throwError "index type in Height.mulHeight not known to be finite"
+  | 0, ~q(ℝ), ~q(@mulHeight $K $KF $KA $ι $ιF $a) =>
+    assertInstancesCommute
+    pure (.positive q(mulHeight_pos $a))
   | _, _, _ => throwError "not Height.mulHeight"
 
 /-- Extension for the `positivity` tactic: `Height.logHeight` is always nonnegative. -/
@@ -533,13 +547,9 @@ meta def evalMulHeight : PositivityExt where eval {u α} _ pα? e :=
 meta def evalLogHeight : PositivityExt where eval {u α} _ pα? e :=
   match pα? with | none => pure .none | some _ => do
   match u, α, e with
-  | 0, ~q(ℝ), ~q(@logHeight $K $KF $KA $ι $a) =>
-    -- Check whether there is a `Finite` instance for `$ι` around.
-    match ← trySynthInstanceQ q(Finite $ι) with
-    | .some _instFinite =>
-      assertInstancesCommute
-      return .nonnegative q(logHeight_nonneg $a)
-    | _ => throwError "index type in Height.logHeight not known to be finite"
+  | 0, ~q(ℝ), ~q(@logHeight $K $KF $KA $ι $ιF $a) =>
+    assertInstancesCommute
+    pure (.nonnegative q(logHeight_nonneg $a))
   | _, _, _ => throwError "not Height.logHeight"
 
 end Mathlib.Meta.Positivity
@@ -677,7 +687,7 @@ lemma mulHeight_fun_prod_eq {x : (a : α) → ι a → K} (hx : ∀ a, x a ≠ 0
     exact ⟨f, prod_ne_zero_iff.mpr fun a _ ↦ hf a⟩
   simp_rw [_root_.map_prod, Real.iSup_prod_eq_prod_iSup_of_nonnegHomClass]
   rw [Multiset.prod_map_prod,
-    finprod_prod_comm _ _ fun b _ ↦ hasFiniteMulSupport_iSup_nonarchAbsVal (hx b),
+    finprod_prod_comm _ _ fun b ↦ hasFiniteMulSupport_iSup_nonarchAbsVal (hx b),
     ← prod_mul_distrib]
   exact prod_congr rfl fun a _ ↦ by rw [mulHeight_eq (hx a)]
 
@@ -738,7 +748,7 @@ variable {ι : Type*}
 /-- The multiplicative height of the pointwise negative of a tuple
 equals its multiplicative height. -/
 @[simp]
-lemma mulHeight_neg (x : ι → K) : mulHeight (-x) = mulHeight x := by
+lemma mulHeight_neg [Finite ι] (x : ι → K) : mulHeight (-x) = mulHeight x := by
   rcases eq_or_ne x 0 with rfl | hx
   · simp
   simp [mulHeight_eq hx, mulHeight_eq <| neg_ne_zero.mpr hx]
@@ -746,7 +756,7 @@ lemma mulHeight_neg (x : ι → K) : mulHeight (-x) = mulHeight x := by
 /-- The logarithmic height of the pointwise negative of a tuple
 equals its logarithmic height. -/
 @[simp]
-lemma logHeight_neg (x : ι → K) : logHeight (-x) = logHeight x := by
+lemma logHeight_neg [Finite ι] (x : ι → K) : logHeight (-x) = logHeight x := by
   simp [logHeight_eq_log_mulHeight]
 
 section tuples

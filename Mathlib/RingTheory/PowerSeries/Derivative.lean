@@ -142,7 +142,8 @@ theorem derivative_subst [CommRing R] {f g : R⟦X⟧} (hg : HasSubst g) :
   obtain ⟨m, hm⟩ := (hg.eventually_coeff_pow_eq_zero (n + 1)).exists_forall_of_atTop
   have : coeff (n + 1) (f.subst g) = coeff (n + 1) ((↑(trunc (m + 1) f) : R⟦X⟧).subst g) := by
     rw [coeff_subst' hg, coeff_subst' hg]
-    refine finsum_congr fun d ↦ ?_
+    apply finsum_congr
+    intro d
     obtain hd | hd := lt_or_ge d m
     · rw [coeff_coe_trunc_of_lt (by lia)]
     · simp [coeff_trunc, hd, hm]
@@ -150,7 +151,9 @@ theorem derivative_subst [CommRing R] {f g : R⟦X⟧} (hg : HasSubst g) :
   refine Finset.sum_congr rfl fun ⟨i, j⟩ hij ↦ ?_
   congr 1
   simp only [coeff_subst' hg, coeff_derivative, coeff_coe, coeff_trunc]
-  exact finsum_congr fun d ↦ by split_ifs <;> simp (disch := grind [Finset.mem_antidiagonal]) [hm]
+  apply finsum_congr
+  intro d
+  split_ifs <;> simp (disch := grind [Finset.mem_antidiagonal]) [hm]
 
 section deprecated
 

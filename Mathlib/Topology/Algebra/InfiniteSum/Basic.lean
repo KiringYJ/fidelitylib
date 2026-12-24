@@ -130,6 +130,14 @@ protected theorem Finset.multipliable (s : Finset β) (f : β → α) :
     Multipliable (f ∘ (↑) : (↑s : Set β) → α) :=
   (s.hasProd f).multipliable
 
+/-- Every finite product is a limit along a filter eventually containing each index.
+The limit need not be unique. -/
+@[to_additive /-- Every finite sum is a limit along a filter eventually containing each index.
+The limit need not be unique. -/]
+theorem HasFinProd.hasProd [L.LeAtTop] (h : HasFinProd f a) : HasProd f a L := by
+  obtain ⟨s, hs, rfl⟩ := h
+  exact hasProd_prod_of_ne_finset_one (mulSupport_subset_iff'.mp hs)
+
 @[to_additive]
 protected theorem Set.Finite.multipliable {s : Set β} (hs : s.Finite) (f : β → α) :
     Multipliable (f ∘ (↑) : s → α) := by
@@ -253,6 +261,17 @@ theorem Multipliable.map_tprod [L.NeBot] [CommMonoid γ] [TopologicalSpace γ] [
     g (∏'[L] i, f i) = ∏'[L] i, g (f i) :=
   (HasProd.tprod_eq (HasProd.map hf.hasProd g hg)).symm
 
+/-- At the trivial filter every value is a limit. The value selected by `tprod` is
+one of the finite partial products, independently of uniqueness of the limit. -/
+@[to_additive /-- At the trivial filter every value is a limit. The value selected by `tsum` is
+one of the finite partial sums, independently of uniqueness of the limit. -/]
+lemma exists_finset_prod_eq_tprod_of_not_neBot (hL : ¬L.NeBot) (f : β → α) :
+    ∃ s : Finset β, ∏ b ∈ s, f b = ∏'[L] b, f b := by
+  rw [tprod_def, dite_eq_left (multipliable_bot hL f)]
+  split
+  · exact ⟨_, rfl⟩
+  · exact ⟨∅, by simp [hasProd_bot hL]⟩
+
 @[to_additive]
 lemma Topology.IsClosedEmbedding.map_tprod {ι α α' G : Type*}
     [CommMonoid α] [CommMonoid α'] [TopologicalSpace α] [TopologicalSpace α'] [T2Space α']
@@ -271,8 +290,15 @@ lemma Topology.IsClosedEmbedding.map_tprod {ι α α' G : Type*}
         hge.isClosed_range.mem_of_tendsto hb (.of_forall <| by simp [← _root_.map_prod])
       use a
       simp [hge.tendsto_nhds_iff, Function.comp_def, ha, hb]
-  · simpa [tprod_bot hL] using
-      (MonoidHomClass.toMonoidHom g).map_finprod_of_injective hge.injective _
+  · have hs : mulSupport (fun i ↦ g (f i)) = mulSupport f :=
+      mulSupport_comp_eq g (fun {_} ↦ by rw [← map_one g, hge.injective.eq_iff]) f
+    simp only [tprod_def, dite_eq_left (multipliable_bot hL _), ite_eq_left (hasProd_bot hL _ _)]
+    split_ifs with hf hg hg
+    · rw [_root_.map_prod]
+      exact Finset.prod_congr (Finset.coe_injective (by simp [hs])) fun _ _ ↦ rfl
+    · exact (hg (by rwa [hs])).elim
+    · exact (hf (by rwa [hs] at hg)).elim
+    · exact map_one g
 
 /-- Special case of `Topology.IsClosedEmbedding.map_tprod`, logically weaker but possibly easier
 to apply in practice. -/
@@ -294,9 +320,8 @@ lemma Topology.IsInducing.multipliable_iff_tprod_comp_mem_range [CommMonoid γ] 
     · exact hf.map g hg.continuous
     · by_cases hL : L.NeBot
       · exact ⟨_, hf.map_tprod g hg.continuous⟩
-      · by_cases hfs : (mulSupport fun x ↦ g (f x)).Finite
-        · simp [tprod_bot hL, finprod_eq_prod _ hfs, ← _root_.map_prod]
-        · exact ⟨1, by simp [tprod_bot hL, finprod_of_infinite_mulSupport hfs]⟩
+      · obtain ⟨s, hs⟩ := exists_finset_prod_eq_tprod_of_not_neBot hL (fun i ↦ g (f i))
+        exact ⟨∏ i ∈ s, f i, (_root_.map_prod g f s).trans hs⟩
   · rintro ⟨hgf, a, ha⟩
     use a
     have := hgf.hasProd
@@ -446,8 +471,12 @@ theorem tprod_congr_subtype (f : β → α) {P Q : β → Prop} (h : ∀ x, P x 
 @[to_additive]
 theorem tprod_eq_finprod [L.LeAtTop] (hf : HasFiniteMulSupport f) :
     ∏'[L] b, f b = ∏ᶠ b, f b := by
-  simp [tprod_def, multipliable_of_hasFiniteMulSupport hf, show Set.Finite _ from hf,
-    show L.HasSupport by infer_instance]
+  have hs : L.HasSupport ∧ (mulSupport f ∩ L.support).Finite :=
+    ⟨inferInstance, hf.inter_of_left _⟩
+  rw [tprod_def, dite_eq_left (multipliable_of_hasFiniteMulSupport hf), dite_eq_left hs,
+    finprod_eq_prod _ hf]
+  refine Finset.prod_congr (Finset.coe_injective ?_) fun _ _ ↦ rfl
+  rw [hs.2.coe_toFinset, hf.coe_toFinset, L.support_eq_univ, Set.inter_univ]
 
 @[to_additive]
 theorem tprod_eq_prod' [L.LeAtTop] {s : Finset β} (hf : mulSupport f ⊆ s) :
@@ -461,8 +490,8 @@ theorem tprod_eq_prod [L.LeAtTop] {s : Finset β} (hf : ∀ b ∉ s, f b = 1) :
 
 @[to_additive (attr := simp)]
 theorem tprod_one : ∏'[L] _, (1 : α) = 1 := by
-  rw [tprod_def, dite_eq_left multipliable_one, mulSupport_fun_one, Set.empty_inter,
-    Set.mulIndicator_one, finprod_one, eq_true_intro hasProd_one, ite_true, ite_self]
+  rw [tprod_def, dite_eq_left multipliable_one]
+  split <;> simp
 
 @[to_additive (attr := simp)]
 theorem tprod_empty [IsEmpty β] : ∏'[L] b, f b = 1 := by
@@ -552,10 +581,11 @@ theorem Function.Injective.tprod_eq {g : γ → β} (hg : Injective g) {f : β �
     simp [this]
   · have hf_fin' : ¬ Set.Finite (mulSupport (f ∘ g)) := by
       rwa [this, Set.finite_image_iff hg.injOn] at hf_fin
-    simp_rw [tprod_def, SummationFilter.support_eq_univ, Set.inter_univ,
-      show (unconditional β).HasSupport by infer_instance,
-      show (unconditional γ).HasSupport by infer_instance, true_and,
-      ite_eq_right hf_fin, ite_eq_right hf_fin', Multipliable]
+    simp only [tprod_def, dite_eq_right (show ¬ ((unconditional β).HasSupport ∧
+      (mulSupport f ∩ (unconditional β).support).Finite) by simp [hf_fin]),
+      dite_eq_right (show ¬ ((unconditional γ).HasSupport ∧
+        (mulSupport (f ∘ g) ∩ (unconditional γ).support).Finite) by simp [hf_fin']),
+      Multipliable]
     simp [hg.hasProd_iff (mulSupport_subset_iff'.1 hf)]
 
 @[to_additive]

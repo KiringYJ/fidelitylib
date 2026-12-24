@@ -150,24 +150,12 @@ protected theorem ContinuousLinearEquiv.summable {f : ι → M} (e : M ≃SL[σ]
     (Summable (fun b : ι ↦ e (f b)) L) ↔ Summable f L :=
   ⟨fun hf ↦ (e.hasSum.1 hf.hasSum).summable, (e : M →SL[σ] M₂).summable⟩
 
-theorem ContinuousLinearEquiv.tsum_eq_iff [T2Space M] [T2Space M₂]
+theorem ContinuousLinearEquiv.tsum_eq_iff [T2Space M₂]
     {f : ι → M} (e : M ≃SL[σ] M₂) {y : M₂} :
     (∑'[L] z, e (f z)) = y ↔ ∑'[L] z, f z = e.symm y := by
-  by_cases hf : Summable f L
-  · by_cases hL : L.NeBot
-    · exact ⟨fun h ↦ (e.hasSum.mp ((e.summable.mpr hf).hasSum_iff.mpr h)).tsum_eq, fun h ↦
-        (e.hasSum.mpr (hf.hasSum_iff.mpr h)).tsum_eq⟩
-    · simp only [tsum_bot hL, eq_symm_apply]
-      constructor <;> rintro rfl
-      exacts [e.map_finsum f, (e.map_finsum f).symm]
-  · have hf' : ¬Summable (fun z ↦ e (f z)) L := fun h ↦ hf (e.summable.mp h)
-    rw [tsum_eq_zero_of_not_summable hf, tsum_eq_zero_of_not_summable hf']
-    refine ⟨?_, fun H ↦ ?_⟩
-    · rintro rfl
-      simp
-    · simpa using congr_arg (fun z ↦ e z) H
+  rw [← e.toHomeomorph.isClosedEmbedding.map_tsum f (g := e), e.eq_symm_apply]
 
-protected theorem ContinuousLinearEquiv.map_tsum [T2Space M] [T2Space M₂]
+protected theorem ContinuousLinearEquiv.map_tsum [T2Space M₂]
     {f : ι → M} (e : M ≃SL[σ] M₂) : e (∑'[L] z, f z) = ∑'[L] z, e (f z) := by
   refine symm (e.tsum_eq_iff.mpr ?_)
   rw [e.symm_apply_apply _]

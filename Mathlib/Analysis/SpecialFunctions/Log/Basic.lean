@@ -412,19 +412,14 @@ protected theorem _root_.Finsupp.log_prod {α β : Type*} [Zero β] (f : α →�
     (hg : ∀ a, g a (f a) = 0 → f a = 0) : log (f.prod g) = f.sum fun a b ↦ log (g a b) :=
   log_prod fun _x hx h₀ ↦ Finsupp.mem_support_iff.1 hx <| hg _ h₀
 
--- Note: This is wrong assuming only `f a ≠ 0` (as in `Real.log_prod`).
--- E.g., `f = (2, -1, -1, ...)` (with infinitely many `-1`s).
-lemma log_finprod {α : Type*} {f : α → ℝ} (h : ∀ a, 0 < f a) :
-    log (∏ᶠ a, f a) = ∑ᶠ a, log (f a) := by
-  classical
-  have H : (fun i ↦ log (f i)).support = f.mulSupport := by
-    grind [mem_mulSupport, mem_support, log_eq_zero]
-  have H' : HasFiniteMulSupport f ↔ HasFiniteSupport fun a ↦ log (f a) := by
-    simp [HasFiniteMulSupport, HasFiniteSupport, H]
-  simp only [finprod_def, finsum_def]
-  by_cases h' : HasFiniteMulSupport f
-  · simp [h', log_prod (fun a _ ↦ (h a).ne'), H'.mp h', H]
-  · simp [h', mt H'.mpr h']
+/-- The logarithm of a finite product of nonzero real numbers is the sum of their
+logarithms. Factors equal to `-1` can shrink the support of the sum. -/
+lemma log_finprod {α : Type*} {f : α → ℝ} (hf : HasFiniteMulSupport f) (h : ∀ a, f a ≠ 0) :
+    log (∏ᶠ a, f a) = finsum (fun a ↦ log (f a))
+      (hf.subset fun _ ha he ↦ ha (by rw [he, log_one])) := by
+  rw [finprod_eq_prod f hf, log_prod (fun a _ ↦ h a)]
+  exact (finsum_eq_sum_of_support_subset _ fun a ha ↦
+    hf.mem_toFinset.mpr fun he ↦ ha (by rw [he, log_one])).symm
 
 theorem log_nat_eq_sum_factorization (n : ℕ) :
     log n = n.factorization.sum fun p t => t * log p := by

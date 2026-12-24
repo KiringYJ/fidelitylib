@@ -127,9 +127,9 @@ structure SmoothPartitionOfUnity (s : Set M := univ) where
   /-- All the functions in the partition of unity are nonnegative. -/
   nonneg' : ∀ i x, 0 ≤ toFun i x
   /-- The functions in the partition of unity add up to `1` at any point of `s`. -/
-  sum_eq_one' : ∀ x ∈ s, ∑ᶠ i, toFun i x = 1
+  sum_eq_one' : ∀ x ∈ s, finsum (fun i ↦ toFun i x) (locallyFinite'.point_finite x) = 1
   /-- The functions in the partition of unity add up to at most `1` everywhere. -/
-  sum_le_one' : ∀ x, ∑ᶠ i, toFun i x ≤ 1
+  sum_le_one' : ∀ x, finsum (fun i ↦ toFun i x) (locallyFinite'.point_finite x) ≤ 1
 
 variable {ι I M}
 
@@ -145,6 +145,10 @@ instance {s : Set M} : FunLike (SmoothPartitionOfUnity ι I M s) ι C^∞⟮I, M
 protected theorem locallyFinite : LocallyFinite fun i => support (f i) :=
   f.locallyFinite'
 
+@[fun_prop]
+theorem hasFiniteSupport (x : M) : HasFiniteSupport (fun i ↦ f i x) :=
+  f.locallyFinite.point_finite x
+
 theorem nonneg (i : ι) (x : M) : 0 ≤ f i x :=
   f.nonneg' i x
 
@@ -154,9 +158,7 @@ theorem sum_eq_one {x} (hx : x ∈ s) : ∑ᶠ i, f i x = 1 :=
 theorem exists_pos_of_mem {x} (hx : x ∈ s) : ∃ i, 0 < f i x := by
   by_contra! h
   have H : ∀ i, f i x = 0 := fun i ↦ le_antisymm (h i) (f.nonneg i x)
-  have := f.sum_eq_one hx
-  simp_rw [H] at this
-  simpa
+  exact zero_ne_one ((finsum_eq_zero_of_forall_eq_zero H).symm.trans (f.sum_eq_one hx))
 
 theorem sum_le_one (x : M) : ∑ᶠ i, f i x ≤ 1 :=
   f.sum_le_one' x
@@ -177,7 +179,7 @@ theorem sum_nonneg (x : M) : 0 ≤ ∑ᶠ i, f i x :=
 
 theorem finsum_smul_mem_convex {g : ι → M → F} {t : Set F} {x : M} (hx : x ∈ s)
     (hg : ∀ i, f i x ≠ 0 → g i x ∈ t) (ht : Convex ℝ t) : ∑ᶠ i, f i x • g i x ∈ t :=
-  ht.finsum_mem (fun _ => f.nonneg _ _) (f.sum_eq_one hx) hg
+  ht.finsum_mem (f.hasFiniteSupport x) (fun _ => f.nonneg _ _) (f.sum_eq_one hx) hg
 
 theorem contMDiff_smul {g : M → F} {i} (hg : ∀ x ∈ tsupport (f i), CMDiffAt n g x) :
     CMDiff n fun x ↦ f i x • g x :=
@@ -447,7 +449,9 @@ def toSmoothPartitionOfUnity : SmoothPartitionOfUnity ι I M s :=
   fs.toBumpCovering.toSmoothPartitionOfUnity fun i => (fs i).contMDiff
 
 theorem toSmoothPartitionOfUnity_apply (i : ι) (x : M) :
-    fs.toSmoothPartitionOfUnity i x = fs i x * ∏ᶠ (j) (_ : WellOrderingRel j i), (1 - fs j x) :=
+    fs.toSmoothPartitionOfUnity i x =
+      fs i x * finprod (fun j ↦ ∏ᶠ _ : WellOrderingRel j i, (1 - fs j x))
+        (fs.toBumpCovering.hasFiniteMulSupport_one_sub_cond _ x) :=
   rfl
 
 open scoped Classical in
@@ -476,7 +480,8 @@ theorem IsSubordinate.toSmoothPartitionOfUnity {f : SmoothBumpCovering ι I M s}
   h.toBumpCovering.toPartitionOfUnity
 
 theorem sum_toSmoothPartitionOfUnity_eq (x : M) :
-    ∑ᶠ i, fs.toSmoothPartitionOfUnity i x = 1 - ∏ᶠ i, (1 - fs i x) :=
+    ∑ᶠ i, fs.toSmoothPartitionOfUnity i x =
+      1 - finprod (fun i ↦ 1 - fs i x) (fs.toBumpCovering.hasFiniteMulSupport_one_sub x) :=
   fs.toBumpCovering.sum_toPartitionOfUnity_eq x
 
 end SmoothBumpCovering
@@ -498,7 +503,7 @@ theorem exists_contMDiffMap_zero_one_of_isClosed [T2Space M] [SigmaCompactSpace 
   refine
     ⟨⟨_, g.contMDiff_sum.of_le (by simp)⟩, fun x hx => ?_, fun x => g.sum_eq_one, fun x =>
       ⟨g.sum_nonneg x, g.sum_le_one x⟩⟩
-  suffices ∀ i, g i x = 0 by simp only [this, ContMDiffMap.coeFn_mk, finsum_zero, Pi.zero_apply]
+  apply finsum_eq_zero_of_forall_eq_zero
   refine fun i => f.toSmoothPartitionOfUnity_zero_of_zero ?_
   exact notMem_support.1 (subset_compl_comm.1 (hf.support_subset i) hx)
 
@@ -625,7 +630,7 @@ theorem exists_contMDiffSection_forall_mem_convex_of_local
     exact left_ne_zero_of_smul hx
   -- Construct the smooth section and prove it lies in the convex sets `t x`.
   refine ⟨⟨s, hs⟩, fun x ↦ ?_⟩
-  apply (ht_conv x).finsum_mem (ρ.nonneg · x) (ρ.sum_eq_one (mem_univ x))
+  apply (ht_conv x).finsum_mem (ρ.hasFiniteSupport x) (ρ.nonneg · x) (ρ.sum_eq_one (mem_univ x))
   intro j h_ρjx_ne_zero
   have h_x_in_tsupport_ρj : x ∈ tsupport (ρ j) := subset_closure (mem_support.mpr h_ρjx_ne_zero)
   have h_x_in_Umap_j : x ∈ W j := interior_subset (hρU j h_x_in_tsupport_ρj)
@@ -725,11 +730,7 @@ theorem IsOpen.exists_contMDiff_support_eq {s : Set M} (hs : IsOpen s) :
         rw [← mem_support, g_supp, ← mem_preimage, preimage_inter]
         have Hx : x ∈ tsupport (f c) := subset_tsupport _ (ne_of_gt hc)
         simp [(chartAt H c).left_inv (hf c Hx), hx, (chartAt H c).map_source (hf c Hx)]
-      apply finsum_pos (fun c ↦ h''g c x) B
-      apply (f.locallyFinite.point_finite x).subset
-      apply compl_subset_compl.2
-      rintro c (hc : f c x = 0)
-      simpa only [mul_eq_zero] using! Or.inl hc
+      exact finsum_pos (fun c ↦ h''g c x) B (by fun_prop)
     · apply finsum_eq_zero_of_forall_eq_zero
       intro c
       by_cases Hx : x ∈ tsupport (f c)

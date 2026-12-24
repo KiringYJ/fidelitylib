@@ -106,11 +106,16 @@ open scoped Function
 lemma Finite.ncard_biUnion {t : Set ι} (ht : t.Finite) {s : ι → Set α} (hs : ∀ i ∈ t, (s i).Finite)
     (h : t.PairwiseDisjoint s) : (⋃ i ∈ t, s i).ncard = ∑ᶠ i ∈ t, (s i).ncard := by
   rw [← finsum_one (ht.biUnion hs), finsum_mem_biUnion h ht hs,
-    finsum_mem_congr rfl fun i hi ↦ finsum_one (hs i hi)]
+    ← finsum_set_coe_eq_finsum_mem t (ht.inter_of_left _)]
+  have := ht.fintype
+  exact finsum_congr (f := fun i : t ↦ finsum (fun j ↦ ∑ᶠ _ : j ∈ s i, 1)
+    ((finite_support_finsum_mem _ _).mpr ((hs i i.2).inter_of_left _)))
+    (fun i ↦ finsum_one (hs i i.2))
 
 lemma ncard_iUnion_of_finite [Finite ι] {s : ι → Set α} (hs : ∀ i, (s i).Finite)
     (h : Pairwise (Disjoint on s)) : (⋃ i, s i).ncard = ∑ᶠ i : ι, (s i).ncard := by
-  rw [← finsum_mem_univ, ← finite_univ.ncard_biUnion (by simpa) (fun _ _ _ _ hab ↦ h hab)]
+  rw [← finsum_mem_univ _ (Set.toFinite _),
+    ← finite_univ.ncard_biUnion (by simpa) (fun _ _ _ _ hab ↦ h hab)]
   simp
 
 lemma Finite.encard_biUnion {t : Set ι} (ht : t.Finite) {s : ι → Set α}
@@ -120,13 +125,16 @@ lemma Finite.encard_biUnion {t : Set ι} (ht : t.Finite) {s : ι → Set α}
     rw [← this.cast_ncard_eq, ncard_biUnion ht h hs,
       ← finsum_mem_congr rfl fun i hi ↦ (h i hi).cast_ncard_eq, Nat.cast_finsum_mem ht]
   · obtain ⟨i, hi, (hn : (s i).Infinite)⟩ := h
-    rw [← Set.insert_sdiff_self_of_mem hi,
+    have htop : (⋃ j ∈ t, s j).Infinite :=
+      hn.mono (subset_biUnion_of_mem hi)
+    rw [htop.encard_eq, ← finsum_mem_congr (Set.insert_sdiff_self_of_mem hi)
+      (f := fun j ↦ (s j).encard) (fun _ _ ↦ rfl) ((ht.sdiff.insert i).inter_of_left _),
       finsum_mem_insert _ (notMem_sdiff_of_mem <| mem_singleton i) ht.sdiff]
     simp [hn]
 
 lemma encard_iUnion_of_finite [Finite ι] {s : ι → Set α} (hs : Pairwise (Disjoint on s)) :
     (⋃ i, s i).encard = ∑ᶠ i, (s i).encard := by
-  rw [← finsum_mem_univ, ← finite_univ.encard_biUnion (fun a _ b _ hab ↦ hs hab)]
+  rw [← finsum_mem_univ _ (Set.toFinite _), ← finite_univ.encard_biUnion (fun a _ b _ hab ↦ hs hab)]
   simp
 
 lemma Finite.ncard_biUnion_le {t : Set ι} (ht : t.Finite) (s : ι → Set α) :

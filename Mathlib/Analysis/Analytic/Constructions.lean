@@ -1405,12 +1405,11 @@ theorem Finset.analyticOnNhd_prod {A : Type*} [NormedCommRing A] [NormedAlgebra 
 /-- Finproducts of analytic functions are analytic -/
 @[fun_prop]
 theorem analyticAt_finprod {α : Type*} {A : Type*} [NormedCommRing A] [NormedAlgebra 𝕜 A]
-    {f : α → E → A} {c : E} (h : ∀ a, AnalyticAt 𝕜 (f a) c) :
+    {f : α → E → A} {c : E} (hf : Function.HasFiniteMulSupport f)
+    (h : ∀ a, AnalyticAt 𝕜 (f a) c) :
     AnalyticAt 𝕜 (∏ᶠ n, f n) c := by
-  by_cases hf : (Function.mulSupport f).Finite
-  · simp_all [finprod_eq_prod _ hf, Finset.analyticAt_prod]
-  · rw [finprod_of_infinite_mulSupport hf]
-    apply analyticAt_const
+  rw [finprod_eq_prod f hf]
+  exact Finset.analyticAt_prod _ fun a _ ↦ h a
 
 /-!
 ### Unshifting

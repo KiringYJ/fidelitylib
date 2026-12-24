@@ -612,32 +612,26 @@ lemma MDifferentiable.sum_section_of_locallyFinite (ht : LocallyFinite fun i ↦
 lemma MDifferentiableWithinAt.finsum_section_of_locallyFinite
     (ht : LocallyFinite fun i ↦ {x : B | t i x ≠ 0})
     (ht' : ∀ i, MDiffAt[u] (T% (t i ·)) x₀) :
-    MDiffAt[u] (T% (fun x ↦ ∑ᶠ i, t i x)) x₀ := by
+    MDiffAt[u] (T% (fun x ↦ finsum (fun i ↦ t i x) (ht.point_finite x))) x₀ := by
   apply (MDifferentiableWithinAt.sum_section_of_locallyFinite ht ht').congr' (t := Set.univ)
       (fun y hy ↦ ?_) (by grind) trivial
-  choose U hu hfin using ht y
-  have : {x | t x y ≠ 0} ⊆ {i | ((fun i ↦ {x | t i x ≠ 0}) i ∩ U).Nonempty} := by
-    intro x hx
-    rw [Set.mem_ofPred] at hx ⊢
-    use y
-    simpa using ⟨hx, mem_of_mem_nhds hu⟩
-  rw [tsum_eq_finsum (hfin.subset this)]
+  rw [tsum_eq_finsum (L := SummationFilter.unconditional ι) (ht.point_finite y)]
 
 lemma MDifferentiableAt.finsum_section_of_locallyFinite
     (ht : LocallyFinite fun i ↦ {x : B | t i x ≠ 0})
     (ht' : ∀ i, MDiffAt (T% (t i ·)) x₀) :
-    MDiffAt (T% (fun x ↦ ∑ᶠ i, t i x)) x₀ := by
+    MDiffAt (T% (fun x ↦ finsum (fun i ↦ t i x) (ht.point_finite x))) x₀ := by
   simp_rw [← mdifferentiableWithinAt_univ] at ht' ⊢
   exact .finsum_section_of_locallyFinite ht ht'
 
 lemma MDifferentiableOn.finsum_section_of_locallyFinite
     (ht : LocallyFinite fun i ↦ {x : B | t i x ≠ 0}) (ht' : ∀ i, MDiff[u] (T% (t i ·))) :
-    MDiff[u] (T% (fun x ↦ ∑ᶠ i, t i x)) :=
+    MDiff[u] (T% (fun x ↦ finsum (fun i ↦ t i x) (ht.point_finite x))) :=
   fun x hx ↦ .finsum_section_of_locallyFinite ht fun i ↦ ht' i x hx
 
 lemma MDifferentiable.finsum_section_of_locallyFinite
     (ht : LocallyFinite fun i ↦ {x : B | t i x ≠ 0}) (ht' : ∀ i, MDiff (T% (t i ·))) :
-    MDiff (T% (fun x ↦ ∑ᶠ i, t i x)) :=
+    MDiff (T% (fun x ↦ finsum (fun i ↦ t i x) (ht.point_finite x))) :=
   fun x ↦ .finsum_section_of_locallyFinite ht fun i ↦ ht' i x
 
 end operations

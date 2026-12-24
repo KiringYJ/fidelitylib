@@ -70,7 +70,8 @@ lemma HasOpenLowerSections.exists_continuous_selection [ContinuousAdd β]
   obtain ⟨φ, hφ⟩ := PartitionOfUnity.exists_isSubordinate isClosed_univ
     _ (fun x' ↦ hf.isOpen (F x')) (fun x _ ↦ Set.mem_iUnion.mpr ⟨x, hF x⟩)
   exact ⟨fun y ↦ ∑ᶠ x', (φ x' y) • F x', by fun_prop, fun y ↦
-    (hf_convex y).finsum_mem (fun i ↦ φ.nonneg i y) (φ.sum_eq_one (mem_univ y)) fun x' hx' ↦
+    (hf_convex y).finsum_mem (φ.hasFiniteSupport y) (fun i ↦ φ.nonneg i y)
+      (φ.sum_eq_one (mem_univ y)) fun x' hx' ↦
       hφ x' (subset_tsupport _ hx')⟩
 
 /-- **Michael's selection theorem (iteration):** An approximate continuous selection `g` to a

@@ -89,8 +89,9 @@ lemma prod_archAbsVal_eq {M : Type*} [CommMonoid M] (f : AbsoluteValue K ℝ →
     (archAbsVal.map f).prod = ∏ v : InfinitePlace K, f v.val ^ v.mult :=
   prod_multisetInfinitePlace_eq f
 
-lemma prod_nonarchAbsVal_eq {M : Type*} [CommMonoid M] (f : AbsoluteValue K ℝ → M) :
-    (∏ᶠ v : nonarchAbsVal, f v.val) = ∏ᶠ v : FinitePlace K, f v.val :=
+lemma prod_nonarchAbsVal_eq {M : Type*} [CommMonoid M] (f : AbsoluteValue K ℝ → M)
+    (hf : Function.HasFiniteMulSupport fun v : FinitePlace K ↦ f v.val) :
+    finprod (fun v : nonarchAbsVal ↦ f v.val) hf = finprod (fun v : FinitePlace K ↦ f v.val) hf :=
   rfl
 
 set_option backward.isDefEq.respectTransparency.types false in
@@ -105,32 +106,41 @@ lemma sum_archAbsVal_eq {M : Type*} [AddCommMonoid M] (f : AbsoluteValue K ℝ �
       simp only [archAbsVal, mem_toFinset, mem_multisetInfinitePlace] at hw ⊢
       simp [count_multisetInfinitePlace_eq_mult ⟨w, hw⟩]
 
-lemma sum_nonarchAbsVal_eq {M : Type*} [AddCommMonoid M] (f : AbsoluteValue K ℝ → M) :
-    (∑ᶠ v : nonarchAbsVal, f v.val) = ∑ᶠ v : FinitePlace K, f v.val :=
+lemma sum_nonarchAbsVal_eq {M : Type*} [AddCommMonoid M] (f : AbsoluteValue K ℝ → M)
+    (hf : Function.HasFiniteSupport fun v : FinitePlace K ↦ f v.val) :
+    finsum (fun v : nonarchAbsVal ↦ f v.val) hf = finsum (fun v : FinitePlace K ↦ f v.val) hf :=
   rfl
 
 /-- This is the familiar definition of the multiplicative height on a number field. -/
 lemma mulHeight₁_eq (x : K) :
     mulHeight₁ x =
-      (∏ v : InfinitePlace K, max (v x) 1 ^ v.mult) * ∏ᶠ v : FinitePlace K, max (v x) 1 := by
+      (∏ v : InfinitePlace K, max (v x) 1 ^ v.mult) *
+        finprod (fun v : FinitePlace K ↦ max (v x) 1)
+          (hasFiniteMulSupport_max_nonarchAbsVal x) := by
   simp only [FinitePlace.coe_apply, InfinitePlace.coe_apply, Height.mulHeight₁_eq,
-    prod_archAbsVal_eq, prod_nonarchAbsVal_eq fun v ↦ max (v x) 1]
+    prod_archAbsVal_eq]
+  rfl
 
 open Real in
 /-- This is the familiar definition of the logarithmic height on a number field. -/
 lemma logHeight₁_eq (x : K) :
     logHeight₁ x =
-      (∑ v : InfinitePlace K, v.mult * log⁺ (v x)) + ∑ᶠ v : FinitePlace K, log⁺ (v x) := by
+      (∑ v : InfinitePlace K, v.mult * log⁺ (v x)) +
+        finsum (fun v : FinitePlace K ↦ log⁺ (v x)) (hasFiniteSupport_posLog_nonarchAbsVal x) := by
   simp only [← nsmul_eq_mul, FinitePlace.coe_apply, InfinitePlace.coe_apply, Height.logHeight₁_eq,
-    sum_archAbsVal_eq, sum_nonarchAbsVal_eq fun v ↦ log⁺ (v x)]
+    sum_archAbsVal_eq]
+  rfl
 
 /-- This is the familiar definition of the multiplicative height on (nonzero) tuples
 of number field elements. -/
-lemma mulHeight_eq {ι : Type*} {x : ι → K} (hx : x ≠ 0) :
+lemma mulHeight_eq {ι : Type*} [Finite ι] {x : ι → K} (hx : x ≠ 0) :
     mulHeight x =
-      (∏ v : InfinitePlace K, (⨆ i, v (x i)) ^ v.mult) * ∏ᶠ v : FinitePlace K, ⨆ i, v (x i) := by
+      (∏ v : InfinitePlace K, (⨆ i, v (x i)) ^ v.mult) *
+        finprod (fun v : FinitePlace K ↦ ⨆ i, v (x i))
+          (hasFiniteMulSupport_iSup_nonarchAbsVal hx) := by
   simp only [FinitePlace.coe_apply, InfinitePlace.coe_apply, Height.mulHeight_eq hx,
-    prod_archAbsVal_eq, prod_nonarchAbsVal_eq fun v ↦ ⨆ i, v (x i)]
+    prod_archAbsVal_eq]
+  rfl
 
 open Classical IntermediateField in
 /-- The absolute multiplicative height of an element algebraic over `ℚ` in a field of
@@ -211,16 +221,21 @@ variable {ι : Type*} [Finite ι] {x : ι → 𝓞 K}
 open IsDedekindDomain.HeightOneSpectrum Ideal FinitePlace Finite in
 -- This statement is a step in the proof of the next one, which is strictly stronger.
 private lemma absNorm_mul_finprod_finitePlace_eq_one_aux [Nonempty ι] (hx : ∀ i, x i ≠ 0) :
-    (span <| Set.range x).absNorm * ∏ᶠ v : FinitePlace K, ⨆ i, v (x i) = 1 := by
+    (span <| Set.range x).absNorm *
+      finprod (fun v : FinitePlace K ↦ ⨆ i, v (x i))
+        (Function.HasFiniteMulSupport.iSup fun i ↦
+          FinitePlace.hasFiniteMulSupport_int (hx i)) = 1 := by
   have H j : span {x j} ≠ ⊥ := mt span_singleton_eq_bot.mp (hx j)
   have hx' : ⨆ i, span {x i} ≠ ⊥ :=
     iSup_eq_bot.not.mpr <| not_forall.mpr ⟨Classical.ofNonempty, H _⟩
-  rw [span_range_eq_iSup, ← finprod_finitePlace_pow_multiplicity hx',
-    map_finprod _ <| hasFiniteMulSupport_fun_pow_multiplicity hx' (·), Nat.cast_finprod',
-    ← finprod_mul_distrib ?hf <| .iSup fun i ↦ FinitePlace.hasFiniteMulSupport_int (hx i)]
-  case hf =>
-    simp only [map_pow, Nat.cast_pow]
-    exact hasFiniteMulSupport_fun_pow_multiplicity hx' fun v ↦ (v.absNorm : ℝ)
+  let normHom : Ideal (𝓞 K) →* ℝ := (Nat.castRingHom ℝ).toMonoidHom.comp absNorm.toMonoidHom
+  have hf := hasFiniteMulSupport_fun_pow_multiplicity hx' (·)
+  have hv := Function.HasFiniteMulSupport.iSup fun i ↦ FinitePlace.hasFiniteMulSupport_int (hx i)
+  rw [span_range_eq_iSup, ← finprod_finitePlace_pow_multiplicity hx']
+  change normHom (finprod (fun v : FinitePlace K ↦ v.maximalIdeal.asIdeal ^
+    multiplicity v.maximalIdeal.asIdeal _ (v.maximalIdeal.finiteMultiplicity hx')) hf) * _ = 1
+  rw [normHom.map_finprod hf,
+    ← finprod_mul_distrib (hf.fun_comp (g := normHom) (map_one normHom)) hv]
   refine finprod_eq_one_of_forall_eq_one fun v ↦ ?_
   let N : ℝ := absNorm v.maximalIdeal.asIdeal
   have hN : 1 ≤ N := by
@@ -232,7 +247,7 @@ private lemma absNorm_mul_finprod_finitePlace_eq_one_aux [Nonempty ι] (hx : ∀
   let g (m : ℕ) := Checked.inv (N ^ m) (hNpos.ne'.isUnit.pow m)
   have hg : Antitone g := fun i j hij ↦
     (inv_le_inv₀ (pow_pos hNpos j) (pow_pos hNpos i)).mpr (pow_le_pow_right₀ hN hij)
-  rw [multiplicity_iSup _ H, map_pow, Nat.cast_pow]
+  rw [multiplicity_iSup _ H, map_pow]
   change N ^ (⨅ i, d i) * (⨆ i, v (x i)) = 1
   rw [mul_eq_one_iff_inv_eq₀ (ha := hNpos.ne'.isUnit.pow _)]
   change g (⨅ i, d i) = ⨆ i, v (x i)
@@ -248,7 +263,11 @@ open Ideal in
 height of a (non-zero) tuple `x` is the inverse of the absolute norm of the ideal generated
 by the values of `x`. We state it in a way that avoids taking an inverse. -/
 lemma absNorm_mul_finprod_finitePlace_eq_one (hx : x ≠ 0) :
-    (span <| Set.range x).absNorm * ∏ᶠ v : FinitePlace K, ⨆ i, v (x i) = 1 := by
+    (span <| Set.range x).absNorm *
+      finprod (fun v : FinitePlace K ↦ ⨆ i, v (x i))
+        (hasFiniteMulSupport_iSup_nonarchAbsVal (x := fun i ↦ (x i : K)) <| by
+          obtain ⟨i, hi⟩ := Function.ne_iff.mp hx
+          exact Function.ne_iff.mpr ⟨i, RingOfIntegers.coe_ne_zero_iff.mpr hi⟩) = 1 := by
   obtain ⟨i₀, hi₀⟩ := Function.ne_iff.mp hx
   let i' : { j // (x j : K) ≠ 0 } := ⟨i₀, RingOfIntegers.coe_ne_zero_iff.mpr hi₀⟩
   have : Nonempty _ := .intro i'
@@ -337,14 +356,20 @@ lemma exists_nat_ne_zero_exists_integer_mul_eq_and_absNorm_span_eq_pow (x : K) :
 
 open Height in
 private lemma one_le_pow_totalWeight_mul_finprod {n : ℕ} (hn : n ≠ 0) (a : 𝓞 K) :
-    1 ≤ (n ^ totalWeight K : ℝ) * ∏ᶠ (v : FinitePlace K), ⨆ i, v (![↑a, ↑n] i) := by
+    1 ≤ (n ^ totalWeight K : ℝ) *
+      finprod (fun v : FinitePlace K ↦ ⨆ i, v (![(a : K), n] i))
+        (hasFiniteMulSupport_iSup_nonarchAbsVal (x := ![(a : K), n]) (by simp [hn])) := by
   have Hw : (0 : ℝ) < n ^ totalWeight K := by positivity
   rw_mod_cast [totalWeight_eq_finrank, ← RingOfIntegers.rank, ← absNorm_span_natCast] at Hw ⊢
-  rw [← absNorm_mul_finprod_finitePlace_eq_one (show ![a, n] ≠ 0 by simp [hn])]
+  have hv (i : Fin 2) : (![a, n] i : K) = ![(a : K), n] i := by fin_cases i <;> rfl
+  have h := absNorm_mul_finprod_finitePlace_eq_one (show ![a, n] ≠ 0 by simp [hn])
+  simp only [hv] at h
+  rw [← h]
   gcongr
-  · exact finprod_nonneg fun _ ↦ Real.iSup_nonneg_of_nonnegHomClass ..
+  · refine finprod_nonneg (f := fun v : FinitePlace K ↦ ⨆ i, v (![(a : K), n] i)) ?_
+      (hasFiniteMulSupport_iSup_nonarchAbsVal (x := ![(a : K), n]) (by simp [hn]))
+    exact fun _ ↦ Real.iSup_nonneg_of_nonnegHomClass ..
   · exact Nat.le_of_dvd Hw <| absNorm_dvd_absNorm_of_le <| span_mono <| by simp
-  · apply le_of_eq; congr; ext; congr; ext i; fin_cases i <;> simp
 
 end withIdeal
 
@@ -367,7 +392,9 @@ lemma exists_nat_le_mulHeight₁ (x : K) :
   rw [← mul_div_cancel_left₀ x (ha := hnK), ha₁, mulHeight₁_div_eq_mulHeight,
     mulHeight_eq (by simp [hn])]
   refine le_of_mul_le_mul_left ?_ (show (0 : ℝ) < n ^ (totalWeight K ∸ 1) by positivity)
-  have : n ^ (totalWeight K ∸ 1) * ∏ᶠ (v : FinitePlace K), ⨆ i, v (![(a : K), n] i) = 1 := by
+  have : n ^ (totalWeight K ∸ 1) *
+      finprod (fun v : FinitePlace K ↦ ⨆ i, v (![(a : K), n] i))
+        (hasFiniteMulSupport_iSup_nonarchAbsVal (x := ![(a : K), n]) (by simp [hn])) = 1 := by
     simpa [ha₂, hv] using absNorm_mul_finprod_finitePlace_eq_one (show ![a, n] ≠ 0 by simp [hn])
   rw [pow_sub_one_mul (totalWeight_pos K).ne', mul_left_comm, this, mul_one,
     totalWeight_eq_sum_mult, ← prod_pow_eq_pow_sum univ]

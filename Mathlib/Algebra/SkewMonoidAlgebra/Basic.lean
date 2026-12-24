@@ -905,14 +905,18 @@ theorem coeff_mul_antidiagonal_of_finset (f g : SkewMonoidAlgebra k G) (x : G)
         simp only [Finset.mem_filter, mem_support_iff, not_and, Classical.not_not] at hp ⊢
         by_cases h1 : f.coeff p.1 = 0 <;> simp_all
 
+theorem finite_mul_antidiagonal (f g : SkewMonoidAlgebra k G) (x : G) :
+    ({p : G × G | p.1 * p.2 = x} ∩
+      Function.support fun p ↦ f.coeff p.1 * p.1 • g.coeff p.2).Finite := by
+  apply Set.Finite.inter_of_right
+  apply Set.Finite.subset (Finset.finite_toSet ((f.support).product (g.support)))
+  aesop
+
 theorem coeff_mul_antidiagonal_finsum (f g : SkewMonoidAlgebra k G) (x : G) :
+    have this := finite_mul_antidiagonal f g x
     (f * g).coeff x = ∑ᶠ p ∈ {p : G × G | p.1 * p.2 = x}, f.coeff p.1 * p.1 • g.coeff p.2 := by
-  have : ({p : G × G | p.1 * p.2 = x}
-      ∩ Function.support fun p ↦ f.coeff p.1 * p.1 • g.coeff p.2).Finite := by
-    apply Set.Finite.inter_of_right
-    apply Set.Finite.subset (Finset.finite_toSet ((f.support).product (g.support)))
-    aesop
-  rw [← finsum_mem_inter_support, finsum_mem_eq_finite_toFinset_sum _ this]
+  intro this
+  rw [← finsum_mem_inter_support _ _ this, finsum_mem_eq_finite_toFinset_sum _ this]
   classical
   let s := Set.Finite.toFinset (s := ({p : G × G | p.1 * p.2 = x}
     ∩ Function.support fun p ↦ f.coeff p.1 * p.1 • g.coeff p.2)) this

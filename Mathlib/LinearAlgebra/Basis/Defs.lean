@@ -695,7 +695,8 @@ theorem coord_repr_symm (b : Basis ι R M) (i : ι) (f : ι →₀ R) :
     b.coord i (b.repr.symm f) = f i := by
   simp only [repr_symm_apply, coord_apply, repr_linearCombination]
 
-theorem coe_sumCoords_eq_finsum : (b.sumCoords : M → R) = fun m => ∑ᶠ i, b.coord i m := by
+theorem coe_sumCoords_eq_finsum : (b.sumCoords : M → R) = fun m =>
+    finsum (fun i ↦ b.coord i m) (b.repr m).hasFiniteSupport := by
   ext m
   simp only [Basis.sumCoords, Basis.coord, Finsupp.lapply_apply, LinearMap.id_coe,
     LinearEquiv.coe_coe, Function.comp_apply, Finsupp.coe_lsum, LinearMap.coe_comp,

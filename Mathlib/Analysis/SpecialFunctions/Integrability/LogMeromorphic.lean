@@ -185,9 +185,10 @@ alias circleIntegrable_log_norm_meromorphicOn_of_nonneg :=
 Variant of `MeromorphicOn.circleIntegrable_log_norm` for factorized rational functions.
 -/
 @[fun_prop]
-theorem circleIntegrable_log_norm_factorizedRational {R : ℝ} {c : ℂ} (D : ℂ → ℤ) :
-    CircleIntegrable (∑ᶠ u, ((D u) * log ‖· - u‖)) c R :=
-  CircleIntegrable.finsum (fun _ ↦
+theorem circleIntegrable_log_norm_factorizedRational {R : ℝ} {c : ℂ} (D : ℂ → ℤ)
+    (hD : Function.HasFiniteSupport D) :
+    CircleIntegrable (∑ᶠ u, (D u : ℝ) • (log ‖· - u‖)) c R :=
+  CircleIntegrable.finsum _ (fun _ ↦
     ((analyticOnNhd_id.sub analyticOnNhd_const).meromorphicOn.circleIntegrable_log_norm).const_smul)
 
 /--

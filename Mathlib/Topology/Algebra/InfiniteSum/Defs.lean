@@ -141,7 +141,7 @@ apply to more general summation filters.)
 -/]
 noncomputable irreducible_def tprod (f : β → α) (L := unconditional β) :=
   if h : Multipliable f L then
-    if L.HasSupport ∧ (mulSupport f ∩ L.support).Finite then finprod (L.support.mulIndicator f)
+    if hs : L.HasSupport ∧ (mulSupport f ∩ L.support).Finite then ∏ b ∈ hs.2.toFinset, f b
     else if HasProd f 1 L then 1
     else h.choose
   else 1
@@ -170,26 +170,6 @@ lemma hasProd_bot (hL : ¬L.NeBot) (f : β → α) (a : α) :
 lemma multipliable_bot (hL : ¬L.NeBot) (f : β → α) :
     Multipliable f L :=
   ⟨1, hasProd_bot hL ..⟩
-
-/-- If the summation filter is the trivial filter `⊥`, then the topological product is equal to the
-finite product (which is taken to be 1 if the multiplicative support of `f` is infinite).
-
-Note that in this case `HasProd f a` is satisfied for *every* element `a` of the target, so the
-value assigned to the `tprod` is a question of conventions. -/
-@[to_additive /-- If the summation filter is the trivial filter `⊥`, then the topological sum is
-equal to the finite sum (which is taken to be 1 if the support of `f` is infinite).
-
-Note that in this case `HasSum f a` is satisfied for *every* element `a` of the target, so the
-value assigned to the `tsum` is a question of conventions. -/]
-lemma tprod_bot (hL : ¬L.NeBot) (f : β → α) : ∏'[L] b, f b = ∏ᶠ b, f b := by
-  simp only [tprod_def, dite_eq_left (multipliable_bot hL f)]
-  have : L.LeAtTop := L.leAtTop_of_not_NeBot hL
-  rw [L.support_eq_univ, Set.inter_univ, Set.mulIndicator_univ]
-  by_cases hf : (mulSupport f).Finite
-  · rw [eq_true_intro hf, ite_eq_left]
-    simp only [and_true]
-    infer_instance
-  · rwa [ite_eq_right (by tauto), ite_eq_left (hasProd_bot hL _ _), finprod_of_infinite_mulSupport]
 
 variable {f : β → α} {a : α} {s : Finset β}
 
@@ -313,9 +293,6 @@ theorem Multipliable.hasProd (ha : Multipliable f L) : HasProd f (∏'[L] b, f b
   · convert! hasProd_prod_support_of_ne_finset_one (s := h.2.toFinset) (L := L) _ using 2
     · simp only [Set.inter_eq_left.mpr (show ↑h.2.toFinset ⊆ L.support by simp)]
       simp only [Set.Finite.coe_toFinset, Finset.toFinset_coe]
-      rw [finprod_eq_prod_of_mulSupport_subset (s := h.2.toFinset)]
-      · exact Finset.prod_congr rfl (by simp_all)
-      · simp
     · grind [Set.Finite.mem_toFinset, mem_mulSupport]
     · exact h.1
   · exact h'

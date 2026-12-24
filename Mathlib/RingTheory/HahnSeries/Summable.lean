@@ -183,17 +183,18 @@ theorem coeff_def (s : SummableFamily Γ R α) (a : α) (g : Γ) : s.coeff g a =
 
 /-- The infinite sum of a `SummableFamily` of Hahn series. -/
 def hsum (s : SummableFamily Γ R α) : R⟦Γ⟧ where
-  coeff g := ∑ᶠ i, (s i).coeff g
+  coeff g := finsum (fun i ↦ (s i).coeff g) (s.finite_co_support g)
   isPWO_support' :=
     s.isPWO_iUnion_support.mono fun g => by
       contrapose
       rw [Set.mem_iUnion, not_exists, Function.mem_support, Classical.not_not]
       simp_rw [mem_support, Classical.not_not]
       intro h
-      rw [finsum_congr h, finsum_zero]
+      exact (finsum_congr h (s.finite_co_support g)).trans finsum_zero
 
 @[simp]
-theorem coeff_hsum {s : SummableFamily Γ R α} {g : Γ} : s.hsum.coeff g = ∑ᶠ i, (s i).coeff g :=
+theorem coeff_hsum {s : SummableFamily Γ R α} {g : Γ} :
+    s.hsum.coeff g = finsum (fun i ↦ (s i).coeff g) (s.finite_co_support g) :=
   rfl
 
 @[simp]
@@ -273,7 +274,7 @@ def Equiv (e : α ≃ β) (s : SummableFamily Γ R α) : SummableFamily Γ R β 
 theorem hsum_equiv (e : α ≃ β) (s : SummableFamily Γ R α) : (Equiv e s).hsum = s.hsum := by
   ext g
   simp only [coeff_hsum, Equiv_toFun]
-  exact finsum_eq_of_bijective e.symm (Equiv.bijective e.symm) fun x => rfl
+  exact finsum_comp_equiv e.symm (s.finite_co_support g)
 
 /-- The summable family given by multiplying every series in a summable family by a scalar. -/
 @[simps]
@@ -292,7 +293,8 @@ def smulFamily [AddCommMonoid V] [SMulWithZero R V] (f : α → R) (s : Summable
 
 theorem hsum_smulFamily [AddCommMonoid V] [SMulWithZero R V] (f : α → R)
     (s : SummableFamily Γ V α) (g : Γ) :
-    (smulFamily f s).hsum.coeff g = ∑ᶠ i, (f i) • ((s i).coeff g) :=
+    (smulFamily f s).hsum.coeff g =
+      finsum (fun i ↦ f i • (s i).coeff g) ((smulFamily f s).finite_co_support g) :=
   rfl
 
 theorem le_hsum_support_mem {s : SummableFamily Γ R α} {g g' : Γ}
@@ -457,7 +459,7 @@ theorem coeff_smul {R} {V} [Semiring R] [AddCommMonoid V] [Module R V]
   rw [coeff_hsum]
   simp only [coeff_hsum_eq_sum, smul_toFun, HahnModule.coeff_smul, Equiv.symm_apply_apply]
   simp_rw [sum_vAddAntidiagonal_eq, Finset.smul_sum, Finset.sum_smul]
-  rw [← sum_finsum_comm _ _ <| fun gh _ => hasFiniteSupport_smul s t gh]
+  rw [← sum_finsum_comm _ _ (hasFiniteSupport_smul s t)]
   refine sum_congr rfl fun gh _ => ?_
   rw [finsum_eq_sum _ (hasFiniteSupport_smul s t gh), ← sum_product_right']
   refine sum_subset (fun ab hab => ?_) (fun ab _ hab => by simp_all)
@@ -655,7 +657,7 @@ theorem hsum_embDomain : (s.embDomain f).hsum = s.hsum := by
   classical
   ext g
   simp only [coeff_hsum, embDomain_apply, apply_dite HahnSeries.coeff, dite_apply, coeff_zero]
-  exact finsum_emb_domain f fun a => (s a).coeff g
+  exact finsum_emb_domain f (fun a ↦ (s a).coeff g) (s.finite_co_support g)
 
 end EmbDomain
 

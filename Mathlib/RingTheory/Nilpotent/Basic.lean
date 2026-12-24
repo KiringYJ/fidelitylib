@@ -181,13 +181,11 @@ protected lemma isNilpotent_sum {ι : Type*} {s : Finset ι} {f : ι → R}
       (fun i j hi hj ↦ h_comm i j (by simp [hi]) (by simp [hj]))
 
 theorem isNilpotent_finsum {ι : Type*} {f : ι → R}
-    (hf : ∀ b, IsNilpotent (f b)) (h_comm : ∀ i j, Commute (f i) (f j)) :
+    (hf : ∀ b, IsNilpotent (f b)) (h_comm : ∀ i j, Commute (f i) (f j))
+    (h : HasFiniteSupport f := by finite_support) :
     IsNilpotent (finsum f) := by
-  classical
-  by_cases h : HasFiniteSupport f
-  · rw [finsum_def, dite_eq_left h]
-    exact Commute.isNilpotent_sum (fun b _ ↦ hf b) (fun _ _ _ _ ↦ h_comm _ _)
-  · simp only [finsum_def, dite_eq_right h, IsNilpotent.zero]
+  rw [finsum_eq_sum f h]
+  exact Commute.isNilpotent_sum (fun b _ ↦ hf b) (fun _ _ _ _ ↦ h_comm _ _)
 
 protected lemma isNilpotent_mul_right_iff (h_comm : Commute x y) (hy : y ∈ nonZeroDivisorsRight R) :
     IsNilpotent (x * y) ↔ IsNilpotent x := by
@@ -230,7 +228,7 @@ lemma isNilpotent_sum {ι : Type*} {s : Finset ι} {f : ι → R}
   Commute.isNilpotent_sum hnp fun _ _ _ _ ↦ Commute.all _ _
 
 theorem isNilpotent_finsum {ι : Type*} {f : ι → R}
-    (hf : ∀ b, IsNilpotent (f b)) :
+    (hf : ∀ b, IsNilpotent (f b)) (h : HasFiniteSupport f := by finite_support) :
     IsNilpotent (finsum f) :=
   Commute.isNilpotent_finsum hf fun _ _ ↦ Commute.all _ _
 

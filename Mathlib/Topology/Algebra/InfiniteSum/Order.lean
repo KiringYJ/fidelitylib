@@ -152,9 +152,8 @@ theorem tprod_le_of_prod_le' (ha₂ : 1 ≤ a₂) (h : ∀ s, ∏ i ∈ s, f i �
   · by_cases hf : Multipliable f L
     · exact hf.tprod_le_of_prod_le h
     · rwa [tprod_eq_one_of_not_multipliable hf]
-  · by_cases hf : f.mulSupport.Finite
-    · simpa [tprod_bot hL, finprod_eq_prod _ hf] using h _
-    · rwa [tprod_bot hL, finprod_of_infinite_mulSupport hf]
+  · obtain ⟨s, hs⟩ := exists_finset_prod_eq_tprod_of_not_neBot hL f
+    exact hs ▸ h s
 
 @[to_additive]
 theorem HasProd.one_le [L.NeBot] (h : ∀ i, 1 ≤ g i) (ha : HasProd g a L) : 1 ≤ a :=
@@ -169,7 +168,9 @@ theorem one_le_tprod (h : ∀ i, 1 ≤ g i) : 1 ≤ ∏'[L] i, g i := by
   by_cases hg : Multipliable g L
   · by_cases hL : L.NeBot
     · exact hg.hasProd.one_le h
-    · simpa [tprod_bot hL] using one_le_finprod' h
+    · obtain ⟨s, hs⟩ := exists_finset_prod_eq_tprod_of_not_neBot hL g
+      rw [← hs]
+      exact Finset.one_le_prod fun i _ ↦ h i
   · rw [tprod_eq_one_of_not_multipliable hg]
 
 @[to_additive]
@@ -177,8 +178,9 @@ theorem tprod_le_one (h : ∀ i, f i ≤ 1) : ∏'[L] i, f i ≤ 1 := by
   by_cases hf : Multipliable f L
   · by_cases hL : L.NeBot
     · exact hf.hasProd.le_one h
-    · simp only [tprod_bot hL]
-      exact finprod_induction (· ≤ 1) le_rfl (fun _ _ ↦ mul_le_one') h
+    · obtain ⟨s, hs⟩ := exists_finset_prod_eq_tprod_of_not_neBot hL f
+      rw [← hs]
+      exact Finset.prod_le_one fun i _ ↦ h i
   · rw [tprod_eq_one_of_not_multipliable hf]
 
 @[to_additive]
@@ -248,7 +250,9 @@ theorem tprod_nonneg {f : ι → α} (hf : ∀ i, 0 ≤ f i) :
   by_cases h : Multipliable f L
   · by_cases hbot : L.NeBot
     · exact h.hasProd.nonneg hf
-    · simpa [tprod_bot hbot] using finprod_nonneg hf
+    · obtain ⟨s, hs⟩ := exists_finset_prod_eq_tprod_of_not_neBot hbot f
+      rw [← hs]
+      exact Finset.prod_nonneg fun i _ ↦ hf i
   · simp [tprod_eq_one_of_not_multipliable h]
 
 theorem prod_le_hasProd_of_nonneg [L.NeBot] [L.LeAtTop] {f : ι → α} {a : α} {s : Finset ι}

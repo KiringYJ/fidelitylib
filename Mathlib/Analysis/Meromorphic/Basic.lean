@@ -96,11 +96,11 @@ theorem fun_prod (h : ∀ σ ∈ s, MeromorphicAt (F σ) x) :
 
 /-- Finprods of meromorphic functions are meromorphic. -/
 @[fun_prop]
-theorem finprod {x : 𝕜} (hf : ∀ i, MeromorphicAt (F i) x) :
+theorem finprod {x : 𝕜} (hF : Function.HasFiniteMulSupport F)
+    (hf : ∀ i, MeromorphicAt (F i) x) :
     MeromorphicAt (∏ᶠ i, F i) x := by
-  by_cases h₂f : Function.HasFiniteMulSupport F
-  · simpa [finprod_eq_prod F h₂f] using prod (by aesop)
-  · exact finprod_of_not_hasFiniteMulSupport h₂f ▸ const (1 : 𝕜') x
+  rw [finprod_eq_prod F hF]
+  exact prod fun i _ ↦ hf i
 
 /-- Finite sums of meromorphic functions are meromorphic. -/
 @[fun_prop] -- TODO: to_fun generates an unreadable statement, see #32866
@@ -125,11 +125,10 @@ theorem fun_sum (h : ∀ σ ∈ s, MeromorphicAt (G σ) x) :
 
 /-- Finsums of meromorphic functions are meromorphic. -/
 @[fun_prop]
-theorem finsum (hF : ∀ i, MeromorphicAt (F i) x) :
+theorem finsum (hf : Function.HasFiniteSupport F) (hF : ∀ i, MeromorphicAt (F i) x) :
     MeromorphicAt (∑ᶠ i, F i) x := by
-  by_cases h₂f : Function.HasFiniteSupport F
-  · simpa [finsum_eq_sum F h₂f] using sum (by aesop)
-  · exact finsum_of_not_hasFiniteSupport h₂f ▸ const (0 : 𝕜') x
+  rw [finsum_eq_sum F hf]
+  exact sum fun i _ ↦ hF i
 
 @[to_fun (attr := fun_prop)]
 lemma neg {f : 𝕜 → E} (hf : MeromorphicAt f x) : MeromorphicAt (-f) x := by
@@ -628,9 +627,10 @@ lemma fun_prod {U : Set 𝕜} {ι : Type*} {s : Finset ι} {f : ι → 𝕜 → 
 
 /-- Finprods of meromorphic functions are meromorphic. -/
 @[fun_prop]
-lemma finprod {U : Set 𝕜} {ι : Type*} {f : ι → 𝕜 → 𝕜'} (h : ∀ σ, MeromorphicOn (f σ) U) :
+lemma finprod {U : Set 𝕜} {ι : Type*} {f : ι → 𝕜 → 𝕜'} (hf : Function.HasFiniteMulSupport f)
+    (h : ∀ σ, MeromorphicOn (f σ) U) :
     MeromorphicOn (∏ᶠ n, f n) U :=
-  fun z hz ↦ MeromorphicAt.finprod (h · z hz)
+  fun z hz ↦ MeromorphicAt.finprod hf (h · z hz)
 
 /-- Finite sums of meromorphic functions are meromorphic. -/
 @[fun_prop]
@@ -648,9 +648,10 @@ lemma fun_sum {U : Set 𝕜} {ι : Type*} {s : Finset ι} {f : ι → 𝕜 → E
 
 /-- Finsums of meromorphic functions are meromorphic. -/
 @[fun_prop]
-lemma finsum {U : Set 𝕜} {ι : Type*} {f : ι → 𝕜 → 𝕜'} (h : ∀ σ, MeromorphicOn (f σ) U) :
+lemma finsum {U : Set 𝕜} {ι : Type*} {f : ι → 𝕜 → 𝕜'} (hf : Function.HasFiniteSupport f)
+    (h : ∀ σ, MeromorphicOn (f σ) U) :
     MeromorphicOn (∑ᶠ n, f n) U :=
-  fun z hz ↦ MeromorphicAt.finsum (h · z hz)
+  fun z hz ↦ MeromorphicAt.finsum hf (h · z hz)
 
 @[fun_prop]
 theorem inv {D : Type*} {coord : D → 𝕜} {s : D → 𝕜'} (hs : MeromorphicOn s U coord)
@@ -834,8 +835,8 @@ theorem sum (h : ∀ σ ∈ s, Meromorphic (G σ)) :
     Meromorphic (∑ n ∈ s, G n) := fun x ↦ MeromorphicAt.sum (h · · x)
 
 @[fun_prop]
-theorem finsum (h : ∀ σ, Meromorphic (F σ)) :
-    Meromorphic (∑ᶠ σ, F σ) := fun x ↦ MeromorphicAt.finsum (h · x)
+theorem finsum (hf : Function.HasFiniteSupport F) (h : ∀ σ, Meromorphic (F σ)) :
+    Meromorphic (∑ᶠ σ, F σ) := fun x ↦ MeromorphicAt.finsum hf (h · x)
 
 @[to_fun (attr := fun_prop)]
 lemma sub (hf : Meromorphic f) (hg : Meromorphic g) :
@@ -871,8 +872,8 @@ theorem prod (h : ∀ σ ∈ s, Meromorphic (F σ)) :
     Meromorphic (∏ n ∈ s, F n) := fun x ↦ MeromorphicAt.prod (h · · x)
 
 @[fun_prop]
-theorem finprod (h : ∀ σ, Meromorphic (F σ)) :
-    Meromorphic (∏ᶠ σ, F σ) := fun x ↦ MeromorphicAt.finprod (h · x)
+theorem finprod (hf : Function.HasFiniteMulSupport F) (h : ∀ σ, Meromorphic (F σ)) :
+    Meromorphic (∏ᶠ σ, F σ) := fun x ↦ MeromorphicAt.finprod hf (h · x)
 
 theorem div {D : Type*} {coord : D → 𝕜} {f g : D → 𝕜'} (hf : Meromorphic f coord)
     (hg : Meromorphic g coord)

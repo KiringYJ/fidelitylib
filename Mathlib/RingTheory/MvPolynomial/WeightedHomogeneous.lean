@@ -449,7 +449,8 @@ variable (w)
 set_option backward.isDefEq.respectTransparency.types false in
 /-- Every polynomial is the sum of its weighted homogeneous components. -/
 theorem sum_weightedHomogeneousComponent :
-    (finsum fun m => weightedHomogeneousComponent w m φ) = φ := by
+    finsum (fun m ↦ weightedHomogeneousComponent w m φ)
+      (weightedHomogeneousComponent_finsupp φ) = φ := by
   classical
   rw [finsum_eq_sum _ (weightedHomogeneousComponent_finsupp φ)]
   ext1 d
@@ -466,7 +467,8 @@ theorem sum_weightedHomogeneousComponent :
     exact this.symm
 
 theorem finsum_weightedHomogeneousComponent :
-    (finsum fun m => weightedHomogeneousComponent w m φ) = φ := by
+    finsum (fun m ↦ weightedHomogeneousComponent w m φ)
+      (weightedHomogeneousComponent_finsupp φ) = φ := by
   rw [sum_weightedHomogeneousComponent]
 
 variable {w}
@@ -540,7 +542,8 @@ theorem DirectSum.coeAddMonoidHom_eq_support_sum [DecidableEq σ] [DecidableEq R
 theorem DirectSum.coeLinearMap_eq_finsum [DecidableEq M]
     (x : DirectSum M fun i : M => ↥(weightedHomogeneousSubmodule R w i)) :
     (DirectSum.coeLinearMap fun i : M => weightedHomogeneousSubmodule R w i) x =
-      finsum fun m => x m := by
+      finsum (fun m ↦ (x m : MvPolynomial σ R))
+        (DirectSum.hasFiniteSupport (fun i ↦ weightedHomogeneousSubmodule R w i) x) := by
   classical
   rw [DirectSum.coeLinearMap_eq_dfinsuppSum, DFinsupp.sum, finsum_eq_sum_of_support_subset]
   apply DirectSum.support_subset

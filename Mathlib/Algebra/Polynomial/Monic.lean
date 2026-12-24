@@ -291,13 +291,11 @@ theorem monic_prod_of_monic (s : Finset ι) (f : ι → R[X]) (hs : ∀ i ∈ s,
   monic_multiset_prod_of_monic s.1 f hs
 
 theorem monic_finprod_of_monic (α : Type*) (f : α → R[X])
-    (hf : ∀ i ∈ Function.mulSupport f, Monic (f i)) :
+    (hf : ∀ i ∈ Function.mulSupport f, Monic (f i))
+    (h : Function.HasFiniteMulSupport f := by finite_support) :
     Monic (finprod f) := by
-  classical
-  rw [finprod_def]
-  split_ifs
-  · exact monic_prod_of_monic _ _ fun a ha => hf a ((Set.Finite.mem_toFinset _).mp ha)
-  · exact monic_one
+  rw [finprod_eq_prod f h]
+  exact monic_prod_of_monic _ _ fun a ha => hf a (h.mem_toFinset.mp ha)
 
 theorem Monic.nextCoeff_multiset_prod (t : Multiset ι) (f : ι → R[X]) (h : ∀ i ∈ t, Monic (f i)) :
     nextCoeff (t.map f).prod = (t.map fun i => nextCoeff (f i)).sum := by

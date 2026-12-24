@@ -16,6 +16,11 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Finite sums and products.** `finsum` and `finprod` require finite support away
+  from zero and one respectively. The binders `∑ᶠ` and `∏ᶠ` infer routine proofs.
+  For an explicit witness use `finsum f hf` or `finprod f hf`. Restricted folds only
+  need finite support within the specified set. Nested folds check each family
+  separately. See [#93](https://github.com/KiringYJ/fidelitylib/issues/93).
 - **Former Wanted statements.** Of 33 goals, 22 have proofs (nine with corrected
   hypotheses) and 11 are marked `@[unproved]` in their subject modules. The five
   initially rejected statements have formal counterexamples and proved corrections.

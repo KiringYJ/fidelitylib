@@ -372,15 +372,13 @@ instance [AddCommMonoid Y] : AddCommMonoid (locallyFinsuppWithin U Y) :=
   | empty => simp_all
   | insert => simp_all
 
-@[simp] lemma coe_finsum {ι : Type*} {F : ι → locallyFinsuppWithin U ℤ} :
-    (↑(∑ᶠ i, F i) : X → ℤ) = ∑ᶠ i, (F i : X → ℤ) := by
-  have : F.support = (fun i ↦ (F i : X → ℤ)).support := by
-    simp [Set.ext_iff, DFunLike.ext_iff, funext_iff]
-  by_cases h : F.support.Finite
-  · rw [finsum_eq_sum F h, Function.locallyFinsuppWithin.coe_sum]
-    have h₂ : (fun i ↦ (F i : X → ℤ)).support.Finite := by simp_all
-    simp_all [finsum_eq_sum _ h₂]
-  · simp_all [finsum_of_infinite_support]
+@[simp] lemma coe_finsum [AddCommMonoid Y] {ι : Type*} {F : ι → locallyFinsuppWithin U Y}
+    (hF : HasFiniteSupport F) :
+    (↑(∑ᶠ i, F i) : X → Y) = finsum (fun i ↦ (F i : X → Y))
+      (hF.subset fun _ hi h ↦ hi (congrArg DFunLike.coe h)) := by
+  let g : locallyFinsuppWithin U Y →+ (X → Y) :=
+    ⟨⟨DFunLike.coe, coe_zero⟩, coe_add⟩
+  exact g.map_finsum hF
 
 instance [AddGroup Y] : AddGroup (locallyFinsuppWithin U Y) :=
   Injective.addGroup (M₁ := locallyFinsuppWithin U Y) (M₂ := X → Y)
@@ -665,16 +663,20 @@ lemma restrictOrderMonoidHom_apply [AddCommGroup Y] [LinearOrder Y] {V : Set X}
     (D : locallyFinsuppWithin U Y) (h : V ⊆ U) :
     restrictOrderMonoidHom h D = D.restrict h := by rfl
 
-/--
-Present a function with with finite support as a finsum of singleton indicator functions.
--/
+theorem hasFiniteSupport_restrict_single [DecidableEq X] [Zero Y] {U : Set X}
+    {F : Function.locallyFinsuppWithin U Y} (h : F.support.Finite) :
+    HasFiniteSupport (fun x ↦ (single x (F x)).restrict (subset_univ U)) := by
+  refine h.subset fun x hx h₀ ↦ hx ?_
+  simp [h₀]
+
+/-- A function with finite support is the sum of its singleton indicator functions. -/
 @[simp] lemma sum_apply_smul_single_eq_self [DecidableEq X] [AddCommMonoid Y] {U : Set X}
     {F : Function.locallyFinsuppWithin U Y} (h : F.support.Finite) :
-    ∑ᶠ x, ((single x (F x)).restrict (subset_univ U)) = F := by
+    finsum (fun x ↦ (single x (F x)).restrict (subset_univ U))
+      (hasFiniteSupport_restrict_single h) = F := by
   have : (fun x ↦ (single x (F x)).restrict (subset_univ U)).support ⊆ h.toFinset := by
-    intro
-    contrapose
-    aesop
+    intro x hx
+    exact h.mem_toFinset.mpr fun h₀ ↦ hx (by simp [h₀])
   rw [finsum_eq_sum_of_support_subset _ this]
   ext z
   by_cases hz : z ∉ U
