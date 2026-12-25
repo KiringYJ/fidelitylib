@@ -5688,6 +5688,7 @@ public import Mathlib.MeasureTheory.Integral.Average
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Integral.Bochner.Completion
 public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
+public import Mathlib.MeasureTheory.Integral.Bochner.Convergence
 public import Mathlib.MeasureTheory.Integral.Bochner.Countable
 public import Mathlib.MeasureTheory.Integral.Bochner.Dyadic
 public import Mathlib.MeasureTheory.Integral.Bochner.FiniteEvent
