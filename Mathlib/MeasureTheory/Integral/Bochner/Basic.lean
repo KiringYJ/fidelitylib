@@ -18,16 +18,19 @@ the L1 Bochner integral constructed in the file `Mathlib/MeasureTheory/Integral/
 
 ## Main definitions
 
-The Bochner integral is defined through the extension process described in the file
-`Mathlib/MeasureTheory/Integral/SetToL1.lean`, which follows these steps:
+The construction in `Mathlib.MeasureTheory.Integral.Bochner.L1` starts with the nonzero
+fibers of an integrable simple function. Each such fiber has finite measure, so its mass
+acts on the corresponding value. The resulting bounded linear map extends from simple
+classes to all of L¹ when the target is complete.
 
-* `MeasureTheory.integral`: the Bochner integral on functions defined as the Bochner integral of
-  its equivalence class in L1 space, if it is in L1, and 0 otherwise.
+For an arbitrary real normed space, `Mathlib.MeasureTheory.Integral.Bochner.HasIntegral`
+characterizes existence in the original target through the integral in the completion.
+See `Mathlib.MeasureTheory.Integral.Bochner.Measure` for addition of measures and restrictions,
+and `Mathlib.MeasureTheory.Integral.Bochner.Dyadic` for the completeness criterion.
 
-The result of that construction is `∫ a, f a ∂μ`, which is definitionally equal to
-`setToFun (dominatedFinMeasAdditive_weightedSMul μ) f`. Some basic properties of the integral
-(like linearity) are particular cases of the properties of `setToFun` (which are described in the
-file `Mathlib/MeasureTheory/Integral/SetToL1.lean`).
+Here `MeasureTheory.integral` evaluates the L¹ integral on integrable functions in a complete
+target and returns zero otherwise. The agreement with the set-function extension is proved
+in `integral_eq_setToFun`.
 
 ## Main statements
 
@@ -192,14 +195,12 @@ theorem integral_eq [hE : CompleteSpace E] (f : α → E) (hf : Integrable f μ)
 theorem integral_eq_setToFun (f : α → E) :
     ∫ a, f a ∂μ = setToFun μ (weightedSMul μ) (dominatedFinMeasAdditive_weightedSMul μ) f := by
   by_cases hE : CompleteSpace E
-  · simp only [integral, hE, ↓reduceDIte, L1.integral, setToFun]
-    rfl
+  · simp only [integral, hE, ↓reduceDIte, L1.integral_eq_setToL1, setToFun]
   · simp [integral, hE, setToFun]
 
 theorem L1.integral_eq_integral [CompleteSpace E] (f : α →₁[μ] E) :
     L1.integral f = ∫ a, f a ∂μ := by
-  simp only [integral, L1.integral, integral_eq_setToFun]
-  exact (L1.setToFun_eq_setToL1 (dominatedFinMeasAdditive_weightedSMul μ) f).symm
+  rw [MeasureTheory.integral_eq _ (L1.integrable_coeFn f), Integrable.toL1_coeFn]
 
 theorem integral_undef {f : α → G} (h : ¬Integrable f μ) : ∫ a, f a ∂μ = 0 := by
   simp only [integral_eq_setToFun]
@@ -516,22 +517,25 @@ theorem ofReal_integral_norm_eq_lintegral_enorm {P : Type*} [NormedAddCommGroup 
   exact lt_top_iff_ne_top.mp (hasFiniteIntegral_iff_enorm.mpr hf.2)
 
 theorem SimpleFunc.integral_eq_integral [CompleteSpace E] (f : α →ₛ E) (hfi : Integrable f μ) :
-    f.integral μ = ∫ x, f x ∂μ := by
+    f.integral μ hfi = ∫ x, f x ∂μ := by
   rw [MeasureTheory.integral_eq f hfi, ← L1.SimpleFunc.toLp_one_eq_toL1,
     L1.SimpleFunc.integral_L1_eq_integral, L1.SimpleFunc.integral_eq_integral]
   exact SimpleFunc.integral_congr hfi (Lp.simpleFunc.toSimpleFunc_toLp _ _).symm
 
 theorem SimpleFunc.integral_eq_sum [CompleteSpace E] (f : α →ₛ E) (hfi : Integrable f μ) :
     ∫ x, f x ∂μ = ∑ x ∈ f.range, μ.real (f ⁻¹' {x}) • x := by
-  rw [← f.integral_eq_integral hfi, SimpleFunc.integral, ← SimpleFunc.integral_eq]; rfl
+  classical
+  rw [← f.integral_eq_integral hfi, SimpleFunc.integral_eq_sum_filter]
+  exact Finset.sum_filter_of_ne fun x _ ↦ mt fun hx ↦ by simp [hx]
 
 theorem tendsto_integral_approxOn_of_measurable [CompleteSpace E] [SigmaAlgebra E] [BorelSpace E]
     {f : α → E} {s : Set E} [SeparableSpace s] (hfi : Integrable f μ) (hfm : Measurable f)
     (hs : ∀ᵐ x ∂μ, f x ∈ closure s) {y₀ : E} (h₀ : y₀ ∈ s) (h₀i : Integrable (fun _ => y₀) μ) :
-    Tendsto (fun n => (SimpleFunc.approxOn f hfm s y₀ h₀ n).integral μ)
+    Tendsto (fun n => (SimpleFunc.approxOn f hfm s y₀ h₀ n).integral μ
+      (SimpleFunc.integrable_approxOn hfm hfi h₀ h₀i n))
       atTop (𝓝 <| ∫ x, f x ∂μ) := by
   have hfi' := SimpleFunc.integrable_approxOn hfm hfi h₀ h₀i
-  simp only [SimpleFunc.integral_eq_integral _ (hfi' _), integral, L1.integral]
+  simp only [SimpleFunc.integral_eq_integral _ (hfi' _), integral_eq_setToFun]
   exact tendsto_setToFun_approxOn_of_measurable (dominatedFinMeasAdditive_weightedSMul μ)
     hfi hfm hs h₀ h₀i
 
@@ -539,7 +543,9 @@ theorem tendsto_integral_approxOn_of_measurable_of_range_subset
     [CompleteSpace E] [SigmaAlgebra E] [BorelSpace E]
     {f : α → E} (fmeas : Measurable f) (hf : Integrable f μ) (s : Set E) [SeparableSpace s]
     (hs : range f ∪ {0} ⊆ s) :
-    Tendsto (fun n => (SimpleFunc.approxOn f fmeas s 0 (hs <| by simp) n).integral μ) atTop
+    Tendsto (fun n => (SimpleFunc.approxOn f fmeas s 0 (hs <| by simp) n).integral μ
+      (SimpleFunc.integrable_approxOn fmeas hf (hs <| Set.mem_union_right _ rfl)
+        (integrable_zero _ _ _) n)) atTop
       (𝓝 <| ∫ x, f x ∂μ) := by
   apply tendsto_integral_approxOn_of_measurable hf fmeas _ _ (integrable_zero _ _ _)
   exact Eventually.of_forall fun x => subset_closure (hs (Set.mem_union_left _ (mem_range_self _)))

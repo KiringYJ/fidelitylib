@@ -60,18 +60,20 @@ theorem StronglyMeasurable.integral_kernel ⦃f : β → E⦄
   have : TopologicalSpace.SeparableSpace (range f ∪ {0} : Set E) :=
     hf.separableSpace_range_union_singleton
   let s : ℕ → SimpleFunc β E := SimpleFunc.approxOn _ hf.measurable (range f ∪ {0}) 0 (by simp)
-  let f' n : α → E := {x | Integrable f (κ x)}.indicator fun x ↦ (s n).integral (κ x)
+  classical
+  let f' n : α → E := {x | Integrable f (κ x)}.indicator fun x ↦
+    ∑ z ∈ (s n).range with z ≠ 0, (κ x).real (s n ⁻¹' {z}) • z
   refine stronglyMeasurable_of_tendsto (f := f') atTop (fun n ↦ ?_) ?_
   · refine StronglyMeasurable.indicator ?_ (measurableSet_integrable hf)
-    simp_rw [SimpleFunc.integral_eq]
     refine Finset.stronglyMeasurable_fun_sum _ fun _ _ ↦ ?_
     refine (Measurable.ennreal_toReal ?_).stronglyMeasurable.smul_const _
     exact κ.measurable_coe ((s n).measurableSet_fiber _)
   · rw [tendsto_pi_nhds]; intro x
     by_cases hfx : Integrable f (κ x)
     · simp only [mem_ofPred_eq, hfx, indicator_of_mem, f']
-      apply tendsto_integral_approxOn_of_measurable_of_range_subset _ hfx
-      exact subset_rfl
+      simpa only [s, SimpleFunc.integral_eq_sum_filter] using
+        tendsto_integral_approxOn_of_measurable_of_range_subset hf.measurable hfx
+          (range f ∪ {0}) subset_rfl
     · simp [f', hfx, integral_undef]
 
 theorem StronglyMeasurable.integral_kernel_prod_right ⦃f : α → β → E⦄
@@ -86,13 +88,10 @@ theorem StronglyMeasurable.integral_kernel_prod_right ⦃f : α → β → E⦄
     SimpleFunc.approxOn _ hf.measurable (range (uncurry f) ∪ {0}) 0 (by simp)
   let s' : ℕ → α → SimpleFunc β E := fun n x => (s n).comp (Prod.mk x) measurable_prodMk_left
   let f' : ℕ → α → E := fun n =>
-    {x | Integrable (f x) (κ x)}.indicator fun x => (s' n x).integral (κ x)
+    {x | Integrable (f x) (κ x)}.indicator fun x ↦
+      ∑ z ∈ (s n).range with z ≠ 0, (κ x).real (s' n x ⁻¹' {z}) • z
   have hf' : ∀ n, StronglyMeasurable (f' n) := by
     intro n; refine StronglyMeasurable.indicator ?_ (measurableSet_kernel_integrable hf)
-    have : ∀ x, ((s' n x).range.filter fun x => x ≠ 0) ⊆ (s n).range := by
-      intro
-      exact Finset.Subset.trans (Finset.filter_subset _ _) (SimpleFunc.range_comp_subset_range _ _)
-    simp only [SimpleFunc.integral_eq_sum_of_subset (this _)]
     refine Finset.stronglyMeasurable_fun_sum _ fun x _ => ?_
     refine (Measurable.ennreal_toReal ?_).stronglyMeasurable.smul_const _
     simp only [s', SimpleFunc.coe_comp, preimage_comp]
@@ -105,8 +104,11 @@ theorem StronglyMeasurable.integral_kernel_prod_right ⦃f : α → β → E⦄
         apply (hfx.norm.add hfx.norm).mono' (s' n x).aestronglyMeasurable
         filter_upwards with y
         simp_rw [s', SimpleFunc.coe_comp]; exact SimpleFunc.norm_approxOn_zero_le _ _ (x, y) n
-      simp only [f', hfx, SimpleFunc.integral_eq_integral _ (this _), indicator_of_mem,
-        mem_ofPred_eq]
+      have he (n : ℕ) : (s' n x).integral (κ x) (this n) =
+          ∑ z ∈ (s n).range with z ≠ 0, (κ x).real (s' n x ⁻¹' {z}) • z :=
+        SimpleFunc.integral_eq_sum_of_subset ((Finset.filter_subset _ _).trans
+          (SimpleFunc.range_comp_subset_range _ _)) (this n)
+      simp only [f', hfx, ← he, SimpleFunc.integral_eq_integral, indicator_of_mem, mem_ofPred_eq]
       refine
         tendsto_integral_of_dominated_convergence (fun y => ‖f x y‖ + ‖f x y‖)
           (fun n => (s' n x).aestronglyMeasurable) (hfx.norm.add hfx.norm) ?_ ?_

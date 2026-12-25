@@ -99,7 +99,7 @@ theorem Integrable.bochnerIntegralExists [CompleteSpace E] (hf : Integrable f μ
   hf.hasBochnerIntegral.bochnerIntegralExists
 
 theorem SimpleFunc.hasBochnerIntegral (s : SimpleFunc α E) (hs : Integrable s μ) :
-    HasBochnerIntegral s (s.integral μ) μ := by
+    HasBochnerIntegral s (s.integral μ hs) μ := by
   refine ⟨hs, ?_⟩
   rw [← L1.SimpleFunc.toLp_one_eq_toL1, L1.completedIntegral_simpleFunc,
     L1.SimpleFunc.integral_eq_integral]

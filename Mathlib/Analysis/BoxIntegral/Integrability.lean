@@ -176,21 +176,28 @@ namespace SimpleFunc
 /-- A simple function is McShane integrable w.r.t. any locally finite measure. -/
 theorem hasBoxIntegral (f : SimpleFunc (ι → ℝ) E) (μ : Measure (ι → ℝ)) [IsLocallyFiniteMeasure μ]
     (I : Box ι) (l : IntegrationParams) (hl : l.bRiemann = false) :
-    HasIntegral.{u, v, v} I l f μ.toBoxAdditive.toSMul (f.integral (μ.restrict I)) := by
+    HasIntegral.{u, v, v} I l f μ.toBoxAdditive.toSMul
+      (f.integral (μ.restrict I) (by
+        have := Fact.mk (I.measure_coe_lt_top μ)
+        exact f.integrable_of_isFiniteMeasure)) := by
+  have := Fact.mk (I.measure_coe_lt_top μ)
   induction f using MeasureTheory.SimpleFunc.induction with
   | @const y s hs =>
+    erw [integral_piecewise_zero (const (ι → ℝ) y) (μ.restrict I) hs (integrable_const y),
+      integral_const]
     simpa [hs] using! BoxIntegral.hasIntegralIndicatorConst l hl hs I y μ
   | @add f g _ hfi hgi =>
-    borelize E; have := Fact.mk (I.measure_coe_lt_top μ)
-    rw [integral_add]
-    exacts [hfi.add hgi, integrable_iff.2 fun _ _ => measure_lt_top _ _,
-      integrable_iff.2 fun _ _ => measure_lt_top _ _]
+    rw [integral_add f.integrable_of_isFiniteMeasure g.integrable_of_isFiniteMeasure]
+    exact hfi.add hgi
 
 /-- For a simple function, its McShane (or Henstock, or `⊥`) box integral is equal to its
 integral in the sense of `MeasureTheory.SimpleFunc.integral`. -/
 theorem box_integral_eq_integral (f : SimpleFunc (ι → ℝ) E) (μ : Measure (ι → ℝ))
     [IsLocallyFiniteMeasure μ] (I : Box ι) (l : IntegrationParams) (hl : l.bRiemann = false) :
-    BoxIntegral.integral.{u, v, v} I l f μ.toBoxAdditive.toSMul = f.integral (μ.restrict I) :=
+    BoxIntegral.integral.{u, v, v} I l f μ.toBoxAdditive.toSMul =
+      f.integral (μ.restrict I) (by
+        have := Fact.mk (I.measure_coe_lt_top μ)
+        exact f.integrable_of_isFiniteMeasure) :=
   (f.hasBoxIntegral μ I l hl).integral_eq
 
 end SimpleFunc
@@ -285,9 +292,8 @@ theorem IntegrableOn.hasBoxIntegral [CompleteSpace E] {f : (ι → ℝ) → E} {
     · refine sum_congr rfl fun J hJ => ?_
       simp [hNxn J hJ]
     · refine sum_congr rfl fun J hJ => ?_
-      rw [← SimpleFunc.integral_eq_integral, SimpleFunc.box_integral_eq_integral _ _ _ _ hl,
-        hNxn J hJ]
-      exact (hfi _).mono_set (Prepartition.le_of_mem _ hJ)
+      rw [hNxn J hJ, SimpleFunc.box_integral_eq_integral _ _ _ _ hl,
+        SimpleFunc.integral_eq_integral]
   · /-  For the last jump, we use the fact that the distance between `f (Nx x) x` and `g x` is less
         than or equal to the distance between `f N₀ x` and `g x` and the integral of
         `‖f N₀ x - g x‖` is less than or equal to `ε`. -/

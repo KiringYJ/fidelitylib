@@ -50,7 +50,8 @@ theorem completedIntegral_add_measure (f : α →₁[μ + ν] E) :
       ((hcont (Measure.le_add_right le_rfl)).add (hcont (Measure.le_add_left le_rfl)))) ?_
   intro u
   have hu {ρ : Measure α} (hρ : ρ ≤ μ + ν) :
-      HasBochnerIntegral (u : α →₁[μ + ν] E) ((Lp.simpleFunc.toSimpleFunc u).integral ρ) ρ :=
+      HasBochnerIntegral (u : α →₁[μ + ν] E)
+        ((Lp.simpleFunc.toSimpleFunc u).integral ρ ((SimpleFunc.integrable u).mono_measure hρ)) ρ :=
     ((Lp.simpleFunc.toSimpleFunc u).hasBochnerIntegral
       ((SimpleFunc.integrable u).mono_measure hρ)).congr
         (ae_mono hρ (Lp.simpleFunc.toSimpleFunc_eq_toFun u))
