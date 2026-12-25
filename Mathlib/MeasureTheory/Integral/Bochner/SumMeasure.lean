@@ -6,18 +6,22 @@ Authors: Etienne Marion
 module
 
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.MeasureTheory.Integral.Bochner.HasIntegral
 public import Mathlib.MeasureTheory.Integral.IntegrableOn
+import Mathlib.Topology.Algebra.InfiniteSum.GroupCompletion
 
 /-!
 # Integral with respect to a sum of measures
 
 In this file we prove that a function `f` is integrable with respect to a countable sum of measures
 `Measure.sum μ` if and only if `f` is integrable with respect to each `μ i` and the sequence
-`fun i ↦ ∫ x, ‖f x‖ ∂μ i` is summable. We then show that under this integrability condition,
+`fun i ↦ ∫ x, ‖f x‖ ∂μ i` is summable. In a complete target this gives
 `∫ x, f x ∂Measure.sum μ = ∑' i, ∫ f x ∂μ i`.
 
-We specialize these results to the case where each measure is a Dirac mass,
-i.e. `μ i = (c i) • .dirac (x i)`.
+For Dirac masses `μ i = (c i) • .dirac (x i)` of finite weight, we also characterize
+existence of an integral in a possibly incomplete target. Integrability gives a sum in
+the completion. The same series must converge in the original space for the integral to
+belong to that space.
 
 Finally we compute integrals over countable and finite spaces or sets.
 
@@ -31,7 +35,10 @@ Finally we compute integrals over countable and finite spaces or sets.
   the sequence `fun i ↦ (c i).toReal * ‖f (x i)‖` is summable.
 * `hasSum_integral_measure`: If `f` is integrable with respect to `Measure.sum μ`,
   then the sequence `fun i ↦ ∫ x, f x ∂μ i` is summable and its sum is `∫ x, f x ∂Measure.sum μ`.
-* `integral_sum_dirac_eq_tsum`: If the sequence `fun i ↦ (c i).toReal * ‖f (x i)‖` is summable,
+* `hasBochnerIntegral_sum_dirac_iff`: For finite weights and a possibly incomplete target,
+  the function must be integrable and the weighted values must have the indicated sum in the target.
+* `integral_sum_dirac_eq_tsum`: In a complete target, if `fun i ↦ (c i).toReal * ‖f (x i)‖`
+  is summable,
   then `∑' i, (c i).toReal • f (x i) = ∫ x, f x, ∂Measure.sum (fun i ↦ (c i) • .dirac (x i))`.
 
 ## Tags
@@ -157,6 +164,42 @@ lemma hasSum_integral_sum_dirac [CompleteSpace E] (hc : ∀ i, c i ≠ ∞)
     HasSum (fun i ↦ (c i).toReal • f (x i))
       (∫ x, f x ∂Measure.sum (fun i ↦ (c i) • .dirac (x i))) := by
   simpa using hasSum_integral_measure (integrable_sum_dirac hc hf)
+
+open UniformSpace in
+private lemma Integrable.hasSum_completedIntegral_sum_dirac (hc : ∀ i, c i ≠ ∞)
+    (hf : Integrable f (Measure.sum (fun i ↦ (c i) • .dirac (x i)))) :
+    HasSum (Completion.toCompl ∘ fun i ↦ (c i).toReal • f (x i))
+      (L1.completedIntegral (hf.toL1 f)) := by
+  let T : E →L[ℝ] Completion E := Completion.toComplL
+  have hT := T.integrable_comp hf
+  have h := hasSum_integral_sum_dirac (f := T ∘ f) (x := x) hc hT.summable_of_dirac
+  rw [integral_eq (T ∘ f) hT] at h
+  rw [L1.completedIntegral_apply]
+  exact h.congr_fun fun i ↦ map_smul T (c i).toReal (f (x i))
+
+/-- The Bochner integral against countably many finite Dirac masses has value `v` exactly
+when the function is integrable and its weighted values sum to `v` in the original space.
+The norm condition in `integrable_sum_dirac_iff` ensures summability in the completion. -/
+lemma hasBochnerIntegral_sum_dirac_iff {v : E} (hc : ∀ i, c i ≠ ∞) :
+    HasBochnerIntegral f v (Measure.sum (fun i ↦ (c i) • .dirac (x i))) ↔
+      Integrable f (Measure.sum (fun i ↦ (c i) • .dirac (x i))) ∧
+        HasSum (fun i ↦ (c i).toReal • f (x i)) v := by
+  constructor
+  · intro h
+    refine ⟨h.integrable, (hasSum_iff_hasSum_compl _ _).mp ?_⟩
+    rw [← h.completedIntegral_eq]
+    exact h.integrable.hasSum_completedIntegral_sum_dirac hc
+  · rintro ⟨hf, hs⟩
+    exact ⟨hf, (hf.hasSum_completedIntegral_sum_dirac hc).unique
+      ((hasSum_iff_hasSum_compl _ _).mpr hs)⟩
+
+/-- For an integrable function, existence in the target amounts to summability of the
+weighted values there, even when the target is incomplete. -/
+lemma bochnerIntegralExists_sum_dirac_iff (hc : ∀ i, c i ≠ ∞) :
+    BochnerIntegralExists f (Measure.sum (fun i ↦ (c i) • .dirac (x i))) ↔
+      Integrable f (Measure.sum (fun i ↦ (c i) • .dirac (x i))) ∧
+        Summable (fun i ↦ (c i).toReal • f (x i)) := by
+  simp only [BochnerIntegralExists, hasBochnerIntegral_sum_dirac_iff hc, exists_and_left, Summable]
 
 /-- If the sequence `fun i ↦ (c i).toReal * ‖f (x i)‖` is summable, then
 `∫ x, f x, ∂Measure.sum (fun i ↦ (c i) • .dirac (x i)) = ∑' i, (c i).toReal • f (x i)`. -/
