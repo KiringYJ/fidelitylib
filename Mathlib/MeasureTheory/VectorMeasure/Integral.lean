@@ -1,38 +1,29 @@
 /-
 Copyright (c) 2025 Yoh Tanimoto. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Yoh Tanimoto, Yongxi Lin, Sébastien Gouëzel
+Authors: Yoh Tanimoto, Yongxi Lin, Sébastien Gouëzel, Yi-Jing Tseng
 -/
 module
 
+public import Mathlib.MeasureTheory.Integral.FiniteEventIntegral
+public import Mathlib.MeasureTheory.Integral.Bochner.HasIntegral
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.VectorMeasure.Variation.Basic
 
 /-!
-# Integral of vector-valued function against vector measure
+# Integrating a function against a vector measure
 
-We extend the definition of the Bochner integral (of vector-valued function against `ℝ≥0∞`-valued
-measure) to vector measures through a bilinear pairing.
-Let `E`, `F` be normed vector spaces, and `G` be a Banach space (complete normed vector space).
-We fix a continuous linear pairing `B : E →L[ℝ] F →L[ℝ] G` and an `F`-valued vector measure `μ`
-on a measurable space `X`.
-For an integrable function `f : X → E` with respect to the total variation of `μ`,
-we define the `G`-valued integral, which is informally written `∫ B (f x) ∂μ x`.
+Let `B : E →L[ℝ] F →L[ℝ] G` be a continuous bilinear pairing and `μ` an `F`-valued vector
+measure. On an event `s` of finite variation, the integral of the indicator with value `x`
+is `B x (μ s)`. This action extends continuously to all of L¹ with values in the completion
+of `G`. The relation `VectorMeasure.HasIntegral` specifies an integral in `G`, and
+`VectorMeasure.IntegralExists` is the exact domain of `VectorMeasure.integral`.
 
-Such integral is defined through the general setting `setToFun` which sends a set function to the
-integral of integrable functions, see the file
-`Mathlib/MeasureTheory/Integral/SetToL1.lean`.
-
-## Main definitions
-
-The integral against vector measures is defined through the extension process described in the file
-`Mathlib/MeasureTheory/Integral/SetToL1.lean`, which follows these steps:
-
-1. Define the integral of the indicator of a set. This is `cbmApplyMeasure B μ s x = B x (μ s)`.
-  `cbmApplyMeasure B μ` is shown to be linear in the value `x` and `DominatedFinMeasAdditive`
-  (defined in the file `Mathlib/MeasureTheory/Integral/SetToL1.lean`) with respect to the set `s`.
-
-2. Define the integral on integrable functions `f` as `setToFun (...) f`.
+Integrability against `μ.variation` is required even if the pairing vanishes.
+Other notions of integration can apply under weaker hypotheses. For example, a vector measure
+with values in ℓ∞ on ℕ can assign to each singleton the vector `eₙ / (n + 1)`. These vectors
+sum unconditionally but their norms have infinite sum. The constant one is then outside the
+variation-integrable domain.
 
 ## Notations
 
@@ -49,22 +40,11 @@ The integral against vector measures is defined through the extension process de
 * `∫ᵛ x in s, f x ∂<•μ`: the special case where `f` is an `E`-valued function and `μ` is a signed
   measure, with the pairing being the flip of scalar multiplication.
 
-## Note
-
-Let `μ` be a vector measure and `B` be a continuous linear pairing.
-When `f` is not integrable with respect to `μ.variation`, the value of
-`μ.integral B f` is set to `0`. This is an analogous convention to the Bochner integral. However,
-there are cases where a natural definition of the integral as an unconditional sum exists, but `f`
-is not integrable in this sense: Let `μ` be the `L∞(ℕ)`-valued measure on `ℕ` defined by extending
-`{n} ↦ (0,0,..., 1/(n+1),0,0,...)` and `B` be the trivial coupling (the scalar multiplication by
-`ℝ`). The total variation is `∑ n, 1/(n+1) = ∞`, but the sum of `(0,...,0,1/n,0,...)` in `L∞(ℕ)` is
-unconditionally convergent.
-
 -/
 
 public section
 
-open Set MeasureTheory VectorMeasure ContinuousLinearMap Filter Topology
+open UniformSpace Set MeasureTheory VectorMeasure ContinuousLinearMap Filter Topology
 open scoped ENNReal NNReal
 
 variable {ι X Y E F G : Type*} {mX : SigmaAlgebra X} [SigmaAlgebra Y]
@@ -74,7 +54,7 @@ variable {ι X Y E F G : Type*} {mX : SigmaAlgebra X} [SigmaAlgebra Y]
 
 namespace MeasureTheory
 
-section cbmApplyMeasure
+section Pairing
 
 /-- The composition of the vector measure with the linear pairing, giving the reference
 vector measure. -/
@@ -82,50 +62,24 @@ vector measure. -/
 noncomputable def VectorMeasure.transpose (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G) :
     VectorMeasure X (E →L[ℝ] G) := μ.mapRange B.flip.toAddMonoidHom B.flip.continuous
 
-/-- Given a set `s`, return the continuous linear map `fun x : E ↦ B x (μ s)` (actually defined
-using `transpose` through `mapRange`), where the `B` is a `G`-valued bilinear form on `E × F` and
-`μ` is an `F`-valued vector measure. The extension of that set function through `setToFun` gives the
-pairing integral of `E`-valued integrable functions. -/
-noncomputable def cbmApplyMeasure (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G) (s : Set X) :
-    E →L[ℝ] G where
-  toFun x := μ.transpose B s x
-  map_add' _ _ := map_add₂ ..
-  map_smul' _ _ := map_smulₛₗ₂ ..
+theorem VectorMeasure.norm_transpose_le (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G)
+    (s : mX) : ‖μ.transpose B s‖ ≤ ‖B‖ * ‖μ s‖ := by
+  refine opNorm_le_bound _ (mul_nonneg (norm_nonneg B) (norm_nonneg _)) fun x ↦ ?_
+  change ‖B x (μ s)‖ ≤ ‖B‖ * ‖μ s‖ * ‖x‖
+  rw [mul_right_comm]
+  exact le_opNorm₂ _ _ _
 
-lemma transpose_eq_cbmApplyMeasure (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G) :
-    μ.transpose B = cbmApplyMeasure μ B := by rfl
+/-- The pairing evaluated against the mass of a finite-variation event. -/
+theorem VectorMeasure.dominated (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G) :
+    Measure.FiniteEvent.Dominated (fun s : μ.variation.FiniteEvent ↦ μ.transpose B s) ‖B‖ := by
+  constructor
+  · intro s t h
+    exact VectorMeasure.of_union h s.measurableSet t.measurableSet
+  · intro s
+    exact (μ.norm_transpose_le B s.1).trans (mul_le_mul_of_nonneg_left
+      (norm_measure_le_variation s.measure_ne_top) (norm_nonneg B))
 
-@[simp]
-theorem cbmApplyMeasure_apply (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G) (s : Set X) (x : E) :
-    cbmApplyMeasure μ B s x = B x (μ s) := by
-  rfl
-
-theorem cbmApplyMeasure_union (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G) {s t : Set X}
-    (hs : MeasurableSet s) (ht : MeasurableSet t) (hdisj : Disjoint s t) :
-    cbmApplyMeasure μ B (s ∪ t) = cbmApplyMeasure μ B s + cbmApplyMeasure μ B t := by
-  ext x
-  simp [of_union hdisj hs ht]
-
-theorem norm_cbmApplyMeasure_le (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G) (s : Set X) :
-    ‖cbmApplyMeasure μ B s‖ ≤ ‖B‖ * ‖μ s‖ := by
-  rw [opNorm_le_iff (by positivity)]
-  intro x
-  grw [cbmApplyMeasure_apply, le_opNorm₂, mul_right_comm]
-
-theorem dominatedFinMeasAdditive_cbmApplyMeasure (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G) :
-    DominatedFinMeasAdditive μ.variation (μ.transpose B) ‖B‖ := by
-  refine ⟨fun s t hs ht _ _ hdisj ↦ cbmApplyMeasure_union μ B hs ht hdisj, fun s hs hsf ↦ ?_⟩
-  apply (norm_cbmApplyMeasure_le _ _ _).trans
-  gcongr
-  exact norm_measure_le_variation hsf.ne
-
-theorem dominatedFinMeasAdditive_transpose_cbmApplyMeasure
-    (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G) :
-    DominatedFinMeasAdditive (μ.transpose B).variation (μ.transpose B) 1 := by
-  refine ⟨fun s t hs ht _ _ hdisj ↦ cbmApplyMeasure_union μ B hs ht hdisj, fun s hs hsf ↦ ?_⟩
-  simpa using! norm_measure_le_variation hsf.ne
-
-end cbmApplyMeasure
+end Pairing
 
 namespace VectorMeasure
 
@@ -227,73 +181,19 @@ function with respect to a signed measure. -/
   apply variation_transpose_eq
   simp [nnnorm_smul, mul_comm]
 
-/-- `f : X → E` is said to be integrable with respect to `μ` and `B` if it is integrable with
+/-- `f : X → E` is integrable with respect to `μ` if it is integrable with
 respect to `μ.variation`. -/
 protected abbrev Integrable (μ : VectorMeasure X F) (f : X → E) : Prop :=
   MeasureTheory.Integrable f μ.variation
 
-/-- `f : X → E` is said to be integrable with respect to `μ` and `B` on `s` if it is integrable with
+/-- `f : X → E` is integrable with respect to `μ` on `s` if it is integrable with
 respect to the vector measure `μ.restrict s`. When `s` is measurable, this is equivalent to
 integrability with respect to `μ.variation.restrict s`. -/
 protected abbrev IntegrableOn
     (μ : VectorMeasure X F) (f : X → E) (s : Set X) : Prop :=
   (μ.restrict s).Integrable f
 
-/-- The `G`-valued integral of `E`-valued function and the `F`-valued vector measure `μ` with linear
-paring `B : E →L[ℝ] F →L[ℝ] G` . This is set to be `0` if `G` is not complete or if `f` is not
-integrable with respect to `μ.variation`. Notation `∫ᵛ x, f x ∂[B; μ]`.
-
-When `μ` is `G`-valued, to get the integral in `G` of a real-valued function, take
-`B = ContinousLinearMap.lsmul ℝ ℝ`. Notation `∫ᵛ x, f x ∂•μ`.
-When `μ` is a signed measure, to get the integral in `G` of a `G`-valued function, take
-`B = (ContinousLinearMap.lsmul ℝ ℝ).flip`. Notation `∫ᵛ x, f x ∂<•μ`.
--/
-noncomputable def integral (μ : VectorMeasure X F) (f : X → E) (B : E →L[ℝ] F →L[ℝ] G) : G :=
-  setToFun μ.variation (μ.transpose B)
-    (dominatedFinMeasAdditive_cbmApplyMeasure μ B) f
-
-@[inherit_doc integral]
-notation3 "∫ᵛ "(...)", "r:60:(scoped f => f)" ∂["B:65"; "μ:65"]" => integral μ r B
-
-/-- The special case of the pairing integral where the pairing is just the scalar multiplication by
-`ℝ` on `F` and `f` is real-valued. The resulting integral is `F`-valued.-/
-notation3 "∫ᵛ "(...)", "r:60:(scoped f => f)" ∂•"μ:70 => integral μ r (lsmul ℝ ℝ)
-
-/-- The special case of the pairing integral where the pairing is just the flip of scalar
-multiplication by `ℝ` on `F` and `f` is `F`-valued and `μ` is a signed measure.
-The resulting integral is `F`-valued.-/
-notation3 "∫ᵛ "(...)", "r:60:(scoped f => f)" ∂<•"μ:70 => integral μ r (lsmul ℝ ℝ).flip
-
-@[inherit_doc integral]
-notation3 "∫ᵛ "(...)" in "s", "r:60:(scoped f => f)" ∂["B:70"; "μ:70"]" =>
-  integral (VectorMeasure.restrict μ s) r B
-
-/-- The special case of the pairing integral in a set where the pairing is just the scalar
-multiplication by `ℝ` on `F` and `f` is real-valued. The resulting integral is `F`-valued.-/
-notation3 "∫ᵛ "(...)" in "s", "r:60:(scoped f => f)" ∂•"μ:70 =>
-  integral (VectorMeasure.restrict μ s) r (lsmul ℝ ℝ)
-
-/-- The special case of the pairing integral in a set where the pairing is just the flip of the
-scalar multiplication by `ℝ` on `F` and `f` is `F`-valued and `μ` is a signed measure.
-The resulting integral is `F`-valued.-/
-notation3 "∫ᵛ "(...)" in "s", "r:60:(scoped f => f)" ∂<•"μ:70 =>
-  integral (VectorMeasure.restrict μ s) r (lsmul ℝ ℝ).flip
-
 variable {μ ν B}
-
-lemma integral_eq_setToFun : ∫ᵛ x, f x ∂[B; μ] = setToFun μ.variation (μ.transpose B)
-    (dominatedFinMeasAdditive_cbmApplyMeasure μ B) f := by rfl
-
-lemma integral_eq_setToFun_transpose (hf : μ.Integrable f) :
-    ∫ᵛ x, f x ∂[B; μ] = setToFun (μ.transpose B).variation (μ.transpose B)
-      (dominatedFinMeasAdditive_transpose_cbmApplyMeasure μ B) f :=
-  setToFun_congr_measure_of_integrable _ (by simp) (variation_transpose_le _ _) _ _ _ hf
-
-theorem integral_of_not_completeSpace (hG : ¬CompleteSpace G) :
-    ∫ᵛ x, f x ∂[B; μ] = 0 := by
-  simp [integral, setToFun, hG]
-
-variable {f g : X → E} {μ ν : VectorMeasure X F} {B C : E →L[ℝ] F →L[ℝ] G}
 
 @[simp]
 theorem transpose_zero_cbm (μ : VectorMeasure X F) :
@@ -359,24 +259,6 @@ theorem transpose_sub_cbm (μ : VectorMeasure X F) (B C : E →L[ℝ] F →L[ℝ
   ext
   simp [transpose]
 
-section Function
-
-theorem integral_undef (h : ¬ μ.Integrable f) :
-    ∫ᵛ x, f x ∂[B; μ] = 0 := by
-  simp [integral, setToFun_undef _ h]
-
-@[simp]
-theorem integral_zero : ∫ᵛ _, 0 ∂[B; μ] = 0 :=
-  setToFun_zero _
-
-theorem integral_congr_ae (h : f =ᵐ[μ.variation] g) :
-    ∫ᵛ x, f x ∂[B; μ] = ∫ᵛ x, g x ∂[B; μ] :=
-  setToFun_congr_ae _ h
-
-theorem integral_eq_zero_of_ae (hf : f =ᵐ[μ.variation] 0) :
-    ∫ᵛ x, f x ∂[B; μ] = 0 := by
-  simp [integral_congr_ae hf]
-
 omit [NormedSpace ℝ E] [NormedSpace ℝ F] in
 @[to_fun] lemma Integrable.add (hf : μ.Integrable f) (hg : μ.Integrable g) :
     μ.Integrable (f + g) :=
@@ -407,56 +289,6 @@ omit [NormedSpace ℝ E] [NormedSpace ℝ F] in
 theorem Integrable.fun_finsetSum {ι : Type*} (s : Finset ι) {f : ι → X → E}
     (hf : ∀ i ∈ s, μ.Integrable (f i)) : μ.Integrable (fun x ↦ ∑ i ∈ s, f i x) :=
   integrable_finsetSum s hf
-
-theorem integral_fun_add (hf : μ.Integrable f) (hg : μ.Integrable g) :
-    ∫ᵛ x, f x + g x ∂[B; μ] = ∫ᵛ x, f x ∂[B; μ] + ∫ᵛ x, g x ∂[B; μ] :=
-  setToFun_add _ hf hg
-
-theorem integral_add (hf : μ.Integrable f) (hg : μ.Integrable g) :
-    ∫ᵛ x, (f + g) x ∂[B; μ] = ∫ᵛ x, f x ∂[B; μ] + ∫ᵛ x, g x ∂[B; μ] := integral_fun_add hf hg
-
-theorem integral_finsetSum (s : Finset ι) {f : ι → X → E}
-    (hf : ∀ i ∈ s, μ.Integrable (f i)) :
-    ∫ᵛ x, ∑ i ∈ s, f i x ∂[B; μ] = ∑ i ∈ s, ∫ᵛ x, f i x ∂[B; μ] :=
-  setToFun_finsetSum _ s hf
-
-variable (f μ B) in
-@[integral_simps]
-theorem integral_fun_neg (f : X → E) :
-    ∫ᵛ x, -f x ∂[B; μ]= -∫ᵛ x, f x ∂[B; μ] :=
-  setToFun_neg _ f
-
-variable (f μ B) in
-@[integral_simps]
-theorem integral_neg :
-    ∫ᵛ x, (-f) x ∂[B; μ] = -∫ᵛ x, f x ∂[B; μ] := integral_fun_neg μ B f
-
-theorem integral_fun_sub (hf : μ.Integrable f) (hg : μ.Integrable g) :
-    ∫ᵛ x, f x - g x ∂[B; μ] = ∫ᵛ x, f x ∂[B; μ] - ∫ᵛ x, g x ∂[B; μ] :=
-  setToFun_sub _ hf hg
-
-theorem integral_sub (hf : μ.Integrable f) (hg : μ.Integrable g) :
-    ∫ᵛ x, (f - g) x ∂[B; μ] = ∫ᵛ x, f x ∂[B; μ] - ∫ᵛ x, g x ∂[B; μ] := integral_fun_sub hf hg
-
-variable (f μ B) in
-@[integral_simps]
-theorem integral_fun_smul (c : ℝ) (f : X → E) :
-    ∫ᵛ x, c • f x ∂[B; μ] = c • ∫ᵛ x, f x ∂[B; μ] :=
-  setToFun_smul _ (by simp) c f
-
-variable (f μ B) in
-@[integral_simps]
-theorem integral_smul (c : ℝ) :
-    ∫ᵛ x, (c • f) x ∂[B; μ] = c • ∫ᵛ x, f x ∂[B; μ] := integral_fun_smul μ B c f
-
-@[simp]
-theorem integral_const [CompleteSpace G] [IsFiniteMeasure μ.variation] (c : E) :
-    ∫ᵛ _ : X, c ∂[B; μ] = B c (μ univ) :=
-  setToFun_const _ _
-
-end Function
-
-section VectorMeasure
 
 omit [NormedSpace ℝ E] [NormedSpace ℝ F] in
 /- `simpNF` complains that this lemma can be proved by `simp`, because the `simp`-generated lemma
@@ -508,275 +340,653 @@ lemma Integrable.restrict (hf : μ.Integrable f) {s : Set X} :
       MeasureTheory.Integrable.restrict hf
   · simp [restrict_not_measurable _ hs]
 
+/-- The variation-integrable function `f` has pairing integral `v` in the given target. -/
+protected abbrev HasIntegral (μ : VectorMeasure X F) (f : X → E) (B : E →L[ℝ] F →L[ℝ] G)
+    (v : G) : Prop :=
+  (μ.dominated B).HasIntegral f v
+
+/-- The pairing integral exists in the original output space. -/
+protected abbrev IntegralExists (μ : VectorMeasure X F) (f : X → E)
+    (B : E →L[ℝ] F →L[ℝ] G) : Prop :=
+  (μ.dominated B).IntegralExists f
+
+variable {v w : G}
+
+theorem Integrable.integralExists [CompleteSpace G] (B : E →L[ℝ] F →L[ℝ] G)
+    (hf : μ.Integrable f) : μ.IntegralExists f B :=
+  ((μ.dominated B).hasIntegral_of_integrable hf).integralExists
+
+theorem integralExists_iff (hf : μ.Integrable f) :
+    μ.IntegralExists f B ↔
+      (μ.dominated B).completedToL1 (hf.toL1 f) ∈ range ((↑) : G → Completion G) :=
+  (μ.dominated B).integralExists_iff hf
+
+theorem integralExists_iff_integrable [CompleteSpace G] :
+    μ.IntegralExists f B ↔ μ.Integrable f :=
+  (μ.dominated B).integralExists_iff_integrable
+
+namespace HasIntegral
+
+theorem zero : μ.HasIntegral (0 : X → E) B 0 :=
+  Measure.FiniteEvent.Dominated.HasIntegral.zero _
+
+theorem zero_fun : μ.HasIntegral (fun _ ↦ (0 : E)) B 0 := zero
+
+theorem indicator_const (s : Set X) (hs : MeasurableSet s) (hμs : μ.variation s ≠ ∞) (x : E) :
+    μ.HasIntegral (s.indicator fun _ ↦ x) B (B x (μ s)) :=
+  (μ.dominated B).hasIntegral_indicator (.ofSet s hs hμs) x
+
+theorem const [IsFiniteMeasure μ.variation] (x : E) :
+    μ.HasIntegral (fun _ ↦ x) B (B x (μ univ)) := by
+  simpa only [Set.indicator_univ] using
+    (indicator_const (B := B) univ .univ (measure_ne_top μ.variation _) x)
+
+theorem simple (s : SimpleFunc X E) (hs : μ.Integrable s) :
+    μ.HasIntegral s B (∑ x ∈ s.nonzeroRange, B x.val (μ (s ⁻¹' {x.val}))) :=
+  (μ.dominated B).hasIntegral_simple s hs
+
+theorem zero_vectorMeasure : (0 : VectorMeasure X F).HasIntegral f B 0 :=
+  (zero (B := B) (μ := 0)).congr (by simp [EventuallyEq])
+
+theorem dirac' {a : X} {u : F} (hfm : StronglyMeasurable f) :
+    (VectorMeasure.dirac a u).HasIntegral f B (B (f a) u) := by
+  borelize E
+  have h : f =ᵐ[(VectorMeasure.dirac a u).variation] fun _ ↦ f a := by
+    rw [variation_dirac]
+    exact Measure.ae_smul_measure (ae_eq_dirac' hfm.measurable) _
+  simpa using (const (μ := VectorMeasure.dirac a u) (B := B) (f a)).congr h.symm
+
+theorem dirac [MeasurableSingletonClass X] {a : X} {u : F} :
+    (VectorMeasure.dirac a u).HasIntegral f B (B (f a) u) := by
+  have h : f =ᵐ[(VectorMeasure.dirac a u).variation] fun _ ↦ f a := by
+    rw [variation_dirac]
+    exact Measure.ae_smul_measure (ae_eq_dirac f) _
+  simpa using (const (μ := VectorMeasure.dirac a u) (B := B) (f a)).congr h.symm
+
+theorem sum {s : Finset ι} {u : ι → X → E} {z : ι → G}
+    (h : ∀ i ∈ s, μ.HasIntegral (u i) B (z i)) :
+    μ.HasIntegral (∑ i ∈ s, u i) B (∑ i ∈ s, z i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp only [Finset.sum_empty]; exact zero
+  | @insert i s hi ih =>
+    rw [Finset.sum_insert hi, Finset.sum_insert hi]
+    exact (h i (Finset.mem_insert_self _ _)).add (ih fun j hj ↦ h j (Finset.mem_insert_of_mem hj))
+
+end HasIntegral
+
+/-- Solve routine target-valued existence goals from local evidence or special cases. -/
+syntax (name := vectorIntegralExists) "vector_integral_exists" : tactic
+
+macro_rules
+  | `(tactic| vector_integral_exists) => `(tactic| with_reducible first
+    | assumption
+    | exact MeasureTheory.VectorMeasure.HasIntegral.zero_fun.integralExists
+    | exact MeasureTheory.VectorMeasure.HasIntegral.zero.integralExists
+    | exact MeasureTheory.VectorMeasure.HasIntegral.zero_vectorMeasure.integralExists
+    | exact (MeasureTheory.VectorMeasure.HasIntegral.const _).integralExists
+    | exact MeasureTheory.VectorMeasure.HasIntegral.dirac.integralExists
+    | exact (MeasureTheory.VectorMeasure.HasIntegral.dirac' (by assumption)).integralExists
+    | exact MeasureTheory.VectorMeasure.Integrable.integralExists _ (by assumption)
+    | exact (MeasureTheory.VectorMeasure.HasIntegral.simple _ (by assumption)).integralExists
+    | exact MeasureTheory.VectorMeasure.Integrable.integralExists _
+        (MeasureTheory.L1.integrable_coeFn _)
+    | fail "supply a proof of VectorMeasure.IntegralExists for this pairing and vector measure")
+
+/-- The integral of `f` against a vector measure `μ`, with values paired by `B`.
+The proof certifies variation integrability and existence in the original output space. -/
+noncomputable def integral (μ : VectorMeasure X F) (f : X → E) (B : E →L[ℝ] F →L[ℝ] G)
+    (h : μ.IntegralExists f B := by vector_integral_exists) : G :=
+  (μ.dominated B).setToFun f h
+
+/-- The pairing integral on an event. Existence is checked against the restricted measure. -/
+noncomputable abbrev integralOn (μ : VectorMeasure X F) (s : Set X) (f : X → E)
+    (B : E →L[ℝ] F →L[ℝ] G) (_hs : MeasurableSet s := by
+      first | measurability | fail "restrict a vector measure to a measurable event")
+    (h : (μ.restrict s).IntegralExists f B := by vector_integral_exists) : G :=
+  (μ.restrict s).integral f B h
+
+@[inherit_doc integral]
+notation3 (prettyPrint := false) "∫ᵛ "(...)", "r:60:(scoped f => f)" ∂["B:65"; "μ:65"]" =>
+  integral μ r B
+
+/-- The special case of the pairing integral where the pairing is just the scalar multiplication by
+`ℝ` on `F` and `f` is real-valued. The resulting integral is `F`-valued.-/
+notation3 (prettyPrint := false) "∫ᵛ "(...)", "r:60:(scoped f => f)" ∂•"μ:70 =>
+  integral μ r (lsmul ℝ ℝ)
+
+/-- The special case of the pairing integral where the pairing is just the flip of scalar
+multiplication by `ℝ` on `F` and `f` is `F`-valued and `μ` is a signed measure.
+The resulting integral is `F`-valued.-/
+notation3 (prettyPrint := false) "∫ᵛ "(...)", "r:60:(scoped f => f)" ∂<•"μ:70 =>
+  integral μ r (lsmul ℝ ℝ).flip
+
+@[inherit_doc integral]
+notation3 (prettyPrint := false) "∫ᵛ "(...)" in "s", "r:60:(scoped f => f)" ∂["B:70"; "μ:70"]" =>
+  integralOn μ s r B
+
+/-- The special case of the pairing integral in a set where the pairing is just the scalar
+multiplication by `ℝ` on `F` and `f` is real-valued. The resulting integral is `F`-valued.-/
+notation3 (prettyPrint := false) "∫ᵛ "(...)" in "s", "r:60:(scoped f => f)" ∂•"μ:70 =>
+  integralOn μ s r (lsmul ℝ ℝ)
+
+/-- The special case of the pairing integral in a set where the pairing is just the flip of the
+scalar multiplication by `ℝ` on `F` and `f` is `F`-valued and `μ` is a signed measure.
+The resulting integral is `F`-valued.-/
+notation3 (prettyPrint := false) "∫ᵛ "(...)" in "s", "r:60:(scoped f => f)" ∂<•"μ:70 =>
+  integralOn μ s r (lsmul ℝ ℝ).flip
+
+/-- Display the pairing and measure of a checked vector integral. -/
+@[app_unexpander MeasureTheory.VectorMeasure.integral]
+meta def integralUnexpander : Lean.PrettyPrinter.Unexpander
+  | `($_ $μ (fun $x:ident ↦ $body) $B $_) => `(∫ᵛ $x:ident, $body ∂[$B; $μ])
+  | `($_ $μ (fun ($x:ident : $α) ↦ $body) $B $_) => `(∫ᵛ $x:ident : $α, $body ∂[$B; $μ])
+  | _ => throw ()
+
+/-- Display the event of a checked restricted vector integral. -/
+@[app_unexpander MeasureTheory.VectorMeasure.integralOn]
+meta def integralOnUnexpander : Lean.PrettyPrinter.Unexpander
+  | `($_ $μ $s (fun $x:ident ↦ $body) $B $_ $_) => `(∫ᵛ $x:ident in $s, $body ∂[$B; $μ])
+  | `($_ $μ $s (fun ($x:ident : $α) ↦ $body) $B $_ $_) =>
+    `(∫ᵛ $x:ident : $α in $s, $body ∂[$B; $μ])
+  | _ => throw ()
+
+theorem integral_eq_iff (h : μ.IntegralExists f B) :
+    μ.integral f B h = v ↔ μ.HasIntegral f B v :=
+  (μ.dominated B).setToFun_eq_iff h
+
+theorem hasIntegral_integral (h : μ.IntegralExists f B) :
+    μ.HasIntegral f B (μ.integral f B h) :=
+  (μ.dominated B).hasIntegral_setToFun h
+
+theorem integral_eq_toL1 [CompleteSpace G] (h : μ.IntegralExists f B) :
+    μ.integral f B h = (μ.dominated B).toL1 (h.integrable.toL1 f) :=
+  (μ.dominated B).setToFun_eq_toL1 h
+
+@[simp]
+theorem integral_zero : μ.integral 0 B HasIntegral.zero.integralExists = 0 :=
+  (integral_eq_iff _).mpr HasIntegral.zero
+
 @[simp]
 theorem integral_zero_vectorMeasure :
-    ∫ᵛ x, f x ∂[B; (0 : VectorMeasure X F)] = 0 := by simp [integral, FunLike.coe_zero]
-
-lemma integral_of_isEmpty [IsEmpty X] : ∫ᵛ x, f x ∂[B; μ] = 0 := by simp [eq_zero_of_isEmpty]
-
-@[simp]
-theorem integral_smul_vectorMeasure (f : X → E) (c : ℝ) :
-    ∫ᵛ x, f x ∂[B; c • μ] = c • ∫ᵛ x, f x ∂[B; μ] := by
-  by_cases hG : CompleteSpace G; swap
-  · simp [integral, setToFun, hG]
-  simp_rw [integral, ← setToFun_smul_left]
-  have : (c • μ).variation = ‖c‖₊ • μ.variation := by
-    simp [variation_smul]
-  simp only [this]
-  have : DominatedFinMeasAdditive μ.variation ((c • μ).transpose B) (‖c‖ * ‖B‖) := by
-    simp only [transpose_smul, FunLike.coe_smul]
-    exact (dominatedFinMeasAdditive_cbmApplyMeasure μ B).smul c
-  rw! [← setToFun_congr_smul_measure' _ this, transpose_smul]
-  rfl
+    (0 : VectorMeasure X F).integral f B HasIntegral.zero_vectorMeasure.integralExists = 0 :=
+  (integral_eq_iff _).mpr HasIntegral.zero_vectorMeasure
 
 @[simp]
-theorem integral_smul_nnreal_vectorMeasure (f : X → E) (c : ℝ≥0) :
-    ∫ᵛ x, f x ∂[B; c • μ] = c • ∫ᵛ x, f x ∂[B; μ] :=
-  integral_smul_vectorMeasure f (c : ℝ)
+theorem integral_const [IsFiniteMeasure μ.variation] (c : E) :
+    μ.integral (fun _ ↦ c) B (HasIntegral.const c).integralExists = B c (μ univ) :=
+  (integral_eq_iff _).mpr (HasIntegral.const c)
 
-set_option backward.isDefEq.respectTransparency.types false in
-theorem integral_add_vectorMeasure (hμ : μ.Integrable f) (hν : ν.Integrable f) :
-    ∫ᵛ x, f x ∂[B; μ + ν] = ∫ᵛ x, f x ∂[B; μ] + ∫ᵛ x, f x ∂[B; ν] :=
-  setToFun_add_left'' (by simp [transpose]) hμ hν (by grw [variation_add_le])
-    (norm_nonneg _) (norm_nonneg _) (norm_nonneg _)
+theorem integral_congr_ae (h : f =ᵐ[μ.variation] g) (hf : μ.IntegralExists f B) :
+    μ.integral f B hf = μ.integral g B (hf.choose_spec.congr h).integralExists :=
+  ((hasIntegral_integral hf).congr h).unique (hasIntegral_integral _)
 
-theorem integral_finsetSum_vectorMeasure {μ : ι → VectorMeasure X F}
-    {s : Finset ι} (hf : ∀ i ∈ s, (μ i).Integrable f) :
-    ∫ᵛ x, f x ∂[B; ∑ i ∈ s, μ i] = ∑ i ∈ s, ∫ᵛ x, f x ∂[B; μ i] := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert a s ha ih =>
-    simp only [Finset.mem_insert, forall_eq_or_imp, ha, not_false_eq_true,
-      Finset.sum_insert] at hf ⊢
-    rw [integral_add_vectorMeasure hf.1 (Integrable.finsetSum_vectorMeasure hf.2), ih hf.2]
+theorem integral_eq_zero_of_ae (hf : f =ᵐ[μ.variation] 0) :
+    μ.integral f B (HasIntegral.zero.congr hf.symm).integralExists = 0 :=
+  (integral_eq_iff _).mpr (HasIntegral.zero.congr hf.symm)
+
+theorem integral_add (hf : μ.IntegralExists f B) (hg : μ.IntegralExists g B) :
+    μ.integral (f + g) B (hf.choose_spec.add hg.choose_spec).integralExists =
+      μ.integral f B hf + μ.integral g B hg :=
+  (integral_eq_iff _).mpr ((hasIntegral_integral hf).add (hasIntegral_integral hg))
+
+theorem integral_fun_add (hf : μ.IntegralExists f B) (hg : μ.IntegralExists g B) :
+    μ.integral (fun x ↦ f x + g x) B (hf.choose_spec.add hg.choose_spec).integralExists =
+      μ.integral f B hf + μ.integral g B hg :=
+  integral_add hf hg
+
+theorem integral_sub (hf : μ.IntegralExists f B) (hg : μ.IntegralExists g B) :
+    μ.integral (f - g) B (hf.choose_spec.sub hg.choose_spec).integralExists =
+      μ.integral f B hf - μ.integral g B hg :=
+  (integral_eq_iff _).mpr ((hasIntegral_integral hf).sub (hasIntegral_integral hg))
+
+theorem integral_fun_sub (hf : μ.IntegralExists f B) (hg : μ.IntegralExists g B) :
+    μ.integral (fun x ↦ f x - g x) B (hf.choose_spec.sub hg.choose_spec).integralExists =
+      μ.integral f B hf - μ.integral g B hg :=
+  integral_sub hf hg
 
 @[integral_simps]
-theorem integral_neg_vectorMeasure :
-    ∫ᵛ x, f x ∂[B; -μ] = -∫ᵛ x, f x ∂[B; μ] := by
-  simpa only [neg_one_smul] using
-    (integral_smul_vectorMeasure (B := B) (μ := μ) f (-1 : ℝ))
-
-theorem integral_sub_vectorMeasure (hμ : μ.Integrable f) (hν : ν.Integrable f) :
-    ∫ᵛ x, f x ∂[B; μ - ν] = ∫ᵛ x, f x ∂[B; μ] - ∫ᵛ x, f x ∂[B; ν] := by
-  rw [sub_eq_add_neg, integral_add_vectorMeasure hμ hν.neg_vectorMeasure,
-    integral_neg_vectorMeasure, ← sub_eq_add_neg]
-
-end VectorMeasure
-
-section cbm
-
-variable (f μ) in
-@[simp]
-theorem integral_zero_cbm :
-    ∫ᵛ x, f x ∂[(0 : E →L[ℝ] F →L[ℝ] G); μ] = 0 := by
-  simp [integral, FunLike.coe_zero]
-
-set_option backward.isDefEq.respectTransparency.types false in
-theorem integral_add_cbm (hB : μ.Integrable f) :
-    ∫ᵛ x, f x ∂[B + C; μ] = ∫ᵛ x, f x ∂[B; μ] + ∫ᵛ x, f x ∂[C; μ] := by
-  refine setToFun_add_left'' (by simp [transpose]) hB hB ?_
-    (norm_nonneg _) (norm_nonneg _) (norm_nonneg _)
-  nth_rw 1 [← add_zero μ.variation]
-  gcongr
-  exact Measure.zero_le μ.variation
-
-theorem integral_finsetSum_cbm {B : ι → E →L[ℝ] F →L[ℝ] G}
-    {s : Finset ι} (hf : μ.Integrable f) :
-    ∫ᵛ x, f x ∂[∑ i ∈ s, B i; μ] = ∑ i ∈ s, ∫ᵛ x, f x ∂[B i; μ] := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert a s ha ih =>
-    simp only [ha, not_false_eq_true, Finset.sum_insert]
-    rw [integral_add_cbm hf, ih]
+theorem integral_neg (hf : μ.IntegralExists f B) :
+    μ.integral (-f) B hf.choose_spec.neg.integralExists = -μ.integral f B hf :=
+  (integral_eq_iff _).mpr (hasIntegral_integral hf).neg
 
 @[integral_simps]
-theorem integral_neg_cbm :
-    ∫ᵛ x, f x ∂[-B; μ] = -∫ᵛ x, f x ∂[B; μ] := by
-  simp [integral, ← setToFun_neg', FunLike.coe_neg]
+theorem integral_fun_neg (hf : μ.IntegralExists f B) :
+    μ.integral (fun x ↦ -f x) B hf.choose_spec.neg.integralExists = -μ.integral f B hf :=
+  integral_neg hf
 
-theorem integral_sub_cbm (hB : μ.Integrable f) :
-    ∫ᵛ x, f x ∂[B - C; μ] = ∫ᵛ x, f x ∂[B; μ] - ∫ᵛ x, f x ∂[C; μ] := by
-  rw [sub_eq_add_neg, integral_add_cbm hB, integral_neg_cbm, ← sub_eq_add_neg]
+@[integral_simps]
+theorem integral_smul (c : ℝ) (hf : μ.IntegralExists f B) :
+    μ.integral (c • f) B (hf.choose_spec.smul c).integralExists = c • μ.integral f B hf :=
+  (integral_eq_iff _).mpr ((hasIntegral_integral hf).smul c)
 
-end cbm
+@[integral_simps]
+theorem integral_fun_smul (c : ℝ) (hf : μ.IntegralExists f B) :
+    μ.integral (fun x ↦ c • f x) B (hf.choose_spec.smul c).integralExists = c • μ.integral f B hf :=
+  integral_smul c hf
 
-theorem Integrable.of_integral_ne_zero (h : ∫ᵛ a, f a ∂[B; μ] ≠ 0) : μ.Integrable f :=
-  Not.imp_symm integral_undef h
+theorem hasIntegral_finsetSum (s : Finset ι) {f : ι → X → E}
+    (hf : ∀ i ∈ s, μ.IntegralExists (f i) B) :
+    μ.HasIntegral (∑ i ∈ s, f i) B (∑ i ∈ s.attach, μ.integral (f i.1) B (hf i.1 i.2)) := by
+  simpa only [Finset.sum_attach] using HasIntegral.sum (s := s.attach)
+    (u := fun i ↦ f i.1) (z := fun i ↦ μ.integral (f i.1) B (hf i.1 i.2))
+    (fun i _ ↦ hasIntegral_integral (hf i.1 i.2))
 
-theorem integral_non_aestronglyMeasurable {f : X → E}
-    (h : ¬AEStronglyMeasurable f μ.variation) :
-    ∫ᵛ a, f a ∂[B; μ] = 0 :=
-  integral_undef <| not_and_of_not_left _ h
+theorem integral_finsetSum (s : Finset ι) {f : ι → X → E}
+    (hf : ∀ i ∈ s, μ.IntegralExists (f i) B) :
+    μ.integral (∑ i ∈ s, f i) B (hasIntegral_finsetSum s hf).integralExists =
+      ∑ i ∈ s.attach, μ.integral (f i.1) B (hf i.1 i.2) :=
+  (integral_eq_iff _).mpr (hasIntegral_finsetSum s hf)
 
-lemma integral_indicator₂ {β : Type*} (f : β → X → E) (s : Set β) (b : β) :
-    ∫ᵛ y, s.indicator (f · y) b ∂[B; μ] = s.indicator (fun x ↦ ∫ᵛ y, f x y ∂[B; μ]) b := by
-  by_cases hb : b ∈ s <;> simp [hb]
+@[simp]
+theorem integral_dirac' {a : X} {u : F} (hfm : StronglyMeasurable f) :
+    (VectorMeasure.dirac a u).integral f B (HasIntegral.dirac' hfm).integralExists = B (f a) u :=
+  (integral_eq_iff _).mpr (HasIntegral.dirac' hfm)
+
+@[simp]
+theorem integral_dirac [MeasurableSingletonClass X] {a : X} {u : F} :
+    (VectorMeasure.dirac a u).integral f B HasIntegral.dirac.integralExists = B (f a) u :=
+  (integral_eq_iff _).mpr HasIntegral.dirac
+
+theorem HasIntegral.of_isEmpty [IsEmpty X] : μ.HasIntegral f B 0 :=
+  HasIntegral.zero.congr (Eventually.of_forall fun x ↦ isEmptyElim x)
+
+theorem integral_of_isEmpty [IsEmpty X] :
+    μ.integral f B HasIntegral.of_isEmpty.integralExists = 0 :=
+  (integral_eq_iff _).mpr HasIntegral.of_isEmpty
+
+theorem HasIntegral.unique_space [Unique X] : μ.HasIntegral f B (B (f default) (μ univ)) :=
+  (HasIntegral.const _).congr
+    (Eventually.of_forall fun x ↦ congrArg f (Subsingleton.elim default x))
+
+theorem integral_unique [Unique X] :
+    μ.integral f B HasIntegral.unique_space.integralExists = B (f default) (μ univ) :=
+  (integral_eq_iff _).mpr HasIntegral.unique_space
 
 @[fun_prop]
-theorem continuous_integral : Continuous fun f : X →₁[μ.variation] E => ∫ᵛ a, f a ∂[B; μ] := by
-  simp only [integral_eq_setToFun]
-  exact continuous_setToFun _
+theorem continuous_integral [CompleteSpace G] :
+    Continuous fun u : X →₁[μ.variation] E ↦
+      μ.integral u B (Integrable.integralExists B (L1.integrable_coeFn _)) := by
+  simp only [integral_eq_toL1, MeasureTheory.Integrable.toL1_coeFn]
+  exact (μ.dominated B).toL1.continuous
 
-theorem norm_integral_le_lintegral_norm :
-    ‖∫ᵛ a, f a ∂[B; μ]‖ ≤ ‖B‖ * ENNReal.toReal (∫⁻ a, ENNReal.ofReal ‖f a‖ ∂μ.variation) :=
-  (norm_setToFun_le_toReal _ (by simp)).trans (by simp)
+theorem HasIntegral.indicator₂ {β : Type*} {u : β → X → E} {z : β → G} {s : Set β}
+    (h : ∀ b ∈ s, μ.HasIntegral (u b) B (z b)) (b : β) :
+    μ.HasIntegral (fun x ↦ s.indicator (u · x) b) B (s.indicator z b) := by
+  by_cases hb : b ∈ s
+  · simpa only [Set.indicator_of_mem hb] using h b hb
+  · simpa only [Set.indicator_of_notMem hb] using (HasIntegral.zero_fun (μ := μ) (B := B))
 
-theorem norm_integral_le_integral_norm :
-    ‖∫ᵛ a, f a ∂[B; μ]‖ ≤ ‖B‖ * ∫ a, ‖f a‖ ∂μ.variation := by
-  have le_ae : ∀ᵐ a ∂μ.variation, 0 ≤ ‖f a‖ :=
-    Eventually.of_forall fun a => norm_nonneg _
-  by_cases h : AEStronglyMeasurable f μ.variation
-  · calc ‖∫ᵛ a, f a ∂[B; μ]‖
-    _ ≤ ‖B‖ * ENNReal.toReal (∫⁻ a, ENNReal.ofReal ‖f a‖ ∂μ.variation) :=
-      norm_integral_le_lintegral_norm
-    _ = ‖B‖ * ∫ a, ‖f a‖ ∂μ.variation := by
-      rw [integral_eq_lintegral_of_nonneg_ae le_ae <| h.norm]
-  · rw [integral_non_aestronglyMeasurable h, norm_zero]
-    positivity
+lemma integral_indicator₂ {β : Type*} (u : β → X → E) (s : Set β) (b : β)
+    (hu : ∀ i, μ.IntegralExists (u i) B) :
+    μ.integral (fun x ↦ s.indicator (u · x) b) B (HasIntegral.indicator₂ (s := s)
+      (u := u) (z := fun i ↦ μ.integral (u i) B (hu i))
+      (fun i _ ↦ hasIntegral_integral (hu i)) b).integralExists =
+        s.indicator (fun i ↦ μ.integral (u i) B (hu i)) b :=
+  (integral_eq_iff _).mpr (HasIntegral.indicator₂ (u := u)
+    (z := fun i ↦ μ.integral (u i) B (hu i)) (fun i _ ↦ hasIntegral_integral (hu i)) b)
 
-theorem enorm_integral_le_lintegral_enorm :
-    ‖∫ᵛ a, f a ∂[B; μ]‖ₑ ≤ ‖B‖ₑ * ∫⁻ a, ‖f a‖ₑ ∂μ.variation := by
-  apply (enorm_setToFun_le _ (by simp)).trans
-  gcongr
-  simp [← coe_nnnorm]
+section ChangeMeasure
 
-theorem enorm_integral_le_lintegral_enorm_transpose :
-    ‖∫ᵛ a, f a ∂[B; μ]‖ₑ ≤ ∫⁻ a, ‖f a‖ₑ ∂(μ.transpose B).variation := by
-  by_cases hf : μ.Integrable f
-  · rw [integral_eq_setToFun_transpose hf]
-    apply (enorm_setToFun_le _ (by simp)).trans (by simp)
-  · simp [integral_undef hf]
+variable {ρ σ : Measure X} {c : ℝ≥0∞}
 
-theorem dist_integral_le_lintegral_edist (hf : μ.Integrable f) (hg : μ.Integrable g) :
-    dist (∫ᵛ a, f a ∂[B; μ]) (∫ᵛ a, g a ∂[B; μ]) ≤
+/-- Pull an L¹ class back to a measure dominated by a finite multiple of the original one. -/
+private noncomputable def toL1OfLE (hc : c ≠ ∞) (h : ρ ≤ c • σ) :
+    (X →₁[σ] E) →L[ℝ] (X →₁[ρ] E) where
+  toFun f := ((L1.integrable_coeFn f).of_measure_le_smul hc h).toL1 f
+  map_add' f g := by
+    apply Lp.ext
+    refine (Integrable.coeFn_toL1 _).trans ?_
+    refine ((Measure.absolutelyContinuous_of_le_smul h).ae_eq (Lp.coeFn_add f g)).trans ?_
+    exact ((Integrable.coeFn_toL1 _).add (Integrable.coeFn_toL1 _)).symm.trans
+      (Lp.coeFn_add _ _).symm
+  map_smul' r f := by
+    apply Lp.ext
+    refine (Integrable.coeFn_toL1 _).trans ?_
+    refine ((Measure.absolutelyContinuous_of_le_smul h).ae_eq (Lp.coeFn_smul r f)).trans ?_
+    exact ((Integrable.coeFn_toL1 _).const_smul r).symm.trans (Lp.coeFn_smul _ _).symm
+  cont := continuous_L1_toL1 c hc h
+
+private theorem toL1OfLE_toL1 (hc : c ≠ ∞) (h : ρ ≤ c • σ)
+    (hf : MeasureTheory.Integrable f σ) :
+    toL1OfLE hc h (hf.toL1 f) = (hf.of_measure_le_smul hc h).toL1 f := by
+  apply Lp.ext
+  exact ((L1.integrable_coeFn (hf.toL1 f)).of_measure_le_smul hc h).coeFn_toL1.trans
+    (((Measure.absolutelyContinuous_of_le_smul h).ae_eq hf.coeFn_toL1).trans
+      (Integrable.coeFn_toL1 _).symm)
+
+private theorem toL1OfLE_indicatorConstLp (hc : c ≠ ∞) (h : ρ ≤ c • σ)
+    (s : σ.FiniteEvent) (x : E) :
+    toL1OfLE hc h (indicatorConstLp 1 s.measurableSet s.measure_ne_top x) =
+      indicatorConstLp 1 s.measurableSet ((s.smulMeasure hc).ofLE h).measure_ne_top x := by
+  apply Lp.ext
+  let u := indicatorConstLp 1 s.measurableSet s.measure_ne_top x
+  exact ((L1.integrable_coeFn u).of_measure_le_smul hc h).coeFn_toL1.trans
+    (((Measure.absolutelyContinuous_of_le_smul h).ae_eq indicatorConstLp_coeFn).trans
+      indicatorConstLp_coeFn.symm)
+
+private theorem eq_on_indicators {A D : (X →₁[σ] E) →L[ℝ] Completion G}
+    (h : ∀ s : σ.FiniteEvent, ∀ x : E,
+      A (indicatorConstLp 1 s.measurableSet s.measure_ne_top x) =
+        D (indicatorConstLp 1 s.measurableSet s.measure_ne_top x)) : A = D := by
+  ext1 u
+  induction u using Lp.induction (hp_ne_top := ENNReal.one_ne_top) with
+  | @indicatorConst x s hs hσs => exact h (.ofSet s hs hσs.ne) x
+  | add _ _ _ hf hg => rw [_root_.map_add, _root_.map_add, hf, hg]
+  | isClosed => exact isClosed_eq A.continuous D.continuous
+
+private noncomputable def completedAlong (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G)
+    (hc : c ≠ ∞) (h : μ.variation ≤ c • σ) :
+    (X →₁[σ] E) →L[ℝ] Completion G :=
+  (μ.dominated B).completedToL1.comp (toL1OfLE hc h)
+
+private theorem completedAlong_apply (hc : c ≠ ∞) (h : μ.variation ≤ c • σ)
+    (hf : MeasureTheory.Integrable f σ) :
+    completedAlong μ B hc h (hf.toL1 f) =
+      (μ.dominated B).completedToL1 ((hf.of_measure_le_smul hc h).toL1 f) := by
+  rw [completedAlong, ContinuousLinearMap.comp_apply, toL1OfLE_toL1]
+
+private theorem completedAlong_indicator (hc : c ≠ ∞) (h : μ.variation ≤ c • σ)
+    (s : σ.FiniteEvent) (x : E) :
+    completedAlong μ B hc h (indicatorConstLp 1 s.measurableSet s.measure_ne_top x) =
+      (B x (μ s) : Completion G) := by
+  rw [completedAlong, ContinuousLinearMap.comp_apply, toL1OfLE_indicatorConstLp]
+  exact (μ.dominated B).completedToL1_indicatorConstLp ((s.smulMeasure hc).ofLE h) x
+
+end ChangeMeasure
+
+namespace HasIntegral
+
+theorem add_vectorMeasure (hμ : μ.HasIntegral f B v) (hν : ν.HasIntegral f B w) :
+    (μ + ν).HasIntegral f B (v + w) := by
+  let ρ := μ.variation + ν.variation
+  have h₁ : μ.variation ≤ (1 : ℝ≥0∞) • ρ := by
+    rw [one_smul]
+    exact Measure.le_add_right le_rfl
+  have h₂ : ν.variation ≤ (1 : ℝ≥0∞) • ρ := by
+    rw [one_smul]
+    exact Measure.le_add_left le_rfl
+  have h₃ : (μ + ν).variation ≤ (1 : ℝ≥0∞) • ρ := by
+    rw [one_smul]
+    exact variation_add_le
+  have he : completedAlong (μ + ν) B ENNReal.one_ne_top h₃ =
+      completedAlong μ B ENNReal.one_ne_top h₁ + completedAlong ν B ENNReal.one_ne_top h₂ := by
+    apply eq_on_indicators
+    intro s x
+    rw [_root_.add_apply, completedAlong_indicator, completedAlong_indicator,
+      completedAlong_indicator, _root_.add_apply, _root_.map_add, Completion.coe_add]
+  have hi : MeasureTheory.Integrable f ρ := hμ.integrable.add_measure hν.integrable
+  refine ⟨hi.mono_measure variation_add_le, ?_⟩
+  rw [← completedAlong_apply ENNReal.one_ne_top h₃ hi, he, _root_.add_apply,
+    completedAlong_apply, completedAlong_apply, hμ.completedToL1_eq, hν.completedToL1_eq,
+    Completion.coe_add]
+
+theorem smul_vectorMeasure (hμ : μ.HasIntegral f B v) (c : ℝ) :
+    (c • μ).HasIntegral f B (c • v) := by
+  have h : (c • μ).variation ≤ ‖c‖ₑ • μ.variation := by
+    rw [variation_smul]
+    exact le_rfl
+  have he : completedAlong (c • μ) B enorm_ne_top h = c • (μ.dominated B).completedToL1 := by
+    apply eq_on_indicators
+    intro s x
+    rw [_root_.smul_apply, completedAlong_indicator, (μ.dominated B).completedToL1_indicatorConstLp]
+    change (↑(B x ((c • μ) s)) : Completion G) = c • (B x (μ s) : Completion G)
+    rw [_root_.smul_apply, _root_.map_smul, Completion.coe_smul]
+  refine ⟨hμ.integrable.of_measure_le_smul enorm_ne_top h, ?_⟩
+  rw [← completedAlong_apply enorm_ne_top h hμ.integrable, he, _root_.smul_apply,
+    hμ.completedToL1_eq, Completion.coe_smul]
+
+theorem neg_vectorMeasure (hμ : μ.HasIntegral f B v) : (-μ).HasIntegral f B (-v) := by
+  simpa only [neg_one_smul] using (smul_vectorMeasure hμ (-1))
+
+theorem sub_vectorMeasure (hμ : μ.HasIntegral f B v) (hν : ν.HasIntegral f B w) :
+    (μ - ν).HasIntegral f B (v - w) := by
+  simpa only [sub_eq_add_neg] using (add_vectorMeasure hμ (neg_vectorMeasure hν))
+
+end HasIntegral
+
+theorem integral_add_vectorMeasure (hμ : μ.IntegralExists f B) (hν : ν.IntegralExists f B) :
+    (μ + ν).integral f B
+      (HasIntegral.add_vectorMeasure hμ.choose_spec hν.choose_spec).integralExists =
+      μ.integral f B hμ + ν.integral f B hν :=
+  (integral_eq_iff _).mpr
+    (HasIntegral.add_vectorMeasure (hasIntegral_integral hμ) (hasIntegral_integral hν))
+
+theorem integral_sub_vectorMeasure (hμ : μ.IntegralExists f B) (hν : ν.IntegralExists f B) :
+    (μ - ν).integral f B
+      (HasIntegral.sub_vectorMeasure hμ.choose_spec hν.choose_spec).integralExists =
+      μ.integral f B hμ - ν.integral f B hν :=
+  (integral_eq_iff _).mpr
+    (HasIntegral.sub_vectorMeasure (hasIntegral_integral hμ) (hasIntegral_integral hν))
+
+@[integral_simps]
+theorem integral_neg_vectorMeasure (hμ : μ.IntegralExists f B) :
+    (-μ).integral f B (HasIntegral.neg_vectorMeasure hμ.choose_spec).integralExists =
+      -μ.integral f B hμ :=
+  (integral_eq_iff _).mpr (HasIntegral.neg_vectorMeasure (hasIntegral_integral hμ))
+
+@[simp]
+theorem integral_smul_vectorMeasure (hμ : μ.IntegralExists f B) (c : ℝ) :
+    (c • μ).integral f B (HasIntegral.smul_vectorMeasure hμ.choose_spec c).integralExists =
+      c • μ.integral f B hμ :=
+  (integral_eq_iff _).mpr (HasIntegral.smul_vectorMeasure (hasIntegral_integral hμ) c)
+
+@[simp]
+theorem integral_smul_nnreal_vectorMeasure (hμ : μ.IntegralExists f B) (c : ℝ≥0) :
+    (c • μ).integral f B (HasIntegral.smul_vectorMeasure hμ.choose_spec c).integralExists =
+      c • μ.integral f B hμ :=
+  integral_smul_vectorMeasure hμ (c : ℝ)
+
+theorem HasIntegral.finsetSum_vectorMeasure {s : Finset ι} {u : ι → VectorMeasure X F} {z : ι → G}
+    (h : ∀ i ∈ s, (u i).HasIntegral f B (z i)) :
+    (∑ i ∈ s, u i).HasIntegral f B (∑ i ∈ s, z i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp only [Finset.sum_empty]; exact HasIntegral.zero_vectorMeasure
+  | @insert i s hi ih =>
+    rw [Finset.sum_insert hi, Finset.sum_insert hi]
+    exact HasIntegral.add_vectorMeasure (h i (Finset.mem_insert_self _ _))
+      (ih fun j hj ↦ h j (Finset.mem_insert_of_mem hj))
+
+theorem hasIntegral_finsetSum_vectorMeasure {u : ι → VectorMeasure X F} {s : Finset ι}
+    (h : ∀ i ∈ s, (u i).IntegralExists f B) :
+    (∑ i ∈ s, u i).HasIntegral f B (∑ i ∈ s.attach, (u i.1).integral f B (h i.1 i.2)) := by
+  simpa only [Finset.sum_attach] using HasIntegral.finsetSum_vectorMeasure (s := s.attach)
+    (u := fun i ↦ u i.1) (z := fun i ↦ (u i.1).integral f B (h i.1 i.2))
+    (fun i _ ↦ hasIntegral_integral (h i.1 i.2))
+
+theorem integral_finsetSum_vectorMeasure {u : ι → VectorMeasure X F} {s : Finset ι}
+    (h : ∀ i ∈ s, (u i).IntegralExists f B) :
+    (∑ i ∈ s, u i).integral f B (hasIntegral_finsetSum_vectorMeasure h).integralExists =
+      ∑ i ∈ s.attach, (u i.1).integral f B (h i.1 i.2) :=
+  (integral_eq_iff _).mpr (hasIntegral_finsetSum_vectorMeasure h)
+
+namespace HasIntegral
+
+theorem zero_cbm (hf : μ.Integrable f) :
+    μ.HasIntegral f (0 : E →L[ℝ] F →L[ℝ] G) 0 := by
+  have he : (μ.dominated (0 : E →L[ℝ] F →L[ℝ] G)).completedToL1 = 0 := by
+    apply eq_on_indicators
+    intro s x
+    rw [Measure.FiniteEvent.Dominated.completedToL1_indicatorConstLp]
+    simp
+  refine ⟨hf, ?_⟩
+  rw [he, Completion.coe_zero]
+  rfl
+
+theorem add_cbm (hB : μ.HasIntegral f B v) (hC : μ.HasIntegral f C w) :
+    μ.HasIntegral f (B + C) (v + w) := by
+  have he : (μ.dominated (B + C)).completedToL1 =
+      (μ.dominated B).completedToL1 + (μ.dominated C).completedToL1 := by
+    apply eq_on_indicators
+    intro s x
+    simp only [_root_.add_apply,
+      Measure.FiniteEvent.Dominated.completedToL1_indicatorConstLp, transpose_add_cbm,
+      _root_.add_apply, Completion.coe_add]
+  refine ⟨hB.integrable, ?_⟩
+  rw [he, _root_.add_apply, hB.completedToL1_eq, hC.completedToL1_eq, Completion.coe_add]
+
+theorem neg_cbm (hB : μ.HasIntegral f B v) : μ.HasIntegral f (-B) (-v) := by
+  have he : (μ.dominated (-B)).completedToL1 = -(μ.dominated B).completedToL1 := by
+    apply eq_on_indicators
+    intro s x
+    simp only [_root_.neg_apply,
+      Measure.FiniteEvent.Dominated.completedToL1_indicatorConstLp, transpose_neg_cbm,
+      _root_.neg_apply, Completion.coe_neg]
+  refine ⟨hB.integrable, ?_⟩
+  rw [he, _root_.neg_apply, hB.completedToL1_eq, Completion.coe_neg]
+
+theorem sub_cbm (hB : μ.HasIntegral f B v) (hC : μ.HasIntegral f C w) :
+    μ.HasIntegral f (B - C) (v - w) := by
+  simpa only [sub_eq_add_neg] using add_cbm hB (neg_cbm hC)
+
+end HasIntegral
+
+@[simp]
+theorem integral_zero_cbm (hf : μ.Integrable f) :
+    μ.integral f (0 : E →L[ℝ] F →L[ℝ] G) (HasIntegral.zero_cbm hf).integralExists = 0 :=
+  (integral_eq_iff _).mpr (HasIntegral.zero_cbm hf)
+
+theorem integral_add_cbm (hB : μ.IntegralExists f B) (hC : μ.IntegralExists f C) :
+    μ.integral f (B + C) (HasIntegral.add_cbm hB.choose_spec hC.choose_spec).integralExists =
+      μ.integral f B hB + μ.integral f C hC :=
+  (integral_eq_iff _).mpr (HasIntegral.add_cbm (hasIntegral_integral hB) (hasIntegral_integral hC))
+
+@[integral_simps]
+theorem integral_neg_cbm (hB : μ.IntegralExists f B) :
+    μ.integral f (-B) (HasIntegral.neg_cbm hB.choose_spec).integralExists = -μ.integral f B hB :=
+  (integral_eq_iff _).mpr (HasIntegral.neg_cbm (hasIntegral_integral hB))
+
+theorem integral_sub_cbm (hB : μ.IntegralExists f B) (hC : μ.IntegralExists f C) :
+    μ.integral f (B - C) (HasIntegral.sub_cbm hB.choose_spec hC.choose_spec).integralExists =
+      μ.integral f B hB - μ.integral f C hC :=
+  (integral_eq_iff _).mpr (HasIntegral.sub_cbm (hasIntegral_integral hB) (hasIntegral_integral hC))
+
+theorem HasIntegral.finsetSum_cbm {s : Finset ι} {u : ι → E →L[ℝ] F →L[ℝ] G} {z : ι → G}
+    (hf : μ.Integrable f) (h : ∀ i ∈ s, μ.HasIntegral f (u i) (z i)) :
+    μ.HasIntegral f (∑ i ∈ s, u i) (∑ i ∈ s, z i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp only [Finset.sum_empty]; exact HasIntegral.zero_cbm hf
+  | @insert i s hi ih =>
+    rw [Finset.sum_insert hi, Finset.sum_insert hi]
+    exact HasIntegral.add_cbm (h i (Finset.mem_insert_self _ _))
+      (ih fun j hj ↦ h j (Finset.mem_insert_of_mem hj))
+
+theorem hasIntegral_finsetSum_cbm {u : ι → E →L[ℝ] F →L[ℝ] G} {s : Finset ι}
+    (hf : μ.Integrable f) (h : ∀ i ∈ s, μ.IntegralExists f (u i)) :
+    μ.HasIntegral f (∑ i ∈ s, u i) (∑ i ∈ s.attach, μ.integral f (u i.1) (h i.1 i.2)) := by
+  simpa only [Finset.sum_attach] using HasIntegral.finsetSum_cbm (s := s.attach)
+    (u := fun i ↦ u i.1) (z := fun i ↦ μ.integral f (u i.1) (h i.1 i.2))
+    hf (fun i _ ↦ hasIntegral_integral (h i.1 i.2))
+
+theorem integral_finsetSum_cbm {u : ι → E →L[ℝ] F →L[ℝ] G} {s : Finset ι}
+    (hf : μ.Integrable f) (h : ∀ i ∈ s, μ.IntegralExists f (u i)) :
+    μ.integral f (∑ i ∈ s, u i) (hasIntegral_finsetSum_cbm hf h).integralExists =
+      ∑ i ∈ s.attach, μ.integral f (u i.1) (h i.1 i.2) :=
+  (integral_eq_iff _).mpr (hasIntegral_finsetSum_cbm hf h)
+
+theorem HasIntegral.norm_le_lintegral_norm (h : μ.HasIntegral f B v) :
+    ‖v‖ ≤ ‖B‖ * ENNReal.toReal (∫⁻ a, ENNReal.ofReal ‖f a‖ ∂μ.variation) := by
+  have h' := h.norm_le (norm_nonneg B)
+  rw [Integrable.norm_toL1_eq_lintegral_norm] at h'
+  exact h'
+
+theorem norm_integral_le_lintegral_norm (hf : μ.IntegralExists f B) :
+    ‖μ.integral f B hf‖ ≤ ‖B‖ * ENNReal.toReal (∫⁻ a, ENNReal.ofReal ‖f a‖ ∂μ.variation) :=
+  HasIntegral.norm_le_lintegral_norm (hasIntegral_integral hf)
+
+theorem norm_integral_le_integral_norm (hf : μ.IntegralExists f B) :
+    ‖μ.integral f B hf‖ ≤ ‖B‖ * ∫ a, ‖f a‖ ∂μ.variation := by
+  rw [integral_eq_lintegral_of_nonneg_ae (Eventually.of_forall fun a ↦ norm_nonneg _)
+    hf.integrable.aestronglyMeasurable.norm]
+  exact norm_integral_le_lintegral_norm hf
+
+theorem enorm_integral_le_lintegral_enorm (hf : μ.IntegralExists f B) :
+    ‖μ.integral f B hf‖ₑ ≤ ‖B‖ₑ * ∫⁻ a, ‖f a‖ₑ ∂μ.variation := by
+  apply (ENNReal.toReal_le_toReal enorm_ne_top
+    (ENNReal.mul_ne_top enorm_ne_top hf.integrable.hasFiniteIntegral.ne)).mp
+  rw [toReal_enorm, ENNReal.toReal_mul, toReal_enorm]
+  simpa only [ofReal_norm] using norm_integral_le_lintegral_norm hf
+
+theorem dist_integral_le_lintegral_edist (hf : μ.IntegralExists f B)
+    (hg : μ.IntegralExists g B) :
+    dist (μ.integral f B hf) (μ.integral g B hg) ≤
       ‖B‖ * (∫⁻ a, edist (f a) (g a) ∂μ.variation).toReal := by
-  grw [dist_eq_norm, ← integral_sub hf hg, norm_integral_le_lintegral_norm]
-  simp [edist_eq_enorm_sub]
+  rw [dist_eq_norm, ← integral_sub hf hg]
+  simpa only [edist_eq_enorm_sub, Pi.sub_apply, ofReal_norm] using
+    norm_integral_le_lintegral_norm (hf.choose_spec.sub hg.choose_spec).integralExists
 
-theorem edist_integral_le_lintegral_edist (hf : μ.Integrable f) (hg : μ.Integrable g) :
-    edist (∫ᵛ a, f a ∂[B; μ]) (∫ᵛ a, g a ∂[B; μ]) ≤
+theorem edist_integral_le_lintegral_edist (hf : μ.IntegralExists f B)
+    (hg : μ.IntegralExists g B) :
+    edist (μ.integral f B hf) (μ.integral g B hg) ≤
       ‖B‖ₑ * ∫⁻ a, edist (f a) (g a) ∂μ.variation := by
   rw [edist_dist]
   apply ENNReal.ofReal_le_of_le_toReal
-  grw [dist_integral_le_lintegral_edist hf hg, ENNReal.toReal_mul, toReal_enorm]
+  rw [ENNReal.toReal_mul, toReal_enorm]
+  exact dist_integral_le_lintegral_edist hf hg
 
-theorem frequently_ae_ne_zero_of_integral_ne_zero
-    (h : ∫ᵛ a, f a ∂[B; μ] ≠ 0) : ∃ᶠ a in ae μ.variation, f a ≠ 0 :=
+theorem frequently_ae_ne_zero_of_integral_ne_zero {hf : μ.IntegralExists f B}
+    (h : μ.integral f B hf ≠ 0) : ∃ᶠ a in ae μ.variation, f a ≠ 0 :=
   fun h' ↦ h (integral_eq_zero_of_ae (h'.mono fun _ ↦ not_not.mp))
 
-theorem exists_ne_zero_of_integral_ne_zero
-    (h : ∫ᵛ a, f a ∂[B; μ] ≠ 0) : ∃ a, f a ≠ 0 :=
+theorem exists_ne_zero_of_integral_ne_zero {hf : μ.IntegralExists f B}
+    (h : μ.integral f B hf ≠ 0) : ∃ a, f a ≠ 0 :=
   (frequently_ae_ne_zero_of_integral_ne_zero h).exists
 
-@[simp] lemma integral_toSignedMeasure {μ : Measure X} [IsFiniteMeasure μ] {f : X → G} :
-    ∫ᵛ x, f x ∂<•μ.toSignedMeasure = ∫ x, f x ∂μ := by
-  rcases subsingleton_or_nontrivial G with h'G | h'G
-  · apply Subsingleton.elim
-  rw [integral_eq_setToFun, MeasureTheory.integral_eq_setToFun]
-  simp only [Measure.variation_toSignedMeasure]
-  apply setToFun_congr_left' _ _ (fun s hs h's ↦ ?_)
-  simp only [transpose, ContinuousLinearMap.flip_flip, mapRange_apply,
-    Measure.toSignedMeasure_apply_measurable hs, LinearMap.toAddMonoidHom_coe,
-    ContinuousLinearMap.coe_coe, weightedSMul]
-  rfl
+theorem transpose_dominated (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G) :
+    Measure.FiniteEvent.Dominated
+      (fun s : (μ.transpose B).variation.FiniteEvent ↦ μ.transpose B s) 1 := by
+  refine ⟨fun s t h ↦ VectorMeasure.of_union h s.measurableSet t.measurableSet, fun s ↦ ?_⟩
+  rw [one_mul]
+  exact norm_measure_le_variation s.measure_ne_top
 
-@[simp]
-theorem integral_dirac' [SigmaAlgebra X] [CompleteSpace G] {a : X} {v : F}
-    (hfm : StronglyMeasurable f) :
-    ∫ᵛ x, f x ∂[B; VectorMeasure.dirac a v] = B (f a) v := by
-  borelize E
-  have : IsFiniteMeasure ((dirac a v).transpose B).variation := by
-    have : ‖B.flip v‖ₑ • Measure.dirac a = ‖B.flip v‖₊ • Measure.dirac a := rfl
-    simp only [transpose_dirac, variation_dirac, this]
-    infer_instance
-  calc
-    ∫ᵛ x, f x ∂[B; VectorMeasure.dirac a v] = ∫ᵛ _, f a ∂[B; VectorMeasure.dirac a v] := by
-      apply integral_congr_ae
-      simp only [variation_dirac]
-      exact Measure.ae_smul_measure (ae_eq_dirac' hfm.measurable) _
-    _ = B (f a) v := by simp
+private theorem hasIntegral_of_le_smul {ρ σ : Measure X}
+    {T : ρ.FiniteEvent → E →L[ℝ] G} {U : σ.FiniteEvent → E →L[ℝ] G} {c d : ℝ} {r : ℝ≥0∞}
+    (hT : Measure.FiniteEvent.Dominated T c) (hU : Measure.FiniteEvent.Dominated U d)
+    (hr : r ≠ ∞) (hle : σ ≤ r • ρ) (he : ∀ s : ρ.FiniteEvent,
+      T s = U ((s.smulMeasure hr).ofLE hle))
+    (h : hT.HasIntegral f v) : hU.HasIntegral f v := by
+  have hL : hT.completedToL1 = hU.completedToL1.comp (toL1OfLE hr hle) := by
+    apply eq_on_indicators
+    intro s x
+    rw [hT.completedToL1_indicatorConstLp, he, ContinuousLinearMap.comp_apply,
+      toL1OfLE_indicatorConstLp]
+    exact (hU.completedToL1_indicatorConstLp ((s.smulMeasure hr).ofLE hle) x).symm
+  refine ⟨h.integrable.of_measure_le_smul hr hle, ?_⟩
+  rw [← toL1OfLE_toL1 hr hle h.integrable, ← ContinuousLinearMap.comp_apply, ← hL]
+  exact h.completedToL1_eq
 
-@[simp]
-theorem integral_dirac [SigmaAlgebra X] [MeasurableSingletonClass X] [CompleteSpace G]
-    {a : X} {v : F} :
-    ∫ᵛ x, f x ∂[B; VectorMeasure.dirac a v] = B (f a) v := by
-  have : IsFiniteMeasure ((dirac a v).transpose B).variation := by
-    have : ‖B.flip v‖ₑ • Measure.dirac a = ‖B.flip v‖₊ • Measure.dirac a := rfl
-    simp only [transpose_dirac, variation_dirac, this]
-    infer_instance
-  calc
-    ∫ᵛ x, f x ∂[B; VectorMeasure.dirac a v] = ∫ᵛ _, f a ∂[B; VectorMeasure.dirac a v] := by
-      apply integral_congr_ae
-      simp only [variation_dirac]
-      exact Measure.ae_smul_measure (ae_eq_dirac f) _
-    _ = B (f a) v := by simp
+private theorem hasIntegral_change_variation {ρ σ : Measure X} {k : ℝ≥0}
+    (η : VectorMeasure X (E →L[ℝ] G)) {c : ℝ}
+    (hT : Measure.FiniteEvent.Dominated (fun s : ρ.FiniteEvent ↦ η s) c)
+    (hU : Measure.FiniteEvent.Dominated (fun s : σ.FiniteEvent ↦ η s) 1)
+    (hle : σ ≤ k • ρ) (h : hT.HasIntegral f v) : hU.HasIntegral f v := by
+  have h' : σ ≤ (k : ℝ≥0∞) • ρ := by rwa [Measure.coe_nnreal_smul]
+  exact hasIntegral_of_le_smul hT hU ENNReal.coe_ne_top h' (fun _ ↦ rfl) h
 
-theorem integral_unique [Unique X] [CompleteSpace G] :
-    ∫ᵛ x, f x ∂[B; μ] = B (f default) (μ univ) :=
-  calc
-    ∫ᵛ x, f x ∂[B; μ] = ∫ᵛ _, f default ∂[B; μ] := by congr with x; congr; exact Unique.uniq _ x
-    _ = B (f default) (μ univ) := by rw [integral_const]
+/-- Changing the controlling measure preserves a previously certified integral. -/
+theorem HasIntegral.transpose (h : μ.HasIntegral f B v) :
+    (transpose_dominated μ B).HasIntegral f v :=
+  hasIntegral_change_variation (μ.transpose B) (μ.dominated B) (transpose_dominated μ B)
+    (variation_transpose_le μ B) h
 
-/-- If `F i → f` in `L1`, then `∫ᵛ x, F i x ∂[B; μ] → ∫ᵛ x, f x ∂[B; μ]`. -/
-theorem tendsto_integral_of_L1 {ι} (f : X → E)
-    (hfi : AEStronglyMeasurable f μ.variation) {F : ι → X → E}
-    {l : Filter ι} (hFi : ∀ᶠ i in l, μ.Integrable (F i))
-    (hF : Tendsto (fun i ↦ ∫⁻ x, ‖F i x - f x‖ₑ ∂μ.variation) l (𝓝 0)) :
-    Tendsto (fun i ↦ ∫ᵛ x, F i x ∂[B; μ]) l (𝓝 <| ∫ᵛ x, f x ∂[B; μ]) :=
-  tendsto_setToFun_of_L1 _ f hfi hFi hF
-
-/-- If `F i → f` in `L1`, then `∫ᵛ x, F i x ∂[B; μ] → ∫ᵛ x, f x ∂[B; μ]`. -/
-lemma tendsto_integral_of_L1' {ι} (f : X → E)
-    (hfi : AEStronglyMeasurable f μ.variation) {F : ι → X → E}
-    {l : Filter ι} (hFi : ∀ᶠ i in l, μ.Integrable (F i))
-    (hF : Tendsto (fun i ↦ eLpNorm (F i - f) 1 μ.variation) l (𝓝 0)) :
-    Tendsto (fun i ↦ ∫ᵛ x, F i x ∂[B; μ]) l (𝓝 (∫ᵛ x, f x ∂[B; μ])) := by
-  refine tendsto_integral_of_L1 f hfi hFi ?_
-  simp_rw [eLpNorm_one_eq_lintegral_enorm, Pi.sub_apply] at hF
-  exact hF
-
-variable {Y : Type*} [TopologicalSpace Y] [FirstCountableTopology Y]
-
-theorem continuousWithinAt_of_dominated {F : Y → X → E} {x₀ : Y} {bound : X → ℝ} {s : Set Y}
-    (hF_meas : ∀ᶠ x in 𝓝[s] x₀, AEStronglyMeasurable (F x) μ.variation)
-    (h_bound : ∀ᶠ x in 𝓝[s] x₀, ∀ᵐ a ∂μ.variation, ‖F x a‖ ≤ bound a)
-    (bound_integrable : Integrable bound μ.variation)
-    (h_cont : ∀ᵐ a ∂μ.variation, ContinuousWithinAt (fun x ↦ F x a) s x₀) :
-    ContinuousWithinAt (fun x ↦ ∫ᵛ a, F x a ∂[B; μ]) s x₀ :=
-  continuousWithinAt_setToFun_of_dominated _ hF_meas h_bound bound_integrable h_cont
-
-theorem continuousAt_of_dominated {F : Y → X → E} {x₀ : Y} {bound : X → ℝ}
-    (hF_meas : ∀ᶠ x in 𝓝 x₀, AEStronglyMeasurable (F x) μ.variation)
-    (h_bound : ∀ᶠ x in 𝓝 x₀, ∀ᵐ a ∂μ.variation, ‖F x a‖ ≤ bound a)
-    (bound_integrable : Integrable bound μ.variation)
-    (h_cont : ∀ᵐ a ∂μ.variation, ContinuousAt (fun x ↦ F x a) x₀) :
-    ContinuousAt (fun x ↦ ∫ᵛ a, F x a ∂[B; μ]) x₀ :=
-  continuousAt_setToFun_of_dominated _ hF_meas h_bound bound_integrable h_cont
-
-theorem continuousOn_of_dominated {F : Y → X → E} {bound : X → ℝ} {s : Set Y}
-    (hF_meas : ∀ x ∈ s, AEStronglyMeasurable (F x) μ.variation)
-    (h_bound : ∀ x ∈ s, ∀ᵐ a ∂μ.variation, ‖F x a‖ ≤ bound a)
-    (bound_integrable : Integrable bound μ.variation)
-    (h_cont : ∀ᵐ a ∂μ.variation, ContinuousOn (fun x ↦ F x a) s) :
-    ContinuousOn (fun x ↦ ∫ᵛ a, F x a ∂[B; μ]) s :=
-  continuousOn_setToFun_of_dominated _ hF_meas h_bound bound_integrable h_cont
-
-theorem continuous_of_dominated {F : Y → X → E} {bound : X → ℝ}
-    (hF_meas : ∀ x, AEStronglyMeasurable (F x) μ.variation)
-    (h_bound : ∀ x, ∀ᵐ a ∂μ.variation, ‖F x a‖ ≤ bound a)
-    (bound_integrable : Integrable bound μ.variation)
-    (h_cont : ∀ᵐ a ∂μ.variation, Continuous fun x ↦ F x a) :
-    Continuous fun x ↦ ∫ᵛ a, F x a ∂[B; μ] :=
-  continuous_setToFun_of_dominated _ hF_meas h_bound bound_integrable h_cont
+theorem enorm_integral_le_lintegral_enorm_transpose (hf : μ.IntegralExists f B) :
+    ‖μ.integral f B hf‖ₑ ≤ ∫⁻ x, ‖f x‖ₑ ∂(μ.transpose B).variation := by
+  have h := HasIntegral.transpose (hasIntegral_integral hf)
+  apply (ENNReal.toReal_le_toReal enorm_ne_top h.integrable.hasFiniteIntegral.ne).mp
+  have hb := h.norm_le zero_le_one
+  rw [one_mul, Integrable.norm_toL1_eq_lintegral_enorm] at hb
+  rw [toReal_enorm]
+  exact hb
 
 theorem norm_integral_le_of_norm_le_const [IsFiniteMeasure μ.variation]
-    {C : ℝ} (h : ∀ᵐ x ∂μ.variation, ‖f x‖ ≤ C) :
-    ‖∫ᵛ x, f x ∂[B; μ]‖ ≤ C * ‖B‖ * μ.variation.real univ := calc
-  ‖∫ᵛ x, f x ∂[B; μ]‖
+    {C : ℝ} (h : ∀ᵐ x ∂μ.variation, ‖f x‖ ≤ C)
+    (hf : μ.IntegralExists f B) :
+    ‖μ.integral f B hf‖ ≤ C * ‖B‖ * μ.variation.real univ := calc
+  ‖μ.integral f B hf‖
   _ ≤ ‖B‖ * (∫⁻ a, ENNReal.ofReal ‖f a‖ ∂μ.variation).toReal :=
-    norm_integral_le_lintegral_norm
+    norm_integral_le_lintegral_norm hf
   _ ≤ ‖B‖ * (∫⁻ a, ENNReal.ofReal C ∂μ.variation).toReal := by
     gcongr 1
     apply ENNReal.toReal_mono
@@ -795,20 +1005,21 @@ theorem norm_integral_le_of_norm_le_const [IsFiniteMeasure μ.variation]
   _ = C * ‖B‖ * μ.variation.real univ := by ring
 
 theorem enorm_integral_le_of_enorm_le_const
-    {C : ℝ≥0∞} (h : ∀ᵐ x ∂μ.variation, ‖f x‖ₑ ≤ C) :
-    ‖∫ᵛ x, f x ∂[B; μ]‖ₑ ≤ C * ‖B‖ₑ * μ.variation univ := by
-  apply enorm_integral_le_lintegral_enorm.trans
+    {C : ℝ≥0∞} (h : ∀ᵐ x ∂μ.variation, ‖f x‖ₑ ≤ C)
+    (hf : μ.IntegralExists f B) :
+    ‖μ.integral f B hf‖ₑ ≤ C * ‖B‖ₑ * μ.variation univ := by
+  apply (enorm_integral_le_lintegral_enorm hf).trans
   rw [mul_comm C, mul_assoc]
   gcongr
   exact (lintegral_mono_ae h).trans (by simp)
 
 theorem nndist_integral_add_vectorMeasure_le_lintegral
-    (h₁ : μ.Integrable f) (h₂ : ν.Integrable f) :
-    (nndist (∫ᵛ x, f x ∂[B; μ]) (∫ᵛ x, f x ∂[B; (μ + ν)]) : ℝ≥0∞) ≤
+    (h₁ : μ.IntegralExists f B) (h₂ : ν.IntegralExists f B) :
+    (nndist (μ.integral f B h₁) ((μ + ν).integral f B
+      (HasIntegral.add_vectorMeasure h₁.choose_spec h₂.choose_spec).integralExists) : ℝ≥0∞) ≤
       ‖B‖ₑ * ∫⁻ x, ‖f x‖ₑ ∂ν.variation := by
   rw [integral_add_vectorMeasure h₁ h₂, nndist_comm, nndist_eq_nnnorm, add_sub_cancel_left]
-  exact enorm_integral_le_lintegral_enorm
-
+  exact enorm_integral_le_lintegral_enorm h₂
 variable {β : Type*} [SigmaAlgebra β] {φ : X → β} {a : X}
 
 lemma variation_transpose_map_le (hφ : Measurable φ) :
@@ -825,15 +1036,41 @@ theorem Integrable.map {β : Type*} [SigmaAlgebra β] {φ : X → β}
   apply ((integrable_map_measure hφ.aemeasurable hfm).2 h).mono_measure
   apply variation_map_le hφ
 
-set_option backward.isDefEq.respectTransparency.types false in
+theorem HasIntegral.map {β : Type*} [SigmaAlgebra β] {φ : X → β} {f : β → E}
+    (h : μ.HasIntegral (f ∘ φ) B v) (hφ : Measurable φ)
+    (hfm : AEStronglyMeasurable f (μ.variation.map φ hφ.aemeasurable)) :
+    (μ.map φ).HasIntegral f B v := by
+  let ρ := μ.variation.map φ hφ.aemeasurable
+  have hm : MeasurePreserving φ μ.variation ρ := ⟨hφ, rfl⟩
+  have hρ : (μ.map φ).variation ≤ (1 : ℝ≥0∞) • ρ := by
+    rw [one_smul]
+    exact variation_map_le hφ
+  let P : (β →₁[ρ] E) →L[ℝ] X →₁[μ.variation] E :=
+    (Lp.compMeasurePreservingₗᵢ ℝ φ hm).toContinuousLinearMap
+  have he : completedAlong (μ.map φ) B ENNReal.one_ne_top hρ =
+      (μ.dominated B).completedToL1.comp P := by
+    apply eq_on_indicators
+    intro s x
+    rw [completedAlong_indicator, ContinuousLinearMap.comp_apply, VectorMeasure.map_apply _ hφ
+      s.measurableSet]
+    let t : μ.variation.FiniteEvent := .ofSet (φ ⁻¹' (s : Set β))
+      (s.measurableSet.preimage hφ) (by
+        rw [hm.measure_preimage s.measurableSet.nullMeasurableSet]
+        exact s.measure_ne_top)
+    exact ((μ.dominated B).completedToL1_indicatorConstLp t x).symm
+  have hi : MeasureTheory.Integrable f ρ :=
+    (integrable_map_measure hφ.aemeasurable hfm).mpr h.integrable
+  refine ⟨hi.of_measure_le_smul ENNReal.one_ne_top hρ, ?_⟩
+  rw [← completedAlong_apply ENNReal.one_ne_top hρ hi, he, ContinuousLinearMap.comp_apply]
+  exact h.completedToL1_eq
+
 theorem integral_map {β : Type*} [SigmaAlgebra β]
     {φ : X → β} (hφ : Measurable φ) {f : β → E}
     (hfm : AEStronglyMeasurable f (μ.variation.map φ hφ.aemeasurable))
-    (hfi' : μ.Integrable (f ∘ φ)) :
-    ∫ᵛ y, f y ∂[B; μ.map φ] = ∫ᵛ x, f (φ x) ∂[B; μ] := by
-  apply setToFun_of_le_map _ _ hfi' hφ hfm (variation_map_le hφ)
-  intro s x hs
-  simp [hs, VectorMeasure.map, transpose, hφ]
+    (hf : μ.IntegralExists (f ∘ φ) B) :
+    (μ.map φ).integral f B (HasIntegral.map hf.choose_spec hφ hfm).integralExists =
+      μ.integral (f ∘ φ) B hf :=
+  (integral_eq_iff _).mpr (HasIntegral.map (hasIntegral_integral hf) hφ hfm)
 
 theorem _root_.MeasurableEmbedding.variation_transpose_map (hφ : MeasurableEmbedding φ) :
     ((μ.map φ).transpose B).variation =
@@ -847,82 +1084,202 @@ theorem _root_.MeasurableEmbedding.integrable_map_vectorMeasure
   simp_rw [VectorMeasure.Integrable, ← hφ.integrable_map_iff, hφ.variation_map]
 
 theorem _root_.MeasurableEmbedding.integral_map_vectorMeasure
-    (hφ : MeasurableEmbedding φ) {f : β → E} :
-    ∫ᵛ y, f y ∂[B; μ.map φ] = ∫ᵛ x, f (φ x) ∂[B; μ] := by
-  by_cases hfm : AEStronglyMeasurable f
-      (μ.variation.map φ hφ.measurable.aemeasurable)
-  · by_cases h'fm : μ.Integrable (f ∘ φ)
-    · apply integral_map hφ.measurable hfm h'fm
-    · rw [integral_undef, integral_undef]
-      · exact h'fm
-      · rwa [hφ.integrable_map_vectorMeasure]
-  · rw [integral_non_aestronglyMeasurable, integral_non_aestronglyMeasurable]
-    · rwa [hφ.aestronglyMeasurable_map_iff] at hfm
-    · rwa [hφ.variation_map]
+    (hφ : MeasurableEmbedding φ) {f : β → E} (hf : μ.IntegralExists (f ∘ φ) B) :
+    (μ.map φ).integral f B (HasIntegral.map hf.choose_spec hφ.measurable
+      (hφ.aestronglyMeasurable_map_iff.mpr hf.integrable.aestronglyMeasurable)).integralExists =
+      μ.integral (f ∘ φ) B hf :=
+  integral_map hφ.measurable
+    (hφ.aestronglyMeasurable_map_iff.mpr hf.integrable.aestronglyMeasurable) hf
 
 theorem _root_.Topology.IsClosedEmbedding.integral_map_vectorMeasure
     [TopologicalSpace X] [BorelSpace X]
     [TopologicalSpace β] [BorelSpace β] (hφ : IsClosedEmbedding φ)
-    {f : β → E} : ∫ᵛ y, f y ∂[B; μ.map φ] = ∫ᵛ x, f (φ x) ∂[B; μ] :=
-  hφ.measurableEmbedding.integral_map_vectorMeasure
+    {f : β → E} (hf : μ.IntegralExists (f ∘ φ) B) :
+    (μ.map φ).integral f B (HasIntegral.map hf.choose_spec hφ.measurableEmbedding.measurable
+      (hφ.measurableEmbedding.aestronglyMeasurable_map_iff.mpr
+        hf.integrable.aestronglyMeasurable)).integralExists = μ.integral (f ∘ φ) B hf :=
+  hφ.measurableEmbedding.integral_map_vectorMeasure hf
 
-theorem integral_map_equiv {β} [SigmaAlgebra β] (e : X ≃ᵐ β) (f : β → E) :
-    ∫ᵛ y, f y ∂[B; μ.map e] = ∫ᵛ x, f (e x) ∂[B; μ] :=
-  e.measurableEmbedding.integral_map_vectorMeasure
+theorem integral_map_equiv (e : X ≃ᵐ β) (f : β → E) (hf : μ.IntegralExists (f ∘ e) B) :
+    (μ.map e).integral f B (HasIntegral.map hf.choose_spec e.measurable
+      (e.measurableEmbedding.aestronglyMeasurable_map_iff.mpr
+        hf.integrable.aestronglyMeasurable)).integralExists = μ.integral (f ∘ e) B hf :=
+  e.measurableEmbedding.integral_map_vectorMeasure hf
 
-/-- **Lebesgue dominated convergence theorem** provides sufficient conditions under which almost
-  everywhere convergence of a sequence of functions implies the convergence of their integrals.
-  We could weaken the condition `bound_integrable` to require
-  `HasFiniteIntegral bound μ.variation` instead (i.e. not requiring that `bound` is
-  measurable), but in all applications proving integrability is easier. -/
-theorem tendsto_integral_of_dominated_convergence {F : ℕ → X → E} {f : X → E} (bound : X → ℝ)
-    (F_measurable : ∀ n, AEStronglyMeasurable (F n) μ.variation)
-    (bound_integrable : Integrable bound μ.variation)
-    (h_bound : ∀ n, ∀ᵐ a ∂μ.variation, ‖F n a‖ ≤ bound a)
-    (h_lim : ∀ᵐ a ∂μ.variation, Tendsto (fun n ↦ F n a) atTop (𝓝 (f a))) :
-    Tendsto (fun n ↦ ∫ᵛ a, F n a ∂[B; μ]) atTop (𝓝 <| ∫ᵛ a, f a ∂[B; μ]) :=
-  tendsto_setToFun_of_dominated_convergence _ bound F_measurable bound_integrable h_bound h_lim
+theorem HasIntegral.tendsto_of_L1 {l : Filter ι} {u : ι → X → E} {z : ι → G}
+    (h : μ.HasIntegral f B v) (hu : ∀ i, μ.HasIntegral (u i) B (z i))
+    (ht : Tendsto (fun i ↦ ∫⁻ x, ‖u i x - f x‖ₑ ∂μ.variation) l (𝓝 0)) :
+    Tendsto z l (𝓝 v) := by
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  have h₀ : Tendsto (fun i ↦ ‖B‖ * (∫⁻ x, ‖u i x - f x‖ₑ ∂μ.variation).toReal) l (𝓝 0) := by
+    simpa using ((ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp ht).const_mul ‖B‖
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h₀
+    (fun i ↦ norm_nonneg _) fun i ↦ ?_
+  simpa only [Pi.sub_apply, ofReal_norm] using
+    HasIntegral.norm_le_lintegral_norm ((hu i).sub h)
 
-/-- Lebesgue dominated convergence theorem for filters with a countable basis -/
+theorem tendsto_integral_of_L1 {l : Filter ι} {u : ι → X → E}
+    (hf : μ.IntegralExists f B) (hu : ∀ i, μ.IntegralExists (u i) B)
+    (ht : Tendsto (fun i ↦ ∫⁻ x, ‖u i x - f x‖ₑ ∂μ.variation) l (𝓝 0)) :
+    Tendsto (fun i ↦ μ.integral (u i) B (hu i)) l (𝓝 (μ.integral f B hf)) :=
+  HasIntegral.tendsto_of_L1 (hasIntegral_integral hf) (fun i ↦ hasIntegral_integral (hu i)) ht
+
+theorem tendsto_integral_of_L1' {l : Filter ι} {u : ι → X → E}
+    (hf : μ.IntegralExists f B) (hu : ∀ i, μ.IntegralExists (u i) B)
+    (ht : Tendsto (fun i ↦ eLpNorm (u i - f) 1 μ.variation) l (𝓝 0)) :
+    Tendsto (fun i ↦ μ.integral (u i) B (hu i)) l (𝓝 (μ.integral f B hf)) := by
+  apply tendsto_integral_of_L1 hf hu
+  simpa only [eLpNorm_one_eq_lintegral_enorm, Pi.sub_apply] using ht
+
+/-- Dominated convergence holds in an incomplete target when the given integrals exist there. -/
+theorem tendsto_integral_of_dominated_convergence {u : ℕ → X → E} (bound : X → ℝ)
+    (h_meas : ∀ n, AEStronglyMeasurable (u n) μ.variation)
+    (h_int : Integrable bound μ.variation)
+    (h_bound : ∀ n, ∀ᵐ a ∂μ.variation, ‖u n a‖ ≤ bound a)
+    (h_lim : ∀ᵐ a ∂μ.variation, Tendsto (fun n ↦ u n a) atTop (𝓝 (f a)))
+    (hu : ∀ n, μ.IntegralExists (u n) B) (hf : μ.IntegralExists f B) :
+    Tendsto (fun n ↦ μ.integral (u n) B (hu n)) atTop (𝓝 (μ.integral f B hf)) := by
+  apply tendsto_integral_of_L1 hf hu
+  simpa only [ofReal_norm] using
+    tendsto_lintegral_norm_of_dominated_convergence h_meas h_int.hasFiniteIntegral h_bound h_lim
+
+/-- Dominated convergence along a countably generated filter. -/
 theorem tendsto_integral_filter_of_dominated_convergence {l : Filter ι} [l.IsCountablyGenerated]
-    {F : ι → X → E} {f : X → E} (bound : X → ℝ)
-    (hF_meas : ∀ᶠ n in l, AEStronglyMeasurable (F n) μ.variation)
-    (h_bound : ∀ᶠ n in l, ∀ᵐ a ∂μ.variation, ‖F n a‖ ≤ bound a)
-    (bound_integrable : Integrable bound μ.variation)
-    (h_lim : ∀ᵐ a ∂μ.variation, Tendsto (fun n ↦ F n a) l (𝓝 (f a))) :
-    Tendsto (fun n ↦ ∫ᵛ a, F n a ∂[B; μ]) l (𝓝 <| ∫ᵛ a, f a ∂[B; μ]) :=
-  tendsto_setToFun_filter_of_dominated_convergence _ bound hF_meas h_bound bound_integrable h_lim
+    {u : ι → X → E} (bound : X → ℝ)
+    (h_meas : ∀ᶠ n in l, AEStronglyMeasurable (u n) μ.variation)
+    (h_bound : ∀ᶠ n in l, ∀ᵐ a ∂μ.variation, ‖u n a‖ ≤ bound a)
+    (h_int : Integrable bound μ.variation)
+    (h_lim : ∀ᵐ a ∂μ.variation, Tendsto (fun n ↦ u n a) l (𝓝 (f a)))
+    (hu : ∀ n, μ.IntegralExists (u n) B) (hf : μ.IntegralExists f B) :
+    Tendsto (fun n ↦ μ.integral (u n) B (hu n)) l (𝓝 (μ.integral f B hf)) := by
+  rw [tendsto_iff_seq_tendsto]
+  intro x hx
+  obtain ⟨k, hk⟩ := eventually_atTop.1 (hx.eventually (h_meas.and h_bound))
+  rw [← tendsto_add_atTop_iff_nat k]
+  refine tendsto_integral_of_dominated_convergence bound
+    (fun n ↦ (hk _ (self_le_add_left k n)).1) h_int
+    (fun n ↦ (hk _ (self_le_add_left k n)).2) ?_ (fun n ↦ hu (x (n + k))) hf
+  filter_upwards [h_lim] with a ha
+  exact (ha.comp hx).comp (tendsto_add_atTop_nat k)
 
-/-- Lebesgue dominated convergence theorem for series. -/
-theorem hasSum_integral_of_dominated_convergence [Countable ι] {F : ι → X → E} {f : X → E}
-    (bound : ι → X → ℝ) (hF_meas : ∀ n, AEStronglyMeasurable (F n) μ.variation)
-    (h_bound : ∀ n, ∀ᵐ a ∂μ.variation, ‖F n a‖ ≤ bound n a)
-    {Bnd : X → ℝ} (bound_sum : ∀ᵐ a ∂μ.variation, HasSum (fun n ↦ bound n a) (Bnd a))
-    (bound_integrable : Integrable Bnd μ.variation)
-    (h_lim : ∀ᵐ a ∂μ.variation, HasSum (fun n ↦ F n a) (f a)) :
-    HasSum (fun n ↦ ∫ᵛ a, F n a ∂[B; μ]) (∫ᵛ a, f a ∂[B; μ]) :=
-  hasSum_setToFun_of_dominated_convergence _ bound hF_meas h_bound bound_sum bound_integrable
-    h_lim
-
-/-- Vector integration commutes with almost everywhere sums of absolutely integrable series. -/
-theorem hasSum_integral [CompleteSpace G] [Countable ι]
-    {f : ι → X → E} (hf : ∀ i, AEStronglyMeasurable (f i) μ.variation)
-    (hf' : ∑' i, ∫⁻ a : X, ‖f i a‖ₑ ∂μ.variation ≠ ∞)
-    {g : X → E} (hg : ∀ᵐ a ∂μ.variation, HasSum (fun i ↦ f i a) (g a)) :
-    HasSum (fun i ↦ ∫ᵛ a, f i a ∂[B; μ]) (∫ᵛ a, g a ∂[B; μ]) :=
-  hasSum_setToFun _ hf hf' hg
-
-/-- Corollary of the Lebesgue dominated convergence theorem: If a sequence of functions `F n` is
-(eventually) uniformly bounded by a constant and converges (eventually) pointwise to a
-function `f`, then the integrals of `F n` with respect to a vector measure `μ` with finite
-variation converge to the integral of `f`. -/
 theorem tendsto_integral_filter_of_norm_le_const {l : Filter ι} [l.IsCountablyGenerated]
-    {F : ι → X → E} [IsFiniteMeasure μ.variation] {f : X → E}
-    (h_meas : ∀ᶠ n in l, AEStronglyMeasurable (F n) μ.variation)
-    (h_bound : ∃ C, ∀ᶠ n in l, ∀ᵐ a ∂μ.variation, ‖F n a‖ ≤ C)
-    (h_lim : ∀ᵐ a ∂μ.variation, Tendsto (fun n ↦ F n a) l (𝓝 (f a))) :
-    Tendsto (fun n ↦ ∫ᵛ a, F n a ∂[B; μ]) l (𝓝 (∫ᵛ a, f a ∂[B; μ])) :=
-  tendsto_setToFun_filter_of_norm_le_const _ h_meas h_bound h_lim
+    {u : ι → X → E} [IsFiniteMeasure μ.variation]
+    (h_meas : ∀ᶠ n in l, AEStronglyMeasurable (u n) μ.variation)
+    (h_bound : ∃ c, ∀ᶠ n in l, ∀ᵐ a ∂μ.variation, ‖u n a‖ ≤ c)
+    (h_lim : ∀ᵐ a ∂μ.variation, Tendsto (fun n ↦ u n a) l (𝓝 (f a)))
+    (hu : ∀ n, μ.IntegralExists (u n) B) (hf : μ.IntegralExists f B) :
+    Tendsto (fun n ↦ μ.integral (u n) B (hu n)) l (𝓝 (μ.integral f B hf)) := by
+  obtain ⟨c, hc⟩ := h_bound
+  exact tendsto_integral_filter_of_dominated_convergence (fun _ ↦ c) h_meas hc
+    (integrable_const c) h_lim hu hf
+
+/-- Dominated convergence for series of functions with certified pairing integrals. -/
+theorem hasSum_integral_of_dominated_convergence [Countable ι] {u : ι → X → E}
+    (bound : ι → X → ℝ)
+    (h_bound : ∀ n, ∀ᵐ a ∂μ.variation, ‖u n a‖ ≤ bound n a)
+    {b : X → ℝ} (bound_sum : ∀ᵐ a ∂μ.variation, HasSum (fun n ↦ bound n a) (b a))
+    (hb : Integrable b μ.variation)
+    (h_lim : ∀ᵐ a ∂μ.variation, HasSum (fun n ↦ u n a) (f a))
+    (hu : ∀ n, μ.IntegralExists (u n) B) (hf : μ.IntegralExists f B) :
+    HasSum (fun n ↦ μ.integral (u n) B (hu n)) (μ.integral f B hf) := by
+  have hs (s : Finset ι) : μ.HasIntegral (fun a ↦ ∑ i ∈ s, u i a) B
+      (∑ i ∈ s, μ.integral (u i) B (hu i)) := by
+    refine (HasIntegral.sum (u := u) (z := fun i ↦ μ.integral (u i) B (hu i))
+      (s := s) (fun i _ ↦ hasIntegral_integral (hu i))).congr ?_
+    exact Eventually.of_forall fun a ↦ Finset.sum_apply _ _ _
+  refine (tendsto_integral_filter_of_dominated_convergence b
+    (Eventually.of_forall fun s ↦ (hs s).integrable.aestronglyMeasurable) ?_ hb h_lim
+    (fun s ↦ (hs s).integralExists) hf).congr' ?_
+  · filter_upwards with s
+    filter_upwards [eventually_countable_forall.2 h_bound, bound_sum] with a ha has
+    exact (norm_sum_le_of_le _ fun n _ ↦ ha n).trans
+      (sum_le_hasSum _ (fun i _ ↦ (norm_nonneg _).trans (ha i)) has)
+  · exact Eventually.of_forall fun s ↦ (integral_eq_iff _).mpr (hs s)
+
+/-- Vector integration commutes with an a.e. sum of absolutely integrable terms. -/
+theorem hasSum_integral [Countable ι] {u : ι → X → E}
+    (h : ∑' i, ∫⁻ a : X, ‖u i a‖ₑ ∂μ.variation ≠ ∞)
+    (h_lim : ∀ᵐ a ∂μ.variation, HasSum (fun i ↦ u i a) (f a))
+    (hu : ∀ i, μ.IntegralExists (u i) B) (hf : μ.IntegralExists f B) :
+    HasSum (fun i ↦ μ.integral (u i) B (hu i)) (μ.integral f B hf) := by
+  have hmeas i : AEMeasurable (‖u i ·‖ₑ) μ.variation :=
+    (hu i).integrable.aestronglyMeasurable.enorm
+  rw [← lintegral_tsum hmeas] at h
+  have hm := AEMeasurable.tsum (L := .unconditional ι) hmeas
+  refine hasSum_integral_of_dominated_convergence (fun i a ↦ ‖u i a‖)
+    (fun _ ↦ Eventually.of_forall fun _ ↦ le_rfl) ?_
+    (integrable_toReal_of_lintegral_ne_top hm h) h_lim hu hf
+  filter_upwards [ae_lt_top' hm h] with x hx
+  simpa using ENNReal.hasSum_toReal hx.ne
+
+variable {Z : Type*} [TopologicalSpace Z] [FirstCountableTopology Z]
+
+theorem continuousWithinAt_of_dominated {u : Z → X → E} {x₀ : Z} {bound : X → ℝ} {s : Set Z}
+    (h_bound : ∀ᶠ x in 𝓝[s] x₀, ∀ᵐ a ∂μ.variation, ‖u x a‖ ≤ bound a)
+    (hb : Integrable bound μ.variation)
+    (h_cont : ∀ᵐ a ∂μ.variation, ContinuousWithinAt (fun x ↦ u x a) s x₀)
+    (hu : ∀ x, μ.IntegralExists (u x) B) :
+    ContinuousWithinAt (fun x ↦ μ.integral (u x) B (hu x)) s x₀ :=
+  tendsto_integral_filter_of_dominated_convergence bound
+    (Eventually.of_forall fun x ↦ (hu x).integrable.aestronglyMeasurable)
+    h_bound hb h_cont hu (hu x₀)
+
+theorem continuousAt_of_dominated {u : Z → X → E} {x₀ : Z} {bound : X → ℝ}
+    (h_bound : ∀ᶠ x in 𝓝 x₀, ∀ᵐ a ∂μ.variation, ‖u x a‖ ≤ bound a)
+    (hb : Integrable bound μ.variation)
+    (h_cont : ∀ᵐ a ∂μ.variation, ContinuousAt (fun x ↦ u x a) x₀)
+    (hu : ∀ x, μ.IntegralExists (u x) B) :
+    ContinuousAt (fun x ↦ μ.integral (u x) B (hu x)) x₀ :=
+  tendsto_integral_filter_of_dominated_convergence bound
+    (Eventually.of_forall fun x ↦ (hu x).integrable.aestronglyMeasurable)
+    h_bound hb h_cont hu (hu x₀)
+
+theorem continuous_of_dominated {u : Z → X → E} {bound : X → ℝ}
+    (h_bound : ∀ x, ∀ᵐ a ∂μ.variation, ‖u x a‖ ≤ bound a)
+    (hb : Integrable bound μ.variation)
+    (h_cont : ∀ᵐ a ∂μ.variation, Continuous (fun x ↦ u x a))
+    (hu : ∀ x, μ.IntegralExists (u x) B) :
+    Continuous (fun x ↦ μ.integral (u x) B (hu x)) :=
+  continuous_iff_continuousAt.mpr fun _ ↦ continuousAt_of_dominated
+    (Eventually.of_forall h_bound) hb (h_cont.mono fun _ ↦ Continuous.continuousAt) hu
+
+theorem continuousOn_of_dominated {u : Z → X → E} {bound : X → ℝ} {s : Set Z}
+    (h_bound : ∀ x ∈ s, ∀ᵐ a ∂μ.variation, ‖u x a‖ ≤ bound a)
+    (hb : Integrable bound μ.variation)
+    (h_cont : ∀ᵐ a ∂μ.variation, ContinuousOn (fun x ↦ u x a) s)
+    (hu : ∀ x, μ.IntegralExists (u x) B) :
+    ContinuousOn (fun x ↦ μ.integral (u x) B (hu x)) s := by
+  intro x hx
+  refine continuousWithinAt_of_dominated ?_ hb ?_ hu
+  · filter_upwards [self_mem_nhdsWithin] with y hy using h_bound y hy
+  · filter_upwards [h_cont] with a ha using ha x hx
+
+/-- A finite positive measure viewed as a signed measure gives precisely the Bochner relation. -/
+theorem hasIntegral_toSignedMeasure_iff {ρ : Measure X} [IsFiniteMeasure ρ] {f : X → G} :
+    ρ.toSignedMeasure.HasIntegral f (lsmul ℝ ℝ).flip v ↔ HasBochnerIntegral f v ρ := by
+  have hρ : ρ.toSignedMeasure.variation ≤ (1 : ℝ≥0∞) • ρ := by simp
+  have he : completedAlong ρ.toSignedMeasure (lsmul ℝ ℝ (E := G)).flip ENNReal.one_ne_top hρ =
+      L1.completedIntegral := by
+    apply eq_on_indicators
+    intro s x
+    rw [completedAlong_indicator, L1.completedIntegral_indicatorConstLp, flip_apply,
+      Measure.toSignedMeasure_apply_measurable s.measurableSet]
+    rfl
+  constructor
+  · intro h
+    have hf : MeasureTheory.Integrable f ρ := by simpa using h.integrable
+    refine ⟨hf, ?_⟩
+    rw [← he, completedAlong_apply]
+    exact h.completedToL1_eq
+  · intro h
+    refine ⟨h.integrable.of_measure_le_smul ENNReal.one_ne_top hρ, ?_⟩
+    rw [← completedAlong_apply ENNReal.one_ne_top hρ h.integrable, he, h.completedIntegral_eq]
+
+theorem integral_toSignedMeasure {ρ : Measure X} [IsFiniteMeasure ρ] {f : X → G}
+    (hf : BochnerIntegralExists f ρ) :
+    ρ.toSignedMeasure.integral f (lsmul ℝ ℝ).flip
+      (hasIntegral_toSignedMeasure_iff.mpr hf.choose_spec).integralExists = hf.choose :=
+  (integral_eq_iff _).mpr (hasIntegral_toSignedMeasure_iff.mpr hf.choose_spec)
 
 end VectorMeasure
 

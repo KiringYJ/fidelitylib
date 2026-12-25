@@ -10,9 +10,7 @@ public import Mathlib.Analysis.Normed.Group.InfiniteSum
 public import Mathlib.MeasureTheory.Measure.AddContent
 public import Mathlib.MeasureTheory.Measure.MeasuredSets
 public import Mathlib.MeasureTheory.Measure.Trim
-public import Mathlib.MeasureTheory.VectorMeasure.SetIntegral
-
-import Mathlib.MeasureTheory.Function.ConditionalExpectation.Indicator
+public import Mathlib.MeasureTheory.VectorMeasure.Integral
 
 /-!
 # Constructing a vector measure from an additive content
@@ -347,60 +345,46 @@ theorem exists_extension_of_isSetSemiring_of_le_measure [NormedSpace ℝ E]
   -- an `M`-measurable conditional probability given `M` of each measurable set
   choose! g g_meas hg using fun s (hs : MeasurableSet s) ↦
     exists_stronglyMeasurable_isCondExp Mle (h_ind hs)
-  -- all `M`-measurable conditional probabilities of a set have the same integral against `m'`
-  have h_congr {s : Set α} (hs : MeasurableSet s) {u : α → ℝ} (hu : StronglyMeasurable[M] u)
-      (h'u : IsCondExp M μ (s.indicator 1) u) : ∫ᵛ x, g s x ∂•m' = ∫ᵛ x, u x ∂•m' :=
-    integral_congr_ae <| ae_mono m'_le <|
-      (g_meas s hs).ae_eq_trim_of_stronglyMeasurable Mle hu ((hg s hs).ae_eq Mle (h_ind hs) h'u)
+  let B : ℝ →L[ℝ] E →L[ℝ] E := ContinuousLinearMap.lsmul ℝ ℝ
+  have g_int {s : Set α} (hs : MeasurableSet s) : m'.Integrable (g s) := by
+    apply Integrable.mono_measure _ m'_le
+    exact ((hg s hs).integrable (h_ind hs)).trim Mle (g_meas s hs)
+  let F (s : Set α) : E :=
+    if hs : MeasurableSet s then m'.integral (g s) B (Integrable.integralExists B (g_int hs))
+    else 0
+  have hF {s : Set α} (hs : MeasurableSet s) {u : α → ℝ} (hu : StronglyMeasurable[M] u)
+      (h'u : IsCondExp M μ (s.indicator 1) u) : m'.HasIntegral u B (F s) := by
+    simp only [F, hs, ↓reduceDIte]
+    exact (hasIntegral_integral (Integrable.integralExists B (g_int hs))).congr <|
+      ae_mono m'_le <| (g_meas s hs).ae_eq_trim_of_stronglyMeasurable Mle hu
+        ((hg s hs).ae_eq Mle (h_ind hs) h'u)
   have g_enorm {s : Set α} (hs : MeasurableSet s) : Measurable[M] fun x ↦ ‖g s x‖ₑ := by
     let := M
     exact (g_meas s hs).measurable.enorm
   have h_lint {s : Set α} (hs : MeasurableSet s) : ∫⁻ x, ‖g s x‖ₑ ∂μ = μ s :=
     (hg s hs).lintegral_enorm_indicator Mle hs.nullMeasurableSet
-  let m'' : VectorMeasure α E :=
-  { measureOf' s := if MeasurableSet s then ∫ᵛ x, g s x ∂• m' else 0
-    empty' := by
-      simp only [MeasurableSet.empty, ↓reduceIte]
-      rw [h_congr MeasurableSet.empty stronglyMeasurable_zero isCondExp_indicator_empty]
-      simp
-    not_measurable' s hs := by simp [hs]
-    m_iUnion' f f_meas hf := by
-      have hU : MeasurableSet (⋃ i, f i) := MeasurableSet.iUnion f_meas
-      simp only [f_meas, hU, ↓reduceIte]
-      have I : ∑' i, ∫⁻ x, ‖g (f i) x‖ₑ ∂μ < ∞ := by
-        simp_rw [h_lint (f_meas _), ← measure_iUnion hf f_meas]
-        exact measure_lt_top _ _
-      have hsum := IsCondExp.indicator_iUnion Mle (fun i ↦ hg _ (f_meas i))
-        (fun i ↦ (f_meas i).nullMeasurableSet) hf
-        (MeasureTheory.integrableOn_const (measure_ne_top _ _)) (hg _ hU)
-      refine hasSum_integral (fun i ↦ (g_meas _ (f_meas i)).aestronglyMeasurable) ?_
-        (ae_mono m'_le ?_)
-      · apply ne_of_lt
-        grw [m'_le, hμ']
-        simp_rw [lintegral_trim Mle (g_enorm (f_meas _))]
-        exact I
-      have hm : @MeasurableSet α M {x | HasSum (fun i ↦ g (f i) x) (g (⋃ i, f i) x)} := by
-        let := M
-        exact measurableSet_tendsto_fun (l := (SummationFilter.unconditional ℕ).filter)
-          (f := fun s : Finset ℕ ↦ fun x ↦ ∑ i ∈ s, g (f i) x)
-          (fun s ↦ Finset.measurable_fun_sum s fun i _ ↦ (g_meas _ (f_meas i)).measurable)
-          (g_meas _ hU).measurable
-      rw [mem_ae_iff, hμ', MeasureTheory.trim_measurableSet_eq Mle hm.compl]
-      exact ae_iff.mp hsum }
-  refine ⟨m'', fun s hs ↦ ?_, fun s ↦ ?_⟩
-  · have hs_ind : StronglyMeasurable[M] (s.indicator (1 : α → ℝ)) :=
-      stronglyMeasurable_const.indicator (SigmaAlgebra.mem_generateFrom hs)
-    simp only [coe_mk, h'C s hs, ↓reduceIte, m'']
-    rw [h_congr (h'C s hs) hs_ind (isCondExp_self hs_ind.aestronglyMeasurable),
-      integral_indicator (SigmaAlgebra.mem_generateFrom hs)]
-    have : IsFiniteMeasure m'.variation :=
-      isFiniteMeasure_of_le _ m'_le
-    simp only [Pi.one_apply, setIntegral_const]
-    simp [m'C s hs]
-  · by_cases hs : MeasurableSet s; swap
-    · simp [not_measurable _ hs]
-    simp only [coe_mk, hs, ↓reduceIte, m'']
+  have hbound (s : Set α) : ‖F s‖ₑ ≤ μ s := by
+    by_cases hs : MeasurableSet s; swap
+    · simp [F, hs]
+    simp only [F, hs, ↓reduceDIte, B]
     grw [enorm_integral_le_lintegral_enorm, ContinuousLinearMap.opENorm_lsmul_le, one_mul,
       lintegral_mono' m'_le le_rfl, hμ', lintegral_trim _ (g_enorm hs), h_lint hs]
+  have hadd (s t : Set α) (hs : MeasurableSet s) (ht : MeasurableSet t) (hd : Disjoint s t) :
+      F (s ∪ t) = F s + F t := by
+    have H : IsCondExp M μ ((s ∪ t).indicator 1) (g s + g t) := by
+      rw [Set.indicator_union_of_disjoint hd]
+      exact (hg s hs).add (hg t ht) (h_ind hs) (h_ind ht)
+    exact (hF (hs.union ht) ((g_meas s hs).add (g_meas t ht)) H).unique
+      ((hF hs (g_meas s hs) (hg s hs)).add (hF ht (g_meas t ht) (hg t ht)))
+  refine ⟨of_additive_of_le_measure F hbound hadd (fun s hs ↦ by simp [F, hs]), ?_, hbound⟩
+  intro s hs
+  have hsm := SigmaAlgebra.mem_generateFrom hs
+  have hs_ind : StronglyMeasurable[M] (s.indicator (1 : α → ℝ)) :=
+    stronglyMeasurable_const.indicator hsm
+  have : IsFiniteMeasure m'.variation := isFiniteMeasure_of_le _ m'_le
+  have H := hF (h'C s hs) hs_ind (isCondExp_self hs_ind.aestronglyMeasurable)
+  change F s = m s
+  refine (H.unique (HasIntegral.indicator_const s hsm (measure_ne_top _ _) (1 : ℝ))).trans ?_
+  simp [B, m'C s hs]
 
 end MeasureTheory.VectorMeasure

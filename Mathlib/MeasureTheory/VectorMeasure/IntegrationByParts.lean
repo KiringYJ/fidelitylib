@@ -117,24 +117,17 @@ variable [NormedSpace ℝ E] [CompleteSpace E] [NormedSpace ℝ F] [CompleteSpac
 variable [DenselyOrdered α] [CompactIccSpace α]
   {f : α → E} {g : α → F} {B : E →L[ℝ] F →L[ℝ] G} {s : Set α} {a b : α}
 
-lemma setIntegral_Icc_rightLim_sub_leftLim_eq
-    (hf : BoundedVariationOn f univ) (hg : BoundedVariationOn g univ) :
-    ∫ᵛ x in Icc a b, g.rightLim x - g.leftLim a ∂[B.flip; hf.vectorMeasure]
-      = ∫ᵛ y in Icc a b, f.rightLim b - f.leftLim y ∂[B; hg.vectorMeasure] := calc
-  /- This is a consequence of Fubini, by writing `g.rightLim x - g.leftLim a` as the measure
-  of `Icc a x` and `f.rightLim b - f.leftLim y` as the measure of `Icc y b`. -/
-  ∫ᵛ x in Icc a b, g.rightLim x - g.leftLim a ∂[B.flip; hf.vectorMeasure]
-  _ = ∫ᵛ x in Icc a b, (∫ᵛ y in Icc a b, (Icc a x).indicator 1 y ∂•hg.vectorMeasure)
-      ∂[B.flip; hf.vectorMeasure] := by
-    apply VectorMeasure.setIntegral_congr_ae
-    filter_upwards with x hx
-    rw [setIntegral_indicator measurableSet_Icc measurableSet_Icc,
-      show Icc a b ∩ Icc a x = Icc a x by grind]
-    simp [hx.1]
-  _ = ∫ᵛ y in Icc a b, (∫ᵛ x in Icc a b, (Icc a x).indicator 1 y ∂•hf.vectorMeasure)
-      ∂[B; hg.vectorMeasure] := by
-    apply (integral_integral_smul_swap _).symm
-    apply Integrable.of_bound _ 1
+/-- The two boundary-corrected integrals agree, including existence in the original
+target, by applying Fubini to the indicator of the triangle. -/
+lemma hasIntegral_Icc_rightLim_sub_leftLim_iff
+    (hf : BoundedVariationOn f univ) (hg : BoundedVariationOn g univ) {v : G} :
+    (hf.vectorMeasure.restrict (Icc a b)).HasIntegral
+        (fun x ↦ g.rightLim x - g.leftLim a) B.flip v ↔
+      (hg.vectorMeasure.restrict (Icc a b)).HasIntegral
+        (fun y ↦ f.rightLim b - f.leftLim y) B v := by
+  refine hasIntegral_integral_smul_swap
+    (f := fun x y ↦ (Icc a x).indicator (1 : α → ℝ) y) ?_ ?_ ?_
+  · apply Integrable.of_bound _ 1
     · filter_upwards with ⟨x, y⟩
       simp [indicator]
       grind
@@ -142,20 +135,24 @@ lemma setIntegral_Icc_rightLim_sub_leftLim_eq
       simp only [indicator, mem_Icc, Pi.one_apply]
       apply Measurable.piecewise ?_ (by fun_prop) (by fun_prop)
       apply MeasurableSet.inter <;> exact measurableSet_le (by fun_prop) (by fun_prop)
-  _ = ∫ᵛ y in Icc a b, (∫ᵛ x in Icc a b, (Icc y b).indicator 1 x ∂•hf.vectorMeasure)
-      ∂[B; hg.vectorMeasure]:= by
-    apply VectorMeasure.setIntegral_congr_ae
-    filter_upwards with y hy
-    apply VectorMeasure.setIntegral_congr_ae
-    filter_upwards with x hx
+  · rw [variation_restrict measurableSet_Icc]
+    filter_upwards [ae_restrict_mem measurableSet_Icc] with x hx
+    rw [hasIntegral_restrict_indicator_iff measurableSet_Icc measurableSet_Icc,
+      show Icc a b ∩ Icc a x = Icc a x by grind]
+    simpa [hx.1] using! HasIntegral.const_restrict (μ := hg.vectorMeasure)
+      (B := ContinuousLinearMap.lsmul ℝ ℝ) (s := Icc a x) measurableSet_Icc (1 : ℝ)
+  · rw [variation_restrict measurableSet_Icc]
+    filter_upwards [ae_restrict_mem measurableSet_Icc] with y hy
+    have H : (hf.vectorMeasure.restrict (Icc a b)).HasIntegral
+        ((Icc y b).indicator (1 : α → ℝ)) (ContinuousLinearMap.lsmul ℝ ℝ)
+        (f.rightLim b - f.leftLim y) := by
+      rw [hasIntegral_restrict_indicator_iff measurableSet_Icc measurableSet_Icc,
+        show Icc a b ∩ Icc y b = Icc y b by grind]
+      simpa [hy.2] using! HasIntegral.const_restrict (μ := hf.vectorMeasure)
+        (B := ContinuousLinearMap.lsmul ℝ ℝ) (s := Icc y b) measurableSet_Icc (1 : ℝ)
+    refine H.congrOn measurableSet_Icc fun x hx ↦ ?_
     simp [indicator]
     grind
-  _ = ∫ᵛ y in Icc a b, f.rightLim b - f.leftLim y ∂[B; hg.vectorMeasure] := by
-    apply VectorMeasure.setIntegral_congr_ae
-    filter_upwards with y hy
-    rw [setIntegral_indicator measurableSet_Icc measurableSet_Icc,
-      show Icc a b ∩ Icc y b = Icc y b by grind]
-    simp [hy.2]
 
 variable [CompleteSpace G]
 
@@ -165,14 +162,21 @@ This is the most general version of the integration by parts formula for vector 
 theorem vectorMeasure_bilinear_comp_eq
     (hf : BoundedVariationOn f univ) (hg : BoundedVariationOn g univ) :
     (hf.bilinear_comp hg B).vectorMeasure =
-      hf.vectorMeasure.withDensity g.rightLim B.flip hg.rightLim.integrable +
-        hg.vectorMeasure.withDensity f.leftLim B hf.leftLim.integrable := by
+      hf.vectorMeasure.withDensity g.rightLim B.flip
+        (HasDensity.of_integrable hg.rightLim.integrable) +
+        hg.vectorMeasure.withDensity f.leftLim B
+        (HasDensity.of_integrable hf.leftLim.integrable) := by
   apply VectorMeasure.ext_of_Icc _ _ (fun a b hab ↦ ?_)
-  have := setIntegral_Icc_rightLim_sub_leftLim_eq  hf hg (B := B) (a := a) (b := b)
-  rw [integral_fun_sub hg.rightLim.integrable (integrable_const _),
-    integral_fun_sub (integrable_const _) hf.leftLim.integrable, sub_eq_iff_eq_add] at this
-  rw [add_apply, VectorMeasure.withDensity_apply hg.rightLim.integrable,
-    VectorMeasure.withDensity_apply hf.leftLim.integrable, this]
+  have hl := hasIntegral_withDensity (μ := hf.vectorMeasure) (B := B.flip)
+    (HasDensity.of_integrable hg.rightLim.integrable) (s := Icc a b) measurableSet_Icc
+  have hr := hasIntegral_withDensity (μ := hg.vectorMeasure) (B := B)
+    (HasDensity.of_integrable hf.leftLim.integrable) (s := Icc a b) measurableSet_Icc
+  have h₁ := hl.sub (HasIntegral.const_restrict measurableSet_Icc (g.leftLim a))
+  have h₂ := (HasIntegral.const_restrict (μ := hg.vectorMeasure) (B := B)
+    (s := Icc a b) measurableSet_Icc (f.rightLim b)).sub hr
+  have he := ((hf.hasIntegral_Icc_rightLim_sub_leftLim_iff hg).mp h₁).unique h₂
+  rw [sub_eq_iff_eq_add] at he
+  rw [add_apply, he]
   simp [hab, hf, hg]
   abel
 
@@ -182,29 +186,41 @@ This is the most general version of the integration by parts formula for vector 
 theorem vectorMeasure_bilinear_comp_eq'
     (hf : BoundedVariationOn f univ) (hg : BoundedVariationOn g univ) :
     (hf.bilinear_comp hg B).vectorMeasure =
-      hf.vectorMeasure.withDensity g.leftLim B.flip hg.leftLim.integrable +
-        hg.vectorMeasure.withDensity f.rightLim B hf.rightLim.integrable := by
+      hf.vectorMeasure.withDensity g.leftLim B.flip
+        (HasDensity.of_integrable hg.leftLim.integrable) +
+        hg.vectorMeasure.withDensity f.rightLim B
+        (HasDensity.of_integrable hf.rightLim.integrable) := by
   have : (hf.bilinear_comp hg B).vectorMeasure = (hg.bilinear_comp hf B.flip).vectorMeasure :=
     ext_of_Icc _ _ (fun a b hab ↦ by simp [hab])
   rw [this, hg.vectorMeasure_bilinear_comp_eq hf, add_comm, B.flip_flip]
 
+-- The left and right limits of functions of bounded variation are integrable against
+-- every finite measure. Use this fact only in the formulas below.
+local macro_rules
+  | `(tactic| vector_integral_exists) => `(tactic| (
+      refine MeasureTheory.VectorMeasure.Integrable.integralExists _ ?_
+      unfold MeasureTheory.VectorMeasure.Integrable
+      apply BoundedVariationOn.integrable
+      first | apply BoundedVariationOn.leftLim; assumption
+            | apply BoundedVariationOn.rightLim; assumption))
+
 /-- *Integration by parts* for Stieltjes vector measure, between `f.leftLim dg` and `g.rightLim df`.
 Version with a general pairing function `B`, and over a general integration set `s`. -/
 theorem setIntegral_leftLim_vectorMeasure_eq_sub
-    (hf : BoundedVariationOn f univ) (hg : BoundedVariationOn g univ) :
+    (hf : BoundedVariationOn f univ) (hg : BoundedVariationOn g univ) (hs : MeasurableSet s) :
     ∫ᵛ x in s, f.leftLim x ∂[B; hg.vectorMeasure] = (hf.bilinear_comp hg B).vectorMeasure s
       - ∫ᵛ x in s, g.rightLim x ∂[B.flip; hf.vectorMeasure] := by
   rw [hf.vectorMeasure_bilinear_comp_eq hg]
-  simp [VectorMeasure.withDensity_apply]
+  simp [VectorMeasure.withDensity_apply _ hs]
 
 /-- *Integration by parts* for Stieltjes vector measure, between `f.rightLim dg` and `g.leftLim df`.
 Version with a general pairing function `B`, and over a general integration set `s`. -/
 theorem setIntegral_rightLim_vectorMeasure_eq_sub
-    (hf : BoundedVariationOn f univ) (hg : BoundedVariationOn g univ) :
+    (hf : BoundedVariationOn f univ) (hg : BoundedVariationOn g univ) (hs : MeasurableSet s) :
     ∫ᵛ x in s, f.rightLim x ∂[B; hg.vectorMeasure] = (hf.bilinear_comp hg B).vectorMeasure s
       - ∫ᵛ x in s, g.leftLim x ∂[B.flip; hf.vectorMeasure] := by
   rw [hf.vectorMeasure_bilinear_comp_eq' hg]
-  simp [VectorMeasure.withDensity_apply]
+  simp [VectorMeasure.withDensity_apply _ hs]
 
 /-- *Integration by parts* for Stieltjes vector measure, between `f.leftLim dg` and `g.rightLim df`.
 Version with a general pairing function `B`, over an interval `[a, b]`. -/
@@ -213,7 +229,7 @@ theorem setIntegral_Icc_leftLim_vectorMeasure_eq_sub
     ∫ᵛ x in Icc a b, f.leftLim x ∂[B; hg.vectorMeasure] =
       B (f.rightLim b) (g.rightLim b) - B (f.leftLim a) (g.leftLim a)
       - ∫ᵛ x in Icc a b, g.rightLim x ∂[B.flip; hf.vectorMeasure] := by
-  rw [hf.setIntegral_leftLim_vectorMeasure_eq_sub hg]
+  rw [hf.setIntegral_leftLim_vectorMeasure_eq_sub hg measurableSet_Icc]
   simp [hab, hf, hg]
 
 /-- *Integration by parts* for Stieltjes vector measure, between `f.rightLim dg` and `g.leftLim df`.
@@ -223,7 +239,7 @@ theorem setIntegral_Icc_rightLim_vectorMeasure_eq_sub
     ∫ᵛ x in Icc a b, f.rightLim x ∂[B; hg.vectorMeasure] =
       B (f.rightLim b) (g.rightLim b) - B (f.leftLim a) (g.leftLim a)
       - ∫ᵛ x in Icc a b, g.leftLim x ∂[B.flip; hf.vectorMeasure] := by
-  rw [hf.setIntegral_rightLim_vectorMeasure_eq_sub hg]
+  rw [hf.setIntegral_rightLim_vectorMeasure_eq_sub hg measurableSet_Icc]
   simp [hab, hf, hg]
 
 /-- *Integration by parts* for Stieltjes vector measure, between `f.leftLim dg` and `g.rightLim df`.
@@ -233,7 +249,7 @@ theorem setIntegral_Ioc_leftLim_vectorMeasure_eq_sub
     ∫ᵛ x in Ioc a b, f.leftLim x ∂[B; hg.vectorMeasure] =
       B (f.rightLim b) (g.rightLim b) - B (f.rightLim a) (g.rightLim a)
       - ∫ᵛ x in Ioc a b, g.rightLim x ∂[B.flip; hf.vectorMeasure] := by
-  rw [hf.setIntegral_leftLim_vectorMeasure_eq_sub hg]
+  rw [hf.setIntegral_leftLim_vectorMeasure_eq_sub hg measurableSet_Ioc]
   simp [hab, hf, hg]
 
 /-- *Integration by parts* for Stieltjes vector measure, between `f.rightLim dg` and `g.leftLim df`.
@@ -243,7 +259,7 @@ theorem setIntegral_Ioc_rightLim_vectorMeasure_eq_sub
     ∫ᵛ x in Ioc a b, f.rightLim x ∂[B; hg.vectorMeasure] =
       B (f.rightLim b) (g.rightLim b) - B (f.rightLim a) (g.rightLim a)
       - ∫ᵛ x in Ioc a b, g.leftLim x ∂[B.flip; hf.vectorMeasure] := by
-  rw [hf.setIntegral_rightLim_vectorMeasure_eq_sub hg]
+  rw [hf.setIntegral_rightLim_vectorMeasure_eq_sub hg measurableSet_Ioc]
   simp [hab, hf, hg]
 
 /-- *Integration by parts* for Stieltjes vector measure, between `f.leftLim dg` and `g.rightLim df`.
@@ -253,7 +269,7 @@ theorem setIntegral_Ico_leftLim_vectorMeasure_eq_sub
     ∫ᵛ x in Ico a b, f.leftLim x ∂[B; hg.vectorMeasure] =
       B (f.leftLim b) (g.leftLim b) - B (f.leftLim a) (g.leftLim a)
       - ∫ᵛ x in Ico a b, g.rightLim x ∂[B.flip; hf.vectorMeasure] := by
-  rw [hf.setIntegral_leftLim_vectorMeasure_eq_sub hg]
+  rw [hf.setIntegral_leftLim_vectorMeasure_eq_sub hg measurableSet_Ico]
   simp [hab, hf, hg]
 
 /-- *Integration by parts* for Stieltjes vector measure, between `f.rightLim dg` and `g.leftLim df`.
@@ -263,7 +279,7 @@ theorem setIntegral_Ico_rightLim_vectorMeasure_eq_sub
     ∫ᵛ x in Ico a b, f.rightLim x ∂[B; hg.vectorMeasure] =
       B (f.leftLim b) (g.leftLim b) - B (f.leftLim a) (g.leftLim a)
       - ∫ᵛ x in Ico a b, g.leftLim x ∂[B.flip; hf.vectorMeasure] := by
-  rw [hf.setIntegral_rightLim_vectorMeasure_eq_sub hg]
+  rw [hf.setIntegral_rightLim_vectorMeasure_eq_sub hg measurableSet_Ico]
   simp [hab, hf, hg]
 
 /-- *Integration by parts* for Stieltjes vector measure, between `f.leftLim dg` and `g.rightLim df`.
@@ -273,7 +289,7 @@ theorem setIntegral_Ioo_leftLim_vectorMeasure_eq_sub
     ∫ᵛ x in Ioo a b, f.leftLim x ∂[B; hg.vectorMeasure] =
       B (f.leftLim b) (g.leftLim b) - B (f.rightLim a) (g.rightLim a)
       - ∫ᵛ x in Ioo a b, g.rightLim x ∂[B.flip; hf.vectorMeasure] := by
-  rw [hf.setIntegral_leftLim_vectorMeasure_eq_sub hg]
+  rw [hf.setIntegral_leftLim_vectorMeasure_eq_sub hg measurableSet_Ioo]
   simp [hab, hf, hg]
 
 /-- *Integration by parts* for Stieltjes vector measure, between `f.rightLim dg` and `g.leftLim df`.
@@ -283,7 +299,7 @@ theorem setIntegral_Ioo_rightLim_vectorMeasure_eq_sub
     ∫ᵛ x in Ioo a b, f.rightLim x ∂[B; hg.vectorMeasure] =
       B (f.leftLim b) (g.leftLim b) - B (f.rightLim a) (g.rightLim a)
       - ∫ᵛ x in Ioo a b, g.leftLim x ∂[B.flip; hf.vectorMeasure] := by
-  rw [hf.setIntegral_rightLim_vectorMeasure_eq_sub hg]
+  rw [hf.setIntegral_rightLim_vectorMeasure_eq_sub hg measurableSet_Ioo]
   simp [hab, hf, hg]
 
 /-- *Integration by parts* for Stieltjes vector measure, between `f.leftLim dg` and `g.rightLim df`.

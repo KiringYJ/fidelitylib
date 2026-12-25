@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Sébastien Gouëzel. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Sébastien Gouëzel
+Authors: Sébastien Gouëzel, Yi-Jing Tseng
 -/
 module
 
@@ -11,9 +11,9 @@ public import Mathlib.MeasureTheory.VectorMeasure.WithDensity
 /-!
 # Vector measure with density with respect to a vector measure
 
-Given a vector measure `μ`, an integrable function `f` and a pairing `B`, we define the vector
-measure with density `f` and pairing `B`, denoted `μ.withDensity f B hf` for the integrability proof
-`hf`. It associates to a measurable set the mass `∫ᵛ x in s, f x ∂[B; μ]`.
+The vector measure `μ.withDensity f B hf` assigns to each measurable set the integral
+of `f` over that set with pairing `B`. The evidence `hf` certifies existence on all events.
+When the output space is complete, integrability against `μ.variation` suffices.
 
 This file implements the basic property of this notion. Notably, we show in `variation_withDensity`
 that the variation of the vector measure `μ.withDensity f B hf` is the positive measure with
@@ -35,57 +35,99 @@ variable {X E F G : Type*} {mX : SigmaAlgebra X}
   [NormedAddCommGroup G] [NormedSpace ℝ G]
   {μ : VectorMeasure X F} {f g : X → E} {B : E →L[ℝ] F →L[ℝ] G} {s : Set X}
 
-/-- The vector measure with density `f` with respect to a vector measure `μ`, associating to a
-measurable set the mass `∫ᵛ x in s, f x ∂[B; μ]`. It is defined when `f` is integrable, which `hf`
-states: integrability is exactly the condition for the integral to be defined on every measurable
-set, since it is integrability on the whole space. -/
+/-- A density must supply an integral on each event. A single integral on the
+whole space need not do so when the range of the pairing is incomplete. -/
+def HasDensity (μ : VectorMeasure X F) (f : X → E) (B : E →L[ℝ] F →L[ℝ] G) : Prop :=
+  ∀ s : Set X, MeasurableSet s → (μ.restrict s).IntegralExists f B
+
+theorem HasDensity.integrable (hf : μ.HasDensity f B) : μ.Integrable f :=
+  integrableOn_univ.mp (hf univ .univ).integrable
+
+theorem HasDensity.of_integrable [CompleteSpace G] (hf : μ.Integrable f) : μ.HasDensity f B :=
+  fun _ _ ↦ Integrable.integralExists B hf.restrict
+
+theorem hasDensity_iff_integrable [CompleteSpace G] : μ.HasDensity f B ↔ μ.Integrable f :=
+  ⟨HasDensity.integrable, HasDensity.of_integrable⟩
+
+theorem HasDensity.simple (g : X →ₛ E) (h : μ.Integrable g) : μ.HasDensity g B :=
+  fun _ _ ↦ (HasIntegral.simple g h.restrict).integralExists
+
+theorem HasDensity.congr (hf : μ.HasDensity f B) (h : f =ᵐ[μ.variation] g) : μ.HasDensity g B := by
+  intro s hs
+  refine ((hasIntegral_integral (hf s hs)).congrOn_ae hs ?_).integralExists
+  filter_upwards [h] with x hx _ using hx
+
+theorem HasDensity.restrict (hf : μ.HasDensity f B) (hs : MeasurableSet s) :
+    (μ.restrict s).HasDensity f B := by
+  intro t ht
+  rw [restrict_restrict _ ht hs]
+  exact hf _ (ht.inter hs)
+
+open scoped Classical in
+/-- The vector measure with density `f` with respect to `μ`. On each event the value is
+the certified integral for the restricted measure. -/
 noncomputable def withDensity (μ : VectorMeasure X F) (f : X → E) (B : E →L[ℝ] F →L[ℝ] G)
-    (hf : μ.Integrable f) : VectorMeasure X G where
-  measureOf' s := ∫ᵛ x in s, f x ∂[B; μ]
-  empty' := by simp
-  not_measurable' s hs := setIntegral_eq_zero_of_not_measurableSet hs
-  m_iUnion' s s_meas s_disj := hasSum_setIntegral_iUnion s_meas s_disj hf.integrableOn
+    (hf : μ.HasDensity f B) : VectorMeasure X G where
+  measureOf' s := if hs : MeasurableSet s then μ.integralOn s f B hs (hf s hs) else 0
+  empty' := by
+    simp only [MeasurableSet.empty, ↓reduceDIte]
+    exact (integral_eq_iff _).mpr HasIntegral.empty
+  not_measurable' s hs := by simp [hs]
+  m_iUnion' s hm hd := by
+    simp only [MeasurableSet.iUnion hm, hm, ↓reduceDIte]
+    exact hasSum_setIntegral_iUnion hm hd
+      (hasIntegral_integral (hf _ (MeasurableSet.iUnion hm)))
+      (fun i ↦ hasIntegral_integral (hf _ (hm i)))
 
-lemma withDensity_apply (hf : μ.Integrable f) :
-    μ.withDensity f B hf s = ∫ᵛ x in s, f x ∂[B; μ] :=
-  rfl
+lemma withDensity_apply (hf : μ.HasDensity f B) (hs : MeasurableSet s) :
+    μ.withDensity f B hf s = μ.integralOn s f B hs (hf s hs) := by
+  simp [withDensity, hs]
 
-lemma withDensity_apply_univ (hf : μ.Integrable f) :
-    μ.withDensity f B hf univ = ∫ᵛ x, f x ∂[B; μ] := by
-  simp [withDensity_apply hf]
+lemma hasIntegral_withDensity (hf : μ.HasDensity f B) (hs : MeasurableSet s) :
+    (μ.restrict s).HasIntegral f B (μ.withDensity f B hf s) := by
+  rw [withDensity_apply hf hs]
+  exact hasIntegral_integral (hf s hs)
+
+lemma withDensity_apply_univ (hf : μ.HasDensity f B) :
+    μ.withDensity f B hf univ = μ.integral f B
+      (HasIntegral.univ_iff.mp (hasIntegral_withDensity hf .univ)).integralExists :=
+  ((integral_eq_iff _).mpr (HasIntegral.univ_iff.mp (hasIntegral_withDensity hf .univ))).symm
 
 @[simp]
-lemma withDensity_zero_vectorMeasure (hf : (0 : VectorMeasure X F).Integrable f) :
+lemma withDensity_zero_vectorMeasure (hf : (0 : VectorMeasure X F).HasDensity f B) :
     (0 : VectorMeasure X F).withDensity f B hf = 0 := by
   ext s hs
-  simp [withDensity_apply]
+  have h := hasIntegral_withDensity hf hs
+  rw [restrict_zero] at h
+  exact h.unique HasIntegral.zero_vectorMeasure
 
-@[to_fun (attr := simp) withDensity_fun_zero]
-lemma withDensity_zero (hf : μ.Integrable (0 : X → E)) : μ.withDensity 0 B hf = 0 := by
+@[simp]
+lemma withDensity_zero (hf : μ.HasDensity (0 : X → E) B) : μ.withDensity 0 B hf = 0 := by
   ext s hs
-  simp [withDensity_apply]
+  exact (hasIntegral_withDensity hf hs).unique HasIntegral.zero
 
-lemma withDensity_congr (hf : μ.Integrable f) (h : f =ᵐ[μ.variation] g) :
+lemma withDensity_congr (hf : μ.HasDensity f B) (h : f =ᵐ[μ.variation] g) :
     μ.withDensity f B hf = μ.withDensity g B (hf.congr h) := by
   ext s hs
-  simp only [withDensity_apply]
-  apply setIntegral_congr_ae
-  filter_upwards [h] with x hx xs using hx
+  refine ((hasIntegral_withDensity hf hs).congrOn_ae hs ?_).unique
+    (hasIntegral_withDensity (hf.congr h) hs)
+  filter_upwards [h] with x hx _ using hx
 
-lemma restrict_withDensity (hf : μ.Integrable f) :
-    (μ.withDensity f B hf).restrict s = (μ.restrict s).withDensity f B hf.restrict := by
-  by_cases hs : MeasurableSet s; swap
-  · simp [restrict_not_measurable _ hs]
-  · ext t ht
-    simp only [hs, ht, restrict_apply]
-    rw [withDensity_apply hf, withDensity_apply hf.restrict, restrict_restrict _ ht hs]
+lemma restrict_withDensity (hf : μ.HasDensity f B) (hs : MeasurableSet s) :
+    (μ.withDensity f B hf).restrict s =
+      (μ.restrict s).withDensity f B (hf.restrict hs) := by
+  ext t ht
+  rw [restrict_apply _ hs ht]
+  have h := hasIntegral_withDensity (hf.restrict hs) ht
+  rw [restrict_restrict _ ht hs] at h
+  exact (hasIntegral_withDensity hf (ht.inter hs)).unique h
 
-lemma variation_WithDensity_le (hf : μ.Integrable f) :
+lemma variation_WithDensity_le (hf : μ.HasDensity f B) :
     (μ.withDensity f B hf).variation ≤
       ((μ.transpose B).variation (V := E →L[ℝ] G)).withDensity (fun x ↦ ‖f x‖ₑ) := by
   apply variation_le_of_forall_enorm_le (fun s hs ↦ ?_)
-  rw [withDensity_apply hf, MeasureTheory.withDensity_apply _ hs]
-  apply enorm_setIntegral_le_lintegral_enorm_transpose
+  rw [withDensity_apply hf hs, MeasureTheory.withDensity_apply _ hs]
+  exact enorm_setIntegral_le_lintegral_enorm_transpose hs _
 
 set_option backward.isDefEq.respectTransparency.types false in
 /-- If `‖B x y‖ = ‖B · y‖ * ‖x‖` for all `x, y`, then the variation of a vector measure with
@@ -97,8 +139,8 @@ Then `μ.withDensity f B hf = 0` so its variation is zero, while the integral of
 
 See also `variation_withDensity` under the very common condition `‖B x y‖ = ‖x‖ ‖y‖`.
 -/
-lemma variation_withDensity' [CompleteSpace G]
-    (hf : μ.Integrable f) (hB : ∀ x y, ‖B x y‖₊ = ‖B.flip y‖₊ * ‖x‖₊) :
+lemma variation_withDensity'
+    (hf : μ.HasDensity f B) (hB : ∀ x y, ‖B x y‖₊ = ‖B.flip y‖₊ * ‖x‖₊) :
     (μ.withDensity f B hf).variation =
       ((μ.transpose B).variation (V := E →L[ℝ] G)).withDensity (fun x ↦ ‖f x‖ₑ) := by
   apply le_antisymm (variation_WithDensity_le hf)
@@ -129,7 +171,7 @@ lemma variation_withDensity' [CompleteSpace G]
         rw [← mul_assoc, mul_inv_cancel₀, one_mul]
     obtain ⟨g, h'g, gmem⟩ : ∃ (g : X →ₛ E), eLpNorm (f - ⇑g) 1 μ.variation < ρ
         ∧ MemLp (⇑g) 1 μ.variation :=
-      (memLp_one_iff_integrable.2 hf).exists_simpleFunc_eLpNorm_sub_lt (by simp)
+      (memLp_one_iff_integrable.2 hf.integrable).exists_simpleFunc_eLpNorm_sub_lt (by simp)
         (by simpa using ρpos.ne')
     refine ⟨g, ?_, gmem⟩
     grw [variation_transpose_le]
@@ -207,54 +249,57 @@ lemma variation_withDensity' [CompleteSpace G]
       rw [Finset.sum_sigma']
   -- in the above sum, replace the values of `g` by `f`, as these two functions are close
   -- in `L^1` norm.
+  have hgD : (μ.restrict s).HasDensity g B :=
+    (HasDensity.simple g (memLp_one_iff_integrable.1 gmem)).restrict hs
+  let νg := (μ.restrict s).withDensity g B hgD
+  let νf := (μ.restrict s).withDensity f B (hf.restrict hs)
   have I4 : ∑ i ∈ g.range.sigma P, ‖i.1‖ₑ * ‖(μ.transpose B).restrict s i.2‖ₑ
-      ≤ ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, f x ∂[B; μ.restrict s]‖ₑ + δ := calc
+      ≤ ∑ i ∈ g.range.sigma P, ‖νf i.2‖ₑ + δ := calc
     ∑ i ∈ g.range.sigma P, ‖i.1‖ₑ * ‖(μ.transpose B).restrict s i.2‖ₑ
-    _ = ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, i.1 ∂[B; μ.restrict s]‖ₑ := by
-      congr! with ⟨i, p⟩ hi
-      rcases eq_or_ne i 0 with rfl | h'i
-      · simp
+    _ = ∑ i ∈ g.range.sigma P, ‖νg i.2‖ₑ := by
+      apply Finset.sum_congr rfl
+      rintro ⟨i, p⟩ hi
       simp only [Finset.mem_sigma] at hi
       have pmeas : MeasurableSet p := Pmeas i _ hi.2
+      have hconst := (hasIntegral_withDensity hgD pmeas).congrOn
+        (g := fun _ ↦ i) pmeas (fun x hx ↦ Pg i p hi.2 hx)
+      change ‖i‖ₑ * ‖(μ.transpose B).restrict s p‖ₑ =
+        ‖(μ.restrict s).withDensity g B hgD p‖ₑ
+      rcases eq_or_ne i 0 with rfl | h'i
+      · rw [hconst.unique HasIntegral.zero]
+        simp
       have : IsFiniteMeasure ((μ.restrict s).variation.restrict p) := by
         constructor
         rw [variation_restrict hs, Measure.restrict_restrict pmeas,
           MeasureTheory.Measure.restrict_apply_univ]
         apply lt_of_le_of_lt ?_ (g.integrable_iff.1 (memLp_one_iff_integrable.1 gmem) i h'i)
         exact measure_mono (inter_subset_left.trans (Pg i _ hi.2))
-      rw [setIntegral_const, restrict_apply _ hs pmeas, restrict_apply _ hs pmeas]
+      rw [hconst.unique (HasIntegral.const_restrict pmeas i),
+        restrict_apply _ hs pmeas, restrict_apply _ hs pmeas]
       simp [transpose, hB, enorm_eq_nnnorm, mul_comm]
-    _ = ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, g x ∂[B; μ.restrict s]‖ₑ := by
-      congr! 2 with ⟨i, p⟩ hi
-      simp only [Finset.mem_sigma] at hi
-      apply setIntegral_congr_ae
-      filter_upwards with x hx using (Pg i _ hi.2 hx).symm
-    _ = ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, (g x - f x) + f x ∂[B; μ.restrict s]‖ₑ := by simp
-    _ = ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, (g x - f x) ∂[B; μ.restrict s]
-          + ∫ᵛ x in i.2, f x ∂[B; μ.restrict s]‖ₑ := by
-      congr! with i hi
-      rw [integral_fun_add]
-      · apply Integrable.restrict
-        apply Integrable.restrict
-        apply Integrable.sub (memLp_one_iff_integrable.1 gmem) hf
-      · apply hf.restrict.restrict
-    _ ≤ ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, (g x - f x) ∂[B; μ.restrict s]‖ₑ
-        + ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, f x ∂[B; μ.restrict s]‖ₑ := by
+    _ = ∑ i ∈ g.range.sigma P, ‖(νg i.2 - νf i.2) + νf i.2‖ₑ := by simp
+    _ ≤ ∑ i ∈ g.range.sigma P, ‖νg i.2 - νf i.2‖ₑ +
+        ∑ i ∈ g.range.sigma P, ‖νf i.2‖ₑ := by
       rw [← Finset.sum_add_distrib]
       gcongr with i hi
       apply enorm_add_le
     _ ≤ ∑ i ∈ g.range.sigma P,
-          ∫⁻ x in i.2, ‖g x - f x‖ₑ ∂((μ.transpose B).variation (V := E →L[ℝ] G))
-        + ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, f x ∂[B; μ.restrict s]‖ₑ := by
+          ∫⁻ x in i.2, ‖g x - f x‖ₑ ∂((μ.transpose B).variation (V := E →L[ℝ] G)) +
+        ∑ i ∈ g.range.sigma P, ‖νf i.2‖ₑ := by
       gcongr with i hi
-      grw [enorm_setIntegral_le_lintegral_enorm_transpose]
+      have hp := Pmeas i.1 i.2 (Finset.mem_sigma.mp hi).2
+      have hsub := (hasIntegral_withDensity hgD hp).sub
+        (hasIntegral_withDensity (hf.restrict hs) hp)
+      unfold νg νf
+      rw [← (integral_eq_iff hsub.integralExists).mpr hsub]
+      apply (enorm_setIntegral_le_lintegral_enorm_transpose hp hsub.integralExists).trans
       apply lintegral_mono' _ le_rfl
       apply Measure.restrict_mono le_rfl
       rw [transpose_restrict, variation_restrict hs]
       apply Measure.restrict_le_self
     _ = ∫⁻ x in (⋃ i ∈ g.range.sigma P, i.2), ‖g x - f x‖ₑ
           ∂((μ.transpose B).variation (V := E →L[ℝ] G))
-        + ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, f x ∂[B; μ.restrict s]‖ₑ := by
+        + ∑ i ∈ g.range.sigma P, ‖νf i.2‖ₑ := by
       rw [lintegral_biUnion_finset]
       · rintro ⟨i, p⟩ hi ⟨j, q⟩ hj hijpq
         simp only [Finset.coe_sigma, SimpleFunc.coe_range, mem_sigma_iff, mem_range,
@@ -267,23 +312,23 @@ lemma variation_withDensity' [CompleteSpace G]
       · rintro ⟨i, p⟩ hip
         simp only [Finset.mem_sigma, SimpleFunc.mem_range, mem_range] at hip
         exact Pmeas i p hip.2
-    _ ≤ ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, f x ∂[B; μ.restrict s]‖ₑ +
+    _ ≤ ∑ i ∈ g.range.sigma P, ‖νf i.2‖ₑ +
         ∫⁻ x, ‖g x - f x‖ₑ ∂((μ.transpose B).variation (V := E →L[ℝ] G)) := by
       rw [add_comm]
       gcongr
       apply Measure.restrict_le_self
-    _ ≤ ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, f x ∂[B; μ.restrict s]‖ₑ + δ := by
+    _ ≤ ∑ i ∈ g.range.sigma P, ‖νf i.2‖ₑ + δ := by
       gcongr
       simp_rw [enorm_sub_rev, ← eLpNorm_one_eq_lintegral_enorm]
       exact hg
   -- register that the sum of the enorms of the integrals of `f` over the pieces `Pᵢⱼ` of the
   -- partition is bounded by the variation of `μ.withDensity f B hf`, by definition of the
   -- variation.
-  have I5 : ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, f x ∂[B; μ.restrict s]‖ₑ
+  have I5 : ∑ i ∈ g.range.sigma P, ‖νf i.2‖ₑ
       ≤ (μ.withDensity f B hf).variation s := by
     let Q : Finset (Set X) := (g.range.sigma P).image (fun p ↦ p.2 ∩ s)
-    calc ∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, f x ∂[B; μ.restrict s]‖ₑ
-    _ = ∑ j ∈ Q, ‖∫ᵛ x in j, f x ∂[B; μ]‖ₑ := by
+    calc ∑ i ∈ g.range.sigma P, ‖νf i.2‖ₑ
+    _ = ∑ j ∈ Q, ‖μ.withDensity f B hf j‖ₑ := by
       simp only [Q]
       rw [Finset.sum_image_of_pairwise_eq_zero]; swap
       · rintro ⟨i, p⟩ hi ⟨j, q⟩ hj hijpq h'ij
@@ -301,9 +346,7 @@ lemma variation_withDensity' [CompleteSpace G]
       apply Finset.sum_congr rfl
       rintro ⟨i, p⟩ hi
       simp only [Finset.mem_sigma, SimpleFunc.mem_range, mem_range] at hi
-      rw [restrict_restrict _ (Pmeas i p hi.2) hs]
-    _ = ∑ j ∈ Q, ‖μ.withDensity f B hf j‖ₑ :=
-      Finset.sum_congr rfl (fun t ht ↦ by rw [withDensity_apply hf])
+      simp only [νf, ← restrict_withDensity hf hs, restrict_apply _ hs (Pmeas i p hi.2)]
     _ ≤ (μ.withDensity f B hf).variation s := by
       apply le_variation _ hs
       · intro t ht
@@ -331,8 +374,8 @@ lemma variation_withDensity' [CompleteSpace G]
   _ = ∑ i ∈ g.range, ‖i‖ₑ *
       (((μ.transpose B).restrict s).variation (V := E →L[ℝ] G)) (g ⁻¹' {i}) + δ := by rw [I2]
   _ ≤ (∑ i ∈ g.range.sigma P, ‖i.1‖ₑ * ‖(μ.transpose B).restrict s i.2‖ₑ + δ) + δ := by gcongr
-  _ ≤ ((∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, f x ∂[B; μ.restrict s]‖ₑ + δ) + δ) + δ := by gcongr
-  _ = (∑ i ∈ g.range.sigma P, ‖∫ᵛ x in i.2, f x ∂[B; μ.restrict s]‖ₑ) + 3 * δ := by ring
+  _ ≤ ((∑ i ∈ g.range.sigma P, ‖νf i.2‖ₑ + δ) + δ) + δ := by gcongr
+  _ = (∑ i ∈ g.range.sigma P, ‖νf i.2‖ₑ) + 3 * δ := by ring
   _ ≤ (μ.withDensity f B hf).variation s + 3 * δ := by gcongr
   _ ≤ (μ.withDensity f B hf).variation s + ε := by
     simp only [ENNReal.coe_div, ENNReal.coe_ofNat, δ]
@@ -345,8 +388,8 @@ The condition on `B` is necessary: for a counterexample without it, let `B` be t
 product in `ℝ²` and `f x` everywhere horizontal and `μ s` everywhere vertical.
 Then `μ.withDensity f B hf = 0` so its variation is zero, while the integral of `‖f‖ₑ` is not.
 -/
-lemma variation_withDensity [CompleteSpace G]
-    (hf : μ.Integrable f) (hB : ∀ x y, ‖B x y‖₊ = ‖x‖₊ * ‖y‖₊) :
+lemma variation_withDensity
+    (hf : μ.HasDensity f B) (hB : ∀ x y, ‖B x y‖₊ = ‖x‖₊ * ‖y‖₊) :
     (μ.withDensity f B hf).variation =
       ((μ.transpose B).variation (V := E →L[ℝ] G)).withDensity (fun x ↦ ‖f x‖ₑ) := by
   apply variation_withDensity' hf (fun x y ↦ ?_)
@@ -390,9 +433,9 @@ lemma _root_.MeasureTheory.Measure.variation_withDensityᵥ [CompleteSpace E]
   have heqμ : ∀ᵐ x ∂μ, ‖f x‖ₑ ≠ 0 → ‖f x‖ = d x :=
     (ae_withDensity_iff' hf.aestronglyMeasurable.enorm).mp heq
   have hμ : μ.withDensityᵥ f hf = ν.toSignedMeasure.withDensity
-      g (ContinuousLinearMap.lsmul ℝ ℝ).flip I := by
+      g (ContinuousLinearMap.lsmul ℝ ℝ).flip (HasDensity.of_integrable I) := by
     ext s hs
-    rw [withDensityᵥ_apply hf hs, withDensity_apply I, setIntegral_toSignedMeasure hs,
+    rw [withDensityᵥ_apply hf hs, withDensity_apply _ hs, setIntegral_toSignedMeasure hs,
       setIntegral_withDensity_eq_setIntegral_toReal_smul₀ _ _ _ hs]; rotate_left
     · exact hf.aestronglyMeasurable.restrict.enorm
     · filter_upwards with x using by simp
@@ -403,7 +446,7 @@ lemma _root_.MeasureTheory.Measure.variation_withDensityᵥ [CompleteSpace E]
     have hd_eq : ‖f x‖ = d x := hx (by simpa using hfx)
     have hu : IsUnit ‖f x‖ := hd_eq.symm ▸ hdu x
     simp only [g, toReal_enorm, ← hd_eq, smul_smul, mul_inv_cancel₀, one_smul]
-  rw [hμ, variation_withDensity I (by simp [nnnorm_smul, mul_comm]),
+  rw [hμ, variation_withDensity (HasDensity.of_integrable I) (by simp [nnnorm_smul, mul_comm]),
     variation_transpose_eq _ _ (by simp [nnnorm_smul, mul_comm]), Measure.variation_toSignedMeasure]
   calc
     ν.withDensity (fun x ↦ ‖g x‖ₑ) = ν.withDensity (fun _ ↦ 1) := by
