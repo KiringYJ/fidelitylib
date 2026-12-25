@@ -227,7 +227,7 @@ lemma hasSum_Λ (hs : k + 1 < s.re) :
   refine hasSum_Λ_of_qExpansion_isBigO hk f (r := k)
     (by linarith [show (0 : ℝ) < k from mod_cast hk]) hs _ ?_ ?_
   · have hlarge : (weakFEPair hk f).k < s.re := by change (k : ℝ) < s.re; linarith
-    exact ((weakFEPair hk f).hasMellin hlarge).2.symm
+    exact ((weakFEPair hk f).hasMellin hlarge).mellin_eq.symm
   · simpa only [Real.rpow_intCast (h := fun hkneg ↦ (not_lt_of_ge hk.le hkneg).elim)] using
       ModularFormClass.qExpansion_isBigO hk.le f
 

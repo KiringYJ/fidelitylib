@@ -94,7 +94,7 @@ lemma HurwitzZeta.completedCosZeta_zero (s : ℂ)
 
 lemma HurwitzZeta.completedCosZeta₀_zero (s : ℂ) :
     completedCosZeta₀ 0 s = completedRiemannZeta₀ s := by
-  rw [completedRiemannZeta₀, completedHurwitzZetaEven₀, completedCosZeta₀,
+  simp only [completedRiemannZeta₀, completedHurwitzZetaEven₀, completedCosZeta₀,
     hurwitzEvenFEPair_zero_symm]
 
 lemma completedRiemannZeta_eq (s : ℂ)

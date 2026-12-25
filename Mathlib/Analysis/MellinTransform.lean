@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.Analysis.Calculus.ParametricIntegral
 public import Mathlib.MeasureTheory.Measure.Haar.NormedSpace
+public import Mathlib.MeasureTheory.Integral.Bochner.HasIntegral
 
 /-! # The Mellin transform
 
@@ -21,8 +22,9 @@ along its inclusion, so inverse kernels are evaluated only at positive arguments
 
 - `mellin` : the Mellin transform of a function `f` on the positive half-line, with
   kernel `t ^ (s - 1)` for a complex exponent `s`.
-- `HasMellin`: shorthand asserting that the Mellin transform exists and has a given value
-  (analogous to `HasSum`).
+- `HasMellin`: the Mellin transform exists with a specified value in the given target.
+  `MellinConvergent` records integrability of the weighted function, which supplies such a
+  value in every complete target.
 - `mellin_differentiableAt_of_isBigO_rpow` : if `f` is `O(x ^ (-a))` at infinity, and
   `O(x ^ (-b))` at 0, then `mellin f` is holomorphic on the domain `b < re s < a`.
 
@@ -49,7 +51,7 @@ private theorem exists_positive_restriction (f : Ioi (0 : ℝ) → E) :
     ∃ F : ℝ → E, ∀ t : Ioi (0 : ℝ), F t.val = f t :=
   ⟨Function.extend Subtype.val f 0, Subtype.val_injective.extend_apply f 0⟩
 
-/-- Predicate on `f` and `s` asserting that the Mellin integral is well-defined. -/
+/-- Norm integrability and a.e. strong measurability of the Mellin integrand at `s`. -/
 def MellinConvergent (f : Ioi (0 : ℝ) → E) (s : ℂ) : Prop :=
   Integrable (fun t : Ioi (0 : ℝ) => (t.val : ℂ) ^ (s - 1) • f t)
     (volume.comap Subtype.val)
@@ -144,7 +146,7 @@ theorem mellin_cpow_smul (f : Ioi (0 : ℝ) → E) (s a : ℂ) :
 
 /-- Compatibility with scalar multiplication by a normed field. For scalar multiplication by more
 general rings assuming *a priori* that the Mellin transform is defined, see
-`hasMellin_const_smul`. -/
+`HasMellin.const_smul`. -/
 theorem mellin_const_smul (f : Ioi (0 : ℝ) → E) (s : ℂ) {𝕜 : Type*}
     [NormedField 𝕜] [NormedSpace 𝕜 E] [SMulCommClass ℂ 𝕜 E] (c : 𝕜) :
     mellin (fun t => c • f t) s = c • mellin f s := by
@@ -214,25 +216,91 @@ theorem mellin_comp_inv (f : Ioi (0 : ℝ) → E) (s : ℂ) :
   simpa only [abs_neg, abs_one, inv_one₀, one_smul, ofReal_neg,
     ofReal_one, div_neg₀, div_one₀] using h
 
-/-- Predicate standing for "the Mellin transform of `f` is defined at `s` and equal to `m`". This
-shortens some arguments. -/
+/-- The weighted function is Bochner integrable with the specified value in `E`. Agreement in
+the completion still detects the value when `E` is incomplete. -/
 def HasMellin (f : Ioi (0 : ℝ) → E) (s : ℂ) (m : E) : Prop :=
-  MellinConvergent f s ∧ mellin f s = m
+  HasBochnerIntegral (fun t : Ioi (0 : ℝ) ↦ (t.val : ℂ) ^ (s - 1) • f t) m
+    (volume.comap Subtype.val)
 
-theorem hasMellin_add {f g : Ioi (0 : ℝ) → E} {s : ℂ} (hf : MellinConvergent f s)
-    (hg : MellinConvergent g s) : HasMellin (fun t => f t + g t) s (mellin f s + mellin g s) :=
-  ⟨by simpa only [MellinConvergent, smul_add] using! hf.add hg, by
-    simpa only [mellin, smul_add] using! integral_add hf hg⟩
+variable {f g : Ioi (0 : ℝ) → E} {s : ℂ} {v w : E}
 
-theorem hasMellin_sub {f g : Ioi (0 : ℝ) → E} {s : ℂ} (hf : MellinConvergent f s)
-    (hg : MellinConvergent g s) : HasMellin (fun t => f t - g t) s (mellin f s - mellin g s) :=
-  ⟨by simpa only [MellinConvergent, smul_sub] using! hf.sub hg, by
-    simpa only [mellin, smul_sub] using! integral_sub hf hg⟩
+theorem HasMellin.mellinConvergent (h : HasMellin f s v) : MellinConvergent f s :=
+  HasBochnerIntegral.integrable h
 
-theorem hasMellin_const_smul {f : Ioi (0 : ℝ) → E} {s : ℂ} (hf : MellinConvergent f s)
+theorem HasMellin.unique (h : HasMellin f s v) (h' : HasMellin f s w) : v = w :=
+  HasBochnerIntegral.unique h h'
+
+theorem HasMellin.congr (h : HasMellin f s v)
+    (hfg : f =ᵐ[volume.comap Subtype.val] g) : HasMellin g s v :=
+  HasBochnerIntegral.congr h (hfg.mono fun t ht ↦ congrArg ((t.val : ℂ) ^ (s - 1) • ·) ht)
+
+theorem MellinConvergent.hasMellin [CompleteSpace E] (h : MellinConvergent f s) :
+    HasMellin f s (mellin f s) := by
+  unfold HasMellin mellin
+  rw [MeasureTheory.integral_eq _ h]
+  exact Integrable.hasBochnerIntegral h
+
+theorem HasMellin.mellin_eq [CompleteSpace E] (h : HasMellin f s v) :
+    mellin f s = v :=
+  h.mellinConvergent.hasMellin.unique h
+
+theorem hasMellin_iff [CompleteSpace E] :
+    HasMellin f s v ↔ MellinConvergent f s ∧ mellin f s = v :=
+  ⟨fun h ↦ ⟨h.mellinConvergent, h.mellin_eq⟩, fun ⟨hf, h⟩ ↦ h ▸ hf.hasMellin⟩
+
+/-- The canonical embedding detects Mellin values on the norm-integrability domain.
+In particular, computing the transform in the completion gives a test for descent. -/
+theorem MellinConvergent.hasMellin_iff_completion (hf : MellinConvergent f s) :
+    HasMellin f s v ↔
+      mellin (fun t ↦ (f t : UniformSpace.Completion E)) s = (v : UniformSpace.Completion E) := by
+  let e : E →L[ℝ] UniformSpace.Completion E := UniformSpace.Completion.toComplL
+  let k := fun t : Ioi (0 : ℝ) ↦ (t.val : ℂ) ^ (s - 1) • f t
+  have hi : Integrable k (volume.comap Subtype.val) := hf
+  have he : mellin (fun t ↦ (f t : UniformSpace.Completion E)) s =
+      L1.completedIntegral (hi.toL1 k) := by
+    unfold mellin
+    simp_rw [← UniformSpace.Completion.coe_smul]
+    change (∫ t, (e ∘ k) t ∂(volume.comap Subtype.val)) = _
+    rw [MeasureTheory.integral_eq (e ∘ k) (e.integrable_comp hi), L1.completedIntegral_apply]
+    rfl
+  rw [he]
+  exact ⟨fun h ↦ HasBochnerIntegral.completedIntegral_eq h, fun h ↦ ⟨hi, h⟩⟩
+
+theorem HasMellin.add (hf : HasMellin f s v) (hg : HasMellin g s w) :
+    HasMellin (fun t ↦ f t + g t) s (v + w) := by
+  unfold HasMellin at *
+  simpa only [smul_add, Pi.add_def] using hf.add hg
+
+theorem HasMellin.sub (hf : HasMellin f s v) (hg : HasMellin g s w) :
+    HasMellin (fun t ↦ f t - g t) s (v - w) := by
+  unfold HasMellin at *
+  simpa only [smul_sub, Pi.sub_def] using hf.sub hg
+
+theorem HasMellin.const_smul (hf : HasMellin f s v)
     {R : Type*} [NormedRing R] [Module R E] [IsBoundedSMul R E] [SMulCommClass ℂ R E] (c : R) :
-    HasMellin (fun t => c • f t) s (c • mellin f s) :=
-  ⟨hf.const_smul c, by simp [mellin, smul_comm, hf.integral_smul]⟩
+    HasMellin (fun t ↦ c • f t) s (c • v) := by
+  unfold HasMellin at *
+  simpa only [Function.comp_def, smul_apply, ContinuousLinearMap.id_apply,
+    smul_comm] using hf.continuousLinearMap (c • ContinuousLinearMap.id ℝ E)
+
+/-- Scalar-valued kernels give genuine integrals along any line in the target space. -/
+theorem HasMellin.smul_const {u : Ioi (0 : ℝ) → ℂ} {z : ℂ} (h : HasMellin u s z) (v : E) :
+    HasMellin (fun t ↦ u t • v) s (z • v) := by
+  unfold HasMellin at *
+  have hm := h.continuousLinearMap ((ContinuousLinearMap.id ℂ ℂ).smulRight v |>.restrictScalars ℝ)
+  change HasBochnerIntegral
+    (fun t : Ioi (0 : ℝ) ↦ ((t.val : ℂ) ^ (s - 1) * u t) • v) (z • v)
+    (volume.comap Subtype.val) at hm
+  simpa only [mul_smul] using hm
+
+theorem hasMellin_cpow_smul {a : ℂ} :
+    HasMellin (fun t ↦ (t.val : ℂ) ^ a • f t) s v ↔ HasMellin f (s + a) v := by
+  unfold HasMellin
+  have he : (fun t : Ioi (0 : ℝ) ↦ (t.val : ℂ) ^ (s - 1) • ((t.val : ℂ) ^ a • f t)) =
+      (fun t : Ioi (0 : ℝ) ↦ (t.val : ℂ) ^ (s + a - 1) • f t) := by
+    funext t
+    rw [← sub_add_eq_add_sub, cpow_add _ _ (ofReal_ne_zero.2 t.property.ne'), mul_smul]
+  rw [he]
 
 end Defs
 
@@ -371,7 +439,7 @@ theorem isBigO_rpow_zero_log_smul [NormedSpace ℝ E] {a b : ℝ} {f : ℝ → E
 /-- Suppose `f` is locally integrable on `(0, ∞)`, is `O(x ^ (-a))` as `x → ∞`, and is
 `O(x ^ (-b))` as `x → 0`. Then its Mellin transform is differentiable on the domain `b < re s < a`,
 with derivative equal to the Mellin transform of `log • f`. -/
-theorem mellin_hasDerivAt_of_isBigO_rpow [NormedSpace ℂ E] {a b : ℝ}
+theorem mellin_hasDerivAt_of_isBigO_rpow [NormedSpace ℂ E] [CompleteSpace E] {a b : ℝ}
     {f : ℝ → E} {s : ℂ} (hfc : LocallyIntegrableOn f (Ioi 0)) (hf_top : f =O[atTop] (· ^ (-a)))
     (hs_top : s.re < a) (hf_bot : f =O[𝓝[>] 0] (· ^ (-b))) (hs_bot : b < s.re) :
     MellinConvergent (fun t : Ioi (0 : ℝ) => log t.val • f t.val) s ∧
@@ -459,7 +527,7 @@ theorem mellin_hasDerivAt_of_isBigO_rpow [NormedSpace ℂ E] {a b : ℝ}
 /-- Suppose `f` is locally integrable on `(0, ∞)`, is `O(x ^ (-a))` as `x → ∞`, and is
 `O(x ^ (-b))` as `x → 0`. Then its Mellin transform is differentiable on the domain `b < re s < a`.
 -/
-theorem mellin_differentiableAt_of_isBigO_rpow [NormedSpace ℂ E] {a b : ℝ}
+theorem mellin_differentiableAt_of_isBigO_rpow [NormedSpace ℂ E] [CompleteSpace E] {a b : ℝ}
     {f : ℝ → E} {s : ℂ} (hfc : LocallyIntegrableOn f <| Ioi 0)
     (hf_top : f =O[atTop] (· ^ (-a))) (hs_top : s.re < a)
     (hf_bot : f =O[𝓝[>] 0] (· ^ (-b))) (hs_bot : b < s.re) :
@@ -481,7 +549,7 @@ theorem mellinConvergent_of_isBigO_rpow_exp [NormedSpace ℂ E] {a b : ℝ} (ha 
 
 /-- If `f` is locally integrable, decays exponentially at infinity, and is `O(x ^ (-b))` at 0, then
 its Mellin transform is holomorphic on `b < s.re`. -/
-theorem mellin_differentiableAt_of_isBigO_rpow_exp [NormedSpace ℂ E] {a b : ℝ}
+theorem mellin_differentiableAt_of_isBigO_rpow_exp [NormedSpace ℂ E] [CompleteSpace E] {a b : ℝ}
     (ha : 0 < a) {f : ℝ → E} {s : ℂ} (hfc : LocallyIntegrableOn f <| Ioi 0)
     (hf_top : f =O[atTop] fun t => exp (-a * t)) (hf_bot : f =O[𝓝[>] 0] (· ^ (-b)))
     (hs_bot : b < s.re) :
@@ -506,7 +574,7 @@ theorem hasMellin_one_Ioc {s : ℂ} (hs : 0 < re s) :
     simpa only [sub_re, one_re, sub_eq_add_neg] using! lt_add_of_pos_left _ hs
   have aux2 : s ≠ 0 := by contrapose! hs; rw [hs, zero_re]
   have aux3 : MeasurableSet (Ioc (0 : ℝ) 1) := measurableSet_Ioc
-  simp_rw [HasMellin, mellin_eq_integral, mellinConvergent_iff_integrableOn,
+  simp_rw [hasMellin_iff, mellin_eq_integral, mellinConvergent_iff_integrableOn,
     ← indicator_smul, IntegrableOn,
     integrable_indicator_iff aux3, smul_eq_mul, integral_indicator aux3, mul_one, IntegrableOn,
     Measure.restrict_restrict_of_subset Ioc_subset_Ioi_self]
@@ -526,7 +594,7 @@ theorem hasMellin_cpow_Ioc (a : ℂ) {s : ℂ} (hs : 0 < re s + re a) :
           indicator (Ioc 0 1) (fun _ : ℝ ↦ (1 : ℂ)) t.val) := by
     funext t
     by_cases ht : t.val ∈ Ioc (0 : ℝ) 1 <;> simp [ht, smul_eq_mul]
-  rw [hfun, HasMellin, MellinConvergent.cpow_smul, mellin_cpow_smul]
+  rw [hfun, hasMellin_cpow_smul]
   exact hasMellin_one_Ioc (by rwa [add_re] : 0 < (s + a).re)
 
 end MellinIoc

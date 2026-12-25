@@ -446,10 +446,12 @@ lemma completedCosZeta₀_neg (a : UnitAddCircle) (s : ℂ) :
 /-- Functional equation for the even Hurwitz zeta function with poles removed. -/
 lemma completedHurwitzZetaEven₀_one_sub (a : UnitAddCircle) (s : ℂ) :
     completedHurwitzZetaEven₀ a (1 - s) = completedCosZeta₀ a s := by
-  rw [completedHurwitzZetaEven₀, completedCosZeta₀, sub_div,
-    (by simp : (1 / 2 : ℂ) = ↑(1 / 2 : ℝ)),
-    (by rfl : (1 / 2 : ℝ) = (hurwitzEvenFEPair a).k),
-    (hurwitzEvenFEPair a).functional_equation₀ (s / 2),
+  rw [completedHurwitzZetaEven₀, completedCosZeta₀]
+  refine (congrArg (fun z ↦ (hurwitzEvenFEPair a).Λ₀ z / 2)
+    (show (1 - s) / 2 = ↑(hurwitzEvenFEPair a).k - s / 2 by
+      rw [sub_div, show (hurwitzEvenFEPair a).k = 1 / 2 from rfl]
+      simp)).trans ?_
+  rw [(hurwitzEvenFEPair a).functional_equation₀ (s / 2),
     (by rfl : (hurwitzEvenFEPair a).ε = 1), one_smul]
 
 /-- Functional equation with poles removed, in the reverse direction. -/
@@ -712,7 +714,7 @@ lemma hasSum_int_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
       linear_combination 2 * h)⟩
   have hM := (P.hasMellin (s := u) (by
     change (1 / 2 : ℝ) < (s / 2).re
-    rwa [div_ofNat_re, div_lt_div_iff_of_pos_right two_pos])).2
+    rwa [div_ofNat_re, div_lt_div_iff_of_pos_right two_pos])).mellin_eq
   have hEq : completedCosZeta a s (hs := ⟨hs0, Or.inl hs1⟩) =
       mellin (fun t : Ioi (0 : ℝ) ↦ (cosKernel a t t.2 - 1 : ℂ) / 2) (s / 2) := by
     rw [mellin_div_const]
@@ -785,7 +787,7 @@ lemma hasSum_int_completedHurwitzZetaEven (a : ℝ) {s : ℂ} (hs : 1 < re s) :
       linear_combination 2 * h)⟩
   have hM := (P.hasMellin (s := u) (by
     change (1 / 2 : ℝ) < (s / 2).re
-    rwa [div_ofNat_re, div_lt_div_iff_of_pos_right two_pos])).2
+    rwa [div_ofNat_re, div_lt_div_iff_of_pos_right two_pos])).mellin_eq
   have hEq : completedHurwitzZetaEven a s (hs := ⟨hs1, Or.inl hs0⟩) =
       mellin (fun t : Ioi (0 : ℝ) ↦
         ((evenKernel (a : UnitAddCircle) t t.2 : ℂ) -

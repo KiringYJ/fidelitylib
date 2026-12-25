@@ -27,7 +27,7 @@ example (a : UnitAddCircle) (F G : ℝ → ℂ)
     (hf : EqOn (hurwitzOddFEPair a).f F (Ioi 0))
     (hg : EqOn (hurwitzOddFEPair a).g G (Ioi 0)) :
     ((hurwitzOddFEPair a).withFunctions hf hg).Λ₀ = (hurwitzOddFEPair a).Λ₀ :=
-  (hurwitzOddFEPair a).withFunctions_Λ₀ hf hg
+  funext ((hurwitzOddFEPair a).withFunctions_Λ₀ hf hg)
 
 private abbrev H := riemannZetaSeriesDomain
 private abbrev plane : Opens ℂ := ⊤

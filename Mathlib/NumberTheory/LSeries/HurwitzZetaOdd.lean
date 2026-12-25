@@ -440,9 +440,13 @@ lemma completedSinZeta_neg (a : UnitAddCircle) (s : ℂ) :
 /-- Functional equation for the odd Hurwitz zeta function. -/
 theorem completedHurwitzZetaOdd_one_sub (a : UnitAddCircle) (s : ℂ) :
     completedHurwitzZetaOdd a (1 - s) = completedSinZeta a s := by
-  rw [completedHurwitzZetaOdd, completedSinZeta,
-    (by { push_cast; ring } : (1 - s + 1) / 2 = ↑(3 / 2 : ℝ) - (s + 1) / 2),
-    ← hurwitzOddFEPair_k, (hurwitzOddFEPair a).functional_equation₀ ((s + 1) / 2),
+  rw [completedHurwitzZetaOdd, completedSinZeta]
+  refine (congrArg (fun z ↦ (hurwitzOddFEPair a).Λ₀ z / 2)
+    (show (1 - s + 1) / 2 = ↑(hurwitzOddFEPair a).k - (s + 1) / 2 by
+      rw [hurwitzOddFEPair_k]
+      push_cast
+      ring)).trans ?_
+  rw [(hurwitzOddFEPair a).functional_equation₀ ((s + 1) / 2),
     hurwitzOddFEPair_ε, one_smul]
 
 /-- Functional equation for the odd Hurwitz zeta function (alternative form). -/
