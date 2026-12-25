@@ -5690,6 +5690,7 @@ public import Mathlib.MeasureTheory.Integral.Bochner.Completion
 public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 public import Mathlib.MeasureTheory.Integral.Bochner.Countable
 public import Mathlib.MeasureTheory.Integral.Bochner.Dyadic
+public import Mathlib.MeasureTheory.Integral.Bochner.FiniteEvent
 public import Mathlib.MeasureTheory.Integral.Bochner.FundThmCalculus
 public import Mathlib.MeasureTheory.Integral.Bochner.HasIntegral
 public import Mathlib.MeasureTheory.Integral.Bochner.L1
