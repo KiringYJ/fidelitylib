@@ -70,7 +70,11 @@ example : ∃ μ : Measure ℕ, IsProbabilityMeasure μ ∧ Integrable basisVect
       finiteSequences →L[ℝ] Completion finiteSequences) ∘ basisVector) μ := by
   obtain ⟨μ, hprob, hμ⟩ := exists_probabilityMeasure_dyadic
   refine ⟨μ, hprob, integrable_basisVector, no_basis_average hμ, ?_⟩
-  exact (ContinuousLinearMap.integrable_comp _ integrable_basisVector).bochnerIntegralExists
+  have lift {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E] {f : ℕ → E}
+      (hf : Integrable f μ) :
+      BochnerIntegralExists ((Completion.toComplL : E →L[ℝ] Completion E) ∘ f) μ :=
+    ((Completion.toComplL : E →L[ℝ] Completion E).integrable_comp hf).bochnerIntegralExists
+  exact lift (integrable_basisVector (μ := μ))
 
 example : ¬CompleteSpace finiteSequences := by
   intro h
