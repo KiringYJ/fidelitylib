@@ -5715,8 +5715,10 @@ public import Mathlib.MeasureTheory.Integral.DominatedConvergence
 public import Mathlib.MeasureTheory.Integral.ExpDecay
 public import Mathlib.MeasureTheory.Integral.FinMeasAdditive
 public import Mathlib.MeasureTheory.Integral.FiniteEvent
+public import Mathlib.MeasureTheory.Integral.FiniteEventChangeMeasure
 public import Mathlib.MeasureTheory.Integral.FiniteEventIntegral
 public import Mathlib.MeasureTheory.Integral.FiniteEventL1
+public import Mathlib.MeasureTheory.Integral.FiniteEventMap
 public import Mathlib.MeasureTheory.Integral.FiniteEventSimpleFunc
 public import Mathlib.MeasureTheory.Integral.Gamma
 public import Mathlib.MeasureTheory.Integral.Indicator

@@ -5,7 +5,7 @@ Authors: Yoh Tanimoto, Yongxi Lin, Sébastien Gouëzel, Yi-Jing Tseng
 -/
 module
 
-public import Mathlib.MeasureTheory.Integral.FiniteEventIntegral
+public import Mathlib.MeasureTheory.Integral.FiniteEventChangeMeasure
 public import Mathlib.MeasureTheory.Integral.Bochner.HasIntegral
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.VectorMeasure.Variation.Basic
@@ -630,41 +630,6 @@ section ChangeMeasure
 
 variable {ρ σ : Measure X} {c : ℝ≥0∞}
 
-/-- Pull an L¹ class back to a measure dominated by a finite multiple of the original one. -/
-private noncomputable def toL1OfLE (hc : c ≠ ∞) (h : ρ ≤ c • σ) :
-    (X →₁[σ] E) →L[ℝ] (X →₁[ρ] E) where
-  toFun f := ((L1.integrable_coeFn f).of_measure_le_smul hc h).toL1 f
-  map_add' f g := by
-    apply Lp.ext
-    refine (Integrable.coeFn_toL1 _).trans ?_
-    refine ((Measure.absolutelyContinuous_of_le_smul h).ae_eq (Lp.coeFn_add f g)).trans ?_
-    exact ((Integrable.coeFn_toL1 _).add (Integrable.coeFn_toL1 _)).symm.trans
-      (Lp.coeFn_add _ _).symm
-  map_smul' r f := by
-    apply Lp.ext
-    refine (Integrable.coeFn_toL1 _).trans ?_
-    refine ((Measure.absolutelyContinuous_of_le_smul h).ae_eq (Lp.coeFn_smul r f)).trans ?_
-    exact ((Integrable.coeFn_toL1 _).const_smul r).symm.trans (Lp.coeFn_smul _ _).symm
-  cont := continuous_L1_toL1 c hc h
-
-private theorem toL1OfLE_toL1 (hc : c ≠ ∞) (h : ρ ≤ c • σ)
-    (hf : MeasureTheory.Integrable f σ) :
-    toL1OfLE hc h (hf.toL1 f) = (hf.of_measure_le_smul hc h).toL1 f := by
-  apply Lp.ext
-  exact ((L1.integrable_coeFn (hf.toL1 f)).of_measure_le_smul hc h).coeFn_toL1.trans
-    (((Measure.absolutelyContinuous_of_le_smul h).ae_eq hf.coeFn_toL1).trans
-      (Integrable.coeFn_toL1 _).symm)
-
-private theorem toL1OfLE_indicatorConstLp (hc : c ≠ ∞) (h : ρ ≤ c • σ)
-    (s : σ.FiniteEvent) (x : E) :
-    toL1OfLE hc h (indicatorConstLp 1 s.measurableSet s.measure_ne_top x) =
-      indicatorConstLp 1 s.measurableSet ((s.smulMeasure hc).ofLE h).measure_ne_top x := by
-  apply Lp.ext
-  let u := indicatorConstLp 1 s.measurableSet s.measure_ne_top x
-  exact ((L1.integrable_coeFn u).of_measure_le_smul hc h).coeFn_toL1.trans
-    (((Measure.absolutelyContinuous_of_le_smul h).ae_eq indicatorConstLp_coeFn).trans
-      indicatorConstLp_coeFn.symm)
-
 private theorem eq_on_indicators {A D : (X →₁[σ] E) →L[ℝ] Completion G}
     (h : ∀ s : σ.FiniteEvent, ∀ x : E,
       A (indicatorConstLp 1 s.measurableSet s.measure_ne_top x) =
@@ -678,19 +643,19 @@ private theorem eq_on_indicators {A D : (X →₁[σ] E) →L[ℝ] Completion G}
 private noncomputable def completedAlong (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ] G)
     (hc : c ≠ ∞) (h : μ.variation ≤ c • σ) :
     (X →₁[σ] E) →L[ℝ] Completion G :=
-  (μ.dominated B).completedToL1.comp (toL1OfLE hc h)
+  (μ.dominated B).completedToL1.comp (L1.toL1OfMeasureLE hc h)
 
 private theorem completedAlong_apply (hc : c ≠ ∞) (h : μ.variation ≤ c • σ)
     (hf : MeasureTheory.Integrable f σ) :
     completedAlong μ B hc h (hf.toL1 f) =
       (μ.dominated B).completedToL1 ((hf.of_measure_le_smul hc h).toL1 f) := by
-  rw [completedAlong, ContinuousLinearMap.comp_apply, toL1OfLE_toL1]
+  rw [completedAlong, ContinuousLinearMap.comp_apply, L1.toL1OfMeasureLE_toL1]
 
 private theorem completedAlong_indicator (hc : c ≠ ∞) (h : μ.variation ≤ c • σ)
     (s : σ.FiniteEvent) (x : E) :
     completedAlong μ B hc h (indicatorConstLp 1 s.measurableSet s.measure_ne_top x) =
       (B x (μ s) : Completion G) := by
-  rw [completedAlong, ContinuousLinearMap.comp_apply, toL1OfLE_indicatorConstLp]
+  rw [completedAlong, ContinuousLinearMap.comp_apply, L1.toL1OfMeasureLE_indicatorConstLp]
   exact (μ.dominated B).completedToL1_indicatorConstLp ((s.smulMeasure hc).ofLE h) x
 
 end ChangeMeasure
@@ -941,29 +906,13 @@ theorem transpose_dominated (μ : VectorMeasure X F) (B : E →L[ℝ] F →L[ℝ
   rw [one_mul]
   exact norm_measure_le_variation s.measure_ne_top
 
-private theorem hasIntegral_of_le_smul {ρ σ : Measure X}
-    {T : ρ.FiniteEvent → E →L[ℝ] G} {U : σ.FiniteEvent → E →L[ℝ] G} {c d : ℝ} {r : ℝ≥0∞}
-    (hT : Measure.FiniteEvent.Dominated T c) (hU : Measure.FiniteEvent.Dominated U d)
-    (hr : r ≠ ∞) (hle : σ ≤ r • ρ) (he : ∀ s : ρ.FiniteEvent,
-      T s = U ((s.smulMeasure hr).ofLE hle))
-    (h : hT.HasIntegral f v) : hU.HasIntegral f v := by
-  have hL : hT.completedToL1 = hU.completedToL1.comp (toL1OfLE hr hle) := by
-    apply eq_on_indicators
-    intro s x
-    rw [hT.completedToL1_indicatorConstLp, he, ContinuousLinearMap.comp_apply,
-      toL1OfLE_indicatorConstLp]
-    exact (hU.completedToL1_indicatorConstLp ((s.smulMeasure hr).ofLE hle) x).symm
-  refine ⟨h.integrable.of_measure_le_smul hr hle, ?_⟩
-  rw [← toL1OfLE_toL1 hr hle h.integrable, ← ContinuousLinearMap.comp_apply, ← hL]
-  exact h.completedToL1_eq
-
 private theorem hasIntegral_change_variation {ρ σ : Measure X} {k : ℝ≥0}
     (η : VectorMeasure X (E →L[ℝ] G)) {c : ℝ}
     (hT : Measure.FiniteEvent.Dominated (fun s : ρ.FiniteEvent ↦ η s) c)
     (hU : Measure.FiniteEvent.Dominated (fun s : σ.FiniteEvent ↦ η s) 1)
     (hle : σ ≤ k • ρ) (h : hT.HasIntegral f v) : hU.HasIntegral f v := by
   have h' : σ ≤ (k : ℝ≥0∞) • ρ := by rwa [Measure.coe_nnreal_smul]
-  exact hasIntegral_of_le_smul hT hU ENNReal.coe_ne_top h' (fun _ ↦ rfl) h
+  exact h.of_measure_le_smul hU ENNReal.coe_ne_top h' (fun _ ↦ rfl)
 
 /-- Changing the controlling measure preserves a previously certified integral. -/
 theorem HasIntegral.transpose (h : μ.HasIntegral f B v) :
