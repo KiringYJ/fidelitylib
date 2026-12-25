@@ -74,7 +74,7 @@ theorem isCondExp_rnDeriv_withDensityᵥ (hm : m ≤ m0) [SigmaFinite (μ.trim h
 
 section Support
 
-variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] {f g : α → E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {f g : α → E}
 
 /-- A conditional expectation of an integrable function given a sub-σ-algebra `m` is almost
 everywhere equal to its indicator on a set of `m` on which `μ` is σ-finite. -/

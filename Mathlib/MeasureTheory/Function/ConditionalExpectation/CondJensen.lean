@@ -55,6 +55,7 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E
   {α : Type*} {f g : α → E} {φ : E → ℝ} {k : α → ℝ} {m mα : SigmaAlgebra α} {μ : Measure α}
   {s : Set E}
 
+omit [CompleteSpace E] in
 /-- A conditional expectation of a function with values in a closed convex set `s` has values in `s`
 almost everywhere, for a finite measure and a hereditarily Lindelof space `E`. -/
 private lemma Convex.condExp_mem_of_hereditarilyLindelofSpace [IsFiniteMeasure μ]

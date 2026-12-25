@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Function.LpSpace.CompleteOfCompleteLp
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.CondexpL2
+public import Mathlib.MeasureTheory.Integral.FiniteEventL1
 
 /-! # Conditional expectation in L1
 
@@ -20,11 +21,9 @@ The conditional expectation of an `L²` function is defined in
   is integrable and define, for each such set, a continuous linear map `condExpInd` from `E` to
   `α →₁[μ] E`, which sends `x ∈ E` to the conditional expectation of the indicator of the set with
   value `x`.
-* Extend these maps to `condExpL1CLM : (α →₁[μ] E) →L[ℝ] (α →₁[μ] E)`. This is done using the same
-  construction as the Bochner integral (see the file `MeasureTheory/Integral/SetToL1`). That
-  construction takes a set function defined on every set, so `dominatedFinMeasAdditive_condExpInd`
-  extends `condExpInd` by `0` to the other sets at its single construction site; the result does
-  not depend on the extension.
+* Extend these maps to `condExpL1CLM : (α →₁[μ] E) →L[ℝ] (α →₁[μ] E)` using
+  `Measure.FiniteEvent.Dominated.toL1`. This construction takes exactly the finite events
+  on which `condExpInd` is defined.
 
 ## Main definitions
 
@@ -63,9 +62,9 @@ section CondexpInd
 
 /-! ## Conditional expectation of an indicator as a continuous linear map.
 
-The goal of this section is to build `condExpInd G hm hs hμs : G →L[ℝ] α →₁[μ] G` for a
-measurable set `s` of finite measure, which takes `x : G` to the conditional expectation of the
-indicator of the set `s` with value `x`, seen as an element of `α →₁[μ] G`.
+For a finite event `A : μ.FiniteEvent`, the map `condExpInd G hm A : G →L[ℝ] α →₁[μ] G`
+takes `x : G` to the conditional expectation of the indicator of `A` with value `x`, as an
+element of `α →₁[μ] G`.
 -/
 
 
@@ -158,103 +157,91 @@ variable (G)
 continuous linear map from `G` to L1: it sends `x` to the conditional expectation of the indicator
 of the set with value `x`. -/
 def condExpInd {m m0 : SigmaAlgebra α} (hm : m ≤ m0) {μ : Measure α} [SigmaFinite (μ.trim hm)]
-    {s : Set α} (hs : MeasurableSet s) (hμs : μ s ≠ ∞) : G →L[ℝ] α →₁[μ] G where
-  toFun := condExpIndL1Fin hm hs hμs
-  map_add' := condExpIndL1Fin_add hs hμs
-  map_smul' := condExpIndL1Fin_smul hs hμs
-  cont := continuous_condExpIndL1Fin hs hμs
+    (A : μ.FiniteEvent) : G →L[ℝ] α →₁[μ] G where
+  toFun := condExpIndL1Fin hm A.measurableSet A.measure_ne_top
+  map_add' := condExpIndL1Fin_add A.measurableSet A.measure_ne_top
+  map_smul' := condExpIndL1Fin_smul A.measurableSet A.measure_ne_top
+  cont := continuous_condExpIndL1Fin A.measurableSet A.measure_ne_top
 
 variable {G}
 
 theorem condExpInd_ae_eq_condExpIndSMul (hm : m ≤ m0) [SigmaFinite (μ.trim hm)]
-    (hs : MeasurableSet s) (hμs : μ s ≠ ∞) (x : G) :
-    condExpInd G hm hs hμs x =ᵐ[μ] condExpIndSMul hm hs hμs x :=
-  condExpIndL1Fin_ae_eq_condExpIndSMul hm hs hμs x
+    (A : μ.FiniteEvent) (x : G) :
+    condExpInd G hm A x =ᵐ[μ] condExpIndSMul hm A.measurableSet A.measure_ne_top x :=
+  condExpIndL1Fin_ae_eq_condExpIndSMul hm A.measurableSet A.measure_ne_top x
 
 variable {hm : m ≤ m0} [SigmaFinite (μ.trim hm)]
 
-theorem aestronglyMeasurable_condExpInd (hs : MeasurableSet s) (hμs : μ s ≠ ∞) (x : G) :
-    AEStronglyMeasurable[m] (condExpInd G hm hs hμs x) μ :=
-  (aestronglyMeasurable_condExpIndSMul hm hs hμs x).congr
-    (condExpInd_ae_eq_condExpIndSMul hm hs hμs x).symm
+theorem aestronglyMeasurable_condExpInd (A : μ.FiniteEvent) (x : G) :
+    AEStronglyMeasurable[m] (condExpInd G hm A x) μ :=
+  (aestronglyMeasurable_condExpIndSMul hm A.measurableSet A.measure_ne_top x).congr
+    (condExpInd_ae_eq_condExpIndSMul hm A x).symm
 
-@[simp]
-theorem condExpInd_empty :
-    condExpInd G hm MeasurableSet.empty (by simp : μ ∅ ≠ ∞) = (0 : G →L[ℝ] α →₁[μ] G) := by
-  ext x
-  grw [condExpInd_ae_eq_condExpIndSMul hm MeasurableSet.empty (by simp), condExpIndSMul_empty,
-    zero_apply, Lp.coeFn_zero, Lp.coeFn_zero]
+theorem condExpInd_smul' [NormedSpace ℝ F] [SMulCommClass ℝ 𝕜 F] (A : μ.FiniteEvent)
+    (c : 𝕜) (x : F) :
+    condExpInd F hm A (c • x) = c • condExpInd F hm A x :=
+  condExpIndL1Fin_smul' A.measurableSet A.measure_ne_top c x
 
-theorem condExpInd_smul' [NormedSpace ℝ F] [SMulCommClass ℝ 𝕜 F] (hs : MeasurableSet s)
-    (hμs : μ s ≠ ∞) (c : 𝕜) (x : F) :
-    condExpInd F hm hs hμs (c • x) = c • condExpInd F hm hs hμs x :=
-  condExpIndL1Fin_smul' hs hμs c x
+theorem norm_condExpInd_apply_le (A : μ.FiniteEvent) (x : G) :
+    ‖condExpInd G hm A x‖ ≤ μ.real A * ‖x‖ :=
+  norm_condExpIndL1Fin_le A.measurableSet A.measure_ne_top x
 
-theorem norm_condExpInd_apply_le (hs : MeasurableSet s) (hμs : μ s ≠ ∞) (x : G) :
-    ‖condExpInd G hm hs hμs x‖ ≤ μ.real s * ‖x‖ :=
-  norm_condExpIndL1Fin_le hs hμs x
+theorem norm_condExpInd_le (A : μ.FiniteEvent) :
+    ‖condExpInd G hm A‖ ≤ μ.real A :=
+  ContinuousLinearMap.opNorm_le_bound _ ENNReal.toReal_nonneg (norm_condExpInd_apply_le A)
 
-theorem norm_condExpInd_le (hs : MeasurableSet s) (hμs : μ s ≠ ∞) :
-    ‖(condExpInd G hm hs hμs : G →L[ℝ] α →₁[μ] G)‖ ≤ μ.real s :=
-  ContinuousLinearMap.opNorm_le_bound _ ENNReal.toReal_nonneg (norm_condExpInd_apply_le hs hμs)
+theorem condExpInd_disjoint_union_apply (A B : μ.FiniteEvent)
+    (h : Disjoint (A : Set α) (B : Set α)) (x : G) :
+    condExpInd G hm (A ∪ B) x = condExpInd G hm A x + condExpInd G hm B x :=
+  condExpIndL1Fin_disjoint_union A.measurableSet B.measurableSet A.measure_ne_top
+    B.measure_ne_top h x
 
-theorem condExpInd_disjoint_union_apply (hs : MeasurableSet s) (ht : MeasurableSet t)
-    (hμs : μ s ≠ ∞) (hμt : μ t ≠ ∞) (hst : Disjoint s t) (x : G) :
-    condExpInd G hm (hs.union ht) (measure_union_ne_top hμs hμt) x =
-      condExpInd G hm hs hμs x + condExpInd G hm ht hμt x :=
-  condExpIndL1Fin_disjoint_union hs ht hμs hμt hst x
-
-theorem condExpInd_disjoint_union (hs : MeasurableSet s) (ht : MeasurableSet t) (hμs : μ s ≠ ∞)
-    (hμt : μ t ≠ ∞) (hst : Disjoint s t) :
-    (condExpInd G hm (hs.union ht) (measure_union_ne_top hμs hμt) : G →L[ℝ] α →₁[μ] G) =
-      condExpInd G hm hs hμs + condExpInd G hm ht hμt := by
-  ext1 x; push_cast; exact condExpInd_disjoint_union_apply hs ht hμs hμt hst x
+theorem condExpInd_disjoint_union (A B : μ.FiniteEvent)
+    (h : Disjoint (A : Set α) (B : Set α)) :
+    condExpInd G hm (A ∪ B) = condExpInd G hm A + condExpInd G hm B :=
+  ContinuousLinearMap.ext (condExpInd_disjoint_union_apply A B h)
 
 variable (G) in
-open scoped Classical in
-/-- The conditional expectations of the indicators of measurable sets of finite measure, extended
-by `0` to the other sets, form a dominated finitely measure-additive set function, which
-`L1.setToL1` extends to `condExpL1CLM`. That extension uses only the values on measurable sets of
-finite measure (`L1.setToL1_congr_left'`), so the value `0` on the other sets does not affect it. -/
-theorem dominatedFinMeasAdditive_condExpInd (hm : m ≤ m0) (μ : Measure α)
-    [SigmaFinite (μ.trim hm)] :
-    DominatedFinMeasAdditive μ (fun s ↦ if h : MeasurableSet s ∧ μ s ≠ ∞ then
-      condExpInd G hm h.1 h.2 else 0 : Set α → G →L[ℝ] α →₁[μ] G) 1 := by
-  refine ⟨fun s t hs ht hμs hμt hst ↦ ?_, fun s hs hμs ↦ ?_⟩
-  · simp only [dite_eq_left (show MeasurableSet (s ∪ t) ∧ μ (s ∪ t) ≠ ∞ from
-      ⟨hs.union ht, measure_union_ne_top hμs hμt⟩),
-      dite_eq_left (show MeasurableSet s ∧ μ s ≠ ∞ from ⟨hs, hμs⟩),
-      dite_eq_left (show MeasurableSet t ∧ μ t ≠ ∞ from ⟨ht, hμt⟩)]
-    exact condExpInd_disjoint_union hs ht hμs hμt hst
-  · simp only [dite_eq_left (show MeasurableSet s ∧ μ s ≠ ∞ from ⟨hs, hμs.ne⟩), one_mul]
-    exact norm_condExpInd_le hs hμs.ne
+/-- The conditional expectations of finite-event indicators are additive on disjoint events,
+with operator norm bounded by the mass of the event. -/
+theorem dominated_condExpInd (hm : m ≤ m0) (μ : Measure α) [SigmaFinite (μ.trim hm)] :
+    Measure.FiniteEvent.Dominated (condExpInd G hm (μ := μ)) 1 where
+  additive := condExpInd_disjoint_union
+  norm_le A := by rw [one_mul]; exact norm_condExpInd_le A
 
-theorem setIntegral_condExpInd (hs : s ∈ m) (ht : MeasurableSet t) (hμs : μ s ≠ ∞)
-    (hμt : μ t ≠ ∞) (x : G') : ∫ a in s, condExpInd G' hm ht hμt x a ∂μ = μ.real (t ∩ s) • x :=
+@[simp]
+theorem condExpInd_empty : condExpInd G hm (∅ : μ.FiniteEvent) = 0 :=
+  (dominated_condExpInd G hm μ).additive.map_empty_eq_zero
+
+theorem setIntegral_condExpInd (hs : s ∈ m) (hμs : μ s ≠ ∞) (A : μ.FiniteEvent)
+    (x : G') : ∫ a in s, condExpInd G' hm A x a ∂μ = μ.real ((A : Set α) ∩ s) • x :=
   calc
-    ∫ a in s, condExpInd G' hm ht hμt x a ∂μ = ∫ a in s, condExpIndSMul hm ht hμt x a ∂μ :=
+    ∫ a in s, condExpInd G' hm A x a ∂μ =
+        ∫ a in s, condExpIndSMul hm A.measurableSet A.measure_ne_top x a ∂μ :=
       setIntegral_congr_ae (hm hs)
-        ((condExpInd_ae_eq_condExpIndSMul hm ht hμt x).mono fun _ hx _ => hx)
-    _ = μ.real (t ∩ s) • x := setIntegral_condExpIndSMul hs ht hμs hμt x
+        ((condExpInd_ae_eq_condExpIndSMul hm A x).mono fun _ hx _ => hx)
+    _ = μ.real ((A : Set α) ∩ s) • x :=
+      setIntegral_condExpIndSMul hs A.measurableSet hμs A.measure_ne_top x
 
 theorem condExpInd_of_measurable (hs : s ∈ m) (hμs : μ s ≠ ∞) (c : G) :
-    condExpInd G hm (measurableSet_iff_mem.mpr (hm hs)) hμs c =
+    condExpInd G hm (.ofSet s (measurableSet_iff_mem.mpr (hm hs)) hμs) c =
       indicatorConstLp 1 (measurableSet_iff_mem.mpr (hm hs)) hμs c := by
   ext1
-  grw [indicatorConstLp_coeFn, condExpInd_ae_eq_condExpIndSMul hm _ hμs,
+  grw [indicatorConstLp_coeFn,
+    condExpInd_ae_eq_condExpIndSMul hm (.ofSet s (measurableSet_iff_mem.mpr (hm hs)) hμs),
     condExpIndSMul_ae_eq_smul]
-  rw [condExpL2_indicator_of_measurable hm hs hμs (1 : ℝ)]
+  erw [condExpL2_indicator_of_measurable hm hs hμs (1 : ℝ)]
   filter_upwards [@indicatorConstLp_coeFn α _ _ 2 μ _ s (measurableSet_iff_mem.mpr (hm hs)) hμs
     (1 : ℝ)] with x hx
   rw [hx]
   by_cases hx_mem : x ∈ s <;> simp [hx_mem]
 
 theorem condExpInd_nonneg {E} [NormedAddCommGroup E] [PartialOrder E] [NormedSpace ℝ E]
-    [IsOrderedModule ℝ E] (hs : MeasurableSet s) (hμs : μ s ≠ ∞) (x : E) (hx : 0 ≤ x) :
-    0 ≤ condExpInd E hm hs hμs x := by
+    [IsOrderedModule ℝ E] (A : μ.FiniteEvent) (x : E) (hx : 0 ≤ x) :
+    0 ≤ condExpInd E hm A x := by
   rw [← coeFn_le]
-  refine EventuallyLE.trans_eq ?_ (condExpInd_ae_eq_condExpIndSMul hm hs hμs x).symm
-  exact (coeFn_zero E 1 μ).trans_le (condExpIndSMul_nonneg hs hμs x hx)
+  refine EventuallyLE.trans_eq ?_ (condExpInd_ae_eq_condExpIndSMul hm A x).symm
+  exact (coeFn_zero E 1 μ).trans_le (condExpIndSMul_nonneg A.measurableSet A.measure_ne_top x hx)
 
 end CondexpInd
 
@@ -272,27 +259,29 @@ variable (F')
 def condExpL1CLM (hm : m ≤ m0) (μ : Measure α) [CompleteSpace ↑(Lp F' 1 μ)]
     [SigmaFinite (μ.trim hm)] :
     (α →₁[μ] F') →L[ℝ] α →₁[μ] F' :=
-  L1.setToL1 (dominatedFinMeasAdditive_condExpInd F' hm μ)
+  (dominated_condExpInd F' hm μ).toL1
 
 variable {F'}
 variable [CompleteSpace F']
 
+theorem norm_condExpL1CLM_le : ‖condExpL1CLM F' hm μ‖ ≤ 1 :=
+  (dominated_condExpInd F' hm μ).norm_toL1_le zero_le_one
+
 theorem condExpL1CLM_smul (c : 𝕜) (f : α →₁[μ] F') :
-    condExpL1CLM F' hm μ (c • f) = c • condExpL1CLM F' hm μ f := by
-  refine L1.setToL1_smul (dominatedFinMeasAdditive_condExpInd F' hm μ) (fun c s x ↦ ?_) c f
-  split_ifs with h
-  · exact condExpInd_smul' h.1 h.2 c x
-  · simp
+    condExpL1CLM F' hm μ (c • f) = c • condExpL1CLM F' hm μ f :=
+  (dominated_condExpInd F' hm μ).toL1_smul (𝕜 := 𝕜)
+    (fun c A x ↦ condExpInd_smul' (hm := hm) A c x) c f
 
 theorem condExpL1CLM_indicatorConstLp (hs : MeasurableSet s) (hμs : μ s ≠ ∞) (x : F') :
-    (condExpL1CLM F' hm μ) (indicatorConstLp 1 hs hμs x) = condExpInd F' hm hs hμs x := by
-  rw [condExpL1CLM, L1.setToL1_indicatorConstLp (dominatedFinMeasAdditive_condExpInd F' hm μ) hs
-    hμs x, dite_eq_left (show MeasurableSet s ∧ μ s ≠ ∞ from ⟨hs, hμs⟩)]
+    (condExpL1CLM F' hm μ) (indicatorConstLp 1 hs hμs x) =
+      condExpInd F' hm (.ofSet s hs hμs) x :=
+  (dominated_condExpInd F' hm μ).toL1_indicatorConstLp (.ofSet s hs hμs) x
 
 theorem condExpL1CLM_indicatorConst (hs : MeasurableSet s) (hμs : μ s ≠ ∞) (x : F') :
     (condExpL1CLM F' hm μ) ↑(simpleFunc.indicatorConst 1 hs hμs x) =
-      condExpInd F' hm hs hμs x := by
-  rw [Lp.simpleFunc.coe_indicatorConst]; exact condExpL1CLM_indicatorConstLp hs hμs x
+      condExpInd F' hm (.ofSet s hs hμs) x := by
+  rw [Lp.simpleFunc.coe_indicatorConst]
+  exact condExpL1CLM_indicatorConstLp hs hμs x
 
 /-- Auxiliary lemma used in the proof of `setIntegral_condExpL1CLM`. -/
 theorem setIntegral_condExpL1CLM_of_measure_ne_top (f : α →₁[μ] F') (hs : s ∈ m)
@@ -303,7 +292,7 @@ theorem setIntegral_condExpL1CLM_of_measure_ne_top (f : α →₁[μ] F') (hs : 
   · intro x t ht hμt
     simp_rw [condExpL1CLM_indicatorConst ht hμt.ne x]
     rw [Lp.simpleFunc.coe_indicatorConst, setIntegral_indicatorConstLp (hm hs)]
-    exact setIntegral_condExpInd hs ht hμs hμt.ne x
+    exact setIntegral_condExpInd hs hμs (.ofSet t ht hμt.ne) x
   · intro f g hf_Lp hg_Lp _ hf hg
     simp_rw [(condExpL1CLM F' hm μ).map_add]
     rw [setIntegral_congr_ae (hm hs) ((Lp.coeFn_add (condExpL1CLM F' hm μ (hf_Lp.toLp f))
@@ -360,7 +349,7 @@ theorem aestronglyMeasurable_condExpL1CLM (f : α →₁[μ] F') :
     (fun f : α →₁[μ] F' => AEStronglyMeasurable[m] (condExpL1CLM F' hm μ f) μ) ?_ ?_ ?_ f
   · intro c s hs hμs
     rw [condExpL1CLM_indicatorConst hs hμs.ne c]
-    exact aestronglyMeasurable_condExpInd hs hμs.ne c
+    exact aestronglyMeasurable_condExpInd (.ofSet s hs hμs.ne) c
   · intro f g hf hg _ hfm hgm
     rw [(condExpL1CLM F' hm μ).map_add]
     exact (hfm.add hgm).congr (coeFn_add ..).symm
@@ -400,9 +389,7 @@ theorem condExpL1CLM_of_aestronglyMeasurable' (f : α →₁[μ] F') (hfm : AESt
 theorem condExpL1CLM_mono {E} [NormedAddCommGroup E] [PartialOrder E] [ClosedIciTopology E]
     [IsOrderedAddMonoid E] [NormedSpace ℝ E] [IsOrderedModule ℝ E] [CompleteSpace E]
     {f g : α →₁[μ] E} (hfg : f ≤ g) : condExpL1CLM E hm μ f ≤ condExpL1CLM E hm μ g :=
-  L1.setToL1_mono (dominatedFinMeasAdditive_condExpInd E hm μ) (fun s hs hμs x hx ↦ by
-    simp only [dite_eq_left (show MeasurableSet s ∧ μ s ≠ ∞ from ⟨hs, hμs.ne⟩)]
-    exact condExpInd_nonneg hs hμs.ne x hx) hfg
+  (dominated_condExpInd E hm μ).toL1_mono (fun A x hx ↦ condExpInd_nonneg A x hx) hfg
 
 end CondExpL1CLM
 

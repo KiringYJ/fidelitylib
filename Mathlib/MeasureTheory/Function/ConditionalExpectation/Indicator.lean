@@ -46,9 +46,9 @@ open scoped NNReal ENNReal Topology MeasureTheory
 namespace MeasureTheory
 
 variable {α E : Type*} {m m₂ m0 : SigmaAlgebra α} [NormedAddCommGroup E] [NormedSpace ℝ E]
-  [CompleteSpace E] {μ : Measure α} {f g g' : α → E} {s t : Set α}
+  {μ : Measure α} {f g g' : α → E} {s t : Set α}
 
-omit [NormedSpace ℝ E] [CompleteSpace E] in
+omit [NormedSpace ℝ E] in
 /-- The indicator of an almost everywhere `m`-strongly measurable function on a set of `m` is
 almost everywhere `m`-strongly measurable, for a measure on another σ-algebra. -/
 private theorem aestronglyMeasurable_indicator {g : α → E} (hg : AEStronglyMeasurable[m] g μ)
@@ -59,6 +59,8 @@ private theorem aestronglyMeasurable_indicator {g : α → E} (hg : AEStronglyMe
 
 namespace IsCondExp
 
+variable [CompleteSpace E]
+
 /-- **Locality**: if `g` is a conditional expectation of `f` given a sub-σ-algebra `m` and `s ∈ m`,
 then `s.indicator g` is a conditional expectation of `s.indicator f`. -/
 theorem indicator (hm : m ≤ m0) (h : IsCondExp m μ f g) (hs : s ∈ m) :
@@ -68,7 +70,8 @@ theorem indicator (hm : m ≤ m0) (h : IsCondExp m μ f g) (hs : s ∈ m) :
     rw [IntegrableOn, integrable_indicator_iff (hm hs), IntegrableOn,
       Measure.restrict_restrict (hm hs)] at hf ⊢
     exact h.integrableOn _ (m.inter_mem hs ht) hf
-  setIntegral_eq t ht hf := by
+  completedIntegral_eq t ht hf := by
+    apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
     rw [IntegrableOn, integrable_indicator_iff (hm hs), IntegrableOn,
       Measure.restrict_restrict (hm hs)] at hf
     rw [integral_indicator (hm hs), integral_indicator (hm hs), Measure.restrict_restrict (hm hs),
@@ -89,6 +92,7 @@ theorem indicator_of_sigmaAlgebra_eq_on (hm : m ≤ m0) (h : IsCondExp m μ f g)
       Measure.restrict_restrict (hm hs_m)] at hf ⊢
     exact h.integrableOn _ hst hf
   · have hst : s ∩ t ∈ m := (hs t).mpr (m₂.inter_mem hs_m₂ ht)
+    apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
     rw [IntegrableOn, integrable_indicator_iff (hm hs_m), IntegrableOn,
       Measure.restrict_restrict (hm hs_m)] at hf
     rw [integral_indicator (hm hs_m), integral_indicator (hm hs_m),
@@ -151,7 +155,8 @@ open Function in
 /-- For countably many disjoint null-measurable sets, conditional expectations of the indicators
 sum almost everywhere to any conditional expectation of the indicator of the union. The function
 must be integrable on the union and the conditioning σ-algebra must be σ-finite. -/
-theorem indicator_iUnion {ι : Type*} [Countable ι] (hm : m ≤ m0) [SigmaFinite (μ.trim hm)]
+theorem indicator_iUnion [CompleteSpace E] {ι : Type*} [Countable ι] (hm : m ≤ m0)
+    [SigmaFinite (μ.trim hm)]
     {s : ι → Set α} {g : ι → α → E} (h : ∀ i, IsCondExp m μ ((s i).indicator f) (g i))
     (hs : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (Disjoint on s))
     (hf : IntegrableOn f (⋃ i, s i) μ) {u : α → E}

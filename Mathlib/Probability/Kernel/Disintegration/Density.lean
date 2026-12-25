@@ -295,7 +295,8 @@ lemma isCondExp_densityProcess (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
   aestronglyMeasurable := (stronglyMeasurable_countableFiltration_densityProcess κ ν i a
     hs).aestronglyMeasurable
   integrableOn _ _ _ := (integrable_densityProcess hκν _ _ hs).integrableOn
-  setIntegral_eq _ hx _ := by
+  completedIntegral_eq _ hx _ := by
+    apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
     rw [setIntegral_densityProcess hκν i a hs hx, setIntegral_densityProcess_of_le hκν hij a hs hx]
 
 lemma martingale_densityProcess (hκν : fst κ ≤ ν) [IsFiniteKernel ν]

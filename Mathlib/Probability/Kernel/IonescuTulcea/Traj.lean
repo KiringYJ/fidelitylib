@@ -802,6 +802,7 @@ theorem isCondExp_traj {a b : ℕ} (hab : a ≤ b) {x₀ : Π i : Iic a, X i}
   refine ⟨i_f'.1.comp_ae_measurable' (measurable_frestrictLe b).aemeasurable,
     fun _ _ _ ↦ i_f'.comp_aemeasurable (measurable_frestrictLe b).aemeasurable |>.integrableOn, ?_⟩
   rintro - ⟨t, mt, rfl⟩ -
+  apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
   rw [← setIntegral_map mt (measurable_frestrictLe b).aemeasurable i_f'.1,
     ← map_apply, traj_map_frestrictLe,
     setIntegral_traj_partialTraj hab i_f mt]

@@ -70,7 +70,8 @@ private lemma isCondExp_iff_setIntegral_eq_of_isCondExp {F₁ F₂ V : Ω → �
   refine ⟨fun h₂ s hs ↦ ?_, fun h_eq ↦ ⟨h.aestronglyMeasurable,
     fun _ _ _ ↦ (h.integrable hF₁).integrableOn, fun s hs _ ↦ ?_⟩⟩
   · rw [← h₂.setIntegral_eq s hs hF₂.integrableOn, h.setIntegral_eq s hs hF₁.integrableOn]
-  · rw [h.setIntegral_eq s hs hF₁.integrableOn, h_eq s hs]
+  · apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
+    rw [h.setIntegral_eq s hs hF₁.integrableOn, h_eq s hs]
 
 end Helpers
 

@@ -21,8 +21,9 @@ expectation given `ℱ i` that is almost everywhere at most `f i`, that is, `μ[
 Finally, `f` is a submartingale if it satisfies the reverse inequality `f i ≤ μ[f j | ℱ i]`.
 
 The definitions of supermartingales and submartingales require their conditional expectations to
-exist. They do when `μ` is σ-finite on every `ℱ i` (`MeasureTheory.SigmaFiniteFiltration`), for
-example for a finite measure. Conditional expectations of integrable functions are unique almost
+exist. In a complete target they do when `μ` is σ-finite on every `ℱ i`
+(`MeasureTheory.SigmaFiniteFiltration`), for example for a finite measure.
+Conditional expectations of integrable functions are unique almost
 everywhere, so the inequalities then hold for every conditional expectation
 (`MeasureTheory.Supermartingale.isCondExp_ae_le`, `MeasureTheory.Submartingale.ae_le_isCondExp`).
 A martingale is its own conditional expectation, so no σ-finiteness is needed for martingales.
@@ -40,7 +41,8 @@ A martingale is its own conditional expectation, so no σ-finiteness is needed f
 
 * `MeasureTheory.martingale_of_isCondExp`: strongly adapted conditional expectations of an
   integrable function `f` given the σ-algebras `ℱ i` form a martingale with respect to `ℱ`.
-* `MeasureTheory.exists_martingale_isCondExp`: they exist for a σ-finite filtration.
+* `MeasureTheory.exists_martingale_isCondExp`: they exist for a σ-finite filtration and a complete
+  target.
 
 -/
 
@@ -54,7 +56,7 @@ open scoped NNReal ENNReal MeasureTheory ProbabilityTheory
 namespace MeasureTheory
 
 variable {Ω E ι : Type*} [Preorder ι] {m0 : SigmaAlgebra Ω} {μ : Measure Ω}
-  [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] {f g : ι → Ω → E}
+  [NormedAddCommGroup E] [NormedSpace ℝ E] {f g : ι → Ω → E}
   {ℱ : Filtration ι m0}
 
 /-- A family of functions `f : ι → Ω → E` is a martingale with respect to a filtration `ℱ` if `f`
@@ -66,8 +68,8 @@ def Martingale (f : ι → Ω → E) (ℱ : Filtration ι m0) (μ : Measure Ω) 
 /-- A family of integrable functions `f : ι → Ω → E` is a supermartingale with respect to a
 filtration `ℱ` if `f` is strongly adapted with respect to `ℱ` and for all `i ≤ j`, `f j` has a
 conditional expectation given `ℱ i` that is almost everywhere at most `f i`. The existence of the
-conditional expectation is part of the definition; it is automatic for a σ-finite filtration
-(`MeasureTheory.SigmaFiniteFiltration`). -/
+conditional expectation is part of the definition. It is automatic in a complete target for a
+σ-finite filtration (`MeasureTheory.SigmaFiniteFiltration`). -/
 def Supermartingale [LE E] (f : ι → Ω → E) (ℱ : Filtration ι m0) (μ : Measure Ω) : Prop :=
   StronglyAdapted ℱ f ∧ (∀ i j, i ≤ j → ∃ g, IsCondExp (ℱ i) μ (f j) g ∧ g ≤ᵐ[μ] f i) ∧
     ∀ i, Integrable (f i) μ
@@ -75,8 +77,8 @@ def Supermartingale [LE E] (f : ι → Ω → E) (ℱ : Filtration ι m0) (μ : 
 /-- A family of integrable functions `f : ι → Ω → E` is a submartingale with respect to a
 filtration `ℱ` if `f` is strongly adapted with respect to `ℱ` and for all `i ≤ j`, `f j` has a
 conditional expectation given `ℱ i` that is almost everywhere at least `f i`. The existence of the
-conditional expectation is part of the definition; it is automatic for a σ-finite filtration
-(`MeasureTheory.SigmaFiniteFiltration`). -/
+conditional expectation is part of the definition. It is automatic in a complete target for a
+σ-finite filtration (`MeasureTheory.SigmaFiniteFiltration`). -/
 def Submartingale [LE E] (f : ι → Ω → E) (ℱ : Filtration ι m0) (μ : Measure Ω) : Prop :=
   StronglyAdapted ℱ f ∧ (∀ i j, i ≤ j → ∃ g, IsCondExp (ℱ i) μ (f j) g ∧ f i ≤ᵐ[μ] g) ∧
     ∀ i, Integrable (f i) μ
@@ -127,7 +129,8 @@ theorem condExp_eq (hf : Martingale f ℱ μ) {i j : ι} (hij : i ≤ j)
     (h : HasUniqueCondExp (ℱ i) μ (f j)) : condExp (ℱ i) μ (f j) h = f i :=
   (hf.isCondExp hij).condExp_eq h
 
-theorem setIntegral_eq (hf : Martingale f ℱ μ) {i j : ι} (hij : i ≤ j) {s : Set Ω}
+theorem setIntegral_eq [CompleteSpace E] (hf : Martingale f ℱ μ) {i j : ι} (hij : i ≤ j)
+    {s : Set Ω}
     (hs : s ∈ ℱ i) : ∫ ω in s, f i ω ∂μ = ∫ ω in s, f j ω ∂μ :=
   (hf.isCondExp hij).setIntegral_eq s hs (hf.integrable j).integrableOn
 
@@ -164,16 +167,13 @@ end Martingale
 `ℱ i` of a filtration form a martingale. -/
 theorem martingale_of_isCondExp {f : Ω → E} (hf : Integrable f μ) {g : ι → Ω → E}
     (hg_adapted : StronglyAdapted ℱ g) (hg : ∀ i, IsCondExp (ℱ i) μ f (g i)) :
-    Martingale g ℱ μ := by
-  refine ⟨hg_adapted, fun i j hij => ⟨(hg i).aestronglyMeasurable,
-    fun _ _ _ => ((hg i).integrable hf).integrableOn, fun s hs _ => ?_⟩,
-    fun i => (hg i).integrable hf⟩
-  rw [(hg i).setIntegral_eq s hs hf.integrableOn,
-    (hg j).setIntegral_eq s (ℱ.mono hij hs) hf.integrableOn]
+    Martingale g ℱ μ :=
+  ⟨hg_adapted, fun i j hij ↦ (hg j).of_trans (ℱ.mono hij) hf (hg i),
+    fun i ↦ (hg i).integrable hf⟩
 
-/-- For a σ-finite filtration, an integrable function `f` has strongly adapted conditional
-expectations given the σ-algebras `ℱ i`, and they form a martingale. -/
-theorem exists_martingale_isCondExp [SigmaFiniteFiltration μ ℱ] {f : Ω → E}
+/-- For a σ-finite filtration, an integrable function `f` in a complete target has strongly
+adapted conditional expectations given the σ-algebras `ℱ i`, and they form a martingale. -/
+theorem exists_martingale_isCondExp [CompleteSpace E] [SigmaFiniteFiltration μ ℱ] {f : Ω → E}
     (hf : Integrable f μ) : ∃ g : ι → Ω → E, Martingale g ℱ μ ∧ ∀ i, IsCondExp (ℱ i) μ f (g i) := by
   choose g hgm hg using fun i ↦ exists_stronglyMeasurable_isCondExp (μ := μ) (ℱ.le i) hf
   exact ⟨g, martingale_of_isCondExp hf hgm hg, hg⟩
@@ -225,7 +225,8 @@ theorem condExp_le [LE E] (hf : Supermartingale f ℱ μ) {i j : ι} (hij : i �
   rw [hg.condExp_eq h]
   exact Germ.coe_le.2 hle
 
-theorem setIntegral_le [PartialOrder E] [IsOrderedAddMonoid E] [IsOrderedModule ℝ E]
+theorem setIntegral_le [CompleteSpace E] [PartialOrder E] [IsOrderedAddMonoid E]
+    [IsOrderedModule ℝ E]
     [ClosedIciTopology E] {f : ι → Ω → E} (hf : Supermartingale f ℱ μ) {i j : ι} (hij : i ≤ j)
     {s : Set Ω} (hs : s ∈ ℱ i) : ∫ ω in s, f j ω ∂μ ≤ ∫ ω in s, f i ω ∂μ := by
   obtain ⟨g, hg, hle⟩ := hf.exists_isCondExp_ae_le hij
@@ -331,7 +332,8 @@ theorem neg [Preorder E] [AddLeftMono E] (hf : Submartingale f ℱ μ) :
   simpa using hω
 
 /-- The converse of this lemma is `MeasureTheory.submartingale_of_setIntegral_le`. -/
-theorem setIntegral_le [PartialOrder E] [IsOrderedAddMonoid E] [IsOrderedModule ℝ E]
+theorem setIntegral_le [CompleteSpace E] [PartialOrder E] [IsOrderedAddMonoid E]
+    [IsOrderedModule ℝ E]
     [ClosedIciTopology E] {f : ι → Ω → E} (hf : Submartingale f ℱ μ) {i j : ι} (hij : i ≤ j)
     {s : Set Ω} (hs : s ∈ ℱ i) : ∫ ω in s, f i ω ∂μ ≤ ∫ ω in s, f j ω ∂μ := by
   rw [← neg_le_neg_iff, ← integral_neg, ← integral_neg]
@@ -345,8 +347,10 @@ theorem sub_martingale [Preorder E] [AddLeftMono E] (hf : Submartingale f ℱ μ
     (hg : Martingale g ℱ μ) : Submartingale (f - g) ℱ μ :=
   hf.sub_supermartingale hg.supermartingale
 
-/-- The supremum of two submartingales is a submartingale. The conditional expectations of the
-supremum exist since the filtration is σ-finite; without σ-finiteness they need not. -/
+variable [CompleteSpace E]
+
+/-- The supremum of two submartingales in a Banach lattice is a submartingale, provided that
+the filtration is σ-finite. -/
 protected theorem sup [SigmaFiniteFiltration μ ℱ] [Lattice E] [ContinuousSup E] [HasSolidNorm E]
     [IsOrderedAddMonoid E] [IsOrderedModule ℝ E] {f g : ι → Ω → E} (hf : Submartingale f ℱ μ)
     (hg : Submartingale g ℱ μ) : Submartingale (f ⊔ g) ℱ μ := by
@@ -441,7 +445,7 @@ theorem sub_martingale [Preorder E] [AddLeftMono E]
 
 section
 
-variable {F : Type*} [NormedAddCommGroup F] [PartialOrder F] [NormedSpace ℝ F] [CompleteSpace F]
+variable {F : Type*} [NormedAddCommGroup F] [PartialOrder F] [NormedSpace ℝ F]
   [IsOrderedModule ℝ F]
 
 theorem smul_nonneg {f : ι → Ω → F} {c : ℝ} (hc : 0 ≤ c) (hf : Supermartingale f ℱ μ) :
@@ -467,7 +471,7 @@ namespace Submartingale
 section
 
 variable {F : Type*} [NormedAddCommGroup F] [PartialOrder F] [IsOrderedAddMonoid F]
-  [NormedSpace ℝ F] [CompleteSpace F] [IsOrderedModule ℝ F]
+  [NormedSpace ℝ F] [IsOrderedModule ℝ F]
 
 theorem smul_nonneg {f : ι → Ω → F} {c : ℝ} (hc : 0 ≤ c) (hf : Submartingale f ℱ μ) :
     Submartingale (c • f) ℱ μ := by
@@ -512,6 +516,7 @@ end OfSetIntegral
 
 section OfSucc
 
+variable [CompleteSpace E]
 variable [PartialOrder E] [IsOrderedAddMonoid E] [ClosedIciTopology E] [IsOrderedModule ℝ E]
 
 /-- A strongly adapted integrable process `f` such that each `f (i + 1)` has a conditional
@@ -605,12 +610,14 @@ theorem martingale_nat {f : ℕ → Ω → E} (hadp : StronglyAdapted 𝒢 f)
   | base => exact isCondExp_self (hadp i).aestronglyMeasurable
   | succ k hik hk => exact (hf k).trans hk (𝒢.mono hik)
 
-theorem martingale_of_setIntegral_eq_succ {f : ℕ → Ω → E} (hadp : StronglyAdapted 𝒢 f)
+theorem martingale_of_setIntegral_eq_succ [CompleteSpace E] {f : ℕ → Ω → E}
+    (hadp : StronglyAdapted 𝒢 f)
     (hint : ∀ i, Integrable (f i) μ)
     (hf : ∀ i, ∀ s : Set Ω, s ∈ 𝒢 i → ∫ ω in s, f i ω ∂μ = ∫ ω in s, f (i + 1) ω ∂μ) :
     Martingale f 𝒢 μ :=
   martingale_nat hadp hint fun n ↦
-    ⟨(hadp n).aestronglyMeasurable, fun _ _ _ ↦ (hint n).integrableOn, fun s hs _ ↦ hf n s hs⟩
+    ⟨(hadp n).aestronglyMeasurable, fun _ _ _ ↦ (hint n).integrableOn, fun s hs _ ↦
+      (L1.completedIntegral_eq_iff_integral_eq _ _).mpr (hf n s hs)⟩
 
 theorem martingale_of_isCondExp_sub_eq_zero_nat {f : ℕ → Ω → E} (hadp : StronglyAdapted 𝒢 f)
     (hint : ∀ i, Integrable (f i) μ) (hf : ∀ i, IsCondExp (𝒢 i) μ (f (i + 1) - f i) 0) :
@@ -660,6 +667,7 @@ end Submartingale
 
 section SumSMul
 
+variable [CompleteSpace E]
 variable [PartialOrder E] [IsOrderedModule ℝ E] [ClosedIciTopology E] [IsOrderedAddMonoid E]
 
 /-- Given a discrete submartingale `f` and a strongly adapted process `ξ` with values in `[0, R]`,

@@ -504,6 +504,7 @@ lemma _root_.MeasureTheory.IsCondExp.ae_eq_integral_cond_of_generateFrom_singlet
     refine ⟨aestronglyMeasurable_const, fun t _ _ ↦ ?_, fun t ht _ ↦ ?_⟩
     · rw [integrableOn_const_iff]
       exact Or.inr <| measure_lt_top (μ.restrict s) t
+    apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
     obtain (h | h | h | h) := mem_generateFrom_singleton_iff.1 ht
     · simp [h]
     · simp only [h, cond, integral_smul_measure, ENNReal.toReal_inv (μ s) (ha := hu),

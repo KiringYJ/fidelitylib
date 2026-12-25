@@ -51,7 +51,8 @@ lemma IsCondLExp.toReal (hm : m ≤ m𝓧) {f G : 𝓧 → ℝ≥0∞} (h : IsCo
   refine ⟨⟨fun x ↦ (G' x).toReal, hG'm.ennreal_toReal.stronglyMeasurable,
     hGG'.fun_comp ENNReal.toReal⟩, fun s hs _ ↦ ?_, fun s hs _ ↦ ?_⟩
   · exact integrable_toReal_of_lintegral_ne_top hG_meas.restrict (h_fin s hs)
-  · rw [integral_toReal hG_meas.restrict (ae_restrict_of_ae hG_lt),
+  · apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
+    rw [integral_toReal hG_meas.restrict (ae_restrict_of_ae hG_lt),
       integral_toReal hf_meas.restrict (ae_restrict_of_ae hf_lt), h.setLIntegral_eq s hs]
 
 /-- For a nonnegative integrable function `f`, the extended nonnegative real of a conditional

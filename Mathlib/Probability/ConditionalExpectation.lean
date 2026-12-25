@@ -75,7 +75,8 @@ theorem isCondExp_integral_of_indep (hle₁ : m₁ ≤ m) (hle₂ : m₂ ≤ m)
     have h_zero : ∫ x, f x ∂μ = 0 := by
       simpa [measureReal_def, h_univ] using (h_eq Set.univ m₂.univ_mem).symm
     simp [h_zero]
-  · rw [setIntegral_const, h_eq s hs]
+  · apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
+    rw [setIntegral_const, h_eq s hs]
 
 /-- If `m₁, m₂` are independent σ-algebras and `f` is an integrable `m₁`-measurable function, then
 `𝔼[f | m₂] = 𝔼[f]`. -/

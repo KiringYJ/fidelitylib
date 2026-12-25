@@ -10,9 +10,9 @@ public import Mathlib.Probability.Martingale.Basic
 /-!
 # Centering lemma for stochastic processes
 
-Any `ℕ`-indexed stochastic process `f` which is strongly adapted to a filtration `ℱ` and integrable
-can be written as the sum of a martingale and a predictable process, when the measure `μ` is
-σ-finite on the filtration. This result is also known as **Doob's decomposition theorem**. The
+An integrable `ℕ`-indexed process `f` strongly adapted to a filtration `ℱ` decomposes into a
+martingale and a predictable process whenever the increments have strongly adapted conditional
+expectations. This result is also known as **Doob's decomposition theorem**. The
 predictable part at time `n` is the sum `∑ i ∈ Finset.range n, μ[f (i + 1) - f i | ℱ i]` of the
 conditional expectations of the increments of `f`, and the martingale part is the difference of `f`
 and the predictable part.
@@ -23,9 +23,9 @@ such that each `g i` is a conditional expectation of the increment `f (i + 1) - 
 (`MeasureTheory.IsCondExp`), and `g` is a parameter of the definitions and of the theorems. Two
 such choices of `g` give parts that agree almost everywhere at each time
 (`MeasureTheory.predictablePart_ae_eq`, `MeasureTheory.martingalePart_ae_eq`). Strongly adapted
-choices exist when `μ` is σ-finite on the filtration
-(`MeasureTheory.exists_stronglyAdapted_isCondExp_increment`); once `g` is given, no σ-finiteness is
-needed.
+choices exist in a complete target when `μ` is σ-finite on the filtration
+(`MeasureTheory.exists_stronglyAdapted_isCondExp_increment`). Given `g`, the decomposition
+itself needs neither hypothesis.
 
 ## Main definitions
 
@@ -150,12 +150,10 @@ lemma martingalePart_smul (c : ℝ) : martingalePart (c • f) (c • g) = c •
   ext1 n
   simp [martingalePart, predictablePart_smul, smul_sub]
 
-variable [CompleteSpace E]
-
-/-- For a σ-finite filtration, the increments `f (i + 1) - f i` of an integrable process `f` have
+/-- For a σ-finite filtration and complete target, the increments of an integrable process have
 strongly adapted conditional expectations given `ℱ i`, from which its Doob decomposition is built
 (`MeasureTheory.martingale_martingalePart`). -/
-theorem exists_stronglyAdapted_isCondExp_increment [SigmaFiniteFiltration μ ℱ]
+theorem exists_stronglyAdapted_isCondExp_increment [CompleteSpace E] [SigmaFiniteFiltration μ ℱ]
     (hf_int : ∀ n, Integrable (f n) μ) :
     ∃ g : ℕ → Ω → E, StronglyAdapted ℱ g ∧ ∀ i, IsCondExp (ℱ i) μ (f (i + 1) - f i) (g i) := by
   choose g hgm hg using fun i ↦
@@ -204,7 +202,7 @@ theorem martingalePart_ae_eq (hf_int : ∀ n, Integrable (f n) μ)
 
 /-- **Doob's decomposition theorem**: the martingale part of a strongly adapted integrable process
 `f`, built from strongly adapted conditional expectations `g i` of its increments `f (i + 1) - f i`
-given `ℱ i`, is a martingale. Such `g` exist for a σ-finite filtration
+given `ℱ i`, is a martingale. Such `g` exist for a σ-finite filtration and a complete target
 (`MeasureTheory.exists_stronglyAdapted_isCondExp_increment`). -/
 theorem martingale_martingalePart
     (hf : StronglyAdapted ℱ f) (hf_int : ∀ n, Integrable (f n) μ) (hgm : StronglyAdapted ℱ g)
@@ -313,6 +311,8 @@ theorem martingalePart_add_ae_eq {u : ℕ → Ω → E} (hf : Martingale f ℱ �
   simp [martingalePart, hω]
 
 section Difference
+
+variable [CompleteSpace E]
 
 /-- If the increments of an integrable process `f` are almost everywhere bounded in norm by `R`,
 then so are those of its predictable part. -/

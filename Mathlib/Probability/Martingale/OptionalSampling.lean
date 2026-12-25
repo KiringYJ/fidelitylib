@@ -185,6 +185,7 @@ theorem isCondExp_stoppedValue_of_le_const_of_countable_range (h : Martingale f 
           rw [← lintegral_iUnion (fun i : S ↦ ℱ.le i (h_mem i)) h_disj, h_iUnion, setLIntegral_univ]
       _ < ∞ := hasFiniteIntegral_iff_enorm.1 (h.integrable n).2
   refine ⟨h_meas.aestronglyMeasurable, fun s _ _ ↦ h_int.integrableOn, fun s hs _ ↦ ?_⟩
+  apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
   -- split the integrals along the sets `s ∩ {τ = i} ∈ ℱ i`
   have h_iUnion_s : ⋃ i : S, s ∩ {x | τ x = (i : ι)} = s := by
     rw [← Set.inter_iUnion, h_iUnion, Set.inter_univ]
@@ -225,10 +226,7 @@ theorem isCondExp_stoppedValue_of_le_of_countable_range (h : Martingale f ℱ μ
   have hτ_ce := h.isCondExp_stoppedValue_of_le_const_of_countable_range hτ hτ_le hτ_countable_range
   have hσ_ce := h.isCondExp_stoppedValue_of_le_const_of_countable_range hσ
     (fun x ↦ (hσ_le_τ x).trans (hτ_le x)) hσ_countable_range
-  refine ⟨hσ_ce.aestronglyMeasurable,
-    fun s hs _ ↦ hσ_ce.integrableOn s hs (h.integrable n).integrableOn, fun s hs _ ↦ ?_⟩
-  rw [hσ_ce.setIntegral_eq s hs (h.integrable n).integrableOn,
-    hτ_ce.setIntegral_eq s (hσ.sigmaAlgebra_mono hτ hσ_le_τ hs) (h.integrable n).integrableOn]
+  exact hτ_ce.of_trans (hσ.sigmaAlgebra_mono hτ hσ_le_τ) (h.integrable n) hσ_ce
 
 /-- If `τ` and `σ` are two stopping times with `σ ≤ τ` and `τ` is bounded, then the value of a
 martingale `f` at `σ` is a conditional expectation of its value at `τ` given the σ-algebra of `σ`,
@@ -272,6 +270,7 @@ theorem isCondExp_stoppedValue_min (h : Martingale f ℱ μ) (hτ : IsStoppingTi
   refine ⟨h_min.aestronglyMeasurable.mono ((hσ.min hτ).sigmaAlgebra_mono hσ
       fun x ↦ min_le_left _ _), fun s _ _ ↦ (h_min.integrable h_int).integrableOn,
     fun s hs _ ↦ ?_⟩
+  apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
   -- on `s ∩ {σ ≤ τ}`, a set of the σ-algebra of `min σ τ`, use `h_min`; on `s \ {σ ≤ τ}`, the
   -- integrands agree
   have h_le : MeasurableSet {x | σ x ≤ τ x} :=

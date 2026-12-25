@@ -487,6 +487,7 @@ theorem isCondExp_prod_integral_condDistrib' [NormedSpace ℝ F] [CompleteSpace 
   refine ⟨aestronglyMeasurable_integral_condDistrib hX.aemeasurable hY hη hf_int.1,
     fun _ _ _ ↦ (hf_int.integral_condDistrib hX.aemeasurable hY hη).integrableOn, ?_⟩
   rintro s ⟨t, ht, rfl⟩ _
+  apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
   change ∫ a in X ⁻¹' t, ((fun x' => ∫ y, f (x', y) ∂(η x')) ∘ X) a ∂μ =
     ∫ a in X ⁻¹' t, f (X a, Y a) ∂μ
   simp only [Function.comp_apply]

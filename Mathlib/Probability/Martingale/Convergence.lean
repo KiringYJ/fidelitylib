@@ -317,7 +317,8 @@ theorem Martingale.isCondExp_of_tendsto_eLpNorm (hf : Martingale f ℱ μ)
     IsCondExp (ℱ n) μ g (f n) where
   aestronglyMeasurable := (hf.stronglyMeasurable n).aestronglyMeasurable
   integrableOn _ _ _ := (hf.integrable n).integrableOn
-  setIntegral_eq s hs hgs := by
+  completedIntegral_eq s hs hgs := by
+    apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
     have ht : Tendsto (fun m ↦ ∫ ω in s, f m ω ∂μ) atTop (𝓝 (∫ ω in s, g ω ∂μ)) :=
       tendsto_integral_of_L1' g hgs.aestronglyMeasurable
         (.of_forall fun m ↦ (hf.integrable m).restrict)
@@ -428,10 +429,7 @@ theorem tendsto_ae_condExp (hg : Integrable g μ) {G : ℕ → Ω → ℝ}
     ∀ᵐ ω ∂μ, Tendsto (fun n ↦ G n ω) atTop (𝓝 (G' ω)) := by
   -- every `G n` is also a conditional expectation of `G'` given `ℱ n`
   refine (hG'.integrable hg).tendsto_ae_condExp hG'.aestronglyMeasurable fun n ↦ ?_
-  refine ⟨(hG n).aestronglyMeasurable, fun _ _ _ ↦ ((hG n).integrable hg).integrableOn,
-    fun s hs _ ↦ ?_⟩
-  rw [(hG n).setIntegral_eq s hs hg.integrableOn,
-    hG'.setIntegral_eq s (le_iSup (fun n ↦ (ℱ n : SigmaAlgebra Ω)) n hs) hg.integrableOn]
+  exact hG'.of_trans (le_iSup (fun n ↦ (ℱ n : SigmaAlgebra Ω)) n) hg (hG n)
 
 /-- **Lévy's upward theorem**, L¹ version: given an integrable function `g` and a filtration `ℱ`,
 conditional expectations `G n` of `g` given `ℱ n` converge in L¹ to a conditional expectation `G'`
