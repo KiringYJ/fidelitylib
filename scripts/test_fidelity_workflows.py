@@ -38,11 +38,12 @@ class WorkflowInventoryTests(unittest.TestCase):
             ["Missing required workflow: fidelity-ci.yml"],
         )
 
-    def test_archived_workflows_are_excluded_from_inventory(self):
-        archive = self.repository / ".github" / "upstream-workflows"
-        archive.mkdir()
-        (archive / "build_fork.yml").write_text("on: pull_request_target\n")
-        self.assertEqual(check_workflows(self.repository), [])
+    def test_replacing_a_required_workflow_reports_both_changes(self):
+        (self.workflows / "fidelity-ci.yml").rename(self.workflows / "build.yml")
+        self.assertEqual(
+            check_workflows(self.repository),
+            ["Unreviewed active workflow: build.yml", "Missing required workflow: fidelity-ci.yml"],
+        )
 
 
 if __name__ == "__main__":

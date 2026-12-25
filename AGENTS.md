@@ -96,8 +96,9 @@ use Bash.
    parent and the upstream release commit as its second. Run checks
    proportional to every affected module on the final `main`. Before
    publication, complete the
-   [workflow diff review and inventory checks](.github/CI.md#preserved-upstream-automation-and-reconciliation)
-   using the saved `pre_merge_main`.
+   [workflow diff review and inventory checks](.github/CI.md#workflow-review-during-reconciliation).
+   Compare the two upstream releases in Git and review the changes to the
+   fork's active workflows since `pre_merge_main`.
 5. After explicit publication authorization, push normally with
    `git push origin main:refs/heads/main`. The branch rules must permit merge
    commits and direct fast-forward updates. If the push is rejected because

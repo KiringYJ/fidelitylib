@@ -17,7 +17,7 @@ WORKFLOWS = frozenset(
 
 
 def check_workflows(repository: Path) -> list[str]:
-    """Check the active workflow inventory; archived workflows are inert."""
+    """Report unexpected and missing workflow files in the active directory."""
     directory = repository / ".github" / "workflows"
     active = {
         path.name

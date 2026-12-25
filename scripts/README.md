@@ -64,7 +64,13 @@ file used by the library's own linters.
   and is not a rename, will likely confuse the script.
 - `create_deprecated_modules.lean` defines the `#create_deprecated_modules` command that
   automatically generates the `deprecated_module` entries, gathering information from `git`.
-  The expectation is that this will be expanded to a fully automated process that happens in CI.
+  To check the script and inspect its suggestions, run from the repository root
+  with Git history available:
+
+  ```shell
+  lake env lean scripts/create_deprecated_modules.lean
+  ```
+
 - `runSkimmer.sh` applies all interactive text suggestions generated within Mathlib (the
   `lean_lib`). `runSkimmer.sh --on tgt1 tgt2 ...` applies only to those lake targets (libraries,
   modules) within mathlib. If oleans for the refactored targets are already present, it will use them;
@@ -240,7 +246,8 @@ runner, dependency planning and check selection. Run them with the offline tool 
 - `check_fidelity_workflows.py`
   Rejects active GitHub workflows outside the reviewed fork inventory and missing required workflows.
   Run it before publishing an upstream reconciliation, since a newly introduced upstream workflow
-  could otherwise trigger on that same push. Archived `.github/upstream-workflows/` files are inert.
+  could otherwise trigger on that same push. Follow the
+  [workflow review procedure](../.github/CI.md#workflow-review-during-reconciliation).
   `test_fidelity_workflows.py` tests this boundary with isolated temporary repositories:
   `python3 -B -m unittest discover -s scripts -p test_fidelity_workflows.py`.
 - `fidelity_build_annotations.py`

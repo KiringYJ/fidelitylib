@@ -450,28 +450,33 @@ Fork changes to `lakefile.lean` or dependencies can invalidate all upstream
 artifact hashes. A new compatible Fidelity snapshot becomes available after
 the next successful main-push build.
 
-## Preserved upstream automation and reconciliation
+## Workflow review during reconciliation
 
-`upstream-workflows/` preserves the inherited workflows byte for byte as
-inactive reference material. GitHub only discovers workflow YAML directly
-under `.github/workflows/`; the archived bot, release, privileged PR, daily,
-and reusable-build workflows are not executable entry points. Supporting
-`.github/actions/` and upstream scripts remain in place for reference. Do not
-call archived reusable workflows from an active workflow.
-
-After merging an upstream release, review the workflow diff against the
-`pre_merge_main` tip saved in the
+Review upstream workflows directly in Git. Use the revisions saved by the
 [reconciliation procedure](../AGENTS.md#mathlib-baseline-reconciliation-workflow).
-The merge commit's first parent identifies that tip for later reviews. Run
-the inventory check and its tests before publication.
+For a later review, the release merge's first parent is `pre_merge_main` and
+its second parent is `upstream_commit`.
+
+Set `previous_upstream` to the second parent of the preceding **release**
+merge, or the verified mathlib `v4.34.0` baseline for the first reconciliation.
+Check the upstream changes even when the merge leaves the fork's files untouched.
 
 ```shell
-git diff "$pre_merge_main" main -- .github/workflows .github/upstream-workflows
+git diff "$previous_upstream" "$upstream_commit" -- .github/workflows
+```
+
+Keep only reviewed workflows in the fork. Drop unneeded upstream additions
+during conflict resolution. For an intentional addition, review its triggers,
+permissions and actions and update the inventory in
+[`check_fidelity_workflows.py`](../scripts/check_fidelity_workflows.py).
+
+Before the first push, inspect the actual changes to the fork, including edits
+to existing files that the filename check cannot detect. A new workflow can
+run on that same push. For a historical review, substitute the reviewed merge
+commit for `main`.
+
+```shell
+git diff "$pre_merge_main" main -- .github/workflows
 python3 scripts/check_fidelity_workflows.py
 python3 -B -m unittest discover -s scripts -p 'test_fidelity_*.py'
 ```
-
-An upstream merge can add workflow files alongside the reviewed active ones.
-Move inherited additions into the inactive snapshot, or explicitly review and
-admit them and update the inventory. Complete that review locally before the
-first push, which can trigger any newly active workflow.

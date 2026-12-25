@@ -160,7 +160,7 @@ STANDALONE_CHECKS = {
         "lake env lean scripts/export_crossrefs.lean",
     ),
     DEPRECATION_TOOL: (
-        ".github/upstream-workflows/build_template.yml",
+        "scripts/README.md",
         f"lake env lean {DEPRECATION_TOOL}",
     ),
 }
