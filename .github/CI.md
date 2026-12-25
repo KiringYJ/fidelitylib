@@ -98,7 +98,9 @@ independently of optional kernel replay.
 
 Review the exact statement and known refutations before marking an ordinary
 theorem [`@[unproved]`](../Mathlib/Util/OpenTheorem.lean). Give the source and
-any external proof history in its docstring. Only the complete proof `by sorry`
+any external proof history in its docstring. During review, check that each new
+root has a [dedicated issue](CONTRIBUTING.md#tracking-proof-gaps).
+Only the complete proof `by sorry`
 receives the warning exception. Other warnings still fail the strict build.
 The [gate](../Mathlib/Util/ProofStatus.lean) allows only `propext`,
 `Classical.choice` and `Quot.sound` as logical axioms. It follows all dependencies

@@ -43,6 +43,32 @@ the contract before filing it. If a decision needs further research, draft the
 specification locally or file a scoped investigation with its own completion
 criteria.
 
+### Tracking proof gaps
+
+Before merging a new `@[unproved]` theorem, open or reuse one dedicated
+`proof-completion` issue and link it in the change description. Check for an
+existing issue by declaration name and mathematical statement. Use a descriptive
+mathematical title, give the fully qualified name, link the Lean statement and
+its sources, and specify what would settle it. Track each root separately.
+Declarations that merely depend on the root need no separate proof issue.
+
+Use `paper-formalization` for work scoped by a paper. When the entire task is
+to settle one registered statement, use `proof-completion` alone as the work
+label, even if the proof follows a paper. Reuse and relabel an existing issue
+with that exact scope. Link a broader paper project to the individual issues.
+
+Add `open-problem` only when the mathematical question itself is open.
+If the literature settles it, update the docstring and remove that label.
+Keep the proof issue open until the resolution is verified on `main`.
+Lean dependencies determine [proof status](../FORK_DESIGN.md#conjectures-and-proof-status).
+
+Before closing, link the resolving commit and
+[check the manifest and regressions](CI.md#review-and-regression-checks).
+If a proof is conditional, identify the remaining roots and link their issues.
+Keep the issue open if its acceptance criteria require an unconditional proof.
+For a refutation or replacement, record what changed, audit dependents and
+link any successor issue. A rename alone keeps the same issue.
+
 ## Submission requirements
 
 - Target `main` from a contributor-owned branch. Contributor branch names do
@@ -156,7 +182,8 @@ Admission requires a faithful, audited statement and a complete proof. The
 adopted [proof-status policy](../FORK_DESIGN.md#conjectures-and-proof-status)
 allows reviewed `@[unproved]` statements with a complete type, an entire
 `by sorry` proof and a source in the docstring. Review the precise hypotheses
-and known refutations. Do not use this mechanism for temporary proof failures.
+and known refutations. [Track each new gap](#tracking-proof-gaps).
+Do not use this mechanism for temporary proof failures.
 Keep such results and their dependents out of default automation. Follow the
 [proof review procedure](CI.md#review-and-regression-checks) for changes to
 the manifest or existing dependencies. Disclose assumptions, axioms, trusted evaluation, generated
