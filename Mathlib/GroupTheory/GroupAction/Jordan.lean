@@ -278,8 +278,9 @@ theorem MulAction.IsPreprimitive.isMultiplyPreprimitive
     rw [← Set.ncard_pos, hsn]; apply Nat.succ_pos
 
 /-- Jordan's double transitivity criterion for the normal closure of the pointwise
-stabilizer (Wielandt, 13.1'). The complement must have at least two elements:
-a trivial stabilizer can be transitive on a singleton. -/
+stabilizer (Wielandt, 13.1'). The complement must have at least two elements. In the
+natural action of the symmetric group on two points, the stabilizer of one point acts
+transitively on the singleton complement, but its normal closure is trivial. -/
 theorem MulAction.IsPreprimitive.is_two_pretransitive'
     (hG : IsPreprimitive G α) {s : Set α} {n : ℕ}
     (hsn : s.ncard = n + 1) (hsn' : n + 2 < Nat.card α)

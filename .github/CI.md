@@ -37,7 +37,7 @@ Missing sources and header errors also fail the check. Archive may import Mathli
 
 ```shell
 lake build --no-build --iofail
-lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted Cache docs FidelityAudit
+lake build --iofail MathlibTest FidelityTest Archive Counterexamples Cache docs FidelityAudit
 lake env python3 -B scripts/proof_policy.py
 lake build --iofail autolabel cache-test check-yaml check_title_labels nightly-testing-checklist
 python3 scripts/operator_fidelity_packages.py
@@ -86,14 +86,13 @@ Mathematical statement fidelity is evaluated under the
 ## Proof admission
 
 After the strict builds, [the admission check](../scripts/proof_policy.py)
-loads the full declarations of `Mathlib`, `Archive`, `Counterexamples` and `Wanted`,
+loads the full declarations of `Mathlib`, `Archive` and `Counterexamples`,
 including private helpers. The regression suites stay outside this environment.
 The same command runs during local `fidelity_dev.py verify`.
 
 Under the [proof-status policy](../FORK_DESIGN.md#conjectures-and-proof-status),
-only registered whole-theorem gaps are permitted. Goal metadata in `Wanted`
-does not supply a proof. Unowned gaps, unapproved trust dependencies or
-incomplete evidence fail the job. This check runs on every regular CI build,
+only registered whole-theorem gaps are permitted. Unowned gaps, unapproved trust
+dependencies or incomplete evidence fail the job. This check runs on every regular CI build,
 independently of optional kernel replay.
 
 Review the exact statement and known refutations before marking an ordinary
@@ -197,7 +196,7 @@ de Bruijn index range under one more binder. The audit checks the three official
 
 After building the companion packages, Fidelity CI runs
 `python3 scripts/operator_fidelity_packages.py` to audit `Archive`,
-`Counterexamples`, `Wanted`, `MathlibTest`, and `FidelityTest`. Each worker imports one
+`Counterexamples`, `MathlibTest`, and `FidelityTest`. Each worker imports one
 compiled module and the checker with private data enabled. Independent test declarations
 can therefore share names. The checker uses the target module's kernel declaration list,
 including generated declarations, and adds two layers of referenced Mathlib declarations.

@@ -27,10 +27,6 @@ When tagging a release, move its notes under the Fidelity tag and release date a
   For an explicit witness use `finsum f hf` or `finprod f hf`. Restricted folds only
   need finite support within the specified set. Nested folds check each family
   separately. See [#93](https://github.com/KiringYJ/fidelitylib/issues/93).
-- **Former Wanted statements.** Of 33 goals, 22 have proofs (nine with corrected
-  hypotheses) and 11 are marked `@[unproved]` in their subject modules. The five
-  initially rejected statements have formal counterexamples and proved corrections.
-  See the [statement and source inventory](Wanted/README.md).
 - **Proof status.** `@[unproved]` marks ordinary theorems whose proofs are missing from
   this library. Use `#status` to see which of these theorems a proof depends on.
 - **Equal sums of powers.** `Counterexample.sumOfPowersConjecture_false` refutes Euler's

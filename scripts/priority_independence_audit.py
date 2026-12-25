@@ -138,7 +138,7 @@ MATHLIB_PARTITIONS = {
     "tooling-and-support": {"Control", "Lean", "Tactic", "Tactic.lean", "Testing", "Util", "Deprecated"},
 }
 OTHER_PARTITIONS = {
-    "Archive", "Counterexamples", "Wanted", "MathlibTest", "FidelityTest", "FidelityAudit",
+    "Archive", "Counterexamples", "MathlibTest", "FidelityTest", "FidelityAudit",
     "DownstreamTest", "Cache", "docs", "scripts",
 }
 

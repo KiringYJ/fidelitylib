@@ -305,7 +305,7 @@ Keep the warm Lake workspace across iterations.
    For cross-cutting migrations run `python scripts/fidelity_dev.py verify` once
    the caller migration is complete. The [full local sequence](scripts/fidelity_checks.py)
    must cover `lake build --iofail`,
-   `lake build --iofail MathlibTest FidelityTest Archive Counterexamples Wanted`,
+   `lake build --iofail MathlibTest FidelityTest Archive Counterexamples`,
    `lake test`, `lake lint`, `lake --iofail exe lint-style`,
    `lake --iofail exe mk_all --check`, and `git diff --check`. Separately review
    proof dependencies and run the migration-specific scans in the

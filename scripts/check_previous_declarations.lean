@@ -6,7 +6,6 @@ Authors: Yi-Jing Tseng
 import Mathlib
 import Archive
 import Counterexamples
-import Wanted
 
 /-! # Reject a new conditional dependency on a previously independent declaration
 

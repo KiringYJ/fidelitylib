@@ -20,7 +20,7 @@ from fidelity_reuse import digest, file_digest, load_cache, module_key, save_cac
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST_PACKAGES = ("MathlibTest", "FidelityTest")
-PACKAGES = ("Archive", "Counterexamples", "Wanted", *TEST_PACKAGES)
+PACKAGES = ("Archive", "Counterexamples", *TEST_PACKAGES)
 AUDITOR = "Mathlib.Tactic.Linter.OperatorFidelity"
 TEST_EXCLUSIONS = {
     # Deliberate retired operations checked by the linter's negative regression fixture.

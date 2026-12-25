@@ -38,7 +38,6 @@ def isPartOfMathlibCache (mod : Name) : Bool := #[
   `ProofWidgets,
   `Archive,
   `Counterexamples,
-  `Wanted,
   `MathlibTest,
   `FidelityTest,
   -- Allow PRs to upload oleans for Reap for testing.

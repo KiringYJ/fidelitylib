@@ -84,7 +84,7 @@ def verify_steps() -> list[Step]:
         ("build-mathlib", [*LAKE, "build", "--iofail"]),
         ("build-libraries", [
             *LAKE, "build", "--iofail", "MathlibTest", "FidelityTest", "Archive", "Counterexamples",
-            "Wanted", "Cache", "docs", "FidelityAudit",
+            "Cache", "docs", "FidelityAudit",
         ]),
         ("proof-admission", [*LAKE, "env", *PYTHON, "scripts/proof_policy.py"]),
         ("build-tools", [

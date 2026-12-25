@@ -6,7 +6,6 @@ Authors: Yi-Jing Tseng
 import Mathlib
 import Archive
 import Counterexamples
-import Wanted
 import Mathlib.Util.ProofStatus
 import ProofPolicyFingerprint
 import ProofPolicyAutomation
@@ -23,7 +22,7 @@ run_cmd do
   let mut decls := #[]
   let affected := affectedDeclarations env roots
   for mod in env.header.modules, data in env.header.moduleData do
-    let owned := #[`Mathlib, `Archive, `Counterexamples, `Wanted].any (·.isPrefixOf mod.module)
+    let owned := #[`Mathlib, `Archive, `Counterexamples].any (·.isPrefixOf mod.module)
     if owned then
       for ci in data.constants do
         if !ci.isUnsafe || ci.type.hasSorry ||

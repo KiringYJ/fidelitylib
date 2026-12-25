@@ -106,7 +106,12 @@ theorem hasCountableLimits_of_hasFiniteLimits_and_hasSequentialLimits [HasFinite
       exact ⟨fun F => HasLimit.mk (ProductsFromFiniteCofiltered.liftToFinsetLimitCone F)⟩
     exact ⟨fun F => hasLimit_of_equalizer_and_product F⟩
 
-/-- Finite colimits and sequential colimits suffice for all countable colimits. -/
+/-- Finite colimits and sequential colimits suffice for all countable colimits.
+
+The ordered category `ℕ` has finite colimits given by finite suprema. Every
+diagram of shape `ℕ` has a limit given by its value at the initial object `0`,
+in any target category. The identity diagram in `ℕ` has no colimit because it
+has no upper bound. -/
 theorem hasCountableColimits_of_hasFiniteColimits_and_hasSequentialColimits [HasFiniteColimits C]
     [HasColimitsOfShape ℕ C] : HasCountableColimits C where
   out J _ _ := by

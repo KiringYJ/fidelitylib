@@ -78,7 +78,7 @@ class OperatorModuleTests(unittest.TestCase):
     def test_default_isolates_every_companion_module_including_umbrella_roots(self):
         expected = (
             "Archive", "Archive.Examples.One", "Counterexamples", "Counterexamples.Example",
-            "Wanted", "Wanted.Example", A, B, "FidelityTest.Linter.OperatorFidelityAdditional",
+            A, B, "FidelityTest.Linter.OperatorFidelityAdditional",
         )
         for module in (
             *expected, "FidelityTest.Linter.OperatorFidelity",

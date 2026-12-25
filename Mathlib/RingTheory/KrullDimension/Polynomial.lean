@@ -25,6 +25,12 @@ For noetherian rings:
 * `Polynomial.ringKrullDim_of_isNoetherianRing`: the Krull dimension of `R[X]` is `dim R + 1`.
 * `MvPolynomial.ringKrullDim_of_isNoetherianRing`: the Krull dimension of `R[X₁, ..., Xₙ]` is
   `dim R + n`.
+
+The Noetherian dimension formula can fail over commutative semirings. The Boolean
+semiring has dimension zero, but its polynomial semiring in one variable has infinite
+dimension. For each `d ≥ 1`, zero and the polynomials whose support meets two distinct
+residue classes modulo `d` form a prime ideal. The moduli `1, 2, 4, ...` give a strictly
+increasing chain. See `Counterexamples.PolynomialKrullDimension`.
 -/
 
 public section

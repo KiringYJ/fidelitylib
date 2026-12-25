@@ -21,8 +21,8 @@ namespace ConvexCone
 
 The topology must be compatible with the scalar action. For example, let `𝕜` be an ordered field
 with `t` larger than every rational and topologize its additive group by declaring unions of
-cosets of `ℚ` open. The open coset `t + ℚ` generates the strictly positive cone, which contains
-`1` but not `0` and hence is not open. -/
+cosets of `ℚ` open. The open coset `t + ℚ` generates the strictly positive cone. Every
+open set containing `1` contains its coset `1 + ℚ = ℚ`, so it also contains `0`. -/
 theorem isOpen_hull {𝕜 E : Type*} [DivisionSemiring 𝕜] [PartialOrder 𝕜]
     [AddCommGroup E] [MulAction 𝕜 E] [TopologicalSpace E] [SeparatelyContinuousAdd E]
     [ContinuousConstSMul 𝕜 E] {s : Set E} (hs : IsOpen s) : IsOpen (hull 𝕜 s : Set E) := by

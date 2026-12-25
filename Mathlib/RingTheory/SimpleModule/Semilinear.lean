@@ -11,7 +11,11 @@ public import Mathlib.RingTheory.SimpleModule.Basic
 
 A surjective scalar homomorphism lets us identify the source with the range of an injection,
 or the target with the quotient by the kernel of a surjection, at the level of submodules.
-See `Counterexamples.SemisimpleModule` for failures with arbitrary scalar homomorphisms.
+
+Over the inclusion ℤ → ℚ, the injective semilinear map ℤ → ℚ has simple target over ℚ,
+while the regular ℤ-module is not semisimple. Over the inclusion ℚ → ℚ[X], the identity
+on ℚ[X] is a bijective semilinear map from a vector space to the regular ℚ[X]-module,
+where the ideal `(X)` has no complement. See `Counterexamples.SemisimpleModule`.
 -/
 
 public section

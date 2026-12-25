@@ -23,7 +23,7 @@ import Mathlib.RingTheory.SimpleModule.Semilinear
 import Mathlib.RingTheory.Jacobson.SemiprimaryOpposite
 import Mathlib.Util.ProofStatus
 
-/-! # Admission and dependencies of the former Wanted statements -/
+/-! # Proof admission and unresolved dependencies across subject modules -/
 
 open Lean Elab Command CategoryTheory.Limits.IsCofiltered
 

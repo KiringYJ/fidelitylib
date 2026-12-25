@@ -11,9 +11,9 @@ from dag_traversal import DAG, ModuleInfo, _parse_all_imports
 
 SOURCE_ROOTS = frozenset({
     "Mathlib", "MathlibTest", "FidelityTest", "FidelityAudit", "Archive",
-    "Counterexamples", "Wanted", "Cache", "docs",
+    "Counterexamples", "Cache", "docs",
 })
-UMBRELLAS = frozenset({"Mathlib", "Archive", "Counterexamples", "Wanted", "docs"})
+UMBRELLAS = frozenset({"Mathlib", "Archive", "Counterexamples", "docs"})
 BROAD_FILES = frozenset({
     "lakefile.lean", "lakefile.toml", "lake-manifest.json", "lean-toolchain",
 })

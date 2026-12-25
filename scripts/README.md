@@ -379,7 +379,7 @@ to module `Foo.Bar` (no `srcDir` indirection).
   Run `python scripts/operator_fidelity_source_inventory.py` from the repository root.
   The elaborated operator audit classifies the mathematical and proof dependencies.
 - `operator_fidelity_packages.py` and `operator-fidelity-module.lean`
-  run the semantic and proof audits for Archive, Counterexamples, Wanted, MathlibTest,
+  run the semantic and proof audits for Archive, Counterexamples, MathlibTest,
   and FidelityTest. Run `python -B scripts/operator_fidelity_packages.py` after building those
   targets. Use `--jobs N` to limit concurrent processes. The default uses at most six locally
   and two in CI. Reports and `coverage.json` live under `.lake/operator-fidelity-packages`.
