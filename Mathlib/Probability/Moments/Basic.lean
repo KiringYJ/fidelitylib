@@ -13,10 +13,11 @@ import Mathlib.Probability.Independence.Integration
 
 ## Main definitions
 
-* `ProbabilityTheory.moment X p μ`: `p`th moment of a real random variable `X` with respect to
-  measure `μ`, `∫ ω, X ω ^ p ∂μ`
-* `ProbabilityTheory.centralMoment X p μ`:`p`th central moment of `X` with respect to measure `μ`,
-  `∫ ω, (X ω - ∫ x, X x ∂μ) ^ p ∂μ`
+* `ProbabilityTheory.moment X p μ h` integrates the pointwise power `X ^ p` using its
+  integrability proof `h`.
+* `ProbabilityTheory.centralMoment X p μ h` integrates the centered power for positive orders.
+  Here `h : CentralMomentExists X p μ` supplies integrability of both the center and the power.
+  At order zero the value is the finite total mass, independently of the center.
 * `ProbabilityTheory.mgf X μ t`: moment-generating function of `X` with respect to measure `μ`,
   `∫ ω, exp (t * X ω) ∂μ`
 * `ProbabilityTheory.cgf X μ t`: cumulant-generating function, logarithm of the moment-generating
@@ -51,67 +52,119 @@ namespace ProbabilityTheory
 
 variable {Ω ι : Type*} {m : SigmaAlgebra Ω} {X : Ω → ℝ} {p : ℕ} {μ : Measure Ω}
 
-/-- Moment of a real random variable, `∫ ω, X ω ^ p ∂μ`. -/
-def moment (X : Ω → ℝ) (p : ℕ) (μ : Measure Ω) : ℝ :=
-  ∫ x, (X ^ p) x ∂μ
+/-- The integral of the pointwise power, on its exact integrability domain. -/
+def moment (X : Ω → ℝ) (p : ℕ) (μ : Measure Ω) (h : Integrable (X ^ p) μ) : ℝ :=
+  L1.integral (h.toL1 _)
 
-lemma moment_def (X : Ω → ℝ) (p : ℕ) (μ : Measure Ω) :
-    moment X p μ = ∫ x, (X ^ p) x ∂μ := rfl
+lemma moment_def (X : Ω → ℝ) (p : ℕ) (μ : Measure Ω) (h : Integrable (X ^ p) μ) :
+    moment X p μ h = ∫ x, (X ^ p) x ∂μ :=
+  (MeasureTheory.integral_eq _ h).symm
 
-/-- Central moment of a real random variable, `∫ ω, (X ω - ∫ x, X x ∂μ) ^ p ∂μ`. -/
-def centralMoment (X : Ω → ℝ) (p : ℕ) (μ : Measure Ω) : ℝ :=
-  ∫ x, ((X - fun (_ : Ω) => ∫ ω, X ω ∂μ) ^ p) x ∂μ
+/-- At order zero only the mass is needed. At each positive order the mean must exist
+and the corresponding centered power must be integrable. -/
+def CentralMomentExists (X : Ω → ℝ) (p : ℕ) (μ : Measure Ω) : Prop :=
+  match p with
+  | 0 => IsFiniteMeasure μ
+  | n + 1 => ∃ h : Integrable X μ,
+      Integrable (fun ω ↦ (X ω - L1.integral (h.toL1 X)) ^ (n + 1)) μ
+
+/-- The central moment of order `p`, using the integral of `X` as the center at positive order. -/
+def centralMoment (X : Ω → ℝ) (p : ℕ) (μ : Measure Ω) (h : CentralMomentExists X p μ) : ℝ :=
+  match p with
+  | 0 => μ.real Set.univ
+  | _ + 1 => L1.integral (h.choose_spec.toL1 _)
+
+lemma centralMoment_succ (n : ℕ) (h : CentralMomentExists X (n + 1) μ) :
+    centralMoment X (n + 1) μ h = ∫ x, (X x - ∫ ω, X ω ∂μ) ^ (n + 1) ∂μ := by
+  rw [MeasureTheory.integral_eq X h.choose]
+  exact (MeasureTheory.integral_eq _ h.choose_spec).symm
 
 @[simp]
-theorem moment_zero (hp : p ≠ 0) : moment 0 p μ = 0 := by
-  simp only [moment, hp, zero_pow, Ne, not_false_iff, Pi.zero_apply, integral_const,
-    smul_eq_mul, mul_zero]
+lemma moment_order_zero (X : Ω → ℝ) (μ : Measure Ω) [IsFiniteMeasure μ] :
+    moment X 0 μ (by rw [pow_zero]; exact integrable_const (1 : ℝ)) = μ.real Set.univ := by
+  simp [moment_def]
 
 @[simp]
-lemma moment_zero_measure : moment X p (0 : Measure Ω) = 0 := by simp [moment]
+lemma centralMoment_order_zero (X : Ω → ℝ) (μ : Measure Ω) [IsFiniteMeasure μ] :
+    centralMoment X 0 μ (show IsFiniteMeasure μ from inferInstance) = μ.real Set.univ := rfl
 
 @[simp]
-theorem centralMoment_zero (hp : p ≠ 0) : centralMoment 0 p μ = 0 := by
-  simp only [centralMoment, hp, Pi.zero_apply, integral_const, smul_eq_mul,
-    mul_zero, zero_sub, Pi.pow_apply, Pi.neg_apply, neg_zero, zero_pow, Ne, not_false_iff]
-
-lemma moment_one (X : Ω → ℝ) (μ : Measure Ω) :
-    moment X 1 μ = ∫ x, X x ∂μ := by simp [moment]
+theorem moment_zero (hp : p ≠ 0) :
+    moment 0 p μ (by simp [zero_pow hp]) = 0 := by simp [moment_def, zero_pow hp]
 
 @[simp]
-lemma centralMoment_zero_measure : centralMoment X p (0 : Measure Ω) = 0 := by
-  simp [centralMoment]
+lemma moment_zero_measure : moment X p (0 : Measure Ω) integrable_zero_measure = 0 := by
+  simp [moment_def]
+
+theorem CentralMomentExists.zero_fun (hp : p ≠ 0) :
+    CentralMomentExists (0 : Ω → ℝ) p μ := by
+  cases p with
+  | zero => exact (hp rfl).elim
+  | succ n =>
+    refine ⟨integrable_zero _ _ _, ?_⟩
+    simp [L1.integral_zero]
+
+@[simp]
+theorem centralMoment_zero (hp : p ≠ 0) :
+    centralMoment 0 p μ (.zero_fun hp) = 0 := by
+  cases p with
+  | zero => exact (hp rfl).elim
+  | succ n => simp [centralMoment_succ]
+
+lemma moment_one (h : Integrable X μ) :
+    moment X 1 μ (by simpa using h) = ∫ x, X x ∂μ := by simp [moment_def]
+
+theorem CentralMomentExists.zero_measure : CentralMomentExists X p (0 : Measure Ω) := by
+  cases p with
+  | zero => exact (inferInstance : IsFiniteMeasure (0 : Measure Ω))
+  | succ n => exact ⟨integrable_zero_measure, integrable_zero_measure⟩
+
+@[simp]
+lemma centralMoment_zero_measure : centralMoment X p (0 : Measure Ω) .zero_measure = 0 := by
+  cases p with
+  | zero => simp [centralMoment, measureReal_def]
+  | succ n => simp [centralMoment_succ]
+
+theorem CentralMomentExists.one [IsFiniteMeasure μ] (h : Integrable X μ) :
+    CentralMomentExists X 1 μ :=
+  ⟨h, by simp only [zero_add, pow_one]; exact h.sub (integrable_const _)⟩
 
 theorem centralMoment_one' [IsFiniteMeasure μ] (h_int : Integrable X μ) :
-    centralMoment X 1 μ = (1 - μ.real Set.univ) * ∫ x, X x ∂μ := by
-  simp only [centralMoment, Pi.sub_apply, pow_one]
+    centralMoment X 1 μ (.one h_int) = (1 - μ.real Set.univ) * ∫ x, X x ∂μ := by
+  rw [centralMoment_succ]
+  simp only [zero_add, pow_one]
   rw [integral_sub h_int (integrable_const _)]
   simp only [sub_mul, integral_const, smul_eq_mul, one_mul]
 
 @[simp]
-theorem centralMoment_one [IsZeroOrProbabilityMeasure μ] : centralMoment X 1 μ = 0 := by
-  rcases eq_zero_or_isProbabilityMeasure μ with rfl | h
-  · simp [centralMoment]
-  by_cases h_int : Integrable X μ
-  · rw [centralMoment_one' h_int]
-    simp
-  · simp only [centralMoment, Pi.sub_apply, pow_one]
-    have : ¬Integrable (fun x => X x - integral μ X) μ := by
-      refine fun h_sub => h_int ?_
-      have h_add : X = (fun x => X x - integral μ X) + fun _ => integral μ X := by ext1 x; simp
-      rw [h_add]
-      fun_prop
-    rw [integral_undef this]
+theorem centralMoment_one [IsZeroOrProbabilityMeasure μ] (h_int : Integrable X μ) :
+    centralMoment X 1 μ (.one h_int) = 0 := by
+  rw [centralMoment_one' h_int]
+  rcases eq_zero_or_isProbabilityMeasure μ with rfl | h <;> simp
 
-lemma centralMoment_two_eq_variance (hX : AEMeasurable X μ) : centralMoment X 2 μ = variance X μ :=
-  (variance_eq_integral hX).symm
+lemma centralMoment_two_eq_variance (h : CentralMomentExists X 2 μ) :
+    centralMoment X 2 μ h = variance X μ := by
+  rw [centralMoment_succ]
+  exact (variance_eq_integral h.choose.aemeasurable).symm
 
-/-- Central moments are equal for almost-everywhere equal random variables. -/
-lemma centralMoment_congr_ae {X Y : Ω → ℝ} (hXY : X =ᵐ[μ] Y) :
-    centralMoment X p μ = centralMoment Y p μ := by
-  simp only [centralMoment, integral_congr_ae hXY]
-  refine integral_congr_ae ?_
-  filter_upwards [hXY] with x hx using by simp [hx]
+/-- A.e. equality preserves the exact domain of the central moment. -/
+lemma CentralMomentExists.congr {Y : Ω → ℝ} (h : CentralMomentExists X p μ) (hXY : X =ᵐ[μ] Y) :
+    CentralMomentExists Y p μ := by
+  cases p with
+  | zero => exact h
+  | succ n =>
+    obtain ⟨hx, hp⟩ := h
+    refine ⟨hx.congr hXY, ?_⟩
+    rw [← (Integrable.toL1_eq_toL1_iff X Y hx _).mpr hXY]
+    exact hp.congr (hXY.mono fun _ h ↦ by simp [h])
+
+lemma centralMoment_congr_ae {Y : Ω → ℝ} (hXY : X =ᵐ[μ] Y) (h : CentralMomentExists X p μ) :
+    centralMoment X p μ h = centralMoment Y p μ (h.congr hXY) := by
+  cases p with
+  | zero => rfl
+  | succ n =>
+    rw [centralMoment_succ, centralMoment_succ, integral_congr_ae hXY]
+    exact integral_congr_ae (hXY.mono fun _ he ↦ by simp [he])
 
 section MomentGeneratingFunction
 
