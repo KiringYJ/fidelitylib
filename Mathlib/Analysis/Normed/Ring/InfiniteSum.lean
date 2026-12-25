@@ -70,13 +70,15 @@ See also `tsum_mul_tsum` if `f` and `g` are *not* absolutely summable, and
 `tsum_mul_tsum_of_summable_norm'` when the space is not complete. -/
 theorem tsum_mul_tsum_of_summable_norm [CompleteSpace R] {f : ι → R} {g : ι' → R}
     (hf : Summable fun x => ‖f x‖) (hg : Summable fun x => ‖g x‖) :
-    ((∑' x, f x) * ∑' y, g y) = ∑' z : ι × ι', f z.1 * g z.2 :=
+    tsum _ _ hf.of_norm.hasUniqueSum * tsum _ _ hg.of_norm.hasUniqueSum =
+      tsum _ _ (summable_mul_of_summable_norm hf hg).hasUniqueSum :=
   hf.of_norm.tsum_mul_tsum hg.of_norm (summable_mul_of_summable_norm hf hg)
 
 theorem tsum_mul_tsum_of_summable_norm' {f : ι → R} {g : ι' → R}
     (hf : Summable fun x => ‖f x‖) (h'f : Summable f)
     (hg : Summable fun x => ‖g x‖) (h'g : Summable g) :
-    ((∑' x, f x) * ∑' y, g y) = ∑' z : ι × ι', f z.1 * g z.2 :=
+    ((∑' x, f x) * ∑' y, g y) =
+      tsum _ _ (summable_mul_of_summable_norm' hf h'f hg h'g).hasUniqueSum :=
   h'f.tsum_mul_tsum h'g (summable_mul_of_summable_norm' hf h'f hg h'g)
 
 /-! ### `ℕ`-indexed families (Cauchy product)
@@ -118,13 +120,15 @@ See also `tsum_mul_tsum_eq_tsum_sum_antidiagonal` if `f` and `g` are
 when the space is not complete. -/
 theorem tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm [CompleteSpace R] {f g : ℕ → R}
     (hf : Summable fun x => ‖f x‖) (hg : Summable fun x => ‖g x‖) :
-    ((∑' n, f n) * ∑' n, g n) = ∑' n, ∑ kl ∈ antidiagonal n, f kl.1 * g kl.2 :=
+    tsum _ _ hf.of_norm.hasUniqueSum * tsum _ _ hg.of_norm.hasUniqueSum =
+      tsum _ _ (summable_norm_sum_mul_antidiagonal_of_summable_norm hf hg).of_norm.hasUniqueSum :=
   hf.of_norm.tsum_mul_tsum_eq_tsum_sum_antidiagonal hg.of_norm (summable_mul_of_summable_norm hf hg)
 
 theorem tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm' {f g : ℕ → R}
     (hf : Summable fun x => ‖f x‖) (h'f : Summable f)
     (hg : Summable fun x => ‖g x‖) (h'g : Summable g) :
-    ((∑' n, f n) * ∑' n, g n) = ∑' n, ∑ kl ∈ antidiagonal n, f kl.1 * g kl.2 :=
+    ((∑' n, f n) * ∑' n, g n) =
+      tsum _ _ (summable_sum_mul_antidiagonal_of_summable_norm' hf h'f hg h'g).hasUniqueSum :=
   h'f.tsum_mul_tsum_eq_tsum_sum_antidiagonal h'g (summable_mul_of_summable_norm' hf h'f hg h'g)
 
 theorem summable_norm_sum_mul_range_of_summable_norm {f g : ℕ → R} (hf : Summable fun x => ‖f x‖)
@@ -146,20 +150,23 @@ not absolutely summable, and `tsum_mul_tsum_eq_tsum_sum_range_of_summable_norm'`
 space is not complete. -/
 theorem tsum_mul_tsum_eq_tsum_sum_range_of_summable_norm [CompleteSpace R] {f g : ℕ → R}
     (hf : Summable fun x => ‖f x‖) (hg : Summable fun x => ‖g x‖) :
-    ((∑' n, f n) * ∑' n, g n) = ∑' n, ∑ k ∈ range (n + 1), f k * g (n ∸ k) := by
+    tsum _ _ hf.of_norm.hasUniqueSum * tsum _ _ hg.of_norm.hasUniqueSum =
+      tsum _ _ (summable_norm_sum_mul_range_of_summable_norm hf hg).of_norm.hasUniqueSum := by
   simp_rw [← sum_antidiagonal_eq_sum_range_succ fun k l => f k * g l]
   exact tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm hf hg
 
 theorem hasSum_sum_range_mul_of_summable_norm [CompleteSpace R] {f g : ℕ → R}
     (hf : Summable fun x => ‖f x‖) (hg : Summable fun x => ‖g x‖) :
-    HasSum (fun n ↦ ∑ k ∈ range (n + 1), f k * g (n ∸ k)) ((∑' n, f n) * ∑' n, g n) := by
+    HasSum (fun n ↦ ∑ k ∈ range (n + 1), f k * g (n ∸ k))
+      (tsum _ _ hf.of_norm.hasUniqueSum * tsum _ _ hg.of_norm.hasUniqueSum) := by
   convert! (summable_norm_sum_mul_range_of_summable_norm hf hg).of_norm.hasSum
   exact tsum_mul_tsum_eq_tsum_sum_range_of_summable_norm hf hg
 
 theorem tsum_mul_tsum_eq_tsum_sum_range_of_summable_norm' {f g : ℕ → R}
     (hf : Summable fun x => ‖f x‖) (h'f : Summable f)
     (hg : Summable fun x => ‖g x‖) (h'g : Summable g) :
-    ((∑' n, f n) * ∑' n, g n) = ∑' n, ∑ k ∈ range (n + 1), f k * g (n ∸ k) := by
+    ((∑' n, f n) * ∑' n, g n) =
+      tsum _ _ (summable_sum_mul_range_of_summable_norm' hf h'f hg h'g).hasUniqueSum := by
   simp_rw [← sum_antidiagonal_eq_sum_range_succ fun k l => f k * g l]
   exact tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm' hf h'f hg h'g
 

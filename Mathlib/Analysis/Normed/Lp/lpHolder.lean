@@ -267,7 +267,8 @@ noncomputable def dualPairing [Fact (1 ≤ p)] [Fact (1 ≤ q)] [p.HolderConjuga
 lemma dualPairing_apply [Fact (1 ≤ p)] [Fact (1 ≤ q)] [p.HolderConjugate q]
     (B : (i : ι) → E i →L[𝕜] F i →L[𝕜] H) {K : ℝ≥0} (hBK : ∀ i, ‖B i‖ ≤ K)
     (e : lp E p) (f : lp F q) :
-    dualPairing p q B hBK e f = ∑' i, B i (e i) (f i) :=
+    dualPairing p q B hBK e f =
+      tsum _ _ (summable_norm_one (holderL 1 B hBK e f)).of_norm.hasUniqueSum :=
   rfl
 
 lemma norm_dualPairing [Fact (1 ≤ p)] [Fact (1 ≤ q)] [p.HolderConjugate q]

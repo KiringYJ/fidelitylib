@@ -236,6 +236,23 @@ open ArithmeticFunction IsDedekindDomain NumberField
 
 variable {K : Type*} [Field K] [NumberField K] (W : WeierstrassCurve K) [W.IsElliptic]
 
+theorem exists_eulerProduct_localEulerFactor :
+    ∃ g, HasEulerProduct (fun p : HeightOneSpectrum (𝓞 K) ↦
+      (W.baseChange (p.adicCompletion K)).localEulerFactor (p.adicCompletionIntegers K)) g := by
+  let q (p : HeightOneSpectrum (𝓞 K)) :=
+    Nat.card (IsLocalRing.ResidueField (p.adicCompletionIntegers K))
+  have hq : q = fun p ↦ p.asIdeal.absNorm :=
+    funext fun p ↦ HeightOneSpectrum.adicCompletionIntegers.natCard_residueField_eq_absNorm K p
+  have : Northcott q := by
+    rw [hq]
+    exact ⟨Ring.HasFiniteQuotients.finite_absNorm_heightOneSpectrum_le⟩
+  refine exists_eulerProduct_ofPowerSeries q (fun _ ↦ Finite.one_lt_card)
+    (fun p ↦ (W.baseChange (p.adicCompletion K)).localPowerSeries
+      (p.adicCompletionIntegers K)) ?_
+  intro p
+  rw [localPowerSeries, PowerSeries.constantCoeff_invOfUnit]
+  rfl
+
 /-- The L-function of an elliptic curve `W` over a number field `K` as a formal Dirichlet series.
 
 For each prime ideal `p` of the ring of integers of `K` with norm `‖p‖` residue field `κ_p`,
@@ -248,23 +265,32 @@ Then the L-function of `W` is the formal Dirichlet series defined as the product
 as `p` ranges over all prime ideals of the ring of integers of `K`.
 -/
 noncomputable def LFunction : ArithmeticFunction ℤ :=
-  eulerProduct fun p : HeightOneSpectrum (𝓞 K) ↦
-      (W.baseChange (p.adicCompletion K)).localEulerFactor (p.adicCompletionIntegers K)
+  eulerProduct _ W.exists_eulerProduct_localEulerFactor
 
-/-- The L-series of an elliptic curve over a number field. -/
-protected noncomputable def LSeries (s : ℂ) :=
-  LSeries ((↑) ∘ W.LFunction) s
+/-- The L-series of an elliptic curve at a point of absolute convergence. -/
+protected noncomputable def LSeries (s : ℂ) (h : LSeriesSummable (fun n ↦ (W.LFunction n : ℂ)) s) :=
+  LSeries (fun n ↦ (W.LFunction n : ℂ)) s h
 
 /-- The L-function of an elliptic curve is invariant under a change of variables. -/
 @[simp]
 theorem variableChange_LFunction (C : VariableChange K) : (C • W).LFunction = W.LFunction := by
-  simp only [LFunction, baseChange, ← map_variableChange, variableChange_localEulerFactor]
+  have h := hasEulerProduct _ (C • W).exists_eulerProduct_localEulerFactor
+  change HasEulerProduct _ (C • W).LFunction at h
+  have he : (fun p : HeightOneSpectrum (𝓞 K) ↦
+      ((C • W).baseChange (p.adicCompletion K)).localEulerFactor (p.adicCompletionIntegers K)) =
+      fun p : HeightOneSpectrum (𝓞 K) ↦
+        (W.baseChange (p.adicCompletion K)).localEulerFactor (p.adicCompletionIntegers K) := by
+    simp only [baseChange, ← map_variableChange, variableChange_localEulerFactor]
+  rw [he] at h
+  exact h.unique (hasEulerProduct _ W.exists_eulerProduct_localEulerFactor)
 
 /-- The L-series of an elliptic curve is invariant under a change of variables. -/
 @[simp]
-theorem variableChange_LSeries (C : VariableChange K) (s : ℂ) :
-    (C • W).LSeries s = W.LSeries s := by
-  rw [WeierstrassCurve.LSeries, WeierstrassCurve.LSeries, variableChange_LFunction]
+theorem variableChange_LSeries (C : VariableChange K) (s : ℂ)
+    (h : LSeriesSummable (fun n ↦ (W.LFunction n : ℂ)) s) :
+    (C • W).LSeries s (by rwa [variableChange_LFunction]) = W.LSeries s h := by
+  exact LSeries_congr (fun {n} _ ↦ by simp only [variableChange_LFunction])
+    s (by rwa [variableChange_LFunction])
 
 end NumberField
 

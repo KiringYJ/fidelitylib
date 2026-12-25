@@ -27,15 +27,18 @@ open scoped Manifold
 --This proof was provided by Gauss to the sphere packing project.
 /-- The weight 2 Eisenstein series `E2` is MDifferentiable -/
 lemma E2_mdifferentiable : MDiff E2 := by
-  have hη : DifferentiableOn ℂ η upperHalfPlaneSet := fun z hz ↦
-    (differentiableAt_eta_of_mem_upperHalfPlaneSet hz).differentiableWithinAt
+  obtain ⟨P, hP⟩ := multipliableLocallyUniformlyOn_eta
+  let F (w : ℂ) := Function.Periodic.qParam 24 w (by norm_num) * P w
+  have hη : DifferentiableOn ℂ F upperHalfPlaneSet := fun z hz ↦
+    (differentiableAt_eta_of_mem_upperHalfPlaneSet hz hP).differentiableWithinAt
   have hrestrict {f : ℂ → ℂ} (hf : DifferentiableOn ℂ f upperHalfPlaneSet) :
       MDiff (fun z : ℍ ↦ f z) := fun z ↦
     (hf.differentiableAt (isOpen_upperHalfPlaneSet.mem_nhds z.2)).mdifferentiableAt.comp z
       (mdifferentiable_coe z)
-  let logη (z : ℍ) := logDeriv η (z : ℂ) id
-    (differentiableAt_eta_of_mem_upperHalfPlaneSet z.2).existsUnique_hasDerivAt
-    (eta_ne_zero z.2).isUnit
+  have hF (z : ℍ) : η z = F z := eta_eq_mul_of_hasProd (z := z) (hP.hasProd z.2)
+  let logη (z : ℍ) := logDeriv F (z : ℂ) id
+    (differentiableAt_eta_of_mem_upperHalfPlaneSet z.2 hP).existsUnique_hasDerivAt
+    (hF z ▸ (eta_ne_zero z).isUnit)
   have hlog : MDiff logη := by
     simp only [logη, logDeriv_apply]
     exact (hrestrict (hη.deriv isOpen_upperHalfPlaneSet)).div (hrestrict hη)
@@ -44,7 +47,7 @@ lemma E2_mdifferentiable : MDiff E2 := by
     (div_ne_zero (mul_ne_zero (ofReal_ne_zero.mpr pi_ne_zero) I_ne_zero)).isUnit
   have hE2 : E2 = fun z : ℍ ↦ Checked.inv c hc * logη z := by
     funext z
-    have hz : logη z = c * E2 z := logDeriv_eta_eq_E2 z
+    have hz : logη z = c * E2 z := logDeriv_eta_eq_E2_of_hasProd z hP
     rw [hz, ← mul_assoc, inv_mul_cancel₀, one_mul]
   rw [hE2]
   exact mdifferentiable_const.mul hlog

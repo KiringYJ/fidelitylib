@@ -49,8 +49,9 @@ open scoped Real
 The Dedekind zeta function of a number field. It is defined as the `L`-series with coefficients
 the number of integral ideals of norm `n`.
 -/
-def dedekindZeta (s : ℂ) :=
-  LSeries (fun n ↦ Nat.card {I : Ideal (𝓞 K) // absNorm I = n}) s
+def dedekindZeta (s : ℂ)
+    (h : LSeriesSummable (fun n ↦ Nat.card {I : Ideal (𝓞 K) // absNorm I = n}) s) :=
+  LSeries (fun n ↦ Nat.card {I : Ideal (𝓞 K) // absNorm I = n}) s h
 
 /--
 The value of the residue at `s = 1` of the Dedekind zeta function, see
@@ -140,8 +141,16 @@ theorem summable_absNorm_rpow {s : ℝ} (hs : 1 < s) :
 **Dirichlet class number formula**
 -/
 theorem tendsto_sub_one_mul_dedekindZeta_nhdsGT :
-    Tendsto (fun s : ℝ ↦ (s - 1) * dedekindZeta K s) (𝓝[>] 1) (𝓝 (dedekindZetaResidue K)) :=
-  LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_and_nonneg _
+    Tendsto (fun s : Set.Ioi (1 : ℝ) ↦ ((s : ℝ) - 1) *
+      dedekindZeta K s (LSeriesSummable_dedekindZeta K s.2))
+      (comap Subtype.val (𝓝[>] 1)) (𝓝 (dedekindZetaResidue K)) := by
+  obtain ⟨F, hF⟩ := LSeries.exists_representative
+    (fun n ↦ Nat.card {I : Ideal (𝓞 K) // absNorm I = n})
+  have h := LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_and_nonneg _
     (tendsto_sum_dedekindZeta_coeff_div K) (fun _ ↦ Nat.cast_nonneg _)
+    (F := fun s ↦ F s) (fun s _ h ↦ (hF s h).LSeries_eq.symm)
+  refine (h.comp tendsto_comap).congr fun s ↦ ?_
+  exact congrArg (((s : ℝ) - 1 : ℂ) * ·)
+    (hF s (LSeriesSummable_dedekindZeta K s.2)).LSeries_eq.symm
 
 end NumberField

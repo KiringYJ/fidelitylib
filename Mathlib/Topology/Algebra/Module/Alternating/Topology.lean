@@ -285,7 +285,8 @@ theorem hasSum_eval {q : E [⋀^ι]→L[𝕜] F} (h : HasSum p q) (m : ι → E)
     HasSum (fun a => p a m) (q m) :=
   h.map (applyAddHom m) (continuous_eval_const m)
 
-theorem tsum_eval [T2Space F] (hp : Summable p) (m : ι → E) : (∑' a, p a) m = ∑' a, p a m :=
+theorem tsum_eval [T2Space F] (hp : Summable p) (m : ι → E) : (∑' a, p a) m =
+      tsum (fun a => p a m) _ (hasSum_eval hp.hasSum m).summable.hasUniqueSum :=
   (hasSum_eval hp.hasSum m).tsum_eq.symm
 
 end ContinuousAlternatingMap

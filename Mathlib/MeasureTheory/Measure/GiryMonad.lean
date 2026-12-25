@@ -92,7 +92,7 @@ theorem _root_.Measurable.measure_of_isPiSystem {μ : α → Measure β} [∀ a,
     simp only [measure_compl hsm (measure_ne_top _ _)]
     exact h_univ.ennreal_monus ihs
   | iUnion f hfd hfm ihf =>
-    simpa only [measure_iUnion hfd hfm] using .tsum ihf
+    simpa only [measure_iUnion hfd hfm] using Measurable.tsum (L := .unconditional _) ihf
 
 theorem _root_.Measurable.measure_of_isPiSystem_of_isProbabilityMeasure {μ : α → Measure β}
     [∀ a, IsProbabilityMeasure (μ a)]

@@ -1040,9 +1040,11 @@ theorem lintegral_finsetSum {ι} (f : α →ₛ ℝ≥0∞) (μ : ι → Measure
 
 theorem lintegral_sum {m : SigmaAlgebra α} {ι} (f : α →ₛ ℝ≥0∞) (μ : ι → Measure α) :
     f.lintegral (Measure.sum μ) = ∑' i, f.lintegral (μ i) := by
-  simp only [lintegral, Measure.sum_apply, f.measurableSet_preimage, ← Finset.tsum_subtype, ←
-    ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_comm
+  simp only [lintegral, Measure.sum_apply, f.measurableSet_preimage, ← ENNReal.tsum_mul_left]
+  symm
+  apply HasSum.tsum_eq
+  exact hasSum_sum (f := fun x i ↦ x * μ i (f ⁻¹' {x})) (s := f.range)
+    (fun _ _ ↦ ENNReal.summable.hasSum)
 
 theorem restrict_lintegral (f : α →ₛ ℝ≥0∞) {s : Set α} (hs : MeasurableSet s) :
     (restrict f s).lintegral μ = ∑ r ∈ f.range, r * μ (f ⁻¹' {r} ∩ s) := by

@@ -376,19 +376,16 @@ attribute [-instance] Quotient.instSigmaAlgebra
   additive group `G`, the integral of a function `f` on `G` with respect to a right-invariant
   measure `μ` is equal to the integral over the quotient `G ⧸ Γ` of the automorphization of `f`. -/]
 lemma QuotientGroup.integral_eq_integral_automorphize {E : Type*} [NormedAddCommGroup E]
-    [NormedSpace ℝ E] [μ.IsMulRightInvariant] {f : G → E}
-    (hf₁ : Integrable f μ) (hf₂ : AEStronglyMeasurable (automorphize f) μ_𝓕) :
-    ∫ x : G, f x ∂μ = ∫ x : G ⧸ Γ, automorphize f x ∂μ_𝓕 := by
-  calc ∫ x : G, f x ∂μ = ∑' γ : Γ.op, ∫ x in 𝓕, f (γ • x) ∂μ :=
-    h𝓕.integral_eq_tsum'' f hf₁
-    _ = ∫ x in 𝓕, ∑' γ : Γ.op, f (γ • x) ∂μ := ?_
-    _ = ∫ x : G ⧸ Γ, automorphize f x ∂μ_𝓕 :=
-      (integral_map continuous_quotient_mk'.aemeasurable hf₂).symm
-  rw [integral_tsum]
-  · exact fun i ↦ (hf₁.1.comp_quasiMeasurePreserving
-      (measurePreserving_smul i μ).quasiMeasurePreserving).restrict
-  · rw [← h𝓕.lintegral_eq_tsum'' (‖f ·‖ₑ)]
-    exact ne_of_lt hf₁.2
+    [NormedSpace ℝ E] [CompleteSpace E] [μ.IsMulRightInvariant] {f : G → E}
+    (hf₁ : Integrable f μ) (hs : ∀ x, HasUniqueSum (fun γ : Γ.op ↦ f (γ • x)))
+    (hf₂ : AEStronglyMeasurable (automorphize f hs) μ_𝓕) :
+    ∫ x : G, f x ∂μ = ∫ x : G ⧸ Γ, automorphize f hs x ∂μ_𝓕 := by
+  refine Eq.trans ?_ (integral_map continuous_quotient_mk'.aemeasurable hf₂).symm
+  exact (h𝓕.hasSum_integral_smul f hf₁).unique
+    (hasSum_integral (fun i ↦ (hf₁.1.comp_quasiMeasurePreserving
+      (measurePreserving_smul i μ).quasiMeasurePreserving).restrict)
+        (ne_of_eq_of_ne (h𝓕.lintegral_eq_tsum'' (‖f ·‖ₑ)).symm hf₁.2.ne)
+        (.of_forall fun x ↦ (hs x).hasSum))
 
 -- we can't use `to_additive`, because it tries to translate `*` into `+`
 /-- This is the **Unfolding Trick**: Given a subgroup `Γ` of a group `G`, the integral of a
@@ -396,19 +393,15 @@ lemma QuotientGroup.integral_eq_integral_automorphize {E : Type*} [NormedAddComm
   to a right-invariant measure `μ` on `G`, is equal to the integral over the quotient of the
   automorphization of `f` times `g`. -/
 lemma QuotientGroup.integral_mul_eq_integral_automorphize_mul {K : Type*} [NormedField K]
-    [NormedSpace ℝ K] [μ.IsMulRightInvariant] {f : G → K}
+    [NormedSpace ℝ K] [CompleteSpace K] [μ.IsMulRightInvariant] {f : G → K}
     (f_ℒ_1 : Integrable f μ) {g : G ⧸ Γ → K} (hg : AEStronglyMeasurable g μ_𝓕)
     (g_ℒ_infinity : essSup (fun x ↦ ↑‖g x‖ₑ) μ_𝓕 ≠ ∞)
-    (F_ae_measurable : AEStronglyMeasurable (QuotientGroup.automorphize f) μ_𝓕) :
+    (hs : ∀ x, HasUniqueSum (fun γ : Γ.op ↦ f (γ • x)))
+    (F_ae_measurable : AEStronglyMeasurable (QuotientGroup.automorphize f hs) μ_𝓕) :
     ∫ x : G, g (x : G ⧸ Γ) * (f x) ∂μ
-      = ∫ x : G ⧸ Γ, g x * (QuotientGroup.automorphize f x) ∂μ_𝓕 := by
+      = ∫ x : G ⧸ Γ, g x * (QuotientGroup.automorphize f hs x) ∂μ_𝓕 := by
   let π : G → G ⧸ Γ := QuotientGroup.mk
   have meas_π : Measurable π := continuous_quotient_mk'.measurable
-  have H₀ : QuotientGroup.automorphize ((g ∘ π) * f) = g * (QuotientGroup.automorphize f) := by
-    exact QuotientGroup.automorphize_smul_left f g
-  calc ∫ (x : G), g (π x) * (f x) ∂μ =
-        ∫ (x : G ⧸ Γ), QuotientGroup.automorphize ((g ∘ π) * f) x ∂μ_𝓕 := ?_
-    _ = ∫ (x : G ⧸ Γ), g x * (QuotientGroup.automorphize f x) ∂μ_𝓕 := by simp [H₀]
   have H₁ : Integrable ((g ∘ π) * f) μ := by
     have : AEStronglyMeasurable (fun (x : G) ↦ g (x : (G ⧸ Γ))) μ :=
       (hg.mono_ac h𝓕.absolutelyContinuous_map).comp_measurable meas_π
@@ -416,10 +409,12 @@ lemma QuotientGroup.integral_mul_eq_integral_automorphize_mul {K : Type*} [Norme
     have hg' : AEStronglyMeasurable (‖g ·‖ₑ) μ_𝓕 := continuous_enorm.comp_aestronglyMeasurable hg
     rw [← essSup_comp_quotientGroup_mk h𝓕 hg'.aemeasurable]
     exact g_ℒ_infinity
-  have H₂ : AEStronglyMeasurable (QuotientGroup.automorphize ((g ∘ π) * f)) μ_𝓕 := by
-    simp_rw [H₀]
-    exact hg.mul F_ae_measurable
-  apply QuotientGroup.integral_eq_integral_automorphize h𝓕 H₁ H₂
+  have H₂ := QuotientGroup.automorphize_smul_left f g hs
+  have hm : AEStronglyMeasurable (g • QuotientGroup.automorphize f hs) μ_𝓕 :=
+    hg.mul F_ae_measurable
+  change _ = ∫ x, (g • QuotientGroup.automorphize f hs) x ∂μ_𝓕
+  rw [← H₂] at hm ⊢
+  exact QuotientGroup.integral_eq_integral_automorphize h𝓕 H₁ _ hm
 
 end UnfoldingTrick
 
@@ -438,19 +433,15 @@ local notation "μ_𝓕" => Measure.map (@QuotientAddGroup.mk G' _ Γ') (μ'.res
   `G' ⧸ Γ'` with respect to a right-invariant measure `μ` on `G'`, is equal to the integral over
   the quotient of the automorphization of `f` times `g`. -/
 lemma QuotientAddGroup.integral_mul_eq_integral_automorphize_mul {K : Type*} [NormedField K]
-    [NormedSpace ℝ K] [μ'.IsAddRightInvariant] {f : G' → K}
+    [NormedSpace ℝ K] [CompleteSpace K] [μ'.IsAddRightInvariant] {f : G' → K}
     (f_ℒ_1 : Integrable f μ') {g : G' ⧸ Γ' → K} (hg : AEStronglyMeasurable g μ_𝓕)
     (g_ℒ_infinity : essSup (‖g ·‖ₑ) μ_𝓕 ≠ ∞)
-    (F_ae_measurable : AEStronglyMeasurable (QuotientAddGroup.automorphize f) μ_𝓕) :
+    (hs : ∀ x, HasUniqueSum (fun γ : Γ'.op ↦ f (γ +ᵥ x)))
+    (F_ae_measurable : AEStronglyMeasurable (QuotientAddGroup.automorphize f hs) μ_𝓕) :
     ∫ x : G', g (x : G' ⧸ Γ') * (f x) ∂μ'
-      = ∫ x : G' ⧸ Γ', g x * (QuotientAddGroup.automorphize f x) ∂μ_𝓕 := by
+      = ∫ x : G' ⧸ Γ', g x * (QuotientAddGroup.automorphize f hs x) ∂μ_𝓕 := by
   let π : G' → G' ⧸ Γ' := QuotientAddGroup.mk
   have meas_π : Measurable π := continuous_quotient_mk'.measurable
-  have H₀ : QuotientAddGroup.automorphize ((g ∘ π) * f) = g * (QuotientAddGroup.automorphize f) :=
-    QuotientAddGroup.automorphize_smul_left f g
-  calc ∫ (x : G'), g (π x) * f x ∂μ' =
-    ∫ (x : G' ⧸ Γ'), QuotientAddGroup.automorphize ((g ∘ π) * f) x ∂μ_𝓕 := ?_
-    _ = ∫ (x : G' ⧸ Γ'), g x * (QuotientAddGroup.automorphize f x) ∂μ_𝓕 := by simp [H₀]
   have H₁ : Integrable ((g ∘ π) * f) μ' := by
     have : AEStronglyMeasurable (fun (x : G') ↦ g (x : (G' ⧸ Γ'))) μ' :=
       (hg.mono_ac h𝓕.absolutelyContinuous_map).comp_measurable meas_π
@@ -458,9 +449,11 @@ lemma QuotientAddGroup.integral_mul_eq_integral_automorphize_mul {K : Type*} [No
     have hg' : AEStronglyMeasurable (‖g ·‖ₑ) μ_𝓕 := continuous_enorm.comp_aestronglyMeasurable hg
     rw [← essSup_comp_quotientAddGroup_mk h𝓕 hg'.aemeasurable]
     exact g_ℒ_infinity
-  have H₂ : AEStronglyMeasurable (QuotientAddGroup.automorphize ((g ∘ π) * f)) μ_𝓕 := by
-    simp_rw [H₀]
-    exact hg.mul F_ae_measurable
-  apply QuotientAddGroup.integral_eq_integral_automorphize h𝓕 H₁ H₂
+  have H₂ := QuotientAddGroup.automorphize_smul_left f g hs
+  have hm : AEStronglyMeasurable (g • QuotientAddGroup.automorphize f hs) μ_𝓕 :=
+    hg.mul F_ae_measurable
+  change _ = ∫ x, (g • QuotientAddGroup.automorphize f hs) x ∂μ_𝓕
+  rw [← H₂] at hm ⊢
+  exact QuotientAddGroup.integral_eq_integral_automorphize h𝓕 H₁ _ hm
 
 end

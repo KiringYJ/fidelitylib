@@ -342,7 +342,8 @@ theorem hasSum_eval {α : Type*} {p : α → ContinuousMultilinearMap 𝕜 E F}
   h.map (applyAddHom m) (continuous_eval_const m)
 
 theorem tsum_eval [T2Space F] {α : Type*} {p : α → ContinuousMultilinearMap 𝕜 E F} (hp : Summable p)
-    (m : Π i, E i) : (∑' a, p a) m = ∑' a, p a m :=
+    (m : Π i, E i) : (∑' a, p a) m =
+      tsum (fun a => p a m) _ (hasSum_eval hp.hasSum m).summable.hasUniqueSum :=
   (hasSum_eval hp.hasSum m).tsum_eq.symm
 
 end ContinuousMultilinearMap

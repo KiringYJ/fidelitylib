@@ -26,9 +26,9 @@ of limits and sums in `ℝ≥0` and `ℝ`. For example
 
 says that the limit of a filter along a map to `ℝ≥0` is the same in `ℝ` and `ℝ≥0`, and
 
-* `coe_tsum {f : α → ℝ≥0} : ((∑'a, f a) : ℝ) = (∑'a, (f a : ℝ))`
+* `coe_tsum {f : α → ℝ≥0} (hf : Summable f) : ((∑'a, f a) : ℝ) = (∑'a, (f a : ℝ))`
 
-says that says that a sum of elements in `ℝ≥0` is the same in `ℝ` and `ℝ≥0`.
+says that a sum of elements in `ℝ≥0` is the same in `ℝ` and `ℝ≥0`.
 
 Similarly, some mathematically trivial lemmas about infinite sums are proved,
 a few of which rely on the fact that subtraction is continuous.
@@ -141,7 +141,7 @@ protected theorem _root_.HasSum.toNNReal {f : α → ℝ} {y : ℝ} (hf₀ : ∀
     simpa [hasSum_coe] using hy
   · simp [HasSum, hL]
 
-theorem hasSum_real_toNNReal_of_nonneg {f : α → ℝ} (hf_nonneg : ∀ n, 0 ≤ f n)
+theorem hasSum_real_toNNReal_of_nonneg [L.NeBot] {f : α → ℝ} (hf_nonneg : ∀ n, 0 ≤ f n)
     (hf : Summable f L) :
     HasSum (fun n => Real.toNNReal (f n)) (Real.toNNReal (∑'[L] n, f n)) L :=
   hf.hasSum.toNNReal hf_nonneg
@@ -160,21 +160,22 @@ theorem summable_mk {f : α → ℝ} (hf : ∀ n, 0 ≤ f n) :
   Iff.symm <| summable_coe (f := fun x => ⟨f x, hf x⟩)
 
 @[norm_cast]
-theorem coe_tsum {f : α → ℝ≥0} : ↑(∑'[L] a, f a) = ∑'[L] a, (f a : ℝ) :=
-  Function.LeftInverse.map_tsum (g := NNReal.toRealHom)
-    f NNReal.continuous_coe continuous_real_toNNReal (fun x ↦ by simp)
+theorem coe_tsum [L.NeBot] {f : α → ℝ≥0} (hf : Summable f L) :
+    ↑(∑'[L] a, f a) = tsum (fun a => (f a : ℝ)) L (summable_coe.2 hf).hasUniqueSum :=
+  (hasSum_coe.2 hf.hasSum).tsum_eq.symm
 
-theorem coe_tsum_of_nonneg {f : α → ℝ} (hf₁ : ∀ n, 0 ≤ f n) :
-    NNReal.mk (∑'[L] n, f n) (tsum_nonneg hf₁) = ∑'[L] n, NNReal.mk (f n) (hf₁ n) :=
-  NNReal.eq <| Eq.symm <| coe_tsum (f := fun x => ⟨f x, hf₁ x⟩)
+theorem coe_tsum_of_nonneg [L.NeBot] {f : α → ℝ} (hf₁ : ∀ n, 0 ≤ f n) (hf : Summable f L) :
+    NNReal.mk (∑'[L] n, f n) (tsum_nonneg hf₁) =
+      tsum (fun n => NNReal.mk (f n) (hf₁ n)) L ((summable_mk hf₁).2 hf).hasUniqueSum :=
+  NNReal.eq <| Eq.symm <| coe_tsum ((summable_mk hf₁).2 hf)
 
-nonrec theorem tsum_mul_left (a : ℝ≥0) (f : α → ℝ≥0) :
-    ∑'[L] x, a * f x = a * ∑'[L] x, f x :=
-  NNReal.eq <| by simp only [coe_tsum, NNReal.coe_mul, tsum_mul_left]
+theorem tsum_mul_left [L.NeBot] (a : ℝ≥0) (f : α → ℝ≥0) (hf : Summable f L) :
+    tsum (fun x => a * f x) L (hf.mul_left a).hasUniqueSum = a * ∑'[L] x, f x :=
+  (hf.hasSum.mul_left a).tsum_eq
 
-nonrec theorem tsum_mul_right (f : α → ℝ≥0) (a : ℝ≥0) :
-    ∑'[L] x, f x * a = (∑'[L] x, f x) * a :=
-  NNReal.eq <| by simp only [coe_tsum, NNReal.coe_mul, tsum_mul_right]
+theorem tsum_mul_right [L.NeBot] (f : α → ℝ≥0) (a : ℝ≥0) (hf : Summable f L) :
+    tsum (fun x => f x * a) L (hf.mul_right a).hasUniqueSum = (∑'[L] x, f x) * a :=
+  (hf.hasSum.mul_right a).tsum_eq
 
 theorem summable_comp_injective {β : Type*} {f : α → ℝ≥0} (hf : Summable f) {i : β → α}
     (hi : Function.Injective i) : Summable (f ∘ i) := by
@@ -194,8 +195,9 @@ nonrec theorem hasSum_nat_add_iff {f : ℕ → ℝ≥0} (k : ℕ) {a : ℝ≥0} 
   rw [← hasSum_coe, hasSum_nat_add_iff (f := fun n => toReal (f n)) k]; norm_cast
 
 theorem sum_add_tsum_nat_add {f : ℕ → ℝ≥0} (k : ℕ) (hf : Summable f) :
-    ∑' i, f i = (∑ i ∈ range k, f i) + ∑' i, f (i + k) :=
-  (((summable_nat_add_iff k).2 hf).sum_add_tsum_nat_add').symm
+    ∑' i, f i = (∑ i ∈ range k, f i) +
+      tsum (fun i => f (i + k)) _ (summable_nat_add f hf k).hasUniqueSum :=
+  ((summable_nat_add f hf k).hasSum.sum_range_add).tsum_eq
 
 theorem iInf_real_pos_eq_iInf_nnreal_pos [CompleteLattice α] {f : ℝ → α} :
     ⨅ (n : ℝ) (_ : 0 < n), f n = ⨅ (n : ℝ≥0) (_ : 0 < n), f n :=
@@ -212,12 +214,14 @@ theorem tendsto_atTop_zero_of_summable {f : ℕ → ℝ≥0} (hf : Summable f) :
   rw [← Nat.cofinite_eq_atTop]
   exact tendsto_cofinite_zero_of_summable hf
 
-/-- The sum over the complement of a finset tends to `0` when the finset grows to cover the whole
-space. This does not need a summability assumption, as otherwise all sums are zero. -/
-nonrec theorem tendsto_tsum_compl_atTop_zero {α : Type*} (f : α → ℝ≥0) :
-    Tendsto (fun s : Finset α => ∑' b : { x // x ∉ s }, f b) atTop (𝓝 0) := by
-  simp_rw [← tendsto_coe, coe_tsum, NNReal.coe_zero]
-  exact tendsto_tsum_compl_atTop_zero fun a : α => (f a : ℝ)
+/-- For a summable family the sums outside growing finite sets tend to zero. -/
+nonrec theorem tendsto_tsum_compl_atTop_zero {α : Type*} (f : α → ℝ≥0) (hf : Summable f) :
+    Tendsto (fun s : Finset α => tsum (fun b : { x // x ∉ s } => f b) _
+      (summable_comp_injective hf Subtype.coe_injective).hasUniqueSum) atTop (𝓝 0) := by
+  rw [← tendsto_coe]
+  exact (tendsto_tsum_compl_atTop_zero (fun a : α => (f a : ℝ)) (summable_coe.2 hf)).congr'
+    (.of_forall fun s => (coe_tsum
+      (summable_comp_injective hf (@Subtype.coe_injective α (· ∉ s)))).symm)
 
 /-- `x ↦ x ^ n` as an order isomorphism of `ℝ≥0`. -/
 def powOrderIso (n : ℕ) (hn : n ≠ 0) : ℝ≥0 ≃o ℝ≥0 :=

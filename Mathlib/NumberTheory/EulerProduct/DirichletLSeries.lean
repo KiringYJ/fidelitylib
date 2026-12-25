@@ -75,7 +75,8 @@ lemma summable_riemannZetaSummand (hs : 1 < s.re) :
     (LSeriesSummable_one_iff.mpr hs).norm
 
 lemma tsum_riemannZetaSummand (hs : 1 < s.re) :
-    ∑' (n : ℕ), riemannZetaSummandHom (ne_zero_of_one_lt_re hs) n =
+    tsum (fun n : ℕ ↦ riemannZetaSummandHom (ne_zero_of_one_lt_re hs) n)
+      (.unconditional ℕ) (summable_riemannZetaSummand hs).of_norm.hasUniqueSum =
       riemannZeta s (by exact zeta_regular_of_one_lt_re hs) := by
   simpa only [riemannZetaSummandHom_eq_term, LSeries] using LSeries_one_eq_riemannZeta hs
 
@@ -88,9 +89,13 @@ lemma summable_dirichletSummand {N : ℕ} (χ : DirichletCharacter ℂ N) (hs : 
 
 open scoped LSeries.notation in
 lemma tsum_dirichletSummand {N : ℕ} (χ : DirichletCharacter ℂ N) (hs : 1 < s.re) :
-    ∑' (n : ℕ), dirichletSummandHom χ (ne_zero_of_one_lt_re hs) n = L ↗χ s := by
-  simp only [dirichletSummandHom, MonoidWithZeroHom.coe_mk, ZeroHom.coe_mk, LSeries,
-    term_eq_mul_cpow_neg_of_ne_zero _ (ne_zero_of_one_lt_re hs)]
+    tsum (fun n : ℕ ↦ dirichletSummandHom χ (ne_zero_of_one_lt_re hs) n)
+      (.unconditional ℕ) (summable_dirichletSummand χ hs).of_norm.hasUniqueSum =
+      L ↗χ s (DirichletCharacter.LSeriesSummable_of_one_lt_re χ hs) := by
+  symm
+  refine LSeriesHasSum.LSeries_eq (f := ↗χ) (s := s) ?_
+  exact (summable_dirichletSummand χ hs).of_norm.hasSum.congr_fun
+    (term_eq_mul_cpow_neg_of_ne_zero _ (ne_zero_of_one_lt_re hs))
 
 open Filter Nat EulerProduct
 
@@ -124,8 +129,9 @@ theorem riemannZeta_eulerProduct_hasProd (hs : 1 < s.re) :
 /-- The Euler product for the Riemann ζ function, valid for `s.re > 1`.
 This version is stated in terms of `tprod`. -/
 theorem riemannZeta_eulerProduct_tprod (hs : 1 < s.re) :
-    (∏' p : Primes, Checked.inv (1 - (p : ℂ) ^ (-s))
-      (by exact isUnit_zetaEulerFactor p.2 hs)) =
+    tprod (fun p : Primes ↦ Checked.inv (1 - (p : ℂ) ^ (-s))
+      (by exact isUnit_zetaEulerFactor p.2 hs)) (.unconditional _)
+        (riemannZeta_eulerProduct_hasProd hs).hasUniqueProd =
       riemannZeta s (by exact zeta_regular_of_one_lt_re hs) :=
   (riemannZeta_eulerProduct_hasProd hs).tprod_eq
 
@@ -145,7 +151,8 @@ This version is stated in terms of `HasProd`. -/
 theorem DirichletCharacter.LSeries_eulerProduct_hasProd {N : ℕ} (χ : DirichletCharacter ℂ N)
     (hs : 1 < s.re) :
     HasProd (fun p : Primes ↦ Checked.inv (1 - χ p * (p : ℂ) ^ (-s))
-      (by exact isUnit_dirichletEulerFactor χ p.2 hs)) (L ↗χ s) := by
+      (by exact isUnit_dirichletEulerFactor χ p.2 hs))
+      (L ↗χ s (DirichletCharacter.LSeriesSummable_of_one_lt_re χ hs)) := by
   rw [← tsum_dirichletSummand χ hs]
   convert! eulerProduct_completely_multiplicative_hasProd <| summable_dirichletSummand χ hs
 
@@ -153,8 +160,10 @@ theorem DirichletCharacter.LSeries_eulerProduct_hasProd {N : ℕ} (χ : Dirichle
 This version is stated in terms of `tprod`. -/
 theorem DirichletCharacter.LSeries_eulerProduct_tprod {N : ℕ} (χ : DirichletCharacter ℂ N)
     (hs : 1 < s.re) :
-    (∏' p : Primes, Checked.inv (1 - χ p * (p : ℂ) ^ (-s))
-      (by exact isUnit_dirichletEulerFactor χ p.2 hs)) = L ↗χ s :=
+    tprod (fun p : Primes ↦ Checked.inv (1 - χ p * (p : ℂ) ^ (-s))
+      (by exact isUnit_dirichletEulerFactor χ p.2 hs)) (.unconditional _)
+        (χ.LSeries_eulerProduct_hasProd hs).hasUniqueProd =
+      L ↗χ s (DirichletCharacter.LSeriesSummable_of_one_lt_re χ hs) :=
   (DirichletCharacter.LSeries_eulerProduct_hasProd χ hs).tprod_eq
 
 /-- The Euler product for Dirichlet L-series, valid for `s.re > 1`.
@@ -163,35 +172,49 @@ theorem DirichletCharacter.LSeries_eulerProduct {N : ℕ} (χ : DirichletCharact
     (hs : 1 < s.re) :
     Tendsto (fun n : ℕ ↦ ∏ p : primesBelow n, Checked.inv (1 - χ p * (p : ℂ) ^ (-s))
       (by exact isUnit_dirichletEulerFactor χ (mem_primesBelow.mp p.2).2 hs)) atTop
-      (𝓝 (L ↗χ s)) := by
+      (𝓝 (L ↗χ s (DirichletCharacter.LSeriesSummable_of_one_lt_re χ hs))) := by
   rw [← tsum_dirichletSummand χ hs]
   apply eulerProduct_completely_multiplicative <| summable_dirichletSummand χ hs
 
 open LSeries
 
+/-- The logarithms of the Euler factors of a Dirichlet L-series form a summable sequence. -/
+lemma DirichletCharacter.summable_neg_log_one_sub_mul_prime_cpow
+    {N : ℕ} (χ : DirichletCharacter ℂ N) {s : ℂ} (hs : 1 < s.re) :
+    Summable fun p : Nat.Primes ↦ -log (1 - χ p * (p : ℂ) ^ (-s)) := by
+  exact (summable_dirichletSummand χ hs).of_norm.clog_one_sub.neg.subtype Nat.Prime
+
 /-- A variant of the Euler product for Dirichlet L-series. -/
 theorem DirichletCharacter.LSeries_eulerProduct_exp_log {N : ℕ} (χ : DirichletCharacter ℂ N)
     {s : ℂ} (hs : 1 < s.re) :
-    exp (∑' p : Nat.Primes, -log (1 - χ p * p ^ (-s))) = L ↗χ s := by
+    exp (tsum (fun p : Nat.Primes ↦ -log (1 - χ p * p ^ (-s))) (.unconditional _)
+      (χ.summable_neg_log_one_sub_mul_prime_cpow hs).hasUniqueSum) =
+      L ↗χ s (DirichletCharacter.LSeriesSummable_of_one_lt_re χ hs) := by
   let f := dirichletSummandHom χ <| ne_zero_of_one_lt_re hs
-  have h n : term ↗χ s n = f n := by
-    exact term_eq_mul_cpow_neg_of_ne_zero _ (ne_zero_of_one_lt_re hs) n
-  simpa only [LSeries, h]
-    using! exp_tsum_primes_log_eq_tsum (f := f) <| summable_dirichletSummand χ hs
+  rw [← tsum_dirichletSummand χ hs]
+  exact exp_tsum_primes_log_eq_tsum (f := f) (summable_dirichletSummand χ hs)
 
 open DirichletCharacter
 
+lemma summable_neg_log_one_sub_prime_cpow {s : ℂ} (hs : 1 < s.re) :
+    Summable (fun p : Nat.Primes ↦ -Complex.log (1 - p ^ (-s))) := by
+  simpa [MulChar.one_apply (isUnit_of_subsingleton _)] using
+    (1 : DirichletCharacter ℂ 1).summable_neg_log_one_sub_mul_prime_cpow hs
+
 /-- A variant of the Euler product for the L-series of `ζ`. -/
 theorem ArithmeticFunction.LSeries_zeta_eulerProduct_exp_log {s : ℂ} (hs : 1 < s.re) :
-    exp (∑' p : Nat.Primes, -Complex.log (1 - p ^ (-s))) = L 1 s := by
-  convert!
-    modOne_eq_one (R := ℂ) ▸
-      DirichletCharacter.LSeries_eulerProduct_exp_log (1 : DirichletCharacter ℂ 1) hs using 7
-  rw [MulChar.one_apply <| isUnit_of_subsingleton _, one_mul]
+    exp (tsum (fun p : Nat.Primes ↦ -Complex.log (1 - p ^ (-s))) (.unconditional _)
+      (summable_neg_log_one_sub_prime_cpow hs).hasUniqueSum) =
+      L 1 s (LSeriesSummable_one_iff.mpr hs) := by
+  let χ : DirichletCharacter ℂ 1 := 1
+  rw [← LSeries_modOne_eq (LSeriesSummable_of_one_lt_re χ hs),
+    ← DirichletCharacter.LSeries_eulerProduct_exp_log χ hs]
+  simp [χ, MulChar.one_apply (isUnit_of_subsingleton _)]
 
 /-- A variant of the Euler product for the Riemann zeta function. -/
 theorem riemannZeta_eulerProduct_exp_log {s : ℂ} (hs : 1 < s.re) :
-    exp (∑' p : Nat.Primes, -Complex.log (1 - p ^ (-s))) =
+    exp (tsum (fun p : Nat.Primes ↦ -Complex.log (1 - p ^ (-s))) (.unconditional _)
+      (summable_neg_log_one_sub_prime_cpow hs).hasUniqueSum) =
       riemannZeta s (by exact zeta_regular_of_one_lt_re hs) :=
   LSeries_one_eq_riemannZeta hs ▸ ArithmeticFunction.LSeries_zeta_eulerProduct_exp_log hs
 
@@ -204,19 +227,19 @@ of `χ` considered as a Dirichlet character of level `N` from the L-series of `�
 with `∏ p ∈ N.primeFactors, (1 - χ p * p ^ (-s))`. -/
 lemma DirichletCharacter.LSeries_changeLevel {M N : ℕ} [NeZero N]
     (hMN : M ∣ N) (χ : DirichletCharacter ℂ M) {s : ℂ} (hs : 1 < s.re) :
-    LSeries ↗(changeLevel hMN χ) s =
-      LSeries ↗χ s * ∏ p ∈ N.primeFactors, (1 - χ p * p ^ (-s)) := by
+    LSeries ↗(changeLevel hMN χ) s (LSeriesSummable_of_one_lt_re _ hs) =
+      LSeries ↗χ s (LSeriesSummable_of_one_lt_re χ hs) *
+        ∏ p ∈ N.primeFactors, (1 - χ p * p ^ (-s)) := by
   let S : Finset Primes := N.primeFactors.subtype Nat.Prime
   let g (p : Primes) : ℂ := 1 - χ p * (p : ℂ) ^ (-s)
   have hprod : (∏ p ∈ S, g p) = ∏ p ∈ N.primeFactors, (1 - χ p * p ^ (-s)) :=
     Finset.prod_subtype_of_mem (s := N.primeFactors)
       (fun p ↦ 1 - χ p * (p : ℂ) ^ (-s)) (fun p hp ↦ (Nat.mem_primeFactors.mp hp).1)
-  have hg : Multipliable ((S : Set Primes).mulIndicator g) :=
-    multipliable_subtype_iff_mulIndicator.mp Multipliable.of_finite
-  rw [← hprod, prod_eq_tprod_mulIndicator, ← DirichletCharacter.LSeries_eulerProduct_tprod _ hs,
-    ← DirichletCharacter.LSeries_eulerProduct_tprod _ hs,
-    ← Multipliable.tprod_mul (DirichletCharacter.LSeries_eulerProduct_hasProd χ hs).multipliable hg]
-  refine tprod_congr fun p ↦ ?_
+  have hg : HasProd ((S : Set Primes).mulIndicator g) (∏ p ∈ S, g p) :=
+    hasProd_subtype_iff_mulIndicator.mp (S.hasProd g)
+  rw [← hprod]
+  refine ((changeLevel hMN χ).LSeries_eulerProduct_hasProd hs).unique ?_
+  refine ((χ.LSeries_eulerProduct_hasProd hs).mul hg).congr_fun fun p ↦ ?_
   by_cases hdvd : (p : ℕ) ∣ N
   · have hc : ¬ IsUnit ((p : ℕ) : ZMod N) := fun h ↦ (ZMod.isUnit_prime_iff_not_dvd p.2).mp h hdvd
     have hm : p ∈ (S : Set Primes) :=
@@ -266,40 +289,48 @@ private lemma vonMangoldtLogCoefficients_mem_Icc (n : ℕ) :
     exact ⟨div_nonneg vonMangoldt_nonneg hp.le, (div_le_one hp).mpr vonMangoldt_le_log⟩
   · exact ⟨le_rfl, zero_le_one⟩
 
+lemma LSeriesSummable_vonMangoldtLogCoefficients {s : ℂ} (hs : 1 < s.re) :
+    LSeriesSummable (fun n ↦ (vonMangoldtLogCoefficients n : ℂ)) s :=
+  LSeriesSummable_of_bounded_of_one_lt_re (m := 1) (fun n _ ↦ by
+    have hn := vonMangoldtLogCoefficients_mem_Icc n
+    rw [Complex.norm_of_nonneg hn.1]
+    exact hn.2) hs
+
 /-- For `1 < s.re`, the sum over primes of `-log (1 - χ p * p ^ (-s))` — the logarithm of the Euler
 product — equals the `L`-series of the coefficients of the logarithmic Euler product twisted by
 `χ`.
 -/
 theorem DirichletCharacter.eulerProduct_log_eq_LSeries (hs : 1 < s.re) :
-    ∑' p : Primes, -log (1 - χ p * p ^ (-s)) =
-      LSeries (fun n ↦ χ n * vonMangoldtLogCoefficients n) s := by
+    tsum (fun p : Primes ↦ -log (1 - χ p * p ^ (-s))) (.unconditional _)
+      (χ.summable_neg_log_one_sub_mul_prime_cpow hs).hasUniqueSum =
+      LSeries (fun n ↦ χ n * vonMangoldtLogCoefficients n) s
+        (χ.LSeriesSummable_mul (LSeriesSummable_vonMangoldtLogCoefficients hs)) := by
   have hpow_le (p : Primes) : ‖χ p * (p : ℂ) ^ (-s)‖ < 1 := by
     rw [norm_mul]
     exact (mul_le_of_le_one_left (norm_nonneg _) (χ.norm_le_one p)).trans_lt
       (norm_prime_cpow_neg_lt_one p.2 hs)
   let f (n : ℕ) : ℂ := χ n * vonMangoldtLogCoefficients n * ((n : ℂ) ^ (-s))
   have hf : Summable f := by
-    have h := LSeriesSummable_of_bounded_of_one_lt_re
-      (f := fun n ↦ χ n * (vonMangoldtLogCoefficients n : ℝ)) (m := 1) (fun n _ ↦ by
-        have hcoeff := vonMangoldtLogCoefficients_mem_Icc n
-        rw [norm_mul, Complex.norm_of_nonneg hcoeff.1]
-        exact (mul_le_of_le_one_left hcoeff.1 (χ.norm_le_one n)).trans hcoeff.2) hs
+    have h := χ.LSeriesSummable_mul (LSeriesSummable_vonMangoldtLogCoefficients hs)
     exact h.congr (term_eq_mul_cpow_neg_of_ne_zero _ (ne_zero_of_one_lt_re hs))
   have hsupport : Function.support f ⊆ {n | IsPrimePow n} := by
     intro n hn
     by_contra hp
     change ¬ IsPrimePow n at hp
     exact hn (by simp [f, vonMangoldtLogCoefficients, hp])
-  rw [tsum_congr (fun p ↦ (hasSum_taylorSeries_neg_log (hpow_le p)).tsum_eq.symm)]
   calc
-    _ = ∑' (p : Primes) (k : ℕ), f ((p : ℕ) ^ (k + 1)) := by
-      refine tsum_congr fun p ↦ tsum_congr fun k ↦ ?_
+    _ = tsum _ _ (summable_primes_pow (hf.subtype {n | IsPrimePow n})).prod.hasUniqueSum := by
+      refine tsum_congr fun p ↦ ?_
+      symm
+      apply HasSum.tsum_eq
+      refine (hasSum_taylorSeries_neg_log (hpow_le p)).congr_fun fun k ↦ ?_
+      symm
       simp only [f, mul_pow, vonMangoldtLogCoefficients_prime_pow p.2 (Nat.succ_ne_zero k),
         ofReal_div, ofReal_one, ofReal_natCast, map_pow, Nat.cast_pow,
         ← cpow_nat_mul, ← natCast_cpow_natCast_mul]
       simp only [Nat.cast_succ]
       rw [← mul_div_assoc₀, mul_one, div_mul_eq_mul_div₀]
-    _ = ∑' n : {n : ℕ // IsPrimePow n}, f n := by
+    _ = tsum _ _ (hf.subtype {n | IsPrimePow n}).hasUniqueSum := by
       exact tsum_primes_pow_eq (f := f) (hf.comp_injective Subtype.val_injective)
     _ = ∑' n : ℕ, f n := tsum_subtype_eq_of_support_subset hsupport
     _ = _ := (tsum_congr (term_eq_mul_cpow_neg_of_ne_zero _ (ne_zero_of_one_lt_re hs))).symm
@@ -308,25 +339,33 @@ theorem DirichletCharacter.eulerProduct_log_eq_LSeries (hs : 1 < s.re) :
 coefficients of the logarithmic Euler product twisted by `χ`.
 -/
 theorem DirichletCharacter.LSeries_eq_exp_LSeries (hs : 1 < s.re) :
-    exp (LSeries (fun n ↦ χ n * vonMangoldtLogCoefficients n) s) = L ↗χ s := by
+    exp (LSeries (fun n ↦ χ n * vonMangoldtLogCoefficients n) s
+        (χ.LSeriesSummable_mul (LSeriesSummable_vonMangoldtLogCoefficients hs))) =
+      L ↗χ s (DirichletCharacter.LSeriesSummable_of_one_lt_re χ hs) := by
   rw [← eulerProduct_log_eq_LSeries χ hs, LSeries_eulerProduct_exp_log χ hs]
 
 theorem riemannZeta_eq_exp_LSeries {s : ℂ} (hs : 1 < s.re) :
-    exp (LSeries (fun n ↦ (vonMangoldtLogCoefficients n : ℂ)) s) =
+    exp (LSeries (fun n ↦ (vonMangoldtLogCoefficients n : ℂ)) s
+      (LSeriesSummable_vonMangoldtLogCoefficients hs)) =
       riemannZeta s (by exact zeta_regular_of_one_lt_re hs) := by
   rw [← LSeries_one_eq_riemannZeta hs]
   convert LSeries_eq_exp_LSeries (1 : DirichletCharacter ℂ 1) hs
   <;> simp [MulChar.one_apply <| isUnit_of_subsingleton _]
+
+lemma summable_vonMangoldtLogCoefficients_rpow {s : ℝ} (hs : 1 < s) :
+    Summable (fun n : ℕ+ ↦ vonMangoldtLogCoefficients n / (n : ℝ) ^ s) :=
+  (LSeriesSummable_vonMangoldtLogCoefficients (s := s) hs).summable_real
 
 /-- For real `s > 1`, the logarithm of the (real) Riemann zeta function equals
 `∑' n, vonMangoldtLogCoefficients n / n ^ s`.
 -/
 theorem log_riemannZeta_eq {s : ℝ} (hs : 1 < s) :
     Real.log (riemannZeta (s : ℂ) (by exact_mod_cast hs.ne')).re =
-      ∑' n : ℕ+, vonMangoldtLogCoefficients n / (n : ℝ) ^ s := by
+      tsum _ _ (summable_vonMangoldtLogCoefficients_rpow hs).hasUniqueSum := by
   have hs' : 1 < (s : ℂ).re := by simpa only [ofReal_re] using hs
-  have hsum : LSeries (fun n ↦ (vonMangoldtLogCoefficients n : ℂ)) s =
-      ↑(∑' n : ℕ+, vonMangoldtLogCoefficients n / (n : ℝ) ^ s) := by
+  have hsum : LSeries (fun n ↦ (vonMangoldtLogCoefficients n : ℂ)) s
+      (LSeriesSummable_vonMangoldtLogCoefficients hs') =
+      ↑(tsum _ _ (summable_vonMangoldtLogCoefficients_rpow hs).hasUniqueSum) := by
     rw [LSeries_def, ofReal_tsum]
     refine tsum_congr fun n ↦ ?_
     simp only [ofReal_div, ofReal_cpow (Nat.cast_nonneg (n : ℕ)), ofReal_natCast]

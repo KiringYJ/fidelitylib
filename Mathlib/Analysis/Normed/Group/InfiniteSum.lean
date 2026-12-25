@@ -24,8 +24,8 @@ In a complete (semi)normed group,
   a summable series `∑' i, g i`, then `∑' i, f i` is summable as well; the same is true if the
   inequality hold only off some finite set.
 
-- `tsum_of_norm_bounded`, `HasSum.norm_le_of_bounded`: if `‖f i‖ ≤ g i`, where `∑' i, g i` is a
-  summable series, then `‖∑' i, f i‖ ≤ ∑' i, g i`.
+- `tsum_of_norm_bounded`, `HasSum.norm_le_of_bounded`: if `‖f i‖ ≤ g i` and both series
+  have unique sums, then `‖∑' i, f i‖ ≤ ∑' i, g i`.
 
 - versions of these lemmas for `nnnorm` and `enorm`.
 
@@ -123,49 +123,35 @@ theorem HasSum.norm_le_of_bounded {f : ι → E} {g : ι → ℝ} {a : E} {b : �
     (hg : HasSum g b) (h : ∀ i, ‖f i‖ ≤ g i) : ‖a‖ ≤ b := by
   exact le_of_tendsto_of_tendsto' hf.norm hg fun _s ↦ norm_sum_le_of_le _ fun i _hi ↦ h i
 
-/-- Quantitative result associated to the direct comparison test for series:  If, for all `i`,
-`‖f i‖ₑ ≤ g i`, then `‖∑' i, f i‖ₑ ≤ ∑' i, g i`. Note that we do not assume that `∑' i, f i` is
-summable, and it might not be the case if `α` is not a complete space. -/
+/-- A comparison bound requires convergence in the target, which can be incomplete. -/
 theorem tsum_of_enorm_bounded {f : ι → ε} {g : ι → ℝ≥0∞} {a : ℝ≥0∞} (hg : HasSum g a)
-    (h : ∀ i, ‖f i‖ₑ ≤ g i) : ‖∑' i : ι, f i‖ₑ ≤ a := by
-  by_cases hf : Summable f
-  · exact hf.hasSum.enorm_le_of_bounded hg h
-  · simp [tsum_eq_zero_of_not_summable hf]
+    (h : ∀ i, ‖f i‖ₑ ≤ g i) (hf : HasUniqueSum f := by unique_sum) :
+    ‖∑' i : ι, f i‖ₑ ≤ a :=
+  hf.hasSum.enorm_le_of_bounded hg h
 
-theorem enorm_tsum_le_tsum_enorm {f : ι → ε} :
+theorem enorm_tsum_le_tsum_enorm {f : ι → ε} (hf : HasUniqueSum f := by unique_sum) :
     ‖∑' i, f i‖ₑ ≤ ∑' i, ‖f i‖ₑ :=
-  tsum_of_enorm_bounded ENNReal.summable.hasSum fun _i => le_rfl
+  hf.hasSum.enorm_le_of_bounded ENNReal.summable.hasSum fun _i => le_rfl
 
-/-- Quantitative result associated to the direct comparison test for series:  If `∑' i, g i` is
-summable, and for all `i`, `‖f i‖ ≤ g i`, then `‖∑' i, f i‖ ≤ ∑' i, g i`. Note that we do not
-assume that `∑' i, f i` is summable, and it might not be the case if `α` is not a complete space. -/
 theorem tsum_of_norm_bounded {f : ι → E} {g : ι → ℝ} {a : ℝ} (hg : HasSum g a)
-    (h : ∀ i, ‖f i‖ ≤ g i) : ‖∑' i : ι, f i‖ ≤ a := by
-  by_cases hf : Summable f
-  · exact hf.hasSum.norm_le_of_bounded hg h
-  · rw [tsum_eq_zero_of_not_summable hf, norm_zero]
-    exact ge_of_tendsto' hg fun s => sum_nonneg fun i _hi => (norm_nonneg _).trans (h i)
+    (h : ∀ i, ‖f i‖ ≤ g i) (hf : HasUniqueSum f := by unique_sum) :
+    ‖∑' i : ι, f i‖ ≤ a :=
+  hf.hasSum.norm_le_of_bounded hg h
 
-/-- If `∑' i, ‖f i‖` is summable, then `‖∑' i, f i‖ ≤ (∑' i, ‖f i‖)`. Note that we do not assume
-that `∑' i, f i` is summable, and it might not be the case if `α` is not a complete space. -/
-theorem norm_tsum_le_tsum_norm {f : ι → E} (hf : Summable fun i => ‖f i‖) :
+theorem norm_tsum_le_tsum_norm {f : ι → E} (hf : Summable fun i => ‖f i‖)
+    (hs : HasUniqueSum f := by unique_sum) :
     ‖∑' i, f i‖ ≤ ∑' i, ‖f i‖ :=
-  tsum_of_norm_bounded hf.hasSum fun _i => le_rfl
+  hs.hasSum.norm_le_of_bounded hf.hasSum fun _i => le_rfl
 
-/-- Quantitative result associated to the direct comparison test for series: If `∑' i, g i` is
-summable, and for all `i`, `‖f i‖₊ ≤ g i`, then `‖∑' i, f i‖₊ ≤ ∑' i, g i`. Note that we
-do not assume that `∑' i, f i` is summable, and it might not be the case if `α` is not a complete
-space. -/
 theorem tsum_of_nnnorm_bounded {f : ι → E} {g : ι → ℝ≥0} {a : ℝ≥0} (hg : HasSum g a)
-    (h : ∀ i, ‖f i‖₊ ≤ g i) : ‖∑' i : ι, f i‖₊ ≤ a := by
+    (h : ∀ i, ‖f i‖₊ ≤ g i) (hf : HasUniqueSum f := by unique_sum) :
+    ‖∑' i : ι, f i‖₊ ≤ a := by
   simp only [← NNReal.coe_le_coe, ← NNReal.hasSum_coe, coe_nnnorm] at *
-  exact tsum_of_norm_bounded hg h
+  exact hf.hasSum.norm_le_of_bounded hg h
 
-/-- If `∑' i, ‖f i‖₊` is summable, then `‖∑' i, f i‖₊ ≤ ∑' i, ‖f i‖₊`. Note that
-we do not assume that `∑' i, f i` is summable, and it might not be the case if `α` is not a complete
-space. -/
-theorem nnnorm_tsum_le {f : ι → E} (hf : Summable fun i => ‖f i‖₊) : ‖∑' i, f i‖₊ ≤ ∑' i, ‖f i‖₊ :=
-  tsum_of_nnnorm_bounded hf.hasSum fun _i => le_rfl
+theorem nnnorm_tsum_le {f : ι → E} (hf : Summable fun i => ‖f i‖₊)
+    (hs : HasUniqueSum f := by unique_sum) : ‖∑' i, f i‖₊ ≤ ∑' i, ‖f i‖₊ :=
+  tsum_of_nnnorm_bounded hf.hasSum (fun _i => le_rfl) hs
 
 theorem tsum_enorm_ne_top_iff_summable_nnnorm {ι : Type*} {f : ι → E} :
     ∑' i, ‖f i‖ₑ ≠ ∞ ↔ Summable fun i ↦ ‖f i‖₊ := by

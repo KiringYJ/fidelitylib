@@ -74,11 +74,8 @@ theorem MeasureTheory.Measure.euclideanHausdorffMeasure_def (d : ℕ) :
     addHaarScalarFactor (volume : Measure (EuclideanSpace ℝ (Fin d))) μH[d] • μH[d] := by
   rfl
 
-set_option backward.isDefEq.respectTransparency false in -- needed by simplifying `1 • _`
-/-- `μHE[0]` and `μH[0]` are equal. -/
-@[simp]
-theorem MeasureTheory.Measure.euclideanHausdorffMeasure_zero :
-    (μHE[0] : Measure X) = (μH[0] : Measure X) := by
+private theorem euclideanScalar_zero :
+    addHaarScalarFactor (volume : Measure (EuclideanSpace ℝ (Fin 0))) μH[(0 : ℕ)] = 1 := by
   let basis : OrthonormalBasis (Fin 0) ℝ (EuclideanSpace ℝ (Fin 0)) :=
     EuclideanSpace.basisFun (Fin 0) ℝ
   have heq : ({0} : Set (EuclideanSpace ℝ (Fin 0))) = parallelepiped basis := by
@@ -86,9 +83,16 @@ theorem MeasureTheory.Measure.euclideanHausdorffMeasure_zero :
   obtain h := isAddLeftInvariant_eq_smul (volume : Measure (EuclideanSpace ℝ (Fin 0))) μH[(0 : ℕ)]
   obtain h := congr($h.symm {0})
   conv_rhs at h => rw [heq, OrthonormalBasis.volume_parallelepiped]
-  simp_rw [CharP.cast_eq_zero, smul_apply, hausdorffMeasure_zero_singleton, ENNReal.smul_def,
-    smul_eq_mul, mul_one, ENNReal.coe_eq_one] at h
-  simp [euclideanHausdorffMeasure_def, h]
+  have hs : μH[(0 : ℕ)] ({0} : Set (EuclideanSpace ℝ (Fin 0))) = 1 := by
+    rw [Nat.cast_zero, hausdorffMeasure_zero_singleton]
+  rw [Measure.smul_apply, hs, ENNReal.smul_def, smul_eq_mul, mul_one, ENNReal.coe_eq_one] at h
+  exact h
+
+/-- `μHE[0]` and `μH[0]` are equal. -/
+@[simp]
+theorem MeasureTheory.Measure.euclideanHausdorffMeasure_zero :
+    (μHE[0] : Measure X) = (μH[0] : Measure X) := by
+  rw [euclideanHausdorffMeasure_def, euclideanScalar_zero, one_smul, Nat.cast_zero]
 
 /-- The scalar that defines `μHE[d]` is non-zero. -/
 theorem MeasureTheory.Measure.addHaarScalarFactor_volume_hausdorffMeasure_ne_zero (d : ℕ) :

@@ -29,20 +29,22 @@ section General
 variable {α : Type*} [SigmaAlgebra α] [MeasurableSingletonClass α]
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
 
-theorem integral_eq_tsum (p : PMF α) (f : α → E) (hf : Integrable f p.toMeasure) :
-    ∫ a, f a ∂(p.toMeasure) = ∑' a, (p a).toReal • f a := calc
-  _ = ∫ a in p.support, f a ∂(p.toMeasure) := by rw [restrict_toMeasure_support p]
-  _ = ∑' (a : support p), (p.toMeasure {a.val}).toReal • f a := by
-    apply setIntegral_countable f p.support_countable
+theorem hasSum_integral (p : PMF α) (f : α → E) (hf : Integrable f p.toMeasure) :
+    HasSum (fun a ↦ (p a).toReal • f a) (∫ a, f a ∂(p.toMeasure)) := by
+  have hs : (fun a ↦ (p a).toReal • f a).support ⊆ support p :=
+    (Function.support_smul_subset_left _ _).trans fun x h₁ h₂ ↦ h₁ (by simp [h₂])
+  apply (hasSum_subtype_iff_of_support_subset hs).mp
+  have hi : IntegrableOn f p.support p.toMeasure := by
     rwa [IntegrableOn, restrict_toMeasure_support p]
-  _ = ∑' (a : support p), (p a).toReal • f a := by
-    congr with x; congr 2
-    apply PMF.toMeasure_apply_singleton p x (MeasurableSet.singleton _)
-  _ = ∑' a, (p a).toReal • f a :=
-    tsum_subtype_eq_of_support_subset <| calc
-      (fun a ↦ (p a).toReal • f a).support ⊆ (fun a ↦ (p a).toReal).support :=
-        Function.support_smul_subset_left _ _
-      _ ⊆ support p := fun x h1 h2 => h1 (by simp [h2])
+  have h := hasSum_setIntegral_countable f p.support_countable hi
+  rw [restrict_toMeasure_support p] at h
+  refine h.congr_fun fun x ↦ ?_
+  rw [measureReal_def, PMF.toMeasure_apply_singleton p x (MeasurableSet.singleton _)]
+  rfl
+
+theorem integral_eq_tsum (p : PMF α) (f : α → E) (hf : Integrable f p.toMeasure) :
+    ∫ a, f a ∂(p.toMeasure) = tsum _ _ (p.hasSum_integral f hf).hasUniqueSum :=
+  (p.hasSum_integral f hf).tsum_eq.symm
 
 theorem integral_eq_sum [Fintype α] (p : PMF α) (f : α → E) :
     ∫ a, f a ∂(p.toMeasure) = ∑ a, (p a).toReal • f a := by

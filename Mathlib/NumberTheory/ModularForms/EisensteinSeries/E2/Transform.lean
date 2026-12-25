@@ -151,19 +151,22 @@ lemma aux_identity (z : ℍ) {b n : ℤ} (h₀ : (![b, n] : Fin 2 → ℤ) ≠ 0
     Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one] using!
     hid ((b : ℂ) * z + n) (eisSummand_base_ne_zero h₀ z).isUnit (shiftedLinear_ne_zero z h₁).isUnit
 private lemma e2Summand_eq_tsum_G2Term_add (z : ℍ) (m : ℤ) :
-    e2Summand m z = ∑' n : ℤ, (G2Term z ![m, n] + e2HorizontalDifference z m n) := by
+    e2Summand m z = tsum _ _ (((G2Term_prod_summable z).prod_factor m).add
+      (summable_right_e2HorizontalDifference z m)).hasUniqueSum := by
   let f (n : ℤ) := G2Term z ![m, n] + e2HorizontalDifference z m n
   have hsupport : Function.support f ⊆ {n | (![m, n] : Fin 2 → ℤ) ≠ 0} := by
     intro n hn h
     exact hn (by simp only [f, G2Term, e2HorizontalDifference, dite_eq_left h, add_neg_cancel])
-  calc
-    _ = ∑' n : {n : ℤ // ![m, n] ≠ 0}, f n := tsum_congr fun n ↦ (aux_identity z n.2).symm
-    _ = _ := tsum_subtype_eq_of_support_subset hsupport
+  symm
+  apply HasSum.tsum_eq
+  apply (hasSum_subtype_iff_of_support_subset hsupport).mp
+  exact (e2Summand_summable m z).hasSum.congr_fun fun n ↦ aux_identity z n.2
 
 /-- This shows `G2` can be defined as a certain absolutely convergent double sum. -/
-lemma G2_eq_tsum_G2Term (z : ℍ) : G2 z = ∑' m, ∑' n, G2Term z ![m, n] := by
+lemma G2_eq_tsum_G2Term (z : ℍ) :
+    G2 z = tsum _ _ (G2Term_prod_summable z).prod.hasUniqueSum := by
   have hK := G2Term_prod_summable z
-  have hrow (m : ℤ) : e2Summand m z = ∑' n : ℤ, G2Term z ![m, n] := by
+  have hrow (m : ℤ) : e2Summand m z = tsum _ _ (hK.prod_factor m).hasUniqueSum := by
     have hD := summable_right_e2HorizontalDifference z m
     have hzero := (tsum_eq_of_summable_unconditional (L := symmetricIco ℤ) hD).symm.trans
       (tsum_symmetricIco_linear_sub_linear_add_one_eq_zero z m)
@@ -172,24 +175,26 @@ lemma G2_eq_tsum_G2Term (z : ℍ) : G2 z = ∑' m, ∑' n, G2Term z ![m, n] := b
   exact tsum_eq_of_summable_unconditional hK.prod
 
 private lemma e2Column_eq_tsum_G2Term_add (z : ℍ) (n : ℤ) :
-    e2Column n z = ∑' m : ℤ, (G2Term z ![m, n] + e2HorizontalDifference z m n) := by
+    e2Column n z = tsum _ _ (((G2Term_prod_summable z).prod_symm.prod_factor n).add
+      (summable_left_e2HorizontalDifference z n)).hasUniqueSum := by
   let f (m : ℤ) := G2Term z ![m, n] + e2HorizontalDifference z m n
   have hsupport : Function.support f ⊆ {m | (![m, n] : Fin 2 → ℤ) ≠ 0} := by
     intro m hm h
     exact hm (by simp only [f, G2Term, e2HorizontalDifference, dite_eq_left h, add_neg_cancel])
-  calc
-    _ = ∑' m : {m : ℤ // ![m, n] ≠ 0}, f m := tsum_congr fun m ↦ (aux_identity z m.2).symm
-    _ = _ := tsum_subtype_eq_of_support_subset hsupport
+  symm
+  apply HasSum.tsum_eq
+  apply (hasSum_subtype_iff_of_support_subset hsupport).mp
+  exact (e2Column_summable n z).hasSum.congr_fun fun m ↦ aux_identity z m.2
 
 lemma G2_S_action_eq_tsum_G2Term (z : ℍ) :
     Checked.inv ((z : ℂ) ^ 2) (z.ne_zero.isUnit.pow 2) * G2 (S • z) -
       Checked.div (-2 * π * I) (z : ℂ) z.ne_zero.isUnit =
-    ∑' n : ℤ, ∑' m : ℤ, G2Term z ![m, n] := by
+    tsum _ _ (G2Term_prod_summable z).prod_symm.prod.hasUniqueSum := by
   have hK : Summable fun p : ℤ × ℤ ↦ G2Term z ![p.2, p.1] := by
     change Summable ((fun p : ℤ × ℤ ↦ G2Term z ![p.1, p.2]) ∘ (Equiv.prodComm ℤ ℤ))
     exact (Equiv.prodComm ℤ ℤ).summable_iff.mpr (G2Term_prod_summable z)
-  have hcol (n : ℤ) : e2Column n z = (∑' m : ℤ, G2Term z ![m, n]) +
-      ∑' m : ℤ, e2HorizontalDifference z m n :=
+  have hcol (n : ℤ) : e2Column n z = tsum _ _ (hK.prod_factor n).hasUniqueSum +
+      tsum _ _ (summable_left_e2HorizontalDifference z n).hasUniqueSum :=
     (e2Column_eq_tsum_G2Term_add z n).trans ((hK.prod_factor n).tsum_add
       (summable_left_e2HorizontalDifference z n))
   have hD := hasSum_tsum_horizontalDifference z
@@ -197,21 +202,21 @@ lemma G2_S_action_eq_tsum_G2Term (z : ℍ) :
   simp_rw [hcol]
   rw [(hK.prod.mono_filter (symmetricIco ℤ).le_atTop).tsum_add hD.summable, hD.tsum_eq,
     add_sub_cancel_right, tsum_eq_of_summable_unconditional hK.prod]
+  rfl
 
-lemma tsum_G2Term_eq_tsum (z : ℍ) : ∑' (m : Fin 2 → ℤ), G2Term z m =
-    ∑' m : ℤ, ∑' n : ℤ, G2Term z ![m, n] := by
+lemma tsum_G2Term_eq_tsum (z : ℍ) :
+    tsum _ _ (G2Term_summable z).hasUniqueSum =
+    tsum _ _ (G2Term_prod_summable z).prod.hasUniqueSum := by
   rw [← (finTwoArrowEquiv _).symm.tsum_eq]
   exact Summable.tsum_prod' (G2Term_prod_summable z) ((G2Term_prod_summable z).prod_factor)
 
-lemma tsum_G2Term_eq_tsum' (z : ℍ) : ∑' (m : Fin 2 → ℤ), G2Term z m =
-    ∑' n : ℤ, ∑' m : ℤ, G2Term z ![m, n] := by
-  rw [Summable.tsum_comm', tsum_G2Term_eq_tsum]
-  · exact G2Term_prod_summable z
-  · exact (G2Term_prod_summable z).prod_factor
-  · have H := G2Term_summable z
-    rw [← ((finTwoArrowEquiv _).trans (.prodComm ..)).symm.summable_iff] at H
-    exact H.prod_factor
-
+lemma tsum_G2Term_eq_tsum' (z : ℍ) :
+    tsum _ _ (G2Term_summable z).hasUniqueSum =
+    tsum _ _ (G2Term_prod_summable z).prod_symm.prod.hasUniqueSum := by
+  have h := G2Term_prod_summable z
+  have hswap := (Equiv.prodComm ℤ ℤ).tsum_eq _ (hf := h.hasUniqueSum)
+  exact (tsum_G2Term_eq_tsum z).trans
+    (h.tsum_prod.symm.trans (hswap.symm.trans h.prod_symm.tsum_prod))
 
 public section
 

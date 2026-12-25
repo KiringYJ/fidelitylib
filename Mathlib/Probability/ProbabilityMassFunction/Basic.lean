@@ -73,8 +73,11 @@ theorem tsum_coe_indicator_ne_top (p : PMF α) (s : Set α) : ∑' a, s.indicato
     (lt_of_le_of_ne le_top p.tsum_coe_ne_top))
 
 @[simp]
-theorem coe_ne_zero (p : PMF α) : ⇑p ≠ 0 := fun hp =>
-  zero_ne_one ((tsum_zero.symm.trans (tsum_congr fun x => symm (congr_fun hp x))).trans p.tsum_coe)
+theorem coe_ne_zero (p : PMF α) : ⇑p ≠ 0 := by
+  intro hp
+  have h := p.hasSum_coe_one
+  rw [hp] at h
+  exact one_ne_zero (h.unique hasSum_zero)
 
 /-- The support of a `PMF` is the set where it is nonzero. -/
 def support (p : PMF α) : Set α :=
@@ -141,7 +144,7 @@ def toOuterMeasure (p : PMF α) : OuterMeasure α :=
 variable (p : PMF α) (s : Set α)
 
 theorem toOuterMeasure_apply : p.toOuterMeasure s = ∑' x, s.indicator p x :=
-  tsum_congr fun x => smul_dirac_apply (p x) x s
+  tsum_congr (hf := ENNReal.summable.hasUniqueSum) fun x => smul_dirac_apply (p x) x s
 
 @[simp]
 theorem toOuterMeasure_caratheodory : p.toOuterMeasure.caratheodory = ⊤ := by

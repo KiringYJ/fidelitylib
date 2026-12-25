@@ -383,47 +383,65 @@ theorem riemannHypothesis :
 theorem completedZeta_eq_tsum_of_one_lt_re {s : ℂ} (hs : 1 < re s) :
     completedRiemannZeta s (hs0 := Complex.ne_zero_of_one_lt_re hs)
       (hs1 := by rintro rfl; simp at hs) =
-      (π : ℂ) ^ (-s / 2) * Gamma (s / 2) * ∑' n : ℕ+, 1 / ((n : ℕ) : ℂ) ^ s := by
+      (π : ℂ) ^ (-s / 2) * Gamma (s / 2) *
+        tsum (fun n : ℕ+ ↦ 1 / ((n : ℕ) : ℂ) ^ s) (.unconditional ℕ+)
+        (hasSum_riemannZetaOn ⟨s, hs⟩).hasUniqueSum := by
   have hs1 : s ≠ 1 := by rintro rfl; simp at hs
-  have h := (hasSum_nat_completedCosZeta 0 hs).tsum_eq.symm
-  simpa only [QuotientAddGroup.mk_zero,
-    completedCosZeta_zero _ (hs0 := Complex.ne_zero_of_one_lt_re hs) (hs1 := hs1), Gammaℝ_def,
-    mul_zero, zero_mul, Real.cos_zero, ofReal_one, mul_one, mul_one_div₀,
-    ← tsum_mul_left] using h
+  have h := hasSum_nat_completedCosZeta 0 hs
+  rw [QuotientAddGroup.mk_zero, completedCosZeta_zero _
+    (hs0 := Complex.ne_zero_of_one_lt_re hs) (hs1 := hs1)] at h
+  refine h.unique ?_
+  have hs' : Summable (fun n : ℕ+ ↦ 1 / ((n : ℕ) : ℂ) ^ s) :=
+    (hasSum_riemannZetaOn ⟨s, hs⟩).summable
+  refine (hs'.hasSum.mul_left _).congr_fun fun n ↦ ?_
+  simp only [Gammaℝ_def, mul_zero, zero_mul, Real.cos_zero, ofReal_one, mul_one, mul_one_div₀]
 
 /-- In its half-plane of convergence, zeta is the Dirichlet series over positive integers. -/
 theorem zeta_eq_tsum_one_div_nat_cpow {s : ℂ} (hs : 1 < re s) :
     riemannZeta s (hs := by rintro rfl; simp at hs) =
-      ∑' n : ℕ+, 1 / ((n : ℕ) : ℂ) ^ s :=
+      tsum (fun n : ℕ+ ↦ 1 / ((n : ℕ) : ℂ) ^ s) (.unconditional ℕ+)
+        (hasSum_riemannZetaOn ⟨s, hs⟩).hasUniqueSum :=
   (hasSum_riemannZetaOn ⟨s, hs⟩).tsum_eq.symm
 
 /-- The positive-integer Dirichlet series indexed by successors of natural numbers. -/
+theorem hasSum_riemannZeta_nat_add_one {s : ℂ} (hs : 1 < re s) :
+    HasSum (fun n : ℕ ↦ Checked.div 1 ((n + 1 : ℂ) ^ s)
+      (cpow_ne_zero_iff.mpr (Or.inl (Nat.cast_add_one_ne_zero n))).isUnit)
+      (riemannZeta s (hs := by rintro rfl; simp at hs)) := by
+  simpa only [riemannZetaTerm, Function.comp_def, Equiv.pnatEquivNat, Equiv.coe_fn_symm_mk,
+    Nat.succPNat_coe, Nat.cast_succ] using!
+    Equiv.pnatEquivNat.symm.hasSum_iff.mpr (hasSum_riemannZetaOn ⟨s, hs⟩)
+
 theorem zeta_eq_tsum_one_div_nat_add_one_cpow {s : ℂ} (hs : 1 < re s) :
     riemannZeta s (hs := by rintro rfl; simp at hs) =
-      ∑' n : ℕ, Checked.div 1 ((n + 1 : ℂ) ^ s)
-        (cpow_ne_zero_iff.mpr (Or.inl (Nat.cast_add_one_ne_zero n))).isUnit := by
-  rw [zeta_eq_tsum_one_div_nat_cpow hs]
-  simpa only [Equiv.pnatEquivNat, Equiv.coe_fn_symm_mk, Nat.succPNat_coe, Nat.cast_succ] using
-    (Equiv.pnatEquivNat.symm.tsum_eq (fun n ↦ (1 / ((n : ℕ) : ℂ) ^ s))).symm
+      tsum (fun n : ℕ ↦ Checked.div 1 ((n + 1 : ℂ) ^ s)
+        (cpow_ne_zero_iff.mpr (Or.inl (Nat.cast_add_one_ne_zero n))).isUnit)
+        (.unconditional ℕ) (hasSum_riemannZeta_nat_add_one hs).hasUniqueSum :=
+  (hasSum_riemannZeta_nat_add_one hs).tsum_eq.symm
+
+theorem hasSum_riemannZeta_nat_pow {k : ℕ} (hk : 1 < k) :
+    HasSum (fun n : ℕ+ ↦ 1 / ((n : ℕ) : ℂ) ^ k)
+      (riemannZeta k (hs := by exact_mod_cast hk.ne')) := by
+  have hs : 1 < (k : ℂ).re := by simpa using hk
+  refine (hasSum_riemannZetaOn ⟨k, hs⟩).congr_fun fun n ↦ ?_
+  simp only [riemannZetaTerm, cpow_natCast]
 
 /-- Special case of `zeta_eq_tsum_one_div_nat_cpow` when the argument is in `ℕ`, so the power
 function can be expressed using naïve `pow` rather than `cpow`. -/
 theorem zeta_nat_eq_tsum_of_gt_one {k : ℕ} (hk : 1 < k) :
-    riemannZeta k (hs := by exact_mod_cast hk.ne') = ∑' n : ℕ+, 1 / ((n : ℕ) : ℂ) ^ k := by
-  simp only [zeta_eq_tsum_one_div_nat_cpow
-      (by rwa [← ofReal_natCast, ofReal_re, ← Nat.cast_one, Nat.cast_lt] : 1 < re k),
-    cpow_natCast]
+    riemannZeta k (hs := by exact_mod_cast hk.ne') =
+      tsum (fun n : ℕ+ ↦ 1 / ((n : ℕ) : ℂ) ^ k) (.unconditional ℕ+)
+        (hasSum_riemannZeta_nat_pow hk).hasUniqueSum :=
+  (hasSum_riemannZeta_nat_pow hk).tsum_eq.symm
 
-lemma two_mul_riemannZeta_eq_tsum_int_inv_pow_of_even {k : ℕ} (hk : 2 ≤ k) (hk2 : Even k) :
-    2 * riemannZeta k (hs := by exact_mod_cast (show k ≠ 1 by omega)) =
-      ∑' n : {n : ℤ // n ≠ 0}, (((n : ℤ) : ℂ) ^ k)⁻¹ := by
+lemma hasSum_int_inv_pow_of_even {k : ℕ} (hk : 2 ≤ k) (hk2 : Even k) :
+    HasSum (fun n : {n : ℤ // n ≠ 0} ↦ (((n : ℤ) : ℂ) ^ k)⁻¹)
+      (2 * riemannZeta k (hs := by exact_mod_cast (show k ≠ 1 by omega))) := by
   have hk' : 1 < k := by omega
   have hkk : 1 < (k : ℂ).re := by simpa using hk'
   have h := (hasSum_int_cosZeta 0 hkk).mul_left (2 : ℂ)
   have hk1 : (k : ℂ) ≠ 1 := by exact_mod_cast hk'.ne'
   rw [QuotientAddGroup.mk_zero, cosZeta_zero _ (hs := hk1)] at h
-  apply Eq.symm
-  apply HasSum.tsum_eq
   apply h.congr_fun
   intro n
   have hpow : ((↑|(n : ℤ)| : ℂ) ^ k) = ((n : ℤ) : ℂ) ^ k := by
@@ -437,6 +455,12 @@ lemma two_mul_riemannZeta_eq_tsum_int_inv_pow_of_even {k : ℕ} (hk : 2 ≤ k) (
     hinv]
   field_simp
 
+lemma two_mul_riemannZeta_eq_tsum_int_inv_pow_of_even {k : ℕ} (hk : 2 ≤ k) (hk2 : Even k) :
+    2 * riemannZeta k (hs := by exact_mod_cast (show k ≠ 1 by omega)) =
+      tsum (fun n : {n : ℤ // n ≠ 0} ↦ (((n : ℤ) : ℂ) ^ k)⁻¹)
+        (.unconditional _) (hasSum_int_inv_pow_of_even hk hk2).hasUniqueSum :=
+  (hasSum_int_inv_pow_of_even hk hk2).tsum_eq.symm
+
 /-- The residue of `ζ(s)` at `s = 1` is equal to 1. -/
 lemma riemannZeta_residue_one :
     Tendsto (fun s : {s : ℂ // s ≠ 1} ↦
@@ -447,7 +471,8 @@ lemma riemannZeta_residue_one :
 /-- The residue of `ζ(s)` at one, expressed by its convergent Dirichlet series. -/
 theorem tendsto_sub_mul_tsum_nat_cpow :
     Tendsto (fun s : {s : ℂ // 1 < re s} ↦
-      ((s : ℂ) - 1) * ∑' n : ℕ+, 1 / ((n : ℕ) : ℂ) ^ (s : ℂ))
+      ((s : ℂ) - 1) * tsum (fun n : ℕ+ ↦ 1 / ((n : ℕ) : ℂ) ^ (s : ℂ))
+        (.unconditional ℕ+) (hasSum_riemannZetaOn s).hasUniqueSum)
       (comap Subtype.val (𝓝 1)) (𝓝 1) := by
   let φ : {s : ℂ // 1 < re s} → {s : ℂ // s ≠ 1} :=
     fun s ↦ ⟨s, by intro h; simpa [h] using s.2⟩
@@ -460,7 +485,8 @@ theorem tendsto_sub_mul_tsum_nat_cpow :
 /-- The residue of `ζ(s)` at one, for a real variable and the positive-integer series. -/
 theorem tendsto_sub_mul_tsum_nat_rpow :
     Tendsto (fun s : {s : ℝ // 1 < s} ↦
-      ((s : ℝ) - 1) * ∑' n : ℕ+, 1 / ((n : ℕ) : ℝ) ^ (s : ℝ))
+      ((s : ℝ) - 1) * tsum (fun n : ℕ+ ↦ 1 / ((n : ℕ) : ℝ) ^ (s : ℝ))
+        (.unconditional ℕ+) (Real.summable_one_div_nat_rpow.mpr s.2).hasUniqueSum)
       (comap Subtype.val (𝓝 1)) (𝓝 1) := by
   rw [← tendsto_ofReal_iff, ofReal_one]
   let φ : {s : ℝ // 1 < s} → {s : ℂ // 1 < re s} := fun s ↦ ⟨s, by simpa using s.2⟩

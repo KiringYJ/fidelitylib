@@ -151,18 +151,14 @@ private lemma F_eq_mul (B : BadChar N) {s : ℂ} (hs : s ≠ 1) :
   field_simp
 
 /-- `B.F` agrees with the L-series of `zetaMul χ` on `1 < s.re`. -/
-private lemma F_eq_LSeries (B : BadChar N) {s : ℂ} (hs : 1 < s.re) :
-    B.F s = LSeries B.χ.zetaMul s := by
-  rw [zetaMul, ← coe_mul, LSeries_convolution']
-  · have hs' : s ≠ 1 := fun h ↦ by simp only [h, one_re, lt_self_iff_false] at hs
-    rw [B.F_eq_mul hs', B.χ.LFunction_eq_LSeries hs]
-    congr 1
-    · simp_rw [← LSeries_zeta_eq_riemannZeta hs, ← natCoe_apply]
-    · exact LSeries_congr B.χ.apply_eq_toArithmeticFunction_apply s
-  -- summability side goals from `LSeries_convolution'`
-  · exact LSeriesSummable_zeta_iff.mpr hs
-  · exact (LSeriesSummable_congr _ fun h ↦ (B.χ.apply_eq_toArithmeticFunction_apply h).symm).mpr <|
-      ZMod.LSeriesSummable_of_one_lt_re B.χ hs
+private lemma F_hasSum (B : BadChar N) {s : ℂ} (hs : 1 < s.re) :
+    LSeriesHasSum B.χ.zetaMul s (B.F s) := by
+  have hs' : s ≠ 1 := fun h ↦ by simp only [h, one_re, lt_self_iff_false] at hs
+  rw [B.F_eq_mul hs', zetaMul, ← coe_mul]
+  refine LSeriesHasSum.convolution ?_ ?_
+  · simpa only [← natCoe_apply] using LSeriesHasSum_zeta hs
+  · refine (LSeriesHasSum_congr _ _ B.χ.apply_eq_toArithmeticFunction_apply).mp ?_
+    exact B.χ.isLSeriesContinuationFromOne_LFunctionOn.hasSum ⟨s, Or.inr hs'⟩ hs
 
 /-- If `χ` is a bad character, then `F` is an entire function. -/
 private lemma F_differentiable (B : BadChar N) : Differentiable ℂ B.F := by
@@ -192,7 +188,7 @@ private theorem LFunction_apply_one_ne_zero_of_quadratic {χ : DirichletCharacte
   refine B.F_neg_two.not_gt ?_
   refine ArithmeticFunction.LSeries_positive_of_differentiable_of_eqOn (zetaMul_nonneg hχ)
     (χ.isMultiplicative_zetaMul.map_one ▸ zero_lt_one) B.F_differentiable ?_
-    (fun _ ↦ B.F_eq_LSeries) _
+    (fun _ ↦ B.F_hasSum) _
   exact LSeries.abscissaOfAbsConv_le_of_forall_lt_LSeriesSummable
     fun _ a ↦ χ.LSeriesSummable_zetaMul a
 
@@ -255,17 +251,7 @@ private lemma re_log_comb_nonneg {n : ℕ} (hn : 2 ≤ n) {x : ℝ} (hx : 1 < x)
   · simp only [MulChar.map_nonunit _ hn', zero_mul, sub_zero, log_one, neg_zero, zero_re, mul_zero,
       neg_add_rev, add_zero, pow_two, le_refl]
 
-/-- The logarithms of the Euler factors of a Dirichlet L-series form a summable sequence. -/
-lemma summable_neg_log_one_sub_mul_prime_cpow {s : ℂ} (hs : 1 < s.re) :
-    Summable fun p : Nat.Primes ↦ -log (1 - χ p * (p : ℂ) ^ (-s)) := by
-  have (p : Nat.Primes) : ‖χ p * (p : ℂ) ^ (-s)‖ ≤ (p : ℝ) ^ (-s).re := by
-    simpa only [norm_mul, norm_natCast_cpow_of_re_ne_zero _ <| re_neg_ne_zero_of_one_lt_re hs]
-      using mul_le_of_le_one_left (by positivity) (χ.norm_le_one _)
-  refine (Nat.Primes.summable_rpow.mpr ?_).of_nonneg_of_le (fun _ ↦ norm_nonneg _) this
-    |>.of_norm.clog_one_sub.neg
-  simp only [neg_re, neg_lt_neg_iff, hs]
-
-private lemma one_lt_re_one_add {x : ℝ} (hx : 0 < x) (y : ℝ) :
+lemma one_lt_re_one_add {x : ℝ} (hx : 0 < x) (y : ℝ) :
     1 < (1 + x : ℂ).re ∧ 1 < (1 + x + I * y).re ∧ 1 < (1 + x + 2 * I * y).re := by
   simp only [add_re, one_re, ofReal_re, lt_add_iff_pos_right, hx, mul_re, I_re, zero_mul, I_im,
     ofReal_im, mul_zero, sub_self, add_zero, re_ofNat, im_ofNat, mul_one, mul_im, and_self]
@@ -274,24 +260,25 @@ open scoped LSeries.notation in
 /-- For positive `x` and nonzero `y` and a Dirichlet character `χ` we have
 `|L(χ^0, 1 + x)^3 * L(χ, 1 + x + I * y)^4 * L(χ^2, 1 + x + 2 * I * y)| ≥ 1`. -/
 lemma norm_LSeries_product_ge_one {x : ℝ} (hx : 0 < x) (y : ℝ) :
-    ‖L ↗(1 : DirichletCharacter ℂ N) (1 + x) ^ 3 * L ↗χ (1 + x + I * y) ^ 4 *
-      L ↗(χ ^ 2 :) (1 + x + 2 * I * y)‖ ≥ 1 := by
+    ‖L ↗(1 : DirichletCharacter ℂ N) (1 + x)
+        (LSeriesSummable_of_one_lt_re _ (one_lt_re_one_add hx y).1) ^ 3 *
+      L ↗χ (1 + x + I * y) (LSeriesSummable_of_one_lt_re _ (one_lt_re_one_add hx y).2.1) ^ 4 *
+      L ↗(χ ^ 2 :) (1 + x + 2 * I * y)
+        (LSeriesSummable_of_one_lt_re _ (one_lt_re_one_add hx y).2.2)‖ ≥ 1 := by
   have ⟨h₀, h₁, h₂⟩ := one_lt_re_one_add hx y
   have H₀ := summable_neg_log_one_sub_mul_prime_cpow (N := N) 1 h₀
   have H₁ := summable_neg_log_one_sub_mul_prime_cpow χ h₁
   have H₂ := summable_neg_log_one_sub_mul_prime_cpow (χ ^ 2) h₂
-  have hsum₀ := (hasSum_re H₀.hasSum).summable.mul_left 3
-  have hsum₁ := (hasSum_re H₁.hasSum).summable.mul_left 4
-  have hsum₂ := (hasSum_re H₂.hasSum).summable
   rw [← LSeries_eulerProduct_exp_log _ h₀, ← LSeries_eulerProduct_exp_log χ h₁,
     ← LSeries_eulerProduct_exp_log _ h₂]
   simp only [← exp_nat_mul, Nat.cast_ofNat, ← exp_add, norm_exp, add_re, mul_re,
     re_ofNat, im_ofNat, zero_mul, sub_zero, Real.one_le_exp_iff]
-  rw [re_tsum H₀, re_tsum H₁, re_tsum H₂, ← tsum_mul_left, ← tsum_mul_left,
-    ← hsum₀.tsum_add hsum₁, ← (hsum₀.add hsum₁).tsum_add hsum₂]
+  have hlim := (((hasSum_re H₀.hasSum).mul_left 3).add
+    ((hasSum_re H₁.hasSum).mul_left 4)).add (hasSum_re H₂.hasSum)
+  refine hlim.nonneg fun p ↦ ?_
   simpa only [neg_add_rev, neg_re, mul_neg, χ.pow_apply' two_ne_zero, ge_iff_le, add_re, one_re,
     ofReal_re, ofReal_add, ofReal_one] using
-      tsum_nonneg fun (p : Nat.Primes) ↦ χ.re_log_comb_nonneg p.prop.two_le h₀ y
+      χ.re_log_comb_nonneg p.prop.two_le h₀ y
 
 variable [NeZero N]
 

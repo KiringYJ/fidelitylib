@@ -30,8 +30,7 @@ Similarly, when `M = ℂ`, we call the measure a complex measure and write `Comp
 We require all non-measurable sets to be mapped to zero in order for the extensionality lemma
 to only compare the underlying functions for measurable sets.
 
-We use `HasSum` instead of `tsum` in the definition of vector measures in comparison to `Measure`
-since this provides summability.
+Countable additivity uses `HasSum` so that it also makes sense when the target is not Hausdorff.
 
 ## Tags
 

@@ -63,6 +63,7 @@ include hf hz in
 /-- A function that is complex differentiable on the open ball of radius `r` around `c`
 is given by evaluating its Taylor series at `c` on this open ball. -/
 lemma taylorSeries_eq_on_ball :
+    have := hasSum_taylorSeries_on_ball hf hz
     ∑' n : ℕ, (n ! : ℂ)⁻¹ • (z - c) ^ n • iteratedDeriv n f c = f z :=
   (hasSum_taylorSeries_on_ball hf hz).tsum_eq
 
@@ -70,9 +71,12 @@ include hz in
 /-- A function that is complex differentiable on the open ball of radius `r` around `c`
 is given by evaluating its Taylor series at `c` on this open ball. -/
 lemma taylorSeries_eq_on_ball' {f : ℂ → ℂ} (hf : DifferentiableOn ℂ f (Metric.ball c r)) :
+    have h : HasSum (fun n : ℕ ↦ (n ! : ℂ)⁻¹ * iteratedDeriv n f c * (z - c) ^ n) (f z) :=
+      (hasSum_taylorSeries_on_ball hf hz).congr_fun fun n ↦ by
+        rw [mul_right_comm, smul_eq_mul, smul_eq_mul, mul_assoc]
     ∑' n : ℕ, (n ! : ℂ)⁻¹ * iteratedDeriv n f c * (z - c) ^ n = f z := by
-  convert! taylorSeries_eq_on_ball hf hz using 3 with n
-  rw [mul_right_comm, smul_eq_mul, smul_eq_mul, mul_assoc]
+  intro h
+  exact h.tsum_eq
 
 end ball
 
@@ -97,6 +101,7 @@ include hf hz in
 /-- A function that is complex differentiable on the open ball of radius `r ≤ ∞` around `c`
 is given by evaluating its Taylor series at `c` on this open ball. -/
 lemma taylorSeries_eq_on_eball :
+    have := hasSum_taylorSeries_on_eball hf hz
     ∑' n : ℕ, (n ! : ℂ)⁻¹ • (z - c) ^ n • iteratedDeriv n f c = f z :=
   (hasSum_taylorSeries_on_eball hf hz).tsum_eq
 
@@ -104,9 +109,12 @@ include hz in
 /-- A function that is complex differentiable on the open ball of radius `r ≤ ∞` around `c`
 is given by evaluating its Taylor series at `c` on this open ball. -/
 lemma taylorSeries_eq_on_eball' {f : ℂ → ℂ} (hf : DifferentiableOn ℂ f (Metric.eball c r)) :
+    have h : HasSum (fun n : ℕ ↦ (n ! : ℂ)⁻¹ * iteratedDeriv n f c * (z - c) ^ n) (f z) :=
+      (hasSum_taylorSeries_on_eball hf hz).congr_fun fun n ↦ by
+        rw [mul_right_comm, smul_eq_mul, smul_eq_mul, mul_assoc]
     ∑' n : ℕ, (n ! : ℂ)⁻¹ * iteratedDeriv n f c * (z - c) ^ n = f z := by
-  convert! taylorSeries_eq_on_eball hf hz using 3 with n
-  rw [mul_right_comm, smul_eq_mul, smul_eq_mul, mul_assoc]
+  intro h
+  exact h.tsum_eq
 
 end emetric
 
@@ -126,15 +134,19 @@ include hf in
 /-- A function that is complex differentiable on the complex plane is given by evaluating
 its Taylor series at any point `c`. -/
 lemma taylorSeries_eq_of_entire :
+    have := hasSum_taylorSeries_of_entire hf c z
     ∑' n : ℕ, (n ! : ℂ)⁻¹ • (z - c) ^ n • iteratedDeriv n f c = f z :=
   (hasSum_taylorSeries_of_entire hf c z).tsum_eq
 
 /-- A function that is complex differentiable on the complex plane is given by evaluating
 its Taylor series at any point `c`. -/
 lemma taylorSeries_eq_of_entire' {f : ℂ → ℂ} (hf : Differentiable ℂ f) :
+    have h : HasSum (fun n : ℕ ↦ (n ! : ℂ)⁻¹ * iteratedDeriv n f c * (z - c) ^ n) (f z) :=
+      (hasSum_taylorSeries_of_entire hf c z).congr_fun fun n ↦ by
+        rw [mul_right_comm, smul_eq_mul, smul_eq_mul, mul_assoc]
     ∑' n : ℕ, (n ! : ℂ)⁻¹ * iteratedDeriv n f c * (z - c) ^ n = f z := by
-  convert! taylorSeries_eq_of_entire hf c z using 3 with n
-  rw [mul_right_comm, smul_eq_mul, smul_eq_mul, mul_assoc]
+  intro h
+  exact h.tsum_eq
 
 end entire
 

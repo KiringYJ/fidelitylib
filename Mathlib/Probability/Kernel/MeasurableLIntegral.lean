@@ -66,7 +66,7 @@ theorem measurable_kernel_prodMk_left_of_finite {t : Set (α × β)} (ht : Measu
       rw [preimage_iUnion, measure_iUnion]
       · exact h_disj.mono fun _ _ ↦ .preimage _
       · exact fun i ↦ measurable_prodMk_left (hf_meas i)
-    simpa only [this] using Measurable.tsum hf
+    simpa only [this] using Measurable.tsum (L := .unconditional _) hf
 
 theorem measurable_kernel_prodMk_left [IsSFiniteKernel κ] {t : Set (α × β)}
     (ht : MeasurableSet t) : Measurable fun a => κ a (Prod.mk a ⁻¹' t) := by

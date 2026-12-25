@@ -826,6 +826,18 @@ end EDist
 
 attribute [scoped instance] PiCountable.edist
 
+private lemma edist_le_sum_add_tsum_compl [∀ i, EDist (F i)] (x y : ∀ i, F i)
+    (K : Finset ι) :
+    edist x y ≤ ∑ i ∈ K, edist (x i) (y i) + ∑' i : {j // j ∉ K}, 2⁻¹ ^ encode (i : ι) := by
+  rw [edist_eq_tsum, ← ENNReal.sum_add_tsum_compl K]
+  exact add_le_add (Finset.sum_le_sum fun _ _ ↦ min_le_right _ _)
+    (ENNReal.tsum_le_tsum fun _ ↦ min_le_left _ _)
+
+private lemma exists_finset_geometric_tail_lt {ε : ℝ≥0∞} (hε : 0 < ε) :
+    ∃ K : Finset ι, ∑' i : {j // j ∉ K}, 2⁻¹ ^ encode (i : ι) < ε :=
+  ((tendsto_order.1 <| ENNReal.tendsto_tsum_compl_atTop_zero
+    (tsum_geometric_encode_lt_top (ι := ι) ENNReal.one_half_lt_one).ne).2 _ hε).exists
+
 section PseudoEMetricSpace
 variable [∀ i, PseudoEMetricSpace (F i)]
 
@@ -851,9 +863,7 @@ protected def pseudoEMetricSpace : PseudoEMetricSpace (∀ i, F i) where
     constructor
     · intro ε hε
       have half_pos : 0 < ε / 2 := ENNReal.half_pos hε.ne'
-      obtain ⟨K, hK⟩ : ∃ K : Finset ι, ∑' i : {j // j ∉ K}, 2⁻¹ ^ encode (i : ι) < ε / 2 :=
-        ((tendsto_order.1 <| ENNReal.tendsto_tsum_compl_atTop_zero
-          (tsum_geometric_encode_lt_top ENNReal.one_half_lt_one).ne).2 _ half_pos).exists
+      obtain ⟨K, hK⟩ := exists_finset_geometric_tail_lt (ι := ι) half_pos
       obtain ⟨δ, δpos, hδ⟩ : ∃ δ : ℝ≥0∞, 0 < δ ∧ δ * K.card < ε / 2 :=
         ENNReal.exists_pos_mul_lt (by simp) half_pos.ne'
       apply @mem_iInf_of_iInter _ _ _ _ _ K.finite_toSet fun i =>
@@ -863,15 +873,8 @@ protected def pseudoEMetricSpace : PseudoEMetricSpace (∀ i, F i) where
         simp only [mem_principal, Subset.rfl]
       · rintro ⟨x, y⟩ hxy
         simp only [mem_iInter, mem_ofPred_eq, SetCoe.forall, Finset.mem_coe] at hxy
+        refine (edist_le_sum_add_tsum_compl x y K).trans_lt ?_
         calc
-          edist x y = ∑' i : ι, min (2⁻¹ ^ encode i) (edist (x i) (y i)) := rfl
-          _ = ∑ i ∈ K, min (2⁻¹ ^ encode i) (edist (x i) (y i)) +
-                ∑' i : ↑(K : Set ι)ᶜ, min (2⁻¹ ^ encode (i : ι)) (edist (x i) (y i)) :=
-            (ENNReal.sum_add_tsum_compl ..).symm
-          _ ≤ ∑ i ∈ K, edist (x i) (y i) + ∑' i : ↑(K : Set ι)ᶜ, 2⁻¹ ^ encode (i : ι) := by
-            gcongr
-            · apply min_le_right
-            · apply min_le_left
           _ < ∑ _i ∈ K, δ + ε / 2 := by
             refine ENNReal.add_lt_add_of_le_of_lt (by simpa using fun i hi ↦ (hxy i hi).ne_top) ?_
               hK
@@ -910,25 +913,27 @@ section PseudoMetricSpace
 variable [∀ i, PseudoMetricSpace (F i)] {x y : ∀ i, F i} {i : ι}
 
 
+lemma dist_summable (x y : ∀ i, F i) :
+    Summable fun i ↦ min ((2 : ℝ)⁻¹ ^ encode i) (dist (x i) (y i)) := by
+  refine .of_nonneg_of_le (fun i => ?_) (fun i => min_le_left _ _) <| by
+    simpa [one_div₀] using summable_geometric_two_encode
+  exact le_min (by positivity) dist_nonneg
+
 /-- Given a countable family of metric spaces, one may put a distance on their product `Π i, E i`.
 
 It is highly non-canonical, though, and therefore not registered as a global instance.
 The distance we use here is `dist x y = ∑' i, min (1/2)^(encode i) (dist (x i) (y i))`. -/
 @[instance_reducible]
 protected def dist : Dist (∀ i, F i) where
-  dist x y := ∑' i, min ((2 : ℝ)⁻¹ ^ encode i) (dist (x i) (y i))
+  dist x y := tsum (fun i ↦ min ((2 : ℝ)⁻¹ ^ encode i) (dist (x i) (y i))) _
+      (dist_summable x y).hasUniqueSum
 
 attribute [scoped instance] PiCountable.dist
 
 lemma dist_eq_tsum (x y : ∀ i, F i) :
-    dist x y = ∑' i, min ((2 : ℝ)⁻¹ ^ encode i) (dist (x i) (y i)) :=
+    dist x y = tsum (fun i ↦ min ((2 : ℝ)⁻¹ ^ encode i) (dist (x i) (y i))) _
+      (dist_summable x y).hasUniqueSum :=
   rfl
-
-lemma dist_summable (x y : ∀ i, F i) :
-    Summable fun i ↦ min ((2 : ℝ)⁻¹ ^ encode i) (dist (x i) (y i)) := by
-  refine .of_nonneg_of_le (fun i => ?_) (fun i => min_le_left _ _) <| by
-    simpa [one_div₀] using summable_geometric_two_encode
-  exact le_min (by positivity) dist_nonneg
 
 lemma min_dist_le_dist_pi (x y : ∀ i, F i) (i : ι) :
     min ((2 : ℝ)⁻¹ ^ encode i) (dist (x i) (y i)) ≤ dist x y :=
@@ -1037,7 +1042,9 @@ noncomputable instance : PseudoMetricSpace (PiNatEmbed X Y f) :=
   .induced (embed X Y f) PiCountable.pseudoMetricSpace
 
 lemma dist_def (x y : PiNatEmbed X Y f) :
-    dist x y = ∑' i, min ((2 : ℝ)⁻¹ ^ encode i) (dist (f i x.ofPiNat) (f i y.ofPiNat)) := rfl
+    dist x y = tsum (fun i ↦ min ((2 : ℝ)⁻¹ ^ encode i)
+      (dist (f i x.ofPiNat) (f i y.ofPiNat))) _
+      (PiCountable.dist_summable (embed X Y f x) (embed X Y f y)).hasUniqueSum := rfl
 
 variable [TopologicalSpace X]
 

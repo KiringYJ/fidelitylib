@@ -35,6 +35,6 @@ theorem multipliable_apply (hf : Multipliable f L) (x : α) : Multipliable (f ·
 
 /-- See also `Pi.tprod_apply` for bare pi type. -/
 @[to_additive /-- See also `Pi.tsum_apply` for bare pi type. -/]
-theorem tprod_apply [T2Space β] [L.NeBot] (hf : Multipliable f L) (x : α) :
-    (∏'[L] n, f n) x = ∏'[L] n, f n x :=
+theorem tprod_apply [T2Space F] [T2Space β] [L.NeBot] (hf : Multipliable f L) (x : α) :
+    (∏'[L] n, f n) x = tprod (f · x) L (multipliable_apply hf x).hasUniqueProd :=
   hf.map_tprod ((Pi.evalMonoidHom _ x).comp (FunLike.coeMonoidHom F α β)) (continuous_eval_const x)

@@ -38,12 +38,16 @@ namespace EulerProduct
 set_option backward.isDefEq.respectTransparency false in
 /-- A variant of the Euler Product formula in terms of the exponential of a sum of logarithms. -/
 theorem exp_tsum_primes_log_eq_tsum {f : ℕ →*₀ ℂ} (hsum : Summable (‖f ·‖)) :
-    exp (∑' p : Nat.Primes, -log (1 - f p)) = ∑' n : ℕ, f n := by
+    exp (tsum (fun p : Nat.Primes ↦ -log (1 - f p)) (.unconditional _)
+      (hsum.of_norm.clog_one_sub.neg.subtype Nat.Prime).hasUniqueSum) =
+      tsum (fun n ↦ f n) (.unconditional ℕ) hsum.of_norm.hasUniqueSum := by
   have hs {p : ℕ} (hp : 1 < p) : ‖f p‖ < 1 := hsum.of_norm.norm_lt_one (f := f.toMonoidHom) hp
   have hp (p : Nat.Primes) : 1 - f p ≠ 0 :=
     fun h ↦ (norm_one (α := ℂ) ▸ (sub_eq_zero.mp h) ▸ hs p.prop.one_lt).false
-  have H := hsum.of_norm.clog_one_sub.neg.subtype Nat.Prime |>.hasSum.cexp.tprod_eq
-  simp only [Function.comp_apply, exp_neg, exp_log (hp _)] at H
-  exact H.symm.trans <| eulerProduct_completely_multiplicative_tprod hsum
+  have hlog : Summable (fun p : Nat.Primes ↦ -log (1 - f p)) :=
+    hsum.of_norm.clog_one_sub.neg.subtype Nat.Prime
+  refine hlog.hasSum.cexp.unique
+    ((eulerProduct_completely_multiplicative_hasProd hsum).congr_fun fun p ↦ ?_)
+  simp only [Function.comp_apply, exp_neg, exp_log (hp p)]
 
 end EulerProduct

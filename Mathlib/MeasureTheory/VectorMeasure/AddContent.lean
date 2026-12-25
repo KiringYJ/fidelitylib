@@ -366,26 +366,27 @@ theorem exists_extension_of_isSetSemiring_of_le_measure [NormedSpace ℝ E]
     not_measurable' s hs := by simp [hs]
     m_iUnion' f f_meas hf := by
       have hU : MeasurableSet (⋃ i, f i) := MeasurableSet.iUnion f_meas
-      have h_sum : StronglyMeasurable[M] fun x ↦ ∑' i, g (f i) x := by
-        let := M
-        exact (Measurable.tsum fun i ↦ (g_meas _ (f_meas i)).measurable).stronglyMeasurable
       simp only [f_meas, hU, ↓reduceIte]
-      rw [h_congr hU h_sum (IsCondExp.indicator_iUnion Mle (fun i ↦ hg _ (f_meas i))
-        (fun i ↦ (f_meas i).nullMeasurableSet) hf
-        (MeasureTheory.integrableOn_const (measure_ne_top _ _)))]
       have I : ∑' i, ∫⁻ x, ‖g (f i) x‖ₑ ∂μ < ∞ := by
         simp_rw [h_lint (f_meas _), ← measure_iUnion hf f_meas]
         exact measure_lt_top _ _
-      rw [integral_tsum fun i ↦ (g_meas _ (f_meas i)).aestronglyMeasurable]; swap
+      have hsum := IsCondExp.indicator_iUnion Mle (fun i ↦ hg _ (f_meas i))
+        (fun i ↦ (f_meas i).nullMeasurableSet) hf
+        (MeasureTheory.integrableOn_const (measure_ne_top _ _)) (hg _ hU)
+      refine hasSum_integral (fun i ↦ (g_meas _ (f_meas i)).aestronglyMeasurable) ?_
+        (ae_mono m'_le ?_)
       · apply ne_of_lt
         grw [m'_le, hμ']
         simp_rw [lintegral_trim Mle (g_enorm (f_meas _))]
         exact I
-      refine Summable.hasSum (Summable.of_enorm ?_)
-      apply ne_of_lt (lt_of_le_of_lt ?_ I)
-      gcongr with i
-      grw [enorm_integral_le_lintegral_enorm, ContinuousLinearMap.opENorm_lsmul_le, one_mul,
-        lintegral_mono' m'_le le_rfl, hμ', lintegral_trim _ (g_enorm (f_meas i))] }
+      have hm : @MeasurableSet α M {x | HasSum (fun i ↦ g (f i) x) (g (⋃ i, f i) x)} := by
+        let := M
+        exact measurableSet_tendsto_fun (l := (SummationFilter.unconditional ℕ).filter)
+          (f := fun s : Finset ℕ ↦ fun x ↦ ∑ i ∈ s, g (f i) x)
+          (fun s ↦ Finset.measurable_fun_sum s fun i _ ↦ (g_meas _ (f_meas i)).measurable)
+          (g_meas _ hU).measurable
+      rw [mem_ae_iff, hμ', MeasureTheory.trim_measurableSet_eq Mle hm.compl]
+      exact ae_iff.mp hsum }
   refine ⟨m'', fun s hs ↦ ?_, fun s ↦ ?_⟩
   · have hs_ind : StronglyMeasurable[M] (s.indicator (1 : α → ℝ)) :=
       stronglyMeasurable_const.indicator (SigmaAlgebra.mem_generateFrom hs)

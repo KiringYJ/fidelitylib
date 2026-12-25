@@ -386,6 +386,47 @@ def Λ (s : {s : ℂ // (s ≠ 0 ∨ P.f₀ = 0) ∧ (s ≠ P.k ∨ P.ε • P.g
       Checked.inv (s.val - P.k)
         (sub_ne_zero.mpr (s.property.2.resolve_right hg)).isUnit • (P.ε • P.g₀))
 
+/-- Replace ambient representatives of the two kernels without changing their values
+on the positive half-line. The functional equation, local integrability and growth estimates
+all depend only on these restrictions. -/
+def withFunctions {F G : ℝ → E} (hf : EqOn P.f F (Ioi 0)) (hg : EqOn P.g G (Ioi 0)) :
+    WeakFEPair E where
+  f := F
+  g := G
+  k := P.k
+  ε := P.ε
+  f₀ := P.f₀
+  g₀ := P.g₀
+  hf_int := P.hf_int.congr ((ae_restrict_iff' measurableSet_Ioi).mpr
+    (Eventually.of_forall fun _ hx ↦ hf hx))
+  hg_int := P.hg_int.congr ((ae_restrict_iff' measurableSet_Ioi).mpr
+    (Eventually.of_forall fun _ hx ↦ hg hx))
+  hk := P.hk
+  hε := P.hε
+  h_feq x hx := by
+    rw [← hg hx, ← hf (one_div_pos.mpr hx)]
+    exact P.h_feq x hx
+  hf_top r := (P.hf_top r).congr'
+    ((eventually_gt_atTop 0).mono fun _ hx ↦ congrArg (· - P.f₀) (hf hx)) .rfl
+  hg_top r := (P.hg_top r).congr'
+    ((eventually_gt_atTop 0).mono fun _ hx ↦ congrArg (· - P.g₀) (hg hx)) .rfl
+
+/-- The entire Mellin transform is independent of both kernels' nonpositive values. -/
+theorem withFunctions_Λ₀ {F G : ℝ → E} (hf : EqOn P.f F (Ioi 0)) (hg : EqOn P.g G (Ioi 0)) :
+    (P.withFunctions hf hg).Λ₀ = P.Λ₀ := by
+  unfold Λ₀
+  congr 1
+  funext t
+  simp only [f_modif, Pi.add_apply, indicator, withFunctions, ← hf t.2]
+
+/-- The same independence holds for the continued transform, including removable points. -/
+theorem withFunctions_Λ {F G : ℝ → E} (hf : EqOn P.f F (Ioi 0)) (hg : EqOn P.g G (Ioi 0)) :
+    (P.withFunctions hf hg).Λ = P.Λ := by
+  funext s
+  unfold Λ
+  rw [P.withFunctions_Λ₀ hf hg]
+  rfl
+
 open Classical in
 lemma Λ₀_eq (s : {s : ℂ // (s ≠ 0 ∨ P.f₀ = 0) ∧
     (s ≠ P.k ∨ P.ε • P.g₀ = 0)}) :

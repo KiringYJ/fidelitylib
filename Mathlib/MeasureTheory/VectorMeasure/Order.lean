@@ -140,20 +140,12 @@ theorem restrict_le_restrict_iUnion {f : ℕ → Set α} (hf₁ : ∀ n, Measura
     rwa [← Set.inter_iUnion, iUnion_disjointed, Set.inter_eq_left]
   have ha₄ : Pairwise (Disjoint on fun n => a ∩ disjointed f n) :=
     (disjoint_disjointed _).mono fun i j => Disjoint.mono inf_le_right inf_le_right
-  rw [← ha₃, v.of_disjoint_iUnion _ ha₄, w.of_disjoint_iUnion _ ha₄]
-  · refine Summable.tsum_le_tsum (fun n => (restrict_le_restrict_iff v w (hf₁ n)).1 (hf₂ n) ?_ ?_)
-      ?_ ?_
-    · exact ha₁.inter (MeasurableSet.disjointed hf₁ n)
-    · exact Set.Subset.trans Set.inter_subset_right (disjointed_subset _ _)
-    · refine (v.m_iUnion (fun n => ?_) ?_).summable
-      · exact ha₁.inter (MeasurableSet.disjointed hf₁ n)
-      · exact (disjoint_disjointed _).mono fun i j => Disjoint.mono inf_le_right inf_le_right
-    · refine (w.m_iUnion (fun n => ?_) ?_).summable
-      · exact ha₁.inter (MeasurableSet.disjointed hf₁ n)
-      · exact (disjoint_disjointed _).mono fun i j => Disjoint.mono inf_le_right inf_le_right
-  · intro n
-    exact ha₁.inter (MeasurableSet.disjointed hf₁ n)
-  · exact fun n => ha₁.inter (MeasurableSet.disjointed hf₁ n)
+  have hm (n : ℕ) : MeasurableSet (a ∩ disjointed f n) :=
+    ha₁.inter (MeasurableSet.disjointed hf₁ n)
+  rw [← ha₃]
+  exact hasSum_le (fun n ↦ (restrict_le_restrict_iff v w (hf₁ n)).1 (hf₂ n) (hm n)
+    (Set.Subset.trans Set.inter_subset_right (disjointed_subset _ _)))
+    (v.m_iUnion hm ha₄) (w.m_iUnion hm ha₄)
 
 theorem restrict_le_restrict_countable_iUnion [Countable β] {f : β → Set α}
     (hf₁ : ∀ b, MeasurableSet (f b)) (hf₂ : ∀ b, v ≤[f b] w) : v ≤[⋃ b, f b] w := by
@@ -260,18 +252,12 @@ def toMeasureOfZeroLE (s : SignedMeasure α) (i : Set α) (hi₁ : MeasurableSet
       s.empty]
     rfl
   · intro f hf₁ hf₂
-    have h₁ : ∀ n, MeasurableSet (i ∩ f n) := fun n => hi₁.inter (hf₁ n)
-    have h₂ : Pairwise (Disjoint on fun n : ℕ => i ∩ f n) := by
-      intro n m hnm
-      exact ((hf₂ hnm).inf_left' i).inf_right' i
-    simp only [toMeasureOfZeroLE', s.restrict_apply hi₁ (MeasurableSet.iUnion hf₁), Set.inter_comm,
-      Set.inter_iUnion, s.of_disjoint_iUnion h₁ h₂]
-    have h : ∀ n, 0 ≤ s (i ∩ f n) := fun n =>
-      s.nonneg_of_zero_le_restrict (s.zero_le_restrict_subset hi₁ Set.inter_subset_left hi₂)
-    rw [NNReal.coe_tsum_of_nonneg h, ENNReal.coe_tsum]
-    · refine tsum_congr fun n => ?_
-      simp_rw [s.restrict_apply hi₁ (hf₁ n), Set.inter_comm]
-    · exact (NNReal.summable_mk h).2 (s.m_iUnion h₁ h₂).summable
+    symm
+    apply HasSum.tsum_eq
+    unfold toMeasureOfZeroLE'
+    apply ENNReal.hasSum_coe.mpr
+    apply NNReal.hasSum_coe.mp
+    exact (s.restrict i).m_iUnion hf₁ hf₂
 
 variable (s : SignedMeasure α) {i j : Set α}
 

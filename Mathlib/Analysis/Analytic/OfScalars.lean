@@ -15,8 +15,7 @@ This file contains API for analytic functions `∑ cᵢ • xⁱ` defined in ter
 
 ## Main definitions / results:
 * `FormalMultilinearSeries.ofScalars`: the formal power series `∑ cᵢ • xⁱ`.
-* `FormalMultilinearSeries.ofScalarsSum`: the sum of such a power series, if it exists, and zero
-  otherwise.
+* `FormalMultilinearSeries.ofScalarsSum`: the unique sum of such a power series where it exists.
 * `FormalMultilinearSeries.ofScalars_radius_eq_(zero/inv/top)_of_tendsto`:
   the ratio test for an analytic function defined in terms of a formal power series `∑ cᵢ • xⁱ`.
 * `FormalMultilinearSeries.ofScalars_radius_eq_inv_of_tendsto_ENNReal`:
@@ -134,32 +133,50 @@ theorem ofScalars_apply_eq' (x : E) :
     (fun n ↦ ofScalars E c n (fun _ ↦ x)) = fun n ↦ c n • x ^ n := by
   simp [ofScalars]
 
-/-- The sum of the formal power series. Takes the value `0` outside the radius of convergence. -/
-noncomputable def ofScalarsSum := (ofScalars E c).sum
+/-- The sum of the scalar power series on its exact domain of unique convergence. -/
+noncomputable def ofScalarsSum (x : E)
+    (h : HasUniqueSum (fun n ↦ c n • x ^ n) := by unique_sum) : E :=
+  tsum _ _ h
 
-theorem ofScalars_sum_eq (x : E) : ofScalarsSum c x =
-    ∑' n, c n • x ^ n := tsum_congr fun n => ofScalars_apply_eq c x n
+theorem ofScalars_sum_eq (x : E) (h : HasUniqueSum (fun n ↦ c n • x ^ n)) :
+    (ofScalars E c).sum x (by rwa [ofScalars_apply_eq']) = ofScalarsSum c x h :=
+  tsum_congr (fun n ↦ ofScalars_apply_eq c x n)
 
-theorem ofScalarsSum_eq_tsum : ofScalarsSum c =
-    fun (x : E) => ∑' n : ℕ, c n • x ^ n := funext (ofScalars_sum_eq c)
+omit [IsTopologicalRing E] in
+theorem ofScalarsSum_eq_tsum (x : E) (h : HasUniqueSum (fun n ↦ c n • x ^ n)) :
+    ofScalarsSum c x h = tsum _ _ h := rfl
 
-@[simp]
-theorem ofScalarsSum_zero : ofScalarsSum c (0 : E) = c 0 • 1 := by
-  simp [ofScalarsSum_eq_tsum, ← ofScalars_apply_eq, ofScalars_apply_zero]
-
-@[simp]
-theorem ofScalarsSum_of_subsingleton [Subsingleton E] {x : E} : ofScalarsSum c x = 0 := by
-  simp [Subsingleton.eq_zero (α := E)]
-
-@[simp]
-theorem ofScalarsSum_op [T2Space E] (x : E) :
-    ofScalarsSum c (MulOpposite.op x) = MulOpposite.op (ofScalarsSum c x) := by
-  simp [ofScalars_sum_eq, ← MulOpposite.op_pow, ← MulOpposite.op_smul, tsum_op]
+theorem hasSum_ofScalars_zero : HasSum (fun n ↦ c n • (0 : E) ^ n) (c 0 • 1) := by
+  simp_rw [← ofScalars_apply_eq, ofScalars_apply_zero]
+  exact hasSum_pi_single _ _
 
 @[simp]
-theorem ofScalarsSum_unop [T2Space E] (x : Eᵐᵒᵖ) :
-    ofScalarsSum c (MulOpposite.unop x) = MulOpposite.unop (ofScalarsSum c x) := by
-  simp [ofScalars_sum_eq, ← MulOpposite.unop_pow, ← MulOpposite.unop_smul, tsum_unop]
+theorem ofScalarsSum_zero [T2Space E] :
+    ofScalarsSum c (0 : E) (hasSum_ofScalars_zero c).hasUniqueSum = c 0 • 1 :=
+  (hasSum_ofScalars_zero c).tsum_eq
+
+omit [IsTopologicalRing E] in
+@[simp]
+theorem ofScalarsSum_of_subsingleton [Subsingleton E] {x : E} : ofScalarsSum c x = 0 :=
+  Subsingleton.elim _ _
+
+omit [IsTopologicalRing E] in
+@[simp]
+theorem ofScalarsSum_op [T2Space E] (x : E) (h : Summable fun n ↦ c n • x ^ n) :
+    ofScalarsSum c (MulOpposite.op x) (by
+      simpa only [MulOpposite.op_pow, MulOpposite.op_smul] using h.hasSum.op.hasUniqueSum) =
+    MulOpposite.op (ofScalarsSum c x h.hasUniqueSum) := by
+  apply HasSum.tsum_eq
+  simpa only [MulOpposite.op_pow, MulOpposite.op_smul, ofScalarsSum] using h.hasSum.op
+
+omit [IsTopologicalRing E] in
+@[simp]
+theorem ofScalarsSum_unop [T2Space E] (x : Eᵐᵒᵖ) (h : Summable fun n ↦ c n • x ^ n) :
+    ofScalarsSum c (MulOpposite.unop x) (by
+      simpa only [MulOpposite.unop_pow, MulOpposite.unop_smul] using h.hasSum.unop.hasUniqueSum) =
+    MulOpposite.unop (ofScalarsSum c x h.hasUniqueSum) := by
+  apply HasSum.tsum_eq
+  simpa only [MulOpposite.unop_pow, MulOpposite.unop_smul, ofScalarsSum] using h.hasSum.unop
 
 end Field
 

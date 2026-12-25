@@ -103,7 +103,9 @@ open ZMod
 summing each residue class mod `N` separately. -/
 lemma Nat.sumByResidueClasses {R : Type*} [AddCommGroup R] [UniformSpace R] [IsUniformAddGroup R]
     [CompleteSpace R] [T0Space R] {f : ℕ → R} (hf : Summable f) (N : ℕ) [NeZero N] :
-    ∑' n, f n = ∑ j : ZMod N, ∑' m, f (j.val + N * m) := by
-  rw [← (residueClassesEquiv N).symm.tsum_eq f, Summable.tsum_prod, tsum_fintype,
-    residueClassesEquiv, Equiv.coe_fn_symm_mk]
-  exact hf.comp_injective (residueClassesEquiv N).symm.injective
+    have h := hf.comp_injective (residueClassesEquiv N).symm.injective
+    ∑' n, f n = ∑ j : ZMod N,
+      tsum (fun m ↦ f (j.val + N * m)) _ (h.prod_factor j).hasUniqueSum := by
+  intro h
+  rw [← (residueClassesEquiv N).symm.tsum_eq f]
+  exact h.tsum_prod.trans (tsum_fintype _)

@@ -24,7 +24,7 @@ We conclude that all intervals with distinct endpoints have cardinality continuu
 ## Main definitions
 
 * `Cardinal.cantorFunction` is the function that sends `f` in `{0, 1} ^ ℕ` to `ℝ` by
-  `f ↦ Σ' n, f n * (1 / 3) ^ n`
+  `f ↦ Σ' n, f n * c ^ n` when the series converges. We use `c = 1 / 3` for the injection.
 
 ## Main statements
 
@@ -92,28 +92,36 @@ theorem summable_cantor_function (f : ℕ → Bool) (h1 : 0 ≤ c) (h2 : c < 1) 
   intro n; cases h : f n <;> simp [h]
 
 /-- `cantorFunction c (f : ℕ → Bool)` is `Σ n, f n * c ^ n`, where `true` is interpreted as `1` and
-`false` is interpreted as `0`. It is implemented using `cantorFunctionAux`. -/
-def cantorFunction (c : ℝ) (f : ℕ → Bool) : ℝ :=
-  ∑' n, cantorFunctionAux c f n
+`false` is interpreted as `0`. Its domain is the set of convergent series. For `0 ≤ c < 1`,
+`summable_cantor_function` supplies convergence for every sequence. -/
+def cantorFunction (c : ℝ) (f : ℕ → Bool) (hf : Summable (cantorFunctionAux c f)) : ℝ :=
+  tsum (cantorFunctionAux c f) _ hf.hasUniqueSum
 
 theorem cantorFunction_le (h1 : 0 ≤ c) (h2 : c < 1) (h3 : ∀ n, f n → g n) :
-    cantorFunction c f ≤ cantorFunction c g := by
-  apply (summable_cantor_function f h1 h2).tsum_le_tsum _ (summable_cantor_function g h1 h2)
+    cantorFunction c f (summable_cantor_function f h1 h2) ≤
+      cantorFunction c g (summable_cantor_function g h1 h2) := by
+  refine hasSum_le ?_ (summable_cantor_function f h1 h2).hasSum
+    (summable_cantor_function g h1 h2).hasSum
   intro n; cases h : f n
   · simp [h, cantorFunctionAux_nonneg h1]
   replace h3 : g n = true := h3 n h; simp [h, h3]
 
 theorem cantorFunction_succ (f : ℕ → Bool) (h1 : 0 ≤ c) (h2 : c < 1) :
-    cantorFunction c f = cond (f 0) 1 0 + c * cantorFunction c fun n => f (n + 1) := by
-  rw [cantorFunction, (summable_cantor_function f h1 h2).tsum_eq_zero_add]
-  rw [cantorFunctionAux_succ, tsum_mul_left, cantorFunctionAux, pow_zero, cantorFunction]
+    cantorFunction c f (summable_cantor_function f h1 h2) =
+      cond (f 0) 1 0 + c * cantorFunction c (fun n => f (n + 1))
+        (summable_cantor_function _ h1 h2) := by
+  have ht := (summable_cantor_function (fun n ↦ f (n + 1)) h1 h2).hasSum.mul_left c
+  rw [← cantorFunctionAux_succ] at ht
+  simpa only [Finset.sum_range_one, cantorFunctionAux_zero, add_comm, cantorFunction] using
+    ((hasSum_nat_add_iff (f := cantorFunctionAux c f) 1).mp ht).tsum_eq
 
-/-- `cantorFunction c` is strictly increasing with if `0 < c < 1/2`, if we endow `ℕ → Bool` with a
+/-- `cantorFunction c` is strictly increasing if `0 < c < 1/2`, if we endow `ℕ → Bool` with a
 lexicographic order. The lexicographic order doesn't exist for these infinitary products, so we
 explicitly write out what it means. -/
 theorem increasing_cantorFunction (h1 : 0 < c) (h2 : c < 1 / 2) {n : ℕ} {f g : ℕ → Bool}
     (hn : ∀ k < n, f k = g k) (fn : f n = false) (gn : g n = true) :
-    cantorFunction c f < cantorFunction c g := by
+    cantorFunction c f (summable_cantor_function f h1.le (h2.trans (by norm_num))) <
+      cantorFunction c g (summable_cantor_function g h1.le (h2.trans (by norm_num))) := by
   have h3 : c < 1 := by
     apply h2.trans
     norm_num
@@ -139,16 +147,17 @@ theorem increasing_cantorFunction (h1 : 0 < c) (h2 : c < 1 / 2) {n : ℕ} {f g :
       · convert! _root_.add_lt_add h2 h2
         norm_num
       rwa [sub_pos]
-    convert! this
-    · rw [cantorFunction_succ _ (le_of_lt h1) h3, div_eq_mul_inv₀, ←
-        tsum_geometric_of_lt_one (le_of_lt h1) h3]
-      apply zero_add
-    · refine (tsum_eq_single 0 ?_).trans ?_
-      · intro n hn
-        cases n
-        · contradiction
-        simp [g_min]
-      · exact cantorFunctionAux_zero _
+    have hmax : HasSum (cantorFunctionAux c (fun n ↦ f_max (n + 1))) (1 - c)⁻¹ :=
+      (hasSum_geometric_of_lt_one h1.le h3).congr_fun fun _ ↦ by simp [f_max]
+    have hmin : HasSum (cantorFunctionAux c g_min) 1 := by
+      simpa [g_min, cantorFunctionAux_zero] using
+        (hasSum_single (f := cantorFunctionAux c g_min) 0 (by
+          rintro (_ | n) hn
+          · contradiction
+          · simp [g_min]))
+    rw [cantorFunction_succ _ h1.le h3, cantorFunction, cantorFunction, hmax.tsum_eq,
+      hmin.tsum_eq]
+    simpa [f_max, div_eq_mul_inv₀] using this
   | succ n ih =>
   rw [cantorFunction_succ f h1.le h3, cantorFunction_succ g h1.le h3]
   rw [hn 0 <| zero_lt_succ n]
@@ -157,7 +166,8 @@ theorem increasing_cantorFunction (h1 : 0 < c) (h2 : c < 1 / 2) {n : ℕ} {f g :
 
 /-- `cantorFunction c` is injective if `0 < c < 1/2`. -/
 theorem cantorFunction_injective (h1 : 0 < c) (h2 : c < 1 / 2) :
-    Function.Injective (cantorFunction c) := by
+    Function.Injective (fun f ↦
+      cantorFunction c f (summable_cantor_function f h1.le (h2.trans (by norm_num)))) := by
   intro f g hfg
   classical
     contrapose hfg with h

@@ -26,33 +26,30 @@ theorem HasSum.const_smul {a : α} (b : γ) (hf : HasSum f a L) :
   hf.map (DistribSMul.toAddMonoidHom α _) <| continuous_const_smul _
 
 theorem Summable.const_smul (b : γ) (hf : Summable f L) : Summable (fun i ↦ b • f i) L :=
-  (hf.hasSum.const_smul _).summable
+  let ⟨_, ha⟩ := hf
+  (ha.const_smul _).summable
 
 /-- Infinite sums commute with scalar multiplication. Version for scalars living in a `Monoid`, but
   requiring a summability hypothesis. -/
 protected theorem Summable.tsum_const_smul [T2Space α] [L.NeBot] (b : γ) (hf : Summable f L) :
-    ∑'[L] i, b • f i = b • ∑'[L] i, f i :=
+    tsum _ L (hf.const_smul b).hasUniqueSum = b • tsum f L hf.hasUniqueSum :=
   (hf.hasSum.const_smul _).tsum_eq
 
-/-- Infinite sums commute with scalar multiplication. Version for scalars living in a `Group`, but
-  not requiring any summability hypothesis. -/
+/-- Multiplication by a group element carries uniquely summable families to uniquely
+summable families. -/
 lemma tsum_const_smul' {γ : Type*} [Group γ] [DistribMulAction γ α] [ContinuousConstSMul γ α]
-    [T2Space α] (g : γ) :
-    ∑'[L] (i : β), g • f i = g • ∑'[L] (i : β), f i :=
-  ((Homeomorph.smul g).isClosedEmbedding.map_tsum f (g := show α ≃+ α from
-    { DistribSMul.toAddMonoidHom _ g with
-      invFun := DistribSMul.toAddMonoidHom _ g⁻¹
-      left_inv a := by simp, right_inv a := by simp })).symm
+    (g : γ) {hf : HasUniqueSum f L} :
+    tsum (fun i ↦ g • f i) L
+      (hf.map_equiv (DistribMulAction.toAddEquiv α g) (continuous_const_smul g)
+        (continuous_const_smul g⁻¹)) = g • tsum f L hf :=
+  (hf.map_equiv (DistribMulAction.toAddEquiv α g) (continuous_const_smul g)
+    (continuous_const_smul g⁻¹)).tsum_eq (hf.hasSum.const_smul g)
 
-/-- Infinite sums commute with scalar multiplication. Version for scalars living in a
-  `DivisionSemiring`; no summability hypothesis. This could be made to work for a
-  `[GroupWithZero γ]` if there was such a thing as `DistribMulActionWithZero`. -/
+/-- Scalar multiplication of a summable family over a division semiring. -/
 lemma tsum_const_smul'' {γ : Type*} [DivisionSemiring γ] [Module γ α] [ContinuousConstSMul γ α]
-    [T2Space α] (g : γ) :
-    ∑'[L] (i : β), g • f i = g • ∑'[L] (i : β), f i := by
-  rcases eq_or_ne g 0 with rfl | hg
-  · simp
-  · exact tsum_const_smul' (Units.mk0 g hg)
+    [T2Space α] [L.NeBot] (g : γ) {hf : Summable f L} :
+    tsum _ L (hf.const_smul g).hasUniqueSum = g • tsum f L hf.hasUniqueSum :=
+  hf.tsum_const_smul g
 
 end ConstSMul
 
@@ -70,10 +67,12 @@ theorem HasSum.smul_const {r : R} (hf : HasSum f r L) (a : M) :
   hf.map ((smulAddHom R M).flip a) (continuous_id.smul continuous_const)
 
 theorem Summable.smul_const (hf : Summable f L) (a : M) : Summable (fun z ↦ f z • a) L :=
-  (hf.hasSum.smul_const _).summable
+  let ⟨_, ha⟩ := hf
+  (ha.smul_const _).summable
 
-protected theorem Summable.tsum_smul_const [T2Space M] [L.NeBot] (hf : Summable f L) (a : M) :
-    ∑'[L] z, f z • a = (∑'[L] z, f z) • a :=
+protected theorem Summable.tsum_smul_const [T2Space R] [T2Space M] [L.NeBot]
+    (hf : Summable f L) (a : M) :
+    tsum _ L (hf.smul_const a).hasUniqueSum = (tsum f L hf.hasUniqueSum) • a :=
   (hf.hasSum.smul_const _).tsum_eq
 
 end SMulConst
@@ -103,9 +102,9 @@ theorem HasSum.smul (hf : HasSum f s) (hg : HasSum g t)
   (hf.smul_eq hg hu).symm ▸ hu
 
 /-- Scalar product of two infinite sums indexed by arbitrary types. -/
-theorem tsum_smul_tsum (hf : Summable f) (hg : Summable g)
+theorem tsum_smul_tsum [T2Space R] (hf : Summable f) (hg : Summable g)
     (hfg : Summable fun x : ι × κ ↦ f x.1 • g x.2) :
-    ((∑' x, f x) • ∑' y, g y) = ∑' z : ι × κ, f z.1 • g z.2 :=
+    tsum f _ hf.hasUniqueSum • tsum g _ hg.hasUniqueSum = tsum _ _ hfg.hasUniqueSum :=
   hf.hasSum.smul_eq hg.hasSum hfg.hasSum
 
 end tsum_smul_tsum
@@ -127,12 +126,14 @@ alias HasSum.mapL := ContinuousLinearMap.hasSum
 
 protected theorem ContinuousLinearMap.summable {f : ι → M} (φ : M →SL[σ] M₂) (hf : Summable f L) :
     Summable (fun b : ι ↦ φ (f b)) L :=
-  (hf.hasSum.mapL φ).summable
+  let ⟨_, ha⟩ := hf
+  (ha.mapL φ).summable
 
 alias Summable.mapL := ContinuousLinearMap.summable
 
-protected theorem ContinuousLinearMap.map_tsum [T2Space M₂] [L.NeBot] {f : ι → M} (φ : M →SL[σ] M₂)
-    (hf : Summable f L) : φ (∑'[L] z, f z) = ∑'[L] z, φ (f z) :=
+protected theorem ContinuousLinearMap.map_tsum [T2Space M] [T2Space M₂] [L.NeBot]
+    {f : ι → M} (φ : M →SL[σ] M₂)
+    (hf : Summable f L) : φ (tsum f L hf.hasUniqueSum) = tsum _ L (φ.summable hf).hasUniqueSum :=
   (hf.hasSum.mapL φ).tsum_eq.symm
 
 /-- Applying a continuous linear map commutes with taking an (infinite) sum. -/
@@ -148,17 +149,22 @@ protected theorem ContinuousLinearEquiv.hasSum' {f : ι → M} (e : M ≃SL[σ] 
 
 protected theorem ContinuousLinearEquiv.summable {f : ι → M} (e : M ≃SL[σ] M₂) :
     (Summable (fun b : ι ↦ e (f b)) L) ↔ Summable f L :=
-  ⟨fun hf ↦ (e.hasSum.1 hf.hasSum).summable, (e : M →SL[σ] M₂).summable⟩
+  ⟨fun ⟨_, ha⟩ ↦ (e.hasSum.1 ha).summable, (e : M →SL[σ] M₂).summable⟩
 
-theorem ContinuousLinearEquiv.tsum_eq_iff [T2Space M₂]
-    {f : ι → M} (e : M ≃SL[σ] M₂) {y : M₂} :
-    (∑'[L] z, e (f z)) = y ↔ ∑'[L] z, f z = e.symm y := by
-  rw [← e.toHomeomorph.isClosedEmbedding.map_tsum f (g := e), e.eq_symm_apply]
+theorem ContinuousLinearEquiv.hasUniqueSum {f : ι → M} (e : M ≃SL[σ] M₂)
+    (hf : HasUniqueSum f L) : HasUniqueSum (fun b ↦ e (f b)) L := by
+  refine ⟨_, e.hasSum'.mpr hf.hasSum, fun y hy ↦ ?_⟩
+  exact (e.eq_symm_apply.mp (hf.tsum_eq (e.hasSum.mp hy))).symm
 
-protected theorem ContinuousLinearEquiv.map_tsum [T2Space M₂]
-    {f : ι → M} (e : M ≃SL[σ] M₂) : e (∑'[L] z, f z) = ∑'[L] z, e (f z) := by
-  refine symm (e.tsum_eq_iff.mpr ?_)
-  rw [e.symm_apply_apply _]
+protected theorem ContinuousLinearEquiv.map_tsum {f : ι → M} (e : M ≃SL[σ] M₂)
+    {hf : HasUniqueSum f L} :
+    e (tsum f L hf) = tsum _ L (e.hasUniqueSum hf) :=
+  ((e.hasUniqueSum hf).tsum_eq (e.hasSum'.mpr hf.hasSum)).symm
+
+theorem ContinuousLinearEquiv.tsum_eq_iff {f : ι → M} (e : M ≃SL[σ] M₂) {y : M₂}
+    {hf : HasUniqueSum f L} :
+    tsum _ L (e.hasUniqueSum hf) = y ↔ tsum f L hf = e.symm y := by
+  rw [← e.map_tsum, e.eq_symm_apply]
 
 end HasSum
 
@@ -174,17 +180,28 @@ variable {M : Type*} [TopologicalSpace M] [AddCommMonoid M] [T2Space M] {R : Typ
 @[to_additive /-- Given an additive group `α` acting on a type `β`, and a function `f : β → M`,
   we automorphize `f` to a function `β ⧸ α → M` by summing over `α` orbits,
   `b ↦ ∑' (a : α), f(a • b)`. -/]
-noncomputable def MulAction.automorphize [Group α] [MulAction α β] (f : β → M) :
+noncomputable def MulAction.automorphize [Group α] [MulAction α β] (f : β → M)
+    (hf : ∀ b, HasUniqueSum (fun a : α ↦ f (a • b))) :
     Quotient (MulAction.orbitRel α β) → M := by
-  refine @Quotient.lift _ _ (_) (fun b ↦ ∑' (a : α), f (a • b)) ?_
+  refine @Quotient.lift _ _ (_) (fun b ↦ tsum _ _ (hf b)) ?_
   intro b₁ b₂ ⟨a, (ha : a • b₂ = b₁)⟩
-  rw [← ha]
-  convert! (Equiv.mulRight a).tsum_eq (fun a' ↦ f (a' • b₂)) using 1
-  simp only [Equiv.coe_mulRight]
-  congr
-  ext
-  congr 1
-  simp only [mul_smul]
+  subst b₁
+  apply (hf _).tsum_eq
+  simpa only [Function.comp_def, Equiv.coe_mulRight, mul_smul] using
+    ((Equiv.mulRight a).hasSum_iff.mpr (hf b₂).hasSum)
+
+omit [T2Space M] in
+@[to_additive (dont_translate := R) hasSum_automorphize_smul]
+lemma MulAction.hasSum_automorphize_smul [Group α] [MulAction α β] (f : β → M)
+    (g : Quotient (MulAction.orbitRel α β) → R)
+    (hf : ∀ b, HasUniqueSum (fun a : α ↦ f (a • b))) (b : β) :
+    HasSum (fun a : α ↦ g (Quotient.mk (MulAction.orbitRel α β) (a • b)) • f (a • b))
+      (g (Quotient.mk (MulAction.orbitRel α β) b) • tsum _ _ (hf b)) := by
+  refine ((hf b).hasSum.const_smul _).congr_fun fun a ↦ ?_
+  have h : Quotient.mk (MulAction.orbitRel α β) (a • b) =
+      Quotient.mk (MulAction.orbitRel α β) b :=
+    (@Quotient.eq _ (MulAction.orbitRel α β) (a • b) b).mpr ⟨a, rfl⟩
+  rw [h]
 
 /-- Automorphization of a function into an `R`-`Module` distributes, that is, commutes with the
 `R`-scalar multiplication. -/
@@ -192,20 +209,14 @@ noncomputable def MulAction.automorphize [Group α] [MulAction α β] (f : β �
 Automorphization of a function into an `R`-`Module` distributes, that is, commutes with the
 `R`-scalar multiplication. -/]
 lemma MulAction.automorphize_smul_left [Group α] [MulAction α β] (f : β → M)
-    (g : Quotient (MulAction.orbitRel α β) → R) :
-    MulAction.automorphize ((g ∘ (@Quotient.mk' _ (_))) • f)
-      = g • (MulAction.automorphize f : Quotient (MulAction.orbitRel α β) → M) := by
-  ext x
-  induction x using Quotient.inductionOn with | _ b
-  simp only [automorphize, Pi.smul_apply', comp_apply]
-  set π : β → Quotient (MulAction.orbitRel α β) := Quotient.mk (MulAction.orbitRel α β)
-  have H₁ : ∀ a : α, π (a • b) = π b := by
-    intro a
-    apply (@Quotient.eq _ (MulAction.orbitRel α β) (a • b) b).mpr
-    use a
-  change ∑' a : α, g (π (a • b)) • f (a • b) = g (π b) • ∑' a : α, f (a • b)
-  simp_rw [H₁]
-  exact tsum_const_smul'' _
+    (g : Quotient (MulAction.orbitRel α β) → R)
+    (hf : ∀ b, HasUniqueSum (fun a : α ↦ f (a • b))) :
+    MulAction.automorphize (α := α) ((g ∘ Quotient.mk (MulAction.orbitRel α β)) • f)
+        (fun b ↦ (MulAction.hasSum_automorphize_smul f g hf b).hasUniqueSum)
+      = g • MulAction.automorphize (α := α) f hf := by
+  funext x
+  induction x using Quotient.inductionOn with
+  | _ b => exact (MulAction.hasSum_automorphize_smul f g hf b).tsum_eq
 
 section
 
@@ -216,14 +227,18 @@ variable {G : Type*} [Group G] {Γ : Subgroup G}
 @[to_additive /-- Given a subgroup `Γ` of an additive group `G`, and a function `f : G → M`, we
   automorphize `f` to a function `G ⧸ Γ → M` by summing over `Γ` orbits,
   `g ↦ ∑' (γ : Γ), f(γ • g)`. -/]
-noncomputable def QuotientGroup.automorphize (f : G → M) : G ⧸ Γ → M := MulAction.automorphize f
+noncomputable def QuotientGroup.automorphize (f : G → M)
+    (hf : ∀ x, HasUniqueSum (fun γ : Γ.op ↦ f (γ • x))) : G ⧸ Γ → M :=
+  MulAction.automorphize (α := Γ.op) f hf
 
 /-- Automorphization of a function into an `R`-`Module` distributes, that is, commutes with the
 `R`-scalar multiplication. -/
-lemma QuotientGroup.automorphize_smul_left (f : G → M) (g : G ⧸ Γ → R) :
-    (QuotientGroup.automorphize ((g ∘ (@Quotient.mk' _ (_)) : G → R) • f) : G ⧸ Γ → M)
-      = g • (QuotientGroup.automorphize f : G ⧸ Γ → M) :=
-  MulAction.automorphize_smul_left f g
+lemma QuotientGroup.automorphize_smul_left (f : G → M) (g : G ⧸ Γ → R)
+    (hf : ∀ x, HasUniqueSum (fun γ : Γ.op ↦ f (γ • x))) :
+    QuotientGroup.automorphize (Γ := Γ) ((g ∘ QuotientGroup.mk : G → R) • f)
+        (fun b ↦ (MulAction.hasSum_automorphize_smul (α := Γ.op) f g hf b).hasUniqueSum)
+      = g • QuotientGroup.automorphize (Γ := Γ) f hf :=
+  MulAction.automorphize_smul_left (α := Γ.op) f g hf
 
 end
 
@@ -233,10 +248,12 @@ variable {G : Type*} [AddGroup G] {Γ : AddSubgroup G}
 
 /-- Automorphization of a function into an `R`-`Module` distributes, that is, commutes with the
 `R`-scalar multiplication. -/
-lemma QuotientAddGroup.automorphize_smul_left (f : G → M) (g : G ⧸ Γ → R) :
-    QuotientAddGroup.automorphize ((g ∘ (@Quotient.mk' _ (_))) • f)
-      = g • (QuotientAddGroup.automorphize f : G ⧸ Γ → M) :=
-  AddAction.automorphize_smul_left f g
+lemma QuotientAddGroup.automorphize_smul_left (f : G → M) (g : G ⧸ Γ → R)
+    (hf : ∀ x, HasUniqueSum (fun γ : Γ.op ↦ f (γ +ᵥ x))) :
+    QuotientAddGroup.automorphize (Γ := Γ) ((g ∘ QuotientAddGroup.mk : G → R) • f)
+        (fun b ↦ (AddAction.hasSum_automorphize_smul (α := Γ.op) f g hf b).hasUniqueSum)
+      = g • QuotientAddGroup.automorphize (Γ := Γ) f hf :=
+  AddAction.automorphize_smul_left (α := Γ.op) f g hf
 
 end
 

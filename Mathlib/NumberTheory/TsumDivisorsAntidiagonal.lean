@@ -105,8 +105,7 @@ private lemma summable_divisorsAntidiagonal_aux (k : ℕ) {r : 𝕜} (hr : ‖r�
     (c.2.1.2) ^ k * (r ^ (c.2.1.1 * c.2.1.2)) := by
   apply Summable.of_norm
   rw [summable_sigma_of_nonneg (fun a ↦ by positivity)]
-  constructor
-  · exact fun n ↦ (hasSum_fintype _).summable
+  refine ⟨fun n ↦ (hasSum_fintype _).summable, ?_⟩
   · simp only [norm_mul, norm_pow, tsum_fintype, Finset.univ_eq_attach]
     apply Summable.of_nonneg_of_le (f := fun c : ℕ+ ↦ ‖(c : 𝕜) ^ (k + 1) * r ^ (c : ℕ)‖)
       (fun b ↦ Finset.sum_nonneg (fun _ _ ↦ mul_nonneg (by simp) (by simp))) (fun b ↦ ?_)
@@ -133,45 +132,59 @@ theorem summable_prod_mul_pow (k : ℕ) {r : 𝕜} (hr : ‖r‖ < 1) :
 -- access notation `σ`
 open scoped sigma
 
-theorem tsum_prod_pow_eq_tsum_sigma (k : ℕ) {r : 𝕜} (hr : ‖r‖ < 1) :
-    ∑' d : ℕ+, ∑' c : ℕ+, c ^ k * r ^ (d * c : ℕ) = ∑' e : ℕ+, σ k e * r ^ (e : ℕ) := by
-  suffices ∑' c : ℕ+ × ℕ+, c.2 ^ k * r ^ (c.1 * c.2 : ℕ) =
-    ∑' e : ℕ+, σ k e * r ^ (e : ℕ) by rwa [← (summable_prod_mul_pow k hr).tsum_prod]
-  simp only [← sigmaAntidiagonalEquivProd.tsum_eq, sigmaAntidiagonalEquivProd,
-    divisorsAntidiagonalFactors, PNat.mk_coe, Equiv.coe_fn_mk, sigma_eq_sum_div, cast_sum,
-    cast_pow, Summable.tsum_sigma (summable_divisorsAntidiagonal_aux k hr :)]
-  refine tsum_congr fun n ↦ ?_
-  simpa [tsum_fintype, Finset.sum_mul,
+theorem hasSum_sigma_mul_pow (k : ℕ) {r : 𝕜} (hr : ‖r‖ < 1) :
+    HasSum (fun e : ℕ+ ↦ σ k e * r ^ (e : ℕ))
+      (tsum _ _ (summable_prod_mul_pow k hr).hasUniqueSum) := by
+  have h := (summable_prod_mul_pow k hr).hasSum
+  have he := sigmaAntidiagonalEquivProd.hasSum_iff.mpr h
+  refine (he.sigma fun _ ↦ (hasSum_fintype _)).congr_fun fun n ↦ ?_
+  simp only [Function.comp_apply, sigmaAntidiagonalEquivProd, divisorsAntidiagonalFactors,
+    PNat.mk_coe, Equiv.coe_fn_mk, sigma_eq_sum_div, cast_sum, cast_pow]
+  symm
+  simpa [Finset.sum_mul,
     (n : ℕ).divisorsAntidiagonal.sum_attach fun x : ℕ × ℕ ↦ x.2 ^ k * r ^ (x.1 * x.2),
     sum_divisorsAntidiagonal fun x y ↦ y ^ k * r ^ (x * y)]
       using Finset.sum_congr rfl fun i _ ↦ by
         rw [mul_euclideanDiv_of_mem_divisors i]
 
+theorem tsum_prod_pow_eq_tsum_sigma (k : ℕ) {r : 𝕜} (hr : ‖r‖ < 1) :
+    tsum _ _ (summable_prod_mul_pow k hr).prod.hasUniqueSum =
+      tsum _ _ (hasSum_sigma_mul_pow k hr).hasUniqueSum :=
+  (summable_prod_mul_pow k hr).tsum_prod.symm.trans (hasSum_sigma_mul_pow k hr).tsum_eq.symm
+
 lemma tsum_pow_div_one_sub_eq_tsum_sigma {r : 𝕜} (hr : ‖r‖ < 1) (k : ℕ) :
-    ∑' n : ℕ+, Checked.div ((n : 𝕜) ^ k * r ^ (n : ℕ)) (1 - r ^ (n : ℕ))
-      (one_sub_pow_pnat_ne_zero_of_norm_lt_one hr n).isUnit = ∑' n : ℕ+, σ k n * r ^ (n : ℕ) := by
-  have hgeom (m : ℕ+) : ∑' i : ℕ, (r ^ (m : ℕ)) ^ i =
-      Checked.inv (1 - r ^ (m : ℕ)) (one_sub_pow_pnat_ne_zero_of_norm_lt_one hr m).isUnit := by
-    apply tsum_geometric_of_norm_lt_one
+    tsum _ _ (summable_norm_pow_mul_geometric_div_one_sub k hr).hasUniqueSum =
+      tsum _ _ (hasSum_sigma_mul_pow k hr).hasUniqueSum := by
+  have h := summable_prod_mul_pow k hr
+  have hswap := (Equiv.prodComm ℕ+ ℕ+).tsum_eq _ (hf := h.hasUniqueSum)
+  refine Eq.trans ?_ (h.prod_symm.tsum_prod.symm.trans
+    (hswap.trans (hasSum_sigma_mul_pow k hr).tsum_eq.symm))
+  refine tsum_congr fun b ↦ ?_
+  have hb : ‖r ^ (b : ℕ)‖ < 1 := by
     rw [norm_pow]
-    exact pow_lt_one₀ (norm_nonneg _) hr m.2.ne'
-  simp only [div_eq_mul_inv₀, ← hgeom, ← tsum_mul_left, mul_assoc, ← _root_.pow_succ',
-    ← fun (n : ℕ) ↦ tsum_pnat_eq_tsum_succ (f := fun m ↦ n ^ k * (r ^ n) ^ m)]
-  have h00 := tsum_prod_pow_eq_tsum_sigma k hr
-  rw [Summable.tsum_comm (by apply (summable_prod_mul_pow k hr).prod_symm)] at h00
-  rw [← h00]
-  exact tsum_congr₂ <| fun b c ↦ by simp [mul_comm c.val b.val, pow_mul]
+    exact pow_lt_one₀ (norm_nonneg _) hr b.2.ne'
+  have hg := (hasSum_geometric_of_norm_lt_one hb).mul_left ((b : 𝕜) ^ k * r ^ (b : ℕ))
+  symm
+  apply HasSum.tsum_eq
+  rw [div_eq_mul_inv₀]
+  refine (hasSum_pnat_iff_hasSum_succ (f := fun n : ℕ ↦ (b : 𝕜) ^ k * r ^ (n * b.val))).mpr ?_
+  refine hg.congr_fun fun n ↦ ?_
+  rw [mul_comm (n + 1) b.val, pow_mul, _root_.pow_succ', mul_assoc]
+
+omit [CompleteSpace 𝕜] [NormSMulClass ℤ 𝕜] in
+lemma hasSum_geometric_pnat {r : 𝕜} (hr : ‖r‖ < 1) (m : ℕ+) :
+    HasSum (fun n : ℕ+ ↦ r ^ (n * m : ℕ))
+      (Checked.inv (1 - r ^ (m : ℕ))
+        (one_sub_pow_pnat_ne_zero_of_norm_lt_one hr m).isUnit - 1) := by
+  have h : ‖r ^ (m : ℕ)‖ < 1 := by
+    rwa [norm_pow, pow_lt_one_iff_of_nonneg (norm_nonneg _) (NeZero.ne _)]
+  simp_rw [Nat.mul_comm _ m.val, pow_mul]
+  rw [hasSum_pnat_iff (f := fun n : ℕ ↦ (r ^ (m : ℕ)) ^ n), pow_zero, sub_add_cancel]
+  exact hasSum_geometric_of_norm_lt_one h
 
 omit [CompleteSpace 𝕜] [NormSMulClass ℤ 𝕜] in
 lemma tendsto_zero_geometric_tsum_pnat {r : 𝕜} (hr : ‖r‖ < 1) :
-    Tendsto (fun m : ℕ+ ↦ ∑' n : ℕ+, r ^ (n * m : ℕ)) atTop (𝓝 0) := by
-  have h1 (m : ℕ+) : ‖r ^ (m : ℕ)‖ < 1 := by
-    rwa [norm_pow, pow_lt_one_iff_of_nonneg (norm_nonneg _) (NeZero.ne _)]
-  have h2 (m : ℕ+) : ∑' n : ℕ+, r ^ (n * m : ℕ) =
-      Checked.inv (1 - r ^ (m : ℕ)) (one_sub_pow_pnat_ne_zero_of_norm_lt_one hr m).isUnit - 1 := by
-    have := tsum_geometric_of_norm_lt_one (h1 m)
-    rw [← tsum_zero_pnat_eq_tsum_nat (summable_geometric_of_norm_lt_one (h1 m) :)] at this
-    simp_rw [← this, pow_zero, add_sub_cancel_left, mul_comm, pow_mul]
+    Tendsto (fun m : ℕ+ ↦ tsum _ _ (hasSum_geometric_pnat hr m).hasUniqueSum) atTop (𝓝 0) := by
   have hpow : Tendsto (fun m : ℕ+ ↦ r ^ (m : ℕ)) atTop (𝓝 0) :=
     (tendsto_pow_atTop_nhds_zero_of_norm_lt_one hr).comp tendsto_PNat_val_atTop_atTop
   have hden : Tendsto (fun m : ℕ+ => 1 - r ^ (m : ℕ)) atTop (𝓝 (1 : 𝕜)) := by
@@ -181,6 +194,6 @@ lemma tendsto_zero_geometric_tsum_pnat {r : 𝕜} (hr : ‖r‖ < 1) :
   have hlim : Tendsto (fun m : ℕ+ =>
       Checked.inv (1 - r ^ (m : ℕ)) (one_sub_pow_pnat_ne_zero_of_norm_lt_one hr m).isUnit - 1)
       atTop (𝓝 (0 : 𝕜)) := by simpa only [inv_one₀, sub_self] using hinv
-  exact hlim.congr fun m => (h2 m).symm
+  exact hlim.congr fun m => (hasSum_geometric_pnat hr m).tsum_eq.symm
 
 end tsum

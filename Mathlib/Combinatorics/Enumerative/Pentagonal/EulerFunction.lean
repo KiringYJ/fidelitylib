@@ -40,17 +40,23 @@ variable {R : Type*} [NormedCommRing R] [NormOneClass R]
 namespace Pentagonal
 -- Private section to supply lemma for using `Pentagonal.tprod_one_sub_pow`
 
+omit [NormOneClass R] in
+lemma multipliable_norm_pow {x : R} (hx : ‖x‖ < 1) :
+    Multipliable (fun i : ℕ ↦ 1 + ‖x‖ ^ i) :=
+  multipliable_one_add_of_summable (by simpa using hx)
+
 lemma pow_mul_prod_bound (k n : ℕ) {x : R} (hx : ‖x‖ < 1) :
+    have := multipliable_norm_pow hx
     ‖x ^ ((k + 1) * n) * ∏ i ∈ range (n + 1), (1 - x ^ (k + i + 1))‖ ≤
       ‖x‖ ^ ((k + 1) * n) * ∏' i, (1 + ‖x‖ ^ i) := by
+  intro hm
   grw [norm_mul_le, Finset.norm_prod_le, norm_pow_le]
   refine mul_le_mul_of_nonneg_left ?_ (by simp)
   trans ∏ i ∈ Ico (k + 1) (n + 1 + (k + 1)), (1 + ‖x‖ ^ i)
   · rw [prod_Ico_eq_prod_range, Nat.add_monus_cancel_right]
     gcongr
     grw [norm_sub_le, norm_one, norm_pow_le, add_right_comm]
-  have : Multipliable (1 + ‖x‖ ^ ·) := multipliable_one_add_of_summable (by simpa using hx)
-  exact this.prod_le_tprod_of_nonneg (fun i _ ↦ by positivity) (by simp)
+  exact hm.prod_le_tprod_of_nonneg (fun i _ ↦ by positivity) (by simp)
 
 lemma summable_norm_pow_mul_prod (k : ℕ) {x : R} (hx : ‖x‖ < 1) :
     Summable fun n ↦ ‖x ^ ((k + 1) * n) * ∏ i ∈ range (n + 1), (1 - x ^ (k + i + 1))‖ := by
@@ -60,10 +66,14 @@ lemma summable_norm_pow_mul_prod (k : ℕ) {x : R} (hx : ‖x‖ < 1) :
   apply summable_geometric_of_lt_one (by simp)
   exact (pow_lt_one_iff_of_nonneg (by simp) (by simp)).mpr hx
 
-lemma tsum_pow_mul_prod_bound (k : ℕ) {x : R} (hx : ‖x‖ < 1) :
+lemma tsum_pow_mul_prod_bound [CompleteSpace R] (k : ℕ) {x : R} (hx : ‖x‖ < 1) :
+    have := multipliable_norm_pow hx
+    have := (summable_norm_pow_mul_prod k hx).of_norm
     ‖∑' n, x ^ ((k + 1) * n) * ∏ i ∈ range (n + 1), (1 - x ^ (k + i + 1))‖ ≤
       (1 - ‖x‖)⁻¹ * ∏' i, (1 + ‖x‖ ^ i) := by
-  refine tsum_of_norm_bounded (g := fun n ↦ ‖x‖ ^ n * ∏' i, (1 + ‖x‖ ^ i)) ?_ fun n ↦ ?_
+  intro hm hs
+  refine tsum_of_norm_bounded (g := fun n ↦ ‖x‖ ^ n * ∏' i, (1 + ‖x‖ ^ i)) ?_
+    (fun n ↦ ?_) hs.hasUniqueSum
   · rw [← tsum_geometric_of_lt_one (by simp) hx]
     exact (summable_geometric_of_lt_one (by simp) hx).hasSum.mul_right _
   · apply (pow_mul_prod_bound k n hx).trans
@@ -85,24 +95,34 @@ public section
 /-- The Euler function $\phi(x) = \sum_{k=-\infty}^{\infty}(-1)^k x^{k (3k - 1) / 2}$, defined
 as a power series with the same coefficients as `PowerSeries.pentagonalSeries`. See
 `eulerFunction_eq_tsum_pentagonal` for the expression using pentagonal numbers. -/
-noncomputable def eulerFunction (x : R) : R :=
-  ∑' n, (PowerSeries.pentagonalSeries R).coeff n * x ^ n
+noncomputable def eulerFunction (x : R)
+    (hs : Summable (fun n ↦ (PowerSeries.pentagonalSeries R).coeff n * x ^ n)) : R :=
+  tsum _ _ hs.hasUniqueSum
 
 omit [NormOneClass R] in
-theorem eulerFunction_def (x : R) :
-    eulerFunction x = ∑' n, (PowerSeries.pentagonalSeries R).coeff n * x ^ n := by
+theorem eulerFunction_def (x : R)
+    (hs : Summable (fun n ↦ (PowerSeries.pentagonalSeries R).coeff n * x ^ n)) :
+    eulerFunction x hs = ∑' n, (PowerSeries.pentagonalSeries R).coeff n * x ^ n := by
   rfl
 
 omit [NormOneClass R] in
-theorem eulerFunction_eq_tsum_pentagonal (x : R) :
-    eulerFunction x = ∑' k, k.negOnePow * x ^ pentagonal k := by
-  simp [eulerFunction, PowerSeries.coeff_pentagonalSeries_mul_eq_extend, pentagonal_injective]
+theorem hasSum_eulerFunction_of_summable (x : R)
+    (hs : Summable (fun n ↦ (PowerSeries.pentagonalSeries R).coeff n * x ^ n)) :
+    HasSum (fun k : ℤ ↦ k.negOnePow * x ^ pentagonal k) (eulerFunction x hs) := by
+  rw [← hasSum_extend_zero pentagonal_injective]
+  exact hs.hasSum.congr_fun fun n ↦
+    (PowerSeries.coeff_pentagonalSeries_mul_eq_extend R n (fun j ↦ x ^ j)).symm
+
+omit [NormOneClass R] in
+theorem eulerFunction_eq_tsum_pentagonal (x : R)
+    (hs : Summable (fun n ↦ (PowerSeries.pentagonalSeries R).coeff n * x ^ n)) :
+    eulerFunction x hs = tsum _ _ (hasSum_eulerFunction_of_summable x hs).hasUniqueSum :=
+  (hasSum_eulerFunction_of_summable x hs).tsum_eq.symm
 
 variable [CompleteSpace R]
 
-theorem hasSum_eulerFunction_pentagonalSeries {x : R} (hx : ‖x‖ < 1) :
-    HasSum (fun n ↦ (PowerSeries.pentagonalSeries R).coeff n * x ^ n) (eulerFunction x) := by
-  refine (Summable.hasSum_iff ?_).mpr rfl
+theorem summable_eulerFunction_pentagonalSeries {x : R} (hx : ‖x‖ < 1) :
+    Summable (fun n ↦ (PowerSeries.pentagonalSeries R).coeff n * x ^ n) := by
   refine (summable_geometric_of_lt_one (norm_nonneg x) hx).of_norm_bounded fun n ↦ ?_
   by_cases hn : n ∈ Set.range pentagonal
   · obtain ⟨k, rfl⟩ := hn
@@ -111,14 +131,19 @@ theorem hasSum_eulerFunction_pentagonalSeries {x : R} (hx : ‖x‖ < 1) :
     simp
   · simp [PowerSeries.coeff_pentagonalSeries_eq_zero R hn]
 
+theorem hasSum_eulerFunction_pentagonalSeries {x : R} (hx : ‖x‖ < 1) :
+    HasSum (fun n ↦ (PowerSeries.pentagonalSeries R).coeff n * x ^ n)
+      (eulerFunction x (summable_eulerFunction_pentagonalSeries hx)) :=
+  (summable_eulerFunction_pentagonalSeries hx).hasSum
+
 theorem hasSum_eulerFunction_pentagonal {x : R} (hx : ‖x‖ < 1) :
-    HasSum (fun k ↦ k.negOnePow * x ^ pentagonal k) (eulerFunction x) := by
-  simpa [pentagonal_injective, PowerSeries.coeff_pentagonalSeries_mul_eq_extend] using
-    hasSum_eulerFunction_pentagonalSeries hx
+    HasSum (fun k ↦ k.negOnePow * x ^ pentagonal k)
+      (eulerFunction x (summable_eulerFunction_pentagonalSeries hx)) :=
+  hasSum_eulerFunction_of_summable x (summable_eulerFunction_pentagonalSeries hx)
 
 theorem hasSum_eulerFunction_pentagonal_pair {x : R} (hx : ‖x‖ < 1) :
     HasSum (fun k : ℕ ↦ (-1) ^ k * (x ^ pentagonal (-k) - x ^ pentagonal (k + 1)))
-      (eulerFunction x) := by
+      (eulerFunction x (summable_eulerFunction_pentagonalSeries hx)) := by
   have h := hasSum_eulerFunction_pentagonal hx
   rw [← neg_injective.hasSum_iff (by simp [neg_involutive.surjective.range_eq])] at h
   convert h.nat_add_neg_add_one with k
@@ -126,13 +151,19 @@ theorem hasSum_eulerFunction_pentagonal_pair {x : R} (hx : ‖x‖ < 1) :
   ring
 
 theorem eulerFunction_eq_tsum_pentagonal_pair {x : R} (hx : ‖x‖ < 1) :
-    eulerFunction x = ∑' k : ℕ, (-1) ^ k * (x ^ pentagonal (-k) - x ^ pentagonal (k + 1)) :=
+    have := hasSum_eulerFunction_pentagonal_pair hx
+    eulerFunction x (summable_eulerFunction_pentagonalSeries hx) =
+      ∑' k : ℕ, (-1) ^ k * (x ^ pentagonal (-k) - x ^ pentagonal (k + 1)) :=
   (hasSum_eulerFunction_pentagonal_pair hx).tsum_eq.symm
 
 /-- **Pentagonal number theorem** for Euler function, expressed as an infinite product.
 See `eulerFunction_eq_tsum_pentagonal` that expresses `eulerFunction` as an infinite sum. -/
 theorem eulerFunction_eq_tprod {x : R} (hx : ‖x‖ < 1) :
-    eulerFunction x = ∏' n : ℕ, (1 - x ^ (n + 1)) := by
+    have hp : Multipliable (fun n ↦ 1 - x ^ (n + 1)) := by
+      simpa using Pentagonal.multipliable_one_sub_pow_add 0 hx
+    eulerFunction x (summable_eulerFunction_pentagonalSeries hx) =
+      ∏' n : ℕ, (1 - x ^ (n + 1)) := by
+  intro hp
   rw [eulerFunction_eq_tsum_pentagonal_pair hx]
   refine (Pentagonal.tprod_one_sub_pow ?_ ?_ ?_ ?_ ?_).symm
   · exact tendsto_pow_atTop_nhds_zero_of_norm_lt_one hx
@@ -151,6 +182,7 @@ theorem eulerFunction_eq_tprod {x : R} (hx : ‖x‖ < 1) :
 /-- **Pentagonal number theorem** for Euler function, expressed as an infinite product.
 See `hasSum_eulerFunction_pentagonal` that expresses `eulerFunction` as an infinite sum. -/
 theorem hasProd_eulerFunction {x : R} (hx : ‖x‖ < 1) :
-    HasProd (fun n ↦ 1 - x ^ (n + 1)) (eulerFunction x) := by
+    HasProd (fun n ↦ 1 - x ^ (n + 1))
+      (eulerFunction x (summable_eulerFunction_pentagonalSeries hx)) := by
   refine (Multipliable.hasProd_iff ?_).mpr (eulerFunction_eq_tprod hx).symm
   simpa using Pentagonal.multipliable_one_sub_pow_add 0 hx

@@ -580,17 +580,19 @@ end Integral
 
 /-! ## Infinite Sums -/
 
-example (f : ℕ → ℝ) : 0 ≤ ∑' n, f n ^ 2 := by positivity
-example (f : ℕ → ℝ≥0) (c : ℝ) (hc : 0 < c) : 0 ≤ ∑' n, c * f n := by positivity
+example (f : ℕ → ℝ) (h : Summable fun n ↦ f n ^ 2) : 0 ≤ ∑' n, f n ^ 2 := by positivity
+example (f : ℕ → ℝ≥0) (c : ℝ) (hc : 0 < c) (h : Summable fun n ↦ c * f n) :
+    0 ≤ ∑' n, c * f n := by positivity
 example [Field α] [LinearOrder α] [IsStrictOrderedRing α]
-    [TopologicalSpace α] [OrderClosedTopology α] (f : ℚ → α) :
+    [TopologicalSpace α] [OrderClosedTopology α] (f : ℚ → α)
+    (h : HasUniqueSum fun q ↦ (f q) ^ 2) :
     0 ≤ ∑' q, (f q)^2 := by
   positivity
 
 -- Make sure that the extension doesn't produce an invalid term by accidentally unifying `?n` with
 -- `0` because of the `hf` assumption
 set_option linter.unusedVariables false in
-example (f : ℕ → ℕ) (hf : 0 ≤ f 0) : 0 ≤ ∑' n, f n := by positivity
+example (f : ℕ → ℕ) (hf : 0 ≤ f 0) (hs : Summable f) : 0 ≤ ∑' n, f n := by positivity
 
 /-! ## Big operators -/
 

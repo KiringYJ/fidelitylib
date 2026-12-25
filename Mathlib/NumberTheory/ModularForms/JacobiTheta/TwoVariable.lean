@@ -248,49 +248,52 @@ end term_bounds
 /-- The two-variable Jacobi theta function,
 `θ z τ = ∑' (n : ℤ), cexp (2 * π * I * n * z + π * I * n ^ 2 * τ)`.
 -/
-def jacobiTheta₂ (z τ : ℂ) : ℂ := ∑' n : ℤ, jacobiTheta₂_term n z τ
+def jacobiTheta₂ (z τ : ℂ) (hτ : 0 < τ.im) : ℂ :=
+  tsum (fun n : ℤ ↦ jacobiTheta₂_term n z τ) (.unconditional ℤ)
+    ((summable_jacobiTheta₂_term_iff z τ).mpr hτ).hasUniqueSum
 
 /-- Fréchet derivative of the two-variable Jacobi theta function. -/
-def jacobiTheta₂_fderiv (z τ : ℂ) : ℂ × ℂ →L[ℂ] ℂ := ∑' n : ℤ, jacobiTheta₂_term_fderiv n z τ
+def jacobiTheta₂_fderiv (z τ : ℂ) (hτ : 0 < τ.im) : ℂ × ℂ →L[ℂ] ℂ :=
+  tsum (fun n : ℤ ↦ jacobiTheta₂_term_fderiv n z τ) (.unconditional ℤ)
+    ((summable_jacobiTheta₂_term_fderiv_iff z τ).mpr hτ).hasUniqueSum
 
 /-- The `z`-derivative of the Jacobi theta function,
 `θ' z τ = ∑' (n : ℤ), 2 * π * I * n * cexp (2 * π * I * n * z + π * I * n ^ 2 * τ)`.
 -/
-def jacobiTheta₂' (z τ : ℂ) := ∑' n : ℤ, jacobiTheta₂'_term n z τ
+def jacobiTheta₂' (z τ : ℂ) (hτ : 0 < τ.im) : ℂ :=
+  tsum (fun n : ℤ ↦ jacobiTheta₂'_term n z τ) (.unconditional ℤ)
+    ((summable_jacobiTheta₂'_term_iff z τ).mpr hτ).hasUniqueSum
 
 lemma hasSum_jacobiTheta₂_term (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
-    HasSum (fun n ↦ jacobiTheta₂_term n z τ) (jacobiTheta₂ z τ) :=
+    HasSum (fun n ↦ jacobiTheta₂_term n z τ) (jacobiTheta₂ z τ hτ) :=
   ((summable_jacobiTheta₂_term_iff z τ).mpr hτ).hasSum
 
 lemma hasSum_jacobiTheta₂_term_fderiv (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
-    HasSum (fun n ↦ jacobiTheta₂_term_fderiv n z τ) (jacobiTheta₂_fderiv z τ) :=
+    HasSum (fun n ↦ jacobiTheta₂_term_fderiv n z τ) (jacobiTheta₂_fderiv z τ hτ) :=
   ((summable_jacobiTheta₂_term_fderiv_iff z τ).mpr hτ).hasSum
 
 lemma hasSum_jacobiTheta₂'_term (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
-    HasSum (fun n ↦ jacobiTheta₂'_term n z τ) (jacobiTheta₂' z τ) :=
+    HasSum (fun n ↦ jacobiTheta₂'_term n z τ) (jacobiTheta₂' z τ hτ) :=
   ((summable_jacobiTheta₂'_term_iff z τ).mpr hτ).hasSum
-
-lemma jacobiTheta₂_undef (z : ℂ) {τ : ℂ} (hτ : im τ ≤ 0) : jacobiTheta₂ z τ = 0 := by
-  apply tsum_eq_zero_of_not_summable
-  rw [summable_jacobiTheta₂_term_iff]
-  exact not_lt.mpr hτ
-
-lemma jacobiTheta₂_fderiv_undef (z : ℂ) {τ : ℂ} (hτ : im τ ≤ 0) : jacobiTheta₂_fderiv z τ = 0 := by
-  apply tsum_eq_zero_of_not_summable
-  rw [summable_jacobiTheta₂_term_fderiv_iff]
-  exact not_lt.mpr hτ
-
-lemma jacobiTheta₂'_undef (z : ℂ) {τ : ℂ} (hτ : im τ ≤ 0) : jacobiTheta₂' z τ = 0 := by
-  apply tsum_eq_zero_of_not_summable
-  rw [summable_jacobiTheta₂'_term_iff]
-  exact not_lt.mpr hτ
 
 /-!
 ## Derivatives and continuity
 -/
 
-lemma hasFDerivAt_jacobiTheta₂ (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
-    HasFDerivAt (fun p : ℂ × ℂ ↦ jacobiTheta₂ p.1 p.2) (jacobiTheta₂_fderiv z τ) (z, τ) := by
+/-- A representative in ambient coordinates for differentiating the theta series.
+The values of the representative outside the upper half-plane are unspecified. -/
+lemma exists_jacobiTheta₂_representative :
+    ∃ F : ℂ × ℂ → ℂ, ∀ p : ℂ × ℂ, ∀ h : 0 < p.2.im, F p = jacobiTheta₂ p.1 p.2 h := by
+  refine Classical.axiomOfChoice
+    (r := fun p : ℂ × ℂ ↦ fun a ↦ ∀ h : 0 < p.2.im, a = jacobiTheta₂ p.1 p.2 h) ?_
+  intro p
+  by_cases h : 0 < p.2.im
+  · exact ⟨jacobiTheta₂ p.1 p.2 h, fun _ ↦ rfl⟩
+  · exact ⟨0, fun hp ↦ (h hp).elim⟩
+
+lemma hasFDerivAt_jacobiTheta₂ (z : ℂ) {τ : ℂ} (hτ : 0 < im τ)
+    {F : ℂ × ℂ → ℂ} (hF : ∀ p : ℂ × ℂ, ∀ h : 0 < p.2.im, F p = jacobiTheta₂ p.1 p.2 h) :
+    HasFDerivAt F (jacobiTheta₂_fderiv z τ hτ) (z, τ) := by
   obtain ⟨T, hT, hτ'⟩ := exists_between hτ
   obtain ⟨S, hz⟩ := exists_gt |im z|
   let V := {u | |im u| < S} ×ˢ {v | T < im v}
@@ -316,26 +319,29 @@ lemma hasFDerivAt_jacobiTheta₂ (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
   have hf_sum : Summable fun n : ℤ ↦ f n (z, τ) := by
     refine (summable_pow_mul_jacobiTheta₂_term_bound S hT 0).of_norm_bounded ?_
     simpa only [pow_zero, one_mul] using! norm_jacobiTheta₂_term_le hT hz.le hτ'.le
-  simpa only [jacobiTheta₂, jacobiTheta₂_fderiv, f, f'] using!
-    hasFDerivAt_tsum_of_isPreconnected hu_sum hVo hVp hf hu hVmem hf_sum hVmem
+  have hg (p : ℂ × ℂ) (hp : p ∈ V) : HasSum (fun n ↦ f n p) (F p) := by
+    rw [hF p (hT.trans hp.2)]
+    exact hasSum_jacobiTheta₂_term _ _
+  exact hasFDerivAt_tsum_of_isPreconnected hu_sum hVo hVp hf hu hVmem hf_sum hVmem hg
 
-lemma continuousAt_jacobiTheta₂ (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
-    ContinuousAt (fun p : ℂ × ℂ ↦ jacobiTheta₂ p.1 p.2) (z, τ) :=
-  (hasFDerivAt_jacobiTheta₂ z hτ).continuousAt
-
-/-- Differentiability of `Θ z τ` in `z`, for fixed `τ`. -/
-lemma differentiableAt_jacobiTheta₂_fst (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
-    DifferentiableAt ℂ (jacobiTheta₂ · τ) z :=
-  ((hasFDerivAt_jacobiTheta₂ z hτ).comp (𝕜 := ℂ) (coord' := id) z
-    (hasFDerivAt_prodMk_left z τ) :).differentiableAt
+lemma continuousAt_jacobiTheta₂ (z : ℂ) {τ : ℂ} (hτ : 0 < im τ)
+    {F : ℂ × ℂ → ℂ} (hF : ∀ p : ℂ × ℂ, ∀ h : 0 < p.2.im, F p = jacobiTheta₂ p.1 p.2 h) :
+    ContinuousAt F (z, τ) :=
+  (hasFDerivAt_jacobiTheta₂ z hτ hF).continuousAt
 
 /-- Differentiability of `Θ z τ` in `τ`, for fixed `z`. -/
-lemma differentiableAt_jacobiTheta₂_snd (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
-    DifferentiableAt ℂ (jacobiTheta₂ z) τ :=
-  ((hasFDerivAt_jacobiTheta₂ z hτ).comp τ (hasFDerivAt_prodMk_right z τ)).differentiableAt
+lemma differentiableAt_jacobiTheta₂_snd (z : ℂ) {τ : ℂ} (hτ : 0 < im τ)
+    {G : ℂ → ℂ} (hG : ∀ w : ℂ, ∀ hw : 0 < w.im, G w = jacobiTheta₂ z w hw) :
+    DifferentiableAt ℂ G τ := by
+  obtain ⟨F, hF⟩ := exists_jacobiTheta₂_representative
+  have hd := ((hasFDerivAt_jacobiTheta₂ z hτ hF).comp τ
+    (hasFDerivAt_prodMk_right z τ)).differentiableAt
+  refine hd.congr_of_eventuallyEq ?_
+  filter_upwards [continuous_im.continuousAt.eventually (eventually_gt_nhds hτ)] with w hw
+  exact (hG w hw).trans (hF (z, w) hw).symm
 
 lemma hasDerivAt_jacobiTheta₂_fst (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
-    HasDerivAt (jacobiTheta₂ · τ) (jacobiTheta₂' z τ) z := by
+    HasDerivAt (jacobiTheta₂ · τ hτ) (jacobiTheta₂' z τ hτ) z := by
   -- This proof is annoyingly fiddly, because of the need to commute "evaluation at a point"
   -- through infinite sums of continuous linear maps.
   let eval_fst_CLM : (ℂ × ℂ →L[ℂ] ℂ) →L[ℂ] ℂ :=
@@ -343,19 +349,40 @@ lemma hasDerivAt_jacobiTheta₂_fst (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
     map_add' := by simp only [add_apply, forall_const]
     map_smul' := by simp }
   have step1 : HasSum (fun n ↦ (jacobiTheta₂_term_fderiv n z τ) (1, 0))
-      ((jacobiTheta₂_fderiv z τ) (1, 0)) := by
+      ((jacobiTheta₂_fderiv z τ hτ) (1, 0)) := by
     apply eval_fst_CLM.hasSum (hasSum_jacobiTheta₂_term_fderiv z hτ)
   have step2 (n : ℤ) : (jacobiTheta₂_term_fderiv n z τ) (1, 0) = jacobiTheta₂'_term n z τ := by
     simp [jacobiTheta₂_term_fderiv, jacobiTheta₂'_term, jacobiTheta₂_term, mul_comm]
   simp only [step2] at step1
-  have step3 : HasDerivAt (fun x ↦ jacobiTheta₂ x τ) ((jacobiTheta₂_fderiv z τ) (1, 0)) z :=
-    ((hasFDerivAt_jacobiTheta₂ z hτ).comp (𝕜 := ℂ) (coord' := id)
-      (f := fun w : ℂ ↦ (w, τ)) (g := fun p : ℂ × ℂ ↦ jacobiTheta₂ p.1 p.2)
-      z (hasFDerivAt_prodMk_left z τ)).hasDerivAt
-  rwa [← step1.tsum_eq] at step3
+  obtain ⟨F, hF⟩ := exists_jacobiTheta₂_representative
+  have step3 : HasDerivAt (fun x ↦ F (x, τ)) ((jacobiTheta₂_fderiv z τ hτ) (1, 0)) z :=
+    ((hasFDerivAt_jacobiTheta₂ z hτ hF).comp (𝕜 := ℂ) (coord' := id)
+      (f := fun w : ℂ ↦ (w, τ)) z (hasFDerivAt_prodMk_left z τ)).hasDerivAt
+  rw [funext (fun x ↦ hF (x, τ) hτ), step1.unique (hasSum_jacobiTheta₂'_term z hτ)] at step3
+  exact step3
 
-lemma continuousAt_jacobiTheta₂' (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
-    ContinuousAt (fun p : ℂ × ℂ ↦ jacobiTheta₂' p.1 p.2) (z, τ) := by
+/-- Differentiability of `Θ z τ` in `z`, for fixed `τ`. -/
+lemma differentiableAt_jacobiTheta₂_fst (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
+    DifferentiableAt ℂ (jacobiTheta₂ · τ hτ) z :=
+  (hasDerivAt_jacobiTheta₂_fst z hτ).differentiableAt
+
+lemma exists_jacobiTheta₂'_representative :
+    ∃ F : ℂ × ℂ → ℂ, ∀ p : ℂ × ℂ, ∀ h : 0 < p.2.im, F p = jacobiTheta₂' p.1 p.2 h := by
+  refine Classical.axiomOfChoice
+    (r := fun p : ℂ × ℂ ↦ fun a ↦ ∀ h : 0 < p.2.im, a = jacobiTheta₂' p.1 p.2 h) ?_
+  intro p
+  by_cases h : 0 < p.2.im
+  · exact ⟨jacobiTheta₂' p.1 p.2 h, fun _ ↦ rfl⟩
+  · exact ⟨0, fun hp ↦ (h hp).elim⟩
+
+private lemma continuous_jacobiTheta₂'_term (n : ℤ) :
+    Continuous (fun p : ℂ × ℂ ↦ jacobiTheta₂'_term n p.1 p.2) := by
+  unfold jacobiTheta₂'_term jacobiTheta₂_term
+  fun_prop
+
+lemma continuousAt_jacobiTheta₂' (z : ℂ) {τ : ℂ} (hτ : 0 < im τ)
+    {F : ℂ × ℂ → ℂ} (hF : ∀ p : ℂ × ℂ, ∀ h : 0 < p.2.im, F p = jacobiTheta₂' p.1 p.2 h) :
+    ContinuousAt F (z, τ) := by
   obtain ⟨T, hT, hτ'⟩ := exists_between hτ
   obtain ⟨S, hz⟩ := exists_gt |im z|
   let V := {u | |im u| < S} ×ˢ {v | T < im v}
@@ -365,18 +392,21 @@ lemma continuousAt_jacobiTheta₂' (z : ℂ) {τ : ℂ} (hτ : 0 < im τ) :
   let u (n : ℤ) : ℝ := 2 * π * |n| * rexp (-π * (T * n ^ 2 - 2 * S * |n|))
   have hu : Summable u := by simpa only [u, mul_assoc, pow_one]
       using (summable_pow_mul_jacobiTheta₂_term_bound S hT 1).mul_left (2 * π)
-  refine continuousOn_tsum (fun n ↦ ?_) hu (fun n ⟨z', τ'⟩ ⟨hz', hτ'⟩ ↦ ?_)
-  · apply Continuous.continuousOn
-    unfold jacobiTheta₂'_term jacobiTheta₂_term
-    fun_prop
-  · exact norm_jacobiTheta₂'_term_le hT (le_of_lt hz') (le_of_lt hτ') n
+  have hb (n : ℤ) (p : ℂ × ℂ) (hp : p ∈ V) : ‖jacobiTheta₂'_term n p.1 p.2‖ ≤ u n :=
+    norm_jacobiTheta₂'_term_le hT (le_of_lt hp.1) (le_of_lt hp.2) n
+  have hg (p : ℂ × ℂ) (hp : p ∈ V) : HasSum (fun n ↦ jacobiTheta₂'_term n p.1 p.2) (F p) := by
+    rw [hF p (hT.trans hp.2)]
+    exact hasSum_jacobiTheta₂'_term _ _
+  exact continuousOn_tsum (f := fun n (p : ℂ × ℂ) ↦ jacobiTheta₂'_term n p.1 p.2)
+    (fun n ↦ (continuous_jacobiTheta₂'_term n).continuousOn) hu hb hg
 
 /-!
 ## Periodicity and conjugation
 -/
 
 /-- The two-variable Jacobi theta function is periodic in `τ` with period 2. -/
-lemma jacobiTheta₂_add_right (z τ : ℂ) : jacobiTheta₂ z (τ + 2) = jacobiTheta₂ z τ := by
+lemma jacobiTheta₂_add_right (z τ : ℂ) (hτ : 0 < τ.im) :
+    jacobiTheta₂ z (τ + 2) (by simpa) = jacobiTheta₂ z τ hτ := by
   refine tsum_congr (fun n ↦ ?_)
   simp_rw [jacobiTheta₂_term, Complex.exp_add]
   suffices cexp (π * I * n ^ 2 * 2 : ℂ) = 1 by rw [mul_add, Complex.exp_add, this, mul_one]
@@ -384,51 +414,57 @@ lemma jacobiTheta₂_add_right (z τ : ℂ) : jacobiTheta₂ z (τ + 2) = jacobi
     exp_int_mul_two_pi_mul_I]
 
 /-- The two-variable Jacobi theta function is periodic in `z` with period 1. -/
-lemma jacobiTheta₂_add_left (z τ : ℂ) : jacobiTheta₂ (z + 1) τ = jacobiTheta₂ z τ := by
+lemma jacobiTheta₂_add_left (z τ : ℂ) (hτ : 0 < τ.im) :
+    jacobiTheta₂ (z + 1) τ hτ = jacobiTheta₂ z τ hτ := by
   refine tsum_congr (fun n ↦ ?_)
   simp_rw [jacobiTheta₂_term, mul_add, Complex.exp_add, mul_one, mul_comm _ (n : ℂ),
     exp_int_mul_two_pi_mul_I, mul_one]
 
 /-- The two-variable Jacobi theta function is quasi-periodic in `z` with period `τ`. -/
-lemma jacobiTheta₂_add_left' (z τ : ℂ) :
-    jacobiTheta₂ (z + τ) τ = cexp (-π * I * (τ + 2 * z)) * jacobiTheta₂ z τ := by
-  conv_rhs => rw [jacobiTheta₂, ← tsum_mul_left, ← (Equiv.addRight 1).tsum_eq]
+lemma jacobiTheta₂_add_left' (z τ : ℂ) (hτ : 0 < τ.im) :
+    jacobiTheta₂ (z + τ) τ hτ = cexp (-π * I * (τ + 2 * z)) * jacobiTheta₂ z τ hτ := by
+  conv_rhs =>
+    rw [jacobiTheta₂, ← (hasSum_jacobiTheta₂_term z hτ).summable.tsum_mul_left,
+      ← (Equiv.addRight 1).tsum_eq]
   refine tsum_congr (fun n ↦ ?_)
   simp_rw [jacobiTheta₂_term, ← Complex.exp_add, Equiv.coe_addRight, Int.cast_add]
   ring_nf
 
 /-- The two-variable Jacobi theta function is even in `z`. -/
 @[simp]
-lemma jacobiTheta₂_neg_left (z τ : ℂ) : jacobiTheta₂ (-z) τ = jacobiTheta₂ z τ := by
+lemma jacobiTheta₂_neg_left (z τ : ℂ) (hτ : 0 < τ.im) :
+    jacobiTheta₂ (-z) τ hτ = jacobiTheta₂ z τ hτ := by
   conv_lhs => rw [jacobiTheta₂, ← Equiv.tsum_eq (Equiv.neg ℤ)]
   refine tsum_congr (fun n ↦ ?_)
   simp_rw [jacobiTheta₂_term, Equiv.neg_apply, Int.cast_neg, neg_sq, mul_assoc, neg_mul_neg]
 
-lemma jacobiTheta₂_conj (z τ : ℂ) :
-    conj (jacobiTheta₂ z τ) = jacobiTheta₂ (conj z) (-conj τ) := by
-  rw [← jacobiTheta₂_neg_left, jacobiTheta₂, conj_tsum]
-  congr 2 with n
+lemma jacobiTheta₂_conj (z τ : ℂ) (hτ : 0 < τ.im) :
+    conj (jacobiTheta₂ z τ hτ) = jacobiTheta₂ (conj z) (-conj τ) (by simpa) := by
+  rw [← jacobiTheta₂_neg_left]
+  refine HasSum.unique ?_ (hasSum_jacobiTheta₂_term _ _)
+  refine ((Complex.hasSum_conj').mpr (hasSum_jacobiTheta₂_term (-z) hτ)).congr_fun fun n ↦ ?_
+  symm
   simp only [jacobiTheta₂_term, mul_neg, ← exp_conj, map_add, map_neg, map_mul, map_ofNat,
     conj_ofReal, conj_I, map_intCast, neg_mul, neg_neg, map_pow]
 
-lemma jacobiTheta₂'_add_right (z τ : ℂ) : jacobiTheta₂' z (τ + 2) = jacobiTheta₂' z τ := by
+lemma jacobiTheta₂'_add_right (z τ : ℂ) (hτ : 0 < τ.im) :
+    jacobiTheta₂' z (τ + 2) (by simpa) = jacobiTheta₂' z τ hτ := by
   refine tsum_congr (fun n ↦ ?_)
   simp_rw [jacobiTheta₂'_term, jacobiTheta₂_term, Complex.exp_add]
   suffices cexp (π * I * n ^ 2 * 2 : ℂ) = 1 by rw [mul_add, Complex.exp_add, this, mul_one]
   rw [(by push_cast; ring : (π * I * n ^ 2 * 2 : ℂ) = (n ^ 2 :) * (2 * π * I)),
     exp_int_mul_two_pi_mul_I]
 
-lemma jacobiTheta₂'_add_left (z τ : ℂ) : jacobiTheta₂' (z + 1) τ = jacobiTheta₂' z τ := by
+lemma jacobiTheta₂'_add_left (z τ : ℂ) (hτ : 0 < τ.im) :
+    jacobiTheta₂' (z + 1) τ hτ = jacobiTheta₂' z τ hτ := by
   unfold jacobiTheta₂' jacobiTheta₂'_term jacobiTheta₂_term
   refine tsum_congr (fun n ↦ ?_)
   simp only [mul_add, Complex.exp_add, mul_one, mul_comm _ (n : ℂ), exp_int_mul_two_pi_mul_I,
     mul_one]
 
-lemma jacobiTheta₂'_add_left' (z τ : ℂ) :
-    jacobiTheta₂' (z + τ) τ =
-      cexp (-π * I * (τ + 2 * z)) * (jacobiTheta₂' z τ - 2 * π * I * jacobiTheta₂ z τ) := by
-  rcases le_or_gt τ.im 0 with hτ | hτ
-  · simp_rw [jacobiTheta₂_undef _ hτ, jacobiTheta₂'_undef _ hτ, mul_zero, sub_zero, mul_zero]
+lemma jacobiTheta₂'_add_left' (z τ : ℂ) (hτ : 0 < τ.im) :
+    jacobiTheta₂' (z + τ) τ hτ =
+      cexp (-π * I * (τ + 2 * z)) * (jacobiTheta₂' z τ hτ - 2 * π * I * jacobiTheta₂ z τ hτ) := by
   have (n : ℤ) : jacobiTheta₂'_term n (z + τ) τ =
       cexp (-π * I * (τ + 2 * z)) * (jacobiTheta₂'_term (n + 1) z τ -
       2 * π * I * jacobiTheta₂_term (n + 1) z τ) := by
@@ -437,12 +473,13 @@ lemma jacobiTheta₂'_add_left' (z τ : ℂ) :
       mul_add, mul_one, add_sub_cancel_right]
     congr 2
     ring
-  rw [jacobiTheta₂', funext this, tsum_mul_left, ← (Equiv.subRight (1 : ℤ)).tsum_eq]
-  simp only [jacobiTheta₂, jacobiTheta₂', Equiv.subRight_apply, sub_add_cancel,
-    (hasSum_jacobiTheta₂'_term z hτ).summable.tsum_sub
-    ((hasSum_jacobiTheta₂_term z hτ).summable.mul_left _), tsum_mul_left]
+  have hsum := ((hasSum_jacobiTheta₂'_term z hτ).sub
+    ((hasSum_jacobiTheta₂_term z hτ).mul_left (2 * π * I))).mul_left
+      (cexp (-π * I * (τ + 2 * z)))
+  exact ((Equiv.addRight (1 : ℤ)).hasSum_iff.mpr hsum |>.congr_fun this).tsum_eq
 
-lemma jacobiTheta₂'_neg_left (z τ : ℂ) : jacobiTheta₂' (-z) τ = -jacobiTheta₂' z τ := by
+lemma jacobiTheta₂'_neg_left (z τ : ℂ) (hτ : 0 < τ.im) :
+    jacobiTheta₂' (-z) τ hτ = -jacobiTheta₂' z τ hτ := by
   rw [jacobiTheta₂', jacobiTheta₂', ← tsum_neg, ← (Equiv.neg ℤ).tsum_eq]
   congr 1 with n
   simp only [jacobiTheta₂'_term, jacobiTheta₂_term]
@@ -450,10 +487,12 @@ lemma jacobiTheta₂'_neg_left (z τ : ℂ) : jacobiTheta₂' (-z) τ = -jacobiT
   push_cast
   ring_nf
 
-lemma jacobiTheta₂'_conj (z τ : ℂ) :
-    conj (jacobiTheta₂' z τ) = jacobiTheta₂' (conj z) (-conj τ) := by
-  rw [← neg_inj, ← jacobiTheta₂'_neg_left, jacobiTheta₂', jacobiTheta₂', conj_tsum, ← tsum_neg]
-  congr 1 with n
+lemma jacobiTheta₂'_conj (z τ : ℂ) (hτ : 0 < τ.im) :
+    conj (jacobiTheta₂' z τ hτ) = jacobiTheta₂' (conj z) (-conj τ) (by simpa) := by
+  rw [← neg_inj, ← jacobiTheta₂'_neg_left]
+  refine HasSum.unique ?_ (hasSum_jacobiTheta₂'_term _ _)
+  refine (Complex.hasSum_conj'.mpr (hasSum_jacobiTheta₂'_term z hτ)).neg.congr_fun fun n ↦ ?_
+  symm
   simp_rw [jacobiTheta₂'_term, jacobiTheta₂_term, map_mul, ← Complex.exp_conj, map_add, map_mul,
     ← ofReal_intCast, ← ofReal_ofNat, map_pow, conj_ofReal, conj_I]
   ring_nf
@@ -465,8 +504,8 @@ lemma jacobiTheta₂'_conj (z τ : ℂ) :
 private lemma isUnit_of_im_pos {τ : ℂ} (hτ : 0 < τ.im) : IsUnit τ :=
   (ne_of_apply_ne im (zero_im.symm ▸ ne_of_gt hτ)).isUnit
 
-private lemma im_neg_one_div_pos {τ : ℂ} (hτ : 0 < τ.im) :
-    0 < (Checked.div (-1) τ (isUnit_of_im_pos hτ)).im := by
+lemma im_neg_one_div_pos {τ : ℂ} (hτ : 0 < τ.im) :
+    0 < (Checked.div (-1) τ (ne_of_apply_ne im (zero_im.symm ▸ ne_of_gt hτ)).isUnit).im := by
   have hu := isUnit_of_im_pos hτ
   rw [div_eq_mul_inv₀, neg_one_mul, neg_im, inv_im, neg_div₀, neg_neg]
   exact div_pos hτ (normSq_pos.mpr hu.ne_zero)
@@ -474,13 +513,13 @@ private lemma im_neg_one_div_pos {τ : ℂ} (hτ : 0 < τ.im) :
 /-- The functional equation for the Jacobi theta function on its convergence domain.
 The transformed parameter `-1 / τ` also lies in the upper half-plane. -/
 theorem jacobiTheta₂_functional_equation (z τ : ℂ) (hτ : 0 < τ.im) :
-    jacobiTheta₂ z τ =
+    jacobiTheta₂ z τ hτ =
       Checked.div 1 ((-I * τ) ^ (1 / 2 : ℂ))
         (cpow_ne_zero_iff.mpr (Or.inl (mul_ne_zero (neg_ne_zero.mpr I_ne_zero)
           (ne_of_apply_ne im (zero_im.symm ▸ ne_of_gt hτ))))).isUnit *
       cexp (Checked.div (-π * I * z ^ 2) τ (by exact isUnit_of_im_pos hτ)) *
       jacobiTheta₂ (Checked.div z τ (by exact isUnit_of_im_pos hτ))
-        (Checked.div (-1) τ (by exact isUnit_of_im_pos hτ)) := by
+        (Checked.div (-1) τ (by exact isUnit_of_im_pos hτ)) (im_neg_one_div_pos hτ) := by
   have hu := isUnit_of_im_pos hτ
   have hb : IsUnit (-I * τ) := (neg_ne_zero.mpr I_ne_zero).isUnit.mul hu
   have hh : IsUnit ((-I * τ) ^ (1 / 2 : ℂ)) :=
@@ -490,6 +529,10 @@ theorem jacobiTheta₂_functional_equation (z τ : ℂ) (hτ : 0 < τ.im) :
   simp only [jacobiTheta₂_term]
   have h2 : 0 < (-I * τ).re := by
     simpa only [neg_mul, neg_re, mul_re, I_re, zero_mul, I_im, one_mul, zero_sub, neg_neg] using hτ
+  have hgauss := Complex.summable_exp_neg_quadratic h2 (I * z)
+  have hshift := Complex.summable_exp_neg_quadratic_shift h2 (I * z)
+  have htrans := (hasSum_jacobiTheta₂_term (z / τ) (im_neg_one_div_pos hτ)).summable
+  simp only [jacobiTheta₂_term] at htrans
   calc
     _ = ∑' n : ℤ, cexp (-π * (-I * τ) * ↑n ^ 2 + 2 * π * (I * z) * ↑n) :=
       tsum_congr (fun n ↦ by ring_nf)
@@ -498,7 +541,7 @@ theorem jacobiTheta₂_functional_equation (z τ : ℂ) (hτ : 0 < τ.im) :
       exact tsum_exp_neg_quadratic h2 (I * z)
     _ = 1 / (-I * τ) ^ (1 / 2 : ℂ) * cexp (π * I * (-1 / τ) * z ^ 2) *
         ∑' n : ℤ, cexp (2 * π * I * n * (z / τ) + π * I * n ^ 2 * (-1 / τ)) := by
-      simp_rw [mul_assoc _ (cexp _), ← tsum_mul_left (a := cexp _), ← Complex.exp_add]
+      simp_rw [mul_assoc _ (cexp _), ← htrans.tsum_mul_left (a := cexp _), ← Complex.exp_add]
       congr 2 with n : 1
       congr 1
       field_simp
@@ -511,37 +554,37 @@ theorem jacobiTheta₂_functional_equation (z τ : ℂ) (hτ : 0 < τ.im) :
 
 /-- The functional equation for the derivative of Jacobi theta, on the upper half-plane. -/
 theorem jacobiTheta₂'_functional_equation (z τ : ℂ) (hτ : 0 < τ.im) :
-    jacobiTheta₂' z τ =
+    jacobiTheta₂' z τ hτ =
       Checked.div (Checked.div 1 ((-I * τ) ^ (1 / 2 : ℂ))
         (cpow_ne_zero_iff.mpr (Or.inl (mul_ne_zero (neg_ne_zero.mpr I_ne_zero)
           (ne_of_apply_ne im (zero_im.symm ▸ ne_of_gt hτ))))).isUnit *
         cexp (Checked.div (-π * I * z ^ 2) τ (by exact isUnit_of_im_pos hτ)))
         τ (by exact isUnit_of_im_pos hτ) *
       (jacobiTheta₂' (Checked.div z τ (by exact isUnit_of_im_pos hτ))
-        (Checked.div (-1) τ (by exact isUnit_of_im_pos hτ)) -
+        (Checked.div (-1) τ (by exact isUnit_of_im_pos hτ)) (im_neg_one_div_pos hτ) -
         2 * π * I * z * jacobiTheta₂ (Checked.div z τ (by exact isUnit_of_im_pos hτ))
-          (Checked.div (-1) τ (by exact isUnit_of_im_pos hτ))) := by
+          (Checked.div (-1) τ (by exact isUnit_of_im_pos hτ)) (im_neg_one_div_pos hτ)) := by
   have hu := isUnit_of_im_pos hτ
   have hh : IsUnit ((-I * τ) ^ (1 / 2 : ℂ)) :=
     (cpow_ne_zero_iff.mpr (Or.inl (mul_ne_zero (neg_ne_zero.mpr I_ne_zero) hu.ne_zero))).isUnit
   have hτ' : 0 < (-1 / τ).im := im_neg_one_div_pos hτ
-  have hj : HasDerivAt (fun w ↦ jacobiTheta₂ (w / τ) (-1 / τ))
-      ((1 / τ) * jacobiTheta₂' (z / τ) (-1 / τ)) z := by
+  have hj : HasDerivAt (fun w ↦ jacobiTheta₂ (w / τ) (-1 / τ) hτ')
+      ((1 / τ) * jacobiTheta₂' (z / τ) (-1 / τ) hτ') z := by
     have := hasDerivAt_jacobiTheta₂_fst (z / τ) hτ'
     have hd := (hasDerivAt_id z).div_const τ (hd := hu)
     simpa only [Function.comp_def, mul_comm] using!
       this.comp (h := fun w : ℂ ↦ w / τ) (coord' := id) z hd
   calc
-    _ = deriv (jacobiTheta₂ · τ) z := (hasDerivAt_jacobiTheta₂_fst z hτ).deriv.symm
+    _ = deriv (jacobiTheta₂ · τ hτ) z := (hasDerivAt_jacobiTheta₂_fst z hτ).deriv.symm
     _ = deriv (fun z ↦ 1 / (-I * τ) ^ (1 / 2 : ℂ) *
-        cexp (-π * I * z ^ 2 / τ) * jacobiTheta₂ (z / τ) (-1 / τ)) z := by
+        cexp (-π * I * z ^ 2 / τ) * jacobiTheta₂ (z / τ) (-1 / τ) hτ') z := by
       rw [funext (fun z ↦ jacobiTheta₂_functional_equation z τ hτ)]
     _ = 1 / (-I * τ) ^ (1 / 2 : ℂ) *
-        deriv (fun z ↦ cexp (-π * I * z ^ 2 / τ) * jacobiTheta₂ (z / τ) (-1 / τ)) z := by
+        deriv (fun z ↦ cexp (-π * I * z ^ 2 / τ) * jacobiTheta₂ (z / τ) (-1 / τ) hτ') z := by
       simp_rw [mul_assoc, deriv_const_mul_field]
     _ = 1 / (-I * τ) ^ (1 / 2 : ℂ) *
-        (deriv (fun z ↦ cexp (-π * I * z ^ 2 / τ)) z * jacobiTheta₂ (z / τ) (-1 / τ) +
-          cexp (-π * I * z ^ 2 / τ) * deriv (fun z ↦ jacobiTheta₂ (z / τ) (-1 / τ)) z) := by
+        (deriv (fun z ↦ cexp (-π * I * z ^ 2 / τ)) z * jacobiTheta₂ (z / τ) (-1 / τ) hτ' +
+          cexp (-π * I * z ^ 2 / τ) * deriv (fun z ↦ jacobiTheta₂ (z / τ) (-1 / τ) hτ') z) := by
       rw [deriv_fun_mul _ hj.differentiableAt]
       exact (((differentiableAt_pow 2).const_mul _).mul_const _).cexp
     _ = _ := by

@@ -43,8 +43,8 @@ lemma LSeriesSummable.add {f g : ℕ → ℂ} {s : ℂ} (hf : LSeriesSummable f 
 
 @[simp]
 lemma LSeries_add {f g : ℕ → ℂ} {s : ℂ} (hf : LSeriesSummable f s) (hg : LSeriesSummable g s) :
-    LSeries (f + g) s = LSeries f s + LSeries g s := by
-  simpa [LSeries, term_add] using hf.tsum_add hg
+    LSeries (f + g) s (hf.add hg) = LSeries f s hf + LSeries g s hg :=
+  (hf.LSeriesHasSum.add hg.LSeriesHasSum).LSeries_eq
 
 /-!
 ### Negation
@@ -71,8 +71,9 @@ lemma LSeriesSummable.neg_iff {f : ℕ → ℂ} {s : ℂ} :
   ⟨fun H ↦ neg_neg f ▸ H.neg, .neg⟩
 
 @[simp]
-lemma LSeries_neg (f : ℕ → ℂ) (s : ℂ) : LSeries (-f) s = -LSeries f s := by
-  simp [LSeries, term_neg_apply, tsum_neg]
+lemma LSeries_neg {f : ℕ → ℂ} {s : ℂ} (hf : LSeriesSummable f s) :
+    LSeries (-f) s hf.neg = -LSeries f s hf :=
+  hf.LSeriesHasSum.neg.LSeries_eq
 
 /-!
 ### Subtraction
@@ -97,8 +98,8 @@ lemma LSeriesSummable.sub {f g : ℕ → ℂ} {s : ℂ} (hf : LSeriesSummable f 
 
 @[simp]
 lemma LSeries_sub {f g : ℕ → ℂ} {s : ℂ} (hf : LSeriesSummable f s) (hg : LSeriesSummable g s) :
-    LSeries (f - g) s = LSeries f s - LSeries g s := by
-  simpa [LSeries, term_sub] using hf.tsum_sub hg
+    LSeries (f - g) s (hf.sub hg) = LSeries f s hf - LSeries g s hg :=
+  (hf.LSeriesHasSum.sub hg.LSeriesHasSum).LSeries_eq
 
 /-!
 ### Scalar multiplication
@@ -129,8 +130,9 @@ lemma LSeriesSummable.smul_iff {f : ℕ → ℂ} {c s : ℂ} (hc : c ≠ 0) :
   ⟨of_smul hc, smul c⟩
 
 @[simp]
-lemma LSeries_smul (f : ℕ → ℂ) (c s : ℂ) : LSeries (c • f) s = c * LSeries f s := by
-  simp [LSeries, term_smul_apply, tsum_mul_left]
+lemma LSeries_smul {f : ℕ → ℂ} (c : ℂ) {s : ℂ} (hf : LSeriesSummable f s) :
+    LSeries (c • f) s (hf.smul c) = c * LSeries f s hf :=
+  (hf.LSeriesHasSum.smul c).LSeries_eq
 
 /-!
 ### Sums
@@ -161,7 +163,11 @@ lemma LSeriesSummable.sum (hf : ∀ i ∈ S, LSeriesSummable (f i) s) :
 
 @[simp]
 lemma LSeries_sum (hf : ∀ i ∈ S, LSeriesSummable (f i) s) :
-    LSeries (∑ i ∈ S, f i) s = ∑ i ∈ S, LSeries (f i) s := by
-  simpa [LSeries, term_sum] using Summable.tsum_finsetSum hf
+    LSeries (∑ i ∈ S, f i) s (LSeriesSummable.sum hf) =
+      ∑ i ∈ S.attach, LSeries (f i) s (hf i i.property) := by
+  have H := LSeriesHasSum.sum (ι := ↥S) (S := S.attach) (f := fun i ↦ f i)
+    (a := fun i ↦ LSeries (f i) s (hf i i.property)) (fun i _ ↦ (hf i i.property).LSeriesHasSum)
+  rw [Finset.sum_attach S f] at H
+  exact H.LSeries_eq
 
 end sum

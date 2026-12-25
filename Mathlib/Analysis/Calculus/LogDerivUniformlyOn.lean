@@ -28,9 +28,9 @@ theorem logDeriv_tprod_eq_tsum {ι : Type*} {s : Set ℂ} (hs : IsOpen s) {x : �
     {f : ι → ℂ → ℂ} (hf : ∀ i, f i x ≠ 0) (hd : ∀ i, DifferentiableOn ℂ (f i) s)
     (hm : Summable fun i ↦ logDeriv (f i) x id
       ((hd i x hx).differentiableAt (hs.mem_nhds hx)).existsUnique_hasDerivAt (hf i).isUnit)
-    (htend : MultipliableLocallyUniformlyOn f s)
-    {hnez : IsUnit (∏' i, f i x)} {hderiv : ∃! d, HasDerivAt (∏' i, f i ·) d x} :
-    logDeriv (∏' i, f i ·) x id hderiv hnez = ∑' i, logDeriv (f i) x id
+    {g : ℂ → ℂ} (htend : HasProdLocallyUniformlyOn f g s)
+    {hnez : IsUnit (g x)} {hderiv : ∃! d, HasDerivAt g d x} :
+    logDeriv g x id hderiv hnez = ∑' i, logDeriv (f i) x id
       ((hd i x hx).differentiableAt (hs.mem_nhds hx)).existsUnique_hasDerivAt (hf i).isUnit := by
   rw [Eq.comm, ← hm.hasSum_iff]
   have hdiff (b : Finset ι) : DifferentiableOn ℂ (fun y ↦ ∏ i ∈ b, f i y) s := by
@@ -40,7 +40,7 @@ theorem logDeriv_tprod_eq_tsum {ι : Type*} {s : Set ℂ} (hs : IsOpen s) {x : �
     ⟨b, (hdiff b x hx).differentiableAt (hs.mem_nhds hx),
       (Finset.prod_ne_zero_iff.mpr fun i _ ↦ hf i).isUnit⟩
   have hq : Tendsto q atTop (comap Subtype.val atTop) := tendsto_comap_iff.mpr tendsto_id
-  refine ((logDeriv_tendsto hs hx htend.hasProdLocallyUniformlyOn (.of_forall hdiff)
+  refine ((logDeriv_tendsto hs hx htend (.of_forall hdiff)
     (hgd := hderiv) (hg := hnez)).comp hq).congr fun b ↦ ?_
   change logDeriv (fun y ↦ ∏ i ∈ b, f i y) x id _ _ = _
   refine (logDeriv_fun_prod (s := b) (f := f) (x := x) (fun i _ ↦ hf i)

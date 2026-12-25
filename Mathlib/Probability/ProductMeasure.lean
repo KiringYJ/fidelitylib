@@ -299,11 +299,8 @@ theorem isProjectiveLimit_infinitePiNat :
     Measure.comp_congr <| ae_of_all ν fun x ↦
       congrArg (fun η : Kernel (Π i : Iic 0, X i) (Π i : Iic n, X i) ↦ η x)
         hkernel
-  have hcompProd : ξ ∘ₘ ν = ν ⊗ₘ const (Π i : Iic 0, X i) ρ := by
-    change (Kernel.id ×ₖ const (Π i : Iic 0, X i) ρ) ∘ₘ ν = _
-    exact (Measure.compProd_eq_comp_prod
-      (α := Π i : Iic 0, X i) (β := Π i : Ioc 0 n, X i)
-      ν (const (Π i : Iic 0, X i) ρ)).symm
+  have hcompProd :=
+    (Measure.compProd_eq_comp_prod ν (const (Π i : Iic 0, X i) ρ)).symm
   have hprod : ν ⊗ₘ const (Π i : Iic 0, X i) ρ = ν.prod ρ := by
     rw [Measure.compProd_const, Measure.prod_eq_productBySections ν ρ]
   have hprodMap : (ν ⊗ₘ const (Π i : Iic 0, X i) ρ).map (IicProdIoc 0 n) =
@@ -535,7 +532,8 @@ theorem infinitePi_map_restrict' {I : Set ι} :
 
 lemma infinitePi_pi_of_countable {s : Set ι} (hs : Countable s) {t : (i : ι) → Set (X i)}
     (mt : ∀ i ∈ s, MeasurableSet (t i)) :
-    infinitePi μ (Set.pi s t) = ∏' i : s, μ i (t i) := by
+    infinitePi μ (Set.pi s t) = tprod (fun i : s ↦ μ i (t i)) _
+      (ENNReal.multipliable_of_le_one fun _ ↦ prob_le_one).hasUniqueProd := by
   wlog s_ne : Nonempty s
   · simp [Set.not_nonempty_iff_eq_empty'.mp s_ne]
   apply tendsto_nhds_unique (f := fun s' : Finset s ↦ ∏ i ∈ s', μ i (t i)) (l := atTop)
@@ -557,19 +555,20 @@ lemma infinitePi_pi_of_countable {s : Set ι} (hs : Countable s) {t : (i : ι) �
     · intro _ _ h
       simpa using Set.pi_mono' (by simp) (Set.image_mono h)
     · exact ⟨{Nonempty.some s_ne}, by simp⟩
-  · rw [ENNReal.tprod_eq_iInf_prod (by simp [prob_le_one])]
-    exact tendsto_atTop_iInf (prod_anti_set_of_le_one (by simp [prob_le_one]))
+  · exact (ENNReal.multipliable_of_le_one (f := fun i : s ↦ μ i (t i))
+      fun _ ↦ prob_le_one).hasProd
 
 lemma infinitePi_pi_univ [Countable ι] {t : (i : ι) → Set (X i)}
     (mt : ∀ i : ι, MeasurableSet (t i)) :
-    infinitePi μ (Set.univ.pi t) = ∏' i, μ i (t i) := by
-  rw [infinitePi_pi_of_countable, tprod_univ (f := fun i ↦ μ i (t i))]
-  · simpa [Set.countable_univ_iff]
-  · measurability
+    infinitePi μ (Set.univ.pi t) = tprod (fun i ↦ μ i (t i)) _
+      (ENNReal.multipliable_of_le_one fun _ ↦ prob_le_one).hasUniqueProd :=
+  (infinitePi_pi_of_countable μ (Set.to_countable _) (fun i _ ↦ mt i)).trans
+    (tprod_univ (fun i ↦ μ i (t i)))
 
 @[simp]
 lemma infinitePi_singleton [Countable ι] [∀ i, MeasurableSingletonClass (X i)]
-    (f : ∀ i, X i) : infinitePi μ {f} = ∏' i, μ i {f i} := by
+    (f : ∀ i, X i) : infinitePi μ {f} = tprod (fun i ↦ μ i {f i}) _
+      (ENNReal.multipliable_of_le_one fun _ ↦ prob_le_one).hasUniqueProd := by
   rw [← Set.univ_pi_singleton, infinitePi_pi_univ _ (by measurability)]
 
 lemma infinitePi_singleton_of_fintype [Fintype ι] [∀ i, MeasurableSingletonClass (X i)]

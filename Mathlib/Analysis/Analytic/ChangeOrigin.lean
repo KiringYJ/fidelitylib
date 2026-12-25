@@ -110,14 +110,16 @@ theorem nnnorm_changeOriginSeries_le_tsum (k l : ℕ) :
 theorem nnnorm_changeOriginSeries_apply_le_tsum (k l : ℕ) (x : E) :
     ‖p.changeOriginSeries k l fun _ => x‖₊ ≤
       ∑' _ : { s : Finset (Fin (k + l)) // s.card = l }, ‖p (k + l)‖₊ * ‖x‖₊ ^ l := by
-  rw [NNReal.tsum_mul_right, ← Fin.prod_const]
+  rw [NNReal.tsum_mul_right _ _ Summable.of_finite, ← Fin.prod_const]
   exact (p.changeOriginSeries k l).le_of_opNNNorm_le (p.nnnorm_changeOriginSeries_le_tsum _ _) _
 
 /-- Changing the origin of a formal multilinear series `p`, so that
 `p.sum (x+y) = (p.changeOrigin x).sum y` when this makes sense.
 -/
-def changeOrigin (x : E) : FormalMultilinearSeries 𝕜 E F :=
-  fun k => (p.changeOriginSeries k).sum x
+def changeOrigin (x : E)
+    (hx : ∀ k, Summable fun l ↦ p.changeOriginSeries k l fun _ ↦ x) :
+    FormalMultilinearSeries 𝕜 E F :=
+  fun k => (p.changeOriginSeries k).sum x (hx k).hasUniqueSum
 
 /-- An auxiliary equivalence useful in the proofs about
 `FormalMultilinearSeries.changeOriginSeries`: the set of triples `(k, l, s)`, where `s` is a
@@ -186,13 +188,14 @@ theorem changeOriginSeries_summable_aux₂ (hr : (r : ℝ≥0∞) < p.radius) (k
       ‖p (k + s.1)‖₊ * r ^ s.1 := by
   rcases ENNReal.lt_iff_exists_add_pos_lt.1 hr with ⟨r', h0, hr'⟩
   simpa only [mul_inv_cancel_right₀ (hb := (pow_pos h0 k).ne'.isUnit)] using
-    ((NNReal.summable_sigma.1 (p.changeOriginSeries_summable_aux₁ hr')).1 k).mul_right (r' ^ k)⁻¹
+    ((NNReal.summable_sigma.1 (p.changeOriginSeries_summable_aux₁ hr')).choose k).mul_right
+      (r' ^ k)⁻¹
 
 theorem changeOriginSeries_summable_aux₃ {r : ℝ≥0} (hr : ↑r < p.radius) (k : ℕ) :
     Summable fun l : ℕ => ‖p.changeOriginSeries k l‖₊ * r ^ l := by
   refine NNReal.summable_of_le
-    (fun n => ?_) (NNReal.summable_sigma.1 <| p.changeOriginSeries_summable_aux₂ hr k).2
-  simp only [NNReal.tsum_mul_right]
+    (fun n => ?_) (NNReal.summable_sigma.1 <| p.changeOriginSeries_summable_aux₂ hr k).choose_spec
+  simp only [NNReal.tsum_mul_right _ _ Summable.of_finite]
   gcongr
   apply p.nnnorm_changeOriginSeries_le_tsum
 
@@ -200,29 +203,38 @@ theorem le_changeOriginSeries_radius (k : ℕ) : p.radius ≤ (p.changeOriginSer
   ENNReal.le_of_forall_nnreal_lt fun _r hr =>
     le_radius_of_summable_nnnorm _ (p.changeOriginSeries_summable_aux₃ hr k)
 
-theorem nnnorm_changeOrigin_le (k : ℕ) (h : (‖x‖₊ : ℝ≥0∞) < p.radius) :
-    ‖p.changeOrigin x k‖₊ ≤
-      ∑' s : Σ l : ℕ, { s : Finset (Fin (k + l)) // s.card = l }, ‖p (k + s.1)‖₊ * ‖x‖₊ ^ s.1 := by
-  refine tsum_of_nnnorm_bounded ?_ fun l => p.nnnorm_changeOriginSeries_apply_le_tsum k l x
+theorem summable_changeOrigin [CompleteSpace F] (h : ‖x‖ₑ < p.radius) (k : ℕ) :
+    Summable fun l ↦ p.changeOriginSeries k l fun _ ↦ x :=
+  (p.changeOriginSeries k).summable (mem_eball_zero_iff.2
+    (h.trans_le (p.le_changeOriginSeries_radius k)))
+
+theorem nnnorm_changeOrigin_le
+    (hx : ∀ k, Summable fun l ↦ p.changeOriginSeries k l fun _ ↦ x)
+    (k : ℕ) (h : (‖x‖₊ : ℝ≥0∞) < p.radius) :
+    ‖p.changeOrigin x hx k‖₊ ≤
+      tsum _ _ (p.changeOriginSeries_summable_aux₂ h k).hasUniqueSum := by
+  refine tsum_of_nnnorm_bounded ?_ (fun l => p.nnnorm_changeOriginSeries_apply_le_tsum k l x)
+    (hx k).hasUniqueSum
   have := p.changeOriginSeries_summable_aux₂ h k
   refine HasSum.sigma this.hasSum fun l => ?_
-  exact ((NNReal.summable_sigma.1 this).1 l).hasSum
+  exact ((NNReal.summable_sigma.1 this).choose l).hasSum
 
 /-- Changing the center to `x` gives a convergence radius of at least
 `ENNReal.monus p.radius ‖x‖₊`, the radius obtained from the triangle inequality. -/
-theorem changeOrigin_radius : ENNReal.monus p.radius ‖x‖₊ ≤ (p.changeOrigin x).radius := by
+theorem changeOrigin_radius (hx : ∀ k, Summable fun l ↦ p.changeOriginSeries k l fun _ ↦ x) :
+    ENNReal.monus p.radius ‖x‖₊ ≤ (p.changeOrigin x hx).radius := by
   refine ENNReal.le_of_forall_pos_nnreal_lt fun r _h0 hr => ?_
   rw [ENNReal.lt_monus_iff_add_lt_right, add_comm] at hr
   have hr' : (‖x‖₊ : ℝ≥0∞) < p.radius := (le_add_right le_rfl).trans_lt hr
   apply le_radius_of_summable_nnnorm
   have (k : ℕ) :
-      ‖p.changeOrigin x k‖₊ * r ^ k ≤
-        (∑' s : Σ l : ℕ, { s : Finset (Fin (k + l)) // s.card = l }, ‖p (k + s.1)‖₊ * ‖x‖₊ ^ s.1) *
+      ‖p.changeOrigin x hx k‖₊ * r ^ k ≤
+        (tsum _ _ (p.changeOriginSeries_summable_aux₂ hr' k).hasUniqueSum) *
           r ^ k := by
-    gcongr; exact p.nnnorm_changeOrigin_le k hr'
+    gcongr; exact p.nnnorm_changeOrigin_le hx k hr'
   refine NNReal.summable_of_le this ?_
-  simpa only [← NNReal.tsum_mul_right] using
-    (NNReal.summable_sigma.1 (p.changeOriginSeries_summable_aux₁ hr)).2
+  simpa only [← NNReal.tsum_mul_right _ _ (p.changeOriginSeries_summable_aux₂ hr' _)] using
+    (NNReal.summable_sigma.1 (p.changeOriginSeries_summable_aux₁ hr)).choose_spec
 
 /-- `derivSeries p` is a power series for `fderiv 𝕜 f` if `p` is a power series for `f`,
 see `HasFPowerSeriesOnBall.fderiv`. -/
@@ -249,21 +261,27 @@ end
 variable [CompleteSpace F] (p : FormalMultilinearSeries 𝕜 E F) {x y : E}
 
 theorem hasFPowerSeriesOnBall_changeOrigin (k : ℕ) (hr : 0 < p.radius) :
-    HasFPowerSeriesOnBall (fun x => p.changeOrigin x k) (p.changeOriginSeries k) 0 p.radius :=
-  have := p.le_changeOriginSeries_radius k
-  ((p.changeOriginSeries k).hasFPowerSeriesOnBall (hr.trans_le this)).mono hr this
+    ∃ g : E → (E [×k]→L[𝕜] F), HasFPowerSeriesOnBall g (p.changeOriginSeries k) 0 p.radius := by
+  have h := p.le_changeOriginSeries_radius k
+  obtain ⟨g, hg⟩ := (p.changeOriginSeries k).exists_hasFPowerSeriesOnBall (hr.trans_le h)
+  exact ⟨g, hg.mono hr h⟩
 
-/-- Summing the series `p.changeOrigin x` at a point `y` gives back `p (x + y)`. -/
+theorem summable_changeOrigin_add (h : (‖x‖₊ + ‖y‖₊ : ℝ≥0∞) < p.radius) :
+    Summable fun k ↦ p.changeOrigin x (p.summable_changeOrigin
+      ((le_add_right le_rfl).trans_lt h)) k fun _ ↦ y := by
+  apply FormalMultilinearSeries.summable
+  refine mem_eball_zero_iff.2 (lt_of_lt_of_le ?_ (p.changeOrigin_radius _))
+  rwa [ENNReal.lt_monus_iff_add_lt_right, add_comm]
+
+/-- Summing the series at the new origin gives the original value at `x + y`. -/
 theorem changeOrigin_eval (h : (‖x‖₊ + ‖y‖₊ : ℝ≥0∞) < p.radius) :
-    (p.changeOrigin x).sum y = p.sum (x + y) := by
-  have x_mem_ball : x ∈ Metric.eball (0 : E) p.radius :=
-    mem_eball_zero_iff.2 ((le_add_right le_rfl).trans_lt h)
-  have y_mem_ball : y ∈ Metric.eball (0 : E) (p.changeOrigin x).radius := by
-    refine mem_eball_zero_iff.2 (lt_of_lt_of_le ?_ p.changeOrigin_radius)
-    rwa [ENNReal.lt_monus_iff_add_lt_right, add_comm]
-  have x_add_y_mem_ball : x + y ∈ Metric.eball (0 : E) p.radius := by
-    refine mem_eball_zero_iff.2 (lt_of_le_of_lt ?_ h)
-    exact mod_cast nnnorm_add_le x y
+    (p.changeOrigin x (p.summable_changeOrigin ((le_add_right le_rfl).trans_lt h))).sum y
+      (p.summable_changeOrigin_add h).hasUniqueSum =
+    p.sum (x + y)
+      (p.summable (mem_eball_zero_iff.2 ((enorm_add_le _ _).trans_lt h))).hasUniqueSum := by
+  have hx : ‖x‖ₑ < p.radius := (le_add_right le_rfl).trans_lt h
+  have x_add_y_mem_ball : x + y ∈ Metric.eball (0 : E) p.radius :=
+    mem_eball_zero_iff.2 ((enorm_add_le _ _).trans_lt h)
   set f : (Σ k l : ℕ, { s : Finset (Fin (k + l)) // s.card = l }) → F := fun s =>
     p.changeOriginSeriesTerm s.1 s.2.1 s.2.2 s.2.2.2 (fun _ => x) fun _ => y
   have hsf : Summable f := by
@@ -271,18 +289,17 @@ theorem changeOrigin_eval (h : (‖x‖₊ + ‖y‖₊ : ℝ≥0∞) < p.radius
     rintro ⟨k, l, s, hs⟩
     dsimp only [Subtype.coe_mk]
     exact p.nnnorm_changeOriginSeriesTerm_apply_le _ _ _ _ _ _
-  have hf : HasSum f ((p.changeOrigin x).sum y) := by
-    refine HasSum.sigma_of_hasSum ((p.changeOrigin x).summable y_mem_ball).hasSum (fun k => ?_) hsf
+  have hf : HasSum f ((p.changeOrigin x (p.summable_changeOrigin hx)).sum y
+      (p.summable_changeOrigin_add h).hasUniqueSum) := by
+    refine HasSum.sigma_of_hasSum (p.summable_changeOrigin_add h).hasSum (fun k => ?_) hsf
     · dsimp +instances only [f]
       refine ContinuousMultilinearMap.hasSum_eval ?_ _
-      have := (p.hasFPowerSeriesOnBall_changeOrigin k h.pos).hasSum (y := x)
-        (by simpa only [id_eq, sub_zero] using x_mem_ball)
-      simp only [id_eq, sub_zero] at this
+      have := (p.summable_changeOrigin hx k).hasSum
       refine HasSum.sigma_of_hasSum this (fun l => ?_) ?_
       · simp only [changeOriginSeries, sum_apply]
         apply hasSum_fintype
       · refine .of_nnnorm_bounded
-          (p.changeOriginSeries_summable_aux₂ (mem_eball_zero_iff.1 x_mem_ball) k)
+          (p.changeOriginSeries_summable_aux₂ hx k)
             fun s => ?_
         refine (ContinuousMultilinearMap.le_opNNNorm _ _).trans_eq ?_
         simp
@@ -295,8 +312,11 @@ theorem changeOrigin_eval (h : (‖x‖₊ + ‖y‖₊ : ℝ≥0∞) < p.radius
 
 /-- Power series terms are analytic as we vary the origin -/
 theorem analyticAt_changeOrigin (p : FormalMultilinearSeries 𝕜 E F) (rp : p.radius > 0) (n : ℕ) :
-    AnalyticAt 𝕜 (fun x ↦ p.changeOrigin x n) 0 :=
-  (FormalMultilinearSeries.hasFPowerSeriesOnBall_changeOrigin p n rp).analyticAt
+    ∃ g : E → (E [×n]→L[𝕜] F), AnalyticAt 𝕜 g 0 ∧
+      ∀ x (hx : ‖x‖ₑ < p.radius), g x = p.changeOrigin x (p.summable_changeOrigin hx) n := by
+  obtain ⟨g, hg⟩ := p.hasFPowerSeriesOnBall_changeOrigin n rp
+  refine ⟨g, hg.analyticAt, fun x hx ↦ ?_⟩
+  simpa only [zero_add, changeOrigin] using hg.sum (mem_eball_zero_iff.2 hx)
 
 end FormalMultilinearSeries
 
@@ -311,9 +331,10 @@ it also admits a power series on any subball of this ball (even with a different
 it belongs to `s`), given by `p.changeOrigin`. -/
 theorem HasFPowerSeriesWithinOnBall.changeOrigin (hf : HasFPowerSeriesWithinOnBall f p s x r)
     (h : ‖y‖ₑ < r) (hy : x + y ∈ insert x s) :
-    HasFPowerSeriesWithinOnBall f (p.changeOrigin y) s (x + y) (ENNReal.monus r ‖y‖ₑ) where
+    HasFPowerSeriesWithinOnBall f (p.changeOrigin y (p.summable_changeOrigin (h.trans_le hf.r_le)))
+      s (x + y) (ENNReal.monus r ‖y‖ₑ) where
   r_le := by
-    apply le_trans _ p.changeOrigin_radius
+    apply le_trans _ (p.changeOrigin_radius _)
     exact ENNReal.monus_le_monus hf.r_le le_rfl
   r_pos := by simp [h]
   hasSum {z} h'z hz := by
@@ -323,23 +344,19 @@ theorem HasFPowerSeriesWithinOnBall.changeOrigin (hf : HasFPowerSeriesWithinOnBa
     have hzmem : z ∈ insert x s :=
       (insert_subset_iff.2 ⟨hy, subset_insert x s⟩) h'z
     have hdist : z - x = y + (z - (x + y)) := by abel
-    have hsum : f z = (p.changeOrigin y).sum (z - (x + y)) := by
-      rw [p.changeOrigin_eval (hz'.trans_le hf.r_le)]
-      have hbase := hf.sum (y := z - x) (by simpa only [add_sub_cancel] using hzmem)
-        (mem_eball_zero_iff.2 (hdist ▸ (enorm_add_le _ _).trans_lt hz'))
-      simp only [add_sub_cancel] at hbase
-      simpa only [hdist] using hbase
-    rw [hsum]
-    apply (p.changeOrigin y).hasSum
-    refine Metric.eball_subset_eball (le_trans ?_ p.changeOrigin_radius) hz
-    exact ENNReal.monus_le_monus hf.r_le le_rfl
+    have hbase := hf.hasSum (y := z) hzmem
+      (mem_eball_zero_iff.2 (hdist ▸ (enorm_add_le _ _).trans_lt hz'))
+    simp only [id_eq, hdist] at hbase
+    refine (p.summable_changeOrigin_add (hz'.trans_le hf.r_le)).hasSum_iff.mpr ?_
+    exact (p.changeOrigin_eval (hz'.trans_le hf.r_le)).trans hbase.tsum_eq
 
 /-- If a function admits a power series expansion `p` on a ball `B (x, r)`, then it also admits a
 power series on any subball of this ball (even with a different center), given by `p.changeOrigin`.
 -/
 theorem HasFPowerSeriesOnBall.changeOrigin (hf : HasFPowerSeriesOnBall f p x r)
     (h : (‖y‖₊ : ℝ≥0∞) < r) :
-    HasFPowerSeriesOnBall f (p.changeOrigin y) (x + y) (ENNReal.monus r ‖y‖₊) := by
+    HasFPowerSeriesOnBall f (p.changeOrigin y (p.summable_changeOrigin (h.trans_le hf.r_le)))
+      (x + y) (ENNReal.monus r ‖y‖₊) := by
   rw [← hasFPowerSeriesWithinOnBall_univ] at hf ⊢
   exact hf.changeOrigin h (by simp)
 
@@ -392,10 +409,11 @@ theorem AnalyticAt.exists_ball_analyticOnNhd (h : AnalyticAt 𝕜 f x) :
   Metric.isOpen_iff.mp (isOpen_analyticAt _ _) _ h
 
 /-- Sum of series is analytic on its ball of convergence. -/
-protected theorem FormalMultilinearSeries.analyticOnNhd :
-    AnalyticOnNhd 𝕜 p.sum (Metric.eball 0 p.radius) := by
+protected theorem FormalMultilinearSeries.analyticOnNhd
+    (hf : ∀ y ∈ Metric.eball (0 : E) p.radius, HasSum (fun n ↦ p n fun _ ↦ y) (f y)) :
+    AnalyticOnNhd 𝕜 f (Metric.eball 0 p.radius) := by
   by_cases hr : p.radius = 0
   · simp [hr]
-  exact (FormalMultilinearSeries.hasFPowerSeriesOnBall _ (pos_of_ne_zero hr)).analyticOnNhd
+  exact (p.hasFPowerSeriesOnBall (pos_of_ne_zero hr) hf).analyticOnNhd
 
 end

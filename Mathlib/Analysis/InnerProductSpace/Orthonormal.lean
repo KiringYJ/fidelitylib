@@ -452,12 +452,6 @@ theorem Orthonormal.sum_inner_products_le {s : Finset ι} (hv : Orthonormal 𝕜
     add_sub_cancel_right, sub_right_inj]
   simp only [map_sum, ← inner_conj_symm x, ← h₃]
 
-/-- Bessel's inequality. -/
-theorem Orthonormal.tsum_inner_products_le (hv : Orthonormal 𝕜 v) :
-    ∑' i, ‖⟪v i, x⟫‖ ^ 2 ≤ ‖x‖ ^ 2 := by
-  refine tsum_le_of_sum_le' ?_ fun s => hv.sum_inner_products_le x
-  simp only [norm_nonneg, pow_nonneg]
-
 /-- The sum defined in Bessel's inequality is summable. -/
 theorem Orthonormal.inner_products_summable (hv : Orthonormal 𝕜 v) :
     Summable fun i => ‖⟪v i, x⟫‖ ^ 2 := by
@@ -469,5 +463,10 @@ theorem Orthonormal.inner_products_summable (hv : Orthonormal 𝕜 v) :
     use ‖x‖ ^ 2
     rintro y ⟨s, rfl⟩
     exact hv.sum_inner_products_le x
+
+/-- Bessel's inequality. -/
+theorem Orthonormal.tsum_inner_products_le (hv : Orthonormal 𝕜 v) :
+    tsum _ _ (hv.inner_products_summable x).hasUniqueSum ≤ ‖x‖ ^ 2 :=
+  (hv.inner_products_summable x).tsum_le_of_sum_le fun _ ↦ hv.sum_inner_products_le x
 
 end BesselsInequality

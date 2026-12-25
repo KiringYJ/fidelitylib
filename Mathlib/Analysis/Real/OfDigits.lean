@@ -6,7 +6,6 @@ Authors: Vasilii Nesterov
 module
 
 public import Mathlib.Data.Nat.Monus.Lemmas
-public import Mathlib.Analysis.Normed.Group.FunctionSeries
 public import Mathlib.Analysis.SpecificLimits.Normed
 public import Mathlib.Tactic.Rify
 public import Mathlib.Tactic.Qify
@@ -68,35 +67,32 @@ theorem summable_ofDigitsTerm {b : ℕ} {digits : ℕ → Fin b} :
 /-- `ofDigits d` is the real number `0.d₀d₁d₂...` in base `b`.
 We allow repeating representations like `0.999...` here. -/
 noncomputable def ofDigits {b : ℕ} (digits : ℕ → Fin b) : ℝ :=
-  ∑' n, ofDigitsTerm digits n
+  tsum (ofDigitsTerm digits) _ summable_ofDigitsTerm.hasUniqueSum
 
 theorem ofDigits_nonneg {b : ℕ} (digits : ℕ → Fin b) : 0 ≤ ofDigits digits := by
-  simp only [ofDigits]
-  exact tsum_nonneg fun _ ↦ ofDigitsTerm_nonneg
+  exact summable_ofDigitsTerm.hasSum.nonneg fun _ ↦ ofDigitsTerm_nonneg
 
 theorem ofDigits_le_one {b : ℕ} (digits : ℕ → Fin b) : ofDigits digits ≤ 1 := by
   have hb0 : 0 < (b : ℝ) := by exact_mod_cast b_pos digits
   obtain rfl | hb := (Nat.one_le_of_lt (b_pos digits)).eq_or_lt
   · simp [ofDigits, ofDigitsTerm]
   rify at hb
-  convert! Summable.tsum_mono summable_ofDigitsTerm _ (fun _ ↦ ofDigitsTerm_le)
-  · simp_rw [← inv_pow₀ (ha := hb0.ne'.isUnit), pow_succ', ← mul_assoc]
-    rw [tsum_mul_left, tsum_geometric_of_lt_one (by positivity) (by simp [inv_lt_one_iff₀, hb])]
-    have := sub_pos.mpr hb
-    field_simp
-  · simp_rw [← inv_pow₀ (ha := hb0.ne'.isUnit), pow_succ', ← mul_assoc]
-    refine Summable.mul_left _ (summable_geometric_of_lt_one (by positivity) ?_)
-    simp [inv_lt_one_iff₀, hb]
+  refine hasSum_le (fun _ ↦ ofDigitsTerm_le) summable_ofDigitsTerm.hasSum ?_
+  simp_rw [← inv_pow₀ (ha := hb0.ne'.isUnit), pow_succ', ← mul_assoc]
+  have hg := hasSum_geometric_of_lt_one (r := (b : ℝ)⁻¹) (by positivity)
+    (by simp [inv_lt_one_iff₀, hb])
+  convert! hg.mul_left (((b : ℝ) - 1) * (b : ℝ)⁻¹) using 1
+  have := sub_pos.mpr hb
+  field_simp
 
 theorem ofDigits_eq_sum_add_ofDigits {b : ℕ} (a : ℕ → Fin b) (n : ℕ) :
     ofDigits a = (∑ i ∈ Finset.range n, ofDigitsTerm a i) +
       Checked.inv ((b : ℝ) ^ n) ((Nat.cast_ne_zero.mpr (Fin.pos (a 0)).ne').isUnit.pow _) *
         ofDigits (fun i ↦ a (i + n)) := by
-  simp only [ofDigits]
-  rw [← Summable.sum_add_tsum_nat_add n summable_ofDigitsTerm,
-    ← Summable.tsum_mul_left _ summable_ofDigitsTerm]
-  congr
-  ext i
+  have ht := (summable_ofDigitsTerm (digits := fun i ↦ a (i + n))).hasSum.mul_left
+    (Checked.inv ((b : ℝ) ^ n) ((Nat.cast_ne_zero.mpr (Fin.pos (a 0)).ne').isUnit.pow _))
+  rw [add_comm]
+  refine HasSum.tsum_eq ((hasSum_nat_add_iff n).mp (ht.congr_fun fun i ↦ ?_))
   have hb0 : 0 < (b : ℝ) := by exact_mod_cast b_pos a
   simp only [ofDigitsTerm, pow_succ, pow_add, mul_inv₀]
   ring
@@ -165,10 +161,7 @@ theorem hasSum_ofDigitsTerm_digits (x : ℝ) {b : ℕ} [NeZero b] (hb : 1 < b) (
 
 theorem ofDigits_digits {b : ℕ} [NeZero b] {x : ℝ} (hb : 1 < b) (hx : x ∈ Set.Ico 0 1) :
     ofDigits (digits x b) = x := by
-  simp only [ofDigits]
-  rw [← Summable.hasSum_iff]
-  · exact hasSum_ofDigitsTerm_digits x hb hx
-  · exact summable_ofDigitsTerm
+  exact (hasSum_ofDigitsTerm_digits x hb hx).tsum_eq
 
 /-- A generalization of the identity `0.(9) = 1` to arbitrary positional numeral systems. -/
 theorem ofDigits_const_last_eq_one (b : ℕ) [NeZero b] :
@@ -179,10 +172,12 @@ theorem ofDigits_const_last_eq_one (b : ℕ) [NeZero b] :
   let r : ℝ := Checked.inv ((b + 1 : ℕ) : ℝ) hu
   have hr0 : 0 ≤ r := inv_nonneg_of_nonneg (by positivity)
   have hr1 : r < 1 := inv_lt_one_of_one_lt₀ hb
-  simp only [ofDigits, ofDigitsTerm, ← inv_pow₀ (ha := hu), Fin.val_last]
-  change (∑' n : ℕ, (b : ℝ) * r ^ (n + 1)) = 1
-  simp_rw [pow_succ', ← mul_assoc]
-  rw [tsum_mul_left, tsum_geometric_of_lt_one hr0 hr1]
+  have hg := (hasSum_geometric_of_lt_one hr0 hr1).mul_left ((b : ℝ) * r)
+  have hs : HasSum (ofDigitsTerm (fun _ ↦ Fin.last b)) ((b : ℝ) * r * (1 - r)⁻¹) := by
+    refine hg.congr_fun fun n ↦ ?_
+    simp only [ofDigitsTerm, ← inv_pow₀ (ha := hu), Fin.val_last, r]
+    rw [pow_succ', mul_assoc]
+  rw [ofDigits, hs.tsum_eq]
   dsimp only [r]
   push_cast
   have hb0 : (b : ℝ) ≠ 0 := by exact_mod_cast NeZero.ne b
@@ -212,21 +207,19 @@ theorem continuous_ofDigits {b : ℕ} : Continuous (@ofDigits b) := by
   | 0 => fun_prop
   | 1 => fun_prop
   | n + 2 =>
-    obtain ⟨hb0, hb⟩ : 0 < n + 2 ∧ 1 < n + 2 := by grind
-    generalize n + 2 = b at hb
-    rify at hb0 hb
-    refine continuous_tsum (u := fun i ↦ (b : ℝ)⁻¹ ^ i) ?_ ?_ fun n x ↦ ?_
-    · simp only [ofDigitsTerm]
-      fun_prop
-    · exact summable_geometric_of_lt_one (by positivity) (inv_lt_one_of_one_lt₀ hb)
-    · simp only [norm_eq_abs, abs_of_nonneg ofDigitsTerm_nonneg, inv_pow₀]
-      apply ofDigitsTerm_le.trans
-      calc
-        _ ≤ b * ((b : ℝ) ^ (n + 1))⁻¹ := by
-          gcongr
-          linarith
-        _ = _ := by
-          have hb0 : 0 < (b : ℝ) := zero_lt_one.trans hb
-          simp only [pow_succ', mul_inv₀, mul_inv_cancel_left₀]
+    have hb : (1 : ℝ) < ((n + 2 : ℕ) : ℝ) := by
+      exact_mod_cast (show 1 < n + 2 by omega)
+    have h := tendsto_pow_atTop_nhds_zero_of_lt_one (by positivity)
+      (inv_lt_one_of_one_lt₀ hb)
+    refine continuous_iff_continuousAt.mpr fun x ↦ Metric.continuousAt_iff'.mpr fun ε hε ↦ ?_
+    obtain ⟨k, hk⟩ := (h.eventually (gt_mem_nhds hε)).exists
+    have hd (i : ℕ) : ∀ᶠ y in nhds x, y i = x i :=
+      (continuous_apply i).continuousAt.eventually
+        (isOpen_discrete ({x i} : Set (Fin (n + 2))) |>.eventually_mem (Set.mem_singleton _))
+    filter_upwards [(Filter.eventually_all_finset (Finset.range k)).mpr fun i _ ↦ hd i] with y hy
+    rw [Real.dist_eq]
+    apply (abs_ofDigits_sub_ofDigits_le (n := k)
+      (fun i hi ↦ hy i (Finset.mem_range.mpr hi))).trans_lt
+    rwa [← inv_pow₀ (ha := (zero_lt_one.trans hb).ne'.isUnit)]
 
 end Real

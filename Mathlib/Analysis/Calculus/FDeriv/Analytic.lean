@@ -212,7 +212,8 @@ theorem AnalyticOnNhd.differentiableOn (h : AnalyticOnNhd 𝕜 f s) : Differenti
 theorem HasFPowerSeriesWithinOnBall.hasFDerivWithinAt [CompleteSpace F]
     (h : HasFPowerSeriesWithinOnBall f p s x r)
     {y : E} (hy : (‖y‖₊ : ℝ≥0∞) < r) (h'y : x + y ∈ insert x s) :
-    HasFDerivWithinAt f (continuousMultilinearCurryFin1 𝕜 E F (p.changeOrigin y 1))
+    HasFDerivWithinAt f (continuousMultilinearCurryFin1 𝕜 E F
+      (p.changeOrigin y (p.summable_changeOrigin (hy.trans_le h.r_le)) 1))
       (insert x s) (x + y) := by
   rcases eq_or_ne y 0 with rfl | h''y
   · convert! (h.changeOrigin hy h'y).hasFPowerSeriesWithinAt.hasFDerivWithinAt
@@ -225,60 +226,73 @@ theorem HasFPowerSeriesWithinOnBall.hasFDerivWithinAt [CompleteSpace F]
 
 theorem HasFPowerSeriesOnBall.hasFDerivAt [CompleteSpace F] (h : HasFPowerSeriesOnBall f p x r)
     {y : E} (hy : (‖y‖₊ : ℝ≥0∞) < r) :
-    HasFDerivAt f (continuousMultilinearCurryFin1 𝕜 E F (p.changeOrigin y 1)) (x + y) :=
+    HasFDerivAt f (continuousMultilinearCurryFin1 𝕜 E F
+      (p.changeOrigin y (p.summable_changeOrigin (hy.trans_le h.r_le)) 1)) (x + y) :=
   (h.changeOrigin hy).hasFPowerSeriesAt.hasFDerivAt
 
 theorem HasFPowerSeriesWithinOnBall.fderivWithin_eq [CompleteSpace F]
     (h : HasFPowerSeriesWithinOnBall f p s x r)
     {y : E} (hy : (‖y‖₊ : ℝ≥0∞) < r) (h'y : x + y ∈ insert x s) (hu : UniqueDiffOn 𝕜 (insert x s)) :
     fderivWithin 𝕜 f (insert x s) (x + y) =
-      continuousMultilinearCurryFin1 𝕜 E F (p.changeOrigin y 1) :=
+      continuousMultilinearCurryFin1 𝕜 E F
+      (p.changeOrigin y (p.summable_changeOrigin (hy.trans_le h.r_le)) 1) :=
   (h.hasFDerivWithinAt hy h'y).fderivWithin (hu _ h'y)
 
 theorem HasFPowerSeriesOnBall.fderiv_eq [CompleteSpace F] (h : HasFPowerSeriesOnBall f p x r)
     {y : E} (hy : (‖y‖₊ : ℝ≥0∞) < r) :
-    fderiv 𝕜 f (x + y) = continuousMultilinearCurryFin1 𝕜 E F (p.changeOrigin y 1) :=
+    fderiv 𝕜 f (x + y) = continuousMultilinearCurryFin1 𝕜 E F
+      (p.changeOrigin y (p.summable_changeOrigin (hy.trans_le h.r_le)) 1) :=
   (h.hasFDerivAt hy).fderiv
 
 /-- If a function has a power series on a ball, then so does its derivative. -/
 protected theorem HasFPowerSeriesOnBall.fderiv [CompleteSpace F]
     (h : HasFPowerSeriesOnBall f p x r) :
     HasFPowerSeriesOnBall (fderiv 𝕜 f) p.derivSeries x r := by
-  refine .congr (f := fun z ↦ continuousMultilinearCurryFin1 𝕜 E F (p.changeOrigin (z - x) 1)) ?_
+  obtain ⟨g, hg⟩ := p.hasFPowerSeriesOnBall_changeOrigin 1 (h.r_pos.trans_le h.r_le)
+  refine .congr (f := fun z ↦ continuousMultilinearCurryFin1 𝕜 E F (g (z - x))) ?_
     fun z hz ↦ ?_
   · refine continuousMultilinearCurryFin1 𝕜 E F
       |>.toContinuousLinearEquiv.toContinuousLinearMap.comp_hasFPowerSeriesOnBall ?_
-    simpa using! ((p.hasFPowerSeriesOnBall_changeOrigin 1
-      (h.r_pos.trans_le h.r_le)).mono h.r_pos h.r_le).comp_sub x
+    simpa using! (hg.mono h.r_pos h.r_le).comp_sub x
   dsimp only
-  rw [← h.fderiv_eq, add_sub_cancel]
-  simpa only [edist_eq_enorm_sub, Metric.mem_eball] using! hz
+  have hm : ‖z - x‖ₑ < r := by simpa only [edist_eq_enorm_sub, Metric.mem_eball] using! hz
+  have he := hg.sum (mem_eball_zero_iff.2 (hm.trans_le h.r_le))
+  simp only [zero_add] at he
+  rw [he]
+  simpa only [add_sub_cancel, FormalMultilinearSeries.changeOrigin] using
+    (h.fderiv_eq hm).symm
 
-protected theorem FormalMultilinearSeries.fderiv_sum [CompleteSpace F] (h : ‖x‖ₑ < p.radius) :
-    fderiv 𝕜 p.sum x = p.derivSeries.sum x := by
-  simpa using (p.hasFPowerSeriesOnBall (zero_le.trans_lt h)).fderiv.sum (by simpa using h)
+protected theorem FormalMultilinearSeries.fderiv_sum [CompleteSpace F]
+    (hf : HasFPowerSeriesOnBall f p 0 p.radius) (h : ‖x‖ₑ < p.radius) :
+    fderiv 𝕜 f x = p.derivSeries.sum x (p.derivSeries.summable
+      (mem_eball_zero_iff.2 (h.trans_le p.radius_le_radius_derivSeries))).hasUniqueSum := by
+  simpa only [zero_add] using hf.fderiv.sum (mem_eball_zero_iff.2 h)
 
-protected theorem FormalMultilinearSeries.hasFDerivAt_sum [CompleteSpace F] (h : ‖x‖ₑ < p.radius) :
-    HasFDerivAt p.sum (p.derivSeries.sum x) x := by
-  rw [← FormalMultilinearSeries.fderiv_sum h]
-  exact p.hasFPowerSeriesOnBall (zero_le.trans_lt h)
-    |>.analyticAt_of_mem (by simpa using h) |>.differentiableAt.hasFDerivAt
+protected theorem FormalMultilinearSeries.hasFDerivAt_sum [CompleteSpace F]
+    (hf : HasFPowerSeriesOnBall f p 0 p.radius) (h : ‖x‖ₑ < p.radius) :
+    HasFDerivAt f (p.derivSeries.sum x (p.derivSeries.summable
+      (mem_eball_zero_iff.2 (h.trans_le p.radius_le_radius_derivSeries))).hasUniqueSum) x := by
+  rw [← FormalMultilinearSeries.fderiv_sum hf h]
+  exact (hf.analyticAt_of_mem (by simpa using h)).differentiableAt.hasFDerivAt
 
 /-- If a function has a power series within a set on a ball, then so does its derivative. -/
 protected theorem HasFPowerSeriesWithinOnBall.fderivWithin [CompleteSpace F]
     (h : HasFPowerSeriesWithinOnBall f p s x r) (hu : UniqueDiffOn 𝕜 (insert x s)) :
     HasFPowerSeriesWithinOnBall (fderivWithin 𝕜 f (insert x s)) p.derivSeries s x r := by
-  refine .congr' (f := fun z ↦ continuousMultilinearCurryFin1 𝕜 E F (p.changeOrigin (z - x) 1)) ?_
+  obtain ⟨g, hg⟩ := p.hasFPowerSeriesOnBall_changeOrigin 1 (h.r_pos.trans_le h.r_le)
+  refine .congr' (f := fun z ↦ continuousMultilinearCurryFin1 𝕜 E F (g (z - x))) ?_
     (fun z hz ↦ ?_)
   · refine continuousMultilinearCurryFin1 𝕜 E F
       |>.toContinuousLinearEquiv.toContinuousLinearMap.comp_hasFPowerSeriesWithinOnBall ?_
     apply HasFPowerSeriesOnBall.hasFPowerSeriesWithinOnBall
-    simpa using! ((p.hasFPowerSeriesOnBall_changeOrigin 1
-      (h.r_pos.trans_le h.r_le)).mono h.r_pos h.r_le).comp_sub x
+    simpa using! (hg.mono h.r_pos h.r_le).comp_sub x
   · dsimp only
-    rw [← h.fderivWithin_eq _ _ hu, add_sub_cancel]
-    · simpa only [edist_eq_enorm_sub, Metric.mem_eball] using! hz.2
-    · simpa using! hz.1
+    have hm : ‖z - x‖ₑ < r := by simpa only [edist_eq_enorm_sub, Metric.mem_eball] using! hz.2
+    have he := hg.sum (mem_eball_zero_iff.2 (hm.trans_le h.r_le))
+    simp only [zero_add] at he
+    rw [he]
+    simpa only [add_sub_cancel, FormalMultilinearSeries.changeOrigin] using
+      h.fderivWithin_eq hm (by simpa using! hz.1) hu
 
 /-- If a function has a power series within a set on a ball, then so does its derivative. For a
 version without completeness, but assuming that the function is analytic on the set `s`, see
@@ -528,24 +542,28 @@ theorem HasFiniteFPowerSeriesOnBall.differentiableOn
 
 theorem HasFiniteFPowerSeriesOnBall.hasStrictFDerivAt (h : HasFiniteFPowerSeriesOnBall f p x n r)
     {y : E} (hy : (‖y‖₊ : ℝ≥0∞) < r) :
-    HasStrictFDerivAt f (continuousMultilinearCurryFin1 𝕜 E F (p.changeOrigin y 1)) (x + y) :=
+    HasStrictFDerivAt f (continuousMultilinearCurryFin1 𝕜 E F
+      (p.changeOrigin y (p.summable_changeOrigin_of_finite h.finite y) 1)) (x + y) :=
   (h.changeOrigin hy).toHasFPowerSeriesOnBall.hasFPowerSeriesAt.hasStrictFDerivAt
 
 theorem HasFiniteFPowerSeriesOnBall.hasFDerivAt (h : HasFiniteFPowerSeriesOnBall f p x n r)
     {y : E} (hy : (‖y‖₊ : ℝ≥0∞) < r) :
-    HasFDerivAt f (continuousMultilinearCurryFin1 𝕜 E F (p.changeOrigin y 1)) (x + y) :=
+    HasFDerivAt f (continuousMultilinearCurryFin1 𝕜 E F
+      (p.changeOrigin y (p.summable_changeOrigin_of_finite h.finite y) 1)) (x + y) :=
   (h.hasStrictFDerivAt hy).hasFDerivAt
 
 theorem HasFiniteFPowerSeriesOnBall.fderiv_eq (h : HasFiniteFPowerSeriesOnBall f p x n r)
     {y : E} (hy : (‖y‖₊ : ℝ≥0∞) < r) :
-    fderiv 𝕜 f (x + y) = continuousMultilinearCurryFin1 𝕜 E F (p.changeOrigin y 1) :=
+    fderiv 𝕜 f (x + y) = continuousMultilinearCurryFin1 𝕜 E F
+      (p.changeOrigin y (p.summable_changeOrigin_of_finite h.finite y) 1) :=
   (h.hasFDerivAt hy).fderiv
 
 /-- If a function has a finite power series on a ball, then so does its derivative. -/
 protected theorem HasFiniteFPowerSeriesOnBall.fderiv
     (h : HasFiniteFPowerSeriesOnBall f p x (n + 1) r) :
     HasFiniteFPowerSeriesOnBall (fderiv 𝕜 f) p.derivSeries x n r := by
-  refine .congr (f := fun z ↦ continuousMultilinearCurryFin1 𝕜 E F (p.changeOrigin (z - x) 1)) ?_
+  refine .congr (f := fun z ↦ continuousMultilinearCurryFin1 𝕜 E F
+      (p.changeOrigin (z - x) (p.summable_changeOrigin_of_finite h.finite (z - x)) 1)) ?_
     fun z hz ↦ ?_
   · refine continuousMultilinearCurryFin1 𝕜 E F
       |>.toContinuousLinearEquiv.toContinuousLinearMap.comp_hasFiniteFPowerSeriesOnBall ?_
@@ -630,7 +648,9 @@ variable {n : WithTop ℕ∞} (x : ∀ i, E i)
 
 open Finset in
 theorem changeOrigin_toFormalMultilinearSeries [DecidableEq ι] :
-    continuousMultilinearCurryFin1 𝕜 (∀ i, E i) F (f.toFormalMultilinearSeries.changeOrigin x 1) =
+    continuousMultilinearCurryFin1 𝕜 (∀ i, E i) F (f.toFormalMultilinearSeries.changeOrigin x
+      (f.toFormalMultilinearSeries.summable_changeOrigin_of_finite
+        f.hasFiniteFPowerSeriesOnBall.finite x) 1) =
     f.linearDeriv x := by
   ext y
   rw [continuousMultilinearCurryFin1_apply, linearDeriv_apply,

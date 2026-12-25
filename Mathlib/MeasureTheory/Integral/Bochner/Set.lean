@@ -330,14 +330,26 @@ theorem hasSum_integral_iUnion {ι : Type*} [Countable ι] {s : ι → Set X}
   hasSum_integral_iUnion_ae (fun i => (hm i).nullMeasurableSet) (hd.mono fun _ _ h => h.aedisjoint)
     hfi
 
-theorem integral_iUnion {ι : Type*} [Countable ι] {s : ι → Set X} (hm : ∀ i, MeasurableSet (s i))
+theorem summable_integral_iUnion_ae [CompleteSpace E] {ι : Type*} [Countable ι]
+    {s : ι → Set X} (hm : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (AEDisjoint μ on s))
+    (hfi : IntegrableOn f (⋃ i, s i) μ) :
+    Summable fun i ↦ ∫ x in s i, f x ∂μ := by
+  rw [IntegrableOn, Measure.restrict_iUnion_ae hd hm] at hfi
+  exact summable_integral_measure hfi
+
+theorem integral_iUnion [CompleteSpace E] {ι : Type*} [Countable ι]
+    {s : ι → Set X} (hm : ∀ i, MeasurableSet (s i))
     (hd : Pairwise (Disjoint on s)) (hfi : IntegrableOn f (⋃ i, s i) μ) :
-    ∫ x in ⋃ n, s n, f x ∂μ = ∑' n, ∫ x in s n, f x ∂μ :=
+    ∫ x in ⋃ n, s n, f x ∂μ =
+      tsum _ _ (summable_integral_iUnion_ae (fun i ↦ (hm i).nullMeasurableSet)
+        (hd.mono fun _ _ h ↦ h.aedisjoint) hfi).hasUniqueSum :=
   (HasSum.tsum_eq (hasSum_integral_iUnion hm hd hfi)).symm
 
-theorem integral_iUnion_ae {ι : Type*} [Countable ι] {s : ι → Set X}
+theorem integral_iUnion_ae [CompleteSpace E] {ι : Type*} [Countable ι]
+    {s : ι → Set X}
     (hm : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (AEDisjoint μ on s))
-    (hfi : IntegrableOn f (⋃ i, s i) μ) : ∫ x in ⋃ n, s n, f x ∂μ = ∑' n, ∫ x in s n, f x ∂μ :=
+    (hfi : IntegrableOn f (⋃ i, s i) μ) : ∫ x in ⋃ n, s n, f x ∂μ =
+      tsum _ _ (summable_integral_iUnion_ae hm hd hfi).hasUniqueSum :=
   (HasSum.tsum_eq (hasSum_integral_iUnion_ae hm hd hfi)).symm
 
 theorem setIntegral_eq_zero_of_ae_eq_zero (ht_eq : ∀ᵐ x ∂μ, x ∈ t → f x = 0) :
@@ -914,15 +926,8 @@ variable {ι : Type*} [Countable ι] {μ : Measure X} [NormedAddCommGroup E]
 theorem integrableOn_iUnion_of_summable_integral_norm {f : X → E} {s : ι → Set X}
     (hi : ∀ i : ι, IntegrableOn f (s i) μ)
     (h : Summable fun i : ι => ∫ x : X in s i, ‖f x‖ ∂μ) : IntegrableOn f (iUnion s) μ := by
-  refine ⟨AEStronglyMeasurable.iUnion fun i => (hi i).1, (lintegral_iUnion_le _ _).trans_lt ?_⟩
-  have B := fun i => lintegral_coe_eq_integral (fun x : X => ‖f x‖₊) (hi i).norm
-  simp_rw [enorm_eq_nnnorm, tsum_congr B]
-  have S' : Summable fun i : ι =>
-      (NNReal.mk (∫ x : X in s i, ‖f x‖₊ ∂μ) (integral_nonneg fun x => NNReal.coe_nonneg _)) := by
-    rw [← NNReal.summable_coe]; exact h
-  have S'' := ENNReal.tsum_coe_eq S'.hasSum
-  simp_rw [ENNReal.coe_nnreal_eq, NNReal.coe_mk, coe_nnnorm] at S''
-  convert! ENNReal.ofReal_lt_top
+  exact (integrable_sum_measure (μ := fun i ↦ μ.restrict (s i)) hi h).mono_measure
+    Measure.restrict_iUnion_le
 
 variable [TopologicalSpace X] [BorelSpace X] [T2Space X] [IsLocallyFiniteMeasure μ]
 

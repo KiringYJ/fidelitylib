@@ -40,12 +40,6 @@ private lemma ite_prime_eq_mulIndicator :
     (fun n : ℕ ↦ if n.Prime then f n else 1) = {n | n.Prime}.mulIndicator f := by
   ext; simp [Set.mulIndicator_apply]
 
-/-- Reindex a product over `Nat.Primes` as a product over `ℕ`, extending `f` by `1`. -/
-@[to_additive /-- Reindex a sum over `Nat.Primes` as a sum over `ℕ`, extending `f` by `0`. -/]
-theorem Nat.Primes.tprod_eq_tprod_ite :
-    ∏' p : Primes, f p = ∏' n : ℕ, if n.Prime then f n else 1 := by
-  rw [ite_prime_eq_mulIndicator]; exact tprod_subtype {n | n.Prime} f
-
 /-- `Multipliable` over `Nat.Primes` iff over `ℕ` extending `f` by `1`. -/
 @[to_additive /-- `Summable` over `Nat.Primes` iff over `ℕ` extending `f` by `0`. -/]
 theorem Nat.Primes.multipliable_iff_multipliable_ite :
@@ -57,6 +51,14 @@ theorem Nat.Primes.multipliable_iff_multipliable_ite :
 theorem Nat.Primes.hasProd_iff_hasProd_ite {a : M} :
     HasProd (fun p : Primes ↦ f p) a ↔ HasProd (fun n : ℕ ↦ if n.Prime then f n else 1) a := by
   rw [ite_prime_eq_mulIndicator]; exact hasProd_subtype_iff_mulIndicator
+
+/-- Reindex a product over `Nat.Primes` as a product over `ℕ`, extending `f` by `1`. -/
+@[to_additive /-- Reindex a sum over `Nat.Primes` as a sum over `ℕ`, extending `f` by `0`. -/]
+theorem Nat.Primes.tprod_eq_tprod_ite {hf : HasUniqueProd (fun p : Primes ↦ f p)} :
+    tprod (fun p : Primes ↦ f p) (.unconditional _) hf =
+      tprod (fun n : ℕ ↦ if n.Prime then f n else 1) (.unconditional _)
+        (hf.congr fun _ ↦ Nat.Primes.hasProd_iff_hasProd_ite f) :=
+  tprod_eq_tprod_of_hasProd_iff_hasProd (Nat.Primes.hasProd_iff_hasProd_ite f)
 
 end PrimeSums
 
@@ -117,13 +119,10 @@ theorem not_summable_one_div_on_primes :
     Checked.div 1 n (Nat.cast_ne_zero.mpr hn.ne_zero).isUnit else 0
   change ¬ Summable f
   intro h
-  obtain ⟨k, hk⟩ := h.nat_tsum_vanishing (Iio_mem_nhds one_half_pos : Iio (1 / 2 : ℝ) ∈ 𝓝 0)
-  specialize hk ({p | Nat.Prime p} ∩ {p | k ≤ p}) inter_subset_right
-  have hmask : indicator ({p | Nat.Prime p} ∩ {p | k ≤ p}) f = indicator {p | k ≤ p} f := by
-    funext n
-    by_cases hp : n.Prime <;> by_cases hkn : k ≤ n <;> simp [indicator, f, hp, hkn]
-  rw [tsum_subtype, hmask, mem_Iio] at hk
+  obtain ⟨k, hk⟩ := h.nat_hasSum_vanishing (Iio_mem_nhds one_half_pos : Iio (1 / 2 : ℝ) ∈ 𝓝 0)
   have h' := h.indicator {n : ℕ | k ≤ n}
+  specialize hk {n : ℕ | k ≤ n} Set.Subset.rfl _ (hasSum_subtype_iff_indicator.mpr h'.hasSum)
+  rw [mem_Iio] at hk
   let B := primesBelow ((4 ^ (k.primesBelow.card + 1)).succ) \ primesBelow k
   have hfinite :
       (∑ p : B, Checked.div (1 : ℝ) p (Nat.cast_ne_zero.mpr

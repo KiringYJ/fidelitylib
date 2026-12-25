@@ -45,9 +45,9 @@ def HasProdUniformlyOn : Prop := HasProd (UniformOnFun.ofFun {s} ∘ f) (Uniform
 
 variable (f g s) in
 /-- `MultipliableUniformlyOn f s` means that there is some infinite product to which
-`f` converges uniformly on `s`. Use `fun x ↦ ∏' i, f i x` to get the product function. -/
+`f` converges uniformly on `s`. -/
 @[to_additive /-- `SummableUniformlyOn f s` means that there is some infinite sum to
-which `f` converges uniformly on `s`. Use fun x ↦ ∑' i, f i x to get the sum function. -/]
+which `f` converges uniformly on `s`. -/]
 def MultipliableUniformlyOn : Prop := Multipliable (UniformOnFun.ofFun {s} ∘ f)
 
 @[to_additive]
@@ -96,7 +96,7 @@ theorem HasProdUniformlyOn.hasProd (h : HasProdUniformlyOn f g s) (hx : x ∈ s)
 
 @[to_additive]
 theorem HasProdUniformlyOn.tprod_eqOn [T2Space α] (h : HasProdUniformlyOn f g s) :
-    s.EqOn (∏' b, f b ·) g :=
+    ∀ ⦃x⦄ (hx : x ∈ s), tprod _ _ (h.hasProd hx).hasUniqueProd = g x :=
   fun _ hx ↦ (h.hasProd hx).tprod_eq
 
 @[to_additive]
@@ -105,18 +105,18 @@ theorem MultipliableUniformlyOn.multipliable (h : MultipliableUniformlyOn f s) (
   (h.exists.choose_spec.hasProd hx).multipliable
 
 @[to_additive]
-theorem MultipliableUniformlyOn.hasProdUniformlyOn (h : MultipliableUniformlyOn f s) :
-    HasProdUniformlyOn f (∏' i, f i ·) s := by
-  obtain ⟨g, hg⟩ := h.exists
-  have hp := hg
-  rw [hasProdUniformlyOn_iff_tendstoUniformlyOn] at hg ⊢
-  exact hg.congr_inseparable_right fun x hx =>
-    tendsto_nhds_unique_inseparable (hp.hasProd hx) (hp.hasProd hx).multipliable.hasProd
+theorem MultipliableUniformlyOn.hasProdUniformlyOn (h : MultipliableUniformlyOn f s)
+    (hg : ∀ x ∈ s, HasProd (f · x) (g x)) : HasProdUniformlyOn f g s := by
+  obtain ⟨u, hu⟩ := h.exists
+  exact hasProdUniformlyOn_iff_tendstoUniformlyOn.mpr <|
+    hu.tendstoUniformlyOn.congr_inseparable_right fun x hx ↦
+      tendsto_nhds_unique_inseparable (hu.hasProd hx) (hg x hx)
 
 @[to_additive]
-theorem multipliableUniformlyOn_iff_hasProdUniformlyOn :
-    MultipliableUniformlyOn f s ↔ HasProdUniformlyOn f (∏' i, f i ·) s :=
-  ⟨MultipliableUniformlyOn.hasProdUniformlyOn, HasProdUniformlyOn.multipliableUniformlyOn⟩
+theorem multipliableUniformlyOn_iff_hasProdUniformlyOn
+    (hg : ∀ x ∈ s, HasProd (f · x) (g x)) :
+    MultipliableUniformlyOn f s ↔ HasProdUniformlyOn f g s :=
+  ⟨fun h ↦ h.hasProdUniformlyOn hg, HasProdUniformlyOn.multipliableUniformlyOn⟩
 
 @[to_additive]
 lemma HasProdUniformlyOn.mono {t : Set β}
@@ -216,9 +216,16 @@ converges uniformly, then the sum converges locally uniformly. Note that this is
 and the converse is only true if the domain is locally compact. -/]
 lemma multipliableLocallyUniformlyOn_of_of_forall_exists_nhds
     (h : ∀ x ∈ s, ∃ t ∈ 𝓝[s] x, MultipliableUniformlyOn f t) :
-    MultipliableLocallyUniformlyOn f s :=
-  (hasProdLocallyUniformlyOn_of_of_forall_exists_nhds <| fun x hx ↦ match h x hx with
-  | ⟨t, ht, htr⟩ => ⟨t, ht, htr.hasProdUniformlyOn⟩).multipliableLocallyUniformlyOn
+    MultipliableLocallyUniformlyOn f s := by
+  classical
+  have hp (x : β) (hx : x ∈ s) : ∃ a, HasProd (f · x) a := by
+    obtain ⟨t, ht, ht'⟩ := h x hx
+    exact ht'.multipliable (mem_of_mem_nhdsWithin hx ht)
+  choose! g hg using hp
+  refine ⟨g, hasProdLocallyUniformlyOn_of_of_forall_exists_nhds fun x hx ↦ ?_⟩
+  obtain ⟨t, ht, ht'⟩ := h x hx
+  exact ⟨t ∩ s, inter_mem ht self_mem_nhdsWithin,
+    (ht'.mono Set.inter_subset_left).hasProdUniformlyOn fun y hy ↦ hg y hy.2⟩
 
 lemma MultipliableLocallyUniformlyOn.multipliableUniformlyOn_of_isCompact
     (h : MultipliableLocallyUniformlyOn f s) (hs : IsCompact s) : MultipliableUniformlyOn f s :=
@@ -242,14 +249,15 @@ theorem MultipliableLocallyUniformlyOn.multipliable
 
 @[to_additive]
 theorem MultipliableLocallyUniformlyOn.hasProdLocallyUniformlyOn
-    (h : MultipliableLocallyUniformlyOn f s) :
-    HasProdLocallyUniformlyOn f (∏' i, f i ·) s :=
-  h.elim fun _ hg => hg.congr_inseparable_right fun _ hx =>
-    tendsto_nhds_unique_inseparable (hg.hasProd hx) (hg.hasProd hx).multipliable.hasProd
+    (h : MultipliableLocallyUniformlyOn f s) (hg : ∀ x ∈ s, HasProd (f · x) (g x)) :
+    HasProdLocallyUniformlyOn f g s :=
+  h.elim fun _ hu => hu.congr_inseparable_right fun x hx =>
+    tendsto_nhds_unique_inseparable (hu.hasProd hx) (hg x hx)
 
 @[to_additive]
 theorem HasProdLocallyUniformlyOn.tprod_eqOn [T2Space α]
-    (h : HasProdLocallyUniformlyOn f g s) : Set.EqOn (∏' i, f i ·) g s :=
+    (h : HasProdLocallyUniformlyOn f g s) :
+    ∀ ⦃x⦄ (hx : x ∈ s), tprod _ _ (h.hasProd hx).hasUniqueProd = g x :=
   fun _ hx ↦ (h.hasProd hx).tprod_eq
 
 @[to_additive]
@@ -257,7 +265,7 @@ lemma MultipliableLocallyUniformlyOn_congr
     {f f' : ι → β → α} (h : ∀ i, s.EqOn (f i) (f' i))
     (h2 : MultipliableLocallyUniformlyOn f s) : MultipliableLocallyUniformlyOn f' s := by
   apply HasProdLocallyUniformlyOn.multipliableLocallyUniformlyOn
-  exact (h2.hasProdLocallyUniformlyOn).congr fun v ↦ eqOn_fun_finsetProd h v
+  exact h2.choose_spec.congr fun v ↦ eqOn_fun_finsetProd h v
 
 @[to_additive]
 theorem HasProdLocallyUniformlyOn.comp {γ : Type*} [TopologicalSpace γ] {t : Set γ}
@@ -270,7 +278,7 @@ theorem HasProdLocallyUniformlyOn.comp {γ : Type*} [TopologicalSpace γ] {t : S
 theorem MultipliableLocallyUniformlyOn.comp {γ : Type*} [TopologicalSpace γ] {t : Set γ}
     (h : MultipliableLocallyUniformlyOn f s) (h' : γ → β) (hh : Set.MapsTo h' t s)
     (chh : ContinuousOn h' t) : MultipliableLocallyUniformlyOn (fun i y ↦ f i (h' y)) t :=
-  (h.hasProdLocallyUniformlyOn.comp h' hh chh).multipliableLocallyUniformlyOn
+  (h.choose_spec.comp h' hh chh).multipliableLocallyUniformlyOn
 
 @[to_additive]
 lemma HasProdLocallyUniformlyOn.tendstoLocallyUniformlyOn_finsetRange
@@ -282,9 +290,10 @@ lemma HasProdLocallyUniformlyOn.tendstoLocallyUniformlyOn_finsetRange
   exact ⟨t, ht, Filter.tendsto_finset_range.eventually htr⟩
 
 @[to_additive]
-theorem multipliableLocallyUniformlyOn_iff_hasProdLocallyUniformlyOn :
-    MultipliableLocallyUniformlyOn f s ↔ HasProdLocallyUniformlyOn f (∏' i, f i ·) s :=
-  ⟨MultipliableLocallyUniformlyOn.hasProdLocallyUniformlyOn,
+theorem multipliableLocallyUniformlyOn_iff_hasProdLocallyUniformlyOn
+    (hg : ∀ x ∈ s, HasProd (f · x) (g x)) :
+    MultipliableLocallyUniformlyOn f s ↔ HasProdLocallyUniformlyOn f g s :=
+  ⟨fun h ↦ h.hasProdLocallyUniformlyOn hg,
     HasProdLocallyUniformlyOn.multipliableLocallyUniformlyOn⟩
 
 end LocallyUniformlyOn
@@ -300,9 +309,9 @@ def HasProdUniformly : Prop := HasProd (UniformFun.ofFun ∘ f) (UniformFun.ofFu
 
 variable (f g) in
 /-- `MultipliableUniformly f` means that there is some infinite product to which
-`f` converges uniformly. Use `fun x ↦ ∏' i, f i x` to get the product function. -/
+`f` converges uniformly. -/
 @[to_additive /-- `SummableUniformly f` means that there is some infinite sum to which
-`f` converges uniformly. Use `fun x ↦ ∑' i, f i x` to get the product function. -/]
+`f` converges uniformly. -/]
 def MultipliableUniformly : Prop := Multipliable (UniformFun.ofFun ∘ f)
 
 @[to_additive]
@@ -368,14 +377,16 @@ theorem MultipliableUniformly.multipliable (h : MultipliableUniformly f) : Multi
   h.exists.choose_spec.hasProd.multipliable
 
 @[to_additive]
-theorem MultipliableUniformly.hasProdUniformly (h : MultipliableUniformly f) :
-    HasProdUniformly f (∏' i, f i ·) :=
-  hasProdUniformlyOn_univ_iff.1 (multipliableUniformlyOn_univ_iff.2 h).hasProdUniformlyOn
+theorem MultipliableUniformly.hasProdUniformly [T2Space α] (h : MultipliableUniformly f) :
+    HasProdUniformly f (fun x ↦ tprod _ _ (h.multipliable (x := x)).hasUniqueProd) :=
+  hasProdUniformlyOn_univ_iff.1 <|
+    (multipliableUniformlyOn_univ_iff.2 h).hasProdUniformlyOn fun _ _ ↦ h.multipliable.hasProd
 
 @[to_additive]
-theorem multipliableUniformly_iff_hasProdUniformly :
-    MultipliableUniformly f ↔ HasProdUniformly f (∏' i, f i ·) :=
-  ⟨MultipliableUniformly.hasProdUniformly, HasProdUniformly.multipliableUniformly⟩
+theorem multipliableUniformly_iff_hasProdUniformly (hg : ∀ x, HasProd (f · x) (g x)) :
+    MultipliableUniformly f ↔ HasProdUniformly f g := by
+  rw [← multipliableUniformlyOn_univ_iff, ← hasProdUniformlyOn_univ_iff]
+  exact multipliableUniformlyOn_iff_hasProdUniformlyOn fun x _ ↦ hg x
 
 end Uniformly
 
@@ -453,10 +464,13 @@ lemma hasProdLocallyUniformly_of_forall_compact [LocallyCompactSpace β]
 @[to_additive]
 lemma multipliableLocallyUniformly_of_of_forall_exists_nhds
     (h : ∀ x, ∃ t ∈ 𝓝 x, MultipliableUniformlyOn f t) :
-    MultipliableLocallyUniformly f :=
-  hasProdLocallyUniformly_of_of_forall_exists_nhds
-    (fun x => (h x).imp fun _ ht => ⟨ht.1, ht.2.hasProdUniformlyOn⟩)
-    |>.multipliableLocallyUniformly
+    MultipliableLocallyUniformly f := by
+  have hp (x : β) : ∃ a, HasProd (f · x) a := by
+    obtain ⟨t, ht, ht'⟩ := h x
+    exact ht'.multipliable (mem_of_mem_nhds ht)
+  choose g hg using hp
+  exact ⟨g, hasProdLocallyUniformly_of_of_forall_exists_nhds fun x ↦
+    (h x).imp fun _ ht ↦ ⟨ht.1, ht.2.hasProdUniformlyOn fun y _ ↦ hg y⟩⟩
 
 @[to_additive]
 theorem HasProdLocallyUniformly.hasProd (h : HasProdLocallyUniformly f g) : HasProd (f · x) (g x) :=
@@ -468,16 +482,18 @@ theorem MultipliableLocallyUniformly.multipliable
   h.choose_spec.hasProd.multipliable
 
 @[to_additive]
-theorem MultipliableLocallyUniformly.hasProdLocallyUniformly
+theorem MultipliableLocallyUniformly.hasProdLocallyUniformly [T2Space α]
     (h : MultipliableLocallyUniformly f) :
-    HasProdLocallyUniformly f (∏' i, f i ·) :=
+    HasProdLocallyUniformly f (fun x ↦ tprod _ _ (h.multipliable (x := x)).hasUniqueProd) :=
   h.elim fun _ hg => hg.congr_inseparable_right fun _ =>
-    tendsto_nhds_unique_inseparable hg.hasProd hg.hasProd.multipliable.hasProd
+    tendsto_nhds_unique_inseparable hg.hasProd h.multipliable.hasProd
 
 @[to_additive]
-theorem multipliableLocallyUniformly_iff_hasProdLocallyUniformly :
-    MultipliableLocallyUniformly f ↔ HasProdLocallyUniformly f (∏' i, f i ·) :=
-  ⟨MultipliableLocallyUniformly.hasProdLocallyUniformly,
+theorem multipliableLocallyUniformly_iff_hasProdLocallyUniformly
+    (hg : ∀ x, HasProd (f · x) (g x)) :
+    MultipliableLocallyUniformly f ↔ HasProdLocallyUniformly f g :=
+  ⟨fun h ↦ h.elim fun _ hu ↦ hu.congr_inseparable_right fun x ↦
+      tendsto_nhds_unique_inseparable hu.hasProd (hg x),
     HasProdLocallyUniformly.multipliableLocallyUniformly⟩
 
 @[to_additive]

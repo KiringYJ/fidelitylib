@@ -116,7 +116,8 @@ theorem summable_chudnovskyTerm : Summable (fun n ↦ (chudnovskyTerm n : ℝ)) 
 
 /-- The infinite sum in Chudnovsky's formula for `π⁻¹` -/
 noncomputable def chudnovskySum : ℝ :=
-  12 / (640320 : ℝ) ^ (3 / 2 : ℝ) * ∑' n : ℕ, (chudnovskyTerm n : ℝ)
+  12 / (640320 : ℝ) ^ (3 / 2 : ℝ) *
+    tsum (fun n ↦ (chudnovskyTerm n : ℝ)) _ summable_chudnovskyTerm.hasUniqueSum
 
 /-- **Chudnovsky's formula** for the reciprocal of π. See [Milla][Milla_2018, p. 2],
 with the constant factor `12 / 640320 ^ (3 / 2 : ℝ)` taken outside the sum. -/

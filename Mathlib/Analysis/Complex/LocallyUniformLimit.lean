@@ -189,9 +189,10 @@ section Tsums
 summable function, and each term in the sum is differentiable on `U`, then so is the sum. -/
 theorem differentiableOn_tsum_of_summable_norm {u : ι → ℝ} (hu : Summable u)
     (hf : ∀ i : ι, DifferentiableOn ℂ (F i) U) (hU : IsOpen U)
-    (hF_le : ∀ (i : ι) (w : ℂ), w ∈ U → ‖F i w‖ ≤ u i) :
-    DifferentiableOn ℂ (fun w : ℂ => ∑' i : ι, F i w) U := by
-  have hc := (tendstoUniformlyOn_tsum hu hF_le).tendstoLocallyUniformlyOn
+    (hF_le : ∀ (i : ι) (w : ℂ), w ∈ U → ‖F i w‖ ≤ u i)
+    {g : ℂ → E} (hg : ∀ w ∈ U, HasSum (fun i ↦ F i w) (g w)) :
+    DifferentiableOn ℂ g U := by
+  have hc := (tendstoUniformlyOn_tsum hu hF_le hg).tendstoLocallyUniformlyOn
   refine hc.differentiableOn (Eventually.of_forall fun s => ?_) hU
   exact DifferentiableOn.fun_sum fun i _ => hf i
 
@@ -200,10 +201,11 @@ summable function, then the sum of `deriv F i` at a point in `U` is the derivati
 sum. -/
 theorem hasSum_deriv_of_summable_norm {u : ι → ℝ} (hu : Summable u)
     (hf : ∀ i : ι, DifferentiableOn ℂ (F i) U) (hU : IsOpen U)
-    (hF_le : ∀ (i : ι) (w : ℂ), w ∈ U → ‖F i w‖ ≤ u i) (hz : z ∈ U) :
-    HasSum (fun i : ι => deriv (F i) z) (deriv (fun w : ℂ => ∑' i : ι, F i w) z) := by
+    (hF_le : ∀ (i : ι) (w : ℂ), w ∈ U → ‖F i w‖ ≤ u i)
+    {g : ℂ → E} (hg : ∀ w ∈ U, HasSum (fun i ↦ F i w) (g w)) (hz : z ∈ U) :
+    HasSum (fun i : ι => deriv (F i) z) (deriv g z) := by
   rw [HasSum]
-  have hc := (tendstoUniformlyOn_tsum hu hF_le).tendstoLocallyUniformlyOn
+  have hc := (tendstoUniformlyOn_tsum hu hF_le hg).tendstoLocallyUniformlyOn
   convert!
     (hc.deriv (Eventually.of_forall fun s => DifferentiableOn.fun_sum fun i _ => hf i)
           hU).tendsto_at

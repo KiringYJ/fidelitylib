@@ -5,8 +5,9 @@ Authors: Weiyi Wang
 -/
 module
 
+public import Mathlib.Analysis.Normed.Group.FunctionSeries
 public import Mathlib.Analysis.Real.Pi.Bounds
-public import Mathlib.Topology.Algebra.InfiniteSum.TsumUniformlyOn
+public import Mathlib.Topology.Algebra.InfiniteSum.UniformOn
 
 /-!
 # Weierstrass function: a function that is continuous everywhere but differentiable nowhere
@@ -15,7 +16,7 @@ This file defines the real-valued Weierstrass function as
 
 $$f(x) = \sum_{n=0}^\infty a^n \cos (b^n\pi x)$$
 
-and prove that it is continuous everywhere but differentiable nowhere for $a \in (0, 1)$, and
+and proves that it is continuous everywhere but differentiable nowhere for $a \in (0, 1)$, and
 a positive odd integer $b$ such that
 
 $$ab > 1 + \frac{3}{2}\pi$$
@@ -39,37 +40,53 @@ open Real Topology Filter
 /-!
 ### Definition
 
-For real parameter $a$ and $b$, define the Weierstrass function as
-$$f(x) = \sum_{n=0}^\infty a^n \cos (b^n\pi x)$$
+At each point we require summability. Convergence on the whole real line is equivalent to
+$|a| < 1$, since at zero the series reduces to the geometric series.
 -/
 
-noncomputable def weierstrass (a b x : ℝ) := ∑' n, a ^ n * cos (b ^ n * π * x)
+/-- The Weierstrass series at a point where it converges. -/
+noncomputable def weierstrassAt (a b x : ℝ)
+    (h : Summable fun n : ℕ ↦ a ^ n * cos (b ^ n * π * x)) : ℝ :=
+  tsum _ _ h.hasUniqueSum
+
+private theorem norm_term_le (a b x : ℝ) (n : ℕ) :
+    ‖a ^ n * cos (b ^ n * π * x)‖ ≤ |a| ^ n := by
+  simpa using mul_le_mul_of_nonneg_left (abs_cos_le_one (b ^ n * π * x)) (abs_nonneg (a ^ n))
+
+theorem summable_weierstrass {a : ℝ} (ha : |a| < 1) (b x : ℝ) :
+    Summable fun n : ℕ ↦ a ^ n * cos (b ^ n * π * x) :=
+  (summable_geometric_of_abs_lt_one (r := |a|) (by simpa using ha)).of_norm_bounded
+    (norm_term_le a b x)
+
+theorem summable_weierstrass_iff (a b : ℝ) :
+    (∀ x : ℝ, Summable fun n : ℕ ↦ a ^ n * cos (b ^ n * π * x)) ↔ |a| < 1 := by
+  refine ⟨fun h ↦ ?_, fun ha ↦ summable_weierstrass ha b⟩
+  simpa using h 0
+
+/-- The Weierstrass function on the whole real line. -/
+noncomputable def weierstrass (a b : ℝ) (ha : |a| < 1) (x : ℝ) : ℝ :=
+  weierstrassAt a b x (summable_weierstrass ha b x)
 
 /-!
 ### Continuity
 
-We show that for $a \in (0, 1)$, the summation in the definition is uniformly convergent,
-each term is uniformly continuous, and therefore Weierstrass function is uniformly continuous.
+For $|a| < 1$, the series converges uniformly. Each term is uniformly continuous, hence so is
+the Weierstrass function.
 -/
 
-theorem hasSumUniformlyOn_weierstrass {a : ℝ} (ha : a ∈ Set.Ioo 0 1) (b : ℝ) :
-    HasSumUniformlyOn (fun n x ↦ a ^ n * cos (b ^ n * π * x)) (weierstrass a b) Set.univ := by
-  refine .of_norm_le_summable (summable_geometric_of_abs_lt_one (r := |a|) (by grind)) ?_
-  intro n x _
-  simpa using mul_le_mul_of_nonneg_left (abs_cos_le_one (b ^ n * π * x)) (abs_nonneg (a ^ n))
-
-theorem tendstoUniformly_weierstrass {a : ℝ} (ha : a ∈ Set.Ioo 0 1) (b : ℝ) :
+theorem tendstoUniformly_weierstrass {a : ℝ} (ha : |a| < 1) (b : ℝ) :
     TendstoUniformly (fun s x ↦ ∑ n ∈ s, a ^ n * cos (b ^ n * π * x))
-    (weierstrass a b) atTop := by
-  rw [← tendstoUniformlyOn_univ]
-  exact (hasSumUniformlyOn_weierstrass ha b).tendstoUniformlyOn
+      (weierstrass a b ha) atTop :=
+  tendstoUniformly_tsum (summable_geometric_of_abs_lt_one (r := |a|) (by simpa using ha))
+    (fun n x ↦ norm_term_le a b x n)
 
-theorem summable_weierstrass {a : ℝ} (ha : a ∈ Set.Ioo 0 1) (b x : ℝ) :
-    Summable fun n ↦ a ^ n * cos (b ^ n * π * x) :=
-  (hasSumUniformlyOn_weierstrass ha b).summableUniformlyOn.summable (Set.mem_univ x)
+theorem hasSumUniformlyOn_weierstrass {a : ℝ} (ha : |a| < 1) (b : ℝ) :
+    HasSumUniformlyOn (fun n x ↦ a ^ n * cos (b ^ n * π * x)) (weierstrass a b ha) Set.univ :=
+  hasSumUniformlyOn_iff_tendstoUniformlyOn.mpr
+    (tendstoUniformlyOn_univ.mpr (tendstoUniformly_weierstrass ha b))
 
-theorem uniformContinuous_weierstrass {a : ℝ} (ha : a ∈ Set.Ioo 0 1) (b : ℝ) :
-    UniformContinuous (weierstrass a b) := by
+theorem uniformContinuous_weierstrass {a : ℝ} (ha : |a| < 1) (b : ℝ) :
+    UniformContinuous (weierstrass a b ha) := by
   apply (tendstoUniformly_weierstrass ha b).uniformContinuous
   refine .of_forall fun s ↦ s.uniformContinuous_sum fun n _ ↦ ?_
   exact (lipschitzWith_cos.uniformContinuous.comp (uniformContinuous_id.const_mul' _)).const_mul' _
@@ -165,7 +182,7 @@ theorem weierstrass_remainder {a : ℝ} (ha : 0 < a) {b : ℕ} (hb : Odd b) {x :
     (hsum : Summable fun n ↦
       a ^ (n + m) * (cos (b ^ (n + m) * π * xₘ) - cos (b ^ (n + m) * π * x))) →
     |xₘ - x| * (2 / 3 * (a * b) ^ m) ≤
-      |∑' n, a ^ (n + m) * (cos (b ^ (n + m) * π * xₘ) - cos (b ^ (n + m) * π * x))| := by
+      |tsum _ _ hsum.hasUniqueSum| := by
   intro xₘ hsum
   have hb0' : (0 : ℝ) < b := Nat.cast_pos.mpr hb.pos
   -- We are going to show that all terms in the sum have the same sign,
@@ -228,15 +245,15 @@ theorem weierstrass_remainder {a : ℝ} (ha : 0 < a) {b : ℕ} (hb : Odd b) {x :
         (a ^ (n + m) * (1 + cos (b ^ n * (b ^ m * x - ⌊b ^ m * x + 2⁻¹⌋) * π))) := by
     rw [h1, h2]
     ring
-  simp_rw [h3, tsum_mul_left] at ⊢ hsum
-  rw [summable_mul_left_iff (by grind [zpow_ne_zero])] at hsum
-  rw [abs_mul, abs_neg, abs_neg_one_zpow, one_mul]
+  have hs := hsum.congr h3
+  have hg := (summable_mul_left_iff (by grind [zpow_ne_zero])).mp hs
+  rw [tsum_congr (hg := hs.hasUniqueSum) h3, hg.tsum_mul_left, abs_mul, abs_neg,
+    abs_neg_one_zpow, one_mul]
   have h (n : ℕ) : 0 ≤ a ^ (n + m) * (1 + cos (b ^ n * (b ^ m * x - ⌊b ^ m * x + 2⁻¹⌋) * π)) := by
     apply mul_nonneg (by positivity)
     grind [neg_one_le_cos]
-  -- extract first term
-  rw [abs_of_nonneg (tsum_nonneg h), Summable.tsum_eq_zero_add hsum]
-  simpa using tsum_nonneg (fun n ↦ h (n + 1))
+  rw [abs_of_nonneg (hg.hasSum.nonneg h)]
+  simpa using hg.le_tsum 0 (fun n _ ↦ h n)
 
 /-!
 With bounds for $|A|$ and $|B|$ found, we have
@@ -252,15 +269,16 @@ theorem weierstrass_slope {a : ℝ} (ha : a ∈ Set.Ioo 0 1) {b : ℕ} (hb : Odd
     (x : ℝ) (m : ℕ) :
     let xₘ := seq b x m ((Nat.cast_pos.mpr hb.pos : (0 : ℝ) < b).ne'.isUnit.pow m)
     |xₘ - x| * ((2 / 3 - π / (a * b - 1)) * (a * b) ^ m) ≤
-      |weierstrass a b xₘ - weierstrass a b x| := by
+      |weierstrass a b (by grind) xₘ - weierstrass a b (by grind) x| := by
   intro xₘ
-  simp_rw [weierstrass]
-  have hsseq := summable_weierstrass ha b xₘ
-  have hsx := summable_weierstrass ha b x
-  have hsum := hsseq.sub hsx
-  rw [← hsseq.tsum_sub hsx]
-  simp_rw [← mul_sub] at ⊢ hsum
-  rw [← hsum.sum_add_tsum_nat_add m]
+  have ha' : |a| < 1 := by grind
+  have hsseq := summable_weierstrass ha' b xₘ
+  have hsx := summable_weierstrass ha' b x
+  have hdiff : HasSum (fun n : ℕ ↦ a ^ n * (cos (b ^ n * π * xₘ) - cos (b ^ n * π * x)))
+      (weierstrass a b ha' xₘ - weierstrass a b ha' x) :=
+    (hsseq.hasSum.sub hsx.hasSum).congr_fun fun _ ↦ mul_sub ..
+  have hsum := hdiff.summable
+  rw [← hdiff.tsum_eq, ← hsum.sum_add_tsum_nat_add m]
   have hsum_shift := (summable_nat_add_iff m).mpr hsum
   rw [add_comm]
   refine le_trans ?_ (abs_sub_abs_le_abs_add _ _)
@@ -269,7 +287,7 @@ theorem weierstrass_slope {a : ℝ} (ha : a ∈ Set.Ioo 0 1) {b : ℕ} (hb : Odd
 
 theorem not_differentiableAt_weierstrass
     {a : ℝ} (ha : a ∈ Set.Ioo 0 1) {b : ℕ} (hb : Odd b) (hab : 3 / 2 * π + 1 < a * b) (x : ℝ) :
-    ¬ DifferentiableAt ℝ (weierstrass a b) x := by
+    ¬ DifferentiableAt ℝ (weierstrass a b (by grind)) x := by
   have hb0' : (0 : ℝ) < b := Nat.cast_pos.mpr hb.pos
   have hb1 : (1 : ℝ) < b := by
     contrapose! hab with hb1
@@ -285,8 +303,9 @@ theorem not_differentiableAt_weierstrass
     ⟨Checked.inv (d m) (hd m).ne'.isUnit, (inv_pos_of_pos (hd m)).ne'⟩
   have hc : Tendsto c atTop (comap Subtype.val atTop) :=
     tendsto_comap_iff.mpr (tendsto_seq_sub_inv hb1 x)
+  have ha' : |a| < 1 := by grind
   have : Tendsto (fun m ↦ Checked.inv (d m) (hd m).ne'.isUnit *
-      (weierstrass a b (seq b x m) - weierstrass a b x)) atTop (𝓝 (f' 1)) := by
+      (weierstrass a b ha' (seq b x m) - weierstrass a b ha' x)) atTop (𝓝 (f' 1)) := by
     refine ((h.lim_real 1).comp hc).congr fun m ↦ ?_
     simp [c, d, smul_eq_mul]
   have h := (continuous_abs.tendsto _).comp this
@@ -306,14 +325,14 @@ theorem not_differentiableAt_weierstrass
 
 /-- A concrete example of $a$ and $b$ to show that the condition is not vacuous. -/
 theorem not_differentiableAt_weierstrass_seven (x : ℝ) :
-    ¬ DifferentiableAt ℝ (weierstrass 0.9 7) x := by
+    ¬ DifferentiableAt ℝ (weierstrass 0.9 7 (by norm_num)) x := by
   apply not_differentiableAt_weierstrass (by norm_num) (by decide)
   grw [pi_lt_d2]
   norm_num
 
 theorem exists_uniformContinuous_and_not_differentiableAt :
     ∃ f : ℝ → ℝ, UniformContinuous f ∧ ∀ x, ¬ DifferentiableAt ℝ f x :=
-  ⟨weierstrass 0.9 7, uniformContinuous_weierstrass (by norm_num) _,
+  ⟨weierstrass 0.9 7 (by norm_num), uniformContinuous_weierstrass (by norm_num) _,
     not_differentiableAt_weierstrass_seven⟩
 
 end NowhereDifferentiable

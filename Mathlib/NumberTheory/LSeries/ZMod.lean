@@ -214,7 +214,8 @@ private lemma ne_one_of_one_lt_re {s : ℂ} (hs : 1 < s.re) : s ≠ 1 := by
 
 /-- For `1 < re s` the congruence L-function agrees with the sum of the Dirichlet series. -/
 lemma LFunction_eq_LSeries (Φ : ZMod N → ℂ) {s : ℂ} (hs : 1 < re s) :
-    LFunction Φ s (by exact Or.inl (ne_one_of_one_lt_re hs)) = LSeries (Φ ·) s := by
+    LFunction Φ s (by exact Or.inl (ne_one_of_one_lt_re hs)) =
+      LSeries (Φ ·) s (LSeriesSummable_of_one_lt_re Φ hs) := by
   rw [LFunction_eq_hurwitzZeta_sum _ (ne_one_of_one_lt_re hs), LSeries, mul_sum,
     Nat.sumByResidueClasses (LSeriesSummable_of_one_lt_re Φ hs) N]
   congr 1 with j
@@ -223,7 +224,7 @@ lemma LFunction_eq_LSeries (Φ : ZMod N → ℂ) {s : ℂ} (hs : 1 < re s) :
   have hsum := (isHurwitzZeta_hurwitzZeta (toAddCircle j)).hasSum this
     (toAddCircle_apply j).symm ⟨s, ne_one_of_one_lt_re hs⟩ hs
   simp only [hurwitzZetaOn] at hsum
-  rw [← hsum.tsum_eq, ← mul_assoc, ← tsum_mul_left]
+  rw [← mul_assoc]
   have hN : (N : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (NeZero.ne N)
   have harg (m : ℕ) : ↑(j.val + N * m : ℕ) =
       (N : ℂ) * ((m : ℂ) + ((j.val : ℝ) / (N : ℝ))) := by
@@ -239,8 +240,11 @@ lemma LFunction_eq_LSeries (Φ : ZMod N → ℂ) {s : ℂ} (hs : 1 < re s) :
     rw [ofReal_add, ofReal_natCast, ofReal_zero] at hz'
     have he : (↑(j.val + N * m : ℕ) : ℂ) = 0 := by rw [harg, hz', mul_zero]
     exact hm (by simp [Nat.cast_eq_zero.mp he])
-  rw [← tsum_subtype_eq_of_support_subset hsupp]
-  refine tsum_congr fun m ↦ ?_
+  symm
+  apply HasSum.tsum_eq
+  apply (hasSum_subtype_iff_of_support_subset hsupp).mp
+  refine (hsum.mul_left _).congr_fun fun m ↦ ?_
+  symm
   have hm : ((m : ℕ) : ℂ) + ((j.val : ℝ) / (N : ℝ)) ≠ 0 := by
     simpa only [ofReal_add, ofReal_natCast] using ofReal_ne_zero.mpr m.2
   have hm' : j.val + N * (m : ℕ) ≠ 0 :=
@@ -251,6 +255,7 @@ lemma LFunction_eq_LSeries (Φ : ZMod N → ℂ) {s : ℂ} (hs : 1 < re s) :
     simpa only [ofReal_mul, ofReal_add, ofReal_natCast] using
       (mul_cpow_ofReal_nonneg (a := (N : ℝ)) (b := (m : ℕ) + (j.val : ℝ) / (N : ℝ))
         (by positivity) (by positivity) s)
+  dsimp only [Function.comp_apply]
   rw [LSeries.term_of_ne_zero hm', eq_div_iff, hp]
   have hNpow : IsUnit ((N : ℂ) ^ s) := (cpow_ne_zero_iff.mpr (Or.inl hN)).isUnit
   let b := (((m : ℕ) : ℂ) + ((j.val : ℝ) / (N : ℝ))) ^ s

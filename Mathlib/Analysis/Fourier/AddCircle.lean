@@ -472,7 +472,8 @@ theorem hasSum_sq_fourierCoeff (f : Lp ℂ 2 <| @haarAddCircle T hT) :
   · exact L2.integrable_inner f f
 
 theorem tsum_sq_fourierCoeff (f : Lp ℂ 2 <| @haarAddCircle T hT) :
-    ∑' i : ℤ, ‖fourierCoeff f i‖ ^ 2 = ∫ t : AddCircle T, ‖f t‖ ^ 2 ∂haarAddCircle :=
+    tsum (fun i : ℤ ↦ ‖fourierCoeff f i‖ ^ 2) _ (hasSum_sq_fourierCoeff f).hasUniqueSum =
+      ∫ t : AddCircle T, ‖f t‖ ^ 2 ∂haarAddCircle :=
   (hasSum_sq_fourierCoeff _).tsum_eq
 
 /-- **Parseval's identity**: for a function `f` which is square integrable on `(a,b]`,
@@ -496,7 +497,8 @@ theorem hasSum_sq_fourierCoeffOn
 
 theorem tsum_sq_fourierCoeffOn
     {a b : ℝ} {f : ℝ → ℂ} (hab : a < b) (hL2 : MemLp f 2 (volume.restrict (Ioc a b))) :
-    ∑' (i : ℤ), ‖fourierCoeffOn hab f i‖ ^ 2 = (b - a)⁻¹ • ∫ x in a..b, ‖f x‖ ^ 2 :=
+    tsum (fun i : ℤ ↦ ‖fourierCoeffOn hab f i‖ ^ 2) _
+      (hasSum_sq_fourierCoeffOn hab hL2).hasUniqueSum = (b - a)⁻¹ • ∫ x in a..b, ‖f x‖ ^ 2 :=
   (hasSum_sq_fourierCoeffOn _ hL2).tsum_eq
 
 end FourierL2

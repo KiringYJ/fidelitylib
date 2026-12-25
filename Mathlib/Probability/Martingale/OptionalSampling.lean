@@ -191,9 +191,10 @@ theorem isCondExp_stoppedValue_of_le_const_of_countable_range (h : Martingale f 
   have h_meas_s (i : S) : MeasurableSet (s ∩ {x | τ x = (i : ι)}) := ℱ.le i (h_inter i hs)
   have h_disj_s : Pairwise (Disjoint on fun i : S ↦ s ∩ {x | τ x = (i : ι)}) :=
     fun i j hij ↦ (h_disj hij).mono Set.inter_subset_right Set.inter_subset_right
-  rw [← h_iUnion_s, integral_iUnion h_meas_s h_disj_s h_int.integrableOn,
-    integral_iUnion h_meas_s h_disj_s (h.integrable n).integrableOn]
-  refine tsum_congr fun i ↦ ?_
+  rw [← h_iUnion_s]
+  refine (hasSum_integral_iUnion h_meas_s h_disj_s h_int.integrableOn).unique
+    ((hasSum_integral_iUnion h_meas_s h_disj_s (h.integrable n).integrableOn).congr_fun
+      fun i ↦ ?_)
   rw [setIntegral_congr_fun (h_meas_s i) fun x hx ↦ h_eq i hx.2]
   exact h.setIntegral_eq (h_le i) (h_inter i hs)
 

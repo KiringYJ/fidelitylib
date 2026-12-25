@@ -15,8 +15,8 @@ public import Mathlib.Topology.Algebra.InfiniteSum.ConditionalInt
 /-!
 # Eisenstein Series E2
 
-We define the Eisenstein series `E2` of weight `2` and level `1` as a limit of partial sums
-over non-symmetric intervals.
+We prepare the construction of the Eisenstein series `E2` of weight `2` and level `1` as a limit
+over symmetric intervals. The convergence proof and the checked sums are in `E2.Summable`.
 
 -/
 
@@ -28,10 +28,6 @@ open ModularForm EisensteinSeries Matrix.SpecialLinearGroup Filter Complex Matri
 @[expose] public noncomputable section
 
 namespace EisensteinSeries
-
-/-- This is an auxiliary summand used to define the Eisenstein series `G2`. -/
-def e2Summand (m : ℤ) (z : ℍ) : ℂ :=
-  ∑' n : {n : ℤ // ![m, n] ≠ 0}, eisSummand 2 ![m, (n : ℤ)] z (fun _ ↦ n.2)
 
 lemma e2Summand_summable (m : ℤ) (z : ℍ) :
     Summable (fun n : {n : ℤ // ![m, n] ≠ 0} ↦
@@ -46,6 +42,11 @@ lemma e2Summand_summable (m : ℤ) (z : ℍ) :
   simp only [zpow_ofNat₀, Matrix.cons_val_zero, Matrix.cons_val_one,
     Matrix.cons_val_fin_one]
 
+/-- This is an auxiliary summand used to define the Eisenstein series `G2`. -/
+def e2Summand (m : ℤ) (z : ℍ) : ℂ :=
+  tsum (fun n : {n : ℤ // ![m, n] ≠ 0} ↦ eisSummand 2 ![m, (n : ℤ)] z (fun _ ↦ n.2))
+    (.unconditional _) (e2Summand_summable m z).hasUniqueSum
+
 @[simp]
 lemma e2Summand_zero_eq_two_riemannZeta_two (z : ℍ) : e2Summand 0 z = 2 * riemannZeta 2 := by
   let q : {n : ℤ // ![0, n] ≠ 0} ≃ {n : ℤ // n ≠ 0} :=
@@ -56,9 +57,8 @@ lemma e2Summand_zero_eq_two_riemannZeta_two (z : ℍ) : e2Summand 0 z = 2 * riem
       · rintro rfl
         ext i
         fin_cases i <;> rfl)
-  have hζ : 2 * riemannZeta 2 = ∑' n : {n : ℤ // n ≠ 0}, (((n : ℤ) : ℂ) ^ 2)⁻¹ := by
-    simpa only [Nat.cast_ofNat] using
-      two_mul_riemannZeta_eq_tsum_int_inv_pow_of_even (k := 2) (by decide) (by decide)
+  have hζ := two_mul_riemannZeta_eq_tsum_int_inv_pow_of_even (k := 2) (by decide) (by decide)
+  simp only [Nat.cast_ofNat] at hζ
   rw [e2Summand, hζ, ← q.tsum_eq]
   refine tsum_congr fun n ↦ ?_
   refine (eisSummand_nat_eq 2 n.2 z).trans ?_
@@ -82,20 +82,11 @@ lemma e2Summand_even (z : ℍ) : (e2Summand · z).Even := by
     Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one, Int.cast_neg,
     neg_mul, he, neg_sq]
 
-/-- The Eisenstein series of weight `2` and level `1` defined as the conditional sum
-of `m` in `[N,N]` of `e2Summand m`. This sum over symmetric intervals is handy in showing it is
-Summable. -/
-def G2 : ℍ → ℂ := fun z ↦ ∑'[symmetricIcc ℤ] m, e2Summand m z
-
 lemma isUnit_two_mul_riemannZeta_two : IsUnit (2 * riemannZeta 2) := by
   rw [riemannZeta_two]
   have hπ := (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero).isUnit
   exact (show IsUnit (2 : ℂ) by exact (by norm_num : (2 : ℂ) ≠ 0).isUnit).mul
     ((hπ.pow 2).div₀ (by exact (by norm_num : (6 : ℂ) ≠ 0).isUnit))
-
-/-- The normalised Eisenstein series of weight `2` and level `1`, obtained by dividing `G2`
-by `2 * ζ(2)`. -/
-def E2 : ℍ → ℂ := Checked.div 1 (2 * riemannZeta 2) isUnit_two_mul_riemannZeta_two • G2
 
 /-- This function measures the defect in `G2` being a modular form. -/
 def D2 (γ : SL(2, ℤ)) : ℍ → ℂ := fun z ↦

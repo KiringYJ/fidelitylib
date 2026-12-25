@@ -86,7 +86,8 @@ example (q : ℕ) (hq : 1 < q) (hq₂ : 1 < q ^ 2) (f : PowerSeries ℤ) :
 example {ι : Type*} (q : ι → ℕ) (hq : ∀ i, 1 < q i) [Northcott q] (f : ι → PowerSeries ℤ)
     (hf : ∀ i, (f i).constantCoeff = 1) (n : ℕ) :
     ∀ᶠ s in Filter.atTop, (∏ i ∈ s, ofPowerSeries (q i) (hq i) (f i)) n =
-      eulerProduct (fun i ↦ ofPowerSeries (q i) (hq i) (f i)) n :=
+      eulerProduct (fun i ↦ ofPowerSeries (q i) (hq i) (f i))
+        (exists_eulerProduct_ofPowerSeries q hq f hf) n :=
   tendsTo_eulerProduct_ofPowerSeries q hq f hf n
 
 /-! ### Residue fields of the completions at finite places -/
@@ -213,7 +214,8 @@ example (s : ℂ) : ℂ := W.LSeries s
 
 example [W.IsElliptic] : ArithmeticFunction ℤ := W.LFunction
 
-example [W.IsElliptic] (s : ℂ) : ℂ := W.LSeries s
+example [W.IsElliptic] (s : ℂ) (hs : LSeriesSummable (fun n ↦ (W.LFunction n : ℂ)) s) :
+    ℂ := W.LSeries s hs
 
 end Global
 
@@ -325,8 +327,9 @@ example [W.HasAdditiveReduction R] : W.localPolynomial R = 1 :=
   WeierstrassCurve.localPolynomial_of_hasAdditiveReduction R W
 
 example (K : Type*) [Field K] [NumberField K] (E : WeierstrassCurve K) [E.IsElliptic]
-    (C : VariableChange K) (s : ℂ) : (C • E).LSeries s = E.LSeries s :=
-  WeierstrassCurve.variableChange_LSeries E C s
+    (C : VariableChange K) (s : ℂ) (hs : LSeriesSummable (fun n ↦ (E.LFunction n : ℂ)) s) :
+    (C • E).LSeries s (by rwa [WeierstrassCurve.variableChange_LFunction]) = E.LSeries s hs :=
+  WeierstrassCurve.variableChange_LSeries E C s hs
 
 end MinimalModel
 

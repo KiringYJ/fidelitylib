@@ -79,14 +79,15 @@ lemma hasFPowerSeriesWithinOnBall_iff_exists_hasFPowerSeriesOnBall [CompleteSpac
         HasFPowerSeriesOnBall g p x r := by
   constructor
   · intro h
-    refine ⟨fun y ↦ p.sum (y - x), ?_, ?_⟩
+    obtain ⟨g, hg⟩ := p.exists_hasFPowerSeriesOnBall (h.r_pos.trans_le h.r_le)
+    refine ⟨fun y ↦ g (y - x), ?_, ?_⟩
     · intro y ⟨ys, yb⟩
       have hy : y - x ∈ eball 0 r := by
         simpa only [mem_eball, edist_eq_enorm_sub, sub_zero] using yb
-      exact (h.hasSum ys hy).unique (p.hasSum (Metric.eball_subset_eball h.r_le hy))
-    · refine ⟨h.r_le, h.r_pos, ?_⟩
-      intro y lt
-      simpa only [id_eq] using p.hasSum (Metric.eball_subset_eball h.r_le lt)
+      apply (h.hasSum ys hy).unique
+      simpa only [id_eq, sub_zero] using hg.hasSum (y := y - x)
+        (by simpa only [id_eq, sub_zero] using Metric.eball_subset_eball h.r_le hy)
+    · simpa using ((hg.mono h.r_pos h.r_le).comp_sub x)
   · intro ⟨g, hfg, hg⟩
     refine ⟨hg.r_le, hg.r_pos, ?_⟩
     intro y ys lt

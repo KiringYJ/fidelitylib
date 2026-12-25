@@ -160,7 +160,7 @@ theorem ofFunction_union_of_top_of_nonempty_inter {s t : Set α}
   refine le_antisymm (measure_union_le _ _) (le_iInf₂ fun f hf ↦ ?_)
   set μ := OuterMeasure.ofFunction m m_empty
   rcases Classical.em (∃ i, (s ∩ f i).Nonempty ∧ (t ∩ f i).Nonempty) with (⟨i, hs, ht⟩ | he)
-  · grw [← ENNReal.le_tsum i, h (f i) hs ht, ← le_top]
+  · exact le_top.trans ((h _ hs ht).ge.trans (ENNReal.le_tsum (f := fun j ↦ m (f j)) i))
   set I := fun s => { i : ℕ | (s ∩ f i).Nonempty }
   have hd : Disjoint (I s) (I t) := disjoint_iff_inf_le.mpr fun i hi => he ⟨i, hi⟩
   have hI : ∀ u ⊆ s ∪ t, μ u ≤ ∑' i : I u, μ (f i) := fun u hu =>
@@ -169,16 +169,11 @@ theorem ofFunction_union_of_top_of_nonempty_inter {s t : Set α}
         μ.mono fun x hx =>
           let ⟨i, hi⟩ := mem_iUnion.1 (hf (hu hx))
           mem_iUnion.2 ⟨⟨i, ⟨x, hx, hi⟩⟩, hi⟩
-      _ ≤ ∑' i : I u, μ (f i) := measure_iUnion_le _
-  calc
-    μ s + μ t ≤ (∑' i : I s, μ (f i)) + ∑' i : I t, μ (f i) :=
-      add_le_add (hI _ subset_union_left) (hI _ subset_union_right)
-    _ = ∑' i : ↑(I s ∪ I t), μ (f i) :=
-      (ENNReal.summable.tsum_union_disjoint (f := fun i => μ (f i)) hd ENNReal.summable).symm
-    _ ≤ ∑' i, μ (f i) :=
-      (ENNReal.summable.tsum_le_tsum_of_inj (↑) Subtype.coe_injective (fun _ _ => zero_le)
-        (fun _ => le_rfl) ENNReal.summable)
-    _ ≤ ∑' i, m (f i) := ENNReal.tsum_le_tsum fun i => ofFunction_le _
+      _ ≤ _ := measure_iUnion_le _
+  refine (add_le_add (hI _ subset_union_left) (hI _ subset_union_right)).trans ?_
+  rw [← ENNReal.summable.tsum_union_disjoint (f := fun i => μ (f i)) hd ENNReal.summable]
+  exact (ENNReal.tsum_comp_le_tsum_of_injective Subtype.coe_injective (fun i ↦ μ (f i))).trans
+    (ENNReal.tsum_le_tsum fun i ↦ ofFunction_le _)
 
 theorem comap_ofFunction {β} (f : β → α) (h : Monotone m ∨ Surjective f) :
     comap f (OuterMeasure.ofFunction m m_empty) =

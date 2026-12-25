@@ -407,11 +407,13 @@ lemma IsQuasiregular.of_norm_lt_one [HasSummableGeomSeries R]
 variable [HasSummableGeomSeries R]
 
 theorem add_geom_series_mul_self {x : R} (hx : ‖x‖ < 1) :
-    x + (∑' i : ℕ, (· * x)^[i] x) * x = (∑' i : ℕ, (· * x)^[i] x) :=
+    x + tsum _ _ (summable_iterate_mul_of_norm_lt_one hx).hasUniqueSum * x =
+      tsum _ _ (summable_iterate_mul_of_norm_lt_one hx).hasUniqueSum :=
   summable_iterate_mul_of_norm_lt_one hx |>.add_geom_series_mul_self
 
 theorem add_self_mul_geom_series {x : R} (hx : ‖x‖ < 1) :
-    x + x * (∑' i : ℕ, (· * x)^[i] x) = (∑' i : ℕ, (· * x)^[i] x) :=
+    x + x * tsum _ _ (summable_iterate_mul_of_norm_lt_one hx).hasUniqueSum =
+      tsum _ _ (summable_iterate_mul_of_norm_lt_one hx).hasUniqueSum :=
   summable_iterate_mul_of_norm_lt_one hx |>.add_self_mul_geom_series
 
 end NonUnitalNormedRing
@@ -437,24 +439,20 @@ theorem hasSummableGeomSeries_iff_isUnit :
 
 /-- Bound for the sum of a geometric series in a normed ring. This formula does not assume that the
 normed ring satisfies the axiom `‖1‖ = 1`. -/
-theorem tsum_geometric_le_of_norm_lt_one (x : R) (h : ‖x‖ < 1) :
+theorem tsum_geometric_le_of_norm_lt_one (x : R) (h : ‖x‖ < 1)
+    (hx : Summable (fun n : ℕ ↦ x ^ n)) :
     ‖∑' n : ℕ, x ^ n‖ ≤ ‖(1 : R)‖ - 1 + (1 - ‖x‖)⁻¹ := by
-  by_cases hx : Summable (fun n ↦ x ^ n)
-  · have hs : Summable ((· * x)^[·] x) := by
-      simpa only [mul_right_iterate_apply_self] using (summable_nat_add_iff 1).mpr hx
-    have htail := tsum_iterate_mul_le_of_norm_lt_one x h hs
-    simp only [mul_right_iterate_apply_self] at htail
-    have hquot : ‖x‖ / (1 - ‖x‖) = (1 - ‖x‖)⁻¹ - 1 := calc
-      _ = (1 - (1 - ‖x‖)) / (1 - ‖x‖) := by rw [sub_sub_cancel]
-      _ = _ := by rw [sub_div, one_div₀, div_self]
-    rw [hquot] at htail
-    rw [hx.tsum_eq_zero_add]
-    simp only [_root_.pow_zero]
-    exact (norm_add_le _ _).trans (by linarith only [htail])
-  · simp only [tsum_eq_zero_of_not_summable hx, norm_zero]
-    nontriviality R
-    have hinv : 0 ≤ (1 - ‖x‖)⁻¹ := inv_nonneg.mpr (sub_pos.mpr h).le
-    linarith only [hinv, one_le_norm_one R]
+  have hs : Summable ((· * x)^[·] x) := by
+    simpa only [mul_right_iterate_apply_self] using (summable_nat_add_iff 1).mpr hx
+  have htail := tsum_iterate_mul_le_of_norm_lt_one x h hs
+  simp only [mul_right_iterate_apply_self] at htail
+  have hquot : ‖x‖ / (1 - ‖x‖) = (1 - ‖x‖)⁻¹ - 1 := calc
+    _ = (1 - (1 - ‖x‖)) / (1 - ‖x‖) := by rw [sub_sub_cancel]
+    _ = _ := by rw [sub_div, one_div₀, div_self]
+  rw [hquot] at htail
+  rw [hx.tsum_eq_zero_add]
+  simp only [_root_.pow_zero]
+  exact (norm_add_le _ _).trans (by linarith only [htail])
 
 variable [HasSummableGeomSeries R]
 
@@ -466,22 +464,34 @@ theorem IsUnit.one_sub_of_norm_lt_one {x : R} (hx : ‖x‖ < 1) : IsUnit (1 - x
 lemma summable_geometric_of_norm_lt_one {x : R} (h : ‖x‖ < 1) : Summable (fun n ↦ x ^ n) :=
   hasSummableGeomSeries_iff_summable_pow.mp inferInstance h
 
-theorem geom_series_mul_neg (x : R) (h : ‖x‖ < 1) : (∑' i : ℕ, x ^ i) * (1 - x) = 1 :=
+theorem geom_series_mul_neg (x : R) (h : ‖x‖ < 1) :
+    tsum _ _ (summable_geometric_of_norm_lt_one h).hasUniqueSum * (1 - x) = 1 :=
   (summable_geometric_of_norm_lt_one h).tsum_pow_mul_one_sub
 
-theorem mul_neg_geom_series (x : R) (h : ‖x‖ < 1) : (1 - x) * ∑' i : ℕ, x ^ i = 1 :=
+theorem mul_neg_geom_series (x : R) (h : ‖x‖ < 1) :
+    (1 - x) * tsum _ _ (summable_geometric_of_norm_lt_one h).hasUniqueSum = 1 :=
   (summable_geometric_of_norm_lt_one h).one_sub_mul_tsum_pow
 
-theorem geom_series_succ (x : R) (h : ‖x‖ < 1) : ∑' i : ℕ, x ^ (i + 1) = ∑' i : ℕ, x ^ i - 1 := by
+theorem summable_geometric_succ_of_norm_lt_one {x : R} (h : ‖x‖ < 1) :
+    Summable (fun n : ℕ ↦ x ^ (n + 1)) :=
+  (_root_.summable_nat_add_iff (f := fun n : ℕ ↦ x ^ n) 1).mpr
+    (summable_geometric_of_norm_lt_one h)
+
+theorem geom_series_succ (x : R) (h : ‖x‖ < 1) :
+    tsum _ _ (summable_geometric_succ_of_norm_lt_one h).hasUniqueSum =
+      tsum _ _ (summable_geometric_of_norm_lt_one h).hasUniqueSum - 1 := by
   rw [eq_sub_iff_add_eq, (summable_geometric_of_norm_lt_one h).tsum_eq_zero_add,
     pow_zero, add_comm]
 
 theorem geom_series_mul_shift (x : R) (h : ‖x‖ < 1) :
-    x * ∑' i : ℕ, x ^ i = ∑' i : ℕ, x ^ (i + 1) := by
-  simp_rw [← (summable_geometric_of_norm_lt_one h).tsum_mul_left, ← _root_.pow_succ']
+    x * tsum _ _ (summable_geometric_of_norm_lt_one h).hasUniqueSum =
+      tsum _ _ (summable_geometric_succ_of_norm_lt_one h).hasUniqueSum := by
+  rw [← (summable_geometric_of_norm_lt_one h).tsum_mul_left]
+  exact tsum_congr fun n ↦ (_root_.pow_succ' x n).symm
 
 theorem geom_series_mul_one_add (x : R) (h : ‖x‖ < 1) :
-    (1 + x) * ∑' i : ℕ, x ^ i = 2 * ∑' i : ℕ, x ^ i - 1 := by
+    (1 + x) * tsum _ _ (summable_geometric_of_norm_lt_one h).hasUniqueSum =
+      2 * tsum _ _ (summable_geometric_of_norm_lt_one h).hasUniqueSum - 1 := by
   rw [add_mul, one_mul, geom_series_mul_shift x h, geom_series_succ x h, two_mul, add_sub_assoc]
 
 /-- In a normed ring with summable geometric series, a perturbation of `1` by an element `t`
@@ -489,12 +499,12 @@ of distance less than `1` from `1` is a unit.  Here we construct its `Units` str
 @[simps val]
 def Units.oneSub (t : R) (h : ‖t‖ < 1) : Rˣ where
   val := 1 - t
-  inv := ∑' n : ℕ, t ^ n
+  inv := tsum (fun n : ℕ ↦ t ^ n) _ (summable_geometric_of_norm_lt_one h).hasUniqueSum
   val_inv := mul_neg_geom_series t h
   inv_val := geom_series_mul_neg t h
 
 theorem geom_series_eq_inverse (x : R) (h : ‖x‖ < 1) :
-    ∑' i, x ^ i = (↑(Units.oneSub x h)⁻¹ : R) := rfl
+    tsum _ _ (summable_geometric_of_norm_lt_one h).hasUniqueSum = (↑(Units.oneSub x h)⁻¹ : R) := rfl
 
 theorem hasSum_geom_series_inverse (x : R) (h : ‖x‖ < 1) :
     HasSum (fun i ↦ x ^ i) (↑(Units.oneSub x h)⁻¹ : R) :=
@@ -527,7 +537,8 @@ theorem hasSum_geometric_of_norm_lt_one (h : ‖ξ‖ < 1) :
 instance : HasSummableGeomSeries K :=
   .of_summable_pow fun _ h ↦ (hasSum_geometric_of_norm_lt_one h).summable
 
-theorem tsum_geometric_of_norm_lt_one (h : ‖ξ‖ < 1) : ∑' n : ℕ, ξ ^ n = (Checked.inv (1 - ξ) (by
+theorem tsum_geometric_of_norm_lt_one (h : ‖ξ‖ < 1) :
+    tsum _ _ (summable_geometric_of_norm_lt_one h).hasUniqueSum = (Checked.inv (1 - ξ) (by
       apply isUnit_iff_ne_zero.mpr
       intro he
       have : ξ = 1 := (sub_eq_zero.mp he).symm
@@ -546,7 +557,7 @@ theorem summable_geometric_of_abs_lt_one {r : ℝ} (h : |r| < 1) : Summable fun 
   summable_geometric_of_norm_lt_one h
 
 theorem tsum_geometric_of_abs_lt_one {r : ℝ} (h : |r| < 1) :
-    ∑' n : ℕ, r ^ n = (Checked.inv (1 - r) (by
+    tsum _ _ (summable_geometric_of_abs_lt_one h).hasUniqueSum = (Checked.inv (1 - r) (by
       apply isUnit_iff_ne_zero.mpr
       intro he
       have : r = 1 := (sub_eq_zero.mp he).symm
@@ -635,7 +646,8 @@ lemma summable_choose_mul_geometric_of_norm_lt_one (k : ℕ) {r : R} (hr : ‖r�
   (hasSum_choose_mul_geometric_of_norm_lt_one' k hr).summable
 
 lemma tsum_choose_mul_geometric_of_norm_lt_one' (k : ℕ) {r : R} (hr : ‖r‖ < 1) :
-    ∑' n, (n + k).choose k * r ^ n = (↑(Units.oneSub r hr)⁻¹ : R) ^ (k + 1) :=
+    tsum _ _ (hasSum_choose_mul_geometric_of_norm_lt_one' k hr).hasUniqueSum =
+      (↑(Units.oneSub r hr)⁻¹ : R) ^ (k + 1) :=
   (hasSum_choose_mul_geometric_of_norm_lt_one' k hr).tsum_eq
 
 lemma hasSum_choose_mul_geometric_of_norm_lt_one (k : ℕ) {r : 𝕜} (hr : ‖r‖ < 1) :
@@ -644,7 +656,8 @@ lemma hasSum_choose_mul_geometric_of_norm_lt_one (k : ℕ) {r : 𝕜} (hr : ‖r
     hasSum_choose_mul_geometric_of_norm_lt_one' k hr
 
 lemma tsum_choose_mul_geometric_of_norm_lt_one (k : ℕ) {r : 𝕜} (hr : ‖r‖ < 1) :
-    ∑' n, (n + k).choose k * r ^ n = 1 /ₚ ((Units.oneSub r hr) ^ (k + 1)) :=
+    tsum _ _ (hasSum_choose_mul_geometric_of_norm_lt_one k hr).hasUniqueSum =
+      1 /ₚ ((Units.oneSub r hr) ^ (k + 1)) :=
   (hasSum_choose_mul_geometric_of_norm_lt_one k hr).tsum_eq
 
 /-- If `‖r‖ < 1`, then `∑' n : ℕ, n.descFactorial j * r ^ n = j ! * r ^ j / (1 - r) ^ (j + 1)`.
@@ -670,7 +683,7 @@ This is the version in a general ring with summable geometric series. For a vers
 using mixed division by the constructed unit, see
 `tsum_descFactorial_mul_geometric_of_norm_lt_one`. -/
 theorem tsum_descFactorial_mul_geometric_of_norm_lt_one' (j : ℕ) {r : R} (h : ‖r‖ < 1) :
-    ∑' n : ℕ, n.descFactorial j * r ^ n =
+    tsum _ _ (hasSum_descFactorial_mul_geometric_of_norm_lt_one' j h).hasUniqueSum =
       j.factorial * r ^ j * (↑(Units.oneSub r h)⁻¹ : R) ^ (j + 1) :=
   (hasSum_descFactorial_mul_geometric_of_norm_lt_one' j h).tsum_eq
 
@@ -687,7 +700,8 @@ theorem hasSum_descFactorial_mul_geometric_of_norm_lt_one (j : ℕ) {r : 𝕜} (
 
 /-- If `‖r‖ < 1`, then `∑' n : ℕ, n.descFactorial j * r ^ n = j ! * r ^ j / (1 - r) ^ (j + 1)`. -/
 theorem tsum_descFactorial_mul_geometric_of_norm_lt_one (j : ℕ) {r : 𝕜} (hr : ‖r‖ < 1) :
-    ∑' n : ℕ, n.descFactorial j * r ^ n = j.factorial * r ^ j /ₚ ((Units.oneSub r hr) ^ (j + 1)) :=
+    tsum _ _ (hasSum_descFactorial_mul_geometric_of_norm_lt_one j hr).hasUniqueSum =
+      j.factorial * r ^ j /ₚ ((Units.oneSub r hr) ^ (j + 1)) :=
   (hasSum_descFactorial_mul_geometric_of_norm_lt_one j hr).tsum_eq
 
 /-- If `‖r‖ < 1`, then `∑' n : ℕ, n ^ k * r ^ n` is given by the finite sum
@@ -712,7 +726,8 @@ Version in a general ring with summable geometric series. For a version in a fie
 with the unit denominator, see
 `tsum_pow_mul_geometric_of_norm_lt_one`. -/
 theorem tsum_pow_mul_geometric_of_norm_lt_one' (k : ℕ) {r : R} (h : ‖r‖ < 1) :
-    ∑' n : ℕ, n ^ k * r ^ n = ∑ j ∈ Finset.range (k + 1),
+    tsum _ _ (hasSum_pow_mul_geometric_of_norm_lt_one' k h).hasUniqueSum =
+      ∑ j ∈ Finset.range (k + 1),
       stirlingSecond k j * j.factorial * r ^ j * (↑(Units.oneSub r h)⁻¹ : R) ^ (j + 1) :=
   (hasSum_pow_mul_geometric_of_norm_lt_one' k h).tsum_eq
 
@@ -734,7 +749,8 @@ theorem hasSum_pow_mul_geometric_of_norm_lt_one (k : ℕ) {r : 𝕜} (hr : ‖r�
 `∑ j ∈ range (k + 1), S(k, j) * j ! * r ^ j / (1 - r) ^ (j + 1)`, where `S(k, j)` denotes the
 Stirling numbers of the second kind. -/
 theorem tsum_pow_mul_geometric_of_norm_lt_one (k : ℕ) {r : 𝕜} (hr : ‖r‖ < 1) :
-    ∑' n : ℕ, n ^ k * r ^ n = ∑ j ∈ Finset.range (k + 1),
+    tsum _ _ (hasSum_pow_mul_geometric_of_norm_lt_one k hr).hasUniqueSum =
+      ∑ j ∈ Finset.range (k + 1),
       stirlingSecond k j * j.factorial * r ^ j /ₚ ((Units.oneSub r hr) ^ (j + 1)) :=
   (hasSum_pow_mul_geometric_of_norm_lt_one k hr).tsum_eq
 
@@ -751,7 +767,8 @@ theorem hasSum_coe_mul_geometric_of_norm_lt_one' {x : R} (h : ‖x‖ < 1) :
 This is the version in a general ring with summable geometric series. For a version in a field,
 using mixed division by the constructed unit, see `tsum_coe_mul_geometric_of_norm_lt_one`. -/
 theorem tsum_coe_mul_geometric_of_norm_lt_one' {r : 𝕜} (hr : ‖r‖ < 1) :
-    ∑' n : ℕ, n * r ^ n = r * (↑(Units.oneSub r hr)⁻¹ : 𝕜) ^ 2 :=
+    tsum _ _ (hasSum_coe_mul_geometric_of_norm_lt_one' hr).hasUniqueSum =
+      r * (↑(Units.oneSub r hr)⁻¹ : 𝕜) ^ 2 :=
   (hasSum_coe_mul_geometric_of_norm_lt_one' hr).tsum_eq
 
 /-- If `‖r‖ < 1`, then `∑' n : ℕ, n * r ^ n = r / (1 - r) ^ 2`. -/
@@ -761,7 +778,8 @@ theorem hasSum_coe_mul_geometric_of_norm_lt_one {r : 𝕜} (hr : ‖r‖ < 1) :
 
 /-- If `‖r‖ < 1`, then `∑' n : ℕ, n * r ^ n = r / (1 - r) ^ 2`. -/
 theorem tsum_coe_mul_geometric_of_norm_lt_one {r : 𝕜} (hr : ‖r‖ < 1) :
-    ∑' n : ℕ, n * r ^ n = r /ₚ ((Units.oneSub r hr) ^ 2) :=
+    tsum _ _ (hasSum_coe_mul_geometric_of_norm_lt_one hr).hasUniqueSum =
+      r /ₚ ((Units.oneSub r hr) ^ 2) :=
   (hasSum_coe_mul_geometric_of_norm_lt_one hr).tsum_eq
 
 /-- If `‖r‖ < 1`, then `∑' n : ℕ, n ^ 2 * r ^ n = r * (1 + r) / (1 - r) ^ 3`.
@@ -787,7 +805,8 @@ theorem hasSum_sq_mul_geometric_of_norm_lt_one' {r : R} (h : ‖r‖ < 1) :
 This is the version in a general ring with summable geometric series. For a version in a field,
 using mixed division by the constructed unit, see `tsum_sq_mul_geometric_of_norm_lt_one`. -/
 theorem tsum_sq_mul_geometric_of_norm_lt_one' {r : R} (h : ‖r‖ < 1) :
-    ∑' n : ℕ, n ^ 2 * r ^ n = r * (1 + r) * (↑(Units.oneSub r h)⁻¹ : R) ^ 3 :=
+    tsum _ _ (hasSum_sq_mul_geometric_of_norm_lt_one' h).hasUniqueSum =
+      r * (1 + r) * (↑(Units.oneSub r h)⁻¹ : R) ^ 3 :=
   (hasSum_sq_mul_geometric_of_norm_lt_one' h).tsum_eq
 
 /-- If `‖r‖ < 1`, then `∑' n : ℕ, n ^ 2 * r ^ n = r * (1 + r) / (1 - r) ^ 3`. -/
@@ -797,7 +816,8 @@ theorem hasSum_sq_mul_geometric_of_norm_lt_one {r : 𝕜} (hr : ‖r‖ < 1) :
 
 /-- If `‖r‖ < 1`, then `∑' n : ℕ, n ^ 2 * r ^ n = r * (1 + r) / (1 - r) ^ 3`. -/
 theorem tsum_sq_mul_geometric_of_norm_lt_one {r : 𝕜} (hr : ‖r‖ < 1) :
-    ∑' n : ℕ, n ^ 2 * r ^ n = r * (1 + r) /ₚ ((Units.oneSub r hr) ^ 3) :=
+    tsum _ _ (hasSum_sq_mul_geometric_of_norm_lt_one hr).hasUniqueSum =
+      r * (1 + r) /ₚ ((Units.oneSub r hr) ^ 3) :=
   (hasSum_sq_mul_geometric_of_norm_lt_one hr).tsum_eq
 
 end MulGeometric
@@ -1103,9 +1123,10 @@ theorem Antitone.tendsto_le_alternating_series
   exact ha.le_of_tendsto (hfl.comp (tendsto_atTop_mono (fun n ↦ by dsimp; lia) tendsto_id)) _
 
 theorem Summable.tendsto_alternating_series_tsum
-    {E} [Ring E] [UniformSpace E] [IsUniformAddGroup E] [CompleteSpace E]
+    {E} [Ring E] [UniformSpace E] [IsUniformAddGroup E] [CompleteSpace E] [T2Space E]
     {f : ℕ → E} (hfs : Summable f) :
-    Tendsto (fun n => (∑ i ∈ range n, (-1) ^ i * f i)) atTop (𝓝 (∑' i : ℕ, (-1) ^ i * f i)) :=
+    Tendsto (fun n => (∑ i ∈ range n, (-1) ^ i * f i)) atTop
+      (𝓝 (tsum _ _ hfs.alternating.hasUniqueSum)) :=
   Summable.tendsto_sum_tsum_nat hfs.alternating
 
 -- TODO: generalize to conditionally-convergent sums
@@ -1114,7 +1135,7 @@ theorem alternating_series_error_bound
     {E} [Ring E] [LinearOrder E] [IsOrderedRing E]
     [UniformSpace E] [IsUniformAddGroup E] [CompleteSpace E] [OrderClosedTopology E]
     (f : ℕ → E) (hfa : Antitone f) (hfs : Summable f) (n : ℕ) :
-    |(∑' i : ℕ, (-1) ^ i * f i) - (∑ i ∈ range n, (-1) ^ i * f i)| ≤ f n := by
+    |tsum _ _ hfs.alternating.hasUniqueSum - (∑ i ∈ range n, (-1) ^ i * f i)| ≤ f n := by
   obtain h := hfs.tendsto_alternating_series_tsum
   have upper := hfa.alternating_series_le_tendsto h
   have lower := hfa.tendsto_le_alternating_series h

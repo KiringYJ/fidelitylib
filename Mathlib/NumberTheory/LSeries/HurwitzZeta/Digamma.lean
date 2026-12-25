@@ -130,16 +130,17 @@ theorem hasSum_hurwitzZetaRegularPart_sub (hb : b ∈ Ioc 0 1) (hc : c ∈ Ioc 0
     exact hbound x x.property n
   have hg : Summable g :=
     hB.of_norm_bounded fun n ↦ le_of_tendsto (ht n).norm (.of_forall fun x ↦ hle x n)
-  have hlim := tendsto_tsum_of_dominated_convergence (f := f) (g := g) hB ht
-    (.of_forall hle)
   have he (x : Ioc (1 : ℝ) 2) :
-      ∑' n, f x n = hurwitzZetaRegularPart b x.val - hurwitzZetaRegularPart c x.val := by
+      HasSum (f x) (hurwitzZetaRegularPart b x.val - hurwitzZetaRegularPart c x.val) := by
     have h := (hasSum_real_shift hb x.property.1).sub (hasSum_real_shift hc x.property.1)
-    exact h.tsum_eq.trans (hurwitzZeta_sub_eq_regularPart_sub (by exact_mod_cast x.property.1.ne'))
+    rw [← hurwitzZeta_sub_eq_regularPart_sub (by exact_mod_cast x.property.1.ne')]
+    exact h
+  have hlim := tendsto_tsum_of_dominated_convergence (f := f) (g := g) hB ht
+    (.of_forall hle) (.of_forall he) hg.hasSum
   have hx : Tendsto (fun x : Ioc (1 : ℝ) 2 ↦ (x.val : ℂ)) l (𝓝 1) := by
     simpa only [ofReal_one, Function.comp_def] using (continuous_ofReal.tendsto 1).comp hl
   have hR := ((differentiable_hurwitzZetaRegularPart_sub b c).continuous.tendsto 1).comp hx
-  exact (tendsto_nhds_unique (hlim.congr he) hR) ▸ hg.hasSum
+  exact (tendsto_nhds_unique hlim hR) ▸ hg.hasSum
 
 /-- At one the common Gamma-weighted pole term cancels, leaving a difference of digamma
 values in reverse order. The zero class is represented by one. -/

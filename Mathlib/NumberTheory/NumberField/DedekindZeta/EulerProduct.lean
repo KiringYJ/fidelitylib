@@ -33,8 +33,9 @@ variable (K : Type*) [Field K] [NumberField K]
 
 /-- For real `s > 1`, the Dedekind zeta function is the sum over nonzero ideals. -/
 theorem dedekindZeta_re_eq_tsum {s : ℝ} (hs : 1 < s) :
-    (dedekindZeta K s).re =
-      ∑' I : (Ideal (𝓞 K))⁰, (absNorm (I : Ideal (𝓞 K)) : ℝ) ^ (-s) := by
+    (dedekindZeta K s (LSeriesSummable_dedekindZeta K hs)).re =
+      tsum (fun I : (Ideal (𝓞 K))⁰ ↦ (absNorm (I : Ideal (𝓞 K)) : ℝ) ^ (-s))
+        (.unconditional _) (summable_absNorm_rpow K hs).hasUniqueSum := by
   have hzero : (0 : ℝ) ^ (-s) = 0 := Real.zero_rpow (by linarith)
   have hz (I : Ideal (𝓞 K)) (hI : I ∉ Set.range (Subtype.val : (Ideal (𝓞 K))⁰ → _)) :
       (absNorm I : ℝ) ^ (-s) = 0 := by
@@ -45,37 +46,35 @@ theorem dedekindZeta_re_eq_tsum {s : ℝ} (hs : 1 < s) :
   have hsum : Summable (fun I : Ideal (𝓞 K) ↦ (absNorm I : ℝ) ^ (-s)) :=
     (Subtype.val_injective.summable_iff hz).mp (summable_absNorm_rpow K hs)
   rw [dedekindZeta, LSeries, Complex.re_tsum (LSeriesSummable_dedekindZeta K hs),
-    Subtype.val_injective.tsum_eq (Function.support_subset_iff'.mpr hz)]
-  calc
-    _ = ∑' n : ℕ, (Nat.card {I : Ideal (𝓞 K) // absNorm I = n} : ℝ) *
-        (n : ℝ) ^ (-s) := by
-      apply tsum_congr
-      intro n
-      by_cases hn : n = 0
-      · simp [hn, hzero]
-      · rw [LSeries.term_of_ne_zero hn]
-        let m := Nat.card {I : Ideal (𝓞 K) // absNorm I = n}
-        have hpos : 0 < (n : ℝ) := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn)
-        have hu : IsUnit ((n : ℝ) ^ s) := (Real.rpow_pos_of_pos hpos s).ne'.isUnit
-        calc
-          _ = ((Checked.div (m : ℝ) ((n : ℝ) ^ s) hu : ℝ) : ℂ).re := by
-            rw [Complex.ofReal_div]
-            congr 1
-            rw [div_eq_div_iff]
-            have hc : (n : ℂ) ^ (s : ℂ) = (((n : ℝ) ^ s : ℝ) : ℂ) :=
-              (Complex.ofReal_cpow (Nat.cast_nonneg n) s).symm
-            simp only [hc, m, Complex.ofReal_natCast]
-          _ = _ := by
-            rw [Complex.ofReal_re, div_eq_mul_inv₀, Real.rpow_neg (Nat.cast_nonneg n)]
-    _ = _ := by
-      rw [← hsum.hasSum.tsum_fiberwise absNorm |>.tsum_eq]
-      apply tsum_congr
-      intro n
-      have := (finite_setOfPred_absNorm_eq (S := 𝓞 K) n).to_subtype
-      change _ = ∑' I : {I : Ideal (𝓞 K) // absNorm I = n}, _
-      simp_rw [show ∀ I : {I : Ideal (𝓞 K) // absNorm I = n}, absNorm I.1 = n from
-        fun I ↦ I.property]
-      simp [tsum_const, nsmul_eq_mul]
+    Subtype.val_injective.tsum_eq (Function.support_subset_iff'.mpr hz)
+      (hu := hsum.hasUniqueSum)]
+  rw [← hsum.hasSum.tsum_fiberwise absNorm |>.tsum_eq]
+  apply tsum_congr
+  intro n
+  have : Finite {I : Ideal (𝓞 K) // absNorm I = n} :=
+    (finite_setOfPred_absNorm_eq (S := 𝓞 K) n).to_subtype
+  have hfiber : Summable (fun I : {I : Ideal (𝓞 K) // absNorm I = n} ↦
+      (absNorm I.val : ℝ) ^ (-s)) := Summable.of_finite
+  change _ = tsum _ _ hfiber.hasUniqueSum
+  simp_rw [show ∀ I : {I : Ideal (𝓞 K) // absNorm I = n}, absNorm I.1 = n from
+    fun I ↦ I.property]
+  simp only [tsum_const, nsmul_eq_mul]
+  by_cases hn : n = 0
+  · simp [hn, hzero]
+  · rw [LSeries.term_of_ne_zero hn]
+    let m := Nat.card {I : Ideal (𝓞 K) // absNorm I = n}
+    have hpos : 0 < (n : ℝ) := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn)
+    have hu : IsUnit ((n : ℝ) ^ s) := (Real.rpow_pos_of_pos hpos s).ne'.isUnit
+    calc
+      _ = ((Checked.div (m : ℝ) ((n : ℝ) ^ s) hu : ℝ) : ℂ).re := by
+        rw [Complex.ofReal_div]
+        congr 1
+        rw [div_eq_div_iff]
+        have hc : (n : ℂ) ^ (s : ℂ) = (((n : ℝ) ^ s : ℝ) : ℂ) :=
+          (Complex.ofReal_cpow (Nat.cast_nonneg n) s).symm
+        simp only [hc, m, Complex.ofReal_natCast]
+      _ = _ := by
+        rw [Complex.ofReal_re, div_eq_mul_inv₀, Real.rpow_neg (Nat.cast_nonneg n)]
 
 private def primeIdeal (p : HeightOneSpectrum (𝓞 K)) : (Ideal (𝓞 K))⁰ :=
   ⟨p.asIdeal, mem_nonZeroDivisors_of_ne_zero p.ne_bot⟩
@@ -142,11 +141,22 @@ private theorem sievedWeight_mul (s : ℝ) (S : Finset (HeightOneSpectrum (𝓞 
   split_ifs <;> simp [idealWeight_mul]
 
 open Classical in
-private theorem tsum_sievedWeight_dvd (s : ℝ)
+private theorem summable_sievedWeight_dvd {s : ℝ} (hs : 1 < s)
+    (S : Finset (HeightOneSpectrum (𝓞 K))) (p : HeightOneSpectrum (𝓞 K)) :
+    Summable (fun I : (Ideal (𝓞 K))⁰ ↦
+      if p.asIdeal ∣ (I : Ideal (𝓞 K)) then sievedWeight K s S I else 0) := by
+  exact ((summable_sievedWeight K hs S).indicator
+    {I | p.asIdeal ∣ (I : Ideal (𝓞 K))}).congr fun I ↦ by
+      simp only [Set.indicator_apply, Set.mem_ofPred_eq]
+
+open Classical in
+private theorem tsum_sievedWeight_dvd {s : ℝ} (hs : 1 < s)
     (S : Finset (HeightOneSpectrum (𝓞 K))) (p : HeightOneSpectrum (𝓞 K)) (hp : p ∉ S) :
-    (∑' I : (Ideal (𝓞 K))⁰,
-      if p.asIdeal ∣ (I : Ideal (𝓞 K)) then sievedWeight K s S I else 0) =
-      idealWeight K s (primeIdeal K p) * ∑' I, sievedWeight K s S I := by
+    tsum (fun I : (Ideal (𝓞 K))⁰ ↦
+      if p.asIdeal ∣ (I : Ideal (𝓞 K)) then sievedWeight K s S I else 0)
+      (.unconditional _) (summable_sievedWeight_dvd K hs S p).hasUniqueSum =
+      idealWeight K s (primeIdeal K p) * tsum (fun I ↦ sievedWeight K s S I) (.unconditional _)
+        (summable_sievedWeight K hs S).hasUniqueSum := by
   classical
   have hinj : Function.Injective (fun I : (Ideal (𝓞 K))⁰ ↦ primeIdeal K p * I) :=
     fun _ _ h ↦ mul_left_cancel h
@@ -167,12 +177,15 @@ private theorem tsum_sievedWeight_dvd (s : ℝ)
   simp_rw [show ∀ I : (Ideal (𝓞 K))⁰,
     p.asIdeal ∣ (primeIdeal K p * I : Ideal (𝓞 K)) from fun I ↦ dvd_mul_right _ _,
     ite_true, sievedWeight_mul K s S p hp]
-  exact tsum_mul_left
+  exact (summable_sievedWeight K hs S).tsum_mul_left _
 
 private theorem tsum_sievedWeight {s : ℝ} (hs : 1 < s)
     (S : Finset (HeightOneSpectrum (𝓞 K))) :
-    (∑' I, sievedWeight K s S I) =
-      (∑' I, idealWeight K s I) * ∏ p ∈ S, (1 - idealWeight K s (primeIdeal K p)) := by
+    (tsum (fun I ↦ sievedWeight K s S I) (.unconditional _)
+        (summable_sievedWeight K hs S).hasUniqueSum) =
+      tsum (fun I ↦ idealWeight K s I) (.unconditional _)
+        (summable_absNorm_rpow K hs).hasUniqueSum *
+        ∏ p ∈ S, (1 - idealWeight K s (primeIdeal K p)) := by
   classical
   induction S using Finset.induction_on with
   | empty => simp [sievedWeight]
@@ -182,18 +195,16 @@ private theorem tsum_sievedWeight {s : ℝ} (hs : 1 < s)
           if p.asIdeal ∣ (I : Ideal (𝓞 K)) then sievedWeight K s S I else 0 := by
       by_cases hd : p.asIdeal ∣ (I : Ideal (𝓞 K)) <;>
         simp [sievedWeight, hd]
-    have hdivsum : Summable (fun I : (Ideal (𝓞 K))⁰ ↦
-        if p.asIdeal ∣ (I : Ideal (𝓞 K)) then sievedWeight K s S I else 0) := by
-      exact ((summable_sievedWeight K hs S).indicator
-        {I | p.asIdeal ∣ (I : Ideal (𝓞 K))}).congr fun I ↦ by
-          simp only [Set.indicator_apply, Set.mem_ofPred_eq]
+    have hdivsum := summable_sievedWeight_dvd K hs S p
     simp_rw [hsub]
     rw [(summable_sievedWeight K hs S).tsum_sub hdivsum,
-      tsum_sievedWeight_dvd K s S p hp, ih, Finset.prod_insert hp]
+      tsum_sievedWeight_dvd K hs S p hp, ih, Finset.prod_insert hp]
     ring
 
 private theorem tendsto_tsum_sievedWeight {s : ℝ} (hs : 1 < s) :
-    Tendsto (fun S : Finset (HeightOneSpectrum (𝓞 K)) ↦ ∑' I, sievedWeight K s S I)
+    Tendsto (fun S : Finset (HeightOneSpectrum (𝓞 K)) ↦
+      tsum (fun I ↦ sievedWeight K s S I) (.unconditional _)
+        (summable_sievedWeight K hs S).hasUniqueSum)
       atTop (𝓝 1) := by
   classical
   have hlim (I : (Ideal (𝓞 K))⁰) :
@@ -218,7 +229,9 @@ private theorem tendsto_tsum_sievedWeight {s : ℝ} (hs : 1 < s) :
       simp [sievedWeight, hI, hfree]
   have ht := tendsto_tsum_of_dominated_convergence (summable_absNorm_rpow K hs) hlim
     (Filter.Eventually.of_forall (fun S I ↦ norm_sievedWeight_le K s S I))
-  simpa using ht
+    (Filter.Eventually.of_forall (fun S ↦ (summable_sievedWeight K hs S).hasSum))
+    (hasSum_ite_eq 1 1)
+  exact ht
 
 private theorem prime_idealWeight_lt_one {s : ℝ} (hs : 1 < s)
     (p : HeightOneSpectrum (𝓞 K)) : idealWeight K s (primeIdeal K p) < 1 := by
@@ -238,8 +251,10 @@ theorem summable_neg_log_one_sub_absNorm_rpow {s : ℝ} (hs : 1 < s) :
 
 /-- The logarithmic Euler product for the Dedekind zeta function on the real axis. -/
 theorem log_dedekindZeta_eq_tsum {s : ℝ} (hs : 1 < s) :
-    Real.log ((dedekindZeta K s).re) =
-      ∑' p : HeightOneSpectrum (𝓞 K), -Real.log (1 - (absNorm p.asIdeal : ℝ) ^ (-s)) := by
+    Real.log ((dedekindZeta K s (LSeriesSummable_dedekindZeta K hs)).re) =
+      tsum (fun p : HeightOneSpectrum (𝓞 K) ↦ -Real.log (1 - (absNorm p.asIdeal : ℝ) ^ (-s)))
+        (.unconditional _) (summable_neg_log_one_sub_absNorm_rpow K hs).hasUniqueSum := by
+  have hsum : Summable (idealWeight K s) := summable_absNorm_rpow K hs
   have hlog := (summable_neg_log_one_sub_absNorm_rpow K hs).neg
   simp only [neg_neg] at hlog
   have hprod := Real.hasProd_of_hasSum_log

@@ -763,9 +763,11 @@ theorem HasFPowerSeriesWithinOnBall.tendsto_partialSum_prod {D : Type*}
     simpa using ENNReal.lt_iff_exists_nnreal_btwn.1 hy
   have yr'_2 : ‖w‖ < r' := by simpa [← coe_nnnorm] using yr'
   have S : Summable fun n ↦ ‖p n‖ * ↑r' ^ n := p.summable_norm_mul_pow (r'r.trans_le hf.r_le)
-  obtain ⟨k, hk⟩ : ∃ k, ∑' (n : ℕ), ‖p (n + k)‖ * ↑r' ^ (n + k) < ε / 4 := by
-    have : Tendsto (fun k ↦ ∑' n, ‖p (n + k)‖ * ↑r' ^ (n + k)) atTop (𝓝 0) := by
-      apply _root_.tendsto_sum_nat_add (f := fun n ↦ ‖p n‖ * ↑r' ^ n)
+  obtain ⟨k, hk⟩ : ∃ k,
+      tsum _ _ ((_root_.summable_nat_add_iff k).2 S).hasUniqueSum < ε / 4 := by
+    have : Tendsto (fun k ↦ tsum _ _ ((_root_.summable_nat_add_iff k).2 S).hasUniqueSum)
+        atTop (𝓝 0) := by
+      exact _root_.tendsto_sum_nat_add _ S
     exact ((tendsto_order.1 this).2 _ (by linarith)).exists
   have A : ∀ᶠ (z : ℕ × E) in atTop ×ˢ 𝓝 w,
       dist (p.partialSum k z.2) (p.partialSum k w) < ε / 4 := by
@@ -790,7 +792,7 @@ theorem HasFPowerSeriesWithinOnBall.tendsto_partialSum_prod {D : Type*}
         gcongr with i _hi; exact ((p (i + k)).le_opNorm _).trans_eq (by simp)
     _ ≤ ∑ i ∈ range (n ∸ k), ‖p (i + k)‖ * ↑r' ^ (i + k) := by
         gcongr with i _hi; simpa [← coe_nnnorm] using hw.le
-    _ ≤ ∑' i, ‖p (i + k)‖ * ↑r' ^ (i + k) := by
+    _ ≤ tsum _ _ ((_root_.summable_nat_add_iff k).2 S).hasUniqueSum := by
         apply Summable.sum_le_tsum _ (fun i _hi ↦ by positivity)
         apply ((_root_.summable_nat_add_iff k).2 S)
     _ ≤ ε / 4 := hk.le
@@ -1281,32 +1283,58 @@ protected lemma AnalyticOn.continuousOn {f : E → F} {s : Set E} (h : AnalyticO
 theorem AnalyticOnNhd.continuous {f : E → F} (fa : AnalyticOnNhd 𝕜 f univ) : Continuous f := by
   rw [← continuousOn_univ]; exact fa.continuousOn
 
-/-- In a complete space, the sum of a converging power series `p` admits `p` as a power series.
-This is not totally obvious as we need to check the convergence of the series. -/
-protected theorem FormalMultilinearSeries.hasFPowerSeriesOnBall [CompleteSpace F]
+/-- A convergent series in a complete space admits an ambient representative on its ball.
+Only its values on this ball are prescribed. -/
+protected theorem FormalMultilinearSeries.exists_hasFPowerSeriesOnBall [CompleteSpace F]
     (p : FormalMultilinearSeries 𝕜 E F) (h : 0 < p.radius) :
-    HasFPowerSeriesOnBall p.sum p 0 p.radius :=
-  { r_le := le_rfl
-    r_pos := h
-    hasSum := fun {y} hy => by
-      simpa only [id_eq, sub_zero] using p.hasSum (by simpa only [id_eq, sub_zero] using hy) }
+    ∃ g : E → F, HasFPowerSeriesOnBall g p 0 p.radius := by
+  have hs : ∀ y ∈ Metric.eball (0 : E) p.radius, ∃ b, HasSum (fun n ↦ p n fun _ ↦ y) b :=
+    fun _ hy ↦ p.summable hy
+  choose! g hg using hs
+  refine ⟨g, le_rfl, h, ?_⟩
+  intro y hy
+  simp only [id_eq, sub_zero] at hy ⊢
+  exact hg y hy
+
+theorem HasFPowerSeriesWithinOnBall.hasSum_add (h : HasFPowerSeriesWithinOnBall f p s x r)
+    {y : E} (h'y : x + y ∈ insert x s) (hy : y ∈ Metric.eball (0 : E) r) :
+    HasSum (fun n ↦ p n fun _ ↦ y) (f (x + y)) := by
+  simpa only [id_eq, add_sub_cancel_left] using
+    h.hasSum (y := x + y) h'y (by simpa only [id_eq, add_sub_cancel_left] using hy)
 
 theorem HasFPowerSeriesWithinOnBall.sum (h : HasFPowerSeriesWithinOnBall f p s x r) {y : E}
-    (h'y : x + y ∈ insert x s) (hy : y ∈ Metric.eball (0 : E) r) : f (x + y) = p.sum y := by
-  simpa only [id_eq, add_sub_cancel_left, FormalMultilinearSeries.sum] using
-    (h.hasSum (y := x + y) h'y (by simpa only [id_eq, add_sub_cancel_left] using hy)).tsum_eq.symm
+    (h'y : x + y ∈ insert x s) (hy : y ∈ Metric.eball (0 : E) r) :
+    f (x + y) = p.sum y (h.hasSum_add h'y hy).hasUniqueSum :=
+  (h.hasSum_add h'y hy).tsum_eq.symm
+
+theorem HasFPowerSeriesOnBall.hasSum_add (h : HasFPowerSeriesOnBall f p x r)
+    {y : E} (hy : y ∈ Metric.eball (0 : E) r) :
+    HasSum (fun n ↦ p n fun _ ↦ y) (f (x + y)) := by
+  simpa only [id_eq, add_sub_cancel_left] using
+    h.hasSum (y := x + y) (by simpa only [id_eq, add_sub_cancel_left] using hy)
 
 theorem HasFPowerSeriesOnBall.sum (h : HasFPowerSeriesOnBall f p x r) {y : E}
-    (hy : y ∈ Metric.eball (0 : E) r) : f (x + y) = p.sum y := by
-  simpa only [id_eq, add_sub_cancel_left, FormalMultilinearSeries.sum] using
-    (h.hasSum (y := x + y) (by simpa only [id_eq, add_sub_cancel_left] using hy)).tsum_eq.symm
+    (hy : y ∈ Metric.eball (0 : E) r) :
+    f (x + y) = p.sum y (h.hasSum_add hy).hasUniqueSum :=
+  (h.hasSum_add hy).tsum_eq.symm
+
+/-- A representative of the sum on the convergence ball has the given power series. -/
+protected theorem FormalMultilinearSeries.hasFPowerSeriesOnBall
+    (p : FormalMultilinearSeries 𝕜 E F) (h : 0 < p.radius)
+    (hf : ∀ y ∈ Metric.eball (0 : E) p.radius, HasSum (fun n ↦ p n fun _ ↦ y) (f y)) :
+    HasFPowerSeriesOnBall f p 0 p.radius := by
+  refine ⟨le_rfl, h, ?_⟩
+  intro y hy
+  simp only [id_eq, sub_zero] at hy ⊢
+  exact hf y hy
 
 /-- The sum of a converging power series is continuous in its disk of convergence. -/
-protected theorem FormalMultilinearSeries.continuousOn [CompleteSpace F] :
-    ContinuousOn p.sum (Metric.eball 0 p.radius) := by
+protected theorem FormalMultilinearSeries.continuousOn
+    (hf : ∀ y ∈ Metric.eball (0 : E) p.radius, HasSum (fun n ↦ p n fun _ ↦ y) (f y)) :
+    ContinuousOn f (Metric.eball 0 p.radius) := by
   rcases eq_zero_or_pos p.radius with h | h
   · simp [h, continuousOn_empty]
-  · exact (p.hasFPowerSeriesOnBall h).continuousOn
+  · exact (p.hasFPowerSeriesOnBall h hf).continuousOn
 
 end
 

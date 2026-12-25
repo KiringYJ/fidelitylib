@@ -633,15 +633,17 @@ attribute [local instance] DiscreteTopology.instContinuousSMul
 variable {x : ℕ → PowerSeries R} {a : MvPowerSeries τ S}
   [UniformSpace R] [DiscreteUniformity R] [UniformSpace S] [DiscreteUniformity S]
 
-lemma subst_tsum (hx : Summable x) (ha : HasSubst a) :
-    (∑' i, x i).subst a = ∑' i, ((x i).subst a) := by
-  rw [← coe_substAlgHom ha, substAlgHom_eq_aeval ha, hx.map_tsum _]
-  exact continuous_aeval _
-
 lemma summable_subst (hx : Summable x) (ha : HasSubst a) :
     Summable fun i ↦ (x i).subst a := by
   rw [← coe_substAlgHom ha, substAlgHom_eq_aeval ha]
   exact hx.map _ (continuous_aeval _)
+
+lemma subst_tsum (hx : Summable x) (ha : HasSubst a) :
+    (∑' i, x i).subst a = tsum _ _ (summable_subst hx ha).hasUniqueSum := by
+  symm
+  apply HasUniqueSum.tsum_eq
+  rw [← coe_substAlgHom ha, substAlgHom_eq_aeval ha]
+  exact hx.hasSum.map _ (continuous_aeval _)
 
 end
 

@@ -62,8 +62,9 @@ example : LFunction induced 1 (Or.inl induced_ne_one) =
 
 -- On the original half-plane the derivative still agrees with that of the ordinary series.
 example : deriv (LFunctionOn chi) ⟨2, Or.inl nonprincipal⟩ Subtype.val =
-    deriv (LSeries (fun n : ℕ ↦ chi n)) 2 :=
-  deriv_LFunction_eq_deriv_LSeries chi (s := 2) (by norm_num)
+    -LSeries (LSeries.logMul (fun n : ℕ ↦ chi n)) 2
+      (LSeriesSummable_logMul_of_lt_re (abscissaOfAbsConv_lt_re chi (by norm_num))) :=
+  deriv_LFunction_eq_neg_LSeries_logMul chi (s := 2) (by norm_num)
 
 -- The derivative of the additional factor contributes even at the regular point one.
 example : deriv (LFunctionOn induced) ⟨1, Or.inl induced_ne_one⟩ Subtype.val =

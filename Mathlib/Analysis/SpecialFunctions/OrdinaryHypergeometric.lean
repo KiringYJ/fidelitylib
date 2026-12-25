@@ -134,7 +134,7 @@ order. Summability includes convergent boundary values and terminating series. -
 noncomputable def ordinaryHypergeometric [T2Space 𝔸] (x : 𝔸)
     (hx : Summable (fun n => ordinaryHypergeometricSeries 𝔸 a b c hf hc n (fun _ => x))
       (SummationFilter.conditional ℕ)) : 𝔸 :=
-  (ordinaryHypergeometric_existsUnique_hasSum a b c hf hc x hx).exists.choose
+  tsum _ _ hx.hasUniqueSum
 
 @[inherit_doc]
 notation "₂F₁" => ordinaryHypergeometric
@@ -144,7 +144,7 @@ theorem ordinaryHypergeometric_hasSum [T2Space 𝔸] (x : 𝔸)
       (SummationFilter.conditional ℕ)) :
     HasSum (fun n => ordinaryHypergeometricSeries 𝔸 a b c hf hc n (fun _ => x))
       (₂F₁ a b c hf hc x hx) (SummationFilter.conditional ℕ) :=
-  (ordinaryHypergeometric_existsUnique_hasSum a b c hf hc x hx).exists.choose_spec
+  hx.hasSum
 
 /-- The value is the limit of the ordinary finite partial sums. -/
 theorem ordinaryHypergeometric_tendsto_sum_range [T2Space 𝔸] (x : 𝔸)
@@ -180,14 +180,16 @@ theorem ordinaryHypergeometricSeries_apply_eq' (x : 𝔸) :
 
 /-- The coefficient formula for the sum, on the domain of unconditional convergence. -/
 theorem ordinaryHypergeometric_sum_eq (x : 𝔸)
-    (_hx : Summable (fun n => ordinaryHypergeometricSeries 𝔸 a b c hf hc n (fun _ => x))) :
+    (hx : HasUniqueSum (fun n => ordinaryHypergeometricSeries 𝔸 a b c hf hc n (fun _ => x))) :
     (ordinaryHypergeometricSeries 𝔸 a b c hf hc).sum x =
-      ∑' n : ℕ, ordinaryHypergeometricCoefficient a b c n (hf n) (hc n) • x ^ n :=
+      tsum (fun n ↦ ordinaryHypergeometricCoefficient a b c n (hf n) (hc n) • x ^ n) _
+        (ordinaryHypergeometricSeries_apply_eq' a b c hf hc x ▸ hx) :=
   tsum_congr fun n => ordinaryHypergeometricSeries_apply_eq a b c hf hc x n
 
 theorem ordinaryHypergeometric_eq_tsum [T2Space 𝔸] (x : 𝔸)
     (hx : Summable (fun n => ordinaryHypergeometricSeries 𝔸 a b c hf hc n (fun _ => x))
       (SummationFilter.conditional ℕ)) :
+    have := hx.congr (ordinaryHypergeometricSeries_apply_eq a b c hf hc x)
     ₂F₁ a b c hf hc x hx =
       ∑'[SummationFilter.conditional ℕ] n : ℕ,
         ordinaryHypergeometricCoefficient a b c n (hf n) (hc n) • x ^ n :=

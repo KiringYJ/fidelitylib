@@ -330,11 +330,8 @@ lemma isCompact_setOfPred_finiteMeasure_mass_le_compl_isCompact_le
         dist (∫ x, g x ∂(∑ i ∈ Finset.range (n + 1), ν i)) (∫ x, g x ∂μ) < ε / 3 := by
       have : Tendsto (fun n ↦ ∫ x, g x ∂(∑ i ∈ Finset.range n, ν i)) atTop (𝓝 (∫ x, g x ∂μ)) := by
         simp only [FiniteMeasure.toMeasure_mk, μ]
-        rw [integral_sum_measure (g.integrable (μ := μ))]
         simp_rw [integral_finsetSum_measure (fun i hi ↦ g.integrable _)]
-        apply Summable.tendsto_sum_tsum_nat
-        apply (hasSum_integral_measure _).summable
-        exact g.integrable (μ := μ)
+        exact (hasSum_integral_measure (g.integrable (μ := μ))).tendsto_sum_nat
       exact Metric.tendsto_nhds.1 (this.comp (tendsto_add_atTop_nat 1)) _ (by positivity)
     -- second, truncation threshold in terms of tails `uₙ` (the relevance of this condition will
     -- appear below).

@@ -71,21 +71,25 @@ $$ A_k = 1 - x^{2k + 3} - x^{3k + 5}A_{k + 1} $$
 theorem tsum_powMulProdOneSubPow (k : ℕ) {x : R} (hx : IsTopologicallyNilpotent x)
     (hsum : ∀ k, Summable (powMulProdOneSubPow k · x))
     (h : ∀ k, Multipliable (fun n ↦ 1 - x ^ (n + k + 1))) :
+    have := hsum k
+    have := hsum (k + 1)
     ∑' n, powMulProdOneSubPow k n x =
       1 - x ^ (2 * k + 3) - x ^ (3 * k + 5) * ∑' n, powMulProdOneSubPow (k + 1) n x := by
+  intro hk hk'
   rw [eq_sub_iff_add_eq, show 1 - x ^ (2 * k + 3) = 0 - aux k 0 x by simp [aux]]
   rw [← (hsum _).tsum_mul_left, ← (hsum _).tsum_add ((hsum _).mul_left _)]
   apply HasSum.tsum_eq
   rw [((hsum _).add ((hsum _).mul_left _)).hasSum_iff_tendsto_nat]
   simp_rw [aux_sub_aux, Finset.sum_range_sub (aux k · x)]
   apply Tendsto.sub_const
+  have hshift : Multipliable (fun i ↦ 1 - x ^ (k + i + 2)) := by
+    convert h (k + 1) using 4
+    ring
   rw [show 𝓝 0 = 𝓝 (0 * (0 - 1) * ∏' i, (1 - x ^ (k + i + 2))) by simp]
   refine (Tendsto.mul ?_ ?_).mul ?_
   · exact hx.comp (strictMono_mul_left_of_pos (by simp)).tendsto_atTop
   · exact (hx.comp (add_right_strictMono.add_monotone monotone_const).tendsto_atTop).sub_const _
-  · apply Multipliable.tendsto_prod_tprod_nat
-    convert h (k + 1) using 4
-    ring
+  · exact hshift.tendsto_prod_tprod_nat
 
 /-- The Euler function is related to $A_0$ by
 
@@ -93,7 +97,10 @@ $$ \prod_{n = 0}^{\infty} (1 - x^{n + 1}) = 1 - x - x^2 A_0 $$ -/
 theorem tprod_one_sub_pow_eq_powMulProdOneSubPow_zero {x : R}
     (hsum : ∀ k, Summable (powMulProdOneSubPow k · x))
     (h : ∀ k, Multipliable fun n ↦ 1 - x ^ (n + k + 1)) :
+    have := hsum 0
+    have hp : Multipliable (fun n ↦ 1 - x ^ (n + 1)) := by simpa using h 0
     ∏' n, (1 - x ^ (n + 1)) = 1 - x - x ^ 2 * ∑' n, powMulProdOneSubPow 0 n x := by
+  intro hs hp
   have hsum := hsum 0
   simp_rw [powMulProdOneSubPow, zero_add, one_mul] at hsum
   have hsum' : Summable fun i ↦ x ^ (i + 1) * ∏ n ∈ Finset.range i, (1 - x ^ (n + 1)) := by
@@ -118,11 +125,13 @@ $$ \prod_{n = 0}^{\infty} (1 - x^{n + 1}) =
 theorem tprod_one_sub_pow_eq_powMulProdOneSubPow (j : ℕ) {x : R} (hx : IsTopologicallyNilpotent x)
     (hsum : ∀ k, Summable (powMulProdOneSubPow k · x))
     (h : ∀ k, Multipliable (fun n ↦ 1 - x ^ (n + k + 1))) :
-    ∏' n, (1 - x ^ (n + 1)) = ∑ k ∈ Finset.range (j + 1),
+    have hp : Multipliable (fun n : ℕ ↦ 1 - x ^ (n + 1)) := by simpa using h 0
+    tprod _ _ hp.hasUniqueProd = ∑ k ∈ Finset.range (j + 1),
       (-1) ^ k * (x ^ Nat.euclideanDiv (k * (3 * k + 1)) 2 -
         x ^ Nat.euclideanDiv ((k + 1) * (3 * k + 2)) 2)
       + (-1) ^ (j + 1) * x ^ Nat.euclideanDiv ((j + 1) * (3 * j + 4)) 2 *
-        ∑' n, powMulProdOneSubPow j n x := by
+        tsum _ _ (hsum j).hasUniqueSum := by
+  intro hp
   induction j with
   | zero =>
     have hq : Nat.euclideanDiv 4 2 = 2 := Nat.euclideanDiv_mul_left_cancel (b := 2) 2 (by decide)
@@ -155,10 +164,12 @@ public theorem tprod_one_sub_pow {x : R} (hx : IsTopologicallyNilpotent x)
     (hrhs : Summable fun k : ℕ ↦
       (-1) ^ k * (x ^ pentagonal (-k) - x ^ pentagonal (k + 1)))
     (htail : Tendsto (fun k ↦ (-1) ^ (k + 1) * x ^ (Nat.euclideanDiv ((k + 1) * (3 * k + 4)) 2) *
-      ∑' (n : ℕ), x ^ ((k + 1) * n) * ∏ i ∈ Finset.range (n + 1), (1 - x ^ (k + i + 1)))
+      tsum _ _ (hsum k).hasUniqueSum)
       atTop (𝓝 0)) :
+    have hp : Multipliable (fun n ↦ 1 - x ^ (n + 1)) := by simpa using hlhs 0
     ∏' n, (1 - x ^ (n + 1)) =
       ∑' (k : ℕ), (-1) ^ k * (x ^ pentagonal (-k) - x ^ pentagonal (k + 1)) := by
+  intro hp
   have h := fun n ↦ tprod_one_sub_pow_eq_powMulProdOneSubPow n hx hsum hlhs
   simp_rw [← sub_eq_iff_eq_add] at h
   refine (HasSum.tsum_eq ?_).symm

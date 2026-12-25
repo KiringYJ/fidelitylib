@@ -49,7 +49,8 @@ $$
 $$ -/
 theorem hasProd_powerSeriesMk_card_restricted [IsTopologicalSemiring R]
     (p : ℕ → Prop) [DecidablePred p] :
-    HasProd (fun i ↦ if p (i + 1) then ∑' j : ℕ, X ^ ((i + 1) * j) else 1)
+    HasProd (fun i ↦ if p (i + 1) then
+      tsum _ _ (summable_X_pow_succ_mul R i).hasUniqueSum else 1)
     (PowerSeries.mk fun n ↦ (#(restricted n p) : R)) := by
   convert! hasProd_genFun (fun i c ↦ if p i then (1 : R) else 0) using 1
   · ext1 i
@@ -65,13 +66,14 @@ theorem hasProd_powerSeriesMk_card_restricted [IsTopologicalSemiring R]
 
 theorem multipliable_powerSeriesMk_card_restricted [IsTopologicalSemiring R]
     (p : ℕ → Prop) [DecidablePred p] :
-    Multipliable (fun i ↦ if p (i + 1) then ∑' j : ℕ, (X ^ ((i + 1) * j) : R⟦X⟧) else 1) :=
+    Multipliable (fun i ↦ if p (i + 1) then
+      tsum _ _ (summable_X_pow_succ_mul R i).hasUniqueSum else 1) :=
   (hasProd_powerSeriesMk_card_restricted R p).multipliable
 
 theorem powerSeriesMk_card_restricted_eq_tprod [IsTopologicalSemiring R]
     (p : ℕ → Prop) [DecidablePred p] :
     PowerSeries.mk (fun n ↦ (#(restricted n p) : R)) =
-    ∏' i, if p (i + 1) then ∑' j : ℕ, X ^ ((i + 1) * j) else 1 :=
+      tprod _ _ (hasProd_powerSeriesMk_card_restricted R p).hasUniqueProd :=
   (hasProd_powerSeriesMk_card_restricted R p).tprod_eq.symm
 
 /-- The generating function of `Nat.Partition.countRestricted n m` is
@@ -104,7 +106,7 @@ theorem multipliable_powerSeriesMk_card_countRestricted (m : ℕ) :
 
 theorem powerSeriesMk_card_countRestricted_eq_tprod {m : ℕ} (hm : 0 < m) :
     PowerSeries.mk (fun n ↦ (#(countRestricted n m) : R)) =
-    ∏' i, ∑ j ∈ range m, X ^ ((i + 1) * j) :=
+      tprod _ _ (hasProd_powerSeriesMk_card_countRestricted R hm).hasUniqueProd :=
   (hasProd_powerSeriesMk_card_countRestricted R hm).tprod_eq.symm
 
 end Semiring
@@ -112,17 +114,24 @@ end Semiring
 section Ring
 variable [CommRing R] [NoZeroDivisors R]
 
-private theorem aux_mul_one_sub_X_pow [IsTopologicalRing R] {m : ℕ} (hm : 0 < m) :
-    (∏' i, if ¬m ∣ i + 1 then ∑' j, (X : R⟦X⟧) ^ ((i + 1) * j) else 1) * ∏' i, (1 - X ^ (i + 1)) =
-    ∏' i, (1 - X ^ ((i + 1) * m)) := by
-  nontriviality R
-  rw [← (multipliable_powerSeriesMk_card_restricted R (¬ m ∣ ·)).tprod_mul
-    (multipliable_one_sub_X_pow _)]
-  simp_rw [ite_not, ite_mul, pow_mul]
-  conv in fun b ↦ _ =>
-    ext b
-    rw [tsum_pow_mul_one_sub_of_constantCoeff_eq_zero (by simp)]
-  refine tprod_eq_tprod_of_ne_one_bij (fun i ↦ (i.val + 1) * m ∸ 1) ?_ ?_ ?_
+private theorem aux_mul_one_sub_X_pow [IsTopologicalRing R] [Nontrivial R] {m : ℕ}
+    (hm : 0 < m) :
+    HasProd (fun i : ℕ ↦ (1 : R⟦X⟧) - X ^ ((i + 1) * m))
+      (PowerSeries.mk (fun n ↦ (#(restricted n (¬m ∣ ·)) : R)) *
+        tprod _ _ (multipliable_one_sub_X_pow R).hasUniqueProd) := by
+  have hp : HasProd (fun i : ℕ ↦ if m ∣ i + 1 then (1 : R⟦X⟧) - X ^ (i + 1) else 1)
+      (PowerSeries.mk (fun n ↦ (#(restricted n (¬m ∣ ·)) : R)) *
+        tprod _ _ (multipliable_one_sub_X_pow R).hasUniqueProd) := by
+    apply ((hasProd_powerSeriesMk_card_restricted R (¬m ∣ ·)).mul
+      (multipliable_one_sub_X_pow R).hasProd).congr_fun
+    intro i
+    by_cases hi : m ∣ i + 1
+    · simp [hi]
+    · simp only [ite_eq_left hi, ite_eq_right hi]
+      simpa only [pow_mul] using
+        (tsum_pow_mul_one_sub_of_constantCoeff_eq_zero
+          (f := (X : R⟦X⟧) ^ (i + 1)) (by simp)).symm
+  refine (hasProd_iff_hasProd_of_ne_one_bij (fun i ↦ (i.val + 1) * m ∸ 1) ?_ ?_ ?_).mp hp
   · intro a b h
     have ha : 1 ≤ (a.val + 1) * m := Nat.succ_le_of_lt (Nat.mul_pos (Nat.succ_pos _) hm)
     have hb : 1 ≤ (b.val + 1) * m := Nat.succ_le_of_lt (Nat.mul_pos (Nat.succ_pos _) hm)
@@ -146,13 +155,11 @@ theorem powerSeriesMk_card_restricted_eq_powerSeriesMk_card_countRestricted {m :
   nontriviality R
   let _ : TopologicalSpace R := ⊥
   have _ : DiscreteTopology R := ⟨rfl⟩
-  rw [powerSeriesMk_card_restricted_eq_tprod R (¬ m ∣ ·)]
-  rw [powerSeriesMk_card_countRestricted_eq_tprod R hm]
   apply mul_right_cancel₀ (tprod_one_sub_X_pow_ne_zero R)
-  rw [aux_mul_one_sub_X_pow R hm]
-  rw [← (multipliable_powerSeriesMk_card_countRestricted R m).tprod_mul
-    (multipliable_one_sub_X_pow _)]
-  exact tprod_congr (fun i ↦ by simp_rw [pow_mul, geom_sum_mul_neg])
+  apply (aux_mul_one_sub_X_pow R hm).unique
+  exact ((hasProd_powerSeriesMk_card_countRestricted R hm).mul
+    (multipliable_one_sub_X_pow R).hasProd).congr_fun fun i ↦ by
+      simp_rw [pow_mul, geom_sum_mul_neg]
 
 end Ring
 

@@ -39,7 +39,7 @@ lemma multipliable_of_summable_log (hf : Summable fun i ↦ log (f i)) :
 
 /-- The exponential of a convergent sum of complex logs is the corresponding infinite product. -/
 lemma cexp_tsum_eq_tprod (hfn : ∀ i, f i ≠ 0) (hf : Summable fun i ↦ log (f i)) :
-    cexp (∑' i, log (f i)) = ∏' i, f i :=
+    cexp (∑' i, log (f i)) = tprod f _ (hasProd_of_hasSum_log hfn hf.hasSum).hasUniqueProd :=
   (hasProd_of_hasSum_log hfn hf.hasSum).tprod_eq.symm
 
 lemma summable_log_one_add_of_summable {f : ι → ℂ} (hf : Summable f) :
@@ -81,7 +81,7 @@ lemma multipliable_of_summable_log' (hfn : ∀ᶠ i in cofinite, 0 < f i)
 
 /-- The exponential of a convergent sum of real logs is the corresponding infinite product. -/
 lemma rexp_tsum_eq_tprod (hfn : ∀ i, 0 < f i) (hf : Summable fun i ↦ log (f i)) :
-    rexp (∑' i, log (f i)) = ∏' i, f i :=
+    rexp (∑' i, log (f i)) = tprod f _ (hasProd_of_hasSum_log hfn hf.hasSum).hasUniqueProd :=
   (hasProd_of_hasSum_log hfn hf.hasSum).tprod_eq.symm
 
 open Complex in
@@ -221,7 +221,8 @@ lemma Summable.summable_log_norm_one_add (hu : Summable fun n ↦ ‖f n‖) :
 
 lemma tprod_one_add_ne_zero_of_summable [CompleteSpace R] [NormMulClass R]
     (hf : ∀ i, 1 + f i ≠ 0)
-    (hu : Summable (‖f ·‖)) : ∏' i : ι, (1 + f i) ≠ 0 := by
+    (hu : Summable (‖f ·‖)) :
+    tprod (fun i ↦ 1 + f i) _ (multipliable_one_add_of_summable hu).hasUniqueProd ≠ 0 := by
   rw [← norm_ne_zero_iff, Multipliable.norm_tprod]
   · rw [← Real.rexp_tsum_eq_tprod (fun i ↦ norm_pos_iff.mpr <| hf i) hu.summable_log_norm_one_add]
     apply Real.exp_ne_zero

@@ -183,7 +183,11 @@ lemma inf_apply {s : Set α} (hs : MeasurableSet s) :
     refine (add_le_add hle₁ hle₂).trans ?_
     have heq : {k | μ (t' k) ≤ ν (t' k)} ∪ {k | ν (t' k) < μ (t' k)} = univ := by
       ext k; simp [le_or_gt]
-    conv in ∑' (n : ℕ), μ (t' n) ⊓ ν (t' n) => rw [← tsum_univ, ← heq]
+    have hsupport : (fun n ↦ μ (t' n) ⊓ ν (t' n)).support ⊆
+        {k | μ (t' k) ≤ ν (t' k)} ∪ {k | ν (t' k) < μ (t' k)} := by
+      rw [heq]
+      exact Set.subset_univ _
+    rw [← tsum_subtype_eq_of_support_subset hsupport]
     rw [ENNReal.summable.tsum_union_disjoint (f := fun n ↦ μ (t' n) ⊓ ν (t' n)) ?_ ENNReal.summable]
     · refine add_le_add (tsum_congr ?_).le (tsum_congr ?_).le
       · rw [Subtype.forall]

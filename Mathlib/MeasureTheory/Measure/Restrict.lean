@@ -1143,12 +1143,14 @@ lemma MeasureTheory.Measure.sum_restrict_le {_ : SigmaAlgebra α}
         restrict_biUnion_le ((finite_toSet F.powerset).subset (sep_subset _ _)).countable t
     _ = ∑ i ∈ F, ∑' (C : G i), μ.restrict (P C) t := by simp_rw [Measure.sum_apply _ ht]
     _ = ∑' C, ∑ i ∈ F, (G i).indicator (fun C ↦ μ.restrict (P C) t) C := by
-      rw [Summable.tsum_finsetSum (fun _ _ ↦ ENNReal.summable)]
-      congr with i
-      rw [tsum_subtype (G i) (fun C ↦ (μ.restrict (P C)) t)]
+      symm
+      apply HasSum.tsum_eq
+      refine hasSum_sum (f := fun i ↦ (G i).indicator (fun C ↦ μ.restrict (P C) t))
+        (s := F) (fun i _ ↦ ?_)
+      exact hasSum_subtype_iff_indicator.mp ENNReal.summable.hasSum
     _ = ∑ C ∈ Cs, ∑ i ∈ F, (C : Set ι).indicator (fun _ ↦ (μ.restrict (P C)) t) i := by
-      rw [sum_eq_tsum_indicator]
-      congr with C
+      rw [sum_eq_tsum_indicator _ Cs (hf := ENNReal.summable.hasUniqueSum)]
+      refine tsum_congr fun C ↦ ?_
       by_cases hC : C ∈ F.powerset <;> by_cases hC' : C = ∅ <;>
         simp [hC, hC', Cs, G, indicator, -Finset.mem_powerset, -coe_powerset]
     _ = ∑ C ∈ Cs, {a ∈ F | a ∈ C}.card • μ.restrict (P C) t := by simp [indicator]; rfl
@@ -1164,7 +1166,8 @@ lemma MeasureTheory.Measure.sum_restrict_le {_ : SigmaAlgebra α}
         _ = (C : Set ι).ncard := (ncard_coe_finset C).symm
         _ ≤ M := ENat.toNat_le_of_le_natCast hCM
     _ = M • (μ.restrict (⋃ C ∈ Cs, (P C)) t) := by
-      rw [← smul_sum, ← Cs.tsum_subtype, μ.restrict_biUnion_finset _ P_meas, Measure.sum_apply _ ht]
+      rw [← smul_sum, ← Cs.tsum_subtype _ (hf := ENNReal.summable.hasUniqueSum),
+        μ.restrict_biUnion_finset _ P_meas, Measure.sum_apply _ ht]
       refine fun C₁ hC₁ C₂ hC₂ hC ↦ Set.disjoint_iff.mpr fun x hx ↦ hC <| ?_
       exact subset_antisymm (C_subset_C hC₁ hx) (C_subset_C hC₂ (Set.inter_comm _ _ ▸ hx))
     _ ≤ (M • μ.restrict (⋃ i, s i)) t := by

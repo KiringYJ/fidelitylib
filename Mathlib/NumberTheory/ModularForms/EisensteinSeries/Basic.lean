@@ -34,8 +34,8 @@ open scoped MatrixGroups
 condition given by `a : Fin 2 → ZMod N`. -/
 def eisensteinSeriesMF {k : ℤ} {N : ℕ} [NeZero N] (hk : 3 ≤ k) (a : Fin 2 → ZMod N) :
     ModularForm Γ(N) k where
-  toFun := eisensteinSeriesSIF a k
-  slash_action_eq' := (eisensteinSeriesSIF a k).slash_action_eq'
+  toFun := eisensteinSeriesSIF a k (summableAt_of_three_le a hk)
+  slash_action_eq' := (eisensteinSeriesSIF a k (summableAt_of_three_le a hk)).slash_action_eq'
   holo' := eisensteinSeriesSIF_mdifferentiable hk a
   bdd_at_cusps' {c} hc := by
     rw [Subgroup.IsArithmetic.isCusp_iff_isCusp_SL2Z] at hc

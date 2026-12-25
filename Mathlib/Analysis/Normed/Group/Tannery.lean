@@ -46,11 +46,9 @@ lemma tendsto_tsum_of_dominated_convergence {α β G : Type*} {𝓕 : Filter α}
     [NormedAddCommGroup G] [CompleteSpace G]
     {f : α → β → G} {g : β → G} {bound : β → ℝ} (h_sum : Summable bound)
     (hab : ∀ k : β, Tendsto (f · k) 𝓕 (𝓝 (g k)))
-    (h_bound : ∀ᶠ n in 𝓕, ∀ k, ‖f n k‖ ≤ bound k) :
-    Tendsto (∑' k, f · k) 𝓕 (𝓝 (∑' k, g k)) := by
-  -- WLOG β is nonempty
-  rcases isEmpty_or_nonempty β
-  · simpa only [tsum_empty] using tendsto_const_nhds
+    (h_bound : ∀ᶠ n in 𝓕, ∀ k, ‖f n k‖ ≤ bound k)
+    {F : α → G} (hf : ∀ᶠ n in 𝓕, HasSum (f n) (F n)) {b : G} (hg : HasSum g b) :
+    Tendsto F 𝓕 (𝓝 b) := by
   -- WLOG 𝓕 ≠ ⊥
   rcases 𝓕.eq_or_neBot with rfl | _
   · simp only [tendsto_bot]
@@ -69,22 +67,31 @@ lemma tendsto_tsum_of_dominated_convergence {α β G : Type*} {𝓕 : Filter α}
   obtain ⟨T, hT⟩ : ∃ (T : Finset β), dist (∑ b ∈ T, bound b) S < ε / 3 := by
     rw [HasSum, Metric.tendsto_nhds] at hS
     exact Eventually.exists <| hS _ (by positivity)
-  have h1 : ∑' (k : (Tᶜ : Set β)), bound k < ε / 3 := by
-    calc _ ≤ ‖∑' (k : (Tᶜ : Set β)), bound k‖ := Real.le_norm_self _
+  have hc : Summable (fun k : ↥(T : Set β)ᶜ ↦ bound k) := h_sum.subtype _
+  have h1 : tsum _ _ hc.hasUniqueSum < ε / 3 := by
+    calc _ ≤ ‖tsum _ _ hc.hasUniqueSum‖ := Real.le_norm_self _
          _ = ‖S - ∑ b ∈ T, bound b‖           := congrArg _ ?_
          _ < ε / 3                            := by rwa [dist_eq_norm, norm_sub_rev] at hT
-    simpa only [h_sum.sum_add_tsum_compl, eq_sub_iff_add_eq'] using hS.tsum_eq
+    rw [eq_sub_iff_add_eq']
+    exact (h_sum.sum_add_tsum_compl (s := T)).trans hS.tsum_eq
   have h2 : Tendsto (∑ k ∈ T, f · k) 𝓕 (𝓝 (T.sum g)) := tendsto_finsetSum _ (fun i _ ↦ hab i)
   rw [Metric.tendsto_nhds] at h2
-  filter_upwards [h2 (ε / 3) (by positivity), h_suma, h_bound] with n hn h_suma h_bound
-  rw [dist_eq_norm, ← h_suma.of_norm.tsum_sub h_sumg.of_norm,
+  filter_upwards [h2 (ε / 3) (by positivity), h_suma, h_bound, hf] with n hn h_suma h_bound hfn
+  rw [← hfn.tsum_eq, ← hg.tsum_eq, dist_eq_norm, ← h_suma.of_norm.tsum_sub h_sumg.of_norm,
     ← (h_suma.of_norm.sub h_sumg.of_norm).sum_add_tsum_compl (s := T),
     (by ring : ε = ε / 3 + (ε / 3 + ε / 3))]
   refine (norm_add_le _ _).trans_lt (add_lt_add ?_ ?_)
   · simpa only [dist_eq_norm, Finset.sum_sub_distrib] using hn
-  · rw [(h_suma.subtype _).of_norm.tsum_sub (h_sumg.subtype _).of_norm]
+  · have hu : Summable (fun k : ↥(T : Set β)ᶜ ↦ f n k) := h_suma.of_norm.subtype _
+    have hv : Summable (fun k : ↥(T : Set β)ᶜ ↦ g k) := h_sumg.of_norm.subtype _
+    refine lt_of_eq_of_lt (congrArg norm (hu.hasSum.sub hv.hasSum).tsum_eq) ?_
     refine (norm_sub_le _ _).trans_lt (add_lt_add ?_ ?_)
-    · refine ((norm_tsum_le_tsum_norm (h_suma.subtype _)).trans ?_).trans_lt h1
-      exact (h_suma.subtype _).tsum_le_tsum (h_bound ·) (h_sum.subtype _)
-    · refine ((norm_tsum_le_tsum_norm <| h_sumg.subtype _).trans ?_).trans_lt h1
-      exact (h_sumg.subtype _).tsum_le_tsum (h_g_le ·) (h_sum.subtype _)
+    · exact (hu.hasSum.norm_le_of_bounded hc.hasSum fun i ↦ h_bound i).trans_lt h1
+    · exact (hv.hasSum.norm_le_of_bounded hc.hasSum fun i ↦ h_g_le i).trans_lt h1
+
+/-- A summable majorant and a nontrivial filter ensure convergence of the limiting series. -/
+lemma summable_of_dominated_convergence {α β G : Type*} {𝓕 : Filter α} [𝓕.NeBot]
+    [NormedAddCommGroup G] [CompleteSpace G] {f : α → β → G} {g : β → G} {bound : β → ℝ}
+    (h_sum : Summable bound) (hab : ∀ k : β, Tendsto (f · k) 𝓕 (𝓝 (g k)))
+    (h_bound : ∀ᶠ n in 𝓕, ∀ k, ‖f n k‖ ≤ bound k) : Summable g :=
+  h_sum.of_norm_bounded fun k ↦ le_of_tendsto (hab k).norm (h_bound.mono fun _ h ↦ h k)

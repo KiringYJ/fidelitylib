@@ -137,49 +137,46 @@ lemma differentiableAt_iteratedDerivWithin_cexp (n a : ℕ) {s : Set ℂ} (hs : 
     apply this.congr (iteratedDerivWithin_of_isOpen hs)
   fun_prop
 
-lemma iteratedDerivWithin_tsum_cexp_eq (k : ℕ) (z : ℍ) :
-    iteratedDerivWithin k (fun z ↦ ∑' n : ℕ, cexp (2 * π * I * z) ^ n) ℍₒ z =
-    ∑' n : ℕ, iteratedDerivWithin k (fun s : ℂ ↦ cexp (2 * π * I * s) ^ n) ℍₒ z := by
-  rw [iteratedDerivWithin_tsum k isOpen_upperHalfPlaneSet (by simpa using z.2)]
-  · exact fun x hx ↦ summable_geometric_iff_norm_lt_one.mpr
-      (UpperHalfPlane.norm_exp_two_pi_I_lt_one ⟨x, hx⟩)
-  · exact fun n _ _ ↦ summableLocallyUniformlyOn_iteratedDerivWithin_cexp n
-  · exact fun n l z hl hz ↦ differentiableAt_iteratedDerivWithin_cexp n l
-      isOpen_upperHalfPlaneSet hz
+lemma hasSum_iteratedDerivWithin_cexp (k : ℕ) (z : ℍ) {G : ℂ → ℂ}
+    (hG : ∀ w ∈ ℍₒ, HasSum (fun n : ℕ ↦ cexp (2 * π * I * w) ^ n) (G w)) :
+    HasSum (fun n : ℕ ↦ iteratedDerivWithin k (fun s : ℂ ↦ cexp (2 * π * I * s) ^ n) ℍₒ z)
+      (iteratedDerivWithin k G ℍₒ z) :=
+  hasSum_iteratedDerivWithin k isOpen_upperHalfPlaneSet z.2 hG
+    (fun n _ _ ↦ summableLocallyUniformlyOn_iteratedDerivWithin_cexp n)
+    (fun n l _ _ hz ↦ differentiableAt_iteratedDerivWithin_cexp n l isOpen_upperHalfPlaneSet hz)
 
-lemma contDiffOn_tsum_cexp (k : ℕ∞) :
-    ContDiffOn ℂ k (fun z : ℂ ↦ ∑' n : ℕ, cexp (2 * π * I * z) ^ n) ℍₒ :=
-  contDiffOn_of_differentiableOn_deriv fun m _ z hz ↦
-  (((summableLocallyUniformlyOn_iteratedDerivWithin_cexp m).differentiableOn
-  isOpen_upperHalfPlaneSet (fun n _ hz ↦ differentiableAt_iteratedDerivWithin_cexp n m
-  isOpen_upperHalfPlaneSet hz)) z hz).congr (fun z hz ↦ iteratedDerivWithin_tsum_cexp_eq m ⟨z, hz⟩)
-  (iteratedDerivWithin_tsum_cexp_eq m ⟨z, hz⟩)
+lemma contDiffOn_tsum_cexp (k : ℕ∞) {G : ℂ → ℂ}
+    (hG : ∀ w ∈ ℍₒ, HasSum (fun n : ℕ ↦ cexp (2 * π * I * w) ^ n) (G w)) :
+    ContDiffOn ℂ k G ℍₒ :=
+  contDiffOn_of_differentiableOn_deriv fun m _ ↦
+    (summableLocallyUniformlyOn_iteratedDerivWithin_cexp m).differentiableOn
+      isOpen_upperHalfPlaneSet
+      (fun n _ hz ↦ differentiableAt_iteratedDerivWithin_cexp n m isOpen_upperHalfPlaneSet hz)
+      (fun z hz ↦ hasSum_iteratedDerivWithin_cexp m ⟨z, hz⟩ hG)
 
-private lemma iteratedDerivWithin_tsum_exp_aux_eq {k : ℕ} (hk : 1 ≤ k) (z : ℍ) :
-    iteratedDerivWithin k (fun z ↦ ((π * I) -
-    (2 * π * I) * ∑' n : ℕ, cexp (2 * π * I * z) ^ n)) ℍₒ z =
-    -(2 * π * I) ^ (k + 1) * ∑' n : ℕ, n ^ k * cexp (2 * π * I * z) ^ n := by
-  have : iteratedDerivWithin k (fun z ↦ ((π * I) -
-    (2 * π * I) * ∑' n : ℕ, cexp (2 * π * I * z) ^ n)) ℍₒ z =
-    -(2 * π * I) * ∑' n : ℕ, iteratedDerivWithin k (fun s : ℂ ↦ cexp (2 * π * I * s) ^ n) ℍₒ z := by
-    rw [iteratedDerivWithin_const_sub hk, iteratedDerivWithin_fun_neg,
-      iteratedDerivWithin_const_mul (by simpa using z.2) (isOpen_upperHalfPlaneSet.uniqueDiffOn)]
-    · simp only [iteratedDerivWithin_tsum_cexp_eq, neg_mul]
-    · exact (contDiffOn_tsum_cexp k).contDiffWithinAt (by simpa using z.2)
-  have h : -(2 * π * I * (2 * π * I) ^ k) * ∑' (n : ℕ), n ^ k * cexp (2 * π * I * z) ^ n =
-        -(2 * π * I) * ∑' n : ℕ, (2 * π * I * n) ^ k * cexp (2 * π * I * z) ^ n := by
-    simp_rw [← tsum_mul_left]
-    congr
-    ext y
-    ring
-  simp only [this, neg_mul, pow_succ', h, neg_inj, mul_eq_mul_left_iff, mul_eq_zero,
-    OfNat.ofNat_ne_zero, ofReal_eq_zero, Real.pi_ne_zero, or_self, I_ne_zero, or_false]
-  congr
-  ext n
-  have := exp_nsmul' (p := 1) (hp := isUnit_one) (a := 2 * π * I) (n := n)
-  simp_rw [div_one₀] at this
-  simpa [this, UpperHalfPlane.coe] using
-    iteratedDerivWithin_cexp_aux k n 1 (hp := by simp) isOpen_upperHalfPlaneSet z.2
+private lemma iteratedDerivWithin_tsum_exp_aux_eq {k : ℕ} (hk : 1 ≤ k) (z : ℍ) {G : ℂ → ℂ}
+    (hG : ∀ w ∈ ℍₒ, HasSum (fun n : ℕ ↦ cexp (2 * π * I * w) ^ n) (G w)) :
+    iteratedDerivWithin k (fun w ↦ π * I - (2 * π * I) * G w) ℍₒ z =
+      -(2 * π * I) ^ (k + 1) * tsum _ _
+        (summable_norm_pow_mul_geometric_of_norm_lt_one k
+          (norm_exp_two_pi_I_lt_one z)).of_norm.hasUniqueSum := by
+  rw [iteratedDerivWithin_const_sub hk, iteratedDerivWithin_fun_neg,
+    iteratedDerivWithin_const_mul (by simpa using z.2) (isOpen_upperHalfPlaneSet.uniqueDiffOn) _
+      ((contDiffOn_tsum_cexp k hG).contDiffWithinAt z.2)]
+  have h := hasSum_iteratedDerivWithin_cexp k z hG
+  rw [← neg_mul]
+  apply HasSum.unique (h.mul_left (-(2 * π * I)))
+  have hsum := (summable_norm_pow_mul_geometric_of_norm_lt_one k
+    (norm_exp_two_pi_I_lt_one z)).of_norm
+  refine (hsum.hasSum.mul_left (-(2 * π * I) ^ (k + 1))).congr_fun fun n ↦ ?_
+  have he := exp_nsmul' (p := 1) (hp := isUnit_one) (a := 2 * π * I) (n := n)
+  simp_rw [div_one₀] at he
+  have hd : iteratedDerivWithin k (fun w ↦ cexp (2 * π * I * w) ^ n) ℍₒ z =
+      (2 * π * I * n) ^ k * cexp (2 * π * I * z) ^ n := by
+    simpa [he, UpperHalfPlane.coe] using
+      iteratedDerivWithin_cexp_aux k n 1 (hp := by simp) isOpen_upperHalfPlaneSet z.2
+  rw [hd, pow_succ, mul_pow]
+  ring
 
 private lemma hasIteratedDerivAt_subtype_of_contDiffOn {s : Set ℂ} (hs : IsOpen s)
     (k : ℕ) {f : ℂ → ℂ} (hf : ContDiffOn ℂ (k : ℕ∞) f s) (z : s) :
@@ -199,34 +196,48 @@ private lemma hasIteratedDerivAt_subtype_of_contDiffOn {s : Set ℂ} (hs : IsOpe
     exact ⟨fun y : s ↦ derivWithin f s y.val, hderiv z, Or.inr (.of_forall hderiv),
       ih (hf.derivWithin hs.uniqueDiffOn (by simp))⟩
 
+lemma summable_one_div_add_int_pow {k : ℕ} (hk : 1 ≤ k) (z : ℍ) :
+    Summable (fun n : ℤ ↦ Checked.div 1 (((z : ℂ) + n) ^ (k + 1))
+      ((integerComplement_add_ne_zero z.coe_mem_integerComplement n).isUnit.pow _)) := by
+  have h := EisensteinSeries.linear_right_summable z 1
+    (k := ((k + 1 : ℕ) : ℤ)) (by omega) id Function.injective_id
+    (hpower := fun n ↦ by
+      simpa only [Int.cast_one, one_mul, id_eq, zpow_natCast₀] using
+        (integerComplement_add_ne_zero z.coe_mem_integerComplement n).isUnit.pow (k + 1))
+  simpa only [id_eq, Int.cast_one, one_mul, zpow_natCast₀, one_div₀] using! h
+
 /-- This is one key identity relating infinite series to q-expansions which shows that
 `∑' n, 1 / (z + n) ^ (k + 1) = ((-2 π I) ^ (k + 1) / k !) * ∑' n, n ^ k q ^n` where
 `q = cexp (2 π I z)`. -/
 theorem EisensteinSeries.qExpansion_identity {k : ℕ} (hk : 1 ≤ k) (z : ℍ) :
-    (∑' n : ℤ, Checked.div 1 (((z : ℂ) + n) ^ (k + 1))
-      ((integerComplement_add_ne_zero z.coe_mem_integerComplement n).isUnit.pow _)) =
+    tsum _ _ (summable_one_div_add_int_pow hk z).hasUniqueSum =
       Checked.div ((-2 * π * I) ^ (k + 1)) (k ! : ℂ)
         (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero k)).isUnit *
-      ∑' n : ℕ, n ^ k * cexp (2 * π * I * z) ^ n := by
+      tsum _ _ (summable_norm_pow_mul_geometric_of_norm_lt_one k
+        (norm_exp_two_pi_I_lt_one z)).of_norm.hasUniqueSum := by
   let z₀ : ℍₒ := ⟨z, z.im_pos⟩
   let q (y : ℍₒ) : integerComplement := ⟨y.val, coe_mem_integerComplement ⟨y.val, y.property⟩⟩
-  let F (y : ℂ) : ℂ := π * I - (2 * π * I) * ∑' n : ℕ, cexp (2 * π * I * y) ^ n
-  let A : ℂ := ∑' n : ℤ, Checked.div 1 (((z : ℂ) + n) ^ (k + 1))
-    ((integerComplement_add_ne_zero z.coe_mem_integerComplement n).isUnit.pow _)
-  let B : ℂ := ∑' n : ℕ, n ^ k * cexp (2 * π * I * z) ^ n
+  obtain ⟨G, hG⟩ := summableLocallyUniformlyOn_iteratedDerivWithin_cexp 0
+  have hg (w : ℂ) (hw : w ∈ ℍₒ) : HasSum (fun n : ℕ ↦ cexp (2 * π * I * w) ^ n) (G w) := by
+    simpa only [iteratedDerivWithin_zero] using! hG.hasSum hw
+  let F (y : ℂ) : ℂ := π * I - (2 * π * I) * G y
+  let A : ℂ := tsum _ _ (summable_one_div_add_int_pow hk z).hasUniqueSum
+  let B : ℂ := tsum _ _ (summable_norm_pow_mul_geometric_of_norm_lt_one k
+    (norm_exp_two_pi_I_lt_one z)).of_norm.hasUniqueSum
   have hF : ContDiffOn ℂ (k : ℕ∞) F ℍₒ :=
-    contDiffOn_const.sub (contDiffOn_const.mul (contDiffOn_tsum_cexp k))
+    contDiffOn_const.sub (contDiffOn_const.mul (contDiffOn_tsum_cexp k hg))
   have hleft : HasIteratedDerivAt k (fun y : ℍₒ ↦ F y.val) ((-1) ^ k * k ! * A)
       z₀ Subtype.val := by
     have h := (hasIteratedDerivAt_cot_pi_mul hk (q z₀)).comp_domain (g := q)
       (continuous_subtype_val.subtype_mk _)
-    exact h.congr_of_eventuallyEq
-      (.of_forall fun y ↦ (pi_mul_cot_pi_q_exp ⟨y.val, y.property⟩).symm)
+    refine h.congr_of_eventuallyEq (.of_forall fun y ↦ ?_)
+    simpa only [F, q, Function.comp_apply, (hg y y.property).tsum_eq] using
+      (pi_mul_cot_pi_q_exp ⟨y.val, y.property⟩).symm
   have heq : (-1) ^ k * k ! * A = -(2 * π * I) ^ (k + 1) * B :=
     (hleft.unique
       (hasIteratedDerivAt_subtype_of_contDiffOn isOpen_upperHalfPlaneSet k hF z₀)
       isOpen_upperHalfPlaneSet.isOpenEmbedding_subtypeVal).trans
-        (iteratedDerivWithin_tsum_exp_aux_eq hk z)
+        (iteratedDerivWithin_tsum_exp_aux_eq hk z hg)
   have hfact : (k ! : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero k)
   have hneg : ((-1 : ℂ) ^ k) ≠ 0 := pow_ne_zero _ (neg_ne_zero.mpr one_ne_zero)
   change A = Checked.div ((-2 * π * I) ^ (k + 1)) (k ! : ℂ) hfact.isUnit * B
@@ -260,13 +271,13 @@ lemma summable_pow_mul_cexp (k : ℕ) (e : ℕ+) (z : ℍ) :
 which shows that  `∑' n, 1 / (z + n) ^ (k + 1) = ((-2 π I) ^ (k + 1) / k !) * ∑' n : ℕ+, n ^ k q ^n`
 where `q = cexp (2 π I z)`. -/
 theorem EisensteinSeries.qExpansion_identity_pnat {k : ℕ} (hk : 1 ≤ k) (z : ℍ) :
-    (∑' n : ℤ, Checked.div 1 (((z : ℂ) + n) ^ (k + 1))
-      ((integerComplement_add_ne_zero z.coe_mem_integerComplement n).isUnit.pow _)) =
+    tsum _ _ (summable_one_div_add_int_pow hk z).hasUniqueSum =
       Checked.div ((-2 * π * I) ^ (k + 1)) (k ! : ℂ)
         (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero k)).isUnit *
-      ∑' n : ℕ+, n ^ k * cexp (2 * π * I * z) ^ (n : ℕ) := by
+      tsum _ _ ((summable_norm_pow_mul_geometric_of_norm_lt_one k
+        (norm_exp_two_pi_I_lt_one z)).of_norm.comp_injective PNat.coe_injective).hasUniqueSum := by
   rw [EisensteinSeries.qExpansion_identity hk z, ← tsum_zero_pnat_eq_tsum_nat]
-  · simp [show k ≠ 0 by grind]
+  · simp [Function.comp_def, show k ≠ 0 by grind]
   · apply (summable_pow_mul_cexp k 1 z).congr
     simp
 
@@ -320,81 +331,90 @@ lemma summable_prod_eisSummand {k : ℕ} (hk : 3 ≤ k) (z : ℍ) :
   change Summable ((fun v : {v : Fin 2 → ℤ // v ≠ 0} ↦ eisSummand k v z (fun _ ↦ v.2)) ∘ q)
   exact (summable_eisSummand hk z).comp_injective hq
 
-private lemma tsum_nonzeroLattice_partition {f : {v : Fin 2 → ℤ // v ≠ 0} → ℂ}
-    (hf : Summable f) :
-    (∑' v, f v) =
-      (∑' d : {d : ℤ // d ≠ 0}, f ⟨![0, d.val], eisensteinPair_ne_zero (.inr d.2)⟩) +
-      ∑' c : {c : ℤ // c ≠ 0}, ∑' d : ℤ,
-        f ⟨![c.val, d], eisensteinPair_ne_zero (.inl c.2)⟩ := by
-  let e := nonzeroLatticeEquiv
-  let h := f ∘ e.symm
-  have hh : Summable h := hf.comp_injective e.symm.injective
-  have h₀ : Summable (h ∘ Sum.inl) := hh.comp_injective Sum.inl_injective
-  have h₁ : Summable (h ∘ Sum.inr) := hh.comp_injective Sum.inr_injective
-  calc
-    _ = ∑' v, h v := (e.symm.tsum_eq f).symm
-    _ = (∑' d, h (.inl d)) + ∑' p, h (.inr p) := Summable.tsum_sum h₀ h₁
-    _ = _ := congrArg ((∑' d, h (.inl d)) + ·) h₁.tsum_prod
+private lemma hasSum_nonzeroLattice_partition {f : {v : Fin 2 → ℤ // v ≠ 0} → ℂ}
+    {a b : ℂ}
+    (hl : HasSum (fun d : {d : ℤ // d ≠ 0} ↦ f ⟨![0, d.val], eisensteinPair_ne_zero (.inr d.2)⟩) a)
+    (hr : HasSum (fun p : {c : ℤ // c ≠ 0} × ℤ ↦
+      f ⟨![p.1.val, p.2], eisensteinPair_ne_zero (.inl p.1.2)⟩) b) :
+    HasSum f (a + b) :=
+  nonzeroLatticeEquiv.symm.hasSum_iff.mp (HasSum.sum hl hr)
+
+private lemma tsum_pair_rows {g : {c : ℤ // c ≠ 0} → ℤ → ℂ}
+    (hg : Summable (Function.uncurry g)) (pos neg : ℕ+ → {c : ℤ // c ≠ 0})
+    (hp : Function.Injective pos) (hp' : ∀ n : ℕ+, (pos n).val = n)
+    (hn' : ∀ n : ℕ+, (neg n).val = -(n : ℤ))
+    (hneg : ∀ n, tsum _ _ (hg.prod_factor (neg n)).hasUniqueSum =
+      tsum _ _ (hg.prod_factor (pos n)).hasUniqueSum) :
+    tsum _ _ hg.prod.hasUniqueSum = 2 * tsum _ _ (hg.prod.comp_injective hp).hasUniqueSum := by
+  rw [← hg.prod.hasSum.int_pos_add_neg.tsum_eq, ← (hg.prod.comp_injective hp).tsum_mul_left]
+  refine tsum_congr fun n ↦ ?_
+  have h1 : pos n = ⟨n, by exact_mod_cast n.pos.ne'⟩ := Subtype.ext (hp' _)
+  have h2 : neg n = ⟨-(n : ℤ), neg_ne_zero.mpr (by exact_mod_cast n.pos.ne')⟩ :=
+    Subtype.ext (hn' _)
+  simp only [Function.comp_apply, ← h1, ← h2, hneg, two_mul]
 
 lemma tsum_eisSummand_eq_tsum_sigma_mul_cexp_pow {k : ℕ} (hk : 3 ≤ k) (hk2 : Even k) (z : ℍ) :
-    (∑' v : {v : Fin 2 → ℤ // v ≠ 0}, eisSummand k v z (fun _ ↦ v.property)) =
+    tsum _ _ (summable_eisSummand hk z).hasUniqueSum =
       2 * riemannZeta k (hs := by exact_mod_cast (by omega : k ≠ 1)) +
       2 * Checked.div ((-2 * π * I) ^ k) ((k ∸ 1)! : ℂ)
         (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k ∸ 1))).isUnit *
-        ∑' (n : ℕ+), σ (k ∸ 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
+        tsum _ _ (hasSum_sigma_mul_pow (k ∸ 1) (norm_exp_two_pi_I_lt_one z)).hasUniqueSum := by
   let f (v : {v : Fin 2 → ℤ // v ≠ 0}) := eisSummand (k : ℤ) v z (fun _ ↦ v.property)
   let g (c : {c : ℤ // c ≠ 0}) (d : ℤ) := eisSummand (k : ℤ) ![c.val, d] z
     (fun _ ↦ eisensteinPair_ne_zero (.inl c.property))
   let L (d : {d : ℤ // d ≠ 0}) := eisSummand (k : ℤ) ![0, d.val] z
     (fun _ ↦ eisensteinPair_ne_zero (.inr d.property))
   have hg : Summable (Function.uncurry g) := summable_prod_eisSummand hk z
-  have hsum : (∑' v, f v) = (∑' d, L d) + ∑' c, ∑' d, g c d :=
-    tsum_nonzeroLattice_partition (summable_eisSummand hk z)
-  have hzero : (∑' d, L d) = 2 * riemannZeta k (hs := by exact_mod_cast (by omega : k ≠ 1)) := by
-    rw [two_mul_riemannZeta_eq_tsum_int_inv_pow_of_even (by omega) hk2]
-    refine tsum_congr fun d ↦ ?_
+  have hzero : HasSum L (2 * riemannZeta k (hs := by exact_mod_cast (by omega : k ≠ 1))) := by
+    refine (hasSum_int_inv_pow_of_even (by omega : 2 ≤ k) hk2).congr_fun fun d ↦ ?_
     simp only [L, eisSummand_nat_eq, Matrix.cons_val_zero, Matrix.cons_val_one,
       Matrix.cons_val_fin_one, Int.cast_zero, zero_mul, zero_add]
+  have hsum : HasSum f (2 * riemannZeta k (hs := by exact_mod_cast (by omega : k ≠ 1)) +
+      tsum _ _ hg.prod.hasUniqueSum) := by
+    rw [← hg.tsum_prod]
+    exact hasSum_nonzeroLattice_partition hzero hg.hasSum
   let pos (n : ℕ+) : {c : ℤ // c ≠ 0} :=
     ⟨(n : ℕ), by exact_mod_cast n.pos.ne'⟩
   let neg (n : ℕ+) : {c : ℤ // c ≠ 0} :=
     ⟨-((n : ℕ) : ℤ), neg_ne_zero.mpr (by exact_mod_cast n.pos.ne')⟩
-  have hneg (n : ℕ+) : (∑' d, g (neg n) d) = ∑' d, g (pos n) d := by
+  have hneg (n : ℕ+) : tsum _ _ (hg.prod_factor (neg n)).hasUniqueSum =
+      tsum _ _ (hg.prod_factor (pos n)).hasUniqueSum := by
     nth_rewrite 1 [← tsum_comp_neg]
     refine tsum_congr fun d ↦ ?_
-    simp only [g, pos, neg, eisSummand_nat_eq, Matrix.cons_val_zero,
+    simp only [Function.uncurry, g, pos, neg, eisSummand_nat_eq, Matrix.cons_val_zero,
       Matrix.cons_val_one, Matrix.cons_val_fin_one, Int.cast_neg, neg_mul,
       ← neg_add, hk2.neg_pow]
-  have hpair : (∑' c, ∑' d, g c d) = 2 * ∑' n : ℕ+, ∑' d, g (pos n) d := by
-    have hadd :
-        (∑' n : ℕ+, ((∑' d, g (pos n) d) + (∑' d, g (neg n) d))) =
-          ∑' c, ∑' d, g c d := (hg.prod.hasSum.int_pos_add_neg).tsum_eq
-    rw [← hadd, ← tsum_mul_left]
-    refine tsum_congr fun n ↦ ?_
-    rw [hneg, two_mul]
+  have hp : Function.Injective pos := fun a b h ↦ PNat.coe_injective <|
+    Int.ofNat_injective <| congrArg Subtype.val h
+  have hpair := tsum_pair_rows hg pos neg hp (fun _ ↦ rfl) (fun _ ↦ rfl) hneg
   have hshift : k ∸ 1 + 1 = k := by omega
   let A := Checked.div ((-2 * π * I) ^ k) ((k ∸ 1)! : ℂ)
     (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k ∸ 1))).isUnit
-  have hrow (m : ℕ+) : (∑' d, g (pos m) d) =
-      A * ∑' n : ℕ+, (n : ℂ) ^ (k ∸ 1) * cexp (2 * π * I * z) ^ (m * n : ℕ) := by
+  have hrow (m : ℕ+) : tsum _ _ (hg.prod_factor (pos m)).hasUniqueSum =
+      A * tsum _ _ ((summable_prod_mul_pow (k ∸ 1)
+        (norm_exp_two_pi_I_lt_one z)).prod_factor m).hasUniqueSum := by
     let w : ℍ := ⟨m * z, by simpa using z.2⟩
     have H := qExpansion_identity_pnat (k := k ∸ 1) (by omega) w
     simp only [hshift, one_div₀] at H
     calc
-      _ = A * ∑' n : ℕ+, (n : ℂ) ^ (k ∸ 1) * cexp (2 * π * I * w) ^ (n : ℕ) := by
-        simpa only [g, pos, eisSummand_nat_eq, Matrix.cons_val_zero, Matrix.cons_val_one,
+      _ = A * tsum _ _ ((summable_norm_pow_mul_geometric_of_norm_lt_one (k ∸ 1)
+          (norm_exp_two_pi_I_lt_one w)).of_norm.comp_injective
+            PNat.coe_injective).hasUniqueSum := by
+        simpa only [Function.uncurry, g, pos, eisSummand_nat_eq, Matrix.cons_val_zero,
+          Matrix.cons_val_one,
           Matrix.cons_val_fin_one, Int.cast_natCast, w, A] using H
       _ = _ := congrArg (A * ·) (tsum_congr fun n ↦ by
-        simp only [w, ← Complex.exp_nat_mul]
+        simp only [Function.comp_apply, w, ← Complex.exp_nat_mul]
         congr 2
         push_cast
         ring)
-  have hrows : (∑' m : ℕ+, ∑' d, g (pos m) d) =
-      A * ∑' n : ℕ+, σ (k ∸ 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
-    simp only [hrow, tsum_mul_left,
-      tsum_prod_pow_eq_tsum_sigma (k ∸ 1) (norm_exp_two_pi_I_lt_one z)]
-  change (∑' v, f v) = _
-  rw [hsum, hzero, hpair, hrows, ← mul_assoc (2 : ℂ) A]
+  have hrows : tsum _ _ (hg.prod.comp_injective hp).hasUniqueSum =
+      A * tsum _ _ (hasSum_sigma_mul_pow (k ∸ 1) (norm_exp_two_pi_I_lt_one z)).hasUniqueSum := by
+    rw [← tsum_prod_pow_eq_tsum_sigma (k ∸ 1) (norm_exp_two_pi_I_lt_one z),
+      ← (summable_prod_mul_pow (k ∸ 1) (norm_exp_two_pi_I_lt_one z)).prod.tsum_mul_left]
+    exact tsum_congr hrow
+  refine hsum.tsum_eq.trans ?_
+  rw [hpair, hrows, ← mul_assoc (2 : ℂ) A]
 
 private def gammaSetDivGcdSigmaEquivPNat :
     {v : Fin 2 → ℤ // v ≠ 0} ≃ Σ n : ℕ+, gammaSet 1 (n : ℕ) 0 where
@@ -425,9 +445,9 @@ lemma eisSummand_of_gammaSet_eq_divIntMap (k : ℤ) (z : ℍ) {n : ℕ} [NeZero 
   simp only [eisSummand, gammaSetDivGcdEquiv_eq, hlinear, mul_zpow₀]
 
 lemma tsum_eisSummand_eq_riemannZeta_mul_eisensteinSeries {k : ℕ} (hk : 3 ≤ k) (z : ℍ) :
-    (∑' v : {v : Fin 2 → ℤ // v ≠ 0}, eisSummand k v z (fun _ ↦ v.property)) =
+    tsum _ _ (summable_eisSummand hk z).hasUniqueSum =
       riemannZeta k (hs := by exact_mod_cast (by omega : k ≠ 1)) *
-        eisensteinSeries (N := 1) 0 k z := by
+        eisensteinSeries (N := 1) 0 k z (summableAt_of_three_le _ (by exact_mod_cast hk) z) := by
   let s (v : {v : Fin 2 → ℤ // v ≠ 0}) := eisSummand (k : ℤ) v z (fun _ ↦ v.property)
   let e := gammaSetDivGcdSigmaEquivPNat
   have hs : Summable s := summable_norm_iff.mp (summable_norm_eisSummand (by exact_mod_cast hk) z)
@@ -435,22 +455,26 @@ lemma tsum_eisSummand_eq_riemannZeta_mul_eisensteinSeries {k : ℕ} (hk : 3 ≤ 
   change (∑' v, s v) = _
   rw [← e.symm.tsum_eq s]
   change (∑' p, (s ∘ e.symm) p) = _
-  rw [he.tsum_sigma, zeta_nat_eq_tsum_of_gt_one (by omega : 1 < k),
-    ← tsum_mul_right]
+  have hz := hasSum_riemannZeta_nat_pow (by omega : 1 < k)
+  rw [he.tsum_sigma, ← hz.tsum_eq, ← hz.summable.tsum_mul_right]
   refine tsum_congr fun n ↦ ?_
   have : NeZero (n : ℕ) := ⟨n.pos.ne'⟩
   have hn : (((n : ℕ) : ℂ)) ≠ 0 := Nat.cast_ne_zero.mpr n.pos.ne'
   let a := Checked.inv (((n : ℕ) : ℂ) ^ k) (hn.isUnit.pow k)
   let f (v : gammaSet 1 1 0) :=
     eisSummand k v z (fun _ ↦ gammaSet_ne_zero v one_ne_zero)
+  have hf : Summable f := summableAt_of_three_le (N := 1) 0 (k := k) (by exact_mod_cast hk) z
   calc
-    _ = ∑' v : gammaSet 1 (n : ℕ) 0, a * f (gammaSetDivGcdEquiv (n : ℕ) v) := by
+    _ = tsum _ _ ((hf.comp_injective
+          (gammaSetDivGcdEquiv (n : ℕ)).injective).mul_left a).hasUniqueSum := by
       refine tsum_congr fun v ↦ ?_
       change eisSummand (k : ℤ) v z (fun _ ↦ gammaSet_ne_zero v n.pos.ne') = _
       rw [eisSummand_of_gammaSet_eq_divIntMap (k : ℤ) z v]
-      simp only [zpow_neg₀ hn, zpow_natCast₀, a, f]
+      simp only [zpow_neg₀ hn, zpow_natCast₀, a, f, Function.comp_apply]
     _ = _ := by
-      rw [tsum_mul_left, (gammaSetDivGcdEquiv (n : ℕ)).tsum_eq f]
+      rw [(hf.comp_injective (gammaSetDivGcdEquiv (n : ℕ)).injective).tsum_mul_left]
+      have hq := (gammaSetDivGcdEquiv (n : ℕ)).tsum_eq f (hf := hf.hasUniqueSum)
+      refine (congrArg (a * ·) hq).trans ?_
       simp only [a, f, eisensteinSeries, one_div₀]
 
 lemma riemannZeta_nat_isUnit {k : ℕ} (hk : 1 < k) :
@@ -477,8 +501,9 @@ lemma EisensteinSeries.q_expansion_riemannZeta {k : ℕ} (hk : 3 ≤ k) (hk2 : E
       (riemannZeta k (hs := by exact_mod_cast (by omega : k ≠ 1)) * ((k ∸ 1)! : ℂ))
       ((riemannZeta_nat_isUnit (by omega : 1 < k)).mul
         (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (k ∸ 1))).isUnit) *
-      ∑' n : ℕ+, σ (k ∸ 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
-  rw [show E hk z = (1 / 2 : ℂ) • eisensteinSeriesSIF (N := 1) 0 k z from rfl,
+      tsum _ _ (hasSum_sigma_mul_pow (k ∸ 1) (norm_exp_two_pi_I_lt_one z)).hasUniqueSum := by
+  rw [show E hk z = (1 / 2 : ℂ) • eisensteinSeriesSIF (N := 1) 0 k
+      (summableAt_of_three_le _ (by exact_mod_cast hk)) z from rfl,
     smul_eq_mul, eisensteinSeriesSIF_apply]
   have h := (tsum_eisSummand_eq_riemannZeta_mul_eisensteinSeries hk z).symm.trans
     (tsum_eisSummand_eq_tsum_sigma_mul_cexp_pow hk hk2 z)
@@ -527,7 +552,7 @@ private lemma eisensteinSeries_coeff_identity {k : ℕ} (hk : 1 < k) (hk2 : Even
 number. -/
 lemma EisensteinSeries.q_expansion_bernoulli {k : ℕ} (hk : 3 ≤ k) (hk2 : Even k) (z : ℍ) :
     E hk z = 1 - Checked.div (2 * k : ℂ) (bernoulli k : ℂ) (bernoulli_nat_isUnit (by omega) hk2) *
-      ∑' n : ℕ+, σ (k ∸ 1) n * cexp (2 * π * I * z) ^ (n : ℕ) := by
+      tsum _ _ (hasSum_sigma_mul_pow (k ∸ 1) (norm_exp_two_pi_I_lt_one z)).hasUniqueSum := by
   rw [q_expansion_riemannZeta hk hk2 z, eisensteinSeries_coeff_identity (by omega) hk2,
     neg_mul, ← sub_eq_add_neg]
 
@@ -566,13 +591,15 @@ lemma EisensteinSeries.E_qExpansion_coeff {k : ℕ} (hk : 3 ≤ k) (hk2 : Even k
     ite_mul, one_mul, Finset.sum_singleton, pow_zero, c]
   have hval : E hk τ - 1 = β * ∑' n : ℕ, (σ (k ∸ 1) (n + 1)) * cexp (2 * π * I * τ) ^ (n + 1) := by
     have := q_expansion_bernoulli hk hk2 τ
-    rw [this, ← tsum_pnat_eq_tsum_succ (f := fun n ↦ (σ (k ∸ 1) n : ℂ) * cexp (2 * π * I * τ) ^ n)]
+    rw [this, ← tsum_pnat_eq_tsum_succ
+      (f := fun n ↦ (σ (k ∸ 1) n : ℂ) * cexp (2 * π * I * τ) ^ n)
+      (h := (hasSum_sigma_mul_pow (k ∸ 1) (norm_exp_two_pi_I_lt_one τ)).hasUniqueSum)]
     ring
   rw [hval]
   convert! (hS.mul_left β).hasSum using 1
   · funext n
     simp only [Periodic.qParam, ofReal_one, div_one₀, mul_assoc]
-  · rw [tsum_mul_left]
+  · rw [hS.tsum_mul_left]
 
 /-- The q-expansion constant coefficient of the normalised Eisenstein series `E k` is `1`. -/
 lemma EisensteinSeries.E_qExpansion_coeff_zero {k : ℕ} (hk : 3 ≤ k) (hk2 : Even k) :

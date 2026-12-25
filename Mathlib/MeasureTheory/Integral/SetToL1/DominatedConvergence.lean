@@ -94,20 +94,13 @@ theorem norm_setToFun_le_toReal (hT : DominatedFinMeasAdditive μ T C) (hC : 0 �
   rw [Integrable.norm_toL1_eq_lintegral_enorm]
   simp
 
-/-- Lebesgue dominated convergence theorem provides sufficient conditions under which almost
-  everywhere convergence of a sequence of functions implies the convergence of their image by
-  `setToFun`.
-  We could weaken the condition `bound_integrable` to require `HasFiniteIntegral bound μ` instead
-  (i.e. not requiring that `bound` is measurable), but in all applications proving integrability
-  is easier. -/
-theorem tendsto_setToFun_of_dominated_convergence (hT : DominatedFinMeasAdditive μ T C)
+private theorem tendsto_setToFun_of_dominated_convergence_complete [CompleteSpace F]
+    (hT : DominatedFinMeasAdditive μ T C)
     {fs : ℕ → α → E} {f : α → E} (bound : α → ℝ)
     (fs_measurable : ∀ n, AEStronglyMeasurable (fs n) μ) (bound_integrable : Integrable bound μ)
     (h_bound : ∀ n, ∀ᵐ a ∂μ, ‖fs n a‖ ≤ bound a)
     (h_lim : ∀ᵐ a ∂μ, Tendsto (fun n => fs n a) atTop (𝓝 (f a))) :
     Tendsto (fun n => setToFun μ T hT (fs n)) atTop (𝓝 <| setToFun μ T hT f) := by
-  by_cases hF : CompleteSpace F; swap
-  · simp [setToFun, hF]
   -- `f` is a.e.-measurable, since it is the a.e.-pointwise limit of a.e.-measurable functions.
   have f_measurable : AEStronglyMeasurable f μ :=
     aestronglyMeasurable_of_tendsto_ae _ fs_measurable h_lim
@@ -143,6 +136,23 @@ theorem tendsto_setToFun_of_dominated_convergence (hT : DominatedFinMeasAdditive
   dsimp only
   rw [hx, ofReal_norm, Pi.sub_apply]
 
+/-- Lebesgue dominated convergence theorem provides sufficient conditions under which almost
+  everywhere convergence of a sequence of functions implies the convergence of their image by
+  `setToFun`.
+  We could weaken the condition `bound_integrable` to require `HasFiniteIntegral bound μ` instead
+  (i.e. not requiring that `bound` is measurable), but in all applications proving integrability
+  is easier. -/
+theorem tendsto_setToFun_of_dominated_convergence (hT : DominatedFinMeasAdditive μ T C)
+    {fs : ℕ → α → E} {f : α → E} (bound : α → ℝ)
+    (fs_measurable : ∀ n, AEStronglyMeasurable (fs n) μ) (bound_integrable : Integrable bound μ)
+    (h_bound : ∀ n, ∀ᵐ a ∂μ, ‖fs n a‖ ≤ bound a)
+    (h_lim : ∀ᵐ a ∂μ, Tendsto (fun n => fs n a) atTop (𝓝 (f a))) :
+    Tendsto (fun n => setToFun μ T hT (fs n)) atTop (𝓝 <| setToFun μ T hT f) := by
+  by_cases hF : CompleteSpace F; swap
+  · simp [setToFun, hF]
+  exact tendsto_setToFun_of_dominated_convergence_complete hT bound fs_measurable
+    bound_integrable h_bound h_lim
+
 /-- Lebesgue dominated convergence theorem for filters with a countable basis -/
 theorem tendsto_setToFun_filter_of_dominated_convergence (hT : DominatedFinMeasAdditive μ T C) {ι}
     {l : Filter ι} [l.IsCountablyGenerated] {fs : ι → α → E} {f : α → E} (bound : α → ℝ)
@@ -171,59 +181,53 @@ theorem hasSum_setToFun_of_dominated_convergence (hT : DominatedFinMeasAdditive 
     {ι} [Countable ι] {F : ι → α → E} {f : α → E}
     (bound : ι → α → ℝ) (hF_meas : ∀ n, AEStronglyMeasurable (F n) μ)
     (h_bound : ∀ n, ∀ᵐ a ∂μ, ‖F n a‖ ≤ bound n a)
-    (bound_summable : ∀ᵐ a ∂μ, Summable fun n => bound n a)
-    (bound_integrable : Integrable (fun a => ∑' n, bound n a) μ)
+    {Bnd : α → ℝ} (bound_sum : ∀ᵐ a ∂μ, HasSum (fun n ↦ bound n a) (Bnd a))
+    (bound_integrable : Integrable Bnd μ)
     (h_lim : ∀ᵐ a ∂μ, HasSum (fun n => F n a) (f a)) :
     HasSum (fun n => setToFun μ T hT (F n)) (setToFun μ T hT f) := by
   have hb_nonneg : ∀ᵐ a ∂μ, ∀ n, 0 ≤ bound n a :=
     eventually_countable_forall.2 fun n => (h_bound n).mono fun a => (norm_nonneg _).trans
-  have hb_le_tsum : ∀ n, bound n ≤ᵐ[μ] fun a => ∑' n, bound n a := by
+  have hb_le_sum : ∀ n, bound n ≤ᵐ[μ] Bnd := by
     intro n
-    filter_upwards [hb_nonneg, bound_summable]
-      with _ ha0 ha_sum using ha_sum.le_tsum _ fun i _ => ha0 i
+    filter_upwards [hb_nonneg, bound_sum]
+      with _ ha0 ha_sum using le_hasSum ha_sum _ fun i _ => ha0 i
   have hF_integrable : ∀ n, Integrable (F n) μ := by
     refine fun n => bound_integrable.mono' (hF_meas n) ?_
-    exact EventuallyLE.trans (h_bound n) (hb_le_tsum n)
+    exact EventuallyLE.trans (h_bound n) (hb_le_sum n)
   simp only [HasSum, ← setToFun_finsetSum _ _ fun n _ => hF_integrable n]
   refine tendsto_setToFun_filter_of_dominated_convergence _
-      (fun a => ∑' n, bound n a) ?_ ?_ bound_integrable h_lim
+      Bnd ?_ ?_ bound_integrable h_lim
   · exact Eventually.of_forall fun s => s.aestronglyMeasurable_fun_sum fun n _ => hF_meas n
   · filter_upwards with s
-    filter_upwards [eventually_countable_forall.2 h_bound, hb_nonneg, bound_summable]
+    filter_upwards [eventually_countable_forall.2 h_bound, hb_nonneg, bound_sum]
       with a hFa ha0 has
     calc
       ‖∑ n ∈ s, F n a‖ ≤ ∑ n ∈ s, bound n a := norm_sum_le_of_le _ fun n _ => hFa n
-      _ ≤ ∑' n, bound n a := has.sum_le_tsum _ (fun n _ => ha0 n)
+      _ ≤ Bnd a := sum_le_hasSum _ (fun n _ => ha0 n) has
 
-theorem setToFun_tsum [CompleteSpace E] (hT : DominatedFinMeasAdditive μ T C)
+/-- Integrate any almost everywhere sum when the sum of the L¹ norms is finite. -/
+theorem hasSum_setToFun [CompleteSpace F] (hT : DominatedFinMeasAdditive μ T C)
     {ι} [Countable ι] {f : ι → α → E} (hf : ∀ i, AEStronglyMeasurable (f i) μ)
-    (hf' : ∑' i, ∫⁻ a : α, ‖f i a‖ₑ ∂μ ≠ ∞) :
-    setToFun μ T hT (fun a ↦ ∑' i, f i a) = ∑' i, setToFun μ T hT (f i) := by
-  by_cases hF : CompleteSpace F; swap
-  · simp [setToFun, hF]
-  have hf'' i : AEMeasurable (‖f i ·‖ₑ) μ := (hf i).enorm
-  have hhh : ∀ᵐ a : α ∂μ, Summable fun n => (‖f n a‖₊ : ℝ) := by
-    rw [← lintegral_tsum hf''] at hf'
-    refine (ae_lt_top' (AEMeasurable.tsum hf'') hf').mono ?_
-    intro x hx
-    rw [← ENNReal.tsum_coe_ne_top_iff_summable_coe]
-    exact hx.ne
-  convert!
-    (MeasureTheory.hasSum_setToFun_of_dominated_convergence hT (fun i a => ‖f i a‖₊) hf _ hhh ⟨_, _⟩
-        _).tsum_eq.symm
+    (hf' : ∑' i, ∫⁻ a : α, ‖f i a‖ₑ ∂μ ≠ ∞)
+    {g : α → E} (hg : ∀ᵐ a ∂μ, HasSum (fun i ↦ f i a) (g a)) :
+    HasSum (fun i ↦ setToFun μ T hT (f i)) (setToFun μ T hT g) := by
+  have hi (i : ι) : Integrable (f i) μ :=
+    ⟨hf i, (ENNReal.le_tsum i).trans_lt hf'.lt_top⟩
+  have hmeas i : AEMeasurable (‖f i ·‖ₑ) μ := (hf i).enorm
+  rw [← lintegral_tsum hmeas] at hf'
+  have hm := AEMeasurable.tsum (L := .unconditional ι) hmeas
+  simp only [HasSum, ← setToFun_finsetSum _ _ fun i _ ↦ hi i]
+  rw [tendsto_iff_seq_tendsto]
+  intro s hs
+  refine tendsto_setToFun_of_dominated_convergence_complete hT _
+    (fun n ↦ (s n).aestronglyMeasurable_fun_sum fun i _ ↦ hf i)
+    (integrable_toReal_of_lintegral_ne_top hm hf') ?_ ?_
   · intro n
-    filter_upwards with x
-    rfl
-  · fun_prop
-  · dsimp [HasFiniteIntegral]
-    have : ∫⁻ a, ∑' n, ‖f n a‖ₑ ∂μ < ⊤ := by rwa [lintegral_tsum hf'', lt_top_iff_ne_top]
-    convert! this using 1
-    apply lintegral_congr_ae
-    simp_rw [← coe_nnnorm, ← NNReal.coe_tsum, enorm_eq_nnnorm, NNReal.nnnorm_eq]
-    filter_upwards [hhh] with a ha
-    exact ENNReal.coe_tsum (NNReal.summable_coe.mp ha)
-  · filter_upwards [hhh] with x hx
-    exact hx.of_norm.hasSum
+    filter_upwards [ae_lt_top' hm hf'] with x hx
+    have hnorm : HasSum (fun i ↦ ‖f i x‖) (∑' i, ‖f i x‖ₑ).toReal := by
+      simpa using ENNReal.hasSum_toReal hx.ne
+    exact (norm_sum_le _ _).trans (sum_le_hasSum _ (fun _ _ ↦ norm_nonneg _) hnorm)
+  · filter_upwards [hg] with x hx using hx.comp hs
 
 /-- Corollary of the Lebesgue dominated convergence theorem: If a sequence of functions `F n` is
 (eventually) uniformly bounded by a constant and converges (eventually) pointwise to a

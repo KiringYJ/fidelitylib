@@ -223,7 +223,7 @@ lemma map_ofFintype [Fintype β] (f : α → ℝ≥0∞) (h : ∑ a, f a = 1) (g
       (by simpa [Finset.sum_fiberwise_eq_sum_filter univ univ g f]) := by
   ext b : 1
   simp only [sum_filter, eq_comm, map_apply, ofFintype_apply]
-  exact tsum_eq_sum fun _ h ↦ (h <| mem_univ _).elim
+  rw [tsum_fintype]
 
 section Measure
 
@@ -246,11 +246,12 @@ section normalize
 
 /-- Given an `f` with non-zero and non-infinite sum, get a `PMF` by normalizing `f` by its `tsum`.
 -/
-def normalize (f : α → ℝ≥0∞) (hf0 : tsum f ≠ 0) (hf : tsum f ≠ ∞) : PMF α :=
-  ⟨fun a => f a * (∑' x, f x)⁻¹,
-    ENNReal.summable.hasSum_iff.2 (ENNReal.tsum_mul_right.trans (ENNReal.mul_inv_cancel hf0 hf))⟩
+def normalize (f : α → ℝ≥0∞) (hf0 : tsum f ≠ 0) (hf : tsum f ≠ ∞) : PMF α := by
+  refine ⟨fun a => f a * (∑' x, f x)⁻¹, ENNReal.summable.hasSum_iff.2 ?_⟩
+  rw [ENNReal.tsum_mul_right, ENNReal.mul_inv_cancel hf0 hf]
 
-variable {f : α → ℝ≥0∞} (hf0 : tsum f ≠ 0) (hf : tsum f ≠ ∞)
+variable {f : α → ℝ≥0∞} (hf0 : tsum f _ ENNReal.summable.hasUniqueSum ≠ 0)
+  (hf : tsum f _ ENNReal.summable.hasUniqueSum ≠ ∞)
 
 @[simp]
 theorem normalize_apply (a : α) : (normalize f hf0 hf) a = f a * (∑' x, f x)⁻¹ := rfl

@@ -554,7 +554,8 @@ theorem integral_finsetSum_vectorMeasure {μ : ι → VectorMeasure X F}
 @[integral_simps]
 theorem integral_neg_vectorMeasure :
     ∫ᵛ x, f x ∂[B; -μ] = -∫ᵛ x, f x ∂[B; μ] := by
-  simp [integral, ← setToFun_neg', FunLike.coe_neg]
+  simpa only [neg_one_smul] using
+    (integral_smul_vectorMeasure (B := B) (μ := μ) f (-1 : ℝ))
 
 theorem integral_sub_vectorMeasure (hμ : μ.Integrable f) (hν : ν.Integrable f) :
     ∫ᵛ x, f x ∂[B; μ - ν] = ∫ᵛ x, f x ∂[B; μ] - ∫ᵛ x, f x ∂[B; ν] := by
@@ -896,18 +897,20 @@ theorem tendsto_integral_filter_of_dominated_convergence {l : Filter ι} [l.IsCo
 theorem hasSum_integral_of_dominated_convergence [Countable ι] {F : ι → X → E} {f : X → E}
     (bound : ι → X → ℝ) (hF_meas : ∀ n, AEStronglyMeasurable (F n) μ.variation)
     (h_bound : ∀ n, ∀ᵐ a ∂μ.variation, ‖F n a‖ ≤ bound n a)
-    (bound_summable : ∀ᵐ a ∂μ.variation, Summable fun n ↦ bound n a)
-    (bound_integrable : Integrable (fun a ↦ ∑' n, bound n a) μ.variation)
+    {Bnd : X → ℝ} (bound_sum : ∀ᵐ a ∂μ.variation, HasSum (fun n ↦ bound n a) (Bnd a))
+    (bound_integrable : Integrable Bnd μ.variation)
     (h_lim : ∀ᵐ a ∂μ.variation, HasSum (fun n ↦ F n a) (f a)) :
     HasSum (fun n ↦ ∫ᵛ a, F n a ∂[B; μ]) (∫ᵛ a, f a ∂[B; μ]) :=
-  hasSum_setToFun_of_dominated_convergence _ bound hF_meas h_bound bound_summable bound_integrable
+  hasSum_setToFun_of_dominated_convergence _ bound hF_meas h_bound bound_sum bound_integrable
     h_lim
 
-theorem integral_tsum [CompleteSpace E] [Countable ι]
+/-- Vector integration commutes with almost everywhere sums of absolutely integrable series. -/
+theorem hasSum_integral [CompleteSpace G] [Countable ι]
     {f : ι → X → E} (hf : ∀ i, AEStronglyMeasurable (f i) μ.variation)
-    (hf' : ∑' i, ∫⁻ a : X, ‖f i a‖ₑ ∂μ.variation ≠ ∞) :
-    ∫ᵛ a, ∑' i, f i a ∂[B; μ] = ∑' i, ∫ᵛ a, f i a ∂[B; μ] :=
-  setToFun_tsum _ hf hf'
+    (hf' : ∑' i, ∫⁻ a : X, ‖f i a‖ₑ ∂μ.variation ≠ ∞)
+    {g : X → E} (hg : ∀ᵐ a ∂μ.variation, HasSum (fun i ↦ f i a) (g a)) :
+    HasSum (fun i ↦ ∫ᵛ a, f i a ∂[B; μ]) (∫ᵛ a, g a ∂[B; μ]) :=
+  hasSum_setToFun _ hf hf' hg
 
 /-- Corollary of the Lebesgue dominated convergence theorem: If a sequence of functions `F n` is
 (eventually) uniformly bounded by a constant and converges (eventually) pointwise to a

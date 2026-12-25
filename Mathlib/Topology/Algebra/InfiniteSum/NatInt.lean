@@ -54,7 +54,7 @@ theorem HasProd.tendsto_prod_nat {f : ℕ → M} (h : HasProd f m) :
 to `∏' i, f i`. -/
 @[to_additive /-- If `f : ℕ → M` is summable, then the partial sums `∑ i ∈ range n, f i` converge
 to `∑' i, f i`. -/]
-theorem Multipliable.tendsto_prod_tprod_nat {f : ℕ → M} (h : Multipliable f) :
+theorem Multipliable.tendsto_prod_tprod_nat [T2Space M] {f : ℕ → M} (h : Multipliable f) :
     Tendsto (fun n ↦ ∏ i ∈ range n, f i) atTop (𝓝 (∏' i, f i)) :=
   h.hasProd.tendsto_prod_nat
 
@@ -101,12 +101,15 @@ variable [ContinuousMul M]
 
 @[to_additive]
 theorem comp_nat_add {f : ℕ → M} {k : ℕ} (h : Multipliable fun n ↦ f (n + k)) : Multipliable f :=
-  h.hasProd.prod_range_mul.multipliable
+  let ⟨_, ha⟩ := h
+  ha.prod_range_mul.multipliable
 
 @[to_additive]
 theorem even_mul_odd {f : ℕ → M} (he : Multipliable fun k ↦ f (2 * k))
     (ho : Multipliable fun k ↦ f (2 * k + 1)) : Multipliable f :=
-  (he.hasProd.even_mul_odd ho.hasProd).multipliable
+  let ⟨_, ha⟩ := he
+  let ⟨_, hb⟩ := ho
+  (ha.even_mul_odd hb).multipliable
 
 end ContinuousMul
 
@@ -120,25 +123,33 @@ section Encodable
 
 variable [Encodable β]
 
-/-- You can compute a product over an encodable type by multiplying over the natural numbers and
-taking a supremum. -/
-@[to_additive /-- You can compute a sum over an encodable type by summing over the natural numbers
-and taking a supremum. This is useful for outer measures. -/]
-theorem tprod_iSup_decode₂ [CompleteLattice α] (m : α → M) (m0 : m ⊥ = 1) (s : β → α) :
-    ∏' i : ℕ, m (⨆ b ∈ decode₂ β i, s b) = ∏' b : β, m (s b) := by
-  rw [← tprod_extend_one (@encode_injective β _)]
-  refine tprod_congr fun n ↦ ?_
+@[to_additive]
+theorem hasProd_iSup_decode₂ [CompleteLattice α] (m : α → M) (m0 : m ⊥ = 1) (s : β → α) :
+    HasProd (fun i : ℕ ↦ m (⨆ b ∈ decode₂ β i, s b)) m' ↔ HasProd (m ∘ s) m' := by
+  rw [← hasProd_extend_one (@encode_injective β _)]
+  suffices (fun i : ℕ ↦ m (⨆ b ∈ decode₂ β i, s b)) = extend encode (m ∘ s) 1 by rw [this]
+  funext n
   rcases em (n ∈ Set.range (encode : β → ℕ)) with ⟨a, rfl⟩ | hn
   · simp [encode_injective.extend_apply]
   · rw [extend_apply' _ _ _ hn]
     rw [← decode₂_ne_none_iff, ne_eq, not_not] at hn
     simp [hn, m0]
 
+/-- Compute a product over an encodable type by multiplying over the natural numbers. -/
+@[to_additive /-- Compute a sum over an encodable type by summing over the natural numbers. -/]
+theorem tprod_iSup_decode₂ [CompleteLattice α] (m : α → M) (m0 : m ⊥ = 1) (s : β → α)
+    {hs : HasUniqueProd (m ∘ s)} :
+    tprod _ _ (hs.congr fun _ ↦ (hasProd_iSup_decode₂ m m0 s).symm) = tprod (m ∘ s) _ hs :=
+  (hs.congr fun _ ↦ (hasProd_iSup_decode₂ m m0 s).symm).tprod_eq
+    ((hasProd_iSup_decode₂ m m0 s).mpr hs.hasProd)
+
 /-- `tprod_iSup_decode₂` specialized to the complete lattice of sets. -/
 @[to_additive /-- `tsum_iSup_decode₂` specialized to the complete lattice of sets. -/]
-theorem tprod_iUnion_decode₂ (m : Set α → M) (m0 : m ∅ = 1) (s : β → Set α) :
-    ∏' i, m (⋃ b ∈ decode₂ β i, s b) = ∏' b, m (s b) :=
-  tprod_iSup_decode₂ m m0 s
+theorem tprod_iUnion_decode₂ (m : Set α → M) (m0 : m ∅ = 1) (s : β → Set α)
+    {hs : HasUniqueProd (m ∘ s)} :
+    tprod (fun i ↦ m (⋃ b ∈ decode₂ β i, s b)) _
+      (hs.congr fun _ ↦ (hasProd_iSup_decode₂ m m0 s).symm) = tprod (m ∘ s) _ hs :=
+  tprod_iSup_decode₂ m m0 s (hs := hs)
 
 end Encodable
 
@@ -148,35 +159,40 @@ end Encodable
 -/
 section Countable
 
-variable [Countable β]
+variable [Countable β] [T2Space M]
 
 /-- If a function is countably sub-multiplicative then it is sub-multiplicative on countable
 types -/
 @[to_additive
 /-- If a function is countably sub-additive then it is sub-additive on countable types -/]
 theorem rel_iSup_tprod [CompleteLattice α] (m : α → M) (m0 : m ⊥ = 1) (R : M → M → Prop)
-    (m_iSup : ∀ s : ℕ → α, R (m (⨆ i, s i)) (∏' i, m (s i))) (s : β → α) :
-    R (m (⨆ b : β, s b)) (∏' b : β, m (s b)) := by
+    (m_iSup : ∀ s : ℕ → α, ∀ h : Multipliable (m ∘ s),
+      R (m (⨆ i, s i)) (tprod _ _ h.hasUniqueProd)) (s : β → α)
+    (hs : Multipliable (m ∘ s)) :
+    R (m (⨆ b : β, s b)) (tprod _ _ hs.hasUniqueProd) := by
   cases nonempty_encodable β
   rw [← iSup_decode₂, ← tprod_iSup_decode₂ _ m0 s]
-  exact m_iSup _
+  exact m_iSup _ ((hasProd_iSup_decode₂ m m0 s).mpr hs.hasProd).multipliable
 
 /-- If a function is countably sub-multiplicative then it is sub-multiplicative on finite sets -/
 @[to_additive /-- If a function is countably sub-additive then it is sub-additive on finite sets -/]
 theorem rel_iSup_prod [CompleteLattice α] (m : α → M) (m0 : m ⊥ = 1) (R : M → M → Prop)
-    (m_iSup : ∀ s : ℕ → α, R (m (⨆ i, s i)) (∏' i, m (s i))) (s : γ → α) (t : Finset γ) :
+    (m_iSup : ∀ s : ℕ → α, ∀ h : Multipliable (m ∘ s),
+      R (m (⨆ i, s i)) (tprod _ _ h.hasUniqueProd)) (s : γ → α) (t : Finset γ) :
     R (m (⨆ d ∈ t, s d)) (∏ d ∈ t, m (s d)) := by
   rw [iSup_subtype', ← Finset.tprod_subtype]
-  exact rel_iSup_tprod m m0 R m_iSup _
+  exact rel_iSup_tprod m m0 R m_iSup _ ((hasProd_fintype _).multipliable)
 
 /-- If a function is countably sub-multiplicative then it is binary sub-multiplicative -/
 @[to_additive /-- If a function is countably sub-additive then it is binary sub-additive -/]
 theorem rel_sup_mul [CompleteLattice α] (m : α → M) (m0 : m ⊥ = 1) (R : M → M → Prop)
-    (m_iSup : ∀ s : ℕ → α, R (m (⨆ i, s i)) (∏' i, m (s i))) (s₁ s₂ : α) :
+    (m_iSup : ∀ s : ℕ → α, ∀ h : Multipliable (m ∘ s),
+      R (m (⨆ i, s i)) (tprod _ _ h.hasUniqueProd)) (s₁ s₂ : α) :
     R (m (s₁ ⊔ s₂)) (m s₁ * m s₂) := by
-  convert! rel_iSup_tprod m m0 R m_iSup fun b ↦ cond b s₁ s₂
+  convert! rel_iSup_tprod m m0 R m_iSup (fun b ↦ cond b s₁ s₂) ((hasProd_fintype _).multipliable)
   · simp only [iSup_bool_eq, cond]
-  · rw [tprod_fintype, Fintype.prod_bool, cond, cond]
+  · rw [tprod_fintype, Fintype.prod_bool]
+    rfl
 
 end Countable
 
@@ -187,19 +203,20 @@ variable [T2Space M] [ContinuousMul M]
 @[to_additive]
 protected theorem Multipliable.prod_mul_tprod_nat_mul'
     {f : ℕ → M} {k : ℕ} (h : Multipliable (fun n ↦ f (n + k))) :
-    ((∏ i ∈ range k, f i) * ∏' i, f (i + k)) = ∏' i, f i :=
+    ((∏ i ∈ range k, f i) * ∏' i, f (i + k)) = tprod f _ h.comp_nat_add.hasUniqueProd :=
   h.hasProd.prod_range_mul.tprod_eq.symm
 
 @[to_additive]
 theorem tprod_eq_zero_mul'
     {f : ℕ → M} (hf : Multipliable (fun n ↦ f (n + 1))) :
-    ∏' b, f b = f 0 * ∏' b, f (b + 1) := by
+    tprod f _ hf.comp_nat_add.hasUniqueProd = f 0 * ∏' b, f (b + 1) := by
   simpa only [prod_range_one] using hf.prod_mul_tprod_nat_mul'.symm
 
 @[to_additive]
 theorem tprod_even_mul_odd {f : ℕ → M} (he : Multipliable fun k ↦ f (2 * k))
     (ho : Multipliable fun k ↦ f (2 * k + 1)) :
-    (∏' k, f (2 * k)) * ∏' k, f (2 * k + 1) = ∏' k, f k :=
+    (∏' k, f (2 * k)) * ∏' k, f (2 * k + 1) =
+      tprod f _ (Multipliable.even_mul_odd he ho).hasUniqueProd :=
   (he.hasProd.even_mul_odd ho.hasProd).tprod_eq.symm
 
 end ContinuousMul
@@ -232,29 +249,28 @@ theorem hasProd_nat_add_iff' {f : ℕ → G} (k : ℕ) :
 
 @[to_additive]
 protected theorem Multipliable.prod_mul_tprod_nat_add [T2Space G] {f : ℕ → G} (k : ℕ)
-    (h : Multipliable f) : ((∏ i ∈ range k, f i) * ∏' i, f (i + k)) = ∏' i, f i :=
+    (h : Multipliable f) :
+    (∏ i ∈ range k, f i) * tprod _ _ ((multipliable_nat_add_iff k).2 h).hasUniqueProd =
+      ∏' i, f i :=
   Multipliable.prod_mul_tprod_nat_mul' <| (multipliable_nat_add_iff k).2 h
 
 @[to_additive]
 protected theorem Multipliable.tprod_eq_zero_mul [T2Space G] {f : ℕ → G} (hf : Multipliable f) :
-    ∏' b, f b = f 0 * ∏' b, f (b + 1) :=
+    ∏' b, f b = f 0 * tprod _ _ ((multipliable_nat_add_iff 1).2 hf).hasUniqueProd :=
   tprod_eq_zero_mul' <| (multipliable_nat_add_iff 1).2 hf
 
-/-- For `f : ℕ → G`, the product `∏' k, f (k + i)` tends to one. This does not require a
-multipliability assumption on `f`, as otherwise all such products are one. -/
-@[to_additive /-- For `f : ℕ → G`, the sum `∑' k, f (k + i)` tends to zero. This does not require a
-summability assumption on `f`, as otherwise all such sums are zero. -/]
-theorem tendsto_prod_nat_add [T2Space G] (f : ℕ → G) :
-    Tendsto (fun i ↦ ∏' k, f (k + i)) atTop (𝓝 1) := by
-  by_cases hf : Multipliable f
-  · have h₀ : (fun i ↦ (∏' i, f i) / ∏ j ∈ range i, f j) = fun i ↦ ∏' k : ℕ, f (k + i) := by
-      ext1 i
-      rw [div_eq_iff_eq_mul, mul_comm, hf.prod_mul_tprod_nat_add i]
-    have h₁ : Tendsto (fun _ : ℕ ↦ ∏' i, f i) atTop (𝓝 (∏' i, f i)) := tendsto_const_nhds
-    rw [← h₀]
-    simpa only [div_eq_mul_inv, mul_inv_cancel] using h₁.mul hf.hasProd.tendsto_prod_nat.inv
-  · refine tendsto_const_nhds.congr fun n ↦ (tprod_eq_one_of_not_multipliable ?_).symm
-    rwa [multipliable_nat_add_iff n]
+/-- The tail products of a multipliable sequence tend to one. -/
+@[to_additive /-- The tail sums of a summable sequence tend to zero. -/]
+theorem tendsto_prod_nat_add [T2Space G] (f : ℕ → G) (hf : Multipliable f) :
+    Tendsto (fun i ↦ tprod _ _ ((multipliable_nat_add_iff i).2 hf).hasUniqueProd)
+      atTop (𝓝 1) := by
+  have h₀ : (fun i ↦ (∏' i, f i) / ∏ j ∈ range i, f j) =
+      fun i ↦ tprod _ _ ((multipliable_nat_add_iff i).2 hf).hasUniqueProd := by
+    ext1 i
+    rw [div_eq_iff_eq_mul, mul_comm, hf.prod_mul_tprod_nat_add i]
+  have h₁ : Tendsto (fun _ : ℕ ↦ ∏' i, f i) atTop (𝓝 (∏' i, f i)) := tendsto_const_nhds
+  rw [← h₀]
+  simpa only [div_eq_mul_inv, mul_inv_cancel] using h₁.mul hf.hasProd.tendsto_prod_nat.inv
 
 end IsTopologicalGroup
 
@@ -263,10 +279,11 @@ section IsUniformGroup
 variable [UniformSpace G] [IsUniformGroup G]
 
 @[to_additive]
-theorem cauchySeq_finset_iff_nat_tprod_vanishing {f : ℕ → G} :
+theorem cauchySeq_finset_iff_nat_hasProd_vanishing {f : ℕ → G} :
     (CauchySeq fun s : Finset ℕ ↦ ∏ n ∈ s, f n) ↔
-      ∀ e ∈ 𝓝 (1 : G), ∃ N : ℕ, ∀ t ⊆ {n | N ≤ n}, (∏' n : t, f n) ∈ e := by
-  refine cauchySeq_finset_iff_tprod_vanishing.trans ⟨fun vanish e he ↦ ?_, fun vanish e he ↦ ?_⟩
+      ∀ e ∈ 𝓝 (1 : G), ∃ N : ℕ, ∀ t ⊆ {n | N ≤ n},
+      ∀ a, HasProd (fun n : t ↦ f n) a → a ∈ e := by
+  refine cauchySeq_finset_iff_hasProd_vanishing.trans ⟨fun vanish e he ↦ ?_, fun vanish e he ↦ ?_⟩
   · obtain ⟨s, hs⟩ := vanish e he
     refine ⟨if h : s.Nonempty then s.max' h + 1 else 0,
       fun t ht ↦ hs _ <| Set.disjoint_left.mpr ?_⟩
@@ -280,9 +297,10 @@ theorem cauchySeq_finset_iff_nat_tprod_vanishing {f : ℕ → G} :
 variable [CompleteSpace G]
 
 @[to_additive]
-theorem multipliable_iff_nat_tprod_vanishing {f : ℕ → G} : Multipliable f ↔
-    ∀ e ∈ 𝓝 1, ∃ N : ℕ, ∀ t ⊆ {n | N ≤ n}, (∏' n : t, f n) ∈ e := by
-  rw [multipliable_iff_cauchySeq_finset, cauchySeq_finset_iff_nat_tprod_vanishing]
+theorem multipliable_iff_nat_hasProd_vanishing {f : ℕ → G} : Multipliable f ↔
+    ∀ e ∈ 𝓝 1, ∃ N : ℕ, ∀ t ⊆ {n | N ≤ n},
+      ∀ a, HasProd (fun n : t ↦ f n) a → a ∈ e := by
+  rw [multipliable_iff_cauchySeq_finset, cauchySeq_finset_iff_nat_hasProd_vanishing]
 
 end IsUniformGroup
 
@@ -291,11 +309,13 @@ section IsTopologicalGroup
 variable [TopologicalSpace G] [IsTopologicalGroup G]
 
 @[to_additive]
-theorem Multipliable.nat_tprod_vanishing {f : ℕ → G} (hf : Multipliable f) ⦃e : Set G⦄
-    (he : e ∈ 𝓝 1) : ∃ N : ℕ, ∀ t ⊆ {n | N ≤ n}, (∏' n : t, f n) ∈ e :=
+theorem Multipliable.nat_hasProd_vanishing {f : ℕ → G} (hf : Multipliable f) ⦃e : Set G⦄
+    (he : e ∈ 𝓝 1) : ∃ N : ℕ, ∀ t ⊆ {n | N ≤ n},
+      ∀ a, HasProd (fun n : t ↦ f n) a → a ∈ e :=
   letI : UniformSpace G := IsTopologicalGroup.rightUniformSpace G
   have : IsUniformGroup G := isUniformGroup_of_commGroup
-  cauchySeq_finset_iff_nat_tprod_vanishing.1 hf.hasProd.cauchySeq e he
+  let ⟨_, ha⟩ := hf
+  cauchySeq_finset_iff_nat_hasProd_vanishing.1 ha.cauchySeq e he
 
 @[to_additive]
 theorem Multipliable.tendsto_atTop_one {f : ℕ → G} (hf : Multipliable f) :
@@ -337,11 +357,12 @@ lemma HasProd.nat_mul_neg_add_one {f : ℤ → M} (hf : HasProd f m) :
 @[to_additive Summable.nat_add_neg_add_one]
 lemma Multipliable.nat_mul_neg_add_one {f : ℤ → M} (hf : Multipliable f) :
     Multipliable (fun n : ℕ ↦ f n * f (-(n + 1))) :=
-  hf.hasProd.nat_mul_neg_add_one.multipliable
+  let ⟨_, ha⟩ := hf
+  ha.nat_mul_neg_add_one.multipliable
 
 @[to_additive tsum_nat_add_neg_add_one]
 lemma tprod_nat_mul_neg_add_one [T2Space M] {f : ℤ → M} (hf : Multipliable f) :
-    ∏' (n : ℕ), (f n * f (-(n + 1))) = ∏' (n : ℤ), f n :=
+    tprod _ _ hf.nat_mul_neg_add_one.hasUniqueProd = ∏' (n : ℤ), f n :=
   hf.hasProd.nat_mul_neg_add_one.tprod_eq
 
 section ContinuousMul
@@ -367,12 +388,15 @@ lemma HasProd.of_nat_of_neg_add_one {f : ℤ → M}
 lemma Multipliable.of_nat_of_neg_add_one {f : ℤ → M}
     (hf₁ : Multipliable fun n : ℕ ↦ f n) (hf₂ : Multipliable fun n : ℕ ↦ f (-(n + 1))) :
     Multipliable f :=
-  (hf₁.hasProd.of_nat_of_neg_add_one hf₂.hasProd).multipliable
+  let ⟨_, ha⟩ := hf₁
+  let ⟨_, hb⟩ := hf₂
+  (ha.of_nat_of_neg_add_one hb).multipliable
 
 @[to_additive tsum_of_nat_of_neg_add_one]
 lemma tprod_of_nat_of_neg_add_one [T2Space M] {f : ℤ → M}
     (hf₁ : Multipliable fun n : ℕ ↦ f n) (hf₂ : Multipliable fun n : ℕ ↦ f (-(n + 1))) :
-    ∏' n : ℤ, f n = (∏' n : ℕ, f n) * ∏' n : ℕ, f (-(n + 1)) :=
+    tprod f _ (Multipliable.of_nat_of_neg_add_one hf₁ hf₂).hasUniqueProd =
+      (∏' n : ℕ, f n) * ∏' n : ℕ, f (-(n + 1)) :=
   (hf₁.hasProd.of_nat_of_neg_add_one hf₂.hasProd).tprod_eq
 
 /-- If `f₀, f₁, f₂, ...` and `g₀, g₁, g₂, ...` have products `a`, `b` respectively, then
@@ -400,7 +424,7 @@ lemma Multipliable.int_rec {f g : ℕ → M} (hf : Multipliable f) (hg : Multipl
 `ℤ`-indexed sequence: `..., g₂, g₁, g₀, f₀, f₁, f₂, ...` (with `f₀` at the `0`-th position) is
 `∑' n, f n + ∑' n, g n`. -/]
 lemma tprod_int_rec [T2Space M] {f g : ℕ → M} (hf : Multipliable f) (hg : Multipliable g) :
-    ∏' n : ℤ, Int.rec f g n = (∏' n : ℕ, f n) * ∏' n : ℕ, g n :=
+    tprod _ _ (hf.int_rec hg).hasUniqueProd = (∏' n : ℕ, f n) * ∏' n : ℕ, g n :=
   (hf.hasProd.int_rec hg.hasProd).tprod_eq
 
 @[to_additive]
@@ -441,11 +465,12 @@ theorem HasProd.nat_mul_neg {f : ℤ → M} (hf : HasProd f m) :
 @[to_additive]
 theorem Multipliable.nat_mul_neg {f : ℤ → M} (hf : Multipliable f) :
     Multipliable fun n : ℕ ↦ f n * f (-n) :=
-  hf.hasProd.nat_mul_neg.multipliable
+  let ⟨_, ha⟩ := hf
+  ha.nat_mul_neg.multipliable
 
 @[to_additive]
 lemma tprod_nat_mul_neg [T2Space M] {f : ℤ → M} (hf : Multipliable f) :
-    ∏' n : ℕ, (f n * f (-n)) = (∏' n : ℤ, f n) * f 0 :=
+    tprod _ _ hf.nat_mul_neg.hasUniqueProd = (∏' n : ℤ, f n) * f 0 :=
   hf.hasProd.nat_mul_neg.tprod_eq
 
 @[to_additive HasSum.of_add_one_of_neg_add_one]
@@ -458,12 +483,15 @@ theorem HasProd.of_add_one_of_neg_add_one {f : ℤ → M}
 lemma Multipliable.of_add_one_of_neg_add_one {f : ℤ → M}
     (hf₁ : Multipliable fun n : ℕ ↦ f (n + 1)) (hf₂ : Multipliable fun n : ℕ ↦ f (-(n + 1))) :
     Multipliable f :=
-  (hf₁.hasProd.of_add_one_of_neg_add_one hf₂.hasProd).multipliable
+  let ⟨_, ha⟩ := hf₁
+  let ⟨_, hb⟩ := hf₂
+  (ha.of_add_one_of_neg_add_one hb).multipliable
 
 @[to_additive tsum_of_add_one_of_neg_add_one]
 lemma tprod_of_add_one_of_neg_add_one [T2Space M] {f : ℤ → M}
     (hf₁ : Multipliable fun n : ℕ ↦ f (n + 1)) (hf₂ : Multipliable fun n : ℕ ↦ f (-(n + 1))) :
-    ∏' n : ℤ, f n = (∏' n : ℕ, f (n + 1)) * f 0 * ∏' n : ℕ, f (-(n + 1)) :=
+    tprod f _ (Multipliable.of_add_one_of_neg_add_one hf₁ hf₂).hasUniqueProd =
+      (∏' n : ℕ, f (n + 1)) * f 0 * ∏' n : ℕ, f (-(n + 1)) :=
   (hf₁.hasProd.of_add_one_of_neg_add_one hf₂.hasProd).tprod_eq
 
 end ContinuousMul
@@ -484,12 +512,15 @@ lemma HasProd.of_nat_of_neg {f : ℤ → G} (hf₁ : HasProd (fun n : ℕ ↦ f 
 @[to_additive]
 lemma Multipliable.of_nat_of_neg {f : ℤ → G} (hf₁ : Multipliable fun n : ℕ ↦ f n)
     (hf₂ : Multipliable fun n : ℕ ↦ f (-n)) : Multipliable f :=
-  (hf₁.hasProd.of_nat_of_neg hf₂.hasProd).multipliable
+  let ⟨_, ha⟩ := hf₁
+  let ⟨_, hb⟩ := hf₂
+  (ha.of_nat_of_neg hb).multipliable
 
 @[to_additive]
 protected lemma Multipliable.tprod_of_nat_of_neg [T2Space G] {f : ℤ → G}
     (hf₁ : Multipliable fun n : ℕ ↦ f n) (hf₂ : Multipliable fun n : ℕ ↦ f (-n)) :
-    ∏' n : ℤ, f n = (∏' n : ℕ, f n) * (∏' n : ℕ, f (-n)) / f 0 :=
+    tprod f _ (Multipliable.of_nat_of_neg hf₁ hf₂).hasUniqueProd =
+      (∏' n : ℕ, f n) * (∏' n : ℕ, f (-n)) / f 0 :=
   (hf₁.hasProd.of_nat_of_neg hf₂.hasProd).tprod_eq
 
 end IsTopologicalGroup
@@ -606,27 +637,39 @@ theorem hasProd_pnat_iff [TopologicalSpace G] [IsTopologicalGroup G] {f : ℕ �
   simp [hasProd_pnat_iff_hasProd_succ, hasProd_nat_add_iff]
 
 @[to_additive]
-theorem tprod_pnat_eq_tprod_succ {f : ℕ → M} : ∏' n : ℕ+, f n = ∏' n, f (n + 1) :=
-  (Equiv.pnatEquivNat.symm.tprod_eq _).symm
+theorem tprod_pnat_eq_tprod_succ {f : ℕ → M} {h : HasUniqueProd (fun n : ℕ+ ↦ f n)} :
+    tprod _ _ h = tprod _ _ (h.congr fun _ ↦ hasProd_pnat_iff_hasProd_succ) :=
+  (Equiv.pnatEquivNat.symm.tprod_eq _ (hf := h)).symm
 
 @[to_additive]
-theorem tprod_pnat_eq_tprod_of_eq_one {f : ℕ → M} (hf : f 0 = 1) :
-    ∏' n : ℕ+, f n = ∏' n : ℕ, f n :=
-  PNat.coe_injective.tprod_eq fun n hn ↦ by
+theorem hasProd_pnat_iff_of_eq_one {f : ℕ → M} (hf : f 0 = 1) :
+    HasProd (fun n : ℕ+ ↦ f n) m ↔ HasProd f m :=
+  PNat.coe_injective.hasProd_iff fun n hn ↦ by
     rcases Nat.eq_zero_or_pos n with rfl | h
-    · exact absurd hf hn
-    · exact ⟨⟨n, h⟩, rfl⟩
+    · exact hf
+    · exact (hn ⟨⟨n, h⟩, rfl⟩).elim
+
+@[to_additive]
+theorem tprod_pnat_eq_tprod_of_eq_one {f : ℕ → M} (hf : f 0 = 1) {h : HasUniqueProd f} :
+    tprod _ _ (h.congr fun _ ↦ (hasProd_pnat_iff_of_eq_one hf).symm) = tprod _ _ h :=
+  (h.congr fun _ ↦ (hasProd_pnat_iff_of_eq_one hf).symm).tprod_eq
+    ((hasProd_pnat_iff_of_eq_one hf).mpr h.hasProd)
 
 @[to_additive]
 lemma tprod_zero_pnat_eq_tprod_nat [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G]
     {f : ℕ → G} (hf : Multipliable f) :
-    f 0 * ∏' n : ℕ+, f ↑n = ∏' n, f n := by
-  simpa [hf.tprod_eq_zero_mul] using tprod_pnat_eq_tprod_succ
+    f 0 * tprod _ _ (multipliable_pnat_iff_multipliable_nat.mpr hf).hasUniqueProd =
+      ∏' n, f n := by
+  rw [tprod_pnat_eq_tprod_succ, ← hf.tprod_eq_zero_mul]
 
 @[to_additive]
 theorem tprod_int_eq_zero_mul_tprod_pnat [UniformSpace G] [IsUniformGroup G] [CompleteSpace G]
     [T2Space G] {f : ℤ → G} (hf2 : Multipliable f) :
-    ∏' n, f n = f 0 * (∏' n : ℕ+, f n) * (∏' n : ℕ+, f (-n)) := by
+    ∏' n, f n = f 0 *
+      tprod _ _ (multipliable_pnat_iff_multipliable_nat.mpr
+        (multipliable_int_iff_multipliable_nat_and_neg.mp hf2).1).hasUniqueProd *
+      tprod _ _ (multipliable_pnat_iff_multipliable_nat.mpr
+        (multipliable_int_iff_multipliable_nat_and_neg.mp hf2).2).hasUniqueProd := by
   have h1 : Multipliable fun n : ℕ ↦ f n :=
     (multipliable_int_iff_multipliable_nat_and_neg.mp hf2).1
   have h2 : Multipliable fun n : ℕ ↦ f (-n) :=
@@ -645,7 +688,8 @@ theorem tprod_int_eq_zero_mul_tprod_pnat [UniformSpace G] [IsUniformGroup G] [Co
 @[to_additive tsum_int_eq_zero_add_two_mul_tsum_pnat]
 theorem tprod_int_eq_zero_mul_tprod_pnat_sq [UniformSpace G] [IsUniformGroup G] [CompleteSpace G]
     [T2Space G] {f : ℤ → G} (hf : f.Even) (hf2 : Multipliable f) :
-    ∏' n, f n = f 0 * (∏' n : ℕ+, f n) ^ 2 := by
+    ∏' n, f n = f 0 * tprod _ _ (multipliable_pnat_iff_multipliable_nat.mpr
+      (multipliable_int_iff_multipliable_nat_and_neg.mp hf2).1).hasUniqueProd ^ 2 := by
   simpa only [sq, ← mul_assoc, hf _] using tprod_int_eq_zero_mul_tprod_pnat hf2
 
 end PNat

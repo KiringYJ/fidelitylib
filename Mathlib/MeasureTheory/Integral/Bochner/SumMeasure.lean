@@ -8,8 +8,6 @@ module
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Integral.IntegrableOn
 
-import Mathlib.Analysis.Normed.Module.FiniteDimension
-
 /-!
 # Integral with respect to a sum of measures
 
@@ -57,8 +55,9 @@ lemma integrable_sum_measure
     (hf : ∀ i, Integrable f (μ i)) (h : Summable (fun i ↦ ∫ x, ‖f x‖ ∂μ i)) :
     Integrable f (Measure.sum μ) := by
   refine ⟨aestronglyMeasurable_sum_measure_iff.mpr fun i ↦ (hf i).aestronglyMeasurable, ?_⟩
-  · rw [HasFiniteIntegral, lintegral_sum_measure]
-    convert! h.tsum_ofReal_lt_top with i
+  · rw [HasFiniteIntegral, ← (hasSum_lintegral_measure (fun x ↦ ‖f x‖ₑ) μ).tsum_eq]
+    refine lt_of_eq_of_lt (tsum_congr ?_) h.tsum_ofReal_lt_top
+    intro i
     rw [ofReal_integral_eq_lintegral_ofReal (hf i).norm]
     · simp_rw [ofReal_norm]
     · exact ae_of_all _ fun _ ↦ by positivity
@@ -70,8 +69,7 @@ lemma Integrable.summable_integral (hf : Integrable f (Measure.sum μ)) :
   · rw [← integral_toReal ?_ (by simp)]
     · simp
     · exact (hf.aestronglyMeasurable.mono_measure (Measure.le_sum _ i)).enorm
-  rw [← lintegral_sum_measure]
-  exact hf.2.ne
+  exact ne_of_eq_of_ne (hasSum_lintegral_measure _ μ).tsum_eq hf.2.ne
 
 /-- A function `f` is integrable with respect to a countable sum of measures `Measure.sum μ`
 if and only if `f` is integrable with respect to each `μ i` and
@@ -138,24 +136,21 @@ theorem hasSum_integral_measure (hf : Integrable f (Measure.sum μ)) :
   exact lt_of_add_lt_add_left hs
 
 omit [Countable ι] in
-theorem integral_sum_measure (hf : Integrable f (Measure.sum μ)) :
-    ∫ x, f x ∂Measure.sum μ = ∑' i, ∫ x, f x ∂μ i :=
+/-- In a complete target the integrals are summable by comparison with the integrals
+of the norms, even for an uncountable family of measures. -/
+theorem summable_integral_measure [CompleteSpace E] (hf : Integrable f (Measure.sum μ)) :
+    Summable (fun i ↦ ∫ x, f x ∂μ i) :=
+  hf.summable_integral.of_norm_bounded fun _ ↦ norm_integral_le_integral_norm f
+
+omit [Countable ι] in
+theorem integral_sum_measure [CompleteSpace E] (hf : Integrable f (Measure.sum μ)) :
+    ∫ x, f x ∂Measure.sum μ =
+      tsum _ _ (summable_integral_measure hf).hasUniqueSum :=
   (hasSum_integral_measure hf).tsum_eq.symm
 
 section Dirac
 
 variable [MeasurableSingletonClass X] {x : ι → X} {c : ι → ℝ≥0∞}
-
-lemma integral_sum_dirac [FiniteDimensional ℝ E] (hc : ∀ i, c i ≠ ∞) :
-    ∫ x, f x ∂Measure.sum (fun i ↦ (c i) • .dirac (x i)) = ∑' i, (c i).toReal • f (x i) := by
-  by_cases hf : Integrable f (.sum (fun i ↦ (c i) • .dirac (x i)))
-  · rw [integral_sum_measure hf]
-    congr with i
-    rw [integral_smul_measure, integral_dirac]
-  · rw [integral_undef hf, tsum_eq_zero_of_not_summable]
-    apply mt Summable.norm
-    convert! mt (integrable_sum_dirac hc) hf
-    simp [norm_smul]
 
 lemma hasSum_integral_sum_dirac [CompleteSpace E] (hc : ∀ i, c i ≠ ∞)
     (hf : Summable (fun i ↦ (c i).toReal * ‖f (x i)‖)) :
@@ -167,7 +162,8 @@ lemma hasSum_integral_sum_dirac [CompleteSpace E] (hc : ∀ i, c i ≠ ∞)
 `∫ x, f x, ∂Measure.sum (fun i ↦ (c i) • .dirac (x i)) = ∑' i, (c i).toReal • f (x i)`. -/
 lemma integral_sum_dirac_eq_tsum [CompleteSpace E] (hc : ∀ i, c i ≠ ∞)
     (hf : Summable (fun i ↦ (c i).toReal * ‖f (x i)‖)) :
-    ∫ x, f x ∂Measure.sum (fun i ↦ (c i) • .dirac (x i)) = ∑' i, (c i).toReal • f (x i) :=
+    ∫ x, f x ∂Measure.sum (fun i ↦ (c i) • .dirac (x i)) =
+      tsum _ _ (hasSum_integral_sum_dirac hc hf).hasUniqueSum :=
   (hasSum_integral_sum_dirac hc hf).tsum_eq.symm
 
 end Dirac
@@ -176,17 +172,21 @@ section DiscreteSpace
 
 variable [CompleteSpace E] [MeasurableSingletonClass X] {μ : Measure X}
 
-theorem integral_countable [Countable X] (hf : Integrable f μ) :
-    ∫ x, f x ∂μ = ∑' x, μ.real {x} • f x := by
+theorem hasSum_integral_countable [Countable X] (hf : Integrable f μ) :
+    HasSum (fun x ↦ μ.real {x} • f x) (∫ x, f x ∂μ) := by
   rw [← Measure.sum_smul_dirac μ] at hf
-  rw [← Measure.sum_smul_dirac μ, integral_sum_measure hf]
-  congr 1 with a : 1
-  rw [integral_smul_measure, integral_dirac, Measure.sum_smul_dirac, measureReal_def]
+  simpa only [integral_smul_measure, integral_dirac, Measure.sum_smul_dirac, measureReal_def]
+    using hasSum_integral_measure hf
+
+theorem integral_countable [Countable X] (hf : Integrable f μ) :
+    ∫ x, f x ∂μ = tsum _ _ (hasSum_integral_countable hf).hasUniqueSum :=
+  (hasSum_integral_countable hf).tsum_eq.symm
 
 @[deprecated (since := "2026-03-09")] alias integral_countable' := integral_countable
 
-theorem setIntegral_countable (f : X → E) {s : Set X} (hs : s.Countable) (hf : IntegrableOn f s μ) :
-    ∫ x in s, f x ∂μ = ∑' x : s, μ.real {(x : X)} • f x := by
+theorem hasSum_setIntegral_countable (f : X → E) {s : Set X} (hs : s.Countable)
+    (hf : IntegrableOn f s μ) :
+    HasSum (fun x : s ↦ μ.real {(x : X)} • f x) (∫ x in s, f x ∂μ) := by
   have hi : Countable { x // x ∈ s } := Iff.mpr countable_coe_iff hs
   have hf' : Integrable (fun (x : s) ↦ f x) (Measure.comap Subtype.val μ) := by
     rw [IntegrableOn] at hf
@@ -198,16 +198,22 @@ theorem setIntegral_countable (f : X → E) {s : Set X} (hs : s.Countable) (hf :
       exact hf
     exact (integrable_map_measure (μ := Measure.comap Subtype.val μ)
       (f := ((↑) : s → X)) (g := f) hcoe hfi.aestronglyMeasurable).1 hfi
-  rw [← integral_subtype_comap hs.measurableSet, integral_countable hf']
-  congr 1 with a : 1
-  rw [measureReal_def, Measure.comap_apply Subtype.val Subtype.coe_injective
+  rw [← integral_subtype_comap hs.measurableSet]
+  refine (hasSum_integral_countable hf').congr_fun fun a ↦ ?_
+  simp only [measureReal_def]
+  rw [Measure.comap_apply Subtype.val Subtype.coe_injective
     (fun s' hs' ↦ MeasurableSet.subtype_image (Countable.measurableSet hs) hs') _
     (MeasurableSet.singleton a)]
-  simp [measureReal_def]
+  simp
+
+theorem setIntegral_countable (f : X → E) {s : Set X} (hs : s.Countable) (hf : IntegrableOn f s μ) :
+    ∫ x in s, f x ∂μ = tsum _ _ (hasSum_setIntegral_countable f hs hf).hasUniqueSum :=
+  (hasSum_setIntegral_countable f hs hf).tsum_eq.symm
 
 theorem setIntegral_finset (s : Finset X) (hf : IntegrableOn f s μ) :
     ∫ x in s, f x ∂μ = ∑ x ∈ s, μ.real {x} • f x := by
-  rw [setIntegral_countable _ s.countable_toSet hf, ← Finset.tsum_subtype']
+  exact (hasSum_setIntegral_countable f s.countable_toSet hf).unique
+    (s.hasSum fun x ↦ μ.real {x} • f x)
 
 @[deprecated (since := "2026-03-09")] alias integral_finset := setIntegral_finset
 

@@ -18,9 +18,8 @@ Given a sequence `f: ℕ → ℂ`, we define the corresponding L-series.
 * `LSeries.term f s n` is the `n`th term of the L-series of the sequence `f` at `s : ℂ`.
   We define it to be zero when `n = 0`.
 
-* `LSeries f` is the L-series with a given sequence `f` as its coefficients. This is not the
-  analytic continuation (which does not necessarily exist), just the sum of the infinite series if
-  it exists and zero otherwise.
+* `LSeries f s h` is the sum at `s`, with a proof `h` of absolute convergence.
+  Analytic continuations have separate definitions.
 
 * `LSeriesSummable f s` indicates that the L-series of `f` converges at `s : ℂ`.
 
@@ -139,30 +138,13 @@ end LSeries
 /-!
 ### Definition of the L-series and related statements
 
-We define `LSeries f s` of `f : ℕ → ℂ` as the sum over `LSeries.term f s`.
-We also provide predicates `LSeriesSummable f s` stating that `LSeries f s` is summable
-and `LSeriesHasSum f s a` stating that the L-series of `f` is summable at `s` and converges
-to `a : ℂ`.
+The predicate `LSeriesHasSum f s a` specifies the sum, and `LSeriesSummable f s` expresses
+its existence. Given `h : LSeriesSummable f s`, the value `LSeries f s h` is the unique sum of
+`LSeries.term f s`. The definition includes points on the line of absolute convergence
+whenever the series converges there.
 -/
 
 open LSeries
-
-/-- The value of the L-series of the sequence `f` at the point `s`
-if it converges absolutely there, and `0` otherwise. -/
-noncomputable
-def LSeries (f : ℕ → ℂ) (s : ℂ) : ℂ :=
-  ∑' n, term f s n
-
-/-- Congruence for `LSeries` with the evaluation variable `s`. -/
-lemma LSeries_congr {f g : ℕ → ℂ} (h : ∀ {n}, n ≠ 0 → f n = g n) (s : ℂ) :
-    LSeries f s = LSeries g s :=
-  tsum_congr <| term_congr h s
-
-/-- The defining series, indexed by the positive integers on which each quotient exists. -/
-lemma LSeries_def (f : ℕ → ℂ) (s : ℂ) :
-    LSeries f s = ∑' n : ℕ+, f n / ((n : ℂ) ^ s) := by
-  rw [LSeries, ← tsum_pnat_eq_tsum_of_eq_zero (term_zero f s)]
-  exact tsum_congr fun n ↦ term_of_ne_zero n.ne_zero f s
 
 /-- `LSeriesSummable f s` indicates that the L-series of `f` converges absolutely at `s`. -/
 def LSeriesSummable (f : ℕ → ℂ) (s : ℂ) : Prop :=
@@ -194,10 +176,6 @@ lemma LSeriesSummable_congr' {f g : ℕ → ℂ} (s : ℂ) (h : f =ᶠ[atTop] g)
     LSeriesSummable f s ↔ LSeriesSummable g s :=
   ⟨fun H ↦ H.congr' s h, fun H ↦ H.congr' s h.symm⟩
 
-theorem LSeries.eq_zero_of_not_LSeriesSummable (f : ℕ → ℂ) (s : ℂ) :
-    ¬ LSeriesSummable f s → LSeries f s = 0 :=
-  tsum_eq_zero_of_not_summable
-
 @[simp]
 theorem LSeriesSummable_zero {s : ℂ} : LSeriesSummable 0 s := by
   simp [LSeriesSummable, funext (term_def 0 s), summable_zero]
@@ -227,21 +205,48 @@ lemma LSeriesHasSum.LSeriesSummable {f : ℕ → ℂ} {s a : ℂ}
     (h : LSeriesHasSum f s a) : LSeriesSummable f s :=
   h.summable
 
+lemma LSeriesHasSum_congr {f g : ℕ → ℂ} (s a : ℂ) (h : ∀ {n}, n ≠ 0 → f n = g n) :
+    LSeriesHasSum f s a ↔ LSeriesHasSum g s a := by
+  unfold LSeriesHasSum
+  rw [funext (term_congr h s)]
+
+/-- The sum of the L-series at a point of absolute convergence. -/
+noncomputable def LSeries (f : ℕ → ℂ) (s : ℂ) (h : LSeriesSummable f s) : ℂ :=
+  tsum (fun n ↦ term f s n) (.unconditional ℕ) (Summable.hasUniqueSum h)
+
 lemma LSeriesHasSum.LSeries_eq {f : ℕ → ℂ} {s a : ℂ}
-    (h : LSeriesHasSum f s a) : LSeries f s = a :=
+    (h : LSeriesHasSum f s a) : LSeries f s h.LSeriesSummable = a :=
   h.tsum_eq
 
 lemma LSeriesSummable.LSeriesHasSum {f : ℕ → ℂ} {s : ℂ} (h : LSeriesSummable f s) :
-    LSeriesHasSum f s (LSeries f s) :=
+    LSeriesHasSum f s (LSeries f s h) :=
   h.hasSum
 
 lemma LSeriesHasSum_iff {f : ℕ → ℂ} {s a : ℂ} :
-    LSeriesHasSum f s a ↔ LSeriesSummable f s ∧ LSeries f s = a :=
+    LSeriesHasSum f s a ↔ ∃ h : LSeriesSummable f s, LSeries f s h = a :=
   ⟨fun H ↦ ⟨H.LSeriesSummable, H.LSeries_eq⟩, fun ⟨H₁, H₂⟩ ↦ H₂ ▸ H₁.LSeriesHasSum⟩
 
-lemma LSeriesHasSum_congr {f g : ℕ → ℂ} (s a : ℂ) (h : ∀ {n}, n ≠ 0 → f n = g n) :
-    LSeriesHasSum f s a ↔ LSeriesHasSum g s a := by
-  simp [LSeriesHasSum_iff, LSeriesSummable_congr s h, LSeries_congr h s]
+/-- Changing the coefficient at zero preserves the sum. -/
+lemma LSeries_congr {f g : ℕ → ℂ} (h : ∀ {n}, n ≠ 0 → f n = g n) (s : ℂ)
+    (hf : LSeriesSummable f s) :
+    LSeries f s hf = LSeries g s ((LSeriesSummable_congr s h).mp hf) :=
+  ((LSeriesHasSum_congr s _ h).mp hf.LSeriesHasSum).LSeries_eq.symm
+
+/-- The defining series, indexed by the positive integers on which each quotient exists. -/
+lemma LSeries_def (f : ℕ → ℂ) (s : ℂ) (h : LSeriesSummable f s) :
+    LSeries f s h = tsum (fun n : ℕ+ ↦ f n / ((n : ℂ) ^ s)) (.unconditional ℕ+)
+      (LSeriesSummable_iff_summable_pnat.mp h).hasUniqueSum :=
+  (LSeriesHasSum_iff_hasSum_pnat.mp h.LSeriesHasSum).tsum_eq.symm
+
+/-- Total representatives exist for use with operations on germs. They agree wherever
+the series converges, with no condition on their other values. -/
+lemma LSeries.exists_representative (f : ℕ → ℂ) :
+    ∃ F : ℂ → ℂ, ∀ s, LSeriesSummable f s → LSeriesHasSum f s (F s) := by
+  refine Classical.axiomOfChoice (r := fun s a ↦ LSeriesSummable f s → LSeriesHasSum f s a) ?_
+  intro s
+  by_cases h : LSeriesSummable f s
+  · exact ⟨_, fun _ ↦ h.LSeriesHasSum⟩
+  · exact ⟨0, fun hs ↦ (h hs).elim⟩
 
 lemma LSeriesSummable.of_re_le_re {f : ℕ → ℂ} {s s' : ℂ} (h : s.re ≤ s'.re)
     (hf : LSeriesSummable f s) : LSeriesSummable f s' := by
@@ -278,9 +283,9 @@ scoped[LSeries.notation] notation "δ" => delta
 -/
 
 @[simp]
-lemma LSeries_zero : LSeries 0 = 0 := by
-  ext
-  simp [LSeries, LSeries.term]
+lemma LSeries_zero (s : ℂ) : LSeries 0 s LSeriesSummable_zero = 0 := by
+  apply LSeriesHasSum.LSeries_eq (f := 0) (s := s)
+  simp [LSeriesHasSum, funext (term_def 0 s), hasSum_zero]
 
 section delta
 
@@ -312,10 +317,12 @@ lemma delta_mul {f : ℕ → ℂ} (h : f 1 = 1) : δ * f = δ :=
 
 end LSeries
 
-/-- The L-series of `δ` is the constant function `1`. -/
-lemma LSeries_delta : LSeries δ = 1 := by
-  ext
-  simp [LSeries, LSeries.term_delta]
+lemma LSeriesHasSum_delta (s : ℂ) : LSeriesHasSum δ s 1 := by
+  simpa only [LSeriesHasSum, funext (term_delta s)] using hasSum_ite_eq (1 : ℕ) (1 : ℂ)
+
+/-- The L-series of `δ` converges to one everywhere. -/
+lemma LSeries_delta (s : ℂ) : LSeries δ s (LSeriesHasSum_delta s).LSeriesSummable = 1 :=
+  (LSeriesHasSum_delta s).LSeries_eq
 
 end delta
 

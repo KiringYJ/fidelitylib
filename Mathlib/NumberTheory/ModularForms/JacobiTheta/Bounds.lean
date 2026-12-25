@@ -88,9 +88,6 @@ lemma f_le_g_nat (k : ℕ) {a t : ℝ} (ha : 0 ≤ a) (ht : 0 < t) (n : ℕ) :
   have H₂ : 0 ≤ 2 * n * a := by positivity
   linear_combination H₁ + H₂
 
-/-- The sum to be bounded (`ℕ` version). -/
-def F_nat (k : ℕ) (a t : ℝ) : ℝ := ∑' n, f_nat k a t n
-
 lemma summable_f_nat (k : ℕ) (a : ℝ) {t : ℝ} (ht : 0 < t) : Summable (f_nat k a t) := by
   have : Summable fun n : ℕ ↦ n ^ k * exp (-π * (n + a) ^ 2 * t) := by
     refine (((summable_pow_mul_jacobiTheta₂_term_bound (|a| * t) ht k).mul_right
@@ -111,6 +108,21 @@ lemma summable_f_nat (k : ℕ) (a : ℝ) {t : ℝ} (ht : 0 < t) : Summable (f_na
   gcongr
   exact (abs_add_le ..).trans (add_le_add (Nat.abs_cast _).le (Nat.ceil_le.mp hn))
 
+lemma summable_f_nat_iff (k : ℕ) (a t : ℝ) : Summable (f_nat k a t) ↔ 0 < t := by
+  refine ⟨fun h ↦ ?_, summable_f_nat k a⟩
+  by_contra! ht
+  have hlim := h.tendsto_atTop_zero.eventually (gt_mem_nhds zero_lt_one)
+  obtain ⟨n, hn, hn'⟩ := (hlim.and (eventually_ge_atTop (Nat.ceil (1 - a)))).exists
+  have ha : 1 ≤ (n : ℝ) + a := sub_le_iff_le_add.mp (Nat.ceil_le.mp hn')
+  have he : 1 ≤ exp (-π * (n + a) ^ 2 * t) :=
+    Real.one_le_exp_iff.mpr (mul_nonneg_of_nonpos_of_nonpos
+      (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr pi_pos.le) (sq_nonneg _)) ht)
+  exact hn.not_ge (one_le_mul_of_one_le_of_one_le (one_le_pow₀ ha) he)
+
+/-- The sum to be bounded (`ℕ` version). -/
+def F_nat (k : ℕ) (a t : ℝ) (ht : 0 < t) : ℝ :=
+  tsum (fun n ↦ f_nat k a t n) (.unconditional ℕ) (summable_f_nat k a ht).hasUniqueSum
+
 section k_eq_zero
 
 /-!
@@ -120,9 +132,10 @@ Here we use direct comparison with a geometric series.
 -/
 
 lemma F_nat_zero_le {a : ℝ} (ha : 0 ≤ a) {t : ℝ} (ht : 0 < t) :
-    ‖F_nat 0 a t‖ ≤ Checked.div (rexp (-π * a ^ 2 * t)) (1 - rexp (-π * t))
+    ‖F_nat 0 a t ht‖ ≤ Checked.div (rexp (-π * a ^ 2 * t)) (1 - rexp (-π * t))
       (by exact (sub_pos.mpr (exp_lt_aux ht)).ne'.isUnit) := by
-  refine tsum_of_norm_bounded ?_ (f_le_g_nat 0 ha ht)
+  refine tsum_of_norm_bounded (hf := (summable_f_nat 0 a ht).hasUniqueSum) ?_
+    (f_le_g_nat 0 ha ht)
   convert! (hasSum_geometric_of_lt_one (exp_pos _).le <| exp_lt_aux ht).mul_left _ using 1
   ext1 n
   simp only [g_nat]
@@ -130,7 +143,7 @@ lemma F_nat_zero_le {a : ℝ} (ha : 0 ≤ a) {t : ℝ} (ht : 0 < t) :
   ring_nf
 
 lemma F_nat_zero_zero_sub_le {t : ℝ} (ht : 0 < t) :
-    ‖F_nat 0 0 t - 1‖ ≤ Checked.div (rexp (-π * t)) (1 - rexp (-π * t))
+    ‖F_nat 0 0 t ht - 1‖ ≤ Checked.div (rexp (-π * t)) (1 - rexp (-π * t))
       (by exact (sub_pos.mpr (exp_lt_aux ht)).ne'.isUnit) := by
   convert! F_nat_zero_le zero_le_one ht using 2
   · rw [F_nat, (summable_f_nat 0 0 ht).tsum_eq_zero_add, f_nat, Nat.cast_zero, add_zero, pow_zero,
@@ -138,16 +151,19 @@ lemma F_nat_zero_zero_sub_le {t : ℝ} (ht : 0 < t) :
     simp_rw [F_nat, f_nat, Nat.cast_add, Nat.cast_one, add_zero]
   · rw [one_pow, mul_one]
 
-lemma isBigO_atTop_F_nat_zero_sub {a : ℝ} (ha : 0 ≤ a) : ∃ p, 0 < p ∧
-    (fun t ↦ F_nat 0 a t - (if a = 0 then 1 else 0)) =O[atTop] fun t ↦ exp (-p * t) := by
+lemma isBigO_atTop_F_nat_zero_sub {a : ℝ} (ha : 0 ≤ a) {F : ℝ → ℝ}
+    (hF : ∀ t, ∀ ht : 0 < t, F t = F_nat 0 a t ht) : ∃ p, 0 < p ∧
+    (fun t ↦ F t - (if a = 0 then 1 else 0)) =O[atTop] fun t ↦ exp (-p * t) := by
   by_cases h : a = 0
   · subst a
     refine ⟨π, pi_pos, .of_bound 2 ?_⟩
     filter_upwards [eventually_gt_atTop 0, eventually_half_le_one_sub_exp] with t ht hb
+    rw [hF t ht]
     simpa only [ite_true, norm_of_nonneg (exp_pos _).le] using
       (F_nat_zero_zero_sub_le ht).trans (div_le_two_mul (exp_pos _).le hb)
   · refine ⟨π * a ^ 2, mul_pos pi_pos (sq_pos_of_ne_zero h), .of_bound 2 ?_⟩
     filter_upwards [eventually_gt_atTop 0, eventually_half_le_one_sub_exp] with t ht hb
+    rw [hF t ht]
     simpa only [ite_eq_right h, sub_zero, neg_mul, norm_of_nonneg (exp_pos _).le] using
       (F_nat_zero_le ha ht).trans (div_le_two_mul (exp_pos _).le hb)
 
@@ -162,11 +178,12 @@ Here we use comparison with the series `∑ n * r ^ n`, where `r = exp (-π * t)
 -/
 
 lemma F_nat_one_le {a : ℝ} (ha : 0 ≤ a) {t : ℝ} (ht : 0 < t) :
-    ‖F_nat 1 a t‖ ≤ Checked.div (rexp (-π * (a ^ 2 + 1) * t)) ((1 - rexp (-π * t)) ^ 2)
+    ‖F_nat 1 a t ht‖ ≤ Checked.div (rexp (-π * (a ^ 2 + 1) * t)) ((1 - rexp (-π * t)) ^ 2)
       (by exact (pow_ne_zero _ (sub_pos.mpr (exp_lt_aux ht)).ne').isUnit) +
       Checked.div (a * rexp (-π * a ^ 2 * t)) (1 - rexp (-π * t))
         (by exact (sub_pos.mpr (exp_lt_aux ht)).ne'.isUnit) := by
-  refine tsum_of_norm_bounded ?_ (f_le_g_nat 1 ha ht)
+  refine tsum_of_norm_bounded (hf := (summable_f_nat 1 a ht).hasUniqueSum) ?_
+    (f_le_g_nat 1 ha ht)
   unfold g_nat
   simp_rw [pow_one, add_mul]
   apply HasSum.add
@@ -185,12 +202,14 @@ lemma F_nat_one_le {a : ℝ} (ha : 0 ≤ a) {t : ℝ} (ht : 0 < t) :
     rw [← Real.exp_nat_mul, mul_assoc _ (exp _), ← Real.exp_add]
     ring_nf
 
-lemma isBigO_atTop_F_nat_one {a : ℝ} (ha : 0 ≤ a) : ∃ p, 0 < p ∧
-    F_nat 1 a =O[atTop] fun t ↦ exp (-p * t) := by
+lemma isBigO_atTop_F_nat_one {a : ℝ} (ha : 0 ≤ a) {F : ℝ → ℝ}
+    (hF : ∀ t, ∀ ht : 0 < t, F t = F_nat 1 a t ht) : ∃ p, 0 < p ∧
+    F =O[atTop] fun t ↦ exp (-p * t) := by
   let b := if a = 0 then 1 else a ^ 2
   have hb : 0 < b := by dsimp [b]; split_ifs with h <;> positivity
   refine ⟨π * b, mul_pos pi_pos hb, .of_bound (4 + 2 * a) ?_⟩
   filter_upwards [eventually_gt_atTop 0, eventually_half_le_one_sub_exp] with t ht hden
+  rw [hF t ht]
   have hd : 0 < 1 - rexp (-π * t) := sub_pos.mpr (exp_lt_aux ht)
   have he : rexp (-π * (a ^ 2 + 1) * t) ≤ rexp (-(π * b) * t) := by
     apply exp_le_exp.mpr
@@ -239,15 +258,23 @@ lemma summable_f_int (k : ℕ) (a : ℝ) {t : ℝ} (ht : 0 < t) : Summable (f_in
   · simp only [f_int, f_nat, Int.cast_negSucc, norm_mul, norm_eq_abs, abs_pow, abs_abs,
       (by { push_cast; ring } : -↑(m + 1) + a = -(m + (1 - a))), abs_neg, neg_sq]
 
+lemma summable_f_int_iff (k : ℕ) (a t : ℝ) : Summable (f_int k a t) ↔ 0 < t := by
+  refine ⟨fun h ↦ (summable_f_nat_iff k a t).mp ?_, summable_f_int k a⟩
+  apply Summable.of_norm
+  refine (h.norm.comp_injective (Int.ofNat_injective)).congr fun n ↦ ?_
+  simp only [Function.comp_apply, f_int, f_nat, Int.ofNat_eq_natCast, Int.cast_natCast,
+    norm_mul, norm_pow, Real.norm_eq_abs, abs_abs]
+
 /-- The sum to be bounded (`ℤ` version). -/
-def F_int (k : ℕ) (a : UnitAddCircle) (t : ℝ) : ℝ :=
-  (show Function.Periodic (fun b ↦ ∑' (n : ℤ), f_int k b t n) 1 by
+def F_int (k : ℕ) (a : UnitAddCircle) (t : ℝ) (ht : 0 < t) : ℝ :=
+  (show Function.Periodic (fun b ↦ tsum (fun n : ℤ ↦ f_int k b t n) (.unconditional ℤ)
+    (summable_f_int k b ht).hasUniqueSum) 1 by
     intro b
     simp_rw [← (Equiv.addRight (1 : ℤ)).tsum_eq (f := fun n ↦ f_int k b t n)]
     simp only [f_int, ← add_assoc, add_comm, Equiv.coe_addRight, Int.cast_add, Int.cast_one]).lift a
 
 lemma F_int_eq_of_mem_Icc (k : ℕ) {a : ℝ} (ha : a ∈ Icc 0 1) {t : ℝ} (ht : 0 < t) :
-    F_int k a t = (F_nat k a t) + (F_nat k (1 - a) t) := by
+    F_int k a t ht = (F_nat k a t ht) + (F_nat k (1 - a) t ht) := by
   simp only [F_int, F_nat, Function.Periodic.lift_coe]
   convert!
     ((summable_f_nat k a ht).hasSum.int_rec (summable_f_nat k (1 - a) ht).hasSum).tsum_eq using
@@ -256,31 +283,57 @@ lemma F_int_eq_of_mem_Icc (k : ℕ) {a : ℝ} (ha : a ∈ Icc 0 1) {t : ℝ} (ht
   · rw [f_int_ofNat _ ha.1]
   · rw [f_int_negSucc _ ha.2]
 
-lemma isBigO_atTop_F_int_zero_sub (a : UnitAddCircle) : ∃ p, 0 < p ∧
-    (fun t ↦ F_int 0 a t - (if a = 0 then 1 else 0)) =O[atTop] fun t ↦ exp (-p * t) := by
+lemma exists_F_nat (k : ℕ) (a : ℝ) :
+    ∃ F : ℝ → ℝ, ∀ t, ∀ ht : 0 < t, F t = F_nat k a t ht := by
+  refine Classical.axiomOfChoice
+    (r := fun t : ℝ ↦ fun y ↦ ∀ ht : 0 < t, y = F_nat k a t ht) ?_
+  intro t
+  by_cases ht : 0 < t
+  · exact ⟨F_nat k a t ht, fun _ ↦ rfl⟩
+  · exact ⟨0, fun h ↦ (ht h).elim⟩
+
+lemma exists_F_int (k : ℕ) (a : UnitAddCircle) :
+    ∃ F : ℝ → ℝ, ∀ t, ∀ ht : 0 < t, F t = F_int k a t ht := by
+  refine Classical.axiomOfChoice
+    (r := fun t : ℝ ↦ fun y ↦ ∀ ht : 0 < t, y = F_int k a t ht) ?_
+  intro t
+  by_cases ht : 0 < t
+  · exact ⟨F_int k a t ht, fun _ ↦ rfl⟩
+  · exact ⟨0, fun h ↦ (ht h).elim⟩
+
+lemma isBigO_atTop_F_int_zero_sub (a : UnitAddCircle) {F : ℝ → ℝ}
+    (hF : ∀ t, ∀ ht : 0 < t, F t = F_int 0 a t ht) : ∃ p, 0 < p ∧
+    (fun t ↦ F t - (if a = 0 then 1 else 0)) =O[atTop] fun t ↦ exp (-p * t) := by
   obtain ⟨a, ha, rfl⟩ := a.eq_coe_Ico
-  obtain ⟨p, hp, hp'⟩ := isBigO_atTop_F_nat_zero_sub ha.1
-  obtain ⟨q, hq, hq'⟩ := isBigO_atTop_F_nat_zero_sub (sub_nonneg.mpr ha.2.le)
+  obtain ⟨G, hG⟩ := exists_F_nat 0 a
+  obtain ⟨H, hH⟩ := exists_F_nat 0 (1 - a)
+  obtain ⟨p, hp, hp'⟩ := isBigO_atTop_F_nat_zero_sub ha.1 hG
+  obtain ⟨q, hq, hq'⟩ := isBigO_atTop_F_nat_zero_sub (sub_nonneg.mpr ha.2.le) hH
   simp_rw [AddCircle.coe_eq_zero_iff_of_mem_Ico ha]
   simp_rw [eq_false_intro (by linarith [ha.2] : 1 - a ≠ 0), ite_false, sub_zero] at hq'
   refine ⟨_, lt_min hp hq, ?_⟩
-  have : (fun t ↦ F_int 0 a t - (if a = 0 then 1 else 0)) =ᶠ[atTop]
-      fun t ↦ (F_nat 0 a t - (if a = 0 then 1 else 0)) + F_nat 0 (1 - a) t := by
+  have : (fun t ↦ F t - (if a = 0 then 1 else 0)) =ᶠ[atTop]
+      fun t ↦ (G t - (if a = 0 then 1 else 0)) + H t := by
     filter_upwards [eventually_gt_atTop 0] with t ht
+    rw [hF t ht, hG t ht, hH t ht]
     rw [F_int_eq_of_mem_Icc 0 (Ico_subset_Icc_self ha) ht]
     ring
   refine this.isBigO.trans ((hp'.trans ?_).add (hq'.trans ?_)) <;>
   apply isBigO_exp_neg_mul_of_le
   exacts [min_le_left .., min_le_right ..]
 
-lemma isBigO_atTop_F_int_one (a : UnitAddCircle) : ∃ p, 0 < p ∧
-    F_int 1 a =O[atTop] fun t ↦ exp (-p * t) := by
+lemma isBigO_atTop_F_int_one (a : UnitAddCircle) {F : ℝ → ℝ}
+    (hF : ∀ t, ∀ ht : 0 < t, F t = F_int 1 a t ht) : ∃ p, 0 < p ∧
+    F =O[atTop] fun t ↦ exp (-p * t) := by
   obtain ⟨a, ha, rfl⟩ := a.eq_coe_Ico
-  obtain ⟨p, hp, hp'⟩ := isBigO_atTop_F_nat_one ha.1
-  obtain ⟨q, hq, hq'⟩ := isBigO_atTop_F_nat_one (sub_nonneg.mpr ha.2.le)
+  obtain ⟨G, hG⟩ := exists_F_nat 1 a
+  obtain ⟨H, hH⟩ := exists_F_nat 1 (1 - a)
+  obtain ⟨p, hp, hp'⟩ := isBigO_atTop_F_nat_one ha.1 hG
+  obtain ⟨q, hq, hq'⟩ := isBigO_atTop_F_nat_one (sub_nonneg.mpr ha.2.le) hH
   refine ⟨_, lt_min hp hq, ?_⟩
-  have : F_int 1 a =ᶠ[atTop] fun t ↦ F_nat 1 a t + F_nat 1 (1 - a) t := by
+  have : F =ᶠ[atTop] fun t ↦ G t + H t := by
     filter_upwards [eventually_gt_atTop 0] with t ht
+    rw [hF t ht, hG t ht, hH t ht]
     exact F_int_eq_of_mem_Icc 1 (Ico_subset_Icc_self ha) ht
   refine this.isBigO.trans ((hp'.trans ?_).add (hq'.trans ?_)) <;>
   apply isBigO_exp_neg_mul_of_le

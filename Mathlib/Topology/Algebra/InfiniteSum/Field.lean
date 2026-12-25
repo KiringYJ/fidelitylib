@@ -31,7 +31,8 @@ nonrec theorem HasProd.norm (hfx : HasProd f x) : HasProd (‖f ·‖) ‖x‖ :
 theorem Multipliable.norm (hf : Multipliable f) : Multipliable (‖f ·‖) :=
   let ⟨x, hx⟩ := hf; ⟨‖x‖, hx.norm⟩
 
-protected theorem Multipliable.norm_tprod (hf : Multipliable f) : ‖∏' i, f i‖ = ∏' i, ‖f i‖ :=
+protected theorem Multipliable.norm_tprod [T2Space E] (hf : Multipliable f) :
+    ‖∏' i, f i‖ = tprod _ _ hf.hasProd.norm.multipliable.hasUniqueProd :=
   hf.hasProd.norm.tprod_eq.symm
 
 end NormMulClass

@@ -64,9 +64,9 @@ lemma csqrt_pow_24_eq {z : ℂ} (hz : z ≠ 0) : sqrt z ^ 24 = z ^ 12 := by
 lemma csqrt_I_pow_24 : sqrt I ^ 24 = 1 := by
   rw [csqrt_pow_24_eq I_ne_zero, show 12 = 4 * 3 by lia, pow_mul, I_pow_four, one_pow]
 
-private def etaS (z : ℍ) : ℂ := η ((ModularGroup.S • z : ℍ) : ℂ)
+private def etaS (z : ℍ) : ℂ := η (ModularGroup.S • z)
 
-private lemma etaS_ne_zero (z : ℍ) : etaS z ≠ 0 := eta_ne_zero (ModularGroup.S • z).2
+private lemma etaS_ne_zero (z : ℍ) : etaS z ≠ 0 := eta_ne_zero (ModularGroup.S • z)
 
 private def sqrtMulEta (z : ℍ) : ℂ := sqrt z * η z
 
@@ -89,13 +89,14 @@ private lemma hasDerivAt_coe_S (z : ℍ) :
   simpa only [Function.comp_def, ofComplex_apply, mul_one, hdet, Complex.ofReal_one, g,
     ModularGroup.denom_S, one_div₀] using! h
 
+open EisensteinSeries
+
 private lemma hasDerivAt_etaS (z : ℍ) :
     HasDerivAt etaS
-      (deriv η (↑(ModularGroup.S • z) : ℂ) *
+      ((π * I / 12) * E2 (ModularGroup.S • z) * η (ModularGroup.S • z) *
         Checked.inv ((z : ℂ) ^ 2) (z.ne_zero.isUnit.pow 2)) z ((↑) : ℍ → ℂ) :=
-  (differentiableAt_eta_of_mem_upperHalfPlaneSet (ModularGroup.S • z).2).hasDerivAt.comp
-    (coord' := id) (h := fun w : ℍ ↦ (↑(ModularGroup.S • w) : ℂ)) z
-    (hasDerivAt_coe_S z) continuous_coe.continuousAt
+  (hasDerivAt_eta (ModularGroup.S • z)).comp (h := fun w : ℍ ↦ ModularGroup.S • w) z
+    (hasDerivAt_coe_S z) continuous_coe.continuousAt isOpenEmbedding_coe.isEmbedding
 
 private lemma csqrt_sq_eq (z : ℂ) : sqrt z ^ 2 = z := by
   by_cases hz : z = 0
@@ -109,27 +110,24 @@ private lemma csqrt_ne_zero (z : ℍ) : sqrt z ≠ 0 := by
   exact z.ne_zero (by simpa only [h, zero_pow (by decide : 2 ≠ 0)] using (csqrt_sq_eq z).symm)
 
 private lemma sqrtMulEta_ne_zero (z : ℍ) : sqrtMulEta z ≠ 0 :=
-  mul_ne_zero (csqrt_ne_zero z) (eta_ne_zero z.2)
+  mul_ne_zero (csqrt_ne_zero z) (eta_ne_zero z)
 
 private lemma hasDerivAt_sqrtMulEta (z : ℍ) :
-    HasDerivAt sqrtMulEta (deriv sqrt (z : ℂ) * η z + sqrt z * deriv η (z : ℂ)) z
+    HasDerivAt sqrtMulEta
+      (deriv sqrt (z : ℂ) * η z + sqrt z * ((π * I / 12) * E2 z * η z)) z
       ((↑) : ℍ → ℂ) := by
-  have h := ((differentiableAt_sqrt (mem_slitPlane z)).hasDerivAt.mul
-    (differentiableAt_eta_of_mem_upperHalfPlaneSet z.2).hasDerivAt).comp z
-      (hasDerivAt_coe z) continuous_coe.continuousAt
-  simpa only [sqrtMulEta, Function.comp_def, Pi.mul_apply, mul_one] using! h
+  have hs := (differentiableAt_sqrt (mem_slitPlane z)).hasDerivAt.comp
+    (h := ((↑) : ℍ → ℂ)) z (hasDerivAt_coe z) continuous_coe.continuousAt
+  simpa only [mul_one] using! hs.mul (hasDerivAt_eta z) continuous_coe.continuousAt
 
 lemma logDeriv_eta_comp_div_eq (z : ℍ) :
     logDeriv etaS z ((↑) : ℍ → ℂ)
       ((hasDerivAt_etaS z).existsUnique_hasDerivAt isOpenEmbedding_coe)
       (etaS_ne_zero z).isUnit =
       Checked.inv ((z : ℂ) ^ 2) (z.ne_zero.isUnit.pow 2) *
-        logDeriv η (↑(ModularGroup.S • z) : ℂ) id
-          (differentiableAt_eta_of_mem_upperHalfPlaneSet
-            (ModularGroup.S • z).2).existsUnique_hasDerivAt
-          (eta_ne_zero (ModularGroup.S • z).2).isUnit := by
-  rw [logDeriv_eq (hasDerivAt_etaS z), logDeriv_apply]
-  simp only [etaS, div_eq_mul_inv₀]
+        ((π * I / 12) * E2 (ModularGroup.S • z)) := by
+  rw [logDeriv_eq (hasDerivAt_etaS z), div_eq_iff]
+  unfold etaS
   ring
 
 private lemma logDeriv_sqrt_eq (z : ℍ) :
@@ -154,16 +152,12 @@ private lemma logDeriv_sqrtMulEta_eq (z : ℍ) :
       Checked.div 1 (2 * (z : ℂ))
         ((by norm_num : (2 : ℂ) ≠ 0).isUnit.mul z.ne_zero.isUnit) +
       (π * I / 12) * EisensteinSeries.E2 z := by
-  have hs := differentiableAt_sqrt (mem_slitPlane z)
-  have hη := differentiableAt_eta_of_mem_upperHalfPlaneSet z.2
-  have h := logDeriv_mul (z : ℂ) (hf := (csqrt_ne_zero z).isUnit)
-    (hg := (eta_ne_zero z.2).isUnit) hs hη
-  calc
-    _ = logDeriv (sqrt * η) (z : ℂ) id (hs.hasDerivAt.mul hη.hasDerivAt).existsUnique_hasDerivAt
-          ((csqrt_ne_zero z).isUnit.mul (eta_ne_zero z.2).isUnit) :=
-      (logDeriv_eq (hasDerivAt_sqrtMulEta z)).trans
-        (logDeriv_eq (hs.hasDerivAt.mul hη.hasDerivAt)).symm
-    _ = _ := h.trans (congrArg₂ (· + ·) (logDeriv_sqrt_eq z) (logDeriv_eta_eq_E2 z))
+  have hu := (csqrt_ne_zero z).isUnit
+  rw [logDeriv_eq (hasDerivAt_sqrtMulEta z), ← logDeriv_sqrt_eq, logDeriv_apply, div_eq_iff]
+  change deriv sqrt (z : ℂ) id * η z + sqrt z * ((π * I / 12) * E2 z * η z) =
+    (Checked.div (deriv sqrt (z : ℂ) id) (sqrt z) hu + (π * I / 12) * E2 z) * (sqrt z * η z)
+  rw [add_mul, ← mul_assoc (Checked.div _ _ hu) (sqrt z) (η z), div_mul_cancel₀]
+  ring
 
 open EisensteinSeries in
 lemma logDeriv_eta_comp_eq_logDeriv_csqrt_eta (z : ℍ) :
@@ -188,7 +182,7 @@ lemma logDeriv_eta_comp_eq_logDeriv_csqrt_eta (z : ℍ) :
     field_simp
     ring_nf
     simp [I_sq]
-  rw [logDeriv_eta_comp_div_eq, logDeriv_eta_eq_E2, logDeriv_sqrtMulEta_eq]
+  rw [logDeriv_eta_comp_div_eq, logDeriv_sqrtMulEta_eq]
   calc
     _ = (π * I / 12) * (E2 (ModularGroup.S • z) * ((z : ℂ) ^ 2)⁻¹) := by ac_rfl
     _ = _ := by rw [hE2, mul_sub, hcor, sub_neg_eq_add, add_comm]
@@ -200,9 +194,9 @@ private lemma eta_comp_eq_const_mul_csqrt_eta :
   have hu : ((↑) : ℂˣ → ℂ) ∘ u = sqrtMulEta :=
     funext fun z ↦ (sqrtMulEta_ne_zero z).isUnit.unit_spec
   have hq (z : ℍ) : HasDerivAt q 0 z ((↑) : ℍ → ℂ) := by
-    let a := deriv η (↑(ModularGroup.S • z) : ℂ) *
+    let a := (π * I / 12) * E2 (ModularGroup.S • z) * η (ModularGroup.S • z) *
       Checked.inv ((z : ℂ) ^ 2) (z.ne_zero.isUnit.pow 2)
-    let b := deriv sqrt (z : ℂ) * η z + sqrt z * deriv η (z : ℂ)
+    let b := deriv sqrt (z : ℂ) * η z + sqrt z * ((π * I / 12) * E2 z * η z)
     have ha : HasDerivAt etaS a z ((↑) : ℍ → ℂ) := hasDerivAt_etaS z
     have hb : HasDerivAt sqrtMulEta b z ((↑) : ℍ → ℂ) := hasDerivAt_sqrtMulEta z
     have hbu : HasDerivAt (((↑) : ℂˣ → ℂ) ∘ u) b z ((↑) : ℍ → ℂ) := hu.symm ▸ hb
@@ -230,7 +224,7 @@ private lemma eta_comp_eq_const_mul_csqrt_eta :
     (fun z _ ↦ (hq z).deriv isOpenEmbedding_coe) isOpenEmbedding_coe
   let i : ℍ := ⟨I, by simp⟩
   have hi : IsUnit (q i) :=
-    (eta_ne_zero (ModularGroup.S • i).2).isUnit.div₀ (sqrtMulEta_ne_zero i).isUnit
+    (eta_ne_zero (ModularGroup.S • i)).isUnit.div₀ (sqrtMulEta_ne_zero i).isUnit
   refine ⟨c, hc i (Set.mem_univ _) ▸ hi.ne_zero, fun z ↦ ?_⟩
   exact div_eq_iff.mp (hc z (Set.mem_univ _))
 
@@ -240,17 +234,20 @@ public section
 
 /-- The discriminant expressed as a q-expansion: `Δ(z) = q * ∏' (1 - q ^ (n + 1)) ^ 24`. -/
 lemma discriminant_eq_q_prod (z : ℍ) :
-    Δ z = Function.Periodic.qParam 1 z * ∏' n, (1 - eta_q n z) ^ 24 := by
+    Δ z = Function.Periodic.qParam 1 z * etaProduct z ^ 24 := by
   simp only [discriminant, eta, mul_pow]
-  congr
-  · simp [Periodic.qParam, ← exp_nsmul, nsmul_eq_mul, Nat.cast_ofNat]
-    congr 1
-    field_simp
-  · exact ((multipliableLocallyUniformlyOn_eta.multipliable z.2).tprod_pow _).symm
+  congr 1
+  simp [Periodic.qParam, ← exp_nsmul, nsmul_eq_mul, Nat.cast_ofNat]
+  congr 1
+  field_simp
+
+lemma hasProd_discriminant_factor (z : ℍ) :
+    HasProd (fun n ↦ (1 - eta_q n z) ^ 24) (etaProduct z ^ 24) :=
+  (hasProd_etaProduct z).pow 24
 
 /-- The modular discriminant is non-vanishing on the upper half-plane. -/
 lemma discriminant_ne_zero (z : ℍ) : Δ z ≠ 0 := by
-  simpa [discriminant] using eta_ne_zero z.2
+  simpa [discriminant] using eta_ne_zero z
 
 set_option backward.isDefEq.respectTransparency.types false in
 /-- The discriminant is invariant under `T : z ↦ z + 1`, i.e., `Δ(z + 1) = Δ(z)`. -/
@@ -258,12 +255,14 @@ lemma discriminant_T_invariant : (Δ ∣[(12 : ℤ)] ModularGroup.T) = Δ := by
   ext z
   rw [SL_slash_apply, modular_T_smul]
   simp only [ModularGroup.denom_apply, ModularGroup.T]
-  simp [discriminant_eq_q_prod, eta_q, Periodic.qParam, ← exp_periodic (2 * π * I * z)]
+  obtain ⟨P, hP⟩ := multipliableLocallyUniformlyOn_one_sub_pow
+  simp [discriminant_eq_q_prod, fun z ↦ etaProduct_eq z hP, Periodic.qParam,
+    ← exp_periodic (2 * π * I * z)]
   ring_nf
 
 /-- The transformation formula for `η` under `S : z ↦ -1 / z`: we have
 `η(-1 / z) = (√I)⁻¹ · √z · η(z)` on the upper half-plane. -/
-lemma eta_comp_eq_csqrt_I_inv (z : ℍ) : η ((ModularGroup.S • z : ℍ) : ℂ) =
+lemma eta_comp_eq_csqrt_I_inv (z : ℍ) : η (ModularGroup.S • z) =
     Checked.inv (sqrt I) (by rw [sqrt_eq_exp I_ne_zero]; exact (exp_ne_zero _).isUnit) *
       (sqrt z * η z) := by
   obtain ⟨c, _, hc⟩ := eta_comp_eq_const_mul_csqrt_eta
@@ -273,7 +272,7 @@ lemma eta_comp_eq_csqrt_I_inv (z : ℍ) : η ((ModularGroup.S • z : ℍ) : ℂ
     apply UpperHalfPlane.ext
     simp [i, inv_neg₀, inv_I]
   have hci : c * sqrt I = 1 := by
-    apply mul_right_cancel₀ (eta_ne_zero i.2)
+    apply mul_right_cancel₀ (eta_ne_zero i)
     simpa only [etaS, sqrtMulEta, hi, i, mul_assoc, one_mul] using (hc i).symm
   have hc' : c = Checked.inv (sqrt I) (csqrt_ne_zero i).isUnit :=
     (inv_eq_of_mul_eq_one_left₀ hci).symm
@@ -290,23 +289,14 @@ lemma discriminant_S_invariant : (Δ ∣[(12 : ℤ)] ModularGroup.S) = Δ := by
   rw [mul_comm ((z : ℂ) ^ 12), mul_assoc, mul_inv_cancel₀, mul_one]
 
 lemma tendsto_atImInfty_tprod_one_sub_eta_q_pow :
-    Tendsto (fun x : ℍ ↦ ∏' (n : ℕ), (1 - eta_q n x) ^ 24) atImInfty (𝓝 1) := by
-  have htprod : Tendsto (fun q : ℂ ↦ ∏' (n : ℕ), (1 - q ^ (n + 1))) (𝓝 0) (𝓝 1) := by
-    have := tendsto_tprod_one_add_of_dominated_convergence (𝓕 := 𝓝 0) (g := 0)
-      (f := fun (q : ℂ) (n : ℕ) ↦ -q ^ (n + 1)) (bound := fun n ↦ (1 / 2 : ℝ) ^ (n + 1))
-    simp only [Pi.zero_apply, norm_neg, norm_pow, add_zero, tprod_one] at this
-    simp_rw [sub_eq_add_neg]
-    refine this
-      (by simpa only [pow_succ'] using (summable_geometric_of_abs_lt_one (by norm_num)).mul_left _)
-      (fun k ↦ by simpa using ((continuous_pow (M := ℂ) (k + 1)).tendsto 0).neg) ?_
-    filter_upwards [Metric.ball_mem_nhds (0 : ℂ) (by norm_num : (0 : ℝ) < 1 / 2)] with q hq k
-    exact pow_le_pow_left₀ (norm_nonneg _) (mem_ball_zero_iff.mp hq).le _
-  have := (htprod.comp (UpperHalfPlane.qParam_tendsto_atImInfty zero_lt_one)).pow 24
-  simp only [Periodic.qParam, ofReal_one, comp_apply, one_pow, eta_q] at *
-  convert! this using 2 with τ
-  rw [Multipliable.tprod_pow]
-  apply (multipliableLocallyUniformlyOn_eta.multipliable τ.2).congr
-  simp [eta_q, Periodic.qParam, ← exp_nat_mul]
+    Tendsto (fun z : ℍ ↦ etaProduct z ^ 24) atImInfty (𝓝 1) := by
+  obtain ⟨P, hP⟩ := multipliableLocallyUniformlyOn_one_sub_pow
+  have hmem : (0 : ℂ) ∈ Metric.ball (0 : ℂ) 1 := Metric.mem_ball_self one_pos
+  have hc := ((differentiableOn_tprod_one_sub_pow hP).differentiableAt
+    (Metric.isOpen_ball.mem_nhds hmem)).continuousAt
+  have h := (hc.tendsto.comp (UpperHalfPlane.qParam_tendsto_atImInfty zero_lt_one)).pow 24
+  rw [eulerProduct_zero hP, one_pow] at h
+  exact h.congr fun z ↦ congrArg (· ^ 24) (etaProduct_eq z hP).symm
 
 @[deprecated (since := "2026-04-30")]
 alias discriminant_bounded_factor := tendsto_atImInfty_tprod_one_sub_eta_q_pow
@@ -326,9 +316,9 @@ lemma exp_isBigO_discriminant : (fun τ ↦ Real.exp (-2 * π * τ.im)) =O[atImI
   have hq_norm : ‖Function.Periodic.qParam 1 τ‖ = Real.exp (-2 * π * τ.im) := by
     simp [Periodic.qParam, Complex.norm_exp]
   rw [← hq_norm]
-  have hprod_bound : 1 / 2 ≤ ‖∏' n, (1 - eta_q n τ) ^ 24‖ := by
-    have hsub : ‖∏' n, (1 - eta_q n τ) ^ 24 - 1‖ < 1 / 2 := by rwa [Complex.dist_eq] at hτ
-    have h1 := norm_sub_norm_le 1 (∏' n, (1 - eta_q n τ) ^ 24)
+  have hprod_bound : 1 / 2 ≤ ‖etaProduct τ ^ 24‖ := by
+    have hsub : ‖etaProduct τ ^ 24 - 1‖ < 1 / 2 := by rwa [Complex.dist_eq] at hτ
+    have h1 := norm_sub_norm_le 1 (etaProduct τ ^ 24)
     rw [norm_one, norm_sub_rev] at h1
     linarith
   linarith [norm_nonneg (Function.Periodic.qParam 1 τ),
@@ -336,8 +326,9 @@ lemma exp_isBigO_discriminant : (fun τ ↦ Real.exp (-2 * π * τ.im)) =O[atImI
 
 /-- The cusp function of the discriminant equals `q * ∏' n, (1 - q^(n+1))^24`
 on the open unit disc. -/
-lemma discriminant_cuspFunction_eqOn : Set.EqOn (cuspFunction 1 Δ)
-    (fun q ↦ q * ∏' i, (1 - q ^ (i + 1)) ^ 24) (Metric.ball 0 1) := by
+lemma discriminant_cuspFunction_eqOn {P : ℂ → ℂ}
+    (hP : HasProdLocallyUniformlyOn (fun n q ↦ 1 - q ^ (n + 1)) P (Metric.ball (0 : ℂ) 1)) :
+    Set.EqOn (cuspFunction 1 Δ) (fun q ↦ q * P q ^ 24) (Metric.ball 0 1) := by
   intro q hq
   by_cases hq0 : q = 0
   · simpa [hq0] using! Periodic.cuspFunction_zero_of_zero_at_inf one_pos
@@ -346,19 +337,21 @@ lemma discriminant_cuspFunction_eqOn : Set.EqOn (cuspFunction 1 Δ)
       (by simpa [dist_zero_right] using hq) hq0
     simp [cuspFunction, Periodic.cuspFunction_eq_of_nonzero 1 _ one_ne_zero hq0,
       ofComplex_apply_of_im_pos him, discriminant_eq_q_prod ⟨_, him⟩,
-      Periodic.qParam_right_inv one_ne_zero hq0, eta_q]
+      fun z ↦ etaProduct_eq z hP, Periodic.qParam_right_inv one_ne_zero hq0]
 
 /-- The first q-expansion coefficient of the modular discriminant is 1. -/
 lemma discriminant_qExpansion_coeff_one : (qExpansion 1 Δ).coeff 1 = 1 := by
   have hmem : (0 : ℂ) ∈ Metric.ball (0 : ℂ) 1 := Metric.mem_ball_self one_pos
+  obtain ⟨P, hP⟩ := multipliableLocallyUniformlyOn_one_sub_pow
   calc (qExpansion 1 Δ).coeff 1
       = derivWithin (cuspFunction 1 Δ) (Metric.ball 0 1) 0 := by
         simp [qExpansion_coeff, ← derivWithin_of_isOpen Metric.isOpen_ball hmem]
-    _ = derivWithin (fun q ↦ q * ∏' i, (1 - q ^ (i + 1)) ^ 24) (Metric.ball 0 1) 0 :=
-        derivWithin_congr discriminant_cuspFunction_eqOn (discriminant_cuspFunction_eqOn hmem)
+    _ = derivWithin (fun q ↦ q * P q ^ 24) (Metric.ball 0 1) 0 :=
+        derivWithin_congr (discriminant_cuspFunction_eqOn hP)
+          (discriminant_cuspFunction_eqOn hP hmem)
     _ = 1 := by
         simp [derivWithin_fun_mul differentiableWithinAt_fun_id
-          (differentiableOn_tprod_one_sub_pow_pow 24 _ hmem),
+          (differentiableOn_tprod_one_sub_pow_pow 24 hP _ hmem), eulerProduct_zero hP,
           derivWithin_id' _ _ (Metric.isOpen_ball.uniqueDiffWithinAt hmem)]
 
 end
@@ -381,9 +374,11 @@ local notation "Δ" => ModularForm.discriminant
     exact slash_action_generators_SL2Z discriminant_S_invariant discriminant_T_invariant A
   holo' := by
     rw [UpperHalfPlane.mdifferentiable_iff]
-    refine .congr (fun z hz ↦ (differentiableAt_eta_of_mem_upperHalfPlaneSet hz).pow
+    obtain ⟨P, hP⟩ := multipliableLocallyUniformlyOn_eta
+    refine .congr (fun z hz ↦ (differentiableAt_eta_of_mem_upperHalfPlaneSet hz hP).pow
       24 |>.differentiableWithinAt) fun z hz ↦ ?_
-    simp [ModularForm.discriminant, ofComplex_apply_of_im_pos hz]
+    rw [Function.comp_apply, ofComplex_apply_of_im_pos hz]
+    exact congrArg (· ^ 24) (eta_eq_mul_of_hasProd (z := ⟨z, hz⟩) (hP.hasProd hz))
   zero_at_cusps' hc := by
     rw [Subgroup.IsArithmetic.isCusp_iff_isCusp_SL2Z] at hc
     rw [OnePoint.isZeroAt_iff_forall_SL2Z hc]

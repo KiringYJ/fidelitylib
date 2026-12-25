@@ -53,40 +53,47 @@ variable (z : ℍ)
 
 local notation "𝕢" z:100 => cexp (2 * π * I * z)
 
+lemma summable_weighted_row (m : ℕ+) :
+    Summable (fun n : ℕ+ ↦ (n : ℂ) * 𝕢 z ^ (m * n : ℕ)) := by
+  simpa only [pow_one] using!
+    (summable_prod_mul_pow 1 (norm_exp_two_pi_I_lt_one z)).prod_factor m
+
 private lemma e2Summand_pos_row (m : ℕ+) :
-    e2Summand m z = -4 * π ^ 2 * ∑' n : ℕ+, n * cexp (2 * π * I * z) ^ (m * n : ℕ) := by
+    e2Summand m z = -4 * π ^ 2 * tsum _ _ (summable_weighted_row z m).hasUniqueSum := by
   let e : {n : ℤ // ![(m : ℤ), n] ≠ 0} ≃ ℤ :=
     Equiv.subtypeUnivEquiv fun n ↦ eisensteinPair_ne_zero (.inl (by exact_mod_cast m.pos.ne'))
   let w : ℍ := ⟨m * z, by simpa using z.2⟩
   have hs := qExpansion_identity_pnat (k := 1) le_rfl w
   simp only [Nat.reduceAdd, Nat.factorial_one, Nat.cast_one, div_one₀, pow_one, one_div₀] at hs
-  have hrow : e2Summand m z = ∑' n : ℤ, Checked.inv (((w : ℂ) + n) ^ 2)
-      ((integerComplement_add_ne_zero w.coe_mem_integerComplement n).isUnit.pow 2) := by
+  have hrow : e2Summand m z =
+      tsum _ _ (summable_one_div_add_int_pow (k := 1) le_rfl w).hasUniqueSum := by
     rw [e2Summand, ← e.tsum_eq]
     refine tsum_congr fun n ↦ ?_
     refine (eisSummand_nat_eq 2 n.2 z).trans ?_
     change Checked.inv (((((m : ℕ) : ℤ) : ℂ) * z + (n.val : ℂ)) ^ 2) _ = _
-    simp only [w, Int.cast_natCast, e, Equiv.subtypeUnivEquiv, Equiv.coe_fn_mk]
-  rw [hrow, hs]
+    simp only [w, Int.cast_natCast, e, Equiv.subtypeUnivEquiv, Equiv.coe_fn_mk, one_div₀]
+  rw [hrow]
+  simp only [one_div₀]
+  rw [hs]
   have hc : (-2 * (π : ℂ) * I) ^ 2 = -4 * π ^ 2 := by
     rw [mul_pow, I_sq]
     ring
   rw [hc]
   congr 1
   refine tsum_congr fun n ↦ ?_
-  simp only [w, ← Complex.exp_nat_mul]
+  simp only [Function.comp_apply, w, ← Complex.exp_nat_mul]
   congr 2
   push_cast
   ring
 
 private lemma G2_partial_sum_eq (N : ℕ) : ∑ m ∈ Icc (-N : ℤ) N, e2Summand m z =
     2 * riemannZeta 2 + ∑ m ∈ range N, -8 * π ^ 2 *
-      ∑' n : ℕ+, n * 𝕢 z ^ ((m + 1) * n) := by
+      tsum _ _ (summable_weighted_row z ⟨m + 1, by omega⟩).hasUniqueSum := by
   rw [sum_Icc_of_even_eq_range (e2Summand_even z), Finset.sum_range_succ', smul_add,
     nsmul_eq_mul, Nat.cast_zero, e2Summand_zero_eq_two_riemannZeta_two]
   simp only [nsmul_eq_mul, Nat.cast_ofNat, mul_sum]
   have hs (m : ℕ) : 2 * e2Summand ((m + 1 : ℕ) : ℤ) z = -8 * π ^ 2 *
-      ∑' n : ℕ+, n * cexp (2 * π * I * z) ^ ((m + 1) * n) := by
+      tsum _ _ (summable_weighted_row z ⟨m + 1, by omega⟩).hasUniqueSum := by
     rw [show e2Summand ((m + 1 : ℕ) : ℤ) z = _ from e2Summand_pos_row z ⟨m + 1, by omega⟩]
     simp only [PNat.mk_coe]
     ring
@@ -94,33 +101,49 @@ private lemma G2_partial_sum_eq (N : ℕ) : ∑ m ∈ Icc (-N : ℤ) N, e2Summan
   ring
 
 private lemma aux_G2_tendsto : Tendsto
-    (fun N ↦ ∑ m ∈ range N, -8 * π ^ 2 * ∑' n : ℕ+, n * 𝕢 z ^ ((m + 1) * n)) atTop
-    (𝓝 (-8 * π ^ 2 * ∑' n : ℕ+, σ 1 n * 𝕢 z ^ (n : ℕ))) := by
-  have : -8 * π ^ 2 * ∑' n : ℕ+, σ 1 n * 𝕢 z ^ (n : ℕ) =
-      ∑' m : ℕ, (-8 * π ^ 2 * ∑' n : ℕ+, n * 𝕢 z ^ ((m + 1) * n)) := by
-    have := tsum_prod_pow_eq_tsum_sigma 1 (norm_exp_two_pi_I_lt_one z)
-    rw [tsum_pnat_eq_tsum_succ (f := fun d ↦ ∑' c : ℕ+, c ^ 1 * 𝕢 z ^ (d * c : ℕ))] at this
-    simp [← tsum_mul_left, ← this]
-  rw [this]
-  refine (Summable.mul_left _ ?_).hasSum.comp tendsto_finset_range
-  rw [← summable_pnat_iff_summable_succ (f := fun b ↦ ∑' c : ℕ+, c * 𝕢 z ^ (b * c : ℕ))]
-  apply (summable_prod_mul_pow 1 (norm_exp_two_pi_I_lt_one z)).prod.congr
-  simp [← exp_nsmul]
+    (fun N ↦ ∑ m ∈ range N, -8 * π ^ 2 *
+      tsum _ _ (summable_weighted_row z ⟨m + 1, by omega⟩).hasUniqueSum) atTop
+    (𝓝 (-8 * π ^ 2 *
+      tsum _ _ (hasSum_sigma_mul_pow 1 (norm_exp_two_pi_I_lt_one z)).hasUniqueSum)) := by
+  have h := (summable_prod_mul_pow 1 (norm_exp_two_pi_I_lt_one z)).prod.hasSum
+  rw [tsum_prod_pow_eq_tsum_sigma 1 (norm_exp_two_pi_I_lt_one z)] at h
+  have hp : HasSum (fun m : ℕ+ ↦ tsum _ _ (summable_weighted_row z m).hasUniqueSum)
+      (tsum _ _ (hasSum_sigma_mul_pow 1 (norm_exp_two_pi_I_lt_one z)).hasUniqueSum) := by
+    refine h.congr_fun fun m ↦ ?_
+    refine tsum_congr fun n ↦ ?_
+    simp
+  exact ((Equiv.pnatEquivNat.symm.hasSum_iff.mpr hp).mul_left
+    (-8 * (π : ℂ) ^ 2)).comp tendsto_finset_range
 
 lemma hasSum_e2Summand_symmetricIcc : HasSum (e2Summand · z)
-    (2 * riemannZeta 2 - 8 * π ^ 2 * ∑' n : ℕ+, σ 1 n * 𝕢 z ^ (n : ℕ)) (symmetricIcc ℤ) := by
+    (2 * riemannZeta 2 - 8 * π ^ 2 *
+      tsum _ _ (hasSum_sigma_mul_pow 1 (norm_exp_two_pi_I_lt_one z)).hasUniqueSum)
+      (symmetricIcc ℤ) := by
   simpa [HasSum, -symmetricIcc_filter, symmetricIcc_eq_map_Icc_nat, Function.comp_def,
     G2_partial_sum_eq] using! (aux_G2_tendsto z).const_add _
 
 lemma summable_e2Summand_symmetricIcc : Summable (e2Summand · z) (symmetricIcc ℤ) :=
   (hasSum_e2Summand_symmetricIcc z).summable
 
-lemma G2_eq_tsum_cexp : G2 z = 2 * riemannZeta 2 - 8 * π ^ 2 * ∑' n : ℕ+, σ 1 n * 𝕢 z ^ (n : ℕ) :=
+/-- The Eisenstein series of weight `2` and level `1` defined as the conditional sum
+of `e2Summand m` over symmetric intervals `[-N, N]`. -/
+@[expose] def G2 (z : ℍ) : ℂ :=
+  tsum (e2Summand · z) (symmetricIcc ℤ) (summable_e2Summand_symmetricIcc z).hasUniqueSum
+
+/-- The normalised Eisenstein series of weight `2` and level `1`, obtained by dividing `G2`
+by `2 * ζ(2)`. -/
+@[expose] def E2 : ℍ → ℂ := Checked.div 1 (2 * riemannZeta 2) isUnit_two_mul_riemannZeta_two • G2
+
+lemma G2_eq_tsum_cexp :
+    G2 z = 2 * riemannZeta 2 - 8 * π ^ 2 *
+      tsum _ _ (hasSum_sigma_mul_pow 1 (norm_exp_two_pi_I_lt_one z)).hasUniqueSum :=
   (hasSum_e2Summand_symmetricIcc z).tsum_eq
 
 /-- The q-expansion of the normalised weight-2 Eisenstein series:
 `E₂(z) = 1 - 24 ∑_{n≥1} σ₁(n) qⁿ`. -/
-lemma E2_eq_tsum_cexp : E2 z = 1 - 24 * ∑' n : ℕ+, σ 1 n * 𝕢 z ^ (n : ℕ) := by
+lemma E2_eq_tsum_cexp :
+    E2 z = 1 - 24 *
+      tsum _ _ (hasSum_sigma_mul_pow 1 (norm_exp_two_pi_I_lt_one z)).hasUniqueSum := by
   simp [E2, G2_eq_tsum_cexp, riemannZeta_two]
   field
 
@@ -133,7 +156,7 @@ theorem hasSum_qExpansion_E2 :
   convert! (hS.mul_left (-24)).hasSum using 1
   · ext : 1
     simp [mul_assoc]
-  · rw [E2_eq_tsum_cexp, tsum_pnat_eq_tsum_succ (f := fun n ↦ σ 1 n * 𝕢 z ^ n), tsum_mul_left]
+  · rw [E2_eq_tsum_cexp, tsum_pnat_eq_tsum_succ (f := fun n ↦ σ 1 n * 𝕢 z ^ n), hS.tsum_mul_left]
     simp
 
 /-- `E2` tends to `1` at `i∞`. -/
@@ -152,14 +175,17 @@ lemma tendsto_e2Summand_atTop_nhds_zero : Tendsto (e2Summand · z) atTop (𝓝 0
   (summable_e2Summand_symmetricIcc z).tendsto_zero_of_even_summable_symmetricIcc (e2Summand_even _)
 
 lemma hasSum_e2Summand_symmetricIco : HasSum (e2Summand · z)
-    (2 * riemannZeta 2 - 8 * π ^ 2 * ∑' n : ℕ+, σ 1 n * 𝕢 z ^ (n : ℕ)) (symmetricIco ℤ) := by
+    (2 * riemannZeta 2 - 8 * π ^ 2 *
+      tsum _ _ (hasSum_sigma_mul_pow 1 (norm_exp_two_pi_I_lt_one z)).hasUniqueSum)
+      (symmetricIco ℤ) := by
   apply (hasSum_e2Summand_symmetricIcc z).hasSum_symmetricIco_of_hasSum_symmetricIcc
   simpa using! (tendsto_e2Summand_atTop_nhds_zero z).neg.comp tendsto_natCast_atTop_atTop
 
 lemma summable_e2Summand_symmetricIco : Summable (e2Summand · z) (symmetricIco ℤ) :=
   (hasSum_e2Summand_symmetricIco z).summable
 
-lemma G2_eq_tsum_symmetricIco : G2 z = ∑'[symmetricIco ℤ] m, e2Summand m z := by
+lemma G2_eq_tsum_symmetricIco : G2 z =
+    tsum _ _ (summable_e2Summand_symmetricIco z).hasUniqueSum := by
   rw [G2, tsum_symmetricIcc_eq_tsum_symmetricIco (summable_e2Summand_symmetricIcc z)]
   simpa using! (tendsto_e2Summand_atTop_nhds_zero z).neg.comp tendsto_natCast_atTop_atTop
 
@@ -254,10 +280,23 @@ lemma summable_right_e2HorizontalDifference (z : ℍ) (m : ℤ) :
   refine h.congr fun n ↦ ?_
   simp only [Function.comp_def, e2HorizontalDifference, dite_eq_right (h₀ n), dite_eq_right (h₁ n)]
 
+lemma e2Column_summable (n : ℤ) (z : ℍ) :
+    Summable (fun m : {m : ℤ // ![m, n] ≠ 0} ↦
+      eisSummand 2 ![(m : ℤ), n] z (fun _ ↦ m.2)) := by
+  have hpow (m : {m : ℤ // ![m, n] ≠ 0}) : IsUnit (((m.val : ℂ) * z + n) ^ (2 : ℤ)) := by
+    simpa only [zpow_ofNat₀, Matrix.cons_val_zero, Matrix.cons_val_one,
+      Matrix.cons_val_fin_one] using! (eisSummand_base_ne_zero m.2 z).isUnit.pow 2
+  have hlin := linear_left_summable z.ne_zero n (k := 2) le_rfl
+    (fun m : {m : ℤ // ![m, n] ≠ 0} ↦ m.val) Subtype.coe_injective (hpower := hpow)
+  refine hlin.congr fun m ↦ ?_
+  refine Eq.trans ?_ (eisSummand_nat_eq 2 m.2 z).symm
+  simp only [zpow_ofNat₀, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]
+
 /-- The column of the weight-two lattice sum with the origin omitted. -/
 @[expose]
 def e2Column (n : ℤ) (z : ℍ) : ℂ :=
-  ∑' m : {m : ℤ // ![m, n] ≠ 0}, eisSummand 2 ![(m : ℤ), n] z (fun _ ↦ m.2)
+  tsum (fun m : {m : ℤ // ![m, n] ≠ 0} ↦ eisSummand 2 ![(m : ℤ), n] z (fun _ ↦ m.2))
+    (.unconditional _) (e2Column_summable n z).hasUniqueSum
 
 private lemma e2Column_eq (z : ℍ) (n : ℤ) :
     e2Column n z = Checked.inv ((z : ℂ) ^ 2) (z.ne_zero.isUnit.pow 2) * e2Summand n (S • z) := by
@@ -275,49 +314,40 @@ private lemma e2Column_eq (z : ℍ) (n : ℤ) :
     ext i
     fin_cases i <;> simp [vecMul, S]
   have heq : e2Summand (-n) (S • z) = e2Summand n (S • z) := e2Summand_even _ n
-  rw [← heq, e2Summand, e2Column, ← e.tsum_eq, ← tsum_mul_left]
+  rw [← heq, e2Summand, e2Column, ← e.tsum_eq,
+    ← (e2Summand_summable (-n) (S • z)).tsum_mul_left]
   refine tsum_congr fun m ↦ ?_
   have h := eisSummand_SL2_apply 2 ![-n, (m : ℤ)] S z (hi := fun _ ↦ m.2)
     (hiA := fun _ ↦ hv m ▸ (e m).2)
   simp only [denom_S, zpow_ofNat₀, hv] at h
   rw [h, ← mul_assoc, inv_mul_cancel₀, one_mul]
   rfl
-private lemma sum_e2Column (z : ℍ) (s : Finset ℤ) :
-    (∑ n ∈ s, e2Column n z) = ∑' m : ℤ,
+
+lemma hasSum_sum_e2Column (z : ℍ) (s : Finset ℤ) :
+    HasSum (fun m : ℤ ↦
       ∑ n ∈ s.preimage (Subtype.val : {n : ℤ // ![m, n] ≠ 0} → ℤ) Subtype.coe_injective.injOn,
-        eisSummand 2 ![m, n.val] z (fun _ ↦ n.2) := by
+        eisSummand 2 ![m, n.val] z (fun _ ↦ n.2)) (∑ n ∈ s, e2Column n z) := by
   classical
   let W (m n : ℤ) := if h : (![m, n] : Fin 2 → ℤ) ≠ 0 then eisSummand 2 ![m, n] z (fun _ ↦ h) else 0
   have hsupp (n : ℤ) : Function.support (W · n) ⊆ {m | (![m, n] : Fin 2 → ℤ) ≠ 0} := by
     intro m hm h
     exact hm (dite_eq_right (not_not_intro h))
-  have hcol (n : ℤ) : e2Column n z = ∑' m : ℤ, W m n := by
-    rw [← tsum_subtype_eq_of_support_subset (hsupp n), e2Column]
-    refine tsum_congr fun m ↦ ?_
-    simp only [W, dite_eq_left m.2]
+  have hcol (n : ℤ) : HasSum (W · n) (e2Column n z) := by
+    apply (hasSum_subtype_iff_of_support_subset (hsupp n)).mp
+    refine (e2Column_summable n z).hasSum.congr_fun fun m ↦ ?_
+    simp only [Function.comp_apply, W, dite_eq_left m.2]
   have hrow (m : ℤ) : (∑ n ∈ s, W m n) = _ := (Finset.sum_preimage
     (Subtype.val : {n : ℤ // ![m, n] ≠ 0} → ℤ) s Subtype.coe_injective.injOn (W m)
     (fun n _ hn ↦ by
       have h : ¬(![m, n] : Fin 2 → ℤ) ≠ 0 := fun h ↦ hn ⟨⟨n, h⟩, rfl⟩
       simp only [W, dite_eq_right h])).symm
-  have hs (n : ℤ) : Summable (W · n) := by
-    have hpow (m : {m : ℤ // ![m, n] ≠ 0}) : IsUnit (((m.val : ℂ) * z + n) ^ (2 : ℤ)) := by
-      simpa only [zpow_ofNat₀, Matrix.cons_val_zero, Matrix.cons_val_one,
-        Matrix.cons_val_fin_one] using! (eisSummand_base_ne_zero m.2 z).isUnit.pow 2
-    have hlin := linear_left_summable z.ne_zero n (k := 2) le_rfl
-      (fun m : {m : ℤ // ![m, n] ≠ 0} ↦ m.val) Subtype.coe_injective (hpower := hpow)
-    suffices h : Summable (fun m : {m : ℤ // ![m, n] ≠ 0} ↦ W m.val n) from
-      ((hasSum_subtype_iff_of_support_subset (hsupp n)).mp h.hasSum).summable
-    refine hlin.congr fun m ↦ ?_
-    simp only [W, dite_eq_left m.2]
-    refine Eq.trans ?_ (eisSummand_nat_eq 2 m.2 z).symm
-    simp only [zpow_ofNat₀, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]
-  simp_rw [hcol]
-  rw [← Summable.tsum_finsetSum (fun n _ ↦ hs n)]
-  refine tsum_congr fun m ↦ (hrow m).trans ?_
+  refine (hasSum_sum (s := s) (fun n _ ↦ hcol n)).congr_fun fun m ↦ ?_
+  symm
+  refine (hrow m).trans ?_
   refine Finset.sum_congr rfl fun n _ ↦ ?_
   exact dite_eq_left n.2
-private lemma hasSum_e2Column (z : ℍ) : HasSum (e2Column · z)
+
+lemma hasSum_e2Column (z : ℍ) : HasSum (e2Column · z)
     (Checked.inv ((z : ℂ) ^ 2) (z.ne_zero.isUnit.pow 2) * G2 (S • z)) (symmetricIco ℤ) := by
   have hs : HasSum (e2Summand · (S • z)) (G2 (S • z)) (symmetricIco ℤ) := by
     rw [G2_eq_tsum_symmetricIco]
@@ -326,13 +356,14 @@ private lemma hasSum_e2Column (z : ℍ) : HasSum (e2Column · z)
     (Checked.inv ((z : ℂ) ^ 2) (z.ne_zero.isUnit.pow 2))
 
 lemma tendsto_double_sum_S_act (z : ℍ) :
-    Tendsto (fun N : ℕ ↦ ∑' m : ℤ,
-      ∑ n ∈ (Finset.Ico (-N : ℤ) N).preimage (Subtype.val : {n : ℤ // ![m, n] ≠ 0} → ℤ)
-        Subtype.coe_injective.injOn, eisSummand 2 ![m, n.val] z (fun _ ↦ n.2)) atTop
+    Tendsto (fun N : ℕ ↦ tsum _ _
+      (hasSum_sum_e2Column z (Finset.Ico (-N : ℤ) N)).hasUniqueSum) atTop
       (𝓝 (Checked.inv ((z : ℂ) ^ 2) (z.ne_zero.isUnit.pow 2) * G2 (S • z))) := by
-  simpa only [← sum_e2Column] using! hasSum_symmetricIco_int_iff.mp (hasSum_e2Column z)
+  exact (hasSum_symmetricIco_int_iff.mp (hasSum_e2Column z)).congr
+    fun N ↦ (hasSum_sum_e2Column z _).tsum_eq.symm
 
-lemma tsum_symmetricIco_tsum_eq_S_act (z : ℍ) : ∑'[symmetricIco ℤ] n, e2Column n z =
+lemma tsum_symmetricIco_tsum_eq_S_act (z : ℍ) :
+    tsum _ _ (hasSum_e2Column z).hasUniqueSum =
     Checked.inv ((z : ℂ) ^ 2) (z.ne_zero.isUnit.pow 2) * G2 (S • z) :=
   (hasSum_e2Column z).tsum_eq
 
@@ -383,9 +414,8 @@ private lemma telescope_aux (z : ℍ) (m : ℤ) (b : ℕ+) :
   simp only [boundaryTerm, F, dite_eq_right (eisensteinPair_ne_zero (a := m) (.inr hp)),
     dite_eq_right (eisensteinPair_ne_zero (a := m) (.inr (neg_ne_zero.mpr hp)))]
 
-lemma tsum_symmetricIco_linear_sub_linear_add_one_eq_zero (z : ℍ) (m : ℤ) :
-    ∑'[symmetricIco ℤ] n : ℤ, e2HorizontalDifference z m n = 0 := by
-  apply HasSum.tsum_eq
+lemma hasSum_symmetricIco_linear_sub_linear_add_one_zero (z : ℍ) (m : ℤ) :
+    HasSum (e2HorizontalDifference z m) 0 (symmetricIco ℤ) := by
   rw [hasSum_symmetricIco_int_iff, ← PNat.tendsto_comp_val_iff]
   have hp (b : ℕ+) : (b : ℤ) ≠ 0 := by exact_mod_cast b.pos.ne'
   have hA (b : ℕ+) : IsUnit ((m : ℂ) * z + (b : ℕ)) := by
@@ -399,6 +429,11 @@ lemma tsum_symmetricIco_linear_sub_linear_add_one_eq_zero (z : ℍ) (m : ℤ) :
     add_zero]
     using! (tendsto_zero_inv_linear_sub z m _ ht (hlinear := hB)).sub
       (tendsto_zero_inv_linear z m _ ht (hlinear := hA))
+
+lemma tsum_symmetricIco_linear_sub_linear_add_one_eq_zero (z : ℍ) (m : ℤ) :
+    tsum (e2HorizontalDifference z m) (symmetricIco ℤ)
+      (hasSum_symmetricIco_linear_sub_linear_add_one_zero z m).hasUniqueSum = 0 :=
+  (hasSum_symmetricIco_linear_sub_linear_add_one_zero z m).tsum_eq
 
 private lemma boundaryTerm_even (z : ℍ) (d : ℕ+) : (boundaryTerm z d).Even := by
   intro m
@@ -441,7 +476,7 @@ private lemma boundaryTerm_pos (z : ℍ) (d m : ℕ+) :
   simp only [boundaryTerm, Int.cast_natCast, Int.cast_neg, ha, hb, one_div₀, inv_neg₀, mul_inv₀]
   ring
 private lemma tsum_boundaryTerm (z : ℍ) (d : ℕ+) :
-    ∑' m : ℤ, boundaryTerm z d m = Checked.div 2 (z : ℂ) z.ne_zero.isUnit *
+    tsum _ _ (boundaryTerm_summable z d).hasUniqueSum = Checked.div 2 (z : ℂ) z.ne_zero.isUnit *
       (π * cot (π * (cotPoint z d : ℂ))
         (sin_pi_mul_ne_zero (cotPoint z d).coe_mem_integerComplement)) := by
   let w := cotPoint z d
@@ -453,7 +488,14 @@ private lemma tsum_boundaryTerm (z : ℍ) (d : ℕ+) :
   rw [tsum_int_eq_zero_add_two_mul_tsum_pnat (boundaryTerm_even z d) (boundaryTerm_summable z d),
     boundaryTerm_zero]
   simp_rw [boundaryTerm_pos z d]
-  rw [tsum_mul_left, eq_sub_of_add_eq' h.symm]
+  have hs : Summable (fun n : ℕ+ ↦ Checked.div 1 ((w : ℂ) - n) (by
+      simpa only [sub_eq_add_neg, Int.cast_neg, Int.cast_natCast] using
+        (integerComplement_add_ne_zero hw (-((n : ℕ) : ℤ))).isUnit) + 1 / ((w : ℂ) + n)) := by
+    apply Equiv.pnatEquivNat.symm.summable_iff.mp
+    refine (summable_cotTerm hw).congr fun n ↦ ?_
+    simp only [Function.comp_apply, Equiv.pnatEquivNat_symm_apply, Nat.succPNat_coe,
+      Nat.cast_succ, cotTerm]
+  rw [hs.tsum_mul_left, eq_sub_of_add_eq' h.symm]
   simp only [div_eq_mul_inv₀, nsmul_eq_mul, Nat.cast_ofNat]
   have hi : Checked.inv (w : ℂ) w.ne_zero.isUnit = -(z : ℂ) * Checked.inv (d : ℂ) hd := by
     simp only [w, cotPoint, div_eq_mul_inv₀, mul_inv₀, inv_neg₀, inv_inv₀, neg_mul, mul_comm]
@@ -461,7 +503,7 @@ private lemma tsum_boundaryTerm (z : ℍ) (d : ℕ+) :
   field_simp [z.ne_zero, hd.ne_zero]
   ring
 private lemma tendsto_boundaryTerm (z : ℍ) :
-    Tendsto (fun d : ℕ+ ↦ ∑' m : ℤ, boundaryTerm z d m) atTop
+    Tendsto (fun d : ℕ+ ↦ tsum _ _ (boundaryTerm_summable z d).hasUniqueSum) atTop
       (𝓝 (Checked.div (-2 * π * I) (z : ℂ) z.ne_zero.isUnit)) := by
   let r := cexp (2 * π * I * (cotPoint z 1 : ℂ))
   have hr : ‖r‖ < 1 := norm_exp_two_pi_I_lt_one (cotPoint z 1)
@@ -470,14 +512,15 @@ private lemma tendsto_boundaryTerm (z : ℍ) :
     congr 1
     simp only [cotPoint, PNat.val_ofNat, Nat.cast_one, div_eq_mul_inv₀]
     ring
-  have hrow (d : ℕ+) : (∑' m : ℤ, boundaryTerm z d m) =
+  have hrow (d : ℕ+) : (tsum _ _ (boundaryTerm_summable z d).hasUniqueSum) =
       Checked.div 2 (z : ℂ) z.ne_zero.isUnit *
-        (-(π * I) - (2 * π * I) * ∑' n : ℕ+, r ^ (n * d : ℕ)) := by
+        (-(π * I) - (2 * π * I) * tsum _ _ (hasSum_geometric_pnat hr d).hasUniqueSum) := by
     let u := cexp (2 * π * I * (cotPoint z d : ℂ))
     have hu : ‖u‖ < 1 := norm_exp_two_pi_I_lt_one (cotPoint z d)
     have hp := tsum_zero_pnat_eq_tsum_nat (f := fun n : ℕ ↦ u ^ n)
       (summable_geometric_of_norm_lt_one hu)
     rw [tsum_boundaryTerm, pi_mul_cot_pi_q_exp]
+    have hg := summable_geometric_of_norm_lt_one hu
     change _ * (π * I - 2 * π * I * ∑' n : ℕ, u ^ n) = _
     rw [← hp]
     simp only [pow_zero, show u = r ^ (d : ℕ) from hx d, ← pow_mul]
@@ -494,15 +537,18 @@ private lemma tendsto_boundaryTerm (z : ℍ) :
 
 /-- Summing the lattice difference first down columns gives the correction at infinity. -/
 lemma tendsto_tsum_one_div_linear_sub_succ_eq :
-    Tendsto (fun N : ℕ+ ↦ ∑ n ∈ Ico (-N : ℤ) N, ∑' m : ℤ, e2HorizontalDifference z m n)
+    Tendsto (fun N : ℕ+ ↦ ∑ n ∈ Ico (-N : ℤ) N,
+      tsum _ _ (summable_left_e2HorizontalDifference z n).hasUniqueSum)
       atTop (𝓝 (Checked.div (-2 * π * I) (z : ℂ) z.ne_zero.isUnit)) := by
   apply (tendsto_boundaryTerm z).congr
   intro N
-  rw [← Summable.tsum_finsetSum (fun n _ ↦ summable_left_e2HorizontalDifference z n)]
-  exact tsum_congr fun m ↦ (telescope_aux z m N).symm
+  have H := hasSum_sum (s := Ico (-N : ℤ) N)
+    (f := fun n m ↦ e2HorizontalDifference z m n)
+    (fun n _ ↦ (summable_left_e2HorizontalDifference z n).hasSum)
+  exact (H.congr_fun fun m ↦ (telescope_aux z m N).symm).tsum_eq
 
 lemma hasSum_tsum_horizontalDifference :
-    HasSum (fun n : ℤ ↦ ∑' m : ℤ, e2HorizontalDifference z m n)
+    HasSum (fun n : ℤ ↦ tsum _ _ (summable_left_e2HorizontalDifference z n).hasUniqueSum)
       (Checked.div (-2 * π * I) (z : ℂ) z.ne_zero.isUnit) (symmetricIco ℤ) :=
   hasSum_symmetricIco_int_iff.mpr
     (PNat.tendsto_comp_val_iff.mp (tendsto_tsum_one_div_linear_sub_succ_eq z))
@@ -510,13 +556,18 @@ lemma hasSum_tsum_horizontalDifference :
 /- These are the two key lemmas, which show that swapping the order of summation gives
 results differing by the term `-2 * π * I / z`. -/
 lemma tsum_symmetricIco_tsum_sub_eq :
-    ∑'[symmetricIco ℤ] n : ℤ, ∑' m : ℤ, e2HorizontalDifference z m n =
+    tsum _ _ (hasSum_tsum_horizontalDifference z).hasUniqueSum =
       Checked.div (-2 * π * I) (z : ℂ) z.ne_zero.isUnit :=
   (hasSum_tsum_horizontalDifference z).tsum_eq
 
+lemma hasSum_tsum_symmetricIco_sub_zero :
+    HasSum (fun m : ℤ ↦ tsum _ _
+      (hasSum_symmetricIco_linear_sub_linear_add_one_zero z m).hasUniqueSum) 0 := by
+  simp only [tsum_symmetricIco_linear_sub_linear_add_one_eq_zero, hasSum_zero]
+
 lemma tsum_tsum_symmetricIco_sub_eq :
-    ∑' m : ℤ, ∑'[symmetricIco ℤ] n : ℤ, e2HorizontalDifference z m n = 0 := by
-  simp only [tsum_symmetricIco_linear_sub_linear_add_one_eq_zero, tsum_zero]
+    tsum _ _ (hasSum_tsum_symmetricIco_sub_zero z).hasUniqueSum = 0 :=
+  (hasSum_tsum_symmetricIco_sub_zero z).tsum_eq
 
 end Auxiliary
 

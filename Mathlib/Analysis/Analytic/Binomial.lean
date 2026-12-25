@@ -113,9 +113,10 @@ private theorem one_div_sub_pow_of_one {𝕜 : Type*} [NontriviallyNormedField �
   let p := ofScalars 𝕜 (fun n ↦ (Nat.choose (a + n) a : 𝕜))
   let u : 𝕜 →L[𝕜] 𝕜 := z⁻¹ • 1
   have hu (w : 𝕜) : u w = z⁻¹ * w := by simp [u, smul_eq_mul]
-  have hp : HasFPowerSeriesOnBall p.sum p (u 0) 1 := by
+  obtain ⟨g, hg⟩ := p.exists_hasFPowerSeriesOnBall (hunit.r_pos.trans_le hunit.r_le)
+  have hp : HasFPowerSeriesOnBall g p (u 0) 1 := by
     rw [map_zero]
-    exact (p.hasFPowerSeriesOnBall (hunit.r_pos.trans_le hunit.r_le)).mono hunit.r_pos hunit.r_le
+    exact hg.mono hunit.r_pos hunit.r_le
   have hrad : Quantale.leftMulResiduation ‖u‖ₑ 1 = ‖z‖ₑ := by
     rw [ENNReal.leftMulResiduation_eq_extendedDiv ⟨Or.inl one_ne_zero, Or.inr enorm_ne_top⟩]
     simp [ENNReal.extendedDiv_eq_mul_inv, u, enorm_smul, enorm_inv]
@@ -150,10 +151,13 @@ private theorem one_div_sub_pow_of_one {𝕜 : Type*} [NontriviallyNormedField �
   have hb : u w.1 ∈ Metric.eball (0 : 𝕜) 1 := by
     rw [← ENNReal.ofReal_one, Metric.eball_ofReal]
     simpa using husmall
-  have hvalue : p.sum (u w.1) = 1 / (1 - u w.1) ^ (a + 1) := by
+  have hvalue : g (u w.1) = 1 / (1 - u w.1) ^ (a + 1) := by
     have hs := hunit.hasSum (y := ⟨u w.1, hne⟩) (by simpa only [sub_zero] using hb)
-    simpa only [p, FormalMultilinearSeries.sum, sub_zero] using hs.tsum_eq
-  have hlim : (z ^ (a + 1))⁻¹ * p.sum (u w.1) = 1 / (z - w.1) ^ (a + 1) := by
+    have ht := hg.hasSum (y := u w.1) (by
+      simpa only [id_eq, sub_zero] using Metric.eball_subset_eball hunit.r_le hb)
+    apply ht.unique
+    simpa only [p, id_eq, sub_zero] using hs
+  have hlim : (z ^ (a + 1))⁻¹ * g (u w.1) = 1 / (z - w.1) ^ (a + 1) := by
     rw [hvalue, one_div₀, one_div₀]
     calc
       _ = ((1 - u w.1) ^ (a + 1) * z ^ (a + 1))⁻¹ :=

@@ -37,7 +37,8 @@ theorem tendsto_sum_pi_div_four :
       rw [funext (Pi.inv_apply₀ _)] at hv
       exact hv
   -- Abel's limit theorem states that the corresponding power series has the same limit as `x → 1⁻`
-  have abel := tendsto_tsum_powerSeries_nhdsWithin_lt h
+  choose! g hg using fun (x : ℝ) (hx : |x| < 1) ↦ summable_powerSeries_of_abs_lt_one h hx
+  have abel := tendsto_tsum_powerSeries_nhdsWithin_lt h hg
   -- Massage the expression to get `x ^ (2 * n + 1)` in the tsum rather than `x ^ n`...
   have m : 𝓝[<] (1 : ℝ) ≤ 𝓝 1 := tendsto_nhdsWithin_of_tendsto_nhds fun _ a ↦ a
   have q : Tendsto (fun x : ℝ ↦ x ^ 2) (𝓝[<] 1) (𝓝[<] 1) := by
@@ -59,8 +60,12 @@ theorem tendsto_sum_pi_div_four :
     rw [dist_eq, abs_sub_lt_iff] at hy1
     rw [Set.mem_Iio] at hy2
     have ny : ‖y‖ < 1 := by rw [norm_eq_abs, abs_lt]; constructor <;> linarith
-    rw [← (hasSum_arctan ny).tsum_eq, Function.comp_apply, ← tsum_mul_right]
-    simp_rw [mul_assoc, ← pow_mul, ← pow_succ, div_mul_eq_mul_div₀]
+    have hy : |y ^ 2| < 1 := by
+      rw [abs_of_nonneg (sq_nonneg _), sq_lt_one_iff_abs_lt_one]
+      exact ny
+    refine HasSum.unique ?_ (hasSum_arctan ny)
+    refine ((hg (y ^ 2) hy).mul_right y).congr_fun fun n ↦ ?_
+    simp only [mul_assoc, ← pow_mul, ← pow_succ, div_mul_eq_mul_div₀]
     norm_cast
   -- But `arctan` is continuous everywhere, so the limit is `arctan 1 = π / 4`
   rwa [tendsto_nhds_unique abel ((continuous_arctan.tendsto 1).mono_left m), arctan_one] at h

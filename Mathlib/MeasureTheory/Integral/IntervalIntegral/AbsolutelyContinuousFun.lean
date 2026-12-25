@@ -97,9 +97,9 @@ lemma exists_dist_slope_lt_pairwiseDisjoint_hasSum {f f' : ℝ → F} {d b η : 
     simp
   rw [measure_iUnion this (by simp)] at vol_sum
   simp_rw [Real.volume_Icc] at vol_sum
-  apply_fun fun x ↦ x.toReal at vol_sum
-  rw [ENNReal.tsum_toReal_eq (by simp), ENNReal.toReal_ofReal (by linarith),
-      ← Summable.hasSum_iff (by grind [tsum_def])] at vol_sum
+  have hfin := ne_of_eq_of_ne vol_sum ENNReal.ofReal_ne_top
+  have hsum := ENNReal.hasSum_toReal hfin
+  rw [vol_sum, ENNReal.toReal_ofReal (by linarith)] at hsum
   grind [ENNReal.toReal_ofReal]
 
 /-- If `f` is absolutely continuous on `[d, b]` and there is a collection of pairwise disjoint

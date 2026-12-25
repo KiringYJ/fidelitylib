@@ -103,9 +103,10 @@ theorem summable_norm_of_tsum_eLpNorm_ne_top {ι : Type*} [Countable ι]
 
 namespace Lp
 
-private theorem hasSum_coeFn_tsum_nat {p : ℝ≥0∞} [hp : Fact (1 ≤ p)]
-    [CompleteSpace E] {f : ℕ → Lp E p μ} (hf : ∑' n, ‖f n‖ₑ ≠ ∞) :
-    ∀ᵐ a ∂μ, HasSum (fun n ↦ f n a) (⇑(∑' n, f n) a) := by
+private theorem hasSum_coeFn_nat {p : ℝ≥0∞} [hp : Fact (1 ≤ p)]
+    {f : ℕ → Lp E p μ} (hf : ∑' n, ‖f n‖ₑ ≠ ∞)
+    {g : Lp E p μ} (hg : HasSum f g) :
+    ∀ᵐ a ∂μ, HasSum (fun n ↦ f n a) (g a) := by
   have A : ∀ᵐ a ∂μ, Summable (fun n ↦ ‖f n a‖) := by
     apply summable_norm_of_tsum_eLpNorm_ne_top hp.out (fun n ↦ Lp.aestronglyMeasurable (f n))
     simpa [enorm_def] using hf
@@ -113,49 +114,46 @@ private theorem hasSum_coeFn_tsum_nat {p : ℝ≥0∞} [hp : Fact (1 ≤ p)]
     rw [ae_all_iff]
     exact fun i ↦ coeFn_fun_finsetSum _ _
   obtain ⟨ns, hns, nslim⟩ : ∃ ns : ℕ → ℕ, StrictMono ns ∧ ∀ᵐ x ∂μ,
-      Tendsto (fun i ↦ (∑ j ∈ range (ns i), f j : Lp E p μ) x) atTop (𝓝 ((∑' n, f n) x)) := by
-    have : Tendsto (fun i ↦ (∑ j ∈ range i, f j)) atTop (𝓝 (∑' n, f n)) :=
-      Summable.tendsto_sum_tsum_nat (Summable.of_enorm hf)
-    exact (tendstoInMeasure_of_tendsto_Lp this).exists_seq_tendsto_ae
+      Tendsto (fun i ↦ (∑ j ∈ range (ns i), f j : Lp E p μ) x) atTop (𝓝 (g x)) :=
+    (tendstoInMeasure_of_tendsto_Lp hg.tendsto_sum_nat).exists_seq_tendsto_ae
   filter_upwards [A, B, nslim] with x S h'x h''x
   apply hasSum_of_subseq_of_summable S (tendsto_finset_range.comp hns.tendsto_atTop)
   simpa only [h'x, Function.comp] using h''x
 
-/-- If a series is converging in `L^p`, then it also converges pointwise almost everywhere. -/
-theorem hasSum_coeFn_tsum {p : ℝ≥0∞} [hp : Fact (1 ≤ p)] {ι : Type*} [Countable ι]
-    [CompleteSpace E] {f : ι → Lp E p μ} (hf : ∑' n, ‖f n‖ₑ ≠ ∞) :
-    ∀ᵐ a ∂μ, HasSum (fun n ↦ f n a) (⇑(∑' n, f n) a) := by
+/-- Absolute convergence in `L^p` implies pointwise convergence almost everywhere. -/
+theorem hasSum_coeFn {p : ℝ≥0∞} [hp : Fact (1 ≤ p)] {ι : Type*} [Countable ι]
+    {f : ι → Lp E p μ} (hf : ∑' n, ‖f n‖ₑ ≠ ∞)
+    {g : Lp E p μ} (hg : HasSum f g) :
+    ∀ᵐ a ∂μ, HasSum (fun n ↦ f n a) (g a) := by
   rcases finite_or_infinite ι with hι | hι
   · let : Fintype ι := Fintype.ofFinite ι
     filter_upwards [coeFn_fun_finsetSum univ f] with x hx
-    rw [tsum_fintype, hx]
+    rw [hg.unique (hasSum_fintype f), hx]
     exact hasSum_fintype _
   · obtain ⟨e⟩ := nonempty_equiv_of_countable (α := ℕ) (β := ι)
-    have : ∀ᵐ a ∂μ, HasSum (fun n ↦ f (e n) a) (⇑(∑' n, f (e n)) a) := by
-      apply Lp.hasSum_coeFn_tsum_nat
-      convert hf
-      exact e.tsum_eq (fun i ↦ ‖f i‖ₑ)
-    filter_upwards [this] with x hx
-    rw [e.tsum_eq] at hx
-    exact e.hasSum_iff.1 hx
+    have he : ∑' n, ‖f (e n)‖ₑ ≠ ∞ :=
+      ne_of_eq_of_ne (e.tsum_eq (fun i ↦ ‖f i‖ₑ) (hf := ENNReal.summable.hasUniqueSum)) hf
+    filter_upwards [hasSum_coeFn_nat he (e.hasSum_iff.mpr hg)] with x hx using e.hasSum_iff.mp hx
 
-theorem coeFn_tsum {ι : Type*} [Countable ι] {p : ℝ≥0∞} [hp : Fact (1 ≤ p)]
+/-- An absolutely convergent Lᵖ sum agrees almost everywhere with the pointwise sum. -/
+theorem hasSum_coeFn_tsum {p : ℝ≥0∞} [hp : Fact (1 ≤ p)] {ι : Type*} [Countable ι]
     [CompleteSpace E] {f : ι → Lp E p μ} (hf : ∑' n, ‖f n‖ₑ ≠ ∞) :
-    ⇑(∑' n, f n) =ᵐ[μ] fun x ↦ ∑' n, f n x := by
-  filter_upwards [Lp.hasSum_coeFn_tsum hf] with x hx using hx.tsum_eq.symm
+    ∀ᵐ a ∂μ, HasSum (fun n ↦ f n a) (⇑(tsum f _ (Summable.of_enorm hf).hasUniqueSum) a) :=
+  hasSum_coeFn hf (Summable.of_enorm hf).hasSum
 
 end Lp
 
 /-- A countable sum of almost everywhere strongly measurable functions whose `L¹` norms are
 summable is integrable. -/
-theorem integrable_tsum {ι : Type*} [Countable ι] [CompleteSpace E] {f : ι → X → E}
-    (hf : ∀ i, AEStronglyMeasurable (f i) μ) (hf' : ∑' i, ∫⁻ x, ‖f i x‖ₑ ∂μ ≠ ∞) :
-    Integrable (fun x ↦ ∑' i, f i x) μ := by
+theorem integrable_of_hasSum {ι : Type*} [Countable ι] [CompleteSpace E] {f : ι → X → E}
+    (hf : ∀ i, AEStronglyMeasurable (f i) μ) (hf' : ∑' i, ∫⁻ x, ‖f i x‖ₑ ∂μ ≠ ∞)
+    {g : X → E} (hg : ∀ᵐ x ∂μ, HasSum (fun i ↦ f i x) (g x)) :
+    Integrable g μ := by
   replace hf (i : ι) : Integrable (f i) μ := ⟨hf i, (ENNReal.le_tsum i).trans_lt hf'.lt_top⟩
   have h : ∑' i, ‖(hf i).toL1 (f i)‖ₑ ≠ ∞ := by simpa only [Integrable.enorm_toL1] using hf'
-  refine (L1.integrable_coeFn (∑' i, (hf i).toL1 (f i))).congr ?_
-  filter_upwards [Lp.coeFn_tsum h, ae_all_iff.2 fun i ↦ (hf i).coeFn_toL1] with x hx h'x
-  rw [hx]
-  exact tsum_congr h'x
+  refine (L1.integrable_coeFn (tsum _ _ (Summable.of_enorm h).hasUniqueSum)).congr ?_
+  filter_upwards [Lp.hasSum_coeFn_tsum h, ae_all_iff.2 fun i ↦ (hf i).coeFn_toL1, hg]
+    with x hx h'x hgx
+  exact hx.unique (hgx.congr_fun h'x)
 
 end MeasureTheory

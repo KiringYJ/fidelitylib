@@ -50,11 +50,14 @@ private lemma cpow_mul_term_eq_rpow_ratio {m n : ℕ} (hm : 0 < m) (f : ℕ → 
   rw [mul_comm (f m)]
 
 open Filter Real in
-/-- If the coefficients `f m` of an L-series are zero for `m ≤ n` and the L-series converges
+/-- If the coefficients `f m` of an L-series vanish for `1 ≤ m ≤ n` and the L-series converges
 at some point, then `f (n+1)` is the limit of `(n+1)^x * LSeries f x` as `x → ∞`. -/
-lemma LSeries.tendsto_cpow_mul_atTop {f : ℕ → ℂ} {n : ℕ} (h : ∀ m ≤ n, f m = 0)
-    (ha : abscissaOfAbsConv f < ⊤) :
-    Tendsto (fun x : ℝ ↦ (n + 1) ^ (x : ℂ) * LSeries f x) atTop (nhds (f (n + 1))) := by
+lemma LSeries.tendsto_cpow_mul_atTop {f : ℕ → ℂ} {n : ℕ}
+    (h : ∀ m ≠ 0, m ≤ n → f m = 0) {G : ℝ → ℂ}
+    (hG : ∀ᶠ x : ℝ in atTop, LSeriesHasSum f x (G x)) :
+    Tendsto (fun x : ℝ ↦ (n + 1) ^ (x : ℂ) * G x) atTop (nhds (f (n + 1))) := by
+  obtain ⟨x₀, hx₀⟩ := hG.exists
+  have ha := hx₀.LSeriesSummable.abscissaOfAbsConv_le.trans_lt (EReal.coe_lt_top _)
   obtain ⟨y, hay, hyt⟩ := exists_between ha
   lift y to ℝ using ⟨hyt.ne, ((OrderBot.bot_le _).trans_lt hay).ne'⟩
   -- `F x m` is the `m`th term of `(n+1)^x * LSeries f x`, except that `F x (n+1) = 0`
@@ -64,7 +67,9 @@ lemma LSeries.tendsto_cpow_mul_atTop {f : ℕ → ℂ} {n : ℕ} (h : ∀ m ≤ 
   have hF₀ (x : ℝ) {m : ℕ} (hm : m ≤ n + 1) : F x m = 0 := by simp [F, not_lt_of_ge hm]
   have hF (x : ℝ) {m : ℕ} (hm : m ≠ n + 1) : F x m = ((n + 1) ^ (x : ℂ)) * term f x m := by
     rcases lt_trichotomy m (n + 1) with H | rfl | H
-    · simp [Nat.not_lt_of_gt H, term, h m <| Nat.lt_succ_iff.mp H, F]
+    · rcases eq_or_ne m 0 with rfl | hm₀
+      · simp [F]
+      · simp [Nat.not_lt_of_gt H, term, h m hm₀ <| Nat.lt_succ_iff.mp H, F]
     · exact (hm rfl).elim
     · simpa only [F, dite_eq_left H] using
         (cpow_mul_term_eq_rpow_ratio (n := n) (n.zero_lt_succ.trans H) f x).symm
@@ -73,18 +78,17 @@ lemma LSeries.tendsto_cpow_mul_atTop {f : ℕ → ℂ} {n : ℕ} (h : ∀ m ≤ 
        LSeriesSummable_of_abscissaOfAbsConv_lt_re ?_
     simpa only [ofReal_re] using hay.trans_le <| EReal.coe_le_coe_iff.mpr hx
   -- we can write `(n+1)^x * LSeries f x` as `f (n+1)` plus the series over `F x`
-  have key : ∀ x ≥ y, (n + 1) ^ (x : ℂ) * LSeries f x = f (n + 1) + ∑' m : ℕ, F x m := by
-    intro x hx
-    rw [LSeries, ← tsum_mul_left, (hs hx).tsum_eq_add_tsum_ite (n + 1), pow_mul_term_eq f x n]
-    congr
-    ext1 m
-    rcases eq_or_ne m (n + 1) with rfl | hm
-    · simp [hF₀ x le_rfl]
+  have key : ∀ᶠ x : ℝ in atTop, HasSum (F x) ((n + 1) ^ (x : ℂ) * G x - f (n + 1)) := by
+    filter_upwards [hG] with x hx
+    have hmul := HasSum.mul_left ((n + 1 : ℂ) ^ (x : ℂ)) hx
+    have ht := hmul.sub (hasSum_ite_eq (n + 1) (f (n + 1)))
+    refine ht.congr_fun fun m ↦ ?_
+    by_cases hm : m = n + 1
+    · subst m
+      rw [hF₀ x le_rfl, ite_eq_left rfl, pow_mul_term_eq, sub_self]
     · simp [hm, hF]
-  -- reduce to showing that `∑' m, F x m → 0` as `x → ∞`
-  conv => enter [3, 1]; rw [← add_zero (f _)]
-  refine Tendsto.congr'
-    (eventuallyEq_of_mem (s := {x | y ≤ x}) (mem_atTop y) key).symm <| tendsto_const_nhds.add ?_
+  suffices Tendsto (fun x : ℝ ↦ (n + 1) ^ (x : ℂ) * G x - f (n + 1)) atTop (nhds 0) from
+    by simpa using this.add_const (f (n + 1))
   -- get the prerequisites for applying dominated convergence
   have hys : Summable (F y) := by
     refine ((hs le_rfl).indicator {m | n + 1 < m}).congr fun m ↦ ?_
@@ -101,8 +105,7 @@ lemma LSeries.tendsto_cpow_mul_atTop {f : ℕ → ℂ} {n : ℕ} (h : ∀ m ≤ 
         ((tendsto_rpow_atTop_of_base_lt_one r (neg_one_lt_zero.trans hr₀) hr₁).ofReal.const_mul
           (f k))
     · simp [hF₀ _ H]
-  rw [show (0 : ℂ) = tsum (fun _ : ℕ ↦ 0) from tsum_zero.symm]
-  refine tendsto_tsum_of_dominated_convergence hys.norm hc <| eventually_iff.mpr ?_
+  refine tendsto_tsum_of_dominated_convergence hys.norm hc ?_ key hasSum_zero
   filter_upwards [mem_atTop y] with y' hy' k
   -- it remains to show that `‖F y' k‖ ≤ ‖F y k‖` (for `y' ≥ y`)
   rcases lt_or_ge (n + 1) k with H | H
@@ -119,127 +122,80 @@ lemma LSeries.tendsto_cpow_mul_atTop {f : ℕ → ℂ} {n : ℕ} (h : ∀ m ≤ 
 open Filter in
 /-- If the L-series of `f` converges at some point, then `f 1` is the limit of `LSeries f x`
 as `x → ∞`. -/
-lemma LSeries.tendsto_atTop {f : ℕ → ℂ} (ha : abscissaOfAbsConv f < ⊤) :
-    Tendsto (fun x : ℝ ↦ LSeries f x) atTop (nhds (f 1)) := by
-  let F (n : ℕ) : ℂ := if n = 0 then 0 else f n
-  have hF₀ : F 0 = 0 := rfl
-  have hF {n : ℕ} (hn : n ≠ 0) : F n = f n := ite_eq_right hn
-  have ha' : abscissaOfAbsConv F < ⊤ := (abscissaOfAbsConv_congr hF).symm ▸ ha
-  simp_rw [← LSeries_congr hF]
-  convert! LSeries.tendsto_cpow_mul_atTop (n := 0) (fun _ hm ↦ Nat.le_zero.mp hm ▸ hF₀) ha' using 1
-  simp
+lemma LSeries.tendsto_atTop {f : ℕ → ℂ} {G : ℝ → ℂ}
+    (hG : ∀ᶠ x : ℝ in atTop, LSeriesHasSum f x (G x)) :
+    Tendsto G atTop (nhds (f 1)) := by
+  simpa using LSeries.tendsto_cpow_mul_atTop (n := 0)
+    (fun m hm hle ↦ (hm (Nat.le_zero.mp hle)).elim) hG
 
-lemma LSeries_eq_zero_of_abscissaOfAbsConv_eq_top {f : ℕ → ℂ} (h : abscissaOfAbsConv f = ⊤) :
-    LSeries f = 0 := by
-  ext1 s
-  exact LSeries.eq_zero_of_not_LSeriesSummable f s <| mt LSeriesSummable.abscissaOfAbsConv_le <|
-    h ▸ fun H ↦ (H.trans_lt <| EReal.coe_lt_top _).false
+open Filter
 
-open Filter Nat in
-/-- The `LSeries` of `f` is zero for large real arguments if and only if either `f n = 0`
-for all `n ≠ 0` or the L-series converges nowhere. -/
+/-- An L-series converges to zero for all large real arguments precisely when
+all positive-index coefficients vanish. -/
 lemma LSeries_eventually_eq_zero_iff' {f : ℕ → ℂ} :
-    (fun x : ℝ ↦ LSeries f x) =ᶠ[atTop] 0 ↔ (∀ n ≠ 0, f n = 0) ∨ abscissaOfAbsConv f = ⊤ := by
-  by_cases h : abscissaOfAbsConv f = ⊤
-  · simpa [h] using!
-      Eventually.of_forall <| by simp [LSeries_eq_zero_of_abscissaOfAbsConv_eq_top h]
-  · simp only [ne_eq, h, or_false]
-    refine ⟨fun H ↦ ?_, fun H ↦ Eventually.of_forall fun x ↦ ?_⟩
-    · let F (n : ℕ) : ℂ := if n = 0 then 0 else f n
-      have hF₀ : F 0 = 0 := rfl
-      have hF {n : ℕ} (hn : n ≠ 0) : F n = f n := ite_eq_right hn
-      suffices ∀ n, F n = 0 from fun n hn ↦ (hF hn).symm.trans (this n)
-      have ha : ¬ abscissaOfAbsConv F = ⊤ := abscissaOfAbsConv_congr hF ▸ h
-      have h' (x : ℝ) : LSeries F x = LSeries f x := LSeries_congr hF x
-      have H' (n : ℕ) : (fun x : ℝ ↦ n ^ (x : ℂ) * LSeries F x) =ᶠ[atTop] fun _ ↦ 0 := by
-        simp only [h']
-        rw [eventuallyEq_iff_exists_mem] at H ⊢
-        obtain ⟨s, hs⟩ := H
-        exact ⟨s, hs.1, fun x hx ↦ by simp [hs.2 hx]⟩
-      intro n
-      induction n using Nat.strongRecOn with | ind n ih =>
-      -- it suffices to show that `n ^ x * LSeries F x` tends to `F n` as `x` tends to `∞`
-      suffices Tendsto (fun x : ℝ ↦ n ^ (x : ℂ) * LSeries F x) atTop (nhds (F n)) by
-        replace this := this.congr' <| H' n
-        simp only [tendsto_const_nhds_iff] at this
-        exact this.symm
-      cases n with
-      | zero => exact Tendsto.congr' (H' 0).symm <| by simp [hF₀]
-      | succ n =>
-          simpa using! LSeries.tendsto_cpow_mul_atTop (fun m hm ↦ ih m <| lt_succ_of_le hm) <|
-            Ne.lt_top ha
-    · simp [LSeries_congr (fun {n} ↦ H n) x, show (fun _ : ℕ ↦ (0 : ℂ)) = 0 from rfl]
+    (∀ᶠ x : ℝ in atTop, LSeriesHasSum f x 0) ↔ ∀ n ≠ 0, f n = 0 := by
+  constructor
+  · intro H n
+    induction n using Nat.strongRecOn with | ind n ih =>
+    cases n with
+    | zero => exact fun h ↦ (h rfl).elim
+    | succ n =>
+      intro _
+      have hl := LSeries.tendsto_cpow_mul_atTop (G := fun _ ↦ 0) (n := n)
+        (fun m hm hle ↦ ih m (Nat.lt_succ_of_le hle) hm) H
+      simpa only [mul_zero, tendsto_const_nhds_iff, eq_comm] using hl
+  · intro H
+    exact Eventually.of_forall fun x ↦ (LSeriesHasSum_congr _ _ (g := 0)
+      (fun {n} hn ↦ H n hn)).mpr (by
+        rw [← LSeries_zero x]
+        exact LSeriesSummable_zero.LSeriesHasSum)
 
-open Nat in
-/-- Assuming `f 0 = 0`, the `LSeries` of `f` is zero if and only if either `f = 0` or the
-L-series converges nowhere. -/
+/-- The series of a sequence vanishing at zero sums to zero everywhere exactly
+when the sequence vanishes. -/
 lemma LSeries_eq_zero_iff {f : ℕ → ℂ} (hf : f 0 = 0) :
-    LSeries f = 0 ↔ f = 0 ∨ abscissaOfAbsConv f = ⊤ := by
-  by_cases h : abscissaOfAbsConv f = ⊤
-  · simpa [h] using! LSeries_eq_zero_of_abscissaOfAbsConv_eq_top h
-  · simp only [h, or_false]
-    refine ⟨fun H ↦ ?_, fun H ↦ H ▸ LSeries_zero⟩
-    convert! (LSeries_eventually_eq_zero_iff'.mp ?_).resolve_right h
-    · refine ⟨fun H' _ _ ↦ by rw [H', Pi.zero_apply], fun H' ↦ ?_⟩
-      ext (- | m)
-      · simp [hf]
-      · simp [H']
-    · simpa only [H] using! Filter.EventuallyEq.rfl
+    (∀ s, LSeriesHasSum f s 0) ↔ f = 0 := by
+  constructor
+  · intro H
+    have h := LSeries_eventually_eq_zero_iff'.mp (Eventually.of_forall fun x ↦ H x)
+    exact funext fun n ↦ if hn : n = 0 then hn.symm ▸ hf else h n hn
+  · rintro rfl s
+    rw [← LSeries_zero s]
+    exact LSeriesSummable_zero.LSeriesHasSum
 
-open Filter in
-/-- If the `LSeries` of `f` and of `g` converge somewhere and agree on large real arguments,
-then the L-series of `f - g` is zero for large real arguments. -/
+/-- The difference of two series with common sums on a real tail sums to zero there. -/
 lemma LSeries_sub_eventuallyEq_zero_of_LSeries_eventually_eq {f g : ℕ → ℂ}
-    (hf : abscissaOfAbsConv f < ⊤) (hg : abscissaOfAbsConv g < ⊤)
-    (h : (fun x : ℝ ↦ LSeries f x) =ᶠ[atTop] fun x ↦ LSeries g x) :
-    (fun x : ℝ ↦ LSeries (f - g) x) =ᶠ[atTop] (0 : ℝ → ℂ) := by
-  rw [EventuallyEq, eventually_atTop] at h ⊢
-  obtain ⟨x₀, hx₀⟩ := h
-  obtain ⟨yf, hyf₁, hyf₂⟩ := exists_between hf
-  obtain ⟨yg, hyg₁, hyg₂⟩ := exists_between hg
-  lift yf to ℝ using ⟨hyf₂.ne, ((OrderBot.bot_le _).trans_lt hyf₁).ne'⟩
-  lift yg to ℝ using ⟨hyg₂.ne, ((OrderBot.bot_le _).trans_lt hyg₁).ne'⟩
-  refine ⟨max x₀ (max yf yg), fun x hx ↦ ?_⟩
-  have Hf : LSeriesSummable f x := by
-    refine LSeriesSummable_of_abscissaOfAbsConv_lt_re <|
-      (ofReal_re x).symm ▸ hyf₁.trans_le (EReal.coe_le_coe_iff.mpr ?_)
-    exact (le_max_left _ yg).trans <| (le_max_right x₀ _).trans hx
-  have Hg : LSeriesSummable g x := by
-    refine LSeriesSummable_of_abscissaOfAbsConv_lt_re <|
-      (ofReal_re x).symm ▸ hyg₁.trans_le (EReal.coe_le_coe_iff.mpr ?_)
-    exact (le_max_right yf _).trans <| (le_max_right x₀ _).trans hx
-  rw [LSeries_sub Hf Hg, hx₀ x <| (le_max_left ..).trans hx, sub_self, Pi.zero_apply]
+    (h : ∀ᶠ x : ℝ in atTop, ∃ a, LSeriesHasSum f x a ∧ LSeriesHasSum g x a) :
+    ∀ᶠ x : ℝ in atTop, LSeriesHasSum (f - g) x 0 := by
+  filter_upwards [h] with x hx
+  obtain ⟨a, hf, hg⟩ := hx
+  simpa only [sub_self] using hf.sub hg
 
-open Filter in
-/-- If the `LSeries` of `f` and of `g` converge somewhere and agree on large real arguments,
-then `f n = g n` whenever `n ≠ 0`. -/
-lemma LSeries.eq_of_LSeries_eventually_eq {f g : ℕ → ℂ} (hf : abscissaOfAbsConv f < ⊤)
-    (hg : abscissaOfAbsConv g < ⊤) (h : (fun x : ℝ ↦ LSeries f x) =ᶠ[atTop] fun x ↦ LSeries g x)
-    {n : ℕ} (hn : n ≠ 0) :
-    f n = g n := by
-  have hsub : (fun x : ℝ ↦ LSeries (f - g) x) =ᶠ[atTop] (0 : ℝ → ℂ) :=
-    LSeries_sub_eventuallyEq_zero_of_LSeries_eventually_eq hf hg h
-  have ha : abscissaOfAbsConv (f - g) ≠ ⊤ :=
-    lt_top_iff_ne_top.mp <| (abscissaOfAbsConv_sub_le f g).trans_lt <| max_lt hf hg
-  simpa only [Pi.sub_apply, sub_eq_zero]
-    using (LSeries_eventually_eq_zero_iff'.mp hsub).resolve_right ha n hn
+/-- Agreement on a real tail determines every positive-index coefficient. -/
+lemma LSeries.eq_of_LSeries_eventually_eq {f g : ℕ → ℂ}
+    (h : ∀ᶠ x : ℝ in atTop, ∃ a, LSeriesHasSum f x a ∧ LSeriesHasSum g x a)
+    {n : ℕ} (hn : n ≠ 0) : f n = g n :=
+  sub_eq_zero.mp (LSeries_eventually_eq_zero_iff'.mp
+    (LSeries_sub_eventuallyEq_zero_of_LSeries_eventually_eq h) n hn)
 
-/-- If the `LSeries` of `f` and of `g` both converge somewhere, then they are equal if and only
-if `f n = g n` whenever `n ≠ 0`. -/
-lemma LSeries_eq_iff_of_abscissaOfAbsConv_lt_top {f g : ℕ → ℂ} (hf : abscissaOfAbsConv f < ⊤)
-    (hg : abscissaOfAbsConv g < ⊤) :
-    LSeries f = LSeries g ↔ ∀ n ≠ 0, f n = g n := by
-  refine ⟨fun H n hn ↦ ?_, fun H ↦ funext (LSeries_congr fun {n} ↦ H n)⟩
-  refine eq_of_LSeries_eventually_eq hf hg ?_ hn
-  exact Filter.Eventually.of_forall fun x ↦ congr_fun H x
+/-- Equality of the graphs of convergent L-series detects all positive-index coefficients. -/
+lemma LSeries_eq_iff_of_abscissaOfAbsConv_lt_top {f g : ℕ → ℂ} (hf : abscissaOfAbsConv f < ⊤) :
+    LSeriesHasSum f = LSeriesHasSum g ↔ ∀ n ≠ 0, f n = g n := by
+  refine ⟨fun H n hn ↦ ?_, fun H ↦ funext fun s ↦ funext fun a ↦
+    propext (LSeriesHasSum_congr s a fun {n} ↦ H n)⟩
+  refine eq_of_LSeries_eventually_eq ?_ hn
+  obtain ⟨y, hay, hyt⟩ := exists_between hf
+  lift y to ℝ using ⟨hyt.ne, ((OrderBot.bot_le _).trans_lt hay).ne'⟩
+  filter_upwards [eventually_ge_atTop y] with x hx
+  have hs : LSeriesSummable f x := LSeriesSummable_of_abscissaOfAbsConv_lt_re
+    (hay.trans_le (EReal.coe_le_coe_iff.mpr hx))
+  exact ⟨_, hs.LSeriesHasSum, H ▸ hs.LSeriesHasSum⟩
 
-/-- The map `f ↦ LSeries f` is injective on functions `f` such that `f 0 = 0` and the L-series
-of `f` converges somewhere. -/
-lemma LSeries_injOn : Set.InjOn LSeries {f | f 0 = 0 ∧ abscissaOfAbsConv f < ⊤} := by
+/-- The graph of the series determines sequences with zero constant coefficient
+and nonempty domain of convergence. -/
+lemma LSeries_injOn : Set.InjOn LSeriesHasSum {f | f 0 = 0 ∧ abscissaOfAbsConv f < ⊤} := by
   intro f hf g hg h
-  push _ ∈ _ at hf hg
-  replace h := (LSeries_eq_iff_of_abscissaOfAbsConv_lt_top hf.2 hg.2).mp h
+  have e := (LSeries_eq_iff_of_abscissaOfAbsConv_lt_top hf.2).mp h
   ext1 n
   cases n with
   | zero => exact hf.1.trans hg.1.symm
-  | succ n => exact h _ n.zero_ne_add_one.symm
+  | succ n => exact e _ n.zero_ne_add_one.symm

@@ -5,7 +5,7 @@ Authors: Elazar Gershuni
 -/
 module
 
-public import Mathlib.Topology.MetricSpace.Pseudo.Defs
+public import Mathlib.Topology.MetricSpace.Pseudo.Lemmas
 public import Mathlib.InformationTheory.Coding.PrefixFree
 public import Mathlib.Topology.Algebra.InfiniteSum.Defs
 
@@ -70,7 +70,7 @@ theorem IsPrefixFree.summable_one_div_card_pow_length
 at most one. -/
 theorem IsPrefixFree.tsum_one_div_card_pow_length_le_one
     {S : Set (List α)} (hS : IsPrefixFree S) :
-    ∑' w : S, (1 / (Fintype.card α : ℝ)) ^ (w : List α).length ≤ 1 :=
+    tsum _ _ hS.summable_one_div_card_pow_length.hasUniqueSum ≤ 1 :=
   hS.summable_one_div_card_pow_length.tsum_le_of_sum_le
     hS.finsetSum_one_div_card_pow_length_of_subtype
 

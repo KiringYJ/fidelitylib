@@ -292,29 +292,42 @@ The uniform norm of the `k`-th Mahler basis function is 1, for every `k`.
   simp [← mahlerTerm_one]
 
 /-- A series of the form considered in Mahler's theorem. -/
-noncomputable def mahlerSeries (a : ℕ → E) : C(ℤ_[p], E) := ∑' n, mahlerTerm (a n) n
+noncomputable def mahlerSeries (a : ℕ → E)
+    (h : Summable (fun n ↦ (mahlerTerm (a n) n : C(ℤ_[p], E)))) : C(ℤ_[p], E) :=
+  ∑' n, mahlerTerm (a n) n
 
 variable [IsUltrametricDist E] [CompleteSpace E] {a : ℕ → E}
 
 /-- A Mahler series whose coefficients tend to 0 is convergent. -/
-lemma hasSum_mahlerSeries (ha : Tendsto a atTop (𝓝 0)) :
-    HasSum (fun n ↦ mahlerTerm (a n) n) (mahlerSeries a : C(ℤ_[p], E)) := by
-  refine (NonarchimedeanAddGroup.summable_of_tendsto_cofinite_zero ?_).hasSum
+lemma summable_mahlerSeries (ha : Tendsto a atTop (𝓝 0)) :
+    Summable (fun n ↦ (mahlerTerm (a n) n : C(ℤ_[p], E))) := by
+  apply NonarchimedeanAddGroup.summable_of_tendsto_cofinite_zero
   rw [tendsto_zero_iff_norm_tendsto_zero] at ha ⊢
   simpa only [norm_mahlerTerm, Nat.cofinite_eq_atTop] using ha
 
+lemma hasSum_mahlerSeries (ha : Tendsto a atTop (𝓝 0)) :
+    HasSum (fun n ↦ mahlerTerm (a n) n)
+      (mahlerSeries a (summable_mahlerSeries ha) : C(ℤ_[p], E)) :=
+  (summable_mahlerSeries ha).hasSum
+
 /-- Evaluation of a Mahler series is just the pointwise sum. -/
+lemma hasSum_mahlerSeries_apply (ha : Tendsto a atTop (𝓝 0)) (x : ℤ_[p]) :
+    HasSum (fun n ↦ mahler n x • a n) (mahlerSeries a (summable_mahlerSeries ha) x) := by
+  simpa only [mahlerTerm_apply] using ContinuousMap.hasSum_apply (hasSum_mahlerSeries ha) x
+
 lemma mahlerSeries_apply (ha : Tendsto a atTop (𝓝 0)) (x : ℤ_[p]) :
-    mahlerSeries a x = ∑' n, mahler n x • a n := by
-  simp only [mahlerSeries, ← ContinuousMap.tsum_apply (hasSum_mahlerSeries ha).summable,
-    mahlerTerm_apply]
+    mahlerSeries a (summable_mahlerSeries ha) x =
+      tsum (fun n ↦ mahler n x • a n) (.unconditional ℕ)
+        (hasSum_mahlerSeries_apply ha x).hasUniqueSum :=
+  (hasSum_mahlerSeries_apply ha x).tsum_eq.symm
 
 /--
 The value of a Mahler series at a natural number `n` is given by the finite sum of the first `m`
 terms, for any `n ≤ m`.
 -/
 lemma mahlerSeries_apply_nat (ha : Tendsto a atTop (𝓝 0)) {m n : ℕ} (hmn : m ≤ n) :
-    mahlerSeries a (m : ℤ_[p]) = ∑ i ∈ range (n + 1), m.choose i • a i := by
+    mahlerSeries a (summable_mahlerSeries ha) (m : ℤ_[p]) =
+      ∑ i ∈ range (n + 1), m.choose i • a i := by
   have h_van (i) : m.choose (i + (n + 1)) = 0 := Nat.choose_eq_zero_of_lt (by lia)
   have aux : Summable fun i ↦ m.choose (i + (n + 1)) • a (i + (n + 1)) := by
     simpa only [h_van, zero_smul] using summable_zero
@@ -326,8 +339,8 @@ The coefficients of a Mahler series can be recovered from the sum by taking forw
 `0`.
 -/
 lemma fwdDiff_mahlerSeries (ha : Tendsto a atTop (𝓝 0)) (n) :
-    Δ_[1]^[n] (mahlerSeries a) (0 : ℤ_[p]) = a n :=
-  calc Δ_[1]^[n] (mahlerSeries a) 0
+    Δ_[1]^[n] (mahlerSeries a (summable_mahlerSeries ha)) (0 : ℤ_[p]) = a n :=
+  calc Δ_[1]^[n] (mahlerSeries a (summable_mahlerSeries ha)) 0
   -- throw away terms after the nth
   _ = Δ_[1]^[n] (fun k ↦ ∑ j ∈ range (n + 1), k.choose j • (a j)) 0 := by
     simp only [fwdDiff_iter_eq_sum_shift, zero_add]
@@ -354,7 +367,8 @@ Mahler series with coefficients `n ↦ Δ_[1]^[n] f 0` converges to the original
 lemma hasSum_mahler (f : C(ℤ_[p], E)) : HasSum (fun n ↦ mahlerTerm (Δ_[1]^[n] f 0) n) f := by
   -- First show `∑' n, mahlerTerm f n` converges to *something*.
   have : HasSum (fun n ↦ mahlerTerm (Δ_[1]^[n] f 0) n)
-      (mahlerSeries (Δ_[1]^[·] f 0) : C(ℤ_[p], E)) :=
+      (mahlerSeries (Δ_[1]^[·] f 0) (summable_mahlerSeries (fwdDiff_tendsto_zero f)) :
+        C(ℤ_[p], E)) :=
     hasSum_mahlerSeries (fwdDiff_tendsto_zero f)
   -- Now show that the sum of the Mahler terms must equal `f` on a dense set, so it is actually `f`.
   convert! this using 1
@@ -373,6 +387,7 @@ noncomputable def mahlerEquiv : C(ℤ_[p], E) ≃ₗᵢ[ℤ_[p]] C₀(ℕ, E) wh
   toFun f := ⟨⟨(Δ_[1]^[·] f 0), continuous_of_discreteTopology⟩,
     cocompact_eq_atTop (α := ℕ) ▸ fwdDiff_tendsto_zero f⟩
   invFun a := mahlerSeries a
+    (summable_mahlerSeries (cocompact_eq_atTop (α := ℕ) ▸ zero_at_infty a))
   map_add' f g := by
     ext x
     simp only [ContinuousMap.coe_add, fwdDiff_iter_add, Pi.add_apply,
@@ -390,13 +405,15 @@ noncomputable def mahlerEquiv : C(ℤ_[p], E) ≃ₗᵢ[ℤ_[p]] C₀(ℕ, E) wh
     · exact BoundedContinuousFunction.norm_le_of_nonempty.mpr
         (fun n ↦ norm_fwdDiff_iter_apply_le 1 f 0 n)
     · rw [← (hasSum_mahler f).tsum_eq]
-      refine (norm_tsum_le _).trans (ciSup_le fun n ↦ ?_)
+      refine (norm_tsum_le _ (hs := (hasSum_mahler f).hasUniqueSum)).trans (ciSup_le fun n ↦ ?_)
       refine le_trans (le_of_eq ?_) (BoundedContinuousFunction.norm_coe_le_norm _ n)
       simp [(hasSum_mahler f).tsum_eq]
 
 lemma mahlerEquiv_apply (f : C(ℤ_[p], E)) : mahlerEquiv E f = fun n ↦ Δ_[1]^[n] f 0 := rfl
 
-lemma mahlerEquiv_symm_apply (a : C₀(ℕ, E)) : (mahlerEquiv E).symm a = (mahlerSeries (p := p) a) :=
+lemma mahlerEquiv_symm_apply (a : C₀(ℕ, E)) :
+    (mahlerEquiv E).symm a = mahlerSeries (p := p) a
+      (summable_mahlerSeries (cocompact_eq_atTop (α := ℕ) ▸ zero_at_infty a)) :=
   rfl
 
 end mahler_coeff

@@ -136,10 +136,13 @@ theorem HasSum.mul_of_nonarchimedean {f : α → R} {g : β → R} {a b : R} (hf
 so is `fun i : α × β ↦ f i.1 * g i.2`. -/
 theorem Summable.mul_of_nonarchimedean {f : α → R} {g : β → R} (hf : Summable f)
     (hg : Summable g) : Summable (fun i : α × β ↦ f i.1 * g i.2) :=
-  (hf.hasSum.mul_of_nonarchimedean hg.hasSum).summable
+  let ⟨_, ha⟩ := hf
+  let ⟨_, hb⟩ := hg
+  (ha.mul_of_nonarchimedean hb).summable
 
 theorem tsum_mul_tsum_of_nonarchimedean [T0Space R] {f : α → R} {g : β → R} (hf : Summable f)
-    (hg : Summable g) : (∑' i, f i) * (∑' i, g i) = ∑' i : α × β, f i.1 * g i.2 :=
+    (hg : Summable g) : (∑' i, f i) * (∑' i, g i) =
+      tsum _ _ (hf.mul_of_nonarchimedean hg).hasUniqueSum :=
   (hf.hasSum.mul_of_nonarchimedean hg.hasSum).tsum_eq.symm
 
 end NonarchimedeanRing

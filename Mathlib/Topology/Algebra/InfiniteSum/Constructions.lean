@@ -40,20 +40,31 @@ theorem hasProd_pi_single [DecidableEq β] (b : β) (a : α) : HasProd (Pi.mulSi
   simp [Pi.mulSingle_apply]
 
 @[to_additive (attr := simp)]
-theorem tprod_pi_single [DecidableEq β] (b : β) (a : α) : ∏' b', Pi.mulSingle b a b' = a := by
-  rw [tprod_eq_mulSingle b]
-  · simp
-  · intro b' hb'; simp [hb']
+theorem tprod_pi_single [T2Space α] [DecidableEq β] (b : β) (a : α) :
+    tprod _ _ (hasProd_pi_single b a).hasUniqueProd = a :=
+  (hasProd_pi_single b a).tprod_eq
 
 @[to_additive tsum_setProd_singleton_left]
-lemma tprod_setProd_singleton_left (b : β) (t : Set γ) (f : β × γ → α) :
-    (∏' x : {b} ×ˢ t, f x) = ∏' c : t, f (b, c) := by
-  rw [tprod_congr_set_coe _ Set.singleton_prod, tprod_image _ (Prod.mk_right_injective b).injOn]
+lemma tprod_setProd_singleton_left (b : β) (t : Set γ) (f : β × γ → α)
+    {hf : HasUniqueProd (fun c : t ↦ f (b, c))} :
+    tprod (fun x : {b} ×ˢ t ↦ f x) (.unconditional _) (by
+      rw [Set.singleton_prod]
+      exact hf.congr fun _ ↦
+        (Equiv.Set.imageOfInjOn _ t (Prod.mk_right_injective b).injOn).hasProd_iff
+          (f := fun x : Prod.mk b '' t ↦ f x)) = tprod _ _ hf := by
+  rw [tprod_congr_set_coe _ Set.singleton_prod,
+    tprod_image _ (Prod.mk_right_injective b).injOn (hf := hf)]
 
 @[to_additive tsum_setProd_singleton_right]
-lemma tprod_setProd_singleton_right (s : Set β) (c : γ) (f : β × γ → α) :
-    (∏' x : s ×ˢ {c}, f x) = ∏' b : s, f (b, c) := by
-  rw [tprod_congr_set_coe _ Set.prod_singleton, tprod_image _ (Prod.mk_left_injective c).injOn]
+lemma tprod_setProd_singleton_right (s : Set β) (c : γ) (f : β × γ → α)
+    {hf : HasUniqueProd (fun b : s ↦ f (b, c))} :
+    tprod (fun x : s ×ˢ {c} ↦ f x) (.unconditional _) (by
+      rw [Set.prod_singleton]
+      exact hf.congr fun _ ↦
+        (Equiv.Set.imageOfInjOn _ s (Prod.mk_left_injective c).injOn).hasProd_iff
+          (f := fun x : (fun a ↦ (a, c)) '' s ↦ f x)) = tprod _ _ hf := by
+  rw [tprod_congr_set_coe _ Set.prod_singleton,
+    tprod_image _ (Prod.mk_left_injective c).injOn (hf := hf)]
 
 @[to_additive Summable.prod_symm]
 theorem Multipliable.prod_symm {f : β × γ → α} (hf : Multipliable f) :
@@ -96,14 +107,18 @@ see `Multipliable.tprod_finsetProd`. -/
 see `Summable.tsum_finsetSum`. -/]
 protected lemma Multipliable.tprod_sum {α β M : Type*} [CommMonoid M] [TopologicalSpace M]
     [ContinuousMul M] [T2Space M] {f : α ⊕ β → M} (h₁ : Multipliable (f ∘ .inl))
-    (h₂ : Multipliable (f ∘ .inr)) : ∏' i, f i = (∏' i, f (.inl i)) * (∏' i, f (.inr i)) :=
+    (h₂ : Multipliable (f ∘ .inr)) :
+    tprod _ _ (h₁.hasProd.sum h₂.hasProd).hasUniqueProd =
+      tprod _ _ h₁.hasUniqueProd * tprod _ _ h₂.hasUniqueProd :=
   (h₁.hasProd.sum h₂.hasProd).tprod_eq
 
 @[to_additive]
 lemma Multipliable.sum {α β M : Type*} [CommMonoid M] [TopologicalSpace M] [ContinuousMul M]
     (f : α ⊕ β → M) (h₁ : Multipliable (f ∘ Sum.inl)) (h₂ : Multipliable (f ∘ Sum.inr)) :
     Multipliable f :=
-  ⟨_, .sum h₁.hasProd h₂.hasProd⟩
+  let ⟨_, ha⟩ := h₁
+  let ⟨_, hb⟩ := h₂
+  ⟨_, .sum ha hb⟩
 
 end Sum
 
@@ -140,8 +155,10 @@ theorem HasProd.prod_fiberwise {f : β × γ → α} {g : β → α} {a : α} (h
   HasProd.sigma ((Equiv.sigmaEquivProd β γ).hasProd_iff.2 ha) hf
 
 @[to_additive]
-theorem Multipliable.sigma' {γ : β → Type*} {f : (Σ b : β, γ b) → α} (ha : Multipliable f)
-    (hf : ∀ b, Multipliable fun c ↦ f ⟨b, c⟩) : Multipliable fun b ↦ ∏' c, f ⟨b, c⟩ :=
+theorem Multipliable.sigma' [T2Space α] {γ : β → Type*} {f : (Σ b : β, γ b) → α}
+    (ha : Multipliable f)
+    (hf : ∀ b, Multipliable fun c ↦ f ⟨b, c⟩) :
+    Multipliable fun b ↦ tprod _ _ (hf b).hasUniqueProd :=
   (ha.hasProd.sigma fun b ↦ (hf b).hasProd).multipliable
 
 end RegularSpace
@@ -158,25 +175,27 @@ theorem HasProd.sigma_of_hasProd {γ : β → Type*} {f : (Σ b : β, γ b) → 
 @[to_additive]
 protected theorem Multipliable.tprod_sigma' {γ : β → Type*} {f : (Σ b : β, γ b) → α}
     (h₁ : ∀ b, Multipliable fun c ↦ f ⟨b, c⟩) (h₂ : Multipliable f) :
-    ∏' p, f p = ∏' (b) (c), f ⟨b, c⟩ :=
+    ∏' p, f p = tprod _ _ (h₂.sigma' h₁).hasUniqueProd :=
   (h₂.hasProd.sigma fun b ↦ (h₁ b).hasProd).tprod_eq.symm
 
 @[to_additive Summable.tsum_prod']
 protected theorem Multipliable.tprod_prod' {f : β × γ → α} (h : Multipliable f)
     (h₁ : ∀ b, Multipliable fun c ↦ f (b, c)) :
-    ∏' p, f p = ∏' (b) (c), f (b, c) :=
+    ∏' p, f p = tprod _ _ (h.hasProd.prod_fiberwise fun b ↦ (h₁ b).hasProd).hasUniqueProd :=
   (h.hasProd.prod_fiberwise fun b ↦ (h₁ b).hasProd).tprod_eq.symm
 
 @[to_additive Summable.tsum_prod_uncurry]
 protected theorem Multipliable.tprod_prod_uncurry {f : β → γ → α}
     (h : Multipliable (Function.uncurry f)) (h₁ : ∀ b, Multipliable fun c ↦ f b c) :
-    ∏' p : β × γ, uncurry f p = ∏' (b) (c), f b c :=
+    ∏' p : β × γ, uncurry f p =
+      tprod _ _ (h.hasProd.prod_fiberwise fun b ↦ (h₁ b).hasProd).hasUniqueProd :=
   h.tprod_prod' h₁
 
 @[to_additive]
 protected theorem Multipliable.tprod_comm' {f : β → γ → α} (h : Multipliable (Function.uncurry f))
     (h₁ : ∀ b, Multipliable (f b)) (h₂ : ∀ c, Multipliable fun b ↦ f b c) :
-    ∏' (c) (b), f b c = ∏' (b) (c), f b c := by
+    tprod _ _ (h.prod_symm.hasProd.prod_fiberwise fun c ↦ (h₂ c).hasProd).hasUniqueProd =
+      tprod _ _ (h.hasProd.prod_fiberwise fun b ↦ (h₁ b).hasProd).hasUniqueProd := by
   rw [← h.tprod_prod_uncurry h₁, ← h.prod_symm.tprod_prod_uncurry h₂,
     ← (Equiv.prodComm γ β).tprod_eq (uncurry f)]
   rfl
@@ -224,8 +243,9 @@ theorem Multipliable.sigma_factor {γ : β → Type*} {f : (Σ b : β, γ b) →
   ha.comp_injective sigma_mk_injective
 
 @[to_additive]
-theorem Multipliable.sigma {γ : β → Type*} {f : (Σ b : β, γ b) → α} (ha : Multipliable f) :
-    Multipliable fun b ↦ ∏' c, f ⟨b, c⟩ :=
+theorem Multipliable.sigma [T0Space α] {γ : β → Type*} {f : (Σ b : β, γ b) → α}
+    (ha : Multipliable f) :
+    Multipliable fun b ↦ tprod _ _ (ha.sigma_factor b).hasUniqueProd :=
   ha.sigma' fun b ↦ ha.sigma_factor b
 
 @[to_additive Summable.prod_factor]
@@ -234,13 +254,13 @@ theorem Multipliable.prod_factor {f : β × γ → α} (h : Multipliable f) (b :
   h.comp_injective fun _ _ h ↦ (Prod.ext_iff.1 h).2
 
 @[to_additive Summable.prod]
-lemma Multipliable.prod {f : β × γ → α} (h : Multipliable f) :
-    Multipliable fun b ↦ ∏' c, f (b, c) :=
+lemma Multipliable.prod [T0Space α] {f : β × γ → α} (h : Multipliable f) :
+    Multipliable fun b ↦ tprod _ _ (h.prod_factor b).hasUniqueProd :=
   ((Equiv.sigmaEquivProd β γ).multipliable_iff.mpr h).sigma
 
 @[to_additive]
 lemma HasProd.tprod_fiberwise [T2Space α] {f : β → α} {a : α} (hf : HasProd f a) (g : β → γ) :
-    HasProd (fun c : γ ↦ ∏' b : g ⁻¹' {c}, f b) a :=
+    HasProd (fun c : γ ↦ tprod _ _ (hf.multipliable.subtype (· ∈ g ⁻¹' {c})).hasUniqueProd) a :=
   (((Equiv.sigmaFiberEquiv g).hasProd_iff).mpr hf).sigma <|
     fun _ ↦ ((hf.multipliable.subtype _).hasProd_iff).mpr rfl
 
@@ -250,17 +270,17 @@ variable [T0Space α]
 
 @[to_additive]
 protected theorem Multipliable.tprod_sigma {γ : β → Type*} {f : (Σ b : β, γ b) → α}
-    (ha : Multipliable f) : ∏' p, f p = ∏' (b) (c), f ⟨b, c⟩ :=
+    (ha : Multipliable f) : ∏' p, f p = tprod _ _ ha.sigma.hasUniqueProd :=
   Multipliable.tprod_sigma' (fun b ↦ ha.sigma_factor b) ha
 
 @[to_additive Summable.tsum_prod]
 protected theorem Multipliable.tprod_prod {f : β × γ → α} (h : Multipliable f) :
-    ∏' p, f p = ∏' (b) (c), f ⟨b, c⟩ :=
+    ∏' p, f p = tprod _ _ h.prod.hasUniqueProd :=
   h.tprod_prod' h.prod_factor
 
 @[to_additive]
 protected theorem Multipliable.tprod_comm {f : β → γ → α} (h : Multipliable (Function.uncurry f)) :
-    ∏' (c) (b), f b c = ∏' (b) (c), f b c :=
+    tprod _ _ h.prod_symm.prod.hasUniqueProd = tprod _ _ h.prod.hasUniqueProd :=
   h.tprod_comm' h.prod_factor h.prod_symm.prod_factor
 
 end CompleteT0Space
@@ -287,7 +307,8 @@ theorem Pi.multipliable {f : ι → ∀ x, X x} :
 /-- See also `tprod_apply` for `FunLike` types. -/
 @[to_additive /-- See also `tsum_apply` for `FunLike` types. -/]
 theorem Pi.tprod_apply [L.NeBot] [∀ x, T2Space (X x)] {f : ι → ∀ x, X x} {x : α}
-    (hf : Multipliable f L) : (∏'[L] i, f i) x = ∏'[L] i, f i x :=
+    (hf : Multipliable f L) : tprod f L hf.hasUniqueProd x =
+      tprod _ _ (Pi.multipliable.mp hf x).hasUniqueProd :=
   (Pi.hasProd.mp hf.hasProd x).tprod_eq.symm
 
 end Pi
@@ -305,14 +326,16 @@ theorem HasSum.op (hf : HasSum f a L) : HasSum (fun a ↦ op (f a)) (op a) L :=
   (hf.map (@opAddEquiv α _) continuous_op :)
 
 theorem Summable.op (hf : Summable f L) : Summable (op ∘ f) L :=
-  hf.hasSum.op.summable
+  let ⟨_, ha⟩ := hf
+  ha.op.summable
 
 theorem HasSum.unop {f : β → αᵐᵒᵖ} {a : αᵐᵒᵖ} (hf : HasSum f a L) :
     HasSum (fun a ↦ unop (f a)) (unop a) L :=
   (hf.map (@opAddEquiv α _).symm continuous_unop :)
 
 theorem Summable.unop {f : β → αᵐᵒᵖ} (hf : Summable f L) : Summable (unop ∘ f) L :=
-  hf.hasSum.unop.summable
+  let ⟨_, ha⟩ := hf
+  ha.unop.summable
 
 @[simp]
 theorem hasSum_op : HasSum (fun a ↦ op (f a)) (op a) L ↔ HasSum f a L :=
@@ -330,11 +353,15 @@ theorem summable_op : (Summable (fun a ↦ op (f a)) L) ↔ Summable f L :=
 theorem summable_unop {f : β → αᵐᵒᵖ} : (Summable (fun a ↦ unop (f a)) L) ↔ Summable f L :=
   ⟨Summable.op, Summable.unop⟩
 
-theorem tsum_op [T2Space α] : ∑'[L] x, op (f x) = op (∑'[L] x, f x) :=
-  (opHomeomorph.isClosedEmbedding.map_tsum f (g := opAddEquiv)).symm
+theorem tsum_op {hf : HasUniqueSum f L} :
+    tsum _ L (hf.map_equiv opAddEquiv continuous_op continuous_unop) =
+      op (tsum f L hf) :=
+  (hf.map_equiv opAddEquiv continuous_op continuous_unop).tsum_eq hf.hasSum.op
 
-theorem tsum_unop [T2Space α] {f : β → αᵐᵒᵖ} : ∑'[L] x, unop (f x) = unop (∑'[L] x, f x) :=
-  op_injective tsum_op.symm
+theorem tsum_unop {f : β → αᵐᵒᵖ} {hf : HasUniqueSum f L} :
+    tsum _ L (hf.map_equiv opAddEquiv.symm continuous_unop continuous_op) =
+      unop (tsum f L hf) :=
+  (hf.map_equiv opAddEquiv.symm continuous_unop continuous_op).tsum_eq hf.hasSum.unop
 
 end MulOpposite
 
@@ -349,7 +376,8 @@ theorem HasSum.star (h : HasSum f a L) : HasSum (fun b ↦ star (f b)) (star a) 
   simpa only using! h.map (starAddEquiv : α ≃+ α) continuous_star
 
 theorem Summable.star (hf : Summable f L) : Summable (fun b ↦ star (f b)) L :=
-  hf.hasSum.star.summable
+  let ⟨_, ha⟩ := hf
+  ha.star.summable
 
 theorem Summable.ofStar (hf : Summable (fun b ↦ Star.star (f b)) L) : Summable f L := by
   simpa only [star_star] using hf.star
@@ -362,7 +390,9 @@ theorem summable_star_iff : Summable (fun b ↦ star (f b)) L ↔ Summable f L :
 theorem summable_star_iff' : Summable (star f) L ↔ Summable f L :=
   summable_star_iff
 
-theorem tsum_star [T2Space α] : star (∑'[L] b, f b) = ∑'[L] b, star (f b) :=
-  Function.LeftInverse.map_tsum (g := starAddEquiv) f continuous_star continuous_star star_star
+theorem tsum_star {hf : HasUniqueSum f L} :
+    star (tsum f L hf) = tsum (fun i ↦ star (f i)) L
+      (hf.map_equiv starAddEquiv continuous_star continuous_star) :=
+  (hf.map_equiv starAddEquiv continuous_star continuous_star).tsum_eq hf.hasSum.star |>.symm
 
 end ContinuousStar

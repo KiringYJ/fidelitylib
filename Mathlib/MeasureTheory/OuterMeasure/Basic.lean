@@ -65,7 +65,7 @@ theorem measure_pos_of_superset (h : s ⊆ t) (hs : μ s ≠ 0) : 0 < μ t :=
   hs.bot_lt.trans_le (measure_mono h)
 
 theorem measure_iUnion_le [Countable ι] (s : ι → Set α) : μ (⋃ i, s i) ≤ ∑' i, μ (s i) := by
-  refine rel_iSup_tsum μ measure_empty (· ≤ ·) (fun t ↦ ?_) _
+  refine rel_iSup_tsum μ measure_empty (· ≤ ·) (fun t _ ↦ ?_) s ENNReal.summable
   calc
     μ (⋃ i, t i) = μ (⋃ i, disjointed t i) := by rw [iUnion_disjointed]
     _ ≤ ∑' i, μ (disjointed t i) :=

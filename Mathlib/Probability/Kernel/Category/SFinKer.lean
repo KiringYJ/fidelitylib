@@ -64,9 +64,11 @@ noncomputable section
 @[simps (attr := scoped simp) -isSimp]
 instance : LargeCategory SFinKer where
   Hom X Y := Hom X Y
-  id X := ⟨Kernel.id, inferInstance⟩
+  id _ := ⟨Kernel.id, inferInstance⟩
   comp κ η := ⟨η.1 ∘ₖ κ.1, inferInstance⟩
-  assoc κ η ξ := by simp [Kernel.comp_assoc]
+  id_comp κ := Hom.ext (Kernel.comp_id κ.hom)
+  comp_id κ := Hom.ext (Kernel.id_comp κ.hom)
+  assoc κ η ξ := Hom.ext (Kernel.comp_assoc ξ.hom η.hom κ.hom).symm
 
 @[ext]
 lemma hom_ext {X Y : SFinKer.{u}} {κ η : X ⟶ Y} (h : κ.hom = η.hom) :

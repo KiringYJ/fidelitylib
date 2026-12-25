@@ -116,42 +116,29 @@ theorem summable_inner (f g : lp G 2) : Summable fun i => ⟪f i, g i⟫ := by
 
 instance instInnerProductSpace : InnerProductSpace 𝕜 (lp G 2) :=
   { lp.normedAddCommGroup (E := G) (p := 2) with
-    inner := fun f g => ∑' i, ⟪f i, g i⟫
+    inner := fun f g => tsum _ _ (summable_inner (𝕜 := 𝕜) f g).hasUniqueSum
     norm_sq_eq_re_inner := fun f => by
-      calc
-        ‖f‖ ^ 2 = ‖f‖ ^ (2 : ℝ≥0∞).toReal := by norm_cast
-        _ = ∑' i, ‖f i‖ ^ (2 : ℝ≥0∞).toReal := lp.norm_rpow_eq_tsum ?_ f
-        _ = ∑' i, ‖f i‖ ^ (2 : ℕ) := by norm_cast
-        _ = ∑' i, re ⟪f i, f i⟫ := by simp
-        _ = re (∑' i, ⟪f i, f i⟫) := (RCLike.reCLM.map_tsum ?_).symm
-      · norm_num
-      · exact summable_inner f f
+      have h : HasSum (fun i ↦ ‖f i‖ ^ 2) (‖f‖ ^ 2) := by
+        simpa using lp.hasSum_norm (by norm_num) f
+      refine h.unique ?_
+      exact ((summable_inner (𝕜 := 𝕜) f f).hasSum.mapL RCLike.reCLM).congr_fun
+        fun _ ↦ (inner_self_eq_norm_sq (𝕜 := 𝕜) _).symm
     conj_inner_symm := fun f g => by
-      calc
-        conj _ = conj (∑' i, ⟪g i, f i⟫) := by congr
-        _ = ∑' i, conj ⟪g i, f i⟫ := RCLike.conjCLE.map_tsum
-        _ = ∑' i, ⟪f i, g i⟫ := by simp only [inner_conj_symm]
-        _ = _ := by congr
+      refine ((summable_inner (𝕜 := 𝕜) g f).hasSum.mapL
+        RCLike.conjCLE.toContinuousLinearMap).unique ?_
+      exact (summable_inner (𝕜 := 𝕜) f g).hasSum.congr_fun fun _ ↦ inner_conj_symm _ _
     add_left := fun f₁ f₂ g => by
-      calc
-        _ = ∑' i, ⟪(f₁ + f₂) i, g i⟫ := ?_
-        _ = ∑' i, (⟪f₁ i, g i⟫ + ⟪f₂ i, g i⟫) := by
+      refine (summable_inner (𝕜 := 𝕜) (f₁ + f₂) g).hasSum.unique ?_
+      exact ((summable_inner (𝕜 := 𝕜) f₁ g).hasSum.add
+        (summable_inner (𝕜 := 𝕜) f₂ g).hasSum).congr_fun fun i ↦ by
           simp only [inner_add_left, Pi.add_apply, coeFn_add]
-        _ = (∑' i, ⟪f₁ i, g i⟫) + ∑' i, ⟪f₂ i, g i⟫ := Summable.tsum_add ?_ ?_
-        _ = _ := by congr
-      · congr
-      · exact summable_inner f₁ g
-      · exact summable_inner f₂ g
     smul_left := fun f g c => by
-      calc
-        _ = ∑' i, ⟪c • f i, g i⟫ := ?_
-        _ = ∑' i, conj c * ⟪f i, g i⟫ := by simp only [inner_smul_left]
-        _ = conj c * ∑' i, ⟪f i, g i⟫ := tsum_mul_left
-        _ = _ := ?_
-      · simp only [coeFn_smul, Pi.smul_apply]
-      · congr }
+      refine (summable_inner (𝕜 := 𝕜) (c • f) g).hasSum.unique ?_
+      exact ((summable_inner (𝕜 := 𝕜) f g).hasSum.mul_left (conj c)).congr_fun fun i ↦ by
+        simp only [coeFn_smul, Pi.smul_apply, inner_smul_left] }
 
-theorem inner_eq_tsum (f g : lp G 2) : ⟪f, g⟫ = ∑' i, ⟪f i, g i⟫ :=
+theorem inner_eq_tsum (f g : lp G 2) :
+    ⟪f, g⟫ = tsum _ _ (summable_inner (𝕜 := 𝕜) f g).hasUniqueSum :=
   rfl
 
 theorem hasSum_inner (f g : lp G 2) : HasSum (fun i => ⟪f i, g i⟫) ⟪f, g⟫ :=
@@ -191,23 +178,27 @@ protected theorem summable_of_lp (f : lp G 2) :
 /-- A mutually orthogonal family of subspaces of `E` induce a linear isometry from `lp 2` of the
 subspaces into `E`. -/
 protected def linearIsometry (hV : OrthogonalFamily 𝕜 G V) : lp G 2 →ₗᵢ[𝕜] E where
-  toFun f := ∑' i, V i (f i)
+  toFun f := tsum _ _ (hV.summable_of_lp f).hasUniqueSum
   map_add' f g := by
-    simp only [(hV.summable_of_lp f).tsum_add (hV.summable_of_lp g), lp.coeFn_add, Pi.add_apply,
-      LinearIsometry.map_add]
+    refine (hV.summable_of_lp (f + g)).hasSum.unique ?_
+    exact ((hV.summable_of_lp f).hasSum.add (hV.summable_of_lp g).hasSum).congr_fun
+      fun i ↦ by simp only [lp.coeFn_add, Pi.add_apply, LinearIsometry.map_add]
   map_smul' c f := by
-    simpa only [LinearIsometry.map_smul, Pi.smul_apply, lp.coeFn_smul] using!
-      (hV.summable_of_lp f).tsum_const_smul c
+    refine (hV.summable_of_lp (c • f)).hasSum.unique ?_
+    exact ((hV.summable_of_lp f).hasSum.const_smul c).congr_fun
+      fun i ↦ by simp only [lp.coeFn_smul, Pi.smul_apply, LinearIsometry.map_smul]
   norm_map' f := by
     -- needed for lattice instance on `Finset ι`, for `Filter.atTop_neBot`
     have H : 0 < (2 : ℝ≥0∞).toReal := by simp
-    suffices ‖∑' i : ι, V i (f i)‖ ^ (2 : ℝ≥0∞).toReal = ‖f‖ ^ (2 : ℝ≥0∞).toReal from
+    suffices ‖tsum _ _ (hV.summable_of_lp f).hasUniqueSum‖ ^ (2 : ℝ≥0∞).toReal =
+        ‖f‖ ^ (2 : ℝ≥0∞).toReal from
       Real.rpow_left_injOn H.ne' (norm_nonneg _) (norm_nonneg _) this
     exact tendsto_nhds_unique_of_forall
       ((hV.summable_of_lp f).hasSum.norm.rpow_const (Or.inr H.le)) (lp.hasSum_norm H f)
       fun s ↦ mod_cast (hV.norm_sum f s)
 
-protected theorem linearIsometry_apply (f : lp G 2) : hV.linearIsometry f = ∑' i, V i (f i) :=
+protected theorem linearIsometry_apply (f : lp G 2) :
+    hV.linearIsometry f = tsum _ _ (hV.summable_of_lp f).hasUniqueSum :=
   rfl
 
 protected theorem hasSum_linearIsometry (f : lp G 2) :
@@ -217,9 +208,8 @@ protected theorem hasSum_linearIsometry (f : lp G 2) :
 @[simp]
 protected theorem linearIsometry_apply_single [DecidableEq ι] {i : ι} (x : G i) :
     hV.linearIsometry (lp.single 2 i x) = V i x := by
-  rw [hV.linearIsometry_apply, ← tsum_ite_eq i (fun _ ↦ V i x)]
-  congr
-  ext j
+  refine (hV.hasSum_linearIsometry _).unique ?_
+  refine (hasSum_ite_eq i (V i x)).congr_fun fun j ↦ ?_
   rw [lp.single_apply]
   split_ifs with h
   · subst h; simp
@@ -302,8 +292,9 @@ noncomputable def IsHilbertSum.linearIsometryEquiv (hV : IsHilbertSum 𝕜 G V) 
 /-- In the canonical isometric isomorphism between a Hilbert sum `E` of `G` and `lp G 2`,
 a vector `w : lp G 2` is the image of the infinite sum of the associated elements in `E`. -/
 protected theorem IsHilbertSum.linearIsometryEquiv_symm_apply (hV : IsHilbertSum 𝕜 G V)
-    (w : lp G 2) : hV.linearIsometryEquiv.symm w = ∑' i, V i (w i) := by
-  simp [IsHilbertSum.linearIsometryEquiv, OrthogonalFamily.linearIsometry_apply]
+    (w : lp G 2) : hV.linearIsometryEquiv.symm w =
+      tsum _ _ (hV.OrthogonalFamily.summable_of_lp w).hasUniqueSum :=
+  rfl
 
 /-- In the canonical isometric isomorphism between a Hilbert sum `E` of `G` and `lp G 2`,
 a vector `w : lp G 2` is the image of the infinite sum of the associated elements in `E`, and this
@@ -470,7 +461,7 @@ protected theorem summable_inner_mul_inner (b : HilbertBasis ι 𝕜 E) (x y : E
   (b.hasSum_inner_mul_inner x y).summable
 
 protected theorem tsum_inner_mul_inner (b : HilbertBasis ι 𝕜 E) (x y : E) :
-    ∑' i, ⟪x, b i⟫ * ⟪b i, y⟫ = ⟪x, y⟫ :=
+    tsum _ _ (b.summable_inner_mul_inner x y).hasUniqueSum = ⟪x, y⟫ :=
   (b.hasSum_inner_mul_inner x y).tsum_eq
 
 -- Note: this should be `b.repr` composed with an identification of `lp (fun i : ι => 𝕜) p` with

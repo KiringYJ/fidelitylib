@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.Complex.Basic
 public import Mathlib.Analysis.SpecificLimits.Normed
+import Mathlib.Tactic.Choose
 public import Mathlib.Tactic.Peel
 public import Mathlib.Tactic.Positivity
 
@@ -125,11 +126,12 @@ variable {f : ℕ → ℂ} {l : ℂ}
 /-- Auxiliary lemma for Abel's limit theorem. The difference between the sum `l` at 1 and the
 power series's value at a point `z` away from 1 can be rewritten as `1 - z` times a power series
 whose coefficients are tail sums of `l`. -/
-lemma abel_aux (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l)) {z : ℂ} (hz : ‖z‖ < 1) :
+lemma abel_aux (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l)) {z : ℂ} (hz : ‖z‖ < 1)
+    {a : ℂ} (ha : HasSum (fun n ↦ f n * z ^ n) a) :
     Tendsto (fun n ↦ (1 - z) * ∑ i ∈ range n, (l - ∑ j ∈ range (i + 1), f j) * z ^ i)
-      atTop (𝓝 (l - ∑' n, f n * z ^ n)) := by
+      atTop (𝓝 (l - a)) := by
   let s := fun n ↦ ∑ i ∈ range n, f i
-  have k := h.sub (summable_powerSeries_of_norm_lt_one h.cauchySeq hz).hasSum.tendsto_sum_nat
+  have k := h.sub ha.tendsto_sum_nat
   simp_rw [← sum_sub_distrib, ← mul_one_sub, ← geom_sum_mul_neg, ← mul_assoc, ← sum_mul,
     mul_comm, mul_sum _ _ (f _), range_eq_Ico, ← sum_Ico_Ico_comm', ← range_eq_Ico,
     ← sum_mul] at k
@@ -153,14 +155,14 @@ lemma abel_aux (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l)) {
 /-- **Abel's limit theorem**. Given a power series converging at 1, the corresponding function
 is continuous at 1 when approaching 1 within a fixed Stolz set. -/
 theorem tendsto_tsum_powerSeries_nhdsWithin_stolzSet
-    (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l)) {M : ℝ} :
-    Tendsto (fun z ↦ ∑' n, f n * z ^ n) (𝓝[stolzSet M] 1) (𝓝 l) := by
+    (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l)) {M : ℝ}
+    {g : ℂ → ℂ} (hg : ∀ z, ‖z‖ < 1 → HasSum (fun n ↦ f n * z ^ n) (g z)) :
+    Tendsto g (𝓝[stolzSet M] 1) (𝓝 l) := by
   -- If `M ≤ 1` the Stolz set is empty and the statement is trivial
   rcases le_or_gt M 1 with hM | hM
   · simp_rw [stolzSet_empty hM, nhdsWithin_empty, tendsto_bot]
   -- Abbreviations
   let s := fun n ↦ ∑ i ∈ range n, f i
-  let g := fun z ↦ ∑' n, f n * z ^ n
   have hm := Metric.tendsto_atTop.mp h
   rw [Metric.tendsto_nhdsWithin_nhds]
   simp only [dist_eq_norm] at hm ⊢
@@ -172,7 +174,8 @@ theorem tendsto_tsum_powerSeries_nhdsWithin_stolzSet
   let F := ∑ i ∈ range B₁, ‖l - s (i + 1)‖
   use ε / 4 / (F + 1), by positivity
   intro z ⟨zn, zm⟩ zd
-  have p := abel_aux h zn
+  have p := abel_aux h zn (hg z zn)
+  have hgeom := summable_geometric_of_lt_one (norm_nonneg z) zn
   simp_rw [Metric.tendsto_atTop, dist_eq_norm, norm_sub_rev] at p
   -- Third bound, regarding the distance between `l - g z` and the rearranged sum
   obtain ⟨B₂, hB₂⟩ := p (ε / 2) (by positivity)
@@ -232,15 +235,17 @@ theorem tendsto_tsum_powerSeries_nhdsWithin_stolzSet
 /-- **Abel's limit theorem**. Given a power series converging at 1, the corresponding function
 is continuous at 1 when approaching 1 within any fixed Stolz cone. -/
 theorem tendsto_tsum_powerSeries_nhdsWithin_stolzCone
-    (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l)) {s : ℝ} (hs : 0 < s) :
-    Tendsto (fun z ↦ ∑' n, f n * z ^ n) (𝓝[stolzCone s] 1) (𝓝 l) :=
-  (tendsto_tsum_powerSeries_nhdsWithin_stolzSet h).mono_left
+    (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l)) {s : ℝ} (hs : 0 < s)
+    {g : ℂ → ℂ} (hg : ∀ z, ‖z‖ < 1 → HasSum (fun n ↦ f n * z ^ n) (g z)) :
+    Tendsto g (𝓝[stolzCone s] 1) (𝓝 l) :=
+  (tendsto_tsum_powerSeries_nhdsWithin_stolzSet h hg).mono_left
     (nhdsWithin_stolzCone_le_nhdsWithin_stolzSet hs).choose_spec
 
 theorem tendsto_tsum_powerSeries_nhdsWithin_lt
-    (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l)) :
-    Tendsto (fun z ↦ ∑' n, f n * z ^ n) ((𝓝[<] 1).map ofReal) (𝓝 l) :=
-  (tendsto_tsum_powerSeries_nhdsWithin_stolzSet (M := 2) h).mono_left
+    (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l))
+    {g : ℂ → ℂ} (hg : ∀ z, ‖z‖ < 1 → HasSum (fun n ↦ f n * z ^ n) (g z)) :
+    Tendsto g ((𝓝[<] 1).map ofReal) (𝓝 l) :=
+  (tendsto_tsum_powerSeries_nhdsWithin_stolzSet (M := 2) h hg).mono_left
     (nhdsWithin_lt_le_nhdsWithin_stolzSet one_lt_two)
 
 end Complex
@@ -251,20 +256,29 @@ open Complex
 
 variable {f : ℕ → ℝ} {l : ℝ}
 
+lemma summable_powerSeries_of_abs_lt_one
+    (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l)) {x : ℝ} (hx : |x| < 1) :
+    Summable (fun n ↦ f n * x ^ n) :=
+  summable_powerSeries_of_norm_lt_one h.cauchySeq (by rwa [Real.norm_eq_abs])
+
 /-- **Abel's limit theorem**. Given a real power series converging at 1, the corresponding function
 is continuous at 1 when approaching 1 from the left. -/
 theorem tendsto_tsum_powerSeries_nhdsWithin_lt
-    (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l)) :
-    Tendsto (fun x ↦ ∑' n, f n * x ^ n) (𝓝[<] 1) (𝓝 l) := by
-  have m : (𝓝 l).map ofReal ≤ 𝓝 ↑l := ofRealCLM.continuous.tendsto l
-  replace h := (tendsto_map.comp h).mono_right m
-  rw [Function.comp_def] at h
-  push_cast at h
-  replace h := Complex.tendsto_tsum_powerSeries_nhdsWithin_lt h
-  rw [tendsto_map'_iff] at h
-  rw [Metric.tendsto_nhdsWithin_nhds] at h ⊢
-  convert! h
-  simp_rw [Function.comp_apply, dist_eq_norm]
-  norm_cast
+    (h : Tendsto (fun n ↦ ∑ i ∈ range n, f i) atTop (𝓝 l))
+    {g : ℝ → ℝ} (hg : ∀ x, |x| < 1 → HasSum (fun n ↦ f n * x ^ n) (g x)) :
+    Tendsto g (𝓝[<] 1) (𝓝 l) := by
+  have hc : Tendsto (fun n ↦ ∑ i ∈ range n, (f i : ℂ)) atTop (𝓝 (l : ℂ)) := by
+    simpa using h.ofReal
+  have hs (z : ℂ) (hz : ‖z‖ < 1) : ∃ a, HasSum (fun n ↦ (f n : ℂ) * z ^ n) a :=
+    summable_powerSeries_of_norm_lt_one hc.cauchySeq hz
+  choose! G hG using hs
+  have ht := Complex.tendsto_tsum_powerSeries_nhdsWithin_lt hc hG
+  rw [tendsto_map'_iff] at ht
+  apply tendsto_ofReal_iff.mp
+  refine ht.congr' ?_
+  filter_upwards [self_mem_nhdsWithin, mem_nhdsWithin_of_mem_nhds
+    (lt_mem_nhds (show (-1 : ℝ) < 1 by norm_num))] with x hx hy
+  have hx' : |x| < 1 := abs_lt.mpr ⟨hy, hx⟩
+  exact (hG x (by simpa using hx')).unique (by simpa using (Complex.hasSum_ofReal.mpr (hg x hx')))
 
 end Real

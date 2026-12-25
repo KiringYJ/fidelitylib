@@ -78,6 +78,21 @@ variable [CompleteSpace R]
 
 namespace EulerProduct
 
+/-- Local factor of a product indexed by natural numbers. At primes it is the sum of
+the prime-power terms. At other indices it is the multiplicative indicator value one. -/
+noncomputable def primeFactor (f : ℕ → R) (p : ℕ)
+    (h : p.Prime → Summable (fun n : ℕ ↦ f (p ^ n))) : R :=
+  if hp : p.Prime then tsum (fun n : ℕ ↦ f (p ^ n)) (.unconditional ℕ) (h hp).hasUniqueSum else 1
+
+omit [CompleteSpace R] in
+lemma primeFactor_eq {p : ℕ} (hp : p.Prime) {h : p.Prime → Summable (fun n : ℕ ↦ f (p ^ n))} :
+    primeFactor f p h = tsum (fun n : ℕ ↦ f (p ^ n)) (.unconditional ℕ) (h hp).hasUniqueSum :=
+  dite_eq_left hp
+
+lemma summable_prime_powers (hsum : Summable (‖f ·‖)) {p : ℕ} (hp : p.Prime) :
+    Summable (fun n : ℕ ↦ f (p ^ n)) :=
+  hsum.of_norm.comp_injective (Nat.pow_right_injective hp.one_lt)
+
 variable (hf₁ : f 1 = 1) (hmul : ∀ {m n}, Nat.Coprime m n → f (m * n) = f m * f n)
 
 include hf₁ hmul in
@@ -86,7 +101,7 @@ lemma summable_and_hasSum_factoredNumbers_prod_filter_prime_tsum
     (hsum : ∀ {p : ℕ}, p.Prime → Summable (fun n : ℕ ↦ ‖f (p ^ n)‖)) (s : Finset ℕ) :
     Summable (fun m : factoredNumbers s ↦ ‖f m‖) ∧
       HasSum (fun m : factoredNumbers s ↦ f m)
-        (∏ p ∈ s with p.Prime, ∑' n : ℕ, f (p ^ n)) := by
+        (∏ p ∈ s with p.Prime, primeFactor f p (fun hp ↦ (hsum hp).of_norm)) := by
   induction s using Finset.induction with
   | empty =>
     rw [factoredNumbers_empty]
@@ -101,7 +116,8 @@ lemma summable_and_hasSum_factoredNumbers_prod_filter_prime_tsum
         refine Summable.of_nonneg_of_le (fun _ ↦ norm_nonneg _) (fun _ ↦ norm_mul_le ..) ?_
         apply Summable.mul_of_nonneg (hsum hpp) ih.1 <;> exact fun n ↦ norm_nonneg _
       · have hp' : p ∉ {p ∈ s | p.Prime} := mt (mem_of_mem_filter p) hp
-        rw [prod_insert hp', ← (equivProdNatFactoredNumbers hpp hp).hasSum_iff, Function.comp_def]
+        rw [prod_insert hp', primeFactor_eq hpp, ← (equivProdNatFactoredNumbers hpp hp).hasSum_iff,
+          Function.comp_def]
         conv =>
           enter [1, x]
           rw [equivProdNatFactoredNumbers_apply', factoredNumbers.map_prime_pow_mul hmul hpp hp]
@@ -115,7 +131,9 @@ include hf₁ hmul in
 /-- A version of `EulerProduct.summable_and_hasSum_factoredNumbers_prod_filter_prime_tsum`
 in terms of the value of the series. -/
 lemma prod_filter_prime_tsum_eq_tsum_factoredNumbers (hsum : Summable (‖f ·‖)) (s : Finset ℕ) :
-    ∏ p ∈ s with p.Prime, ∑' n : ℕ, f (p ^ n) = ∑' m : factoredNumbers s, f m :=
+    ∏ p ∈ s with p.Prime, primeFactor f p (summable_prime_powers hsum) =
+      tsum (fun m : factoredNumbers s ↦ f m) (.unconditional _)
+        (hsum.of_norm.subtype _).hasUniqueSum :=
   (summable_and_hasSum_factoredNumbers_prod_filter_prime_tsum hf₁ hmul
     (fun hp ↦ hsum.comp_injective <| Nat.pow_right_injective hp.one_lt) _).2.tsum_eq.symm
 
@@ -126,14 +144,16 @@ over all natural numbers (assuming `f` is summable and `f 0 = 0`; the latter sin
 lemma norm_tsum_factoredNumbers_sub_tsum_lt (hsum : Summable f) (hf₀ : f 0 = 0) {ε : ℝ}
     (εpos : 0 < ε) :
     ∃ N : ℕ, ∀ s : Finset ℕ, primesBelow N ≤ s →
-      ‖(∑' m : ℕ, f m) - ∑' m : factoredNumbers s, f m‖ < ε := by
+      ‖(∑' m : ℕ, f m) - tsum (fun m : factoredNumbers s ↦ f m) (.unconditional _)
+        (hsum.subtype _).hasUniqueSum‖ < ε := by
   obtain ⟨N, hN⟩ :=
-    summable_iff_nat_tsum_vanishing.mp hsum (Metric.ball 0 ε) <| Metric.ball_mem_nhds 0 εpos
+    summable_iff_nat_hasSum_vanishing.mp hsum (Metric.ball 0 ε) <| Metric.ball_mem_nhds 0 εpos
   simp_rw [mem_ball_zero_iff] at hN
   refine ⟨N, fun s hs ↦ ?_⟩
-  have := hN _ <| factoredNumbers_compl hs
-  rwa [← hsum.tsum_subtype_add_tsum_subtype_compl (factoredNumbers s),
-    add_sub_cancel_left, tsum_eq_tsum_sdiff_singleton (factoredNumbers s)ᶜ hf₀]
+  have := hN _ (factoredNumbers_compl hs) _ (hsum.subtype _).hasSum
+  rw [← hsum.tsum_subtype_add_tsum_subtype_compl (factoredNumbers s)]
+  simp only [Function.comp_def] at this ⊢
+  rwa [add_sub_cancel_left, tsum_eq_tsum_sdiff_singleton (factoredNumbers s)ᶜ hf₀]
 
 -- Versions of the three lemmas above for `smoothNumbers N`
 
@@ -142,7 +162,8 @@ include hf₁ hmul in
 lemma summable_and_hasSum_smoothNumbers_prod_primesBelow_tsum
     (hsum : ∀ {p : ℕ}, p.Prime → Summable (fun n : ℕ ↦ ‖f (p ^ n)‖)) (N : ℕ) :
     Summable (fun m : N.smoothNumbers ↦ ‖f m‖) ∧
-      HasSum (fun m : N.smoothNumbers ↦ f m) (∏ p ∈ N.primesBelow, ∑' n : ℕ, f (p ^ n)) := by
+      HasSum (fun m : N.smoothNumbers ↦ f m)
+        (∏ p ∈ N.primesBelow, primeFactor f p (fun hp ↦ (hsum hp).of_norm)) := by
   rw [smoothNumbers_eq_factoredNumbers, primesBelow]
   exact summable_and_hasSum_factoredNumbers_prod_filter_prime_tsum hf₁ hmul hsum _
 
@@ -150,7 +171,9 @@ include hf₁ hmul in
 /-- A version of `EulerProduct.summable_and_hasSum_smoothNumbers_prod_primesBelow_tsum`
 in terms of the value of the series. -/
 lemma prod_primesBelow_tsum_eq_tsum_smoothNumbers (hsum : Summable (‖f ·‖)) (N : ℕ) :
-    ∏ p ∈ N.primesBelow, ∑' n : ℕ, f (p ^ n) = ∑' m : N.smoothNumbers, f m :=
+    ∏ p ∈ N.primesBelow, primeFactor f p (summable_prime_powers hsum) =
+      tsum (fun m : N.smoothNumbers ↦ f m) (.unconditional _)
+        (hsum.of_norm.subtype _).hasUniqueSum :=
   (summable_and_hasSum_smoothNumbers_prod_primesBelow_tsum hf₁ hmul
     (fun hp ↦ hsum.comp_injective <| Nat.pow_right_injective hp.one_lt) _).2.tsum_eq.symm
 
@@ -159,7 +182,8 @@ for large enough `N` gets us arbitrarily close to the sum over all natural numbe
 (assuming `f` is norm-summable and `f 0 = 0`; the latter since `0` is not smooth). -/
 lemma norm_tsum_smoothNumbers_sub_tsum_lt (hsum : Summable f) (hf₀ : f 0 = 0)
     {ε : ℝ} (εpos : 0 < ε) :
-    ∃ N₀ : ℕ, ∀ N ≥ N₀, ‖(∑' m : ℕ, f m) - ∑' m : N.smoothNumbers, f m‖ < ε := by
+    ∃ N₀ : ℕ, ∀ N ≥ N₀, ‖(∑' m : ℕ, f m) - tsum (fun m : N.smoothNumbers ↦ f m) (.unconditional _)
+        (hsum.subtype _).hasUniqueSum‖ < ε := by
   conv => enter [1, N₀, N]; rw [smoothNumbers_eq_factoredNumbers]
   obtain ⟨N₀, hN₀⟩ := norm_tsum_factoredNumbers_sub_tsum_lt hsum hf₀ εpos
   refine ⟨N₀, fun N hN ↦ hN₀ (range N) fun p hp ↦ ?_⟩
@@ -173,11 +197,12 @@ If `f : ℕ → R`, where `R` is a complete normed commutative ring, `f 0 = 0`, 
 multiplicative on coprime arguments, and `‖f ·‖` is summable, then
 `∏' p : Nat.Primes, ∑' e, f (p ^ e) = ∑' n, f n`. This version is stated using `HasProd`. -/
 theorem eulerProduct_hasProd (hsum : Summable (‖f ·‖)) (hf₀ : f 0 = 0) :
-    HasProd (fun p : Primes ↦ ∑' e, f (p ^ e)) (∑' n, f n) := by
-  let F : ℕ → R := fun n ↦ ∑' e, f (n ^ e)
+    HasProd (fun p : Primes ↦ primeFactor f p (summable_prime_powers hsum))
+      (tsum (fun n ↦ f n) (.unconditional ℕ) hsum.of_norm.hasUniqueSum) := by
+  let F : ℕ → R := fun p ↦ primeFactor f p (summable_prime_powers hsum)
   change HasProd (F ∘ Subtype.val (p := (· ∈ {x | Nat.Prime x}))) _
-  rw [hasProd_subtype_iff_mulIndicator, HasProd, SummationFilter.unconditional,
-    Metric.tendsto_atTop]
+  rw [hasProd_subtype_iff_mulIndicator]
+  apply Metric.tendsto_atTop.mpr
   intro ε hε
   obtain ⟨N₀, hN₀⟩ := norm_tsum_factoredNumbers_sub_tsum_lt hsum.of_norm hf₀ hε
   refine ⟨range N₀, fun s hs ↦ ?_⟩
@@ -195,7 +220,9 @@ multiplicative on coprime arguments, and `‖f ·‖` is summable, then
 `∏' p : ℕ, if p.Prime then ∑' e, f (p ^ e) else 1 = ∑' n, f n`.
 This version is stated using `HasProd` and `Set.mulIndicator`. -/
 theorem eulerProduct_hasProd_mulIndicator (hsum : Summable (‖f ·‖)) (hf₀ : f 0 = 0) :
-    HasProd (Set.mulIndicator {p | Nat.Prime p} fun p ↦ ∑' e, f (p ^ e)) (∑' n, f n) := by
+    HasProd (Set.mulIndicator {p | Nat.Prime p}
+      fun p ↦ primeFactor f p (summable_prime_powers hsum))
+      (tsum (fun n ↦ f n) (.unconditional ℕ) hsum.of_norm.hasUniqueSum) := by
   rw [← hasProd_subtype_iff_mulIndicator]
   exact eulerProduct_hasProd hf₁ hmul hsum hf₀
 
@@ -208,11 +235,12 @@ multiplicative on coprime arguments, and `‖f ·‖` is summable, then
 `∏' p : {p : ℕ | p.Prime}, ∑' e, f (p ^ e) = ∑' n, f n`.
 This is a version using convergence of finite partial products. -/
 theorem eulerProduct (hsum : Summable (‖f ·‖)) (hf₀ : f 0 = 0) :
-    Tendsto (fun n : ℕ ↦ ∏ p ∈ primesBelow n, ∑' e, f (p ^ e)) atTop (𝓝 (∑' n, f n)) := by
+    Tendsto (fun n : ℕ ↦ ∏ p ∈ primesBelow n, primeFactor f p (summable_prime_powers hsum))
+      atTop (𝓝 (tsum (fun n ↦ f n) (.unconditional ℕ) hsum.of_norm.hasUniqueSum)) := by
   have := (eulerProduct_hasProd_mulIndicator hf₁ hmul hsum hf₀).tendsto_prod_nat
-  let F : ℕ → R := fun p ↦ ∑' (e : ℕ), f (p ^ e)
+  let F : ℕ → R := fun p ↦ primeFactor f p (summable_prime_powers hsum)
   have H (n : ℕ) : ∏ i ∈ range n, Set.mulIndicator {p | Nat.Prime p} F i =
-                     ∏ p ∈ primesBelow n, ∑' (e : ℕ), f (p ^ e) :=
+                     ∏ p ∈ primesBelow n, F p :=
     prod_mulIndicator_eq_prod_filter (range n) (fun _ ↦ F) (fun _ ↦ {p | Nat.Prime p}) id
   simpa only [F, H]
 
@@ -223,7 +251,9 @@ If `f : ℕ → R`, where `R` is a complete normed commutative ring, `f 0 = 0`, 
 multiplicative on coprime arguments, and `‖f ·‖` is summable, then
 `∏' p : {p : ℕ | p.Prime}, ∑' e, f (p ^ e) = ∑' n, f n`. -/
 theorem eulerProduct_tprod (hsum : Summable (‖f ·‖)) (hf₀ : f 0 = 0) :
-    ∏' p : Primes, ∑' e, f (p ^ e) = ∑' n, f n :=
+    tprod (fun p : Primes ↦ primeFactor f p (summable_prime_powers hsum)) (.unconditional _)
+      (eulerProduct_hasProd hf₁ hmul hsum hf₀).hasUniqueProd =
+      tsum (fun n ↦ f n) (.unconditional ℕ) hsum.of_norm.hasUniqueSum :=
   (eulerProduct_hasProd hf₁ hmul hsum hf₀).tprod_eq
 
 end EulerProduct
@@ -242,7 +272,8 @@ complete normed commutative ring `R`: if `‖f ·‖` is summable, then
 This version is stated in terms of `HasProd`. -/
 nonrec theorem IsMultiplicative.eulerProduct_hasProd {f : ArithmeticFunction R}
     (hf : f.IsMultiplicative) (hsum : Summable (‖f ·‖)) :
-    HasProd (fun p : Primes ↦ ∑' e, f (p ^ e)) (∑' n, f n) :=
+    HasProd (fun p : Primes ↦ primeFactor f p (summable_prime_powers hsum))
+      (tsum (fun n ↦ f n) (.unconditional ℕ) hsum.of_norm.hasUniqueSum) :=
   eulerProduct_hasProd hf.1 hf.2 hsum f.map_zero
 
 open Filter in
@@ -252,7 +283,8 @@ complete normed commutative ring `R`: if `‖f ·‖` is summable, then
 This version is stated in the form of convergence of finite partial products. -/
 nonrec theorem IsMultiplicative.eulerProduct {f : ArithmeticFunction R} (hf : f.IsMultiplicative)
     (hsum : Summable (‖f ·‖)) :
-    Tendsto (fun n : ℕ ↦ ∏ p ∈ primesBelow n, ∑' e, f (p ^ e)) atTop (𝓝 (∑' n, f n)) :=
+    Tendsto (fun n : ℕ ↦ ∏ p ∈ primesBelow n, primeFactor f p (summable_prime_powers hsum))
+      atTop (𝓝 (tsum (fun n ↦ f n) (.unconditional ℕ) hsum.of_norm.hasUniqueSum)) :=
   eulerProduct hf.1 hf.2 hsum f.map_zero
 
 /-- The *Euler Product* for a multiplicative arithmetic function `f` with values in a
@@ -260,7 +292,9 @@ complete normed commutative ring `R`: if `‖f ·‖` is summable, then
 `∏' p : Nat.Primes, ∑' e, f (p ^ e) = ∑' n, f n`. -/
 nonrec theorem IsMultiplicative.eulerProduct_tprod {f : ArithmeticFunction R}
     (hf : f.IsMultiplicative) (hsum : Summable (‖f ·‖)) :
-    ∏' p : Primes, ∑' e, f (p ^ e) = ∑' n, f n :=
+    tprod (fun p : Primes ↦ primeFactor f p (summable_prime_powers hsum)) (.unconditional _)
+      (hf.eulerProduct_hasProd hsum).hasUniqueProd =
+      tsum (fun n ↦ f n) (.unconditional ℕ) hsum.of_norm.hasUniqueSum :=
   eulerProduct_tprod hf.1 hf.2 hsum f.map_zero
 
 end ArithmeticFunction
@@ -286,9 +320,10 @@ lemma one_sub_inv_eq_geometric_of_summable_norm {f : ℕ →*₀ F} {p : ℕ} (h
     (hsum : Summable fun x ↦ ‖f x‖) :
     Checked.inv (1 - f p) (isUnit_one_sub_of_norm_lt_one
       (Summable.norm_lt_one (f := f.toMonoidHom) hsum.of_norm hp.one_lt)) =
-        ∑' (e : ℕ), f (p ^ e) := by
+        primeFactor f p (summable_prime_powers hsum) := by
+  rw [primeFactor_eq hp]
   simp only [map_pow]
-  refine (tsum_geometric_of_norm_lt_one <| summable_geometric_iff_norm_lt_one.mp ?_).symm
+  refine (hasSum_geometric_of_norm_lt_one <| summable_geometric_iff_norm_lt_one.mp ?_).tsum_eq.symm
   refine Summable.of_norm ?_
   simpa only [Function.comp_def, map_pow]
     using hsum.comp_injective <| Nat.pow_right_injective hp.one_lt
@@ -304,19 +339,20 @@ lemma summable_and_hasSum_factoredNumbers_prod_filter_prime_geometric {f : ℕ �
         (∏ p : s.filter Nat.Prime, Checked.inv (1 - f p)
           (isUnit_one_sub_of_norm_lt_one (h (mem_filter.mp p.2).2))) := by
   have hmul {m n} (_ : Nat.Coprime m n) := f.map_mul m n
-  have H₁ :
-      (∏ p ∈ s with p.Prime, ∑' n : ℕ, f (p ^ n)) =
-        ∏ p : s.filter Nat.Prime, Checked.inv (1 - f p)
-          (isUnit_one_sub_of_norm_lt_one (h (mem_filter.mp p.2).2)) := by
-    rw [← prod_coe_sort]
-    refine prod_congr rfl fun p _ ↦ ?_
-    simp only [map_pow]
-    exact tsum_geometric_of_norm_lt_one <| h (mem_filter.mp p.2).2
   have H₂ : ∀ {p : ℕ}, p.Prime → Summable fun n ↦ ‖f (p ^ n)‖ := by
     intro p hp
     simp only [map_pow]
     refine Summable.of_nonneg_of_le (fun _ ↦ norm_nonneg _) (fun _ ↦ norm_pow_le ..) ?_
     exact summable_geometric_iff_norm_lt_one.mpr <| (norm_norm (f p)).symm ▸ h hp
+  have H₁ :
+      (∏ p ∈ s with p.Prime, primeFactor f p (fun hp ↦ (H₂ hp).of_norm)) =
+        ∏ p : s.filter Nat.Prime, Checked.inv (1 - f p)
+          (isUnit_one_sub_of_norm_lt_one (h (mem_filter.mp p.2).2)) := by
+    rw [← prod_coe_sort]
+    refine prod_congr rfl fun p _ ↦ ?_
+    rw [primeFactor_eq (mem_filter.mp p.2).2]
+    simp only [map_pow]
+    exact (hasSum_geometric_of_norm_lt_one <| h (mem_filter.mp p.2).2).tsum_eq
   exact H₁ ▸ summable_and_hasSum_factoredNumbers_prod_filter_prime_tsum f.map_one hmul H₂ s
 
 /-- A version of `EulerProduct.summable_and_hasSum_factoredNumbers_prod_filter_prime_geometric`
@@ -325,7 +361,8 @@ lemma prod_filter_prime_geometric_eq_tsum_factoredNumbers {f : ℕ →* F} (hsum
     (s : Finset ℕ) :
     (∏ p : s.filter Nat.Prime, Checked.inv (1 - f p)
       (isUnit_one_sub_of_norm_lt_one (hsum.norm_lt_one (mem_filter.mp p.2).2.one_lt))) =
-        ∑' m : factoredNumbers s, f m := by
+        tsum (fun m : factoredNumbers s ↦ f m) (.unconditional _)
+          (hsum.subtype _).hasUniqueSum := by
   refine (summable_and_hasSum_factoredNumbers_prod_filter_prime_geometric ?_ s).2.tsum_eq.symm
   exact fun {_} hp ↦ hsum.norm_lt_one hp.one_lt
 
@@ -347,7 +384,8 @@ in terms of the value of the series. -/
 lemma prod_primesBelow_geometric_eq_tsum_smoothNumbers {f : ℕ →* F} (hsum : Summable f) (N : ℕ) :
     (∏ p : N.primesBelow, Checked.inv (1 - f p)
       (isUnit_one_sub_of_norm_lt_one (hsum.norm_lt_one (mem_filter.mp p.2).2.one_lt))) =
-        ∑' m : N.smoothNumbers, f m := by
+        tsum (fun m : N.smoothNumbers ↦ f m) (.unconditional _)
+          (hsum.subtype _).hasUniqueSum := by
   rw [smoothNumbers_eq_factoredNumbers]
   exact prod_filter_prime_geometric_eq_tsum_factoredNumbers hsum (range N)
 
@@ -360,13 +398,13 @@ theorem eulerProduct_completely_multiplicative_hasProd {f : ℕ →*₀ F} (hsum
     HasProd (fun p : Primes ↦ Checked.inv (1 - f p)
       (isUnit_one_sub_of_norm_lt_one
         (Summable.norm_lt_one (f := f.toMonoidHom) hsum.of_norm p.2.one_lt)))
-      (∑' n, f n) := by
+      (tsum (fun n ↦ f n) (.unconditional ℕ) hsum.of_norm.hasUniqueSum) := by
   have H : (fun p : Primes ↦ Checked.inv (1 - f p)
       (isUnit_one_sub_of_norm_lt_one
         (Summable.norm_lt_one (f := f.toMonoidHom) hsum.of_norm p.2.one_lt))) =
-        fun p : Primes ↦ ∑' (e : ℕ), f (p ^ e) :=
+        fun p : Primes ↦ primeFactor f p (summable_prime_powers hsum) :=
     funext <| fun p ↦ one_sub_inv_eq_geometric_of_summable_norm p.prop hsum
-  simpa only [map_pow, H]
+  simpa only [H]
     using eulerProduct_hasProd f.map_one (fun {m n} _ ↦ f.map_mul m n) hsum f.map_zero
 
 /-- The *Euler Product* for completely multiplicative functions.
@@ -374,9 +412,11 @@ theorem eulerProduct_completely_multiplicative_hasProd {f : ℕ →*₀ F} (hsum
 If `f : ℕ →*₀ F`, where `F` is a complete normed field and `‖f ·‖` is summable, then
 `∏' p : Nat.Primes, (1 - f p)⁻¹ = ∑' n, f n`. -/
 theorem eulerProduct_completely_multiplicative_tprod {f : ℕ →*₀ F} (hsum : Summable (‖f ·‖)) :
-    (∏' p : Primes, Checked.inv (1 - f p)
+    tprod (fun p : Primes ↦ Checked.inv (1 - f p)
       (isUnit_one_sub_of_norm_lt_one
-        (Summable.norm_lt_one (f := f.toMonoidHom) hsum.of_norm p.2.one_lt))) = ∑' n, f n :=
+        (Summable.norm_lt_one (f := f.toMonoidHom) hsum.of_norm p.2.one_lt))) (.unconditional _)
+      (eulerProduct_completely_multiplicative_hasProd hsum).hasUniqueProd =
+      tsum (fun n ↦ f n) (.unconditional ℕ) hsum.of_norm.hasUniqueSum :=
   (eulerProduct_completely_multiplicative_hasProd hsum).tprod_eq
 
 open Filter in
@@ -389,11 +429,12 @@ theorem eulerProduct_completely_multiplicative {f : ℕ →*₀ F} (hsum : Summa
     Tendsto (fun n : ℕ ↦ ∏ p : primesBelow n, Checked.inv (1 - f p)
       (isUnit_one_sub_of_norm_lt_one
         (Summable.norm_lt_one (f := f.toMonoidHom) hsum.of_norm (mem_filter.mp p.2).2.one_lt)))
-      atTop (𝓝 (∑' n, f n)) := by
+      atTop (𝓝 (tsum (fun n ↦ f n) (.unconditional ℕ) hsum.of_norm.hasUniqueSum)) := by
   have hmul {m n} (_ : Nat.Coprime m n) := f.map_mul m n
   have := (eulerProduct_hasProd_mulIndicator f.map_one hmul hsum f.map_zero).tendsto_prod_nat
   have H (n : ℕ) :
-      (∏ p ∈ range n, {p | Nat.Prime p}.mulIndicator (fun p ↦ ∑' e : ℕ, f (p ^ e)) p) =
+      (∏ p ∈ range n, {p | Nat.Prime p}.mulIndicator
+          (fun p ↦ primeFactor f p (summable_prime_powers hsum)) p) =
         ∏ p : primesBelow n, Checked.inv (1 - f p)
           (isUnit_one_sub_of_norm_lt_one
             (Summable.norm_lt_one (f := f.toMonoidHom) hsum.of_norm
@@ -416,32 +457,46 @@ open Nat.Primes
 variable {α : Type*} [CommGroup α] [UniformSpace α] [IsUniformGroup α] [CompleteSpace α] [T0Space α]
 variable {f : ℕ → α}
 
+omit [T0Space α] in
+@[to_additive summable_primes_pow]
+lemma multipliable_primes_pow (hf : Multipliable fun n : {n // IsPrimePow n} ↦ f n.1) :
+    Multipliable (fun p : Nat.Primes × ℕ ↦ f ((p.1 : ℕ) ^ (p.2 + 1))) :=
+  hf.comp_injective prodNatEquiv.injective
+
 @[to_additive tsum_primes_pow_eq]
 theorem tprod_primes_pow_eq (hf : Multipliable fun n : {n // IsPrimePow n} ↦ f n.1) :
-    ∏' (p : Nat.Primes) (n : ℕ), f (p ^ (n + 1)) = ∏' n : {n : ℕ // IsPrimePow n}, f n := calc
-  _ = ∏' p : Nat.Primes × ℕ, f (prodNatEquiv p) := by
-    simpa using (hf.comp_injective prodNatEquiv.injective).tprod_prod.symm
-  _ = _ := by rw [← Equiv.tprod_eq prodNatEquiv]
+    tprod _ _ (multipliable_primes_pow hf).prod.hasUniqueProd =
+      ∏' n : {n : ℕ // IsPrimePow n}, f n :=
+  (multipliable_primes_pow hf).tprod_prod.symm.trans
+    (prodNatEquiv.tprod_eq (fun n ↦ f n.val) (hf := hf.hasUniqueProd))
 
 @[to_additive tsum_eq_tsum_primes_of_support_subset_prime_powers]
 lemma tprod_eq_tprod_primes_of_mulSupport_subset_prime_powers
     (hfm : Multipliable f) (hf : Function.mulSupport f ⊆ {n | IsPrimePow n}) :
-    ∏' n : ℕ, f n = ∏' (p : Nat.Primes) (k : ℕ), f (p ^ (k + 1)) := by
+    ∏' n : ℕ, f n =
+      tprod _ _ (multipliable_primes_pow (hfm.subtype {n | IsPrimePow n})).prod.hasUniqueProd := by
   rw [tprod_primes_pow_eq (hfm.subtype _)]
   exact (tprod_subtype_eq_of_mulSupport_subset hf).symm
+
+omit [T0Space α] in
+@[to_additive summable_primes_pow_add_two]
+lemma multipliable_primes_pow_add_two (hfm : Multipliable f) :
+    Multipliable (fun p : Nat.Primes × ℕ ↦ f ((p.1 : ℕ) ^ (p.2 + 2))) := by
+  refine hfm.comp_injective ?_
+  exact Subtype.val_injective.comp prodNatEquiv.injective |>.comp <|
+    Function.Injective.prodMap (fun ⦃_ _⦄ ↦ id) <| add_left_injective 1
 
 @[to_additive tsum_eq_tsum_primes_add_tsum_primes_of_support_subset_prime_powers]
 lemma tprod_eq_tprod_primes_mul_tprod_primes_of_mulSupport_subset_prime_powers
     (hfm : Multipliable f) (hf : Function.mulSupport f ⊆ {n | IsPrimePow n}) :
-    ∏' n : ℕ, f n = (∏' p : Nat.Primes, f p) * ∏' (p : Nat.Primes) (k : ℕ), f (p ^ (k + 2)) := by
+    ∏' n : ℕ, f n = tprod (fun p : Nat.Primes ↦ f p) (.unconditional _)
+      (hfm.subtype Nat.Prime).hasUniqueProd *
+      tprod _ _ (multipliable_primes_pow_add_two hfm).prod.hasUniqueProd := by
+  have hpr : Multipliable (fun p : Nat.Primes ↦ f p) := hfm.subtype Nat.Prime
   rw [tprod_eq_tprod_primes_of_mulSupport_subset_prime_powers hfm hf]
-  have hfs' (p : Nat.Primes) : Multipliable fun k ↦ f (p ^ (k + 1)) :=
-    hfm.comp_injective <| (strictMono_nat_of_lt_succ
-      (pow_lt_pow_right₀ p.prop.one_lt <| lt_add_one <| · + 1)).injective
-  simp only [(hfs' _).tprod_eq_zero_mul, zero_add, pow_one]
-  apply (Multipliable.subtype hfm _).tprod_mul
-  refine (hfm.comp_injective ?_).prod (f := fun (pk : Nat.Primes × ℕ) ↦ f (pk.1 ^ (pk.2 + 2)))
-  exact Subtype.val_injective.comp prodNatEquiv.injective |>.comp <|
-    Function.Injective.prodMap (fun ⦃_ _⦄ ↦ id) <| add_left_injective 1
+  refine Eq.trans ?_ (hpr.tprod_mul (multipliable_primes_pow_add_two hfm).prod)
+  refine tprod_congr fun p ↦ ?_
+  have h := (multipliable_primes_pow (hfm.subtype {n | IsPrimePow n})).prod_factor p
+  simpa only [zero_add, pow_one, Function.comp_apply] using h.tprod_eq_zero_mul
 
 end PrimePow

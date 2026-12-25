@@ -314,8 +314,8 @@ theorem coeff_subst (ha : HasSubst a) (f : MvPowerSeries σ R) (e : τ →₀ �
   let : UniformSpace R := ⊥
   let : UniformSpace S := ⊥
   have := ((hasSum_aeval ha.hasEval f).map (coeff e) (continuous_coeff S e))
-  simp [← coe_substAlgHom ha, substAlgHom, ← this.tsum_eq,
-    tsum_eq_finsum (coeff_subst_finite ha f e)]
+  rw [← coe_substAlgHom ha]
+  exact this.unique ((hasFinSum_iff (coeff_subst_finite ha f e)).mpr rfl).hasSum
 
 theorem constantCoeff_subst (ha : HasSubst a) (f : MvPowerSeries σ R) :
     constantCoeff (subst a f) =
@@ -782,14 +782,17 @@ section
 variable {x : ℕ → MvPowerSeries σ R}
   [UniformSpace R] [DiscreteUniformity R] [UniformSpace S] [DiscreteUniformity S]
 
-lemma subst_tsum (hx : Summable x) (ha : HasSubst a) :
-    (∑' i, x i).subst a = ∑' i, ((x i).subst a) := by
-  rw [← coe_substAlgHom ha, substAlgHom_eq_aeval ha, hx.map_tsum _ <| continuous_aeval _]
-
 lemma summable_subst (hx : Summable x) (ha : HasSubst a) :
     Summable fun i => (x i).subst a := by
   rw [← coe_substAlgHom ha, substAlgHom_eq_aeval ha]
   exact hx.map _ <| continuous_aeval ha.hasEval
+
+lemma subst_tsum (hx : Summable x) (ha : HasSubst a) :
+    (∑' i, x i).subst a = tsum _ _ (summable_subst hx ha).hasUniqueSum := by
+  symm
+  apply HasUniqueSum.tsum_eq
+  rw [← coe_substAlgHom ha, substAlgHom_eq_aeval ha]
+  exact hx.hasSum.map _ (continuous_aeval ha.hasEval)
 
 end
 

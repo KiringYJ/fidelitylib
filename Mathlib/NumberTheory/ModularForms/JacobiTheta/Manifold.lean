@@ -25,5 +25,12 @@ public section
 
 open scoped UpperHalfPlane Manifold
 
-theorem mdifferentiable_jacobiTheta : MDiff (jacobiTheta ∘ (↑) : ℍ → ℂ) :=
-  fun τ => (differentiableAt_jacobiTheta τ.2).mdifferentiableAt.comp τ τ.mdifferentiable_coe
+theorem mdifferentiable_jacobiTheta : MDiff jacobiTheta := by
+  obtain ⟨F, hF⟩ := exists_jacobiTheta₂_representative
+  have he : jacobiTheta = (fun w ↦ F (0, w)) ∘ (fun z : ℍ ↦ (z : ℂ)) :=
+    funext fun z ↦ (hF (0, z) z.2).symm
+  rw [he]
+  intro τ
+  have hd := differentiableAt_jacobiTheta₂_snd 0 τ.2 (G := fun w ↦ F (0, w))
+    (fun w hw ↦ hF (0, w) hw)
+  exact hd.mdifferentiableAt.comp τ τ.mdifferentiable_coe

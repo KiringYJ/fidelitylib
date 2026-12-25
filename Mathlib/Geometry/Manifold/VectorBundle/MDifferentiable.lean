@@ -566,7 +566,9 @@ Version at a point within a set. -/
 lemma MDifferentiableWithinAt.sum_section_of_locallyFinite
     (ht : LocallyFinite fun i ↦ {x : B | t i x ≠ 0})
     (ht' : ∀ i, MDiffAt[u] (T% (t i ·)) x₀) :
-    MDiffAt[u] (T% (fun x ↦ ∑' i, (t i x))) x₀ := by
+    MDiffAt[u] (T% (fun x ↦ tsum (fun i ↦ t i x) (.unconditional ι) (by
+      have := FiberBundle.t2Space F E x
+      exact (summable_of_hasFiniteSupport (ht.point_finite x)).hasUniqueSum))) x₀ := by
   obtain ⟨u', hu', hfin⟩ := ht x₀
   -- All sections `t i` but a finite set `s` vanish near `x₀`: choose a neighbourhood `u` of `x₀`
   -- and a finite set `s` of sections which don't vanish.
@@ -591,7 +593,9 @@ if each section is. -/
 lemma MDifferentiableAt.sum_section_of_locallyFinite
     (ht : LocallyFinite fun i ↦ {x : B | t i x ≠ 0})
     (ht' : ∀ i, MDiffAt (T% (t i ·)) x₀) :
-    MDiffAt (T% (fun x ↦ ∑' i, (t i x))) x₀ := by
+    MDiffAt (T% (fun x ↦ tsum (fun i ↦ t i x) (.unconditional ι) (by
+      have := FiberBundle.t2Space F E x
+      exact (summable_of_hasFiniteSupport (ht.point_finite x)).hasUniqueSum))) x₀ := by
   simp_rw [← mdifferentiableWithinAt_univ] at ht' ⊢
   exact .sum_section_of_locallyFinite ht ht'
 
@@ -600,13 +604,17 @@ if each section is. -/
 lemma MDifferentiableOn.sum_section_of_locallyFinite
     (ht : LocallyFinite fun i ↦ {x : B | t i x ≠ 0})
     (ht' : ∀ i, MDiff[u] (T% (t i ·))) :
-    MDiff[u] (T% (fun x ↦ ∑' i, (t i x))) :=
+    MDiff[u] (T% (fun x ↦ tsum (fun i ↦ t i x) (.unconditional ι) (by
+      have := FiberBundle.t2Space F E x
+      exact (summable_of_hasFiniteSupport (ht.point_finite x)).hasUniqueSum))) :=
   fun x hx ↦ .sum_section_of_locallyFinite ht (ht' · x hx)
 
 /-- The sum of a locally finite collection of sections is differentiable if each section is. -/
 lemma MDifferentiable.sum_section_of_locallyFinite (ht : LocallyFinite fun i ↦ {x : B | t i x ≠ 0})
     (ht' : ∀ i, MDiff (T% (t i ·))) :
-    MDiff (T% (fun x ↦ ∑' i, (t i x))) :=
+    MDiff (T% (fun x ↦ tsum (fun i ↦ t i x) (.unconditional ι) (by
+      have := FiberBundle.t2Space F E x
+      exact (summable_of_hasFiniteSupport (ht.point_finite x)).hasUniqueSum))) :=
   fun x ↦ .sum_section_of_locallyFinite ht fun i ↦ ht' i x
 
 lemma MDifferentiableWithinAt.finsum_section_of_locallyFinite

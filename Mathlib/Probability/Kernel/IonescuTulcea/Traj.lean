@@ -519,7 +519,7 @@ theorem measurable_trajFun (a : ℕ) : Measurable (trajFun κ a) := by
   · have := isProbabilityMeasure_trajFun κ a
     simpa [measure_compl mt (measure_ne_top _ _)] using
       (measurable_const (a := (1 : ℝ≥0∞))).ennreal_monus ht
-  · simpa [measure_iUnion disf mf] using Measurable.tsum hf
+  · simpa [measure_iUnion disf mf] using Measurable.tsum (L := .unconditional _) hf
 
 /-- *Ionescu-Tulcea Theorem* : Given a family of kernels `κ n` taking variables in `Iic n` with
 value in `X (n + 1)`, the kernel `traj κ a` takes a variable `x` depending on the

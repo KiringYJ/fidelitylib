@@ -64,9 +64,10 @@ section kernel_defs
 /-- Even Hurwitz zeta kernel (function whose Mellin transform will be the even part of the
 completed Hurwitz zeta function). See `evenKernel_def` for the defining formula, and
 `hasSum_int_evenKernel` for an expression as a sum over `ℤ`. -/
-@[irreducible] def evenKernel (a : UnitAddCircle) (x : ℝ) : ℝ :=
+@[irreducible] def evenKernel (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) : ℝ :=
   (show Function.Periodic
-    (fun ξ : ℝ ↦ rexp (-π * ξ ^ 2 * x) * re (jacobiTheta₂ (ξ * I * x) (I * x))) 1 by
+    (fun ξ : ℝ ↦ rexp (-π * ξ ^ 2 * x) * re
+      (jacobiTheta₂ (ξ * I * x) (I * x) (by simpa using hx))) 1 by
       intro ξ
       simp only [ofReal_add, ofReal_one, add_mul, one_mul, jacobiTheta₂_add_left']
       have : cexp (-↑π * I * ((I * ↑x) + 2 * (↑ξ * I * ↑x))) = rexp (π * (x + 2 * ξ * x)) := by
@@ -76,64 +77,68 @@ completed Hurwitz zeta function). See `evenKernel_def` for the defining formula,
       congr
       ring).lift a
 
-lemma evenKernel_def (a x : ℝ) :
-    ↑(evenKernel ↑a x) = cexp (-π * a ^ 2 * x) * jacobiTheta₂ (a * I * x) (I * x) := by
+lemma evenKernel_def (a x : ℝ) (hx : 0 < x) :
+    ↑(evenKernel ↑a x hx) = cexp (-π * a ^ 2 * x) *
+      jacobiTheta₂ (a * I * x) (I * x) (by simpa using hx) := by
   simp [evenKernel, re_eq_add_conj, jacobiTheta₂_conj, ← mul_two,
     mul_div_cancel_right₀ _ (hb := (two_ne_zero' ℂ).isUnit)]
 
-/-- For `x ≤ 0` the defining sum diverges, so the kernel is 0. -/
-lemma evenKernel_undef (a : UnitAddCircle) {x : ℝ} (hx : x ≤ 0) : evenKernel a x = 0 := by
-  induction a using QuotientAddGroup.induction_on with
-  | H a' => simp [← ofReal_inj, evenKernel_def, jacobiTheta₂_undef _ (by simpa : (I * ↑x).im ≤ 0)]
-
 /-- Cosine Hurwitz zeta kernel. See `cosKernel_def` for the defining formula, and
 `hasSum_int_cosKernel` for expression as a sum. -/
-@[irreducible] def cosKernel (a : UnitAddCircle) (x : ℝ) : ℝ :=
-  (show Function.Periodic (fun ξ : ℝ ↦ re (jacobiTheta₂ ξ (I * x))) 1 by
+@[irreducible] def cosKernel (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) : ℝ :=
+  (show Function.Periodic (fun ξ : ℝ ↦ re (jacobiTheta₂ ξ (I * x) (by simpa using hx))) 1 by
     intro ξ; simp [jacobiTheta₂_add_left]).lift a
 
-lemma cosKernel_def (a x : ℝ) : ↑(cosKernel ↑a x) = jacobiTheta₂ a (I * x) := by
+lemma cosKernel_def (a x : ℝ) (hx : 0 < x) :
+    ↑(cosKernel ↑a x hx) = jacobiTheta₂ a (I * x) (by simpa using hx) := by
   simp [cosKernel, re_eq_add_conj, jacobiTheta₂_conj, ← mul_two,
     mul_div_cancel_right₀ _ (hb := (two_ne_zero' ℂ).isUnit)]
 
-lemma cosKernel_undef (a : UnitAddCircle) {x : ℝ} (hx : x ≤ 0) : cosKernel a x = 0 := by
-  induction a using QuotientAddGroup.induction_on with
-  | H => simp [← ofReal_inj, cosKernel_def, jacobiTheta₂_undef _ (by simpa : (I * ↑x).im ≤ 0)]
-
 /-- For `a = 0`, both kernels agree. -/
 lemma evenKernel_eq_cosKernel_of_zero : evenKernel 0 = cosKernel 0 := by
-  ext1 x
+  funext x hx
   simp [← QuotientAddGroup.mk_zero, ← ofReal_inj, evenKernel_def, cosKernel_def]
 
 @[simp]
-lemma evenKernel_neg (a : UnitAddCircle) (x : ℝ) : evenKernel (-a) x = evenKernel a x := by
+lemma evenKernel_neg (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) :
+    evenKernel (-a) x hx = evenKernel a x hx := by
   induction a using QuotientAddGroup.induction_on with
   | H => simp [← QuotientAddGroup.mk_neg, ← ofReal_inj, evenKernel_def, jacobiTheta₂_neg_left]
 
 @[simp]
-lemma cosKernel_neg (a : UnitAddCircle) (x : ℝ) : cosKernel (-a) x = cosKernel a x := by
+lemma cosKernel_neg (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) :
+    cosKernel (-a) x hx = cosKernel a x hx := by
   induction a using QuotientAddGroup.induction_on with
   | H => simp [← QuotientAddGroup.mk_neg, ← ofReal_inj, cosKernel_def]
 
-lemma continuousOn_evenKernel (a : UnitAddCircle) : ContinuousOn (evenKernel a) (Ioi 0) := by
-  induction a using QuotientAddGroup.induction_on with | H a' =>
-  apply continuous_re.comp_continuousOn (f := fun x ↦ (evenKernel a' x : ℂ))
-  simp only [evenKernel_def]
-  refine continuousOn_of_forall_continuousAt (fun x hx ↦ .mul (by fun_prop) ?_)
-  exact (continuousAt_jacobiTheta₂ (a' * I * x) <| by simpa).comp
-    (f := fun u : ℝ ↦ (a' * I * u, I * u)) (by fun_prop)
+lemma continuousOn_evenKernel (a : UnitAddCircle) {F : ℝ → ℝ}
+    (hF : ∀ x, ∀ hx : 0 < x, F x = evenKernel a x hx) : ContinuousOn F (Ioi 0) := by
+  induction a using QuotientAddGroup.induction_on with | H a =>
+  obtain ⟨G, hG⟩ := exists_jacobiTheta₂_representative
+  have h : ContinuousOn (fun x : ℝ ↦ cexp (-π * a ^ 2 * x) * G (a * I * x, I * x))
+      (Ioi 0) := by
+    refine continuousOn_of_forall_continuousAt fun x hx ↦ .mul (by fun_prop) ?_
+    exact (continuousAt_jacobiTheta₂ (a * I * x) (τ := I * x) (by simpa using hx) hG).comp
+      (f := fun u : ℝ ↦ (a * I * u, I * u)) (by fun_prop)
+  refine (continuous_re.comp_continuousOn h).congr fun x hx ↦ ?_
+  rw [hF x hx, Function.comp_apply, hG (a * I * x, I * x) (by simpa using hx)]
+  exact congrArg Complex.re (evenKernel_def a x hx)
 
-lemma continuousOn_cosKernel (a : UnitAddCircle) : ContinuousOn (cosKernel a) (Ioi 0) := by
-  induction a using QuotientAddGroup.induction_on with | H a' =>
-  apply continuous_re.comp_continuousOn (f := fun x ↦ (cosKernel a' x : ℂ))
-  simp only [cosKernel_def]
-  refine continuousOn_of_forall_continuousAt (fun x hx ↦ ?_)
-  exact (continuousAt_jacobiTheta₂ a' <| by simpa).comp
-    (f := fun u : ℝ ↦ ((a' : ℂ), I * u)) (by fun_prop)
+lemma continuousOn_cosKernel (a : UnitAddCircle) {F : ℝ → ℝ}
+    (hF : ∀ x, ∀ hx : 0 < x, F x = cosKernel a x hx) : ContinuousOn F (Ioi 0) := by
+  induction a using QuotientAddGroup.induction_on with | H a =>
+  obtain ⟨G, hG⟩ := exists_jacobiTheta₂_representative
+  have h : ContinuousOn (fun x : ℝ ↦ G (a, I * x)) (Ioi 0) := by
+    refine continuousOn_of_forall_continuousAt fun x hx ↦ ?_
+    exact (continuousAt_jacobiTheta₂ a (τ := I * x) (by simpa using hx) hG).comp
+      (f := fun u : ℝ ↦ ((a : ℂ), I * u)) (by fun_prop)
+  refine (continuous_re.comp_continuousOn h).congr fun x hx ↦ ?_
+  rw [hF x hx, Function.comp_apply, hG (a, I * x) (by simpa using hx)]
+  exact congrArg Complex.re (cosKernel_def a x hx)
 
 lemma evenKernel_functional_equation (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) :
-    evenKernel a x = Checked.div 1 (x ^ (1 / 2 : ℝ))
-      (Real.rpow_ne_zero_of_pos hx _).isUnit * cosKernel a (1 / x) := by
+    evenKernel a x hx = Checked.div 1 (x ^ (1 / 2 : ℝ))
+      (Real.rpow_ne_zero_of_pos hx _).isUnit * cosKernel a (1 / x) (one_div_pos.mpr hx) := by
   induction a using QuotientAddGroup.induction_on with | H a =>
   have hx' : I * x ≠ 0 := mul_ne_zero I_ne_zero (ofReal_ne_zero.mpr hx.ne')
   have hbase : IsUnit (-I * (I * x)) := (mul_ne_zero (neg_ne_zero.mpr I_ne_zero) hx').isUnit
@@ -155,8 +160,9 @@ lemma evenKernel_functional_equation (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) 
     ring
   rw [← ofReal_inj, ofReal_mul, evenKernel_def, cosKernel_def,
     jacobiTheta₂_functional_equation _ _ (by rw [I_mul_im, ofReal_re]; exact hx),
-    h1, h2, h3, h4, ← mul_assoc, mul_comm (cexp _), mul_assoc _ (cexp _) (cexp _),
+    h2, h3, h4, ← mul_assoc, mul_comm (cexp _), mul_assoc _ (cexp _) (cexp _),
     ← Complex.exp_add, neg_add_cancel, Complex.exp_zero, mul_one, ofReal_div, ofReal_one]
+  simp only [h1]
 
 end kernel_defs
 
@@ -167,7 +173,7 @@ section asymp
 -/
 
 lemma hasSum_int_evenKernel (a : ℝ) {t : ℝ} (ht : 0 < t) :
-    HasSum (fun n : ℤ ↦ rexp (-π * (n + a) ^ 2 * t)) (evenKernel a t) := by
+    HasSum (fun n : ℤ ↦ rexp (-π * (n + a) ^ 2 * t)) (evenKernel a t ht) := by
   rw [← hasSum_ofReal, evenKernel_def]
   have (n : ℤ) : cexp (-(π * (n + a) ^ 2 * t)) = cexp (-(π * a ^ 2 * t)) *
       jacobiTheta₂_term n (a * I * t) (I * t) := by
@@ -176,7 +182,7 @@ lemma hasSum_int_evenKernel (a : ℝ) {t : ℝ} (ht : 0 < t) :
   simpa [this] using (hasSum_jacobiTheta₂_term _ (by simpa)).mul_left _
 
 lemma hasSum_int_cosKernel (a : ℝ) {t : ℝ} (ht : 0 < t) :
-    HasSum (fun n : ℤ ↦ cexp (2 * π * I * a * n) * rexp (-π * n ^ 2 * t)) ↑(cosKernel a t) := by
+    HasSum (fun n : ℤ ↦ cexp (2 * π * I * a * n) * rexp (-π * n ^ 2 * t)) ↑(cosKernel a t ht) := by
   rw [cosKernel_def a t]
   have (n : ℤ) : cexp (2 * π * I * a * n) * cexp (-(π * n ^ 2 * t)) =
       jacobiTheta₂_term n a (I * ↑t) := by
@@ -188,7 +194,7 @@ lemma hasSum_int_cosKernel (a : ℝ) {t : ℝ} (ht : 0 < t) :
 /-- Modified version of `hasSum_int_evenKernel` omitting the constant term at `∞`. -/
 lemma hasSum_int_evenKernel₀ (a : ℝ) {t : ℝ} (ht : 0 < t) :
     HasSum (fun n : ℤ ↦ if n + a = 0 then 0 else rexp (-π * (n + a) ^ 2 * t))
-    (evenKernel a t - if (a : UnitAddCircle) = 0 then 1 else 0) := by
+    (evenKernel a t ht - if (a : UnitAddCircle) = 0 then 1 else 0) := by
   have := Classical.propDecidable -- speed up instance search for `if / then / else`
   simp_rw [AddCircle.coe_eq_zero_iff, zsmul_one]
   split_ifs with h
@@ -202,12 +208,12 @@ lemma hasSum_int_evenKernel₀ (a : ℝ) {t : ℝ} (ht : 0 < t) :
 
 lemma hasSum_int_cosKernel₀ (a : ℝ) {t : ℝ} (ht : 0 < t) :
     HasSum (fun n : ℤ ↦ if n = 0 then 0 else cexp (2 * π * I * a * n) * rexp (-π * n ^ 2 * t))
-    (↑(cosKernel a t) - 1) := by
+    (↑(cosKernel a t ht) - 1) := by
   simpa using hasSum_ite_sub_hasSum (hasSum_int_cosKernel a ht) 0
 
 lemma hasSum_nat_cosKernel₀ (a : ℝ) {t : ℝ} (ht : 0 < t) :
     HasSum (fun n : ℕ ↦ 2 * Real.cos (2 * π * a * (n + 1)) * rexp (-π * (n + 1) ^ 2 * t))
-    (cosKernel a t - 1) := by
+    (cosKernel a t ht - 1) := by
   rw [← hasSum_ofReal, ofReal_sub, ofReal_one]
   have := (hasSum_int_cosKernel a ht).nat_add_neg
   rw [← hasSum_nat_add_iff' 1] at this
@@ -226,24 +232,31 @@ lemma hasSum_nat_cosKernel₀ (a : ℝ) {t : ℝ} (ht : 0 < t) :
 
 /-- The function `evenKernel a - L` has exponential decay at `+∞`, where `L = 1` if
 `a = 0` and `L = 0` otherwise. -/
-lemma isBigO_atTop_evenKernel_sub (a : UnitAddCircle) : ∃ p : ℝ, 0 < p ∧
-    (evenKernel a · - (if a = 0 then 1 else 0)) =O[atTop] (rexp <| -p * ·) := by
+lemma isBigO_atTop_evenKernel_sub (a : UnitAddCircle) {F : ℝ → ℝ}
+    (hF : ∀ t, ∀ ht : 0 < t, F t = evenKernel a t ht) : ∃ p : ℝ, 0 < p ∧
+    (F · - (if a = 0 then 1 else 0)) =O[atTop] (rexp <| -p * ·) := by
   induction a using QuotientAddGroup.induction_on with | H b =>
-  obtain ⟨p, hp, hp'⟩ := HurwitzKernelBounds.isBigO_atTop_F_int_zero_sub b
+  obtain ⟨G, hG⟩ := HurwitzKernelBounds.exists_F_int 0 b
+  obtain ⟨p, hp, hp'⟩ := HurwitzKernelBounds.isBigO_atTop_F_int_zero_sub b hG
   refine ⟨p, hp, (EventuallyEq.isBigO ?_).trans hp'⟩
   filter_upwards [eventually_gt_atTop 0] with t h
+  rw [hF t h, hG t h]
   simp [← (hasSum_int_evenKernel b h).tsum_eq, HurwitzKernelBounds.F_int, HurwitzKernelBounds.f_int]
 
 /-- The function `cosKernel a - 1` has exponential decay at `+∞`, for any `a`. -/
-lemma isBigO_atTop_cosKernel_sub (a : UnitAddCircle) :
-    ∃ p, 0 < p ∧ IsBigO atTop (cosKernel a · - 1) (fun x ↦ Real.exp (-p * x)) := by
+lemma isBigO_atTop_cosKernel_sub (a : UnitAddCircle) {F : ℝ → ℝ}
+    (hF : ∀ t, ∀ ht : 0 < t, F t = cosKernel a t ht) :
+    ∃ p, 0 < p ∧ IsBigO atTop (F · - 1) (fun x ↦ Real.exp (-p * x)) := by
   induction a using QuotientAddGroup.induction_on with | H a =>
-  obtain ⟨p, hp, hp'⟩ := HurwitzKernelBounds.isBigO_atTop_F_nat_zero_sub zero_le_one
+  obtain ⟨G, hG⟩ := HurwitzKernelBounds.exists_F_nat 0 1
+  obtain ⟨p, hp, hp'⟩ := HurwitzKernelBounds.isBigO_atTop_F_nat_zero_sub zero_le_one hG
   refine ⟨p, hp, (Eventually.isBigO ?_).trans (hp'.const_mul_left 2)⟩
   filter_upwards [eventually_gt_atTop 0] with t ht
+  rw [hF t ht, hG t ht]
   simp only [eq_false_intro one_ne_zero, ite_false, sub_zero,
     ← (hasSum_nat_cosKernel₀ a ht).tsum_eq, HurwitzKernelBounds.F_nat]
-  apply tsum_of_norm_bounded ((HurwitzKernelBounds.summable_f_nat 0 1 ht).hasSum.mul_left 2)
+  apply tsum_of_norm_bounded (hf := (hasSum_nat_cosKernel₀ a ht).hasUniqueSum)
+    ((HurwitzKernelBounds.summable_f_nat 0 1 ht).hasSum.mul_left 2)
   intro n
   rw [norm_mul, norm_mul, norm_two, mul_assoc, mul_le_mul_iff_of_pos_left two_pos,
     norm_of_nonneg (exp_pos _).le, HurwitzKernelBounds.f_nat, pow_zero, one_mul, Real.norm_eq_abs]
@@ -256,13 +269,18 @@ section FEPair
 ## Construction of an FE-pair
 -/
 
-/-- A `WeakFEPair` structure with `f = evenKernel a` and `g = cosKernel a`. -/
+/-- The functional equation and Mellin transforms use only positive arguments. The
+ambient functions are extended by zero solely for the `WeakFEPair` fields on `ℝ`.
+See `WeakFEPair.withFunctions` and `WeakFEPair.withFunctions_Λ` for independence of these
+extensions. -/
 def hurwitzEvenFEPair (a : UnitAddCircle) : WeakFEPair ℂ where
-  f := ofReal ∘ evenKernel a
-  g := ofReal ∘ cosKernel a
-  hf_int := (continuous_ofReal.comp_continuousOn (continuousOn_evenKernel a)).locallyIntegrableOn
+  f := ofReal ∘ (fun t : ℝ ↦ if ht : 0 < t then evenKernel a t ht else 0)
+  g := ofReal ∘ (fun t : ℝ ↦ if ht : 0 < t then cosKernel a t ht else 0)
+  hf_int := (continuous_ofReal.comp_continuousOn (continuousOn_evenKernel a
+    (fun _ ht ↦ dite_eq_left ht))).locallyIntegrableOn
     measurableSet_Ioi
-  hg_int := (continuous_ofReal.comp_continuousOn (continuousOn_cosKernel a)).locallyIntegrableOn
+  hg_int := (continuous_ofReal.comp_continuousOn (continuousOn_cosKernel a
+    (fun _ ht ↦ dite_eq_left ht))).locallyIntegrableOn
     measurableSet_Ioi
   k := 1 / 2
   hk := one_half_pos
@@ -271,6 +289,7 @@ def hurwitzEvenFEPair (a : UnitAddCircle) : WeakFEPair ℂ where
   f₀ := if a = 0 then 1 else 0
   hf_top r := by
     let ⟨v, hv, hv'⟩ := isBigO_atTop_evenKernel_sub a
+      (F := (fun t : ℝ ↦ if ht : 0 < t then evenKernel a t ht else 0)) (fun _ ht ↦ dite_eq_left ht)
     rw [← isBigO_norm_left] at hv' ⊢
     conv at hv' =>
       enter [2, x]; rw [← norm_real, ofReal_sub, apply_ite ((↑) : ℝ → ℂ), ofReal_one, ofReal_zero]
@@ -278,11 +297,29 @@ def hurwitzEvenFEPair (a : UnitAddCircle) : WeakFEPair ℂ where
   g₀ := 1
   hg_top r := by
     obtain ⟨p, hp, hp'⟩ := isBigO_atTop_cosKernel_sub a
+      (F := (fun t : ℝ ↦ if ht : 0 < t then cosKernel a t ht else 0)) (fun _ ht ↦ dite_eq_left ht)
     simpa using isBigO_ofReal_left.mpr <| hp'.trans (isLittleO_exp_neg_mul_rpow_atTop hp r).isBigO
   h_feq x hx := by
     have heq := evenKernel_functional_equation a (1 / x) (one_div_pos.mpr hx)
-    simpa only [one_div₀, inv_inv₀, inv_rpow hx.le, ofReal_mul, Function.comp_apply,
+    simpa only [Function.comp_apply, dite_eq_left hx, dite_eq_left (inv_pos_of_pos hx),
+      one_div₀, inv_inv₀, inv_rpow hx.le, ofReal_mul,
       smul_eq_mul, one_mul] using congrArg ofReal heq
+
+lemma hurwitzEvenFEPair_f_of_nonpos (a : UnitAddCircle) {x : ℝ} (hx : x ≤ 0) :
+    (hurwitzEvenFEPair a).f x = 0 := by
+  simp [hurwitzEvenFEPair, not_lt.mpr hx]
+
+lemma hurwitzEvenFEPair_f_pos (a : UnitAddCircle) (t : Ioi (0 : ℝ)) :
+    (hurwitzEvenFEPair a).f t = (evenKernel a t t.2 : ℂ) := by
+  simp only [hurwitzEvenFEPair, Function.comp_apply, dite_eq_left (show 0 < t.val from t.2)]
+
+lemma hurwitzEvenFEPair_g_of_nonpos (a : UnitAddCircle) {x : ℝ} (hx : x ≤ 0) :
+    (hurwitzEvenFEPair a).g x = 0 := by
+  simp [hurwitzEvenFEPair, not_lt.mpr hx]
+
+lemma hurwitzEvenFEPair_g_pos (a : UnitAddCircle) (t : Ioi (0 : ℝ)) :
+    (hurwitzEvenFEPair a).g t = (cosKernel a t t.2 : ℂ) := by
+  simp only [hurwitzEvenFEPair, Function.comp_apply, dite_eq_left (show 0 < t.val from t.2)]
 
 @[simp]
 lemma hurwitzEvenFEPair_zero_symm :
@@ -659,7 +696,7 @@ lemma hasSum_int_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
         Or.inl (by rintro rfl; simp at hs)⟩)) := by
   let c (n : ℤ) : ℂ := cexp (2 * π * I * a * n) / 2
   have hF t (ht : 0 < t) : HasSum (fun n : ℤ ↦ if n = 0 then 0 else c n * rexp (-π * n ^ 2 * t))
-      (((cosKernel a t : ℂ) - 1) / 2) := by
+      (((cosKernel a t ht : ℂ) - 1) / 2) := by
     refine ((hasSum_int_cosKernel₀ a ht).div_const 2).congr_fun fun n ↦ ?_
     split_ifs <;> simp [c, div_mul_eq_mul_div₀]
   simp only [← Int.cast_eq_zero (α := ℝ)] at hF
@@ -677,10 +714,13 @@ lemma hasSum_int_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     change (1 / 2 : ℝ) < (s / 2).re
     rwa [div_ofNat_re, div_lt_div_iff_of_pos_right two_pos])).2
   have hEq : completedCosZeta a s (hs := ⟨hs0, Or.inl hs1⟩) =
-      mellin (fun t : Ioi (0 : ℝ) ↦ (cosKernel a t - 1 : ℂ) / 2) (s / 2) := by
+      mellin (fun t : Ioi (0 : ℝ) ↦ (cosKernel a t t.2 - 1 : ℂ) / 2) (s / 2) := by
     rw [mellin_div_const]
-    change P.Λ u / 2 = mellin (fun t : Ioi (0 : ℝ) ↦ P.f t - P.f₀) (s / 2) / 2
-    exact congrArg (fun z : ℂ ↦ z / 2) hM.symm
+    have he (t : Ioi (0 : ℝ)) : P.f t = (cosKernel a t t.2 : ℂ) :=
+      hurwitzEvenFEPair_g_pos _ t
+    have hM' := congrArg (fun z : ℂ ↦ z / 2) hM.symm
+    simp only [he] at hM'
+    exact hM'
   rw [hEq]
   have hseries : Summable (fun n : {n : ℤ // (n : ℝ) ≠ 0} ↦
       Checked.div ‖c n‖ (|(n : ℝ)| ^ s.re)
@@ -727,7 +767,7 @@ lemma hasSum_int_completedHurwitzZetaEven (a : ℝ) {s : ℂ} (hs : 1 < re s) :
         Or.inl (ne_zero_of_one_lt_re hs)⟩)) := by
   have hF (t : ℝ) (ht : 0 < t) : HasSum (fun n : ℤ ↦ if n + a = 0 then 0
       else (1 / 2 : ℂ) * rexp (-π * (n + a) ^ 2 * t))
-      (((evenKernel a t : ℂ) - ↑(if (a : UnitAddCircle) = 0 then 1 else 0 : ℝ)) / 2) := by
+      (((evenKernel a t ht : ℂ) - ↑(if (a : UnitAddCircle) = 0 then 1 else 0 : ℝ)) / 2) := by
     refine (ofReal_sub .. ▸ (hasSum_ofReal.mpr (hasSum_int_evenKernel₀ a ht)).div_const
       2).congr_fun fun n ↦ ?_
     split_ifs
@@ -748,11 +788,14 @@ lemma hasSum_int_completedHurwitzZetaEven (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     rwa [div_ofNat_re, div_lt_div_iff_of_pos_right two_pos])).2
   have hEq : completedHurwitzZetaEven a s (hs := ⟨hs1, Or.inl hs0⟩) =
       mellin (fun t : Ioi (0 : ℝ) ↦
-        ((evenKernel (a : UnitAddCircle) t : ℂ) -
+        ((evenKernel (a : UnitAddCircle) t t.2 : ℂ) -
           (if (a : UnitAddCircle) = 0 then 1 else 0)) / 2) (s / 2) := by
     rw [mellin_div_const]
-    change P.Λ u / 2 = mellin (fun t : Ioi (0 : ℝ) ↦ P.f t - P.f₀) (s / 2) / 2
-    exact congrArg (fun z : ℂ ↦ z / 2) hM.symm
+    have he (t : Ioi (0 : ℝ)) : P.f t = (evenKernel a t t.2 : ℂ) :=
+      hurwitzEvenFEPair_f_pos _ t
+    have hM' := congrArg (fun z : ℂ ↦ z / 2) hM.symm
+    simp only [he] at hM'
+    exact hM'
   rw [hEq]
   have hseries : Summable (fun n : {n : ℤ // (n : ℝ) + a ≠ 0} ↦
       Checked.div ‖(1 / 2 : ℂ)‖ (|(n : ℝ) + a| ^ s.re)

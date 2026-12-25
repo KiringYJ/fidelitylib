@@ -258,20 +258,24 @@ theorem AntitoneOn.summable_of_integrableOn_Ioi_zero (anti : AntitoneOn f (Ici 0
 open Filter Finset in
 theorem AntitoneOn.tsum_comp_add_le_integral (N : ℕ) (anti : AntitoneOn f (Ici (N : ℝ)))
     (integrable : IntegrableOn f (Ioi (N : ℝ))) (nonneg : ∀ t ∈ Ioi (N : ℝ), 0 ≤ f t) :
+    have h : Summable (fun n : ℕ ↦ f (n + N + 1 : ℕ)) := by
+      simpa only [Nat.add_assoc] using (summable_nat_add_iff (N + 1)).mpr
+        (anti.summable_of_integrableOn_Ioi integrable nonneg)
     ∑' (n : ℕ),  f (n + N + 1 : ℕ) ≤ ∫ x in Ioi (N : ℝ), f x := by
-  refine tsum_le_of_sum_le' (integral_nonneg_of_ae ?_) fun s ↦ ?_
-  · filter_upwards [ae_restrict_mem measurableSet_Ioi] using nonneg
-  · obtain ⟨t, ht⟩ := tendsto_finset_range.eventually (Ici_mem_atTop s) |>.exists
-    calc
-      ∑ i ∈ s, f ↑(i + N + 1) ≤ ∑ i ∈ range t, f ↑(i + N + 1) :=
-        sum_le_sum_of_subset_of_nonneg ht <| by grind
-      _ = ∑ i ∈ Ico N (N + t), f ↑(i + 1) := by rw [Finset.sum_Ico_eq_sum_range]; grind
-      _ ≤ ∫ (x : ℝ) in Set.Ioi (N : ℝ), f x :=
-        (anti.mono <| by grind).sum_Ico_le_integral integrable nonneg
+  intro h
+  refine h.tsum_le_of_sum_le fun s ↦ ?_
+  obtain ⟨t, ht⟩ := tendsto_finset_range.eventually (Ici_mem_atTop s) |>.exists
+  calc
+    ∑ i ∈ s, f ↑(i + N + 1) ≤ ∑ i ∈ range t, f ↑(i + N + 1) :=
+      sum_le_sum_of_subset_of_nonneg ht <| by grind
+    _ = ∑ i ∈ Ico N (N + t), f ↑(i + 1) := by rw [Finset.sum_Ico_eq_sum_range]; grind
+    _ ≤ ∫ (x : ℝ) in Set.Ioi (N : ℝ), f x :=
+      (anti.mono <| by grind).sum_Ico_le_integral integrable nonneg
 
 /-- **Integral test**: bounds the sum from 1 by an integral. -/
 theorem AntitoneOn.tsum_add_one_le_integral (anti : AntitoneOn f (Ici 0))
     (integrable : IntegrableOn f (Ioi 0)) (nonneg : ∀ t ∈ Ioi 0, 0 ≤ f t) :
+    have := (summable_nat_add_iff 1).mpr (anti.summable_of_integrableOn_Ioi_zero integrable nonneg)
     ∑' (n : ℕ),  f (n + 1 : ℕ) ≤ ∫ x in Ioi 0, f x  := by
   exact_mod_cast AntitoneOn.tsum_comp_add_le_integral 0 (mod_cast anti) (mod_cast integrable)
     (mod_cast nonneg)
@@ -279,6 +283,7 @@ theorem AntitoneOn.tsum_add_one_le_integral (anti : AntitoneOn f (Ici 0))
 /-- **Integral test**: bounds the sum of a nonnegative antitone function by an integral. -/
 theorem AntitoneOn.tsum_le_integral (anti : AntitoneOn f (Ici 0))
     (integrable : IntegrableOn f (Ioi 0)) (nonneg : ∀ t ∈ Ioi 0, 0 ≤ f t) :
+    have := anti.summable_of_integrableOn_Ioi_zero integrable nonneg
     ∑' (n : ℕ),  f n ≤ f 0 + ∫ x in Ioi 0, f x  := by
   grind [(anti.summable_of_integrableOn_Ioi_zero integrable nonneg).tsum_eq_zero_add,
     anti.tsum_add_one_le_integral integrable nonneg]
@@ -288,9 +293,12 @@ theorem AntitoneOn.abs_tsum_sub_sum_range_le_integral {N : ℕ} (hN : 1 ≤ N)
     (anti : AntitoneOn f (Ici ((N : _root_.Real) - 1 : ℝ)))
     (integrable : IntegrableOn f (Ioi ((N : ℝ) - 1 : ℝ)))
     (nonneg : ∀ t ∈ Ioi ((N : ℝ) - 1 : ℝ), 0 ≤ f t) :
+    have h : Summable (fun n : ℕ ↦ f n) := by
+      apply AntitoneOn.summable_of_integrableOn_Ioi (N := N ∸ 1)
+      all_goals rwa [Nat.cast_monus hN, Nat.cast_one]
     |(∑' (n : ℕ), f n) - ∑ n ∈ Finset.range N, f n| ≤ ∫ x in Ioi ((N : ℝ) - 1 : ℝ), f x := by
-  rw [← (AntitoneOn.summable_of_integrableOn_Ioi (mod_cast anti) (mod_cast integrable)
-    (mod_cast nonneg)).sum_add_tsum_nat_add N, add_sub_cancel_left,
+  intro h
+  rw [← h.sum_add_tsum_nat_add N, add_sub_cancel_left,
     abs_of_nonneg (tsum_nonneg <| by grind)]
   convert! AntitoneOn.tsum_comp_add_le_integral (N ∸ 1) (mod_cast anti) (mod_cast integrable)
       (mod_cast nonneg) using 1
@@ -327,6 +335,7 @@ open Filter in
 /-- The sum of a nonnegative, antitone function is bounded below by its integral. -/
 theorem AntitoneOn.integral_le_tsum_comp_add (N : ℕ) (anti : AntitoneOn f (Ici (N : ℝ)))
     (summable : Summable (fun (n : ℕ) ↦ f n)) (nonneg : ∀ t ∈ Ioi (N : ℝ), 0 ≤ f t) :
+    have := (summable_nat_add_iff N).mpr summable
     ∫ x in Ioi (N : ℝ), f x ≤ ∑' (n : ℕ),  f (n + N : ℕ) := by
   rw [← summable_nat_add_iff N] at summable
   have lim := summable.tendsto_sum_tsum_nat

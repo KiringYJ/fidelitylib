@@ -8,6 +8,7 @@ module
 public import Mathlib.Basic.Real.ENatENNReal
 public import Mathlib.Data.Set.Card
 public import Mathlib.Tactic.Bound
+public import Mathlib.Topology.Algebra.InfiniteSum.ENNRealDefs
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 
 /-!
@@ -47,18 +48,18 @@ protected theorem hasSum_coe {f : α → ℝ≥0} {r : ℝ≥0} :
     HasSum (fun a => (f a : ℝ≥0∞)) ↑r ↔ HasSum f r := by
   simp only [HasSum, ← ofNNReal_finsetSum, tendsto_coe]
 
+macro_rules
+  | `(tactic| summability) => `(tactic| first
+    | exact ENNReal.summable
+    | exact Pi.summable.mpr fun _ => ENNReal.summable
+    | exact Pi.summable.mpr fun _ => Pi.summable.mpr fun _ => ENNReal.summable)
+
 protected theorem tsum_coe_eq {f : α → ℝ≥0} (h : HasSum f r) : (∑' a, (f a : ℝ≥0∞)) = r :=
   (ENNReal.hasSum_coe.2 h).tsum_eq
 
-protected theorem coe_tsum {f : α → ℝ≥0} : Summable f → ↑(tsum f) = ∑' a, (f a : ℝ≥0∞)
-  | ⟨r, hr⟩ => by rw [hr.tsum_eq, ENNReal.tsum_coe_eq hr]
-
-protected theorem hasSum : HasSum f (⨆ s : Finset α, ∑ a ∈ s, f a) :=
-  tendsto_atTop_iSup fun _ _ => Finset.sum_le_sum_of_subset
-
-@[simp]
-protected theorem summable : Summable f :=
-  ⟨_, ENNReal.hasSum⟩
+protected theorem coe_tsum {f : α → ℝ≥0} (hf : Summable f) :
+    ↑(tsum f _ hf.hasUniqueSum) = ∑' a, (f a : ℝ≥0∞) :=
+  (ENNReal.tsum_coe_eq hf.hasSum).symm
 
 macro_rules | `(tactic| gcongr_discharger) => `(tactic| apply ENNReal.summable)
 
@@ -94,7 +95,8 @@ protected theorem tsum_biUnion' {ι : Type*} {S : Set ι} {f : α → ENNReal} {
 protected theorem tsum_biUnion {ι : Type*} {f : α → ENNReal} {t : ι → Set α}
     (h : Set.univ.PairwiseDisjoint t) : ∑' x : ⋃ i, t i, f x = ∑' (i) (x : t i), f x := by
   nth_rw 2 [← tsum_univ]
-  rw [← ENNReal.tsum_biUnion' h, Set.biUnion_univ]
+  rw [← ENNReal.tsum_biUnion' h]
+  exact tsum_congr_set_coe f (Set.biUnion_univ _).symm
 
 protected theorem tsum_prod {f : α → β → ℝ≥0∞} : ∑' p : α × β, f p.1 p.2 = ∑' (a) (b), f a b :=
   ENNReal.summable.tsum_prod' fun _ => ENNReal.summable
@@ -109,9 +111,8 @@ protected theorem tsum_add : ∑' a, (f a + g a) = ∑' a, f a + ∑' a, g a :=
   ENNReal.summable.tsum_add ENNReal.summable
 
 protected lemma sum_add_tsum_compl {ι : Type*} (s : Finset ι) (f : ι → ℝ≥0∞) :
-    ∑ i ∈ s, f i + ∑' i : ↥(s : Set ι)ᶜ, f i = ∑' i, f i := by
-  rw [tsum_subtype, sum_eq_tsum_indicator]
-  simp [← ENNReal.tsum_add]
+    ∑ i ∈ s, f i + ∑' i : ↥(s : Set ι)ᶜ, f i = ∑' i, f i :=
+  ((s.hasSum f).add_compl ENNReal.summable.hasSum).tsum_eq.symm
 
 protected theorem tsum_le_tsum (h : ∀ a, f a ≤ g a) : ∑' a, f a ≤ ∑' a, g a :=
   ENNReal.summable.tsum_le_tsum h ENNReal.summable
@@ -184,7 +185,7 @@ protected theorem tsum_mul_left : ∑' i, a * f i = a * ∑' i, f i := by
     have : Tendsto (fun s : Finset α => ∑ j ∈ s, a * f j) atTop (𝓝 (a * ∑' i, f i)) := by
       simp only [← Finset.mul_sum]
       exact ENNReal.Tendsto.const_mul ENNReal.summable.hasSum (Or.inl hf)
-    exact HasSum.tsum_eq this
+    exact HasSum.tsum_eq (L := SummationFilter.unconditional α) this
 
 protected theorem tsum_mul_right : ∑' i, f i * a = (∑' i, f i) * a := by
   simp [mul_comm, ENNReal.tsum_mul_left]
@@ -231,13 +232,13 @@ theorem tendsto_atTop_zero_of_tsum_ne_top {f : ℕ → ℝ≥0∞} (hf : ∑' x,
   exact tendsto_cofinite_zero_of_tsum_ne_top hf
 
 /-- The sum over the complement of a finset tends to `0` when the finset grows to cover the whole
-space. This does not need a summability assumption, as otherwise all sums are zero. -/
+space, provided that the total sum is finite. -/
 theorem tendsto_tsum_compl_atTop_zero {α : Type*} {f : α → ℝ≥0∞} (hf : ∑' x, f x ≠ ∞) :
     Tendsto (fun s : Finset α => ∑' b : { x // x ∉ s }, f b) atTop (𝓝 0) := by
   lift f to α → ℝ≥0 using ENNReal.ne_top_of_tsum_ne_top hf
-  convert! ENNReal.tendsto_coe.2 (NNReal.tendsto_tsum_compl_atTop_zero f)
-  rw [ENNReal.coe_tsum]
-  exact NNReal.summable_comp_injective (tsum_coe_ne_top_iff_summable.1 hf) Subtype.coe_injective
+  have h := tsum_coe_ne_top_iff_summable.1 hf
+  convert! ENNReal.tendsto_coe.2 (NNReal.tendsto_tsum_compl_atTop_zero f h)
+  exact (ENNReal.coe_tsum (NNReal.summable_comp_injective h Subtype.coe_injective)).symm
 
 protected theorem tsum_apply {ι α : Type*} {f : ι → α → ℝ≥0∞} {x : α} :
     (∑' i, f i) x = ∑' i, f i x :=
@@ -274,8 +275,10 @@ theorem tsum_biUnion_le_tsum {ι : Type*} (f : α → ℝ≥0∞) (s : Set ι) (
   _ ≤ ∑' i : s, ∑' x : t i, f x := tsum_iUnion_le_tsum _ _
 
 theorem tsum_biUnion_le {ι : Type*} (f : α → ℝ≥0∞) (s : Finset ι) (t : ι → Set α) :
-    ∑' x : ⋃ i ∈ s, t i, f x ≤ ∑ i ∈ s, ∑' x : t i, f x :=
-  (tsum_biUnion_le_tsum f s t).trans_eq (Finset.tsum_subtype s fun i => ∑' x : t i, f x)
+    ∑' x : ⋃ i ∈ s, t i, f x ≤ ∑ i ∈ s, ∑' x : t i, f x := by
+  have h := tsum_biUnion_le_tsum f s t
+  rw [Finset.tsum_subtype' s (fun i => ∑' x : t i, f x)] at h
+  exact h
 
 theorem tsum_iUnion_le {ι : Type*} [Fintype ι] (f : α → ℝ≥0∞) (t : ι → Set α) :
     ∑' x : ⋃ i, t i, f x ≤ ∑ i, ∑' x : t i, f x := by
@@ -341,26 +344,23 @@ theorem tsum_coe_eq_top_iff_not_summable_coe {f : α → ℝ≥0} :
     (∑' a, (f a : ℝ≥0∞)) = ∞ ↔ ¬Summable fun a => (f a : ℝ) :=
   tsum_coe_ne_top_iff_summable_coe.not_right
 
-theorem hasSum_toReal {f : α → ℝ≥0∞} (hsum : ∑' x, f x ≠ ∞) :
-    HasSum (fun x => (f x).toReal) (∑' x, (f x).toReal) := by
-  lift f to α → ℝ≥0 using ENNReal.ne_top_of_tsum_ne_top hsum
-  simp only [coe_toReal, ← NNReal.coe_tsum, NNReal.hasSum_coe]
-  exact (tsum_coe_ne_top_iff_summable.1 hsum).hasSum
-
 theorem summable_toReal {f : α → ℝ≥0∞} (hsum : ∑' x, f x ≠ ∞) : Summable fun x => (f x).toReal :=
-  (hasSum_toReal hsum).summable
+  NNReal.summable_coe.2 (summable_toNNReal_of_tsum_ne_top hsum)
+
+theorem hasSum_toReal {f : α → ℝ≥0∞} (hsum : ∑' x, f x ≠ ∞) :
+    HasSum (fun x => (f x).toReal) (∑' x, f x).toReal := by
+  lift f to α → ℝ≥0 using ENNReal.ne_top_of_tsum_ne_top hsum
+  have h := tsum_coe_ne_top_iff_summable.1 hsum
+  rw [← ENNReal.coe_tsum h, coe_toReal]
+  exact NNReal.hasSum_coe.2 h.hasSum
 
 end ENNReal
 
 namespace NNReal
 
-
-theorem tsum_eq_toNNReal_tsum {f : β → ℝ≥0} : ∑' b, f b = (∑' b, (f b : ℝ≥0∞)).toNNReal := by
-  by_cases h : Summable f
-  · rw [← ENNReal.coe_tsum h, ENNReal.toNNReal_coe]
-  · have A := tsum_eq_zero_of_not_summable h
-    simp only [← ENNReal.tsum_coe_ne_top_iff_summable, Classical.not_not] at h
-    simp only [h, ENNReal.toNNReal_top, A]
+theorem tsum_eq_toNNReal_tsum {f : β → ℝ≥0} (hf : Summable f) :
+    ∑' b, f b = (∑' b, (f b : ℝ≥0∞)).toNNReal := by
+  rw [← ENNReal.coe_tsum hf, ENNReal.toNNReal_coe]
 
 /-- Comparison test of convergence of `ℝ≥0`-valued series. -/
 theorem exists_le_hasSum_of_le {f g : β → ℝ≥0} {r : ℝ≥0} (hgf : ∀ b, g b ≤ f b) (hfr : HasSum f r) :
@@ -410,19 +410,26 @@ theorem summable_of_sum_range_le {f : ℕ → ℝ≥0} {c : ℝ≥0}
   exact lt_irrefl _ (hn.trans_le (h n))
 
 theorem tsum_le_of_sum_range_le {f : ℕ → ℝ≥0} {c : ℝ≥0}
-    (h : ∀ n, ∑ i ∈ Finset.range n, f i ≤ c) : ∑' n, f n ≤ c :=
+    (h : ∀ n, ∑ i ∈ Finset.range n, f i ≤ c) :
+    tsum f _ (summable_of_sum_range_le h).hasUniqueSum ≤ c :=
   (summable_of_sum_range_le h).tsum_le_of_sum_range_le h
 
 theorem tsum_comp_le_tsum_of_inj {β : Type*} {f : α → ℝ≥0} (hf : Summable f) {i : β → α}
-    (hi : Function.Injective i) : (∑' x, f (i x)) ≤ ∑' x, f x :=
+    (hi : Function.Injective i) :
+    tsum (f ∘ i) _ (summable_comp_injective hf hi).hasUniqueSum ≤ ∑' x, f x :=
   (summable_comp_injective hf hi).tsum_le_tsum_of_inj i hi (fun _ _ => zero_le) (fun _ => le_rfl)
     hf
 
 theorem summable_sigma {β : α → Type*} {f : (Σ x, β x) → ℝ≥0} :
-    Summable f ↔ (∀ x, Summable fun y => f ⟨x, y⟩) ∧ Summable fun x => ∑' y, f ⟨x, y⟩ := by
+    Summable f ↔ ∃ h : ∀ x, Summable fun y => f ⟨x, y⟩,
+      Summable fun x => tsum (fun y => f ⟨x, y⟩) _ (h x).hasUniqueSum := by
   constructor
-  · simp only [← NNReal.summable_coe, NNReal.coe_tsum]
-    exact fun h => ⟨h.sigma_factor, h.sigma⟩
+  · intro hf
+    have h : ∀ x, Summable fun y => f ⟨x, y⟩ := fun x =>
+      NNReal.summable_coe.1 ((NNReal.summable_coe.2 hf).sigma_factor x)
+    refine ⟨h, NNReal.summable_coe.1 ?_⟩
+    simp only [NNReal.coe_tsum (h _)]
+    exact (NNReal.summable_coe.2 hf).sigma
   · rintro ⟨h₁, h₂⟩
     simpa only [← ENNReal.tsum_coe_ne_top_iff_summable, ENNReal.tsum_sigma',
       ENNReal.coe_tsum (h₁ _)] using h₂
@@ -436,17 +443,18 @@ theorem indicator_summable {f : α → ℝ≥0} (hf : Summable f) (s : Set α) :
   · exact zero_le_coe
 
 theorem tsum_indicator_ne_zero {f : α → ℝ≥0} (hf : Summable f) {s : Set α} (h : ∃ a ∈ s, f a ≠ 0) :
-    (∑' x, (s.indicator f) x) ≠ 0 := fun h' =>
+    tsum (s.indicator f) _ (indicator_summable hf s).hasUniqueSum ≠ 0 := fun h' =>
   let ⟨a, ha, hap⟩ := h
   hap ((Set.indicator_apply_eq_self.mpr (absurd ha)).symm.trans
     ((indicator_summable hf s).tsum_eq_zero_iff.1 h' a))
 
-/-- For `f : ℕ → ℝ≥0`, then `∑' k, f (k + i)` tends to zero. This does not require a summability
-assumption on `f`, as otherwise all sums are zero. -/
-theorem tendsto_sum_nat_add (f : ℕ → ℝ≥0) : Tendsto (fun i => ∑' k, f (k + i)) atTop (𝓝 0) := by
+/-- The tails of a summable series of nonnegative reals tend to zero. -/
+theorem tendsto_sum_nat_add (f : ℕ → ℝ≥0) (hf : Summable f) :
+    Tendsto (fun i => tsum (fun k => f (k + i)) _ (summable_nat_add f hf i).hasUniqueSum)
+      atTop (𝓝 0) := by
   rw [← tendsto_coe]
-  convert! _root_.tendsto_sum_nat_add fun i => (f i : ℝ)
-  norm_cast
+  exact (_root_.tendsto_sum_nat_add (fun i => (f i : ℝ)) (summable_coe.2 hf)).congr'
+    (.of_forall fun i => (coe_tsum (summable_nat_add f hf i)).symm)
 
 nonrec theorem hasSum_lt {f g : α → ℝ≥0} {sf sg : ℝ≥0} {i : α} (h : ∀ a : α, f a ≤ g a)
     (hi : f i < g i) (hf : HasSum f sf) (hg : HasSum g sg) : sf < sg := by
@@ -461,11 +469,12 @@ theorem hasSum_strict_mono {f g : α → ℝ≥0} {sf sg : ℝ≥0} (hf : HasSum
   hasSum_lt hle hi hf hg
 
 theorem tsum_lt_tsum {f g : α → ℝ≥0} {i : α} (h : ∀ a : α, f a ≤ g a) (hi : f i < g i)
-    (hg : Summable g) : ∑' n, f n < ∑' n, g n :=
+    (hg : Summable g) : tsum f _ (summable_of_le h hg).hasUniqueSum < ∑' n, g n :=
   hasSum_lt h hi (summable_of_le h hg).hasSum hg.hasSum
 
 @[gcongr, mono]
-theorem tsum_strict_mono {f g : α → ℝ≥0} (hg : Summable g) (h : f < g) : ∑' n, f n < ∑' n, g n :=
+theorem tsum_strict_mono {f g : α → ℝ≥0} (hg : Summable g) (h : f < g) :
+    tsum f _ (summable_of_le h.le hg).hasUniqueSum < ∑' n, g n :=
   let ⟨hle, _i, hi⟩ := Pi.lt_def.mp h
   tsum_lt_tsum hle hi hg
 
@@ -474,7 +483,8 @@ theorem tsum_pos {g : α → ℝ≥0} (hg : Summable g) (i : α) (hi : 0 < g i) 
 
 open scoped Classical in
 theorem tsum_eq_add_tsum_ite {f : α → ℝ≥0} (hf : Summable f) (i : α) :
-    ∑' x, f x = f i + ∑' x, ite (x = i) 0 (f x) := by
+    ∑' x, f x = f i + tsum (fun x => ite (x = i) 0 (f x)) _
+      (NNReal.summable_of_le (fun x => by split <;> simp) hf).hasUniqueSum := by
   refine (NNReal.summable_of_le (fun i' => ?_) hf).tsum_eq_add_tsum_ite' i
   rw [Function.update_apply]
   split_ifs <;> simp
@@ -483,21 +493,21 @@ end NNReal
 
 namespace ENNReal
 
-theorem tsum_toNNReal_eq {f : α → ℝ≥0∞} (hf : ∀ a, f a ≠ ∞) :
-    (∑' a, f a).toNNReal = ∑' a, (f a).toNNReal :=
-  (congr_arg ENNReal.toNNReal (tsum_congr fun x => (coe_toNNReal (hf x)).symm)).trans
-    NNReal.tsum_eq_toNNReal_tsum.symm
+theorem tsum_toNNReal_eq {f : α → ℝ≥0∞} (hf : ∑' i, f i ≠ ∞) :
+    (∑' a, f a).toNNReal =
+      tsum (fun a => (f a).toNNReal) _ (summable_toNNReal_of_tsum_ne_top hf).hasUniqueSum :=
+  (NNReal.hasSum_coe.mp (hasSum_toReal hf)).tsum_eq.symm
 
-theorem tsum_toReal_eq {f : α → ℝ≥0∞} (hf : ∀ a, f a ≠ ∞) :
-    (∑' a, f a).toReal = ∑' a, (f a).toReal := by
-  simp only [ENNReal.toReal, tsum_toNNReal_eq hf, NNReal.coe_tsum]
+theorem tsum_toReal_eq {f : α → ℝ≥0∞} (hf : ∑' i, f i ≠ ∞) :
+    (∑' a, f a).toReal = tsum (fun a => (f a).toReal) _ (summable_toReal hf).hasUniqueSum :=
+  (hasSum_toReal hf).tsum_eq.symm
 
 theorem tendsto_sum_nat_add (f : ℕ → ℝ≥0∞) (hf : ∑' i, f i ≠ ∞) :
     Tendsto (fun i => ∑' k, f (k + i)) atTop (𝓝 0) := by
   lift f to ℕ → ℝ≥0 using ENNReal.ne_top_of_tsum_ne_top hf
   replace hf : Summable f := tsum_coe_ne_top_iff_summable.1 hf
   simp only [← ENNReal.coe_tsum, NNReal.summable_nat_add _ hf, ← ENNReal.coe_zero]
-  exact mod_cast NNReal.tendsto_sum_nat_add f
+  exact mod_cast NNReal.tendsto_sum_nat_add f hf
 
 theorem tsum_le_of_sum_range_le {f : ℕ → ℝ≥0∞} {c : ℝ≥0∞}
     (h : ∀ n, ∑ i ∈ Finset.range n, f i ≤ c) : ∑' n, f n ≤ c :=
@@ -523,10 +533,9 @@ theorem tsum_lt_tsum {f g : α → ℝ≥0∞} {i : α} (hfi : tsum f ≠ ∞) (
 end ENNReal
 
 theorem tsum_comp_le_tsum_of_inj {β : Type*} {f : α → ℝ} (hf : Summable f) (hn : ∀ a, 0 ≤ f a)
-    {i : β → α} (hi : Function.Injective i) : tsum (f ∘ i) ≤ tsum f := by
-  lift f to α → ℝ≥0 using hn
-  rw [NNReal.summable_coe] at hf
-  simpa only [Function.comp_def, ← NNReal.coe_tsum] using! NNReal.tsum_comp_le_tsum_of_inj hf hi
+    {i : β → α} (hi : Function.Injective i) :
+    tsum (f ∘ i) _ (hf.comp_injective hi).hasUniqueSum ≤ tsum f :=
+  (hf.comp_injective hi).tsum_le_tsum_of_inj i hi (fun a _ => hn a) (fun _ => le_rfl) hf
 
 /-- Comparison test of convergence of series of non-negative real numbers. -/
 theorem Summable.of_nonneg_of_le {f g : β → ℝ} (hg : ∀ b, 0 ≤ g b) (hgf : ∀ b, g b ≤ f b)
@@ -578,7 +587,7 @@ theorem ENNReal.hasProd_iInf_prod {f : α → ℝ≥0∞} (h₀ : ∀ i, f i ≤
   tendsto_atTop_iInf (Finset.prod_anti_set_of_le_one h₀)
 
 theorem ENNReal.tprod_eq_iInf_prod {f : α → ℝ≥0∞} (h₀ : ∀ i, f i ≤ 1) :
-    ∏' i, f i = ⨅ s : Finset α, ∏ i ∈ s, f i :=
+    tprod f _ (multipliable_of_le_one h₀).hasUniqueProd = ⨅ s : Finset α, ∏ i ∈ s, f i :=
   (hasProd_iInf_prod h₀).tprod_eq
 
 end tprod

@@ -75,8 +75,8 @@ with the countable-cocountable σ-algebra and the measure that is one on cocount
 whole σ-algebra, both the Dirac kernel and the constant kernel of that measure disintegrate the
 joint law, since both give a rectangle `A ×ˢ B` the mass `μ (A ∩ B) = μ A * μ B`, and they differ at
 every point (`Counterexamples/CondExpKernelCocountable.lean`). The π-system lemmas are therefore
-proved with versions of the conditional probabilities themselves, whose sums over countably many
-disjoint sets are versions for their union (`MeasureTheory.IsCondExp.indicator_iUnion`). The
+proved with conditional probabilities of disjoint sets. These sum almost everywhere to any version
+for their union (`MeasureTheory.IsCondExp.indicator_iUnion`). The
 characterizations through the kernel, which hold under the class of the joint law, and those
 through the conditional distributions given a random variable, which need only the classes of the
 joint laws they involve, are in `Mathlib.Probability.Independence.ConditionalKernel`.
@@ -228,16 +228,15 @@ private lemma isCondExp_inter_of_mem_generateFrom (hm' : m' ≤ mΩ) {p : Set (S
   | iUnion f hfd hfm ihf =>
     have hf' : ∀ i, NullMeasurableSet (f i) μ := fun i ↦ hgen _ (hfm i)
     choose gf hgf using fun i ↦ exists_isCondExp_indicator hm' (hf' i)
-    have h_eq : gu =ᵐ[μ] fun ω ↦ ∑' i, gf i ω :=
-      hgu.ae_eq hm' (integrable_indicator_one (.iUnion hf'))
-        (IsCondExp.indicator_iUnion hm' hgf hf' hfd (integrable_const 1).integrableOn)
+    have hsum := IsCondExp.indicator_iUnion hm' hgf hf' hfd (integrable_const 1).integrableOn hgu
     rw [Set.inter_iUnion]
-    refine (IsCondExp.indicator_iUnion hm' (fun i ↦ ihf i (hgf i)) (fun i ↦ ht.inter (hf' i))
+    obtain ⟨v, hv⟩ := exists_isCondExp_indicator hm' (.iUnion fun i ↦ ht.inter (hf' i))
+    refine hv.congr_right ?_
+    have hvsum := IsCondExp.indicator_iUnion hm' (fun i ↦ ihf i (hgf i)) (fun i ↦ ht.inter (hf' i))
       (hfd.mono fun i j h ↦ (h.inter_left' t).inter_right' t)
-      (integrable_const 1).integrableOn).congr_right ?_
-    filter_upwards [h_eq] with ω hω
-    simp only [Pi.mul_apply]
-    rw [hω, tsum_mul_left]
+      (integrable_const 1).integrableOn hv
+    filter_upwards [hsum, hvsum] with ω hω hvω
+    exact hvω.unique (hω.mul_left _)
 
 end CondProb
 

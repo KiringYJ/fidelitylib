@@ -87,7 +87,8 @@ noncomputable def term (n : ℕ) (s : ℝ) : ℝ :=
 noncomputable def termSum (s : ℝ) (N : ℕ) : ℝ := ∑ n ∈ Finset.range N, term n s
 
 /-- Topological sum of the positive summands. -/
-noncomputable def termTSum (s : ℝ) : ℝ := ∑' n, term n s
+noncomputable def termTSum (s : ℝ) (h : Summable (fun n ↦ term n s)) : ℝ :=
+  ∑' n, term n s
 
 private lemma termIntegrand_nonneg (n : ℕ) (s : ℝ) (t : Icc (0 : ℝ) 1) :
     0 ≤ termIntegrand n s t :=
@@ -286,9 +287,11 @@ lemma termSum_of_lt (N : ℕ) {s : ℝ} (hs : 1 < s) :
 /-- For `1 < s`, the topological sum of `ZetaAsymptotics.term n s` over all `n : ℕ` is
 `1 / (s - 1) - ζ s / s`.
 -/
-lemma termTSum_of_lt {s : ℝ} (hs : 1 < s) :
-    termTSum s = (1 / (s - 1) - 1 / s * ∑' n : ℕ, 1 / (n + 1 : ℝ) ^ s) := by
-  apply HasSum.tsum_eq
+lemma hasSum_term_of_lt {s : ℝ} (hs : 1 < s) :
+    HasSum (fun n ↦ term n s) (1 / (s - 1) - 1 / s *
+      tsum (fun n : ℕ ↦ 1 / (n + 1 : ℝ) ^ s) (.unconditional ℕ)
+      (Real.summable_one_div_nat_add_one_rpow.mpr hs).hasUniqueSum) := by
+  have hsum := Real.summable_one_div_nat_add_one_rpow.mpr hs
   rw [hasSum_iff_tendsto_nat_of_nonneg (fun n ↦ term_nonneg n s)]
   change Tendsto (fun N ↦ termSum s N) atTop _
   simp_rw [termSum_of_lt _ hs]
@@ -298,7 +301,7 @@ lemma termTSum_of_lt {s : ℝ} (hs : 1 < s) :
     refine tendsto_const_nhds.sub (Tendsto.const_mul _ ?_)
     refine tendsto_const_nhds.div_atTop <| (tendsto_rpow_atTop (by linarith)).comp ?_
     exact tendsto_atTop_add_const_right _ _ tendsto_natCast_atTop_atTop
-  · rw [← sub_zero (tsum _)]
+  · rw [← sub_zero (tsum (fun n : ℕ ↦ 1 / (n + 1 : ℝ) ^ s))]
     apply (((Summable.hasSum ?_).tendsto_sum_nat).sub ?_).const_mul
     · exact Real.summable_one_div_nat_add_one_rpow.mpr hs
     · apply tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
@@ -327,12 +330,21 @@ lemma termTSum_of_lt {s : ℝ} (hs : 1 < s) :
               rw [← mul_div_assoc₀, rpow_sub_one ha.ne' s, div_mul_cancel₀, div_self]
             _ = _ := by rw [one_div₀, inv_rpow ha.le]
 
+lemma termTSum_of_lt {s : ℝ} (hs : 1 < s) :
+    termTSum s (hasSum_term_of_lt hs).summable =
+      1 / (s - 1) - 1 / s * tsum (fun n : ℕ ↦ 1 / (n + 1 : ℝ) ^ s) (.unconditional ℕ)
+      (Real.summable_one_div_nat_add_one_rpow.mpr hs).hasUniqueSum :=
+  (hasSum_term_of_lt hs).tsum_eq
+
 @[deprecated (since := "2026-05-27")] alias term_tsum_of_lt := termTSum_of_lt
 
 /-- Reformulation of `ZetaAsymptotics.termTSum_of_lt` which is useful for some computations
 below. -/
 lemma zeta_limit_aux1 {s : ℝ} (hs : 1 < s) :
-    (∑' n : ℕ, 1 / (n + 1 : ℝ) ^ s) - 1 / (s - 1) = 1 - s * termTSum s := by
+    tsum (fun n : ℕ ↦ 1 / (n + 1 : ℝ) ^ s) (.unconditional ℕ)
+      (Real.summable_one_div_nat_add_one_rpow.mpr hs).hasUniqueSum - 1 / (s - 1) =
+      1 - s * termTSum s (hasSum_term_of_lt hs).summable := by
+  have hsum := Real.summable_one_div_nat_add_one_rpow.mpr hs
   rw [termTSum_of_lt hs]
   generalize (∑' n : ℕ, 1 / (n + 1 : ℝ) ^ s) = Z
   field [(show s - 1 ≠ 0 by linarith)]
@@ -372,9 +384,11 @@ lemma continuousOn_term (n : ℕ) : ContinuousOn (term n) (Ici 1) := by
     exact continuous_const.rpow (continuous_id.add continuous_const)
       (fun _ ↦ Or.inl (term_base_pos n t).ne')
 
-lemma continuousOn_termTSum : ContinuousOn termTSum (Ici 1) := by
+lemma continuousOn_termTSum {F : ℝ → ℝ}
+    (hF : ∀ s ∈ Ici (1 : ℝ), HasSum (fun n ↦ term n s) (F s)) :
+    ContinuousOn F (Ici 1) := by
   refine continuousOn_tsum (fun n ↦ continuousOn_term n) term_tsum_one.summable
-    (fun n s hs ↦ ?_)
+    (fun n s hs ↦ ?_) hF
   rw [Real.norm_eq_abs, abs_of_nonneg (term_nonneg n s)]
   exact integral_mono (term_welldef n s) (term_welldef n 1) (termIntegrand_le n hs)
 
@@ -391,21 +405,32 @@ lemma tendsto_riemannZeta_sub_one_div_nhds_right :
       (comap Subtype.val (𝓝 1)) (𝓝[Ici 1] 1) :=
     tendsto_nhdsWithin_iff.mpr ⟨tendsto_comap, .of_forall (fun s ↦ by
       exact le_of_lt (show 1 < (s : ℝ) from s.2))⟩
-  have ht : Tendsto termTSum (𝓝[Ici 1] 1) (𝓝 (termTSum 1)) :=
-    continuousOn_termTSum.continuousWithinAt self_mem_Ici
+  have hex : ∃ F : ℝ → ℝ, ∀ s ∈ Ici (1 : ℝ), HasSum (fun n ↦ term n s) (F s) := by
+    refine Classical.axiomOfChoice (r := fun s y ↦
+      s ∈ Ici (1 : ℝ) → HasSum (fun n ↦ term n s) y) ?_
+    intro s
+    rcases lt_trichotomy s 1 with hs | rfl | hs
+    · exact ⟨0, fun h ↦ (hs.not_ge h).elim⟩
+    · exact ⟨_, fun _ ↦ term_tsum_one⟩
+    · exact ⟨_, fun _ ↦ hasSum_term_of_lt hs⟩
+  obtain ⟨F, hF⟩ := hex
+  have ht : Tendsto F (𝓝[Ici 1] 1) (𝓝 (F 1)) :=
+    (continuousOn_termTSum hF).continuousWithinAt self_mem_Ici
   have hterm := ht.comp hval
-  have hlim : Tendsto (fun s : Ioi (1 : ℝ) ↦ 1 - (s : ℝ) * termTSum s)
-      (comap Subtype.val (𝓝 1)) (𝓝 (1 - 1 * termTSum 1)) :=
+  have hlim : Tendsto (fun s : Ioi (1 : ℝ) ↦ 1 - (s : ℝ) * F s)
+      (comap Subtype.val (𝓝 1)) (𝓝 (1 - 1 * F 1)) :=
     tendsto_const_nhds.sub (tendsto_comap.mul hterm)
-  have hγ : 1 - termTSum 1 = γ := by
-    rw [termTSum, term_tsum_one.tsum_eq]
+  have hγ : 1 - F 1 = γ := by
+    rw [(hF 1 self_mem_Ici).unique term_tsum_one]
     ring
-  have hlim' : Tendsto (fun s : Ioi (1 : ℝ) ↦ 1 - (s : ℝ) * termTSum s)
+  have hlim' : Tendsto (fun s : Ioi (1 : ℝ) ↦ 1 - (s : ℝ) * F s)
       (comap Subtype.val (𝓝 1)) (𝓝 γ) := by
     simpa only [one_mul, hγ] using hlim
   apply ((Complex.continuous_ofReal.tendsto γ).comp hlim').congr
   intro s
-  rw [Function.comp_apply, ← zeta_limit_aux1 s.2]
+  have he : F s = termTSum s (hasSum_term_of_lt s.2).summable :=
+    (hF s (le_of_lt s.2)).tsum_eq.symm
+  rw [Function.comp_apply, he, ← zeta_limit_aux1 s.2]
   simp only [Complex.ofReal_sub, Complex.ofReal_div,
     Complex.ofReal_one, Complex.ofReal_tsum]
   have hs : 1 < ((s : ℝ) : ℂ).re := by

@@ -27,6 +27,22 @@ respect to the `atTop` filter; but also *conditional summation* for functions on
 limit is over the partial sums `∑ i ∈ range n, f i` as `n → ∞` (so there exist
 conditionally-summable sequences which are not unconditionally summable).
 
+## Convergence and evaluation
+
+Use `HasSum f a L` to specify a limit and `Summable f L` when only its existence matters.
+The value `tsum f L h` requires `h : HasUniqueSum f L`. The notation `∑'[L] i, f i`
+uses `unique_sum` to infer this proof. A local `hf : Summable f L` supplies
+`hf.hasUniqueSum` when the target is Hausdorff and `L.NeBot`. An explicit uniqueness
+proof also works in a non-Hausdorff space. The same rules apply to products.
+
+For example, the ordered value of a series on `ℕ` uses `SummationFilter.conditional ℕ`.
+Omitting the filter specifies unconditional summation, so an ordered convergence
+witness alone does not authorize the unqualified binder.
+
+For the relation with finite folds see `Mathlib.Topology.Algebra.InfiniteSum.Basic`.
+The module `Mathlib.Topology.Algebra.InfiniteSum.Separation` compares limits on the
+same filter before and after taking the separation quotient.
+
 ## Implementation notes
 
 We say that a function `f : β → α` has a product of `a` w.r.t. the summation filter `L` if the
@@ -51,13 +67,6 @@ rather than in `ℝ`.
 -/
 
 @[expose] public section
-
-/- **NOTE**. This file is intended to be kept short, just enough to state the basic definitions and
-six key lemmas relating them together, namely `Summable.hasSum`, `Multipliable.hasProd`,
-`HasSum.tsum_eq`, `HasProd.tprod_eq`, `Summable.hasSum_iff`, and `Multipliable.hasProd_iff`.
-
-Do not add further lemmas here -- add them to `InfiniteSum.Basic` or (preferably) another, more
-specific file. -/
 
 noncomputable section
 
@@ -123,45 +132,7 @@ lemma Multipliable.mono_filter {f : β → α} {L₁ L₂ : SummationFilter β}
     (hf : Multipliable f L₂) (h : L₁.filter ≤ L₂.filter) : Multipliable f L₁ :=
   match hf with | ⟨a, ha⟩ => ⟨a, ha.mono_left h⟩
 
-open scoped Classical in
-/-- `∏' i, f i` is the unconditional product of `f`, if it exists, or 1 otherwise.
-
-More generally, if `L` is a `SummationFilter`, `∏'[L] i, f i` is the product of `f` with respect to
-`L` if it exists, and `1` otherwise.
-
-(Note that even if the unconditional product exists, it might not be unique if the topology is not
-separated. When the multiplicative support of `f` is finite, we make the most reasonable choice,
-to use the product over the multiplicative support. Otherwise, we choose arbitrarily an `a`
-satisfying `HasProd f a`. Similar remarks apply to more general summation filters.) -/
-@[to_additive /-- `∑' i, f i` is the unconditional sum of `f` if it exists, or 0 otherwise.
-
-More generally, if `L` is a `SummationFilter`, `∑'[L] i, f i` is the sum of `f` with respect to
-`L` if it exists, and `0` otherwise.
-
-(Note that even if the unconditional sum exists, it might not be unique if the topology is not
-separated. When the support of `f` is finite, we make the most reasonable choice, to use the sum
-over the support. Otherwise, we choose arbitrarily an `a` satisfying `HasSum f a`. Similar remarks
-apply to more general summation filters.)
--/]
-noncomputable irreducible_def tprod (f : β → α) (L := unconditional β) :=
-  if h : Multipliable f L then
-    if hs : L.HasSupport ∧ (mulSupport f ∩ L.support).Finite then ∏ b ∈ hs.2.toFinset, f b
-    else if HasProd f 1 L then 1
-    else h.choose
-  else 1
-
 variable {L : SummationFilter β}
-
-@[inherit_doc tprod]
-notation3 "∏'[" L "]" (...)", "r:67:(scoped f => tprod f L) => r
-@[inherit_doc tsum]
-notation3 "∑'[" L "]" (...)", "r:67:(scoped f => tsum f L) => r
-
--- see note [operator precedence of big operators]
-@[inherit_doc tprod]
-notation3 "∏' "(...)", "r:67:(scoped f => tprod f (unconditional _)) => r
-@[inherit_doc tsum]
-notation3 "∑' "(...)", "r:67:(scoped f => tsum f (unconditional _)) => r
 
 @[to_additive]
 lemma hasProd_bot (hL : ¬L.NeBot) (f : β → α) (a : α) :
@@ -207,10 +178,6 @@ theorem hasUniqueProd_iff_of_not_neBot (hL : ¬L.NeBot) :
   refine ⟨fun h ↦ ⟨fun a b ↦ h.unique (hasProd_bot hL f a) (hasProd_bot hL f b)⟩, ?_⟩
   intro h
   exact HasUniqueProd.of_subsingleton_cod
-
-@[to_additive]
-theorem tprod_eq_one_of_not_multipliable (h : ¬Multipliable f L) : ∏'[L] b, f b = 1 := by
-  simp [tprod_def, h]
 
 @[to_additive]
 theorem Function.Injective.hasProd_map_iff {L : SummationFilter γ} {g : γ → β} (hg : Injective g) :
@@ -330,20 +297,6 @@ theorem hasProd_prod_inter_mulSupport [L.HasSupport]
   have hs := hasProd_prod_support_of_ne_finset_one (L := L) (f := f) (s := hf.toFinset) h
   rwa [he] at hs
 
-@[to_additive]
-theorem Multipliable.hasProd (ha : Multipliable f L) : HasProd f (∏'[L] b, f b) L := by
-  -- This is quite delicate because of the fiddly special-casing for finite products.
-  classical
-  rw [tprod_def, dite_eq_left ha]
-  split_ifs with h h'
-  · convert! hasProd_prod_support_of_ne_finset_one (s := h.2.toFinset) (L := L) _ using 2
-    · simp only [Set.inter_eq_left.mpr (show ↑h.2.toFinset ⊆ L.support by simp)]
-      simp only [Set.Finite.coe_toFinset, Finset.toFinset_coe]
-    · grind [Set.Finite.mem_toFinset, mem_mulSupport]
-    · exact h.1
-  · exact h'
-  · exact ha.choose_spec
-
 variable [T2Space α] [L.NeBot]
 
 @[to_additive]
@@ -364,23 +317,111 @@ theorem Multipliable.hasUniqueProd (h : Multipliable f L) : HasUniqueProd f L :=
 theorem hasUniqueProd_iff_multipliable : HasUniqueProd f L ↔ Multipliable f L :=
   ⟨HasUniqueProd.multipliable, Multipliable.hasUniqueProd⟩
 
+end HasProd
+
+section Values
+
+variable [CommMonoid α] [TopologicalSpace α] {L : SummationFilter β} {f : β → α} {a : α}
+
+/-- Prove convergence of a family from an existing limit or finite active support.
+Further summability theorems can extend this tactic in the modules that establish them. -/
+macro (name := summabilityTac) "summability" : tactic =>
+  `(tactic| first
+    | assumption
+    | apply HasProd.multipliable; assumption
+    | apply HasSum.summable; assumption
+    | apply HasUniqueSum.summable; assumption
+    | apply HasUniqueProd.multipliable; assumption
+    | exact (hasProd_prod_inter_mulSupport (by finite_support)).multipliable
+    | exact (hasSum_sum_inter_support (by finite_support)).summable
+    | exact (hasProd_prod_inter_mulSupport
+        (Set.Finite.inter_of_right (by finite_support) _)).multipliable
+    | exact (hasSum_sum_inter_support
+        (Set.Finite.inter_of_right (by finite_support) _)).summable)
+
+/-- Prove existence and uniqueness for the specified summation filter. -/
+macro (name := uniqueSumTac) "unique_sum" : tactic =>
+  `(tactic| first
+    | assumption
+    | (with_reducible apply Multipliable.hasUniqueProd); summability
+    | (with_reducible apply Summable.hasUniqueSum); summability
+    | exact HasUniqueProd.of_subsingleton_cod
+    | exact HasUniqueSum.of_subsingleton_cod
+    | fail "could not prove existence and uniqueness for this summation filter")
+
+/-- The unique limit of finite partial products along `L`, by default the unconditional
+filter. Give the proof explicitly as `tprod f L h` when it cannot be inferred. -/
+@[to_additive /-- The unique limit of finite partial sums along `L`, by default the unconditional
+filter. Give the proof explicitly as `tsum f L h` when it cannot be inferred. -/]
+noncomputable def tprod (f : β → α) (L := unconditional β)
+    (h : HasUniqueProd f L := by unique_sum) : α :=
+  h.multipliable.choose
+
+open Lean Elab Term in
+/-- Infer the proof at a sum or product binder. When creating a pretty-printing pattern,
+match any proof for the given family and filter. -/
+elab (name := uniqueSumProof) "uniqueSumProof%" : term <= expectedType => do
+  if (← read).ignoreTCFailures then elabTerm (← `(_)) expectedType
+  else elabTerm (← `(by unique_sum)) expectedType
+
+@[inherit_doc tprod]
+notation3 "∏'[" L "]" (...)", "r:67:(scoped f => tprod f L uniqueSumProof%) => r
+@[inherit_doc tsum]
+notation3 "∑'[" L "]" (...)", "r:67:(scoped f => tsum f L uniqueSumProof%) => r
+
+-- see note [operator precedence of big operators]
+@[inherit_doc tprod]
+notation3 "∏' "(...)", "r:67:(scoped f => tprod f (unconditional _) uniqueSumProof%) => r
+@[inherit_doc tsum]
+notation3 "∑' "(...)", "r:67:(scoped f => tsum f (unconditional _) uniqueSumProof%) => r
+
 @[to_additive]
-theorem HasProd.tprod_eq (ha : HasProd f a L) : ∏'[L] b, f b = a :=
-  (Multipliable.hasProd ⟨a, ha⟩).unique ha
+theorem HasUniqueProd.hasProd (h : HasUniqueProd f L) : HasProd f (tprod f L h) L :=
+  h.multipliable.choose_spec
+
+@[to_additive]
+theorem HasUniqueProd.tprod_eq (h : HasUniqueProd f L) (ha : HasProd f a L) :
+    tprod f L h = a :=
+  h.unique h.hasProd ha
+
+@[to_additive]
+theorem HasUniqueProd.hasProd_iff (h : HasUniqueProd f L) :
+    HasProd f a L ↔ tprod f L h = a :=
+  ⟨h.tprod_eq, fun he ↦ he ▸ h.hasProd⟩
+
+@[to_additive]
+theorem HasUniqueProd.tprod_eq_of_filter_le {K : SummationFilter β} (h : HasUniqueProd f L)
+    (hk : HasUniqueProd f K) (hle : K.filter ≤ L.filter) :
+    tprod f K hk = tprod f L h :=
+  hk.tprod_eq (h.hasProd.mono_left hle)
+
+variable [T2Space α] [L.NeBot]
+
+@[to_additive]
+theorem Multipliable.hasProd (h : Multipliable f L) : HasProd f (tprod f L h.hasUniqueProd) L :=
+  h.hasUniqueProd.hasProd
+
+@[to_additive]
+theorem HasProd.tprod_eq (ha : HasProd f a L) : tprod f L ha.hasUniqueProd = a :=
+  ha.hasUniqueProd.tprod_eq ha
 
 @[to_additive]
 theorem Multipliable.hasProd_iff (h : Multipliable f L) :
-    HasProd f a L ↔ ∏'[L] b, f b = a :=
-  Iff.intro HasProd.tprod_eq fun eq ↦ eq ▸ h.hasProd
+    HasProd f a L ↔ tprod f L h.hasUniqueProd = a :=
+  h.hasUniqueProd.hasProd_iff
 
 @[to_additive]
 theorem tprod_eq_of_filter_le {L₁ L₂ : SummationFilter β} [L₁.NeBot]
-    (h : L₁.filter ≤ L₂.filter) (hf : Multipliable f L₂) : ∏'[L₁] b, f b = ∏'[L₂] b, f b :=
-  (hf.mono_filter h).hasProd_iff.mp (hf.hasProd.mono_left h)
+    (h : L₁.filter ≤ L₂.filter) (hf : Multipliable f L₂) :
+    have : L₂.NeBot := ⟨Filter.NeBot.mono inferInstance h⟩
+    tprod f L₁ (hf.mono_filter h).hasUniqueProd = tprod f L₂ hf.hasUniqueProd := by
+  intro h₂
+  exact hf.hasUniqueProd.tprod_eq_of_filter_le (hf.mono_filter h).hasUniqueProd h
 
 @[to_additive]
 theorem tprod_eq_of_multipliable_unconditional [L.LeAtTop] (hf : Multipliable f) :
-     ∏'[L] b, f b = ∏' b, f b :=
+    tprod f L (hf.mono_filter L.le_atTop).hasUniqueProd =
+      tprod f (unconditional _) hf.hasUniqueProd :=
   tprod_eq_of_filter_le L.le_atTop hf
 
-end HasProd
+end Values

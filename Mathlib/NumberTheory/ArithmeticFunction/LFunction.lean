@@ -214,7 +214,7 @@ open Filter
 variable {ι R : Type*} [CommSemiring R]
 
 /-- A private uniform space instance on `ArithmeticFunction R` in order to define `eulerProduct` as
-a `tprod`. If `R` is viewed as having the discrete topology, then the resulting topology on
+a coefficientwise limit. If `R` has the discrete topology, the resulting topology on
 `ArithmeticFunction R` is the topology of pointwise convergence (see `tendsto_iff`).
 
 See `tendsTo_eulerProduct_of_tendsTo` for the outward facing `eulerProduct` API. -/
@@ -246,20 +246,35 @@ local instance : CompleteSpace (ArithmeticFunction R) := by
   rw [ArithmeticFunction.range_coe]
   apply isClosed_setOfPred_map_zero
 
-/-- The Euler product of a family of arithmetic functions. Defined as a `tprod`, but see
-`tendsTo_eulerProduct_of_tendsTo` for the outward facing `eulerProduct` API. -/
-noncomputable def eulerProduct (f : ι → ArithmeticFunction R) : ArithmeticFunction R :=
-  ∏' i, f i
+/-- The finite products stabilize coefficientwise at `g`. Equivalently, this is convergence
+of the finite products in the topology of pointwise convergence with discrete coefficients. -/
+def HasEulerProduct (f : ι → ArithmeticFunction R) (g : ArithmeticFunction R) : Prop :=
+  ∀ n, ∀ᶠ s in atTop, (∏ i ∈ s, f i) n = g n
 
-/-- If arithmetic functions `f i` converges to `1` pointwise, then the partial products
-`∏ i ∈ s, f i` converge to `eulerProduct f` pointwise. -/
-theorem tendsTo_eulerProduct_of_tendsTo (f : ι → ArithmeticFunction R)
+lemma HasEulerProduct.unique {f : ι → ArithmeticFunction R} {g g' : ArithmeticFunction R}
+    (h : HasEulerProduct f g) (h' : HasEulerProduct f g') : g = g' := by
+  ext n
+  obtain ⟨_, ha, hb⟩ := ((h n).and (h' n)).exists
+  exact ha.symm.trans hb
+
+/-- The formal Euler product, defined exactly when all of its coefficients stabilize. -/
+noncomputable def eulerProduct (f : ι → ArithmeticFunction R)
+    (h : ∃ g, HasEulerProduct f g) : ArithmeticFunction R := h.choose
+
+theorem hasEulerProduct (f : ι → ArithmeticFunction R) (h : ∃ g, HasEulerProduct f g) :
+    HasEulerProduct f (eulerProduct f h) :=
+  h.choose_spec
+
+/-- Pointwise convergence of the factors to one suffices for coefficientwise stabilization. -/
+theorem exists_eulerProduct_of_tendsTo (f : ι → ArithmeticFunction R)
     (hf : ∀ n, ∀ᶠ i in cofinite, f i n = (1 : ArithmeticFunction R) n) :
-    ∀ n, ∀ᶠ s in atTop, (∏ i ∈ s, f i) n = eulerProduct f n := by
+    ∃ g, HasEulerProduct f g := by
   let : UniformSpace R := ⊥
   have : IsUniformInducing ((↑) : ArithmeticFunction R → (ℕ → R)) := ⟨rfl⟩
   classical
-  suffices Multipliable f from tendsto_iff.mp this.hasProd
+  suffices Multipliable f by
+    obtain ⟨g, hg⟩ := this
+    exact ⟨g, tendsto_iff.mp hg⟩
   simp_rw [multipliable_iff_cauchySeq_finset, CauchySeq, ← this.cauchy_map_iff,
     Filter.map_map, cauchy_map_iff', Pi.uniformity, DiscreteUniformity.eq_principal_setRelId,
     tendsto_iInf, tendsto_comap_iff, tendsto_principal, Function.comp_apply, prod_atTop_atTop_eq,
@@ -300,30 +315,33 @@ theorem tendsTo_eulerProduct_of_tendsTo (f : ι → ArithmeticFunction R)
       ((Nat.divisor_le (Nat.snd_mem_divisors_of_mem_antidiagonal hj)).trans hk)
     rw [h1, h2]
 
-theorem isMultiplicative_eulerProduct (f : ι → ArithmeticFunction R)
-    (hf : ∀ i, IsMultiplicative (f i)) : IsMultiplicative (eulerProduct f) := by
-  by_cases hf' : Multipliable f
-  · have h (s : Finset ι) : (∏ b ∈ s, f b).IsMultiplicative :=
-      isMultiplicative_finsetProd f s fun i a ↦ hf i
-    have key := tendsto_iff.mp hf'.hasProd
-    refine (forall_and.mp h).imp (fun h ↦ ?_) fun h m n hmn ↦ ?_
-    · specialize key 1
-      simp_rw [h] at key
-      rwa [eventually_const, eq_comm] at key
-    · replace h s : (∏ b ∈ s, f b) (m * n) = (∏ b ∈ s, f b) m * (∏ b ∈ s, f b) n := h s hmn
-      have h2 := key (m * n)
-      simp_rw [h] at h2
-      exact eventually_const.mp (EventuallyEq.trans (.symm h2) (.mul (key m) (key n)))
-  · rw [eulerProduct, tprod_eq_one_of_not_multipliable hf']
-    exact isMultiplicative_one
+/-- If the factors converge to one coefficientwise, the partial products converge to the
+formal Euler product. -/
+theorem tendsTo_eulerProduct_of_tendsTo (f : ι → ArithmeticFunction R)
+    (hf : ∀ n, ∀ᶠ i in cofinite, f i n = (1 : ArithmeticFunction R) n) :
+    ∀ n, ∀ᶠ s in atTop, (∏ i ∈ s, f i) n =
+      eulerProduct f (exists_eulerProduct_of_tendsTo f hf) n :=
+  hasEulerProduct f _
 
-/-- Given arithmetic functions `f(q⁻ˢ)` with `q → ∞`, the partial products `∏ i ∈ s, f i` converge
-to the Euler product pointwise. -/
-theorem tendsTo_eulerProduct_ofPowerSeries (q : ι → ℕ) (hq : ∀ i, 1 < q i) [hN : Northcott q]
-    (f : ι → PowerSeries R) (hf : ∀ i, (f i).constantCoeff = 1) (n : ℕ) :
-    ∀ᶠ s in atTop, (∏ i ∈ s, ofPowerSeries (q i) (hq i) (f i)) n =
-      eulerProduct (fun i ↦ ofPowerSeries (q i) (hq i) (f i)) n := by
-  apply tendsTo_eulerProduct_of_tendsTo
+theorem isMultiplicative_eulerProduct (f : ι → ArithmeticFunction R)
+    (hf : ∀ i, IsMultiplicative (f i)) (hprod : ∃ g, HasEulerProduct f g) :
+    IsMultiplicative (eulerProduct f hprod) := by
+  have h (s : Finset ι) : (∏ b ∈ s, f b).IsMultiplicative :=
+    isMultiplicative_finsetProd f s fun i a ↦ hf i
+  have key := hasEulerProduct f hprod
+  refine (forall_and.mp h).imp (fun h ↦ ?_) fun h m n hmn ↦ ?_
+  · specialize key 1
+    simp_rw [h] at key
+    rwa [eventually_const, eq_comm] at key
+  · replace h s : (∏ b ∈ s, f b) (m * n) = (∏ b ∈ s, f b) m * (∏ b ∈ s, f b) n := h s hmn
+    have h2 := key (m * n)
+    simp_rw [h] at h2
+    exact eventually_const.mp (EventuallyEq.trans (.symm h2) (.mul (key m) (key n)))
+
+theorem exists_eulerProduct_ofPowerSeries (q : ι → ℕ) (hq : ∀ i, 1 < q i) [hN : Northcott q]
+    (f : ι → PowerSeries R) (hf : ∀ i, (f i).constantCoeff = 1) :
+    ∃ g, HasEulerProduct (fun i ↦ ofPowerSeries (q i) (hq i) (f i)) g := by
+  apply exists_eulerProduct_of_tendsTo
   refine fun n ↦ (tendsto_atTop.mp ((northcott_iff_tendsto q).mp hN) (n + 1)).mono fun i hi ↦ ?_
   rcases n with rfl | rfl | n
   · simp
@@ -332,6 +350,15 @@ theorem tendsTo_eulerProduct_ofPowerSeries (q : ι → ℕ) (hq : ∀ i, 1 < q i
     rintro ⟨k, hk⟩
     have h : k ≠ 0 := fun h ↦ by simp_all
     grind [Nat.le_pow h.pos (a := q i)]
+
+/-- Given arithmetic functions `f(q⁻ˢ)` with `q → ∞`, the partial products `∏ i ∈ s, f i` converge
+to the Euler product pointwise. -/
+theorem tendsTo_eulerProduct_ofPowerSeries (q : ι → ℕ) (hq : ∀ i, 1 < q i) [hN : Northcott q]
+    (f : ι → PowerSeries R) (hf : ∀ i, (f i).constantCoeff = 1) (n : ℕ) :
+    ∀ᶠ s in atTop, (∏ i ∈ s, ofPowerSeries (q i) (hq i) (f i)) n =
+      eulerProduct (fun i ↦ ofPowerSeries (q i) (hq i) (f i))
+        (exists_eulerProduct_ofPowerSeries q hq f hf) n :=
+  hasEulerProduct _ _ n
 
 end EulerProduct
 

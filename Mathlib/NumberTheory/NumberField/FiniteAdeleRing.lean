@@ -84,28 +84,37 @@ theorem hasProd_zero_of_not_isUnit {x : 𝔸ᶠ[R, K]} (hx : ¬IsUnit x) :
   have := HasProd.mul_disjoint (by grind) hgt h (f := fun v ↦ ‖x v‖)
   simpa using this.mul_isCompl ⟨by grind, fun _ _ _ ↦ by grind⟩ hT
 
+/-- Local norms have a product for every finite adele. For units only finitely many
+factors differ from one. For nonunits the partial products tend to zero. -/
+theorem multipliable_norm (x : 𝔸ᶠ[R, K]) : Multipliable (fun v ↦ ‖x v‖) := by
+  by_cases hx : IsUnit x
+  · exact multipliable_of_hasFiniteMulSupport (hasFiniteMulSupport_norm hx.unit)
+  · exact (hasProd_zero_of_not_isUnit hx).multipliable
+
 theorem tprod_norm_eq_finprod_of_isUnit {x : 𝔸ᶠ[R, K]} (hx : IsUnit x) :
-    ∏' v, ‖x v‖ = finprod (fun v ↦ ‖x v‖) (hasFiniteMulSupport_norm hx.unit) :=
+    tprod (fun v ↦ ‖x v‖) (.unconditional _) (multipliable_norm x).hasUniqueProd =
+      finprod (fun v ↦ ‖x v‖) (hasFiniteMulSupport_norm hx.unit) :=
   tprod_eq_finprod (hasFiniteMulSupport_norm hx.unit)
 
 theorem tprod_norm_eq_finprod_of_unit (x : 𝔸ᶠ[R, K]ˣ) :
-    ∏' v, ‖(x : 𝔸ᶠ[R, K]) v‖ = finprod (fun v ↦ ‖x.1 v‖) (hasFiniteMulSupport_norm x) :=
-  tprod_norm_eq_finprod_of_isUnit x.isUnit
+    tprod _ _ (multipliable_norm (x : 𝔸ᶠ[R, K])).hasUniqueProd =
+      finprod (fun v ↦ ‖x.1 v‖) (hasFiniteMulSupport_norm x) :=
+  tprod_eq_finprod (hasFiniteMulSupport_norm x)
 
 theorem tprod_eq_zero_of_not_isUnit {x : 𝔸ᶠ[R, K]} (hx : ¬ IsUnit x) :
-    ∏' v, ‖x v‖ = 0 := by
-  rw [HasProd.tprod_eq]
-  exact hasProd_zero_of_not_isUnit hx
+    tprod (fun v ↦ ‖x v‖) (.unconditional _) (multipliable_norm x).hasUniqueProd = 0 := by
+  exact (hasProd_zero_of_not_isUnit hx).tprod_eq
 
-/-- The norm on the finite adele ring is the product of all the local norms. If a finite adele is
-a unit, then this is a finite product in disguise. Otherwise, it is zero (and not the junk
-`tprod` value of `1`). -/
-noncomputable instance : Norm 𝔸ᶠ[R, K] where norm x := ∏' v, ‖x v‖
+/-- The norm on the finite adele ring is the product of all the local norms. -/
+noncomputable instance : Norm 𝔸ᶠ[R, K] where
+  norm x := tprod (fun v ↦ ‖x v‖) (.unconditional _) (multipliable_norm x).hasUniqueProd
 
-theorem norm_def (x : 𝔸ᶠ[R, K]) : ‖x‖ = ∏' v, ‖x v‖ := rfl
+theorem norm_def (x : 𝔸ᶠ[R, K]) :
+    ‖x‖ = tprod (fun v ↦ ‖x v‖) (.unconditional _) (multipliable_norm x).hasUniqueProd := rfl
 
 theorem norm_eq_finprod_of_unit (x : 𝔸ᶠ[R, K]ˣ) :
-    ‖(x : 𝔸ᶠ[R, K])‖ = finprod (fun v ↦ ‖x.1 v‖) (hasFiniteMulSupport_norm x) :=
+    ‖(x : 𝔸ᶠ[R, K])‖ =
+      finprod (fun v ↦ ‖x.1 v‖) (hasFiniteMulSupport_norm x) :=
   tprod_norm_eq_finprod_of_unit x
 
 theorem norm_eq_zero_of_not_isUnit {x : 𝔸ᶠ[R, K]} (hx : ¬IsUnit x) : ‖x‖ = 0 :=

@@ -71,10 +71,12 @@ open scoped Classical in
 theorem toOuterMeasure_pure_apply : (pure a).toOuterMeasure s = if a ∈ s then 1 else 0 := by
   refine (toOuterMeasure_apply (pure a) s).trans ?_
   split_ifs with ha
-  · refine (tsum_congr fun b => ?_).trans (tsum_ite_eq a 1)
+  · apply HasSum.tsum_eq
+    refine (hasSum_ite_eq a 1).congr_fun fun b ↦ ?_
     exact ite_eq_left_iff.2 fun hb =>
       symm (ite_eq_right_iff.2 fun h => (hb <| h.symm ▸ ha).elim)
-  · refine (tsum_congr fun b => ?_).trans tsum_zero
+  · apply HasSum.tsum_eq
+    refine hasSum_zero.congr_fun fun b ↦ ?_
     exact ite_eq_right_iff.2 fun hb =>
       ite_eq_right_iff.2 fun h => (ha <| h ▸ hb).elim
 
@@ -237,7 +239,8 @@ theorem pure_bindOnSupport (a : α) (f : ∀ (a' : α) (_ : a' ∈ (pure a).supp
   refine PMF.ext fun b => ?_
   simp only [bindOnSupport_apply, pure_apply]
   classical
-  refine _root_.trans (tsum_congr fun a' => ?_) (tsum_ite_eq a (fun _ ↦ _))
+  apply HasSum.tsum_eq
+  refine (hasSum_ite_eq a _).congr_fun fun a' ↦ ?_
   by_cases h : a' = a <;> simp [h]
 
 theorem bindOnSupport_pure (p : PMF α) : (p.bindOnSupport fun a _ => pure a) = p := by
@@ -253,7 +256,8 @@ theorem bindOnSupport_bindOnSupport (p : PMF α) (f : ∀ a ∈ p.support, PMF �
           g b ((mem_support_bindOnSupport_iff f b).mpr ⟨a, ha, hb⟩) := by
   refine PMF.ext fun a => ?_
   dsimp only [bindOnSupport_apply]
-  simp only [← tsum_dite_right, ENNReal.tsum_mul_left.symm, ENNReal.tsum_mul_right.symm]
+  simp only [← tsum_dite_right _ _ (hf := ENNReal.summable.hasUniqueSum),
+    ENNReal.tsum_mul_left.symm, ENNReal.tsum_mul_right.symm]
   classical
   simp only [ENNReal.tsum_eq_zero]
   refine ENNReal.tsum_comm.trans (tsum_congr fun a' => tsum_congr fun b => ?_)
@@ -267,7 +271,7 @@ theorem bindOnSupport_comm (p : PMF α) (q : PMF β) (f : ∀ a ∈ p.support, �
     (p.bindOnSupport fun a ha => q.bindOnSupport (f a ha)) =
       q.bindOnSupport fun b hb => p.bindOnSupport fun a ha => f a ha b hb := by
   apply PMF.ext; rintro c
-  simp only [bindOnSupport_apply, ← tsum_dite_right,
+  simp only [bindOnSupport_apply, ← tsum_dite_right _ _ (hf := ENNReal.summable.hasUniqueSum),
     ENNReal.tsum_mul_left.symm]
   refine _root_.trans ENNReal.tsum_comm (tsum_congr fun b => tsum_congr fun a => ?_)
   split_ifs with h1 h2 h2 <;> ring

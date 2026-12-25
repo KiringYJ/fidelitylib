@@ -248,7 +248,7 @@ theorem hasSum_of_monomials_self (f : MvPowerSeries σ R) :
 
 /-- If the coefficient space is T2, then the multivariate power series is `tsum` of its monomials -/
 theorem as_tsum [T2Space R] (f : MvPowerSeries σ R) :
-    f = tsum fun d : σ →₀ ℕ => monomial d (coeff d f) :=
+    f = tsum _ _ (hasSum_of_monomials_self f).hasUniqueSum :=
   (HasSum.tsum_eq (hasSum_of_monomials_self _)).symm
 
 section Sum
@@ -306,12 +306,12 @@ variable {f : MvPowerSeries σ R}
 
 /-- Formula for geometric series. -/
 theorem tsum_pow_mul_one_sub_of_constantCoeff_eq_zero (h : f.constantCoeff = 0) :
-    (∑' (i : ℕ), f ^ i) * (1 - f) = 1 :=
+    (tsum _ _ (summable_pow_of_constantCoeff_eq_zero h).hasUniqueSum) * (1 - f) = 1 :=
   (summable_pow_of_constantCoeff_eq_zero h).tsum_pow_mul_one_sub
 
 /-- Formula for geometric series. -/
 theorem one_sub_mul_tsum_pow_of_constantCoeff_eq_zero (h : f.constantCoeff = 0) :
-    (1 - f) * ∑' (i : ℕ), f ^ i = 1 :=
+    (1 - f) * tsum _ _ (summable_pow_of_constantCoeff_eq_zero h).hasUniqueSum = 1 :=
   (summable_pow_of_constantCoeff_eq_zero h).one_sub_mul_tsum_pow
 
 end GeomSeries

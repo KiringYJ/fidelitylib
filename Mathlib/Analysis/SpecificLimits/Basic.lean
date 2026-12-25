@@ -429,7 +429,8 @@ theorem summable_geometric_of_lt_one {r : ℝ} (h₁ : 0 ≤ r) (h₂ : r < 1) :
   ⟨_, hasSum_geometric_of_lt_one h₁ h₂⟩
 
 
-theorem tsum_geometric_of_lt_one {r : ℝ} (h₁ : 0 ≤ r) (h₂ : r < 1) : ∑' n : ℕ, r ^ n = (1 - r)⁻¹ :=
+theorem tsum_geometric_of_lt_one {r : ℝ} (h₁ : 0 ≤ r) (h₂ : r < 1) :
+    tsum _ _ (summable_geometric_of_lt_one h₁ h₂).hasUniqueSum = (1 - r)⁻¹ :=
   (hasSum_geometric_of_lt_one h₁ h₂).tsum_eq
 
 theorem hasSum_geometric_two : HasSum (fun n : ℕ ↦ ((1 : ℝ) / 2) ^ n) 2 := by
@@ -442,7 +443,7 @@ theorem summable_geometric_two_encode {ι : Type*} [Encodable ι] :
     Summable fun i : ι ↦ (1 / 2 : ℝ) ^ Encodable.encode i :=
   summable_geometric_two.comp_injective Encodable.encode_injective
 
-theorem tsum_geometric_two : (∑' n : ℕ, ((1 : ℝ) / 2) ^ n) = 2 :=
+theorem tsum_geometric_two : tsum _ _ summable_geometric_two.hasUniqueSum = 2 :=
   hasSum_geometric_two.tsum_eq
 
 theorem sum_geometric_two_le (n : ℕ) : (∑ i ∈ range n, (1 / (2 : ℝ)) ^ i) ≤ 2 := by
@@ -453,20 +454,26 @@ theorem sum_geometric_two_le (n : ℕ) : (∑ i ∈ range n, (1 / (2 : ℝ)) ^ i
   convert! summable_geometric_two.sum_le_tsum (range n) (fun i _ ↦ this i)
   exact tsum_geometric_two.symm
 
-theorem tsum_geometric_inv_two : (∑' n : ℕ, (2 : ℝ)⁻¹ ^ n) = 2 := by
+theorem summable_geometric_inv_two : Summable fun n : ℕ ↦ (2 : ℝ)⁻¹ ^ n := by
+  simpa only [one_div₀] using summable_geometric_two
+
+theorem tsum_geometric_inv_two : tsum _ _ summable_geometric_inv_two.hasUniqueSum = 2 := by
   simpa only [one_div₀] using tsum_geometric_two
+
+theorem summable_geometric_inv_two_ge (n : ℕ) :
+    Summable fun i : ℕ ↦ ite (n ≤ i) ((2⁻¹ : ℝ) ^ i) 0 := by
+  simpa only [← piecewise_eq_indicator] using!
+    summable_geometric_inv_two.indicator {i | n ≤ i}
 
 /-- The sum of `2⁻¹ ^ i` for `n ≤ i` equals `2 * 2⁻¹ ^ n`. -/
 theorem tsum_geometric_inv_two_ge (n : ℕ) :
-    (∑' i, ite (n ≤ i) ((2 : ℝ)⁻¹ ^ i) 0) = 2 * 2⁻¹ ^ n := by
-  have A : Summable fun i : ℕ ↦ ite (n ≤ i) ((2⁻¹ : ℝ) ^ i) 0 := by
-    simpa only [← piecewise_eq_indicator, one_div₀]
-      using! summable_geometric_two.indicator {i | n ≤ i}
+    tsum _ _ (summable_geometric_inv_two_ge n).hasUniqueSum = 2 * 2⁻¹ ^ n := by
+  have A := summable_geometric_inv_two_ge n
   have B : ((Finset.range n).sum fun i : ℕ ↦ ite (n ≤ i) ((2⁻¹ : ℝ) ^ i) 0) = 0 :=
     Finset.sum_eq_zero fun i hi ↦
       ite_eq_right_iff.2 fun h ↦ (lt_irrefl _ ((Finset.mem_range.1 hi).trans_le h)).elim
-  simp [-inv_pow₀, ← Summable.sum_add_tsum_nat_add n A, B, pow_add, _root_.tsum_mul_right,
-    tsum_geometric_inv_two]
+  simp [-inv_pow₀, ← Summable.sum_add_tsum_nat_add n A, B, pow_add,
+    summable_geometric_inv_two.tsum_mul_right, tsum_geometric_inv_two]
 
 theorem hasSum_geometric_two' (a : ℝ) : HasSum (fun n : ℕ ↦ a / 2 / 2 ^ n) a := by
   convert!
@@ -480,7 +487,7 @@ theorem hasSum_geometric_two' (a : ℝ) : HasSum (fun n : ℕ ↦ a / 2 / 2 ^ n)
 theorem summable_geometric_two' (a : ℝ) : Summable fun n : ℕ ↦ a / 2 / 2 ^ n :=
   ⟨a, hasSum_geometric_two' a⟩
 
-theorem tsum_geometric_two' (a : ℝ) : ∑' n : ℕ, a / 2 / 2 ^ n = a :=
+theorem tsum_geometric_two' (a : ℝ) : tsum _ _ (summable_geometric_two' a).hasUniqueSum = a :=
   (hasSum_geometric_two' a).tsum_eq
 
 /-- **Sum of a Geometric Series** -/
@@ -493,7 +500,8 @@ theorem NNReal.hasSum_geometric {r : ℝ≥0} (hr : r < 1) : HasSum (fun n : ℕ
 theorem NNReal.summable_geometric {r : ℝ≥0} (hr : r < 1) : Summable fun n : ℕ ↦ r ^ n :=
   ⟨_, NNReal.hasSum_geometric hr⟩
 
-theorem NNReal.tsum_geometric {r : ℝ≥0} (hr : r < 1) : ∑' n : ℕ, r ^ n = (1 - r)⁻¹ :=
+theorem NNReal.tsum_geometric {r : ℝ≥0} (hr : r < 1) :
+    tsum _ _ (NNReal.summable_geometric hr).hasUniqueSum = (1 - r)⁻¹ :=
   (NNReal.hasSum_geometric hr).tsum_eq
 
 @[deprecated (since := "2026-03-18")] alias tsum_geometric_nnreal := NNReal.tsum_geometric
@@ -655,10 +663,11 @@ theorem dist_le_of_le_geometric_of_tendsto₀ {a : α} (ha : Tendsto f atTop (�
 theorem dist_le_of_le_geometric_of_tendsto {a : α} (ha : Tendsto f atTop (𝓝 a)) (n : ℕ) :
     dist (f n) a ≤ C * r ^ n / (1 - r) := by
   have := aux_hasSum_of_le_geometric hr hu
-  convert! dist_le_tsum_of_dist_le_of_tendsto _ hu ⟨_, this⟩ ha n
-  simp only [pow_add, mul_left_comm C]
+  refine (dist_le_tsum_of_dist_le_of_tendsto _ hu this.summable ha n).trans_eq ?_
+  apply HasSum.tsum_eq
   rw [mul_div_right_comm₀, mul_comm]
-  exact (this.mul_left _).tsum_eq.symm
+  refine (this.mul_left (r ^ n)).congr_fun fun i ↦ ?_
+  simp only [Function.comp_apply, pow_add, mul_left_comm C]
 
 end
 
@@ -679,10 +688,10 @@ theorem dist_le_of_le_geometric_two_of_tendsto₀ {a : α} (ha : Tendsto f atTop
 `f n` to the limit of `f` is bounded above by `C / 2^n`. -/
 theorem dist_le_of_le_geometric_two_of_tendsto {a : α} (ha : Tendsto f atTop (𝓝 a)) (n : ℕ) :
     dist (f n) a ≤ C / 2 ^ n := by
-  convert! dist_le_tsum_of_dist_le_of_tendsto _ hu₂ (summable_geometric_two' C) ha n
-  rw [← ((hasSum_geometric_two' C).div_const (2 ^ n)).tsum_eq]
-  congr 1 with m
-  simp only [add_comm n, pow_add, div_div₀, mul_assoc]
+  refine (dist_le_tsum_of_dist_le_of_tendsto _ hu₂ (summable_geometric_two' C) ha n).trans_eq ?_
+  apply HasSum.tsum_eq
+  refine ((hasSum_geometric_two' C).div_const (2 ^ n)).congr_fun fun m ↦ ?_
+  simp only [Function.comp_apply, add_comm n, pow_add, div_div₀, mul_assoc]
 
 end LeGeometric
 

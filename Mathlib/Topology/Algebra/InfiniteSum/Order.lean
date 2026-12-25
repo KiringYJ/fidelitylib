@@ -38,7 +38,8 @@ theorem le_hasProd_of_le_prod [ClosedIciTopology α] [L.NeBot]
   ge_of_tendsto' hf h
 
 @[to_additive]
-protected theorem Multipliable.tprod_le_of_prod_range_le [ClosedIicTopology α] {f : ℕ → α}
+protected theorem Multipliable.tprod_le_of_prod_range_le [ClosedIicTopology α]
+    [T2Space α] {f : ℕ → α}
     (hf : Multipliable f) (h : ∀ n, ∏ i ∈ range n, f i ≤ c) : ∏' n, f n ≤ c :=
   le_of_tendsto' hf.hasProd.tendsto_prod_nat h
 
@@ -72,7 +73,8 @@ theorem hasProd_le_inj {g : κ → α} (e : ι → κ) (he : Injective e)
     exact hs _ h
 
 @[to_additive]
-protected theorem Multipliable.tprod_le_tprod_of_inj {g : κ → α} (e : ι → κ) (he : Injective e)
+protected theorem Multipliable.tprod_le_tprod_of_inj [T2Space α] {g : κ → α}
+    (e : ι → κ) (he : Injective e)
     (hs : ∀ c, c ∉ Set.range e → 1 ≤ g c) (h : ∀ i, f i ≤ g (e i)) (hf : Multipliable f)
     (hg : Multipliable g) : tprod f ≤ tprod g :=
   hasProd_le_inj _ he hs h hf.hasProd hg.hasProd
@@ -81,7 +83,7 @@ protected theorem Multipliable.tprod_le_tprod_of_inj {g : κ → α} (e : ι →
 protected lemma Multipliable.tprod_subtype_le {κ γ : Type*} [CommGroup γ] [PartialOrder γ]
     [IsOrderedMonoid γ] [UniformSpace γ] [IsUniformGroup γ] [OrderClosedTopology γ]
     [CompleteSpace γ] (f : κ → γ) (β : Set κ) (h : ∀ a : κ, 1 ≤ f a) (hf : Multipliable f) :
-    (∏' (b : β), f b) ≤ (∏' (a : κ), f a) := by
+    tprod (fun b : β => f b) _ (hf.subtype (· ∈ β)).hasUniqueProd ≤ (∏' (a : κ), f a) := by
   apply Multipliable.tprod_le_tprod_of_inj _
     (Subtype.coe_injective)
     (by simp only [Subtype.range_coe_subtype, Set.ofPred_mem_eq, h, implies_true])
@@ -118,42 +120,32 @@ theorem lt_hasProd [L.NeBot] [L.LeAtTop] [MulRightStrictMono α] (hf : HasProd f
     _ ≤ a := prod_le_hasProd _ (fun k hk ↦ hi k (hk ∘ mem_insert_of_mem ∘ mem_singleton.mpr)) hf
 
 @[to_additive]
-protected theorem Multipliable.prod_le_tprod [L.NeBot] [L.LeAtTop] {f : ι → α} (s : Finset ι)
-    (hs : ∀ i, i ∉ s → 1 ≤ f i) (hf : Multipliable f L) :
+protected theorem Multipliable.prod_le_tprod [T2Space α] [L.NeBot] [L.LeAtTop] {f : ι → α}
+    (s : Finset ι) (hs : ∀ i, i ∉ s → 1 ≤ f i) (hf : Multipliable f L) :
     ∏ i ∈ s, f i ≤ ∏'[L] i, f i :=
   prod_le_hasProd s hs hf.hasProd
 
 @[to_additive]
-protected theorem Multipliable.le_tprod [L.NeBot] [L.LeAtTop] (hf : Multipliable f L) (i : ι)
-    (hb : ∀ j ≠ i, 1 ≤ f j) : f i ≤ ∏'[L] i, f i :=
+protected theorem Multipliable.le_tprod [T2Space α] [L.NeBot] [L.LeAtTop] (hf : Multipliable f L)
+    (i : ι) (hb : ∀ j ≠ i, 1 ≤ f j) : f i ≤ ∏'[L] i, f i :=
   le_hasProd hf.hasProd i hb
 
 @[to_additive (attr := gcongr)]
-protected theorem Multipliable.tprod_le_tprod [L.NeBot] (h : ∀ i, f i ≤ g i) (hf : Multipliable f L)
-    (hg : Multipliable g L) : ∏'[L] i, f i ≤ ∏'[L] i, g i :=
+protected theorem Multipliable.tprod_le_tprod [T2Space α] [L.NeBot]
+    (h : ∀ i, f i ≤ g i) (hf : Multipliable f L) (hg : Multipliable g L) :
+    ∏'[L] i, f i ≤ ∏'[L] i, g i :=
   hasProd_le h hf.hasProd hg.hasProd
 
 @[to_additive (attr := mono)]
-protected theorem Multipliable.tprod_mono [L.NeBot] (hf : Multipliable f L) (hg : Multipliable g L)
-    (h : f ≤ g) : ∏'[L] n, f n ≤ ∏'[L] n, g n :=
+protected theorem Multipliable.tprod_mono [T2Space α] [L.NeBot]
+    (hf : Multipliable f L) (hg : Multipliable g L) (h : f ≤ g) : ∏'[L] n, f n ≤ ∏'[L] n, g n :=
   hf.tprod_le_tprod h hg
 
 omit [IsOrderedMonoid α] in
 @[to_additive]
-protected theorem Multipliable.tprod_le_of_prod_le [L.NeBot] (hf : Multipliable f L)
+protected theorem Multipliable.tprod_le_of_prod_le [T2Space α] [L.NeBot] (hf : Multipliable f L)
     (h : ∀ s, ∏ i ∈ s, f i ≤ a₂) : ∏'[L] i, f i ≤ a₂ :=
   hasProd_le_of_prod_le hf.hasProd h
-
-omit [IsOrderedMonoid α] in
-@[to_additive]
-theorem tprod_le_of_prod_le' (ha₂ : 1 ≤ a₂) (h : ∀ s, ∏ i ∈ s, f i ≤ a₂) :
-    ∏'[L] i, f i ≤ a₂ := by
-  by_cases hL : L.NeBot
-  · by_cases hf : Multipliable f L
-    · exact hf.tprod_le_of_prod_le h
-    · rwa [tprod_eq_one_of_not_multipliable hf]
-  · obtain ⟨s, hs⟩ := exists_finset_prod_eq_tprod_of_not_neBot hL f
-    exact hs ▸ h s
 
 @[to_additive]
 theorem HasProd.one_le [L.NeBot] (h : ∀ i, 1 ≤ g i) (ha : HasProd g a L) : 1 ≤ a :=
@@ -164,24 +156,16 @@ theorem HasProd.le_one [L.NeBot] (h : ∀ i, g i ≤ 1) (ha : HasProd g a L) : a
   hasProd_le h ha hasProd_one
 
 @[to_additive tsum_nonneg]
-theorem one_le_tprod (h : ∀ i, 1 ≤ g i) : 1 ≤ ∏'[L] i, g i := by
-  by_cases hg : Multipliable g L
-  · by_cases hL : L.NeBot
-    · exact hg.hasProd.one_le h
-    · obtain ⟨s, hs⟩ := exists_finset_prod_eq_tprod_of_not_neBot hL g
-      rw [← hs]
-      exact Finset.one_le_prod fun i _ ↦ h i
-  · rw [tprod_eq_one_of_not_multipliable hg]
+theorem one_le_tprod {hg : HasUniqueProd g L} (h : ∀ i, 1 ≤ g i) : 1 ≤ ∏'[L] i, g i := by
+  rcases L.neBot_or_eq_bot with hL | hL
+  · exact hg.hasProd.one_le h
+  · exact (hg.unique (by simp [HasProd, hL]) hg.hasProd).le
 
 @[to_additive]
-theorem tprod_le_one (h : ∀ i, f i ≤ 1) : ∏'[L] i, f i ≤ 1 := by
-  by_cases hf : Multipliable f L
-  · by_cases hL : L.NeBot
-    · exact hf.hasProd.le_one h
-    · obtain ⟨s, hs⟩ := exists_finset_prod_eq_tprod_of_not_neBot hL f
-      rw [← hs]
-      exact Finset.prod_le_one fun i _ ↦ h i
-  · rw [tprod_eq_one_of_not_multipliable hf]
+theorem tprod_le_one {hf : HasUniqueProd f L} (h : ∀ i, f i ≤ 1) : ∏'[L] i, f i ≤ 1 := by
+  rcases L.neBot_or_eq_bot with hL | hL
+  · exact hf.hasProd.le_one h
+  · exact (hf.unique hf.hasProd (by simp [HasProd, hL])).le
 
 @[to_additive]
 theorem hasProd_one_iff_of_one_le {ι α : Type*} {L : SummationFilter ι} [CommMonoid α]
@@ -230,9 +214,8 @@ protected theorem Multipliable.tprod_strict_mono [L.NeBot] [L.LeAtTop]
 
 @[to_additive Summable.tsum_pos]
 protected theorem Multipliable.one_lt_tprod [L.LeAtTop] [L.NeBot] (hsum : Multipliable g L)
-    (hg : ∀ i, 1 ≤ g i) (i : ι) (hi : 1 < g i) : 1 < ∏'[L] i, g i := by
-  rw [← tprod_one (L := L)]
-  exact multipliable_one.tprod_lt_tprod hg hi hsum
+    (hg : ∀ i, 1 ≤ g i) (i : ι) (hi : 1 < g i) : 1 < ∏'[L] i, g i :=
+  hasProd_lt (f := fun _ => 1) (i := i) hg hi hasProd_one hsum.hasProd
 
 end OrderedCommGroup
 
@@ -245,15 +228,11 @@ theorem HasProd.nonneg [L.NeBot] {f : ι → α} (hf : ∀ i, 0 ≤ f i) {a : α
     0 ≤ a :=
   ge_of_tendsto' h fun s ↦ s.prod_nonneg fun i _ ↦ hf i
 
-theorem tprod_nonneg {f : ι → α} (hf : ∀ i, 0 ≤ f i) :
+theorem tprod_nonneg {f : ι → α} {h : HasUniqueProd f L} (hf : ∀ i, 0 ≤ f i) :
     0 ≤ ∏'[L] x, f x := by
-  by_cases h : Multipliable f L
-  · by_cases hbot : L.NeBot
-    · exact h.hasProd.nonneg hf
-    · obtain ⟨s, hs⟩ := exists_finset_prod_eq_tprod_of_not_neBot hbot f
-      rw [← hs]
-      exact Finset.prod_nonneg fun i _ ↦ hf i
-  · simp [tprod_eq_one_of_not_multipliable h]
+  rcases L.neBot_or_eq_bot with hL | hL
+  · exact h.hasProd.nonneg hf
+  · exact (h.unique (by simp [HasProd, hL]) h.hasProd).le
 
 theorem prod_le_hasProd_of_nonneg [L.NeBot] [L.LeAtTop] {f : ι → α} {a : α} {s : Finset ι}
     (hnonneg : ∀ i ∈ s, 0 ≤ f i) (hs : ∀ i ∉ s, 1 ≤ f i) (hf : HasProd f a L) :
@@ -261,8 +240,9 @@ theorem prod_le_hasProd_of_nonneg [L.NeBot] [L.LeAtTop] {f : ι → α} {a : α}
   refine ge_of_tendsto hf <| .filter_mono L.le_atTop <| eventually_atTop.2 ?_
   exact ⟨s, fun _ hst ↦ prod_le_prod_of_subset_of_one_le₀ hst hnonneg (fun i _ ↦ hs i)⟩
 
-theorem Multipliable.prod_le_tprod_of_nonneg [L.NeBot] [L.LeAtTop] {f : ι → α} {s : Finset ι}
-    (hnonneg : ∀ i ∈ s, 0 ≤ f i) (hs : ∀ i ∉ s, 1 ≤ f i) (hf : Multipliable f L) :
+theorem Multipliable.prod_le_tprod_of_nonneg [T2Space α] [L.NeBot] [L.LeAtTop]
+    {f : ι → α} {s : Finset ι} (hnonneg : ∀ i ∈ s, 0 ≤ f i) (hs : ∀ i ∉ s, 1 ≤ f i)
+    (hf : Multipliable f L) :
     ∏ i ∈ s, f i ≤ ∏'[L] i, f i :=
   prod_le_hasProd_of_nonneg hnonneg hs hf.hasProd
 
@@ -354,9 +334,10 @@ theorem Finite.of_summable_const [AddCommGroup α] [LinearOrder α] [IsOrderedAd
     [TopologicalSpace α] [Archimedean α]
     [OrderClosedTopology α] {b : α} (hb : 0 < b) (hf : Summable fun _ : ι ↦ b) :
     Finite ι := by
-  have H : ∀ s : Finset ι, #s • b ≤ ∑' _ : ι, b := fun s ↦ by
-    simpa using sum_le_hasSum s (fun a _ ↦ hb.le) hf.hasSum
-  obtain ⟨n, hn⟩ := Archimedean.arch (∑' _ : ι, b) hb
+  obtain ⟨c, hc⟩ := hf
+  have H : ∀ s : Finset ι, #s • b ≤ c := fun s ↦ by
+    simpa using sum_le_hasSum s (fun a _ ↦ hb.le) hc
+  obtain ⟨n, hn⟩ := Archimedean.arch c hb
   have : ∀ s : Finset ι, #s ≤ n := fun s ↦ by
     simpa [nsmul_le_nsmul_iff_left hb] using (H s).trans hn
   have : Fintype ι := fintypeOfFinsetCardLe n this
@@ -381,7 +362,8 @@ nonrec theorem HasProd.abs (hfx : HasProd f x) : HasProd (|f ·|) |x| := by
 theorem Multipliable.abs (hf : Multipliable f) : Multipliable (|f ·|) :=
   let ⟨x, hx⟩ := hf; ⟨|x|, hx.abs⟩
 
-protected theorem Multipliable.abs_tprod (hf : Multipliable f) : |∏' i, f i| = ∏' i, |f i| :=
+protected theorem Multipliable.abs_tprod (hf : Multipliable f) : |∏' i, f i| =
+    tprod (fun i ↦ |f i|) _ hf.abs.hasUniqueProd :=
   hf.hasProd.abs.tprod_eq.symm
 
 end LinearOrderedCommRing
@@ -410,11 +392,11 @@ attribute [local instance] monadLiftOptionMetaM in
 
 This extension only proves non-negativity, strict positivity is more delicate for infinite sums and
 requires more assumptions. -/
-@[positivity tsum _]
+@[positivity @tsum _ _ _ _ _ _ _]
 meta def evalTsum : PositivityExt where eval {u α} zα pα? e :=
   match pα? with | none => pure .none | some pα => do
   match e with
-  | ~q(@tsum _ $ι $instCommMonoid $instTopSpace $f $L) =>
+  | ~q(@tsum _ $ι $instCommMonoid $instTopSpace $f $L $hg) =>
     lambdaBoundedTelescope f 1 fun args (body : Q($α)) => do
       let #[(i : Q($ι))] := args | failure
       let rbody ← core zα pα body
@@ -426,7 +408,7 @@ meta def evalTsum : PositivityExt where eval {u α} zα pα? e :=
       let instOrderClosed ← synthInstanceQ q(OrderClosedTopology $α)
       assertInstancesCommute
       return .nonnegative
-        q(@tsum_nonneg $ι $α $L $mα' $oα' $pα' $instTopSpace $instOrderClosed $f $pr)
+        q(@tsum_nonneg $ι $α $L $mα' $oα' $pα' $instTopSpace $instOrderClosed $f $hg $pr)
   | _ => throwError "not tsum"
 
 end Mathlib.Meta.Positivity

@@ -144,11 +144,12 @@ theorem sum_add_sum (μ ν : ι → Measure α) : sum μ + sum ν = sum fun n =>
 @[simp] lemma sum_comp_equiv (e : ι' ≃ ι) (μ : ι → Measure α) :
     sum (μ ∘ e) = sum μ := by
   ext s hs
-  simpa [hs, sum_apply] using e.tsum_eq (fun n ↦ μ n s)
+  simpa [hs, sum_apply] using e.tsum_eq (fun n ↦ μ n s) (hf := ENNReal.summable.hasUniqueSum)
 
 @[simp] lemma sum_extend_zero {f : ι → ι'} (hf : Injective f) (μ : ι → Measure α) :
     sum (Function.extend f μ 0) = sum μ := by
   ext s hs
-  simp [*, Function.apply_extend (fun μ : Measure α ↦ μ s)]
+  simpa [hs, sum_apply, Function.apply_extend (fun μ : Measure α ↦ μ s)] using!
+    tsum_extend_zero hf ((fun ν : Measure α ↦ ν s) ∘ μ) (hf := ENNReal.summable.hasUniqueSum)
 
 end MeasureTheory.Measure

@@ -23,18 +23,20 @@ We prove most results for an arbitrary field `𝕂`, and then specialize to `�
 
 ### General case
 
-- `hasStrictFDerivAt_exp_zero_of_radius_pos` : `NormedSpace.exp` has strict Fréchet derivative
-  `1 : 𝔸 →L[𝕂] 𝔸` at zero, as long as it converges on a neighborhood of zero
-  (see also `hasStrictDerivAt_exp_zero_of_radius_pos` for the case `𝔸 = 𝕂`)
-- `hasStrictFDerivAt_exp_of_lt_radius` : if `𝕂` has characteristic zero and `𝔸` is commutative,
-  then given a point `x` in the disk of convergence, `NormedSpace.exp` has strict Fréchet
-  derivative `NormedSpace.exp x • 1 : 𝔸 →L[𝕂] 𝔸` at x
-  (see also `hasStrictDerivAt_exp_of_lt_radius` for the case `𝔸 = 𝕂`)
-- `hasStrictFDerivAt_exp_smul_const_of_mem_ball`: even when `𝔸` is non-commutative,
-  if we have an intermediate algebra `𝕊` which is commutative, the function
-  `(u : 𝕊) ↦ NormedSpace.exp (u • x)`, still has strict Fréchet derivative
-  `NormedSpace.exp (t • x) • (1 : 𝕊 →L[𝕂] 𝕊).smulRight x` at `t` if
-  `t • x` is in the radius of convergence.
+The local results apply to any function represented by `expSeries 𝕂 𝔸` on the given ball.
+Such a function exists by `FormalMultilinearSeries.exists_hasFPowerSeriesOnBall` when the
+radius is positive. It agrees with the pointwise exponential by
+`HasFPowerSeriesOnBall.eq_expAt`. No values outside the ball enter the derivative formulas.
+
+- `HasFPowerSeriesAt.hasStrictFDerivAt_expSeries` gives the identity derivative at zero.
+- `HasFPowerSeriesOnBall.hasStrictFDerivAt_expSeries` gives the derivative
+  `f x • 1` for a commutative algebra.
+- `HasFPowerSeriesOnBall.hasStrictFDerivAt_expSeries_smul_const` differentiates
+  `u ↦ f (u • x)` along a line even in a noncommutative algebra.
+
+When `NormedSpace.HasExp` holds, `hasStrictFDerivAt_exp_zero_of_radius_pos`,
+`hasStrictFDerivAt_exp_of_mem_ball`, and `hasStrictFDerivAt_exp_smul_const_of_mem_ball`
+specialize these results to the global map.
 
 ### `𝕂 = ℝ` or `𝕂 = ℂ`
 
@@ -65,16 +67,46 @@ open scoped Nat Topology ENNReal
 section AnyFieldAnyAlgebra
 
 variable {𝕂 𝔸 : Type*} [NontriviallyNormedField 𝕂] [NormedRing 𝔸] [CharZero 𝕂] [NormedAlgebra 𝕂 𝔸]
-  [CompleteSpace 𝔸]
+  [CompleteSpace 𝔸] [HasExp 𝔸]
+
+omit [CompleteSpace 𝔸] [HasExp 𝔸] in
+/-- Any local representative of the exponential series has derivative one at zero. -/
+theorem HasFPowerSeriesAt.hasStrictFDerivAt_expSeries {f : 𝔸 → 𝔸}
+    (hf : HasFPowerSeriesAt f (expSeries 𝕂 𝔸) 0) :
+    HasStrictFDerivAt f (1 : 𝔸 →L[𝕂] 𝔸) 0 := by
+  convert! hf.hasStrictFDerivAt
+  ext x
+  change x = expSeries 𝕂 𝔸 1 fun _ => x
+  simp [expSeries_apply_eq, Nat.factorial]
+
+omit [HasExp 𝔸] in
+/-- On the convergence ball every representative agrees with the pointwise exponential. -/
+theorem HasFPowerSeriesOnBall.eq_expAt {f : 𝔸 → 𝔸} {r : ℝ≥0∞}
+    (hf : HasFPowerSeriesOnBall f (expSeries 𝕂 𝔸) 0 r) {x : 𝔸}
+    (hx : x ∈ Metric.eball (0 : 𝔸) r) :
+    f x = expAt x (expDefined_of_mem_ball (Metric.eball_subset_eball hf.r_le hx)) := by
+  simpa only [zero_add] using (hf.hasSum_add hx).unique
+    (expSeries_hasSum_expAt_of_mem_ball x (Metric.eball_subset_eball hf.r_le hx))
+
+omit [HasExp 𝔸] in
+theorem HasFPowerSeriesOnBall.expSeries_zero {f : 𝔸 → 𝔸} {r : ℝ≥0∞}
+    (hf : HasFPowerSeriesOnBall f (expSeries 𝕂 𝔸) 0 r) : f 0 = 1 :=
+  (hf.eq_expAt (Metric.mem_eball_self hf.r_pos)).trans (expAt_zero _)
+
+omit [HasExp 𝔸] in
+theorem HasFPowerSeriesOnBall.expSeries_add_of_commute {f : 𝔸 → 𝔸} {r : ℝ≥0∞}
+    (hf : HasFPowerSeriesOnBall f (expSeries 𝕂 𝔸) 0 r) {x y : 𝔸} (hxy : Commute x y)
+    (hx : x ∈ Metric.eball (0 : 𝔸) r) (hy : y ∈ Metric.eball (0 : 𝔸) r)
+    (h : x + y ∈ Metric.eball (0 : 𝔸) r) : f (x + y) = f x * f y := by
+  rw [hf.eq_expAt h, hf.eq_expAt hx, hf.eq_expAt hy]
+  exact expAt_add_of_commute_of_mem_ball hxy (Metric.eball_subset_eball hf.r_le hx)
+    (Metric.eball_subset_eball hf.r_le hy)
 
 /-- The exponential in a Banach algebra `𝔸` over a normed field `𝕂` has strict Fréchet derivative
 `1 : 𝔸 →L[𝕂] 𝔸` at zero, as long as it converges on a neighborhood of zero. -/
 theorem hasStrictFDerivAt_exp_zero_of_radius_pos (h : 0 < (expSeries 𝕂 𝔸).radius) :
-    HasStrictFDerivAt exp (1 : 𝔸 →L[𝕂] 𝔸) 0 := by
-  convert! (hasFPowerSeriesAt_exp_zero_of_radius_pos h).hasStrictFDerivAt
-  ext x
-  change x = expSeries 𝕂 𝔸 1 fun _ => x
-  simp [expSeries_apply_eq, Nat.factorial]
+    HasStrictFDerivAt exp (1 : 𝔸 →L[𝕂] 𝔸) 0 :=
+  (hasFPowerSeriesAt_exp_zero_of_radius_pos h).hasStrictFDerivAt_expSeries
 
 /-- The exponential in a Banach algebra `𝔸` over a normed field `𝕂` has Fréchet derivative
 `1 : 𝔸 →L[𝕂] 𝔸` at zero, as long as it converges on a neighborhood of zero. -/
@@ -87,26 +119,46 @@ end AnyFieldAnyAlgebra
 section AnyFieldCommAlgebra
 
 variable {𝕂 𝔸 : Type*} [NontriviallyNormedField 𝕂] [NormedCommRing 𝔸] [NormedAlgebra 𝕂 𝔸]
-  [CompleteSpace 𝔸] [CharZero 𝕂]
+  [CompleteSpace 𝔸] [HasExp 𝔸] [CharZero 𝕂]
+
+omit [HasExp 𝔸] in
+/-- The derivative formula holds for any local representative of the exponential series. -/
+theorem HasFPowerSeriesOnBall.hasFDerivAt_expSeries {f : 𝔸 → 𝔸} {r : ℝ≥0∞}
+    (hf : HasFPowerSeriesOnBall f (expSeries 𝕂 𝔸) 0 r) {x : 𝔸}
+    (hx : x ∈ Metric.eball (0 : 𝔸) r) :
+    HasFDerivAt f (f x • (1 : 𝔸 →L[𝕂] 𝔸)) x := by
+  rw [hasFDerivAt_iff_isLittleO_nhds_zero]
+  suffices
+    (fun h => f x * (f (0 + h) - f 0 - ContinuousLinearMap.id 𝕂 𝔸 h)) =ᶠ[𝓝 0] fun h =>
+      f (x + h) - f x - f x • ContinuousLinearMap.id 𝕂 𝔸 h by
+    refine (IsLittleO.const_mul_left ?_ _).congr' this (EventuallyEq.refl _ _)
+    rw [← hasFDerivAt_iff_isLittleO_nhds_zero]
+    exact hf.hasFPowerSeriesAt.hasStrictFDerivAt_expSeries.hasFDerivAt
+  have : ∀ᶠ h in 𝓝 (0 : 𝔸), h ∈ Metric.eball (0 : 𝔸) r :=
+    Metric.eball_mem_nhds _ hx.pos
+  have hx' : Tendsto (fun h : 𝔸 ↦ x + h) (𝓝 0) (𝓝 x) := by
+    simpa only [add_zero, id_eq] using
+      (tendsto_const_nhds (x := x)).add (tendsto_id : Tendsto id (𝓝 (0 : 𝔸)) (𝓝 0))
+  filter_upwards [this, hx'.eventually (Metric.isOpen_eball.mem_nhds hx)] with h hh hxh
+  rw [hf.expSeries_add_of_commute (Commute.all x h) hx hh hxh, hf.expSeries_zero,
+    zero_add, ContinuousLinearMap.id_apply, smul_eq_mul]
+  ring
+
+omit [HasExp 𝔸] in
+theorem HasFPowerSeriesOnBall.hasStrictFDerivAt_expSeries {f : 𝔸 → 𝔸} {r : ℝ≥0∞}
+    (hf : HasFPowerSeriesOnBall f (expSeries 𝕂 𝔸) 0 r) {x : 𝔸}
+    (hx : x ∈ Metric.eball (0 : 𝔸) r) :
+    HasStrictFDerivAt f (f x • (1 : 𝔸 →L[𝕂] 𝔸)) x :=
+  let ⟨_, hp⟩ := hf.analyticAt_of_mem hx
+  hp.hasFDerivAt.unique (hf.hasFDerivAt_expSeries hx) ▸ hp.hasStrictFDerivAt
 
 /-- The exponential map in a commutative Banach algebra `𝔸` over a normed field `𝕂` of
 characteristic zero has Fréchet derivative `NormedSpace.exp x • 1 : 𝔸 →L[𝕂] 𝔸`
 at any point `x` in the disk of convergence. -/
 theorem hasFDerivAt_exp_of_mem_ball {x : 𝔸}
     (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
-    HasFDerivAt exp (exp x • (1 : 𝔸 →L[𝕂] 𝔸)) x := by
-  rw [hasFDerivAt_iff_isLittleO_nhds_zero]
-  suffices
-    (fun h => exp x * (exp (0 + h) - exp 0 - ContinuousLinearMap.id 𝕂 𝔸 h)) =ᶠ[𝓝 0] fun h =>
-      exp (x + h) - exp x - exp x • ContinuousLinearMap.id 𝕂 𝔸 h by
-    refine (IsLittleO.const_mul_left ?_ _).congr' this (EventuallyEq.refl _ _)
-    rw [← hasFDerivAt_iff_isLittleO_nhds_zero]
-    exact hasFDerivAt_exp_zero_of_radius_pos hx.pos
-  have : ∀ᶠ h in 𝓝 (0 : 𝔸), h ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius :=
-    Metric.eball_mem_nhds _ hx.pos
-  filter_upwards [this] with _ hh
-  rw [exp_add_of_mem_ball hx hh, exp_zero, zero_add, ContinuousLinearMap.id_apply, smul_eq_mul]
-  ring
+    HasFDerivAt exp (exp x • (1 : 𝔸 →L[𝕂] 𝔸)) x :=
+  (hasFPowerSeriesOnBall_exp_of_radius_pos hx.pos).hasFDerivAt_expSeries hx
 
 /-- The exponential map in a commutative Banach algebra `𝔸` over a normed field `𝕂` of
 characteristic zero has strict Fréchet derivative `NormedSpace.exp x • 1 : 𝔸 →L[𝕂] 𝔸`
@@ -114,14 +166,13 @@ at any point `x` in the disk of convergence. -/
 theorem hasStrictFDerivAt_exp_of_mem_ball {x : 𝔸}
     (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
     HasStrictFDerivAt exp (exp x • (1 : 𝔸 →L[𝕂] 𝔸)) x :=
-  let ⟨_, hp⟩ := analyticAt_exp_of_mem_ball x hx
-  hp.hasFDerivAt.unique (hasFDerivAt_exp_of_mem_ball hx) ▸ hp.hasStrictFDerivAt
+  (hasFPowerSeriesOnBall_exp_of_radius_pos hx.pos).hasStrictFDerivAt_expSeries hx
 
 end AnyFieldCommAlgebra
 
 section deriv
 
-variable {𝕂 : Type*} [NontriviallyNormedField 𝕂] [CompleteSpace 𝕂] [CharZero 𝕂]
+variable {𝕂 : Type*} [NontriviallyNormedField 𝕂] [CompleteSpace 𝕂] [HasExp 𝕂] [CharZero 𝕂]
 
 /-- The exponential map in a complete normed field `𝕂` of characteristic zero has strict derivative
 `NormedSpace.exp x` at any point `x` in the disk of convergence. -/
@@ -152,7 +203,8 @@ end deriv
 
 section RCLikeAnyAlgebra
 
-variable {𝕂 𝔸 : Type*} [RCLike 𝕂] [NormedRing 𝔸] [NormedAlgebra 𝕂 𝔸] [CompleteSpace 𝔸]
+variable {𝕂 𝔸 : Type*} [RCLike 𝕂] [NormedRing 𝔸] [NormedAlgebra 𝕂 𝔸]
+  [CompleteSpace 𝔸] [HasExp 𝔸]
 
 /-- The exponential in a Banach algebra `𝔸` over `𝕂 = ℝ` or `𝕂 = ℂ` has strict Fréchet derivative
 `1 : 𝔸 →L[𝕂] 𝔸` at zero. -/
@@ -168,7 +220,8 @@ end RCLikeAnyAlgebra
 
 section RCLikeCommAlgebra
 
-variable {𝕂 𝔸 : Type*} [RCLike 𝕂] [NormedCommRing 𝔸] [NormedAlgebra 𝕂 𝔸] [CompleteSpace 𝔸]
+variable {𝕂 𝔸 : Type*} [RCLike 𝕂] [NormedCommRing 𝔸] [NormedAlgebra 𝕂 𝔸]
+  [CompleteSpace 𝔸] [HasExp 𝔸]
 
 /-- The exponential map in a commutative Banach algebra `𝔸` over `𝕂 = ℝ` or `𝕂 = ℂ` has strict
 Fréchet derivative `NormedSpace.exp x • 1 : 𝔸 →L[𝕂] 𝔸` at any point `x`. -/
@@ -251,36 +304,58 @@ variable [NontriviallyNormedField 𝕂] [CharZero 𝕂]
 variable [NormedCommRing 𝕊] [NormedRing 𝔸]
 variable [NormedSpace 𝕂 𝕊] [NormedAlgebra 𝕂 𝔸] [Algebra 𝕊 𝔸] [ContinuousSMul 𝕊 𝔸]
 variable [IsScalarTower 𝕂 𝕊 𝔸]
-variable [CompleteSpace 𝔸]
+variable [CompleteSpace 𝔸] [HasExp 𝔸]
 
-theorem hasFDerivAt_exp_smul_const_of_mem_ball (x : 𝔸) (t : 𝕊)
-    (htx : t • x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
-    HasFDerivAt (fun u : 𝕊 => exp (u • x)) (exp (t • x) • (1 : 𝕊 →L[𝕂] 𝕊).smulRight x) t := by
+omit [HasExp 𝔸] in
+/-- The exponential along a line only needs a local representative of the series. -/
+theorem HasFPowerSeriesOnBall.hasFDerivAt_expSeries_smul_const {f : 𝔸 → 𝔸} {r : ℝ≥0∞}
+    (hf : HasFPowerSeriesOnBall f (expSeries 𝕂 𝔸) 0 r) (x : 𝔸) (t : 𝕊)
+    (htx : t • x ∈ Metric.eball (0 : 𝔸) r) :
+    HasFDerivAt (fun u : 𝕊 => f (u • x)) (f (t • x) • (1 : 𝕊 →L[𝕂] 𝕊).smulRight x) t := by
   -- TODO: prove this via `hasFDerivAt_exp_of_mem_ball` using the commutative ring
   -- `Algebra.elementalAlgebra 𝕊 x`. See https://github.com/leanprover-community/mathlib3/pull/19062 for discussion.
   rw [hasFDerivAt_iff_isLittleO_nhds_zero]
-  suffices (fun (h : 𝕊) => exp (t • x) *
-      (exp ((0 + h) • x) - exp ((0 : 𝕊) • x) - ((1 : 𝕊 →L[𝕂] 𝕊).smulRight x) h)) =ᶠ[𝓝 0]
+  suffices (fun (h : 𝕊) => f (t • x) *
+      (f ((0 + h) • x) - f ((0 : 𝕊) • x) - ((1 : 𝕊 →L[𝕂] 𝕊).smulRight x) h)) =ᶠ[𝓝 0]
         fun h =>
-          exp ((t + h) • x) - exp (t • x) - (exp (t • x) • (1 : 𝕊 →L[𝕂] 𝕊).smulRight x) h by
+          f ((t + h) • x) - f (t • x) - (f (t • x) • (1 : 𝕊 →L[𝕂] 𝕊).smulRight x) h by
     apply (IsLittleO.const_mul_left _ _).congr' this (EventuallyEq.refl _ _)
-    rw [← hasFDerivAt_iff_isLittleO_nhds_zero (f := fun u => exp (u • x))
+    rw [← hasFDerivAt_iff_isLittleO_nhds_zero (f := fun u => f (u • x))
       (f' := (1 : 𝕊 →L[𝕂] 𝕊).smulRight x) (x := 0)]
-    have : HasFDerivAt exp (1 : 𝔸 →L[𝕂] 𝔸) ((1 : 𝕊 →L[𝕂] 𝕊).smulRight x 0) := by
+    have : HasFDerivAt f (1 : 𝔸 →L[𝕂] 𝔸) ((1 : 𝕊 →L[𝕂] 𝕊).smulRight x 0) := by
       rw [ContinuousLinearMap.smulRight_apply, one_apply_eq_self, zero_smul]
-      exact hasFDerivAt_exp_zero_of_radius_pos htx.pos
+      exact hf.hasFPowerSeriesAt.hasStrictFDerivAt_expSeries.hasFDerivAt
     exact this.comp 0 ((1 : 𝕊 →L[𝕂] 𝕊).smulRight x).hasFDerivAt
-  have : Tendsto (fun h : 𝕊 => h • x) (𝓝 0) (𝓝 0) := by
+  have hzero : Tendsto (fun h : 𝕊 => h • x) (𝓝 0) (𝓝 0) := by
     rw [← zero_smul 𝕊 x]
     exact tendsto_id.smul_const x
-  have : ∀ᶠ h in 𝓝 (0 : 𝕊), h • x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius :=
-    this.eventually (Metric.eball_mem_nhds _ htx.pos)
-  filter_upwards [this] with h hh
+  have : ∀ᶠ h in 𝓝 (0 : 𝕊), h • x ∈ Metric.eball (0 : 𝔸) r :=
+    hzero.eventually (Metric.eball_mem_nhds _ htx.pos)
+  have ht : Tendsto (fun h : 𝕊 ↦ t • x + h • x) (𝓝 0) (𝓝 (t • x)) := by
+    simpa only [add_zero] using (tendsto_const_nhds (x := t • x)).add hzero
+  filter_upwards [this, ht.eventually (Metric.isOpen_eball.mem_nhds htx)] with h hh hth
   have : Commute (t • x) (h • x) := ((Commute.refl x).smul_left t).smul_right h
-  rw [add_smul t h, exp_add_of_commute_of_mem_ball this htx hh, zero_add, zero_smul, exp_zero,
+  rw [add_smul t h, hf.expSeries_add_of_commute this htx hh hth, zero_add, zero_smul,
+    hf.expSeries_zero,
     ContinuousLinearMap.smulRight_apply, one_apply_eq_self,
     smul_apply, ContinuousLinearMap.smulRight_apply, one_apply_eq_self, smul_eq_mul,
     mul_sub_left_distrib, mul_sub_left_distrib, mul_one]
+
+omit [HasExp 𝔸] in
+theorem HasFPowerSeriesOnBall.hasStrictFDerivAt_expSeries_smul_const {f : 𝔸 → 𝔸} {r : ℝ≥0∞}
+    (hf : HasFPowerSeriesOnBall f (expSeries 𝕂 𝔸) 0 r) (x : 𝔸) (t : 𝕊)
+    (htx : t • x ∈ Metric.eball (0 : 𝔸) r) :
+    HasStrictFDerivAt (fun u : 𝕊 => f (u • x)) (f (t • x) • (1 : 𝕊 →L[𝕂] 𝕊).smulRight x) t :=
+  let ⟨_, hp⟩ := hf.analyticAt_of_mem htx
+  have deriv₁ : HasStrictFDerivAt (fun u : 𝕊 => f (u • x)) _ t :=
+    hp.hasStrictFDerivAt.comp (coord' := id) t
+      ((ContinuousLinearMap.id 𝕂 𝕊).smulRight x).hasStrictFDerivAt
+  deriv₁.hasFDerivAt.unique (hf.hasFDerivAt_expSeries_smul_const 𝕂 x t htx) ▸ deriv₁
+
+theorem hasFDerivAt_exp_smul_const_of_mem_ball (x : 𝔸) (t : 𝕊)
+    (htx : t • x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
+    HasFDerivAt (fun u : 𝕊 => exp (u • x)) (exp (t • x) • (1 : 𝕊 →L[𝕂] 𝕊).smulRight x) t :=
+  (hasFPowerSeriesOnBall_exp_of_radius_pos htx.pos).hasFDerivAt_expSeries_smul_const 𝕂 x t htx
 
 theorem hasFDerivAt_exp_smul_const_of_mem_ball' (x : 𝔸) (t : 𝕊)
     (htx : t • x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
@@ -295,13 +370,8 @@ theorem hasStrictFDerivAt_exp_smul_const_of_mem_ball (x : 𝔸) (t : 𝕊)
     (htx : t • x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
     HasStrictFDerivAt (fun u : 𝕊 => exp (u • x))
       (exp (t • x) • (1 : 𝕊 →L[𝕂] 𝕊).smulRight x) t :=
-  let ⟨_, hp⟩ := analyticAt_exp_of_mem_ball (t • x) htx
-  have deriv₁ : HasStrictFDerivAt (fun u : 𝕊 => exp (u • x)) _ t :=
-    hp.hasStrictFDerivAt.comp (coord' := id) t
-      ((ContinuousLinearMap.id 𝕂 𝕊).smulRight x).hasStrictFDerivAt
-  have deriv₂ : HasFDerivAt (fun u : 𝕊 => exp (u • x)) _ t :=
-    hasFDerivAt_exp_smul_const_of_mem_ball 𝕂 x t htx
-  deriv₁.hasFDerivAt.unique deriv₂ ▸ deriv₁
+  (hasFPowerSeriesOnBall_exp_of_radius_pos htx.pos).hasStrictFDerivAt_expSeries_smul_const
+    𝕂 x t htx
 
 theorem hasStrictFDerivAt_exp_smul_const_of_mem_ball' (x : 𝔸) (t : 𝕊)
     (htx : t • x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
@@ -343,7 +413,7 @@ variable [RCLike 𝕂]
 variable [NormedCommRing 𝕊] [NormedRing 𝔸]
 variable [NormedAlgebra 𝕂 𝕊] [NormedAlgebra 𝕂 𝔸] [Algebra 𝕊 𝔸] [ContinuousSMul 𝕊 𝔸]
 variable [IsScalarTower 𝕂 𝕊 𝔸]
-variable [CompleteSpace 𝔸]
+variable [CompleteSpace 𝔸] [HasExp 𝔸]
 
 theorem hasFDerivAt_exp_smul_const (x : 𝔸) (t : 𝕊) :
     HasFDerivAt (fun u : 𝕊 => exp (u • x)) (exp (t • x) • (1 : 𝕊 →L[𝕂] 𝕊).smulRight x) t :=

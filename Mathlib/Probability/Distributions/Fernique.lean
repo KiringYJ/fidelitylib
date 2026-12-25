@@ -428,10 +428,7 @@ lemma lintegral_exp_mul_sq_norm_le_mul [IsProbabilityMeasure μ]
   let c := μ {x | ‖x‖ ≤ a}
   let C := logRatio c' hc'_lt * a⁻¹ ^ 2
   -- We want to bound an integral
-  change ∫⁻ x, .ofReal (rexp (C * ‖x‖ ^ 2)) ∂μ
-      ≤ c * (.ofReal (rexp (logRatio c' hc'_lt))
-            + ∑' n, .ofReal (rexp (-2⁻¹ *
-              Real.log (ENNReal.div c' (ENNReal.monus 1 c') (odds_domain hc'_lt)).toReal * 2 ^ n)))
+  change ∫⁻ x, .ofReal (rexp (C * ‖x‖ ^ 2)) ∂μ ≤ c * _
   -- We will cut the space into a ball of radius `a` and annuli defined from the thresholds `t n`
   -- and bound the integral on each piece.
   -- First, we bound the integral on the ball of radius `a`

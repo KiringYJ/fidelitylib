@@ -214,12 +214,27 @@ private lemma summable_latticeRpowMajorant (x : ℂ) : Summable (L.latticeRpowMa
   (summable_subtype_iff_indicator (s := {l : L.lattice | (l : ℂ) ≠ x})).mp
     (ZLattice.summable_norm_sub_rpow L.lattice (-3) (by norm_num) x)
 
-lemma hasSumLocallyUniformly_aux {D : Type*} [TopologicalSpace D] (f : L.lattice → D → ℂ)
+lemma summableLocallyUniformly_aux {D : Type*} [TopologicalSpace D] (f : L.lattice → D → ℂ)
     (u : ℝ → L.lattice → ℝ) (hu : ∀ r > 0, Summable (u r))
     (coord : D → ℂ := by exact id) (hcoord : Continuous coord := by fun_prop)
     (hf : ∀ r > 0, ∀ᶠ R in atTop, ∀ x, ‖coord x‖ < r →
       ∀ l : L.lattice, ‖l.1‖ = R → ‖f l x‖ ≤ u r l) :
-    HasSumLocallyUniformly f (∑' j, f j ·) := by
+    SummableLocallyUniformly f := by
+  have bound (r : ℝ) (hr : 0 < r) :
+      ∀ᶠ l in cofinite, ∀ x ∈ {y | ‖coord y‖ < r}, ‖f l x‖ ≤ u r l := by
+    obtain ⟨R, hR⟩ := eventually_atTop.mp (hf r hr)
+    refine (isCompact_iff_finite.mp (isCompact_closedBall (0 : L.lattice) R)).subset ?_
+    intros l hl
+    obtain ⟨s, hs, hs'⟩ : ∃ x, ‖coord x‖ < r ∧ u r l < ‖f l x‖ := by simpa using hl
+    simp only [Metric.mem_closedBall, dist_zero_right]
+    contrapose! hs'
+    exact hR _ hs'.le _ hs _ rfl
+  have h (x : D) : ∃ a, HasSum (fun l ↦ f l x) a := by
+    have hr : 0 < ‖coord x‖ + 1 := by positivity
+    exact (hu _ hr).of_norm_bounded_eventually <|
+      (bound _ hr).mono fun _ hl ↦ hl x (by simp)
+  choose g hg using h
+  refine ⟨g, ?_⟩
   rw [hasSumLocallyUniformly_iff_tendstoLocallyUniformly, tendstoLocallyUniformly_iff_filter]
   intro x
   obtain ⟨r, hr, hr'⟩ : ∃ r, 0 < r ∧ 𝓝 x ≤ 𝓟 {y : D | ‖coord y‖ < r} :=
@@ -227,14 +242,7 @@ lemma hasSumLocallyUniformly_aux {D : Type*} [TopologicalSpace D] (f : L.lattice
       ((isOpen_lt (continuous_norm.comp hcoord) continuous_const).mem_nhds (by simp))⟩
   refine .mono_right ?_ hr'
   rw [← tendstoUniformlyOn_iff_tendstoUniformlyOnFilter]
-  refine tendstoUniformlyOn_tsum_of_cofinite_eventually (hu r hr) ?_
-  obtain ⟨R, hR⟩ := eventually_atTop.mp (hf r hr)
-  refine (isCompact_iff_finite.mp (isCompact_closedBall (0 : L.lattice) R)).subset ?_
-  intros l hl
-  obtain ⟨s, hs, hs'⟩ : ∃ x, ‖coord x‖ < r ∧ u r l < ‖f l x‖ := by simpa using hl
-  simp only [Metric.mem_closedBall, dist_zero_right]
-  contrapose! hs'
-  exact hR _ hs'.le _ hs _ rfl
+  exact tendstoUniformlyOn_tsum_of_cofinite_eventually (hu r hr) (bound r hr) (fun y _ ↦ hg y)
 
 -- Only the asymptotics matter and `10` is just a convenient constant to pick.
 lemma weierstrassP_bound (r : ℝ) (hr : 0 < r) (s : ℂ) (hs : ‖s‖ < r) (l : ℂ)
@@ -288,21 +296,11 @@ def weierstrassPExceptSummand (l₀ : ℂ) (x : {x : ℂ // x ∉ (L.lattice : S
     (i + 1) * (l.1 - x.1) ^ (- ↑(i + 2) : ℤ) -
       if i = 0 then (if hl₀ : l.1 = 0 then 0 else l.1 ^ (-2 : ℤ)) else 0
 
-/-- The Weierstrass `℘` function with the `l₀`-term missing.
-This is mainly a tool for calculations where one would want to omit a diverging term.
-This has the notation `℘[L - l₀]` in the namespace `PeriodPair`. -/
-def weierstrassPExcept (l₀ : ℂ) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}}) : ℂ :=
-  ∑' l : L.lattice, L.weierstrassPExceptSummand l₀ z 0 l
-
-@[inherit_doc weierstrassPExcept]
-scoped notation3 "℘[" L:max " - " l₀ "]" => weierstrassPExcept L l₀
-
-lemma hasSumLocallyUniformly_weierstrassPExcept (l₀ : ℂ) :
-    HasSumLocallyUniformly
+lemma summableLocallyUniformly_weierstrassPExcept (l₀ : ℂ) :
+    SummableLocallyUniformly
       (fun (l : L.lattice) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}}) ↦
-        L.weierstrassPExceptSummand l₀ z 0 l)
-      ℘[L - l₀] := by
-  refine L.hasSumLocallyUniformly_aux (u := fun r l ↦ (10 * r) * L.latticeRpowMajorant 0 l)
+        L.weierstrassPExceptSummand l₀ z 0 l) := by
+  refine L.summableLocallyUniformly_aux (u := fun r l ↦ (10 * r) * L.latticeRpowMajorant 0 l)
     (coord := Subtype.val) (hcoord := continuous_subtype_val) _
     (fun r _ ↦ (L.summable_latticeRpowMajorant 0).mul_left (10 * r)) fun r hr ↦
     Filter.eventually_atTop.mpr ⟨2 * r, ?_⟩
@@ -325,6 +323,22 @@ lemma hasSumLocallyUniformly_weierstrassPExcept (l₀ : ℂ) :
       sub_sq_comm, one_div₀, Submodule.norm_coe] using
       weierstrassP_bound r hr s.1 hs l h hl₀ hsl
 
+/-- The Weierstrass `℘` function with the `l₀`-term missing.
+This is mainly a tool for calculations where one would want to omit a diverging term.
+This has the notation `℘[L - l₀]` in the namespace `PeriodPair`. -/
+def weierstrassPExcept (l₀ : ℂ) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}}) : ℂ :=
+  tsum _ _ ((L.summableLocallyUniformly_weierstrassPExcept l₀).summable (x := z)).hasUniqueSum
+
+@[inherit_doc weierstrassPExcept]
+scoped notation3 "℘[" L:max " - " l₀ "]" => weierstrassPExcept L l₀
+
+lemma hasSumLocallyUniformly_weierstrassPExcept (l₀ : ℂ) :
+    HasSumLocallyUniformly
+      (fun (l : L.lattice) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}}) ↦
+        L.weierstrassPExceptSummand l₀ z 0 l)
+      ℘[L - l₀] :=
+  (L.summableLocallyUniformly_weierstrassPExcept l₀).hasSumLocallyUniformly
+
 lemma hasSum_weierstrassPExcept (l₀ : ℂ) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}}) :
     HasSum (fun l : L.lattice ↦ L.weierstrassPExceptSummand l₀ z 0 l)
       (℘[L - l₀] z) :=
@@ -332,12 +346,11 @@ lemma hasSum_weierstrassPExcept (l₀ : ℂ) (z : {z : ℂ // z ∉ (L.lattice :
 
 lemma weierstrassPExcept_neg (l₀ : ℂ) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {-l₀}}) :
     ℘[L - l₀] ⟨-z.1, (L.neg_notMem_lattice_sdiff l₀ z.1).mpr z.2⟩ = ℘[L - -l₀] z := by
-  simp only [weierstrassPExcept]
-  rw [← (Equiv.neg L.lattice).tsum_eq (L.weierstrassPExceptSummand l₀
-    ⟨-z.1, (L.neg_notMem_lattice_sdiff l₀ z.1).mpr z.2⟩ 0)]
-  apply tsum_congr
+  refine (L.hasSum_weierstrassPExcept l₀ _).unique ?_
+  apply (Equiv.neg L.lattice).hasSum_iff.mp
+  apply (L.hasSum_weierstrassPExcept (-l₀) z).congr_fun
   intro l
-  simp only [weierstrassPExceptSummand, Equiv.neg_apply, NegMemClass.coe_neg]
+  simp only [Function.comp_apply, weierstrassPExceptSummand, Equiv.neg_apply, NegMemClass.coe_neg]
   by_cases hl : (l : ℂ) = -l₀
   · simp [hl]
   · have hl' : -(l : ℂ) ≠ l₀ := fun h ↦ hl (by simpa only [neg_neg] using congrArg Neg.neg h)
@@ -390,83 +403,56 @@ lemma weierstrassPExceptSummand_of_notMem (l₀ : ℂ) (hl₀ : l₀ ∉ L.latti
   have hl : (l : ℂ) ≠ l₀ := fun h => hl₀ (h ▸ l.2)
   simp only [weierstrassPExceptSummand, weierstrassPSummand, dite_eq_right hl]
 
+lemma summable_weierstrassPSummand_zero (z : {z : ℂ // z ∉ L.lattice}) :
+    Summable (L.weierstrassPSummand z 0) :=
+  (L.hasSum_weierstrassPExcept (L.ω₁ / 2) ⟨z.1, fun h ↦ z.2 h.1⟩).summable.congr
+    (L.weierstrassPExceptSummand_of_notMem _ L.ω₁_div_two_notMem_lattice z 0)
+
 /-- The Weierstrass `℘` function. This has the notation `℘[L]` in the namespace `PeriodPair`. -/
 def weierstrassP (z : {z : ℂ // z ∉ L.lattice}) : ℂ :=
-  have hz : z.1 ≠ 0 := by
-    intro h
-    exact z.2 (h.symm ▸ L.lattice.zero_mem)
-  1 / z.1 ^ 2 + ∑' l : {l : L.lattice // l.1 ≠ 0},
-    have hzl : z.1 - l.1.1 ≠ 0 := by
-      intro h
-      exact z.2 ((sub_eq_zero.mp h).symm ▸ l.1.2)
-    1 / (z.1 - l.1.1) ^ 2 - 1 / l.1.1 ^ 2
+  tsum _ _ (L.summable_weierstrassPSummand_zero z).hasUniqueSum
 
 @[inherit_doc weierstrassP] scoped notation3 "℘[" L "]" => weierstrassP L
 
-/-- The usual initial term `1 / z²` and sum over nonzero lattice points equal the sum of
-the degree-zero lattice coefficients, including the genuine initial term at the zero index. -/
+/-- The sum includes the initial term at the zero lattice point. -/
 lemma weierstrassP_eq_tsum (z : {z : ℂ // z ∉ L.lattice}) :
-    ℘[L] z = ∑' l : L.lattice, L.weierstrassPSummand z 0 l := by
-  have hz : z.1 ≠ 0 := by
-    intro h
-    exact z.2 (h.symm ▸ L.lattice.zero_mem)
-  have hs : Summable (fun l : L.lattice => L.weierstrassPSummand z 0 l) := by
-    simpa only [L.weierstrassPExceptSummand_of_notMem
-      (L.ω₁ / 2) L.ω₁_div_two_notMem_lattice z 0] using
-      (L.hasSum_weierstrassPExcept (L.ω₁ / 2) ⟨z.1, fun h => z.2 h.1⟩).summable
+    ℘[L] z = tsum _ _ (L.summable_weierstrassPSummand_zero z).hasUniqueSum :=
+  rfl
+
+/-- Separating the zero lattice point gives the usual initial term and the
+renormalized sum over the remaining lattice points. -/
+lemma weierstrassP_eq_add (z : {z : ℂ // z ∉ L.lattice}) :
+  have hz : z.1 ≠ 0 := fun h ↦ z.2 (h.symm ▸ L.lattice.zero_mem)
+  ℘[L] z = 1 / z.1 ^ 2 +
+    tsum (fun l : {l : L.lattice // (l : ℂ) ≠ 0} ↦ L.weierstrassPSummand z 0 l.1) _
+      ((L.summable_weierstrassPSummand_zero z).subtype {l | (l : ℂ) ≠ 0}).hasUniqueSum := by
+  intro hz
+  have hs := L.summable_weierstrassPSummand_zero z
+  have hrest := hs.subtype {l : L.lattice | (l : ℂ) ≠ 0}
   have hzero : L.weierstrassPSummand z 0 0 = 1 / z.1 ^ 2 := by
     simp [weierstrassPSummand, zpow_neg₀ (neg_ne_zero.mpr hz), one_div₀]
-  have hindex : (∑' l : {l : L.lattice // (l : ℂ) ≠ 0}, L.weierstrassPSummand z 0 l.1) =
-      ∑' l : L.lattice, if l = 0 then 0 else L.weierstrassPSummand z 0 l := by
-    let f (l : L.lattice) : ℂ := if l = 0 then 0 else L.weierstrassPSummand z 0 l
-    have hsupport : Function.support f ⊆ {l : L.lattice | (l : ℂ) ≠ 0} := by
-      intro l h he
-      have hl : l = 0 := Subtype.ext (by simpa using he)
-      exact h (by simp only [f, ite_eq_left hl])
-    calc
-      _ = ∑' l : {l : L.lattice // (l : ℂ) ≠ 0}, f l.1 := by
-        apply tsum_congr
-        intro l
-        have hl : l.1 ≠ 0 := fun he ↦ l.2 (congrArg Subtype.val he)
-        simp only [f, ite_eq_right hl]
-      _ = _ := tsum_subtype_eq_of_support_subset hsupport
-  symm
-  calc
-    (∑' l : L.lattice, L.weierstrassPSummand z 0 l) =
-        L.weierstrassPSummand z 0 0 +
-          ∑' l : L.lattice, if l = 0 then 0 else L.weierstrassPSummand z 0 l :=
-      hs.tsum_eq_add_tsum_ite 0
-    _ = 1 / z.1 ^ 2 +
-        ∑' l : {l : L.lattice // (l : ℂ) ≠ 0}, L.weierstrassPSummand z 0 l.1 := by
-      rw [hzero, ← hindex]
-    _ = ℘[L] z := by
-      rw [weierstrassP]
-      congr 1
-      apply tsum_congr
-      intro l
-      have hlz : (l.1 : ℂ) - z.1 ≠ 0 := by
-        intro h
-        exact z.2 (sub_eq_zero.mp h ▸ l.1.2)
-      simp only [weierstrassPSummand, Nat.cast_zero, zero_add, one_mul, ite_true,
-        dite_eq_right l.2, zpow_neg₀ hlz, zpow_neg₀ l.2, zpow_natCast₀, one_div₀]
-      congr 1
-      exact inv_inj₀.mpr (sub_sq_comm _ _)
+  have h₀ : HasSum (fun l : {l : L.lattice // (l : ℂ) = 0} ↦
+      L.weierstrassPSummand z 0 l.1) (1 / z.1 ^ 2) := by
+    rw [← hzero]
+    refine hasSum_single (f := fun l : {l : L.lattice // (l : ℂ) = 0} ↦
+      L.weierstrassPSummand z 0 l.1) ⟨0, rfl⟩ fun l hl ↦ ?_
+    exact (hl (Subtype.ext (Subtype.ext l.2))).elim
+  exact hs.hasSum.unique <| HasSum.add_compl (f := L.weierstrassPSummand z 0)
+    (s := {l : L.lattice | (l : ℂ) = 0}) h₀ hrest.hasSum
 
 lemma weierstrassPExcept_add (l₀ : L.lattice) (z : {z : ℂ // z ∉ L.lattice}) :
     ℘[L - l₀] ⟨z.1, fun h => z.2 h.1⟩ + L.weierstrassPSummand z 0 l₀ = ℘[L] z := by
-  trans ℘[L - l₀] ⟨z.1, fun h => z.2 h.1⟩ +
-    ∑' i : L.lattice, if i = l₀ then L.weierstrassPSummand z 0 l₀ else 0
-  · simp
-  rw [weierstrassPExcept, weierstrassP_eq_tsum, ← Summable.tsum_add]
-  · apply tsum_congr
-    intro l
-    by_cases hl : l = l₀
-    · simp [hl, weierstrassPExceptSummand]
-    · have hll₀ : (l : ℂ) ≠ (l₀ : ℂ) := fun he => hl (Subtype.ext he)
-      simp only [weierstrassPExceptSummand, weierstrassPSummand, dite_eq_right hll₀,
-        ite_eq_right hl, add_zero]
-  · exact ⟨_, L.hasSum_weierstrassPExcept _ _⟩
-  · exact summable_of_hasFiniteSupport ((Set.finite_singleton l₀).subset (by simp))
+  have hs := L.hasSum_weierstrassPExcept l₀ ⟨z.1, fun h => z.2 h.1⟩
+  have hi := hasSum_ite_eq l₀ (L.weierstrassPSummand z 0 l₀)
+    (SummationFilter.unconditional L.lattice)
+  refine (hs.add hi).unique ?_
+  apply (L.summable_weierstrassPSummand_zero z).hasSum.congr_fun
+  intro l
+  by_cases hl : l = l₀
+  · simp [hl, weierstrassPExceptSummand]
+  · have hll₀ : (l : ℂ) ≠ (l₀ : ℂ) := fun he ↦ hl (Subtype.ext he)
+    simp only [weierstrassPExceptSummand, weierstrassPSummand, dite_eq_right hll₀,
+      ite_eq_right hl, add_zero]
 
 lemma weierstrassPExcept_def (l₀ : L.lattice) (z : {z : ℂ // z ∉ L.lattice}) :
     ℘[L - l₀] ⟨z.1, fun h => z.2 h.1⟩ = ℘[L] z - L.weierstrassPSummand z 0 l₀ := by
@@ -509,21 +495,11 @@ end weierstrassP
 
 section derivWeierstrassPExcept
 
-/-- The derivative of Weierstrass `℘` function with the `l₀`-term missing.
-This is mainly a tool for calculations where one would want to omit a diverging term.
-This has the notation `℘'[L - l₀]` in the namespace `PeriodPair`. -/
-def derivWeierstrassPExcept (l₀ : ℂ) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}}) : ℂ :=
-  ∑' l : L.lattice, L.weierstrassPExceptSummand l₀ z 1 l
-
-@[inherit_doc derivWeierstrassPExcept]
-scoped notation3 "℘'[" L:max " - " l₀ "]" => derivWeierstrassPExcept L l₀
-
-lemma hasSumLocallyUniformly_derivWeierstrassPExcept (l₀ : ℂ) :
-    HasSumLocallyUniformly
+lemma summableLocallyUniformly_derivWeierstrassPExcept (l₀ : ℂ) :
+    SummableLocallyUniformly
       (fun (l : L.lattice) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}}) ↦
-        L.weierstrassPExceptSummand l₀ z 1 l)
-      ℘'[L - l₀] := by
-  refine L.hasSumLocallyUniformly_aux (u := fun _ l ↦ 16 * L.latticeRpowMajorant 0 l)
+        L.weierstrassPExceptSummand l₀ z 1 l) := by
+  refine L.summableLocallyUniformly_aux (u := fun _ l ↦ 16 * L.latticeRpowMajorant 0 l)
     (coord := Subtype.val) (hcoord := continuous_subtype_val) _
     (fun _ _ ↦ (L.summable_latticeRpowMajorant 0).mul_left 16) fun r hr ↦
     Filter.eventually_atTop.mpr ⟨2 * r, ?_⟩
@@ -565,18 +541,33 @@ lemma hasSumLocallyUniformly_derivWeierstrassPExcept (l₀ : ℂ) :
         (hxy := (Real.rpow_pos_of_pos hlpos _).ne'.isUnit)
       simp only [hp, Real.rpow_ofNat, div_eq_mul_inv₀]
 
+/-- The derivative of Weierstrass `℘` function with the `l₀`-term missing.
+This is mainly a tool for calculations where one would want to omit a diverging term.
+This has the notation `℘'[L - l₀]` in the namespace `PeriodPair`. -/
+def derivWeierstrassPExcept (l₀ : ℂ) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}}) : ℂ :=
+  tsum _ _ ((L.summableLocallyUniformly_derivWeierstrassPExcept l₀).summable (x := z)).hasUniqueSum
+
+@[inherit_doc derivWeierstrassPExcept]
+scoped notation3 "℘'[" L:max " - " l₀ "]" => derivWeierstrassPExcept L l₀
+
+lemma hasSumLocallyUniformly_derivWeierstrassPExcept (l₀ : ℂ) :
+    HasSumLocallyUniformly
+      (fun (l : L.lattice) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}}) ↦
+        L.weierstrassPExceptSummand l₀ z 1 l)
+      ℘'[L - l₀] :=
+  (L.summableLocallyUniformly_derivWeierstrassPExcept l₀).hasSumLocallyUniformly
+
 lemma hasSum_derivWeierstrassPExcept (l₀ : ℂ) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}}) :
     HasSum (fun l : L.lattice ↦ L.weierstrassPExceptSummand l₀ z 1 l) (℘'[L - l₀] z) :=
   (L.hasSumLocallyUniformly_derivWeierstrassPExcept l₀).hasSum
 
 lemma derivWeierstrassPExcept_neg (l₀ : ℂ) (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {-l₀}}) :
     ℘'[L - l₀] ⟨-z.1, (L.neg_notMem_lattice_sdiff l₀ z.1).mpr z.2⟩ = -℘'[L - -l₀] z := by
-  simp only [derivWeierstrassPExcept, ← tsum_neg]
-  rw [← (Equiv.neg L.lattice).tsum_eq (L.weierstrassPExceptSummand l₀
-    ⟨-z.1, (L.neg_notMem_lattice_sdiff l₀ z.1).mpr z.2⟩ 1)]
-  apply tsum_congr
+  refine (L.hasSum_derivWeierstrassPExcept l₀ _).unique ?_
+  apply (Equiv.neg L.lattice).hasSum_iff.mp
+  apply (L.hasSum_derivWeierstrassPExcept (-l₀) z).neg.congr_fun
   intro l
-  simp only [weierstrassPExceptSummand, Equiv.neg_apply, NegMemClass.coe_neg]
+  simp only [Function.comp_apply, weierstrassPExceptSummand, Equiv.neg_apply, NegMemClass.coe_neg]
   by_cases hl : (l : ℂ) = -l₀
   · simp [hl]
   · have hl' : -(l : ℂ) ≠ l₀ := fun h ↦ hl (by simpa only [neg_neg] using congrArg Neg.neg h)
@@ -612,10 +603,11 @@ lemma derivWeierstrassPExcept_add_coe (l₀ : ℂ) (l : L.lattice)
     (z : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀ - l}}) :
     ℘'[L - l₀] ⟨z.1 + l, (L.add_coe_notMem_lattice_sdiff l₀ z.1 l).mpr z.2⟩ =
       ℘'[L - (l₀ - l)] z := by
-  simp only [derivWeierstrassPExcept]
-  rw [← (Equiv.addRight l).tsum_eq]
-  apply tsum_congr
+  refine (L.hasSum_derivWeierstrassPExcept l₀ _).unique ?_
+  apply (Equiv.addRight l).hasSum_iff.mp
+  apply (L.hasSum_derivWeierstrassPExcept (l₀ - l) z).congr_fun
   intro w
+  rw [Function.comp_apply]
   have heq : (((Equiv.addRight l) w : L.lattice) : ℂ) - (z.1 + l) = w.1 - z.1 := by
     simp only [Equiv.coe_addRight, Submodule.coe_add, add_sub_add_right_eq_sub]
   have hindex : (((Equiv.addRight l) w : L.lattice) : ℂ) = l₀ ↔ (w : ℂ) = l₀ - l := by
@@ -640,7 +632,10 @@ section derivWeierstrassP
 
 /-- The derivative of Weierstrass `℘` function on the complement of the period lattice. -/
 def derivWeierstrassP (z : {z : ℂ // z ∉ L.lattice}) : ℂ :=
-  ∑' l : L.lattice, L.weierstrassPSummand z 1 l
+  tsum (L.weierstrassPSummand z 1) (.unconditional _) (by
+    apply Summable.hasUniqueSum
+    exact (L.hasSum_derivWeierstrassPExcept (L.ω₁ / 2) ⟨z.1, fun h ↦ z.2 h.1⟩).summable.congr
+      (L.weierstrassPExceptSummand_of_notMem _ L.ω₁_div_two_notMem_lattice z 1))
 
 @[inherit_doc derivWeierstrassP] scoped notation3 "℘'[" L "]" => derivWeierstrassP L
 
@@ -666,19 +661,17 @@ lemma hasSum_derivWeierstrassP (z : {z : ℂ // z ∉ L.lattice}) :
 
 lemma derivWeierstrassPExcept_sub (l₀ : L.lattice) (z : {z : ℂ // z ∉ L.lattice}) :
     ℘'[L - l₀] ⟨z.1, fun h ↦ z.2 h.1⟩ + L.weierstrassPSummand z 1 l₀ = ℘'[L] z := by
-  trans ℘'[L - l₀] ⟨z.1, fun h ↦ z.2 h.1⟩ +
-    ∑' i : L.lattice, if i = l₀ then L.weierstrassPSummand z 1 l₀ else 0
-  · simp
-  rw [derivWeierstrassPExcept, derivWeierstrassP, ← Summable.tsum_add]
-  · apply tsum_congr
-    intro l
-    by_cases hl : l = l₀
-    · simp [hl, weierstrassPExceptSummand]
-    · have hll₀ : (l : ℂ) ≠ (l₀ : ℂ) := fun he ↦ hl (Subtype.ext he)
-      simp only [weierstrassPExceptSummand, weierstrassPSummand, dite_eq_right hll₀,
-        ite_eq_right hl, add_zero]
-  · exact (L.hasSum_derivWeierstrassPExcept _ _).summable
-  · exact summable_of_hasFiniteSupport ((Set.finite_singleton l₀).subset (by simp))
+  have hs := L.hasSum_derivWeierstrassPExcept l₀ ⟨z.1, fun h => z.2 h.1⟩
+  have hi := hasSum_ite_eq l₀ (L.weierstrassPSummand z 1 l₀)
+    (SummationFilter.unconditional L.lattice)
+  refine (hs.add hi).unique ?_
+  apply (L.hasSum_derivWeierstrassP z).congr_fun
+  intro l
+  by_cases hl : l = l₀
+  · simp [hl, weierstrassPExceptSummand]
+  · have hll₀ : (l : ℂ) ≠ (l₀ : ℂ) := fun he ↦ hl (Subtype.ext he)
+    simp only [weierstrassPExceptSummand, weierstrassPSummand, dite_eq_right hll₀,
+      ite_eq_right hl, add_zero]
 
 lemma derivWeierstrassPExcept_def (l₀ : L.lattice) (z : {z : ℂ // z ∉ L.lattice}) :
     ℘'[L - l₀] ⟨z.1, fun h ↦ z.2 h.1⟩ = ℘'[L] z - L.weierstrassPSummand z 1 l₀ := by
@@ -749,12 +742,12 @@ lemma summable_sumInvPow (x : ℂ) {r : ℕ} (hr : 2 < r) :
     _ = _ := norm_zpow _ _
 
 /-- The lattice reciprocal-power sum, omitting a zero displacement if `x` lies in the lattice.
-The domain is convergence of the resulting unordered sum. Degree greater than two is a routine
-sufficient condition; it is not built into the definition's domain. -/
+The domain is convergence of the resulting unordered sum. The default proof uses convergence
+in degree greater than two. -/
 def sumInvPow (x : ℂ) (r : ℕ)
-    (_hs : Summable (fun l : {l : L.lattice // (l : ℂ) ≠ x} ↦
+    (hs : Summable (fun l : {l : L.lattice // (l : ℂ) ≠ x} ↦
       (((l.1 : ℂ) - x) ^ r)⁻¹) := by apply summable_sumInvPow; omega) : ℂ :=
-  ∑' l : {l : L.lattice // (l : ℂ) ≠ x}, (((l.1 : ℂ) - x) ^ r)⁻¹
+  tsum _ _ hs.hasUniqueSum
 
 lemma hasSum_sumInvPow (x : ℂ) (r : ℕ)
     (hs : Summable (fun l : {l : L.lattice // (l : ℂ) ≠ x} ↦
@@ -764,35 +757,54 @@ lemma hasSum_sumInvPow (x : ℂ) (r : ℕ)
 
 /-- A reciprocal-power lattice sum may also be written on the whole lattice with the
 singular index explicitly omitted. No reciprocal is formed at that index. -/
-lemma sumInvPow_eq_tsum (x : ℂ) (r : ℕ)
+lemma hasSum_sumInvPow_lattice (x : ℂ) (r : ℕ)
     (hs : Summable (fun l : {l : L.lattice // (l : ℂ) ≠ x} ↦
-      (((l.1 : ℂ) - x) ^ r)⁻¹) := by apply summable_sumInvPow; omega) :
-    L.sumInvPow x r hs = ∑' l : L.lattice,
-      if hl : (l : ℂ) = x then 0 else (((l : ℂ) - x) ^ r)⁻¹ := by
+      (((l.1 : ℂ) - x) ^ r)⁻¹)) :
+    HasSum (fun l : L.lattice ↦
+      if hl : (l : ℂ) = x then 0 else (((l : ℂ) - x) ^ r)⁻¹) (L.sumInvPow x r hs) := by
   let g (l : L.lattice) : ℂ :=
     if hl : (l : ℂ) = x then 0 else (((l : ℂ) - x) ^ r)⁻¹
   have hsupport : Function.support g ⊆ {l : L.lattice | (l : ℂ) ≠ x} := by
     intro l hl he
     exact hl (by simp only [g, dite_eq_left he])
-  rw [sumInvPow]
-  calc
-    (∑' l : {l : L.lattice // (l : ℂ) ≠ x}, (((l.1 : ℂ) - x) ^ r)⁻¹) =
-        ∑' l : {l : L.lattice // (l : ℂ) ≠ x}, g l.1 := by
-      apply tsum_congr
-      intro l
-      simp only [g, dite_eq_right l.2]
-    _ = ∑' l : L.lattice, g l := tsum_subtype_eq_of_support_subset hsupport
+  apply (hasSum_subtype_iff_of_support_subset hsupport).mp
+  exact hs.hasSum.congr_fun fun l ↦ by simp [g, l.2]
+
+lemma sumInvPow_eq_tsum (x : ℂ) (r : ℕ)
+    (hs : Summable (fun l : {l : L.lattice // (l : ℂ) ≠ x} ↦
+      (((l.1 : ℂ) - x) ^ r)⁻¹) := by apply summable_sumInvPow; omega) :
+    L.sumInvPow x r hs = tsum _ _ (L.hasSum_sumInvPow_lattice x r hs).hasUniqueSum :=
+  (L.hasSum_sumInvPow_lattice x r hs).tsum_eq.symm
+
+lemma summable_weierstrassPExceptCoeff (l₀ : ℂ)
+    (x : {x : ℂ // x ∉ (L.lattice : Set ℂ) \ {l₀}}) (i : ℕ) :
+    Summable (L.weierstrassPExceptSummand l₀ x i) := by
+  by_cases hi : i = 0
+  · subst i
+    exact (L.hasSum_weierstrassPExcept l₀ x).summable
+  have hs := L.hasSum_sumInvPow_lattice x.1 (i + 2)
+    (L.summable_sumInvPow x.1 (by omega))
+  apply (hs.summable.mul_left (↑i + 1 : ℂ)).congr_cofinite
+  have hfin : {l : L.lattice | l.1 = l₀}.Finite :=
+    (Set.finite_singleton l₀).preimage Subtype.val_injective.injOn
+  filter_upwards [hfin.compl_mem_cofinite] with l hl
+  change (l : ℂ) ≠ l₀ at hl
+  have hn : (l : ℂ) ≠ x.1 := by
+    rintro he
+    exact x.2 ⟨he ▸ l.2, by simpa only [Set.mem_singleton_iff, ← he] using hl⟩
+  simp only [weierstrassPExceptSummand, dite_eq_right hn, dite_eq_right hl, ite_eq_right hi,
+    sub_zero, zpow_neg₀ (sub_ne_zero.mpr hn), zpow_natCast₀]
 
 /-- The power series expansion of `℘[L - l₀]` at `x`.
 See `PeriodPair.hasFPowerSeriesOnBall_weierstrassPExcept`. -/
 def weierstrassPExceptSeries (l₀ : ℂ) (x : {x : ℂ // x ∉ (L.lattice : Set ℂ) \ {l₀}}) :
     FormalMultilinearSeries ℂ ℂ ℂ :=
-  .ofScalars _ fun i ↦ ∑' l : L.lattice, L.weierstrassPExceptSummand l₀ x i l
+  .ofScalars _ fun i ↦ tsum _ _ (L.summable_weierstrassPExceptCoeff l₀ x i).hasUniqueSum
 
 lemma coeff_weierstrassPExceptSeries (l₀ : ℂ)
     (x : {x : ℂ // x ∉ (L.lattice : Set ℂ) \ {l₀}}) (i : ℕ) :
     (L.weierstrassPExceptSeries l₀ x).coeff i =
-      ∑' l : L.lattice, L.weierstrassPExceptSummand l₀ x i l :=
+      tsum _ _ (L.summable_weierstrassPExceptCoeff l₀ x i).hasUniqueSum :=
   FormalMultilinearSeries.coeff_ofScalars
 
 lemma coeff_weierstrassPExceptSeries_self (l₀ : ℂ) (i : ℕ) :
@@ -803,9 +815,9 @@ lemma coeff_weierstrassPExceptSeries_self (l₀ : ℂ) (i : ℕ) :
   | zero => rfl
   | succ i =>
     have hs := L.summable_sumInvPow l₀ (r := i.succ + 2) (by omega)
-    rw [dite_eq_right (Nat.succ_ne_zero i), L.sumInvPow_eq_tsum l₀ (i.succ + 2) hs,
-      ← tsum_mul_left]
-    apply tsum_congr
+    rw [dite_eq_right (Nat.succ_ne_zero i)]
+    refine ((L.summable_weierstrassPExceptCoeff l₀ _ _).hasSum).unique ?_
+    apply ((L.hasSum_sumInvPow_lattice l₀ (i.succ + 2) hs).mul_left _).congr_fun
     intro l
     by_cases hl : (l : ℂ) = l₀
     · simp only [weierstrassPExceptSummand, dite_eq_left hl, mul_zero]
@@ -930,59 +942,72 @@ private lemma weierstrassPExceptSummand_of_ne (l₀ : ℂ)
     · simp [latticeRenormalization, h, zpow_neg₀ h, one_div₀]
   simp only [weierstrassPExceptSummand, dite_eq_right hl, zpow_neg₀ hx, zpow_natCast₀, hc]
 
-lemma weierstrassPExcept_eq_tsum (l₀ : ℂ)
+private lemma hasSum_weierstrassPExceptSummand (l₀ : ℂ)
     (z x : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}})
-    (hx : ∀ l : L.lattice, l.1 ≠ l₀ → ‖z.1 - x.1‖ < ‖(l : ℂ) - x.1‖) :
-    ℘[L - l₀] z = ∑' i : ℕ, (L.weierstrassPExceptSeries l₀ x).coeff i * (z.1 - x.1) ^ i := by
-  trans ∑' (l : L.lattice) (i : ℕ), L.weierstrassPExceptSummand l₀ x i l * (z.1 - x.1) ^ i
-  · rw [weierstrassPExcept]
-    apply tsum_congr
-    intro l
-    by_cases hl : (l : ℂ) = l₀
-    · simp only [weierstrassPExceptSummand, dite_eq_left hl, zero_mul, tsum_zero]
-    have hnonzero (u : {w : ℂ // w ∉ (L.lattice : Set ℂ) \ {l₀}}) : (l : ℂ) - u.1 ≠ 0 := by
-      intro he
-      have h := sub_eq_zero.mp he
-      exact u.2 ⟨h ▸ l.2, by simpa only [Set.mem_singleton_iff, ← h] using hl⟩
-    have hlx := hnonzero x
-    have hlz := hnonzero z
-    have heq : ((l : ℂ) - x.1) - (z.1 - x.1) = l.1 - z.1 := by abel
-    have hy : ((l : ℂ) - x.1) - (z.1 - x.1) ≠ 0 := heq.symm ▸ hlz
-    have hvalue : 1 / (((l : ℂ) - x.1) - (z.1 - x.1)) ^ 2 =
-        (((l : ℂ) - z.1) ^ 2)⁻¹ := by
-      rw [one_div₀]
-      exact inv_inj₀.mpr (congrArg (· ^ 2) heq)
-    have hs : HasSum
-        (fun i : ℕ ↦ (i + 1) * (((l : ℂ) - x.1) ^ (i + 2))⁻¹ * (z.1 - x.1) ^ i)
-        (((l : ℂ) - z.1) ^ 2)⁻¹ := by
-      have h := (Complex.one_div_sub_sq_hasFPowerSeriesOnBall_zero hlx).hasSum
-        (y := ⟨z.1 - x.1, hy⟩) (by simpa [enorm_eq_nnnorm] using hx l hl)
-      simpa only [FormalMultilinearSeries.ofScalars_apply_eq, smul_eq_mul, sub_zero, hvalue,
-        mul_comm] using h
-    have hc : HasSum (fun i : ℕ ↦ if i = 0 then L.latticeRenormalization l else 0)
-        (L.latticeRenormalization l) := by
-      simpa only [ite_true, eq_self] using
-        (hasSum_single (f := fun i : ℕ ↦ if i = 0 then L.latticeRenormalization l else 0) 0
-          (fun i hi ↦ ite_eq_right hi))
-    have hs' : HasSum (fun i ↦ L.weierstrassPExceptSummand l₀ x i l * (z.1 - x.1) ^ i)
-        ((((l : ℂ) - z.1) ^ 2)⁻¹ - L.latticeRenormalization l) := by
-      convert hs.sub hc using 1
-      funext i
-      rw [L.weierstrassPExceptSummand_of_ne l₀ x i l hl (hx := hlx), sub_mul]
-      by_cases hi : i = 0 <;> simp [hi]
-    rw [L.weierstrassPExceptSummand_of_ne l₀ z 0 l hl (hx := hlz)]
-    simpa using hs'.tsum_eq.symm
-  · simp_rw [coeff_weierstrassPExceptSeries, ← tsum_mul_right]
-    exact (L.summable_weierstrassPExceptSummand l₀ z x hx).tsum_comm
+    (hx : ∀ l : L.lattice, l.1 ≠ l₀ → ‖z.1 - x.1‖ < ‖(l : ℂ) - x.1‖) (l : L.lattice) :
+    HasSum (fun i ↦ L.weierstrassPExceptSummand l₀ x i l * (z.1 - x.1) ^ i)
+      (L.weierstrassPExceptSummand l₀ z 0 l) := by
+  by_cases hl : (l : ℂ) = l₀
+  · simp only [weierstrassPExceptSummand, dite_eq_left hl, zero_mul]
+    exact hasSum_zero
+  have hnonzero (u : {w : ℂ // w ∉ (L.lattice : Set ℂ) \ {l₀}}) : (l : ℂ) - u.1 ≠ 0 := by
+    intro he
+    have h := sub_eq_zero.mp he
+    exact u.2 ⟨h ▸ l.2, by simpa only [Set.mem_singleton_iff, ← h] using hl⟩
+  have hlx := hnonzero x
+  have hlz := hnonzero z
+  have heq : ((l : ℂ) - x.1) - (z.1 - x.1) = l.1 - z.1 := by abel
+  have hy : ((l : ℂ) - x.1) - (z.1 - x.1) ≠ 0 := heq.symm ▸ hlz
+  have hvalue : 1 / (((l : ℂ) - x.1) - (z.1 - x.1)) ^ 2 =
+      (((l : ℂ) - z.1) ^ 2)⁻¹ := by
+    rw [one_div₀]
+    exact inv_inj₀.mpr (congrArg (· ^ 2) heq)
+  have hs : HasSum
+      (fun i : ℕ ↦ (i + 1) * (((l : ℂ) - x.1) ^ (i + 2))⁻¹ * (z.1 - x.1) ^ i)
+      (((l : ℂ) - z.1) ^ 2)⁻¹ := by
+    have h := (Complex.one_div_sub_sq_hasFPowerSeriesOnBall_zero hlx).hasSum
+      (y := ⟨z.1 - x.1, hy⟩) (by simpa [enorm_eq_nnnorm] using hx l hl)
+    simpa only [FormalMultilinearSeries.ofScalars_apply_eq, smul_eq_mul, sub_zero, hvalue,
+      mul_comm] using h
+  have hc : HasSum (fun i : ℕ ↦ if i = 0 then L.latticeRenormalization l else 0)
+      (L.latticeRenormalization l) := by
+    simpa only [ite_true, eq_self] using
+      (hasSum_single (f := fun i : ℕ ↦ if i = 0 then L.latticeRenormalization l else 0) 0
+        (fun i hi ↦ ite_eq_right hi))
+  have hs' : HasSum (fun i ↦ L.weierstrassPExceptSummand l₀ x i l * (z.1 - x.1) ^ i)
+      ((((l : ℂ) - z.1) ^ 2)⁻¹ - L.latticeRenormalization l) := by
+    convert hs.sub hc using 1
+    funext i
+    rw [L.weierstrassPExceptSummand_of_ne l₀ x i l hl (hx := hlx), sub_mul]
+    by_cases hi : i = 0 <;> simp [hi]
+  rw [L.weierstrassPExceptSummand_of_ne l₀ z 0 l hl (hx := hlz)]
+  simpa using hs'
 
 lemma weierstrassPExceptSeries_hasSum (l₀ : ℂ)
     (z x : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}})
     (hx : ∀ l : L.lattice, l.1 ≠ l₀ → ‖z.1 - x.1‖ < ‖(l : ℂ) - x.1‖) :
     HasSum (fun i ↦ (L.weierstrassPExceptSeries l₀ x).coeff i * (z.1 - x.1) ^ i)
       (℘[L - l₀] z) := by
-  refine (Summable.hasSum_iff ?_).mpr (L.weierstrassPExcept_eq_tsum l₀ z x hx).symm
-  simp_rw [coeff_weierstrassPExceptSeries, ← tsum_mul_right]
-  exact (L.summable_weierstrassPExceptSummand l₀ z x hx).prod
+  obtain ⟨a, ha⟩ := L.summable_weierstrassPExceptSummand l₀ z x hx
+  have hs : HasSum (fun l ↦ L.weierstrassPExceptSummand l₀ z 0 l) a :=
+    ((Equiv.prodComm L.lattice ℕ).hasSum_iff.mpr ha).prod_fiberwise
+      (L.hasSum_weierstrassPExceptSummand l₀ z x hx)
+  rw [← hs.unique (L.hasSum_weierstrassPExcept l₀ z)]
+  refine ha.prod_fiberwise fun i ↦ ?_
+  rw [L.coeff_weierstrassPExceptSeries]
+  exact (L.summable_weierstrassPExceptCoeff l₀ x i).hasSum.mul_right ((z.1 - x.1) ^ i)
+
+lemma summable_weierstrassPExceptSeries (l₀ : ℂ)
+    (z x : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}})
+    (hx : ∀ l : L.lattice, l.1 ≠ l₀ → ‖z.1 - x.1‖ < ‖(l : ℂ) - x.1‖) :
+    Summable (fun i ↦ (L.weierstrassPExceptSeries l₀ x).coeff i * (z.1 - x.1) ^ i) := by
+  exact (L.weierstrassPExceptSeries_hasSum l₀ z x hx).summable
+
+lemma weierstrassPExcept_eq_tsum (l₀ : ℂ)
+    (z x : {z : ℂ // z ∉ (L.lattice : Set ℂ) \ {l₀}})
+    (hx : ∀ l : L.lattice, l.1 ≠ l₀ → ‖z.1 - x.1‖ < ‖(l : ℂ) - x.1‖) :
+    ℘[L - l₀] z = tsum _ _ (L.summable_weierstrassPExceptSeries l₀ z x hx).hasUniqueSum := by
+  exact (L.weierstrassPExceptSeries_hasSum l₀ z x hx).tsum_eq.symm
 
 lemma hasFPowerSeriesOnBall_weierstrassPExcept (l₀ : ℂ)
     (x : {x : ℂ // x ∉ (L.lattice : Set ℂ) \ {l₀}}) (r : NNReal) (hr0 : 0 < r)
@@ -1086,13 +1111,7 @@ section AnalyticderivWeierstrassPExcept
 See `PeriodPair.hasFPowerSeriesOnBall_derivWeierstrassPExcept`. -/
 def derivWeierstrassPExceptSeries (l₀ : ℂ) (x : {x : ℂ // x ∉ (L.lattice : Set ℂ) \ {l₀}}) :
     FormalMultilinearSeries ℂ ℂ ℂ :=
-  .ofScalars _ fun i ↦ ∑' l : L.lattice, if hl : l.1 = l₀ then 0 else
-    have hlx : l.1 - x.1 ≠ 0 := by
-      intro h
-      apply x.2
-      have hx : x.1 = l.1 := (sub_eq_zero.mp h).symm
-      exact ⟨hx.symm ▸ l.2, by simpa only [Set.mem_singleton_iff, hx] using hl⟩
-    (i + 1) * (i + 2) * (l.1 - x.1) ^ (- ↑(i + 3) : ℤ)
+  .ofScalars _ fun i ↦ (i + 1) * (L.weierstrassPExceptSeries l₀ x).coeff (i + 1)
 
 lemma hasFPowerSeriesOnBall_derivWeierstrassPExcept (l₀ : ℂ)
     (x : {x : ℂ // x ∉ (L.lattice : Set ℂ) \ {l₀}}) (r : NNReal) (hr0 : 0 < r)
@@ -1111,17 +1130,9 @@ lemma hasFPowerSeriesOnBall_derivWeierstrassPExcept (l₀ : ℂ)
     congr 1
     change (L.weierstrassPExceptSeries l₀ x).derivSeries.coeff n 1 =
       (L.derivWeierstrassPExceptSeries l₀ x).coeff n
-    rw [FormalMultilinearSeries.derivSeries_coeff_one, coeff_weierstrassPExceptSeries,
-      derivWeierstrassPExceptSeries, FormalMultilinearSeries.coeff_ofScalars,
-      ← Nat.cast_smul_eq_nsmul ℂ, smul_eq_mul, ← tsum_mul_left]
-    apply tsum_congr
-    intro w
-    by_cases hw : w.1 = l₀
-    · simp only [weierstrassPExceptSummand, dite_eq_left hw, mul_zero]
-    · simp only [weierstrassPExceptSummand, dite_eq_right hw, Nat.add_one_ne_zero, ite_false,
-        sub_zero,
-        Nat.cast_add, Nat.cast_one, mul_assoc]
-      ring_nf
+    rw [FormalMultilinearSeries.derivSeries_coeff_one, derivWeierstrassPExceptSeries,
+      FormalMultilinearSeries.coeff_ofScalars, ← Nat.cast_smul_eq_nsmul ℂ, smul_eq_mul]
+    simp
   rw [hseries] at hg
   refine ⟨hg.r_le, hg.r_pos, fun {y} hy ↦ ?_⟩
   have heq : g y = ℘'[L - l₀] y := by
@@ -1140,13 +1151,8 @@ lemma hasFPowerSeriesAt_derivWeierstrassPExcept (l : ℂ) :
       .ofScalars ℂ (fun i ↦ (i + 1) * (i + 2) * L.sumInvPow l (i + 3)) := by
     rw [derivWeierstrassPExceptSeries, FormalMultilinearSeries.ofScalars_series_eq_iff]
     funext i
-    have hs := L.summable_sumInvPow l (r := i + 3) (by omega)
-    rw [L.sumInvPow_eq_tsum l (i + 3) hs, ← tsum_mul_left]
-    apply tsum_congr
-    intro w
-    by_cases hw : w.1 = l
-    · simp only [dite_eq_left hw, mul_zero]
-    · simp only [dite_eq_right hw, zpow_neg₀ (sub_ne_zero.mpr hw), zpow_natCast₀]
+    rw [L.coeff_weierstrassPExceptSeries_self, dite_eq_right (Nat.succ_ne_zero i)]
+    simp [mul_assoc, add_assoc, one_add_one_eq_two]
   rw [← hseries]
   exact (L.hasFPowerSeriesOnBall_derivWeierstrassPExcept l ⟨l, by simp⟩
     ⟨r, h₁.le⟩ h₁ h₂).hasFPowerSeriesAt
@@ -1193,20 +1199,27 @@ end AnalyticderivWeierstrassPExcept
 
 section Analytic
 
+lemma summable_weierstrassPCoeff (x : {x : ℂ // x ∉ L.lattice}) (i : ℕ) :
+    Summable (L.weierstrassPSummand x i) :=
+  (L.summable_weierstrassPExceptCoeff (L.ω₁ / 2) ⟨x.1, fun h ↦ x.2 h.1⟩ i).congr
+    (L.weierstrassPExceptSummand_of_notMem _ L.ω₁_div_two_notMem_lattice x i)
+
 /-- The power series expansion of `℘` at `x`.
 See `PeriodPair.hasFPowerSeriesOnBall_weierstrassP`. -/
 def weierstrassPSeries (x : {x : ℂ // x ∉ L.lattice}) : FormalMultilinearSeries ℂ ℂ ℂ :=
-  .ofScalars _ fun i ↦ ∑' l : L.lattice, L.weierstrassPSummand x i l
+  .ofScalars _ fun i ↦ tsum _ _ (L.summable_weierstrassPCoeff x i).hasUniqueSum
 
 lemma weierstrassPExceptSeries_of_notMem (l₀ : ℂ) (hl₀ : l₀ ∉ L.lattice)
     (x : {x : ℂ // x ∉ L.lattice}) :
     L.weierstrassPExceptSeries l₀ ⟨x.1, fun h ↦ x.2 h.1⟩ = L.weierstrassPSeries x := by
-  simp only [weierstrassPExceptSeries, weierstrassPSeries,
-    L.weierstrassPExceptSummand_of_notMem _ hl₀]
+  unfold weierstrassPExceptSeries weierstrassPSeries
+  apply congrArg (FormalMultilinearSeries.ofScalars ℂ)
+  exact funext fun i ↦ tsum_congr (L.weierstrassPExceptSummand_of_notMem l₀ hl₀ x i)
 
 lemma coeff_weierstrassPSeries (x : {x : ℂ // x ∉ L.lattice}) (i : ℕ) :
-    (L.weierstrassPSeries x).coeff i = ∑' l : L.lattice, L.weierstrassPSummand x i l := by
-  simp only [weierstrassPSeries, FormalMultilinearSeries.coeff_ofScalars]
+    (L.weierstrassPSeries x).coeff i =
+      tsum _ _ (L.summable_weierstrassPCoeff x i).hasUniqueSum :=
+  FormalMultilinearSeries.coeff_ofScalars
 
 lemma summable_weierstrassPSummand (z x : {x : ℂ // x ∉ L.lattice})
     (hx : ∀ l : L.lattice, ‖z.1 - x.1‖ < ‖(l : ℂ) - x.1‖) :
@@ -1682,16 +1695,17 @@ lemma summable_G (n : ℕ) (hn : 2 < n) :
 It takes `L` to the convergent sum `∑ l⁻ʳ` over the nonzero lattice points.
 TODO: Establish connections with the `ModularForm` library. -/
 def G (n : ℕ)
-    (_hs : Summable (fun l : {l : L.lattice // (l : ℂ) ≠ 0} ↦ ((l.1 : ℂ) ^ n)⁻¹) := by
+    (hs : Summable (fun l : {l : L.lattice // (l : ℂ) ≠ 0} ↦ ((l.1 : ℂ) ^ n)⁻¹) := by
       apply summable_G; omega) : ℂ :=
-  ∑' l : {l : L.lattice // (l : ℂ) ≠ 0}, ((l.1 : ℂ) ^ n)⁻¹
+  tsum _ _ hs.hasUniqueSum
 
 @[simp]
 lemma sumInvPow_zero (n : ℕ)
     (hs : Summable (fun l : {l : L.lattice // (l : ℂ) ≠ 0} ↦ ((l.1 : ℂ) ^ n)⁻¹) := by
       apply summable_G; omega) :
     L.sumInvPow 0 n (by simpa using hs) = L.G n hs := by
-  simp [sumInvPow, G]
+  unfold sumInvPow G
+  exact tsum_congr fun l ↦ by simp only [sub_zero]
 
 lemma G_eq_zero_of_odd (n : ℕ) (hn : Odd n)
     (hs : Summable (fun l : {l : L.lattice // (l : ℂ) ≠ 0} ↦ ((l.1 : ℂ) ^ n)⁻¹) := by
@@ -1701,9 +1715,11 @@ lemma G_eq_zero_of_odd (n : ℕ) (hn : Odd n)
       invFun l := ⟨-l.1, by simpa using l.2⟩
       left_inv l := by ext; simp
       right_inv l := by ext; simp }
-  rw [← CharZero.eq_neg_self_iff, G, ← tsum_neg, ← e.tsum_eq]
-  congr with l
-  simp only [e, Equiv.coe_fn_mk, NegMemClass.coe_neg, hn.neg_pow, inv_neg₀]
+  rw [← CharZero.eq_neg_self_iff]
+  refine hs.hasSum.unique ?_
+  apply e.hasSum_iff.mp
+  refine hs.hasSum.neg.congr_fun fun l ↦ ?_
+  simp only [Function.comp_apply, e, Equiv.coe_fn_mk, NegMemClass.coe_neg, hn.neg_pow, inv_neg₀]
 
 /-- The lattice invariant `g₂ := 60 G₄`. -/
 def g₂ : ℂ := 60 * L.G 4

@@ -138,12 +138,14 @@ lemma _root_.HasProd.hasProd_symmetricIco_of_hasProd_symmetricIcc {a : α}
 lemma multipliable_symmetricIco_of_multipliable_symmetricIcc
     (hf : Multipliable f (symmetricIcc ℤ)) (hf2 : Tendsto (fun N : ℕ ↦ (f N)⁻¹) atTop (𝓝 1)) :
     Multipliable f (symmetricIco ℤ) :=
-  (hf.hasProd.hasProd_symmetricIco_of_hasProd_symmetricIcc hf2).multipliable
+  let ⟨_, ha⟩ := hf
+  (ha.hasProd_symmetricIco_of_hasProd_symmetricIcc hf2).multipliable
 
 @[to_additive]
 lemma tprod_symmetricIcc_eq_tprod_symmetricIco [T2Space α]
     (hf : Multipliable f (symmetricIcc ℤ)) (hf2 : Tendsto (fun N : ℕ ↦ (f N)⁻¹) atTop (𝓝 1)) :
-    ∏'[symmetricIco ℤ] b, f b = ∏'[symmetricIcc ℤ] b, f b :=
+    tprod f _ (multipliable_symmetricIco_of_multipliable_symmetricIcc hf hf2).hasUniqueProd =
+       ∏'[symmetricIcc ℤ] b, f b :=
   (hf.hasProd.hasProd_symmetricIco_of_hasProd_symmetricIcc hf2).tprod_eq
 
 @[to_additive]

@@ -376,18 +376,24 @@ end finite
 
 section fintype
 
+variable [Finite ι] in
+lemma finite_scaled_lattice_inter (hs : IsBounded s) :
+    Finite ↑(s ∩ (n : ℝ)⁻¹ • L) := by
+  let := Fintype.ofFinite ι
+  have hi : (n : ℝ)⁻¹ ≠ 0 := inv_ne_zero
+  rw [← coe_pointwise_smul, ZSpan.smul _ hi]
+  exact ZSpan.setFinite_inter _ hs
+
 variable [Fintype ι]
 
 theorem integralSum_eq_tsum_div {B : Box ι} (hB : hasIntegralVertices B) (hs₀ : s ≤ B) :
+    have := finite_scaled_lattice_inter n s (B.isBounded.subset hs₀)
     integralSum (Set.indicator s F) (BoxAdditiveMap.toSMul (Measure.toBoxAdditive volume))
       (prepartition n B) = (∑' x : ↑(s ∩ (n : ℝ)⁻¹ • L), F x) / (n : ℝ) ^ card ι := by
+  intro hfin
   classical
   unfold integralSum
-  have : Fintype ↑(s ∩ (n : ℝ)⁻¹ • L) := by
-    apply Set.Finite.fintype
-    have hi : (n : ℝ)⁻¹ ≠ 0 := inv_ne_zero
-    rw [← coe_pointwise_smul, ZSpan.smul _ hi]
-    exact ZSpan.setFinite_inter _ (B.isBounded.subset hs₀)
+  let := Fintype.ofFinite ↑(s ∩ (n : ℝ)⁻¹ • L)
   rw [tsum_fintype, Finset.sum_set_coe, Finset.sum_div, eq_comm]
   simp_rw [Set.indicator_apply, apply_ite, BoxAdditiveMap.toSMul_apply, Measure.toBoxAdditive_apply,
     smul_eq_mul, mul_zero, Finset.sum_ite, Finset.sum_const_zero, add_zero]
@@ -424,6 +430,7 @@ theorem _root_.tendsto_tsum_div_pow_atTop_integral (hF : Continuous F) (hs₁ : 
     (hs₂ : MeasurableSet s) (hs₃ : volume (frontier s) = 0) :
     Tendsto (fun k : {n : ℕ // n ≠ 0} ↦
       letI : NeZero k.val := ⟨k.property⟩
+      have := finite_scaled_lattice_inter k.val s hs₁
       (∑' x : ↑(s ∩ (k.val : ℝ)⁻¹ • L), F x) / (k.val : ℝ) ^ card ι)
       (comap Subtype.val atTop) (nhds (∫ x in s, F x)) := by
   obtain ⟨B, hB, hs₀⟩ := le_hasIntegralVertices_of_isBounded hs₁

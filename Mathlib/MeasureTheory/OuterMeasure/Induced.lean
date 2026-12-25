@@ -88,9 +88,11 @@ variable (PU : ∀ ⦃f : ℕ → Set α⦄ (_hm : ∀ i, P (f i)), P (⋃ i, f 
 variable
   (mU :
     ∀ ⦃f : ℕ → Set α⦄ (hm : ∀ i, P (f i)),
-      Pairwise (Disjoint on f) → m (⋃ i, f i) (PU hm) = ∑' i, m (f i) (hm i))
+      Pairwise (Disjoint on f) → m (⋃ i, f i) (PU hm) =
+        tsum (fun i ↦ m (f i) (hm i)) _ ENNReal.summable.hasUniqueSum)
 
-variable (msU : ∀ ⦃f : ℕ → Set α⦄ (hm : ∀ i, P (f i)), m (⋃ i, f i) (PU hm) ≤ ∑' i, m (f i) (hm i))
+variable (msU : ∀ ⦃f : ℕ → Set α⦄ (hm : ∀ i, P (f i)), m (⋃ i, f i) (PU hm) ≤
+  tsum (fun i ↦ m (f i) (hm i)) _ ENNReal.summable.hasUniqueSum)
 variable (m_mono : ∀ ⦃s₁ s₂ : Set α⦄ (hs₁ : P s₁) (hs₂ : P s₂), s₁ ⊆ s₂ → m s₁ hs₁ ≤ m s₂ hs₂)
 
 theorem extend_iUnion_nat {f : ℕ → Set α} (hm : ∀ i, P (f i))
@@ -111,10 +113,8 @@ include PU msU in
 theorem extend_iUnion_le_tsum_nat' (s : ℕ → Set α) :
     extend m (⋃ i, s i) ≤ ∑' i, extend m (s i) := by
   by_cases! h : ∀ i, P (s i)
-  · rw [extend_eq _ (PU h), congr_arg tsum _]
-    · apply msU h
-    funext i
-    apply extend_eq _ (h i)
+  · rw [extend_eq _ (PU h)]
+    exact (msU h).trans_eq (tsum_congr fun i ↦ (extend_eq _ (h i)).symm)
   · obtain ⟨i, hi⟩ := h
     grw [← ENNReal.le_tsum i, extend_eq_top _ hi]
     exact le_top
@@ -138,11 +138,11 @@ include P0 m0 PU mU in
 theorem extend_iUnion {β} [Countable β] {f : β → Set α} (hd : Pairwise (Disjoint on f))
     (hm : ∀ i, P (f i)) : extend m (⋃ i, f i) = ∑' i, extend m (f i) := by
   cases nonempty_encodable β
-  rw [← Encodable.iUnion_decode₂, ← tsum_iUnion_decode₂]
-  · exact
-      extend_iUnion_nat PU (fun n => Encodable.iUnion_decode₂_cases P0 hm)
-        (mU _ (Encodable.iUnion_decode₂_disjoint_on hd))
-  · exact extend_empty P0 m0
+  rw [← Encodable.iUnion_decode₂]
+  refine Eq.trans ?_ (tsum_iUnion_decode₂ (extend m) (extend_empty P0 m0) f
+    (hs := ENNReal.summable.hasUniqueSum))
+  exact extend_iUnion_nat PU (fun n => Encodable.iUnion_decode₂_cases P0 hm)
+    (mU _ (Encodable.iUnion_decode₂_disjoint_on hd))
 
 include P0 m0 PU mU in
 theorem extend_union {s₁ s₂ : Set α} (hd : Disjoint s₁ s₂) (h₁ : P s₁) (h₂ : P s₂) :
@@ -271,7 +271,8 @@ variable (m0 : m ∅ MeasurableSet.empty = 0)
 variable
   (mU :
     ∀ ⦃f : ℕ → Set α⦄ (hm : ∀ i, MeasurableSet (f i)),
-      Pairwise (Disjoint on f) → m (⋃ i, f i) (MeasurableSet.iUnion hm) = ∑' i, m (f i) (hm i))
+      Pairwise (Disjoint on f) → m (⋃ i, f i) (MeasurableSet.iUnion hm) =
+        tsum (fun i ↦ m (f i) (hm i)) _ ENNReal.summable.hasUniqueSum)
 include m0 mU
 
 theorem extend_mono {s₁ s₂ : Set α} (h₁ : MeasurableSet s₁) (hs : s₁ ⊆ s₂) :

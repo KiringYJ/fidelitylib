@@ -91,25 +91,34 @@ theorem summable_genFun_term' (f : ℕ → ℕ → R) {i : ℕ} (hi : i ≠ 0) :
 
 variable [T2Space R]
 
+/-- The factor for part size i. Only positive parts can occur, so at zero the
+only possible multiplicity is zero. The sum is taken only for positive part sizes. -/
+private noncomputable def partFactor (f : ℕ → ℕ → R) : ℕ → R⟦X⟧
+  | 0 => 1
+  | i + 1 => 1 + tsum _ _ (summable_genFun_term f i).hasUniqueSum
+
+private theorem partFactor_of_ne_zero (f : ℕ → ℕ → R) {i : ℕ} (hi : i ≠ 0) :
+    partFactor f i = 1 + tsum _ _ (summable_genFun_term' f hi).hasUniqueSum := by
+  obtain ⟨i, rfl⟩ := Nat.exists_eq_add_one_of_ne_zero hi
+  rfl
+
 private theorem aux_dvd_of_coeff_ne_zero {f : ℕ → ℕ → R} {d : ℕ} {s : Finset ℕ} (hs0 : 0 ∉ s)
     {g : ℕ →₀ ℕ} (hg : g ∈ s.finsuppAntidiag d)
-    (hprod : ∀ i ∈ s, (coeff (g i)) (1 + ∑' j, f i (j + 1) • X ^ (i * (j + 1))) ≠ (0 : R)) (x : ℕ) :
+    (hprod : ∀ i ∈ s, (coeff (g i)) (partFactor f i) ≠ (0 : R)) (x : ℕ) :
     x ∣ g x := by
   by_cases hx : x ∈ s
   · specialize hprod x hx
     contrapose hprod
     have hx0 : x ≠ 0 := fun h ↦ hs0 (h ▸ hx)
-    rw [map_add, (summable_genFun_term' f hx0).map_tsum _ (WithPiTopology.continuous_coeff _ _)]
-    rw [show (0 : R) = 0 + ∑' (i : ℕ), 0 by simp]
-    congrm (?_ + ∑' (i : ℕ), ?_)
-    · suffices g x ≠ 0 by simp [this]
-      contrapose hprod
-      simp [hprod]
-    · rw [map_smul, coeff_X_pow]
-      apply smul_eq_zero_of_right
-      suffices g x ≠ x * (i + 1) by simp [this]
-      contrapose hprod
-      simp [hprod]
+    have hn : g x ≠ 0 := fun h ↦ hprod (h ▸ dvd_zero x)
+    rw [partFactor_of_ne_zero f hx0, map_add,
+      (summable_genFun_term' f hx0).map_tsum _ (WithPiTopology.continuous_coeff _ _),
+      coeff_one, ite_eq_right hn, zero_add]
+    apply HasUniqueSum.tsum_eq
+    apply hasSum_zero.congr_fun
+    intro i
+    have hi : g x ≠ x * (i + 1) := fun e ↦ hprod ⟨_, e⟩
+    simp [coeff_X_pow, hi]
   · suffices g x = 0 by simp [this]
     contrapose! hx
     exact mem_of_subset (mem_finsuppAntidiag.mp hg).2 <| by simpa using hx
@@ -117,8 +126,8 @@ private theorem aux_dvd_of_coeff_ne_zero {f : ℕ → ℕ → R} {d : ℕ} {s : 
 private theorem aux_prod_coeff_eq_zero_of_notMem_range (f : ℕ → ℕ → R) {d : ℕ} {s : Finset ℕ}
     (hs0 : 0 ∉ s) {g : ℕ →₀ ℕ} (hg : g ∈ s.finsuppAntidiag d)
     (hg' : g ∉ Set.range (toFinsuppAntidiag (n := d))) :
-    ∏ i ∈ s, (coeff (g i)) (1 + ∑' j, f i (j + 1) • X ^ (i * (j + 1)) : R⟦X⟧) = 0 := by
-  suffices ∃ i ∈ s, (coeff (g i)) ((1 : R⟦X⟧) + ∑' j, f i (j + 1) • X ^ (i * (j + 1))) = 0 by
+    ∏ i ∈ s, (coeff (g i)) (partFactor f i) = 0 := by
+  suffices ∃ i ∈ s, (coeff (g i)) (partFactor f i) = 0 by
     obtain ⟨i, hi, hi'⟩ := this
     apply prod_eq_zero hi hi'
   contrapose! hg' with hprod
@@ -152,7 +161,7 @@ private theorem aux_prod_coeff_eq_zero_of_notMem_range (f : ℕ → ℕ → R) {
 private theorem aux_prod_f_eq_prod_coeff (f : ℕ → ℕ → R) {n : ℕ} (p : Partition n) {s : Finset ℕ}
     (hs : Icc 1 n ⊆ s) (hs0 : 0 ∉ s) :
     p.parts.toFinsupp.prod f =
-    ∏ i ∈ s, coeff (p.toFinsuppAntidiag i) (1 + ∑' j, f i (j + 1) • X ^ (i * (j + 1))) := by
+    ∏ i ∈ s, coeff (p.toFinsuppAntidiag i) (partFactor f i) := by
   simp_rw [Finsupp.prod, Multiset.toFinsupp_support, Multiset.toFinsupp_apply]
   apply prod_subset_one_on_sdiff
   · grind
@@ -161,28 +170,28 @@ private theorem aux_prod_f_eq_prod_coeff (f : ℕ → ℕ → R) {n : ℕ} (p : 
     have hx0 : x ≠ 0 := fun h ↦ hs0 (h ▸ hx.1)
     have hsum := (summable_genFun_term' f hx0).map_tsum _
       (WithPiTopology.continuous_constantCoeff R)
+    rw [partFactor_of_ne_zero f hx0]
     simp [toFinsuppAntidiag, hsum, hx.2, hx0]
   · intro i hi
     rw [Multiset.mem_toFinset] at hi
     have hi0 : i ≠ 0 := (p.parts_pos hi).ne.symm
-    rw [map_add, (summable_genFun_term' f hi0).map_tsum _ (WithPiTopology.continuous_coeff _ _)]
-    suffices f i (Multiset.count i p.parts) =
-        ∑' j, if Multiset.count i p.parts * i = i * (j + 1) then f i (j + 1) else 0 by
-      simpa [toFinsuppAntidiag, hi, hi0, coeff_X_pow]
-    rw [tsum_eq_single (Multiset.count i p.parts ∸ 1) ?_]
-    · rw [mul_comm]
-      simp [Nat.monus_add_cancel_of_le (Multiset.one_le_count_iff_mem.mpr hi)]
+    rw [partFactor_of_ne_zero f hi0, map_add,
+      (summable_genFun_term' f hi0).map_tsum _ (WithPiTopology.continuous_coeff _ _),
+      tsum_eq_single (Multiset.count i p.parts ∸ 1) ?_]
+    · simp [toFinsuppAntidiag, hi, hi0, coeff_X_pow,
+        Nat.monus_add_cancel_of_le (Multiset.one_le_count_iff_mem.mpr hi), mul_comm]
     intro b hb
-    suffices Multiset.count i p.parts * i ≠ i * (b + 1) by simp [this]
+    suffices Multiset.count i p.parts * i ≠ i * (b + 1) by
+      simp [toFinsuppAntidiag, coeff_X_pow, this]
     rw [mul_comm i, (mul_left_inj' (Nat.ne_zero_of_lt (p.parts_pos hi))).ne]
     grind
 
 theorem hasProd_genFun (f : ℕ → ℕ → R) :
-    HasProd (fun i ↦ 1 + ∑' j, f (i + 1) (j + 1) • X ^ ((i + 1) * (j + 1))) (genFun f) := by
+    HasProd (fun i ↦ 1 + tsum _ _ (summable_genFun_term f i).hasUniqueSum) (genFun f) := by
   rw [HasProd, WithPiTopology.tendsto_iff_coeff_tendsto]
   refine fun d ↦ tendsto_atTop_of_eventually_const (fun s (hs : s ≥ range d) ↦ ?_)
-  have : ∏ i ∈ s, ((1 : R⟦X⟧) + ∑' j, f (i + 1) (j + 1) • X ^ ((i + 1) * (j + 1)))
-      = ∏ i ∈ s.map (addRightEmbedding 1), (1 + ∑' j, f i (j + 1) • X ^ (i * (j + 1))) := by simp
+  have : ∏ i ∈ s, (1 + tsum _ _ (summable_genFun_term f i).hasUniqueSum)
+      = ∏ i ∈ s.map (addRightEmbedding 1), partFactor f i := by simp [partFactor]
   rw [this]
   have hs : Icc 1 d ⊆ s.map (addRightEmbedding 1) := by
     intro i
@@ -197,11 +206,11 @@ theorem hasProd_genFun (f : ℕ → ℕ → R) :
   · exact fun p _ ↦ aux_prod_f_eq_prod_coeff f p hs (by simp)
 
 theorem multipliable_genFun (f : ℕ → ℕ → R) :
-    Multipliable fun i ↦ (1 : R⟦X⟧) + ∑' j, f (i + 1) (j + 1) • X ^ ((i + 1) * (j + 1)) :=
+    Multipliable fun i ↦ 1 + tsum _ _ (summable_genFun_term f i).hasUniqueSum :=
   (hasProd_genFun f).multipliable
 
 theorem genFun_eq_tprod (f : ℕ → ℕ → R) :
-    genFun f = ∏' i, (1 + ∑' j, f (i + 1) (j + 1) • X ^ ((i + 1) * (j + 1))) :=
+    genFun f = tprod _ _ (hasProd_genFun f).hasUniqueProd :=
   (hasProd_genFun f).tprod_eq.symm
 
 end Nat.Partition

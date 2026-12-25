@@ -98,38 +98,21 @@ lemma hasSum_integral_poissonMeasure [CompleteSpace E] {r : ℝ≥0} {f : ℕ �
   rw [ENNReal.toReal_ofReal (by positivity)]
 
 /-- If a function is integrable with respect to `poissonMeasure r`, then its integral
-against this measure is given by its sum weighted by `exp (-r) * r ^ n / n!`.
-
-See `integral_poissonMeasure` for a version where the codomain is finite-dimensional
-and does not require the integrability hypothesis. -/
-lemma integral_poissonMeasure' [CompleteSpace E] {r : ℝ≥0} {f : ℕ → E}
+against this measure is given by its sum weighted by `exp (-r) * r ^ n / n!`. -/
+lemma integral_poissonMeasure [CompleteSpace E] {r : ℝ≥0} {f : ℕ → E}
     (hf : Integrable f Po(r)) :
-    ∫ n, f n ∂Po(r) = ∑' n, (exp (-r) * r ^ n / (n ! : ℝ)) • f n :=
+    ∫ n, f n ∂Po(r) =
+      tsum _ _ (hasSum_integral_poissonMeasure hf).hasUniqueSum :=
   (hasSum_integral_poissonMeasure hf).tsum_eq.symm
 
-lemma integral_map_cast_poissonMeasure' [CompleteSpace E] [Countable R] [MeasurableSingletonClass R]
+lemma integral_map_cast_poissonMeasure [CompleteSpace E] [Countable R] [MeasurableSingletonClass R]
     {r : ℝ≥0} {f : R → E} (hf : Integrable f Po(R, r)) :
-    ∫ x, f x ∂Po(R, r) = ∑' n, (exp (-r) * r ^ n / (n ! : ℝ)) • f n := by
+    ∫ x, f x ∂Po(R, r) =
+      tsum _ _ (hasSum_integral_poissonMeasure
+        (integrable_map_cast_poissonMeasure_iff.mp hf)).hasUniqueSum := by
   rw [integral_map .of_discrete .of_discrete]
   rw [integrable_map_cast_poissonMeasure_iff] at hf
-  exact integral_poissonMeasure' hf
-
-/-- The integral of a function taking values in a finite-dimensional space
-against `poissonMeasure r` is given by its sum weighted by `exp (-r) * r ^ n / n!`. This version
-does not require integrability, as the integral exists if and only if the sum exists, and otherwise
-they are both defined to be zero.
-
-See `integral_poissonMeasure'` with a general codomain which assumes integrability. -/
-lemma integral_poissonMeasure [FiniteDimensional ℝ E] (r : ℝ≥0) (f : ℕ → E) :
-    ∫ n, f n ∂Po(r) = ∑' n, (exp (-r) * r ^ n / (n ! : ℝ)) • f n := by
-  rw [poissonMeasure, integral_sum_dirac (by simp)]
-  congr with n
-  rw [ENNReal.toReal_ofReal (by positivity)]
-
-lemma integral_map_cast_poissonMeasure [FiniteDimensional ℝ E] (r : ℝ≥0) [Countable R]
-  [MeasurableSingletonClass R] (f : R → E) :
-    ∫ x, f x ∂Po(R, r) = ∑' n, (exp (-r) * r ^ n / (n ! : ℝ)) • f n := by
-  rw [integral_map .of_discrete .of_discrete, integral_poissonMeasure]
+  exact integral_poissonMeasure hf
 
 end Integral
 
@@ -141,21 +124,25 @@ open Complex
 `t ↦ exp(r(exp(it) - 1))`. -/
 lemma charFun_map_cast_poissonMeasure (r : ℝ≥0) (t : ℝ) :
     charFun Po(ℝ, r) t = cexp (r * (cexp (t * I) - 1)) := by
-  rw [charFun_apply, integral_map .of_discrete (by fun_prop), integral_poissonMeasure r]
+  rw [charFun_apply, integral_map .of_discrete (by fun_prop)]
   simp_rw [Real.inner_apply]
-  calc ∑' a, (rexp (-r) * r ^ a / (a ! : ℝ) : ℝ) * cexp ((a * t : ℝ) * I)
-  _ = ∑' a, (rexp (-r)) * ((r * cexp (t * I)) ^ a / (a ! : ℂ)) := by
-      congr with a
-      push_cast
-      rw [mul_pow, ← Complex.exp_nat_mul]
-      ring_nf
-  _ = (rexp (-r)) * ∑' a, ((r * cexp (t * I)) ^ a / (a ! : ℂ)) := tsum_mul_left
-  _ = (rexp (-r)) * cexp (r * cexp (t * I)) := by
-      rw [(NormedSpace.expSeries_div_hasSum_exp (r * cexp (t * I))).tsum_eq, exp_eq_exp_ℂ]
-  _ = cexp (r * (cexp (t * I) - 1)) := by
-      rw [ofReal_exp, ← Complex.exp_add]
-      push_cast
-      ring_nf
+  have hint : Integrable (fun n : ℕ ↦ cexp ((n * t : ℝ) * I)) Po(r) := by
+    refine (integrable_const (1 : ℝ)).mono' .of_discrete ?_
+    exact .of_forall fun n ↦ (Complex.norm_exp_ofReal_mul_I (n * t)).le
+  refine (hasSum_integral_poissonMeasure hint).unique ?_
+  have h := (NormedSpace.expSeries_div_hasSum_exp (r * cexp (t * I))).mul_left
+    (rexp (-r) : ℂ)
+  have he : (rexp (-r) : ℂ) * cexp (r * cexp (t * I)) =
+      cexp (r * (cexp (t * I) - 1)) := by
+    rw [ofReal_exp, ← Complex.exp_add]
+    push_cast
+    ring_nf
+  rw [← exp_eq_exp_ℂ, he] at h
+  refine h.congr_fun fun n ↦ ?_
+  rw [Complex.real_smul]
+  push_cast
+  rw [mul_pow, ← Complex.exp_nat_mul]
+  ring_nf
 
 end CharFun
 

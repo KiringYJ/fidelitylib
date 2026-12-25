@@ -59,6 +59,16 @@ lemma LSeriesSummable.abscissaOfAbsConv_le {f : ℕ → ℂ} {s : ℂ} (h : LSer
     abscissaOfAbsConv f ≤ s.re :=
   sInf_le <| by simpa using h.of_re_le_re (by simp)
 
+/-- An infinite abscissa means that the graph of the L-series is empty. -/
+lemma LSeries.abscissaOfAbsConv_eq_top_iff {f : ℕ → ℂ} :
+    abscissaOfAbsConv f = ⊤ ↔ ∀ s : ℂ, ¬ LSeriesSummable f s := by
+  constructor
+  · intro h s hs
+    exact (hs.abscissaOfAbsConv_le.trans_lt (EReal.coe_lt_top _)).ne h
+  · intro h
+    have he : {x : ℝ | LSeriesSummable f x} = ∅ := Set.eq_empty_of_forall_notMem fun x ↦ h x
+    simp [abscissaOfAbsConv, he]
+
 lemma LSeries.abscissaOfAbsConv_le_of_forall_lt_LSeriesSummable {f : ℕ → ℂ} {x : ℝ}
     (h : ∀ y : ℝ, x < y → LSeriesSummable f y) :
     abscissaOfAbsConv f ≤ x := by
@@ -115,16 +125,13 @@ lemma LSeries.abscissaOfAbsConv_le_one_of_isBigO_one {f : ℕ → ℂ} (h : f =O
     abscissaOfAbsConv f ≤ 1 := by
   simpa using abscissaOfAbsConv_le_of_isBigO_rpow (x := 0) (by simpa using h)
 
-/-- If `f` is real-valued and `x` is strictly greater than the abscissa of absolute convergence
-of `f`, then the real series `∑' n : ℕ+, f n / n ^ x` converges. -/
-lemma LSeries.summable_real_of_abscissaOfAbsConv_lt {f : ℕ → ℝ} {x : ℝ}
-    (h : abscissaOfAbsConv (f ·) < x) :
+/-- Absolute convergence of a real L-series also gives a real sum over positive indices. -/
+lemma LSeriesSummable.summable_real {f : ℕ → ℝ} {x : ℝ}
+    (h : LSeriesSummable (f ·) (x : ℂ)) :
     Summable fun n : ℕ+ ↦ Checked.div (f n) ((n : ℝ) ^ x)
       (Real.rpow_ne_zero_of_pos (Nat.cast_pos.mpr n.pos) x).isUnit := by
-  have hcomplex : Summable (term (f ·) (x : ℂ)) :=
-    LSeriesSummable_of_abscissaOfAbsConv_lt_re (ofReal_re x ▸ h)
   have hpos : Summable (fun n : ℕ+ ↦ term (f ·) (x : ℂ) n) :=
-    hcomplex.comp_injective Subtype.val_injective
+    h.comp_injective Subtype.val_injective
   apply (summable_ofReal).mp
   refine hpos.congr fun n ↦ ?_
   rw [term_of_ne_zero n.ne_zero]
@@ -133,6 +140,14 @@ lemma LSeries.summable_real_of_abscissaOfAbsConv_lt {f : ℕ → ℝ} {x : ℝ}
   have hpow : (((n : ℝ) ^ x : ℝ) : ℂ) = ((n : ℕ) : ℂ) ^ (x : ℂ) := by
     rw [ofReal_cpow (Nat.cast_nonneg (n : ℕ)), ofReal_natCast]
   rw [← hpow, ← ofReal_mul, div_mul_cancel₀]
+
+/-- If `f` is real-valued and `x` is strictly greater than the abscissa of absolute convergence
+of `f`, then the real series `∑' n : ℕ+, f n / n ^ x` converges. -/
+lemma LSeries.summable_real_of_abscissaOfAbsConv_lt {f : ℕ → ℝ} {x : ℝ}
+    (h : abscissaOfAbsConv (f ·) < x) :
+    Summable fun n : ℕ+ ↦ Checked.div (f n) ((n : ℝ) ^ x)
+      (Real.rpow_ne_zero_of_pos (Nat.cast_pos.mpr n.pos) x).isUnit := by
+  exact (LSeriesSummable_of_abscissaOfAbsConv_lt_re (ofReal_re x ▸ h)).summable_real
 
 /-- If `F` is a binary operation on `ℕ → ℂ` with the property that the `LSeries` of `F f g`
 converges whenever the `LSeries` of `f` and `g` do, then the abscissa of absolute convergence

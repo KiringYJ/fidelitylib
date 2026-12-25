@@ -343,7 +343,8 @@ theorem HasSum.matrix_transpose {f : X → Matrix m n R} {a : Matrix m n R} (hf 
 
 theorem Summable.matrix_transpose {f : X → Matrix m n R} (hf : Summable f L) :
     Summable (fun x => (f x)ᵀ) L :=
-  hf.hasSum.matrix_transpose.summable
+  let ⟨_, ha⟩ := hf
+  ha.matrix_transpose.summable
 
 @[simp]
 theorem summable_matrix_transpose {f : X → Matrix m n R} :
@@ -351,10 +352,11 @@ theorem summable_matrix_transpose {f : X → Matrix m n R} :
   Summable.map_iff_of_equiv (Matrix.transposeAddEquiv m n R)
     continuous_id.matrix_transpose continuous_id.matrix_transpose
 
-theorem Matrix.transpose_tsum [T2Space R] {f : X → Matrix m n R} :
-    (∑'[L] x, f x)ᵀ = ∑'[L] x, (f x)ᵀ :=
-  Function.LeftInverse.map_tsum f (g := transposeAddEquiv m n R) continuous_id.matrix_transpose
-    continuous_id.matrix_transpose transpose_transpose
+theorem Matrix.transpose_tsum [T2Space R] {f : X → Matrix m n R} [L.NeBot]
+    (hf : Summable f L) :
+    (∑'[L] x, f x)ᵀ =
+      tsum (fun x => (f x)ᵀ) L hf.matrix_transpose.hasUniqueSum :=
+  hf.hasSum.matrix_transpose.tsum_eq.symm
 
 theorem HasSum.matrix_conjTranspose [StarAddMonoid R] [ContinuousStar R] {f : X → Matrix m n R}
     {a : Matrix m n R} (hf : HasSum f a L) : HasSum (fun x => (f x)ᴴ) aᴴ L :=
@@ -362,7 +364,8 @@ theorem HasSum.matrix_conjTranspose [StarAddMonoid R] [ContinuousStar R] {f : X 
 
 theorem Summable.matrix_conjTranspose [StarAddMonoid R] [ContinuousStar R] {f : X → Matrix m n R}
     (hf : Summable f L) : Summable (fun x => (f x)ᴴ) L :=
-  hf.hasSum.matrix_conjTranspose.summable
+  let ⟨_, ha⟩ := hf
+  ha.matrix_conjTranspose.summable
 
 @[simp]
 theorem summable_matrix_conjTranspose [StarAddMonoid R] [ContinuousStar R] {f : X → Matrix m n R} :
@@ -371,10 +374,10 @@ theorem summable_matrix_conjTranspose [StarAddMonoid R] [ContinuousStar R] {f : 
     continuous_id.matrix_conjTranspose continuous_id.matrix_conjTranspose
 
 theorem Matrix.conjTranspose_tsum [StarAddMonoid R] [ContinuousStar R] [T2Space R]
-    {f : X → Matrix m n R} : (∑'[L] x, f x)ᴴ = ∑'[L] x, (f x)ᴴ :=
-  Function.LeftInverse.map_tsum f (g := conjTransposeAddEquiv m n R)
-    continuous_id.matrix_conjTranspose continuous_id.matrix_conjTranspose
-    conjTranspose_conjTranspose
+    {f : X → Matrix m n R} [L.NeBot]
+    (hf : Summable f L) : (∑'[L] x, f x)ᴴ =
+      tsum (fun x => (f x)ᴴ) L hf.matrix_conjTranspose.hasUniqueSum :=
+  hf.hasSum.matrix_conjTranspose.tsum_eq.symm
 
 theorem HasSum.matrix_diagonal [DecidableEq n] {f : X → n → R} {a : n → R} (hf : HasSum f a L) :
     HasSum (fun x => diagonal (f x)) (diagonal a) L :=
@@ -382,7 +385,8 @@ theorem HasSum.matrix_diagonal [DecidableEq n] {f : X → n → R} {a : n → R}
 
 theorem Summable.matrix_diagonal [DecidableEq n] {f : X → n → R} (hf : Summable f L) :
     Summable (fun x => diagonal (f x)) L :=
-  hf.hasSum.matrix_diagonal.summable
+  let ⟨_, ha⟩ := hf
+  ha.matrix_diagonal.summable
 
 @[simp]
 theorem summable_matrix_diagonal [DecidableEq n] {f : X → n → R} :
@@ -390,10 +394,11 @@ theorem summable_matrix_diagonal [DecidableEq n] {f : X → n → R} :
   Summable.map_iff_of_leftInverse (Matrix.diagonalAddMonoidHom n R) (Matrix.diagAddMonoidHom n R)
     continuous_id.matrix_diagonal continuous_matrix_diag fun A => diag_diagonal A
 
-theorem Matrix.diagonal_tsum [DecidableEq n] [T2Space R] {f : X → n → R} :
-    diagonal (∑'[L] x, f x) = ∑'[L] x, diagonal (f x) :=
-  Function.LeftInverse.map_tsum f (g := diagonalAddMonoidHom n R)
-    continuous_id.matrix_diagonal continuous_matrix_diag diag_diagonal
+theorem Matrix.diagonal_tsum [DecidableEq n] [T2Space R] {f : X → n → R} [L.NeBot]
+    (hf : Summable f L) :
+    diagonal (∑'[L] x, f x) =
+      tsum (fun x => diagonal (f x)) L hf.matrix_diagonal.hasUniqueSum :=
+  hf.hasSum.matrix_diagonal.tsum_eq.symm
 
 theorem HasSum.matrix_diag {f : X → Matrix n n R} {a : Matrix n n R} (hf : HasSum f a L) :
     HasSum (fun x => diag (f x)) (diag a) L :=
@@ -401,7 +406,8 @@ theorem HasSum.matrix_diag {f : X → Matrix n n R} {a : Matrix n n R} (hf : Has
 
 theorem Summable.matrix_diag {f : X → Matrix n n R} (hf : Summable f L) :
     Summable (fun x => diag (f x)) L :=
-  hf.hasSum.matrix_diag.summable
+  let ⟨_, ha⟩ := hf
+  ha.matrix_diag.summable
 
 section BlockMatrices
 
@@ -412,7 +418,8 @@ theorem HasSum.matrix_blockDiagonal [DecidableEq p] {f : X → p → Matrix m n 
 
 theorem Summable.matrix_blockDiagonal [DecidableEq p] {f : X → p → Matrix m n R}
     (hf : Summable f L) : Summable (fun x => blockDiagonal (f x)) L :=
-  hf.hasSum.matrix_blockDiagonal.summable
+  let ⟨_, ha⟩ := hf
+  ha.matrix_blockDiagonal.summable
 
 theorem summable_matrix_blockDiagonal [DecidableEq p] {f : X → p → Matrix m n R} :
     (Summable (fun x => blockDiagonal (f x)) L) ↔ Summable f L :=
@@ -420,10 +427,11 @@ theorem summable_matrix_blockDiagonal [DecidableEq p] {f : X → p → Matrix m 
     (blockDiagAddMonoidHom m n p R) continuous_id.matrix_blockDiagonal
     continuous_id.matrix_blockDiag fun A => blockDiag_blockDiagonal A
 
-theorem Matrix.blockDiagonal_tsum [DecidableEq p] [T2Space R] {f : X → p → Matrix m n R} :
-    blockDiagonal (∑'[L] x, f x) = ∑'[L] x, blockDiagonal (f x) :=
-  Function.LeftInverse.map_tsum (g := blockDiagonalAddMonoidHom m n p R) f
-    continuous_id.matrix_blockDiagonal continuous_id.matrix_blockDiag blockDiag_blockDiagonal
+theorem Matrix.blockDiagonal_tsum [DecidableEq p] [T2Space R] {f : X → p → Matrix m n R} [L.NeBot]
+    (hf : Summable f L) :
+    blockDiagonal (∑'[L] x, f x) =
+      tsum (fun x => blockDiagonal (f x)) L hf.matrix_blockDiagonal.hasUniqueSum :=
+  hf.hasSum.matrix_blockDiagonal.tsum_eq.symm
 
 theorem HasSum.matrix_blockDiag {f : X → Matrix (m × p) (n × p) R} {a : Matrix (m × p) (n × p) R}
     (hf : HasSum f a L) : HasSum (fun x => blockDiag (f x)) (blockDiag a) L :=
@@ -431,7 +439,8 @@ theorem HasSum.matrix_blockDiag {f : X → Matrix (m × p) (n × p) R} {a : Matr
 
 theorem Summable.matrix_blockDiag {f : X → Matrix (m × p) (n × p) R} (hf : Summable f L) :
     Summable (fun x => blockDiag (f x)) L :=
-  hf.hasSum.matrix_blockDiag.summable
+  let ⟨_, ha⟩ := hf
+  ha.matrix_blockDiag.summable
 
 theorem HasSum.matrix_blockDiagonal' [DecidableEq l] {f : X → ∀ i, Matrix (m' i) (n' i) R}
     {a : ∀ i, Matrix (m' i) (n' i) R} (hf : HasSum f a L) :
@@ -440,7 +449,8 @@ theorem HasSum.matrix_blockDiagonal' [DecidableEq l] {f : X → ∀ i, Matrix (m
 
 theorem Summable.matrix_blockDiagonal' [DecidableEq l] {f : X → ∀ i, Matrix (m' i) (n' i) R}
     (hf : Summable f L) : Summable (fun x => blockDiagonal' (f x)) L :=
-  hf.hasSum.matrix_blockDiagonal'.summable
+  let ⟨_, ha⟩ := hf
+  ha.matrix_blockDiagonal'.summable
 
 theorem summable_matrix_blockDiagonal' [DecidableEq l] {f : X → ∀ i, Matrix (m' i) (n' i) R} :
     (Summable (fun x => blockDiagonal' (f x)) L) ↔ Summable f L :=
@@ -449,10 +459,11 @@ theorem summable_matrix_blockDiagonal' [DecidableEq l] {f : X → ∀ i, Matrix 
     continuous_id.matrix_blockDiag' fun A => blockDiag'_blockDiagonal' A
 
 theorem Matrix.blockDiagonal'_tsum [DecidableEq l] [T2Space R]
-    {f : X → ∀ i, Matrix (m' i) (n' i) R} :
-    blockDiagonal' (∑'[L] x, f x) = ∑'[L] x, blockDiagonal' (f x) :=
-  Function.LeftInverse.map_tsum (g := blockDiagonal'AddMonoidHom m' n' R) f
-    continuous_id.matrix_blockDiagonal' continuous_id.matrix_blockDiag' blockDiag'_blockDiagonal'
+    {f : X → ∀ i, Matrix (m' i) (n' i) R} [L.NeBot]
+    (hf : Summable f L) :
+    blockDiagonal' (∑'[L] x, f x) =
+      tsum (fun x => blockDiagonal' (f x)) L hf.matrix_blockDiagonal'.hasUniqueSum :=
+  hf.hasSum.matrix_blockDiagonal'.tsum_eq.symm
 
 theorem HasSum.matrix_blockDiag' {f : X → Matrix (Σ i, m' i) (Σ i, n' i) R}
     {a : Matrix (Σ i, m' i) (Σ i, n' i) R} (hf : HasSum f a L) :
@@ -461,7 +472,8 @@ theorem HasSum.matrix_blockDiag' {f : X → Matrix (Σ i, m' i) (Σ i, n' i) R}
 
 theorem Summable.matrix_blockDiag' {f : X → Matrix (Σ i, m' i) (Σ i, n' i) R} (hf : Summable f L) :
     Summable (fun x => blockDiag' (f x)) L :=
-  hf.hasSum.matrix_blockDiag'.summable
+  let ⟨_, ha⟩ := hf
+  ha.matrix_blockDiag'.summable
 
 end BlockMatrices
 

@@ -15,12 +15,13 @@ public import Mathlib.Analysis.Analytic.OfScalars
 /-!
 # Exponential in a Banach algebra
 
-In this file, we define `NormedSpace.exp : 𝔸 → 𝔸`,
-the exponential map in a topological algebra `𝔸`.
+In a topological algebra `𝔸`, `NormedSpace.expAt x hx` evaluates the exponential series
+at a point of unique convergence. When it converges uniquely everywhere,
+`NormedSpace.exp : 𝔸 → 𝔸` is the exponential map.
 
 While for most interesting results we need `𝔸` to be normed algebra, we do not require this in the
-definition in order to make `NormedSpace.exp` independent of a particular choice of norm. The
-definition also does not require that `𝔸` be complete, but we need to assume it for most results.
+definition, so `NormedSpace.exp` is independent of a particular choice of norm. Completeness
+is a sufficient hypothesis for many convergence results.
 
 We then prove some basic results, but we avoid importing derivatives here to minimize dependencies.
 Results involving derivatives and comparisons with `Real.exp` and `Complex.exp` can be found in
@@ -33,14 +34,14 @@ We prove most results for an arbitrary characteristic-zero field `𝕂`, and the
 
 ### General case
 
-- `NormedSpace.exp_add_of_commute_of_mem_ball` : if `𝕂` has characteristic zero,
-  then given two commuting elements `x` and `y` in the disk of convergence, we have
-  `NormedSpace.exp (x+y) = (NormedSpace.exp x) * (NormedSpace.exp y)`
-- `NormedSpace.exp_add_of_mem_ball` : if `𝕂` has characteristic zero and `𝔸` is commutative,
-  then given two elements `x` and `y` in the disk of convergence, we have
-  `NormedSpace.exp (x+y) = (NormedSpace.exp x) * (NormedSpace.exp y)`
-- `NormedSpace.exp_neg_of_mem_ball` : given an element `x` in the disk of convergence,
-  `NormedSpace.exp (-x)` is the inverse of the unit `NormedSpace.exp x`.
+- `NormedSpace.expAt_add_of_commute_of_mem_ball` proves the addition formula for two
+  commuting elements in the convergence ball of a complete normed algebra. In a commutative
+  algebra use `NormedSpace.expAt_add_of_mem_ball`.
+- `NormedSpace.expAt_neg_of_mem_ball` identifies the exponential at `-x` with the inverse of
+  the exponential at `x` on this ball. Neither result requires global convergence.
+- When `HasExp` holds, the corresponding identities for the exponential map are
+  `NormedSpace.exp_add_of_commute_of_mem_ball`, `NormedSpace.exp_add_of_mem_ball`, and
+  `NormedSpace.exp_neg_of_mem_ball`.
 
 ### `𝕂 = ℝ` or `𝕂 = ℂ`
 
@@ -79,11 +80,10 @@ and generates a slow coercion search from `Real` to `Type`, to fit the first arg
 We will resolve this slow coercion separately,
 but we want to move `exp` out of the root namespace in any case to avoid this ambiguity.
 
-To avoid explicitly passing the base field `𝕂`, we currently fix `𝕂 = ℚ` in the definition of
-`NormedSpace.exp : 𝔸 → 𝔸`. If `𝔸` can be equipped with a `ℚ`-algebra structure, we use
-`Classical.choice` to pick the unique `Algebra ℚ 𝔸` instead of requiring an instance argument.
-This eliminates the need to provide `Algebra ℚ 𝔸` every time `exp` is used. If `𝔸` can't be equipped
-with a `ℚ`-algebra structure, we use the junk value `1`.
+The pointwise exponential `expAt` requires a rational algebra structure and unique convergence.
+Such a structure is unique, and `ExpDefined.hasUniqueSum` shows that changing to any other
+characteristic-zero scalar field gives the same series. The function `exp` is available when
+`HasExp` certifies this condition at every point.
 
 In the long term it may be possible to replace `Real.exp` and `Complex.exp` with `NormedSpace.exp`
 and move it back to the root namespace.
@@ -115,28 +115,57 @@ theorem expSeries_eq_ofScalars : expSeries 𝕂 𝔸 = ofScalars 𝔸 fun n ↦ 
 
 variable {𝕂 𝔸}
 
-open scoped Classical in
-/-- `NormedSpace.exp : 𝔸 → 𝔸` is the exponential map. It is defined as the sum of the
-`FormalMultilinearSeries` `expSeries ℚ 𝔸`.
+/-- The exponential series has a unique sum at `x` for the rational scalar action. -/
+def ExpDefined (x : 𝔸) : Prop :=
+  ∃ alg : Algebra ℚ 𝔸, letI := alg; HasUniqueSum (fun n : ℕ ↦ (n !⁻¹ : ℚ) • x ^ n)
 
-If `𝔸` can't be equipped with a `ℚ`-algebra structure, we use the junk value `1`. For details on why
-this approach is taken, see the module documentation for
-`Mathlib/Analysis/Normed/Algebra/Exponential.lean`.
+/-- The exponential at a single point. No convergence elsewhere is required. -/
+noncomputable def expAt (x : 𝔸) (hx : ExpDefined x) : 𝔸 :=
+  tsum _ _ hx.choose_spec
 
-Note that when `𝔸 = Matrix n n 𝕂`, this is the **Matrix Exponential**; see
-`Mathlib/Analysis/Normed/Algebra/MatrixExponential.lean` for lemmas
-specific to that case. -/
-noncomputable irreducible_def exp (x : 𝔸) : 𝔸 :=
-  if h : Nonempty (Algebra ℚ 𝔸) then
-    letI _ := h.some
-    (NormedSpace.expSeries ℚ 𝔸).sum x
-  else
-    1
+/-- The exponential series determines a value at every point. -/
+class HasExp (A : Type*) [Ring A] [TopologicalSpace A] : Prop where
+  defined : ∀ x : A, ExpDefined x
 
-/-- The junk value when `𝔸` can't be equipped with a `ℚ`-algebra structure. -/
-@[simp]
-theorem exp_of_isEmpty_algebra_rat [IsEmpty (Algebra ℚ 𝔸)] (x : 𝔸) : exp x = 1 := by
-  rw [exp, dite_eq_right (not_nonempty_iff.mpr ‹_›)]
+/-- The exponential map on an algebra where the series converges uniquely everywhere.
+On square matrices this is the matrix exponential. -/
+noncomputable def exp [HasExp 𝔸] (x : 𝔸) : 𝔸 := expAt x (HasExp.defined x)
+
+omit [IsTopologicalRing 𝔸] in
+theorem exp_eq_expAt [HasExp 𝔸] (x : 𝔸) (hx : ExpDefined x) : exp x = expAt x hx := rfl
+
+omit [IsTopologicalRing 𝔸] [TopologicalSpace 𝔸] in
+variable (𝕂) in
+theorem expTerm_eq_rat [Algebra ℚ 𝔸] (x : 𝔸) :
+    (fun n : ℕ ↦ (n !⁻¹ : 𝕂) • x ^ n) = fun n : ℕ ↦ (n !⁻¹ : ℚ) • x ^ n :=
+  funext fun n ↦ inv_natCast_smul_eq 𝕂 ℚ (n !) (x ^ n)
+    (hR := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit)
+    (hS := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit)
+
+omit [IsTopologicalRing 𝔸] in
+theorem expDefined_iff (𝕂 : Type*) [Field 𝕂] [CharZero 𝕂] [Algebra 𝕂 𝔸] (x : 𝔸) :
+    ExpDefined x ↔ HasUniqueSum (fun n : ℕ ↦ (n !⁻¹ : 𝕂) • x ^ n) := by
+  constructor
+  · rintro ⟨inst, h⟩
+    let _ := inst
+    rwa [expTerm_eq_rat 𝕂]
+  · intro h
+    let _ : Algebra ℚ 𝔸 := RestrictScalars.algebra ℚ 𝕂 𝔸
+    exact ⟨inferInstance, by rwa [← expTerm_eq_rat 𝕂]⟩
+
+omit [IsTopologicalRing 𝔸] in
+variable (𝕂) in
+theorem ExpDefined.hasUniqueSum {x : 𝔸} (h : ExpDefined x) :
+    HasUniqueSum (fun n : ℕ ↦ (n !⁻¹ : 𝕂) • x ^ n) :=
+  (expDefined_iff 𝕂 x).mp h
+
+omit [IsTopologicalRing 𝔸] in
+variable (𝕂) in
+theorem expAt_hasSum (x : 𝔸) (hx : ExpDefined x) :
+    HasSum (fun n : ℕ ↦ (n !⁻¹ : 𝕂) • x ^ n) (expAt x hx) := by
+  let _ := hx.choose
+  rw [expTerm_eq_rat 𝕂]
+  exact hx.choose_spec.hasSum
 
 theorem expSeries_apply_eq (x : 𝔸) (n : ℕ) :
     (expSeries 𝕂 𝔸 n fun _ => x) = (n !⁻¹ : 𝕂) • x ^ n := by simp [expSeries]
@@ -145,17 +174,16 @@ theorem expSeries_apply_eq' (x : 𝔸) :
     (fun n => expSeries 𝕂 𝔸 n fun _ => x) = fun n => (n !⁻¹ : 𝕂) • x ^ n :=
   funext (expSeries_apply_eq x)
 
-theorem expSeries_sum_eq (x : 𝔸) : (expSeries 𝕂 𝔸).sum x = ∑' n : ℕ, (n !⁻¹ : 𝕂) • x ^ n :=
+theorem expSeries_sum_eq (x : 𝔸) (h : ExpDefined x) :
+    (expSeries 𝕂 𝔸).sum x (by rw [expSeries_apply_eq']; exact h.hasUniqueSum 𝕂) =
+      tsum _ _ (h.hasUniqueSum 𝕂) :=
   tsum_congr fun n => expSeries_apply_eq x n
 
-theorem expSeries_sum_eq_rat [Algebra ℚ 𝔸] : (expSeries 𝕂 𝔸).sum = (expSeries ℚ 𝔸).sum := by
-  ext x
-  simp only [expSeries_sum_eq]
-  apply tsum_congr
-  intro n
-  exact inv_natCast_smul_eq 𝕂 ℚ (n !) (x ^ n)
-    (hR := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit)
-    (hS := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit)
+theorem expSeries_sum_eq_rat [Algebra ℚ 𝔸] (x : 𝔸) (h : ExpDefined x) :
+    (expSeries 𝕂 𝔸).sum x (by rw [expSeries_apply_eq']; exact h.hasUniqueSum 𝕂) =
+    (expSeries ℚ 𝔸).sum x (by rw [expSeries_apply_eq']; exact h.hasUniqueSum ℚ) := by
+  rw [expSeries_sum_eq (𝕂 := 𝕂) x h, expSeries_sum_eq (𝕂 := ℚ) x h]
+  exact tsum_congr (congrFun (expTerm_eq_rat 𝕂 x))
 
 theorem expSeries_eq_expSeries_rat [Algebra ℚ 𝔸] (n : ℕ) :
     ⇑(expSeries 𝕂 𝔸 n) = expSeries ℚ 𝔸 n := by
@@ -166,25 +194,32 @@ theorem expSeries_eq_expSeries_rat [Algebra ℚ 𝔸] (n : ℕ) :
     (hR := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit)
     (hS := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit)
 
+omit [IsTopologicalRing 𝔸] in
 variable (𝕂) in
-theorem exp_eq_expSeries_sum : exp = (expSeries 𝕂 𝔸).sum := by
-  ext x
-  rw [exp, dite_eq_left ⟨RestrictScalars.algebra ℚ 𝕂 𝔸⟩, ← @expSeries_sum_eq_rat (𝕂 := 𝕂)]
+theorem exp_eq_tsum [HasExp 𝔸] :
+    exp = fun x : 𝔸 ↦ tsum _ _ ((HasExp.defined x).hasUniqueSum 𝕂) :=
+  funext fun x ↦ (((HasExp.defined x).hasUniqueSum 𝕂).tsum_eq
+    (expAt_hasSum 𝕂 x (HasExp.defined x))).symm
 
 variable (𝕂) in
-theorem exp_eq_tsum : exp = fun x : 𝔸 => ∑' n : ℕ, (n !⁻¹ : 𝕂) • x ^ n := by
-  rw [exp_eq_expSeries_sum 𝕂]
-  ext x
-  exact expSeries_sum_eq x
+theorem exp_eq_expSeries_sum [HasExp 𝔸] :
+    exp = fun x : 𝔸 ↦ (expSeries 𝕂 𝔸).sum x
+      (by rw [expSeries_apply_eq']; exact (HasExp.defined x).hasUniqueSum 𝕂) := by
+  rw [exp_eq_tsum 𝕂]
+  exact funext fun x ↦ (expSeries_sum_eq (𝕂 := 𝕂) x (HasExp.defined x)).symm
 
-theorem exp_eq_tsum_rat [Algebra ℚ 𝔸] : exp = fun x : 𝔸 => ∑' n : ℕ, (n !⁻¹ : ℚ) • x ^ n :=
+omit [IsTopologicalRing 𝔸] in
+theorem exp_eq_tsum_rat [Algebra ℚ 𝔸] [HasExp 𝔸] :
+    exp = fun x : 𝔸 ↦ tsum _ _ ((HasExp.defined x).hasUniqueSum ℚ) :=
   exp_eq_tsum ℚ
 
+omit [IsTopologicalRing 𝔸] in
 variable (𝕂) in
 /-- The exponential sum as an `ofScalarsSum`. -/
-theorem exp_eq_ofScalarsSum :
-    exp = ofScalarsSum (E := 𝔸) fun n ↦ (n !⁻¹ : 𝕂) := by
-  rw [exp_eq_tsum 𝕂, ofScalarsSum_eq_tsum]
+theorem exp_eq_ofScalarsSum [HasExp 𝔸] :
+    exp = fun x : 𝔸 ↦ ofScalarsSum (fun n ↦ (n !⁻¹ : 𝕂)) x
+      ((HasExp.defined x).hasUniqueSum 𝕂) :=
+  exp_eq_tsum 𝕂
 
 theorem expSeries_apply_zero (n : ℕ) :
     expSeries 𝕂 𝔸 n (fun _ => (0 : 𝔸)) = Pi.single (M := fun _ => 𝔸) 0 1 n := by
@@ -194,32 +229,55 @@ theorem expSeries_apply_zero (n : ℕ) :
   · rw [zero_pow (Nat.succ_ne_zero _), smul_zero, Pi.single_eq_of_ne n.succ_ne_zero]
 
 @[simp]
-theorem exp_zero : exp (0 : 𝔸) = 1 := by
-  rw [exp]
-  split_ifs
-  · simp_rw [expSeries_sum_eq, ← expSeries_apply_eq, expSeries_apply_zero, tsum_pi_single]
-  · rfl
+theorem expAt_zero (h : ExpDefined (0 : 𝔸)) : expAt 0 h = 1 := by
+  let _ := h.choose
+  apply (h.hasUniqueSum ℚ).unique (expAt_hasSum ℚ _ h)
+  simpa using (hasSum_ofScalars_zero (E := 𝔸) (fun n ↦ (n !⁻¹ : ℚ)))
 
+theorem expAt_of_eq_zero {x : 𝔸} (h : ExpDefined x) (hx : x = 0) : expAt x h = 1 := by
+  subst x
+  exact expAt_zero h
+
+variable [HasExp 𝔸]
+
+@[simp]
+theorem exp_zero : exp (0 : 𝔸) = 1 :=
+  expAt_zero (HasExp.defined _)
+
+instance instHasExpMulOpposite [T2Space 𝔸] : HasExp 𝔸ᵐᵒᵖ where
+  defined x := by
+    have hx := HasExp.defined (MulOpposite.unop x)
+    let _ := hx.choose
+    apply (expDefined_iff ℚ x).mpr
+    simpa only [MulOpposite.op_pow, MulOpposite.op_smul, MulOpposite.op_unop] using
+      (expAt_hasSum ℚ _ hx).op.hasUniqueSum
+
+omit [IsTopologicalRing 𝔸] in
 @[simp]
 theorem exp_op [T2Space 𝔸] (x : 𝔸) :
     exp (MulOpposite.op x) = MulOpposite.op (exp x) := by
-  obtain h | ⟨⟨_⟩⟩ := isEmpty_or_nonempty (Algebra ℚ 𝔸)
-  · have : IsEmpty (Algebra ℚ 𝔸ᵐᵒᵖ) := ⟨fun _ => h.elim <| (RingEquiv.opOp 𝔸).algebra ℚ⟩
-    simp
-  · rw [exp_eq_tsum ℚ, exp_eq_tsum ℚ]
-    simp_rw [← MulOpposite.op_pow, ← MulOpposite.op_smul, tsum_op]
+  let _ := (HasExp.defined x).choose
+  rw [exp_eq_tsum ℚ]
+  apply HasUniqueSum.tsum_eq
+  simpa only [MulOpposite.op_pow, MulOpposite.op_smul, exp] using
+    (expAt_hasSum ℚ x (HasExp.defined x)).op
 
+omit [IsTopologicalRing 𝔸] in
 @[simp]
 theorem exp_unop [T2Space 𝔸] (x : 𝔸ᵐᵒᵖ) :
     exp (MulOpposite.unop x) = MulOpposite.unop (exp x) := by
   induction x; simp
 
+omit [IsTopologicalRing 𝔸] in
 theorem star_exp [T2Space 𝔸] [StarRing 𝔸] [ContinuousStar 𝔸] (x : 𝔸) :
     star (exp x) = exp (star x) := by
-  obtain _ | ⟨⟨_⟩⟩ := isEmpty_or_nonempty (Algebra ℚ 𝔸)
-  · simp
-  · simp_rw [exp_eq_tsum ℚ, ← star_pow, ← star_inv_natCast_smul, ← tsum_star]
+  let _ := (HasExp.defined x).choose
+  symm
+  apply (expAt_hasSum ℚ (star x) (HasExp.defined (star x))).unique
+  simpa only [star_pow, star_inv_natCast_smul, exp] using
+    (expAt_hasSum ℚ x (HasExp.defined x)).star
 
+omit [IsTopologicalRing 𝔸] in
 /-- A subalgebra of `𝔸` that is closed topologically and under `ℚ`-scaling is closed under `exp`. -/
 theorem exp_mem
     {R S : Type*} [Monoid R] [SMul ℚ R] [MulAction R 𝔸] [Algebra ℚ 𝔸] [IsScalarTower ℚ R 𝔸]
@@ -232,6 +290,7 @@ theorem exp_mem
 
 variable (𝕂)
 
+omit [IsTopologicalRing 𝔸] in
 @[aesop safe apply]
 theorem _root_.IsSelfAdjoint.exp [T2Space 𝔸] [StarRing 𝔸] [ContinuousStar 𝔸] {x : 𝔸}
     (h : IsSelfAdjoint x) : IsSelfAdjoint (exp x) :=
@@ -239,10 +298,10 @@ theorem _root_.IsSelfAdjoint.exp [T2Space 𝔸] [StarRing 𝔸] [ContinuousStar 
 
 theorem _root_.Commute.exp_right [T2Space 𝔸] {x y : 𝔸} (h : Commute x y) :
     Commute x (exp y) := by
-  obtain _ | ⟨⟨_⟩⟩ := isEmpty_or_nonempty (Algebra ℚ 𝔸)
-  · simp
-  · rw [exp_eq_tsum ℚ]
-    exact Commute.tsum_right x fun n => (h.pow_right n).smul_right _
+  let _ := (HasExp.defined y).choose
+  rw [exp_eq_tsum ℚ]
+  exact Commute.tsum_right x (hf := ((HasExp.defined y).hasUniqueSum ℚ).summable)
+    fun n => (h.pow_right n).smul_right _
 
 theorem _root_.Commute.exp_left [T2Space 𝔸] {x y : 𝔸} (h : Commute x y) :
     Commute (exp x) y :=
@@ -271,15 +330,20 @@ theorem expSeries_apply_eq_div' (x : 𝔸) :
     (fun n => expSeries 𝕂 𝔸 n fun _ => x) = fun n => x ^ n / (n ! : 𝔸) :=
   funext (expSeries_apply_eq_div x)
 
-theorem expSeries_sum_eq_div (x : 𝔸) :
+theorem expSeries_sum_eq_div (x : 𝔸) (h : ExpDefined x) :
     let _ : CharZero 𝔸 := Algebra.charZero_of_charZero 𝕂 𝔸
-    (expSeries 𝕂 𝔸).sum x = ∑' n : ℕ, x ^ n / (n ! : 𝔸) :=
+    (expSeries 𝕂 𝔸).sum x (by rw [expSeries_apply_eq']; exact h.hasUniqueSum 𝕂) =
+      tsum (fun n : ℕ ↦ x ^ n / (n ! : 𝔸)) (SummationFilter.unconditional ℕ)
+        (by rw [← expSeries_apply_eq_div' (𝕂 := 𝕂), expSeries_apply_eq']
+            exact h.hasUniqueSum 𝕂) :=
   tsum_congr (expSeries_apply_eq_div x)
 
-theorem exp_eq_tsum_div [CharZero 𝔸] : exp = fun x : 𝔸 => ∑' n : ℕ, x ^ n / (n ! : 𝔸) := by
+theorem exp_eq_tsum_div [CharZero 𝔸] [HasExp 𝔸] :
+    exp = fun x : 𝔸 ↦ tsum (fun n : ℕ ↦ x ^ n / (n ! : 𝔸)) (SummationFilter.unconditional ℕ)
+      (by rw [← expSeries_apply_eq_div' (𝕂 := ℚ), expSeries_apply_eq']
+          exact (HasExp.defined x).hasUniqueSum ℚ) := by
   rw [exp_eq_expSeries_sum ℚ]
-  ext x
-  exact expSeries_sum_eq_div x
+  exact funext fun x ↦ expSeries_sum_eq_div (𝕂 := ℚ) x (HasExp.defined x)
 
 end TopologicalDivisionAlgebra
 
@@ -302,6 +366,27 @@ theorem norm_expSeries_summable_of_mem_ball' (x : 𝔸)
   rw [← expSeries_apply_eq']
   exact norm_expSeries_summable_of_mem_ball x hx
 
+/-- A continuous ring homomorphism transports convergence and the value of the exponential. -/
+theorem hasSum_map_expAt [Algebra 𝕂 𝔹] {F} [FunLike F 𝔸 𝔹] [RingHomClass F 𝔸 𝔹]
+    (f : F) (hf : Continuous f) (x : 𝔸) (hx : ExpDefined x) :
+    HasSum (fun n : ℕ ↦ (n !⁻¹ : 𝕂) • f x ^ n) (f (expAt x hx)) := by
+  refine ((expAt_hasSum 𝕂 x hx).map f hf).congr_fun fun n ↦ ?_
+  dsimp only [Function.comp_def]
+  rw [map_inv_natCast_smul f 𝕂 𝕂 (n !) (x ^ n)
+    (hR := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit)
+    (hS := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit), map_pow]
+
+variable (𝕂) in
+theorem ExpDefined.map [Algebra 𝕂 𝔹] {F} [FunLike F 𝔸 𝔹] [RingHomClass F 𝔸 𝔹]
+    {x : 𝔸} (hx : ExpDefined x) (f : F) (hf : Continuous f) : ExpDefined (f x) :=
+  (expDefined_iff 𝕂 _).mpr (hasSum_map_expAt (𝕂 := 𝕂) f hf x hx).hasUniqueSum
+
+variable (𝕂) in
+theorem map_expAt [Algebra 𝕂 𝔹] {F} [FunLike F 𝔸 𝔹] [RingHomClass F 𝔸 𝔹]
+    (f : F) (hf : Continuous f) (x : 𝔸) (hx : ExpDefined x) :
+    f (expAt x hx) = expAt (f x) (hx.map 𝕂 f hf) :=
+  (hasSum_map_expAt (𝕂 := 𝕂) f hf x hx).unique (expAt_hasSum 𝕂 _ (hx.map 𝕂 f hf))
+
 section CompleteAlgebra
 
 variable [CompleteSpace 𝔸]
@@ -316,111 +401,159 @@ theorem expSeries_summable_of_mem_ball' (x : 𝔸)
     Summable fun n => (n !⁻¹ : 𝕂) • x ^ n :=
   (norm_expSeries_summable_of_mem_ball' x hx).of_norm
 
+/-- Membership in the convergence ball is sufficient for the pointwise exponential. -/
+theorem expDefined_of_mem_ball {x : 𝔸} (hx : x ∈ Metric.eball 0 (expSeries 𝕂 𝔸).radius) :
+    ExpDefined x :=
+  (expDefined_iff 𝕂 x).mpr (expSeries_summable_of_mem_ball' x hx).hasUniqueSum
+
+theorem expSeries_hasSum_expAt_of_mem_ball (x : 𝔸)
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
+    HasSum (fun n => expSeries 𝕂 𝔸 n fun _ => x) (expAt x (expDefined_of_mem_ball hx)) := by
+  rw [expSeries_apply_eq']
+  exact expAt_hasSum 𝕂 x (expDefined_of_mem_ball hx)
+
+/-- The Cauchy product proves convergence at a sum of commuting arguments, even when
+the radius estimate alone does not put their sum in the ball. -/
+theorem hasSum_exp_add_of_commute_of_mem_ball {x y : 𝔸} (hxy : Commute x y)
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius)
+    (hy : y ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
+    HasSum (fun n : ℕ ↦ (n !⁻¹ : 𝕂) • (x + y) ^ n)
+      (expAt x (expDefined_of_mem_ball hx) * expAt y (expDefined_of_mem_ball hy)) := by
+  have hx' := norm_expSeries_summable_of_mem_ball' x hx
+  have hy' := norm_expSeries_summable_of_mem_ball' y hy
+  rw [← (expAt_hasSum 𝕂 x (expDefined_of_mem_ball hx)).tsum_eq,
+    ← (expAt_hasSum 𝕂 y (expDefined_of_mem_ball hy)).tsum_eq,
+    tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm hx' hy']
+  refine (summable_norm_sum_mul_antidiagonal_of_summable_norm hx' hy').of_norm.hasSum.congr_fun
+    fun n ↦ ?_
+  rw [hxy.add_pow' _, Finset.smul_sum]
+  refine Finset.sum_congr rfl fun kl hkl => ?_
+  rw [← Nat.cast_smul_eq_nsmul 𝕂, smul_smul, smul_mul_smul_comm, ← Finset.mem_antidiagonal.mp hkl,
+    Nat.cast_add_choose, Finset.mem_antidiagonal.mp hkl]
+  field_simp [n.factorial_ne_zero]
+
+theorem expDefined_add_of_commute_of_mem_ball {x y : 𝔸} (hxy : Commute x y)
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius)
+    (hy : y ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) : ExpDefined (x + y) :=
+  (expDefined_iff 𝕂 _).mpr (hasSum_exp_add_of_commute_of_mem_ball hxy hx hy).hasUniqueSum
+
+theorem expAt_add_of_commute_of_mem_ball {x y : 𝔸} (hxy : Commute x y)
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius)
+    (hy : y ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
+    expAt (x + y) (expDefined_add_of_commute_of_mem_ball hxy hx hy) =
+      expAt x (expDefined_of_mem_ball hx) * expAt y (expDefined_of_mem_ball hy) :=
+  (expAt_hasSum 𝕂 _ (expDefined_add_of_commute_of_mem_ball hxy hx hy)).unique
+    (hasSum_exp_add_of_commute_of_mem_ball hxy hx hy)
+
+theorem expDefined_neg_of_mem_ball {x : 𝔸}
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) : ExpDefined (-x) :=
+  expDefined_of_mem_ball (𝕂 := 𝕂) (by simpa only [mem_eball_zero_iff, enorm_neg] using hx)
+
+/-- On the convergence ball, the exponential at `-x` is a two-sided inverse. -/
+@[instance_reducible]
+noncomputable def invertibleExpAtOfMemBall {x : 𝔸}
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
+    Invertible (expAt x (expDefined_of_mem_ball hx)) where
+  invOf := expAt (-x) (expDefined_neg_of_mem_ball hx)
+  invOf_mul_self := by
+    have hnx : -x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius := by
+      simpa only [mem_eball_zero_iff, enorm_neg] using hx
+    exact (expAt_add_of_commute_of_mem_ball (Commute.refl x).neg_left hnx hx).symm.trans
+      (expAt_of_eq_zero _ (neg_add_cancel x))
+  mul_invOf_self := by
+    have hnx : -x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius := by
+      simpa only [mem_eball_zero_iff, enorm_neg] using hx
+    exact (expAt_add_of_commute_of_mem_ball (Commute.refl x).neg_right hx hnx).symm.trans
+      (expAt_of_eq_zero _ (add_neg_cancel x))
+
+theorem isUnit_expAt_of_mem_ball {x : 𝔸}
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
+    IsUnit (expAt x (expDefined_of_mem_ball hx)) :=
+  @isUnit_of_invertible _ _ _ (invertibleExpAtOfMemBall hx)
+
+theorem invOf_expAt_of_mem_ball {x : 𝔸}
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius)
+    [Invertible (expAt x (expDefined_of_mem_ball hx))] :
+    ⅟(expAt x (expDefined_of_mem_ball hx)) = expAt (-x) (expDefined_neg_of_mem_ball hx) := by
+  let := invertibleExpAtOfMemBall hx
+  convert! (rfl : ⅟(expAt x (expDefined_of_mem_ball hx)) = _)
+
+/-- Local inversion requires only convergence on the specified ball. -/
+theorem expAt_neg_of_mem_ball {x : 𝔸}
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
+    expAt (-x) (expDefined_neg_of_mem_ball hx) =
+      Checked.inv (expAt x (expDefined_of_mem_ball hx)) (isUnit_expAt_of_mem_ball hx) := by
+  let _ := invertibleExpAtOfMemBall hx
+  exact invOf_eq_right_inv (mul_inv_cancel₀ (ha := isUnit_expAt_of_mem_ball hx))
+
+variable [HasExp 𝔸]
+
 theorem expSeries_hasSum_exp_of_mem_ball (x : 𝔸)
     (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
-    HasSum (fun n => expSeries 𝕂 𝔸 n fun _ => x) (exp x) := by
-  simpa only [exp_eq_expSeries_sum 𝕂, expSeries_sum_eq_rat] using
-    FormalMultilinearSeries.hasSum (expSeries 𝕂 𝔸) hx
+    HasSum (fun n => expSeries 𝕂 𝔸 n fun _ => x) (exp x) :=
+  expSeries_hasSum_expAt_of_mem_ball x hx
 
 theorem expSeries_hasSum_exp_of_mem_ball' (x : 𝔸)
     (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
-    HasSum (fun n => (n !⁻¹ : 𝕂) • x ^ n) (exp x) := by
-  rw [← expSeries_apply_eq']
-  exact expSeries_hasSum_exp_of_mem_ball x hx
+    HasSum (fun n => (n !⁻¹ : 𝕂) • x ^ n) (exp x) :=
+  expAt_hasSum 𝕂 x (expDefined_of_mem_ball hx)
 
 theorem hasFPowerSeriesOnBall_exp_of_radius_pos (h : 0 < (expSeries 𝕂 𝔸).radius) :
-    HasFPowerSeriesOnBall exp (expSeries 𝕂 𝔸) 0 (expSeries 𝕂 𝔸).radius := by
-  simpa only [exp_eq_expSeries_sum 𝕂, expSeries_sum_eq_rat] using
-    (expSeries 𝕂 𝔸).hasFPowerSeriesOnBall h
+    HasFPowerSeriesOnBall exp (expSeries 𝕂 𝔸) 0 (expSeries 𝕂 𝔸).radius :=
+  (expSeries 𝕂 𝔸).hasFPowerSeriesOnBall h expSeries_hasSum_exp_of_mem_ball
 
 theorem hasFPowerSeriesAt_exp_zero_of_radius_pos (h : 0 < (expSeries 𝕂 𝔸).radius) :
-    HasFPowerSeriesAt exp (expSeries 𝕂 𝔸) 0 := by
-  simpa only [exp, expSeries_sum_eq_rat] using
-    (hasFPowerSeriesOnBall_exp_of_radius_pos h).hasFPowerSeriesAt
+    HasFPowerSeriesAt exp (expSeries 𝕂 𝔸) 0 :=
+  (hasFPowerSeriesOnBall_exp_of_radius_pos h).hasFPowerSeriesAt
 
 theorem continuousOn_exp :
-    ContinuousOn (exp : 𝔸 → 𝔸) (Metric.eball 0 (expSeries 𝕂 𝔸).radius) := by
-  have := FormalMultilinearSeries.continuousOn (p := expSeries 𝕂 𝔸)
-  simpa only [exp_eq_expSeries_sum 𝕂, expSeries_sum_eq_rat] using this
+    ContinuousOn (exp : 𝔸 → 𝔸) (Metric.eball 0 (expSeries 𝕂 𝔸).radius) :=
+  FormalMultilinearSeries.continuousOn (p := expSeries 𝕂 𝔸) expSeries_hasSum_exp_of_mem_ball
 
 theorem analyticAt_exp_of_mem_ball (x : 𝔸)
-    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) : AnalyticAt 𝕂 exp x := by
-  by_cases h : (expSeries 𝕂 𝔸).radius = 0
-  · rw [h] at hx; exact (ENNReal.not_lt_zero hx).elim
-  · have h := pos_iff_ne_zero.mpr h
-    exact (hasFPowerSeriesOnBall_exp_of_radius_pos h).analyticAt_of_mem hx
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) : AnalyticAt 𝕂 exp x :=
+  (hasFPowerSeriesOnBall_exp_of_radius_pos hx.pos).analyticAt_of_mem hx
 
 /-- In a Banach-algebra `𝔸` over a normed field `𝕂` of characteristic zero, if `x` and `y` are
 in the disk of convergence and commute, then
 `NormedSpace.exp (x + y) = (NormedSpace.exp x) * (NormedSpace.exp y)`. -/
 theorem exp_add_of_commute_of_mem_ball {x y : 𝔸} (hxy : Commute x y)
     (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius)
-    (hy : y ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) : exp (x + y) = exp x * exp y := by
-  rw [exp_eq_tsum 𝕂,
-    tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm
-      (norm_expSeries_summable_of_mem_ball' x hx) (norm_expSeries_summable_of_mem_ball' y hy)]
-  dsimp only
-  conv_lhs =>
-    congr
-    ext
-    rw [hxy.add_pow' _, Finset.smul_sum]
-  refine tsum_congr fun n => Finset.sum_congr rfl fun kl hkl => ?_
-  rw [← Nat.cast_smul_eq_nsmul 𝕂, smul_smul, smul_mul_smul_comm, ← Finset.mem_antidiagonal.mp hkl,
-    Nat.cast_add_choose, Finset.mem_antidiagonal.mp hkl]
-  field_simp [n.factorial_ne_zero]
+    (hy : y ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) : exp (x + y) = exp x * exp y :=
+  expAt_add_of_commute_of_mem_ball hxy hx hy
 
 /-- `NormedSpace.exp x` has explicit two-sided inverse `NormedSpace.exp (-x)`. -/
 @[instance_reducible]
 noncomputable def invertibleExpOfMemBall {x : 𝔸}
-    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) : Invertible (exp x)
-    where
-  invOf := exp (-x)
-  invOf_mul_self := by
-    have hnx : -x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius := by
-      rw [Metric.mem_eball, ← neg_zero, edist_neg_neg]
-      exact hx
-    rw [← exp_add_of_commute_of_mem_ball (Commute.neg_left <| Commute.refl x) hnx hx,
-      neg_add_cancel, exp_zero]
-  mul_invOf_self := by
-    have hnx : -x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius := by
-      rw [Metric.mem_eball, ← neg_zero, edist_neg_neg]
-      exact hx
-    rw [← exp_add_of_commute_of_mem_ball (Commute.neg_right <| Commute.refl x) hx hnx,
-      add_neg_cancel, exp_zero]
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) : Invertible (exp x) :=
+  invertibleExpAtOfMemBall hx
 
 theorem isUnit_exp_of_mem_ball {x : 𝔸}
     (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) : IsUnit (exp x) :=
-  @isUnit_of_invertible _ _ _ (invertibleExpOfMemBall hx)
+  isUnit_expAt_of_mem_ball hx
 
 theorem invOf_exp_of_mem_ball {x : 𝔸}
     (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) [Invertible (exp x)] :
     ⅟(exp x) = exp (-x) := by
-  let := invertibleExpOfMemBall hx; convert! (rfl : ⅟(exp x) = _)
+  let _ : Invertible (expAt x (expDefined_of_mem_ball hx)) := ‹Invertible (exp x)›
+  exact invOf_expAt_of_mem_ball hx
 
 variable (𝕂) in
 /-- On its convergence ball, the exponential of `-x` is the inverse of the unit `exp x`. -/
 theorem exp_neg_of_mem_ball {x : 𝔸}
     (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
-    exp (-x) = Checked.inv (exp x) (isUnit_exp_of_mem_ball hx) := by
-  let _ := invertibleExpOfMemBall hx
-  exact invOf_eq_right_inv (mul_inv_cancel₀ (ha := isUnit_exp_of_mem_ball hx))
+    exp (-x) = Checked.inv (exp x) (isUnit_exp_of_mem_ball hx) :=
+  expAt_neg_of_mem_ball hx
 
 /-- Any continuous ring homomorphism commutes with `NormedSpace.exp`. -/
-theorem map_exp_of_mem_ball [Algebra 𝕂 𝔹] {F} [FunLike F 𝔸 𝔹] [RingHomClass F 𝔸 𝔹]
+theorem map_exp_of_mem_ball [Algebra 𝕂 𝔹] [HasExp 𝔹] {F} [FunLike F 𝔸 𝔹] [RingHomClass F 𝔸 𝔹]
     (f : F) (hf : Continuous f) (x : 𝔸) (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
-    f (exp x) = exp (f x) := by
-  rw [exp_eq_tsum 𝕂, exp_eq_tsum 𝕂]
-  refine ((expSeries_summable_of_mem_ball' _ hx).hasSum.map f hf).tsum_eq.symm.trans ?_
-  dsimp only [Function.comp_def]
-  apply tsum_congr
-  intro n
-  rw [map_inv_natCast_smul f 𝕂 𝕂 (n !) (x ^ n)
-    (hR := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit)
-    (hS := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit), map_pow]
+    f (exp x) = exp (f x) :=
+  map_expAt 𝕂 f hf x (expDefined_of_mem_ball hx)
 
 end CompleteAlgebra
 
-theorem algebraMap_exp_comm_of_mem_ball [CompleteSpace 𝕂] (x : 𝕂)
+theorem algebraMap_exp_comm_of_mem_ball [CompleteSpace 𝕂] [HasExp 𝕂] [HasExp 𝔸] (x : 𝕂)
     (hx : x ∈ Metric.eball (0 : 𝕂) (expSeries 𝕂 𝕂).radius) :
     algebraMap 𝕂 𝔸 (exp x) = exp (algebraMap 𝕂 𝔸 x) :=
   map_exp_of_mem_ball (algebraMap _ _) (algebraMapCLM _ _).continuous _ hx
@@ -449,7 +582,7 @@ theorem expSeries_div_summable_of_mem_ball [CompleteSpace 𝔸] (x : 𝔸)
     Summable fun n => x ^ n / (n ! : 𝔸) :=
   (norm_expSeries_div_summable_of_mem_ball 𝕂 x hx).of_norm
 
-theorem expSeries_div_hasSum_exp_of_mem_ball [CompleteSpace 𝔸] (x : 𝔸)
+theorem expSeries_div_hasSum_exp_of_mem_ball [CompleteSpace 𝔸] [HasExp 𝔸] (x : 𝔸)
     (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
     let _ : CharZero 𝔸 := Algebra.charZero_of_charZero 𝕂 𝔸
     HasSum (fun n => x ^ n / (n ! : 𝔸)) (exp x) := by
@@ -466,10 +599,17 @@ variable {𝕂 𝔸 : Type*} [NontriviallyNormedField 𝕂] [CharZero 𝕂]
   [NormedCommRing 𝔸] [NormedAlgebra 𝕂 𝔸]
   [CompleteSpace 𝔸]
 
+theorem expAt_add_of_mem_ball {x y : 𝔸}
+    (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius)
+    (hy : y ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) :
+    expAt (x + y) (expDefined_add_of_commute_of_mem_ball (Commute.all x y) hx hy) =
+      expAt x (expDefined_of_mem_ball hx) * expAt y (expDefined_of_mem_ball hy) :=
+  expAt_add_of_commute_of_mem_ball (Commute.all x y) hx hy
+
 /-- In a commutative Banach-algebra `𝔸` over a normed field `𝕂` of characteristic zero,
 `NormedSpace.exp (x+y) = (NormedSpace.exp x) * (NormedSpace.exp y)`
 for all `x`, `y` in the disk of convergence. -/
-theorem exp_add_of_mem_ball {x y : 𝔸}
+theorem exp_add_of_mem_ball [HasExp 𝔸] {x y : 𝔸}
     (hx : x ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius)
     (hy : y ∈ Metric.eball (0 : 𝔸) (expSeries 𝕂 𝔸).radius) : exp (x + y) = exp x * exp y :=
   exp_add_of_commute_of_mem_ball (Commute.all x y) hx hy
@@ -509,7 +649,7 @@ theorem norm_expSeries_summable (x : 𝔸) : Summable fun n => ‖expSeries 𝕂
 theorem norm_expSeries_summable' (x : 𝔸) : Summable fun n => ‖(n !⁻¹ : 𝕂) • x ^ n‖ :=
   norm_expSeries_summable_of_mem_ball' x ((expSeries_radius_eq_top 𝕂 𝔸).symm ▸ edist_lt_top _ _)
 
-theorem algebraMap_exp_comm [CompleteSpace 𝕂] (x : 𝕂) :
+theorem algebraMap_exp_comm [CompleteSpace 𝕂] [HasExp 𝕂] [HasExp 𝔸] (x : 𝕂) :
     algebraMap 𝕂 𝔸 (exp x) = exp (algebraMap 𝕂 𝔸 x) :=
   algebraMap_exp_comm_of_mem_ball x <| (expSeries_radius_eq_top 𝕂 𝕂).symm ▸ edist_lt_top _ _
 
@@ -520,6 +660,22 @@ theorem expSeries_summable (x : 𝔸) : Summable fun n => expSeries 𝕂 𝔸 n 
 
 theorem expSeries_summable' (x : 𝔸) : Summable fun n => (n !⁻¹ : 𝕂) • x ^ n :=
   (norm_expSeries_summable' x).of_norm
+
+/-- Completeness and an archimedean scalar field give global convergence. -/
+theorem hasExp_of_complete (𝕂 : Type*) [NontriviallyNormedField 𝕂] [CharZero 𝕂]
+    [ContinuousSMul ℚ 𝕂] [NormedAlgebra 𝕂 𝔸] : HasExp 𝔸 :=
+  ⟨fun x ↦ (expDefined_iff 𝕂 x).mpr (expSeries_summable' (𝕂 := 𝕂) x).hasUniqueSum⟩
+
+instance (priority := low) instHasExpRat [NormedAlgebra ℚ 𝔸] : HasExp 𝔸 :=
+  hasExp_of_complete ℚ
+
+instance (priority := low) instHasExpReal [NormedAlgebra ℝ 𝔸] : HasExp 𝔸 :=
+  hasExp_of_complete ℝ
+
+instance (priority := low) instHasExpComplex [NormedAlgebra ℂ 𝔸] : HasExp 𝔸 :=
+  hasExp_of_complete ℂ
+
+variable [HasExp 𝔸]
 
 theorem expSeries_hasSum_exp (x : 𝔸) : HasSum (fun n => expSeries 𝕂 𝔸 n fun _ => x) (exp x) :=
   expSeries_hasSum_exp_of_mem_ball x ((expSeries_radius_eq_top 𝕂 𝔸).symm ▸ edist_lt_top _ _)
@@ -622,7 +778,7 @@ theorem exp_zsmul (z : ℤ) (x : 𝔸) :
       simp only [zpow_negSucc₀, exp_nsmul]
 
 /-- Any continuous ring homomorphism commutes with `NormedSpace.exp`. -/
-theorem map_exp [Algebra ℚ 𝔹]
+theorem map_exp [Algebra ℚ 𝔹] [HasExp 𝔹]
     {F} [FunLike F 𝔸 𝔹] [RingHomClass F 𝔸 𝔹] (f : F) (hf : Continuous f) (x : 𝔸) :
     f (exp x) = exp (f x) :=
   map_exp_of_mem_ball f hf x <| (expSeries_radius_eq_top ℚ 𝔸).symm ▸ edist_lt_top _ _
@@ -646,6 +802,17 @@ theorem _root_.Prod.fst_exp [NormedAlgebra ℚ 𝔹] [CompleteSpace 𝔹] (x : �
 theorem _root_.Prod.snd_exp [NormedAlgebra ℚ 𝔹] [CompleteSpace 𝔹] (x : 𝔸 × 𝔹) :
     (exp x).snd = exp x.snd :=
   map_exp (RingHom.snd 𝔸 𝔹) continuous_snd x
+
+instance instHasExpPi {ι : Type*} {A : ι → Type*} [∀ i, Ring (A i)]
+    [∀ i, TopologicalSpace (A i)]
+    [∀ i, T2Space (A i)] [∀ i, HasExp (A i)] : HasExp (∀ i, A i) where
+  defined x := by
+    let _ : ∀ i, Algebra ℚ (A i) := fun i ↦ (HasExp.defined (x i)).choose
+    apply (expDefined_iff ℚ x).mpr
+    apply Summable.hasUniqueSum
+    exact Pi.summable.mpr fun i ↦ by
+      simpa only [Pi.smul_apply, Pi.pow_apply] using
+        ((HasExp.defined (x i)).hasUniqueSum ℚ).summable
 
 @[simp]
 theorem _root_.Pi.coe_exp {ι : Type*} {𝔸 : ι → Type*} [Finite ι] [∀ i, NormedRing (𝔸 i)]

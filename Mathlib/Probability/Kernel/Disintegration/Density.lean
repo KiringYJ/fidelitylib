@@ -261,18 +261,19 @@ lemma setIntegral_densityProcess (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
     simp only [Function.onFun]
     refine disjoint_countablePartition (hS_subset (by simp)) (hS_subset (by simp)) ?_
     rwa [ne_eq, ← Subtype.ext_iff]
-  rw [integral_iUnion, iUnion_prod_const, measureReal_def, measure_iUnion,
-      tsum_toReal_eq (fun _ ↦ measure_ne_top _ _)]
-  · congr with u
-    rw [setIntegral_densityProcess_of_mem hκν _ _ hs (hS_subset (by simp))]
-    rfl
-  · intro u v huv
-    simp only [Finset.coe_sort_coe, Set.disjoint_prod, disjoint_self]
-    exact Or.inl (h_disj huv)
-  · exact fun _ ↦ (measurableSet_countablePartition n (hS_subset (by simp))).prod hs
-  · exact fun _ ↦ measurableSet_countablePartition n (hS_subset (by simp))
-  · exact h_disj
-  · exact (integrable_densityProcess hκν _ _ hs).integrableOn
+  have hm : ∀ i : S, MeasurableSet (i : Set γ) :=
+    fun _ ↦ measurableSet_countablePartition n (hS_subset (by simp))
+  have hd : Pairwise (Disjoint on fun i : S ↦ (i : Set γ) ×ˢ s) :=
+    h_disj.mono fun _ _ h ↦ h.set_prod_left s s
+  have hp := fun i ↦ (hm i).prod hs
+  have hmass := measure_iUnion (μ := κ a) hd hp
+  rw [iUnion_prod_const, measureReal_def]
+  refine Eq.trans ?_ (congrArg ENNReal.toReal hmass).symm
+  refine (hasSum_integral_iUnion hm h_disj
+    (integrable_densityProcess hκν _ _ hs).integrableOn).unique ?_
+  refine (ENNReal.hasSum_toReal (ne_of_eq_of_ne hmass.symm
+    (measure_ne_top _ _))).congr_fun fun i ↦ ?_
+  exact setIntegral_densityProcess_of_mem hκν _ _ hs (hS_subset (by simp))
 
 lemma integral_densityProcess (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
     (n : ℕ) (a : α) {s : Set β} (hs : MeasurableSet s) :
@@ -557,13 +558,13 @@ lemma setIntegral_density (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
     · exact h
     · gcongr <;> simp
   | iUnion f hf_disj hf h_eq =>
-    rw [integral_iUnion hf hf_disj (integrable_density hκν _ hs).integrableOn]
-    simp_rw [h_eq, measureReal_def]
-    rw [← tsum_toReal_eq (fun _ ↦ measure_ne_top _ _)]
-    congr
-    rw [iUnion_prod_const, measure_iUnion]
-    · exact hf_disj.mono fun _ _ h ↦ h.set_prod_left _ _
-    · exact fun i ↦ MeasurableSet.prod (hf i) hs
+    have hd := hf_disj.mono fun _ _ h ↦ h.set_prod_left s s
+    have hp := fun i ↦ MeasurableSet.prod (hf i) hs
+    rw [iUnion_prod_const, measureReal_def, measure_iUnion hd hp]
+    refine (hasSum_integral_iUnion hf hf_disj (integrable_density hκν _ hs).integrableOn).unique ?_
+    refine (ENNReal.hasSum_toReal (f := fun i ↦ κ a (f i ×ˢ s))
+      (by rw [← measure_iUnion hd hp]; exact measure_ne_top _ _)).congr_fun ?_
+    exact h_eq
 
 lemma setLIntegral_density (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
     (a : α) {s : Set β} (hs : MeasurableSet s) {A : Set γ} (hA : MeasurableSet A) :

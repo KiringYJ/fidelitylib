@@ -218,9 +218,9 @@ variable (a b) in
 /-- The regularized hypergeometric function on the exact domain where its ordered series
 converges. This includes conditionally convergent boundary values. -/
 def regularizedHGFun (z : ℂ)
-    (_hz : Summable (fun n ↦ regularizedHGFunSeries a b n (fun _ ↦ z))
+    (hz : Summable (fun n ↦ regularizedHGFunSeries a b n (fun _ ↦ z))
       (SummationFilter.conditional ℕ)) : ℂ :=
-  ∑'[SummationFilter.conditional ℕ] n, regularizedHGFunSeries a b n (fun _ ↦ z)
+  tsum _ (SummationFilter.conditional ℕ) hz.hasUniqueSum
 
 theorem regularizedHGFun_hasSum (z : ℂ)
     (hz : Summable (fun n ↦ regularizedHGFunSeries a b n (fun _ ↦ z))
@@ -402,11 +402,11 @@ theorem regularizedHGFunSeries_zero_zero :
 theorem regularizedHGFun_zero_zero (z : ℂ)
     (hz : Summable (fun n ↦ regularizedHGFunSeries 0 0 n (fun _ ↦ z))
       (SummationFilter.conditional ℕ)) : regularizedHGFun 0 0 z hz = exp z := by
-  unfold regularizedHGFun
+  refine (regularizedHGFun_hasSum z hz).unique ?_
   rw [regularizedHGFunSeries_zero_zero]
   have h := (NormedSpace.expSeries_hasSum_exp (𝕂 := ℂ) z).mono_left
     (SummationFilter.conditional ℕ).le_atTop
-  simpa only [exp_eq_exp_ℂ] using HasSum.tsum_eq h
+  simpa only [exp_eq_exp_ℂ, HasSum] using h
 
 end ZeroZero
 
@@ -435,8 +435,10 @@ theorem regularizedGaussHGFun_symm
       (SummationFilter.conditional ℕ)) :
     regularizedGaussHGFun a b c z hz = regularizedGaussHGFun b a c z
       (by simpa only [regularizedGaussHGFunSeries_symm a b c] using hz) := by
-  unfold regularizedGaussHGFun regularizedHGFun
-  rw [Multiset.pair_comm]
+  unfold regularizedGaussHGFun
+  refine (regularizedHGFun_hasSum (a := {a, b}) (b := {c}) z hz).unique ?_
+  rw [Multiset.pair_comm a b]
+  exact regularizedHGFun_hasSum z _
 
 theorem coeff_regularizedGaussHGFunSeries :
     (a.regularizedGaussHGFunSeries b c).coeff n =
@@ -496,7 +498,7 @@ theorem ordinaryHypergeometric_div_Gamma_eq (hc : ∀ k : ℕ, c ≠ -k)
         (summable_regularizedGaussHGFunSeries_of_ordinary hc hz) := by
   rw [← (ordinaryHypergeometric_hasSum a b c _ _ z hz).tsum_eq]
   unfold regularizedGaussHGFun regularizedHGFun
-  rw [div_eq_inv_mul₀, ← reciprocalGamma_eq_inv hc, ← tsum_mul_left]
+  rw [div_eq_inv_mul₀, ← reciprocalGamma_eq_inv hc, ← hz.tsum_mul_left]
   apply tsum_congr
   intro n
   simpa [regularizedGaussHGFunSeries] using

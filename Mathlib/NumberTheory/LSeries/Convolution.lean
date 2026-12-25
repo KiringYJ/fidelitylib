@@ -115,25 +115,21 @@ open Set in
 in terms of an a priori infinite sum over all pairs `(k, m)` with `k * m = n`
 (the set we sum over is infinite when `n = 0`). This is the version needed for the
 proof that `L (f ⍟ g) = L f * L g`. -/
-lemma term_convolution' (f g : ℕ → ℂ) (s : ℂ) :
-    term (f ⍟ g) s = fun n ↦
-      ∑' (b : (fun p : ℕ × ℕ ↦ p.1 * p.2) ⁻¹' {n}), term f s b.val.1 * term g s b.val.2 := by
-  ext n
+lemma hasSum_term_convolution (f g : ℕ → ℂ) (s : ℂ) (n : ℕ) :
+    HasSum (fun b : (fun p : ℕ × ℕ ↦ p.1 * p.2) ⁻¹' {n} ↦
+      term f s b.val.1 * term g s b.val.2) (term (f ⍟ g) s n) := by
   rcases eq_or_ne n 0 with rfl | hn
-  · -- show that both sides vanish when `n = 0`; this is the hardest part of the proof!
-    refine (term_zero ..).trans ?_
-    -- the right-hand sum is over the union below, but in each term, one factor is always zero
-    have hS : (fun p ↦ p.1 * p.2) ⁻¹' {0} = {0} ×ˢ univ ∪ univ ×ˢ {0} := by
-      ext
-      simp
-    have : ∀ p : (fun p : ℕ × ℕ ↦ p.1 * p.2) ⁻¹' {0}, term f s p.val.1 * term g s p.val.2 = 0 := by
-      rintro ⟨⟨_, _⟩, hp⟩
-      rcases hS ▸ hp with ⟨rfl, -⟩ | ⟨-, rfl⟩ <;> simp
-    simp [this]
-  -- now `n ≠ 0`
+  · rw [term_zero]
+    refine hasSum_zero.congr_fun fun b ↦ ?_
+    have hb : b.val.1 * b.val.2 = 0 := b.property
+    rcases Nat.mul_eq_zero.mp hb with hb | hb <;> simp [hb]
   rw [show (fun p : ℕ × ℕ ↦ p.1 * p.2) ⁻¹' {n} = n.divisorsAntidiagonal by ext; simp [hn],
-    Finset.tsum_subtype' n.divisorsAntidiagonal fun p ↦ term f s p.1 * term g s p.2,
     term_convolution f g s n]
+  exact n.divisorsAntidiagonal.hasSum (fun p ↦ term f s p.1 * term g s p.2)
+
+lemma term_convolution' (f g : ℕ → ℂ) (s : ℂ) :
+    term (f ⍟ g) s = fun n ↦ tsum _ _ (hasSum_term_convolution f g s n).hasUniqueSum :=
+  funext fun n ↦ (hasSum_term_convolution f g s n).tsum_eq.symm
 
 end LSeries
 
@@ -144,23 +140,8 @@ lemma LSeriesHasSum.convolution {f g : ℕ → ℂ} {s a b : ℂ} (hf : LSeriesH
     (hg : LSeriesHasSum g s b) :
     LSeriesHasSum (f ⍟ g) s (a * b) := by
   have hsum := summable_mul_of_summable_norm hf.summable.norm hg.summable.norm
-  -- NB: this `simpa` is quite slow if un-squeezed
-  simpa only [LSeriesHasSum, term_convolution'] using (hf.mul hg hsum).tsum_fiberwise _
-
-/-- The L-series of the convolution product `f ⍟ g` of two sequences `f` and `g`
-equals the product of their L-series, assuming both L-series converge. -/
-lemma LSeries_convolution' {f g : ℕ → ℂ} {s : ℂ} (hf : LSeriesSummable f s)
-    (hg : LSeriesSummable g s) :
-    LSeries (f ⍟ g) s = LSeries f s * LSeries g s :=
-  (LSeriesHasSum.convolution hf.LSeriesHasSum hg.LSeriesHasSum).LSeries_eq
-
-/-- The L-series of the convolution product `f ⍟ g` of two sequences `f` and `g`
-equals the product of their L-series in their common half-plane of absolute convergence. -/
-lemma LSeries_convolution {f g : ℕ → ℂ} {s : ℂ}
-    (hf : abscissaOfAbsConv f < s.re) (hg : abscissaOfAbsConv g < s.re) :
-    LSeries (f ⍟ g) s = LSeries f s * LSeries g s :=
-  LSeries_convolution' (LSeriesSummable_of_abscissaOfAbsConv_lt_re hf)
-    (LSeriesSummable_of_abscissaOfAbsConv_lt_re hg)
+  refine ((hf.mul hg hsum).tsum_fiberwise (fun p : ℕ × ℕ ↦ p.1 * p.2)).congr_fun fun n ↦ ?_
+  exact (hasSum_term_convolution f g s n).tsum_eq.symm
 
 /-- The L-series of the convolution product `f ⍟ g` of two sequences `f` and `g`
 is summable when both L-series are summable. -/
@@ -168,6 +149,24 @@ lemma LSeriesSummable.convolution {f g : ℕ → ℂ} {s : ℂ} (hf : LSeriesSum
     (hg : LSeriesSummable g s) :
     LSeriesSummable (f ⍟ g) s :=
   (LSeriesHasSum.convolution hf.LSeriesHasSum hg.LSeriesHasSum).LSeriesSummable
+
+/-- The L-series of the convolution product `f ⍟ g` of two sequences `f` and `g`
+equals the product of their L-series, assuming both L-series converge. -/
+lemma LSeries_convolution' {f g : ℕ → ℂ} {s : ℂ} (hf : LSeriesSummable f s)
+    (hg : LSeriesSummable g s) :
+    LSeries (f ⍟ g) s (hf.convolution hg) = LSeries f s hf * LSeries g s hg :=
+  (LSeriesHasSum.convolution hf.LSeriesHasSum hg.LSeriesHasSum).LSeries_eq
+
+/-- The L-series of the convolution product `f ⍟ g` of two sequences `f` and `g`
+equals the product of their L-series in their common half-plane of absolute convergence. -/
+lemma LSeries_convolution {f g : ℕ → ℂ} {s : ℂ}
+    (hf : abscissaOfAbsConv f < s.re) (hg : abscissaOfAbsConv g < s.re) :
+    LSeries (f ⍟ g) s ((LSeriesSummable_of_abscissaOfAbsConv_lt_re hf).convolution
+      (LSeriesSummable_of_abscissaOfAbsConv_lt_re hg)) = LSeries f s
+      (LSeriesSummable_of_abscissaOfAbsConv_lt_re hf) * LSeries g s
+      (LSeriesSummable_of_abscissaOfAbsConv_lt_re hg) :=
+  LSeries_convolution' (LSeriesSummable_of_abscissaOfAbsConv_lt_re hf)
+    (LSeriesSummable_of_abscissaOfAbsConv_lt_re hg)
 
 /-- The abscissa of absolute convergence of `f ⍟ g` is at most the maximum of those
 of `f` and `g`. -/
@@ -189,24 +188,29 @@ lemma LSeriesHasSum_mul {f g : ArithmeticFunction ℂ} {s a b : ℂ} (hf : LSeri
   coe_mul f g ▸ hf.convolution hg
 
 /-- The L-series of the (convolution) product of two `ℂ`-valued arithmetic functions `f` and `g`
-equals the product of their L-series, assuming both L-series converge. -/
-lemma LSeries_mul' {f g : ArithmeticFunction ℂ} {s : ℂ} (hf : LSeriesSummable ↗f s)
-    (hg : LSeriesSummable ↗g s) :
-    LSeries ↗(f * g) s = LSeries ↗f s * LSeries ↗g s :=
-  coe_mul f g ▸ LSeries_convolution' hf hg
-
-/-- The L-series of the (convolution) product of two `ℂ`-valued arithmetic functions `f` and `g`
-equals the product of their L-series in their common half-plane of absolute convergence. -/
-lemma LSeries_mul {f g : ArithmeticFunction ℂ} {s : ℂ}
-    (hf : abscissaOfAbsConv ↗f < s.re) (hg : abscissaOfAbsConv ↗g < s.re) :
-    LSeries ↗(f * g) s = LSeries ↗f s * LSeries ↗g s :=
-  coe_mul f g ▸ LSeries_convolution hf hg
-
-/-- The L-series of the (convolution) product of two `ℂ`-valued arithmetic functions `f` and `g`
 is summable when both L-series are summable. -/
 lemma LSeriesSummable_mul {f g : ArithmeticFunction ℂ} {s : ℂ} (hf : LSeriesSummable ↗f s)
     (hg : LSeriesSummable ↗g s) :
     LSeriesSummable ↗(f * g) s :=
   coe_mul f g ▸ hf.convolution hg
+
+/-- The L-series of the (convolution) product of two `ℂ`-valued arithmetic functions `f` and `g`
+equals the product of their L-series, assuming both L-series converge. -/
+lemma LSeries_mul' {f g : ArithmeticFunction ℂ} {s : ℂ} (hf : LSeriesSummable ↗f s)
+    (hg : LSeriesSummable ↗g s) :
+    LSeries ↗(f * g) s (LSeriesSummable_mul hf hg) = LSeries ↗f s hf * LSeries ↗g s hg :=
+  (LSeriesHasSum_mul hf.LSeriesHasSum hg.LSeriesHasSum).LSeries_eq
+
+/-- The L-series of the (convolution) product of two `ℂ`-valued arithmetic functions `f` and `g`
+equals the product of their L-series in their common half-plane of absolute convergence. -/
+lemma LSeries_mul {f g : ArithmeticFunction ℂ} {s : ℂ}
+    (hf : abscissaOfAbsConv ↗f < s.re) (hg : abscissaOfAbsConv ↗g < s.re) :
+    LSeries ↗(f * g) s (LSeriesSummable_mul
+      (LSeriesSummable_of_abscissaOfAbsConv_lt_re hf)
+      (LSeriesSummable_of_abscissaOfAbsConv_lt_re hg)) = LSeries ↗f s
+      (LSeriesSummable_of_abscissaOfAbsConv_lt_re hf) * LSeries ↗g s
+      (LSeriesSummable_of_abscissaOfAbsConv_lt_re hg) :=
+  LSeries_mul' (LSeriesSummable_of_abscissaOfAbsConv_lt_re hf)
+    (LSeriesSummable_of_abscissaOfAbsConv_lt_re hg)
 
 end ArithmeticFunction

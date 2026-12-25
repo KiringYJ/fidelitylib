@@ -59,25 +59,38 @@ example : ¬ HasDirichletDensity (Set.univ : Set (HeightOneSpectrum (𝓞 K))) 0
 
 -- Convergence of the ambient series propagates to an arbitrary set and its complement.
 example {s : ℝ} (hs : 1 < s) :
-    S.primeIdealZetaSum s + Sᶜ.primeIdealZetaSum s =
-      (Set.univ : Set (HeightOneSpectrum (𝓞 K))).primeIdealZetaSum s := by
+    S.primeIdealZetaSum s (summable_primeIdealZetaSum S hs) +
+      Sᶜ.primeIdealZetaSum s (summable_primeIdealZetaSum Sᶜ hs) =
+      (Set.univ : Set (HeightOneSpectrum (𝓞 K))).primeIdealZetaSum s
+        (summable_primeIdealZetaSum _ hs) := by
   simp only [primeIdealZetaSum_def]
-  rw [tsum_univ fun p : HeightOneSpectrum (𝓞 K) ↦ (p.asIdeal.absNorm : ℝ) ^ (-s)]
+  rw [tsum_univ _ (hf := (summable_primeIdealZeta K hs).hasUniqueSum)]
   exact (summable_primeIdealZeta K hs).tsum_subtype_add_tsum_subtype_compl S
 
 -- A nonempty set contributes a strictly positive numerator on the convergence half-line.
 example (p : HeightOneSpectrum (𝓞 K)) :
-    0 < ({p} : Set (HeightOneSpectrum (𝓞 K))).primeIdealZetaSum 2 := by
+    0 < ({p} : Set (HeightOneSpectrum (𝓞 K))).primeIdealZetaSum 2
+      (summable_primeIdealZetaSum _ (by norm_num)) := by
   exact primeIdealZetaSum_pos (Set.singleton_nonempty p) (by norm_num)
+
+-- A finite subseries is defined even at zero, outside the ambient convergence half-line.
+example (p : HeightOneSpectrum (𝓞 K)) :
+    ({p} : Set (HeightOneSpectrum (𝓞 K))).primeIdealZetaSum 0 (by
+      let := (Set.finite_singleton p).to_subtype
+      exact Summable.of_finite) = 1 := by
+  simp [primeIdealZetaSum_def]
 
 -- The convergence half-line supplies the denominator witness for the density ratio.
 example {δ : ℝ} (h : S.HasDirichletDensity δ) :
-    Tendsto (fun s : Set.Ioi (1 : ℝ) ↦ Checked.div (S.primeIdealZetaSum s)
-      ((Set.univ : Set (HeightOneSpectrum (𝓞 K))).primeIdealZetaSum s)
+    Tendsto (fun s : Set.Ioi (1 : ℝ) ↦ Checked.div
+      (S.primeIdealZetaSum s (summable_primeIdealZetaSum S s.2))
+      ((Set.univ : Set (HeightOneSpectrum (𝓞 K))).primeIdealZetaSum s
+        (summable_primeIdealZetaSum _ s.2))
       (primeIdealZetaSum_univ_pos K s.2).ne'.isUnit) (comap Subtype.val (𝓝[>] 1)) (𝓝 δ) := h
 
 -- A proof in the logarithmic normalization constructs the same certified density fiber.
-example {δ : ℝ} (h : Tendsto (fun s : Set.Ioo (1 : ℝ) 2 ↦ Checked.div (S.primeIdealZetaSum s)
+example {δ : ℝ} (h : Tendsto (fun s : Set.Ioo (1 : ℝ) 2 ↦ Checked.div
+    (S.primeIdealZetaSum s (summable_primeIdealZetaSum S s.2.1))
     (dirichletDensityLogDenominator s) (dirichletDensityLogDenominator_pos s).ne'.isUnit)
     (comap Subtype.val (𝓝[>] 1)) (𝓝 δ)) : S.DirichletDensity :=
   (hasDirichletDensity_iff_tendsto_div_log.mpr h).toDirichletDensity

@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Complex.UpperHalfPlane.Topology
 public import Mathlib.Analysis.PSeries
 public import Mathlib.Order.Interval.Finset.Box
+public import Mathlib.NumberTheory.ModularForms.EisensteinSeries.Defs
 public import Mathlib.Analysis.Asymptotics.Defs
 public import Mathlib.Analysis.Normed.Field.Lemmas
 public import Mathlib.Topology.Bornology.BoundedOperation
@@ -446,5 +447,28 @@ lemma summable_of_isBigO_rpow_norm {E : Type*} [NormedAddCommGroup E] [CompleteS
   refine ((summable_one_div_norm_rpow hab).comp_injective
     (hm.comp Subtype.coe_injective)).congr fun x ↦ ?_
   exact Real.rpow_neg (norm_nonneg (m x)) a
+
+lemma summable_norm_eisSummand {k : ℤ} (hk : 3 ≤ k) (z : ℍ) :
+    Summable fun x : {x : Fin 2 → ℤ // x ≠ 0} ↦ ‖eisSummand k x z (fun _ ↦ x.property)‖ := by
+  have hk' : (2 : ℝ) < k := by norm_cast
+  apply (((summable_one_div_norm_rpow hk').subtype (fun x ↦ x ≠ 0)).mul_left
+      (r z ^ (-k : ℝ))).of_nonneg_of_le
+    (fun _ ↦ norm_nonneg _)
+  intro b
+  have hpow := Real.rpow_intCast ‖(b.val 0 : ℂ) * z + b.val 1‖ (-k)
+    (h := fun _ ↦ norm_ne_zero_iff.mpr (eisSummand_base_ne_zero b.property z))
+  simpa only [Function.comp_apply, eisSummand, norm_zpow, ← hpow, Int.cast_neg] using
+    summand_bound z (show 0 ≤ (k : ℝ) by positivity) b.val
+
+/-- Weights at least three give absolute convergence for every level and congruence class. -/
+lemma summableAt_of_three_le {N : ℕ} (a : Fin 2 → ZMod N) {k : ℤ} (hk : 3 ≤ k) (z : ℍ) :
+    SummableAt a k z := by
+  let q (x : gammaSet N 1 a) : {x : Fin 2 → ℤ // x ≠ 0} := ⟨x.val, gammaSet_ne_zero x one_ne_zero⟩
+  have hq : Function.Injective q := fun _ _ h ↦
+    Subtype.ext (congrArg (fun x : {x : Fin 2 → ℤ // x ≠ 0} ↦ x.val) h)
+  have hs := (summable_norm_eisSummand hk z).comp_injective hq
+  unfold SummableAt
+  apply Summable.of_norm
+  exact hs
 
 end EisensteinSeries

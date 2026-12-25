@@ -94,17 +94,23 @@ theorem of_if {ι : Type*} {x : ι} {B : Set ι} {A : Set α} [Decidable (x ∈ 
 variable [T2Space M]
 
 theorem of_disjoint_iUnion (hm : ∀ i, MeasurableSet (f i)) (hd : Pairwise (Disjoint on f)) :
-    v (⋃ i, f i) = ∑' i, v (f i) :=
+    v (⋃ i, f i) = tsum _ _ (v.hasSum_of_disjoint_iUnion hm hd).hasUniqueSum :=
   (hasSum_of_disjoint_iUnion hm hd).tsum_eq.symm
+
+omit [T2Space M] in
+theorem hasSum_of_biUnion {ι : Type*} {s : Set ι} {f : ι → Set α} (hs : s.Countable)
+    (hd : s.Pairwise (Disjoint on f)) (h : ∀ b ∈ s, MeasurableSet (f b)) :
+    HasSum (fun p : s ↦ v (f p)) (v (⋃ b ∈ s, f b)) := by
+  have := hs.toEncodable
+  rw [biUnion_eq_iUnion]
+  apply hasSum_of_disjoint_iUnion
+  · exact fun x ↦ h x x.2
+  · exact hd.on_injective Subtype.coe_injective fun x => x.2
 
 theorem of_biUnion {ι : Type*} {s : Set ι} {f : ι → Set α} (hs : s.Countable)
     (hd : s.Pairwise (Disjoint on f)) (h : ∀ b ∈ s, MeasurableSet (f b)) :
-    v (⋃ b ∈ s, f b) = ∑' p : s, v (f p) := by
-  have := hs.toEncodable
-  rw [biUnion_eq_iUnion]
-  apply of_disjoint_iUnion
-  · exact fun x ↦ h x x.2
-  · exact hd.on_injective Subtype.coe_injective fun x => x.2
+    v (⋃ b ∈ s, f b) = tsum _ _ (v.hasSum_of_biUnion hs hd h).hasUniqueSum :=
+  (v.hasSum_of_biUnion hs hd h).tsum_eq.symm
 
 theorem of_biUnion_finset {ι : Type*} {s : Finset ι} {f : ι → Set α} (hd : PairwiseDisjoint (↑s) f)
     (hm : ∀ b ∈ s, MeasurableSet (f b)) : v (⋃ b ∈ s, f b) = ∑ p ∈ s, v (f p) := by
@@ -220,8 +226,8 @@ theorem ext_of_generateFrom {M : Type*} [AddCommGroup M] [TopologicalSpace M] [T
   | compl t htm iht =>
     rw [of_compl htm, of_compl htm, iht, h_univ]
   | iUnion f hfd hfm ihf =>
-    rw [of_disjoint_iUnion hfm hfd, of_disjoint_iUnion hfm hfd]
-    exact tsum_congr ihf
+    exact (μ.hasSum_of_disjoint_iUnion hfm hfd).unique
+      ((ν.hasSum_of_disjoint_iUnion hfm hfd).congr_fun ihf)
 
 end
 

@@ -314,23 +314,30 @@ protected theorem CPolynomialOn.continuousOn {s : Set E} (hf : CPolynomialOn �
 theorem CPolynomialOn.continuous {f : E → F} (fa : CPolynomialOn 𝕜 f univ) : Continuous f := by
   rw [← continuousOn_univ]; exact fa.continuousOn
 
+protected theorem FormalMultilinearSeries.summable_of_finite (p : FormalMultilinearSeries 𝕜 E F)
+    {n : ℕ} (hn : ∀ m, n ≤ m → p m = 0) (x : E) :
+    Summable (fun l ↦ p l fun _ ↦ x) :=
+  summable_of_ne_finset_zero (s := .range n)
+    (fun m hm ↦ by rw [Finset.mem_range, not_lt] at hm; rw [hn m hm]; rfl)
+
 protected theorem FormalMultilinearSeries.sum_of_finite (p : FormalMultilinearSeries 𝕜 E F)
     {n : ℕ} (hn : ∀ m, n ≤ m → p m = 0) (x : E) :
-    p.sum x = p.partialSum n x :=
-  tsum_eq_sum fun m hm ↦ by rw [Finset.mem_range, not_lt] at hm; rw [hn m hm]; rfl
+    p.sum x (p.summable_of_finite hn x).hasUniqueSum = p.partialSum n x :=
+  (hasSum_sum_of_ne_finset_zero (s := .range n)
+    (f := fun m ↦ p m fun _ ↦ x)
+    (fun m hm ↦ by rw [Finset.mem_range, not_lt] at hm; rw [hn m hm]; rfl)).tsum_eq
 
 /-- A finite formal multilinear series sums to its sum at every point. -/
 protected theorem FormalMultilinearSeries.hasSum_of_finite (p : FormalMultilinearSeries 𝕜 E F)
     {n : ℕ} (hn : ∀ m, n ≤ m → p m = 0) (x : E) :
-    HasSum (fun n : ℕ => p n fun _ => x) (p.sum x) :=
-  summable_of_ne_finset_zero (s := .range n)
-    (fun m hm ↦ by rw [Finset.mem_range, not_lt] at hm; rw [hn m hm]; rfl)
-    |>.hasSum
+    HasSum (fun n : ℕ => p n fun _ => x) (p.sum x (p.summable_of_finite hn x).hasUniqueSum) :=
+  (p.summable_of_finite hn x).hasSum
 
 /-- The sum of a finite power series `p` admits `p` as a power series. -/
 protected theorem FormalMultilinearSeries.hasFiniteFPowerSeriesOnBall_of_finite
     (p : FormalMultilinearSeries 𝕜 E F) {n : ℕ} (hn : ∀ m, n ≤ m → p m = 0) :
-    HasFiniteFPowerSeriesOnBall p.sum p 0 n ⊤ where
+    HasFiniteFPowerSeriesOnBall (fun x ↦ p.sum x (p.summable_of_finite hn x).hasUniqueSum)
+      p 0 n ⊤ where
   r_le := by rw [radius_eq_top_of_forall_image_add_eq_zero p n fun _ => hn _ (Nat.le_add_left _ _)]
   r_pos := zero_lt_top
   finite := hn
@@ -338,13 +345,14 @@ protected theorem FormalMultilinearSeries.hasFiniteFPowerSeriesOnBall_of_finite
     simpa only [id_eq, sub_zero] using p.hasSum_of_finite hn y
 
 theorem HasFiniteFPowerSeriesOnBall.sum (h : HasFiniteFPowerSeriesOnBall f p x n r) {y : E}
-    (hy : y ∈ Metric.eball (0 : E) r) : f (x + y) = p.sum y :=
+    (hy : y ∈ Metric.eball (0 : E) r) :
+    f (x + y) = p.sum y (p.summable_of_finite h.finite y).hasUniqueSum :=
   h.toHasFPowerSeriesOnBall.sum hy
 
 /-- The sum of a finite power series is continuous. -/
 protected theorem FormalMultilinearSeries.continuousOn_of_finite
     (p : FormalMultilinearSeries 𝕜 E F) {n : ℕ} (hn : ∀ m, n ≤ m → p m = 0) :
-    Continuous p.sum := by
+    Continuous (fun x ↦ p.sum x (p.summable_of_finite hn x).hasUniqueSum) := by
   rw [← continuousOn_univ, ← Metric.eball_top]
   exact (p.hasFiniteFPowerSeriesOnBall_of_finite hn).continuousOn
 
@@ -375,24 +383,26 @@ lemma changeOriginSeries_finite_of_finite (p : FormalMultilinearSeries 𝕜 E F)
   rw [changeOriginSeries]
   exact Finset.sum_eq_zero (fun _ _ => p.changeOriginSeriesTerm_bound hn _ _ _ hm)
 
+theorem summable_changeOrigin_of_finite (p : FormalMultilinearSeries 𝕜 E F) {n : ℕ}
+    (hn : ∀ m, n ≤ m → p m = 0) (x : E) (k : ℕ) :
+    Summable fun l ↦ p.changeOriginSeries k l fun _ ↦ x :=
+  (p.changeOriginSeries k).summable_of_finite (n := n)
+    (fun _ hm ↦ p.changeOriginSeries_finite_of_finite hn k (le_add_of_le_right hm)) x
+
 lemma changeOriginSeries_sum_eq_partialSum_of_finite (p : FormalMultilinearSeries 𝕜 E F) {n : ℕ}
-    (hn : ∀ (m : ℕ), n ≤ m → p m = 0) (k : ℕ) :
-    (p.changeOriginSeries k).sum = (p.changeOriginSeries k).partialSum (n ∸ k) := by
-  ext x
-  rw [partialSum, FormalMultilinearSeries.sum,
-    tsum_eq_sum (f := fun m => p.changeOriginSeries k m (fun _ => x)) (s := Finset.range (n ∸ k))]
-  intro m hm
-  rw [Finset.mem_range, not_lt] at hm
-  rw [p.changeOriginSeries_finite_of_finite hn k
-      (by rw [add_comm]; exact Nat.le_add_of_monus_le hm),
-    _root_.zero_apply]
+    (hn : ∀ (m : ℕ), n ≤ m → p m = 0) (k : ℕ) (x : E) :
+    p.changeOrigin x (p.summable_changeOrigin_of_finite hn x) k =
+      (p.changeOriginSeries k).partialSum (n ∸ k) x :=
+  (p.changeOriginSeries k).sum_of_finite (n := n ∸ k) (fun _ hm ↦
+    p.changeOriginSeries_finite_of_finite hn k
+      (by rw [add_comm]; exact Nat.le_add_of_monus_le hm)) x
 
 /-- If `p` is a formal multilinear series such that `p m = 0` for `n ≤ m`, then
 `p.changeOrigin x k = 0` for `n ≤ k`. -/
 lemma changeOrigin_finite_of_finite (p : FormalMultilinearSeries 𝕜 E F) {n : ℕ}
     (hn : ∀ (m : ℕ), n ≤ m → p m = 0) {k : ℕ} (hk : n ≤ k) :
-    p.changeOrigin x k = 0 := by
-  rw [changeOrigin, p.changeOriginSeries_sum_eq_partialSum_of_finite hn]
+    p.changeOrigin x (p.summable_changeOrigin_of_finite hn x) k = 0 := by
+  rw [p.changeOriginSeries_sum_eq_partialSum_of_finite hn]
   apply Finset.sum_eq_zero
   intro m hm
   rw [Finset.mem_range] at hm
@@ -400,13 +410,18 @@ lemma changeOrigin_finite_of_finite (p : FormalMultilinearSeries 𝕜 E F) {n : 
 
 theorem hasFiniteFPowerSeriesOnBall_changeOrigin (p : FormalMultilinearSeries 𝕜 E F) {n : ℕ}
     (k : ℕ) (hn : ∀ (m : ℕ), n + k ≤ m → p m = 0) :
-    HasFiniteFPowerSeriesOnBall (p.changeOrigin · k) (p.changeOriginSeries k) 0 n ⊤ :=
+    HasFiniteFPowerSeriesOnBall
+      (fun x ↦ p.changeOrigin x (p.summable_changeOrigin_of_finite hn x) k)
+      (p.changeOriginSeries k) 0 n ⊤ :=
   (p.changeOriginSeries k).hasFiniteFPowerSeriesOnBall_of_finite
     fun _ hm => p.changeOriginSeries_finite_of_finite hn k <| by grw [hm, add_comm]
 
 theorem changeOrigin_eval_of_finite (p : FormalMultilinearSeries 𝕜 E F) {n : ℕ}
     (hn : ∀ (m : ℕ), n ≤ m → p m = 0) (x y : E) :
-    (p.changeOrigin x).sum y = p.sum (x + y) := by
+    (p.changeOrigin x (p.summable_changeOrigin_of_finite hn x)).sum y
+        ((p.changeOrigin x (p.summable_changeOrigin_of_finite hn x)).summable_of_finite
+          (fun _ ↦ p.changeOrigin_finite_of_finite hn) y).hasUniqueSum =
+      p.sum (x + y) (p.summable_of_finite hn (x + y)).hasUniqueSum := by
   let f (s : Σ k l : ℕ, { s : Finset (Fin (k + l)) // s.card = l }) : F :=
     p.changeOriginSeriesTerm s.1 s.2.1 s.2.2 s.2.2.2 (fun _ ↦ x) fun _ ↦ y
   have finsupp : f.support.Finite := by
@@ -420,7 +435,8 @@ theorem changeOrigin_eval_of_finite (p : FormalMultilinearSeries 𝕜 E F) {n : 
       rw [changeOriginSeriesTerm_bound p hn _ _ _ hs, _root_.zero_apply, _root_.zero_apply]
   have hfkl k l : HasSum (f ⟨k, l, ·⟩) (changeOriginSeries p k l (fun _ ↦ x) fun _ ↦ y) := by
     simp_rw [changeOriginSeries, sum_apply]; apply hasSum_fintype
-  have hfk k : HasSum (f ⟨k, ·⟩) (changeOrigin p x k fun _ ↦ y) := by
+  have hfk k : HasSum (f ⟨k, ·⟩)
+      (changeOrigin p x (p.summable_changeOrigin_of_finite hn x) k fun _ ↦ y) := by
     have (m) (hm : m ∉ Finset.range n) : changeOriginSeries p k m (fun _ ↦ x) = 0 := by
       rw [Finset.mem_range, not_lt] at hm
       rw [changeOriginSeries_finite_of_finite _ hn _ (le_add_of_le_right hm), _root_.zero_apply]
@@ -429,9 +445,9 @@ theorem changeOrigin_eval_of_finite (p : FormalMultilinearSeries 𝕜 E F) {n : 
     refine (summable_of_ne_finset_zero (s := Finset.range n) fun m hm ↦ ?_).hasSum.sigma_of_hasSum
       (hfkl k) (summable_of_hasFiniteSupport <| finsupp.preimage sigma_mk_injective.injOn)
     rw [this m hm, _root_.zero_apply]
-  have hf : HasSum f ((p.changeOrigin x).sum y) :=
-    ((p.changeOrigin x).hasSum_of_finite (fun _ ↦ changeOrigin_finite_of_finite p hn) _)
-      |>.sigma_of_hasSum hfk (summable_of_hasFiniteSupport finsupp)
+  have hf := ((p.changeOrigin x (p.summable_changeOrigin_of_finite hn x)).hasSum_of_finite
+    (fun _ ↦ changeOrigin_finite_of_finite p hn) y).sigma_of_hasSum hfk
+      (summable_of_hasFiniteSupport finsupp)
   refine hf.unique (changeOriginIndexEquiv.symm.hasSum_iff.1 ?_)
   refine (p.hasSum_of_finite hn (x + y)).sigma_of_hasSum (fun n ↦ ?_)
     (changeOriginIndexEquiv.symm.summable_iff.2 hf.summable)
@@ -443,7 +459,7 @@ theorem changeOrigin_eval_of_finite (p : FormalMultilinearSeries 𝕜 E F) {n : 
 as we vary the origin -/
 theorem cpolynomialAt_changeOrigin_of_finite (p : FormalMultilinearSeries 𝕜 E F)
     {n : ℕ} (hn : ∀ (m : ℕ), n ≤ m → p m = 0) (k : ℕ) :
-    CPolynomialAt 𝕜 (p.changeOrigin · k) 0 :=
+    CPolynomialAt 𝕜 (fun x ↦ p.changeOrigin x (p.summable_changeOrigin_of_finite hn x) k) 0 :=
   (p.hasFiniteFPowerSeriesOnBall_changeOrigin k fun _ h ↦ hn _ (le_self_add.trans h)).cpolynomialAt
 
 end
@@ -456,8 +472,9 @@ variable {x y : E}
 
 theorem HasFiniteFPowerSeriesOnBall.changeOrigin (hf : HasFiniteFPowerSeriesOnBall f p x n r)
     (h : (‖y‖₊ : ℝ≥0∞) < r) :
-    HasFiniteFPowerSeriesOnBall f (p.changeOrigin y) (x + y) n (ENNReal.monus r ‖y‖₊) where
-  r_le := (ENNReal.monus_le_monus hf.r_le le_rfl).trans p.changeOrigin_radius
+    HasFiniteFPowerSeriesOnBall f (p.changeOrigin y (p.summable_changeOrigin_of_finite hf.finite y))
+      (x + y) n (ENNReal.monus r ‖y‖₊) where
+  r_le := (ENNReal.monus_le_monus hf.r_le le_rfl).trans (p.changeOrigin_radius _)
   r_pos := by simp [h]
   finite _ hm := p.changeOrigin_finite_of_finite hf.finite hm
   hasSum {z} hz := by
@@ -466,14 +483,18 @@ theorem HasFiniteFPowerSeriesOnBall.changeOrigin (hf : HasFiniteFPowerSeriesOnBa
       simpa only [mem_eball_zero_iff, ENNReal.lt_monus_iff_add_lt_right, add_comm, enorm_eq_nnnorm]
         using hz
     have hdist : z - x = y + (z - (x + y)) := by abel
-    have hsum : f z = (p.changeOrigin y).sum (z - (x + y)) := by
+    have hsum : f z =
+        (p.changeOrigin y (p.summable_changeOrigin_of_finite hf.finite y)).sum (z - (x + y))
+        ((p.changeOrigin y (p.summable_changeOrigin_of_finite hf.finite y)).summable_of_finite
+          (fun _ ↦ p.changeOrigin_finite_of_finite hf.finite) _).hasUniqueSum := by
       rw [p.changeOrigin_eval_of_finite hf.finite]
       have hbase := hf.sum (y := z - x)
         (mem_eball_zero_iff.2 (hdist ▸ (enorm_add_le _ _).trans_lt hz'))
       simp only [add_sub_cancel] at hbase
       simpa only [hdist] using hbase
     rw [hsum]
-    apply (p.changeOrigin y).hasSum_of_finite fun _ => p.changeOrigin_finite_of_finite hf.finite
+    apply (p.changeOrigin y (p.summable_changeOrigin_of_finite hf.finite y)).hasSum_of_finite
+      fun _ => p.changeOrigin_finite_of_finite hf.finite
 
 /-- If a function admits a finite power series expansion `p` on an open ball `B (x, r)`, then
 it is continuously polynomial at every point of this ball. -/

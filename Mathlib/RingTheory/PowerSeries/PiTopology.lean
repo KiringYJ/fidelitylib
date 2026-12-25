@@ -173,18 +173,24 @@ theorem summable_pow_of_constantCoeff_eq_zero {f : PowerSeries R} (h : f.constan
     Summable (f ^ ·) :=
   MvPowerSeries.WithPiTopology.summable_pow_of_constantCoeff_eq_zero h
 
+/-- The geometric series with ratio a positive power of the variable converges. -/
+theorem summable_X_pow_succ_mul (i : ℕ) :
+    Summable fun j : ℕ => (X : R⟦X⟧) ^ ((i + 1) * j) := by
+  simp_rw [pow_mul]
+  exact summable_pow_of_constantCoeff_eq_zero (by simp)
+
 section GeomSeries
 variable {R : Type*} [TopologicalSpace R] [Ring R] [IsTopologicalRing R] [T2Space R]
 variable {f : PowerSeries R}
 
 /-- Formula for geometric series. -/
 theorem tsum_pow_mul_one_sub_of_constantCoeff_eq_zero (h : f.constantCoeff = 0) :
-    (∑' (i : ℕ), f ^ i) * (1 - f) = 1 :=
+    (tsum _ _ (summable_pow_of_constantCoeff_eq_zero h).hasUniqueSum) * (1 - f) = 1 :=
   (summable_pow_of_constantCoeff_eq_zero h).tsum_pow_mul_one_sub
 
 /-- Formula for geometric series. -/
 theorem one_sub_mul_tsum_pow_of_constantCoeff_eq_zero (h : f.constantCoeff = 0) :
-    (1 - f) * ∑' (i : ℕ), f ^ i = 1 :=
+    (1 - f) * tsum _ _ (summable_pow_of_constantCoeff_eq_zero h).hasUniqueSum = 1 :=
   (summable_pow_of_constantCoeff_eq_zero h).one_sub_mul_tsum_pow
 
 end GeomSeries
@@ -234,7 +240,7 @@ theorem multipliable_one_sub_X_pow : Multipliable fun n ↦ (1 : R⟦X⟧) - X ^
   exact Nat.lt_add_one_iff.mpr hm
 
 theorem tprod_one_sub_X_pow_ne_zero [T2Space R] [Nontrivial R] :
-    ∏' i, (1 - X ^ (i + 1)) ≠ (0 : R⟦X⟧) := by
+    tprod _ _ (multipliable_one_sub_X_pow R).hasUniqueProd ≠ 0 := by
   by_contra! h
   obtain h := PowerSeries.ext_iff.mp h 0
   simp [coeff_zero_eq_constantCoeff, (multipliable_one_sub_X_pow R).map_tprod _
@@ -333,7 +339,7 @@ theorem hasSum_of_monomials_self (f : PowerSeries R) :
 
 /-- If the coefficient space is T2, then the power series is `tsum` of its monomials -/
 theorem as_tsum [T2Space R] (f : PowerSeries R) :
-    f = tsum fun d : ℕ => monomial d (coeff d f) :=
+    f = tsum _ _ (hasSum_of_monomials_self f).hasUniqueSum :=
   (HasSum.tsum_eq (hasSum_of_monomials_self f)).symm
 
 end Summable

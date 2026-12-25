@@ -358,9 +358,10 @@ instance (priority := 100) IsFiniteKernel.isSFiniteKernel [h : IsFiniteKernel κ
       · infer_instance, by
       ext a s hs
       rw [Kernel.sum_apply' _ _ hs]
-      have : (fun i => ((ite (i = 0) κ 0) a) s) = fun i => ite (i = 0) (κ a s) 0 := by
-        ext1 i; split_ifs <;> rfl
-      rw [this, tsum_ite_eq]⟩⟩
+      symm
+      apply HasSum.tsum_eq
+      refine (hasSum_ite_eq (0 : ℕ) (κ a s)).congr_fun fun i ↦ ?_
+      split_ifs <;> rfl⟩⟩
 
 /-- A sequence of finite kernels such that `κ = ProbabilityTheory.Kernel.sum (seq κ)`. See
 `ProbabilityTheory.Kernel.isFiniteKernel_seq` and `ProbabilityTheory.Kernel.kernel_sum_seq`. -/
@@ -410,7 +411,8 @@ theorem isSFiniteKernel_sum_of_denumerable [Denumerable ι] {κs : ι → Kernel
   rw [hκ_eq]
   simp_rw [Kernel.sum_apply' _ _ hs]
   change (∑' i, ∑' m, seq (κs i) m a s) = ∑' n, (fun im : ι × ℕ => seq (κs im.fst) im.snd a s) (e n)
-  rw [e.tsum_eq (fun im : ι × ℕ => seq (κs im.fst) im.snd a s),
+  rw [e.tsum_eq (fun im : ι × ℕ => seq (κs im.fst) im.snd a s)
+      (hf := ENNReal.summable.hasUniqueSum),
     ENNReal.summable.tsum_prod' fun _ => ENNReal.summable]
 
 instance isSFiniteKernel_sum [Countable ι] {κs : ι → Kernel α β}

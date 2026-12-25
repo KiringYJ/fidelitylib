@@ -82,18 +82,22 @@ theorem Complex.hasSum_sin (z : ℂ) :
     div_self, mul_comm _ ((-1 : ℂ) ^ _), mul_one_div₀, mul_div_assoc₀, mul_assoc]
 
 theorem Complex.cos_eq_tsum' (z : ℂ) :
+    have := (Complex.hasSum_cos' z)
     Complex.cos z = ∑' n : ℕ, (z * Complex.I) ^ (2 * n) / ↑(2 * n)! :=
   (Complex.hasSum_cos' z).tsum_eq.symm
 
 theorem Complex.sin_eq_tsum' (z : ℂ) :
+    have := (Complex.hasSum_sin' z)
     Complex.sin z = ∑' n : ℕ, (z * Complex.I) ^ (2 * n + 1) / ↑(2 * n + 1)! / Complex.I :=
   (Complex.hasSum_sin' z).tsum_eq.symm
 
 theorem Complex.cos_eq_tsum (z : ℂ) :
+    have := (Complex.hasSum_cos z)
     Complex.cos z = ∑' n : ℕ, (-1) ^ n * z ^ (2 * n) / ↑(2 * n)! :=
   (Complex.hasSum_cos z).tsum_eq.symm
 
 theorem Complex.sin_eq_tsum (z : ℂ) :
+    have := (Complex.hasSum_sin z)
     Complex.sin z = ∑' n : ℕ, (-1) ^ n * z ^ (2 * n + 1) / ↑(2 * n + 1)! :=
   (Complex.hasSum_sin z).tsum_eq.symm
 
@@ -111,10 +115,13 @@ theorem Real.hasSum_sin (r : ℝ) :
   simpa only [Complex.ofReal_div, Complex.ofReal_mul, Complex.ofReal_pow, Complex.ofReal_neg,
     Complex.ofReal_one, Complex.ofReal_natCast, Complex.ofReal_sin] using Complex.hasSum_sin r
 
-theorem Real.cos_eq_tsum (r : ℝ) : Real.cos r = ∑' n : ℕ, (-1) ^ n * r ^ (2 * n) / ↑(2 * n)! :=
+theorem Real.cos_eq_tsum (r : ℝ) :
+    have := (Real.hasSum_cos r)
+    Real.cos r = ∑' n : ℕ, (-1) ^ n * r ^ (2 * n) / ↑(2 * n)! :=
   (Real.hasSum_cos r).tsum_eq.symm
 
 theorem Real.sin_eq_tsum (r : ℝ) :
+    have := (Real.hasSum_sin r)
     Real.sin r = ∑' n : ℕ, (-1) ^ n * r ^ (2 * n + 1) / ↑(2 * n + 1)! :=
   (Real.hasSum_sin r).tsum_eq.symm
 
@@ -134,9 +141,13 @@ lemma hasSum_sinh (z : ℂ) : HasSum (fun n ↦ z ^ (2 * n + 1) / ↑(2 * n + 1)
   simpa [mul_assoc, sin_mul_I, neg_pow z, pow_add, pow_mul, neg_mul, neg_div₀]
     using (hasSum_sin' (z * I)).mul_right (-I)
 
-lemma cosh_eq_tsum (z : ℂ) : cosh z = ∑' n, z ^ (2 * n) / ↑(2 * n)! := z.hasSum_cosh.tsum_eq.symm
+lemma cosh_eq_tsum (z : ℂ) :
+    have := z.hasSum_cosh
+    cosh z = ∑' n, z ^ (2 * n) / ↑(2 * n)! := z.hasSum_cosh.tsum_eq.symm
 
-lemma sinh_eq_tsum (z : ℂ) : sinh z = ∑' n, z ^ (2 * n + 1) / ↑(2 * n + 1)! :=
+lemma sinh_eq_tsum (z : ℂ) :
+    have := z.hasSum_sinh
+    sinh z = ∑' n, z ^ (2 * n + 1) / ↑(2 * n + 1)! :=
   z.hasSum_sinh.tsum_eq.symm
 
 end Complex
@@ -155,14 +166,19 @@ lemma hasSum_sinh (r : ℝ) : HasSum (fun n ↦ r ^ (2 * n + 1) / ↑(2 * n + 1)
   simpa only [Complex.ofReal_div, Complex.ofReal_pow, Complex.ofReal_natCast, Complex.ofReal_sinh]
     using Complex.hasSum_sinh r
 
-lemma cosh_eq_tsum (r : ℝ) : cosh r = ∑' n, r ^ (2 * n) / ↑(2 * n)! := r.hasSum_cosh.tsum_eq.symm
+lemma cosh_eq_tsum (r : ℝ) :
+    have := r.hasSum_cosh
+    cosh r = ∑' n, r ^ (2 * n) / ↑(2 * n)! := r.hasSum_cosh.tsum_eq.symm
 
-lemma sinh_eq_tsum (r : ℝ) : sinh r = ∑' n, r ^ (2 * n + 1) / ↑(2 * n + 1)! :=
+lemma sinh_eq_tsum (r : ℝ) :
+    have := r.hasSum_sinh
+    sinh r = ∑' n, r ^ (2 * n + 1) / ↑(2 * n + 1)! :=
   r.hasSum_sinh.tsum_eq.symm
 
 lemma cosh_le_exp_half_sq (x : ℝ) : cosh x ≤ exp (x ^ 2 / 2) := by
   rw [cosh_eq_tsum, exp_eq_exp_ℝ, exp_eq_tsum ℝ]
-  refine x.hasSum_cosh.summable.tsum_le_tsum (fun i ↦ ?_) <| expSeries_summable' (x ^ 2 / 2)
+  refine x.hasSum_cosh.summable.tsum_le_tsum (fun i ↦ ?_) <|
+    expSeries_summable' (𝕂 := ℝ) (x ^ 2 / 2)
   simp only [div_pow₀, pow_mul, smul_eq_mul, ← div_eq_inv_mul₀, div_div₀]
   gcongr
   norm_cast

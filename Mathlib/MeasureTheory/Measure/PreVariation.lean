@@ -234,11 +234,13 @@ lemma iUnion (hf : IsSigmaSubadditiveSetFun f) (hf' : f ∅ = 0) (s : ℕ → Se
             _ = f (⋃ i, (t i).val) := rfl
             _ ≤ ∑' i, f (t i) := hf t ht_disj
             _ = ∑' i, f (q ⊓ s' i) := rfl
-      _ = ∑' i, ∑ q ∈ Q.parts, f (q ⊓ s' i) :=
-          (Summable.tsum_finsetSum (fun _ _ ↦ ENNReal.summable)).symm
-      _ = ∑' i, ∑ p ∈ (P i).parts, f p := by
-          congr 1; funext i
-          exact (Q.sum_restrict _ (fun p => f p) hf').symm
+      _ = ∑' i, ∑ q ∈ Q.parts, f (q ⊓ s' i) := by
+          symm
+          apply HasSum.tsum_eq
+          exact hasSum_sum (f := fun (q : 𝓐) i ↦ f (q ⊓ s' i)) (s := Q.parts)
+            (fun _ _ ↦ ENNReal.summable.hasSum)
+      _ = ∑' i, ∑ p ∈ (P i).parts, f p :=
+          tsum_congr fun i ↦ (Q.sum_restrict _ (fun p => f p) hf').symm
   obtain ⟨n, hn⟩ := lt_iSup_iff.mp <| ENNReal.tsum_eq_iSup_nat ▸ lt_of_lt_of_le hQ splitting
   have bound (i : ℕ) : ∑ p ∈ (P i).parts, f p ≤ preVariationFun f (s i) := sum_le f (hs i) (P i)
   exact ⟨Finset.range n, lt_of_lt_of_le hn (Finset.sum_le_sum fun i _ => bound i)⟩

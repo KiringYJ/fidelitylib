@@ -26,7 +26,10 @@ It also shows that exponentials defined via the continuous functional calculus a
 + `CFC.log`: the real log function based on the CFC, i.e. `cfc Real.log`
 + `CFC.exp_eq_normedSpace_exp`: exponentials based on the CFC are equal to exponentials based
   on power series.
-+ `CFC.log_exp` and `CFC.exp_log`: `CFC.log` and `NormedSpace.exp ℝ` are inverses of each other.
++ `CFC.expDefined` and `CFC.exp_eq_normedSpace_expAt` give the pointwise version even in
+  incomplete algebras. The continuous functional calculus transports convergence from the
+  algebra of continuous functions on the spectrum.
++ `CFC.log_expAt` and `CFC.expAt_log` give the inverse identities on their respective domains.
 
 ## Implementation notes
 
@@ -66,16 +69,31 @@ variable {𝕜 : Type*} {A : Type*} [RCLike 𝕜] {p : A → Prop} [NormedRing A
   [StarRing A] [NormedAlgebra 𝕜 A] [ContinuousFunctionalCalculus 𝕜 A p]
 
 open scoped ContinuousFunctionalCalculus in
-lemma exp_eq_normedSpace_exp {a : A} (ha : p a := by cfc_tac) :
-    cfc (exp : 𝕜 → 𝕜) a = exp a := by
-  conv_rhs => rw [← cfc_id 𝕜 a ha, cfc_apply id a ha]
-  have h := cfcHom_continuous (R := 𝕜) ha
-  have _ : ContinuousOn exp (spectrum 𝕜 a) := exp_continuous.continuousOn
-  let +nondep : Algebra ℚ A := .restrictScalars ℚ 𝕜 A
-  simp_rw [← map_exp _ h, cfc_apply exp a ha]
-  congr 1
-  ext
-  simp [exp_continuousMap_eq]
+/-- Apply the continuous functional calculus homomorphism to the convergent exponential
+series of the coordinate function on the spectrum. -/
+lemma expSeries_hasSum {a : A} (ha : p a) :
+    HasSum (fun n ↦ expSeries 𝕜 A n fun _ ↦ a) (cfc (exp : 𝕜 → 𝕜) a) := by
+  have h := hasSum_map_expAt (𝕂 := 𝕜) (cfcHom ha) (cfcHom_continuous (R := 𝕜) ha)
+    ((ContinuousMap.id 𝕜).restrict (spectrum 𝕜 a)) (HasExp.defined _)
+  rw [cfcHom_id, ← exp_eq_expAt, exp_continuousMap_eq] at h
+  rw [expSeries_apply_eq', cfc_apply exp a ha exp_continuous.continuousOn]
+  exact h
+
+include 𝕜 in
+lemma expDefined {a : A} (ha : p a) : ExpDefined a := by
+  apply (expDefined_iff 𝕜 a).mpr
+  rw [← expSeries_apply_eq']
+  exact (expSeries_hasSum (𝕜 := 𝕜) ha).hasUniqueSum
+
+lemma exp_eq_normedSpace_expAt {a : A} (ha : p a := by cfc_tac) :
+    cfc (exp : 𝕜 → 𝕜) a = expAt a (expDefined (𝕜 := 𝕜) ha) := by
+  have hs := expSeries_hasSum (𝕜 := 𝕜) ha
+  rw [expSeries_apply_eq'] at hs
+  exact hs.unique (expAt_hasSum 𝕜 a (expDefined (𝕜 := 𝕜) ha))
+
+lemma exp_eq_normedSpace_exp [HasExp A] {a : A} (ha : p a := by cfc_tac) :
+    cfc (exp : 𝕜 → 𝕜) a = exp a :=
+  exp_eq_normedSpace_expAt ha
 
 end RCLikeNormed
 
@@ -84,16 +102,25 @@ section RealNormed
 variable {A : Type*} [NormedRing A] [StarRing A] [NormedAlgebra ℝ A]
   [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
 
-lemma real_exp_eq_normedSpace_exp {a : A} (ha : IsSelfAdjoint a := by cfc_tac) :
+lemma real_exp_eq_normedSpace_expAt {a : A} (ha : IsSelfAdjoint a := by cfc_tac) :
+    cfc Real.exp a = expAt a (expDefined (𝕜 := ℝ) ha) :=
+  Real.exp_eq_exp_ℝ ▸ exp_eq_normedSpace_expAt ha
+
+lemma real_exp_eq_normedSpace_exp [HasExp A] {a : A} (ha : IsSelfAdjoint a := by cfc_tac) :
     cfc Real.exp a = exp a :=
   Real.exp_eq_exp_ℝ ▸ exp_eq_normedSpace_exp ha
 
-@[aesop safe apply (rule_sets := [CStarAlgebra])]
-lemma _root_.IsSelfAdjoint.exp_nonneg
+lemma _root_.IsSelfAdjoint.expAt_nonneg
     [PartialOrder A] [StarOrderedRing A] {a : A} (ha : IsSelfAdjoint a) :
-    0 ≤ exp a := by
-  rw [← real_exp_eq_normedSpace_exp]
+    0 ≤ expAt a (expDefined (𝕜 := ℝ) ha) := by
+  rw [← real_exp_eq_normedSpace_expAt ha]
   exact cfc_nonneg fun x _ => Real.exp_nonneg x
+
+@[aesop safe apply (rule_sets := [CStarAlgebra])]
+lemma _root_.IsSelfAdjoint.exp_nonneg [HasExp A]
+    [PartialOrder A] [StarOrderedRing A] {a : A} (ha : IsSelfAdjoint a) :
+    0 ≤ exp a :=
+  ha.expAt_nonneg
 
 end RealNormed
 
@@ -102,7 +129,11 @@ section ComplexNormed
 variable {A : Type*} {p : A → Prop} [NormedRing A] [StarRing A]
   [NormedAlgebra ℂ A] [ContinuousFunctionalCalculus ℂ A p]
 
-lemma complex_exp_eq_normedSpace_exp {a : A} (ha : p a := by cfc_tac) :
+lemma complex_exp_eq_normedSpace_expAt {a : A} (ha : p a := by cfc_tac) :
+    cfc Complex.exp a = expAt a (expDefined (𝕜 := ℂ) ha) :=
+  Complex.exp_eq_exp_ℂ ▸ exp_eq_normedSpace_expAt ha
+
+lemma complex_exp_eq_normedSpace_exp [HasExp A] {a : A} (ha : p a := by cfc_tac) :
     cfc Complex.exp a = exp a :=
   Complex.exp_eq_exp_ℂ ▸ exp_eq_normedSpace_exp ha
 
@@ -159,22 +190,29 @@ lemma log_pow' [PartialOrder A] [StarOrderedRing A] [NonnegSpectrumClass ℝ A] 
     log (a ^ n) = n • log a := by
   grind [log_pow]
 
-open NormedSpace in
-@[grind =]
-lemma log_exp (a : A) (ha : IsSelfAdjoint a := by cfc_tac) : log (exp a) = a := by
+lemma log_expAt (a : A) (ha : IsSelfAdjoint a := by cfc_tac) :
+    log (expAt a (expDefined (𝕜 := ℝ) ha)) = a := by
   have hcont : ContinuousOn Real.log (Real.exp '' spectrum ℝ a) := by fun_prop (disch := simp)
-  rw [log, ← real_exp_eq_normedSpace_exp, ← cfc_comp' Real.log Real.exp a hcont]
+  rw [log, ← real_exp_eq_normedSpace_expAt ha, ← cfc_comp' Real.log Real.exp a hcont]
   simp [cfc_id' (R := ℝ) a]
 
-open NormedSpace in
 @[grind =]
-lemma exp_log [PartialOrder A] [StarOrderedRing A] [NonnegSpectrumClass ℝ A] (a : A)
-    (ha : IsStrictlyPositive a := by cfc_tac) : exp (log a) = a := by
+lemma log_exp [HasExp A] (a : A) (ha : IsSelfAdjoint a := by cfc_tac) : log (exp a) = a :=
+  log_expAt a ha
+
+lemma expAt_log [PartialOrder A] [StarOrderedRing A] [NonnegSpectrumClass ℝ A] (a : A)
+    (ha : IsStrictlyPositive a := by cfc_tac) :
+    expAt (log a) (expDefined (𝕜 := ℝ) IsSelfAdjoint.log) = a := by
   have ha₂ : ∀ x ∈ spectrum ℝ a, x ≠ 0 := by grind
-  rw [← real_exp_eq_normedSpace_exp .log, log, ← cfc_comp' Real.exp Real.log a (by fun_prop)]
+  rw [← real_exp_eq_normedSpace_expAt .log, log, ← cfc_comp' Real.exp Real.log a (by fun_prop)]
   conv_rhs => rw [← cfc_id (R := ℝ) a]
   congr! 1 with x hx
   grind [Real.exp_log]
+
+@[grind =]
+lemma exp_log [HasExp A] [PartialOrder A] [StarOrderedRing A] [NonnegSpectrumClass ℝ A] (a : A)
+    (ha : IsStrictlyPositive a := by cfc_tac) : exp (log a) = a :=
+  expAt_log a ha
 
 lemma continuousOn_log {A : Type*} [NormedRing A] [StarRing A] [NormedAlgebra ℝ A]
     [IsometricContinuousFunctionalCalculus ℝ A IsSelfAdjoint] [ContinuousStar A] [CompleteSpace A] :

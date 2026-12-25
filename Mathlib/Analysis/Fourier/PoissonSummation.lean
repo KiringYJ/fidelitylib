@@ -23,9 +23,9 @@ Fourier transform of `f`, under the following hypotheses:
   See `Real.tsum_eq_tsum_fourier` for this formulation.
 
 These hypotheses are potentially a little awkward to apply, so we also provide the less general but
-easier-to-use result `Real.tsum_eq_tsum_fourierIntegral_of_rpow_decay`, in which we assume `f` and
+easier-to-use result `Real.tsum_eq_tsum_fourier_of_rpow_decay`, in which we assume `f` and
 `𝓕 f` both decay as `|x| ^ (-b)` for some `b > 1`, and the even more specific result
-`SchwartzMap.tsum_eq_tsum_fourierIntegral`, where we assume that `f` is a Schwartz function. -/
+`SchwartzMap.tsum_eq_tsum_fourier`, where we assume that `f` is a Schwartz function. -/
 
 public section
 
@@ -46,14 +46,56 @@ open scoped Real Filter FourierTransform
 
 open ContinuousMap
 
-/-- The key lemma for Poisson summation: the `m`-th Fourier coefficient of the periodic function
-`∑' n : ℤ, f (x + n)` is the value at `m` of the Fourier transform of `f`. -/
-theorem Real.fourierCoeff_tsum_comp_add {f : C(ℝ, ℂ)}
+/-- A sum of integral translates is periodic. -/
+theorem Real.periodic_of_hasSum_comp_add_int {f F : C(ℝ, ℂ)}
+    (h : HasSum (fun n : ℤ ↦ f.comp (ContinuousMap.addRight n)) F) :
+    Periodic (⇑F) 1 := by
+  intro x
+  apply (hasSum_apply h (x + 1)).unique
+  simpa only [Function.comp_def, Equiv.coe_addRight, comp_apply, coe_addRight,
+    Int.cast_add, Int.cast_one, add_comm _ (1 : ℝ), ← add_assoc] using
+    (Equiv.addRight (1 : ℤ)).hasSum_iff.mpr (hasSum_apply h x)
+
+private lemma hasSum_integral_comp_add {g : C(ℝ, ℂ)} {G : ℝ → ℂ}
+    (hm : ∀ K : Compacts ℝ, Summable fun n : ℤ ↦
+      ‖(g.comp (ContinuousMap.addRight n)).restrict K‖)
+    (hs : ∀ x : ℝ, HasSum (fun n : ℤ ↦ g.comp (ContinuousMap.addRight n) x) (G x))
+    (a b : ℝ) :
+    HasSum (fun n : ℤ ↦ ∫ x in a..b, (g.comp (ContinuousMap.addRight n)) x)
+      (∫ x in a..b, G x) :=
+  intervalIntegral.hasSum_intervalIntegral_of_summable_norm (a := a) (b := b)
+    (f := fun n : ℤ ↦ g.comp (ContinuousMap.addRight n))
+    (g := G) (hm ⟨uIcc a b, isCompact_uIcc⟩) (Filter.Eventually.of_forall fun x _ ↦ hs x)
+
+private lemma integrable_of_locally_summable_comp_add {g : C(ℝ, ℂ)}
+    (hm : ∀ K : Compacts ℝ, Summable fun n : ℤ ↦
+      ‖(g.comp (ContinuousMap.addRight n)).restrict K‖) :
+    Integrable g := by
+  apply integrable_of_summable_norm_Icc
+  simpa only [Compacts.coe_mk] using hm ⟨Icc 0 1, isCompact_Icc⟩
+
+private lemma integral_mul_of_hasSum_comp_add {f F e : C(ℝ, ℂ)}
+    (hsum : HasSum (fun n : ℤ ↦ f.comp (ContinuousMap.addRight n)) F)
+    (eadd : ∀ n : ℤ, e.comp (ContinuousMap.addRight n) = e)
+    (hm : ∀ K : Compacts ℝ, Summable fun n : ℤ ↦
+      ‖((e * f).comp (ContinuousMap.addRight n)).restrict K‖) :
+    (∫ x in (0 : ℝ)..1, e x * F x) = ∫ x, e x * f x := by
+  have hi := integrable_of_locally_summable_comp_add hm
+  have hs (x : ℝ) : HasSum (fun n : ℤ ↦ (e * f).comp (ContinuousMap.addRight n) x)
+      (e x * F x) := by
+    simp_rw [mul_comp, eadd, mul_apply]
+    exact (hasSum_apply hsum x).mul_left (e x)
+  have ht := hasSum_integral_comp_add hm hs 0 1
+  simp only [comp_apply, coe_addRight] at ht
+  exact ht.unique hi.hasSum_intervalIntegral_comp_add_int
+
+/-- The Fourier coefficients of a sum of integral translates are the restrictions of the
+Fourier transform to the integers. -/
+theorem Real.fourierCoeff_of_hasSum_comp_add {f F : C(ℝ, ℂ)}
     (hf : ∀ K : Compacts ℝ, Summable fun n : ℤ => ‖(f.comp (ContinuousMap.addRight n)).restrict K‖)
-    (m : ℤ) : fourierCoeff (Periodic.lift <| f.periodic_tsum_comp_add_zsmul 1) m =
+    (hsum : HasSum (fun n : ℤ ↦ f.comp (ContinuousMap.addRight n)) F)
+    (m : ℤ) : fourierCoeff (Periodic.lift <| Real.periodic_of_hasSum_comp_add_int hsum) m =
       𝓕 (f : ℝ → ℂ) m := by
-  -- NB: This proof can be shortened somewhat by telescoping together some of the steps in the calc
-  -- block, but I think it's more legible this way. We start with preliminaries about the integrand.
   let e : C(ℝ, ℂ) := (fourier (-m)).comp ⟨((↑) : ℝ → UnitAddCircle), continuous_quotient_mk'⟩
   have neK : ∀ (K : Compacts ℝ) (g : C(ℝ, ℂ)), ‖(e * g).restrict K‖ = ‖g.restrict K‖ := by
     have (x : ℝ) : ‖e x‖ = 1 := (AddCircle.toCircle (-m • x)).norm_coe
@@ -63,32 +105,16 @@ theorem Real.fourierCoeff_tsum_comp_add {f : C(ℝ, ℂ)}
     intro n; ext1 x
     have : Periodic e 1 := Periodic.comp (fun x => AddCircle.coe_add_period 1 x) (fourier (-m))
     simpa only [mul_one] using! this.int_mul n x
-  -- Now the main argument. First unwind some definitions.
+  have hm (K : Compacts ℝ) :
+      Summable fun n : ℤ ↦ ‖((e * f).comp (ContinuousMap.addRight n)).restrict K‖ := by
+    simp_rw [mul_comp, eadd, neK]
+    exact hf K
   calc
-    fourierCoeff (Periodic.lift <| f.periodic_tsum_comp_add_zsmul 1) m =
-        ∫ x in (0 : ℝ)..1, e x * (∑' n : ℤ, f.comp (ContinuousMap.addRight n)) x := by
+    fourierCoeff (Periodic.lift <| Real.periodic_of_hasSum_comp_add_int hsum) m =
+        ∫ x in (0 : ℝ)..1, e x * F x := by
       simp_rw [fourierCoeff_eq_intervalIntegral _ m 0, div_one₀, one_smul, zero_add, e, comp_apply,
-        coe_mk, Periodic.lift_coe, zsmul_one, smul_eq_mul]
-    -- Transform sum in C(ℝ, ℂ) evaluated at x into pointwise sum of values.
-    _ = ∫ x in (0 : ℝ)..1, ∑' n : ℤ, (e * f.comp (ContinuousMap.addRight n)) x := by
-      simp_rw [coe_mul, Pi.mul_apply,
-        ← ContinuousMap.tsum_apply (summable_of_locally_summable_norm hf), tsum_mul_left]
-    -- Swap sum and integral.
-    _ = ∑' n : ℤ, ∫ x in (0 : ℝ)..1, (e * f.comp (ContinuousMap.addRight n)) x := by
-      refine (intervalIntegral.tsum_intervalIntegral_eq_of_summable_norm ?_).symm
-      convert! hf ⟨uIcc 0 1, isCompact_uIcc⟩ using 1
-      exact funext fun n => neK _ _
-    _ = ∑' n : ℤ, ∫ x in (0 : ℝ)..1, (e * f).comp (ContinuousMap.addRight n) x := by
-      simp only [mul_comp] at eadd ⊢
-      simp_rw [eadd]
-    -- Rearrange sum of interval integrals into an integral over `ℝ`.
-    _ = ∫ x, e x * f x := by
-      suffices Integrable (e * f) from this.hasSum_intervalIntegral_comp_add_int.tsum_eq
-      apply integrable_of_summable_norm_Icc
-      convert! hf ⟨Icc 0 1, isCompact_Icc⟩ using 1
-      simp_rw [mul_comp] at eadd ⊢
-      simp_rw [eadd]
-      exact funext fun n => neK ⟨Icc 0 1, isCompact_Icc⟩ _
+        coe_mk, Periodic.lift_coe, smul_eq_mul]
+    _ = ∫ x, e x * f x := integral_mul_of_hasSum_comp_add hsum eadd hm
     -- Minor tidying to finish
     _ = 𝓕 (f : ℝ → ℂ) m := by
       rw [fourier_real_eq_integral_exp_smul]
@@ -98,22 +124,36 @@ theorem Real.fourierCoeff_tsum_comp_add {f : C(ℝ, ℂ)}
       push_cast
       ring
 
+lemma Real.summable_comp_add_int {f : C(ℝ, ℂ)}
+    (hf : ∀ K : Compacts ℝ, Summable fun n : ℤ => ‖(f.comp (ContinuousMap.addRight n)).restrict K‖)
+    (x : ℝ) : Summable fun n : ℤ ↦ f (x + n) :=
+  (hasSum_apply (summable_of_locally_summable_norm hf).hasSum x).summable
+
+lemma Real.summable_mul_fourier {g : ℤ → ℂ} (hg : Summable g) (x : ℝ) :
+    Summable fun n : ℤ ↦ g n * fourier n (x : UnitAddCircle) := by
+  apply Summable.of_norm
+  simpa only [norm_mul, fourier_apply, Circle.norm_coe, mul_one] using hg.norm
+
 /-- **Poisson's summation formula**, most general form. -/
 theorem Real.tsum_eq_tsum_fourier {f : C(ℝ, ℂ)}
     (h_norm :
       ∀ K : Compacts ℝ, Summable fun n : ℤ => ‖(f.comp <| ContinuousMap.addRight n).restrict K‖)
     (h_sum : Summable fun n : ℤ => 𝓕 (f : ℝ → ℂ) n) (x : ℝ) :
-    ∑' n : ℤ, f (x + n) = ∑' n : ℤ, 𝓕 (f : ℝ → ℂ) n * fourier n (x : UnitAddCircle) := by
+    tsum (fun n : ℤ ↦ f (x + n)) _ (Real.summable_comp_add_int h_norm x).hasUniqueSum =
+      tsum _ _ (Real.summable_mul_fourier h_sum x).hasUniqueSum := by
+  have hsum := summable_of_locally_summable_norm h_norm
   let F : C(UnitAddCircle, ℂ) :=
-    ⟨(f.periodic_tsum_comp_add_zsmul 1).lift, continuous_coinduced_dom.mpr (map_continuous _)⟩
-  have : Summable (fourierCoeff F) := by
-    convert! h_sum
-    exact Real.fourierCoeff_tsum_comp_add h_norm _
-  convert! (has_pointwise_sum_fourier_series_of_summable this x).tsum_eq.symm using 1
-  · simpa only [F, coe_mk, ← QuotientAddGroup.mk_zero, Periodic.lift_coe, zsmul_one, comp_apply,
-      coe_addRight, zero_add]
-       using (hasSum_apply (summable_of_locally_summable_norm h_norm).hasSum x).tsum_eq
-  · simp_rw [← Real.fourierCoeff_tsum_comp_add h_norm, smul_eq_mul, F, coe_mk]
+    ⟨(Real.periodic_of_hasSum_comp_add_int (f := f) hsum.hasSum).lift,
+      continuous_coinduced_dom.mpr (map_continuous _)⟩
+  have he (n : ℤ) : fourierCoeff F n = 𝓕 (f : ℝ → ℂ) n :=
+    Real.fourierCoeff_of_hasSum_comp_add h_norm hsum.hasSum n
+  have hc : Summable (fourierCoeff F) := h_sum.congr fun n ↦ (he n).symm
+  have hs : HasSum (fun n : ℤ ↦ 𝓕 (f : ℝ → ℂ) n * fourier n (x : UnitAddCircle))
+      (F (x : UnitAddCircle)) :=
+    (has_pointwise_sum_fourier_series_of_summable hc x).congr_fun fun n ↦ by
+      rw [he, smul_eq_mul]
+  rw [hs.tsum_eq]
+  exact (hasSum_apply hsum.hasSum x).tsum_eq
 
 section RpowDecay
 
@@ -189,14 +229,28 @@ theorem isBigO_norm_restrict_cocompact (f : C(ℝ, E)) {b : ℝ} (hb : 0 < b)
   · refine (isBigO_of_le atTop ?_).trans (isBigO_norm_Icc_restrict_atTop hb hf.2 (-r) r)
     simp_rw [norm_norm]; exact this
 
+lemma Real.summable_comp_add_int_of_rpow_decay {f : ℝ → ℂ} (hc : Continuous f)
+    {b : ℝ} (hb : 1 < b) (hf : f =O[cocompact ℝ] (|·| ^ (-b))) (x : ℝ) :
+    Summable fun n : ℤ ↦ f (x + n) :=
+  Real.summable_comp_add_int (f := ⟨f, hc⟩) (fun K ↦ summable_of_isBigO
+    (Real.summable_abs_int_rpow hb)
+    ((isBigO_norm_restrict_cocompact ⟨_, hc⟩ (zero_lt_one.trans hb) hf K).comp_tendsto
+      Int.tendsto_coe_cofinite)) x
+
+lemma Real.summable_int_of_rpow_decay {f : ℝ → ℂ} {b : ℝ} (hb : 1 < b)
+    (hf : f =O[cocompact ℝ] (|·| ^ (-b))) : Summable fun n : ℤ ↦ f n :=
+  summable_of_isBigO (Real.summable_abs_int_rpow hb) (hf.comp_tendsto Int.tendsto_coe_cofinite)
+
 /-- **Poisson's summation formula**, assuming that `f` decays as
 `|x| ^ (-b)` for some `1 < b` and its Fourier transform is summable. -/
 theorem Real.tsum_eq_tsum_fourier_of_rpow_decay_of_summable {f : ℝ → ℂ} (hc : Continuous f)
     {b : ℝ} (hb : 1 < b) (hf : IsBigO (cocompact ℝ) f fun x : ℝ => |x| ^ (-b))
     (hFf : Summable fun n : ℤ => 𝓕 f n) (x : ℝ) :
-    ∑' n : ℤ, f (x + n) = ∑' n : ℤ, 𝓕 f n * fourier n (x : UnitAddCircle) :=
-  Real.tsum_eq_tsum_fourier (fun K => summable_of_isBigO (Real.summable_abs_int_rpow hb)
-    ((isBigO_norm_restrict_cocompact ⟨_, hc⟩ (zero_lt_one.trans hb) hf K).comp_tendsto
+    tsum _ _ (Real.summable_comp_add_int_of_rpow_decay hc hb hf x).hasUniqueSum =
+      tsum _ _ (Real.summable_mul_fourier hFf x).hasUniqueSum :=
+  Real.tsum_eq_tsum_fourier (f := ⟨f, hc⟩) (fun K =>
+    summable_of_isBigO (Real.summable_abs_int_rpow hb)
+      ((isBigO_norm_restrict_cocompact ⟨_, hc⟩ (zero_lt_one.trans hb) hf K).comp_tendsto
     Int.tendsto_coe_cofinite)) hFf x
 
 /-- **Poisson's summation formula**, assuming that both `f` and its Fourier transform decay as
@@ -205,7 +259,9 @@ Weiss, *Introduction to Fourier analysis on Euclidean spaces*.) -/
 theorem Real.tsum_eq_tsum_fourier_of_rpow_decay {f : ℝ → ℂ} (hc : Continuous f) {b : ℝ}
     (hb : 1 < b) (hf : f =O[cocompact ℝ] (|·| ^ (-b)))
     (hFf : (𝓕 f) =O[cocompact ℝ] (|·| ^ (-b))) (x : ℝ) :
-    ∑' n : ℤ, f (x + n) = ∑' n : ℤ, 𝓕 f n * fourier n (x : UnitAddCircle) :=
+    tsum _ _ (Real.summable_comp_add_int_of_rpow_decay hc hb hf x).hasUniqueSum =
+      tsum _ _ (Real.summable_mul_fourier
+        (Real.summable_int_of_rpow_decay hb hFf) x).hasUniqueSum :=
   Real.tsum_eq_tsum_fourier_of_rpow_decay_of_summable hc hb hf (summable_of_isBigO
     (Real.summable_abs_int_rpow hb) (hFf.comp_tendsto Int.tendsto_coe_cofinite)) x
 
@@ -217,7 +273,11 @@ open scoped SchwartzMap
 
 /-- **Poisson's summation formula** for Schwartz functions. -/
 theorem SchwartzMap.tsum_eq_tsum_fourier (f : 𝓢(ℝ, ℂ)) (x : ℝ) :
-    ∑' n : ℤ, f (x + n) = ∑' n : ℤ, 𝓕 f n * fourier n (x : UnitAddCircle) := by
+    tsum _ _ (Real.summable_comp_add_int_of_rpow_decay f.continuous one_lt_two
+      (f.isBigO_cocompact_rpow (-2)) x).hasUniqueSum =
+      tsum (fun n : ℤ ↦ 𝓕 f n * fourier n (x : UnitAddCircle)) _
+        (Real.summable_mul_fourier (Real.summable_int_of_rpow_decay one_lt_two
+          ((𝓕 f).isBigO_cocompact_rpow (-2))) x).hasUniqueSum := by
   -- We know that Schwartz functions are `O(‖x ^ (-b)‖)` for *every* `b`; for this argument we take
   -- `b = 2` and work with that.
   apply Real.tsum_eq_tsum_fourier_of_rpow_decay f.continuous one_lt_two

@@ -77,8 +77,10 @@ theorem sin_pi_mul_ne_zero {x : ℂ} (hx : x ∈ ℂ_ℤ) : Complex.sin (π * x)
 
 /-- This is the version one probably wants, which is why the pi's are there. -/
 theorem pi_mul_cot_pi_q_exp (z : ℍ) :
+    have hs := summable_geometric_of_norm_lt_one (UpperHalfPlane.norm_exp_two_pi_I_lt_one z)
     π * cot (π * z) (sin_pi_mul_ne_zero (UpperHalfPlane.coe_mem_integerComplement z)) =
       π * I - 2 * π * I * ∑' n : ℕ, Complex.exp (2 * π * I * z) ^ n := by
+  intro hs
   let q := exp (2 * π * I * (z : ℂ))
   have hq : ‖q‖ < 1 := UpperHalfPlane.norm_exp_two_pi_I_lt_one z
   have hu := isUnit_one_sub_of_norm_lt_one hq
@@ -130,7 +132,7 @@ lemma multipliable_sineTerm (x : ℂ) : Multipliable fun i ↦ (1 + sineTerm x i
   simp only [norm_div, norm_pow]
 
 /-- Euler's normalized sine product. Its value at zero is the product of constant terms. -/
-noncomputable def sineProduct (x : ℂ) : ℂ := ∏' i : ℕ, (1 + sineTerm x i)
+noncomputable def sineProduct (x : ℂ) : ℂ := tprod _ _ (multipliable_sineTerm x).hasUniqueProd
 
 @[simp] lemma sineProduct_zero : sineProduct 0 = 1 := by
   simp [sineProduct, sineTerm]
@@ -166,6 +168,7 @@ lemma HasProdUniformlyOn_sineTerm_prod_on_compact (hZC : IsCompact Z) :
     HasProdUniformlyOn (fun n : ℕ => fun z : ℂ => (1 + sineTerm z n))
       sineProduct Z :=
   (multipliableUniformlyOn_euler_sin_prod_on_compact hZC).hasProdUniformlyOn
+    (fun x _ ↦ (multipliable_sineTerm x).hasProd)
 
 lemma HasProdLocallyUniformlyOn_euler_sin_prod :
     HasProdLocallyUniformlyOn (fun n : ℕ => fun z : ℂ => (1 + sineTerm z n)) sineProduct ℂ_ℤ := by
@@ -366,16 +369,23 @@ lemma summable_cotTerm (hz : x ∈ ℂ_ℤ) : Summable fun n ↦ cotTerm x n := 
   simpa only [Int.cast_one, one_mul, mul_one, Int.cast_add, Int.cast_natCast, one_div₀, mul_comm]
     using h
 
-lemma cot_series_rep' (hz : x ∈ ℂ_ℤ) : π * cot (π * x) - 1 / x =
+lemma cot_series_rep' (hz : x ∈ ℂ_ℤ) :
+    have := summable_cotTerm hz
+    π * cot (π * x) - 1 / x =
     ∑' n : ℕ, (1 / (x - (n + 1 : ℂ)) + 1 / (x + (n + 1))) := by
-  rw [HasSum.tsum_eq]
-  apply (Summable.hasSum_iff_tendsto_nat (summable_cotTerm hz)).mpr
-    (tendsto_logDeriv_euler_cot_sub hz)
+  exact ((Summable.hasSum_iff_tendsto_nat (summable_cotTerm hz)).mpr
+    (tendsto_logDeriv_euler_cot_sub hz)).tsum_eq.symm
 
 /-- The cotangent infinite sum representation. -/
 theorem cot_series_rep (hz : x ∈ ℂ_ℤ) :
+    have hs : Summable (fun n : ℕ+ ↦ 1 / (x - n) + 1 / (x + n)) := by
+      apply (summable_pnat_iff_summable_succ
+        (f := fun n ↦ 1 / (x - (n : ℂ)) + 1 / (x + n))).mpr
+      simpa only [Nat.cast_add, Nat.cast_one, cotTerm] using summable_cotTerm hz
     π * cot (π * x) = 1 / x + ∑' n : ℕ+, (1 / (x - n) + 1 / (x + n)) := by
+  intro hs
   have h0 := tsum_pnat_eq_tsum_succ (f := fun n ↦ 1 / (x - (n : _root_.Complex)) + 1 / (x + n))
+    (h := hs.hasUniqueSum)
   have h1 := cot_series_rep' hz
   simp only [one_div₀, Nat.cast_add, Nat.cast_one] at *
   rw [h0, ← h1]
@@ -518,7 +528,10 @@ private lemma summable_cotReciprocalPower {k : ℕ} (hk : 1 ≤ k) (z : ℂ_ℤ)
 
 set_option maxHeartbeats 1000000 in -- Reindexing the integer and natural derivative sums.
 private lemma tsum_cotSeriesTerm {k : ℕ} (hk : 1 ≤ k) (z : ℂ_ℤ) :
+    have ht := (summableLocallyUniformlyOn_cotSeriesTerm hk).summable (mem_univ z)
+    have hu := summable_cotReciprocalPower hk z
     (∑' n : ℕ, cotSeriesTerm k n z) = (-1) ^ k * k ! * ∑' n : ℤ, cotReciprocalPower k n z := by
+  intro ht hu
   let A : ℂ := (-1) ^ k * (k.factorial : ℂ)
   let f (n : ℤ) : ℂ := cotReciprocalPower k n z
   let p (n : ℕ) : ℂ := f (n + 1)
@@ -533,26 +546,38 @@ private lemma tsum_cotSeriesTerm {k : ℕ} (hk : 1 ≤ k) (z : ℂ_ℤ) :
   have hZ : (∑' n : ℤ, f n) = (∑' n : ℕ, p n) + f 0 + ∑' n : ℕ, q n :=
     tsum_of_add_one_of_neg_add_one hpos hneg
   change (∑' n : ℕ, cotSeriesTerm k n z) = A * ∑' n : ℤ, f n
+  have htail := (summable_nat_add_iff 1).mpr h
+  have hpair := (hneg.mul_left A).add (hpos.mul_left A)
   calc
     _ = cotSeriesTerm k 0 z + ∑' n : ℕ, cotSeriesTerm k (n + 1) z := h.tsum_eq_zero_add
     _ = A * f 0 + ∑' n : ℕ, (A * q n + A * p n) := rfl
     _ = A * f 0 + (A * (∑' n : ℕ, q n) + A * ∑' n : ℕ, p n) := by
-      rw [Summable.tsum_add (hneg.mul_left A) (hpos.mul_left A), tsum_mul_left, tsum_mul_left]
+      rw [Summable.tsum_add (hneg.mul_left A) (hpos.mul_left A),
+        hneg.tsum_mul_left, hpos.tsum_mul_left]
     _ = _ := by
       simp only [hZ, mul_add]
       ac_rfl
 
+lemma summable_cotangent_deriv_terms {k : ℕ} (hk : 1 ≤ k) (z : ℂ_ℤ) :
+    Summable (fun n : ℤ ↦ Checked.div 1 ((z.val + n) ^ (k + 1))
+      ((integerComplement_add_ne_zero z.property n).isUnit.pow _)) :=
+  (summable_cotReciprocalPower hk z).congr (fun n ↦ cotReciprocalPower_eq_div k n z)
+
 /-- The series expansion of the iterated derivative of `π cot (π z)` on the complement of
 the integers. -/
 theorem hasIteratedDerivAt_cot_pi_mul {k : ℕ} (hk : 1 ≤ k) (z : ℂ_ℤ) :
+    have hs := summable_cotangent_deriv_terms hk z
     HasIteratedDerivAt k (fun y : ℂ_ℤ ↦ π * cot (π * y.val) (sin_pi_mul_ne_zero y.property))
       ((-1) ^ k * k ! * ∑' n : ℤ, Checked.div 1 ((z.val + n) ^ (k + 1))
         ((integerComplement_add_ne_zero z.property n).isUnit.pow _)) z Subtype.val := by
+  intro hs
   have h := hasIteratedDerivAt_tsum_subtype (s := ℂ_ℤ) (f := cotSeriesTerm)
     Complex.isOpen_compl_range_intCast hasDerivAt_cotSeriesTerm summable_cotSeriesTerm_zero
     (fun j ↦ summableLocallyUniformlyOn_cotSeriesTerm (k := j + 1) (by omega)) k z
-  rw [tsum_cotSeriesTerm hk, tsum_congr (fun n ↦ cotReciprocalPower_eq_div k n z)] at h
+  rw [tsum_cotSeriesTerm hk, tsum_congr (hg := hs.hasUniqueSum)
+    (fun n ↦ cotReciprocalPower_eq_div k n z)] at h
   refine h.congr_of_eventuallyEq (Eventually.of_forall fun y ↦ ?_)
+  have := summable_cotSeriesTerm_zero y
   change π * cot (π * y.val) (sin_pi_mul_ne_zero y.property) = ∑' i, cotSeriesTerm 0 i y
   rw [(summable_cotSeriesTerm_zero y).tsum_eq_zero_add, cotSeriesTerm_zero_zero]
   simp only [cotSeriesTerm_zero_succ, cotTerm]

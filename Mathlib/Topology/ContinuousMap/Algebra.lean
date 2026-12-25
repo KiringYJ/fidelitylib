@@ -387,12 +387,13 @@ theorem hasProd_apply {γ : Type*} [CommMonoid β] [ContinuousMul β]
 @[to_additive]
 theorem multipliable_apply [CommMonoid β] [ContinuousMul β] {γ : Type*} {f : γ → C(α, β)}
     {L : SummationFilter γ} (hf : Multipliable f L) (x : α) : Multipliable (fun i : γ ↦ f i x) L :=
-  (hasProd_apply hf.hasProd x).multipliable
+  let ⟨_, hg⟩ := hf
+  (hasProd_apply hg x).multipliable
 
 @[to_additive]
 theorem tprod_apply [T2Space β] [CommMonoid β] [ContinuousMul β] {γ : Type*} {f : γ → C(α, β)}
     {L : SummationFilter γ} (hf : Multipliable f L) [L.NeBot] (x : α) :
-    ∏'[L] i : γ, f i x = (∏'[L] i : γ, f i) x :=
+    tprod (fun i => f i x) L (multipliable_apply hf x).hasUniqueProd = (∏'[L] i : γ, f i) x :=
   (hasProd_apply hf.hasProd x).tprod_eq
 
 end ContinuousMap

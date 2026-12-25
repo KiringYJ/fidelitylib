@@ -42,14 +42,14 @@ lemma hasSum_mellin {a : ι → ℂ} {p : ι → ℝ} {F : Ioi (0 : ℝ) → ℂ
     exact (hp i).resolve_left (fun h ↦ hi (by simp [h]))
   let kernel (i : {i // 0 < p i}) (t : ℝ) : ℂ :=
     (t : ℂ) ^ (s - 1) * (a i * rexp (-p i * t))
-  have heq (t : Ioi (0 : ℝ)) : (t.val : ℂ) ^ (s - 1) • F t =
-      ∑' i, kernel i t.val := by
-    simp only [kernel, smul_eq_mul, tsum_mul_left, (hF' t).tsum_eq]
-  simp_rw [mellin, heq]
+  have heq (t : Ioi (0 : ℝ)) :
+      HasSum (fun i ↦ kernel i t.val) ((t.val : ℂ) ^ (s - 1) • F t) :=
+    (hF' t).mul_left _
+  unfold mellin
   convert!
     hasSum_integral_of_summable_integral_norm (μ := volume.comap Subtype.val)
       (F := fun i (t : Ioi (0 : ℝ)) ↦ kernel i t.val)
-      (fun i ↦ ?_) ?_ using
+      (fun i ↦ ?_) ?_ (Filter.Eventually.of_forall heq) using
     2 with i
   · rw [integral_subtype_comap (s := Ioi (0 : ℝ)) measurableSet_Ioi (kernel i)]
     dsimp only [kernel]

@@ -177,7 +177,9 @@ private lemma summable_F'' : Summable F'' := by
   · dsimp only -- otherwise the `exact` below times out
     exact Summable.mul_right _ <| summable_geometric_of_lt_one (hp₀ p).le (hp₁ p)
   · dsimp only
-    conv => enter [1, p]; rw [tsum_mul_right, tsum_geometric_of_lt_one (hp₀ p).le (hp₁ p)]
+    conv =>
+      enter [1, p]
+      rw [((hasSum_geometric_of_lt_one (hp₀ p).le (hp₁ p)).mul_right _).tsum_eq]
     refine (summable_rpow.mpr (by norm_num : -(3 / 2 : ℝ) < -1)).mul_left 2
       |>.of_nonneg_of_le (fun p ↦ ?_) (fun p ↦ ?_)
     · exact mul_nonneg (inv_nonneg.mpr (sub_pos.mpr (hp₁ p)).le)
@@ -262,11 +264,17 @@ lemma residueClass_eq (ha : IsUnit a) :
   simpa only [Pi.smul_apply, Finset.sum_apply, smul_eq_mul, ← mul_assoc]
     using residueClass_apply ha n
 
+omit [NeZero q] in
+lemma LSeriesSummable_residueClass (a : ZMod q) {s : ℂ} (hs : 1 < s.re) :
+    LSeriesSummable ↗(residueClass a) s :=
+  LSeriesSummable_of_abscissaOfAbsConv_lt_re
+    ((abscissaOfAbsConv_residueClass_le_one a).trans_lt (by exact_mod_cast hs))
+
 /-- The L-series of the von Mangoldt function restricted to the residue class `a` mod `q`
 with `a` invertible in `ZMod q` is a linear combination of logarithmic derivatives of
 L-functions of the Dirichlet characters mod `q` (on `re s > 1`). -/
 lemma LSeries_residueClass_eq (ha : IsUnit a) {s : ℂ} (hs : 1 < s.re) :
-    LSeries ↗(residueClass a) s =
+    LSeries ↗(residueClass a) s (LSeriesSummable_residueClass a hs) =
       Checked.inv (q.totient : ℂ) (by exact isUnit_totient_cast q) *
         ∑ χ : DirichletCharacter ℂ q, χ (Checked.inv a ha) * Checked.div
           (-deriv (LFunctionOn χ) ⟨s, Or.inr (by exact ne_one_of_one_lt_real_part hs)⟩ Subtype.val)
@@ -278,15 +286,19 @@ lemma LSeries_residueClass_eq (ha : IsUnit a) {s : ℂ} (hs : 1 < s.re) :
       Checked.div (-deriv (LFunctionOn χ) ⟨s, Or.inr hs'⟩ Subtype.val)
         (LFunction χ s (hs := Or.inr hs'))
         (LFunction_ne_zero_of_one_le_re χ (Or.inr hs') hs.le).isUnit =
-      LSeries (fun n ↦ χ n * vonMangoldt n) s := by
+      LSeries (fun n ↦ χ n * vonMangoldt n) s (LSeriesSummable_twist_vonMangoldt χ hs) := by
     apply (div_eq_iff).mpr
-    rw [deriv_LFunction_eq_deriv_LSeries χ hs, LFunction_eq_LSeries χ hs]
+    rw [deriv_LFunction_eq_neg_LSeries_logMul χ hs, neg_neg, LFunction_eq_LSeries χ hs]
     exact (eq_div_iff.mp (LSeries_twist_vonMangoldt_eq χ hs)).symm
-  rw [residueClass_eq ha, LSeries_smul,
-    LSeries_sum (f := fun χ : DirichletCharacter ℂ q ↦
-      χ (Checked.inv a ha) • (fun n : ℕ ↦ χ n * vonMangoldt n))
-      (fun χ _ ↦ (LSeriesSummable_twist_vonMangoldt χ hs).smul (χ (Checked.inv a ha)))]
-  simp only [LSeries_smul, hχ]
+  simp only [hχ]
+  suffices LSeriesHasSum ↗(residueClass a) s
+      (Checked.inv (q.totient : ℂ) (isUnit_totient_cast q) *
+        ∑ χ : DirichletCharacter ℂ q, χ (Checked.inv a ha) *
+          LSeries (fun n ↦ χ n * vonMangoldt n) s (LSeriesSummable_twist_vonMangoldt χ hs))
+      from this.LSeries_eq
+  rw [residueClass_eq ha]
+  exact (LSeriesHasSum.sum (fun χ _ ↦
+    (LSeriesSummable_twist_vonMangoldt χ hs).LSeriesHasSum.smul (χ (Checked.inv a ha)))).smul _
 
 variable (a)
 
@@ -357,7 +369,7 @@ of its pole at `s = 1`. -/
 lemma eqOn_LFunctionResidueClassAux (ha : IsUnit a) :
     ∀ {s : ℂ} (hs : 1 < s.re),
       LFunctionResidueClassAux a ha s (mem_LFunctionResidueClassAuxDomain_of_one_le_re hs.le) =
-        L ↗(residueClass a) s - Checked.div
+        L ↗(residueClass a) s (LSeriesSummable_residueClass a hs) - Checked.div
           (Checked.inv (q.totient : ℂ) (by exact isUnit_totient_cast q)) (s - 1)
           (sub_ne_zero.mpr (by exact ne_one_of_one_lt_real_part hs)).isUnit := by
   classical
@@ -377,7 +389,8 @@ lemma eqOn_LFunctionResidueClassAux (ha : IsUnit a) :
       Finset.sum_subtype (p := fun χ : DirichletCharacter ℂ q ↦ χ ≠ 1)
         (F := inferInstance) _ (by simp) g]
     simp only [g, MulChar.one_apply ha', one_mul]
-  have hseries : L ↗(residueClass a) s = c * ∑ χ, g χ := LSeries_residueClass_eq ha hs
+  have hseries : L ↗(residueClass a) s (LSeriesSummable_residueClass a hs) =
+      c * ∑ χ, g χ := LSeries_residueClass_eq ha hs
   have hnormal : Checked.div (-deriv (LFunctionTrivChar₁ q) s) (LFunctionTrivChar₁ q s) hdom.1 =
       Q 1 - 1 / (s - 1) := by
     have hL : IsUnit (Lχ 1) := (LFunction_ne_zero_of_one_le_re _ (Or.inr hs₁) hs.le).isUnit
@@ -394,9 +407,8 @@ lemma eqOn_LFunctionResidueClassAux (ha : IsUnit a) :
   simp only [LFunctionResidueClassAux, hnormal, hQ, c, g, mul_add, mul_sub, mul_one_div₀]
   ring
 
-private lemma LSeries_ofReal_rpow (f : ℕ → ℝ) (x : ℝ) :
-    LSeries (f ·) x = ↑(∑' n : ℕ+, Checked.div (f n) ((n : ℝ) ^ x)
-      (Real.rpow_ne_zero_of_pos (Nat.cast_pos.mpr n.pos) x).isUnit) := by
+private lemma LSeries_ofReal_rpow (f : ℕ → ℝ) (x : ℝ) (h : LSeriesSummable (f ·) x) :
+    LSeries (f ·) x h = ↑(tsum _ _ (LSeriesSummable.summable_real (f := f) h).hasUniqueSum) := by
   rw [LSeries_def, ofReal_tsum]
   refine tsum_congr fun n ↦ ?_
   symm
@@ -432,17 +444,21 @@ lemma LFunctionResidueClassAux_real (ha : IsUnit a) {x : ℝ} (hx : 1 < x) :
 
 variable {q : ℕ} [NeZero q] {a : ZMod q}
 
+omit [NeZero q] in
+lemma summable_residueClass_rpow (a : ZMod q) {x : ℝ} (hx : 1 < x) :
+    Summable (fun n : ℕ+ ↦ Checked.div (residueClass a n) ((n : ℝ) ^ x)
+      (Real.rpow_ne_zero_of_pos (Nat.cast_pos.mpr n.pos) x).isUnit) :=
+  (LSeriesSummable_residueClass a (s := x) hx).summable_real
+
 /-- As `x` approaches `1` from the right along the real axis, the L-series of
 `ArithmeticFunction.vonMangoldt.residueClass` is bounded below by `(q.totient)⁻¹/(x-1) - C`. -/
 lemma LSeries_residueClass_lower_bound (ha : IsUnit a) :
     ∃ C : ℝ, ∀ {x : ℝ} (hx : x ∈ Set.Ioc 1 2),
       Checked.div (Checked.inv (q.totient : ℝ) (by exact isUnit_totient_cast q))
         (x - 1) (sub_pos.mpr hx.1).ne'.isUnit - C ≤
-        ∑' n : ℕ+, Checked.div (residueClass a n) ((n : ℝ) ^ x)
-          (Real.rpow_ne_zero_of_pos (Nat.cast_pos.mpr n.pos) x).isUnit := by
+        tsum _ _ (summable_residueClass_rpow a hx.1).hasUniqueSum := by
   have H {x : ℝ} (hx : 1 < x) :
-      (∑' n : ℕ+, Checked.div (residueClass a n) ((n : ℝ) ^ x)
-        (Real.rpow_ne_zero_of_pos (Nat.cast_pos.mpr n.pos) x).isUnit) =
+      tsum _ _ (summable_residueClass_rpow a hx).hasUniqueSum =
         (LFunctionResidueClassAux a ha (x : ℂ)
            (mem_LFunctionResidueClassAuxDomain_of_one_le_re
              (by simpa only [ofReal_re] using hx.le))).re +
@@ -450,7 +466,8 @@ lemma LSeries_residueClass_lower_bound (ha : IsUnit a) :
             (x - 1) (sub_pos.mpr hx).ne'.isUnit := by
     have hx' : 1 < (x : ℂ).re := by simpa only [ofReal_re] using hx
     refine ofReal_injective ?_
-    rw [← LSeries_ofReal_rpow, ofReal_add, ← LFunctionResidueClassAux_real ha hx,
+    rw [← LSeries_ofReal_rpow _ _ (LSeriesSummable_residueClass a hx'), ofReal_add,
+      ← LFunctionResidueClassAux_real ha hx,
       ofReal_totient_div_sub_one (q := q) hx, eqOn_LFunctionResidueClassAux ha hx', sub_add_cancel]
   let D := Set.Icc (1 : ℝ) 2
   let φ (x : D) : {z : ℂ // 1 ≤ z.re} := ⟨(x : ℝ), by simpa only [ofReal_re] using x.2.1⟩
@@ -477,8 +494,7 @@ lemma not_summable_residueClass_prime_div (ha : IsUnit a) :
     simp only [← add_div, ite_add_ite, zero_add, add_zero, ite_self]
   let C := ∑' n : ℕ+, residueClass a n / (n : ℝ)
   have H₁ {x : ℝ} (hx : 1 < x) :
-      (∑' n : ℕ+, Checked.div (residueClass a n) ((n : ℝ) ^ x)
-        (Real.rpow_ne_zero_of_pos (Nat.cast_pos.mpr n.pos) x).isUnit) ≤ C := by
+      tsum _ _ (summable_residueClass_rpow a hx).hasUniqueSum ≤ C := by
     refine Summable.tsum_le_tsum (fun n ↦ ?_) ?_ key
     · refine div_le_div_of_nonneg_left (residueClass_nonneg a _) (Nat.cast_pos.mpr n.pos) ?_
       calc

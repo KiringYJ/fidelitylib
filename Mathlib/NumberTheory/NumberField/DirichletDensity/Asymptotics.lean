@@ -109,16 +109,19 @@ private theorem tendsto_log_one_div_sub_one_nhdsGT :
 
 /-- The simple pole of the Dedekind zeta function gives its logarithmic asymptotic. -/
 theorem tendsto_log_dedekindZeta_div_log :
-    Tendsto (fun s : Ioo (1 : ℝ) 2 ↦ Checked.div (Real.log (dedekindZeta K s).re)
+    Tendsto (fun s : Ioo (1 : ℝ) 2 ↦ Checked.div
+      (Real.log (dedekindZeta K s (LSeriesSummable_dedekindZeta K s.2.1)).re)
       (dirichletDensityLogDenominator s) (dirichletDensityLogDenominator_pos s).ne'.isUnit)
       (comap Subtype.val (𝓝[>] 1)) (𝓝 1) := by
-  have hresReal : Tendsto (fun s : ℝ ↦ (s - 1) * (dedekindZeta K s).re)
-      (𝓝[>] 1) (𝓝 (dedekindZetaResidue K)) := by
-    simpa [Function.comp_def, Complex.mul_re] using
+  let ι : Ioo (1 : ℝ) 2 → Ioi (1 : ℝ) := fun s ↦ ⟨s, s.2.1⟩
+  have hi : Tendsto ι (comap Subtype.val (𝓝[>] 1)) (comap Subtype.val (𝓝[>] 1)) :=
+    tendsto_comap_iff.mpr tendsto_comap
+  have hres : Tendsto (fun s : Ioo (1 : ℝ) 2 ↦ ((s : ℝ) - 1) *
+      (dedekindZeta K s (LSeriesSummable_dedekindZeta K s.2.1)).re)
+      (comap Subtype.val (𝓝[>] 1)) (𝓝 (dedekindZetaResidue K)) := by
+    simpa [Function.comp_def, Complex.mul_re, ι] using
       Complex.continuous_re.continuousAt.tendsto.comp
-      (tendsto_sub_one_mul_dedekindZeta_nhdsGT K)
-  have hres : Tendsto (fun s : Ioo (1 : ℝ) 2 ↦ ((s : ℝ) - 1) * (dedekindZeta K s).re)
-      (comap Subtype.val (𝓝[>] 1)) (𝓝 (dedekindZetaResidue K)) := hresReal.comp tendsto_comap
+        ((tendsto_sub_one_mul_dedekindZeta_nhdsGT K).comp hi)
   have hlog := (hres.log (dedekindZetaResidue_ne_zero K)).div_atTop
     (h₀ := fun s ↦ (dirichletDensityLogDenominator_pos s).ne'.isUnit)
     tendsto_log_one_div_sub_one_nhdsGT
@@ -140,36 +143,42 @@ open NumberField
 /-- The higher prime-power terms in the logarithmic Euler product are uniformly bounded for
 `s > 1` by twice the convergent prime-ideal sum at exponent `2`. -/
 theorem abs_log_dedekindZeta_sub_primeIdealZetaSum_le {s : ℝ} (hs : 1 < s) :
-    |Real.log (dedekindZeta K s).re -
-      primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) s| ≤
-      2 * primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) 2 := by
+    |Real.log (dedekindZeta K s (LSeriesSummable_dedekindZeta K hs)).re -
+      primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) s
+        (summable_primeIdealZetaSum _ hs)| ≤
+      2 * primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) 2
+          (summable_primeIdealZetaSum _ (by norm_num)) := by
   rw [log_dedekindZeta_eq_tsum K hs]
   have hbound (𝔭 : HeightOneSpectrum (𝓞 K)) :=
     abs_neg_log_one_sub_absNorm_rpow_sub_le K 𝔭 hs.le
-  have hmajor := (summable_primeIdealZeta K (s := 2) (by norm_num)).mul_left 2
+  have hmajor := (summable_primeIdealZeta K (s := 2) (by norm_num)).hasSum.mul_left 2
   simp only [primeIdealZetaSum_def]
-  rw [tsum_univ (fun 𝔭 : HeightOneSpectrum (𝓞 K) ↦ (𝔭.asIdeal.absNorm : ℝ) ^ (-s)),
-    tsum_univ (fun 𝔭 : HeightOneSpectrum (𝓞 K) ↦ (𝔭.asIdeal.absNorm : ℝ) ^ (-2 : ℝ))]
+  rw [tsum_univ _ (hf := (summable_primeIdealZeta K hs).hasUniqueSum),
+    tsum_univ _ (hf := (summable_primeIdealZeta K (s := 2) (by norm_num)).hasUniqueSum)]
   rw [← (summable_neg_log_one_sub_absNorm_rpow K hs).tsum_sub (summable_primeIdealZeta K hs)]
-  simpa only [Real.norm_eq_abs, tsum_mul_left] using
+  simpa only [Real.norm_eq_abs] using
     ((summable_neg_log_one_sub_absNorm_rpow K hs).sub (summable_primeIdealZeta K hs)).hasSum
-      |>.norm_le_of_bounded hmajor.hasSum (fun 𝔭 ↦ by
+      |>.norm_le_of_bounded hmajor (fun 𝔭 ↦ by
         simpa only [Real.norm_eq_abs] using hbound 𝔭)
 
 /-- The prime-ideal Dirichlet series is asymptotic to `log (1 / (s - 1))` at `1` from above. -/
 theorem tendsto_primeIdealZetaSum_div_log :
     Tendsto (fun s : Ioo (1 : ℝ) 2 ↦ Checked.div
-      (primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) s)
+      (primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) s
+        (summable_primeIdealZetaSum _ s.2.1))
       (dirichletDensityLogDenominator s) (dirichletDensityLogDenominator_pos s).ne'.isUnit)
       (comap Subtype.val (𝓝[>] 1)) (𝓝 1) := by
   have hrem : Tendsto (fun s : Ioo (1 : ℝ) 2 ↦ Checked.div
-      (Real.log (dedekindZeta K s).re - primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) s)
+      (Real.log (dedekindZeta K s (LSeriesSummable_dedekindZeta K s.2.1)).re -
+        primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) s
+        (summable_primeIdealZetaSum _ s.2.1))
       (dirichletDensityLogDenominator s) (dirichletDensityLogDenominator_pos s).ne'.isUnit)
       (comap Subtype.val (𝓝[>] 1)) (𝓝 0) := by
     refine squeeze_zero_norm' ?_
       (tendsto_log_one_div_sub_one_nhdsGT.const_div_atTop
         (h₀ := fun s ↦ (dirichletDensityLogDenominator_pos s).ne'.isUnit)
-        (2 * primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) 2))
+        (2 * primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) 2
+          (summable_primeIdealZetaSum _ (by norm_num))))
     refine Eventually.of_forall fun s ↦ ?_
     have hL := dirichletDensityLogDenominator_pos s
     simp only [Real.norm_eq_abs, div_eq_mul_inv₀, abs_mul, abs_of_pos (inv_pos_of_pos hL)]
@@ -185,7 +194,8 @@ variable {K} {S : Set (HeightOneSpectrum (𝓞 K))} {δ : ℝ}
 /-- The prime-ideal and logarithmic normalizations define the same Dirichlet density. -/
 theorem hasDirichletDensity_iff_tendsto_div_log :
     S.HasDirichletDensity δ ↔
-      Tendsto (fun s : Ioo (1 : ℝ) 2 ↦ Checked.div (S.primeIdealZetaSum s)
+      Tendsto (fun s : Ioo (1 : ℝ) 2 ↦ Checked.div
+        (S.primeIdealZetaSum s (summable_primeIdealZetaSum _ s.2.1))
         (dirichletDensityLogDenominator s) (dirichletDensityLogDenominator_pos s).ne'.isUnit)
         (comap Subtype.val (𝓝[>] 1)) (𝓝 δ) := by
   let inclusion : Ioo (1 : ℝ) 2 → Ioi (1 : ℝ) := fun s ↦ ⟨s, s.2.1⟩
@@ -214,7 +224,8 @@ theorem hasDirichletDensity_of_finite (hS : S.Finite) : S.HasDirichletDensity 0 
       (h₀ := fun s ↦ (dirichletDensityLogDenominator_pos s).ne'.isUnit) (S.ncard : ℝ))
   refine Eventually.of_forall fun s ↦ ?_
   have hL := dirichletDensityLogDenominator_pos s
-  rw [Real.norm_eq_abs, abs_of_nonneg (div_nonneg (primeIdealZetaSum_nonneg S s) hL.le)]
+  rw [Real.norm_eq_abs, abs_of_nonneg (div_nonneg (primeIdealZetaSum_nonneg S s
+    (summable_primeIdealZetaSum _ s.2.1)) hL.le)]
   exact div_le_div_of_nonneg_right
     (primeIdealZetaSum_le_card_of_finite hS (zero_lt_one.trans s.2.1).le) hL.le
 

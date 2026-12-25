@@ -517,8 +517,10 @@ theorem summable_conj {f : α → 𝕜} : Summable (fun x => conj (f x)) L ↔ S
   summable_star_iff
 
 variable {𝕜} in
-theorem conj_tsum (f : α → 𝕜) : conj (∑'[L] a, f a) = ∑'[L] a, conj (f a) :=
-  tsum_star
+theorem conj_tsum [L.NeBot] (f : α → 𝕜) {hf : HasUniqueSum f L} :
+    conj (∑'[L] a, f a) = tsum (fun a ↦ conj (f a)) L
+      ((summable_conj 𝕜).mpr hf.summable).hasUniqueSum :=
+  ((hasSum_conj' 𝕜).mpr hf.hasSum).tsum_eq.symm
 
 @[simp, norm_cast]
 theorem hasSum_ofReal {f : α → ℝ} {x : ℝ} : HasSum (fun x => (f x : 𝕜)) x L ↔ HasSum f x L :=
@@ -531,8 +533,10 @@ theorem summable_ofReal {f : α → ℝ} : Summable (fun x => (f x : 𝕜)) L �
     ofRealCLM.summable⟩
 
 @[norm_cast]
-theorem ofReal_tsum (f : α → ℝ) : (↑(∑'[L] a, f a) : 𝕜) = ∑'[L] a, (f a : 𝕜) :=
-  Function.LeftInverse.map_tsum f ofRealCLM.continuous continuous_re (fun _ ↦ by simp)
+theorem ofReal_tsum [L.NeBot] (f : α → ℝ) {hf : HasUniqueSum f L} :
+    (↑(∑'[L] a, f a) : 𝕜) = tsum (fun a ↦ (f a : 𝕜)) L
+      ((summable_ofReal 𝕜).mpr hf.summable).hasUniqueSum :=
+  ((hasSum_ofReal 𝕜).mpr hf.hasSum).tsum_eq.symm
 
 theorem hasSum_re {f : α → 𝕜} {x : 𝕜} (h : HasSum f x L) : HasSum (fun x => re (f x)) (re x) L :=
   reCLM.hasSum h
@@ -540,10 +544,12 @@ theorem hasSum_re {f : α → 𝕜} {x : 𝕜} (h : HasSum f x L) : HasSum (fun 
 theorem hasSum_im {f : α → 𝕜} {x : 𝕜} (h : HasSum f x L) : HasSum (fun x => im (f x)) (im x) L :=
   imCLM.hasSum h
 
-theorem re_tsum [L.NeBot] {f : α → 𝕜} (h : Summable f L) : re (∑'[L] a, f a) = ∑'[L] a, re (f a) :=
+theorem re_tsum [L.NeBot] {f : α → 𝕜} (h : Summable f L) :
+    re (∑'[L] a, f a) = tsum (fun a ↦ re (f a)) L (hasSum_re 𝕜 h.hasSum).hasUniqueSum :=
   reCLM.map_tsum h
 
-theorem im_tsum [L.NeBot] {f : α → 𝕜} (h : Summable f L) : im (∑'[L] a, f a) = ∑'[L] a, im (f a) :=
+theorem im_tsum [L.NeBot] {f : α → 𝕜} (h : Summable f L) :
+    im (∑'[L] a, f a) = tsum (fun a ↦ im (f a)) L (hasSum_im 𝕜 h.hasSum).hasUniqueSum :=
   imCLM.map_tsum h
 
 variable {𝕜}
@@ -585,8 +591,10 @@ theorem hasSum_conj' {f : α → ℂ} {x : ℂ} : HasSum (fun x => conj (f x)) (
 theorem summable_conj {f : α → ℂ} : (Summable fun x => conj (f x)) ↔ Summable f :=
   RCLike.summable_conj _
 
-theorem conj_tsum (f : α → ℂ) : conj (∑'[L] a, f a) = ∑'[L] a, conj (f a) :=
-  RCLike.conj_tsum _
+theorem conj_tsum [L.NeBot] (f : α → ℂ) {hf : HasUniqueSum f L} :
+    conj (∑'[L] a, f a) = tsum (fun a ↦ conj (f a)) L
+      ((RCLike.summable_conj ℂ).mpr hf.summable).hasUniqueSum :=
+  RCLike.conj_tsum f (hf := hf)
 
 @[simp, norm_cast]
 theorem hasSum_ofReal {f : α → ℝ} {x : ℝ} : HasSum (fun x => (f x : ℂ)) x L ↔ HasSum f x L :=
@@ -597,8 +605,10 @@ theorem summable_ofReal {f : α → ℝ} : (Summable (fun x => (f x : ℂ)) L) �
   RCLike.summable_ofReal _
 
 @[norm_cast]
-theorem ofReal_tsum (f : α → ℝ) : (↑(∑'[L] a, f a) : ℂ) = ∑'[L] a, ↑(f a) :=
-  RCLike.ofReal_tsum _ _
+theorem ofReal_tsum [L.NeBot] (f : α → ℝ) {hf : HasUniqueSum f L} :
+    (↑(∑'[L] a, f a) : ℂ) = tsum (fun a ↦ (f a : ℂ)) L
+      (summable_ofReal.mpr hf.summable).hasUniqueSum :=
+  RCLike.ofReal_tsum ℂ f (hf := hf)
 
 theorem hasSum_re {f : α → ℂ} {x : ℂ} (h : HasSum f x L) : HasSum (fun x => (f x).re) x.re L :=
   RCLike.hasSum_re ℂ h
@@ -606,10 +616,12 @@ theorem hasSum_re {f : α → ℂ} {x : ℂ} (h : HasSum f x L) : HasSum (fun x 
 theorem hasSum_im {f : α → ℂ} {x : ℂ} (h : HasSum f x L) : HasSum (fun x => (f x).im) x.im L :=
   RCLike.hasSum_im ℂ h
 
-theorem re_tsum [L.NeBot] {f : α → ℂ} (h : Summable f L) : (∑'[L] a, f a).re = ∑'[L] a, (f a).re :=
+theorem re_tsum [L.NeBot] {f : α → ℂ} (h : Summable f L) :
+    (∑'[L] a, f a).re = tsum (fun a ↦ (f a).re) L (hasSum_re h.hasSum).hasUniqueSum :=
   RCLike.re_tsum _ h
 
-theorem im_tsum [L.NeBot] {f : α → ℂ} (h : Summable f L) : (∑'[L] a, f a).im = ∑'[L] a, (f a).im :=
+theorem im_tsum [L.NeBot] {f : α → ℂ} (h : Summable f L) :
+    (∑'[L] a, f a).im = tsum (fun a ↦ (f a).im) L (hasSum_im h.hasSum).hasUniqueSum :=
   RCLike.im_tsum _ h
 
 theorem hasSum_iff (f : α → ℂ) (c : ℂ) :

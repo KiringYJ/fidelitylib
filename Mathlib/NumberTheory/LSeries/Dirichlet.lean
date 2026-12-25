@@ -167,8 +167,9 @@ lemma modOne_eq_one {R : Type*} [CommMonoidWithZero R] {χ : DirichletCharacter 
   ext
   rw [χ.level_one, MulChar.one_apply (isUnit_of_subsingleton _), Pi.one_apply]
 
-lemma LSeries_modOne_eq : L ↗χ₁ = L 1 :=
-  congr_arg L modOne_eq_one
+lemma LSeries_modOne_eq {s : ℂ} (h : LSeriesSummable ↗χ₁ s) :
+    L ↗χ₁ s h = L 1 s (modOne_eq_one (χ := χ₁) ▸ h) :=
+  LSeries_congr (fun {n} _ ↦ congrFun (modOne_eq_one (χ := χ₁)) n) s h
 
 /-- The L-series of a Dirichlet character mod `N > 0` does not converge absolutely at `s = 1`. -/
 lemma not_LSeriesSummable_at_one {N : ℕ} (hN : N ≠ 0) (χ : DirichletCharacter ℂ N) :
@@ -216,11 +217,14 @@ open scoped ArithmeticFunction.Moebius in
 /-- The L-series of a Dirichlet character `χ` and of the twist of `μ` by `χ` are multiplicative
 inverses. -/
 lemma LSeries.mul_mu_eq_one {N : ℕ} (χ : DirichletCharacter ℂ N) {s : ℂ}
-    (hs : 1 < s.re) : L ↗χ s * L (↗χ * ↗μ) s = 1 := by
-  rw [← LSeries_convolution' (LSeriesSummable_of_one_lt_re χ hs) <|
-          LSeriesSummable_mul χ <| ArithmeticFunction.LSeriesSummable_moebius_iff.mpr hs,
-    convolution_mul_moebius, LSeries_delta, Pi.one_apply]
-
+    (hs : 1 < s.re) :
+    L ↗χ s (LSeriesSummable_of_one_lt_re χ hs) *
+      L (↗χ * ↗μ) s (LSeriesSummable_mul χ (ArithmeticFunction.LSeriesSummable_moebius_iff.mpr hs))
+        = 1 := by
+  have H := (LSeriesSummable_of_one_lt_re χ hs).LSeriesHasSum.convolution
+    (LSeriesSummable_mul χ (ArithmeticFunction.LSeriesSummable_moebius_iff.mpr hs)).LSeriesHasSum
+  rw [convolution_mul_moebius] at H
+  exact HasSum.unique H (LSeriesHasSum_delta s)
 
 /-!
 ### L-series of Dirichlet characters do not vanish on re s > 1
@@ -228,7 +232,7 @@ lemma LSeries.mul_mu_eq_one {N : ℕ} (χ : DirichletCharacter ℂ N) {s : ℂ}
 
 /-- The L-series of a Dirichlet character does not vanish on the right half-plane `re s > 1`. -/
 lemma LSeries_ne_zero_of_one_lt_re {N : ℕ} (χ : DirichletCharacter ℂ N) {s : ℂ} (hs : 1 < s.re) :
-    L ↗χ s ≠ 0 :=
+    L ↗χ s (LSeriesSummable_of_one_lt_re χ hs) ≠ 0 :=
   fun h ↦ by simpa [h] using LSeries.mul_mu_eq_one χ hs
 
 end DirichletCharacter
@@ -271,7 +275,8 @@ lemma LSeriesHasSum_one {s : ℂ} (hs : 1 < s.re) :
 /-- The L-series of the constant sequence `1` equals the Riemann zeta function on its
 domain of convergence `1 < re s`. -/
 lemma LSeries_one_eq_riemannZeta {s : ℂ} (hs : 1 < s.re) :
-    L 1 s = riemannZeta s (by exact zeta_regular_of_one_lt_re hs) :=
+    L 1 s (LSeriesSummable_one_iff.mpr hs) =
+      riemannZeta s (by exact zeta_regular_of_one_lt_re hs) :=
   (LSeriesHasSum_one hs).LSeries_eq
 
 namespace ArithmeticFunction
@@ -281,9 +286,10 @@ open scoped zeta Moebius
 
 /-- The `LSeries` of the arithmetic function `ζ` is the same as the `LSeries` associated
 to the constant sequence `1`. -/
-lemma LSeries_zeta_eq : L ↗ζ = L 1 := by
-  ext s
-  exact (LSeries_congr const_one_eq_zeta s).symm
+lemma LSeries_zeta_eq {s : ℂ} (hs : 1 < s.re) :
+    L ↗ζ s ((LSeriesSummable_congr s const_one_eq_zeta).mp (LSeriesSummable_one_iff.mpr hs)) =
+      L 1 s (LSeriesSummable_one_iff.mpr hs) :=
+  (LSeries_congr const_one_eq_zeta s (LSeriesSummable_one_iff.mpr hs)).symm
 
 /-- The `LSeries` associated to the arithmetic function `ζ` converges at `s` if and only if
 `re s > 1`. -/
@@ -303,18 +309,24 @@ lemma LSeriesHasSum_zeta {s : ℂ} (hs : 1 < s.re) :
 /-- The L-series of the arithmetic function `ζ` equals the Riemann zeta function on its
 domain of convergence `1 < re s`. -/
 lemma LSeries_zeta_eq_riemannZeta {s : ℂ} (hs : 1 < s.re) :
-    L ↗ζ s = riemannZeta s (by exact zeta_regular_of_one_lt_re hs) :=
+    L ↗ζ s (LSeriesSummable_zeta_iff.mpr hs) =
+      riemannZeta s (by exact zeta_regular_of_one_lt_re hs) :=
   (LSeriesHasSum_zeta hs).LSeries_eq
 
 /-- The L-series of the arithmetic function `ζ` and of the Möbius function are inverses. -/
-lemma LSeries_zeta_mul_Lseries_moebius {s : ℂ} (hs : 1 < s.re) : L ↗ζ s * L ↗μ s = 1 := by
-  rw [← LSeries_convolution' (LSeriesSummable_zeta_iff.mpr hs)
-    (LSeriesSummable_moebius_iff.mpr hs)]
-  simp [← natCoe_apply, ← intCoe_apply, coe_mul, one_eq_delta, LSeries_delta, -zeta_apply]
+lemma LSeries_zeta_mul_Lseries_moebius {s : ℂ} (hs : 1 < s.re) :
+    L ↗ζ s (LSeriesSummable_zeta_iff.mpr hs) * L ↗μ s (LSeriesSummable_moebius_iff.mpr hs) = 1 := by
+  have H := (LSeriesSummable_zeta_iff.mpr hs).LSeriesHasSum.convolution
+    (LSeriesSummable_moebius_iff.mpr hs).LSeriesHasSum
+  have e : ↗ζ ⍟ ↗μ = δ := by
+    simp [← natCoe_apply, ← intCoe_apply, coe_mul, one_eq_delta, -zeta_apply]
+  rw [e] at H
+  exact HasSum.unique H (LSeriesHasSum_delta s)
 
 /-- The L-series of the arithmetic function `ζ` does not vanish on the right half-plane
 `re s > 1`. -/
-lemma LSeries_zeta_ne_zero_of_one_lt_re {s : ℂ} (hs : 1 < s.re) : L ↗ζ s ≠ 0 :=
+lemma LSeries_zeta_ne_zero_of_one_lt_re {s : ℂ} (hs : 1 < s.re) :
+    L ↗ζ s (LSeriesSummable_zeta_iff.mpr hs) ≠ 0 :=
   fun h ↦ by simpa [h, -zeta_apply] using LSeries_zeta_mul_Lseries_moebius hs
 
 end ArithmeticFunction
@@ -323,13 +335,15 @@ open ArithmeticFunction
 
 open scoped Moebius in -- access notation `μ`
 /-- The L-series of the constant sequence `1` and of the Möbius function are inverses. -/
-lemma LSeries_one_mul_Lseries_moebius {s : ℂ} (hs : 1 < s.re) : L 1 s * L ↗μ s = 1 :=
-  LSeries_zeta_eq ▸ LSeries_zeta_mul_Lseries_moebius hs
+lemma LSeries_one_mul_Lseries_moebius {s : ℂ} (hs : 1 < s.re) :
+    L 1 s (LSeriesSummable_one_iff.mpr hs) * L ↗μ s (LSeriesSummable_moebius_iff.mpr hs) = 1 :=
+  LSeries_zeta_eq hs ▸ LSeries_zeta_mul_Lseries_moebius hs
 
 /-- The L-series of the constant sequence `1` does not vanish on the right half-plane
 `re s > 1`. -/
-lemma LSeries_one_ne_zero_of_one_lt_re {s : ℂ} (hs : 1 < s.re) : L 1 s ≠ 0 :=
-  LSeries_zeta_eq ▸ LSeries_zeta_ne_zero_of_one_lt_re hs
+lemma LSeries_one_ne_zero_of_one_lt_re {s : ℂ} (hs : 1 < s.re) :
+    L 1 s (LSeriesSummable_one_iff.mpr hs) ≠ 0 :=
+  LSeries_zeta_eq hs ▸ LSeries_zeta_ne_zero_of_one_lt_re hs
 
 /-- The Riemann Zeta Function does not vanish on the half-plane `re s > 1`. -/
 lemma riemannZeta_ne_zero_of_one_lt_re {s : ℂ} (hs : 1 < s.re) :
@@ -415,21 +429,24 @@ lemma LSeriesSummable_twist_vonMangoldt {N : ℕ} (χ : DirichletCharacter ℂ N
     LSeriesSummable (↗χ * ↗Λ) s :=
   LSeriesSummable_mul χ <| LSeriesSummable_vonMangoldt hs
 
-/-- The L-series of the twist of the von Mangoldt function `Λ` by a Dirichlet character `χ` at `s`
-equals the negative logarithmic derivative of the L-series of `χ` when `re s > 1`. -/
+lemma abscissaOfAbsConv_lt_re {N : ℕ} (χ : DirichletCharacter ℂ N) {s : ℂ}
+    (hs : 1 < s.re) : abscissaOfAbsConv ↗χ < s.re :=
+  (LSeries.abscissaOfAbsConv_le_of_le_const ⟨1, fun _ _ ↦ χ.norm_le_one _⟩).trans_lt
+    (by exact_mod_cast hs)
+
+/-- The twist of the von Mangoldt function gives the logarithmic derivative, expressed
+through the logarithmically weighted series. -/
 lemma LSeries_twist_vonMangoldt_eq {N : ℕ} (χ : DirichletCharacter ℂ N) {s : ℂ} (hs : 1 < s.re) :
-    L (↗χ * ↗Λ) s = Checked.div (-deriv (L ↗χ) s) (L ↗χ s)
-      (LSeries_ne_zero_of_one_lt_re χ hs).isUnit := by
-  rcases eq_or_ne N 0 with rfl | hN
-  · simp [modZero_eq_delta, delta_mul_eq_smul_delta, LSeries_delta, Pi.one_def, deriv_const]
-  -- now `N ≠ 0`
-  have hχ : LSeriesSummable ↗χ s := (LSeriesSummable_iff hN χ).mpr hs
-  have hs' : abscissaOfAbsConv ↗χ < s.re := by
-    rwa [absicssaOfAbsConv_eq_one hN, ← EReal.coe_one, EReal.coe_lt_coe_iff]
-  have hΛ : LSeriesSummable (↗χ * ↗Λ) s := LSeriesSummable_twist_vonMangoldt χ hs
-  rw [eq_div_iff, ← LSeries_convolution' hΛ hχ,
-    convolution_twist_vonMangoldt, LSeries_deriv hs', neg_neg]
-  exact LSeries_congr (fun _ ↦ by simp [mul_comm, logMul]) s
+    L (↗χ * ↗Λ) s (LSeriesSummable_twist_vonMangoldt χ hs) =
+      Checked.div (L (logMul ↗χ) s (LSeriesSummable_logMul_of_lt_re (abscissaOfAbsConv_lt_re χ hs)))
+        (L ↗χ s (LSeriesSummable_of_one_lt_re χ hs))
+        (LSeries_ne_zero_of_one_lt_re χ hs).isUnit := by
+  have H := (LSeriesSummable_twist_vonMangoldt χ hs).LSeriesHasSum.convolution
+    (LSeriesSummable_of_one_lt_re χ hs).LSeriesHasSum
+  rw [convolution_twist_vonMangoldt] at H
+  apply (eq_div_iff).mpr
+  exact ((LSeriesHasSum_congr _ _ (f := ↗χ * ↗Complex.log) (g := logMul ↗χ)
+    (fun _ ↦ by simp [mul_comm, logMul])).mp H).LSeries_eq.symm
 
 end DirichletCharacter
 
@@ -439,47 +456,45 @@ open DirichletCharacter in
 /-- The L-series of the von Mangoldt function `Λ` equals the negative logarithmic derivative
 of the L-series of the constant sequence `1` on its domain of convergence `re s > 1`. -/
 lemma LSeries_vonMangoldt_eq {s : ℂ} (hs : 1 < s.re) :
-    L ↗Λ s = Checked.div (-deriv (L 1) s) (L 1 s) (LSeries_one_ne_zero_of_one_lt_re hs).isUnit := by
+    L ↗Λ s (LSeriesSummable_vonMangoldt hs) =
+      Checked.div (L (logMul 1) s (LSeriesSummable_logMul_of_lt_re
+        (by rw [abscissaOfAbsConv_one]; exact_mod_cast hs)))
+        (L 1 s (LSeriesSummable_one_iff.mpr hs))
+        (LSeries_one_ne_zero_of_one_lt_re hs).isUnit := by
+  have H := (LSeriesSummable_vonMangoldt hs).LSeriesHasSum.convolution
+    (LSeriesSummable_one_iff.mpr hs).LSeriesHasSum
+  rw [convolution_vonMangoldt_const_one] at H
   apply (eq_div_iff).mpr
-  have h := (eq_div_iff.mp (LSeries_twist_vonMangoldt_eq χ₁ hs))
-  have h₁ : L (↗χ₁ * ↗Λ) s = L ↗Λ s :=
-    LSeries_congr (fun _ ↦ by simp [Subsingleton.eq_one (α := ZMod 1)]) s
-  rwa [h₁, LSeries_modOne_eq] at h
+  exact ((LSeriesHasSum_congr _ _ (f := ↗Complex.log) (g := logMul 1)
+    (fun _ ↦ by simp [logMul])).mp H).LSeries_eq.symm
 
 open Filter in
 open scoped Topology in
 /-- The L-series of the von Mangoldt function `Λ` equals the negative logarithmic derivative
 of the Riemann zeta function on its domain of convergence `re s > 1`. -/
 lemma LSeries_vonMangoldt_eq_deriv_riemannZeta_div {s : ℂ} (hs : 1 < s.re) :
-    L ↗Λ s = Checked.div
+    L ↗Λ s (LSeriesSummable_vonMangoldt hs) = Checked.div
       (-deriv (fun z : {z : ℂ // z ≠ 1} ↦ riemannZeta z z.2)
         ⟨s, by exact zeta_regular_of_one_lt_re hs⟩ Subtype.val)
       (riemannZeta s (by exact zeta_regular_of_one_lt_re hs))
       (riemannZeta_ne_zero_of_one_lt_re hs).isUnit := by
   let D := {z : ℂ // z ≠ 1}
   let x : D := ⟨s, zeta_regular_of_one_lt_re hs⟩
-  let f (z : D) := L 1 z
   let g (z : D) := riemannZeta z z.2
   have habs : abscissaOfAbsConv (1 : ℕ → ℂ) < s.re := by
     simpa only [abscissaOfAbsConv_one, ← EReal.coe_one, EReal.coe_lt_coe_iff] using hs
-  have hd := (LSeries_hasDerivAt habs).differentiableAt.hasDerivAt
-  have hf : HasDerivAt f (deriv (L 1) s) x Subtype.val :=
-    hasDerivAt_iff_hasFDerivAt.mpr <| hd.hasFDerivAt.comp_tendsto Subtype.val
-      ((continuous_subtype_val.tendsto x).prodMap (tendsto_pure_pure Subtype.val x))
-  have he : g =ᶠ[𝓝 x] f := by
+  have hg : HasDerivAt g (-L (logMul 1) s (LSeriesSummable_logMul_of_lt_re habs)) x
+      Subtype.val := by
+    apply LSeries_hasDerivAt_subtype (s := x) habs
     filter_upwards [((continuous_re.comp continuous_subtype_val).tendsto x).eventually
       (eventually_gt_nhds hs)] with z hz
-    exact (LSeries_one_eq_riemannZeta hz).symm
-  have hg : HasDerivAt g (deriv (L 1) s) x Subtype.val := by
-    refine hasDerivAt_iff_hasFDerivAt.mpr <| HasFDerivAt.of_isLittleO ?_
-    refine hf.hasFDerivAt.isLittleO.congr' ?_ EventuallyEq.rfl
-    filter_upwards [he] with z hz
-    rw [hz, he.eq_of_nhds]
+    exact LSeriesHasSum_one hz
   have hD : Topology.IsOpenEmbedding (Subtype.val : D → ℂ) :=
     (isOpen_compl_singleton (x := (1 : ℂ))).isOpenEmbedding_subtypeVal
   apply (eq_div_iff).mpr
-  change L ↗Λ s * g x = -deriv g x Subtype.val
-  rw [hg.deriv hD, show g x = L 1 s from (LSeries_one_eq_riemannZeta hs).symm]
+  change L ↗Λ s (LSeriesSummable_vonMangoldt hs) * g x = -deriv g x Subtype.val
+  rw [hg.deriv hD, neg_neg, show g x = L 1 s (LSeriesSummable_one_iff.mpr hs) from
+    (LSeries_one_eq_riemannZeta hs).symm]
   exact eq_div_iff.mp (LSeries_vonMangoldt_eq hs)
 
 end ArithmeticFunction

@@ -19,8 +19,7 @@ More precisely, for a real number $m$, Liouville's constant is
 $$
 \sum_{i=0}^\infty\frac{1}{m^{i!}}.
 $$
-The series converges only for $1 < m$. However, there is no restriction on $m$, since,
-if the series does not converge, then the sum of the series is defined to be zero.
+The series converges exactly when $1 < |m|$.
 
 We prove that, for $m \in \mathbb{N}$ satisfying $2 \le m$, Liouville's constant associated to $m$
 is a transcendental number. Classically, the Liouville number for $m = 2$ is the one called
@@ -45,10 +44,10 @@ open Real Finset
 $$
 \sum_{i=0}^\infty\frac{1}{m^{i!}}.
 $$
-The base `m` is nonzero. The series converges for `1 < m`. If the series does not converge,
-its sum is defined to be zero.
+The series converges exactly for bases with absolute value greater than one.
 -/
-def liouvilleNumber (m : ℝ) {hm : IsUnit m} : ℝ :=
+def liouvilleNumber (m : ℝ) {hm : IsUnit m}
+    (h : Summable (fun i : ℕ ↦ 1 / m ^ i !)) : ℝ :=
   ∑' i : ℕ, 1 / m ^ i !
 
 namespace LiouvilleNumber
@@ -68,7 +67,8 @@ $$
 \sum_{i=k+1}^\infty\frac{1}{m^{i!}}.
 $$
 -/
-def remainder (m : ℝ) {hm : IsUnit m} (k : ℕ) : ℝ :=
+def remainder (m : ℝ) {hm : IsUnit m} (k : ℕ)
+    (h : Summable (fun i : ℕ ↦ 1 / m ^ (i + (k + 1))!)) : ℝ :=
   ∑' i, 1 / m ^ (i + (k + 1))!
 
 /-!
@@ -79,12 +79,27 @@ We start with simple observations.
 protected theorem summable {m : ℝ} (hm : 1 < m) : Summable fun i : ℕ => 1 / m ^ i ! :=
   summable_one_div_pow_of_le hm Nat.self_le_factorial
 
+theorem summable_iff {m : ℝ} (hm : IsUnit m) :
+    Summable (fun i : ℕ ↦ 1 / m ^ i !) ↔ 1 < |m| := by
+  constructor
+  · intro h
+    by_contra! hle
+    obtain ⟨n, hn⟩ := (h.tendsto_atTop_zero.norm.eventually
+      (gt_mem_nhds (by simp : ‖(0 : ℝ)‖ < 1))).exists
+    simp only [norm_div, norm_pow, norm_one, Real.norm_eq_abs] at hn
+    exact hn.not_ge ((le_div_iff₀ (pow_pos (abs_pos.mpr hm.ne_zero) _)).mpr
+      (by rw [one_mul]; exact pow_le_one₀ (abs_nonneg _) hle))
+  · intro h
+    apply Summable.of_norm
+    simpa only [norm_div, norm_pow, norm_one, Real.norm_eq_abs] using!
+      LiouvilleNumber.summable h
+
 theorem remainder_summable {m : ℝ} (hm : 1 < m) (k : ℕ) :
     Summable fun i : ℕ => 1 / m ^ (i + (k + 1))! := by
   convert! (summable_nat_add_iff (k + 1)).2 (LiouvilleNumber.summable hm)
 
 theorem remainder_pos {m : ℝ} (hm : 1 < m) (k : ℕ) :
-    0 < remainder m (hm := (zero_lt_one.trans hm).ne'.isUnit) k :=
+    0 < remainder m (hm := (zero_lt_one.trans hm).ne'.isUnit) k (remainder_summable hm k) :=
   (remainder_summable hm k).tsum_pos (fun _ => by positivity) 0 (by positivity)
 
 theorem partialSum_succ (m : ℝ) {hm : IsUnit m} (n : ℕ) :
@@ -94,7 +109,8 @@ theorem partialSum_succ (m : ℝ) {hm : IsUnit m} (n : ℕ) :
 /-- Split the sum defining a Liouville number into the first `k` terms and the rest. -/
 theorem partialSum_add_remainder {m : ℝ} (hm : 1 < m) (k : ℕ) :
     letI hm' := (zero_lt_one.trans hm).ne'.isUnit
-    partialSum m (hm := hm') k + remainder m (hm := hm') k = liouvilleNumber m (hm := hm') :=
+    partialSum m (hm := hm') k + remainder m (hm := hm') k (remainder_summable hm k) =
+      liouvilleNumber m (hm := hm') (LiouvilleNumber.summable hm) :=
   (LiouvilleNumber.summable hm).sum_add_tsum_nat_add _
 
 /-! We now prove two useful inequalities, before collecting everything together. -/
@@ -106,34 +122,24 @@ more useful for the proof. -/
 theorem remainder_lt' (n : ℕ) {m : ℝ} (m1 : 1 < m) :
     letI hm := (zero_lt_one.trans m1).ne'.isUnit
     letI hi := (sub_pos.mpr ((div_lt_one (zero_lt_one.trans m1)).mpr m1)).ne'.isUnit
-    remainder m (hm := hm) n < Checked.inv (1 - 1 / m) hi * (1 / m ^ (n + 1)!) :=
+    remainder m (hm := hm) n (remainder_summable m1 n) <
+      Checked.inv (1 - 1 / m) hi * (1 / m ^ (n + 1)!) :=
   -- two useful inequalities
   have m0 : 0 < m := zero_lt_one.trans m1
   have mi : 1 / m < 1 := (div_lt_one m0).mpr m1
   have hi : IsUnit (1 - 1 / m) := (sub_pos.mpr mi).ne'.isUnit
-  -- to show the strict inequality between these series, we prove that:
-  calc
-    (∑' i, 1 / m ^ (i + (n + 1))!) < ∑' i, 1 / m ^ (i + (n + 1)!) :=
-        -- 1. the second series dominates the first
-        Summable.tsum_lt_tsum (fun b => one_div_pow_le_one_div_pow_of_le m1.le
-          (b.add_factorial_succ_le_factorial_add_succ n))
-        -- 2. the term with index `i = 2` of the first series is strictly smaller than
-        -- the corresponding term of the second series
-        (one_div_pow_strictAnti m1 (n.add_factorial_succ_lt_factorial_add_succ (i := 2) le_rfl))
-        -- 3. the first series is summable
-        (remainder_summable m1 n)
-        -- 4. the second series is summable, since its terms grow quickly
-        (summable_one_div_pow_of_le m1 fun _ => le_self_add)
-    -- split the sum in the exponent and massage
-    _ = ∑' i : ℕ, (1 / m) ^ i * (1 / m ^ (n + 1)!) := by
-      congr 1
-      funext i
-      rw [div_pow₀, one_pow, div_mul_div_comm₀, one_mul]
-      simp only [pow_add]
-    -- factor the constant `(1 / m ^ (n + 1)!)` out of the series
-    _ = (∑' i, (1 / m) ^ i) * (1 / m ^ (n + 1)!) := tsum_mul_right
-    -- the series is the geometric series
-    _ = (1 - 1 / m)⁻¹ * (1 / m ^ (n + 1)!) := by rw [tsum_geometric_of_lt_one (by positivity) mi]
+  have hgeo : HasSum (fun i : ℕ ↦ 1 / m ^ (i + (n + 1)!))
+      (Checked.inv (1 - 1 / m) hi * (1 / m ^ (n + 1)!)) := by
+    refine ((hasSum_geometric_of_lt_one (by positivity) mi).mul_right
+      (1 / m ^ (n + 1)!)).congr_fun fun i ↦ ?_
+    rw [div_pow₀, one_pow, div_mul_div_comm₀, one_mul]
+    simp only [pow_add]
+  hasSum_lt (i := 2)
+    (f := fun i : ℕ ↦ 1 / m ^ (i + (n + 1))!)
+    (g := fun i : ℕ ↦ 1 / m ^ (i + (n + 1)!))
+    (fun b ↦ one_div_pow_le_one_div_pow_of_le m1.le (b.add_factorial_succ_le_factorial_add_succ n))
+    (one_div_pow_strictAnti m1 (n.add_factorial_succ_lt_factorial_add_succ (i := 2) le_rfl))
+    (remainder_summable m1 n).hasSum hgeo
 
 theorem aux_calc (n : ℕ) {m : ℝ} (hm : 2 ≤ m) :
     letI hpos : 0 < m := (zero_lt_two : (0 : ℝ) < 2).trans_le hm
@@ -161,7 +167,8 @@ theorem aux_calc (n : ℕ) {m : ℝ} (hm : 2 ≤ m) :
 weaker than the estimate `LiouvilleNumber.remainder_lt'` above. However, this estimate is
 more useful for the proof. -/
 theorem remainder_lt (n : ℕ) {m : ℝ} (m2 : 2 ≤ m) :
-    remainder m (hm := (zero_lt_two.trans_le m2).ne'.isUnit) n < 1 / (m ^ n !) ^ n :=
+    remainder m (hm := (zero_lt_two.trans_le m2).ne'.isUnit) n
+      (remainder_summable (one_lt_two.trans_le m2) n) < 1 / (m ^ n !) ^ n :=
   (remainder_lt' n <| one_lt_two.trans_le m2).trans_le (aux_calc _ m2)
 
 /-! Starting from here, we specialize to the case in which `m` is a natural number. -/
@@ -191,7 +198,8 @@ open LiouvilleNumber
 
 theorem liouville_liouvilleNumber {m : ℕ} (hm : 2 ≤ m) :
     Liouville (liouvilleNumber m (hm := (Nat.cast_pos.mpr (zero_lt_two.trans_le hm) :
-      (0 : ℝ) < m).ne'.isUnit)) := by
+      (0 : ℝ) < m).ne'.isUnit) (LiouvilleNumber.summable
+        (by exact_mod_cast (show 1 < m from hm) : (1 : ℝ) < m))) := by
   -- two useful inequalities
   have mZ1 : 1 < (m : ℤ) := by norm_cast
   have m1 : 1 < (m : ℝ) := by norm_cast
@@ -208,5 +216,6 @@ theorem liouville_liouvilleNumber {m : ℕ} (hm : 2 ≤ m) :
 
 theorem transcendental_liouvilleNumber {m : ℕ} (hm : 2 ≤ m) :
     Transcendental ℤ (liouvilleNumber m (hm := (Nat.cast_pos.mpr (zero_lt_two.trans_le hm) :
-      (0 : ℝ) < m).ne'.isUnit)) :=
+      (0 : ℝ) < m).ne'.isUnit) (LiouvilleNumber.summable
+        (by exact_mod_cast (show 1 < m from hm) : (1 : ℝ) < m))) :=
   (liouville_liouvilleNumber hm).transcendental

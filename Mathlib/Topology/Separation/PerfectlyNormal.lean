@@ -50,7 +50,7 @@ theorem perfectlyNormalSpace_iff_forall_isClosed_preimage_zero :
     -- consider the infinite sum of `f n x * (1 / 2 / 2 ^ n)`, which is uniformly convergent and
     -- thus continuous because it is dominated by a geometric series
     let h : C(X, ℝ) :=
-      { toFun x := ∑' n, f n x * w n
+      { toFun x := tsum (fun n => f n x * w n) _ (hsx x).hasUniqueSum
         continuous_toFun :=
           continuous_tsum (fun n => by fun_prop) hsw fun n x => hsb x n }
     refine ⟨h, ?_, fun x => ⟨?_, ?_⟩⟩
@@ -66,9 +66,9 @@ theorem perfectlyNormalSpace_iff_forall_isClosed_preimage_zero :
         0 < w i := hw i
         _ = f i x * w i := by simp [hfu i hi]
         _ ≤ _ := (hsx x).le_tsum i fun j _ => mul_nonneg (hfr j x).1 (hw j).le
-    · exact tsum_nonneg fun n => mul_nonneg (hfr n x).1 (hw n).le
+    · exact (hsx x).hasSum.nonneg fun n => mul_nonneg (hfr n x).1 (hw n).le
     · calc
-      h x = ∑' n, f n x * w n := rfl
+      h x = tsum (fun n => f n x * w n) _ (hsx x).hasUniqueSum := rfl
       _ ≤ ∑' n, w n :=
         (hsx x).tsum_le_tsum (fun n => mul_le_of_le_one_left (hw n).le (hfr n x).2) hsw
       _ = 1 := tsum_geometric_two' 1

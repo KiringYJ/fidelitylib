@@ -38,25 +38,26 @@ theorem cauchySeq_of_summable_dist (h : Summable fun n ↦ dist (f n) (f n.succ)
 
 theorem dist_le_tsum_of_dist_le_of_tendsto (d : ℕ → ℝ) (hf : ∀ n, dist (f n) (f n.succ) ≤ d n)
     (hd : Summable d) {a : α} (ha : Tendsto f atTop (𝓝 a)) (n : ℕ) :
-    dist (f n) a ≤ ∑' m, d (n + m) := by
+    dist (f n) a ≤ tsum _ _ (hd.comp_injective (add_right_injective n)).hasUniqueSum := by
   refine le_of_tendsto (tendsto_const_nhds.dist ha) (eventually_atTop.2 ⟨n, fun m hnm ↦ ?_⟩)
   refine le_trans (dist_le_Ico_sum_of_dist_le hnm fun _ _ ↦ hf _) ?_
   rw [sum_Ico_eq_sum_range]
-  refine Summable.sum_le_tsum (range _) (fun _ _ ↦ le_trans dist_nonneg (hf _)) ?_
-  exact hd.comp_injective (add_right_injective n)
+  exact Summable.sum_le_tsum (range _) (fun _ _ ↦ le_trans dist_nonneg (hf _))
+    (hd.comp_injective (add_right_injective n))
 
 theorem dist_le_tsum_of_dist_le_of_tendsto₀ (d : ℕ → ℝ) (hf : ∀ n, dist (f n) (f n.succ) ≤ d n)
     (hd : Summable d) (ha : Tendsto f atTop (𝓝 a)) : dist (f 0) a ≤ tsum d := by
-  simpa only [zero_add] using dist_le_tsum_of_dist_le_of_tendsto d hf hd ha 0
+  refine (dist_le_tsum_of_dist_le_of_tendsto d hf hd ha 0).trans_eq ?_
+  exact tsum_congr fun i ↦ congrArg d (zero_add i)
 
 theorem dist_le_tsum_dist_of_tendsto (h : Summable fun n ↦ dist (f n) (f n.succ))
-    (ha : Tendsto f atTop (𝓝 a)) (n) : dist (f n) a ≤ ∑' m, dist (f (n + m)) (f (n + m).succ) :=
-  show dist (f n) a ≤ ∑' m, (fun x ↦ dist (f x) (f x.succ)) (n + m) from
-    dist_le_tsum_of_dist_le_of_tendsto (fun n ↦ dist (f n) (f n.succ)) (fun _ ↦ le_rfl) h ha n
+    (ha : Tendsto f atTop (𝓝 a)) (n) :
+    dist (f n) a ≤ tsum _ _ (h.comp_injective (add_right_injective n)).hasUniqueSum :=
+  dist_le_tsum_of_dist_le_of_tendsto (fun n ↦ dist (f n) (f n.succ)) (fun _ ↦ le_rfl) h ha n
 
 theorem dist_le_tsum_dist_of_tendsto₀ (h : Summable fun n ↦ dist (f n) (f n.succ))
     (ha : Tendsto f atTop (𝓝 a)) : dist (f 0) a ≤ ∑' n, dist (f n) (f n.succ) := by
-  simpa only [zero_add] using dist_le_tsum_dist_of_tendsto h ha 0
+  exact dist_le_tsum_of_dist_le_of_tendsto₀ _ (fun _ ↦ le_rfl) h ha
 
 section summable
 
@@ -70,17 +71,28 @@ theorem summable_iff_not_tendsto_nat_atTop_of_nonneg {f : ℕ → ℝ} (hf : ∀
   rw [← not_iff_not, Classical.not_not, not_summable_iff_tendsto_nat_atTop_of_nonneg hf]
 
 theorem summable_sigma_of_nonneg {α} {β : α → Type*} {f : (Σ x, β x) → ℝ} (hf : ∀ x, 0 ≤ f x) :
-    Summable f ↔ (∀ x, Summable fun y => f ⟨x, y⟩) ∧ Summable fun x => ∑' y, f ⟨x, y⟩ := by
-  lift f to (Σ x, β x) → ℝ≥0 using hf
-  simpa using mod_cast NNReal.summable_sigma
+    Summable f ↔ ∃ h : ∀ x, Summable fun y => f ⟨x, y⟩,
+      Summable fun x => tsum _ _ (h x).hasUniqueSum := by
+  constructor
+  · exact fun h ↦ ⟨h.sigma_factor, h.sigma⟩
+  · rintro ⟨h₁, h₂⟩
+    let g : (Σ x, β x) → ℝ≥0 := fun i ↦ ⟨f i, hf i⟩
+    have h (x : α) : Summable fun y ↦ g ⟨x, y⟩ :=
+      NNReal.summable_coe.mp (h₁ x)
+    apply (NNReal.summable_mk hf).mp
+    refine (NNReal.summable_sigma (f := g)).mpr ⟨h, NNReal.summable_coe.mp ?_⟩
+    simp only [NNReal.coe_tsum (h _)]
+    exact h₂
 
 lemma summable_partition {α β : Type*} {f : β → ℝ} (hf : 0 ≤ f) {s : α → Set β}
     (hs : ∀ i, ∃! j, i ∈ s j) : Summable f ↔
-      (∀ j, Summable fun i : s j ↦ f i) ∧ Summable fun j ↦ ∑' i : s j, f i := by
-  simpa only [← (Set.sigmaEquiv s hs).summable_iff] using! summable_sigma_of_nonneg (fun _ ↦ hf _)
+      ∃ h : ∀ j, Summable fun i : s j ↦ f i,
+        Summable fun j ↦ tsum _ _ (h j).hasUniqueSum :=
+  (Set.sigmaEquiv s hs).summable_iff.symm.trans <| summable_sigma_of_nonneg fun _ ↦ hf _
 
 theorem summable_prod_of_nonneg {α β} {f : (α × β) → ℝ} (hf : 0 ≤ f) :
-    Summable f ↔ (∀ x, Summable fun y ↦ f (x, y)) ∧ Summable fun x ↦ ∑' y, f (x, y) :=
+    Summable f ↔ ∃ h : ∀ x, Summable fun y ↦ f (x, y),
+      Summable fun x ↦ tsum _ _ (h x).hasUniqueSum :=
   (Equiv.sigmaEquivProd _ _).summable_iff.symm.trans <| summable_sigma_of_nonneg fun _ ↦ hf _
 
 theorem summable_of_sum_le {ι : Type*} {f : ι → ℝ} {c : ℝ} (hf : 0 ≤ f)
@@ -95,18 +107,21 @@ theorem summable_of_sum_range_le {f : ℕ → ℝ} {c : ℝ} (hf : ∀ n, 0 ≤ 
   exact lt_irrefl _ (hn.trans_le (h n))
 
 theorem Real.tsum_le_of_sum_le {ι : Type*} {f : ι → ℝ} {c : ℝ} (hf : 0 ≤ f)
-    (h : ∀ u : Finset ι, ∑ x ∈ u, f x ≤ c) : ∑' x, f x ≤ c :=
+    (h : ∀ u : Finset ι, ∑ x ∈ u, f x ≤ c) :
+    tsum f _ (summable_of_sum_le hf h).hasUniqueSum ≤ c :=
   (summable_of_sum_le hf h).tsum_le_of_sum_le h
 
 theorem Real.tsum_le_of_sum_range_le {f : ℕ → ℝ} {c : ℝ} (hf : ∀ n, 0 ≤ f n)
-    (h : ∀ n, ∑ i ∈ Finset.range n, f i ≤ c) : ∑' n, f n ≤ c :=
+    (h : ∀ n, ∑ i ∈ Finset.range n, f i ≤ c) :
+    tsum f _ (summable_of_sum_range_le hf h).hasUniqueSum ≤ c :=
   (summable_of_sum_range_le hf h).tsum_le_of_sum_range_le h
 
 /-- If a sequence `f` with non-negative terms is dominated by a sequence `g` with summable
 series and at least one term of `f` is strictly smaller than the corresponding term in `g`,
 then the series of `f` is strictly smaller than the series of `g`. -/
 protected theorem Summable.tsum_lt_tsum_of_nonneg {i : ℕ} {f g : ℕ → ℝ} (h0 : ∀ b : ℕ, 0 ≤ f b)
-    (h : ∀ b : ℕ, f b ≤ g b) (hi : f i < g i) (hg : Summable g) : ∑' n, f n < ∑' n, g n :=
+    (h : ∀ b : ℕ, f b ≤ g b) (hi : f i < g i) (hg : Summable g) :
+    tsum f _ (Summable.of_nonneg_of_le h0 h hg).hasUniqueSum < ∑' n, g n :=
   Summable.tsum_lt_tsum h hi (.of_nonneg_of_le h0 h hg) hg
 
 end summable

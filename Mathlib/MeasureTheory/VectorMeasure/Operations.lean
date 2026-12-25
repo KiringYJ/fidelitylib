@@ -47,8 +47,7 @@ def toSignedMeasure (μ : Measure α) [hμ : IsFiniteMeasure μ] : SignedMeasure
   not_measurable' _ hi := ite_eq_right hi
   m_iUnion' f hf₁ hf₂ := by
     simp only [*, MeasurableSet.iUnion hf₁, ite_true, measure_iUnion hf₂ hf₁, measureReal_def]
-    rw [ENNReal.tsum_toReal_eq]
-    exacts [(summable_measure_toReal hf₁ hf₂).hasSum, fun _ ↦ measure_ne_top _ _]
+    exact ENNReal.hasSum_toReal (by rw [← measure_iUnion hf₂ hf₁]; exact measure_ne_top _ _)
 
 open scoped Classical in
 @[simp]

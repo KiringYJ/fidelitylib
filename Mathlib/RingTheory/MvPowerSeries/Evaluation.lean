@@ -274,6 +274,7 @@ theorem hasSum_eval₂ (hφ : Continuous φ) (ha : HasEval a) (f : MvPowerSeries
   · rw [coe_eval₂Hom]; exact continuous_eval₂ hφ ha
 
 theorem eval₂_eq_tsum (hφ : Continuous φ) (ha : HasEval a) (f : MvPowerSeries σ R) :
+    have := hasSum_eval₂ hφ ha f
     MvPowerSeries.eval₂ φ a f =
       ∑' (d : σ →₀ ℕ), φ (coeff d f) * (d.prod fun s e => (a s) ^ e) :=
   (hasSum_eval₂ hφ ha f).tsum_eq.symm
@@ -339,6 +340,7 @@ theorem hasSum_aeval (ha : HasEval a) (f : MvPowerSeries σ R) :
   exact hasSum_eval₂ (continuous_algebraMap R S) ha f
 
 theorem aeval_eq_sum (ha : HasEval a) (f : MvPowerSeries σ R) :
+    have := hasSum_aeval ha f
     MvPowerSeries.aeval ha f =
       tsum (fun (d : σ →₀ ℕ) ↦ (coeff d f) • (d.prod fun s e => (a s) ^ e)) :=
   (hasSum_aeval ha f).tsum_eq.symm

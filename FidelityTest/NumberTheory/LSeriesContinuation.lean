@@ -13,6 +13,30 @@ open TopologicalSpace Set MeromorphicSection DirichletCharacter
 
 noncomputable section
 
+-- Agreement is defined on the exact convergence domain, even at boundary points.
+example {f : ℕ → ℂ} {s : ℂ} (h : LSeriesSummable f s) :
+    LSeriesHasSum f s (LSeries f s h) :=
+  h.LSeriesHasSum
+
+example {f : ℕ → ℂ} {s a : ℂ} (h : LSeriesHasSum f s a) :
+    LSeries f s h.LSeriesSummable = a :=
+  h.LSeries_eq
+
+-- At the pole no complex value can be the sum of the series.
+example (a : ℂ) : ¬ LSeriesHasSum 1 1 a := fun h ↦
+  (lt_irrefl (1 : ℝ)) (by simpa using LSeriesSummable_one_iff.mp h.LSeriesSummable)
+
+/--
+error: Type mismatch
+  LSeries 1 1
+has type
+  LSeriesSummable 1 1 → ℂ
+but is expected to have type
+  ℂ
+-/
+#guard_msgs in
+example : ℂ := LSeries 1 1
+
 private abbrev H := riemannZetaSeriesDomain
 private abbrev plane : Opens ℂ := ⊤
 private abbrev pole : plane := ⟨1, trivial⟩

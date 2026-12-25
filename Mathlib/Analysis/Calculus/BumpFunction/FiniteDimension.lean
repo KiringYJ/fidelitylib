@@ -163,7 +163,7 @@ theorem IsOpen.exists_contDiff_support_eq {n : ℕ∞} {s : Set E} (hs : IsOpen 
     refine .of_nnnorm_bounded δc.summable fun n => ?_
     rw [← NNReal.coe_le_coe, coe_nnnorm]
     simpa only [norm_iteratedFDeriv_zero] using! hr n 0 zero_le x
-  refine ⟨fun x => ∑' n, (r n • g n) x, ?_, ?_, ?_⟩
+  refine ⟨fun x => tsum _ _ (S x).hasUniqueSum, ?_, ?_, ?_⟩
   · apply Subset.antisymm
     · intro x hx
       simp only [Pi.smul_apply, smul_eq_mul, mem_support, Ne] at hx

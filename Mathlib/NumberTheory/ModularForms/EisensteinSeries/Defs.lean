@@ -248,35 +248,53 @@ end eisSummand
 
 variable (a)
 
-/-- An Eisenstein series of weight `k` and level `Γ(N)`, with congruence condition `a`. -/
-def _root_.eisensteinSeries (k : ℤ) (z : ℍ) : ℂ :=
-  ∑' x : gammaSet N 1 a, eisSummand k x z (fun _ ↦ gammaSet_ne_zero x one_ne_zero)
+/-- Absolute convergence at a point, including cases where the congruence class is empty. -/
+def SummableAt (k : ℤ) (z : ℍ) : Prop :=
+  Summable (fun x : gammaSet N 1 a ↦ eisSummand k x z (fun _ ↦ gammaSet_ne_zero x one_ne_zero))
 
-lemma eisensteinSeries_slash_apply (k : ℤ) (γ : SL(2, ℤ)) :
-    eisensteinSeries a k ∣[k] γ = eisensteinSeries (a ᵥ* γ) k := by
-  ext1 z
+/-- An Eisenstein series of weight `k` and level `Γ(N)`, with congruence condition `a`. -/
+def _root_.eisensteinSeries (k : ℤ) (z : ℍ) (h : SummableAt a k z) : ℂ :=
+  tsum (fun x : gammaSet N 1 a ↦ eisSummand k x z (fun _ ↦ gammaSet_ne_zero x one_ne_zero))
+    (.unconditional _) (Summable.hasUniqueSum h)
+
+lemma hasSum_eisensteinSeries (k : ℤ) (z : ℍ) (h : SummableAt a k z) :
+    HasSum (fun x : gammaSet N 1 a ↦ eisSummand k x z (fun _ ↦ gammaSet_ne_zero x one_ne_zero))
+      (eisensteinSeries a k z h) :=
+  Summable.hasSum h
+
+/-- Transformation of the defining series under the slash action. -/
+lemma hasSum_slash (k : ℤ) (γ : SL(2, ℤ)) (h : ∀ z, SummableAt a k z) (z : ℍ) :
+    HasSum (fun x : gammaSet N 1 (a ᵥ* γ) ↦
+      eisSummand k x z (fun _ ↦ gammaSet_ne_zero x one_ne_zero))
+      (((fun w ↦ eisensteinSeries a k w (h w)) ∣[k] γ) z) := by
   have hd := denom_ne_zero (γ : GL (Fin 2) ℝ) z
   have hdu := hd.isUnit.zpow₀ k
   rw [SL_slash_apply, zpow_neg₀ hd]
-  simp only [eisensteinSeries, ← tsum_mul_right]
-  trans ∑' x : gammaSet N 1 a, eisSummand k (gammaSetEquiv a γ x) z
-    (fun _ ↦ gammaSet_ne_zero (gammaSetEquiv a γ x) one_ne_zero)
-  · refine tsum_congr fun x ↦ ?_
-    rw [eisSummand_SL2_apply (hiA := fun _ ↦ gammaSet_ne_zero (gammaSetEquiv a γ x) one_ne_zero)]
-    rw [mul_comm (denom γ z ^ k), mul_assoc, mul_inv_cancel₀ (ha := hdu), mul_one]
-    rfl
-  · exact (gammaSetEquiv a γ).tsum_eq (fun x ↦
-      eisSummand k x z (fun _ ↦ gammaSet_ne_zero x one_ne_zero))
+  apply (gammaSetEquiv a γ).hasSum_iff.mp
+  refine ((hasSum_eisensteinSeries a k (γ • z) (h _)).mul_right _).congr_fun fun x ↦ ?_
+  rw [eisSummand_SL2_apply (hiA := fun _ ↦ gammaSet_ne_zero (gammaSetEquiv a γ x) one_ne_zero)]
+  rw [mul_comm (denom γ z ^ k), mul_assoc, mul_inv_cancel₀ (ha := hdu), mul_one]
+  rfl
 
-/-- The `SlashInvariantForm` defined by an Eisenstein series of weight `k : ℤ`, level `Γ(N)`,
-and congruence condition given by `a : Fin 2 → ZMod N`. -/
-def eisensteinSeriesSIF (k : ℤ) : SlashInvariantForm (Gamma N) k where
-  toFun := eisensteinSeries a k
+lemma eisensteinSeries_slash_apply (k : ℤ) (γ : SL(2, ℤ)) (h : ∀ z, SummableAt a k z) :
+    (fun z ↦ eisensteinSeries a k z (h z)) ∣[k] γ =
+      fun z ↦ eisensteinSeries (a ᵥ* γ) k z (hasSum_slash a k γ h z).summable :=
+  funext fun z ↦ (hasSum_slash a k γ h z).tsum_eq.symm
+
+/-- The `SlashInvariantForm` defined by an everywhere convergent Eisenstein series. -/
+def eisensteinSeriesSIF (k : ℤ) (h : ∀ z, SummableAt a k z) : SlashInvariantForm (Gamma N) k where
+  toFun z := eisensteinSeries a k z (h z)
   slash_action_eq' A hA := by
     obtain ⟨A, (hA : A ∈ Γ(N)), rfl⟩ := hA
-    simp [SpecialLinearGroup.mapGL, ← SL_slash, eisensteinSeries_slash_apply, Gamma_mem'.mp hA]
+    change (fun z ↦ eisensteinSeries a k z (h z)) ∣[k] A =
+      (fun z ↦ eisensteinSeries a k z (h z))
+    ext1 z
+    have he := hasSum_slash a k A h z
+    have hclass : a ᵥ* A = a := by simp [Gamma_mem'.mp hA]
+    rw [hclass] at he
+    exact he.tsum_eq.symm
 
-lemma eisensteinSeriesSIF_apply (k : ℤ) (z : ℍ) :
-    eisensteinSeriesSIF a k z = eisensteinSeries a k z := rfl
+lemma eisensteinSeriesSIF_apply (k : ℤ) (h : ∀ z, SummableAt a k z) (z : ℍ) :
+    eisensteinSeriesSIF a k h z = eisensteinSeries a k z (h z) := rfl
 
 end EisensteinSeries

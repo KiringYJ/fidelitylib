@@ -23,9 +23,9 @@ two σ-algebras that agree on `s` have conditional expectations that agree almos
   `s ∈ m`, then `s.indicator g` is one of `s.indicator f`.
 * `MeasureTheory.IsCondExp.ae_eq_restrict_of_sigmaAlgebra_eq_on`: conditional expectations of an
   integrable function given two sub-σ-algebras that agree on `s` agree almost everywhere on `s`.
-* `MeasureTheory.IsCondExp.indicator_iUnion`: for a function integrable on the union, the sum of
-  conditional expectations of the indicators of countably many pairwise disjoint null-measurable
-  sets, which need not be `m`-measurable, is one of the indicator of their union.
+* `MeasureTheory.IsCondExp.indicator_iUnion`: for a function integrable on the union, conditional
+  expectations of the indicators of countably many disjoint null-measurable sets sum almost
+  everywhere to any conditional expectation of the indicator of the union.
   `MeasureTheory.IsCondExp.indicator_sdiff` and `MeasureTheory.IsCondExp.indicator_compl` are the
   companions for differences and complements; for the constant `1` they are the elementary
   properties of conditional probabilities.
@@ -148,17 +148,18 @@ theorem indicator_compl_one [IsFiniteMeasure μ] {g : α → ℝ}
   (isCondExp_const (1 : ℝ)).indicator_compl hs hs_null (integrable_const 1)
 
 open Function in
-/-- The sum of conditional expectations of the indicators of countably many pairwise disjoint
-null-measurable sets, for a function integrable on their union, is a conditional expectation of the
-indicator of the union, given a σ-finite sub-σ-algebra. -/
+/-- For countably many disjoint null-measurable sets, conditional expectations of the indicators
+sum almost everywhere to any conditional expectation of the indicator of the union. The function
+must be integrable on the union and the conditioning σ-algebra must be σ-finite. -/
 theorem indicator_iUnion {ι : Type*} [Countable ι] (hm : m ≤ m0) [SigmaFinite (μ.trim hm)]
     {s : ι → Set α} {g : ι → α → E} (h : ∀ i, IsCondExp m μ ((s i).indicator f) (g i))
     (hs : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (Disjoint on s))
-    (hf : IntegrableOn f (⋃ i, s i) μ) :
-    IsCondExp m μ ((⋃ i, s i).indicator f) fun a ↦ ∑' i, g i a := by
-  rw [indicator_iUnion_of_pairwise_disjoint s hd f]
-  refine IsCondExp.tsum hm h
+    (hf : IntegrableOn f (⋃ i, s i) μ) {u : α → E}
+    (hu : IsCondExp m μ ((⋃ i, s i).indicator f) u) :
+    ∀ᵐ a ∂μ, HasSum (fun i ↦ g i a) (u a) := by
+  refine IsCondExp.hasSum hm h
     (fun i ↦ ((hf.mono_set (Set.subset_iUnion s i)).integrable_indicator₀ (hs i)).1) ?_
+    (.of_forall (hasSum_indicator_iUnion s f (pairwise_disjoint_mono hd fun _ _ hi ↦ hi.1))) hu
   have h_int (i : ι) : ∫⁻ a, ‖(s i).indicator f a‖ₑ ∂μ = ∫⁻ a in s i, ‖f a‖ₑ ∂μ := by
     simp_rw [enorm_indicator_eq_indicator_enorm]
     exact lintegral_indicator₀ (hs i) _

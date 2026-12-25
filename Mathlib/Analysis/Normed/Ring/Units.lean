@@ -88,7 +88,7 @@ open Asymptotics Filter Metric Finset
 
 /-- The inverse of `1 - t`, constructed as a unit, is its convergent geometric series. -/
 theorem inverse_one_sub (t : R) (h : ‖t‖ < 1) :
-    (↑(Units.oneSub t h)⁻¹ : R) = ∑' i : ℕ, t ^ i :=
+    (↑(Units.oneSub t h)⁻¹ : R) = tsum _ _ (summable_geometric_of_norm_lt_one h).hasUniqueSum :=
   (geom_series_eq_inverse t h).symm
 
 omit [HasSummableGeomSeries R] in

@@ -243,7 +243,7 @@ protected theorem Topology.IsInducing.hasProd_iff [CommMonoid γ] [TopologicalSp
 protected theorem Multipliable.map [CommMonoid γ] [TopologicalSpace γ]
     (hf : Multipliable f L) {G} [FunLike G α γ] [MonoidHomClass G α γ] (g : G) (hg : Continuous g) :
     Multipliable (g ∘ f) L :=
-  (hf.hasProd.map g hg).multipliable
+  hf.elim fun _ ha ↦ (ha.map g hg).multipliable
 
 @[to_additive]
 protected theorem Multipliable.map_iff_of_leftInverse [CommMonoid γ]
@@ -256,77 +256,66 @@ protected theorem Multipliable.map_iff_of_leftInverse [CommMonoid γ]
     rwa [← Function.comp_assoc, hinv.id] at this, fun h ↦ h.map _ hg⟩
 
 @[to_additive]
-theorem Multipliable.map_tprod [L.NeBot] [CommMonoid γ] [TopologicalSpace γ] [T2Space γ]
-    (hf : Multipliable f L) {G} [FunLike G α γ] [MonoidHomClass G α γ] (g : G) (hg : Continuous g) :
-    g (∏'[L] i, f i) = ∏'[L] i, g (f i) :=
-  (HasProd.tprod_eq (HasProd.map hf.hasProd g hg)).symm
+theorem HasUniqueProd.map_tprod [CommMonoid γ] [TopologicalSpace γ] (hf : HasUniqueProd f L)
+    {G} [FunLike G α γ] [MonoidHomClass G α γ] (g : G) (hg : Continuous g)
+    (hgf : HasUniqueProd (g ∘ f) L) :
+    g (tprod f L hf) = tprod (g ∘ f) L hgf :=
+  (hgf.tprod_eq (hf.hasProd.map g hg)).symm
 
-/-- At the trivial filter every value is a limit. The value selected by `tprod` is
-one of the finite partial products, independently of uniqueness of the limit. -/
-@[to_additive /-- At the trivial filter every value is a limit. The value selected by `tsum` is
-one of the finite partial sums, independently of uniqueness of the limit. -/]
-lemma exists_finset_prod_eq_tprod_of_not_neBot (hL : ¬L.NeBot) (f : β → α) :
-    ∃ s : Finset β, ∏ b ∈ s, f b = ∏'[L] b, f b := by
-  rw [tprod_def, dite_eq_left (multipliable_bot hL f)]
-  split
-  · exact ⟨_, rfl⟩
-  · exact ⟨∅, by simp [hasProd_bot hL]⟩
-
-@[to_additive]
-lemma Topology.IsClosedEmbedding.map_tprod {ι α α' G : Type*}
-    [CommMonoid α] [CommMonoid α'] [TopologicalSpace α] [TopologicalSpace α'] [T2Space α']
-    (f : ι → α) {L : SummationFilter ι} {g : G} [FunLike G α α'] [MonoidHomClass G α α']
-    (hge : Topology.IsClosedEmbedding g) :
-    g (∏'[L] i, f i) = ∏'[L] i, g (f i) := by
-  by_cases hL : L.NeBot
-  · by_cases h : Multipliable f L
-    · exact h.map_tprod g hge.continuous
-    · rw [tprod_eq_one_of_not_multipliable h, tprod_eq_one_of_not_multipliable, map_one]
-      contrapose h
-      -- need to show `g ∘ f` multipliable implies `g` multipliable
-      simp only [Multipliable, HasProd] at h ⊢
-      obtain ⟨b, hb⟩ := h
-      obtain ⟨a, ha⟩ : b ∈ Set.range g :=
-        hge.isClosed_range.mem_of_tendsto hb (.of_forall <| by simp [← _root_.map_prod])
-      use a
-      simp [hge.tendsto_nhds_iff, Function.comp_def, ha, hb]
-  · have hs : mulSupport (fun i ↦ g (f i)) = mulSupport f :=
-      mulSupport_comp_eq g (fun {_} ↦ by rw [← map_one g, hge.injective.eq_iff]) f
-    simp only [tprod_def, dite_eq_left (multipliable_bot hL _), ite_eq_left (hasProd_bot hL _ _)]
-    split_ifs with hf hg hg
-    · rw [_root_.map_prod]
-      exact Finset.prod_congr (Finset.coe_injective (by simp [hs])) fun _ _ ↦ rfl
-    · exact (hg (by rwa [hs])).elim
-    · exact (hf (by rwa [hs] at hg)).elim
-    · exact map_one g
-
-/-- Special case of `Topology.IsClosedEmbedding.map_tprod`, logically weaker but possibly easier
-to apply in practice. -/
-@[to_additive /-- Special case of `Topology.IsClosedEmbedding.map_tsum`, logically weaker but
-possibly easier to apply in practice. -/]
-lemma Function.LeftInverse.map_tprod {G : Type*} (f : β → α) [CommMonoid γ] [TopologicalSpace γ]
-    [T2Space γ] {g : G} [FunLike G α γ] [MonoidHomClass G α γ] (hg : Continuous g)
-    {g' : γ → α} (hg' : Continuous g') (hgg' : LeftInverse g' g) :
-    g (∏'[L] b, f b) = ∏'[L] b, g (f b) :=
-  (hgg'.isClosedEmbedding hg' hg).map_tprod _
+/-- An equivalence continuous in both directions preserves uniqueness even when the
+ambient topology is not separated or the summation filter is trivial. -/
+@[to_additive /-- An equivalence continuous in both directions preserves uniqueness even
+when the ambient topology is not separated or the summation filter is trivial. -/]
+theorem HasUniqueProd.map_equiv [CommMonoid γ] [TopologicalSpace γ] (hf : HasUniqueProd f L)
+    (e : α ≃* γ) (he : Continuous e) (he' : Continuous e.symm) :
+    HasUniqueProd (fun i ↦ e (f i)) L := by
+  refine ⟨_, hf.hasProd.map e he, fun b hb ↦ ?_⟩
+  apply e.symm.injective
+  rw [e.symm_apply_apply]
+  exact (hf.tprod_eq (by simpa [Function.comp_def] using hb.map e.symm he')).symm
 
 @[to_additive]
-lemma Topology.IsInducing.multipliable_iff_tprod_comp_mem_range [CommMonoid γ] [TopologicalSpace γ]
-    [T2Space γ] {G} [FunLike G α γ] [MonoidHomClass G α γ] {g : G} (hg : IsInducing g) (f : β → α) :
-    Multipliable f L ↔ Multipliable (g ∘ f) L ∧ ∏'[L] i, g (f i) ∈ Set.range g := by
+theorem Multipliable.map_tprod [T2Space α] [L.NeBot] [CommMonoid γ] [TopologicalSpace γ]
+    [T2Space γ] (hf : Multipliable f L) {G} [FunLike G α γ] [MonoidHomClass G α γ] (g : G)
+    (hg : Continuous g) :
+    g (∏'[L] i, f i) = tprod (fun i ↦ g (f i)) L (hf.map g hg).hasUniqueProd :=
+  (hf.hasProd.map g hg).tprod_eq.symm
+
+@[to_additive]
+lemma Topology.IsInducing.multipliable_iff_exists_hasProd_comp_mem_range [CommMonoid γ]
+    [TopologicalSpace γ] {G} [FunLike G α γ] [MonoidHomClass G α γ] {g : G}
+    (hg : IsInducing g) (f : β → α) :
+    Multipliable f L ↔ ∃ b, HasProd (g ∘ f) b L ∧ b ∈ Set.range g := by
   constructor
-  · intro hf
-    constructor
-    · exact hf.map g hg.continuous
-    · by_cases hL : L.NeBot
-      · exact ⟨_, hf.map_tprod g hg.continuous⟩
-      · obtain ⟨s, hs⟩ := exists_finset_prod_eq_tprod_of_not_neBot hL (fun i ↦ g (f i))
-        exact ⟨∏ i ∈ s, f i, (_root_.map_prod g f s).trans hs⟩
-  · rintro ⟨hgf, a, ha⟩
-    use a
-    have := hgf.hasProd
-    simp_rw [comp_apply, ← ha] at this
-    exact (hg.hasProd_iff f a).mp this
+  · rintro ⟨a, ha⟩
+    exact ⟨g a, ha.map g hg.continuous, a, rfl⟩
+  · rintro ⟨_, hb, a, rfl⟩
+    exact ⟨a, (hg.hasProd_iff f a).mp hb⟩
+
+@[to_additive]
+lemma Topology.IsClosedEmbedding.hasUniqueProd_comp {G : Type*} [CommMonoid γ]
+    [TopologicalSpace γ] {g : G} [FunLike G α γ] [MonoidHomClass G α γ] [L.NeBot]
+    (hge : IsClosedEmbedding g) (hf : HasUniqueProd f L) :
+    HasUniqueProd (g ∘ f) L := by
+  refine ⟨_, hf.hasProd.map g hge.continuous, fun b hb ↦ ?_⟩
+  obtain ⟨a, rfl⟩ : b ∈ Set.range g :=
+    hge.isClosed_range.mem_of_tendsto hb (.of_forall <| by simp [← _root_.map_prod])
+  exact congrArg g (hf.tprod_eq ((hge.isInducing.hasProd_iff f a).mp hb)).symm
+
+@[to_additive]
+lemma Topology.IsClosedEmbedding.map_tprod {G : Type*} (f : β → α) [CommMonoid γ]
+    [TopologicalSpace γ] {g : G} [FunLike G α γ] [MonoidHomClass G α γ] [L.NeBot]
+    (hge : IsClosedEmbedding g) {hf : HasUniqueProd f L} :
+    g (tprod f L hf) = tprod (fun i ↦ g (f i)) L (hge.hasUniqueProd_comp hf) :=
+  hf.map_tprod g hge.continuous (hge.hasUniqueProd_comp hf)
+
+@[to_additive]
+lemma Function.LeftInverse.map_tprod {G : Type*} (f : β → α) [CommMonoid γ] [TopologicalSpace γ]
+    [T2Space γ] [L.NeBot] {g : G} [FunLike G α γ] [MonoidHomClass G α γ] (hg : Continuous g)
+    {g' : γ → α} (hg' : Continuous g') (hgg' : LeftInverse g' g) {hf : HasUniqueProd f L} :
+    g (tprod f L hf) =
+      tprod (fun i ↦ g (f i)) L (hf.hasProd.map g hg).hasUniqueProd :=
+  (hgg'.isClosedEmbedding hg' hg).map_tprod _
 
 /-- "A special case of `Multipliable.map_iff_of_leftInverse` for convenience" -/
 @[to_additive /-- A special case of `Summable.map_iff_of_leftInverse` for convenience -/]
@@ -354,7 +343,7 @@ theorem HasProd.mul (hf : HasProd f a L) (hg : HasProd g b L) :
 @[to_additive]
 theorem Multipliable.mul (hf : Multipliable f L) (hg : Multipliable g L) :
     Multipliable (fun b ↦ f b * g b) L :=
-  (hf.hasProd.mul hg.hasProd).multipliable
+  hf.elim fun _ ha ↦ hg.elim fun _ hb ↦ (ha.mul hb).multipliable
 
 @[to_additive]
 lemma HasProd.pow (hf : HasProd f a L) (n : ℕ) : HasProd (f · ^ n) (a ^ n) L := by
@@ -364,7 +353,7 @@ lemma HasProd.pow (hf : HasProd f a L) (n : ℕ) : HasProd (f · ^ n) (a ^ n) L 
 
 @[to_additive]
 lemma Multipliable.pow (hf : Multipliable f L) (n : ℕ) : Multipliable (f · ^ n) L :=
-  (hf.hasProd.pow n).multipliable
+  hf.elim fun _ ha ↦ (ha.pow n).multipliable
 
 @[to_additive]
 theorem hasProd_prod {f : γ → β → α} {a : γ → α} {s : Finset γ} :
@@ -378,7 +367,9 @@ theorem hasProd_prod {f : γ → β → α} {a : γ → α} {s : Finset γ} :
 @[to_additive]
 theorem multipliable_prod {f : γ → β → α} {s : Finset γ}
     (hf : ∀ i ∈ s, Multipliable (f i) L) : Multipliable (fun b ↦ ∏ i ∈ s, f i b) L :=
-  (hasProd_prod fun i hi ↦ (hf i hi).hasProd).multipliable
+  (hasProd_prod (γ := ↥s) (s := s.attach) (f := fun i ↦ f i.val)
+    (a := fun i ↦ (hf i i.property).choose) (fun i _ ↦ (hf i i.property).choose_spec)).multipliable
+    |>.congr fun b ↦ prod_attach s (fun i ↦ f i b)
 
 @[to_additive]
 theorem HasProd.mul_disjoint {s t : Set β} (hs : Disjoint s t) (ha : HasProd (f ∘ (↑) : s → α) a)
@@ -409,7 +400,7 @@ theorem HasProd.mul_compl {s : Set β} (ha : HasProd (f ∘ (↑) : s → α) a)
 @[to_additive]
 theorem Multipliable.mul_compl {s : Set β} (hs : Multipliable (f ∘ (↑) : s → α))
     (hsc : Multipliable (f ∘ (↑) : (sᶜ : Set β) → α)) : Multipliable f :=
-  (hs.hasProd.mul_compl hsc.hasProd).multipliable
+  hs.elim fun _ ha ↦ hsc.elim fun _ hb ↦ (ha.mul_compl hb).multipliable
 
 @[to_additive]
 theorem HasProd.compl_mul {s : Set β} (ha : HasProd (f ∘ (↑) : (sᶜ : Set β) → α) a)
@@ -419,7 +410,7 @@ theorem HasProd.compl_mul {s : Set β} (ha : HasProd (f ∘ (↑) : (sᶜ : Set 
 @[to_additive]
 theorem Multipliable.compl_add {s : Set β} (hs : Multipliable (f ∘ (↑) : (sᶜ : Set β) → α))
     (hsc : Multipliable (f ∘ (↑) : s → α)) : Multipliable f :=
-  (hs.hasProd.compl_mul hsc.hasProd).multipliable
+  hs.elim fun _ ha ↦ hsc.elim fun _ hb ↦ (ha.compl_mul hb).multipliable
 
 /-- Version of `HasProd.update` for `CommMonoid` rather than `CommGroup`.
 Rather than showing that `f.update` has a specific product in terms of `HasProd`,
@@ -460,284 +451,315 @@ section tprod
 variable [CommMonoid α] [TopologicalSpace α] {f g : β → α} {L : SummationFilter β}
 
 @[to_additive]
-theorem tprod_congr_set_coe (f : β → α) {s t : Set β} (h : s = t) :
-    ∏' x : s, f x = ∏' x : t, f x := by rw [h]
+theorem tprod_congr_set_coe (f : β → α) {s t : Set β} (h : s = t)
+    {hf : HasUniqueProd (fun x : s ↦ f x)} :
+    tprod (fun x : s ↦ f x) _ hf = tprod (fun x : t ↦ f x) _ (h ▸ hf) := by
+  subst t
+  rfl
 
 @[to_additive]
-theorem tprod_congr_subtype (f : β → α) {P Q : β → Prop} (h : ∀ x, P x ↔ Q x) :
-    ∏' x : {x // P x}, f x = ∏' x : {x // Q x}, f x :=
-  tprod_congr_set_coe f <| Set.ext h
+theorem tprod_congr_subtype (f : β → α) {P Q : β → Prop} (h : ∀ x, P x ↔ Q x)
+    {hf : HasUniqueProd (fun x : {x // P x} ↦ f x)} :
+    tprod (fun x : {x // P x} ↦ f x) _ hf =
+      tprod (fun x : {x // Q x} ↦ f x) (unconditional _)
+        (by rwa [← funext fun x ↦ propext (h x)]) :=
+  tprod_congr_set_coe f (Set.ext h)
 
 @[to_additive]
-theorem tprod_eq_finprod [L.LeAtTop] (hf : HasFiniteMulSupport f) :
-    ∏'[L] b, f b = ∏ᶠ b, f b := by
-  have hs : L.HasSupport ∧ (mulSupport f ∩ L.support).Finite :=
-    ⟨inferInstance, hf.inter_of_left _⟩
-  rw [tprod_def, dite_eq_left (multipliable_of_hasFiniteMulSupport hf), dite_eq_left hs,
-    finprod_eq_prod _ hf]
-  refine Finset.prod_congr (Finset.coe_injective ?_) fun _ _ ↦ rfl
-  rw [hs.2.coe_toFinset, hf.coe_toFinset, L.support_eq_univ, Set.inter_univ]
+theorem tprod_eq_finprod [L.LeAtTop] (hf : HasFiniteMulSupport f) {hu : HasUniqueProd f L} :
+    tprod f L hu = ∏ᶠ b, f b :=
+  hu.tprod_eq ((hasFinProd_iff hf).mpr rfl).hasProd
 
 @[to_additive]
-theorem tprod_eq_prod' [L.LeAtTop] {s : Finset β} (hf : mulSupport f ⊆ s) :
-    ∏'[L] b, f b = ∏ b ∈ s, f b := by
-  rw [tprod_eq_finprod (s.finite_toSet.subset hf), finprod_eq_prod_of_mulSupport_subset _ hf]
+theorem tprod_eq_prod' [L.LeAtTop] {s : Finset β} (hf : mulSupport f ⊆ s)
+    {hu : HasUniqueProd f L} : tprod f L hu = ∏ b ∈ s, f b :=
+  hu.tprod_eq (hasProd_prod_of_ne_finset_one (mulSupport_subset_iff'.1 hf))
 
 @[to_additive]
-theorem tprod_eq_prod [L.LeAtTop] {s : Finset β} (hf : ∀ b ∉ s, f b = 1) :
-    ∏'[L] b, f b = ∏ b ∈ s, f b :=
-  tprod_eq_prod' <| mulSupport_subset_iff'.2 hf
+theorem tprod_eq_prod [L.LeAtTop] {s : Finset β} (hf : ∀ b ∉ s, f b = 1)
+    {hu : HasUniqueProd f L} : tprod f L hu = ∏ b ∈ s, f b :=
+  hu.tprod_eq (hasProd_prod_of_ne_finset_one hf)
 
 @[to_additive (attr := simp)]
-theorem tprod_one : ∏'[L] _, (1 : α) = 1 := by
-  rw [tprod_def, dite_eq_left multipliable_one]
-  split <;> simp
+theorem tprod_one {hu : HasUniqueProd (fun _ : β ↦ (1 : α)) L} :
+    tprod (fun _ : β ↦ (1 : α)) L hu = 1 :=
+  hu.tprod_eq hasProd_one
 
 @[to_additive (attr := simp)]
-theorem tprod_empty [IsEmpty β] : ∏'[L] b, f b = 1 := by
-  convert! tprod_one (L := L)
+theorem tprod_empty [IsEmpty β] {hu : HasUniqueProd f L} : tprod f L hu = 1 :=
+  hu.tprod_eq hasProd_empty
 
 @[to_additive]
-theorem tprod_congr {f g : β → α}
-    (hfg : ∀ b, f b = g b) : ∏'[L] b, f b = ∏'[L] b, g b :=
-  congr_arg (tprod · L) (funext hfg)
+theorem tprod_congr {f g : β → α} {hf : HasUniqueProd f L} {hg : HasUniqueProd g L}
+    (hfg : ∀ b, f b = g b) : tprod f L hf = tprod g L hg :=
+  hf.tprod_eq (hg.hasProd.congr_fun hfg)
 
 @[to_additive]
 theorem tprod_congr₂ {f g : β → γ → α} {M : SummationFilter γ}
-    (hfg : ∀ b c, f b c = g b c) : ∏'[L] b, ∏'[M] c, f b c = ∏'[L] b, ∏'[M] c, g b c :=
+    {hf : ∀ b, HasUniqueProd (f b) M} {hg : ∀ b, HasUniqueProd (g b) M}
+    {hf' : HasUniqueProd (fun b ↦ tprod (f b) M (hf b)) L}
+    {hg' : HasUniqueProd (fun b ↦ tprod (g b) M (hg b)) L}
+    (hfg : ∀ b c, f b c = g b c) :
+    tprod (fun b ↦ tprod (f b) M (hf b)) L hf' = tprod (fun b ↦ tprod (g b) M (hg b)) L hg' :=
   tprod_congr fun b ↦ tprod_congr fun c ↦ hfg b c
 
 @[to_additive (attr := simp)]
-theorem tprod_fintype [L.LeAtTop] [Fintype β] (f : β → α) : ∏'[L] b, f b = ∏ b, f b := by
-  apply tprod_eq_prod; simp
+theorem tprod_fintype [L.LeAtTop] [Fintype β] (f : β → α) {hf : HasUniqueProd f L} :
+    tprod f L hf = ∏ b, f b :=
+  hf.tprod_eq (hasProd_fintype f L)
 
 @[to_additive]
-theorem prod_eq_tprod_mulIndicator (f : β → α) (s : Finset β) (L := unconditional β) [L.LeAtTop] :
-    ∏ x ∈ s, f x = ∏'[L] x, Set.mulIndicator (↑s) f x := by
-  rw [tprod_eq_prod' (Set.mulSupport_mulIndicator_subset),
-      Finset.prod_mulIndicator_subset _ Finset.Subset.rfl]
+theorem prod_eq_tprod_mulIndicator (f : β → α) (s : Finset β) (K := unconditional β) [K.LeAtTop]
+    {hf : HasUniqueProd (fun x ↦ (s : Set β).mulIndicator f x) K} :
+    ∏ x ∈ s, f x = tprod (fun x ↦ (s : Set β).mulIndicator f x) K hf :=
+  (hf.tprod_eq (((hasProd_subtype_iff_mulIndicator (s := (s : Set β)) (f := f)).mp
+    (s.hasProd f)).mono_left K.le_atTop)).symm
 
 @[to_additive]
-theorem tprod_bool (f : Bool → α) : ∏' i : Bool, f i = f false * f true := by
+theorem tprod_bool (f : Bool → α) {hf : HasUniqueProd f} :
+    tprod f _ hf = f false * f true := by
   rw [tprod_fintype, Fintype.prod_bool, mul_comm]
 
 @[to_additive]
-theorem tprod_eq_mulSingle [L.LeAtTop] {f : β → α} (b : β) (hf : ∀ b' ≠ b, f b' = 1) :
-    ∏'[L] b, f b = f b := by
-  rw [tprod_eq_prod (s := {b}), prod_singleton]
-  exact fun b' hb' ↦ hf b' (by simpa using hb')
+theorem tprod_eq_mulSingle [L.LeAtTop] {f : β → α} (b : β) {hu : HasUniqueProd f L}
+    (hf : ∀ b' ≠ b, f b' = 1) : tprod f L hu = f b :=
+  hu.tprod_eq (hasProd_single b hf L)
 
 @[to_additive]
-theorem tprod_tprod_eq_mulSingle
-    (f : β → γ → α) (b : β) (c : γ) (hfb : ∀ b' ≠ b, f b' c = 1)
-    (hfc : ∀ b', ∀ c' ≠ c, f b' c' = 1) : ∏' (b') (c'), f b' c' = f b c :=
-  calc
-    ∏' (b') (c'), f b' c' = ∏' b', f b' c := tprod_congr fun b' ↦ tprod_eq_mulSingle _ (hfc b')
-    _ = f b c := tprod_eq_mulSingle _ hfb
+theorem tprod_tprod_eq_mulSingle (f : β → γ → α) (b : β) (c : γ)
+    {hf : ∀ b', HasUniqueProd (f b')} {hu : HasUniqueProd (fun b' ↦ tprod (f b') _ (hf b'))}
+    (hfb : ∀ b' ≠ b, f b' c = 1) (hfc : ∀ b', ∀ c' ≠ c, f b' c' = 1) :
+    tprod (fun b' ↦ tprod (f b') _ (hf b')) _ hu = f b c :=
+  hu.tprod_eq ((hasProd_single b hfb).congr_fun fun b' ↦ tprod_eq_mulSingle c (hfc b'))
 
 @[to_additive (attr := simp)]
 theorem tprod_ite_eq (b : β) [DecidablePred (· = b)] (a : β → α)
-    (L := unconditional β) [L.LeAtTop] :
-    ∏'[L] b', (if b' = b then a b' else 1) = a b := by
-  rw [tprod_eq_mulSingle b]
-  · simp
-  · intro b' hb'; simp [hb']
+    (L := unconditional β) [L.LeAtTop]
+    {hu : HasUniqueProd (fun b' ↦ if b' = b then a b' else 1) L} :
+    tprod (fun b' ↦ if b' = b then a b' else 1) L hu = a b :=
+  hu.tprod_eq ((hasProd_ite_eq b (a b) L).congr_fun fun b' ↦ by split <;> simp_all)
 
 @[to_additive (attr := simp)]
 theorem tprod_ite_eq' (b : β) [DecidablePred (b = ·)] (a : β → α)
-    (L := unconditional β) [L.LeAtTop] :
-    ∏'[L] b', (if b = b' then a b' else 1) = a b := by
-  rw [tprod_eq_mulSingle b]
-  · simp
-  · intro b' hb'; simp [hb'.symm]
+    (L := unconditional β) [L.LeAtTop]
+    {hu : HasUniqueProd (fun b' ↦ if b = b' then a b' else 1) L} :
+    tprod (fun b' ↦ if b = b' then a b' else 1) L hu = a b :=
+  hu.tprod_eq ((hasProd_ite_eq' b (a b) L).congr_fun fun b' ↦ by split <;> simp_all)
 
 @[to_additive]
-theorem Finset.tprod_subtype (s : Finset β) (f : β → α) :
-    ∏' x : { x // x ∈ s }, f x = ∏ x ∈ s, f x := by
-  rw [← prod_attach]; exact tprod_fintype _
+theorem Finset.tprod_subtype (s : Finset β) (f : β → α)
+    {hf : HasUniqueProd (fun x : { x // x ∈ s } ↦ f x)} :
+    tprod (fun x : { x // x ∈ s } ↦ f x) _ hf = ∏ x ∈ s, f x :=
+  hf.tprod_eq (s.hasProd f)
 
 @[to_additive]
-theorem Finset.tprod_subtype' (s : Finset β) (f : β → α) :
-    ∏' x : (s : Set β), f x = ∏ x ∈ s, f x := by
-  simp [prod_attach]
+theorem Finset.tprod_subtype' (s : Finset β) (f : β → α)
+    {hf : HasUniqueProd (fun x : (s : Set β) ↦ f x)} :
+    tprod (fun x : (s : Set β) ↦ f x) _ hf = ∏ x ∈ s, f x :=
+  hf.tprod_eq (s.hasProd f)
 
 @[to_additive]
-theorem tprod_singleton (b : β) (f : β → α) : ∏' x : ({b} : Set β), f x = f b := by simp
+theorem tprod_singleton (b : β) (f : β → α) {hf : HasUniqueProd (fun x : ({b} : Set β) ↦ f x)} :
+    tprod (fun x : ({b} : Set β) ↦ f x) _ hf = f b :=
+  hf.tprod_eq (hasProd_singleton b f)
 
-set_option backward.isDefEq.respectTransparency false in
+@[to_additive]
+theorem tprod_eq_tprod_of_hasProd_iff_hasProd {g : γ → α} {hf : HasUniqueProd f}
+    (h : ∀ {a}, HasProd f a ↔ HasProd g a) :
+    tprod f _ hf = tprod g _ (hf.congr @h) :=
+  hf.tprod_eq (h.mpr (hf.congr @h).hasProd)
+
 @[to_additive]
 theorem Function.Injective.tprod_eq {g : γ → β} (hg : Injective g) {f : β → α}
-    (hf : mulSupport f ⊆ Set.range g) : ∏' c, f (g c) = ∏' b, f b := by
-  classical
-  have : mulSupport f = g '' mulSupport (f ∘ g) := by
-    rw [mulSupport_comp_eq_preimage, Set.image_preimage_eq_iff.2 hf]
-  rw [← Function.comp_def]
-  by_cases hf_fin : (mulSupport f).Finite
-  · have hfg_fin : (mulSupport (f ∘ g)).Finite := hf_fin.preimage hg.injOn
-    lift g to γ ↪ β using hg
-    simp_rw [tprod_eq_prod' hf_fin.coe_toFinset.ge, tprod_eq_prod' hfg_fin.coe_toFinset.ge,
-      comp_apply, ← Finset.prod_map]
-    refine Finset.prod_congr (Finset.coe_injective ?_) fun _ _ ↦ rfl
-    simp [this]
-  · have hf_fin' : ¬ Set.Finite (mulSupport (f ∘ g)) := by
-      rwa [this, Set.finite_image_iff hg.injOn] at hf_fin
-    simp only [tprod_def, dite_eq_right (show ¬ ((unconditional β).HasSupport ∧
-      (mulSupport f ∩ (unconditional β).support).Finite) by simp [hf_fin]),
-      dite_eq_right (show ¬ ((unconditional γ).HasSupport ∧
-        (mulSupport (f ∘ g) ∩ (unconditional γ).support).Finite) by simp [hf_fin']),
-      Multipliable]
-    simp [hg.hasProd_iff (mulSupport_subset_iff'.1 hf)]
+    (hf : mulSupport f ⊆ Set.range g) {hu : HasUniqueProd f} :
+    tprod (fun c ↦ f (g c)) _
+      (hu.congr fun _ ↦ (hg.hasProd_iff (mulSupport_subset_iff'.1 hf)).symm) = tprod f _ hu :=
+  hu.tprod_eq ((hg.hasProd_iff (mulSupport_subset_iff'.1 hf)).mp
+    (hu.congr fun _ ↦ (hg.hasProd_iff (mulSupport_subset_iff'.1 hf)).symm).hasProd) |>.symm
 
 @[to_additive]
-theorem Equiv.tprod_eq (e : γ ≃ β) (f : β → α) : ∏' c, f (e c) = ∏' b, f b :=
-  e.injective.tprod_eq <| by simp
+theorem Equiv.tprod_eq (e : γ ≃ β) (f : β → α) {hf : HasUniqueProd f} :
+    tprod (fun c ↦ f (e c)) _ (hf.congr fun _ ↦ e.hasProd_iff.symm) = tprod f _ hf :=
+  e.injective.tprod_eq (by simp)
 
 @[to_additive (attr := simp)]
-theorem tprod_comp_neg {β : Type*} [InvolutiveNeg β] (f : β → α) :
-    ∏' d, f (-d) = ∏' d, f d :=
+theorem tprod_comp_neg {β : Type*} [InvolutiveNeg β] (f : β → α) {hf : HasUniqueProd f} :
+    tprod (fun d ↦ f (-d)) _ (hf.congr fun _ ↦ (Equiv.neg β).hasProd_iff.symm) = tprod f _ hf :=
   (Equiv.neg β).tprod_eq f
 
 @[to_additive]
 theorem tprod_mem {ι S : Type*} {s : S} [SetLike S α] [SubmonoidClass S α]
-    (h_closed : IsClosed (s : Set α)) {f : ι → α} (h : ∀ i, f i ∈ s) :
-    ∏' i, f i ∈ s := by
-  by_cases hf : Multipliable f
-  · exact h_closed.mem_of_tendsto hf.hasProd <| .of_forall fun _ => prod_mem fun i _ => h i
-  · simp [tprod_eq_one_of_not_multipliable hf, one_mem]
+    (h_closed : IsClosed (s : Set α)) {f : ι → α} {hf : HasUniqueProd f} (h : ∀ i, f i ∈ s) :
+    tprod f _ hf ∈ s :=
+  h_closed.mem_of_tendsto hf.hasProd <| .of_forall fun _ => prod_mem fun i _ => h i
 
 /-! ### `tprod` on subsets - part 1 -/
 
 @[to_additive]
-theorem tprod_subtype_eq_of_mulSupport_subset {f : β → α} {s : Set β} (hs : mulSupport f ⊆ s) :
-    ∏' x : s, f x = ∏' x, f x :=
-  Subtype.val_injective.tprod_eq <| by simpa
+theorem tprod_subtype_eq_of_mulSupport_subset {f : β → α} {s : Set β} (hs : mulSupport f ⊆ s)
+    {hf : HasUniqueProd f} :
+    tprod (fun x : s ↦ f x) _ (hf.congr fun _ ↦
+      (hasProd_subtype_iff_of_mulSupport_subset hs).symm) = tprod f _ hf :=
+  Subtype.val_injective.tprod_eq (by simpa)
 
 @[to_additive]
-theorem tprod_subtype_mulSupport (f : β → α) : ∏' x : mulSupport f, f x = ∏' x, f x :=
+theorem tprod_subtype_mulSupport (f : β → α) {hf : HasUniqueProd f} :
+    tprod (fun x : mulSupport f ↦ f x) _ (hf.congr fun _ ↦ hasProd_subtype_mulSupport.symm) =
+      tprod f _ hf :=
   tprod_subtype_eq_of_mulSupport_subset Set.Subset.rfl
 
 @[to_additive]
-theorem tprod_subtype (s : Set β) (f : β → α) : ∏' x : s, f x = ∏' x, s.mulIndicator f x := by
-  rw [← tprod_subtype_eq_of_mulSupport_subset Set.mulSupport_mulIndicator_subset, tprod_congr]
-  simp
+theorem tprod_subtype (s : Set β) (f : β → α) {hf : HasUniqueProd (fun x : s ↦ f x)} :
+    tprod (fun x : s ↦ f x) _ hf =
+      tprod (s.mulIndicator f) _ (hf.congr fun _ ↦ hasProd_subtype_iff_mulIndicator) :=
+  tprod_eq_tprod_of_hasProd_iff_hasProd hasProd_subtype_iff_mulIndicator
 
 @[to_additive (attr := simp)]
-theorem tprod_univ (f : β → α) : ∏' x : (Set.univ : Set β), f x = ∏' x, f x :=
-  tprod_subtype_eq_of_mulSupport_subset <| Set.subset_univ _
+theorem tprod_univ (f : β → α) {hf : HasUniqueProd f} :
+    tprod (fun x : (Set.univ : Set β) ↦ f x) _ (hf.congr fun _ ↦
+      (hasProd_subtype_iff_of_mulSupport_subset (Set.subset_univ _)).symm) = tprod f _ hf :=
+  tprod_subtype_eq_of_mulSupport_subset (Set.subset_univ _)
 
 @[to_additive]
-theorem tprod_image {g : γ → β} (f : β → α) {s : Set γ} (hg : Set.InjOn g s) :
-    ∏' x : g '' s, f x = ∏' x : s, f (g x) :=
-  ((Equiv.Set.imageOfInjOn _ _ hg).tprod_eq fun x ↦ f x).symm
+theorem tprod_image {g : γ → β} (f : β → α) {s : Set γ} (hg : Set.InjOn g s)
+    {hf : HasUniqueProd (fun x : s ↦ f (g x))} :
+    tprod (fun x : g '' s ↦ f x) _ (hf.congr fun _ ↦
+      (Equiv.Set.imageOfInjOn _ _ hg).hasProd_iff (f := fun x : g '' s ↦ f x)) =
+      tprod (fun x : s ↦ f (g x)) _ hf :=
+  hf.tprod_eq (((Equiv.Set.imageOfInjOn _ _ hg).hasProd_iff (f := fun x : g '' s ↦ f x)).mpr
+    (hf.congr fun _ ↦ (Equiv.Set.imageOfInjOn _ _ hg).hasProd_iff
+      (f := fun x : g '' s ↦ f x)).hasProd) |>.symm
 
 @[to_additive]
-theorem tprod_range {g : γ → β} (f : β → α) (hg : Injective g) :
-    ∏' x : Set.range g, f x = ∏' x, f (g x) := by
-  rw [← Set.image_univ, tprod_image f hg.injOn]
-  simp_rw [← comp_apply (g := g), tprod_univ (f ∘ g)]
+theorem tprod_range {g : γ → β} (f : β → α) (hg : Injective g) {hf : HasUniqueProd (f ∘ g)} :
+    tprod (fun x : Set.range g ↦ f x) _ (hf.congr fun _ ↦ hg.hasProd_range_iff.symm) =
+      tprod (fun x ↦ f (g x)) _ hf :=
+  (tprod_eq_tprod_of_hasProd_iff_hasProd (hf := hf) hg.hasProd_range_iff.symm).symm
+
+@[to_additive]
+lemma hasProd_subtype_sdiff_iff (s t : Set β) {a : α} (hf₀ : ∀ b ∈ t, f b = 1) :
+    HasProd (fun x : (s \ t : Set β) ↦ f x) a ↔ HasProd (fun x : s ↦ f x) a :=
+  (Set.inclusion_injective (s := s \ t) (t := s) Set.sdiff_subset).hasProd_iff
+    (f := fun x : s ↦ f x)
+    fun b hb ↦ hf₀ b <| by simpa using hb
 
 /-- If `f b = 1` for all `b ∈ t`, then the product of `f a` with `a ∈ s` is the same as the
 product of `f a` with `a ∈ s ∖ t`. -/
 @[to_additive /-- If `f b = 0` for all `b ∈ t`, then the sum of `f a` with `a ∈ s` is the same as
 the sum of `f a` with `a ∈ s ∖ t`. -/]
 lemma tprod_setElem_eq_tprod_setElem_sdiff {f : β → α} (s t : Set β)
-    (hf₀ : ∀ b ∈ t, f b = 1) :
-    ∏' a : s, f a = ∏' a : (s \ t : Set β), f a :=
-  .symm <| (Set.inclusion_injective (t := s) Set.sdiff_subset).tprod_eq (f := f ∘ (↑)) <|
-    mulSupport_subset_iff'.2 fun b hb ↦ hf₀ b <| by simpa using hb
-
-@[deprecated (since := "2026-06-03")]
-alias tprod_setElem_eq_tprod_setElem_diff := tprod_setElem_eq_tprod_setElem_sdiff
+    {hf : HasUniqueProd (fun a : s ↦ f a)} (hf₀ : ∀ b ∈ t, f b = 1) :
+    tprod (fun a : s ↦ f a) _ hf = tprod (fun a : (s \ t : Set β) ↦ f a) _
+      (hf.congr fun _ ↦ (hasProd_subtype_sdiff_iff s t hf₀).symm) :=
+  tprod_eq_tprod_of_hasProd_iff_hasProd (hasProd_subtype_sdiff_iff s t hf₀).symm
 
 /-- If `f b = 1`, then the product of `f a` with `a ∈ s` is the same as the product of `f a` for
 `a ∈ s ∖ {b}`. -/
 @[to_additive /-- If `f b = 0`, then the sum of `f a` with `a ∈ s` is the same as the sum of `f a`
 for `a ∈ s ∖ {b}`. -/]
-lemma tprod_eq_tprod_sdiff_singleton {f : β → α} (s : Set β) {b : β} (hf₀ : f b = 1) :
-    ∏' a : s, f a = ∏' a : (s \ {b} : Set β), f a :=
+lemma tprod_eq_tprod_sdiff_singleton {f : β → α} (s : Set β) {b : β}
+    {hf : HasUniqueProd (fun a : s ↦ f a)} (hf₀ : f b = 1) :
+    tprod (fun a : s ↦ f a) _ hf = tprod (fun a : (s \ {b} : Set β) ↦ f a) _
+      (hf.congr fun _ ↦ (hasProd_subtype_sdiff_iff s {b} (fun _ ha ↦ ha ▸ hf₀)).symm) :=
   tprod_setElem_eq_tprod_setElem_sdiff s {b} fun _ ha ↦ ha ▸ hf₀
-
-@[deprecated (since := "2026-06-03")]
-alias tprod_eq_tprod_diff_singleton := tprod_eq_tprod_sdiff_singleton
 
 @[to_additive]
 theorem tprod_eq_tprod_of_ne_one_bij {g : γ → α} (i : mulSupport g → β) (hi : Injective i)
-    (hf : mulSupport f ⊆ Set.range i) (hfg : ∀ x, f (i x) = g x) : ∏' x, f x = ∏' y, g y := by
-  rw [← tprod_subtype_mulSupport g, ← hi.tprod_eq hf]
-  simp only [hfg]
+    (hf : mulSupport f ⊆ Set.range i) {hu : HasUniqueProd f} (hfg : ∀ x, f (i x) = g x) :
+    tprod f _ hu = tprod g _ (hu.congr fun _ ↦ hasProd_iff_hasProd_of_ne_one_bij i hi hf hfg) :=
+  tprod_eq_tprod_of_hasProd_iff_hasProd (hasProd_iff_hasProd_of_ne_one_bij i hi hf hfg)
 
 @[to_additive]
 theorem Equiv.tprod_eq_tprod_of_mulSupport {f : β → α} {g : γ → α}
-    (e : mulSupport f ≃ mulSupport g) (he : ∀ x, g (e x) = f x) :
-    ∏' x, f x = ∏' y, g y :=
-  .symm <| tprod_eq_tprod_of_ne_one_bij _ (Subtype.val_injective.comp e.injective) (by simp) he
+    (e : mulSupport f ≃ mulSupport g) {hf : HasUniqueProd f} (he : ∀ x, g (e x) = f x) :
+    tprod f _ hf = tprod g _ (hf.congr fun _ ↦ e.hasProd_iff_of_mulSupport he) :=
+  tprod_eq_tprod_of_hasProd_iff_hasProd (e.hasProd_iff_of_mulSupport he)
 
 @[to_additive]
-theorem tprod_dite_right (P : Prop) [Decidable P] (x : β → ¬P → α) :
-    ∏'[L] b, (if h : P then 1 else x b h) = if h : P then 1 else ∏'[L] b, x b h := by
-  by_cases hP : P <;> simp [hP]
+theorem tprod_dite_right (P : Prop) [Decidable P] (x : β → ¬P → α)
+    {hf : HasUniqueProd (fun b ↦ if h : P then 1 else x b h) L} :
+    tprod (fun b ↦ if h : P then 1 else x b h) L hf =
+      if h : P then 1 else tprod (fun b ↦ x b h) L (by simpa only [dite_eq_right h] using hf) := by
+  split
+  · exact tprod_one
+  · rfl
 
 @[to_additive]
-theorem tprod_dite_left (P : Prop) [Decidable P] (x : β → P → α) :
-    ∏'[L] b, (if h : P then x b h else 1) = if h : P then ∏'[L] b, x b h else 1 := by
-  by_cases hP : P <;> simp [hP]
+theorem tprod_dite_left (P : Prop) [Decidable P] (x : β → P → α)
+    {hf : HasUniqueProd (fun b ↦ if h : P then x b h else 1) L} :
+    tprod (fun b ↦ if h : P then x b h else 1) L hf =
+      if h : P then tprod (fun b ↦ x b h) L (by simpa only [dite_eq_left h] using hf) else 1 := by
+  split
+  · rfl
+  · exact tprod_one
 
 @[to_additive (attr := simp)]
-lemma tprod_extend_one {γ : Type*} {g : γ → β} (hg : Injective g) (f : γ → α) :
-    ∏' y, extend g f 1 y = ∏' x, f x := by
-  have : mulSupport (extend g f 1) ⊆ Set.range g := mulSupport_subset_iff'.2 <| extend_apply' _ _
-  simp_rw [← hg.tprod_eq this, hg.extend_apply]
+lemma tprod_extend_one {γ : Type*} {g : γ → β} (hg : Injective g) (f : γ → α)
+    {hf : HasUniqueProd f} :
+    tprod (extend g f 1) _ (hf.congr fun _ ↦ (hasProd_extend_one hg).symm) = tprod f _ hf :=
+  (tprod_eq_tprod_of_hasProd_iff_hasProd (hf := hf) (hasProd_extend_one hg).symm).symm
+
+@[to_additive]
+lemma hasProd_mulIndicator_iUnion (s : γ → Set β) (f : β → α)
+    (hs : Pairwise (Disjoint on (fun j ↦ s j ∩ f.mulSupport))) (i : β) :
+    HasProd (fun d ↦ (s d).mulIndicator f i) ((⋃ d, s d).mulIndicator f i) := by
+  by_cases hi : i ∈ ⋃ d, s d
+  · rw [Set.mulIndicator_of_mem hi]
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hi
+    have h := Set.mulSupport_subset_subsingleton_of_disjoint_on_mulSupport f hs i j hj
+    simpa only [Set.mulIndicator_of_mem hj] using
+      hasProd_single j (mulSupport_subset_iff'.mp h)
+  · rw [Set.mulIndicator_of_notMem hi]
+    exact hasProd_one.congr_fun fun d ↦ Set.mulIndicator_of_notMem
+      (fun h ↦ hi (Set.mem_iUnion.mpr ⟨d, h⟩)) _
 
 @[to_additive]
 lemma tprod_mulIndicator_of_disjoint_on_mulSupport_of_mem (s : γ → Set β) (f : β → α)
-    (i : β) (hi : i ∈ ⋃ d, s d) (hs : Pairwise (Disjoint on (fun j ↦ s j ∩ f.mulSupport))) :
-    ∏' d, (s d).mulIndicator f i = f i := by
-  obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hi
-  rw [← tprod_subtype_eq_of_mulSupport_subset (s := {j})]
-  · aesop
-  · exact Set.mulSupport_subset_subsingleton_of_disjoint_on_mulSupport f hs i j hj
+    (i : β) (hi : i ∈ ⋃ d, s d) (hs : Pairwise (Disjoint on (fun j ↦ s j ∩ f.mulSupport)))
+    {hf : HasUniqueProd (fun d ↦ (s d).mulIndicator f i)} :
+    tprod (fun d ↦ (s d).mulIndicator f i) _ hf = f i :=
+  hf.tprod_eq (by
+    simpa only [Set.mulIndicator_of_mem hi] using hasProd_mulIndicator_iUnion s f hs i)
 
 @[to_additive]
 lemma tprod_mulIndicator_of_mem_union_disjoint (s : γ → Set β) (f : β → α)
-    (hs : Pairwise (Disjoint on s)) (i : β) (hi : i ∈ ⋃ d, s d) :
-    ∏' d, (s d).mulIndicator f i = f i :=
+    (hs : Pairwise (Disjoint on s)) (i : β) (hi : i ∈ ⋃ d, s d)
+    {hf : HasUniqueProd (fun d ↦ (s d).mulIndicator f i)} :
+    tprod (fun d ↦ (s d).mulIndicator f i) _ hf = f i :=
   tprod_mulIndicator_of_disjoint_on_mulSupport_of_mem s f i hi (pairwise_disjoint_mono hs
     <| fun _ _ hi ↦ hi.1)
 
 @[to_additive]
-lemma tprod_mulIndicator_of_notMem (s : γ → Set β) (f : β → α) (i : β) (hi : ∀ d, i ∉ s d) :
-    ∏' d, (s d).mulIndicator f i = 1 := by
-  aesop
-
-@[to_additive]
-lemma mulIndicator_iUnion_of_pairwise_disjoint_on_mulSupport (s : γ → Set β) (f : β → α)
-    (hs : Pairwise (Disjoint on (fun j ↦ s j ∩ f.mulSupport))) (i : β) :
-    (⋃ d, s d).mulIndicator f i = ∏' d, (s d).mulIndicator f i := by
-  by_cases h₀ : i ∈ ⋃ d, s d
-  · simp only [h₀, hs, Set.mulIndicator_of_mem, tprod_mulIndicator_of_disjoint_on_mulSupport_of_mem]
-  · aesop
-
-@[to_additive]
-lemma mulIndicator_iUnion_of_pairwise_disjoint (s : γ → Set β) (hs : Pairwise (Disjoint on s))
-    (f : β → α) : (⋃ d, s d).mulIndicator f = fun i ↦ ∏' d, (s d).mulIndicator f i := by
-  ext i
-  exact mulIndicator_iUnion_of_pairwise_disjoint_on_mulSupport s f (pairwise_disjoint_mono hs
-    <| fun _ _ hi ↦ hi.1) i
+lemma tprod_mulIndicator_of_notMem (s : γ → Set β) (f : β → α) (i : β)
+    {hf : HasUniqueProd (fun d ↦ (s d).mulIndicator f i)} (hi : ∀ d, i ∉ s d) :
+    tprod (fun d ↦ (s d).mulIndicator f i) _ hf = 1 :=
+  hf.tprod_eq (hasProd_one.congr_fun fun d ↦ Set.mulIndicator_of_notMem (hi d) _)
 
 variable [T2Space α]
 
 @[to_additive]
-theorem Function.Surjective.tprod_eq_tprod_of_hasProd_iff_hasProd {α' : Type*} [CommMonoid α']
-    [TopologicalSpace α'] {e : α' → α} (hes : Function.Surjective e) (h1 : e 1 = 1) {f : β → α}
-    {g : γ → α'} (h : ∀ {a}, HasProd f (e a) ↔ HasProd g a) : ∏' b, f b = e (∏' c, g c) :=
-  by_cases (fun x ↦ (h.mpr x.hasProd).tprod_eq) fun hg : ¬Multipliable g ↦ by
-    have hf : ¬Multipliable f := mt (hes.multipliable_iff_of_hasProd_iff @h).1 hg
-    simp [tprod_def, hf, hg, h1]
+lemma mulIndicator_iUnion_of_pairwise_disjoint_on_mulSupport (s : γ → Set β) (f : β → α)
+    (hs : Pairwise (Disjoint on (fun j ↦ s j ∩ f.mulSupport))) (i : β) :
+    (⋃ d, s d).mulIndicator f i =
+      tprod (fun d ↦ (s d).mulIndicator f i) _
+        (hasProd_mulIndicator_iUnion s f hs i).hasUniqueProd :=
+  (hasProd_mulIndicator_iUnion s f hs i).tprod_eq.symm
 
 @[to_additive]
-theorem tprod_eq_tprod_of_hasProd_iff_hasProd {f : β → α} {g : γ → α}
-    (h : ∀ {a}, HasProd f a ↔ HasProd g a) : ∏' b, f b = ∏' c, g c :=
-  surjective_id.tprod_eq_tprod_of_hasProd_iff_hasProd rfl @h
+lemma mulIndicator_iUnion_of_pairwise_disjoint (s : γ → Set β) (hs : Pairwise (Disjoint on s))
+    (f : β → α) : (⋃ d, s d).mulIndicator f = fun i ↦ tprod (fun d ↦ (s d).mulIndicator f i) _
+      (hasProd_mulIndicator_iUnion s f
+        (pairwise_disjoint_mono hs fun _ _ hi ↦ hi.1) i).hasUniqueProd :=
+  funext fun i ↦ mulIndicator_iUnion_of_pairwise_disjoint_on_mulSupport s f
+    (pairwise_disjoint_mono hs fun _ _ hi ↦ hi.1) i
+
+@[to_additive]
+theorem Function.Surjective.tprod_eq_tprod_of_hasProd_iff_hasProd {α' : Type*} [CommMonoid α']
+    [TopologicalSpace α'] {e : α' → α} (hes : Function.Surjective e) {f : β → α}
+    {g : γ → α'} {hg : HasUniqueProd g} (h : ∀ {a}, HasProd f (e a) ↔ HasProd g a) :
+    tprod f _ ((hes.multipliable_iff_of_hasProd_iff @h).mpr hg.multipliable).hasUniqueProd =
+      e (tprod g _ hg) :=
+  (h.mpr hg.hasProd).tprod_eq
 
 section ContinuousMul
 
@@ -746,20 +768,31 @@ variable [ContinuousMul α]
 @[to_additive]
 protected theorem Multipliable.tprod_mul [L.NeBot]
     (hf : Multipliable f L) (hg : Multipliable g L) :
-    ∏'[L] b, (f b * g b) = (∏'[L] b, f b) * ∏'[L] b, g b :=
+    tprod (fun b ↦ f b * g b) L (hf.mul hg).hasUniqueProd =
+      (∏'[L] b, f b) * ∏'[L] b, g b :=
   (hf.hasProd.mul hg.hasProd).tprod_eq
 
 @[to_additive]
 lemma Multipliable.tprod_pow [L.NeBot] (hf : Multipliable f L) (n : ℕ) :
-    ∏'[L] b, (f b) ^ n = (∏'[L] b, f b) ^ n := by
-  induction n with
-  | zero => simp
-  | succ n hn => simp [pow_succ, (hf.pow n).tprod_mul hf, hn]
+    tprod (fun b ↦ f b ^ n) L (hf.pow n).hasUniqueProd = (∏'[L] b, f b) ^ n :=
+  (hf.hasProd.pow n).tprod_eq
 
 @[to_additive]
 protected theorem Multipliable.tprod_finsetProd [L.NeBot] {f : γ → β → α} {s : Finset γ}
-    (hf : ∀ i ∈ s, Multipliable (f i) L) : ∏'[L] b, ∏ i ∈ s, f i b = ∏ i ∈ s, ∏'[L] b, f i b :=
-  (hasProd_prod fun i hi ↦ (hf i hi).hasProd).tprod_eq
+    (hf : ∀ i ∈ s, Multipliable (f i) L) :
+    tprod (fun b ↦ ∏ i ∈ s, f i b) L (multipliable_prod hf).hasUniqueProd =
+      ∏ i ∈ s.attach, tprod (f i) L (hf i i.property).hasUniqueProd :=
+  ((hasProd_prod (γ := ↥s) (s := s.attach) (f := fun i ↦ f i.val)
+    (a := fun i ↦ tprod (f i) L (hf i i.property).hasUniqueProd)
+    (fun i _ ↦ (hf i i.property).hasProd)).congr_fun
+      fun b ↦ (prod_attach s (fun i ↦ f i b)).symm).tprod_eq
+
+omit [T2Space α] in
+@[to_additive]
+lemma HasProd.mul_update_one [DecidableEq β] [L.LeAtTop] {a : α} (b : β)
+    (hf : HasProd (update f b 1) a L) : HasProd f (f b * a) L := by
+  refine ((hasProd_ite_eq b (f b) L).mul hf).congr_fun fun x ↦ ?_
+  by_cases hx : x = b <;> simp [hx]
 
 /-- Version of `tprod_eq_mul_tprod_ite` for `CommMonoid` rather than `CommGroup`.
 Requires a different convergence assumption involving `Function.update`. -/
@@ -767,36 +800,43 @@ Requires a different convergence assumption involving `Function.update`. -/
 Requires a different convergence assumption involving `Function.update`. -/]
 protected theorem Multipliable.tprod_eq_mul_tprod_ite' [DecidableEq β] [L.LeAtTop] [L.NeBot]
     {f : β → α} (b : β) (hf : Multipliable (update f b 1) L) :
-    ∏'[L] x, f x = f b * ∏'[L] x, ite (x = b) 1 (f x) :=
-  calc
-    ∏'[L] x, f x = ∏'[L] x, (ite (x = b) (f x) 1 * update f b 1 x) :=
-      tprod_congr fun n ↦ by split_ifs with h <;> simp [h]
-    _ = (∏'[L] x, ite (x = b) (f x) 1) * ∏'[L] x, update f b 1 x :=
-      Multipliable.tprod_mul ⟨ite (b = b) (f b) 1,
-        hasProd_single b (fun _ hb ↦ ite_eq_right hb) L⟩ hf
-    _ = ite (b = b) (f b) 1 * ∏'[L] x, update f b 1 x := by
-      congr
-      exact tprod_eq_mulSingle b fun b' hb' ↦ ite_eq_right hb'
-    _ = f b * ∏'[L] x, ite (x = b) 1 (f x) := by
-      simp only [update, ite_true, eq_rec_constant, dite_eq_ite]
+    tprod f L (hf.hasProd.mul_update_one b).hasUniqueProd =
+      f b * tprod (fun x ↦ ite (x = b) 1 (f x)) L
+        (hf.congr fun x ↦ update_apply f b 1 x).hasUniqueProd :=
+  ((hf.hasProd.mul_update_one b).tprod_eq).trans <|
+    congrArg (f b * ·) <| tprod_congr fun x ↦ update_apply f b 1 x
 
 @[to_additive]
 protected theorem Multipliable.tprod_mul_tprod_compl {s : Set β}
     (hs : Multipliable (f ∘ (↑) : s → α)) (hsc : Multipliable (f ∘ (↑) : ↑sᶜ → α)) :
-    (∏' x : s, f x) * ∏' x : ↑sᶜ, f x = ∏' x, f x :=
+    (∏' x : s, f x) * (∏' x : ↑sᶜ, f x) = tprod f _ (hs.mul_compl hsc).hasUniqueProd :=
   (hs.hasProd.mul_compl hsc.hasProd).tprod_eq.symm
 
 @[to_additive]
 protected theorem Multipliable.tprod_union_disjoint {s t : Set β} (hd : Disjoint s t)
     (hs : Multipliable (f ∘ (↑) : s → α)) (ht : Multipliable (f ∘ (↑) : t → α)) :
-    ∏' x : ↑(s ∪ t), f x = (∏' x : s, f x) * ∏' x : t, f x :=
+    tprod (fun x : ↑(s ∪ t) ↦ f x) _ (hs.hasProd.mul_disjoint hd ht.hasProd).hasUniqueProd =
+      (∏' x : s, f x) * ∏' x : t, f x :=
   (hs.hasProd.mul_disjoint hd ht.hasProd).tprod_eq
+
+omit [T2Space α] in
+@[to_additive]
+lemma hasProd_prod_disjoint_attach {ι} {s : Finset ι} {t : ι → Set β} {a : s → α}
+    (hd : (s : Set ι).Pairwise (Disjoint on t))
+    (hf : ∀ i : s, HasProd (f ∘ (↑) : t i → α) (a i)) :
+    HasProd (f ∘ (↑) : (⋃ i ∈ s, t i) → α) (∏ i ∈ s.attach, a i) := by
+  have he : (⋃ i ∈ s, t i) = ⋃ i ∈ s.attach, t i := by ext; simp
+  rw [he]
+  exact hasProd_prod_disjoint s.attach (t := fun i ↦ t i)
+    (fun i _ j _ h ↦ hd i.property j.property (fun hij ↦ h (Subtype.ext hij))) (fun i _ ↦ hf i)
 
 @[to_additive]
 protected theorem Multipliable.tprod_finset_bUnion_disjoint {ι} {s : Finset ι} {t : ι → Set β}
     (hd : (s : Set ι).Pairwise (Disjoint on t)) (hf : ∀ i ∈ s, Multipliable (f ∘ (↑) : t i → α)) :
-    ∏' x : ⋃ i ∈ s, t i, f x = ∏ i ∈ s, ∏' x : t i, f x :=
-  (hasProd_prod_disjoint _ hd fun i hi ↦ (hf i hi).hasProd).tprod_eq
+    tprod (fun x : ⋃ i ∈ s, t i ↦ f x) _
+      (hasProd_prod_disjoint_attach hd (fun i ↦ (hf i i.property).hasProd)).hasUniqueProd =
+      ∏ i ∈ s.attach, tprod (fun x : t i ↦ f x) _ (hf i i.property).hasUniqueProd :=
+  (hasProd_prod_disjoint_attach hd (fun i ↦ (hf i i.property).hasProd)).tprod_eq
 
 end ContinuousMul
 
@@ -824,11 +864,11 @@ lemma multipliable_zero [L.LeAtTop] : Multipliable (fun _ ↦ 0 : β → α) L :
   · exact ⟨0, hasProd_zero_zero⟩
 
 lemma tprod_of_exists_eq_zero [T2Space α] [L.NeBot] [L.LeAtTop] (hf : ∃ b, f b = 0) :
-    ∏'[L] b, f b = 0 :=
+    tprod f L (multipliable_of_exists_eq_zero hf).hasUniqueProd = 0 :=
   (hasProd_zero_of_exists_eq_zero hf).tprod_eq
 
 @[simp] lemma tprod_zero [T2Space α] [Nonempty β] [L.NeBot] [L.LeAtTop] :
-    ∏'[L] _, (0 : α) = 0 :=
+    tprod (fun _ : β ↦ (0 : α)) L multipliable_zero.hasUniqueProd = 0 :=
   hasProd_zero_zero.tprod_eq
 
 end CommMonoidWithZero

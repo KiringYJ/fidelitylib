@@ -158,7 +158,8 @@ For `1 < re s` the L-function of a Dirichlet character agrees with the sum of th
 series.
 -/
 lemma LFunction_eq_LSeries (χ : DirichletCharacter ℂ N) {s : ℂ} (hs : 1 < re s) :
-    LFunction χ s (hs := Or.inr (by exact ne_one_of_one_lt_real_part hs)) = LSeries (χ ·) s :=
+    LFunction χ s (hs := Or.inr (by exact ne_one_of_one_lt_real_part hs)) =
+      LSeries (χ ·) s (ZMod.LSeriesSummable_of_one_lt_re χ hs) :=
   ZMod.LFunction_eq_LSeries χ hs
 
 private lemma hasDerivAt_subtype_val {U : Set ℂ} {f : ℂ → ℂ} {d : ℂ} {x : U}
@@ -167,27 +168,18 @@ private lemma hasDerivAt_subtype_val {U : Set ℂ} {f : ℂ → ℂ} {d : ℂ} {
     h.hasFDerivAt.comp_tendsto Subtype.val
       ((continuous_subtype_val.tendsto x).prodMap (tendsto_pure_pure Subtype.val x))
 
-lemma deriv_LFunction_eq_deriv_LSeries (χ : DirichletCharacter ℂ N) {s : ℂ} (hs : 1 < s.re) :
+lemma deriv_LFunction_eq_neg_LSeries_logMul (χ : DirichletCharacter ℂ N) {s : ℂ}
+    (hs : 1 < s.re) :
     deriv (LFunctionOn χ) ⟨s, Or.inr (by exact ne_one_of_one_lt_real_part hs)⟩ Subtype.val =
-      deriv (LSeries (χ ·)) s := by
+      -LSeries (LSeries.logMul (χ ·)) s
+        (LSeriesSummable_logMul_of_lt_re (abscissaOfAbsConv_lt_re χ hs)) := by
   let x : LFunctionDomain χ := ⟨s, Or.inr (ne_one_of_one_lt_real_part hs)⟩
-  have hAbs : LSeries.abscissaOfAbsConv (χ ·) ≤ 1 := by
-    refine LSeries.abscissaOfAbsConv_le_of_forall_lt_LSeriesSummable fun y hy ↦ ?_
-    exact ZMod.LSeriesSummable_of_one_lt_re χ (by simpa only [ofReal_re] using hy)
-  have hd := (LSeries_hasDerivAt (f := (χ ·)) (s := s)
-    (hAbs.trans_lt (by exact_mod_cast hs))).differentiableAt.hasDerivAt
-  have hsub : HasDerivAt (fun z : LFunctionDomain χ ↦ LSeries (χ ·) z)
-      (deriv (LSeries (χ ·)) s) x Subtype.val := hasDerivAt_subtype_val hd
-  have heq : (fun z : LFunctionDomain χ ↦ LSeries (χ ·) z) =ᶠ[𝓝 x] LFunctionOn χ := by
+  have h : ∀ᶠ z in 𝓝 x, LSeriesHasSum (χ ·) z.val (LFunctionOn χ z) := by
     filter_upwards [((continuous_re.comp continuous_subtype_val).tendsto x).eventually
       (eventually_gt_nhds hs)] with z hz
-    exact (LFunction_eq_LSeries χ hz).symm
-  have hd' : HasDerivAt (LFunctionOn χ) (deriv (LSeries (χ ·)) s) x Subtype.val := by
-    refine hasDerivAt_iff_hasFDerivAt.mpr <| HasFDerivAt.of_isLittleO ?_
-    refine hsub.hasFDerivAt.isLittleO.congr' ?_ EventuallyEq.rfl
-    filter_upwards [heq] with z hz
-    rw [hz, heq.eq_of_nhds]
-  exact hd'.deriv (isOpen_LFunctionDomain χ).isOpenEmbedding_subtypeVal
+    exact χ.isLSeriesContinuationFromOne_LFunctionOn.hasSum z hz
+  exact (LSeries_hasDerivAt_subtype (s := x) (abscissaOfAbsConv_lt_re χ hs) h).deriv
+    (isOpen_LFunctionDomain χ).isOpenEmbedding_subtypeVal
 
 /--
 The L-function of a Dirichlet character is differentiable, except at `s = 1` if the character is

@@ -34,8 +34,9 @@ theorem nonneg_of_iteratedDeriv_nonneg {f : ℂ → ℂ} {c : ℂ} {r : ℝ}
   have H := taylorSeries_eq_on_ball' hz₂ hf
   rw [← sub_nonneg] at hz₁
   have hz' := eq_re_of_ofReal_le hz₁
-  rw [hz'] at hz₁ H
-  refine H ▸ tsum_nonneg fun n ↦ ?_
+  rw [← H]
+  refine tsum_nonneg fun n ↦ ?_
+  rw [hz'] at hz₁ ⊢
   have hn : IsUnit (n.factorial : ℝ) := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit
   have hnC : IsUnit (n.factorial : ℂ) := (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)).isUnit
   have hinv : Checked.inv (n.factorial : ℂ) hnC = ((Checked.inv (n.factorial : ℝ) hn : ℝ) : ℂ) := by

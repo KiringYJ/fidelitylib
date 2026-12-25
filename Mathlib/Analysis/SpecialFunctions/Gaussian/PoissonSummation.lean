@@ -81,55 +81,97 @@ theorem isLittleO_exp_neg_mul_sq_cocompact {a : ℂ} (ha : 0 < a.re) (s : ℝ) :
   · simp_rw [zero_mul, add_zero]
   · rwa [neg_re, neg_lt_zero]
 
+private lemma isBigO_exp_neg_quadratic {a : ℂ} (ha : 0 < a.re) (b : ℂ) :
+    (fun x : ℝ ↦ cexp (-π * a * x ^ 2 + 2 * π * b * x)) =O[cocompact ℝ]
+      (fun x ↦ |x| ^ (-2 : ℝ)) := by
+  refine (cexp_neg_quadratic_isLittleO_abs_rpow_cocompact ?_ _ (-2)).isBigO
+  rw [neg_mul, neg_re, neg_lt_zero, re_ofReal_mul]
+  exact mul_pos pi_pos ha
+
+private lemma isBigO_exp_neg_quadratic_shift {a : ℂ} (ha : 0 < a.re) (b : ℂ) :
+    (fun x : ℝ ↦ cexp (Checked.div (-π : ℂ) a (ne_zero_of_re_pos ha).isUnit * (x + I * b) ^ 2))
+      =O[cocompact ℝ] (fun x ↦ |x| ^ (-2 : ℝ)) := by
+  have ha' : IsUnit a := (ne_zero_of_re_pos ha).isUnit
+  have h2 : 0 < ((π : ℂ) / a).re := by
+    rw [div_eq_mul_inv₀, re_ofReal_mul, inv_re]
+    exact mul_pos pi_pos (div_pos ha (normSq_pos.mpr ha'.ne_zero))
+  have : ∀ (x : ℝ), -(π : ℂ) / a * (x + I * b) ^ 2 =
+      -(π : ℂ) / a * x ^ 2 + (-2 * π * I * b) / a * x + π * b ^ 2 / a := by
+    intro x; ring_nf; rw [I_sq]; ring
+  simp_rw [this]
+  simp_rw [Complex.exp_add _ (π * b ^ 2 / a), mul_comm _ (cexp (π * b ^ 2 / a))]
+  refine (cexp_neg_quadratic_isLittleO_abs_rpow_cocompact
+    ?_ (-2 * π * I * b / a) (-2)).isBigO.const_mul_left _
+  rwa [neg_div₀, neg_re, neg_lt_zero]
+
+theorem Complex.summable_exp_neg_quadratic {a : ℂ} (ha : 0 < a.re) (b : ℂ) :
+    Summable (fun n : ℤ ↦ cexp (-π * a * n ^ 2 + 2 * π * b * n)) := by
+  simpa only [ofReal_intCast] using Real.summable_int_of_rpow_decay one_lt_two
+    (isBigO_exp_neg_quadratic ha b)
+
+theorem Complex.summable_exp_neg_quadratic_shift {a : ℂ} (ha : 0 < a.re) (b : ℂ) :
+    Summable (fun n : ℤ ↦
+      cexp (Checked.div (-π : ℂ) a (ne_zero_of_re_pos ha).isUnit * (n + I * b) ^ 2)) := by
+  simpa only [ofReal_intCast] using Real.summable_int_of_rpow_decay one_lt_two
+    (isBigO_exp_neg_quadratic_shift ha b)
+
 /-- Jacobi's theta-function transformation formula for the sum of `exp -Q(x)`, where `Q` is a
 negative definite quadratic form. -/
 theorem Complex.tsum_exp_neg_quadratic {a : ℂ} (ha : 0 < a.re) (b : ℂ) :
-    (∑' n : ℤ, cexp (-π * a * n ^ 2 + 2 * π * b * n)) =
+    tsum _ _ (Complex.summable_exp_neg_quadratic ha b).hasUniqueSum =
       Checked.div 1 (a ^ (1 / 2 : ℂ))
         (cpow_ne_zero_iff.2 (Or.inl (ne_zero_of_re_pos ha))).isUnit *
-        ∑' n : ℤ,
-          cexp (Checked.div (-π : ℂ) a (ne_zero_of_re_pos ha).isUnit * (n + I * b) ^ 2) := by
+        tsum _ _ (Complex.summable_exp_neg_quadratic_shift ha b).hasUniqueSum := by
   have ha' : IsUnit a := (ne_zero_of_re_pos ha).isUnit
   have h_half : IsUnit (a ^ (1 / 2 : ℂ)) :=
     (cpow_ne_zero_iff.2 (Or.inl ha'.ne_zero)).isUnit
   let f : ℝ → ℂ := fun x ↦ cexp (-π * a * x ^ 2 + 2 * π * b * x)
   have hFf : 𝓕 f = fun x : ℝ ↦
       1 / a ^ (1 / 2 : ℂ) * cexp (-(π : ℂ) / a * (x + I * b) ^ 2) := fourier_gaussian_pi' ha b
-  have h1 : 0 < (π * a).re := by
-    rw [re_ofReal_mul]
-    exact mul_pos pi_pos ha
-  have h2 : 0 < ((π : ℂ) / a).re := by
-    rw [div_eq_mul_inv₀, re_ofReal_mul, inv_re]
-    exact mul_pos pi_pos (div_pos ha (normSq_pos.mpr ha'.ne_zero))
-  have f_bd : f =O[cocompact ℝ] (fun x => |x| ^ (-2 : ℝ)) := by
-    convert! (cexp_neg_quadratic_isLittleO_abs_rpow_cocompact ?_ _ (-2)).isBigO
-    rwa [neg_mul, neg_re, neg_lt_zero]
+  have f_bd := isBigO_exp_neg_quadratic ha b
   have Ff_bd : (𝓕 f) =O[cocompact ℝ] (fun x => |x| ^ (-2 : ℝ)) := by
     rw [hFf]
-    have : ∀ (x : ℝ), -(π : ℂ) / a * (x + I * b) ^ 2 =
-        -(π : ℂ) / a * x ^ 2 + (-2 * π * I * b) / a * x + π * b ^ 2 / a := by
-      intro x; ring_nf; rw [I_sq]; ring
-    simp_rw [this]
-    conv => enter [2, x]; rw [Complex.exp_add, ← mul_assoc _ _ (Complex.exp _), mul_comm]
-    refine ((cexp_neg_quadratic_isLittleO_abs_rpow_cocompact
-      ?_ (-2 * π * I * b / a) (-2)).isBigO.const_mul_left _).const_mul_left _
-    rwa [neg_div₀, neg_re, neg_lt_zero]
-  convert! Real.tsum_eq_tsum_fourier_of_rpow_decay (by fun_prop) one_lt_two f_bd Ff_bd 0 using 1
-  · simp only [f, zero_add, ofReal_intCast]
-  · simp [← tsum_mul_left, hFf]
+    exact (isBigO_exp_neg_quadratic_shift ha b).const_mul_left _
+  have hc : Continuous f := by unfold f; fun_prop
+  have h := Real.tsum_eq_tsum_fourier_of_rpow_decay hc one_lt_two f_bd Ff_bd 0
+  refine Eq.trans ?_ (h.trans ?_)
+  · exact tsum_congr fun n ↦ by simp only [f, zero_add, ofReal_intCast]
+  · rw [← (Complex.summable_exp_neg_quadratic_shift ha b).tsum_mul_left]
+    exact tsum_congr fun n ↦ by simp [hFf]
+
+theorem Complex.summable_exp_neg_mul_int_sq {a : ℂ} (ha : 0 < a.re) :
+    Summable (fun n : ℤ ↦ cexp (-π * a * (n : ℂ) ^ 2)) := by
+  simpa only [mul_zero, zero_mul, add_zero] using Complex.summable_exp_neg_quadratic ha 0
+
+theorem Complex.summable_exp_neg_div_int_sq {a : ℂ} (ha : 0 < a.re) :
+    Summable (fun n : ℤ ↦
+      cexp (Checked.div (-π : ℂ) a (ne_zero_of_re_pos ha).isUnit * (n : ℂ) ^ 2)) := by
+  simpa only [mul_zero, add_zero] using Complex.summable_exp_neg_quadratic_shift ha 0
 
 theorem Complex.tsum_exp_neg_mul_int_sq {a : ℂ} (ha : 0 < a.re) :
-    (∑' n : ℤ, cexp (-π * a * (n : ℂ) ^ 2)) =
+    tsum _ _ (Complex.summable_exp_neg_mul_int_sq ha).hasUniqueSum =
       Checked.div 1 (a ^ (1 / 2 : ℂ))
         (cpow_ne_zero_iff.2 (Or.inl (ne_zero_of_re_pos ha))).isUnit *
-        ∑' n : ℤ, cexp (Checked.div (-π : ℂ) a (ne_zero_of_re_pos ha).isUnit * (n : ℂ) ^ 2) := by
+        tsum _ _ (Complex.summable_exp_neg_div_int_sq ha).hasUniqueSum := by
   simpa only [mul_zero, zero_mul, add_zero] using Complex.tsum_exp_neg_quadratic ha 0
 
+theorem Real.summable_exp_neg_mul_int_sq {a : ℝ} (ha : 0 < a) :
+    Summable (fun n : ℤ ↦ exp (-π * a * (n : ℝ) ^ 2)) := by
+  apply Complex.summable_ofReal.mp
+  simpa only [ofReal_exp, ofReal_mul, ofReal_neg, ofReal_pow, ofReal_intCast] using
+    Complex.summable_exp_neg_mul_int_sq (by rwa [ofReal_re] : 0 < (a : ℂ).re)
+
+theorem Real.summable_exp_neg_div_int_sq {a : ℝ} (ha : 0 < a) :
+    Summable (fun n : ℤ ↦ exp (-π / a * (n : ℝ) ^ 2)) := by
+  simpa only [div_eq_mul_inv₀] using Real.summable_exp_neg_mul_int_sq (inv_pos.mpr ha)
+
 theorem Real.tsum_exp_neg_mul_int_sq {a : ℝ} (ha : 0 < a) :
-    (∑' n : ℤ, exp (-π * a * (n : ℝ) ^ 2)) =
-      (1 : ℝ) / a ^ (1 / 2 : ℝ) * (∑' n : ℤ, exp (-π / a * (n : ℝ) ^ 2)) := by
-  simpa only [← ofReal_inj, ofReal_tsum, ofReal_exp, ofReal_mul, ofReal_neg, ofReal_pow,
-    ofReal_intCast, ofReal_div, ofReal_one, ofReal_cpow ha.le, ofReal_ofNat, mul_zero, zero_mul,
-    add_zero] using Complex.tsum_exp_neg_quadratic (by rwa [ofReal_re] : 0 < (a : ℂ).re) 0
+    tsum _ _ (Real.summable_exp_neg_mul_int_sq ha).hasUniqueSum =
+      (1 : ℝ) / a ^ (1 / 2 : ℝ) * tsum _ _ (Real.summable_exp_neg_div_int_sq ha).hasUniqueSum := by
+  apply ofReal_injective
+  rw [ofReal_mul, ofReal_tsum, ofReal_tsum]
+  simpa only [ofReal_exp, ofReal_mul, ofReal_neg, ofReal_pow, ofReal_intCast, ofReal_div,
+    ofReal_one, ofReal_cpow ha.le, ofReal_ofNat] using
+    Complex.tsum_exp_neg_mul_int_sq (by rwa [ofReal_re] : 0 < (a : ℂ).re)
 
 end GaussianPoisson

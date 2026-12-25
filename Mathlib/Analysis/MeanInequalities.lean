@@ -733,7 +733,7 @@ form a `Real.HolderTriple`. A version for `NNReal`-valued functions. For an alte
 convenient if the infinite sums are already expressed as powers, see `inner_le_Lp_mul_Lq_hasSum`. -/
 theorem summable_and_Lr_rpow_le_Lp_mul_Lq_tsum {f g : ι → ℝ≥0} {p q r : ℝ}
     (hpqr : p.HolderTriple q r) (hf : Summable fun i => f i ^ p) (hg : Summable fun i => g i ^ q) :
-    (Summable fun i => (f i * g i) ^ r) ∧
+    ∃ h : (Summable fun i => (f i * g i) ^ r),
       ∑' i, (f i * g i) ^ r ≤ (∑' i, f i ^ p) ^ (r / p) * (∑' i, g i ^ q) ^ (r / q) := by
   have H₁ : ∀ s : Finset ι,
       ∑ i ∈ s, (f i * g i) ^ r ≤ (∑' i, f i ^ p) ^ (r / p) * (∑' i, g i ^ q) ^ (r / q) := by
@@ -757,28 +757,31 @@ functions. For an alternative version, convenient if the infinite sums are alrea
 `p`-th powers, see `inner_le_Lp_mul_Lq_hasSum`. -/
 theorem summable_and_inner_le_Lp_mul_Lq_tsum {f g : ι → ℝ≥0} {p q : ℝ} (hpq : p.HolderConjugate q)
     (hf : Summable fun i => f i ^ p) (hg : Summable fun i => g i ^ q) :
-    (Summable fun i => f i * g i) ∧
+    ∃ h : (Summable fun i => f i * g i),
       ∑' i, f i * g i ≤ (∑' i, f i ^ p) ^ (1 / p) * (∑' i, g i ^ q) ^ (1 / q) := by
   simpa using summable_and_Lr_rpow_le_Lp_mul_Lq_tsum hpq hf hg
 
 theorem summable_mul_rpow_of_Lp_Lq {f g : ι → ℝ≥0} {p q r : ℝ} (hpqr : p.HolderTriple q r)
     (hf : Summable fun i => f i ^ p) (hg : Summable fun i => g i ^ q) :
     Summable fun i => (f i * g i) ^ r :=
-  (summable_and_Lr_rpow_le_Lp_mul_Lq_tsum hpqr hf hg).1
+  (summable_and_Lr_rpow_le_Lp_mul_Lq_tsum hpqr hf hg).choose
 
 theorem summable_mul_of_Lp_Lq {f g : ι → ℝ≥0} {p q : ℝ} (hpq : p.HolderConjugate q)
     (hf : Summable fun i => f i ^ p) (hg : Summable fun i => g i ^ q) :
     Summable fun i => f i * g i :=
-  (summable_and_inner_le_Lp_mul_Lq_tsum hpq hf hg).1
+  (summable_and_inner_le_Lp_mul_Lq_tsum hpq hf hg).choose
 
 theorem Lr_rpow_le_Lp_mul_Lq_tsum {f g : ι → ℝ≥0} {p q r : ℝ} (hpqr : p.HolderTriple q r)
     (hf : Summable fun i => f i ^ p) (hg : Summable fun i => g i ^ q) :
+    have := summable_mul_rpow_of_Lp_Lq hpqr hf hg
     ∑' i, (f i * g i) ^ r ≤ (∑' i, f i ^ p) ^ (r / p) * (∑' i, g i ^ q) ^ (r / q) :=
-  (summable_and_Lr_rpow_le_Lp_mul_Lq_tsum hpqr hf hg).2
+  (summable_and_Lr_rpow_le_Lp_mul_Lq_tsum hpqr hf hg).choose_spec
 
 theorem Lr_le_Lp_mul_Lq_tsum {f g : ι → ℝ≥0} {p q r : ℝ} (hpqr : p.HolderTriple q r)
     (hf : Summable fun i => f i ^ p) (hg : Summable fun i => g i ^ q) :
+    have := summable_mul_rpow_of_Lp_Lq hpqr hf hg
     (∑' i, (f i * g i) ^ r) ^ (1 / r) ≤ (∑' i, f i ^ p) ^ (1 / p) * (∑' i, g i ^ q) ^ (1 / q) := by
+  intro hsum
   convert!
     rpow_le_rpow_iff (inv_eq_one_div₀ r ▸ inv_pos.mpr hpqr.pos') |>.mpr <|
       Lr_rpow_le_Lp_mul_Lq_tsum hpqr hf hg
@@ -788,8 +791,9 @@ theorem Lr_le_Lp_mul_Lq_tsum {f g : ι → ℝ≥0} {p q r : ℝ} (hpqr : p.Hold
 
 theorem inner_le_Lp_mul_Lq_tsum {f g : ι → ℝ≥0} {p q : ℝ} (hpq : p.HolderConjugate q)
     (hf : Summable fun i => f i ^ p) (hg : Summable fun i => g i ^ q) :
+    have := summable_mul_of_Lp_Lq hpq hf hg
     ∑' i, f i * g i ≤ (∑' i, f i ^ p) ^ (1 / p) * (∑' i, g i ^ q) ^ (1 / q) :=
-  (summable_and_inner_le_Lp_mul_Lq_tsum hpq hf hg).2
+  (summable_and_inner_le_Lp_mul_Lq_tsum hpq hf hg).choose_spec
 
 /-- **Hölder inequality**: the scalar product of two functions is bounded by the product of their
 `L^p` and `L^q` norms when `p` and `q` are conjugate exponents. A version for `NNReal`-valued
@@ -891,7 +895,7 @@ exist. A version for `NNReal`-valued functions. For an alternative version, conv
 infinite sums are already expressed as `p`-th powers, see `Lp_add_le_hasSum_of_nonneg`. -/
 theorem Lp_add_le_tsum {f g : ι → ℝ≥0} {p : ℝ} (hp : 1 ≤ p) (hf : Summable fun i => f i ^ p)
     (hg : Summable fun i => g i ^ p) :
-    (Summable fun i => (f i + g i) ^ p) ∧
+    ∃ h : (Summable fun i => (f i + g i) ^ p),
       (∑' i, (f i + g i) ^ p) ^ (1 / p) ≤
         (∑' i, f i ^ p) ^ (1 / p) + (∑' i, g i ^ p) ^ (1 / p) := by
   have pos : 0 < p := lt_of_lt_of_le zero_lt_one hp
@@ -915,12 +919,13 @@ theorem Lp_add_le_tsum {f g : ι → ℝ≥0} {p : ℝ} (hp : 1 ≤ p) (hf : Sum
 
 theorem summable_Lp_add {f g : ι → ℝ≥0} {p : ℝ} (hp : 1 ≤ p) (hf : Summable fun i => f i ^ p)
     (hg : Summable fun i => g i ^ p) : Summable fun i => (f i + g i) ^ p :=
-  (Lp_add_le_tsum hp hf hg).1
+  (Lp_add_le_tsum hp hf hg).choose
 
 theorem Lp_add_le_tsum' {f g : ι → ℝ≥0} {p : ℝ} (hp : 1 ≤ p) (hf : Summable fun i => f i ^ p)
     (hg : Summable fun i => g i ^ p) :
+    have := summable_Lp_add hp hf hg
     (∑' i, (f i + g i) ^ p) ^ (1 / p) ≤ (∑' i, f i ^ p) ^ (1 / p) + (∑' i, g i ^ p) ^ (1 / p) :=
-  (Lp_add_le_tsum hp hf hg).2
+  (Lp_add_le_tsum hp hf hg).choose_spec
 
 /-- **Minkowski inequality**: the `L_p` seminorm of the infinite sum of two vectors is less than or
 equal to the infinite sum of the `L_p`-seminorms of the summands, if these infinite sums both
@@ -1035,14 +1040,18 @@ A version for `ℝ`-valued functions. -/
 theorem summable_and_Lr_rpow_le_Lp_mul_Lq_tsum_of_nonneg (hpqr : p.HolderTriple q r)
     (hf : ∀ i, 0 ≤ f i) (hg : ∀ i, 0 ≤ g i) (hf_sum : Summable fun i => f i ^ p)
     (hg_sum : Summable fun i => g i ^ q) :
-    (Summable fun i => (f i * g i) ^ r) ∧
+    ∃ h : (Summable fun i => (f i * g i) ^ r),
       ∑' i, (f i * g i) ^ r ≤ (∑' i, f i ^ p) ^ (r / p) * (∑' i, g i ^ q) ^ (r / q) := by
   lift f to ι → ℝ≥0 using hf
   lift g to ι → ℝ≥0 using hg
-  -- After https://github.com/leanprover/lean4/pull/2734, `norm_cast` needs help with beta reduction.
-  beta_reduce at *
-  norm_cast at *
-  exact NNReal.summable_and_Lr_rpow_le_Lp_mul_Lq_tsum hpqr hf_sum hg_sum
+  have hf' : Summable (fun i ↦ f i ^ p) := NNReal.summable_coe.mp hf_sum
+  have hg' : Summable (fun i ↦ g i ^ q) := NNReal.summable_coe.mp hg_sum
+  obtain ⟨h, hle⟩ := NNReal.summable_and_Lr_rpow_le_Lp_mul_Lq_tsum hpqr hf' hg'
+  refine ⟨NNReal.summable_coe.mpr h, ?_⟩
+  have hc := NNReal.coe_le_coe.mpr hle
+  rw [NNReal.coe_mul, NNReal.coe_rpow, NNReal.coe_rpow, NNReal.coe_tsum h,
+    NNReal.coe_tsum hf', NNReal.coe_tsum hg'] at hc
+  exact hc
 
 /-- **Hölder inequality**: the scalar product of two functions is bounded by the product of their
 `L^p` and `L^q` norms when `p` and `q` are conjugate exponents. A version for `ℝ`-valued functions.
@@ -1051,28 +1060,31 @@ see `inner_le_Lp_mul_Lq_hasSum_of_nonneg`. -/
 theorem summable_and_inner_le_Lp_mul_Lq_tsum_of_nonneg (hpq : p.HolderConjugate q)
     (hf : ∀ i, 0 ≤ f i) (hg : ∀ i, 0 ≤ g i) (hf_sum : Summable fun i => f i ^ p)
     (hg_sum : Summable fun i => g i ^ q) :
-    (Summable fun i => f i * g i) ∧
+    ∃ h : (Summable fun i => f i * g i),
       ∑' i, f i * g i ≤ (∑' i, f i ^ p) ^ (1 / p) * (∑' i, g i ^ q) ^ (1 / q) := by
   simpa using summable_and_Lr_rpow_le_Lp_mul_Lq_tsum_of_nonneg hpq hf hg hf_sum hg_sum
 
 theorem summable_Lr_of_Lp_Lq_of_nonneg (hpqr : p.HolderTriple q r) (hf : ∀ i, 0 ≤ f i)
     (hg : ∀ i, 0 ≤ g i) (hf_sum : Summable fun i => f i ^ p) (hg_sum : Summable fun i => g i ^ q) :
     Summable fun i => (f i * g i) ^ r :=
-  (summable_and_Lr_rpow_le_Lp_mul_Lq_tsum_of_nonneg hpqr hf hg hf_sum hg_sum).1
+  (summable_and_Lr_rpow_le_Lp_mul_Lq_tsum_of_nonneg hpqr hf hg hf_sum hg_sum).choose
 
 theorem summable_mul_of_Lp_Lq_of_nonneg (hpq : p.HolderConjugate q) (hf : ∀ i, 0 ≤ f i)
     (hg : ∀ i, 0 ≤ g i) (hf_sum : Summable fun i => f i ^ p) (hg_sum : Summable fun i => g i ^ q) :
     Summable fun i => f i * g i :=
-  (summable_and_inner_le_Lp_mul_Lq_tsum_of_nonneg hpq hf hg hf_sum hg_sum).1
+  (summable_and_inner_le_Lp_mul_Lq_tsum_of_nonneg hpq hf hg hf_sum hg_sum).choose
 
 theorem Lr_rpow_le_Lp_mul_Lq_tsum_of_nonneg (hpqr : p.HolderTriple q r) (hf : ∀ i, 0 ≤ f i)
     (hg : ∀ i, 0 ≤ g i) (hf_sum : Summable fun i => f i ^ p) (hg_sum : Summable fun i => g i ^ q) :
+    have := summable_Lr_of_Lp_Lq_of_nonneg hpqr hf hg hf_sum hg_sum
     ∑' i, (f i * g i) ^ r ≤ (∑' i, f i ^ p) ^ (r / p) * (∑' i, g i ^ q) ^ (r / q) :=
-  (summable_and_Lr_rpow_le_Lp_mul_Lq_tsum_of_nonneg hpqr hf hg hf_sum hg_sum).2
+  (summable_and_Lr_rpow_le_Lp_mul_Lq_tsum_of_nonneg hpqr hf hg hf_sum hg_sum).choose_spec
 
 theorem Lr_le_Lp_mul_Lq_tsum_of_nonneg (hpqr : p.HolderTriple q r) (hf : ∀ i, 0 ≤ f i)
     (hg : ∀ i, 0 ≤ g i) (hf_sum : Summable fun i => f i ^ p) (hg_sum : Summable fun i => g i ^ q) :
+    have := summable_Lr_of_Lp_Lq_of_nonneg hpqr hf hg hf_sum hg_sum
     (∑' i, (f i * g i) ^ r) ^ (1 / r) ≤ (∑' i, f i ^ p) ^ (1 / p) * (∑' i, g i ^ q) ^ (1 / q) := by
+  intro hsum
   -- It's really inconvenient that `positivity` can't use `∀` hypotheses.
   have hf' : 0 ≤ ∑' i, f i ^ p := tsum_nonneg fun i ↦ rpow_nonneg (hf i) p
   have hg' : 0 ≤ ∑' i, g i ^ q := tsum_nonneg fun i ↦ rpow_nonneg (hg i) q
@@ -1086,8 +1098,9 @@ theorem Lr_le_Lp_mul_Lq_tsum_of_nonneg (hpqr : p.HolderTriple q r) (hf : ∀ i, 
 
 theorem inner_le_Lp_mul_Lq_tsum_of_nonneg (hpq : p.HolderConjugate q) (hf : ∀ i, 0 ≤ f i)
     (hg : ∀ i, 0 ≤ g i) (hf_sum : Summable fun i => f i ^ p) (hg_sum : Summable fun i => g i ^ q) :
+    have := summable_mul_of_Lp_Lq_of_nonneg hpq hf hg hf_sum hg_sum
     ∑' i, f i * g i ≤ (∑' i, f i ^ p) ^ (1 / p) * (∑' i, g i ^ q) ^ (1 / q) :=
-  (summable_and_inner_le_Lp_mul_Lq_tsum_of_nonneg hpq hf hg hf_sum hg_sum).2
+  (summable_and_inner_le_Lp_mul_Lq_tsum_of_nonneg hpq hf hg hf_sum hg_sum).choose_spec
 
 /-- **Hölder inequality**: the scalar product of two functions is bounded by the product of their
 `L^p` and `L^q` norms when `p` and `q` are conjugate exponents. A version for `NNReal`-valued
@@ -1132,25 +1145,30 @@ exist. A version for `ℝ`-valued functions. For an alternative version, conveni
 sums are already expressed as `p`-th powers, see `Lp_add_le_hasSum_of_nonneg`. -/
 theorem Lp_add_le_tsum_of_nonneg (hp : 1 ≤ p) (hf : ∀ i, 0 ≤ f i) (hg : ∀ i, 0 ≤ g i)
     (hf_sum : Summable fun i => f i ^ p) (hg_sum : Summable fun i => g i ^ p) :
-    (Summable fun i => (f i + g i) ^ p) ∧
+    ∃ h : (Summable fun i => (f i + g i) ^ p),
       (∑' i, (f i + g i) ^ p) ^ (1 / p) ≤
         (∑' i, f i ^ p) ^ (1 / p) + (∑' i, g i ^ p) ^ (1 / p) := by
   lift f to ι → ℝ≥0 using hf
   lift g to ι → ℝ≥0 using hg
-  -- After https://github.com/leanprover/lean4/pull/2734, `norm_cast` needs help with beta reduction.
-  beta_reduce at *
-  norm_cast0 at *
-  exact NNReal.Lp_add_le_tsum hp hf_sum hg_sum
+  have hf' : Summable (fun i ↦ f i ^ p) := NNReal.summable_coe.mp hf_sum
+  have hg' : Summable (fun i ↦ g i ^ p) := NNReal.summable_coe.mp hg_sum
+  obtain ⟨h, hle⟩ := NNReal.Lp_add_le_tsum hp hf' hg'
+  refine ⟨NNReal.summable_coe.mpr h, ?_⟩
+  have hc := NNReal.coe_le_coe.mpr hle
+  rw [NNReal.coe_add, NNReal.coe_rpow, NNReal.coe_rpow, NNReal.coe_rpow,
+    NNReal.coe_tsum h, NNReal.coe_tsum hf', NNReal.coe_tsum hg'] at hc
+  exact hc
 
 theorem summable_Lp_add_of_nonneg (hp : 1 ≤ p) (hf : ∀ i, 0 ≤ f i) (hg : ∀ i, 0 ≤ g i)
     (hf_sum : Summable fun i => f i ^ p) (hg_sum : Summable fun i => g i ^ p) :
     Summable fun i => (f i + g i) ^ p :=
-  (Lp_add_le_tsum_of_nonneg hp hf hg hf_sum hg_sum).1
+  (Lp_add_le_tsum_of_nonneg hp hf hg hf_sum hg_sum).choose
 
 theorem Lp_add_le_tsum_of_nonneg' (hp : 1 ≤ p) (hf : ∀ i, 0 ≤ f i) (hg : ∀ i, 0 ≤ g i)
     (hf_sum : Summable fun i => f i ^ p) (hg_sum : Summable fun i => g i ^ p) :
+    have := summable_Lp_add_of_nonneg hp hf hg hf_sum hg_sum
     (∑' i, (f i + g i) ^ p) ^ (1 / p) ≤ (∑' i, f i ^ p) ^ (1 / p) + (∑' i, g i ^ p) ^ (1 / p) :=
-  (Lp_add_le_tsum_of_nonneg hp hf hg hf_sum hg_sum).2
+  (Lp_add_le_tsum_of_nonneg hp hf hg hf_sum hg_sum).choose_spec
 
 /-- **Minkowski inequality**: the `L_p` seminorm of the infinite sum of two vectors is less than or
 equal to the infinite sum of the `L_p`-seminorms of the summands, if these infinite sums both

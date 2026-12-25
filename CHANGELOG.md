@@ -16,6 +16,12 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Infinite sums and products.** `tsum` and `tprod` require a unique limit on the
+  specified summation filter. `Summable` and `Multipliable` still assert existence.
+  In a Hausdorff target, a convergence witness on a nontrivial filter suffices for
+  `∑'[L]` and `∏'[L]`. Unconditional sums in `ℝ≥0∞` remain available for all families.
+  Pointwise, locally uniform and almost-everywhere statements can use `HasSum`
+  directly. See [#92](https://github.com/KiringYJ/fidelitylib/issues/92).
 - **Finite sums and products.** `finsum` and `finprod` require finite support away
   from zero and one respectively. The binders `∑ᶠ` and `∏ᶠ` infer routine proofs.
   For an explicit witness use `finsum f hf` or `finprod f hf`. Restricted folds only

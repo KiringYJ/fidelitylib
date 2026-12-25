@@ -54,12 +54,6 @@ lemma one_sub_eta_q_ne_zero (n : ℕ) {z : ℂ} (hz : z ∈ ℍₒ) : 1 - eta_q 
   simpa [← mul_assoc, ← h] using norm_exp_two_pi_I_lt_one ⟨(n + 1) • z, by
     simpa [(show 0 < (n + 1 : ℝ) by positivity)] using hz⟩
 
-/-- The eta function, whose value at z is `q^ 1 / 24 * ∏' 1 - q ^ (n + 1)` for `q = e ^ 2 π i z`. -/
-noncomputable def eta (z : ℂ) := Periodic.qParam 24 z (by norm_num) * ∏' n, (1 - eta_q n z)
-
-/-- Notation for the Dedekind eta function. -/
-scoped[ModularForm] notation "η" => eta
-
 /-- For `‖q‖ < 1`, the infinite product `∏ (1 - q^(n+1))` is multipliable. -/
 lemma multipliable_one_sub_pow {q : ℂ} (hq : ‖q‖ < 1) :
     Multipliable fun n : ℕ ↦ 1 - q ^ (n + 1) := by
@@ -70,7 +64,16 @@ lemma multipliable_one_sub_pow {q : ℂ} (hq : ‖q‖ < 1) :
 with limit `q ↦ ∏' n, (1 - q^(n+1))`. -/
 lemma multipliableLocallyUniformlyOn_one_sub_pow :
     MultipliableLocallyUniformlyOn (fun n q ↦ 1 - q ^ (n + 1)) (Metric.ball (0 : ℂ) 1) := by
-  use fun q ↦ ∏' n, (1 - q ^ (n + 1))
+  have hex : ∃ P : ℂ → ℂ, ∀ q ∈ Metric.ball (0 : ℂ) 1,
+      HasProd (fun n : ℕ ↦ 1 - q ^ (n + 1)) (P q) := by
+    refine Classical.axiomOfChoice (r := fun q p ↦ q ∈ Metric.ball (0 : ℂ) 1 →
+      HasProd (fun n : ℕ ↦ 1 - q ^ (n + 1)) p) ?_
+    intro q
+    by_cases hq : q ∈ Metric.ball (0 : ℂ) 1
+    · exact ⟨_, fun _ ↦ (multipliable_one_sub_pow (q := q) (by simpa using hq)).hasProd⟩
+    · exact ⟨0, fun h ↦ (hq h).elim⟩
+  obtain ⟨P, hP⟩ := hex
+  use P
   simp_rw [sub_eq_add_neg]
   apply hasProdLocallyUniformlyOn_of_forall_compact Metric.isOpen_ball
   intro K hK hcK
@@ -81,21 +84,22 @@ lemma multipliableLocallyUniformlyOn_one_sub_pow :
     refine ((summable_nat_add_iff 1).mpr (summable_geometric_of_lt_one (norm_nonneg _)
       (by simpa [Metric.mem_ball, dist_zero_right] using hK hq₀))).hasProdUniformlyOn_nat_one_add
       hcK (.of_forall fun n x hx ↦ ?_) (fun _ ↦ by fun_prop)
+      (fun q hq ↦ by simpa only [sub_eq_add_neg] using hP q (hK hq))
     simpa using pow_le_pow_left₀ (norm_nonneg _) (HB x hx) (n + 1)
 
 /-- The infinite product `q ↦ ∏' n, (1 - q^(n+1))` is differentiable on the open unit disc. -/
-lemma differentiableOn_tprod_one_sub_pow :
-    DifferentiableOn ℂ (fun q ↦ ∏' n, (1 - q ^ (n + 1))) (Metric.ball (0 : ℂ) 1) :=
-  multipliableLocallyUniformlyOn_one_sub_pow.hasProdLocallyUniformlyOn.differentiableOn
+lemma differentiableOn_tprod_one_sub_pow {P : ℂ → ℂ}
+    (hP : HasProdLocallyUniformlyOn (fun n q ↦ 1 - q ^ (n + 1)) P (Metric.ball (0 : ℂ) 1)) :
+    DifferentiableOn ℂ P (Metric.ball (0 : ℂ) 1) :=
+  hP.differentiableOn
     (.of_forall fun _ ↦ by simpa [Finset.prod_fn] using
       DifferentiableOn.finsetProd (fun _ _ ↦ by fun_prop)) Metric.isOpen_ball
 
-/-- For any `k`, the function `q ↦ ∏' n, (1 - q^(n+1))^k` is differentiable on the
-open unit disc. -/
-lemma differentiableOn_tprod_one_sub_pow_pow (k : ℕ) :
-    DifferentiableOn ℂ (fun q ↦ ∏' n, (1 - q ^ (n + 1)) ^ k) (Metric.ball (0 : ℂ) 1) :=
-  (differentiableOn_tprod_one_sub_pow.fun_pow k).congr fun _ hq ↦
-    (multipliable_one_sub_pow (by simpa using hq)).tprod_pow k
+/-- Powers of the Euler product are differentiable on the open unit disc. -/
+lemma differentiableOn_tprod_one_sub_pow_pow (k : ℕ) {P : ℂ → ℂ}
+    (hP : HasProdLocallyUniformlyOn (fun n q ↦ 1 - q ^ (n + 1)) P (Metric.ball (0 : ℂ) 1)) :
+    DifferentiableOn ℂ (fun q ↦ P q ^ k) (Metric.ball (0 : ℂ) 1) :=
+  (differentiableOn_tprod_one_sub_pow hP).fun_pow k
 
 theorem summable_eta_q (z : ℍ) : Summable fun n ↦ ‖-eta_q n z‖ := by
   have hq := Periodic.norm_qParam_lt_one (h := 1) one_pos z.2
@@ -108,14 +112,46 @@ lemma multipliableLocallyUniformlyOn_eta :
     (fun z hz ↦ by simpa using Periodic.norm_qParam_lt_one (h := 1) one_pos hz)
     (Periodic.continuous_qParam one_ne_zero).continuousOn
 
-lemma eta_tprod_ne_zero {z : ℂ} (hz : z ∈ ℍₒ) : ∏' n, (1 - eta_q n z) ≠ 0 := by
+/-- The Euler product in Dedekind eta. -/
+noncomputable def etaProduct (z : ℍ) :=
+  tprod (fun n ↦ 1 - eta_q n z) (.unconditional ℕ)
+    (multipliableLocallyUniformlyOn_eta.multipliable z.2).hasUniqueProd
+
+/-- Dedekind eta on the upper half-plane. -/
+noncomputable def eta (z : ℍ) := Periodic.qParam 24 z (by norm_num) * etaProduct z
+
+lemma hasProd_etaProduct (z : ℍ) : HasProd (fun n ↦ 1 - eta_q n z) (etaProduct z) :=
+  (multipliableLocallyUniformlyOn_eta.multipliable z.2).hasProd
+
+lemma etaProduct_eq (z : ℍ) {P : ℂ → ℂ}
+    (hP : HasProdLocallyUniformlyOn (fun n q ↦ 1 - q ^ (n + 1)) P (Metric.ball (0 : ℂ) 1)) :
+    etaProduct z = P (Periodic.qParam 1 z one_ne_zero) :=
+  (hasProd_etaProduct z).unique (hP.hasProd
+    (by simpa using Periodic.norm_qParam_lt_one (h := 1) one_pos z.2))
+
+lemma eulerProduct_zero {P : ℂ → ℂ}
+    (hP : HasProdLocallyUniformlyOn (fun n q ↦ 1 - q ^ (n + 1)) P (Metric.ball (0 : ℂ) 1)) :
+    P 0 = 1 := by
+  refine (hP.hasProd (Metric.mem_ball_self one_pos)).unique ?_
+  simp
+
+/-- Notation for the Dedekind eta function. -/
+scoped[ModularForm] notation "η" => eta
+
+lemma eta_eq_mul_of_hasProd {z : ℍ} {p : ℂ} (hp : HasProd (fun n ↦ 1 - eta_q n z) p) :
+    η z = Periodic.qParam 24 z (by norm_num) * p :=
+  congrArg _ hp.tprod_eq
+
+lemma eta_tprod_ne_zero {z : ℂ} (hz : z ∈ ℍₒ) :
+    tprod (fun n ↦ 1 - eta_q n z) (.unconditional ℕ)
+      (multipliableLocallyUniformlyOn_eta.multipliable hz).hasUniqueProd ≠ 0 := by
   refine tprod_one_add_ne_zero_of_summable (f := fun n ↦ -eta_q n z) ?_ ?_
   · exact fun i ↦ by simpa using! one_sub_eta_q_ne_zero i hz
   · simpa [eta_q, ← summable_norm_iff] using! summable_eta_q ⟨z, hz⟩
 
 /-- Eta is non-vanishing on the upper half plane. -/
-lemma eta_ne_zero {z : ℂ} (hz : z ∈ ℍₒ) : η z ≠ 0 :=
-  mul_ne_zero (Periodic.qParam_ne_zero (h := 24) z (by norm_num)) (eta_tprod_ne_zero hz)
+lemma eta_ne_zero (z : ℍ) : η z ≠ 0 :=
+  mul_ne_zero (Periodic.qParam_ne_zero (h := 24) z (by norm_num)) (eta_tprod_ne_zero z.2)
 
 private lemma hasDerivAt_one_sub_cexp (r z : ℂ) :
     HasDerivAt (fun w ↦ 1 - r * cexp w) (-(r * cexp z)) z :=
@@ -157,24 +193,20 @@ private theorem one_sub_eta_logDeriv_eq {z : ℂ} (hz : z ∈ ℍₒ) (n : ℕ)
         (one_sub_eta_q_ne_zero n hz).isUnit := by
   rw [logDeriv_eq (hasDerivAt_one_sub_eta_q n z), mul_div_assoc₀]
 
-lemma tsum_logDeriv_eta_q (z : ℍ) :
-    (∑' n, logDeriv (fun x ↦ 1 - eta_q n x) (z : ℂ) id
-      (hasDerivAt_one_sub_eta_q n z).existsUnique_hasDerivAt (one_sub_eta_q_ne_zero n z.2).isUnit) =
-      -(2 * π * I) * ∑' n, Checked.div ((n + 1) * eta_q n z) (1 - eta_q n z)
-        (one_sub_eta_q_ne_zero n z.2).isUnit := by
-  simp only [one_sub_eta_logDeriv_eq z.2, tsum_mul_left]
+lemma differentiableAt_eta_tprod {z : ℂ} (hz : z ∈ ℍₒ) {P : ℂ → ℂ}
+    (hP : HasProdLocallyUniformlyOn (fun n a ↦ 1 - eta_q n a) P ℍₒ) :
+    DifferentiableAt ℂ P z :=
+  (hP.differentiableOn
+    (.of_forall fun _ ↦ by
+      simpa [Finset.prod_fn] using
+        DifferentiableOn.finsetProd (fun _ _ ↦ by simp only [eta_q_eq_pow]; fun_prop))
+    isOpen_upperHalfPlaneSet).differentiableAt (isOpen_upperHalfPlaneSet.mem_nhds hz)
 
-lemma differentiableAt_eta_tprod {z : ℂ} (hz : z ∈ ℍₒ) :
-    DifferentiableAt ℂ (fun x ↦ ∏' n, (1 - eta_q n x)) z := by
-  have hq : Periodic.qParam 1 z one_ne_zero ∈ Metric.ball 0 1 := by
-    simpa using Periodic.norm_qParam_lt_one (h := 1) one_pos hz
-  exact (differentiableOn_tprod_one_sub_pow.differentiableAt
-    (Metric.isOpen_ball.mem_nhds hq)).comp z (Periodic.differentiable_qParam one_ne_zero z)
-
-theorem differentiableAt_eta_of_mem_upperHalfPlaneSet {z : ℂ} (hz : z ∈ ℍₒ) :
-    DifferentiableAt ℂ eta z :=
+lemma differentiableAt_eta_of_mem_upperHalfPlaneSet {z : ℂ} (hz : z ∈ ℍₒ) {P : ℂ → ℂ}
+    (hP : HasProdLocallyUniformlyOn (fun n a ↦ 1 - eta_q n a) P ℍₒ) :
+    DifferentiableAt ℂ (fun w ↦ Periodic.qParam 24 w (by norm_num) * P w) z :=
   .mul (Periodic.differentiable_qParam (by norm_num : (24 : ℝ) ≠ 0) z)
-    (differentiableAt_eta_tprod hz)
+    (differentiableAt_eta_tprod hz hP)
 
 lemma logDeriv_qParam (h : ℝ) (hh : h ≠ 0) (z : ℂ) :
     logDeriv (fun w ↦ Periodic.qParam h w hh) z id
@@ -196,43 +228,80 @@ lemma summable_logDeriv_one_sub_eta_q {z : ℂ} (hz : z ∈ ℍₒ) :
   simp only [Function.comp_def, Equiv.pnatEquivNat_symm_apply,
     Nat.succPNat_coe, Nat.cast_succ, pow_one, eta_q_eq_pow]
 
-open EisensteinSeries in
-lemma logDeriv_eta_eq_E2 (z : ℍ) :
-    logDeriv eta (z : ℂ) id
-      (differentiableAt_eta_of_mem_upperHalfPlaneSet z.2).existsUnique_hasDerivAt
-      (eta_ne_zero z.2).isUnit = (π * I / 12) * E2 z := by
+lemma summable_eta_q_div (z : ℍ) :
+    Summable fun n : ℕ ↦ Checked.div ((n + 1) * eta_q n z) (1 - eta_q n z)
+      (one_sub_eta_q_ne_zero n z.2).isUnit := by
+  have hs := summable_norm_pow_mul_geometric_div_one_sub 1 (norm_exp_two_pi_I_lt_one z)
+  refine (Equiv.pnatEquivNat.symm.summable_iff.mpr hs).congr fun n ↦ ?_
+  simp only [Function.comp_def, Equiv.pnatEquivNat_symm_apply,
+    Nat.succPNat_coe, Nat.cast_succ, pow_one, eta_q_eq_pow]
+
+lemma tsum_logDeriv_eta_q (z : ℍ) :
+    tsum _ _ (summable_logDeriv_one_sub_eta_q z.2).hasUniqueSum =
+      -(2 * π * I) * tsum _ _ (summable_eta_q_div z).hasUniqueSum := by
+  rw [← (summable_eta_q_div z).tsum_mul_left]
+  exact tsum_congr fun n ↦ one_sub_eta_logDeriv_eq z.2 n
+
+open EisensteinSeries
+
+lemma eta_product_ne_zero (z : ℍ) {P : ℂ → ℂ}
+    (hP : HasProdLocallyUniformlyOn (fun n a ↦ 1 - eta_q n a) P ℍₒ) :
+    P z ≠ 0 :=
+  (hP.hasProd z.2).tprod_eq ▸ eta_tprod_ne_zero z.2
+
+lemma logDeriv_eta_eq_E2_of_hasProd (z : ℍ) {P : ℂ → ℂ}
+    (hP : HasProdLocallyUniformlyOn (fun n a ↦ 1 - eta_q n a) P ℍₒ) :
+    logDeriv (fun w ↦ Periodic.qParam 24 w (by norm_num) * P w) (z : ℂ) id
+      (differentiableAt_eta_of_mem_upperHalfPlaneSet z.2 hP).existsUnique_hasDerivAt
+      ((eta_eq_mul_of_hasProd (z := z) (hP.hasProd z.2)) ▸ (eta_ne_zero z).isUnit) =
+      (π * I / 12) * E2 z := by
   have h24 : (24 : ℝ) ≠ 0 := by norm_num
   have hq := Periodic.hasStrictDerivAt_qParam h24 (z : ℂ)
-  have hp := differentiableAt_eta_tprod z.2
+  have hp := differentiableAt_eta_tprod z.2 hP
   have hmul := logDeriv_fun_mul (z : ℂ) (hf := (Periodic.qParam_ne_zero z h24).isUnit)
-    (hg := (eta_tprod_ne_zero z.2).isUnit) hq.hasDerivAt.differentiableAt hp
+    (hg := (eta_product_ne_zero z hP).isUnit) hq.hasDerivAt.differentiableAt hp
   have hprod := logDeriv_tprod_eq_tsum isOpen_upperHalfPlaneSet z.2
     (fun i ↦ one_sub_eta_q_ne_zero i z.2)
     (fun i x _ ↦ (hasDerivAt_one_sub_eta_q i x).differentiableAt.differentiableWithinAt)
-    (summable_logDeriv_one_sub_eta_q z.2) multipliableLocallyUniformlyOn_eta
-    (hnez := (eta_tprod_ne_zero z.2).isUnit) (hderiv := hp.existsUnique_hasDerivAt)
-  have hsum :
-      (∑' n : ℕ, Checked.div ((n + 1) * eta_q n z) (1 - eta_q n z)
-        (one_sub_eta_q_ne_zero n z.2).isUnit) =
-      ∑' n : ℕ+, σ 1 n * cexp (2 * π * I * z) ^ (n : ℕ) := by
+    (summable_logDeriv_one_sub_eta_q z.2) hP
+    (hnez := (eta_product_ne_zero z hP).isUnit) (hderiv := hp.existsUnique_hasDerivAt)
+  have hsum : tsum _ _ (summable_eta_q_div z).hasUniqueSum =
+      tsum _ _ (hasSum_sigma_mul_pow 1 (norm_exp_two_pi_I_lt_one z)).hasUniqueSum := by
     have hqnorm := norm_exp_two_pi_I_lt_one z
-    let f (n : ℕ+) := Checked.div ((n : ℂ) * cexp (2 * π * I * z) ^ (n : ℕ))
-      (1 - cexp (2 * π * I * z) ^ (n : ℕ))
-      (one_sub_pow_pnat_ne_zero_of_norm_lt_one hqnorm n).isUnit
-    calc
-      _ = ∑' n : ℕ, f (Equiv.pnatEquivNat.symm n) := by
-        apply tsum_congr
-        intro n
-        simp only [f, Equiv.pnatEquivNat_symm_apply, Nat.succPNat_coe,
-          Nat.cast_succ, eta_q_eq_pow]
-      _ = ∑' n : ℕ+, f n := Equiv.pnatEquivNat.symm.tsum_eq f
-      _ = _ := by simpa only [f, pow_one] using tsum_pow_div_one_sub_eq_tsum_sigma hqnorm 1
+    have hs := summable_norm_pow_mul_geometric_div_one_sub 1 hqnorm
+    rw [← tsum_pow_div_one_sub_eq_tsum_sigma hqnorm 1, ← Equiv.pnatEquivNat.symm.tsum_eq _
+      (hf := hs.hasUniqueSum)]
+    refine tsum_congr fun n ↦ ?_
+    simp only [Equiv.pnatEquivNat_symm_apply, Nat.succPNat_coe,
+      Nat.cast_succ, pow_one, eta_q_eq_pow]
   refine hmul.trans ?_
   refine (congrArg₂ (· + ·) (logDeriv_qParam 24 h24 (z : ℂ))
     (hprod.trans (tsum_logDeriv_eta_q z))).trans ?_
   rw [hsum, E2_eq_tsum_cexp]
-  generalize (∑' n : ℕ+, σ 1 n * cexp (2 * π * I * z) ^ (n : ℕ)) = S
+  generalize tsum _ _ (hasSum_sigma_mul_pow 1 (norm_exp_two_pi_I_lt_one z)).hasUniqueSum = S
   norm_num
   ring
+
+/-- The derivative in the upper half-plane coordinate. -/
+lemma hasDerivAt_eta (z : ℍ) :
+    HasDerivAt η ((π * I / 12) * E2 z * η z) z ((↑) : ℍ → ℂ) := by
+  obtain ⟨P, hP⟩ := multipliableLocallyUniformlyOn_eta
+  let F (w : ℂ) := Periodic.qParam 24 w (by norm_num) * P w
+  have he : η = fun w : ℍ ↦ F w :=
+    funext fun w ↦ eta_eq_mul_of_hasProd (z := w) (hP.hasProd w.2)
+  have hd : DifferentiableAt ℂ F z := differentiableAt_eta_of_mem_upperHalfPlaneSet z.2 hP
+  have heq := logDeriv_eta_eq_E2_of_hasProd z hP
+  rw [logDeriv_apply] at heq
+  rw [he, ← div_eq_iff.mp heq]
+  exact hasDerivAt_iff_hasFDerivAt.mpr <|
+    hd.hasDerivAt.hasFDerivAt.comp_tendsto ((↑) : ℍ → ℂ)
+      (continuous_coe.continuousAt.tendsto.prodMap (Filter.tendsto_pure_pure ..))
+
+/-- The logarithmic derivative of Dedekind eta in the upper half-plane coordinate. -/
+lemma logDeriv_eta_eq_E2 (z : ℍ) :
+    logDeriv η z ((↑) : ℍ → ℂ)
+      ((hasDerivAt_eta z).existsUnique_hasDerivAt isOpenEmbedding_coe) (eta_ne_zero z).isUnit =
+      (π * I / 12) * E2 z := by
+  rw [logDeriv_eq (hasDerivAt_eta z), mul_div_cancel_right₀]
 
 end ModularForm

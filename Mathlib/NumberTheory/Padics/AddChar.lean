@@ -59,12 +59,12 @@ variable [CompleteSpace R]
 /-- The unique continuous additive character of `ℤ_[p]` mapping `1` to `1 + r`. -/
 noncomputable def addChar_of_value_at_one (r : R) (hr : Tendsto (r ^ ·) atTop (𝓝 0)) :
     AddChar ℤ_[p] R where
-  toFun := mahlerSeries (r ^ ·)
+  toFun := mahlerSeries (r ^ ·) (summable_mahlerSeries hr)
   map_zero_eq_one' := by
     rw [← Nat.cast_zero, mahlerSeries_apply_nat hr le_rfl, zero_add, Finset.sum_range_one,
       Nat.choose_self, pow_zero, one_smul]
   map_add_eq_mul' a b := by
-    let F : C(ℤ_[p], R) := mahlerSeries (r ^ ·)
+    let F : C(ℤ_[p], R) := mahlerSeries (r ^ ·) (summable_mahlerSeries hr)
     change F (a + b) = F a * F b
     -- It is fiddly to show directly that `F (a + b) = F a * F b` for general `a, b`,
     -- so we prove it for `a, b ∈ ℕ` directly, and then deduce it for all `a, b` by continuity.
@@ -80,16 +80,16 @@ noncomputable def addChar_of_value_at_one (r : R) (hr : Tendsto (r ^ ·) atTop (
 @[fun_prop]
 lemma continuous_addChar_of_value_at_one {r : R} (hr : Tendsto (r ^ ·) atTop (𝓝 0)) :
     Continuous (addChar_of_value_at_one r hr : ℤ_[p] → R) :=
-  map_continuous (mahlerSeries (r ^ ·))
+  map_continuous (mahlerSeries (r ^ ·) (summable_mahlerSeries hr))
 
 lemma coe_addChar_of_value_at_one {r : R} (hr : Tendsto (r ^ ·) atTop (𝓝 0)) :
-    (addChar_of_value_at_one r hr : ℤ_[p] → R) = mahlerSeries (r ^ ·) :=
+    (addChar_of_value_at_one r hr : ℤ_[p] → R) = mahlerSeries (r ^ ·) (summable_mahlerSeries hr) :=
   rfl
 
 @[simp]
 lemma addChar_of_value_at_one_def {r : R} (hr : Tendsto (r ^ ·) atTop (𝓝 0)) :
     addChar_of_value_at_one r hr (1 : ℤ_[p]) = 1 + r := by
-  change mahlerSeries (r ^ ·) ↑(1 : ℕ) = _
+  change mahlerSeries (r ^ ·) (summable_mahlerSeries hr) ↑(1 : ℕ) = _
   rw [mahlerSeries_apply_nat hr le_rfl, Finset.sum_range_succ, Finset.sum_range_one,
     Nat.choose_zero_right, Nat.choose_self, one_smul, one_smul, pow_zero, pow_one]
 

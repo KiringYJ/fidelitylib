@@ -445,9 +445,14 @@ theorem exists_continuous_one_zero_of_isCompact_of_isGδ [RegularSpace X] [Local
     rw [disjoint_compl_right_iff_subset]
     exact subset_inter ((hU.subset.trans (iInter_subset U n))) sm
   choose f fs fm _hf f_range using A
-  obtain ⟨u, u_pos, u_sum, hu⟩ : ∃ (u : ℕ → ℝ), (∀ i, 0 < u i) ∧ Summable u ∧ ∑' i, u i = 1 :=
-    ⟨fun n ↦ 1/2/2^n, fun n ↦ by positivity, summable_geometric_two' 1, tsum_geometric_two' 1⟩
-  let g : X → ℝ := fun x ↦ ∑' n, u n * f n x
+  obtain ⟨u, u_pos, hu'⟩ : ∃ (u : ℕ → ℝ), (∀ i, 0 < u i) ∧ HasSum u 1 :=
+    ⟨fun n ↦ 1/2/2^n, fun n ↦ by positivity, hasSum_geometric_two' 1⟩
+  have u_sum := hu'.summable
+  have hu := hu'.tsum_eq
+  have I n x : u n * f n x ≤ u n := mul_le_of_le_one_right (u_pos n).le (f_range n x).2
+  have S x : Summable (fun n ↦ u n * f n x) := Summable.of_nonneg_of_le
+      (fun n ↦ mul_nonneg (u_pos n).le (f_range n x).1) (fun n ↦ I n x) u_sum
+  let g : X → ℝ := fun x ↦ tsum (fun n ↦ u n * f n x) _ (S x).hasUniqueSum
   have hgmc : EqOn g 0 mᶜ := by
     intro x hx
     have B n : f n x = 0 := by
@@ -455,9 +460,6 @@ theorem exists_continuous_one_zero_of_isCompact_of_isGδ [RegularSpace X] [Local
         simpa using inter_subset_right.trans interior_subset
       exact fm n (this hx)
     simp [g, B]
-  have I n x : u n * f n x ≤ u n := mul_le_of_le_one_right (u_pos n).le (f_range n x).2
-  have S x : Summable (fun n ↦ u n * f n x) := Summable.of_nonneg_of_le
-      (fun n ↦ mul_nonneg (u_pos n).le (f_range n x).1) (fun n ↦ I n x) u_sum
   refine ⟨⟨g, ?_⟩, ?_, hgmc.mono (subset_compl_comm.mp mt), ?_, fun x ↦ ⟨?_, ?_⟩⟩
   · apply continuous_tsum (fun n ↦ by fun_prop) u_sum (fun n x ↦ ?_)
     simpa [abs_of_nonneg, (u_pos n).le, (f_range n x).1] using I n x
@@ -472,7 +474,7 @@ theorem exists_continuous_one_zero_of_isCompact_of_isGδ [RegularSpace X] [Local
     simpa using this.ne
   · exact HasCompactSupport.of_support_subset_isCompact m_comp
       (Function.support_subset_iff'.mpr hgmc)
-  · exact tsum_nonneg (fun n ↦ mul_nonneg (u_pos n).le (f_range n x).1)
+  · exact (S x).hasSum.nonneg (fun n ↦ mul_nonneg (u_pos n).le (f_range n x).1)
   · apply le_trans _ hu.le
     exact (S x).tsum_le_tsum (fun n ↦ I n x) u_sum
 

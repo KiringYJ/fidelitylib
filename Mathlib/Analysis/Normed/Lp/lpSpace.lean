@@ -122,16 +122,18 @@ theorem memℓp_gen' {C : ℝ} {f : ∀ i, E i} (hf : ∀ s : Finset α, ∑ i �
   exact hf s
 
 theorem memℓp_gen_iff' {f : (i : α) → E i} (hp : 0 < p.toReal) :
-    Memℓp f p ↔ ∀ (s : Finset α), ∑ i ∈ s, ‖f i‖ ^ p.toReal ≤ ∑' i, ‖f i‖ ^ p.toReal := by
-  refine ⟨fun hf ↦ ?_, memℓp_gen'⟩
-  obtain ⟨hp₁, hp₂⟩ := ENNReal.toReal_pos_iff.mp hp
-  simp only [Memℓp, hp₁.ne', ↓reduceIte, hp₂.ne] at hf
-  simpa [upperBounds] using isLUB_hasSum (by intro; positivity) hf.hasSum |>.1
+    Memℓp f p ↔ ∃ C, HasSum (fun i ↦ ‖f i‖ ^ p.toReal) C ∧
+      ∀ s : Finset α, ∑ i ∈ s, ‖f i‖ ^ p.toReal ≤ C := by
+  refine ⟨fun hf ↦ ?_, fun ⟨_, _, h⟩ ↦ memℓp_gen' h⟩
+  obtain ⟨C, hC⟩ := (memℓp_gen_iff hp).mp hf
+  refine ⟨C, hC, ?_⟩
+  simpa [upperBounds] using isLUB_hasSum (by intro; positivity) hC |>.1
 
 theorem memℓp_gen_iff'' {f : (i : α) → E i} (hp : 0 < p.toReal) :
     Memℓp f p ↔ ∃ C, 0 ≤ C ∧ ∀ (s : Finset α), ∑ i ∈ s, ‖f i‖ ^ p.toReal ≤ C := by
   refine ⟨fun hf ↦ ?_, fun ⟨C, _, hC⟩ ↦ memℓp_gen' hC⟩
-  exact ⟨_, tsum_nonneg fun i ↦ (by positivity), memℓp_gen_iff' hp |>.mp hf⟩
+  obtain ⟨C, _, hC⟩ := (memℓp_gen_iff' hp).mp hf
+  exact ⟨C, by simpa using hC ∅, hC⟩
 
 /-- When `α` is `Finite`, every `f : PreLp E p` satisfies `Memℓp f p`. -/
 theorem Memℓp.all [Finite α] (f : ∀ i, E i) : Memℓp f p := by
@@ -447,7 +449,7 @@ instance : Norm (lp E p) where
       subst hp
       exact ((lp.memℓp f).finite_dsupport.toFinset.card : ℝ)
     else if hptop : p = ∞ then ⨆ i, ‖f i‖ else
-      (∑' i, ‖f i‖ ^ p.toReal) ^
+      tsum _ _ ((lp.memℓp f).summable (ENNReal.toReal_pos hp hptop)).hasUniqueSum ^
         Checked.div 1 p.toReal (ENNReal.toReal_pos hp hptop).ne'.isUnit
 
 theorem norm_eq_card_dsupport (f : lp E 0) : ‖f‖ = (lp.memℓp f).finite_dsupport.toFinset.card :=
@@ -460,13 +462,13 @@ theorem isLUB_norm [Nonempty α] (f : lp E ∞) : IsLUB (Set.range fun i => ‖f
   exact isLUB_ciSup (lp.memℓp f)
 
 theorem norm_eq_tsum_rpow (hp : 0 < p.toReal) (f : lp E p) :
-    ‖f‖ = (∑' i, ‖f i‖ ^ p.toReal) ^ (1 / p.toReal) := by
+    ‖f‖ = (tsum _ _ ((lp.memℓp f).summable hp).hasUniqueSum) ^ (1 / p.toReal) := by
   dsimp [norm]
   rw [ENNReal.toReal_pos_iff] at hp
   rw [dite_eq_right hp.1.ne', dite_eq_right hp.2.ne]
 
 theorem norm_rpow_eq_tsum (hp : 0 < p.toReal) (f : lp E p) :
-    ‖f‖ ^ p.toReal = ∑' i, ‖f i‖ ^ p.toReal := by
+    ‖f‖ ^ p.toReal = tsum _ _ ((lp.memℓp f).summable hp).hasUniqueSum := by
   rw [norm_eq_tsum_rpow hp, ← Real.rpow_mul]
   · field_simp
     simp
@@ -583,7 +585,7 @@ instance normedAddCommGroup [hp : Fact (1 ≤ p)] : NormedAddCommGroup (lp E p) 
 /-- Hölder inequality -/
 protected theorem tsum_mul_le_mul_norm {p q : ℝ≥0∞} (hpq : p.toReal.HolderConjugate q.toReal)
     (f : lp E p) (g : lp E q) :
-    (Summable fun i => ‖f i‖ * ‖g i‖) ∧ ∑' i, ‖f i‖ * ‖g i‖ ≤ ‖f‖ * ‖g‖ := by
+    ∃ h : Summable (fun i => ‖f i‖ * ‖g i‖), tsum _ _ h.hasUniqueSum ≤ ‖f‖ * ‖g‖ := by
   have hf₁ : ∀ i, 0 ≤ ‖f i‖ := fun i => norm_nonneg _
   have hg₁ : ∀ i, 0 ≤ ‖g i‖ := fun i => norm_nonneg _
   have hf₂ := lp.hasSum_norm hpq.pos f
@@ -595,11 +597,12 @@ protected theorem tsum_mul_le_mul_norm {p q : ℝ≥0∞} (hpq : p.toReal.Holder
 
 protected theorem summable_mul {p q : ℝ≥0∞} (hpq : p.toReal.HolderConjugate q.toReal)
     (f : lp E p) (g : lp E q) : Summable fun i => ‖f i‖ * ‖g i‖ :=
-  (lp.tsum_mul_le_mul_norm hpq f g).1
+  (lp.tsum_mul_le_mul_norm hpq f g).choose
 
 protected theorem tsum_mul_le_mul_norm' {p q : ℝ≥0∞} (hpq : p.toReal.HolderConjugate q.toReal)
-    (f : lp E p) (g : lp E q) : ∑' i, ‖f i‖ * ‖g i‖ ≤ ‖f‖ * ‖g‖ :=
-  (lp.tsum_mul_le_mul_norm hpq f g).2
+    (f : lp E p) (g : lp E q) :
+    tsum _ _ (lp.summable_mul hpq f g).hasUniqueSum ≤ ‖f‖ * ‖g‖ :=
+  (lp.tsum_mul_le_mul_norm hpq f g).choose_spec
 
 section ComparePointwise
 
@@ -638,7 +641,7 @@ theorem norm_le_of_forall_le {f : lp E ∞} {C : ℝ} (hC : 0 ≤ C) (hCf : ∀ 
   · exact norm_le_of_forall_le' C hCf
 
 theorem norm_le_of_tsum_le (hp : 0 < p.toReal) {C : ℝ} (hC : 0 ≤ C) {f : lp E p}
-    (hf : ∑' i, ‖f i‖ ^ p.toReal ≤ C ^ p.toReal) : ‖f‖ ≤ C := by
+    (hf : tsum _ _ ((lp.memℓp f).summable hp).hasUniqueSum ≤ C ^ p.toReal) : ‖f‖ ≤ C := by
   rw [← Real.rpow_le_rpow_iff (norm_nonneg' _) hC hp, norm_rpow_eq_tsum hp]
   exact hf
 
@@ -743,10 +746,14 @@ section Sum
 
 variable {E : Type*} [NormedAddCommGroup E]
 
+lemma summable_norm_one (f : ℓ¹(α, E)) : Summable fun i ↦ ‖f i‖ := by
+  simpa using (lp.memℓp f).summable (by simp)
+
 set_option backward.isDefEq.respectTransparency false in
-lemma norm_tsum_le (f : ℓ¹(α, E)) :
+lemma norm_tsum_le (f : ℓ¹(α, E)) (hf : Summable (fun i ↦ f i)) :
     ‖∑' i, f i‖ ≤ ‖f‖ := calc
-  ‖∑' i, f i‖ ≤ ∑' i, ‖f i‖ := norm_tsum_le_tsum_norm (.of_norm (by simpa using f.2.summable))
+  ‖∑' i, f i‖ ≤ tsum _ _ (summable_norm_one f).hasUniqueSum :=
+    norm_tsum_le_tsum_norm (summable_norm_one f) hf.hasUniqueSum
   _ = ‖f‖ := by simp [norm_eq_tsum_rpow]
 
 variable [NormedRing 𝕜] [Module 𝕜 E] [IsBoundedSMul 𝕜 E] [CompleteSpace E]
@@ -756,14 +763,13 @@ variable (α 𝕜 E) in
 @[simps!]
 noncomputable def tsumCLM : ℓ¹(α, E) →L[𝕜] E :=
   LinearMap.mkContinuous
-    { toFun f := ∑' i, f i
+    { toFun f := tsum _ _ (summable_norm_one f).of_norm.hasUniqueSum
       map_add' f g := by
-        rw [← Summable.tsum_add]
-        exacts [rfl, .of_norm (by simpa using f.2.summable), .of_norm (by simpa using g.2.summable)]
+        exact (summable_norm_one f).of_norm.tsum_add (summable_norm_one g).of_norm
       map_smul' c f := by
         simp only [coeFn_smul]
-        exact Summable.tsum_const_smul _ (.of_norm (by simpa using f.2.summable)) }
-    1 (fun f ↦ by simpa using norm_tsum_le f)
+        exact Summable.tsum_const_smul _ (summable_norm_one f).of_norm }
+    1 (fun f ↦ by simpa using norm_tsum_le f (summable_norm_one f).of_norm)
 
 end Sum
 
@@ -1210,8 +1216,7 @@ theorem ext_continuousAddMonoidHom
   ext x
   have := lp.hasSum_single hp x
   rw [← (this.map f f.continuous).tsum_eq, ← (this.map g g.continuous).tsum_eq]
-  congr! 2 with i
-  exact DFunLike.congr_fun (h i) (x i)
+  exact tsum_congr fun i ↦ DFunLike.congr_fun (h i) (x i)
 
 /-- Two continuous linear maps from `lp E p` agree if they agree on `lp.single`.
 

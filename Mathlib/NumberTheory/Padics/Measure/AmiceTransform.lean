@@ -99,7 +99,7 @@ end Injectivity
 
 section Inverse
 
-private lemma invTransformSummable (F : ℤ_[p]⟦X⟧) (f : C(ℤ_[p], ℤ_[p])) :
+lemma invTransformSummable (F : ℤ_[p]⟦X⟧) (f : C(ℤ_[p], ℤ_[p])) :
     Summable fun i ↦ PadicInt.mahlerEquiv ℤ_[p] f i * F.coeff i := by
   apply NonarchimedeanAddGroup.summable_of_tendsto_cofinite_zero
   rw [tendsto_zero_iff_norm_tendsto_zero, ← Filter.cocompact_eq_cofinite]
@@ -111,7 +111,8 @@ private lemma invTransformSummable (F : ℤ_[p]⟦X⟧) (f : C(ℤ_[p], ℤ_[p])
     exact ZeroAtInftyContinuousMap.zero_at_infty' _
 
 private def invTransformₗ (F : ℤ_[p]⟦X⟧) : C(ℤ_[p], ℤ_[p]) →ₗ[ℤ_[p]] ℤ_[p] where
-  toFun f := ∑' i, PadicInt.mahlerEquiv ℤ_[p] f i * F.coeff i
+  toFun f := tsum (fun i ↦ PadicInt.mahlerEquiv ℤ_[p] f i * F.coeff i)
+      (.unconditional ℕ) (invTransformSummable F f).hasUniqueSum
   map_add' f g := by
     simp only [map_add, ZeroAtInftyContinuousMap.coe_add, Pi.add_apply, add_mul]
     rw [Summable.tsum_add] <;> apply invTransformSummable
@@ -130,6 +131,7 @@ def invTransform (F : ℤ_[p]⟦X⟧) : D(ℤ_[p], ℤ_[p]) :=
   AbstractMeasure.toCLMEquiv.symm <| (invTransformₗ F).mkContinuous 1 <| by
     intro f
     apply IsUltrametricDist.norm_tsum_le_of_forall_le
+      (hs := (invTransformSummable F f).hasUniqueSum)
     intro i
     grw [norm_mul, (F.coeff i).norm_le_one, mul_one, one_mul, ← ge_iff_le]
     calc ‖f‖ = ‖PadicInt.mahlerEquiv ℤ_[p] f‖ := by rw [← (PadicInt.mahlerEquiv ℤ_[p]).norm_map]
@@ -138,7 +140,8 @@ def invTransform (F : ℤ_[p]⟦X⟧) : D(ℤ_[p], ℤ_[p]) :=
       _ ≥ _ := BoundedContinuousFunction.norm_coe_le_norm ..
 
 lemma invTransform_apply (F : ℤ_[p]⟦X⟧) (f : C(ℤ_[p], ℤ_[p])) :
-    invTransform F f = ∑' i, PadicInt.mahlerEquiv ℤ_[p] f i * F.coeff i := by
+    invTransform F f = tsum (fun i ↦ PadicInt.mahlerEquiv ℤ_[p] f i * F.coeff i)
+      (.unconditional ℕ) (invTransformSummable F f).hasUniqueSum := by
   simp [invTransform, invTransformₗ]
 
 lemma amiceTransform_invTransform (F : ℤ_[p]⟦X⟧) :

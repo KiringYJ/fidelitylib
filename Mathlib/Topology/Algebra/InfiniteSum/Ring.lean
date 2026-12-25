@@ -44,40 +44,43 @@ theorem HasSum.mul_right (a₂) (hf : HasSum f a₁ L) : HasSum (fun i ↦ f i *
   simpa only using! hf.map (AddMonoidHom.mulRight a₂) (continuous_id.mul continuous_const)
 
 theorem Summable.mul_left (a) (hf : Summable f L) : Summable (fun i ↦ a * f i) L :=
-  (hf.hasSum.mul_left _).summable
+  let ⟨_, ha⟩ := hf
+  (ha.mul_left _).summable
 
 theorem Summable.mul_right (a) (hf : Summable f L) : Summable (fun i ↦ f i * a) L :=
-  (hf.hasSum.mul_right _).summable
+  let ⟨_, ha⟩ := hf
+  (ha.mul_right _).summable
 
 section tsum
 
 variable [T2Space α] [L.NeBot]
 
 protected theorem Summable.tsum_mul_left (a) (hf : Summable f L) :
-      ∑'[L] i, a * f i = a * ∑'[L] i, f i :=
+    tsum _ L (hf.mul_left a).hasUniqueSum = a * tsum f L hf.hasUniqueSum :=
   (hf.hasSum.mul_left _).tsum_eq
 
 protected theorem Summable.tsum_mul_right (a) (hf : Summable f L) :
-    ∑'[L] i, f i * a = (∑'[L] i, f i) * a :=
+    tsum _ L (hf.mul_right a).hasUniqueSum = (tsum f L hf.hasUniqueSum) * a :=
   (hf.hasSum.mul_right _).tsum_eq
 
-theorem SemiconjBy.tsum_left {a b : α} (h : ∀ (i : ι), SemiconjBy (f i) a b) :
-    SemiconjBy (∑'[L] (i : ι), f i) a b := by
-  by_cases hf : Summable f L
-  · rw [SemiconjBy, ← hf.tsum_mul_right a, ← hf.tsum_mul_left b, tsum_congr h]
-  · simp [tsum_eq_zero_of_not_summable hf]
+theorem SemiconjBy.tsum_left {a b : α} {hf : Summable f L} (h : ∀ (i : ι), SemiconjBy (f i) a b) :
+    SemiconjBy (tsum f L hf.hasUniqueSum) a b := by
+  rw [SemiconjBy, ← hf.tsum_mul_right a, ← hf.tsum_mul_left b]
+  exact tsum_congr h
 
 theorem SemiconjBy.tsum_right {f g : ι → α} (a : α) (hf : Summable f L) (hg : Summable g L)
     (h : ∀ (i : ι), SemiconjBy a (f i) (g i)) :
-    SemiconjBy a (∑'[L] (i : ι), f i) (∑'[L] (i : ι), g i) := by
+    SemiconjBy a (tsum f L hf.hasUniqueSum) (tsum g L hg.hasUniqueSum) := by
   rw [SemiconjBy, ← hf.tsum_mul_left a, ← hg.tsum_mul_right a]
   exact tsum_congr h
 
-theorem Commute.tsum_left (a) (h : ∀ i, Commute (f i) a) : Commute (∑'[L] i, f i) a :=
-  SemiconjBy.tsum_left h
+theorem Commute.tsum_left (a) {hf : Summable f L} (h : ∀ i, Commute (f i) a) :
+    Commute (tsum f L hf.hasUniqueSum) a :=
+  SemiconjBy.tsum_left (hf := hf) h
 
-theorem Commute.tsum_right (a) (h : ∀ i, Commute a (f i)) : Commute a (∑'[L] i, f i) :=
-  (Commute.tsum_left _ fun i ↦ (h i).symm).symm
+theorem Commute.tsum_right (a) {hf : Summable f L} (h : ∀ i, Commute a (f i)) :
+    Commute a (tsum f L hf.hasUniqueSum) :=
+  (Commute.tsum_left _ (hf := hf) fun i ↦ (h i).symm).symm
 
 end tsum
 
@@ -94,7 +97,8 @@ theorem HasSum.div_const (h : HasSum f a L) (b : α) {hb : IsUnit b} :
 
 theorem Summable.div_const (h : Summable f L) (b : α) {hb : IsUnit b} :
     Summable (fun i ↦ ((f i) / b)) L :=
-  (h.hasSum.div_const _).summable
+  let ⟨_, ha⟩ := h
+  (ha.div_const _).summable
 
 theorem hasSum_mul_left_iff (h : a₂ ≠ 0) : HasSum (fun i ↦ a₂ * f i) (a₂ * a₁) L ↔ HasSum f a₁ L :=
   ⟨fun H ↦ by
@@ -124,22 +128,17 @@ theorem summable_div_const_iff {ha : IsUnit a} :
     (Summable (fun i ↦ ((f i) / a)) L) ↔ Summable f L := by
   simpa only [div_eq_mul_inv₀] using summable_mul_right_iff (a := a⁻¹) inv_ne_zero
 
-theorem tsum_mul_left [T2Space α] :
-    ∑'[L] x, a * f x = a * ∑'[L] x, f x := by
-  by_cases ha : a = 0
-  · simp [ha]
-  · exact ((Homeomorph.mulLeft₀ a ha).isClosedEmbedding.map_tsum f
-      (g := AddMonoidHom.mulLeft a)).symm
+theorem tsum_mul_left [T2Space α] [L.NeBot] {hf : Summable f L} :
+    tsum _ L (hf.mul_left a).hasUniqueSum = a * tsum f L hf.hasUniqueSum :=
+  hf.tsum_mul_left a
 
-theorem tsum_mul_right [T2Space α] : ∑'[L] x, f x * a = (∑'[L] x, f x) * a := by
-  by_cases ha : a = 0
-  · simp [ha]
-  · exact ((Homeomorph.mulRight₀ a ha).isClosedEmbedding.map_tsum f
-      (g := AddMonoidHom.mulRight a)).symm
+theorem tsum_mul_right [T2Space α] [L.NeBot] {hf : Summable f L} :
+    tsum _ L (hf.mul_right a).hasUniqueSum = (tsum f L hf.hasUniqueSum) * a :=
+  hf.tsum_mul_right a
 
-theorem tsum_div_const [T2Space α] {ha : IsUnit a} :
-    ∑'[L] x, ((f x) / a) = ((∑'[L] x, f x) / a) := by
-  simpa only [div_eq_mul_inv₀] using tsum_mul_right
+theorem tsum_div_const [T2Space α] [L.NeBot] {ha : IsUnit a} {hf : Summable f L} :
+    tsum _ L (hf.div_const a (hb := ha)).hasUniqueSum = ((tsum f L hf.hasUniqueSum) / a) :=
+  (hf.hasSum.div_const a).tsum_eq
 
 /-! The reciprocals `1 / f i` below exist when every value of `f` is invertible, that is, when `f`
 is a unit of the function monoid (`Pi.isUnit_iff`). -/
@@ -153,7 +152,8 @@ theorem HasSum.const_div {hf : IsUnit f}
 theorem Summable.const_div {hf : IsUnit f}
     (h : Summable (fun x ↦ Checked.div 1 (f x) (Pi.isUnit_iff.mp hf x)) L) (b : α) :
     Summable (fun i ↦ (b / (f i))) L :=
-  (h.hasSum.const_div (hf := hf) b).summable
+  let ⟨_, ha⟩ := h
+  (ha.const_div (hf := hf) b).summable
 
 theorem hasSum_const_div_iff {hf : IsUnit f} (h : a₂ ≠ 0) :
     HasSum (fun i ↦ Checked.div a₂ (f i) (Pi.isUnit_iff.mp hf i)) (a₂ * a₁) L ↔
@@ -213,7 +213,7 @@ theorem HasSum.mul (hf : HasSum f s) (hg : HasSum g t)
 See also `tsum_mul_tsum_of_summable_norm` if `f` and `g` are absolutely summable. -/
 protected theorem Summable.tsum_mul_tsum (hf : Summable f) (hg : Summable g)
     (hfg : Summable fun x : ι × κ ↦ f x.1 * g x.2) :
-    ((∑' x, f x) * ∑' y, g y) = ∑' z : ι × κ, f z.1 * g z.2 :=
+    tsum f _ hf.hasUniqueSum * tsum g _ hg.hasUniqueSum = tsum _ _ hfg.hasUniqueSum :=
   hf.hasSum.mul_eq hg.hasSum hfg.hasSum
 
 end tsum_mul_tsum
@@ -250,8 +250,9 @@ theorem summable_sum_mul_antidiagonal_of_summable_mul
     (h : Summable fun x : A × A ↦ f x.1 * g x.2) :
     Summable fun n ↦ ∑ kl ∈ antidiagonal n, f kl.1 * g kl.2 := by
   rw [summable_mul_prod_iff_summable_mul_sigma_antidiagonal] at h
-  conv => congr; ext; rw [← Finset.sum_finset_coe, ← tsum_fintype (L := .unconditional _)]
-  exact h.sigma' fun n ↦ (hasSum_fintype _).summable
+  refine (h.sigma' fun _ ↦ (hasSum_fintype _).summable).congr fun n ↦ ?_
+  apply HasUniqueSum.tsum_eq
+  exact Finset.hasSum (antidiagonal n) (fun p : A × A ↦ f p.1 * g p.2)
 
 /-- The **Cauchy product formula** for the product of two infinite sums indexed by `ℕ`, expressed
 by summing on `Finset.HasAntidiagonal.antidiagonal`.
@@ -260,11 +261,16 @@ See also `tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm` if `f` and `g
 summable. -/
 protected theorem Summable.tsum_mul_tsum_eq_tsum_sum_antidiagonal (hf : Summable f)
     (hg : Summable g) (hfg : Summable fun x : A × A ↦ f x.1 * g x.2) :
-    ((∑' n, f n) * ∑' n, g n) = ∑' n, ∑ kl ∈ antidiagonal n, f kl.1 * g kl.2 := by
-  conv_rhs => congr; ext; rw [← Finset.sum_finset_coe, ← tsum_fintype (L := .unconditional _)]
-  rw [hf.tsum_mul_tsum hg hfg, ← HasAntidiagonal.sigmaAntidiagonalEquivProd.tsum_eq (_ : A × A → α)]
-  exact (summable_mul_prod_iff_summable_mul_sigma_antidiagonal.mp hfg).tsum_sigma'
-    (fun n ↦ (hasSum_fintype _).summable)
+    tsum f _ hf.hasUniqueSum * tsum g _ hg.hasUniqueSum =
+      tsum _ _ (summable_sum_mul_antidiagonal_of_summable_mul hfg).hasUniqueSum := by
+  rw [hf.tsum_mul_tsum hg hfg]
+  have h := summable_mul_prod_iff_summable_mul_sigma_antidiagonal.mp hfg
+  exact (HasAntidiagonal.sigmaAntidiagonalEquivProd.tsum_eq _
+    (hf := hfg.hasUniqueSum)).symm.trans <|
+      (h.tsum_sigma' fun _ ↦ (hasSum_fintype _).summable).trans <|
+        tsum_congr fun n ↦ by
+          apply HasUniqueSum.tsum_eq
+          exact Finset.hasSum (antidiagonal n) (fun p : A × A ↦ f p.1 * g p.2)
 
 end HasAntidiagonal
 
@@ -285,9 +291,10 @@ See also `tsum_mul_tsum_eq_tsum_sum_range_of_summable_norm` if `f` and `g` are a
 -/
 protected theorem Summable.tsum_mul_tsum_eq_tsum_sum_range (hf : Summable f) (hg : Summable g)
     (hfg : Summable fun x : ℕ × ℕ ↦ f x.1 * g x.2) :
-    ((∑' n, f n) * ∑' n, g n) = ∑' n, ∑ k ∈ range (n + 1), f k * g (n ∸ k) := by
-  simp_rw [← Nat.sum_antidiagonal_eq_sum_range_succ fun k l ↦ f k * g l]
-  exact hf.tsum_mul_tsum_eq_tsum_sum_antidiagonal hg hfg
+    tsum f _ hf.hasUniqueSum * tsum g _ hg.hasUniqueSum =
+      tsum _ _ (summable_sum_mul_range_of_summable_mul hfg).hasUniqueSum := by
+  refine (hf.tsum_mul_tsum_eq_tsum_sum_antidiagonal hg hfg).trans <| tsum_congr fun n ↦ ?_
+  exact Nat.sum_antidiagonal_eq_sum_range_succ (fun k l ↦ f k * g l) n
 
 end Nat
 
@@ -305,12 +312,12 @@ the topological ring. For normed ring, see also `geom_series_mul_neg` and friend
 variable [Ring α] [TopologicalSpace α] [IsTopologicalRing α] [T2Space α]
 
 theorem Summable.tsum_pow_mul_one_sub {x : α} (h : Summable (x ^ ·)) :
-    (∑' (i : ℕ), x ^ i) * (1 - x) = 1 := by
+    (tsum _ _ h.hasUniqueSum) * (1 - x) = 1 := by
   refine tendsto_nhds_unique (h.hasSum.mul_right (1 - x)).tendsto_sum_nat ?_
   simpa [← Finset.sum_mul, geom_sum_mul_neg] using tendsto_const_nhds.sub h.tendsto_atTop_zero
 
 theorem Summable.one_sub_mul_tsum_pow {x : α} (h : Summable (x ^ ·)) :
-    (1 - x) * ∑' (i : ℕ), x ^ i = 1 := by
+    (1 - x) * tsum _ _ h.hasUniqueSum = 1 := by
   refine tendsto_nhds_unique (h.hasSum.mul_left (1 - x)).tendsto_sum_nat ?_
   simpa [← Finset.mul_sum, mul_neg_geom_sum] using tendsto_const_nhds.sub h.tendsto_atTop_zero
 
@@ -341,7 +348,8 @@ theorem multipliable_one_add_of_summable_prod (h : Summable (∏ i ∈ ·, f i))
   exact ⟨a, hasProd_one_add_of_hasSum_prod h⟩
 
 theorem tprod_one_add [T2Space α] (h : Summable (∏ i ∈ ·, f i)) :
-    ∏' i, (1 + f i) = ∑' s, ∏ i ∈ s, f i :=
+    tprod _ _ (multipliable_one_add_of_summable_prod h).hasUniqueProd =
+      tsum _ _ h.hasUniqueSum :=
   HasProd.tprod_eq <| hasProd_one_add_of_hasSum_prod h.hasSum
 
 section Ordered
@@ -351,7 +359,7 @@ variable [LinearOrder ι] [LocallyFiniteOrderBot ι]
 theorem tprod_one_add_ordered [T2Space α] [ContinuousAdd α]
     (hsum : Summable fun i ↦ f i * ∏ j ∈ Iio i, (1 + f j))
     (hprod : Multipliable (1 + f ·)) :
-    ∏' i, (1 + f i) = 1 + ∑' i, f i * ∏ j ∈ Iio i, (1 + f j) := by
+    tprod _ _ hprod.hasUniqueProd = 1 + tsum _ _ hsum.hasUniqueSum := by
   rcases isEmpty_or_nonempty ι with _ | _
   · simp
   obtain ⟨x, hx⟩ := hprod
@@ -372,12 +380,15 @@ theorem tprod_one_sub_ordered {α : Type*} {f : ι → α}
     [CommRing α] [TopologicalSpace α] [T2Space α] [IsTopologicalAddGroup α]
     (hsum : Summable fun i ↦ f i * ∏ j ∈ Iio i, (1 - f j))
     (hprod : Multipliable (1 - f ·)) :
-    ∏' i, (1 - f i) = 1 - ∑' i, f i * ∏ j ∈ Iio i, (1 - f j) := by
-  simp_rw [sub_eq_add_neg] at hsum hprod ⊢
-  obtain hsum' := hsum.neg
-  simp_rw [← neg_mul] at hsum'
-  simp_rw [← tsum_neg, ← neg_mul]
-  exact tprod_one_add_ordered hsum' hprod
+    tprod _ _ hprod.hasUniqueProd = 1 - tsum _ _ hsum.hasUniqueSum := by
+  have hp : Multipliable (fun i ↦ 1 + -f i) := by
+    simpa only [sub_eq_add_neg] using hprod
+  have hs : Summable fun i ↦ -f i * ∏ j ∈ Iio i, (1 + -f j) := by
+    simpa only [neg_mul, sub_eq_add_neg] using hsum.neg
+  refine (tprod_congr (hg := hp.hasUniqueProd) fun _ ↦ sub_eq_add_neg _ _).trans ?_
+  refine (tprod_one_add_ordered (f := fun i ↦ -f i) hs hp).trans ?_
+  rw [sub_eq_add_neg, ← tsum_neg]
+  exact congrArg (1 + ·) (tsum_congr fun i ↦ by simp only [neg_mul, sub_eq_add_neg])
 
 end Ordered
 

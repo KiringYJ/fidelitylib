@@ -56,15 +56,18 @@ open NumberField
 
 variable {K : Type*} [Field K] [NumberField K] (S : Set (HeightOneSpectrum (𝓞 K)))
 
-/-- The partial Dirichlet series $\sum_{\mathfrak p \in S} \operatorname{N} \mathfrak p^{-s}$. -/
-def primeIdealZetaSum (S : Set (HeightOneSpectrum (𝓞 K))) (s : ℝ) : ℝ :=
+/-- The partial Dirichlet series over `S`, defined wherever that subseries converges. -/
+def primeIdealZetaSum (S : Set (HeightOneSpectrum (𝓞 K))) (s : ℝ)
+    (h : Summable (fun 𝔭 : S ↦ (𝔭.1.asIdeal.absNorm : ℝ) ^ (-s))) : ℝ :=
   ∑' 𝔭 : S, (Ideal.absNorm 𝔭.1.asIdeal : ℝ) ^ (-s)
 
-theorem primeIdealZetaSum_def (s : ℝ) :
-    S.primeIdealZetaSum s = ∑' 𝔭 : S, (Ideal.absNorm 𝔭.1.asIdeal : ℝ) ^ (-s) := by rfl
+theorem primeIdealZetaSum_def (s : ℝ)
+    (h : Summable (fun 𝔭 : S ↦ (𝔭.1.asIdeal.absNorm : ℝ) ^ (-s))) :
+    S.primeIdealZetaSum s h = ∑' 𝔭 : S, (Ideal.absNorm 𝔭.1.asIdeal : ℝ) ^ (-s) := by rfl
 
-theorem primeIdealZetaSum_nonneg (s : ℝ) :
-    0 ≤ S.primeIdealZetaSum s :=
+theorem primeIdealZetaSum_nonneg (s : ℝ)
+    (h : Summable (fun 𝔭 : S ↦ (𝔭.1.asIdeal.absNorm : ℝ) ^ (-s))) :
+    0 ≤ S.primeIdealZetaSum s h :=
   tsum_nonneg fun _ ↦ by positivity
 
 variable (K) in
@@ -85,7 +88,7 @@ theorem summable_primeIdealZetaSum {s : ℝ} (hs : 1 < s) :
 variable {S} in
 /-- A nonempty set of prime ideals has a positive sum for `s > 1`. -/
 theorem primeIdealZetaSum_pos (hS : S.Nonempty) {s : ℝ} (hs : 1 < s) :
-    0 < S.primeIdealZetaSum s := by
+    0 < S.primeIdealZetaSum s (summable_primeIdealZetaSum S hs) := by
   obtain ⟨𝔭, h𝔭⟩ := hS
   refine (summable_primeIdealZetaSum S hs).tsum_pos (fun _ ↦ by positivity) ⟨𝔭, h𝔭⟩
     (Real.rpow_pos_of_pos ?_ _)
@@ -94,7 +97,8 @@ theorem primeIdealZetaSum_pos (hS : S.Nonempty) {s : ℝ} (hs : 1 < s) :
 variable (K) in
 /-- The denominator in the Dirichlet-density ratio is positive for `s > 1`. -/
 theorem primeIdealZetaSum_univ_pos {s : ℝ} (hs : 1 < s) :
-    0 < primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) s := by
+    0 < primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) s
+      (summable_primeIdealZetaSum _ hs) := by
   obtain ⟨𝔭, -⟩ := (HeightOneSpectrum.ideal_ne_top_iff_exists
     (RingOfIntegers.not_isField K) (⊥ : Ideal (𝓞 K))).mp bot_ne_top
   exact primeIdealZetaSum_pos ⟨𝔭, mem_univ _⟩ hs
@@ -104,7 +108,7 @@ variable {S} in
 $\sum_{\mathfrak p \in S} \operatorname{N} \mathfrak p^{-s}$ is bounded above by the number of
 elements of `S`. -/
 theorem primeIdealZetaSum_le_card_of_finite (hS : S.Finite) {s : ℝ} (hs : 0 ≤ s) :
-    S.primeIdealZetaSum s ≤ S.ncard := by
+    S.primeIdealZetaSum s (by let := hS.to_subtype; exact Summable.of_finite) ≤ S.ncard := by
   replace hS := hS.to_subtype
   grw [primeIdealZetaSum_def, Real.rpow_le_one_of_one_le_of_nonpos] <;>
   simp [Summable.of_finite, Nat.one_le_iff_ne_zero,
@@ -118,8 +122,9 @@ $$
 $$
 tends to `δ` as $s \to 1^+$. -/
 @[expose] def HasDirichletDensity (δ : ℝ) : Prop :=
-  Tendsto (fun s : Ioi (1 : ℝ) ↦ Checked.div (S.primeIdealZetaSum s)
-    (primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) s)
+  Tendsto (fun s : Ioi (1 : ℝ) ↦ Checked.div
+    (S.primeIdealZetaSum s (summable_primeIdealZetaSum _ s.2))
+    (primeIdealZetaSum (univ : Set (HeightOneSpectrum (𝓞 K))) s (summable_primeIdealZetaSum _ s.2))
     (primeIdealZetaSum_univ_pos K s.2).ne'.isUnit) (comap Subtype.val (𝓝[>] 1)) (𝓝 δ)
 
 local instance : NeBot (comap (Subtype.val : Ioi (1 : ℝ) → ℝ) (𝓝[>] 1)) :=
@@ -179,7 +184,8 @@ theorem hasDirichletDensity_univ :
 theorem HasDirichletDensity.nonneg {δ : ℝ} (h : S.HasDirichletDensity δ) :
     0 ≤ δ :=
   ge_of_tendsto h <| Eventually.of_forall fun s ↦
-    div_nonneg (S.primeIdealZetaSum_nonneg s) (univ.primeIdealZetaSum_nonneg s)
+    div_nonneg (S.primeIdealZetaSum_nonneg s (summable_primeIdealZetaSum _ s.2))
+      (univ.primeIdealZetaSum_nonneg s (summable_primeIdealZetaSum _ s.2))
 
 /-- The Dirichlet density is at most `1`. -/
 theorem HasDirichletDensity.le_one {δ : ℝ} (h : S.HasDirichletDensity δ) :

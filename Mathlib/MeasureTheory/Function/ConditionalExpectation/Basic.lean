@@ -69,7 +69,7 @@ exact domain.
 * `MeasureTheory.IsCondExp.ae_eq`: conditional expectations of an integrable function given a
   sub-σ-algebra agree almost everywhere.
 * `MeasureTheory.IsCondExp.trans`: the tower property.
-* `MeasureTheory.IsCondExp.add`, `MeasureTheory.IsCondExp.smul`, `MeasureTheory.IsCondExp.tsum`,
+* `MeasureTheory.IsCondExp.add`, `MeasureTheory.IsCondExp.smul`, `MeasureTheory.IsCondExp.hasSum`,
   `MeasureTheory.IsCondExp.of_tendsto` and `MeasureTheory.IsCondExp.mono`: linearity, countable
   additivity, dominated convergence and monotonicity.
 * `MeasureTheory.IsCondExp.exists_isCondExp_of_nonneg_of_le`: an integrable function between `0`
@@ -494,20 +494,20 @@ lemma MemLp.isCondExp_condExpL2 [InnerProductSpace 𝕜 E] (hm : m ≤ m₀) [Si
 
 namespace IsCondExp
 
-/-- Countable additivity: the sum of conditional expectations of almost everywhere strongly
-measurable functions whose `L¹` norms are summable is a conditional expectation of their sum. -/
-theorem tsum {ι : Type*} [Countable ι] (hm : m ≤ m₀) [SigmaFinite (μ.trim hm)] {f g : ι → α → E}
+/-- Countable additivity of conditional expectation for series with summable L¹ norms. -/
+theorem hasSum {ι : Type*} [Countable ι] (hm : m ≤ m₀) [SigmaFinite (μ.trim hm)] {f g : ι → α → E}
     (h : ∀ i, IsCondExp m μ (f i) (g i)) (hf₀ : ∀ i, AEStronglyMeasurable (f i) μ)
-    (hf' : ∑' i, ∫⁻ a, ‖f i a‖ₑ ∂μ ≠ ∞) :
-    IsCondExp m μ (fun a ↦ ∑' i, f i a) fun a ↦ ∑' i, g i a := by
+    (hf' : ∑' i, ∫⁻ a, ‖f i a‖ₑ ∂μ ≠ ∞) {u v : α → E}
+    (hu : ∀ᵐ a ∂μ, HasSum (fun i ↦ f i a) (u a)) (hv : IsCondExp m μ u v) :
+    ∀ᵐ a ∂μ, HasSum (fun i ↦ g i a) (v a) := by
   have hf (i : ι) : Integrable (f i) μ := ⟨hf₀ i, (ENNReal.le_tsum i).trans_lt hf'.lt_top⟩
   have hT := dominatedFinMeasAdditive_condExpInd E hm μ
-  have hsum : Integrable (fun a ↦ ∑' i, f i a) μ := integrable_tsum hf₀ hf'
+  have hsum := integrable_of_hasSum hf₀ hf' hu
   have h_eq (u : α → E) (hu : Integrable u μ) :
       (condExpL1CLM E hm μ (hu.toL1 u) : α → E) = setToFun μ _ hT u := by
     rw [setToFun_eq _ hu]; rfl
-  refine (isCondExp_condExpL1CLM hm hsum).congr_right ?_
-  rw [h_eq _ hsum, setToFun_tsum hT hf₀ hf']
+  have hv' := (isCondExp_condExpL1CLM hm hsum).ae_eq hm hsum hv
+  rw [h_eq _ hsum] at hv'
   have A : ∀ᵐ a ∂μ, ∀ i, setToFun μ _ hT (f i) a = g i a := ae_all_iff.2 fun i ↦ by
     rw [← h_eq _ (hf i)]
     exact (isCondExp_condExpL1CLM hm (hf i)).ae_eq hm (hf i) (h i)
@@ -515,9 +515,9 @@ theorem tsum {ι : Type*} [Countable ι] (hm : m ≤ m₀) [SigmaFinite (μ.trim
     apply (lt_of_le_of_lt ?_ hf'.lt_top).ne
     gcongr with i
     exact (enorm_setToFun_le _ (by simp)).trans_eq (by simp)
-  filter_upwards [A, Lp.coeFn_tsum B] with a ha h'a
-  rw [h'a]
-  exact tsum_congr ha
+  filter_upwards [A, Lp.hasSum_coeFn B (hasSum_setToFun hT hf₀ hf' hu), hv'] with a ha h'a hva
+  rw [← hva]
+  exact h'a.congr_fun fun i ↦ (ha i).symm
 
 /-- **Locality**: a conditional expectation of `f` given a sub-σ-algebra `m` is one for the measure
 restricted to a set `s ∈ m`. -/

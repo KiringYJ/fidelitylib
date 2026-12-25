@@ -914,7 +914,9 @@ theorem hasSum_two_pi_I_cauchyPowerSeries_integral {f : ℂ → E} {c : ℂ} {R 
   have hwR : ‖w‖ / R ∈ Ico (0 : ℝ) 1 :=
     ⟨div_nonneg (norm_nonneg w) hR.le, (div_lt_one hR).2 hw⟩
   simp only [circleIntegralOn_sphere]
+  obtain ⟨C, hC⟩ := summable_geometric_of_lt_one hwR.1 hwR.2
   refine intervalIntegral.hasSum_integral_of_dominated_convergence
+      (Bnd := fun θ ↦ ‖f (circleMap c R θ)‖ * C)
       (fun n θ => ‖f (circleMap c R θ)‖ * (‖w‖ / R) ^ n) (fun n => ?_) (fun n => ?_) ?_ ?_ ?_
   · simp only [deriv_circleMap]
     apply_rules [AEStronglyMeasurable.smul, hf.def'.1] <;> apply Measurable.aestronglyMeasurable
@@ -923,9 +925,8 @@ theorem hasSum_two_pi_I_cauchyPowerSeries_integral {f : ℂ → E} {c : ℂ} {R 
         (h₀ := hθ)).pow _).measurable
     · exact (((continuous_circleMap _ _).sub continuous_const).fun_inv₀ (h0 := hθ)).measurable
   · simp [norm_smul, abs_of_pos hR, mul_left_comm R, mul_comm ‖_‖]
-  · exact Eventually.of_forall fun _ _ => (summable_geometric_of_lt_one hwR.1 hwR.2).mul_left _
-  · simpa only [tsum_mul_left, tsum_geometric_of_lt_one hwR.1 hwR.2] using
-      hf.norm.mul_continuousOn continuousOn_const
+  · exact Eventually.of_forall fun _ _ => hC.mul_left _
+  · exact hf.norm.mul_continuousOn continuousOn_const
   · refine Eventually.of_forall fun θ _ => HasSum.const_smul _ ?_
     simp only [smul_smul]
     refine HasSum.smul_const ?_ _
@@ -948,12 +949,24 @@ theorem hasSum_cauchyPowerSeries_integral {f : ℂ → E} {c : ℂ} {R : ℝ} {w
   simp only [cauchyPowerSeries_apply]
   exact (hasSum_two_pi_I_cauchyPowerSeries_integral hf hw).const_smul _
 
+/-- The radius bound gives summability of the Cauchy series throughout the open disc. -/
+theorem summable_cauchyPowerSeries [CompleteSpace E] (f : ℂ → E) (c : ℂ) {R : ℝ} {w : ℂ}
+    (hw : ‖w‖ < R) :
+    Summable (fun n ↦ cauchyPowerSeries f c R (hR := (norm_nonneg w |>.trans_lt hw).ne'.isUnit)
+      n fun _ ↦ w) := by
+  have hR := (norm_nonneg w).trans_lt hw
+  apply FormalMultilinearSeries.summable
+  rw [Metric.mem_eball, edist_zero_right, enorm_eq_nnnorm]
+  exact lt_of_lt_of_le (ENNReal.coe_lt_coe.mpr (show ‖w‖₊ < (⟨R, hR.le⟩ : ℝ≥0) from hw))
+    (le_radius_cauchyPowerSeries f c ⟨R, hR.le⟩ (hR := hR.ne'.isUnit))
+
 /-- For any circle integrable function `f`, the power series `cauchyPowerSeries f c R`, `R > 0`,
 converges to the Cauchy integral `(2 * π * I : ℂ)⁻¹ • ∮ z in C(c, R), (z - w)⁻¹ • f z` on the open
 disc `Metric.ball c R`. -/
-theorem sum_cauchyPowerSeries_eq_integral {f : ℂ → E} {c : ℂ} {R : ℝ} {w : ℂ}
+theorem sum_cauchyPowerSeries_eq_integral [CompleteSpace E] {f : ℂ → E} {c : ℂ} {R : ℝ} {w : ℂ}
     (hf : CircleIntegrable f c R) (hw : ‖w‖ < R) :
-    (cauchyPowerSeries f c R (hR := (norm_nonneg w |>.trans_lt hw).ne'.isUnit)).sum w =
+    (cauchyPowerSeries f c R (hR := (norm_nonneg w |>.trans_lt hw).ne'.isUnit)).sum w
+      (summable_cauchyPowerSeries f c hw).hasUniqueSum =
       (2 * π * I : ℂ)⁻¹ • circleIntegralOn (fun z : sphere c |R| ↦
         Checked.inv (z.val - (c + w))
           (isUnit_sub_of_mem_sphere_of_mem_ball (mem_ball_iff_norm.mpr

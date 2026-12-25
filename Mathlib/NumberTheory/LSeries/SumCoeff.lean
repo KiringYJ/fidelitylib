@@ -29,7 +29,7 @@ L-series.
 
 * `LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div` : assume that `f : ℕ → ℂ` satisfies that
   `(∑ k ∈ Icc 1 n, f k) / n` tends to some complex number `l` when `n → ∞` and that the L-series
-  `LSeries f` converges for all `s : ℝ` such that `1 < s`. Then `(s - 1) * LSeries f s` tends
+  `LSeries f` converges for all `s : ℝ` such that `1 < s`. Then `(s - 1) * F s` tends
   to `l` when `s → 1` with `1 < s`.
 
 -/
@@ -107,7 +107,7 @@ section integralrepresentation
 private theorem LSeries_eq_mul_integral_aux {f : ℕ → ℂ} (hf : f 0 = 0) {r : ℝ} (hr : 0 ≤ r) {s : ℂ}
     (hs : r < s.re) (hS : LSeriesSummable f s)
     (hO : (fun n ↦ ∑ k ∈ Icc 1 n, f k) =O[atTop] fun n ↦ (n : ℝ) ^ r) :
-    LSeries f s = s * ∫ t in Set.Ioi (1 : ℝ), (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)) := by
+    LSeries f s hS = s * ∫ t in Set.Ioi (1 : ℝ), (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)) := by
   have h₁ : (-s - 1).re + r < -1 := by
     rwa [sub_re, one_re, neg_re, neg_sub_left, neg_add_lt_iff_lt_add, add_neg_cancel_comm]
   have h₂ : s ≠ 0 := ne_zero_of_re_pos (hr.trans_lt hs)
@@ -146,21 +146,22 @@ L-series `LSeries f` converges at `s : ℂ` with `r < s.re`, then
 theorem LSeries_eq_mul_integral (f : ℕ → ℂ) {r : ℝ} (hr : 0 ≤ r) {s : ℂ} (hs : r < s.re)
     (hS : LSeriesSummable f s)
     (hO : (fun n ↦ ∑ k ∈ Icc 1 n, f k) =O[atTop] fun n ↦ (n : ℝ) ^ r) :
-    LSeries f s = s * ∫ t in Set.Ioi (1 : ℝ), (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)) := by
-  rw [← LSeriesSummable_congr' s (f := fun n ↦ if n = 0 then 0 else f n)
-    (by filter_upwards [eventually_ne_atTop 0] with n h using ite_eq_right h)] at hS
+    LSeries f s hS = s * ∫ t in Set.Ioi (1 : ℝ), (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)) := by
+  have hS' : LSeriesSummable (fun n ↦ if n = 0 then 0 else f n) s :=
+    (LSeriesSummable_congr s (fun {n} hn ↦ ite_eq_right hn)).mpr hS
   have (n : _) : ∑ k ∈ Icc 1 n, (if k = 0 then 0 else f k) = ∑ k ∈ Icc 1 n, f k :=
     Finset.sum_congr rfl fun k hk ↦ by
       rw [ite_eq_right (zero_lt_one.trans_le (mem_Icc.mp hk).1).ne']
-  rw [← LSeries_congr fun _ ↦ ite_eq_right _,
-    LSeries_eq_mul_integral_aux (ite_eq_left rfl) hr hs hS] <;>
+  rw [← LSeries_congr (fun {n} hn ↦ ite_eq_right hn) s hS',
+    LSeries_eq_mul_integral_aux (ite_eq_left rfl) hr hs hS'] <;>
   simp_all
 
 /-- A version of `LSeries_eq_mul_integral` where we use the stronger condition that the partial sums
 `∑ k ∈ Icc 1 n, ‖f k‖` are `O(n ^ r)` to deduce the integral representation. -/
 theorem LSeries_eq_mul_integral' (f : ℕ → ℂ) {r : ℝ} (hr : 0 ≤ r) {s : ℂ} (hs : r < s.re)
     (hO : (fun n ↦ ∑ k ∈ Icc 1 n, ‖f k‖) =O[atTop] fun n ↦ (n : ℝ) ^ r) :
-    LSeries f s = s * ∫ t in Set.Ioi (1 : ℝ), (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)) :=
+    LSeries f s (LSeriesSummable_of_sum_norm_bigO hO hr hs) =
+      s * ∫ t in Set.Ioi (1 : ℝ), (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)) :=
   LSeries_eq_mul_integral _ hr hs (LSeriesSummable_of_sum_norm_bigO hO hr hs) <|
     (isBigO_of_le _ fun _ ↦ (norm_sum_le _ _).trans <| Real.le_norm_self _).trans hO
 
@@ -169,7 +170,7 @@ for some real `0 ≤ r`, then for `s : ℂ` with `r < s.re`, we have
 `LSeries f s = s * ∫ t in Set.Ioi 1, (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1))`. -/
 theorem LSeries_eq_mul_integral_of_nonneg (f : ℕ → ℝ) {r : ℝ} (hr : 0 ≤ r) {s : ℂ} (hs : r < s.re)
     (hO : (fun n ↦ ∑ k ∈ Icc 1 n, f k) =O[atTop] fun n ↦ (n : ℝ) ^ r) (hf : ∀ n, 0 ≤ f n) :
-    LSeries (fun n ↦ f n) s =
+    LSeries (fun n ↦ f n) s (LSeriesSummable_of_sum_norm_bigO_and_nonneg hO hf hr hs) =
       s * ∫ t in Set.Ioi (1 : ℝ), (∑ k ∈ Icc 1 ⌊t⌋₊, (f k : ℂ)) * t ^ (-(s + 1)) :=
   LSeries_eq_mul_integral' _ hr hs <| hO.congr_left fun _ ↦ by simp [abs_of_nonneg (hf _)]
 
@@ -299,8 +300,8 @@ private theorem LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_aux₃
     (hlim : Tendsto (fun n : {n : ℕ // n ≠ 0} ↦
       Checked.div (∑ k ∈ Icc 1 (n : ℕ), f k) (n : ℕ)
         (Nat.cast_ne_zero.mpr n.2).isUnit) (comap Subtype.val atTop) (𝓝 l))
-    (hfS : ∀ s : ℝ, 1 < s → LSeriesSummable f s) {ε : ℝ} (hε : ε > 0) :
-    ∃ C ≥ 0, (fun s : ℝ ↦ ‖(s - 1) * LSeries f s - s * l‖) ≤ᶠ[𝓝[>] 1]
+    {F : ℝ → ℂ} (hfS : ∀ s : ℝ, 1 < s → LSeriesHasSum f s (F s)) {ε : ℝ} (hε : ε > 0) :
+    ∃ C ≥ 0, (fun s : ℝ ↦ ‖(s - 1) * F s - s * l‖) ≤ᶠ[𝓝[>] 1]
       fun s ↦ (s - 1) * s * C + s * ε := by
   obtain ⟨T, hT₁, hT⟩ := (eventually_forall_ge_atTop.mpr
     (LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_aux₁
@@ -339,8 +340,9 @@ private theorem LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_aux₃
     -- and replace `LSeries f s` by its integral representation.
     _ = ‖((s - 1) * s * ∫ t in Set.Ioi 1, S t * ↑t ^ (-(s : ℂ) - 1)) -
           l * s * ((s - 1) * ∫ (t : ℝ) in Set.Ioi 1, ↑t ^ (-(s : ℂ)))‖ := by
-      rw [h₃, mul_one, mul_comm l, LSeries_eq_mul_integral _ zero_le_one (by rwa [ofReal_re])
-        (hfS _ hs), neg_add', mul_assoc]
+      rw [h₃, mul_one, mul_comm l, ← (hfS _ hs).LSeries_eq,
+        LSeries_eq_mul_integral _ zero_le_one (by rwa [ofReal_re])
+          (hfS _ hs).LSeriesSummable, neg_add', mul_assoc]
       exact isBigO_natCast_of_tendsto_div hlim
     _ = ‖(s - 1) * s * ∫ t in Set.Ioi 1, (S t * (t : ℂ) ^ (-s - 1 : ℂ) - l * t ^ (-s : ℂ))‖ := by
       rw [integral_sub, integral_const_mul]
@@ -390,17 +392,17 @@ theorem LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div
     (hlim : Tendsto (fun n : {n : ℕ // n ≠ 0} ↦
       Checked.div (∑ k ∈ Icc 1 (n : ℕ), f k) (n : ℕ)
         (Nat.cast_ne_zero.mpr n.2).isUnit) (comap Subtype.val atTop) (𝓝 l))
-    (hfS : ∀ s : ℝ, 1 < s → LSeriesSummable f s) :
-    Tendsto (fun s : ℝ ↦ (s - 1) * LSeries f s) (𝓝[>] 1) (𝓝 l) := by
+    {F : ℝ → ℂ} (hfS : ∀ s : ℝ, 1 < s → LSeriesHasSum f s (F s)) :
+    Tendsto (fun s : ℝ ↦ (s - 1) * F s) (𝓝[>] 1) (𝓝 l) := by
   have h₁ {C ε : ℝ} : Tendsto (fun s ↦ (s - 1) * s * C + s * ε) (𝓝[>] 1) (𝓝 ε) := by
     rw [show 𝓝 ε = 𝓝 ((1 - 1) * 1 * C + 1 * ε) by congr; ring]
     exact tendsto_nhdsWithin_of_tendsto_nhds (ContinuousAt.tendsto (by fun_prop))
   have h₂ : IsBoundedUnder
-      (fun x1 x2 ↦ x1 ≤ x2) (𝓝[>] 1) fun s : ℝ ↦ ‖(s - 1) * LSeries f s - s * l‖ := by
+      (fun x1 x2 ↦ x1 ≤ x2) (𝓝[>] 1) fun s : ℝ ↦ ‖(s - 1) * F s - s * l‖ := by
     obtain ⟨C, _, hC₂⟩ :=
       LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_aux₃ hlim hfS zero_lt_one
     exact h₁.isBoundedUnder_le.mono_le hC₂
-  suffices Tendsto (fun s : ℝ ↦ (s - 1) * LSeries f s - s * l) (𝓝[>] 1) (𝓝 0) by
+  suffices Tendsto (fun s : ℝ ↦ (s - 1) * F s - s * l) (𝓝[>] 1) (𝓝 0) by
     rw [show 𝓝 l = 𝓝 (0 + 1 * l) by congr; ring]
     have h₃ : Tendsto (fun s : ℝ ↦ s * l) (𝓝[>] 1) (𝓝 (1 * l)) :=
       tendsto_nhdsWithin_of_tendsto_nhds (ContinuousAt.tendsto (by fun_prop))
@@ -418,13 +420,18 @@ theorem LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_and_nonneg (f : ℕ 
     (hf : Tendsto (fun n : {n : ℕ // n ≠ 0} ↦
       Checked.div (∑ k ∈ Icc 1 (n : ℕ), f k) (n : ℝ)
         (Nat.cast_ne_zero.mpr n.2).isUnit) (comap Subtype.val atTop) (𝓝 l))
-    (hf' : ∀ n, 0 ≤ f n) :
-    Tendsto (fun s : ℝ ↦ (s - 1) * LSeries (fun n ↦ f n) s) (𝓝[>] 1) (𝓝 l) := by
+    (hf' : ∀ n, 0 ≤ f n) {F : ℝ → ℂ}
+    (hF : ∀ s : ℝ, 1 < s → ∀ h : LSeriesSummable (fun n ↦ f n) s,
+      F s = LSeries (fun n ↦ f n) s h) :
+    Tendsto (fun s : ℝ ↦ (s - 1) * F s) (𝓝[>] 1) (𝓝 l) := by
   refine LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div (f := fun n ↦ f n)
     (hf.ofReal.congr fun _ ↦ ?_) fun s hs ↦ ?_
   · simp
-  · refine LSeriesSummable_of_sum_norm_bigO_and_nonneg ?_ hf' zero_le_one hs
-    exact isBigO_natCast_of_tendsto_div hf
+  · have h : LSeriesSummable (fun n ↦ f n) s :=
+      LSeriesSummable_of_sum_norm_bigO_and_nonneg (isBigO_natCast_of_tendsto_div hf)
+        hf' zero_le_one hs
+    rw [hF s hs h]
+    exact h.LSeriesHasSum
 
 end proof
 

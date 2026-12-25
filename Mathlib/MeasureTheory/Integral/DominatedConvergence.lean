@@ -19,8 +19,8 @@ for the Bochner integral.
   the Lebesgue dominated convergence theorem for the Bochner integral
 - `MeasureTheory.hasSum_integral_of_dominated_convergence`:
   the Lebesgue dominated convergence theorem for series
-- `MeasureTheory.integral_tsum`, `MeasureTheory.integral_tsum_of_summable_integral_norm`:
-  the integral and `tsum`s commute, if the norms of the functions form a summable series
+- `MeasureTheory.hasSum_integral`, `MeasureTheory.integral_tsum_of_summable_integral_norm`:
+  if the L¹ norms are summable, the integrals sum to the integral of any almost everywhere sum
 - `intervalIntegral.hasSum_integral_of_dominated_convergence`: the Lebesgue dominated convergence
   theorem for parametric interval integrals
 - `intervalIntegral.continuous_of_dominated_interval`: continuity of the interval integral
@@ -77,41 +77,45 @@ theorem tendsto_integral_filter_of_dominated_convergence {ι} {l : Filter ι} [l
 theorem hasSum_integral_of_dominated_convergence {ι} [Countable ι] {F : ι → α → G} {f : α → G}
     (bound : ι → α → ℝ) (hF_meas : ∀ n, AEStronglyMeasurable (F n) μ)
     (h_bound : ∀ n, ∀ᵐ a ∂μ, ‖F n a‖ ≤ bound n a)
-    (bound_summable : ∀ᵐ a ∂μ, Summable fun n => bound n a)
-    (bound_integrable : Integrable (fun a => ∑' n, bound n a) μ)
+    {Bnd : α → ℝ} (bound_sum : ∀ᵐ a ∂μ, HasSum (fun n ↦ bound n a) (Bnd a))
+    (bound_integrable : Integrable Bnd μ)
     (h_lim : ∀ᵐ a ∂μ, HasSum (fun n => F n a) (f a)) :
     HasSum (fun n => ∫ a, F n a ∂μ) (∫ a, f a ∂μ) := by
   simp only [integral_eq_setToFun]
-  exact hasSum_setToFun_of_dominated_convergence _ bound hF_meas h_bound bound_summable
+  exact hasSum_setToFun_of_dominated_convergence _ bound hF_meas h_bound bound_sum
     bound_integrable h_lim
 
-theorem integral_tsum {ι} [Countable ι] {f : ι → α → G} (hf : ∀ i, AEStronglyMeasurable (f i) μ)
-    (hf' : ∑' i, ∫⁻ a : α, ‖f i a‖ₑ ∂μ ≠ ∞) :
-    ∫ a, ∑' i, f i a ∂μ = ∑' i, ∫ a, f i a ∂μ := by
-  by_cases hG : CompleteSpace G; swap
-  · simp [integral, hG]
+/-- Bochner integration commutes with almost everywhere sums of absolutely integrable series. -/
+theorem hasSum_integral [CompleteSpace G] {ι} [Countable ι] {f : ι → α → G}
+    (hf : ∀ i, AEStronglyMeasurable (f i) μ)
+    (hf' : ∑' i, ∫⁻ a : α, ‖f i a‖ₑ ∂μ ≠ ∞)
+    {g : α → G} (hg : ∀ᵐ a ∂μ, HasSum (fun i ↦ f i a) (g a)) :
+    HasSum (fun i ↦ ∫ a, f i a ∂μ) (∫ a, g a ∂μ) := by
   simp only [integral_eq_setToFun]
-  exact setToFun_tsum _ hf hf'
+  exact hasSum_setToFun _ hf hf' hg
 
-lemma hasSum_integral_of_summable_integral_norm {ι} [Countable ι] {F : ι → α → E}
-    (hF_int : ∀ i : ι, Integrable (F i) μ) (hF_sum : Summable fun i ↦ ∫ a, ‖F i a‖ ∂μ) :
-    HasSum (∫ a, F · a ∂μ) (∫ a, (∑' i, F i a) ∂μ) := by
-  by_cases hE : CompleteSpace E; swap
-  · simp [integral, hE, hasSum_zero]
-  rw [integral_tsum (fun i ↦ (hF_int i).1)]
-  · exact (hF_sum.of_norm_bounded fun i ↦ norm_integral_le_integral_norm _).hasSum
+lemma hasSum_integral_of_summable_integral_norm [CompleteSpace E] {ι} [Countable ι]
+    {F : ι → α → E}
+    (hF_int : ∀ i : ι, Integrable (F i) μ) (hF_sum : Summable fun i ↦ ∫ a, ‖F i a‖ ∂μ)
+    {f : α → E} (h_lim : ∀ᵐ a ∂μ, HasSum (fun i ↦ F i a) (f a)) :
+    HasSum (∫ a, F · a ∂μ) (∫ a, f a ∂μ) := by
+  refine hasSum_integral (fun i ↦ (hF_int i).1) ?_ h_lim
   have (i : ι) : ∫⁻ a, ‖F i a‖ₑ ∂μ = ‖∫ a, ‖F i a‖ ∂μ‖ₑ := by
     dsimp [enorm]
     rw [lintegral_coe_eq_integral _ (hF_int i).norm, coe_nnreal_eq, coe_nnnorm,
       Real.norm_of_nonneg (integral_nonneg (fun a ↦ norm_nonneg (F i a)))]
     simp only [coe_nnnorm]
-  rw [funext this]
+  refine ne_of_eq_of_ne (tsum_congr (hg := ENNReal.summable.hasUniqueSum) this) ?_
   exact ENNReal.tsum_coe_ne_top_iff_summable.2 <| NNReal.summable_coe.1 hF_sum.abs
 
-lemma integral_tsum_of_summable_integral_norm {ι} [Countable ι] {F : ι → α → E}
-    (hF_int : ∀ i : ι, Integrable (F i) μ) (hF_sum : Summable fun i ↦ ∫ a, ‖F i a‖ ∂μ) :
-    ∑' i, (∫ a, F i a ∂μ) = ∫ a, (∑' i, F i a) ∂μ :=
-  (hasSum_integral_of_summable_integral_norm hF_int hF_sum).tsum_eq
+lemma integral_tsum_of_summable_integral_norm [CompleteSpace E] {ι} [Countable ι]
+    {F : ι → α → E}
+    (hF_int : ∀ i : ι, Integrable (F i) μ) (hF_sum : Summable fun i ↦ ∫ a, ‖F i a‖ ∂μ)
+    {f : α → E} (h_lim : ∀ᵐ a ∂μ, HasSum (fun i ↦ F i a) (f a)) :
+    tsum (fun i ↦ ∫ a, F i a ∂μ) (h :=
+      (hasSum_integral_of_summable_integral_norm hF_int hF_sum h_lim).hasUniqueSum) =
+      ∫ a, f a ∂μ :=
+  (hasSum_integral_of_summable_integral_norm hF_int hF_sum h_lim).tsum_eq
 
 /-- Corollary of the Lebesgue dominated convergence theorem: If a sequence of functions `F n` is
 (eventually) uniformly bounded by a constant and converges (eventually) pointwise to a
@@ -203,42 +207,47 @@ theorem _root_.TendstoUniformlyOn.tendsto_intervalIntegral_of_continuousOn
 nonrec theorem hasSum_integral_of_dominated_convergence {ι} [Countable ι] {F : ι → ℝ → E}
     (bound : ι → ℝ → ℝ) (hF_meas : ∀ n, AEStronglyMeasurable (F n) (μ.restrict (Ι a b)))
     (h_bound : ∀ n, ∀ᵐ t ∂μ, t ∈ Ι a b → ‖F n t‖ ≤ bound n t)
-    (bound_summable : ∀ᵐ t ∂μ, t ∈ Ι a b → Summable fun n => bound n t)
-    (bound_integrable : IntervalIntegrable (fun t => ∑' n, bound n t) μ a b)
+    {Bnd : ℝ → ℝ} (bound_sum : ∀ᵐ t ∂μ, t ∈ Ι a b → HasSum (fun n => bound n t) (Bnd t))
+    (bound_integrable : IntervalIntegrable Bnd μ a b)
     (h_lim : ∀ᵐ t ∂μ, t ∈ Ι a b → HasSum (fun n => F n t) (f t)) :
     HasSum (fun n => ∫ t in a..b, F n t ∂μ) (∫ t in a..b, f t ∂μ) := by
   simp only [intervalIntegrable_iff, intervalIntegral_eq_integral_uIoc, ←
     ae_restrict_iff' (α := ℝ) (μ := μ) measurableSet_uIoc] at *
   exact
-    (hasSum_integral_of_dominated_convergence bound hF_meas h_bound bound_summable bound_integrable
+    (hasSum_integral_of_dominated_convergence bound hF_meas h_bound bound_sum bound_integrable
           h_lim).const_smul
       _
 
 /-- Interval integrals commute with countable sums, when the supremum norms are summable (a
 special case of the dominated convergence theorem). -/
-theorem hasSum_intervalIntegral_of_summable_norm [Countable ι] {f : ι → C(ℝ, E)}
-    (hf_sum : Summable fun i : ι => ‖(f i).restrict (⟨uIcc a b, isCompact_uIcc⟩ : Compacts ℝ)‖) :
-    HasSum (fun i : ι => ∫ x in a..b, f i x) (∫ x in a..b, ∑' i : ι, f i x) := by
-  by_cases hE : CompleteSpace E; swap
-  · simp [intervalIntegral, integral, hE, hasSum_zero]
-  apply hasSum_integral_of_dominated_convergence
-    (fun i (x : ℝ) => ‖(f i).restrict ↑(⟨uIcc a b, isCompact_uIcc⟩ : Compacts ℝ)‖)
-    (fun i => (map_continuous <| f i).aestronglyMeasurable)
-  · intro i; filter_upwards with x hx
-    apply ContinuousMap.norm_coe_le_norm ((f i).restrict _) ⟨x, _⟩
-    exact ⟨hx.1.le, hx.2⟩
-  · exact ae_of_all _ fun x _ => hf_sum
-  · exact intervalIntegrable_const
-  · refine ae_of_all _ fun x hx => Summable.hasSum ?_
-    let x : (⟨uIcc a b, isCompact_uIcc⟩ : Compacts ℝ) := ⟨x, ⟨hx.1.le, hx.2⟩⟩
-    have := hf_sum.of_norm
-    simpa only [Compacts.coe_mk, ContinuousMap.restrict_apply]
-      using ContinuousMap.summable_apply this x
+theorem hasSum_intervalIntegral_of_summable_norm [CompleteSpace E] [Countable ι]
+    {f : ι → C(ℝ, E)}
+    (hf_sum : Summable fun i : ι => ‖(f i).restrict (⟨uIcc a b, isCompact_uIcc⟩ : Compacts ℝ)‖)
+    {g : ℝ → E} (h_lim : ∀ᵐ x ∂volume, x ∈ Ι a b → HasSum (fun i ↦ f i x) (g x)) :
+    HasSum (fun i : ι => ∫ x in a..b, f i x) (∫ x in a..b, g x) := by
+  simp_rw [intervalIntegral_eq_integral_uIoc]
+  refine HasSum.const_smul _ (MeasureTheory.hasSum_integral_of_summable_integral_norm
+    (μ := volume.restrict (Ι a b)) (F := fun i x ↦ f i x)
+    (fun i ↦ ((f i).continuous.intervalIntegrable a b).def') ?_
+    ((ae_restrict_iff' measurableSet_uIoc).mpr h_lim))
+  refine Summable.of_nonneg_of_le (fun i ↦ MeasureTheory.integral_nonneg fun _ ↦ norm_nonneg _)
+    (fun i ↦ ?_) (hf_sum.mul_right (volume.real (Ι a b)))
+  refine le_trans (le_abs_self _) ?_
+  rw [← Real.norm_eq_abs]
+  refine norm_setIntegral_le_of_norm_le_const (s := Ι a b) measure_Ioc_lt_top fun x hx ↦ ?_
+  rw [norm_norm]
+  let K : Compacts ℝ := ⟨uIcc a b, isCompact_uIcc⟩
+  exact ContinuousMap.norm_coe_le_norm ((f i).restrict K)
+    (⟨x, uIoc_subset_uIcc hx⟩ : ↥(uIcc a b))
 
-theorem tsum_intervalIntegral_eq_of_summable_norm [Countable ι] {f : ι → C(ℝ, E)}
-    (hf_sum : Summable fun i : ι => ‖(f i).restrict (⟨uIcc a b, isCompact_uIcc⟩ : Compacts ℝ)‖) :
-    ∑' i : ι, ∫ x in a..b, f i x = ∫ x in a..b, ∑' i : ι, f i x :=
-  (hasSum_intervalIntegral_of_summable_norm hf_sum).tsum_eq
+theorem tsum_intervalIntegral_eq_of_summable_norm [CompleteSpace E] [Countable ι]
+    {f : ι → C(ℝ, E)}
+    (hf_sum : Summable fun i : ι => ‖(f i).restrict (⟨uIcc a b, isCompact_uIcc⟩ : Compacts ℝ)‖)
+    {g : ℝ → E} (h_lim : ∀ᵐ x ∂volume, x ∈ Ι a b → HasSum (fun i ↦ f i x) (g x)) :
+    tsum (fun i ↦ ∫ x in a..b, f i x) (h :=
+      (hasSum_intervalIntegral_of_summable_norm hf_sum h_lim).hasUniqueSum) =
+      ∫ x in a..b, g x :=
+  (hasSum_intervalIntegral_of_summable_norm hf_sum h_lim).tsum_eq
 
 variable {X : Type*} [TopologicalSpace X] [FirstCountableTopology X]
 

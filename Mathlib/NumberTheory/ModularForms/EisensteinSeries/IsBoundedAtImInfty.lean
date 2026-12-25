@@ -36,49 +36,48 @@ open scoped MatrixGroups
 
 namespace EisensteinSeries
 
-lemma summable_norm_eisSummand {k : ℤ} (hk : 3 ≤ k) (z : ℍ) :
-    Summable fun x : {x : Fin 2 → ℤ // x ≠ 0} ↦ ‖eisSummand k x z (fun _ ↦ x.property)‖ := by
-  have hk' : (2 : ℝ) < k := by norm_cast
-  apply (((summable_one_div_norm_rpow hk').subtype (fun x ↦ x ≠ 0)).mul_left
-      (r z ^ (-k : ℝ))).of_nonneg_of_le
-    (fun _ ↦ norm_nonneg _)
-  intro b
-  have hpow := Real.rpow_intCast ‖(b.val 0 : ℂ) * z + b.val 1‖ (-k)
-    (h := fun _ ↦ norm_ne_zero_iff.mpr (eisSummand_base_ne_zero b.property z))
-  simpa only [Function.comp_apply, eisSummand, norm_zpow, ← hpow, Int.cast_neg] using
-    summand_bound z (show 0 ≤ (k : ℝ) by positivity) b.val
+private lemma norm_le_of_injective {α β : Type*} {f : α → ℂ} {b : ℂ}
+    (q : β → α) (hq : Function.Injective q) (hs : Summable (fun x ↦ ‖f x‖))
+    (hb : HasSum (f ∘ q) b) : ‖b‖ ≤ tsum _ _ hs.hasUniqueSum := by
+  have hsq := hs.comp_injective hq
+  refine (hb.norm_le_of_bounded hsq.hasSum (fun _ ↦ le_rfl)).trans ?_
+  exact hsq.tsum_le_tsum_of_inj q hq (fun _ _ ↦ norm_nonneg _) (fun _ ↦ le_rfl) hs
 
 /-- The norm of the restricted sum is less than the full sum of the norms. -/
 lemma norm_le_tsum_norm (N : ℕ) (a : Fin 2 → ZMod N) (k : ℤ) (hk : 3 ≤ k) (z : ℍ) :
-    ‖eisensteinSeries a k z‖ ≤
-      ∑' x : {x : Fin 2 → ℤ // x ≠ 0}, ‖eisSummand k x z (fun _ ↦ x.property)‖ := by
+    ‖eisensteinSeries a k z (summableAt_of_three_le a hk z)‖ ≤
+      tsum (fun x : {x : Fin 2 → ℤ // x ≠ 0} ↦ ‖eisSummand k x z (fun _ ↦ x.property)‖)
+        (.unconditional _) (summable_norm_eisSummand hk z).hasUniqueSum := by
   let q (x : gammaSet N 1 a) : {x : Fin 2 → ℤ // x ≠ 0} := ⟨x.val, gammaSet_ne_zero x one_ne_zero⟩
   have hq : Function.Injective q := fun _ _ h ↦
     Subtype.ext (congrArg (fun x : {x : Fin 2 → ℤ // x ≠ 0} ↦ x.val) h)
-  have hs := summable_norm_eisSummand hk z
-  have hsq := hs.comp_injective hq
-  exact (norm_tsum_le_tsum_norm hsq).trans
-    (hsq.tsum_le_tsum_of_inj q hq (fun _ _ ↦ norm_nonneg _) (fun _ ↦ le_rfl) hs)
+  refine norm_le_of_injective (f := fun x : {x : Fin 2 → ℤ // x ≠ 0} ↦
+    eisSummand k x z (fun _ ↦ x.property))
+    q hq (summable_norm_eisSummand hk z) ?_
+  exact hasSum_eisensteinSeries a k z (summableAt_of_three_le a hk z)
 
 /-- Eisenstein series are bounded at infinity. -/
 theorem isBoundedAtImInfty_eisensteinSeriesSIF {N : ℕ} [NeZero N] (a : Fin 2 → ZMod N) {k : ℤ}
-    (hk : 3 ≤ k) (A : SL(2, ℤ)) : IsBoundedAtImInfty (eisensteinSeriesSIF a k ∣[k] A) := by
+    (hk : 3 ≤ k) (A : SL(2, ℤ)) :
+    IsBoundedAtImInfty (eisensteinSeriesSIF a k (summableAt_of_three_le a hk) ∣[k] A) := by
   simp_rw [UpperHalfPlane.isBoundedAtImInfty_iff, eisensteinSeriesSIF] at *
+  have hk' : (2 : ℝ) < k := by norm_cast
+  have hsum := ((summable_one_div_norm_rpow hk').subtype (fun x ↦ x ≠ 0)).mul_left
+    (r ⟨⟨N, 2⟩, Nat.ofNat_pos⟩ ^ (-k : ℝ))
   refine ⟨∑' x : {x : Fin 2 → ℤ // x ≠ 0},
     r ⟨⟨N, 2⟩, Nat.ofNat_pos⟩ ^ (-k : ℝ) * ‖x.val‖ ^ (-k : ℝ), 2, ?_⟩
   intro z hz
   obtain ⟨n, hn⟩ := (ModularGroup_T_zpow_mem_verticalStrip z (NeZero.pos N))
-  rw [SlashInvariantForm.coe_mk, eisensteinSeries_slash_apply, ← eisensteinSeriesSIF_apply,
-    ← T_zpow_width_invariant N k n (eisensteinSeriesSIF (a ᵥ* A) k) z]
+  rw [SlashInvariantForm.coe_mk, eisensteinSeries_slash_apply]
+  dsimp only
+  rw [← eisensteinSeriesSIF_apply (a ᵥ* A) k (summableAt_of_three_le _ hk),
+    ← T_zpow_width_invariant N k n (eisensteinSeriesSIF (a ᵥ* A) k (summableAt_of_three_le _ hk)) z]
   apply le_trans (norm_le_tsum_norm N (a ᵥ* A) k hk _)
-  have hk' : (2 : ℝ) < k := by norm_cast
-  apply (summable_norm_eisSummand hk _).tsum_le_tsum _
-  · exact ((summable_one_div_norm_rpow hk').subtype (fun x ↦ x ≠ 0)).mul_left
-      (r ⟨⟨N, 2⟩, Nat.ofNat_pos⟩ ^ (-k : ℝ))
+  apply (summable_norm_eisSummand hk _).tsum_le_tsum _ hsum
   · intro x
     have hpow (w : ℍ) := Real.rpow_intCast ‖(x.val 0 : ℂ) * w + x.val 1‖ (-k)
       (h := fun _ ↦ norm_ne_zero_iff.mpr (eisSummand_base_ne_zero x.property w))
-    simpa only [eisSummand, norm_zpow, ← hpow, Int.cast_neg] using
+    simpa only [Function.comp_apply, eisSummand, norm_zpow, ← hpow, Int.cast_neg] using
       summand_bound_of_mem_verticalStrip (lt_trans two_pos hk').le x.val two_pos
         (verticalStrip_anti_right N hz hn)
 

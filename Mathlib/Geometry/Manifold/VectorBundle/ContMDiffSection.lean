@@ -195,12 +195,14 @@ lemma ContMDiffOn.smul_section_of_tsupport {s : Π (x : M), V x} {ψ : M → �
     simp [image_eq_zero_of_notMem_tsupport hy, zeroSection]
   · exact Set.compl_subset_iff_union.mp <| Set.compl_subset_compl.mpr ht'
 
-/-- The sum of a locally finite collection of sections is `C^k` iff each section is.
+/-- The sum of a locally finite collection of sections is `C^k` if each section is.
 Version at a point within a set. -/
 lemma ContMDiffWithinAt.sum_section_of_locallyFinite
     (ht : LocallyFinite fun i ↦ {x : M | t i x ≠ 0})
     (ht' : ∀ i, CMDiffAt[u] n (T% (t i ·)) x₀) :
-    CMDiffAt[u] n (T% (fun x ↦ ∑' i, (t i x))) x₀ := by
+    CMDiffAt[u] n (T% (fun x ↦ tsum (fun i ↦ t i x) (.unconditional ι) (by
+      have := FiberBundle.t2Space F V x
+      exact (summable_of_hasFiniteSupport (ht.point_finite x)).hasUniqueSum))) x₀ := by
   obtain ⟨u', hu', hfin⟩ := ht x₀
   -- All sections `t i` but a finite set `s` vanish near `x₀`: choose a neighbourhood `u` of `x₀`
   -- and a finite set `s` of sections which don't vanish.
@@ -232,20 +234,26 @@ lemma ContMDiffWithinAt.sum_section_of_locallyFinite
 /-- The sum of a locally finite collection of sections is `C^k` at `x` iff each section is. -/
 lemma ContMDiffAt.sum_section_of_locallyFinite (ht : LocallyFinite fun i ↦ {x : M | t i x ≠ 0})
     (ht' : ∀ i, CMDiffAt n (T% (t i ·)) x₀) :
-    CMDiffAt n (T% (fun x ↦ (∑' i, (t i x)))) x₀ := by
+    CMDiffAt n (T% (fun x ↦ (tsum (fun i ↦ t i x) (.unconditional ι) (by
+      have := FiberBundle.t2Space F V x
+      exact (summable_of_hasFiniteSupport (ht.point_finite x)).hasUniqueSum)))) x₀ := by
   simp_rw [← contMDiffWithinAt_univ] at ht' ⊢
   exact .sum_section_of_locallyFinite ht ht'
 
 /-- The sum of a locally finite collection of sections is `C^k` on a set `u` iff each section is. -/
 lemma ContMDiffOn.sum_section_of_locallyFinite (ht : LocallyFinite fun i ↦ {x : M | t i x ≠ 0})
     (ht' : ∀ i, CMDiff[u] n (T% (t i ·))) :
-    CMDiff[u] n (T% (fun x ↦ ∑' i, (t i x))) :=
+    CMDiff[u] n (T% (fun x ↦ tsum (fun i ↦ t i x) (.unconditional ι) (by
+      have := FiberBundle.t2Space F V x
+      exact (summable_of_hasFiniteSupport (ht.point_finite x)).hasUniqueSum))) :=
   fun x hx ↦ .sum_section_of_locallyFinite ht (ht' · x hx)
 
-/-- The sum of a locally finite collection of sections is `C^k` iff each section is. -/
+/-- The sum of a locally finite collection of sections is `C^k` if each section is. -/
 lemma ContMDiff.sum_section_of_locallyFinite (ht : LocallyFinite fun i ↦ {x : M | t i x ≠ 0})
     (ht' : ∀ i, CMDiff n (T% (t i ·))) :
-    CMDiff n (T% (fun x ↦ ∑' i, (t i x))) :=
+    CMDiff n (T% (fun x ↦ tsum (fun i ↦ t i x) (.unconditional ι) (by
+      have := FiberBundle.t2Space F V x
+      exact (summable_of_hasFiniteSupport (ht.point_finite x)).hasUniqueSum))) :=
   fun x ↦ .sum_section_of_locallyFinite ht fun i ↦ ht' i x
 
 -- Future: the next four lemmas can presumably be generalised, but some hypotheses on the supports

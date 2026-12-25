@@ -106,12 +106,20 @@ lemma le_norm_of_le_abs_repr {ι : Type*} (b : Basis ι ℤ L) (x : L) (n : ℕ)
   contrapose! hi
   exact abs_repr_lt_of_norm_lt b x n hi i
 
+lemma summable_shell_bound {d : ℕ} {r : ℝ} (hr : r < -d) :
+    Summable (fun k : ℕ ↦ ((k : ℝ) + 1) ^ ((d : ℝ) - 1 + r)) := by
+  simpa only [Nat.cast_add, Nat.cast_one] using
+    (summable_nat_add_iff 1).mpr
+      (Real.summable_nat_rpow.mpr (by linarith : (d : ℝ) - 1 + r < -1))
+
 open Finset in
 lemma sum_piFinset_Icc_rpow_le {ι : Type*} [Fintype ι] [DecidableEq ι]
     (b : Basis ι ℤ L) {d : ℕ} (hd : d = Fintype.card ι)
     (n : ℕ) (r : ℝ) (hr : r < -d) :
+    have := summable_shell_bound hr
     ∑ p ∈ (Fintype.piFinset fun _ : ι ↦ Icc (-n : ℤ) n).erase 0, ‖∑ i, p i • b i‖ ^ r ≤
       2 * d * 3 ^ (d ∸ 1) * normBound b ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((d : ℝ) - 1 + r) := by
+  intro hsum
   let s (n : ℕ) := Fintype.piFinset fun i : ι ↦ Icc (-n : ℤ) n
   subst hd
   set d := Fintype.card ι
@@ -122,7 +130,9 @@ lemma sum_piFinset_Icc_rpow_le {ι : Type*} [Fintype ι] [DecidableEq ι]
       ext p
       simp [Subsingleton.elim p (0 : ι → ℤ)]
     change (∑ p ∈ (s n).erase 0, ‖∑ i, p i • b i‖ ^ r) ≤ _
-    simp only [hzero, Finset.sum_empty, hd, Nat.cast_zero, mul_zero, zero_mul, le_refl]
+    rw [hzero, Finset.sum_empty]
+    exact mul_nonneg (mul_nonneg (by positivity) (Real.rpow_nonneg (normBound_pos b).le _))
+      (tsum_nonneg fun _ ↦ by positivity)
   replace hd : 1 ≤ d := by rwa [Nat.one_le_iff_ne_zero]
   have hd_cast : ((d ∸ 1 : ℕ) : ℝ) = (d : ℝ) - 1 := by
     apply eq_sub_of_add_eq
@@ -190,15 +200,13 @@ lemma sum_piFinset_Icc_rpow_le {ι : Type*} [Fintype ι] [DecidableEq ι]
     _ ≤ 2 * d * 3 ^ (d ∸ 1) * ε ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((d : ℝ) - 1 + r) := by
         simp_rw [Nat.cast_add, Nat.cast_one]
         gcongr
-        refine Summable.sum_le_tsum _ (fun _ _ ↦ by positivity) ?_
-        simpa only [Nat.cast_add, Nat.cast_one] using
-          (summable_nat_add_iff 1).mpr
-            (Real.summable_nat_rpow.mpr (by linarith : (d : ℝ) - 1 + r < -1))
+        exact hsum.sum_le_tsum _ (fun _ _ ↦ by positivity)
 
 variable (L)
 
 lemma exists_finsetSum_norm_rpow_le_tsum :
-    ∃ A > (0 : ℝ), ∀ r < (-Module.finrank ℤ L : ℝ), ∀ s : Finset L, 0 ∉ s →
+    ∃ A > (0 : ℝ), ∀ r (hr : r < (-Module.finrank ℤ L : ℝ)), ∀ s : Finset L, 0 ∉ s →
+      have := summable_shell_bound hr
       ∑ z ∈ s, ‖z‖ ^ r ≤ A ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((Module.finrank ℤ L : ℝ) - 1 + r) := by
   cases subsingleton_or_nontrivial L
   · refine ⟨1, zero_lt_one, fun r hr s ↦ ?_⟩
@@ -207,8 +215,8 @@ lemma exists_finsetSum_norm_rpow_le_tsum :
       apply Finset.eq_empty_iff_forall_notMem.mpr
       intro z hz
       exact hs (Subsingleton.elim z 0 ▸ hz)
-    simpa [hs'] using tsum_nonneg (g := fun k : ℕ ↦ ((k : ℝ) + 1) ^
-      ((Module.finrank ℤ L : ℝ) - 1 + r)) fun _ ↦ by positivity
+    simp only [hs', Finset.sum_empty, Real.one_rpow, one_mul]
+    exact tsum_nonneg fun _ ↦ by positivity
   classical
   let I : Type _ := Module.Free.ChooseBasisIndex ℤ L
   have : Fintype I := inferInstance
@@ -217,8 +225,9 @@ lemma exists_finsetSum_norm_rpow_le_tsum :
   set d := Fintype.card I
   have hd : d ≠ 0 := by simp [d]
   let ε := normBound b
-  obtain ⟨A, hA, B, hB, H⟩ : ∃ A > (0 : ℝ), ∃ B > (0 : ℝ), ∀ r < (-d : ℝ),
+  obtain ⟨A, hA, B, hB, H⟩ : ∃ A > (0 : ℝ), ∃ B > (0 : ℝ), ∀ r (hr : r < (-d : ℝ)),
       ∀ s : Finset L, 0 ∉ s →
+        have := summable_shell_bound hr
         ∑ z ∈ s, ‖z‖ ^ r ≤ A * B ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((d : ℝ) - 1 + r) := by
     refine ⟨2 * d * 3 ^ (d ∸ 1), by positivity, ε, normBound_pos b, fun r hr u h₀ ↦ ?_⟩
     let e : (I → ℤ) ≃ₗ[ℤ] L := (b.repr ≪≫ₗ Finsupp.linearEquivFunOnFinite _ _ _).symm
@@ -254,7 +263,7 @@ lemma exists_finsetSum_norm_rpow_le_tsum :
     refine Real.self_le_rpow_of_one_le (not_le.mp hA').le ?_
     simp only [neg_mul, one_mul, le_neg (b := r)]
     refine hr.le.trans ?_
-    simpa [Nat.one_le_iff_ne_zero]
+    simp [Nat.one_le_iff_ne_zero]
 
 /--
 Let `L` be a lattice with (possibly non-full) rank `d`, and `r : ℝ` such that `d < r`.
@@ -270,12 +279,14 @@ lemma tsumNormRPowBound_pos : 0 < tsumNormRPowBound L :=
 
 lemma tsumNormRPowBound_spec (r : ℝ) (h : r < -Module.finrank ℤ L) (s : Finset L)
     (hs : 0 ∉ s) :
+    have := summable_shell_bound h
     ∑ z ∈ s, ‖z‖ ^ r ≤
       tsumNormRPowBound L ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((Module.finrank ℤ L : ℝ) - 1 + r) :=
   (exists_finsetSum_norm_rpow_le_tsum L).choose_spec.2 r h s hs
 
 private lemma sum_norm_rpow_le (r : ℝ) (h : r < -Module.finrank ℤ L)
     (s : Finset {z : L // (z : E) ≠ 0}) :
+    have := summable_shell_bound h
     ∑ z ∈ s, ‖(z.1 : E)‖ ^ r ≤
       tsumNormRPowBound L ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((Module.finrank ℤ L : ℝ) - 1 + r) := by
   let e : {z : L // (z : E) ≠ 0} ↪ L := ⟨Subtype.val, Subtype.val_injective⟩
@@ -296,6 +307,8 @@ lemma summable_norm_rpow (r : ℝ) (hr : r < -Module.finrank ℤ L) :
 
 /-- The sum over the nonzero lattice points is bounded by the scaled positive-index `p`-series. -/
 lemma tsum_norm_rpow_le (r : ℝ) (hr : r < -Module.finrank ℤ L) :
+    have := summable_shell_bound hr
+    have := summable_norm_rpow L r hr
     ∑' z : {z : L // (z : E) ≠ 0}, ‖(z.1 : E)‖ ^ r ≤
       tsumNormRPowBound L ^ r * ∑' k : ℕ, ((k : ℝ) + 1) ^ ((Module.finrank ℤ L : ℝ) - 1 + r) :=
   Summable.tsum_le_of_sum_le (summable_norm_rpow L r hr) (sum_norm_rpow_le L r hr)

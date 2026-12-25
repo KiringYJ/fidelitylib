@@ -7,6 +7,7 @@ module
 
 public import Mathlib.NumberTheory.ModularForms.JacobiTheta.TwoVariable
 public import Mathlib.Analysis.Complex.UpperHalfPlane.MoebiusAction
+public import Mathlib.Analysis.Complex.UpperHalfPlane.Topology
 
 /-! # Jacobi's theta function
 
@@ -26,31 +27,33 @@ open Complex Real Asymptotics Filter Topology
 open scoped Real UpperHalfPlane
 
 /-- Jacobi's one-variable theta function `∑' (n : ℤ), exp (π * I * n ^ 2 * τ)`. -/
-noncomputable def jacobiTheta (τ : ℂ) : ℂ := ∑' n : ℤ, cexp (π * I * (n : ℂ) ^ 2 * τ)
+noncomputable def jacobiTheta (τ : ℍ) : ℂ := jacobiTheta₂ 0 τ τ.2
 
-lemma jacobiTheta_eq_jacobiTheta₂ (τ : ℂ) : jacobiTheta τ = jacobiTheta₂ 0 τ :=
-  tsum_congr (by simp [jacobiTheta₂_term])
+lemma jacobiTheta_eq_jacobiTheta₂ (τ : ℍ) : jacobiTheta τ = jacobiTheta₂ 0 τ τ.2 := rfl
 
-theorem jacobiTheta_two_add (τ : ℂ) : jacobiTheta (2 + τ) = jacobiTheta τ := by
-  simp_rw [jacobiTheta_eq_jacobiTheta₂, add_comm, jacobiTheta₂_add_right]
+theorem jacobiTheta_two_add (τ : ℍ) :
+    jacobiTheta ⟨2 + (τ : ℂ), by simpa using τ.2⟩ = jacobiTheta τ := by
+  simpa only [jacobiTheta, add_comm] using jacobiTheta₂_add_right 0 τ τ.2
 
-theorem jacobiTheta_T_sq_smul (τ : ℍ) : jacobiTheta (ModularGroup.T ^ 2 • τ :) = jacobiTheta τ := by
-  suffices (ModularGroup.T ^ 2 • τ :) = (2 : ℂ) + ↑τ by simp_rw [this, jacobiTheta_two_add]
+theorem jacobiTheta_T_sq_smul (τ : ℍ) : jacobiTheta (ModularGroup.T ^ 2 • τ) = jacobiTheta τ := by
+  refine Eq.trans (congrArg jacobiTheta ?_) (jacobiTheta_two_add τ)
+  apply UpperHalfPlane.ext
+  change (↑(ModularGroup.T ^ 2 • τ) : ℂ) = 2 + ↑τ
   have : ModularGroup.T ^ (2 : ℕ) = ModularGroup.T ^ (2 : ℤ) := rfl
   simp_rw [this, UpperHalfPlane.modular_T_zpow_smul, UpperHalfPlane.coe_vadd]
   norm_cast
 
 theorem jacobiTheta_S_smul (τ : ℍ) :
-    jacobiTheta ↑(ModularGroup.S • τ) = (-I * τ) ^ (1 / 2 : ℂ) * jacobiTheta τ := by
+    jacobiTheta (ModularGroup.S • τ) = (-I * τ) ^ (1 / 2 : ℂ) * jacobiTheta τ := by
   have h0 : (τ : ℂ) ≠ 0 := ne_of_apply_ne im (zero_im.symm ▸ ne_of_gt τ.2)
   have h1 : (-I * τ) ^ (1 / 2 : ℂ) ≠ 0 := by
     rw [Ne, cpow_eq_zero_iff, not_and_or]
     exact Or.inl <| mul_ne_zero (neg_ne_zero.mpr I_ne_zero) h0
-  have h : jacobiTheta₂ 0 τ = 1 / ((-I * τ) ^ (1 / 2 : ℂ)) *
-      jacobiTheta₂ 0 ((-↑τ : ℂ)⁻¹) := by
-    simpa [div_eq_mul_inv₀, inv_neg₀] using jacobiTheta₂_functional_equation 0 τ τ.2
-  simp only [jacobiTheta_eq_jacobiTheta₂, UpperHalfPlane.modular_S_smul]
-  change jacobiTheta₂ 0 ((-↑τ : ℂ)⁻¹) = _
+  have h : jacobiTheta τ = 1 / ((-I * τ) ^ (1 / 2 : ℂ)) *
+      jacobiTheta (ModularGroup.S • τ) := by
+    rw [UpperHalfPlane.modular_S_smul]
+    simpa [jacobiTheta, div_eq_mul_inv₀, inv_neg₀]
+      using jacobiTheta₂_functional_equation 0 τ τ.2
   rw [h, ← mul_assoc, mul_one_div_cancel, one_mul]
 
 theorem norm_exp_mul_sq_le {τ : ℂ} (hτ : 0 < τ.im) (n : ℤ) :
@@ -69,9 +72,9 @@ theorem norm_exp_mul_sq_le {τ : ℂ} (hτ : 0 < τ.im) (n : ℤ) :
     exact pow_le_pow_of_le_one (exp_pos _).le h.le ((sq n.natAbs).symm ▸ n.natAbs.le_mul_self)
 
 theorem hasSum_nat_jacobiTheta {τ : ℂ} (hτ : 0 < im τ) :
-    HasSum (fun n : ℕ => cexp (π * I * ((n : ℂ) + 1) ^ 2 * τ)) ((jacobiTheta τ - 1) / 2) := by
+    HasSum (fun n : ℕ => cexp (π * I * ((n : ℂ) + 1) ^ 2 * τ)) ((jacobiTheta ⟨τ, hτ⟩ - 1) / 2) := by
   have := hasSum_jacobiTheta₂_term 0 hτ
-  simp_rw [jacobiTheta₂_term, mul_zero, zero_add, ← jacobiTheta_eq_jacobiTheta₂] at this
+  simp_rw [jacobiTheta₂_term, mul_zero, zero_add, ← jacobiTheta_eq_jacobiTheta₂ ⟨τ, hτ⟩] at this
   have := this.nat_add_neg
   rw [← hasSum_nat_add_iff' 1] at this
   simp_rw [Finset.sum_range_one, Int.cast_neg, Int.cast_natCast, Nat.cast_zero, neg_zero,
@@ -82,52 +85,59 @@ theorem hasSum_nat_jacobiTheta {τ : ℂ} (hτ : 0 < im τ) :
   simp_rw [mul_div_cancel_right₀]
 
 theorem jacobiTheta_eq_tsum_nat {τ : ℂ} (hτ : 0 < im τ) :
-    jacobiTheta τ = ↑1 + ↑2 * ∑' n : ℕ, cexp (π * I * ((n : ℂ) + 1) ^ 2 * τ) := by
+    jacobiTheta ⟨τ, hτ⟩ = ↑1 + ↑2 * tsum _ _ (hasSum_nat_jacobiTheta hτ).hasUniqueSum := by
   rw [(hasSum_nat_jacobiTheta hτ).tsum_eq, mul_div_cancel₀, ← add_sub_assoc,
     add_sub_cancel_left]
 
-/-- An explicit upper bound for `‖jacobiTheta τ - 1‖`. -/
+/-- An explicit upper bound for `‖jacobiTheta ⟨τ, hτ⟩ - 1‖`. -/
 theorem norm_jacobiTheta_sub_one_le {τ : ℂ} (hτ : 0 < im τ) :
-    ‖jacobiTheta τ - 1‖ ≤ Checked.div 2 (1 - rexp (-π * τ.im))
+    ‖jacobiTheta ⟨τ, hτ⟩ - 1‖ ≤ Checked.div 2 (1 - rexp (-π * τ.im))
       (sub_pos.mpr (exp_lt_one_iff.mpr
         (mul_neg_of_neg_of_pos (neg_lt_zero.mpr pi_pos) hτ))).ne'.isUnit
       * rexp (-π * τ.im) := by
   let r := rexp (-π * τ.im)
   have hr : r < 1 := exp_lt_one_iff.mpr (mul_neg_of_neg_of_pos (neg_lt_zero.mpr pi_pos) hτ)
   have hd : 0 < 1 - r := sub_pos.mpr hr
-  suffices ‖∑' n : ℕ, cexp (π * I * ((n : ℂ) + 1) ^ 2 * τ)‖ ≤ r / (1 - r) by
-    calc
-      ‖jacobiTheta τ - 1‖ = ↑2 * ‖∑' n : ℕ, cexp (π * I * ((n : ℂ) + 1) ^ 2 * τ)‖ := by
-        rw [sub_eq_iff_eq_add'.mpr (jacobiTheta_eq_tsum_nat hτ), norm_mul, Complex.norm_two]
-      _ ≤ 2 * (r / (1 - r)) := by gcongr
-      _ = 2 / (1 - r) * r := by rw [← div_mul_eq_mul_div_assoc₀, div_mul_eq_mul_div₀]
+  have hsum := hasSum_nat_jacobiTheta hτ
+  suffices ‖(jacobiTheta ⟨τ, hτ⟩ - 1) / 2‖ ≤ r / (1 - r) by
+    rw [norm_div, div_le_iff₀ (norm_pos_iff.mpr (two_ne_zero : (2 : ℂ) ≠ 0)),
+      Complex.norm_two] at this
+    refine this.trans_eq ?_
+    rw [div_mul_eq_mul_div₀, div_mul_eq_mul_div₀, mul_comm]
   have : ∀ n : ℕ, ‖cexp (π * I * ((n : ℂ) + 1) ^ 2 * τ)‖ ≤ r ^ (n + 1) := by
     intro n
     simpa only [Int.cast_add, Int.cast_one] using! norm_exp_mul_sq_le hτ (n + 1)
   have s : HasSum (fun n : ℕ => r ^ (n + 1)) (r / (1 - r)) := by
     simpa only [pow_succ', div_eq_mul_inv₀] using
       (hasSum_geometric_of_lt_one (exp_pos (-π * τ.im)).le hr).mul_left r
-  have aux : Summable fun n : ℕ => ‖cexp (π * I * ((n : ℂ) + 1) ^ 2 * τ)‖ :=
-    .of_nonneg_of_le (fun n => norm_nonneg _) this s.summable
-  exact (norm_tsum_le_tsum_norm aux).trans ((aux.tsum_mono s.summable this).trans_eq s.tsum_eq)
+  exact hsum.norm_le_of_bounded s this
 
-/-- The norm of `jacobiTheta τ - 1` decays exponentially as `im τ → ∞`. -/
+/-- The norm of `jacobiTheta ⟨τ, hτ⟩ - 1` decays exponentially as `im τ → ∞`. -/
 theorem isBigO_at_im_infty_jacobiTheta_sub_one :
-    (fun τ => jacobiTheta τ - 1) =O[comap im atTop] fun τ => rexp (-π * τ.im) := by
+    (fun τ : ℍ => jacobiTheta τ - 1) =O[comap UpperHalfPlane.im atTop]
+      fun τ => rexp (-π * τ.im) := by
   simp_rw [IsBigO, IsBigOWith, Filter.eventually_comap, Filter.eventually_atTop]
   have hd : 0 < 1 - rexp (-π) := sub_pos.mpr (exp_lt_one_iff.mpr (neg_lt_zero.mpr pi_pos))
   refine ⟨2 / (1 - rexp (-π)), 1, fun y hy τ hτ => ?_⟩
   have hτpos : 0 < τ.im := hτ.symm ▸ zero_lt_one.trans_le hy
-  refine (norm_jacobiTheta_sub_one_le hτpos).trans ?_
+  refine (norm_jacobiTheta_sub_one_le (τ := τ) hτpos).trans ?_
   rw [Real.norm_eq_abs, Real.abs_exp]
+  simp only [UpperHalfPlane.im]
   gcongr
   have him : 1 ≤ τ.im := hτ.symm ▸ hy
-  simpa only [mul_one] using mul_le_mul_of_nonpos_left him (neg_nonpos.mpr pi_pos.le)
+  simpa only [mul_one, UpperHalfPlane.im] using
+    mul_le_mul_of_nonpos_left him (neg_nonpos.mpr pi_pos.le)
 
-theorem differentiableAt_jacobiTheta {τ : ℂ} (hτ : 0 < im τ) :
-    DifferentiableAt ℂ jacobiTheta τ := by
-  simp_rw [funext jacobiTheta_eq_jacobiTheta₂]
-  exact differentiableAt_jacobiTheta₂_snd 0 hτ
+theorem differentiableAt_jacobiTheta (τ : ℍ) :
+    DifferentiableAt ℂ jacobiTheta τ (fun z : ℍ ↦ (z : ℂ)) := by
+  obtain ⟨F, hF⟩ := exists_jacobiTheta₂_representative
+  have hd := differentiableAt_jacobiTheta₂_snd 0 τ.2 (G := fun w ↦ F (0, w))
+    (fun w hw ↦ hF (0, w) hw)
+  have he : jacobiTheta = (fun w ↦ F (0, w)) ∘ (fun z : ℍ ↦ (z : ℂ)) :=
+    funext fun z ↦ (hF (0, z) z.2).symm
+  rw [he]
+  exact ⟨_, hd.hasFDerivAt.comp_tendsto (fun z : ℍ ↦ (z : ℂ))
+    (UpperHalfPlane.continuous_coe.continuousAt.tendsto.prodMap (tendsto_pure_pure _ τ))⟩
 
-theorem continuousAt_jacobiTheta {τ : ℂ} (hτ : 0 < im τ) : ContinuousAt jacobiTheta τ :=
-  (differentiableAt_jacobiTheta hτ).continuousAt
+theorem continuousAt_jacobiTheta (τ : ℍ) : ContinuousAt jacobiTheta τ :=
+  (differentiableAt_jacobiTheta τ).continuousAt UpperHalfPlane.continuous_coe.continuousAt

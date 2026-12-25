@@ -206,9 +206,9 @@ theorem eqOn_zero_of_preconnected_of_eventuallyEq_zero_aux [CompleteSpace F] {f 
     ⟨ENNReal.half_pos hp.r_pos.ne', ENNReal.half_le_self, ENNReal.add_halves r⟩
   obtain ⟨y, yu, hxy⟩ : ∃ y ∈ u, edist x y < r / 2 :=
     EMetric.mem_closure_iff.1 xu (r / 2) hpos
-  let q := p.changeOrigin (y - x)
+  have A : (‖y - x‖₊ : ℝ≥0∞) < r / 2 := by rwa [edist_comm, edist_eq_enorm_sub] at hxy
+  let q := p.changeOrigin (y - x) (p.summable_changeOrigin ((A.trans_le hle).trans_le hp.r_le))
   have has_series : HasFPowerSeriesOnBall f q y (r / 2) := by
-    have A : (‖y - x‖₊ : ℝ≥0∞) < r / 2 := by rwa [edist_comm, edist_eq_enorm_sub] at hxy
     have := hp.changeOrigin (A.trans_le hle)
     simp only [add_sub_cancel] at this
     apply this.mono hpos

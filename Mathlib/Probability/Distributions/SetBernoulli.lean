@@ -111,12 +111,10 @@ variable (p) in
   lift u to Finset ι using hu
   calc
     setBer(u, p) {s}
-    _ = ∏' i, ((if i ∈ u ↔ i ∈ s then (toNNReal p : ℝ≥0∞) else 0) +
-          if i ∈ s then 0 else (toNNReal (σ p) : ℝ≥0∞)) := by
-      simp [setBernoulli_apply, Set.image_singleton, Set.indicator, bernoulliMeasure_def]
     _ = ∏ i ∈ u, (if i ∈ s then (toNNReal p : ℝ≥0∞) else (toNNReal (σ p) : ℝ≥0∞)) := by
-      rw [tprod_eq_prod, Finset.prod_congr rfl] <;>
-        simp +contextual [ite_add_ite, mt (@hsu _), ← ENNReal.coe_add]
+      rw [setBernoulli_apply, Set.image_singleton, infinitePi_singleton]
+      rw [tprod_eq_prod (s := u), Finset.prod_congr rfl] <;>
+        simp +contextual [Set.indicator, bernoulliMeasure_def, ite_add_ite, mt (@hsu _)]
     _ = toNNReal p ^ s.ncard * toNNReal (σ p) ^ (↑u \ s).ncard := by
       simp [Finset.prod_ite, ← Set.ncard_coe_finset, Set.ofPred_and,
         Set.inter_eq_right.2 hsu, ← Set.compl_ofPred, Set.sdiff_eq_compl_inter, Set.inter_comm]

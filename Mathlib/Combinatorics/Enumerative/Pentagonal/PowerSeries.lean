@@ -120,6 +120,7 @@ theorem hasSum_pentagonalSeries :
   simpa [monomial_eq_C_mul_X_pow] using (pentagonalSeries R).hasSum_of_monomials_self
 
 theorem pentagonalSeries_eq_tsum [T2Space R] :
+    have := hasSum_pentagonalSeries R
     pentagonalSeries R = ∑' k, (Int.negOnePow k : R⟦X⟧) * X ^ pentagonal k :=
   (hasSum_pentagonalSeries R).tsum_eq.symm
 
@@ -137,6 +138,7 @@ theorem hasSum_pow_pentagonal_sub_pentagonalSeries :
   ring
 
 theorem pentagonalSeries_eq_tsum_pow_pentagonal_sub [T2Space R] :
+    have := hasSum_pow_pentagonal_sub_pentagonalSeries R
     pentagonalSeries R =
       ∑' (k : ℕ), (-1) ^ k * ((X : R⟦X⟧) ^ pentagonal (-k) - X ^ pentagonal (k + 1)) :=
   (hasSum_pow_pentagonal_sub_pentagonalSeries R).tsum_eq.symm
@@ -144,7 +146,10 @@ theorem pentagonalSeries_eq_tsum_pow_pentagonal_sub [T2Space R] :
 /-- See the public version `PowerSeries.WithPiTopology.tprod_one_sub_X_pow` that removes
 `IsTopologicalRing`. -/
 private theorem tprod_one_sub_X_pow' [IsTopologicalRing R] [T2Space R] :
+    have hp : Multipliable (fun n ↦ (1 : R⟦X⟧) - X ^ (n + 1)) := by
+      simpa using Pentagonal.multipliable_one_sub_X_pow R 0
     ∏' n, ((1 : R⟦X⟧) - X ^ (n + 1)) = pentagonalSeries R := by
+  intro hp
   nontriviality R
   rw [pentagonalSeries_eq_tsum_pow_pentagonal_sub]
   refine Pentagonal.tprod_one_sub_pow ?_ ?_ ?_ ?_ ?_
@@ -190,7 +195,9 @@ theorem hasProd_one_sub_X_pow :
   apply tendsto_nhds_of_eventually_eq
   simpa using coeff_prod_one_sub_X_pow_eventually_eq R n
 
-theorem tprod_one_sub_X_pow [T2Space R] : ∏' n, ((1 : R⟦X⟧) - X ^ (n + 1)) = pentagonalSeries R :=
+theorem tprod_one_sub_X_pow [T2Space R] :
+    have := hasProd_one_sub_X_pow R
+    ∏' n, ((1 : R⟦X⟧) - X ^ (n + 1)) = pentagonalSeries R :=
   (hasProd_one_sub_X_pow R).tprod_eq
 
 end WithPiTopology

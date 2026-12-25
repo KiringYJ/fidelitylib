@@ -393,9 +393,8 @@ theorem Integrable.tendsto_ae_condExp (hg : Integrable g μ)
       congr 1
       simpa only [setIntegral_univ] using hint 0 _ (ℱ 0).univ_mem
     | iUnion t ht_disj ht ih =>
-      rw [integral_iUnion (fun n ↦ hle (ht n)) ht_disj hg.integrableOn,
-        integral_iUnion (fun n ↦ hle (ht n)) ht_disj hlimint.integrableOn]
-      exact tsum_congr ih
+      exact (hasSum_integral_iUnion (fun n ↦ hle (ht n)) ht_disj hg.integrableOn).unique
+        ((hasSum_integral_iUnion (fun n ↦ hle (ht n)) ht_disj hlimint.integrableOn).congr_fun ih)
   -- so the limit process is `g` almost everywhere
   have heq : g =ᵐ[μ] ℱ.limitProcess G' μ :=
     ae_eq_of_forall_setIntegral_eq_of_sigmaFinite' hle (fun _ _ _ ↦ hg.integrableOn)

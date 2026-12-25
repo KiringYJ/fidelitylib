@@ -184,6 +184,7 @@ theorem hasSum_eval₂ (hφ : Continuous φ) (ha : HasEval a) (f : PowerSeries R
     exact False.elim (hd ⟨d (), by ext; simp⟩)
 
 theorem eval₂_eq_tsum (hφ : Continuous φ) (ha : HasEval a) (f : PowerSeries R) :
+    have := hasSum_eval₂ hφ ha f
     PowerSeries.eval₂ φ a f =
       ∑' d : ℕ, φ (coeff d f) * a ^ d :=
   (hasSum_eval₂ hφ ha f).tsum_eq.symm
@@ -235,6 +236,7 @@ theorem hasSum_aeval (ha : HasEval a) (f : PowerSeries R) :
   exact hasSum_eval₂ (continuous_algebraMap R S) ha f
 
 theorem aeval_eq_sum (ha : HasEval a) (f : PowerSeries R) :
+    have := hasSum_aeval ha f
     aeval ha f = tsum fun d ↦ coeff d f • a ^ d :=
   (hasSum_aeval ha f).tsum_eq.symm
 

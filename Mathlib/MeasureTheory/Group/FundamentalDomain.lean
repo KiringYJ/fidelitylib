@@ -359,59 +359,60 @@ protected theorem integrableOn_iff (hs : IsFundamentalDomain G s μ) (ht : IsFun
 variable [NormedSpace ℝ E]
 
 @[to_additive]
-theorem integral_eq_tsum_of_ac (h : IsFundamentalDomain G s μ) (hν : ν ≪ μ) (f : α → E)
-    (hf : Integrable f ν) : ∫ x, f x ∂ν = ∑' g : G, ∫ x in g • s, f x ∂ν := by
-  rw [← MeasureTheory.integral_sum_measure, h.sum_restrict_of_ac hν]
-  rw [h.sum_restrict_of_ac hν]
-  exact hf
+theorem hasSum_integral_of_ac [CompleteSpace E] (h : IsFundamentalDomain G s μ) (hν : ν ≪ μ)
+    (f : α → E) (hf : Integrable f ν) :
+    HasSum (fun g : G ↦ ∫ x in g • s, f x ∂ν) (∫ x, f x ∂ν) := by
+  have hi : Integrable f (Measure.sum fun g : G ↦ ν.restrict (g • s)) := by
+    rwa [h.sum_restrict_of_ac hν]
+  have hs := summable_integral_measure hi
+  simpa only [h.sum_restrict_of_ac hν] using hs.hasSum_iff.mpr (integral_sum_measure hi).symm
 
 @[to_additive]
-theorem integral_eq_tsum (h : IsFundamentalDomain G s μ) (f : α → E) (hf : Integrable f μ) :
-    ∫ x, f x ∂μ = ∑' g : G, ∫ x in g • s, f x ∂μ :=
-  integral_eq_tsum_of_ac h (by rfl) f hf
+theorem hasSum_integral [CompleteSpace E] (h : IsFundamentalDomain G s μ)
+    (f : α → E) (hf : Integrable f μ) :
+    HasSum (fun g : G ↦ ∫ x in g • s, f x ∂μ) (∫ x, f x ∂μ) :=
+  h.hasSum_integral_of_ac (by rfl) f hf
 
 @[to_additive]
-theorem integral_eq_tsum' (h : IsFundamentalDomain G s μ) (f : α → E) (hf : Integrable f μ) :
-    ∫ x, f x ∂μ = ∑' g : G, ∫ x in s, f (g⁻¹ • x) ∂μ :=
+theorem hasSum_integral_smul [CompleteSpace E] (h : IsFundamentalDomain G s μ)
+    (f : α → E) (hf : Integrable f μ) :
+    HasSum (fun g : G ↦ ∫ x in s, f (g • x) ∂μ) (∫ x, f x ∂μ) :=
+  (h.hasSum_integral f hf).congr_fun fun g ↦
+    ((measurePreserving_smul g μ).setIntegral_image_emb (measurableEmbedding_const_smul _) _ _).symm
+
+@[to_additive]
+theorem hasSum_integral_inv_smul [CompleteSpace E] (h : IsFundamentalDomain G s μ) (f : α → E)
+    (hf : Integrable f μ) :
+    HasSum (fun g : G ↦ ∫ x in s, f (g⁻¹ • x) ∂μ) (∫ x, f x ∂μ) :=
+  (Equiv.inv G).hasSum_iff.mpr (h.hasSum_integral_smul f hf)
+
+@[to_additive]
+theorem hasSum_setIntegral [CompleteSpace E] (h : IsFundamentalDomain G s μ)
+    {f : α → E} {t : Set α} (hf : IntegrableOn f t μ) :
+    HasSum (fun g : G ↦ ∫ x in t ∩ g • s, f x ∂μ) (∫ x in t, f x ∂μ) := by
+  simpa only [h.restrict_restrict, inter_comm] using
+    h.hasSum_integral_of_ac restrict_le_self.absolutelyContinuous f hf
+
+@[to_additive]
+theorem hasSum_setIntegral_inv_smul [CompleteSpace E] (h : IsFundamentalDomain G s μ)
+    {f : α → E} {t : Set α} (hf : IntegrableOn f t μ) :
+    HasSum (fun g : G ↦ ∫ x in g • t ∩ s, f (g⁻¹ • x) ∂μ) (∫ x in t, f x ∂μ) := by
+  refine ((Equiv.inv G).hasSum_iff.mpr (h.hasSum_setIntegral hf)).congr_fun fun g ↦ ?_
   calc
-    ∫ x, f x ∂μ = ∑' g : G, ∫ x in g • s, f x ∂μ := h.integral_eq_tsum f hf
-    _ = ∑' g : G, ∫ x in g⁻¹ • s, f x ∂μ := ((Equiv.inv G).tsum_eq _).symm
-    _ = ∑' g : G, ∫ x in s, f (g⁻¹ • x) ∂μ := tsum_congr fun g =>
-      (measurePreserving_smul g⁻¹ μ).setIntegral_image_emb (measurableEmbedding_const_smul _) _ _
-
-@[to_additive] lemma integral_eq_tsum'' (h : IsFundamentalDomain G s μ)
-    (f : α → E) (hf : Integrable f μ) : ∫ x, f x ∂μ = ∑' g : G, ∫ x in s, f (g • x) ∂μ :=
-  (integral_eq_tsum' h f hf).trans ((Equiv.inv G).tsum_eq (fun g ↦ ∫ (x : α) in s, f (g • x) ∂μ))
-
-@[to_additive]
-theorem setIntegral_eq_tsum (h : IsFundamentalDomain G s μ) {f : α → E} {t : Set α}
-    (hf : IntegrableOn f t μ) : ∫ x in t, f x ∂μ = ∑' g : G, ∫ x in t ∩ g • s, f x ∂μ :=
-  calc
-    ∫ x in t, f x ∂μ = ∑' g : G, ∫ x in g • s, f x ∂μ.restrict t :=
-      h.integral_eq_tsum_of_ac restrict_le_self.absolutelyContinuous f hf
-    _ = ∑' g : G, ∫ x in t ∩ g • s, f x ∂μ := by
-      simp only [h.restrict_restrict, inter_comm]
-
-@[to_additive]
-theorem setIntegral_eq_tsum' (h : IsFundamentalDomain G s μ) {f : α → E} {t : Set α}
-    (hf : IntegrableOn f t μ) : ∫ x in t, f x ∂μ = ∑' g : G, ∫ x in g • t ∩ s, f (g⁻¹ • x) ∂μ :=
-  calc
-    ∫ x in t, f x ∂μ = ∑' g : G, ∫ x in t ∩ g • s, f x ∂μ := h.setIntegral_eq_tsum hf
-    _ = ∑' g : G, ∫ x in t ∩ g⁻¹ • s, f x ∂μ := ((Equiv.inv G).tsum_eq _).symm
-    _ = ∑' g : G, ∫ x in g⁻¹ • (g • t ∩ s), f x ∂μ := by simp only [smul_set_inter, inv_smul_smul]
-    _ = ∑' g : G, ∫ x in g • t ∩ s, f (g⁻¹ • x) ∂μ :=
-      tsum_congr fun g =>
-        (measurePreserving_smul g⁻¹ μ).setIntegral_image_emb (measurableEmbedding_const_smul _) _ _
+    _ = ∫ x in g⁻¹ • (g • t ∩ s), f x ∂μ :=
+      ((measurePreserving_smul g⁻¹ μ).setIntegral_image_emb (measurableEmbedding_const_smul _)
+        f (g • t ∩ s)).symm
+    _ = _ := by simp only [smul_set_inter, inv_smul_smul, Function.comp_apply, Equiv.inv_apply]
 
 @[to_additive]
 protected theorem setIntegral_eq (hs : IsFundamentalDomain G s μ) (ht : IsFundamentalDomain G t μ)
     {f : α → E} (hf : ∀ (g : G) (x), f (g • x) = f x) : ∫ x in s, f x ∂μ = ∫ x in t, f x ∂μ := by
+  by_cases hE : CompleteSpace E; swap
+  · rw [integral_of_not_completeSpace hE, integral_of_not_completeSpace hE]
   by_cases hfs : IntegrableOn f s μ
   · have hft : IntegrableOn f t μ := by rwa [ht.integrableOn_iff hs hf]
-    calc
-      ∫ x in s, f x ∂μ = ∑' g : G, ∫ x in s ∩ g • t, f x ∂μ := ht.setIntegral_eq_tsum hfs
-      _ = ∑' g : G, ∫ x in g • t ∩ s, f (g⁻¹ • x) ∂μ := by simp only [hf, inter_comm]
-      _ = ∫ x in t, f x ∂μ := (hs.setIntegral_eq_tsum' hft).symm
+    refine (ht.hasSum_setIntegral hfs).unique ?_
+    simpa only [hf, inter_comm] using hs.hasSum_setIntegral_inv_smul hft
   · rw [integral_undef hfs, integral_undef]
     rwa [hs.integrableOn_iff ht hf] at hfs
 

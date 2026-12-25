@@ -469,24 +469,31 @@ theorem enorm_setIntegral_le_lintegral_enorm_transpose :
     ‖∫ᵛ x in s, f x ∂[B; μ]‖ₑ ≤ ∫⁻ x in s, ‖f x‖ₑ ∂(μ.transpose B).variation := by
   grw [enorm_integral_le_lintegral_enorm_transpose, transpose_restrict,variation_restrict_le]
 
+private theorem setIntegral_iUnion_bound {ι : Type*} [Countable ι] {s : ι → Set X}
+    (hm : ∀ i, MeasurableSet (s i)) (hd : Pairwise (Disjoint on s))
+    (hfi : μ.IntegrableOn f (⋃ i, s i)) :
+    ∑' i, ‖B‖ₑ * ∫⁻ x in s i, ‖f x‖ₑ ∂μ.variation < ∞ := by
+  rw [ENNReal.tsum_mul_left, ← lintegral_iUnion hm hd]
+  simp only [VectorMeasure.IntegrableOn, VectorMeasure.Integrable,
+    variation_restrict (MeasurableSet.iUnion hm)] at hfi
+  exact ENNReal.mul_lt_top (by simp) hfi.2
+
+theorem summable_setIntegral_iUnion [CompleteSpace G] {ι : Type*} [Countable ι]
+    {s : ι → Set X} (hm : ∀ i, MeasurableSet (s i)) (hd : Pairwise (Disjoint on s))
+    (hfi : μ.IntegrableOn f (⋃ i, s i)) :
+    Summable (fun i ↦ ∫ᵛ x in s i, f x ∂[B; μ]) := by
+  apply Summable.of_enorm (lt_of_le_of_lt _ (setIntegral_iUnion_bound (B := B) hm hd hfi)).ne
+  gcongr
+  exact enorm_setIntegral_le_lintegral_enorm
+
 private theorem hasSum_setIntegral_iUnion_nat {s : ℕ → Set X}
     (hm : ∀ i, MeasurableSet (s i)) (hd : Pairwise (Disjoint on s))
     (hfi : μ.IntegrableOn f (⋃ i, s i)) :
     HasSum (fun n ↦ ∫ᵛ x in s n, f x ∂[B; μ]) (∫ᵛ x in ⋃ n, s n, f x ∂[B; μ]) := by
   by_cases hG : CompleteSpace G; swap
   · simp [integral_of_not_completeSpace hG]
-  have I : ∑' i, ‖B‖ₑ * ∫⁻ x in s i, ‖f x‖ₑ ∂μ.variation < ∞ := calc
-    ∑' i, ‖B‖ₑ * ∫⁻ x in s i, ‖f x‖ₑ ∂μ.variation
-    _ = ‖B‖ₑ * ∫⁻ x in (⋃ i, s i), ‖f x‖ₑ ∂μ.variation := by
-      rw [ENNReal.tsum_mul_left, lintegral_iUnion hm hd]
-    _ < ∞ := by
-      simp only [VectorMeasure.IntegrableOn, VectorMeasure.Integrable,
-        variation_restrict (MeasurableSet.iUnion hm)] at hfi
-      exact ENNReal.mul_lt_top (by simp) hfi.2
-  have : Summable (fun n ↦ ∫ᵛ x in s n, f x ∂[B; μ]) := by
-    apply Summable.of_enorm (lt_of_le_of_lt _ I).ne
-    gcongr
-    exact enorm_setIntegral_le_lintegral_enorm
+  have I := setIntegral_iUnion_bound (B := B) hm hd hfi
+  have := summable_setIntegral_iUnion (B := B) hm hd hfi
   apply (Summable.hasSum_iff_tendsto_nat this).2
   simp_rw [tendsto_iff_edist_tendsto_0, edist_eq_enorm_sub, enorm_sub_rev]
   apply tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
@@ -530,10 +537,12 @@ theorem hasSum_setIntegral_iUnion {ι : Type*} [Countable ι] {s : ι → Set X}
   apply hasSum_setIntegral_iUnion_nat (fun i ↦ hm _) (fun i j hij ↦ hd (by simp [hij]))
   rwa [e.symm.surjective.iUnion_comp]
 
-theorem integral_iUnion {ι : Type*} [Countable ι] {s : ι → Set X} (hm : ∀ i, MeasurableSet (s i))
+theorem integral_iUnion [CompleteSpace G] {ι : Type*} [Countable ι]
+    {s : ι → Set X} (hm : ∀ i, MeasurableSet (s i))
     (hd : Pairwise (Disjoint on s)) (hfi : μ.IntegrableOn f (⋃ i, s i)) :
-    ∫ᵛ x in ⋃ n, s n, f x ∂[B; μ] = ∑' n, ∫ᵛ x in s n, f x ∂[B; μ] :=
-  (HasSum.tsum_eq (hasSum_setIntegral_iUnion hm hd hfi)).symm
+    ∫ᵛ x in ⋃ n, s n, f x ∂[B; μ] =
+      tsum _ _ (summable_setIntegral_iUnion (B := B) hm hd hfi).hasUniqueSum :=
+  (hasSum_setIntegral_iUnion (B := B) hm hd hfi).tsum_eq.symm
 
 @[simp] theorem setIntegral_toSignedMeasure {μ : Measure X} [IsFiniteMeasure μ]
     {f : X → G} {s : Set X} (hs : MeasurableSet s) :

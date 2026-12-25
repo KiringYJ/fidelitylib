@@ -57,29 +57,32 @@ variable [TopologicalSpace E] [TopologicalSpace F]
 variable [ContinuousAdd E] [ContinuousAdd F]
 variable [ContinuousConstSMul 𝕜 E] [ContinuousConstSMul 𝕜 F]
 
-/-- Given a formal multilinear series `p` and a vector `x`, then `p.sum x` is the sum `Σ pₙ xⁿ`. A
-priori, it only behaves well when `‖x‖ < p.radius`. -/
-protected def sum (p : FormalMultilinearSeries 𝕜 E F) (x : E) : F :=
-  ∑' n : ℕ, p n fun _ => x
+/-- Evaluate a formal multilinear series wherever its diagonal series has a unique sum.
+For a complete normed target, `p.summable hx` supplies convergence on the open ball. -/
+protected def sum (p : FormalMultilinearSeries 𝕜 E F) (x : E)
+    (hx : HasUniqueSum (fun n : ℕ ↦ p n fun _ ↦ x) := by unique_sum) : F :=
+  tsum _ _ hx
 
 theorem sum_mem {S : Type*} {s : S} [SetLike S F] [AddSubmonoidClass S F]
     (h_closed : IsClosed (s : Set F)) (p : FormalMultilinearSeries 𝕜 E F) (x : E)
-    (h : ∀ k, p k (fun _ : Fin k => x) ∈ s) :
-    p.sum x ∈ s :=
-  tsum_mem h_closed h
+    (h : ∀ k, p k (fun _ : Fin k => x) ∈ s)
+    (hx : HasUniqueSum (fun n : ℕ ↦ p n fun _ ↦ x) := by unique_sum) :
+    p.sum x hx ∈ s :=
+  h_closed.mem_of_tendsto hx.hasSum <| .of_forall fun _ ↦ _root_.sum_mem fun i _ ↦ h i
 
 variable {𝕜' : Type} [DivisionSemiring 𝕜'] [Module 𝕜' F] [ContinuousConstSMul 𝕜' F]
   [SMulCommClass 𝕜 𝕜' F]
 
-theorem const_smul_sum_apply [T2Space F] (a : 𝕜') (f : FormalMultilinearSeries 𝕜 E F) (z : E) :
-    a • f.sum z = (a • f).sum z := by
-  unfold FormalMultilinearSeries.sum
-  simp [tsum_const_smul'']
+theorem const_smul_sum_apply [T2Space F] (a : 𝕜') (f : FormalMultilinearSeries 𝕜 E F) (z : E)
+    (hz : Summable fun n ↦ f n fun _ ↦ z) :
+    a • f.sum z hz.hasUniqueSum = (a • f).sum z (hz.const_smul a).hasUniqueSum :=
+  (hz.hasSum.const_smul a).tsum_eq.symm
 
-theorem const_smul_sum [T2Space F] (a : 𝕜') (f : FormalMultilinearSeries 𝕜 E F) :
-    a • f.sum = (a • f).sum := by
-  ext z
-  apply const_smul_sum_apply
+theorem const_smul_sum [T2Space F] (a : 𝕜') (f : FormalMultilinearSeries 𝕜 E F)
+    (hf : ∀ z, Summable fun n ↦ f n fun _ ↦ z) :
+    a • (fun z ↦ f.sum z (hf z).hasUniqueSum) =
+      fun z ↦ (a • f).sum z ((hf z).const_smul a).hasUniqueSum :=
+  funext fun z ↦ const_smul_sum_apply a f z (hf z)
 
 /-- Given a formal multilinear series `p` and a vector `x`, then `p.partialSum n x` is the sum
 `Σ pₖ xᵏ` for `k ∈ {0,..., n-1}`. -/
@@ -130,7 +133,8 @@ theorem le_radius_of_eventually_le (C) (h : ∀ᶠ n in atTop, ‖p n‖ * (r : 
   p.le_radius_of_isBigO <| IsBigO.of_bound C <| h.mono fun n hn => by simpa
 
 theorem le_radius_of_summable_nnnorm (h : Summable fun n => ‖p n‖₊ * r ^ n) : ↑r ≤ p.radius :=
-  p.le_radius_of_bound_nnreal (∑' n, ‖p n‖₊ * r ^ n) fun _ => h.le_tsum' _
+  p.le_radius_of_bound_nnreal (tsum _ _ h.hasUniqueSum) fun n ↦
+    le_hasSum h.hasSum n (fun _ _ ↦ zero_le)
 
 theorem le_radius_of_summable (h : Summable fun n => ‖p n‖ * (r : ℝ) ^ n) : ↑r ≤ p.radius :=
   p.le_radius_of_summable_nnnorm <| by
@@ -488,7 +492,8 @@ theorem radius_unshift (p : FormalMultilinearSeries 𝕜 E (E →L[𝕜] F)) (z 
   rw [← radius_shift, unshift_shift]
 
 protected theorem hasSum [CompleteSpace F] (p : FormalMultilinearSeries 𝕜 E F) {x : E}
-    (hx : x ∈ Metric.eball (0 : E) p.radius) : HasSum (fun n : ℕ => p n fun _ => x) (p.sum x) :=
+    (hx : x ∈ Metric.eball (0 : E) p.radius) :
+    HasSum (fun n : ℕ => p n fun _ => x) (p.sum x (p.summable hx).hasUniqueSum) :=
   (p.summable hx).hasSum
 
 theorem radius_le_radius_continuousLinearMap_comp (p : FormalMultilinearSeries 𝕜 E F)

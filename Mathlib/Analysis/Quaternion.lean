@@ -218,8 +218,10 @@ theorem summable_coe {f : α → ℝ} : (Summable (fun a => (f a : ℍ)) L) ↔ 
       (continuous_algebraMap _ _) continuous_re re_coe
 
 @[norm_cast]
-theorem tsum_coe (f : α → ℝ) : (∑'[L] a, (f a : ℍ)) = ↑(∑'[L] a, f a) :=
-  (Function.LeftInverse.map_tsum f (continuous_algebraMap _ _) continuous_re re_coe).symm
+theorem tsum_coe [L.NeBot] (f : α → ℝ) {hf : HasUniqueSum f L} :
+    tsum (fun a ↦ (f a : ℍ)) L (summable_coe.mpr hf.summable).hasUniqueSum =
+      ↑(∑'[L] a, f a) :=
+  (hasSum_coe.mpr hf.hasSum).tsum_eq
 
 end infinite_sum
 

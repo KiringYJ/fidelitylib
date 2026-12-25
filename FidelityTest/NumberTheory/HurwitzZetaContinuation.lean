@@ -13,6 +13,22 @@ open HurwitzZeta TopologicalSpace MeromorphicSection Set
 
 noncomputable section
 
+-- Zero is outside the theta domain. No sum, even zero, satisfies the defining relation.
+example (z a : ℂ) : ¬ HasSum (fun n : ℤ ↦ jacobiTheta₂_term n z 0) a := by
+  intro h
+  simpa using (summable_jacobiTheta₂_term_iff z 0).mp h.summable
+
+-- The ambient FE pair agrees with the positive kernel and is insensitive to other values.
+example (a : UnitAddCircle) (x : Ioi (0 : ℝ)) :
+    (hurwitzEvenFEPair a).f x = (evenKernel a x x.2 : ℂ) :=
+  hurwitzEvenFEPair_f_pos a x
+
+example (a : UnitAddCircle) (F G : ℝ → ℂ)
+    (hf : EqOn (hurwitzOddFEPair a).f F (Ioi 0))
+    (hg : EqOn (hurwitzOddFEPair a).g G (Ioi 0)) :
+    ((hurwitzOddFEPair a).withFunctions hf hg).Λ₀ = (hurwitzOddFEPair a).Λ₀ :=
+  (hurwitzOddFEPair a).withFunctions_Λ₀ hf hg
+
 private abbrev H := riemannZetaSeriesDomain
 private abbrev plane : Opens ℂ := ⊤
 private abbrev pole : plane := ⟨1, trivial⟩

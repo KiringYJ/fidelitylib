@@ -115,27 +115,68 @@ theorem hasSum_expSeries_of_smul_comm
 variable [Algebra ℚ R] [Module ℚ M]
 variable [T2Space R] [T2Space M]
 
-theorem exp_def_of_smul_comm (x : tsze R M) (hx : MulOpposite.op x.fst • x.snd = x.fst • x.snd) :
-    exp x = inl (exp x.fst) + inr (exp x.fst • x.snd) := by
-  simp_rw [exp_eq_expSeries_sum ℚ, FormalMultilinearSeries.sum]
-  by_cases h : Summable (fun (n : ℕ) => (expSeries ℚ R n) fun _ ↦ fst x)
-  · refine (hasSum_expSeries_of_smul_comm ℚ x hx ?_).tsum_eq
-    exact h.hasSum
-  · rw [tsum_eq_zero_of_not_summable h, zero_smul, inr_zero, inl_zero, zero_add,
-      tsum_eq_zero_of_not_summable]
-    simp_rw [← fst_expSeries] at h
-    refine mt ?_ h
-    exact (Summable.map · (TrivSqZeroExt.fstHom ℚ R M).toLinearMap continuous_fst)
+/-- Convergence on a trivial square-zero extension is equivalent to convergence
+in the first coordinate when the left and right scalar actions agree on the second. -/
+theorem expDefined_iff_of_smul_comm (x : tsze R M)
+    (hx : MulOpposite.op x.fst • x.snd = x.fst • x.snd) :
+    ExpDefined x ↔ ExpDefined x.fst := by
+  rw [expDefined_iff ℚ, expDefined_iff ℚ, ← expSeries_apply_eq', ← expSeries_apply_eq',
+    hasUniqueSum_iff_summable, hasUniqueSum_iff_summable]
+  constructor
+  · intro h
+    simp_rw [← fst_expSeries]
+    exact h.map (TrivSqZeroExt.fstHom ℚ R M).toLinearMap continuous_fst
+  · exact fun h ↦ (hasSum_expSeries_of_smul_comm ℚ x hx h.hasSum).summable
+
+theorem expAt_def_of_smul_comm (x : tsze R M)
+    (hx : MulOpposite.op x.fst • x.snd = x.fst • x.snd) (h : ExpDefined x.fst) :
+    expAt x ((expDefined_iff_of_smul_comm x hx).mpr h) =
+      inl (expAt x.fst h) + inr (expAt x.fst h • x.snd) := by
+  have hs := expAt_hasSum ℚ x.fst h
+  rw [← expSeries_apply_eq'] at hs
+  have ht := hasSum_expSeries_of_smul_comm ℚ x hx hs
+  rw [expSeries_apply_eq'] at ht
+  exact (expAt_hasSum ℚ x ((expDefined_iff_of_smul_comm x hx).mpr h)).unique ht
+
+theorem exp_def_of_smul_comm [HasExp R] [HasExp (tsze R M)] (x : tsze R M)
+    (hx : MulOpposite.op x.fst • x.snd = x.fst • x.snd) :
+    exp x = inl (exp x.fst) + inr (exp x.fst • x.snd) :=
+  expAt_def_of_smul_comm x hx (HasExp.defined x.fst)
 
 @[simp]
-theorem exp_inl (x : R) : exp (inl x : tsze R M) = inl (exp x) := by
-  rw [exp_def_of_smul_comm, snd_inl, fst_inl, smul_zero, inr_zero, add_zero]
-  rw [snd_inl, fst_inl, smul_zero, smul_zero]
+theorem expDefined_inl_iff (x : R) : ExpDefined (inl x : tsze R M) ↔ ExpDefined x :=
+  expDefined_iff_of_smul_comm (inl x : tsze R M) (by simp)
 
 @[simp]
-theorem exp_inr (m : M) : exp (inr m : tsze R M) = 1 + inr m := by
-  rw [exp_def_of_smul_comm, snd_inr, fst_inr, exp_zero, one_smul, inl_one]
-  rw [snd_inr, fst_inr, MulOpposite.op_zero, zero_smul, zero_smul]
+theorem expAt_inl (x : R) (h : ExpDefined x) :
+    expAt (inl x : tsze R M) ((expDefined_inl_iff x).mpr h) = inl (expAt x h) := by
+  simpa only [snd_inl, fst_inl, smul_zero, inr_zero, add_zero] using!
+    expAt_def_of_smul_comm (inl x : tsze R M) (by simp) h
+
+@[simp]
+theorem exp_inl [HasExp R] [HasExp (tsze R M)] (x : R) :
+    exp (inl x : tsze R M) = inl (exp x) :=
+  expAt_inl x (HasExp.defined x)
+
+theorem expDefined_inr (m : M) : ExpDefined (inr m : tsze R M) := by
+  apply (expDefined_iff_of_smul_comm (inr m : tsze R M) (by simp)).mpr
+  rw [fst_inr, expDefined_iff ℚ]
+  exact (FormalMultilinearSeries.hasSum_ofScalars_zero
+    (E := R) (fun n ↦ ((Nat.factorial n : ℚ)⁻¹))).hasUniqueSum
+
+@[simp]
+theorem expAt_inr (m : M) :
+    expAt (inr m : tsze R M) (expDefined_inr m) = 1 + inr m := by
+  have h : HasSum (fun n ↦ expSeries ℚ R n fun _ ↦ (inr m : tsze R M).fst) (1 : R) := by
+    simp_rw [fst_inr, expSeries_apply_zero]
+    exact hasSum_pi_single _ _
+  have ht := hasSum_expSeries_of_smul_comm ℚ (inr m : tsze R M) (by simp) h
+  rw [expSeries_apply_eq', snd_inr, one_smul, inl_one] at ht
+  exact (expAt_hasSum ℚ _ (expDefined_inr m)).unique ht
+
+@[simp]
+theorem exp_inr [HasExp (tsze R M)] (m : M) : exp (inr m : tsze R M) = 1 + inr m :=
+  expAt_inr m
 
 end Ring
 
@@ -146,6 +187,11 @@ variable [CommRing R] [AddCommGroup M] [Algebra ℚ R] [Module ℚ M] [Module R 
   [IsTopologicalRing R] [IsTopologicalAddGroup M] [ContinuousSMul R M] [ContinuousSMul Rᵐᵒᵖ M]
 
 variable [T2Space R] [T2Space M]
+
+instance instHasExp [HasExp R] : HasExp (tsze R M) :=
+  ⟨fun x ↦ (expDefined_iff_of_smul_comm x (op_smul_eq_smul _ _)).mpr (HasExp.defined x.fst)⟩
+
+variable [HasExp R]
 
 theorem exp_def (x : tsze R M) : exp x = inl (exp x.fst) + inr (exp x.fst • x.snd) :=
   exp_def_of_smul_comm x (op_smul_eq_smul _ _)
@@ -158,10 +204,11 @@ theorem fst_exp (x : tsze R M) : fst (exp x) = exp x.fst := by
 theorem snd_exp (x : tsze R M) : snd (exp x) = exp x.fst • x.snd := by
   rw [exp_def, snd_add, snd_inl, snd_inr, zero_add]
 
+omit [HasExp R] in
 /-- Polar form of trivial-square-zero extension. -/
 theorem eq_smul_exp_of_invertible (x : tsze R M) [Invertible x.fst] :
-    x = x.fst • exp (⅟x.fst • inr x.snd) := by
-  rw [← inr_smul, exp_inr, smul_add, ← inl_one, ← inl_smul, ← inr_smul, smul_eq_mul, mul_one,
+    x = x.fst • expAt (inr (⅟x.fst • x.snd) : tsze R M) (expDefined_inr (⅟x.fst • x.snd)) := by
+  rw [expAt_inr, smul_add, ← inl_one, ← inl_smul, ← inr_smul, smul_eq_mul, mul_one,
     smul_smul, mul_invOf_self, one_smul, inl_fst_add_inr_snd_eq]
 
 end CommRing
@@ -178,7 +225,8 @@ variable [T2Space R] [T2Space M]
 /-- More convenient version of `TrivSqZeroExt.eq_smul_exp_of_invertible` for when `R` is a
 field. -/
 theorem eq_smul_exp_of_ne_zero (x : tsze R M) (hx : x.fst ≠ 0) :
-    x = x.fst • exp (x.fst⁻¹ • inr x.snd) :=
+    x = x.fst • expAt (inr (x.fst⁻¹ • x.snd) : tsze R M)
+      (expDefined_inr (x.fst⁻¹ • x.snd)) :=
   letI : Invertible x.fst := invertibleOfNonzero hx
   eq_smul_exp_of_invertible _
 

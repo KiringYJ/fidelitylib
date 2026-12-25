@@ -237,7 +237,7 @@ private theorem exists_subset_restrict_nonpos' (hi₁ : MeasurableSet i) (hi₂ 
   have hmeas : MeasurableSet (⋃ (l : ℕ) (_ : l < k), restrictNonposSeq s i l) :=
     MeasurableSet.iUnion fun _ => MeasurableSet.iUnion fun _ => restrictNonposSeq_measurableSet _
   refine ⟨i \ ⋃ l < k, restrictNonposSeq s i l, hi₁.diff hmeas, Set.sdiff_subset, hk₂, ?_⟩
-  rw [of_sdiff hmeas hi₁, s.of_disjoint_iUnion]
+  rw [of_sdiff hmeas hi₁]
   · have h₁ : ∀ l < k, 0 ≤ s (restrictNonposSeq s i l) := by
       intro l hl
       refine le_of_lt (measure_of_restrictNonposSeq h _ ?_)
@@ -245,10 +245,15 @@ private theorem exists_subset_restrict_nonpos' (hi₁ : MeasurableSet i) (hi₂ 
       exact
         MeasurableSet.iUnion fun _ =>
           MeasurableSet.iUnion fun _ => restrictNonposSeq_measurableSet _
-    suffices 0 ≤ ∑' l : ℕ, s (⋃ _ : l < k, restrictNonposSeq s i l) by
+    suffices 0 ≤ s (⋃ (l : ℕ) (_ : l < k), restrictNonposSeq s i l) by
       rw [sub_neg]
       exact lt_of_lt_of_le hi₂ this
-    refine tsum_nonneg ?_
+    refine of_iUnion_nonneg (fun _ ↦ MeasurableSet.iUnion fun _ ↦
+      restrictNonposSeq_measurableSet _) ?_ ?_
+    · intro a b hab
+      refine Set.disjoint_iUnion_left.mpr fun _ => ?_
+      refine Set.disjoint_iUnion_right.mpr fun _ => ?_
+      exact restrictNonposSeq_disjoint hab
     intro l; by_cases h : l < k
     · convert! h₁ _ h
       ext x
@@ -257,11 +262,6 @@ private theorem exists_subset_restrict_nonpos' (hi₁ : MeasurableSet i) (hi₂ 
     · convert! le_of_eq s.empty.symm
       ext; simp only [exists_prop, Set.mem_empty_iff_false, Set.mem_iUnion, not_and, iff_false]
       exact fun h' => False.elim (h h')
-  · intro; exact MeasurableSet.iUnion fun _ => restrictNonposSeq_measurableSet _
-  · intro a b hab
-    refine Set.disjoint_iUnion_left.mpr fun _ => ?_
-    refine Set.disjoint_iUnion_right.mpr fun _ => ?_
-    exact restrictNonposSeq_disjoint hab
   · apply Set.iUnion_subset
     intro a x
     simp only [and_imp, exists_prop, Set.mem_iUnion]
@@ -283,15 +283,11 @@ theorem exists_subset_restrict_nonpos (hi : s i < 0) :
       · ext l
         simp only [exists_prop, Set.mem_iUnion, and_congr_left_iff]
         exact fun _ => Nat.lt_succ_iff.symm
-  have h₁ : s i = s A + ∑' l, s (restrictNonposSeq s i l) := by
-    rw [hA, ← s.of_disjoint_iUnion, add_comm, of_add_of_sdiff]
-    · exact MeasurableSet.iUnion fun _ => restrictNonposSeq_measurableSet _
-    exacts [hi₁, Set.iUnion_subset fun _ => restrictNonposSeq_subset _, fun _ =>
-      restrictNonposSeq_measurableSet _, restrictNonposSeq_disjoint]
   have h₂ : s A ≤ s i := by
-    rw [h₁]
-    apply le_add_of_nonneg_right
-    exact tsum_nonneg fun n => le_of_lt (measure_of_restrictNonposSeq h _ (hn n))
+    rw [hA, of_sdiff (MeasurableSet.iUnion fun _ ↦ restrictNonposSeq_measurableSet _) hi₁
+      (Set.iUnion_subset fun _ ↦ restrictNonposSeq_subset _)]
+    exact sub_le_self _ (of_iUnion_nonneg (fun _ ↦ restrictNonposSeq_measurableSet _)
+      restrictNonposSeq_disjoint fun n ↦ (measure_of_restrictNonposSeq h _ (hn n)).le)
   have h₃' : Summable fun n => 1 / ((bdd n : ℝ) + 1) := by
     have : Summable fun l => s (restrictNonposSeq s i l) :=
       HasSum.summable

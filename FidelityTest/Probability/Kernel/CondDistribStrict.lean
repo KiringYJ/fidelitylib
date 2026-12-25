@@ -161,9 +161,25 @@ example [IsFiniteMeasure μ] (hm : m ≤ mα) {s : Set α} (hs : NullMeasurableS
 -- null-measurable sets.
 example [IsFiniteMeasure μ] (hm : m ≤ mα) {ι : Type*} [Countable ι] {s : ι → Set α}
     {g : ι → α → ℝ} (hg : ∀ i, IsCondExp m μ ((s i).indicator fun _ ↦ 1) (g i))
-    (hs : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (Function.onFun Disjoint s)) :
-    IsCondExp m μ ((⋃ i, s i).indicator fun _ ↦ 1) fun a ↦ ∑' i, g i a :=
-  IsCondExp.indicator_iUnion hm hg hs hd (integrable_const (1 : ℝ)).integrableOn
+    (hs : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (Function.onFun Disjoint s))
+    {u : α → ℝ} (hu : IsCondExp m μ ((⋃ i, s i).indicator fun _ ↦ 1) u) :
+    ∀ᵐ a ∂μ, HasSum (fun i ↦ g i a) (u a) :=
+  IsCondExp.indicator_iUnion hm hg hs hd (integrable_const (1 : ℝ)).integrableOn hu
+
+-- Every term is a version of zero. At the null point y the series is 1 + 1 + ⋯.
+example [MeasurableSingletonClass α] {x y : α} (hxy : x ≠ y) :
+    let g : ℕ → α → ℝ := fun _ ↦ ({y} : Set α).indicator (fun _ ↦ 1)
+    (∀ᵐ a ∂Measure.dirac x, HasSum (fun i ↦ g i a) 0) ∧ ¬ Summable (fun i ↦ g i y) := by
+  intro g
+  have hg (i : ℕ) : IsCondExp mα (Measure.dirac x)
+      ((∅ : Set α).indicator fun _ ↦ (1 : ℝ)) (g i) := by
+    refine isCondExp_indicator_empty.congr_right ?_
+    simp [Filter.EventuallyEq, ae_dirac_eq, g, hxy]
+  refine ⟨IsCondExp.indicator_iUnion le_rfl hg (fun _ ↦ .empty) (by simp [Pairwise])
+    (integrable_const (1 : ℝ)).integrableOn (u := 0) ?_, ?_⟩
+  · simpa using (isCondExp_indicator_empty (m := mα) (μ := Measure.dirac x)
+      (f := fun _ ↦ (1 : ℝ)))
+  · simp [g, summable_const_iff]
 
 -- Almost everywhere equal sets have the same conditional probability, for every measure.
 example {s t : Set α} (h : s =ᵐ[μ] t) (hs : HasUniqueCondExp m μ (s.indicator fun _ ↦ (1 : ℝ)))
