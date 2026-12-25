@@ -9,6 +9,7 @@ public import Mathlib.Probability.BrownianMotion.GaussianProjectiveFamily
 public import Mathlib.Probability.Distributions.Gaussian.IsGaussianProcess.Def
 public import Mathlib.Probability.Independence.Process.HasIndepIncrements.Basic
 
+import Mathlib.Probability.Distributions.Gaussian.Fernique
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Independence
 import Mathlib.Probability.Distributions.Gaussian.IsGaussianProcess.Basic
@@ -148,7 +149,7 @@ theorem IsGaussianProcess.isPreBrownianReal_of_covariance (h1 : IsGaussianProces
         have := (h1.hasGaussianLaw I).isGaussian_map
         apply IsGaussian.ext
         · rw [integral_map, integral_map, integral_map]
-          · rw [ContinuousLinearEquiv.integral_comp_id_comm,
+          · rw [ContinuousLinearEquiv.integral_comp_id_comm IsGaussian.integrable_id,
               ContinuousLinearEquiv.integral_comp_comm]
             simp only [PiLp.continuousLinearEquiv_symm_apply, integral_id_projectiveFamily,
               WithLp.toLp_zero, WithLp.toLp_eq_zero]

@@ -140,7 +140,8 @@ instance isGaussian_projectiveFamily (I : Finset ℝ≥0) :
 lemma integral_id_projectiveFamily (I : Finset ℝ≥0) :
     ∫ x, x ∂(projectiveFamily I) = 0 := by
   rw [integral_projectiveFamily, ← PiLp.coe_continuousLinearEquiv 2 ℝ,
-    ContinuousLinearEquiv.integral_comp_id_comm, integral_id_multivariateGaussian, map_zero]
+    ContinuousLinearEquiv.integral_comp_id_comm IsGaussian.integrable_id,
+    integral_id_multivariateGaussian, map_zero]
 
 @[simp]
 lemma integral_eval_projectiveFamily (I : Finset ℝ≥0) (s : I) :

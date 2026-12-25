@@ -589,19 +589,16 @@ variable {𝕜 E F : Type*} [RCLike 𝕜] [NormedAddCommGroup E] [NormedAddCommG
     [NormedSpace 𝕜 E] [NormedSpace ℝ E] [NormedSpace 𝕜 F] [NormedSpace ℝ F] [CompleteSpace E]
     [CompleteSpace F] [SigmaAlgebra E] {μ : Measure E}
 
-lemma integral_comp_id_comm (L : E ≃L[𝕜] F) :
-    ∫ x, L x ∂μ = L (∫ x, x ∂μ) := by
-  by_cases h : Integrable (fun x ↦ x) μ
-  · exact ContinuousLinearMap.integral_comp_id_comm h L.toContinuousLinearMap
-  have : ¬ Integrable L μ := mt L.integrable_comp_iff.1 h
-  simp_all [integral_undef]
+lemma integral_comp_id_comm (h : Integrable id μ) (L : E ≃L[𝕜] F) :
+    ∫ x, L x ∂μ = L (∫ x, x ∂μ) :=
+  ContinuousLinearMap.integral_comp_id_comm h L.toContinuousLinearMap
 
 variable [BorelSpace E] [SigmaAlgebra F] [BorelSpace F]
 
-lemma integral_id_map (L : E ≃L[𝕜] F) :
+lemma integral_id_map (h : Integrable id μ) (L : E ≃L[𝕜] F) :
     ∫ x, x ∂(μ.map L) = L (∫ x, x ∂μ) := by
   change ∫ x, x ∂(μ.map (L.toHomeomorph.toMeasurableEquiv : E → F)) = _
   rw [integral_map_equiv]
-  simpa using L.integral_comp_id_comm
+  simpa using L.integral_comp_id_comm h
 
 end ContinuousLinearEquiv
