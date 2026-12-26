@@ -6,6 +6,7 @@ Authors: Etienne Marion
 module
 
 public import Mathlib.Probability.Process.Filtration
+import Mathlib.MeasureTheory.Constructions.Polish.StronglyMeasurable
 
 /-!
 # Factorization of a map from measurability

@@ -43,8 +43,6 @@ lemma IsCondLExp.toReal (hm : m ≤ m𝓧) {f G : 𝓧 → ℝ≥0∞} (h : IsCo
     IsCondExp m μ (fun x ↦ (f x).toReal) fun x ↦ (G x).toReal := by
   obtain ⟨G', hG'm, hGG', -⟩ := h.exists_measurable
   have hG_meas : AEMeasurable G μ := h.aemeasurable' hm
-  have hG_lt : ∀ᵐ x ∂μ, G x < ∞ := h.ae_lt_top hm hf
-  have hf_lt : ∀ᵐ x ∂μ, f x < ∞ := ae_lt_top' hf_meas hf
   have h_fin (s : Set 𝓧) (hs : s ∈ m) : ∫⁻ x in s, G x ∂μ ≠ ∞ := by
     rw [h.setLIntegral_eq s hs]
     exact ((setLIntegral_le_lintegral _ _).trans_lt hf.lt_top).ne
@@ -52,8 +50,9 @@ lemma IsCondLExp.toReal (hm : m ≤ m𝓧) {f G : 𝓧 → ℝ≥0∞} (h : IsCo
     hGG'.fun_comp ENNReal.toReal⟩, fun s hs _ ↦ ?_, fun s hs _ ↦ ?_⟩
   · exact integrable_toReal_of_lintegral_ne_top hG_meas.restrict (h_fin s hs)
   · apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
-    rw [integral_toReal hG_meas.restrict (ae_restrict_of_ae hG_lt),
-      integral_toReal hf_meas.restrict (ae_restrict_of_ae hf_lt), h.setLIntegral_eq s hs]
+    rw [integral_toReal hG_meas.restrict (h_fin s hs),
+      integral_toReal hf_meas.restrict ((setLIntegral_le_lintegral _ _).trans_lt hf.lt_top).ne,
+      h.setLIntegral_eq s hs]
 
 /-- For a nonnegative integrable function `f`, the extended nonnegative real of a conditional
 expectation of `f` given a sub-σ-algebra is a conditional (Lebesgue) expectation of the extended

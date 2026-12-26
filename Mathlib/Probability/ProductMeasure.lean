@@ -5,6 +5,7 @@ Authors: Etienne Marion
 -/
 module
 
+public import Mathlib.MeasureTheory.Integral.Marginal
 public import Mathlib.Probability.Kernel.Composition.MeasureComp
 public import Mathlib.Probability.Kernel.IonescuTulcea.Traj
 
@@ -706,13 +707,23 @@ end Measure
 
 section Integral
 
+theorem hasBochnerIntegral_restrict_infinitePi_iff {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] {s : Finset ι} {f : (Π i : s, X i) → E} {v : E}
+    (hf : AEStronglyMeasurable f (Measure.pi (fun i : s ↦ μ i))) :
+    HasBochnerIntegral (f ∘ s.restrict) v (infinitePi μ) ↔
+      HasBochnerIntegral f v (Measure.pi (fun i : s ↦ μ i)) := by
+  rw [← infinitePi_map_restrict μ] at hf ⊢
+  exact (hasBochnerIntegral_map_iff (measurable_restrict _).aemeasurable hf).symm
+
 theorem integral_restrict_infinitePi {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     {s : Finset ι} {f : (Π i : s, X i) → E}
-    (hf : AEStronglyMeasurable f (Measure.pi (fun i : s ↦ μ i))) :
-    ∫ y, f (s.restrict y) ∂infinitePi μ = ∫ y, f y ∂Measure.pi (fun i : s ↦ μ i) := by
-  rw [← integral_map, infinitePi_map_restrict]
-  · fun_prop
-  · rwa [infinitePi_map_restrict]
+    (hf : BochnerIntegralExists f (Measure.pi (fun i : s ↦ μ i))) :
+    integral (infinitePi μ) (f ∘ s.restrict)
+        ((hasBochnerIntegral_restrict_infinitePi_iff μ hf.integrable.1).mpr
+          hf.choose_spec).bochnerIntegralExists =
+      integral (Measure.pi (fun i : s ↦ μ i)) f hf :=
+  ((hasBochnerIntegral_restrict_infinitePi_iff μ hf.integrable.1).mpr
+    (hasBochnerIntegral_integral hf)).integral_eq
 
 theorem lintegral_restrict_infinitePi {s : Finset ι}
     {f : (Π i : s, X i) → ℝ≥0∞} (hf : Measurable f) :
@@ -721,17 +732,32 @@ theorem lintegral_restrict_infinitePi {s : Finset ι}
 
 open Filtration
 
-theorem integral_infinitePi_of_piFinset [DecidableEq ι] {E : Type*} [NormedAddCommGroup E]
-    [NormedSpace ℝ E] {s : Finset ι} {f : (Π i, X i) → E}
+theorem hasBochnerIntegral_infinitePi_of_piFinset_iff [DecidableEq ι] {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] {s : Finset ι} {f : (Π i, X i) → E} {v : E}
     (mf : StronglyMeasurable[piFinset s] f) (x : Π i, X i) :
-    ∫ y, f y ∂infinitePi μ =
-    ∫ y, f (Function.updateFinset x s y) ∂Measure.pi (fun i : s ↦ μ i) := by
+    HasBochnerIntegral f v (infinitePi μ) ↔
+      HasBochnerIntegral (fun y ↦ f (Function.updateFinset x s y)) v
+        (Measure.pi fun i : s ↦ μ i) := by
   let g : (Π i : s, X i) → E := fun y ↦ f (Function.updateFinset x _ y)
   have this y : g (s.restrict y) = f y :=
     mf.dependsOn_of_piFinset fun i hi ↦ by simp_all [Function.updateFinset]
-  rw [← integral_congr_ae <| ae_of_all _ this, integral_restrict_infinitePi]
-  exact mf.comp_measurable (measurable_updateFinset.mono le_rfl (piFinset.le s))
-    |>.aestronglyMeasurable
+  have he : g ∘ s.restrict = f := funext this
+  have hg : StronglyMeasurable g :=
+    mf.comp_measurable (measurable_updateFinset.mono le_rfl (piFinset.le s))
+  have h := hasBochnerIntegral_restrict_infinitePi_iff μ (v := v) hg.aestronglyMeasurable
+  rw [he] at h
+  exact h
+
+theorem integral_infinitePi_of_piFinset [DecidableEq ι] {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] {s : Finset ι} {f : (Π i, X i) → E}
+    (mf : StronglyMeasurable[piFinset s] f) (x : Π i, X i)
+    (hf : BochnerIntegralExists f (infinitePi μ)) :
+    integral (infinitePi μ) f hf =
+      integral (Measure.pi fun i : s ↦ μ i) (fun y ↦ f (Function.updateFinset x s y))
+        ((hasBochnerIntegral_infinitePi_of_piFinset_iff μ mf x).mp
+          hf.choose_spec).bochnerIntegralExists :=
+  ((hasBochnerIntegral_infinitePi_of_piFinset_iff μ mf x).mp
+    (hasBochnerIntegral_integral hf)).integral_eq.symm
 
 theorem lintegral_infinitePi_of_piFinset [DecidableEq ι] {s : Finset ι}
     {f : (Π i, X i) → ℝ≥0∞} (mf : Measurable[piFinset s] f)

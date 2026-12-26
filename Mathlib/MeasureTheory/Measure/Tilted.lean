@@ -5,6 +5,8 @@ Authors: Rémy Degenne
 -/
 module
 
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 public import Mathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 
 /-!
@@ -35,40 +37,62 @@ namespace MeasureTheory
 
 variable {α : Type*} {mα : SigmaAlgebra α} {μ : Measure α} {f : α → ℝ}
 
-/-- The exponential tilt of a measure by a function whose exponential has a finite,
-positive integral. -/
+/-- The exponential has a finite, nonzero normalizer. -/
+structure ExponentialTiltExists (f : α → ℝ) (μ : Measure α) : Prop where
+  integrable : Integrable (fun x ↦ exp (f x)) μ
+  isUnit : IsUnit (integral μ (fun x ↦ exp (f x)) integrable.bochnerIntegralExists)
+
+namespace ExponentialTiltExists
+
+theorem pos (h : ExponentialTiltExists f μ) :
+    0 < integral μ (fun x ↦ exp (f x)) h.integrable.bochnerIntegralExists :=
+  lt_of_le_of_ne (integral_nonneg (fun _ ↦ (exp_pos _).le)
+    h.integrable.bochnerIntegralExists) h.isUnit.ne_zero.symm
+
+theorem ne_zero (h : ExponentialTiltExists f μ) : μ ≠ 0 := by
+  rintro rfl
+  exact h.isUnit.ne_zero (integral_zero_measure _)
+
+theorem of_integrable (hμ : μ ≠ 0) (hf : Integrable (fun x ↦ exp (f x)) μ) :
+    ExponentialTiltExists f μ := by
+  have : NeZero μ := ⟨hμ⟩
+  exact ⟨hf, (integral_exp_pos hf).ne'.isUnit⟩
+
+theorem const (μ : Measure α) [IsFiniteMeasure μ] [NeZero μ] (c : ℝ) :
+    ExponentialTiltExists (fun _ ↦ c) μ := of_integrable (NeZero.ne _) (integrable_const _)
+
+end ExponentialTiltExists
+
+theorem exponentialTiltExists_iff :
+    ExponentialTiltExists f μ ↔ μ ≠ 0 ∧ Integrable (fun x ↦ exp (f x)) μ :=
+  ⟨fun h ↦ ⟨h.ne_zero, h.integrable⟩, fun h ↦ .of_integrable h.1 h.2⟩
+
+/-- Exponential tilting by a function with a finite, positive normalizer. -/
 noncomputable def Measure.tilted (μ : Measure α) (f : α → ℝ)
-    (h : IsUnit (∫ x, exp (f x) ∂μ) := by checked_unit) : Measure α :=
-  μ.withDensity (fun x ↦ ENNReal.ofReal (Checked.div (exp (f x)) (∫ y, exp (f y) ∂μ) h))
+    (h : ExponentialTiltExists f μ := by assumption) : Measure α :=
+  μ.withDensity fun x ↦ ENNReal.ofReal (Checked.div (exp (f x))
+    (integral μ (fun y ↦ exp (f y)) h.integrable.bochnerIntegralExists) h.isUnit)
 
-/-- The exponential normalizer is invertible exactly when the base measure is nonzero and
-exponentiation gives an integrable function. -/
-lemma isUnit_tilted_normalizer_iff :
-    IsUnit (∫ x, exp (f x) ∂μ) ↔ μ ≠ 0 ∧ Integrable (fun x ↦ exp (f x)) μ := by
-  constructor
-  · intro h
-    refine ⟨?_, Integrable.of_integral_ne_zero h.ne_zero⟩
-    rintro rfl
-    exact h.ne_zero (by simp)
-  · rintro ⟨hμ, hf⟩
-    have : NeZero μ := ⟨hμ⟩
-    exact (integral_exp_pos hf).ne'.isUnit
-
-lemma isUnit_tilted_normalizer_const (μ : Measure α) [IsFiniteMeasure μ] [NeZero μ] (c : ℝ) :
-    IsUnit (∫ _x, exp c ∂μ) :=
-  isUnit_tilted_normalizer_iff.2 ⟨NeZero.ne _, integrable_const _⟩
-
-/-- A defined exponential tilt has a positive normalizer. -/
-lemma tilted_normalizer_pos {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    0 < ∫ x, exp (f x) ∂μ :=
-  lt_of_le_of_ne (integral_nonneg fun _ ↦ (exp_pos _).le) h.ne_zero.symm
+/-- An exponential tilt only depends on the a.e. class of the exponent. -/
+lemma tilted_congr {g : α → ℝ} (hfg : f =ᵐ[μ] g)
+    {hf : ExponentialTiltExists f μ} {hg : ExponentialTiltExists g μ} :
+    μ.tilted f hf = μ.tilted g hg := by
+  have he := integral_congr_ae (hfg.fun_comp exp) hf.integrable.bochnerIntegralExists
+  simp only [Function.comp_def] at he
+  apply withDensity_congr_ae
+  filter_upwards [hfg] with x hx
+  apply congrArg ENNReal.ofReal
+  apply eq_div_iff_mul_eq.mpr
+  rw [← he, div_mul_cancel₀, hx]
 
 @[simp]
-lemma tilted_const' (μ : Measure α) (c : ℝ) {h : IsUnit (∫ _x, exp c ∂μ)} :
-    μ.tilted (fun _ ↦ c) = (μ Set.univ)⁻¹ • μ := by
+lemma tilted_const' (μ : Measure α) (c : ℝ) {h : ExponentialTiltExists (fun _ ↦ c) μ} :
+    μ.tilted (fun _ ↦ c) h = (μ Set.univ)⁻¹ • μ := by
+  have : IsFiniteMeasure μ := (integrable_const_iff_isFiniteMeasure (exp_pos c).ne').mp h.integrable
+  have hu := h.isUnit
   have hm : μ.real Set.univ ≠ 0 := by
     intro hz
-    apply h.ne_zero
+    apply hu.ne_zero
     simp [integral_const, hz]
   have hμ : μ Set.univ ≠ 0 := fun hz ↦ hm (by simp [Measure.real, hz])
   have hExp : exp c ≠ 0 := (exp_pos c).ne'
@@ -82,94 +106,96 @@ lemma tilted_const' (μ : Measure α) (c : ℝ) {h : IsUnit (∫ _x, exp c ∂μ
   rw [← ENNReal.toReal_inv (ha := hm.isUnit), ENNReal.ofReal_toReal (ENNReal.inv_ne_top.mpr hμ)]
 
 lemma tilted_const (μ : Measure α) [IsProbabilityMeasure μ] (c : ℝ) :
-    μ.tilted (fun _ ↦ c) (isUnit_tilted_normalizer_const μ c) = μ := by simp
+    μ.tilted (fun _ ↦ c) (.const μ c) = μ := by simp
 
 @[simp]
-lemma tilted_zero' (μ : Measure α) {h : IsUnit (∫ x, exp ((0 : α → ℝ) x) ∂μ)} :
-    μ.tilted 0 = (μ Set.univ)⁻¹ • μ := tilted_const' μ 0
+lemma tilted_zero' (μ : Measure α) {h : ExponentialTiltExists (0 : α → ℝ) μ} :
+    μ.tilted 0 h = (μ Set.univ)⁻¹ • μ := tilted_const' μ 0
 
 lemma tilted_zero (μ : Measure α) [IsProbabilityMeasure μ] :
-    μ.tilted 0 (isUnit_tilted_normalizer_const μ 0) = μ := tilted_const μ 0
+    μ.tilted 0 (.const μ 0) = μ := tilted_const μ 0
 
-lemma tilted_congr {g : α → ℝ} (hfg : f =ᵐ[μ] g)
-    {hf : IsUnit (∫ x, exp (f x) ∂μ)} {hg : IsUnit (∫ x, exp (g x) ∂μ)} :
-    μ.tilted f hf = μ.tilted g hg := by
-  have h_int_eq : ∫ x, exp (f x) ∂μ = ∫ x, exp (g x) ∂μ :=
-    integral_congr_ae (hfg.fun_comp exp)
-  apply withDensity_congr_ae
-  filter_upwards [hfg] with x hx
-  apply congrArg ENNReal.ofReal
-  apply eq_div_iff_mul_eq.mpr
-  rw [← h_int_eq, div_mul_cancel₀, hx]
+/-- The positive density of the exponential tilt. -/
+noncomputable def tiltedDensity (h : ExponentialTiltExists f μ) (x : α) : ℝ :=
+  Checked.div (exp (f x)) (integral μ _ h.integrable.bochnerIntegralExists) h.isUnit
+
+theorem tiltedDensity_pos (h : ExponentialTiltExists f μ) (x : α) : 0 < tiltedDensity h x :=
+  div_pos (exp_pos _) h.pos
+
+theorem integrable_tiltedDensity (h : ExponentialTiltExists f μ) :
+    Integrable (tiltedDensity h) μ :=
+  h.integrable.div_const _ (hc := h.isUnit)
 
 lemma tilted_eq_withDensity_nnreal (μ : Measure α) (f : α → ℝ)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    μ.tilted f = μ.withDensity (fun x ↦ ((↑) : ℝ≥0 → ℝ≥0∞)
-      (.mk (exp (f x) / ∫ y, exp (f y) ∂μ) (div_nonneg (exp_pos _).le
-        (tilted_normalizer_pos (h := h)).le))) := by
-  rw [Measure.tilted]
-  congr with x
-  rw [ENNReal.ofReal_eq_coe_nnreal]
+    {h : ExponentialTiltExists f μ} :
+    μ.tilted f h = μ.withDensity (fun x ↦ ((↑) : ℝ≥0 → ℝ≥0∞)
+      ⟨tiltedDensity h x, (tiltedDensity_pos h x).le⟩) := by
+  apply withDensity_congr_ae
+  exact ae_of_all _ fun x ↦ ENNReal.ofReal_eq_coe_nnreal (tiltedDensity_pos h x).le
 
 lemma tilted_apply' (μ : Measure α) (f : α → ℝ) {s : Set α} (hs : MeasurableSet s)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    μ.tilted f h s = ∫⁻ a in s, ENNReal.ofReal (exp (f a) / ∫ x, exp (f x) ∂μ) ∂μ :=
+    {h : ExponentialTiltExists f μ} :
+    μ.tilted f h s = ∫⁻ a in s, ENNReal.ofReal (tiltedDensity h a) ∂μ :=
   withDensity_apply _ hs
 
 lemma tilted_apply (μ : Measure α) [SFinite μ] (f : α → ℝ) (s : Set α)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    μ.tilted f h s = ∫⁻ a in s, ENNReal.ofReal (exp (f a) / ∫ x, exp (f x) ∂μ) ∂μ :=
+    {h : ExponentialTiltExists f μ} :
+    μ.tilted f h s = ∫⁻ a in s, ENNReal.ofReal (tiltedDensity h a) ∂μ :=
   withDensity_apply' _ s
 
 lemma tilted_apply_eq_ofReal_integral' {s : Set α} (f : α → ℝ) (hs : MeasurableSet s)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    μ.tilted f h s = ENNReal.ofReal (∫ a in s, exp (f a) / ∫ x, exp (f x) ∂μ ∂μ) := by
-  rw [tilted_apply' _ _ hs, ← ofReal_integral_eq_lintegral_ofReal]
-  · exact (Integrable.of_integral_ne_zero h.ne_zero).integrableOn.div_const _
-  · exact ae_of_all _ (fun _ ↦ div_nonneg (exp_pos _).le (tilted_normalizer_pos (h := h)).le)
+    {h : ExponentialTiltExists f μ} :
+    μ.tilted f h s = ENNReal.ofReal (integral (μ.restrict s) (tiltedDensity h)
+      (integrable_tiltedDensity h).integrableOn.bochnerIntegralExists) := by
+  rw [tilted_apply' _ _ hs]
+  exact (ofReal_integral_eq_lintegral_ofReal (integrable_tiltedDensity h).integrableOn
+    (ae_of_all _ fun x ↦ (tiltedDensity_pos h x).le)).symm
 
 lemma tilted_apply_eq_ofReal_integral [SFinite μ] (f : α → ℝ) (s : Set α)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    μ.tilted f h s = ENNReal.ofReal (∫ a in s, exp (f a) / ∫ x, exp (f x) ∂μ ∂μ) := by
-  rw [tilted_apply _ _, ← ofReal_integral_eq_lintegral_ofReal]
-  · exact (Integrable.of_integral_ne_zero h.ne_zero).integrableOn.div_const _
-  · exact ae_of_all _ (fun _ ↦ div_nonneg (exp_pos _).le (tilted_normalizer_pos (h := h)).le)
+    {h : ExponentialTiltExists f μ} :
+    μ.tilted f h s = ENNReal.ofReal (integral (μ.restrict s) (tiltedDensity h)
+      (integrable_tiltedDensity h).integrableOn.bochnerIntegralExists) := by
+  rw [tilted_apply _ _ s]
+  exact (ofReal_integral_eq_lintegral_ofReal (integrable_tiltedDensity h).integrableOn
+    (ae_of_all _ fun x ↦ (tiltedDensity_pos h x).le)).symm
 
-instance isProbabilityMeasure_tilted {h : IsUnit (∫ x, exp (f x) ∂μ)} :
+instance isProbabilityMeasure_tilted {h : ExponentialTiltExists f μ} :
     IsProbabilityMeasure (μ.tilted f h) where
   measure_univ := by
-    rw [tilted_apply_eq_ofReal_integral' f MeasurableSet.univ, setIntegral_univ,
-      integral_div, div_self, ENNReal.ofReal_one]
-
-private lemma aemeasurable_tilted_density {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    AEMeasurable (fun x ↦ exp (f x) / ∫ y, exp (f y) ∂μ) μ := by
-  have hf := (Integrable.of_integral_ne_zero h.ne_zero).aemeasurable
-  simpa only [div_eq_mul_inv₀] using hf.mul_const (∫ y, exp (f y) ∂μ)⁻¹
+    have he := integral_div _ (fun x ↦ exp (f x)) (hr := h.isUnit)
+      h.integrable.bochnerIntegralExists
+    rw [div_self] at he
+    rw [tilted_apply' _ _ MeasurableSet.univ, setLIntegral_univ,
+      ← ofReal_integral_eq_lintegral_ofReal (integrable_tiltedDensity h)
+        (ae_of_all _ fun x ↦ (tiltedDensity_pos h x).le), ← ENNReal.ofReal_one]
+    exact congrArg ENNReal.ofReal he
 
 section lintegral
 
 lemma setLIntegral_tilted' (f : α → ℝ) (g : α → ℝ≥0∞) {s : Set α} (hs : MeasurableSet s)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    ∫⁻ x in s, g x ∂(μ.tilted f)
-      = ∫⁻ x in s, ENNReal.ofReal (exp (f x) / ∫ y, exp (f y) ∂μ) * g x ∂μ := by
-  rw [Measure.tilted, setLIntegral_withDensity_eq_setLIntegral_mul_non_measurable₀]
+    {h : ExponentialTiltExists f μ} :
+    ∫⁻ x in s, g x ∂(μ.tilted f h)
+      = ∫⁻ x in s, ENNReal.ofReal (tiltedDensity h x) * g x ∂μ := by
+  change ∫⁻ x in s, g x ∂(μ.withDensity fun x ↦ ENNReal.ofReal (tiltedDensity h x)) = _
+  rw [setLIntegral_withDensity_eq_setLIntegral_mul_non_measurable₀]
   · simp only [Pi.mul_apply]
-  · exact (aemeasurable_tilted_density (h := h)).ennreal_ofReal.restrict
+  · exact ((integrable_tiltedDensity h).aemeasurable).ennreal_ofReal.restrict
   · exact hs
   · exact ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top
 
 lemma setLIntegral_tilted [SFinite μ] (f : α → ℝ) (g : α → ℝ≥0∞) (s : Set α)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    ∫⁻ x in s, g x ∂(μ.tilted f)
-      = ∫⁻ x in s, ENNReal.ofReal (exp (f x) / ∫ y, exp (f y) ∂μ) * g x ∂μ := by
-  rw [Measure.tilted, setLIntegral_withDensity_eq_setLIntegral_mul_non_measurable₀']
+    {h : ExponentialTiltExists f μ} :
+    ∫⁻ x in s, g x ∂(μ.tilted f h)
+      = ∫⁻ x in s, ENNReal.ofReal (tiltedDensity h x) * g x ∂μ := by
+  change ∫⁻ x in s, g x ∂(μ.withDensity fun x ↦ ENNReal.ofReal (tiltedDensity h x)) = _
+  rw [setLIntegral_withDensity_eq_setLIntegral_mul_non_measurable₀']
   · simp only [Pi.mul_apply]
-  · exact (aemeasurable_tilted_density (h := h)).ennreal_ofReal.restrict
+  · exact ((integrable_tiltedDensity h).aemeasurable).ennreal_ofReal.restrict
   · exact ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top
 
-lemma lintegral_tilted (f : α → ℝ) (g : α → ℝ≥0∞) {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    ∫⁻ x, g x ∂(μ.tilted f)
-      = ∫⁻ x, ENNReal.ofReal (exp (f x) / ∫ y, exp (f y) ∂μ) * g x ∂μ := by
+lemma lintegral_tilted (f : α → ℝ) (g : α → ℝ≥0∞) {h : ExponentialTiltExists f μ} :
+    ∫⁻ x, g x ∂(μ.tilted f h)
+      = ∫⁻ x, ENNReal.ofReal (tiltedDensity h x) * g x ∂μ := by
   rw [← setLIntegral_univ, setLIntegral_tilted' f g MeasurableSet.univ, setLIntegral_univ]
 
 end lintegral
@@ -178,171 +204,213 @@ section integral
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
+theorem hasBochnerIntegral_tilted_iff {g : α → E} {v : E} (h : ExponentialTiltExists f μ) :
+    HasBochnerIntegral g v (μ.tilted f h) ↔
+      HasBochnerIntegral (fun x ↦ tiltedDensity h x • g x) v μ := by
+  rw [tilted_eq_withDensity_nnreal]
+  exact hasBochnerIntegral_withDensity_iff
+    (f := fun x ↦ ⟨tiltedDensity h x, (tiltedDensity_pos h x).le⟩) (by
+    apply aemeasurable_coe_nnreal_real_iff.mp
+    exact (integrable_tiltedDensity h).aemeasurable)
+
+theorem hasBochnerIntegral_restrict_tilted_iff {g : α → E} {v : E} (h : ExponentialTiltExists f μ)
+    {s : Set α} (hs : MeasurableSet s ∨ SFinite μ) :
+    HasBochnerIntegral g v ((μ.tilted f h).restrict s) ↔
+      HasBochnerIntegral (fun x ↦ tiltedDensity h x • g x) v (μ.restrict s) := by
+  have he (w : α → ℝ≥0∞) :
+      (μ.withDensity w).restrict s = (μ.restrict s).withDensity w := by
+    rcases hs with hs | hs
+    · exact restrict_withDensity hs w
+    · exact restrict_withDensity' s w
+  rw [tilted_eq_withDensity_nnreal, he]
+  exact hasBochnerIntegral_withDensity_iff
+    (f := fun x ↦ ⟨tiltedDensity h x, (tiltedDensity_pos h x).le⟩) (by
+    apply aemeasurable_coe_nnreal_real_iff.mp
+    exact (integrable_tiltedDensity h).aemeasurable.restrict)
+
 lemma setIntegral_tilted' (f : α → ℝ) (g : α → E) {s : Set α} (hs : MeasurableSet s)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    ∫ x in s, g x ∂(μ.tilted f) = ∫ x in s, (exp (f x) / ∫ y, exp (f y) ∂μ) • g x ∂μ := by
-  rw [tilted_eq_withDensity_nnreal, setIntegral_withDensity_eq_setIntegral_smul₀ _ _ hs]
-  · congr
-  · rw [← aemeasurable_coe_nnreal_real_iff]
-    exact (aemeasurable_tilted_density (h := h)).restrict
+    {h : ExponentialTiltExists f μ}
+    (hg : BochnerIntegralExists g ((μ.tilted f h).restrict s) := by bochner_integral_exists) :
+    (∫ x in s, g x ∂(μ.tilted f h)) = integral (μ.restrict s) (fun x ↦ tiltedDensity h x • g x)
+      ((hasBochnerIntegral_restrict_tilted_iff h (.inl hs)).mp
+        (hasBochnerIntegral_integral hg)).bochnerIntegralExists :=
+  ((hasBochnerIntegral_restrict_tilted_iff h (.inl hs)).mp
+    (hasBochnerIntegral_integral hg)).integral_eq.symm
 
 lemma setIntegral_tilted [SFinite μ] (f : α → ℝ) (g : α → E) (s : Set α)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    ∫ x in s, g x ∂(μ.tilted f) = ∫ x in s, (exp (f x) / ∫ y, exp (f y) ∂μ) • g x ∂μ := by
-  rw [tilted_eq_withDensity_nnreal, setIntegral_withDensity_eq_setIntegral_smul₀']
-  · congr
-  · rw [← aemeasurable_coe_nnreal_real_iff]
-    exact (aemeasurable_tilted_density (h := h)).restrict
+    {h : ExponentialTiltExists f μ}
+    (hg : BochnerIntegralExists g ((μ.tilted f h).restrict s) := by bochner_integral_exists) :
+    (∫ x in s, g x ∂(μ.tilted f h)) = integral (μ.restrict s) (fun x ↦ tiltedDensity h x • g x)
+      ((hasBochnerIntegral_restrict_tilted_iff h (.inr inferInstance)).mp
+        (hasBochnerIntegral_integral hg)).bochnerIntegralExists :=
+  ((hasBochnerIntegral_restrict_tilted_iff h (.inr inferInstance)).mp
+    (hasBochnerIntegral_integral hg)).integral_eq.symm
 
-lemma integral_tilted (f : α → ℝ) (g : α → E) {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    ∫ x, g x ∂(μ.tilted f) = ∫ x, (exp (f x) / ∫ y, exp (f y) ∂μ) • g x ∂μ := by
-  rw [← setIntegral_univ, setIntegral_tilted' f g MeasurableSet.univ, setIntegral_univ]
+lemma integral_tilted (f : α → ℝ) (g : α → E) {h : ExponentialTiltExists f μ}
+    (hg : BochnerIntegralExists g (μ.tilted f h) := by bochner_integral_exists) :
+    (∫ x, g x ∂(μ.tilted f h)) = integral μ (fun x ↦ tiltedDensity h x • g x)
+      ((hasBochnerIntegral_tilted_iff h).mp
+        (hasBochnerIntegral_integral hg)).bochnerIntegralExists :=
+  ((hasBochnerIntegral_tilted_iff h).mp (hasBochnerIntegral_integral hg)).integral_eq.symm
+
+lemma integrable_tilted_iff (g : α → E) {h : ExponentialTiltExists f μ} :
+    Integrable g (μ.tilted f h) ↔ Integrable (fun x ↦ exp (f x) • g x) μ := by
+  change Integrable g (μ.withDensity fun x ↦ ENNReal.ofReal (tiltedDensity h x)) ↔ _
+  rw [integrable_withDensity_iff_integrable_smul₀'
+    (integrable_tiltedDensity h).aemeasurable.ennreal_ofReal (by simp)]
+  simp_rw [ENNReal.toReal_ofReal (tiltedDensity_pos h _).le, tiltedDensity, div_eq_inv_mul₀,
+    mul_smul]
+  exact integrable_fun_smul_iff (inv_ne_zero (ha := h.isUnit)) (fun x ↦ exp (f x) • g x)
+
+/-- A specified integral of the unnormalized weighted function descends to the tilted
+measure when its value is the desired vector scaled by the normalizer. -/
+theorem HasBochnerIntegral.tilted {g : α → E} {v : E} (h : ExponentialTiltExists f μ)
+    (hg : HasBochnerIntegral (fun x ↦ exp (f x) • g x)
+      (integral μ _ h.integrable.bochnerIntegralExists • v) μ) :
+    HasBochnerIntegral g v (μ.tilted f h) := by
+  rw [hasBochnerIntegral_tilted_iff]
+  have he := hg.smul (Checked.inv _ h.isUnit)
+  rw [← mul_smul, inv_mul_cancel₀, one_smul] at he
+  refine he.congr (ae_of_all _ fun x ↦ ?_)
+  simp only [Pi.smul_apply, tiltedDensity, div_eq_inv_mul₀, mul_smul]
 
 end integral
 
-lemma integral_exp_tilted (f g : α → ℝ) {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    ∫ x, exp (g x) ∂(μ.tilted f) = (∫ x, exp ((f + g) x) ∂μ) / ∫ x, exp (f x) ∂μ := by
-  rw [integral_tilted]
-  simp_rw [smul_eq_mul, div_eq_mul_inv₀, Pi.add_apply, exp_add]
-  rw [← integral_mul_const]
-  congr with x
-  ring
+lemma exponentialTiltExists_tilted_iff (g : α → ℝ) {h : ExponentialTiltExists f μ} :
+    ExponentialTiltExists g (μ.tilted f h) ↔ ExponentialTiltExists (f + g) μ := by
+  rw [exponentialTiltExists_iff, exponentialTiltExists_iff, and_iff_right h.ne_zero,
+    and_iff_right (IsProbabilityMeasure.ne_zero _), integrable_tilted_iff]
+  simp only [Pi.add_apply, exp_add, smul_eq_mul]
 
-/-- The normalizer for a second tilt exists exactly when the combined tilt exists. -/
-lemma isUnit_integral_exp_tilted_iff (f g : α → ℝ) {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    IsUnit (∫ x, exp (g x) ∂(μ.tilted f)) ↔ IsUnit (∫ x, exp ((f + g) x) ∂μ) := by
-  rw [integral_exp_tilted]
-  exact ⟨IsUnit.of_div₀, fun hfg ↦ hfg.div₀ h⟩
+lemma integral_exp_tilted (f g : α → ℝ) {h : ExponentialTiltExists f μ}
+    (hfg : Integrable (fun x ↦ exp ((f + g) x)) μ) :
+    integral (μ.tilted f h) (fun x ↦ exp (g x)) (by
+      apply Integrable.bochnerIntegralExists
+      rw [integrable_tilted_iff]
+      simpa only [Pi.add_apply, exp_add, smul_eq_mul] using hfg) =
+        Checked.div (integral μ _ hfg.bochnerIntegralExists)
+          (integral μ _ h.integrable.bochnerIntegralExists) h.isUnit := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  rw [hasBochnerIntegral_tilted_iff, div_eq_inv_mul₀]
+  refine ((hasBochnerIntegral_integral hfg.bochnerIntegralExists).smul
+    (Checked.inv _ h.isUnit)).congr (.of_forall fun x ↦ ?_)
+  simp only [tiltedDensity, Pi.smul_apply, smul_eq_mul, div_eq_inv_mul₀, Pi.add_apply,
+    exp_add, mul_assoc]
 
-lemma tilted_tilted (g : α → ℝ) {hf : IsUnit (∫ x, exp (f x) ∂μ)}
-    {hfg : IsUnit (∫ x, exp ((f + g) x) ∂μ)} :
-    (μ.tilted f).tilted g ((isUnit_integral_exp_tilted_iff f g).mpr hfg) = μ.tilted (f + g) := by
-  have hg : IsUnit (∫ x, exp (g x) ∂(μ.tilted f)) :=
-    (isUnit_integral_exp_tilted_iff f g).mpr hfg
-  have hnorm : (∫ x, exp ((f + g) x) ∂μ) =
-      (∫ x, exp (g x) ∂(μ.tilted f)) * ∫ x, exp (f x) ∂μ :=
-    (eq_div_iff_mul_eq.mp (integral_exp_tilted f g)).symm
+lemma tilted_tilted (g : α → ℝ) {hf : ExponentialTiltExists f μ}
+    {hfg : ExponentialTiltExists (f + g) μ} :
+    (μ.tilted f hf).tilted g ((exponentialTiltExists_tilted_iff g).mpr hfg) =
+      μ.tilted (f + g) hfg := by
+  have hg := (exponentialTiltExists_tilted_iff (h := hf) g).mpr hfg
+  have hnorm := (eq_div_iff_mul_eq.mp
+    (integral_exp_tilted f g (h := hf) hfg.integrable)).symm
   ext1 s hs
   rw [tilted_apply' _ _ hs, tilted_apply' _ _ hs, setLIntegral_tilted' f _ hs]
   congr with x
-  rw [← ENNReal.ofReal_mul (div_nonneg (exp_pos _).le (tilted_normalizer_pos (h := hf)).le)]
+  rw [← ENNReal.ofReal_mul (tiltedDensity_pos hf x).le]
   apply congrArg ENNReal.ofReal
+  unfold tiltedDensity
   apply eq_div_iff_mul_eq.mpr
-  simp only [hnorm]
-  rw [Pi.add_apply, exp_add]
+  rw [hnorm, Pi.add_apply, exp_add]
   field_simp
 
-lemma tilted_comm {g : α → ℝ} {hf : IsUnit (∫ x, exp (f x) ∂μ)}
-    {hg : IsUnit (∫ x, exp (g x) ∂μ)} {hfg : IsUnit (∫ x, exp ((f + g) x) ∂μ)} :
-    (μ.tilted f).tilted g ((isUnit_integral_exp_tilted_iff f g).mpr hfg) =
-      (μ.tilted g).tilted f ((isUnit_integral_exp_tilted_iff g f).mpr (by
+lemma tilted_comm {g : α → ℝ} {hf : ExponentialTiltExists f μ}
+    {hg : ExponentialTiltExists g μ} {hfg : ExponentialTiltExists (f + g) μ} :
+    (μ.tilted f hf).tilted g ((exponentialTiltExists_tilted_iff g).mpr hfg) =
+      (μ.tilted g hg).tilted f ((exponentialTiltExists_tilted_iff f).mpr (by
         simpa only [add_comm g f] using hfg)) := by
-  have hgf : IsUnit (∫ x, exp ((g + f) x) ∂μ) := by simpa only [add_comm g f] using hfg
+  have hgf : ExponentialTiltExists (g + f) μ := by simpa only [add_comm g f] using hfg
   rw [tilted_tilted g (hfg := hfg), tilted_tilted f (hfg := hgf)]
   exact tilted_congr (ae_of_all _ fun x ↦ congrFun (add_comm f g) x)
 
-lemma tilted_neg_same' {hf : IsUnit (∫ x, exp (f x) ∂μ)}
-    {hzero : IsUnit (∫ x, exp ((0 : α → ℝ) x) ∂μ)} :
-    (μ.tilted f).tilted (-f) ((isUnit_integral_exp_tilted_iff f (-f)).mpr (by
+lemma tilted_neg_same' {hf : ExponentialTiltExists f μ}
+    {hzero : ExponentialTiltExists (0 : α → ℝ) μ} :
+    (μ.tilted f hf).tilted (-f) ((exponentialTiltExists_tilted_iff (-f)).mpr (by
       simpa only [add_neg_cancel] using hzero)) = (μ Set.univ)⁻¹ • μ := by
-  have hsum : IsUnit (∫ x, exp ((f + -f) x) ∂μ) := by
-    simpa only [add_neg_cancel] using hzero
+  have hsum : ExponentialTiltExists (f + -f) μ := by simpa only [add_neg_cancel] using hzero
   rw [tilted_tilted (-f) (hfg := hsum)]
   refine (tilted_congr (g := 0) (hg := hzero) (ae_of_all _ ?_)).trans (tilted_zero' μ)
   exact fun x ↦ congrFun (add_neg_cancel f) x
 
 @[simp]
-lemma tilted_tilted_neg {hf : IsUnit (∫ x, exp (f x) ∂μ)}
-    {hneg : IsUnit (∫ x, exp ((-f) x) ∂(μ.tilted f hf))} :
+lemma tilted_tilted_neg {hf : ExponentialTiltExists f μ}
+    {hneg : ExponentialTiltExists (-f) (μ.tilted f hf)} :
     (μ.tilted f hf).tilted (-f) hneg = (μ Set.univ)⁻¹ • μ := by
-  have hsum := (isUnit_integral_exp_tilted_iff f (-f)).mp hneg
-  have hzero : IsUnit (∫ x, exp ((0 : α → ℝ) x) ∂μ) := by
+  have hsum := (exponentialTiltExists_tilted_iff (-f)).mp hneg
+  have hzero : ExponentialTiltExists (0 : α → ℝ) μ := by
     simpa only [add_neg_cancel] using hsum
   exact tilted_neg_same' (hzero := hzero)
 
-lemma tilted_neg_same [IsProbabilityMeasure μ] {hf : IsUnit (∫ x, exp (f x) ∂μ)} :
-    (μ.tilted f).tilted (-f) ((isUnit_integral_exp_tilted_iff f (-f)).mpr (by
-      simpa only [add_neg_cancel, Pi.zero_apply] using
-        isUnit_tilted_normalizer_const μ 0)) = μ := by
+lemma tilted_neg_same [IsProbabilityMeasure μ] {hf : ExponentialTiltExists f μ} :
+    (μ.tilted f hf).tilted (-f) ((exponentialTiltExists_tilted_iff (-f)).mpr (by
+      simpa only [add_neg_cancel] using
+        (show ExponentialTiltExists (0 : α → ℝ) μ from .const μ 0))) = μ := by
   simpa only [measure_univ, ENNReal.inv_one, one_smul] using
-    (tilted_neg_same' (f := f) (hzero := isUnit_tilted_normalizer_const μ 0))
+    (tilted_neg_same' (f := f) (hf := hf) (hzero := .const μ 0))
 
 lemma tilted_absolutelyContinuous (μ : Measure α) (f : α → ℝ)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} : μ.tilted f ≪ μ :=
+    {h : ExponentialTiltExists f μ} : μ.tilted f h ≪ μ :=
   withDensity_absolutelyContinuous _ _
 
-lemma absolutelyContinuous_tilted {h : IsUnit (∫ x, exp (f x) ∂μ)} : μ ≪ μ.tilted f := by
-  refine withDensity_absolutelyContinuous' (aemeasurable_tilted_density (h := h)).ennreal_ofReal ?_
-  exact ae_of_all _ fun _ ↦ (ENNReal.ofReal_pos.mpr
-    (div_pos (exp_pos _) (tilted_normalizer_pos (h := h)))).ne'
-
-lemma integrable_tilted_iff {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (g : α → E) {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    Integrable g (μ.tilted f) ↔ Integrable (fun x ↦ exp (f x) • g x) μ := by
-  have hpos := tilted_normalizer_pos (h := h)
-  rw [Measure.tilted, integrable_withDensity_iff_integrable_smul₀'
-    (aemeasurable_tilted_density (h := h)).ennreal_ofReal (by simp)]
-  simp_rw [ENNReal.toReal_ofReal (div_nonneg (exp_pos _).le hpos.le), div_eq_inv_mul₀,
-    mul_smul]
-  exact integrable_fun_smul_iff (inv_ne_zero (ha := h)) (fun x ↦ exp (f x) • g x)
+lemma absolutelyContinuous_tilted {h : ExponentialTiltExists f μ} : μ ≪ μ.tilted f h :=
+  withDensity_absolutelyContinuous' (integrable_tiltedDensity h).aemeasurable.ennreal_ofReal
+    (ae_of_all _ fun x ↦ (ENNReal.ofReal_pos.mpr (tiltedDensity_pos h x)).ne')
 
 lemma rnDeriv_tilted_right (μ ν : Measure α) [SigmaFinite μ] [SigmaFinite ν]
-    {h : IsUnit (∫ x, exp (f x) ∂ν)} :
-    μ.rnDeriv (ν.tilted f)
-      =ᵐ[ν] fun x ↦ ENNReal.ofReal (exp (-f x) * ∫ x, exp (f x) ∂ν) * μ.rnDeriv ν x := by
-  have hpos := tilted_normalizer_pos (h := h)
-  refine (Measure.rnDeriv_withDensity_right μ ν ?_ ?_ ?_).trans ?_
-  · exact (aemeasurable_tilted_density (h := h)).ennreal_ofReal
-  · exact ae_of_all _ fun _ ↦ (ENNReal.ofReal_pos.mpr (div_pos (exp_pos _) hpos)).ne'
+    {h : ExponentialTiltExists f ν} :
+    μ.rnDeriv (ν.tilted f h) =ᵐ[ν] fun x ↦ ENNReal.ofReal
+      (exp (-f x) * integral ν _ h.integrable.bochnerIntegralExists) * μ.rnDeriv ν x := by
+  refine (Measure.rnDeriv_withDensity_right μ ν
+    (integrable_tiltedDensity h).aemeasurable.ennreal_ofReal ?_ ?_).trans ?_
+  · exact ae_of_all _ fun x ↦ (ENNReal.ofReal_pos.mpr (tiltedDensity_pos h x)).ne'
   · exact ae_of_all _ (by simp)
   · filter_upwards with x
     congr 1
-    rw [← ENNReal.ofReal_inv_of_pos (div_pos (exp_pos _) hpos), exp_neg]
+    rw [← ENNReal.ofReal_inv_of_pos (tiltedDensity_pos h x), exp_neg]
     congr 1
     apply inv_eq_of_mul_eq_one_right₀
+    unfold tiltedDensity
     field_simp
 
 lemma toReal_rnDeriv_tilted_right (μ ν : Measure α) [SigmaFinite μ] [SigmaFinite ν]
-    {h : IsUnit (∫ x, exp (f x) ∂ν)} :
-    (fun x ↦ (μ.rnDeriv (ν.tilted f) x).toReal)
-      =ᵐ[ν] fun x ↦ exp (-f x) * (∫ x, exp (f x) ∂ν) * (μ.rnDeriv ν x).toReal := by
+    {h : ExponentialTiltExists f ν} :
+    (fun x ↦ (μ.rnDeriv (ν.tilted f h) x).toReal) =ᵐ[ν] fun x ↦ exp (-f x) *
+      integral ν _ h.integrable.bochnerIntegralExists * (μ.rnDeriv ν x).toReal := by
   filter_upwards [rnDeriv_tilted_right μ ν (h := h)] with x hx
   rw [hx, ENNReal.toReal_mul, ENNReal.toReal_ofReal]
-  exact mul_nonneg (exp_pos _).le (tilted_normalizer_pos (h := h)).le
+  exact mul_nonneg (exp_pos _).le h.pos.le
 
 variable (μ) in
 lemma rnDeriv_tilted_left {ν : Measure α} [SigmaFinite μ] [SigmaFinite ν] (hfν : AEMeasurable f ν)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    (μ.tilted f).rnDeriv ν
-      =ᵐ[ν] fun x ↦ ENNReal.ofReal (exp (f x) / (∫ x, exp (f x) ∂μ)) * μ.rnDeriv ν x := by
+    {h : ExponentialTiltExists f μ} :
+    (μ.tilted f h).rnDeriv ν =ᵐ[ν] fun x ↦ ENNReal.ofReal (tiltedDensity h x) * μ.rnDeriv ν x := by
   refine Measure.rnDeriv_withDensity_left (μ := μ) (ν := ν) ?_ ?_
   · apply AEMeasurable.ennreal_ofReal
-    simpa only [div_eq_mul_inv₀, Function.comp_apply] using
-      (measurable_exp.comp_aemeasurable hfν).mul_const (∫ x, exp (f x) ∂μ)⁻¹
+    simpa only [tiltedDensity, div_eq_mul_inv₀, Function.comp_apply] using
+      (measurable_exp.comp_aemeasurable hfν).mul_const (Checked.inv _ h.isUnit)
   · exact ae_of_all _ (by simp)
 
 variable (μ) in
 lemma toReal_rnDeriv_tilted_left {ν : Measure α} [SigmaFinite μ] [SigmaFinite ν]
-    (hfν : AEMeasurable f ν) {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    (fun x ↦ ((μ.tilted f).rnDeriv ν x).toReal)
-      =ᵐ[ν] fun x ↦ exp (f x) / (∫ x, exp (f x) ∂μ) * (μ.rnDeriv ν x).toReal := by
-  filter_upwards [rnDeriv_tilted_left μ hfν] with x hx
-  rw [hx, ENNReal.toReal_mul, ENNReal.toReal_ofReal]
-  exact div_nonneg (exp_pos _).le (tilted_normalizer_pos (h := h)).le
+    (hfν : AEMeasurable f ν) {h : ExponentialTiltExists f μ} :
+    (fun x ↦ ((μ.tilted f h).rnDeriv ν x).toReal)
+      =ᵐ[ν] fun x ↦ tiltedDensity h x * (μ.rnDeriv ν x).toReal := by
+  filter_upwards [rnDeriv_tilted_left μ hfν (h := h)] with x hx
+  rw [hx, ENNReal.toReal_mul, ENNReal.toReal_ofReal (tiltedDensity_pos h x).le]
 
 lemma rnDeriv_tilted_left_self [SigmaFinite μ] (hf : AEMeasurable f μ)
-    {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    (μ.tilted f).rnDeriv μ =ᵐ[μ] fun x ↦ ENNReal.ofReal (exp (f x) / ∫ x, exp (f x) ∂μ) := by
-  refine (rnDeriv_tilted_left μ hf).trans ?_
+    {h : ExponentialTiltExists f μ} :
+    (μ.tilted f h).rnDeriv μ =ᵐ[μ] fun x ↦ ENNReal.ofReal (tiltedDensity h x) := by
+  refine (rnDeriv_tilted_left μ hf (h := h)).trans ?_
   filter_upwards [Measure.rnDeriv_self μ] with x hx
   rw [hx, mul_one]
 
-lemma log_rnDeriv_tilted_left_self [SigmaFinite μ] {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    (fun x ↦ log ((μ.tilted f).rnDeriv μ x).toReal)
-      =ᵐ[μ] fun x ↦ f x - log (∫ x, exp (f x) ∂μ) := by
-  have hf := (Integrable.of_integral_ne_zero h.ne_zero).aemeasurable
-  filter_upwards [rnDeriv_tilted_left_self (aemeasurable_of_aemeasurable_exp hf)] with x hx
-  rw [hx, ENNReal.toReal_ofReal (div_nonneg (exp_pos _).le (tilted_normalizer_pos (h := h)).le),
+lemma log_rnDeriv_tilted_left_self [SigmaFinite μ] {h : ExponentialTiltExists f μ} :
+    (fun x ↦ log ((μ.tilted f h).rnDeriv μ x).toReal) =ᵐ[μ] fun x ↦
+      f x - log (integral μ _ h.integrable.bochnerIntegralExists) := by
+  have hf := aemeasurable_of_aemeasurable_exp h.integrable.aemeasurable
+  filter_upwards [rnDeriv_tilted_left_self hf (h := h)] with x hx
+  rw [hx, ENNReal.toReal_ofReal (tiltedDensity_pos h x).le, tiltedDensity,
     log_div (exp_pos _).ne', log_exp]
 
 end MeasureTheory

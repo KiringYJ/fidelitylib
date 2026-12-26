@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Normed.Module.Completion
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+import Mathlib.MeasureTheory.Integral.Bochner.Set
 
 /-!
 # Non-integrable functions
@@ -87,16 +88,21 @@ theorem not_integrableOn_of_tendsto_norm_atTop_of_deriv_isBigO_filter_aux
     have : IntegrableOn (fun x ↦ C * ‖g x‖) (Ι c d) := IntegrableOn.mono hgi hsub' le_rfl
     exact Integrable.mono' this (aestronglyMeasurable_deriv _ _) hg_ae
   refine hlt.not_ge (sub_le_iff_le_add'.1 ?_)
+  have hd' := hfi.intervalIntegralExists.bochnerIntegralExists
+  have hn := hd'.integrable.norm.bochnerIntegralExists
+  have hc' := (hgi.mono_set hsub').bochnerIntegralExists
   calc
     ‖f d‖ - ‖f c‖ ≤ ‖f d - f c‖ := norm_sub_norm_le _ _
     _ = ‖∫ x in c..d, deriv f x‖ := congr_arg _ (integral_deriv_eq_sub hfd hfi).symm
-    _ = ‖∫ x in Ι c d, deriv f x‖ := norm_integral_eq_norm_integral_uIoc _
-    _ ≤ ∫ x in Ι c d, ‖deriv f x‖ := MeasureTheory.norm_integral_le_integral_norm _
+    _ = ‖∫ x in Ι c d, deriv f x‖ :=
+      norm_integral_eq_norm_integral_uIoc _ hfi.intervalIntegralExists
+    _ ≤ ∫ x in Ι c d, ‖deriv f x‖ :=
+      MeasureTheory.norm_integral_le_integral_norm _ hd'
     _ ≤ ∫ x in Ι c d, C * ‖g x‖ :=
-      setIntegral_mono_on hfi.norm.def' (hgi.mono_set hsub') measurableSet_uIoc hg
+      setIntegral_mono_on hn hc' measurableSet_uIoc hg
     _ ≤ ∫ x in k, C * ‖g x‖ := by
-      apply setIntegral_mono_set hgi
-        (ae_of_all _ fun x => mul_nonneg hC₀ (norm_nonneg _)) hsub'.eventuallySubset
+      exact setIntegral_mono_set hgi.bochnerIntegralExists
+        (ae_of_all _ fun x => mul_nonneg hC₀ (norm_nonneg _)) hsub'.eventuallySubset hc'
 
 theorem not_integrableOn_of_tendsto_norm_atTop_of_deriv_isBigO_filter
     {f : ℝ → E} {g : ℝ → F}

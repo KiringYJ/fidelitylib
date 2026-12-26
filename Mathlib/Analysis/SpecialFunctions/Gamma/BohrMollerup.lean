@@ -99,7 +99,8 @@ theorem Gamma_mul_add_mul_le_rpow_Gamma_mul_rpow_Gamma {s t a b : ℝ} (hs : 0 <
   convert!
     MeasureTheory.integral_mul_le_Lp_mul_Lq_of_nonneg e (posf' a s) (posf' b t) (f_mem_Lp ha hs)
       (f_mem_Lp hb ht) using 1
-  · refine setIntegral_congr_fun measurableSet_Ioi fun x hx => ?_
+  · refine setIntegral_congr_fun measurableSet_Ioi (fun x hx => ?_)
+      (GammaIntegral_convergent hst).bochnerIntegralExists
     have A : exp (-x) = exp (-a * x) * exp (-b * x) := by
       rw [← exp_add, ← add_mul, ← neg_add, hab, neg_one_mul]
     have B : x ^ (a * s + b * t - 1) = x ^ (a * (s - 1)) * x ^ (b * (t - 1)) := by
@@ -107,7 +108,13 @@ theorem Gamma_mul_add_mul_le_rpow_Gamma_mul_rpow_Gamma {s t a b : ℝ} (hs : 0 <
     rw [A, B]
     ring
   · rw [one_div_one_div₀ (ha := ha.ne'.isUnit), one_div_one_div₀ (ha := hb.ne'.isUnit)]
-    congr 2 <;> exact setIntegral_congr_fun measurableSet_Ioi fun x hx => fpow (by assumption) _ hx
+    have es := setIntegral_congr_fun (μ := volume) measurableSet_Ioi
+      (g := fun x ↦ f a s x ^ (1 / a)) (fun _ hx ↦ fpow ha s hx)
+      (GammaIntegral_convergent hs).bochnerIntegralExists
+    have et := setIntegral_congr_fun (μ := volume) measurableSet_Ioi
+      (g := fun x ↦ f b t x ^ (1 / b)) (fun _ hx ↦ fpow hb t hx)
+      (GammaIntegral_convergent ht).bochnerIntegralExists
+    rw [es, et]
 
 theorem convexOn_log_Gamma : ConvexOn ℝ (Ioi 0) (log ∘ Gamma) := by
   refine convexOn_iff_forall_pos.mpr ⟨convex_Ioi _, fun x hx y hy a b ha hb hab => ?_⟩

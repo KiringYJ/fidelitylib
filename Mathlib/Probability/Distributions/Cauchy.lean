@@ -136,28 +136,32 @@ lemma cauchyPDFReal_pos (x₀ : ℝ) {γ : ℝ≥0} (hγ : γ ≠ 0) (x : ℝ) :
 @[deprecated (since := "2026-03-06")]
 alias _root_Probability.cauchyPDF_pos := cauchyPDFReal_pos
 
-lemma integral_cauchyPDFReal_eq_one (x₀ : ℝ) {γ : ℝ≥0} (hγ : γ ≠ 0) :
-    ∫ x, cauchyPDFReal x₀ γ hγ x = 1 := by
+/-- Translation and rescaling of the standard Cauchy density preserve its mass. -/
+lemma hasBochnerIntegral_cauchyPDFReal (x₀ : ℝ) {γ : ℝ≥0} (hγ : γ ≠ 0) :
+    HasBochnerIntegral (cauchyPDFReal x₀ γ hγ) 1 volume := by
   have hγ₀ : (γ : ℝ) ≠ 0 := NNReal.coe_ne_zero.mpr hγ
-  let k (x : ℝ) : ℝ := (1 + x ^ 2)⁻¹
-  have hk : (∫ x : ℝ, k ((x - x₀) / (γ : ℝ))) = (γ : ℝ) * π := by
-    rw [integral_sub_right_eq_self (f := fun x : ℝ ↦ k (x / (γ : ℝ))),
-      integral_comp_div k (γ : ℝ) (ha := hγ₀.isUnit), smul_eq_mul,
-      abs_of_nonneg (NNReal.coe_nonneg γ)]
-    exact congrArg (fun x ↦ (γ : ℝ) * x) integral_univ_inv_one_add_sq
-  calc
-    _ = (π⁻¹ * (γ : ℝ)⁻¹) * ∫ x : ℝ, k ((x - x₀) / (γ : ℝ)) := by
-      simp only [cauchyPDFReal_def', integral_const_mul, k]
-    _ = _ := by rw [hk, mul_assoc, inv_mul_cancel_left₀, inv_mul_cancel₀]
+  have hk := (integral_eq_iff_hasBochnerIntegral _).mp integral_univ_inv_one_add_sq
+  have h := (hasBochnerIntegral_comp_div (γ : ℝ) (ha := hγ₀.isUnit) hk).comp_measurePreserving
+    (measurePreserving_add_right volume (-x₀))
+  have hi := h.smul (π⁻¹ * (γ : ℝ)⁻¹)
+  have he : π⁻¹ * (γ : ℝ)⁻¹ * (|((γ : ℝ))| * π) = 1 := by
+    rw [abs_of_nonneg (NNReal.coe_nonneg γ), mul_assoc, inv_mul_cancel_left₀, inv_mul_cancel₀]
+  simp only [smul_eq_mul, he] at hi
+  refine hi.congr (.of_forall fun x ↦ ?_)
+  simp only [cauchyPDFReal_def', Pi.smul_apply, smul_eq_mul, Function.comp_apply, sub_eq_add_neg]
+
+lemma integral_cauchyPDFReal_eq_one (x₀ : ℝ) {γ : ℝ≥0} (hγ : γ ≠ 0) :
+    integral volume (cauchyPDFReal x₀ γ hγ)
+      (hasBochnerIntegral_cauchyPDFReal x₀ hγ).bochnerIntegralExists = 1 :=
+  (hasBochnerIntegral_cauchyPDFReal x₀ hγ).integral_eq
 
 @[deprecated (since := "2026-03-06")]
 alias _root_Probability.integral_cauchyPDFReal := integral_cauchyPDFReal_eq_one
 
 @[fun_prop]
 lemma integrable_cauchyPDFReal (x₀ : ℝ) {γ : ℝ≥0} (hγ : γ ≠ 0) :
-    Integrable (cauchyPDFReal x₀ γ hγ) := by
-  apply Integrable.of_integral_ne_zero
-  simp [integral_cauchyPDFReal_eq_one x₀ hγ]
+    Integrable (cauchyPDFReal x₀ γ hγ) :=
+  (hasBochnerIntegral_cauchyPDFReal x₀ hγ).integrable
 
 @[deprecated (since := "2026-03-06")]
 alias _root_Probability.integrable_cauchyPDFReal := integrable_cauchyPDFReal

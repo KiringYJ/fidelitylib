@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2022 Kalle Kytölä. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Kalle Kytölä
+Authors: Kalle Kytölä, Yi-Jing Tseng
 -/
 module
 
@@ -134,21 +134,13 @@ lemma tendsto_integral_thickenedIndicator_of_isClosed {Ω : Type*} {mΩ : SigmaA
     [PseudoEMetricSpace Ω] [OpensSigmaAlgebra Ω] (μ : Measure Ω) [IsFiniteMeasure μ] {F : Set Ω}
     (F_closed : IsClosed F) {δs : ℕ → ℝ} (δs_pos : ∀ (n : ℕ), 0 < δs n)
     (δs_lim : Tendsto δs atTop (𝓝 0)) :
-    Tendsto (fun n : ℕ ↦ ∫ ω, (thickenedIndicator (δs_pos n) F ω : ℝ) ∂μ) atTop (𝓝 (μ.real F)) := by
-  -- we switch to the `lintegral` formulation and apply the corresponding lemma there
-  let fs : ℕ → Ω → ℝ := fun n ω ↦ thickenedIndicator (δs_pos n) F ω
-  have h := tendsto_lintegral_thickenedIndicator_of_isClosed μ F_closed δs_pos δs_lim
-  have h_eq (n : ℕ) : ∫⁻ ω, thickenedIndicator (δs_pos n) F ω ∂μ
-      = ENNReal.ofReal (∫ ω, fs n ω ∂μ) := by
-    rw [lintegral_coe_eq_integral]
-    exact integrable_thickenedIndicator F (δs_pos _)
-  simp_rw [h_eq] at h
-  rw [Measure.real_def]
-  have h_eq' : (fun n ↦ ∫ ω, fs n ω ∂μ) = fun n ↦ (ENNReal.ofReal (∫ ω, fs n ω ∂μ)).toReal := by
-    ext n
-    rw [ENNReal.toReal_ofReal]
-    exact integral_nonneg fun x ↦ by simp [fs]
-  rwa [h_eq', ENNReal.tendsto_toReal_iff (by simp) (by finiteness)]
+    Tendsto (fun n : ℕ ↦ integral μ (fun ω ↦ (thickenedIndicator (δs_pos n) F ω : ℝ))
+      (integrable_thickenedIndicator F (δs_pos n)).bochnerIntegralExists)
+      atTop (𝓝 (μ.real F)) := by
+  have h := (ENNReal.tendsto_toReal (measure_ne_top μ F)).comp
+    (tendsto_lintegral_thickenedIndicator_of_isClosed μ F_closed δs_pos δs_lim)
+  simpa only [Function.comp_def, BoundedContinuousFunction.toReal_lintegral_coe_eq_integral,
+    measureReal_def] using h
 
 end MeasureTheory -- namespace
 

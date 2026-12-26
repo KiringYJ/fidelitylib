@@ -34,7 +34,7 @@ public section
 
 namespace Polynomial.Chebyshev
 
-open Real Polynomial Finset
+open Real Polynomial Finset MeasureTheory
 /-- Weighted sum of `P (x)` where `x` goes over `cos ((2 * i + 1) / (2 * n) * π)` for
   `0 ≤ i < n`. -/
 noncomputable def sumZeroes (n : ℕ) (P : ℝ[X]) (hn : n ≠ 0) : ℝ :=
@@ -97,20 +97,29 @@ theorem integral_eq_sumZeroes {n : ℕ} {P : ℝ[X]} (hn : n ≠ 0) (hP : P.degr
     show Set.Iio (2 * n) = Finset.range (2 * n) by simp,
     Submodule.mem_span_image_finset_iff_exists_fun'] at hmem
   obtain ⟨c, rfl⟩ := hmem
-  simp_rw [eval_finsetSum, eval_smul]
-  rw [MeasureTheory.integral_finsetSum, sumZeroes_sum]
-  · simp_rw [sumZeroes_smul, smul_eq_mul, MeasureTheory.integral_const_mul]
-    congr! with i hrange
-    simp_rw [chebyshevTsequence]
-    by_cases i = 0
-    case pos hi => rw [hi, Nat.cast_zero, integral_eval_T_real_measureT_zero, sumZeroes_T_zero hn]
-    case neg hi =>
-      have : ¬ (2 * n : ℤ) ∣ i := by
+  have hi : ∀ i ∈ range (2 * n), HasBochnerIntegral
+      (fun x ↦ (chebyshevTsequence ℝ i).eval x)
+      (sumZeroes n (chebyshevTsequence ℝ i) hn) measureT := by
+    intro i hrange
+    simp only [chebyshevTsequence]
+    by_cases hi : i = 0
+    · rw [hi, Nat.cast_zero, sumZeroes_T_zero hn]
+      exact (integral_eq_iff_hasBochnerIntegral _).mp integral_eval_T_real_measureT_zero
+    · have h : ¬ (2 * n : ℤ) ∣ i := by
         refine (Int.not_dvd_iff_lt_mul_succ _ (by grind)).mpr ⟨0, ⟨by grind, ?_⟩⟩
         rw_mod_cast [zero_add, mul_one]
         exact mem_range.mp hrange
-      rw [integral_eval_T_real_measureT_of_ne_zero (by grind), sumZeroes_T_of_not_dvd this]
-  · simp_rw [← eval_smul]
-    exact fun i hi => integrable_measureT (by fun_prop)
+      rw [sumZeroes_T_of_not_dvd h]
+      exact (integral_eq_iff_hasBochnerIntegral _).mp
+        (integral_eval_T_real_measureT_of_ne_zero (Int.natCast_ne_zero.mpr hi))
+  apply HasBochnerIntegral.integral_eq
+  rw [sumZeroes_sum]
+  simp_rw [sumZeroes_smul]
+  have hsum := HasBochnerIntegral.sum (s := range (2 * n))
+    (u := fun i ↦ c i • (fun x ↦ (chebyshevTsequence ℝ i).eval x))
+    (z := fun i ↦ c i • sumZeroes n (chebyshevTsequence ℝ i) hn)
+    (fun i h ↦ (hi i h).smul (c i))
+  refine hsum.congr (.of_forall fun x ↦ ?_)
+  simp only [Finset.sum_apply, Pi.smul_apply, eval_finsetSum, eval_smul]
 
 end Polynomial.Chebyshev

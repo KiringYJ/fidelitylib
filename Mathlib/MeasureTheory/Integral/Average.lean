@@ -1,20 +1,21 @@
 /-
 Copyright (c) 2022 Yury Kudryashov. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Yury Kudryashov, Yaël Dillies, Louis (Yiyang) Liu
+Authors: Yury Kudryashov, Yaël Dillies, Louis (Yiyang) Liu, Yi-Jing Tseng
 -/
 module
 
 public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.MeasureTheory.Integral.Bochner.Set
 
 /-!
 # Integral average of a function
 
-In this file we define `MeasureTheory.average μ f` (notation: `⨍ x, f x ∂μ`) to be the average
-value of `f` with respect to measure `μ`. It is defined as `∫ x, f x ∂((μ univ)⁻¹ • μ)`, with the
-inverse taken in `ℝ≥0∞`, so it is equal to zero if `f` is not integrable or if `μ` is an infinite
-measure. If `μ` is a probability measure, then the average of any function is equal to its integral.
-For `0 < μ univ < ∞` it is the integral divided by the real total measure, `average_eq`.
+The Bochner average of `f` against `μ` is defined when the total mass is positive and finite
+and the integral of `f` exists in its target. It is the integral against the probability
+measure obtained by normalizing `μ`. The predicate `HasAverage` specifies the value directly,
+and `AverageExists` records the domain of `⨍ x, f x ∂μ`.
 
 For the average on a set, we use `⨍ x in s, f x ∂μ` (notation for `⨍ x, f x ∂(μ.restrict s)`). For
 average w.r.t. the volume, one can omit `∂volume`.
@@ -27,12 +28,6 @@ We prove several versions of the first moment method: An integrable function is 
 average on a set of positive measure:
 * `measure_le_setLAverage_pos` for the Lebesgue integral
 * `measure_le_setAverage_pos` for the Bochner integral
-
-## Implementation notes
-
-The average is defined as an integral over `(μ univ)⁻¹ • μ` so that all theorems about Bochner
-integrals work for the average without modifications. For theorems that require integrability of a
-function, we provide a convenience lemma `MeasureTheory.Integrable.to_average`.
 
 ## Tags
 
@@ -47,17 +42,9 @@ open ENNReal MeasureTheory MeasureTheory.Measure Set Filter TopologicalSpace Fun
 open scoped BigOperators Topology ENNReal Convex
 
 variable {α E F : Type*} {m0 : SigmaAlgebra α} [NormedAddCommGroup E] [NormedSpace ℝ E]
-  [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F] {μ ν : Measure α}
+  [NormedAddCommGroup F] [NormedSpace ℝ F] {μ ν : Measure α}
   {s t : Set α}
 
-/-!
-### Average value of a function w.r.t. a measure
-
-The Bochner and Lebesgue averages of a function `f` with respect to `μ` (notation
-`⨍ x, f x ∂μ` and `⨍⁻ x, f x ∂μ`) are the corresponding integrals with respect to
-`(μ univ)⁻¹ • μ`. This measure is zero if the mass of `μ` is zero or infinite, and equals
-`μ` if `μ` is a probability measure.
--/
 
 namespace MeasureTheory
 section ENNReal
@@ -280,315 +267,433 @@ end ENNReal
 
 section NormedAddCommGroup
 
-variable {f g : α → E}
+variable {f g : α → E} {v : E}
+
+/-- A Bochner average requires finite positive mass and a target-valued integral. -/
+structure AverageExists (f : α → E) (μ : Measure α) : Prop where
+  /-- The mass is nonzero, so the normalization is defined. -/
+  mass_ne_zero : μ univ ≠ 0
+  /-- The mass is finite, so the normalized measure has mass one. -/
+  mass_ne_top : μ univ ≠ ∞
+  /-- The Bochner integral belongs to the specified target. -/
+  integralExists : BochnerIntegralExists f μ
+
+/-- A vector is the average of a function when it is its integral against the normalized
+probability measure. -/
+def HasAverage (f : α → E) (v : E) (μ : Measure α) : Prop :=
+  μ univ ≠ 0 ∧ μ univ ≠ ∞ ∧ HasBochnerIntegral f v ((μ univ)⁻¹ • μ)
+
+namespace AverageExists
+
+theorem of_finite [IsFiniteMeasure μ] (hμ : μ ≠ 0) (hf : BochnerIntegralExists f μ) :
+    AverageExists f μ :=
+  ⟨measure_univ_ne_zero.mpr hμ, measure_ne_top _ _, hf⟩
+
+theorem restrict (h₀ : μ s ≠ 0) (h : μ s ≠ ∞) (hf : BochnerIntegralExists f (μ.restrict s)) :
+    AverageExists f (μ.restrict s) :=
+  ⟨by rwa [restrict_apply_univ], by rwa [restrict_apply_univ], hf⟩
+
+theorem normalized (h : AverageExists f μ) : BochnerIntegralExists f ((μ univ)⁻¹ • μ) :=
+  h.integralExists.smul_measure (ENNReal.inv_ne_top.mpr h.mass_ne_zero)
+
+theorem mass_pos (h : AverageExists f μ) : 0 < μ.real univ :=
+  ENNReal.toReal_pos h.mass_ne_zero h.mass_ne_top
+
+theorem mass_pos_restrict (h : AverageExists f (μ.restrict s)) : 0 < μ.real s := by
+  simpa only [measureReal_restrict_apply_univ] using h.mass_pos
+
+theorem congr (h : AverageExists f μ) (hfg : f =ᵐ[μ] g) : AverageExists g μ :=
+  ⟨h.mass_ne_zero, h.mass_ne_top, h.integralExists.congr hfg⟩
+
+theorem add (hf : AverageExists f μ) (hg : AverageExists g μ) : AverageExists (f + g) μ :=
+  ⟨hf.mass_ne_zero, hf.mass_ne_top, hf.integralExists.add hg.integralExists⟩
+
+theorem neg (hf : AverageExists f μ) : AverageExists (-f) μ :=
+  ⟨hf.mass_ne_zero, hf.mass_ne_top, hf.integralExists.neg⟩
+
+theorem sub (hf : AverageExists f μ) (hg : AverageExists g μ) : AverageExists (f - g) μ :=
+  ⟨hf.mass_ne_zero, hf.mass_ne_top, hf.integralExists.sub hg.integralExists⟩
+
+end AverageExists
+
+theorem HasAverage.averageExists (h : HasAverage f v μ) : AverageExists f μ :=
+  ⟨h.1, h.2.1, (bochnerIntegralExists_smul_measure_iff (ENNReal.inv_ne_zero.mpr h.2.1)
+    (ENNReal.inv_ne_top.mpr h.1)).mp h.2.2.bochnerIntegralExists⟩
+
+theorem HasAverage.unique {w : E} (h : HasAverage f v μ) (h' : HasAverage f w μ) : v = w :=
+  h.2.2.unique h'.2.2
+
+/-- Discharge the normalization and target-valued existence obligations independently. -/
+syntax (name := averageExistsTac) "average_exists" : tactic
+
+macro_rules
+  | `(tactic| average_exists) => `(tactic| first
+    | assumption
+    | exact MeasureTheory.AverageExists.of_finite
+        (by first | assumption | exact NeZero.ne _) (by bochner_integral_exists)
+    | exact MeasureTheory.AverageExists.restrict (by first | assumption | positivity)
+        (by first | assumption | finiteness) (by bochner_integral_exists)
+    | exact MeasureTheory.AverageExists.mk (by assumption) (by assumption)
+        (by bochner_integral_exists)
+    | fail "expected positive finite mass and a target-valued Bochner integral")
 
 variable (μ) in
-/-- Average value of a function `f` w.r.t. a measure `μ`, denoted `⨍ x, f x ∂μ`.
+/-- The average with respect to a positive finite measure, evaluated in the original target. -/
+noncomputable def average (f : α → E) (h : AverageExists f μ := by average_exists) : E :=
+  integral ((μ univ)⁻¹ • μ) f h.normalized
 
-For `0 < μ univ < ∞` it is equal to `(μ.real univ)⁻¹ • ∫ x, f x ∂μ`. It takes value zero if `f` is
-not integrable or if `μ` is an infinite measure. If `μ` is a probability measure, then the average
-of any function is equal to its integral.
+@[inherit_doc average]
+notation3 (prettyPrint := false) "⨍ " (...) ", " r:60:(scoped f => f) " ∂" μ:70 => average μ r
 
-For the average on a set, use `⨍ x in s, f x ∂μ`, defined as `⨍ x, f x ∂(μ.restrict s)`. For the
-average w.r.t. the volume, one can omit `∂volume`. -/
-noncomputable def average (f : α → E) :=
-  ∫ x, f x ∂(μ univ)⁻¹ • μ
+@[inherit_doc average]
+notation3 (prettyPrint := false) "⨍ " (...) ", " r:60:(scoped f => average volume f) => r
 
-/-- Average value of a function `f` w.r.t. a measure `μ`.
-
-For `0 < μ univ < ∞` it is equal to `(μ.real univ)⁻¹ • ∫ x, f x ∂μ`. It takes value zero if `f` is
-not integrable or if `μ` is an infinite measure. If `μ` is a probability measure, then the average
-of any function is equal to its integral.
-
-For the average on a set, use `⨍ x in s, f x ∂μ`, defined as `⨍ x, f x ∂(μ.restrict s)`. For the
-average w.r.t. the volume, one can omit `∂volume`. -/
-notation3 "⨍ " (...) ", " r:60:(scoped f => f) " ∂" μ:70 => average μ r
-
-/-- Average value of a function `f` w.r.t. the standard measure.
-
-For `0 < volume univ < ∞` it is equal to `(volume.real univ)⁻¹ * ∫ x, f x`. It takes value zero if
-`f` is not integrable or if the space has infinite measure. In a probability space, the average of
-any function is equal to its integral.
-
-For the average on a set, use `⨍ x in s, f x`, defined as `⨍ x, f x ∂(volume.restrict s)`. -/
-notation3 "⨍ " (...) ", " r:60:(scoped f => average volume f) => r
-
-/-- Average value of a function `f` w.r.t. a measure `μ` on a set `s`.
-
-For `0 < μ s < ∞` it is equal to `(μ.real s)⁻¹ * ∫ x in s, f x ∂μ`. It takes value zero if `f` is
-not integrable on `s` or if `s` has infinite measure. If `s` has measure `1`, then the average of
-any function is equal to its integral.
-
-For the average w.r.t. the volume, one can omit `∂volume`. -/
-notation3 "⨍ " (...) " in " s ", " r:60:(scoped f => f) " ∂" μ:70 =>
+@[inherit_doc average]
+notation3 (prettyPrint := false) "⨍ " (...) " in " s ", " r:60:(scoped f => f) " ∂" μ:70 =>
   average (Measure.restrict μ s) r
 
-/-- Average value of a function `f` w.r.t. the standard measure on a set `s`.
+@[inherit_doc average]
+notation3 (prettyPrint := false) "⨍ " (...) " in " s ", "
+  r:60:(scoped f => average (Measure.restrict volume s) f) => r
 
-For `0 < volume s < ∞` it is equal to `(volume.real s)⁻¹ * ∫ x in s, f x`. It takes value zero if
-`f` is not integrable on `s` or if `s` has infinite measure. If `s` has measure `1`, then the
-average of any function is equal to its integral. -/
-notation3 "⨍ " (...) " in " s ", " r:60:(scoped f => average (Measure.restrict volume s) f) => r
+/-- Restore the average binder without displaying its proof argument. -/
+@[app_unexpander MeasureTheory.average]
+meta def averageUnexpander : Lean.PrettyPrinter.Unexpander
+  | `($_ $μ (fun $x:ident ↦ $body) $_) => `(⨍ $x:ident, $body ∂$μ)
+  | `($_ $μ (fun ($x:ident : $α) ↦ $body) $_) => `(⨍ $x:ident : $α, $body ∂$μ)
+  | _ => throw ()
 
-variable (μ) in
-@[simp]
-theorem average_zero : ⨍ _, (0 : E) ∂μ = 0 := by rw [average, integral_zero]
+theorem hasAverage_average (h : AverageExists f μ) : HasAverage f (average μ f h) μ :=
+  ⟨h.mass_ne_zero, h.mass_ne_top, hasBochnerIntegral_integral h.normalized⟩
 
-@[simp]
-theorem average_zero_measure (f : α → E) : ⨍ x, f x ∂(0 : Measure α) = 0 := by
-  rw [average, smul_zero, integral_zero_measure]
+theorem averageExists_iff : AverageExists f μ ↔ ∃ v, HasAverage f v μ :=
+  ⟨fun h ↦ ⟨_, hasAverage_average h⟩, fun ⟨_, h⟩ ↦ h.averageExists⟩
 
-@[to_fun average_fun_add]
-lemma average_add (hf : Integrable f μ) (hg : Integrable g μ) :
-    ⨍ a, (f + g) a ∂μ = ⨍ a, f a ∂μ + ⨍ a, g a ∂μ := by
-  obtain rfl | hμ := eq_or_ne μ 0
-  · simp
-  · exact integral_add (hf.smul_measure <| by simpa) (hg.smul_measure <| by simpa)
-
-@[to_fun setAverage_fun_add]
-lemma setAverage_add (hf : IntegrableOn f s μ) (hg : IntegrableOn g s μ) :
-    ⨍ a in s, (f + g) a ∂μ = ⨍ a in s, f a ∂μ + ⨍ a in s, g a ∂μ := average_add hf hg
-
-@[to_fun average_fun_finsetSum]
-lemma average_finsetSum {ι : Type*} {s : Finset ι} {f : ι → α → E}
-    (hf : ∀ i ∈ s, Integrable (f i) μ) : ⨍ a, (∑ i ∈ s, f i) a ∂μ = ∑ i ∈ s, ⨍ a, f i a ∂μ := by
-  obtain rfl | hμ := eq_or_ne μ 0
-  · simp
-  · simp only [Finset.sum_apply]
-    exact integral_finsetSum _ fun i hi ↦ (hf _ hi).smul_measure <| by simpa
-
-@[to_fun setAverage_fun_finsetSum]
-lemma setAverage_finsetSum {ι : Type*} {t : Finset ι} {f : ι → α → E}
-    (hf : ∀ i ∈ t, IntegrableOn (f i) s μ) :
-    ⨍ a in s, (∑ i ∈ t, f i) a ∂μ = ∑ i ∈ t, ⨍ a in s, f i a ∂μ := average_finsetSum hf
+theorem average_eq_iff_hasAverage (h : AverageExists f μ) : average μ f h = v ↔ HasAverage f v μ :=
+  ⟨fun e ↦ e ▸ hasAverage_average h, (hasAverage_average h).unique⟩
 
 variable (μ f) in
-@[to_fun average_fun_neg]
-lemma average_neg : ⨍ x, (-f) x ∂μ = -⨍ x, f x ∂μ := integral_neg f
-
-attribute [simp] average_fun_neg
-
-@[to_fun average_fun_sub]
-lemma average_sub (hf : Integrable f μ) (hg : Integrable g μ) :
-    ⨍ a, (f - g) a ∂μ = ⨍ a, f a ∂μ - ⨍ a, g a ∂μ := by
-  rw [sub_eq_add_neg, sub_eq_add_neg, average_add hf hg.neg, average_neg]
-
-@[to_fun setAverage_fun_sub]
-lemma setAverage_sub (hf : IntegrableOn f s μ) (hg : IntegrableOn g s μ) :
-    ⨍ a in s, (f - g) a ∂μ = ⨍ a in s, f a ∂μ - ⨍ a in s, g a ∂μ := average_sub hf hg
-
-variable (μ) in
-lemma average_const_mul {𝕜 : Type*} [RCLike 𝕜] (r : 𝕜) (f : α → 𝕜) :
-    ⨍ a, r * f a ∂μ = r * ⨍ a, f a ∂μ := integral_const_mul ..
-
-variable (μ) in
-lemma average_mul_const {𝕜 : Type*} [RCLike 𝕜] (f : α → 𝕜) (r : 𝕜) :
-    ⨍ a, f a * r ∂μ = (⨍ a, f a ∂μ) * r := integral_mul_const ..
-
-variable (μ) in
-lemma average_const_smul {𝕜 : Type*} [RCLike 𝕜] [NormedSpace 𝕜 E] (r : 𝕜) (f : α → E) :
-    ⨍ a, r • f a ∂μ = r • ⨍ a, f a ∂μ := integral_smul ..
-
-variable (μ) in
-lemma average_smul_const {𝕜 : Type*} [RCLike 𝕜] [NormedSpace 𝕜 E] [CompleteSpace E]
-    (f : α → 𝕜) (c : E) : ⨍ a, f a • c ∂μ = (⨍ a, f a ∂μ) • c := integral_smul_const ..
+theorem average_eq' (h : AverageExists f μ := by average_exists) :
+    average μ f h = integral ((μ univ)⁻¹ • μ) f h.normalized := rfl
 
 variable (μ f) in
-theorem average_eq' : ⨍ x, f x ∂μ = ∫ x, f x ∂(μ univ)⁻¹ • μ := rfl
+theorem average_eq (h : AverageExists f μ := by average_exists)
+    (hμ : IsUnit (μ.real univ) := h.mass_pos.ne'.isUnit) :
+    average μ f h = (μ.real univ)⁻¹ • integral μ f h.integralExists := by
+  rw [average_eq' μ f h, integral_smul_measure f _ (ENNReal.inv_ne_top.mpr h.mass_ne_zero)
+    h.integralExists]
+  exact congrArg (· • integral μ f h.integralExists) (ENNReal.toReal_inv (μ univ) (ha := hμ))
 
 variable (μ f) in
-/-- For a measure with `0 < μ univ < ∞`, the average is the integral divided by the total measure.
--/
-theorem average_eq {hμ : IsUnit (μ.real univ)} :
-    ⨍ x, f x ∂μ = (μ.real univ)⁻¹ • ∫ x, f x ∂μ := by
-  rw [average_eq', integral_smul_measure]
-  exact congrArg (· • ∫ x, f x ∂μ) (ENNReal.toReal_inv (μ univ) (ha := hμ))
+theorem average_eq_integral [IsProbabilityMeasure μ] (h : AverageExists f μ := by average_exists) :
+    average μ f h = integral μ f h.integralExists := by
+  rw [average_eq μ f h]
+  simp
+
+theorem measure_smul_average (h : AverageExists f μ) :
+    μ.real univ • average μ f h = integral μ f h.integralExists := by
+  have hμ := h.mass_pos.ne'.isUnit
+  rw [average_eq μ f h hμ, smul_inv_smul₀]
 
 variable (μ f) in
-theorem average_eq_integral [IsProbabilityMeasure μ] : ⨍ x, f x ∂μ = ∫ x, f x ∂μ := by
-  rw [average, measure_univ, ENNReal.inv_one, one_smul]
-
-variable (μ f) in
-@[simp]
-theorem measure_smul_average [IsFiniteMeasure μ] : μ.real univ • ⨍ x, f x ∂μ = ∫ x, f x ∂μ := by
-  rcases eq_or_ne μ 0 with hμ | hμ
-  · rw [hμ, integral_zero_measure, average_zero_measure, smul_zero]
-  · have h : μ.real univ ≠ 0 :=
-      (ENNReal.toReal_pos (by rwa [Ne, measure_univ_eq_zero]) (measure_ne_top _ _)).ne'
-    rw [average_eq μ f (hμ := h.isUnit), smul_inv_smul₀]
-
-variable (μ f) in
-/-- For a set with `0 < μ s < ∞`, the average on `s` is the integral on `s` divided by `μ s`. -/
-theorem setAverage_eq (s : Set α) {hs : IsUnit (μ.real s)} :
-    ⨍ x in s, f x ∂μ = (μ.real s)⁻¹ • ∫ x in s, f x ∂μ := by
-  rw [average_eq (μ.restrict s) f (hμ := by rwa [measureReal_restrict_apply_univ])]
+theorem setAverage_eq (s : Set α) (h : AverageExists f (μ.restrict s) := by average_exists)
+    (hs : IsUnit (μ.real s) := h.mass_pos_restrict.ne'.isUnit) :
+    average (μ.restrict s) f h = (μ.real s)⁻¹ • integral (μ.restrict s) f h.integralExists := by
+  rw [average_eq (μ.restrict s) f h]
   simp only [measureReal_restrict_apply_univ]
 
 variable (μ f) in
-theorem setAverage_eq' (s : Set α) : ⨍ x in s, f x ∂μ = ∫ x, f x ∂(μ s)⁻¹ • μ.restrict s := by
-  simp only [average_eq', restrict_apply_univ]
+theorem setAverage_eq' (s : Set α) (h : AverageExists f (μ.restrict s) := by average_exists) :
+    average (μ.restrict s) f h =
+      integral ((μ s)⁻¹ • μ.restrict s) f (h.integralExists.smul_measure
+        (inv_ne_top.mpr (by simpa only [restrict_apply_univ] using h.mass_ne_zero))) := by
+  rw [average_eq' _ _ h]
+  congr 1
+  rw [restrict_apply_univ]
 
-theorem average_congr (h : f =ᵐ[μ] g) : ⨍ x, f x ∂μ = ⨍ x, g x ∂μ := by
-  simp only [average_eq', integral_smul_measure, integral_congr_ae h]
+theorem measure_smul_setAverage (h : AverageExists f (μ.restrict s)) :
+    μ.real s • average (μ.restrict s) f h = integral (μ.restrict s) f h.integralExists := by
+  simpa only [measureReal_restrict_apply_univ] using measure_smul_average h
 
-theorem setAverage_congr (h : s =ᵐ[μ] t) : ⨍ x in s, f x ∂μ = ⨍ x in t, f x ∂μ := by
-  simp only [setAverage_eq', restrict_congr_set h]
+theorem average_congr (h : f =ᵐ[μ] g) (hf : AverageExists f μ := by average_exists) :
+    average μ f hf = average μ g (hf.congr h) :=
+  integral_congr_ae (Measure.ae_smul_measure h _) hf.normalized
 
-theorem setAverage_congr_fun (hs : MeasurableSet s) (h : ∀ᵐ x ∂μ, x ∈ s → f x = g x) :
-    ⨍ x in s, f x ∂μ = ⨍ x in s, g x ∂μ := by
-  simp only [average_eq', integral_smul_measure, setIntegral_congr_ae hs h]
+theorem setAverage_congr (h : s =ᵐ[μ] t)
+    (hf : AverageExists f (μ.restrict s) := by average_exists) :
+    average (μ.restrict s) f hf =
+      average (μ.restrict t) f (by rwa [← restrict_congr_set h]) := by
+  congr 1
+  exact restrict_congr_set h
 
-/-- The average with respect to a sum of finite measures, not both zero. -/
-theorem average_add_measure [IsFiniteMeasure μ] {ν : Measure α} [IsFiniteMeasure ν] {f : α → E}
-    {hμν : IsUnit (μ.real univ + ν.real univ)} (hμ : Integrable f μ) (hν : Integrable f ν) :
-    ⨍ x, f x ∂(μ + ν) =
-      (μ.real univ / (μ.real univ + ν.real univ)) • ⨍ x, f x ∂μ +
-        (ν.real univ / (μ.real univ + ν.real univ)) • ⨍ x, f x ∂ν := by
-  have h : (μ + ν).real univ = μ.real univ + ν.real univ := measureReal_add_apply
+theorem setAverage_congr_fun (hs : MeasurableSet s) (h : ∀ᵐ x ∂μ, x ∈ s → f x = g x)
+    (hf : AverageExists f (μ.restrict s) := by average_exists) :
+    average (μ.restrict s) f hf =
+      average (μ.restrict s) g (hf.congr ((ae_restrict_iff' hs).2 h)) :=
+  average_congr ((ae_restrict_iff' hs).2 h) hf
+
+@[simp]
+theorem average_zero (h : AverageExists (0 : α → E) μ := by average_exists) :
+    average μ (0 : α → E) h = 0 :=
+  HasBochnerIntegral.zero.integral_eq
+
+theorem average_add (hf : AverageExists f μ) (hg : AverageExists g μ) :
+    average μ (f + g) (hf.add hg) = average μ f hf + average μ g hg :=
+  integral_add hf.normalized hg.normalized
+
+theorem setAverage_add (hf : AverageExists f (μ.restrict s)) (hg : AverageExists g (μ.restrict s)) :
+    average (μ.restrict s) (f + g) (hf.add hg) = ⨍ a in s, f a ∂μ + ⨍ a in s, g a ∂μ :=
+  average_add hf hg
+
+@[simp]
+theorem average_neg (hf : AverageExists f μ) :
+    average μ (-f) hf.neg = -average μ f hf :=
+  integral_neg hf.normalized
+
+@[simp]
+theorem average_fun_neg (hf : AverageExists f μ) :
+    average μ (fun x ↦ -f x) hf.neg = -average μ f hf :=
+  average_neg hf
+
+theorem average_sub (hf : AverageExists f μ) (hg : AverageExists g μ) :
+    average μ (f - g) (hf.sub hg) = average μ f hf - average μ g hg :=
+  integral_sub hf.normalized hg.normalized
+
+theorem setAverage_sub (hf : AverageExists f (μ.restrict s)) (hg : AverageExists g (μ.restrict s)) :
+    average (μ.restrict s) (f - g) (hf.sub hg) = ⨍ a in s, f a ∂μ - ⨍ a in s, g a ∂μ :=
+  average_sub hf hg
+
+variable (μ) in
+theorem average_finsetSum {ι : Type*} {s : Finset ι} {u : ι → α → E}
+    (h₀ : μ univ ≠ 0) (h : μ univ ≠ ∞) (hu : ∀ i ∈ s, BochnerIntegralExists (u i) μ) :
+    average μ (∑ i ∈ s, u i) ⟨h₀, h, BochnerIntegralExists.sum hu⟩ =
+      ∑ i ∈ s.attach, average μ (u i.val) ⟨h₀, h, hu i.val i.property⟩ :=
+  integral_finsetSum s fun i hi ↦ (hu i hi).smul_measure (ENNReal.inv_ne_top.mpr h₀)
+
+theorem average_pair {g : α → F} (hf : AverageExists f μ) (hg : AverageExists g μ) :
+    average μ (fun x ↦ (f x, g x))
+      ⟨hf.mass_ne_zero, hf.mass_ne_top, hf.integralExists.prodMk hg.integralExists⟩ =
+        (average μ f hf, average μ g hg) :=
+  integral_pair hf.normalized hg.normalized
+
+variable (μ) in
+theorem average_const_smul {𝕜 : Type*} [RCLike 𝕜] [NormedSpace 𝕜 E] (r : 𝕜) (f : α → E)
+    (h : AverageExists f μ := by average_exists) :
+    average μ (fun x ↦ r • f x) ⟨h.mass_ne_zero, h.mass_ne_top,
+      (h.integralExists.choose_spec.smul_of_comm r).bochnerIntegralExists⟩ = r • average μ f h :=
+  integral_smul r f h.normalized
+
+variable (μ) in
+theorem average_const_mul {𝕜 : Type*} [RCLike 𝕜] (r : 𝕜) (f : α → 𝕜)
+    (h : AverageExists f μ := by average_exists) :
+    average μ (fun x ↦ r * f x) ⟨h.mass_ne_zero, h.mass_ne_top,
+      (h.integralExists.choose_spec.smul_of_comm r).bochnerIntegralExists⟩ = r * average μ f h :=
+  average_const_smul μ r f h
+
+variable (μ) in
+theorem average_mul_const {𝕜 : Type*} [RCLike 𝕜] (f : α → 𝕜) (r : 𝕜)
+    (h : AverageExists f μ := by average_exists) :
+    average μ (fun x ↦ f x * r) ⟨h.mass_ne_zero, h.mass_ne_top,
+      (h.integralExists.integrable.mul_const r).bochnerIntegralExists⟩ = average μ f h * r :=
+  integral_mul_const r f h.normalized
+
+variable (μ) in
+theorem average_smul_const {𝕜 : Type*} [RCLike 𝕜] [NormedSpace 𝕜 E] (f : α → 𝕜) (c : E)
+    (h : AverageExists f μ := by average_exists) :
+    average μ (fun x ↦ f x • c) ⟨h.mass_ne_zero, h.mass_ne_top,
+      h.integralExists.continuousSemilinearMap ((1 : 𝕜 →L[𝕜] 𝕜).smulRight c)⟩ =
+        average μ f h • c :=
+  integral_smul_const f c h.normalized.integrable
+
+theorem setAverage_finsetSum {ι : Type*} {t : Finset ι} {u : ι → α → E}
+    (h₀ : μ s ≠ 0) (h : μ s ≠ ∞) (hu : ∀ i ∈ t, BochnerIntegralExists (u i) (μ.restrict s)) :
+    average (μ.restrict s) (∑ i ∈ t, u i) (.restrict h₀ h (BochnerIntegralExists.sum hu)) =
+      ∑ i ∈ t.attach, average (μ.restrict s) (u i.val)
+        (.restrict h₀ h (hu i.val i.property)) :=
+  average_finsetSum _ (by rwa [restrict_apply_univ]) (by rwa [restrict_apply_univ]) hu
+
+theorem AverageExists.add_measure (hf : AverageExists f μ) (hg : AverageExists f ν) :
+    AverageExists f (μ + ν) := by
+  refine ⟨?_, ?_, hf.integralExists.add_measure hg.integralExists⟩
+  · exact ne_of_gt ((pos_iff_ne_zero.mpr hf.mass_ne_zero).trans_le (Measure.le_add_right le_rfl _))
+  · rw [Measure.add_apply]
+    exact ENNReal.add_ne_top.mpr ⟨hf.mass_ne_top, hg.mass_ne_top⟩
+
+theorem AverageExists.union (hs : AverageExists f (μ.restrict s))
+    (ht : AverageExists f (μ.restrict t)) (hd : AEDisjoint μ s t) (hm : NullMeasurableSet t μ) :
+    AverageExists f (μ.restrict (s ∪ t)) := by
+  rw [restrict_union₀ hd hm]
+  exact hs.add_measure ht
+
+theorem average_add_measure (hμ : AverageExists f μ) (hν : AverageExists f ν)
+    (hμν : IsUnit (μ.real univ + ν.real univ) :=
+      (add_pos hμ.mass_pos hν.mass_pos).ne'.isUnit) :
+    average (μ + ν) f (hμ.add_measure hν) =
+      (μ.real univ / (μ.real univ + ν.real univ)) • average μ f hμ +
+        (ν.real univ / (μ.real univ + ν.real univ)) • average ν f hν := by
+  have h : (μ + ν).real univ = μ.real univ + ν.real univ :=
+    measureReal_add_apply hμ.mass_ne_top hν.mass_ne_top
+  rw [average_eq _ _ (hμ.add_measure hν)]
   simp only [div_eq_inv_mul₀, mul_smul, measure_smul_average, ← smul_add,
-    ← integral_add_measure hμ hν]
-  rw [average_eq (μ + ν) f (hμ := h ▸ hμν)]
-  simp only [h]
+    integral_add_measure hμ.integralExists hν.integralExists, h]
 
-theorem average_pair [CompleteSpace E]
-    {f : α → E} {g : α → F} (hfi : Integrable f μ) (hgi : Integrable g μ) :
-    ⨍ x, (f x, g x) ∂μ = (⨍ x, f x ∂μ, ⨍ x, g x ∂μ) :=
-  integral_pair hfi.to_average hgi.to_average
+theorem average_union (hd : AEDisjoint μ s t) (hm : NullMeasurableSet t μ)
+    (hs : AverageExists f (μ.restrict s)) (ht : AverageExists f (μ.restrict t))
+    (hst : IsUnit (μ.real s + μ.real t) :=
+      (add_pos hs.mass_pos_restrict ht.mass_pos_restrict).ne'.isUnit) :
+    average (μ.restrict (s ∪ t)) f (hs.union ht hd hm) =
+      (μ.real s / (μ.real s + μ.real t)) • average (μ.restrict s) f hs +
+        (μ.real t / (μ.real s + μ.real t)) • average (μ.restrict t) f ht := by
+  have he : average (μ.restrict (s ∪ t)) f (hs.union ht hd hm) =
+      average (μ.restrict s + μ.restrict t) f (hs.add_measure ht) := by
+    congr 1
+    exact restrict_union₀ hd hm
+  exact he.trans (by simpa only [measureReal_restrict_apply_univ] using average_add_measure hs ht)
 
-theorem measure_smul_setAverage (f : α → E) {s : Set α} (h : μ s ≠ ∞) :
-    μ.real s • ⨍ x in s, f x ∂μ = ∫ x in s, f x ∂μ := by
-  have := Fact.mk h.lt_top
-  rw [← measure_smul_average, measureReal_restrict_apply_univ]
+theorem average_union_mem_openSegment (hd : AEDisjoint μ s t) (hm : NullMeasurableSet t μ)
+    (hs : AverageExists f (μ.restrict s)) (ht : AverageExists f (μ.restrict t)) :
+    average (μ.restrict (s ∪ t)) f (hs.union ht hd hm) ∈
+      openSegment ℝ (average (μ.restrict s) f hs) (average (μ.restrict t) f ht) := by
+  have h₁ : 0 < μ.real s := by simpa only [measureReal_restrict_apply_univ] using hs.mass_pos
+  have h₂ : 0 < μ.real t := by simpa only [measureReal_restrict_apply_univ] using ht.mass_pos
+  exact mem_openSegment_iff_div.mpr ⟨μ.real s, μ.real t, h₁, h₂, (average_union hd hm hs ht).symm⟩
 
-/-- The average on a union of two almost disjoint sets of finite measure, not both null. -/
-theorem average_union {f : α → E} {s t : Set α} {hst : IsUnit (μ.real s + μ.real t)}
-    (hd : AEDisjoint μ s t) (ht : NullMeasurableSet t μ)
-    (hsμ : μ s ≠ ∞) (htμ : μ t ≠ ∞) (hfs : IntegrableOn f s μ) (hft : IntegrableOn f t μ) :
-    ⨍ x in s ∪ t, f x ∂μ =
-      (μ.real s / (μ.real s + μ.real t)) • ⨍ x in s, f x ∂μ +
-        (μ.real t / (μ.real s + μ.real t)) • ⨍ x in t, f x ∂μ := by
-  have := Fact.mk hsμ.lt_top; have := Fact.mk htμ.lt_top
-  rw [restrict_union₀ hd ht,
-    average_add_measure (hμν := by simpa only [measureReal_restrict_apply_univ] using hst) hfs hft]
-  simp only [measureReal_restrict_apply_univ]
+theorem average_union_mem_segment (hd : AEDisjoint μ s t) (hm : NullMeasurableSet t μ)
+    (hs : AverageExists f (μ.restrict s)) (ht : AverageExists f (μ.restrict t)) :
+    average (μ.restrict (s ∪ t)) f (hs.union ht hd hm) ∈
+      [average (μ.restrict s) f hs -[ℝ] average (μ.restrict t) f ht] :=
+  openSegment_subset_segment _ _ _ (average_union_mem_openSegment hd hm hs ht)
 
-theorem average_union_mem_openSegment {f : α → E} {s t : Set α} (hd : AEDisjoint μ s t)
-    (ht : NullMeasurableSet t μ) (hs₀ : μ s ≠ 0) (ht₀ : μ t ≠ 0) (hsμ : μ s ≠ ∞) (htμ : μ t ≠ ∞)
-    (hfs : IntegrableOn f s μ) (hft : IntegrableOn f t μ) :
-    ⨍ x in s ∪ t, f x ∂μ ∈ openSegment ℝ (⨍ x in s, f x ∂μ) (⨍ x in t, f x ∂μ) := by
-  replace hs₀ : 0 < μ.real s := ENNReal.toReal_pos hs₀ hsμ
-  replace ht₀ : 0 < μ.real t := ENNReal.toReal_pos ht₀ htμ
-  exact mem_openSegment_iff_div.mpr
-    ⟨μ.real s, μ.real t, hs₀, ht₀, (average_union hd ht hsμ htμ hfs hft).symm⟩
-
-theorem average_union_mem_segment {f : α → E} {s t : Set α} (hd : AEDisjoint μ s t)
-    (ht : NullMeasurableSet t μ) (hsμ : μ s ≠ ∞) (htμ : μ t ≠ ∞) (hfs : IntegrableOn f s μ)
-    (hft : IntegrableOn f t μ) :
-    ⨍ x in s ∪ t, f x ∂μ ∈ [⨍ x in s, f x ∂μ -[ℝ] ⨍ x in t, f x ∂μ] := by
-  by_cases hse : μ s = 0
-  · rw [← ae_eq_empty] at hse
-    rw [restrict_congr_set (hse.union EventuallyEq.rfl), empty_union]
-    exact right_mem_segment _ _ _
-  · refine
-      mem_segment_iff_div.mpr
-        ⟨μ.real s, μ.real t, ENNReal.toReal_nonneg, ENNReal.toReal_nonneg, ?_,
-          (average_union hd ht hsμ htμ hfs hft).symm⟩
-    calc
-      0 < μ.real s := ENNReal.toReal_pos hse hsμ
-      _ ≤ _ := le_add_of_nonneg_right ENNReal.toReal_nonneg
-
-theorem average_mem_openSegment_compl_self [IsFiniteMeasure μ] {f : α → E} {s : Set α}
-    (hs : NullMeasurableSet s μ) (hs₀ : μ s ≠ 0) (hsc₀ : μ sᶜ ≠ 0) (hfi : Integrable f μ) :
-    ⨍ x, f x ∂μ ∈ openSegment ℝ (⨍ x in s, f x ∂μ) (⨍ x in sᶜ, f x ∂μ) := by
-  simpa only [union_compl_self, restrict_univ] using
-    average_union_mem_openSegment aedisjoint_compl_right hs.compl hs₀ hsc₀ (measure_ne_top _ _)
-      (measure_ne_top _ _) hfi.integrableOn hfi.integrableOn
-
-@[simp] lemma average_count [Module ℚ≥0 E] [CompleteSpace E] [MeasurableSingletonClass α]
-    [Fintype α] [Nonempty α] (f : α → E) : ⨍ a, f a ∂.count = 𝔼 a, f a := by
-  simp only [average, count_univ, ENat.card_eq_coe_fintype_card, ENat.toENNReal_coe,
-    integral_smul_measure, toReal_natCast, ne_eq, Nat.cast_eq_zero, Fintype.card_ne_zero,
-    not_false_eq_true, toReal_inv_of_toReal_ne_zero, integral_count, Finset.expect,
-    Finset.card_univ]
-  rw [← NNRat.cast_smul_eq_nnqsmul ℝ]
-  simp only [NNRat.cast_divNat, Nat.cast_one, one_div₀]
+theorem average_mem_openSegment_compl_self (hm : NullMeasurableSet s μ)
+    (hs : AverageExists f (μ.restrict s)) (ht : AverageExists f (μ.restrict sᶜ)) :
+    average μ f (by
+      simpa only [union_compl_self, restrict_univ] using
+        hs.union ht aedisjoint_compl_right hm.compl) ∈
+      openSegment ℝ (average (μ.restrict s) f hs) (average (μ.restrict sᶜ) f ht) := by
+  have h := average_union_mem_openSegment aedisjoint_compl_right hm.compl hs ht
+  simpa only [union_compl_self, restrict_univ] using h
 
 section PartialOrder
 variable [PartialOrder E] [IsOrderedAddMonoid E] [IsOrderedModule ℝ E] [ClosedIciTopology E]
 
-/-- The average of a function which is nonnegative almost everywhere is nonnegative. -/
-lemma average_nonneg_of_ae (hf : 0 ≤ᵐ[μ] f) : 0 ≤ ⨍ a, f a ∂μ :=
-  integral_nonneg_of_ae <| hf.filter_mono <| Measure.ae_smul_measure_le _
+lemma average_nonneg_of_ae (hf : 0 ≤ᵐ[μ] f) (h : AverageExists f μ := by average_exists) :
+    0 ≤ average μ f h :=
+  integral_nonneg_of_ae (hf.filter_mono (Measure.ae_smul_measure_le _)) h.normalized
 
-lemma average_nonneg (hf : 0 ≤ f) : 0 ≤ ⨍ a, f a ∂μ := integral_nonneg hf
+lemma average_nonneg (hf : 0 ≤ f) (h : AverageExists f μ := by average_exists) :
+    0 ≤ average μ f h :=
+  integral_nonneg hf h.normalized
 
 end PartialOrder
 
-variable [CompleteSpace E]
-
 @[simp]
-theorem average_const (μ : Measure α) [IsFiniteMeasure μ] [h : NeZero μ] (c : E) :
+theorem average_const (μ : Measure α) [IsFiniteMeasure μ] [NeZero μ] (c : E) :
     ⨍ _x, c ∂μ = c := by
-  rw [average, integral_const, measureReal_def, measure_univ, ENNReal.toReal_one, one_smul]
+  have h : AverageExists (fun _ : α ↦ c) μ := by average_exists
+  have hμ := h.mass_pos.ne'.isUnit
+  rw [average_eq μ _ h hμ, integral_const, inv_smul_smul₀]
 
 theorem setAverage_const {s : Set α} (hs₀ : μ s ≠ 0) (hs : μ s ≠ ∞) (c : E) :
-    ⨍ _ in s, c ∂μ = c :=
-  have := NeZero.mk hs₀; have := Fact.mk hs.lt_top; average_const _ _
+    average (μ.restrict s) (fun _ ↦ c) (.restrict hs₀ hs
+      (by
+        have := Fact.mk hs.lt_top
+        exact (hasBochnerIntegral_const c).bochnerIntegralExists)) = c :=
+  have := NeZero.mk hs₀
+  have := Fact.mk hs.lt_top
+  average_const _ _
 
-theorem integral_average (μ : Measure α) [IsFiniteMeasure μ] (f : α → E) :
-    ∫ _, ⨍ a, f a ∂μ ∂μ = ∫ x, f x ∂μ := by simp
+theorem AverageExists.isFiniteMeasure (h : AverageExists f μ) : IsFiniteMeasure μ :=
+  ⟨h.mass_ne_top.lt_top⟩
 
-theorem setIntegral_setAverage (μ : Measure α) [IsFiniteMeasure μ] (f : α → E) (s : Set α) :
-    ∫ _ in s, ⨍ a in s, f a ∂μ ∂μ = ∫ x in s, f x ∂μ :=
-  integral_average _ _
+theorem integral_average (μ : Measure α) (f : α → E)
+    (h : AverageExists f μ := by average_exists) :
+    integral μ (fun _ ↦ average μ f h)
+        (by have := h.isFiniteMeasure; exact (hasBochnerIntegral_const _).bochnerIntegralExists) =
+      integral μ f h.integralExists := by
+  have := h.isFiniteMeasure
+  rw [integral_const, measure_smul_average]
 
-theorem integral_sub_average (μ : Measure α) [IsFiniteMeasure μ] (f : α → E) :
-    ∫ x, f x - ⨍ a, f a ∂μ ∂μ = 0 := by
-  by_cases hf : Integrable f μ
-  · rw [integral_sub hf (integrable_const _), integral_average, sub_self]
-  refine integral_undef fun h => hf ?_
-  convert! h.add (integrable_const (⨍ a, f a ∂μ))
-  exact (sub_add_cancel _ _).symm
+theorem setIntegral_setAverage (μ : Measure α) (f : α → E) (s : Set α)
+    (h : AverageExists f (μ.restrict s) := by average_exists) :
+    integral (μ.restrict s) (fun _ ↦ average (μ.restrict s) f h)
+        (by have := h.isFiniteMeasure; exact (hasBochnerIntegral_const _).bochnerIntegralExists) =
+      integral (μ.restrict s) f h.integralExists :=
+  integral_average _ _ h
 
-theorem setAverage_sub_setAverage (hs : μ s ≠ ∞) (f : α → E) :
-    ∫ x in s, f x - ⨍ a in s, f a ∂μ ∂μ = 0 :=
-  haveI : Fact (μ s < ∞) := ⟨lt_top_iff_ne_top.2 hs⟩
-  integral_sub_average _ _
+theorem AverageExists.integral_const (h : AverageExists f μ) (c : E) :
+    BochnerIntegralExists (fun _ : α ↦ c) μ :=
+  have := h.isFiniteMeasure
+  (hasBochnerIntegral_const c).bochnerIntegralExists
 
-theorem integral_average_sub [IsFiniteMeasure μ] (hf : Integrable f μ) :
-    ∫ x, ⨍ a, f a ∂μ - f x ∂μ = 0 := by
-  rw [integral_sub (integrable_const _) hf, integral_average, sub_self]
+theorem integral_sub_average (μ : Measure α) (f : α → E)
+    (h : AverageExists f μ := by average_exists) :
+    integral μ (fun x ↦ f x - average μ f h)
+      (h.integralExists.sub (h.integral_const _)) = 0 := by
+  exact (integral_sub h.integralExists (h.integral_const (average μ f h))).trans
+    (sub_eq_zero.mpr (integral_average _ _ h).symm)
 
-theorem setIntegral_setAverage_sub (hs : μ s ≠ ∞) (hf : IntegrableOn f s μ) :
-    ∫ x in s, ⨍ a in s, f a ∂μ - f x ∂μ = 0 :=
-  haveI : Fact (μ s < ∞) := ⟨lt_top_iff_ne_top.2 hs⟩
-  integral_average_sub hf
+theorem integral_average_sub (h : AverageExists f μ) :
+    integral μ (fun x ↦ average μ f h - f x)
+      ((h.integral_const _).sub h.integralExists) = 0 :=
+  (integral_sub (h.integral_const (average μ f h)) h.integralExists).trans
+    (sub_eq_zero.mpr (integral_average _ _ h))
+
+theorem setAverage_sub_setAverage (h : AverageExists f (μ.restrict s)) :
+    integral (μ.restrict s) (fun x ↦ f x - average (μ.restrict s) f h)
+      (h.integralExists.sub (h.integral_const _)) = 0 :=
+  integral_sub_average _ _ h
+
+theorem setIntegral_setAverage_sub (h : AverageExists f (μ.restrict s)) :
+    integral (μ.restrict s) (fun x ↦ average (μ.restrict s) f h - f x)
+      ((h.integral_const _).sub h.integralExists) = 0 :=
+  integral_average_sub h
+
+@[simp]
+theorem average_count [Module ℚ≥0 E] [MeasurableSingletonClass α] [Fintype α] [Nonempty α]
+    (f : α → E) :
+    average Measure.count f (.of_finite (NeZero.ne _)
+      (HasBochnerIntegral.fintype (Integrable.of_finite ..)).bochnerIntegralExists) =
+        𝔼 a, f a := by
+  have h : AverageExists f Measure.count :=
+    .of_finite (NeZero.ne _)
+      (HasBochnerIntegral.fintype (Integrable.of_finite ..)).bochnerIntegralExists
+  rw [average_eq' _ _ h, integral_smul_measure _ _ (inv_ne_top.mpr h.mass_ne_zero)
+    h.integralExists, integral_count]
+  simp only [count_univ, ENat.card_eq_coe_fintype_card, ENat.toENNReal_coe, toReal_natCast, ne_eq,
+    Nat.cast_eq_zero, Fintype.card_ne_zero, not_false_eq_true, toReal_inv_of_toReal_ne_zero,
+    Finset.expect, Finset.card_univ]
+  rw [← NNRat.cast_smul_eq_nnqsmul ℝ]
+  simp only [NNRat.cast_divNat, Nat.cast_one, one_div₀]
 
 end NormedAddCommGroup
 
-theorem ofReal_average {f : α → ℝ} (hf : Integrable f μ) (hf₀ : 0 ≤ᵐ[μ] f) :
-    ENNReal.ofReal (⨍ x, f x ∂μ) = ENNReal.divInf (∫⁻ x, ENNReal.ofReal (f x) ∂μ) (μ univ) := by
-  obtain rfl | hμ := eq_or_ne μ 0
-  · simp [ENNReal.divInf]
-  · rw [average_eq', integral_smul_measure, smul_eq_mul, ofReal_mul toReal_nonneg,
-      ofReal_toReal (inv_ne_top.2 <| measure_univ_ne_zero.2 hμ),
-      ofReal_integral_eq_lintegral_ofReal hf hf₀, ENNReal.divInf, mul_comm]
+theorem ofReal_average {f : α → ℝ} (hf : Integrable f μ) (hf₀ : 0 ≤ᵐ[μ] f)
+    (h : AverageExists f μ := by average_exists) :
+    ENNReal.ofReal (average μ f h) = ENNReal.divInf (∫⁻ x, ENNReal.ofReal (f x) ∂μ) (μ univ) := by
+  rw [average_eq' μ f h, integral_smul_measure f _ (inv_ne_top.mpr h.mass_ne_zero)
+    h.integralExists, smul_eq_mul, ofReal_mul toReal_nonneg, ofReal_toReal
+      (inv_ne_top.mpr h.mass_ne_zero), ofReal_integral_eq_lintegral_ofReal hf hf₀,
+    ENNReal.divInf, mul_comm]
 
-theorem ofReal_setAverage {f : α → ℝ} (hf : IntegrableOn f s μ) (hf₀ : 0 ≤ᵐ[μ.restrict s] f) :
-    ENNReal.ofReal (⨍ x in s, f x ∂μ) =
+theorem ofReal_setAverage {f : α → ℝ} (hf : IntegrableOn f s μ) (hf₀ : 0 ≤ᵐ[μ.restrict s] f)
+    (h : AverageExists f (μ.restrict s) := by average_exists) :
+    ENNReal.ofReal (average (μ.restrict s) f h) =
       ENNReal.divInf (∫⁻ x in s, ENNReal.ofReal (f x) ∂μ) (μ s) := by
-  simpa using ofReal_average hf hf₀
+  simpa only [restrict_apply_univ] using ofReal_average hf hf₀ h
 
-theorem toReal_laverage {f : α → ℝ≥0∞} (hf : AEMeasurable f μ) (hf' : ∀ᵐ x ∂μ, f x ≠ ∞) :
-    (⨍⁻ x, f x ∂μ).toReal = ⨍ x, (f x).toReal ∂μ := by
-  rw [average_eq', integral_smul_measure, laverage_eq', lintegral_smul_measure,
-    integral_toReal hf (hf'.mono fun _ => lt_top_iff_ne_top.2)]
-  simp only [smul_eq_mul, toReal_mul]
+theorem toReal_laverage {f : α → ℝ≥0∞} (hf : AEMeasurable f μ)
+    (hi : ∫⁻ x, f x ∂μ ≠ ∞) (h₀ : μ univ ≠ 0) (h : μ univ ≠ ∞) :
+    (⨍⁻ x, f x ∂μ).toReal = average μ (fun x ↦ (f x).toReal)
+      ⟨h₀, h, (integrable_toReal_of_lintegral_ne_top hf hi).bochnerIntegralExists⟩ := by
+  rw [average, integral_smul_measure _ _ (inv_ne_top.mpr h₀)
+    (integrable_toReal_of_lintegral_ne_top hf hi).bochnerIntegralExists, laverage_eq',
+    lintegral_smul_measure, integral_toReal hf hi, smul_eq_mul, toReal_mul, smul_eq_mul]
 
 theorem toReal_setLAverage {f : α → ℝ≥0∞} (hf : AEMeasurable f (μ.restrict s))
-    (hf' : ∀ᵐ x ∂μ.restrict s, f x ≠ ∞) :
-    (⨍⁻ x in s, f x ∂μ).toReal = ⨍ x in s, (f x).toReal ∂μ := by
-  simpa [laverage_eq] using toReal_laverage hf hf'
+    (hi : ∫⁻ x in s, f x ∂μ ≠ ∞) (h₀ : μ s ≠ 0) (h : μ s ≠ ∞) :
+    (⨍⁻ x in s, f x ∂μ).toReal = average (μ.restrict s) (fun x ↦ (f x).toReal)
+      (.restrict h₀ h (integrable_toReal_of_lintegral_ne_top hf hi).bochnerIntegralExists) :=
+  toReal_laverage hf hi (by rwa [restrict_apply_univ]) (by rwa [restrict_apply_univ])
 
 /-! ### First moment method -/
 
@@ -604,13 +709,13 @@ theorem measure_le_setAverage_pos (hμ : μ s ≠ 0) (hμ₁ : μ s ≠ ∞) (hf
     rwa [restrict_apply₀, inter_comm]
     exact AEStronglyMeasurable.nullMeasurableSet_le hf.1 aestronglyMeasurable_const
   have := Fact.mk hμ₁.lt_top
-  refine (integral_sub_average (μ.restrict s) f).not_gt ?_
-  refine (setIntegral_pos_iff_support_of_nonneg_ae ?_ ?_).2 ?_
+  have h := AverageExists.restrict hμ hμ₁ hf.bochnerIntegralExists
+  refine (integral_sub_average (μ.restrict s) f h).not_gt ?_
+  refine (setIntegral_pos_iff_support_of_nonneg_ae ?_ (hf.sub (integrableOn_const hμ₁))).2 ?_
   · refine measure_mono_null (fun x hx ↦ ?_) H
-    simp only [Pi.zero_apply, sub_nonneg, mem_compl_iff, mem_ofPred_eq, not_le] at hx
+    simp only [Pi.zero_apply, Pi.sub_apply, sub_nonneg, mem_compl_iff, mem_ofPred_eq, not_le] at hx
     exact hx.le
-  · exact hf.sub (integrableOn_const hμ₁)
-  · rwa [pos_iff_ne_zero, inter_comm, ← sdiff_compl, ← sdiff_inter_self_eq_sdiff,
+  · rwa [pos_iff_ne_zero, inter_comm, ← Set.sdiff_compl, ← sdiff_inter_self_eq_sdiff,
       measure_sdiff_null]
     refine measure_mono_null ?_ (measure_inter_eq_zero_of_restrict H)
     exact inter_subset_inter_left _ fun a ha => (sub_eq_zero.1 <| of_not_not ha).le
@@ -619,7 +724,8 @@ theorem measure_le_setAverage_pos (hμ : μ s ≠ 0) (hμ₁ : μ s ≠ ∞) (hf
 measure. -/
 theorem measure_setAverage_le_pos (hμ : μ s ≠ 0) (hμ₁ : μ s ≠ ∞) (hf : IntegrableOn f s μ) :
     0 < μ ({x ∈ s | ⨍ a in s, f a ∂μ ≤ f x}) := by
-  simpa [integral_neg, neg_div₀] using measure_le_setAverage_pos hμ hμ₁ hf.neg
+  have h := AverageExists.restrict hμ hμ₁ hf.bochnerIntegralExists
+  simpa [average_fun_neg h] using measure_le_setAverage_pos hμ hμ₁ hf.neg
 
 /-- **First moment method**. The minimum of an integrable function is smaller than its mean. -/
 theorem exists_le_setAverage (hμ : μ s ≠ 0) (hμ₁ : μ s ≠ ∞) (hf : IntegrableOn f s μ) :
@@ -674,7 +780,8 @@ theorem exists_notMem_null_le_average (hμ : μ ≠ 0) (hf : Integrable f μ) (h
 avoiding a null set. -/
 theorem exists_notMem_null_average_le (hμ : μ ≠ 0) (hf : Integrable f μ) (hN : μ N = 0) :
     ∃ x, x ∉ N ∧ ⨍ a, f a ∂μ ≤ f x := by
-  simpa [integral_neg, neg_div] using exists_notMem_null_le_average hμ hf.neg hN
+  have h := AverageExists.of_finite hμ hf.bochnerIntegralExists
+  simpa [average_fun_neg h] using exists_notMem_null_le_average hμ hf.neg hN
 
 end FiniteMeasure
 
@@ -739,9 +846,7 @@ theorem measure_le_setLAverage_pos (hμ : μ s ≠ 0) (hμ₁ : μ s ≠ ∞)
   refine this.trans_le (measure_mono ?_)
   rintro x ⟨hfx, hx⟩
   dsimp at hfx
-  rwa [← toReal_laverage hf, toReal_le_toReal hx (setLAverage_lt_top h).ne] at hfx
-  simp_rw [ae_iff, not_ne_iff]
-  exact measure_eq_top_of_lintegral_ne_top hf h
+  rwa [← toReal_setLAverage hf h hμ hμ₁, toReal_le_toReal hx (setLAverage_lt_top h).ne] at hfx
 
 /-- **First moment method**. A measurable function is greater than its mean on a set of positive
 measure. -/
@@ -760,10 +865,9 @@ theorem measure_setLAverage_le_pos (hμ : μ s ≠ 0) (hs : NullMeasurableSet s 
   refine this.trans_le (measure_mono ?_)
   rintro x ⟨hfx, hx⟩
   dsimp at hfx
-  rw [← toReal_laverage hg.aemeasurable, toReal_le_toReal (setLAverage_lt_top hint).ne hx] at hfx
-  · exact hfx.trans (hgf _)
-  · simp_rw [ae_iff, not_ne_iff]
-    exact measure_eq_top_of_lintegral_ne_top hg.aemeasurable hint
+  rw [← toReal_setLAverage hg.aemeasurable hint hμ hμ₁,
+    toReal_le_toReal (setLAverage_lt_top hint).ne hx] at hfx
+  exact hfx.trans (hgf _)
 
 /-- **First moment method**. The minimum of a measurable function is smaller than its mean. -/
 theorem exists_le_setLAverage (hμ : μ s ≠ 0) (hμ₁ : μ s ≠ ∞) (hf : AEMeasurable f (μ.restrict s)) :
@@ -866,66 +970,41 @@ theorem exists_notMem_null_lintegral_le (hint : ∫⁻ a, f a ∂μ ≠ ∞) (hN
 end ProbabilityMeasure
 end FirstMomentENNReal
 
-/-- If the average of a function `f` along a sequence of sets `aₙ` converges to `c` (more precisely,
-we require that `⨍ y in a i, ‖f y - c‖ ∂μ` tends to `0`), then the integral of `gₙ • f` also tends
-to `c` if `gₙ` is supported in `aₙ`, has integral converging to one and supremum at most `K / μ aₙ`,
-where `μ aₙ` is finite and positive.
--/
+/-- If local averages of the distance to `c` tend to zero, then normalized weighted
+integrals with supports in those sets also tend to `c`. Only indices eventually in the filter
+need witnesses for the three integrals. -/
 theorem tendsto_integral_smul_of_tendsto_average_norm_sub
-    [CompleteSpace E]
     {ι : Type*} {a : ι → Set α} {l : Filter ι} {f : α → E} {c : E} {g : ι → α → ℝ} (K : ℝ)
-    (hf : Tendsto (fun i ↦ ⨍ y in a i, ‖f y - c‖ ∂μ) l (𝓝 0))
-    (f_int : ∀ᶠ i in l, IntegrableOn f (a i) μ)
-    (hg : Tendsto (fun i ↦ ∫ y, g i y ∂μ) l (𝓝 1))
+    {u z : ι → ℝ} {w : ι → E}
+    (hu : ∀ᶠ i in l, HasAverage (fun y ↦ ‖f y - c‖) (u i) (μ.restrict (a i)))
+    (hf : Tendsto u l (𝓝 0)) (hz : ∀ᶠ i in l, HasBochnerIntegral (g i) (z i) μ)
+    (hg : Tendsto z l (𝓝 1)) (hw : ∀ᶠ i in l, HasBochnerIntegral (fun y ↦ g i y • f y) (w i) μ)
     (g_supp : ∀ᶠ i in l, Function.support (g i) ⊆ a i)
     (g_bound : ∀ᶠ i in l, ∃ (_ : 0 < μ.real (a i)), ∀ x, |g i x| ≤ K / μ.real (a i)) :
-    Tendsto (fun i ↦ ∫ y, g i y • f y ∂μ) l (𝓝 c) := by
-  have g_int : ∀ᶠ i in l, Integrable (g i) μ := by
-    filter_upwards [(tendsto_order.1 hg).1 _ zero_lt_one] with i hi
-    contrapose hi
-    simp only [integral_undef hi, lt_self_iff_false, not_false_eq_true]
-  have I : ∀ᶠ i in l, ∫ y, g i y • (f y - c) ∂μ + (∫ y, g i y ∂μ) • c = ∫ y, g i y • f y ∂μ := by
-    filter_upwards [f_int, g_int, g_supp, g_bound] with i hif hig hisupp hibound
-    obtain ⟨hai, hibound⟩ := hibound
-    rw [← integral_smul_const, ← integral_add]
-    · simp only [smul_sub, sub_add_cancel]
-    · simp_rw [smul_sub]
-      apply Integrable.sub _ (hig.smul_const _)
-      have A : Function.support (fun y ↦ g i y • f y) ⊆ a i := by
-        apply Subset.trans _ hisupp
-        exact Function.support_smul_subset_left _ _
-      rw [← integrableOn_iff_integrable_of_support_subset A]
-      apply Integrable.smul_of_top_right hif
-      exact memLp_top_of_bound hig.aestronglyMeasurable.restrict
-        (K / μ.real (a i)) (Eventually.of_forall hibound)
-    · exact hig.smul_const _
-  have L0 : Tendsto (fun i ↦ ∫ y, g i y • (f y - c) ∂μ) l (𝓝 0) := by
-    have := hf.const_mul K
-    simp only [mul_zero] at this
-    refine squeeze_zero_norm' ?_ this
-    filter_upwards [g_supp, g_bound, f_int] with i hi h'i h''i
-    obtain ⟨hai, h'i⟩ := h'i
-    have mu_ai : μ (a i) < ∞ := (ENNReal.toReal_pos_iff.1 hai).2
-    have hai' : IsUnit ((μ.restrict (a i)).real univ) := by
-      rw [measureReal_restrict_apply_univ]
-      exact hai.ne'.isUnit
-    apply (norm_integral_le_integral_norm _).trans
-    simp_rw [average_eq (hμ := hai'), smul_eq_mul, ← integral_const_mul, norm_smul, ← mul_assoc,
-      ← div_eq_mul_inv₀]
-    have : ∀ x, x ∉ a i → ‖g i x‖ * ‖(f x - c)‖ = 0 := by
-      intro x hx
-      have : g i x = 0 := by rw [← Function.notMem_support]; exact fun h ↦ hx (hi h)
-      simp [this]
-    rw [← setIntegral_eq_integral_of_forall_compl_eq_zero this (μ := μ)]
-    refine integral_mono_of_nonneg (Eventually.of_forall (fun x ↦ by positivity)) ?_
-      (Eventually.of_forall (fun x ↦ ?_))
-    · apply (Integrable.sub h''i _).norm.const_mul
-      change IntegrableOn (fun _ ↦ c) (a i) μ
-      simp [mu_ai]
-    · dsimp; gcongr; simpa using h'i x
-  have := L0.add (hg.smul_const c)
-  simp only [one_smul, zero_add] at this
-  exact Tendsto.congr' I this
+    Tendsto w l (𝓝 c) := by
+  have hlim : Tendsto (fun i ↦ w i - z i • c) l (𝓝 0) := by
+    have h := hf.const_mul K
+    rw [mul_zero] at h
+    refine squeeze_zero_norm' ?_ h
+    filter_upwards [hu, hz, hw, g_supp, g_bound] with i hui hzi hwi hi hb
+    obtain ⟨hai, hb⟩ := hb
+    have hdiff : HasBochnerIntegral (fun y ↦ g i y • (f y - c)) (w i - z i • c) μ := by
+      refine (hwi.sub (hzi.continuousLinearMap ((1 : ℝ →L[ℝ] ℝ).smulRight c))).congr ?_
+      exact Eventually.of_forall fun y ↦ (smul_sub _ _ _).symm
+    have hd := hdiff.restrict_of_ae_compl_eq_zero (s := a i) (Eventually.of_forall fun x hx ↦ by
+      have hz : g i x = 0 := Function.notMem_support.mp (fun h ↦ hx (hi h))
+      simp [hz])
+    have h₀ := hui.averageExists
+    have hi' := h₀.integralExists.integrable.const_mul (K / μ.real (a i))
+    have he : average (μ.restrict (a i)) (fun y ↦ ‖f y - c‖) h₀ = u i :=
+      (average_eq_iff_hasAverage _).mpr hui
+    rw [← he, setAverage_eq μ _ _ h₀ hai.ne'.isUnit, smul_eq_mul, ← mul_assoc, ← div_eq_mul_inv₀]
+    rw [← integral_const_mul _ _ h₀.integralExists, ← hd.integral_eq]
+    refine norm_integral_le_of_norm_le hi' ?_ hd.bochnerIntegralExists
+    exact Eventually.of_forall fun x ↦ by
+      rw [norm_smul, Real.norm_eq_abs]
+      exact mul_le_mul_of_nonneg_right (hb x) (norm_nonneg _)
+  simpa only [sub_add_cancel, one_smul, zero_add] using hlim.add (hg.smul_const c)
 
 /-- If `s` is a connected set of finite, nonzero `μ`-measure and `f : α → ℝ` is continuous on `s`
 and integrable on `s` w.r.t. `μ`, then `f` attains its `μ`-average on `s`. -/

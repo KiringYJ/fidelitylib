@@ -118,20 +118,25 @@ theorem antideriv_bernoulliFun (k : ℕ) (x : ℝ) :
   convert! (hasDerivAt_bernoulliFun (k + 1) x).div_const _ using 1
   simp
 
-theorem integral_bernoulliFun : ∫ x : ℝ in 0..1, bernoulliFun k x = if k = 0 then 1 else 0 := by
+theorem integral_bernoulliFun :
+    intervalIntegral (bernoulliFun k) 0 1 volume
+      (intervalIntegrable_bernoulliFun k _ _).intervalIntegralExists = if k = 0 then 1 else 0 := by
   simp +contextual [integral_eq_sub_of_hasDerivAt (fun x _ => antideriv_bernoulliFun k x)
       (intervalIntegrable_bernoulliFun k _ _), bernoulliFun_eval_one, ← sub_div]
   split_ifs with hk <;> simp_all
 
 variable {k} in
 theorem integral_bernoulliFun_eq_zero (hk : k ≠ 0) :
-    ∫ x : ℝ in 0..1, bernoulliFun k x = 0 := by
+    intervalIntegral (bernoulliFun k) 0 1 volume
+      (intervalIntegrable_bernoulliFun k _ _).intervalIntegralExists = 0 := by
   rw [integral_bernoulliFun, ite_eq_right hk]
 
 /-- Fundamental theorem of calculus to express a Bernoulli polynomial via the previous one -/
 theorem bernoulliFun_eq_integral (k : ℕ) (x y : ℝ) :
     bernoulliFun (k + 1) y =
-      bernoulliFun (k + 1) x + ∫ t in x..y, (k + 1 : ℕ) * bernoulliFun k t := by
+      bernoulliFun (k + 1) x + intervalIntegral
+        (fun t ↦ (k + 1 : ℕ) * bernoulliFun k t) x y volume
+        ((intervalIntegrable_bernoulliFun k x y).const_mul _).intervalIntegralExists := by
   rw [intervalIntegral.integral_eq_sub_of_hasDerivAt, add_sub_cancel]
   · exact fun y _ ↦ hasDerivAt_bernoulliFun _ y
   · exact Continuous.intervalIntegrable (by fun_prop) _ _
@@ -179,25 +184,38 @@ theorem bernoulliFun_mul (k : ℕ) {m : ℕ} (m0 : m ≠ 0) (x : ℝ) :
     have fc (x) : f (k + 1) x = f (k + 1) 0 :=
       is_const_of_deriv_eq_zero (fun _ ↦ (d _).differentiableAt) (fun _ ↦ (d _).deriv) x 0
     generalize f (k + 1) 0 = c at fc
-    have i : ∫ x in (0 : ℝ)..m⁻¹, f (k + 1) x = 0 := by
-      simp only [f]
-      rw [intervalIntegral.integral_sub,
-        intervalIntegral.integral_comp_mul_left _ (hc := m0'), mul_zero,
-        mul_inv_cancel₀, integral_bernoulliFun_eq_zero (by lia), smul_zero, sub_eq_zero,
-        intervalIntegral.integral_const_mul, eq_comm (a := 0), mul_eq_zero]
-      · right
-        rw [intervalIntegral.integral_finsetSum]
-        · simp only [intervalIntegral.integral_comp_add_right, zero_add, ← one_div₀, ← add_div,
-            add_comm (1 : ℝ), ← Nat.cast_add_one]
-          rw [intervalIntegral.sum_integral_adjacent_intervals]
-          · simp [div_self, integral_bernoulliFun_eq_zero]
-          · intros; exact Continuous.intervalIntegrable (by fun_prop) _ _
-        · intros; exact Continuous.intervalIntegrable (by fun_prop) _ _
-      · exact Continuous.intervalIntegrable (by fun_prop) _ _
-      · exact Continuous.intervalIntegrable (by fun_prop) _ _
-    simp only [fc, intervalIntegral.integral_const, sub_zero, smul_eq_mul, mul_eq_zero,
-      inv_ne_zero, false_or] at i
-    simpa only [i] using fc
+    have hB : HasIntervalIntegral (bernoulliFun (k + 1)) 0 volume 0 1 :=
+      (intervalIntegral_eq_iff_hasIntervalIntegral _).mp
+        (integral_bernoulliFun_eq_zero (Nat.succ_ne_zero k))
+    have hmul : HasIntervalIntegral (bernoulliFun (k + 1)) 0 volume
+        ((m : ℝ) * 0) ((m : ℝ) * (m : ℝ)⁻¹) := by rw [mul_zero, mul_inv_cancel₀]; exact hB
+    have hscaled := hmul.comp_mul_left m0'
+    let p (i : ℕ) := (i : ℝ) / (m : ℝ)
+    let v (i : ℕ) := intervalIntegral (bernoulliFun (k + 1)) (p i) (p (i + 1)) volume
+      (intervalIntegrable_bernoulliFun _ _ _).intervalIntegralExists
+    have hv (i : ℕ) : HasIntervalIntegral (bernoulliFun (k + 1)) (v i) volume
+        (p i) (p (i + 1)) := (intervalIntegrable_bernoulliFun _ _ _).hasIntervalIntegral
+    have hsum : ∑ i ∈ Finset.range m, v i = 0 := by
+      have hi := HasIntervalIntegral.sum_adjacent_Ico (Nat.zero_le m) (fun i _ ↦ hv i)
+      rw [Nat.Ico_zero_eq_range, show p 0 = 0 by simp [p], show p m = 1 by simp [p] ] at hi
+      exact hi.unique hB
+    have hshift (i : ℕ) : HasIntervalIntegral
+        (fun t ↦ bernoulliFun (k + 1) (t + p i)) (v i) volume 0 (m : ℝ)⁻¹ := by
+      apply HasIntervalIntegral.comp_add_right
+      rw [zero_add, show (m : ℝ)⁻¹ + p i = p (i + 1) by
+        simp only [p, ← one_div₀, ← add_div, Nat.cast_add, Nat.cast_one, add_comm (1 : ℝ)] ]
+      exact hv i
+    have hsum' := HasIntervalIntegral.sum (s := Finset.range m)
+      (u := fun i t ↦ bernoulliFun (k + 1) (t + p i)) (z := v) (fun i _ ↦ hshift i)
+    have hi := hscaled.sub (hsum'.smul ((m : ℝ) ^ (k + 1) / (m : ℝ)))
+    rw [hsum, smul_zero, smul_zero, sub_zero] at hi
+    have hc : HasIntervalIntegral (fun _ ↦ c) 0 volume 0 (m : ℝ)⁻¹ := by
+      refine hi.congr_ae (.of_forall fun t ↦ ?_)
+      simpa only [f, Pi.sub_apply, Finset.sum_apply, smul_eq_mul, p] using! fc t
+    have hz := hc.intervalIntegral_eq
+    simp only [intervalIntegral.integral_const, sub_zero, smul_eq_mul, mul_eq_zero,
+      inv_ne_zero, false_or] at hz
+    simpa only [hz] using fc
 
 /-!
 ### Values at 1/2
@@ -231,6 +249,8 @@ section BernoulliFourierCoeffs
 /-- The `n`-th Fourier coefficient of the `k`-th Bernoulli function on the interval `[0, 1]`. -/
 def bernoulliFourierCoeff (k : ℕ) (n : ℤ) : ℂ :=
   fourierCoeffOn zero_lt_one (fun x => bernoulliFun k x) n
+    ((continuous_ofReal.comp (continuous_bernoulliFun k)).intervalIntegrable 0 1
+      |>.fourierCoeffOnExists zero_lt_one n)
 
 private theorem isUnit_fourierFrequency {n : ℤ} (hn : n ≠ 0) :
     IsUnit (2 * (π : ℂ) * I * n) :=
@@ -254,7 +274,8 @@ theorem bernoulliFourierCoeff_recurrence (k : ℕ) {n : ℤ} (hn : n ≠ 0) :
     add_sub_cancel_left]
   congr 2
   · split_ifs <;> simp only [ofReal_one, ofReal_zero]
-  · simp_rw [ofReal_mul, ofReal_natCast, fourierCoeffOn.const_mul]
+  · simp only [ofReal_mul, ofReal_natCast]
+    apply fourierCoeffOn.const_mul
 
 /-- The Fourier coefficients of `B₀(x) = 1`. -/
 theorem bernoulli_zero_fourier_coeff {n : ℤ} (hn : n ≠ 0) : bernoulliFourierCoeff 0 n = 0 := by
@@ -262,9 +283,15 @@ theorem bernoulli_zero_fourier_coeff {n : ℤ} (hn : n ≠ 0) : bernoulliFourier
 
 /-- The `0`-th Fourier coefficient of `Bₖ(x)`. -/
 theorem bernoulliFourierCoeff_zero {k : ℕ} (hk : k ≠ 0) : bernoulliFourierCoeff k 0 = 0 := by
-  simp_rw [bernoulliFourierCoeff, fourierCoeffOn_eq_integral, neg_zero, fourier_zero, sub_zero,
-    div_one₀, one_smul, intervalIntegral.integral_ofReal, integral_bernoulliFun_eq_zero hk,
-    ofReal_zero]
+  have hi := (intervalIntegral_eq_iff_hasIntervalIntegral _).mp
+    (integral_bernoulliFun_eq_zero hk)
+  have hz : HasIntervalIntegral
+      (fourierOnIntegrand zero_lt_one (fun x ↦ (bernoulliFun k x : ℂ)) 0) 0 volume 0 1 := by
+    have hh := hi.continuousLinearMap ofRealCLM
+    rw [map_zero] at hh
+    refine hh.congr_ae (.of_forall fun x ↦ ?_)
+    simp [fourierOnIntegrand]
+  rw [bernoulliFourierCoeff, fourierCoeffOn, hz.intervalIntegral_eq, smul_zero]
 
 theorem bernoulliFourierCoeff_eq {k : ℕ} (hk : k ≠ 0) (n : ℤ) (hn : n ≠ 0) :
     bernoulliFourierCoeff k n =
@@ -299,16 +326,29 @@ theorem periodizedBernoulli.continuous {k : ℕ} (hk : k ≠ 1) : Continuous (pe
     (mod_cast (bernoulliFun_endpoints_eq_of_ne_one hk).symm)
     (Polynomial.continuous _).continuousOn
 
+theorem fourierCoeffExists_periodizedBernoulli (k : ℕ) (n : ℤ) :
+    FourierCoeffExists ((↑) ∘ periodizedBernoulli k : 𝕌 → ℂ) n := by
+  have hc := continuous_ofReal.comp (continuous_bernoulliFun k)
+  obtain ⟨C, hC⟩ := (isCompact_Icc (a := (0 : ℝ)) (b := 1)).exists_bound_of_continuousOn
+    hc.continuousOn
+  refine Integrable.fourierCoeffExists ((integrable_const C).mono' ?_ ?_) n
+  · exact (hc.measurable.comp (measurable_subtype_coe.comp
+      (AddCircle.measurableEquivIco 1 0).measurable)).aestronglyMeasurable
+  · refine .of_forall fun x ↦ hC (AddCircle.equivIco 1 0 x).val ?_
+    simpa only [zero_add] using Ico_subset_Icc_self (AddCircle.equivIco 1 0 x).property
+
 private theorem fourierCoeff_bernoulli_eq_coeff (k : ℕ) (n : ℤ) :
-    fourierCoeff ((↑) ∘ periodizedBernoulli k : 𝕌 → ℂ) n = bernoulliFourierCoeff k n := by
-  have : ((↑) ∘ periodizedBernoulli k : 𝕌 → ℂ) = AddCircle.liftIco 1 0 ((↑) ∘ bernoulliFun k) := by
-    ext1 x; rfl
-  rw [this, fourierCoeff_liftIco_eq]
-  simp only [bernoulliFourierCoeff, zero_add]
-  rfl
+    fourierCoeff ((↑) ∘ periodizedBernoulli k : 𝕌 → ℂ) n
+      (fourierCoeffExists_periodizedBernoulli k n) = bernoulliFourierCoeff k n := by
+  simpa only [zero_add, bernoulliFourierCoeff] using!
+    fourierCoeff_liftIco_eq (T := 1) (a := 0) (ofReal ∘ bernoulliFun k) n
+      (fourierCoeffExists_periodizedBernoulli k n)
+      (((continuous_ofReal.comp (continuous_bernoulliFun k)).intervalIntegrable _ _
+        ).fourierCoeffOnExists _ n)
 
 theorem fourierCoeff_bernoulli_eq {k : ℕ} (hk : k ≠ 0) (n : ℤ) (hn : n ≠ 0) :
-    fourierCoeff ((↑) ∘ periodizedBernoulli k : 𝕌 → ℂ) n =
+    fourierCoeff ((↑) ∘ periodizedBernoulli k : 𝕌 → ℂ) n
+      (fourierCoeffExists_periodizedBernoulli k n) =
       Checked.div (-(k ! : ℂ)) ((2 * π * I * n) ^ k)
         (by exact (isUnit_fourierFrequency hn).pow k) :=
   (fourierCoeff_bernoulli_eq_coeff k n).trans (bernoulliFourierCoeff_eq hk n hn)
@@ -354,11 +394,11 @@ theorem hasSum_one_div_pow_mul_fourier_mul_bernoulliFun {k : ℕ} (hk : 2 ≤ k)
   have hk0 : k ≠ 0 := by omega
   have h0 : fourierCoeff B 0 = 0 :=
     (fourierCoeff_bernoulli_eq_coeff k 0).trans (bernoulliFourierCoeff_zero hk0)
-  have hsupport : Function.support (fourierCoeff B) ⊆ {n : ℤ | n ≠ 0} := by
+  have hsupport : Function.support (fun n ↦ fourierCoeff B n) ⊆ {n : ℤ | n ≠ 0} := by
     intro n hn h
     subst n
     exact hn h0
-  have hsumCoeffs : Summable (fourierCoeff B) := by
+  have hsumCoeffs : Summable (fun n ↦ fourierCoeff B n) := by
     have hf : Summable (fun n : {n : ℤ // n ≠ 0} ↦ fourierCoeff B n) :=
       (summable_bernoulli_fourier hk).congr fun n ↦
         (fourierCoeff_bernoulli_eq hk0 n n.2).symm
@@ -380,7 +420,8 @@ theorem hasSum_one_div_pow_mul_fourier_mul_bernoulliFun {k : ℕ} (hk : 2 ≤ k)
   have hfreq := isUnit_fourierFrequency n.2
   symm
   change -(2 * (π : ℂ) * I) ^ k / (k ! : ℂ) *
-      (fourierCoeff ((↑) ∘ periodizedBernoulli k : 𝕌 → ℂ) n • fourier n (y : 𝕌)) = _
+      (fourierCoeff ((↑) ∘ periodizedBernoulli k : 𝕌 → ℂ) n
+        (fourierCoeffExists_periodizedBernoulli k n) • fourier n (y : 𝕌)) = _
   rw [smul_eq_mul, fourierCoeff_bernoulli_eq hk0 n n.2]
   simp only [mul_pow (2 * (π : ℂ) * I)]
   field

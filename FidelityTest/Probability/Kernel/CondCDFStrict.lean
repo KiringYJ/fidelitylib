@@ -198,11 +198,12 @@ example [IsFiniteMeasure ρ] (hF : IsCondCDF ρ F) (x : ℝ) : Integrable (fun a
   hF.integrable x
 
 example [IsFiniteMeasure ρ] (hF : IsCondCDF ρ F) (x : ℝ) {s : Set α} (hs : MeasurableSet s) :
-    ∫ a in s, F a x ∂ρ.fst = ρ.real (s ×ˢ Iic x) :=
+    integral (ρ.fst.restrict s) _ (hF.integrable x).restrict.bochnerIntegralExists =
+      ρ.real (s ×ˢ Iic x) :=
   hF.setIntegral x hs
 
 example [IsFiniteMeasure ρ] (hF : IsCondCDF ρ F) (x : ℝ) :
-    ∫ a, F a x ∂ρ.fst = ρ.real (univ ×ˢ Iic x) :=
+    integral ρ.fst _ (hF.integrable x).bochnerIntegralExists = ρ.real (univ ×ˢ Iic x) :=
   hF.integral x
 
 example [IsFiniteMeasure ρ] (hF : IsCondCDF ρ F) :

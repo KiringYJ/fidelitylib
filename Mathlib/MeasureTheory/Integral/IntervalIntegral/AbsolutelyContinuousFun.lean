@@ -233,42 +233,53 @@ theorem AbsolutelyContinuousOnInterval.const_of_ae_hasDerivAt_zero {f : ℝ → 
 continuous on `uIcc a b`, then `∫ (x : ℝ) in a..b, deriv f x = f b - f a`. -/
 theorem AbsolutelyContinuousOnInterval.integral_deriv_eq_sub {f : ℝ → ℝ} {a b : ℝ}
     (hf : AbsolutelyContinuousOnInterval f a b) :
-    ∫ (x : ℝ) in a..b, deriv f x = f b - f a := by
-  have f_deriv_integral_ac :=
-    hf.intervalIntegrable_deriv.absolutelyContinuousOnInterval_intervalIntegral
-    (c := a) (by simp)
-  let g (x : ℝ) := f x - ∫ (t : ℝ) in a..x, deriv f t
-  have g_ac : AbsolutelyContinuousOnInterval g a b := hf.sub (f_deriv_integral_ac)
-  have g_ae_deriv_zero : ∀ᵐ x, x ∈ uIcc a b → HasDerivAt g 0 x := by
-    filter_upwards [hf.ae_differentiableAt, hf.intervalIntegrable_deriv.ae_hasDerivAt_integral]
+    intervalIntegral (deriv f) a b volume hf.intervalIntegrable_deriv.intervalIntegralExists =
+      f b - f a := by
+  have hi := hf.intervalIntegrable_deriv
+  have hex (x : ℝ) (hx : x ∈ uIcc a b) :
+      ∃ v, HasIntervalIntegral (deriv f) v volume a x :=
+    (hi.mono_set (uIcc_subset_uIcc_left hx)).intervalIntegralExists
+  choose! P hP using hex
+  have hPac := hi.absolutelyContinuousOnInterval_intervalIntegral hP
+  have g_ac := hf.sub hPac
+  have g_ae_deriv_zero : ∀ᵐ x, x ∈ uIcc a b → HasDerivAt (f - P) 0 x := by
+    filter_upwards [hf.ae_differentiableAt, hi.ae_hasDerivAt_integral]
       with x hx₁ hx₂ hx₃
-    convert! (hx₁ hx₃).hasDerivAt.sub (hx₂ hx₃ a (by simp))
-    abel
+    simpa only [sub_self] using
+      (hx₁ hx₃).hasDerivAt.sub (hx₂ hx₃ a left_mem_uIcc P hP)
   obtain ⟨C, hC⟩ := g_ac.const_of_ae_hasDerivAt_zero g_ae_deriv_zero
-  have : f a = g a := by simp [g]
-  have := hC a (by simp)
-  have := hC b (by simp)
-  grind
+  have hA := hC a left_mem_uIcc
+  have hB := hC b right_mem_uIcc
+  have ha := (hP a left_mem_uIcc).unique HasIntervalIntegral.refl
+  rw [(hP b right_mem_uIcc).intervalIntegral_eq]
+  simp only [Pi.sub_apply] at hA hB
+  linarith
 
-/-- The integral of the derivative of a product of two absolutely continuous functions. -/
+theorem AbsolutelyContinuousOnInterval.hasIntervalIntegral_deriv_mul {f g : ℝ → ℝ} {a b : ℝ}
+    (hf : AbsolutelyContinuousOnInterval f a b) (hg : AbsolutelyContinuousOnInterval g a b) :
+    HasIntervalIntegral (fun x ↦ deriv f x * g x + f x * deriv g x)
+      (f b * g b - f a * g a) volume a b := by
+  have hi := (hf.fun_mul hg).intervalIntegrable_deriv.hasIntervalIntegral
+  rw [(hf.fun_mul hg).integral_deriv_eq_sub] at hi
+  refine hi.congr_ae ((ae_restrict_iff' measurableSet_uIoc).mpr ?_)
+  filter_upwards [hf.ae_differentiableAt, hg.ae_differentiableAt] with x hx₁ hx₂ hx₃
+  have hx₄ : x ∈ uIcc a b := uIoc_subset_uIcc hx₃
+  exact ((hx₁ hx₄).hasDerivAt.mul (hx₂ hx₄).hasDerivAt).deriv
+
 theorem AbsolutelyContinuousOnInterval.integral_deriv_mul_eq_sub
     {f g : ℝ → ℝ} {a b : ℝ}
     (hf : AbsolutelyContinuousOnInterval f a b) (hg : AbsolutelyContinuousOnInterval g a b) :
-    ∫ x in a..b, deriv f x * g x + f x * deriv g x = f b * g b - f a * g a := by
-  rw [← (hf.fun_mul hg).integral_deriv_eq_sub]
-  apply intervalIntegral.integral_congr_ae
-  filter_upwards [hf.ae_differentiableAt, hg.ae_differentiableAt] with x hx₁ hx₂ hx₃
-  have hx₄ : x ∈ uIcc a b := uIoc_subset_uIcc hx₃
-  have hx₅ := (hx₁ hx₄).hasDerivAt.mul (hx₂ hx₄).hasDerivAt
-  exact hx₅.deriv.symm
+    intervalIntegral (fun x ↦ deriv f x * g x + f x * deriv g x) a b volume
+      (hf.hasIntervalIntegral_deriv_mul hg).intervalIntegralExists = f b * g b - f a * g a :=
+  (hf.hasIntervalIntegral_deriv_mul hg).intervalIntegral_eq
 
-/-- *Integration by parts* for absolutely continuous functions. -/
 theorem AbsolutelyContinuousOnInterval.integral_mul_deriv_eq_deriv_mul {f g : ℝ → ℝ} {a b : ℝ}
     (hf : AbsolutelyContinuousOnInterval f a b) (hg : AbsolutelyContinuousOnInterval g a b) :
-    ∫ x in a..b, f x * deriv g x = f b * g b - f a * g a - ∫ x in a..b, deriv f x * g x := by
-  rw [← AbsolutelyContinuousOnInterval.integral_deriv_mul_eq_sub hf hg,
-      ← intervalIntegral.integral_sub]
-  · simp_rw [add_sub_cancel_left]
-  · exact (hf.intervalIntegrable_deriv.mul_continuousOn hg.continuousOn).add
-      (hg.intervalIntegrable_deriv.continuousOn_mul hf.continuousOn)
-  · exact hf.intervalIntegrable_deriv.mul_continuousOn hg.continuousOn
+    intervalIntegral (fun x ↦ f x * deriv g x) a b volume
+      (hg.intervalIntegrable_deriv.continuousOn_mul hf.continuousOn).intervalIntegralExists =
+      f b * g b - f a * g a - intervalIntegral (fun x ↦ deriv f x * g x) a b volume
+        (hf.intervalIntegrable_deriv.mul_continuousOn hg.continuousOn).intervalIntegralExists := by
+  have h := (hf.hasIntervalIntegral_deriv_mul hg).sub
+    (hf.intervalIntegrable_deriv.mul_continuousOn hg.continuousOn).hasIntervalIntegral
+  simp only [Pi.sub_def, add_sub_cancel_left] at h
+  exact h.intervalIntegral_eq

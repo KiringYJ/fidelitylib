@@ -6,73 +6,20 @@ Authors: Anatole Dedecker, Bhavik Mehta
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
+public import Mathlib.MeasureTheory.Function.JacobianOneDim
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.MeasureTheory.Integral.Exhaustion
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts
 public import Mathlib.MeasureTheory.Measure.Haar.NormedSpace
 public import Mathlib.MeasureTheory.Measure.Haar.Unique
 
 /-!
-# Links between an integral and its "improper" version
+# Improper integrals and limits of antiderivatives
 
-In its current state, mathlib only knows how to talk about definite ("proper") integrals,
-in the sense that it treats integrals over `[x, +∞)` the same as it treats integrals over
-`[y, z]`. For example, the integral over `[1, +∞)` is **not** defined to be the limit of
-the integral over `[1, x]` as `x` tends to `+∞`, which is known as an **improper integral**.
-
-Indeed, the "proper" definition is stronger than the "improper" one. The usual counterexample
-is `x ↦ sin(x)/x`, which has an improper integral over `[1, +∞)` but no definite integral.
-
-Although definite integrals have better properties, they are hardly usable when it comes to
-computing integrals on unbounded sets, which is much easier using limits. Thus, in this file,
-we prove various ways of studying the proper integral by studying the improper one.
-
-## Definitions
-
-The main definition of this file is `MeasureTheory.AECover`. It is a rather technical definition
-whose sole purpose is generalizing and factoring proofs. Given an index type `ι`, a countably
-generated filter `l` over `ι`, and an `ι`-indexed family `φ` of subsets of a measurable space `α`
-equipped with a measure `μ`, one should think of a hypothesis `hφ : MeasureTheory.AECover μ l φ` as
-a sufficient condition for being able to interpret `∫ x, f x ∂μ` (if it exists) as the limit of `∫ x
-in φ i, f x ∂μ` as `i` tends to `l`.
-
-When using this definition with a measure restricted to a set `s`, which happens fairly often, one
-should not try too hard to use a `MeasureTheory.AECover` of subsets of `s`, as it often makes proofs
-more complicated than necessary. See for example the proof of
-`MeasureTheory.integrableOn_Iic_of_intervalIntegral_norm_tendsto` where we use `(fun x ↦ oi x)` as a
-`MeasureTheory.AECover` w.r.t. `μ.restrict (Iic b)`, instead of using `(fun x ↦ Ioc x b)`.
-
-## Main statements
-
-- `MeasureTheory.AECover.lintegral_tendsto_of_countably_generated` : if `φ` is a
-  `MeasureTheory.AECover μ l`, where `l` is a countably generated filter, and if `f` is a measurable
-  `ENNReal`-valued function, then `∫⁻ x in φ n, f x ∂μ` tends to `∫⁻ x, f x ∂μ` as `n` tends to `l`
-
-- `MeasureTheory.AECover.integrable_of_integral_norm_tendsto` : if `φ` is a
-  `MeasureTheory.AECover μ l`, where `l` is a countably generated filter, if `f` is measurable and
-  integrable on each `φ n`, and if `∫ x in φ n, ‖f x‖ ∂μ` tends to some `I : ℝ` as n tends to `l`,
-  then `f` is integrable
-
-- `MeasureTheory.AECover.integral_tendsto_of_countably_generated` : if `φ` is a
-  `MeasureTheory.AECover μ l`, where `l` is a countably generated filter, and if `f` is measurable
-  and integrable (globally), then `∫ x in φ n, f x ∂μ` tends to `∫ x, f x ∂μ` as `n` tends to `+∞`.
-
-We then specialize these lemmas to various use cases involving intervals, which are frequent
-in analysis. In particular,
-
-- `MeasureTheory.integral_Ioi_of_hasDerivAt_of_tendsto` is a version of FTC-2 on the interval
-  `(a, +∞)`, giving the formula `∫ x in (a, +∞), g' x = l - g a` if `g'` is integrable and
-  `g` tends to `l` at `+∞`.
-- `MeasureTheory.integral_Ioi_of_hasDerivAt_of_nonneg` gives the same result assuming that
-  `g'` is nonnegative instead of integrable. Its automatic integrability in this context is proved
-  in `MeasureTheory.integrableOn_Ioi_deriv_of_nonneg`.
-- `MeasureTheory.integral_deriv_smul_comp_Ioi` is a version of the change of variables formula
-  on semi-infinite intervals.
-- `MeasureTheory.tendsto_limUnder_of_hasDerivAt_of_integrableOn_Ioi` shows that a function whose
-  derivative is integrable on `(a, +∞)` has a limit at `+∞`.
-- `MeasureTheory.tendsto_zero_of_hasDerivAt_of_integrableOn_Ioi` shows that an integrable function
-  whose derivative is integrable on `(a, +∞)` tends to `0` at `+∞`.
-
-Versions of these results are also given on the intervals `(-∞, a]` and `(-∞, +∞)`, as well as
-the corresponding versions of integration by parts.
+The almost everywhere cover and tail theorems in
+`Mathlib.MeasureTheory.Integral.Exhaustion` relate integrals on rays to limits on bounded
+intervals. Here a limit of the antiderivative determines the value of the integral of
+its derivative. Substitution and integration by parts also record their target domains.
 -/
 
 public section
@@ -81,626 +28,6 @@ open MeasureTheory Filter Set TopologicalSpace Topology
 open scoped ENNReal NNReal
 
 namespace MeasureTheory
-
-section AECover
-
-variable {α ι : Type*} [SigmaAlgebra α] (μ : Measure α) (l : Filter ι)
-
-/-- A sequence `φ` of subsets of `α` is a `MeasureTheory.AECover` w.r.t. a measure `μ` and a filter
-`l` if almost every point (w.r.t. `μ`) of `α` eventually belongs to `φ n` (w.r.t. `l`), and if
-each `φ n` is measurable.  This definition is a technical way to avoid duplicating a lot of
-proofs.  It should be thought of as a sufficient condition for being able to interpret
-`∫ x, f x ∂μ` (if it exists) as the limit of `∫ x in φ n, f x ∂μ` as `n` tends to `l`.
-See for example `MeasureTheory.AECover.lintegral_tendsto_of_countably_generated`,
-`MeasureTheory.AECover.integrable_of_integral_norm_tendsto` and
-`MeasureTheory.AECover.integral_tendsto_of_countably_generated`. -/
-structure AECover (φ : ι → Set α) : Prop where
-  ae_eventually_mem : ∀ᵐ x ∂μ, ∀ᶠ i in l, x ∈ φ i
-  protected measurableSet : ∀ i, MeasurableSet <| φ i
-
-variable {μ} {l}
-
-namespace AECover
-
-/-!
-## Operations on `AECover`s
--/
-
-/-- Elementwise intersection of two `AECover`s is an `AECover`. -/
-theorem inter {φ ψ : ι → Set α} (hφ : AECover μ l φ) (hψ : AECover μ l ψ) :
-    AECover μ l (fun i ↦ φ i ∩ ψ i) where
-  ae_eventually_mem := hψ.1.mp <| hφ.1.mono fun _ ↦ Eventually.and
-  measurableSet _ := (hφ.2 _).inter (hψ.2 _)
-
-theorem superset {φ ψ : ι → Set α} (hφ : AECover μ l φ) (hsub : ∀ i, φ i ⊆ ψ i)
-    (hmeas : ∀ i, MeasurableSet (ψ i)) : AECover μ l ψ :=
-  ⟨hφ.1.mono fun _x hx ↦ hx.mono fun i hi ↦ hsub i hi, hmeas⟩
-
-theorem mono_ac {ν : Measure α} {φ : ι → Set α} (hφ : AECover μ l φ) (hle : ν ≪ μ) :
-    AECover ν l φ := ⟨hle hφ.1, hφ.2⟩
-
-theorem mono {ν : Measure α} {φ : ι → Set α} (hφ : AECover μ l φ) (hle : ν ≤ μ) :
-    AECover ν l φ := hφ.mono_ac hle.absolutelyContinuous
-
-end AECover
-
-section MetricSpace
-
-variable [PseudoMetricSpace α] [OpensSigmaAlgebra α]
-
-theorem aecover_ball {x : α} {r : ι → ℝ} (hr : Tendsto r l atTop) :
-    AECover μ l (fun i ↦ Metric.ball x (r i)) where
-  measurableSet _ := Metric.isOpen_ball.measurableSet
-  ae_eventually_mem := by
-    filter_upwards with y
-    filter_upwards [hr (Ioi_mem_atTop (dist x y))] with a ha using by simpa [dist_comm] using ha
-
-theorem aecover_closedBall {x : α} {r : ι → ℝ} (hr : Tendsto r l atTop) :
-    AECover μ l (fun i ↦ Metric.closedBall x (r i)) where
-  measurableSet _ := Metric.isClosed_closedBall.measurableSet
-  ae_eventually_mem := by
-    filter_upwards with y
-    filter_upwards [hr (Ici_mem_atTop (dist x y))] with a ha using by simpa [dist_comm] using ha
-
-end MetricSpace
-
-section Preorderα
-
-variable [Preorder α] [TopologicalSpace α] [OrderClosedTopology α] [OpensSigmaAlgebra α]
-  {a b : ι → α}
-
-theorem aecover_Ici (ha : Tendsto a l atBot) : AECover μ l fun i => Ici (a i) where
-  ae_eventually_mem := ae_of_all μ ha.eventually_le_atBot
-  measurableSet _ := measurableSet_Ici
-
-theorem aecover_Iic (hb : Tendsto b l atTop) : AECover μ l fun i => Iic <| b i where
-  ae_eventually_mem := ae_of_all μ hb.eventually_ge_atTop
-  measurableSet _ := measurableSet_Iic
-
-theorem aecover_Icc (ha : Tendsto a l atBot) (hb : Tendsto b l atTop) :
-    AECover μ l fun i => Icc (a i) (b i) :=
-  (aecover_Ici ha).inter (aecover_Iic hb)
-
-end Preorderα
-
-section LinearOrderα
-
-variable [LinearOrder α] [TopologicalSpace α] [OrderClosedTopology α] [OpensSigmaAlgebra α]
-  {a b : ι → α} (ha : Tendsto a l atBot) (hb : Tendsto b l atTop)
-
-include ha in
-theorem aecover_Ioi [NoMinOrder α] : AECover μ l fun i => Ioi (a i) where
-  ae_eventually_mem := ae_of_all μ ha.eventually_lt_atBot
-  measurableSet _ := measurableSet_Ioi
-
-include hb in
-theorem aecover_Iio [NoMaxOrder α] : AECover μ l fun i => Iio (b i) where
-  ae_eventually_mem := ae_of_all μ hb.eventually_gt_atTop
-  measurableSet _ := measurableSet_Iio
-
-include ha hb
-
-theorem aecover_Ioo [NoMinOrder α] [NoMaxOrder α] : AECover μ l fun i => Ioo (a i) (b i) :=
-  (aecover_Ioi ha).inter (aecover_Iio hb)
-
-theorem aecover_Ioc [NoMinOrder α] : AECover μ l fun i => Ioc (a i) (b i) :=
-  (aecover_Ioi ha).inter (aecover_Iic hb)
-
-theorem aecover_Ico [NoMaxOrder α] : AECover μ l fun i => Ico (a i) (b i) :=
-  (aecover_Ici ha).inter (aecover_Iio hb)
-
-end LinearOrderα
-
-section FiniteIntervals
-
-variable [LinearOrder α] [TopologicalSpace α] [OrderClosedTopology α] [OpensSigmaAlgebra α]
-  {a b c d : ι → α} {A B : α} (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B))
-  (hc : Tendsto c l atBot) (hd : Tendsto d l atTop)
-
-include ha in
-theorem aecover_Ioi_of_Ioi : AECover (μ.restrict (Ioi A)) l fun i ↦ Ioi (a i) where
-  ae_eventually_mem := (ae_restrict_mem measurableSet_Ioi).mono fun _x hx ↦ ha.eventually <|
-    eventually_lt_nhds hx
-  measurableSet _ := measurableSet_Ioi
-
-include hb in
-theorem aecover_Iio_of_Iio : AECover (μ.restrict (Iio B)) l fun i ↦ Iio (b i) where
-  ae_eventually_mem := (ae_restrict_mem measurableSet_Iio).mono fun _x hx ↦ hb.eventually <|
-    eventually_gt_nhds hx
-  measurableSet _ := measurableSet_Iio
-
-include ha in
-theorem aecover_Ioi_of_Ici : AECover (μ.restrict (Ioi A)) l fun i ↦ Ici (a i) :=
-  (aecover_Ioi_of_Ioi ha).superset (fun _ ↦ Ioi_subset_Ici_self) fun _ ↦ measurableSet_Ici
-
-include hb in
-theorem aecover_Iio_of_Iic : AECover (μ.restrict (Iio B)) l fun i ↦ Iic (b i) :=
-  (aecover_Iio_of_Iio hb).superset (fun _ ↦ Iio_subset_Iic_self) fun _ ↦ measurableSet_Iic
-
-include hb hc in
-theorem aecover_Iio_of_Ico : AECover (μ.restrict (Iio B)) l fun i ↦ Ico (c i) (b i) where
-  ae_eventually_mem := by
-    refine (ae_restrict_mem measurableSet_Iio).mono fun _x hx ↦ ?_
-    simp only [mem_Ico, eventually_and]
-    exact ⟨hc.eventually (eventually_le_atBot _x), hb.eventually (eventually_gt_nhds hx)⟩
-  measurableSet _ := measurableSet_Ico
-
-include hd in
-theorem aecover_Ici_of_Ico [NoMaxOrder α] : AECover (μ.restrict (Ici B)) l fun i ↦ Ico B (d i) where
-  ae_eventually_mem := by
-    refine (ae_restrict_mem measurableSet_Ici).mono fun _x hx ↦ ?_
-    simp only [mem_Ico, eventually_and]
-    exact⟨.of_forall fun i => hx, hd.eventually (eventually_gt_atTop _x)⟩
-  measurableSet _ := measurableSet_Ico
-
-include ha hb in
-theorem aecover_Ioo_of_Ioo : AECover (μ.restrict <| Ioo A B) l fun i => Ioo (a i) (b i) :=
-  ((aecover_Ioi_of_Ioi ha).mono <| Measure.restrict_mono Ioo_subset_Ioi_self le_rfl).inter
-    ((aecover_Iio_of_Iio hb).mono <| Measure.restrict_mono Ioo_subset_Iio_self le_rfl)
-
-include ha hb in
-theorem aecover_Ioo_of_Icc : AECover (μ.restrict <| Ioo A B) l fun i => Icc (a i) (b i) :=
-  (aecover_Ioo_of_Ioo ha hb).superset (fun _ ↦ Ioo_subset_Icc_self) fun _ ↦ measurableSet_Icc
-
-include ha hb in
-theorem aecover_Ioo_of_Ico : AECover (μ.restrict <| Ioo A B) l fun i => Ico (a i) (b i) :=
-  (aecover_Ioo_of_Ioo ha hb).superset (fun _ ↦ Ioo_subset_Ico_self) fun _ ↦ measurableSet_Ico
-
-include ha hb in
-theorem aecover_Ioo_of_Ioc : AECover (μ.restrict <| Ioo A B) l fun i => Ioc (a i) (b i) :=
-  (aecover_Ioo_of_Ioo ha hb).superset (fun _ ↦ Ioo_subset_Ioc_self) fun _ ↦ measurableSet_Ioc
-
-variable [NullSingletonClass μ]
-
-theorem aecover_Ioc_of_Icc (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Ioc A B) l fun i => Icc (a i) (b i) :=
-  (aecover_Ioo_of_Icc ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Ioc).ge
-
-theorem aecover_Ioc_of_Ico (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Ioc A B) l fun i => Ico (a i) (b i) :=
-  (aecover_Ioo_of_Ico ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Ioc).ge
-
-theorem aecover_Ioc_of_Ioc (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Ioc A B) l fun i => Ioc (a i) (b i) :=
-  (aecover_Ioo_of_Ioc ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Ioc).ge
-
-theorem aecover_Ioc_of_Ioo (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Ioc A B) l fun i => Ioo (a i) (b i) :=
-  (aecover_Ioo_of_Ioo ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Ioc).ge
-
-theorem aecover_Ico_of_Icc (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Ico A B) l fun i => Icc (a i) (b i) :=
-  (aecover_Ioo_of_Icc ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Ico).ge
-
-theorem aecover_Ico_of_Ico (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Ico A B) l fun i => Ico (a i) (b i) :=
-  (aecover_Ioo_of_Ico ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Ico).ge
-
-theorem aecover_Ico_of_Ioc (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Ico A B) l fun i => Ioc (a i) (b i) :=
-  (aecover_Ioo_of_Ioc ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Ico).ge
-
-theorem aecover_Ico_of_Ioo (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Ico A B) l fun i => Ioo (a i) (b i) :=
-  (aecover_Ioo_of_Ioo ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Ico).ge
-
-theorem aecover_Icc_of_Icc (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Icc A B) l fun i => Icc (a i) (b i) :=
-  (aecover_Ioo_of_Icc ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Icc).ge
-
-theorem aecover_Icc_of_Ico (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Icc A B) l fun i => Ico (a i) (b i) :=
-  (aecover_Ioo_of_Ico ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Icc).ge
-
-theorem aecover_Icc_of_Ioc (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Icc A B) l fun i => Ioc (a i) (b i) :=
-  (aecover_Ioo_of_Ioc ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Icc).ge
-
-theorem aecover_Icc_of_Ioo (ha : Tendsto a l (𝓝 A)) (hb : Tendsto b l (𝓝 B)) :
-    AECover (μ.restrict <| Icc A B) l fun i => Ioo (a i) (b i) :=
-  (aecover_Ioo_of_Ioo ha hb).mono (Measure.restrict_congr_set Ioo_ae_eq_Icc).ge
-
-end FiniteIntervals
-
-protected theorem AECover.restrict {φ : ι → Set α} (hφ : AECover μ l φ) {s : Set α} :
-    AECover (μ.restrict s) l φ :=
-  hφ.mono Measure.restrict_le_self
-
-theorem aecover_restrict_of_ae_imp {s : Set α} {φ : ι → Set α} (hs : MeasurableSet s)
-    (ae_eventually_mem : ∀ᵐ x ∂μ, x ∈ s → ∀ᶠ n in l, x ∈ φ n)
-    (measurable : ∀ n, MeasurableSet <| φ n) : AECover (μ.restrict s) l φ where
-  ae_eventually_mem := by rwa [ae_restrict_iff' hs]
-  measurableSet := measurable
-
-theorem AECover.inter_restrict {φ : ι → Set α} (hφ : AECover μ l φ) {s : Set α}
-    (hs : MeasurableSet s) : AECover (μ.restrict s) l fun i => φ i ∩ s :=
-  aecover_restrict_of_ae_imp hs
-    (hφ.ae_eventually_mem.mono fun _x hx hxs => hx.mono fun _i hi => ⟨hi, hxs⟩) fun i =>
-    (hφ.measurableSet i).inter hs
-
-theorem AECover.ae_tendsto_indicator {β : Type*} [Zero β] [TopologicalSpace β] (f : α → β)
-    {φ : ι → Set α} (hφ : AECover μ l φ) :
-    ∀ᵐ x ∂μ, Tendsto (fun i => (φ i).indicator f x) l (𝓝 <| f x) :=
-  hφ.ae_eventually_mem.mono fun _x hx =>
-    tendsto_const_nhds.congr' <| hx.mono fun _n hn => (indicator_of_mem hn _).symm
-
-theorem AECover.aemeasurable {β : Type*} [SigmaAlgebra β] [l.IsCountablyGenerated] [l.NeBot]
-    {f : α → β} {φ : ι → Set α} (hφ : AECover μ l φ)
-    (hfm : ∀ i, AEMeasurable f (μ.restrict <| φ i)) : AEMeasurable f μ := by
-  obtain ⟨u, hu⟩ := l.exists_seq_tendsto
-  have := aemeasurable_iUnion_iff.mpr fun n : ℕ => hfm (u n)
-  rwa [Measure.restrict_eq_self_of_ae_mem] at this
-  filter_upwards [hφ.ae_eventually_mem] with x hx using
-    mem_iUnion.mpr (hu.eventually hx).exists
-
-theorem AECover.aestronglyMeasurable {β : Type*} [TopologicalSpace β] [PseudoMetrizableSpace β]
-    [l.IsCountablyGenerated] [l.NeBot] {f : α → β} {φ : ι → Set α} (hφ : AECover μ l φ)
-    (hfm : ∀ i, AEStronglyMeasurable f (μ.restrict <| φ i)) : AEStronglyMeasurable f μ := by
-  obtain ⟨u, hu⟩ := l.exists_seq_tendsto
-  have := aestronglyMeasurable_iUnion_iff.mpr fun n : ℕ => hfm (u n)
-  rwa [Measure.restrict_eq_self_of_ae_mem] at this
-  filter_upwards [hφ.ae_eventually_mem] with x hx using mem_iUnion.mpr (hu.eventually hx).exists
-
-end AECover
-
-theorem AECover.comp_tendsto {α ι ι' : Type*} [SigmaAlgebra α] {μ : Measure α} {l : Filter ι}
-    {l' : Filter ι'} {φ : ι → Set α} (hφ : AECover μ l φ) {u : ι' → ι} (hu : Tendsto u l' l) :
-    AECover μ l' (φ ∘ u) where
-  ae_eventually_mem := hφ.ae_eventually_mem.mono fun _x hx => hu.eventually hx
-  measurableSet i := hφ.measurableSet (u i)
-
-section AECoverUnionInterCountable
-
-variable {α ι : Type*} [Countable ι] [SigmaAlgebra α] {μ : Measure α}
-
-theorem AECover.biUnion_Iic_aecover [Preorder ι] {φ : ι → Set α} (hφ : AECover μ atTop φ) :
-    AECover μ atTop fun n : ι => ⋃ (k) (_h : k ∈ Iic n), φ k :=
-  hφ.superset (fun _ ↦ subset_biUnion_of_mem self_mem_Iic) fun _ ↦ .biUnion (to_countable _)
-    fun _ _ ↦ (hφ.2 _)
-
-theorem AECover.biInter_Ici_aecover [Preorder ι] {φ : ι → Set α}
-    (hφ : AECover μ atTop φ) : AECover μ atTop fun n : ι => ⋂ (k) (_h : k ∈ Ici n), φ k where
-  ae_eventually_mem := hφ.ae_eventually_mem.mono fun x h ↦ by
-    simpa only [mem_iInter, mem_Ici, eventually_forall_ge_atTop]
-  measurableSet _ := .biInter (to_countable _) fun n _ => hφ.measurableSet n
-
-end AECoverUnionInterCountable
-
-section Lintegral
-
-variable {α ι : Type*} [SigmaAlgebra α] {μ : Measure α} {l : Filter ι}
-
-private theorem lintegral_tendsto_of_monotone_of_nat {φ : ℕ → Set α} (hφ : AECover μ atTop φ)
-    (hmono : Monotone φ) {f : α → ℝ≥0∞} (hfm : AEMeasurable f μ) :
-    Tendsto (fun i => ∫⁻ x in φ i, f x ∂μ) atTop (𝓝 <| ∫⁻ x, f x ∂μ) :=
-  let F n := (φ n).indicator f
-  have key₁ : ∀ n, AEMeasurable (F n) μ := fun n => hfm.indicator (hφ.measurableSet n)
-  have key₂ : ∀ᵐ x : α ∂μ, Monotone fun n => F n x := ae_of_all _ fun x _i _j hij => by
-    dsimp [F]; grw [hmono hij]
-  have key₃ : ∀ᵐ x : α ∂μ, Tendsto (fun n => F n x) atTop (𝓝 (f x)) := hφ.ae_tendsto_indicator f
-  (lintegral_tendsto_of_tendsto_of_monotone key₁ key₂ key₃).congr fun n =>
-    lintegral_indicator (hφ.measurableSet n) _
-
-theorem AECover.lintegral_tendsto_of_nat {φ : ℕ → Set α} (hφ : AECover μ atTop φ) {f : α → ℝ≥0∞}
-    (hfm : AEMeasurable f μ) : Tendsto (∫⁻ x in φ ·, f x ∂μ) atTop (𝓝 <| ∫⁻ x, f x ∂μ) := by
-  have lim₁ := lintegral_tendsto_of_monotone_of_nat hφ.biInter_Ici_aecover
-    (fun i j hij => biInter_subset_biInter_left (Ici_subset_Ici.mpr hij)) hfm
-  have lim₂ := lintegral_tendsto_of_monotone_of_nat hφ.biUnion_Iic_aecover
-    (fun i j hij => biUnion_subset_biUnion_left (Iic_subset_Iic.mpr hij)) hfm
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le lim₁ lim₂ (fun n ↦ ?_) fun n ↦ ?_
-  exacts [lintegral_mono_set (biInter_subset_of_mem self_mem_Ici),
-    lintegral_mono_set (subset_biUnion_of_mem self_mem_Iic)]
-
-theorem AECover.lintegral_tendsto_of_countably_generated [l.IsCountablyGenerated] {φ : ι → Set α}
-    (hφ : AECover μ l φ) {f : α → ℝ≥0∞} (hfm : AEMeasurable f μ) :
-    Tendsto (fun i => ∫⁻ x in φ i, f x ∂μ) l (𝓝 <| ∫⁻ x, f x ∂μ) :=
-  tendsto_of_seq_tendsto fun _u hu => (hφ.comp_tendsto hu).lintegral_tendsto_of_nat hfm
-
-theorem AECover.lintegral_eq_of_tendsto [l.NeBot] [l.IsCountablyGenerated] {φ : ι → Set α}
-    (hφ : AECover μ l φ) {f : α → ℝ≥0∞} (I : ℝ≥0∞) (hfm : AEMeasurable f μ)
-    (htendsto : Tendsto (fun i => ∫⁻ x in φ i, f x ∂μ) l (𝓝 I)) : ∫⁻ x, f x ∂μ = I :=
-  tendsto_nhds_unique (hφ.lintegral_tendsto_of_countably_generated hfm) htendsto
-
-theorem AECover.iSup_lintegral_eq_of_countably_generated [Nonempty ι] [l.NeBot]
-    [l.IsCountablyGenerated] {φ : ι → Set α} (hφ : AECover μ l φ) {f : α → ℝ≥0∞}
-    (hfm : AEMeasurable f μ) : ⨆ i : ι, ∫⁻ x in φ i, f x ∂μ = ∫⁻ x, f x ∂μ := by
-  have := hφ.lintegral_tendsto_of_countably_generated hfm
-  refine ciSup_eq_of_forall_le_of_forall_lt_exists_gt
-    (fun i => lintegral_mono' Measure.restrict_le_self le_rfl) fun w hw => ?_
-  exact (this.eventually_const_lt hw).exists
-
-end Lintegral
-
-section Integrable
-
-variable {α ι E : Type*} [SigmaAlgebra α] {μ : Measure α} {l : Filter ι} [NormedAddCommGroup E]
-
-theorem AECover.integrable_of_lintegral_enorm_bounded [l.NeBot] [l.IsCountablyGenerated]
-    {φ : ι → Set α} (hφ : AECover μ l φ) {f : α → E} (I : ℝ) (hfm : AEStronglyMeasurable f μ)
-    (hbounded : ∀ᶠ i in l, ∫⁻ x in φ i, ‖f x‖ₑ ∂μ ≤ ENNReal.ofReal I) : Integrable f μ := by
-  refine ⟨hfm, (le_of_tendsto ?_ hbounded).trans_lt ENNReal.ofReal_lt_top⟩
-  exact hφ.lintegral_tendsto_of_countably_generated hfm.enorm
-
-theorem AECover.integrable_of_lintegral_enorm_tendsto [l.NeBot] [l.IsCountablyGenerated]
-    {φ : ι → Set α} (hφ : AECover μ l φ) {f : α → E} (I : ℝ) (hfm : AEStronglyMeasurable f μ)
-    (htendsto : Tendsto (fun i => ∫⁻ x in φ i, ‖f x‖ₑ ∂μ) l (𝓝 <| .ofReal I)) :
-    Integrable f μ := by
-  refine hφ.integrable_of_lintegral_enorm_bounded (max 1 (I + 1)) hfm ?_
-  refine htendsto.eventually (ge_mem_nhds ?_)
-  refine (ENNReal.ofReal_lt_ofReal_iff (lt_max_of_lt_left zero_lt_one)).2 ?_
-  exact lt_max_of_lt_right (lt_add_one I)
-
-theorem AECover.integrable_of_lintegral_enorm_bounded' [l.NeBot] [l.IsCountablyGenerated]
-    {φ : ι → Set α} (hφ : AECover μ l φ) {f : α → E} (I : ℝ≥0) (hfm : AEStronglyMeasurable f μ)
-    (hbounded : ∀ᶠ i in l, ∫⁻ x in φ i, ‖f x‖ₑ ∂μ ≤ I) : Integrable f μ :=
-  hφ.integrable_of_lintegral_enorm_bounded I hfm
-    (by simpa only [ENNReal.ofReal_coe_nnreal] using hbounded)
-
-theorem AECover.integrable_of_lintegral_enorm_tendsto' [l.NeBot] [l.IsCountablyGenerated]
-    {φ : ι → Set α} (hφ : AECover μ l φ) {f : α → E} (I : ℝ≥0) (hfm : AEStronglyMeasurable f μ)
-    (htendsto : Tendsto (fun i => ∫⁻ x in φ i, ‖f x‖ₑ ∂μ) l (𝓝 I)) : Integrable f μ :=
-  hφ.integrable_of_lintegral_enorm_tendsto I hfm
-    (by simpa only [ENNReal.ofReal_coe_nnreal] using htendsto)
-
-theorem AECover.integrable_of_integral_norm_bounded [l.NeBot] [l.IsCountablyGenerated]
-    {φ : ι → Set α} (hφ : AECover μ l φ) {f : α → E} (I : ℝ) (hfi : ∀ i, IntegrableOn f (φ i) μ)
-    (hbounded : ∀ᶠ i in l, (∫ x in φ i, ‖f x‖ ∂μ) ≤ I) : Integrable f μ := by
-  have hfm : AEStronglyMeasurable f μ :=
-    hφ.aestronglyMeasurable fun i => (hfi i).aestronglyMeasurable
-  refine hφ.integrable_of_lintegral_enorm_bounded I hfm ?_
-  conv at hbounded in integral _ _ =>
-    rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun x => @norm_nonneg E _ (f x))
-        hfm.norm.restrict]
-  conv at hbounded in ENNReal.ofReal _ =>
-    rw [← coe_nnnorm, ENNReal.ofReal_coe_nnreal]
-  refine hbounded.mono fun i hi => ?_
-  rw [← ENNReal.ofReal_toReal <| ne_top_of_lt <| hasFiniteIntegral_iff_enorm.mp (hfi i).2]
-  apply ENNReal.ofReal_le_ofReal hi
-
-theorem AECover.integrable_of_integral_norm_tendsto [l.NeBot] [l.IsCountablyGenerated]
-    {φ : ι → Set α} (hφ : AECover μ l φ) {f : α → E} (I : ℝ) (hfi : ∀ i, IntegrableOn f (φ i) μ)
-    (htendsto : Tendsto (fun i => ∫ x in φ i, ‖f x‖ ∂μ) l (𝓝 I)) : Integrable f μ :=
-  let ⟨I', hI'⟩ := htendsto.isBoundedUnder_le
-  hφ.integrable_of_integral_norm_bounded I' hfi hI'
-
-theorem AECover.integrable_of_integral_bounded_of_nonneg_ae [l.NeBot] [l.IsCountablyGenerated]
-    {φ : ι → Set α} (hφ : AECover μ l φ) {f : α → ℝ} (I : ℝ) (hfi : ∀ i, IntegrableOn f (φ i) μ)
-    (hnng : ∀ᵐ x ∂μ, 0 ≤ f x) (hbounded : ∀ᶠ i in l, (∫ x in φ i, f x ∂μ) ≤ I) : Integrable f μ :=
-  hφ.integrable_of_integral_norm_bounded I hfi <| hbounded.mono fun _i hi =>
-    (integral_congr_ae <| ae_restrict_of_ae <| hnng.mono fun _ => Real.norm_of_nonneg).le.trans hi
-
-theorem AECover.integrable_of_integral_tendsto_of_nonneg_ae [l.NeBot] [l.IsCountablyGenerated]
-    {φ : ι → Set α} (hφ : AECover μ l φ) {f : α → ℝ} (I : ℝ) (hfi : ∀ i, IntegrableOn f (φ i) μ)
-    (hnng : ∀ᵐ x ∂μ, 0 ≤ f x) (htendsto : Tendsto (fun i => ∫ x in φ i, f x ∂μ) l (𝓝 I)) :
-    Integrable f μ :=
-  let ⟨I', hI'⟩ := htendsto.isBoundedUnder_le
-  hφ.integrable_of_integral_bounded_of_nonneg_ae I' hfi hnng hI'
-
-end Integrable
-
-section Integral
-
-variable {α ι E : Type*} [SigmaAlgebra α] {μ : Measure α} {l : Filter ι} [NormedAddCommGroup E]
-  [NormedSpace ℝ E]
-
-theorem AECover.integral_tendsto_of_countably_generated [l.IsCountablyGenerated] {φ : ι → Set α}
-    (hφ : AECover μ l φ) {f : α → E} (hfi : Integrable f μ) :
-    Tendsto (fun i => ∫ x in φ i, f x ∂μ) l (𝓝 <| ∫ x, f x ∂μ) :=
-  suffices h : Tendsto (fun i => ∫ x : α, (φ i).indicator f x ∂μ) l (𝓝 (∫ x : α, f x ∂μ)) from by
-    convert! h using 2; rw [integral_indicator (hφ.measurableSet _)]
-  tendsto_integral_filter_of_dominated_convergence (fun x => ‖f x‖)
-    (Eventually.of_forall fun i => hfi.aestronglyMeasurable.indicator <| hφ.measurableSet i)
-    (Eventually.of_forall fun _ => ae_of_all _ fun _ => norm_indicator_le_norm_self _ _) hfi.norm
-    (hφ.ae_tendsto_indicator f)
-
-/-- Slight reformulation of `MeasureTheory.AECover.integral_tendsto_of_countably_generated`. -/
-theorem AECover.integral_eq_of_tendsto [l.NeBot] [l.IsCountablyGenerated] {φ : ι → Set α}
-    (hφ : AECover μ l φ) {f : α → E} (I : E) (hfi : Integrable f μ)
-    (h : Tendsto (fun n => ∫ x in φ n, f x ∂μ) l (𝓝 I)) : ∫ x, f x ∂μ = I :=
-  tendsto_nhds_unique (hφ.integral_tendsto_of_countably_generated hfi) h
-
-theorem AECover.integral_eq_of_tendsto_of_nonneg_ae [l.NeBot] [l.IsCountablyGenerated]
-    {φ : ι → Set α} (hφ : AECover μ l φ) {f : α → ℝ} (I : ℝ) (hnng : 0 ≤ᵐ[μ] f)
-    (hfi : ∀ n, IntegrableOn f (φ n) μ) (htendsto : Tendsto (fun n => ∫ x in φ n, f x ∂μ) l (𝓝 I)) :
-    ∫ x, f x ∂μ = I :=
-  have hfi' : Integrable f μ := hφ.integrable_of_integral_tendsto_of_nonneg_ae I hfi hnng htendsto
-  hφ.integral_eq_of_tendsto I hfi' htendsto
-
-end Integral
-
-section IntegrableOfIntervalIntegral
-
-variable {ι E : Type*} {μ : Measure ℝ} {l : Filter ι} [Filter.NeBot l] [IsCountablyGenerated l]
-  [NormedAddCommGroup E] {a b : ι → ℝ} {f : ℝ → E}
-
-theorem integrable_of_intervalIntegral_norm_bounded (I : ℝ)
-    (hfi : ∀ i, IntegrableOn f (Ioc (a i) (b i)) μ) (ha : Tendsto a l atBot)
-    (hb : Tendsto b l atTop) (h : ∀ᶠ i in l, (∫ x in a i..b i, ‖f x‖ ∂μ) ≤ I) : Integrable f μ := by
-  have hφ : AECover μ l _ := aecover_Ioc ha hb
-  refine hφ.integrable_of_integral_norm_bounded I hfi (h.mp ?_)
-  filter_upwards [ha.eventually (eventually_le_atBot 0),
-    hb.eventually (eventually_ge_atTop 0)] with i hai hbi ht
-  rwa [← intervalIntegral.integral_of_le (hai.trans hbi)]
-
-/-- If `f` is integrable on intervals `Ioc (a i) (b i)`,
-where `a i` tends to -∞ and `b i` tends to ∞, and
-`∫ x in a i .. b i, ‖f x‖ ∂μ` converges to `I : ℝ` along a filter `l`,
-then `f` is integrable on the interval (-∞, ∞) -/
-theorem integrable_of_intervalIntegral_norm_tendsto (I : ℝ)
-    (hfi : ∀ i, IntegrableOn f (Ioc (a i) (b i)) μ) (ha : Tendsto a l atBot)
-    (hb : Tendsto b l atTop) (h : Tendsto (fun i => ∫ x in a i..b i, ‖f x‖ ∂μ) l (𝓝 I)) :
-    Integrable f μ :=
-  let ⟨I', hI'⟩ := h.isBoundedUnder_le
-  integrable_of_intervalIntegral_norm_bounded I' hfi ha hb hI'
-
-theorem integrableOn_Iic_of_intervalIntegral_norm_bounded (I b : ℝ)
-    (hfi : ∀ i, IntegrableOn f (Ioc (a i) b) μ) (ha : Tendsto a l atBot)
-    (h : ∀ᶠ i in l, (∫ x in a i..b, ‖f x‖ ∂μ) ≤ I) : IntegrableOn f (Iic b) μ := by
-  have hφ : AECover (μ.restrict <| Iic b) l _ := aecover_Ioi ha
-  have hfi : ∀ i, IntegrableOn f (Ioi (a i)) (μ.restrict <| Iic b) := by
-    intro i
-    rw [IntegrableOn, Measure.restrict_restrict (hφ.measurableSet i)]
-    exact hfi i
-  refine hφ.integrable_of_integral_norm_bounded I hfi (h.mp ?_)
-  filter_upwards [ha.eventually (eventually_le_atBot b)] with i hai
-  rw [intervalIntegral.integral_of_le hai, Measure.restrict_restrict (hφ.measurableSet i)]
-  exact id
-
-/-- If `f` is integrable on intervals `Ioc (a i) b`,
-where `a i` tends to -∞, and
-`∫ x in a i .. b, ‖f x‖ ∂μ` converges to `I : ℝ` along a filter `l`,
-then `f` is integrable on the interval (-∞, b) -/
-theorem integrableOn_Iic_of_intervalIntegral_norm_tendsto (I b : ℝ)
-    (hfi : ∀ i, IntegrableOn f (Ioc (a i) b) μ) (ha : Tendsto a l atBot)
-    (h : Tendsto (fun i => ∫ x in a i..b, ‖f x‖ ∂μ) l (𝓝 I)) : IntegrableOn f (Iic b) μ :=
-  let ⟨I', hI'⟩ := h.isBoundedUnder_le
-  integrableOn_Iic_of_intervalIntegral_norm_bounded I' b hfi ha hI'
-
-theorem integrableOn_Ioi_of_intervalIntegral_norm_bounded (I a : ℝ)
-    (hfi : ∀ i, IntegrableOn f (Ioc a (b i)) μ) (hb : Tendsto b l atTop)
-    (h : ∀ᶠ i in l, (∫ x in a..b i, ‖f x‖ ∂μ) ≤ I) : IntegrableOn f (Ioi a) μ := by
-  have hφ : AECover (μ.restrict <| Ioi a) l _ := aecover_Iic hb
-  have hfi : ∀ i, IntegrableOn f (Iic (b i)) (μ.restrict <| Ioi a) := by
-    intro i
-    rw [IntegrableOn, Measure.restrict_restrict (hφ.measurableSet i), inter_comm]
-    exact hfi i
-  refine hφ.integrable_of_integral_norm_bounded I hfi (h.mp ?_)
-  filter_upwards [hb.eventually (eventually_ge_atTop a)] with i hbi
-  rw [intervalIntegral.integral_of_le hbi, Measure.restrict_restrict (hφ.measurableSet i),
-    inter_comm]
-  exact id
-
-/-- If `f` is integrable on intervals `Ioc a (b i)`,
-where `b i` tends to ∞, and
-`∫ x in a .. b i, ‖f x‖ ∂μ` converges to `I : ℝ` along a filter `l`,
-then `f` is integrable on the interval (a, ∞) -/
-theorem integrableOn_Ioi_of_intervalIntegral_norm_tendsto (I a : ℝ)
-    (hfi : ∀ i, IntegrableOn f (Ioc a (b i)) μ) (hb : Tendsto b l atTop)
-    (h : Tendsto (fun i => ∫ x in a..b i, ‖f x‖ ∂μ) l (𝓝 <| I)) : IntegrableOn f (Ioi a) μ :=
-  let ⟨I', hI'⟩ := h.isBoundedUnder_le
-  integrableOn_Ioi_of_intervalIntegral_norm_bounded I' a hfi hb hI'
-
-theorem integrableOn_Ioc_of_intervalIntegral_norm_bounded {I a₀ b₀ : ℝ}
-    (hfi : ∀ i, IntegrableOn f <| Ioc (a i) (b i)) (ha : Tendsto a l <| 𝓝 a₀)
-    (hb : Tendsto b l <| 𝓝 b₀) (h : ∀ᶠ i in l, (∫ x in Ioc (a i) (b i), ‖f x‖) ≤ I) :
-    IntegrableOn f (Ioc a₀ b₀) := by
-  refine (aecover_Ioc_of_Ioc ha hb).integrable_of_integral_norm_bounded I
-    (fun i => (hfi i).restrict) (h.mono fun i hi ↦ ?_)
-  rw [Measure.restrict_restrict measurableSet_Ioc]
-  grw [← hi]
-  gcongr
-  · apply ae_of_all
-    simp
-  · exact (hfi i).norm
-  · exact inter_subset_left
-
-theorem integrableOn_Ioc_of_intervalIntegral_norm_bounded_left {I a₀ b : ℝ}
-    (hfi : ∀ i, IntegrableOn f <| Ioc (a i) b) (ha : Tendsto a l <| 𝓝 a₀)
-    (h : ∀ᶠ i in l, (∫ x in Ioc (a i) b, ‖f x‖) ≤ I) : IntegrableOn f (Ioc a₀ b) :=
-  integrableOn_Ioc_of_intervalIntegral_norm_bounded hfi ha tendsto_const_nhds h
-
-theorem integrableOn_Ioc_of_intervalIntegral_norm_bounded_right {I a b₀ : ℝ}
-    (hfi : ∀ i, IntegrableOn f <| Ioc a (b i)) (hb : Tendsto b l <| 𝓝 b₀)
-    (h : ∀ᶠ i in l, (∫ x in Ioc a (b i), ‖f x‖) ≤ I) : IntegrableOn f (Ioc a b₀) :=
-  integrableOn_Ioc_of_intervalIntegral_norm_bounded hfi tendsto_const_nhds hb h
-
-end IntegrableOfIntervalIntegral
-
-section IntegralOfIntervalIntegral
-
-variable {ι E : Type*} {μ : Measure ℝ} {l : Filter ι} [IsCountablyGenerated l]
-  [NormedAddCommGroup E] [NormedSpace ℝ E] {a b : ι → ℝ} {f : ℝ → E}
-
-theorem intervalIntegral_tendsto_integral (hfi : Integrable f μ) (ha : Tendsto a l atBot)
-    (hb : Tendsto b l atTop) : Tendsto (fun i => ∫ x in a i..b i, f x ∂μ) l (𝓝 <| ∫ x, f x ∂μ) := by
-  let φ i := Ioc (a i) (b i)
-  have hφ : AECover μ l φ := aecover_Ioc ha hb
-  refine (hφ.integral_tendsto_of_countably_generated hfi).congr' ?_
-  filter_upwards [ha.eventually (eventually_le_atBot 0),
-    hb.eventually (eventually_ge_atTop 0)] with i hai hbi
-  exact (intervalIntegral.integral_of_le (hai.trans hbi)).symm
-
-theorem intervalIntegral_tendsto_integral_Iic (b : ℝ) (hfi : IntegrableOn f (Iic b) μ)
-    (ha : Tendsto a l atBot) :
-    Tendsto (fun i => ∫ x in a i..b, f x ∂μ) l (𝓝 <| ∫ x in Iic b, f x ∂μ) := by
-  let φ i := Ioi (a i)
-  have hφ : AECover (μ.restrict <| Iic b) l φ := aecover_Ioi ha
-  refine (hφ.integral_tendsto_of_countably_generated hfi).congr' ?_
-  filter_upwards [ha.eventually (eventually_le_atBot <| b)] with i hai
-  rw [intervalIntegral.integral_of_le hai, Measure.restrict_restrict (hφ.measurableSet i)]
-  rfl
-
-theorem tendsto_integral_Iic_zero (ha : Tendsto a l atBot) :
-    Tendsto (fun i => ∫ x in Iic (a i), f x ∂μ) l (𝓝 0) := by
-  by_cases! h : ∀ b, ¬ IntegrableOn f (Iic b) μ
-  · exact tendsto_const_nhds.congr (fun i => (integral_undef (h (a i))).symm)
-  obtain ⟨b, hb⟩ := h
-  have : ∀ᶠ i in l, ∫ x in Iic b, f x ∂μ - ∫ x in a i..b, f x ∂μ = ∫ x in Iic (a i), f x ∂μ := by
-    filter_upwards [ha.eventually_mem (Iic_mem_atBot b)] with i hi
-    rw [sub_eq_iff_comm,
-      intervalIntegral.integral_Iic_sub_Iic (hb.mono_set (Iic_subset_Iic.2 hi)) hb]
-  rw [← sub_self (∫ x in Iic b, f x ∂μ)]
-  exact Tendsto.congr' this (Tendsto.const_sub _ <| intervalIntegral_tendsto_integral_Iic b hb ha)
-
-theorem tendsto_integral_Ico_integral_Iio (b : ℝ) (hfi : IntegrableOn f (Iio b) μ)
-    (ha : Tendsto a l atBot) :
-    Tendsto (fun i => ∫ x in Ico (a i) b, f x ∂μ) l (𝓝 <| ∫ x in Iio b, f x ∂μ) :=
-  ((aecover_Iio_of_Ico tendsto_const_nhds ha).integral_tendsto_of_countably_generated hfi).congr'
-    (by simp)
-
-theorem tendsto_integral_Iio_zero (ha : Tendsto a l atBot) :
-    Tendsto (fun i => ∫ x in Iio (a i), f x ∂μ) l (𝓝 0) := by
-  by_cases! h : ∀ b, ¬ IntegrableOn f (Iio b) μ
-  · exact tendsto_const_nhds.congr (fun i => (integral_undef (h (a i))).symm)
-  obtain ⟨b, hb⟩ := h
-  have : ∀ᶠ i in l, ∫ x in Iio b, f x ∂μ - ∫ x in Ico (a i) b, f x ∂μ =
-      ∫ x in Iio (a i), f x ∂μ := by
-    filter_upwards [ha.eventually_mem (Iic_mem_atBot b)] with i hi
-    rw [sub_eq_iff_comm, intervalIntegral.integral_Iio_sub_Iio hb hi]
-  rw [← sub_self (∫ x in Iio b, f x ∂μ)]
-  exact Tendsto.congr' this (Tendsto.const_sub _ <| tendsto_integral_Ico_integral_Iio b hb ha)
-
-theorem intervalIntegral_tendsto_integral_Ioi (a : ℝ) (hfi : IntegrableOn f (Ioi a) μ)
-    (hb : Tendsto b l atTop) :
-    Tendsto (fun i => ∫ x in a..b i, f x ∂μ) l (𝓝 <| ∫ x in Ioi a, f x ∂μ) := by
-  let φ i := Iic (b i)
-  have hφ : AECover (μ.restrict <| Ioi a) l φ := aecover_Iic hb
-  refine (hφ.integral_tendsto_of_countably_generated hfi).congr' ?_
-  filter_upwards [hb.eventually (eventually_ge_atTop <| a)] with i hbi
-  rw [intervalIntegral.integral_of_le hbi, Measure.restrict_restrict (hφ.measurableSet i),
-    inter_comm]
-  rfl
-
-theorem tendsto_integral_Ioi_zero (hb : Tendsto b l atTop) :
-    Tendsto (fun i => ∫ x in Ioi (b i), f x ∂μ) l (𝓝 0) := by
-  by_cases! h : ∀ a, ¬ IntegrableOn f (Ioi a) μ
-  · exact tendsto_const_nhds.congr (fun i => (integral_undef (h (b i))).symm)
-  obtain ⟨a, ha⟩ := h
-  have : ∀ᶠ i in l, ∫ x in Ioi a, f x ∂μ - ∫ x in a..b i, f x ∂μ = ∫ x in Ioi (b i), f x ∂μ := by
-    filter_upwards [hb.eventually_mem (Ici_mem_atTop a)] with i hi
-    rw [sub_eq_iff_eq_add',
-      intervalIntegral.integral_interval_add_Ioi ha (ha.mono_set (Ioi_subset_Ioi hi))]
-  rw [← sub_self (∫ x in Ioi a, f x ∂μ)]
-  exact Tendsto.congr' this (Tendsto.const_sub _ <| intervalIntegral_tendsto_integral_Ioi a ha hb)
-
-theorem tendsto_integral_Ico_integral_Ici (b : ℝ) (hfi : IntegrableOn f (Ici b) μ)
-    (ha : Tendsto a l atTop) :
-    Tendsto (fun i => ∫ x in Ico b (a i), f x ∂μ) l (𝓝 <| ∫ x in Ici b, f x ∂μ) :=
-  ((aecover_Ici_of_Ico ha).integral_tendsto_of_countably_generated hfi).congr' (by simp)
-
-theorem tendsto_integral_Ici_zero (ha : Tendsto a l atTop) :
-    Tendsto (fun i => ∫ x in Ici (a i), f x ∂μ) l (𝓝 0) := by
-  by_cases! h : ∀ b, ¬ IntegrableOn f (Ici b) μ
-  · exact tendsto_const_nhds.congr (fun i => (integral_undef (h (a i))).symm)
-  obtain ⟨b, hb⟩ := h
-  have : ∀ᶠ i in l, ∫ x in Ici b, f x ∂μ - ∫ x in Ico b (a i), f x ∂μ =
-      ∫ x in Ici (a i), f x ∂μ := by
-    filter_upwards [ha.eventually_mem (Ici_mem_atTop b)] with i hi
-    rw [sub_eq_iff_comm, intervalIntegral.integral_Ici_sub_Ici hb hi]
-  rw [← sub_self (∫ x in Ici b, f x ∂μ)]
-  exact Tendsto.congr' this (Tendsto.const_sub _ <| tendsto_integral_Ico_integral_Ici b hb ha)
-
-end IntegralOfIntervalIntegral
 
 open Real
 
@@ -716,44 +43,18 @@ the function has a limit at `+∞`. -/
 theorem tendsto_limUnder_of_hasDerivAt_of_integrableOn_Ioi [CompleteSpace E]
     (hderiv : ∀ x ∈ Ioi a, HasDerivAt f (f' x) x) (f'int : IntegrableOn f' (Ioi a)) :
     Tendsto f atTop (𝓝 (limUnder atTop f)) := by
-  suffices ∃ a, Tendsto f atTop (𝓝 a) from tendsto_nhds_limUnder this
-  suffices CauchySeq f from cauchySeq_tendsto_of_complete this
-  apply Metric.cauchySeq_iff'.2 (fun ε εpos ↦ ?_)
-  have A : ∀ᶠ (n : ℕ) in atTop, ∫ (x : ℝ) in Ici ↑n, ‖f' x‖ < ε := by
-    have L : Tendsto (fun (n : ℕ) ↦ ∫ x in Ici (n : ℝ), ‖f' x‖) atTop
-        (𝓝 (∫ x in ⋂ (n : ℕ), Ici (n : ℝ), ‖f' x‖)) := by
-      apply tendsto_setIntegral_of_antitone (fun n ↦ measurableSet_Ici)
-      · intro m n hmn
-        exact Ici_subset_Ici.2 (Nat.cast_le.mpr hmn)
-      · rcases exists_nat_gt a with ⟨n, hn⟩
-        exact ⟨n, IntegrableOn.mono_set f'int.norm (Ici_subset_Ioi.2 hn)⟩
-    have B : ⋂ (n : ℕ), Ici (n : ℝ) = ∅ := by
-      apply eq_empty_of_forall_notMem (fun x ↦ ?_)
-      simpa only [mem_iInter, mem_Ici, not_forall, not_le] using exists_nat_gt x
-    simp only [B, Measure.restrict_empty, integral_zero_measure] at L
-    exact (tendsto_order.1 L).2 _ εpos
-  have B : ∀ᶠ (n : ℕ) in atTop, a < n := by
-    rcases exists_nat_gt a with ⟨n, hn⟩
-    filter_upwards [Ioi_mem_atTop n] with m (hm : n < m) using hn.trans (Nat.cast_lt.mpr hm)
-  rcases (A.and B).exists with ⟨N, hN, h'N⟩
-  refine ⟨N, fun x hx ↦ ?_⟩
-  calc
-  dist (f x) (f ↑N)
-    = ‖f x - f N‖ := dist_eq_norm _ _
-  _ = ‖∫ t in Ioc ↑N x, f' t‖ := by
-      rw [← intervalIntegral.integral_of_le hx, intervalIntegral.integral_eq_sub_of_hasDerivAt]
-      · intro y hy
-        simp only [hx, uIcc_of_le, mem_Icc] at hy
-        exact hderiv _ (h'N.trans_le hy.1)
-      · rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hx]
-        exact f'int.mono_set (Ioc_subset_Ioi_self.trans (Ioi_subset_Ioi h'N.le))
-  _ ≤ ∫ t in Ioc ↑N x, ‖f' t‖ := norm_integral_le_integral_norm fun a ↦ f' a
-  _ ≤ ∫ t in Ici ↑N, ‖f' t‖ := by
-      apply setIntegral_mono_set
-      · apply IntegrableOn.mono_set f'int.norm (Ici_subset_Ioi.2 h'N)
-      · filter_upwards with x using norm_nonneg _
-      · exact (Ioc_subset_Ioi_self.trans Ioi_subset_Ici_self).eventuallySubset
-  _ < ε := hN
+  obtain ⟨b, hb⟩ := exists_gt a
+  have hi := (f'int.mono_set (Ioi_subset_Ioi hb.le)).integrable
+  have ht : Tendsto (fun x ↦ f x - f b) atTop (𝓝 (L1.integral (hi.toL1 f'))) := by
+    refine intervalIntegral_tendsto_integral_Ioi b hi.hasBochnerIntegral tendsto_id ?_
+    filter_upwards [Ici_mem_atTop b] with x hx
+    have hle : b ≤ x := hx
+    refine intervalIntegral.hasIntervalIntegral_of_hasDerivAt ?_ ?_
+    · rw [uIcc_of_le hle]
+      exact fun y hy ↦ hderiv y (hb.trans_le hy.1)
+    · rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hle]
+      exact f'int.mono_set (Ioc_subset_Ioi_self.trans (Ioi_subset_Ioi hb.le))
+  exact tendsto_nhds_limUnder ⟨_, by simpa using ht.add_const (f b)⟩
 
 open UniformSpace in
 /-- If a function and its derivative are integrable on `(a, +∞)`, then the function tends to zero
@@ -779,60 +80,72 @@ theorem tendsto_zero_of_hasDerivAt_of_integrableOn_Ioi
   rwa [B, ← IsEmbedding.tendsto_nhds_iff] at A
   exact (Completion.isUniformEmbedding_coe E).isEmbedding
 
-variable [CompleteSpace E]
-
-/-- **Fundamental theorem of calculus-2**, on semi-infinite intervals `(a, +∞)`.
-When a function has a limit at infinity `m`, and its derivative is integrable, then the
-integral of the derivative on `(a, +∞)` is `m - f a`. Version assuming differentiability
-on `(a, +∞)` and continuity at `a⁺`.
-
-Note that such a function always has a limit at infinity,
-see `tendsto_limUnder_of_hasDerivAt_of_integrableOn_Ioi`. -/
-theorem integral_Ioi_of_hasDerivAt_of_tendsto (hcont : ContinuousWithinAt f (Ici a) a)
+/-- The integral of the derivative on a ray is the difference of the endpoint
+values. The limit at infinity supplies a target-valued witness even without completeness. -/
+theorem hasBochnerIntegral_Ioi_of_hasDerivAt_of_tendsto
+    (hcont : ContinuousWithinAt f (Ici a) a)
     (hderiv : ∀ x ∈ Ioi a, HasDerivAt f (f' x) x) (f'int : IntegrableOn f' (Ioi a))
-    (hf : Tendsto f atTop (𝓝 m)) : ∫ x in Ioi a, f' x = m - f a := by
-  have hcont : ContinuousOn f (Ici a) := by
+    (hf : Tendsto f atTop (𝓝 m)) :
+    HasBochnerIntegral f' (m - f a) (volume.restrict (Ioi a)) := by
+  have hc : ContinuousOn f (Ici a) := by
     intro x hx
     rcases hx.out.eq_or_lt with rfl | hx
     · exact hcont
     · exact (hderiv x hx).continuousAt.continuousWithinAt
-  refine tendsto_nhds_unique_of_eventuallyEq
-    (intervalIntegral_tendsto_integral_Ioi a f'int tendsto_id) (hf.sub_const _) ?_
-  filter_upwards [Ioi_mem_atTop a] with x hx
-  have h'x : a ≤ id x := le_of_lt hx
-  apply
-    intervalIntegral.integral_eq_sub_of_hasDerivAt_of_le h'x (hcont.mono Icc_subset_Ici_self)
-      fun y hy => hderiv y hy.1
-  rw [intervalIntegrable_iff_integrableOn_Ioc_of_le h'x]
-  exact f'int.mono (fun y hy => hy.1) le_rfl
+  refine (aecover_Iic tendsto_id).hasBochnerIntegral_of_tendsto f'int ?_
+    (hf.sub_const (f a))
+  filter_upwards [Ici_mem_atTop a] with x hx
+  have hle : a ≤ x := hx
+  rw [Measure.restrict_restrict measurableSet_Iic, inter_comm]
+  apply (hasIntervalIntegral_iff_of_le hle).mp
+  refine intervalIntegral.hasIntervalIntegral_of_hasDerivAt_of_le hle
+    (hc.mono Icc_subset_Ici_self) (fun y hy ↦ hderiv y hy.1) ?_
+  rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hle]
+  exact f'int.mono_set (fun y hy ↦ hy.1)
 
-/-- **Fundamental theorem of calculus-2**, on semi-infinite intervals `(a, +∞)`.
-When a function has a limit at infinity `m`, and its derivative is integrable, then the
-integral of the derivative on `(a, +∞)` is `m - f a`. Version assuming differentiability
-on `[a, +∞)`.
+theorem integral_Ioi_of_hasDerivAt_of_tendsto
+    (hcont : ContinuousWithinAt f (Ici a) a)
+    (hderiv : ∀ x ∈ Ioi a, HasDerivAt f (f' x) x) (f'int : IntegrableOn f' (Ioi a))
+    (hf : Tendsto f atTop (𝓝 m)) :
+    integral (volume.restrict (Ioi a)) f'
+      (hasBochnerIntegral_Ioi_of_hasDerivAt_of_tendsto
+         hcont hderiv f'int hf).bochnerIntegralExists =
+        m - f a :=
+  (hasBochnerIntegral_Ioi_of_hasDerivAt_of_tendsto hcont hderiv f'int hf).integral_eq
 
-Note that such a function always has a limit at infinity,
-see `tendsto_limUnder_of_hasDerivAt_of_integrableOn_Ioi`. -/
-theorem integral_Ioi_of_hasDerivAt_of_tendsto' (hderiv : ∀ x ∈ Ici a, HasDerivAt f (f' x) x)
+theorem hasBochnerIntegral_Ioi_of_hasDerivAt_of_tendsto'
+    (hderiv : ∀ x ∈ Ici a, HasDerivAt f (f' x) x)
     (f'int : IntegrableOn f' (Ioi a)) (hf : Tendsto f atTop (𝓝 m)) :
-    ∫ x in Ioi a, f' x = m - f a := by
-  refine integral_Ioi_of_hasDerivAt_of_tendsto ?_ (fun x hx => hderiv x hx.out.le)
-    f'int hf
-  exact (hderiv a self_mem_Ici).continuousAt.continuousWithinAt
+    HasBochnerIntegral f' (m - f a) (volume.restrict (Ioi a)) :=
+  hasBochnerIntegral_Ioi_of_hasDerivAt_of_tendsto
+    (hderiv a self_mem_Ici).continuousAt.continuousWithinAt
+    (fun x hx ↦ hderiv x hx.out.le) f'int hf
 
-/-- A special case of `integral_Ioi_of_hasDerivAt_of_tendsto` where we assume that `f` is C^1 with
-compact support. -/
+theorem integral_Ioi_of_hasDerivAt_of_tendsto'
+    (hderiv : ∀ x ∈ Ici a, HasDerivAt f (f' x) x)
+    (f'int : IntegrableOn f' (Ioi a)) (hf : Tendsto f atTop (𝓝 m)) :
+    integral (volume.restrict (Ioi a)) f'
+      (hasBochnerIntegral_Ioi_of_hasDerivAt_of_tendsto'
+         hderiv f'int hf).bochnerIntegralExists = m - f a :=
+  (hasBochnerIntegral_Ioi_of_hasDerivAt_of_tendsto' hderiv f'int hf).integral_eq
+
+theorem _root_.HasCompactSupport.hasBochnerIntegral_Ioi_deriv (hf : ContDiff ℝ 1 f)
+    (h2f : HasCompactSupport f) (b : ℝ) :
+    HasBochnerIntegral (deriv f) (-f b) (volume.restrict (Ioi b)) := by
+  have hi : Integrable (deriv f) volume :=
+    (hf.continuous_deriv le_rfl).integrable_of_hasCompactSupport h2f.deriv
+  have ht : Tendsto f atTop (𝓝 0) := by
+    rw [hasCompactSupport_iff_eventuallyEq, Filter.coclosedCompact_eq_cocompact] at h2f
+    exact (h2f.filter_mono _root_.atTop_le_cocompact).tendsto
+  simpa using hasBochnerIntegral_Ioi_of_hasDerivAt_of_tendsto' (a := b)
+    (fun x _ ↦ (hf.differentiable one_ne_zero x).hasDerivAt) hi.integrableOn ht
+
 theorem _root_.HasCompactSupport.integral_Ioi_deriv_eq (hf : ContDiff ℝ 1 f)
-    (h2f : HasCompactSupport f) (b : ℝ) : ∫ x in Ioi b, deriv f x = - f b := by
-  have := fun x (_ : x ∈ Ioi b) ↦ hf.differentiable one_ne_zero x |>.hasDerivAt
-  rw [integral_Ioi_of_hasDerivAt_of_tendsto hf.continuous.continuousWithinAt this, zero_sub]
-  · refine hf.continuous_deriv le_rfl |>.integrable_of_hasCompactSupport h2f.deriv |>.integrableOn
-  rw [hasCompactSupport_iff_eventuallyEq, Filter.coclosedCompact_eq_cocompact] at h2f
-  exact h2f.filter_mono _root_.atTop_le_cocompact |>.tendsto
+    (h2f : HasCompactSupport f) (b : ℝ) :
+    integral (volume.restrict (Ioi b)) (deriv f)
+      (h2f.hasBochnerIntegral_Ioi_deriv hf b).bochnerIntegralExists = -f b :=
+  (h2f.hasBochnerIntegral_Ioi_deriv hf b).integral_eq
 
-/-- When a function has a limit at infinity, and its derivative is nonnegative, then the derivative
-is automatically integrable on `(a, +∞)`. Version assuming differentiability
-on `(a, +∞)` and continuity at `a⁺`. -/
 theorem integrableOn_Ioi_deriv_of_nonneg (hcont : ContinuousWithinAt g (Ici a) a)
     (hderiv : ∀ x ∈ Ioi a, HasDerivAt g (g' x) x) (g'pos : ∀ x ∈ Ioi a, 0 ≤ g' x)
     (hg : Tendsto g atTop (𝓝 l)) : IntegrableOn g' (Ioi a) := by
@@ -841,86 +154,59 @@ theorem integrableOn_Ioi_deriv_of_nonneg (hcont : ContinuousWithinAt g (Ici a) a
     rcases hx.out.eq_or_lt with rfl | hx
     · exact hcont
     · exact (hderiv x hx).continuousAt.continuousWithinAt
-  refine integrableOn_Ioi_of_intervalIntegral_norm_tendsto (l - g a) a (fun x => ?_) tendsto_id ?_
-  · exact intervalIntegral.integrableOn_deriv_of_nonneg (hcont.mono Icc_subset_Ici_self)
-      (fun y hy => hderiv y hy.1) fun y hy => g'pos y hy.1
-  apply Tendsto.congr' _ (hg.sub_const _)
+  have hi (x : ℝ) : IntegrableOn g' (Ioc a x) := by
+    exact intervalIntegral.integrableOn_deriv_of_nonneg (hcont.mono Icc_subset_Ici_self)
+      (fun y hy ↦ hderiv y hy.1) fun y hy ↦ g'pos y hy.1
+  refine integrableOn_Ioi_of_intervalIntegral_norm_tendsto (l - g a) a hi tendsto_id
+    ?_ (hg.sub_const (g a))
   filter_upwards [Ioi_mem_atTop a] with x hx
-  have h'x : a ≤ id x := le_of_lt hx
-  calc
-    g x - g a = ∫ y in a..id x, g' y := by
-      symm
-      apply intervalIntegral.integral_eq_sub_of_hasDerivAt_of_le h'x
-        (hcont.mono Icc_subset_Ici_self) fun y hy => hderiv y hy.1
-      rw [intervalIntegrable_iff_integrableOn_Ioc_of_le h'x]
-      exact intervalIntegral.integrableOn_deriv_of_nonneg (hcont.mono Icc_subset_Ici_self)
-        (fun y hy => hderiv y hy.1) fun y hy => g'pos y hy.1
-    _ = ∫ y in a..id x, ‖g' y‖ := by
-      simp_rw [intervalIntegral.integral_of_le h'x]
-      refine setIntegral_congr_fun measurableSet_Ioc fun y hy => ?_
-      dsimp
-      rw [abs_of_nonneg]
-      exact g'pos _ hy.1
+  have hax : a ≤ x := le_of_lt hx
+  have hv := intervalIntegral.hasIntervalIntegral_of_hasDerivAt_of_le hax
+    (hcont.mono Icc_subset_Ici_self) (fun y hy ↦ hderiv y hy.1)
+    ((intervalIntegrable_iff_integrableOn_Ioc_of_le hax).mpr (hi x))
+  refine hv.congr_ae ?_
+  rw [Set.uIoc_of_le hax]
+  exact (ae_restrict_mem measurableSet_Ioc).mono fun y hy ↦
+    (Real.norm_of_nonneg (g'pos y hy.1)).symm
 
-/-- When a function has a limit at infinity, and its derivative is nonnegative, then the derivative
-is automatically integrable on `(a, +∞)`. Version assuming differentiability
-on `[a, +∞)`. -/
 theorem integrableOn_Ioi_deriv_of_nonneg' (hderiv : ∀ x ∈ Ici a, HasDerivAt g (g' x) x)
     (g'pos : ∀ x ∈ Ioi a, 0 ≤ g' x) (hg : Tendsto g atTop (𝓝 l)) : IntegrableOn g' (Ioi a) := by
   refine integrableOn_Ioi_deriv_of_nonneg ?_ (fun x hx => hderiv x hx.out.le) g'pos hg
   exact (hderiv a self_mem_Ici).continuousAt.continuousWithinAt
-
-/-- When a function has a limit at infinity `l`, and its derivative is nonnegative, then the
-integral of the derivative on `(a, +∞)` is `l - g a` (and the derivative is integrable, see
-`integrable_on_Ioi_deriv_of_nonneg`). Version assuming differentiability on `(a, +∞)` and
-continuity at `a⁺`. -/
 theorem integral_Ioi_of_hasDerivAt_of_nonneg (hcont : ContinuousWithinAt g (Ici a) a)
     (hderiv : ∀ x ∈ Ioi a, HasDerivAt g (g' x) x) (g'pos : ∀ x ∈ Ioi a, 0 ≤ g' x)
-    (hg : Tendsto g atTop (𝓝 l)) : ∫ x in Ioi a, g' x = l - g a :=
+    (hg : Tendsto g atTop (𝓝 l)) :
+    integral (volume.restrict (Ioi a)) g' (Integrable.bochnerIntegralExists
+      (integrableOn_Ioi_deriv_of_nonneg hcont hderiv g'pos hg)) = l - g a :=
   integral_Ioi_of_hasDerivAt_of_tendsto hcont hderiv
     (integrableOn_Ioi_deriv_of_nonneg hcont hderiv g'pos hg) hg
-
-/-- When a function has a limit at infinity `l`, and its derivative is nonnegative, then the
-integral of the derivative on `(a, +∞)` is `l - g a` (and the derivative is integrable, see
-`integrable_on_Ioi_deriv_of_nonneg'`). Version assuming differentiability on `[a, +∞)`. -/
 theorem integral_Ioi_of_hasDerivAt_of_nonneg' (hderiv : ∀ x ∈ Ici a, HasDerivAt g (g' x) x)
-    (g'pos : ∀ x ∈ Ioi a, 0 ≤ g' x) (hg : Tendsto g atTop (𝓝 l)) : ∫ x in Ioi a, g' x = l - g a :=
+    (g'pos : ∀ x ∈ Ioi a, 0 ≤ g' x) (hg : Tendsto g atTop (𝓝 l)) :
+    integral (volume.restrict (Ioi a)) g' (Integrable.bochnerIntegralExists
+      (integrableOn_Ioi_deriv_of_nonneg' hderiv g'pos hg)) = l - g a :=
   integral_Ioi_of_hasDerivAt_of_tendsto' hderiv (integrableOn_Ioi_deriv_of_nonneg' hderiv g'pos hg)
     hg
-
-/-- When a function has a limit at infinity, and its derivative is nonpositive, then the derivative
-is automatically integrable on `(a, +∞)`. Version assuming differentiability
-on `(a, +∞)` and continuity at `a⁺`. -/
 theorem integrableOn_Ioi_deriv_of_nonpos (hcont : ContinuousWithinAt g (Ici a) a)
     (hderiv : ∀ x ∈ Ioi a, HasDerivAt g (g' x) x) (g'neg : ∀ x ∈ Ioi a, g' x ≤ 0)
     (hg : Tendsto g atTop (𝓝 l)) : IntegrableOn g' (Ioi a) := by
   apply integrable_neg_iff.1
   exact integrableOn_Ioi_deriv_of_nonneg hcont.neg (fun x hx => (hderiv x hx).neg)
     (fun x hx => neg_nonneg_of_nonpos (g'neg x hx)) hg.neg
-
-/-- When a function has a limit at infinity, and its derivative is nonpositive, then the derivative
-is automatically integrable on `(a, +∞)`. Version assuming differentiability
-on `[a, +∞)`. -/
 theorem integrableOn_Ioi_deriv_of_nonpos' (hderiv : ∀ x ∈ Ici a, HasDerivAt g (g' x) x)
     (g'neg : ∀ x ∈ Ioi a, g' x ≤ 0) (hg : Tendsto g atTop (𝓝 l)) : IntegrableOn g' (Ioi a) := by
   refine integrableOn_Ioi_deriv_of_nonpos ?_ (fun x hx ↦ hderiv x hx.out.le) g'neg hg
   exact (hderiv a self_mem_Ici).continuousAt.continuousWithinAt
-
-/-- When a function has a limit at infinity `l`, and its derivative is nonpositive, then the
-integral of the derivative on `(a, +∞)` is `l - g a` (and the derivative is integrable, see
-`integrable_on_Ioi_deriv_of_nonneg`). Version assuming differentiability on `(a, +∞)` and
-continuity at `a⁺`. -/
 theorem integral_Ioi_of_hasDerivAt_of_nonpos (hcont : ContinuousWithinAt g (Ici a) a)
     (hderiv : ∀ x ∈ Ioi a, HasDerivAt g (g' x) x) (g'neg : ∀ x ∈ Ioi a, g' x ≤ 0)
-    (hg : Tendsto g atTop (𝓝 l)) : ∫ x in Ioi a, g' x = l - g a :=
+    (hg : Tendsto g atTop (𝓝 l)) :
+    integral (volume.restrict (Ioi a)) g' (Integrable.bochnerIntegralExists
+      (integrableOn_Ioi_deriv_of_nonpos hcont hderiv g'neg hg)) = l - g a :=
   integral_Ioi_of_hasDerivAt_of_tendsto hcont hderiv
     (integrableOn_Ioi_deriv_of_nonpos hcont hderiv g'neg hg) hg
-
-/-- When a function has a limit at infinity `l`, and its derivative is nonpositive, then the
-integral of the derivative on `(a, +∞)` is `l - g a` (and the derivative is integrable, see
-`integrable_on_Ioi_deriv_of_nonneg'`). Version assuming differentiability on `[a, +∞)`. -/
 theorem integral_Ioi_of_hasDerivAt_of_nonpos' (hderiv : ∀ x ∈ Ici a, HasDerivAt g (g' x) x)
-    (g'neg : ∀ x ∈ Ioi a, g' x ≤ 0) (hg : Tendsto g atTop (𝓝 l)) : ∫ x in Ioi a, g' x = l - g a :=
+    (g'neg : ∀ x ∈ Ioi a, g' x ≤ 0) (hg : Tendsto g atTop (𝓝 l)) :
+    integral (volume.restrict (Ioi a)) g' (Integrable.bochnerIntegralExists
+      (integrableOn_Ioi_deriv_of_nonpos' hderiv g'neg hg)) = l - g a :=
   integral_Ioi_of_hasDerivAt_of_tendsto' hderiv (integrableOn_Ioi_deriv_of_nonpos' hderiv g'neg hg)
     hg
 
@@ -975,199 +261,259 @@ theorem tendsto_zero_of_hasDerivAt_of_integrableOn_Iic
   rwa [B, ← IsEmbedding.tendsto_nhds_iff] at A
   exact (Completion.isUniformEmbedding_coe E).isEmbedding
 
-variable [CompleteSpace E]
-
-/-- **Fundamental theorem of calculus-2**, on semi-infinite intervals `(-∞, a)`.
-When a function has a limit `m` at `-∞`, and its derivative is integrable, then the
-integral of the derivative on `(-∞, a)` is `f a - m`. Version assuming differentiability
-on `(-∞, a)` and continuity at `a⁻`.
-
-Note that such a function always has a limit at minus infinity,
-see `tendsto_limUnder_of_hasDerivAt_of_integrableOn_Iic`. -/
-theorem integral_Iic_of_hasDerivAt_of_tendsto (hcont : ContinuousWithinAt f (Iic a) a)
+/-- The integral of the derivative on a ray is the difference of the endpoint
+values. The limit at infinity supplies a target-valued witness even without completeness. -/
+theorem hasBochnerIntegral_Iic_of_hasDerivAt_of_tendsto
+    (hcont : ContinuousWithinAt f (Iic a) a)
     (hderiv : ∀ x ∈ Iio a, HasDerivAt f (f' x) x) (f'int : IntegrableOn f' (Iic a))
-    (hf : Tendsto f atBot (𝓝 m)) : ∫ x in Iic a, f' x = f a - m := by
-  have hcont : ContinuousOn f (Iic a) := by
+    (hf : Tendsto f atBot (𝓝 m)) :
+    HasBochnerIntegral f' (f a - m) (volume.restrict (Iic a)) := by
+  have hc : ContinuousOn f (Iic a) := by
     intro x hx
     rcases hx.out.eq_or_lt with rfl | hx
     · exact hcont
     · exact (hderiv x hx).continuousAt.continuousWithinAt
-  refine tendsto_nhds_unique_of_eventuallyEq
-    (intervalIntegral_tendsto_integral_Iic a f'int tendsto_id) (hf.const_sub _) ?_
+  refine (aecover_Ioi tendsto_id).hasBochnerIntegral_of_tendsto f'int ?_
+    (hf.const_sub (f a))
   filter_upwards [Iic_mem_atBot a] with x hx
-  apply intervalIntegral.integral_eq_sub_of_hasDerivAt_of_le hx
-    (hcont.mono Icc_subset_Iic_self) fun y hy => hderiv y hy.2
-  rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hx]
-  exact f'int.mono (fun y hy => hy.2) le_rfl
+  have hle : x ≤ a := hx
+  rw [Measure.restrict_restrict measurableSet_Ioi]
+  apply (hasIntervalIntegral_iff_of_le hle).mp
+  refine intervalIntegral.hasIntervalIntegral_of_hasDerivAt_of_le hle
+    (hc.mono Icc_subset_Iic_self) (fun y hy ↦ hderiv y hy.2) ?_
+  rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hle]
+  exact f'int.mono_set (fun y hy ↦ hy.2)
 
-/-- **Fundamental theorem of calculus-2**, on semi-infinite intervals `(-∞, a)`.
-When a function has a limit `m` at `-∞`, and its derivative is integrable, then the
-integral of the derivative on `(-∞, a)` is `f a - m`. Version assuming differentiability
-on `(-∞, a]`.
+theorem integral_Iic_of_hasDerivAt_of_tendsto
+    (hcont : ContinuousWithinAt f (Iic a) a)
+    (hderiv : ∀ x ∈ Iio a, HasDerivAt f (f' x) x) (f'int : IntegrableOn f' (Iic a))
+    (hf : Tendsto f atBot (𝓝 m)) :
+    integral (volume.restrict (Iic a)) f'
+      (hasBochnerIntegral_Iic_of_hasDerivAt_of_tendsto
+         hcont hderiv f'int hf).bochnerIntegralExists =
+        f a - m :=
+  (hasBochnerIntegral_Iic_of_hasDerivAt_of_tendsto hcont hderiv f'int hf).integral_eq
 
-Note that such a function always has a limit at minus infinity,
-see `tendsto_limUnder_of_hasDerivAt_of_integrableOn_Iic`. -/
+theorem hasBochnerIntegral_Iic_of_hasDerivAt_of_tendsto'
+    (hderiv : ∀ x ∈ Iic a, HasDerivAt f (f' x) x)
+    (f'int : IntegrableOn f' (Iic a)) (hf : Tendsto f atBot (𝓝 m)) :
+    HasBochnerIntegral f' (f a - m) (volume.restrict (Iic a)) :=
+  hasBochnerIntegral_Iic_of_hasDerivAt_of_tendsto
+    (hderiv a self_mem_Iic).continuousAt.continuousWithinAt
+    (fun x hx ↦ hderiv x hx.out.le) f'int hf
+
 theorem integral_Iic_of_hasDerivAt_of_tendsto'
-    (hderiv : ∀ x ∈ Iic a, HasDerivAt f (f' x) x) (f'int : IntegrableOn f' (Iic a))
-    (hf : Tendsto f atBot (𝓝 m)) : ∫ x in Iic a, f' x = f a - m := by
-  refine integral_Iic_of_hasDerivAt_of_tendsto ?_ (fun x hx => hderiv x hx.out.le)
-    f'int hf
-  exact (hderiv a self_mem_Iic).continuousAt.continuousWithinAt
+    (hderiv : ∀ x ∈ Iic a, HasDerivAt f (f' x) x)
+    (f'int : IntegrableOn f' (Iic a)) (hf : Tendsto f atBot (𝓝 m)) :
+    integral (volume.restrict (Iic a)) f'
+      (hasBochnerIntegral_Iic_of_hasDerivAt_of_tendsto'
+         hderiv f'int hf).bochnerIntegralExists = f a - m :=
+  (hasBochnerIntegral_Iic_of_hasDerivAt_of_tendsto' hderiv f'int hf).integral_eq
 
-/-- A special case of `integral_Iic_of_hasDerivAt_of_tendsto` where we assume that `f` is C^1 with
-compact support. -/
+theorem _root_.HasCompactSupport.hasBochnerIntegral_Iic_deriv (hf : ContDiff ℝ 1 f)
+    (h2f : HasCompactSupport f) (b : ℝ) :
+    HasBochnerIntegral (deriv f) (f b) (volume.restrict (Iic b)) := by
+  have hi : Integrable (deriv f) volume :=
+    (hf.continuous_deriv le_rfl).integrable_of_hasCompactSupport h2f.deriv
+  have ht : Tendsto f atBot (𝓝 0) := by
+    rw [hasCompactSupport_iff_eventuallyEq, Filter.coclosedCompact_eq_cocompact] at h2f
+    exact (h2f.filter_mono _root_.atBot_le_cocompact).tendsto
+  simpa using hasBochnerIntegral_Iic_of_hasDerivAt_of_tendsto' (a := b)
+    (fun x _ ↦ (hf.differentiable one_ne_zero x).hasDerivAt) hi.integrableOn ht
+
 theorem _root_.HasCompactSupport.integral_Iic_deriv_eq (hf : ContDiff ℝ 1 f)
-    (h2f : HasCompactSupport f) (b : ℝ) : ∫ x in Iic b, deriv f x = f b := by
-  have := fun x (_ : x ∈ Iio b) ↦ hf.differentiable one_ne_zero x |>.hasDerivAt
-  rw [integral_Iic_of_hasDerivAt_of_tendsto hf.continuous.continuousWithinAt this, sub_zero]
-  · refine hf.continuous_deriv le_rfl |>.integrable_of_hasCompactSupport h2f.deriv |>.integrableOn
-  rw [hasCompactSupport_iff_eventuallyEq, Filter.coclosedCompact_eq_cocompact] at h2f
-  exact h2f.filter_mono _root_.atBot_le_cocompact |>.tendsto
+    (h2f : HasCompactSupport f) (b : ℝ) :
+    integral (volume.restrict (Iic b)) (deriv f)
+      (h2f.hasBochnerIntegral_Iic_deriv hf b).bochnerIntegralExists = f b :=
+  (h2f.hasBochnerIntegral_Iic_deriv hf b).integral_eq
 
-open UniformSpace in
 lemma _root_.HasCompactSupport.enorm_le_lintegral_Ici_deriv
     {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
     {f : ℝ → F} (hf : ContDiff ℝ 1 f) (h'f : HasCompactSupport f) (x : ℝ) :
     ‖f x‖ₑ ≤ ∫⁻ y in Iic x, ‖deriv f y‖ₑ := by
-  let I : F →L[ℝ] Completion F := Completion.toComplL
-  let f' : ℝ → Completion F := I ∘ f
-  have hf' : ContDiff ℝ 1 f' := hf.continuousLinearMap_comp I
-  have h'f' : HasCompactSupport f' := h'f.comp_left rfl
-  have : ‖f' x‖ₑ ≤ ∫⁻ y in Iic x, ‖deriv f' y‖ₑ := by
-    rw [← HasCompactSupport.integral_Iic_deriv_eq hf' h'f' x]
-    exact enorm_integral_le_lintegral_enorm _
-  convert! this with y
-  · simp [f', I, Completion.enorm_coe]
-  · rw [fderiv_comp_deriv _ I.differentiableAt (hf.differentiable one_ne_zero _)]
-    simp only [ContinuousLinearMap.fderiv]
-    simp [I]
+  have hb := enorm_le_iff_norm_le.mpr (h'f.hasBochnerIntegral_Iic_deriv hf x).norm_le
+  rwa [Integrable.enorm_toL1] at hb
 
 end IicFTC
 
 section UnivFTC
 
-variable {E : Type*} {f f' : ℝ → E} {m n : E} [NormedAddCommGroup E]
-  [NormedSpace ℝ E]
+variable {E : Type*} {f f' : ℝ → E} {m n : E} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
-/-- **Fundamental theorem of calculus-2**, on the whole real line
-When a function has a limit `m` at `-∞` and `n` at `+∞`, and its derivative is integrable, then the
-integral of the derivative is `n - m`.
-
-Note that such a function always has a limit at `-∞` and `+∞`,
-see `tendsto_limUnder_of_hasDerivAt_of_integrableOn_Iic` and
-`tendsto_limUnder_of_hasDerivAt_of_integrableOn_Ioi`. -/
-theorem integral_of_hasDerivAt_of_tendsto [CompleteSpace E]
+theorem hasBochnerIntegral_of_hasDerivAt_of_tendsto
     (hderiv : ∀ x, HasDerivAt f (f' x) x) (hf' : Integrable f')
-    (hbot : Tendsto f atBot (𝓝 m)) (htop : Tendsto f atTop (𝓝 n)) : ∫ x, f' x = n - m := by
-  rw [← setIntegral_univ, ← Set.Iic_union_Ioi (a := 0),
-    setIntegral_union (Iic_disjoint_Ioi le_rfl) measurableSet_Ioi hf'.integrableOn hf'.integrableOn,
-    integral_Iic_of_hasDerivAt_of_tendsto' (fun x _ ↦ hderiv x) hf'.integrableOn hbot,
-    integral_Ioi_of_hasDerivAt_of_tendsto' (fun x _ ↦ hderiv x) hf'.integrableOn htop]
+    (hbot : Tendsto f atBot (𝓝 m)) (htop : Tendsto f atTop (𝓝 n)) :
+    HasBochnerIntegral f' (n - m) volume := by
+  have hl := hasBochnerIntegral_Iic_of_hasDerivAt_of_tendsto' (a := 0)
+    (fun x _ ↦ hderiv x) hf'.integrableOn hbot
+  have hr := hasBochnerIntegral_Ioi_of_hasDerivAt_of_tendsto' (a := 0)
+    (fun x _ ↦ hderiv x) hf'.integrableOn htop
+  convert! hl.of_partition hr (Iic_disjoint_Ioi le_rfl) measurableSet_Ioi Iic_union_Ioi using 1
   abel
 
-/-- If a function and its derivative are integrable on the real line, then the integral of the
-derivative is zero. -/
+theorem integral_of_hasDerivAt_of_tendsto
+    (hderiv : ∀ x, HasDerivAt f (f' x) x) (hf' : Integrable f')
+    (hbot : Tendsto f atBot (𝓝 m)) (htop : Tendsto f atTop (𝓝 n)) :
+    integral volume f' (hasBochnerIntegral_of_hasDerivAt_of_tendsto hderiv hf' hbot
+      htop).bochnerIntegralExists = n - m :=
+  (hasBochnerIntegral_of_hasDerivAt_of_tendsto hderiv hf' hbot htop).integral_eq
+
+theorem hasBochnerIntegral_eq_zero_of_hasDerivAt_of_integrable
+    (hderiv : ∀ x, HasDerivAt f (f' x) x) (hf' : Integrable f') (hf : Integrable f) :
+    HasBochnerIntegral f' 0 volume := by
+  have A := tendsto_zero_of_hasDerivAt_of_integrableOn_Iic (a := 0)
+    (fun x _ ↦ hderiv x) hf'.integrableOn hf.integrableOn
+  have B := tendsto_zero_of_hasDerivAt_of_integrableOn_Ioi (a := 0)
+    (fun x _ ↦ hderiv x) hf'.integrableOn hf.integrableOn
+  simpa using hasBochnerIntegral_of_hasDerivAt_of_tendsto hderiv hf' A B
+
 theorem integral_eq_zero_of_hasDerivAt_of_integrable
     (hderiv : ∀ x, HasDerivAt f (f' x) x) (hf' : Integrable f') (hf : Integrable f) :
-    ∫ x, f' x = 0 := by
-  by_cases hE : CompleteSpace E; swap
-  · simp [integral, hE]
-  have A : Tendsto f atBot (𝓝 0) :=
-    tendsto_zero_of_hasDerivAt_of_integrableOn_Iic (a := 0) (fun x _hx ↦ hderiv x)
-      hf'.integrableOn hf.integrableOn
-  have B : Tendsto f atTop (𝓝 0) :=
-    tendsto_zero_of_hasDerivAt_of_integrableOn_Ioi (a := 0) (fun x _hx ↦ hderiv x)
-      hf'.integrableOn hf.integrableOn
-  simpa using integral_of_hasDerivAt_of_tendsto hderiv hf' A B
+    integral volume f' (hasBochnerIntegral_eq_zero_of_hasDerivAt_of_integrable
+      hderiv hf' hf).bochnerIntegralExists = 0 :=
+  (hasBochnerIntegral_eq_zero_of_hasDerivAt_of_integrable hderiv hf' hf).integral_eq
 
 end UnivFTC
 
 section IoiChangeVariables
 
-open Real
-
-open scoped Interval
+open UniformSpace
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
-/-- Change-of-variables formula for `Ioi` integrals of vector-valued functions, proved by taking
-limits from the result for finite intervals. -/
-theorem integral_deriv_smul_comp_Ioi {f f' : ℝ → ℝ} {g : ℝ → E} {a : ℝ}
-    (hf : ContinuousOn f <| Ici a) (hft : Tendsto f atTop atTop)
+/-- A substitution may pass through the completion on finite intervals. Only the
+requested integral on the ray needs a value in the original target. -/
+theorem hasBochnerIntegral_deriv_smul_comp_Ioi {f f' : ℝ → ℝ} {g : ℝ → E} {a : ℝ}
+    (hf : ContinuousOn f (Ici a)) (hft : Tendsto f atTop atTop)
     (hff' : ∀ x ∈ Ioi a, HasDerivWithinAt f (f' x) (Ioi x) x)
-    (hg_cont : ContinuousOn g <| f '' Ioi a) (hg1 : IntegrableOn g <| f '' Ici a)
-    (hg2 : IntegrableOn (fun x => f' x • (g ∘ f) x) (Ici a)) :
-    (∫ x in Ioi a, f' x • (g ∘ f) x) = ∫ u in Ioi (f a), g u := by
-  have eq : ∀ b : ℝ, a < b → (∫ x in a..b, f' x • (g ∘ f) x) = ∫ u in f a..f b, g u := fun b hb ↦ by
-    have i1 : Ioo (min a b) (max a b) ⊆ Ioi a := by
-      rw [min_eq_left hb.le]
-      exact Ioo_subset_Ioi_self
-    have i2 : [[a, b]] ⊆ Ici a := by rw [uIcc_of_le hb.le]; exact Icc_subset_Ici_self
-    refine
-      intervalIntegral.integral_deriv_smul_comp''' (hf.mono i2)
-        (fun x hx => hff' x <| mem_of_mem_of_subset hx i1) (hg_cont.mono <| image_mono ?_)
-        (hg1.mono_set <| image_mono ?_) (hg2.mono_set i2) <;> assumption
+    (hg_cont : ContinuousOn g (f '' Ioi a)) (hg1 : IntegrableOn g (f '' Ici a))
+    (hg2 : IntegrableOn (fun x ↦ f' x • (g ∘ f) x) (Ici a)) {v : E}
+    (hv : HasBochnerIntegral g v (volume.restrict (Ioi (f a)))) :
+    HasBochnerIntegral (fun x ↦ f' x • (g ∘ f) x) v (volume.restrict (Ioi a)) := by
+  let T : E →L[ℝ] Completion E := Completion.toComplL
+  have hgT : IntegrableOn (T ∘ g) (f '' Ici a) := T.integrable_comp hg1
+  have hgT' : IntegrableOn (fun x ↦ f' x • T (g (f x))) (Ici a) := by
+    simpa only [IntegrableOn, Function.comp_def, map_smul] using! T.integrable_comp hg2
+  have hex (b : ℝ) (hb : a < b) :
+      ∃ w, HasIntervalIntegral (T ∘ g) w volume (f a) (f b) := by
+    refine (intervalIntegrable_iff.mpr (hgT.mono_set ?_)).intervalIntegralExists
+    exact Set.uIoc_subset_uIcc.trans (hf.surjOn_uIcc self_mem_Ici hb.le)
+  choose! V hV using hex
+  have hright := intervalIntegral_tendsto_integral_Ioi _ (hv.continuousLinearMap T) hft
+    (V := V) ((eventually_gt_atTop a).mono hV)
   rw [integrableOn_Ici_iff_integrableOn_Ioi] at hg2
-  have t2 := intervalIntegral_tendsto_integral_Ioi _ hg2 tendsto_id
-  have : Ioi (f a) ⊆ f '' Ici a :=
-    Ioi_subset_Ici_self.trans <|
-      IsPreconnected.intermediate_value_Ici isPreconnected_Ici self_mem_Ici
-        (le_principal_iff.mpr <| Ici_mem_atTop _) hf hft
-  have t1 := (intervalIntegral_tendsto_integral_Ioi _ (hg1.mono_set this) tendsto_id).comp hft
-  exact tendsto_nhds_unique_of_eventuallyEq t2 t1 (eventuallyEq_of_mem (Ioi_mem_atTop a) eq)
+  refine ⟨hg2, ?_⟩
+  rw [L1.completedIntegral_apply]
+  have hleft := (T.integrable_comp hg2).hasBochnerIntegral
+  refine tendsto_nhds_unique (intervalIntegral_tendsto_integral_Ioi _ hleft tendsto_id ?_) hright
+  filter_upwards [eventually_gt_atTop a] with b hb
+  have i1 : Ioo (min a b) (max a b) ⊆ Ioi a := by rw [min_eq_left hb.le]; exact Ioo_subset_Ioi_self
+  have i2 : [[a, b]] ⊆ Ici a := by rw [uIcc_of_le hb.le]; exact Icc_subset_Ici_self
+  have hs := intervalIntegral.hasIntervalIntegral_deriv_smul_comp''' (hf.mono i2)
+    (fun x hx ↦ hff' x (i1 hx))
+    (T.continuous.comp_continuousOn (hg_cont.mono (image_mono i1)))
+    (hgT.mono_set (image_mono i2)) (hgT'.mono_set i2) (hV b hb)
+  simpa only [Function.comp_def, map_smul, id_eq] using! hs
 
-@[deprecated (since := "2026-03-19")]
-alias integral_comp_smul_deriv_Ioi := integral_deriv_smul_comp_Ioi
-
-/-- Change-of-variables formula for `Ioi` integrals of scalar-valued functions -/
-theorem integral_comp_mul_deriv_Ioi {f f' : ℝ → ℝ} {g : ℝ → ℝ} {a : ℝ}
-    (hf : ContinuousOn f <| Ici a) (hft : Tendsto f atTop atTop)
+theorem integral_deriv_smul_comp_Ioi {f f' : ℝ → ℝ} {g : ℝ → E} {a : ℝ}
+    (hf : ContinuousOn f (Ici a)) (hft : Tendsto f atTop atTop)
     (hff' : ∀ x ∈ Ioi a, HasDerivWithinAt f (f' x) (Ioi x) x)
-    (hg_cont : ContinuousOn g <| f '' Ioi a) (hg1 : IntegrableOn g <| f '' Ici a)
-    (hg2 : IntegrableOn (fun x => (g ∘ f) x * f' x) (Ici a)) :
-    (∫ x in Ioi a, (g ∘ f) x * f' x) = ∫ u in Ioi (f a), g u := by
-  have hg2' : IntegrableOn (fun x => f' x • (g ∘ f) x) (Ici a) := by simpa [mul_comm] using hg2
-  simpa [mul_comm] using integral_deriv_smul_comp_Ioi hf hft hff' hg_cont hg1 hg2'
+    (hg_cont : ContinuousOn g (f '' Ioi a)) (hg1 : IntegrableOn g (f '' Ici a))
+    (hg2 : IntegrableOn (fun x ↦ f' x • (g ∘ f) x) (Ici a))
+    (hv : BochnerIntegralExists g (volume.restrict (Ioi (f a)))) :
+    integral (volume.restrict (Ioi a)) (fun x ↦ f' x • (g ∘ f) x)
+      (hasBochnerIntegral_deriv_smul_comp_Ioi hf hft hff' hg_cont hg1 hg2
+        hv.choose_spec).bochnerIntegralExists = ∫ u in Ioi (f a), g u :=
+  (hasBochnerIntegral_deriv_smul_comp_Ioi hf hft hff' hg_cont hg1 hg2
+    (hasBochnerIntegral_integral hv)).integral_eq
 
-/-- Substitution `y = x ^ p` in integrals over `Ioi 0` -/
-theorem integral_comp_rpow_Ioi (g : ℝ → E) {p : ℝ} (hp : p ≠ 0) :
-    ∫ x in Ioi 0, (|p| * x ^ (p - 1)) • g (x ^ p) = ∫ y in Ioi 0, g y := by
+theorem integral_comp_mul_deriv_Ioi {f f' g : ℝ → ℝ} {a : ℝ}
+    (hf : ContinuousOn f (Ici a)) (hft : Tendsto f atTop atTop)
+    (hff' : ∀ x ∈ Ioi a, HasDerivWithinAt f (f' x) (Ioi x) x)
+    (hg_cont : ContinuousOn g (f '' Ioi a)) (hg1 : IntegrableOn g (f '' Ici a))
+    (hg2 : IntegrableOn (fun x ↦ (g ∘ f) x * f' x) (Ici a) volume)
+    (hv : BochnerIntegralExists g (volume.restrict (Ioi (f a)))) :
+    integral (volume.restrict (Ioi a)) (fun x ↦ (g ∘ f) x * f' x)
+      (Integrable.bochnerIntegralExists (hg2.mono_set Ioi_subset_Ici_self)) =
+      ∫ u in Ioi (f a), g u := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  have hg2' : IntegrableOn (fun x ↦ f' x • (g ∘ f) x) (Ici a) := by simpa [mul_comm] using hg2
+  simpa only [mul_comm, smul_eq_mul] using!
+    hasBochnerIntegral_deriv_smul_comp_Ioi hf hft hff' hg_cont hg1 hg2'
+      (hasBochnerIntegral_integral hv)
+
+theorem hasBochnerIntegral_comp_rpow_Ioi (g : ℝ → E) {p : ℝ} (hp : p ≠ 0) {v : E}
+    (h : HasBochnerIntegral g v (volume.restrict (Ioi 0))) :
+    HasBochnerIntegral (fun x ↦ (|p| * x ^ (p - 1)) • g (x ^ p)) v
+      (volume.restrict (Ioi 0)) := by
   have a : (· ^ p) '' (Ioi 0) = Ioi (0 : ℝ) := by
     ext1 x; rw [mem_image]; constructor
     · rintro ⟨y, hy, rfl⟩; exact rpow_pos_of_pos hy p
     · exact fun hx ↦ ⟨x ^ (1 / p), rpow_pos_of_pos hx _, by simp [← rpow_mul (le_of_lt hx)]⟩
-  have := integral_image_eq_integral_abs_deriv_smul measurableSet_Ioi
+  have he := hasBochnerIntegral_image_iff_abs_deriv_smul (v := v) measurableSet_Ioi
     (fun x hx ↦ (hasDerivAt_rpow_const (Or.inl (mem_Ioi.mp hx).ne')).hasDerivWithinAt)
     ((rpow_left_injOn hp).mono (by grind)) g
-  rw [a] at this; rw [this]
-  refine setIntegral_congr_fun measurableSet_Ioi (fun x hx ↦ ?_)
+  rw [a] at he
+  refine (he.mp h).congr (ae_restrict_of_forall_mem measurableSet_Ioi fun x hx ↦ ?_)
+  dsimp only
   rw [abs_mul, abs_of_nonneg (rpow_nonneg (le_of_lt hx) _)]
 
-theorem integral_comp_rpow_Ioi_of_pos {g : ℝ → E} {p : ℝ} (hp : 0 < p) :
-    ∫ x in Ioi 0, (p * x ^ (p - 1)) • g (x ^ p) = ∫ y in Ioi 0, g y := by
-  simpa [abs_of_nonneg hp.le] using integral_comp_rpow_Ioi g hp.ne'
+theorem integral_comp_rpow_Ioi (g : ℝ → E) {p : ℝ} (hp : p ≠ 0)
+    (h : BochnerIntegralExists g (volume.restrict (Ioi 0)) := by bochner_integral_exists) :
+    integral (volume.restrict (Ioi 0)) (fun x ↦ (|p| * x ^ (p - 1)) • g (x ^ p))
+      (hasBochnerIntegral_comp_rpow_Ioi g hp h.choose_spec).bochnerIntegralExists =
+        ∫ y in Ioi 0, g y :=
+  (hasBochnerIntegral_comp_rpow_Ioi g hp (hasBochnerIntegral_integral h)).integral_eq
 
-theorem integral_comp_rpow_Ioi_of_pos' {g : ℝ → E} {p : ℝ} (hp : 0 < p) {c : ℝ} (hc : 0 ≤ c) :
-    ∫ x in Ioi (c ^ p⁻¹), (p * x ^ (p - 1)) • g (x ^ p) = ∫ y in Ioi c, g y := by
+theorem integral_comp_rpow_Ioi_of_pos {g : ℝ → E} {p : ℝ} (hp : 0 < p)
+    (h : BochnerIntegralExists g (volume.restrict (Ioi 0)) := by bochner_integral_exists) :
+    integral (volume.restrict (Ioi 0)) (fun x ↦ (p * x ^ (p - 1)) • g (x ^ p))
+      (by simpa only [abs_of_pos hp] using
+        (hasBochnerIntegral_comp_rpow_Ioi g hp.ne' h.choose_spec).bochnerIntegralExists) =
+        ∫ y in Ioi 0, g y := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  simpa only [abs_of_pos hp] using
+    hasBochnerIntegral_comp_rpow_Ioi g hp.ne' (hasBochnerIntegral_integral h)
+
+theorem hasBochnerIntegral_comp_rpow_Ioi_of_pos' {g : ℝ → E} {p : ℝ} (hp : 0 < p)
+    {c : ℝ} (hc : 0 ≤ c) {v : E} (h : HasBochnerIntegral g v (volume.restrict (Ioi c))) :
+    HasBochnerIntegral (fun x ↦ (p * x ^ (p - 1)) • g (x ^ p)) v
+      (volume.restrict (Ioi (c ^ p⁻¹))) := by
   have : 0 ≤ c ^ p⁻¹ := by positivity
-  have : Ioi c = (· ^ p) '' Ioi (c ^ p⁻¹) := by
+  have he : Ioi c = (· ^ p) '' Ioi (c ^ p⁻¹) := by
     rw [(continuous_rpow_const hp.le).continuousOn.image_Ioi_of_strictMonoOn
           ((strictMonoOn_rpow_Ici_of_exponent_pos hp).mono (by grind)) (tendsto_rpow_atTop hp)]
     simp [← rpow_mul hc]
-  rw [this, integral_image_eq_integral_abs_deriv_smul (measurableSet_Ioi (a := c ^ p⁻¹))
-      (fun _ _ ↦ (hasDerivAt_rpow_const (by grind)).hasDerivWithinAt)
-      ((rpow_left_injOn hp.ne.symm).mono (Set.Ioi_subset_Ici (by positivity)))]
-  refine setIntegral_congr_fun measurableSet_Ioi (fun x _ ↦ ?_)
+  rw [he, hasBochnerIntegral_image_iff_abs_deriv_smul (measurableSet_Ioi (a := c ^ p⁻¹))
+    (fun _ _ ↦ (hasDerivAt_rpow_const (by grind)).hasDerivWithinAt)
+    ((rpow_left_injOn hp.ne.symm).mono (Set.Ioi_subset_Ici (by positivity)))] at h
+  refine h.congr (ae_restrict_of_forall_mem measurableSet_Ioi fun x hx ↦ ?_)
   have : 0 ≤ x := by grind
+  dsimp only
   rw [abs_of_nonneg (by positivity)]
 
-/-- Substitution `y = exp x` in integrals over `Ioi a` -/
-theorem integral_comp_exp_Ioi (g : ℝ → E) (a : ℝ) :
-    ∫ x in Ioi a, exp x • g (exp x) = ∫ y in Ioi (exp a), g y := by
-  symm; rw [← image_exp_Ioi]
-  simpa [abs_of_pos (exp_pos _)] using integral_image_eq_integral_abs_deriv_smul
-      (measurableSet_Ioi (a := a)) (fun x _ ↦ (hasDerivAt_exp x).hasDerivWithinAt)
-      (fun x _ y _ hxy ↦ exp_injective hxy) g
+theorem integral_comp_rpow_Ioi_of_pos' {g : ℝ → E} {p : ℝ} (hp : 0 < p) {c : ℝ} (hc : 0 ≤ c)
+    (h : BochnerIntegralExists g (volume.restrict (Ioi c)) := by bochner_integral_exists) :
+    integral (volume.restrict (Ioi (c ^ p⁻¹))) (fun x ↦ (p * x ^ (p - 1)) • g (x ^ p))
+      (hasBochnerIntegral_comp_rpow_Ioi_of_pos' hp hc h.choose_spec).bochnerIntegralExists =
+        ∫ y in Ioi c, g y :=
+  (hasBochnerIntegral_comp_rpow_Ioi_of_pos' hp hc (hasBochnerIntegral_integral h)).integral_eq
+
+theorem hasBochnerIntegral_comp_exp_Ioi_iff (g : ℝ → E) (a : ℝ) {v : E} :
+    HasBochnerIntegral (fun x ↦ exp x • g (exp x)) v (volume.restrict (Ioi a)) ↔
+      HasBochnerIntegral g v (volume.restrict (Ioi (exp a))) := by
+  symm
+  rw [← image_exp_Ioi]
+  simpa [abs_of_pos (exp_pos _)] using
+    hasBochnerIntegral_image_iff_abs_deriv_smul (v := v) (measurableSet_Ioi (a := a))
+      (fun x _ ↦ (hasDerivAt_exp x).hasDerivWithinAt) exp_injective.injOn g
+
+theorem integral_comp_exp_Ioi (g : ℝ → E) (a : ℝ)
+    (h : BochnerIntegralExists g (volume.restrict (Ioi (exp a))) := by bochner_integral_exists) :
+    integral (volume.restrict (Ioi a)) (fun x ↦ exp x • g (exp x))
+      ((hasBochnerIntegral_comp_exp_Ioi_iff g a).mpr h.choose_spec).bochnerIntegralExists =
+      integral (volume.restrict (Ioi (exp a))) g h :=
+  ((hasBochnerIntegral_comp_exp_Ioi_iff g a).mpr (hasBochnerIntegral_integral h)).integral_eq
 
 theorem integrableOn_comp_exp_Ioi (g : ℝ → E) (a : ℝ) :
     IntegrableOn (fun x ↦ exp x • g (exp x)) (Ioi a) ↔ IntegrableOn g (Ioi (exp a)) := by
@@ -1176,13 +522,20 @@ theorem integrableOn_comp_exp_Ioi (g : ℝ → E) (a : ℝ) :
       (measurableSet_Ioi (a := a)) (fun x _ ↦ (hasDerivAt_exp x).hasDerivWithinAt)
       (fun x _ y _ hxy ↦ exp_injective hxy) g
 
-/-- Substitution `y = exp x` in integrals over the whole line. -/
-theorem integral_comp_exp (g : ℝ → E) :
-    ∫ x, exp x • g (exp x) = ∫ y in Ioi 0, g y := by
+theorem hasBochnerIntegral_comp_exp_iff (g : ℝ → E) {v : E} :
+    HasBochnerIntegral (fun x ↦ exp x • g (exp x)) v volume ↔
+      HasBochnerIntegral g v (volume.restrict (Ioi 0)) := by
   symm
   rw [← range_exp, ← image_univ]
-  simpa using integral_image_eq_integral_abs_deriv_smul .univ
+  simpa using hasBochnerIntegral_image_iff_abs_deriv_smul (v := v) .univ
     (fun x _ ↦ (hasDerivAt_exp x).hasDerivWithinAt) exp_injective.injOn g
+
+theorem integral_comp_exp (g : ℝ → E)
+    (h : BochnerIntegralExists g (volume.restrict (Ioi 0)) := by bochner_integral_exists) :
+    integral volume (fun x ↦ exp x • g (exp x))
+      ((hasBochnerIntegral_comp_exp_iff g).mpr h.choose_spec).bochnerIntegralExists =
+      integral (volume.restrict (Ioi 0)) g h :=
+  ((hasBochnerIntegral_comp_exp_iff g).mpr (hasBochnerIntegral_integral h)).integral_eq
 
 theorem integrable_comp_exp (g : ℝ → E) :
     Integrable (fun x ↦ exp x • g (exp x)) ↔ IntegrableOn g (Ioi 0) := by
@@ -1191,20 +544,29 @@ theorem integrable_comp_exp (g : ℝ → E) :
   simpa using integrableOn_image_iff_integrableOn_abs_deriv_smul
     .univ (fun x _ ↦ (hasDerivAt_exp x).hasDerivWithinAt) exp_injective.injOn g
 
-/-- Substitution `y = log x` in integrals over `Ioi a` -/
-theorem integral_comp_log_Ioi (g : ℝ → E) {a : ℝ} (ha : 0 < a) :
-    ∫ x : Ioi a, Checked.inv (x : ℝ) (ha.trans x.2).ne'.isUnit • g (log x)
-      ∂(volume.comap Subtype.val) = ∫ y in Ioi (log a), g y := by
+theorem hasBochnerIntegral_comp_log_Ioi (g : ℝ → E) {a : ℝ} (ha : 0 < a) {v : E}
+    (hg : HasBochnerIntegral g v (volume.restrict (Ioi (log a)))) :
+    HasBochnerIntegral
+      (fun x : Ioi a ↦ Checked.inv (x : ℝ) (ha.trans x.2).ne'.isUnit • g (log x)) v
+      (volume.comap Subtype.val) := by
   let f (x : ℝ) : E := if hx : 0 < x then Checked.inv x hx.ne'.isUnit • g (log x) else 0
-  calc
-    _ = ∫ x in Ioi a, f x := by
-      rw [← integral_subtype_comap measurableSet_Ioi f]
-      congr 1
-      funext x
-      simp only [f, dite_eq_left (ha.trans x.2)]
-    _ = _ := by
-      simpa only [f, exp_log ha, dite_eq_left (exp_pos _), log_exp, smul_smul, mul_inv_cancel₀,
-        one_smul] using (integral_comp_exp_Ioi f (log a)).symm
+  have h : HasBochnerIntegral f v (volume.restrict (Ioi a)) := by
+    rw [← exp_log ha]
+    apply (hasBochnerIntegral_comp_exp_Ioi_iff f (log a)).mp
+    simpa only [f, dite_eq_left (exp_pos _), log_exp, smul_smul, mul_inv_cancel₀,
+      one_smul] using! hg
+  refine (h.comp_measurePreserving (measurePreserving_subtype_coe measurableSet_Ioi)).congr
+    (Eventually.of_forall fun x ↦ ?_)
+  have hx : 0 < (x : ℝ) := ha.trans x.2
+  simp only [Function.comp_apply, f, dite_eq_left hx]
+
+theorem integral_comp_log_Ioi (g : ℝ → E) {a : ℝ} (ha : 0 < a)
+    (h : BochnerIntegralExists g (volume.restrict (Ioi (log a))) := by bochner_integral_exists) :
+    integral (volume.comap Subtype.val)
+      (fun x : Ioi a ↦ Checked.inv (x : ℝ) (ha.trans x.2).ne'.isUnit • g (log x))
+      (hasBochnerIntegral_comp_log_Ioi g ha h.choose_spec).bochnerIntegralExists =
+        integral (volume.restrict (Ioi (log a))) g h :=
+  (hasBochnerIntegral_comp_log_Ioi g ha (hasBochnerIntegral_integral h)).integral_eq
 
 theorem integrableOn_comp_log_Ioi (g : ℝ → E) {a : ℝ} (ha : 0 < a) :
     Integrable (fun x : Ioi a ↦ Checked.inv (x : ℝ) (ha.trans x.2).ne'.isUnit • g (log x))
@@ -1220,21 +582,28 @@ theorem integrableOn_comp_log_Ioi (g : ℝ → E) {a : ℝ} (ha : 0 < a) :
       simpa only [f, exp_log ha, dite_eq_left (exp_pos _), log_exp, smul_smul, mul_inv_cancel₀,
         one_smul] using (integrableOn_comp_exp_Ioi f (log a)).symm
 
-/-- Substitution `y = log x` in integrals over `Ioi 0`. -/
-theorem integral_comp_log_Ioi_zero (g : ℝ → E) :
-    ∫ x : Ioi (0 : ℝ), Checked.inv (x : ℝ) x.2.ne'.isUnit • g (log x)
-      ∂(volume.comap Subtype.val) = ∫ y, g y := by
+theorem hasBochnerIntegral_comp_log_Ioi_zero (g : ℝ → E) {v : E}
+    (hg : HasBochnerIntegral g v volume) :
+    HasBochnerIntegral
+      (fun x : Ioi (0 : ℝ) ↦ Checked.inv (x : ℝ) x.2.ne'.isUnit • g (log x)) v
+      (volume.comap Subtype.val) := by
   let f (x : ℝ) : E := if hx : 0 < x then Checked.inv x hx.ne'.isUnit • g (log x) else 0
-  calc
-    _ = ∫ x in Ioi 0, f x := by
-      rw [← integral_subtype_comap measurableSet_Ioi f]
-      congr 1
-      funext x
-      have hx : 0 < (x : ℝ) := x.2
-      simp only [f, dite_eq_left hx]
-    _ = _ := by
-      simpa only [f, dite_eq_left (exp_pos _), log_exp, smul_smul, mul_inv_cancel₀, one_smul]
-        using (integral_comp_exp f).symm
+  have h : HasBochnerIntegral f v (volume.restrict (Ioi (0 : ℝ))) := by
+    apply (hasBochnerIntegral_comp_exp_iff f).mp
+    simpa only [f, dite_eq_left (exp_pos _), log_exp, smul_smul, mul_inv_cancel₀,
+      one_smul] using! hg
+  refine (h.comp_measurePreserving (measurePreserving_subtype_coe measurableSet_Ioi)).congr
+    (Eventually.of_forall fun x ↦ ?_)
+  have hx : 0 < (x : ℝ) := x.2
+  simp only [Function.comp_apply, f, dite_eq_left hx]
+
+theorem integral_comp_log_Ioi_zero (g : ℝ → E)
+    (h : BochnerIntegralExists g volume := by bochner_integral_exists) :
+    integral (volume.comap Subtype.val)
+      (fun x : Ioi (0 : ℝ) ↦ Checked.inv (x : ℝ) x.2.ne'.isUnit • g (log x))
+      (hasBochnerIntegral_comp_log_Ioi_zero g h.choose_spec).bochnerIntegralExists =
+        integral volume g h :=
+  (hasBochnerIntegral_comp_log_Ioi_zero g (hasBochnerIntegral_integral h)).integral_eq
 
 theorem integrableOn_comp_log_Ioi_zero (g : ℝ → E) :
     Integrable (fun x : Ioi (0 : ℝ) ↦ Checked.inv (x : ℝ) x.2.ne'.isUnit • g (log x))
@@ -1251,27 +620,50 @@ theorem integrableOn_comp_log_Ioi_zero (g : ℝ → E) :
       simpa only [f, dite_eq_left (exp_pos _), log_exp, smul_smul, mul_inv_cancel₀, one_smul]
         using (integrable_comp_exp f).symm
 
-theorem integral_comp_mul_left_Ioi (g : ℝ → E) (a : ℝ) {b : ℝ} (hb : 0 < b) :
-    ∫ x in Ioi a, g (b * x) = b⁻¹ • ∫ x in Ioi (b * a), g x := by
-  have : ∀ c : ℝ, MeasurableSet (Ioi c) := fun c => measurableSet_Ioi
-  rw [← integral_indicator (this _), ← integral_indicator (this _),
-    ← abs_of_pos (inv_pos.mpr hb), ← Measure.integral_comp_mul_left _ b (ha := hb.ne'.isUnit)]
-  congr
-  ext1 x
-  rw [← indicator_comp_right, preimage_const_mul_Ioi₀ _ hb, mul_div_cancel_left₀,
-    Function.comp_def]
+theorem hasBochnerIntegral_comp_mul_left_Ioi (g : ℝ → E) (a : ℝ) {b : ℝ} (hb : 0 < b)
+    {v : E} (h : HasBochnerIntegral g v (volume.restrict (Ioi (b * a)))) :
+    HasBochnerIntegral (fun x ↦ g (b * x)) (b⁻¹ • v) (volume.restrict (Ioi a)) := by
+  have A : MeasurableEmbedding (fun x : ℝ ↦ b * x) :=
+    (Homeomorph.mulLeft₀ _ hb.ne').isClosedEmbedding.measurableEmbedding
+  apply (A.hasBochnerIntegral_map_iff (g := g)).mp
+  have he := h.smul_measure (c := ENNReal.ofReal |b⁻¹|) ENNReal.ofReal_ne_top
+  rw [← Measure.restrict_smul, ← Real.map_volume_mul_left hb.ne', A.restrict_map,
+    ENNReal.toReal_ofReal (abs_nonneg _), abs_of_pos (inv_pos.mpr hb)] at he
+  simpa only [preimage_const_mul_Ioi₀ _ hb, mul_div_cancel_left₀] using he
 
-theorem integral_comp_mul_left_Ioi' (g : ℝ → E) (a : ℝ) {b : ℝ} (hb : 0 < b) :
-    b • ∫ x in Ioi a, g (b * x) = ∫ x in Ioi (b * a), g x := by
-  simp [integral_comp_mul_left_Ioi g a hb, smul_smul]
+theorem integral_comp_mul_left_Ioi (g : ℝ → E) (a : ℝ) {b : ℝ} (hb : 0 < b)
+    (h : BochnerIntegralExists g (volume.restrict (Ioi (b * a))) := by bochner_integral_exists) :
+    integral (volume.restrict (Ioi a)) (fun x ↦ g (b * x))
+      (hasBochnerIntegral_comp_mul_left_Ioi g a hb h.choose_spec).bochnerIntegralExists =
+        b⁻¹ • ∫ x in Ioi (b * a), g x :=
+  (hasBochnerIntegral_comp_mul_left_Ioi g a hb (hasBochnerIntegral_integral h)).integral_eq
 
-theorem integral_comp_mul_right_Ioi (g : ℝ → E) (a : ℝ) {b : ℝ} (hb : 0 < b) :
-    ∫ x in Ioi a, g (x * b) = b⁻¹ • ∫ x in Ioi (a * b), g x := by
-  simpa [mul_comm] using integral_comp_mul_left_Ioi g a hb
+theorem integral_comp_mul_left_Ioi' (g : ℝ → E) (a : ℝ) {b : ℝ} (hb : 0 < b)
+    (h : BochnerIntegralExists g (volume.restrict (Ioi (b * a))) := by bochner_integral_exists) :
+    b • integral (volume.restrict (Ioi a)) (fun x ↦ g (b * x))
+      (hasBochnerIntegral_comp_mul_left_Ioi g a hb h.choose_spec).bochnerIntegralExists =
+        ∫ x in Ioi (b * a), g x := by
+  rw [integral_comp_mul_left_Ioi g a hb h, smul_inv_smul₀]
 
-theorem integral_comp_mul_right_Ioi' (g : ℝ → E) (a : ℝ) {b : ℝ} (hb : 0 < b) :
-    b • ∫ x in Ioi a, g (x * b) = ∫ x in Ioi (a * b), g x := by
-  simp [integral_comp_mul_right_Ioi g a hb, smul_smul]
+theorem hasBochnerIntegral_comp_mul_right_Ioi (g : ℝ → E) (a : ℝ) {b : ℝ} (hb : 0 < b)
+    {v : E} (h : HasBochnerIntegral g v (volume.restrict (Ioi (a * b)))) :
+    HasBochnerIntegral (fun x ↦ g (x * b)) (b⁻¹ • v) (volume.restrict (Ioi a)) := by
+  simpa only [mul_comm b] using
+    hasBochnerIntegral_comp_mul_left_Ioi g a hb (v := v) (by simpa only [mul_comm b] using h)
+
+theorem integral_comp_mul_right_Ioi (g : ℝ → E) (a : ℝ) {b : ℝ} (hb : 0 < b)
+    (h : BochnerIntegralExists g (volume.restrict (Ioi (a * b))) := by bochner_integral_exists) :
+    integral (volume.restrict (Ioi a)) (fun x ↦ g (x * b))
+      (hasBochnerIntegral_comp_mul_right_Ioi g a hb h.choose_spec).bochnerIntegralExists =
+        b⁻¹ • ∫ x in Ioi (a * b), g x :=
+  (hasBochnerIntegral_comp_mul_right_Ioi g a hb (hasBochnerIntegral_integral h)).integral_eq
+
+theorem integral_comp_mul_right_Ioi' (g : ℝ → E) (a : ℝ) {b : ℝ} (hb : 0 < b)
+    (h : BochnerIntegralExists g (volume.restrict (Ioi (a * b))) := by bochner_integral_exists) :
+    b • integral (volume.restrict (Ioi a)) (fun x ↦ g (x * b))
+      (hasBochnerIntegral_comp_mul_right_Ioi g a hb h.choose_spec).bochnerIntegralExists =
+        ∫ x in Ioi (a * b), g x := by
+  rw [integral_comp_mul_right_Ioi g a hb h, smul_inv_smul₀]
 
 end IoiChangeVariables
 
@@ -1335,49 +727,61 @@ variable {E F G : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   {L : E →L[ℝ] F →L[ℝ] G} {u : ℝ → E} {v : ℝ → F} {u' : ℝ → E} {v' : ℝ → F}
   {m n : G}
 
-theorem integral_bilinear_hasDerivAt_eq_sub [CompleteSpace G]
+theorem hasBochnerIntegral_bilinear_hasDerivAt
     (hu : ∀ x ∈ tsupport v, HasDerivAt u (u' x) x)
     (hv : ∀ x ∈ tsupport u, HasDerivAt v (v' x) x)
     (huv : Integrable (fun x ↦ L (u x) (v' x) + L (u' x) (v x)))
     (h_bot : Tendsto (fun x ↦ L (u x) (v x)) atBot (𝓝 m))
     (h_top : Tendsto (fun x ↦ L (u x) (v x)) atTop (𝓝 n)) :
-    ∫ (x : ℝ), L (u x) (v' x) + L (u' x) (v x) = n - m :=
-  integral_of_hasDerivAt_of_tendsto (fun x ↦ L.hasDerivAt_of_bilinear (hu x) (hv x))
-    huv h_bot h_top
+    HasBochnerIntegral (fun x ↦ L (u x) (v' x) + L (u' x) (v x)) (n - m) volume :=
+  hasBochnerIntegral_of_hasDerivAt_of_tendsto
+    (fun x ↦ L.hasDerivAt_of_bilinear (hu x) (hv x)) huv h_bot h_top
 
-/-- **Integration by parts on (-∞, ∞).**
-With respect to a general bilinear form. For the specific case of multiplication, see
-`integral_mul_deriv_eq_deriv_mul`. -/
-theorem integral_bilinear_hasDerivAt_right_eq_sub [CompleteSpace G]
+theorem integral_bilinear_hasDerivAt_eq_sub
     (hu : ∀ x ∈ tsupport v, HasDerivAt u (u' x) x)
     (hv : ∀ x ∈ tsupport u, HasDerivAt v (v' x) x)
-    (huv' : Integrable (fun x ↦ L (u x) (v' x))) (hu'v : Integrable (fun x ↦ L (u' x) (v x)))
+    (huv : Integrable (fun x ↦ L (u x) (v' x) + L (u' x) (v x)))
     (h_bot : Tendsto (fun x ↦ L (u x) (v x)) atBot (𝓝 m))
     (h_top : Tendsto (fun x ↦ L (u x) (v x)) atTop (𝓝 n)) :
-    ∫ (x : ℝ), L (u x) (v' x) = n - m - ∫ (x : ℝ), L (u' x) (v x) := by
-  rw [eq_sub_iff_add_eq, ← integral_add huv' hu'v]
-  exact integral_bilinear_hasDerivAt_eq_sub hu hv (huv'.add hu'v) h_bot h_top
+    integral volume (fun x ↦ L (u x) (v' x) + L (u' x) (v x))
+      (hasBochnerIntegral_bilinear_hasDerivAt hu hv huv h_bot h_top).bochnerIntegralExists =
+        n - m :=
+  (hasBochnerIntegral_bilinear_hasDerivAt hu hv huv h_bot h_top).integral_eq
 
-/-- **Integration by parts on (-∞, ∞).**
-With respect to a general bilinear form, assuming moreover that the total function is integrable.
--/
+theorem HasBochnerIntegral.of_sum_right {X : Type*} [SigmaAlgebra X] {p q : X → G}
+    {μ : Measure X}
+    (hs : HasBochnerIntegral (fun x ↦ p x + q x) m μ) (hq : HasBochnerIntegral q n μ) :
+    HasBochnerIntegral p (m - n) μ := by
+  simpa only [Pi.sub_def, add_sub_cancel_right] using hs.sub hq
+
+theorem integral_bilinear_hasDerivAt_right_eq_sub
+    (hu : ∀ x ∈ tsupport v, HasDerivAt u (u' x) x)
+    (hv : ∀ x ∈ tsupport u, HasDerivAt v (v' x) x)
+    (huv' : Integrable (fun x ↦ L (u x) (v' x)))
+    (hu'v : BochnerIntegralExists (fun x ↦ L (u' x) (v x)) volume)
+    (h_bot : Tendsto (fun x ↦ L (u x) (v x)) atBot (𝓝 m))
+    (h_top : Tendsto (fun x ↦ L (u x) (v x)) atTop (𝓝 n)) :
+    integral volume (fun x ↦ L (u x) (v' x))
+      ((hasBochnerIntegral_bilinear_hasDerivAt hu hv (huv'.add hu'v.integrable) h_bot h_top
+        ).of_sum_right hu'v.choose_spec).bochnerIntegralExists =
+      n - m - ∫ x, L (u' x) (v x) :=
+  ((hasBochnerIntegral_bilinear_hasDerivAt hu hv (huv'.add hu'v.integrable) h_bot h_top
+    ).of_sum_right (hasBochnerIntegral_integral hu'v)).integral_eq
+
 theorem integral_bilinear_hasDerivAt_right_eq_neg_left_of_integrable
     (hu : ∀ x ∈ tsupport v, HasDerivAt u (u' x) x)
     (hv : ∀ x ∈ tsupport u, HasDerivAt v (v' x) x)
-    (huv' : Integrable (fun x ↦ L (u x) (v' x))) (hu'v : Integrable (fun x ↦ L (u' x) (v x)))
+    (huv' : Integrable (fun x ↦ L (u x) (v' x)))
+    (hu'v : BochnerIntegralExists (fun x ↦ L (u' x) (v x)) volume)
     (huv : Integrable (fun x ↦ L (u x) (v x))) :
-    ∫ (x : ℝ), L (u x) (v' x) = - ∫ (x : ℝ), L (u' x) (v x) := by
-  by_cases hG : CompleteSpace G; swap
-  · simp [integral, hG]
-  have I : Tendsto (fun x ↦ L (u x) (v x)) atBot (𝓝 0) :=
-    tendsto_zero_of_hasDerivAt_of_integrableOn_Iic (a := 0)
-      (fun x _hx ↦ L.hasDerivAt_of_bilinear (hu x) (hv x))
-      (huv'.add hu'v).integrableOn huv.integrableOn
-  have J : Tendsto (fun x ↦ L (u x) (v x)) atTop (𝓝 0) :=
-    tendsto_zero_of_hasDerivAt_of_integrableOn_Ioi (a := 0)
-      (fun x _hx ↦ L.hasDerivAt_of_bilinear (hu x) (hv x))
-      (huv'.add hu'v).integrableOn huv.integrableOn
-  simp [integral_bilinear_hasDerivAt_right_eq_sub hu hv huv' hu'v I J]
+    integral volume (fun x ↦ L (u x) (v' x))
+      ((hasBochnerIntegral_eq_zero_of_hasDerivAt_of_integrable
+        (fun x ↦ L.hasDerivAt_of_bilinear (hu x) (hv x)) (huv'.add hu'v.integrable) huv
+        ).of_sum_right hu'v.choose_spec).bochnerIntegralExists =
+      -∫ x, L (u' x) (v x) := by
+  have h := hasBochnerIntegral_eq_zero_of_hasDerivAt_of_integrable
+    (fun x ↦ L.hasDerivAt_of_bilinear (hu x) (hv x)) (huv'.add hu'v.integrable) huv
+  simpa only [zero_sub] using (h.of_sum_right (hasBochnerIntegral_integral hu'v)).integral_eq
 
 end IntegrationByPartsBilinear
 
@@ -1387,46 +791,55 @@ variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A]
   {a : ℝ} {a' b' : A} {u : ℝ → A} {v : ℝ → A} {u' : ℝ → A} {v' : ℝ → A}
 
 /-- For finite intervals, see: `intervalIntegral.integral_deriv_mul_eq_sub`. -/
-theorem integral_deriv_mul_eq_sub [CompleteSpace A]
+theorem hasBochnerIntegral_deriv_mul
     (hu : ∀ x ∈ tsupport v, HasDerivAt u (u' x) x)
     (hv : ∀ x ∈ tsupport u, HasDerivAt v (v' x) x)
     (huv : Integrable (u' * v + u * v'))
     (h_bot : Tendsto (u * v) atBot (𝓝 a')) (h_top : Tendsto (u * v) atTop (𝓝 b')) :
-    ∫ (x : ℝ), u' x * v x + u x * v' x = b' - a' := by
-  refine integral_of_hasDerivAt_of_tendsto (fun x ↦ ?_) huv h_bot h_top
+    HasBochnerIntegral (u' * v + u * v') (b' - a') volume := by
+  refine hasBochnerIntegral_of_hasDerivAt_of_tendsto (fun x ↦ ?_) huv h_bot h_top
   simpa [add_comm] using! (ContinuousLinearMap.mul ℝ A).hasDerivAt_of_bilinear (hu x) (hv x)
 
-/-- **Integration by parts on (-∞, ∞).**
-For finite intervals, see: `intervalIntegral.integral_mul_deriv_eq_deriv_mul`. -/
-theorem integral_mul_deriv_eq_deriv_mul [CompleteSpace A]
+theorem integral_deriv_mul_eq_sub
     (hu : ∀ x ∈ tsupport v, HasDerivAt u (u' x) x)
     (hv : ∀ x ∈ tsupport u, HasDerivAt v (v' x) x)
-    (huv' : Integrable (u * v')) (hu'v : Integrable (u' * v))
+    (huv : Integrable (u' * v + u * v'))
     (h_bot : Tendsto (u * v) atBot (𝓝 a')) (h_top : Tendsto (u * v) atTop (𝓝 b')) :
-    ∫ (x : ℝ), u x * v' x = b' - a' - ∫ (x : ℝ), u' x * v x :=
+    integral volume (u' * v + u * v')
+      (hasBochnerIntegral_deriv_mul hu hv huv h_bot h_top).bochnerIntegralExists = b' - a' :=
+  (hasBochnerIntegral_deriv_mul hu hv huv h_bot h_top).integral_eq
+
+theorem integral_mul_deriv_eq_deriv_mul
+    (hu : ∀ x ∈ tsupport v, HasDerivAt u (u' x) x)
+    (hv : ∀ x ∈ tsupport u, HasDerivAt v (v' x) x)
+    (huv' : Integrable (u * v')) (hu'v : BochnerIntegralExists (u' * v) volume)
+    (h_bot : Tendsto (u * v) atBot (𝓝 a')) (h_top : Tendsto (u * v) atTop (𝓝 b')) :
+    integral volume (u * v') (by
+      have h := hasBochnerIntegral_deriv_mul hu hv (hu'v.integrable.add huv') h_bot h_top
+      exact ((h.sub hu'v.choose_spec).congr (ae_of_all _ fun x ↦
+        by simp only [Pi.sub_apply, Pi.add_apply, add_sub_cancel_left])).bochnerIntegralExists) =
+      b' - a' - integral volume (u' * v) hu'v :=
   integral_bilinear_hasDerivAt_right_eq_sub (L := ContinuousLinearMap.mul ℝ A)
     hu hv huv' hu'v h_bot h_top
 
-/-- **Integration by parts on (-∞, ∞).**
-Version assuming that the total function is integrable -/
 theorem integral_mul_deriv_eq_deriv_mul_of_integrable
     (hu : ∀ x ∈ tsupport v, HasDerivAt u (u' x) x)
     (hv : ∀ x ∈ tsupport u, HasDerivAt v (v' x) x)
-    (huv' : Integrable (u * v')) (hu'v : Integrable (u' * v)) (huv : Integrable (u * v)) :
-    ∫ (x : ℝ), u x * v' x = - ∫ (x : ℝ), u' x * v x :=
+    (huv' : Integrable (u * v')) (hu'v : BochnerIntegralExists (u' * v) volume)
+    (huv : Integrable (u * v)) :
+    integral volume (u * v')
+      ((hasBochnerIntegral_eq_zero_of_hasDerivAt_of_integrable
+        (fun x ↦ (ContinuousLinearMap.mul ℝ A).hasDerivAt_of_bilinear (hu x) (hv x))
+        (huv'.add hu'v.integrable) huv).of_sum_right hu'v.choose_spec).bochnerIntegralExists =
+      -integral volume (u' * v) hu'v :=
   integral_bilinear_hasDerivAt_right_eq_neg_left_of_integrable (L := ContinuousLinearMap.mul ℝ A)
     hu hv huv' hu'v huv
 
-variable [CompleteSpace A]
-
--- TODO: also apply `Tendsto _ (𝓝[>] a) (𝓝 a')` generalization to
--- `integral_Ioi_of_hasDerivAt_of_tendsto` and `integral_Iic_of_hasDerivAt_of_tendsto`
-/-- For finite intervals, see: `intervalIntegral.integral_deriv_mul_eq_sub`. -/
-theorem integral_Ioi_deriv_mul_eq_sub
+theorem hasBochnerIntegral_Ioi_deriv_mul
     (hu : ∀ x ∈ Ioi a, HasDerivAt u (u' x) x) (hv : ∀ x ∈ Ioi a, HasDerivAt v (v' x) x)
     (huv : IntegrableOn (u' * v + u * v') (Ioi a))
     (h_zero : Tendsto (u * v) (𝓝[>] a) (𝓝 a')) (h_infty : Tendsto (u * v) atTop (𝓝 b')) :
-    ∫ (x : ℝ) in Ioi a, u' x * v x + u x * v' x = b' - a' := by
+    HasBochnerIntegral (u' * v + u * v') (b' - a') (volume.restrict (Ioi a)) := by
   rw [← Ici_sdiff_left] at h_zero
   let f := Function.update (u * v) a a'
   have hderiv : ∀ x ∈ Ioi a, HasDerivAt f (u' x * v x + u x * v' x) x := by
@@ -1438,26 +851,37 @@ theorem integral_Ioi_deriv_mul_eq_sub
     apply h_infty.congr'
     filter_upwards [eventually_ne_atTop a] with x hx
     exact (Function.update_of_ne hx a' (u * v)).symm
-  simpa using integral_Ioi_of_hasDerivAt_of_tendsto
+  simpa using! hasBochnerIntegral_Ioi_of_hasDerivAt_of_tendsto
     (continuousWithinAt_update_same.mpr h_zero) hderiv huv htendsto
 
-/-- **Integration by parts on (a, ∞).**
-For finite intervals, see: `intervalIntegral.integral_mul_deriv_eq_deriv_mul`. -/
+theorem integral_Ioi_deriv_mul_eq_sub
+    (hu : ∀ x ∈ Ioi a, HasDerivAt u (u' x) x) (hv : ∀ x ∈ Ioi a, HasDerivAt v (v' x) x)
+    (huv : IntegrableOn (u' * v + u * v') (Ioi a))
+    (h_zero : Tendsto (u * v) (𝓝[>] a) (𝓝 a')) (h_infty : Tendsto (u * v) atTop (𝓝 b')) :
+    integral (volume.restrict (Ioi a)) (u' * v + u * v')
+      (hasBochnerIntegral_Ioi_deriv_mul hu hv huv h_zero h_infty).bochnerIntegralExists = b' - a' :=
+  (hasBochnerIntegral_Ioi_deriv_mul hu hv huv h_zero h_infty).integral_eq
+
 theorem integral_Ioi_mul_deriv_eq_deriv_mul
     (hu : ∀ x ∈ Ioi a, HasDerivAt u (u' x) x) (hv : ∀ x ∈ Ioi a, HasDerivAt v (v' x) x)
-    (huv' : IntegrableOn (u * v') (Ioi a)) (hu'v : IntegrableOn (u' * v) (Ioi a))
+    (huv' : IntegrableOn (u * v') (Ioi a))
+    (hu'v : BochnerIntegralExists (u' * v) (volume.restrict (Ioi a)))
     (h_zero : Tendsto (u * v) (𝓝[>] a) (𝓝 a')) (h_infty : Tendsto (u * v) atTop (𝓝 b')) :
-    ∫ (x : ℝ) in Ioi a, u x * v' x = b' - a' - ∫ (x : ℝ) in Ioi a, u' x * v x := by
-  rw [Pi.mul_def] at huv' hu'v
-  rw [eq_sub_iff_add_eq, ← integral_add huv' hu'v]
-  simpa only [add_comm] using integral_Ioi_deriv_mul_eq_sub hu hv (hu'v.add huv') h_zero h_infty
+    integral (volume.restrict (Ioi a)) (u * v') (by
+      have h := hasBochnerIntegral_Ioi_deriv_mul hu hv (hu'v.integrable.add huv') h_zero h_infty
+      exact ((h.sub hu'v.choose_spec).congr (ae_of_all _ fun x ↦
+        by simp only [Pi.sub_apply, Pi.add_apply, add_sub_cancel_left])).bochnerIntegralExists) =
+      b' - a' - integral (volume.restrict (Ioi a)) (u' * v) hu'v := by
+  have h := hasBochnerIntegral_Ioi_deriv_mul hu hv (hu'v.integrable.add huv') h_zero h_infty
+  have he := h.sub (hasBochnerIntegral_integral hu'v)
+  rw [add_sub_cancel_left] at he
+  exact he.integral_eq
 
-/-- For finite intervals, see: `intervalIntegral.integral_deriv_mul_eq_sub`. -/
-theorem integral_Iic_deriv_mul_eq_sub
+theorem hasBochnerIntegral_Iic_deriv_mul
     (hu : ∀ x ∈ Iio a, HasDerivAt u (u' x) x) (hv : ∀ x ∈ Iio a, HasDerivAt v (v' x) x)
     (huv : IntegrableOn (u' * v + u * v') (Iic a))
     (h_zero : Tendsto (u * v) (𝓝[<] a) (𝓝 a')) (h_infty : Tendsto (u * v) atBot (𝓝 b')) :
-    ∫ (x : ℝ) in Iic a, u' x * v x + u x * v' x = a' - b' := by
+    HasBochnerIntegral (u' * v + u * v') (a' - b') (volume.restrict (Iic a)) := by
   rw [← Iic_sdiff_right] at h_zero
   let f := Function.update (u * v) a a'
   have hderiv : ∀ x ∈ Iio a, HasDerivAt f (u' x * v x + u x * v' x) x := by
@@ -1469,19 +893,31 @@ theorem integral_Iic_deriv_mul_eq_sub
     apply h_infty.congr'
     filter_upwards [Iio_mem_atBot a] with x (hx : x < a)
     exact (Function.update_of_ne (ne_of_lt hx) a' (u * v)).symm
-  simpa using integral_Iic_of_hasDerivAt_of_tendsto
+  simpa using! hasBochnerIntegral_Iic_of_hasDerivAt_of_tendsto
     (continuousWithinAt_update_same.mpr h_zero) hderiv huv htendsto
 
-/-- **Integration by parts on $(∞, a]$.**
-For finite intervals, see: `intervalIntegral.integral_mul_deriv_eq_deriv_mul`. -/
+theorem integral_Iic_deriv_mul_eq_sub
+    (hu : ∀ x ∈ Iio a, HasDerivAt u (u' x) x) (hv : ∀ x ∈ Iio a, HasDerivAt v (v' x) x)
+    (huv : IntegrableOn (u' * v + u * v') (Iic a))
+    (h_zero : Tendsto (u * v) (𝓝[<] a) (𝓝 a')) (h_infty : Tendsto (u * v) atBot (𝓝 b')) :
+    integral (volume.restrict (Iic a)) (u' * v + u * v')
+      (hasBochnerIntegral_Iic_deriv_mul hu hv huv h_zero h_infty).bochnerIntegralExists = a' - b' :=
+  (hasBochnerIntegral_Iic_deriv_mul hu hv huv h_zero h_infty).integral_eq
+
 theorem integral_Iic_mul_deriv_eq_deriv_mul
     (hu : ∀ x ∈ Iio a, HasDerivAt u (u' x) x) (hv : ∀ x ∈ Iio a, HasDerivAt v (v' x) x)
-    (huv' : IntegrableOn (u * v') (Iic a)) (hu'v : IntegrableOn (u' * v) (Iic a))
+    (huv' : IntegrableOn (u * v') (Iic a))
+    (hu'v : BochnerIntegralExists (u' * v) (volume.restrict (Iic a)))
     (h_zero : Tendsto (u * v) (𝓝[<] a) (𝓝 a')) (h_infty : Tendsto (u * v) atBot (𝓝 b')) :
-    ∫ (x : ℝ) in Iic a, u x * v' x = a' - b' - ∫ (x : ℝ) in Iic a, u' x * v x := by
-  rw [Pi.mul_def] at huv' hu'v
-  rw [eq_sub_iff_add_eq, ← integral_add huv' hu'v]
-  simpa only [add_comm] using integral_Iic_deriv_mul_eq_sub hu hv (hu'v.add huv') h_zero h_infty
+    integral (volume.restrict (Iic a)) (u * v') (by
+      have h := hasBochnerIntegral_Iic_deriv_mul hu hv (hu'v.integrable.add huv') h_zero h_infty
+      exact ((h.sub hu'v.choose_spec).congr (ae_of_all _ fun x ↦
+        by simp only [Pi.sub_apply, Pi.add_apply, add_sub_cancel_left])).bochnerIntegralExists) =
+      a' - b' - integral (volume.restrict (Iic a)) (u' * v) hu'v := by
+  have h := hasBochnerIntegral_Iic_deriv_mul hu hv (hu'v.integrable.add huv') h_zero h_infty
+  have he := h.sub (hasBochnerIntegral_integral hu'v)
+  rw [add_sub_cancel_left] at he
+  exact he.integral_eq
 
 end IntegrationByPartsAlgebra
 

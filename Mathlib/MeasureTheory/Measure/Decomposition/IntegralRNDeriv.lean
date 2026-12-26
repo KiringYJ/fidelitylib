@@ -53,9 +53,8 @@ lemma le_integral_rnDeriv_of_ac [IsFiniteMeasure μ] [IsProbabilityMeasure ν]
   calc f (μ.real univ)
     = f (∫ x, (μ.rnDeriv ν x).toReal ∂ν) := by rw [Measure.integral_toReal_rnDeriv hμν]
   _ ≤ ∫ x, f (μ.rnDeriv ν x).toReal ∂ν := by
-    rw [← average_eq_integral, ← average_eq_integral]
-    exact ConvexOn.map_average_le hf_cvx hf_cont' isClosed_Ici (by simp)
-      Measure.integrable_toReal_rnDeriv hf_int
+    exact ConvexOn.map_integral_le hf_cvx hf_cont' isClosed_Ici (by simp)
+      Measure.integrable_toReal_rnDeriv.bochnerIntegralExists hf_int
 
 /-- For a convex continuous function `f` on `[0, ∞)`, if `μ` is absolutely continuous
 with respect to a nonzero finite measure `ν`, then
@@ -85,20 +84,17 @@ lemma mul_le_integral_rnDeriv_of_ac [IsFiniteMeasure μ] [IsFiniteMeasure ν] [N
     rw [← mul_assoc, ENNReal.inv_mul_cancel, one_mul]
     · simp [hν]
     · simp
+  have he : (fun x ↦ f (μ'.rnDeriv ν' x).toReal) =ᵐ[ν] fun x ↦ f (μ.rnDeriv ν x).toReal := by
+    filter_upwards [h_rnDeriv_eq] with x hx using by simp [hx]
+  have hi := hf_int.congr he.symm
+  have hc : (ν univ)⁻¹ ≠ ∞ := by simp [hν]
+  have hi' : Integrable (fun x ↦ f (μ'.rnDeriv ν' x).toReal) ν' := hi.smul_measure hc
   have h_eq : ∫ x, f (μ'.rnDeriv ν' x).toReal ∂ν'
       = (ν.real univ)⁻¹ * ∫ x, f ((μ.rnDeriv ν x).toReal) ∂ν := by
-    rw [integral_smul_measure, smul_eq_mul, ENNReal.toReal_inv (ν univ) (ha := hνunit)]
-    congr 1
-    refine integral_congr_ae ?_
-    filter_upwards [h_rnDeriv_eq] with x hx
-    rw [hx]
-  have h : f (μ'.real univ) ≤ ∫ x, f (μ'.rnDeriv ν' x).toReal ∂ν' :=
-    le_integral_rnDeriv_of_ac hf_cvx hf_cont ?_ hμν'
-  swap
-  · refine Integrable.smul_measure ?_ (by simp [hν])
-    refine (integrable_congr ?_).mpr hf_int
-    filter_upwards [h_rnDeriv_eq] with x hx
-    rw [hx]
+    rw [integral_smul_measure _ _ hc hi.bochnerIntegralExists, smul_eq_mul,
+      ENNReal.toReal_inv (ν univ) (ha := hνunit), integral_congr_ae he hi.bochnerIntegralExists]
+    rfl
+  have h := le_integral_rnDeriv_of_ac hf_cvx hf_cont hi' hμν'
   have hμ'_mass : μ'.real univ = μ.real univ / ν.real univ := by
     simp only [div_eq_inv_mul₀, Measure.smul_apply, smul_eq_mul, ENNReal.toReal_mul,
       ENNReal.toReal_inv (ν univ) (ha := hνunit), μ', measureReal_def]
@@ -130,9 +126,10 @@ integral of the function applied to the Radon-Nikodym derivative of composition-
 lemma _root_.ConvexOn.apply_rnDeriv_ae_le_integral (hf : StronglyMeasurable f)
     (hf_cvx : ConvexOn ℝ (Ici 0) f) (hf_cont_at : ContinuousWithinAt f (Ici 0) 0)
     (h_int : Integrable (fun p ↦ f ((μ ⊗ₘ κ).rnDeriv (ν ⊗ₘ η) p).toReal) (ν ⊗ₘ η))
-    (hκη : μ ⊗ₘ κ ≪ μ ⊗ₘ η) :
-    (fun a ↦ f (μ.rnDeriv ν a).toReal)
-      ≤ᵐ[ν] fun a ↦ ∫ b, f ((μ ⊗ₘ κ).rnDeriv (ν ⊗ₘ η) (a, b)).toReal ∂(η a) := by
+    (hκη : μ ⊗ₘ κ ≪ μ ⊗ₘ η) {g : 𝓧 → ℝ}
+    (hg : ∀ᵐ a ∂ν, HasBochnerIntegral
+      (fun b ↦ f ((μ ⊗ₘ κ).rnDeriv (ν ⊗ₘ η) (a, b)).toReal) (g a) (η a)) :
+    (fun a ↦ f (μ.rnDeriv ν a).toReal) ≤ᵐ[ν] g := by
   have hf_cont : ContinuousOn f (Ici 0) := hf_cvx.continuousOn_Ici hf_cont_at
   have h_lt_top : ∀ᵐ a ∂ν, ∀ᵐ b ∂η a, (μ ⊗ₘ κ).rnDeriv (ν ⊗ₘ η) (a, b) < ∞ :=
     Measure.ae_ae_of_ae_compProd <| (μ ⊗ₘ κ).rnDeriv_lt_top (ν ⊗ₘ η)
@@ -156,8 +153,9 @@ lemma _root_.ConvexOn.apply_rnDeriv_ae_le_integral (hf : StronglyMeasurable f)
     rwa [Filter.EventuallyEq, Measure.ae_compProd_iff] at h_compProd
     simp only [measurableSet_setOfPred]
     fun_prop
-  filter_upwards [h_ae1, h_ae2, h_lt_top, h_integrable.1, h_int.1]
-    with a h_eq_one h_mul_eq h_lt_top h_int' h_int
+  filter_upwards [h_ae1, h_ae2, h_lt_top, h_integrable.1, h_int.1, hg]
+    with a h_eq_one h_mul_eq h_lt_top h_int' h_int ha
+  rw [← ha.integral_eq]
   calc f (μ.rnDeriv ν a).toReal
     = f (μ.rnDeriv ν a * ∫⁻ b, (μ ⊗ₘ κ).rnDeriv (μ ⊗ₘ η) (a, b) ∂(η a)).toReal := by simp [h_eq_one]
   _ = f (∫⁻ b, (μ.rnDeriv ν a) * (μ ⊗ₘ κ).rnDeriv (μ ⊗ₘ η) (a, b) ∂(η a)).toReal := by
@@ -167,10 +165,12 @@ lemma _root_.ConvexOn.apply_rnDeriv_ae_le_integral (hf : StronglyMeasurable f)
     refine lintegral_congr_ae ?_
     filter_upwards [h_mul_eq] with b hb using hb
   _ = f (∫ b, ((μ ⊗ₘ κ).rnDeriv (ν ⊗ₘ η) (a, b)).toReal ∂(η a)) := by
-    rw [integral_toReal (by fun_prop) h_lt_top]
+    rw [integral_eq_lintegral_of_nonneg_ae (.of_forall fun _ ↦ ENNReal.toReal_nonneg) h_int']
+    congr 2
+    exact lintegral_congr_ae (h_lt_top.mono fun _ hx ↦ (ENNReal.ofReal_toReal hx.ne).symm)
   _ ≤ ∫ b, f ((μ ⊗ₘ κ).rnDeriv (ν ⊗ₘ η) (a, b)).toReal ∂(η a) := by
-    rw [← average_eq_integral, ← average_eq_integral]
-    exact ConvexOn.map_average_le hf_cvx hf_cont isClosed_Ici (by simp) h_int' h_int
+    exact ConvexOn.map_integral_le hf_cvx hf_cont isClosed_Ici (by simp)
+      h_int'.bochnerIntegralExists h_int
 
 /-- For `f` a convex function on `Ici 0`, if `f ((μ ⊗ₘ κ).rnDeriv (ν ⊗ₘ η) (a, b))` is integrable,
 then `f (μ.rnDeriv ν a)` is integrable. -/
@@ -182,15 +182,22 @@ lemma _root_.ConvexOn.integrable_apply_rnDeriv_of_integrable_compProd (hf : Stro
   have hf_cont : ContinuousOn f (Ici 0) := hf_cvx.continuousOn_Ici hf_cont_at
   obtain ⟨c, c', h⟩ : ∃ c c', ∀ x, 0 ≤ x → c * x + c' ≤ f x :=
     hf_cvx.exists_affine_le_real isClosed_Ici hf_cont.lowerSemicontinuousOn
+  let u := fun p ↦ f ((μ ⊗ₘ κ).rnDeriv (ν ⊗ₘ η) p).toReal
+  have hi := (Measure.integrable_compProd_iff hf_int.aestronglyMeasurable).mp hf_int |>.1
+  have hex : ∀ a, Integrable (fun b ↦ u (a, b)) (η a) →
+      ∃ v, HasBochnerIntegral (fun b ↦ u (a, b)) v (η a) :=
+    fun _ h ↦ h.bochnerIntegralExists
+  choose! g hg using hex
+  have hsec : ∀ᵐ a ∂ν, HasBochnerIntegral (fun b ↦ u (a, b)) (g a) (η a) :=
+    hi.mono fun a ha ↦ hg a ha
   refine integrable_of_le_of_le (f := fun a ↦ f (μ.rnDeriv ν a).toReal)
     (g₁ := fun x ↦ c * (μ.rnDeriv ν x).toReal + c')
-    (g₂ := fun x ↦ ∫ b, f ((μ ⊗ₘ κ).rnDeriv (ν ⊗ₘ η) (x, b)).toReal ∂(η x))
+    (g₂ := g)
     ?_ ?_ ?_ (by fun_prop) ?_
   · exact StronglyMeasurable.aestronglyMeasurable (by fun_prop)
   · exact ae_of_all _ fun x ↦ h _ ENNReal.toReal_nonneg
-  · exact hf_cvx.apply_rnDeriv_ae_le_integral hf hf_cont_at hf_int hκη
-  · nth_rw 2 [Measure.compProd_eq_compProd_const_apply (μ := ν) (κ := η)] at hf_int
-    exact hf_int.integral_compProd
+  · exact hf_cvx.apply_rnDeriv_ae_le_integral hf hf_cont_at hf_int hκη hsec
+  · exact Measure.integrable_section_of_compProd hf_int hsec
 
 end Integrable
 

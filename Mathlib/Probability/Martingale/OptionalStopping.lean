@@ -29,7 +29,6 @@ This file also contains Doob's maximal inequality: given a non-negative submarti
 
 public section
 
-
 open scoped NNReal ENNReal MeasureTheory ProbabilityTheory
 
 namespace MeasureTheory
@@ -44,23 +43,28 @@ theorem Submartingale.expected_stoppedValue_mono {E : Type*} [NormedAddCommGroup
     [NormedSpace ℝ E] [CompleteSpace E] [PartialOrder E] [IsOrderedAddMonoid E]
     [IsOrderedModule ℝ E] [ClosedIciTopology E] {f : ℕ → Ω → E}
     (hf : Submartingale f 𝒢 μ) (hτ : IsStoppingTime 𝒢 τ) (hπ : IsStoppingTime 𝒢 π) (hle : τ ≤ π)
-    {N : ℕ} (hbdd : ∀ ω, π ω ≤ N) : ∫ ω, stoppedValue f τ ω ∂μ ≤ ∫ ω, stoppedValue f π ω ∂μ := by
-  rw [← sub_nonneg, ← integral_sub', stoppedValue_sub_eq_sum' hle hbdd]
-  · simp only [Finset.sum_apply]
-    have this i : {ω : Ω | τ ω ≤ i ∧ i < π ω} ∈ 𝒢 i := by
-      simp_rw [Set.ofPred_and, ← not_le, ← Set.compl_ofPred]
-      exact (𝒢 i).inter_mem (hτ i) ((𝒢 i).compl_mem (hπ i))
-    rw [integral_finsetSum]
-    · refine Finset.sum_nonneg fun i _ => ?_
-      rw [integral_indicator (𝒢.le _ (this _)), integral_sub', sub_nonneg]
-      · exact hf.setIntegral_le (Nat.le_succ i) (this _)
-      · exact (hf.integrable _).integrableOn
-      · exact (hf.integrable _).integrableOn
-    intro i _
-    exact Integrable.indicator (Integrable.sub (hf.integrable _) (hf.integrable _))
-      (𝒢.le _ (this _))
-  · exact hf.integrable_stoppedValue hπ hbdd
-  · exact hf.integrable_stoppedValue hτ fun ω => le_trans (hle ω) (hbdd ω)
+    {N : ℕ} (hbdd : ∀ ω, π ω ≤ N) :
+    integral μ (stoppedValue f τ)
+        (hf.integrable_stoppedValue hτ (fun ω ↦ (hle ω).trans (hbdd ω))).bochnerIntegralExists ≤
+      integral μ (stoppedValue f π) (hf.integrable_stoppedValue hπ hbdd).bochnerIntegralExists := by
+  let s (i : ℕ) := {ω : Ω | τ ω ≤ i ∧ i < π ω}
+  have hs i : s i ∈ 𝒢 i := by
+    simp_rw [s, Set.ofPred_and, ← not_le, ← Set.compl_ofPred]
+    exact (𝒢 i).inter_mem (hτ i) ((𝒢 i).compl_mem (hπ i))
+  let v (i : ℕ) :=
+    integral (μ.restrict (s i)) (f (i + 1)) (hf.integrable _).restrict.bochnerIntegralExists -
+      integral (μ.restrict (s i)) (f i) (hf.integrable _).restrict.bochnerIntegralExists
+  have hsum : HasBochnerIntegral (stoppedValue f π - stoppedValue f τ)
+      (∑ i ∈ Finset.range (N + 1), v i) μ := by
+    rw [stoppedValue_sub_eq_sum' hle hbdd]
+    refine HasBochnerIntegral.sum fun i _ ↦ ?_
+    exact ((hasBochnerIntegral_integral (hf.integrable (i + 1)).restrict.bochnerIntegralExists).sub
+      (hasBochnerIntegral_integral (hf.integrable i).restrict.bochnerIntegralExists)).indicator
+        (𝒢.le i (hs i))
+  rw [← sub_nonneg, ← integral_sub (hf.integrable_stoppedValue hπ hbdd).bochnerIntegralExists
+    (hf.integrable_stoppedValue hτ (fun ω ↦ (hle ω).trans (hbdd ω))).bochnerIntegralExists,
+    hsum.integral_eq]
+  exact Finset.sum_nonneg fun i _ ↦ sub_nonneg.mpr (hf.setIntegral_le (Nat.le_succ i) (hs i))
 
 /-- The converse direction of the optional stopping theorem, i.e. a strongly adapted integrable
 process `f` is a submartingale if for all bounded stopping times `τ` and `π` such that `τ ≤ π`, the
@@ -68,27 +72,39 @@ stopped value of `f` at `τ` has expectation smaller than its stopped value at `
 theorem submartingale_of_expected_stoppedValue_mono [SigmaFiniteFiltration μ 𝒢]
     (hadp : StronglyAdapted 𝒢 f)
     (hint : ∀ i, Integrable (f i) μ)
-    (hf : ∀ τ π : Ω → WithTop ℕ, IsStoppingTime 𝒢 τ → IsStoppingTime 𝒢 π →
-      τ ≤ π → (∃ N : ℕ, ∀ ω, π ω ≤ N) → ∫ ω, stoppedValue f τ ω ∂μ ≤ ∫ ω, stoppedValue f π ω ∂μ) :
+    (hf : ∀ (τ π : Ω → WithTop ℕ) (hτ : IsStoppingTime 𝒢 τ)
+      (hπ : IsStoppingTime 𝒢 π) (hle : τ ≤ π) (N : ℕ) (hbdd : ∀ ω, π ω ≤ N),
+      integral μ (stoppedValue f τ)
+          (integrable_stoppedValue ℕ hτ hint
+            (fun ω ↦ (hle ω).trans (hbdd ω))).bochnerIntegralExists ≤
+        integral μ (stoppedValue f π)
+          (integrable_stoppedValue ℕ hπ hint hbdd).bochnerIntegralExists) :
     Submartingale f 𝒢 μ := by
   refine submartingale_of_setIntegral_le hadp hint fun i j hij s hs => ?_
   classical
   specialize hf (s.piecewise (fun _ ↦ WithTop.some i) fun _ ↦ WithTop.some j) _
     (isStoppingTime_piecewise_const hij hs) (isStoppingTime_const 𝒢 j)
     (Set.piecewise_le (fun _ _ ↦ WithTop.coe_le_coe.mpr hij) fun _ _ ↦ le_rfl)
-    ⟨j, fun _ => le_rfl⟩
-  rwa [stoppedValue_const, stoppedValue_piecewise_const,
-    integral_piecewise (𝒢.le _ hs) (hint _).integrableOn (hint _).integrableOn, ←
-    integral_add_compl (𝒢.le _ hs) (hint j), add_le_add_iff_right] at hf
+    j (fun _ => le_rfl)
+  simp only [stoppedValue_const, stoppedValue_piecewise_const] at hf
+  rwa [integral_piecewise (𝒢.le _ hs) (hint i).restrict.bochnerIntegralExists
+      (hint j).restrict.bochnerIntegralExists, ←
+    integral_add_compl (𝒢.le _ hs) (hint j).restrict.bochnerIntegralExists
+      (hint j).restrict.bochnerIntegralExists, add_le_add_iff_right] at hf
 
 /-- **The optional stopping theorem** (fair game theorem): a strongly adapted integrable process `f`
 is a submartingale if and only if for all bounded stopping times `τ` and `π` such that `τ ≤ π`, the
 stopped value of `f` at `τ` has expectation smaller than its stopped value at `π`. -/
 theorem submartingale_iff_expected_stoppedValue_mono [SigmaFiniteFiltration μ 𝒢]
     (hadp : StronglyAdapted 𝒢 f) (hint : ∀ i, Integrable (f i) μ) :
-    Submartingale f 𝒢 μ ↔ ∀ τ π : Ω → WithTop ℕ, IsStoppingTime 𝒢 τ → IsStoppingTime 𝒢 π →
-      τ ≤ π → (∃ N : ℕ, ∀ x, π x ≤ N) → ∫ ω, stoppedValue f τ ω ∂μ ≤ ∫ ω, stoppedValue f π ω ∂μ :=
-  ⟨fun hf _ _ hτ hπ hle ⟨_, hN⟩ => hf.expected_stoppedValue_mono hτ hπ hle hN,
+    Submartingale f 𝒢 μ ↔ ∀ (τ π : Ω → WithTop ℕ) (hτ : IsStoppingTime 𝒢 τ)
+      (hπ : IsStoppingTime 𝒢 π) (hle : τ ≤ π) (N : ℕ) (hbdd : ∀ ω, π ω ≤ N),
+      integral μ (stoppedValue f τ)
+          (integrable_stoppedValue ℕ hτ hint
+            (fun ω ↦ (hle ω).trans (hbdd ω))).bochnerIntegralExists ≤
+        integral μ (stoppedValue f π)
+          (integrable_stoppedValue ℕ hπ hint hbdd).bochnerIntegralExists :=
+  ⟨fun hf _ _ hτ hπ hle _ hN => hf.expected_stoppedValue_mono hτ hπ hle hN,
     submartingale_of_expected_stoppedValue_mono hadp hint⟩
 
 /-- The stopped process at time `n`, minus the initial value, is the sum of the increments of `u`
@@ -146,8 +162,12 @@ open Finset
 theorem smul_le_stoppedValue_hittingBtwn [IsFiniteMeasure μ] (hsub : Submartingale f 𝒢 μ) {ε : ℝ≥0}
     (n : ℕ) : ε • μ {ω | (ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω} ≤
     ENNReal.ofReal
-      (∫ ω in {ω | (ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω},
-      stoppedValue f (fun ω ↦ (hittingBtwn f {y : ℝ | ε ≤ y} 0 n ω : ℕ)) ω ∂μ) := by
+      (integral (μ.restrict
+        {ω | (ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω})
+        (stoppedValue f (fun ω ↦ (hittingBtwn f {y : ℝ | ε ≤ y} 0 n ω : ℕ)))
+        (hsub.integrable_stoppedValue (N := n)
+          (hsub.stronglyAdapted.adapted.isStoppingTime_hittingBtwn measurableSet_Ici)
+          (fun _ ↦ WithTop.coe_le_coe.mpr (hittingBtwn_le _))).restrict.bochnerIntegralExists) := by
   have : ∀ ω, ((ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω) →
       (ε : ℝ) ≤ stoppedValue f (fun ω ↦ (hittingBtwn f {y : ℝ | ε ≤ y} 0 n ω : ℕ)) ω := by
     intro x hx
@@ -159,96 +179,49 @@ theorem smul_le_stoppedValue_hittingBtwn [IsFiniteMeasure μ] (hsub : Submarting
       ⟨j, hj₁, hj₂⟩
   have h := setIntegral_ge_of_const_le_real (measurableSet_le measurable_const
     (measurable_range_sup'' fun n _ => (hsub.stronglyMeasurable n).measurable.le (𝒢.le n)))
-      (measure_ne_top _ _) this (Integrable.integrableOn (hsub.integrable_stoppedValue
+      (measure_ne_top _ _) this (Integrable.integrableOn (hsub.integrable_stoppedValue (N := n)
         (hsub.stronglyAdapted.adapted.isStoppingTime_hittingBtwn measurableSet_Ici)
-        (mod_cast hittingBtwn_le)))
+        (fun _ ↦ WithTop.coe_le_coe.mpr (hittingBtwn_le _))))
   rw [ENNReal.le_ofReal_iff_toReal_le, ENNReal.toReal_smul]
   · exact h
   · exact ENNReal.mul_ne_top (by simp) (measure_ne_top _ _)
   · exact le_trans (mul_nonneg ε.coe_nonneg ENNReal.toReal_nonneg) h
 
-/-- **Doob's maximal inequality**: Given a non-negative submartingale `f`, for all `ε : ℝ≥0`,
+/-- **Doob's maximal inequality**: Given a submartingale `f`, for all `ε : ℝ≥0`,
 we have `ε • μ {ε ≤ f* n} ≤ ∫ ω in {ε ≤ f* n}, f n` where `f* n ω = max_{k ≤ n}, f k ω`.
 
 In some literature, the Doob's maximal inequality refers to what we call Doob's Lp inequality
 (which is a corollary of this lemma and will be proved in an upcoming PR). -/
-theorem maximal_ineq [IsFiniteMeasure μ] (hsub : Submartingale f 𝒢 μ) (hnonneg : 0 ≤ f) {ε : ℝ≥0}
-    (n : ℕ) : ε * μ {ω | (ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω} ≤
-    ENNReal.ofReal
-      (∫ ω in {ω | (ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω},
-        f n ω ∂μ) := by
-  suffices ε • μ {ω | (ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω} +
-      ENNReal.ofReal
-        (∫ ω in {ω | ((range (n + 1)).sup' nonempty_range_add_one fun k => f k ω) < ε},
-          f n ω ∂μ) ≤
-      ENNReal.ofReal (∫ ω, f n ω ∂μ) by
-    have hadd : ENNReal.ofReal (∫ ω, f n ω ∂μ) =
-      ENNReal.ofReal
-        (∫ ω in {ω | ε ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω}, f n ω ∂μ) +
-      ENNReal.ofReal
-        (∫ ω in {ω | ((range (n + 1)).sup' nonempty_range_add_one fun k => f k ω) < ε},
-          f n ω ∂μ) := by
-      rw [← ENNReal.ofReal_add, ← setIntegral_union]
-      · rw [← setIntegral_univ]
-        convert! rfl
-        ext ω
-        change (ε : ℝ) ≤ _ ∨ _ < (ε : ℝ) ↔ _
-        simp only [le_or_gt, Set.mem_univ]
-      · grind
-      · exact measurableSet_lt (measurable_range_sup'' fun n _ =>
-          (hsub.stronglyMeasurable n).measurable.le (𝒢.le n)) measurable_const
-      exacts [(hsub.integrable _).integrableOn, (hsub.integrable _).integrableOn,
-        integral_nonneg (hnonneg _), integral_nonneg (hnonneg _)]
-    rwa [hadd, ENNReal.add_le_add_iff_right ENNReal.ofReal_ne_top] at this
-  calc
-    _ ≤ ENNReal.ofReal
-          (∫ ω in {ω | (ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω},
-            stoppedValue f (fun ω ↦ (hittingBtwn f {y : ℝ | ε ≤ y} 0 n ω : ℕ)) ω ∂μ) +
-        ENNReal.ofReal
-          (∫ ω in {ω | ((range (n + 1)).sup' nonempty_range_add_one fun k => f k ω) < ε},
-            stoppedValue f (fun ω ↦ (hittingBtwn f {y : ℝ | ε ≤ y} 0 n ω : ℕ)) ω ∂μ) := by
-      gcongr with ω hω
-      · exact smul_le_stoppedValue_hittingBtwn hsub n
-      · exact (hsub.integrable n).integrableOn
-      · refine Integrable.integrableOn ?_
-        refine hsub.integrable_stoppedValue ?_ (mod_cast hittingBtwn_le)
-        exact hsub.stronglyAdapted.adapted.isStoppingTime_hittingBtwn measurableSet_Ici
-      · exact nullMeasurableSet_lt (measurable_range_sup'' fun n _ ↦
-          (hsub.stronglyMeasurable n).measurable.le (𝒢.le n)).aemeasurable aemeasurable_const
-      rw [Set.mem_ofPred_eq] at hω
-      have : hittingBtwn f {y : ℝ | ε ≤ y} 0 n ω = n := by
-        simp only [hittingBtwn, Set.mem_ofPred_eq, ite_eq_right_iff, forall_exists_index, and_imp]
-        intro m hm hεm
-        exact False.elim
-          ((not_le.2 hω) ((le_sup'_iff _).2 ⟨m, mem_range.2 (Nat.lt_succ_of_le hm.2), hεm⟩))
-      simp only [stoppedValue, this, ge_iff_le]
-      refine le_of_eq ?_
-      congr
-    _ = ENNReal.ofReal
-        (∫ ω, stoppedValue f (fun ω ↦ (hittingBtwn f {y : ℝ | ε ≤ y} 0 n ω : ℕ)) ω ∂μ) := by
-      rw [← ENNReal.ofReal_add, ← setIntegral_union]
-      · rw [← setIntegral_univ (μ := μ)]
-        convert! rfl
-        ext ω
-        change _ ↔ (ε : ℝ) ≤ _ ∨ _ < (ε : ℝ)
-        simp only [le_or_gt, Set.mem_univ]
-      · grind
-      · exact measurableSet_lt (measurable_range_sup'' fun n _ =>
-          (hsub.stronglyMeasurable n).measurable.le (𝒢.le n)) measurable_const
-      · exact Integrable.integrableOn (hsub.integrable_stoppedValue
-          (hsub.stronglyAdapted.adapted.isStoppingTime_hittingBtwn measurableSet_Ici)
-          (mod_cast hittingBtwn_le))
-      · exact Integrable.integrableOn (hsub.integrable_stoppedValue
-          (hsub.stronglyAdapted.adapted.isStoppingTime_hittingBtwn measurableSet_Ici)
-          (mod_cast hittingBtwn_le))
-      exacts [integral_nonneg fun x => hnonneg _ _, integral_nonneg fun x => hnonneg _ _]
-    _ ≤ ENNReal.ofReal (∫ ω, f n ω ∂μ) := by
-      refine ENNReal.ofReal_le_ofReal ?_
-      rw [← stoppedValue_const f n]
-      refine hsub.expected_stoppedValue_mono
-        (hsub.stronglyAdapted.adapted.isStoppingTime_hittingBtwn measurableSet_Ici)
-        (isStoppingTime_const _ _) (fun ω ↦ ?_) (fun _ ↦ le_rfl)
-      simp [hittingBtwn_le]
+theorem maximal_ineq [IsFiniteMeasure μ] (hsub : Submartingale f 𝒢 μ) {ε : ℝ≥0} (n : ℕ) :
+    ε * μ {ω | (ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω} ≤
+    ENNReal.ofReal (integral (μ.restrict
+      {ω | (ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω})
+      (f n) (hsub.integrable n).restrict.bochnerIntegralExists) := by
+  let s := {ω | (ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one fun k => f k ω}
+  let τ : Ω → WithTop ℕ := fun ω ↦ (hittingBtwn f {y : ℝ | ε ≤ y} 0 n ω : ℕ)
+  have hs : MeasurableSet s := measurableSet_le measurable_const
+    (measurable_range_sup'' fun n _ ↦ (hsub.stronglyMeasurable n).measurable.le (𝒢.le n))
+  have hτ : IsStoppingTime 𝒢 τ :=
+    hsub.stronglyAdapted.adapted.isStoppingTime_hittingBtwn measurableSet_Ici
+  have hb : ∀ ω, τ ω ≤ n := by
+    intro ω
+    simp [τ, hittingBtwn_le]
+  have hi := hsub.integrable_stoppedValue hτ hb
+  have he : Set.EqOn (stoppedValue f τ) (f n) sᶜ := by
+    intro ω hω
+    change ¬ (ε : ℝ) ≤ (range (n + 1)).sup' nonempty_range_add_one (fun k ↦ f k ω) at hω
+    have h : hittingBtwn f {y : ℝ | ε ≤ y} 0 n ω = n := by
+      simp only [hittingBtwn, Set.mem_ofPred_eq, ite_eq_right_iff, forall_exists_index, and_imp]
+      intro m hm hεm
+      exact (hω ((le_sup'_iff _).2 ⟨m, mem_range.2 (Nat.lt_succ_of_le hm.2), hεm⟩)).elim
+    simp [stoppedValue, τ, h]
+  have h := hsub.expected_stoppedValue_mono hτ (isStoppingTime_const _ n) hb (fun _ ↦ le_rfl)
+  simp only [stoppedValue_const] at h
+  rw [← integral_add_compl hs hi.restrict.bochnerIntegralExists hi.restrict.bochnerIntegralExists,
+    ← integral_add_compl hs (hsub.integrable n).restrict.bochnerIntegralExists
+      (hsub.integrable n).restrict.bochnerIntegralExists,
+    setIntegral_congr_fun hs.compl he hi.restrict.bochnerIntegralExists, add_le_add_iff_right] at h
+  exact (smul_le_stoppedValue_hittingBtwn hsub n).trans (ENNReal.ofReal_le_ofReal h)
 
 end Maximal
 

@@ -272,15 +272,20 @@ lemma integrable [IsFiniteMeasure ρ] (hF : IsCondCDF ρ F) (x : ℝ) :
 
 /-- The real-valued version of `IsCondCDF.setLIntegral`, for a finite measure. -/
 lemma setIntegral [IsFiniteMeasure ρ] (hF : IsCondCDF ρ F) (x : ℝ) {s : Set α}
-    (hs : MeasurableSet s) : ∫ a in s, F a x ∂ρ.fst = ρ.real (s ×ˢ Iic x) := by
-  rw [← ENNReal.ofReal_eq_ofReal_iff (setIntegral_nonneg hs fun a _ ↦ hF.nonneg a x)
+    (hs : MeasurableSet s) :
+    MeasureTheory.integral (ρ.fst.restrict s) _ (hF.integrable x).restrict.bochnerIntegralExists =
+      ρ.real (s ×ˢ Iic x) := by
+  rw [← ENNReal.ofReal_eq_ofReal_iff (integral_nonneg (fun a ↦ hF.nonneg a x)
+      (hF.integrable x).restrict.bochnerIntegralExists)
     measureReal_nonneg, ofReal_integral_eq_lintegral_ofReal (hF.integrable x).restrict
     (ae_of_all _ fun a ↦ hF.nonneg a x), hF.setLIntegral x hs, ofReal_measureReal]
 
 /-- The real-valued version of `IsCondCDF.lintegral`, for a finite measure. -/
 lemma integral [IsFiniteMeasure ρ] (hF : IsCondCDF ρ F) (x : ℝ) :
-    ∫ a, F a x ∂ρ.fst = ρ.real (univ ×ˢ Iic x) := by
-  rw [← setIntegral_univ, hF.setIntegral x MeasurableSet.univ]
+    MeasureTheory.integral ρ.fst _ (hF.integrable x).bochnerIntegralExists =
+      ρ.real (univ ×ˢ Iic x) := by
+  rw [← setIntegral_univ (hF.integrable x).bochnerIntegralExists,
+    hF.setIntegral x MeasurableSet.univ]
 
 /-- A conditional cdf of a finite measure `ρ` is a conditional kernel CDF of the constant kernel
 with value `ρ` with respect to the constant kernel with value `ρ.fst`. -/
@@ -407,12 +412,18 @@ private lemma exists_isCondCDF_of_weight [SigmaFinite ρ.fst] (hw : Measurable w
   have h_setLIntegral (q : ℚ) {s : Set α} (hs : MeasurableSet s) :
       ∫⁻ c in s, preCDF ρ q c ∂ρ'.fst = ρ'.IicSnd q s := by
     rw [← withDensity_apply _ hs, h_pre]
+  have h_int (q : ℚ) : Integrable (fun c ↦ (preCDF ρ q c).toReal) ρ'.fst := by
+    refine integrable_toReal_of_lintegral_ne_top measurable_preCDF.aemeasurable ?_
+    rw [← setLIntegral_univ, h_setLIntegral q MeasurableSet.univ]
+    exact measure_ne_top _ _
   have h_setIntegral (q : ℚ) {s : Set α} (hs : MeasurableSet s) :
-      ∫ c in s, (preCDF ρ q c).toReal ∂ρ'.fst = (ρ'.IicSnd q).real s := by
-    rw [integral_toReal measurable_preCDF.aemeasurable, h_setLIntegral q hs, measureReal_def]
-    exact ae_lt_top measurable_preCDF (by rw [h_setLIntegral q hs]; exact measure_ne_top _ _)
-  have h_integral (q : ℚ) : ∫ c, (preCDF ρ q c).toReal ∂ρ'.fst = (ρ'.IicSnd q).real univ := by
-    rw [← setIntegral_univ, h_setIntegral q MeasurableSet.univ]
+      integral (ρ'.fst.restrict s) _ (h_int q).restrict.bochnerIntegralExists =
+        (ρ'.IicSnd q).real s := by
+    rw [integral_toReal measurable_preCDF.aemeasurable
+      (by rw [h_setLIntegral q hs]; exact measure_ne_top _ _), h_setLIntegral q hs, measureReal_def]
+  have h_integral (q : ℚ) :
+      integral ρ'.fst _ (h_int q).bochnerIntegralExists = (ρ'.IicSnd q).real univ := by
+    rw [← setIntegral_univ (h_int q).bochnerIntegralExists, h_setIntegral q MeasurableSet.univ]
   have h_aux : IsRatCondKernelCDFAux (fun (p : Unit × α) r ↦ (preCDF ρ r p.2).toReal)
       (Kernel.const Unit ρ') (Kernel.const Unit ρ'.fst) :=
     { measurable := measurable_preCDF'.comp measurable_snd
@@ -440,11 +451,7 @@ private lemma exists_isCondCDF_of_weight [SigmaFinite ρ.fst] (hw : Measurable w
         have h0 : Tendsto ENNReal.toReal (𝓝 (ρ'.fst univ)) (𝓝 (ρ'.fst.real univ)) :=
           ENNReal.continuousAt_toReal (measure_ne_top _ _)
         exact h0.comp (h.comp hseq)
-      integrable := fun _ q ↦ by
-        simp only [Kernel.const_apply]
-        refine integrable_toReal_of_lintegral_ne_top measurable_preCDF.aemeasurable ?_
-        rw [← setLIntegral_univ, h_setLIntegral q MeasurableSet.univ]
-        exact measure_ne_top _ _
+      integrable := fun _ q ↦ h_int q
       setIntegral := fun _ s hs q ↦ by
         simp only [Kernel.const_apply]
         rw [h_setIntegral q hs, measureReal_def, measureReal_def, Measure.IicSnd_apply _ _ hs] }

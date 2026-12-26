@@ -56,19 +56,17 @@ variable [NormedSpace ℝ E] [NormedSpace ℝ F]
 
 variable {f : E → F} {x y : E} {n : ℕ}
 
-variable [CompleteSpace F]
+open MeasureTheory
 
-/-- *Taylor's theorem with remainder in integral form*. If `f` is `n + 1` times continuously
-differentiable, then `f (x + y)` is given by
-`∑ k in 0..n, D^k f(x; y,..,y) / k! + 1/n! ∫ t in 0..1, (1 - t) ^ n • D^{n+1}f (x + t • y; y,..,y)`,
-where `D^k f` denotes the iterated derivative of `f`.
-
-In the case that `n = 1`, this is a reformulation of the fundamental theorem of calculus, namely
-`f (x + y) = f x + ∫ t in 0..1, D f(x + t • y; y)`. -/
-theorem map_add_eq_sum_add_integral_iteratedFDeriv (hf : ∀ (t : ℝ) (_ht : t ∈ Set.Icc 0 1),
+/-- The endpoint difference and Taylor polynomial specify the integral remainder in
+the given normed space without a completeness hypothesis. -/
+theorem hasIntervalIntegral_iteratedFDeriv (hf : ∀ t : ℝ, t ∈ Set.Icc 0 1 →
     ContDiffAt ℝ (n + 1) f (x + t • y)) :
-    f (x + y) = ∑ k ∈ Finset.range (n + 1), (k ! : ℝ)⁻¹ • (iteratedFDeriv ℝ k f x (fun _ ↦ y)) +
-    (n ! : ℝ)⁻¹ • ∫ t in 0..1, (1 - t)^n • iteratedFDeriv ℝ (n + 1) f (x + t • y) (fun _ ↦ y) := by
+    HasIntervalIntegral
+      (fun t ↦ ((n ! : ℝ)⁻¹ * (1 - t) ^ n) •
+        iteratedFDeriv ℝ (n + 1) f (x + t • y) (fun _ ↦ y))
+      (f (x + y) - ∑ k ∈ Finset.range (n + 1),
+        (k ! : ℝ)⁻¹ • iteratedFDeriv ℝ k f x (fun _ ↦ y)) volume 0 1 := by
   simp_rw [← Set.uIcc_of_le zero_le_one] at hf
   induction n with
   | zero =>
@@ -79,7 +77,6 @@ theorem map_add_eq_sum_add_integral_iteratedFDeriv (hf : ∀ (t : ℝ) (_ht : t 
       exact ((hf t ht).differentiableAt (by simp)).deriv_comp_add_smul.symm
     simp only [zero_add, Finset.range_one, Finset.sum_singleton, factorial_zero, cast_one, inv_one₀,
       iteratedFDeriv_zero_apply, one_smul, pow_zero, reduceAdd, iteratedFDeriv_one_apply]
-    rw [← sub_eq_iff_eq_add', Eq.comm, intervalIntegral.integral_congr h_eq]
     have hf' : ∀ (t : ℝ) (ht : t ∈ Set.uIcc 0 1), DifferentiableAt ℝ (fun s ↦ f (x + s • y)) t :=
       fun t ht ↦ ((hf t ht).differentiableAt (by simp)).comp t (by fun_prop)
     have hint : IntervalIntegrable (deriv (fun s ↦ f (x + s • y))) MeasureTheory.volume 0 1 := by
@@ -93,12 +90,14 @@ theorem map_add_eq_sum_add_integral_iteratedFDeriv (hf : ∀ (t : ℝ) (_ht : t 
         use t
       apply (ContinuousOn.congr _ h_eq.symm).intervalIntegrable
       fun_prop
-    simpa using intervalIntegral.integral_deriv_eq_sub hf' hint
+    have h := intervalIntegral.hasIntervalIntegral_deriv hf' hint
+    simpa only [one_mul, mul_one, one_smul, zero_smul, add_zero] using!
+      h.congr_ae (ae_restrict_of_forall_mem measurableSet_uIoc
+        fun t ht ↦ (h_eq (Set.uIoc_subset_uIcc ht)).symm)
   | succ n ih =>
     -- We use the inductive hypothesis to cancel all lower order terms
     specialize ih (fun t ht ↦ (hf t ht).of_le (by simp))
-    rw [Finset.sum_range_succ, add_assoc]
-    convert ih using 2
+    rw [Finset.sum_range_succ]
     -- We define the functions u and v that we will integrate by parts
     set u := fun (k : ℕ) (t : ℝ) ↦ (k ! : ℝ)⁻¹ * (1 - t) ^ k
     have hu : ∀ (t : ℝ), HasDerivAt (u (n + 1)) (-u n t) t := by
@@ -138,6 +137,44 @@ theorem map_add_eq_sum_add_integral_iteratedFDeriv (hf : ∀ (t : ℝ) (_ht : t 
         ((hf t ht).iteratedFDeriv_right (i := n + 1 + 1) (m := 0) (by simp)).continuousAt
       exact (h_cont.comp (x := t) (by fun_prop)).continuousWithinAt.eval_const _
     -- Now we apply integration by parts and simplify
-    simpa [← eq_neg_add_iff_add_eq, ← intervalIntegral.integral_smul, smul_smul, u, v] using
-      intervalIntegral.integral_smul_deriv_eq_deriv_smul (fun t _ ↦ hu t) hv
+    have hs := intervalIntegral.hasIntervalIntegral_deriv_smul_eq_sub_of_hasDeriv_right
+      (u := u (n + 1)) (u' := fun t ↦ -u n t) (v := v (n + 1)) (v' := v (n + 1 + 1))
+      (by unfold u; fun_prop) (HasDerivAt.continuousOn hv)
+      (fun t _ ↦ (hu t).hasDerivWithinAt)
+      (fun t ht ↦ (hv t (Set.mem_Icc_of_Ioo ht)).hasDerivWithinAt)
       (hu'.neg.intervalIntegrable _ _) hv'.intervalIntegrable
+    have hprev : HasIntervalIntegral (fun t ↦ -u n t • v (n + 1) t)
+        (-(f (x + y) - ∑ k ∈ Finset.range (n + 1),
+          (k ! : ℝ)⁻¹ • iteratedFDeriv ℝ k f x (fun _ ↦ y))) volume 0 1 := by
+      simpa only [u, v, neg_smul, Pi.neg_def] using! ih.neg
+    have hnext := hs.of_add_left hprev
+    simp only [u, v, sub_self, zero_pow (show n + 1 ≠ 0 by omega), mul_zero, zero_smul,
+      sub_zero, one_pow, mul_one, zero_sub, sub_neg_eq_add, add_zero] at hnext
+    rw [sub_add_eq_sub_sub]
+    convert! hnext using 1
+    abel
+
+theorem hasIntervalIntegral_unscaled_iteratedFDeriv (hf : ∀ t : ℝ, t ∈ Set.Icc 0 1 →
+    ContDiffAt ℝ (n + 1) f (x + t • y)) :
+    HasIntervalIntegral
+      (fun t ↦ (1 - t) ^ n • iteratedFDeriv ℝ (n + 1) f (x + t • y) (fun _ ↦ y))
+      ((n ! : ℝ) • (f (x + y) - ∑ k ∈ Finset.range (n + 1),
+        (k ! : ℝ)⁻¹ • iteratedFDeriv ℝ k f x (fun _ ↦ y))) volume 0 1 := by
+  simpa only [smul_smul, ← mul_assoc, mul_inv_cancel₀, one_mul] using
+    (hasIntervalIntegral_iteratedFDeriv hf).smul (n ! : ℝ)
+
+/-- *Taylor's theorem with remainder in integral form*. If `f` is `n + 1` times continuously
+differentiable, then `f (x + y)` is given by
+`∑ k in 0..n, D^k f(x; y,..,y) / k! + 1/n! ∫ t in 0..1, (1 - t) ^ n • D^{n+1}f (x + t • y; y,..,y)`,
+where `D^k f` denotes the iterated derivative of `f`.
+
+In the case that `n = 1`, this is a reformulation of the fundamental theorem of calculus, namely
+`f (x + y) = f x + ∫ t in 0..1, D f(x + t • y; y)`. -/
+theorem map_add_eq_sum_add_integral_iteratedFDeriv (hf : ∀ (t : ℝ) (_ht : t ∈ Set.Icc 0 1),
+    ContDiffAt ℝ (n + 1) f (x + t • y)) :
+    f (x + y) = ∑ k ∈ Finset.range (n + 1), (k ! : ℝ)⁻¹ • (iteratedFDeriv ℝ k f x (fun _ ↦ y)) +
+    (n ! : ℝ)⁻¹ • intervalIntegral
+      (fun t ↦ (1 - t) ^ n • iteratedFDeriv ℝ (n + 1) f (x + t • y) (fun _ ↦ y))
+      0 1 volume (hasIntervalIntegral_unscaled_iteratedFDeriv hf).intervalIntegralExists := by
+  rw [(hasIntervalIntegral_unscaled_iteratedFDeriv hf).intervalIntegral_eq,
+    inv_smul_smul₀, add_sub_cancel]

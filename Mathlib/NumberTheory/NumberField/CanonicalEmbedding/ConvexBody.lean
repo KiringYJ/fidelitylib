@@ -382,6 +382,30 @@ theorem convexBodySumFactor_ne_zero : convexBodySumFactor K ≠ 0 := by
 
 open MeasureTheory MeasureTheory.Measure Real in
 open scoped Classical in
+theorem hasBochnerIntegral_exp_neg_convexBodySumFun :
+    HasBochnerIntegral (fun x : mixedSpace K ↦ exp (-convexBodySumFun x))
+      ((2 : ℝ) ^ nrRealPlaces K * (π / 2) ^ nrComplexPlaces K) volume := by
+  have hR : HasBochnerIntegral (fun x : ℝ ↦ exp (-‖x‖)) 2 volume := by
+    simpa only [Real.norm_eq_abs, Real.rpow_one, div_one₀, one_add_one_eq_two, Gamma_two]
+      using! (hasBochnerIntegral_exp_neg_rpow zero_lt_one).comp_abs
+  have hC : HasBochnerIntegral (fun x : ℂ ↦ exp (-2 * ‖x‖)) (π / 2) volume := by
+    have h : (2 : ℝ) ^ (-2 : ℝ) * Gamma (2 + 1) = (2 : ℝ)⁻¹ := by
+      rw [Gamma_add_one two_ne_zero, Gamma_two, mul_one, ← Real.rpow_add_one two_ne_zero]
+      norm_num [Real.rpow_neg_one]
+    rw [div_eq_mul_inv₀]
+    simpa only [Real.rpow_one, div_one₀, mul_assoc π, h] using!
+      Complex.hasBochnerIntegral_exp_neg_mul_rpow zero_lt_one zero_lt_two
+  have hr := HasBochnerIntegral.fintype_prod
+    (ι := {w : InfinitePlace K // IsReal w}) (fun _ ↦ hR)
+  have hc := HasBochnerIntegral.fintype_prod
+    (ι := {w : InfinitePlace K // IsComplex w}) (fun _ ↦ hC)
+  rw [volume_eq_productBySections]
+  simpa only [convexBodySumFun_apply', neg_add, ← neg_mul, Finset.mul_sum,
+    ← Finset.sum_neg_distrib, exp_add, exp_sum, Finset.prod_const, smul_eq_mul,
+    Finset.card_univ] using! hr.prod_smul hc
+
+open MeasureTheory MeasureTheory.Measure Real in
+open scoped Classical in
 theorem convexBodySum_volume :
     volume (convexBodySum K B) = (convexBodySumFactor K) * (.ofReal B) ^ (finrank ℚ K) := by
   obtain hB | hB := le_or_gt B 0
@@ -414,35 +438,12 @@ theorem convexBodySum_volume :
     simp_rw [mixedEmbedding.finrank, div_one₀, Gamma_nat_eq_factorial,
       ENNReal.ofReal_div_of_pos hfacR, ENNReal.div_eq_mul_inv, Real.rpow_one,
       ofReal_natCast]
-    suffices ∫ x : mixedSpace K, exp (-convexBodySumFun x) =
-        (2 : ℝ) ^ nrRealPlaces K * (π / 2) ^ nrComplexPlaces K by
-      rw [this, convexBodySumFactor, ofReal_mul (by positivity), ofReal_pow zero_le_two,
-        ofReal_pow (by positivity), ENNReal.ofReal_div_of_pos zero_lt_two,
-        ENNReal.div_eq_mul_inv, ofReal_ofNat, ← NNReal.coe_real_pi, ofReal_coe_nnreal]
-      simp only [ENNReal.coe_div (hr := hfacNN), ENNReal.coe_mul, ENNReal.coe_pow,
-        ENNReal.coe_div (hr := htwoNN), ENNReal.div_eq_mul_inv, coe_ofNat, coe_natCast]
-    calc
-      _ = (∫ x : {w : InfinitePlace K // IsReal w} → ℝ, ∏ w, exp (-‖x w‖)) *
-              (∫ x : {w : InfinitePlace K // IsComplex w} → ℂ, ∏ w, exp (-2 * ‖x w‖)) := by
-        simp_rw [convexBodySumFun_apply', neg_add, ← neg_mul, Finset.mul_sum,
-          ← Finset.sum_neg_distrib, exp_add, exp_sum, ← integral_prod_mul,
-            volume_eq_productBySections]
-      _ = (∫ x : ℝ, exp (-|x|)) ^ nrRealPlaces K *
-              (∫ x : ℂ, Real.exp (-2 * ‖x‖)) ^ nrComplexPlaces K := by
-        rw [integral_fintype_prod_volume_eq_pow (fun x => exp (-‖x‖)),
-          integral_fintype_prod_volume_eq_pow (fun x => exp (-2 * ‖x‖))]
-        simp_rw [norm_eq_abs]
-      _ = (2 * Gamma (1 / 1 + 1)) ^ nrRealPlaces K *
-              (π * (2 : ℝ) ^ (-(2 : ℝ) / 1) * Gamma (2 / 1 + 1)) ^ nrComplexPlaces K := by
-        rw [integral_comp_abs (f := fun x => exp (-x)), ← integral_exp_neg_rpow zero_lt_one,
-          ← Complex.integral_exp_neg_mul_rpow le_rfl zero_lt_two]
-        simp_rw [Real.rpow_one]
-      _ = (2 : ℝ) ^ nrRealPlaces K * (π / 2) ^ nrComplexPlaces K := by
-        have h : (2 : ℝ) ^ (-2 : ℝ) * Gamma (2 + 1) = (2 : ℝ)⁻¹ := by
-          rw [Gamma_add_one two_ne_zero, Gamma_two, mul_one, ← Real.rpow_add_one two_ne_zero]
-          norm_num [Real.rpow_neg_one]
-        simp only [div_one₀, one_add_one_eq_two, Gamma_two, mul_one]
-        rw [mul_assoc π, h, div_eq_mul_inv₀]
+    rw [(hasBochnerIntegral_exp_neg_convexBodySumFun K).integral_eq,
+      convexBodySumFactor, ofReal_mul (by positivity), ofReal_pow zero_le_two,
+      ofReal_pow (by positivity), ENNReal.ofReal_div_of_pos zero_lt_two,
+      ENNReal.div_eq_mul_inv, ofReal_ofNat, ← NNReal.coe_real_pi, ofReal_coe_nnreal]
+    simp only [ENNReal.coe_div (hr := hfacNN), ENNReal.coe_mul, ENNReal.coe_pow,
+      ENNReal.coe_div (hr := htwoNN), ENNReal.div_eq_mul_inv, coe_ofNat, coe_natCast]
 
 end convexBodySum
 

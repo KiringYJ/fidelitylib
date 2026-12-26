@@ -89,6 +89,8 @@ end MeasureTheory.Measure
 
 namespace Function.HasTemperateGrowth
 
+variable [CompleteSpace F]
+
 variable [SigmaAlgebra E] [BorelSpace E] [SecondCountableTopology E]
   (μ : Measure E := by volume_tac) [hμ : μ.HasTemperateGrowth]
 
@@ -101,11 +103,14 @@ def toTemperedDistribution {f : E → F} (hf : f.HasTemperateGrowth) : 𝓢'(E, 
 set_option backward.privateInPublic true in
 @[simp]
 theorem toTemperedDistribution_apply {f : E → F} (hf : f.HasTemperateGrowth) (g : 𝓢(E, ℂ)) :
-    toTemperedDistribution μ hf g = ∫ (x : E), g x • f x ∂μ := rfl
+    toTemperedDistribution μ hf g = integral μ (fun x ↦ g x • f x)
+      ((bilinLeftCLM (lsmul ℂ ℂ) hf g).integrable (μ := μ)).bochnerIntegralExists := rfl
 
 end Function.HasTemperateGrowth
 
 namespace SchwartzMap
+
+variable [CompleteSpace F]
 
 section SigmaAlgebra
 
@@ -126,8 +131,8 @@ set_option backward.isDefEq.respectTransparency false in
 @[simp]
 theorem toTemperedDistributionCLM_apply_apply (μ : Measure E := by volume_tac)
     [hμ : μ.HasTemperateGrowth] (f : 𝓢(E, F)) (g : 𝓢(E, ℂ)) :
-    toTemperedDistributionCLM E F μ f g = ∫ (x : E), g x • f x ∂μ := by
-  simp [toTemperedDistributionCLM, comp_apply _]
+    toTemperedDistributionCLM E F μ f g = integral μ (fun x ↦ g x • f x)
+      ((pairing (lsmul ℂ ℂ).flip f g).integrable (μ := μ)).bochnerIntegralExists := rfl
 
 end SigmaAlgebra
 
@@ -141,7 +146,8 @@ instance instCoeToTemperedDistribution :
   coe := toTemperedDistributionCLM E F volume
 
 theorem coe_apply (f : 𝓢(E, F)) (g : 𝓢(E, ℂ)) :
-    (f : 𝓢'(E, F)) g = ∫ (x : E), g x • f x :=
+    (f : 𝓢'(E, F)) g = integral volume (fun x ↦ g x • f x)
+      ((pairing (lsmul ℂ ℂ).flip f g).integrable (μ := volume)).bochnerIntegralExists :=
   toTemperedDistributionCLM_apply_apply volume f g
 
 end MeasureSpace
@@ -165,16 +171,21 @@ def toTemperedDistribution {p : ℝ≥0∞}
   toPointwiseConvergenceCLM _ _ _ _ <|
     (lsmul ℂ ℂ).flip.lpPairing μ p q f ∘L toLpCLM ℂ ℂ q μ
 
-set_option backward.isDefEq.respectTransparency false in
+theorem hasBochnerIntegral_schwartz_smul {p : ℝ≥0∞} [hp : Fact (1 ≤ p)] (f : Lp F p μ)
+    (g : 𝓢(E, ℂ)) :
+    HasBochnerIntegral (fun x ↦ g x • f x) (toTemperedDistribution f g) μ := by
+  simp only [toTemperedDistribution, toPointwiseConvergenceCLM_apply, comp_apply _, toLpCLM_apply,
+    lpPairing_eq_integral]
+  refine (hasBochnerIntegral_integral _).congr ?_
+  filter_upwards [g.coeFn_toLp (ENNReal.monus 1 p⁻¹)⁻¹ μ] with x hg
+  simp [hg]
+
 @[simp]
 theorem toTemperedDistribution_apply {p : ℝ≥0∞} [hp : Fact (1 ≤ p)] (f : Lp F p μ)
     (g : 𝓢(E, ℂ)) :
-    toTemperedDistribution f g = ∫ (x : E), g x • f x ∂μ := by
-  simp only [toTemperedDistribution, toPointwiseConvergenceCLM_apply, comp_apply _, toLpCLM_apply,
-    lpPairing_eq_integral, lsmul_flip_apply, toSpanSingleton_apply]
-  apply integral_congr_ae
-  filter_upwards [g.coeFn_toLp (ENNReal.monus 1 p⁻¹)⁻¹ μ] with x hg
-  rw [hg]
+    toTemperedDistribution f g = integral μ (fun x ↦ g x • f x)
+      (hasBochnerIntegral_schwartz_smul f g).bochnerIntegralExists :=
+  (hasBochnerIntegral_schwartz_smul f g).integral_eq.symm
 
 /-- This coercion has to be a `CoeHead`, because `𝓢'(E, F)` can't infer the value of `p` or `μ`. -/
 instance instCoeToTemperedDistribution {p : ℝ≥0∞} [hp : Fact (1 ≤ p)] :
@@ -186,7 +197,8 @@ theorem toTemperedDistribution_toLp_eq [SecondCountableTopology E] {p : ℝ≥0�
     (f : 𝓢(E, F)) : ((f : Lp F p μ) : 𝓢'(E, F)) = f.toTemperedDistributionCLM E F μ := by
   ext g
   simp only [Lp.toTemperedDistribution_apply, toTemperedDistributionCLM_apply_apply]
-  apply integral_congr_ae
+  refine integral_congr_ae ?_
+    (hasBochnerIntegral_schwartz_smul (f.toLp p μ) g).bochnerIntegralExists
   filter_upwards [f.coeFn_toLp p μ] with x hf
   rw [hf]
 
@@ -223,9 +235,10 @@ theorem ker_toTemperedDistributionCLM_eq_bot {p : ℝ≥0∞} [hp : Fact (1 ≤ 
   · intro g g_smooth g_cpt
     have hg₁ : HasCompactSupport (Complex.ofRealCLM ∘ g) := g_cpt.comp_left rfl
     have hg₂ : ContDiff ℝ ∞ (Complex.ofRealCLM ∘ g) := by fun_prop
-    calc
-      _ = toTemperedDistributionCLM F μ p f (hg₁.toSchwartzMap hg₂) := by simp
-      _ = _ := by simp [hf]
+    have h := hasBochnerIntegral_schwartz_smul f (hg₁.toSchwartzMap hg₂)
+    change HasBochnerIntegral _ (toTemperedDistributionCLM F μ p f _) μ at h
+    rw [hf] at h
+    simpa using h
 
 end MeasureTheory.Lp
 
@@ -317,7 +330,8 @@ theorem _root_.MeasureTheory.Lp.toTemperedDistribution_smul_eq {p q r : ℝ≥0�
     ((hg₂.toLp _) • f : Lp F r μ) = smulLeftCLM F g hg₁ f := by
   ext u
   simp only [Lp.toTemperedDistribution_apply, smulLeftCLM_apply_apply]
-  apply integral_congr_ae
+  refine integral_congr_ae ?_
+    (Lp.hasBochnerIntegral_schwartz_smul ((hg₂.toLp _) • f : Lp F r μ) u).bochnerIntegralExists
   filter_upwards [Lp.coeFn_lpSMul (r := r) (hg₂.toLp _) f, hg₂.coeFn_toLp] with x hg hg'
   simp [hg, hg', smul_smul, mul_comm]
 
@@ -343,13 +357,17 @@ theorem derivCLM_apply_apply (f : 𝓢'(ℝ, F)) (g : 𝓢(ℝ, ℂ)) :
 
 end TVS
 
-variable [RCLike 𝕜] [NormedAddCommGroup F] [NormedSpace ℂ F] [NormedSpace 𝕜 F]
+variable [RCLike 𝕜] [NormedAddCommGroup F] [NormedSpace ℂ F] [CompleteSpace F] [NormedSpace 𝕜 F]
 
 variable (𝕜) in
 theorem derivCLM_toTemperedDistributionCLM_eq (f : 𝓢(ℝ, F)) :
     derivCLM F (f : 𝓢'(ℝ, F)) = SchwartzMap.derivCLM 𝕜 F f := by
   ext1 g
-  simp [integral_smul_deriv_right_eq_neg_left, integral_neg]
+  rw [derivCLM_apply_apply, map_neg]
+  exact (hasBochnerIntegral_smul_deriv_right g f
+    (hasBochnerIntegral_integral ((pairing (lsmul ℂ ℂ).flip f
+      (SchwartzMap.derivCLM ℂ ℂ g)).integrable (μ := volume)).bochnerIntegralExists))
+      |>.integral_eq.symm
 
 end deriv
 
@@ -395,7 +413,7 @@ theorem lineDerivOpCLM_eq (m : E) : lineDerivOpCLM ℂ 𝓢'(E, F) m =
 
 end TVS
 
-variable [NormedAddCommGroup F] [NormedSpace ℂ F]
+variable [NormedAddCommGroup F] [NormedSpace ℂ F] [CompleteSpace F]
 
 set_option backward.isDefEq.respectTransparency false in
 instance : LineDerivLeftSMul ℝ E 𝓢'(E, F) 𝓢'(E, F) where
@@ -411,7 +429,10 @@ variable
 theorem lineDerivOp_toTemperedDistributionCLM_eq (f : 𝓢(E, F)) (m : E) :
     ∂_{m} (toTemperedDistributionCLM E F μ f) = toTemperedDistributionCLM E F μ (∂_{m} f) := by
   ext1 g
-  simp [integral_smul_lineDerivOp_right_eq_neg_left g f, integral_neg]
+  rw [lineDerivOp_apply_apply, map_neg]
+  exact (hasBochnerIntegral_smul_lineDerivOp_right g f m
+    (hasBochnerIntegral_integral ((pairing (lsmul ℂ ℂ).flip f
+      (∂_{m} g)).integrable (μ := μ)).bochnerIntegralExists)).integral_eq.symm
 
 end lineDeriv
 
@@ -452,10 +473,13 @@ variable [SigmaAlgebra E] [BorelSpace E]
 
 /-- The distributional Laplacian and the classical Laplacian coincide on `𝓢(E, F)`. -/
 @[simp]
-theorem laplacian_toTemperedDistributionCLM_eq (f : 𝓢(E, F)) :
+theorem laplacian_toTemperedDistributionCLM_eq [CompleteSpace F] (f : 𝓢(E, F)) :
     Δ (f : 𝓢'(E, F)) = Δ f := by
   ext u
-  simp [SchwartzMap.integral_smul_laplacian_right_eq_left]
+  simp only [laplacian_apply_apply, toTemperedDistributionCLM_apply_apply]
+  symm
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  exact SchwartzMap.hasBochnerIntegral_smul_laplacian_right u f (hasBochnerIntegral_integral _)
 
 end Laplacian
 
@@ -596,7 +620,9 @@ variable [SigmaAlgebra E] [BorelSpace E] [SecondCountableTopology E]
 /-- Dirac measure considered as a tempered distribution is the delta distribution. -/
 @[simp]
 theorem toTemperedDistribution_dirac_eq_delta (x : E) :
-  (dirac x).toTemperedDistribution = delta x := by aesop
+  (dirac x).toTemperedDistribution = delta x := by
+  ext g
+  exact integral_dirac' g x g.continuous.stronglyMeasurable
 
 end definition
 
@@ -610,6 +636,7 @@ Informally, this is usually represented as `𝓕 δ = 1`. -/
 theorem fourier_delta_zero : 𝓕 (delta (0 : E)) = volume.toTemperedDistribution := by
   ext f
   simp [SchwartzMap.fourier_coe, Real.fourier_eq]
+  rfl
 
 end DiracDelta
 

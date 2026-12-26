@@ -72,11 +72,11 @@ namespace MeasureTheory
 variable {Ω : Type*} {m mΩ : SigmaAlgebra Ω} {μ : Measure Ω}
   {E F G : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedAddCommGroup G] [NormedSpace ℝ G]
-  [CompleteSpace G] (B : F →L[ℝ] E →L[ℝ] G)
+  (B : F →L[ℝ] E →L[ℝ] G)
 
 /-- The pull-out property for an `m`-simple function. Auxiliary lemma for
 `IsCondExp.bilin_left`. -/
-private theorem isCondExp_bilin_simpleFunc [CompleteSpace E] (hm : m ≤ mΩ)
+private theorem isCondExp_bilin_simpleFunc (hm : m ≤ mΩ)
     (u : @SimpleFunc Ω m F) {g k : Ω → E} (h : IsCondExp m μ g k) (hg : Integrable g μ) :
     IsCondExp m μ (fun ω ↦ B (u ω) (g ω)) (fun ω ↦ B (u ω) (k ω)) := by
   have h_indicator (s : Set Ω) (c : F) (v : Ω → E) :
@@ -107,7 +107,7 @@ private theorem isCondExp_bilin_simpleFunc [CompleteSpace E] (hm : m ≤ mΩ)
 
 /-- The pull-out property for a bounded `m`-strongly measurable function. Auxiliary lemma for
 `IsCondExp.bilin_left`. -/
-private theorem isCondExp_bilin_of_norm_le [CompleteSpace E] (hm : m ≤ mΩ) {f : Ω → F}
+private theorem isCondExp_bilin_of_norm_le (hm : m ≤ mΩ) {f : Ω → F}
     {g k : Ω → E} (h : IsCondExp m μ g k) (hf : StronglyMeasurable[m] f) (hg : Integrable g μ)
     {c : ℝ} (hc : 0 ≤ c) (hf_bound : ∀ ω, ‖f ω‖ ≤ c) :
     IsCondExp m μ (fun ω ↦ B (f ω) (g ω)) (fun ω ↦ B (f ω) (k ω)) := by
@@ -129,9 +129,11 @@ private theorem isCondExp_bilin_of_norm_le [CompleteSpace E] (hm : m ≤ mΩ) {f
   · exact ((by fun_prop : Continuous (fun x ↦ B x (k ω))).tendsto (f ω)).comp (hfs_tendsto ω)
   · exact B.continuous₂.comp_aestronglyMeasurable₂ hf.aestronglyMeasurable h.aestronglyMeasurable
 
+variable [CompleteSpace G]
+
 /-- The pull-out property for an `m`-strongly measurable function. Auxiliary lemma for
 `IsCondExp.bilin_left`. -/
-private theorem isCondExp_bilin_of_stronglyMeasurable [CompleteSpace E] (hm : m ≤ mΩ)
+private theorem isCondExp_bilin_of_stronglyMeasurable (hm : m ≤ mΩ)
     {f : Ω → F} {g k : Ω → E} (h : IsCondExp m μ g k) (hf : StronglyMeasurable[m] f)
     (hfg : Integrable (fun ω ↦ B (f ω) (g ω)) μ) (hg : Integrable g μ) :
     IsCondExp m μ (fun ω ↦ B (f ω) (g ω)) (fun ω ↦ B (f ω) (k ω)) := by
@@ -175,18 +177,19 @@ private theorem isCondExp_bilin_of_stronglyMeasurable [CompleteSpace E] (hm : m 
       _ = ∫⁻ ω in ⋃ n, S n, ‖B (f ω) (k ω)‖ₑ ∂μ := by rw [hS_univ, Measure.restrict_univ]
       _ = ⨆ n, ∫⁻ ω in S n, ‖B (f ω) (k ω)‖ₑ ∂μ :=
         setLIntegral_iUnion_of_directed _ hS_mono.directed_le
-      _ ≤ ENNReal.ofReal (∫ ω, ‖B (f ω) (g ω)‖ ∂μ) := by
+      _ ≤ ENNReal.ofReal (integral μ _ hfg.norm.bochnerIntegralExists) := by
         refine iSup_le fun n ↦ ?_
         calc ∫⁻ ω in S n, ‖B (f ω) (k ω)‖ₑ ∂μ
           _ = ∫⁻ ω in S n, ‖B (f' n ω) (k ω)‖ₑ ∂μ :=
             setLIntegral_congr_fun (hm (hS n)) fun ω hω ↦ by rw [hf'_eq n hω]
           _ ≤ ∫⁻ ω, ‖B (f' n ω) (k ω)‖ₑ ∂μ := setLIntegral_le_lintegral _ _
-          _ = ENNReal.ofReal (∫ ω, ‖B (f' n ω) (k ω)‖ ∂μ) :=
+          _ = ENNReal.ofReal (integral μ _ (hG_int n).norm.bochnerIntegralExists) :=
             (ofReal_integral_norm_eq_lintegral_enorm (hG_int n)).symm
-          _ ≤ ENNReal.ofReal (∫ ω, ‖B (f' n ω) (g ω)‖ ∂μ) :=
+          _ ≤ ENNReal.ofReal (integral μ _ (hF_int n).norm.bochnerIntegralExists) :=
             ENNReal.ofReal_le_ofReal ((h_piece n).integral_norm_le hm (hF_int n))
-          _ ≤ ENNReal.ofReal (∫ ω, ‖B (f ω) (g ω)‖ ∂μ) :=
-            ENNReal.ofReal_le_ofReal (integral_mono (hF_int n).norm hfg.norm (hF_le n))
+          _ ≤ ENNReal.ofReal (integral μ _ hfg.norm.bochnerIntegralExists) :=
+            ENNReal.ofReal_le_ofReal (integral_mono (hF_int n).norm.bochnerIntegralExists
+              hfg.norm.bochnerIntegralExists (hF_le n))
       _ < ∞ := ENNReal.ofReal_lt_top
   -- the truncations are eventually equal to `f`, so dominated convergence concludes
   refine IsCondExp.of_tendsto hm (F := fun n ω ↦ B (f' n ω) (g ω))
@@ -205,7 +208,7 @@ private theorem isCondExp_bilin_of_stronglyMeasurable [CompleteSpace E] (hm : m 
 integrable function `g` given `m`, `f` is almost everywhere `m`-strongly measurable and
 `B f g` is integrable, then `B f k` is a conditional expectation of `B f g`. No assumption is made
 on the measure. -/
-theorem IsCondExp.bilin_left [CompleteSpace E] (hm : m ≤ mΩ) {f : Ω → F} {g k : Ω → E}
+theorem IsCondExp.bilin_left (hm : m ≤ mΩ) {f : Ω → F} {g k : Ω → E}
     (h : IsCondExp m μ g k) (hf : AEStronglyMeasurable[m] f μ)
     (hfg : Integrable (fun ω ↦ B (f ω) (g ω)) μ) (hg : Integrable g μ) :
     IsCondExp m μ (fun ω ↦ B (f ω) (g ω)) (fun ω ↦ B (f ω) (k ω)) := by
@@ -219,7 +222,7 @@ theorem IsCondExp.bilin_left [CompleteSpace E] (hm : m ≤ mΩ) {f : Ω → F} {
 integrable function `f` given `m`, `g` is almost everywhere `m`-strongly measurable and
 `B f g` is integrable, then `B k g` is a conditional expectation of `B f g`. No assumption is made
 on the measure. -/
-theorem IsCondExp.bilin_right [CompleteSpace F] (hm : m ≤ mΩ) {f k : Ω → F} {g : Ω → E}
+theorem IsCondExp.bilin_right (hm : m ≤ mΩ) {f k : Ω → F} {g : Ω → E}
     (h : IsCondExp m μ f k) (hg : AEStronglyMeasurable[m] g μ)
     (hfg : Integrable (fun ω ↦ B (f ω) (g ω)) μ) (hf : Integrable f μ) :
     IsCondExp m μ (fun ω ↦ B (f ω) (g ω)) (fun ω ↦ B (k ω) (g ω)) :=
@@ -265,7 +268,7 @@ applying `B` to `f` and to the class `μ[g | m]`, for an almost everywhere `m`-s
 
 /-- **Pull-out property** of the conditional expectation as an almost everywhere class:
 `μ[B f g | m] = B f μ[g | m]`, where `B` acts on the classes of `f` and `μ[g | m]`. -/
-theorem condExp_bilin_left [CompleteSpace E] (hm : m ≤ mΩ) {f : Ω → F} {g : Ω → E}
+theorem condExp_bilin_left (hm : m ≤ mΩ) {f : Ω → F} {g : Ω → E}
     (hf : AEStronglyMeasurable[m] f μ) (hfg : Integrable (fun ω ↦ B (f ω) (g ω)) μ)
     (hg : Integrable g μ) (h : HasUniqueCondExp m μ g)
     (h' : HasUniqueCondExp m μ (fun ω ↦ B (f ω) (g ω))) :
@@ -276,7 +279,7 @@ theorem condExp_bilin_left [CompleteSpace E] (hm : m ≤ mΩ) {f : Ω → F} {g 
 
 /-- **Pull-out property** of the conditional expectation as an almost everywhere class:
 `μ[B f g | m] = B μ[f | m] g`, where `B` acts on the classes of `μ[f | m]` and `g`. -/
-theorem condExp_bilin_right [CompleteSpace F] (hm : m ≤ mΩ) {f : Ω → F} {g : Ω → E}
+theorem condExp_bilin_right (hm : m ≤ mΩ) {f : Ω → F} {g : Ω → E}
     (hg : AEStronglyMeasurable[m] g μ) (hfg : Integrable (fun ω ↦ B (f ω) (g ω)) μ)
     (hf : Integrable f μ) (h : HasUniqueCondExp m μ f)
     (h' : HasUniqueCondExp m μ (fun ω ↦ B (f ω) (g ω))) :

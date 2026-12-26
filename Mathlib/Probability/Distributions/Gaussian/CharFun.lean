@@ -8,7 +8,7 @@ module
 public import Mathlib.Probability.Distributions.Gaussian.Basic
 public import Mathlib.Probability.Moments.CovarianceBilin
 
-import Mathlib.Probability.Distributions.Gaussian.Fernique
+public import Mathlib.Probability.Distributions.Gaussian.Fernique
 public import Mathlib.Analysis.CStarAlgebra.Classes
 
 /-!
@@ -40,7 +40,6 @@ Gaussian measure, characteristic function
 
 public section
 
-
 open Complex MeasureTheory ContinuousLinearMap
 
 open scoped Matrix NNReal Real RealInnerProductSpace ProbabilityTheory
@@ -55,10 +54,9 @@ section NormedSpace
 variable [NormedSpace ℝ E]
 
 lemma IsGaussian.charFunDual_eq' [IsGaussian μ] (L : StrongDual ℝ E) :
-    charFunDual μ L = exp ((L (∫ x, x ∂μ)) * I - covarianceBilinDual μ L L / 2) := by
-  rw [IsGaussian.charFunDual_eq, covarianceBilinDual_self_eq_variance, L.integral_comp_id_comm]
-  · exact IsGaussian.integrable_id
-  · exact IsGaussian.memLp_two_id
+    charFunDual μ L = exp ((L (integral μ id IsGaussian.integrable_id.bochnerIntegralExists)) *
+      I - covarianceBilinDual μ (IsGaussian.varianceExists_dual μ) L L / 2) := by
+  rw [IsGaussian.charFunDual_eq, covarianceBilinDual_self_eq_variance, IsGaussian.integral_dual]
 
 /-- The measure `μ` is Gaussian if and only if there
 exist `m : E` and `f : StrongDual ℝ E →L[ℝ] StrongDual ℝ E →L[ℝ] ℝ`
@@ -67,8 +65,9 @@ lemma isGaussian_iff_gaussian_charFunDual [IsFiniteMeasure μ] :
     IsGaussian μ ↔
     ∃ (m : E) (f : StrongDual ℝ E →L[ℝ] StrongDual ℝ E →L[ℝ] ℝ),
       f.toBilinForm.IsPosSemidef ∧ ∀ L, charFunDual μ L = exp (L m * I - f L L / 2) := by
-  refine ⟨fun h ↦ ⟨∫ x, x ∂μ, covarianceBilinDual μ, isPosSemidef_covarianceBilinDual,
-    h.charFunDual_eq'⟩,
+  refine ⟨fun h ↦ ⟨integral μ id IsGaussian.integrable_id.bochnerIntegralExists,
+    covarianceBilinDual μ (IsGaussian.varianceExists_dual μ),
+    isPosSemidef_covarianceBilinDual _, h.charFunDual_eq'⟩,
     fun ⟨m, f, hf, h⟩ ↦ isGaussian_of_map_eq_gaussianReal fun L ↦ ⟨L m, (f L L).toNNReal, ?_⟩⟩
   apply Measure.ext_of_charFun
   ext t
@@ -83,12 +82,16 @@ lemma isGaussian_iff_gaussian_charFunDual [IsFiniteMeasure μ] :
 lemma gaussian_charFunDual_congr [IsFiniteMeasure μ] {m : E}
     {f : StrongDual ℝ E →L[ℝ] StrongDual ℝ E →L[ℝ] ℝ}
     (hf : f.toBilinForm.IsPosSemidef) (h : ∀ L, charFunDual μ L = exp (L m * I - f L L / 2)) :
-    m = ∫ x, x ∂μ ∧ f = covarianceBilinDual μ := by
+    have := isGaussian_iff_gaussian_charFunDual.2 ⟨m, f, hf, h⟩
+    m = integral μ id IsGaussian.integrable_id.bochnerIntegralExists ∧
+      f = covarianceBilinDual μ (IsGaussian.varianceExists_dual μ) := by
   have h' := isGaussian_iff_gaussian_charFunDual.2 ⟨m, f, hf, h⟩
   simp_rw [h'.charFunDual_eq', Complex.exp_eq_exp_iff_exists_int] at h
   choose n hn using h
-  have h L : (n L : ℂ) = (L (∫ x, x ∂μ) * I - covarianceBilinDual μ L L / 2 -
-      L m * I + f L L / 2) / (2 * π * I) := by
+  have h L : (n L : ℂ) =
+      (L (integral μ id IsGaussian.integrable_id.bochnerIntegralExists) * I -
+        covarianceBilinDual μ (IsGaussian.varianceExists_dual μ) L L / 2 -
+        L m * I + f L L / 2) / (2 * π * I) := by
     apply eq_div_iff.2
     rw [hn L]
     ring
@@ -108,13 +111,17 @@ lemma gaussian_charFunDual_congr [IsFiniteMeasure μ] {m : E}
   · rw [SeparatingDual.eq_iff_forall_dual_eq (R := ℝ)]
     simp [hn]
   · rw [← toBilinForm_inj]
-    apply LinearMap.BilinForm.ext_of_isSymm hf.isSymm isPosSemidef_covarianceBilinDual.isSymm
+    apply LinearMap.BilinForm.ext_of_isSymm hf.isSymm
+      (isPosSemidef_covarianceBilinDual (IsGaussian.varianceExists_dual μ)).isSymm
     intro x
-    simp [covarianceBilinDual_self_eq_variance IsGaussian.memLp_two_id, (hn x).1.symm]
+    exact (hn x).1.symm
 
 /-- Two Gaussian measures are equal if they have same mean and same covariance. -/
 protected lemma IsGaussian.ext_covarianceBilinDual {ν : Measure E} [IsGaussian μ] [IsGaussian ν]
-    (hm : ∫ x, x ∂μ = ∫ x, x ∂ν) (hv : covarianceBilinDual μ = covarianceBilinDual ν) : μ = ν := by
+    (hm : integral μ id IsGaussian.integrable_id.bochnerIntegralExists =
+      integral ν id IsGaussian.integrable_id.bochnerIntegralExists)
+    (hv : covarianceBilinDual μ (IsGaussian.varianceExists_dual μ) =
+      covarianceBilinDual ν (IsGaussian.varianceExists_dual ν)) : μ = ν := by
   apply Measure.ext_of_charFunDual
   ext L
   simp_rw [IsGaussian.charFunDual_eq', hm, hv]
@@ -122,8 +129,11 @@ protected lemma IsGaussian.ext_covarianceBilinDual {ν : Measure E} [IsGaussian 
 /-- Two Gaussian measures are equal if and only if they have same mean and same covariance. -/
 protected lemma IsGaussian.ext_iff_covarianceBilinDual {ν : Measure E} [IsGaussian μ]
     [IsGaussian ν] :
-    μ = ν ↔ ∫ x, x ∂μ = ∫ x, x ∂ν ∧ covarianceBilinDual μ = covarianceBilinDual ν where
-  mp h := by simp [h]
+    μ = ν ↔ integral μ id IsGaussian.integrable_id.bochnerIntegralExists =
+      integral ν id IsGaussian.integrable_id.bochnerIntegralExists ∧
+        covarianceBilinDual μ (IsGaussian.varianceExists_dual μ) =
+          covarianceBilinDual ν (IsGaussian.varianceExists_dual ν) where
+  mp h := by subst ν; exact ⟨rfl, rfl⟩
   mpr h := IsGaussian.ext_covarianceBilinDual h.1 h.2
 
 end NormedSpace
@@ -133,10 +143,10 @@ section InnerProductSpace
 variable [InnerProductSpace ℝ E]
 
 lemma IsGaussian.charFun_eq' [IsGaussian μ] (t : E) :
-    charFun μ t = exp (⟪t, ∫ x, x ∂μ⟫ * I - covarianceBilin μ t t / 2) := by
-  rw [IsGaussian.charFun_eq, covarianceBilin_self, integral_inner]
-  · exact IsGaussian.integrable_id
-  · exact IsGaussian.memLp_two_id
+    charFun μ t = exp (⟪t, integral μ id IsGaussian.integrable_id.bochnerIntegralExists⟫ * I -
+      covarianceBilin μ (IsGaussian.varianceExists_dual μ) t t / 2) := by
+  rw [charFun_eq_charFunDual_toDualMap]
+  exact IsGaussian.charFunDual_eq' _
 
 /-- The measure `μ` is Gaussian if and only if there
 exist `m : E` and `f : E →L[ℝ]  E →L[ℝ] ℝ`
@@ -163,7 +173,10 @@ lemma isGaussian_iff_gaussian_charFun [IsFiniteMeasure μ] :
 then the parameters have to be the expectation and the covariance bilinear form. -/
 lemma gaussian_charFun_congr [IsFiniteMeasure μ] (m : E) (f : E →L[ℝ] E →L[ℝ] ℝ)
     (hf : f.toBilinForm.IsPosSemidef) (h : ∀ t, charFun μ t = exp (⟪t, m⟫ * I - f t t / 2)) :
-    m = ∫ x, x ∂μ ∧ f = covarianceBilin μ := by
+    have := isGaussian_iff_gaussian_charFun.2 ⟨m, f, hf, h⟩
+    m = integral μ id IsGaussian.integrable_id.bochnerIntegralExists ∧
+      f = covarianceBilin μ (IsGaussian.varianceExists_dual μ) := by
+  have := isGaussian_iff_gaussian_charFun.2 ⟨m, f, hf, h⟩
   let g : StrongDual ℝ E →L[ℝ] StrongDual ℝ E →L[ℝ] ℝ :=
     f.bilinearComp (InnerProductSpace.toDual ℝ E).symm.toLinearIsometry.toContinuousLinearMap
       (InnerProductSpace.toDual ℝ E).symm.toLinearIsometry.toContinuousLinearMap
@@ -180,7 +193,10 @@ lemma gaussian_charFun_congr [IsFiniteMeasure μ] (m : E) (f : E →L[ℝ] E →
 /-- Two Gaussian measures are equal if they have same mean and same covariance. This is
 `IsGaussian.ext_covarianceBilinDual` specialized to Hilbert spaces. -/
 protected lemma IsGaussian.ext {ν : Measure E} [IsGaussian μ] [IsGaussian ν]
-    (hm : ∫ x, x ∂μ = ∫ x, x ∂ν) (hv : covarianceBilin μ = covarianceBilin ν) : μ = ν := by
+    (hm : integral μ id IsGaussian.integrable_id.bochnerIntegralExists =
+      integral ν id IsGaussian.integrable_id.bochnerIntegralExists)
+    (hv : covarianceBilin μ (IsGaussian.varianceExists_dual μ) =
+      covarianceBilin ν (IsGaussian.varianceExists_dual ν)) : μ = ν := by
   apply Measure.ext_of_charFun
   ext t
   simp_rw [IsGaussian.charFun_eq', hm, hv]
@@ -188,8 +204,11 @@ protected lemma IsGaussian.ext {ν : Measure E} [IsGaussian μ] [IsGaussian ν]
 /-- Two Gaussian measures are equal if and only if they have same mean and same covariance. This is
 `IsGaussian.ext_iff_covarianceBilinDual` specialized to Hilbert spaces. -/
 protected lemma IsGaussian.ext_iff {ν : Measure E} [IsGaussian μ] [IsGaussian ν] :
-    μ = ν ↔ ∫ x, x ∂μ = ∫ x, x ∂ν ∧ covarianceBilin μ = covarianceBilin ν where
-  mp h := by simp [h]
+    μ = ν ↔ integral μ id IsGaussian.integrable_id.bochnerIntegralExists =
+      integral ν id IsGaussian.integrable_id.bochnerIntegralExists ∧
+        covarianceBilin μ (IsGaussian.varianceExists_dual μ) =
+          covarianceBilin ν (IsGaussian.varianceExists_dual ν) where
+  mp h := by subst ν; exact ⟨rfl, rfl⟩
   mpr h := IsGaussian.ext h.1 h.2
 
 end InnerProductSpace

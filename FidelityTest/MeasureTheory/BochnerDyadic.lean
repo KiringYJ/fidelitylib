@@ -3,9 +3,8 @@ Copyright (c) 2026 Yi-Jing Tseng. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Yi-Jing Tseng
 -/
-import Mathlib.Analysis.Normed.Lp.lpSpace
-import Mathlib.MeasureTheory.Integral.Bochner.Dyadic
-import Mathlib.MeasureTheory.Integral.Bochner.FiniteEvent
+import FidelityTest.MeasureTheory.DyadicBasis
+import Mathlib.MeasureTheory.Integral.Bochner.EvaluateMeasure
 
 /-!
 The dyadic average of the unit vectors of `c₀₀` has every coordinate nonzero.
@@ -15,20 +14,7 @@ The target inherits the ℓ¹ norm, so each coordinate projection is continuous.
 noncomputable section
 
 open MeasureTheory Set UniformSpace
-open scoped lp
-
-private def finiteSequences : Submodule ℝ ℓ¹(ℕ, ℝ) where
-  carrier := {x | Memℓp (⇑x) 0}
-  zero_mem' := zero_memℓp
-  add_mem' := fun hx hy ↦ Memℓp.add hx hy
-  smul_mem' := fun c _ hx ↦ Memℓp.const_smul hx c
-
-private def basisVector (n : ℕ) : finiteSequences :=
-  ⟨lp.single 1 n (1 : ℝ), lp.memℓp (lp.single (E := fun _ : ℕ ↦ ℝ) 0 n 1)⟩
-
-private lemma norm_basisVector (n : ℕ) : ‖basisVector n‖ = 1 := by
-  change ‖lp.single (E := fun _ : ℕ ↦ ℝ) 1 n 1‖ = 1
-  rw [lp.norm_single zero_lt_one, norm_one]
+open FidelityTest.DyadicBasis
 
 variable {μ : Measure ℕ} [IsProbabilityMeasure μ]
 
@@ -40,28 +26,7 @@ private lemma no_basis_average (hμ : ∀ n : ℕ, μ.real {n} = (1 / 2 : ℝ) ^
   rintro ⟨v, hv⟩
   have hb : Bornology.IsBounded (range basisVector) :=
     isBounded_iff_forall_norm_le.mpr ⟨1, forall_mem_range.mpr fun n ↦ (norm_basisVector n).le⟩
-  have hs := (hasBochnerIntegral_dyadic_iff hμ hb).mp hv
-  have hfinite : Set.Finite {n | v.val n ≠ 0} := memℓp_zero_iff.mp v.property
-  obtain ⟨k, hk⟩ := hfinite.exists_notMem
-  let πk := (lp.evalCLM ℝ (fun _ : ℕ ↦ ℝ) 1 k).comp finiteSequences.subtypeL
-  have he (n : ℕ) : πk (basisVector n) = if n = k then 1 else 0 := by
-    change lp.single (E := fun _ : ℕ ↦ ℝ) 1 n 1 k = _
-    by_cases hn : n = k
-    · subst n
-      rw [lp.single_apply_self, ite_eq_left rfl]
-    · rw [lp.single_apply_ne _ _ _ (Ne.symm hn), ite_eq_right hn]
-  have hcoord : πk v = (1 / 2 : ℝ) ^ (k + 1) := by
-    apply (hs.mapL πk).unique
-    refine (hasSum_ite_eq k _).congr_fun fun n ↦ ?_
-    simp only [map_smul, he, smul_eq_mul]
-    by_cases h : n = k
-    · subst n
-      simp
-    · simp [h]
-  apply hk
-  change πk v ≠ 0
-  rw [hcoord]
-  positivity
+  exact not_summable_basisVector ((hasBochnerIntegral_dyadic_iff hμ hb).mp hv).summable
 
 -- Even the canonical linear isometry fails to reflect existence.
 example : ∃ μ : Measure ℕ, IsProbabilityMeasure μ ∧ Integrable basisVector μ ∧
@@ -90,7 +55,7 @@ example : basisVector 0 ≠ 0 ∧ HasBochnerIntegral (fun _ : ℕ ↦ basisVecto
   ⟨norm_pos_iff.mp (by rw [norm_basisVector]; exact zero_lt_one), constant_average _⟩
 
 -- The mass at zero equals the remaining mass, so cancellation gives a genuine zero integral.
-example (hμ : ∀ n : ℕ, μ.real {n} = (1 / 2 : ℝ) ^ (n + 1)) :
+private lemma cancellation (hμ : ∀ n : ℕ, μ.real {n} = (1 / 2 : ℝ) ^ (n + 1)) :
     HasBochnerIntegral (fun n : ℕ ↦ if n = 0 then basisVector 0 else -basisVector 0) 0 μ := by
   let v := basisVector 0
   let A : μ.FiniteEvent := .ofSet {0} (.singleton 0) (measure_ne_top _ _)
@@ -100,5 +65,37 @@ example (hμ : ∀ n : ℕ, μ.real {n} = (1 / 2 : ℝ) ^ (n + 1)) :
   rw [sub_self] at hzero
   refine hzero.congr (ae_of_all _ fun n ↦ ?_)
   by_cases hn : n = 0 <;> simp [hn, two_smul, v]
+
+-- The same integrand fails on the dyadic probability space but succeeds for a point mass.
+example (hμ : ∀ n : ℕ, μ.real {n} = (1 / 2 : ℝ) ^ (n + 1)) :
+    letI : MeasureSpace ℕ := { volume := μ }
+    ¬BochnerIntegralExists basisVector volume ∧
+      (∃ h : BochnerIntegralExists basisVector (Measure.dirac 0),
+        integral (Measure.dirac 0) basisVector h = basisVector 0) ∧
+      (∫ _ : ℕ, basisVector 0) = basisVector 0 ∧
+      (∫ _ : ℕ, basisVector 0 ∂μ) = basisVector 0 := by
+  let _ : MeasureSpace ℕ := { volume := μ }
+  have h := constant_average (μ := μ) (basisVector 0)
+  have hd := HasBochnerIntegral.dirac' 0 (show StronglyMeasurable basisVector from .of_discrete)
+  exact ⟨no_basis_average hμ, ⟨hd.bochnerIntegralExists, hd.integral_eq⟩,
+    h.integral_eq, h.integral_eq⟩
+
+example (hμ : ∀ n : ℕ, μ.real {n} = (1 / 2 : ℝ) ^ (n + 1)) :
+    letI : MeasureSpace ℕ := { volume := μ }
+    let f := fun n : ℕ ↦ if n = 0 then basisVector 0 else -basisVector 0
+    let h : BochnerIntegralExists f μ := (cancellation hμ).bochnerIntegralExists
+    (∫ n : ℕ, f n) = 0 ∧ (∫ n, f n ∂μ) = 0 := by
+  exact ⟨(cancellation hμ).integral_eq, (cancellation hμ).integral_eq⟩
+
+/-- error: expected a proof of BochnerIntegralExists for this function and measure -/
+#guard_msgs (substring := true) in
+example (ν : Measure ℕ) (hi : Integrable basisVector ν) : finiteSequences :=
+  letI : MeasureSpace ℕ := { volume := ν }
+  ∫ n : ℕ, basisVector n
+
+/-- error: expected a proof of BochnerIntegralExists for this function and measure -/
+#guard_msgs (substring := true) in
+example (ν : Measure ℕ) (hi : Integrable basisVector ν) : finiteSequences :=
+  ∫ n, basisVector n ∂ν
 
 end

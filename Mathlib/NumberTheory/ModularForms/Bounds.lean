@@ -38,6 +38,7 @@ public section
 open Filter Asymptotics Matrix.SpecialLinearGroup Matrix.GeneralLinearGroup
 
 open UpperHalfPlane hiding I
+open MeasureTheory
 
 open scoped Matrix Modular MatrixGroups ComplexConjugate ModularForm Manifold Topology Real
 
@@ -245,13 +246,19 @@ lemma CuspFormClass.exists_bound {k : ℤ} {Γ : Subgroup (GL (Fin 2) ℝ)} [Γ.
   simpa only [petersson, norm_mul, Complex.norm_conj, norm_zpow, Complex.norm_real,
     Real.norm_of_nonneg τ.im_pos.le, pow_two] using hC
 
+lemma UpperHalfPlane.continuous_horizontal {f : ℍ → ℂ} (hf : MDiff f)
+    {y : ℝ} (hy : 0 < y) :
+    Continuous (fun x : ℝ ↦ f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩) := by
+  fun_prop
+
 /-- The `n`-th `q`-expansion coefficient is an exponentially rescaled Fourier coefficient of the
 restriction of the function to a horizontal line. -/
 lemma UpperHalfPlane.qExpansion_coeff_eq_exp_mul_fourierCoeffOn {f : ℍ → ℂ} {h : ℝ} (hh : 0 < h)
     (hfper : Function.Periodic (f ∘ ofComplex) h) (hfhol : MDiff f)
     (hfbdd : IsBoundedAtImInfty f) {y : ℝ} (hy : 0 < y) (n : ℕ) :
     (qExpansion h f hh.ne').coeff n = Real.exp (2 * π * n * y / h) *
-      fourierCoeffOn hh (fun x : ℝ ↦ f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩) n := by
+      fourierCoeffOn hh (fun x : ℝ ↦ f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩) n
+        (((continuous_horizontal hfhol hy).intervalIntegrable 0 h).fourierCoeffOnExists hh n) := by
   let : Fact (0 < h - 0) := ⟨by simpa only [sub_zero] using hh⟩
   have hq (u : ℝ) :
       Checked.div 1 (Function.Periodic.qParam h (u + y * UpperHalfPlane.I) hh.ne' ^ n)
@@ -266,10 +273,23 @@ lemma UpperHalfPlane.qExpansion_coeff_eq_exp_mul_fourierCoeffOn {f : ℍ → ℂ
     ring_nf
     simp only [Complex.I_sq]
     ring
-  rw [qExpansion_coeff_eq_intervalIntegral hh hfper hfhol hfbdd n hy, fourierCoeffOn_eq_integral]
-  simp only [sub_zero]
-  simp_rw [hq, mul_assoc, intervalIntegral.integral_const_mul]
-  simp [mul_left_comm, smul_eq_mul, Complex.real_smul, Complex.ofReal_div, Complex.ofReal_inv]
+  let g (x : ℝ) := f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩
+  let c : ℂ := Real.exp (2 * π * n * y / h)
+  have hg : FourierCoeffOnExists hh g n :=
+    ((continuous_horizontal hfhol hy).intervalIntegrable 0 h).fourierCoeffOnExists hh n
+  have hi : HasIntervalIntegral
+      (fun u ↦ Checked.div 1 (Function.Periodic.qParam h (u + y * UpperHalfPlane.I) hh.ne' ^ n)
+        ((Function.Periodic.qParam_ne_zero (u + y * UpperHalfPlane.I) hh.ne').isUnit.pow n) * g u)
+      (c * intervalIntegral _ _ _ _ hg) volume 0 h := by
+    refine ((hasIntervalIntegral_intervalIntegral hg).smul c).congr_ae
+      (.of_forall fun u ↦ ?_)
+    simp only [fourierOnIntegrand, hq, smul_eq_mul, mul_assoc, c]
+  rw [qExpansion_coeff_eq_intervalIntegral hh hfper hfhol hfbdd n hy, hi.intervalIntegral_eq,
+    fourierCoeffOn]
+  have he : (((1 / (h - 0) : ℝ) : ℂ)) =
+      Checked.div 1 (h : ℂ) (Complex.ofReal_ne_zero.mpr hh.ne').isUnit := by
+    simp [Complex.ofReal_inv]
+  rw [Complex.real_smul, he, mul_left_comm]
 
 /-- The negative-index Fourier coefficients of the restriction of `f` to a horizontal line vanish:
 up to a constant, the `-(n + 1)`-th coefficient is the constant term of the `q`-expansion of
@@ -278,7 +298,9 @@ lemma UpperHalfPlane.fourierCoeffOn_neg_eq_zero {f : ℍ → ℂ} {h : ℝ} (hh 
     (hfper : Function.Periodic (f ∘ ofComplex) h) (hfhol : MDiff f)
     (hfbdd : IsBoundedAtImInfty f) {y : ℝ} (hy : 0 < y) (n : ℕ) :
     fourierCoeffOn hh (fun x : ℝ ↦ f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩)
-      (-(n + 1 : ℕ) : ℤ) = 0 := by
+      (-(n + 1 : ℕ) : ℤ)
+      (((continuous_horizontal hfhol hy).intervalIntegrable 0 h).fourierCoeffOnExists hh _) =
+        0 := by
   let : Fact (0 < h - 0) := ⟨by simpa only [sub_zero] using hh⟩
   have hunit : IsUnit (h : ℂ) := (Complex.ofReal_ne_zero.mpr hh.ne').isUnit
   -- Up to a constant, this is the constant term of the `q`-expansion of `g = 𝕢 ^ (n + 1) * f`,
@@ -308,11 +330,10 @@ lemma UpperHalfPlane.fourierCoeffOn_neg_eq_zero {f : ℍ → ℂ} {h : ℝ} (hh 
   have h0 : (qExpansion h g hh.ne').coeff 0 = 0 := by
     rw [qExpansion_coeff_zero hh (analyticAt_cuspFunction_zero hh hgper hghol
       hgzero.isBoundedAtImInfty) hgper, hgzero.valueAtInfty_eq_zero]
-  have hint : ∫ u in 0..h, g ⟨u + y * UpperHalfPlane.I, by simpa using hy⟩ = 0 := by
-    have hcoeff :=
-      qExpansion_coeff_eq_intervalIntegral hh hgper hghol hgzero.isBoundedAtImInfty 0 hy
-    simp only [h0, pow_zero, div_one₀, one_mul] at hcoeff
-    exact (mul_eq_zero.mp hcoeff.symm).resolve_left (isUnit_one.div₀ hunit).ne_zero
+  have hint : HasIntervalIntegral
+      (fun u ↦ g ⟨u + y * UpperHalfPlane.I, by simpa using hy⟩) 0 volume 0 h := by
+    simpa only [h0, pow_zero, div_one₀, one_mul, mul_zero] using!
+      hasIntervalIntegral_qExpansion hh hgper hghol hgzero.isBoundedAtImInfty 0 hy
   have key (u : ℝ) : fourier (-(-(n + 1 : ℕ) : ℤ)) (u : AddCircle (h - 0)) •
       f ⟨u + y * UpperHalfPlane.I, by simpa using hy⟩ =
         Real.exp (2 * π * (n + 1) * y / h) * g ⟨u + y * UpperHalfPlane.I, by simpa using hy⟩ := by
@@ -324,8 +345,13 @@ lemma UpperHalfPlane.fourierCoeffOn_neg_eq_zero {f : ℍ → ℂ} {h : ℝ} (hh 
     ring_nf
     simp only [Complex.I_sq]
     ring
-  rw [fourierCoeffOn_eq_integral]
-  simp only [key, intervalIntegral.integral_const_mul, hint, mul_zero, smul_zero]
+  have hi : HasIntervalIntegral
+      (fourierOnIntegrand hh (fun x : ℝ ↦ f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩)
+        (-(n + 1 : ℕ) : ℤ)) 0 volume 0 h := by
+    have h' := hint.smul (Real.exp (2 * π * (n + 1) * y / h) : ℂ)
+    rw [smul_zero] at h'
+    exact h'.congr_ae (.of_forall fun u ↦ (key u).symm)
+  rw [fourierCoeffOn, hi.intervalIntegral_eq, smul_zero]
 
 /-- **Parseval's identity** for the `q`-expansion: the sum of the squared norms of the
 `q`-expansion coefficients, weighted by `exp (-4 * π * n * y / h)`, is the mean square of `f`
@@ -334,7 +360,10 @@ lemma UpperHalfPlane.hasSum_norm_sq_qExpansion_coeff_mul_exp {f : ℍ → ℂ} {
     (hfper : Function.Periodic (f ∘ ofComplex) h) (hfhol : MDiff f)
     (hfbdd : IsBoundedAtImInfty f) {y : ℝ} (hy : 0 < y) :
     HasSum (fun n : ℕ ↦ ‖(qExpansion h f hh.ne').coeff n‖ ^ 2 * Real.exp (-(4 * π * n * y / h)))
-      (h⁻¹ * ∫ x in 0..h, ‖f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩‖ ^ 2) := by
+      (h⁻¹ * intervalIntegral
+        (fun x ↦ ‖f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩‖ ^ 2) 0 h volume
+        (((continuous_horizontal hfhol hy).norm.pow 2).intervalIntegrable 0 h
+          |>.intervalIntegralExists)) := by
   let g : ℝ → ℂ := fun x ↦ f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩
   have hg : Continuous g := by fun_prop
   -- Parseval over `ℤ`, regrouped as a sum over `ℕ` of the terms `n` and `-(n + 1)`.
@@ -366,8 +395,10 @@ lemma UpperHalfPlane.sum_range_norm_sq_qExpansion_coeff_mul_exp_le {f : ℍ → 
     (hfbdd : IsBoundedAtImInfty f) {y : ℝ} (hy : 0 < y) (M : ℕ) :
     ∑ n ∈ Finset.range M,
         ‖(qExpansion h f hh.ne').coeff n‖ ^ 2 * Real.exp (-(4 * π * n * y / h)) ≤
-      h⁻¹ * ∫ x in 0..h,
-        ‖f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩‖ ^ 2 :=
+      h⁻¹ * intervalIntegral
+        (fun x ↦ ‖f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩‖ ^ 2) 0 h volume
+        (((continuous_horizontal hfhol hy).norm.pow 2).intervalIntegrable 0 h
+          |>.intervalIntegralExists) :=
   sum_le_hasSum _ (fun _ _ ↦ by positivity)
     (hasSum_norm_sq_qExpansion_coeff_mul_exp hh hfper hfhol hfbdd hy)
 
@@ -379,8 +410,10 @@ lemma UpperHalfPlane.sum_range_norm_sq_qExpansion_coeff_le {f : ℍ → ℂ} {h 
     (hfper : Function.Periodic (f ∘ ofComplex) h) (hfhol : MDiff f)
     (hfbdd : IsBoundedAtImInfty f) {y : ℝ} (hy : 0 < y) (M : ℕ) :
     ∑ n ∈ Finset.range M, ‖(qExpansion h f hh.ne').coeff n‖ ^ 2 ≤
-      Real.exp (4 * π * M * y / h) * (h⁻¹ * ∫ x in 0..h,
-          ‖f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩‖ ^ 2) := by
+      Real.exp (4 * π * M * y / h) * (h⁻¹ * intervalIntegral
+        (fun x ↦ ‖f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩‖ ^ 2) 0 h volume
+        (((continuous_horizontal hfhol hy).norm.pow 2).intervalIntegrable 0 h
+          |>.intervalIntegralExists)) := by
   rw [← mul_inv_le_iff₀' (Real.exp_pos _), ← Real.exp_neg, Finset.sum_mul]
   grw [← sum_range_norm_sq_qExpansion_coeff_mul_exp_le hh hfper hfhol hfbdd hy M]
   -- reduce to term-wise inequality
@@ -423,7 +456,11 @@ lemma CuspFormClass.exists_sum_range_norm_sq_qExpansion_coeff_le_of_mem_strictPe
       ‖f τ‖ ^ 2 = (‖f τ‖ ^ 2 * y ^ k) * (M : ℝ) ^ k := by rw [mul_assoc, hyMk, mul_one]
       _ ≤ B ^ 2 * (M : ℝ) ^ k := mul_le_mul_of_nonneg_right hCy (pow_nonneg hM₀.le _)
   -- Integrating this over a period gives a bound for the integral of `‖f‖ ^ 2`
-  have hint₀ : ∫ x in 0..h, ‖f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩‖ ^ 2 ≤
+  have hfhol := ModularFormClass.holo f
+  have hint₀ : intervalIntegral
+        (fun x ↦ ‖f ⟨x + y * UpperHalfPlane.I, by simpa using hy⟩‖ ^ 2) 0 h volume
+        (((continuous_horizontal hfhol hy).norm.pow 2).intervalIntegrable 0 h
+          |>.intervalIntegralExists) ≤
       ∫ x in 0..h, B ^ 2 * (M : ℝ) ^ k :=
     intervalIntegral.integral_mono_on hh.le (Continuous.intervalIntegrable (by fun_prop) 0 h)
       intervalIntegrable_const fun x _ ↦ key _ (by simp)
@@ -520,12 +557,20 @@ lemma qExpansion_coeff_isBigO_of_norm_isBigO {k : ℤ} {Γ : Subgroup (GL (Fin 2
   have hz_im (x : ℝ) : (z x).im = t := by simp [z]
   let τ (x : ℝ) : ℍ := ⟨z x, (hz_im x).symm ▸ ht⟩
   have him (x : ℝ) : (τ x).im = t := hz_im x
-  rw [ModularFormClass.qExpansion_coeff_eq_intervalIntegral (t := t) f hh hΓ _ ht,
-    ← intervalIntegral.integral_const_mul]
-  refine intervalIntegral.norm_integral_le_integral_norm (by positivity) |>.trans ?_
   let q (x : ℝ) : ℂ := Function.Periodic.qParam h (z x) hh.ne'
   have hq (x : ℝ) : IsUnit (q x ^ (n : ℕ)) :=
     (Function.Periodic.qParam_ne_zero (z x) hh.ne').isUnit.pow n
+  have hfi : IntervalIntegrable
+      (fun x ↦ Checked.div 1 (q x ^ (n : ℕ)) (hq x) * f (τ x)) volume 0 h := by
+    have hz_cont : Continuous z := by unfold z; fun_prop
+    have hτ_cont : Continuous τ := hz_cont.upperHalfPlaneMk _
+    have hq_cont : Continuous q := (Function.Periodic.continuous_qParam hh.ne').comp hz_cont
+    exact ((continuous_const.div₀ (h₀ := hq) (hq_cont.pow _)).mul
+      ((holo f).continuous.comp hτ_cont)).intervalIntegrable ..
+  rw [ModularFormClass.qExpansion_coeff_eq_intervalIntegral (t := t) f hh hΓ _ ht,
+    ← intervalIntegral.integral_const_mul _ _ hfi.intervalIntegralExists]
+  refine (intervalIntegral.norm_integral_le_integral_norm hh.le
+    (hfi.const_mul _).intervalIntegralExists).trans ?_
   let F (x : ℝ) : ℝ :=
     ‖1 / (h : ℂ) * (Checked.div 1 (q x ^ (n : ℕ)) (hq x) * f (τ x))‖
   have hne : ‖(n : ℝ) ^ e‖ = n ^ e := Real.norm_of_nonneg (by positivity)
@@ -550,11 +595,7 @@ lemma qExpansion_coeff_isBigO_of_norm_isBigO {k : ℤ} {Γ : Subgroup (GL (Fin 2
     simp only [Complex.norm_div, norm_one, hq_norm, mul_assoc]
     gcongr
   refine (intervalIntegral.integral_mono (by positivity) ?_ ?_ this).trans (le_of_eq ?_)
-  · have hz_cont : Continuous z := by unfold z; fun_prop
-    have hτ_cont : Continuous τ := hz_cont.upperHalfPlaneMk _
-    have hq_cont : Continuous q := (Function.Periodic.continuous_qParam hh.ne').comp hz_cont
-    exact (continuous_const.mul ((continuous_const.div₀ (h₀ := hq) (hq_cont.pow _)).mul
-      ((holo f).continuous.comp hτ_cont))).norm.intervalIntegrable ..
+  · exact (hfi.const_mul _).norm
   · exact continuous_const.intervalIntegrable ..
   · simp [field, intervalIntegral.integral_const, hne]
 

@@ -58,7 +58,7 @@ lemma IsGaussian.hasGaussianLaw_id {μ : Measure E} [IsGaussian μ] : HasGaussia
   isGaussian_map := by rwa [Measure.map_id]
 
 lemma HasGaussianLaw.isProbabilityMeasure (hX : HasGaussianLaw X P) : IsProbabilityMeasure P :=
-    haveI := hX.isGaussian_map
+    have := hX.isGaussian_map
     P.isProbabilityMeasure_of_map hX.aemeasurable
 
 variable {mE} in
@@ -77,11 +77,21 @@ lemma HasGaussianLaw.map_of_measurable {F : Type*} [TopologicalSpace F] [AddComm
     rw [← Measure.map_map hX.aemeasurable (by fun_prop)]
     exact isGaussian_map_of_measurable hL
 
+lemma HasGaussianLaw.varianceExists {X : Ω → ℝ} (h : HasGaussianLaw X P) :
+    VarianceExists X P := by
+  have := h.isGaussian_map
+  exact (hasLaw_map h.aemeasurable).varianceExists
+    (IsGaussian.varianceExists_dual _ (.id ℝ ℝ))
+
 lemma HasGaussianLaw.map_eq_gaussianReal {X : Ω → ℝ} (h : HasGaussianLaw X P) :
-    P.map X = gaussianReal (∫ ω, X ω ∂P) Var[X; P].toNNReal := by
-  rw [h.isGaussian_map.eq_gaussianReal (.map _ _), integral_map, variance_map]
-  · rfl
-  all_goals fun_prop
+    P.map X = gaussianReal (integral P X h.varianceExists.integrable.bochnerIntegralExists)
+      (variance X P h.varianceExists).toNNReal := by
+  have := h.isGaussian_map
+  have hl := hasLaw_map h.aemeasurable
+  have hv : VarianceExists id (P.map X h.aemeasurable) :=
+    IsGaussian.varianceExists_dual _ (.id ℝ ℝ)
+  rw [hl.integral_eq hv.integrable.bochnerIntegralExists, hl.variance_eq hv]
+  exact IsGaussian.eq_gaussianReal _ h.isGaussian_map
 
 end Basic
 
@@ -93,41 +103,81 @@ lemma of_subsingleton [NormedSpace ℝ E] [Subsingleton E] [IsProbabilityMeasure
     HasGaussianLaw X P where
   isGaussian_map := .of_subsingleton
 
+omit [BorelSpace E] in
+lemma varianceExists_inner [InnerProductSpace ℝ E] (hX : HasGaussianLaw X P) (t : E) :
+    VarianceExists (fun ω ↦ ⟪t, X ω⟫) P := by
+  have := hX.isGaussian_map
+  exact VarianceExists.comp (Z := X) (X := fun u ↦ ⟪t, u⟫)
+    hX.aemeasurable (IsGaussian.varianceExists_inner t)
+
 lemma charFun_map_eq [InnerProductSpace ℝ E] (t : E) (hX : HasGaussianLaw X P) :
-    charFun (P.map X) t = exp ((∫ ω, ⟪t, X ω⟫ ∂P) * I - Var[fun ω ↦ ⟪t, X ω⟫; P] / 2) := by
-  rw [hX.isGaussian_map.charFun_eq, integral_map hX.aemeasurable (by fun_prop),
-    variance_map hX.aemeasurable (by fun_prop), Function.comp_def]
+    charFun (P.map X) t (by have := hX.isGaussian_map; exact integrable_innerProbChar _) =
+      exp ((integral P (fun ω ↦ ⟪t, X ω⟫)
+      (hX.varianceExists_inner t).integrable.bochnerIntegralExists) * I -
+        variance (fun ω ↦ ⟪t, X ω⟫) P (hX.varianceExists_inner t) / 2) := by
+  have := hX.isGaussian_map
+  have hv := IsGaussian.varianceExists_inner (μ := P.map X hX.aemeasurable) t
+  rw [IsGaussian.charFun_eq, variance_map hX.aemeasurable hv,
+    integral_map hX.aemeasurable hv.integrable.aestronglyMeasurable
+      (hX.varianceExists_inner t).integrable.bochnerIntegralExists]
+  rfl
 
 lemma _root_.ProbabilityTheory.hasGaussianLaw_iff_charFun_map_eq [CompleteSpace E]
     [InnerProductSpace ℝ E] [IsFiniteMeasure P] (hX : AEMeasurable X P) :
-    HasGaussianLaw X P ↔ ∀ t,
-    charFun (P.map X) t = exp ((∫ ω, ⟪t, X ω⟫ ∂P) * I - Var[fun ω ↦ ⟪t, X ω⟫; P] / 2) where
-  mp h := h.charFun_map_eq
+    HasGaussianLaw X P ↔ ∀ t : E, ∃ h : VarianceExists (fun ω ↦ ⟪t, X ω⟫) P,
+      charFun (P.map X) t = exp ((integral P (fun ω ↦ ⟪t, X ω⟫)
+        h.integrable.bochnerIntegralExists) * I - variance (fun ω ↦ ⟪t, X ω⟫) P h / 2) where
+  mp h t := ⟨h.varianceExists_inner t, h.charFun_map_eq t⟩
   mpr h := by
     refine ⟨hX, isGaussian_iff_charFun_eq.2 fun t ↦ ?_⟩
-    rw [h, integral_map, variance_map, Function.comp_def]
-    all_goals fun_prop
+    obtain ⟨hv, he⟩ := h t
+    have hm : VarianceExists (fun y ↦ ⟪t, y⟫) (P.map X hX) :=
+      .of_memLp ((memLp_map_measure_iff hX (by fun_prop)).mpr hv.memLp)
+    refine ⟨hm, ?_⟩
+    rw [he, variance_map hX hm, integral_map hX hm.integrable.aestronglyMeasurable
+      hv.integrable.bochnerIntegralExists]
+    rfl
 
 variable [NormedSpace ℝ E]
 
+omit [BorelSpace E] in
+lemma varianceExists_dual (hX : HasGaussianLaw X P) (L : StrongDual ℝ E) :
+    VarianceExists (L ∘ X) P := by
+  have := hX.isGaussian_map
+  exact VarianceExists.comp hX.aemeasurable (IsGaussian.varianceExists_dual _ L)
+
 lemma charFunDual_map_eq (L : StrongDual ℝ E) (hX : HasGaussianLaw X P) :
-    charFunDual (P.map X) L = exp ((∫ ω, (L ∘ X) ω ∂P) * I - Var[L ∘ X; P] / 2) := by
-  rw [hX.isGaussian_map.charFunDual_eq, integral_map hX.aemeasurable (by fun_prop),
-    variance_map hX.aemeasurable (by fun_prop), Function.comp_def]
+    charFunDual (P.map X) L (by have := hX.isGaussian_map; exact integrable_probCharDual _) =
+      exp ((integral P (L ∘ X)
+      (hX.varianceExists_dual L).integrable.bochnerIntegralExists) * I -
+        variance (L ∘ X) P (hX.varianceExists_dual L) / 2) := by
+  have := hX.isGaussian_map
+  have hv := IsGaussian.varianceExists_dual (P.map X hX.aemeasurable) L
+  rw [IsGaussian.charFunDual_eq, variance_map hX.aemeasurable hv,
+    integral_map hX.aemeasurable hv.integrable.aestronglyMeasurable
+      (hX.varianceExists_dual L).integrable.bochnerIntegralExists]
 
 lemma _root_.ProbabilityTheory.hasGaussianLaw_iff_charFunDual_map_eq
     [IsFiniteMeasure P] (hX : AEMeasurable X P) :
-    HasGaussianLaw X P ↔ ∀ L,
-    charFunDual (P.map X) L = exp ((∫ ω, (L ∘ X) ω ∂P) * I - Var[L ∘ X; P] / 2) where
-  mp h := h.charFunDual_map_eq
+    HasGaussianLaw X P ↔ ∀ L : StrongDual ℝ E, ∃ h : VarianceExists (L ∘ X) P,
+      charFunDual (P.map X) L = exp ((integral P (L ∘ X) h.integrable.bochnerIntegralExists) * I -
+        variance (L ∘ X) P h / 2) where
+  mp h L := ⟨h.varianceExists_dual L, h.charFunDual_map_eq L⟩
   mpr h := by
-    refine ⟨hX, isGaussian_iff_charFunDual_eq.2 fun t ↦ ?_⟩
-    rw [h, integral_map, variance_map, Function.comp_def]
-    all_goals fun_prop
+    refine ⟨hX, isGaussian_iff_charFunDual_eq.2 fun L ↦ ?_⟩
+    obtain ⟨hv, he⟩ := h L
+    have hm : VarianceExists L (P.map X hX) :=
+      .of_memLp ((memLp_map_measure_iff hX (by fun_prop)).mpr hv.memLp)
+    refine ⟨hm, ?_⟩
+    rw [he, variance_map hX hm, integral_map hX hm.integrable.aestronglyMeasurable
+      hv.integrable.bochnerIntegralExists]
 
 lemma charFunDual_map_eq_fun (L : StrongDual ℝ E) (hX : HasGaussianLaw X P) :
-    charFunDual (P.map X) L = exp ((∫ ω, L (X ω) ∂P) * I - Var[fun ω ↦ L (X ω); P] / 2) := by
-  rw [hX.charFunDual_map_eq, Function.comp_def]
+    charFunDual (P.map X) L (by have := hX.isGaussian_map; exact integrable_probCharDual _) =
+      exp ((integral P (fun ω ↦ L (X ω))
+      (hX.varianceExists_dual L).integrable.bochnerIntegralExists) * I -
+        variance (fun ω ↦ L (X ω)) P (hX.varianceExists_dual L) / 2) :=
+  hX.charFunDual_map_eq L
 
 /-- A Gaussian random variable has moments of all orders. -/
 lemma memLp [CompleteSpace E] [SecondCountableTopology E] (hX : HasGaussianLaw X P)

@@ -26,6 +26,8 @@ public section
 open scoped Real Topology
 
 open Real Set Filter intervalIntegral MeasureTheory.MeasureSpace
+open MeasureTheory (IntervalIntegralExists HasBochnerIntegral hasIntervalIntegral_iff_of_le
+  integral)
 
 namespace EulerSine
 
@@ -79,11 +81,13 @@ theorem integral_cos_mul_cos_pow_aux (hn : 2 ≤ n) (hz : z ≠ 0) :
     · ring
     · rfl
   convert! (config := { sameFun := true })
-    integral_mul_deriv_eq_deriv_mul der1 (fun x _ => antideriv_cos_comp_const_mul hz x) _ _ using 2
+    integral_mul_deriv_eq_deriv_mul der1 (fun x _ => antideriv_cos_comp_const_mul hz x)
+      _ _ (by interval_integral_exists) using 2
   · ext1 x; rw [mul_comm]
   · rw [Complex.ofReal_zero, mul_zero, Complex.sin_zero, zero_div, mul_zero, sub_zero,
       cos_pi_div_two, Complex.ofReal_zero, zero_pow (by positivity : n ≠ 0), zero_mul, zero_sub,
-      ← integral_neg, ← integral_const_mul]
+      ← integral_neg (by interval_integral_exists),
+      ← integral_const_mul _ _ (by interval_integral_exists)]
     refine integral_congr fun x _ => ?_
     ring
   · apply Continuous.intervalIntegrable (by fun_prop)
@@ -111,17 +115,19 @@ theorem integral_sin_mul_sin_mul_cos_pow_eq (hn : 2 ≤ n) (hz : z ≠ 0) :
     rw [hpow, Nat.monus_monus, Nat.cast_monus (one_le_two.trans hn), Nat.cast_one]
     ring
   convert!
-    integral_mul_deriv_eq_deriv_mul der1 (fun x _ => antideriv_sin_comp_const_mul hz x) _ _ using 1
+    integral_mul_deriv_eq_deriv_mul der1 (fun x _ => antideriv_sin_comp_const_mul hz x)
+      _ _ (by interval_integral_exists) using 1
   · refine integral_congr fun x _ => ?_
     ring_nf
   · -- now a tedious rearrangement of terms
     -- gather into a single integral, and deal with continuity subgoals:
     rw [sin_zero, cos_pi_div_two, Complex.ofReal_zero, zero_pow, zero_mul,
       mul_zero, zero_mul, zero_mul, sub_zero, zero_sub, ←
-      integral_neg, ← integral_const_mul, ← integral_const_mul, ← integral_sub]
+      integral_neg (by interval_integral_exists),
+      ← integral_const_mul _ _ (by interval_integral_exists),
+      ← integral_const_mul _ _ (by interval_integral_exists),
+      ← integral_sub (by interval_integral_exists) (by interval_integral_exists)]
     rotate_left
-    · apply Continuous.intervalIntegrable <| by fun_prop
-    · apply Continuous.intervalIntegrable <| by fun_prop
     · exact Nat.monus_ne_zero_of_lt hn
     refine integral_congr fun x _ => ?_
     -- get rid of real trig functions and divisions by 2 * z:
@@ -176,18 +182,12 @@ theorem integral_cos_pow_eq (n : ℕ) :
     (continuous_sin.fun_pow n).intervalIntegrable _ _
   have R : IntervalIntegrable _ volume (π / 2) π :=
     (continuous_sin.fun_pow n).intervalIntegrable _ _
-  rw [← integral_add_adjacent_intervals L R]
+  rw [← integral_add_adjacent_intervals L.intervalIntegralExists R.intervalIntegralExists]
   congr 1
-  · nth_rw 1 [(by ring : 0 = π / 2 - π / 2)]
-    nth_rw 3 [(by ring : π / 2 = π / 2 - 0)]
-    rw [← integral_comp_sub_left]
-    refine integral_congr fun x _ => ?_
-    rw [cos_pi_div_two_sub]
-  · nth_rw 3 [(by ring : π = π / 2 + π / 2)]
-    nth_rw 2 [(by ring : π / 2 = 0 + π / 2)]
-    rw [← integral_comp_add_right]
-    refine integral_congr fun x _ => ?_
-    rw [sin_add_pi_div_two]
+  · simpa only [sub_self, sub_zero, sin_pi_div_two_sub] using
+      integral_comp_sub_left (a := 0) (b := π / 2) (fun x ↦ sin x ^ n) (π / 2)
+  · simpa only [zero_add, add_halves, sin_add_pi_div_two] using
+      integral_comp_add_right (a := 0) (b := π / 2) (fun x ↦ sin x ^ n) (π / 2)
 
 theorem integral_cos_pow_pos (n : ℕ) : 0 < ∫ x in (0 : ℝ)..π / 2, cos x ^ n :=
   (integral_cos_pow_eq n).symm ▸ mul_pos one_half_pos (integral_sin_pow_pos _)
@@ -254,9 +254,18 @@ stating that the sequence of measures on `[0, π/2]` given by integration agains
 `tendsto_setIntegral_pow_smul_of_unique_maximum_of_isCompact_of_continuousOn`. -/
 
 
+theorem cos_pow_mul_exists {f : ℝ → ℂ} (hf : ContinuousOn f (Icc 0 (π / 2)))
+    (n : ℕ) :
+    IntervalIntegralExists (fun x ↦ (cos x : ℂ) ^ n * f x) volume 0 (π / 2) := by
+  apply IntervalIntegrable.intervalIntegralExists
+  apply ContinuousOn.intervalIntegrable
+  rw [uIcc_of_le pi_div_two_pos.le]
+  exact ContinuousOn.mul (by fun_prop) hf
+
 theorem tendsto_integral_cos_pow_mul_div {f : ℝ → ℂ} (hf : ContinuousOn f (Icc 0 (π / 2))) :
     Tendsto
-      (fun n : ℕ ↦ Checked.div (∫ x in (0 : ℝ)..π / 2, (cos x : ℂ) ^ n * f x)
+      (fun n : ℕ ↦ Checked.div (intervalIntegral (fun x ↦ (cos x : ℂ) ^ n * f x)
+        0 (π / 2) volume (cos_pow_mul_exists hf n))
         ((∫ x in (0 : ℝ)..π / 2, cos x ^ n : ℝ) : ℂ) (isUnit_integral_cos_pow n))
       atTop (𝓝 <| f 0) := by
   have c_lt : ∀ y : ℝ, y ∈ Icc 0 (π / 2) → y ≠ 0 → cos y < cos 0 := fun y hy hy' =>
@@ -267,27 +276,33 @@ theorem tendsto_integral_cos_pow_mul_div {f : ℝ → ℂ} (hf : ContinuousOn f 
   have zero_mem : (0 : ℝ) ∈ closure (interior (Icc 0 (π / 2))) := by
     rw [interior_Icc, closure_Ioo pi_div_two_pos.ne, left_mem_Icc]
     exact pi_div_two_pos.le
+  let V (n : ℕ) := intervalIntegral (fun x ↦ (cos x : ℂ) ^ n * f x)
+    0 (π / 2) volume (cos_pow_mul_exists hf n)
+  have hV (n : ℕ) : HasBochnerIntegral (fun x ↦ cos x ^ n • f x) (V n)
+      (volume.restrict (Icc 0 (π / 2))) := by
+    rw [← MeasureTheory.Measure.restrict_congr_set MeasureTheory.Ioc_ae_eq_Icc]
+    refine ((hasIntervalIntegral_iff_of_le pi_div_two_pos.le).mp
+      (hasIntervalIntegral_intervalIntegral (cos_pow_mul_exists hf n))).congr ?_
+    exact Eventually.of_forall fun x ↦ by
+      dsimp only
+      rw [← Complex.ofReal_pow, ← Complex.real_smul]
   have h := tendsto_setIntegral_pow_smul_of_unique_maximum_of_isCompact_of_continuousOn
     (μ := volume) isCompact_Icc continuousOn_cos c_lt c_nonneg c_zero_pos zero_mem hf
+    (Eventually.of_forall hV)
   refine h.congr fun n ↦ ?_
   have hu := (integral_cos_pow_pos n).ne'.isUnit
-  have hC : (∫ x in (0 : ℝ)..π / 2, cos x ^ n) = ∫ x in Icc 0 (π / 2), cos x ^ n := by
-    rw [integral_of_le pi_div_two_pos.le, ← MeasureTheory.integral_Icc_eq_integral_Ioc]
-  have hI : (∫ x in (0 : ℝ)..π / 2, (cos x : ℂ) ^ n * f x) =
-      ∫ x in Icc 0 (π / 2), cos x ^ n • f x := by
-    rw [integral_of_le pi_div_two_pos.le, ← MeasureTheory.integral_Icc_eq_integral_Ioc]
-    apply MeasureTheory.integral_congr_ae
-    exact Eventually.of_forall fun x ↦ by
-      change (cos x : ℂ) ^ n * f x = cos x ^ n • f x
-      rw [← Complex.ofReal_pow, ← Complex.real_smul]
+  have hC : (∫ x in (0 : ℝ)..π / 2, cos x ^ n) =
+      integral (volume.restrict (Icc 0 (π / 2))) (fun x ↦ cos x ^ n)
+        ((continuousOn_cos.pow n).integrableOn_compact isCompact_Icc).bochnerIntegralExists := by
+    rw [integral_of_le pi_div_two_pos.le]
+    exact (MeasureTheory.integral_Icc_eq_integral_Ioc
+      ((continuousOn_cos.pow n).integrableOn_compact isCompact_Icc).bochnerIntegralExists).symm
   calc
-    _ = Checked.inv (∫ x in (0 : ℝ)..π / 2, cos x ^ n) hu •
-          ∫ x in (0 : ℝ)..π / 2, (cos x : ℂ) ^ n * f x := by simp only [hC, hI]
+    _ = Checked.inv (∫ x in (0 : ℝ)..π / 2, cos x ^ n) hu • V n := by simp only [hC]
     _ = _ := by
       let a : ℝ := ∫ x in (0 : ℝ)..π / 2, cos x ^ n
-      let b : ℂ := ∫ x in (0 : ℝ)..π / 2, (cos x : ℂ) ^ n * f x
-      change Checked.inv a hu • b = Checked.div b (a : ℂ) (isUnit_integral_cos_pow n)
-      rw [div_eq_inv_mul₀ b (a : ℂ), ← Complex.ofReal_inv a (hr := hu), ← Complex.real_smul]
+      change Checked.inv a hu • V n = Checked.div (V n) (a : ℂ) (isUnit_integral_cos_pow n)
+      rw [div_eq_inv_mul₀ (V n) (a : ℂ), ← Complex.ofReal_inv a (hr := hu), ← Complex.real_smul]
 
 /-- Euler's infinite product formula for the complex sine function. -/
 theorem _root_.Complex.tendsto_euler_sin_prod (z : ℂ) :
@@ -301,7 +316,7 @@ theorem _root_.Complex.tendsto_euler_sin_prod (z : ℂ) :
     have h : Tendsto R atTop (𝓝 (Complex.cos (2 * z * (0 : ℂ)))) :=
       (tendsto_integral_cos_pow_mul_div hc).congr fun n ↦
         congrArg (fun u : ℂ ↦ Checked.div u _ (isUnit_integral_cos_pow n))
-          (integral_congr fun x _ ↦ mul_comm _ _)
+          (integral_congr (fun x _ ↦ mul_comm _ _) (cos_pow_mul_exists hc n))
     simpa only [mul_zero, Complex.cos_zero] using h
   have hS := hR.comp (tendsto_id.const_mul_atTop' (zero_lt_two : 0 < (2 : ℕ)))
   have hAB : Tendsto (fun n : ℕ ↦

@@ -6,6 +6,7 @@ Authors: Rémy Degenne
 module
 
 public import Mathlib.MeasureTheory.Integral.Prod
+public import Mathlib.MeasureTheory.Integral.Bochner.ChangeMeasure
 
 /-!
 # Bochner integrals of convolutions
@@ -19,7 +20,7 @@ integrals over there.
 
 * `integrable_conv_iff`: A function is integrable with respect to the convolution `μ ∗ ν` iff
   the function `y ↦ f (x + y)` is integrable with respect to `ν` for `μ`-almost every `x` and
-  the function `x ↦ ∫ y, ‖f (x + y)‖ ∂ν` is integrable with respect to `μ`.
+  the section integrals of the norm have an integrable representative.
 * `integral_conv`: if `f` is integrable with respect to the convolution `μ ∗ ν`, then
   `∫ x, f x ∂(μ ∗ₘ ν) = ∫ x, ∫ y, f (x + y) ∂ν ∂μ`.
 -/
@@ -35,15 +36,24 @@ variable {M F : Type*} [Monoid M] {mM : SigmaAlgebra M} [MeasurableMul₂ M]
 lemma integrable_mconv_iff [SFinite ν] (hf : AEStronglyMeasurable f (μ ∗ₘ ν)) :
     Integrable f (μ ∗ₘ ν)
       ↔ (∀ᵐ x ∂μ, Integrable (fun y ↦ f (x * y)) ν)
-        ∧ Integrable (fun x ↦ ∫ y, ‖f (x * y)‖ ∂ν) μ := by
+        ∧ ∃ b : M → ℝ, HasBochnerSectionIntegrals (fun z ↦ ‖f (z.1 * z.2)‖) b μ ν ∧
+          Integrable b μ := by
   simp [Measure.mconv, integrable_map_measure (by fun_prop) hf,
     integrable_prod_iff (hf.comp_measurable (by fun_prop))]
 
 @[to_additive]
-lemma integral_mconv [NormedSpace ℝ F] [SFinite μ] [SFinite ν] (hf : Integrable f (μ ∗ₘ ν)) :
-    ∫ x, f x ∂(μ ∗ₘ ν) = ∫ x, ∫ y, f (x * y) ∂ν ∂μ := by
-  unfold Measure.mconv
-  rw [integral_map (by fun_prop) hf.1, integral_prod]
-  exact (integrable_map_measure (by fun_prop) hf.1).mp hf
+lemma hasBochnerIntegral_mconv_iff [NormedSpace ℝ F] [SFinite ν] (hf : Integrable f (μ ∗ₘ ν))
+    {g : M → F} (h : HasBochnerSectionIntegrals (fun z ↦ f (z.1 * z.2)) g μ ν) {v : F} :
+    HasBochnerIntegral f v (μ ∗ₘ ν) ↔ HasBochnerIntegral g v μ :=
+  (hasBochnerIntegral_map_iff measurable_mul.aemeasurable hf.1).trans
+    (h.hasBochnerIntegral_iff ((integrable_map_measure measurable_mul.aemeasurable hf.1).mp hf))
+
+@[to_additive]
+lemma integral_mconv [NormedSpace ℝ F] [SFinite ν] (hf : BochnerIntegralExists f (μ ∗ₘ ν))
+    {g : M → F} (h : HasBochnerSectionIntegrals (fun z ↦ f (z.1 * z.2)) g μ ν) :
+    integral (μ ∗ₘ ν) f hf = integral μ g
+      ((hasBochnerIntegral_mconv_iff hf.integrable h).mp hf.choose_spec).bochnerIntegralExists :=
+  ((hasBochnerIntegral_mconv_iff hf.integrable h).mp
+    (hasBochnerIntegral_integral hf)).integral_eq.symm
 
 end MeasureTheory

@@ -569,13 +569,13 @@ theorem hasIntegral_restrict_toSignedMeasure_iff {ρ : Measure X} [IsFiniteMeasu
   rw [restrict_toSignedMeasure hs, hasIntegral_toSignedMeasure_iff]
 
 @[simp]
-theorem setIntegral_toSignedMeasure [CompleteSpace G] {ρ : Measure X} [IsFiniteMeasure ρ]
+theorem setIntegral_toSignedMeasure {ρ : Measure X} [IsFiniteMeasure ρ]
     {f : X → G} (hs : MeasurableSet s)
     (h : (ρ.toSignedMeasure.restrict s).IntegralExists f (lsmul ℝ ℝ).flip) :
-    ρ.toSignedMeasure.integralOn s f (lsmul ℝ ℝ).flip hs h = ∫ x in s, f x ∂ρ := by
-  have H := (hasIntegral_restrict_toSignedMeasure_iff hs).mp (hasIntegral_integral h)
-  rw [MeasureTheory.integral_eq _ H.integrable]
-  exact H.unique H.integrable.hasBochnerIntegral
+    ρ.toSignedMeasure.integralOn s f (lsmul ℝ ℝ).flip hs h =
+      MeasureTheory.integral (ρ.restrict s) f
+        ((hasIntegral_restrict_toSignedMeasure_iff hs).mp h.choose_spec).bochnerIntegralExists :=
+  ((hasIntegral_restrict_toSignedMeasure_iff hs).mp (hasIntegral_integral h)).integral_eq.symm
 
 /-- Integrals of an integrable function on events of small variation tend to zero
 whenever the specified values belong to the target. -/

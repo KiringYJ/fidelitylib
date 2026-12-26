@@ -74,12 +74,16 @@ theorem tendstoInDistribution_iff_forall_integral_rclike_tendsto
     (𝕜 : Type*) [RCLike 𝕜] [OpensSigmaAlgebra E]
     (hX : ∀ i, AEMeasurable (X i) (μ i)) (hZ : AEMeasurable Z μ') :
     TendstoInDistribution X l Z μ μ' ↔
-      ∀ f : E →ᵇ 𝕜, Tendsto (fun i ↦ ∫ ω, f (X i ω) ∂(μ i)) l (𝓝 (∫ ω, f (Z ω) ∂μ')) := by
-  have h_map (i) (f : E →ᵇ 𝕜) :
-      ∫ x, f x ∂(μ i).map (X i) (hX i) = ∫ ω, f (X i ω) ∂(μ i) :=
-    integral_map (hX i) (by fun_prop)
-  have h_map' (f : E →ᵇ 𝕜) :
-      ∫ x, f x ∂μ'.map Z hZ = ∫ ω, f (Z ω) ∂μ' := integral_map hZ (by fun_prop)
+      ∀ f : E →ᵇ 𝕜, Tendsto (fun i ↦ integral (μ i) (f ∘ X i)
+        ((f.integrable _).comp_aemeasurable (hX i)).bochnerIntegralExists) l
+        (𝓝 (integral μ' (f ∘ Z)
+          ((f.integrable _).comp_aemeasurable hZ).bochnerIntegralExists)) := by
+  have h_map (i) (f : E →ᵇ 𝕜) :=
+    integral_map (hX i) (f.integrable _).aestronglyMeasurable
+      ((f.integrable _).comp_aemeasurable (hX i)).bochnerIntegralExists
+  have h_map' (f : E →ᵇ 𝕜) :=
+    integral_map hZ (f.integrable _).aestronglyMeasurable
+      ((f.integrable _).comp_aemeasurable hZ).bochnerIntegralExists
   refine ⟨fun h f ↦ ?_, fun h ↦ ⟨hX, hZ, ?_⟩⟩
   · have hf := (ProbabilityMeasure.tendsto_iff_forall_integral_rclike_tendsto 𝕜).mp h.tendsto f
     simpa [h_map, h_map'] using hf
@@ -205,34 +209,38 @@ lemma tendstoInDistribution_of_tendstoInMeasure_sub {X : ι → Ω'' → E}
   refine ⟨hY, hZ, ?_⟩
   -- We show convergence in distribution by verifying the convergence of integrals of any bounded
   -- Lipschitz function `F`
-  suffices ∀ (F : E → ℝ) (hF_bounded : ∃ (C : ℝ), ∀ x y, dist (F x) (F y) ≤ C)
-      (hF_lip : ∃ L, LipschitzWith L F),
-      Tendsto (fun n ↦ ∫ ω, F ω ∂(μ''.map (Y n) (hY n))) l
-        (𝓝 (∫ ω, F ω ∂(μ'.map Z hZ))) by
-    rwa [tendsto_iff_forall_lipschitz_integral_tendsto]
+  rw [tendsto_iff_forall_lipschitz_integral_tendsto]
   rintro F ⟨M, hF_bounded⟩ ⟨L, hF_lip⟩
   have hF_cont : Continuous F := hF_lip.continuous
-  -- If `F` is 0-Lipschitz, then it is constant, and all integrals are equal to that constant
+  have hi (ν : Measure E) [IsFiniteMeasure ν] :=
+    (integrable_of_bounded_lipschitz ν ⟨M, hF_bounded⟩ ⟨L, hF_lip⟩).bochnerIntegralExists
   obtain rfl | hL := eq_zero_or_pos L
   · simp only [LipschitzWith.zero_iff] at hF_lip
-    specialize hF_lip x₀
-    simp only [← hF_lip, integral_const, smul_eq_mul]
-    simpa using! tendsto_const_nhds
+    have hc (ν : Measure E) [IsProbabilityMeasure ν] :
+        integral ν F (hi ν) = F x₀ := by
+      have hc : HasBochnerIntegral (fun _ ↦ F x₀) (F x₀) ν := by
+        simpa using hasBochnerIntegral_const (μ := ν) (F x₀)
+      exact (hc.congr (.of_forall fun x ↦ hF_lip x₀ x)).integral_eq
+    simp only [hc]
+    exact tendsto_const_nhds
   -- now `F` is `L`-Lipschitz with `L > 0`
   simp_rw [Metric.tendsto_nhds, Real.dist_eq]
   suffices ∀ ε > 0, ∀ᶠ n in l,
-      |∫ ω, F ω ∂(μ''.map (Y n) (hY n)) - ∫ ω, F ω ∂(μ'.map Z hZ)| < L * ε by
+      |integral (μ''.map (Y n) (hY n)) F (hi _) -
+        integral (μ'.map Z hZ) F (hi _)| < L * ε by
     intro ε hε
     have hL' : 0 < (L : ℝ) := by exact_mod_cast hL
     have h_scale : (L : ℝ) * (ε / (L : ℝ)) = ε := mul_div_cancel₀ (hb := hL'.ne'.isUnit) ε
-    simpa only [h_scale] using this (ε / (L : ℝ)) (by positivity)
+    simpa only [h_scale] using! this (ε / (L : ℝ)) (by positivity)
   intro ε hε
   -- We cut the difference into three pieces, two of which are small by the convergence assumptions
-  have h_le n : |∫ ω, F ω ∂(μ''.map (Y n) (hY n)) - ∫ ω, F ω ∂(μ'.map Z hZ)|
+  have h_le n : |integral (μ''.map (Y n) (hY n)) F (hi _) -
+        integral (μ'.map Z hZ) F (hi _)|
       ≤ L * (ε / 2) + M * μ''.real {ω | ε / 2 ≤ ‖Y n ω - X n ω‖}
-        + |∫ ω, F ω ∂(μ''.map (X n) (hX n)) - ∫ ω, F ω ∂(μ'.map Z hZ)| := by
-    refine (abs_sub_le (∫ ω, F ω ∂(μ''.map (Y n) (hY n)))
-      (∫ ω, F ω ∂(μ''.map (X n) (hX n))) (∫ ω, F ω ∂(μ'.map Z hZ))).trans ?_
+        + |integral (μ''.map (X n) (hX n)) F (hi _) -
+        integral (μ'.map Z hZ) F (hi _)| := by
+    refine (abs_sub_le (integral (μ''.map (Y n) (hY n)) F (hi _))
+      (integral (μ''.map (X n) (hX n)) F (hi _)) (integral (μ'.map Z hZ) F (hi _))).trans ?_
     gcongr
     -- `⊢ |∫ ω, F ω ∂(μ.map (Y n)) - ∫ ω, F ω ∂(μ.map (X n))|`
     -- `    ≤ L * (ε / 2) + M * μ.real {ω | ε / 2 ≤ ‖Y n ω - X n ω‖}`
@@ -251,26 +259,36 @@ lemma tendstoInDistribution_of_tendstoInMeasure_sub {X : ι → Ω'' → E}
       rw [integrable_norm_iff (by fun_prop)]
       exact h_int_Y.sub h_int_X
     -- Now we prove the inequality
-    rw [integral_map (by fun_prop) (by fun_prop), integral_map (by fun_prop) (by fun_prop),
-      ← integral_sub h_int_Y h_int_X, ← Real.norm_eq_abs]
-    calc ‖∫ a, F (Y n a) - F (X n a) ∂μ''‖
-    _ ≤ ∫ a, ‖F (Y n a) - F (X n a)‖ ∂μ'' := norm_integral_le_integral_norm _
+    have hd := h_int_Y.sub h_int_X
+    erw [integral_map (hY n) (by fun_prop) h_int_Y.bochnerIntegralExists,
+      integral_map (hX n) (by fun_prop) h_int_X.bochnerIntegralExists,
+      ← integral_sub h_int_Y.bochnerIntegralExists h_int_X.bochnerIntegralExists,
+      ← Real.norm_eq_abs]
+    calc ‖integral μ'' _ hd.bochnerIntegralExists‖
+    _ ≤ ∫ a, ‖F (Y n a) - F (X n a)‖ ∂μ'' :=
+      norm_integral_le_integral_norm _ hd.bochnerIntegralExists
     -- Either `‖Y n x - X n x‖` is smaller than `ε / 2`, or it is not
-    _ = ∫ a in {x | ‖Y n x - X n x‖ < ε / 2}, ‖F (Y n a) - F (X n a)‖ ∂μ''
-        + ∫ a in {x | ε / 2 ≤ ‖Y n x - X n x‖}, ‖F (Y n a) - F (X n a)‖ ∂μ'' := by
+    _ = integral (μ''.restrict {x | ‖Y n x - X n x‖ < ε / 2}) _
+          h_int_sub.integrableOn.bochnerIntegralExists
+        + integral (μ''.restrict {x | ε / 2 ≤ ‖Y n x - X n x‖}) _
+          h_int_sub.integrableOn.bochnerIntegralExists := by
       symm
       simp_rw [← not_lt]
-      refine integral_add_compl₀ ?_ h_int_sub
+      refine integral_add_compl₀ ?_ h_int_sub.integrableOn.bochnerIntegralExists
+        h_int_sub.integrableOn.bochnerIntegralExists
       exact nullMeasurableSet_lt (by fun_prop) (by fun_prop)
     -- If it is smaller, we use the Lipschitz property of `F`
     -- If not, we use the boundedness of `F`.
     _ ≤ ∫ a in {x | ‖Y n x - X n x‖ < ε / 2}, L * (ε / 2) ∂μ''
         + ∫ a in {x | ε / 2 ≤ ‖Y n x - X n x‖}, M ∂μ'' := by
       gcongr ?_ + ?_
-      · refine setIntegral_mono_on₀ h_int_sub.integrableOn integrableOn_const ?_ ?_
+      · refine setIntegral_mono_on₀ h_int_sub.integrableOn.bochnerIntegralExists
+          (hasBochnerIntegral_const _).bochnerIntegralExists ?_ ?_
         · exact nullMeasurableSet_lt (by fun_prop) (by fun_prop)
         · exact fun x hx ↦ hF_lip.norm_sub_le_of_le hx.le
-      · refine setIntegral_mono h_int_sub.integrableOn integrableOn_const fun a ↦ ?_
+      · refine setIntegral_mono h_int_sub.integrableOn.bochnerIntegralExists
+          (hasBochnerIntegral_const _).bochnerIntegralExists fun a ↦ ?_
+        dsimp only
         rw [← dist_eq_norm]
         convert!
           hF_bounded _
@@ -290,10 +308,12 @@ lemma tendstoInDistribution_of_tendstoInMeasure_sub {X : ι → Ω'' → E}
   -- We finally show that the right-hand side tends to `L * ε / 2`, which is smaller than `L * ε`
   have h_tendsto :
       Tendsto (fun n ↦ L * (ε / 2) + M * μ''.real {ω | ε / 2 ≤ ‖Y n ω - X n ω‖}
-        + |∫ ω, F ω ∂(μ''.map (X n) (hX n)) - ∫ ω, F ω ∂(μ'.map Z hZ)|) l
+        + |integral (μ''.map (X n) (hX n)) F (hi _) -
+        integral (μ'.map Z hZ) F (hi _)|) l
         (𝓝 (L * ε / 2)) := by
     suffices Tendsto (fun n ↦ L * (ε / 2) + M * μ''.real {ω | ε / 2 ≤ ‖Y n ω - X n ω‖}
-        + |∫ ω, F ω ∂(μ''.map (X n) (hX n)) - ∫ ω, F ω ∂(μ'.map Z hZ)|) l
+        + |integral (μ''.map (X n) (hX n)) F (hi _) -
+        integral (μ'.map Z hZ) F (hi _)|) l
         (𝓝 (L * ε / 2 + M * 0 + 0)) by
       simpa
     refine (Tendsto.add ?_ (Tendsto.const_mul _ ?_)).add ?_

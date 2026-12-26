@@ -155,6 +155,7 @@ example {f : ℂ → ℂ} {r : ℝ} (hf : Meromorphic f) (hr : 1 ≤ r) :
 example {f : ℂ → ℂ} {R : ℝ} (h : Meromorphic f)
     (h₀ : ∀ z (hz : z ∈ univ), meromorphicOrderAt f z (h.meromorphicOn z hz) ≠ ⊤) (hR : R ≠ 0) :
     Function.locallyFinsuppWithin.logCounting (divisor f univ h₀) R =
-      circleAverage (Real.log ‖f ·‖) 0 R -
+      circleAverage (Real.log ‖f ·‖) 0 R
+        h.meromorphicOn.circleIntegrable_log_norm.circleAverageExists -
         Real.log ‖meromorphicTrailingCoeffAt f 0 (h₀ 0 (mem_univ 0))‖ :=
   Function.locallyFinsuppWithin.logCounting_divisor_eq_circleAverage_sub_const h h₀ hR

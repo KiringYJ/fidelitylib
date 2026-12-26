@@ -6,8 +6,7 @@ import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 # Strict products and densities of vector measures
 
 These tests ensure that the product of two vector measures is formed only when it exists, and that
-vector measures with a density take the integrability of the density, so that neither falls back to
-the zero measure.
+densities admit integrals on all measurable events, including in incomplete targets.
 -/
 
 open MeasureTheory VectorMeasure
@@ -36,13 +35,13 @@ noncomputable example [CompleteSpace G] (μ : VectorMeasure X E) (ν : VectorMea
     [IsFiniteMeasure μ.variation] (B : E →L[ℝ] F →L[ℝ] G) : VectorMeasure (X × Y) G :=
   μ.prod ν B
 
-/-! A density needs its integrability. -/
+/-! A density needs an integral on every event. -/
 
 /--
 error: Type mismatch
   volume.withDensityᵥ f
 has type
-  Integrable f volume → VectorMeasure ℝ ℝ
+  HasBochnerDensity f volume → VectorMeasure ℝ ℝ
 but is expected to have type
   VectorMeasure ℝ ℝ
 -/
@@ -59,5 +58,16 @@ example : ¬Integrable (fun _ : ℝ ↦ (1 : ℝ)) volume := by
 
 /-- An integrable density gives the integral on every measurable set. -/
 example {μ : Measure X} (f : X → ℝ) (hf : Integrable f μ) {s : Set X} (hs : MeasurableSet s) :
-    μ.withDensityᵥ f hf s = ∫ x in s, f x ∂μ :=
-  withDensityᵥ_apply hf hs
+    μ.withDensityᵥ f hf.hasBochnerDensity s =
+      MeasureTheory.integral (μ.restrict s) f hf.integrableOn.bochnerIntegralExists :=
+  withDensityᵥ_apply hf.hasBochnerDensity hs
+
+example {μ : Measure X} (f : SimpleFunc X E) (hf : Integrable f μ)
+    {s : Set X} (hs : MeasurableSet s) :
+    μ.withDensityᵥ f (f.hasBochnerDensity hf) s = f.integral (μ.restrict s) hf.integrableOn := by
+  rw [withDensityᵥ_apply _ hs]
+  exact (f.integral_eq_integral hf.integrableOn).symm
+
+example {μ : Measure X} {f : X → E} {s : Set X} (hs : MeasurableSet s)
+    (h : ¬BochnerIntegralExists f (μ.restrict s)) : ¬HasBochnerDensity f μ :=
+  fun hd ↦ h (hd s hs)

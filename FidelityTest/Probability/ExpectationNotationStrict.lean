@@ -1,4 +1,4 @@
-import Mathlib.Probability.Notation
+import Mathlib.Probability.Independence.Integration
 
 /-!
 # Element lookup is not reread as an expectation
@@ -39,9 +39,30 @@ example {Ω : Type*} [SigmaAlgebra Ω] (P : Measure Ω) (X : Ω → ℝ) : ℝ :
 
 /-! The expectation under a named measure, and under `volume`. -/
 
-example {Ω : Type*} [SigmaAlgebra Ω] (P : Measure Ω) (X : Ω → ℝ) :
-    ∫ ω, X ω ∂P = integral P X :=
+example {Ω : Type*} [SigmaAlgebra Ω] (P : Measure Ω) (X : Ω → ℝ) (h : Integrable X P) :
+    ∫ ω, X ω ∂P = integral P X h.bochnerIntegralExists :=
   rfl
 
-example {Ω : Type*} [MeasureSpace Ω] (X : Ω → ℝ) : 𝔼[X] = ∫ ω, X ω ∂volume :=
+example {Ω : Type*} [MeasureSpace Ω] (X : Ω → ℝ) (h : Integrable X) :
+    𝔼[X] = ∫ ω, X ω ∂volume :=
   rfl
+
+/-- error: expected a proof of BochnerIntegralExists for this function and measure -/
+#guard_msgs (substring := true) in
+noncomputable example {Ω : Type*} [MeasureSpace Ω] (X : Ω → ℝ) : ℝ := 𝔼[X]
+
+/-- A zero factor gives a product integral even though the other factor has
+no expectation. -/
+example :
+    ¬ BochnerIntegralExists (fun _ : ℕ ↦ (1 : ℝ)) Measure.count ∧
+      HasBochnerIntegral (fun _ : ℕ ↦ (0 : ℝ) * 1) 0 Measure.count := by
+  have hi : ProbabilityTheory.IndepFun (fun _ : ℕ ↦ (0 : ℝ)) (fun _ ↦ (1 : ℝ)) Measure.count := by
+    rw [ProbabilityTheory.IndepFun_iff]
+    rintro _ _ ⟨s, _, rfl⟩ ⟨t, _, rfl⟩
+    by_cases hs : (0 : ℝ) ∈ s <;> by_cases ht : (1 : ℝ) ∈ t <;> simp [Set.preimage, hs, ht]
+  refine ⟨fun h ↦ ?_, ?_⟩
+  · have hfin := (integrable_const_iff.mp h.integrable).resolve_left one_ne_zero
+    exact hfin.measure_univ_lt_top.ne (by simp)
+  · exact (hi.hasBochnerIntegral_bilin_iff aestronglyMeasurable_const aestronglyMeasurable_const
+      (ContinuousLinearMap.mul ℝ ℝ) 1 one_ne_zero (by simp [norm_mul])).mpr
+        (Or.inl ⟨Or.inl .rfl, rfl⟩)

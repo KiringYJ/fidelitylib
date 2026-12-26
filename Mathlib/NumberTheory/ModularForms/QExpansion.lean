@@ -319,26 +319,25 @@ lemma qExpansion_coeff_eq_circleIntegral {f : ℍ → ℂ} (hh : 0 < h)
         circleIntegralOn (fun z : Metric.sphere (0 : ℂ) |R| ↦
           Checked.div 1 ((z.val - 0) ^ (n + 1))
             ((isUnit_sub_center_of_mem_sphere hR.ne'.isUnit z).pow _) •
-            cuspFunction h f z.val hh.ne') 0 R := by
+            cuspFunction h f z.val hh.ne') 0 R
+          (((differentiableOn_cuspFunction_ball hh hfper hfhol hfbdd).mono
+            (Metric.closedBall_subset_ball hR')).circleIntegral_one_div_sub_center_pow_smul
+              hR n).circleIntegralOnExists := by
   have hC := ((differentiableOn_cuspFunction_ball hh hfper hfhol hfbdd).mono
     (Metric.closedBall_subset_ball hR')).circleIntegral_one_div_sub_center_pow_smul hR n
-  rw [qExpansion_coeff (h := h) f n hh.ne', hC, smul_eq_mul]
+  rw [qExpansion_coeff (h := h) f n hh.ne', hC.circleIntegralOn_eq, smul_eq_mul]
   have hp : (2 * π * Complex.I : ℂ) ≠ 0 := two_pi_I_ne_zero
   have hn : (n.factorial : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)
   field_simp
 
-/--
-If `h` is a positive strict period of `f`, then the `q`-expansion coefficient can be expressed
-as an integral along a horizontal line in the upper half-plane from `t * I` to `h + t * I`, for
-any `0 < t`.
--/
-lemma qExpansion_coeff_eq_intervalIntegral {f : ℍ → ℂ} (hh : 0 < h)
+lemma hasIntervalIntegral_qExpansion {f : ℍ → ℂ} (hh : 0 < h)
     (hfper : Periodic (f ∘ ofComplex) h) (hfhol : MDiff f) (hfbdd : IsBoundedAtImInfty f)
-    (n : ℕ) {t : ℝ} (ht : 0 < t) : (qExpansion h f hh.ne').coeff n =
-      Checked.div 1 (h : ℂ) (ofReal_ne_zero.mpr hh.ne').isUnit * ∫ u in 0..h,
+    (n : ℕ) {t : ℝ} (ht : 0 < t) :
+    MeasureTheory.HasIntervalIntegral (fun u ↦
         Checked.div 1 ((Periodic.qParam h (u + t * I) hh.ne') ^ n)
           ((Periodic.qParam_ne_zero (u + t * I) hh.ne').isUnit.pow n) *
-          f ⟨u + t * I, by simpa using ht⟩ := by
+          f ⟨u + t * I, by simpa using ht⟩)
+      ((h : ℂ) * (qExpansion h f hh.ne').coeff n) MeasureTheory.volume 0 h := by
   -- We use a circle integral in the `q`-domain of radius `R = exp (-2 * π * t / h)`.
   let R := Real.exp (-2 * π * t / h)
   have hR0 : 0 < R := Real.exp_pos _
@@ -352,15 +351,29 @@ lemma qExpansion_coeff_eq_intervalIntegral {f : ℍ → ℂ} (hh : 0 < h)
       (Checked.div 1 ((z.val - 0) ^ (n + 1))
         ((isUnit_sub_center_of_mem_sphere hR0.ne'.isUnit z).pow _) •
         cuspFunction h f z.val hh.ne')
-  have hrescale : (∫ θ in (0 : ℝ)..2 * π, P θ) = s • ∫ u in (0 : ℝ)..h, P (u * s) := by
-    simpa only [zero_mul, hsh] using
-      (intervalIntegral.smul_integral_comp_mul_right (f := P) (a := 0) (b := h) s).symm
-  rw [qExpansion_coeff_eq_circleIntegral hh hfper hfhol hfbdd n hR0 hR1, circleIntegralOn_sphere]
-  change Checked.inv (2 * π * Complex.I) two_pi_I_ne_zero.isUnit *
-    (∫ θ in (0 : ℝ)..2 * π, P θ) = _
-  rw [hrescale, Complex.real_smul, ← mul_assoc, ← intervalIntegral.integral_const_mul,
-    ← intervalIntegral.integral_const_mul]
-  refine intervalIntegral.integral_congr fun u _ ↦ ?_
+  have hC := ((differentiableOn_cuspFunction_ball hh hfper hfhol hfbdd).mono
+    (Metric.closedBall_subset_ball hR1)).circleIntegral_one_div_sub_center_pow_smul hR0 n
+  have hi := (hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' 0 R)).mp hC
+  have hs : s ≠ 0 := by unfold s; positivity
+  have he : MeasureTheory.HasIntervalIntegral P
+      ((2 * (π : ℂ) * Complex.I / (n.factorial : ℂ)) •
+        iteratedDeriv n (fun q ↦ cuspFunction h f q hh.ne') 0)
+      MeasureTheory.volume (0 * s) (h * s) := by
+    rw [zero_mul, hsh]
+    exact hi
+  have hm := (he.comp_mul_right hs).smul (-Complex.I : ℂ)
+  have hv : (-Complex.I : ℂ) • (s⁻¹ • ((2 * (π : ℂ) * Complex.I / (n.factorial : ℂ)) •
+      iteratedDeriv n (fun q ↦ cuspFunction h f q hh.ne') 0)) =
+      (h : ℂ) * (qExpansion h f hh.ne').coeff n := by
+    have hp := Complex.ofReal_ne_zero.mpr Real.pi_ne_zero
+    have hn : (n.factorial : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)
+    rw [qExpansion_coeff, Complex.real_smul, smul_eq_mul, smul_eq_mul]
+    simp only [s, ofReal_inv, ofReal_div, ofReal_mul, ofReal_ofNat]
+    field_simp
+    ring_nf
+    simp [Complex.I_sq]
+  rw [hv] at hm
+  refine hm.congr_ae (.of_forall fun u ↦ ?_)
   let τ : ℍ := ⟨u + t * I, by simpa using ht⟩
   have heq : circleMap 0 R (u * s) = Periodic.qParam h τ hh.ne' := by
     simp only [circleMap, ofReal_exp, ← Complex.exp_add, zero_add, τ, R, s, Periodic.qParam,
@@ -375,12 +388,28 @@ lemma qExpansion_coeff_eq_intervalIntegral {f : ℍ → ℂ} (hh : 0 < h)
     field_simp
     ring
   have hQ := Periodic.qParam_ne_zero (τ : ℂ) hh.ne'
-  have hπ := Complex.ofReal_ne_zero.mpr Real.pi_ne_zero
   simp only [P, deriv_circleMap, heq, sub_zero, smul_eq_mul, eq_cuspFunction τ hh.ne' hfper,
-    pow_succ, s, Complex.ofReal_div _ _ (hs := hh.ne'.isUnit), Complex.ofReal_mul,
-    Complex.ofReal_ofNat]
+    pow_succ]
   field_simp
-  ring
+  ring_nf
+  simp [Complex.I_sq, τ, UpperHalfPlane.coe_I]
+
+/--
+If `h` is a positive strict period of `f`, then the `q`-expansion coefficient can be expressed
+as an integral along a horizontal line in the upper half-plane from `t * I` to `h + t * I`, for
+any `0 < t`.
+-/
+lemma qExpansion_coeff_eq_intervalIntegral {f : ℍ → ℂ} (hh : 0 < h)
+    (hfper : Periodic (f ∘ ofComplex) h) (hfhol : MDiff f) (hfbdd : IsBoundedAtImInfty f)
+    (n : ℕ) {t : ℝ} (ht : 0 < t) : (qExpansion h f hh.ne').coeff n =
+      Checked.div 1 (h : ℂ) (ofReal_ne_zero.mpr hh.ne').isUnit *
+        intervalIntegral (fun u ↦
+        Checked.div 1 ((Periodic.qParam h (u + t * I) hh.ne') ^ n)
+          ((Periodic.qParam_ne_zero (u + t * I) hh.ne').isUnit.pow n) *
+          f ⟨u + t * I, by simpa using ht⟩) 0 h MeasureTheory.volume
+          (hasIntervalIntegral_qExpansion hh hfper hfhol hfbdd n ht).intervalIntegralExists := by
+  rw [(hasIntervalIntegral_qExpansion hh hfper hfhol hfbdd n ht).intervalIntegral_eq,
+    ← mul_assoc, one_div_mul_cancel, one_mul]
 
 theorem exp_decay_sub_atImInfty {f : ℍ → ℂ} (hh : 0 < h)
     (hfper : Periodic (f ∘ ofComplex) h) (hfhol : MDiff f) (hfbdd : IsBoundedAtImInfty f) :
@@ -419,10 +448,15 @@ namespace ModularFormClass
 protected lemma qExpansion_coeff_eq_intervalIntegral [ModularFormClass F Γ k]
     (hh : 0 < h) (hΓ : h ∈ Γ.strictPeriods) (n : ℕ) {t : ℝ} (ht : 0 < t) :
     (qExpansion h f hh.ne').coeff n =
-      Checked.div 1 (h : ℂ) (ofReal_ne_zero.mpr hh.ne').isUnit * ∫ u in 0..h,
+      Checked.div 1 (h : ℂ) (ofReal_ne_zero.mpr hh.ne').isUnit *
+        intervalIntegral (fun u ↦
         Checked.div 1 ((Periodic.qParam h (u + t * I) hh.ne') ^ n)
           ((Periodic.qParam_ne_zero (u + t * I) hh.ne').isUnit.pow n) *
-          f ⟨u + t * I, by simpa using ht⟩ :=
+          f ⟨u + t * I, by simpa using ht⟩) 0 h MeasureTheory.volume
+          (by
+            have : Fact (IsCusp OnePoint.infty Γ) := ⟨Γ.isCusp_of_mem_strictPeriods hh hΓ⟩
+            exact (hasIntervalIntegral_qExpansion hh (periodic_comp_ofComplex f hΓ)
+              (holo f) (bdd_at_infty f) n ht).intervalIntegralExists) :=
   have : Fact (IsCusp OnePoint.infty Γ) := ⟨Γ.isCusp_of_mem_strictPeriods hh hΓ⟩
   qExpansion_coeff_eq_intervalIntegral hh (periodic_comp_ofComplex f hΓ)
     (holo f) (bdd_at_infty f) n ht

@@ -6,6 +6,8 @@ Authors: Kalle Kytölä
 module
 
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
+public import Mathlib.MeasureTheory.Integral.Bochner.Real
+public import Mathlib.MeasureTheory.Integral.Bochner.Restriction
 
 /-!
 # The layer cake formula / Cavalieri's principle / tail probability formula
@@ -97,6 +99,15 @@ section Layercake
 
 variable {α : Type*} [SigmaAlgebra α] {f : α → ℝ} {g : ℝ → ℝ}
 
+/-- The superlevel parameter ranges over positive heights. The fiber `Ioc 0 t`
+is empty for a nonpositive height, including on exceptional sets where the original
+a.e. nonnegative function may take negative values. -/
+theorem integrable_restrict_Ioc_of_pos (h : ∀ t > 0, IntervalIntegrable g volume 0 t) (t : ℝ) :
+    Integrable g (volume.restrict (Ioc 0 t)) := by
+  rcases lt_or_ge 0 t with ht | ht
+  · exact (h t ht).1
+  · simp [Ioc_eq_empty_of_le ht]
+
 /-- An auxiliary version of the layer cake formula (Cavalieri's principle, tail probability
 formula), with a measurability assumption that would also essentially follow from the
 integrability assumptions, and a sigma-finiteness assumption.
@@ -106,25 +117,22 @@ See `MeasureTheory.lintegral_comp_eq_lintegral_meas_le_mul` and
 cake formula. -/
 theorem lintegral_comp_eq_lintegral_meas_le_mul_of_measurable_of_sigmaFinite
     (μ : Measure α) [SFinite μ]
-    (f_nn : 0 ≤ f) (f_mble : Measurable f)
+    (_f_nn : 0 ≤ f) (f_mble : Measurable f)
     (g_intble : ∀ t > 0, IntervalIntegrable g volume 0 t) (g_mble : Measurable g)
     (g_nn : ∀ t > 0, 0 ≤ g t) :
-    ∫⁻ ω, ENNReal.ofReal (∫ t in 0..f ω, g t) ∂μ =
+    ∫⁻ ω, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) ∂μ =
       ∫⁻ t in Ioi 0, μ {a : α | t ≤ f a} * ENNReal.ofReal (g t) := by
-  have g_intble' : ∀ t : ℝ, 0 ≤ t → IntervalIntegrable g volume 0 t := by
-    intro t ht
-    rcases eq_or_lt_of_le ht with h | h
-    · simp [← h]
-    · exact g_intble t h
   have integrand_eq : ∀ ω,
-      ENNReal.ofReal (∫ t in 0..f ω, g t) = ∫⁻ t in Ioc 0 (f ω), ENNReal.ofReal (g t) := by
+      ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) =
+        ∫⁻ t in Ioc 0 (f ω), ENNReal.ofReal (g t) := by
     intro ω
     have g_ae_nn : 0 ≤ᵐ[volume.restrict (Ioc 0 (f ω))] g := by
       filter_upwards [self_mem_ae_restrict (measurableSet_Ioc : MeasurableSet (Ioc 0 (f ω)))]
         with x hx using g_nn x hx.1
-    rw [← ofReal_integral_eq_lintegral_ofReal (g_intble' (f ω) (f_nn ω)).1 g_ae_nn]
-    congr
-    exact intervalIntegral.integral_of_le (f_nn ω)
+    exact ofReal_integral_eq_lintegral_ofReal (integrable_restrict_Ioc_of_pos g_intble (f ω))
+      g_ae_nn
   rw [lintegral_congr integrand_eq]
   simp_rw [← lintegral_indicator measurableSet_Ioc]
   rw [← lintegral_indicator measurableSet_Ioi, lintegral_lintegral_swap]
@@ -196,19 +204,20 @@ theorem lintegral_comp_eq_lintegral_meas_le_mul_of_measurable (μ : Measure α)
     (f_nn : 0 ≤ f) (f_mble : Measurable f)
     (g_intble : ∀ t > 0, IntervalIntegrable g volume 0 t) (g_mble : Measurable g)
     (g_nn : ∀ t > 0, 0 ≤ g t) :
-    ∫⁻ ω, ENNReal.ofReal (∫ t in 0..f ω, g t) ∂μ =
+    ∫⁻ ω, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) ∂μ =
       ∫⁻ t in Ioi 0, μ {a : α | t ≤ f a} * ENNReal.ofReal (g t) := by
   /- We will reduce to the sigma-finite case, after excluding two easy cases where the result
   is more or less obvious. -/
-  have f_nonneg : ∀ ω, 0 ≤ f ω := fun ω ↦ f_nn ω
   -- trivial case where `g` is ae zero. Then both integrals vanish.
   by_cases H1 : g =ᵐ[volume.restrict (Ioi (0 : ℝ))] 0
-  · have A : ∫⁻ ω, ENNReal.ofReal (∫ t in 0..f ω, g t) ∂μ = 0 := by
-      have : ∀ ω, ∫ t in 0..f ω, g t = ∫ t in 0..f ω, 0 := by
+  · have A : ∫⁻ ω, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) ∂μ = 0 := by
+      have : ∀ ω, integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists = 0 := by
         intro ω
-        simp_rw [intervalIntegral.integral_of_le (f_nonneg ω)]
-        apply integral_congr_ae
-        exact ae_restrict_of_ae_restrict_of_subset Ioc_subset_Ioi_self H1
+        exact integral_eq_zero_of_ae
+          (ae_restrict_of_ae_restrict_of_subset Ioc_subset_Ioi_self H1)
       simp [this]
     have B : ∫⁻ t in Ioi 0, μ {a : α | t ≤ f a} * ENNReal.ofReal (g t) = 0 := by
       have : (fun t ↦ μ {a : α | t ≤ f a} * ENNReal.ofReal (g t))
@@ -218,9 +227,10 @@ theorem lintegral_comp_eq_lintegral_meas_le_mul_of_measurable (μ : Measure α)
     rw [A, B]
   -- easy case where both sides are obviously infinite: for some `s`, one has
   -- `μ {a : α | s < f a} = ∞` and moreover `g` is not ae zero on `[0, s]`.
-  by_cases! H2 : ∃ s > 0, 0 < ∫ t in 0..s, g t ∧ μ {a : α | s < f a} = ∞
+  by_cases! H2 : ∃ s > 0, 0 < integral (volume.restrict (Ioc 0 (s))) g
+          (integrable_restrict_Ioc_of_pos g_intble s).bochnerIntegralExists ∧
+          μ {a : α | s < f a} = ∞
   · rcases H2 with ⟨s, s_pos, hs, h's⟩
-    rw [intervalIntegral.integral_of_le s_pos.le] at hs
     /- The first integral is infinite, as for `t ∈ [0, s]` one has `μ {a : α | t ≤ f a} = ∞`,
     and moreover the additional integral `g` is not uniformly zero. -/
     have A : ∫⁻ t in Ioi 0, μ {a : α | t ≤ f a} * ENNReal.ofReal (g t) = ∞ := by
@@ -243,21 +253,32 @@ theorem lintegral_comp_eq_lintegral_meas_le_mul_of_measurable (μ : Measure α)
     /- The second integral is infinite, as one integrates among other things on those `ω` where
     `f ω > s`: this is an infinite measure set, and on it the integrand is bounded below
     by `∫ t in 0..s, g t` which is positive. -/
-    have B : ∫⁻ ω, ENNReal.ofReal (∫ t in 0..f ω, g t) ∂μ = ∞ := by
+    have B : ∫⁻ ω, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) ∂μ = ∞ := by
       rw [eq_top_iff]
       calc
-      ∞ = ∫⁻ _ in {a | s < f a}, ENNReal.ofReal (∫ t in 0..s, g t) ∂μ := by
+      ∞ = ∫⁻ _ in {a | s < f a}, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (s))) g
+          (integrable_restrict_Ioc_of_pos g_intble s).bochnerIntegralExists) ∂μ := by
           simp only [lintegral_const, MeasurableSet.univ, Measure.restrict_apply, univ_inter,
             h's]
           rw [ENNReal.mul_top]
-          simpa [intervalIntegral.integral_of_le s_pos.le] using hs
-      _ ≤ ∫⁻ ω in {a | s < f a}, ENNReal.ofReal (∫ t in 0..f ω, g t) ∂μ := by
+          exact (ENNReal.ofReal_pos.mpr hs).ne'
+      _ ≤ ∫⁻ ω in {a | s < f a}, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) ∂μ := by
           apply setLIntegral_mono' (measurableSet_lt measurable_const f_mble) (fun a ha ↦ ?_)
           apply ENNReal.ofReal_le_ofReal
-          apply intervalIntegral.integral_mono_interval le_rfl s_pos.le (le_of_lt ha)
-          · filter_upwards [ae_restrict_mem measurableSet_Ioc] with t ht using g_nn _ ht.1
-          · exact g_intble _ (s_pos.trans ha)
-      _ ≤ ∫⁻ ω, ENNReal.ofReal (∫ t in 0..f ω, g t) ∂μ := setLIntegral_le_lintegral _ _
+          have hi := g_intble _ (s_pos.trans ha)
+          have hj := (hi.mono_set
+            (show uIcc 0 s ⊆ uIcc 0 (f a) by
+              rw [uIcc_of_le s_pos.le, uIcc_of_le (s_pos.trans ha).le]
+              exact Icc_subset_Icc le_rfl (le_of_lt ha)))
+          rw [← intervalIntegral.integral_of_le s_pos.le hj.intervalIntegralExists,
+            ← intervalIntegral.integral_of_le (s_pos.trans ha).le hi.intervalIntegralExists]
+          refine intervalIntegral.integral_mono_interval le_rfl s_pos.le (le_of_lt ha) ?_ hi
+          filter_upwards [ae_restrict_mem measurableSet_Ioc] with t ht using g_nn _ ht.1
+      _ ≤ ∫⁻ ω, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) ∂μ :=
+          setLIntegral_le_lintegral _ _
     rw [A, B]
   /- It remains to handle the interesting case, where `g` is not zero, but both integrals are
   not obviously infinite. Let `M` be the largest number such that `g = 0` on `[0, M]`. Then we
@@ -317,11 +338,13 @@ theorem lintegral_comp_eq_lintegral_meas_le_mul_of_measurable (μ : Measure α)
           rw [lt_top_iff_ne_top]
           apply H2 _ (M_nonneg.trans_lt (uM n))
           by_contra H3
-          rw [not_lt, intervalIntegral.integral_of_le (M_nonneg.trans (uM n).le)] at H3
+          rw [not_lt] at H3
           have g_nn_ae : ∀ᵐ t ∂(volume.restrict (Ioc 0 (u n))), 0 ≤ g t := by
             filter_upwards [ae_restrict_mem measurableSet_Ioc] with s hs using g_nn _ hs.1
-          have Ig : ∫ (t : ℝ) in Ioc 0 (u n), g t = 0 :=
-            le_antisymm H3 (integral_nonneg_of_ae g_nn_ae)
+          have Ig : integral (volume.restrict (Ioc 0 (u n))) g
+              (integrable_restrict_Ioc_of_pos g_intble (u n)).bochnerIntegralExists = 0 :=
+            le_antisymm H3 (integral_nonneg_of_ae g_nn_ae
+              (integrable_restrict_Ioc_of_pos g_intble (u n)).bochnerIntegralExists)
           have J : ∀ᵐ t ∂(volume.restrict (Ioc 0 (u n))), g t = 0 :=
             (integral_eq_zero_iff_of_nonneg_ae g_nn_ae
               (g_intble (u n) (M_nonneg.trans_lt (uM n))).1).1 Ig
@@ -340,15 +363,18 @@ theorem lintegral_comp_eq_lintegral_meas_le_mul_of_measurable (μ : Measure α)
     exact ⟨⟨s⟩⟩
   -- the first integrals with respect to `μ` and to `ν` coincide, as points with `f a ≤ M` are
   -- weighted by zero as `g` vanishes there.
-  have A : ∫⁻ ω, ENNReal.ofReal (∫ t in 0..f ω, g t) ∂μ
-         = ∫⁻ ω, ENNReal.ofReal (∫ t in 0..f ω, g t) ∂ν := by
+  have A : ∫⁻ ω, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) ∂μ
+         = ∫⁻ ω, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) ∂ν := by
     have meas : MeasurableSet {a | M < f a} := measurableSet_lt measurable_const f_mble
-    have I : ∫⁻ ω in {a | M < f a}ᶜ, ENNReal.ofReal (∫ t in 0..f ω, g t) ∂μ
+    have I : ∫⁻ ω in {a | M < f a}ᶜ, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) ∂μ
              = ∫⁻ _ in {a | M < f a}ᶜ, 0 ∂μ := by
       apply setLIntegral_congr_fun meas.compl (fun s hs ↦ ?_)
-      have : ∫ (t : ℝ) in 0..f s, g t = ∫ (t : ℝ) in 0..f s, 0 := by
-        simp_rw [intervalIntegral.integral_of_le (f_nonneg s)]
-        apply integral_congr_ae
+      have : integral (volume.restrict (Ioc 0 (f s))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f s)).bochnerIntegralExists = 0 := by
+        apply integral_eq_zero_of_ae
         apply ae_mono (restrict_mono ?_ le_rfl) hgM
         apply Ioc_subset_Ioc_right
         simpa using hs
@@ -394,7 +420,8 @@ See `MeasureTheory.lintegral_comp_eq_lintegral_meas_lt_mul` for a version with s
 theorem lintegral_comp_eq_lintegral_meas_le_mul (μ : Measure α) (f_nn : 0 ≤ᵐ[μ] f)
     (f_mble : AEMeasurable f μ) (g_intble : ∀ t > 0, IntervalIntegrable g volume 0 t)
     (g_nn : ∀ᵐ t ∂volume.restrict (Ioi 0), 0 ≤ g t) :
-    ∫⁻ ω, ENNReal.ofReal (∫ t in 0..f ω, g t) ∂μ =
+    ∫⁻ ω, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) ∂μ =
       ∫⁻ t in Ioi 0, μ {a : α | t ≤ f a} * ENNReal.ofReal (g t) := by
   obtain ⟨G, G_mble, G_nn, g_eq_G⟩ : ∃ G : ℝ → ℝ, Measurable G ∧ 0 ≤ G
       ∧ g =ᵐ[volume.restrict (Ioi 0)] G := by
@@ -422,15 +449,15 @@ theorem lintegral_comp_eq_lintegral_meas_le_mul (μ : Measure α) (f_nn : 0 ≤�
     apply measure_congr
     filter_upwards [f_eq_F] with a ha using by simp [ha]
   have eq₂ : ∀ᵐ ω ∂μ,
-      ENNReal.ofReal (∫ t in 0..f ω, g t) = ENNReal.ofReal (∫ t in 0..F ω, G t) := by
+      ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) =
+        ENNReal.ofReal (integral (volume.restrict (Ioc 0 (F ω))) G
+          (integrable_restrict_Ioc_of_pos G_intble (F ω)).bochnerIntegralExists) := by
     filter_upwards [f_eq_F] with ω fω_nn
-    rw [fω_nn]
     congr 1
-    refine intervalIntegral.integral_congr_ae ?_
-    have fω_nn : 0 ≤ F ω := F_nn ω
-    rw [uIoc_of_le fω_nn, ←
-      ae_restrict_iff' (measurableSet_Ioc : MeasurableSet (Ioc (0 : ℝ) (F ω)))]
-    exact g_eq_G_on (F ω)
+    simp only [fω_nn]
+    exact integral_congr_ae (g_eq_G_on (F ω))
+      (integrable_restrict_Ioc_of_pos g_intble _).bochnerIntegralExists
   simp_rw [lintegral_congr_ae eq₂, eq₁]
   exact lintegral_comp_eq_lintegral_meas_le_mul_of_measurable μ F_nn F_mble
           G_intble G_mble (fun t _ => G_nn t)
@@ -453,8 +480,10 @@ theorem lintegral_eq_lintegral_meas_le (μ : Measure α) (f_nn : 0 ≤ᵐ[μ] f)
       (Eventually.of_forall fun _ => zero_le_one)
   simp_rw [cst, ENNReal.ofReal_one, mul_one] at key
   rw [← key]
-  congr with ω
-  simp only [intervalIntegral.integral_const, sub_zero, smul_eq_mul, mul_one]
+  apply lintegral_congr
+  intro ω
+  rw [integral_const, measureReal_restrict_apply_univ, Real.volume_real_Ioc, sub_zero,
+    smul_eq_mul, mul_one, ENNReal.ofReal_max, ENNReal.ofReal_zero, max_eq_left zero_le]
 
 end Layercake
 
@@ -478,7 +507,8 @@ instead. -/
 theorem lintegral_comp_eq_lintegral_meas_lt_mul (μ : Measure α) (f_nn : 0 ≤ᵐ[μ] f)
     (f_mble : AEMeasurable f μ) (g_intble : ∀ t > 0, IntervalIntegrable g volume 0 t)
     (g_nn : ∀ᵐ t ∂volume.restrict (Ioi 0), 0 ≤ g t) :
-    ∫⁻ ω, ENNReal.ofReal (∫ t in 0..f ω, g t) ∂μ =
+    ∫⁻ ω, ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+          (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists) ∂μ =
       ∫⁻ t in Ioi 0, μ {a : α | t < f a} * ENNReal.ofReal (g t) := by
   rw [lintegral_comp_eq_lintegral_meas_le_mul μ f_nn f_mble g_intble g_nn]
   apply lintegral_congr_ae
@@ -508,55 +538,61 @@ section LayercakeIntegral
 
 variable {α : Type*} [SigmaAlgebra α] {μ : Measure α} {f : α → ℝ}
 
-/-- The standard case of the layer cake formula / Cavalieri's principle / tail probability formula:
+theorem Integrable.integrable_meas_lt (hf : Integrable f μ) (hf0 : 0 ≤ᵐ[μ] f) :
+    Integrable (fun t ↦ μ.real {x | t < f x}) (volume.restrict (Ioi 0)) := by
+  have hm : Measurable fun t ↦ μ {x | t < f x} :=
+    Antitone.measurable (fun _ _ hst ↦ measure_mono fun _ h ↦ lt_of_le_of_lt hst h)
+  refine integrable_toReal_of_lintegral_ne_top hm.aemeasurable ?_
+  rw [← lintegral_eq_lintegral_meas_lt μ hf0 hf.aemeasurable]
+  exact hf.lintegral_lt_top.ne
 
-For an integrable a.e.-nonnegative real-valued function `f`, the Bochner integral of `f` can be
-written (roughly speaking) as: `∫ f ∂μ = ∫ t in 0..∞, μ {ω | f(ω) > t}`.
-
-See `MeasureTheory.lintegral_eq_lintegral_meas_lt` for a version with Lebesgue integral `∫⁻`
-instead. -/
 theorem Integrable.integral_eq_integral_meas_lt
-    (f_intble : Integrable f μ) (f_nn : 0 ≤ᵐ[μ] f) :
-    ∫ ω, f ω ∂μ = ∫ t in Set.Ioi 0, μ.real {a : α | t < f a} := by
-  have key := lintegral_eq_lintegral_meas_lt μ f_nn f_intble.aemeasurable
-  have lhs_finite : ∫⁻ (ω : α), ENNReal.ofReal (f ω) ∂μ < ∞ := Integrable.lintegral_lt_top f_intble
-  have rhs_finite : ∫⁻ (t : ℝ) in Set.Ioi 0, μ {a | t < f a} < ∞ := by simp only [← key, lhs_finite]
-  have rhs_integrand_finite : ∀ (t : ℝ), t > 0 → μ {a | t < f a} < ∞ :=
-    fun t ht ↦ measure_gt_lt_top f_intble ht
-  convert! (ENNReal.toReal_eq_toReal_iff' lhs_finite.ne rhs_finite.ne).mpr key
-  · exact integral_eq_lintegral_of_nonneg_ae f_nn f_intble.aestronglyMeasurable
-  · have aux := @integral_eq_lintegral_of_nonneg_ae _ _ ((volume : Measure ℝ).restrict (Set.Ioi 0))
-      (fun t ↦ μ.real {a : α | t < f a}) ?_ ?_
-    · rw [aux]
-      congr 1
-      apply setLIntegral_congr_fun measurableSet_Ioi
-      exact fun t t_pos ↦ ENNReal.ofReal_toReal (rhs_integrand_finite t t_pos).ne
-    · exact Eventually.of_forall (fun x ↦ by positivity)
-    · apply Measurable.aestronglyMeasurable
-      refine Measurable.ennreal_toReal ?_
-      exact Antitone.measurable (fun _ _ hst ↦ measure_mono (fun _ h ↦ lt_of_le_of_lt hst h))
+    (hf : Integrable f μ) (hf0 : 0 ≤ᵐ[μ] f) :
+    ∫ x, f x ∂μ = integral (volume.restrict (Ioi 0)) (fun t ↦ μ.real {x | t < f x})
+      (hf.integrable_meas_lt hf0).bochnerIntegralExists := by
+  have hm : Measurable fun t ↦ μ {x | t < f x} :=
+    Antitone.measurable (fun _ _ hst ↦ measure_mono fun _ h ↦ lt_of_le_of_lt hst h)
+  have hn := (lintegral_eq_lintegral_meas_lt μ hf0 hf.aemeasurable).symm.trans_ne
+    hf.lintegral_lt_top.ne
+  rw [integral_eq_lintegral_of_nonneg_ae hf0 hf,
+    lintegral_eq_lintegral_meas_lt μ hf0 hf.aemeasurable]
+  exact (integral_toReal hm.aemeasurable hn).symm
+
+theorem Integrable.integrable_meas_le (hf : Integrable f μ) (hf0 : 0 ≤ᵐ[μ] f) :
+    Integrable (fun t ↦ μ.real {x | t ≤ f x}) (volume.restrict (Ioi 0)) :=
+  (hf.integrable_meas_lt hf0).congr
+    ((meas_le_ae_eq_meas_lt μ (volume.restrict (Ioi 0)) f).mono fun _ h ↦
+      congrArg ENNReal.toReal h.symm)
 
 theorem Integrable.integral_eq_integral_meas_le
-    (f_intble : Integrable f μ) (f_nn : 0 ≤ᵐ[μ] f) :
-    ∫ ω, f ω ∂μ = ∫ t in Set.Ioi 0, μ.real {a : α | t ≤ f a} := by
-  rw [Integrable.integral_eq_integral_meas_lt f_intble f_nn]
-  apply integral_congr_ae
+    (hf : Integrable f μ) (hf0 : 0 ≤ᵐ[μ] f) :
+    ∫ x, f x ∂μ = integral (volume.restrict (Ioi 0)) (fun t ↦ μ.real {x | t ≤ f x})
+      (hf.integrable_meas_le hf0).bochnerIntegralExists := by
+  rw [hf.integral_eq_integral_meas_lt hf0]
+  refine integral_congr_ae ?_ (hf.integrable_meas_lt hf0).bochnerIntegralExists
   filter_upwards [meas_le_ae_eq_meas_lt μ (volume.restrict (Ioi 0)) f] with t ht
   exact congrArg ENNReal.toReal ht.symm
 
-lemma Integrable.integral_eq_integral_Ioc_meas_le {f : α → ℝ} {M : ℝ}
-    (f_intble : Integrable f μ) (f_nn : 0 ≤ᵐ[μ] f) (f_bdd : f ≤ᵐ[μ] (fun _ ↦ M)) :
-    ∫ ω, f ω ∂μ = ∫ t in Ioc 0 M, μ.real {a : α | t ≤ f a} := by
-  rw [f_intble.integral_eq_integral_meas_le f_nn]
-  rw [setIntegral_eq_of_subset_of_ae_sdiff_eq_zero
-      nullMeasurableSet_Ioi Ioc_subset_Ioi_self ?_]
-  apply Eventually.of_forall (fun t ht ↦ ?_)
-  have htM : M < t := by simp_all only [Set.mem_sdiff, mem_Ioi, mem_Ioc, not_and, not_le]
-  have obs : μ {a | M < f a} = 0 := by
-    rw [measure_eq_zero_iff_ae_notMem]
-    filter_upwards [f_bdd] with a ha using not_lt.mpr ha
-  rw [measureReal_def, ENNReal.toReal_eq_zero_iff]
-  exact Or.inl <| measure_mono_null (fun a ha ↦ lt_of_lt_of_le htM ha) obs
+lemma Integrable.integral_eq_integral_Ioc_meas_le {M : ℝ}
+    (hf : Integrable f μ) (hf0 : 0 ≤ᵐ[μ] f) (hb : f ≤ᵐ[μ] (fun _ ↦ M)) :
+    ∫ x, f x ∂μ = integral (volume.restrict (Ioc 0 M)) (fun t ↦ μ.real {x | t ≤ f x})
+      ((hf.integrable_meas_le hf0).mono_measure
+        (Measure.restrict_mono Ioc_subset_Ioi_self le_rfl)).bochnerIntegralExists := by
+  rw [hf.integral_eq_integral_meas_le hf0]
+  have hz : HasBochnerIntegral (fun t ↦ μ.real {x | t ≤ f x}) 0
+      (volume.restrict (Ioi 0 \ Ioc 0 M)) := by
+    apply HasBochnerIntegral.zero.congr
+    filter_upwards [ae_restrict_mem (measurableSet_Ioi.diff measurableSet_Ioc)] with t ht
+    have htM : M < t := lt_of_not_ge fun he ↦ ht.2 ⟨ht.1, he⟩
+    have he : μ {x | t ≤ f x} = 0 :=
+      measure_eq_zero_iff_ae_notMem.mpr (hb.mono fun _ h ↦ not_le.mpr (lt_of_le_of_lt h htM))
+    simp only [Pi.zero_apply, measureReal_def, he, ENNReal.toReal_zero]
+  have hi := hasBochnerIntegral_integral
+    ((hf.integrable_meas_le hf0).mono_measure
+      (Measure.restrict_mono (Ioc_subset_Ioi_self (a := M)) le_rfl)).bochnerIntegralExists
+  have hu := hz.union hi disjoint_sdiff_left measurableSet_Ioc
+  rw [zero_add, sdiff_union_of_subset Ioc_subset_Ioi_self] at hu
+  exact hu.integral_eq
 
 end LayercakeIntegral
 

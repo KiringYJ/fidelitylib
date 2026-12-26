@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2022 Sébastien Gouëzel. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Sébastien Gouëzel
+Authors: Sébastien Gouëzel, Yi-Jing Tseng
 -/
 module
 
@@ -274,6 +274,11 @@ variable [SigmaAlgebra E] [BorelSpace E]
 local notation "μ" => MeasureTheory.Measure.addHaar
 
 variable (E) in
+@[fun_prop]
+theorem u_integrable : Integrable (u : E → ℝ) μ :=
+  (u_continuous E).integrable_of_hasCompactSupport (u_compact_support E)
+
+variable (E) in
 theorem u_int_pos : 0 < ∫ x : E, u x ∂μ := by
   refine (integral_pos_iff_support_of_nonneg u_nonneg ?_).mpr ?_
   · exact (u_continuous E).integrable_of_hasCompactSupport (u_compact_support E)
@@ -299,9 +304,22 @@ theorem w_mul_φ_nonneg (D : ℝ) (hD : IsUnit D) (x y : E) : 0 ≤ w D hD y * �
 
 variable (E)
 
+theorem u_scaled_integrable {D : ℝ} (hD : IsUnit D) :
+    Integrable (fun x : E ↦ u (D⁻¹ • x)) μ :=
+  (hasBochnerIntegral_comp_smul μ D⁻¹ (hR := hD.inv₀.pow _)
+    (u_integrable E).hasBochnerIntegral).integrable
+
+@[fun_prop]
+theorem w_integrable {D : ℝ} (hD : IsUnit D) : Integrable (w D hD : E → ℝ) μ := by
+  rw [w_def]
+  exact (u_scaled_integrable E hD).smul
+    (Checked.inv ((∫ x : E, u x ∂μ) * |D| ^ finrank ℝ E)
+      (mul_pos (u_int_pos E) (pow_pos (abs_pos.mpr hD.ne_zero) _)).ne'.isUnit)
+
 theorem w_integral {D : ℝ} (hD : IsUnit D) : ∫ x : E, w D hD x ∂μ = 1 := by
   unfold w
-  rw [integral_smul, integral_comp_inv_smul μ (u : E → ℝ) D (hR := hD)]
+  rw [integral_smul _ _ (u_scaled_integrable E hD).bochnerIntegralExists,
+    integral_comp_inv_smul μ (u : E → ℝ) D (hR := hD) (u_integrable E).bochnerIntegralExists]
   simp only [abs_pow, smul_eq_mul, mul_comm (|D| ^ finrank ℝ E) (∫ x : E, u x ∂μ),
     inv_mul_cancel₀]
 
@@ -321,15 +339,27 @@ theorem w_compact_support {D : ℝ} (Dpos : 0 < D) :
 
 variable {E}
 
+theorem y_integrable (D : ℝ) (hD : IsUnit D) (x : E) :
+    Integrable (fun t ↦ w D hD t * φ (x - t)) μ := by
+  have hφ : Measurable (φ : E → ℝ) := measurable_const.indicator measurableSet_closedBall
+  refine (w_integrable E hD).mono'
+    ((w_integrable E hD).aestronglyMeasurable.mul
+      (hφ.comp (measurable_const.sub measurable_id)).aestronglyMeasurable) ?_
+  refine ae_of_all _ fun t ↦ ?_
+  rw [Real.norm_of_nonneg (w_mul_φ_nonneg D hD x t)]
+  exact mul_le_of_le_one_right (w_nonneg D hD t)
+    (indicator_le_self' (fun _ _ ↦ zero_le_one) _)
+
 /-- An auxiliary function to construct partitions of unity on finite-dimensional real vector spaces.
 It is the convolution between a smooth function of integral `1` supported in the ball of radius `D`,
 with the indicator function of the closed unit ball. Therefore, it is smooth, equal to `1` on the
 ball of radius `1 - D`, with support equal to the ball of radius `1 + D`. -/
-def y (D : ℝ) (hD : IsUnit D) : E → ℝ :=
-  w D hD ⋆[lsmul ℝ ℝ, μ] φ
+def y (D : ℝ) (hD : IsUnit D) (x : E) : ℝ :=
+  (w D hD ⋆[lsmul ℝ ℝ, μ] φ) x (y_integrable D hD x).bochnerIntegralExists
 
 theorem y_neg (D : ℝ) (hD : IsUnit D) (x : E) : y D hD (-x) = y D hD x := by
-  apply convolution_neg_of_neg_eq
+  refine convolution_neg_of_neg_eq (lsmul ℝ ℝ) (g := φ) ?_ ?_
+    (y_integrable D hD x).bochnerIntegralExists
   · filter_upwards with x
     simp only [w_def, smul_neg, u_neg, smul_eq_mul]
   · filter_upwards with x
@@ -337,7 +367,8 @@ theorem y_neg (D : ℝ) (hD : IsUnit D) (x : E) : y D hD (-x) = y D hD x := by
 
 theorem y_eq_one_of_mem_closedBall {D : ℝ} {x : E} (Dpos : 0 < D)
     (hx : x ∈ closedBall (0 : E) (1 - D)) : y D Dpos.ne'.isUnit x = 1 := by
-  change (w D Dpos.ne'.isUnit ⋆[lsmul ℝ ℝ, μ] φ) x = 1
+  change (w D Dpos.ne'.isUnit ⋆[lsmul ℝ ℝ, μ] φ) x
+    (y_integrable D Dpos.ne'.isUnit x).bochnerIntegralExists = 1
   have B : ∀ y : E, y ∈ ball x D → φ y = 1 := by
     have C : ball x D ⊆ ball 0 1 := by
       apply ball_subset_ball'
@@ -349,13 +380,17 @@ theorem y_eq_one_of_mem_closedBall {D : ℝ} {x : E} (Dpos : 0 < D)
     linarith only [mem_ball.1 (C hy), h'y]
   have Bx : φ x = 1 := B _ (mem_ball_self Dpos)
   have B' : ∀ y, y ∈ ball x D → φ y = φ x := by rw [Bx]; exact B
-  rw [convolution_eq_right' _ (le_of_eq (w_support E Dpos)) B']
-  simp only [lsmul_apply, smul_eq_mul, integral_mul_const, w_integral E Dpos.ne'.isUnit, Bx,
-    one_mul]
+  have hi := w_integrable E Dpos.ne'.isUnit
+  refine (convolution_eq_right' (lsmul ℝ ℝ) (le_of_eq (w_support E Dpos)) B'
+    (y_integrable D Dpos.ne'.isUnit x).bochnerIntegralExists
+    (hi.mul_const (φ x)).bochnerIntegralExists).trans ?_
+  change integral μ (fun t ↦ w D Dpos.ne'.isUnit t * φ x) _ = 1
+  rw [integral_mul_const _ _ hi.bochnerIntegralExists, w_integral, Bx, one_mul]
 
 theorem y_eq_zero_of_notMem_ball {D : ℝ} {x : E} (Dpos : 0 < D) (hx : x ∉ ball (0 : E) (1 + D)) :
     y D Dpos.ne'.isUnit x = 0 := by
-  change (w D Dpos.ne'.isUnit ⋆[lsmul ℝ ℝ, μ] φ) x = 0
+  change (w D Dpos.ne'.isUnit ⋆[lsmul ℝ ℝ, μ] φ) x
+    (y_integrable D Dpos.ne'.isUnit x).bochnerIntegralExists = 0
   have B : ∀ y, y ∈ ball x D → φ y = 0 := by
     intro y hy
     simp only [φ, indicator, mem_closedBall_zero_iff, ite_eq_right_iff, one_ne_zero]
@@ -367,36 +402,29 @@ theorem y_eq_zero_of_notMem_ball {D : ℝ} {x : E} (Dpos : 0 < D) (hx : x ∉ ba
     exact hx (C (mem_ball_comm.1 hy))
   have Bx : φ x = 0 := B _ (mem_ball_self Dpos)
   have B' : ∀ y, y ∈ ball x D → φ y = φ x := by rw [Bx]; exact B
-  rw [convolution_eq_right' _ (le_of_eq (w_support E Dpos)) B']
-  simp only [lsmul_apply, smul_eq_mul, Bx, mul_zero, integral_const]
+  have hi := w_integrable E Dpos.ne'.isUnit
+  refine (convolution_eq_right' (lsmul ℝ ℝ) (le_of_eq (w_support E Dpos)) B'
+    (y_integrable D Dpos.ne'.isUnit x).bochnerIntegralExists
+    (hi.mul_const (φ x)).bochnerIntegralExists).trans ?_
+  change integral μ (fun t ↦ w D Dpos.ne'.isUnit t * φ x) _ = 0
+  rw [integral_mul_const _ _ hi.bochnerIntegralExists, w_integral, Bx, one_mul]
 
 theorem y_nonneg (D : ℝ) (hD : IsUnit D) (x : E) : 0 ≤ y D hD x :=
-  integral_nonneg (w_mul_φ_nonneg D hD x)
+  integral_nonneg (w_mul_φ_nonneg D hD x) (y_integrable D hD x).bochnerIntegralExists
 
 theorem y_le_one {D : ℝ} (x : E) (Dpos : 0 < D) : y D Dpos.ne'.isUnit x ≤ 1 := by
-  have A : (w D Dpos.ne'.isUnit ⋆[lsmul ℝ ℝ, μ] φ) x ≤
-      (w D Dpos.ne'.isUnit ⋆[lsmul ℝ ℝ, μ] 1) x := by
-    apply
-      convolution_mono_right_of_nonneg _ (w_nonneg D Dpos.ne'.isUnit)
-        (indicator_le_self' fun x _ => zero_le_one)
-        fun _ => zero_le_one
-    refine ((w_compact_support E Dpos).convolutionExists_left _ ?_
-      (locallyIntegrable_const (1 : ℝ)) x).integrable
-    exact continuous_const.mul ((u_continuous E).comp (by fun_prop))
-  have B : (w D Dpos.ne'.isUnit ⋆[lsmul ℝ ℝ, μ] fun _ => (1 : ℝ)) x = 1 := by
-    simp only [convolution, mul_one, lsmul_apply, smul_eq_mul, w_integral E Dpos.ne'.isUnit]
-  exact A.trans (le_of_eq B)
+  refine (integral_mono (y_integrable D Dpos.ne'.isUnit x).bochnerIntegralExists
+    (w_integrable E Dpos.ne'.isUnit).bochnerIntegralExists ?_).trans_eq
+      (w_integral E Dpos.ne'.isUnit)
+  intro t
+  exact mul_le_of_le_one_right (w_nonneg D Dpos.ne'.isUnit t)
+    (indicator_le_self' (fun _ _ ↦ zero_le_one) _)
 
 theorem y_pos_of_mem_ball {D : ℝ} {x : E} (Dpos : 0 < D) (D_lt_one : D < 1)
     (hx : x ∈ ball (0 : E) (1 + D)) : 0 < y D Dpos.ne'.isUnit x := by
   simp only [mem_ball_zero_iff] at hx
-  refine (integral_pos_iff_support_of_nonneg (w_mul_φ_nonneg D Dpos.ne'.isUnit x) ?_).2 ?_
-  · have F_comp : HasCompactSupport (w D Dpos.ne'.isUnit) := w_compact_support E Dpos
-    have B : LocallyIntegrable (φ : E → ℝ) μ :=
-      (locallyIntegrable_const _).indicator measurableSet_closedBall
-    have C : Continuous (w D Dpos.ne'.isUnit : E → ℝ) :=
-      continuous_const.mul ((u_continuous E).comp (by fun_prop))
-    exact (F_comp.convolutionExists_left (lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ) C B x).integrable
+  refine (integral_pos_iff_support_of_nonneg (w_mul_φ_nonneg D Dpos.ne'.isUnit x)
+    (y_integrable D Dpos.ne'.isUnit x)).mpr ?_
   · have B : 0 < 1 + D := by linarith
     set z := (D / (1 + D)) • x with hz
     have C : ball z (D * (1 + D - ‖x‖) / (1 + D)) ⊆
@@ -460,12 +488,12 @@ theorem y_smooth {g : ℝ → E → ℝ}
     exact fun hx' ↦ hx (ball_subset_closedBall (ball_subset_ball hD.2.le hx'))
   have hind : LocallyIntegrable (φ : E → ℝ) μ :=
     (locallyIntegrable_const _).indicator measurableSet_closedBall
-  have h := contDiffOn_convolution_left_with_param (lsmul ℝ ℝ) isOpen_Ioo
-    (isCompact_closedBall (0 : E) 1) hsupp hind hW_smooth
-  apply h.congr
+  refine contDiffOn_convolution_left_with_param (lsmul ℝ ℝ) isOpen_Ioo
+    (isCompact_closedBall (0 : E) 1) hsupp hind hW_smooth ?_
   rintro ⟨D, x⟩ hx
-  change g D x = (W D ⋆[lsmul ℝ ℝ, μ] φ) x
-  rw [hg D hx.1 hx.1.1.ne'.isUnit, hW D hx.1.1, y]
+  change HasConvolutionAt (W D) φ x (lsmul ℝ ℝ) μ (g D x)
+  rw [hg D hx.1 hx.1.1.ne'.isUnit, hW D hx.1.1]
+  exact hasBochnerIntegral_integral (y_integrable D hx.1.1.ne'.isUnit x).bochnerIntegralExists
 
 theorem y_support {D : ℝ} (Dpos : 0 < D) (D_lt_one : D < 1) :
     support (y D Dpos.ne'.isUnit : E → ℝ) = ball (0 : E) (1 + D) :=

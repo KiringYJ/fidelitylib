@@ -133,11 +133,18 @@ theorem _root_.MeasureTheory.IsCondExp.ae_eq_zero_or_one_iff (hm : m ≤ m0) {t 
       exact (by simpa using h_int : μ s < ∞).ne
     have h_meas {B : Set Ω} (hB : B ∈ m) : μ.real (t ∩ B) = μ.real (s ∩ B) := by
       have hB' : MeasurableSet B := measurableSet_iff_mem.2 (hm hB)
-      have h := hg.setIntegral_eq B hB hf.integrableOn
-      rw [setIntegral_congr_ae hB' (hc.mono fun ω hω _ ↦ hω), setIntegral_indicator hs',
-        integral_indicator₀ (ht.mono Measure.restrict_le_self), setIntegral_const,
-        setIntegral_const, measureReal_restrict_apply' hB'] at h
-      simpa [Set.inter_comm] using h.symm
+      have h₁ : HasBochnerIntegral (t.indicator fun _ ↦ (1 : ℝ))
+          (μ.real (t ∩ B)) (μ.restrict B) := by
+        rw [hasBochnerIntegral_indicator_iff₀ (ht.mono Measure.restrict_le_self),
+          Measure.restrict_restrict' hB']
+        exact hasBochnerIntegral_one_restrict (hμ_inter B)
+      have h₂ : HasBochnerIntegral (s.indicator fun _ ↦ (1 : ℝ))
+          (μ.real (s ∩ B)) (μ.restrict B) := by
+        rw [hasBochnerIntegral_indicator_iff hs', Measure.restrict_restrict hs']
+        exact hasBochnerIntegral_one_restrict
+          (measure_ne_top_of_subset Set.inter_subset_left hμs)
+      exact (((hg.hasBochnerIntegral_iff hB hf.integrableOn).mpr h₁).congr
+        (ae_restrict_of_ae hc)).unique h₂
     change ∃ s ∈ m, t =ᵐ[μ] s
     refine ⟨s, hs, ae_eq_set.2 ⟨?_, ?_⟩⟩
     · have h := h_meas (m.compl_mem hs)

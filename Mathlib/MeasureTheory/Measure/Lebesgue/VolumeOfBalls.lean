@@ -48,32 +48,48 @@ section general_case
 
 open MeasureTheory MeasureTheory.Measure Module ENNReal
 
+/-- Integration of the radial weight `exp (-‖x‖ ^ p)`, including the zero-dimensional case. -/
+theorem MeasureTheory.hasBochnerIntegral_exp_neg_norm_rpow {E : Type*} {p : ℝ}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E] [SigmaAlgebra E]
+    [BorelSpace E] (μ : Measure E) [IsAddHaarMeasure μ] (hp : 0 < p) :
+    HasBochnerIntegral (fun x : E ↦ Real.exp (-‖x‖ ^ p))
+      (μ.real (Metric.ball 0 1) * Real.Gamma ((finrank ℝ E : ℝ) / p + 1)) μ := by
+  obtain hE | hE := subsingleton_or_nontrivial E
+  · have : IsFiniteMeasure μ := by
+      constructor
+      rw [Set.univ_nonempty.eq_zero]
+      exact measure_singleton_lt_top
+    rw [(Metric.nonempty_ball.mpr zero_lt_one).eq_zero, ← Set.univ_nonempty.eq_zero]
+    simp only [finrank_zero_of_subsingleton, Nat.cast_zero, zero_div, zero_add,
+      Real.Gamma_one, mul_one]
+    have he := hasBochnerIntegral_const (μ := μ) (1 : ℝ)
+    rw [smul_eq_mul, mul_one] at he
+    refine he.congr (ae_of_all _ fun x ↦ ?_)
+    simp only [Subsingleton.elim x (0 : E), norm_zero, Real.zero_rpow hp.ne', neg_zero,
+      Real.exp_zero]
+  · have hd : (0 : ℝ) < finrank ℝ E := Nat.cast_pos.mpr finrank_pos
+    have hi : HasBochnerIntegral
+        (fun y : ℝ ↦ y ^ (finrank ℝ E ∸ 1) • Real.exp (-y ^ p))
+        ((1 / p) * Real.Gamma ((finrank ℝ E : ℝ) / p)) (volume.restrict (Set.Ioi 0)) := by
+      simp_rw [← Real.rpow_natCast _ (finrank ℝ E ∸ 1), smul_eq_mul, Nat.cast_monus finrank_pos,
+        Nat.cast_one]
+      simpa only [sub_add_cancel] using hasBochnerIntegral_rpow_mul_exp_neg_rpow hp
+        (show -1 < (finrank ℝ E : ℝ) - 1 by linarith)
+    have h := HasBochnerIntegral.fun_norm_addHaar μ (f := fun y ↦ Real.exp (-y ^ p)) hi
+    rw [Real.Gamma_add_one (div_pos hd hp).ne']
+    rw [nsmul_eq_mul, smul_eq_mul] at h
+    convert! h using 1
+    ring
+
 theorem MeasureTheory.measure_unitBall_eq_integral_div_gamma {E : Type*} {p : ℝ}
     [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E] [SigmaAlgebra E]
     [BorelSpace E] (μ : Measure E) [IsAddHaarMeasure μ] (hp : 0 < p) :
     μ (Metric.ball 0 1) =
-      .ofReal ((∫ (x : E), Real.exp (-‖x‖ ^ p) ∂μ) / Real.Gamma ((finrank ℝ E : ℝ) / p + 1)) := by
-  obtain hE | hE := subsingleton_or_nontrivial E
-  · have hquot (a : ℝ) : a / Real.Gamma ((finrank ℝ E : ℝ) / p + 1) = a := by
-      apply div_eq_iff.2
-      simp [finrank_zero_of_subsingleton, Real.Gamma_one]
-    rw [(Metric.nonempty_ball.mpr zero_lt_one).eq_zero, ← setIntegral_univ,
-      Set.univ_nonempty.eq_zero, integral_singleton, hquot, norm_zero, Real.zero_rpow hp.ne',
-      neg_zero, Real.exp_zero, smul_eq_mul, mul_one, measureReal_def,
-      ofReal_toReal (measure_ne_top μ {0})]
-  · have : (0 : ℝ) < finrank ℝ E := Nat.cast_pos.mpr finrank_pos
-    have : ((∫ y in Set.Ioi (0 : ℝ), y ^ (finrank ℝ E ∸ 1) • Real.exp (-y ^ p)) /
-        Real.Gamma ((finrank ℝ E : ℝ) / p + 1)) * (finrank ℝ E) = 1 := by
-      simp_rw [← Real.rpow_natCast _ (finrank ℝ E ∸ 1), smul_eq_mul, Nat.cast_monus finrank_pos,
-        Nat.cast_one]
-      rw [integral_rpow_mul_exp_neg_rpow hp (by linarith), sub_add_cancel,
-        div_mul_eq_mul_div₀]
-      apply div_eq_iff.2
-      rw [Real.Gamma_add_one (ne_of_gt (by positivity))]
-      field_simp
-    rw [integral_fun_norm_addHaar μ (fun x => Real.exp (-x ^ p)), nsmul_eq_mul, smul_eq_mul,
-      mul_div_assoc₀, mul_div_assoc₀, mul_comm, mul_assoc, this, mul_one, ofReal_measureReal _]
-    exact ne_of_lt measure_ball_lt_top
+      .ofReal (integral μ (fun x : E ↦ Real.exp (-‖x‖ ^ p))
+        (hasBochnerIntegral_exp_neg_norm_rpow μ hp).bochnerIntegralExists /
+          Real.Gamma ((finrank ℝ E : ℝ) / p + 1)) := by
+  rw [(hasBochnerIntegral_exp_neg_norm_rpow μ hp).integral_eq, mul_div_cancel_right₀,
+    ofReal_measureReal measure_ball_lt_top.ne]
 
 variable {E : Type*} [AddCommGroup E] [Module ℝ E] [FiniteDimensional ℝ E] [mE : SigmaAlgebra E]
   [tE : TopologicalSpace E] [IsTopologicalAddGroup E] [BorelSpace E] [T2Space E]
@@ -82,13 +98,14 @@ variable {E : Type*} [AddCommGroup E] [Module ℝ E] [FiniteDimensional ℝ E] [
   (h5 : ∀ r x, g (r • x) ≤ |r| * (g x))
 include h1 h2 h3 h4 h5
 
-theorem MeasureTheory.measure_lt_one_eq_integral_div_gamma {p : ℝ} (hp : 0 < p) :
-    μ {x : E | g x < 1} =
-      .ofReal ((∫ (x : E), Real.exp (-(g x) ^ p) ∂μ) / Real.Gamma ((finrank ℝ E : ℝ) / p + 1)) := by
+theorem MeasureTheory.hasBochnerIntegral_exp_neg_gauge_rpow {p : ℝ} (hp : 0 < p) :
+    HasBochnerIntegral (fun x : E ↦ Real.exp (-(g x) ^ p))
+      (μ.real {x | g x < 1} * Real.Gamma ((finrank ℝ E : ℝ) / p + 1)) μ ∧
+      μ {x | g x < 1} ≠ ⊤ := by
   -- We copy `E` to a new type `F` on which we will put the norm defined by `g`
   let F : Type _ := E
-  let p : AddGroupNorm F := ⟨⟨g, h1, h3, h2⟩, fun x hx ↦ h4 hx⟩
-  let : NormedAddCommGroup F := AddGroupNorm.toNormedAddCommGroup p
+  let N : AddGroupNorm F := ⟨⟨g, h1, h3, h2⟩, fun x hx ↦ h4 hx⟩
+  let : NormedAddCommGroup F := AddGroupNorm.toNormedAddCommGroup N
   let : NormedSpace ℝ F := { norm_smul_le := fun _ _ ↦ h5 _ _ }
   -- We put the new topology on F
   let : TopologicalSpace F := UniformSpace.toTopologicalSpace
@@ -103,19 +120,23 @@ theorem MeasureTheory.measure_lt_one_eq_integral_div_gamma {p : ℝ} (hp : 0 < p
   -- The measure `ν` is the measure on `F` defined by `μ`
   -- Since we have two different topologies, it is necessary to specify the topology of E
   let ν : Measure F := @Measure.map E F mE _ φ μ hφ.aemeasurable
-  convert! (measure_unitBall_eq_integral_div_gamma ν hp) using 1
-  · rw [@Measure.map_apply E F mE _ μ φ _ measurableSet_ball hφ.aemeasurable]
+  have he : ν (Metric.ball 0 1) = μ {x : E | g x < 1} := by
+    rw [@Measure.map_apply E F mE _ μ φ _ measurableSet_ball hφ.aemeasurable]
     congr!
     simp_rw [Metric.ball, dist_zero_right]
     rfl
-  · -- The map between `E` and `F` as a measurable equivalence
-    let ψ := @Homeomorph.toMeasurableEquiv E F tE mE _ _ _ _
-      (@ContinuousLinearEquiv.toHomeomorph ℝ ℝ _ _ _ _ _ _ E tE _ F _ _ _ _ φ)
-    -- The map `ψ` is measure preserving by construction
-    have : @MeasurePreserving E F mE _ ψ μ ν :=
-      @Measurable.measurePreserving E F mE _ ψ (@MeasurableEquiv.measurable E F mE _ ψ) _
-    rw [← this.integral_comp']
-    rfl
+  have hi := (hasBochnerIntegral_exp_neg_norm_rpow ν hp).comp_measurePreserving
+    (@Measurable.measurePreserving E F mE _ φ hφ μ)
+  rw [measureReal_def, he] at hi
+  exact ⟨hi, by rw [← he]; exact measure_ball_lt_top.ne⟩
+
+theorem MeasureTheory.measure_lt_one_eq_integral_div_gamma {p : ℝ} (hp : 0 < p) :
+    μ {x : E | g x < 1} =
+      .ofReal (integral μ (fun x : E ↦ Real.exp (-(g x) ^ p))
+        (hasBochnerIntegral_exp_neg_gauge_rpow μ h1 h2 h3 h4 h5 hp).1.bochnerIntegralExists /
+          Real.Gamma ((finrank ℝ E : ℝ) / p + 1)) := by
+  have h := hasBochnerIntegral_exp_neg_gauge_rpow μ h1 h2 h3 h4 h5 hp
+  rw [h.1.integral_eq, mul_div_cancel_right₀, ofReal_measureReal h.2]
 
 theorem MeasureTheory.measure_le_eq_lt [Nontrivial E] (r : ℝ) :
     μ {x : E | g x ≤ r} = μ {x : E | g x < r} := by
@@ -183,8 +204,9 @@ theorem MeasureTheory.volume_sum_rpow_lt_one (hp : 1 ≤ p) :
     positivity
   · simp_rw [← rpow_mul (h₂ _), div_mul_cancel₀ _ (hb := h₁.ne'.isUnit), Real.rpow_one,
       ← Finset.sum_neg_distrib, exp_sum]
-    rw [integral_fintype_prod_volume_eq_pow fun x : ℝ => exp (- |x| ^ p), integral_comp_abs
-      (f := fun x => exp (- x ^ p)), integral_exp_neg_rpow h₁]
+    have hi := (hasBochnerIntegral_exp_neg_rpow h₁).comp_abs
+    rw [integral_fintype_prod_volume_eq_pow (fun x : ℝ ↦ exp (-|x| ^ p))
+      hi.integrable, hi.integral_eq, two_mul]
   · rw [finrank_fintype_fun_eq_card]
 
 theorem MeasureTheory.volume_sum_rpow_lt [Nonempty ι] {p : ℝ} (hp : 1 ≤ p) (r : ℝ) :
@@ -257,8 +279,9 @@ theorem Complex.volume_sum_rpow_lt_one {p : ℝ} (hp : 1 ≤ p) :
     positivity
   · simp_rw [← rpow_mul (h₂ _), div_mul_cancel₀ _ (hb := h₁.ne'.isUnit), Real.rpow_one,
       ← Finset.sum_neg_distrib, Real.exp_sum]
-    rw [integral_fintype_prod_volume_eq_pow fun x : ℂ => Real.exp (- ‖x‖ ^ p),
-      Complex.integral_exp_neg_rpow hp]
+    have hi := Complex.hasBochnerIntegral_exp_neg_rpow h₁
+    rw [integral_fintype_prod_volume_eq_pow (fun x : ℂ ↦ Real.exp (-‖x‖ ^ p))
+      hi.integrable, hi.integral_eq]
   · rw [finrank_pi_fintype, Complex.finrank_real_complex, Finset.sum_const, smul_eq_mul,
       Nat.cast_mul, Nat.cast_ofNat, Fintype.card, mul_comm]
 

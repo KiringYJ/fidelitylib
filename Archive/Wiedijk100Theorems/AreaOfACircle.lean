@@ -85,6 +85,7 @@ theorem area_disc : volume (disc r) = NNReal.pi * r ^ 2 := by
   have hf : Continuous f := by fun_prop
   suffices ∫ x in -r..r, 2 * f x = NNReal.pi * r ^ 2 by
     have h : IntegrableOn f (Ioc (-r) r) := hf.integrableOn_Icc.mono_set Ioc_subset_Icc_self
+    have hi : IntegrableOn (f - Neg.neg ∘ f) (Ioc (-r) r) := h.sub h.neg
     calc
       volume (disc r) = volume (regionBetween (fun x => -f x) f (Ioc (-r) r)) := by
         rw [disc_eq_regionBetween]
@@ -108,7 +109,8 @@ theorem area_disc : volume (disc r) = NNReal.pi * r ^ 2 := by
     _ = (r : ℝ) * ((2 * (r : ℝ)) * (π / 2)) := by
       congr 1
       simp_rw [hf_mul, ← mul_assoc]
-      rw [intervalIntegral.integral_const_mul, integral_sqrt_one_sub_sq]
+      rw [intervalIntegral.integral_const_mul _ (fun x : ℝ ↦ sqrt (1 - x ^ 2)),
+        integral_sqrt_one_sub_sq]
     _ = NNReal.pi * r ^ 2 := by
       have hπ : (NNReal.pi : ℝ) = π := rfl
       rw [hπ]

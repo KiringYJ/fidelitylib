@@ -58,19 +58,26 @@ variable {α : Type*} {m m0 : SigmaAlgebra α} {μ : Measure α}
 a conditional expectation of an integrable `f` given `m`. -/
 theorem isCondExp_rnDeriv_withDensityᵥ (hm : m ≤ m0) [SigmaFinite (μ.trim hm)] {f : α → ℝ}
     (hf : Integrable f μ) :
-    IsCondExp m μ f (SignedMeasure.rnDeriv ((μ.withDensityᵥ f hf).trim hm) (μ.trim hm)) := by
-  refine isCondExp_of_forall_setIntegral_eq hm hf ?_ ?_ ?_
-  · exact fun _ _ _ => (integrable_of_integrable_trim hm
-      (SignedMeasure.integrable_rnDeriv ((μ.withDensityᵥ f hf).trim hm) (μ.trim hm))).integrableOn
+    IsCondExp m μ f
+      (SignedMeasure.rnDeriv ((μ.withDensityᵥ f hf.hasBochnerDensity).trim hm) (μ.trim hm)) := by
+  let ν := (μ.withDensityᵥ f hf.hasBochnerDensity).trim hm
+  have hg := SignedMeasure.integrable_rnDeriv ν (μ.trim hm)
+  have hg' := integrable_of_integrable_trim hm hg
+  have hgm := (SignedMeasure.measurable_rnDeriv ν (μ.trim hm)).stronglyMeasurable
+  refine isCondExp_of_forall_setIntegral_eq hm hf (fun _ _ _ ↦ hg'.integrableOn) ?_ ?_
   · intro s hs _
-    conv_rhs => rw [← hf.withDensityᵥ_trim_eq_integral hm hs,
-      ← SignedMeasure.withDensityᵥ_rnDeriv_eq ((μ.withDensityᵥ f hf).trim hm) (μ.trim hm)
-        (hf.withDensityᵥ_trim_absolutelyContinuous hm)]
-    rw [withDensityᵥ_apply
-      (SignedMeasure.integrable_rnDeriv ((μ.withDensityᵥ f hf).trim hm) (μ.trim hm)) hs,
-      ← setIntegral_trim hm _ hs]
-    exact (SignedMeasure.measurable_rnDeriv _ _).stronglyMeasurable
-  · exact (SignedMeasure.measurable_rnDeriv _ _).stronglyMeasurable.aestronglyMeasurable
+    have he : integral (μ.restrict s) (SignedMeasure.rnDeriv ν (μ.trim hm))
+          hg'.restrict.bochnerIntegralExists =
+        integral (μ.restrict s) f hf.restrict.bochnerIntegralExists := by
+      rw [setIntegral_trim hm hgm hs hg'.restrict.bochnerIntegralExists,
+        ← withDensityᵥ_apply hg.hasBochnerDensity hs,
+        SignedMeasure.withDensityᵥ_rnDeriv_eq ν (μ.trim hm)
+          (hf.hasBochnerDensity.withDensityᵥ_trim_absolutelyContinuous hm),
+        hf.withDensityᵥ_trim_eq_integral hm hs]
+    simpa only [he, sub_self] using
+      (hasBochnerIntegral_integral (μ := μ.restrict s) hg'.restrict.bochnerIntegralExists).sub
+        (hasBochnerIntegral_integral hf.restrict.bochnerIntegralExists)
+  · exact hgm.aestronglyMeasurable
 
 section Support
 
@@ -88,6 +95,13 @@ private theorem IsCondExp.exists_ae_eq_indicator (hm : m ≤ m0) (h : IsCondExp 
   by_cases hxt : x ∈ t
   · simp [hxt]
   · simp [hxt, hx hxt]
+
+private theorem integral_of_ae_eq_indicator {t : Set α} (ht : MeasurableSet t)
+    (hf : Integrable f μ) (he : f =ᵐ[μ] t.indicator f) [CompleteSpace E] :
+    integral μ f hf.bochnerIntegralExists =
+      integral (μ.restrict t) f hf.restrict.bochnerIntegralExists :=
+  (((hasBochnerIntegral_integral hf.restrict.bochnerIntegralExists).indicator ht).congr
+    he.symm).integral_eq
 
 end Support
 
@@ -132,26 +146,34 @@ theorem IsCondExp.abs_le (hm : m ≤ m0) (h : IsCondExp m μ f g)
 /-- The integral of the absolute value of a conditional expectation of an integrable function is at
 most that of the absolute value of the function. -/
 theorem IsCondExp.integral_abs_le (hm : m ≤ m0) (h : IsCondExp m μ f g) (hf : Integrable f μ) :
-    ∫ x, |g x| ∂μ ≤ ∫ x, |f x| ∂μ := by
+    integral μ (fun x ↦ |g x|) (h.integrable hf).abs.bochnerIntegralExists ≤
+      integral μ (fun x ↦ |f x|) hf.abs.bochnerIntegralExists := by
   obtain ⟨t, ht, hσ, hgt⟩ := h.exists_ae_eq_indicator hm hf
   obtain ⟨k, -, hk⟩ := exists_stronglyMeasurable_isCondExp (μ := μ.restrict t) hm hf.abs.restrict
-  calc ∫ x, |g x| ∂μ = ∫ x in t, |g x| ∂μ := by
-        rw [← integral_indicator (hm ht)]
-        refine integral_congr_ae (hgt.mono fun x hx ↦ ?_)
+  have hg := (h.integrable hf).abs
+  calc integral μ (fun x ↦ |g x|) hg.bochnerIntegralExists =
+        integral (μ.restrict t) _ hg.restrict.bochnerIntegralExists := by
+        refine integral_of_ae_eq_indicator (hm ht) hg (hgt.mono fun x hx ↦ ?_)
         by_cases hxt : x ∈ t
         · simp [hxt]
         · rw [Set.indicator_of_notMem hxt] at hx
           simp [hxt, hx]
-    _ ≤ ∫ x in t, k x ∂μ :=
-        integral_mono_ae (h.integrable hf).abs.restrict (hk.integrable hf.abs.restrict)
+    _ ≤ integral (μ.restrict t) k (hk.integrable hf.abs.restrict).bochnerIntegralExists :=
+        integral_mono_ae hg.restrict.bochnerIntegralExists
+          (hk.integrable hf.abs.restrict).bochnerIntegralExists
           ((h.restrict hm ht).abs_le hm hk hf.restrict)
-    _ = ∫ x in t, |f x| ∂μ := hk.integral_eq hf.abs.restrict
-    _ ≤ ∫ x, |f x| ∂μ := setIntegral_le_integral hf.abs (.of_forall fun x ↦ abs_nonneg (f x))
+    _ = integral (μ.restrict t) _ hf.abs.restrict.bochnerIntegralExists :=
+        hk.integral_eq hf.abs.restrict
+    _ ≤ integral μ _ hf.abs.bochnerIntegralExists :=
+        setIntegral_le_integral hf.abs.bochnerIntegralExists (.of_forall fun x ↦ abs_nonneg (f x))
+          hf.abs.restrict.bochnerIntegralExists
 
 /-- The integral over a set of `m` of the absolute value of a conditional expectation of an
 integrable function is at most that of the absolute value of the function. -/
 theorem IsCondExp.setIntegral_abs_le (hm : m ≤ m0) (h : IsCondExp m μ f g) (hf : Integrable f μ)
-    {s : Set α} (hs : s ∈ m) : ∫ x in s, |g x| ∂μ ≤ ∫ x in s, |f x| ∂μ :=
+    {s : Set α} (hs : s ∈ m) :
+    integral (μ.restrict s) _ (h.integrable hf).abs.restrict.bochnerIntegralExists ≤
+      integral (μ.restrict s) _ hf.abs.restrict.bochnerIntegralExists :=
   (h.restrict hm hs).integral_abs_le hm hf.restrict
 
 /-- If `|f|` is bounded almost everywhere by `R`, then so is the absolute value of a conditional
@@ -197,38 +219,65 @@ private theorem IsCondExp.exists_norm_rpow_le {p : ℝ} (hp : 1 ≤ p) (hm : m �
   obtain ⟨k, -, hk⟩ := exists_stronglyMeasurable_isCondExp (μ := μ.restrict t) hm hfp.restrict
   exact ⟨t, ht, hgt, k, hk, (h.restrict hm ht).norm_rpow_le hp hm hk hf.restrict hfp.restrict⟩
 
+/-- The conditional expectation inherits integrability of powers of the norm for `p ≥ 1`. -/
+theorem IsCondExp.integrable_norm_rpow {p : ℝ} (hp : 1 ≤ p) (hm : m ≤ m0)
+    (h : IsCondExp m μ f g) (hf : Integrable f μ) (hfp : Integrable (fun x ↦ ‖f x‖ ^ p) μ) :
+    Integrable (fun x ↦ ‖g x‖ ^ p) μ := by
+  have hp0 : p ≠ 0 := by linarith
+  have hg := h.aestronglyMeasurable' hm
+  obtain ⟨t, ht, hgt, k, hk, hgk⟩ := h.exists_norm_rpow_le hp hm hf hfp
+  have h_on : IntegrableOn (fun x ↦ ‖g x‖ ^ p) t μ :=
+    (hk.integrable hfp.restrict).mono_nonneg
+      (hg.norm.aemeasurable.pow_const _).aestronglyMeasurable.restrict
+      (.of_forall fun x ↦ by positivity) hgk
+  refine (h_on.integrable_indicator (hm ht)).congr (hgt.mono fun x hx ↦ ?_)
+  by_cases hxt : x ∈ t
+  · simp [hxt]
+  · rw [Set.indicator_of_notMem hxt] at hx
+    simp [hxt, hx, hp0]
+
 /-- The integral of the `p`-th power of the norm of a conditional expectation of an integrable
 function `f`, `1 ≤ p`, is at most that of `‖f‖ ^ p`. -/
 theorem IsCondExp.integral_norm_rpow_le {p : ℝ} (hp : 1 ≤ p) (hm : m ≤ m0)
     (h : IsCondExp m μ f g) (hf : Integrable f μ) (hfp : Integrable (fun x ↦ ‖f x‖ ^ p) μ) :
-    ∫ x, ‖g x‖ ^ p ∂μ ≤ ∫ x, ‖f x‖ ^ p ∂μ := by
+    integral μ (fun x ↦ ‖g x‖ ^ p) (h.integrable_norm_rpow hp hm hf hfp).bochnerIntegralExists ≤
+      integral μ _ hfp.bochnerIntegralExists := by
   obtain ⟨t, ht, hgt, k, hk, hgk⟩ := h.exists_norm_rpow_le hp hm hf hfp
   have hp0 : p ≠ 0 := by linarith
-  calc ∫ x, ‖g x‖ ^ p ∂μ = ∫ x in t, ‖g x‖ ^ p ∂μ := by
-        rw [← integral_indicator (hm ht)]
-        refine integral_congr_ae (hgt.mono fun x hx ↦ ?_)
+  have hg := h.integrable_norm_rpow hp hm hf hfp
+  calc integral μ _ hg.bochnerIntegralExists =
+        integral (μ.restrict t) _ hg.restrict.bochnerIntegralExists := by
+        refine integral_of_ae_eq_indicator (hm ht) hg (hgt.mono fun x hx ↦ ?_)
         by_cases hxt : x ∈ t
         · simp [hxt]
         · rw [Set.indicator_of_notMem hxt] at hx
           simp [hxt, hx, hp0]
-    _ ≤ ∫ x in t, k x ∂μ :=
-        integral_mono_of_nonneg (.of_forall fun x ↦ by positivity) (hk.integrable hfp.restrict) hgk
-    _ = ∫ x in t, ‖f x‖ ^ p ∂μ := hk.integral_eq hfp.restrict
-    _ ≤ ∫ x, ‖f x‖ ^ p ∂μ := setIntegral_le_integral hfp (.of_forall fun x ↦ by positivity)
+    _ ≤ integral (μ.restrict t) k (hk.integrable hfp.restrict).bochnerIntegralExists :=
+        integral_mono_ae hg.restrict.bochnerIntegralExists
+          (hk.integrable hfp.restrict).bochnerIntegralExists hgk
+    _ = integral (μ.restrict t) _ hfp.restrict.bochnerIntegralExists := hk.integral_eq hfp.restrict
+    _ ≤ integral μ _ hfp.bochnerIntegralExists :=
+        setIntegral_le_integral hfp.bochnerIntegralExists (.of_forall fun x ↦ by positivity)
+          hfp.restrict.bochnerIntegralExists
 
 /-- The integral of the norm of a conditional expectation of an integrable function is at most that
 of the norm of the function. -/
 theorem IsCondExp.integral_norm_le (hm : m ≤ m0) (h : IsCondExp m μ f g) (hf : Integrable f μ) :
-    ∫ x, ‖g x‖ ∂μ ≤ ∫ x, ‖f x‖ ∂μ := by
+    integral μ (fun x ↦ ‖g x‖) (h.integrable hf).norm.bochnerIntegralExists ≤
+      integral μ _ hf.norm.bochnerIntegralExists := by
   simpa using h.integral_norm_rpow_le le_rfl hm hf (by simpa using hf.norm)
 
 theorem IsCondExp.setIntegral_norm_rpow_le {p : ℝ} (hp : 1 ≤ p) (hm : m ≤ m0)
     (h : IsCondExp m μ f g) (hf : Integrable f μ) (hfp : Integrable (fun x ↦ ‖f x‖ ^ p) μ)
-    {s : Set α} (hs : s ∈ m) : ∫ x in s, ‖g x‖ ^ p ∂μ ≤ ∫ x in s, ‖f x‖ ^ p ∂μ :=
+    {s : Set α} (hs : s ∈ m) :
+    integral (μ.restrict s) _ (h.integrable_norm_rpow hp hm hf hfp).restrict.bochnerIntegralExists ≤
+      integral (μ.restrict s) _ hfp.restrict.bochnerIntegralExists :=
   (h.restrict hm hs).integral_norm_rpow_le hp hm hf.restrict hfp.restrict
 
 theorem IsCondExp.setIntegral_norm_le (hm : m ≤ m0) (h : IsCondExp m μ f g) (hf : Integrable f μ)
-    {s : Set α} (hs : s ∈ m) : ∫ x in s, ‖g x‖ ∂μ ≤ ∫ x in s, ‖f x‖ ∂μ :=
+    {s : Set α} (hs : s ∈ m) :
+    integral (μ.restrict s) _ (h.integrable hf).norm.restrict.bochnerIntegralExists ≤
+      integral (μ.restrict s) _ hf.norm.restrict.bochnerIntegralExists :=
   (h.restrict hm hs).integral_norm_le hm hf.restrict
 
 /-- A conditional expectation of an integrable function in `Lᵖ`, `1 ≤ p`, is in `Lᵖ`. -/
@@ -240,20 +289,8 @@ theorem IsCondExp.memLp {p : ℝ≥0∞} (hp : 1 ≤ p) (hm : m ≤ m0) (h : IsC
   · subst hpt
     exact memLp_top_of_bound hg (essSup (‖f ·‖) μ) (h.ae_norm_le_essSup hm hf hf')
   have hp1 : 1 ≤ p.toReal := by rwa [← toReal_one, toReal_le_toReal one_ne_top hpt]
-  have hp0 : p.toReal ≠ 0 := by linarith
-  have hfp : Integrable (fun x ↦ ‖f x‖ ^ p.toReal) μ :=
-    (integrable_norm_rpow_iff hf.1 hp'.ne' hpt).2 hf'
-  obtain ⟨t, ht, hgt, k, hk, hgk⟩ := h.exists_norm_rpow_le hp1 hm hf hfp
   rw [← integrable_norm_rpow_iff hg hp'.ne' hpt]
-  have h_on : IntegrableOn (fun x ↦ ‖g x‖ ^ p.toReal) t μ :=
-    (hk.integrable hfp.restrict).mono_nonneg
-      (hg.norm.aemeasurable.pow_const _).aestronglyMeasurable.restrict
-      (.of_forall fun x ↦ by positivity) hgk
-  refine (h_on.integrable_indicator (hm ht)).congr (hgt.mono fun x hx ↦ ?_)
-  by_cases hxt : x ∈ t
-  · simp [hxt]
-  · rw [Set.indicator_of_notMem hxt] at hx
-    simp [hxt, hx, hp0]
+  exact h.integrable_norm_rpow hp1 hm hf (hf'.integrable_norm_rpow hp'.ne' hpt)
 
 /-- A conditional expectation of an integrable function in `Lᵖ`, `1 ≤ p`, has at most its `Lᵖ`
 norm. -/
@@ -266,8 +303,8 @@ theorem IsCondExp.lpNorm_le {p : ℝ≥0∞} (hp : 1 ≤ p) (hm : m ≤ m0) (h :
   · subst hpt
     rw [lpNorm_exponent_top_eq_essSup hf', lpNorm_exponent_top_eq_essSup (h.memLp hp hm hf hf')]
     exact h.essSup_norm_le hm hf hf'
-  rw [lpNorm_eq_integral_norm_rpow_toReal hp'.ne' hpt hf'.1,
-    lpNorm_eq_integral_norm_rpow_toReal hp'.ne' hpt (h.aestronglyMeasurable' hm)]
+  rw [lpNorm_eq_integral_norm_rpow_toReal hp'.ne' hpt hf',
+    lpNorm_eq_integral_norm_rpow_toReal hp'.ne' hpt (h.memLp hp hm hf hf')]
   gcongr ?_ ^ ?_
   have : 1 ≤ p.toReal := by rwa [← toReal_one, toReal_le_toReal one_ne_top hpt]
   exact h.integral_norm_rpow_le this hm hf ((integrable_norm_rpow_iff hf'.1 hp'.ne' hpt).2 hf')

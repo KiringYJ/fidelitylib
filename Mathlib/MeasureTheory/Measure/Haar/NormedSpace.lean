@@ -87,95 +87,162 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [SigmaAlgebra E]
   [FiniteDimensional ℝ E] (μ : Measure E) [IsAddHaarMeasure μ] {F : Type*} [NormedAddCommGroup F]
   [NormedSpace ℝ F]
 
-/-- The integral of `f (R • x)` with respect to an additive Haar measure is a multiple of the
-integral of `f` whenever the scaling determinant is invertible. This includes every scalar
-in dimension zero. -/
-theorem integral_comp_smul (f : E → F) (R : ℝ) {hR : IsUnit (R ^ finrank ℝ E)} :
-    ∫ x, f (R • x) ∂μ = |(R ^ finrank ℝ E)⁻¹| • ∫ x, f x ∂μ := by
-  by_cases hF : CompleteSpace F; swap
-  · simp [integral, hF]
+/-- Dilation transports the integral when its determinant is invertible, including
+the zero scalar acting on a zero-dimensional space. -/
+theorem hasBochnerIntegral_comp_smul {f : E → F} {v : F} (R : ℝ)
+    {hR : IsUnit (R ^ finrank ℝ E)} (hf : HasBochnerIntegral f v μ) :
+    HasBochnerIntegral (fun x ↦ f (R • x)) (|(R ^ finrank ℝ E)⁻¹| • v) μ := by
   rcases eq_or_ne R 0 with (rfl | hR₀)
   · have hE : finrank ℝ E = 0 := by
       by_contra h
       exact hR.ne_zero (zero_pow h)
     have : Subsingleton E := finrank_zero_iff.1 hE
-    have hf : (fun x : E ↦ f ((0 : ℝ) • x)) = f := by
+    have he : (fun x : E ↦ f ((0 : ℝ) • x)) = f := by
       funext x
       exact congrArg f (Subsingleton.elim _ _)
     have hinv : ((0 : ℝ) ^ finrank ℝ E)⁻¹ = 1 := by
       apply inv_eq_of_mul_eq_one_right₀
       simp only [hE, pow_zero, mul_one]
-    rw [hf, hinv, abs_one, one_smul]
-  · calc
-      (∫ x, f (R • x) ∂μ) = ∫ y, f y ∂Measure.map (fun x => R • x) μ :=
-        (integral_map_equiv (Homeomorph.smul hR₀.isUnit.unit).toMeasurableEquiv
-            f).symm
-      _ = |(R ^ finrank ℝ E)⁻¹| • ∫ x, f x ∂μ := by
-        simp only [map_addHaar_smul μ hR₀, integral_smul_measure, ENNReal.toReal_ofReal, abs_nonneg]
+    rwa [he, hinv, abs_one, one_smul]
+  · apply HasBochnerIntegral.comp_aemeasurable (g := f) (φ := (R • ·))
+      (measurable_const_smul R).aemeasurable
+    rw [map_addHaar_smul μ hR₀]
+    simpa only [ENNReal.toReal_ofReal (abs_nonneg _)] using
+      hf.smul_measure (c := ENNReal.ofReal |(R ^ finrank ℝ E)⁻¹|) ENNReal.ofReal_ne_top
+
+/-- The integral of `f (R • x)` with respect to an additive Haar measure is a multiple of the
+integral of `f` whenever the scaling determinant is invertible. This includes every scalar
+in dimension zero. -/
+theorem integral_comp_smul (f : E → F) (R : ℝ) {hR : IsUnit (R ^ finrank ℝ E)}
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ f (R • x))
+        (hasBochnerIntegral_comp_smul μ R (hR := hR) hf.choose_spec).bochnerIntegralExists =
+      |(R ^ finrank ℝ E)⁻¹| • integral μ f hf :=
+  (hasBochnerIntegral_comp_smul μ R (hR := hR) (hasBochnerIntegral_integral hf)).integral_eq
 
 /-- Scaling by a nonnegative real with invertible determinant multiplies a Haar integral
 by the reciprocal determinant. -/
 theorem integral_comp_smul_of_nonneg (f : E → F) (R : ℝ)
-    {hR : IsUnit (R ^ finrank ℝ E)} {hR₀ : 0 ≤ R} :
-    ∫ x, f (R • x) ∂μ = (R ^ finrank ℝ E)⁻¹ • ∫ x, f x ∂μ := by
-  rw [integral_comp_smul μ f R (hR := hR), abs_of_nonneg (inv_nonneg.2 (pow_nonneg hR₀ _))]
+    {hR : IsUnit (R ^ finrank ℝ E)} {hR₀ : 0 ≤ R}
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ f (R • x))
+        (hasBochnerIntegral_comp_smul μ R (hR := hR) hf.choose_spec).bochnerIntegralExists =
+      (R ^ finrank ℝ E)⁻¹ • integral μ f hf := by
+  rw [integral_comp_smul μ f R (hR := hR) hf, abs_of_nonneg (inv_nonneg.2 (pow_nonneg hR₀ _))]
 
 /-- The integral of `f (R⁻¹ • x)` with respect to an additive Haar measure is a multiple of the
 integral of `f` for an invertible scalar `R`. -/
-theorem integral_comp_inv_smul (f : E → F) (R : ℝ) {hR : IsUnit R} :
-    ∫ x, f (R⁻¹ • x) ∂μ = |R ^ finrank ℝ E| • ∫ x, f x ∂μ := by
+theorem integral_comp_inv_smul (f : E → F) (R : ℝ) {hR : IsUnit R}
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ f (R⁻¹ • x))
+        (hasBochnerIntegral_comp_smul μ R⁻¹ (hR := hR.inv₀.pow _)
+          hf.choose_spec).bochnerIntegralExists =
+      |R ^ finrank ℝ E| • integral μ f hf := by
   have he : (R⁻¹ ^ finrank ℝ E)⁻¹ = R ^ finrank ℝ E := by
     apply inv_eq_of_mul_eq_one_right₀
     rw [inv_pow₀, inv_mul_cancel₀]
-  rw [integral_comp_smul μ f R⁻¹ (hR := hR.inv₀.pow _), he]
+  rw [integral_comp_smul μ f R⁻¹ (hR := hR.inv₀.pow _) hf, he]
 
 /-- Scaling by the reciprocal of a nonnegative unit multiplies a Haar integral by the
 determinant of the original scaling. -/
 theorem integral_comp_inv_smul_of_nonneg (f : E → F) {R : ℝ}
-    {hR : IsUnit R} (hR₀ : 0 ≤ R) :
-    ∫ x, f (R⁻¹ • x) ∂μ = R ^ finrank ℝ E • ∫ x, f x ∂μ := by
-  rw [integral_comp_inv_smul μ f R (hR := hR), abs_of_nonneg (pow_nonneg hR₀ _)]
+    {hR : IsUnit R} (hR₀ : 0 ≤ R) (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ f (R⁻¹ • x))
+        (hasBochnerIntegral_comp_smul μ R⁻¹ (hR := hR.inv₀.pow _)
+          hf.choose_spec).bochnerIntegralExists =
+      R ^ finrank ℝ E • integral μ f hf := by
+  rw [integral_comp_inv_smul μ f R (hR := hR) hf, abs_of_nonneg (pow_nonneg hR₀ _)]
 
-theorem setIntegral_comp_smul (f : E → F) {R : ℝ} (s : Set E) (hR : R ≠ 0) :
-    ∫ x in s, f (R • x) ∂μ = |(R ^ finrank ℝ E)⁻¹| • ∫ x in R • s, f x ∂μ := by
+theorem hasBochnerIntegral_restrict_comp_smul {f : E → F} {v : F} {R : ℝ} (s : Set E)
+    (hR : R ≠ 0) (hf : HasBochnerIntegral f v (μ.restrict (R • s))) :
+    HasBochnerIntegral (fun x ↦ f (R • x)) (|(R ^ finrank ℝ E)⁻¹| • v) (μ.restrict s) := by
   let e : E ≃ᵐ E := (Homeomorph.smul (Units.mk0 R hR)).toMeasurableEquiv
-  calc
-  ∫ x in s, f (R • x) ∂μ
-    = ∫ x in e ⁻¹' e.symm ⁻¹' s, f (e x) ∂μ := by simp [← preimage_comp]; rfl
-  _ = ∫ y in e.symm ⁻¹' s, f y ∂map (fun x ↦ R • x) μ := (setIntegral_map_equiv _ _ _).symm
-  _ = |(R ^ finrank ℝ E)⁻¹| • ∫ y in e.symm ⁻¹' s, f y ∂μ := by
-    simp [map_addHaar_smul μ hR, integral_smul_measure, ENNReal.toReal_ofReal, abs_nonneg]
-  _ = |(R ^ finrank ℝ E)⁻¹| • ∫ x in R • s, f x ∂μ := by
-    congr 3
-    ext y
-    rw [mem_smul_set_iff_inv_smul_mem₀ hR]
-    rfl
+  have he : e ⁻¹' (R • s) = s := e.injective.preimage_image s
+  rw [← he]
+  apply (e.measurableEmbedding.hasBochnerIntegral_restrict_map_iff (g := f) (s := R • s)).mp
+  change HasBochnerIntegral f _ ((μ.map (R • ·) (measurable_const_smul R).aemeasurable).restrict _)
+  rw [map_addHaar_smul μ hR, Measure.restrict_smul]
+  simpa only [ENNReal.toReal_ofReal (abs_nonneg _)] using
+    hf.smul_measure (c := ENNReal.ofReal |(R ^ finrank ℝ E)⁻¹|) ENNReal.ofReal_ne_top
 
-theorem setIntegral_comp_smul_of_pos (f : E → F) {R : ℝ} (s : Set E) (hR : 0 < R) :
-    ∫ x in s, f (R • x) ∂μ = (R ^ finrank ℝ E)⁻¹ • ∫ x in R • s, f x ∂μ := by
-  rw [setIntegral_comp_smul μ f s hR.ne', abs_of_nonneg (inv_nonneg.2 (pow_nonneg hR.le _))]
+theorem setIntegral_comp_smul (f : E → F) {R : ℝ} (s : Set E) (hR : R ≠ 0)
+    (hf : BochnerIntegralExists f (μ.restrict (R • s)) := by bochner_integral_exists) :
+    integral (μ.restrict s) (fun x ↦ f (R • x))
+        (hasBochnerIntegral_restrict_comp_smul μ s hR hf.choose_spec).bochnerIntegralExists =
+      |(R ^ finrank ℝ E)⁻¹| • integral _ f hf :=
+  (hasBochnerIntegral_restrict_comp_smul μ s hR (hasBochnerIntegral_integral hf)).integral_eq
 
-theorem integral_comp_mul_left (g : ℝ → F) (a : ℝ) {ha : IsUnit a} :
-    (∫ x : ℝ, g (a * x)) = |a⁻¹| • ∫ y : ℝ, g y := by
+theorem setIntegral_comp_smul_of_pos (f : E → F) {R : ℝ} (s : Set E) (hR : 0 < R)
+    (hf : BochnerIntegralExists f (μ.restrict (R • s)) := by bochner_integral_exists) :
+    integral (μ.restrict s) (fun x ↦ f (R • x))
+        (hasBochnerIntegral_restrict_comp_smul μ s hR.ne' hf.choose_spec).bochnerIntegralExists =
+      (R ^ finrank ℝ E)⁻¹ • integral _ f hf := by
+  rw [setIntegral_comp_smul μ f s hR.ne' hf, abs_of_nonneg (inv_nonneg.2 (pow_nonneg hR.le _))]
+
+theorem hasBochnerIntegral_comp_mul_left {g : ℝ → F} {v : F} (a : ℝ) {ha : IsUnit a}
+    (hg : HasBochnerIntegral g v volume) :
+    HasBochnerIntegral (fun x ↦ g (a * x)) (|a⁻¹| • v) volume := by
   simpa only [smul_eq_mul, finrank_self, pow_one] using
-    integral_comp_smul volume g a (hR := ha.pow _)
+    hasBochnerIntegral_comp_smul volume a (hR := ha.pow _) hg
 
-theorem integral_comp_inv_mul_left (g : ℝ → F) (a : ℝ) {ha : IsUnit a} :
-    (∫ x : ℝ, g (a⁻¹ * x)) = |a| • ∫ y : ℝ, g y := by
-  simpa only [smul_eq_mul, finrank_self, pow_one] using
-    integral_comp_inv_smul volume g a (hR := ha)
+theorem hasBochnerIntegral_comp_inv_mul_left {g : ℝ → F} {v : F} (a : ℝ) {ha : IsUnit a}
+    (hg : HasBochnerIntegral g v volume) :
+    HasBochnerIntegral (fun x ↦ g (a⁻¹ * x)) (|a| • v) volume := by
+  have he : (a⁻¹)⁻¹ = a := by
+    apply inv_eq_of_mul_eq_one_right₀
+    rw [inv_mul_cancel₀]
+  have h := hasBochnerIntegral_comp_mul_left a⁻¹ (ha := ha.inv₀) hg
+  rwa [he] at h
 
-theorem integral_comp_mul_right (g : ℝ → F) (a : ℝ) {ha : IsUnit a} :
-    (∫ x : ℝ, g (x * a)) = |a⁻¹| • ∫ y : ℝ, g y := by
-  simpa only [mul_comm] using integral_comp_mul_left g a (ha := ha)
+theorem hasBochnerIntegral_comp_mul_right {g : ℝ → F} {v : F} (a : ℝ) {ha : IsUnit a}
+    (hg : HasBochnerIntegral g v volume) :
+    HasBochnerIntegral (fun x ↦ g (x * a)) (|a⁻¹| • v) volume := by
+  simpa only [mul_comm] using hasBochnerIntegral_comp_mul_left a (ha := ha) hg
 
-theorem integral_comp_inv_mul_right (g : ℝ → F) (a : ℝ) {ha : IsUnit a} :
-    (∫ x : ℝ, g (x * a⁻¹)) = |a| • ∫ y : ℝ, g y := by
-  simpa only [mul_comm] using integral_comp_inv_mul_left g a (ha := ha)
+theorem hasBochnerIntegral_comp_inv_mul_right {g : ℝ → F} {v : F} (a : ℝ) {ha : IsUnit a}
+    (hg : HasBochnerIntegral g v volume) :
+    HasBochnerIntegral (fun x ↦ g (x * a⁻¹)) (|a| • v) volume := by
+  simpa only [mul_comm] using hasBochnerIntegral_comp_inv_mul_left a (ha := ha) hg
 
-theorem integral_comp_div (g : ℝ → F) (a : ℝ) {ha : IsUnit a} :
-    (∫ x : ℝ, g (x / a)) = |a| • ∫ y : ℝ, g y := by
-  simpa only [div_eq_mul_inv₀] using integral_comp_inv_mul_right g a (ha := ha)
+theorem hasBochnerIntegral_comp_div {g : ℝ → F} {v : F} (a : ℝ) {ha : IsUnit a}
+    (hg : HasBochnerIntegral g v volume) :
+    HasBochnerIntegral (fun x ↦ g (x / a)) (|a| • v) volume := by
+  simpa only [div_eq_mul_inv₀] using hasBochnerIntegral_comp_inv_mul_right a (ha := ha) hg
+
+theorem integral_comp_mul_left (g : ℝ → F) (a : ℝ) {ha : IsUnit a}
+    (hg : BochnerIntegralExists g volume := by bochner_integral_exists) :
+    integral volume (fun x ↦ g (a * x))
+        (hasBochnerIntegral_comp_mul_left a (ha := ha) hg.choose_spec).bochnerIntegralExists =
+      |a⁻¹| • integral volume g hg :=
+  (hasBochnerIntegral_comp_mul_left a (ha := ha) (hasBochnerIntegral_integral hg)).integral_eq
+
+theorem integral_comp_inv_mul_left (g : ℝ → F) (a : ℝ) {ha : IsUnit a}
+    (hg : BochnerIntegralExists g volume := by bochner_integral_exists) :
+    integral volume (fun x ↦ g (a⁻¹ * x))
+        (hasBochnerIntegral_comp_inv_mul_left a (ha := ha) hg.choose_spec).bochnerIntegralExists =
+      |a| • integral volume g hg :=
+  (hasBochnerIntegral_comp_inv_mul_left a (ha := ha) (hasBochnerIntegral_integral hg)).integral_eq
+
+theorem integral_comp_mul_right (g : ℝ → F) (a : ℝ) {ha : IsUnit a}
+    (hg : BochnerIntegralExists g volume := by bochner_integral_exists) :
+    integral volume (fun x ↦ g (x * a))
+        (hasBochnerIntegral_comp_mul_right a (ha := ha) hg.choose_spec).bochnerIntegralExists =
+      |a⁻¹| • integral volume g hg :=
+  (hasBochnerIntegral_comp_mul_right a (ha := ha) (hasBochnerIntegral_integral hg)).integral_eq
+
+theorem integral_comp_inv_mul_right (g : ℝ → F) (a : ℝ) {ha : IsUnit a}
+    (hg : BochnerIntegralExists g volume := by bochner_integral_exists) :
+    integral volume (fun x ↦ g (x * a⁻¹))
+        (hasBochnerIntegral_comp_inv_mul_right a (ha := ha) hg.choose_spec).bochnerIntegralExists =
+      |a| • integral volume g hg :=
+  (hasBochnerIntegral_comp_inv_mul_right a (ha := ha) (hasBochnerIntegral_integral hg)).integral_eq
+
+theorem integral_comp_div (g : ℝ → F) (a : ℝ) {ha : IsUnit a}
+    (hg : BochnerIntegralExists g volume := by bochner_integral_exists) :
+    integral volume (fun x ↦ g (x / a))
+        (hasBochnerIntegral_comp_div a (ha := ha) hg.choose_spec).bochnerIntegralExists =
+      |a| • integral volume g hg :=
+  (hasBochnerIntegral_comp_div a (ha := ha) (hasBochnerIntegral_integral hg)).integral_eq
 
 end Measure
 
@@ -242,8 +309,12 @@ variable [NormedAddCommGroup A]
 theorem integrable_comp (g : F' → A) : Integrable (g ∘ f) ↔ Integrable g :=
   f.measurePreserving.integrable_comp_emb f.toMeasurableEquiv.measurableEmbedding
 
-theorem integral_comp [NormedSpace ℝ A] (g : F' → A) : ∫ (x : E'), g (f x) = ∫ (y : F'), g y :=
-  f.measurePreserving.integral_comp' (f := f.toMeasurableEquiv) g
+theorem integral_comp [NormedSpace ℝ A] (g : F' → A)
+    (hg : BochnerIntegralExists g volume := by bochner_integral_exists) :
+    integral volume (g ∘ f)
+        (hg.choose_spec.comp_measurePreserving f.measurePreserving).bochnerIntegralExists =
+      integral volume g hg :=
+  f.measurePreserving.integral_comp g hg
 
 end InnerProductSpace
 

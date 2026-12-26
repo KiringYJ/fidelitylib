@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2025 Yury Kudryashov. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Yury Kudryashov
+Authors: Yury Kudryashov, Yi-Jing Tseng
 -/
 module
 
@@ -35,8 +35,17 @@ theorem MeasureTheory.LocallyIntegrable.exists_contDiff_dist_le_of_forall_mem_ba
     ∃ g : E → F, ContDiff ℝ ∞ g ∧ ∀ a, ∀ δ, (∀ x ∈ ball a ε, dist (f x) (f a) ≤ δ) →
       dist (g a) (f a) ≤ δ := by
   set φ : ContDiffBump (0 : E) := ⟨ε / 2, ε, half_pos hε, half_lt_self hε⟩
-  refine ⟨_, ?_, fun a δ ↦ φ.dist_normed_convolution_le hf.aestronglyMeasurable⟩
-  exact φ.hasCompactSupport_normed.contDiff_convolution_left _ φ.contDiff_normed hf
+  have hn := φ.hasNormalization (μ := μ)
+  let ψ := fun x ↦ φ.normed μ x hn
+  have hc : HasCompactSupport ψ := φ.hasCompactSupport_normed
+  have hψ : Continuous ψ := φ.continuous_normed
+  have hex : ConvolutionExists ψ f (ContinuousLinearMap.lsmul ℝ ℝ) μ :=
+    (hc.convolutionIntegrable_left _ hψ hf).convolutionExists
+  let g := fun x ↦ convolution ψ f (ContinuousLinearMap.lsmul ℝ ℝ) μ x (hex x)
+  have hg (x : E) : HasConvolutionAt ψ f x (ContinuousLinearMap.lsmul ℝ ℝ) μ (g x) :=
+    hasBochnerIntegral_integral (hex x)
+  refine ⟨g, hc.contDiff_convolution_left _ φ.contDiff_normed hf hg, ?_⟩
+  exact fun a _ ha ↦ φ.dist_normed_convolution_le ha hn (hg a)
 
 theorem Continuous.exists_contDiff_dist_le_of_forall_mem_ball_dist_le (hf : Continuous f)
     (hε : 0 < ε) :

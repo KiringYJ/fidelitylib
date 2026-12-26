@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Moritz Doll. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Moritz Doll
+Authors: Moritz Doll, Yi-Jing Tseng
 -/
 module
 
@@ -32,15 +32,15 @@ In this file we define the various notions of derivatives of Schwartz functions.
   by the applied Fréchet derivative of a Schwartz function.
 * `SchwartzMap.laplacian_eq_sum`: the Laplacian is given by the sum of second derivatives in any
   orthonormal basis.
-* `SchwartzMap.integral_bilinear_lineDerivOp_right_eq_neg_left`: Integration by parts using the
+* `SchwartzMap.hasBochnerIntegral_bilinear_lineDerivOp_right`: Integration by parts using the
   directional derivative `∂_{m}`
-* `SchwartzMap.integral_bilinear_laplacian_right_eq_left`: Integration by parts for the Laplacian
+* `SchwartzMap.hasBochnerIntegral_bilinear_laplacian_right`: Integration by parts for the Laplacian
 
 -/
 
 @[expose] public noncomputable section
 
-variable {ι 𝕜 D E F V F F₁ F₂ F₃ : Type*}
+variable {ι 𝕜 D E F V F₁ F₂ F₃ : Type*}
 
 namespace SchwartzMap
 
@@ -225,37 +225,42 @@ variable [NormedAddCommGroup V] [NormedSpace ℝ V]
 /-- Integration by parts of Schwartz functions for the 1-dimensional derivative.
 
 Version for a general bilinear map. -/
-theorem integral_bilinear_deriv_right_eq_neg_left (f : 𝓢(ℝ, E)) (g : 𝓢(ℝ, F))
-    (L : E →L[ℝ] F →L[ℝ] V) :
-    ∫ (x : ℝ), L (f x) (deriv g x) = -∫ (x : ℝ), L (deriv f x) (g x) :=
-  MeasureTheory.integral_bilinear_hasDerivAt_right_eq_neg_left_of_integrable
-    (fun x _ ↦ f.hasDerivAt x) (fun x _ ↦ g.hasDerivAt x) (pairing L f (derivCLM ℝ F g)).integrable
-    (pairing L (derivCLM ℝ E f) g).integrable (pairing L f g).integrable
+theorem hasBochnerIntegral_bilinear_deriv_right (f : 𝓢(ℝ, E)) (g : 𝓢(ℝ, F))
+    (L : E →L[ℝ] F →L[ℝ] V) {z : V}
+    (h : HasBochnerIntegral (fun x ↦ L (deriv f x) (g x)) z volume) :
+    HasBochnerIntegral (fun x ↦ L (f x) (deriv g x)) (-z) volume := by
+  have he := MeasureTheory.integral_bilinear_hasDerivAt_right_eq_neg_left_of_integrable
+    (L := L) (fun x _ ↦ f.hasDerivAt x) (fun x _ ↦ g.hasDerivAt x)
+    (pairing L f (derivCLM ℝ F g)).integrable h.bochnerIntegralExists (pairing L f g).integrable
+  exact (integral_eq_iff_hasBochnerIntegral _).mp (he.trans (congrArg Neg.neg h.integral_eq))
 
 variable [NormedRing 𝕜] [NormedSpace ℝ 𝕜] [IsScalarTower ℝ 𝕜 𝕜] [SMulCommClass ℝ 𝕜 𝕜] in
 /-- Integration by parts of Schwartz functions for the 1-dimensional derivative.
 
 Version for multiplication of scalar-valued Schwartz functions. -/
-theorem integral_mul_deriv_eq_neg_deriv_mul (f : 𝓢(ℝ, 𝕜)) (g : 𝓢(ℝ, 𝕜)) :
-    ∫ (x : ℝ), f x * (deriv g x) = -∫ (x : ℝ), deriv f x * (g x) :=
-  integral_bilinear_deriv_right_eq_neg_left f g (ContinuousLinearMap.mul ℝ 𝕜)
+theorem hasBochnerIntegral_mul_deriv_right (f : 𝓢(ℝ, 𝕜)) (g : 𝓢(ℝ, 𝕜)) {z : 𝕜}
+    (h : HasBochnerIntegral (fun x ↦ deriv f x * g x) z volume) :
+    HasBochnerIntegral (fun x ↦ f x * deriv g x) (-z) volume :=
+  hasBochnerIntegral_bilinear_deriv_right f g (ContinuousLinearMap.mul ℝ 𝕜) h
 
 variable [RCLike 𝕜] [NormedSpace 𝕜 F] [NormedSpace 𝕜 V]
 
 /-- Integration by parts of Schwartz functions for the 1-dimensional derivative.
 
-Version for a Schwartz function with values in continuous linear maps. -/
-theorem integral_smul_deriv_right_eq_neg_left (f : 𝓢(ℝ, 𝕜)) (g : 𝓢(ℝ, F)) :
-    ∫ (x : ℝ), f x • deriv g x = -∫ (x : ℝ), deriv f x • g x :=
-  integral_bilinear_deriv_right_eq_neg_left f g (ContinuousLinearMap.lsmul ℝ 𝕜)
+Version for scalar multiplication. -/
+theorem hasBochnerIntegral_smul_deriv_right (f : 𝓢(ℝ, 𝕜)) (g : 𝓢(ℝ, F)) {z : F}
+    (h : HasBochnerIntegral (fun x ↦ deriv f x • g x) z volume) :
+    HasBochnerIntegral (fun x ↦ f x • deriv g x) (-z) volume :=
+  hasBochnerIntegral_bilinear_deriv_right f g (ContinuousLinearMap.lsmul ℝ 𝕜) h
 
 /-- Integration by parts of Schwartz functions for the 1-dimensional derivative.
 
 Version for a Schwartz function with values in continuous linear maps. -/
-theorem integral_clm_comp_deriv_right_eq_neg_left (f : 𝓢(ℝ, F →L[𝕜] V)) (g : 𝓢(ℝ, F)) :
-    ∫ (x : ℝ), f x (deriv g x) = -∫ (x : ℝ), deriv f x id (g x) :=
-  integral_bilinear_deriv_right_eq_neg_left f g
-    ((ContinuousLinearMap.id 𝕜 (F →L[𝕜] V)).bilinearRestrictScalars ℝ)
+theorem hasBochnerIntegral_clm_comp_deriv_right (f : 𝓢(ℝ, F →L[𝕜] V)) (g : 𝓢(ℝ, F)) {z : V}
+    (h : HasBochnerIntegral (fun x ↦ deriv f x id (g x)) z volume) :
+    HasBochnerIntegral (fun x ↦ f x (deriv g x)) (-z) volume :=
+  hasBochnerIntegral_bilinear_deriv_right f g
+    ((ContinuousLinearMap.id 𝕜 (F →L[𝕜] V)).bilinearRestrictScalars ℝ) h
 
 end one_dim
 
@@ -265,42 +270,56 @@ variable [NormedAddCommGroup V] [NormedSpace ℝ V]
 
 open scoped LineDeriv
 
+/-- The two differentiated pairings add to a function with integral zero.
+This holds even when the summands have no separate integrals in the target. -/
+theorem hasBochnerIntegral_bilinear_lineDerivOp_zero (f : 𝓢(D, E)) (g : 𝓢(D, F))
+    (L : E →L[ℝ] F →L[ℝ] V) (v : D) :
+    HasBochnerIntegral (fun x ↦ L (f x) (∂_{v} g x) + L (∂_{v} f x) (g x)) 0 μ :=
+  hasBochnerIntegral_bilinear_hasLineDerivAt_zero
+    (B := L) (f := f) (g := g) (v := v)
+    (f' := fun x ↦ ∂_{v} f x) (g' := fun x ↦ ∂_{v} g x)
+    (pairing L (∂_{v} f) g).integrable (pairing L f (∂_{v} g)).integrable
+    (pairing L f g).integrable
+    (fun x _ ↦ (hasFDerivAt f x).hasLineDerivAt v)
+    (fun x _ ↦ (hasFDerivAt g x).hasLineDerivAt v)
+
 /-- Integration by parts of Schwartz functions for directional derivatives.
 
 Version for a general bilinear map. -/
-theorem integral_bilinear_lineDerivOp_right_eq_neg_left (f : 𝓢(D, E)) (g : 𝓢(D, F))
-    (L : E →L[ℝ] F →L[ℝ] V) (v : D) :
-    ∫ (x : D), L (f x) (∂_{v} g x) ∂μ = -∫ (x : D), L (∂_{v} f x) (g x) ∂μ := by
-  apply integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable (v := v)
-    (bilinLeftCLM L g.hasTemperateGrowth _).integrable
-    (bilinLeftCLM L (∂_{v} g).hasTemperateGrowth _).integrable
-    (bilinLeftCLM L g.hasTemperateGrowth _).integrable
-  all_goals exact fun x _ ↦ (hasFDerivAt _ x).hasLineDerivAt v
+theorem hasBochnerIntegral_bilinear_lineDerivOp_right (f : 𝓢(D, E)) (g : 𝓢(D, F))
+    (L : E →L[ℝ] F →L[ℝ] V) (v : D) {z : V}
+    (h : HasBochnerIntegral (fun x ↦ L (∂_{v} f x) (g x)) z μ) :
+    HasBochnerIntegral (fun x ↦ L (f x) (∂_{v} g x)) (-z) μ := by
+  simpa only [zero_sub] using
+    (hasBochnerIntegral_bilinear_lineDerivOp_zero f g L v).of_sum_right h
 
 variable [NormedRing 𝕜] [NormedSpace ℝ 𝕜] [IsScalarTower ℝ 𝕜 𝕜] [SMulCommClass ℝ 𝕜 𝕜] in
 /-- Integration by parts of Schwartz functions for directional derivatives.
 
 Version for multiplication of scalar-valued Schwartz functions. -/
-theorem integral_mul_lineDerivOp_right_eq_neg_left (f : 𝓢(D, 𝕜)) (g : 𝓢(D, 𝕜)) (v : D) :
-    ∫ (x : D), f x * ∂_{v} g x ∂μ = -∫ (x : D), ∂_{v} f x * g x ∂μ :=
-  integral_bilinear_lineDerivOp_right_eq_neg_left f g (ContinuousLinearMap.mul ℝ 𝕜) v
+theorem hasBochnerIntegral_mul_lineDerivOp_right (f : 𝓢(D, 𝕜)) (g : 𝓢(D, 𝕜)) (v : D)
+    {z : 𝕜} (h : HasBochnerIntegral (fun x ↦ ∂_{v} f x * g x) z μ) :
+    HasBochnerIntegral (fun x ↦ f x * ∂_{v} g x) (-z) μ :=
+  hasBochnerIntegral_bilinear_lineDerivOp_right f g (ContinuousLinearMap.mul ℝ 𝕜) v h
 
 variable [RCLike 𝕜] [NormedSpace 𝕜 F] [NormedSpace 𝕜 V]
 
 /-- Integration by parts of Schwartz functions for directional derivatives.
 
 Version for scalar multiplication. -/
-theorem integral_smul_lineDerivOp_right_eq_neg_left (f : 𝓢(D, 𝕜)) (g : 𝓢(D, F)) (v : D) :
-    ∫ (x : D), f x • ∂_{v} g x ∂μ = -∫ (x : D), ∂_{v} f x • g x ∂μ :=
-  integral_bilinear_lineDerivOp_right_eq_neg_left f g (ContinuousLinearMap.lsmul ℝ 𝕜) v
+theorem hasBochnerIntegral_smul_lineDerivOp_right (f : 𝓢(D, 𝕜)) (g : 𝓢(D, F)) (v : D)
+    {z : F} (h : HasBochnerIntegral (fun x ↦ ∂_{v} f x • g x) z μ) :
+    HasBochnerIntegral (fun x ↦ f x • ∂_{v} g x) (-z) μ :=
+  hasBochnerIntegral_bilinear_lineDerivOp_right f g (ContinuousLinearMap.lsmul ℝ 𝕜) v h
 
 /-- Integration by parts of Schwartz functions for directional derivatives.
 
 Version for a Schwartz function with values in continuous linear maps. -/
-theorem integral_clm_comp_lineDerivOp_right_eq_neg_left (f : 𝓢(D, F →L[𝕜] V)) (g : 𝓢(D, F))
-    (v : D) : ∫ (x : D), f x (∂_{v} g x) ∂μ = -∫ (x : D), ∂_{v} f x (g x) ∂μ :=
-  integral_bilinear_lineDerivOp_right_eq_neg_left f g
-    ((ContinuousLinearMap.id 𝕜 (F →L[𝕜] V)).bilinearRestrictScalars ℝ) v
+theorem hasBochnerIntegral_clm_comp_lineDerivOp_right (f : 𝓢(D, F →L[𝕜] V)) (g : 𝓢(D, F))
+    (v : D) {z : V} (h : HasBochnerIntegral (fun x ↦ ∂_{v} f x (g x)) z μ) :
+    HasBochnerIntegral (fun x ↦ f x (∂_{v} g x)) (-z) μ :=
+  hasBochnerIntegral_bilinear_lineDerivOp_right f g
+    ((ContinuousLinearMap.id 𝕜 (F →L[𝕜] V)).bilinearRestrictScalars ℝ) v h
 
 end integration_by_parts
 
@@ -319,42 +338,54 @@ variable [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
 /-- Integration by parts of Schwartz functions for the Laplacian.
 
 Version for a general bilinear map. -/
-theorem integral_bilinear_laplacian_right_eq_left (f : 𝓢(E, F₁)) (g : 𝓢(E, F₂))
-    (L : F₁ →L[ℝ] F₂ →L[ℝ] F₃) :
-    ∫ x, L (f x) (Δ g x) ∂μ = ∫ x, L (Δ f x) (g x) ∂μ := by
-  simp_rw [laplacian_eq_sum (stdOrthonormalBasis ℝ E), sum_apply, map_sum,
-    _root_.sum_apply]
-  rw [MeasureTheory.integral_finsetSum, MeasureTheory.integral_finsetSum]
-  · simp [integral_bilinear_lineDerivOp_right_eq_neg_left]
-  · exact fun _ _ ↦ (pairing L (∂_{_} <| ∂_{_} f) g).integrable
-  · exact fun _ _ ↦ (pairing L f (∂_{_} <| ∂_{_} g)).integrable
+theorem hasBochnerIntegral_bilinear_laplacian_right (f : 𝓢(E, F₁)) (g : 𝓢(E, F₂))
+    (L : F₁ →L[ℝ] F₂ →L[ℝ] F₃) {z : F₃} (h : HasBochnerIntegral (fun x ↦ L (Δ f x) (g x)) z μ) :
+    HasBochnerIntegral (fun x ↦ L (f x) (Δ g x)) z μ := by
+  let e := stdOrthonormalBasis ℝ E
+  have hdir (v : E) : HasBochnerIntegral
+      (fun x ↦ L (f x) (∂_{v} (∂_{v} g) x) - L (∂_{v} (∂_{v} f) x) (g x)) 0 μ := by
+    have ha := hasBochnerIntegral_bilinear_lineDerivOp_zero (μ := μ) f (∂_{v} g) L v
+    have hb := hasBochnerIntegral_bilinear_lineDerivOp_zero (μ := μ) (∂_{v} f) g L v
+    have hsub := ha.sub hb
+    rw [sub_zero] at hsub
+    refine hsub.congr (Filter.Eventually.of_forall fun x ↦ ?_)
+    rw [Pi.sub_apply, add_comm (L (∂_{v} f x) _), add_sub_add_right_eq_sub]
+  have hs := HasBochnerIntegral.sum (s := Finset.univ) fun i _ ↦ hdir (e i)
+  have hh := hs.add h
+  rw [Finset.sum_const_zero, zero_add] at hh
+  refine hh.congr (Filter.Eventually.of_forall fun x ↦ ?_)
+  simp only [Pi.add_apply, Finset.sum_apply, laplacian_eq_sum e, sum_apply, map_sum,
+    _root_.sum_apply, Finset.sum_sub_distrib, sub_add_cancel]
 
 variable [NormedRing 𝕜] [NormedSpace ℝ 𝕜] [IsScalarTower ℝ 𝕜 𝕜] [SMulCommClass ℝ 𝕜 𝕜] in
 /-- Integration by parts of Schwartz functions for the Laplacian.
 
 Version for multiplication of scalar-valued Schwartz functions. -/
-theorem integral_mul_laplacian_right_eq_left (f : 𝓢(E, 𝕜)) (g : 𝓢(E, 𝕜)) :
-    ∫ x, f x * Δ g x ∂μ = ∫ x, Δ f x * g x ∂μ :=
-  integral_bilinear_laplacian_right_eq_left f g (ContinuousLinearMap.mul ℝ 𝕜)
+theorem hasBochnerIntegral_mul_laplacian_right (f : 𝓢(E, 𝕜)) (g : 𝓢(E, 𝕜))
+    {z : 𝕜} (h : HasBochnerIntegral (fun x ↦ Δ f x * g x) z μ) :
+    HasBochnerIntegral (fun x ↦ f x * Δ g x) z μ :=
+  hasBochnerIntegral_bilinear_laplacian_right f g (ContinuousLinearMap.mul ℝ 𝕜) h
 
 variable [RCLike 𝕜] [NormedSpace 𝕜 F]
 
 /-- Integration by parts of Schwartz functions for the Laplacian.
 
 Version for scalar multiplication. -/
-theorem integral_smul_laplacian_right_eq_left (f : 𝓢(E, 𝕜)) (g : 𝓢(E, F)) :
-    ∫ x, f x • Δ g x ∂μ = ∫ x, Δ f x • g x ∂μ :=
-  integral_bilinear_laplacian_right_eq_left f g (ContinuousLinearMap.lsmul ℝ 𝕜)
+theorem hasBochnerIntegral_smul_laplacian_right (f : 𝓢(E, 𝕜)) (g : 𝓢(E, F))
+    {z : F} (h : HasBochnerIntegral (fun x ↦ Δ f x • g x) z μ) :
+    HasBochnerIntegral (fun x ↦ f x • Δ g x) z μ :=
+  hasBochnerIntegral_bilinear_laplacian_right f g (ContinuousLinearMap.lsmul ℝ 𝕜) h
 
 variable [NormedSpace 𝕜 F₁] [NormedSpace 𝕜 F₂]
 
 /-- Integration by parts of Schwartz functions for the Laplacian.
 
 Version for a Schwartz function with values in continuous linear maps. -/
-theorem integral_clm_comp_laplacian_right_eq_left (f : 𝓢(E, F₁ →L[𝕜] F₂)) (g : 𝓢(E, F₁)) :
-    ∫ x, f x (Δ g x) ∂μ = ∫ x, Δ f x (g x) ∂μ :=
-  integral_bilinear_laplacian_right_eq_left f g
-    ((ContinuousLinearMap.id 𝕜 (F₁ →L[𝕜] F₂)).bilinearRestrictScalars ℝ)
+theorem hasBochnerIntegral_clm_comp_laplacian_right (f : 𝓢(E, F₁ →L[𝕜] F₂)) (g : 𝓢(E, F₁))
+    {z : F₂} (h : HasBochnerIntegral (fun x ↦ Δ f x (g x)) z μ) :
+    HasBochnerIntegral (fun x ↦ f x (Δ g x)) z μ :=
+  hasBochnerIntegral_bilinear_laplacian_right f g
+    ((ContinuousLinearMap.id 𝕜 (F₁ →L[𝕜] F₂)).bilinearRestrictScalars ℝ) h
 
 end laplacian_integration_by_parts
 

@@ -9,7 +9,7 @@ public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Def
 public import Mathlib.Probability.HasLaw
 import Mathlib.Probability.Distributions.Gaussian.CharFun
 import Mathlib.Probability.Distributions.Gaussian.Fernique
-import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
+public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import Mathlib.Probability.Independence.CharacteristicFunction
 
 /-!
@@ -42,7 +42,6 @@ open MeasureTheory WithLp Complex Finset ContinuousLinearMap InnerProductSpace
 open scoped ENNReal NNReal RealInnerProductSpace
 
 variable {Ω : Type*} {mΩ : SigmaAlgebra Ω} {P : Measure Ω}
-
 
 section Diagonal
 
@@ -152,10 +151,40 @@ end ContinuousLinearMap
 
 end Diagonal
 
-
 public section
 
 namespace ProbabilityTheory
+
+lemma covariance_mul_const_mul_const_eq_zero {X Y : Ω → ℝ} {hc : CovarianceExists X Y P}
+    (h : covariance X Y P hc = 0) (c d : ℝ) :
+    covariance (fun ω ↦ X ω * c) (fun ω ↦ Y ω * d) P (by
+      simpa only [mul_comm c, mul_comm d] using (hc.symm.const_mul_left d).symm.const_mul_left c) =
+        0 := by
+  have hd : CovarianceExists X (fun ω ↦ Y ω * d) P := by
+    simpa only [mul_comm d] using (hc.symm.const_mul_left d).symm
+  rw [covariance_mul_const_left c hd, covariance_mul_const_right d hc, h, zero_mul, zero_mul]
+
+private lemma covariance_inner_eval_eq_zero {ι κ : Type*} [Fintype ι] [Fintype κ]
+    [IsProbabilityMeasure P] {X : ι → Ω → ℝ} {Y : κ → Ω → ℝ}
+    (hx : ∀ i, VarianceExists (X i) P) (hy : ∀ j, VarianceExists (Y j) P)
+    (h : ∀ i j, covariance (X i) (Y j) P ((hx i).covariance (hy j)) = 0)
+    (x : EuclideanSpace ℝ ι) (y : EuclideanSpace ℝ κ)
+    (hc : CovarianceExists (fun ω ↦ ⟪x, toLp 2 (X · ω)⟫) (fun ω ↦ ⟪y, toLp 2 (Y · ω)⟫) P) :
+    covariance (fun ω ↦ ⟪x, toLp 2 (X · ω)⟫) (fun ω ↦ ⟪y, toLp 2 (Y · ω)⟫) P hc = 0 := by
+  let U := fun i ω ↦ x i * X i ω
+  let V := fun j ω ↦ y j * Y j ω
+  have hu : (fun ω ↦ ⟪x, toLp 2 (X · ω)⟫) =ᵐ[P] (fun ω ↦ ∑ i, U i ω) :=
+    ae_of_all _ fun ω ↦ by simp [U, PiLp.inner_apply, mul_comm]
+  have hv : (fun ω ↦ ⟪y, toLp 2 (Y · ω)⟫) =ᵐ[P] (fun ω ↦ ∑ j, V j ω) :=
+    ae_of_all _ fun ω ↦ by simp [V, PiLp.inner_apply, mul_comm]
+  have hU (i : ι) : MemLp (U i) 2 P := (hx i).memLp.const_mul _
+  have hV (j : κ) : MemLp (V j) 2 P := (hy j).memLp.const_mul _
+  refine (covariance_congr hu hv hc).trans ?_
+  rw [covariance_fun_sum_fun_sum hU hV]
+  refine sum_eq_zero fun i _ ↦ sum_eq_zero fun j _ ↦ ?_
+  have hc' := (hx i).covariance (hy j)
+  exact (covariance_const_mul_left (x i) (hc'.symm.const_mul_left (y j)).symm).trans (by
+    rw [covariance_const_mul_right (y j) hc', h i j, mul_zero, mul_zero])
 
 section iIndepFun
 
@@ -173,44 +202,54 @@ lemma iIndepFun.hasGaussianLaw (hX1 : ∀ i, HasGaussianLaw (X i) P) (hX2 : iInd
   isGaussian_map := by
     have := hX2.isProbabilityMeasure
     let := Fintype.ofFinite ι
+    have hi (i : ι) : IsGaussian (P.map (X i) (hX1 i).aemeasurable) := (hX1 i).isGaussian_map
     rw [isGaussian_iff_gaussian_charFunDual]
     classical
-    refine ⟨fun i ↦ ∫ x, x ∂P.map (X i),
-      .diagonalStrongDualPi (fun i ↦ covarianceBilinDual (P.map (X i))),
-      isPosSemidef_diagonalStrongDualPi (fun _ ↦ isPosSemidef_covarianceBilinDual), fun L ↦ ?_⟩
-    rw [(iIndepFun_iff_charFunDual_pi (by fun_prop)).1 hX2]
-    simp only [← LinearMap.sum_single_apply E (fun i ↦ ∫ x, x ∂P.map (X i)), map_sum, ofReal_sum,
+    let m (i : ι) := integral (P.map (X i) (hX1 i).aemeasurable) id
+      (IsGaussian.integrable_id (μ := P.map (X i) (hX1 i).aemeasurable)).bochnerIntegralExists
+    refine ⟨m, .diagonalStrongDualPi (fun i ↦ covarianceBilinDual
+        (P.map (X i) (hX1 i).aemeasurable) (IsGaussian.varianceExists_dual _)),
+      isPosSemidef_diagonalStrongDualPi (fun _ ↦ isPosSemidef_covarianceBilinDual _), fun L ↦ ?_⟩
+    rw [(iIndepFun_iff_charFunDual_pi (fun i ↦ (hX1 i).aemeasurable)).1 hX2]
+    rw [← LinearMap.sum_single_apply E m, map_sum]
+    simp only [ofReal_sum,
       sum_mul, diagonalStrongDualPi_apply, sum_div, ← sum_sub_distrib, exp_sum]
-    congr with i
-    rw [(hX1 i).isGaussian_map.charFunDual_eq, integral_comp_id_comm,
-      covarianceBilinDual_self_eq_variance]
-    · simp
-    · exact (hX1 i).isGaussian_map.memLp_two_id
-    · exact (hX1 i).isGaussian_map.integrable_id
+    exact Finset.prod_congr rfl fun i _ ↦ IsGaussian.charFunDual_eq' _
 
 /-- If $(X_i)_{i \in \iota}$ are jointly Gaussian and uncorrelated, then they are independent. -/
 lemma HasGaussianLaw.iIndepFun_of_covariance_strongDual (hX : HasGaussianLaw (fun ω i ↦ X i ω) P)
     (h : ∀ i j, i ≠ j → ∀ (L₁ : StrongDual ℝ (E i)) (L₂ : StrongDual ℝ (E j)),
-      cov[L₁ ∘ (X i), L₂ ∘ (X j); P] = 0) :
+      covariance (L₁ ∘ (X i)) (L₂ ∘ (X j)) P
+        (((hX.eval i).varianceExists_dual L₁).covariance
+          ((hX.eval j).varianceExists_dual L₂)) = 0) :
     iIndepFun X P := by
-  simp_rw [Function.comp_def] at h
   have := hX.isProbabilityMeasure
   classical
   let := Fintype.ofFinite ι
   rw [iIndepFun_iff_charFunDual_pi fun i ↦ hX.aemeasurable.eval i]
   intro L
-  have this ω : L (X · ω) = ∑ i, (L ∘L (single ℝ E i)) (X i ω) := by
-    simp [← map_sum, LinearMap.sum_single_apply]
-  simp_rw [hX.charFunDual_map_eq_fun, fun i ↦ (hX.eval i).charFunDual_map_eq_fun, ← Complex.exp_sum,
-    sum_sub_distrib, ← sum_mul, this]
-  congr
-  · simp_rw [← Complex.ofReal_sum]
-    rw [integral_finsetSum _ fun i _ ↦ ((hX.eval i).map_fun _).integrable.ofReal]
-  · rw [variance_fun_sum fun i ↦ ((hX.eval i).map_fun _).memLp_two]
-    simp only [← sum_div, ← ofReal_sum, div_left_inj', ofReal_inj]
-    congr with i
-    rw [sum_eq_single_of_mem i (by grind) (fun j _ hij ↦ h i j hij.symm _ _),
-      covariance_self ((hX.eval i).map_fun _).aemeasurable]
+  let A (i : ι) := L ∘L single ℝ E i
+  let Y (i : ι) := A i ∘ X i
+  have he : L ∘ (fun ω ↦ (X · ω)) = ∑ i, Y i := by
+    ext ω
+    simp [Y, A, ← map_sum, LinearMap.sum_single_apply]
+  have hy (i : ι) : VarianceExists (Y i) P := (hX.eval i).varianceExists_dual _
+  have hs := HasBochnerIntegral.sum (s := Finset.univ)
+    (u := Y) (z := fun i ↦ integral P (Y i) (hy i).integrable.bochnerIntegralExists)
+    (fun i _ ↦ hasBochnerIntegral_integral (hy i).integrable.bochnerIntegralExists)
+  have hm := (hasBochnerIntegral_integral
+    (hX.varianceExists_dual L).integrable.bochnerIntegralExists).unique
+      (hs.congr (ae_of_all _ fun ω ↦ congrFun he.symm ω))
+  have hv : variance (L ∘ (fun ω ↦ (X · ω))) P (hX.varianceExists_dual L) =
+      ∑ i, variance (Y i) P (hy i) := by
+    refine (variance_congr (.of_forall fun ω ↦ congrFun he ω) (hX.varianceExists_dual L)).trans ?_
+    rw [variance_sum fun i ↦ (hy i).memLp]
+    refine Finset.sum_congr rfl fun i hi ↦ ?_
+    rw [sum_eq_single_of_mem i hi (fun j _ hij ↦ h i j hij.symm (A i) (A j))]
+    exact covariance_self (hy i)
+  rw [hX.charFunDual_map_eq, hm, hv]
+  simp only [fun i ↦ (hX.eval i).charFunDual_map_eq, ← Complex.exp_sum, sum_sub_distrib,
+    ← sum_mul, ← ofReal_sum, ← sum_div, Y, A]
 
 end NormedSpace
 
@@ -222,7 +261,9 @@ variable [∀ i, InnerProductSpace ℝ (E i)]
 lemma HasGaussianLaw.iIndepFun_of_covariance_inner
     {X : Π i, Ω → (E i)} (hX : HasGaussianLaw (fun ω i ↦ X i ω) P)
     (h : ∀ i j, i ≠ j → ∀ (x : E i) (y : E j),
-      cov[fun ω ↦ ⟪x, X i ω⟫, fun ω ↦ ⟪y, X j ω⟫; P] = 0) :
+      covariance (fun ω ↦ ⟪x, X i ω⟫) (fun ω ↦ ⟪y, X j ω⟫) P
+        (((hX.eval i).varianceExists_inner x).covariance ((hX.eval j).varianceExists_inner y)) =
+          0) :
     iIndepFun X P :=
   hX.iIndepFun_of_covariance_strongDual fun i j hij L₁ L₂ ↦ by
     simpa using! h i j hij ((toDual ℝ (E i)).symm L₁) ((toDual ℝ (E j)).symm L₂)
@@ -236,7 +277,11 @@ if for all $i_1 \ne i_2 \in \iota$ and for all $j_1 \in \kappa_{i_1}, j_2 \in \k
 $\mathrm{Cov}(X_{i_1, j_1}, X_{i_2, j_2}) = 0$. -/
 lemma HasGaussianLaw.iIndepFun_of_covariance_eval {κ : ι → Type*} [∀ i, Finite (κ i)]
     {X : (i : ι) → κ i → Ω → ℝ} (hX : HasGaussianLaw (fun ω i j ↦ X i j ω) P)
-    (h : ∀ i j, i ≠ j → ∀ k l, cov[X i k, X j l; P] = 0) :
+    (h : ∀ i j, i ≠ j → ∀ k l, covariance (X i k) (X j l) P
+      (by
+        let (i : ι) := Fintype.ofFinite (κ i)
+        exact ((hX.eval i).eval k).varianceExists.covariance ((hX.eval j).eval l).varianceExists) =
+        0) :
     iIndepFun (fun i ω j ↦ X i j ω) P := by
   have := hX.isProbabilityMeasure
   have : (fun i ω j ↦ X i j ω) = fun i ↦ (ofLp ∘ (toLp 2 ∘ fun ω j ↦ X i j ω)) := by ext; simp
@@ -245,24 +290,21 @@ lemma HasGaussianLaw.iIndepFun_of_covariance_eval {κ : ι → Type*} [∀ i, Fi
   let := Fintype.ofFinite ι
   refine (HasGaussianLaw.iIndepFun_of_covariance_inner ?_ fun i j hij x y ↦ ?_).comp _ (by fun_prop)
   · exact hX.map_equiv (.piCongrRight (fun _ ↦ (PiLp.continuousLinearEquiv 2 ℝ (fun _ ↦ ℝ)).symm))
-  rw [← (EuclideanSpace.basisFun _ _).sum_repr x, ← (EuclideanSpace.basisFun _ _).sum_repr y]
-  simp_rw [sum_inner, inner_smul_left]
-  rw [covariance_fun_sum_fun_sum]
-  · simp only [EuclideanSpace.basisFun_repr, conj_trivial, Function.comp_apply,
-      EuclideanSpace.basisFun_inner]
-    refine sum_eq_zero fun k _ ↦ sum_eq_zero fun l _ ↦ ?_
-    rw [covariance_const_mul_left, covariance_const_mul_right, h i j hij k l, mul_zero, mul_zero]
-  · simpa using fun j ↦ ((hX.eval i).eval j).memLp_two.const_mul _
-  · simpa using fun i ↦ ((hX.eval j).eval i).memLp_two.const_mul _
+  exact covariance_inner_eval_eq_zero
+    (fun k ↦ ((hX.eval i).eval k).varianceExists)
+    (fun l ↦ ((hX.eval j).eval l).varianceExists) (h i j hij) x y _
 
 /-- If $(X_i)_{i \in \iota}$ are jointly Gaussian, then they are independent if for all $i \ne j$,
 $\mathrm{Cov}(X_i, X_j) = 0$. -/
 lemma HasGaussianLaw.iIndepFun_of_covariance_eq_zero {X : ι → Ω → ℝ}
-    (hX : HasGaussianLaw (fun ω ↦ (X · ω)) P) (h : ∀ i j : ι, i ≠ j → cov[X i, X j; P] = 0) :
+    (hX : HasGaussianLaw (fun ω ↦ (X · ω)) P)
+    (h : ∀ i j : ι, i ≠ j → covariance (X i) (X j) P
+      ((hX.eval i).varianceExists.covariance (hX.eval j).varianceExists) = 0) :
     iIndepFun X P :=
   hX.iIndepFun_of_covariance_strongDual fun i j hij L₁ L₂ ↦ by
-    simp [Function.comp_def, ← toDual_symm_apply, covariance_mul_const_right,
-      covariance_mul_const_left, h, hij]
+    simpa [Function.comp_def, ← toDual_symm_apply] using
+      covariance_mul_const_mul_const_eq_zero (h i j hij)
+        ((toDual ℝ ℝ).symm L₁) ((toDual ℝ ℝ).symm L₂)
 
 end Real
 
@@ -276,58 +318,49 @@ variable {E F : Type*}
     [NormedAddCommGroup F] [SigmaAlgebra F]
     [CompleteSpace F] [BorelSpace F] [SecondCountableTopology F]
 
+omit [CompleteSpace E] [CompleteSpace F] [SecondCountableTopology E] in
 /-- Independent Gaussian random variables are jointly Gaussian. -/
 lemma IndepFun.hasGaussianLaw [NormedSpace ℝ E] [NormedSpace ℝ F] {X : Ω → E} {Y : Ω → F}
     (hX : HasGaussianLaw X P) (hY : HasGaussianLaw Y P) (hXY : X ⟂ᵢ[P] Y) :
     HasGaussianLaw (fun ω ↦ (X ω, Y ω)) P where
   isGaussian_map := by
     have := hX.isProbabilityMeasure
-    rw [isGaussian_iff_gaussian_charFunDual]
-    refine ⟨(∫ x, x ∂P.map X, ∫ y, y ∂P.map Y),
-      .diagonalStrongDualProd (covarianceBilinDual (P.map X)) (covarianceBilinDual (P.map Y)),
-      isPosSemidef_diagonalStrongDualProd isPosSemidef_covarianceBilinDual
-        isPosSemidef_covarianceBilinDual, fun L ↦ ?_⟩
-    rw [(indepFun_iff_charFunDual_prod (by fun_prop) (by fun_prop)).1 hXY]
-    have : (∫ x, x ∂Measure.map X P, ∫ y, y ∂Measure.map Y P) =
-        ContinuousLinearMap.inl ℝ E F (∫ x, x ∂Measure.map X P) +
-        ContinuousLinearMap.inr ℝ E F (∫ y, y ∂Measure.map Y P) := by simp
-    simp only [this, map_add, ofReal_add, add_mul, diagonalStrongDualProd_apply, add_div,
-      add_sub_add_comm, exp_add]
-    congr
-    · rw [hX.isGaussian_map.charFunDual_eq, integral_comp_id_comm,
-        covarianceBilinDual_self_eq_variance]
-      · simp
-      · exact hX.isGaussian_map.memLp_two_id
-      · exact hX.isGaussian_map.integrable_id
-    · rw [hY.isGaussian_map.charFunDual_eq, integral_comp_id_comm,
-        covarianceBilinDual_self_eq_variance]
-      · simp
-      · exact hY.isGaussian_map.memLp_two_id
-      · exact hY.isGaussian_map.integrable_id
+    have := hX.isGaussian_map
+    have := hY.isGaussian_map
+    rw [hXY.map_prod_eq_prod_map_map hX.aemeasurable hY.aemeasurable]
+    infer_instance
 
 /-- If $(X, Y)$ is Gaussian, then $X$ and $Y$ are independent if they are uncorrelated. -/
 lemma HasGaussianLaw.indepFun_of_covariance_strongDual [NormedSpace ℝ E] [NormedSpace ℝ F]
     {X : Ω → E} {Y : Ω → F} (hXY : HasGaussianLaw (fun ω ↦ (X ω, Y ω)) P)
-    (h : ∀ (L₁ : StrongDual ℝ E) (L₂ : StrongDual ℝ F), cov[L₁ ∘ X, L₂ ∘ Y; P] = 0) :
+    (h : ∀ (L₁ : StrongDual ℝ E) (L₂ : StrongDual ℝ F), covariance (L₁ ∘ X) (L₂ ∘ Y) P
+      ((hXY.fst.varianceExists_dual L₁).covariance (hXY.snd.varianceExists_dual L₂)) = 0) :
     IndepFun X Y P := by
   have := hXY.isProbabilityMeasure
   rw [indepFun_iff_charFunDual_prod hXY.fst.aemeasurable hXY.snd.aemeasurable]
   intro L
-  have : L ∘ (fun ω ↦ (X ω, Y ω)) = (L ∘L (.inl ℝ E F)) ∘ X + (L ∘L (.inr ℝ E F)) ∘ Y := by
-    ext; simp [-comp_apply, ← comp_inl_add_comp_inr]
-  rw [hXY.charFunDual_map_eq, hXY.fst.charFunDual_map_eq, hXY.snd.charFunDual_map_eq, ← exp_add,
-    sub_add_sub_comm, ← add_mul, ← ofReal_add, ← integral_add, ← ofReal_add, ← add_div, this,
-    variance_add, h, mul_zero, add_zero]
-  · simp
-  · exact (hXY.fst.map _).memLp_two
-  · exact (hXY.snd.map _).memLp_two
-  · exact (hXY.fst.map _).integrable
-  · exact (hXY.snd.map _).integrable
+  let L₁ := L ∘L (.inl ℝ E F)
+  let L₂ := L ∘L (.inr ℝ E F)
+  have he : L ∘ (fun ω ↦ (X ω, Y ω)) = (L₁ ∘ X) + (L₂ ∘ Y) := by
+    ext; simp [L₁, L₂, -comp_apply, ← comp_inl_add_comp_inr]
+  have hx := hXY.fst.varianceExists_dual L₁
+  have hy := hXY.snd.varianceExists_dual L₂
+  have hm := (hasBochnerIntegral_integral
+    (hXY.varianceExists_dual L).integrable.bochnerIntegralExists).unique
+      (((hasBochnerIntegral_integral hx.integrable.bochnerIntegralExists).add
+        (hasBochnerIntegral_integral hy.integrable.bochnerIntegralExists)).congr
+          (ae_of_all _ fun ω ↦ congrFun he.symm ω))
+  have hv := (variance_congr (ae_of_all _ fun ω ↦ congrFun he ω)
+    (hXY.varianceExists_dual L)).trans (variance_add_of_exists hx hy)
+  rw [h L₁ L₂, mul_zero, add_zero] at hv
+  rw [hXY.charFunDual_map_eq, hXY.fst.charFunDual_map_eq, hXY.snd.charFunDual_map_eq,
+    hm, hv, ← exp_add, sub_add_sub_comm, ← add_mul, ← ofReal_add, ← ofReal_add, ← add_div]
 
 /-- If $(X, Y)$ is Gaussian, then $X$ and $Y$ are independent if they are uncorrelated. -/
 lemma HasGaussianLaw.indepFun_of_covariance_inner [InnerProductSpace ℝ E] [InnerProductSpace ℝ F]
     {X : Ω → E} {Y : Ω → F} (hXY : HasGaussianLaw (fun ω ↦ (X ω, Y ω)) P)
-    (h : ∀ x y, cov[fun ω ↦ ⟪x, X ω⟫, fun ω ↦ ⟪y, Y ω⟫; P] = 0) :
+    (h : ∀ x y, covariance (fun ω ↦ ⟪x, X ω⟫) (fun ω ↦ ⟪y, Y ω⟫) P
+      ((hXY.fst.varianceExists_inner x).covariance (hXY.snd.varianceExists_inner y)) = 0) :
     IndepFun X Y P :=
   hXY.indepFun_of_covariance_strongDual fun L₁ L₂ ↦ by
     simpa using! h ((toDual ℝ E).symm L₁) ((toDual ℝ F).symm L₂)
@@ -338,7 +371,11 @@ $\mathrm{Cov}(X_i, Y_j) = 0$. -/
 lemma HasGaussianLaw.indepFun_of_covariance_eval {ι κ : Type*} [Finite ι] [Finite κ]
     {X : ι → Ω → ℝ} {Y : κ → Ω → ℝ}
     (hXY : HasGaussianLaw (fun ω ↦ (fun i ↦ X i ω, fun j ↦ Y j ω)) P)
-    (h : ∀ i j, cov[X i, Y j; P] = 0) :
+    (h : ∀ i j, covariance (X i) (Y j) P
+      (by
+        let := Fintype.ofFinite ι
+        let := Fintype.ofFinite κ
+        exact (hXY.fst.eval i).varianceExists.covariance (hXY.snd.eval j).varianceExists) = 0) :
     IndepFun (fun ω i ↦ X i ω) (fun ω j ↦ Y j ω) P := by
   have := hXY.isProbabilityMeasure
   have hX : (fun ω i ↦ X i ω) = (ofLp ∘ (toLp 2 ∘ fun ω i ↦ X i ω)) := by ext; simp
@@ -350,27 +387,18 @@ lemma HasGaussianLaw.indepFun_of_covariance_eval {ι κ : Type*} [Finite ι] [Fi
     (by fun_prop) (by fun_prop)
   · exact hXY.map_equiv (.prodCongr (PiLp.continuousLinearEquiv 2 ℝ (fun _ ↦ ℝ)).symm
       (PiLp.continuousLinearEquiv 2 ℝ (fun _ ↦ ℝ)).symm)
-  rw [← (EuclideanSpace.basisFun _ _).sum_repr x, ← (EuclideanSpace.basisFun _ _).sum_repr y]
-  simp_rw [sum_inner, inner_smul_left]
-  rw [covariance_fun_sum_fun_sum]
-  · simp only [EuclideanSpace.basisFun_repr, conj_trivial, Function.comp_apply,
-      EuclideanSpace.basisFun_inner]
-    refine sum_eq_zero fun k _ ↦ sum_eq_zero fun l _ ↦ ?_
-    rw [covariance_const_mul_left, covariance_const_mul_right, h, mul_zero, mul_zero]
-  · simp only [EuclideanSpace.basisFun_repr, conj_trivial, Function.comp_apply,
-    EuclideanSpace.basisFun_inner]
-    exact fun i ↦ (hXY.fst.eval i).memLp_two.const_mul _
-  · simp only [EuclideanSpace.basisFun_repr, conj_trivial, Function.comp_apply,
-      EuclideanSpace.basisFun_inner]
-    exact fun j ↦ (hXY.snd.eval j).memLp_two.const_mul _
+  exact covariance_inner_eval_eq_zero
+    (fun k ↦ (hXY.fst.eval k).varianceExists)
+    (fun l ↦ (hXY.snd.eval l).varianceExists) h x y _
 
 /-- If $(X, Y)$ is Gaussian, then $X$ and $Y$ are independent if $\mathrm{Cov}(X, Y) = 0$. -/
 lemma HasGaussianLaw.indepFun_of_covariance_eq_zero {X Y : Ω → ℝ}
-    (hXY : HasGaussianLaw (fun ω ↦ (X ω, Y ω)) P) (h : cov[X, Y; P] = 0) :
+    (hXY : HasGaussianLaw (fun ω ↦ (X ω, Y ω)) P)
+    (h : covariance X Y P (hXY.fst.varianceExists.covariance hXY.snd.varianceExists) = 0) :
     IndepFun X Y P :=
   hXY.indepFun_of_covariance_strongDual fun L₁ L₂ ↦ by
-    simp [Function.comp_def, ← toDual_symm_apply, covariance_mul_const_right,
-      covariance_mul_const_left, h]
+    simpa [Function.comp_def, ← toDual_symm_apply] using
+      covariance_mul_const_mul_const_eq_zero h ((toDual ℝ ℝ).symm L₁) ((toDual ℝ ℝ).symm L₂)
 
 end IndepFun
 
@@ -389,22 +417,22 @@ lemma iIndepFun.hasGaussianLaw_fun_sum [CompleteSpace E] {ι : Type*} [Fintype �
     HasGaussianLaw (fun ω ↦ ∑ i, X i ω) P :=
     (hX2.hasGaussianLaw hX1).fun_sum
 
-lemma iIndepFun.hasGaussianLaw_add [CompleteSpace E] {X Y : Ω → E}
+lemma iIndepFun.hasGaussianLaw_add {X Y : Ω → E}
     (hX : HasGaussianLaw X P) (hY : HasGaussianLaw Y P) (h : X ⟂ᵢ[P] Y) :
     HasGaussianLaw (X + Y) P :=
   (h.hasGaussianLaw hX hY).add
 
-lemma iIndepFun.hasGaussianLaw_fun_add [CompleteSpace E] {X Y : Ω → E}
+lemma iIndepFun.hasGaussianLaw_fun_add {X Y : Ω → E}
     (hX : HasGaussianLaw X P) (hY : HasGaussianLaw Y P) (h : X ⟂ᵢ[P] Y) :
     HasGaussianLaw (fun ω ↦ X ω + Y ω) P :=
   (h.hasGaussianLaw hX hY).add
 
-lemma iIndepFun.hasGaussianLaw_sub [CompleteSpace E] {X Y : Ω → E}
+lemma iIndepFun.hasGaussianLaw_sub {X Y : Ω → E}
     (hX : HasGaussianLaw X P) (hY : HasGaussianLaw Y P) (h : X ⟂ᵢ[P] Y) :
     HasGaussianLaw (X - Y) P :=
   (h.hasGaussianLaw hX hY).sub
 
-lemma iIndepFun.hasGaussianLaw_fun_sub [CompleteSpace E] {X Y : Ω → E}
+lemma iIndepFun.hasGaussianLaw_fun_sub {X Y : Ω → E}
     (hX : HasGaussianLaw X P) (hY : HasGaussianLaw Y P) (h : X ⟂ᵢ[P] Y) :
     HasGaussianLaw (fun ω ↦ X ω - Y ω) P :=
   (h.hasGaussianLaw hX hY).sub
@@ -420,26 +448,26 @@ lemma IndepFun.hasGaussianLaw_sub_of_sub {X Y : Ω → E} (hX : HasGaussianLaw X
   have : IsProbabilityMeasure P := hX.isProbabilityMeasure
   rw [hasGaussianLaw_iff_charFunDual_map_eq (by fun_prop)]
   intro L
+  have hx := hX.varianceExists_dual L
+  have hy := hY.varianceExists_dual L
+  have hv : VarianceExists (L ∘ (Y - X)) P := by
+    rw [map_comp_sub]
+    exact hy.sub hx
+  refine ⟨hv, ?_⟩
   apply mul_left_cancel₀ (a := charFunDual (P.map X) L)
   · simp [hX.charFunDual_map_eq]
-  rw [← Pi.mul_apply, ← h.charFunDual_map_add_eq_mul]
-  have hsum : AEMeasurable (X + (Y - X)) P :=
-    hX.aemeasurable.add (hY.aemeasurable.sub hX.aemeasurable)
-  have hfun : X + (Y - X) = Y := by
-    funext ω
-    simp
-  rw [Measure.map_congr (ae_of_all _ fun ω ↦ congrFun hfun ω) hsum,
-    hX.charFunDual_map_eq,
-    ← exp_add, sub_add_sub_comm, ← add_mul, ← ofReal_add, ← integral_add, ← ofReal_add, ← add_div,
-    ← IndepFun.variance_add, hY.charFunDual_map_eq]
-  · congr with ω <;> simp
-  · exact (hX.map L).memLp_two
-  · rw [map_comp_sub]
-    exact (hY.map L).memLp_two.sub (hX.map L).memLp_two
-  · exact h.comp (by fun_prop) (by fun_prop)
-  · exact (hX.map L).integrable
-  · rw [map_comp_sub]
-    exact (hY.map L).integrable.sub (hX.map L).integrable
+  rw [← h.charFunDual_map_add_eq_mul hX.aemeasurable (hY.aemeasurable.sub hX.aemeasurable)]
+  have he : X + (Y - X) = Y := by ext; simp
+  have he' : (L ∘ X) + (L ∘ (Y - X)) = L ∘ Y := by ext; simp
+  have hi := (hasBochnerIntegral_integral hy.integrable.bochnerIntegralExists).unique
+    (((hasBochnerIntegral_integral hx.integrable.bochnerIntegralExists).add
+      (hasBochnerIntegral_integral hv.integrable.bochnerIntegralExists)).congr
+        (ae_of_all _ fun ω ↦ congrFun he' ω))
+  have hv' := (variance_congr (ae_of_all _ fun ω ↦ congrFun he'.symm ω) hy).trans
+    ((h.comp L.continuous.measurable L.continuous.measurable).variance_add hx hv)
+  simp only [he]
+  rw [hX.charFunDual_map_eq, hY.charFunDual_map_eq, hi, hv', ← exp_add, sub_add_sub_comm,
+    ← add_mul, ← ofReal_add, ← ofReal_add, ← add_div]
 
 end AddSub
 

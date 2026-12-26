@@ -1,507 +1,454 @@
 /-
 Copyright (c) 2019 Zhouhang Zhou. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Zhouhang Zhou, Yury Kudryashov, Patrick Massot, Louis (Yiyang) Liu
+Authors: Zhouhang Zhou, Yury Kudryashov, Patrick Massot, Louis (Yiyang) Liu, Yi-Jing Tseng
 -/
 module
 
+public import Mathlib.MeasureTheory.Integral.Bochner.Continuity
+public import Mathlib.MeasureTheory.Integral.Bochner.Set
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 import Mathlib.Topology.Algebra.IsUniformGroup.Order
 
 /-!
-# The dominated convergence theorem
+# Dominated convergence for target-valued integrals
 
-This file collects various results related to the Lebesgue dominated convergence theorem
-for the Bochner integral.
+For a nontrivial countably generated filter, dominated convergence gives convergence of
+specified target values exactly when the limiting integral has that value in the target.
+Only eventual values are needed. The series and oriented interval versions likewise work
+in incomplete spaces.
 
-## Main results
-- `MeasureTheory.tendsto_integral_of_dominated_convergence`:
-  the Lebesgue dominated convergence theorem for the Bochner integral
-- `MeasureTheory.hasSum_integral_of_dominated_convergence`:
-  the Lebesgue dominated convergence theorem for series
-- `MeasureTheory.hasSum_integral`, `MeasureTheory.integral_tsum_of_summable_integral_norm`:
-  if the L¹ norms are summable, the integrals sum to the integral of any almost everywhere sum
-- `intervalIntegral.hasSum_integral_of_dominated_convergence`: the Lebesgue dominated convergence
-  theorem for parametric interval integrals
-- `intervalIntegral.continuous_of_dominated_interval`: continuity of the interval integral
-  w.r.t. a parameter
-- `intervalIntegral.continuous_primitive` and friends: primitives of interval integrable
-  measurable functions are continuous
-
+The primitive and parameter theorems take the integral relation on the set or neighborhood
+where continuity is asserted. In particular the integral on a whole interval alone supplies
+no values on its subintervals.
 -/
 
 public section
 
-open MeasureTheory Metric
-
-/-!
-## The Lebesgue dominated convergence theorem for the Bochner integral
--/
-section DominatedConvergenceTheorem
-
-open Set Filter TopologicalSpace ENNReal
+open MeasureTheory Metric Set Filter TopologicalSpace ENNReal
 open scoped Topology Interval
 
 namespace MeasureTheory
 
-variable {α E G : Type*}
-  [NormedAddCommGroup E] [NormedSpace ℝ E]
-  [NormedAddCommGroup G] [NormedSpace ℝ G]
-  {m : SigmaAlgebra α} {μ : Measure α}
+variable {α E ι : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  {m : SigmaAlgebra α} {μ : Measure α} {f : α → E} {F : ι → α → E}
+  {v : E} {V : ι → E} {l : Filter ι}
 
-/-- **Lebesgue dominated convergence theorem** provides sufficient conditions under which almost
-  everywhere convergence of a sequence of functions implies the convergence of their integrals.
-  We could weaken the condition `bound_integrable` to require `HasFiniteIntegral bound μ` instead
-  (i.e. not requiring that `bound` is measurable), but in all applications proving integrability
-  is easier. -/
-theorem tendsto_integral_of_dominated_convergence {F : ℕ → α → G} {f : α → G} (bound : α → ℝ)
-    (F_measurable : ∀ n, AEStronglyMeasurable (F n) μ) (bound_integrable : Integrable bound μ)
-    (h_bound : ∀ n, ∀ᵐ a ∂μ, ‖F n a‖ ≤ bound a)
-    (h_lim : ∀ᵐ a ∂μ, Tendsto (fun n => F n a) atTop (𝓝 (f a))) :
-    Tendsto (fun n => ∫ a, F n a ∂μ) atTop (𝓝 <| ∫ a, f a ∂μ) := by
-  simp only [integral_eq_setToFun]
-  exact tendsto_setToFun_of_dominated_convergence (dominatedFinMeasAdditive_weightedSMul μ)
-    bound F_measurable bound_integrable h_bound h_lim
+/-- A dominated family with eventually specified integrals converges to a given vector
+precisely when that vector is the integral of the limiting function. -/
+theorem hasBochnerIntegral_iff_tendsto_filter_of_dominated_convergence [l.IsCountablyGenerated]
+    [l.NeBot] (bound : α → ℝ) (hF : ∀ᶠ i in l, HasBochnerIntegral (F i) (V i) μ)
+    (hb : Integrable bound μ) (hbound : ∀ᶠ i in l, ∀ᵐ x ∂μ, ‖F i x‖ ≤ bound x)
+    (hlim : ∀ᵐ x ∂μ, Tendsto (fun i ↦ F i x) l (𝓝 (f x))) :
+    HasBochnerIntegral f v μ ↔ Tendsto V l (𝓝 v) := by
+  refine ⟨fun h ↦ h.tendsto_of_dominated_convergence hF hb hbound hlim, fun h ↦ ?_⟩
+  obtain ⟨u, hu⟩ := Filter.exists_seq_tendsto l
+  obtain ⟨n, hn⟩ := eventually_atTop.mp (hu.eventually (hF.and hbound))
+  have hu' : Tendsto (fun i ↦ u (i + n)) atTop l := by rwa [tendsto_add_atTop_iff_nat]
+  refine (hasBochnerIntegral_iff_tendsto_of_dominated_convergence
+    (fs := fun i ↦ F (u (i + n))) (vs := fun i ↦ V (u (i + n)))
+    (fun i ↦ (hn _ (Nat.le_add_left n i)).1) hb
+    (fun i ↦ (hn _ (Nat.le_add_left n i)).2) ?_).mpr (h.comp hu')
+  exact hlim.mono fun _ hx ↦ hx.comp hu'
 
-/-- Lebesgue dominated convergence theorem for filters with a countable basis -/
-theorem tendsto_integral_filter_of_dominated_convergence {ι} {l : Filter ι} [l.IsCountablyGenerated]
-    {F : ι → α → G} {f : α → G} (bound : α → ℝ) (hF_meas : ∀ᶠ n in l, AEStronglyMeasurable (F n) μ)
-    (h_bound : ∀ᶠ n in l, ∀ᵐ a ∂μ, ‖F n a‖ ≤ bound a) (bound_integrable : Integrable bound μ)
-    (h_lim : ∀ᵐ a ∂μ, Tendsto (fun n => F n a) l (𝓝 (f a))) :
-    Tendsto (fun n => ∫ a, F n a ∂μ) l (𝓝 <| ∫ a, f a ∂μ) := by
-  simp only [integral_eq_setToFun]
-  exact tendsto_setToFun_filter_of_dominated_convergence (dominatedFinMeasAdditive_weightedSMul μ)
-    bound hF_meas h_bound bound_integrable h_lim
+theorem tendsto_integral_filter_of_dominated_convergence [l.IsCountablyGenerated]
+    (bound : α → ℝ) (hF : ∀ᶠ i in l, HasBochnerIntegral (F i) (V i) μ)
+    (hbound : ∀ᶠ i in l, ∀ᵐ x ∂μ, ‖F i x‖ ≤ bound x) (hb : Integrable bound μ)
+    (hlim : ∀ᵐ x ∂μ, Tendsto (fun i ↦ F i x) l (𝓝 (f x))) (hf : HasBochnerIntegral f v μ) :
+    Tendsto V l (𝓝 v) :=
+  hf.tendsto_of_dominated_convergence hF hb hbound hlim
 
-/-- Lebesgue dominated convergence theorem for series. -/
-theorem hasSum_integral_of_dominated_convergence {ι} [Countable ι] {F : ι → α → G} {f : α → G}
-    (bound : ι → α → ℝ) (hF_meas : ∀ n, AEStronglyMeasurable (F n) μ)
-    (h_bound : ∀ n, ∀ᵐ a ∂μ, ‖F n a‖ ≤ bound n a)
-    {Bnd : α → ℝ} (bound_sum : ∀ᵐ a ∂μ, HasSum (fun n ↦ bound n a) (Bnd a))
-    (bound_integrable : Integrable Bnd μ)
-    (h_lim : ∀ᵐ a ∂μ, HasSum (fun n => F n a) (f a)) :
-    HasSum (fun n => ∫ a, F n a ∂μ) (∫ a, f a ∂μ) := by
-  simp only [integral_eq_setToFun]
-  exact hasSum_setToFun_of_dominated_convergence _ bound hF_meas h_bound bound_sum
-    bound_integrable h_lim
+theorem tendsto_integral_of_dominated_convergence {F : ℕ → α → E} (bound : α → ℝ)
+    (hF : ∀ n, BochnerIntegralExists (F n) μ) (hb : Integrable bound μ)
+    (hbound : ∀ n, ∀ᵐ x ∂μ, ‖F n x‖ ≤ bound x)
+    (hlim : ∀ᵐ x ∂μ, Tendsto (fun n ↦ F n x) atTop (𝓝 (f x))) (hf : BochnerIntegralExists f μ) :
+    Tendsto (fun n ↦ integral μ (F n) (hF n)) atTop (𝓝 (integral μ f hf)) :=
+  (hasBochnerIntegral_integral hf).tendsto_of_dominated_convergence
+    (Eventually.of_forall fun i ↦ hasBochnerIntegral_integral (hF i)) hb
+    (Eventually.of_forall hbound) hlim
 
-/-- Bochner integration commutes with almost everywhere sums of absolutely integrable series. -/
-theorem hasSum_integral [CompleteSpace G] {ι} [Countable ι] {f : ι → α → G}
-    (hf : ∀ i, AEStronglyMeasurable (f i) μ)
-    (hf' : ∑' i, ∫⁻ a : α, ‖f i a‖ₑ ∂μ ≠ ∞)
-    {g : α → G} (hg : ∀ᵐ a ∂μ, HasSum (fun i ↦ f i a) (g a)) :
-    HasSum (fun i ↦ ∫ a, f i a ∂μ) (∫ a, g a ∂μ) := by
-  simp only [integral_eq_setToFun]
-  exact hasSum_setToFun _ hf hf' hg
+theorem tendsto_integral_filter_of_norm_le_const [l.IsCountablyGenerated] [IsFiniteMeasure μ]
+    (hF : ∀ᶠ i in l, HasBochnerIntegral (F i) (V i) μ)
+    (hbound : ∃ C, ∀ᶠ i in l, ∀ᵐ x ∂μ, ‖F i x‖ ≤ C)
+    (hlim : ∀ᵐ x ∂μ, Tendsto (fun i ↦ F i x) l (𝓝 (f x))) (hf : HasBochnerIntegral f v μ) :
+    Tendsto V l (𝓝 v) := by
+  obtain ⟨C, hC⟩ := hbound
+  exact hf.tendsto_of_dominated_convergence hF (integrable_const C) hC hlim
 
-lemma hasSum_integral_of_summable_integral_norm [CompleteSpace E] {ι} [Countable ι]
-    {F : ι → α → E}
-    (hF_int : ∀ i : ι, Integrable (F i) μ) (hF_sum : Summable fun i ↦ ∫ a, ‖F i a‖ ∂μ)
-    {f : α → E} (h_lim : ∀ᵐ a ∂μ, HasSum (fun i ↦ F i a) (f a)) :
-    HasSum (∫ a, F · a ∂μ) (∫ a, f a ∂μ) := by
-  refine hasSum_integral (fun i ↦ (hF_int i).1) ?_ h_lim
-  have (i : ι) : ∫⁻ a, ‖F i a‖ₑ ∂μ = ‖∫ a, ‖F i a‖ ∂μ‖ₑ := by
-    dsimp [enorm]
-    rw [lintegral_coe_eq_integral _ (hF_int i).norm, coe_nnreal_eq, coe_nnnorm,
-      Real.norm_of_nonneg (integral_nonneg (fun a ↦ norm_nonneg (F i a)))]
-    simp only [coe_nnnorm]
-  refine ne_of_eq_of_ne (tsum_congr (hg := ENNReal.summable.hasUniqueSum) this) ?_
-  exact ENNReal.tsum_coe_ne_top_iff_summable.2 <| NNReal.summable_coe.1 hF_sum.abs
+section Series
 
-lemma integral_tsum_of_summable_integral_norm [CompleteSpace E] {ι} [Countable ι]
-    {F : ι → α → E}
-    (hF_int : ∀ i : ι, Integrable (F i) μ) (hF_sum : Summable fun i ↦ ∫ a, ‖F i a‖ ∂μ)
-    {f : α → E} (h_lim : ∀ᵐ a ∂μ, HasSum (fun i ↦ F i a) (f a)) :
-    tsum (fun i ↦ ∫ a, F i a ∂μ) (h :=
-      (hasSum_integral_of_summable_integral_norm hF_int hF_sum h_lim).hasUniqueSum) =
-      ∫ a, f a ∂μ :=
-  (hasSum_integral_of_summable_integral_norm hF_int hF_sum h_lim).tsum_eq
+variable [Countable ι]
 
-/-- Corollary of the Lebesgue dominated convergence theorem: If a sequence of functions `F n` is
-(eventually) uniformly bounded by a constant and converges (eventually) pointwise to a
-function `f`, then the integrals of `F n` with respect to a finite measure `μ` converge
-to the integral of `f`. -/
-theorem tendsto_integral_filter_of_norm_le_const {ι} {l : Filter ι} [l.IsCountablyGenerated]
-    {F : ι → α → G} [IsFiniteMeasure μ] {f : α → G}
-    (h_meas : ∀ᶠ n in l, AEStronglyMeasurable (F n) μ)
-    (h_bound : ∃ C, ∀ᶠ n in l, (∀ᵐ ω ∂μ, ‖F n ω‖ ≤ C))
-    (h_lim : ∀ᵐ ω ∂μ, Tendsto (fun n => F n ω) l (𝓝 (f ω))) :
-    Tendsto (fun n => ∫ ω, F n ω ∂μ) l (nhds (∫ ω, f ω ∂μ)) := by
-  simp only [integral_eq_setToFun]
-  exact tendsto_setToFun_filter_of_norm_le_const _ h_meas h_bound h_lim
+/-- A sum of dominating functions controls the finite partial sums. This gives both
+directions of the target-valued sum criterion. -/
+theorem hasBochnerIntegral_iff_hasSum_of_dominated_convergence (bound : ι → α → ℝ)
+    (hF : ∀ i, HasBochnerIntegral (F i) (V i) μ)
+    (hbound : ∀ i, ∀ᵐ x ∂μ, ‖F i x‖ ≤ bound i x)
+    {b : α → ℝ} (hsum : ∀ᵐ x ∂μ, HasSum (fun i ↦ bound i x) (b x)) (hb : Integrable b μ)
+    (hlim : ∀ᵐ x ∂μ, HasSum (fun i ↦ F i x) (f x)) :
+    HasBochnerIntegral f v μ ↔ HasSum V v := by
+  rw [HasSum, SummationFilter.unconditional_filter]
+  refine hasBochnerIntegral_iff_tendsto_filter_of_dominated_convergence
+    (F := fun s : Finset ι ↦ ∑ i ∈ s, F i) b
+    (Eventually.of_forall fun _ ↦ HasBochnerIntegral.sum fun i _ ↦ hF i) hb ?_ ?_
+  · filter_upwards with s
+    filter_upwards [ae_all_iff.mpr hbound, hsum] with x hx h
+    rw [Finset.sum_apply]
+    exact (norm_sum_le_of_le _ fun i _ ↦ hx i).trans
+      (sum_le_hasSum _ (fun i _ ↦ (norm_nonneg _).trans (hx i)) h)
+  · simpa only [Finset.sum_apply, HasSum, SummationFilter.unconditional_filter] using hlim
+
+theorem hasSum_integral_of_dominated_convergence (bound : ι → α → ℝ)
+    (hF : ∀ i, HasBochnerIntegral (F i) (V i) μ)
+    (hbound : ∀ i, ∀ᵐ x ∂μ, ‖F i x‖ ≤ bound i x)
+    {b : α → ℝ} (hsum : ∀ᵐ x ∂μ, HasSum (fun i ↦ bound i x) (b x)) (hb : Integrable b μ)
+    (hlim : ∀ᵐ x ∂μ, HasSum (fun i ↦ F i x) (f x)) (hf : HasBochnerIntegral f v μ) :
+    HasSum V v :=
+  (hasBochnerIntegral_iff_hasSum_of_dominated_convergence bound hF hbound hsum hb hlim).mp hf
+
+theorem hasBochnerIntegral_iff_hasSum_of_lintegral_norm
+    (hF : ∀ i, HasBochnerIntegral (F i) (V i) μ)
+    (hfin : ∑' i, ∫⁻ x, ‖F i x‖ₑ ∂μ ≠ ∞)
+    (hlim : ∀ᵐ x ∂μ, HasSum (fun i ↦ F i x) (f x)) :
+    HasBochnerIntegral f v μ ↔ HasSum V v := by
+  have hm i : AEMeasurable (‖F i ·‖ₑ) μ := (hF i).integrable.aestronglyMeasurable.enorm
+  rw [← lintegral_tsum hm] at hfin
+  have hs := AEMeasurable.tsum (L := .unconditional ι) hm
+  refine hasBochnerIntegral_iff_hasSum_of_dominated_convergence
+    (fun i x ↦ ‖F i x‖) hF (fun _ ↦ ae_of_all _ fun _ ↦ le_rfl)
+    ?_ (integrable_toReal_of_lintegral_ne_top hs hfin) hlim
+  filter_upwards [ae_lt_top' hs hfin] with x hx
+  simpa using ENNReal.hasSum_toReal hx.ne
+
+theorem hasSum_integral (hF : ∀ i, HasBochnerIntegral (F i) (V i) μ)
+    (hfin : ∑' i, ∫⁻ x, ‖F i x‖ₑ ∂μ ≠ ∞) (hlim : ∀ᵐ x ∂μ, HasSum (fun i ↦ F i x) (f x))
+    (hf : HasBochnerIntegral f v μ) : HasSum V v :=
+  (hasBochnerIntegral_iff_hasSum_of_lintegral_norm hF hfin hlim).mp hf
+
+lemma hasSum_integral_of_summable_integral_norm (hF : ∀ i, BochnerIntegralExists (F i) μ)
+    (hs : Summable fun i ↦ integral μ (fun x ↦ ‖F i x‖)
+      (hF i).integrable.norm.bochnerIntegralExists)
+    (hlim : ∀ᵐ x ∂μ, HasSum (fun i ↦ F i x) (f x)) (hf : BochnerIntegralExists f μ) :
+    HasSum (fun i ↦ integral μ (F i) (hF i)) (integral μ f hf) := by
+  refine hasSum_integral (fun i ↦ hasBochnerIntegral_integral (hF i)) ?_ hlim
+    (hasBochnerIntegral_integral hf)
+  have e (i : ι) : (∫⁻ x, ‖F i x‖ₑ ∂μ) =
+      ‖integral μ (fun x ↦ ‖F i x‖) (hF i).integrable.norm.bochnerIntegralExists‖ₑ := by
+    rw [← ofReal_norm, Real.norm_of_nonneg
+      (integral_nonneg (fun _ ↦ norm_nonneg _) (hF i).integrable.norm.bochnerIntegralExists)]
+    exact (ofReal_integral_norm_eq_lintegral_enorm (hF i).integrable).symm
+  refine ne_of_eq_of_ne (tsum_congr (hg := ENNReal.summable.hasUniqueSum) e) ?_
+  exact ENNReal.tsum_coe_ne_top_iff_summable.2 (NNReal.summable_coe.1 hs.abs)
+
+lemma integral_tsum_of_summable_integral_norm (hF : ∀ i, BochnerIntegralExists (F i) μ)
+    (hs : Summable fun i ↦ integral μ (fun x ↦ ‖F i x‖)
+      (hF i).integrable.norm.bochnerIntegralExists)
+    (hlim : ∀ᵐ x ∂μ, HasSum (fun i ↦ F i x) (f x)) (hf : BochnerIntegralExists f μ) :
+    tsum (fun i ↦ integral μ (F i) (hF i))
+      (h := (hasSum_integral_of_summable_integral_norm hF hs hlim hf).hasUniqueSum) =
+        integral μ f hf :=
+  (hasSum_integral_of_summable_integral_norm hF hs hlim hf).tsum_eq
+
+end Series
+
+theorem _root_.Antitone.tendsto_setIntegral {s : ℕ → Set α} {z : ℕ → E}
+    (hm : ∀ i, MeasurableSet (s i)) (ha : Antitone s)
+    (hi : ∀ᶠ i in atTop, HasBochnerIntegral f (z i) (μ.restrict (s i)))
+    (h : HasBochnerIntegral f v (μ.restrict (⋂ i, s i))) : Tendsto z atTop (𝓝 v) :=
+  tendsto_setIntegral_of_antitone hm ha h hi
 
 end MeasureTheory
 
-section TendstoMono
-
-variable {α E : Type*} [SigmaAlgebra α]
-  {μ : Measure α} [NormedAddCommGroup E] [NormedSpace ℝ E] {s : ℕ → Set α}
-  {f : α → E}
-
-theorem _root_.Antitone.tendsto_setIntegral (hsm : ∀ i, MeasurableSet (s i)) (h_anti : Antitone s)
-    (hfi : IntegrableOn f (s 0) μ) :
-    Tendsto (fun i => ∫ a in s i, f a ∂μ) atTop (𝓝 (∫ a in ⋂ n, s n, f a ∂μ)) := by
-  let bound : α → ℝ := indicator (s 0) fun a => ‖f a‖
-  have h_int_eq : (fun i => ∫ a in s i, f a ∂μ) = fun i => ∫ a, (s i).indicator f a ∂μ :=
-    funext fun i => (integral_indicator (hsm i)).symm
-  rw [h_int_eq]
-  rw [← integral_indicator (MeasurableSet.iInter hsm)]
-  refine tendsto_integral_of_dominated_convergence bound ?_ ?_ ?_ ?_
-  · intro n
-    rw [aestronglyMeasurable_indicator_iff (hsm n)]
-    exact (IntegrableOn.mono_set hfi (h_anti zero_le)).1
-  · rw [integrable_indicator_iff (hsm 0)]
-    exact hfi.norm
-  · simp_rw [norm_indicator_eq_indicator_norm]
-    refine fun n => Eventually.of_forall fun x => ?_
-    grw [h_anti zero_le]
-  · filter_upwards [] with a using le_trans (h_anti.tendsto_indicator _ _ _) (pure_le_nhds _)
-
-end TendstoMono
-
-/-!
-## The Lebesgue dominated convergence theorem for interval integrals
-As an application, we show continuity of parametric integrals.
--/
 namespace intervalIntegral
 
 section DCT
 
 variable {ι E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-  {a b : ℝ} {f : ℝ → E} {μ : Measure ℝ}
+  {a b : ℝ} {f : ℝ → E} {μ : Measure ℝ} {v : E} {F : ι → ℝ → E} {V : ι → E}
 
-/-- Lebesgue dominated convergence theorem for filters with a countable basis -/
-nonrec theorem tendsto_integral_filter_of_dominated_convergence {ι} {l : Filter ι}
-    [l.IsCountablyGenerated] {F : ι → ℝ → E} (bound : ℝ → ℝ)
-    (hF_meas : ∀ᶠ n in l, AEStronglyMeasurable (F n) (μ.restrict (Ι a b)))
-    (h_bound : ∀ᶠ n in l, ∀ᵐ x ∂μ, x ∈ Ι a b → ‖F n x‖ ≤ bound x)
-    (bound_integrable : IntervalIntegrable bound μ a b)
-    (h_lim : ∀ᵐ x ∂μ, x ∈ Ι a b → Tendsto (fun n => F n x) l (𝓝 (f x))) :
-    Tendsto (fun n => ∫ x in a..b, F n x ∂μ) l (𝓝 <| ∫ x in a..b, f x ∂μ) := by
-  simp only [intervalIntegrable_iff, intervalIntegral_eq_integral_uIoc,
-    ← ae_restrict_iff' (α := ℝ) (μ := μ) measurableSet_uIoc] at *
-  exact tendsto_const_nhds.smul <|
-    tendsto_integral_filter_of_dominated_convergence bound hF_meas h_bound bound_integrable h_lim
+/-- The orientation sign is fixed throughout a dominated family of interval integrals. -/
+theorem tendsto_integral_filter_of_dominated_convergence {l : Filter ι}
+    [l.IsCountablyGenerated] (bound : ℝ → ℝ)
+    (hF : ∀ᶠ i in l, HasIntervalIntegral (F i) (V i) μ a b)
+    (hbound : ∀ᶠ i in l, ∀ᵐ x ∂μ.restrict (Ι a b), ‖F i x‖ ≤ bound x)
+    (hb : IntervalIntegrable bound μ a b)
+    (hlim : ∀ᵐ x ∂μ.restrict (Ι a b), Tendsto (fun i ↦ F i x) l (𝓝 (f x)))
+    (hf : HasIntervalIntegral f v μ a b) : Tendsto V l (𝓝 v) := by
+  unfold HasIntervalIntegral at hf hF
+  by_cases hab : a ≤ b
+  · simp only [hab, ite_true] at hF hf
+    exact hf.tendsto_of_dominated_convergence hF hb.def' hbound hlim
+  · simp only [hab, ite_false] at hF hf
+    have h := hf.tendsto_of_dominated_convergence (V := fun i ↦ -V i) hF hb.def' hbound hlim
+    simpa using h.neg
 
 theorem _root_.TendstoUniformlyOn.tendsto_intervalIntegral_of_continuousOn
-    {l : Filter ι} [l.IsCountablyGenerated] {F : ι → ℝ → E}
-    [IsLocallyFiniteMeasure μ] (hF : ∀ᶠ i in l, ContinuousOn (F i) [[a, b]])
-    (h_lim : TendstoUniformlyOn F f l [[a, b]]) :
-    Tendsto (fun n => ∫ x in a..b, F n x ∂μ) l (𝓝 <| ∫ x in a..b, f x ∂μ) := by
+    {l : Filter ι} [l.IsCountablyGenerated] [IsLocallyFiniteMeasure μ]
+    (hcont : ∀ᶠ i in l, ContinuousOn (F i) [[a, b]])
+    (hlim : TendstoUniformlyOn F f l [[a, b]])
+    (hF : ∀ᶠ i in l, HasIntervalIntegral (F i) (V i) μ a b)
+    (hf : HasIntervalIntegral f v μ a b) : Tendsto V l (𝓝 v) := by
   rcases l.eq_or_neBot with rfl | hl
   · simp
-  rcases isCompact_uIcc.bddAbove_image (h_lim.continuousOn hF.frequently).norm with ⟨C, hC⟩
-  apply tendsto_integral_filter_of_dominated_convergence (bound := fun _ ↦ C + 1)
-  case hF_meas =>
-    exact hF.mono fun i hi ↦ hi.mono uIoc_subset_uIcc |>.aestronglyMeasurable measurableSet_uIoc
-  case h_bound =>
-    have := uniformContinuous_norm.comp_tendstoUniformlyOn h_lim
+  obtain ⟨C, hC⟩ := isCompact_uIcc.bddAbove_image (hlim.continuousOn hcont.frequently).norm
+  refine tendsto_integral_filter_of_dominated_convergence (fun _ ↦ C + 1) hF ?_
+    intervalIntegrable_const ?_ hf
+  · have h := uniformContinuous_norm.comp_tendstoUniformlyOn hlim
       |>.eventually_forall_le (show C < C + 1 by simp) (by simpa [upperBounds] using hC)
-    exact this.mono fun i hi ↦ .of_forall fun x hx ↦ hi x <| uIoc_subset_uIcc hx
-  case bound_integrable =>
-    exact intervalIntegrable_const
-  case h_lim =>
-    exact .of_forall fun x hx ↦ h_lim.tendsto_at <| uIoc_subset_uIcc hx
+    exact h.mono fun _ hi ↦ ae_restrict_of_forall_mem measurableSet_uIoc
+      fun x hx ↦ hi x (uIoc_subset_uIcc hx)
+  · exact ae_restrict_of_forall_mem measurableSet_uIoc
+      fun _ hx ↦ hlim.tendsto_at (uIoc_subset_uIcc hx)
 
-/-- Lebesgue dominated convergence theorem for parametric interval integrals. -/
-nonrec theorem hasSum_integral_of_dominated_convergence {ι} [Countable ι] {F : ι → ℝ → E}
-    (bound : ι → ℝ → ℝ) (hF_meas : ∀ n, AEStronglyMeasurable (F n) (μ.restrict (Ι a b)))
-    (h_bound : ∀ n, ∀ᵐ t ∂μ, t ∈ Ι a b → ‖F n t‖ ≤ bound n t)
-    {Bnd : ℝ → ℝ} (bound_sum : ∀ᵐ t ∂μ, t ∈ Ι a b → HasSum (fun n => bound n t) (Bnd t))
-    (bound_integrable : IntervalIntegrable Bnd μ a b)
-    (h_lim : ∀ᵐ t ∂μ, t ∈ Ι a b → HasSum (fun n => F n t) (f t)) :
-    HasSum (fun n => ∫ t in a..b, F n t ∂μ) (∫ t in a..b, f t ∂μ) := by
-  simp only [intervalIntegrable_iff, intervalIntegral_eq_integral_uIoc, ←
-    ae_restrict_iff' (α := ℝ) (μ := μ) measurableSet_uIoc] at *
-  exact
-    (hasSum_integral_of_dominated_convergence bound hF_meas h_bound bound_sum bound_integrable
-          h_lim).const_smul
-      _
+theorem hasIntervalIntegral_iff_hasSum_of_dominated_convergence [Countable ι]
+    (bound : ι → ℝ → ℝ) (hF : ∀ i, HasIntervalIntegral (F i) (V i) μ a b)
+    (hbound : ∀ i, ∀ᵐ x ∂μ.restrict (Ι a b), ‖F i x‖ ≤ bound i x)
+    {B : ℝ → ℝ} (hsum : ∀ᵐ x ∂μ.restrict (Ι a b), HasSum (fun i ↦ bound i x) (B x))
+    (hb : IntervalIntegrable B μ a b)
+    (hlim : ∀ᵐ x ∂μ.restrict (Ι a b), HasSum (fun i ↦ F i x) (f x)) :
+    HasIntervalIntegral f v μ a b ↔ HasSum V v := by
+  unfold HasIntervalIntegral at hF ⊢
+  by_cases hab : a ≤ b
+  · simp only [hab, ite_true] at hF ⊢
+    exact hasBochnerIntegral_iff_hasSum_of_dominated_convergence bound hF hbound hsum hb.def' hlim
+  · simp only [hab, ite_false] at hF ⊢
+    rw [hasBochnerIntegral_iff_hasSum_of_dominated_convergence
+      (V := fun i ↦ -V i) bound hF hbound hsum hb.def' hlim]
+    exact ⟨fun h ↦ by simpa using h.neg, fun h ↦ h.neg⟩
 
-/-- Interval integrals commute with countable sums, when the supremum norms are summable (a
-special case of the dominated convergence theorem). -/
-theorem hasSum_intervalIntegral_of_summable_norm [CompleteSpace E] [Countable ι]
-    {f : ι → C(ℝ, E)}
-    (hf_sum : Summable fun i : ι => ‖(f i).restrict (⟨uIcc a b, isCompact_uIcc⟩ : Compacts ℝ)‖)
-    {g : ℝ → E} (h_lim : ∀ᵐ x ∂volume, x ∈ Ι a b → HasSum (fun i ↦ f i x) (g x)) :
-    HasSum (fun i : ι => ∫ x in a..b, f i x) (∫ x in a..b, g x) := by
-  simp_rw [intervalIntegral_eq_integral_uIoc]
-  refine HasSum.const_smul _ (MeasureTheory.hasSum_integral_of_summable_integral_norm
-    (μ := volume.restrict (Ι a b)) (F := fun i x ↦ f i x)
-    (fun i ↦ ((f i).continuous.intervalIntegrable a b).def') ?_
-    ((ae_restrict_iff' measurableSet_uIoc).mpr h_lim))
-  refine Summable.of_nonneg_of_le (fun i ↦ MeasureTheory.integral_nonneg fun _ ↦ norm_nonneg _)
-    (fun i ↦ ?_) (hf_sum.mul_right (volume.real (Ι a b)))
-  refine le_trans (le_abs_self _) ?_
-  rw [← Real.norm_eq_abs]
-  refine norm_setIntegral_le_of_norm_le_const (s := Ι a b) measure_Ioc_lt_top fun x hx ↦ ?_
-  rw [norm_norm]
+theorem hasSum_integral_of_dominated_convergence [Countable ι]
+    (bound : ι → ℝ → ℝ) (hF : ∀ i, HasIntervalIntegral (F i) (V i) μ a b)
+    (hbound : ∀ i, ∀ᵐ x ∂μ.restrict (Ι a b), ‖F i x‖ ≤ bound i x)
+    {B : ℝ → ℝ} (hsum : ∀ᵐ x ∂μ.restrict (Ι a b), HasSum (fun i ↦ bound i x) (B x))
+    (hb : IntervalIntegrable B μ a b)
+    (hlim : ∀ᵐ x ∂μ.restrict (Ι a b), HasSum (fun i ↦ F i x) (f x))
+    (hf : HasIntervalIntegral f v μ a b) : HasSum V v :=
+  (hasIntervalIntegral_iff_hasSum_of_dominated_convergence bound hF hbound hsum hb hlim).mp hf
+
+omit [NormedSpace ℝ E] in
+private theorem norm_le_restrict (u : C(ℝ, E)) {x : ℝ} (hx : x ∈ Ι a b) :
+    ‖u x‖ ≤ ‖u.restrict (⟨uIcc a b, isCompact_uIcc⟩ : Compacts ℝ)‖ := by
   let K : Compacts ℝ := ⟨uIcc a b, isCompact_uIcc⟩
-  exact ContinuousMap.norm_coe_le_norm ((f i).restrict K)
-    (⟨x, uIoc_subset_uIcc hx⟩ : ↥(uIcc a b))
+  exact ContinuousMap.norm_coe_le_norm (u.restrict K) (⟨x, uIoc_subset_uIcc hx⟩ : ↥K)
 
-theorem tsum_intervalIntegral_eq_of_summable_norm [CompleteSpace E] [Countable ι]
-    {f : ι → C(ℝ, E)}
-    (hf_sum : Summable fun i : ι => ‖(f i).restrict (⟨uIcc a b, isCompact_uIcc⟩ : Compacts ℝ)‖)
-    {g : ℝ → E} (h_lim : ∀ᵐ x ∂volume, x ∈ Ι a b → HasSum (fun i ↦ f i x) (g x)) :
-    tsum (fun i ↦ ∫ x in a..b, f i x) (h :=
-      (hasSum_intervalIntegral_of_summable_norm hf_sum h_lim).hasUniqueSum) =
-      ∫ x in a..b, g x :=
-  (hasSum_intervalIntegral_of_summable_norm hf_sum h_lim).tsum_eq
+theorem hasSum_intervalIntegral_of_summable_bound [Countable ι] {C : ι → ℝ}
+    (hs : Summable C) (hb : ∀ i, ∀ x ∈ Ι a b, ‖F i x‖ ≤ C i)
+    (hlim : ∀ᵐ x ∂volume.restrict (Ι a b), HasSum (fun i ↦ F i x) (f x))
+    (hF : ∀ i, HasIntervalIntegral (F i) (V i) volume a b)
+    (hf : HasIntervalIntegral f v volume a b) : HasSum V v := by
+  obtain ⟨c, hc⟩ := hs
+  exact hasSum_integral_of_dominated_convergence (fun i _ ↦ C i) hF
+    (fun i ↦ ae_restrict_of_forall_mem measurableSet_uIoc (hb i))
+    (B := fun _ ↦ c) (ae_of_all _ fun _ ↦ hc) intervalIntegrable_const hlim hf
+
+theorem hasSum_intervalIntegral_of_summable_norm [Countable ι] {u : ι → C(ℝ, E)}
+    (hs : Summable fun i ↦ ‖(u i).restrict (⟨uIcc a b, isCompact_uIcc⟩ : Compacts ℝ)‖)
+    (hlim : ∀ᵐ x ∂volume.restrict (Ι a b), HasSum (fun i ↦ u i x) (f x))
+    (hu : ∀ i, IntervalIntegralExists (u i) volume a b) (hf : IntervalIntegralExists f volume a b) :
+    HasSum (fun i ↦ intervalIntegral (u i) a b volume (hu i))
+      (intervalIntegral f a b volume hf) :=
+  hasSum_intervalIntegral_of_summable_bound (F := fun i ↦ ⇑(u i)) hs
+    (fun i _ hx ↦ norm_le_restrict (u i) hx) hlim
+    (fun i ↦ hasIntervalIntegral_intervalIntegral (hu i)) (hasIntervalIntegral_intervalIntegral hf)
+
+theorem tsum_intervalIntegral_eq_of_summable_norm [Countable ι] {u : ι → C(ℝ, E)}
+    (hs : Summable fun i ↦ ‖(u i).restrict (⟨uIcc a b, isCompact_uIcc⟩ : Compacts ℝ)‖)
+    (hlim : ∀ᵐ x ∂volume.restrict (Ι a b), HasSum (fun i ↦ u i x) (f x))
+    (hu : ∀ i, IntervalIntegralExists (u i) volume a b) (hf : IntervalIntegralExists f volume a b) :
+    tsum (fun i ↦ intervalIntegral (u i) a b volume (hu i))
+      (h := (hasSum_intervalIntegral_of_summable_norm hs hlim hu hf).hasUniqueSum) =
+        intervalIntegral f a b volume hf :=
+  (hasSum_intervalIntegral_of_summable_norm hs hlim hu hf).tsum_eq
 
 variable {X : Type*} [TopologicalSpace X] [FirstCountableTopology X]
+  {U : X → ℝ → E} {W : X → E} {x₀ : X} {bound : ℝ → ℝ}
 
-/-- Continuity of interval integral with respect to a parameter, at a point within a set.
-  Given `F : X → ℝ → E`, assume `F x` is ae-measurable on `[a, b]` for `x` in a
-  neighborhood of `x₀` within `s` and at `x₀`, and assume it is bounded by a function integrable
-  on `[a, b]` independent of `x` in a neighborhood of `x₀` within `s`. If `(fun x ↦ F x t)`
-  is continuous at `x₀` within `s` for almost every `t` in `[a, b]`
-  then the same holds for `(fun x ↦ ∫ t in a..b, F x t ∂μ) s x₀`. -/
-theorem continuousWithinAt_of_dominated_interval {F : X → ℝ → E} {x₀ : X} {bound : ℝ → ℝ} {a b : ℝ}
-    {s : Set X} (hF_meas : ∀ᶠ x in 𝓝[s] x₀, AEStronglyMeasurable (F x) (μ.restrict <| Ι a b))
-    (h_bound : ∀ᶠ x in 𝓝[s] x₀, ∀ᵐ t ∂μ, t ∈ Ι a b → ‖F x t‖ ≤ bound t)
-    (bound_integrable : IntervalIntegrable bound μ a b)
-    (h_cont : ∀ᵐ t ∂μ, t ∈ Ι a b → ContinuousWithinAt (fun x => F x t) s x₀) :
-    ContinuousWithinAt (fun x => ∫ t in a..b, F x t ∂μ) s x₀ :=
-  tendsto_integral_filter_of_dominated_convergence bound hF_meas h_bound bound_integrable h_cont
+theorem continuousWithinAt_of_dominated_interval {s : Set X}
+    (h₀ : HasIntervalIntegral (U x₀) (W x₀) μ a b)
+    (hU : ∀ᶠ x in 𝓝[s] x₀, HasIntervalIntegral (U x) (W x) μ a b)
+    (hbound : ∀ᶠ x in 𝓝[s] x₀, ∀ᵐ t ∂μ.restrict (Ι a b), ‖U x t‖ ≤ bound t)
+    (hb : IntervalIntegrable bound μ a b)
+    (hc : ∀ᵐ t ∂μ.restrict (Ι a b), ContinuousWithinAt (fun x ↦ U x t) s x₀) :
+    ContinuousWithinAt W s x₀ :=
+  tendsto_integral_filter_of_dominated_convergence bound hU hbound hb hc h₀
 
-/-- Continuity of interval integral with respect to a parameter at a point.
-  Given `F : X → ℝ → E`, assume `F x` is ae-measurable on `[a, b]` for `x` in a
-  neighborhood of `x₀`, and assume it is bounded by a function integrable on
-  `[a, b]` independent of `x` in a neighborhood of `x₀`. If `(fun x ↦ F x t)`
-  is continuous at `x₀` for almost every `t` in `[a, b]`
-  then the same holds for `(fun x ↦ ∫ t in a..b, F x t ∂μ) s x₀`. -/
-theorem continuousAt_of_dominated_interval {F : X → ℝ → E} {x₀ : X} {bound : ℝ → ℝ} {a b : ℝ}
-    (hF_meas : ∀ᶠ x in 𝓝 x₀, AEStronglyMeasurable (F x) (μ.restrict <| Ι a b))
-    (h_bound : ∀ᶠ x in 𝓝 x₀, ∀ᵐ t ∂μ, t ∈ Ι a b → ‖F x t‖ ≤ bound t)
-    (bound_integrable : IntervalIntegrable bound μ a b)
-    (h_cont : ∀ᵐ t ∂μ, t ∈ Ι a b → ContinuousAt (fun x => F x t) x₀) :
-    ContinuousAt (fun x => ∫ t in a..b, F x t ∂μ) x₀ :=
-  tendsto_integral_filter_of_dominated_convergence bound hF_meas h_bound bound_integrable h_cont
+theorem continuousAt_of_dominated_interval
+    (hU : ∀ᶠ x in 𝓝 x₀, HasIntervalIntegral (U x) (W x) μ a b)
+    (hbound : ∀ᶠ x in 𝓝 x₀, ∀ᵐ t ∂μ.restrict (Ι a b), ‖U x t‖ ≤ bound t)
+    (hb : IntervalIntegrable bound μ a b)
+    (hc : ∀ᵐ t ∂μ.restrict (Ι a b), ContinuousAt (fun x ↦ U x t) x₀) :
+    ContinuousAt W x₀ :=
+  tendsto_integral_filter_of_dominated_convergence bound hU hbound hb hc hU.self_of_nhds
 
-/-- Continuity of interval integral with respect to a parameter.
-  Given `F : X → ℝ → E`, assume each `F x` is ae-measurable on `[a, b]`,
-  and assume it is bounded by a function integrable on `[a, b]` independent of `x`.
-  If `(fun x ↦ F x t)` is continuous for almost every `t` in `[a, b]`
-  then the same holds for `(fun x ↦ ∫ t in a..b, F x t ∂μ) s x₀`. -/
-theorem continuous_of_dominated_interval {F : X → ℝ → E} {bound : ℝ → ℝ} {a b : ℝ}
-    (hF_meas : ∀ x, AEStronglyMeasurable (F x) <| μ.restrict <| Ι a b)
-    (h_bound : ∀ x, ∀ᵐ t ∂μ, t ∈ Ι a b → ‖F x t‖ ≤ bound t)
-    (bound_integrable : IntervalIntegrable bound μ a b)
-    (h_cont : ∀ᵐ t ∂μ, t ∈ Ι a b → Continuous fun x => F x t) :
-    Continuous fun x => ∫ t in a..b, F x t ∂μ :=
-  continuous_iff_continuousAt.mpr fun _ =>
-    continuousAt_of_dominated_interval (Eventually.of_forall hF_meas) (Eventually.of_forall h_bound)
-        bound_integrable <|
-      h_cont.mono fun _ himp hx => (himp hx).continuousAt
+theorem continuous_of_dominated_interval
+    (hU : ∀ x, HasIntervalIntegral (U x) (W x) μ a b)
+    (hbound : ∀ x, ∀ᵐ t ∂μ.restrict (Ι a b), ‖U x t‖ ≤ bound t)
+    (hb : IntervalIntegrable bound μ a b)
+    (hc : ∀ᵐ t ∂μ.restrict (Ι a b), Continuous fun x ↦ U x t) : Continuous W :=
+  continuous_iff_continuousAt.mpr fun _ ↦ continuousAt_of_dominated_interval
+    (Eventually.of_forall hU) (Eventually.of_forall hbound) hb
+    (hc.mono fun _ h ↦ h.continuousAt)
 
 end DCT
 
 section ContinuousPrimitive
 
-open scoped Interval
-
 variable {E X : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [TopologicalSpace X]
-  {a b b₀ b₁ b₂ : ℝ} {μ : Measure ℝ} {f : ℝ → E}
+  {a b b₀ b₁ b₂ : ℝ} {μ : Measure ℝ} {f : ℝ → E} {V : ℝ → E}
+
+/-- The difference of two half-line indicators encodes both orientations without
+requiring either half-line to have an integral. -/
+private theorem primitive_integrand {s : Set ℝ} {v : E}
+    (h : HasIntervalIntegral f v μ a b) (hs : Ι a b ⊆ s) :
+    HasBochnerIntegral ((Iic b).indicator f - (Iic a).indicator f) v (μ.restrict s) := by
+  have h' : HasIntervalIntegral f v (μ.restrict s) a b := by
+    unfold HasIntervalIntegral
+    rw [Measure.restrict_restrict measurableSet_uIoc, inter_eq_left.mpr hs]
+    exact h
+  rcases le_total a b with hab | hba
+  · refine (((hasIntervalIntegral_iff_of_le hab).mp h').indicator measurableSet_Ioc).congr ?_
+    filter_upwards with t
+    simp only [Pi.sub_apply, indicator_apply, mem_Ioc, mem_Iic]
+    split_ifs <;> simp <;> grind
+  · have hi := (((hasIntervalIntegral_iff_of_le hba).mp h'.symm).indicator measurableSet_Ioc).neg
+    rw [neg_neg] at hi
+    refine hi.congr ?_
+    filter_upwards with t
+    simp only [Pi.neg_apply, Pi.sub_apply, indicator_apply, mem_Ioc, mem_Iic]
+    split_ifs <;> simp <;> grind
+
+private theorem tendsto_primitive_of_dominated {ι : Type*} {l : Filter ι}
+    [l.IsCountablyGenerated] {p : ι → ℝ} {u : ι → E} {F : ι → ℝ → E} {v : E}
+    {bound : ℝ → ℝ} {s : Set ℝ} (h₀ : HasIntervalIntegral f v μ a b)
+    (h : ∀ᶠ i in l, HasIntervalIntegral (F i) (u i) μ a (p i))
+    (hs₀ : Ι a b ⊆ s) (hs : ∀ᶠ i in l, Ι a (p i) ⊆ s)
+    (hb : IntegrableOn bound s μ)
+    (hbound : ∀ᶠ i in l, ∀ᵐ t ∂μ.restrict s, ‖F i t‖ ≤ bound t)
+    (hlim : ∀ᵐ t ∂μ.restrict s, Tendsto (fun i ↦ F i t) l (𝓝 (f t)))
+    (hp : Tendsto p l (𝓝 b)) (hb₀ : μ {b} = 0) : Tendsto u l (𝓝 v) := by
+  refine (primitive_integrand h₀ hs₀).tendsto_of_dominated_convergence
+    (F := fun i ↦ (Iic (p i)).indicator (F i) - (Iic a).indicator (F i))
+    ((h.and hs).mono fun _ hi ↦ primitive_integrand hi.1 hi.2) hb ?_ ?_
+  · filter_upwards [hbound] with i hi
+    filter_upwards [hi] with t ht
+    have hpos := (norm_nonneg _).trans ht
+    simp only [Pi.sub_apply, indicator_apply]
+    split_ifs <;> simp [ht, hpos]
+  · have hne : ∀ᵐ t ∂μ, t ≠ b := compl_mem_ae_iff.mpr hb₀
+    filter_upwards [hlim, ae_restrict_of_ae hne] with t ht ht'
+    have he : ∀ᶠ i in l, t ≤ p i ↔ t ≤ b := by
+      rcases ht'.lt_or_gt with hlt | hgt
+      · exact (hp.eventually (Ioi_mem_nhds hlt : ∀ᶠ b' in 𝓝 b, t < b')).mono
+          fun _ hi ↦ iff_of_true hi.le hlt.le
+      · exact (hp.eventually (Iio_mem_nhds hgt : ∀ᶠ b' in 𝓝 b, b' < t)).mono
+          fun _ hi ↦ iff_of_false hi.not_ge hgt.not_ge
+    simp only [Pi.sub_apply, indicator_apply, mem_Iic]
+    refine Tendsto.sub ?_ ?_
+    · have he' : Tendsto (fun i ↦ if t ≤ b then F i t else 0) l
+          (𝓝 (if t ≤ b then f t else 0)) := by
+        by_cases h : t ≤ b <;> simp [h, ht, tendsto_const_nhds]
+      refine he'.congr' ?_
+      filter_upwards [he] with i hi
+      simp only [hi]
+    · by_cases h : t ≤ a <;> simp [h, ht, tendsto_const_nhds]
 
 theorem continuousWithinAt_primitive (hb₀ : μ {b₀} = 0)
-    (h_int : IntervalIntegrable f μ (min a b₁) (max a b₂)) :
-    ContinuousWithinAt (fun b => ∫ x in a..b, f x ∂μ) (Icc b₁ b₂) b₀ := by
+    (h : ∀ b ∈ Icc b₁ b₂, HasIntervalIntegral f (V b) μ a b) :
+    ContinuousWithinAt V (Icc b₁ b₂) b₀ := by
   by_cases h₀ : b₀ ∈ Icc b₁ b₂
-  · have h₁₂ : b₁ ≤ b₂ := h₀.1.trans h₀.2
-    have min₁₂ : min b₁ b₂ = b₁ := min_eq_left h₁₂
-    have h_int' : ∀ {x}, x ∈ Icc b₁ b₂ → IntervalIntegrable f μ b₁ x := by
-      rintro x ⟨h₁, h₂⟩
-      apply h_int.mono_set
-      apply uIcc_subset_uIcc
-      · exact ⟨min_le_of_left_le (min_le_right a b₁),
-          h₁.trans (h₂.trans <| le_max_of_le_right <| le_max_right _ _)⟩
-      · exact ⟨min_le_of_left_le <| (min_le_right _ _).trans h₁,
-          le_max_of_le_right <| h₂.trans <| le_max_right _ _⟩
-    have : ∀ b ∈ Icc b₁ b₂,
-        ∫ x in a..b, f x ∂μ = (∫ x in a..b₁, f x ∂μ) + ∫ x in b₁..b, f x ∂μ := by
-      rintro b ⟨h₁, h₂⟩
-      rw [← integral_add_adjacent_intervals _ (h_int' ⟨h₁, h₂⟩)]
-      apply h_int.mono_set
-      apply uIcc_subset_uIcc
-      · exact ⟨min_le_of_left_le (min_le_left a b₁), le_max_of_le_right (le_max_left _ _)⟩
-      · exact ⟨min_le_of_left_le (min_le_right _ _),
-          le_max_of_le_right (h₁.trans <| h₂.trans (le_max_right a b₂))⟩
-    apply ContinuousWithinAt.congr _ this (this _ h₀); clear this
-    refine continuousWithinAt_const.add ?_
-    have :
-      (fun b => ∫ x in b₁..b, f x ∂μ) =ᶠ[𝓝[Icc b₁ b₂] b₀] fun b =>
-        ∫ x in b₁..b₂, indicator {x | x ≤ b} f x ∂μ := by
-      apply eventuallyEq_of_mem self_mem_nhdsWithin
-      exact fun b b_in => (integral_indicator b_in).symm
-    apply ContinuousWithinAt.congr_of_eventuallyEq _ this (integral_indicator h₀).symm
-    have : IntervalIntegrable (fun x => ‖f x‖) μ b₁ b₂ :=
-      IntervalIntegrable.norm (h_int' <| right_mem_Icc.mpr h₁₂)
-    refine continuousWithinAt_of_dominated_interval ?_ ?_ this ?_ <;> clear this
-    · filter_upwards [self_mem_nhdsWithin]
-      intro x hx
-      rw [aestronglyMeasurable_indicator_iff, Measure.restrict_restrict, uIoc, Iic_def,
-        Iic_inter_Ioc_of_le]
-      · rw [min₁₂]
-        exact (h_int' hx).1.aestronglyMeasurable
-      · exact le_max_of_le_right hx.2
-      exacts [measurableSet_Iic, measurableSet_Iic]
-    · filter_upwards with x; filter_upwards with t
-      dsimp [indicator]
-      split_ifs <;> simp
-    · have : ∀ᵐ t ∂μ, t < b₀ ∨ b₀ < t := by
-        filter_upwards [compl_mem_ae_iff.mpr hb₀] with x hx using Ne.lt_or_gt hx
-      apply this.mono
-      rintro x₀ (hx₀ | hx₀) -
-      · have : ∀ᶠ x in 𝓝[Icc b₁ b₂] b₀, {t : ℝ | t ≤ x}.indicator f x₀ = f x₀ := by
-          apply mem_nhdsWithin_of_mem_nhds
-          apply Eventually.mono (Ioi_mem_nhds hx₀)
-          intro x hx
-          simp [hx.le]
-        apply continuousWithinAt_const.congr_of_eventuallyEq this
-        simp [hx₀.le]
-      · have : ∀ᶠ x in 𝓝[Icc b₁ b₂] b₀, {t : ℝ | t ≤ x}.indicator f x₀ = 0 := by
-          apply mem_nhdsWithin_of_mem_nhds
-          apply Eventually.mono (Iio_mem_nhds hx₀)
-          intro x hx
-          simp [hx]
-        apply continuousWithinAt_const.congr_of_eventuallyEq this
-        simp [hx₀]
+  · have hle := h₀.1.trans h₀.2
+    have hsub (b : ℝ) (hb : b ∈ Icc b₁ b₂) : Ι a b ⊆ Ι a b₁ ∪ Ι a b₂ := by
+      intro t ht
+      simp only [mem_union, mem_Icc, mem_uIoc] at *
+      grind
+    have hi := ((h b₁ (left_mem_Icc.mpr hle)).intervalIntegrable.def'.union
+      (h b₂ (right_mem_Icc.mpr hle)).intervalIntegrable.def').norm
+    exact tendsto_primitive_of_dominated (F := fun _ ↦ f) (p := id) (h _ h₀)
+      (eventually_mem_nhdsWithin.mono h) (hsub _ h₀) (eventually_mem_nhdsWithin.mono hsub)
+      hi (Eventually.of_forall fun _ ↦ ae_of_all _ fun _ ↦ le_rfl)
+      (ae_of_all _ fun _ ↦ tendsto_const_nhds) nhdsWithin_le_nhds hb₀
   · apply continuousWithinAt_of_notMem_closure
     rwa [closure_Icc]
 
 theorem continuousAt_parametric_primitive_of_dominated [FirstCountableTopology X]
-    {F : X → ℝ → E} (bound : ℝ → ℝ) (a b : ℝ)
-    {a₀ b₀ : ℝ} {x₀ : X} (hF_meas : ∀ x, AEStronglyMeasurable (F x) (μ.restrict <| Ι a b))
-    (h_bound : ∀ᶠ x in 𝓝 x₀, ∀ᵐ t ∂μ.restrict <| Ι a b, ‖F x t‖ ≤ bound t)
-    (bound_integrable : IntervalIntegrable bound μ a b)
-    (h_cont : ∀ᵐ t ∂μ.restrict <| Ι a b, ContinuousAt (fun x ↦ F x t) x₀) (ha₀ : a₀ ∈ Ioo a b)
-    (hb₀ : b₀ ∈ Ioo a b) (hμb₀ : μ {b₀} = 0) :
-    ContinuousAt (fun p : X × ℝ ↦ ∫ t : ℝ in a₀..p.2, F p.1 t ∂μ) (x₀, b₀) := by
-  have hsub : ∀ {a₀ b₀}, a₀ ∈ Ioo a b → b₀ ∈ Ioo a b → Ι a₀ b₀ ⊆ Ι a b := fun ha₀ hb₀ ↦
-    (ordConnected_Ioo.uIoc_subset ha₀ hb₀).trans (Ioo_subset_Ioc_self.trans Ioc_subset_uIoc)
-  have Ioo_nhds : Ioo a b ∈ 𝓝 b₀ := Ioo_mem_nhds hb₀.1 hb₀.2
-  have Icc_nhds : Icc a b ∈ 𝓝 b₀ := Icc_mem_nhds hb₀.1 hb₀.2
-  have hx₀ : ∀ᵐ t : ℝ ∂μ.restrict (Ι a b), ‖F x₀ t‖ ≤ bound t := h_bound.self_of_nhds
-  have : ∀ᶠ p : X × ℝ in 𝓝 (x₀, b₀),
-      ∫ s in a₀..p.2, F p.1 s ∂μ =
-        ∫ s in a₀..b₀, F p.1 s ∂μ + ∫ s in b₀..p.2, F x₀ s ∂μ +
-          ∫ s in b₀..p.2, F p.1 s - F x₀ s ∂μ := by
-    rw [nhds_prod_eq]
-    refine (h_bound.prod_mk Ioo_nhds).mono ?_
-    rintro ⟨x, t⟩ ⟨hx : ∀ᵐ t : ℝ ∂μ.restrict (Ι a b), ‖F x t‖ ≤ bound t, ht : t ∈ Ioo a b⟩
-    dsimp
-    have hiF : ∀ {x a₀ b₀},
-        (∀ᵐ t : ℝ ∂μ.restrict (Ι a b), ‖F x t‖ ≤ bound t) → a₀ ∈ Ioo a b → b₀ ∈ Ioo a b →
-          IntervalIntegrable (F x) μ a₀ b₀ := fun {x a₀ b₀} hx ha₀ hb₀ ↦
-      (bound_integrable.mono_set_ae <| Eventually.of_forall <| hsub ha₀ hb₀).mono_fun'
-        ((hF_meas x).mono_set <| hsub ha₀ hb₀)
-        (ae_restrict_of_ae_restrict_of_subset (hsub ha₀ hb₀) hx)
-    rw [intervalIntegral.integral_sub, add_assoc, add_sub_cancel,
-      intervalIntegral.integral_add_adjacent_intervals]
-    · exact hiF hx ha₀ hb₀
-    · exact hiF hx hb₀ ht
-    · exact hiF hx hb₀ ht
-    · exact hiF hx₀ hb₀ ht
-  rw [continuousAt_congr this]; clear this
-  refine (ContinuousAt.add ?_ ?_).add ?_
-  · exact (intervalIntegral.continuousAt_of_dominated_interval
-        (Eventually.of_forall fun x ↦ (hF_meas x).mono_set <| hsub ha₀ hb₀)
-          (h_bound.mono fun x hx ↦
-            ae_imp_of_ae_restrict <| ae_restrict_of_ae_restrict_of_subset (hsub ha₀ hb₀) hx)
-          (bound_integrable.mono_set_ae <| Eventually.of_forall <| hsub ha₀ hb₀) <|
-          ae_imp_of_ae_restrict <| ae_restrict_of_ae_restrict_of_subset (hsub ha₀ hb₀) h_cont).fst'
-  · refine (?_ : ContinuousAt (fun t ↦ ∫ s in b₀..t, F x₀ s ∂μ) b₀).snd'
-    apply ContinuousWithinAt.continuousAt _ (Icc_mem_nhds hb₀.1 hb₀.2)
-    apply intervalIntegral.continuousWithinAt_primitive hμb₀
-    rw [min_eq_right hb₀.1.le, max_eq_right hb₀.2.le]
-    exact bound_integrable.mono_fun' (hF_meas x₀) hx₀
-  · suffices Tendsto (fun x : X × ℝ ↦ ∫ s in b₀..x.2, F x.1 s - F x₀ s ∂μ) (𝓝 (x₀, b₀)) (𝓝 0) by
-      simpa [ContinuousAt]
-    have : ∀ᶠ p : X × ℝ in 𝓝 (x₀, b₀),
-        ‖∫ s in b₀..p.2, F p.1 s - F x₀ s ∂μ‖ ≤ |∫ s in b₀..p.2, 2 * bound s ∂μ| := by
-      rw [nhds_prod_eq]
-      refine (h_bound.prod_mk Ioo_nhds).mono ?_
-      rintro ⟨x, t⟩ ⟨hx : ∀ᵐ t ∂μ.restrict (Ι a b), ‖F x t‖ ≤ bound t, ht : t ∈ Ioo a b⟩
-      have H : ∀ᵐ t : ℝ ∂μ.restrict (Ι b₀ t), ‖F x t - F x₀ t‖ ≤ 2 * bound t := by
-        apply (ae_restrict_of_ae_restrict_of_subset (hsub hb₀ ht) (hx.and hx₀)).mono
-        rintro s ⟨hs₁, hs₂⟩
-        calc
-          ‖F x s - F x₀ s‖ ≤ ‖F x s‖ + ‖F x₀ s‖ := norm_sub_le _ _
-          _ ≤ 2 * bound s := by linarith only [hs₁, hs₂]
-      exact intervalIntegral.norm_integral_le_abs_of_norm_le H
-        ((bound_integrable.mono_set' <| hsub hb₀ ht).const_mul 2)
-    apply squeeze_zero_norm' this
-    have : Tendsto (fun t ↦ ∫ s in b₀..t, 2 * bound s ∂μ) (𝓝 b₀) (𝓝 0) := by
-      suffices ContinuousAt (fun t ↦ ∫ s in b₀..t, 2 * bound s ∂μ) b₀ by
-        simpa [ContinuousAt] using this
-      apply ContinuousWithinAt.continuousAt _ Icc_nhds
-      apply intervalIntegral.continuousWithinAt_primitive hμb₀
-      apply IntervalIntegrable.const_mul
-      apply bound_integrable.mono_set'
-      rw [min_eq_right hb₀.1.le, max_eq_right hb₀.2.le]
-    rw [nhds_prod_eq]
-    exact (continuous_abs.tendsto' _ _ abs_zero).comp (this.comp tendsto_snd)
+    {F : X → ℝ → E} {W : X × ℝ → E} (bound : ℝ → ℝ) (a b : ℝ)
+    {a₀ b₀ : ℝ} {x₀ : X}
+    (h : ∀ᶠ p in 𝓝 (x₀, b₀), HasIntervalIntegral (F p.1) (W p) μ a₀ p.2)
+    (hbound : ∀ᶠ x in 𝓝 x₀, ∀ᵐ t ∂μ.restrict (Ι a b), ‖F x t‖ ≤ bound t)
+    (hb : IntervalIntegrable bound μ a b)
+    (hc : ∀ᵐ t ∂μ.restrict (Ι a b), ContinuousAt (fun x ↦ F x t) x₀) (ha₀ : a₀ ∈ Ioo a b)
+    (hb₀ : b₀ ∈ Ioo a b) (hμb₀ : μ {b₀} = 0) : ContinuousAt W (x₀, b₀) := by
+  have hsub (x : ℝ) (hx : x ∈ Ioo a b) : Ι a₀ x ⊆ Ι a b :=
+    (ordConnected_Ioo.uIoc_subset ha₀ hx).trans (Ioo_subset_Ioc_self.trans Ioc_subset_uIoc)
+  have hfst : Tendsto Prod.fst (𝓝 (x₀, b₀)) (𝓝 x₀) := continuousAt_fst
+  have hsnd : Tendsto Prod.snd (𝓝 (x₀, b₀)) (𝓝 b₀) := continuousAt_snd
+  have ht : ∀ᶠ x in 𝓝 b₀, x ∈ Ioo a b := Ioo_mem_nhds hb₀.1 hb₀.2
+  exact tendsto_primitive_of_dominated (F := fun p : X × ℝ ↦ F p.1) (u := W)
+    (p := Prod.snd) (f := F x₀) h.self_of_nhds h (hsub _ hb₀)
+    (hsnd.eventually (ht.mono hsub))
+    hb.def' (hfst.eventually hbound) (hc.mono fun _ ht ↦ ht.tendsto.comp (f := Prod.fst) hfst)
+    hsnd hμb₀
 
 variable [NullSingletonClass μ]
 
-theorem continuousOn_primitive (h_int : IntegrableOn f (Icc a b) μ) :
-    ContinuousOn (fun x => ∫ t in Ioc a x, f t ∂μ) (Icc a b) := by
-  by_cases h : a ≤ b
-  · have : ∀ x ∈ Icc a b, ∫ t in Ioc a x, f t ∂μ = ∫ t in a..x, f t ∂μ := by
-      intro x x_in
-      simp_rw [integral_of_le x_in.1]
-    rw [continuousOn_congr this]
-    intro x₀ _
-    refine continuousWithinAt_primitive (measure_singleton x₀) ?_
-    simp only [intervalIntegrable_iff_integrableOn_Ioc_of_le, max_eq_right, h, min_self]
-    exact h_int.mono Ioc_subset_Icc_self le_rfl
-  · rw [Icc_eq_empty h]
-    exact continuousOn_empty _
+theorem continuousOn_primitive
+    (h : ∀ x ∈ Icc a b, HasBochnerIntegral f (V x) (μ.restrict (Ioc a x))) :
+    ContinuousOn V (Icc a b) := by
+  intro x _
+  exact continuousWithinAt_primitive (a := a) (measure_singleton x)
+    (fun y hy ↦ (hasIntervalIntegral_iff_of_le hy.1).mpr (h y hy))
 
-theorem continuousOn_primitive_Icc (h_int : IntegrableOn f (Icc a b) μ) :
-    ContinuousOn (fun x => ∫ t in Icc a x, f t ∂μ) (Icc a b) := by
-  have aux : (fun x => ∫ t in Icc a x, f t ∂μ) = fun x => ∫ t in Ioc a x, f t ∂μ := by
-    ext x
-    exact integral_Icc_eq_integral_Ioc
-  rw [aux]
-  exact continuousOn_primitive h_int
+theorem continuousOn_primitive_Icc
+    (h : ∀ x ∈ Icc a b, HasBochnerIntegral f (V x) (μ.restrict (Icc a x))) :
+    ContinuousOn V (Icc a b) :=
+  continuousOn_primitive fun y hy ↦ (h y hy).congr_set Ioc_ae_eq_Icc.symm
 
-/-- Note: this assumes that `f` is `IntervalIntegrable`, in contrast to some other lemmas here. -/
-theorem continuousOn_primitive_interval' (h_int : IntervalIntegrable f μ b₁ b₂)
-    (ha : a ∈ [[b₁, b₂]]) : ContinuousOn (fun b => ∫ x in a..b, f x ∂μ) [[b₁, b₂]] := fun _ _ ↦ by
-  refine continuousWithinAt_primitive (measure_singleton _) ?_
-  rw [min_eq_right ha.1, max_eq_right ha.2]
-  simpa [intervalIntegrable_iff, uIoc] using h_int
+theorem continuousOn_primitive_interval'
+    (h : ∀ b ∈ [[b₁, b₂]], HasIntervalIntegral f (V b) μ a b) :
+    ContinuousOn V [[b₁, b₂]] :=
+  fun x _ ↦ continuousWithinAt_primitive (measure_singleton x) h
 
-theorem continuousOn_primitive_interval (h_int : IntegrableOn f (uIcc a b) μ) :
-    ContinuousOn (fun x => ∫ t in a..x, f t ∂μ) (uIcc a b) :=
-  continuousOn_primitive_interval' h_int.intervalIntegrable left_mem_uIcc
+theorem continuousOn_primitive_interval
+    (h : ∀ x ∈ [[a, b]], HasIntervalIntegral f (V x) μ a x) : ContinuousOn V [[a, b]] :=
+  continuousOn_primitive_interval' h
 
-theorem continuousOn_primitive_interval_left (h_int : IntegrableOn f (uIcc a b) μ) :
-    ContinuousOn (fun x => ∫ t in x..b, f t ∂μ) (uIcc a b) := by
-  rw [uIcc_comm a b] at h_int ⊢
-  simp only [integral_symm b]
-  exact (continuousOn_primitive_interval h_int).neg
+theorem continuousOn_primitive_interval_left
+    (h : ∀ x ∈ [[a, b]], HasIntervalIntegral f (V x) μ x b) : ContinuousOn V [[a, b]] := by
+  have h' : ContinuousOn (fun x ↦ -V x) [[a, b]] :=
+    continuousOn_primitive_interval' (a := b) fun x hx ↦ (h x hx).symm
+  exact h'.neg.congr fun x _ ↦ (neg_neg (V x)).symm
 
-theorem continuous_primitive (h_int : ∀ a b, IntervalIntegrable f μ a b) (a : ℝ) :
-    Continuous fun b => ∫ x in a..b, f x ∂μ := by
-  rw [continuous_iff_continuousAt]
-  intro b₀
-  obtain ⟨b₁, hb₁⟩ := exists_lt b₀
-  obtain ⟨b₂, hb₂⟩ := exists_gt b₀
-  apply ContinuousWithinAt.continuousAt _ (Icc_mem_nhds hb₁ hb₂)
-  exact continuousWithinAt_primitive (measure_singleton b₀) (h_int _ _)
+theorem continuous_primitive (h : ∀ b, HasIntervalIntegral f (V b) μ a b) : Continuous V := by
+  apply continuous_iff_continuousAt.mpr
+  intro x
+  obtain ⟨y, hy⟩ := exists_lt x
+  obtain ⟨z, hz⟩ := exists_gt x
+  exact (continuousWithinAt_primitive (b₁ := y) (b₂ := z) (measure_singleton x)
+    (fun b _ ↦ h b)).continuousAt (Icc_mem_nhds hy hz)
 
-nonrec theorem _root_.MeasureTheory.Integrable.continuous_primitive (h_int : Integrable f μ)
-    (a : ℝ) : Continuous fun b => ∫ x in a..b, f x ∂μ :=
-  continuous_primitive (fun _ _ => h_int.intervalIntegrable) a
+theorem _root_.MeasureTheory.Integrable.continuous_primitive [CompleteSpace E]
+    (h : Integrable f μ) (a : ℝ) :
+    Continuous fun b ↦ intervalIntegral f a b μ h.intervalIntegrable.intervalIntegralExists :=
+  intervalIntegral.continuous_primitive (a := a) fun _ ↦ h.intervalIntegrable.hasIntervalIntegral
 
-variable [IsLocallyFiniteMeasure μ] {f : X → ℝ → E}
+variable [IsLocallyFiniteMeasure μ] {f : X → ℝ → E} {W : X × ℝ → E}
 
+omit [NullSingletonClass μ] [IsLocallyFiniteMeasure μ] in
+private theorem norm_le_const_of_subset {g : ℝ → E} {v : E} {C : ℝ} {s : Set ℝ}
+    (hi : HasIntervalIntegral g v μ a b) (hC : 0 ≤ C) (hs : μ s < ∞)
+    (hsub : Ι a b ⊆ s) (hb : ∀ x ∈ s, ‖g x‖ ≤ C) : ‖v‖ ≤ C * μ.real s := by
+  have h : HasBochnerIntegral g (if a ≤ b then v else -v) (μ.restrict (Ι a b)) := hi
+  have he := h.norm_restrict_le_of_norm_le_const_ae (measure_mono hsub |>.trans_lt hs)
+    (ae_restrict_of_forall_mem measurableSet_uIoc fun t ht ↦ hb t (hsub ht))
+  have h' := he.trans (mul_le_mul_of_nonneg_left (measureReal_mono hsub hs.ne) hC)
+  split_ifs at h' <;> simpa using h'
+
+/-- Joint continuity of all specified interval integrals. The parameter space need not
+be first countable. Uniform control on compact intervals handles the parameter, and
+atomlessness controls the variation of the endpoint. -/
 theorem continuous_parametric_primitive_of_continuous
-    {a₀ : ℝ} (hf : Continuous f.uncurry) :
-    Continuous fun p : X × ℝ ↦ ∫ t in a₀..p.2, f p.1 t ∂μ := by
+    {a₀ : ℝ} (hf : Continuous f.uncurry)
+    (h : ∀ p : X × ℝ, HasIntervalIntegral (f p.1) (W p) μ a₀ p.2) : Continuous W := by
   -- We will prove continuity at a point `(q, b₀)`.
   rw [continuous_iff_continuousAt]
   rintro ⟨q, b₀⟩
@@ -552,162 +499,165 @@ theorem continuous_parametric_primitive_of_continuous
   filter_upwards [this]
   rintro ⟨p, s⟩ ⟨hp : p ∈ v, hs : s ∈ Ioo (b₀ - δ) (b₀ + δ)⟩
   simp only [dist_eq_norm] at hv ⊢
-  have J r u v : IntervalIntegrable (f r) μ u v := (hf.uncurry_left _).intervalIntegrable _ _
-  /- we compute the difference between the integrals by splitting the contribution of the change
-  from `b₀` to `s` (which gives a contribution controlled by the measure of `(b₀ - δ, b₀ + δ)`,
-  small enough thanks to our choice of `δ`) and the change from `q` to `p`, which is small as
-  `f p x` and `f q x` are uniformly close by design. -/
+  have hM' (t : ℝ) (ht : t ∈ Icc a b) : ‖f q t‖ ≤ M :=
+    hM (mem_image_of_mem _ (show (q, t) ∈ {q} ×ˢ Icc a b from ⟨rfl, ht⟩))
+  have hM₀ := (norm_nonneg _).trans (hM' b₀ ⟨a_lt.2.le, lt_b.2.le⟩)
   calc
-  ‖∫ t in a₀..s, f p t ∂μ - ∫ t in a₀..b₀, f q t ∂μ‖
-    = ‖(∫ t in a₀..s, f p t ∂μ - ∫ t in a₀..b₀, f p t ∂μ)
-        + (∫ t in a₀..b₀, f p t ∂μ - ∫ t in a₀..b₀, f q t ∂μ)‖ := by congr 1; abel
-  _ ≤ ‖∫ t in a₀..s, f p t ∂μ - ∫ t in a₀..b₀, f p t ∂μ‖
-        + ‖∫ t in a₀..b₀, f p t ∂μ - ∫ t in a₀..b₀, f q t ∂μ‖ := norm_add_le _ _
-  _ = ‖∫ t in b₀..s, f p t ∂μ‖ + ‖∫ t in a₀..b₀, (f p t - f q t) ∂μ‖ := by
-      congr 2
-      · rw [integral_interval_sub_left (J _ _ _) (J _ _ _)]
-      · rw [integral_sub (J _ _ _) (J _ _ _)]
-  _ ≤ ∫ t in Ι b₀ s, ‖f p t‖ ∂μ + ∫ t in Ι a₀ b₀, ‖f p t - f q t‖ ∂μ := by
-      gcongr
-      · exact norm_integral_le_integral_norm_uIoc
-      · exact norm_integral_le_integral_norm_uIoc
-  _ ≤ ∫ t in Icc (b₀ - δ) (b₀ + δ), ‖f p t‖ ∂μ + ∫ t in Icc a b, ‖f p t - f q t‖ ∂μ := by
-      gcongr
-      · exact Eventually.of_forall (fun x ↦ norm_nonneg _)
-      · exact (hf.uncurry_left _).norm.integrableOn_Icc
-      · apply uIoc_subset_uIcc.trans (uIcc_subset_Icc ?_ ⟨hs.1.le, hs.2.le⟩ )
-        simp [δpos.le]
-      · exact Eventually.of_forall (fun x ↦ norm_nonneg _)
-      · exact ((hf.uncurry_left _).sub (hf.uncurry_left _)).norm.integrableOn_Icc
-      · exact uIoc_subset_uIcc.trans (uIcc_subset_Icc ⟨a_lt.1.le, lt_b.1.le⟩ ⟨a_lt.2.le, lt_b.2.le⟩)
-  _ ≤ ∫ t in Icc (b₀ - δ) (b₀ + δ), M + 1 ∂μ + ∫ _t in Icc a b, δ ∂μ := by
-      gcongr with x hx x hx
-      · exact (hf.uncurry_left _).norm.integrableOn_Icc
-      · exact continuous_const.integrableOn_Icc
-      · exact nullMeasurableSet_Icc
-      · calc ‖f p x‖ = ‖f q x + (f p x - f q x)‖ := by congr; abel
-        _ ≤ ‖f q x‖ + ‖f p x - f q x‖ := norm_add_le _ _
-        _ ≤ M + δ := by
-            gcongr
-            · apply hM
-              change (fun x ↦ ‖Function.uncurry f x‖) (q, x) ∈ _
-              apply mem_image_of_mem
-              simp only [singleton_prod, mem_image, Prod.mk.injEq, true_and, exists_eq_right]
-              exact h'δ hx
-            · exact le_of_lt (hv _ hp _ (h'δ hx))
-        _ ≤ M + 1 := by linarith
-      · exact ((hf.uncurry_left _).sub (hf.uncurry_left _)).norm.integrableOn_Icc
-      · exact continuous_const.integrableOn_Icc
-      · exact nullMeasurableSet_Icc
-      · exact le_of_lt (hv _ hp _ hx)
-  _ = (M + 1) * μ.real (Icc (b₀ - δ) (b₀ + δ)) + δ * μ.real (Icc a b) := by simp [mul_comm]
-  _ < ε := h''δ
+    ‖W (p, s) - W (q, b₀)‖ ≤ ‖W (p, s) - W (p, b₀)‖ + ‖W (p, b₀) - W (q, b₀)‖ :=
+      norm_sub_le_norm_sub_add_norm_sub _ _ _
+    _ ≤ (M + 1) * μ.real (Icc (b₀ - δ) (b₀ + δ)) + δ * μ.real (Icc a b) := by
+      apply add_le_add
+      · refine norm_le_const_of_subset ((h (p, s)).right_of_trans (h (p, b₀)))
+          (by positivity) measure_Icc_lt_top
+          (uIoc_subset_uIcc.trans (uIcc_subset_Icc ?_ ⟨hs.1.le, hs.2.le⟩)) ?_
+        · simp [δpos.le]
+        · intro t ht
+          have htp := h'δ ht
+          calc
+            ‖f p t‖ = ‖f q t + (f p t - f q t)‖ := by congr 1; abel
+            _ ≤ _ := (norm_add_le _ _).trans
+              (add_le_add (hM' t htp) ((hv p hp t htp).trans hδ).le)
+      · refine norm_le_const_of_subset ((h (p, b₀)).sub (h (q, b₀))) δpos.le
+          measure_Icc_lt_top (uIoc_subset_uIcc.trans (uIcc_subset_Icc
+            ⟨a_lt.1.le, lt_b.1.le⟩ ⟨a_lt.2.le, lt_b.2.le⟩)) ?_
+        exact fun t ht ↦ (hv p hp t ht).le
+    _ < ε := h''δ
 
-@[fun_prop]
+/-- For a moving upper endpoint it suffices to have target values along that path.
+We can study the other endpoints in the completion. -/
 theorem continuous_parametric_intervalIntegral_of_continuous {a₀ : ℝ}
-    (hf : Continuous f.uncurry) {s : X → ℝ} (hs : Continuous s) :
-    Continuous fun x ↦ ∫ t in a₀..s x, f x t ∂μ :=
-  show Continuous ((fun p : X × ℝ ↦ ∫ t in a₀..p.2, f p.1 t ∂μ) ∘ fun x ↦ (x, s x)) from
-    (continuous_parametric_primitive_of_continuous hf).comp₂ continuous_id hs
+    (hf : Continuous f.uncurry) {s : X → ℝ} (hs : Continuous s) {u : X → E}
+    (h : ∀ x, HasIntervalIntegral (f x) (u x) μ a₀ (s x)) : Continuous u := by
+  let j : E →L[ℝ] UniformSpace.Completion E := UniformSpace.Completion.toComplL
+  let F := fun x ↦ j ∘ f x
+  have hF : Continuous F.uncurry := j.continuous.comp hf
+  have hi (p : X × ℝ) : IntervalIntegralExists (F p.1) μ a₀ p.2 :=
+    ((hF.uncurry_left p.1).intervalIntegrable _ _).intervalIntegralExists
+  let w := fun p : X × ℝ ↦ intervalIntegral (F p.1) a₀ p.2 μ (hi p)
+  have hw : Continuous w := continuous_parametric_primitive_of_continuous hF
+    (fun p ↦ hasIntervalIntegral_intervalIntegral (hi p))
+  apply (UniformSpace.Completion.isUniformInducing_coe E).isInducing.continuous_iff.mpr
+  refine (hw.comp₂ continuous_id hs).congr fun x ↦ ?_
+  have hx : HasIntervalIntegral (F x) (j (u x)) μ a₀ (s x) := by
+    have hx := h x
+    unfold HasIntervalIntegral at hx ⊢
+    split_ifs at hx ⊢ <;> simpa only [map_neg, F] using hx.continuousLinearMap j
+  exact hx.intervalIntegral_eq
 
-theorem continuous_parametric_intervalIntegral_of_continuous'
-    (hf : Continuous f.uncurry) (a₀ b₀ : ℝ) :
-    Continuous fun x ↦ ∫ t in a₀..b₀, f x t ∂μ := by fun_prop
+omit [NullSingletonClass μ] in
+/-- With fixed endpoints, local finiteness suffices even when the measure has atoms. -/
+theorem continuous_parametric_intervalIntegral_of_continuous' {a₀ b₀ : ℝ}
+    (hf : Continuous f.uncurry) {u : X → E}
+    (h : ∀ x, HasIntervalIntegral (f x) (u x) μ a₀ b₀) : Continuous u := by
+  refine continuous_iff_continuousAt.mpr fun q ↦ Metric.continuousAt_iff'.mpr fun ε hε ↦ ?_
+  obtain ⟨δ, hδ, hδε⟩ := exists_pos_mul_lt hε (μ.real [[a₀, b₀]])
+  obtain ⟨v, hv, hv'⟩ : ∃ v ∈ 𝓝[univ] q, ∀ p ∈ v, ∀ t ∈ [[a₀, b₀]], dist (f p t) (f q t) < δ :=
+    IsCompact.mem_uniformity_of_prod isCompact_uIcc hf.continuousOn (mem_univ _)
+      (dist_mem_uniformity hδ)
+  rw [nhdsWithin_univ] at hv
+  filter_upwards [hv] with p hp
+  rw [dist_eq_norm]
+  rw [mul_comm] at hδε
+  refine lt_of_le_of_lt (norm_le_const_of_subset ((h p).sub (h q)) hδ.le
+    isCompact_uIcc.measure_lt_top uIoc_subset_uIcc ?_) hδε
+  intro t ht
+  simpa only [dist_eq_norm, Pi.sub_apply] using (hv' p hp t ht).le
 
 end ContinuousPrimitive
 
 end intervalIntegral
 
-namespace MeasureTheory
+namespace MeasureTheory.IntegrableOn
 
-namespace IntegrableOn
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {μ : Measure ℝ}
+  {f : ℝ → E} {V : ℝ → E} {a₀ a : ℝ}
 
-open intervalIntegral
+private theorem continuousWithinAt_Ioi (hf : IntegrableOn f (Ioi a₀) μ)
+    (ha : a ∈ Ici a₀) (hatom : a = a₀ ∨ μ {a} = 0)
+    (h : ∀ b ∈ Ici a₀, HasBochnerIntegral f (V b) (μ.restrict (Ioi b))) :
+    ContinuousWithinAt V (Ici a₀) a := by
+  refine ((h a ha).indicator measurableSet_Ioi).tendsto_of_dominated_convergence
+    (F := fun b ↦ (Ioi b).indicator f) ?_
+    ((integrable_indicator_iff measurableSet_Ioi).mpr hf.norm) ?_ ?_
+  · exact eventually_mem_nhdsWithin.mono fun b hb ↦ (h b hb).indicator measurableSet_Ioi
+  · filter_upwards [self_mem_nhdsWithin] with b hb
+    exact ae_of_all _ fun x ↦ by
+      rw [norm_indicator_eq_indicator_norm]
+      exact indicator_le_indicator_of_subset (Ioi_subset_Ioi hb) (fun _ ↦ norm_nonneg _) x
+  · have hne : ∀ᵐ t ∂μ, t ≠ a ∨ a = a₀ := by
+      rcases hatom with rfl | hzero
+      · exact ae_of_all _ fun _ ↦ Or.inr rfl
+      · exact (show ∀ᵐ t ∂μ, t ≠ a from compl_mem_ae_iff.mpr hzero).mono fun _ h ↦ Or.inl h
+    filter_upwards [hne] with t ht
+    apply tendsto_const_nhds.congr'
+    rcases lt_trichotomy t a with hlt | rfl | hgt
+    · filter_upwards [mem_nhdsWithin_of_mem_nhds (Ioi_mem_nhds hlt)] with b hb
+      simp [not_lt.mpr hlt.le, not_lt.mpr (show t < b from hb).le]
+    · have ht' := ht.resolve_left (not_not.mpr rfl)
+      subst a₀
+      filter_upwards [self_mem_nhdsWithin] with b hb
+      simp [not_lt.mpr (show t ≤ b from hb)]
+    · filter_upwards [mem_nhdsWithin_of_mem_nhds (Iio_mem_nhds hgt)] with b hb
+      simp [hgt, show b < t from hb]
 
-variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {μ : Measure ℝ} {f : ℝ → E}
+theorem continuousWithinAt_Ici_primitive_Ioi (hf : IntegrableOn f (Ioi a₀) μ)
+    (h : ∀ b ∈ Ici a₀, HasBochnerIntegral f (V b) (μ.restrict (Ioi b))) :
+    ContinuousWithinAt V (Ici a₀) a₀ :=
+  hf.continuousWithinAt_Ioi le_rfl (.inl rfl) h
 
-theorem continuousWithinAt_Ici_primitive_Ioi {a₀ : ℝ} (hf : IntegrableOn f (Ioi a₀) μ) :
-    ContinuousWithinAt (fun b ↦ ∫ x in Ioi b, f x ∂μ) (Ici a₀) a₀ := by
-  simp_rw [← integral_indicator measurableSet_Ioi]
-  apply tendsto_integral_filter_of_dominated_convergence ((Ioi a₀).indicator (norm ∘ f))
-  · filter_upwards [self_mem_nhdsWithin] with a ha
-    rw [aestronglyMeasurable_indicator_iff measurableSet_Ioi]
-    exact (hf.mono_set (Ioi_subset_Ioi ha)).aestronglyMeasurable
-  · filter_upwards [self_mem_nhdsWithin] with a ha
-    refine ae_of_all _ fun x ↦ ?_
-    rw [norm_indicator_eq_indicator_norm]
-    apply indicator_le_indicator_of_subset (Ioi_subset_Ioi (by grind)) (fun a ↦ norm_nonneg (f a))
-  · simpa [integrable_indicator_iff measurableSet_Ioi] using! hf.norm
-  · refine ae_of_all _ fun x ↦ ?_
-    simp only [indicator_apply, mem_Ioi]
-    by_cases hx : a₀ < x <;> apply tendsto_const_nhds.congr'
-    · filter_upwards [mem_nhdsWithin_of_mem_nhds (Iio_mem_nhds hx)] with a ha using by grind
-    · filter_upwards [self_mem_nhdsWithin] with a ha using by grind
+theorem continuousOn_Ici_primitive_Ioi [NullSingletonClass μ] (hf : IntegrableOn f (Ioi a₀) μ)
+    (h : ∀ b ∈ Ici a₀, HasBochnerIntegral f (V b) (μ.restrict (Ioi b))) :
+    ContinuousOn V (Ici a₀) :=
+  fun x hx ↦ hf.continuousWithinAt_Ioi hx (.inr (measure_singleton x)) h
 
-theorem continuousOn_Ici_primitive_Ioi [NullSingletonClass μ] {a₀ : ℝ}
-    (hf : IntegrableOn f (Ioi a₀) μ) : ContinuousOn (fun b ↦ ∫ x in Ioi b, f x ∂μ) (Ici a₀) := by
-  intro a (ha : a₀ ≤ a)
-  rw [continuousWithinAt_iff_continuous_left_right]
-  constructor
-  · rw [Ici_inter_Iic]
-    have h_int : IntervalIntegrable f μ a₀ a :=
-      (intervalIntegrable_iff_integrableOn_Ioc_of_le ha).2 <| hf.mono_set Ioc_subset_Ioi_self
-    have h_split : ∀ b ∈ Icc a₀ a, ∫ x in Ioi b, f x ∂μ =
-        (∫ x in Ioi a₀, f x ∂μ) - ∫ x in a₀..b, f x ∂μ := by
-      intro b hb
-      simp [← integral_Ioi_sub_Ioi hf hb.1]
-    have h_cwa : ContinuousWithinAt (fun b ↦ ∫ x in a₀..b, f x ∂μ) (Icc a₀ a) a :=
-      continuousWithinAt_primitive (measure_singleton a) (by simpa [ha])
-    exact (continuousWithinAt_const.sub h_cwa).congr h_split (h_split a (right_mem_Icc.2 ha))
-  · simpa [ha] using (hf.mono_set (Ioi_subset_Ioi ha)).continuousWithinAt_Ici_primitive_Ioi
+theorem continuousOn_Ici_primitive_Ici [NullSingletonClass μ] (hf : IntegrableOn f (Ici a₀) μ)
+    (h : ∀ b ∈ Ici a₀, HasBochnerIntegral f (V b) (μ.restrict (Ici b))) :
+    ContinuousOn V (Ici a₀) :=
+  (hf.mono_set Ioi_subset_Ici_self).continuousOn_Ici_primitive_Ioi
+    fun b hb ↦ (h b hb).congr_set Ioi_ae_eq_Ici.symm
 
-theorem continuousWithinAt_Iic_primitive_Iio {a₀ : ℝ} (hf : IntegrableOn f (Iio a₀) μ) :
-    ContinuousWithinAt (fun b ↦ ∫ x in Iio b, f x ∂μ) (Iic a₀) a₀ := by
-  simp_rw [← integral_indicator measurableSet_Iio]
-  apply tendsto_integral_filter_of_dominated_convergence ((Iio a₀).indicator (norm ∘ f))
-  · filter_upwards [self_mem_nhdsWithin] with a ha
-    rw [aestronglyMeasurable_indicator_iff measurableSet_Iio]
-    exact (hf.mono_set (Iio_subset_Iio ha)).aestronglyMeasurable
-  · filter_upwards [self_mem_nhdsWithin] with a ha
-    refine ae_of_all _ fun x ↦ ?_
-    rw [norm_indicator_eq_indicator_norm]
-    apply indicator_le_indicator_of_subset (Iio_subset_Iio (by grind)) (fun a ↦ norm_nonneg (f a))
-  · simpa [integrable_indicator_iff measurableSet_Iio] using! hf.norm
-  · refine ae_of_all _ fun x ↦ ?_
-    simp only [indicator_apply, mem_Iio]
-    by_cases hx : x < a₀ <;> apply tendsto_const_nhds.congr'
-    · filter_upwards [mem_nhdsWithin_of_mem_nhds (Ioi_mem_nhds hx)] with a ha using by grind
-    · filter_upwards [self_mem_nhdsWithin] with a ha using by grind
+private theorem continuousWithinAt_Iio (hf : IntegrableOn f (Iio a₀) μ)
+    (ha : a ∈ Iic a₀) (hatom : a = a₀ ∨ μ {a} = 0)
+    (h : ∀ b ∈ Iic a₀, HasBochnerIntegral f (V b) (μ.restrict (Iio b))) :
+    ContinuousWithinAt V (Iic a₀) a := by
+  refine ((h a ha).indicator measurableSet_Iio).tendsto_of_dominated_convergence
+    (F := fun b ↦ (Iio b).indicator f) ?_
+    ((integrable_indicator_iff measurableSet_Iio).mpr hf.norm) ?_ ?_
+  · exact eventually_mem_nhdsWithin.mono fun b hb ↦ (h b hb).indicator measurableSet_Iio
+  · filter_upwards [self_mem_nhdsWithin] with b hb
+    exact ae_of_all _ fun x ↦ by
+      rw [norm_indicator_eq_indicator_norm]
+      exact indicator_le_indicator_of_subset (Iio_subset_Iio hb) (fun _ ↦ norm_nonneg _) x
+  · have hne : ∀ᵐ t ∂μ, t ≠ a ∨ a = a₀ := by
+      rcases hatom with rfl | hzero
+      · exact ae_of_all _ fun _ ↦ Or.inr rfl
+      · exact (show ∀ᵐ t ∂μ, t ≠ a from compl_mem_ae_iff.mpr hzero).mono fun _ h ↦ Or.inl h
+    filter_upwards [hne] with t ht
+    apply tendsto_const_nhds.congr'
+    rcases lt_trichotomy t a with hlt | rfl | hgt
+    · filter_upwards [mem_nhdsWithin_of_mem_nhds (Ioi_mem_nhds hlt)] with b hb
+      simp [hlt, show t < b from hb]
+    · have ht' := ht.resolve_left (not_not.mpr rfl)
+      subst a₀
+      filter_upwards [self_mem_nhdsWithin] with b hb
+      simp [not_lt.mpr (show b ≤ t from hb)]
+    · filter_upwards [mem_nhdsWithin_of_mem_nhds (Iio_mem_nhds hgt)] with b hb
+      simp [not_lt.mpr hgt.le, not_lt.mpr (show b < t from hb).le]
 
-theorem continuousOn_Iic_primitive_Iio [NullSingletonClass μ] {a₀ : ℝ}
-    (hf : IntegrableOn f (Iio a₀) μ) : ContinuousOn (fun b ↦ ∫ x in Iio b, f x ∂μ) (Iic a₀) := by
-  intro a (ha : a ≤ a₀)
-  rw [continuousWithinAt_iff_continuous_left_right]
-  constructor
-  · simpa [ha] using (hf.mono_set (Iio_subset_Iio ha)).continuousWithinAt_Iic_primitive_Iio
-  · rw [Iic_inter_Ici]
-    have h_int : IntervalIntegrable f μ a a₀ :=
-      (intervalIntegrable_iff_integrableOn_Ico_of_le ha).2 <| hf.mono_set Ico_subset_Iio_self
-    have h_split : ∀ b ∈ Icc a a₀, ∫ x in Iio b, f x ∂μ =
-        (∫ x in Iio a₀, f x ∂μ) + ∫ x in a₀..b, f x ∂μ := by
-      intro b hb
-      simp [integral_symm b a₀, ← integral_Iio_sub_Iio' hf (hf.mono_set (Iio_subset_Iio hb.2))]
-    have h_cwa : ContinuousWithinAt (fun b ↦ ∫ x in a₀..b, f x ∂μ) (Icc a a₀) a :=
-      continuousWithinAt_primitive (measure_singleton a) (by simpa [ha])
-    exact (continuousWithinAt_const.add h_cwa).congr h_split (h_split a (left_mem_Icc.2 ha))
+theorem continuousWithinAt_Iic_primitive_Iio (hf : IntegrableOn f (Iio a₀) μ)
+    (h : ∀ b ∈ Iic a₀, HasBochnerIntegral f (V b) (μ.restrict (Iio b))) :
+    ContinuousWithinAt V (Iic a₀) a₀ :=
+  hf.continuousWithinAt_Iio le_rfl (.inl rfl) h
 
-theorem continuousOn_Ici_primitive_Ici [NullSingletonClass μ] {a₀ : ℝ}
-    (hf : IntegrableOn f (Ici a₀) μ) : ContinuousOn (fun b ↦ ∫ x in Ici b, f x ∂μ) (Ici a₀) := by
-  simp_rw [integral_Ici_eq_integral_Ioi]
-  exact (hf.mono_set Ioi_subset_Ici_self).continuousOn_Ici_primitive_Ioi
+theorem continuousOn_Iic_primitive_Iio [NullSingletonClass μ] (hf : IntegrableOn f (Iio a₀) μ)
+    (h : ∀ b ∈ Iic a₀, HasBochnerIntegral f (V b) (μ.restrict (Iio b))) :
+    ContinuousOn V (Iic a₀) :=
+  fun x hx ↦ hf.continuousWithinAt_Iio hx (.inr (measure_singleton x)) h
 
-theorem continuousOn_Iic_primitive_Iic [NullSingletonClass μ] {a₀ : ℝ}
-    (hf : IntegrableOn f (Iic a₀) μ) : ContinuousOn (fun b ↦ ∫ x in Iic b, f x ∂μ) (Iic a₀) := by
-  simp_rw [integral_Iic_eq_integral_Iio]
-  exact (hf.mono_set Iio_subset_Iic_self).continuousOn_Iic_primitive_Iio
+theorem continuousOn_Iic_primitive_Iic [NullSingletonClass μ] (hf : IntegrableOn f (Iic a₀) μ)
+    (h : ∀ b ∈ Iic a₀, HasBochnerIntegral f (V b) (μ.restrict (Iic b))) :
+    ContinuousOn V (Iic a₀) :=
+  (hf.mono_set Iio_subset_Iic_self).continuousOn_Iic_primitive_Iio
+    fun b hb ↦ (h b hb).congr_set Iio_ae_eq_Iic.symm
 
-end IntegrableOn
-
-end MeasureTheory
-
-end DominatedConvergenceTheorem
+end MeasureTheory.IntegrableOn

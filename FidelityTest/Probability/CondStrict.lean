@@ -111,3 +111,12 @@ example {X : Ω → ℝ} {P : Measure Ω} : ¬pdf.IsUniform X univ P := fun h �
 
 example {X : Ω → ℝ} {P : Measure Ω} (h : pdf.IsUniform X (Icc 0 1) P) : IsProbabilityMeasure P :=
   h.isProbabilityMeasure
+
+-- The conditional law alone imposes no first-moment assumption.
+example {X : Ω → ℝ} {P : Measure Ω} {t : Set ℝ} (h : pdf.IsUniform X t P)
+    (ht : ¬ IntegrableOn (id : ℝ → ℝ) t volume) : ¬ BochnerIntegralExists X P :=
+  fun he ↦ ht (h.integrable_iff.mp he.integrable)
+
+example {X : Ω → ℝ} {P : Measure Ω} (h : pdf.IsUniform X (Icc 0 1) P) :
+    Integrable X P :=
+  h.integrable_iff.mpr continuous_id.integrableOn_Icc

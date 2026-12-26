@@ -117,8 +117,9 @@ variable [IsFiniteMeasure μ] [IsFiniteMeasure ν]
 
 open scoped Classical in
 lemma klDiv_eq_integral_klFun :
-    klDiv μ ν = if μ ≪ ν ∧ Integrable (llr μ ν) μ
-      then ENNReal.ofReal (∫ x, klFun (μ.rnDeriv ν x).toReal ∂ν)
+    klDiv μ ν = if h : μ ≪ ν ∧ Integrable (llr μ ν) μ
+      then ENNReal.ofReal (integral ν (fun x ↦ klFun (μ.rnDeriv ν x).toReal)
+        ((integrable_klFun_rnDeriv_iff h.1).mpr h.2).bochnerIntegralExists)
       else ∞ := by
   rw [klDiv_eq_lintegral_klFun]
   by_cases hμν : μ ≪ ν
@@ -129,7 +130,7 @@ lemma klDiv_eq_integral_klFun :
   · exact Measurable.aestronglyMeasurable (by fun_prop)
   · exact ae_of_all _ fun _ ↦ klFun_nonneg ENNReal.toReal_nonneg
   by_cases h_int : Integrable (llr μ ν) μ
-  · simp only [hμν, h_int, and_self, ↓reduceIte]
+  · rw [ite_eq_left hμν, dite_eq_left ⟨hμν, h_int⟩]
     rw [ofReal_integral_eq_lintegral_ofReal]
     · rwa [integrable_klFun_rnDeriv_iff hμν]
     · exact ae_of_all _ fun _ ↦ klFun_nonneg ENNReal.toReal_nonneg
@@ -138,11 +139,11 @@ lemma klDiv_eq_integral_klFun :
 
 lemma klDiv_of_ac_of_integrable (h1 : μ ≪ ν) (h2 : Integrable (llr μ ν) μ) :
     klDiv μ ν = ENNReal.ofReal (∫ x, llr μ ν x ∂μ + ν.real univ - μ.real univ) := by
-  rw [klDiv_eq_integral_klFun, ite_eq_left ⟨h1, h2⟩, integral_klFun_rnDeriv h1 h2]
+  rw [klDiv_eq_integral_klFun, dite_eq_left ⟨h1, h2⟩, integral_klFun_rnDeriv h1 h2]
 
 @[simp]
 lemma klDiv_of_not_integrable (h : ¬ Integrable (llr μ ν) μ) : klDiv μ ν = ∞ := by
-  rw [klDiv_eq_integral_klFun, ite_eq_right (not_and_of_not_right _ h)]
+  rw [klDiv_eq_integral_klFun, dite_eq_right (not_and_of_not_right _ h)]
 
 lemma klDiv_eq_top_iff : klDiv μ ν = ∞ ↔ μ ≪ ν → ¬ Integrable (llr μ ν) μ := by
   constructor <;> intro h
@@ -169,29 +170,24 @@ is also nonnegative. -/
 lemma integral_llr_add_sub_measure_univ_nonneg (hμν : μ ≪ ν) (h_int : Integrable (llr μ ν) μ) :
     0 ≤ ∫ x, llr μ ν x ∂μ + ν.real univ - μ.real univ := by
   rw [← integral_klFun_rnDeriv hμν h_int]
-  exact integral_nonneg fun x ↦ klFun_nonneg ENNReal.toReal_nonneg
+  exact integral_nonneg (fun x ↦ klFun_nonneg ENNReal.toReal_nonneg)
+    ((integrable_klFun_rnDeriv_iff hμν).mpr h_int).bochnerIntegralExists
 
 lemma toReal_klDiv (h : μ ≪ ν) (h_int : Integrable (llr μ ν) μ) :
     (klDiv μ ν).toReal = ∫ a, llr μ ν a ∂μ + ν.real univ - μ.real univ := by
   rw [klDiv_of_ac_of_integrable h h_int, ENNReal.toReal_ofReal]
   exact integral_llr_add_sub_measure_univ_nonneg h h_int
 
-/-- If `μ ≪ ν` and `μ univ = ν univ`, then `toReal` of the Kullback-Leibler divergence is equal to
-an integral, without any integrability condition. -/
-lemma toReal_klDiv_of_measure_eq (h : μ ≪ ν) (h_eq : μ univ = ν univ) :
+/-- For measures of equal mass, finite divergence is the integral of the log-likelihood ratio. -/
+lemma toReal_klDiv_of_measure_eq (h : μ ≪ ν) (h_eq : μ univ = ν univ)
+    (h_int : Integrable (llr μ ν) μ) :
     (klDiv μ ν).toReal = ∫ a, llr μ ν a ∂μ := by
-  by_cases h_int : Integrable (llr μ ν) μ
-  · simp [toReal_klDiv h h_int, h_eq, measureReal_def]
-  · rw [klDiv_of_not_integrable h_int, integral_undef h_int, ENNReal.toReal_top]
+  simp [toReal_klDiv h h_int, h_eq, measureReal_def]
 
-lemma toReal_klDiv_eq_integral_klFun (h : μ ≪ ν) :
-    (klDiv μ ν).toReal = ∫ x, klFun (μ.rnDeriv ν x).toReal ∂ν := by
-  by_cases h_int : Integrable (llr μ ν) μ
-  · rw [klDiv_eq_integral_klFun, ite_eq_left ⟨h, h_int⟩, ENNReal.toReal_ofReal]
-    exact integral_nonneg fun _ ↦ klFun_nonneg ENNReal.toReal_nonneg
-  · rw [integral_undef]
-    · rw [klDiv_of_not_integrable h_int, ENNReal.toReal_top]
-    · rwa [integrable_klFun_rnDeriv_iff h]
+lemma toReal_klDiv_eq_integral_klFun (h : μ ≪ ν) (h_int : Integrable (llr μ ν) μ) :
+    (klDiv μ ν).toReal = integral ν (fun x ↦ klFun (μ.rnDeriv ν x).toReal)
+      ((integrable_klFun_rnDeriv_iff h).mpr h_int).bochnerIntegralExists := by
+  rw [integral_klFun_rnDeriv h h_int, toReal_klDiv h h_int]
 
 lemma toReal_klDiv_smul_left (hμν : μ ≪ ν) (h_int : Integrable (llr μ ν) μ) (c : ℝ≥0) :
     (klDiv (c • μ) ν).toReal =
@@ -204,8 +200,13 @@ lemma toReal_klDiv_smul_left (hμν : μ ≪ ν) (h_int : Integrable (llr μ ν)
   · refine Integrable.smul_measure_nnreal ?_
     rw [integrable_congr h_llr]
     fun_prop
-  simp only [integral_smul_nnreal_measure, measureReal_nnreal_smul_apply]
-  rw [integral_congr_ae h_llr, integral_add h_int (integrable_const _)]
+  have hi : Integrable (llr (c • μ) ν) μ := by
+    rw [integrable_congr h_llr]
+    fun_prop
+  rw [integral_smul_nnreal_measure _ _ hi.bochnerIntegralExists,
+    measureReal_nnreal_smul_apply, integral_congr_ae h_llr hi.bochnerIntegralExists]
+  erw [integral_add h_int.bochnerIntegralExists
+    (hasBochnerIntegral_const (μ := μ) (log c)).bochnerIntegralExists]
   have h_smul (a : ℝ) : c • a = c * a := rfl
   simp [h_smul]
   ring
@@ -225,10 +226,15 @@ lemma toReal_klDiv_smul_right_eq_smul_left (hμν : μ ≪ ν) (h_int : Integrab
   · rw [integrable_congr h_llr_right]
     fun_prop
   have h_smul (c : ℝ≥0) (a : ℝ) : c • a = c * a := rfl
-  simp only [measureReal_nnreal_smul_apply, integral_smul_nnreal_measure, h_smul, NNReal.coe_inv]
+  have hi : Integrable (llr (c⁻¹ • μ) ν) μ := by
+    rw [integrable_congr h_llr_left]
+    fun_prop
+  rw [integral_smul_nnreal_measure _ _ hi.bochnerIntegralExists]
+  simp only [measureReal_nnreal_smul_apply, h_smul, NNReal.coe_inv]
   have h_llr_smul_inv := llr_smul_inv_left_eq_smul_right hμν c (by simpa) (by simp)
   simp only [← ENNReal.coe_inv (hr := hc.isUnit), Measure.coe_nnreal_smul] at h_llr_smul_inv
-  rw [integral_congr_ae h_llr_smul_inv, mul_sub, mul_add, mul_inv_cancel_left₀,
+  rw [integral_congr_ae h_llr_smul_inv hi.bochnerIntegralExists, mul_sub, mul_add,
+    mul_inv_cancel_left₀,
     mul_inv_cancel_left₀]
 
 lemma toReal_klDiv_smul_right (hμν : μ ≪ ν) (h_int : Integrable (llr μ ν) μ)
@@ -342,12 +348,15 @@ lemma integral_llr_add_mul_log_nonneg (hμν : μ ≪ ν) (h_int : Integrable (l
   have : NeZero ν := ⟨hν⟩
   let ν' := (ν univ)⁻¹ • ν
   have hμν' : μ ≪ ν' := hμν.trans (Measure.absolutelyContinuous_smul (by simp))
-  have h := integral_llr_add_sub_measure_univ_nonneg hμν' ?_
-  swap
-  · rw [integrable_congr (llr_smul_right hμν (ν univ)⁻¹ (by simp) (by simp [hν]))]
+  have he := llr_smul_right hμν (ν univ)⁻¹ (by simp) (by simp [hν])
+  have hi : Integrable (llr μ ν') μ := by
+    rw [integrable_congr he]
     exact h_int.sub (integrable_const _)
-  rw [integral_congr_ae (llr_smul_right hμν (ν univ)⁻¹ (by simp) (by simp [hν])),
-    integral_sub h_int (integrable_const _), integral_const, smul_eq_mul] at h
+  have h := integral_llr_add_sub_measure_univ_nonneg hμν' hi
+  rw [integral_congr_ae he hi.bochnerIntegralExists] at h
+  erw [integral_sub h_int.bochnerIntegralExists
+    (hasBochnerIntegral_const (μ := μ) (log (ν univ)⁻¹.toReal)).bochnerIntegralExists,
+    integral_const, smul_eq_mul] at h
   have hνunit : IsUnit (ν univ).toReal := (measureReal_univ_ne_zero (μ := ν)).isUnit
   simpa [ENNReal.toReal_inv (ν univ) (ha := hνunit), log_inv _ (hx := hνunit)] using! h
 
@@ -355,11 +364,12 @@ lemma mul_klFun_le_toReal_klDiv [NeZero ν] (hμν : μ ≪ ν) (h_int : Integra
     ν.real univ * klFun (Checked.div (μ.real univ) (ν.real univ) measureReal_univ_ne_zero.isUnit)
       ≤ (klDiv μ ν).toReal := by
   have : IsUnit (ν.real univ) := measureReal_univ_ne_zero.isUnit
+  have hi := (integrable_klFun_rnDeriv_iff hμν).mpr h_int
   calc ν.real univ * klFun (μ.real univ / ν.real univ)
   _ ≤ ∫ x, klFun (μ.rnDeriv ν x).toReal ∂ν := by
     refine mul_le_integral_rnDeriv_of_ac convexOn_klFun continuous_klFun.continuousWithinAt ?_ hμν
     rwa [integrable_klFun_rnDeriv_iff hμν]
-  _ = (klDiv μ ν).toReal := by rw [toReal_klDiv_eq_integral_klFun hμν]
+  _ = (klDiv μ ν).toReal := by rw [toReal_klDiv_eq_integral_klFun hμν h_int]
 
 lemma mul_log_le_toReal_klDiv [NeZero ν] (hμν : μ ≪ ν) (h_int : Integrable (llr μ ν) μ) :
     μ.real univ * log (Checked.div (μ.real univ) (ν.real univ) measureReal_univ_ne_zero.isUnit)

@@ -56,7 +56,7 @@ variable {α E E' F G G' 𝕜 : Type*} [RCLike 𝕜]
   [NormedAddCommGroup G]
   -- G' for integrals on a Lp add_subgroup
   [NormedAddCommGroup G']
-  [NormedSpace ℝ G'] [CompleteSpace G']
+  [NormedSpace ℝ G']
 
 variable {m m0 : SigmaAlgebra α} {μ : Measure α} {s t : Set α}
 
@@ -130,17 +130,40 @@ theorem inner_condExpL2_eq_inner_fun (hm : m ≤ m0) (f g : α →₂[μ] E)
     mem_lpMeas_iff_aestronglyMeasurable.mpr hg,
     Submodule.starProjection_inner_eq_zero f g]
 
+/-- The indicator inner product evaluates the integral on each finite conditioning event.
+Orthogonal projection fixes the indicator, so it preserves this vector integral. -/
+theorem integral_condExpL2_eq (hm : m ≤ m0) (f : Lp E' 2 μ) (hs : s ∈ m)
+    (hμs : μ s ≠ ∞) :
+    integral (μ.restrict s) (condExpL2 E' 𝕜 hm f)
+        (integrableOn_condExpL2_of_measure_ne_top hm hμs f).bochnerIntegralExists =
+      integral (μ.restrict s) f (integrableOn_Lp_of_measure_ne_top f
+        fact_one_le_two_ennreal.elim hμs).bochnerIntegralExists := by
+  apply ext_inner_left 𝕜
+  intro c
+  rw [← L2.inner_indicatorConstLp_eq_inner_setIntegral 𝕜 (hm hs) hμs c
+      (condExpL2 E' 𝕜 hm f : α →₂[μ] E')
+      (integrableOn_condExpL2_of_measure_ne_top hm hμs f).bochnerIntegralExists,
+    ← L2.inner_indicatorConstLp_eq_inner_setIntegral 𝕜 (hm hs) hμs c f
+      (integrableOn_Lp_of_measure_ne_top f fact_one_le_two_ennreal.elim hμs).bochnerIntegralExists,
+    ← inner_condExpL2_left_eq_right, condExpL2_indicator_of_measurable hm hs hμs]
+
+theorem hasBochnerIntegral_condExpL2 (hm : m ≤ m0) (f : Lp E' 2 μ) (hs : s ∈ m)
+    (hμs : μ s ≠ ∞) {v : E'} (h : HasBochnerIntegral f v (μ.restrict s)) :
+    HasBochnerIntegral (condExpL2 E' 𝕜 hm f) v (μ.restrict s) :=
+  (integral_eq_iff_hasBochnerIntegral _).mp
+    ((integral_condExpL2_eq hm f hs hμs).trans h.integral_eq)
+
 section Real
 
 variable {hm : m ≤ m0}
 
 theorem integral_condExpL2_eq_of_fin_meas_real (f : Lp 𝕜 2 μ) (hs : s ∈ m)
-    (hμs : μ s ≠ ∞) : ∫ x in s, (condExpL2 𝕜 𝕜 hm f : α → 𝕜) x ∂μ = ∫ x in s, f x ∂μ := by
-  rw [← L2.inner_indicatorConstLp_one (𝕜 := 𝕜) (hm hs) hμs f]
-  have h_eq_inner : ∫ x in s, (condExpL2 𝕜 𝕜 hm f : α → 𝕜) x ∂μ =
-      ⟪indicatorConstLp 2 (hm hs) hμs (1 : 𝕜), condExpL2 𝕜 𝕜 hm f⟫ := by
-    rw [L2.inner_indicatorConstLp_one (hm hs) hμs]
-  rw [h_eq_inner, ← inner_condExpL2_left_eq_right, condExpL2_indicator_of_measurable hm hs hμs]
+    (hμs : μ s ≠ ∞) :
+    integral (μ.restrict s) (condExpL2 𝕜 𝕜 hm f)
+        (integrableOn_condExpL2_of_measure_ne_top hm hμs f).bochnerIntegralExists =
+      integral (μ.restrict s) f (integrableOn_Lp_of_measure_ne_top f
+        fact_one_le_two_ennreal.elim hμs).bochnerIntegralExists :=
+  integral_condExpL2_eq hm f hs hμs
 
 theorem lintegral_nnnorm_condExpL2_le (hs : s ∈ m) (hμs : μ s ≠ ∞) (f : Lp ℝ 2 μ) :
     ∫⁻ x in s, ‖(condExpL2 ℝ ℝ hm f : α → ℝ) x‖₊ ∂μ ≤ ∫⁻ x in s, ‖f x‖₊ ∂μ := by
@@ -162,8 +185,11 @@ theorem lintegral_nnnorm_condExpL2_le (hs : s ∈ m) (hμs : μ s ≠ ∞) (f : 
   · rw [IntegrableOn, integrable_congr hg_eq_restrict]
     exact integrableOn_condExpL2_of_measure_ne_top hm hμs f
   · intro t ht hμt
-    rw [← integral_condExpL2_eq_of_fin_meas_real (hm := hm) f ht hμt.ne]
-    exact setIntegral_congr_ae (hm ht) (hg_eq.mono fun x hx _ => hx)
+    have h := (integrableOn_Lp_of_measure_ne_top f fact_one_le_two_ennreal.elim
+      hμt.ne).hasBochnerIntegral
+    have h' := (hasBochnerIntegral_condExpL2 hm f ht hμt.ne h).congr
+      (ae_restrict_of_ae hg_eq.symm)
+    simpa only [sub_self] using h'.sub h
 
 theorem condExpL2_ae_eq_zero_of_ae_eq_zero (hs : s ∈ m) (hμs : μ s ≠ ∞) {f : Lp ℝ 2 μ}
     (hf : f =ᵐ[μ.restrict s] 0) : condExpL2 ℝ ℝ hm f =ᵐ[μ.restrict s] (0 : α → ℝ) := by
@@ -220,36 +246,18 @@ theorem condExpL2_const_inner (hm : m ≤ m0) (f : Lp E 2 μ) (c : E) :
     rw [IntegrableOn, integrable_congr (ae_restrict_of_ae h_eq)]
     exact (integrableOn_condExpL2_of_measure_ne_top hm hμs.ne _).const_inner _
   · intro s hs hμs
-    rw [integral_condExpL2_eq_of_fin_meas_real _ hs hμs.ne,
-      integral_congr_ae (ae_restrict_of_ae h_eq), ←
-      L2.inner_indicatorConstLp_eq_setIntegral_inner 𝕜 (↑(condExpL2 E 𝕜 hm f)) (hm hs) c hμs.ne,
-      ← inner_condExpL2_left_eq_right, condExpL2_indicator_of_measurable _ hs,
-      L2.inner_indicatorConstLp_eq_setIntegral_inner 𝕜 f (hm hs) c hμs.ne,
-      setIntegral_congr_ae (hm hs)
-        ((MemLp.coeFn_toLp ((Lp.memLp f).const_inner c)).mono fun x hx _ => hx)]
+    let u := ((Lp.memLp f).const_inner c).toLp fun a ↦ ⟪c, f a⟫
+    have h₁ := L2.hasBochnerIntegral_indicatorConstLp_inner 𝕜 f (hm hs) c hμs.ne
+    have hu : HasBochnerIntegral u ⟪indicatorConstLp 2 (hm hs) hμs.ne c, f⟫
+        (μ.restrict s) := h₁.congr (ae_restrict_of_ae (MemLp.coeFn_toLp _).symm)
+    have h₂ := L2.hasBochnerIntegral_indicatorConstLp_inner 𝕜
+      (condExpL2 E 𝕜 hm f : α →₂[μ] E) (hm hs) c hμs.ne
+    rw [← inner_condExpL2_left_eq_right, condExpL2_indicator_of_measurable _ hs] at h₂
+    have h₃ := h₂.congr (ae_restrict_of_ae h_eq.symm)
+    simpa only [sub_self] using (hasBochnerIntegral_condExpL2 hm u hs hμs.ne hu).sub h₃
   · exact lpMeas.aestronglyMeasurable _
   · refine AEStronglyMeasurable.congr ?_ h_eq.symm
     exact (lpMeas.aestronglyMeasurable _).const_inner
-
-/-- `condExpL2` verifies the equality of integrals defining the conditional expectation. -/
-theorem integral_condExpL2_eq (hm : m ≤ m0) (f : Lp E' 2 μ) (hs : s ∈ m)
-    (hμs : μ s ≠ ∞) : ∫ x in s, (condExpL2 E' 𝕜 hm f : α → E') x ∂μ = ∫ x in s, f x ∂μ := by
-  rw [← sub_eq_zero, ←
-    integral_sub' (integrableOn_Lp_of_measure_ne_top _ fact_one_le_two_ennreal.elim hμs)
-      (integrableOn_Lp_of_measure_ne_top _ fact_one_le_two_ennreal.elim hμs)]
-  refine integral_eq_zero_of_forall_integral_inner_eq_zero 𝕜 _ ?_ ?_
-  · rw [integrable_congr (ae_restrict_of_ae (Lp.coeFn_sub (↑(condExpL2 E' 𝕜 hm f)) f).symm)]
-    exact integrableOn_Lp_of_measure_ne_top _ fact_one_le_two_ennreal.elim hμs
-  intro c
-  simp_rw [Pi.sub_apply, inner_sub_right]
-  rw [integral_sub
-      ((integrableOn_Lp_of_measure_ne_top _ fact_one_le_two_ennreal.elim hμs).const_inner c)
-      ((integrableOn_Lp_of_measure_ne_top _ fact_one_le_two_ennreal.elim hμs).const_inner c)]
-  have h_ae_eq_f := MemLp.coeFn_toLp (E := 𝕜) ((Lp.memLp f).const_inner c)
-  rw [sub_eq_zero, ←
-    setIntegral_congr_ae (hm hs) ((condExpL2_const_inner hm f c).mono fun x hx _ => hx), ←
-    setIntegral_congr_ae (hm hs) (h_ae_eq_f.mono fun x hx _ => hx)]
-  exact integral_condExpL2_eq_of_fin_meas_real _ hs hμs
 
 variable {E'' 𝕜' : Type*} [RCLike 𝕜'] [NormedAddCommGroup E''] [InnerProductSpace 𝕜' E'']
   [CompleteSpace E''] [NormedSpace ℝ E'']
@@ -263,18 +271,20 @@ theorem condExpL2_comp_continuousLinearMap (hm : m ≤ m0) (T : E' →L[ℝ] E''
     (fun s _ hμs => integrableOn_condExpL2_of_measure_ne_top hm hμs.ne _) (fun s _ hμs =>
       integrableOn_Lp_of_measure_ne_top _ fact_one_le_two_ennreal.elim hμs.ne) ?_ ?_ ?_
   · intro s hs hμs
-    rw [T.setIntegral_compLp _ (hm hs),
-      T.integral_comp_comm
-        (integrableOn_Lp_of_measure_ne_top _ fact_one_le_two_ennreal.elim hμs.ne),
-      integral_condExpL2_eq hm f hs hμs.ne,
-      integral_condExpL2_eq hm (T.compLp f) hs hμs.ne, T.setIntegral_compLp _ (hm hs),
-      T.integral_comp_comm
-        (integrableOn_Lp_of_measure_ne_top f fact_one_le_two_ennreal.elim hμs.ne)]
+    have h := (integrableOn_Lp_of_measure_ne_top f fact_one_le_two_ennreal.elim
+      hμs.ne).hasBochnerIntegral
+    have hu (u : α →₂[μ] E') : T.compLp u =ᵐ[μ] T ∘ u := T.coeFn_compLp u
+    have hl := (h.continuousLinearMap T).congr (ae_restrict_of_ae (hu f).symm)
+    have hr := ((hasBochnerIntegral_condExpL2 hm f hs hμs.ne h).continuousLinearMap T).congr
+      (ae_restrict_of_ae (hu (condExpL2 E' 𝕜 hm f)).symm)
+    simpa only [sub_self] using
+      (hasBochnerIntegral_condExpL2 hm (T.compLp f) hs hμs.ne hl).sub hr
   · exact lpMeas.aestronglyMeasurable _
   · have h_coe := T.coeFn_compLp (condExpL2 E' 𝕜 hm f : α →₂[μ] E')
     rw [← EventuallyEq] at h_coe
     refine AEStronglyMeasurable.congr ?_ h_coe.symm
-    exact T.continuous.comp_aestronglyMeasurable (lpMeas.aestronglyMeasurable (condExpL2 E' 𝕜 hm f))
+    exact T.continuous.comp_aestronglyMeasurable
+      (lpMeas.aestronglyMeasurable (condExpL2 E' 𝕜 hm f))
 
 variable {𝕜 𝕜'}
 
@@ -412,27 +422,33 @@ theorem condExpIndSMul_empty {x : G} : condExpIndSMul hm MeasurableSet.empty
   rw [condExpIndSMul, indicatorConstLp_empty]
   simp only [Submodule.coe_zero, map_zero]
 
+
+theorem hasBochnerIntegral_condExpL2_indicator (hs : s ∈ m) (ht : MeasurableSet t)
+    (hμs : μ s ≠ ∞) (hμt : μ t ≠ ∞) :
+    HasBochnerIntegral (condExpL2 ℝ ℝ hm (indicatorConstLp 2 ht hμt 1) : α → ℝ)
+      (μ.real (t ∩ s)) (μ.restrict s) := by
+  simpa only [smul_eq_mul, mul_one] using hasBochnerIntegral_condExpL2 (𝕜 := ℝ)
+    hm _ hs hμs (HasBochnerIntegral.restrict_indicatorConstLp (p := 2) s ht hμt (1 : ℝ))
+
 theorem setIntegral_condExpL2_indicator (hs : s ∈ m) (ht : MeasurableSet t)
     (hμs : μ s ≠ ∞) (hμt : μ t ≠ ∞) :
-    ∫ x in s, (condExpL2 ℝ ℝ hm (indicatorConstLp 2 ht hμt 1) : α → ℝ) x ∂μ = μ.real (t ∩ s) :=
-  calc
-    ∫ x in s, (condExpL2 ℝ ℝ hm (indicatorConstLp 2 ht hμt 1) : α → ℝ) x ∂μ =
-        ∫ x in s, indicatorConstLp 2 ht hμt (1 : ℝ) x ∂μ :=
-      @integral_condExpL2_eq α _ ℝ _ _ _ _ _ _ _ _ _ hm (indicatorConstLp 2 ht hμt (1 : ℝ)) hs hμs
-    _ = μ.real (t ∩ s) • (1 : ℝ) := setIntegral_indicatorConstLp (hm hs) ht hμt 1
-    _ = μ.real (t ∩ s) := by rw [smul_eq_mul, mul_one]
+    integral (μ.restrict s) (condExpL2 ℝ ℝ hm (indicatorConstLp 2 ht hμt 1))
+        (hasBochnerIntegral_condExpL2_indicator hs ht hμs hμt).bochnerIntegralExists =
+      μ.real (t ∩ s) :=
+  (hasBochnerIntegral_condExpL2_indicator hs ht hμs hμt).integral_eq
+
+theorem hasBochnerIntegral_condExpIndSMul (hs : s ∈ m) (ht : MeasurableSet t)
+    (hμs : μ s ≠ ∞) (hμt : μ t ≠ ∞) (x : G') :
+    HasBochnerIntegral (condExpIndSMul hm ht hμt x) (μ.real (t ∩ s) • x) (μ.restrict s) :=
+  ((hasBochnerIntegral_condExpL2_indicator (hm := hm) hs ht hμs hμt).continuousLinearMap
+    (toSpanSingleton ℝ x)).congr (ae_restrict_of_ae (condExpIndSMul_ae_eq_smul hm ht hμt x).symm)
 
 theorem setIntegral_condExpIndSMul (hs : s ∈ m) (ht : MeasurableSet t)
     (hμs : μ s ≠ ∞) (hμt : μ t ≠ ∞) (x : G') :
-    ∫ a in s, (condExpIndSMul hm ht hμt x) a ∂μ = μ.real (t ∩ s) • x :=
-  calc
-    ∫ a in s, (condExpIndSMul hm ht hμt x) a ∂μ =
-        ∫ a in s, (condExpL2 ℝ ℝ hm (indicatorConstLp 2 ht hμt 1) : α → ℝ) a • x ∂μ :=
-      setIntegral_congr_ae (hm hs)
-        ((condExpIndSMul_ae_eq_smul hm ht hμt x).mono fun _ hx _ => hx)
-    _ = (∫ a in s, (condExpL2 ℝ ℝ hm (indicatorConstLp 2 ht hμt 1) : α → ℝ) a ∂μ) • x :=
-      (integral_smul_const _ x)
-    _ = μ.real (t ∩ s) • x := by rw [setIntegral_condExpL2_indicator hs ht hμs hμt]
+    integral (μ.restrict s) (condExpIndSMul hm ht hμt x)
+        (hasBochnerIntegral_condExpIndSMul hs ht hμs hμt x).bochnerIntegralExists =
+      μ.real (t ∩ s) • x :=
+  (hasBochnerIntegral_condExpIndSMul hs ht hμs hμt x).integral_eq
 
 theorem condExpL2_indicator_nonneg (hm : m ≤ m0) (hs : MeasurableSet s) (hμs : μ s ≠ ∞)
     [SigmaFinite (μ.trim hm)] : (0 : α → ℝ) ≤ᵐ[μ]
@@ -448,12 +464,12 @@ theorem condExpL2_indicator_nonneg (hm : m ≤ m0) (hs : MeasurableSet s) (hμs 
     rw [integrable_congr h.ae_eq_mk.symm]
     exact integrable_condExpL2_indicator hm hs hμs _
   · intro t ht hμt
-    rw [← setIntegral_trim hm h.stronglyMeasurable_mk ht]
-    have h_ae :
-        ∀ᵐ x ∂μ, x ∈ t → h.mk _ x = (condExpL2 ℝ ℝ hm (indicatorConstLp 2 hs hμs 1) : α → ℝ) x := by
-      filter_upwards [h.ae_eq_mk] with x hx using fun _ => hx.symm
-    rw [setIntegral_congr_ae (hm ht) h_ae,
-      setIntegral_condExpL2_indicator ht hs ((le_trim hm).trans_lt hμt).ne hμs]
+    have H := (hasBochnerIntegral_condExpL2_indicator (hm := hm) ht hs
+      ((le_trim hm).trans_lt hμt).ne hμs).congr (ae_restrict_of_ae h.ae_eq_mk)
+    have H' : HasBochnerIntegral (h.mk _) (μ.real (s ∩ t)) ((μ.trim hm).restrict t) := by
+      rw [restrict_trim hm _ ht]
+      exact (hasBochnerIntegral_trim_iff hm h.stronglyMeasurable_mk).mpr H
+    rw [H'.integral_eq]
     exact ENNReal.toReal_nonneg
 
 theorem condExpIndSMul_nonneg {E}

@@ -83,7 +83,7 @@ maximum modulus principle, complex analysis
 public section
 
 
-open TopologicalSpace Metric Set Filter Function AffineMap Bornology
+open TopologicalSpace MeasureTheory Metric Set Filter Function AffineMap Bornology
 
 open scoped Topology Filter NNReal Real
 
@@ -92,22 +92,19 @@ universe u v w
 variable {E : Type u} [NormedAddCommGroup E] [NormedSpace ℂ E] {F : Type v} [NormedAddCommGroup F]
   [NormedSpace ℂ F]
 
-local postfix:100 "̂" => UniformSpace.Completion
-
 namespace Complex
 
 /-!
 ### Auxiliary lemmas
 
-We split the proof into a series of lemmas. First we prove the principle for a function `f : ℂ → F`
-with an additional assumption that `F` is a complete space, then drop unneeded assumptions one by
-one.
+First we prove the maximum principle on a closed ball using the circle integral formula.
+We then pass from the closed ball to the open ball by continuity.
 
 The lemmas with names `*_auxₙ` are considered to be private and should not be used outside of this
 file.
 -/
 
-theorem norm_max_aux₁ [CompleteSpace F] {f : ℂ → F} {z w : ℂ}
+theorem norm_max_aux₁ {f : ℂ → F} {z w : ℂ}
     (hd : DiffContOnCl ℂ f (ball z (dist w z)))
     (hz : IsMaxOn (norm ∘ f) (closedBall z (dist w z)) z) : ‖f w‖ = ‖f z‖ := by
   -- Consider a circle of radius `r = dist w z`.
@@ -123,9 +120,15 @@ theorem norm_max_aux₁ [CompleteSpace F] {f : ℂ → F} {z w : ℂ}
         ⟨circleMap z r θ, circleMap_mem_sphere' z r θ⟩) = I := by
     rw [deriv_circleMap, smul_eq_mul, ← circleMap_sub_center z r θ, mul_comm _ I,
       mul_assoc, mul_inv_cancel₀, mul_one]
-  have hCauchy : (∫ θ in 0..2 * π, I • f (circleMap z r θ)) = (2 * π * I : ℂ) • f z := by
-    simpa only [circleIntegralOn_sphere, ← smul_assoc, hkernel] using
-      hd.circleIntegral_sub_inv_smul hzball
+  have hC : HasIntervalIntegral (fun θ ↦ I • f (circleMap z r θ))
+      ((2 * π * I : ℂ) • f z) volume 0 (2 * π) := by
+    have h := hd.circleIntegral_sub_inv_smul hzball
+    rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' z r)] at h
+    simpa only [cauchyIntegralKernel, ← smul_assoc, hkernel] using h
+  have hCauchy := hC.intervalIntegral_eq
+  have hnorm : IntervalIntegrable (fun θ ↦ ‖f (circleMap z r θ)‖) volume 0 (2 * π) :=
+    ((circleIntegrable_def _ _ _).mp
+      ((hd.continuousOn_ball.mono sphere_subset_closedBall).circleIntegrable hr.le)).norm
   suffices ‖∫ θ in 0..2 * π, I • f (circleMap z r θ)‖ < 2 * π * ‖f z‖ by
     apply this.ne
     simp [hCauchy, norm_smul]
@@ -138,7 +141,7 @@ theorem norm_max_aux₁ [CompleteSpace F] {f : ℂ → F} {z w : ℂ}
     _ ≤ ∫ θ in 0..2 * π, ‖f (circleMap z r θ)‖ := by
       simpa only [norm_smul, norm_I, one_mul] using
         (intervalIntegral.norm_integral_le_integral_norm (f := fun θ ↦ I • f (circleMap z r θ))
-          Real.two_pi_pos.le)
+          Real.two_pi_pos.le hC.intervalIntegralExists)
     _ < ∫ _ : ℝ in 0..2 * π, ‖f z‖ := by
       refine intervalIntegral.integral_lt_integral_of_continuousOn_of_le_of_exists_lt
         Real.two_pi_pos ?_ continuousOn_const (fun θ _ ↦ ?_) ⟨θ₀, Ioc_subset_Icc_self hθ₀, ?_⟩
@@ -149,29 +152,16 @@ theorem norm_max_aux₁ [CompleteSpace F] {f : ℂ → F} {z w : ℂ}
     _ = _ := by simp [intervalIntegral.integral_const, smul_eq_mul]
 
 /-!
-Now we drop the assumption `CompleteSpace F` by embedding `F` into its completion.
--/
-
-theorem norm_max_aux₂ {f : ℂ → F} {z w : ℂ} (hd : DiffContOnCl ℂ f (ball z (dist w z)))
-    (hz : IsMaxOn (norm ∘ f) (closedBall z (dist w z)) z) : ‖f w‖ = ‖f z‖ := by
-  set e : F →L[ℂ] F̂ := UniformSpace.Completion.toComplL
-  have he : ∀ x, ‖e x‖ = ‖x‖ := UniformSpace.Completion.norm_coe
-  replace hz : IsMaxOn (norm ∘ e ∘ f) (closedBall z (dist w z)) z := by
-    simpa only [IsMaxOn, Function.comp_def, he] using hz
-  simpa only [he, Function.comp_def]
-    using norm_max_aux₁ (e.differentiable.comp_diffContOnCl hd) hz
-
-/-!
 Then we replace the assumption `IsMaxOn (norm ∘ f) (Metric.closedBall z r) z` with a seemingly
 weaker assumption `IsMaxOn (norm ∘ f) (Metric.ball z r) z`.
 -/
 
-theorem norm_max_aux₃ {f : ℂ → F} {z w : ℂ} {r : ℝ} (hr : dist w z = r)
+theorem norm_max_aux₂ {f : ℂ → F} {z w : ℂ} {r : ℝ} (hr : dist w z = r)
     (hd : DiffContOnCl ℂ f (ball z r)) (hz : IsMaxOn (norm ∘ f) (ball z r) z) : ‖f w‖ = ‖f z‖ := by
   subst r
   rcases eq_or_ne w z with (rfl | hne); · rfl
   rw [← dist_ne_zero] at hne
-  exact norm_max_aux₂ hd (closure_ball z hne ▸ hz.closure hd.continuousOn.norm)
+  exact norm_max_aux₁ hd (closure_ball z hne ▸ hz.closure hd.continuousOn.norm)
 
 /-!
 ### Maximum modulus principle for any codomain
@@ -201,7 +191,7 @@ theorem norm_eqOn_closedBall_of_isMaxOn {f : E → F} {z : E} {r : ℝ}
     refine ((lipschitzWith_lineMap z w).mapsTo_ball (mt nndist_eq_zero.1 hne) 0 1).mono
       Subset.rfl ?_
     simpa only [lineMap_apply_zero, mul_one, coe_nndist] using ball_subset_ball hw
-  exact norm_max_aux₃ hr (hd.comp hde.diffContOnCl hball)
+  exact norm_max_aux₂ hr (hd.comp hde.diffContOnCl hball)
       (hz.comp_mapsTo hball (lineMap_apply_zero z w))
 
 /-- **Maximum modulus principle**: if `f : E → F` is complex differentiable on a set `s`, the norm

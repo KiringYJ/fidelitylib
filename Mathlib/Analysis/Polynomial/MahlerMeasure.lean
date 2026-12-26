@@ -50,11 +50,21 @@ open Real
 
 variable (p : ℂ[X])
 
+lemma circleIntegrable_log_norm_eval : CircleIntegrable (fun z ↦ log ‖eval z p‖) 0 1 :=
+  (analyticOnNhd_id.aeval_polynomial p).meromorphicOn.circleIntegrable_log_norm
+
+lemma intervalIntegrable_mahlerMeasure :
+    IntervalIntegrable (fun x ↦ log ‖p.eval (circleMap 0 1 x)‖) MeasureTheory.volume 0 (2 * π) :=
+  p.circleIntegrable_log_norm_eval
+
 /-- The logarithmic Mahler measure of a polynomial `p` defined as
 `(2 * π)⁻¹ * ∫ x ∈ (0, 2 * π), log ‖p (e ^ (i * x))‖` -/
-noncomputable def logMahlerMeasure : ℝ := circleAverage (fun x ↦ log ‖eval x p‖) 0 1
+noncomputable def logMahlerMeasure : ℝ :=
+  circleAverage (fun x ↦ log ‖eval x p‖) 0 1 p.circleIntegrable_log_norm_eval.circleAverageExists
 
-theorem logMahlerMeasure_def : p.logMahlerMeasure = circleAverage (fun x ↦ log ‖eval x p‖) 0 1 :=
+theorem logMahlerMeasure_def : p.logMahlerMeasure =
+    circleAverage (fun x ↦ log ‖eval x p‖) 0 1
+      p.circleIntegrable_log_norm_eval.circleAverageExists :=
   rfl
 
 @[simp]
@@ -83,7 +93,8 @@ noncomputable def mahlerMeasure : ℝ := if p ≠ 0 then exp (p.logMahlerMeasure
 
 variable {p} in
 theorem mahlerMeasure_def_of_ne_zero (hp : p ≠ 0) : p.mahlerMeasure =
-    exp ((2 * π)⁻¹ * ∫ (x : ℝ) in (0)..(2 * π), log ‖eval (circleMap 0 1 x) p‖) := by
+    exp ((2 * π)⁻¹ * intervalIntegral (fun x ↦ log ‖eval (circleMap 0 1 x) p‖) 0 (2 * π)
+      MeasureTheory.volume p.intervalIntegrable_mahlerMeasure.intervalIntegralExists) := by
   simp [mahlerMeasure, hp, logMahlerMeasure_def, circleAverage_def]
 
 variable {p} in
@@ -117,11 +128,6 @@ theorem mahlerMeasure_eq_zero_iff : p.mahlerMeasure = 0 ↔ p = 0 := by
   contrapose
   exact fun h ↦ by simp [mahlerMeasure_def_of_ne_zero h]
 
-lemma intervalIntegrable_mahlerMeasure :
-    IntervalIntegrable (fun x ↦ log ‖p.eval (circleMap 0 1 x)‖) MeasureTheory.volume 0 (2 * π) := by
-  rw [← circleIntegrable_def fun z ↦ log ‖p.eval z‖]
-  exact (analyticOnNhd_id.aeval_polynomial p).meromorphicOn.circleIntegrable_log_norm
-
 /-! The Mahler measure of the product of two polynomials is the product of their Mahler measures -/
 open intervalIntegral in
 theorem mahlerMeasure_mul (p q : ℂ[X]) :
@@ -133,8 +139,9 @@ theorem mahlerMeasure_mul (p q : ℂ[X]) :
     logMahlerMeasure, eval_mul, Complex.norm_mul, circleAverage_def, smul_eq_mul]
   rw [← exp_add, ← left_distrib]
   congr
-  rw [← integral_add p.intervalIntegrable_mahlerMeasure q.intervalIntegrable_mahlerMeasure]
-  apply integral_congr_ae
+  rw [← integral_add p.intervalIntegrable_mahlerMeasure.intervalIntegralExists
+    q.intervalIntegrable_mahlerMeasure.intervalIntegralExists]
+  refine integral_congr_ae ?_ _
   rw [MeasureTheory.ae_iff]
   apply Set.Finite.measure_zero _ MeasureTheory.volume
   simp only [Classical.not_imp]
@@ -323,26 +330,30 @@ theorem mahlerMeasure_le_sqrt_sum_sq_norm_coeff (p : Polynomial ℂ) :
     filter_upwards [this] with θ hθ
     exact exp_log hθ
   have hcont : Continuous (fun x : ℝ ↦ ‖eval (circleMap 0 1 x) p‖) := by fun_prop
+  have hlog := (intervalIntegrable_iff.mp p.intervalIntegrable_mahlerMeasure)
+  have hnorm : Integrable (fun θ ↦ ‖p.eval (circleMap 0 1 θ)‖)
+      (volume.restrict (uIoc 0 (2 * π))) := hcont.integrableOn_uIoc
+  have hexp := (integrable_congr hlogAe).mpr hnorm
+  have hsq : Integrable (fun θ ↦ ‖p.eval (circleMap 0 1 θ)‖ ^ 2)
+      (volume.restrict (uIoc 0 (2 * π))) :=
+    ((continuous_pow 2).comp hcont).integrableOn_uIoc
   simp only [mahlerMeasure, logMahlerMeasure, ne_eq, hp, not_false_eq_true, ↓reduceIte]
-  rw [circleAverage_eq_intervalAverage]
-  calc exp (⨍ (θ : ℝ) in 0..(2 * π), log ‖p.eval (circleMap 0 1 θ)‖)
-    ≤ ⨍ (θ : ℝ) in 0..(2 * π), exp (log ‖p.eval (circleMap 0 1 θ)‖) := by
-        -- First Jensen's inequality invocation
-        refine convexOn_exp.map_average_le continuousOn_exp isClosed_univ (by simp) ?_ ?_
-        · rw [Set.uIoc_of_le (by positivity : 0 ≤ 2 * Real.pi)]
-          exact ((analyticOnNhd_id.aeval_polynomial p).meromorphicOn.circleIntegrable_log_norm).1
-        · exact (integrable_congr hlogAe).mpr hcont.integrableOn_uIoc
-    _ = ⨍ (θ : ℝ) in 0..(2 * π), ‖p.eval (circleMap 0 1 θ)‖ := average_congr hlogAe
-    _ = √((⨍ (θ : ℝ) in 0..(2 * π), ‖p.eval (circleMap 0 1 θ)‖) ^ 2) := by
-        rw [sqrt_sq]; exact integral_nonneg (fun _ ↦ norm_nonneg _)
-    _ ≤ √(⨍ (θ : ℝ) in 0..(2 * π), ‖p.eval (circleMap 0 1 θ)‖ ^ 2) := by
-        -- Second Jensen's inequality invocation
-        gcongr
-        refine (convexOn_pow 2).map_average_le (continuousOn_pow 2)
-            isClosed_Ici (by filter_upwards; simp) ?_ ?_
-        · exact hcont.integrableOn_Icc.mono_set Set.Ioc_subset_Icc_self
-        · exact ((continuous_pow 2).comp hcont).integrableOn_Icc.mono_set Set.Ioc_subset_Icc_self
-    _ = √(circleAverage (fun θ ↦ ‖p.eval θ‖ ^ 2) 0 1) := by simp [circleAverage_eq_intervalAverage]
+  rw [circleAverage_eq_intervalAverage p.circleIntegrable_log_norm_eval.circleAverageExists]
+  calc
+    exp (⨍ θ in uIoc 0 (2 * π), log ‖p.eval (circleMap 0 1 θ)‖)
+        ≤ ⨍ θ in uIoc 0 (2 * π), exp (log ‖p.eval (circleMap 0 1 θ)‖) := by
+      exact convexOn_exp.map_average_le continuousOn_exp isClosed_univ (by simp)
+        hlog.bochnerIntegralExists hexp
+    _ = ⨍ θ in uIoc 0 (2 * π), ‖p.eval (circleMap 0 1 θ)‖ := average_congr hlogAe
+    _ = √((⨍ θ in uIoc 0 (2 * π), ‖p.eval (circleMap 0 1 θ)‖) ^ 2) := by
+      rw [sqrt_sq]
+      exact average_nonneg (fun _ ↦ norm_nonneg _)
+    _ ≤ √(⨍ θ in uIoc 0 (2 * π), ‖p.eval (circleMap 0 1 θ)‖ ^ 2) := by
+      gcongr
+      exact (convexOn_pow 2).map_average_le (continuousOn_pow 2)
+        isClosed_Ici (by filter_upwards; simp) hnorm.bochnerIntegralExists hsq
+    _ = √(circleAverage (fun θ ↦ ‖p.eval θ‖ ^ 2) 0 1) := by
+      rw [circleAverage_eq_intervalAverage _]
     _ = √(∑ i ∈ p.support, ‖p.coeff i‖ ^ 2) := by simp [p.sum_sq_norm_coeff_eq_circleAverage]
 
 /-- The Mahler measure of a polynomial is at most the sup norm of the polynomial times the square

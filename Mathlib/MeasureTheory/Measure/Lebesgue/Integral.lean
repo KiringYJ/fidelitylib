@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2017 Johannes Hölzl. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Johannes Hölzl, Sébastien Gouëzel, Yury Kudryashov
+Authors: Johannes Hölzl, Sébastien Gouëzel, Yury Kudryashov, Yi-Jing Tseng
 -/
 module
 
@@ -23,12 +23,12 @@ variable [SigmaAlgebra α] {μ : Measure α} {f g : α → ℝ} {s : Set α}
 theorem volume_regionBetween_eq_integral' [SigmaFinite μ] (f_int : IntegrableOn f s μ)
     (g_int : IntegrableOn g s μ) (hs : MeasurableSet s) (hfg : f ≤ᵐ[μ.restrict s] g) :
     (μ.prod volume) (regionBetween f g s) =
-      ENNReal.ofReal (∫ y in s, (g - f) y ∂μ) := by
+      ENNReal.ofReal (integral (μ.restrict s) (g - f) (g_int.sub f_int).bochnerIntegralExists) := by
   have h : g - f =ᵐ[μ.restrict s] fun x => Real.toNNReal (g x - f x) :=
     hfg.mono fun x hx => (Real.coe_toNNReal _ <| sub_nonneg.2 hx).symm
   rw [Measure.prod_eq_productBySections μ volume,
     volume_regionBetween_eq_lintegral f_int.aemeasurable g_int.aemeasurable hs,
-    integral_congr_ae h, lintegral_congr_ae,
+    integral_congr_ae h (g_int.sub f_int).bochnerIntegralExists, lintegral_congr_ae,
     lintegral_coe_eq_integral _ ((integrable_congr h).mp (g_int.sub f_int))]
   rfl
 
@@ -38,7 +38,7 @@ between the two functions can be represented as an integral. -/
 theorem volume_regionBetween_eq_integral [SigmaFinite μ] (f_int : IntegrableOn f s μ)
     (g_int : IntegrableOn g s μ) (hs : MeasurableSet s) (hfg : ∀ x ∈ s, f x ≤ g x) :
     (μ.prod volume) (regionBetween f g s) =
-      ENNReal.ofReal (∫ y in s, (g - f) y ∂μ) :=
+      ENNReal.ofReal (integral (μ.restrict s) (g - f) (g_int.sub f_int).bochnerIntegralExists) :=
   volume_regionBetween_eq_integral' f_int g_int hs
     ((ae_restrict_iff' hs).mpr (Eventually.of_forall hfg))
 
@@ -80,44 +80,62 @@ of finite integrals, see `intervalIntegral.integral_comp_neg`.
 -/
 
 
-@[simp]
-theorem integral_comp_neg_Iic {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (c : ℝ) (f : ℝ → E) : (∫ x in Iic c, f (-x)) = ∫ x in Ioi (-c), f x := by
-  have A : MeasurableEmbedding fun x : ℝ => -x :=
+section Neg
+
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {f : ℝ → E} {v : E}
+
+theorem hasBochnerIntegral_comp_neg_Iic_iff (c : ℝ) :
+    HasBochnerIntegral (fun x ↦ f (-x)) v (volume.restrict (Iic c)) ↔
+      HasBochnerIntegral f v (volume.restrict (Ioi (-c))) := by
+  have A : MeasurableEmbedding fun x : ℝ ↦ -x :=
     (Homeomorph.neg ℝ).isClosedEmbedding.measurableEmbedding
-  have := MeasurableEmbedding.setIntegral_map (μ := volume) A f (Ici (-c))
-  rw [Measure.map_neg_eq_self (volume : Measure ℝ)] at this
-  simp_rw [← integral_Ici_eq_integral_Ioi, this, neg_preimage, neg_Ici, neg_neg]
+  have he := A.hasBochnerIntegral_restrict_map_iff (μ := volume) (g := f) (v := v)
+    (s := Ici (-c))
+  rw [Measure.map_neg_eq_self (volume : Measure ℝ)] at he
+  simp only [neg_preimage, neg_Ici, neg_neg, Measure.restrict_congr_set Ioi_ae_eq_Ici.symm] at he
+  exact he.symm
+
+theorem hasBochnerIntegral_comp_neg_Ioi_iff (c : ℝ) :
+    HasBochnerIntegral (fun x ↦ f (-x)) v (volume.restrict (Ioi c)) ↔
+      HasBochnerIntegral f v (volume.restrict (Iic (-c))) := by
+  simpa only [neg_neg] using
+    (hasBochnerIntegral_comp_neg_Iic_iff (f := fun x ↦ f (-x)) (v := v) (-c)).symm
 
 @[simp]
-theorem integral_comp_neg_Ioi {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (c : ℝ) (f : ℝ → E) : (∫ x in Ioi c, f (-x)) = ∫ x in Iic (-c), f x := by
-  rw [← neg_neg c, ← integral_comp_neg_Iic]
-  simp only [neg_neg]
+theorem integral_comp_neg_Iic (c : ℝ) (f : ℝ → E)
+    (hf : BochnerIntegralExists f (volume.restrict (Ioi (-c))) := by bochner_integral_exists) :
+    integral (volume.restrict (Iic c)) (fun x ↦ f (-x))
+      ((hasBochnerIntegral_comp_neg_Iic_iff c).mpr hf.choose_spec).bochnerIntegralExists =
+        integral (volume.restrict (Ioi (-c))) f hf :=
+  ((hasBochnerIntegral_comp_neg_Iic_iff c).mpr (hasBochnerIntegral_integral hf)).integral_eq
 
-theorem integral_comp_abs {f : ℝ → ℝ} :
-    ∫ x, f |x| = 2 * ∫ x in Ioi (0 : ℝ), f x := by
-  have eq : ∫ (x : ℝ) in Ioi 0, f |x| = ∫ (x : ℝ) in Ioi 0, f x := by
-    refine setIntegral_congr_fun measurableSet_Ioi (fun _ hx => ?_)
-    rw [abs_eq_self.mpr (le_of_lt (by exact hx))]
-  by_cases hf : IntegrableOn (fun x => f |x|) (Ioi 0)
-  · have int_Iic : IntegrableOn (fun x ↦ f |x|) (Iic 0) := by
-      rw [← Measure.map_neg_eq_self (volume : Measure ℝ)]
-      let m : MeasurableEmbedding fun x : ℝ => -x := (Homeomorph.neg ℝ).measurableEmbedding
-      rw [m.integrableOn_map_iff]
-      simp_rw [Function.comp_def, abs_neg, neg_preimage, neg_Iic, neg_zero]
-      exact Iff.mpr integrableOn_Ici_iff_integrableOn_Ioi hf
-    calc
-      _ = (∫ x in Iic 0, f |x|) + ∫ x in Ioi 0, f |x| := by
-        rw [← setIntegral_union (Iic_disjoint_Ioi le_rfl) measurableSet_Ioi int_Iic hf,
-          Iic_union_Ioi, restrict_univ]
-      _ = 2 * ∫ x in Ioi 0, f x := by
-        rw [two_mul, eq]
-        congr! 1
-        rw [← neg_zero, ← integral_comp_neg_Iic, neg_zero]
-        refine setIntegral_congr_fun measurableSet_Iic (fun _ hx => ?_)
-        rw [abs_eq_neg_self.mpr (by exact hx)]
-  · have : ¬ Integrable (fun x => f |x|) := by
-      contrapose hf
-      exact hf.integrableOn
-    rw [← eq, integral_undef hf, integral_undef this, mul_zero]
+@[simp]
+theorem integral_comp_neg_Ioi (c : ℝ) (f : ℝ → E)
+    (hf : BochnerIntegralExists f (volume.restrict (Iic (-c))) := by bochner_integral_exists) :
+    integral (volume.restrict (Ioi c)) (fun x ↦ f (-x))
+      ((hasBochnerIntegral_comp_neg_Ioi_iff c).mpr hf.choose_spec).bochnerIntegralExists =
+        integral (volume.restrict (Iic (-c))) f hf :=
+  ((hasBochnerIntegral_comp_neg_Ioi_iff c).mpr (hasBochnerIntegral_integral hf)).integral_eq
+
+theorem MeasureTheory.HasBochnerIntegral.comp_abs
+    (hf : HasBochnerIntegral f v (volume.restrict (Ioi 0))) :
+    HasBochnerIntegral (fun x ↦ f |x|) (v + v) volume := by
+  have hp : HasBochnerIntegral (fun x ↦ f |x|) v (volume.restrict (Ioi 0)) :=
+    hf.congr <| (ae_restrict_iff' measurableSet_Ioi).mpr <|
+      ae_of_all _ fun x hx ↦ congrArg f (abs_of_pos hx).symm
+  have hn : HasBochnerIntegral (fun x ↦ f |x|) v (volume.restrict (Iic 0)) := by
+    have h := (hasBochnerIntegral_comp_neg_Iic_iff (f := f) (v := v) 0).mpr
+      (by simpa using hf)
+    exact h.congr <| (ae_restrict_iff' measurableSet_Iic).mpr <|
+      ae_of_all _ fun x hx ↦ congrArg f (abs_of_nonpos hx).symm
+  simpa only [Iic_union_Ioi, Measure.restrict_univ] using
+    hn.union hp (Iic_disjoint_Ioi le_rfl) measurableSet_Ioi
+
+theorem integral_comp_abs {f : ℝ → ℝ}
+    (hf : BochnerIntegralExists f (volume.restrict (Ioi 0)) := by bochner_integral_exists) :
+    integral volume (fun x ↦ f |x|) hf.choose_spec.comp_abs.bochnerIntegralExists =
+      2 * integral (volume.restrict (Ioi 0)) f hf := by
+  rw [two_mul]
+  exact (hasBochnerIntegral_integral hf).comp_abs.integral_eq
+
+end Neg

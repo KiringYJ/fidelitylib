@@ -76,9 +76,11 @@ theorem isCompact_setOfPred_finiteMeasure_le_of_compactSpace [CompactSpace E] (C
   measure. This measure is finite, of mass at most `C`. It provides the desired limit
   for the ultrafilter. -/
   apply isCompact_iff_ultrafilter_le_nhds'.2 (fun f hf ↦ ?_)
+  have hi (g : C_c(E, ℝ)) (μ : FiniteMeasure E) : BochnerIntegralExists g (μ : Measure E) :=
+    (g.continuous.integrable_of_hasCompactSupport g.hasCompactSupport).bochnerIntegralExists
   have L (g : C_c(E, ℝ)) :
       ∃ x ∈ Icc (-C * ‖g.toBoundedContinuousFunction‖) (C * ‖g.toBoundedContinuousFunction‖),
-      Tendsto (fun (μ : FiniteMeasure E) ↦ ∫ x, g x ∂μ) f (𝓝 x) := by
+      Tendsto (fun (μ : FiniteMeasure E) ↦ integral (μ : Measure E) g (hi g μ)) f (𝓝 x) := by
     simp only [Tendsto, ← Ultrafilter.coe_map]
     apply IsCompact.ultrafilter_le_nhds' isCompact_Icc
     simp only [neg_mul, Ultrafilter.mem_map]
@@ -90,18 +92,14 @@ theorem isCompact_setOfPred_finiteMeasure_le_of_compactSpace [CompactSpace E] (C
         simp only [integral_const, smul_eq_mul, mul_neg, neg_le_neg_iff]
         gcongr
         exact hμ
-      _ ≤ ∫ x, g x ∂μ := by
-        gcongr
-        · simp
-        · exact g.continuous.integrable_of_hasCompactSupport g.hasCompactSupport
+      _ ≤ integral (μ : Measure E) g (hi g μ) := by
+        refine integral_mono (hasBochnerIntegral_const _).bochnerIntegralExists (hi g μ) ?_
         · intro x
           apply neg_le_of_abs_le
           exact g.toBoundedContinuousFunction.norm_coe_le_norm x
-    · calc ∫ x, g x ∂μ
+    · calc integral (μ : Measure E) g (hi g μ)
       _ ≤ ∫ (x : E), ‖g.toBoundedContinuousFunction‖ ∂μ := by
-        gcongr
-        · exact g.continuous.integrable_of_hasCompactSupport g.hasCompactSupport
-        · simp
+        refine integral_mono (hi g μ) (hasBochnerIntegral_const _).bochnerIntegralExists ?_
         · intro x
           apply le_of_abs_le
           exact g.toBoundedContinuousFunction.norm_coe_le_norm x
@@ -113,22 +111,20 @@ theorem isCompact_setOfPred_finiteMeasure_le_of_compactSpace [CompactSpace E] (C
   let Λ' : C_c(E, ℝ) →ₚ[ℝ] ℝ :=
   { toFun := Λ
     map_add' g g' := by
-      have : Tendsto (fun (μ : FiniteMeasure E) ↦ ∫ x, g x + g' x ∂μ) f (𝓝 (Λ g + Λ g')) := by
-        convert! (hΛ g).add (hΛ g')
-        rw [integral_add]
-        · exact g.continuous.integrable_of_hasCompactSupport g.hasCompactSupport
-        · exact g'.continuous.integrable_of_hasCompactSupport g'.hasCompactSupport
+      have : Tendsto (fun (μ : FiniteMeasure E) ↦
+          integral (μ : Measure E) (g + g' : C_c(E, ℝ)) (hi _ μ)) f (𝓝 (Λ g + Λ g')) := by
+        refine ((hΛ g).add (hΛ g')).congr' (.of_forall fun μ ↦ ?_)
+        exact (integral_add (hi g μ) (hi g' μ)).symm
       exact tendsto_nhds_unique (hΛ (g + g')) this
     map_smul' c g := by
-      have : Tendsto (fun (μ : FiniteMeasure E) ↦ ∫ x, c • g x ∂μ) f (𝓝 (c • Λ g)) := by
-        convert! (hΛ g).const_smul c
-        rw [integral_smul]
+      have : Tendsto (fun (μ : FiniteMeasure E) ↦
+          integral (μ : Measure E) (c • g : C_c(E, ℝ)) (hi _ μ)) f (𝓝 (c • Λ g)) := by
+        refine ((hΛ g).const_smul c).congr' (.of_forall fun μ ↦ ?_)
+        exact (integral_smul c _ (hi g μ)).symm
       exact tendsto_nhds_unique (hΛ (c • g)) this
     monotone' g g' hgg' := by
       apply le_of_tendsto_of_tendsto' (hΛ g) (hΛ g') (fun μ ↦ ?_)
-      apply integral_mono _ _ hgg'
-      · exact g.continuous.integrable_of_hasCompactSupport g.hasCompactSupport
-      · exact g'.continuous.integrable_of_hasCompactSupport g'.hasCompactSupport }
+      exact integral_mono (hi g μ) (hi g' μ) hgg' }
   let μlim := RealRMK.rieszMeasure Λ'
   have μlim_le : μlim univ ≤ ENNReal.ofReal C := by
     let o : C_c(E, ℝ) :=
@@ -139,7 +135,9 @@ theorem isCompact_setOfPred_finiteMeasure_le_of_compactSpace [CompactSpace E] (C
     apply this.trans
     gcongr
     apply le_of_tendsto (hΛ o)
-    filter_upwards [hf] with μ hμ using by simpa [o] using! hμ
+    filter_upwards [hf] with μ hμ
+    change integral (μ : Measure E) (fun _ ↦ (1 : ℝ)) _ ≤ _
+    simpa [integral_const] using! hμ
   let μlim' : FiniteMeasure E := ⟨μlim, ⟨μlim_le.trans_lt (by simp)⟩⟩
   refine ⟨μlim', ?_, ?_⟩
   · simp only [mem_ofPred_eq, FiniteMeasure.mk_apply, μlim', FiniteMeasure.mass]
@@ -151,7 +149,7 @@ theorem isCompact_setOfPred_finiteMeasure_le_of_compactSpace [CompactSpace E] (C
   { toFun := g
     hasCompactSupport' := HasCompactSupport.of_compactSpace _ }
   convert! hΛ g'
-  change ∫ (x : E), g' x ∂μlim' = Λ g'
+  change integral (μlim' : Measure E) g' (hi g' μlim') = Λ g'
   simp only [FiniteMeasure.toMeasure_mk, RealRMK.integral_rieszMeasure, μlim', μlim]
   rfl
 
@@ -275,7 +273,7 @@ lemma isCompact_setOfPred_finiteMeasure_mass_le_compl_isCompact_le
       exact le_trans sdiff_le (le_partialSups _ _)
     -- We can find an inner regular measure which coincides with the above limit wrt
     -- integration of bounded continuous functions.
-    obtain ⟨ν', ν'_reg, ν'_fin, ν'K, hν'⟩ : ∃ ν', ν'.InnerRegular ∧ IsFiniteMeasure ν' ∧
+    obtain ⟨ν', ν'_reg, ν'_fin, ν'K, hν'⟩ : ∃ ν', ν'.InnerRegular ∧ ∃ _ : IsFiniteMeasure ν',
         ν' (partialSups K n)ᶜ = 0 ∧ ∀ (g : E →ᵇ ℝ), ∫ x, g x ∂ν = ∫ x, g x ∂ν' := by
       apply Measure.exists_innerRegular_eq_of_isCompact _ (A n)
       rw [← MeasureTheory.FiniteMeasure.null_iff_toMeasure_null]
@@ -329,9 +327,13 @@ lemma isCompact_setOfPred_finiteMeasure_mass_le_compl_isCompact_le
     have I1 : ∀ᶠ n in atTop,
         dist (∫ x, g x ∂(∑ i ∈ Finset.range (n + 1), ν i)) (∫ x, g x ∂μ) < ε / 3 := by
       have : Tendsto (fun n ↦ ∫ x, g x ∂(∑ i ∈ Finset.range n, ν i)) atTop (𝓝 (∫ x, g x ∂μ)) := by
-        simp only [FiniteMeasure.toMeasure_mk, μ]
-        simp_rw [integral_finsetSum_measure (fun i hi ↦ g.integrable _)]
-        exact (hasSum_integral_measure (g.integrable (μ := μ))).tendsto_sum_nat
+        have hi (i : ℕ) := (g.integrable (ν i : Measure E)).bochnerIntegralExists
+        have hs := hasSum_integral_measure (μ := fun i ↦ (ν i : Measure E))
+          (g.integrable (μ := μ)).bochnerIntegralExists hi
+        refine hs.tendsto_sum_nat.congr' (.of_forall fun n ↦ ?_)
+        exact (Finset.sum_attach _ (fun i ↦ integral (ν i : Measure E) g (hi i))).symm.trans
+          (integral_finsetSum_measure (μ := fun i ↦ (ν i : Measure E))
+            (s := Finset.range n) (fun i _ ↦ hi i)).symm
       exact Metric.tendsto_nhds.1 (this.comp (tendsto_add_atTop_nat 1)) _ (by positivity)
     -- second, truncation threshold in terms of tails `uₙ` (the relevance of this condition will
     -- appear below).
@@ -366,16 +368,21 @@ lemma isCompact_setOfPred_finiteMeasure_mass_le_compl_isCompact_le
             ∑ i ∈ Finset.range (n + 1), ρ.restrict (disjointed K i) := by
           rw [I, ← FiniteMeasure.restrict_union disjoint_compl_left (A n).measurableSet]
           simp
-        nth_rewrite 1 [this]
-        rw [toMeasure_add, integral_add_measure (g.integrable _) (g.integrable _)]
-        simp only [toMeasure_sum, dist_add_self_left]
+        have he := congrArg (fun σ : FiniteMeasure E ↦ ∫ x, g x ∂σ) this
+        dsimp only [toMeasure_add] at he
+        have hi := hasBochnerIntegral_integral (g.integrable
+          ((∑ i ∈ Finset.range (n + 1), ρ.restrict (disjointed K i) : FiniteMeasure E) :
+            Measure E)).bochnerIntegralExists
+        generalize hv : integral _ g _ = z at hi
+        rw [toMeasure_sum] at hi
+        have ht := hi.integral_eq.trans hv.symm
+        rw [he, integral_add_measure (g.integrable _).bochnerIntegralExists
+          (g.integrable _).bochnerIntegralExists, ht, dist_add_self_left]
         calc ‖∫ x, g x ∂(ρ.restrict ((partialSups K) n)ᶜ)‖
-        _ ≤ ∫ x, ‖g x‖ ∂(ρ.restrict ((partialSups K) n)ᶜ) := norm_integral_le_integral_norm _
         _ ≤ ∫ x, ‖g‖ ∂(ρ.restrict ((partialSups K) n)ᶜ : Measure E) := by
-          apply integral_mono_of_nonneg
-          · filter_upwards with x using by positivity
-          · simp
-          · filter_upwards with x using norm_coe_le_norm g x
+          apply (norm_integral_le_integral_norm g (g.integrable _).bochnerIntegralExists).trans
+          exact integral_mono (g.integrable _).norm.bochnerIntegralExists
+            (hasBochnerIntegral_const _).bochnerIntegralExists (fun x ↦ norm_coe_le_norm g x)
         _ = ‖g‖ * ρ ((partialSups K) n)ᶜ := by simp [mul_comm]
         _ ≤ ‖g‖ * ρ (K n)ᶜ := by gcongr; apply le_partialSups
         _ ≤ ‖g‖ * u n := by gcongr; exact h'ρ.2 n
@@ -401,30 +408,31 @@ lemma isCompact_setOfPred_finiteMeasure_mass_le_compl_isCompact_le
       (hK n).isClosed.isOpen_compl.measure_eq_biSup_integral_continuous]
     simp only [compl_compl, iSup_le_iff, ENNReal.ofReal_le_coe]
     intro g g_cont gK g_nonneg g_le
-    have : Tendsto (fun (ρ : FiniteMeasure E) ↦ ∫ x, g x ∂ρ) f (𝓝 (∫ x, g x ∂μ)) := by
-      let g' : E →ᵇ ℝ :=
-      { toFun := g
-        map_bounded' := by
-          refine ⟨1, fun x y ↦ ?_⟩
-          simp only [dist, abs_le, neg_le_sub_iff_le_add, tsub_le_iff_right]
-          exact ⟨(g_le y).trans (by simpa using g_nonneg x),
-            (g_le x).trans (by simpa using g_nonneg y)⟩ }
-      exact tendsto_iff_forall_integral_tendsto.1 L g'
-    apply le_of_tendsto this
+    let g' : E →ᵇ ℝ :=
+    { toFun := g
+      map_bounded' := by
+        refine ⟨1, fun x y ↦ ?_⟩
+        simp only [dist, abs_le, neg_le_sub_iff_le_add, tsub_le_iff_right]
+        exact ⟨(g_le y).trans (by simpa using g_nonneg x),
+          (g_le x).trans (by simpa using g_nonneg y)⟩ }
+    have ht := tendsto_iff_forall_integral_tendsto.1 L g'
+    apply le_of_tendsto ht
     filter_upwards [hf] with ρ hρ
-    calc ∫ x, g x ∂ρ
-    _ ≤ ∫ x, indicator (K n)ᶜ 1 x ∂ρ := by
-      apply integral_mono_of_nonneg
-      · filter_upwards [] with x using g_nonneg x
-      · apply Integrable.indicator (integrable_const _) (hK n).measurableSet.compl
-      · filter_upwards [] with x
-        by_cases hx : x ∈ (K n)ᶜ
-        · simpa [hx] using g_le x
-        · simp only [hx, not_false_eq_true, indicator_of_notMem]
-          apply le_of_eq
-          apply gK
-          simpa using hx
-    _ = ρ (K n)ᶜ := by simp [integral_indicator (hK n).measurableSet.compl]
+    have hs := (hK n).measurableSet.compl
+    have hm := measure_ne_top (ρ : Measure E) (K n)ᶜ
+    calc ∫ x, g' x ∂ρ
+    _ ≤ integral (ρ : Measure E) ((K n)ᶜ.indicator 1)
+        ((hasBochnerIntegral_one_restrict hm).indicator hs).bochnerIntegralExists := by
+      refine integral_mono (g'.integrable _).bochnerIntegralExists
+        ((hasBochnerIntegral_one_restrict hm).indicator hs).bochnerIntegralExists ?_
+      intro x
+      by_cases hx : x ∈ (K n)ᶜ
+      · simpa [g', hx] using g_le x
+      · simp only [hx, not_false_eq_true, indicator_of_notMem]
+        apply le_of_eq
+        apply gK
+        simpa using hx
+    _ = ρ (K n)ᶜ := by rw [integral_indicator_one hs hm]; simp
     _ ≤ u n := mod_cast hρ.2 n
   · -- to show that `μ (Kₙᶜ) ≤ uₙ` when the sequence `K` is monotone, we argue that the only
     -- contribution to `μ (Kₙᶜ)` comes from the measures `νᵢ` with `i > n`. Then we restrict to

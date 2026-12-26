@@ -47,7 +47,7 @@ section BetaPDF
 
 /-- The normalizing constant `Γ(α) Γ(β) / Γ(α + β)` of the beta distribution with shape
 parameters `α` and `β`, defined for `0 < α` and `0 < β`. It is the real part of the beta integral
-`Complex.betaIntegral α β` (`beta_eq_betaIntegralReal`). -/
+`Complex.betaIntegral α β hα hβ` (`beta_eq_betaIntegralReal`). -/
 @[nolint unusedArguments]
 noncomputable def beta (α β : ℝ) (_hα : 0 < α) (_hβ : 0 < β) : ℝ :=
   Real.Gamma α * Real.Gamma β / Real.Gamma (α + β)
@@ -58,12 +58,11 @@ lemma beta_pos {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) : 0 < beta α β hα 
 
 /-- The normalizing constant `beta` is the real part of the complex beta integral. -/
 theorem beta_eq_betaIntegralReal (α β : ℝ) (hα : 0 < α) (hβ : 0 < β) :
-    beta α β hα hβ = (betaIntegral α β).re := by
+    beta α β hα hβ = (betaIntegral α β (by simpa) (by simpa)).re := by
   rw [betaIntegral_eq_Gamma_mul_div]
   · simp_rw [beta, ← ofReal_add α β, Gamma_ofReal]
     rw [← ofReal_mul, ← ofReal_div _ _ (hs := (Real.Gamma_pos_of_pos (add_pos hα hβ)).ne'.isUnit),
       ofReal_re]
-  all_goals simpa
 
 /-- The probability density function of the beta distribution with shape parameters `α` and `β`,
 defined for `0 < α` and `0 < β`.
@@ -134,26 +133,43 @@ lemma measurable_betaPDFReal {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) :
 lemma stronglyMeasurable_betaPDFReal {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) :
     StronglyMeasurable (betaPDFReal α β hα hβ) := (measurable_betaPDFReal hα hβ).stronglyMeasurable
 
+/-- The normalized beta density has integral one. -/
+lemma hasBochnerIntegral_betaPDFReal {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) :
+    HasBochnerIntegral (betaPDFReal α β hα hβ) 1 volume := by
+  have hi := (hasIntervalIntegral_iff_of_le zero_le_one).mp
+    (hasIntervalIntegral_beta (u := α) (v := β) (by simpa) (by simpa))
+  have hr : HasBochnerIntegral (fun x : ℝ ↦ x ^ (α - 1) * (1 - x) ^ (β - 1))
+      (beta α β hα hβ) (volume.restrict (Ioo 0 1)) := by
+    rw [beta_eq_betaIntegralReal]
+    refine ((hi.continuousLinearMap Complex.reCLM).congr_set Ioo_ae_eq_Ioc.symm).congr ?_
+    filter_upwards [ae_restrict_mem measurableSet_Ioo] with x hx
+    simp only [Function.comp_apply, Complex.reCLM_apply]
+    norm_cast
+    rw [← Complex.ofReal_cpow, ← Complex.ofReal_cpow, Complex.re_mul_ofReal, Complex.ofReal_re]
+    all_goals linarith [hx.1, hx.2]
+  have h := (hr.smul (Checked.div 1 (beta α β hα hβ)
+    (beta_pos hα hβ).ne'.isUnit)).indicator measurableSet_Ioo
+  simp only [smul_eq_mul, div_mul_cancel₀] at h
+  refine h.congr (.of_forall fun x ↦ ?_)
+  by_cases hx : x ∈ Ioo (0 : ℝ) 1
+  · rw [Set.indicator_of_mem hx, betaPDFReal, ite_eq_left (show 0 < x ∧ x < 1 from hx)]
+    change Checked.div 1 (beta α β hα hβ) (beta_pos hα hβ).ne'.isUnit *
+       (x ^ (α - 1) * (1 - x) ^ (β - 1)) = _
+    exact (mul_assoc _ _ _).symm
+  · rw [Set.indicator_of_notMem hx, betaPDFReal, ite_eq_right (show ¬ (0 < x ∧ x < 1) from hx)]
+
 /-- The pdf of the beta distribution integrates to 1. -/
 @[simp]
 lemma lintegral_betaPDF_eq_one {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) :
     ∫⁻ x, betaPDF α β hα hβ x = 1 := by
-  rw [lintegral_betaPDF, ← ENNReal.toReal_eq_one_iff, ← integral_eq_lintegral_of_nonneg_ae]
-  · simp_rw [mul_assoc, integral_const_mul]
-    rw [mul_comm, ← div_eq_mul_one_div₀, div_eq_one_iff_eq, beta_eq_betaIntegralReal α β hα hβ,
-      betaIntegral, intervalIntegral.integral_of_le (by norm_num),
-      ← integral_Ioc_eq_integral_Ioo, ← RCLike.re_to_complex, ← integral_re]
-    · refine setIntegral_congr_fun measurableSet_Ioc fun x ⟨hx1, hx₂⟩ ↦ ?_
-      norm_cast
-      rw [← Complex.ofReal_cpow, ← Complex.ofReal_cpow, RCLike.re_to_complex,
-        Complex.re_mul_ofReal, Complex.ofReal_re]
-      all_goals linarith
-    convert! betaIntegral_convergent (u := α) (v := β) (by simpa) (by simpa)
-    rw [intervalIntegrable_iff_integrableOn_Ioc_of_le (by simp), IntegrableOn]
-  · refine ae_restrict_of_forall_mem measurableSet_Ioo (fun x hx ↦ ?_)
-    convert! betaPDFReal_pos hα hβ hx.1 hx.2 |>.le using 1
-    rw [betaPDFReal, ite_eq_left ⟨hx.1, hx.2⟩]
-  · exact Measurable.aestronglyMeasurable (by fun_prop)
+  have h := hasBochnerIntegral_betaPDFReal hα hβ
+  unfold betaPDF
+  rw [← ofReal_integral_eq_lintegral_ofReal h.integrable ?_, h.integral_eq, ENNReal.ofReal_one]
+  filter_upwards with x
+  by_cases hx : x ∈ Ioo (0 : ℝ) 1
+  · exact (betaPDFReal_pos hα hβ hx.1 hx.2).le
+  · simp [betaPDFReal, show ¬ (0 < x ∧ x < 1) from hx]
+
 
 end BetaPDF
 

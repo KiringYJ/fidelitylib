@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2021 Benjamin Davidson. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Benjamin Davidson
+Authors: Benjamin Davidson, Yi-Jing Tseng
 -/
 module
 
@@ -54,58 +54,89 @@ variable {f : ℝ → ℝ} (c d : ℝ)
 section
 
 @[simp]
-theorem mul_integral_comp_mul_right : (c * ∫ x in a..b, f (x * c)) = ∫ x in a * c..b * c, f x :=
-  smul_integral_comp_mul_right f c
+theorem mul_integral_comp_mul_right
+    (hf : IntervalIntegralExists f volume (a * c) (b * c) := by interval_integral_exists) :
+    c * intervalIntegral (fun x ↦ f (x * c)) a b volume hf.comp_mul_right =
+      ∫ x in a * c..b * c, f x :=
+  smul_integral_comp_mul_right f c hf
 
 @[simp]
-theorem mul_integral_comp_mul_left : (c * ∫ x in a..b, f (c * x)) = ∫ x in c * a..c * b, f x :=
-  smul_integral_comp_mul_left f c
+theorem mul_integral_comp_mul_left
+    (hf : IntervalIntegralExists f volume (c * a) (c * b) := by interval_integral_exists) :
+    c * intervalIntegral (fun x ↦ f (c * x)) a b volume hf.comp_mul_left =
+      ∫ x in c * a..c * b, f x :=
+  smul_integral_comp_mul_left f c hf
 
-theorem inv_mul_integral_comp_div {hc : IsUnit c} :
-    (c⁻¹ * ∫ x in a..b, f (x / c)) = ∫ x in a / c..b / c, f x :=
-  inv_smul_integral_comp_div f c
-
-@[simp]
-theorem mul_integral_comp_mul_add :
-    (c * ∫ x in a..b, f (c * x + d)) = ∫ x in c * a + d..c * b + d, f x :=
-  smul_integral_comp_mul_add f c d
-
-@[simp]
-theorem mul_integral_comp_add_mul :
-    (c * ∫ x in a..b, f (d + c * x)) = ∫ x in d + c * a..d + c * b, f x :=
-  smul_integral_comp_add_mul f c d
-
-theorem inv_mul_integral_comp_div_add {hc : IsUnit c} :
-    (c⁻¹ * ∫ x in a..b, f (x / c + d)) = ∫ x in a / c + d..b / c + d, f x :=
-  inv_smul_integral_comp_div_add f c d
-
-theorem inv_mul_integral_comp_add_div {hc : IsUnit c} :
-    (c⁻¹ * ∫ x in a..b, f (d + x / c)) = ∫ x in d + a / c..d + b / c, f x :=
-  inv_smul_integral_comp_add_div f c d
+theorem inv_mul_integral_comp_div {hc : IsUnit c}
+    (hf : IntervalIntegralExists f volume (a / c) (b / c) := by interval_integral_exists) :
+    c⁻¹ * intervalIntegral (fun x ↦ f (x / c)) a b volume
+      (hf.choose_spec.comp_div hc).intervalIntegralExists =
+        ∫ x in a / c..b / c, f x :=
+  inv_smul_integral_comp_div f c hf
 
 @[simp]
-theorem mul_integral_comp_mul_sub :
-    (c * ∫ x in a..b, f (c * x - d)) = ∫ x in c * a - d..c * b - d, f x :=
-  smul_integral_comp_mul_sub f c d
+theorem mul_integral_comp_mul_add
+    (hf : IntervalIntegralExists f volume (c * a + d) (c * b + d) := by interval_integral_exists) :
+    c * intervalIntegral (fun x ↦ f (c * x + d)) a b volume hf.comp_mul_add =
+      ∫ x in c * a + d..c * b + d, f x :=
+  smul_integral_comp_mul_add f c d hf
 
 @[simp]
-theorem mul_integral_comp_sub_mul :
-    (c * ∫ x in a..b, f (d - c * x)) = ∫ x in d - c * b..d - c * a, f x :=
-  smul_integral_comp_sub_mul f c d
+theorem mul_integral_comp_add_mul
+    (hf : IntervalIntegralExists f volume (d + c * a) (d + c * b) := by interval_integral_exists) :
+    c * intervalIntegral (fun x ↦ f (d + c * x)) a b volume hf.comp_add_mul =
+      ∫ x in d + c * a..d + c * b, f x :=
+  smul_integral_comp_add_mul f c d hf
 
-theorem inv_mul_integral_comp_div_sub {hc : IsUnit c} :
-    (c⁻¹ * ∫ x in a..b, f (x / c - d)) = ∫ x in a / c - d..b / c - d, f x :=
-  inv_smul_integral_comp_div_sub f c d
+theorem inv_mul_integral_comp_div_add {hc : IsUnit c}
+    (hf : IntervalIntegralExists f volume (a / c + d) (b / c + d) := by interval_integral_exists) :
+    c⁻¹ * intervalIntegral (fun x ↦ f (x / c + d)) a b volume
+      (hf.choose_spec.comp_div_add hc).intervalIntegralExists =
+        ∫ x in a / c + d..b / c + d, f x :=
+  inv_smul_integral_comp_div_add f c d hf
 
-theorem inv_mul_integral_comp_sub_div {hc : IsUnit c} :
-    (c⁻¹ * ∫ x in a..b, f (d - x / c)) = ∫ x in d - b / c..d - a / c, f x :=
-  inv_smul_integral_comp_sub_div f c d
+theorem inv_mul_integral_comp_add_div {hc : IsUnit c}
+    (hf : IntervalIntegralExists f volume (d + a / c) (d + b / c) := by interval_integral_exists) :
+    c⁻¹ * intervalIntegral (fun x ↦ f (d + x / c)) a b volume
+      (hf.choose_spec.comp_add_div hc).intervalIntegralExists =
+        ∫ x in d + a / c..d + b / c, f x :=
+  inv_smul_integral_comp_add_div f c d hf
+
+@[simp]
+theorem mul_integral_comp_mul_sub
+    (hf : IntervalIntegralExists f volume (c * a - d) (c * b - d) := by interval_integral_exists) :
+    c * intervalIntegral (fun x ↦ f (c * x - d)) a b volume hf.comp_mul_sub =
+      ∫ x in c * a - d..c * b - d, f x :=
+  smul_integral_comp_mul_sub f c d hf
+
+@[simp]
+theorem mul_integral_comp_sub_mul
+    (hf : IntervalIntegralExists f volume (d - c * b) (d - c * a) := by interval_integral_exists) :
+    c * intervalIntegral (fun x ↦ f (d - c * x)) a b volume hf.comp_sub_mul =
+      ∫ x in d - c * b..d - c * a, f x :=
+  smul_integral_comp_sub_mul f c d hf
+
+theorem inv_mul_integral_comp_div_sub {hc : IsUnit c}
+    (hf : IntervalIntegralExists f volume (a / c - d) (b / c - d) := by interval_integral_exists) :
+    c⁻¹ * intervalIntegral (fun x ↦ f (x / c - d)) a b volume
+      (hf.choose_spec.comp_div_sub hc).intervalIntegralExists =
+        ∫ x in a / c - d..b / c - d, f x :=
+  inv_smul_integral_comp_div_sub f c d hf
+
+theorem inv_mul_integral_comp_sub_div {hc : IsUnit c}
+    (hf : IntervalIntegralExists f volume (d - b / c) (d - a / c) := by interval_integral_exists) :
+    c⁻¹ * intervalIntegral (fun x ↦ f (d - x / c)) a b volume
+      (hf.choose_spec.comp_sub_div hc).intervalIntegralExists =
+        ∫ x in d - b / c..d - a / c, f x :=
+  inv_smul_integral_comp_sub_div f c d hf
 
 end
 
 end intervalIntegral
 
 open intervalIntegral
+open MeasureTheory (HasBochnerIntegral BochnerIntegralExists IntervalIntegralExists
+  HasIntervalIntegral volume ae_of_all)
 
 /-! ### Integrals of simple functions -/
 
@@ -119,8 +150,15 @@ theorem complex_add_one_ne_zero_of_exponent {r : ℂ}
     simp [hr] at h
   · exact h.1
 
+theorem intervalIntegralExists_cpow {r : ℂ}
+    (h : -1 < r.re ∨ r ≠ -1 ∧ (0 : ℝ) ∉ [[a, b]]) :
+    IntervalIntegralExists (fun x : ℝ ↦ (x : ℂ) ^ r) volume a b := by
+  rcases h with h | h
+  · exact (intervalIntegrable_cpow' h).intervalIntegralExists
+  · exact (intervalIntegrable_cpow (Or.inr h.2)).intervalIntegralExists
+
 theorem integral_cpow {r : ℂ} (h : -1 < r.re ∨ r ≠ -1 ∧ (0 : ℝ) ∉ [[a, b]]) :
-    (∫ x : ℝ in a..b, (x : ℂ) ^ r) =
+    intervalIntegral (fun x : ℝ ↦ (x : ℂ) ^ r) a b volume (intervalIntegralExists_cpow h) =
       Checked.div ((b : ℂ) ^ (r + 1) - (a : ℂ) ^ (r + 1)) (r + 1)
         (complex_add_one_ne_zero_of_exponent h).isUnit := by
   have hr : IsUnit (r + 1) := (complex_add_one_ne_zero_of_exponent h).isUnit
@@ -128,17 +166,17 @@ theorem integral_cpow {r : ℂ} (h : -1 < r.re ∨ r ≠ -1 ∧ (0 : ℝ) ∉ [[
   have hF (x : ℝ) (hx : x ≠ 0) : HasDerivAt F ((x : ℂ) ^ r) x :=
     hasDerivAt_ofReal_cpow_const' (r := r) (hr := hr) hx
   rw [_root_.sub_div]
-  change (∫ x : ℝ in a..b, (x : ℂ) ^ r) = F b - F a
+  change intervalIntegral (fun x : ℝ ↦ (x : ℂ) ^ r) a b volume _ = F b - F a
   by_cases hab : (0 : ℝ) ∉ [[a, b]]
   · exact integral_eq_sub_of_hasDerivAt (f := F) (fun x hx ↦ hF x (ne_of_mem_of_not_mem hx hab))
       (intervalIntegrable_cpow (r := r) <| Or.inr hab)
   replace h : -1 < r.re := by tauto
-  suffices ∀ c : ℝ, (∫ x : ℝ in 0..c, (x : ℂ) ^ r) = F c - F 0 by
-    rw [← integral_add_adjacent_intervals (@intervalIntegrable_cpow' a 0 r h)
-      (@intervalIntegrable_cpow' 0 b r h), integral_symm, this a, this b]
+  suffices ∀ c : ℝ, HasIntervalIntegral (fun x : ℝ ↦ (x : ℂ) ^ r) (F c - F 0) volume 0 c by
+    have he := (this a).symm.trans (this b)
+    rw [he.intervalIntegral_eq]
     abel
   intro c
-  apply integral_eq_sub_of_hasDeriv_right (f := F)
+  apply hasIntervalIntegral_of_hasDeriv_right (f := F)
   · simp only [F, div_eq_mul_inv₀]
     refine ((Complex.continuous_ofReal_cpow_const ?_).mul continuous_const).continuousOn
     rwa [Complex.add_re, Complex.one_re, ← neg_lt_iff_pos_add]
@@ -157,8 +195,15 @@ theorem real_add_one_ne_zero_of_exponent {r : ℝ}
   rw [Ne, add_eq_zero_iff_eq_neg]
   exact h.elim (·.ne') And.left
 
+theorem intervalIntegralExists_rpow {r : ℝ}
+    (h : -1 < r ∨ r ≠ -1 ∧ (0 : ℝ) ∉ [[a, b]]) :
+    IntervalIntegralExists (fun x : ℝ ↦ x ^ r) volume a b := by
+  rcases h with h | h
+  · exact (intervalIntegrable_rpow' h).intervalIntegralExists
+  · exact (intervalIntegrable_rpow (Or.inr h.2)).intervalIntegralExists
+
 theorem integral_rpow {r : ℝ} (h : -1 < r ∨ r ≠ -1 ∧ (0 : ℝ) ∉ [[a, b]]) :
-    (∫ x in a..b, x ^ r) =
+    intervalIntegral (fun x : ℝ ↦ x ^ r) a b volume (intervalIntegralExists_rpow h) =
       Checked.div (b ^ (r + 1) - a ^ (r + 1)) (r + 1)
         (real_add_one_ne_zero_of_exponent h).isUnit := by
   have hr := real_add_one_ne_zero_of_exponent h
@@ -166,24 +211,26 @@ theorem integral_rpow {r : ℝ} (h : -1 < r ∨ r ≠ -1 ∧ (0 : ℝ) ∉ [[a, 
     cases h
     · left; rwa [Complex.ofReal_re]
     · right; rwa [← Complex.ofReal_one, ← Complex.ofReal_neg, Ne, Complex.ofReal_inj]
-  have := integral_cpow h'
-  apply_fun Complex.re at this; convert! this
-  · simp_rw [intervalIntegral_eq_integral_uIoc, Complex.real_smul, Complex.re_ofReal_mul, rpow_def,
-      ← RCLike.re_eq_complex_re, smul_eq_mul]
-    rw [integral_re]
-    refine intervalIntegrable_iff.mp ?_
-    rcases h' with h' | h'
-    · exact intervalIntegrable_cpow' h'
-    · exact intervalIntegrable_cpow (Or.inr h'.2)
+  have hcp := (intervalIntegral_eq_iff_hasIntervalIntegral _).mp (integral_cpow h')
+  have he := hcp.continuousLinearMap Complex.reCLM
+  apply (intervalIntegral_eq_iff_hasIntervalIntegral _).mpr
+  convert! he using 1
   · have hInv : Checked.inv ((r + 1 : ℝ) : ℂ) (hr.isUnit.map Complex.ofRealHom) =
         ((Checked.inv (r + 1) hr.isUnit : ℝ) : ℂ) :=
       (Complex.ofReal_inv (r + 1) (hr := hr.isUnit)).symm
     simp only [(by push_cast; rfl : (r : ℂ) + 1 = ((r + 1 : ℝ) : ℂ)), div_eq_inv_mul₀,
-      hInv, Complex.re_ofReal_mul, Complex.sub_re, rpow_def]
+      hInv, Complex.re_ofReal_mul, Complex.sub_re, rpow_def, Complex.reCLM_apply]
 
 theorem integral_zpow {n : ℤ} (h : 0 ≤ n ∨ n ≠ -1 ∧ (0 : ℝ) ∉ [[a, b]]) :
     integralSubtype (fun x : [[a, b]] ↦ Checked.zpow x.val n fun hn ↦
-      (ne_of_mem_of_not_mem x.2 (h.resolve_left hn.not_ge).2).isUnit) =
+      (ne_of_mem_of_not_mem x.2 (h.resolve_left hn.not_ge).2).isUnit) (by
+        have h' : -1 < (n : ℝ) ∨ (n : ℝ) ≠ -1 ∧ (0 : ℝ) ∉ [[a, b]] := by
+          rcases h with h | h
+          · exact .inl (neg_one_lt_zero.trans_le (by exact_mod_cast h))
+          · exact .inr ⟨by exact_mod_cast h.1, h.2⟩
+        refine (intervalIntegralExists_rpow h').choose_spec.subtype.bochnerIntegralExists.congr ?_
+        exact ae_of_all _ fun x ↦ Real.rpow_intCast x.val n (h := fun hn ↦
+          ne_of_mem_of_not_mem x.2 (h.resolve_left hn.not_ge).2)) =
       Checked.div
         (Checked.zpow b (n + 1) (fun hn ↦ (ne_of_mem_of_not_mem Set.right_mem_uIcc
           (h.resolve_left (by omega)).2).isUnit) -
@@ -201,7 +248,9 @@ theorem integral_zpow {n : ℤ} (h : 0 ≤ n ∨ n ≠ -1 ∧ (0 : ℝ) ∉ [[a,
   have heq : (fun x : [[a, b]] ↦ Checked.zpow x.val n (h₀ x)) =
       (fun x ↦ x.val ^ (n : ℝ)) := funext fun x ↦
         (Real.rpow_intCast x.val n (h := fun hn ↦ (h₀ x hn).ne_zero)).symm
-  rw [heq, integral_subtype_eq_integral (fun z : ℝ ↦ z ^ (n : ℝ)), integral_rpow h']
+  simp only [heq]
+  rw [integral_subtype_eq_integral (fun z : ℝ ↦ z ^ (n : ℝ))
+    (intervalIntegralExists_rpow h'), integral_rpow h']
   have hcast : (n : ℝ) + 1 = ((n + 1 : ℤ) : ℝ) := by push_cast; rfl
   have ha (hn : n + 1 < 0) : a ≠ 0 := (h₀ ⟨a, Set.left_mem_uIcc⟩ (by omega)).ne_zero
   have hb (hn : n + 1 < 0) : b ≠ 0 := (h₀ ⟨b, Set.right_mem_uIcc⟩ (by omega)).ne_zero
@@ -216,27 +265,39 @@ theorem integral_pow : ∫ x in a..b, x ^ n = (b ^ (n + 1) - a ^ (n + 1)) / ((n 
 /-- Integral of `|x - a| ^ n` over `Ι a b`. This integral appears in the proof of the
 Picard-Lindelöf/Cauchy-Lipschitz theorem. -/
 theorem integral_pow_abs_sub_uIoc :
-    ∫ x in Ι a b, |x - a| ^ n = |b - a| ^ (n + 1) / ((n : ℝ) + 1) := by
+    MeasureTheory.integral (volume.restrict (Ι a b)) (fun x ↦ |x - a| ^ n)
+      ((Continuous.intervalIntegrable (by fun_prop) a b).intervalIntegralExists
+        |>.bochnerIntegralExists) = |b - a| ^ (n + 1) / ((n : ℝ) + 1) := by
+  have hi : IntervalIntegralExists (fun x : ℝ ↦ |x - a| ^ n) volume a b := by
+    interval_integral_exists
+  have hs := hi.bochnerIntegralExists
   rcases le_or_gt a b with hab | hab
   · calc
       ∫ x in Ι a b, |x - a| ^ n = ∫ x in a..b, |x - a| ^ n := by
-        rw [uIoc_of_le hab, ← integral_of_le hab]
+        rw [integral_of_le hab hi]
+        congr 2
+        exact uIoc_of_le hab
       _ = ∫ x in 0..(b - a), x ^ n := by
-        simp only [integral_comp_sub_right fun x => |x| ^ n, sub_self]
-        refine integral_congr fun x hx => congr_arg₂ Pow.pow (abs_of_nonneg <| ?_) rfl
+        rw [integral_comp_sub_right (a := a) (b := b) (fun x ↦ |x| ^ n) a, sub_self]
+        apply integral_congr
+        refine fun x hx => congr_arg₂ Pow.pow (abs_of_nonneg <| ?_) rfl
         rw [uIcc_of_le (sub_nonneg.2 hab)] at hx
         exact hx.1
       _ = |b - a| ^ (n + 1) / ((n : ℝ) + 1) := by simp [abs_of_nonneg (sub_nonneg.2 hab)]
   · calc
       ∫ x in Ι a b, |x - a| ^ n = ∫ x in b..a, |x - a| ^ n := by
-        rw [uIoc_of_ge hab.le, ← integral_of_le hab.le]
+        rw [integral_of_le hab.le hi.symm]
+        congr 2
+        exact uIoc_of_ge hab.le
       _ = ∫ x in b - a..0, (-x) ^ n := by
-        simp only [integral_comp_sub_right fun x => |x| ^ n, sub_self]
-        refine integral_congr fun x hx => congr_arg₂ Pow.pow (abs_of_nonpos <| ?_) rfl
+        rw [integral_comp_sub_right (a := b) (b := a) (fun x ↦ |x| ^ n) a, sub_self]
+        apply integral_congr
+        refine fun x hx => congr_arg₂ Pow.pow (abs_of_nonpos <| ?_) rfl
         rw [uIcc_of_le (sub_nonpos.2 hab.le)] at hx
         exact hx.2
       _ = |b - a| ^ (n + 1) / ((n : ℝ) + 1) := by
-        simp [integral_comp_neg fun x => x ^ n, abs_of_neg (sub_neg.2 hab)]
+        rw [integral_comp_neg (a := b - a) (b := 0) (fun x ↦ x ^ n)]
+        simp [abs_of_neg (sub_neg.2 hab)]
 
 @[simp]
 theorem integral_id : ∫ x in a..b, x = (b ^ 2 - a ^ 2) / 2 := by
@@ -249,9 +310,16 @@ theorem integral_one : (∫ _ in a..b, (1 : ℝ)) = b - a := by
 
 theorem integral_const_on_unit_interval : ∫ _ in a..a + 1, b = b := by simp
 
+theorem integralSubtype_inv_exists (h : (0 : ℝ) ∉ [[a, b]]) :
+    BochnerIntegralExists (fun x : [[a, b]] ↦
+      Checked.inv x.val (ne_of_mem_of_not_mem x.2 h).isUnit) (volume.comap Subtype.val) :=
+  (integrable_subtype_uIcc (continuous_subtype_val.fun_inv₀
+    (h0 := fun x ↦ (ne_of_mem_of_not_mem x.2 h).isUnit))).bochnerIntegralExists
+
 @[simp]
 theorem integral_inv (h : (0 : ℝ) ∉ [[a, b]]) :
-    integralSubtype (fun x : [[a, b]] ↦ Checked.inv x.val (ne_of_mem_of_not_mem x.2 h).isUnit) =
+    integralSubtype (fun x : [[a, b]] ↦ Checked.inv x.val (ne_of_mem_of_not_mem x.2 h).isUnit)
+      (integralSubtype_inv_exists h) =
       log (Checked.div b a (ne_of_mem_of_not_mem Set.left_mem_uIcc h).isUnit) := by
   have h' (x : [[a, b]]) : IsUnit x.val := (ne_of_mem_of_not_mem x.2 h).isUnit
   have hd (x : [[a, b]]) :
@@ -270,32 +338,40 @@ theorem integral_inv (h : (0 : ℝ) ∉ [[a, b]]) :
 @[simp]
 theorem integral_inv_of_pos (ha : 0 < a) (hb : 0 < b) :
     integralSubtype (fun x : [[a, b]] ↦
-      Checked.inv x.val (ne_of_mem_of_not_mem x.2 (notMem_uIcc_of_lt ha hb)).isUnit) =
+      Checked.inv x.val (ne_of_mem_of_not_mem x.2 (notMem_uIcc_of_lt ha hb)).isUnit)
+      (integralSubtype_inv_exists (notMem_uIcc_of_lt ha hb)) =
       log (Checked.div b a ha.ne'.isUnit) :=
   integral_inv <| notMem_uIcc_of_lt ha hb
 
 @[simp]
 theorem integral_inv_of_neg (ha : a < 0) (hb : b < 0) :
     integralSubtype (fun x : [[a, b]] ↦
-      Checked.inv x.val (ne_of_mem_of_not_mem x.2 (notMem_uIcc_of_gt ha hb)).isUnit) =
+      Checked.inv x.val (ne_of_mem_of_not_mem x.2 (notMem_uIcc_of_gt ha hb)).isUnit)
+      (integralSubtype_inv_exists (notMem_uIcc_of_gt ha hb)) =
       log (Checked.div b a ha.ne.isUnit) :=
   integral_inv <| notMem_uIcc_of_gt ha hb
 
 theorem integral_one_div (h : (0 : ℝ) ∉ [[a, b]]) :
     integralSubtype (fun x : [[a, b]] ↦
-      Checked.div 1 x.val (ne_of_mem_of_not_mem x.2 h).isUnit) =
+      Checked.div 1 x.val (ne_of_mem_of_not_mem x.2 h).isUnit) (by
+      simp only [one_div₀]
+      exact integralSubtype_inv_exists h) =
       log (Checked.div b a (ne_of_mem_of_not_mem Set.left_mem_uIcc h).isUnit) := by
   simp only [one_div₀, integral_inv h]
 
 theorem integral_one_div_of_pos (ha : 0 < a) (hb : 0 < b) :
     integralSubtype (fun x : [[a, b]] ↦
-      Checked.div 1 x.val (ne_of_mem_of_not_mem x.2 (notMem_uIcc_of_lt ha hb)).isUnit) =
+      Checked.div 1 x.val (ne_of_mem_of_not_mem x.2 (notMem_uIcc_of_lt ha hb)).isUnit) (by
+      simp only [one_div₀]
+      exact integralSubtype_inv_exists (notMem_uIcc_of_lt ha hb)) =
       log (Checked.div b a ha.ne'.isUnit) := by
   simp only [one_div₀, integral_inv_of_pos ha hb]
 
 theorem integral_one_div_of_neg (ha : a < 0) (hb : b < 0) :
     integralSubtype (fun x : [[a, b]] ↦
-      Checked.div 1 x.val (ne_of_mem_of_not_mem x.2 (notMem_uIcc_of_gt ha hb)).isUnit) =
+      Checked.div 1 x.val (ne_of_mem_of_not_mem x.2 (notMem_uIcc_of_gt ha hb)).isUnit) (by
+      simp only [one_div₀]
+      exact integralSubtype_inv_exists (notMem_uIcc_of_gt ha hb)) =
       log (Checked.div b a ha.ne.isUnit) := by
   simp only [one_div₀, integral_inv_of_neg ha hb]
 
@@ -342,7 +418,9 @@ lemma integral_exp_mul_I_eq_sinc (r : ℝ) :
   field_simp
 
 /-- Helper lemma for `integral_log`: case where `a = 0` and `b` is positive. -/
-lemma integral_log_from_zero_of_pos (ht : 0 < b) : ∫ s in 0..b, log s = b * log b - b := by
+lemma integral_log_from_zero_of_pos (ht : 0 < b) :
+    intervalIntegral log 0 b volume intervalIntegrable_log'.intervalIntegralExists =
+      b * log b - b := by
   -- Compute the integral by giving a primitive and considering it limit as x approaches 0 from the
   -- right. The following lines were suggested by Gareth Ma on Zulip.
   rw [integral_eq_sub_of_hasDerivAt_of_tendsto (f := fun x ↦ x * log x - x)
@@ -356,22 +434,28 @@ lemma integral_log_from_zero_of_pos (ht : 0 < b) : ∫ s in 0..b, log s = b * lo
   · exact tendsto_nhdsWithin_of_tendsto_nhds (ContinuousAt.tendsto (by fun_prop))
 
 /-- Helper lemma for `integral_log`: case where `a = 0`. -/
-lemma integral_log_from_zero {b : ℝ} : ∫ s in 0..b, log s = b * log b - b := by
+lemma integral_log_from_zero {b : ℝ} :
+    intervalIntegral log 0 b volume intervalIntegrable_log'.intervalIntegralExists =
+      b * log b - b := by
   rcases lt_trichotomy b 0 with h | h | h
   · -- If t is negative, use that log is an even function to reduce to the positive case.
-    conv => arg 1; arg 1; intro t; rw [← log_neg_eq_log]
-    rw [intervalIntegral.integral_comp_neg, intervalIntegral.integral_symm, neg_zero,
+    have he := intervalIntegral.integral_comp_neg (a := 0) (b := b) log
+      intervalIntegrable_log'.intervalIntegralExists
+    simp only [log_neg_eq_log, neg_zero] at he
+    rw [he, intervalIntegral.integral_symm 0 (-b) intervalIntegrable_log'.intervalIntegralExists,
       integral_log_from_zero_of_pos (Left.neg_pos_iff.mpr h), log_neg_eq_log]
     ring
   · simp [h]
   · exact integral_log_from_zero_of_pos h
 
 @[simp]
-theorem integral_log : ∫ s in a..b, log s = b * log b - a * log a - b + a := by
-  rw [← intervalIntegral.integral_add_adjacent_intervals (b := 0)]
-  · rw [intervalIntegral.integral_symm, integral_log_from_zero, integral_log_from_zero]
-    ring
-  all_goals exact intervalIntegrable_log'
+theorem integral_log :
+    intervalIntegral log a b volume intervalIntegrable_log'.intervalIntegralExists =
+      b * log b - a * log a - b + a := by
+  have hi (a b : ℝ) := (@intervalIntegrable_log' a b).intervalIntegralExists
+  rw [← intervalIntegral.integral_add_adjacent_intervals (hi a 0) (hi 0 b),
+    intervalIntegral.integral_symm 0 a (hi 0 a), integral_log_from_zero, integral_log_from_zero]
+  ring
 
 @[simp]
 theorem integral_sin : ∫ x in a..b, sin x = cos a - cos b := by
@@ -404,12 +488,17 @@ theorem integral_cos_sq_sub_sin_sq :
       continuousOn_cos.intervalIntegrable continuousOn_sin.neg.intervalIntegrable
 
 theorem integral_one_div_one_add_sq :
-    (∫ x : ℝ in a..b, 1 / (1 + x ^ 2)) = arctan b - arctan a :=
+    intervalIntegral (fun x : ℝ ↦ 1 / (1 + x ^ 2)) a b volume
+      intervalIntegrable_one_div_one_add_sq.intervalIntegralExists = arctan b - arctan a :=
   integral_eq_sub_of_hasDerivAt (fun x _ ↦ hasDerivAt_arctan x)
     intervalIntegrable_one_div_one_add_sq
 
 @[simp]
-theorem integral_inv_one_add_sq : (∫ x : ℝ in a..b, (1 + x ^ 2)⁻¹) = arctan b - arctan a := by
+theorem integral_inv_one_add_sq :
+    intervalIntegral (fun x : ℝ ↦ (1 + x ^ 2)⁻¹) a b volume (by
+      simp only [← one_div₀]
+      exact intervalIntegrable_one_div_one_add_sq.intervalIntegralExists) =
+    arctan b - arctan a := by
   simp only [← one_div₀, integral_one_div_one_add_sq]
 
 @[simp]
@@ -433,7 +522,8 @@ theorem integral_div_sq_add_sq {c : ℝ} (hc : c ≠ 0) :
     ∫ x : ℝ in a..b, c / (c ^ 2 + x ^ 2) = arctan (b / c) - arctan (a / c) := calc
   _ = ∫ x : ℝ in a..b, c * (c ^ 2 + x ^ 2)⁻¹ := by ring_nf
   _ = _ := by
-    rw [integral_const_mul, integral_inv_sq_add_sq hc, ← mul_assoc, mul_inv_cancel₀, one_mul]
+    rw [integral_const_mul c (fun x : ℝ ↦ (c ^ 2 + x ^ 2)⁻¹) (a := a) (b := b) (μ := volume),
+      integral_inv_sq_add_sq hc, ← mul_assoc, mul_inv_cancel₀, one_mul]
 
 theorem integral_id_div_sq_add_sq {c : ℝ} (hc : c ≠ 0) :
     ∫ x : ℝ in a..b, x / (c ^ 2 + x ^ 2) = (log (c ^ 2 + b ^ 2) - log (c ^ 2 + a ^ 2)) / 2 := by
@@ -454,7 +544,16 @@ theorem integral_inv_div_log (ha : 1 < a) (hb : 1 < b) :
     integralSubtype (fun t : [[a, b]] ↦
       Checked.div
         (Checked.inv t.val (zero_lt_one.trans_le ((lt_min ha hb).le.trans t.2.1)).ne'.isUnit)
-        (log t.val) (log_pos ((lt_min ha hb).trans_le t.2.1)).ne'.isUnit) =
+        (log t.val) (log_pos ((lt_min ha hb).trans_le t.2.1)).ne'.isUnit) (by
+        have ht (x : [[a, b]]) : 1 < x.val := (lt_min ha hb).trans_le x.2.1
+        have hu (x : [[a, b]]) : IsUnit x.val :=
+          (zero_lt_one.trans (ht x)).ne'.isUnit
+        have hl (x : [[a, b]]) : IsUnit (log x.val) := (log_pos (ht x)).ne'.isUnit
+        have hlog : Continuous (fun x : [[a, b]] ↦ log x.val) :=
+          continuous_iff_continuousAt.mpr fun x ↦
+            (continuousAt_log (hu x).ne_zero).comp continuousAt_subtype_val
+        exact (integrable_subtype_uIcc ((continuous_subtype_val.fun_inv₀ (h0 := hu)).div₀
+          hlog (h₀ := hl))).bochnerIntegralExists) =
       log (log b) - log (log a) := by
   have ht (t : [[a, b]]) : 1 < t.val := (lt_min ha hb).trans_le t.2.1
   have h₀ (t : [[a, b]]) : IsUnit t.val := (zero_lt_one.trans (ht t)).ne'.isUnit
@@ -482,7 +581,16 @@ theorem integral_inv_div_log_sq (ha : 1 < a) (hb : 1 < b) :
     integralSubtype (fun t : [[a, b]] ↦
       Checked.div
         (Checked.inv t.val (zero_lt_one.trans_le ((lt_min ha hb).le.trans t.2.1)).ne'.isUnit)
-        (log t.val ^ 2) ((log_pos ((lt_min ha hb).trans_le t.2.1)).ne'.isUnit.pow 2)) =
+        (log t.val ^ 2) ((log_pos ((lt_min ha hb).trans_le t.2.1)).ne'.isUnit.pow 2)) (by
+        have ht (x : [[a, b]]) : 1 < x.val := (lt_min ha hb).trans_le x.2.1
+        have hu (x : [[a, b]]) : IsUnit x.val :=
+          (zero_lt_one.trans (ht x)).ne'.isUnit
+        have hl (x : [[a, b]]) : IsUnit (log x.val) := (log_pos (ht x)).ne'.isUnit
+        have hlog : Continuous (fun x : [[a, b]] ↦ log x.val) :=
+          continuous_iff_continuousAt.mpr fun x ↦
+            (continuousAt_log (hu x).ne_zero).comp continuousAt_subtype_val
+        exact (integrable_subtype_uIcc ((continuous_subtype_val.fun_inv₀ (h0 := hu)).div₀
+          (hlog.pow 2) (h₀ := fun x ↦ (hl x).pow 2))).bochnerIntegralExists) =
       Checked.inv (log a) (log_pos ha).ne'.isUnit -
         Checked.inv (log b) (log_pos hb).ne'.isUnit := by
   have ht (t : [[a, b]]) : 1 < t.val := (lt_min ha hb).trans_le t.2.1
@@ -517,7 +625,13 @@ section RpowCpow
 open Complex
 
 theorem integral_mul_cpow_one_add_sq {t : ℂ} (ht : t ≠ -1) :
-    (∫ x : ℝ in a..b, (x : ℂ) * ((1 : ℂ) + ↑x ^ 2) ^ t) =
+    intervalIntegral (fun x : ℝ ↦ (x : ℂ) * ((1 : ℂ) + ↑x ^ 2) ^ t) a b volume (by
+      apply IntervalIntegrable.intervalIntegralExists
+      apply Continuous.intervalIntegrable
+      refine continuous_ofReal.mul (Continuous.cpow (by fun_prop) continuous_const ?_)
+      intro x
+      rw [← ofReal_pow, ← ofReal_one, ← ofReal_add]
+      exact ofReal_mem_slitPlane.2 (add_pos_of_pos_of_nonneg one_pos (sq_nonneg x))) =
       let hu := (mul_ne_zero (by norm_num : (2 : ℂ) ≠ 0) (mt add_eq_zero_iff_eq_neg.mp ht)).isUnit
       Checked.div (((1 : ℂ) + (b : ℂ) ^ 2) ^ (t + 1)) (2 * (t + 1)) hu -
         Checked.div (((1 : ℂ) + (a : ℂ) ^ 2) ^ (t + 1)) (2 * (t + 1)) hu := by
@@ -542,7 +656,11 @@ theorem integral_mul_cpow_one_add_sq {t : ℂ} (ht : t ≠ -1) :
     exact hslit
 
 theorem integral_mul_rpow_one_add_sq {t : ℝ} (ht : t ≠ -1) :
-    (∫ x : ℝ in a..b, x * (↑1 + x ^ 2) ^ t) =
+    intervalIntegral (fun x : ℝ ↦ x * (↑1 + x ^ 2) ^ t) a b volume (by
+      apply IntervalIntegrable.intervalIntegralExists
+      apply Continuous.intervalIntegrable
+      exact continuous_id.mul ((continuous_const.add (continuous_id.pow 2)).rpow_const
+        (fun x ↦ Or.inl (show (1 : ℝ) + x ^ 2 ≠ 0 by positivity)))) =
       let hu := (mul_ne_zero (by norm_num : (2 : ℝ) ≠ 0) (mt add_eq_zero_iff_eq_neg.mp ht)).isUnit
       Checked.div ((1 + b ^ 2) ^ (t + 1)) (2 * (t + 1)) hu -
         Checked.div ((1 + a ^ 2) ^ (t + 1)) (2 * (t + 1)) hu := by
@@ -553,7 +671,12 @@ theorem integral_mul_rpow_one_add_sq {t : ℝ} (ht : t ≠ -1) :
     exact add_nonneg zero_le_one (sq_nonneg x)
   apply ofReal_injective
   convert! integral_mul_cpow_one_add_sq (_ : (t : ℂ) ≠ -1)
-  · rw [← intervalIntegral.integral_ofReal]
+  · have hi : IntervalIntegralExists (fun x : ℝ ↦ x * (1 + x ^ 2) ^ t) volume a b := by
+      apply IntervalIntegrable.intervalIntegralExists
+      apply Continuous.intervalIntegrable
+      exact continuous_id.mul ((continuous_const.add (continuous_id.pow 2)).rpow_const
+        (fun x ↦ Or.inl (show (1 : ℝ) + x ^ 2 ≠ 0 by positivity)))
+    rw [← intervalIntegral.integral_ofReal hi]
     congr with x : 1
     rw [ofReal_mul, this x t]
   · simp_rw [ofReal_sub, ofReal_div, this a (t + 1), this b (t + 1)]
@@ -572,22 +695,28 @@ theorem integral_sin_pow_aux :
       (sin a ^ (n + 1) * cos a - sin b ^ (n + 1) * cos b + (↑n + 1) * ∫ x in a..b, sin x ^ n) -
         (↑n + 1) * ∫ x in a..b, sin x ^ (n + 2) := by
   let C := sin a ^ (n + 1) * cos a - sin b ^ (n + 1) * cos b
-  have h : ∀ α β γ : ℝ, β * α * γ * α = β * (α * α * γ) := fun α β γ => by ring
   have hu : ∀ x ∈ [[a, b]],
       HasDerivAt (fun y => sin y ^ (n + 1)) ((n + 1 : ℕ) * cos x * sin x ^ n) x :=
     fun x _ => by simpa only [mul_right_comm] using! (hasDerivAt_sin x).pow (n + 1)
   have hv : ∀ x ∈ [[a, b]], HasDerivAt (-cos) (sin x) x := fun x _ => by
     simpa only [neg_neg] using! (hasDerivAt_cos x).neg
-  have H := integral_mul_deriv_eq_deriv_mul hu hv ?_ ?_
+  have H := integral_mul_deriv_eq_deriv_mul hu hv ?_ ?_ (by interval_integral_exists)
   · calc
       (∫ x in a..b, sin x ^ (n + 2)) = ∫ x in a..b, sin x ^ (n + 1) * sin x := by
         simp only [_root_.pow_succ]
-      _ = C + (↑n + 1) * ∫ x in a..b, cos x ^ 2 * sin x ^ n := by simp [H, h, sq]; ring
+      _ = C + (↑n + 1) * ∫ x in a..b, cos x ^ 2 * sin x ^ n := by
+        have hEq : (fun x ↦ ((n + 1 : ℕ) : ℝ) * cos x * sin x ^ n * -cos x) =
+            (fun x ↦ -((n : ℝ) + 1) * (cos x ^ 2 * sin x ^ n)) := by
+          ext x
+          simp only [Nat.cast_add, Nat.cast_one]
+          ring
+        simp only [H, hEq, integral_const_mul (-((n : ℝ) + 1))
+          (fun x ↦ cos x ^ 2 * sin x ^ n) (a := a) (b := b) (μ := volume), Pi.neg_apply, C]
+        ring
       _ = C + (↑n + 1) * ∫ x in a..b, sin x ^ n - sin x ^ (n + 2) := by
         simp [cos_sq', sub_mul, ← pow_add, add_comm]
       _ = (C + (↑n + 1) * ∫ x in a..b, sin x ^ n) - (↑n + 1) * ∫ x in a..b, sin x ^ (n + 2) := by
-        rw [integral_sub, mul_sub, add_sub_assoc] <;>
-          apply Continuous.intervalIntegrable <;> fun_prop
+        rw [integral_sub, mul_sub, add_sub_assoc]
   all_goals apply Continuous.intervalIntegrable; fun_prop
 
 /-- The reduction formula for the integral of `sin x ^ n` for any natural `n ≥ 2`. -/
@@ -609,7 +738,8 @@ theorem integral_sin_pow_odd :
   induction n with
   | zero => norm_num
   | succ k ih =>
-    rw [prod_range_succ_comm, mul_left_comm, ← ih, mul_succ, integral_sin_pow]
+    rw [prod_range_succ_comm, mul_left_comm, ← ih]
+    simp only [mul_succ, integral_sin_pow]
     norm_cast
     field_simp
     simp
@@ -620,7 +750,8 @@ theorem integral_sin_pow_even :
   induction n with
   | zero => simp
   | succ k ih =>
-    rw [prod_range_succ_comm, mul_left_comm, ← ih, mul_succ, integral_sin_pow]
+    rw [prod_range_succ_comm, mul_left_comm, ← ih]
+    simp only [mul_succ, integral_sin_pow]
     norm_cast
     field_simp
     simp
@@ -647,22 +778,28 @@ theorem integral_cos_pow_aux :
       (cos b ^ (n + 1) * sin b - cos a ^ (n + 1) * sin a + (n + 1) * ∫ x in a..b, cos x ^ n) -
         (n + 1) * ∫ x in a..b, cos x ^ (n + 2) := by
   let C := cos b ^ (n + 1) * sin b - cos a ^ (n + 1) * sin a
-  have h : ∀ α β γ : ℝ, β * α * γ * α = β * (α * α * γ) := fun α β γ => by ring
   have hu : ∀ x ∈ [[a, b]],
       HasDerivAt (fun y => cos y ^ (n + 1)) (-(n + 1 : ℕ) * sin x * cos x ^ n) x :=
     fun x _ => by
       simpa only [mul_right_comm, neg_mul, mul_neg] using! (hasDerivAt_cos x).pow (n + 1)
   have hv : ∀ x ∈ [[a, b]], HasDerivAt sin (cos x) x := fun x _ => hasDerivAt_sin x
-  have H := integral_mul_deriv_eq_deriv_mul hu hv ?_ ?_
+  have H := integral_mul_deriv_eq_deriv_mul hu hv ?_ ?_ (by interval_integral_exists)
   · calc
       (∫ x in a..b, cos x ^ (n + 2)) = ∫ x in a..b, cos x ^ (n + 1) * cos x := by
         simp only [_root_.pow_succ]
-      _ = C + (n + 1) * ∫ x in a..b, sin x ^ 2 * cos x ^ n := by simp [C, H, h, sq, -neg_add_rev]
+      _ = C + (n + 1) * ∫ x in a..b, sin x ^ 2 * cos x ^ n := by
+        have hEq : (fun x ↦ -((n + 1 : ℕ) : ℝ) * sin x * cos x ^ n * sin x) =
+            (fun x ↦ -((n : ℝ) + 1) * (sin x ^ 2 * cos x ^ n)) := by
+          ext x
+          simp only [Nat.cast_add, Nat.cast_one]
+          ring
+        simp only [H, hEq, integral_const_mul (-((n : ℝ) + 1))
+          (fun x ↦ sin x ^ 2 * cos x ^ n) (a := a) (b := b) (μ := volume), C]
+        ring
       _ = C + (n + 1) * ∫ x in a..b, cos x ^ n - cos x ^ (n + 2) := by
         simp [sin_sq, sub_mul, ← pow_add, add_comm]
       _ = (C + (n + 1) * ∫ x in a..b, cos x ^ n) - (n + 1) * ∫ x in a..b, cos x ^ (n + 2) := by
-        rw [integral_sub, mul_sub, add_sub_assoc] <;>
-          apply Continuous.intervalIntegrable <;> fun_prop
+        rw [integral_sub, mul_sub, add_sub_assoc]
   all_goals apply Continuous.intervalIntegrable; fun_prop
 
 /-- The reduction formula for the integral of `cos x ^ n` for any natural `n ≥ 2`. -/
@@ -710,7 +847,11 @@ theorem integral_sin_sq_mul_cos :
 theorem integral_cos_pow_three :
     ∫ x in a..b, cos x ^ 3 = sin b - sin a - (sin b ^ 3 - sin a ^ 3) / 3 := by
   have := @integral_sin_pow_mul_cos_pow_odd a b 0 1
-  norm_num at this; exact this
+  have hi : IntervalIntegralExists (fun u : ℝ ↦ u ^ 2) volume (sin a) (sin b) := by
+    interval_integral_exists
+  have he := integral_sub (f := fun _ ↦ (1 : ℝ)) (by interval_integral_exists) hi
+  norm_num [he] at this
+  exact this
 
 /-- Simplification of the integral of `sin x ^ m * cos x ^ n`, case `m` is odd. -/
 theorem integral_sin_pow_odd_mul_cos_pow (m n : ℕ) :
@@ -720,10 +861,14 @@ theorem integral_sin_pow_odd_mul_cos_pow (m n : ℕ) :
     (∫ x in a..b, sin x ^ (2 * m + 1) * cos x ^ n) =
         -∫ x in b..a, sin x ^ (2 * m + 1) * cos x ^ n := by rw [integral_symm]
     _ = ∫ x in b..a, (↑1 - cos x ^ 2) ^ m * -sin x * cos x ^ n := by
-      simp only [_root_.pow_succ, pow_mul, _root_.pow_zero, one_mul, mul_neg, neg_mul,
-        integral_neg, neg_inj]
-      congr! 5
-      rw [← sq, ← sq, sin_sq]
+      have hi : IntervalIntegralExists
+          (fun x ↦ (1 - cos x ^ 2) ^ m * sin x * cos x ^ n) volume b a := by
+        interval_integral_exists
+      simp only [mul_neg, neg_mul, integral_neg hi, neg_inj]
+      apply integral_congr
+      intro x _
+      dsimp
+      rw [_root_.pow_succ, pow_mul, sin_sq]
     _ = ∫ x in b..a, cos x ^ n * (↑1 - cos x ^ 2) ^ m * -sin x := by congr; ext; ring
     _ = ∫ u in cos b..cos a, u ^ n * (↑1 - u ^ 2) ^ m :=
       integral_comp_mul_deriv (fun x _ => hasDerivAt_cos x) continuousOn_sin.neg hc
@@ -743,7 +888,11 @@ theorem integral_sin_mul_cos_sq :
 theorem integral_sin_pow_three :
     ∫ x in a..b, sin x ^ 3 = cos a - cos b - (cos a ^ 3 - cos b ^ 3) / 3 := by
   have := @integral_sin_pow_odd_mul_cos_pow a b 1 0
-  norm_num at this; exact this
+  have hi : IntervalIntegralExists (fun u : ℝ ↦ u ^ 2) volume (cos b) (cos a) := by
+    interval_integral_exists
+  have he := integral_sub (f := fun _ ↦ (1 : ℝ)) (by interval_integral_exists) hi
+  norm_num [he] at this
+  exact this
 
 /-- Simplification of the integral of `sin x ^ m * cos x ^ n`, case `m` and `n` are both even. -/
 theorem integral_sin_pow_even_mul_cos_pow_even (m n : ℕ) :
@@ -763,7 +912,14 @@ theorem integral_sin_sq_mul_cos_sq :
   have h2 : Continuous fun x => cos (2 * x) ^ 2 := by fun_prop
   have h3 : ∀ x, cos x * sin x = sin (2 * x) / 2 := by intro; rw [sin_two_mul]; ring
   have h4 : ∀ d : ℝ, 2 * (2 * d) = 4 * d := fun d => by ring
-  simp [h1, h2.intervalIntegrable, integral_comp_mul_left fun x => cos x ^ 2, h3, h4]
+  have hi := (h2.intervalIntegrable (μ := volume) a b).intervalIntegralExists
+  have he := integral_sub (f := fun _ ↦ (1 : ℝ)) (by interval_integral_exists) hi
+  have hc := integral_comp_mul_left (a := a) (b := b)
+    (fun x ↦ cos x ^ 2) (c := 2) (hc := two_ne_zero) (by interval_integral_exists)
+  have hd := integral_div 4 (fun x ↦ 1 - cos (2 * x) ^ 2)
+    (hr := (by norm_num : (4 : ℝ) ≠ 0).isUnit)
+    (hf := (show IntervalIntegralExists _ volume a b from by interval_integral_exists))
+  simp only [_root_.pow_one, h1, hd, he, integral_one, hc, smul_eq_mul, integral_cos_sq, h3, h4]
   ring
 
 /-! ### Integral of miscellaneous functions -/

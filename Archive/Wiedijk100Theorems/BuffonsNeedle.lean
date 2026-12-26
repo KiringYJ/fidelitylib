@@ -186,46 +186,14 @@ lemma integrable_needleCrossesIndicator :
       Real.volume_Icc, neg_div₀ (2 : ℝ), sub_neg_eq_add, add_halves, sub_zero,
       ← ENNReal.ofReal_mul hd.le, ENNReal.ofReal_lt_top]
 
-include hd hB hBₘ in
-/--
-This is a common step in both the short and the long case to simplify the expectation of the
-needle crossing a line to a double integral.
-```lean
-∫ (θ : ℝ) in Set.Icc 0 π,
-  ∫ (x : ℝ) in Set.Icc (-d / 2) (d / 2) ∩ Set.Icc (-θ.sin * l / 2) (θ.sin * l / 2), 1
-```
-The domain of the inner integral is simpler in the short case, where the intersection is
-equal to `Set.Icc (-θ.sin * l / 2) (θ.sin * l / 2)` by `short_needle_inter_eq`.
--/
-lemma buffon_integral :
-    𝔼[N l B] = (d * π)⁻¹ *
-      ∫ (θ : ℝ) in Set.Icc 0 π,
-      ∫ (_ : ℝ) in Set.Icc (-d / 2) (d / 2) ∩ Set.Icc (-θ.sin * l / 2) (θ.sin * l / 2), 1 := by
-  simp_rw [N, Function.comp_apply]
-  rw [← MeasureTheory.integral_map hBₘ.aemeasurable
-      (stronglyMeasurable_needleCrossesIndicator l).aestronglyMeasurable,
-    hB.map_eq, ProbabilityTheory.cond, MeasureTheory.integral_smul_measure, volume_needleSpace d hd,
-    ← ENNReal.ofReal_inv_of_pos (mul_pos hd Real.pi_pos),
-    ENNReal.toReal_ofReal (inv_nonneg.mpr (mul_nonneg hd.le Real.pi_pos.le)), smul_eq_mul]
-  refine mul_eq_mul_left_iff.mpr (Or.inl ?_)
-  have : MeasureTheory.IntegrableOn (needleCrossesIndicator l)
-      (Set.Icc (-d / 2) (d / 2) ×ˢ Set.Icc 0 π) := by
-    have h_int := integrable_needleCrossesIndicator d l hd
-    rw [Measure.prod_eq_productBySections
-      (Measure.restrict ℙ (Set.Icc (-d / 2) (d / 2)))
-      (Measure.restrict ℙ (Set.Icc 0 π))] at h_int
-    simpa only [MeasureTheory.IntegrableOn, Measure.volume_eq_productBySections,
-      ← Measure.productBySections_restrict] using h_int
-  rw [Measure.volume_eq_productBySections] at this
-  rw [Measure.volume_eq_productBySections, MeasureTheory.setIntegral_prod _ this,
-    MeasureTheory.integral_integral_swap ?integrable]
-  case integrable =>
-    have h_int := integrable_needleCrossesIndicator d l hd
-    rw [Measure.prod_eq_productBySections
-      (Measure.restrict ℙ (Set.Icc (-d / 2) (d / 2)))
-      (Measure.restrict ℙ (Set.Icc 0 π))] at h_int
-    simpa only [Function.uncurry_def, Prod.mk.eta] using h_int
-  simp only [needleCrossesIndicator, needleProjX]
+/-- Length of the set of horizontal positions giving a crossing at the prescribed angle. -/
+noncomputable def crossingLength (θ : ℝ) :=
+  Measure.real ℙ (Set.Icc (-d / 2) (d / 2) ∩ Set.Icc (-θ.sin * l / 2) (θ.sin * l / 2))
+
+open MeasureTheory in
+lemma hasBochnerIntegral_crossingLength (θ : ℝ) :
+    HasBochnerIntegral (fun x ↦ needleCrossesIndicator l (x, θ)) (crossingLength d l θ)
+      (Measure.restrict ℙ (Set.Icc (-d / 2) (d / 2))) := by
   have indicator_eq (x θ : ℝ) :
       Set.indicator (Set.Icc (x - θ.sin * l / 2) (x + θ.sin * l / 2)) 1 0 =
       Set.indicator (Set.Icc (-θ.sin * l / 2) (θ.sin * l / 2)) (1 : ℝ → ℝ) x := by
@@ -237,19 +205,53 @@ lemma buffon_integral :
     by_cases h : x ≤ Real.sin θ * l / 2 ∧ 0 ≤ x + Real.sin θ * l / 2
     · rw [ite_eq_left h, ite_eq_left (this.mp h)]
     · rw [ite_eq_right h, ite_eq_right (this.not.mp h)]
-  simp_rw [indicator_eq, MeasureTheory.setIntegral_indicator measurableSet_Icc, Pi.one_apply]
+  have hfin : ℙ (Set.Icc (-d / 2) (d / 2) ∩ Set.Icc (-θ.sin * l / 2) (θ.sin * l / 2)) ≠ ⊤ :=
+    (lt_of_le_of_lt (measure_mono Set.inter_subset_left) measure_Icc_lt_top).ne
+  have hi := (hasBochnerIntegral_restrict_indicator_iff measurableSet_Icc).mpr
+    (hasBochnerIntegral_one_restrict hfin)
+  exact hi.congr (.of_forall fun x ↦ (indicator_eq x θ).symm)
+
+open MeasureTheory in
+private lemma hasCrossingSections :
+    HasBochnerSectionIntegrals (needleCrossesIndicator l ∘ Prod.swap) (crossingLength d l)
+      (Measure.restrict ℙ (Set.Icc 0 π)) (Measure.restrict ℙ (Set.Icc (-d / 2) (d / 2))) :=
+  Filter.Eventually.of_forall (hasBochnerIntegral_crossingLength d l)
+
+include hd in
+lemma integrable_crossingLength :
+    MeasureTheory.IntegrableOn (crossingLength d l) (Set.Icc 0 π) := by
+  have hi := integrable_needleCrossesIndicator d l hd
+  rw [Measure.prod_eq_productBySections
+    (Measure.restrict ℙ (Set.Icc (-d / 2) (d / 2))) (Measure.restrict ℙ (Set.Icc 0 π))] at hi
+  exact (hasCrossingSections d l).integrable hi.swap
+
+open MeasureTheory in
+include hd hB hBₘ in
+/-- Integrating the crossing indicator first over horizontal positions gives the
+mean crossing length, divided by the distance between the parallel lines. -/
+lemma buffon_integral :
+    HasBochnerIntegral (N l B)
+      ((d * π)⁻¹ * integral (Measure.restrict ℙ (Set.Icc 0 π)) (crossingLength d l)
+        (integrable_crossingLength d l hd).bochnerIntegralExists) ℙ := by
+  have hi := integrable_needleCrossesIndicator d l hd
+  rw [Measure.prod_eq_productBySections
+    (Measure.restrict ℙ (Set.Icc (-d / 2) (d / 2))) (Measure.restrict ℙ (Set.Icc 0 π))] at hi
+  have hv := (hasBochnerIntegral_prod_swap_iff hi).mp
+    (((hasCrossingSections d l).hasBochnerIntegral_iff hi.swap).mpr
+      (hasBochnerIntegral_integral (integrable_crossingLength d l hd).bochnerIntegralExists))
+  rw [Measure.productBySections_restrict, ← Measure.volume_eq_productBySections] at hv
+  have hm : MeasurePreserving B ℙ (ProbabilityTheory.cond ℙ (needleSpace d) hB.isConditionable) :=
+    ⟨hBₘ, hB.map_eq⟩
+  refine HasBochnerIntegral.comp_measurePreserving ?_ hm
+  have hs := hv.smul_measure (c := (ℙ (needleSpace d))⁻¹)
+    (ENNReal.inv_ne_top.mpr hB.isConditionable.measure_ne_zero)
+  rw [ProbabilityTheory.cond]
+  simpa only [volume_needleSpace d hd, ← ENNReal.ofReal_inv_of_pos (mul_pos hd Real.pi_pos),
+    ENNReal.toReal_ofReal (inv_nonneg.mpr (mul_nonneg hd.le Real.pi_pos.le)), smul_eq_mul] using hs
 
 include hl in
-/--
-From `buffon_integral`, in both the short and the long case, we have
-```lean
-𝔼[N l B] = (d * π)⁻¹ *
-  ∫ (θ : ℝ) in Set.Icc 0 π,
-    ∫ (x : ℝ) in Set.Icc (-d / 2) (d / 2) ∩ Set.Icc (-θ.sin * l / 2) (θ.sin * l / 2), 1
-```
-With this lemma, in the short case, the inner integral's domain simplifies to
-`Set.Icc (-θ.sin * l / 2) (θ.sin * l / 2)`.
--/
+/-- In the short case the intersection defining `crossingLength` consists of the full
+interval of positions at which the needle crosses a line. -/
 lemma short_needle_inter_eq (h : l ≤ d) (θ : ℝ) :
     Set.Icc (-d / 2) (d / 2) ∩ Set.Icc (-θ.sin * l / 2) (θ.sin * l / 2) =
     Set.Icc (-θ.sin * l / 2) (θ.sin * l / 2) := by
@@ -257,26 +259,39 @@ lemma short_needle_inter_eq (h : l ≤ d) (θ : ℝ) :
     min_div_div_right zero_le_two, neg_mul, max_neg_neg, mul_comm,
     min_eq_right ((mul_le_of_le_one_right hl.le θ.sin_le_one).trans h)]
 
+open MeasureTheory in
+include hd hBₘ hB hl in
+lemma buffon_integral_min :
+    integral ℙ (N l B) (buffon_integral d l hd B hBₘ hB).bochnerIntegralExists =
+      (d * π)⁻¹ * ∫ θ in 0..π, min d (θ.sin * l) := by
+  rw [(buffon_integral d l hd B hBₘ hB).integral_eq]
+  congr 1
+  apply HasBochnerIntegral.integral_eq
+  have hi : IntervalIntegrable (fun θ ↦ min d (θ.sin * l)) volume 0 π :=
+    Continuous.intervalIntegrable (by fun_prop) _ _
+  have h := ((hasIntervalIntegral_iff_of_le Real.pi_pos.le).mp hi.hasIntervalIntegral
+    ).congr_set Ioc_ae_eq_Icc
+  refine h.congr ((ae_restrict_mem measurableSet_Icc).mono fun θ hθ ↦ ?_)
+  have hn : 0 ≤ min d (θ.sin * l) :=
+    le_min hd.le (mul_nonneg (Real.sin_nonneg_of_mem_Icc hθ) hl.le)
+  simp only [crossingLength, MeasureTheory.measureReal_def, Set.Icc_inter_Icc, Real.volume_Icc,
+    min_div_div_right zero_le_two d, max_div_div_right zero_le_two (-d),
+    div_sub_div_same, neg_mul, max_neg_neg, sub_neg_eq_add, ← mul_two,
+    mul_div_cancel_right₀ (min d (Real.sin _ * l)), ENNReal.toReal_ofReal hn]
+
 include hd hBₘ hB hl in
 /--
 Buffon's Needle, the short case (`l ≤ d`). The probability of the needle crossing a line
 equals `(2 * l) / (d * π)`.
 -/
-theorem buffon_short (h : l ≤ d) : ∫ ω, N l B ω ∂ℙ = (2 * l) * (d * π)⁻¹ := by
-  simp_rw [buffon_integral d l hd B hBₘ hB, short_needle_inter_eq d l hl h _,
-    MeasureTheory.setIntegral_const, MeasureTheory.measureReal_def,
-    Real.volume_Icc, smul_eq_mul, mul_one, mul_comm (d * π)⁻¹ _,
-    mul_eq_mul_right_iff]
-  apply Or.inl
-  ring_nf
-  have : ∀ᵐ θ, θ ∈ Set.Icc 0 π → ENNReal.toReal (ENNReal.ofReal (θ.sin * l)) = θ.sin * l := by
-    have (θ : ℝ) (hθ : θ ∈ Set.Icc 0 π) : 0 ≤ θ.sin * l :=
-      mul_nonneg (Real.sin_nonneg_of_mem_Icc hθ) hl.le
-    simp_rw [ENNReal.toReal_ofReal_eq_iff, MeasureTheory.ae_of_all _ this]
-  simp_rw [MeasureTheory.setIntegral_congr_ae measurableSet_Icc this,
-    ← smul_eq_mul, integral_smul_const, smul_eq_mul, mul_comm, mul_eq_mul_left_iff,
-    MeasureTheory.integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le Real.pi_pos.le,
-    integral_sin, Real.cos_zero, Real.cos_pi, sub_neg_eq_add, one_add_one_eq_two, true_or]
+theorem buffon_short (h : l ≤ d) :
+    MeasureTheory.integral ℙ (N l B) (buffon_integral d l hd B hBₘ hB).bochnerIntegralExists =
+      (2 * l) * (d * π)⁻¹ := by
+  have he : Set.EqOn (fun θ : ℝ ↦ min d (θ.sin * l)) (fun θ ↦ θ.sin * l) (Set.uIcc 0 π) :=
+    fun θ _ ↦ min_eq_right ((mul_le_of_le_one_left hl.le θ.sin_le_one).trans h)
+  rw [buffon_integral_min d l hd hl B hBₘ hB, intervalIntegral.integral_congr he,
+    intervalIntegral.integral_mul_const l Real.sin, integral_sin, Real.cos_zero, Real.cos_pi]
+  ring
 
 /--
 The integrand in the long case is `min d (θ.sin * l)` and its integrability is necessary for
@@ -293,12 +308,13 @@ point where `d = θ.sin * l`, which is `θ = (d / l).arcsin`.
 -/
 lemma integral_min_eq_two_mul :
     ∫ θ in 0..π, min d (θ.sin * l) = 2 * ∫ θ in 0..π / 2, min d (θ.sin * l) := by
-  rw [← intervalIntegral.integral_add_adjacent_intervals (b := π / 2) (c := π)]
-  conv => lhs; arg 2; arg 1; intro θ; rw [← neg_neg θ, Real.sin_neg]
-  · simp_rw [intervalIntegral.integral_comp_neg fun θ => min d (-θ.sin * l), ← Real.sin_add_pi,
-      intervalIntegral.integral_comp_add_right (fun θ => min d (θ.sin * l)), neg_add_cancel,
-      (by ring : -(π / 2) + π = π / 2), two_mul]
-  all_goals exact intervalIntegrable_min_const_sin_mul d l _ _
+  obtain ⟨u, hu⟩ := (intervalIntegrable_min_const_sin_mul d l 0 (π / 2)).intervalIntegralExists
+  have hu' : MeasureTheory.HasIntervalIntegral (fun θ ↦ min d (θ.sin * l)) u ℙ
+      (π - π) (π - π / 2) := by
+    rwa [sub_self, show π - π / 2 = π / 2 by ring]
+  have hv : MeasureTheory.HasIntervalIntegral (fun θ ↦ min d (θ.sin * l)) u ℙ (π / 2) π := by
+    simpa only [Real.sin_pi_sub] using hu'.comp_sub_left (d := π)
+  rw [(hu.trans hv).intervalIntegral_eq, hu.intervalIntegral_eq, two_mul]
 
 include hd hl in
 /--
@@ -315,7 +331,8 @@ lemma integral_zero_to_arcsin_min :
       exact ⟨lt_of_lt_of_le (neg_lt_zero.mpr (div_pos Real.pi_pos two_pos)) hθ₁,
         le_trans hθ₂ (d / l).arcsin_mem_Icc.right⟩
     simp_rw [min_eq_right ((le_div_iff₀ hl).mp ((Real.le_arcsin_iff_sin_le' hθ_mem).mp hθ₂))]
-  rw [intervalIntegral.integral_congr this, intervalIntegral.integral_mul_const, integral_sin,
+  rw [intervalIntegral.integral_congr this,
+    intervalIntegral.integral_mul_const l Real.sin, integral_sin,
     Real.cos_zero, Real.cos_arcsin]
 
 include hl in
@@ -337,31 +354,15 @@ lemma integral_arcsin_to_pi_div_two_min (h : d ≤ l) :
     simp_rw [min_eq_left ((div_le_iff₀ hl).mp ((Real.arcsin_le_iff_le_sin' hθ_mem).mp hθ₁))]
   rw [intervalIntegral.integral_congr this, intervalIntegral.integral_const, smul_eq_mul]
 
-set_option linter.style.whitespace false in
 include hd hBₘ hB hl in
 /-- Buffon's Needle, the long case (`d ≤ l`) -/
 theorem buffon_long (h : d ≤ l) :
-    ∫ ω, N l B ω ∂ℙ =
+    MeasureTheory.integral ℙ (N l B) (buffon_integral d l hd B hBₘ hB).bochnerIntegralExists =
       (2 * l) / (d * π) - 2 / (d * π) * (√(l ^ 2 - d ^ 2) + d * (d / l).arcsin) + 1 := by
-  simp only [
-    buffon_integral d l hd B hBₘ hB, MeasureTheory.integral_const, smul_eq_mul, mul_one,
-    MeasurableSet.univ, Measure.restrict_apply, Set.univ_inter, Set.Icc_inter_Icc, Real.volume_Icc,
-    min_div_div_right zero_le_two d, max_div_div_right zero_le_two (-d),
-    div_sub_div_same, neg_mul, max_neg_neg, sub_neg_eq_add, ← mul_two,
-    mul_div_cancel_right₀ (min d (Real.sin _ * l)), MeasureTheory.measureReal_def
-  ]
-  have : ∀ᵐ θ, θ ∈ Set.Icc 0 π →
-      ENNReal.toReal (ENNReal.ofReal (min d (θ.sin * l))) = min d (θ.sin * l) := by
-    have (θ : ℝ) (hθ : θ ∈ Set.Icc 0 π) : 0 ≤ min d (θ.sin * l) := by
-      by_cases! h : d ≤ θ.sin * l
-      · rw [min_eq_left h]; exact hd.le
-      · rw [min_eq_right h.le]; exact mul_nonneg (Real.sin_nonneg_of_mem_Icc hθ) hl.le
-    simp_rw [ENNReal.toReal_ofReal_eq_iff, MeasureTheory.ae_of_all _ this]
-  rw [MeasureTheory.setIntegral_congr_ae measurableSet_Icc this,
-    MeasureTheory.integral_Icc_eq_integral_Ioc,
-    ← intervalIntegral.integral_of_le Real.pi_pos.le, integral_min_eq_two_mul,
+  rw [buffon_integral_min d l hd hl B hBₘ hB, integral_min_eq_two_mul,
     ← intervalIntegral.integral_add_adjacent_intervals
-      (intervalIntegrable_min_const_sin_mul d l _ _) (intervalIntegrable_min_const_sin_mul d l _ _),
+      (intervalIntegrable_min_const_sin_mul d l 0 (d / l).arcsin).intervalIntegralExists
+      (intervalIntegrable_min_const_sin_mul d l (d / l).arcsin (π / 2)).intervalIntegralExists,
     integral_zero_to_arcsin_min d l hd hl, integral_arcsin_to_pi_div_two_min d l hl h]
   let q := d / l
   let n := (d * π)⁻¹

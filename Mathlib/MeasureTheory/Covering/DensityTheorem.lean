@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2022 Oliver Nash. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Oliver Nash
+Authors: Oliver Nash, Yi-Jing Tseng
 -/
 module
 
@@ -151,20 +151,26 @@ theorem ae_tendsto_measure_inter_div (S : Set α) (K : ℝ) : ∀ᵐ x ∂μ.res
 centers are not required to be fixed. -/
 theorem ae_tendsto_average_norm_sub {f : α → E} (hf : LocallyIntegrable f μ) (K : ℝ) : ∀ᵐ x ∂μ,
     ∀ {ι : Type*} {l : Filter ι} (w : ι → α) (δ : ι → ℝ) (_ : Tendsto δ l (𝓝[>] 0))
-      (_ : ∀ᶠ j in l, x ∈ closedBall (w j) (K * δ j)),
-      Tendsto (fun j => ⨍ y in closedBall (w j) (δ j), ‖f y - f x‖ ∂μ) l (𝓝 0) := by
-  filter_upwards [(vitaliFamily μ K).ae_tendsto_average_norm_sub hf] with x hx ι l w δ δlim
-    xmem using hx.comp (tendsto_closedBall_filterAt μ _ _ δlim xmem)
+      (_ : ∀ᶠ j in l, x ∈ closedBall (w j) (K * δ j)), ∃ u : ι → ℝ,
+      (∀ᶠ j in l, HasAverage (fun y ↦ ‖f y - f x‖) (u j)
+        (μ.restrict (closedBall (w j) (δ j)))) ∧ Tendsto u l (𝓝 0) := by
+  filter_upwards [(vitaliFamily μ K).ae_tendsto_average_norm_sub hf] with x hx ι l w δ δlim xmem
+  obtain ⟨u, hu, hlim⟩ := hx
+  have ht := tendsto_closedBall_filterAt μ _ _ δlim xmem
+  exact ⟨_, ht.eventually hu, hlim.comp ht⟩
 
-/-- A version of **Lebesgue differentiation theorem** for a sequence of closed balls whose
-centers are not required to be fixed. -/
+/-- The averages along a shrinking family of closed balls are defined eventually and converge
+to the value of the function almost everywhere. -/
 theorem ae_tendsto_average [NormedSpace ℝ E] [CompleteSpace E]
     {f : α → E} (hf : LocallyIntegrable f μ) (K : ℝ) : ∀ᵐ x ∂μ,
       ∀ {ι : Type*} {l : Filter ι} (w : ι → α) (δ : ι → ℝ) (_ : Tendsto δ l (𝓝[>] 0))
-        (_ : ∀ᶠ j in l, x ∈ closedBall (w j) (K * δ j)),
-        Tendsto (fun j => ⨍ y in closedBall (w j) (δ j), f y ∂μ) l (𝓝 (f x)) := by
-  filter_upwards [(vitaliFamily μ K).ae_tendsto_average hf] with x hx ι l w δ δlim xmem using
-    hx.comp (tendsto_closedBall_filterAt μ _ _ δlim xmem)
+        (_ : ∀ᶠ j in l, x ∈ closedBall (w j) (K * δ j)), ∃ u : ι → E,
+        (∀ᶠ j in l, HasAverage f (u j) (μ.restrict (closedBall (w j) (δ j)))) ∧
+        Tendsto u l (𝓝 (f x)) := by
+  filter_upwards [(vitaliFamily μ K).ae_tendsto_average hf] with x hx ι l w δ δlim xmem
+  obtain ⟨u, hu, hlim⟩ := hx
+  have ht := tendsto_closedBall_filterAt μ _ _ δlim xmem
+  exact ⟨_, ht.eventually hu, hlim.comp ht⟩
 
 end Applications
 

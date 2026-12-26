@@ -117,7 +117,8 @@ instance isProbabilityMeasure_expMeasure {r : ℝ} (hr : 0 < r) :
 section ExponentialCDF
 
 lemma cdf_expMeasure_eq_integral {r : ℝ} (hr : 0 < r) (x : ℝ) :
-    cdf (expMeasure r hr) x = ∫ x in Iic x, exponentialPDFReal r hr x :=
+    cdf (expMeasure r hr) x = integral (volume.restrict (Iic x)) (exponentialPDFReal r hr)
+      (hasBochnerIntegral_gammaPDFReal zero_lt_one hr).integrable.restrict.bochnerIntegralExists :=
   cdf_gammaMeasure_eq_integral zero_lt_one hr x
 
 lemma cdf_expMeasure_eq_lintegral {r : ℝ} (hr : 0 < r) (x : ℝ) :
@@ -152,30 +153,18 @@ lemma lintegral_exponentialPDF_eq_antiDeriv {r : ℝ} (hr : 0 < r) (x : ℝ) :
     simp only [exponentialPDF_eq]
     rw [setLIntegral_congr_fun measurableSet_Icc (g := fun x ↦ ENNReal.ofReal (r * rexp (-(r * x))))
       (by intro a ha; simp [ha.1])]
-    rw [← ENNReal.toReal_eq_toReal_iff' _ ENNReal.ofReal_ne_top,
-        ← integral_eq_lintegral_of_nonneg_ae (Eventually.of_forall fun _ ↦ le_of_lt
-        (mul_pos hr (exp_pos _)))]
-    · have : ∫ a in uIoc 0 x, r * rexp (-(r * a)) = ∫ a in 0..x, r * rexp (-(r * a)) := by
-        rw [intervalIntegral.intervalIntegral_eq_integral_uIoc, smul_eq_mul, ite_eq_left h, one_mul]
-      rw [integral_Icc_eq_integral_Ioc, ← uIoc_of_le h, this]
-      rw [intervalIntegral.integral_eq_sub_of_hasDeriv_right_of_le h
-        (f := fun a ↦ -1 * rexp (-(r * a))) _ _]
-      · rw [ENNReal.toReal_ofReal_eq_iff.2
-          (sub_nonneg.2 (Real.exp_le_one_iff.2 <| by nlinarith))]
-        norm_num; ring
-      · simp only [intervalIntegrable_iff, uIoc_of_le h]
+    have hi : HasIntervalIntegral (fun a ↦ r * rexp (-(r * a)))
+        (-rexp (-(r * x)) - -rexp (-(r * 0))) volume 0 x := by
+      refine intervalIntegral.hasIntervalIntegral_of_hasDeriv_right_of_le
+        (f := fun a ↦ -rexp (-(r * a))) h ?_ ?_ ?_
+      · exact (show Continuous fun a ↦ -rexp (-(r * a)) by fun_prop).continuousOn
+      · exact fun _ _ ↦ HasDerivAt.hasDerivWithinAt hasDerivAt_neg_exp_mul_exp
+      · rw [intervalIntegrable_iff_integrableOn_Ioc_of_le h]
         exact Integrable.const_mul (exp_neg_integrableOn_Ioc hr) _
-      · have : Continuous (fun a ↦ rexp (-(r * a))) := by
-          simp only [← neg_mul]; exact (continuous_const_mul (-r)).rexp
-        exact Continuous.continuousOn (Continuous.comp' (continuous_const_mul (-1)) this)
-      · simp only [neg_mul, one_mul]
-        exact fun _ _ ↦ HasDerivAt.hasDerivWithinAt hasDerivAt_neg_exp_mul_exp
-    · refine Integrable.aestronglyMeasurable (Integrable.const_mul ?_ _)
-      rw [← IntegrableOn, integrableOn_Icc_iff_integrableOn_Ioc]
-      exact exp_neg_integrableOn_Ioc hr
-    · refine ne_of_lt (IntegrableOn.setLIntegral_lt_top ?_)
-      rw [integrableOn_Icc_iff_integrableOn_Ioc]
-      exact Integrable.const_mul (exp_neg_integrableOn_Ioc hr) _
+    have he := ((hasIntervalIntegral_iff_of_le h).mp hi).congr_set Ioc_ae_eq_Icc
+    rw [← ofReal_integral_eq_lintegral_ofReal he.integrable
+        (.of_forall fun _ ↦ (mul_pos hr (exp_pos _)).le), he.integral_eq]
+    simp only [mul_zero, neg_zero, exp_zero, neg_neg, sub_eq_add_neg, add_comm]
 
 /-- The CDF of the exponential distribution equals ``1 - exp (-(r * x))`` -/
 lemma cdf_expMeasure_eq {r : ℝ} (hr : 0 < r) (x : ℝ) :

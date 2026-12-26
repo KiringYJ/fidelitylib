@@ -520,18 +520,30 @@ lemma lintegral_le_liminf_lintegral_of_forall_isOpen_measure_le_liminf_measure
     exact lintegral_liminf_le (fun n ↦ Antitone.measurable (fun s t hst ↦
             measure_mono (fun ω hω ↦ lt_of_le_of_lt hst hω)))
 
+omit [OpensSigmaAlgebra Ω] in
+private lemma finite_of_forall_isOpen_measure_le_liminf_measure
+    {μ : Measure Ω} {μs : ℕ → Measure Ω} [∀ i, IsProbabilityMeasure (μs i)]
+    (h : ∀ G, IsOpen G → μ G ≤ atTop.liminf (fun i ↦ μs i G)) : IsFiniteMeasure μ := by
+  have hu := h univ isOpen_univ
+  simp only [measure_univ, liminf_const] at hu
+  exact ⟨hu.trans_lt ENNReal.one_lt_top⟩
+
 lemma integral_le_liminf_integral_of_forall_isOpen_measure_le_liminf_measure
     {μ : Measure Ω} {μs : ℕ → Measure Ω} [∀ i, IsProbabilityMeasure (μs i)]
     {f : Ω →ᵇ ℝ} (f_nn : 0 ≤ f)
     (h_opens : ∀ G, IsOpen G → μ G ≤ atTop.liminf (fun i ↦ μs i G)) :
-    ∫ x, (f x) ∂μ ≤ atTop.liminf (fun i ↦ ∫ x, (f x) ∂(μs i)) := by
+    integral μ f (by
+      have := finite_of_forall_isOpen_measure_le_liminf_measure h_opens
+      exact (f.integrable μ).bochnerIntegralExists) ≤
+      atTop.liminf (fun i ↦ ∫ x, (f x) ∂(μs i)) := by
+  have := finite_of_forall_isOpen_measure_le_liminf_measure h_opens
   have same := lintegral_le_liminf_lintegral_of_forall_isOpen_measure_le_liminf_measure
                   f.continuous f_nn h_opens
   rw [@integral_eq_lintegral_of_nonneg_ae Ω _ μ f (Eventually.of_forall f_nn)
-        f.continuous.measurable.aestronglyMeasurable]
+        (f.integrable μ)]
   convert! ENNReal.toReal_mono ?_ same
   · simp only [fun i ↦ @integral_eq_lintegral_of_nonneg_ae Ω _ (μs i) f (Eventually.of_forall f_nn)
-                        f.continuous.measurable.aestronglyMeasurable]
+                        (f.integrable (μs i))]
     let g := BoundedContinuousFunction.comp _ Real.lipschitzWith_toNNReal f
     have bound : ∀ i, ∫⁻ x, ENNReal.ofReal (f x) ∂(μs i) ≤ nndist 0 g := fun i ↦ by
       simpa only [coe_nnreal_ennreal_nndist, measure_univ, mul_one, ge_iff_le] using!
@@ -691,6 +703,12 @@ end Closed
 
 section Lipschitz
 
+lemma integrable_of_bounded_lipschitz {Ω : Type*} [SigmaAlgebra Ω]
+    [PseudoEMetricSpace Ω] [OpensSigmaAlgebra Ω] (μ : Measure Ω) [IsFiniteMeasure μ]
+    {f : Ω → ℝ} (hb : ∃ C, ∀ x y, dist (f x) (f y) ≤ C) (hl : ∃ L, LipschitzWith L f) :
+    Integrable f μ :=
+  BoundedContinuousFunction.integrable μ ⟨⟨f, hl.choose_spec.continuous⟩, hb⟩
+
 /-- Weak convergence of probability measures is equivalent to the property that the integrals of
 every bounded Lipschitz function converge to the integral of the function against
 the limit measure. -/
@@ -698,8 +716,11 @@ theorem tendsto_iff_forall_lipschitz_integral_tendsto {γ Ω : Type*} {mΩ : Sig
     [PseudoEMetricSpace Ω] [OpensSigmaAlgebra Ω] {F : Filter γ} [F.IsCountablyGenerated]
     {μs : γ → ProbabilityMeasure Ω} {μ : ProbabilityMeasure Ω} :
     Tendsto μs F (𝓝 μ) ↔
-      ∀ f : Ω → ℝ, (∃ (C : ℝ), ∀ x y, dist (f x) (f y) ≤ C) → (∃ L, LipschitzWith L f) →
-        Tendsto (fun i ↦ ∫ ω, f ω ∂(μs i)) F (𝓝 (∫ ω, f ω ∂μ)) := by
+      ∀ (f : Ω → ℝ) (hb : ∃ C, ∀ x y, dist (f x) (f y) ≤ C) (hl : ∃ L, LipschitzWith L f),
+        Tendsto (fun i ↦ integral (μs i : Measure Ω) f
+          (integrable_of_bounded_lipschitz _ hb hl).bochnerIntegralExists) F
+          (𝓝 (integral (μ : Measure Ω) f
+            (integrable_of_bounded_lipschitz _ hb hl).bochnerIntegralExists)) := by
   constructor
   · -- A bounded Lipschitz function is in particular a bounded continuous function, and we already
     -- know that weak convergence implies convergence of their integrals
@@ -718,12 +739,16 @@ theorem tendsto_iff_forall_lipschitz_integral_tendsto {γ Ω : Type*} {mΩ : Sig
   refine le_of_forall_pos_le_add fun ε ε_pos ↦ ?_
   let fs : ℕ → Ω → ℝ := fun n ω ↦
     thickenedIndicator (δ := (1 : ℝ) / (n + 1 : ℝ)) (by positivity) s ω
-  have key₁ : Tendsto (fun n ↦ ∫ ω, fs n ω ∂μ) atTop (𝓝 ((μ : Measure Ω).real s)) :=
+  have hi (ν : ProbabilityMeasure Ω) (n : ℕ) : Integrable (fs n) (ν : Measure Ω) :=
+    integrable_thickenedIndicator s (δ := (1 : ℝ) / (n + 1 : ℝ)) (by positivity)
+  let I (ν : ProbabilityMeasure Ω) (n : ℕ) :=
+    integral (ν : Measure Ω) (fs n) (hi ν n).bochnerIntegralExists
+  have key₁ : Tendsto (fun n ↦ I μ n) atTop (𝓝 ((μ : Measure Ω).real s)) :=
     tendsto_integral_thickenedIndicator_of_isClosed μ hs (δs := fun n ↦ (1 : ℝ) / (n + 1 : ℝ))
       (fun _ ↦ by positivity) tendsto_one_div_add_atTop_nhds_zero_nat
   have room₁ : (μ : Measure Ω).real s < (μ : Measure Ω).real s + ε / 2 := by simp [ε_pos]
   obtain ⟨M, hM⟩ := eventually_atTop.mp <| key₁.eventually_lt_const room₁
-  have key₂ : Tendsto (fun i ↦ ∫ ω, fs M ω ∂(μs i)) F (𝓝 (∫ ω, fs M ω ∂μ)) :=
+  have key₂ : Tendsto (fun i ↦ I (μs i) M) F (𝓝 (I μ M)) :=
     h (fs M) ⟨1, fun x y ↦ ?_⟩
       ⟨_, lipschitzWith_thickenedIndicator (δ := (1 : ℝ) / (M + 1 : ℝ)) (by positivity) s⟩
   swap
@@ -731,15 +756,17 @@ theorem tendsto_iff_forall_lipschitz_integral_tendsto {γ Ω : Type*} {mΩ : Sig
     have h1 x : fs M x ≤ 1 := thickenedIndicator_le_one _ _ _
     have h2 x : 0 ≤ fs M x := by simp [fs]
     grind
-  have room₂ : ∫ a, fs M a ∂μ < ∫ a, fs M a ∂μ + ε / 2 := by simp [ε_pos]
-  have ev_near : ∀ᶠ x in F, (μs x : Measure Ω).real s ≤ ∫ a, fs M a ∂μ + ε / 2 := by
+  have room₂ : I μ M < I μ M + ε / 2 := by simp [ε_pos]
+  have ev_near : ∀ᶠ x in F, (μs x : Measure Ω).real s ≤ I μ M + ε / 2 := by
     refine (key₂.eventually_le_const room₂).mono fun x hx ↦ le_trans ?_ hx
-    rw [← integral_indicator_one hs.measurableSet]
-    refine integral_mono ?_ (integrable_thickenedIndicator _ _) ?_
-    · exact (integrable_indicator_iff hs.measurableSet).mpr (integrable_const _).integrableOn
-    · have h : _ ≤ fs M :=
-        indicator_le_thickenedIndicator (δ := (1 : ℝ) / (M + 1 : ℝ)) (by positivity) s
-      simpa using! h
+    have hsμ := measure_ne_top (μs x : Measure Ω) s
+    rw [← integral_indicator_one hs.measurableSet hsμ]
+    refine integral_mono ((hasBochnerIntegral_one_restrict hsμ).indicator
+      hs.measurableSet).bochnerIntegralExists (hi (μs x) M).bochnerIntegralExists
+      ?_
+    have h : _ ≤ fs M :=
+      indicator_le_thickenedIndicator (δ := (1 : ℝ) / (M + 1 : ℝ)) (by positivity) s
+    simpa using! h
   apply (Filter.limsup_le_of_le ?_ ev_near).trans
   · apply (add_le_add (hM M rfl.le).le (le_refl (ε / 2))).trans_eq
     ring

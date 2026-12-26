@@ -193,7 +193,8 @@ of Bochner integrals. -/
 theorem L1.completedIntegral_eq_iff_integral_eq [CompleteSpace E] (hf : Integrable f μ)
     (hg : Integrable g μ) :
     L1.completedIntegral (hf.toL1 f) = L1.completedIntegral (hg.toL1 g) ↔
-      ∫ x, f x ∂μ = ∫ x, g x ∂μ := by
+      MeasureTheory.integral μ f hf.bochnerIntegralExists =
+        MeasureTheory.integral μ g hg.bochnerIntegralExists := by
   rw [L1.completedIntegral_eq, L1.completedIntegral_eq, MeasureTheory.integral_eq f hf,
     MeasureTheory.integral_eq g hg, (UniformSpace.Completion.coe_injective E).eq_iff]
 
@@ -201,7 +202,9 @@ namespace IsCondExp
 
 /-- Equality of the integrals in a complete target. -/
 theorem setIntegral_eq [CompleteSpace E] (h : IsCondExp m μ f g) (s : Set α) (hs : s ∈ m)
-    (hf : IntegrableOn f s μ) : ∫ x in s, g x ∂μ = ∫ x in s, f x ∂μ :=
+    (hf : IntegrableOn f s μ) :
+    integral _ g (h.integrableOn s hs hf).bochnerIntegralExists =
+      integral _ f hf.bochnerIntegralExists :=
   (L1.completedIntegral_eq_iff_integral_eq (h.integrableOn s hs hf) hf).mp
     (h.completedIntegral_eq s hs hf)
 
@@ -237,8 +240,11 @@ theorem integrable (h : IsCondExp m μ f g) (hf : Integrable f μ) : Integrable 
   simpa only [integrableOn_univ] using h.integrableOn _ m.univ_mem hf.integrableOn
 
 theorem integral_eq [CompleteSpace E] (h : IsCondExp m μ f g) (hf : Integrable f μ) :
-    ∫ x, g x ∂μ = ∫ x, f x ∂μ := by
-  simpa only [setIntegral_univ] using h.setIntegral_eq _ m.univ_mem hf.integrableOn
+    integral μ g (h.integrable hf).bochnerIntegralExists =
+      integral μ f hf.bochnerIntegralExists := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  exact HasBochnerIntegral.univ_iff.mp ((h.hasBochnerIntegral_iff m.univ_mem hf.integrableOn).mpr
+    (HasBochnerIntegral.univ_iff.mpr (hasBochnerIntegral_integral hf.bochnerIntegralExists)))
 
 /-- A conditional expectation given a sub-σ-algebra is almost everywhere strongly measurable. -/
 theorem aestronglyMeasurable' (hm : m ≤ m₀) (h : IsCondExp m μ f g) :
@@ -260,8 +266,10 @@ theorem comp_continuousLinearMap (h : IsCondExp m μ f g) (hf : Integrable f μ)
   integrableOn s hs _ := T.integrable_comp (h.integrableOn s hs hf.integrableOn)
   completedIntegral_eq _ hs _ := h.completedIntegral_comp_eq hs hf.integrableOn T
 
-private theorem ae_eq_of_complete [CompleteSpace E] (hm : m ≤ m₀) (hf : Integrable f μ)
-    (h₁ : IsCondExp m μ f g) (h₂ : IsCondExp m μ f g') : g =ᵐ[μ] g' := by
+/-- Two conditional expectations agree a.e. The difference of their completed integrals
+vanishes on every conditioning event, so the difference has target-valued integral zero. -/
+theorem ae_eq (hm : m ≤ m₀) (hf : Integrable f μ) (h₁ : IsCondExp m μ f g)
+    (h₂ : IsCondExp m μ f g') : g =ᵐ[μ] g' := by
   have hg := h₁.integrable hf
   have hg' := h₂.integrable hf
   obtain ⟨u, hu_meas, hu⟩ : AEStronglyMeasurable[m] (g - g') μ :=
@@ -270,23 +278,17 @@ private theorem ae_eq_of_complete [CompleteSpace E] (hm : m ≤ m₀) (hf : Inte
   have h0 : u =ᵐ[μ.trim hm] 0 := by
     refine hu_trim.ae_eq_zero_of_forall_setIntegral_eq_zero fun t ht _ ↦ ?_
     have ht' : t ∈ m := measurableSet_iff_mem.mp ht
-    rw [← setIntegral_trim hm hu_meas ht,
-      setIntegral_congr_ae (hm ht') (hu.mono fun x hx _ ↦ hx.symm)]
-    simp only [Pi.sub_apply]
-    rw [integral_sub hg.integrableOn hg'.integrableOn, h₁.setIntegral_eq t ht' hf.integrableOn,
-      h₂.setIntegral_eq t ht' hf.integrableOn, sub_self]
+    rw [restrict_trim hm μ ht']
+    apply (hasBochnerIntegral_trim_iff hm hu_meas).mpr
+    have hdiff : HasBochnerIntegral (g - g') 0 (μ.restrict t) := by
+      refine ⟨(hg.sub hg').restrict, ?_⟩
+      rw [Integrable.toL1_sub _ _ hg.restrict hg'.restrict, map_sub,
+        h₁.completedIntegral_eq t ht' hf.integrableOn,
+        h₂.completedIntegral_eq t ht' hf.integrableOn,
+        sub_self, UniformSpace.Completion.coe_zero]
+    exact hdiff.congr (ae_restrict_of_ae hu)
   filter_upwards [hu.trans (ae_eq_of_ae_eq_trim h0)] with x hx
   simpa [sub_eq_zero] using hx
-
-/-- Two conditional expectations of an integrable function given a sub-σ-algebra agree almost
-everywhere. Their images in the completion agree by uniqueness there, since the difference
-of these images has σ-finite support for the restriction of `μ` to `m`. -/
-theorem ae_eq (hm : m ≤ m₀) (hf : Integrable f μ) (h₁ : IsCondExp m μ f g)
-    (h₂ : IsCondExp m μ f g') : g =ᵐ[μ] g' := by
-  let T : E →L[ℝ] UniformSpace.Completion E := UniformSpace.Completion.toComplL
-  have h := ae_eq_of_complete hm (T.integrable_comp hf)
-    (h₁.comp_continuousLinearMap hf T) (h₂.comp_continuousLinearMap hf T)
-  exact h.mono fun x hx ↦ UniformSpace.Completion.coe_injective E hx
 
 theorem zero : IsCondExp m μ (0 : α → E) 0 :=
   ⟨aestronglyMeasurable_zero, fun _ _ _ ↦ integrableOn_zero, fun _ _ _ ↦ rfl⟩
@@ -414,25 +416,29 @@ theorem isCondExp_bot_const_iff [IsProbabilityMeasure μ] (hf : Integrable f μ)
     · have h' : HasBochnerIntegral f v (μ.restrict Set.univ) := by rwa [Measure.restrict_univ]
       exact hv'.completedIntegral_eq.trans h'.completedIntegral_eq.symm
 
+
+/-- For the zero measure every pair satisfies the conditional-expectation relation. -/
+theorem isCondExp_zero_measure : IsCondExp m (0 : Measure[m₀] α) f g :=
+  IsCondExp.zero.congr (by simp [EventuallyEq]) (by simp [EventuallyEq])
+
+/-- If the average exists, the constant with that value is the conditional expectation
+given the trivial σ-algebra. -/
+theorem isCondExp_bot (hf : AverageExists f μ) :
+    IsCondExp ⊥ μ f (fun _ ↦ average μ f hf) := by
+  have : IsFiniteMeasure μ := ⟨hf.mass_ne_top.lt_top⟩
+  refine ⟨aestronglyMeasurable_const, fun _ _ _ ↦ integrableOn_const, fun s hs _ ↦ ?_⟩
+  rcases SigmaAlgebra.mem_bot_iff.mp hs with rfl | rfl
+  · exact HasBochnerIntegral.empty.completedIntegral_eq.trans
+      HasBochnerIntegral.empty.completedIntegral_eq.symm
+  · have h := hasBochnerIntegral_const (μ := μ) (average μ f hf)
+    rw [measure_smul_average hf] at h
+    exact (HasBochnerIntegral.univ_iff.mpr h).completedIntegral_eq.trans
+      (HasBochnerIntegral.univ_iff.mpr
+        (hasBochnerIntegral_integral hf.integralExists)).completedIntegral_eq.symm
+
 section Complete
 
 variable [CompleteSpace E]
-
-/-- Given the trivial σ-algebra, the conditional expectation of an integrable function for a finite
-measure is the constant function equal to its mean. For an infinite measure it exists only for
-functions with integral zero. -/
-theorem isCondExp_bot [IsFiniteMeasure μ] (hf : Integrable f μ) :
-    IsCondExp ⊥ μ f fun _ ↦ ⨍ x, f x ∂μ := by
-  refine ⟨aestronglyMeasurable_const, fun _ _ _ ↦ integrableOn_const, fun s hs _ ↦ ?_⟩
-  apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
-  rcases SigmaAlgebra.mem_bot_iff.mp hs with rfl | rfl
-  · simp
-  rw [setIntegral_univ, setIntegral_univ, integral_const]
-  rcases eq_zero_or_neZero μ with rfl | hμ
-  · simp [average]
-  have hreal : μ.real Set.univ ≠ 0 := by
-    simp [measureReal_def, ENNReal.toReal_eq_zero_iff, measure_ne_top μ Set.univ, NeZero.ne μ]
-  rw [average_eq (hμ := hreal.isUnit), smul_smul, mul_inv_cancel₀, one_smul]
 
 omit [NormedSpace ℝ E] [CompleteSpace E] in
 /-- An integrable, almost everywhere `m`-strongly measurable function vanishes almost everywhere
@@ -458,7 +464,8 @@ theorem isCondExp_condExpL1CLM (hm : m ≤ m₀) [SigmaFinite (μ.trim hm)] (hf 
   completedIntegral_eq s hs _ := by
     apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
     rw [setIntegral_condExpL1CLM (hf.toL1 f) hs]
-    exact setIntegral_congr_ae (hm hs) (hf.coeFn_toL1.mono fun x hx _ ↦ hx)
+    exact integral_congr_ae (ae_restrict_of_ae hf.coeFn_toL1)
+      (L1.integrable_coeFn _).restrict.bochnerIntegralExists
 
 /-- An integrable function has an `m`-strongly measurable conditional expectation given a
 sub-σ-algebra `m` on which `μ` is σ-finite. -/
@@ -473,32 +480,72 @@ vanish has a conditional expectation given `m` when the restriction of `μ` to `
 `m`: the indicator of `t` of a conditional expectation for the measure restricted to `t`. -/
 theorem exists_isCondExp_of_setIntegral_compl_eq_zero (hm : m ≤ m₀) {t : Set α} (ht : t ∈ m)
     [SigmaFinite ((μ.restrict t).trim hm)] (hf : Integrable f μ)
-    (hft : ∀ s ∈ m, s ⊆ tᶜ → ∫ x in s, f x ∂μ = 0) : ∃ g, IsCondExp m μ f g := by
+    (hft : ∀ s ∈ m, s ⊆ tᶜ → HasBochnerIntegral f 0 (μ.restrict s)) :
+    ∃ g, IsCondExp m μ f g := by
   obtain ⟨g, hgm, hg⟩ := exists_stronglyMeasurable_isCondExp (μ := μ.restrict t) hm hf.restrict
   have hg_int : Integrable (t.indicator g) μ :=
     (integrable_indicator_iff (hm ht)).2 (hg.integrable hf.restrict)
   refine ⟨t.indicator g, (hgm.indicator ht).aestronglyMeasurable,
     fun _ _ _ ↦ hg_int.integrableOn, fun s hs _ ↦ ?_⟩
-  apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
-  have h_split := integral_inter_add_sdiff (hm ht) (hf.integrableOn : IntegrableOn f s μ)
-  rw [hft (s \ t) (by rw [Set.sdiff_eq]; exact m.inter_mem hs (m.compl_mem ht)) fun _ hx ↦ hx.2,
-    add_zero] at h_split
-  rw [setIntegral_indicator (hm ht), ← Measure.restrict_restrict (hm hs),
-    hg.setIntegral_eq s hs hf.restrict.integrableOn, Measure.restrict_restrict (hm hs), h_split]
+  have hi := hasBochnerIntegral_integral (hf.restrict (s := s)).bochnerIntegralExists
+  have hz := hft (s \ t) (by rw [Set.sdiff_eq]; exact m.inter_mem hs (m.compl_mem ht))
+    (fun _ hx ↦ hx.2)
+  have hi' : HasBochnerIntegral f (integral _ f (hf.restrict (s := s)).bochnerIntegralExists)
+      ((μ.restrict t).restrict s) := by
+    rw [Measure.restrict_restrict (hm hs)]
+    have hs' : HasBochnerIntegral f (integral _ f (hf.restrict (s := s)).bochnerIntegralExists)
+        (μ.restrict (s ∩ t) + μ.restrict (s \ t)) := by
+      rw [Measure.restrict_inter_add_sdiff s (hm ht)]
+      exact hi
+    simpa only [sub_zero] using hs'.left_of_add_measure hz
+  have hg' := (hg.hasBochnerIntegral_iff hs hf.restrict.integrableOn).mpr hi'
+  rw [Measure.restrict_restrict (hm hs)] at hg'
+  exact ((hasBochnerIntegral_restrict_indicator_iff (hm ht)).mpr hg').completedIntegral_eq.trans
+    hi.completedIntegral_eq.symm
 
-/-- A function that is almost everywhere `m`-strongly measurable, integrable on the sets of `m` of
-finite measure, and has the integral of an integrable `f` over each of them is a conditional
-expectation of `f`, when `μ` is σ-finite on the sub-σ-algebra `m`. -/
-theorem isCondExp_of_forall_setIntegral_eq (hm : m ≤ m₀) [SigmaFinite (μ.trim hm)]
+private theorem isCondExp_of_forall_setIntegral_eq_of_complete
+    (hm : m ≤ m₀) [SigmaFinite (μ.trim hm)]
     (hf : Integrable f μ) (hg_int_finite : ∀ s, s ∈ m → μ s < ∞ → IntegrableOn g s μ)
-    (hg_eq : ∀ s : Set α, s ∈ m → μ s < ∞ → ∫ x in s, g x ∂μ = ∫ x in s, f x ∂μ)
+    (hg_eq : ∀ s ∈ m, μ s < ∞ → HasBochnerIntegral (g - f) 0 (μ.restrict s))
     (hgm : AEStronglyMeasurable[m] g μ) : IsCondExp m μ f g := by
   have h := isCondExp_condExpL1CLM hm hf
   refine h.congr_right ?_
   refine ae_eq_of_forall_setIntegral_eq_of_sigmaFinite' hm
     (fun s _ _ ↦ (L1.integrable_coeFn _).integrableOn) hg_int_finite (fun s hs hμs ↦ ?_)
     h.aestronglyMeasurable hgm
-  rw [hg_eq s hs hμs, h.setIntegral_eq s hs hf.integrableOn]
+  have hi := (hf.restrict (s := s)).hasBochnerIntegral
+  have hc := (h.hasBochnerIntegral_iff hs hf.integrableOn).mpr hi
+  have he := (hg_eq s hs hμs).add hi
+  rw [sub_add_cancel, zero_add] at he
+  simpa only [sub_self] using hc.sub he
+
+omit [CompleteSpace E] in
+/-- A measurable candidate for the conditional expectation can be verified on finite events
+under σ-finiteness on the conditioning σ-algebra. Only the integral of the difference must
+exist in the original target. -/
+theorem isCondExp_of_forall_setIntegral_eq (hm : m ≤ m₀) [SigmaFinite (μ.trim hm)]
+    (hf : Integrable f μ) (hg_int_finite : ∀ s, s ∈ m → μ s < ∞ → IntegrableOn g s μ)
+    (hg_eq : ∀ s ∈ m, μ s < ∞ → HasBochnerIntegral (g - f) 0 (μ.restrict s))
+    (hgm : AEStronglyMeasurable[m] g μ) : IsCondExp m μ f g := by
+  let j : E →L[ℝ] UniformSpace.Completion E := UniformSpace.Completion.toComplL
+  have hj : IsCondExp m μ (j ∘ f) (j ∘ g) := by
+    refine isCondExp_of_forall_setIntegral_eq_of_complete hm (j.integrable_comp hf)
+      (fun s hs hμs ↦ j.integrable_comp (hg_int_finite s hs hμs)) ?_
+      (j.continuous.comp_aestronglyMeasurable hgm)
+    intro s hs hμs
+    simpa only [Function.comp_def, Pi.sub_def, map_sub, map_zero] using
+      (hg_eq s hs hμs).continuousLinearMap j
+  have hg : Integrable g μ := by
+    have hgm' : AEStronglyMeasurable g μ :=
+      (hgm.stronglyMeasurable_mk.mono hm).aestronglyMeasurable.congr hgm.ae_eq_mk.symm
+    apply (integrable_norm_iff hgm').mp
+    simpa only [Function.comp_apply, j, UniformSpace.Completion.coe_toComplL,
+      UniformSpace.Completion.norm_coe] using (hj.integrable (j.integrable_comp hf)).norm
+  refine ⟨hgm, fun _ _ _ ↦ hg.integrableOn, fun s hs _ ↦ ?_⟩
+  have h₁ := (j.integrable_comp (hf.restrict (s := s))).hasBochnerIntegral
+  have h₂ := (j.integrable_comp (hg.restrict (s := s))).hasBochnerIntegral
+  rw [L1.completedIntegral_apply, L1.completedIntegral_apply]
+  exact h₂.unique ((hj.hasBochnerIntegral_iff hs (j.integrable_comp hf.restrict)).mpr h₁)
 
 /-- For an almost everywhere `m`-measurable function `G` that is finite almost everywhere and a
 null-measurable set `t` of finite measure, `fun x ↦ (G x).toReal` is a conditional expectation of
@@ -526,17 +573,19 @@ theorem isCondExp_indicator_toReal_iff (hm : m ≤ m₀) {t : Set α} (ht : Null
   have hG' : Measurable G := hGm.mono hm le_rfl
   have h_indic : Integrable (t.indicator fun _ ↦ (1 : ℝ)) μ :=
     (integrableOn_const hμt).integrable_indicator₀ ht
-  have h_ind {s : Set α} (hs : s ∈ m) :
-      ∫ x in s, t.indicator (fun _ ↦ (1 : ℝ)) x ∂μ = μ.real (s ∩ t) := by
-    rw [integral_indicator₀ (ht.mono Measure.restrict_le_self), setIntegral_const, smul_eq_mul,
-      mul_one, measureReal_restrict_apply' (measurableSet_iff_mem.mpr (hm hs)), Set.inter_comm]
   have h_fin {s : Set α} : μ (s ∩ t) ≠ ∞ :=
     ne_top_of_le_ne_top hμt (measure_mono Set.inter_subset_right)
+  have h_ind {s : Set α} (hs : s ∈ m) :
+      HasBochnerIntegral (t.indicator fun _ ↦ (1 : ℝ)) (μ.real (s ∩ t)) (μ.restrict s) := by
+    apply (hasBochnerIntegral_indicator_iff₀ (ht.mono Measure.restrict_le_self)).mpr
+    rw [Measure.restrict_restrict' (hm hs), Set.inter_comm]
+    exact hasBochnerIntegral_one_restrict (ne_top_of_le_ne_top hμt
+      (measure_mono Set.inter_subset_left))
   constructor
   · intro h s hs
     have h_int : Integrable (fun x ↦ (G x).toReal) (μ.restrict s) := (h.integrable h_indic).restrict
-    rw [← ENNReal.ofReal_toReal h_fin, ← measureReal_def, ← h_ind hs,
-      ← h.setIntegral_eq s hs h_indic.integrableOn,
+    have he := (h.hasBochnerIntegral_iff hs h_indic.integrableOn).mpr (h_ind hs)
+    rw [← ENNReal.ofReal_toReal h_fin, ← measureReal_def, ← he.integral_eq,
       ofReal_integral_eq_lintegral_ofReal h_int (ae_of_all _ fun x ↦ ENNReal.toReal_nonneg)]
     exact setLIntegral_congr_fun_ae (measurableSet_iff_mem.mpr (hm hs))
       (hG_fin.mono fun x hx _ ↦ (ENNReal.ofReal_toReal hx).symm)
@@ -545,8 +594,8 @@ theorem isCondExp_indicator_toReal_iff (hm : m ≤ m₀) {t : Set α} (ht : Null
       integrable_toReal_of_lintegral_ne_top hG'.aemeasurable (by rw [h s hs]; exact h_fin)
     refine ⟨hGm.ennreal_toReal.aestronglyMeasurable, fun s hs _ ↦ h_int s hs, fun s hs _ ↦ ?_⟩
     apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
-    rw [integral_toReal hG'.aemeasurable (ae_restrict_of_ae (hG_fin.mono fun x hx ↦ hx.lt_top)),
-      h s hs, h_ind hs, measureReal_def]
+    rw [integral_toReal (μ := μ.restrict s) hG'.aemeasurable (by rw [h s hs]; exact h_fin),
+      h s hs, (h_ind hs).integral_eq, measureReal_def]
 
 /-- The conditional expectation of an `L²` function in the sense of `condExpL2`, the orthogonal
 projection on the almost everywhere `m`-measurable functions, is a conditional expectation of an
@@ -557,9 +606,10 @@ lemma MemLp.isCondExp_condExpL2 [InnerProductSpace 𝕜 E] (hm : m ≤ m₀) [Si
   refine isCondExp_of_forall_setIntegral_eq hm hf1
     (fun s hs htop ↦ integrableOn_condExpL2_of_measure_ne_top hm htop.ne _) (fun s hs htop ↦ ?_)
     (aestronglyMeasurable_condExpL2 hm _)
-  rw [integral_condExpL2_eq hm (hf2.toLp _) hs htop.ne]
-  refine setIntegral_congr_ae (hm hs) ?_
-  filter_upwards [hf2.coeFn_toLp] with ω hω _ using hω
+  have hi := (hf1.restrict (s := s)).hasBochnerIntegral
+  have hp := hasBochnerIntegral_condExpL2 (𝕜 := 𝕜) hm (hf2.toLp f) hs htop.ne
+    (hi.congr (ae_restrict_of_ae hf2.coeFn_toLp.symm))
+  simpa only [sub_self] using hp.sub hi
 
 end Complete
 
@@ -672,13 +722,15 @@ theorem exists_isCondExp_of_nonneg_of_le (hm : m ≤ m₀) (h' : IsCondExp m μ 
   obtain ⟨t, ht, hσ, hgt⟩ :=
     exists_mem_sigmaFinite_trim_restrict hm (h'.integrable hf') h'.aestronglyMeasurable
   obtain ⟨g, hg⟩ := exists_isCondExp_of_setIntegral_compl_eq_zero hm ht hf fun s hs hst ↦ by
-    have hf's : ∫ x in s, f' x ∂μ = 0 := by
-      rw [← h'.setIntegral_eq s hs hf'.integrableOn]
-      exact integral_eq_zero_of_ae (ae_restrict_of_ae_restrict_of_subset hst hgt)
-    refine le_antisymm ?_ (integral_nonneg_of_ae (ae_restrict_of_ae hf0))
-    calc ∫ x in s, f x ∂μ ≤ ∫ x in s, f' x ∂μ :=
-          integral_mono_ae hf.integrableOn hf'.integrableOn (ae_restrict_of_ae hff')
-      _ = 0 := hf's
+    apply (integral_eq_iff_hasBochnerIntegral hf.restrict.bochnerIntegralExists).mp
+    have hf's : HasBochnerIntegral f' 0 (μ.restrict s) := by
+      apply (h'.hasBochnerIntegral_iff hs hf'.integrableOn).mp
+      exact HasBochnerIntegral.zero.congr
+        (EventuallyEq.symm (ae_restrict_of_ae_restrict_of_subset hst hgt))
+    exact le_antisymm
+      ((hasBochnerIntegral_integral hf.restrict.bochnerIntegralExists).mono
+        hf's (ae_restrict_of_ae hff'))
+      (integral_nonneg_of_ae (ae_restrict_of_ae hf0) hf.restrict.bochnerIntegralExists)
   exact ⟨g, hg, hg.nonneg hm hf hf0⟩
 
 end IsCondExp

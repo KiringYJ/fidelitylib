@@ -190,23 +190,30 @@ theorem lintegral_eq {f : α → ℝ≥0∞} {g : β → ℝ≥0∞} (h : IdentD
   rw [← lintegral_map' h.aemeasurable_fst aemeasurable_id, ←
     lintegral_map' h.aemeasurable_snd aemeasurable_id, h.map_eq]
 
+theorem hasBochnerIntegral_snd [NormedAddCommGroup γ] [NormedSpace ℝ γ] [BorelSpace γ]
+    (h : IdentDistrib f g μ ν) {x : γ} (hf : HasBochnerIntegral f x μ) :
+    HasBochnerIntegral g x ν := by
+  have A : AEStronglyMeasurable id (μ.map f h.aemeasurable_fst) := by
+    rw [aestronglyMeasurable_iff_aemeasurable_separable]
+    obtain ⟨t, hsep, ht⟩ := (aestronglyMeasurable_iff_aemeasurable_separable.mp
+      hf.integrable.aestronglyMeasurable).2
+    refine ⟨aemeasurable_id, ⟨closure t, hsep.closure, ?_⟩⟩
+    rw [ae_map_iff h.aemeasurable_fst]
+    · filter_upwards [ht] with y hy using subset_closure hy
+    · exact isClosed_closure.measurableSet
+  have hm := hf.map (g := id) h.aemeasurable_fst A
+  rw [h.map_eq] at hm
+  exact hm.comp_aemeasurable (φ := g) (g := id) h.aemeasurable_snd
+
+theorem bochnerIntegralExists_snd [NormedAddCommGroup γ] [NormedSpace ℝ γ] [BorelSpace γ]
+    (h : IdentDistrib f g μ ν) (hf : BochnerIntegralExists f μ) :
+    BochnerIntegralExists g ν :=
+  (h.hasBochnerIntegral_snd (hasBochnerIntegral_integral hf)).bochnerIntegralExists
+
 theorem integral_eq [NormedAddCommGroup γ] [NormedSpace ℝ γ] [BorelSpace γ]
-    (h : IdentDistrib f g μ ν) : ∫ x, f x ∂μ = ∫ x, g x ∂ν := by
-  by_cases hf : AEStronglyMeasurable f μ
-  · have A : AEStronglyMeasurable id (Measure.map f μ) := by
-      rw [aestronglyMeasurable_iff_aemeasurable_separable]
-      rcases (aestronglyMeasurable_iff_aemeasurable_separable.1 hf).2 with ⟨t, t_sep, ht⟩
-      refine ⟨aemeasurable_id, ⟨closure t, t_sep.closure, ?_⟩⟩
-      rw [ae_map_iff h.aemeasurable_fst]
-      · filter_upwards [ht] with x hx using subset_closure hx
-      · exact isClosed_closure.measurableSet
-    change ∫ x, id (f x) ∂μ = ∫ x, id (g x) ∂ν
-    rw [← integral_map h.aemeasurable_fst A]
-    rw [h.map_eq] at A
-    rw [← integral_map h.aemeasurable_snd A, h.map_eq]
-  · rw [integral_non_aestronglyMeasurable hf]
-    rw [h.aestronglyMeasurable_iff] at hf
-    rw [integral_non_aestronglyMeasurable hf]
+    (h : IdentDistrib f g μ ν) (hf : BochnerIntegralExists f μ) :
+    integral μ f hf = integral ν g (h.bochnerIntegralExists_snd hf) :=
+  (h.hasBochnerIntegral_snd (hasBochnerIntegral_integral hf)).integral_eq.symm
 
 theorem eLpNorm_eq [NormedAddCommGroup γ] [OpensSigmaAlgebra γ] (h : IdentDistrib f g μ ν)
     (p : ℝ≥0∞) : eLpNorm f p μ = eLpNorm g p ν := by
@@ -292,14 +299,24 @@ theorem const_div [Group γ] [MeasurableDiv γ] (h : IdentDistrib f g μ ν) (c 
 lemma inv [Inv γ] [MeasurableInv γ] (h : IdentDistrib f g μ ν) :
     IdentDistrib f⁻¹ g⁻¹ μ ν := h.comp measurable_inv
 
-theorem evariance_eq {f : α → ℝ} {g : β → ℝ} (h : IdentDistrib f g μ ν) :
-    evariance f μ = evariance g ν := by
-  convert! (h.sub_const (∫ x, f x ∂μ)).nnnorm.coe_nnreal_ennreal.sq.lintegral_eq
-  rw [h.integral_eq]
-  rfl
+theorem centered {f : α → ℝ} {g : β → ℝ} (h : IdentDistrib f g μ ν) (hf : Integrable f μ) :
+    IdentDistrib (ProbabilityTheory.centered f μ hf)
+      (ProbabilityTheory.centered g ν (h.integrable_snd hf)) μ ν := by
+  unfold ProbabilityTheory.centered
+  rw [h.integral_eq hf.bochnerIntegralExists]
+  exact h.sub_const _
 
-theorem variance_eq {f : α → ℝ} {g : β → ℝ} (h : IdentDistrib f g μ ν) :
-    variance f μ = variance g ν := by rw [variance, h.evariance_eq]; rfl
+theorem evariance_eq {f : α → ℝ} {g : β → ℝ} (h : IdentDistrib f g μ ν) (hf : Integrable f μ) :
+    evariance f μ hf = evariance g ν (h.integrable_snd hf) :=
+  (h.centered hf).nnnorm.coe_nnreal_ennreal.sq.lintegral_eq
+
+theorem varianceExists_snd {f : α → ℝ} {g : β → ℝ} (h : IdentDistrib f g μ ν)
+    (hf : VarianceExists f μ) : VarianceExists g ν :=
+  ⟨h.integrable_snd hf.integrable, (h.centered hf.integrable).sq.integrable_snd hf.integrable_sq⟩
+
+theorem variance_eq {f : α → ℝ} {g : β → ℝ} (h : IdentDistrib f g μ ν) (hf : VarianceExists f μ) :
+    variance f μ hf = variance g ν (h.varianceExists_snd hf) :=
+  (h.centered hf.integrable).sq.integral_eq hf.integrable_sq.bochnerIntegralExists
 
 end IdentDistrib
 

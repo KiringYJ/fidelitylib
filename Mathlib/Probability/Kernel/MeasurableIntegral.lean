@@ -1,28 +1,23 @@
 /-
 Copyright (c) 2023 Rémy Degenne. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Rémy Degenne
+Authors: Rémy Degenne, Yi-Jing Tseng
 -/
 module
 
-public import Mathlib.MeasureTheory.Integral.DominatedConvergence
+public import Mathlib.MeasureTheory.Integral.Bochner.Evaluation
 public import Mathlib.Probability.Kernel.MeasurableLIntegral
 
 /-!
 # Measurability of the integral against a kernel
 
-The Bochner integral of a strongly measurable function against a kernel is strongly measurable.
-
-## Main statements
-
-* `MeasureTheory.StronglyMeasurable.integral_kernel_prod_right`: the function
-  `a ↦ ∫ b, f a b ∂(κ a)` is measurable, for an s-finite kernel `κ : Kernel α β` and a function
-  `f : α → β → E` such that `uncurry f` is measurable.
-
+For a strongly measurable integrand, simple approximation gives measurable functions
+that converge at every parameter where the target-valued integral exists. This yields
+strong measurability for pointwise families and a.e. strong measurability when section
+integrals are specified only almost everywhere.
 -/
 
 public section
-
 
 open MeasureTheory ProbabilityTheory Function Set Filter
 
@@ -50,110 +45,95 @@ namespace MeasureTheory
 
 variable [NormedSpace ℝ E]
 
-omit [IsSFiniteKernel κ] in
-@[fun_prop]
-theorem StronglyMeasurable.integral_kernel ⦃f : β → E⦄
-    (hf : StronglyMeasurable f) : StronglyMeasurable fun x ↦ ∫ y, f y ∂κ x := by
-  by_cases hE : CompleteSpace E; swap
-  · simp [integral, hE, stronglyMeasurable_const]
+/-- Given a measurable family of section masses, one sequence of strongly measurable
+functions approximates all section values wherever they exist. -/
+theorem StronglyMeasurable.exists_section_integral_approximation {δ : Type*} [SigmaAlgebra δ]
+    {f : δ → E} (hf : StronglyMeasurable f) (K : α → Measure β) (T : α → β → δ)
+    (hT : ∀ x, Measurable (T x))
+    (hK : ∀ s : Set δ, MeasurableSet s → Measurable fun x ↦ K x (T x ⁻¹' s)) :
+    ∃ u : ℕ → α → E, (∀ n, StronglyMeasurable (u n)) ∧
+      ∀ x z, HasBochnerIntegral (f ∘ T x) z (K x) → Tendsto (fun n ↦ u n x) atTop (𝓝 z) := by
+  classical
   borelize E
   have : TopologicalSpace.SeparableSpace (range f ∪ {0} : Set E) :=
     hf.separableSpace_range_union_singleton
-  let s : ℕ → SimpleFunc β E := SimpleFunc.approxOn _ hf.measurable (range f ∪ {0}) 0 (by simp)
-  classical
-  let f' n : α → E := {x | Integrable f (κ x)}.indicator fun x ↦
-    ∑ z ∈ (s n).range with z ≠ 0, (κ x).real (s n ⁻¹' {z}) • z
-  refine stronglyMeasurable_of_tendsto (f := f') atTop (fun n ↦ ?_) ?_
-  · refine StronglyMeasurable.indicator ?_ (measurableSet_integrable hf)
-    refine Finset.stronglyMeasurable_fun_sum _ fun _ _ ↦ ?_
-    refine (Measurable.ennreal_toReal ?_).stronglyMeasurable.smul_const _
-    exact κ.measurable_coe ((s n).measurableSet_fiber _)
-  · rw [tendsto_pi_nhds]; intro x
-    by_cases hfx : Integrable f (κ x)
-    · simp only [mem_ofPred_eq, hfx, indicator_of_mem, f']
-      simpa only [s, SimpleFunc.integral_eq_sum_filter] using
-        tendsto_integral_approxOn_of_measurable_of_range_subset hf.measurable hfx
-          (range f ∪ {0}) subset_rfl
-    · simp [f', hfx, integral_undef]
+  let s := SimpleFunc.approxOn f hf.measurable (range f ∪ {0}) 0 (by simp)
+  let u (n : ℕ) (x : α) :=
+    ∑ c ∈ (s n).range with c ≠ 0, (K x).real (T x ⁻¹' (s n ⁻¹' {c})) • c
+  refine ⟨u, fun n ↦ ?_, fun x z hz ↦ ?_⟩
+  · apply Finset.stronglyMeasurable_fun_sum
+    intro c _
+    exact (hK _ ((s n).measurableSet_fiber c)).ennreal_toReal.stronglyMeasurable.smul_const _
+  · have hb := hz.integrable.norm.add hz.integrable.norm
+    have hb' (n y) : ‖s n (T x y)‖ ≤ ‖f (T x y)‖ + ‖f (T x y)‖ :=
+      SimpleFunc.norm_approxOn_zero_le _ _ (T x y) n
+    have hi (n) : HasBochnerIntegral (fun y ↦ s n (T x y)) (u n x) (K x) := by
+      let t := (s n).comp (T x) (hT x)
+      have ht : Integrable t (K x) := hb.mono' t.aestronglyMeasurable (ae_of_all _ (hb' n))
+      have hsub : {c ∈ t.range | c ≠ 0} ⊆ (s n).range := by
+        intro c hc
+        obtain ⟨y, hy⟩ := SimpleFunc.mem_range.mp (Finset.mem_filter.mp hc).1
+        exact SimpleFunc.mem_range.mpr ⟨T x y, hy⟩
+      have he := t.hasBochnerIntegral ht
+      rw [SimpleFunc.integral_eq_sum_of_subset hsub] at he
+      exact he
+    refine (hasBochnerIntegral_iff_tendsto_of_dominated_convergence hi hb
+      (fun n ↦ ae_of_all _ (hb' n)) ?_).mp hz
+    filter_upwards with y
+    apply SimpleFunc.tendsto_approxOn
+    exact subset_closure (Or.inl (mem_range_self _))
 
-theorem StronglyMeasurable.integral_kernel_prod_right ⦃f : α → β → E⦄
-    (hf : StronglyMeasurable (uncurry f)) : StronglyMeasurable fun x => ∫ y, f x y ∂κ x := by
-  classical
-  by_cases hE : CompleteSpace E; swap
-  · simp [integral, hE, stronglyMeasurable_const]
-  borelize E
-  have : TopologicalSpace.SeparableSpace (range (uncurry f) ∪ {0} : Set E) :=
-    hf.separableSpace_range_union_singleton
-  let s : ℕ → SimpleFunc (α × β) E :=
-    SimpleFunc.approxOn _ hf.measurable (range (uncurry f) ∪ {0}) 0 (by simp)
-  let s' : ℕ → α → SimpleFunc β E := fun n x => (s n).comp (Prod.mk x) measurable_prodMk_left
-  let f' : ℕ → α → E := fun n =>
-    {x | Integrable (f x) (κ x)}.indicator fun x ↦
-      ∑ z ∈ (s n).range with z ≠ 0, (κ x).real (s' n x ⁻¹' {z}) • z
-  have hf' : ∀ n, StronglyMeasurable (f' n) := by
-    intro n; refine StronglyMeasurable.indicator ?_ (measurableSet_kernel_integrable hf)
-    refine Finset.stronglyMeasurable_fun_sum _ fun x _ => ?_
-    refine (Measurable.ennreal_toReal ?_).stronglyMeasurable.smul_const _
-    simp only [s', SimpleFunc.coe_comp, preimage_comp]
-    apply Kernel.measurable_kernel_prodMk_left
-    exact (s n).measurableSet_fiber x
-  have h2f' : Tendsto f' atTop (𝓝 fun x : α => ∫ y : β, f x y ∂κ x) := by
-    rw [tendsto_pi_nhds]; intro x
-    by_cases hfx : Integrable (f x) (κ x)
-    · have (n : _) : Integrable (s' n x) (κ x) := by
-        apply (hfx.norm.add hfx.norm).mono' (s' n x).aestronglyMeasurable
-        filter_upwards with y
-        simp_rw [s', SimpleFunc.coe_comp]; exact SimpleFunc.norm_approxOn_zero_le _ _ (x, y) n
-      have he (n : ℕ) : (s' n x).integral (κ x) (this n) =
-          ∑ z ∈ (s n).range with z ≠ 0, (κ x).real (s' n x ⁻¹' {z}) • z :=
-        SimpleFunc.integral_eq_sum_of_subset ((Finset.filter_subset _ _).trans
-          (SimpleFunc.range_comp_subset_range _ _)) (this n)
-      simp only [f', hfx, ← he, SimpleFunc.integral_eq_integral, indicator_of_mem, mem_ofPred_eq]
-      refine
-        tendsto_integral_of_dominated_convergence (fun y => ‖f x y‖ + ‖f x y‖)
-          (fun n => (s' n x).aestronglyMeasurable) (hfx.norm.add hfx.norm) ?_ ?_
-      · -- Porting note: was
-        -- exact fun n => Eventually.of_forall fun y =>
-        --   SimpleFunc.norm_approxOn_zero_le _ _ (x, y) n
-        exact fun n => Eventually.of_forall fun y =>
-          SimpleFunc.norm_approxOn_zero_le hf.measurable (by simp) (x, y) n
-      · refine Eventually.of_forall fun y => SimpleFunc.tendsto_approxOn hf.measurable (by simp) ?_
-        apply subset_closure
-        simp [-uncurry_apply_pair]
-    · simp [f', hfx, integral_undef]
-  exact stronglyMeasurable_of_tendsto _ hf' h2f'
+omit [IsSFiniteKernel κ] in
+theorem StronglyMeasurable.of_hasBochnerIntegral_kernel {f : β → E} {g : α → E}
+    (hf : StronglyMeasurable f) (hg : ∀ x, HasBochnerIntegral f (g x) (κ x)) :
+    StronglyMeasurable g := by
+  obtain ⟨u, hu, ht⟩ := hf.exists_section_integral_approximation κ (fun _ ↦ id)
+    (fun _ ↦ measurable_id) (fun _ hs ↦ κ.measurable_coe hs)
+  exact stronglyMeasurable_of_tendsto _ hu (tendsto_pi_nhds.mpr fun x ↦ ht _ _ (hg x))
 
-theorem StronglyMeasurable.integral_kernel_prod_right' ⦃f : α × β → E⦄ (hf : StronglyMeasurable f) :
-    StronglyMeasurable fun x => ∫ y, f (x, y) ∂κ x := by
-  rw [← uncurry_curry f] at hf
-  exact hf.integral_kernel_prod_right
+omit [IsSFiniteKernel κ] in
+@[fun_prop]
+theorem StronglyMeasurable.integral_kernel {f : β → E} (hf : StronglyMeasurable f)
+    (he : ∀ x, BochnerIntegralExists f (κ x)) :
+    StronglyMeasurable fun x ↦ integral (κ x) f (he x) :=
+  hf.of_hasBochnerIntegral_kernel (fun x ↦ hasBochnerIntegral_integral (he x))
+
+theorem StronglyMeasurable.integral_kernel_prod_right {f : α → β → E}
+    (hf : StronglyMeasurable (uncurry f)) (he : ∀ x, BochnerIntegralExists (f x) (κ x)) :
+    StronglyMeasurable fun x ↦ integral (κ x) (f x) (he x) := by
+  obtain ⟨u, hu, ht⟩ := hf.exists_section_integral_approximation κ Prod.mk
+    (fun _ ↦ measurable_prodMk_left) (fun _ hs ↦ Kernel.measurable_kernel_prodMk_left hs)
+  exact stronglyMeasurable_of_tendsto _ hu (tendsto_pi_nhds.mpr
+    fun x ↦ ht _ _ (hasBochnerIntegral_integral (he x)))
+
+theorem StronglyMeasurable.integral_kernel_prod_right' {f : α × β → E}
+    (hf : StronglyMeasurable f) (he : ∀ x, BochnerIntegralExists (fun y ↦ f (x, y)) (κ x)) :
+    StronglyMeasurable fun x ↦ integral (κ x) (fun y ↦ f (x, y)) (he x) :=
+  StronglyMeasurable.integral_kernel_prod_right (f := curry f) hf he
 
 theorem StronglyMeasurable.integral_kernel_prod_right'' {f : β × γ → E}
-    (hf : StronglyMeasurable f) : StronglyMeasurable fun x => ∫ y, f (x, y) ∂η (a, x) := by
-  change
-    StronglyMeasurable
-      ((fun x => ∫ y, (fun u : (α × β) × γ => f (u.1.2, u.2)) (x, y) ∂η x) ∘ fun x => (a, x))
-  apply StronglyMeasurable.comp_measurable _ (measurable_prodMk_left (m := mα))
-  · have := MeasureTheory.StronglyMeasurable.integral_kernel_prod_right' (κ := η)
-      (hf.comp_measurable (measurable_fst.snd.prodMk measurable_snd))
-    simpa using this
+    (hf : StronglyMeasurable f) (he : ∀ x, BochnerIntegralExists (fun y ↦ f (x, y)) (η (a, x))) :
+    StronglyMeasurable fun x ↦ integral (η (a, x)) (fun y ↦ f (x, y)) (he x) := by
+  obtain ⟨u, hu, ht⟩ := hf.exists_section_integral_approximation (fun x ↦ η (a, x)) Prod.mk
+    (fun _ ↦ measurable_prodMk_left) (fun _ hs ↦
+      (Kernel.measurable_kernel_prodMk_left (κ := η)
+        ((measurable_fst.snd.prodMk measurable_snd) hs)).comp measurable_prodMk_left)
+  exact stronglyMeasurable_of_tendsto _ hu (tendsto_pi_nhds.mpr
+    fun x ↦ ht _ _ (hasBochnerIntegral_integral (he x)))
 
-theorem StronglyMeasurable.integral_kernel_prod_left ⦃f : β → α → E⦄
-    (hf : StronglyMeasurable (uncurry f)) : StronglyMeasurable fun y => ∫ x, f x y ∂κ y :=
-  (hf.comp_measurable measurable_swap).integral_kernel_prod_right'
+theorem StronglyMeasurable.integral_kernel_prod_left {f : β → α → E}
+    (hf : StronglyMeasurable (uncurry f)) (he : ∀ y, BochnerIntegralExists (fun x ↦ f x y) (κ y)) :
+    StronglyMeasurable fun y ↦ integral (κ y) (fun x ↦ f x y) (he y) :=
+  (hf.comp_measurable measurable_swap).integral_kernel_prod_right' he
 
-theorem StronglyMeasurable.integral_kernel_prod_left' ⦃f : β × α → E⦄ (hf : StronglyMeasurable f) :
-    StronglyMeasurable fun y => ∫ x, f (x, y) ∂κ y :=
-  (hf.comp_measurable measurable_swap).integral_kernel_prod_right'
+theorem StronglyMeasurable.integral_kernel_prod_left' {f : β × α → E}
+    (hf : StronglyMeasurable f) (he : ∀ y, BochnerIntegralExists (fun x ↦ f (x, y)) (κ y)) :
+    StronglyMeasurable fun y ↦ integral (κ y) (fun x ↦ f (x, y)) (he y) :=
+  (hf.comp_measurable measurable_swap).integral_kernel_prod_right' he
 
-theorem StronglyMeasurable.integral_kernel_prod_left'' {f : γ × β → E} (hf : StronglyMeasurable f) :
-    StronglyMeasurable fun y => ∫ x, f (x, y) ∂η (a, y) := by
-  change
-    StronglyMeasurable
-      ((fun y => ∫ x, (fun u : γ × α × β => f (u.1, u.2.2)) (x, y) ∂η y) ∘ fun x => (a, x))
-  apply StronglyMeasurable.comp_measurable _ (measurable_prodMk_left (m := mα))
-  · have := MeasureTheory.StronglyMeasurable.integral_kernel_prod_left' (κ := η)
-      (hf.comp_measurable (measurable_fst.prodMk measurable_snd.snd))
-    simpa using this
+theorem StronglyMeasurable.integral_kernel_prod_left'' {f : γ × β → E}
+    (hf : StronglyMeasurable f) (he : ∀ y, BochnerIntegralExists (fun x ↦ f (x, y)) (η (a, y))) :
+    StronglyMeasurable fun y ↦ integral (η (a, y)) (fun x ↦ f (x, y)) (he y) :=
+  (hf.comp_measurable measurable_swap).integral_kernel_prod_right'' he
 
 end MeasureTheory

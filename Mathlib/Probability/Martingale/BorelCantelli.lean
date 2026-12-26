@@ -103,8 +103,11 @@ theorem Submartingale.eLpNorm_stoppedAbove_le (hf : Submartingale f ℱ μ)
     eLpNorm (stoppedAbove f r i) 1 μ ≤ 2 * μ Set.univ * ENNReal.ofReal (r + R) := by
   refine eLpNorm_one_le_of_le' ((hf.stoppedAbove r).integrable _) ?_
     (stoppedAbove_le hr hf0 hbdd i)
-  rw [← setIntegral_univ]
+  rw [← setIntegral_univ ((hf.stoppedAbove r).integrable i).bochnerIntegralExists]
   refine le_trans ?_ ((hf.stoppedAbove r).setIntegral_le zero_le MeasurableSet.univ)
+  refine le_of_eq (Eq.symm ((integral_eq_iff_hasBochnerIntegral _).mpr ?_))
+  apply HasBochnerIntegral.zero.congr
+  filter_upwards with x
   simp [stoppedAbove, stoppedProcess, hf0]
 
 theorem Submartingale.eLpNorm_stoppedAbove_le' [IsFiniteMeasure μ]

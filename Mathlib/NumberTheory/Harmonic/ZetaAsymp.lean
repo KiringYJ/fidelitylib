@@ -9,6 +9,7 @@ public import Mathlib.NumberTheory.LSeries.Dirichlet
 public import Mathlib.NumberTheory.Harmonic.GammaDeriv
 public import Mathlib.Analysis.Asymptotics.Lemmas
 public import Mathlib.Analysis.Calculus.DSlope
+public import Mathlib.MeasureTheory.Integral.Bochner.Continuity
 
 import Mathlib.Analysis.Calculus.Deriv.Star
 import Mathlib.Analysis.Normed.Module.Connected
@@ -77,11 +78,20 @@ private lemma continuous_termIntegrand (n : ℕ) (s : ℝ) :
   exact (continuous_const.add continuous_subtype_val).rpow_const
     (fun t ↦ Or.inl (term_base_pos n t).ne')
 
+lemma term_welldef (n : ℕ) (s : ℝ) :
+    Integrable (termIntegrand n s) (volume.comap Subtype.val) := by
+  let _ : IsFiniteMeasureOnCompacts
+      (volume.comap (Subtype.val : Icc (0 : ℝ) 1 → ℝ)) :=
+    IsFiniteMeasureOnCompacts.comap' volume continuous_subtype_val
+      (MeasurableEmbedding.subtype_coe measurableSet_Icc)
+  exact (continuous_termIntegrand n s).integrable_of_hasCompactSupport
+    (HasCompactSupport.of_compactSpace _)
+
 /-- The nth positive summand in the integral representation used for zeta asymptotics.
 The path `x = n + 1 + t` has endpoints `n + 1` and `n + 2`;
 its unit-interval parametrization keeps every denominator in its exact positive domain. -/
 noncomputable def term (n : ℕ) (s : ℝ) : ℝ :=
-  ∫ t : Icc (0 : ℝ) 1, termIntegrand n s t ∂(volume.comap Subtype.val)
+  integral (volume.comap Subtype.val) (termIntegrand n s) (term_welldef n s).bochnerIntegralExists
 
 /-- The first `N` positive summands. -/
 noncomputable def termSum (s : ℝ) (N : ℕ) : ℝ := ∑ n ∈ Finset.range N, term n s
@@ -95,16 +105,7 @@ private lemma termIntegrand_nonneg (n : ℕ) (s : ℝ) (t : Icc (0 : ℝ) 1) :
   div_nonneg t.2.1 (rpow_pos_of_pos (term_base_pos n t) _).le
 
 lemma term_nonneg (n : ℕ) (s : ℝ) : 0 ≤ term n s :=
-  integral_nonneg (fun t ↦ termIntegrand_nonneg n s t)
-
-lemma term_welldef (n : ℕ) (s : ℝ) :
-    Integrable (termIntegrand n s) (volume.comap Subtype.val) := by
-  let _ : IsFiniteMeasureOnCompacts
-      (volume.comap (Subtype.val : Icc (0 : ℝ) 1 → ℝ)) :=
-    IsFiniteMeasureOnCompacts.comap' volume continuous_subtype_val
-      (MeasurableEmbedding.subtype_coe measurableSet_Icc)
-  exact (continuous_termIntegrand n s).integrable_of_hasCompactSupport
-    (HasCompactSupport.of_compactSpace _)
+  integral_nonneg (fun t ↦ termIntegrand_nonneg n s t) (term_welldef n s).bochnerIntegralExists
 
 section s_eq_one
 
@@ -161,7 +162,7 @@ lemma term_one (n : ℕ) :
   calc
     term n 1 = F (path ⟨1, zero_le_one, le_rfl⟩) - F (path ⟨0, le_rfl, zero_le_one⟩) := by
       change term n 1 = F (path 1) - F (path 0)
-      simpa only [term, one_smul] using h
+      simpa only [term, one_smul] using h (term_welldef n 1).bochnerIntegralExists
     _ = (log (n + 2) - log (n + 1)) - 1 / ((n : ℝ) + 2) := by
       dsimp [F, path]
       have hn : (0 : ℝ) < n + 1 := by positivity
@@ -242,7 +243,7 @@ lemma term_of_lt (n : ℕ) {s : ℝ} (hs : 1 < s) :
   calc
     term n s = F (path ⟨1, zero_le_one, le_rfl⟩) - F (path ⟨0, le_rfl, zero_le_one⟩) := by
       change term n s = F (path 1) - F (path 0)
-      simpa only [term, one_smul] using h
+      simpa only [term, one_smul] using h (term_welldef n s).bochnerIntegralExists
     _ = _ := by
       dsimp [F, path]
       have h₁ : (0 : ℝ) < n + 1 := by positivity
@@ -368,9 +369,8 @@ private lemma termIntegrand_le (n : ℕ) {s : ℝ} (hs : 1 ≤ s)
     (rpow_le_rpow_of_exponent_le hb he)
 
 lemma continuousOn_term (n : ℕ) : ContinuousOn (term n) (Ici 1) := by
-  unfold term
-  apply continuousOn_of_dominated (bound := termIntegrand n 1)
-  · exact fun s _ ↦ (term_welldef n s).aestronglyMeasurable
+  refine continuousOn_of_dominated (F := termIntegrand n) (b := termIntegrand n 1)
+    (fun s _ ↦ hasBochnerIntegral_integral (term_welldef n s).bochnerIntegralExists) ?_ ?_ ?_
   · intro s hs
     filter_upwards with t
     rw [Real.norm_eq_abs, abs_of_nonneg (termIntegrand_nonneg n s t)]
@@ -390,7 +390,8 @@ lemma continuousOn_termTSum {F : ℝ → ℝ}
   refine continuousOn_tsum (fun n ↦ continuousOn_term n) term_tsum_one.summable
     (fun n s hs ↦ ?_) hF
   rw [Real.norm_eq_abs, abs_of_nonneg (term_nonneg n s)]
-  exact integral_mono (term_welldef n s) (term_welldef n 1) (termIntegrand_le n hs)
+  exact integral_mono (term_welldef n s).bochnerIntegralExists
+    (term_welldef n 1).bochnerIntegralExists (termIntegrand_le n hs)
 
 @[deprecated (since := "2026-05-27")] alias continuousOn_term_tsum := continuousOn_termTSum
 

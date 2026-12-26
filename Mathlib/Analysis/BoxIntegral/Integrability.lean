@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.BoxIntegral.Basic
 public import Mathlib.MeasureTheory.Integral.Bochner.Set
+public import Mathlib.MeasureTheory.Integral.Bochner.Real
 
 /-!
 # McShane integrability vs Bochner integrability
@@ -210,14 +211,15 @@ set_option backward.defeqAttrib.useBackward true in
 theorem IntegrableOn.hasBoxIntegral [CompleteSpace E] {f : (ι → ℝ) → E} {μ : Measure (ι → ℝ)}
     [IsLocallyFiniteMeasure μ] {I : Box ι} (hf : IntegrableOn f I μ) (l : IntegrationParams)
     (hl : l.bRiemann = false) :
-    HasIntegral.{u, v, v} I l f μ.toBoxAdditive.toSMul (∫ x in I, f x ∂μ) := by
+    HasIntegral.{u, v, v} I l f μ.toBoxAdditive.toSMul
+      (MeasureTheory.integral (μ.restrict I) f (Integrable.bochnerIntegralExists hf)) := by
   borelize E
   -- First we replace an `ae_strongly_measurable` function by a measurable one.
   rcases hf.aestronglyMeasurable with ⟨g, hg, hfg⟩
   have : SeparableSpace (range g ∪ {0} : Set E) := hg.separableSpace_range_union_singleton
-  rw [integral_congr_ae hfg]; have hgi : IntegrableOn g I μ := (integrable_congr hfg).1 hf
+  rw [integral_congr_ae hfg (Integrable.bochnerIntegralExists hf)]
+  have hgi : IntegrableOn g I μ := (integrable_congr hfg).1 hf
   refine BoxIntegral.HasIntegral.congr_ae ?_ hfg.symm hl
-  clear! f
   /- Now consider the sequence of simple functions
     `SimpleFunc.approxOn g hg.measurable (range g ∪ {0}) 0 (by simp)`
     approximating `g`. Recall some properties of this sequence. -/
@@ -236,11 +238,15 @@ theorem IntegrableOn.hasBoxIntegral [CompleteSpace E] {f : (ι → ℝ) → E} {
   refine HasIntegral.of_mul (μ.real I + 1 + 1) fun ε ε0 => ?_
   lift ε to ℝ≥0 using ε0.le; rw [NNReal.coe_pos] at ε0; have ε0' := ENNReal.coe_pos.2 ε0
   -- Choose `N` such that the integral of `‖f N x - g x‖` is less than or equal to `ε`.
-  obtain ⟨N₀, hN₀⟩ : ∃ N : ℕ, ∫ x in I, ‖f N x - g x‖ ∂μ ≤ ε := by
+  have hdiff (n : ℕ) : Integrable (fun x ↦ ‖f n x - g x‖) (μ.restrict I) :=
+    ((hfi n).sub hgi).norm
+  obtain ⟨N₀, hN₀⟩ : ∃ N : ℕ, MeasureTheory.integral (μ.restrict I)
+      (fun x ↦ ‖f N x - g x‖) (hdiff N).bochnerIntegralExists ≤ ε := by
     have : Tendsto (fun n => ∫⁻ x in I, ‖f n x - g x‖₊ ∂μ) atTop (𝓝 0) :=
       SimpleFunc.tendsto_approxOn_range_L1_enorm hg.measurable hgi
     refine (this.eventually (ge_mem_nhds ε0')).exists.imp fun N hN => ?_
-    exact integral_coe_le_of_lintegral_coe_le hN
+    exact (lintegral_coe_le_coe_iff_integral_le
+      (f := fun x ↦ ‖f N x - g x‖₊) (hdiff N)).mp hN
   -- For each `x`, we choose `Nx x ≥ N₀` such that `dist (f Nx x) (g x) ≤ ε`.
   have : ∀ x, ∃ N₁, N₀ ≤ N₁ ∧ dist (f N₁ x) (g x) ≤ ε := fun x ↦ by
     have : Tendsto (f · x) atTop (𝓝 <| g x) :=
@@ -259,8 +265,12 @@ theorem IntegrableOn.hasBoxIntegral [CompleteSpace E] {f : (ι → ℝ) → E} {
     integral sum by `f (Nx x)`; then we replace each `μ J • f (Nx (π.tag J)) (π.tag J)`
     by the Bochner integral of `f (Nx (π.tag J)) x` over `J`, then we jump to the Bochner
     integral of `g`. -/
+  have hi (n : ℕ) (J : Box ι) : BochnerIntegralExists (f n) (μ.restrict J) := by
+    have := Fact.mk (J.measure_coe_lt_top μ)
+    exact (f n).bochnerIntegralExists (f n).integrable_of_isFiniteMeasure
   refine (dist_triangle4 _ (∑ J ∈ π.boxes, μ.real J • f (Nx <| π.tag J) (π.tag J))
-    (∑ J ∈ π.boxes, ∫ x in J, f (Nx <| π.tag J) x ∂μ) _).trans ?_
+    (∑ J ∈ π.boxes, MeasureTheory.integral (μ.restrict J) (f (Nx (π.tag J)))
+      (hi (Nx (π.tag J)) J)) _).trans ?_
   rw [add_mul, add_mul, one_mul]
   refine add_le_add_three ?_ ?_ ?_
   · /- Since each `f (Nx <| π.tag J)` is `ε`-close to `g (π.tag J)`, replacing the latter with
@@ -292,8 +302,9 @@ theorem IntegrableOn.hasBoxIntegral [CompleteSpace E] {f : (ι → ℝ) → E} {
     · refine sum_congr rfl fun J hJ => ?_
       simp [hNxn J hJ]
     · refine sum_congr rfl fun J hJ => ?_
-      rw [hNxn J hJ, SimpleFunc.box_integral_eq_integral _ _ _ _ hl,
-        SimpleFunc.integral_eq_integral]
+      simp only [hNxn J hJ]
+      rw [SimpleFunc.box_integral_eq_integral _ _ _ _ hl]
+      exact (SimpleFunc.integral_eq_integral _ _).symm
   · /-  For the last jump, we use the fact that the distance between `f (Nx x) x` and `g x` is less
         than or equal to the distance between `f N₀ x` and `g x` and the integral of
         `‖f N₀ x - g x‖` is less than or equal to `ε`. -/
@@ -303,12 +314,22 @@ theorem IntegrableOn.hasBoxIntegral [CompleteSpace E] {f : (ι → ℝ) → E} {
     have hgi : ∀ J ∈ π, IntegrableOn g (↑J) μ := fun J hJ => hgi.mono_set (π.le_of_mem' J hJ)
     have hfgi : ∀ (n), ∀ J ∈ π, IntegrableOn (fun x => ‖f n x - g x‖) J μ := fun n J hJ =>
       ((hfi n J hJ).sub (hgi J hJ)).norm
-    rw [← hπp.iUnion_eq, Prepartition.iUnion_def',
-      integral_biUnion_finset π.boxes (fun J _ => J.measurableSet_coe) π.pairwiseDisjoint hgi,
-      integral_biUnion_finset π.boxes (fun J _ => J.measurableSet_coe) π.pairwiseDisjoint (hfgi _)]
-    refine dist_sum_sum_le_of_le _ fun J hJ => ?_
-    rw [dist_eq_norm, ← integral_sub (hfi _ J hJ) (hgi J hJ)]
-    refine norm_integral_le_of_norm_le (hfgi _ J hJ) (Eventually.of_forall fun x => ?_)
+    have he (u : (ι → ℝ) → E) (hu : ∀ J ∈ π, IntegrableOn u (↑J) μ) :=
+      hasBochnerIntegral_biUnion_finset (μ := μ) (f := u) π.boxes
+        (s := fun J ↦ (J : Set (ι → ℝ))) (fun J _ ↦ J.measurableSet_coe) π.pairwiseDisjoint
+        (fun J h ↦ Integrable.bochnerIntegralExists (hu J h))
+    have hg' := he g hgi
+    have hd' := hasBochnerIntegral_biUnion_finset (μ := μ)
+      (f := fun x ↦ ‖f N₀ x - g x‖) π.boxes (s := fun J ↦ (J : Set (ι → ℝ)))
+      (fun J _ ↦ J.measurableSet_coe) π.pairwiseDisjoint
+      (fun J h ↦ Integrable.bochnerIntegralExists (hfgi N₀ J h))
+    rw [← Prepartition.iUnion_def', hπp.iUnion_eq] at hg' hd'
+    rw [hg'.integral_eq, hd'.integral_eq, ← Finset.sum_attach π.boxes]
+    refine dist_sum_sum_le_of_le _ fun J _ ↦ ?_
+    rw [dist_eq_norm, ← integral_sub (hi _ _) (Integrable.bochnerIntegralExists (hgi J J.2))]
+    refine MeasureTheory.norm_integral_le_of_norm_le (hfgi N₀ J J.2)
+      (Eventually.of_forall fun x ↦ ?_)
+      ((hi _ _).sub (Integrable.bochnerIntegralExists (hgi J J.2)))
     exact hfg_mono x (hNx (π.tag J))
 
 /-- If `f : ℝⁿ → E` is continuous on a rectangular box `I`, then it is Box integrable on `I`
@@ -316,22 +337,21 @@ w.r.t. a locally finite measure `μ` with the same integral. -/
 theorem ContinuousOn.hasBoxIntegral [CompleteSpace E] {f : (ι → ℝ) → E} (μ : Measure (ι → ℝ))
     [IsLocallyFiniteMeasure μ] {I : Box ι} (hc : ContinuousOn f (Box.Icc I))
     (l : IntegrationParams) :
-    HasIntegral.{u, v, v} I l f μ.toBoxAdditive.toSMul (∫ x in I, f x ∂μ) := by
+    HasIntegral.{u, v, v} I l f μ.toBoxAdditive.toSMul
+      (MeasureTheory.integral (μ.restrict I) f (Integrable.bochnerIntegralExists
+        ((hc.integrableOn_compact I.isCompact_Icc).mono_set Box.coe_subset_Icc))) := by
   obtain ⟨y, hy⟩ := BoxIntegral.integrable_of_continuousOn l hc μ
   convert! hy
   have : IntegrableOn f I μ :=
     IntegrableOn.mono_set (hc.integrableOn_compact I.isCompact_Icc) Box.coe_subset_Icc
   exact HasIntegral.unique (IntegrableOn.hasBoxIntegral this ⊥ rfl) (HasIntegral.mono hy bot_le)
 
-/-- If `f : ℝⁿ → E` is a.e. continuous and bounded on a rectangular box `I`, then it is Box
-integrable on `I` w.r.t. a locally finite measure `μ` with the same integral. -/
-theorem AEContinuous.hasBoxIntegral [CompleteSpace E] {f : (ι → ℝ) → E} (μ : Measure (ι → ℝ))
-    [IsLocallyFiniteMeasure μ] {I : Box ι} (hb : ∃ C : ℝ, ∀ x ∈ Box.Icc I, ‖f x‖ ≤ C)
-    (hc : ∀ᵐ x ∂μ, ContinuousAt f x) (l : IntegrationParams) :
-    HasIntegral.{u, v, v} I l f μ.toBoxAdditive.toSMul (∫ x in I, f x ∂μ) := by
-  obtain ⟨y, hy⟩ := integrable_of_bounded_and_ae_continuous l hb μ hc
-  convert! hy
-  refine HasIntegral.unique (IntegrableOn.hasBoxIntegral ?_ ⊥ rfl) (HasIntegral.mono hy bot_le)
+omit [NormedSpace ℝ E] [Fintype ι] in
+theorem AEContinuous.integrableOn_box [Finite ι] {f : (ι → ℝ) → E}
+    (μ : Measure (ι → ℝ)) [IsLocallyFiniteMeasure μ] {I : Box ι}
+    (hb : ∃ C : ℝ, ∀ x ∈ Box.Icc I, ‖f x‖ ≤ C) (hc : ∀ᵐ x ∂μ, ContinuousAt f x) :
+    IntegrableOn f I μ := by
+  let _ := Fintype.ofFinite ι
   constructor
   · let v := {x : (ι → ℝ) | ContinuousAt f x}
     have : AEStronglyMeasurable f (μ.restrict v) :=
@@ -351,5 +371,19 @@ theorem AEContinuous.hasBoxIntegral [CompleteSpace E] {f : (ι → ℝ) → E} (
     obtain ⟨C, hC⟩ := hb
     refine .of_bounded (C := C) (Filter.eventually_iff_exists_mem.2 ?_)
     use I, self_mem_ae_restrict I.measurableSet_coe, fun y hy ↦ hC y (I.coe_subset_Icc hy)
+
+/-- If `f : ℝⁿ → E` is a.e. continuous and bounded on a rectangular box `I`, then it is Box
+integrable on `I` w.r.t. a locally finite measure `μ` with the same integral. -/
+theorem AEContinuous.hasBoxIntegral [CompleteSpace E] {f : (ι → ℝ) → E} (μ : Measure (ι → ℝ))
+    [IsLocallyFiniteMeasure μ] {I : Box ι} (hb : ∃ C : ℝ, ∀ x ∈ Box.Icc I, ‖f x‖ ≤ C)
+    (hc : ∀ᵐ x ∂μ, ContinuousAt f x) (l : IntegrationParams) :
+    HasIntegral.{u, v, v} I l f μ.toBoxAdditive.toSMul
+      (MeasureTheory.integral (μ.restrict I) f (Integrable.bochnerIntegralExists
+        (AEContinuous.integrableOn_box μ hb hc))) := by
+  obtain ⟨y, hy⟩ := integrable_of_bounded_and_ae_continuous l hb μ hc
+  convert! hy
+  exact HasIntegral.unique
+    ((AEContinuous.integrableOn_box μ hb hc).hasBoxIntegral ⊥ rfl)
+    (HasIntegral.mono hy bot_le)
 
 end MeasureTheory

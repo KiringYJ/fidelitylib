@@ -357,64 +357,87 @@ protected theorem integrableOn_iff (hs : IsFundamentalDomain G s μ) (ht : IsFun
   and_congr (hs.aestronglyMeasurable_on_iff ht hf) (hs.hasFiniteIntegral_on_iff ht hf)
 
 variable [NormedSpace ℝ E]
+variable {f : α → E} {V : G → E} {v : E}
 
 @[to_additive]
-theorem hasSum_integral_of_ac [CompleteSpace E] (h : IsFundamentalDomain G s μ) (hν : ν ≪ μ)
-    (f : α → E) (hf : Integrable f ν) :
-    HasSum (fun g : G ↦ ∫ x in g • s, f x ∂ν) (∫ x, f x ∂ν) := by
-  have hi : Integrable f (Measure.sum fun g : G ↦ ν.restrict (g • s)) := by
+theorem hasSum_integral_of_ac (h : IsFundamentalDomain G s μ) (hν : ν ≪ μ)
+    (hf : HasBochnerIntegral f v ν)
+    (hi : ∀ g, HasBochnerIntegral f (V g) (ν.restrict (g • s))) : HasSum V v := by
+  have H : HasBochnerIntegral f v (Measure.sum fun g : G ↦ ν.restrict (g • s)) := by
     rwa [h.sum_restrict_of_ac hν]
-  have hs := summable_integral_measure hi
-  simpa only [h.sum_restrict_of_ac hν] using hs.hasSum_iff.mpr (integral_sum_measure hi).symm
+  exact H.hasSum_measure hi
 
 @[to_additive]
-theorem hasSum_integral [CompleteSpace E] (h : IsFundamentalDomain G s μ)
-    (f : α → E) (hf : Integrable f μ) :
-    HasSum (fun g : G ↦ ∫ x in g • s, f x ∂μ) (∫ x, f x ∂μ) :=
-  h.hasSum_integral_of_ac (by rfl) f hf
+theorem hasSum_integral (h : IsFundamentalDomain G s μ) (hf : HasBochnerIntegral f v μ)
+    (hi : ∀ g, HasBochnerIntegral f (V g) (μ.restrict (g • s))) : HasSum V v :=
+  h.hasSum_integral_of_ac (by rfl) hf hi
 
 @[to_additive]
-theorem hasSum_integral_smul [CompleteSpace E] (h : IsFundamentalDomain G s μ)
-    (f : α → E) (hf : Integrable f μ) :
-    HasSum (fun g : G ↦ ∫ x in s, f (g • x) ∂μ) (∫ x, f x ∂μ) :=
-  (h.hasSum_integral f hf).congr_fun fun g ↦
-    ((measurePreserving_smul g μ).setIntegral_image_emb (measurableEmbedding_const_smul _) _ _).symm
+theorem hasSum_integral_smul (h : IsFundamentalDomain G s μ) (hf : HasBochnerIntegral f v μ)
+    (hi : ∀ g, HasBochnerIntegral (fun x ↦ f (g • x)) (V g) (μ.restrict s)) : HasSum V v := by
+  refine h.hasSum_integral hf fun g ↦ ?_
+  have he : MeasurableEmbedding (g • · : α → α) := measurableEmbedding_const_smul g
+  rw [← image_smul, ← ((measurePreserving_smul g μ).restrict_image_emb he s).map_eq]
+  exact he.hasBochnerIntegral_map_iff.mpr (hi g)
 
 @[to_additive]
-theorem hasSum_integral_inv_smul [CompleteSpace E] (h : IsFundamentalDomain G s μ) (f : α → E)
-    (hf : Integrable f μ) :
-    HasSum (fun g : G ↦ ∫ x in s, f (g⁻¹ • x) ∂μ) (∫ x, f x ∂μ) :=
-  (Equiv.inv G).hasSum_iff.mpr (h.hasSum_integral_smul f hf)
+theorem hasSum_integral_inv_smul (h : IsFundamentalDomain G s μ) (hf : HasBochnerIntegral f v μ)
+    (hi : ∀ g, HasBochnerIntegral (fun x ↦ f (g⁻¹ • x)) (V g) (μ.restrict s)) : HasSum V v := by
+  apply (Equiv.inv G).hasSum_iff.mp
+  refine h.hasSum_integral_smul hf fun g ↦ ?_
+  simpa using hi g⁻¹
 
 @[to_additive]
-theorem hasSum_setIntegral [CompleteSpace E] (h : IsFundamentalDomain G s μ)
-    {f : α → E} {t : Set α} (hf : IntegrableOn f t μ) :
-    HasSum (fun g : G ↦ ∫ x in t ∩ g • s, f x ∂μ) (∫ x in t, f x ∂μ) := by
-  simpa only [h.restrict_restrict, inter_comm] using
-    h.hasSum_integral_of_ac restrict_le_self.absolutelyContinuous f hf
+theorem hasSum_setIntegral (h : IsFundamentalDomain G s μ)
+    (hf : HasBochnerIntegral f v (μ.restrict t))
+    (hi : ∀ g, HasBochnerIntegral f (V g) (μ.restrict (t ∩ g • s))) : HasSum V v := by
+  refine h.hasSum_integral_of_ac restrict_le_self.absolutelyContinuous hf fun g ↦ ?_
+  rw [h.restrict_restrict, inter_comm]
+  exact hi g
 
 @[to_additive]
-theorem hasSum_setIntegral_inv_smul [CompleteSpace E] (h : IsFundamentalDomain G s μ)
-    {f : α → E} {t : Set α} (hf : IntegrableOn f t μ) :
-    HasSum (fun g : G ↦ ∫ x in g • t ∩ s, f (g⁻¹ • x) ∂μ) (∫ x in t, f x ∂μ) := by
-  refine ((Equiv.inv G).hasSum_iff.mpr (h.hasSum_setIntegral hf)).congr_fun fun g ↦ ?_
-  calc
-    _ = ∫ x in g⁻¹ • (g • t ∩ s), f x ∂μ :=
-      ((measurePreserving_smul g⁻¹ μ).setIntegral_image_emb (measurableEmbedding_const_smul _)
-        f (g • t ∩ s)).symm
-    _ = _ := by simp only [smul_set_inter, inv_smul_smul, Function.comp_apply, Equiv.inv_apply]
+theorem hasSum_setIntegral_inv_smul (h : IsFundamentalDomain G s μ)
+    (hf : HasBochnerIntegral f v (μ.restrict t))
+    (hi : ∀ g, HasBochnerIntegral (fun x ↦ f (g⁻¹ • x)) (V g) (μ.restrict (g • t ∩ s))) :
+    HasSum V v := by
+  apply (Equiv.inv G).hasSum_iff.mp
+  refine h.hasSum_setIntegral hf fun g ↦ ?_
+  have he : MeasurableEmbedding (g • · : α → α) := measurableEmbedding_const_smul g
+  have H := he.hasBochnerIntegral_map_iff.mpr
+    (show HasBochnerIntegral (f ∘ (g • ·)) (V g⁻¹) (μ.restrict (g⁻¹ • t ∩ s)) by
+      simpa only [inv_inv, Function.comp_def] using hi g⁻¹)
+  rw [((measurePreserving_smul g μ).restrict_image_emb he _).map_eq, image_smul,
+    smul_set_inter, smul_inv_smul] at H
+  exact H
+
+open UniformSpace in
+/-- An invariant integrand has the same specified integral over each fundamental domain.
+Working in the completion permits the individual pieces to have no integral in the target. -/
+@[to_additive]
+theorem hasBochnerIntegral_on (hs : IsFundamentalDomain G s μ) (ht : IsFundamentalDomain G t μ)
+    (hf : ∀ (g : G) (x), f (g • x) = f x) (h : HasBochnerIntegral f v (μ.restrict s)) :
+    HasBochnerIntegral f v (μ.restrict t) := by
+  let j : E →L[ℝ] Completion E := Completion.toComplL
+  have ht' := (hs.integrableOn_iff ht hf).mp h.integrable
+  have H := (j.integrable_comp ht').hasBochnerIntegral
+  have hfst := h.continuousLinearMap j
+  have h₁ (g : G) : Integrable (j ∘ f) (μ.restrict (s ∩ g • t)) :=
+    hfst.integrable.mono_measure (Measure.restrict_mono Set.inter_subset_left le_rfl)
+  let z := fun g : G ↦ L1.integral ((h₁ g).toL1 (j ∘ f))
+  have hSum : HasSum z (j v) := ht.hasSum_setIntegral hfst fun g ↦ (h₁ g).hasBochnerIntegral
+  refine ⟨ht', ?_⟩
+  rw [L1.completedIntegral_apply]
+  refine (hSum.unique (hs.hasSum_setIntegral_inv_smul H fun g ↦ ?_)).symm
+  rw [inter_comm]
+  simpa only [hf, Function.comp_apply] using! (h₁ g).hasBochnerIntegral
 
 @[to_additive]
 protected theorem setIntegral_eq (hs : IsFundamentalDomain G s μ) (ht : IsFundamentalDomain G t μ)
-    {f : α → E} (hf : ∀ (g : G) (x), f (g • x) = f x) : ∫ x in s, f x ∂μ = ∫ x in t, f x ∂μ := by
-  by_cases hE : CompleteSpace E; swap
-  · rw [integral_of_not_completeSpace hE, integral_of_not_completeSpace hE]
-  by_cases hfs : IntegrableOn f s μ
-  · have hft : IntegrableOn f t μ := by rwa [ht.integrableOn_iff hs hf]
-    refine (ht.hasSum_setIntegral hfs).unique ?_
-    simpa only [hf, inter_comm] using hs.hasSum_setIntegral_inv_smul hft
-  · rw [integral_undef hfs, integral_undef]
-    rwa [hs.integrableOn_iff ht hf] at hfs
+    (hf : ∀ (g : G) (x), f (g • x) = f x)
+    (h : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral _ f h = integral (μ.restrict t) f
+      (hs.hasBochnerIntegral_on ht hf h.choose_spec).bochnerIntegralExists :=
+  (hs.hasBochnerIntegral_on ht hf (hasBochnerIntegral_integral h)).integral_eq.symm
 
 /-- If the action of a countable group `G` admits an invariant measure `μ` with a fundamental domain
 `s`, then every null-measurable set `t` such that the sets `g • t ∩ s` are pairwise a.e.-disjoint

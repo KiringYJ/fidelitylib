@@ -55,17 +55,6 @@ private noncomputable def circleMapAvoidingPole (w : ℂ) (r : Ioi ‖w‖) (θ 
     have hr : 0 < r.val := (norm_nonneg _).trans_lt (mem_Ioi.mp r.2)
     simpa only [norm_circleMap_zero, abs_of_pos hr] using (mem_Ioi.mp r.2).ne'⟩
 
-private lemma continuous_herglotzLogIntegrand_circle {w ρ : ℂ} {R : ℝ} (hρ : ‖ρ‖ = R)
-    (r : Ioi ‖w‖) (hr : r.val < R) :
-    Continuous (fun θ ↦ herglotzLogIntegrand w ρ (circleMapAvoidingPole w r θ)) := by
-  have hpos : 0 < r.val := (norm_nonneg _).trans_lt (mem_Ioi.mp r.2)
-  have hmap : Continuous (circleMapAvoidingPole w r) := (continuous_circleMap 0 r.val).subtype_mk _
-  refine continuous_iff_continuousAt.2 fun θ ↦ ?_
-  have hne : (circleMapAvoidingPole w r θ).val ≠ ρ := by
-    apply ne_of_apply_ne norm
-    simpa only [circleMapAvoidingPole, norm_circleMap_zero, abs_of_pos hpos, hρ] using hr.ne
-  exact (continuousAt_herglotzLogIntegrand hne).comp hmap.continuousAt
-
 open Complex in
 private lemma const_mul_norm_sub_circleMap_le_norm_sub_circleMap {r₀ r R : ℝ} {ρ : ℂ}
     (hρ : ‖ρ‖ = R) (hr₀ : 0 < r₀) (hR : 0 < R) (hr₀r : r₀ ≤ r) (hrR : r ≤ R) (θ : ℝ) :
@@ -128,23 +117,15 @@ private lemma norm_herglotzLogIntegrand_circleMap_le {w ρ : ℂ} {R r₀ : ℝ}
   simp only [herglotzLogIntegrand, Real.norm_eq_abs, abs_mul]
   exact mul_le_mul hker hlog (abs_nonneg _) (by positivity)
 
-private noncomputable def herglotzLogAverage (w ρ : ℂ) (r : Ioi ‖w‖) : ℝ :=
-  Real.circleAverageOn (fun z : sphere (0 : ℂ) |r.val| ↦
-    herglotzLogIntegrand w ρ ⟨z.val, mem_compl_singleton_iff.mpr <| sub_ne_zero.mp
-      (isUnit_sub_of_mem_sphere_of_mem_ball
-        (mem_ball_iff_norm.mpr (by simpa only [sub_zero] using mem_Ioi.mp r.2)) z).ne_zero⟩)
-
-private lemma herglotzLogAverage_eq (w ρ : ℂ) (r : Ioi ‖w‖) :
-    herglotzLogAverage w ρ r =
-      (2 * π)⁻¹ • ∫ θ : ℝ in 0..2 * π, herglotzLogIntegrand w ρ (circleMapAvoidingPole w r θ) := by
-  have hr : 0 < r.val := (norm_nonneg _).trans_lt (mem_Ioi.mp r.2)
-  simp only [herglotzLogAverage, Real.circleAverageOn, circleMapAvoidingPole, abs_of_pos hr]
-
-private theorem herglotzLogAverage_tendsto {ρ w : ℂ} {R : ℝ} (hR : 0 < R)
+private theorem hasIntervalIntegral_herglotzLogIntegrand {ρ w : ℂ} {R : ℝ} (hR : 0 < R)
     (hρ : ‖ρ‖ = R) (hw : ‖w‖ < R) {r : ℕ → Ioo ‖w‖ R}
-    (hr : Tendsto (fun n ↦ (r n).val) atTop (nhds R)) :
-    Tendsto (fun n ↦ herglotzLogAverage w ρ ⟨(r n).val, (r n).2.1⟩) atTop
-      (nhds (herglotzLogAverage w ρ ⟨R, hw⟩)) := by
+    (hr : Tendsto (fun n ↦ (r n).val) atTop (nhds R)) {v : ℝ}
+    (hi : ∀ n, HasIntervalIntegral
+      (fun θ ↦ herglotzLogIntegrand w ρ (circleMapAvoidingPole w ⟨(r n).val, (r n).2.1⟩ θ))
+      v volume 0 (2 * π)) :
+    HasIntervalIntegral
+      (fun θ ↦ herglotzLogIntegrand w ρ (circleMapAvoidingPole w ⟨R, hw⟩ θ))
+      v volume 0 (2 * π) := by
   let r₀ := (R + ‖w‖) / 2
   have h₀w : ‖w‖ < r₀ := by dsimp [r₀]; linarith
   have h₀R : r₀ < R := by dsimp [r₀]; linarith
@@ -155,19 +136,26 @@ private theorem herglotzLogAverage_tendsto {ρ w : ℂ} {R : ℝ} (hR : 0 < R)
   have hnull : volume {θ : ℝ | circleMap 0 R θ = ρ} = 0 :=
     ((countable_singleton ρ).preimage_circleMap 0 hR.ne').measure_zero _
   have hAE : ∀ᵐ θ : ℝ, circleMap 0 R θ ≠ ρ := measure_eq_zero_iff_ae_notMem.mp hnull
-  simp_rw [herglotzLogAverage_eq]
-  apply Tendsto.smul tendsto_const_nhds
-  apply intervalIntegral.tendsto_integral_filter_of_dominated_convergence bound
-  · exact Eventually.of_forall fun n ↦
-      (continuous_herglotzLogIntegrand_circle hρ
-        ⟨(r n).val, (r n).2.1⟩ (r n).2.2).aestronglyMeasurable
+  have hcont : Continuous (fun θ ↦ (herglotzRieszKernel 0 w
+      (circleMapAvoidingPole w ⟨R, hw⟩ θ)).re) :=
+    (Complex.continuous_re.comp (continuous_herglotzRieszKernel 0 w)).comp
+      ((continuous_circleMap 0 R).subtype_mk _)
+  have hj : IntervalIntegrable (fun θ ↦ herglotzLogIntegrand w ρ
+      (circleMapAvoidingPole w ⟨R, hw⟩ θ)) volume 0 (2 * π) :=
+    ((circleIntegrable_def _ _ _).mp (circleIntegrable_log_norm_sub_const R)).continuousOn_smul
+      hcont.continuousOn
+  obtain ⟨u, hu⟩ := hj.intervalIntegralExists
+  suffices u = v by rwa [← this]
+  refine tendsto_nhds_unique ?_ (tendsto_const_nhds : Tendsto (fun _ : ℕ ↦ v) atTop (nhds v))
+  refine intervalIntegral.tendsto_integral_filter_of_dominated_convergence
+    bound (Eventually.of_forall hi) ?_ ?_ ?_ hu
   · filter_upwards [hr.eventually (le_mem_nhds h₀R)] with n hn
-    filter_upwards [hAE] with θ hθ _
+    filter_upwards [ae_restrict_of_ae hAE] with θ hθ
     exact norm_herglotzLogIntegrand_circleMap_le hR hρ h₀w ⟨(r n).val, (r n).2.1⟩ hn
       (r n).2.2.le θ (norm_pos_iff.mpr (sub_ne_zero.mpr hθ))
   · apply (IntervalIntegrable.add (by simp) (by simp)).add ?_ |>.const_mul
     exact .abs <| MeromorphicOn.circleIntegrable_log_norm (f := fun z ↦ z - ρ) (by fun_prop)
-  · filter_upwards [hAE] with θ hθ _
+  · filter_upwards [ae_restrict_of_ae hAE] with θ hθ
     have hcont : Continuous (fun a : Ioi ‖w‖ ↦ circleMapAvoidingPole w a θ) := by
       unfold circleMapAvoidingPole
       apply Continuous.subtype_mk
@@ -180,11 +168,10 @@ private theorem herglotzLogAverage_tendsto {ρ w : ℂ} {R : ℝ} (hR : 0 < R)
 /-- The logarithmic Poisson formula at the origin for a pole on the boundary. -/
 theorem circleAverage_re_herglotzRieszKernel_mul_log₀ {w ρ : ℂ} {R : ℝ} (hρ : ρ ∈ sphere 0 R)
     (hw : w ∈ ball 0 R) :
-    Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
+    HasCircleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
       (herglotzRieszKernel 0 w ⟨z.val, mem_compl_singleton_iff.mpr
         (sub_ne_zero.mp (isUnit_sub_of_mem_sphere_of_mem_ball hw z).ne_zero)⟩).re *
-        Real.log ‖z.val - ρ‖) =
-      log ‖w - ρ‖ := by
+        Real.log ‖z.val - ρ‖) (log ‖w - ρ‖) := by
   have hR : 0 < R := pos_of_mem_ball hw
   have hρ' : ‖ρ‖ = R := by simpa only [sub_zero] using mem_sphere_iff_norm.mp hρ
   have hw' : ‖w‖ < R := by simpa only [sub_zero] using mem_ball_iff_norm.mp hw
@@ -205,59 +192,49 @@ theorem circleAverage_re_herglotzRieszKernel_mul_log₀ {w ρ : ℂ} {R : ℝ} (
     have hdiv : Tendsto (fun n : ℕ ↦ (R - ‖w‖) / ((n : ℝ) + 2)) atTop (nhds 0) :=
       tendsto_const_nhds.div_atTop ht
     simpa only [p, r, sub_zero] using (tendsto_const_nhds (x := R)).sub hdiv
-  have hmean (n : ℕ) : herglotzLogAverage w ρ ⟨(p n).val, (p n).2.1⟩ = log ‖w - ρ‖ := by
-    have hwr' : w ∈ ball 0 (r n) := mem_ball_iff_norm.mpr (by simpa only [sub_zero] using hwr n)
-    unfold herglotzLogAverage
-    simpa only [herglotzLogIntegrand, smul_eq_mul] using
-      (InnerProductSpace.HarmonicContOnCl.circleAverage_re_herglotzRieszKernel_smul
-        (f := fun z ↦ log ‖z - ρ‖)
-        (by
-          refine ⟨fun z hz ↦ ?_, fun z hz ↦ ?_⟩
-          · exact AnalyticAt.harmonicAt_log_norm (by fun_prop)
-              (by grind [mem_ball, dist_zero_right, hr_lt n])
-          · have key := mem_closedBall_iff_norm.mp (closure_ball_subset_closedBall hz)
-            have hne : ‖z - ρ‖ ≠ 0 := by
-              apply norm_ne_zero_iff.mpr
-              rw [sub_ne_zero]
-              grind [sub_zero, hr_lt n]
-            fun_prop)
-        hwr')
-  have hlim := herglotzLogAverage_tendsto hR hρ' hw' hr
-  have hconst : Tendsto (fun n ↦ herglotzLogAverage w ρ ⟨(p n).val, (p n).2.1⟩) atTop
-      (nhds (log ‖w - ρ‖)) := by simp only [hmean, tendsto_const_nhds]
-  change herglotzLogAverage w ρ ⟨R, hw'⟩ = log ‖w - ρ‖
-  exact tendsto_nhds_unique hlim hconst
+  unfold HasCircleAverageOn
+  simp only [abs_of_pos hR]
+  apply hasIntervalIntegral_herglotzLogIntegrand hR hρ' hw' hr
+  intro n
+  have hwr' : w ∈ ball 0 (r n) := mem_ball_iff_norm.mpr (by simpa only [sub_zero] using hwr n)
+  have h := InnerProductSpace.HarmonicContOnCl.circleAverage_re_herglotzRieszKernel_smul
+    (f := fun z ↦ log ‖z - ρ‖)
+    (by
+      refine ⟨fun z hz ↦ ?_, fun z hz ↦ ?_⟩
+      · exact AnalyticAt.harmonicAt_log_norm (by fun_prop)
+          (by grind [mem_ball, dist_zero_right, hr_lt n])
+      · have key := mem_closedBall_iff_norm.mp (closure_ball_subset_closedBall hz)
+        have hne : ‖z - ρ‖ ≠ 0 := by
+          apply norm_ne_zero_iff.mpr
+          rw [sub_ne_zero]
+          grind [sub_zero, hr_lt n]
+        fun_prop)
+    hwr'
+  simpa only [HasCircleAverageOn, abs_of_pos (pos_of_mem_ball hwr'), smul_eq_mul,
+    herglotzLogIntegrand, circleMapAvoidingPole, p] using h
 
 /-- The logarithmic Poisson formula for a boundary pole on a disk. -/
 theorem circleAverage_re_herglotzRieszKernel_mul_log {w ρ c : ℂ} {R : ℝ} (hρ : ρ ∈ sphere c R)
     (hw : w ∈ ball c R) :
-    Real.circleAverageOn (fun z : sphere c |R| ↦
+    HasCircleAverageOn (fun z : sphere c |R| ↦
       (herglotzRieszKernel c w ⟨z.val, mem_compl_singleton_iff.mpr
         (sub_ne_zero.mp (isUnit_sub_of_mem_sphere_of_mem_ball hw z).ne_zero)⟩).re *
-        Real.log ‖z.val - ρ‖) = log ‖w - ρ‖ := by
+        Real.log ‖z.val - ρ‖) (log ‖w - ρ‖) := by
   have hρ' : ρ - c ∈ sphere 0 R := by
     simpa only [mem_sphere_iff_norm, sub_zero] using hρ
   have hw' : w - c ∈ ball 0 R := by
     simpa only [mem_ball_iff_norm, sub_zero] using hw
-  calc
-    _ = Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
-        herglotzLogIntegrand (w - c) (ρ - c) ⟨z.val, mem_compl_singleton_iff.mpr
-          (sub_ne_zero.mp (isUnit_sub_of_mem_sphere_of_mem_ball hw' z).ne_zero)⟩) := by
-      unfold Real.circleAverageOn
-      congr 2
-      funext θ
-      have hcircle : circleMap c |R| θ = circleMap 0 |R| θ + c :=
-        eq_add_of_sub_eq (circleMap_sub_center c |R| θ)
-      have hz : circleMap 0 |R| θ ∈ ({w - c}ᶜ : Set ℂ) := mem_compl_singleton_iff.mpr <|
-        sub_ne_zero.mp (isUnit_sub_of_mem_sphere_of_mem_ball hw'
-          ⟨circleMap 0 |R| θ, circleMap_mem_sphere 0 (abs_nonneg R) θ⟩).ne_zero
-      have hker := herglotzRieszKernel_add_const c w ⟨circleMap 0 |R| θ, hz⟩
-      have hlog : circleMap 0 |R| θ + c - ρ = circleMap 0 |R| θ - (ρ - c) := by abel
-      simp only [herglotzLogIntegrand, hlog, hcircle, hker]
-    _ = _ := by
-      simpa only [herglotzLogIntegrand, sub_sub_sub_cancel_right] using
-        circleAverage_re_herglotzRieszKernel_mul_log₀ hρ' hw'
-
+  have h := circleAverage_re_herglotzRieszKernel_mul_log₀ hρ' hw'
+  rw [sub_sub_sub_cancel_right] at h
+  refine HasIntervalIntegral.congr_ae h (.of_forall fun θ ↦ ?_)
+  have hcircle : circleMap c |R| θ = circleMap 0 |R| θ + c :=
+    eq_add_of_sub_eq (circleMap_sub_center c |R| θ)
+  have hz : circleMap 0 |R| θ ∈ ({w - c}ᶜ : Set ℂ) := mem_compl_singleton_iff.mpr <|
+    sub_ne_zero.mp (isUnit_sub_of_mem_sphere_of_mem_ball hw'
+      ⟨circleMap 0 |R| θ, circleMap_mem_sphere 0 (abs_nonneg R) θ⟩).ne_zero
+  have hker := herglotzRieszKernel_add_const c w ⟨circleMap 0 |R| θ, hz⟩
+  have hlog : circleMap 0 |R| θ + c - ρ = circleMap 0 |R| θ - (ρ - c) := by abel
+  simp only [hlog, hcircle, hker]
 
 /-- In a proper metric space a locally finite support in a closed ball is finite. -/
 @[fun_prop]
@@ -276,30 +253,22 @@ of the function `∑ᶠ u, (D u * log ‖· - u‖)` over the boundary of the ba
 @[simp]
 lemma circleAverage_log_norm_factorizedRational {R : ℝ} {c : ℂ}
     (D : Function.locallyFinsuppWithin (closedBall c |R|) ℤ) :
-    circleAverage (∑ᶠ u, (D u : ℝ) • (log ‖· - u‖)) c R = ∑ᶠ u, D u * log R := by
+    circleAverage (∑ᶠ u, (D u : ℝ) • (log ‖· - u‖)) c R
+      (circleIntegrable_log_norm_factorizedRational D
+        (D.finiteSupport (isCompact_closedBall c |R|))).circleAverageExists =
+      ∑ᶠ u, D u * log R := by
   have h := D.finiteSupport (isCompact_closedBall c |R|)
-  calc circleAverage (∑ᶠ u, (D u : ℝ) • (log ‖· - u‖)) c R
-  _ = circleAverage (∑ u ∈ h.toFinset, (D u * log ‖· - u‖)) c R := by
-    exact congrArg (fun g ↦ circleAverage g c R) (finsum_eq_sum_of_support_subset
-      (fun u ↦ (D u : ℝ) • (log ‖· - u‖)) (s := h.toFinset) fun u hu ↦
-        h.mem_toFinset.mpr fun he ↦ hu (by simp [he]))
-  _ = ∑ i ∈ h.toFinset, circleAverage (fun x ↦ D i * log ‖x - i‖) c R := by
-    rw [circleAverage_sum]
-    intro u hu
-    apply IntervalIntegrable.const_mul
-    apply (analyticOnNhd_id.sub analyticOnNhd_const).meromorphicOn.circleIntegrable_log_norm
-  _ = ∑ u ∈ h.toFinset, D u * log R := by
-    apply Finset.sum_congr rfl
-    intro u hu
-    simp_rw [← smul_eq_mul, circleAverage_fun_smul]
-    congr
-    rw [circleAverage_log_norm_sub_const_of_mem_closedBall]
-    apply D.supportWithinDomain
-    simp_all
-  _ = ∑ᶠ u, D u * log R := by
-    rw [finsum_eq_sum_of_support_subset]
-    intro u
-    aesop
+  apply HasCircleAverage.circleAverage_eq
+  rw [finsum_eq_sum_of_support_subset (fun u ↦ (D u : ℝ) • (log ‖· - u‖))
+      (s := h.toFinset) (fun u hu ↦ h.mem_toFinset.mpr fun he ↦ hu (by simp [he])),
+    finsum_eq_sum_of_support_subset (fun u ↦ (D u : ℝ) * log R)
+      (s := h.toFinset) (fun u hu ↦ h.mem_toFinset.mpr fun he ↦ hu (by simp [he]))]
+  refine HasCircleAverage.sum fun u hu ↦ ?_
+  have ha : u ∈ closedBall c |R| := D.supportWithinDomain (h.mem_toFinset.mp hu)
+  have hi := (circleIntegrable_log_norm_sub_const (a := u) (c := c) R).circleAverageExists
+    |>.hasCircleAverage
+  rw [circleAverage_log_norm_sub_const_of_mem_closedBall ha] at hi
+  exact hi.smul (D u : ℝ)
 
 /--
 If  `g : ℂ → ℂ` is analytic without zero on the closed ball with center `c` and radius `R`, then the
@@ -308,7 +277,9 @@ circle average `circleAverage (log ‖g ·‖) c R` equals `log ‖g c‖`.
 @[simp]
 lemma AnalyticOnNhd.circleAverage_log_norm_of_ne_zero {R : ℝ} {c : ℂ} {g : ℂ → ℂ}
     (h₁g : AnalyticOnNhd ℂ g (closedBall c |R|)) (h₂g : ∀ u ∈ closedBall c |R|, g u ≠ 0) :
-    circleAverage (Real.log ‖g ·‖) c R = Real.log ‖g c‖ :=
+    circleAverage (Real.log ‖g ·‖) c R
+      ((h₁g.mono sphere_subset_closedBall).meromorphicOn.circleIntegrable_log_norm
+        ).circleAverageExists = Real.log ‖g c‖ :=
   InnerProductSpace.HarmonicOnNhd.circleAverage_eq
     (fun x hx ↦ (h₁g x hx).harmonicAt_log_norm (h₂g x hx))
 
@@ -330,7 +301,8 @@ reformulation in terms of the logarithmic counting function of Value Distributio
 theorem MeromorphicOn.circleAverage_log_norm {c : ℂ} {R : ℝ} {f : ℂ → ℂ} (hR : R ≠ 0)
     (h₁f : MeromorphicOn f (closedBall c |R|))
     (h₂f : ∀ u (hu : u ∈ closedBall c |R|), meromorphicOrderAt f u (h₁f u hu) ≠ ⊤) :
-    circleAverage (log ‖f ·‖) c R
+    circleAverage (log ‖f ·‖) c R (MeromorphicOn.circleIntegrable_log_norm
+      (fun x hx ↦ h₁f x (sphere_subset_closedBall hx))).circleAverageExists
       = ∑ᶠ u, divisor f (closedBall c |R|) h₂f u * (log R - log ‖c - u‖)
         + log ‖meromorphicTrailingCoeffAt f c (h₂f c (mem_closedBall_self (abs_nonneg R)))‖ := by
   -- Shorthand notation to keep line size in check
@@ -339,19 +311,19 @@ theorem MeromorphicOn.circleAverage_log_norm {c : ℂ} {R : ℝ} {f : ℂ → �
   have h₄f := (divisor f CB h₂f).finiteSupport (isCompact_closedBall c |R|)
   -- Extract zeros & poles and compute
   obtain ⟨g, h₁g, h₂g, h₃g⟩ := h₁f.extract_zeros_poles h₂f h₄f
-  calc circleAverage (log ‖f ·‖) c R
-  _ = circleAverage ((∑ᶠ u, (divisor f CB h₂f u : ℝ) • (log ‖· - u‖)) + (log ‖g ·‖)) c R := by
-    have h₄g := extract_zeros_poles_log h₂g h₃g
-    rw [circleAverage_congr_codiscreteWithin (codiscreteWithin_mono sphere_subset_closedBall h₄g)
-      hR]
-  _ = circleAverage (∑ᶠ u, (divisor f CB h₂f u : ℝ) • (log ‖· - u‖)) c R
-      + circleAverage (log ‖g ·‖) c R :=
-    circleAverage_add (circleIntegrable_log_norm_factorizedRational (divisor f CB h₂f) h₄f)
-      ((h₁g.mono sphere_subset_closedBall).meromorphicOn.circleIntegrable_log_norm)
+  have hi := (MeromorphicOn.circleIntegrable_log_norm (c := c) (R := R) (f := f)
+    (fun x hx ↦ h₁f x (sphere_subset_closedBall hx))).circleAverageExists
+  calc circleAverage (log ‖f ·‖) c R hi
   _ = ∑ᶠ u, divisor f CB h₂f u * log R + log ‖g c‖ := by
-    simp only [circleAverage_log_norm_factorizedRational, add_right_inj]
-    rw [h₁g.circleAverage_log_norm_of_ne_zero]
-    exact fun u hu ↦ h₂g ⟨u, hu⟩
+    have h₄g := extract_zeros_poles_log h₂g h₃g
+    have hrat := (circleIntegrable_log_norm_factorizedRational (divisor f CB h₂f) h₄f
+      (c := c) (R := R)).circleAverageExists.hasCircleAverage
+    rw [circleAverage_log_norm_factorizedRational (divisor f CB h₂f)] at hrat
+    have hlog : HasCircleAverage (log ‖g ·‖) (log ‖g c‖) c R :=
+      InnerProductSpace.HarmonicOnNhd.hasCircleAverage
+        (fun x hx ↦ (h₁g x hx).harmonicAt_log_norm (h₂g ⟨x, hx⟩))
+    exact (hi.hasCircleAverage.congr_codiscreteWithin
+      (codiscreteWithin_mono sphere_subset_closedBall h₄g) hR).unique (hrat.add hlog)
   _ = ∑ᶠ u, divisor f CB h₂f u * log R
     + (log ‖meromorphicTrailingCoeffAt f c (h₂f c t₀)‖
       - ∑ᶠ u, divisor f CB h₂f u * log ‖c - u‖) := by
@@ -389,6 +361,8 @@ theorem AnalyticOnNhd.circleAverage_log_norm {c : ℂ} {R : ℝ} {f : ℂ → �
     (h₁f : AnalyticOnNhd ℂ f (closedBall c |R|))
     (h₂f : f c ≠ 0) :
     circleAverage (Real.log ‖f ·‖) c R
+      ((h₁f.mono sphere_subset_closedBall).meromorphicOn.circleIntegrable_log_norm
+        ).circleAverageExists
       = ∑ᶠ u, divisor f (closedBall c |R|) (h₁f.meromorphicOrderAt_ne_top_closedBall h₂f) u *
         (Real.log R - Real.log ‖c - u‖) + Real.log ‖f c‖ := by
   have hc := mem_closedBall_self (x := c) (abs_nonneg R)
@@ -424,6 +398,8 @@ theorem AnalyticOnNhd.sum_divisor_le {c : ℂ} {r R M : ℝ} {f : ℂ → ℂ} (
     (by fun_prop)).le ?_
   have jensen := h₁f.circleAverage_log_norm (abs_ne_zero.mp (by linarith)) h₂f
   -- Estimate the circleAverage using the bound on f
+  have hi := (h₁f.mono sphere_subset_closedBall).meromorphicOn.circleIntegrable_log_norm
+    (c := c) (R := R)
   have integral_bound : circleAverage (fun x ↦ Real.log ‖f x‖) c R ≤ Real.log M := by
     apply circleAverage_mono_on_of_le_circle
     · exact (h₁f.mono sphere_subset_closedBall).meromorphicOn.circleIntegrable_log_norm

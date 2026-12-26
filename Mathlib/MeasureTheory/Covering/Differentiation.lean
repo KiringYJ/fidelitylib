@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2021 Sébastien Gouëzel. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Sébastien Gouëzel
+Authors: Sébastien Gouëzel, Yi-Jing Tseng
 -/
 module
 
@@ -888,44 +888,68 @@ theorem ae_tendsto_lintegral_enorm_sub_div {f : α → E} (hf : LocallyIntegrabl
   refine setLIntegral_congr_fun h'a (fun y hy ↦ ?_)
   rw [indicator_of_mem (ha hy) f, indicator_of_mem hn f]
 
-/-- *Lebesgue differentiation theorem*: for almost every point `x`, the
-average of `‖f y - f x‖` on `a` tends to `0` as `a` shrinks to `x` along a Vitali family. -/
+/-- For almost every point, the mean distance to the value at that point tends to zero.
+The means are specified on a tail of the Vitali filter, where the sets have positive finite
+mass and the distance is integrable. -/
 theorem ae_tendsto_average_norm_sub {f : α → E} (hf : LocallyIntegrable f μ) :
-    ∀ᵐ x ∂μ, Tendsto (fun a => ⨍ y in a, ‖f y - f x‖ ∂μ) (v.filterAt x) (𝓝 0) := by
+    ∀ᵐ x ∂μ, ∃ u : Set α → ℝ,
+      (∀ᶠ a in v.filterAt x, HasAverage (fun y ↦ ‖f y - f x‖) (u a) (μ.restrict a)) ∧
+      Tendsto u (v.filterAt x) (𝓝 0) := by
   filter_upwards [v.ae_tendsto_lintegral_enorm_sub_div hf, v.ae_eventually_measure_pos]
     with x hx hpos
-  have := (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp hx
-  simp only [ENNReal.toReal_zero] at this
-  apply Tendsto.congr' _ this
+  have h := (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp hx
+  rw [ENNReal.toReal_zero] at h
+  refine ⟨_, ?_, h⟩
   filter_upwards [v.eventually_measure_lt_top x, v.eventually_filterAt_integrableOn x hf, hpos]
     with a h'a h''a ha
+  have hi : IntegrableOn (fun y ↦ ‖f y - f x‖) a μ :=
+    (h''a.sub (integrableOn_const h'a.ne)).norm
+  have hav := AverageExists.restrict ha.ne' h'a.ne hi.bochnerIntegralExists
+  apply (average_eq_iff_hasAverage hav).mp
   have haUnit : IsUnit (μ a).toReal := (ENNReal.toReal_pos ha.ne' h'a.ne).ne'.isUnit
-  change ((∫⁻ y in a, ‖f y - f x‖ₑ ∂μ) / μ a).toReal = _
-  simp only [ENNReal.toReal_div _ _ (hb := haUnit),
-    setAverage_eq μ (fun y ↦ ‖f y - f x‖) a (hs := haUnit), div_eq_inv_mul₀]
-  have A : IntegrableOn (fun y => (‖f y - f x‖₊ : ℝ)) a μ := by
-    simp_rw [coe_nnnorm]
-    exact (h''a.sub (integrableOn_const h'a.ne)).norm
-  dsimp [enorm]
-  rw [lintegral_coe_eq_integral _ A, ENNReal.toReal_ofReal (by positivity)]
-  simp only [coe_nnnorm, measureReal_def]
+  change _ = ((∫⁻ y in a, ‖f y - f x‖ₑ ∂μ) / μ a).toReal
+  rw [setAverage_eq _ _ _ hav haUnit, ENNReal.toReal_div _ _ (hb := haUnit), div_eq_inv_mul₀,
+    smul_eq_mul]
+  have hsub : IntegrableOn (fun y ↦ f y - f x) a μ :=
+    h''a.sub (integrableOn_const h'a.ne)
+  exact congrArg (fun z ↦ (μ a).toReal⁻¹ * z) (integral_norm_eq_lintegral_enorm hsub)
 
-/-- *Lebesgue differentiation theorem*: for almost every point `x`, the
-average of `f` on `a` tends to `f x` as `a` shrinks to `x` along a Vitali family. -/
+/-- Lebesgue differentiation holds in the original space if the target-valued averages exist
+eventually along the Vitali filter at almost every point. -/
+theorem ae_tendsto_average_of_eventually_exists [NormedSpace ℝ E] {f : α → E}
+    (hf : LocallyIntegrable f μ)
+    (hex : ∀ᵐ x ∂μ, ∀ᶠ a in v.filterAt x, AverageExists f (μ.restrict a)) :
+    ∀ᵐ x ∂μ, ∃ u : Set α → E,
+      (∀ᶠ a in v.filterAt x, HasAverage f (u a) (μ.restrict a)) ∧
+      Tendsto u (v.filterAt x) (𝓝 (f x)) := by
+  filter_upwards [v.ae_tendsto_average_norm_sub hf, hex] with x hx he
+  obtain ⟨d, hd, hdlim⟩ := hx
+  have h : ∀ a : Set α, AverageExists f (μ.restrict a) → ∃ z, HasAverage f z (μ.restrict a) :=
+    fun _ ↦ averageExists_iff.mp
+  choose! u hu using h
+  refine ⟨u, he.mono hu, ?_⟩
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  refine squeeze_zero' (Eventually.of_forall fun a ↦ norm_nonneg _) ?_ hdlim
+  filter_upwards [he, hd] with a ha hda
+  have h₀ : μ a ≠ 0 := by simpa only [restrict_apply_univ] using ha.mass_ne_zero
+  have h₁ : μ a ≠ ∞ := by simpa only [restrict_apply_univ] using ha.mass_ne_top
+  have hc : HasAverage (fun _ ↦ f x) (f x) (μ.restrict a) :=
+    (average_eq_iff_hasAverage _).mp (setAverage_const h₀ h₁ (f x))
+  have hdiff := (hu a ha).2.2.sub hc.2.2
+  have hle := norm_integral_le_integral_norm _ hdiff.bochnerIntegralExists
+  rw [hdiff.integral_eq] at hle
+  exact hle.trans_eq hda.2.2.integral_eq
+
+/-- For a complete target, local integrability supplies all the required averages eventually. -/
 theorem ae_tendsto_average [NormedSpace ℝ E] [CompleteSpace E] {f : α → E}
     (hf : LocallyIntegrable f μ) :
-    ∀ᵐ x ∂μ, Tendsto (fun a => ⨍ y in a, f y ∂μ) (v.filterAt x) (𝓝 (f x)) := by
-  filter_upwards [v.ae_tendsto_average_norm_sub hf, v.ae_eventually_measure_pos] with x hx h'x
-  rw [tendsto_iff_norm_sub_tendsto_zero]
-  refine squeeze_zero' (Eventually.of_forall fun a => norm_nonneg _) ?_ hx
-  filter_upwards [h'x, v.eventually_measure_lt_top x, v.eventually_filterAt_integrableOn x hf]
-    with a ha h'a h''a
-  nth_rw 1 [← setAverage_const ha.ne' h'a.ne (f x)]
-  simp_rw [setAverage_eq']
-  rw [← integral_sub]
-  · exact norm_integral_le_integral_norm _
-  · exact (integrable_inv_smul_measure ha.ne' h'a.ne).2 h''a
-  · exact (integrable_inv_smul_measure ha.ne' h'a.ne).2 (integrableOn_const h'a.ne)
+    ∀ᵐ x ∂μ, ∃ u : Set α → E,
+      (∀ᶠ a in v.filterAt x, HasAverage f (u a) (μ.restrict a)) ∧
+      Tendsto u (v.filterAt x) (𝓝 (f x)) := by
+  apply v.ae_tendsto_average_of_eventually_exists hf
+  filter_upwards [v.ae_eventually_measure_pos] with x hx
+  filter_upwards [hx, v.eventually_measure_lt_top x, v.eventually_filterAt_integrableOn x hf]
+    with a h₀ h₁ hi using .restrict h₀.ne' h₁.ne hi.bochnerIntegralExists
 
 end
 

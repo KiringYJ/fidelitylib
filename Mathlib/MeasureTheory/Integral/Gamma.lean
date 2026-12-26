@@ -22,130 +22,156 @@ open Real Set MeasureTheory MeasureTheory.Measure
 
 section real
 
-theorem integral_rpow_mul_exp_neg_rpow {p q : ℝ} (hp : 0 < p) (hq : -1 < q) :
-    ∫ x in Ioi (0 : ℝ), x ^ q * exp (-x ^ p) = (1 / p) * Gamma ((q + 1) / p) := by
-  calc
-    _ = ∫ (x : ℝ) in Ioi 0, (1 / p * x ^ (1 / p - 1)) • ((x ^ (1 / p)) ^ q * exp (-x)) := by
-      rw [← integral_comp_rpow_Ioi _ (one_div_ne_zero (ha := hp.ne'.isUnit)),
-        abs_eq_self.mpr (le_of_lt (one_div_pos.mpr hp))]
-      refine setIntegral_congr_fun measurableSet_Ioi (fun _ hx => ?_)
-      rw [← rpow_mul (le_of_lt hx) _ p, one_div_mul_cancel, rpow_one]
-    _ = ∫ (x : ℝ) in Ioi 0, 1 / p * exp (-x) * x ^ (1 / p - 1 + q / p) := by
-      simp_rw [smul_eq_mul, mul_assoc]
-      refine setIntegral_congr_fun measurableSet_Ioi (fun _ hx => ?_)
-      rw [← rpow_mul (le_of_lt hx), div_mul_eq_mul_div₀, one_mul, rpow_add hx]
-      ring_nf
-    _ = (1 / p) * Gamma ((q + 1) / p) := by
-      rw [Gamma_eq_integral (div_pos (neg_lt_iff_pos_add.mp hq) hp)]
-      simp_rw [show 1 / p - 1 + q / p = (q + 1) / p - 1 by ring, ← integral_const_mul,
-        ← mul_assoc]
+/-- Scaling and a power substitution in Euler's integral. -/
+theorem hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow {p q b : ℝ}
+    (hp : 0 < p) (hq : -1 < q) (hb : 0 < b) :
+    HasBochnerIntegral (fun x : ℝ ↦ x ^ q * exp (-b * x ^ p))
+      (b ^ (-(q + 1) / p) * (1 / p) * Gamma ((q + 1) / p)) (volume.restrict (Ioi 0)) := by
+  have ha : 0 < (q + 1) / p := div_pos (by linarith) hp
+  have h := (hasBochnerIntegral_comp_rpow_Ioi _ hp.ne'
+    (hasBochnerIntegral_rpow_mul_exp_neg_mul_Ioi ha hb)).smul (1 / p)
+  have he : (1 / b) ^ ((q + 1) / p) = b ^ (-(q + 1) / p) := by
+    rw [one_div₀, ← rpow_neg_one b (hx := hb.ne'.isUnit), ← rpow_mul hb.le, neg_one_mul, neg_div₀]
+  rw [smul_eq_mul, he, ← mul_assoc, mul_comm (1 / p)] at h
+  refine h.congr ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with x hx
+  rw [Pi.smul_apply, smul_eq_mul, smul_eq_mul, abs_of_pos hp, ← mul_assoc,
+    ← mul_assoc, ← mul_assoc (1 / p) p, one_div_mul_cancel, one_mul,
+    ← rpow_mul hx.le, ← rpow_add hx, neg_mul]
+  congr 2
+  field_simp
+  ring
 
 theorem integral_rpow_mul_exp_neg_mul_rpow {p q b : ℝ} (hp : 0 < p) (hq : -1 < q) (hb : 0 < b) :
-    ∫ x in Ioi (0 : ℝ), x ^ q * exp (-b * x ^ p) =
-      b ^ (-(q + 1) / p) * (1 / p) * Gamma ((q + 1) / p) := by
-  calc
-    _ = ∫ x in Ioi (0 : ℝ), b ^ (-p⁻¹ * q) * ((b ^ p⁻¹ * x) ^ q * rexp (-(b ^ p⁻¹ * x) ^ p)) := by
-      refine setIntegral_congr_fun measurableSet_Ioi (fun _ hx => ?_)
-      rw [mul_rpow _ (le_of_lt hx), mul_rpow _ (le_of_lt hx), ← rpow_mul, ← rpow_mul,
-        inv_mul_cancel₀, rpow_one, mul_assoc, ← mul_assoc, ← rpow_add, neg_mul p⁻¹, neg_add_cancel,
-        rpow_zero, one_mul, neg_mul]
-      all_goals positivity
-    _ = (b ^ p⁻¹)⁻¹ * ∫ x in Ioi (0 : ℝ), b ^ (-p⁻¹ * q) * (x ^ q * rexp (-x ^ p)) := by
-      rw [integral_comp_mul_left_Ioi (fun x => b ^ (-p⁻¹ * q) * (x ^ q * exp (-x ^ p))) 0,
-        mul_zero, smul_eq_mul]
-      all_goals positivity
-    _ = b ^ (-(q + 1) / p) * (1 / p) * Gamma ((q + 1) / p) := by
-      rw [integral_const_mul, integral_rpow_mul_exp_neg_rpow _ hq, mul_assoc, ← mul_assoc,
-        ← rpow_neg_one, ← rpow_mul, ← rpow_add]
-      · congr; ring
-      all_goals positivity
+    integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ x ^ q * exp (-b * x ^ p))
+      (hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq hb).bochnerIntegralExists =
+        b ^ (-(q + 1) / p) * (1 / p) * Gamma ((q + 1) / p) :=
+  (hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq hb).integral_eq
+
+theorem hasBochnerIntegral_rpow_mul_exp_neg_rpow {p q : ℝ} (hp : 0 < p) (hq : -1 < q) :
+    HasBochnerIntegral (fun x : ℝ ↦ x ^ q * exp (-x ^ p))
+      ((1 / p) * Gamma ((q + 1) / p)) (volume.restrict (Ioi 0)) := by
+  simpa only [neg_one_mul, one_rpow, one_mul] using
+    hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq zero_lt_one
+
+theorem integral_rpow_mul_exp_neg_rpow {p q : ℝ} (hp : 0 < p) (hq : -1 < q) :
+    integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ x ^ q * exp (-x ^ p))
+      (hasBochnerIntegral_rpow_mul_exp_neg_rpow hp hq).bochnerIntegralExists =
+        (1 / p) * Gamma ((q + 1) / p) :=
+  (hasBochnerIntegral_rpow_mul_exp_neg_rpow hp hq).integral_eq
+
+theorem hasBochnerIntegral_exp_neg_rpow {p : ℝ} (hp : 0 < p) :
+    HasBochnerIntegral (fun x : ℝ ↦ exp (-x ^ p)) (Gamma (1 / p + 1))
+      (volume.restrict (Ioi 0)) := by
+  rw [Gamma_add_one (one_div_ne_zero (ha := hp.ne'.isUnit))]
+  simpa only [rpow_zero, one_mul, zero_add] using
+    hasBochnerIntegral_rpow_mul_exp_neg_rpow hp neg_one_lt_zero
 
 theorem integral_exp_neg_rpow {p : ℝ} (hp : 0 < p) :
-    ∫ x in Ioi (0 : ℝ), exp (-x ^ p) = Gamma (1 / p + 1) := by
-  convert! (integral_rpow_mul_exp_neg_rpow hp neg_one_lt_zero) using 1
-  · simp_rw [rpow_zero, one_mul]
-  · rw [zero_add, Gamma_add_one (one_div_ne_zero (ha := hp.ne'.isUnit))]
+    integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ exp (-x ^ p))
+      (hasBochnerIntegral_exp_neg_rpow hp).bochnerIntegralExists = Gamma (1 / p + 1) :=
+  (hasBochnerIntegral_exp_neg_rpow hp).integral_eq
+
+theorem hasBochnerIntegral_exp_neg_mul_rpow {p b : ℝ} (hp : 0 < p) (hb : 0 < b) :
+    HasBochnerIntegral (fun x : ℝ ↦ exp (-b * x ^ p)) (b ^ (-1 / p) * Gamma (1 / p + 1))
+      (volume.restrict (Ioi 0)) := by
+  rw [Gamma_add_one (one_div_ne_zero (ha := hp.ne'.isUnit))]
+  simpa only [rpow_zero, one_mul, zero_add, mul_assoc] using
+    hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp neg_one_lt_zero hb
 
 theorem integral_exp_neg_mul_rpow {p b : ℝ} (hp : 0 < p) (hb : 0 < b) :
-    ∫ x in Ioi (0 : ℝ), exp (-b * x ^ p) = b ^ (-1 / p) * Gamma (1 / p + 1) := by
-  convert! (integral_rpow_mul_exp_neg_mul_rpow hp neg_one_lt_zero hb) using 1
-  · simp_rw [rpow_zero, one_mul]
-  · rw [zero_add, Gamma_add_one (one_div_ne_zero (ha := hp.ne'.isUnit)), mul_assoc]
+    integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ exp (-b * x ^ p))
+      (hasBochnerIntegral_exp_neg_mul_rpow hp hb).bochnerIntegralExists =
+        b ^ (-1 / p) * Gamma (1 / p + 1) :=
+  (hasBochnerIntegral_exp_neg_mul_rpow hp hb).integral_eq
 
 end real
 
-section complex
+namespace Complex
 
-theorem Complex.integral_rpow_mul_exp_neg_rpow {p q : ℝ} (hp : 1 ≤ p) (hq : -2 < q) :
-    ∫ x : ℂ, ‖x‖ ^ q * rexp (-‖x‖ ^ p) = (2 * π / p) * Real.Gamma ((q + 2) / p) := by
-  calc
-    _ = ∫ x in Ioi (0 : ℝ) ×ˢ Ioo (-π) π, x.1 * (|x.1| ^ q * rexp (-|x.1| ^ p)) := by
-      rw [← Complex.integral_comp_polarCoord_symm, polarCoord_target]
-      simp_rw [Complex.norm_polarCoord_symm, smul_eq_mul]
-    _ = (∫ x in Ioi (0 : ℝ), x * |x| ^ q * rexp (-|x| ^ p)) * ∫ _ in Ioo (-π) π, 1 := by
-      rw [← setIntegral_prod_mul, volume_eq_productBySections]
-      simp_rw [mul_one]
-      congr! 2; ring
-    _ = 2 * π * ∫ x in Ioi (0 : ℝ), x * |x| ^ q * rexp (-|x| ^ p) := by
-      simp_rw [integral_const, measureReal_restrict_apply MeasurableSet.univ, Set.univ_inter,
-        volume_real_Ioo_of_le (a := -π) (b := π) (by linarith [pi_nonneg]),
-        sub_neg_eq_add, ← two_mul, smul_eq_mul, mul_one, mul_comm]
-    _ = 2 * π * ∫ x in Ioi (0 : ℝ), x ^ (q + 1) * rexp (-x ^ p) := by
-      congr 1
-      refine setIntegral_congr_fun measurableSet_Ioi (fun x hx => ?_)
-      rw [mem_Ioi] at hx
-      rw [abs_eq_self.mpr hx.le, rpow_add hx, rpow_one]
-      ring
-    _ = (2 * Real.pi / p) * Real.Gamma ((q + 2) / p) := by
-      have hp' : 0 < p := zero_lt_one.trans_le hp
-      have hq' : -1 < q + 1 := by linarith
-      rw [_root_.integral_rpow_mul_exp_neg_rpow hp' hq',
-        show q + 1 + 1 = q + 2 by ring]
-      ring
+/-- The factor `2π` arises by integrating the angular coordinate over `(-π, π)`. -/
+theorem hasBochnerIntegral_radial {f : ℝ → ℝ} {v : ℝ}
+    (hf : HasBochnerIntegral (fun r ↦ r * f r) v (volume.restrict (Ioi (0 : ℝ)))) :
+    HasBochnerIntegral (fun z : ℂ ↦ f ‖z‖) (2 * π * v) volume := by
+  have ht := hasBochnerIntegral_const_restrict (μ := volume) (s := Ioo (-π) π)
+    (1 : ℝ) (by rw [Real.volume_Ioo]; exact ENNReal.ofReal_ne_top)
+  rw [volume_real_Ioo_of_le (by linarith [pi_nonneg]), smul_eq_mul, mul_one,
+    sub_neg_eq_add, ← two_mul] at ht
+  have hrt := hf.prod_smul ht
+  rw [productBySections_restrict, ← volume_eq_productBySections, smul_eq_mul, mul_comm v] at hrt
+  have h : HasBochnerIntegral (fun p ↦ f ‖measurableEquivRealProd.symm p‖)
+      (2 * π * v) volume := by
+    have he : volume.restrict _root_.polarCoord.symm.target = volume := by
+      rw [OpenPartialHomeomorph.symm_target, Measure.restrict_congr_set
+        polarCoord_source_ae_eq_univ, Measure.restrict_univ]
+    rw [← he]
+    apply (hasBochnerIntegral_target_iff_abs_det_fderiv_smul volume
+      (f := _root_.polarCoord.symm) (fun p _ ↦ hasFDerivAt_polarCoord_symm p) _).mpr
+    refine hrt.congr ?_
+    filter_upwards [ae_restrict_mem _root_.polarCoord.open_target.measurableSet] with p hp
+    simp only [measurableEquivRealProd_symm_polarCoord_symm_apply, norm_polarCoord_symm,
+      det_fderivPolarCoordSymm, abs_of_pos hp.1, smul_eq_mul, mul_one]
+  simpa only [Function.comp_def, MeasurableEquiv.symm_apply_apply] using
+    h.comp_measurePreserving volume_preserving_equiv_real_prod
 
-theorem Complex.integral_rpow_mul_exp_neg_mul_rpow {p q b : ℝ} (hp : 1 ≤ p) (hq : -2 < q)
-    (hb : 0 < b) :
-    ∫ x : ℂ, ‖x‖ ^ q * rexp (-b * ‖x‖ ^ p) = (2 * π / p) *
-      b ^ (-(q + 2) / p) * Real.Gamma ((q + 2) / p) := by
-  calc
-    _ = ∫ x in Ioi (0 : ℝ) ×ˢ Ioo (-π) π, x.1 * (|x.1| ^ q * rexp (-b * |x.1| ^ p)) := by
-      rw [← Complex.integral_comp_polarCoord_symm, polarCoord_target]
-      simp_rw [Complex.norm_polarCoord_symm, smul_eq_mul]
-    _ = (∫ x in Ioi (0 : ℝ), x * |x| ^ q * rexp (-b * |x| ^ p)) * ∫ _ in Ioo (-π) π, 1 := by
-      rw [← setIntegral_prod_mul, volume_eq_productBySections]
-      simp_rw [mul_one]
-      congr! 2; ring
-    _ = 2 * π * ∫ x in Ioi (0 : ℝ), x * |x| ^ q * rexp (-b * |x| ^ p) := by
-      simp_rw [integral_const, measureReal_restrict_apply MeasurableSet.univ, Set.univ_inter,
-        volume_real_Ioo_of_le (a := -π) (b := π) (by linarith [pi_nonneg]),
-        sub_neg_eq_add, ← two_mul, smul_eq_mul, mul_one, mul_comm]
-    _ = 2 * π * ∫ x in Ioi (0 : ℝ), x ^ (q + 1) * rexp (-b * x ^ p) := by
-      congr 1
-      refine setIntegral_congr_fun measurableSet_Ioi (fun x hx => ?_)
-      rw [mem_Ioi] at hx
-      rw [abs_eq_self.mpr hx.le, rpow_add hx, rpow_one]
-      ring
-    _ = (2 * π / p) * b ^ (-(q + 2) / p) * Real.Gamma ((q + 2) / p) := by
-      have hp' : 0 < p := zero_lt_one.trans_le hp
-      have hq' : -1 < q + 1 := by linarith
-      rw [_root_.integral_rpow_mul_exp_neg_mul_rpow hp' hq' hb,
-        show q + 1 + 1 = q + 2 by ring]
-      ring
+theorem hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow {p q b : ℝ}
+    (hp : 0 < p) (hq : -2 < q) (hb : 0 < b) :
+    HasBochnerIntegral (fun z : ℂ ↦ ‖z‖ ^ q * rexp (-b * ‖z‖ ^ p))
+      ((2 * π / p) * b ^ (-(q + 2) / p) * Real.Gamma ((q + 2) / p)) volume := by
+  have hi := _root_.hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp
+    (show -1 < q + 1 by linarith) hb
+  rw [show q + 1 + 1 = q + 2 by ring] at hi
+  have he : 2 * π * (b ^ (-(q + 2) / p) * (1 / p) * Real.Gamma ((q + 2) / p)) =
+      (2 * π / p) * b ^ (-(q + 2) / p) * Real.Gamma ((q + 2) / p) := by ring
+  rw [← he]
+  apply hasBochnerIntegral_radial (f := fun r ↦ r ^ q * rexp (-b * r ^ p))
+  refine hi.congr ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with x hx
+  rw [rpow_add hx, rpow_one]
+  ring
 
-theorem Complex.integral_exp_neg_rpow {p : ℝ} (hp : 1 ≤ p) :
-    ∫ x : ℂ, rexp (-‖x‖ ^ p) = π * Real.Gamma (2 / p + 1) := by
-  have hp' : IsUnit p := (zero_lt_one.trans_le hp).ne'.isUnit
-  convert! (integral_rpow_mul_exp_neg_rpow hp (by linarith : (-2 : ℝ) < 0)) using 1
-  · simp_rw [rpow_zero, one_mul]
-  · rw [zero_add, Real.Gamma_add_one (div_ne_zero two_ne_zero (hb := hp'))]
-    ring
+theorem integral_rpow_mul_exp_neg_mul_rpow {p q b : ℝ}
+    (hp : 0 < p) (hq : -2 < q) (hb : 0 < b) :
+    integral volume (fun z : ℂ ↦ ‖z‖ ^ q * rexp (-b * ‖z‖ ^ p))
+      (hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq hb).bochnerIntegralExists =
+        (2 * π / p) * b ^ (-(q + 2) / p) * Real.Gamma ((q + 2) / p) :=
+  (hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq hb).integral_eq
 
-theorem Complex.integral_exp_neg_mul_rpow {p b : ℝ} (hp : 1 ≤ p) (hb : 0 < b) :
-    ∫ x : ℂ, rexp (-b * ‖x‖ ^ p) = π * b ^ (-2 / p) * Real.Gamma (2 / p + 1) := by
-  have hp' : IsUnit p := (zero_lt_one.trans_le hp).ne'.isUnit
-  convert! (integral_rpow_mul_exp_neg_mul_rpow hp (by linarith : (-2 : ℝ) < 0)) hb using 1
-  · simp_rw [rpow_zero, one_mul]
-  · rw [zero_add, Real.Gamma_add_one (div_ne_zero two_ne_zero (hb := hp'))]
-    ring
+theorem hasBochnerIntegral_rpow_mul_exp_neg_rpow {p q : ℝ} (hp : 0 < p) (hq : -2 < q) :
+    HasBochnerIntegral (fun z : ℂ ↦ ‖z‖ ^ q * rexp (-‖z‖ ^ p))
+      ((2 * π / p) * Real.Gamma ((q + 2) / p)) volume := by
+  simpa only [neg_one_mul, one_rpow, mul_one] using
+    hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq zero_lt_one
 
-end complex
+theorem integral_rpow_mul_exp_neg_rpow {p q : ℝ} (hp : 0 < p) (hq : -2 < q) :
+    integral volume (fun z : ℂ ↦ ‖z‖ ^ q * rexp (-‖z‖ ^ p))
+      (hasBochnerIntegral_rpow_mul_exp_neg_rpow hp hq).bochnerIntegralExists =
+        (2 * π / p) * Real.Gamma ((q + 2) / p) :=
+  (hasBochnerIntegral_rpow_mul_exp_neg_rpow hp hq).integral_eq
+
+theorem hasBochnerIntegral_exp_neg_mul_rpow {p b : ℝ} (hp : 0 < p) (hb : 0 < b) :
+    HasBochnerIntegral (fun z : ℂ ↦ rexp (-b * ‖z‖ ^ p))
+      (π * b ^ (-2 / p) * Real.Gamma (2 / p + 1)) volume := by
+  have h := hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp (by norm_num : (-2 : ℝ) < 0) hb
+  rw [Real.Gamma_add_one (div_ne_zero two_ne_zero (hb := hp.ne'.isUnit))]
+  simp only [rpow_zero, one_mul, zero_add] at h
+  convert! h using 1
+  ring
+
+theorem integral_exp_neg_mul_rpow {p b : ℝ} (hp : 0 < p) (hb : 0 < b) :
+    integral volume (fun z : ℂ ↦ rexp (-b * ‖z‖ ^ p))
+      (hasBochnerIntegral_exp_neg_mul_rpow hp hb).bochnerIntegralExists =
+        π * b ^ (-2 / p) * Real.Gamma (2 / p + 1) :=
+  (hasBochnerIntegral_exp_neg_mul_rpow hp hb).integral_eq
+
+theorem hasBochnerIntegral_exp_neg_rpow {p : ℝ} (hp : 0 < p) :
+    HasBochnerIntegral (fun z : ℂ ↦ rexp (-‖z‖ ^ p)) (π * Real.Gamma (2 / p + 1)) volume := by
+  simpa only [neg_one_mul, one_rpow, mul_one] using
+    hasBochnerIntegral_exp_neg_mul_rpow hp zero_lt_one
+
+theorem integral_exp_neg_rpow {p : ℝ} (hp : 0 < p) :
+    integral volume (fun z : ℂ ↦ rexp (-‖z‖ ^ p))
+      (hasBochnerIntegral_exp_neg_rpow hp).bochnerIntegralExists = π * Real.Gamma (2 / p + 1) :=
+  (hasBochnerIntegral_exp_neg_rpow hp).integral_eq
+
+end Complex

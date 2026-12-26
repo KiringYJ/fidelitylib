@@ -24,7 +24,7 @@ The proof is based on the Cauchy integral formula for the derivative of an analy
 
 public section
 
-open TopologicalSpace Metric Set Filter Function Bornology
+open TopologicalSpace MeasureTheory Metric Set Filter Function Bornology
 
 open scoped Topology Filter NNReal Real
 
@@ -57,9 +57,10 @@ theorem norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le [CompleteSpace F] {c 
   have hconst₀ : IsUnit (2 * π * I : ℂ) :=
     (norm_ne_zero_iff.mp (hconst.symm ▸ Real.two_pi_pos.ne')).isUnit
   have hfac : (n.factorial : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr n.factorial_ne_zero
-  have hCauchy : circleIntegralOn integrand c R =
-      (2 * π * I / (n.factorial : ℂ)) • iteratedDeriv n f c :=
+  have hCauchy' : HasCircleIntegralOn integrand
+      ((2 * π * I / (n.factorial : ℂ)) • iteratedDeriv n f c) c R :=
     hf.circleIntegral_one_div_sub_center_pow_smul hR n
+  have hCauchy := hCauchy'.circleIntegralOn_eq
   have hq : iteratedDeriv n f c =
       n.factorial • (2 * π * I : ℂ)⁻¹ • circleIntegralOn integrand c R := by
     have he : (n.factorial : ℂ) * (2 * π * I : ℂ)⁻¹ * (2 * π * I / (n.factorial : ℂ)) = 1 := by
@@ -68,8 +69,8 @@ theorem norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le [CompleteSpace F] {c 
   have hbound : ‖circleIntegralOn integrand c R‖ ≤ 2 * π * R * (C / R ^ (n + 1)) := by
     calc
       _ ≤ R * (C / R ^ (n + 1)) * |2 * π - 0| := by
-        rw [circleIntegralOn_sphere]
-        apply intervalIntegral.norm_integral_le_of_norm_le_const
+        rw [circleIntegralOn_sphere integrand hCauchy'.circleIntegralOnExists]
+        refine intervalIntegral.norm_integral_le_of_norm_le_const ?_ _
         intro θ _
         have hθ : ‖deriv (circleMap c R) θ‖ = R := by
           rw [deriv_circleMap, norm_mul, norm_I, mul_one, norm_circleMap_zero, abs_of_pos hR]
@@ -85,7 +86,7 @@ theorem norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le [CompleteSpace F] {c 
     exact hbound.trans_eq (by ring)
   calc
     ‖iteratedDeriv n f c‖ = n.factorial * ‖(2 * π * I : ℂ)⁻¹ • circleIntegralOn integrand c R‖ := by
-      rw [hq, RCLike.norm_nsmul (K := ℂ), nsmul_eq_mul]
+      rw [congrArg norm hq, RCLike.norm_nsmul (K := ℂ), nsmul_eq_mul]
     _ ≤ n.factorial * (R * (C / (R ^ (n + 1)))) := by
       exact mul_le_mul_of_nonneg_left hbound' (by positivity)
     _ = n.factorial * C / R ^ n := by

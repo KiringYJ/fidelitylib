@@ -90,6 +90,22 @@ variable {E : S → Type*} {F : T → Type*} {G H : Type*}
   [TopologicalSpace H] [SigmaAlgebra H] [BorelSpace H] [HasOuterApproxClosed H]
   {X : (s : S) → Ω → E s} {Y : (t : T) → Ω → F t} {Z : Ω → G} {U : Ω → H}
 
+/-- Transport a product test to the joint law using its two marginal integrals. -/
+private lemma integral_mul_map_eq {A B : Type*} [SigmaAlgebra A] [SigmaAlgebra B]
+    {X : Ω → A} {Y : Ω → B} (mX : AEMeasurable X P) (mY : AEMeasurable Y P)
+    {f : A → ℝ} {g : B → ℝ}
+    {hf : BochnerIntegralExists f (P.map X)} {hg : BochnerIntegralExists g (P.map Y)}
+    {hp : BochnerIntegralExists (fun p : A × B ↦ f p.1 * g p.2)
+      (P.map (fun ω ↦ (X ω, Y ω)) (mX.prodMk mY))}
+    (h : ∀ {u v : ℝ}, HasBochnerIntegral (f ∘ X) u P → HasBochnerIntegral (g ∘ Y) v P →
+      HasBochnerIntegral ((f ∘ X) * (g ∘ Y)) (u * v) P) :
+    integral (P.map (fun ω ↦ (X ω, Y ω)) (mX.prodMk mY)) _ hp =
+      integral (P.map X) f hf * integral (P.map Y) g hg := by
+  apply (integral_eq_iff_hasBochnerIntegral hp).mpr
+  apply (hasBochnerIntegral_map_iff (mX.prodMk mY) hp.integrable.aestronglyMeasurable).mpr
+  exact h ((hasBochnerIntegral_integral hf).comp_aemeasurable mX)
+    ((hasBochnerIntegral_integral hg).comp_aemeasurable mY)
+
 section Fintype
 
 variable [Fintype S] [Fintype T]
@@ -101,16 +117,16 @@ variable [IsFiniteMeasure P]
 lemma pi_indepFun_pi_of_prod_bcf (mX : ∀ s, AEMeasurable (X s) P)
     (mY : ∀ t, AEMeasurable (Y t) P)
     (h : ∀ (f : (s : S) → E s →ᵇ ℝ) (g : (t : T) → F t →ᵇ ℝ),
-      ∫ ω, ((∏ s, f s ∘ (X s)) * (∏ t, g t ∘ (Y t))) ω ∂P =
-        (∫ ω, (∏ s, f s ∘ (X s)) ω ∂P) * ∫ ω, (∏ t, g t ∘ (Y t)) ω ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) u P →
+        HasBochnerIntegral (fun ω ↦ ∏ t, g t (Y t ω)) v P →
+          HasBochnerIntegral ((fun ω ↦ ∏ s, f s (X s ω)) * (fun ω ↦ ∏ t, g t (Y t ω))) (u * v) P) :
     IndepFun (fun ω s ↦ X s ω) (fun ω t ↦ Y t ω) P := by
   have mX' : AEMeasurable (fun ω s ↦ X s ω) P := .of_eval mX
   have mY' : AEMeasurable (fun ω t ↦ Y t ω) P := .of_eval mY
   rw [indepFun_iff_map_prod_eq_prod_map_map mX' mY']
   refine eq_prod_of_integral_prod_mul_prod_boundedContinuousFunction fun f g ↦ ?_
-  rw [integral_map (mX'.prodMk mY'), integral_map mX', integral_map mY']
-  · convert! h f g <;> simp
-  all_goals exact Measurable.aestronglyMeasurable (by fun_prop)
+  exact integral_mul_map_eq mX' mY'
+    (f := (fun x ↦ ∏ s, f s (x s))) (g := (fun y ↦ ∏ t, g t (y t))) (h f g)
 
 omit [Fintype S] [Fintype T] in variable [Finite S] [Finite T] in
 /-- Two families of random variables $(X_1, ..., X_p)$ and $(Y_1, ..., Y_q)$ are independent if
@@ -119,70 +135,84 @@ $$P[f(X_1, ..., X_p) g(Y_1, ..., Y_q)] = P[f(X_1, ..., X_p)] * P[g(Y_1, ..., Y_q
 lemma pi_indepFun_pi_of_bcf (mX : ∀ s, AEMeasurable (X s) P)
     (mY : ∀ t, AEMeasurable (Y t) P)
     (h : ∀ (f : (Π s, E s) →ᵇ ℝ) (g : (Π t, F t) →ᵇ ℝ),
-      ∫ ω, f (X · ω) * g (Y · ω) ∂P = (∫ ω, f (X · ω) ∂P) * ∫ ω, g (Y · ω) ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (fun ω ↦ f (X · ω)) u P →
+        HasBochnerIntegral (fun ω ↦ g (Y · ω)) v P →
+          HasBochnerIntegral ((fun ω ↦ f (X · ω)) * (fun ω ↦ g (Y · ω))) (u * v) P) :
     IndepFun (fun ω s ↦ X s ω) (fun ω t ↦ Y t ω) P := by
   have := Fintype.ofFinite S; have := Fintype.ofFinite T
   refine pi_indepFun_pi_of_prod_bcf mX mY fun f g ↦ ?_
-  convert!
+  intro u v
+  simpa [Function.comp_def] using
     h (∏ s, (f s).compContinuous ⟨Function.eval s, by fun_prop⟩)
-      (∏ t, (g t).compContinuous ⟨Function.eval t, by fun_prop⟩) <;> simp
+      (∏ t, (g t).compContinuous ⟨Function.eval t, by fun_prop⟩) (u := u) (v := v)
 
 lemma indepFun_pi_of_prod_bcf (mZ : AEMeasurable Z P)
     (mY : ∀ t, AEMeasurable (Y t) P)
     (h : ∀ (f : G →ᵇ ℝ) (g : (t : T) → F t →ᵇ ℝ),
-      ∫ ω, (f ∘ Z * (∏ t, g t ∘ (Y t))) ω ∂P = (∫ ω, (f ∘ Z) ω ∂P) * ∫ ω, (∏ t, g t ∘ (Y t)) ω ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (f ∘ Z) u P →
+        HasBochnerIntegral (fun ω ↦ ∏ t, g t (Y t ω)) v P →
+          HasBochnerIntegral ((f ∘ Z) * (fun ω ↦ ∏ t, g t (Y t ω))) (u * v) P) :
     IndepFun Z (fun ω t ↦ Y t ω) P := by
   have mY' : AEMeasurable (fun ω t ↦ Y t ω) P := .of_eval mY
   rw [indepFun_iff_map_prod_eq_prod_map_map mZ mY']
   refine eq_prod_of_integral_mul_prod_boundedContinuousFunction fun f g ↦ ?_
-  rw [integral_map (mZ.prodMk mY'), integral_map mZ, integral_map mY']
-  · convert! h f g <;> simp
-  all_goals exact Measurable.aestronglyMeasurable (by fun_prop)
+  exact integral_mul_map_eq mZ mY'
+    (f := f) (g := (fun y ↦ ∏ t, g t (y t))) (h f g)
 
 omit [Fintype T] in variable [Finite T] in
 lemma indepFun_pi_of_bcf (mZ : AEMeasurable Z P)
     (mY : ∀ t, AEMeasurable (Y t) P)
     (h : ∀ (f : G →ᵇ ℝ) (g : (Π t, F t) →ᵇ ℝ),
-      ∫ ω, f (Z ω) * g (Y · ω) ∂P = (∫ ω, (f ∘ Z) ω ∂P) * ∫ ω, g (Y · ω) ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (f ∘ Z) u P →
+        HasBochnerIntegral (fun ω ↦ g (Y · ω)) v P →
+          HasBochnerIntegral ((f ∘ Z) * (fun ω ↦ g (Y · ω))) (u * v) P) :
     IndepFun Z (fun ω t ↦ Y t ω) P := by
   have := Fintype.ofFinite T
   refine indepFun_pi_of_prod_bcf mZ mY fun f g ↦ ?_
-  convert! h f (∏ t, (g t).compContinuous ⟨Function.eval t, by fun_prop⟩) <;> simp
+  intro u v
+  simpa [Function.comp_def] using
+    h f (∏ t, (g t).compContinuous ⟨Function.eval t, by fun_prop⟩) (u := u) (v := v)
 
 lemma pi_indepFun_of_prod_bcf (mX : ∀ s, AEMeasurable (X s) P)
     (mU : AEMeasurable U P)
     (h : ∀ (f : (s : S) → E s →ᵇ ℝ) (g : H →ᵇ ℝ),
-      ∫ ω, ((∏ s, f s ∘ (X s)) * g ∘ U) ω ∂P = (∫ ω, (∏ s, f s ∘ (X s)) ω ∂P) * ∫ ω, (g ∘ U) ω ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) u P →
+        HasBochnerIntegral (g ∘ U) v P →
+          HasBochnerIntegral ((fun ω ↦ ∏ s, f s (X s ω)) * (g ∘ U)) (u * v) P) :
     IndepFun (fun ω s ↦ X s ω) U P := by
   have mX' : AEMeasurable (fun ω s ↦ X s ω) P := .of_eval mX
   rw [indepFun_iff_map_prod_eq_prod_map_map mX' mU]
   refine eq_prod_of_integral_prod_mul_boundedContinuousFunction fun f g ↦ ?_
-  rw [integral_map (mX'.prodMk mU), integral_map mX', integral_map mU]
-  · convert! h f g <;> simp
-  all_goals exact Measurable.aestronglyMeasurable (by fun_prop)
+  exact integral_mul_map_eq mX' mU
+    (f := (fun x ↦ ∏ s, f s (x s))) (g := g) (h f g)
 
 omit [Fintype S] in variable [Finite S] in
 lemma pi_indepFun_of_bcf (mX : ∀ s, AEMeasurable (X s) P)
     (mU : AEMeasurable U P)
     (h : ∀ (f : (Π s, E s) →ᵇ ℝ) (g : H →ᵇ ℝ),
-      ∫ ω, f (X · ω) * g (U ω) ∂P = (∫ ω, f (X · ω) ∂P) * ∫ ω, (g ∘ U) ω ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (fun ω ↦ f (X · ω)) u P →
+        HasBochnerIntegral (g ∘ U) v P →
+          HasBochnerIntegral ((fun ω ↦ f (X · ω)) * (g ∘ U)) (u * v) P) :
     IndepFun (fun ω s ↦ X s ω) U P := by
   have := Fintype.ofFinite S
   refine pi_indepFun_of_prod_bcf mX mU fun f g ↦ ?_
-  convert! h (∏ s, (f s).compContinuous ⟨Function.eval s, by fun_prop⟩) g <;> simp
+  intro u v
+  simpa [Function.comp_def] using
+    h (∏ s, (f s).compContinuous ⟨Function.eval s, by fun_prop⟩) g (u := u) (v := v)
 
 /-- Two random variables $X$ and $Y$ are independent if
 for all real bounded continuous functions $f$ and $g$,
 $$P[f(X) g(Y)] = P[f(X)] * P[g(Y)].$$ -/
 lemma indepFun_of_bcf (mZ : AEMeasurable Z P) (mU : AEMeasurable U P)
     (h : ∀ (f : G →ᵇ ℝ) (g : H →ᵇ ℝ),
-      ∫ ω, (f ∘ Z * g ∘ U) ω ∂P = (∫ ω, (f ∘ Z) ω ∂P) * ∫ ω, (g ∘ U) ω ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (f ∘ Z) u P →
+        HasBochnerIntegral (g ∘ U) v P →
+          HasBochnerIntegral ((f ∘ Z) * (g ∘ U)) (u * v) P) :
     IndepFun Z U P := by
   rw [indepFun_iff_map_prod_eq_prod_map_map mZ mU]
   refine eq_prod_of_integral_mul_boundedContinuousFunction fun f g ↦ ?_
-  rw [integral_map (mZ.prodMk mU), integral_map mZ, integral_map mU]
-  · exact h f g
-  all_goals exact Measurable.aestronglyMeasurable (by fun_prop)
+  exact integral_mul_map_eq mZ mU
+    (f := f) (g := g) (h f g)
 
 end IndepFun
 
@@ -192,41 +222,26 @@ section Indicator
 
 lemma indicator_indepFun_pi_of_prod_bcf
     {A : Set Ω} (mA : NullMeasurableSet A P) (mX : ∀ s, AEMeasurable (X s) P)
-    (h : ∀ f : (s : S) → E s →ᵇ ℝ, ∫ ω in A, ∏ s, f s (X s ω) ∂P =
-      P.real A * ∫ ω, ∏ s, f s (X s ω) ∂P) :
+    (h : ∀ f : (s : S) → E s →ᵇ ℝ,
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) u P →
+        HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) (P.real A * u) (P.restrict A)) :
     (A.indicator (1 : Ω → ℝ)) ⟂ᵢ[P] (fun ω s ↦ X s ω) := by
   refine indepFun_pi_of_prod_bcf
     ((aemeasurable_indicator_const_iff 1).2 mA) mX fun f g ↦ ?_
-  have h1 ω : f (A.indicator 1 ω) * ∏ s, g s (X s ω) =
-      A.indicator (fun ω ↦ f 1 * ∏ s, g s (X s ω)) ω +
-      f 0 * ∏ s, g s (X s ω) - A.indicator (fun ω ↦ f 0 * ∏ s, g s (X s ω)) ω := by
-    classical
-    rw [Set.indicator_apply]
-    split_ifs <;> simp_all
-  have h2 ω : f (A.indicator 1 ω) =
-      A.indicator (fun _ ↦ f 1) ω + Aᶜ.indicator (fun _ ↦ f 0) ω := by
-    classical
-    rw [Set.indicator_apply]
-    split_ifs <;> simp_all
-  have hg {c : ℝ} : Integrable (fun ω ↦ c * ∏ s, g s (X s ω)) P := by
-    refine Integrable.of_bound ?_ (‖c‖ * ∏ s, ‖g s‖) (ae_of_all _ fun ω ↦ ?_)
-    · exact (Finset.aestronglyMeasurable_fun_prod _ fun s _ ↦
-        ((mX s).comp_aemeasurable (g s).continuous.aemeasurable).aestronglyMeasurable).const_mul _
-    · rw [norm_mul, norm_prod]
-      gcongr with s
-      exact (g s).norm_coe_le_norm _
-  simp_rw [Pi.mul_apply, Finset.prod_apply, Function.comp_apply, h1, h2]
-  rw [integral_sub, integral_add, integral_indicator₀ mA, integral_indicator₀ mA,
-    integral_const_mul, integral_const_mul, integral_const_mul, integral_add,
-    integral_indicator₀ mA, integral_indicator₀ mA.compl, integral_const, integral_const, h]
-  · simp [measureReal_compl₀ mA]
-    ring
-  · exact (integrable_const _).indicator₀ mA
-  · exact (integrable_const _).indicator₀ mA.compl
-  · exact hg.indicator₀ mA
-  · exact hg
-  · exact (hg.indicator₀ mA).add hg
-  · exact hg.indicator₀ mA
+  intro u v hu hv
+  have hi := (hasBochnerIntegral_indicator_iff₀ mA).mpr (h g hv)
+  have hi₁ := (hasBochnerIntegral_indicator_iff₀ mA).mpr
+    (hasBochnerIntegral_one_restrict (measure_ne_top P A))
+  have hc : HasBochnerIntegral (fun _ ↦ f 0) (f 0) P := by
+    simpa using hasBochnerIntegral_const (μ := P) (f 0)
+  have he : u = (f 1 - f 0) * P.real A + f 0 := by
+    apply hu.unique
+    refine ((hi₁.smul (f 1 - f 0)).add hc).congr (.of_forall fun ω ↦ ?_)
+    by_cases hω : ω ∈ A <;> simp [hω]
+  rw [he, add_mul, mul_assoc]
+  refine ((hi.smul (f 1 - f 0)).add (hv.smul (f 0))).congr (.of_forall fun ω ↦ ?_)
+  by_cases hω : ω ∈ A <;> simp [hω]
+  ring
 
 omit [Fintype S] in variable [Finite S] in
 /-- The indicator of a set $A$ and a family of random variables $(X_1, ..., X_p)$ are independent
@@ -234,23 +249,31 @@ if for all real bounded continuous function $f$,
 $$P[\mathbb{I}_A f(X_1, ..., X_p)] = P(A) P[f(X_1, ..., X_p)].$$ -/
 lemma indicator_indepFun_pi_of_bcf
     {A : Set Ω} (mA : NullMeasurableSet A P) (mX : ∀ s, AEMeasurable (X s) P)
-    (h : ∀ f : (Π s, E s) →ᵇ ℝ, ∫ ω in A, f (X · ω) ∂P = P.real A * ∫ ω, f (X · ω) ∂P) :
+    (h : ∀ f : (Π s, E s) →ᵇ ℝ,
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ f (X · ω)) u P →
+        HasBochnerIntegral (fun ω ↦ f (X · ω)) (P.real A * u) (P.restrict A)) :
     (A.indicator (1 : Ω → ℝ)) ⟂ᵢ[P] (fun ω s ↦ X s ω) := by
   have := Fintype.ofFinite S
   refine indicator_indepFun_pi_of_prod_bcf mA mX fun f ↦ ?_
-  convert! h (∏ s, (f s).compContinuous ⟨Function.eval s, by fun_prop⟩) <;> simp
+  intro u
+  simpa [Function.comp_def] using
+    h (∏ s, (f s).compContinuous ⟨Function.eval s, by fun_prop⟩) (u := u)
 
 /-- The indicator of a set $A$ and a random variable $X$ are independent
 if for all real bounded continuous function $f$,
 $$P[\mathbb{I}_A f(X)] = P(A) P[f(X)].$$ -/
 lemma indicator_indepFun_of_bcf
     {A : Set Ω} (mA : NullMeasurableSet A P) (mZ : AEMeasurable Z P)
-    (h : ∀ f : G →ᵇ ℝ, ∫ ω in A, f (Z ω) ∂P = P.real A * ∫ ω, f (Z ω) ∂P) :
+    (h : ∀ f : G →ᵇ ℝ,
+      ∀ {u : ℝ}, HasBochnerIntegral (f ∘ Z) u P →
+        HasBochnerIntegral (f ∘ Z) (P.real A * u) (P.restrict A)) :
     (A.indicator (1 : Ω → ℝ)) ⟂ᵢ[P] Z := by
   suffices (A.indicator (1 : Ω → ℝ)) ⟂ᵢ[P] (fun ω (_ : Unit) ↦ Z ω) from
     this.comp (measurable_id) (measurable_pi_apply ())
   refine indicator_indepFun_pi_of_prod_bcf mA (fun _ ↦ mZ) fun f ↦ ?_
-  convert! h (f ()) <;> simp
+  intro u
+  simpa [Function.comp_def] using
+    h (f ()) (u := u)
 
 end Indicator
 
@@ -258,8 +281,9 @@ section IndepSets
 
 lemma indepSets_comap_pi_of_prod_bcf
     {𝒜 : Set (Set Ω)} (m𝒜 : ∀ A ∈ 𝒜, NullMeasurableSet A P) (mX : ∀ s, AEMeasurable (X s) P)
-    (h : ∀ A ∈ 𝒜, ∀ f : (s : S) → E s →ᵇ ℝ, ∫ ω in A, ∏ s, f s (X s ω) ∂P =
-      P.real A * ∫ ω, ∏ s, f s (X s ω) ∂P) :
+    (h : ∀ A ∈ 𝒜, ∀ f : (s : S) → E s →ᵇ ℝ,
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) u P →
+        HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) (P.real A * u) (P.restrict A)) :
     IndepSets 𝒜 (SigmaAlgebra.pi.comap (fun ω s ↦ X s ω) : Set (Set Ω)) P :=
   indepSets_iff_singleton_indepSets.2 fun A hA ↦ IndepFun.singleton_indepSets_of_indicator
     (indicator_indepFun_pi_of_prod_bcf (m𝒜 A hA) mX (h A hA))
@@ -267,14 +291,18 @@ lemma indepSets_comap_pi_of_prod_bcf
 omit [Fintype S] in variable [Finite S] in
 lemma indepSets_comap_pi_of_bcf
     {𝒜 : Set (Set Ω)} (m𝒜 : ∀ A ∈ 𝒜, NullMeasurableSet A P) (mX : ∀ s, AEMeasurable (X s) P)
-    (h : ∀ A ∈ 𝒜, ∀ f : (Π s, E s) →ᵇ ℝ, ∫ ω in A, f (X · ω) ∂P = P.real A * ∫ ω, f (X · ω) ∂P) :
+    (h : ∀ A ∈ 𝒜, ∀ f : (Π s, E s) →ᵇ ℝ,
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ f (X · ω)) u P →
+        HasBochnerIntegral (fun ω ↦ f (X · ω)) (P.real A * u) (P.restrict A)) :
     IndepSets 𝒜 (SigmaAlgebra.pi.comap (fun ω s ↦ X s ω) : Set (Set Ω)) P :=
   indepSets_iff_singleton_indepSets.2 fun A hA ↦ IndepFun.singleton_indepSets_of_indicator
     (indicator_indepFun_pi_of_bcf (m𝒜 A hA) mX (h A hA))
 
 lemma indepSets_comap_of_bcf
     {𝒜 : Set (Set Ω)} (m𝒜 : ∀ A ∈ 𝒜, NullMeasurableSet A P) (mZ : AEMeasurable Z P)
-    (h : ∀ A ∈ 𝒜, ∀ f : G →ᵇ ℝ, ∫ ω in A, f (Z ω) ∂P = P.real A * ∫ ω, f (Z ω) ∂P) :
+    (h : ∀ A ∈ 𝒜, ∀ f : G →ᵇ ℝ,
+      ∀ {u : ℝ}, HasBochnerIntegral (f ∘ Z) u P →
+        HasBochnerIntegral (f ∘ Z) (P.real A * u) (P.restrict A)) :
     IndepSets 𝒜 (SigmaAlgebra.comap Z inferInstance : Set (Set Ω)) P :=
   indepSets_iff_singleton_indepSets.2 fun A hA ↦ IndepFun.singleton_indepSets_of_indicator
     (indicator_indepFun_of_bcf (m𝒜 A hA) mZ (h A hA))
@@ -285,7 +313,8 @@ section Indep
 
 lemma indep_comap_pi_of_prod_bcf (hm : m ≤ mΩ) (mX : ∀ s, AEMeasurable (X s) P)
     (h : ∀ A ∈ m, ∀ f : (s : S) → E s →ᵇ ℝ,
-      ∫ ω in A, ∏ s, f s (X s ω) ∂P = P.real A * ∫ ω, ∏ s, f s (X s ω) ∂P) :
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) u P →
+        HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) (P.real A * u) (P.restrict A)) :
     Indep m (SigmaAlgebra.pi.comap (fun ω s ↦ X s ω)) P :=
   (Indep_iff_IndepSets _ _ P).2
     (indepSets_comap_pi_of_prod_bcf
@@ -297,7 +326,8 @@ if for all set $A \in \mathcal{A}$ and for all real bounded continuous function 
 $$P[\mathbb{I}_A f(X_1, ..., X_p)] = P(A) P[f(X_1, ..., X_p)].$$ -/
 lemma indep_comap_pi_of_bcf (hm : m ≤ mΩ) (mX : ∀ s, AEMeasurable (X s) P)
     (h : ∀ A ∈ m, ∀ f : (Π s, E s) →ᵇ ℝ,
-      ∫ ω in A, f (X · ω) ∂P = P.real A * ∫ ω, f (X · ω) ∂P) :
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ f (X · ω)) u P →
+        HasBochnerIntegral (fun ω ↦ f (X · ω)) (P.real A * u) (P.restrict A)) :
     Indep m (SigmaAlgebra.pi.comap (fun ω s ↦ X s ω)) P :=
   (Indep_iff_IndepSets _ _ P).2
     (indepSets_comap_pi_of_bcf
@@ -308,7 +338,8 @@ if for all set $A \in \mathcal{A}$ and for all real bounded continuous function 
 $$P[\mathbb{I}_A f(X)] = P(A) P[f(X)].$$ -/
 lemma indep_comap_of_bcf (hm : m ≤ mΩ) (mZ : AEMeasurable Z P)
     (h : ∀ A ∈ m, ∀ f : G →ᵇ ℝ,
-      ∫ ω in A, f (Z ω) ∂P = P.real A * ∫ ω, f (Z ω) ∂P) :
+      ∀ {u : ℝ}, HasBochnerIntegral (f ∘ Z) u P →
+        HasBochnerIntegral (f ∘ Z) (P.real A * u) (P.restrict A)) :
     Indep m (SigmaAlgebra.comap Z inferInstance) P :=
   (Indep_iff_IndepSets _ _ P).2
     (indepSets_comap_of_bcf
@@ -327,8 +358,9 @@ variable [IsZeroOrProbabilityMeasure P]
 lemma process_indepFun_process_of_prod_bcf
     (mX : ∀ s, AEMeasurable (X s) P) (mY : ∀ t, AEMeasurable (Y t) P)
     (h : ∀ (I : Finset S) (J : Finset T) (f : (s : I) → E s →ᵇ ℝ) (g : (t : J) → F t →ᵇ ℝ),
-      ∫ ω, ((∏ s, f s ∘ (X s)) * (∏ t, g t ∘ (Y t))) ω ∂P =
-        (∫ ω, (∏ s, f s ∘ (X s)) ω ∂P) * ∫ ω, (∏ t, g t ∘ (Y t)) ω ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) u P →
+        HasBochnerIntegral (fun ω ↦ ∏ t, g t (Y t ω)) v P →
+          HasBochnerIntegral ((fun ω ↦ ∏ s, f s (X s ω)) * (fun ω ↦ ∏ t, g t (Y t ω))) (u * v) P) :
     IndepFun (fun ω s ↦ X s ω) (fun ω t ↦ Y t ω) P :=
   IndepFun.process_indepFun_process₀ mX mY
     fun I J ↦ pi_indepFun_pi_of_prod_bcf (by fun_prop) (by fun_prop) (h I J)
@@ -341,7 +373,9 @@ P[f(X_{s_1}, ..., X_{s_p})] * P[g(Y_{t_1}, ..., Y_{t_q})].$$ -/
 lemma process_indepFun_process_of_bcf
     (mX : ∀ s, AEMeasurable (X s) P) (mY : ∀ t, AEMeasurable (Y t) P)
     (h : ∀ (I : Finset S) (J : Finset T) (f : (Π s : I, E s) →ᵇ ℝ) (g : (Π t : J, F t) →ᵇ ℝ),
-      ∫ ω, f (X · ω) * g (Y · ω) ∂P = (∫ ω, f (X · ω) ∂P) * ∫ ω, g (Y · ω) ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (fun ω ↦ f (X · ω)) u P →
+        HasBochnerIntegral (fun ω ↦ g (Y · ω)) v P →
+          HasBochnerIntegral ((fun ω ↦ f (X · ω)) * (fun ω ↦ g (Y · ω))) (u * v) P) :
     IndepFun (fun ω s ↦ X s ω) (fun ω t ↦ Y t ω) P :=
   IndepFun.process_indepFun_process₀ mX mY
     fun I J ↦ pi_indepFun_pi_of_bcf (by fun_prop) (by fun_prop) (h I J)
@@ -349,7 +383,9 @@ lemma process_indepFun_process_of_bcf
 lemma indepFun_process_of_prod_bcf
     (mZ : AEMeasurable Z P) (mY : ∀ t, AEMeasurable (Y t) P)
     (h : ∀ (f : G →ᵇ ℝ) (J : Finset T) (g : (t : J) → F t →ᵇ ℝ),
-      ∫ ω, (f ∘ Z * (∏ t, g t ∘ (Y t))) ω ∂P = (∫ ω, (f ∘ Z) ω ∂P) * ∫ ω, (∏ t, g t ∘ (Y t)) ω ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (f ∘ Z) u P →
+        HasBochnerIntegral (fun ω ↦ ∏ t, g t (Y t ω)) v P →
+          HasBochnerIntegral ((f ∘ Z) * (fun ω ↦ ∏ t, g t (Y t ω))) (u * v) P) :
     IndepFun Z (fun ω t ↦ Y t ω) P :=
   IndepFun.indepFun_process₀ mZ mY fun J ↦
     indepFun_pi_of_prod_bcf (by fun_prop) (by fun_prop) (h · J)
@@ -357,21 +393,27 @@ lemma indepFun_process_of_prod_bcf
 lemma indepFun_process_of_bcf
     (mZ : AEMeasurable Z P) (mY : ∀ t, AEMeasurable (Y t) P)
     (h : ∀ (f : G →ᵇ ℝ) (J : Finset T) (g : (Π t : J, F t) →ᵇ ℝ),
-      ∫ ω, f (Z ω) * g (Y · ω) ∂P = (∫ ω, (f ∘ Z) ω ∂P) * ∫ ω, g (Y · ω) ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (f ∘ Z) u P →
+        HasBochnerIntegral (fun ω ↦ g (Y · ω)) v P →
+          HasBochnerIntegral ((f ∘ Z) * (fun ω ↦ g (Y · ω))) (u * v) P) :
     IndepFun Z (fun ω t ↦ Y t ω) P :=
   IndepFun.indepFun_process₀ mZ mY fun J ↦ indepFun_pi_of_bcf (by fun_prop) (by fun_prop) (h · J)
 
 lemma process_indepFun_of_prod_bcf
     (mX : ∀ s, AEMeasurable (X s) P) (mU : AEMeasurable U P)
     (h : ∀ (I : Finset S) (f : (s : I) → E s →ᵇ ℝ) (g : H →ᵇ ℝ),
-      ∫ ω, ((∏ s, f s ∘ (X s)) * g ∘ U) ω ∂P = (∫ ω, (∏ s, f s ∘ (X s)) ω ∂P) * ∫ ω, (g ∘ U) ω ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) u P →
+        HasBochnerIntegral (g ∘ U) v P →
+          HasBochnerIntegral ((fun ω ↦ ∏ s, f s (X s ω)) * (g ∘ U)) (u * v) P) :
     IndepFun (fun ω s ↦ X s ω) U P :=
   IndepFun.process_indepFun₀ mX mU fun I ↦ pi_indepFun_of_prod_bcf (by fun_prop) (by fun_prop) (h I)
 
 lemma process_indepFun_of_bcf
     (mX : ∀ s, AEMeasurable (X s) P) (mU : AEMeasurable U P)
     (h : ∀ (I : Finset S) (f : (Π s : I, E s) →ᵇ ℝ) (g : H →ᵇ ℝ),
-      ∫ ω, f (X · ω) * g (U ω) ∂P = (∫ ω, f (X · ω) ∂P) * ∫ ω, (g ∘ U) ω ∂P) :
+      ∀ {u v : ℝ}, HasBochnerIntegral (fun ω ↦ f (X · ω)) u P →
+        HasBochnerIntegral (g ∘ U) v P →
+          HasBochnerIntegral ((fun ω ↦ f (X · ω)) * (g ∘ U)) (u * v) P) :
     IndepFun (fun ω s ↦ X s ω) U P :=
   IndepFun.process_indepFun₀ mX mU fun I ↦ pi_indepFun_of_bcf (by fun_prop) (by fun_prop) (h I)
 
@@ -384,7 +426,8 @@ section Indicator
 lemma indicator_indepFun_process_of_prod_bcf
     {A : Set Ω} (mA : NullMeasurableSet A P) (mX : ∀ s, AEMeasurable (X s) P)
     (h : ∀ (I : Finset S) (f : (s : I) → E s →ᵇ ℝ),
-      ∫ ω in A, ∏ s, f s (X s ω) ∂P = P.real A * ∫ ω, ∏ s, f s (X s ω) ∂P) :
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) u P →
+        HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) (P.real A * u) (P.restrict A)) :
     IndepFun (A.indicator (1 : Ω → ℝ)) (fun ω s ↦ X s ω) P :=
   IndepFun.indepFun_process₀ ((aemeasurable_indicator_const_iff 1).2 mA) mX
     fun I ↦ indicator_indepFun_pi_of_prod_bcf mA (by fun_prop) (h I)
@@ -396,7 +439,8 @@ P(A) P[f(X_{s_1}, ..., X_{s_p})].$$ -/
 lemma indicator_indepFun_process_of_bcf
     {A : Set Ω} (mA : NullMeasurableSet A P) (mX : ∀ s, AEMeasurable (X s) P)
     (h : ∀ (I : Finset S) (f : (Π s : I, E s) →ᵇ ℝ),
-      ∫ ω in A, f (X · ω) ∂P = P.real A * ∫ ω, f (X · ω) ∂P) :
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ f (X · ω)) u P →
+        HasBochnerIntegral (fun ω ↦ f (X · ω)) (P.real A * u) (P.restrict A)) :
     IndepFun (A.indicator (1 : Ω → ℝ)) (fun ω s ↦ X s ω) P :=
   IndepFun.indepFun_process₀ ((aemeasurable_indicator_const_iff 1).2 mA) mX
     fun I ↦ indicator_indepFun_pi_of_bcf mA (by fun_prop) (h I)
@@ -408,7 +452,8 @@ section IndepSets
 lemma indepSets_comap_process_of_prod_bcf
     {𝒜 : Set (Set Ω)} (m𝒜 : ∀ A ∈ 𝒜, NullMeasurableSet A P) (mX : ∀ s, AEMeasurable (X s) P)
     (h : ∀ A ∈ 𝒜, ∀ (I : Finset S) (f : (s : I) → E s →ᵇ ℝ),
-      ∫ ω in A, ∏ s, f s (X s ω) ∂P = P.real A * ∫ ω, ∏ s, f s (X s ω) ∂P) :
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) u P →
+        HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) (P.real A * u) (P.restrict A)) :
     IndepSets 𝒜 (SigmaAlgebra.pi.comap (fun ω s ↦ X s ω) : Set (Set Ω)) P :=
   indepSets_iff_singleton_indepSets.2 fun A hA ↦ IndepFun.singleton_indepSets_of_indicator
     (indicator_indepFun_process_of_prod_bcf (m𝒜 A hA) mX (h A hA))
@@ -416,7 +461,8 @@ lemma indepSets_comap_process_of_prod_bcf
 lemma indepSets_comap_process_of_bcf
     {𝒜 : Set (Set Ω)} (m𝒜 : ∀ A ∈ 𝒜, NullMeasurableSet A P) (mX : ∀ s, AEMeasurable (X s) P)
     (h : ∀ A ∈ 𝒜, ∀ (I : Finset S) (f : (Π s : I, E s) →ᵇ ℝ),
-      ∫ ω in A, f (X · ω) ∂P = P.real A * ∫ ω, f (X · ω) ∂P) :
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ f (X · ω)) u P →
+        HasBochnerIntegral (fun ω ↦ f (X · ω)) (P.real A * u) (P.restrict A)) :
     IndepSets 𝒜 (SigmaAlgebra.pi.comap (fun ω s ↦ X s ω) : Set (Set Ω)) P :=
   indepSets_iff_singleton_indepSets.2 fun A hA ↦ IndepFun.singleton_indepSets_of_indicator
     (indicator_indepFun_process_of_bcf (m𝒜 A hA) mX (h A hA))
@@ -428,7 +474,8 @@ section Indep
 lemma indep_comap_process_of_prod_bcf
     (hm : m ≤ mΩ) (mX : ∀ s, AEMeasurable (X s) P)
     (h : ∀ A ∈ m, ∀ (I : Finset S) (f : (s : I) → E s →ᵇ ℝ),
-      ∫ ω in A, ∏ s, f s (X s ω) ∂P = P.real A * ∫ ω, ∏ s, f s (X s ω) ∂P) :
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) u P →
+        HasBochnerIntegral (fun ω ↦ ∏ s, f s (X s ω)) (P.real A * u) (P.restrict A)) :
     Indep m (SigmaAlgebra.pi.comap (fun ω s ↦ X s ω)) P :=
   (Indep_iff_IndepSets _ _ P).2
     (indepSets_comap_process_of_prod_bcf
@@ -442,7 +489,8 @@ P(A) P[f(X_{s_1}, ..., X_{s_p})].$$ -/
 lemma indep_comap_process_of_bcf
     (hm : m ≤ mΩ) (mX : ∀ s, AEMeasurable (X s) P)
     (h : ∀ A ∈ m, ∀ (I : Finset S) (f : (Π s : I, E s) →ᵇ ℝ),
-      ∫ ω in A, f (X · ω) ∂P = P.real A * ∫ ω, f (X · ω) ∂P) :
+      ∀ {u : ℝ}, HasBochnerIntegral (fun ω ↦ f (X · ω)) u P →
+        HasBochnerIntegral (fun ω ↦ f (X · ω)) (P.real A * u) (P.restrict A)) :
     Indep m (SigmaAlgebra.pi.comap (fun ω s ↦ X s ω)) P :=
   (Indep_iff_IndepSets _ _ P).2
     (indepSets_comap_process_of_bcf

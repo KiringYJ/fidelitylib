@@ -181,13 +181,18 @@ lemma integrable_bernoulliMeasure [MeasurableSingletonClass X] (x y : X) (p : I)
   simp [bernoulliMeasure_def, integrable_add_measure, integrable_dirac,
     Integrable.smul_measure_nnreal]
 
-variable [NormedSpace ℝ E] [CompleteSpace E]
+variable [NormedSpace ℝ E]
+
+lemma hasBochnerIntegral_bernoulliMeasure [MeasurableSingletonClass X] (x y : X) (p : I)
+    (f : X → E) : HasBochnerIntegral f ((p : ℝ) • f x + (1 - p : ℝ) • f y) Ber(x, y, p) := by
+  simpa [bernoulliMeasure_def, NNReal.smul_def] using
+    ((HasBochnerIntegral.dirac f x).smul_nnreal_measure (toNNReal p)).add_measure
+      ((HasBochnerIntegral.dirac f y).smul_nnreal_measure (toNNReal (σ p)))
 
 lemma integral_bernoulliMeasure [MeasurableSingletonClass X] (x y : X) (p : I) (f : X → E) :
-    ∫ z, f z ∂Ber(x, y, p) = (p : ℝ) • (f x) + (1 - p : ℝ) • (f y) := by
-  rw [bernoulliMeasure_def, integral_add_measure]
-  · simp [NNReal.smul_def]
-  all_goals exact (integrable_dirac (by simp)).smul_measure_nnreal
+    integral Ber(x, y, p) f (hasBochnerIntegral_bernoulliMeasure x y p f).bochnerIntegralExists =
+      (p : ℝ) • f x + (1 - p : ℝ) • f y :=
+  (hasBochnerIntegral_bernoulliMeasure x y p f).integral_eq
 
 end Integral
 

@@ -154,32 +154,79 @@ lemma ext_of_lintegral_prod_mul_prod_boundedContinuousFunction
     simp [(MeasurableSet.univ_pi (fun i ↦ (hs i).measurableSet)).prod
       (.univ_pi (fun j ↦ (ht j).measurableSet))]
 
+section Bounds
+
+variable {A : Type*} [SigmaAlgebra A] {ρ : Measure A}
+
+omit [HasOuterApproxClosed Z] in
+lemma memLp_boundedContinuousFunction_comp (f : Z →ᵇ ℝ) {u : A → Z} (hu : Measurable u) :
+    MemLp (fun a ↦ f (u a)) ∞ ρ :=
+  memLp_top_of_bound (f.continuous.measurable.comp hu).aestronglyMeasurable ‖f‖
+    (.of_forall fun _ ↦ f.norm_coe_le_norm _)
+
+omit [∀ i, HasOuterApproxClosed (X i)] in
+lemma memLp_prod_boundedContinuousFunction_comp (f : (i : ι) → X i →ᵇ ℝ)
+    {u : A → Π i, X i} (hu : Measurable u) :
+    MemLp (fun a ↦ ∏ i, f i (u a i)) ∞ ρ := by
+  refine memLp_top_of_bound ?_ (∏ i, ‖f i‖) (.of_forall fun a ↦ ?_)
+  · exact Finset.aestronglyMeasurable_fun_prod _ fun i _ ↦
+      ((f i).continuous.measurable.comp ((measurable_pi_apply i).comp hu)).aestronglyMeasurable
+  · rw [norm_prod]
+    exact Finset.prod_le_prod₀ (fun _ _ ↦ norm_nonneg _) (fun i _ ↦ (f i).norm_coe_le_norm _)
+
+lemma memLp_measurable_boundedContinuousFunction_comp {B : Type*} [TopologicalSpace B]
+    [SigmaAlgebra B] (f : B →ᵇ ℝ) (hf : Measurable f) {u : A → B} (hu : Measurable u) :
+    MemLp (fun a ↦ f (u a)) ∞ ρ :=
+  memLp_top_of_bound (hf.comp hu).aestronglyMeasurable ‖f‖
+    (.of_forall fun _ ↦ f.norm_coe_le_norm _)
+
+private lemma map_equiv_integral {B : Type*} [SigmaAlgebra B] {e : A ≃ᵐ B}
+    {f : B → ℝ} {hf : BochnerIntegralExists f (ρ.map e e.measurable.aemeasurable)} :
+    integral (ρ.map e e.measurable.aemeasurable) f hf =
+      integral ρ (f ∘ e) (e.measurableEmbedding.bochnerIntegralExists_map_iff.mp hf) :=
+  integral_map_equiv e f (e.measurableEmbedding.bochnerIntegralExists_map_iff.mp hf)
+
+end Bounds
+
 /-- A finite measure `μ` over `(Π i, X i) × (Π j, Y j)` is determined by the values
 `∫ p, (Π i, f i (p.1 i)) * (Π j, g j (p.2 j)) ∂μ`, for `f : (i : ι) → X i → ℝ`
 and `g : (j : κ) → Y j → ℝ` any families of bounded continuous functions. -/
 lemma ext_of_integral_prod_mul_prod_boundedContinuousFunction
     {μ ν : Measure ((Π i, X i) × (Π j, Y j))} [IsFiniteMeasure μ] [IsFiniteMeasure ν]
     (h : ∀ (f : (i : ι) → X i →ᵇ ℝ) (g : (j : κ) → Y j →ᵇ ℝ),
-      ∫ p, (∏ i, f i (p.1 i)) * ∏ j, g j (p.2 j) ∂μ =
-      ∫ p, (∏ i, f i (p.1 i)) * ∏ j, g j (p.2 j) ∂ν) :
+      integral μ (fun p ↦ (∏ i, f i (p.1 i)) * ∏ j, g j (p.2 j))
+        (((memLp_prod_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_prod_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      integral ν (fun p ↦ (∏ i, f i (p.1 i)) * ∏ j, g j (p.2 j))
+        (((memLp_prod_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_prod_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists)) :
     μ = ν := by
   refine ext_of_lintegral_prod_mul_prod_boundedContinuousFunction fun f g ↦ ?_
   rw [← toReal_eq_toReal_iff']
   · simp only [ofNNReal_finsetProd]
-    have {μ : Measure ((Π i, X i) × Π j, Y j)} :
+    let f' : (i : ι) → X i →ᵇ ℝ :=
+      fun i ↦ ⟨⟨fun x ↦ (f i x), by fun_prop⟩, (f i).map_bounded'⟩
+    let g' : (j : κ) → Y j →ᵇ ℝ :=
+      fun j ↦ ⟨⟨fun y ↦ (g j y), by fun_prop⟩, (g j).map_bounded'⟩
+    have {μ : Measure ((Π i, X i) × Π j, Y j)} [IsFiniteMeasure μ] :
         (∫⁻ p, (∏ i, (f i (p.1 i) : ℝ≥0∞)) * ∏ j, (g j (p.2 j) : ℝ≥0∞) ∂μ).toReal =
-          ∫ p, (∏ i, (f i (p.1 i)).toReal) * ∏ j, (g j (p.2 j)).toReal ∂μ := by
+          integral μ (fun p ↦ (∏ i, f' i (p.1 i)) * ∏ j, g' j (p.2 j))
+        (((memLp_prod_boundedContinuousFunction_comp g' measurable_snd).mul'
+          (memLp_prod_boundedContinuousFunction_comp f' measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) := by
       rw [integral_eq_lintegral_of_nonneg_ae]
-      · simp [Finset.prod_nonneg, ofReal_prod_of_nonneg]
-      · exact Eventually.of_forall fun _ ↦ by positivity
-      exact AEStronglyMeasurable.mul
-        (Finset.aestronglyMeasurable_fun_prod _ fun _ _ ↦
-          continuous_coe.aestronglyMeasurable.comp_measurable (by fun_prop))
-        (Finset.aestronglyMeasurable_fun_prod _ fun _ _ ↦
-          continuous_coe.aestronglyMeasurable.comp_measurable (by fun_prop))
-    simp_rw [this]
-    exact h (fun i ↦ ⟨⟨fun x ↦ (f i x), by fun_prop⟩, (f i).map_bounded'⟩)
-      (fun j ↦ ⟨⟨fun y ↦ (g j y), by fun_prop⟩, (g j).map_bounded'⟩)
+      · change _ = (∫⁻ p, ENNReal.ofReal
+          ((∏ i, (f i (p.1 i)).toReal) * ∏ j, (g j (p.2 j)).toReal) ∂μ).toReal
+        simp [Finset.prod_nonneg, ofReal_prod_of_nonneg]
+      · refine Eventually.of_forall fun p ↦ ?_
+        change 0 ≤ (∏ i, (f i (p.1 i)).toReal) * ∏ j, (g j (p.2 j)).toReal
+        positivity
+      exact ((memLp_prod_boundedContinuousFunction_comp g' measurable_snd).mul'
+        (memLp_prod_boundedContinuousFunction_comp f' measurable_fst)).integrable le_top
+    rw [this, this]
+    exact h f' g'
   · convert!
     (lintegral_lt_top_of_nnreal μ
         ((∏ i, (f i).compContinuous ⟨Function.eval i ∘ Prod.fst, by fun_prop⟩) *
@@ -199,17 +246,32 @@ lemma eq_prod_of_integral_prod_mul_prod_boundedContinuousFunction {μ : Measure 
     {ν : Measure (Π j, Y j)} {ξ : Measure ((Π i, X i) × (Π j, Y j))}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν] [IsFiniteMeasure ξ]
     (h : ∀ (f : (i : ι) → X i →ᵇ ℝ) (g : (j : κ) → Y j →ᵇ ℝ),
-      ∫ p, (∏ i, f i (p.1 i)) * (∏ j, g j (p.2 j)) ∂ξ =
-      (∫ x, ∏ i, f i (x i) ∂μ) * (∫ y, ∏ j, g j (y j) ∂ν)) :
+      integral ξ (fun p ↦ (∏ i, f i (p.1 i)) * (∏ j, g j (p.2 j)))
+        (((memLp_prod_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_prod_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      (integral μ (fun x ↦ ∏ i, f i (x i))
+        ((memLp_prod_boundedContinuousFunction_comp f measurable_id).integrable le_top
+          |>.bochnerIntegralExists)) *
+      (integral ν (fun y ↦ ∏ j, g j (y j))
+        ((memLp_prod_boundedContinuousFunction_comp g measurable_id).integrable le_top
+          |>.bochnerIntegralExists))) :
     ξ = μ.prod ν := by
   rw [Measure.prod_eq_productBySections μ ν]
   exact ext_of_integral_prod_mul_prod_boundedContinuousFunction fun f g ↦ by
-    rw [h, ← integral_prod_mul]
+    rw [h, ← @integral_prod_mul]
 
 lemma ext_of_integral_prod_mul_boundedContinuousFunction {μ ν : Measure ((Π i, X i) × T)}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν]
     (h : ∀ (f : (i : ι) → X i →ᵇ ℝ) (g : T →ᵇ ℝ),
-      ∫ p, (∏ i, f i (p.1 i)) * g p.2 ∂μ = ∫ p, (∏ i, f i (p.1 i)) * g p.2 ∂ν) :
+      integral μ (fun p ↦ (∏ i, f i (p.1 i)) * g p.2)
+        (((memLp_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_prod_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      integral ν (fun p ↦ (∏ i, f i (p.1 i)) * g p.2)
+        (((memLp_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_prod_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists)) :
     μ = ν := by
   let e : ((Π i, X i) × T) ≃ᵐ ((Π i, X i) × (Unit → T)) :=
     { toFun p := ⟨fun i ↦ p.1 i, fun _ ↦ p.2⟩
@@ -218,50 +280,82 @@ lemma ext_of_integral_prod_mul_boundedContinuousFunction {μ ν : Measure ((Π i
       right_inv p := by simp }
   rw [← e.map_measurableEquiv_injective.eq_iff]
   refine ext_of_integral_prod_mul_prod_boundedContinuousFunction fun f g ↦ ?_
-  rw [integral_map_equiv, integral_map_equiv]
-  simpa [e] using h f (g ())
+  rw [map_equiv_integral, map_equiv_integral]
+  simpa [e, Function.comp_def] using! h f (g ())
 
 lemma eq_prod_of_integral_prod_mul_boundedContinuousFunction {μ : Measure (Π i, X i)}
     {ν : Measure T} {ξ : Measure ((Π i, X i) × T)}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν] [IsFiniteMeasure ξ]
     (h : ∀ (f : (i : ι) → X i →ᵇ ℝ) (g : T →ᵇ ℝ),
-      ∫ p, (∏ i, f i (p.1 i)) * g p.2 ∂ξ = (∫ x, ∏ i, f i (x i) ∂μ) * (∫ t, g t ∂ν)) :
+      integral ξ (fun p ↦ (∏ i, f i (p.1 i)) * g p.2)
+        (((memLp_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_prod_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      (integral μ (fun x ↦ ∏ i, f i (x i))
+        ((memLp_prod_boundedContinuousFunction_comp f measurable_id).integrable le_top
+          |>.bochnerIntegralExists)) *
+      (integral ν (fun t ↦ g t)
+        ((memLp_boundedContinuousFunction_comp g measurable_id).integrable le_top
+          |>.bochnerIntegralExists))) :
     ξ = μ.prod ν := by
   rw [Measure.prod_eq_productBySections μ ν]
-  exact ext_of_integral_prod_mul_boundedContinuousFunction fun f g ↦ by rw [h, ← integral_prod_mul]
+  exact ext_of_integral_prod_mul_boundedContinuousFunction fun f g ↦ by rw [h, ← @integral_prod_mul]
 
 lemma ext_of_integral_mul_prod_boundedContinuousFunction {μ ν : Measure (Z × (Π j, Y j))}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν]
     (h : ∀ (f : Z →ᵇ ℝ) (g : (j : κ) → Y j →ᵇ ℝ),
-      ∫ p, f p.1 * ∏ j, g j (p.2 j) ∂μ = ∫ p, f p.1 * ∏ j, g j (p.2 j) ∂ν) :
+      integral μ (fun p ↦ f p.1 * ∏ j, g j (p.2 j))
+        (((memLp_prod_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      integral ν (fun p ↦ f p.1 * ∏ j, g j (p.2 j))
+        (((memLp_prod_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists)) :
     μ = ν := by
   let e : (Z × (Π i, Y i)) ≃ᵐ ((Π i, Y i) × Z) := .prodComm
   rw [← e.map_measurableEquiv_injective.eq_iff]
   refine ext_of_integral_prod_mul_boundedContinuousFunction fun f g ↦ ?_
-  rw [integral_map_equiv, integral_map_equiv]
-  simpa [e, mul_comm] using! h g f
+  rw [map_equiv_integral, map_equiv_integral]
+  simpa [e, Function.comp_def, mul_comm] using! h g f
 
 lemma eq_prod_of_integral_mul_prod_boundedContinuousFunction {μ : Measure Z}
     {ν : Measure (Π j, Y j)} {ξ : Measure (Z × (Π j, Y j))}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν] [IsFiniteMeasure ξ]
     (h : ∀ (f : Z →ᵇ ℝ) (g : (j : κ) → Y j →ᵇ ℝ),
-      ∫ p, f p.1 * (∏ j, g j (p.2 j)) ∂ξ = (∫ z, f z ∂μ) * (∫ y, ∏ j, g j (y j) ∂ν)) :
+      integral ξ (fun p ↦ f p.1 * (∏ j, g j (p.2 j)))
+        (((memLp_prod_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      (integral μ (fun z ↦ f z)
+        ((memLp_boundedContinuousFunction_comp f measurable_id).integrable le_top
+          |>.bochnerIntegralExists)) *
+      (integral ν (fun y ↦ ∏ j, g j (y j))
+        ((memLp_prod_boundedContinuousFunction_comp g measurable_id).integrable le_top
+          |>.bochnerIntegralExists))) :
     ξ = μ.prod ν := by
   rw [Measure.prod_eq_productBySections μ ν]
-  exact ext_of_integral_mul_prod_boundedContinuousFunction fun f g ↦ by rw [h, ← integral_prod_mul]
+  exact ext_of_integral_mul_prod_boundedContinuousFunction fun f g ↦ by rw [h, ← @integral_prod_mul]
 
 /-- A finite measure `μ` over `X × Y` is determined by the values `∫ p, f p.1 * g p.2 ∂μ`,
 for `f : X → ℝ` and `g : Y → ℝ` any bounded continuous functions. -/
 lemma ext_of_integral_mul_boundedContinuousFunction {μ ν : Measure (Z × T)}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν]
-    (h : ∀ (f : Z →ᵇ ℝ) (g : T →ᵇ ℝ), ∫ p, f p.1 * g p.2 ∂μ = ∫ p, f p.1 * g p.2 ∂ν) :
+    (h : ∀ (f : Z →ᵇ ℝ) (g : T →ᵇ ℝ), integral μ (fun p ↦ f p.1 * g p.2)
+        (((memLp_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      integral ν (fun p ↦ f p.1 * g p.2)
+        (((memLp_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists)) :
     μ = ν := by
   let e : (Z × T) ≃ᵐ ((Unit → Z) × (Unit → T)) :=
     .symm <| .prodCongr (.funUnique ..) (.funUnique ..)
   rw [← e.map_measurableEquiv_injective.eq_iff]
   refine ext_of_integral_prod_mul_prod_boundedContinuousFunction fun f g ↦ ?_
-  rw [integral_map_equiv, integral_map_equiv]
-  simpa [e] using! h (f ()) (g ())
+  rw [map_equiv_integral, map_equiv_integral]
+  simpa [e, Function.comp_def] using! h (f ()) (g ())
 
 /-- The product of two finite measures `μ` and `ν` is the only finite measure `ξ` such that
 for all real bounded continuous functions `f` and `g` we have
@@ -269,10 +363,20 @@ for all real bounded continuous functions `f` and `g` we have
 lemma eq_prod_of_integral_mul_boundedContinuousFunction {μ : Measure Z}
     {ν : Measure T} {ξ : Measure (Z × T)}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν] [IsFiniteMeasure ξ]
-    (h : ∀ (f : Z →ᵇ ℝ) (g : T →ᵇ ℝ), ∫ p, f p.1 * g p.2 ∂ξ = (∫ z, f z ∂μ) * (∫ t, g t ∂ν)) :
+    (h : ∀ (f : Z →ᵇ ℝ) (g : T →ᵇ ℝ),
+      integral ξ (fun p ↦ f p.1 * g p.2)
+        (((memLp_boundedContinuousFunction_comp g measurable_snd).mul'
+          (memLp_boundedContinuousFunction_comp f measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      (integral μ (fun z ↦ f z)
+        ((memLp_boundedContinuousFunction_comp f measurable_id).integrable le_top
+          |>.bochnerIntegralExists)) *
+      (integral ν (fun t ↦ g t)
+        ((memLp_boundedContinuousFunction_comp g measurable_id).integrable le_top
+          |>.bochnerIntegralExists))) :
     ξ = μ.prod ν := by
   rw [Measure.prod_eq_productBySections μ ν]
-  exact ext_of_integral_mul_boundedContinuousFunction fun f g ↦ by rw [h, ← integral_prod_mul]
+  exact ext_of_integral_mul_boundedContinuousFunction fun f g ↦ by rw [h, ← @integral_prod_mul]
 
 end fintype
 
@@ -282,59 +386,124 @@ variable [Finite ι] [Finite κ]
 
 lemma ext_of_integral_prod_mul_prod_boundedContinuousFunction'
     {μ ν : Measure ((Π i, X i) × (Π j, Y j))} [IsFiniteMeasure μ] [IsFiniteMeasure ν]
-    (h : ∀ (f : (Π i, X i) →ᵇ ℝ) (g : (Π j, Y j) →ᵇ ℝ),
-      ∫ p, f p.1 * g p.2 ∂μ = ∫ p, f p.1 * g p.2 ∂ν) :
+    (h : ∀ (f : (Π i, X i) →ᵇ ℝ) (g : (Π j, Y j) →ᵇ ℝ) (hf : Measurable f) (hg : Measurable g),
+      integral μ (fun p ↦ f p.1 * g p.2)
+        (((memLp_measurable_boundedContinuousFunction_comp g hg measurable_snd).mul'
+          (memLp_measurable_boundedContinuousFunction_comp f hf measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      integral ν (fun p ↦ f p.1 * g p.2)
+        (((memLp_measurable_boundedContinuousFunction_comp g hg measurable_snd).mul'
+          (memLp_measurable_boundedContinuousFunction_comp f hf measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists)) :
     μ = ν := by
   have := Fintype.ofFinite ι; have := Fintype.ofFinite κ
   refine ext_of_integral_prod_mul_prod_boundedContinuousFunction fun f g ↦ ?_
   convert!
     h (∏ i, (f i).compContinuous ⟨Function.eval i, by fun_prop⟩)
-      (∏ j, (g j).compContinuous ⟨Function.eval j, by fun_prop⟩) <;> simp
+      (∏ j, (g j).compContinuous ⟨Function.eval j, by fun_prop⟩)
+      (by
+        simp only [BoundedContinuousFunction.coe_prod, coe_compContinuous, ContinuousMap.coe_mk]
+        fun_prop)
+      (by
+        simp only [BoundedContinuousFunction.coe_prod, coe_compContinuous, ContinuousMap.coe_mk]
+        fun_prop) <;> simp
 
 lemma eq_prod_of_integral_prod_mul_prod_boundedContinuousFunction' {μ : Measure (Π i, X i)}
     {ν : Measure (Π j, Y j)} {ξ : Measure ((Π i, X i) × (Π j, Y j))}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν] [IsFiniteMeasure ξ]
-    (h : ∀ (f : (Π i, X i) →ᵇ ℝ) (g : (Π j, Y j) →ᵇ ℝ),
-      ∫ p, f p.1 * g p.2 ∂ξ = (∫ x, f x ∂μ) * (∫ y, g y ∂ν)) :
+    (h : ∀ (f : (Π i, X i) →ᵇ ℝ) (g : (Π j, Y j) →ᵇ ℝ) (hf : Measurable f) (hg : Measurable g),
+      integral ξ (fun p ↦ f p.1 * g p.2)
+        (((memLp_measurable_boundedContinuousFunction_comp g hg measurable_snd).mul'
+          (memLp_measurable_boundedContinuousFunction_comp f hf measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      (integral μ (fun x ↦ f x)
+        ((memLp_measurable_boundedContinuousFunction_comp f hf measurable_id).integrable le_top
+          |>.bochnerIntegralExists)) *
+      (integral ν (fun y ↦ g y)
+        ((memLp_measurable_boundedContinuousFunction_comp g hg measurable_id).integrable le_top
+          |>.bochnerIntegralExists))) :
     ξ = μ.prod ν := by
   rw [Measure.prod_eq_productBySections μ ν]
-  exact ext_of_integral_prod_mul_prod_boundedContinuousFunction' fun f g ↦ by
-    rw [h, ← integral_prod_mul]
+  exact ext_of_integral_prod_mul_prod_boundedContinuousFunction' fun f g hf hg ↦ by
+    rw [h f g hf hg, ← @integral_prod_mul]
 
 lemma ext_of_integral_prod_mul_boundedContinuousFunction' {μ ν : Measure ((Π i, X i) × T)}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν]
-    (h : ∀ (f : (Π i, X i) →ᵇ ℝ) (g : T →ᵇ ℝ),
-      ∫ p, f p.1 * g p.2 ∂μ = ∫ p, f p.1 * g p.2 ∂ν) :
+    (h : ∀ (f : (Π i, X i) →ᵇ ℝ) (g : T →ᵇ ℝ) (hf : Measurable f) (hg : Measurable g),
+      integral μ (fun p ↦ f p.1 * g p.2)
+        (((memLp_measurable_boundedContinuousFunction_comp g hg measurable_snd).mul'
+          (memLp_measurable_boundedContinuousFunction_comp f hf measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      integral ν (fun p ↦ f p.1 * g p.2)
+        (((memLp_measurable_boundedContinuousFunction_comp g hg measurable_snd).mul'
+          (memLp_measurable_boundedContinuousFunction_comp f hf measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists)) :
     μ = ν := by
   have := Fintype.ofFinite ι
   refine ext_of_integral_prod_mul_boundedContinuousFunction fun f g ↦ ?_
-  convert! h (∏ i, (f i).compContinuous ⟨Function.eval i, by fun_prop⟩) g <;> simp
+  convert! h (∏ i, (f i).compContinuous ⟨Function.eval i, by fun_prop⟩) g
+      (by
+        simp only [BoundedContinuousFunction.coe_prod, coe_compContinuous, ContinuousMap.coe_mk]
+        fun_prop)
+      g.continuous.measurable <;> simp
 
 lemma eq_prod_of_integral_prod_mul_boundedContinuousFunction' {μ : Measure (Π i, X i)}
     {ν : Measure T} {ξ : Measure ((Π i, X i) × T)}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν] [IsFiniteMeasure ξ]
-    (h : ∀ (f : (Π i, X i) →ᵇ ℝ) (g : T →ᵇ ℝ),
-      ∫ p, f p.1 * g p.2 ∂ξ = (∫ x, f x ∂μ) * (∫ t, g t ∂ν)) :
+    (h : ∀ (f : (Π i, X i) →ᵇ ℝ) (g : T →ᵇ ℝ) (hf : Measurable f) (hg : Measurable g),
+      integral ξ (fun p ↦ f p.1 * g p.2)
+        (((memLp_measurable_boundedContinuousFunction_comp g hg measurable_snd).mul'
+          (memLp_measurable_boundedContinuousFunction_comp f hf measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      (integral μ (fun x ↦ f x)
+        ((memLp_measurable_boundedContinuousFunction_comp f hf measurable_id).integrable le_top
+          |>.bochnerIntegralExists)) *
+      (integral ν (fun t ↦ g t)
+        ((memLp_measurable_boundedContinuousFunction_comp g hg measurable_id).integrable le_top
+          |>.bochnerIntegralExists))) :
     ξ = μ.prod ν := by
   rw [Measure.prod_eq_productBySections μ ν]
-  exact ext_of_integral_prod_mul_boundedContinuousFunction' fun f g ↦ by rw [h, ← integral_prod_mul]
+  exact ext_of_integral_prod_mul_boundedContinuousFunction' fun f g hf hg ↦ by
+    rw [h f g hf hg, ← @integral_prod_mul]
 
 lemma ext_of_integral_mul_prod_boundedContinuousFunction' {μ ν : Measure (Z × (Π i, Y i))}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν]
-    (h : ∀ (f : Z →ᵇ ℝ) (g : (Π j, Y j) →ᵇ ℝ), ∫ p, f p.1 * g p.2 ∂μ = ∫ p, f p.1 * g p.2 ∂ν) :
+    (h : ∀ (f : Z →ᵇ ℝ) (g : (Π j, Y j) →ᵇ ℝ) (hf : Measurable f) (hg : Measurable g),
+      integral μ (fun p ↦ f p.1 * g p.2)
+        (((memLp_measurable_boundedContinuousFunction_comp g hg measurable_snd).mul'
+          (memLp_measurable_boundedContinuousFunction_comp f hf measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      integral ν (fun p ↦ f p.1 * g p.2)
+        (((memLp_measurable_boundedContinuousFunction_comp g hg measurable_snd).mul'
+          (memLp_measurable_boundedContinuousFunction_comp f hf measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists)) :
     μ = ν := by
   have := Fintype.ofFinite κ
   refine ext_of_integral_mul_prod_boundedContinuousFunction fun f g ↦ ?_
-  convert! h f (∏ j, (g j).compContinuous ⟨Function.eval j, by fun_prop⟩) <;> simp
+  convert! h f (∏ j, (g j).compContinuous ⟨Function.eval j, by fun_prop⟩)
+      f.continuous.measurable
+      (by
+        simp only [BoundedContinuousFunction.coe_prod, coe_compContinuous, ContinuousMap.coe_mk]
+        fun_prop) <;> simp
 
 lemma eq_prod_of_integral_mul_prod_boundedContinuousFunction' {μ : Measure Z}
     {ν : Measure (Π j, Y j)} {ξ : Measure (Z × (Π j, Y j))}
     [IsFiniteMeasure μ] [IsFiniteMeasure ν] [IsFiniteMeasure ξ]
-    (h : ∀ (f : Z →ᵇ ℝ) (g : (Π j, Y j) →ᵇ ℝ),
-      ∫ p, f p.1 * g p.2 ∂ξ = (∫ z, f z ∂μ) * (∫ y, g y ∂ν)) :
+    (h : ∀ (f : Z →ᵇ ℝ) (g : (Π j, Y j) →ᵇ ℝ) (hf : Measurable f) (hg : Measurable g),
+      integral ξ (fun p ↦ f p.1 * g p.2)
+        (((memLp_measurable_boundedContinuousFunction_comp g hg measurable_snd).mul'
+          (memLp_measurable_boundedContinuousFunction_comp f hf measurable_fst)).integrable le_top
+          |>.bochnerIntegralExists) =
+      (integral μ (fun z ↦ f z)
+        ((memLp_measurable_boundedContinuousFunction_comp f hf measurable_id).integrable le_top
+          |>.bochnerIntegralExists)) *
+      (integral ν (fun y ↦ g y)
+        ((memLp_measurable_boundedContinuousFunction_comp g hg measurable_id).integrable le_top
+          |>.bochnerIntegralExists))) :
     ξ = μ.prod ν := by
   rw [Measure.prod_eq_productBySections μ ν]
-  exact ext_of_integral_mul_prod_boundedContinuousFunction' fun f g ↦ by rw [h, ← integral_prod_mul]
+  exact ext_of_integral_mul_prod_boundedContinuousFunction' fun f g hf hg ↦ by
+    rw [h f g hf hg, ← @integral_prod_mul]
 
 end finite
 

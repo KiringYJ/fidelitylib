@@ -131,7 +131,9 @@ theorem condExp_eq (hf : Martingale f ℱ μ) {i j : ι} (hij : i ≤ j)
 
 theorem setIntegral_eq [CompleteSpace E] (hf : Martingale f ℱ μ) {i j : ι} (hij : i ≤ j)
     {s : Set Ω}
-    (hs : s ∈ ℱ i) : ∫ ω in s, f i ω ∂μ = ∫ ω in s, f j ω ∂μ :=
+    (hs : s ∈ ℱ i) :
+    integral (μ.restrict s) (f i) (hf.integrable i).restrict.bochnerIntegralExists =
+      integral (μ.restrict s) (f j) (hf.integrable j).restrict.bochnerIntegralExists :=
   (hf.isCondExp hij).setIntegral_eq s hs (hf.integrable j).integrableOn
 
 lemma congr (hf : Martingale f ℱ μ) (hg : StronglyAdapted ℱ g) (h_eq : ∀ t, f t =ᵐ[μ] g t) :
@@ -228,11 +230,13 @@ theorem condExp_le [LE E] (hf : Supermartingale f ℱ μ) {i j : ι} (hij : i �
 theorem setIntegral_le [CompleteSpace E] [PartialOrder E] [IsOrderedAddMonoid E]
     [IsOrderedModule ℝ E]
     [ClosedIciTopology E] {f : ι → Ω → E} (hf : Supermartingale f ℱ μ) {i j : ι} (hij : i ≤ j)
-    {s : Set Ω} (hs : s ∈ ℱ i) : ∫ ω in s, f j ω ∂μ ≤ ∫ ω in s, f i ω ∂μ := by
+    {s : Set Ω} (hs : s ∈ ℱ i) :
+    integral (μ.restrict s) (f j) (hf.integrable j).restrict.bochnerIntegralExists ≤
+      integral (μ.restrict s) (f i) (hf.integrable i).restrict.bochnerIntegralExists := by
   obtain ⟨g, hg, hle⟩ := hf.exists_isCondExp_ae_le hij
   rw [← hg.setIntegral_eq s hs (hf.integrable j).integrableOn]
-  exact setIntegral_mono_ae (hg.integrable (hf.integrable j)).integrableOn
-    (hf.integrable i).integrableOn hle
+  exact setIntegral_mono_ae (hg.integrable (hf.integrable j)).restrict.bochnerIntegralExists
+    (hf.integrable i).restrict.bochnerIntegralExists hle
 
 lemma congr [LE E] (hf : Supermartingale f ℱ μ) (hg : StronglyAdapted ℱ g)
     (h_eq : ∀ t, f t =ᵐ[μ] g t) : Supermartingale g ℱ μ := by
@@ -335,9 +339,13 @@ theorem neg [Preorder E] [AddLeftMono E] (hf : Submartingale f ℱ μ) :
 theorem setIntegral_le [CompleteSpace E] [PartialOrder E] [IsOrderedAddMonoid E]
     [IsOrderedModule ℝ E]
     [ClosedIciTopology E] {f : ι → Ω → E} (hf : Submartingale f ℱ μ) {i j : ι} (hij : i ≤ j)
-    {s : Set Ω} (hs : s ∈ ℱ i) : ∫ ω in s, f i ω ∂μ ≤ ∫ ω in s, f j ω ∂μ := by
-  rw [← neg_le_neg_iff, ← integral_neg, ← integral_neg]
-  exact Supermartingale.setIntegral_le hf.neg hij hs
+    {s : Set Ω} (hs : s ∈ ℱ i) :
+    integral (μ.restrict s) (f i) (hf.integrable i).restrict.bochnerIntegralExists ≤
+      integral (μ.restrict s) (f j) (hf.integrable j).restrict.bochnerIntegralExists := by
+  obtain ⟨g, hg, hle⟩ := hf.exists_ae_le_isCondExp hij
+  rw [← hg.setIntegral_eq s hs (hf.integrable j).integrableOn]
+  exact setIntegral_mono_ae (hf.integrable i).restrict.bochnerIntegralExists
+    (hg.integrable (hf.integrable j)).restrict.bochnerIntegralExists hle
 
 theorem sub_supermartingale [Preorder E] [AddLeftMono E]
     (hf : Submartingale f ℱ μ) (hg : Supermartingale g ℱ μ) : Submartingale (f - g) ℱ μ := by
@@ -379,7 +387,9 @@ section Submartingale
 theorem submartingale_of_setIntegral_le [SigmaFiniteFiltration μ ℱ]
     {f : ι → Ω → ℝ} (hadp : StronglyAdapted ℱ f)
     (hint : ∀ i, Integrable (f i) μ) (hf : ∀ i j : ι,
-      i ≤ j → ∀ s : Set Ω, s ∈ ℱ i → ∫ ω in s, f i ω ∂μ ≤ ∫ ω in s, f j ω ∂μ) :
+      i ≤ j → ∀ s : Set Ω, s ∈ ℱ i →
+        integral (μ.restrict s) (f i) (hint i).restrict.bochnerIntegralExists ≤
+          integral (μ.restrict s) (f j) (hint j).restrict.bochnerIntegralExists) :
     Submartingale f ℱ μ := by
   refine ⟨hadp, fun i j hij => ?_, hint⟩
   obtain ⟨g, hgm, hg⟩ := exists_stronglyMeasurable_isCondExp (ℱ.le i) (hint j)
@@ -391,8 +401,10 @@ theorem submartingale_of_setIntegral_le [SigmaFiniteFiltration μ ℱ]
   refine ae_nonneg_of_forall_setIntegral_nonneg
     (((hg.integrable (hint j)).sub (hint i)).trim _ (hgm.sub <| hadp i)) fun s hs _ => ?_
   specialize hf i j hij s hs
-  rwa [← setIntegral_trim _ (hgm.sub <| hadp i) hs,
-    integral_sub' (hg.integrable (hint j)).integrableOn (hint i).integrableOn, sub_nonneg,
+  rwa [← setIntegral_trim _ (hgm.sub <| hadp i) hs
+      ((hg.integrable (hint j)).sub (hint i)).restrict.bochnerIntegralExists,
+    integral_sub (hg.integrable (hint j)).restrict.bochnerIntegralExists
+      (hint i).restrict.bochnerIntegralExists, sub_nonneg,
     hg.setIntegral_eq s hs (hint j).integrableOn]
 
 theorem submartingale_of_isCondExp_sub_nonneg [PartialOrder E] [IsOrderedAddMonoid E]
@@ -497,7 +509,9 @@ section OfSetIntegral
 
 theorem submartingale_of_setIntegral_le_succ [SigmaFiniteFiltration μ 𝒢] {f : ℕ → Ω → ℝ}
     (hadp : StronglyAdapted 𝒢 f) (hint : ∀ i, Integrable (f i) μ)
-    (hf : ∀ i, ∀ s : Set Ω, s ∈ 𝒢 i → ∫ ω in s, f i ω ∂μ ≤ ∫ ω in s, f (i + 1) ω ∂μ) :
+    (hf : ∀ i, ∀ s : Set Ω, s ∈ 𝒢 i →
+      integral (μ.restrict s) (f i) (hint i).restrict.bochnerIntegralExists ≤
+        integral (μ.restrict s) (f (i + 1)) (hint (i + 1)).restrict.bochnerIntegralExists) :
     Submartingale f 𝒢 μ := by
   refine submartingale_of_setIntegral_le hadp hint fun i j hij s hs => ?_
   induction hij with
@@ -506,11 +520,17 @@ theorem submartingale_of_setIntegral_le_succ [SigmaFiniteFiltration μ 𝒢] {f 
 
 theorem supermartingale_of_setIntegral_succ_le [SigmaFiniteFiltration μ 𝒢] {f : ℕ → Ω → ℝ}
     (hadp : StronglyAdapted 𝒢 f) (hint : ∀ i, Integrable (f i) μ)
-    (hf : ∀ i, ∀ s : Set Ω, s ∈ 𝒢 i → ∫ ω in s, f (i + 1) ω ∂μ ≤ ∫ ω in s, f i ω ∂μ) :
+    (hf : ∀ i, ∀ s : Set Ω, s ∈ 𝒢 i →
+      integral (μ.restrict s) (f (i + 1)) (hint (i + 1)).restrict.bochnerIntegralExists ≤
+        integral (μ.restrict s) (f i) (hint i).restrict.bochnerIntegralExists) :
     Supermartingale f 𝒢 μ := by
   rw [← neg_neg f]
   refine (submartingale_of_setIntegral_le_succ hadp.neg (fun i => (hint i).neg) ?_).neg
-  simpa only [integral_neg, Pi.neg_apply, neg_le_neg_iff]
+  intro i s hs
+  simp only [Pi.neg_apply]
+  rw [integral_neg (hint i).restrict.bochnerIntegralExists,
+    integral_neg (hint (i + 1)).restrict.bochnerIntegralExists, neg_le_neg_iff]
+  exact hf i s hs
 
 end OfSetIntegral
 
@@ -613,7 +633,9 @@ theorem martingale_nat {f : ℕ → Ω → E} (hadp : StronglyAdapted 𝒢 f)
 theorem martingale_of_setIntegral_eq_succ [CompleteSpace E] {f : ℕ → Ω → E}
     (hadp : StronglyAdapted 𝒢 f)
     (hint : ∀ i, Integrable (f i) μ)
-    (hf : ∀ i, ∀ s : Set Ω, s ∈ 𝒢 i → ∫ ω in s, f i ω ∂μ = ∫ ω in s, f (i + 1) ω ∂μ) :
+    (hf : ∀ i, ∀ s : Set Ω, s ∈ 𝒢 i →
+      integral (μ.restrict s) (f i) (hint i).restrict.bochnerIntegralExists =
+        integral (μ.restrict s) (f (i + 1)) (hint (i + 1)).restrict.bochnerIntegralExists) :
     Martingale f 𝒢 μ :=
   martingale_nat hadp hint fun n ↦
     ⟨(hadp n).aestronglyMeasurable, fun _ _ _ ↦ (hint n).integrableOn, fun s hs _ ↦

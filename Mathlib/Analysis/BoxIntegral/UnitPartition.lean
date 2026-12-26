@@ -432,7 +432,9 @@ theorem _root_.tendsto_tsum_div_pow_atTop_integral (hF : Continuous F) (hs₁ : 
       letI : NeZero k.val := ⟨k.property⟩
       have := finite_scaled_lattice_inter k.val s hs₁
       (∑' x : ↑(s ∩ (k.val : ℝ)⁻¹ • L), F x) / (k.val : ℝ) ^ card ι)
-      (comap Subtype.val atTop) (nhds (∫ x in s, F x)) := by
+      (comap Subtype.val atTop) (nhds (MeasureTheory.integral (volume.restrict s) F
+        ((hF.continuousOn.integrableOn_compact hs₁.isCompact_closure).mono_set
+          subset_closure).bochnerIntegralExists)) := by
   obtain ⟨B, hB, hs₀⟩ := le_hasIntegralVertices_of_isBounded hs₁
   refine Metric.tendsto_nhds.mpr fun ε hε ↦ ?_
   have h₁ : ∃ C, ∀ x ∈ Box.Icc B, ‖Set.indicator s F x‖ ≤ C := by
@@ -456,8 +458,12 @@ theorem _root_.tendsto_tsum_div_pow_atTop_integral (hF : Continuous F) (hs₁ : 
   let : NeZero n := ⟨hn₀⟩
   have hn : ⌈(r 0 0 : ℝ)⁻¹⌉₊ ≤ n := hk
   refine lt_of_le_of_lt ?_ (half_lt_self_iff.mpr hε)
-  rw [← integralSum_eq_tsum_div _ s F hB hs₀, ← Measure.restrict_restrict_of_subset hs₀,
-    ← integral_indicator hs₂]
+  have hi : IntegrableOn F s :=
+    (hF.continuousOn.integrableOn_compact hs₁.isCompact_closure).mono_set subset_closure
+  have hiB : HasBochnerIntegral (s.indicator F) (∫ x in s, F x) (volume.restrict B) := by
+    rw [hasBochnerIntegral_indicator_iff hs₂, Measure.restrict_restrict_of_subset hs₀]
+    exact hasBochnerIntegral_integral _
+  rw [← integralSum_eq_tsum_div _ s F hB hs₀, ← hiB.integral_eq]
   refine hr₂ 0 _ ⟨?_, fun _ ↦ ?_, fun h ↦ ?_, fun h ↦ ?_⟩ (prepartition_isPartition _ hB)
   · rw [show r 0 = fun _ ↦ r 0 0 from funext_iff.mpr (hr₁ 0 rfl)]
     apply prepartition_isSubordinate n B
@@ -476,7 +482,8 @@ theorem _root_.tendsto_card_div_pow_atTop_volume (hs₁ : IsBounded s)
       letI : NeZero k.val := ⟨k.property⟩
       (Nat.card ↑(s ∩ (k.val : ℝ)⁻¹ • L) : ℝ) / (k.val : ℝ) ^ card ι)
       (comap Subtype.val atTop) (𝓝 (volume.real s)) := by
-  simpa only [tsum_const, nsmul_eq_mul, setIntegral_const, smul_eq_mul, mul_one] using
+  simpa only [tsum_const, nsmul_eq_mul, setIntegral_const _ hs₁.measure_lt_top.ne,
+    smul_eq_mul, mul_one] using
     tendsto_tsum_div_pow_atTop_integral s (fun _ ↦ (1 : ℝ)) continuous_const hs₁ hs₂ hs₃
 
 /-- A version of `tendsto_card_div_pow_atTop_volume` for a nonzero real variable. -/

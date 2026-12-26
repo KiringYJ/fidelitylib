@@ -141,18 +141,32 @@ theorem polarCoordReal_symm_target_ae_eq_univ :
   exact set_prod_ae_eq .rfl pi_polarCoord_symm_target_ae_eq_univ
 
 open scoped Classical in
+theorem hasBochnerIntegral_comp_polarCoordReal_symm_iff {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] (f : realMixedSpace K → E) {v : E} :
+    HasBochnerIntegral
+      (fun x ↦ (∏ w : {w // IsComplex w}, (x.2 w).1) • f ((polarCoordReal K).symm x)) v
+      (volume.restrict (polarCoordReal K).target) ↔ HasBochnerIntegral f v volume := by
+  have he := hasBochnerIntegral_image_iff_abs_det_fderiv_smul volume
+    (polarCoordReal K).open_target.measurableSet
+    (fun x _ ↦ (hasFDerivAt_polarCoordReal_symm K x).hasFDerivWithinAt)
+    (polarCoordReal K).symm.injOn f (v := v)
+  rw [Measure.restrict_congr_set (polarCoordReal_symm_target_ae_eq_univ K),
+    Measure.restrict_univ] at he
+  rw [he]
+  constructor <;> intro h <;> apply h.congr <;>
+    filter_upwards [ae_restrict_mem (polarCoordReal K).open_target.measurableSet] with x hx <;>
+    simp only [det_fderivPolarCoordRealSymm, Finset.abs_prod,
+      abs_of_mem_polarCoordReal_target K hx]
+
+open scoped Classical in
 theorem integral_comp_polarCoordReal_symm {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (f : realMixedSpace K → E) :
-    ∫ x in (polarCoordReal K).target, (∏ w : {w // IsComplex w}, (x.2 w).1) •
-      f ((polarCoordReal K).symm x) = ∫ x, f x := by
-  rw [← setIntegral_univ (f := f),
-    ← setIntegral_congr_set (polarCoordReal_symm_target_ae_eq_univ K),
-    integral_image_eq_integral_abs_det_fderiv_smul volume
-      (polarCoordReal K).open_target.measurableSet
-      (fun x _ ↦ (hasFDerivAt_polarCoordReal_symm K x).hasFDerivWithinAt)
-      (polarCoordReal K).symm.injOn f]
-  refine setIntegral_congr_fun (polarCoordReal K).open_target.measurableSet fun x hx ↦ ?_
-  simp_rw [det_fderivPolarCoordRealSymm, Finset.abs_prod, abs_of_mem_polarCoordReal_target K hx]
+    (f : realMixedSpace K → E) (hf : BochnerIntegralExists f volume := by bochner_integral_exists) :
+    integral (volume.restrict (polarCoordReal K).target)
+      (fun x ↦ (∏ w : {w // IsComplex w}, (x.2 w).1) • f ((polarCoordReal K).symm x))
+      ((hasBochnerIntegral_comp_polarCoordReal_symm_iff K f).mpr hf.choose_spec
+        ).bochnerIntegralExists = ∫ x, f x :=
+  ((hasBochnerIntegral_comp_polarCoordReal_symm_iff K f).mpr
+    (hasBochnerIntegral_integral hf)).integral_eq
 
 open scoped Classical in
 theorem lintegral_comp_polarCoordReal_symm (f : realMixedSpace K → ℝ≥0∞) :
@@ -205,14 +219,25 @@ theorem normAtPlace_polarCoord_symm_of_isComplex (x : realMixedSpace K)
   simp [normAtPlace_apply_of_isComplex hw]
 
 open scoped Classical in
+protected theorem hasBochnerIntegral_comp_polarCoord_symm_iff {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] (f : mixedSpace K → E) {v : E} :
+    HasBochnerIntegral
+      (fun x ↦ (∏ w : {w // IsComplex w}, (x.2 w).1) • f ((mixedEmbedding.polarCoord K).symm x))
+      v (volume.restrict (mixedEmbedding.polarCoord K).target) ↔
+        HasBochnerIntegral f v volume := by
+  rw [← (volume_preserving_mixedSpaceToRealMixedSpace_symm K).map_eq,
+    (mixedSpaceToRealMixedSpace K).symm.measurableEmbedding.hasBochnerIntegral_map_iff]
+  exact hasBochnerIntegral_comp_polarCoordReal_symm_iff K (f ∘ (mixedSpaceToRealMixedSpace K).symm)
+
+open scoped Classical in
 protected theorem integral_comp_polarCoord_symm {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (f : mixedSpace K → E) :
-    ∫ x in (mixedEmbedding.polarCoord K).target,
-      (∏ w : {w // IsComplex w}, (x.2 w).1) • f ((mixedEmbedding.polarCoord K).symm x) =
-        ∫ x, f x := by
-  rw [← (volume_preserving_mixedSpaceToRealMixedSpace_symm K).integral_comp
-    (mixedSpaceToRealMixedSpace K).symm.measurableEmbedding, ← integral_comp_polarCoordReal_symm,
-    polarCoord_target_eq_polarCoordReal_target, polarCoord_symm_eq, Function.comp_def]
+    (f : mixedSpace K → E) (hf : BochnerIntegralExists f volume := by bochner_integral_exists) :
+    integral (volume.restrict (mixedEmbedding.polarCoord K).target)
+      (fun x ↦ (∏ w : {w // IsComplex w}, (x.2 w).1) • f ((mixedEmbedding.polarCoord K).symm x))
+      ((mixedEmbedding.hasBochnerIntegral_comp_polarCoord_symm_iff K f).mpr
+        hf.choose_spec).bochnerIntegralExists = ∫ x, f x :=
+  ((mixedEmbedding.hasBochnerIntegral_comp_polarCoord_symm_iff K f).mpr
+    (hasBochnerIntegral_integral hf)).integral_eq
 
 open scoped Classical in
 protected theorem lintegral_comp_polarCoord_symm (f : mixedSpace K → ℝ≥0∞) :
@@ -333,18 +358,31 @@ theorem polarSpaceCoord_target' [NumberField K] :
     not_isReal_iff_isComplex, Subtype.forall, Complex.polarCoord_target, Set.mem_prod, forall_and]
 
 open scoped Classical in
-theorem integral_comp_polarSpaceCoord_symm [NumberField K] {E : Type*} [NormedAddCommGroup E]
-    [NormedSpace ℝ E] (f : mixedSpace K → E) :
-    ∫ x in (polarSpaceCoord K).target,
-      (∏ w : {w // IsComplex w}, x.1 w.1) • f ((polarSpaceCoord K).symm x) = ∫ x, f x := by
-  rw [← (volume_preserving_homeoRealMixedSpacePolarSpace K).setIntegral_preimage_emb
-    (homeoRealMixedSpacePolarSpace K).measurableEmbedding,
-    ← mixedEmbedding.integral_comp_polarCoord_symm, polarSpaceCoord_target,
+theorem hasBochnerIntegral_comp_polarSpaceCoord_symm_iff [NumberField K] {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] (f : mixedSpace K → E) {v : E} :
+    HasBochnerIntegral
+      (fun x ↦ (∏ w : {w // IsComplex w}, x.1 w.1) • f ((polarSpaceCoord K).symm x)) v
+      (volume.restrict (polarSpaceCoord K).target) ↔ HasBochnerIntegral f v volume := by
+  have hm := (volume_preserving_homeoRealMixedSpacePolarSpace K).restrict_preimage_emb
+    (homeoRealMixedSpacePolarSpace K).measurableEmbedding (polarSpaceCoord K).target
+  rw [← hm.map_eq, (homeoRealMixedSpacePolarSpace K).measurableEmbedding.hasBochnerIntegral_map_iff,
+    ← mixedEmbedding.hasBochnerIntegral_comp_polarCoord_symm_iff K f, polarSpaceCoord_target,
     ← Homeomorph.image_eq_preimage_symm, Homeomorph.preimage_image,
     mixedEmbedding.polarCoord_target]
-  simp_rw [polarSpaceCoord_symm_apply, mixedEmbedding.polarCoord_symm_apply,
+  simp_rw [Function.comp_def, polarSpaceCoord_symm_apply, mixedEmbedding.polarCoord_symm_apply,
     homeoRealMixedSpacePolarSpace_apply_fst_ofIsReal,
     homeoRealMixedSpacePolarSpace_apply_fst_ofIsComplex, homeoRealMixedSpacePolarSpace_apply_snd]
+
+open scoped Classical in
+theorem integral_comp_polarSpaceCoord_symm [NumberField K] {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] (f : mixedSpace K → E)
+    (hf : BochnerIntegralExists f volume := by bochner_integral_exists) :
+    integral (volume.restrict (polarSpaceCoord K).target)
+      (fun x ↦ (∏ w : {w // IsComplex w}, x.1 w.1) • f ((polarSpaceCoord K).symm x))
+      ((hasBochnerIntegral_comp_polarSpaceCoord_symm_iff K f).mpr
+        hf.choose_spec).bochnerIntegralExists = ∫ x, f x :=
+  ((hasBochnerIntegral_comp_polarSpaceCoord_symm_iff K f).mpr
+    (hasBochnerIntegral_integral hf)).integral_eq
 
 open scoped Classical in
 theorem lintegral_comp_polarSpaceCoord_symm [NumberField K] (f : mixedSpace K → ℝ≥0∞) :

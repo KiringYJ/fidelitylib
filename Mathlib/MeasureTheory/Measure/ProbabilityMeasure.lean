@@ -420,7 +420,10 @@ lemma continuous_iff_forall_continuousMap_continuous_lintegral :
 /-- The characterization of weak convergence of probability measures by the usual (defining)
 condition that the integrals of every continuous bounded function are continuous. -/
 lemma continuous_iff_forall_continuousMap_continuous_integral :
-    Continuous μs ↔ ∀ f : C(Ω, ℝ), Continuous fun x ↦ ∫ ω, f ω ∂(μs x) :=
+    Continuous μs ↔ ∀ f : C(Ω, ℝ), Continuous fun x ↦
+      integral (μs x : Measure Ω) (ContinuousMap.equivBoundedOfCompact Ω ℝ f)
+        (integrable (μs x : Measure Ω) (ContinuousMap.equivBoundedOfCompact Ω ℝ f)
+          |>.bochnerIntegralExists) :=
   continuous_iff_forall_continuous_integral.trans
     (ContinuousMap.equivBoundedOfCompact ..).symm.forall_congr_left
 
@@ -431,7 +434,10 @@ lemma continuous_lintegral_continuousMap [FunLike F X ℝ≥0] [ContinuousMapCla
   continuous_iff_forall_continuousMap_continuous_lintegral.1 continuous_id ⟨f, map_continuous f⟩
 
 lemma continuous_integral_continuousMap [FunLike F X ℝ] [ContinuousMapClass F X ℝ] (f : F) :
-    Continuous fun μ : ProbabilityMeasure X ↦ ∫ x, f x ∂μ :=
+    Continuous fun μ : ProbabilityMeasure X ↦
+      integral (μ : Measure X) (ContinuousMap.equivBoundedOfCompact X ℝ ⟨f, map_continuous f⟩)
+        (integrable (μ : Measure X) (ContinuousMap.equivBoundedOfCompact X ℝ
+          ⟨f, map_continuous f⟩)).bochnerIntegralExists :=
   continuous_iff_forall_continuousMap_continuous_integral.1 continuous_id ⟨f, map_continuous f⟩
 
 end convergence_in_distribution -- section
@@ -564,14 +570,23 @@ theorem _root_.MeasureTheory.ProbabilityMeasure.toFiniteMeasure_normalize_eq_sel
     (μ : ProbabilityMeasure Ω) : μ.toFiniteMeasure.normalize = μ := by
   rw [eq_comm, eq_normalize_iff, ProbabilityMeasure.mass_toFiniteMeasure, one_smul]
 
+private theorem normalize_measure_eq (hμ : μ ≠ 0) :
+    (μ.normalize hμ : Measure Ω) = ((μ : Measure Ω) univ)⁻¹ • (μ : Measure Ω) := by
+  change (↑(Checked.inv μ.mass ((mass_nonzero_iff μ).mpr hμ).isUnit) : ℝ≥0∞) •
+    (μ : Measure Ω) = _
+  rw [ENNReal.coe_inv, ennreal_mass]
+
 /-- Averaging with respect to a nonzero finite measure is the same as integrating against
 `MeasureTheory.FiniteMeasure.normalize`. -/
 theorem average_eq_integral_normalize {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (hμ : μ ≠ 0) (f : Ω → E) :
-    average (μ : Measure Ω) f = ∫ ω, f ω ∂(μ.normalize hμ : Measure Ω) := by
-  rw [toMeasure_normalize, average]
-  congr
-  simp [ENNReal.coe_inv, ennreal_mass]
+    (hμ : μ ≠ 0) (f : Ω → E) (hf : AverageExists f (μ : Measure Ω)) :
+    average (μ : Measure Ω) f hf = integral (μ.normalize hμ : Measure Ω) f (by
+      rw [normalize_measure_eq]
+      exact hf.normalized) := by
+  apply Eq.symm
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  rw [normalize_measure_eq]
+  exact hasBochnerIntegral_integral hf.normalized
 
 variable {γ : Type*} {F : Filter γ} {μs : γ → FiniteMeasure Ω}
 

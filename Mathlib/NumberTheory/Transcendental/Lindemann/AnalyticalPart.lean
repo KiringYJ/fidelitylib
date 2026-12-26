@@ -11,6 +11,7 @@ public import Mathlib.Analysis.Complex.Exponential
 import Mathlib.Algebra.Polynomial.SumIteratedDerivative
 import Mathlib.Analysis.Calculus.Deriv.Polynomial
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.RingTheory.Int.Basic
 import Mathlib.Topology.Algebra.Polynomial
@@ -43,7 +44,7 @@ theorem hasDerivAt_cexp_mul_sumIDeriv (p : ℂ[X]) (s : ℂ) (x : ℝ) :
 theorem integral_exp_mul_eval (p : ℂ[X]) (s : ℂ) :
     s * ∫ x in 0..1, exp (-(x • s)) * p.eval (x • s) =
       -(exp (-s) * p.sumIDeriv.eval s) + p.sumIDeriv.eval 0 := by
-  rw [← intervalIntegral.integral_const_mul,
+  rw [← intervalIntegral.integral_const_mul s (fun x : ℝ ↦ exp (-(x • s)) * p.eval (x • s)),
     intervalIntegral.integral_eq_sub_of_hasDerivAt
       (fun x hx => hasDerivAt_cexp_mul_sumIDeriv p s x)
       (ContinuousOn.intervalIntegrable (by fun_prop))]
@@ -86,7 +87,11 @@ theorem P_le_aux (f : ℕ → ℂ[X]) (s : ℂ) (c : ℝ)
   rw [P_eq_integral_exp_mul_eval (f p) s, mul_comm s, norm_mul, norm_mul, norm_exp]
   gcongr
   rw [intervalIntegral.integral_of_le zero_le_one, ← mul_one (_ * _)]
-  convert! MeasureTheory.norm_setIntegral_le_of_norm_le_const _ _
+  convert! MeasureTheory.norm_setIntegral_le_of_norm_le_const
+    (f := fun x : ℝ ↦ exp (-(x • s)) * (f p).eval (x • s)) (s := Set.Ioc 0 1) _ _
+    ((ContinuousOn.intervalIntegrable (by fun_prop) :
+      IntervalIntegrable (fun x : ℝ ↦ exp (-(x • s)) * (f p).eval (x • s))
+        MeasureTheory.volume 0 1).1.bochnerIntegralExists)
   · rw [Real.volume_real_Ioc_of_le zero_le_one, sub_zero]
   · rw [Real.volume_Ioc, sub_zero]; exact ENNReal.ofReal_lt_top
   intro x hx

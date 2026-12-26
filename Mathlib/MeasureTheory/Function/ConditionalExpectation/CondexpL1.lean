@@ -56,7 +56,7 @@ variable {α F F' G G' 𝕜 : Type*} [RCLike 𝕜]
   [NormedAddCommGroup G]
   -- G' for integrals on a Lp add_subgroup
   [NormedAddCommGroup G']
-  [NormedSpace ℝ G'] [CompleteSpace G']
+  [NormedSpace ℝ G']
 
 section CondexpInd
 
@@ -213,15 +213,17 @@ theorem dominated_condExpInd (hm : m ≤ m0) (μ : Measure α) [SigmaFinite (μ.
 theorem condExpInd_empty : condExpInd G hm (∅ : μ.FiniteEvent) = 0 :=
   (dominated_condExpInd G hm μ).additive.map_empty_eq_zero
 
+theorem hasBochnerIntegral_condExpInd (hs : s ∈ m) (hμs : μ s ≠ ∞) (A : μ.FiniteEvent)
+    (x : G') : HasBochnerIntegral (condExpInd G' hm A x)
+      (μ.real ((A : Set α) ∩ s) • x) (μ.restrict s) :=
+  (hasBochnerIntegral_condExpIndSMul (hm := hm) hs A.measurableSet hμs A.measure_ne_top x).congr
+    (ae_restrict_of_ae (condExpInd_ae_eq_condExpIndSMul hm A x).symm)
+
 theorem setIntegral_condExpInd (hs : s ∈ m) (hμs : μ s ≠ ∞) (A : μ.FiniteEvent)
-    (x : G') : ∫ a in s, condExpInd G' hm A x a ∂μ = μ.real ((A : Set α) ∩ s) • x :=
-  calc
-    ∫ a in s, condExpInd G' hm A x a ∂μ =
-        ∫ a in s, condExpIndSMul hm A.measurableSet A.measure_ne_top x a ∂μ :=
-      setIntegral_congr_ae (hm hs)
-        ((condExpInd_ae_eq_condExpIndSMul hm A x).mono fun _ hx _ => hx)
-    _ = μ.real ((A : Set α) ∩ s) • x :=
-      setIntegral_condExpIndSMul hs A.measurableSet hμs A.measure_ne_top x
+    (x : G') : integral (μ.restrict s) (condExpInd G' hm A x)
+      (hasBochnerIntegral_condExpInd (hm := hm) hs hμs A x).bochnerIntegralExists =
+        μ.real ((A : Set α) ∩ s) • x :=
+  (hasBochnerIntegral_condExpInd (hm := hm) hs hμs A x).integral_eq
 
 theorem condExpInd_of_measurable (hs : s ∈ m) (hμs : μ s ≠ ∞) (c : G) :
     condExpInd G hm (.ofSet s (measurableSet_iff_mem.mpr (hm hs)) hμs) c =
@@ -283,26 +285,31 @@ theorem condExpL1CLM_indicatorConst (hs : MeasurableSet s) (hμs : μ s ≠ ∞)
   rw [Lp.simpleFunc.coe_indicatorConst]
   exact condExpL1CLM_indicatorConstLp hs hμs x
 
-/-- Auxiliary lemma used in the proof of `setIntegral_condExpL1CLM`. -/
+private theorem integral_restrict_add_L1 (f g : α →₁[μ] F') (s : Set α) :
+    integral (μ.restrict s) (⇑(f + g)) (L1.integrable_coeFn _).restrict.bochnerIntegralExists =
+      integral (μ.restrict s) f (L1.integrable_coeFn f).restrict.bochnerIntegralExists +
+        integral (μ.restrict s) g (L1.integrable_coeFn g).restrict.bochnerIntegralExists :=
+  (((hasBochnerIntegral_integral (L1.integrable_coeFn f).restrict.bochnerIntegralExists).add
+    (hasBochnerIntegral_integral (L1.integrable_coeFn g).restrict.bochnerIntegralExists)).congr
+      (ae_restrict_of_ae (Lp.coeFn_add f g).symm)).integral_eq
+
+/-- The defining integral identity on finite conditioning events. -/
 theorem setIntegral_condExpL1CLM_of_measure_ne_top (f : α →₁[μ] F') (hs : s ∈ m)
-    (hμs : μ s ≠ ∞) : ∫ x in s, condExpL1CLM F' hm μ f x ∂μ = ∫ x in s, f x ∂μ := by
+    (hμs : μ s ≠ ∞) :
+    integral (μ.restrict s) (condExpL1CLM F' hm μ f)
+      (L1.integrable_coeFn _).restrict.bochnerIntegralExists =
+        integral (μ.restrict s) f (L1.integrable_coeFn f).restrict.bochnerIntegralExists := by
   refine @Lp.induction _ _ _ _ _ _ _ ENNReal.one_ne_top
-    (fun f : α →₁[μ] F' => ∫ x in s, condExpL1CLM F' hm μ f x ∂μ = ∫ x in s, f x ∂μ) ?_ ?_
+    (fun f : α →₁[μ] F' ↦ integral (μ.restrict s) (condExpL1CLM F' hm μ f)
+      (L1.integrable_coeFn _).restrict.bochnerIntegralExists =
+      integral (μ.restrict s) f (L1.integrable_coeFn f).restrict.bochnerIntegralExists) ?_ ?_
     (isClosed_eq ?_ ?_) f
   · intro x t ht hμt
-    simp_rw [condExpL1CLM_indicatorConst ht hμt.ne x]
-    rw [Lp.simpleFunc.coe_indicatorConst, setIntegral_indicatorConstLp (hm hs)]
-    exact setIntegral_condExpInd hs hμs (.ofSet t ht hμt.ne) x
+    rw [Lp.simpleFunc.coe_indicatorConst, condExpL1CLM_indicatorConstLp]
+    exact (setIntegral_condExpInd (hm := hm) hs hμs (.ofSet t ht hμt.ne) x).trans
+      (setIntegral_indicatorConstLp (p := 1) s ht hμt.ne x).symm
   · intro f g hf_Lp hg_Lp _ hf hg
-    simp_rw [(condExpL1CLM F' hm μ).map_add]
-    rw [setIntegral_congr_ae (hm hs) ((Lp.coeFn_add (condExpL1CLM F' hm μ (hf_Lp.toLp f))
-      (condExpL1CLM F' hm μ (hg_Lp.toLp g))).mono fun x hx _ => hx)]
-    rw [setIntegral_congr_ae (hm hs)
-      ((Lp.coeFn_add (hf_Lp.toLp f) (hg_Lp.toLp g)).mono fun x hx _ => hx)]
-    simp_rw [Pi.add_apply]
-    rw [integral_add (L1.integrable_coeFn _).integrableOn (L1.integrable_coeFn _).integrableOn,
-      integral_add (L1.integrable_coeFn _).integrableOn (L1.integrable_coeFn _).integrableOn, hf,
-      hg]
+    rw [map_add, integral_restrict_add_L1, integral_restrict_add_L1, hf, hg]
   · exact (continuous_setIntegral s).comp (condExpL1CLM F' hm μ).continuous
   · exact continuous_setIntegral s
 
@@ -310,7 +317,9 @@ theorem setIntegral_condExpL1CLM_of_measure_ne_top (f : α →₁[μ] F') (hs : 
 to the integral of `f` on that set. See also `MeasureTheory.IsCondExp.setIntegral_eq`, the defining
 property of a conditional expectation. -/
 theorem setIntegral_condExpL1CLM (f : α →₁[μ] F') (hs : s ∈ m) :
-    ∫ x in s, condExpL1CLM F' hm μ f x ∂μ = ∫ x in s, f x ∂μ := by
+    integral (μ.restrict s) (condExpL1CLM F' hm μ f)
+      (L1.integrable_coeFn _).restrict.bochnerIntegralExists =
+        integral (μ.restrict s) f (L1.integrable_coeFn f).restrict.bochnerIntegralExists := by
   let S := spanningSets (μ.trim hm)
   have hS_meas : ∀ i, S i ∈ m := measurableSet_spanningSets (μ.trim hm)
   have hS_meas0 : ∀ i, MeasurableSet (S i) := fun i => hm (hS_meas i)
@@ -325,23 +334,20 @@ theorem setIntegral_condExpL1CLM (f : α →₁[μ] F') (hs : s ∈ m) :
     intro i j hij x
     simp_rw [Set.mem_inter_iff]
     exact fun h => ⟨monotone_spanningSets (μ.trim hm) hij h.1, h.2⟩
-  have h_eq_forall :
-    (fun i => ∫ x in S i ∩ s, condExpL1CLM F' hm μ f x ∂μ) = fun i => ∫ x in S i ∩ s, f x ∂μ :=
-    funext fun i =>
-      setIntegral_condExpL1CLM_of_measure_ne_top f (@MeasurableSet.inter α m _ _ (hS_meas i) hs)
-        (hS_finite i).ne
-  have h_right : Tendsto (fun i => ∫ x in S i ∩ s, f x ∂μ) atTop (𝓝 (∫ x in s, f x ∂μ)) := by
-    have h :=
-      tendsto_setIntegral_of_monotone (fun i => (hS_meas0 i).inter (hm hs)) h_mono
-        (L1.integrable_coeFn f).integrableOn
-    rwa [← hs_eq] at h
-  have h_left : Tendsto (fun i => ∫ x in S i ∩ s, condExpL1CLM F' hm μ f x ∂μ) atTop
-      (𝓝 (∫ x in s, condExpL1CLM F' hm μ f x ∂μ)) := by
-    have h := tendsto_setIntegral_of_monotone (fun i => (hS_meas0 i).inter (hm hs)) h_mono
-      (L1.integrable_coeFn (condExpL1CLM F' hm μ f)).integrableOn
-    rwa [← hs_eq] at h
-  rw [h_eq_forall] at h_left
-  exact tendsto_nhds_unique h_left h_right
+  let I := fun i ↦ integral (μ.restrict (S i ∩ s)) f
+    (L1.integrable_coeFn f).restrict.bochnerIntegralExists
+  refine tendsto_nhds_unique (f := I) (l := atTop) ?_ ?_
+  · refine tendsto_setIntegral_of_monotone (μ := μ) (f := ⇑(condExpL1CLM F' hm μ f))
+      (fun i ↦ (hS_meas0 i).inter (hm hs)) h_mono ?_ (.of_forall fun i ↦ ?_)
+    · rw [← hs_eq]
+      exact hasBochnerIntegral_integral _
+    · exact (integral_eq_iff_hasBochnerIntegral _).mp (setIntegral_condExpL1CLM_of_measure_ne_top
+        (hm := hm) f (m.inter_mem (hS_meas i) hs) (hS_finite i).ne)
+  · refine tendsto_setIntegral_of_monotone (μ := μ) (f := ⇑f)
+      (fun i ↦ (hS_meas0 i).inter (hm hs)) h_mono ?_ (.of_forall fun i ↦ ?_)
+    · rw [← hs_eq]
+      exact hasBochnerIntegral_integral _
+    · exact hasBochnerIntegral_integral _
 
 theorem aestronglyMeasurable_condExpL1CLM (f : α →₁[μ] F') :
     AEStronglyMeasurable[m] (condExpL1CLM F' hm μ f) μ := by

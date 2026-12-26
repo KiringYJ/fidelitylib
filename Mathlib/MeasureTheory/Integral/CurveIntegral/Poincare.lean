@@ -59,8 +59,10 @@ private theorem curveIntegral_add_curveIntegral_eq_of_hasFDerivWithinAt_off_coun
       ∀ u ∈ tangentConeAt ℝ t (φ (a, b)), ∀ v ∈ tangentConeAt ℝ t (φ (a, b)),
         dω (φ (a, b)) u v = dω (φ (a, b)) v u)
     (hcontdiff : ContDiffOn ℝ 2
-      (fun xy : ℝ × ℝ ↦ Set.IccExtend zero_le_one (φ.extend xy.1) xy.2) (Icc 0 1)) :
-    ∫ᶜ x in γ₁, ω x + ∫ᶜ x in φ.evalAt 1, ω x = ∫ᶜ x in γ₂, ω x + ∫ᶜ x in φ.evalAt 0, ω x := by
+      (fun xy : ℝ × ℝ ↦ Set.IccExtend zero_le_one (φ.extend xy.1) xy.2) (Icc 0 1))
+    {u v w z : F} (hu : HasCurveIntegral ω γ₁ u) (hv : HasCurveIntegral ω (φ.evalAt 1) v)
+    (hw : HasCurveIntegral ω γ₂ w) (hz : HasCurveIntegral ω (φ.evalAt 0) z) :
+    u + v = w + z := by
   -- The overall plan of the proof is to pullback the 1-form to the unit square along the homotopy,
   -- prove that it's a closed 1-form, then apply the divergence theorem.
   -- Let `U` be the interior of the unit square
@@ -141,28 +143,31 @@ private theorem curveIntegral_add_curveIntegral_eq_of_hasFDerivWithinAt_off_coun
     · exact uniqueDiffOn_Icc_zero_one _ ⟨ha.1.1, ha.2.1⟩
   -- Then our goal is to prove that the integral of `η`
   -- along the boundary of the unit square is zero.
-  suffices (((∫ x in 0..1, g (x, 1)) - ∫ x in 0..1, g (x, 0)) +
-      ∫ y in 0..1, f (1, y)) - ∫ y in 0..1, f (0, y) = 0 by
-    have hfi (s : I) :
-        ∫ t in 0..1, f (s, t) = ∫ᶜ x in ⟨φ.curry s, rfl, rfl⟩, ω x := by
-      simp only [curveIntegral_def, curveIntegralFun_def]
-      apply intervalIntegral.integral_congr
-      rw [uIcc_of_le zero_le_one]
-      intro t ht
-      simp [Path.extend, hf (s, t), Prod.le_def, s.2.1, s.2.2, ht.1, ht.2, Function.comp_def, hψ]
-    have hf₀ : ∫ t in 0..1, f (0, t) = ∫ᶜ x in γ₁, ω x := by
-      simpa [curveIntegral_def, curveIntegralFun_def, Path.extend] using hfi 0
-    have hf₁ : ∫ t in 0..1, f (1, t) = curveIntegral ω γ₂ := by
-      simpa [curveIntegral_def, curveIntegralFun_def, Path.extend] using hfi 1
-    have hgi (t : I) : ∫ᶜ x in φ.evalAt t, ω x = -∫ s in 0..1, g (s, t) := by
-      simp only [curveIntegral_def, curveIntegralFun_def, ← intervalIntegral.integral_neg]
-      apply intervalIntegral.integral_congr
-      rw [uIcc_of_le zero_le_one]
-      intro s hs
-      simp only [hs, Path.extend_apply, φ.evalAt_apply]
-      simp [hg (s, t), Prod.le_def, hs.1, hs.2, t.2.1, t.2.2, Function.comp_def, hψ]
-    rw [← hf₀, ← hf₁, hgi, hgi]
-    linear_combination (norm := {dsimp; abel}) -this
+  have hfi (x : I) {y : F} (h : HasCurveIntegral ω ⟨φ.curry x, rfl, rfl⟩ y) :
+      HasIntervalIntegral (fun t ↦ f (x, t)) y volume 0 1 := by
+    refine h.intervalIntegral_derivWithin.congr_ae ?_
+    rw [uIoc_of_le zero_le_one]
+    filter_upwards [ae_restrict_mem measurableSet_Ioc] with t ht
+    simp [curveIntegralFun_def, Path.extend, hf (x, t), Prod.le_def, x.2.1, x.2.2, ht.1.le,
+      ht.2, Function.comp_def, hψ]
+  have hf₀ : HasIntervalIntegral (fun t ↦ f (0, t)) u volume 0 1 := by
+    apply hfi 0
+    rw [hasCurveIntegral_iff] at hu ⊢
+    unfold Path.HasVelocity curveIntegralFun at hu ⊢
+    simpa [Path.extend] using hu
+  have hf₁ : HasIntervalIntegral (fun t ↦ f (1, t)) w volume 0 1 := by
+    apply hfi 1
+    rw [hasCurveIntegral_iff] at hw ⊢
+    unfold Path.HasVelocity curveIntegralFun at hw ⊢
+    simpa [Path.extend] using hw
+  have hgi (t : I) {y : F} (h : HasCurveIntegral ω (φ.evalAt t) y) :
+      HasIntervalIntegral (fun x ↦ g (x, t)) (-y) volume 0 1 := by
+    refine h.intervalIntegral_derivWithin.neg.congr_ae ?_
+    rw [uIoc_of_le zero_le_one]
+    filter_upwards [ae_restrict_mem measurableSet_Ioc] with x hx
+    have hmem : x ∈ I := Ioc_subset_Icc_self hx
+    simp only [Pi.neg_apply, curveIntegralFun_def, hmem, Path.extend_apply, φ.evalAt_apply]
+    simp [hg (x, t), Prod.le_def, hx.1.le, hx.2, t.2.1, t.2.2, Function.comp_def, hψ]
   -- Write a formula for the derivative of `η`.
   set dη : ℝ × ℝ → ℝ × ℝ →L[ℝ] ℝ × ℝ →L[ℝ] F := fun a ↦
     .compL ℝ (ℝ × ℝ) E F (ω (ψ a)) ∘L d2ψ a + (dω (ψ a)).bilinearComp (dψ a) (dψ a)
@@ -207,25 +212,20 @@ private theorem curveIntegral_add_curveIntegral_eq_of_hasFDerivWithinAt_off_coun
     filter_upwards [ae_restrict_mem (measurableSet_Ioo.prod measurableSet_Ioo), hs'c.ae_notMem _]
       with a hU hs
     simp [f', g', hdη_symm a ⟨hU, hs⟩ (0, 1)]
-  suffices ∫ a : ℝ × ℝ in Icc 0 1, f' a (1, 0) + g' a (0, 1) = 0 by
-    have hηc : ContinuousOn η (Icc 0 1) := by
-      refine .clm_comp (hωc.comp hψ_cont.continuousOn ?_) ?_
-      · rw [← hclosure]
-        refine MapsTo.closure (fun a ha ↦ ?_) hψ_cont
-        lift a to I × I using ⟨Ioo_subset_Icc_self ha.1, Ioo_subset_Icc_self ha.2⟩
-        simpa [ψ] using hφt a.1 ha.1 a.2 ha.2
-      · exact hcontdiff.continuousOn_fderivWithin hunique (by decide)
-    rwa [integral_divergence_prod_Icc_of_hasFDerivAt_off_countable_of_le] at this
-    · exact zero_le_one
-    · exact s'
-    · exact hs'c
-    · fun_prop
-    · fun_prop
-    · exact hf'
-    · exact hg'
-    · rw [integrableOn_congr_fun_ae hf'g']
-      apply integrableOn_zero
-  simp [integral_congr_ae hf'g']
+  have hηc : ContinuousOn η (Icc 0 1) := by
+    refine .clm_comp (hωc.comp hψ_cont.continuousOn ?_) ?_
+    · rw [← hclosure]
+      refine MapsTo.closure (fun a ha ↦ ?_) hψ_cont
+      lift a to I × I using ⟨Ioo_subset_Icc_self ha.1, Ioo_subset_Icc_self ha.2⟩
+      simpa [ψ] using hφt a.1 ha.1 a.2 ha.2
+    · exact hcontdiff.continuousOn_fderivWithin hunique (by decide)
+  have hzero : HasBochnerIntegral (fun a ↦ f' a (1, 0) + g' a (0, 1)) 0
+      (volume.restrict (Icc 0 1)) := HasBochnerIntegral.zero.congr hf'g'.symm
+  have hdiv := integral_divergence_prod_Icc_of_hasFDerivAt_off_countable_of_le
+    f g f' g' 0 1 zero_le_one s' hs'c (by fun_prop) (by fun_prop) hf' hg' hzero.integrable
+    (hgi 1 hv) (hgi 0 hz) hf₁ hf₀
+  have he := hdiv.unique hzero
+  linear_combination (norm := abel) -he
 
 /-- The curve integral of a closed 1-form along the boundary of the image of a unit square
 under a smooth map is zero. We may ignore the behavior on a countable set.
@@ -243,14 +243,16 @@ theorem curveIntegral_add_curveIntegral_eq_of_hasFDerivWithinAt_off_countable
       ∀ u ∈ tangentConeAt ℝ t (φ (a, b)), ∀ v ∈ tangentConeAt ℝ t (φ (a, b)),
         dω (φ (a, b)) u v = dω (φ (a, b)) v u)
     (hcontdiff : ContDiffOn ℝ 2
-      (fun xy : ℝ × ℝ ↦ Set.IccExtend zero_le_one (φ.extend xy.1) xy.2) (Icc 0 1)) :
-    ∫ᶜ x in γ₁, ω x + ∫ᶜ x in φ.evalAt 1, ω x = ∫ᶜ x in γ₂, ω x + ∫ᶜ x in φ.evalAt 0, ω x := by
-  simp only [← curveIntegral_restrictScalars (𝕜 := 𝕜) (𝕝 := ℝ)]
+      (fun xy : ℝ × ℝ ↦ Set.IccExtend zero_le_one (φ.extend xy.1) xy.2) (Icc 0 1))
+    {u v w z : F} (hu : HasCurveIntegral ω γ₁ u) (hv : HasCurveIntegral ω (φ.evalAt 1) v)
+    (hw : HasCurveIntegral ω γ₂ w) (hz : HasCurveIntegral ω (φ.evalAt 0) z) :
+    u + v = w + z := by
   set e := ContinuousLinearMap.restrictScalarsL 𝕜 E F ℝ ℝ
   exact φ.curveIntegral_add_curveIntegral_eq_of_hasFDerivWithinAt_off_countable_real hs hφt
     (dω := fun x ↦ e ∘L dω x)
     (fun a ha b hb hs ↦ e.hasFDerivAt.comp_hasFDerivWithinAt _ (hω a ha b hb hs))
     (e.continuous.comp_continuousOn hωc) hdω_symm hcontdiff
+    hu.restrictScalars hv.restrictScalars hw.restrictScalars hz.restrictScalars
 
 /-- The curve integral of a closed 1-form along the boundary of the image of a unit square
 under a smooth map is zero.
@@ -264,11 +266,13 @@ theorem curveIntegral_add_curveIntegral_eq_of_hasFDerivWithinAt
     (hωc : ContinuousOn ω (closure t))
     (hdω_symm : ∀ x ∈ t, ∀ u ∈ tangentConeAt ℝ t x, ∀ v ∈ tangentConeAt ℝ t x, dω x u v = dω x v u)
     (hcontdiff : ContDiffOn ℝ 2
-      (fun xy : ℝ × ℝ ↦ Set.IccExtend zero_le_one (φ.extend xy.1) xy.2) (Icc 0 1)) :
-    ∫ᶜ x in γ₁, ω x + ∫ᶜ x in φ.evalAt 1, ω x = ∫ᶜ x in γ₂, ω x + ∫ᶜ x in φ.evalAt 0, ω x :=
+      (fun xy : ℝ × ℝ ↦ Set.IccExtend zero_le_one (φ.extend xy.1) xy.2) (Icc 0 1))
+    {u v w z : F} (hu : HasCurveIntegral ω γ₁ u) (hv : HasCurveIntegral ω (φ.evalAt 1) v)
+    (hw : HasCurveIntegral ω γ₂ w) (hz : HasCurveIntegral ω (φ.evalAt 0) z) :
+    u + v = w + z :=
   φ.curveIntegral_add_curveIntegral_eq_of_hasFDerivWithinAt_off_countable (s := ∅) (by simp)
     hφt (fun a ha b hb _ ↦ hω _ <| hφt a ha b hb) hωc
-    (fun a ha b hb _ ↦ hdω_symm _ <| hφt a ha b hb) hcontdiff
+    (fun a ha b hb _ ↦ hdω_symm _ <| hφt a ha b hb) hcontdiff hu hv hw hz
 
 /-- The curve integral of a closed 1-form along the boundary of the image of a unit square
 under a smooth map is zero, a version stated in terms of `DiffContOnC1`.
@@ -281,11 +285,13 @@ theorem curveIntegral_add_curveIntegral_eq_of_diffContOnCl
     (hdω_symm : ∀ x ∈ t, ∀ u ∈ tangentConeAt ℝ t x, ∀ v ∈ tangentConeAt ℝ t x,
       fderivWithin ℝ ω t x id u v = fderivWithin ℝ ω t x id v u)
     (hcontdiff : ContDiffOn ℝ 2
-      (fun xy : ℝ × ℝ ↦ Set.IccExtend zero_le_one (φ.extend xy.1) xy.2) (Icc 0 1)) :
-    ∫ᶜ x in γ₁, ω x + ∫ᶜ x in φ.evalAt 1, ω x = ∫ᶜ x in γ₂, ω x + ∫ᶜ x in φ.evalAt 0, ω x :=
+      (fun xy : ℝ × ℝ ↦ Set.IccExtend zero_le_one (φ.extend xy.1) xy.2) (Icc 0 1))
+    {u v w z : F} (hu : HasCurveIntegral ω γ₁ u) (hv : HasCurveIntegral ω (φ.evalAt 1) v)
+    (hw : HasCurveIntegral ω γ₂ w) (hz : HasCurveIntegral ω (φ.evalAt 0) z) :
+    u + v = w + z :=
   φ.curveIntegral_add_curveIntegral_eq_of_hasFDerivWithinAt
     hφt (fun t ht ↦ (hω.differentiableOn t ht).hasFDerivWithinAt) hω.continuousOn
-    hdω_symm hcontdiff
+    hdω_symm hcontdiff hu hv hw hz
 
 end ContinuousMap.Homotopy
 
@@ -305,21 +311,18 @@ has a primitive.
 theorem curveIntegral_segment_add_eq_of_hasFDerivWithinAt_symmetric (hs : Convex ℝ s)
     (hω : ∀ x ∈ s, HasFDerivWithinAt ω (dω x) s x)
     (hdω : ∀ a ∈ s, ∀ x ∈ tangentConeAt ℝ s a, ∀ y ∈ tangentConeAt ℝ s a, dω a x y = dω a y x)
-    (ha : a ∈ s) (hb : b ∈ s) (hc : c ∈ s) :
-    (∫ᶜ x in .segment a b, ω x) + ∫ᶜ x in .segment b c, ω x = ∫ᶜ x in .segment a c, ω x := by
+    (ha : a ∈ s) (hb : b ∈ s) (hc : c ∈ s)
+    {u v w : F} (hu : HasCurveIntegral ω (.segment a b) u)
+    (hv : HasCurveIntegral ω (.segment b c) v) (hw : HasCurveIntegral ω (.segment a c) w) :
+    u + v = w := by
   set φ := ContinuousMap.Homotopy.affine (Path.segment a b : C(I, E)) (Path.segment a c)
   have hφs : range φ ⊆ s := by
     rw [range_subset_iff]
     intro x
     simp [φ, ha, hb, hc, hs.lineMap_mem]
-  have := φ.curveIntegral_add_curveIntegral_eq_of_hasFDerivWithinAt (t := range φ) (ω := ω)
-    (dω := dω) ?_ ?_ ?_ ?_ ?_
-  · convert! this using 2
-    · dsimp [φ]
-      rw [← Path.cast_segment (lineMap_apply_one a b) (lineMap_apply_one a c), curveIntegral_cast]
-    · dsimp [φ]
-      rw [← Path.cast_segment (lineMap_apply_zero a b) (lineMap_apply_zero a c)]
-      simp
+  have he := φ.curveIntegral_add_curveIntegral_eq_of_hasFDerivWithinAt (t := range φ) (ω := ω)
+    (dω := dω) ?_ ?_ ?_ ?_ ?_ hu (v := v) ?_ hw (z := 0) ?_
+  · simpa using he
   · intros
     apply mem_range_self
   · exact fun x hx ↦ (hω x (hφs hx)).mono hφs
@@ -335,8 +338,25 @@ theorem curveIntegral_segment_add_eq_of_hasFDerivWithinAt_symmetric (hs : Convex
       lift y to I using hy
       simp [φ]
     exact .congr (by fun_prop) this
+  · dsimp [φ]
+    rw [← Path.cast_segment (lineMap_apply_one a b) (lineMap_apply_one a c)]
+    exact hv.cast _ _
+  · dsimp [φ]
+    rw [← Path.cast_segment (lineMap_apply_zero a b) (lineMap_apply_zero a c)]
+    exact (by simpa using HasCurveIntegral.refl ω a :
+      HasCurveIntegral ω (.segment a a) 0).cast _ _
 
 variable [CompleteSpace F]
+
+omit [NormedSpace ℝ F] in
+private theorem hasCurveIntegral_segment_exists (hs : Convex ℝ s) (hω : ContinuousOn ω s)
+    (ha : a ∈ s) (hb : b ∈ s) : CurveIntegralExists ω (.segment a b) := by
+  apply CurveIntegrable.curveIntegralExists
+  rw [curveIntegrable_segment]
+  exact ContinuousOn.intervalIntegrable_of_Icc zero_le_one <|
+    (hω.comp (AffineMap.lineMap_continuous.continuousOn)
+      (fun t ht ↦ hs.segment_subset ha hb (lineMap_mem_segment ℝ a b ht))).clm_apply
+        continuousOn_const
 
 /-- If `ω` is a closed `1`-form on a convex set `s`,
 then the function given by `F b = ∫ᶜ x in Path.segment a b, ω x` is a primitive of `ω` on `s`,
@@ -345,14 +365,18 @@ i.e., `dF = ω`.
 theorem hasFDerivWithinAt_curveIntegral_segment_of_hasFDerivWithinAt_symmetric (hs : Convex ℝ s)
     (hω : ∀ x ∈ s, HasFDerivWithinAt ω (dω x) s x)
     (hdω : ∀ a ∈ s, ∀ x ∈ tangentConeAt ℝ s a, ∀ y ∈ tangentConeAt ℝ s a, dω a x y = dω a y x)
-    (ha : a ∈ s) (hb : b ∈ s) :
-    HasFDerivWithinAt (∫ᶜ x in .segment a ·, ω x) (ω b) s b := by
-  suffices HasFDerivWithinAt (∫ᶜ x in .segment a b, ω x + ∫ᶜ x in .segment b ·, ω x) (ω b) s b from
-    this.congr' (fun _ h ↦
-      (hs.curveIntegral_segment_add_eq_of_hasFDerivWithinAt_symmetric hω hdω ha hb h).symm) hb
-  refine .const_add _ <| ?_
-  refine HasFDerivWithinAt.curveIntegral_segment_source hs ?_ hb
-  exact fun x hx ↦ (hω x hx).continuousWithinAt
+    (ha : a ∈ s) (hb : b ∈ s)
+    {g : E → F} (hg : ∀ c ∈ s, HasCurveIntegral ω (.segment a c) (g c)) :
+    HasFDerivWithinAt g (ω b) s b := by
+  have hcont : ContinuousOn ω s := fun x hx ↦ (hω x hx).continuousWithinAt
+  have hd : HasFDerivWithinAt (fun c ↦ g c - g b) (ω b) s b := by
+    refine HasFDerivWithinAt.curveIntegral_segment_source hs hcont hb ?_
+    filter_upwards [self_mem_nhdsWithin] with c hc
+    obtain ⟨v, hv⟩ := hs.hasCurveIntegral_segment_exists hcont hb hc
+    have he := hs.curveIntegral_segment_add_eq_of_hasFDerivWithinAt_symmetric hω hdω ha hb hc
+      (hg b hb) hv (hg c hc)
+    rwa [← he, add_sub_cancel_left]
+  simpa only [sub_add_cancel] using hd.add_const (g b)
 
 /-- If `ω` is a closed `1`-form on a convex set `s`, then it admits a primitive,
 a version stated in terms of `HasFDerivWithinAt`. -/
@@ -362,9 +386,12 @@ theorem exists_forall_hasFDerivWithinAt_of_hasFDerivWithinAt_symmetric
     ∃ f, ∀ a ∈ s, HasFDerivWithinAt f (ω a) s a := by
   rcases s.eq_empty_or_nonempty with rfl | ⟨a, ha⟩
   · simp
-  · use (curveIntegral ω <| .segment a ·)
-    intro b hb
-    exact hs.hasFDerivWithinAt_curveIntegral_segment_of_hasFDerivWithinAt_symmetric hω hdω ha hb
+  · have hcont : ContinuousOn ω s := fun x hx ↦ (hω x hx).continuousWithinAt
+    have hi : ∀ b ∈ s, ∃ v, HasCurveIntegral ω (.segment a b) v :=
+      fun _ hb ↦ hs.hasCurveIntegral_segment_exists hcont ha hb
+    choose! g hg using hi
+    exact ⟨g, fun _ hb ↦
+      hs.hasFDerivWithinAt_curveIntegral_segment_of_hasFDerivWithinAt_symmetric hω hdω ha hb hg⟩
 
 /-- If `ω` is a closed `1`-form on a convex set `s`, then it admits a primitive,
 a version stated in terms of `fderivWithin`. -/

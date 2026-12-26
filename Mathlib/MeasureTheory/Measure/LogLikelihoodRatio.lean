@@ -173,72 +173,77 @@ lemma integrable_rnDeriv_mul_log_iff [SigmaFinite μ] [μ.HaveLebesgueDecomposit
       ↔ Integrable (llr μ ν) μ :=
   integrable_rnDeriv_smul_iff hμν
 
-lemma integral_rnDeriv_mul_log [SigmaFinite μ] [μ.HaveLebesgueDecomposition ν] (hμν : μ ≪ ν) :
-    ∫ a, (μ.rnDeriv ν a).toReal * log (μ.rnDeriv ν a).toReal ∂ν = ∫ a, llr μ ν a ∂μ := by
-  simp_rw [← smul_eq_mul, integral_rnDeriv_smul hμν, llr]
+lemma integral_rnDeriv_mul_log [SigmaFinite μ] [μ.HaveLebesgueDecomposition ν] (hμν : μ ≪ ν)
+    (h : Integrable (llr μ ν) μ) :
+    integral ν (fun a ↦ (μ.rnDeriv ν a).toReal * log (μ.rnDeriv ν a).toReal)
+      ((integrable_rnDeriv_mul_log_iff hμν).mpr h).bochnerIntegralExists = ∫ a, llr μ ν a ∂μ :=
+  integral_rnDeriv_smul hμν h.bochnerIntegralExists
 
 section llr_tilted
 
 lemma llr_tilted_left [SigmaFinite μ] [SigmaFinite ν] (hμν : μ ≪ ν)
-    (hfν : AEMeasurable f ν) {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    (llr (μ.tilted f) ν) =ᵐ[μ] fun x ↦ f x - log (∫ z, exp (f z) ∂μ) + llr μ ν x := by
+    (hfν : AEMeasurable f ν) {h : ExponentialTiltExists f μ} :
+    (llr (μ.tilted f h) ν) =ᵐ[μ] fun x ↦
+      f x - log (integral μ _ h.integrable.bochnerIntegralExists) + llr μ ν x := by
   filter_upwards [hμν.ae_le (toReal_rnDeriv_tilted_left μ hfν (h := h)), Measure.rnDeriv_pos hμν,
     hμν.ae_le (Measure.rnDeriv_lt_top μ ν)] with x hx hx_pos hx_lt_top
   have hRN : (μ.rnDeriv ν x).toReal ≠ 0 := (ENNReal.toReal_pos hx_pos.ne' hx_lt_top.ne).ne'
-  have hD : exp (f x) / (∫ z, exp (f z) ∂μ) ≠ 0 := div_ne_zero (exp_pos _).ne'
-  rw [llr, hx, log_mul hD hRN, log_div (exp_pos _).ne', log_exp, llr]
+  rw [llr, hx, log_mul (tiltedDensity_pos h x).ne' hRN, tiltedDensity,
+    log_div (exp_pos _).ne', log_exp, llr]
 
 lemma integrable_llr_tilted_left [IsFiniteMeasure μ] [SigmaFinite ν]
     (hμν : μ ≪ ν) (hf : Integrable f μ) (h_int : Integrable (llr μ ν) μ)
-    (hfν : AEMeasurable f ν) {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    Integrable (llr (μ.tilted f) ν) μ := by
+    (hfν : AEMeasurable f ν) {h : ExponentialTiltExists f μ} :
+    Integrable (llr (μ.tilted f h) ν) μ := by
   rw [integrable_congr (llr_tilted_left hμν hfν (h := h))]
   exact Integrable.add (hf.sub (integrable_const _)) h_int
 
 lemma integral_llr_tilted_left [IsProbabilityMeasure μ] [SigmaFinite ν]
     (hμν : μ ≪ ν) (hf : Integrable f μ) (h_int : Integrable (llr μ ν) μ)
-    (hfν : AEMeasurable f ν) {h : IsUnit (∫ x, exp (f x) ∂μ)} :
-    ∫ x, llr (μ.tilted f) ν x ∂μ = ∫ x, llr μ ν x ∂μ + ∫ x, f x ∂μ - log (∫ x, exp (f x) ∂μ) := by
-  calc ∫ x, llr (μ.tilted f) ν x ∂μ
-    = ∫ x, f x - log (∫ x, exp (f x) ∂μ) + llr μ ν x ∂μ :=
-        integral_congr_ae (llr_tilted_left hμν hfν (h := h))
-  _ = ∫ x, f x ∂μ - log (∫ x, exp (f x) ∂μ) + ∫ x, llr μ ν x ∂μ := by
-        rw [integral_add ?_ h_int]
-        swap; · exact hf.sub (integrable_const _)
-        rw [integral_sub hf (integrable_const _)]
-        simp only [integral_const, probReal_univ, smul_eq_mul, one_mul]
-  _ = ∫ x, llr μ ν x ∂μ + ∫ x, f x ∂μ - log (∫ x, exp (f x) ∂μ) := by abel
+    (hfν : AEMeasurable f ν) {h : ExponentialTiltExists f μ} :
+    integral μ (llr (μ.tilted f h) ν)
+      (integrable_llr_tilted_left hμν hf h_int hfν (h := h)).bochnerIntegralExists =
+      ∫ x, llr μ ν x ∂μ + ∫ x, f x ∂μ - log (integral μ _ h.integrable.bochnerIntegralExists) := by
+  let c := log (integral μ _ h.integrable.bochnerIntegralExists)
+  have hc : HasBochnerIntegral (fun _ ↦ c) c μ := by
+    simpa using hasBochnerIntegral_const (μ := μ) c
+  have he := ((hasBochnerIntegral_integral hf.bochnerIntegralExists).sub hc).add
+    (hasBochnerIntegral_integral h_int.bochnerIntegralExists)
+  rw [(he.congr (llr_tilted_left hμν hfν (h := h)).symm).integral_eq]
+  unfold c
+  abel
 
 lemma llr_tilted_right [SigmaFinite μ] [SigmaFinite ν] (hμν : μ ≪ ν)
-    {h : IsUnit (∫ x, exp (f x) ∂ν)} :
-    (llr μ (ν.tilted f)) =ᵐ[μ] fun x ↦ -f x + log (∫ z, exp (f z) ∂ν) + llr μ ν x := by
+    {h : ExponentialTiltExists f ν} :
+    (llr μ (ν.tilted f h)) =ᵐ[μ] fun x ↦
+      -f x + log (integral ν _ h.integrable.bochnerIntegralExists) + llr μ ν x := by
   filter_upwards [hμν.ae_le (toReal_rnDeriv_tilted_right μ ν (h := h)), Measure.rnDeriv_pos hμν,
     hμν.ae_le (Measure.rnDeriv_lt_top μ ν)] with x hx hx_pos hx_lt_top
   have hRN : (μ.rnDeriv ν x).toReal ≠ 0 := (ENNReal.toReal_pos hx_pos.ne' hx_lt_top.ne).ne'
-  rw [llr, hx, log_mul (mul_ne_zero (exp_pos _).ne' h.ne_zero) hRN,
-    log_mul (exp_pos _).ne' h.ne_zero, log_exp, llr]
+  rw [llr, hx, log_mul (mul_ne_zero (exp_pos _).ne' h.isUnit.ne_zero) hRN,
+    log_mul (exp_pos _).ne' h.isUnit.ne_zero, log_exp, llr]
 
 lemma integrable_llr_tilted_right [IsFiniteMeasure μ] [SigmaFinite ν]
     (hμν : μ ≪ ν) (hfμ : Integrable f μ)
-    (h_int : Integrable (llr μ ν) μ) {h : IsUnit (∫ x, exp (f x) ∂ν)} :
-    Integrable (llr μ (ν.tilted f)) μ := by
+    (h_int : Integrable (llr μ ν) μ) {h : ExponentialTiltExists f ν} :
+    Integrable (llr μ (ν.tilted f h)) μ := by
   rw [integrable_congr (llr_tilted_right hμν (h := h))]
   exact Integrable.add (hfμ.neg.add (integrable_const _)) h_int
 
 lemma integral_llr_tilted_right [IsProbabilityMeasure μ] [SigmaFinite ν]
     (hμν : μ ≪ ν) (hfμ : Integrable f μ) (h_int : Integrable (llr μ ν) μ)
-    {h : IsUnit (∫ x, exp (f x) ∂ν)} :
-    ∫ x, llr μ (ν.tilted f) x ∂μ = ∫ x, llr μ ν x ∂μ - ∫ x, f x ∂μ + log (∫ x, exp (f x) ∂ν) := by
-  calc ∫ x, llr μ (ν.tilted f) x ∂μ
-    = ∫ x, -f x + log (∫ x, exp (f x) ∂ν) + llr μ ν x ∂μ :=
-        integral_congr_ae (llr_tilted_right hμν (h := h))
-  _ = -∫ x, f x ∂μ + log (∫ x, exp (f x) ∂ν) + ∫ x, llr μ ν x ∂μ := by
-        rw [← integral_neg, integral_add ?_ h_int]
-        swap; · exact hfμ.neg.add (integrable_const _)
-        rw [integral_add ?_ (integrable_const _)]
-        swap; · exact hfμ.neg
-        simp only [integral_const, probReal_univ, smul_eq_mul, one_mul]
-  _ = ∫ x, llr μ ν x ∂μ - ∫ x, f x ∂μ + log (∫ x, exp (f x) ∂ν) := by abel
+    {h : ExponentialTiltExists f ν} :
+    integral μ (llr μ (ν.tilted f h))
+      (integrable_llr_tilted_right hμν hfμ h_int (h := h)).bochnerIntegralExists =
+      ∫ x, llr μ ν x ∂μ - ∫ x, f x ∂μ + log (integral ν _ h.integrable.bochnerIntegralExists) := by
+  let c := log (integral ν _ h.integrable.bochnerIntegralExists)
+  have hc : HasBochnerIntegral (fun _ ↦ c) c μ := by
+    simpa using hasBochnerIntegral_const (μ := μ) c
+  have he := ((hasBochnerIntegral_integral hfμ.bochnerIntegralExists).neg.add hc).add
+    (hasBochnerIntegral_integral h_int.bochnerIntegralExists)
+  rw [(he.congr (llr_tilted_right hμν (h := h)).symm).integral_eq]
+  unfold c
+  abel
 
 end llr_tilted
 

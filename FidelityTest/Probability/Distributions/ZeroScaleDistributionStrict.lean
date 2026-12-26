@@ -137,7 +137,7 @@ example (μ : ℝ) : gaussianReal μ 0 {μ} = 1 := by
 
 -- A Dirac measure is Gaussian, and `IsGaussian` identifies it with the degenerate distribution.
 example (x : ℝ) : Measure.dirac x = gaussianReal x 0 := by
-  rw [IsGaussian.eq_gaussianReal (Measure.dirac x) inferInstance]
+  rw [IsGaussian.eq_gaussianReal (Measure.dirac x) inferInstance, integral_dirac]
   simp
 
 -- The characteristic function specifies the distribution for every variance.

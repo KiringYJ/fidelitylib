@@ -107,21 +107,22 @@ lemma integrable_geometricMeasure_iff (hp : p ≠ 0) :
 
 variable [NormedSpace ℝ E]
 
-lemma hasSum_integral_geometricMeasure [CompleteSpace E]
-    (hp : p ≠ 0) (hf : Integrable f (geometricMeasure p hp)) :
+lemma hasSum_integral_geometricMeasure
+    (hp : p ≠ 0) (hf : BochnerIntegralExists f (geometricMeasure p hp)) :
     HasSum (fun n ↦ ((1 - p : ℝ) ^ n * p) • f n) (∫ n, f n ∂geometricMeasure p hp) := by
   have : (fun n ↦ ((1 - p : ℝ) ^ n * p) • f n) =
       fun n ↦ (ENNReal.ofReal ((1 - p) ^ n * p)).toReal • f n := by
     ext n; rw [ENNReal.toReal_ofReal (geometricMeasure_nonneg p n)]
-  rw [this, geometricMeasure_eq hp]
-  apply hasSum_integral_sum_dirac (by simp)
-  convert! (integrable_geometricMeasure_iff hp).1 hf with n
-  rw [ENNReal.toReal_ofReal (geometricMeasure_nonneg p n)]
+  rw [this]
+  have h := hasBochnerIntegral_integral hf
+  generalize integral (geometricMeasure p hp) f hf = v at h ⊢
+  rw [geometricMeasure_eq hp] at h
+  exact ((hasBochnerIntegral_sum_dirac_iff (by simp)).mp h).2
 
 /-- If a function is integrable with respect to `geometricMeasure p hp`, then its integral
 against this measure is given by its sum weighted by `(1 - p) ^ n * p`. -/
-lemma integral_geometricMeasure [CompleteSpace E] (hp : p ≠ 0)
-    (hf : Integrable f (geometricMeasure p hp)) :
+lemma integral_geometricMeasure (hp : p ≠ 0)
+    (hf : BochnerIntegralExists f (geometricMeasure p hp)) :
     ∫ n, f n ∂geometricMeasure p hp =
       tsum _ _ (hasSum_integral_geometricMeasure hp hf).hasUniqueSum :=
   (hasSum_integral_geometricMeasure hp hf).tsum_eq.symm

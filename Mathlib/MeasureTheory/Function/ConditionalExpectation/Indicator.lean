@@ -59,7 +59,23 @@ private theorem aestronglyMeasurable_indicator {g : α → E} (hg : AEStronglyMe
 
 namespace IsCondExp
 
-variable [CompleteSpace E]
+private theorem completedIntegral_indicator (h : IsCondExp m μ f g) (hs : MeasurableSet s)
+    (hst : s ∩ t ∈ m) (hg : IntegrableOn (s.indicator g) t μ)
+    (hf : IntegrableOn (s.indicator f) t μ) :
+    L1.completedIntegral (hg.toL1 _) = L1.completedIntegral (hf.toL1 _) := by
+  have h0 : HasBochnerIntegral (s.indicator g - s.indicator f) 0 (μ.restrict t) := by
+    have hf' : IntegrableOn f (s ∩ t) μ := by
+      rwa [IntegrableOn, integrable_indicator_iff hs, IntegrableOn,
+        Measure.restrict_restrict hs] at hf
+    have he : s.indicator g - s.indicator f = s.indicator (g - f) := by
+      ext x
+      by_cases hx : x ∈ s <;> simp [hx]
+    rw [he, hasBochnerIntegral_indicator_iff hs, Measure.restrict_restrict hs]
+    refine ⟨(h.integrableOn _ hst hf').sub hf', ?_⟩
+    rw [Integrable.toL1_sub _ _ (h.integrableOn _ hst hf') hf', map_sub,
+      h.completedIntegral_eq _ hst hf', sub_self, UniformSpace.Completion.coe_zero]
+  have hh := h0.completedIntegral_eq
+  rwa [Integrable.toL1_sub _ _ hg hf, map_sub, UniformSpace.Completion.coe_zero, sub_eq_zero] at hh
 
 /-- **Locality**: if `g` is a conditional expectation of `f` given a sub-σ-algebra `m` and `s ∈ m`,
 then `s.indicator g` is a conditional expectation of `s.indicator f`. -/
@@ -71,11 +87,7 @@ theorem indicator (hm : m ≤ m0) (h : IsCondExp m μ f g) (hs : s ∈ m) :
       Measure.restrict_restrict (hm hs)] at hf ⊢
     exact h.integrableOn _ (m.inter_mem hs ht) hf
   completedIntegral_eq t ht hf := by
-    apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
-    rw [IntegrableOn, integrable_indicator_iff (hm hs), IntegrableOn,
-      Measure.restrict_restrict (hm hs)] at hf
-    rw [integral_indicator (hm hs), integral_indicator (hm hs), Measure.restrict_restrict (hm hs),
-      h.setIntegral_eq _ (m.inter_mem hs ht) hf]
+    exact h.completedIntegral_indicator (hm hs) (m.inter_mem hs ht) _ hf
 
 /-- If the restrictions to a set `s ∈ m` of a sub-σ-algebra `m` and of a σ-algebra `m₂` agree, then
 the indicator of a conditional expectation of `f` given `m` is a conditional expectation of the
@@ -92,11 +104,7 @@ theorem indicator_of_sigmaAlgebra_eq_on (hm : m ≤ m0) (h : IsCondExp m μ f g)
       Measure.restrict_restrict (hm hs_m)] at hf ⊢
     exact h.integrableOn _ hst hf
   · have hst : s ∩ t ∈ m := (hs t).mpr (m₂.inter_mem hs_m₂ ht)
-    apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
-    rw [IntegrableOn, integrable_indicator_iff (hm hs_m), IntegrableOn,
-      Measure.restrict_restrict (hm hs_m)] at hf
-    rw [integral_indicator (hm hs_m), integral_indicator (hm hs_m),
-      Measure.restrict_restrict (hm hs_m), h.setIntegral_eq _ hst hf]
+    exact h.completedIntegral_indicator (hm hs_m) hst _ hf
 
 /-- Conditional expectations of an integrable function given two sub-σ-algebras `m` and `m₂` whose
 restrictions to a set `s ∈ m` agree are almost everywhere equal on `s`. -/

@@ -48,10 +48,15 @@ theorem ext_of_forall_mem_subalgebra_integral_eq_of_pseudoEMetric_complete_count
   --integrals of elements of the real subalgebra w.r.t. P, P', respectively, coincide
   have heq' : ∀ g ∈ A_toReal, ∫ x, (g : E → ℝ) x ∂P = ∫ x, (g : E → ℝ) x ∂P' := by
     intro g hgA_toReal
-    rw [← @ofReal_inj 𝕜, ← integral_ofReal, ← integral_ofReal]
+    rw [← @ofReal_inj 𝕜, ← integral_ofReal (g.integrable P), ← integral_ofReal (g.integrable P')]
     exact heq _ hgA_toReal
-  apply ext_of_forall_integral_eq_of_IsFiniteMeasure
-  intro f
+  apply ext_of_forall_lintegral_eq_of_IsFiniteMeasure
+  intro u
+  apply (ENNReal.toReal_eq_toReal_iff' (lintegral_lt_top_of_nnreal P u).ne
+    (lintegral_lt_top_of_nnreal P' u).ne).mp
+  rw [toReal_lintegral_coe_eq_integral u P, toReal_lintegral_coe_eq_integral u P']
+  let f : E →ᵇ ℝ := ⟨⟨fun x ↦ (u x).toReal, NNReal.continuous_coe.comp u.continuous⟩,
+    u.map_bounded'⟩
   have h0 : Tendsto (fun ε : ℝ => 6 * √ε) (𝓝[>] 0) (𝓝 0) := by
     nth_rewrite 3 [← mul_zero 6]
     apply tendsto_nhdsWithin_of_tendsto_nhds (Tendsto.const_mul 6 _)

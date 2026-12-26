@@ -185,7 +185,8 @@ measurable and integrable function `f`, such that `t` is mutually singular with 
 and `s = t + μ.withDensityᵥ f`. In this case `t = s.singularPart μ` and
 `f = s.rnDeriv μ`. -/
 theorem singularPart_add_withDensity_rnDeriv_eq [s.HaveLebesgueDecomposition μ] :
-    s.singularPart μ + μ.withDensityᵥ (s.rnDeriv μ) (s.integrable_rnDeriv μ) = s := by
+    s.singularPart μ +
+      μ.withDensityᵥ (s.rnDeriv μ) (s.integrable_rnDeriv μ).hasBochnerDensity = s := by
   conv_rhs =>
     rw [← toSignedMeasure_toJordanDecomposition s, JordanDecomposition.toSignedMeasure]
   have hpos : AEMeasurable (s.toJordanDecomposition.posPart.rnDeriv μ) μ :=
@@ -194,10 +195,11 @@ theorem singularPart_add_withDensity_rnDeriv_eq [s.HaveLebesgueDecomposition μ]
     (Measure.measurable_rnDeriv _ _).aemeasurable
   have hpos' := (lintegral_rnDeriv_lt_top s.toJordanDecomposition.posPart μ).ne
   have hneg' := (lintegral_rnDeriv_lt_top s.toJordanDecomposition.negPart μ).ne
-  rw [singularPart, show μ.withDensityᵥ (s.rnDeriv μ) (s.integrable_rnDeriv μ) =
-      μ.withDensityᵥ _ (integrable_toReal_of_lintegral_ne_top hpos hpos') -
-        μ.withDensityᵥ _ (integrable_toReal_of_lintegral_ne_top hneg hneg') from
-      withDensityᵥ_sub' _ _,
+  rw [singularPart, show μ.withDensityᵥ (s.rnDeriv μ) (s.integrable_rnDeriv μ).hasBochnerDensity =
+      μ.withDensityᵥ _ (integrable_toReal_of_lintegral_ne_top hpos hpos').hasBochnerDensity -
+        μ.withDensityᵥ _ (integrable_toReal_of_lintegral_ne_top hneg hneg').hasBochnerDensity from
+      withDensityᵥ_sub' (integrable_toReal_of_lintegral_ne_top hpos hpos').hasBochnerDensity
+        (integrable_toReal_of_lintegral_ne_top hneg hneg').hasBochnerDensity,
     withDensityᵥ_toReal hpos hpos', withDensityᵥ_toReal hneg hneg', sub_eq_add_neg, sub_eq_add_neg,
     add_comm (s.toJordanDecomposition.posPart.singularPart μ).toSignedMeasure, ← add_assoc,
     add_assoc (-(s.toJordanDecomposition.negPart.singularPart μ).toSignedMeasure),
@@ -225,7 +227,7 @@ theorem jordanDecomposition_add_withDensity_mutuallySingular {f : α → ℝ} (h
 
 theorem toJordanDecomposition_eq_of_eq_add_withDensity {f : α → ℝ} (hf : Measurable f)
     (hfi : Integrable f μ) (htμ : t ⟂ᵥ μ.toENNRealVectorMeasure)
-    (hadd : s = t + μ.withDensityᵥ f hfi) :
+    (hadd : s = t + μ.withDensityᵥ f hfi.hasBochnerDensity) :
     s.toJordanDecomposition =
       @JordanDecomposition.mk α _
         (t.toJordanDecomposition.posPart + μ.withDensity fun x => ENNReal.ofReal (f x))
@@ -250,7 +252,7 @@ theorem toJordanDecomposition_eq_of_eq_add_withDensity {f : α → ℝ} (hf : Me
 
 theorem haveLebesgueDecomposition_mk (μ : Measure α) {f : α → ℝ} (hf : Measurable f)
     (hfi : Integrable f μ) (htμ : t ⟂ᵥ μ.toENNRealVectorMeasure)
-    (hadd : s = t + μ.withDensityᵥ f hfi) :
+    (hadd : s = t + μ.withDensityᵥ f hfi.hasBochnerDensity) :
     s.HaveLebesgueDecomposition μ := by
   have htμ' := htμ
   rw [mutuallySingular_ennreal_iff] at htμ
@@ -268,7 +270,7 @@ theorem haveLebesgueDecomposition_mk (μ : Measure α) {f : α → ℝ} (hf : Me
 
 private theorem eq_singularPart' (t : SignedMeasure α) {f : α → ℝ} (hf : Measurable f)
     (hfi : Integrable f μ) (htμ : t ⟂ᵥ μ.toENNRealVectorMeasure)
-    (hadd : s = t + μ.withDensityᵥ f hfi) :
+    (hadd : s = t + μ.withDensityᵥ f hfi.hasBochnerDensity) :
     t = s.singularPart μ := by
   have htμ' := htμ
   rw [mutuallySingular_ennreal_iff, totalVariation_mutuallySingular_iff,
@@ -284,14 +286,15 @@ private theorem eq_singularPart' (t : SignedMeasure α) {f : α → ℝ} (hf : M
     rw [toJordanDecomposition_eq_of_eq_add_withDensity hf hfi htμ' hadd]
 
 /-- Given a measure `μ`, signed measures `s` and `t`, and an integrable function `f` such that
-`t` is mutually singular with respect to `μ` and `s = t + μ.withDensityᵥ f hfi`, we have
+`t` is mutually singular with respect to `μ` and `s = t + μ.withDensityᵥ f hfi.hasBochnerDensity`,
+we have
 `t = singularPart s μ`, i.e. `t` is the singular part of the Lebesgue decomposition between
 `s` and `μ`. -/
 theorem eq_singularPart (t : SignedMeasure α) (f : α → ℝ) (hfi : Integrable f μ)
-    (htμ : t ⟂ᵥ μ.toENNRealVectorMeasure) (hadd : s = t + μ.withDensityᵥ f hfi) :
+    (htμ : t ⟂ᵥ μ.toENNRealVectorMeasure) (hadd : s = t + μ.withDensityᵥ f hfi.hasBochnerDensity) :
     t = s.singularPart μ :=
   eq_singularPart' t hfi.1.measurable_mk (hfi.congr hfi.1.ae_eq_mk) htμ <|
-    hadd.trans (congrArg (t + ·) (WithDensityᵥEq.congr_ae hfi hfi.1.ae_eq_mk))
+    hadd.trans (congrArg (t + ·) (WithDensityᵥEq.congr_ae hfi.hasBochnerDensity hfi.1.ae_eq_mk))
 
 theorem singularPart_zero (μ : Measure α) : (0 : SignedMeasure α).singularPart μ = 0 := by
   refine (eq_singularPart 0 0 (integrable_zero _ _ μ) VectorMeasure.MutuallySingular.zero_left
@@ -339,7 +342,8 @@ theorem singularPart_add (s t : SignedMeasure α) (μ : Measure α) [s.HaveLebes
         ((integrable_rnDeriv s μ).add (integrable_rnDeriv t μ))
         ((mutuallySingular_singularPart s μ).add_left (mutuallySingular_singularPart t μ))
         ?_).symm
-  rw [withDensityᵥ_add (integrable_rnDeriv s μ) (integrable_rnDeriv t μ), add_assoc,
+  rw [withDensityᵥ_add (integrable_rnDeriv s μ).hasBochnerDensity
+      (integrable_rnDeriv t μ).hasBochnerDensity, add_assoc,
     add_comm (t.singularPart μ), add_assoc, add_comm _ (t.singularPart μ),
     singularPart_add_withDensity_rnDeriv_eq, ← add_assoc,
     singularPart_add_withDensity_rnDeriv_eq]
@@ -350,33 +354,39 @@ theorem singularPart_sub (s t : SignedMeasure α) (μ : Measure α) [s.HaveLebes
   rw [sub_eq_add_neg, sub_eq_add_neg, singularPart_add, singularPart_neg]
 
 /-- Given a measure `μ`, signed measures `s` and `t`, and an integrable function `f` such that
-`t` is mutually singular with respect to `μ` and `s = t + μ.withDensityᵥ f hfi`, we have
+`t` is mutually singular with respect to `μ` and `s = t + μ.withDensityᵥ f hfi.hasBochnerDensity`,
+we have
 `f = rnDeriv s μ`, i.e. `f` is the Radon-Nikodym derivative of `s` and `μ`. -/
 theorem eq_rnDeriv (t : SignedMeasure α) (f : α → ℝ) (hfi : Integrable f μ)
-    (htμ : t ⟂ᵥ μ.toENNRealVectorMeasure) (hadd : s = t + μ.withDensityᵥ f hfi) :
+    (htμ : t ⟂ᵥ μ.toENNRealVectorMeasure) (hadd : s = t + μ.withDensityᵥ f hfi.hasBochnerDensity) :
     f =ᵐ[μ] s.rnDeriv μ := by
   have hfi' : Integrable (hfi.1.mk f) μ := hfi.congr hfi.1.ae_eq_mk
-  have hadd' : s = t + μ.withDensityᵥ (hfi.1.mk f) hfi' :=
-    hadd.trans (congrArg (t + ·) (WithDensityᵥEq.congr_ae hfi hfi.1.ae_eq_mk))
+  have hadd' : s = t + μ.withDensityᵥ (hfi.1.mk f) hfi'.hasBochnerDensity :=
+    hadd.trans (congrArg (t + ·) (WithDensityᵥEq.congr_ae hfi.hasBochnerDensity hfi.1.ae_eq_mk))
   have := haveLebesgueDecomposition_mk μ hfi.1.measurable_mk hfi' htμ hadd'
-  refine (Integrable.ae_eq_of_withDensityᵥ_eq (integrable_rnDeriv _ _) hfi ?_).symm
+  refine (HasBochnerDensity.ae_eq_of_withDensityᵥ_eq
+      (integrable_rnDeriv _ _).hasBochnerDensity hfi.hasBochnerDensity ?_).symm
   rw [← add_right_inj t, ← hadd, eq_singularPart _ f hfi htμ hadd,
     singularPart_add_withDensity_rnDeriv_eq]
 
 theorem rnDeriv_neg (s : SignedMeasure α) (μ : Measure α) [s.HaveLebesgueDecomposition μ] :
     (-s).rnDeriv μ =ᵐ[μ] -s.rnDeriv μ := by
   refine
-    Integrable.ae_eq_of_withDensityᵥ_eq (integrable_rnDeriv _ _) (integrable_rnDeriv _ _).neg ?_
-  rw [withDensityᵥ_neg (integrable_rnDeriv s μ), ← add_right_inj ((-s).singularPart μ),
+    HasBochnerDensity.ae_eq_of_withDensityᵥ_eq
+      (integrable_rnDeriv _ _).hasBochnerDensity
+      (integrable_rnDeriv _ _).hasBochnerDensity.neg ?_
+  rw [withDensityᵥ_neg (integrable_rnDeriv s μ).hasBochnerDensity,
+    ← add_right_inj ((-s).singularPart μ),
     singularPart_add_withDensity_rnDeriv_eq, singularPart_neg, ← neg_add,
     singularPart_add_withDensity_rnDeriv_eq]
 
 theorem rnDeriv_smul (s : SignedMeasure α) (μ : Measure α) [s.HaveLebesgueDecomposition μ] (r : ℝ) :
     (r • s).rnDeriv μ =ᵐ[μ] r • s.rnDeriv μ := by
   refine
-    Integrable.ae_eq_of_withDensityᵥ_eq (integrable_rnDeriv _ _)
-      ((integrable_rnDeriv _ _).smul r) ?_
-  rw [withDensityᵥ_smul (integrable_rnDeriv s μ) r, ← add_right_inj ((r • s).singularPart μ),
+    HasBochnerDensity.ae_eq_of_withDensityᵥ_eq (integrable_rnDeriv _ _).hasBochnerDensity
+      ((integrable_rnDeriv _ _).hasBochnerDensity.smul r) ?_
+  rw [withDensityᵥ_smul (integrable_rnDeriv s μ).hasBochnerDensity r,
+    ← add_right_inj ((r • s).singularPart μ),
     singularPart_add_withDensity_rnDeriv_eq, singularPart_smul, ← smul_add,
     singularPart_add_withDensity_rnDeriv_eq]
 
@@ -384,10 +394,11 @@ theorem rnDeriv_add (s t : SignedMeasure α) (μ : Measure α) [s.HaveLebesgueDe
     [t.HaveLebesgueDecomposition μ] [(s + t).HaveLebesgueDecomposition μ] :
     (s + t).rnDeriv μ =ᵐ[μ] s.rnDeriv μ + t.rnDeriv μ := by
   refine
-    Integrable.ae_eq_of_withDensityᵥ_eq (integrable_rnDeriv _ _)
-      ((integrable_rnDeriv _ _).add (integrable_rnDeriv _ _)) ?_
+    HasBochnerDensity.ae_eq_of_withDensityᵥ_eq (integrable_rnDeriv _ _).hasBochnerDensity
+      ((integrable_rnDeriv _ _).hasBochnerDensity.add (integrable_rnDeriv _ _).hasBochnerDensity) ?_
   rw [← add_right_inj ((s + t).singularPart μ), singularPart_add_withDensity_rnDeriv_eq,
-    withDensityᵥ_add (integrable_rnDeriv _ _) (integrable_rnDeriv _ _), singularPart_add,
+    withDensityᵥ_add (integrable_rnDeriv _ _).hasBochnerDensity
+      (integrable_rnDeriv _ _).hasBochnerDensity, singularPart_add,
     add_assoc, add_comm (t.singularPart μ), add_assoc, add_comm _ (t.singularPart μ),
     singularPart_add_withDensity_rnDeriv_eq, ← add_assoc,
     singularPart_add_withDensity_rnDeriv_eq]
@@ -432,23 +443,26 @@ theorem integrable_rnDeriv (c : ComplexMeasure α) (μ : Measure α) : Integrabl
       memLp_one_iff_integrable.2 (SignedMeasure.integrable_rnDeriv _ _)⟩
 
 theorem singularPart_add_withDensity_rnDeriv_eq [c.HaveLebesgueDecomposition μ] :
-    c.singularPart μ + μ.withDensityᵥ (c.rnDeriv μ) (c.integrable_rnDeriv μ) = c := by
+    c.singularPart μ +
+      μ.withDensityᵥ (c.rnDeriv μ) (c.integrable_rnDeriv μ).hasBochnerDensity = c := by
   conv_rhs => rw [← c.toComplexMeasure_to_signedMeasure]
   ext i hi : 1
   rw [add_apply, SignedMeasure.toComplexMeasure_apply]
   apply Complex.ext
-  · rw [Complex.add_re, withDensityᵥ_apply (c.integrable_rnDeriv μ) hi, ← RCLike.re_eq_complex_re,
-      ← integral_re (c.integrable_rnDeriv μ).integrableOn, RCLike.re_eq_complex_re,
-      ← withDensityᵥ_apply _ hi]
-    · change (c.re.singularPart μ +
-        μ.withDensityᵥ (c.re.rnDeriv μ) (SignedMeasure.integrable_rnDeriv _ _)) i = _
-      rw [c.re.singularPart_add_withDensity_rnDeriv_eq μ]
-  · rw [Complex.add_im, withDensityᵥ_apply (c.integrable_rnDeriv μ) hi, ← RCLike.im_eq_complex_im,
-      ← integral_im (c.integrable_rnDeriv μ).integrableOn, RCLike.im_eq_complex_im,
-      ← withDensityᵥ_apply _ hi]
-    · change (c.im.singularPart μ +
-        μ.withDensityᵥ (c.im.rnDeriv μ) (SignedMeasure.integrable_rnDeriv _ _)) i = _
-      rw [c.im.singularPart_add_withDensity_rnDeriv_eq μ]
+  · rw [Complex.add_re, withDensityᵥ_apply (c.integrable_rnDeriv μ).hasBochnerDensity hi,
+      ← RCLike.re_eq_complex_re, ← integral_re (c.integrable_rnDeriv μ).integrableOn]
+    have hd := (SignedMeasure.integrable_rnDeriv c.re μ).hasBochnerDensity
+    change (c.re.singularPart μ) i + integral (μ.restrict i) (c.re.rnDeriv μ) (hd _ hi) = _
+    rw [← withDensityᵥ_apply hd hi, ← _root_.add_apply,
+      c.re.singularPart_add_withDensity_rnDeriv_eq μ]
+    rfl
+  · rw [Complex.add_im, withDensityᵥ_apply (c.integrable_rnDeriv μ).hasBochnerDensity hi,
+      ← RCLike.im_eq_complex_im, ← integral_im (c.integrable_rnDeriv μ).integrableOn]
+    have hd := (SignedMeasure.integrable_rnDeriv c.im μ).hasBochnerDensity
+    change (c.im.singularPart μ) i + integral (μ.restrict i) (c.im.rnDeriv μ) (hd _ hi) = _
+    rw [← withDensityᵥ_apply hd hi, ← _root_.add_apply,
+      c.im.singularPart_add_withDensity_rnDeriv_eq μ]
+    rfl
 
 end ComplexMeasure
 

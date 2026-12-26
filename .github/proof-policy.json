@@ -5,7 +5,7 @@
     "ContinuousMap.HomotopyEquiv.nonempty_homeomorph_sphere": "303cbe0d5d1f8f06101c9226fb867c96e8d009238f357249b872f5d6e9a67cc2",
     "Counterexample.landerParkinSelfridgeConjecture": "7154f273ac52f888d8f8d9655dbde221636f4196898d2f974ebc0e7be9716848",
     "Equiv.Perm.alternatingGroup_le_of_isPreprimitive_of_isCycle_mem": "3dabfe0b11063940118398b5d0e0757d56189abf3d26bda7cf2296828c50ba46",
-    "MeasureTheory.Measure.addHaarScalarFactor_hausdorffMeasure_eq": "59d8be40447f704c77adff171c49dab09682978a240a20aee746e80f57d3e5e8",
+    "MeasureTheory.Measure.addHaarScalarFactor_hausdorffMeasure_eq": "9b417025c668b51deaea753db73f53b99392f12fdaaac489ead6127f832f91cb",
     "Nat.grahamConjecture": "9a50571b542f5140a8667de9e2da7e64084eee8865dda5cda90a61f5a5abce48",
     "SimpleGraph.conway_99": "e6b0f65c15f3322addc168eb734320c8f485be4b70ec2001f1234dcb53a92213",
     "SimplyConnectedSpace.nonempty_homeomorph_sphere_three": "aa56dcf8373f98d07020864cf7f56ec368409fe853b9cc0117c3d63fd05bd332",
@@ -15,6 +15,6 @@
     "exists_homeomorph_isEmpty_diffeomorph_sphere_seven": "d41d0d271383ba8088971f6c099d44aa6c3cd9397015aa91b25fbca9f944fa74",
     "exists_open_nonempty_homeomorph_isEmpty_diffeomorph_euclideanSpace_four": "8c3c23c021d8eae079955e759412650cc37388d1147dfac245e3d1a311967fcb",
     "fermatLastTheorem": "9c2b78a0371cf643916314ca60b0a677424cc25e531978603d34c4a06bd7a153",
-    "riemannHypothesis": "27e10e583a43f1759c4cd30328559e1e9d3e464b60d7d8abd7e1d3ad9b710353"
+    "riemannHypothesis": "b2c1472eb5dff2f565fb7a92db4e650ed66aad2217c3133462b5f61b46e5b8dd"
   }
 }

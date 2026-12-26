@@ -39,10 +39,11 @@ variable [T2Space X] [LocallyCompactSpace X] (Λ : C_c(X, ℝ) →ₚ[ℝ] ℝ)
 noncomputable def integralPositiveLinearMap (μ : Measure X)
     [IsFiniteMeasureOnCompacts μ] : C_c(X, ℝ) →ₚ[ℝ] ℝ :=
   PositiveLinearMap.mk₀
-    { toFun f := ∫ x, f x ∂μ,
-      map_add' f g := integral_add' f.integrable g.integrable
-      map_smul' c f := integral_smul c f }
-    fun _ ↦ integral_nonneg
+    { toFun f := integral μ f f.integrable.bochnerIntegralExists
+      map_add' f g :=
+        integral_add f.integrable.bochnerIntegralExists g.integrable.bochnerIntegralExists
+      map_smul' c f := integral_smul c f f.integrable.bochnerIntegralExists }
+    fun f hf ↦ integral_nonneg hf f.integrable.bochnerIntegralExists
 
 /-- Integration as a positive linear functional on `C_c(X, ℝ≥0)`. -/
 -- Note: the default generated `simps` lemma uses `Subtype.val` instead of `NNReal.toReal`.

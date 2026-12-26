@@ -54,7 +54,8 @@ theorem iIndepFun.isCondExp_natural_of_lt [SecondCountableTopology β] [Complete
     (hij : i < j) (hfj : Integrable (f j) μ) :
     IsCondExp (Filtration.natural f hf i) μ (f j) fun _ ↦ ∫ ω, f j ω ∂μ :=
   isCondExp_integral_of_indep (hf j).measurable.comap_le (Filtration.le _ _)
-    (comap_measurable <| f j).stronglyMeasurable.aestronglyMeasurable hfj
+    (comap_measurable <| f j).stronglyMeasurable.aestronglyMeasurable
+    hfj.bochnerIntegralExists
     (hfi.indep_comap_natural_of_lt hf hij)
 
 /-- For independent sets `s n`, the constant `μ.real (s j)` is a conditional probability of `s j`

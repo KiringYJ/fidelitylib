@@ -50,67 +50,54 @@ lemma hasSum_mellin {a : ι → ℂ} {p : ι → ℝ} {F : Ioi (0 : ℝ) → ℂ
   have heq (t : Ioi (0 : ℝ)) :
       HasSum (fun i ↦ kernel i t.val) ((t.val : ℂ) ^ (s - 1) • F t) :=
     (hF' t).mul_left _
-  have hki (i : {i // 0 < p i}) :
-      Integrable (fun t : Ioi (0 : ℝ) ↦ kernel i t.val) (volume.comap Subtype.val) := by
-    apply (integrableOn_iff_comap_subtypeVal (s := Ioi (0 : ℝ)) (f := kernel i)
-      measurableSet_Ioi).mp
-    dsimp only [kernel]
+  have hk (i : {i // 0 < p i}) : HasBochnerIntegral
+      (fun t : Ioi (0 : ℝ) ↦ kernel i t.val)
+      (Checked.div (Gamma s * a i) ((p i : ℂ) ^ s) (isUnit_cpow_ofReal_of_pos i.2 s))
+      (volume.comap Subtype.val) := by
+    rw [hasBochnerIntegral_subtype_comap_iff (f := kernel i) measurableSet_Ioi]
     have hpi := i.property
-    have hpower := isUnit_cpow_ofReal_of_pos hpi (s - 1)
-    simp_rw [← mul_assoc, mul_comm _ (a i), mul_assoc]
-    have := Complex.GammaIntegral_convergent hs
-    rw [← mul_zero (p i), ← integrableOn_Ioi_comp_mul_left_iff _ _ hpi] at this
-    refine (IntegrableOn.congr_fun (this.const_mul (1 / (p i : ℂ) ^ (s - 1)))
-      (fun t (ht : 0 < t) ↦ ?_) measurableSet_Ioi).const_mul _
-    simp_rw [mul_comm (↑(rexp _) : ℂ), ← mul_assoc, neg_mul, ofReal_mul]
-    rw [mul_cpow_ofReal_nonneg hpi.le ht.le, ← mul_assoc, one_div₀,
-      inv_mul_cancel₀ (ha := hpower), one_mul]
-  have hsumm : Summable (fun i ↦
-      ∫ t : Ioi (0 : ℝ), ‖kernel i t.val‖ ∂(volume.comap Subtype.val)) := by
-    have hnorm : (fun i : {i // 0 < p i} ↦
-        ∫ t : Ioi (0 : ℝ), ‖kernel i t.val‖ ∂(volume.comap Subtype.val)) =
-          fun i ↦ ∫ t in Ioi (0 : ℝ), ‖kernel i t‖ :=
-      funext fun i ↦ integral_subtype_comap (s := Ioi (0 : ℝ)) measurableSet_Ioi
-        (fun t ↦ ‖kernel i t‖)
-    rw [hnorm]
-    dsimp only [kernel]
-    apply Summable.of_norm
-    convert! h_sum.mul_left (Real.Gamma s.re) using 2 with i
-    simp_rw [← mul_assoc, mul_comm _ (a i), mul_assoc, norm_mul (a i), integral_const_mul]
-    rw [← mul_div_assoc₀, mul_comm (Real.Gamma _), mul_div_assoc₀, norm_mul ‖a i‖, norm_norm]
+    have harg : arg (p i : ℂ) ≠ π := by
+      rw [arg_ofReal_of_nonneg hpi.le]
+      exact Real.pi_ne_zero.symm
+    have h := (hasBochnerIntegral_cpow_mul_exp_neg_mul_Ioi hs hpi).smul_of_comm (a i)
+    rw [smul_eq_mul, one_div₀, inv_cpow _ _ harg] at h
+    have hpower := isUnit_cpow_ofReal_of_pos hpi s
+    rw [div_eq_mul_inv₀]
+    convert! h.congr (g := kernel i) (ae_of_all _ fun t ↦ ?_) using 1
+    · ring
+    · simp only [kernel, ofReal_exp, ofReal_mul, ofReal_neg, neg_mul]
+      ac_rfl
+  have hn (i : {i // 0 < p i}) : HasBochnerIntegral
+      (fun t : Ioi (0 : ℝ) ↦ ‖kernel i t.val‖)
+      (Real.Gamma s.re * Checked.div ‖a i‖ (p i ^ s.re) (isUnit_rpow_of_pos i.2 s.re))
+      (volume.comap Subtype.val) := by
+    rw [hasBochnerIntegral_subtype_comap_iff (f := fun t ↦ ‖kernel i t‖) measurableSet_Ioi]
     have hpi := i.property
-    congr 1
-    have := Real.integral_rpow_mul_exp_neg_mul_Ioi hs hpi
-    simp_rw [← neg_mul (p i), one_div₀, inv_rpow hpi.le, ← div_eq_inv_mul₀] at this
-    rw [norm_of_nonneg (integral_nonneg (fun _ ↦ norm_nonneg _)), ← this]
-    refine setIntegral_congr_fun measurableSet_Ioi (fun t ht ↦ ?_)
-    rw [norm_mul, norm_real, Real.norm_eq_abs, Real.abs_exp,
-      norm_cpow_eq_rpow_re_of_pos ht, sub_re, one_re]
+    have h := (Real.hasBochnerIntegral_rpow_mul_exp_neg_mul_Ioi hs hpi).smul_of_comm ‖a i‖
+    rw [smul_eq_mul, one_div₀, inv_rpow hpi.le] at h
+    rw [div_eq_mul_inv₀]
+    convert! h.congr (g := fun t ↦ ‖kernel i t‖) ?_ using 1
+    · ring
+    · filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
+      simp only [kernel, norm_mul, norm_real, Real.norm_eq_abs, Real.abs_exp,
+        norm_cpow_eq_rpow_re_of_pos ht, sub_re, one_re, neg_mul]
+      ring
+  have hsumm := h_sum.mul_left (Real.Gamma s.re)
   have hnorm (i : {i // 0 < p i}) :
       (∫⁻ t : Ioi (0 : ℝ), ‖kernel i t.val‖ₑ ∂(volume.comap Subtype.val)) =
-        ‖∫ t : Ioi (0 : ℝ), ‖kernel i t.val‖ ∂(volume.comap Subtype.val)‖ₑ := by
+        ‖Real.Gamma s.re * Checked.div ‖a i‖ (p i ^ s.re) (isUnit_rpow_of_pos i.2 s.re)‖ₑ := by
+    rw [← (hn i).integral_eq]
     dsimp [enorm]
-    rw [lintegral_coe_eq_integral _ (hki i).norm, ENNReal.coe_nnreal_eq, coe_nnnorm,
-      Real.norm_of_nonneg (integral_nonneg (fun _ ↦ norm_nonneg _))]
+    rw [lintegral_coe_eq_integral _ (hk i).integrable.norm, ENNReal.coe_nnreal_eq, coe_nnnorm,
+      Real.norm_of_nonneg (integral_nonneg (fun _ ↦ norm_nonneg _) (hn i).bochnerIntegralExists)]
     simp only [coe_nnnorm]
   have hσ : ∑' i, ∫⁻ t : Ioi (0 : ℝ), ‖kernel i t.val‖ₑ ∂(volume.comap Subtype.val) ≠ ∞ := by
     refine ne_of_eq_of_ne (tsum_congr (hg := ENNReal.summable.hasUniqueSum) hnorm) ?_
     exact ENNReal.tsum_coe_ne_top_iff_summable.2 <| NNReal.summable_coe.1 hsumm.abs
   have hint : MellinConvergent F s :=
-    integrable_of_hasSum (fun i ↦ (hki i).1) hσ (Filter.Eventually.of_forall heq)
-  refine ⟨_, hasMellin_iff.mpr ⟨hint, rfl⟩, ?_⟩
-  refine (hasSum_integral_of_summable_integral_norm hki hsumm
-    (Filter.Eventually.of_forall heq)).congr_fun fun i ↦ ?_
-  rw [integral_subtype_comap (s := Ioi (0 : ℝ)) measurableSet_Ioi (kernel i)]
-  dsimp only [kernel]
-  simp_rw [← mul_assoc, mul_comm _ (a _), mul_assoc (a _), mul_div_assoc₀, integral_const_mul]
-  have hpi := i.property
-  have := integral_cpow_mul_exp_neg_mul_Ioi hs hpi
-  simp_rw [← ofReal_mul, ← ofReal_neg, ← ofReal_exp, ← neg_mul (p i)] at this
-  have harg : arg (p i : ℂ) ≠ π := by
-    rw [arg_ofReal_of_nonneg hpi.le]
-    exact Real.pi_ne_zero.symm
-  rw [this, one_div₀, inv_cpow _ _ harg, div_eq_inv_mul₀]
+    integrable_of_hasSum (fun i ↦ (hk i).integrable.1) hσ (Filter.Eventually.of_forall heq)
+  exact ⟨_, Integrable.hasBochnerIntegral hint,
+    hasSum_integral hk hσ (Filter.Eventually.of_forall heq) (Integrable.hasBochnerIntegral hint)⟩
 
 /-- Shortcut version for `p i = π * q i`. Frequencies with `q i ≤ 0` have zero
 coefficient and are omitted before forming the quotients. -/

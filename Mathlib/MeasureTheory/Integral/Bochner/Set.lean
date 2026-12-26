@@ -1,43 +1,24 @@
 /-
 Copyright (c) 2020 Zhouhang Zhou. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Zhouhang Zhou, Yury Kudryashov
+Authors: Zhouhang Zhou, Yury Kudryashov, Yi-Jing Tseng
 -/
 module
 
-public import Mathlib.Combinatorics.Enumerative.InclusionExclusion
+public import Mathlib.MeasureTheory.Integral.Bochner.Restriction
 public import Mathlib.MeasureTheory.Function.LocallyIntegrable
 public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
+public import Mathlib.MeasureTheory.Integral.Bochner.Continuity
 public import Mathlib.Topology.ContinuousMap.Compact
 public import Mathlib.Topology.MetricSpace.ThickenedIndicator
 
 /-!
 # Set integral
 
-In this file we prove some properties of `∫ x in s, f x ∂μ`. Recall that this notation
-is defined as `∫ x, f x ∂(μ.restrict s)`. In `integral_indicator` we prove that for a measurable
-function `f` and a measurable set `s` this definition coincides with another natural definition:
-`∫ x, indicator s f x ∂μ = ∫ x in s, f x ∂μ`, where `indicator s f x` is equal to `f x` for `x ∈ s`
-and is zero otherwise.
-
-Since `∫ x in s, f x ∂μ` is a notation, one can rewrite or apply any theorem about `∫ x, f x ∂μ`
-directly. In this file we prove some theorems about dependence of `∫ x in s, f x ∂μ` on `s`, e.g.
-`setIntegral_union`, `setIntegral_empty`, `setIntegral_univ`.
-
-We use the property `IntegrableOn f s μ := Integrable f (μ.restrict s)`, defined in
-`MeasureTheory.IntegrableOn`. We also defined in that same file a predicate
-`IntegrableAtFilter (f : X → E) (l : Filter X) (μ : Measure X)` saying that `f` is integrable at
-some set `s ∈ l`.
-
-## Notation
-
-We provide the following notations for expressing the integral of a function on a set :
-* `∫ x in s, f x ∂μ` is `MeasureTheory.integral (μ.restrict s) f`
-* `∫ x in s, f x` is `∫ x in s, f x ∂volume`
-
-Note that the set notations are defined in the file
-`Mathlib/MeasureTheory/Integral/Bochner/Basic.lean`,
-but we reference them here because all theorems about set integrals are in this file.
+The finite restriction identities and indicator equivalence are in
+`Mathlib.MeasureTheory.Integral.Bochner.Restriction`. This file treats countable unions,
+monotone convergence, change of variables, order and continuity on the domains where the
+corresponding target-valued integrals exist.
 -/
 
 @[expose] public section
@@ -57,627 +38,487 @@ section NormedAddCommGroup
 
 variable [NormedAddCommGroup E] [NormedSpace ℝ E]
   {f g : X → E} {s t : Set X} {μ : Measure X}
+  {v : E}
 
-theorem setIntegral_congr_ae₀ (hs : NullMeasurableSet s μ) (h : ∀ᵐ x ∂μ, x ∈ s → f x = g x) :
-    ∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ :=
-  integral_congr_ae ((ae_restrict_iff'₀ hs).2 h)
-
-theorem setIntegral_congr_ae (hs : MeasurableSet s) (h : ∀ᵐ x ∂μ, x ∈ s → f x = g x) :
-    ∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ :=
-  integral_congr_ae ((ae_restrict_iff' hs).2 h)
-
-theorem setIntegral_congr_fun₀ (hs : NullMeasurableSet s μ) (h : EqOn f g s) :
-    ∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ :=
-  setIntegral_congr_ae₀ hs <| Eventually.of_forall h
-
-theorem setIntegral_congr_fun (hs : MeasurableSet s) (h : EqOn f g s) :
-    ∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ :=
-  setIntegral_congr_ae hs <| Eventually.of_forall h
-
-theorem setIntegral_congr_set (hst : s =ᵐ[μ] t) : ∫ x in s, f x ∂μ = ∫ x in t, f x ∂μ := by
-  rw [Measure.restrict_congr_set hst]
-
-theorem setIntegral_union₀ (hst : AEDisjoint μ s t) (ht : NullMeasurableSet t μ)
-    (hfs : IntegrableOn f s μ) (hft : IntegrableOn f t μ) :
-    ∫ x in s ∪ t, f x ∂μ = ∫ x in s, f x ∂μ + ∫ x in t, f x ∂μ := by
-  simp only [Measure.restrict_union₀ hst ht, integral_add_measure hfs hft]
-
-@[deprecated (since := "2026-03-04")] alias integral_union_ae := setIntegral_union₀
-
-theorem setIntegral_union (hst : Disjoint s t) (ht : MeasurableSet t) (hfs : IntegrableOn f s μ)
-    (hft : IntegrableOn f t μ) : ∫ x in s ∪ t, f x ∂μ = ∫ x in s, f x ∂μ + ∫ x in t, f x ∂μ :=
-  setIntegral_union₀ hst.aedisjoint ht.nullMeasurableSet hfs hft
-
-theorem setIntegral_sdiff₀ (ht : NullMeasurableSet t μ) (hfs : IntegrableOn f s μ) (hts : t ⊆ s) :
-    ∫ x in s \ t, f x ∂μ = ∫ x in s, f x ∂μ - ∫ x in t, f x ∂μ := by
-  rw [eq_sub_iff_add_eq, ← setIntegral_union₀, sdiff_union_of_subset hts]
-  exacts [disjoint_sdiff_self_left.aedisjoint, ht, hfs.mono_set sdiff_subset, hfs.mono_set hts]
-
-@[deprecated (since := "2026-06-03")] alias setIntegral_diff₀ := setIntegral_sdiff₀
-
-theorem setIntegral_sdiff (ht : MeasurableSet t) (hfs : IntegrableOn f s μ) (hts : t ⊆ s) :
-    ∫ x in s \ t, f x ∂μ = ∫ x in s, f x ∂μ - ∫ x in t, f x ∂μ :=
-  setIntegral_sdiff₀ ht.nullMeasurableSet hfs hts
-
-@[deprecated (since := "2026-06-03")] alias setIntegral_diff := setIntegral_sdiff
-
-@[deprecated (since := "2026-03-04")] alias integral_diff := setIntegral_sdiff
-
-theorem integral_inter_add_sdiff₀ (ht : NullMeasurableSet t μ) (hfs : IntegrableOn f s μ) :
-    ∫ x in s ∩ t, f x ∂μ + ∫ x in s \ t, f x ∂μ = ∫ x in s, f x ∂μ := by
-  rw [← Measure.restrict_inter_add_sdiff₀ s ht, integral_add_measure]
-  · exact Integrable.mono_measure hfs (Measure.restrict_mono inter_subset_left le_rfl)
-  · exact Integrable.mono_measure hfs (Measure.restrict_mono sdiff_subset le_rfl)
-
-@[deprecated (since := "2026-06-03")] alias integral_inter_add_diff₀ := integral_inter_add_sdiff₀
-
-theorem integral_inter_add_sdiff (ht : MeasurableSet t) (hfs : IntegrableOn f s μ) :
-    ∫ x in s ∩ t, f x ∂μ + ∫ x in s \ t, f x ∂μ = ∫ x in s, f x ∂μ :=
-  integral_inter_add_sdiff₀ ht.nullMeasurableSet hfs
-
-@[deprecated (since := "2026-06-03")] alias integral_inter_add_diff := integral_inter_add_sdiff
-
-theorem integral_biUnion_finset {ι : Type*} (t : Finset ι) {s : ι → Set X}
-    (hs : ∀ i ∈ t, MeasurableSet (s i)) (h's : Set.Pairwise (↑t) (Disjoint on s))
-    (hf : ∀ i ∈ t, IntegrableOn f (s i) μ) :
-    ∫ x in ⋃ i ∈ t, s i, f x ∂μ = ∑ i ∈ t, ∫ x in s i, f x ∂μ := by
-  classical
-  induction t using Finset.induction_on with
-  | empty => simp
-  | insert _ _ hat IH =>
-    simp only [Finset.coe_insert, Finset.forall_mem_insert, Set.pairwise_insert,
-      Finset.set_biUnion_insert] at hs hf h's ⊢
-    rw [setIntegral_union _ _ hf.1 (integrableOn_finset_iUnion.2 hf.2)]
-    · rw [Finset.sum_insert hat, IH hs.2 h's.1 hf.2]
-    · simp only [disjoint_iUnion_right]
-      exact fun i hi => (h's.2 i hi (ne_of_mem_of_not_mem hi hat).symm).1
-    · exact Finset.measurableSet_biUnion _ hs.2
-
-theorem integral_iUnion_fintype {ι : Type*} [Fintype ι] {s : ι → Set X}
-    (hs : ∀ i, MeasurableSet (s i)) (h's : Pairwise (Disjoint on s))
-    (hf : ∀ i, IntegrableOn f (s i) μ) : ∫ x in ⋃ i, s i, f x ∂μ = ∑ i, ∫ x in s i, f x ∂μ := by
-  convert! integral_biUnion_finset Finset.univ (fun i _ => hs i) _ fun i _ => hf i
-  · simp
-  · simp [pairwise_univ, h's]
-
-theorem setIntegral_empty : ∫ x in ∅, f x ∂μ = 0 := by
-  rw [Measure.restrict_empty, integral_zero_measure]
-
-theorem setIntegral_univ : ∫ x in univ, f x ∂μ = ∫ x, f x ∂μ := by rw [Measure.restrict_univ]
-
-lemma integral_eq_setIntegral (hs : ∀ᵐ x ∂μ, x ∈ s) (f : X → E) :
-    ∫ x, f x ∂μ = ∫ x in s, f x ∂μ := by
-  rw [← setIntegral_univ, ← setIntegral_congr_set]; rwa [ae_eq_univ]
-
-theorem integral_add_compl₀ (hs : NullMeasurableSet s μ) (hfi : Integrable f μ) :
-    ∫ x in s, f x ∂μ + ∫ x in sᶜ, f x ∂μ = ∫ x, f x ∂μ := by
-  have := setIntegral_union₀ disjoint_compl_right.aedisjoint
-    hs.compl hfi.integrableOn hfi.integrableOn
-  rw [← this, union_compl_self, setIntegral_univ]
-
-theorem integral_add_compl (hs : MeasurableSet s) (hfi : Integrable f μ) :
-    ∫ x in s, f x ∂μ + ∫ x in sᶜ, f x ∂μ = ∫ x, f x ∂μ :=
-  integral_add_compl₀ hs.nullMeasurableSet hfi
-
-theorem setIntegral_compl₀ (hs : NullMeasurableSet s μ) (hfi : Integrable f μ) :
-    ∫ x in sᶜ, f x ∂μ = ∫ x, f x ∂μ - ∫ x in s, f x ∂μ := by
-  rw [← integral_add_compl₀ (μ := μ) hs hfi, add_sub_cancel_left]
-
-theorem setIntegral_compl (hs : MeasurableSet s) (hfi : Integrable f μ) :
-    ∫ x in sᶜ, f x ∂μ = ∫ x, f x ∂μ - ∫ x in s, f x ∂μ :=
-  setIntegral_compl₀ hs.nullMeasurableSet hfi
-
-/-- For a function `f` and a measurable set `s`, the integral of `indicator s f`
-over the whole space is equal to `∫ x in s, f x ∂μ` defined as `∫ x, f x ∂(μ.restrict s)`. -/
-theorem integral_indicator (hs : MeasurableSet s) :
-    ∫ x, indicator s f x ∂μ = ∫ x in s, f x ∂μ := by
-  by_cases hfi : IntegrableOn f s μ; swap
-  · rw [integral_undef hfi, integral_undef]
-    rwa [integrable_indicator_iff hs]
-  calc
-    ∫ x, indicator s f x ∂μ = ∫ x in s, indicator s f x ∂μ + ∫ x in sᶜ, indicator s f x ∂μ :=
-      (integral_add_compl hs (hfi.integrable_indicator hs)).symm
-    _ = ∫ x in s, f x ∂μ + ∫ x in sᶜ, 0 ∂μ :=
-      (congr_arg₂ (· + ·) (integral_congr_ae (indicator_ae_eq_restrict hs))
-        (integral_congr_ae (indicator_ae_eq_restrict_compl hs)))
-    _ = ∫ x in s, f x ∂μ := by simp
-
-theorem integral_indicator₀ (hs : NullMeasurableSet s μ) :
-    ∫ x, indicator s f x ∂μ = ∫ x in s, f x ∂μ := by
-  rw [← integral_congr_ae (indicator_ae_eq_of_ae_eq_set hs.toMeasurable_ae_eq),
-    integral_indicator (measurableSet_toMeasurable _ _),
-    Measure.restrict_congr_set hs.toMeasurable_ae_eq]
-
-lemma integral_integral_indicator {mY : SigmaAlgebra Y} {ν : Measure Y} (f : X → Y → E)
-    {s : Set X} (hs : MeasurableSet s) :
-    ∫ x, ∫ y, s.indicator (f · y) x ∂ν ∂μ = ∫ x in s, ∫ y, f x y ∂ν ∂μ := by
-  simp_rw [← integral_indicator hs, integral_indicator₂]
-
-theorem setIntegral_indicator (ht : MeasurableSet t) :
-    ∫ x in s, t.indicator f x ∂μ = ∫ x in s ∩ t, f x ∂μ := by
-  rw [integral_indicator ht, Measure.restrict_restrict ht, Set.inter_comm]
-
-/-- **Inclusion-exclusion principle** for the integral of a function over a union.
-
-The integral of a function `f` over the union of the `s i` over `i ∈ t` is the alternating sum of
-the integrals of `f` over the intersections of the `s i`. -/
-theorem integral_biUnion_eq_sum_powerset {ι : Type*} {t : Finset ι} {s : ι → Set X}
-    (hs : ∀ i ∈ t, MeasurableSet (s i)) (hf : ∀ i ∈ t, IntegrableOn f (s i) μ) :
-    ∫ x in ⋃ i ∈ t, s i, f x ∂μ = ∑ u ∈ t.powerset with u.Nonempty,
-      (-1 : ℝ) ^ (#u + 1) • ∫ x in ⋂ i ∈ u, s i, f x ∂μ := by
-  simp_rw [← integral_smul, ← integral_indicator (Finset.measurableSet_biUnion _ hs)]
-  have A (u) (hu : u ∈ t.powerset.filter (·.Nonempty)) : MeasurableSet (⋂ i ∈ u, s i) := by
-    refine u.measurableSet_biInter fun i hi ↦ hs i ?_
-    grind
-  have : ∑ x ∈ t.powerset with x.Nonempty, ∫ (a : X) in ⋂ i ∈ x, s i, (-1 : ℝ) ^ (#x + 1) • f a ∂μ
-      = ∑ x ∈ t.powerset with x.Nonempty, ∫ a, indicator (⋂ i ∈ x, s i)
-        (fun a ↦ (-1 : ℝ) ^ (#x + 1) • f a) a ∂μ := by
-    apply Finset.sum_congr rfl (fun x hx ↦ ?_)
-    rw [← integral_indicator (A x hx)]
-  rw [this, ← integral_finsetSum]; swap
-  · intro u hu
-    rw [integrable_indicator_iff (A u hu)]
-    apply Integrable.smul
-    simp only [Finset.mem_filter, Finset.mem_powerset] at hu
-    rcases hu.2 with ⟨i, hi⟩
-    exact (hf i (hu.1 hi)).mono (biInter_subset_of_mem hi) le_rfl
-  congr with x
-  convert! Finset.indicator_biUnion_eq_sum_powerset t s f x with u hu
-  rw [indicator_smul_apply]
-  norm_cast
-
-theorem ofReal_setIntegral_one_of_measure_ne_top {X : Type*} {m : SigmaAlgebra X}
-    {μ : Measure X} {s : Set X} (hs : μ s ≠ ∞ := by finiteness) :
-    ENNReal.ofReal (∫ _ in s, (1 : ℝ) ∂μ) = μ s :=
-  calc
-    ENNReal.ofReal (∫ _ in s, (1 : ℝ) ∂μ) = ENNReal.ofReal (∫ _ in s, ‖(1 : ℝ)‖ ∂μ) := by
-      simp only [norm_one]
-    _ = ∫⁻ _ in s, 1 ∂μ := by simp [measureReal_def, hs]
-    _ = μ s := setLIntegral_one _
-
-theorem ofReal_setIntegral_one {X : Type*} {_ : SigmaAlgebra X} (μ : Measure X)
-    [IsFiniteMeasure μ] (s : Set X) : ENNReal.ofReal (∫ _ in s, (1 : ℝ) ∂μ) = μ s :=
-  ofReal_setIntegral_one_of_measure_ne_top
-
-theorem setIntegral_one_eq_measureReal {X : Type*} {m : SigmaAlgebra X}
-    {μ : Measure X} {s : Set X} :
-    ∫ _ in s, (1 : ℝ) ∂μ = μ.real s := by simp
-
-/-- **Inclusion-exclusion principle** for the measure of a union of sets of finite measure.
-
-The measure of the union of the `s i` over `i ∈ t` is the alternating sum of the measures of the
-intersections of the `s i`. -/
-theorem measureReal_biUnion_eq_sum_powerset {ι : Type*} {t : Finset ι} {s : ι → Set X}
-    (hs : ∀ i ∈ t, MeasurableSet (s i)) (hf : ∀ i ∈ t, μ (s i) ≠ ∞ := by finiteness) :
-    μ.real (⋃ i ∈ t, s i) = ∑ u ∈ t.powerset with u.Nonempty,
-      (-1 : ℝ) ^ (#u + 1) * μ.real (⋂ i ∈ u, s i) := by
-  simp_rw [← setIntegral_one_eq_measureReal]
-  apply integral_biUnion_eq_sum_powerset hs
-  intro i hi
-  simpa using (hf i hi).lt_top
-
-theorem integral_piecewise [DecidablePred (· ∈ s)] (hs : MeasurableSet s) (hf : IntegrableOn f s μ)
-    (hg : IntegrableOn g sᶜ μ) :
-    ∫ x, s.piecewise f g x ∂μ = ∫ x in s, f x ∂μ + ∫ x in sᶜ, g x ∂μ := by
-  rw [← Set.indicator_add_compl_eq_piecewise,
-    integral_add' (hf.integrable_indicator hs) (hg.integrable_indicator hs.compl),
-    integral_indicator hs, integral_indicator hs.compl]
-
-theorem tendsto_setIntegral_of_monotone₀
-    {ι : Type*} [Preorder ι] [(atTop : Filter ι).IsCountablyGenerated]
-    {s : ι → Set X} (hsm : ∀ i, NullMeasurableSet (s i) μ) (h_mono : Monotone s)
-    (hfi : IntegrableOn f (⋃ n, s n) μ) :
-    Tendsto (fun i => ∫ x in s i, f x ∂μ) atTop (𝓝 (∫ x in ⋃ n, s n, f x ∂μ)) := by
+/-- Increasing events give convergence of the specified integrals. A target value
+is required on the union and eventually on the approximating events. -/
+theorem tendsto_setIntegral_of_monotone₀ {ι : Type*} [Preorder ι]
+    [(atTop : Filter ι).IsCountablyGenerated] {s : ι → Set X} {z : ι → E}
+    (hm : ∀ i, NullMeasurableSet (s i) μ) (hmono : Monotone s)
+    (h : HasBochnerIntegral f v (μ.restrict (⋃ i, s i)))
+    (hi : ∀ᶠ i in atTop, HasBochnerIntegral f (z i) (μ.restrict (s i))) :
+    Tendsto z atTop (𝓝 v) := by
   refine .of_neBot_imp fun hne ↦ ?_
   have := (atTop_neBot_iff.mp hne).2
-  have hfi' : ∫⁻ x in ⋃ n, s n, ‖f x‖₊ ∂μ < ∞ := hfi.2
-  set S := ⋃ i, s i
-  have hSm : NullMeasurableSet S μ := MeasurableSet.iUnion_of_monotone h_mono hsm
-  have hsub {i} : s i ⊆ S := subset_iUnion s i
-  rw [← withDensity_apply₀ _ hSm] at hfi'
-  set ν := μ.withDensity (‖f ·‖ₑ) with hν
-  refine Metric.nhds_basis_closedBall.tendsto_right_iff.2 fun ε ε0 => ?_
-  lift ε to ℝ≥0 using ε0.le
-  have : ∀ᶠ i in atTop, ν (s i) ∈ Icc (ENNReal.monus (ν S) ε) (ν S + ε) :=
-    tendsto_measure_iUnion_atTop h_mono (ENNReal.Icc_mem_nhds hfi'.ne (ENNReal.coe_pos.2 ε0).ne')
-  filter_upwards [this] with i hi
-  rw [mem_closedBall_iff_norm', ← setIntegral_sdiff₀ (hsm i) hfi hsub, ← coe_nnnorm,
-    NNReal.coe_le_coe, ← ENNReal.coe_le_coe]
-  refine (enorm_integral_le_lintegral_enorm _).trans ?_
-  have hsm' : NullMeasurableSet (s i) ν := (hsm i).mono_ac (withDensity_absolutelyContinuous ..)
-  rw [← withDensity_apply₀ _ (hSm.diff (hsm _)), ← hν, measure_sdiff hsub hsm']
-  · exact ENNReal.monus_le_iff.2 <| (ENNReal.monus_le_iff.1 hi.1).trans_eq (add_comm _ _)
-  · exact (hi.2.trans_lt <| ENNReal.add_lt_top.2 ⟨hfi', ENNReal.coe_lt_top⟩).ne
+  have hS : NullMeasurableSet (⋃ i, s i) μ := MeasurableSet.iUnion_of_monotone hmono hm
+  have hU := (hasBochnerIntegral_indicator_iff₀ hS).mpr h
+  refine hU.tendsto_of_dominated_convergence
+    (F := fun i ↦ (s i).indicator f) ?_ hU.integrable.norm ?_ ?_
+  · exact hi.mono fun i h ↦ (hasBochnerIntegral_indicator_iff₀ (hm i)).mpr h
+  · refine .of_forall fun i ↦ ae_of_all _ fun x ↦ ?_
+    by_cases hx : x ∈ s i
+    · rw [indicator_of_mem hx, indicator_of_mem (mem_iUnion.mpr ⟨i, hx⟩)]
+    · simp [hx]
+  · refine ae_of_all _ fun x ↦ tendsto_const_nhds.congr' ?_
+    by_cases hx : x ∈ ⋃ i, s i
+    · obtain ⟨i, hxi⟩ := mem_iUnion.mp hx
+      filter_upwards [eventually_ge_atTop i] with j hj
+      rw [indicator_of_mem hx, indicator_of_mem (hmono hj hxi)]
+    · exact .of_forall fun i ↦ by
+        have hi : x ∉ s i := fun h ↦ hx (mem_iUnion.mpr ⟨i, h⟩)
+        simp [hx, hi]
 
-theorem tendsto_setIntegral_of_monotone
-    {ι : Type*} [Preorder ι] [(atTop : Filter ι).IsCountablyGenerated]
-    {s : ι → Set X} (hsm : ∀ i, MeasurableSet (s i)) (h_mono : Monotone s)
-    (hfi : IntegrableOn f (⋃ n, s n) μ) :
-    Tendsto (fun i => ∫ x in s i, f x ∂μ) atTop (𝓝 (∫ x in ⋃ n, s n, f x ∂μ)) :=
-  tendsto_setIntegral_of_monotone₀ (hsm · |>.nullMeasurableSet) h_mono hfi
+theorem tendsto_setIntegral_of_monotone {ι : Type*} [Preorder ι]
+    [(atTop : Filter ι).IsCountablyGenerated] {s : ι → Set X} {z : ι → E}
+    (hm : ∀ i, MeasurableSet (s i)) (hmono : Monotone s)
+    (h : HasBochnerIntegral f v (μ.restrict (⋃ i, s i)))
+    (hi : ∀ᶠ i in atTop, HasBochnerIntegral f (z i) (μ.restrict (s i))) :
+    Tendsto z atTop (𝓝 v) :=
+  tendsto_setIntegral_of_monotone₀ (fun i ↦ (hm i).nullMeasurableSet) hmono h hi
 
-theorem tendsto_setIntegral_of_antitone
-    {ι : Type*} [Preorder ι] [(atTop : Filter ι).IsCountablyGenerated]
-    {s : ι → Set X} (hsm : ∀ i, MeasurableSet (s i)) (h_anti : Antitone s)
-    (hfi : ∃ i, IntegrableOn f (s i) μ) :
-    Tendsto (fun i ↦ ∫ x in s i, f x ∂μ) atTop (𝓝 (∫ x in ⋂ n, s n, f x ∂μ)) := by
+theorem tendsto_setIntegral_of_antitone {ι : Type*} [Preorder ι]
+    [(atTop : Filter ι).IsCountablyGenerated] {s : ι → Set X} {z : ι → E}
+    (hm : ∀ i, MeasurableSet (s i)) (ha : Antitone s)
+    (h : HasBochnerIntegral f v (μ.restrict (⋂ i, s i)))
+    (hi : ∀ᶠ i in atTop, HasBochnerIntegral f (z i) (μ.restrict (s i))) :
+    Tendsto z atTop (𝓝 v) := by
   refine .of_neBot_imp fun hne ↦ ?_
   have := (atTop_neBot_iff.mp hne).2
-  rcases hfi with ⟨i₀, hi₀⟩
-  suffices Tendsto (∫ x in s i₀, f x ∂μ - ∫ x in s i₀ \ s ·, f x ∂μ) atTop
-      (𝓝 (∫ x in s i₀, f x ∂μ - ∫ x in ⋃ i, s i₀ \ s i, f x ∂μ)) by
-    convert! this.congr' <| (eventually_ge_atTop i₀).mono fun i hi ↦ ?_
-    · rw [← sdiff_iInter, setIntegral_sdiff _ hi₀ (iInter_subset _ _), sub_sub_cancel]
-      exact .iInter_of_antitone h_anti hsm
-    · rw [setIntegral_sdiff (hsm i) hi₀ (h_anti hi), sub_sub_cancel]
-  apply tendsto_const_nhds.sub
-  refine tendsto_setIntegral_of_monotone (by measurability) ?_ ?_
-  · exact fun i j h ↦ sdiff_subset_sdiff_right (h_anti h)
-  · rw [← sdiff_iInter]
-    exact hi₀.mono_set sdiff_subset
+  obtain ⟨i, hii⟩ := hi.exists
+  have hI := h.indicator (MeasurableSet.iInter_of_antitone ha hm)
+  refine hI.tendsto_of_dominated_convergence
+    (F := fun i ↦ (s i).indicator f) ?_ (hii.indicator (hm i)).integrable.norm ?_ ?_
+  · exact hi.mono fun j h ↦ h.indicator (hm j)
+  · filter_upwards [eventually_ge_atTop i] with j hj
+    refine ae_of_all _ fun x ↦ ?_
+    by_cases hx : x ∈ s j
+    · rw [indicator_of_mem hx, indicator_of_mem (ha hj hx)]
+    · simp [hx]
+  · refine ae_of_all _ fun x ↦ tendsto_const_nhds.congr' ?_
+    by_cases hx : x ∈ ⋂ i, s i
+    · exact .of_forall fun j ↦ by simp [hx, mem_iInter.mp hx j]
+    · obtain ⟨k, hk⟩ := not_forall.mp (mt mem_iInter.mpr hx)
+      filter_upwards [eventually_ge_atTop k] with j hj
+      have hjx : x ∉ s j := fun h ↦ hk (ha hj h)
+      simp [hx, hjx]
 
-theorem hasSum_integral_iUnion_ae {ι : Type*} [Countable ι] {s : ι → Set X}
+variable {ι : Type*}
+
+theorem hasBochnerIntegral_iUnion_iff [Countable ι] {s : ι → Set X} {z : ι → E}
     (hm : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (AEDisjoint μ on s))
-    (hfi : IntegrableOn f (⋃ i, s i) μ) :
-    HasSum (fun n => ∫ x in s n, f x ∂μ) (∫ x in ⋃ n, s n, f x ∂μ) := by
-  simp only [IntegrableOn, Measure.restrict_iUnion_ae hd hm] at hfi ⊢
-  exact hasSum_integral_measure hfi
+    (hf : IntegrableOn f (⋃ i, s i) μ)
+    (hi : ∀ i, HasBochnerIntegral f (z i) (μ.restrict (s i))) :
+    HasBochnerIntegral f v (μ.restrict (⋃ i, s i)) ↔ HasSum z v := by
+  rw [IntegrableOn, Measure.restrict_iUnion_ae hd hm] at hf
+  rw [Measure.restrict_iUnion_ae hd hm]
+  exact hf.hasBochnerIntegral_sum_iff hi
 
-theorem hasSum_integral_iUnion {ι : Type*} [Countable ι] {s : ι → Set X}
+theorem hasSum_integral_iUnion_ae [Countable ι] {s : ι → Set X}
+    (hm : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (AEDisjoint μ on s))
+    (h : BochnerIntegralExists f (μ.restrict (⋃ i, s i)))
+    (hi : ∀ i, BochnerIntegralExists f (μ.restrict (s i))) :
+    HasSum (fun i ↦ integral (μ.restrict (s i)) f (hi i)) (integral _ f h) :=
+  (hasBochnerIntegral_iUnion_iff hm hd h.integrable
+    (fun i ↦ hasBochnerIntegral_integral (hi i))).mp (hasBochnerIntegral_integral h)
+
+theorem hasSum_integral_iUnion [Countable ι] {s : ι → Set X}
     (hm : ∀ i, MeasurableSet (s i)) (hd : Pairwise (Disjoint on s))
-    (hfi : IntegrableOn f (⋃ i, s i) μ) :
-    HasSum (fun n => ∫ x in s n, f x ∂μ) (∫ x in ⋃ n, s n, f x ∂μ) :=
-  hasSum_integral_iUnion_ae (fun i => (hm i).nullMeasurableSet) (hd.mono fun _ _ h => h.aedisjoint)
-    hfi
+    (h : BochnerIntegralExists f (μ.restrict (⋃ i, s i)))
+    (hi : ∀ i, BochnerIntegralExists f (μ.restrict (s i))) :
+    HasSum (fun i ↦ integral (μ.restrict (s i)) f (hi i)) (integral _ f h) :=
+  hasSum_integral_iUnion_ae (fun i ↦ (hm i).nullMeasurableSet)
+    (hd.mono fun _ _ a ↦ a.aedisjoint) h hi
 
-theorem summable_integral_iUnion_ae [CompleteSpace E] {ι : Type*} [Countable ι]
-    {s : ι → Set X} (hm : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (AEDisjoint μ on s))
-    (hfi : IntegrableOn f (⋃ i, s i) μ) :
-    Summable fun i ↦ ∫ x in s i, f x ∂μ := by
-  rw [IntegrableOn, Measure.restrict_iUnion_ae hd hm] at hfi
-  exact summable_integral_measure hfi
-
-theorem integral_iUnion [CompleteSpace E] {ι : Type*} [Countable ι]
-    {s : ι → Set X} (hm : ∀ i, MeasurableSet (s i))
-    (hd : Pairwise (Disjoint on s)) (hfi : IntegrableOn f (⋃ i, s i) μ) :
-    ∫ x in ⋃ n, s n, f x ∂μ =
-      tsum _ _ (summable_integral_iUnion_ae (fun i ↦ (hm i).nullMeasurableSet)
-        (hd.mono fun _ _ h ↦ h.aedisjoint) hfi).hasUniqueSum :=
-  (HasSum.tsum_eq (hasSum_integral_iUnion hm hd hfi)).symm
-
-theorem integral_iUnion_ae [CompleteSpace E] {ι : Type*} [Countable ι]
-    {s : ι → Set X}
+theorem summable_integral_iUnion_ae [Countable ι] {s : ι → Set X}
     (hm : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (AEDisjoint μ on s))
-    (hfi : IntegrableOn f (⋃ i, s i) μ) : ∫ x in ⋃ n, s n, f x ∂μ =
-      tsum _ _ (summable_integral_iUnion_ae hm hd hfi).hasUniqueSum :=
-  (HasSum.tsum_eq (hasSum_integral_iUnion_ae hm hd hfi)).symm
+    (h : BochnerIntegralExists f (μ.restrict (⋃ i, s i)))
+    (hi : ∀ i, BochnerIntegralExists f (μ.restrict (s i))) :
+    Summable (fun i ↦ integral (μ.restrict (s i)) f (hi i)) :=
+  (hasSum_integral_iUnion_ae hm hd h hi).summable
 
-theorem setIntegral_eq_zero_of_ae_eq_zero (ht_eq : ∀ᵐ x ∂μ, x ∈ t → f x = 0) :
-    ∫ x in t, f x ∂μ = 0 := by
-  by_cases hf : AEStronglyMeasurable f (μ.restrict t); swap
-  · rw [integral_undef]
-    contrapose hf
-    exact hf.1
-  have : ∫ x in t, hf.mk f x ∂μ = 0 := by
-    refine integral_eq_zero_of_ae ?_
-    rw [EventuallyEq,
-      ae_restrict_iff (hf.stronglyMeasurable_mk.measurableSet_eq_fun stronglyMeasurable_zero)]
-    filter_upwards [ae_imp_of_ae_restrict hf.ae_eq_mk, ht_eq] with x hx h'x h''x
-    rw [← hx h''x]
-    exact h'x h''x
-  rw [← this]
-  exact integral_congr_ae hf.ae_eq_mk
+theorem integral_iUnion [Countable ι] {s : ι → Set X}
+    (hm : ∀ i, MeasurableSet (s i)) (hd : Pairwise (Disjoint on s))
+    (h : BochnerIntegralExists f (μ.restrict (⋃ i, s i)))
+    (hi : ∀ i, BochnerIntegralExists f (μ.restrict (s i))) :
+    integral _ f h = tsum _ _ (hasSum_integral_iUnion hm hd h hi).hasUniqueSum :=
+  (hasSum_integral_iUnion hm hd h hi).tsum_eq.symm
 
-theorem setIntegral_eq_zero_of_forall_eq_zero (ht_eq : ∀ x ∈ t, f x = 0) :
-    ∫ x in t, f x ∂μ = 0 :=
-  setIntegral_eq_zero_of_ae_eq_zero (Eventually.of_forall ht_eq)
+theorem integral_iUnion_ae [Countable ι] {s : ι → Set X}
+    (hm : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (AEDisjoint μ on s))
+    (h : BochnerIntegralExists f (μ.restrict (⋃ i, s i)))
+    (hi : ∀ i, BochnerIntegralExists f (μ.restrict (s i))) :
+    integral _ f h = tsum _ _ (hasSum_integral_iUnion_ae hm hd h hi).hasUniqueSum :=
+  (hasSum_integral_iUnion_ae hm hd h hi).tsum_eq.symm
 
-theorem frequently_ae_ne_zero_of_setIntegral_ne_zero (hU : ∫ x in t, f x ∂μ ≠ 0) :
+/-- When the restricting set is arbitrary, a pointwise assertion on it need not hold
+almost everywhere for the restricted measure without measurability of the predicate. -/
+theorem hasBochnerIntegral_zero_restrict_of_ae (ht_eq : ∀ᵐ x ∂μ, x ∈ t → f x = 0)
+    (hf : AEStronglyMeasurable f (μ.restrict t)) : HasBochnerIntegral f 0 (μ.restrict t) := by
+  refine HasBochnerIntegral.zero.congr ?_
+  rw [EventuallyEq, ae_restrict_iff₀ (aestronglyMeasurable_zero.nullMeasurableSet_eq_fun hf)]
+  filter_upwards [ht_eq] with x hx hxt using (hx hxt).symm
+
+theorem setIntegral_eq_zero_of_ae_eq_zero (ht_eq : ∀ᵐ x ∂μ, x ∈ t → f x = 0)
+    (hf : BochnerIntegralExists f (μ.restrict t) := by bochner_integral_exists) :
+    integral (μ.restrict t) f hf = 0 :=
+  (hasBochnerIntegral_zero_restrict_of_ae ht_eq hf.integrable.aestronglyMeasurable).integral_eq
+
+theorem setIntegral_eq_zero_of_forall_eq_zero (ht_eq : ∀ x ∈ t, f x = 0)
+    (hf : BochnerIntegralExists f (μ.restrict t) := by bochner_integral_exists) :
+    integral (μ.restrict t) f hf = 0 :=
+  setIntegral_eq_zero_of_ae_eq_zero (Eventually.of_forall ht_eq) hf
+
+theorem frequently_ae_ne_zero_of_setIntegral_ne_zero {hf : BochnerIntegralExists f (μ.restrict t)}
+    (hU : integral (μ.restrict t) f hf ≠ 0) :
     ∃ᶠ x in ae (μ.restrict t), f x ≠ 0 :=
   frequently_ae_ne_zero_of_integral_ne_zero hU
 
-theorem exists_ne_zero_of_setIntegral_ne_zero (hU : ∫ x in t, f x ∂μ ≠ 0) :
-    ∃ x, x ∈ t ∧ f x ≠ 0 := by
-  contrapose! hU; exact setIntegral_eq_zero_of_forall_eq_zero hU
+theorem exists_ne_zero_of_setIntegral_ne_zero {hf : BochnerIntegralExists f (μ.restrict t)}
+    (hU : integral (μ.restrict t) f hf ≠ 0) : ∃ x, x ∈ t ∧ f x ≠ 0 := by
+  contrapose! hU
+  exact setIntegral_eq_zero_of_forall_eq_zero hU hf
 
-theorem integral_union_eq_left_of_ae_aux (ht_eq : ∀ᵐ x ∂μ.restrict t, f x = 0)
-    (haux : StronglyMeasurable f) (H : IntegrableOn f (s ∪ t) μ) :
-    ∫ x in s ∪ t, f x ∂μ = ∫ x in s, f x ∂μ := by
-  let k := f ⁻¹' {0}
-  have hk : MeasurableSet k := by borelize E; exact haux.measurable (measurableSet_singleton _)
-  have h's : IntegrableOn f s μ := H.mono subset_union_left le_rfl
-  have A : ∀ u : Set X, ∫ x in u ∩ k, f x ∂μ = 0 := fun u =>
-    setIntegral_eq_zero_of_forall_eq_zero fun x hx => hx.2
-  rw [← integral_inter_add_sdiff hk h's, ← integral_inter_add_sdiff hk H, A, A, zero_add, zero_add,
-    union_sdiff_distrib, union_comm]
-  apply setIntegral_congr_set
-  rw [union_ae_eq_right]
-  apply measure_mono_null sdiff_subset
-  rw [measure_eq_zero_iff_ae_notMem]
-  filter_upwards [ae_imp_of_ae_restrict ht_eq] with x hx h'x using h'x.2 (hx h'x.1)
+private theorem hasBochnerIntegral_restrict_iff_aux (hts : s ⊆ t)
+    (h't : ∀ᵐ x ∂μ, x ∈ t \ s → f x = 0) (hf : AEStronglyMeasurable f (μ.restrict t)) :
+    HasBochnerIntegral f v (μ.restrict t) ↔ HasBochnerIntegral f v (μ.restrict s) := by
+  let g := hf.mk f
+  have hm : StronglyMeasurable g := hf.stronglyMeasurable_mk
+  let k := g ⁻¹' {0}
+  have hk : MeasurableSet k := by borelize E; exact hm.measurable (measurableSet_singleton _)
+  have H (u : Set X) (hu : u ⊆ t) :
+      HasBochnerIntegral f v (μ.restrict u) ↔ HasBochnerIntegral g v (μ.restrict (u \ k)) := by
+    have he : f =ᵐ[μ.restrict u] g :=
+      ae_restrict_of_ae_restrict_of_subset hu hf.ae_eq_mk
+    have hz : HasBochnerIntegral g 0 (μ.restrict (u ∩ k)) :=
+      hasBochnerIntegral_zero_restrict_of_ae
+        (Eventually.of_forall fun _ h ↦ h.2) hm.aestronglyMeasurable
+    constructor
+    · intro h
+      have h' := h.congr he
+      rw [← Measure.restrict_inter_add_sdiff u hk] at h'
+      simpa only [sub_zero] using h'.right_of_add_measure hz
+    · intro h
+      have h' := hz.add_measure h
+      rw [Measure.restrict_inter_add_sdiff u hk, zero_add] at h'
+      exact h'.congr he.symm
+  rw [H t le_rfl, H s hts]
+  have he : t \ k =ᵐ[μ] s \ k := by
+    filter_upwards [h't, ae_imp_of_ae_restrict hf.ae_eq_mk] with x hx h'x
+    simp only [eq_iff_iff, and_congr_left_iff, Set.mem_sdiff]
+    intro hxk
+    refine ⟨fun hxt ↦ ?_, fun hxs ↦ hts hxs⟩
+    by_contra hxs
+    exact hxk ((h'x hxt).symm.trans (hx ⟨hxt, hxs⟩))
+  rw [Measure.restrict_congr_set he]
 
-theorem integral_union_eq_left_of_ae (ht_eq : ∀ᵐ x ∂μ.restrict t, f x = 0) :
-    ∫ x in s ∪ t, f x ∂μ = ∫ x in s, f x ∂μ := by
-  have ht : IntegrableOn f t μ := by apply integrableOn_zero.congr_fun_ae; symm; exact ht_eq
-  by_cases H : IntegrableOn f (s ∪ t) μ; swap
-  · rw [integral_undef H, integral_undef]; simpa [integrableOn_union, ht] using! H
-  let f' := H.1.mk f
-  calc
-    ∫ x : X in s ∪ t, f x ∂μ = ∫ x : X in s ∪ t, f' x ∂μ := integral_congr_ae H.1.ae_eq_mk
-    _ = ∫ x in s, f' x ∂μ := by
-      apply
-        integral_union_eq_left_of_ae_aux _ H.1.stronglyMeasurable_mk (H.congr_fun_ae H.1.ae_eq_mk)
-      filter_upwards [ht_eq,
-        ae_mono (Measure.restrict_mono subset_union_right le_rfl) H.1.ae_eq_mk] with x hx h'x
-      rw [← h'x, hx]
-    _ = ∫ x in s, f x ∂μ :=
-      integral_congr_ae
-        (ae_mono (Measure.restrict_mono subset_union_left le_rfl) H.1.ae_eq_mk.symm)
+theorem hasBochnerIntegral_union_iff_of_ae (ht_eq : ∀ᵐ x ∂μ.restrict t, f x = 0) :
+    HasBochnerIntegral f v (μ.restrict (s ∪ t)) ↔ HasBochnerIntegral f v (μ.restrict s) := by
+  have he : ∀ᵐ x ∂μ, x ∈ (s ∪ t) \ s → f x = 0 := by
+    filter_upwards [ae_imp_of_ae_restrict ht_eq] with x hx h
+    exact hx (h.1.resolve_left h.2)
+  refine ⟨fun h ↦ (hasBochnerIntegral_restrict_iff_aux subset_union_left he
+      h.integrable.aestronglyMeasurable).mp h, fun h ↦ ?_⟩
+  have ht : IntegrableOn f t μ :=
+    integrableOn_zero.congr_fun_ae (show f =ᵐ[μ.restrict t] 0 from ht_eq).symm
+  exact (hasBochnerIntegral_restrict_iff_aux subset_union_left he
+    (integrableOn_union.mpr ⟨h.integrable, ht⟩).aestronglyMeasurable).mpr h
 
-theorem integral_union_eq_left_of_forall₀ {f : X → E} (ht : NullMeasurableSet t μ)
-    (ht_eq : ∀ x ∈ t, f x = 0) : ∫ x in s ∪ t, f x ∂μ = ∫ x in s, f x ∂μ :=
-  integral_union_eq_left_of_ae ((ae_restrict_iff'₀ ht).2 (Eventually.of_forall ht_eq))
+theorem integral_union_eq_left_of_ae (ht_eq : ∀ᵐ x ∂μ.restrict t, f x = 0)
+    (hs : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral (μ.restrict (s ∪ t)) f
+      ((hasBochnerIntegral_union_iff_of_ae ht_eq).mpr hs.choose_spec).bochnerIntegralExists =
+      integral (μ.restrict s) f hs :=
+  ((hasBochnerIntegral_union_iff_of_ae ht_eq).mpr (hasBochnerIntegral_integral hs)).integral_eq
 
-theorem integral_union_eq_left_of_forall {f : X → E} (ht : MeasurableSet t)
-    (ht_eq : ∀ x ∈ t, f x = 0) : ∫ x in s ∪ t, f x ∂μ = ∫ x in s, f x ∂μ :=
-  integral_union_eq_left_of_forall₀ ht.nullMeasurableSet ht_eq
+theorem integral_union_eq_left_of_forall₀ (ht : NullMeasurableSet t μ)
+    (h : ∀ x ∈ t, f x = 0)
+    (hf : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral (μ.restrict (s ∪ t)) f
+      ((hasBochnerIntegral_union_iff_of_ae ((ae_restrict_iff'₀ ht).2 (.of_forall h))).mpr
+        hf.choose_spec).bochnerIntegralExists = integral _ f hf :=
+  integral_union_eq_left_of_ae ((ae_restrict_iff'₀ ht).2 (.of_forall h)) hf
 
-theorem setIntegral_eq_of_subset_of_ae_sdiff_eq_zero_aux (hts : s ⊆ t)
-    (h't : ∀ᵐ x ∂μ, x ∈ t \ s → f x = 0) (haux : StronglyMeasurable f)
-    (h'aux : IntegrableOn f t μ) : ∫ x in t, f x ∂μ = ∫ x in s, f x ∂μ := by
-  let k := f ⁻¹' {0}
-  have hk : MeasurableSet k := by borelize E; exact haux.measurable (measurableSet_singleton _)
-  calc
-    ∫ x in t, f x ∂μ = ∫ x in t ∩ k, f x ∂μ + ∫ x in t \ k, f x ∂μ := by
-      rw [integral_inter_add_sdiff hk h'aux]
-    _ = ∫ x in t \ k, f x ∂μ := by
-      rw [setIntegral_eq_zero_of_forall_eq_zero fun x hx => ?_, zero_add]; exact hx.2
-    _ = ∫ x in s \ k, f x ∂μ := by
-      apply setIntegral_congr_set
-      filter_upwards [h't] with x hx
-      simp only [eq_iff_iff, and_congr_left_iff, Set.mem_sdiff]
-      intro h'x
-      by_cases xs : x ∈ s
-      · simp only [xs, hts xs]
-      · simp only [xs, iff_false]
-        intro xt
-        exact h'x (hx ⟨xt, xs⟩)
-    _ = ∫ x in s ∩ k, f x ∂μ + ∫ x in s \ k, f x ∂μ := by
-      have : ∀ x ∈ s ∩ k, f x = 0 := fun x hx => hx.2
-      rw [setIntegral_eq_zero_of_forall_eq_zero this, zero_add]
-    _ = ∫ x in s, f x ∂μ := by rw [integral_inter_add_sdiff hk (h'aux.mono hts le_rfl)]
+theorem integral_union_eq_left_of_forall (ht : MeasurableSet t)
+    (h : ∀ x ∈ t, f x = 0)
+    (hf : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral (μ.restrict (s ∪ t)) f
+      ((hasBochnerIntegral_union_iff_of_ae ((ae_restrict_iff' ht).2 (.of_forall h))).mpr
+        hf.choose_spec).bochnerIntegralExists = integral _ f hf :=
+  integral_union_eq_left_of_ae ((ae_restrict_iff' ht).2 (.of_forall h)) hf
 
-@[deprecated (since := "2026-06-03")]
-alias setIntegral_eq_of_subset_of_ae_diff_eq_zero_aux :=
-  setIntegral_eq_of_subset_of_ae_sdiff_eq_zero_aux
+theorem HasBochnerIntegral.of_ae_sdiff_eq_zero (h : HasBochnerIntegral f v (μ.restrict s))
+    (ht : NullMeasurableSet t μ) (hts : s ⊆ t) (he : ∀ᵐ x ∂μ, x ∈ t \ s → f x = 0) :
+    HasBochnerIntegral f v (μ.restrict t) := by
+  have hi : IntegrableOn f s μ := h.integrable
+  exact (hasBochnerIntegral_restrict_iff_aux hts he
+    (hi.of_ae_sdiff_eq_zero ht he).aestronglyMeasurable).mpr h
 
-/-- If a function vanishes almost everywhere on `t \ s` with `s ⊆ t`, then its integrals on `s`
-and `t` coincide if `t` is null-measurable. -/
 theorem setIntegral_eq_of_subset_of_ae_sdiff_eq_zero (ht : NullMeasurableSet t μ) (hts : s ⊆ t)
-    (h't : ∀ᵐ x ∂μ, x ∈ t \ s → f x = 0) : ∫ x in t, f x ∂μ = ∫ x in s, f x ∂μ := by
-  by_cases h : IntegrableOn f t μ; swap
-  · have : ¬IntegrableOn f s μ := fun H => h (H.of_ae_sdiff_eq_zero ht h't)
-    rw [integral_undef h, integral_undef this]
-  let f' := h.1.mk f
-  calc
-    ∫ x in t, f x ∂μ = ∫ x in t, f' x ∂μ := integral_congr_ae h.1.ae_eq_mk
-    _ = ∫ x in s, f' x ∂μ := by
-      apply
-        setIntegral_eq_of_subset_of_ae_sdiff_eq_zero_aux hts _ h.1.stronglyMeasurable_mk
-          (h.congr h.1.ae_eq_mk)
-      filter_upwards [h't, ae_imp_of_ae_restrict h.1.ae_eq_mk] with x hx h'x h''x
-      rw [← h'x h''x.1, hx h''x]
-    _ = ∫ x in s, f x ∂μ := by
-      apply integral_congr_ae
-      apply ae_restrict_of_ae_restrict_of_subset hts
-      exact h.1.ae_eq_mk.symm
+    (he : ∀ᵐ x ∂μ, x ∈ t \ s → f x = 0)
+    (hf : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral (μ.restrict t) f (hf.choose_spec.of_ae_sdiff_eq_zero ht hts he).bochnerIntegralExists =
+      integral _ f hf :=
+  ((hasBochnerIntegral_integral hf).of_ae_sdiff_eq_zero ht hts he).integral_eq
 
-@[deprecated (since := "2026-06-03")]
-alias setIntegral_eq_of_subset_of_ae_diff_eq_zero := setIntegral_eq_of_subset_of_ae_sdiff_eq_zero
+theorem setIntegral_eq_of_subset_of_forall_sdiff_eq_zero (ht : MeasurableSet t)
+    (hts : s ⊆ t) (he : ∀ x ∈ t \ s, f x = 0)
+    (hf : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral (μ.restrict t) f (hf.choose_spec.of_ae_sdiff_eq_zero ht.nullMeasurableSet hts
+      (.of_forall he)).bochnerIntegralExists = integral _ f hf :=
+  setIntegral_eq_of_subset_of_ae_sdiff_eq_zero ht.nullMeasurableSet hts (.of_forall he) hf
 
-/-- If a function vanishes on `t \ s` with `s ⊆ t`, then its integrals on `s`
-and `t` coincide if `t` is measurable. -/
-theorem setIntegral_eq_of_subset_of_forall_sdiff_eq_zero (ht : MeasurableSet t) (hts : s ⊆ t)
-    (h't : ∀ x ∈ t \ s, f x = 0) : ∫ x in t, f x ∂μ = ∫ x in s, f x ∂μ :=
-  setIntegral_eq_of_subset_of_ae_sdiff_eq_zero ht.nullMeasurableSet hts
-    (Eventually.of_forall fun x hx => h't x hx)
+theorem HasBochnerIntegral.restrict_of_ae_compl_eq_zero (hf : HasBochnerIntegral f v μ)
+    (h : ∀ᵐ x ∂μ, x ∉ s → f x = 0) : HasBochnerIntegral f v (μ.restrict s) := by
+  have hu := HasBochnerIntegral.univ_iff.mpr hf
+  exact (hasBochnerIntegral_restrict_iff_aux (subset_univ s)
+    (h.mono fun _ hx hx' ↦ hx hx'.2) hu.integrable.aestronglyMeasurable).mp hu
 
-@[deprecated (since := "2026-06-03")]
-alias setIntegral_eq_of_subset_of_forall_diff_eq_zero :=
-  setIntegral_eq_of_subset_of_forall_sdiff_eq_zero
+theorem setIntegral_eq_integral_of_ae_compl_eq_zero (h : ∀ᵐ x ∂μ, x ∉ s → f x = 0)
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral (μ.restrict s) f
+        (hf.choose_spec.restrict_of_ae_compl_eq_zero h).bochnerIntegralExists = integral μ f hf :=
+  ((hasBochnerIntegral_integral hf).restrict_of_ae_compl_eq_zero h).integral_eq
 
-/-- If a function vanishes almost everywhere on `sᶜ`, then its integral on `s`
-coincides with its integral on the whole space. -/
-theorem setIntegral_eq_integral_of_ae_compl_eq_zero (h : ∀ᵐ x ∂μ, x ∉ s → f x = 0) :
-    ∫ x in s, f x ∂μ = ∫ x, f x ∂μ := by
-  symm
-  nth_rw 1 [← setIntegral_univ]
-  apply setIntegral_eq_of_subset_of_ae_sdiff_eq_zero nullMeasurableSet_univ (subset_univ _)
-  filter_upwards [h] with x hx h'x using hx h'x.2
+theorem setIntegral_eq_integral_of_forall_compl_eq_zero (h : ∀ x, x ∉ s → f x = 0)
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral (μ.restrict s) f
+        (hf.choose_spec.restrict_of_ae_compl_eq_zero (.of_forall h)).bochnerIntegralExists =
+      integral μ f hf :=
+  setIntegral_eq_integral_of_ae_compl_eq_zero (.of_forall h) hf
 
-/-- If a function vanishes on `sᶜ`, then its integral on `s` coincides with its integral on the
-whole space. -/
-theorem setIntegral_eq_integral_of_forall_compl_eq_zero (h : ∀ x, x ∉ s → f x = 0) :
-    ∫ x in s, f x ∂μ = ∫ x, f x ∂μ :=
-  setIntegral_eq_integral_of_ae_compl_eq_zero (Eventually.of_forall h)
-
-theorem setIntegral_neg_eq_setIntegral_nonpos [PartialOrder E] {f : X → E}
-    (hf : AEStronglyMeasurable f μ) :
-    ∫ x in {x | f x < 0}, f x ∂μ = ∫ x in {x | f x ≤ 0}, f x ∂μ := by
+theorem HasBochnerIntegral.nonpos_set_of_neg_set [PartialOrder E]
+    (hf : HasBochnerIntegral f v (μ.restrict {x | f x < 0})) (hm : AEStronglyMeasurable f μ) :
+    HasBochnerIntegral f v (μ.restrict {x | f x ≤ 0}) := by
   have h_union : {x | f x ≤ 0} = {x | f x < 0} ∪ {x | f x = 0} := by
     simp_rw [le_iff_lt_or_eq, ofPred_or]
   rw [h_union]
   have B : NullMeasurableSet {x | f x = 0} μ :=
-    hf.nullMeasurableSet_eq_fun aestronglyMeasurable_zero
-  symm
-  refine integral_union_eq_left_of_ae ?_
-  filter_upwards [ae_restrict_mem₀ B] with x hx using hx
+    hm.nullMeasurableSet_eq_fun aestronglyMeasurable_zero
+  exact (hasBochnerIntegral_union_iff_of_ae (ae_restrict_mem₀ B)).mpr hf
 
-theorem integral_norm_eq_pos_sub_neg {f : X → ℝ} (hfi : Integrable f μ) :
-    ∫ x, ‖f x‖ ∂μ = ∫ x in {x | 0 ≤ f x}, f x ∂μ - ∫ x in {x | f x ≤ 0}, f x ∂μ :=
-  have h_meas : NullMeasurableSet {x | 0 ≤ f x} μ :=
-    aestronglyMeasurable_const.nullMeasurableSet_le hfi.1
-  calc
-    ∫ x, ‖f x‖ ∂μ = ∫ x in {x | 0 ≤ f x}, ‖f x‖ ∂μ + ∫ x in {x | 0 ≤ f x}ᶜ, ‖f x‖ ∂μ := by
-      rw [← integral_add_compl₀ h_meas hfi.norm]
-    _ = ∫ x in {x | 0 ≤ f x}, f x ∂μ + ∫ x in {x | 0 ≤ f x}ᶜ, ‖f x‖ ∂μ := by
-      congr 1
-      refine setIntegral_congr_fun₀ h_meas fun x hx => ?_
-      rw [Real.norm_eq_abs, abs_eq_self.mpr _]
-      exact hx
-    _ = ∫ x in {x | 0 ≤ f x}, f x ∂μ - ∫ x in {x | 0 ≤ f x}ᶜ, f x ∂μ := by
-      congr 1
-      rw [← integral_neg]
-      refine setIntegral_congr_fun₀ h_meas.compl fun x hx => ?_
-      rw [Real.norm_eq_abs, abs_eq_neg_self.mpr _]
-      rw [Set.mem_compl_iff, Set.notMem_ofPred_iff] at hx
-      linarith
-    _ = ∫ x in {x | 0 ≤ f x}, f x ∂μ - ∫ x in {x | f x ≤ 0}, f x ∂μ := by
-      rw [← setIntegral_neg_eq_setIntegral_nonpos hfi.1, compl_ofPred]; simp only [not_le]
+theorem setIntegral_neg_eq_setIntegral_nonpos [PartialOrder E] (hm : AEStronglyMeasurable f μ)
+    (h : BochnerIntegralExists f (μ.restrict {x | f x < 0}) := by bochner_integral_exists) :
+    integral _ f h = integral (μ.restrict {x | f x ≤ 0}) f
+      (h.choose_spec.nonpos_set_of_neg_set hm).bochnerIntegralExists :=
+  ((hasBochnerIntegral_integral h).nonpos_set_of_neg_set hm).integral_eq.symm
 
-theorem setIntegral_const [CompleteSpace E] (c : E) : ∫ _ in s, c ∂μ = μ.real s • c := by
-  rw [integral_const, measureReal_restrict_apply_univ]
+theorem integral_norm_eq_pos_sub_neg {f : X → ℝ} (hf : Integrable f μ) :
+    integral μ (fun x ↦ ‖f x‖) hf.norm.bochnerIntegralExists =
+      integral (μ.restrict {x | 0 ≤ f x}) f hf.restrict.bochnerIntegralExists -
+      integral (μ.restrict {x | f x ≤ 0}) f hf.restrict.bochnerIntegralExists := by
+  let s := {x | 0 ≤ f x}
+  have hs : NullMeasurableSet s μ := aestronglyMeasurable_const.nullMeasurableSet_le hf.1
+  have hp := hasBochnerIntegral_integral (hf.restrict (s := s)).bochnerIntegralExists
+  have hn := hasBochnerIntegral_integral (hf.restrict (s := sᶜ)).bochnerIntegralExists
+  have h' : HasBochnerIntegral (fun x ↦ ‖f x‖) (integral (μ.restrict s) f
+      hf.restrict.bochnerIntegralExists +
+      -integral (μ.restrict sᶜ) f hf.restrict.bochnerIntegralExists) μ := by
+    apply HasBochnerIntegral.add_compl₀ hs
+    · apply hp.congr
+      filter_upwards [ae_restrict_mem₀ hs] with x hx
+      exact (Real.norm_of_nonneg hx).symm
+    · apply hn.neg.congr
+      filter_upwards [ae_restrict_mem₀ hs.compl] with x hx
+      exact (Real.norm_of_nonpos (le_of_not_ge hx)).symm
+  rw [h'.integral_eq, sub_eq_add_neg]
+  congr 1
+  have hh : sᶜ = {x | f x < 0} := by ext; simp [s]
+  have he := hn
+  generalize hq : integral (μ.restrict sᶜ) f (hf.restrict (s := sᶜ)).bochnerIntegralExists = q
+    at he ⊢
+  rw [hh] at he
+  exact congrArg Neg.neg (he.nonpos_set_of_neg_set hf.1).integral_eq.symm
 
-@[simp]
-theorem integral_indicator_const [CompleteSpace E] (e : E) ⦃s : Set X⦄ (s_meas : MeasurableSet s) :
-    ∫ x : X, s.indicator (fun _ : X => e) x ∂μ = μ.real s • e := by
-  rw [integral_indicator s_meas, ← setIntegral_const]
+theorem HasBochnerIntegral.of_indicatorConstLp {p : ℝ≥0∞} (ht : MeasurableSet t)
+    (hμt : μ t ≠ ∞) (e : E) :
+    HasBochnerIntegral (indicatorConstLp p ht hμt e) (μ.real t • e) μ :=
+  ((hasBochnerIntegral_const_restrict e hμt).indicator ht).congr indicatorConstLp_coeFn.symm
 
-@[simp]
-theorem integral_indicator_one ⦃s : Set X⦄ (hs : MeasurableSet s) :
-    ∫ x, s.indicator 1 x ∂μ = μ.real s :=
-  (integral_indicator_const 1 hs).trans ((smul_eq_mul ..).trans (mul_one _))
+theorem HasBochnerIntegral.restrict_indicatorConstLp {p : ℝ≥0∞} (s : Set X)
+    (ht : MeasurableSet t) (hμt : μ t ≠ ∞) (e : E) :
+    HasBochnerIntegral (indicatorConstLp p ht hμt e) (μ.real (t ∩ s) • e) (μ.restrict s) := by
+  have h : μ.restrict s t ≠ ∞ := ne_top_of_le_ne_top hμt (Measure.restrict_le_self t)
+  rw [← measureReal_restrict_apply ht]
+  exact ((hasBochnerIntegral_const_restrict e h).indicator ht).congr
+    (ae_restrict_of_ae indicatorConstLp_coeFn.symm)
 
-theorem setIntegral_indicatorConstLp [CompleteSpace E]
-    {p : ℝ≥0∞} (hs : MeasurableSet s) (ht : MeasurableSet t) (hμt : μ t ≠ ∞) (e : E) :
-    ∫ x in s, indicatorConstLp p ht hμt e x ∂μ = μ.real (t ∩ s) • e :=
-  calc
-    ∫ x in s, indicatorConstLp p ht hμt e x ∂μ = ∫ x in s, t.indicator (fun _ => e) x ∂μ := by
-      rw [setIntegral_congr_ae hs (indicatorConstLp_coeFn.mono fun x hx _ => hx)]
-    _ = (μ.real (t ∩ s)) • e := by rw [integral_indicator_const _ ht, measureReal_restrict_apply ht]
+theorem setIntegral_indicatorConstLp {p : ℝ≥0∞} (s : Set X) (ht : MeasurableSet t)
+    (hμt : μ t ≠ ∞) (e : E) :
+    integral (μ.restrict s) (indicatorConstLp p ht hμt e)
+        (HasBochnerIntegral.restrict_indicatorConstLp s ht hμt e).bochnerIntegralExists =
+      μ.real (t ∩ s) • e :=
+  (HasBochnerIntegral.restrict_indicatorConstLp s ht hμt e).integral_eq
 
-theorem integral_indicatorConstLp [CompleteSpace E]
-    {p : ℝ≥0∞} (ht : MeasurableSet t) (hμt : μ t ≠ ∞) (e : E) :
-    ∫ x, indicatorConstLp p ht hμt e x ∂μ = μ.real t • e :=
-  calc
-    ∫ x, indicatorConstLp p ht hμt e x ∂μ = ∫ x in univ, indicatorConstLp p ht hμt e x ∂μ := by
-      rw [setIntegral_univ]
-    _ = μ.real (t ∩ univ) • e := setIntegral_indicatorConstLp MeasurableSet.univ ht hμt e
-    _ = μ.real t • e := by rw [inter_univ]
+theorem integral_indicatorConstLp {p : ℝ≥0∞} (ht : MeasurableSet t) (hμt : μ t ≠ ∞) (e : E) :
+    integral μ (indicatorConstLp p ht hμt e)
+        (HasBochnerIntegral.of_indicatorConstLp ht hμt e).bochnerIntegralExists = μ.real t • e :=
+  (HasBochnerIntegral.of_indicatorConstLp ht hμt e).integral_eq
+
+theorem hasBochnerIntegral_restrict_map_iff {Y} [SigmaAlgebra Y] {g : X → Y} {f : Y → E}
+    {s : Set Y} (hs : MeasurableSet s) (hg : AEMeasurable g μ)
+    (hf : AEStronglyMeasurable f ((μ.map g hg).restrict s)) :
+    HasBochnerIntegral f v ((μ.map g hg).restrict s) ↔
+      HasBochnerIntegral (f ∘ g) v (μ.restrict (g ⁻¹' s)) := by
+  rw [Measure.restrict_map_of_aemeasurable hg hs] at hf ⊢
+  exact hasBochnerIntegral_map_iff (hg.mono_measure Measure.restrict_le_self) hf
 
 theorem setIntegral_map {Y} [SigmaAlgebra Y] {g : X → Y} {f : Y → E} {s : Set Y}
     (hs : MeasurableSet s) (hg : AEMeasurable g μ)
-    (hf : AEStronglyMeasurable f (Measure.map g μ hg)) :
-    ∫ y in s, f y ∂Measure.map g μ hg = ∫ x in g ⁻¹' s, f (g x) ∂μ := by
-  rw [Measure.restrict_map_of_aemeasurable hg hs,
-    integral_map (hg.mono_measure Measure.restrict_le_self) (hf.mono_measure _)]
-  exact Measure.map_mono_of_aemeasurable Measure.restrict_le_self hg
+    (hf : AEStronglyMeasurable f ((μ.map g hg).restrict s))
+    (hi : BochnerIntegralExists (f ∘ g) (μ.restrict (g ⁻¹' s)) := by bochner_integral_exists) :
+    integral ((μ.map g hg).restrict s) f
+        ((hasBochnerIntegral_restrict_map_iff hs hg hf).mpr hi.choose_spec).bochnerIntegralExists =
+      integral _ (f ∘ g) hi :=
+  ((hasBochnerIntegral_restrict_map_iff hs hg hf).mpr (hasBochnerIntegral_integral hi)).integral_eq
 
-theorem _root_.MeasurableEmbedding.setIntegral_map {Y} {_ : SigmaAlgebra Y} {f : X → Y}
-    (hf : MeasurableEmbedding f) (g : Y → E) (s : Set Y) :
-    ∫ y in s, g y ∂Measure.map f μ hf.measurable.aemeasurable =
-      ∫ x in f ⁻¹' s, g (f x) ∂μ := by
-  rw [hf.restrict_map, hf.integral_map]
+theorem _root_.MeasurableEmbedding.hasBochnerIntegral_restrict_map_iff
+    {Y} [SigmaAlgebra Y] {f : X → Y} (hf : MeasurableEmbedding f) {g : Y → E} {s : Set Y} :
+    HasBochnerIntegral g v ((μ.map f hf.measurable.aemeasurable).restrict s) ↔
+      HasBochnerIntegral (g ∘ f) v (μ.restrict (f ⁻¹' s)) := by
+  rw [hf.restrict_map, hf.hasBochnerIntegral_map_iff]
+
+theorem _root_.MeasurableEmbedding.setIntegral_map {Y} [SigmaAlgebra Y] {f : X → Y}
+    (hf : MeasurableEmbedding f) (g : Y → E) (s : Set Y)
+    (h : BochnerIntegralExists (g ∘ f) (μ.restrict (f ⁻¹' s)) := by bochner_integral_exists) :
+    integral ((μ.map f hf.measurable.aemeasurable).restrict s) g
+        (hf.hasBochnerIntegral_restrict_map_iff.mpr h.choose_spec).bochnerIntegralExists =
+      integral _ (g ∘ f) h :=
+  (hf.hasBochnerIntegral_restrict_map_iff.mpr (hasBochnerIntegral_integral h)).integral_eq
 
 theorem _root_.Topology.IsClosedEmbedding.setIntegral_map [TopologicalSpace X] [BorelSpace X] {Y}
     [SigmaAlgebra Y] [TopologicalSpace Y] [BorelSpace Y] {g : X → Y} {f : Y → E} (s : Set Y)
-    (hg : IsClosedEmbedding g) :
-    ∫ y in s, f y ∂Measure.map g μ hg.measurable.aemeasurable =
-      ∫ x in g ⁻¹' s, f (g x) ∂μ :=
-  hg.measurableEmbedding.setIntegral_map _ _
+    (hg : IsClosedEmbedding g)
+    (h : BochnerIntegralExists (f ∘ g) (μ.restrict (g ⁻¹' s)) := by bochner_integral_exists) :
+    integral ((μ.map g hg.measurable.aemeasurable).restrict s) f
+        (hg.measurableEmbedding.hasBochnerIntegral_restrict_map_iff.mpr
+          h.choose_spec).bochnerIntegralExists = integral _ (f ∘ g) h :=
+  hg.measurableEmbedding.setIntegral_map f s h
 
-theorem MeasurePreserving.setIntegral_preimage_emb {Y} {_ : SigmaAlgebra Y} {f : X → Y} {ν}
-    (h₁ : MeasurePreserving f μ ν) (h₂ : MeasurableEmbedding f) (g : Y → E) (s : Set Y) :
-    ∫ x in f ⁻¹' s, g (f x) ∂μ = ∫ y in s, g y ∂ν :=
-  (h₁.restrict_preimage_emb h₂ s).integral_comp h₂ _
+theorem MeasurePreserving.setIntegral_preimage_emb {Y} [SigmaAlgebra Y] {f : X → Y} {ν}
+    (h₁ : MeasurePreserving f μ ν) (h₂ : MeasurableEmbedding f) (g : Y → E) (s : Set Y)
+    (h : BochnerIntegralExists g (ν.restrict s) := by bochner_integral_exists) :
+    integral (μ.restrict (f ⁻¹' s)) (g ∘ f)
+        (h.choose_spec.comp_measurePreserving
+          (h₁.restrict_preimage_emb h₂ s)).bochnerIntegralExists =
+      integral _ g h :=
+  (h₁.restrict_preimage_emb h₂ s).integral_comp g h
 
-theorem MeasurePreserving.setIntegral_image_emb {Y} {_ : SigmaAlgebra Y} {f : X → Y} {ν}
-    (h₁ : MeasurePreserving f μ ν) (h₂ : MeasurableEmbedding f) (g : Y → E) (s : Set X) :
-    ∫ y in f '' s, g y ∂ν = ∫ x in s, g (f x) ∂μ :=
-  Eq.symm <| (h₁.restrict_image_emb h₂ s).integral_comp h₂ _
+theorem MeasurePreserving.setIntegral_image_emb {Y} [SigmaAlgebra Y] {f : X → Y} {ν}
+    (h₁ : MeasurePreserving f μ ν) (h₂ : MeasurableEmbedding f) (g : Y → E) (s : Set X)
+    (h : BochnerIntegralExists g (ν.restrict (f '' s)) := by bochner_integral_exists) :
+    integral _ g h = integral (μ.restrict s) (g ∘ f)
+      (h.choose_spec.comp_measurePreserving (h₁.restrict_image_emb h₂ s)).bochnerIntegralExists :=
+  ((h₁.restrict_image_emb h₂ s).integral_comp g h).symm
 
-theorem setIntegral_map_equiv {Y} [SigmaAlgebra Y] (e : X ≃ᵐ Y) (f : Y → E) (s : Set Y) :
-    ∫ y in s, f y ∂Measure.map e μ = ∫ x in e ⁻¹' s, f (e x) ∂μ :=
-  e.measurableEmbedding.setIntegral_map f s
+theorem setIntegral_map_equiv {Y} [SigmaAlgebra Y] (e : X ≃ᵐ Y) (f : Y → E) (s : Set Y)
+    (h : BochnerIntegralExists (f ∘ e) (μ.restrict (e ⁻¹' s)) := by bochner_integral_exists) :
+    integral ((μ.map e e.measurable.aemeasurable).restrict s) f
+        (e.measurableEmbedding.hasBochnerIntegral_restrict_map_iff.mpr
+          h.choose_spec).bochnerIntegralExists = integral _ (f ∘ e) h :=
+  e.measurableEmbedding.setIntegral_map f s h
+
+theorem HasBochnerIntegral.norm_restrict_le_of_norm_le_const_ae {C : ℝ}
+    (h : HasBochnerIntegral f v (μ.restrict s)) (hs : μ s < ∞)
+    (hC : ∀ᵐ x ∂μ.restrict s, ‖f x‖ ≤ C) : ‖v‖ ≤ C * μ.real s := by
+  have hn : ‖v‖ ≤ integral (μ.restrict s) (fun x ↦ ‖f x‖)
+      h.integrable.norm.bochnerIntegralExists := by
+    rw [integral_norm_eq_lintegral_enorm h.integrable]
+    simpa only [Integrable.norm_toL1_eq_lintegral_norm, ofReal_norm] using h.norm_le
+  rw [mul_comm]
+  exact hn.trans ((hasBochnerIntegral_integral h.integrable.norm.bochnerIntegralExists).mono
+    (hasBochnerIntegral_const_restrict C hs.ne) hC)
 
 theorem norm_setIntegral_le_of_norm_le_const_ae {C : ℝ} (hs : μ s < ∞)
-    (hC : ∀ᵐ x ∂μ.restrict s, ‖f x‖ ≤ C) : ‖∫ x in s, f x ∂μ‖ ≤ C * μ.real s := by
-  rw [← Measure.restrict_apply_univ] at *
-  have : IsFiniteMeasure (μ.restrict s) := ⟨hs⟩
-  simpa using norm_integral_le_of_norm_le_const hC
+    (hC : ∀ᵐ x ∂μ.restrict s, ‖f x‖ ≤ C)
+    (hi : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    ‖integral _ f hi‖ ≤ C * μ.real s :=
+  (hasBochnerIntegral_integral hi).norm_restrict_le_of_norm_le_const_ae hs hC
 
 theorem norm_setIntegral_le_of_norm_le_const_ae' {C : ℝ} (hs : μ s < ∞)
-    (hC : ∀ᵐ x ∂μ, x ∈ s → ‖f x‖ ≤ C) : ‖∫ x in s, f x ∂μ‖ ≤ C * μ.real s := by
-  by_cases hfm : AEStronglyMeasurable f (μ.restrict s)
-  · apply norm_setIntegral_le_of_norm_le_const_ae hs
-    have A : ∀ᵐ x : X ∂μ, x ∈ s → ‖AEStronglyMeasurable.mk f hfm x‖ ≤ C := by
-      filter_upwards [hC, hfm.ae_mem_imp_eq_mk] with _ h1 h2 h3
-      rw [← h2 h3]
-      exact h1 h3
-    have B : MeasurableSet {x | ‖hfm.mk f x‖ ≤ C} :=
-      hfm.stronglyMeasurable_mk.norm.measurable measurableSet_Iic
-    filter_upwards [hfm.ae_eq_mk, (ae_restrict_iff B).2 A] with _ h1 _
-    rwa [h1]
-  · rw [integral_non_aestronglyMeasurable hfm]
-    have : ∃ᵐ (x : X) ∂μ, x ∈ s := by
-      apply frequently_ae_mem_iff.mpr
-      contrapose hfm
-      simp [Measure.restrict_eq_zero.mpr hfm]
-    rcases (this.and_eventually hC).exists with ⟨x, hx, h'x⟩
-    have : 0 ≤ C := (norm_nonneg _).trans (h'x hx)
-    simp only [norm_zero, ge_iff_le]
-    positivity
+    (hC : ∀ᵐ x ∂μ, x ∈ s → ‖f x‖ ≤ C)
+    (hi : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    ‖integral _ f hi‖ ≤ C * μ.real s := by
+  refine norm_setIntegral_le_of_norm_le_const_ae hs ?_ hi
+  apply (ae_restrict_iff₀ ?_).mpr hC
+  exact nullMeasurableSet_le hi.integrable.aestronglyMeasurable.norm.aemeasurable aemeasurable_const
 
-theorem norm_setIntegral_le_of_norm_le_const {C : ℝ} (hs : μ s < ∞) (hC : ∀ x ∈ s, ‖f x‖ ≤ C) :
-    ‖∫ x in s, f x ∂μ‖ ≤ C * μ.real s :=
-  norm_setIntegral_le_of_norm_le_const_ae' hs (Eventually.of_forall hC)
+theorem norm_setIntegral_le_of_norm_le_const {C : ℝ} (hs : μ s < ∞) (hC : ∀ x ∈ s, ‖f x‖ ≤ C)
+    (hi : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    ‖integral _ f hi‖ ≤ C * μ.real s :=
+  norm_setIntegral_le_of_norm_le_const_ae' hs (Eventually.of_forall hC) hi
 
 theorem norm_integral_sub_setIntegral_le [IsFiniteMeasure μ] {C : ℝ}
-    (hf : ∀ᵐ (x : X) ∂μ, ‖f x‖ ≤ C) {s : Set X} (hs : MeasurableSet s) (hf1 : Integrable f μ) :
-    ‖∫ (x : X), f x ∂μ - ∫ x in s, f x ∂μ‖ ≤ μ.real sᶜ * C := by
-  have h0 : ∫ (x : X), f x ∂μ - ∫ x in s, f x ∂μ = ∫ x in sᶜ, f x ∂μ := by
-    rw [sub_eq_iff_eq_add, add_comm, integral_add_compl hs hf1]
-  have h1 : ∫ x in sᶜ, ‖f x‖ ∂μ ≤ ∫ _ in sᶜ, C ∂μ :=
-    integral_mono_ae hf1.norm.restrict (integrable_const C) (ae_restrict_of_ae hf)
-  have h2 : ∫ _ in sᶜ, C ∂μ = μ.real sᶜ * C := by
-    rw [setIntegral_const C, smul_eq_mul]
-  rw [h0, ← h2]
-  exact le_trans (norm_integral_le_integral_norm f) h1
+    (hf : ∀ᵐ x ∂μ, ‖f x‖ ≤ C) (hs : MeasurableSet s)
+    (h : BochnerIntegralExists f μ) (hi : BochnerIntegralExists f (μ.restrict s)) :
+    ‖integral μ f h - integral _ f hi‖ ≤ μ.real sᶜ * C := by
+  rw [mul_comm]
+  exact ((hasBochnerIntegral_integral h).compl₀ hs.nullMeasurableSet
+    (hasBochnerIntegral_integral hi)).norm_restrict_le_of_norm_le_const_ae
+      (measure_lt_top _ _) (ae_restrict_of_ae hf)
+
+private theorem setIntegral_eq_zero_iff_aux {f : X → ℝ} (hf : 0 ≤ᵐ[μ] f) (hfi : Integrable f μ) :
+    integral μ f hfi.bochnerIntegralExists = 0 ↔ f =ᵐ[μ] 0 := by
+  simp_rw [integral_eq_lintegral_of_nonneg_ae hf hfi, ENNReal.toReal_eq_zero_iff,
+    ← ENNReal.not_lt_top, ← hasFiniteIntegral_iff_ofReal hf, hfi.2, not_true_eq_false, or_false]
+  rw [lintegral_eq_zero_iff']
+  · rw [← hf.ge_iff_eq', Filter.EventuallyEq, Filter.EventuallyLE]
+    simp only [Pi.zero_apply, ENNReal.ofReal_eq_zero]
+  · exact ENNReal.measurable_ofReal.comp_aemeasurable hfi.1.aemeasurable
 
 theorem setIntegral_eq_zero_iff_of_nonneg_ae {f : X → ℝ} (hf : 0 ≤ᵐ[μ.restrict s] f)
-    (hfi : IntegrableOn f s μ) : ∫ x in s, f x ∂μ = 0 ↔ f =ᵐ[μ.restrict s] 0 :=
-  integral_eq_zero_iff_of_nonneg_ae hf hfi
+    (hfi : IntegrableOn f s μ) :
+    integral _ f hfi.bochnerIntegralExists = 0 ↔ f =ᵐ[μ.restrict s] 0 :=
+  setIntegral_eq_zero_iff_aux hf hfi
 
 theorem setIntegral_pos_iff_support_of_nonneg_ae {f : X → ℝ} (hf : 0 ≤ᵐ[μ.restrict s] f)
-    (hfi : IntegrableOn f s μ) : (0 < ∫ x in s, f x ∂μ) ↔ 0 < μ (support f ∩ s) := by
-  rw [integral_pos_iff_support_of_nonneg_ae hf hfi, Measure.restrict_apply₀]
-  rw [support_eq_preimage]
-  exact hfi.aestronglyMeasurable.aemeasurable.nullMeasurable (measurableSet_singleton 0).compl
+    (hfi : IntegrableOn f s μ) :
+    0 < integral _ f hfi.bochnerIntegralExists ↔ 0 < μ (support f ∩ s) := by
+  have hm : NullMeasurableSet (support f) (μ.restrict s) := by
+    rw [support_eq_preimage]
+    exact hfi.aestronglyMeasurable.aemeasurable.nullMeasurable (measurableSet_singleton 0).compl
+  rw [← Measure.restrict_apply₀ hm]
+  simp_rw [(integral_nonneg_of_ae hf hfi.bochnerIntegralExists).lt_iff_ne, pos_iff_ne_zero, Ne,
+    @eq_comm ℝ 0, setIntegral_eq_zero_iff_aux hf hfi, Filter.EventuallyEq, ae_iff,
+    Pi.zero_apply, Function.support]
 
 theorem setIntegral_gt_gt {R : ℝ} {f : X → ℝ} (hR : 0 ≤ R)
-    (hfint : IntegrableOn f {x | ↑R < f x} μ) (hμ : μ {x | ↑R < f x} ≠ 0) :
-    μ.real {x | ↑R < f x} * R < ∫ x in {x | ↑R < f x}, f x ∂μ := by
+    (hfint : IntegrableOn f {x | R < f x} μ) (hμ : μ {x | R < f x} ≠ 0) :
+    μ.real {x | R < f x} * R < integral _ f hfint.bochnerIntegralExists := by
   have : IntegrableOn (fun _ => R) {x | ↑R < f x} μ := by
     refine ⟨aestronglyMeasurable_const, lt_of_le_of_lt ?_ hfint.2⟩
     refine setLIntegral_mono_ae hfint.1.enorm <| ae_of_all _ fun x hx => ?_
     simp only [ENNReal.coe_le_coe, Real.nnnorm_of_nonneg hR, enorm_eq_nnnorm,
       Real.nnnorm_of_nonneg (hR.trans <| le_of_lt hx)]
     exact le_of_lt hx
-  rw [← sub_pos, ← smul_eq_mul, ← setIntegral_const, ← integral_sub hfint this,
-    setIntegral_pos_iff_support_of_nonneg_ae]
+  have hconst : HasBochnerIntegral (fun _ ↦ R) (μ.real {x | R < f x} * R)
+      (μ.restrict {x | R < f x}) := by
+    rcases eq_or_ne R 0 with rfl | hne
+    · rw [mul_zero]
+      exact HasBochnerIntegral.zero
+    have : IsFiniteMeasure (μ.restrict {x | R < f x}) :=
+      (integrable_const_iff_isFiniteMeasure hne).mp this
+    simpa only [measureReal_restrict_apply_univ, smul_eq_mul] using
+      (hasBochnerIntegral_const (μ := μ.restrict {x | R < f x}) R)
+  rw [← sub_pos, ← hconst.integral_eq, ← integral_sub hfint.bochnerIntegralExists
+    hconst.bochnerIntegralExists]
+  apply (setIntegral_pos_iff_support_of_nonneg_ae _ (hfint.sub this)).mpr
   · rw [← pos_iff_ne_zero] at hμ
     rwa [Set.inter_eq_self_of_subset_right]
-    exact fun x hx => Ne.symm (ne_of_lt <| sub_pos.2 hx)
+    exact fun x hx ↦ Ne.symm (ne_of_lt (sub_pos.mpr hx))
   · rw [Pi.zero_def, EventuallyLE, ae_restrict_iff₀]
-    · exact Eventually.of_forall fun x hx => sub_nonneg.2 <| le_of_lt hx
+    · exact Eventually.of_forall fun _ hx ↦ sub_nonneg.mpr (le_of_lt hx)
     · exact nullMeasurableSet_le aemeasurable_zero (hfint.1.aemeasurable.sub aemeasurable_const)
-  · exact Integrable.sub hfint this
 
 theorem setIntegral_trim {X} {m m0 : SigmaAlgebra X} {μ : Measure X} (hm : m ≤ m0) {f : X → E}
-    (hf_meas : StronglyMeasurable[m] f) {s : Set X} (hs : s ∈ m) :
-    ∫ x in s, f x ∂μ = ∫ x in s, f x ∂μ.trim hm := by
-  rwa [integral_trim hm hf_meas, restrict_trim hm μ]
-
+    (hf : StronglyMeasurable[m] f) {s : Set X} (hs : s ∈ m)
+    (hi : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral (μ.restrict s) f hi = integral ((μ.trim hm).restrict s) f
+      (by rw [restrict_trim hm μ hs]; exact ((hasBochnerIntegral_trim_iff hm hf).mpr
+        hi.choose_spec).bochnerIntegralExists) := by
+  symm
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  rw [restrict_trim hm μ hs]
+  exact (hasBochnerIntegral_trim_iff hm hf).mpr (hasBochnerIntegral_integral hi)
 /-! ### Lemmas about adding and removing interval boundaries
 
 The primed lemmas take explicit arguments about the endpoint having zero measure, while the
@@ -688,59 +529,84 @@ section PartialOrder
 
 variable [PartialOrder X] {x y : X}
 
-theorem integral_Icc_eq_integral_Ioc' (hx : μ {x} = 0) :
-    ∫ t in Icc x y, f t ∂μ = ∫ t in Ioc x y, f t ∂μ :=
-  setIntegral_congr_set (Ioc_ae_eq_Icc' hx).symm
+theorem integral_Icc_eq_integral_Ioc' (hx : μ {x} = 0)
+    (hf : BochnerIntegralExists f (μ.restrict (Icc x y)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Ioc x y)) f (hf.congr_set (Ioc_ae_eq_Icc' hx).symm) :=
+  setIntegral_congr_set (Ioc_ae_eq_Icc' hx).symm hf
 
-theorem integral_Icc_eq_integral_Ico' (hy : μ {y} = 0) :
-    ∫ t in Icc x y, f t ∂μ = ∫ t in Ico x y, f t ∂μ :=
-  setIntegral_congr_set (Ico_ae_eq_Icc' hy).symm
+theorem integral_Icc_eq_integral_Ico' (hy : μ {y} = 0)
+    (hf : BochnerIntegralExists f (μ.restrict (Icc x y)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Ico x y)) f (hf.congr_set (Ico_ae_eq_Icc' hy).symm) :=
+  setIntegral_congr_set (Ico_ae_eq_Icc' hy).symm hf
 
-theorem integral_Ioc_eq_integral_Ioo' (hy : μ {y} = 0) :
-    ∫ t in Ioc x y, f t ∂μ = ∫ t in Ioo x y, f t ∂μ :=
-  setIntegral_congr_set (Ioo_ae_eq_Ioc' hy).symm
+theorem integral_Ioc_eq_integral_Ioo' (hy : μ {y} = 0)
+    (hf : BochnerIntegralExists f (μ.restrict (Ioc x y)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Ioo x y)) f (hf.congr_set (Ioo_ae_eq_Ioc' hy).symm) :=
+  setIntegral_congr_set (Ioo_ae_eq_Ioc' hy).symm hf
 
-theorem integral_Ico_eq_integral_Ioo' (hx : μ {x} = 0) :
-    ∫ t in Ico x y, f t ∂μ = ∫ t in Ioo x y, f t ∂μ :=
-  setIntegral_congr_set (Ioo_ae_eq_Ico' hx).symm
+theorem integral_Ico_eq_integral_Ioo' (hx : μ {x} = 0)
+    (hf : BochnerIntegralExists f (μ.restrict (Ico x y)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Ioo x y)) f (hf.congr_set (Ioo_ae_eq_Ico' hx).symm) :=
+  setIntegral_congr_set (Ioo_ae_eq_Ico' hx).symm hf
 
-theorem integral_Icc_eq_integral_Ioo' (hx : μ {x} = 0) (hy : μ {y} = 0) :
-    ∫ t in Icc x y, f t ∂μ = ∫ t in Ioo x y, f t ∂μ :=
-  setIntegral_congr_set (Ioo_ae_eq_Icc' hx hy).symm
+theorem integral_Icc_eq_integral_Ioo' (hx : μ {x} = 0) (hy : μ {y} = 0)
+    (hf : BochnerIntegralExists f (μ.restrict (Icc x y)) := by bochner_integral_exists) :
+    integral _ f hf =
+      integral (μ.restrict (Ioo x y)) f (hf.congr_set (Ioo_ae_eq_Icc' hx hy).symm) :=
+  setIntegral_congr_set (Ioo_ae_eq_Icc' hx hy).symm hf
 
-theorem integral_Iic_eq_integral_Iio' (hx : μ {x} = 0) :
-    ∫ t in Iic x, f t ∂μ = ∫ t in Iio x, f t ∂μ :=
-  setIntegral_congr_set (Iio_ae_eq_Iic' hx).symm
+theorem integral_Iic_eq_integral_Iio' (hx : μ {x} = 0)
+    (hf : BochnerIntegralExists f (μ.restrict (Iic x)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Iio x)) f (hf.congr_set (Iio_ae_eq_Iic' hx).symm) :=
+  setIntegral_congr_set (Iio_ae_eq_Iic' hx).symm hf
 
-theorem integral_Ici_eq_integral_Ioi' (hx : μ {x} = 0) :
-    ∫ t in Ici x, f t ∂μ = ∫ t in Ioi x, f t ∂μ :=
-  setIntegral_congr_set (Ioi_ae_eq_Ici' hx).symm
+theorem integral_Ici_eq_integral_Ioi' (hx : μ {x} = 0)
+    (hf : BochnerIntegralExists f (μ.restrict (Ici x)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Ioi x)) f (hf.congr_set (Ioi_ae_eq_Ici' hx).symm) :=
+  setIntegral_congr_set (Ioi_ae_eq_Ici' hx).symm hf
 
 variable [NullSingletonClass μ]
 
-theorem integral_Icc_eq_integral_Ioc : ∫ t in Icc x y, f t ∂μ = ∫ t in Ioc x y, f t ∂μ :=
-  integral_Icc_eq_integral_Ioc' <| measure_singleton x
+theorem integral_Icc_eq_integral_Ioc
+    (hf : BochnerIntegralExists f (μ.restrict (Icc x y)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Ioc x y)) f (hf.congr_set Ioc_ae_eq_Icc.symm) :=
+  setIntegral_congr_set Ioc_ae_eq_Icc.symm hf
 
-theorem integral_Icc_eq_integral_Ico : ∫ t in Icc x y, f t ∂μ = ∫ t in Ico x y, f t ∂μ :=
-  integral_Icc_eq_integral_Ico' <| measure_singleton y
+theorem integral_Icc_eq_integral_Ico
+    (hf : BochnerIntegralExists f (μ.restrict (Icc x y)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Ico x y)) f (hf.congr_set Ico_ae_eq_Icc.symm) :=
+  setIntegral_congr_set Ico_ae_eq_Icc.symm hf
 
-theorem integral_Ioc_eq_integral_Ioo : ∫ t in Ioc x y, f t ∂μ = ∫ t in Ioo x y, f t ∂μ :=
-  integral_Ioc_eq_integral_Ioo' <| measure_singleton y
+theorem integral_Ioc_eq_integral_Ioo
+    (hf : BochnerIntegralExists f (μ.restrict (Ioc x y)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Ioo x y)) f (hf.congr_set Ioo_ae_eq_Ioc.symm) :=
+  setIntegral_congr_set Ioo_ae_eq_Ioc.symm hf
 
-theorem integral_Ico_eq_integral_Ioo : ∫ t in Ico x y, f t ∂μ = ∫ t in Ioo x y, f t ∂μ :=
-  integral_Ico_eq_integral_Ioo' <| measure_singleton x
+theorem integral_Ico_eq_integral_Ioo
+    (hf : BochnerIntegralExists f (μ.restrict (Ico x y)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Ioo x y)) f (hf.congr_set Ioo_ae_eq_Ico.symm) :=
+  setIntegral_congr_set Ioo_ae_eq_Ico.symm hf
 
-theorem integral_Ico_eq_integral_Ioc : ∫ t in Ico x y, f t ∂μ = ∫ t in Ioc x y, f t ∂μ := by
-  rw [integral_Ico_eq_integral_Ioo, integral_Ioc_eq_integral_Ioo]
+theorem integral_Icc_eq_integral_Ioo
+    (hf : BochnerIntegralExists f (μ.restrict (Icc x y)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Ioo x y)) f (hf.congr_set Ioo_ae_eq_Icc.symm) :=
+  setIntegral_congr_set Ioo_ae_eq_Icc.symm hf
 
-theorem integral_Icc_eq_integral_Ioo : ∫ t in Icc x y, f t ∂μ = ∫ t in Ioo x y, f t ∂μ := by
-  rw [integral_Icc_eq_integral_Ico, integral_Ico_eq_integral_Ioo]
+theorem integral_Iic_eq_integral_Iio
+    (hf : BochnerIntegralExists f (μ.restrict (Iic x)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Iio x)) f (hf.congr_set Iio_ae_eq_Iic.symm) :=
+  setIntegral_congr_set Iio_ae_eq_Iic.symm hf
 
-theorem integral_Iic_eq_integral_Iio : ∫ t in Iic x, f t ∂μ = ∫ t in Iio x, f t ∂μ :=
-  integral_Iic_eq_integral_Iio' <| measure_singleton x
+theorem integral_Ici_eq_integral_Ioi
+    (hf : BochnerIntegralExists f (μ.restrict (Ici x)) := by bochner_integral_exists) :
+    integral _ f hf = integral (μ.restrict (Ioi x)) f (hf.congr_set Ioi_ae_eq_Ici.symm) :=
+  setIntegral_congr_set Ioi_ae_eq_Ici.symm hf
 
-theorem integral_Ici_eq_integral_Ioi : ∫ t in Ici x, f t ∂μ = ∫ t in Ioi x, f t ∂μ :=
-  integral_Ici_eq_integral_Ioi' <| measure_singleton x
+theorem integral_Ico_eq_integral_Ioc
+    (hf : BochnerIntegralExists f (μ.restrict (Ico x y)) := by bochner_integral_exists) :
+    integral _ f hf =
+      integral (μ.restrict (Ioc x y)) f (hf.congr_set (Ico_ae_eq_Icc.trans Ioc_ae_eq_Icc.symm)) :=
+  setIntegral_congr_set (Ico_ae_eq_Icc.trans Ioc_ae_eq_Icc.symm) hf
 
 end PartialOrder
 
@@ -752,71 +618,83 @@ variable [NormedAddCommGroup E] [NormedSpace ℝ E] [PartialOrder E]
     [IsOrderedAddMonoid E] [IsOrderedModule ℝ E]
     {μ : Measure X} {f g : X → E} {s t : Set X}
 
-theorem setIntegral_mono_set [OrderClosedTopology E] (hfi : IntegrableOn f t μ)
-    (hf : 0 ≤ᵐ[μ.restrict t] f) (hst : s ≤ᵐ[μ] t) :
-    ∫ x in s, f x ∂μ ≤ ∫ x in t, f x ∂μ :=
-  integral_mono_measure (Measure.restrict_mono_ae hst) hf hfi
+private theorem setIntegral_mono_measure [OrderClosedTopology E] {ν : Measure X}
+    (hle : μ ≤ ν) (hf : 0 ≤ᵐ[ν] f) (hμ : BochnerIntegralExists f μ)
+    (hν : BochnerIntegralExists f ν) : integral _ f hμ ≤ integral _ f hν := by
+  borelize E
+  obtain ⟨g, hg, hgn, hfg⟩ := hν.integrable.1.exists_stronglyMeasurable_range_subset
+    isClosed_Ici.measurableSet (Set.nonempty_Ici (a := 0)) hf
+  have := hg.separableSpace_range_union_singleton (b := 0)
+  let u := SimpleFunc.approxOn g hg.measurable (range g ∪ {0}) 0 (by simp)
+  have hu : ∀ n, Integrable (u n) ν :=
+    SimpleFunc.integrable_approxOn_range hg.measurable (hν.integrable.congr hfg)
+  have h₁ := ((hasBochnerIntegral_integral hν).congr hfg).tendsto_of_L1
+    (F := fun n ↦ u n) (V := fun n ↦ (u n).integral ν (hu n))
+    (.of_forall fun n ↦ (u n).hasBochnerIntegral (hu n))
+    (SimpleFunc.tendsto_approxOn_range_L1_enorm hg.measurable (hν.integrable.congr hfg))
+  have h₂ := ((hasBochnerIntegral_integral hμ).congr (ae_mono hle hfg)).tendsto_of_L1
+    (F := fun n ↦ u n) (V := fun n ↦ (u n).integral μ ((hu n).mono_measure hle))
+    (.of_forall fun n ↦ (u n).hasBochnerIntegral ((hu n).mono_measure hle))
+    (SimpleFunc.tendsto_approxOn_range_L1_enorm hg.measurable
+      (hμ.integrable.congr (ae_mono hle hfg)))
+  exact le_of_tendsto_of_tendsto' h₂ h₁ fun n ↦ SimpleFunc.integral_mono_measure
+    (Eventually.of_forall (SimpleFunc.approxOn_range_nonneg hgn n)) hle (hu n)
 
-theorem setIntegral_le_integral [OrderClosedTopology E] (hfi : Integrable f μ) (hf : 0 ≤ᵐ[μ] f) :
-    ∫ x in s, f x ∂μ ≤ ∫ x, f x ∂μ :=
-  integral_mono_measure (Measure.restrict_le_self) hf hfi
+theorem setIntegral_mono_set [OrderClosedTopology E]
+    (hi : BochnerIntegralExists f (μ.restrict t)) (hf : 0 ≤ᵐ[μ.restrict t] f)
+    (hst : s ≤ᵐ[μ] t) (hs : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral _ f hs ≤ integral _ f hi :=
+  setIntegral_mono_measure (Measure.restrict_mono_ae hst) hf hs hi
+
+theorem setIntegral_le_integral [OrderClosedTopology E] (hi : BochnerIntegralExists f μ)
+    (hf : 0 ≤ᵐ[μ] f) (hs : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral _ f hs ≤ integral _ f hi :=
+  setIntegral_mono_measure Measure.restrict_le_self hf hs hi
 
 variable [ClosedIciTopology E]
 
 section
-variable (hf : IntegrableOn f s μ) (hg : IntegrableOn g s μ)
-include hf hg
+variable (hf : BochnerIntegralExists f (μ.restrict s)) (hg : BochnerIntegralExists g (μ.restrict s))
 
 theorem setIntegral_mono_ae_restrict (h : f ≤ᵐ[μ.restrict s] g) :
-    ∫ x in s, f x ∂μ ≤ ∫ x in s, g x ∂μ := by
-  by_cases hE : CompleteSpace E
-  · exact integral_mono_ae hf hg h
-  · simp [integral, hE]
+    integral _ f hf ≤ integral _ g hg :=
+  integral_mono_ae hf hg h
 
-theorem setIntegral_mono_ae (h : f ≤ᵐ[μ] g) : ∫ x in s, f x ∂μ ≤ ∫ x in s, g x ∂μ :=
+theorem setIntegral_mono_ae (h : f ≤ᵐ[μ] g) : integral _ f hf ≤ integral _ g hg :=
   setIntegral_mono_ae_restrict hf hg (ae_restrict_of_ae h)
 
 theorem setIntegral_mono_on (hs : MeasurableSet s) (h : ∀ x ∈ s, f x ≤ g x) :
-    ∫ x in s, f x ∂μ ≤ ∫ x in s, g x ∂μ :=
-  setIntegral_mono_ae_restrict hf hg
-    (by simp [hs, EventuallyLE, eventually_inf_principal, ae_of_all _ h])
+    integral _ f hf ≤ integral _ g hg :=
+  setIntegral_mono_ae_restrict hf hg ((ae_restrict_iff' hs).mpr (.of_forall h))
 
 theorem setIntegral_mono_on_ae (hs : MeasurableSet s) (h : ∀ᵐ x ∂μ, x ∈ s → f x ≤ g x) :
-    ∫ x in s, f x ∂μ ≤ ∫ x in s, g x ∂μ := by
-  refine setIntegral_mono_ae_restrict hf hg ?_; rwa [EventuallyLE, ae_restrict_iff' hs]
+    integral _ f hf ≤ integral _ g hg :=
+  setIntegral_mono_ae_restrict hf hg ((ae_restrict_iff' hs).mpr h)
 
 lemma setIntegral_mono_on_ae₀ (hs : NullMeasurableSet s μ) (h : ∀ᵐ x ∂μ, x ∈ s → f x ≤ g x) :
-    ∫ x in s, f x ∂μ ≤ ∫ x in s, g x ∂μ := by
-  rw [setIntegral_congr_set hs.toMeasurable_ae_eq.symm,
-    setIntegral_congr_set hs.toMeasurable_ae_eq.symm]
-  refine setIntegral_mono_on_ae ?_ ?_ ?_ ?_
-  · rwa [integrableOn_congr_set_ae hs.toMeasurable_ae_eq]
-  · rwa [integrableOn_congr_set_ae hs.toMeasurable_ae_eq]
-  · exact measurableSet_toMeasurable μ s
-  · filter_upwards [hs.toMeasurable_ae_eq.mem_iff, h] with x hx h
-    rwa [hx]
+    integral _ f hf ≤ integral _ g hg :=
+  setIntegral_mono_ae_restrict hf hg ((ae_restrict_iff'₀ hs).mpr h)
 
-@[gcongr high] -- higher priority than `integral_mono`
--- this lemma is better because it also gives the `x ∈ s` hypothesis
+@[gcongr high]
 lemma setIntegral_mono_on₀ (hs : NullMeasurableSet s μ) (h : ∀ x ∈ s, f x ≤ g x) :
-    ∫ x in s, f x ∂μ ≤ ∫ x in s, g x ∂μ :=
+    integral _ f hf ≤ integral _ g hg :=
   setIntegral_mono_on_ae₀ hf hg hs (Eventually.of_forall h)
 
-theorem setIntegral_mono (h : f ≤ g) : ∫ x in s, f x ∂μ ≤ ∫ x in s, g x ∂μ :=
+theorem setIntegral_mono (h : f ≤ g) : integral _ f hf ≤ integral _ g hg :=
   integral_mono hf hg h
 
 end
 
-theorem setIntegral_ge_of_const_le [CompleteSpace E] {c : E} (hs : MeasurableSet s) (hμs : μ s ≠ ∞)
-    (hf : ∀ x ∈ s, c ≤ f x) (hfint : IntegrableOn (fun x : X => f x) s μ) :
-    μ.real s • c ≤ ∫ x in s, f x ∂μ := by
-  rw [← setIntegral_const c]
-  exact setIntegral_mono_on (integrableOn_const hμs) hfint hs hf
+theorem setIntegral_ge_of_const_le {c : E} (hs : MeasurableSet s) (hμs : μ s ≠ ∞)
+    (hf : ∀ x ∈ s, c ≤ f x) (hi : BochnerIntegralExists f (μ.restrict s)) :
+    μ.real s • c ≤ integral _ f hi :=
+  (hasBochnerIntegral_const_restrict c hμs).mono (hasBochnerIntegral_integral hi)
+    ((ae_restrict_iff' hs).mpr (.of_forall hf))
 
 theorem setIntegral_ge_of_const_le_real {f : X → ℝ} {c : ℝ} (hs : MeasurableSet s) (hμs : μ s ≠ ∞)
-    (hf : ∀ x ∈ s, c ≤ f x) (hfint : IntegrableOn (fun x : X => f x) s μ) :
-    c * μ.real s ≤ ∫ x in s, f x ∂μ := by
-  simpa [mul_comm] using setIntegral_ge_of_const_le hs hμs hf hfint
+    (hf : ∀ x ∈ s, c ≤ f x) (hfint : IntegrableOn f s μ) :
+    c * μ.real s ≤ integral _ f hfint.bochnerIntegralExists := by
+  simpa [mul_comm] using setIntegral_ge_of_const_le hs hμs hf hfint.bochnerIntegralExists
 
 end Mono
 
@@ -824,72 +702,83 @@ section Nonneg
 
 variable {μ : Measure X} {f : X → ℝ} {s : Set X}
 
-theorem setIntegral_nonneg_of_ae_restrict (hf : 0 ≤ᵐ[μ.restrict s] f) : 0 ≤ ∫ x in s, f x ∂μ :=
-  integral_nonneg_of_ae hf
+theorem setIntegral_nonneg_of_ae_restrict (hf : 0 ≤ᵐ[μ.restrict s] f)
+    (h : IntegrableOn f s μ) : 0 ≤ integral _ f h.bochnerIntegralExists :=
+  integral_nonneg_of_ae hf h.bochnerIntegralExists
 
-theorem setIntegral_nonneg_of_ae (hf : 0 ≤ᵐ[μ] f) : 0 ≤ ∫ x in s, f x ∂μ :=
-  setIntegral_nonneg_of_ae_restrict (ae_restrict_of_ae hf)
+theorem setIntegral_nonneg_of_ae (hf : 0 ≤ᵐ[μ] f)
+    (h : IntegrableOn f s μ) : 0 ≤ integral _ f h.bochnerIntegralExists :=
+  setIntegral_nonneg_of_ae_restrict (ae_restrict_of_ae hf) h
 
-theorem setIntegral_nonneg (hs : MeasurableSet s) (hf : ∀ x, x ∈ s → 0 ≤ f x) :
-    0 ≤ ∫ x in s, f x ∂μ :=
-  setIntegral_nonneg_of_ae_restrict ((ae_restrict_iff' hs).mpr (ae_of_all μ hf))
+theorem setIntegral_nonneg_ae (hs : MeasurableSet s) (hf : ∀ᵐ x ∂μ, x ∈ s → 0 ≤ f x)
+    (h : IntegrableOn f s μ) : 0 ≤ integral _ f h.bochnerIntegralExists :=
+  setIntegral_nonneg_of_ae_restrict ((ae_restrict_iff' hs).mpr hf) h
 
-theorem setIntegral_nonneg_ae (hs : MeasurableSet s) (hf : ∀ᵐ x ∂μ, x ∈ s → 0 ≤ f x) :
-    0 ≤ ∫ x in s, f x ∂μ :=
-  setIntegral_nonneg_of_ae_restrict <| by rwa [EventuallyLE, ae_restrict_iff' hs]
+theorem setIntegral_nonneg (hs : MeasurableSet s) (hf : ∀ x ∈ s, 0 ≤ f x)
+    (h : IntegrableOn f s μ) : 0 ≤ integral _ f h.bochnerIntegralExists :=
+  setIntegral_nonneg_ae hs (.of_forall hf) h
 
-theorem setIntegral_le_nonneg {s : Set X} (hs : MeasurableSet s) (hf : StronglyMeasurable f)
-    (hfi : Integrable f μ) : ∫ x in s, f x ∂μ ≤ ∫ x in {y | 0 ≤ f y}, f x ∂μ := by
-  rw [← integral_indicator hs, ←
-    integral_indicator (stronglyMeasurable_const.measurableSet_le hf)]
-  exact
-    integral_mono (hfi.indicator hs)
-      (hfi.indicator (stronglyMeasurable_const.measurableSet_le hf))
-      (indicator_le_indicator_nonneg s f)
+theorem setIntegral_nonpos_of_ae_restrict (hf : f ≤ᵐ[μ.restrict s] 0)
+    (h : IntegrableOn f s μ) : integral _ f h.bochnerIntegralExists ≤ 0 :=
+  integral_nonpos_of_ae hf h.bochnerIntegralExists
 
-theorem setIntegral_nonpos_of_ae_restrict (hf : f ≤ᵐ[μ.restrict s] 0) : ∫ x in s, f x ∂μ ≤ 0 :=
-  integral_nonpos_of_ae hf
+theorem setIntegral_nonpos_of_ae (hf : f ≤ᵐ[μ] 0)
+    (h : IntegrableOn f s μ) : integral _ f h.bochnerIntegralExists ≤ 0 :=
+  setIntegral_nonpos_of_ae_restrict (ae_restrict_of_ae hf) h
 
-theorem setIntegral_nonpos_of_ae (hf : f ≤ᵐ[μ] 0) : ∫ x in s, f x ∂μ ≤ 0 :=
-  setIntegral_nonpos_of_ae_restrict (ae_restrict_of_ae hf)
+theorem setIntegral_nonpos_ae (hs : MeasurableSet s) (hf : ∀ᵐ x ∂μ, x ∈ s → f x ≤ 0)
+    (h : IntegrableOn f s μ) : integral _ f h.bochnerIntegralExists ≤ 0 :=
+  setIntegral_nonpos_of_ae_restrict ((ae_restrict_iff' hs).mpr hf) h
 
-theorem setIntegral_nonpos_ae (hs : MeasurableSet s) (hf : ∀ᵐ x ∂μ, x ∈ s → f x ≤ 0) :
-    ∫ x in s, f x ∂μ ≤ 0 :=
-  setIntegral_nonpos_of_ae_restrict <| by rwa [EventuallyLE, ae_restrict_iff' hs]
+theorem setIntegral_nonpos (hs : MeasurableSet s) (hf : ∀ x ∈ s, f x ≤ 0)
+    (h : IntegrableOn f s μ) : integral _ f h.bochnerIntegralExists ≤ 0 :=
+  setIntegral_nonpos_ae hs (.of_forall hf) h
 
-theorem setIntegral_nonpos (hs : MeasurableSet s) (hf : ∀ x, x ∈ s → f x ≤ 0) :
-    ∫ x in s, f x ∂μ ≤ 0 :=
-  setIntegral_nonpos_ae hs <| ae_of_all μ hf
+theorem setIntegral_le_nonneg (hs : MeasurableSet s) (hf : StronglyMeasurable f)
+    (hfi : Integrable f μ) :
+    integral (μ.restrict s) f hfi.restrict.bochnerIntegralExists ≤
+      integral (μ.restrict {y | 0 ≤ f y}) f hfi.restrict.bochnerIntegralExists :=
+  ((hasBochnerIntegral_integral hfi.restrict.bochnerIntegralExists).indicator hs).mono
+    ((hasBochnerIntegral_integral hfi.restrict.bochnerIntegralExists).indicator
+      (stronglyMeasurable_const.measurableSet_le hf))
+    (Eventually.of_forall (indicator_le_indicator_nonneg s f))
 
-theorem setIntegral_nonpos_le {s : Set X} (hs : MeasurableSet s) (hf : StronglyMeasurable f)
-    (hfi : Integrable f μ) : ∫ x in {y | f y ≤ 0}, f x ∂μ ≤ ∫ x in s, f x ∂μ := by
-  rw [← integral_indicator hs, ←
-    integral_indicator (hf.measurableSet_le stronglyMeasurable_const)]
-  exact
-    integral_mono (hfi.indicator (hf.measurableSet_le stronglyMeasurable_const))
-      (hfi.indicator hs) (indicator_nonpos_le_indicator s f)
+theorem setIntegral_nonpos_le (hs : MeasurableSet s) (hf : StronglyMeasurable f)
+    (hfi : Integrable f μ) :
+    integral (μ.restrict {y | f y ≤ 0}) f hfi.restrict.bochnerIntegralExists ≤
+      integral (μ.restrict s) f hfi.restrict.bochnerIntegralExists :=
+  ((hasBochnerIntegral_integral hfi.restrict.bochnerIntegralExists).indicator
+    (hf.measurableSet_le stronglyMeasurable_const)).mono
+    ((hasBochnerIntegral_integral hfi.restrict.bochnerIntegralExists).indicator hs)
+    (Eventually.of_forall (indicator_nonpos_le_indicator s f))
+
+private lemma ofReal_integral_nonneg_eq_lintegral {f : X → ℝ}
+    (hi : Integrable f μ) (hf : 0 ≤ᵐ[μ] f) :
+    ENNReal.ofReal (integral μ f hi.bochnerIntegralExists) =
+      ∫⁻ x, ENNReal.ofReal (f x) ∂μ := by
+  rw [integral_eq_lintegral_of_nonneg_ae hf hi,
+    ENNReal.ofReal_toReal ((hasFiniteIntegral_iff_ofReal hf).mp hi.2).ne]
 
 lemma Integrable.measure_le_integral {f : X → ℝ} (f_int : Integrable f μ) (f_nonneg : 0 ≤ᵐ[μ] f)
     {s : Set X} (hs : ∀ x ∈ s, 1 ≤ f x) :
     μ s ≤ ENNReal.ofReal (∫ x, f x ∂μ) := by
-  rw [ofReal_integral_eq_lintegral_ofReal f_int f_nonneg]
+  rw [ofReal_integral_nonneg_eq_lintegral f_int f_nonneg]
   apply meas_le_lintegral₀
   · exact ENNReal.continuous_ofReal.measurable.comp_aemeasurable f_int.1.aemeasurable
   · intro x hx
     simpa using ENNReal.ofReal_le_ofReal (hs x hx)
 
 lemma integral_le_measure {f : X → ℝ} {s : Set X}
-    (hs : ∀ x ∈ s, f x ≤ 1) (h's : ∀ x ∈ sᶜ, f x ≤ 0) :
+    (hs : ∀ x ∈ s, f x ≤ 1) (h's : ∀ x ∈ sᶜ, f x ≤ 0) (H : Integrable f μ) :
     ENNReal.ofReal (∫ x, f x ∂μ) ≤ μ s := by
-  by_cases H : Integrable f μ; swap
-  · simp [integral_undef H]
   let g x := max (f x) 0
   have g_int : Integrable g μ := H.pos_part
   have : ENNReal.ofReal (∫ x, f x ∂μ) ≤ ENNReal.ofReal (∫ x, g x ∂μ) := by
     apply ENNReal.ofReal_le_ofReal
-    exact integral_mono H g_int (fun x ↦ le_max_left _ _)
+    exact integral_mono H.bochnerIntegralExists g_int.bochnerIntegralExists
+      (fun _ ↦ le_max_left _ _)
   apply this.trans
-  rw [ofReal_integral_eq_lintegral_ofReal g_int (Eventually.of_forall (fun x ↦ le_max_right _ _))]
+  rw [ofReal_integral_nonneg_eq_lintegral g_int (Eventually.of_forall (fun x ↦ le_max_right _ _))]
   apply lintegral_le_meas
   · intro x
     apply ENNReal.ofReal_le_of_le_toReal
@@ -900,33 +789,37 @@ lemma integral_le_measure {f : X → ℝ} {s : Set X}
   · intro x hx
     simpa [g] using h's x hx
 
+theorem integrableOn_of_nonneg_of_le {g : X → ℝ} (hf : ∀ x ∈ s, 0 ≤ f x)
+    (h : ∀ x ∈ s, f x ≤ g x) (hg : IntegrableOn g s μ)
+    (hm : AEStronglyMeasurable f (μ.restrict s)) : IntegrableOn f s μ := by
+  apply Integrable.mono' hg hm
+  have h₁ := (ae_restrict_iff₀ (nullMeasurableSet_le aemeasurable_const hm.aemeasurable)).mpr
+    (Eventually.of_forall hf)
+  have h₂ := (ae_restrict_iff₀ (nullMeasurableSet_le hm.aemeasurable hg.aemeasurable)).mpr
+    (Eventually.of_forall h)
+  filter_upwards [h₁, h₂] with x hx hy
+  rwa [Real.norm_of_nonneg hx]
+
 lemma setIntegral_mono_of_nonneg {g : X → ℝ} (hf : ∀ x ∈ s, 0 ≤ f x)
-    (h : ∀ x ∈ s, f x ≤ g x) (hg : IntegrableOn g s μ) :
-    ∫ x in s, f x ∂μ ≤ ∫ x in s, g x ∂μ := by
-  by_cases h'f : AEStronglyMeasurable f (μ.restrict s); swap
-  · rw [integral_non_aestronglyMeasurable h'f]
-    apply integral_nonneg_of_ae
-    apply (ae_restrict_iff₀ ?_).2
-    · filter_upwards with x hx using (hf x hx).trans (h x hx)
-    · exact nullMeasurableSet_le aemeasurable_const hg.aemeasurable
-  refine integral_mono_of_nonneg ?_ hg ?_
-  · apply (ae_restrict_iff₀ ?_).2
-    · filter_upwards with x hx using hf x hx
-    · exact nullMeasurableSet_le aemeasurable_const h'f.aemeasurable
-  · apply (ae_restrict_iff₀ ?_).2
-    · filter_upwards with x hx using h x hx
-    · exact nullMeasurableSet_le h'f.aemeasurable hg.aemeasurable
+    (h : ∀ x ∈ s, f x ≤ g x) (hg : IntegrableOn g s μ)
+    (hm : AEStronglyMeasurable f (μ.restrict s) := by fun_prop) :
+    integral _ f (integrableOn_of_nonneg_of_le hf h hg hm).bochnerIntegralExists ≤
+      integral _ g hg.bochnerIntegralExists :=
+  integral_mono_ae (integrableOn_of_nonneg_of_le hf h hg hm).bochnerIntegralExists
+    hg.bochnerIntegralExists ((ae_restrict_iff₀ (nullMeasurableSet_le hm.aemeasurable
+      hg.aemeasurable)).mpr (Eventually.of_forall h))
 
 end Nonneg
-
 section IntegrableUnion
 
 variable {ι : Type*} [Countable ι] {μ : Measure X} [NormedAddCommGroup E]
 
 theorem integrableOn_iUnion_of_summable_integral_norm {f : X → E} {s : ι → Set X}
     (hi : ∀ i : ι, IntegrableOn f (s i) μ)
-    (h : Summable fun i : ι => ∫ x : X in s i, ‖f x‖ ∂μ) : IntegrableOn f (iUnion s) μ := by
-  exact (integrable_sum_measure (μ := fun i ↦ μ.restrict (s i)) hi h).mono_measure
+    (h : Summable fun i : ι ↦
+      integral (μ.restrict (s i)) (fun x ↦ ‖f x‖) (hi i).norm.bochnerIntegralExists) :
+    IntegrableOn f (iUnion s) μ :=
+  (integrable_sum_measure (μ := fun i ↦ μ.restrict (s i)) hi h).mono_measure
     Measure.restrict_iUnion_le
 
 variable [TopologicalSpace X] [BorelSpace X] [T2Space X] [IsLocallyFiniteMeasure μ]
@@ -936,14 +829,15 @@ variable [TopologicalSpace X] [BorelSpace X] [T2Space X] [IsLocallyFiniteMeasure
 theorem integrableOn_iUnion_of_summable_norm_restrict {f : C(X, E)} {s : ι → Compacts X}
     (hf : Summable fun i : ι => ‖f.restrict (s i)‖ * μ.real (s i)) :
     IntegrableOn f (⋃ i : ι, s i) μ := by
-  refine
-    integrableOn_iUnion_of_summable_integral_norm
-      (fun i => (map_continuous f).continuousOn.integrableOn_compact (s i).isCompact)
-      (.of_nonneg_of_le (fun ι => integral_nonneg fun x => norm_nonneg _) (fun i => ?_) hf)
-  rw [← (Real.norm_of_nonneg (integral_nonneg fun x => norm_nonneg _) : ‖_‖ = ∫ x in s i, ‖f x‖ ∂μ)]
-  exact
-    norm_setIntegral_le_of_norm_le_const (s i).isCompact.measure_lt_top
-      fun x hx => (norm_norm (f x)).symm ▸ (f.restrict (s i : Set X)).norm_coe_le_norm ⟨x, hx⟩
+  have hi (i : ι) : IntegrableOn f (s i) μ :=
+    (map_continuous f).continuousOn.integrableOn_compact (s i).isCompact
+  have hn (i : ι) : 0 ≤ integral _ (fun x ↦ ‖f x‖) (hi i).norm.bochnerIntegralExists :=
+    integral_nonneg (fun _ ↦ norm_nonneg _) _
+  refine integrableOn_iUnion_of_summable_integral_norm hi (.of_nonneg_of_le hn (fun i ↦ ?_) hf)
+  rw [← Real.norm_of_nonneg (hn i)]
+  refine norm_setIntegral_le_of_norm_le_const (s i).isCompact.measure_lt_top ?_
+    (hi i).norm.bochnerIntegralExists
+  exact fun x hx ↦ (norm_norm (f x)).symm ▸ (f.restrict (s i : Set X)).norm_coe_le_norm ⟨x, hx⟩
 
 /-- If `s` is a countable family of compact sets covering `X`, `f` is a continuous function, and
 the sequence `‖f.restrict (s i)‖ * μ (s i)` is summable, then `f` is integrable. -/
@@ -956,8 +850,9 @@ end IntegrableUnion
 
 /-! ### Continuity of the set integral
 
-We prove that for any set `s`, the function
-`fun f : X →₁[μ] E => ∫ x in s, f x ∂μ` is continuous. -/
+First restrict the class to the event, then apply the continuous linear map into the
+completion. The resulting target value is continuous on every family admitting it.
+-/
 
 section ContinuousSetIntegral
 
@@ -1015,17 +910,30 @@ theorem LpToLpRestrictCLM_coeFn [Fact (1 ≤ p)] (s : Set X) (f : Lp F p μ) :
     LpToLpRestrictCLM X F 𝕜 μ p s f =ᵐ[μ.restrict s] f :=
   MemLp.coeFn_toLp ((Lp.memLp f).restrict s)
 
-@[continuity]
-theorem continuous_setIntegral [NormedSpace ℝ E] (s : Set X) :
-    Continuous fun f : X →₁[μ] E => ∫ x in s, f x ∂μ := by
+open UniformSpace in
+theorem continuous_setIntegral_of_exists [NormedSpace ℝ E] {ι : Type*} [TopologicalSpace ι]
+    {u : ι → X →₁[μ] E} (hu : Continuous u) (s : Set X)
+    (h : ∀ i, BochnerIntegralExists (u i) (μ.restrict s)) :
+    Continuous fun i ↦ integral _ (u i) (h i) := by
   have : Fact ((1 : ℝ≥0∞) ≤ 1) := ⟨le_rfl⟩
-  have h_comp :
-    (fun f : X →₁[μ] E => ∫ x in s, f x ∂μ) =
-      integral (μ.restrict s) ∘ fun f => LpToLpRestrictCLM X E ℝ μ 1 s f := by
-    ext1 f
-    rw [Function.comp_apply, integral_congr_ae (LpToLpRestrictCLM_coeFn ℝ s f)]
-  rw [h_comp]
-  exact continuous_integral.comp (LpToLpRestrictCLM X E ℝ μ 1 s).continuous
+  rw [(Completion.isUniformInducing_coe E).isInducing.continuous_iff]
+  have he : (fun i ↦ (↑(integral _ (u i) (h i)) : Completion E)) =
+      L1.completedIntegral ∘ (LpToLpRestrictCLM X E ℝ μ 1 s) ∘ u := by
+    funext i
+    simp only [Function.comp_apply, ← (hasBochnerIntegral_integral (h i)).completedIntegral_eq]
+    apply congrArg L1.completedIntegral
+    exact Lp.ext ((h i).integrable.coeFn_toL1.trans
+      (LpToLpRestrictCLM_coeFn ℝ s (u i)).symm)
+  change Continuous (fun i ↦ (↑(integral _ (u i) (h i)) : Completion E))
+  rw [he]
+  exact L1.completedIntegral.continuous.comp ((LpToLpRestrictCLM X E ℝ μ 1 s).continuous.comp hu)
+
+@[continuity]
+theorem continuous_setIntegral [NormedSpace ℝ E] [CompleteSpace E] (s : Set X) :
+    Continuous fun f : X →₁[μ] E ↦
+      integral (μ.restrict s) f (L1.integrable_coeFn f).restrict.bochnerIntegralExists :=
+  continuous_setIntegral_of_exists continuous_id s
+    (fun f ↦ (L1.integrable_coeFn f).restrict.bochnerIntegralExists)
 
 end ContinuousSetIntegral
 
@@ -1040,9 +948,14 @@ variable [SigmaAlgebra X] [TopologicalSpace X] [OpensSigmaAlgebra X]
 
 theorem Continuous.integral_pos_of_hasCompactSupport_nonneg_nonzero [IsFiniteMeasureOnCompacts μ]
     {f : X → ℝ} {x : X} (f_cont : Continuous f) (f_comp : HasCompactSupport f) (f_nonneg : 0 ≤ f)
-    (f_x : f x ≠ 0) : 0 < ∫ x, f x ∂μ :=
-  integral_pos_of_integrable_nonneg_nonzero f_cont (f_cont.integrable_of_hasCompactSupport f_comp)
-    f_nonneg f_x
+    (f_x : f x ≠ 0) :
+    0 < integral μ f (f_cont.integrable_of_hasCompactSupport f_comp).bochnerIntegralExists := by
+  have hf := f_cont.integrable_of_hasCompactSupport (μ := μ) f_comp
+  have hp := (setIntegral_pos_iff_support_of_nonneg_ae (ae_of_all _ f_nonneg)
+    (hf.integrableOn (s := univ))).mpr (by
+      rw [inter_univ]
+      exact IsOpen.measure_pos μ f_cont.isOpen_support ⟨x, f_x⟩)
+  rwa [setIntegral_univ hf.bochnerIntegralExists] at hp
 
 end OpenPos
 
@@ -1051,17 +964,21 @@ section Support
 variable {M : Type*} [NormedAddCommGroup M] [NormedSpace ℝ M] {mX : SigmaAlgebra X}
   {ν : Measure X} {F : X → M}
 
-theorem MeasureTheory.setIntegral_support : ∫ x in support F, F x ∂ν = ∫ x, F x ∂ν := by
-  nth_rw 2 [← setIntegral_univ]
-  rw [setIntegral_eq_of_subset_of_forall_sdiff_eq_zero MeasurableSet.univ (subset_univ (support F))]
-  exact fun _ hx => notMem_support.mp <| notMem_of_mem_sdiff hx
+theorem MeasureTheory.setIntegral_support
+    (h : BochnerIntegralExists F ν := by bochner_integral_exists) :
+    integral (ν.restrict (support F)) F
+        (h.choose_spec.restrict_of_ae_compl_eq_zero
+          (.of_forall fun _ hx ↦ notMem_support.mp hx)).bochnerIntegralExists =
+      integral ν F h :=
+  setIntegral_eq_integral_of_forall_compl_eq_zero (fun _ hx ↦ notMem_support.mp hx) h
 
-theorem MeasureTheory.setIntegral_tsupport [TopologicalSpace X] :
-    ∫ x in tsupport F, F x ∂ν = ∫ x, F x ∂ν := by
-  nth_rw 2 [← setIntegral_univ]
-  rw [setIntegral_eq_of_subset_of_forall_sdiff_eq_zero MeasurableSet.univ
-    (subset_univ (tsupport F))]
-  exact fun _ hx => image_eq_zero_of_notMem_tsupport <| notMem_of_mem_sdiff hx
+theorem MeasureTheory.setIntegral_tsupport [TopologicalSpace X]
+    (h : BochnerIntegralExists F ν := by bochner_integral_exists) :
+    integral (ν.restrict (tsupport F)) F
+        (h.choose_spec.restrict_of_ae_compl_eq_zero
+          (.of_forall fun _ hx ↦ image_eq_zero_of_notMem_tsupport hx)).bochnerIntegralExists =
+      integral ν F h :=
+  setIntegral_eq_integral_of_forall_compl_eq_zero (fun _ hx ↦ image_eq_zero_of_notMem_tsupport hx) h
 
 end Support
 
@@ -1126,31 +1043,32 @@ end BilinearMap
 section ParametricIntegral
 
 variable {G 𝕜 : Type*} [TopologicalSpace X]
-  [TopologicalSpace Y] [SigmaAlgebra Y] [OpensSigmaAlgebra Y] {μ : Measure Y}
+  [TopologicalSpace Y] [SigmaAlgebra Y] {μ : Measure Y}
   [NontriviallyNormedField 𝕜] [NormedAddCommGroup E] [NormedSpace ℝ E]
   [NormedAddCommGroup F] [NormedSpace 𝕜 F] [NormedAddCommGroup G] [NormedSpace 𝕜 G]
 
 open Metric ContinuousLinearMap
 
-/-- The parametric integral over a continuous function on a compact set is continuous,
-  under mild assumptions on the topologies involved. -/
+/-- If a continuous family on a compact integration set admits target integrals, then
+the resulting values vary continuously. -/
 theorem continuous_parametric_integral_of_continuous
     [FirstCountableTopology X] [LocallyCompactSpace X]
-    [SecondCountableTopologyEither Y E] [IsLocallyFiniteMeasure μ]
-    {f : X → Y → E} (hf : Continuous f.uncurry) {s : Set Y} (hs : IsCompact s) :
-    Continuous (∫ y in s, f · y ∂μ) := by
+    [OpensSigmaAlgebra Y] [IsLocallyFiniteMeasure μ]
+    {f : X → Y → E} (hf : Continuous f.uncurry) {s : Set Y} (hs : IsCompact s)
+    {I : X → E} (hi : ∀ x, HasBochnerIntegral (f x) (I x) (μ.restrict s)) :
+    Continuous I := by
   rw [continuous_iff_continuousAt]
   intro x₀
   rcases exists_compact_mem_nhds x₀ with ⟨U, U_cpct, U_nhds⟩
   rcases (U_cpct.prod hs).bddAbove_image hf.norm.continuousOn with ⟨M, hM⟩
-  apply continuousAt_of_dominated
-  · filter_upwards with x using Continuous.aestronglyMeasurable (by fun_prop)
+  refine (hi x₀).tendsto_of_dominated_convergence
+    (F := f) (.of_forall hi) (integrableOn_const (C := M) (μ := μ) hs.measure_ne_top) ?_ ?_
   · filter_upwards [U_nhds] with x x_in
     rw [ae_restrict_iff]
     · filter_upwards with t t_in using hM (mem_image_of_mem _ <| mk_mem_prod x_in t_in)
     · exact (isClosed_le (by fun_prop) (by fun_prop)).measurableSet
-  · exact integrableOn_const hs.measure_ne_top
-  · filter_upwards using (by fun_prop)
+  · filter_upwards with a
+    exact (show Continuous (fun i ↦ f i a) by fun_prop).continuousAt.tendsto
 
 /-- Consider a parameterized integral `x ↦ ∫ y, L (g y) (f x y)` where `L` is bilinear,
 `g` is locally integrable and `f` is continuous and uniformly compactly supported. Then the
@@ -1159,75 +1077,47 @@ lemma continuousOn_integral_bilinear_of_locally_integrable_of_compact_support
     [NormedSpace 𝕜 E] (L : F →L[𝕜] G →L[𝕜] E)
     {f : X → Y → G} {s : Set X} {k : Set Y} {g : Y → F}
     (hk : IsCompact k) (hf : ContinuousOn f.uncurry (s ×ˢ univ))
-    (hfs : ∀ p, ∀ x, p ∈ s → x ∉ k → f p x = 0) (hg : IntegrableOn g k μ) :
-    ContinuousOn (fun x ↦ ∫ y, L (g y) (f x y) ∂μ) s := by
-  have A : ∀ p ∈ s, Continuous (f p) := fun p hp ↦ by
-    refine hf.comp_continuous (.prodMk_right _) fun y => ?_
-    simpa only [prodMk_mem_set_prod_eq, mem_univ, and_true] using hp
+    (hfs : ∀ p, ∀ x, p ∈ s → x ∉ k → f p x = 0) (hg : IntegrableOn g k μ)
+    {I : X → E} (hi : ∀ p ∈ s, HasBochnerIntegral (fun y ↦ L (g y) (f p y)) (I p) μ) :
+    ContinuousOn I s := by
   intro q hq
   apply Metric.continuousWithinAt_iff'.2 (fun ε εpos ↦ ?_)
-  obtain ⟨δ, δpos, hδ⟩ : ∃ (δ : ℝ), 0 < δ ∧ ∫ x in k, ‖L‖ * ‖g x‖ * δ ∂μ < ε := by
-    simpa [integral_mul_const] using exists_pos_mul_lt εpos _
+  have hd : Integrable (fun y ↦ ‖L‖ * ‖g y‖) (μ.restrict k) := hg.norm.const_mul _
+  obtain ⟨δ, δpos, hδ⟩ := exists_pos_mul_lt εpos
+    (integral _ (fun y ↦ ‖L‖ * ‖g y‖) hd.bochnerIntegralExists)
+  rw [mul_comm] at hδ
   obtain ⟨v, v_mem, hv⟩ : ∃ v ∈ 𝓝[s] q, ∀ p ∈ v, ∀ x ∈ k, dist (f p x) (f q x) < δ :=
     hk.mem_uniformity_of_prod
       (hf.mono (Set.prod_mono_right (subset_univ k))) hq (dist_mem_uniformity δpos)
   simp_rw [dist_eq_norm] at hv ⊢
-  have I : ∀ p ∈ s, IntegrableOn (fun y ↦ L (g y) (f p y)) k μ := by
-    intro p hp
-    obtain ⟨C, hC⟩ : ∃ C, ∀ y, ‖f p y‖ ≤ C := by
-      have : ContinuousOn (f p) k := by
-        have : ContinuousOn (fun y ↦ (p, y)) k := by fun_prop
-        exact hf.comp this (by simp [MapsTo, hp])
-      rcases IsCompact.exists_bound_of_continuousOn hk this with ⟨C, hC⟩
-      refine ⟨max C 0, fun y ↦ ?_⟩
-      by_cases hx : y ∈ k
-      · exact (hC y hx).trans (le_max_left _ _)
-      · simp [hfs p y hp hx]
-    have : IntegrableOn (fun y ↦ ‖L‖ * ‖g y‖ * C) k μ :=
-      (hg.norm.const_mul _).mul_const _
-    apply Integrable.mono' this ?_ ?_
-    · borelize G
-      apply L.aestronglyMeasurable_comp₂ hg.aestronglyMeasurable
-      apply StronglyMeasurable.aestronglyMeasurable
-      apply Continuous.stronglyMeasurable_of_support_subset_isCompact (A p hp) hk
-      apply support_subset_iff'.2 (fun y hy ↦ hfs p y hp hy)
-    · apply Eventually.of_forall (fun y ↦ (le_opNorm₂ L (g y) (f p y)).trans ?_)
-      gcongr
-      apply hC
   filter_upwards [v_mem, self_mem_nhdsWithin] with p hp h'p
-  calc
-  ‖∫ x, L (g x) (f p x) ∂μ - ∫ x, L (g x) (f q x) ∂μ‖
-    = ‖∫ x in k, L (g x) (f p x) ∂μ - ∫ x in k, L (g x) (f q x) ∂μ‖ := by
-      congr 2
-      · refine (setIntegral_eq_integral_of_forall_compl_eq_zero (fun y hy ↦ ?_)).symm
-        simp [hfs p y h'p hy]
-      · refine (setIntegral_eq_integral_of_forall_compl_eq_zero (fun y hy ↦ ?_)).symm
-        simp [hfs q y hq hy]
-  _ = ‖∫ x in k, L (g x) (f p x) - L (g x) (f q x) ∂μ‖ := by rw [integral_sub (I p h'p) (I q hq)]
-  _ ≤ ∫ x in k, ‖L (g x) (f p x) - L (g x) (f q x)‖ ∂μ := norm_integral_le_integral_norm _
-  _ ≤ ∫ x in k, ‖L‖ * ‖g x‖ * δ ∂μ := by
-      apply integral_mono_of_nonneg (Eventually.of_forall (fun y ↦ by positivity))
-      · exact (hg.norm.const_mul _).mul_const _
-      · filter_upwards with y
-        by_cases hy : y ∈ k
-        · specialize hv p hp y hy
-          calc
-          ‖L (g y) (f p y) - L (g y) (f q y)‖
-            = ‖L (g y) (f p y - f q y)‖ := by simp only [map_sub]
-          _ ≤ ‖L‖ * ‖g y‖ * ‖f p y - f q y‖ := le_opNorm₂ _ _ _
-          _ ≤ ‖L‖ * ‖g y‖ * δ := by gcongr
-        · simp only [hfs p y h'p hy, hfs q y hq hy, sub_self, norm_zero]
-          positivity
-  _ < ε := hδ
+  have hdiff := ((hi p h'p).sub (hi q hq)).restrict_of_ae_compl_eq_zero
+    (s := k) (.of_forall fun y hy ↦ by simp [hfs p y h'p hy, hfs q y hq hy])
+  have hnorm := hdiff.integrable.norm.hasBochnerIntegral
+  refine lt_of_le_of_lt (b := δ * integral _ (fun y ↦ ‖L‖ * ‖g y‖)
+    hd.bochnerIntegralExists) ?_ hδ
+  refine le_trans ?_ (hnorm.mono ((hasBochnerIntegral_integral hd.bochnerIntegralExists).smul δ)
+    (Eventually.of_forall fun y ↦ ?_))
+  · rw [← integral_eq _ hdiff.integrable.norm, integral_norm_eq_lintegral_enorm hdiff.integrable]
+    simpa only [Integrable.norm_toL1_eq_lintegral_norm, ofReal_norm] using hdiff.norm_le
+  · simp only [Pi.smul_apply, smul_eq_mul, Pi.sub_apply]
+    by_cases hy : y ∈ k
+    · rw [← map_sub, mul_comm δ]
+      exact (le_opNorm₂ L _ _).trans (mul_le_mul_of_nonneg_left (hv p hp y hy).le
+        (by positivity))
+    · simp only [hfs p y h'p hy, hfs q y hq hy, sub_self, norm_zero]
+      positivity
 
 /-- Consider a parameterized integral `x ↦ ∫ y, f x y` where `f` is continuous and uniformly
 compactly supported. Then the integral depends continuously on `x`. -/
 lemma continuousOn_integral_of_compact_support
     {f : X → Y → E} {s : Set X} {k : Set Y} [IsFiniteMeasureOnCompacts μ]
     (hk : IsCompact k) (hf : ContinuousOn f.uncurry (s ×ˢ univ))
-    (hfs : ∀ p, ∀ x, p ∈ s → x ∉ k → f p x = 0) :
-    ContinuousOn (fun x ↦ ∫ y, f x y ∂μ) s := by
-  simpa using continuousOn_integral_bilinear_of_locally_integrable_of_compact_support (lsmul ℝ ℝ)
-    hk hf hfs (integrableOn_const hk.measure_ne_top) (g := fun _ ↦ 1)
+    (hfs : ∀ p, ∀ x, p ∈ s → x ∉ k → f p x = 0)
+    {I : X → E} (hi : ∀ p ∈ s, HasBochnerIntegral (f p) (I p) μ) : ContinuousOn I s := by
+  apply continuousOn_integral_bilinear_of_locally_integrable_of_compact_support
+    (μ := μ) (lsmul ℝ ℝ) hk hf hfs (integrableOn_const (μ := μ) (C := (1 : ℝ)) hk.measure_ne_top)
+    (g := fun _ ↦ 1)
+  simpa using hi
 
 end ParametricIntegral

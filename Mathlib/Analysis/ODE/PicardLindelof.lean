@@ -100,15 +100,24 @@ section
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   {f : ℝ → E → E} {α : ℝ → E} {s : Set ℝ} {u : Set E} {t₀ : ℝ}
 
-/-- The Picard iteration. It will be shown that if `α : ℝ → E` and `picard f t₀ x₀ α` agree on an
-interval containing `t₀`, then `α` is a solution to `f` with `α t₀ = x₀` on this interval. -/
-noncomputable def picard (f : ℝ → E → E) (t₀ : ℝ) (x₀ : E) (α : ℝ → E) : ℝ → E :=
-  fun t ↦ x₀ + ∫ τ in t₀..t, f τ (α τ)
+/-- The Picard iterate at one time. Its domain is the existence of this interval integral
+in the original space, without assumptions at unrelated times. -/
+noncomputable def picard (f : ℝ → E → E) (t₀ : ℝ) (x₀ : E) (α : ℝ → E) (t : ℝ)
+    (h : IntervalIntegralExists (fun τ ↦ f τ (α τ)) volume t₀ t := by interval_integral_exists) :
+    E :=
+  x₀ + ∫ τ in t₀..t, f τ (α τ)
 
 @[simp]
-lemma picard_apply {x₀ : E} {t : ℝ} : picard f t₀ x₀ α t = x₀ + ∫ τ in t₀..t, f τ (α τ) := rfl
+lemma picard_apply {x₀ : E} {t : ℝ}
+    (h : IntervalIntegralExists (fun τ ↦ f τ (α τ)) volume t₀ t) :
+    picard f t₀ x₀ α t h = x₀ + ∫ τ in t₀..t, f τ (α τ) := rfl
 
 lemma picard_apply₀ {x₀ : E} : picard f t₀ x₀ α t₀ = x₀ := by simp
+
+lemma picard_eq_iff {x₀ y : E} {t : ℝ}
+    (h : IntervalIntegralExists (fun τ ↦ f τ (α τ)) volume t₀ t) :
+    picard f t₀ x₀ α t h = y ↔ HasIntervalIntegral (fun τ ↦ f τ (α τ)) (y - x₀) volume t₀ t := by
+  rw [picard_apply, ← intervalIntegral_eq_iff_hasIntervalIntegral h, eq_sub_iff_add_eq, add_comm]
 
 /-- Given a $C^n$ time-dependent vector field `f` and a $C^n$ curve `α`, the composition `f t (α t)`
 is $C^n$ in `t`. -/
@@ -274,16 +283,28 @@ lemma intervalIntegrable_comp_compProj (hf : IsPicardLindelof f t₀ x₀ a r L 
   apply α.continuousOn_comp_compProj hf |>.mono
   exact uIcc_subset_Icc t₀.2 t.2
 
+/-- A Picard operator on the entire curve space requires all the indicated primitives,
+including in an incomplete target. -/
+def PicardExists (f : ℝ → E → E) {tmin tmax : ℝ} (t₀ : Icc tmin tmax) (x₀ : E) (r L : ℝ≥0) :
+    Prop :=
+  ∀ (α : FunSpace t₀ x₀ r L) (t : Icc tmin tmax),
+    IntervalIntegralExists (fun τ ↦ f τ (α.compProj τ)) volume t₀ t
+
+lemma picardExists [CompleteSpace E] (hf : IsPicardLindelof f t₀ x₀ a r L K) :
+    PicardExists f t₀ x₀ r L :=
+  fun α t ↦ (intervalIntegrable_comp_compProj hf α t).intervalIntegralExists
+
+variable (hi : PicardExists f t₀ x₀ r L)
+
 /-- The map on `FunSpace` defined by `picard`, some `n`-th iterate of which will be a contracting
 map -/
 noncomputable def next (hf : IsPicardLindelof f t₀ x₀ a r L K) (hx : x ∈ closedBall x₀ r)
     (α : FunSpace t₀ x₀ r L) : FunSpace t₀ x₀ r L where
-  toFun t := picard f t₀ x α.compProj t
+  toFun t := picard f t₀ x α.compProj t (hi α t)
   lipschitzWith := LipschitzWith.of_dist_le_mul fun t₁ t₂ ↦ by
     rw [dist_eq_norm, picard_apply, picard_apply, add_sub_add_left_eq_sub,
-      integral_interval_sub_left (intervalIntegrable_comp_compProj hf _ t₁)
-        (intervalIntegrable_comp_compProj hf _ t₂), Subtype.dist_eq, Real.dist_eq]
-    apply intervalIntegral.norm_integral_le_of_norm_le_const
+      integral_interval_sub_left (hi α t₁) (hi α t₂), Subtype.dist_eq, Real.dist_eq]
+    refine intervalIntegral.norm_integral_le_of_norm_le_const ?_ _
     intro t ht
     -- Can `grind` do this in the future?
     have ht : t ∈ Icc tmin tmax := subset_trans uIoc_subset_uIcc (uIcc_subset_Icc t₂.2 t₁.2) ht
@@ -293,32 +314,40 @@ noncomputable def next (hf : IsPicardLindelof f t₀ x₀ a r L K) (hx : x ∈ c
 @[simp]
 lemma next_apply (hf : IsPicardLindelof f t₀ x₀ a r L K) (hx : x ∈ closedBall x₀ r)
     (α : FunSpace t₀ x₀ r L) {t : Icc tmin tmax} :
-    next hf hx α t = picard f t₀ x α.compProj t := rfl
+    next hi hf hx α t = picard f t₀ x α.compProj t (hi α t) := rfl
 
 lemma next_apply₀ (hf : IsPicardLindelof f t₀ x₀ a r L K) (hx : x ∈ closedBall x₀ r)
-    (α : FunSpace t₀ x₀ r L) : next hf hx α t₀ = x := by simp
+    (α : FunSpace t₀ x₀ r L) : next hi hf hx α t₀ = x := by simp
 
 /-- `α` is a fixed point of `next` if and only if it satisfies the integral equation
 `α t = x + ∫_{t₀}^t f τ (α τ) dτ` for all `t`. -/
 lemma isFixedPt_next_iff (hf : IsPicardLindelof f t₀ x₀ a r L K) (hx : x ∈ closedBall x₀ r)
     {α : FunSpace t₀ x₀ r L} :
-    IsFixedPt (next hf hx) α ↔ ∀ t, α t = picard f t₀ x α.compProj t := by
+    IsFixedPt (next hi hf hx) α ↔ ∀ t, α t = picard f t₀ x α.compProj t (hi α t) := by
   constructor
   · exact fun hα t ↦ congrArg (· t) hα |>.symm
   · intro h
     ext t
     rw [h, next_apply]
 
+lemma hasIntervalIntegral_of_isFixedPt (hf : IsPicardLindelof f t₀ x₀ a r L K)
+    (hx : x ∈ closedBall x₀ r) {α : FunSpace t₀ x₀ r L} (hα : IsFixedPt (next hi hf hx) α)
+    {t : ℝ} (ht : t ∈ Icc tmin tmax) :
+    HasIntervalIntegral (fun τ ↦ f τ (α.compProj τ)) (α.compProj t - x) volume t₀ t := by
+  rw [compProj_of_mem ht]
+  exact (picard_eq_iff (hi α ⟨t, ht⟩)).mp
+    ((isFixedPt_next_iff hi hf hx).mp hα ⟨t, ht⟩).symm
+
 /-- A key step in the inductive case of `dist_iterate_next_apply_le` -/
 lemma dist_comp_iterate_next_le (hf : IsPicardLindelof f t₀ x₀ a r L K)
     (hx : x ∈ closedBall x₀ r) (n : ℕ) (t : Icc tmin tmax)
     {α β : FunSpace t₀ x₀ r L}
-    (h : dist ((next hf hx)^[n] α t) ((next hf hx)^[n] β t) ≤
+    (h : dist ((next hi hf hx)^[n] α t) ((next hi hf hx)^[n] β t) ≤
       (K * |t - t₀.1|) ^ n / (n ! : ℝ) * dist α β) :
-    dist (f t ((next hf hx)^[n] α t)) (f t ((next hf hx)^[n] β t)) ≤
+    dist (f t ((next hi hf hx)^[n] α t)) (f t ((next hi hf hx)^[n] β t)) ≤
       K ^ (n + 1) * |t - t₀.1| ^ n / (n ! : ℝ) * dist α β :=
   calc
-    _ ≤ K * dist ((next hf hx)^[n] α t) ((next hf hx)^[n] β t) :=
+    _ ≤ K * dist ((next hi hf hx)^[n] α t) ((next hi hf hx)^[n] β t) :=
       hf.lipschitzOnWith t.1 t.2 |>.dist_le_mul
         _ (FunSpace.mem_closedBall hf.mul_max_le) _ (FunSpace.mem_closedBall hf.mul_max_le)
     _ ≤ K ^ (n + 1) * |t - t₀.1| ^ n / (n ! : ℝ) * dist α β := by
@@ -329,7 +358,7 @@ lemma dist_comp_iterate_next_le (hf : IsPicardLindelof f t₀ x₀ a r L K)
 /-- A time-dependent bound on the distance between the `n`-th iterates of `next` on two curves -/
 lemma dist_iterate_next_apply_le (hf : IsPicardLindelof f t₀ x₀ a r L K)
     (hx : x ∈ closedBall x₀ r) (α β : FunSpace t₀ x₀ r L) (n : ℕ) (t : Icc tmin tmax) :
-    dist ((next hf hx)^[n] α t) ((next hf hx)^[n] β t) ≤
+    dist ((next hi hf hx)^[n] α t) ((next hi hf hx)^[n] β t) ≤
       (K * |t.1 - t₀.1|) ^ n / (n ! : ℝ) * dist α β := by
   induction n generalizing t with
   | zero => simpa using!
@@ -337,42 +366,43 @@ lemma dist_iterate_next_apply_le (hf : IsPicardLindelof f t₀ x₀ a r L K)
   | succ n hn =>
     rw [iterate_succ_apply', iterate_succ_apply', dist_eq_norm, next_apply,
       next_apply, picard_apply, picard_apply, add_sub_add_left_eq_sub,
-      ← intervalIntegral.integral_sub (intervalIntegrable_comp_compProj hf _ t)
-        (intervalIntegrable_comp_compProj hf _ t)]
-    calc
-      _ ≤ ∫ τ in uIoc t₀.1 t.1, K ^ (n + 1) * |τ - t₀| ^ n / (n ! : ℝ) * dist α β := by
-        rw [intervalIntegral.norm_intervalIntegral_eq]
-        apply MeasureTheory.norm_integral_le_of_norm_le (Continuous.integrableOn_uIoc (by fun_prop))
-        apply ae_restrict_mem measurableSet_Ioc |>.mono
-        intro t' ht'
-        -- Can `grind` do this in the future?
-        have ht' : t' ∈ Icc tmin tmax :=
-          subset_trans uIoc_subset_uIcc (uIcc_subset_Icc t₀.2 t.2) ht'
-        rw [← dist_eq_norm, compProj_of_mem, compProj_of_mem]
-        exact dist_comp_iterate_next_le hf hx _ ⟨t', ht'⟩ (hn _)
-      _ ≤ (K * |t.1 - t₀.1|) ^ (n + 1) / ((n + 1)! : ℝ) * dist α β := by
-        apply le_of_abs_le
-        -- critical: `integral_pow_abs_sub_uIoc`
-        rw [← intervalIntegral.abs_intervalIntegral_eq, intervalIntegral.integral_mul_const,
-          intervalIntegral.integral_div, intervalIntegral.integral_const_mul, abs_mul, abs_div,
-          abs_mul, intervalIntegral.abs_intervalIntegral_eq, integral_pow_abs_sub_uIoc, abs_div,
-          abs_pow, abs_pow, abs_dist, NNReal.abs_eq, abs_abs, ← mul_div_assoc₀, div_div₀, ← mul_pow]
-        have hfac : ((n + 1)! : ℝ) = ((n : ℝ) + 1) * n ! := by
-          rw [Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ]
-        simp only [abs_of_nonneg (show 0 ≤ (n : ℝ) + 1 by positivity),
-          abs_of_nonneg (show 0 ≤ (n ! : ℝ) by positivity), hfac]
-        exact le_rfl
+      ← intervalIntegral.integral_sub (hi _ t) (hi _ t),
+      intervalIntegral.norm_intervalIntegral_eq _ _ _ _ _]
+    have hpow := (integral_eq_iff_hasBochnerIntegral _).mp
+      (integral_pow_abs_sub_uIoc (a := t₀) (b := t) (n := n))
+    let A := (K : ℝ) ^ (n + 1) / (n ! : ℝ) * dist α β
+    have hb : HasBochnerIntegral
+        (fun τ : ℝ ↦ K ^ (n + 1) * |τ - t₀| ^ n / (n ! : ℝ) * dist α β)
+        (A * (|t.1 - t₀| ^ (n + 1) / ((n : ℝ) + 1)))
+        (volume.restrict (uIoc t₀.1 t.1)) := by
+      refine (hpow.smul A).congr (.of_forall fun τ ↦ ?_)
+      simp only [Pi.smul_apply, smul_eq_mul, A]
+      ring
+    refine (MeasureTheory.norm_integral_le_of_norm_le hb.integrable ?_ _).trans_eq ?_
+    · apply (ae_restrict_mem measurableSet_uIoc).mono
+      intro t' ht'
+      have ht' : t' ∈ Icc tmin tmax :=
+        subset_trans uIoc_subset_uIcc (uIcc_subset_Icc t₀.2 t.2) ht'
+      change ‖f t' (((next hi hf hx)^[n] α).compProj t') -
+        f t' (((next hi hf hx)^[n] β).compProj t')‖ ≤ _
+      rw [← dist_eq_norm, compProj_of_mem ht', compProj_of_mem ht']
+      exact dist_comp_iterate_next_le hi hf hx _ ⟨t', ht'⟩ (hn _)
+    · rw [hb.integral_eq, mul_pow]
+      dsimp [A]
+      field_simp
+      rw [Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ]
+      ring
 
 /-- The `n`-th iterate of `next` is Lipschitz continuous with respect to `FunSpace`, with constant
 $(K \max(t_{\mathrm{max}}, t_{\mathrm{min}})^n / n!$. -/
 lemma dist_iterate_next_iterate_next_le (hf : IsPicardLindelof f t₀ x₀ a r L K)
     (hx : x ∈ closedBall x₀ r) (α β : FunSpace t₀ x₀ r L) (n : ℕ) :
-    dist ((next hf hx)^[n] α) ((next hf hx)^[n] β) ≤
+    dist ((next hi hf hx)^[n] α) ((next hi hf hx)^[n] β) ≤
       (K * max (tmax - t₀) (t₀ - tmin)) ^ n / (n ! : ℝ) * dist α β := by
   rw [← MetricSpace.isometry_induced FunSpace.toContinuousMap FunSpace.toContinuousMap.injective
     |>.dist_eq, ContinuousMap.dist_le]
   · intro t
-    apply le_trans <| dist_iterate_next_apply_le hf hx α β n t
+    apply le_trans <| dist_iterate_next_apply_le hi hf hx α β n t
     gcongr
     exact abs_sub_le_max_sub t.2.1 t.2.2 _
   · have : 0 ≤ max (tmax - t₀) (t₀ - tmin) := le_max_of_le_left <| sub_nonneg_of_le t₀.2.2
@@ -382,21 +412,22 @@ lemma dist_iterate_next_iterate_next_le (hf : IsPicardLindelof f t₀ x₀ a r L
 independent of the initial point. -/
 lemma exists_contractingWith_iterate_next (hf : IsPicardLindelof f t₀ x₀ a r L K) :
     ∃ (n : ℕ) (C : ℝ≥0), ∀ (x : E) (hx : x ∈ closedBall x₀ r),
-      ContractingWith C (next hf hx)^[n] := by
+      ContractingWith C (next hi hf hx)^[n] := by
   obtain ⟨n, hn⟩ := FloorSemiring.tendsto_pow_div_factorial_atTop (K * max (tmax - t₀) (t₀ - tmin))
     |>.eventually (gt_mem_nhds zero_lt_one) |>.exists
   have : (0 : ℝ) ≤ (K * max (tmax - t₀) (t₀ - tmin)) ^ n / (n ! : ℝ) := by
     have : 0 ≤ max (tmax - t₀) (t₀ - tmin) := le_max_of_le_left <| sub_nonneg_of_le t₀.2.2
     positivity
   refine ⟨n, ⟨_, this⟩, fun x hx ↦ ?_⟩
-  exact ⟨hn, LipschitzWith.of_dist_le_mul fun α β ↦ dist_iterate_next_iterate_next_le hf hx α β n⟩
+  exact ⟨hn, LipschitzWith.of_dist_le_mul fun α β ↦
+    dist_iterate_next_iterate_next_le hi hf hx α β n⟩
 
 /-- The map `next` has a fixed point in the space of curves. This will be used to construct a
 solution `α : ℝ → E` to the ODE. -/
 lemma exists_isFixedPt_next [CompleteSpace E] (hf : IsPicardLindelof f t₀ x₀ a r L K)
     (hx : x ∈ closedBall x₀ r) :
-    ∃ α : FunSpace t₀ x₀ r L, IsFixedPt (next hf hx) α :=
-  let ⟨_, _, h⟩ := exists_contractingWith_iterate_next hf
+    ∃ α : FunSpace t₀ x₀ r L, IsFixedPt (next (picardExists hf) hf hx) α :=
+  let ⟨_, _, h⟩ := exists_contractingWith_iterate_next (picardExists hf) hf
   ⟨_, h x hx |>.isFixedPt_fixedPoint_iterate⟩
 
 /-! ## Lipschitz continuity of the solution with respect to the initial condition
@@ -410,7 +441,7 @@ distance between `α` and `next^[m]^[n] α`.
 /-- A key step in the base case of `exists_forall_closedBall_funSpace_dist_le_mul` -/
 lemma dist_next_next (hf : IsPicardLindelof f t₀ x₀ a r L K) (hx : x ∈ closedBall x₀ r)
     (hy : y ∈ closedBall x₀ r) (α : FunSpace t₀ x₀ r L) :
-    dist (next hf hx α) (next hf hy α) = dist x y := by
+    dist (next hi hf hx α) (next hi hf hy α) = dist x y := by
   have : Nonempty (Icc tmin tmax) := ⟨t₀⟩ -- needed for `ciSup_const`
   rw [← MetricSpace.isometry_induced FunSpace.toContinuousMap FunSpace.toContinuousMap.injective
     |>.dist_eq, dist_eq_norm, ContinuousMap.norm_eq_iSup_norm]
@@ -418,31 +449,31 @@ lemma dist_next_next (hf : IsPicardLindelof f t₀ x₀ a r L K) (hx : x ∈ clo
 
 lemma dist_iterate_next_le (hf : IsPicardLindelof f t₀ x₀ a r L K) (hx : x ∈ closedBall x₀ r)
     (α : FunSpace t₀ x₀ r L) (n : ℕ) :
-    dist α ((next hf hx)^[n] α) ≤
+    dist α ((next hi hf hx)^[n] α) ≤
       (∑ i ∈ Finset.range n, (K * max (tmax - t₀) (t₀ - tmin)) ^ i / (i ! : ℝ))
-        * dist α (next hf hx α) := by
-  nth_rw 1 [← iterate_zero_apply (next hf hx) α]
+        * dist α (next hi hf hx α) := by
+  nth_rw 1 [← iterate_zero_apply (next hi hf hx) α]
   rw [Finset.sum_mul]
-  apply dist_le_range_sum_of_dist_le (f := fun i ↦ (next hf hx)^[i] α)
-  intro i hi
+  apply dist_le_range_sum_of_dist_le (f := fun i ↦ (next hi hf hx)^[i] α)
+  intro i _
   rw [iterate_succ_apply]
-  exact dist_iterate_next_iterate_next_le hf hx _ _ i
+  exact dist_iterate_next_iterate_next_le hi hf hx _ _ i
 
 lemma dist_iterate_iterate_next_le_of_lipschitzWith (hf : IsPicardLindelof f t₀ x₀ a r L K)
     (hx : x ∈ closedBall x₀ r) (α : FunSpace t₀ x₀ r L) {m : ℕ} {C : ℝ≥0}
-    (hm : LipschitzWith C (next hf hx)^[m]) (n : ℕ) :
-    dist α ((next hf hx)^[m]^[n] α) ≤
+    (hm : LipschitzWith C (next hi hf hx)^[m]) (n : ℕ) :
+    dist α ((next hi hf hx)^[m]^[n] α) ≤
       (∑ i ∈ Finset.range m, (K * max (tmax - t₀) (t₀ - tmin)) ^ i / (i ! : ℝ)) *
-        (∑ i ∈ Finset.range n, (C : ℝ) ^ i) * dist α (next hf hx α) := by
-  nth_rw 1 [← iterate_zero_apply (next hf hx) α]
+        (∑ i ∈ Finset.range n, (C : ℝ) ^ i) * dist α (next hi hf hx α) := by
+  nth_rw 1 [← iterate_zero_apply (next hi hf hx) α]
   rw [Finset.mul_sum, Finset.sum_mul]
-  apply dist_le_range_sum_of_dist_le (f := fun i ↦ (next hf hx)^[m]^[i] α)
-  intro i hi
+  apply dist_le_range_sum_of_dist_le (f := fun i ↦ (next hi hf hx)^[m]^[i] α)
+  intro i _
   rw [iterate_succ_apply]
   apply le_trans <| hm.dist_iterate_succ_le_geometric α i
   rw [mul_assoc, mul_comm ((C : ℝ) ^ i), ← mul_assoc]
   gcongr
-  exact dist_iterate_next_le hf hx α m
+  exact dist_iterate_next_le hi hf hx α m
 
 /-- The pointwise distance between any two integral curves `α` and `β` over their domains is bounded
 by a constant `L'` times the distance between their respective initial points. This is the result of
@@ -451,9 +482,10 @@ the local solution of a vector field is Lipschitz continuous in the initial cond
 lemma exists_forall_closedBall_funSpace_dist_le_mul [CompleteSpace E]
     (hf : IsPicardLindelof f t₀ x₀ a r L K) :
     ∃ L' : ℝ≥0, ∀ (x y : E) (hx : x ∈ closedBall x₀ r) (hy : y ∈ closedBall x₀ r)
-      (α β : FunSpace t₀ x₀ r L) (_ : IsFixedPt (next hf hx) α) (_ : IsFixedPt (next hf hy) β),
+      (α β : FunSpace t₀ x₀ r L) (_ : IsFixedPt (next hi hf hx) α)
+      (_ : IsFixedPt (next hi hf hy) β),
       dist α β ≤ L' * dist x y := by
-  obtain ⟨m, C, h⟩ := exists_contractingWith_iterate_next hf
+  obtain ⟨m, C, h⟩ := exists_contractingWith_iterate_next hi hf
   have hC : (C : ℝ) < 1 := by
     exact_mod_cast (h x₀ (mem_closedBall_self r.coe_nonneg)).1
   let L' := (∑ i ∈ Finset.range m, (K * max (tmax - t₀) (t₀ - tmin)) ^ i / (i ! : ℝ)) *
@@ -464,7 +496,7 @@ lemma exists_forall_closedBall_funSpace_dist_le_mul [CompleteSpace E]
   refine ⟨.mk L' hL', fun x y hx hy α β hα hβ ↦ ?_⟩
   rw [NNReal.coe_mk]
   apply le_of_tendsto_of_tendsto' (b := Filter.atTop) _ _ <|
-    dist_iterate_iterate_next_le_of_lipschitzWith hf hy α (h y hy).2
+    dist_iterate_iterate_next_le_of_lipschitzWith hi hf hy α (h y hy).2
   · apply Filter.Tendsto.comp (y := 𝓝 β) (tendsto_const_nhds.dist Filter.tendsto_id)
     rw [h y hy |>.fixedPoint_unique (hβ.iterate m)]
     exact h y hy |>.tendsto_iterate_fixedPoint α
@@ -481,27 +513,35 @@ end FunSpace
 
 section
 
-variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   {f : ℝ → E → E} {α : ℝ → E} {s : Set ℝ} {u : Set E} {t₀ tmin tmax : ℝ}
 
 -- TODO: generalise to open sets and `Ici` and `Iic`
-/-- If the time-dependent vector field `f` and the curve `α` are continuous, then `f t (α t)` is the
-derivative of `picard f t₀ x₀ α`. -/
+/-- A curve giving the Picard values near `t` has derivative `f t (α t)` there. -/
 lemma hasDerivWithinAt_picard_Icc
-    (ht₀ : t₀ ∈ Icc tmin tmax)
     (hf : ContinuousOn (uncurry f) ((Icc tmin tmax) ×ˢ u))
     (hα : ContinuousOn α (Icc tmin tmax))
     (hmem : ∀ t ∈ Icc tmin tmax, α t ∈ u) (x₀ : E)
-    {t : ℝ} (ht : t ∈ Icc tmin tmax) :
-    HasDerivWithinAt (picard f t₀ x₀ α) (f t (α t)) (Icc tmin tmax) t := by
-  apply HasDerivWithinAt.const_add
-  have : Fact (t ∈ Icc tmin tmax) := ⟨ht⟩ -- needed to synthesise `FTCFilter` for `Icc`
-  apply intervalIntegral.integral_hasDerivWithinAt_right _ -- need `CompleteSpace E` and `Icc`
-    (continuousOn_comp hf hα hmem |>.stronglyMeasurableAtFilter_nhdsWithin measurableSet_Icc t)
-    (continuousOn_comp hf hα hmem _ ht)
-  apply ContinuousOn.intervalIntegrable
-  apply continuousOn_comp hf hα hmem |>.mono
-  exact uIcc_subset_Icc ht₀ ht
+    {P : ℝ → E} {t : ℝ} (ht : t ∈ Icc tmin tmax)
+    (hP : ∀ᶠ y in 𝓝[Icc tmin tmax] t,
+      HasIntervalIntegral (fun τ ↦ f τ (α τ)) (P y - x₀) volume t₀ y) :
+    HasDerivWithinAt P (f t (α t)) (Icc tmin tmax) t := by
+  have : Fact (t ∈ Icc tmin tmax) := ⟨ht⟩
+  simpa only [sub_add_cancel] using
+    (intervalIntegral.integral_hasDerivWithinAt_right (P := fun y ↦ P y - x₀) hP
+      (continuousOn_comp hf hα hmem _ ht)).add_const x₀
+
+/-- A differential solution on a segment satisfies the integral equation in its target. -/
+lemma hasIntervalIntegral_of_hasDerivWithinAt {t : ℝ}
+    (hf : ContinuousOn (uncurry f) ((uIcc t₀ t) ×ˢ u))
+    (hα : ∀ t' ∈ uIcc t₀ t, HasDerivWithinAt α (f t' (α t')) (uIcc t₀ t) t')
+    (hmap : MapsTo α (uIcc t₀ t) u) :
+    HasIntervalIntegral (fun τ ↦ f τ (α τ)) (α t - α t₀) volume t₀ t := by
+  refine hasIntervalIntegral_of_hasDeriv_right (HasDerivWithinAt.continuousOn hα) ?_
+    (continuousOn_comp hf (HasDerivWithinAt.continuousOn hα) hmap |>.intervalIntegrable)
+  intro t' ht'
+  apply HasDerivAt.hasDerivWithinAt
+  exact hα t' (Ioo_subset_Icc_self ht') |>.hasDerivAt <| Icc_mem_nhds ht'.1 ht'.2
 
 /-- Converse of `hasDerivWithinAt_picard_Icc`: if `f` is the derivative along `α`, then `α`
 satisfies the integral equation. -/
@@ -509,26 +549,22 @@ lemma picard_eq_of_hasDerivAt {t : ℝ}
     (hf : ContinuousOn (uncurry f) ((uIcc t₀ t) ×ˢ u))
     (hα : ∀ t' ∈ uIcc t₀ t, HasDerivWithinAt α (f t' (α t')) (uIcc t₀ t) t')
     (hmap : MapsTo α (uIcc t₀ t) u) :
-    picard f t₀ (α t₀) α t = α t := by
-  rw [← add_sub_cancel (α t₀) (α t), picard_apply,
-    integral_eq_sub_of_hasDeriv_right (HasDerivWithinAt.continuousOn hα) _
-      (continuousOn_comp hf (HasDerivWithinAt.continuousOn hα) hmap |>.intervalIntegrable)]
-  intro t' ht'
-  apply HasDerivAt.hasDerivWithinAt
-  exact hα t' (Ioo_subset_Icc_self ht') |>.hasDerivAt <| Icc_mem_nhds ht'.1 ht'.2
+    picard f t₀ (α t₀) α t
+      (hasIntervalIntegral_of_hasDerivWithinAt hf hα hmap).intervalIntegralExists = α t :=
+  (picard_eq_iff _).mpr (hasIntervalIntegral_of_hasDerivWithinAt hf hα hmap)
 
-/-- If the time-dependent vector field `f` is $C^n$ and the curve `α` is continuous, then
-`picard f t₀ x₀ α` is also $C^n$. This version works for `n : ℕ`. -/
-lemma contDiffOn_nat_picard_Icc
-    (ht₀ : t₀ ∈ Icc tmin tmax) {n : ℕ}
+/-- A fixed point of Picard iteration for a $C^n$ vector field is $C^n$. -/
+lemma contDiffOn_nat_picard_Icc {n : ℕ}
     (hf : ContDiffOn ℝ n (uncurry f) ((Icc tmin tmax) ×ˢ u))
     (hα : ContinuousOn α (Icc tmin tmax))
     (hmem : ∀ t ∈ Icc tmin tmax, α t ∈ u) (x₀ : E)
-    (heqon : ∀ t ∈ Icc tmin tmax, α t = picard f t₀ x₀ α t) :
-    ContDiffOn ℝ n (picard f t₀ x₀ α) (Icc tmin tmax) := by
+    (heqon : ∀ t ∈ Icc tmin tmax,
+      HasIntervalIntegral (fun τ ↦ f τ (α τ)) (α t - x₀) volume t₀ t) :
+    ContDiffOn ℝ n α (Icc tmin tmax) := by
   by_cases hlt : tmin < tmax
   · have (t) (ht : t ∈ Icc tmin tmax) :=
-      hasDerivWithinAt_picard_Icc ht₀ hf.continuousOn hα hmem x₀ ht
+      hasDerivWithinAt_picard_Icc (P := α) (t₀ := t₀) hf.continuousOn hα hmem x₀ ht
+        (Filter.eventually_of_mem self_mem_nhdsWithin heqon)
     induction n with
     | zero =>
       simp only [Nat.cast_zero, contDiffOn_zero] at *
@@ -537,30 +573,26 @@ lemma contDiffOn_nat_picard_Icc
       simp only [Nat.cast_add, Nat.cast_one] at *
       rw [contDiffOn_succ_iff_derivWithin <| uniqueDiffOn_Icc hlt]
       refine ⟨fun t ht ↦ HasDerivWithinAt.differentiableWithinAt (this t ht), by simp, ?_⟩
-      apply contDiffOn_comp hf.of_succ (ContDiffOn.congr (hn hf.of_succ) heqon) hmem |>.congr
+      apply contDiffOn_comp hf.of_succ (hn hf.of_succ) hmem |>.congr
       intro t ht
       exact HasDerivWithinAt.derivWithin (this t ht) <| (uniqueDiffOn_Icc hlt).uniqueDiffWithinAt ht
-  · rw [(subsingleton_Icc_of_ge (not_lt.mp hlt)).eq_singleton_of_mem ht₀]
-    intro t ht
-    rw [eq_of_mem_singleton ht]
+  · intro t ht
+    rw [(subsingleton_Icc_of_ge (not_lt.mp hlt)).eq_singleton_of_mem ht]
     exact contDiffWithinAt_singleton
 
-/-- If the time-dependent vector field `f` is $C^n$ and the curve `α` is continuous, then
-`picard f t₀ x₀ α` is also $C^n$. This version works for `n : ℕ∞`.
-
-TODO: Extend to the analytic `n = ⊤` case. -/
-lemma contDiffOn_enat_picard_Icc
-    (ht₀ : t₀ ∈ Icc tmin tmax) {n : ℕ∞}
+/-- Smoothness of a fixed point of Picard iteration, including infinite differentiability. -/
+lemma contDiffOn_enat_picard_Icc {n : ℕ∞}
     (hf : ContDiffOn ℝ n (uncurry f) ((Icc tmin tmax) ×ˢ u))
     (hα : ContinuousOn α (Icc tmin tmax))
     (hmem : ∀ t ∈ Icc tmin tmax, α t ∈ u) (x₀ : E)
-    (heqon : ∀ t ∈ Icc tmin tmax, α t = picard f t₀ x₀ α t) :
-    ContDiffOn ℝ n (picard f t₀ x₀ α) (Icc tmin tmax) := by
+    (heqon : ∀ t ∈ Icc tmin tmax,
+      HasIntervalIntegral (fun τ ↦ f τ (α τ)) (α t - x₀) volume t₀ t) :
+    ContDiffOn ℝ n α (Icc tmin tmax) := by
   induction n with
   | top =>
     rw [contDiffOn_infty] at *
-    exact fun k ↦ contDiffOn_nat_picard_Icc ht₀ (hf k) hα hmem x₀ heqon
-  | coe n => exact contDiffOn_nat_picard_Icc ht₀ hf hα hmem x₀ heqon
+    exact fun k ↦ contDiffOn_nat_picard_Icc (hf k) hα hmem x₀ heqon
+  | coe n => exact contDiffOn_nat_picard_Icc hf hα hmem x₀ heqon
 
 /-- Solutions to ODEs defined by $C^n$ vector fields are also $C^n$. -/
 theorem contDiffOn_enat_Icc_of_hasDerivWithinAt {n : ℕ∞}
@@ -571,13 +603,12 @@ theorem contDiffOn_enat_Icc_of_hasDerivWithinAt {n : ℕ∞}
   by_cases hlt : tmin < tmax
   · set t₀ := (tmin + tmax) / 2 with h
     have ht₀ : t₀ ∈ Icc tmin tmax := ⟨by linarith, by linarith⟩
-    have : ∀ t ∈ Icc tmin tmax, α t = picard f t₀ (α t₀) α t := by
-      intro t ht
-      have : uIcc t₀ t ⊆ Icc tmin tmax := uIcc_subset_Icc ht₀ ht
-      rw [picard_eq_of_hasDerivAt (hf.continuousOn.mono (prod_subset_prod_left this))
-        (fun t' ht' ↦ hα t' (this ht') |>.mono this) (hmem.mono_left this)]
-    exact contDiffOn_enat_picard_Icc ht₀ hf (HasDerivWithinAt.continuousOn hα) hmem (α t₀) this
-      |>.congr this
+    refine contDiffOn_enat_picard_Icc (t₀ := t₀) hf (HasDerivWithinAt.continuousOn hα)
+      hmem (α t₀) (fun t ht ↦ ?_)
+    have hsub : uIcc t₀ t ⊆ Icc tmin tmax := uIcc_subset_Icc ht₀ ht
+    exact hasIntervalIntegral_of_hasDerivWithinAt
+      (hf.continuousOn.mono (prod_subset_prod_left hsub))
+      (fun t' ht' ↦ (hα t' (hsub ht')).mono hsub) (hmem.mono_left hsub)
   · rw [not_lt, le_iff_lt_or_eq] at hlt
     cases hlt with
     | inl h =>
@@ -724,11 +755,13 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E
 /-- **Picard-Lindelöf (Cauchy-Lipschitz) theorem**, integral form. This version shows the existence
 of a local solution whose initial point `x` may be different from the centre `x₀` of the closed
 ball within which the properties of the vector field hold. -/
-theorem exists_eq_forall_mem_Icc_eq_picard
+theorem exists_eq_forall_mem_Icc_hasIntervalIntegral
     (hf : IsPicardLindelof f t₀ x₀ a r L K) (hx : x ∈ closedBall x₀ r) :
-    ∃ α : ℝ → E, α t₀ = x ∧ ∀ t ∈ Icc tmin tmax, α t = ODE.picard f t₀ x α t := by
+    ∃ α : ℝ → E, α t₀ = x ∧ ∀ t ∈ Icc tmin tmax,
+      HasIntervalIntegral (fun τ ↦ f τ (α τ)) (α t - x) volume t₀ t := by
   obtain ⟨α, hα⟩ := FunSpace.exists_isFixedPt_next hf hx
-  refine ⟨(FunSpace.next hf hx α).compProj, by simp, fun t ht ↦ ?_⟩
-  rw [FunSpace.compProj_apply, FunSpace.next_apply, hα, projIcc_of_mem _ ht]
+  refine ⟨α.compProj, ?_, fun _ ht ↦
+    FunSpace.hasIntervalIntegral_of_isFixedPt _ hf hx hα ht⟩
+  rw [FunSpace.compProj_val, ← hα, FunSpace.next_apply₀]
 
 end IsPicardLindelof

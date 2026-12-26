@@ -7,7 +7,6 @@ module
 
 public import Mathlib.MeasureTheory.Integral.FiniteEventL1
 public import Mathlib.MeasureTheory.Integral.IntegrableOn
-public import Mathlib.MeasureTheory.Integral.SetToL1.L1
 
 /-!
 # Bochner integral
@@ -93,84 +92,6 @@ theorem dominated_weightedSMul (μ : Measure α) : Dominated (μ := μ) (weighte
       (mul_one _).le
 
 end Measure.FiniteEvent
-
-section WeightedSMul
-
-open ContinuousLinearMap
-
-variable [NormedAddCommGroup F] [NormedSpace ℝ F] {m : SigmaAlgebra α} {μ : Measure α}
-
-/-- Given a set `s`, return the continuous linear map `fun x => μ.real s • x`. The extension
-of that set function through `setToL1` gives the Bochner integral of L1 functions. -/
-def weightedSMul {_ : SigmaAlgebra α} (μ : Measure α) (s : Set α) : F →L[ℝ] F :=
-  μ.real s • ContinuousLinearMap.id ℝ F
-
-theorem weightedSMul_apply {m : SigmaAlgebra α} (μ : Measure α) (s : Set α) (x : F) :
-    weightedSMul μ s x = μ.real s • x := by simp [weightedSMul]
-
-@[simp]
-theorem weightedSMul_zero_measure {m : SigmaAlgebra α} :
-    weightedSMul (0 : Measure α) = (0 : Set α → F →L[ℝ] F) := by ext1; simp [weightedSMul]
-
-@[simp]
-theorem weightedSMul_empty {m : SigmaAlgebra α} (μ : Measure α) :
-    weightedSMul μ ∅ = (0 : F →L[ℝ] F) := by ext1 x; rw [weightedSMul_apply]; simp
-
-theorem weightedSMul_add_measure {m : SigmaAlgebra α} (μ ν : Measure α) {s : Set α}
-    (hμs : μ s ≠ ∞) (hνs : ν s ≠ ∞) :
-    (weightedSMul (μ + ν) s : F →L[ℝ] F) = weightedSMul μ s + weightedSMul ν s := by
-  ext1 x
-  push_cast
-  simp_rw [Pi.add_apply, weightedSMul_apply]
-  rw [measureReal_add_apply, add_smul]
-
-theorem weightedSMul_smul_measure {m : SigmaAlgebra α} (μ : Measure α) (c : ℝ≥0∞) {s : Set α} :
-    (weightedSMul (c • μ) s : F →L[ℝ] F) = c.toReal • weightedSMul μ s := by
-  ext1 x
-  simp [weightedSMul_apply, smul_smul]
-
-theorem weightedSMul_congr (s t : Set α) (hst : μ s = μ t) :
-    (weightedSMul μ s : F →L[ℝ] F) = weightedSMul μ t := by
-  ext1 x; simp_rw [weightedSMul_apply, measureReal_def]; congr 2
-
-theorem weightedSMul_null {s : Set α} (h_zero : μ s = 0) : (weightedSMul μ s : F →L[ℝ] F) = 0 := by
-  ext1 x; rw [weightedSMul_apply, measureReal_def, h_zero]; simp
-
-theorem weightedSMul_union' (s t : Set α) (ht : MeasurableSet t) (hs_finite : μ s ≠ ∞)
-    (ht_finite : μ t ≠ ∞) (hdisj : Disjoint s t) :
-    (weightedSMul μ (s ∪ t) : F →L[ℝ] F) = weightedSMul μ s + weightedSMul μ t := by
-  ext1 x
-  simp_rw [add_apply, weightedSMul_apply, measureReal_union hdisj ht, add_smul]
-
-@[nolint unusedArguments]
-theorem weightedSMul_union (s t : Set α) (_hs : MeasurableSet s) (ht : MeasurableSet t)
-    (hs_finite : μ s ≠ ∞) (ht_finite : μ t ≠ ∞) (hdisj : Disjoint s t) :
-    (weightedSMul μ (s ∪ t) : F →L[ℝ] F) = weightedSMul μ s + weightedSMul μ t :=
-  weightedSMul_union' s t ht hs_finite ht_finite hdisj
-
-theorem weightedSMul_smul [SMul 𝕜 F] [SMulCommClass ℝ 𝕜 F] (c : 𝕜)
-    (s : Set α) (x : F) : weightedSMul μ s (c • x) = c • weightedSMul μ s x := by
-  simp_rw [weightedSMul_apply, smul_comm]
-
-theorem norm_weightedSMul_le (s : Set α) : ‖(weightedSMul μ s : F →L[ℝ] F)‖ ≤ μ.real s :=
-  calc
-    ‖(weightedSMul μ s : F →L[ℝ] F)‖ = ‖μ.real s‖ * ‖ContinuousLinearMap.id ℝ F‖ :=
-      norm_smul (μ.real s) (ContinuousLinearMap.id ℝ F)
-    _ ≤ ‖μ.real s‖ :=
-      ((mul_le_mul_of_nonneg_left norm_id_le (norm_nonneg _)).trans (mul_one _).le)
-    _ = abs μ.real s := Real.norm_eq_abs _
-    _ = μ.real s := abs_eq_self.mpr ENNReal.toReal_nonneg
-
-theorem dominatedFinMeasAdditive_weightedSMul {_ : SigmaAlgebra α} (μ : Measure α) :
-    DominatedFinMeasAdditive μ (weightedSMul μ : Set α → F →L[ℝ] F) 1 :=
-  ⟨weightedSMul_union, fun s _ _ => (norm_weightedSMul_le s).trans (one_mul _).symm.le⟩
-
-theorem weightedSMul_nonneg [PartialOrder F] [IsOrderedModule ℝ F]
-    (s : Set α) (x : F) (hx : 0 ≤ x) : 0 ≤ weightedSMul μ s x := by
-  simp only [weightedSMul, _root_.id, coe_id', smul_apply]
-  exact smul_nonneg toReal_nonneg hx
-
-end WeightedSMul
 
 local infixr:25 " →ₛ " => SimpleFunc
 
@@ -469,12 +390,6 @@ nonrec theorem integral_eq_lintegral {f : α →₁ₛ[μ] ℝ} (h_pos : 0 ≤�
     integral f = ENNReal.toReal (∫⁻ a, ENNReal.ofReal ((toSimpleFunc f) a) ∂μ) := by
   rw [integral, SimpleFunc.integral_eq_lintegral (SimpleFunc.integrable f) h_pos]
 
-theorem integral_eq_setToL1S (f : α →₁ₛ[μ] E) : integral f = setToL1S (weightedSMul μ) f := by
-  classical
-  rw [integral_eq_integral, MeasureTheory.SimpleFunc.integral_eq_sum_filter,
-    setToL1S_eq_setToSimpleFunc, MeasureTheory.SimpleFunc.setToSimpleFunc_eq_sum_filter]
-  simp only [weightedSMul_apply]
-
 nonrec theorem integral_congr {f g : α →₁ₛ[μ] E} (h : toSimpleFunc f =ᵐ[μ] toSimpleFunc g) :
     integral f = integral g :=
   SimpleFunc.integral_congr (SimpleFunc.integrable f) h
@@ -596,15 +511,6 @@ theorem SimpleFunc.integral_L1_eq_integral (f : α →₁ₛ[μ] E) :
     L1.integral (f : α →₁[μ] E) = SimpleFunc.integral f := by
   rw [L1.integral_eq]
   exact (Measure.FiniteEvent.dominated_weightedSMul E μ).toL1_simpleFunc f
-
-theorem integral_eq_setToL1 (f : α →₁[μ] E) :
-    integral f = setToL1 (dominatedFinMeasAdditive_weightedSMul μ) f := by
-  rw [integral_eq]
-  symm
-  apply setToL1_unique
-  intro s
-  rw [← L1.integral_eq, SimpleFunc.integral_L1_eq_integral, SimpleFunc.integral_eq_setToL1S]
-  rfl
 
 @[norm_cast]
 theorem SimpleFunc.integralCLM'_L1_eq_integral (f : α →₁ₛ[μ] E) :

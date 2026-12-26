@@ -712,15 +712,26 @@ theorem aestronglyMeasurable_traj {a b : ℕ} (hab : a ≤ b) {f : (Π n, X n) �
 
 variable [NormedSpace ℝ E]
 
-/-- When computing `∫ x, f x ∂traj κ n x₀`, because the trajectory up to time `n` is
-determined by `x₀` we can replace `x` by `updateFinset x (Iic a) x₀`. -/
+/-- The initial coordinates of a trajectory agree with the given prefix. -/
+theorem hasBochnerIntegral_traj_iff {a : ℕ} (x₀ : Π i : Iic a, X i) {f : (Π n, X n) → E}
+    (mf : AEStronglyMeasurable f (traj κ a x₀)) {v : E} :
+    HasBochnerIntegral f v (traj κ a x₀) ↔
+      HasBochnerIntegral (fun x ↦ f (updateFinset x (Iic a) x₀)) v (traj κ a x₀) := by
+  have h := hasBochnerIntegral_map_iff (v := v)
+    (μ := traj κ a x₀) (g := f)
+    (φ := fun x ↦ updateFinset x (Iic a) x₀) measurable_updateFinset_left.aemeasurable
+    (by rwa [traj_map_updateFinset])
+  rwa [traj_map_updateFinset] at h
+
+/-- Updating the initial coordinates of a trajectory preserves its integral. -/
 theorem integral_traj {a : ℕ} (x₀ : Π i : Iic a, X i) {f : (Π n, X n) → E}
-    (mf : AEStronglyMeasurable f (traj κ a x₀)) :
-    ∫ x, f x ∂traj κ a x₀ = ∫ x, f (updateFinset x (Iic a) x₀) ∂traj κ a x₀ := by
-  nth_rw 1 [← traj_map_updateFinset]
-  rw [integral_map measurable_updateFinset_left.aemeasurable]
-  convert! mf
-  rw [traj_map_updateFinset]
+    (hf : BochnerIntegralExists f (traj κ a x₀)) :
+    integral (traj κ a x₀) f hf =
+      integral (traj κ a x₀) (fun x ↦ f (updateFinset x (Iic a) x₀))
+        ((hasBochnerIntegral_traj_iff x₀ hf.integrable.1).mp
+          hf.choose_spec).bochnerIntegralExists :=
+  ((hasBochnerIntegral_traj_iff x₀ hf.integrable.1).mp
+    (hasBochnerIntegral_integral hf)).integral_eq.symm
 
 lemma partialTraj_compProd_traj {a b : ℕ} (hab : a ≤ b) (u : Π i : Iic a, X i) :
     (partialTraj κ a b u) ⊗ₘ (traj κ b) = (traj κ a u).map (fun x ↦ (frestrictLe b x, x)) := by
@@ -745,86 +756,171 @@ lemma partialTraj_compProd_eq_map_traj {a b : ℕ} (hab : a ≤ b) {x₀ : Π n 
     ← Measure.compProd_map (by fun_prop)]
   simp only [map_traj_succ_self]
 
+/-- Successive trajectory integration agrees with the integral along the full path.
+Only almost-everywhere section values are needed. -/
+theorem hasBochnerIntegral_traj_partialTraj_iff' {a b : ℕ} (hab : a ≤ b)
+    {x₀ : Π i : Iic a, X i} {f : (Π i : Iic b, X i) → (Π n : ℕ, X n) → E}
+    {g : (Π i : Iic b, X i) → E} {v : E}
+    (hf : Integrable f.uncurry ((partialTraj κ a b x₀) ⊗ₘ (traj κ b)))
+    (hg : ∀ᵐ x ∂partialTraj κ a b x₀, HasBochnerIntegral (f x) (g x) (traj κ b x)) :
+    HasBochnerIntegral g v (partialTraj κ a b x₀) ↔
+      HasBochnerIntegral (fun x ↦ f (frestrictLe b x) x) v (traj κ a x₀) := by
+  refine (Measure.hasBochnerIntegral_compProd_iff hf (g := g) hg).symm.trans ?_
+  rw [partialTraj_compProd_traj hab] at hf ⊢
+  exact hasBochnerIntegral_map_iff (by fun_prop) hf.aestronglyMeasurable
+
 theorem integral_traj_partialTraj' {a b : ℕ} (hab : a ≤ b) {x₀ : Π i : Iic a, X i}
-    {f : (Π i : Iic b, X i) → (Π n : ℕ, X n) → E}
-    (hf : Integrable f.uncurry ((partialTraj κ a b x₀) ⊗ₘ (traj κ b))) :
-    ∫ x, ∫ y, f x y ∂traj κ b x ∂partialTraj κ a b x₀ =
-    ∫ x, f (frestrictLe b x) x ∂traj κ a x₀ := by
-  have hf' := hf
-  rw [partialTraj_compProd_traj hab] at hf'
-  simp_rw [← uncurry_apply_pair f, ← Measure.integral_compProd hf,
-    partialTraj_compProd_traj hab, integral_map (by fun_prop) hf'.1]
+    {f : (Π i : Iic b, X i) → (Π n : ℕ, X n) → E} {g : (Π i : Iic b, X i) → E}
+    (hf : Integrable f.uncurry ((partialTraj κ a b x₀) ⊗ₘ (traj κ b)))
+    (hg : ∀ᵐ x ∂partialTraj κ a b x₀, HasBochnerIntegral (f x) (g x) (traj κ b x))
+    (hi : BochnerIntegralExists (fun x ↦ f (frestrictLe b x) x) (traj κ a x₀)) :
+    integral (partialTraj κ a b x₀) g
+        ((hasBochnerIntegral_traj_partialTraj_iff' hab hf hg).mpr
+          hi.choose_spec).bochnerIntegralExists
+      = integral (traj κ a x₀) _ hi :=
+  ((hasBochnerIntegral_traj_partialTraj_iff' hab hf hg).mpr
+    (hasBochnerIntegral_integral hi)).integral_eq
+
+theorem hasBochnerIntegral_traj_partialTraj_iff {a b : ℕ} (hab : a ≤ b)
+    {x₀ : Π i : Iic a, X i} {f : (Π n : ℕ, X n) → E} {g : (Π i : Iic b, X i) → E}
+    {v : E} (hf : Integrable f (traj κ a x₀))
+    (hg : ∀ᵐ x ∂partialTraj κ a b x₀, HasBochnerIntegral f (g x) (traj κ b x)) :
+    HasBochnerIntegral g v (partialTraj κ a b x₀) ↔ HasBochnerIntegral f v (traj κ a x₀) := by
+  rw [← traj_comp_partialTraj hab, comp_apply] at hf ⊢
+  exact (Measure.hasBochnerIntegral_comp_iff hf hg).symm
 
 theorem integral_traj_partialTraj {a b : ℕ} (hab : a ≤ b) {x₀ : Π i : Iic a, X i}
-    {f : (Π n : ℕ, X n) → E} (hf : Integrable f (traj κ a x₀)) :
-    ∫ x, ∫ y, f y ∂traj κ b x ∂partialTraj κ a b x₀ = ∫ x, f x ∂traj κ a x₀ := by
-  apply integral_traj_partialTraj' hab
+    {f : (Π n : ℕ, X n) → E} {g : (Π i : Iic b, X i) → E}
+    (hf : BochnerIntegralExists f (traj κ a x₀))
+    (hg : ∀ᵐ x ∂partialTraj κ a b x₀, HasBochnerIntegral f (g x) (traj κ b x)) :
+    integral (partialTraj κ a b x₀) g
+      ((hasBochnerIntegral_traj_partialTraj_iff hab hf.integrable hg).mpr
+        hf.choose_spec).bochnerIntegralExists = integral (traj κ a x₀) f hf :=
+  ((hasBochnerIntegral_traj_partialTraj_iff hab hf.integrable hg).mpr
+    (hasBochnerIntegral_integral hf)).integral_eq
+
+theorem hasBochnerIntegral_restrict_traj_partialTraj_iff' {a b : ℕ} (hab : a ≤ b)
+    {u : Π i : Iic a, X i} {f : (Π i : Iic b, X i) → (Π n : ℕ, X n) → E}
+    {g : (Π i : Iic b, X i) → E} {v : E} {A : Set (Π i : Iic b, X i)}
+    (hA : MeasurableSet A)
+    (hf : IntegrableOn f.uncurry (A ×ˢ Set.univ) ((partialTraj κ a b u) ⊗ₘ (traj κ b)))
+    (hg : ∀ᵐ x ∂(partialTraj κ a b u).restrict A, HasBochnerIntegral (f x) (g x) (traj κ b x)) :
+    HasBochnerIntegral g v ((partialTraj κ a b u).restrict A) ↔
+      HasBochnerIntegral (fun x ↦ f (frestrictLe b x) x) v
+        ((traj κ a u).restrict (frestrictLe b ⁻¹' A)) := by
+  have hm := hf.aestronglyMeasurable
+  rw [IntegrableOn, Measure.compProd_eq_compProd_const_apply] at hf
+  have he := (ProbabilityTheory.hasBochnerIntegral_restrict_compProd_iff
+    (v := v) hA MeasurableSet.univ hf (g := g) (by simpa using hg)).symm
+  rw [← Measure.compProd_eq_compProd_const_apply] at he
+  rw [partialTraj_compProd_traj hab] at he hm
+  rw [hasBochnerIntegral_restrict_map_iff (hA.prod MeasurableSet.univ) (by fun_prop) hm] at he
+  simpa only [Kernel.const_apply, Set.mk_preimage_prod, Set.preimage_univ, Set.inter_univ,
+    Function.comp_def, uncurry_apply_pair] using he
+
+theorem setIntegral_traj_partialTraj' {a b : ℕ} (hab : a ≤ b) {u : Π i : Iic a, X i}
+    {f : (Π i : Iic b, X i) → (Π n : ℕ, X n) → E} {g : (Π i : Iic b, X i) → E}
+    {A : Set (Π i : Iic b, X i)} (hA : MeasurableSet A)
+    (hf : IntegrableOn f.uncurry (A ×ˢ Set.univ) ((partialTraj κ a b u) ⊗ₘ (traj κ b)))
+    (hg : ∀ᵐ x ∂(partialTraj κ a b u).restrict A, HasBochnerIntegral (f x) (g x) (traj κ b x))
+    (hi : BochnerIntegralExists (fun x ↦ f (frestrictLe b x) x)
+      ((traj κ a u).restrict (frestrictLe b ⁻¹' A))) :
+    integral ((partialTraj κ a b u).restrict A) g
+      ((hasBochnerIntegral_restrict_traj_partialTraj_iff' hab hA hf hg).mpr
+        hi.choose_spec).bochnerIntegralExists =
+      integral ((traj κ a u).restrict (frestrictLe b ⁻¹' A)) _ hi :=
+  ((hasBochnerIntegral_restrict_traj_partialTraj_iff' hab hA hf hg).mpr
+    (hasBochnerIntegral_integral hi)).integral_eq
+
+theorem hasBochnerIntegral_restrict_traj_partialTraj_iff {a b : ℕ} (hab : a ≤ b)
+    {u : Π i : Iic a, X i} {f : (Π n : ℕ, X n) → E} {g : (Π i : Iic b, X i) → E}
+    {v : E} {A : Set (Π i : Iic b, X i)} (hA : MeasurableSet A)
+    (hf : Integrable f (traj κ a u))
+    (hg : ∀ᵐ x ∂(partialTraj κ a b u).restrict A, HasBochnerIntegral f (g x) (traj κ b x)) :
+    HasBochnerIntegral g v ((partialTraj κ a b u).restrict A) ↔
+      HasBochnerIntegral f v ((traj κ a u).restrict (frestrictLe b ⁻¹' A)) := by
+  refine hasBochnerIntegral_restrict_traj_partialTraj_iff' hab (f := fun _ ↦ f) hA ?_ hg
   rw [← traj_comp_partialTraj hab, comp_apply, ← Measure.snd_compProd] at hf
-  exact hf.comp_measurable measurable_snd
+  exact (hf.comp_measurable measurable_snd).integrableOn
 
-theorem setIntegral_traj_partialTraj' {a b : ℕ} (hab : a ≤ b) {u : (Π i : Iic a, X i)}
-    {f : (Π i : Iic b, X i) → (Π n : ℕ, X n) → E}
-    (hf : Integrable f.uncurry ((partialTraj κ a b u) ⊗ₘ (traj κ b)))
-    {A : Set (Π i : Iic b, X i)} (hA : MeasurableSet A) :
-    ∫ x in A, ∫ y, f x y ∂traj κ b x ∂partialTraj κ a b u =
-      ∫ y in frestrictLe b ⁻¹' A, f (frestrictLe b y) y ∂traj κ a u := by
-  rw [← integral_integral_indicator _ _ _ hA, integral_traj_partialTraj' hab]
-  · simp_rw [← Set.indicator_comp_right, ← integral_indicator (measurable_frestrictLe b hA)]
-    rfl
-  convert! hf.indicator (hA.prod .univ)
-  ext ⟨x, y⟩
-  by_cases hx : x ∈ A <;> simp [uncurry_def, hx]
-
-theorem setIntegral_traj_partialTraj {a b : ℕ} (hab : a ≤ b) {x₀ : (Π i : Iic a, X i)}
-    {f : (Π n : ℕ, X n) → E} (hf : Integrable f (traj κ a x₀))
-    {A : Set (Π i : Iic b, X i)} (hA : MeasurableSet A) :
-    ∫ x in A, ∫ y, f y ∂traj κ b x ∂partialTraj κ a b x₀ =
-      ∫ y in frestrictLe b ⁻¹' A, f y ∂traj κ a x₀ := by
-  refine setIntegral_traj_partialTraj' hab ?_ hA
-  rw [← traj_comp_partialTraj hab, comp_apply, ← Measure.snd_compProd] at hf
-  exact hf.comp_measurable measurable_snd
-
-variable [CompleteSpace E]
+theorem setIntegral_traj_partialTraj {a b : ℕ} (hab : a ≤ b) {u : Π i : Iic a, X i}
+    {f : (Π n : ℕ, X n) → E} {g : (Π i : Iic b, X i) → E} (hf : Integrable f (traj κ a u))
+    {A : Set (Π i : Iic b, X i)} (hA : MeasurableSet A)
+    (hg : ∀ᵐ x ∂(partialTraj κ a b u).restrict A, HasBochnerIntegral f (g x) (traj κ b x))
+    (hi : BochnerIntegralExists f ((traj κ a u).restrict (frestrictLe b ⁻¹' A))) :
+    integral ((partialTraj κ a b u).restrict A) g
+      ((hasBochnerIntegral_restrict_traj_partialTraj_iff hab hA hf hg).mpr
+        hi.choose_spec).bochnerIntegralExists =
+      integral ((traj κ a u).restrict (frestrictLe b ⁻¹' A)) f hi :=
+  ((hasBochnerIntegral_restrict_traj_partialTraj_iff hab hA hf hg).mpr
+    (hasBochnerIntegral_integral hi)).integral_eq
 
 open Filtration
 
-/-- If `a ≤ b`, integrating `f` against `traj κ b` gives a conditional expectation of `f` with
-respect to `traj κ a` given the information up to time `b`. -/
+/-- For `a ≤ b`, the integrals against the trajectory kernel at time `b` give a version of
+the conditional expectation given the prefix up to `b`. -/
 theorem isCondExp_traj {a b : ℕ} (hab : a ≤ b) {x₀ : Π i : Iic a, X i}
-    {f : (Π n, X n) → E} (i_f : Integrable f (traj κ a x₀)) :
-    IsCondExp (piLE b) (traj κ a x₀) f fun x ↦ ∫ y, f y ∂traj κ b (frestrictLe b x) := by
-  have i_f' : Integrable (fun x ↦ ∫ y, f y ∂(traj κ b) x)
-      (((traj κ a) x₀).map (frestrictLe b)) := by
+    {f : (Π n, X n) → E} (hf : Integrable f (traj κ a x₀)) {g : (Π i : Iic b, X i) → E}
+    (hg : ∀ᵐ x ∂partialTraj κ a b x₀, HasBochnerIntegral f (g x) (traj κ b x)) :
+    IsCondExp (piLE b) (traj κ a x₀) f (g ∘ frestrictLe b) := by
+  have hgi : Integrable g ((traj κ a x₀).map (frestrictLe b)) := by
     rw [← map_apply _ _ (measurable_frestrictLe _), traj_map_frestrictLe _ _]
-    rw [← traj_comp_partialTraj hab] at i_f
-    exact i_f.integral_comp
+    rw [← traj_comp_partialTraj hab] at hf
+    exact hf.integral_comp hg
+  have hgi' := hgi.comp_aemeasurable (measurable_frestrictLe b).aemeasurable
   rw [piLE_eq_comap_frestrictLe]
-  refine ⟨i_f'.1.comp_ae_measurable' (measurable_frestrictLe b).aemeasurable,
-    fun _ _ _ ↦ i_f'.comp_aemeasurable (measurable_frestrictLe b).aemeasurable |>.integrableOn, ?_⟩
+  refine ⟨hgi.1.comp_ae_measurable' (measurable_frestrictLe b).aemeasurable,
+    fun _ _ _ ↦ hgi'.integrableOn, ?_⟩
   rintro - ⟨t, mt, rfl⟩ -
-  apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
-  rw [← setIntegral_map mt (measurable_frestrictLe b).aemeasurable i_f'.1,
-    ← map_apply, traj_map_frestrictLe,
-    setIntegral_traj_partialTraj hab i_f mt]
+  let j : E →L[ℝ] UniformSpace.Completion E := UniformSpace.Completion.toComplL
+  rw [L1.completedIntegral_apply, L1.completedIntegral_apply]
+  apply (j.integrable_comp hgi'.restrict).hasBochnerIntegral.unique
+  apply (hasBochnerIntegral_restrict_map_iff mt (measurable_frestrictLe b).aemeasurable
+    (j.integrable_comp hgi).restrict.aestronglyMeasurable).mp
+  rw [← map_apply _ _ (measurable_frestrictLe _), traj_map_frestrictLe]
+  exact (hasBochnerIntegral_restrict_traj_partialTraj_iff hab mt (j.integrable_comp hf)
+    (ae_restrict_of_ae (hg.mono fun _ hx ↦ hx.continuousLinearMap j))).mpr
+      (j.integrable_comp hf.restrict).hasBochnerIntegral
+
+/-- In a complete space a family of conditional trajectory integrals always exists for
+an integrable function. -/
+theorem exists_isCondExp_traj [CompleteSpace E] {a b : ℕ} (hab : a ≤ b)
+    {x₀ : Π i : Iic a, X i} {f : (Π n, X n) → E} (hf : Integrable f (traj κ a x₀)) :
+    ∃ g : (Π i : Iic b, X i) → E,
+      (∀ᵐ x ∂partialTraj κ a b x₀, HasBochnerIntegral f (g x) (traj κ b x)) ∧
+      IsCondExp (piLE b) (traj κ a x₀) f (g ∘ frestrictLe b) := by
+  have hi : ∀ᵐ x ∂partialTraj κ a b x₀, Integrable f (traj κ b x) := by
+    rw [← traj_comp_partialTraj hab] at hf
+    exact hf.ae_of_comp
+  choose! g hg using fun x (h : Integrable f (traj κ b x)) ↦ h.bochnerIntegralExists
+  exact ⟨g, hi.mono hg, isCondExp_traj hab hf (hi.mono hg)⟩
 
 /-- If `a ≤ b ≤ c` and `g` is a `piLE c`-strongly measurable conditional expectation of `f` with
 respect to `traj κ a` given the information up to time `c`, then integrating `g` against
 `partialTraj κ b c` gives a conditional expectation of `f` given the information up to time `b`. -/
-theorem isCondExp_traj' {a b c : ℕ} (hab : a ≤ b) (hbc : b ≤ c) {x₀ : Π i : Iic a, X i}
-    {f g : (Π n, X n) → E} (i_f : Integrable f (traj κ a x₀))
+theorem isCondExp_traj' [CompleteSpace E] {a b c : ℕ} (hab : a ≤ b) (hbc : b ≤ c)
+    {x₀ : Π i : Iic a, X i} {f g : (Π n, X n) → E} (i_f : Integrable f (traj κ a x₀))
     (hg : IsCondExp (piLE c) (traj κ a x₀) f g) (hgm : StronglyMeasurable[piLE c] g) :
-    IsCondExp (piLE b) (traj κ a x₀) f fun x ↦ ∫ y, g (updateFinset x (Iic c) y)
-      ∂partialTraj κ b c (frestrictLe b x) := by
+    ∃ u : (Π n, X n) → E, IsCondExp (piLE b) (traj κ a x₀) f u ∧
+      ∀ᵐ x ∂traj κ a x₀, HasBochnerIntegral (fun y ↦ g (updateFinset x (Iic c) y)) (u x)
+        (partialTraj κ b c (frestrictLe b x)) := by
   have mcf : StronglyMeasurable g := hgm.mono (piLE.le c)
-  refine (hg.trans (isCondExp_traj hab (hg.integrable i_f)) (piLE.mono hbc)).congr_right
-    (ae_of_all _ fun x ↦ ?_)
-  dsimp only
-  rw [← traj_map_frestrictLe, Kernel.map_apply, integral_map]
-  · congr with y
-    apply hgm.dependsOn_of_piLE
-    simp only [Set.mem_Iic, updateFinset, mem_Iic, frestrictLe_apply, dite_eq_ite]
-    exact fun i hi ↦ (ite_eq_left hi).symm
-  exact (mcf.comp_measurable measurable_updateFinset).aestronglyMeasurable
+  obtain ⟨u, hu, hce⟩ := exists_isCondExp_traj hab (hg.integrable i_f)
+  refine ⟨_, hg.trans hce (piLE.mono hbc), ?_⟩
+  have hp : ∀ᵐ x ∂traj κ a x₀, HasBochnerIntegral g (u (frestrictLe b x))
+      (traj κ b (frestrictLe b x)) := by
+    apply ae_of_ae_map (measurable_frestrictLe b).aemeasurable
+      (p := fun y ↦ HasBochnerIntegral g (u y) (traj κ b y))
+    rw [← map_apply _ _ (measurable_frestrictLe _), traj_map_frestrictLe]
+    exact hu
+  filter_upwards [hp] with x hx
+  rw [← traj_map_frestrictLe, Kernel.map_apply _ _ (measurable_frestrictLe _)]
+  apply (hasBochnerIntegral_map_iff (measurable_frestrictLe _).aemeasurable
+    (mcf.comp_measurable measurable_updateFinset).aestronglyMeasurable).mpr
+  refine hx.congr (.of_forall fun y ↦ ?_)
+  apply hgm.dependsOn_of_piLE
+  simp only [Set.mem_Iic, updateFinset, mem_Iic, frestrictLe_apply, dite_eq_ite]
+  exact fun i hi ↦ (ite_eq_left hi).symm
 
 end integral
 

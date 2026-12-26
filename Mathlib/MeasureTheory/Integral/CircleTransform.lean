@@ -73,12 +73,24 @@ theorem circleTransformDeriv_eq (hw : w ∉ sphere z |R|) (f : ℂ → E) :
   congr 1
   ac_rfl
 
-theorem integral_circleTransform (hw : w ∉ sphere z |R|) (f : ℂ → E) :
-    (∫ θ : ℝ in 0..2 * π, circleTransform R z w hw f θ) =
+/-- Normalization of the Cauchy kernel commutes with integration over the actual circle. -/
+theorem hasIntervalIntegral_circleTransform (hw : w ∉ sphere z |R|) (f : ℂ → E)
+    {v : E} (hv : HasCircleIntegralOn (fun x : sphere z |R| ↦
+      Checked.inv (x.val - w) (sub_ne_zero.mpr (ne_of_mem_of_not_mem x.property hw)).isUnit •
+        f x.val) v z R) :
+    HasIntervalIntegral (circleTransform R z w hw f) ((2 * ↑π * I)⁻¹ • v) volume 0 (2 * π) :=
+  ((hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' z R)).mp hv).smul _
+
+theorem integral_circleTransform (hw : w ∉ sphere z |R|) (f : ℂ → E)
+    (hf : CircleIntegralOnExists (fun x : sphere z |R| ↦
+      Checked.inv (x.val - w) (sub_ne_zero.mpr (ne_of_mem_of_not_mem x.property hw)).isUnit •
+        f x.val) z R := by circle_integral_on_exists) :
+    intervalIntegral (circleTransform R z w hw f) 0 (2 * π) volume
+      (hasIntervalIntegral_circleTransform R z w hw f hf.choose_spec).intervalIntegralExists =
       (2 * ↑π * I)⁻¹ • circleIntegralOn (fun x : sphere z |R| ↦
         Checked.inv (x.val - w) (sub_ne_zero.mpr (ne_of_mem_of_not_mem x.property hw)).isUnit •
-          f x.val) z R := by
-  simp only [circleTransform, circleIntegralOn_sphere, intervalIntegral.integral_smul]
+          f x.val) z R hf :=
+  (hasIntervalIntegral_circleTransform R z w hw f hf.hasCircleIntegralOn).intervalIntegral_eq
 
 theorem continuous_circleTransform {R : ℝ} (hR : 0 < R) {f : ℂ → E} {z w : ℂ}
     (hf : ContinuousOn f <| sphere z R) (hw : w ∈ ball z R) :

@@ -41,23 +41,22 @@ section InnerProductSpace
 variable [InnerProductSpace ℝ E] [InnerProductSpace ℝ F]
 
 lemma IndepFun.charFun_map_add_eq_mul {Y : Ω → E}
-    (mX : AEMeasurable X P) (mY : AEMeasurable Y P) (hXY : X ⟂ᵢ[P] Y) :
-    charFun (P.map (X + Y)) = charFun (P.map X) * charFun (P.map Y) := by
-  ext t
-  rw [hXY.map_add_eq_map_conv_map₀ mX mY, charFun_conv, Pi.mul_apply]
+    (mX : AEMeasurable X P) (mY : AEMeasurable Y P) (hXY : X ⟂ᵢ[P] Y) (t : E) :
+    charFun (P.map (X + Y)) t = charFun (P.map X) t * charFun (P.map Y) t := by
+  simp only [hXY.map_add_eq_map_conv_map₀ mX mY, charFun_conv]
 
 lemma IndepFun.charFun_map_fun_add_eq_mul {Y : Ω → E}
-    (mX : AEMeasurable X P) (mY : AEMeasurable Y P) (hXY : X ⟂ᵢ[P] Y) :
-    charFun (P.map (fun ω ↦ X ω + Y ω)) = charFun (P.map X) * charFun (P.map Y) :=
-  hXY.charFun_map_add_eq_mul mX mY
+    (mX : AEMeasurable X P) (mY : AEMeasurable Y P) (hXY : X ⟂ᵢ[P] Y) (t : E) :
+    charFun (P.map (fun ω ↦ X ω + Y ω)) t = charFun (P.map X) t * charFun (P.map Y) t :=
+  hXY.charFun_map_add_eq_mul mX mY t
 
 lemma charFun_map_add_prod_eq_mul {μ ν : Measure E}
-    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] :
-    charFun ((μ.prod ν).map (fun p ↦ p.1 + p.2)) = charFun μ * charFun ν := by
-  rw [IndepFun.charFun_map_fun_add_eq_mul, Measure.map_fst_prod, Measure.map_snd_prod]
-  · simp only [measure_univ, one_smul]
-  any_goals fun_prop
-  exact indepFun_prod (X := id) (Y := id) measurable_id measurable_id
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (t : E) :
+    charFun ((μ.prod ν).map (fun p ↦ p.1 + p.2)) t = charFun μ t * charFun ν t := by
+  have hp : (μ.prod ν).map (fun p ↦ p.1 + p.2) = μ ∗ ν := by
+    simp only [Measure.prod_eq_productBySections μ ν]
+    rfl
+  simp only [hp, charFun_conv]
 
 /-- Two random variables are independent if and only if their joint characteristic function is equal
 to the product of the characteristic functions. This is the version for Hilbert spaces, see
@@ -65,9 +64,8 @@ to the product of the characteristic functions. This is the version for Hilbert 
 lemma indepFun_iff_charFun_prod [CompleteSpace E] (hX : AEMeasurable X P) (hY : AEMeasurable Y P) :
     X ⟂ᵢ[P] Y ↔ ∀ t, charFun (P.map (fun ω ↦ toLp 2 (X ω, Y ω))) t =
       charFun (P.map X) t.ofLp.1 * charFun (P.map Y) t.ofLp.2 := by
-  rw [indepFun_iff_map_prod_eq_prod_map_map hX hY, ← charFun_eq_prod_iff,
-    Measure.map_map (by fun_prop) (by fun_prop)]
-  simp only [Function.comp_def]
+  rw [indepFun_iff_map_prod_eq_prod_map_map hX hY, ← charFun_eq_prod_iff]
+  simp only [Measure.map_map, Function.comp_def]
 
 end InnerProductSpace
 
@@ -76,23 +74,22 @@ section NormedSpace
 variable [NormedSpace ℝ E] [NormedSpace ℝ F]
 
 lemma IndepFun.charFunDual_map_add_eq_mul {Y : Ω → E}
-    (mX : AEMeasurable X P) (mY : AEMeasurable Y P) (hXY : X ⟂ᵢ[P] Y) :
-    charFunDual (P.map (X + Y)) = charFunDual (P.map X) * charFunDual (P.map Y) := by
-  ext L
-  rw [hXY.map_add_eq_map_conv_map₀ mX mY, charFunDual_conv, Pi.mul_apply]
+    (mX : AEMeasurable X P) (mY : AEMeasurable Y P) (hXY : X ⟂ᵢ[P] Y) (t : StrongDual ℝ E) :
+    charFunDual (P.map (X + Y)) t = charFunDual (P.map X) t * charFunDual (P.map Y) t := by
+  simp only [hXY.map_add_eq_map_conv_map₀ mX mY, charFunDual_conv]
 
 lemma IndepFun.charFunDual_map_fun_add_eq_mul {Y : Ω → E}
-    (mX : AEMeasurable X P) (mY : AEMeasurable Y P) (hXY : X ⟂ᵢ[P] Y) :
-    charFunDual (P.map (fun ω ↦ X ω + Y ω)) = charFunDual (P.map X) * charFunDual (P.map Y) :=
-  hXY.charFunDual_map_add_eq_mul mX mY
+    (mX : AEMeasurable X P) (mY : AEMeasurable Y P) (hXY : X ⟂ᵢ[P] Y) (t : StrongDual ℝ E) :
+    charFunDual (P.map (fun ω ↦ X ω + Y ω)) t = charFunDual (P.map X) t * charFunDual (P.map Y) t :=
+  hXY.charFunDual_map_add_eq_mul mX mY t
 
 lemma charFunDual_map_add_prod_eq_mul {μ ν : Measure E}
-    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] :
-    charFunDual ((μ.prod ν).map (fun p ↦ p.1 + p.2)) = charFunDual μ * charFunDual ν := by
-  rw [IndepFun.charFunDual_map_fun_add_eq_mul, Measure.map_fst_prod, Measure.map_snd_prod]
-  · simp only [measure_univ, one_smul]
-  any_goals fun_prop
-  exact indepFun_prod (X := id) (Y := id) measurable_id measurable_id
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (t : StrongDual ℝ E) :
+    charFunDual ((μ.prod ν).map (fun p ↦ p.1 + p.2)) t = charFunDual μ t * charFunDual ν t := by
+  have hp : (μ.prod ν).map (fun p ↦ p.1 + p.2) = μ ∗ ν := by
+    simp only [Measure.prod_eq_productBySections μ ν]
+    rfl
+  simp only [hp, charFunDual_conv]
 
 variable [CompleteSpace E]
 
@@ -116,9 +113,8 @@ lemma indepFun_iff_charFunDual_prod' (hX : AEMeasurable X P) (hY : AEMeasurable 
       charFunDual (P.map Y) (L.comp
         ((prodContinuousLinearEquiv p ℝ E F).symm.toContinuousLinearMap.comp
           (.inr ℝ E F))) := by
-  rw [indepFun_iff_map_prod_eq_prod_map_map hX hY, ← charFunDual_eq_prod_iff' p,
-    Measure.map_map (by fun_prop) (by fun_prop)]
-  simp only [Function.comp_def]
+  rw [indepFun_iff_map_prod_eq_prod_map_map hX hY, ← charFunDual_eq_prod_iff' p]
+  simp only [Measure.map_map, Function.comp_def]
 
 end NormedSpace
 
@@ -131,15 +127,15 @@ variable {ι : Type*} {s : Finset ι}
 section Sum
 
 variable {E : Type*} [SigmaAlgebra E] [NormedAddCommGroup E]
-    [BorelSpace E] [SecondCountableTopology E] {X : ι → Ω → E}
+    [BorelSpace E] [SecondCountableTopology E] {X : ι → Ω → E} [IsFiniteMeasure P]
 
 private lemma iIndepFun.charFunDual_map_finsetSum_eq_prod_aux [NormedSpace ℝ E]
-    (mX : ∀ i, AEMeasurable (X i) P) (hX : iIndepFun (s.restrict X) P) :
-    charFunDual (P.map (∑ i ∈ s, X i)) = ∏ i ∈ s, charFunDual (P.map (X i)) := by
+    (mX : ∀ i, AEMeasurable (X i) P) (hX : iIndepFun (s.restrict X) P) (L : StrongDual ℝ E) :
+    charFunDual (P.map (∑ i ∈ s, X i)) L = ∏ i ∈ s, charFunDual (P.map (X i)) L := by
   classical
   have := hX.isProbabilityMeasure
   induction s using Finset.induction with
-  | empty => ext; simp [show (0 : Ω → E) = fun _ ↦ 0 from rfl]
+  | empty => simp [show (0 : Ω → E) = fun _ ↦ 0 from rfl]
   | insert i s hi hs =>
     simp only [Finset.sum_insert hi]
     rw [IndepFun.charFunDual_map_add_eq_mul, Finset.prod_insert hi, hs]
@@ -158,97 +154,72 @@ private lemma iIndepFun.charFunDual_map_finsetSum_eq_prod_aux [NormedSpace ℝ E
       · grind
 
 lemma iIndepFun.charFunDual_map_finsetSum_eq_prod [NormedSpace ℝ E]
-    (mX : ∀ i ∈ s, AEMeasurable (X i) P) (hX : iIndepFun (s.restrict X) P) :
-    charFunDual (P.map (∑ i ∈ s, X i)) =
-      ∏ i : s, charFunDual (P.map (X i) (mX i i.property)) := by
+    (mX : ∀ i ∈ s, AEMeasurable (X i) P) (hX : iIndepFun (s.restrict X) P) (L : StrongDual ℝ E) :
+    charFunDual (P.map (∑ i ∈ s, X i)) L =
+      ∏ i : s, charFunDual (P.map (X i) (mX i i.property)) L := by
   classical
   have h := iIndepFun.charFunDual_map_finsetSum_eq_prod_aux
     (s := (Finset.univ : Finset s)) (X := s.restrict X) (fun i ↦ mX i i.property)
-    (hX.restrict Finset.univ)
+    (hX.restrict Finset.univ) L
   have hm : AEMeasurable (∑ i : s, s.restrict X i) P :=
     Finset.aemeasurable_sum Finset.univ fun i _ ↦ mX i i.property
   have hsum : (∑ i : s, s.restrict X i) =ᵐ[P] (∑ i ∈ s, X i) :=
     ae_of_all P fun ω ↦ congrFun (Finset.sum_coe_sort s X) ω
   have hmap := Measure.map_congr hsum hm
-  rw [hmap] at h
-  simpa using h
-
-@[deprecated (since := "2026-04-08")]
-alias iIndepFun.charFunDual_map_finset_sum_eq_prod := iIndepFun.charFunDual_map_finsetSum_eq_prod
+  simp only [hmap] at h
+  exact h
 
 lemma iIndepFun.charFunDual_map_sum_eq_prod [Fintype ι] [NormedSpace ℝ E]
-    (mX : ∀ i, AEMeasurable (X i) P) (hX : iIndepFun X P) :
-    charFunDual (P.map (∑ i, X i)) = ∏ i, charFunDual (P.map (X i)) := by
+    (mX : ∀ i, AEMeasurable (X i) P) (hX : iIndepFun X P) (L : StrongDual ℝ E) :
+    charFunDual (P.map (∑ i, X i)) L = ∏ i, charFunDual (P.map (X i)) L := by
   simpa [Finset.prod_coe_sort] using
     (hX.restrict Finset.univ).charFunDual_map_finsetSum_eq_prod
-      (s := Finset.univ) (fun i _ ↦ mX i)
+      (s := Finset.univ) (fun i _ ↦ mX i) L
 
 lemma iIndepFun.charFunDual_map_fun_finsetSum_eq_prod [NormedSpace ℝ E]
-    (mX : ∀ i ∈ s, AEMeasurable (X i) P) (hX : iIndepFun (s.restrict X) P) :
-    charFunDual (P.map (fun ω ↦ ∑ i ∈ s, X i ω)) =
-      ∏ i : s, charFunDual (P.map (X i) (mX i i.property)) := by
-  convert! hX.charFunDual_map_finsetSum_eq_prod mX
-  simp
-
-@[deprecated (since := "2026-04-08")]
-alias iIndepFun.charFunDual_map_fun_finset_sum_eq_prod :=
-  iIndepFun.charFunDual_map_fun_finsetSum_eq_prod
+    (mX : ∀ i ∈ s, AEMeasurable (X i) P) (hX : iIndepFun (s.restrict X) P) (L : StrongDual ℝ E) :
+    charFunDual (P.map (fun ω ↦ ∑ i ∈ s, X i ω)) L =
+      ∏ i : s, charFunDual (P.map (X i) (mX i i.property)) L := by
+  simpa only [← Finset.sum_apply] using hX.charFunDual_map_finsetSum_eq_prod mX L
 
 lemma iIndepFun.charFunDual_map_fun_sum_eq_prod [Fintype ι] [NormedSpace ℝ E]
-    (mX : ∀ i, AEMeasurable (X i) P) (hX : iIndepFun X P) :
-    charFunDual (P.map (fun ω ↦ ∑ i, X i ω)) = ∏ i, charFunDual (P.map (X i)) := by
-  simpa [Finset.prod_coe_sort] using
-    (hX.restrict Finset.univ).charFunDual_map_fun_finsetSum_eq_prod
-      (s := Finset.univ) (fun i _ ↦ mX i)
+    (mX : ∀ i, AEMeasurable (X i) P) (hX : iIndepFun X P) (L : StrongDual ℝ E) :
+    charFunDual (P.map (fun ω ↦ ∑ i, X i ω)) L = ∏ i, charFunDual (P.map (X i)) L := by
+  simpa only [← Finset.sum_apply] using hX.charFunDual_map_sum_eq_prod mX L
 
 lemma charFunDual_map_sum_pi_eq_prod [Fintype ι] [NormedSpace ℝ E] {μ : ι → Measure E}
-    [∀ i, IsProbabilityMeasure (μ i)] :
-    charFunDual ((Measure.pi μ).map (fun p ↦ ∑ i, p i)) = ∏ i, charFunDual (μ i) := by
-  rw [iIndepFun.charFunDual_map_fun_sum_eq_prod]
-  · refine Finset.prod_congr rfl fun i _ ↦ ?_
-    rw [(measurePreserving_eval μ i).map_eq]
-  · exact aemeasurable_id.eval
-  · exact iIndepFun_pi (X := fun _ ↦ id) (fun _ ↦ aemeasurable_id)
+    [∀ i, IsProbabilityMeasure (μ i)] (L : StrongDual ℝ E) :
+    charFunDual ((Measure.pi μ).map (fun p ↦ ∑ i, p i)) L = ∏ i, charFunDual (μ i) L := by
+  have h := iIndepFun_pi (μ := μ) (X := fun _ ↦ id) (fun _ ↦ aemeasurable_id)
+  have he := h.charFunDual_map_fun_sum_eq_prod (fun i ↦ aemeasurable_id.eval i) L
+  simpa only [id_eq, fun i ↦ (measurePreserving_eval μ i).map_eq] using he
 
 lemma iIndepFun.charFun_map_finsetSum_eq_prod [InnerProductSpace ℝ E]
-    (mX : ∀ i ∈ s, AEMeasurable (X i) P) (hX : iIndepFun (s.restrict X) P) :
-    charFun (P.map (∑ i ∈ s, X i)) =
-      ∏ i : s, charFun (P.map (X i) (mX i i.property)) := by
-  ext
-  simp [charFun_eq_charFunDual_toDualMap, hX.charFunDual_map_finsetSum_eq_prod mX]
-
-@[deprecated (since := "2026-04-08")]
-alias iIndepFun.charFun_map_finset_sum_eq_prod := iIndepFun.charFun_map_finsetSum_eq_prod
+    (mX : ∀ i ∈ s, AEMeasurable (X i) P) (hX : iIndepFun (s.restrict X) P) (t : E) :
+    charFun (P.map (∑ i ∈ s, X i)) t =
+      ∏ i : s, charFun (P.map (X i) (mX i i.property)) t := by
+  simp only [charFun_eq_charFunDual_toDualMap, hX.charFunDual_map_finsetSum_eq_prod mX]
 
 lemma iIndepFun.charFun_map_sum_eq_prod [Fintype ι] [InnerProductSpace ℝ E]
-    (mX : ∀ i, AEMeasurable (X i) P) (hX : iIndepFun X P) :
-    charFun (P.map (∑ i, X i)) = ∏ i, charFun (P.map (X i)) := by
-  simpa [Finset.prod_coe_sort] using
-    (hX.restrict Finset.univ).charFun_map_finsetSum_eq_prod
-      (s := Finset.univ) (fun i _ ↦ mX i)
+    (mX : ∀ i, AEMeasurable (X i) P) (hX : iIndepFun X P) (t : E) :
+    charFun (P.map (∑ i, X i)) t = ∏ i, charFun (P.map (X i)) t := by
+  simp only [charFun_eq_charFunDual_toDualMap, hX.charFunDual_map_sum_eq_prod mX]
 
 lemma iIndepFun.charFun_map_fun_finsetSum_eq_prod [InnerProductSpace ℝ E]
-    (mX : ∀ i ∈ s, AEMeasurable (X i) P) (hX : iIndepFun (s.restrict X) P) :
-    charFun (P.map (fun ω ↦ ∑ i ∈ s, X i ω)) =
-      ∏ i : s, charFun (P.map (X i) (mX i i.property)) := by
-  convert! hX.charFun_map_finsetSum_eq_prod mX
-  simp
-
-@[deprecated (since := "2026-04-08")]
-alias iIndepFun.charFun_map_fun_finset_sum_eq_prod := iIndepFun.charFun_map_fun_finsetSum_eq_prod
+    (mX : ∀ i ∈ s, AEMeasurable (X i) P) (hX : iIndepFun (s.restrict X) P) (t : E) :
+    charFun (P.map (fun ω ↦ ∑ i ∈ s, X i ω)) t =
+      ∏ i : s, charFun (P.map (X i) (mX i i.property)) t := by
+  simp only [charFun_eq_charFunDual_toDualMap, hX.charFunDual_map_fun_finsetSum_eq_prod mX]
 
 lemma iIndepFun.charFun_map_fun_sum_eq_prod [Fintype ι] [InnerProductSpace ℝ E]
-    (mX : ∀ i, AEMeasurable (X i) P) (hX : iIndepFun X P) :
-    charFun (P.map (fun ω ↦ ∑ i, X i ω)) = ∏ i, charFun (P.map (X i)) := by
-  simpa [Finset.prod_coe_sort] using
-    (hX.restrict Finset.univ).charFun_map_fun_finsetSum_eq_prod
-      (s := Finset.univ) (fun i _ ↦ mX i)
+    (mX : ∀ i, AEMeasurable (X i) P) (hX : iIndepFun X P) (t : E) :
+    charFun (P.map (fun ω ↦ ∑ i, X i ω)) t = ∏ i, charFun (P.map (X i)) t := by
+  simp only [charFun_eq_charFunDual_toDualMap, hX.charFunDual_map_fun_sum_eq_prod mX]
 
 lemma charFun_map_sum_pi_eq_prod [Fintype ι] [InnerProductSpace ℝ E]
-    (μ : ι → Measure E) [∀ i, IsProbabilityMeasure (μ i)] :
-    charFun ((Measure.pi μ).map (fun p ↦ ∑ i, p i)) = ∏ i, charFun (μ i) := by
-  ext
-  simp [charFun_eq_charFunDual_toDualMap, charFunDual_map_sum_pi_eq_prod]
+    (μ : ι → Measure E) [∀ i, IsProbabilityMeasure (μ i)] (t : E) :
+    charFun ((Measure.pi μ).map (fun p ↦ ∑ i, p i)) t = ∏ i, charFun (μ i) t := by
+  simp only [charFun_eq_charFunDual_toDualMap, charFunDual_map_sum_pi_eq_prod]
 
 end Sum
 
@@ -266,9 +237,8 @@ spaces, see `iIndepFun_iff_charFunDual_pi` for the Banach space version. -/
 lemma iIndepFun_iff_charFun_pi (hX : ∀ i, AEMeasurable (X i) P) :
     iIndepFun X P ↔ ∀ t, charFun (P.map (fun ω ↦ toLp 2 (X · ω))) t =
       ∏ i, charFun (P.map (X i)) (t i) := by
-  rw [iIndepFun_iff_map_fun_eq_pi_map hX, ← charFun_eq_pi_iff,
-    Measure.map_map (by fun_prop) (by fun_prop)]
-  simp only [Function.comp_def]
+  rw [iIndepFun_iff_map_fun_eq_pi_map hX, ← charFun_eq_pi_iff]
+  simp only [Measure.map_map, Function.comp_def]
 
 end InnerProductSpace
 
@@ -292,9 +262,8 @@ lemma iIndepFun_iff_charFunDual_pi' (hX : ∀ i, AEMeasurable (X i) P) :
     iIndepFun X P ↔ ∀ L, charFunDual (P.map (fun ω ↦ toLp p (X · ω))) L =
       ∏ i, charFunDual (P.map (X i)) (L.comp
         ((PiLp.continuousLinearEquiv p ℝ E).symm.toContinuousLinearMap.comp (.single ℝ E i))) := by
-  rw [iIndepFun_iff_map_fun_eq_pi_map hX, ← charFunDual_eq_pi_iff' p,
-    Measure.map_map (by fun_prop) (by fun_prop)]
-  simp only [Function.comp_def]
+  rw [iIndepFun_iff_map_fun_eq_pi_map hX, ← charFunDual_eq_pi_iff' p]
+  simp only [Measure.map_map, Function.comp_def]
 
 end NormedSpace
 

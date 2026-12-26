@@ -5,7 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
-public import Mathlib.Analysis.Calculus.ParametricIntegral
+public import Mathlib.Analysis.Calculus.MeanValue
 public import Mathlib.Analysis.Complex.CauchyIntegral
 public import Mathlib.MeasureTheory.Measure.CharacteristicFunction.Basic
 public import Mathlib.Probability.Moments.Basic
@@ -25,8 +25,6 @@ the derivatives and analytic continuation statements are independent of their va
 * `complexMGF_ofReal` and `complexMGF_mul_I` give the real MGF and the characteristic function.
 * `iteratedDeriv_complexMGF` computes all derivatives on the open strip.
 * `eqOn_complexMGF_of_mgf` transports equality of real MGFs to the common open strip.
-* `MeasureTheory.Measure.ext_of_complexMGF_eq` separates distributions of measurable
-  random variables under finite measures.
 -/
 
 @[expose] public section
@@ -42,11 +40,11 @@ variable {Ω : Type*} {m : SigmaAlgebra Ω} {X : Ω → ℝ} {μ : Measure Ω} {
 /-- The complex moment-generating function at a parameter of exponential integrability. -/
 noncomputable def complexMGF (X : Ω → ℝ) (μ : Measure Ω) (z : ℂ)
     (h : Integrable (fun ω ↦ cexp (z * X ω)) μ) : ℂ :=
-  L1.integral (h.toL1 _)
+  integral μ _ h.bochnerIntegralExists
 
 lemma complexMGF_eq_integral (h : Integrable (fun ω ↦ cexp (z * X ω)) μ) :
     complexMGF X μ z h = ∫ ω, cexp (z * X ω) ∂μ :=
-  (MeasureTheory.integral_eq _ h).symm
+  rfl
 
 lemma integrable_exp_mul_re_of_integrable_cexp
     (h : Integrable (fun ω ↦ cexp (z * X ω)) μ) :
@@ -66,26 +64,32 @@ lemma complexMGF_id_map (hX : AEMeasurable X μ)
     (h : Integrable (fun ω ↦ cexp (z * X ω)) μ) :
     complexMGF id (μ.map X) z ((integrable_map_measure (g := fun x : ℝ ↦ cexp (z * x))
       hX (by fun_prop)).mpr h) = complexMGF X μ z h := by
-  rw [complexMGF_eq_integral, complexMGF_eq_integral, integral_map hX (by fun_prop)]
-  rfl
+  exact integral_map hX (g := fun x : ℝ ↦ cexp (z * x)) (by fun_prop) h.bochnerIntegralExists
 
 lemma complexMGF_congr_identDistrib {Ω' : Type*} {mΩ' : SigmaAlgebra Ω'} {μ' : Measure Ω'}
     {Y : Ω' → ℝ} (h : IdentDistrib X Y μ μ') (hx : Integrable (fun ω ↦ cexp (z * X ω)) μ) :
     complexMGF X μ z hx = complexMGF Y μ' z
       ((h.comp (show Measurable (fun x : ℝ ↦ cexp (z * x)) by fun_prop)).integrable_snd hx) := by
-  rw [complexMGF_eq_integral, complexMGF_eq_integral]
-  exact (h.comp (show Measurable (fun x : ℝ ↦ cexp (z * x)) by fun_prop)).integral_eq
+  have he := h.comp (show Measurable (fun x : ℝ ↦ cexp (z * x)) by fun_prop)
+  have hi : HasBochnerIntegral id (complexMGF X μ z hx)
+      (μ.map (fun ω ↦ cexp (z * X ω)) hx.aemeasurable) :=
+    (hasBochnerIntegral_integral hx.bochnerIntegralExists).map
+      (g := id) hx.aemeasurable aestronglyMeasurable_id
+  change HasBochnerIntegral id _ (μ.map _ he.aemeasurable_fst) at hi
+  rw [he.map_eq] at hi
+  exact (hi.comp_aemeasurable he.aemeasurable_snd).integral_eq.symm
 
 lemma norm_complexMGF_le_mgf (h : Integrable (fun ω ↦ cexp (z * X ω)) μ) :
     ‖complexMGF X μ z h‖ ≤ mgf X μ z.re (integrable_exp_mul_re_of_integrable_cexp h) := by
   rw [complexMGF_eq_integral, mgf_eq_integral]
   simpa only [Complex.norm_exp, mul_re, ofReal_re, ofReal_im, mul_zero, sub_zero] using
-    norm_integral_le_integral_norm (μ := μ) (fun ω ↦ cexp (z * X ω))
+    norm_integral_le_integral_norm (μ := μ) (fun ω ↦ cexp (z * X ω)) h.bochnerIntegralExists
 
 lemma complexMGF_ofReal (x : ℝ) (h : Integrable (fun ω ↦ rexp (x * X ω)) μ) :
     complexMGF X μ x (integrable_cexp_mul_ofReal h) = mgf X μ x h := by
-  rw [complexMGF_eq_integral, mgf_eq_integral]
-  norm_cast
+  rw [complexMGF_eq_integral, mgf_eq_integral, ← integral_complex_ofReal h]
+  exact integral_congr_ae (.of_forall fun _ ↦ by simp)
+    (integrable_cexp_mul_ofReal h).bochnerIntegralExists
 
 lemma re_complexMGF_ofReal (x : ℝ) (h : Integrable (fun ω ↦ rexp (x * X ω)) μ) :
     (complexMGF X μ x (integrable_cexp_mul_ofReal h)).re = mgf X μ x h := by
@@ -98,8 +102,10 @@ lemma integrable_cexp_mul_I [IsFiniteMeasure μ] (hX : AEMeasurable X μ) (t : �
 
 lemma complexMGF_id_mul_I {μ : Measure ℝ} [IsFiniteMeasure μ] (t : ℝ) :
     complexMGF id μ (t * I) (integrable_cexp_mul_I aemeasurable_id t) = charFun μ t := by
-  simp only [complexMGF_eq_integral, id_eq, charFun, RCLike.inner_apply, conj_trivial, ofReal_mul]
-  congr with x
+  rw [complexMGF_eq_integral, charFun_apply_real]
+  refine integral_congr_ae (.of_forall fun x ↦ ?_)
+    (integrable_cexp_mul_I aemeasurable_id t).bochnerIntegralExists
+  simp only [id_eq]
   ring_nf
 
 lemma complexMGF_mul_I [IsFiniteMeasure μ] (hX : AEMeasurable X μ) (t : ℝ) :
@@ -137,29 +143,31 @@ section Analytic
 /-- Differentiation under the integral on the interior strip only uses the local values
 of the weighted integral. -/
 lemma hasDerivAt_integral_pow_mul_exp (hz : z.re ∈ interior (integrableExpSet X μ)) (n : ℕ)
-    (hF : ∀ w : ℂ, w.re ∈ interior (integrableExpSet X μ) →
-      F w = ∫ ω, X ω ^ n * cexp (w * X ω) ∂μ) :
-    HasDerivAt F (∫ ω, X ω ^ (n + 1) * cexp (z * X ω) ∂μ) z := by
-  have he : F =ᶠ[𝓝 z] fun w ↦ ∫ ω, X ω ^ n * cexp (w * X ω) ∂μ := by
-    filter_upwards [(isOpen_interior.preimage Complex.continuous_re).eventually_mem hz]
-      with w hw using hF w hw
-  rw [EventuallyEq.hasDerivAt_iff he]
-  have hX : AEMeasurable X μ := aemeasurable_of_mem_interior_integrableExpSet hz
+    (hF : ∀ w : ℂ, ∀ hw : w.re ∈ interior (integrableExpSet X μ),
+      F w = integral μ (fun ω ↦ X ω ^ n * cexp (w * X ω))
+        (integrable_pow_mul_cexp_of_re_mem_interior_integrableExpSet hw n).bochnerIntegralExists) :
+    HasDerivAt F (integral μ (fun ω ↦ X ω ^ (n + 1) * cexp (z * X ω))
+      (integrable_pow_mul_cexp_of_re_mem_interior_integrableExpSet hz
+        (n + 1)).bochnerIntegralExists)
+      z := by
   have hz' := hz
   rw [mem_interior_iff_mem_nhds, mem_nhds_iff_exists_Ioo_subset] at hz'
   obtain ⟨l, u, hlu, h_subset⟩ := hz'
   let t := ((z.re - l) ⊓ (u - z.re)) / 2
   have h_pos : 0 < (z.re - l) ⊓ (u - z.re) := by simp [hlu.1, hlu.2]
   have ht : 0 < t := half_pos h_pos
-  refine (hasDerivAt_integral_of_dominated_loc_of_deriv_le
-    (bound := fun ω ↦ |X ω| ^ (n + 1) * rexp (z.re * X ω + t / 2 * |X ω|))
-    (F := fun z ω ↦ X ω ^ n * cexp (z * X ω))
-    (F' := fun z ω ↦ X ω ^ (n + 1) * cexp (z * X ω)) (Metric.ball_mem_nhds _ (half_pos ht))
-    ?_ ?_ ?_ ?_ ?_ ?_).2
-  · exact .of_forall fun z ↦ by fun_prop
-  · exact integrable_pow_mul_cexp_of_re_mem_interior_integrableExpSet hz n
-  · fun_prop
-  · refine ae_of_all _ fun ω ε hε ↦ ?_
+  let G (w : ℂ) (ω : Ω) := X ω ^ n * cexp (w * X ω)
+  let D (w : ℂ) (ω : Ω) := X ω ^ (n + 1) * cexp (w * X ω)
+  let B (ω : Ω) := |X ω| ^ (n + 1) * rexp (z.re * X ω + t / 2 * |X ω|)
+  have hd (ω : Ω) (ε : ℂ) : HasDerivAt (fun w ↦ G w ω) (D ε ω) ε := by
+    unfold G D
+    simp_rw [pow_succ, mul_assoc]
+    refine HasDerivAt.const_mul _ ?_
+    simp_rw [← smul_eq_mul, Complex.exp_eq_exp_ℂ]
+    convert! hasDerivAt_exp_smul_const (X ω : ℂ) ε using 1
+    rw [smul_eq_mul, mul_comm]
+  have hb (ω : Ω) (ε : ℂ) (hε : ε ∈ Metric.ball z (t / 2)) : ‖D ε ω‖ ≤ B ω := by
+    unfold D B
     simp only [norm_mul, norm_pow, norm_real, Real.norm_eq_abs]
     rw [Complex.norm_exp]
     simp only [mul_re, ofReal_re, ofReal_im, mul_zero, sub_zero]
@@ -173,21 +181,46 @@ lemma hasDerivAt_integral_pow_mul_exp (hz : z.re ∈ interior (integrableExpSet 
     refine (abs_re_le_norm _).trans ?_
     simp only [Metric.mem_ball, dist_eq_norm] at hε
     exact hε.le
-  · refine integrable_pow_abs_mul_exp_add_of_integrable_exp_mul ?_ ?_ ?_ ?_ (t := t) (n + 1)
+  have hi : Integrable B μ := by
+    unfold B
+    refine integrable_pow_abs_mul_exp_add_of_integrable_exp_mul ?_ ?_ ?_ ?_ (t := t) (n + 1)
     · exact h_subset (add_half_inf_sub_mem_Ioo hlu)
     · exact h_subset (sub_half_inf_sub_mem_Ioo hlu)
     · positivity
     · exact lt_of_lt_of_le (by simp [ht]) (le_abs_self _)
-  · refine ae_of_all _ fun ω ε hε ↦ ?_
-    simp_rw [pow_succ, mul_assoc]
-    refine HasDerivAt.const_mul _ ?_
-    simp_rw [← smul_eq_mul, Complex.exp_eq_exp_ℂ]
-    convert! hasDerivAt_exp_smul_const (X ω : ℂ) ε using 1
-    rw [smul_eq_mul, mul_comm]
+  have hw (w : ℂ) (h : w.re ∈ interior (integrableExpSet X μ)) :
+      HasBochnerIntegral (G w) (F w) μ := by
+    rw [hF w h]
+    exact hasBochnerIntegral_integral _
+  let S := ({z}ᶜ : Set ℂ)
+  let Q : S → Ω → ℂ := fun w ω ↦ slope (fun y ↦ G y ω) z w (Ne.symm w.property)
+  have hc : Tendsto (fun w : S ↦ (w : ℂ)) (comap Subtype.val (𝓝 z)) (𝓝 z) := tendsto_comap
+  rw [hasDerivAt_iff_tendsto_slope]
+  refine (hasBochnerIntegral_integral
+    (integrable_pow_mul_cexp_of_re_mem_interior_integrableExpSet hz (n + 1)).bochnerIntegralExists)
+    |>.tendsto_of_dominated_convergence (F := Q) ?_ hi ?_ ?_
+  · filter_upwards [hc.eventually
+      ((isOpen_interior.preimage Complex.continuous_re).eventually_mem hz)] with w hw'
+    exact ((hw w hw').sub (hw z hz)).smul_of_comm
+      (Checked.inv ((w : ℂ) - z) (sub_ne_zero.mpr w.property).isUnit)
+  · filter_upwards [hc.eventually (Metric.ball_mem_nhds z (half_pos ht))] with w hw'
+    refine ae_of_all _ fun ω ↦ ?_
+    have he : ‖G w ω - G z ω‖ ≤ B ω * ‖(w : ℂ) - z‖ :=
+      (convex_ball z (t / 2)).norm_image_sub_le_of_norm_hasDerivWithin_le
+        (coord := id) (f := fun y ↦ G y ω) (f' := fun y ↦ D y ω)
+        (fun y _ ↦ (hd ω y).hasDerivWithinAt) (hb ω)
+        (Metric.mem_ball_self (half_pos ht)) hw'
+    have hne : 0 < ‖(w : ℂ) - z‖ := norm_pos_iff.mpr (sub_ne_zero.mpr w.property)
+    simp only [Q, slope_def_module, norm_smul, norm_inv]
+    rw [← div_eq_inv_mul₀, div_le_iff₀ hne]
+    exact he
+  · exact .of_forall fun ω ↦ (hd ω z).tendsto_slope
 
 theorem hasDerivAt_complexMGF (hF : IsComplexMGFOnStrip X μ F)
     (hz : z.re ∈ interior (integrableExpSet X μ)) :
-    HasDerivAt F (∫ ω, X ω * cexp (z * X ω) ∂μ) z := by
+    HasDerivAt F (integral μ (fun ω ↦ X ω * cexp (z * X ω)) (by
+      apply Integrable.bochnerIntegralExists
+      simpa using integrable_pow_mul_cexp_of_re_mem_interior_integrableExpSet hz 1)) z := by
   simpa using hasDerivAt_integral_pow_mul_exp (F := F) hz 0
     (fun w hw ↦ by simp [hF w hw, complexMGF_eq_integral])
 
@@ -209,7 +242,10 @@ lemma analyticAt_complexMGF (hF : IsComplexMGFOnStrip X μ F)
 
 lemma hasDerivAt_iteratedDeriv_complexMGF (hF : IsComplexMGFOnStrip X μ F)
     (hz : z.re ∈ interior (integrableExpSet X μ)) (n : ℕ) :
-    HasDerivAt (iteratedDeriv n F) (∫ ω, X ω ^ (n + 1) * cexp (z * X ω) ∂μ) z := by
+    HasDerivAt (iteratedDeriv n F) (integral μ (fun ω ↦ X ω ^ (n + 1) * cexp (z * X ω))
+      (integrable_pow_mul_cexp_of_re_mem_interior_integrableExpSet hz
+        (n + 1)).bochnerIntegralExists)
+      z := by
   induction n generalizing z with
   | zero => simp [hasDerivAt_complexMGF hF hz]
   | succ n hn =>
@@ -219,7 +255,8 @@ lemma hasDerivAt_iteratedDeriv_complexMGF (hF : IsComplexMGFOnStrip X μ F)
 /-- Every extension has the same derivatives on the open strip. -/
 lemma iteratedDeriv_complexMGF (hF : IsComplexMGFOnStrip X μ F)
     (hz : z.re ∈ interior (integrableExpSet X μ)) (n : ℕ) :
-    iteratedDeriv n F z = ∫ ω, X ω ^ n * cexp (z * X ω) ∂μ := by
+    iteratedDeriv n F z = integral μ (fun ω ↦ X ω ^ n * cexp (z * X ω))
+      (integrable_pow_mul_cexp_of_re_mem_interior_integrableExpSet hz n).bochnerIntegralExists := by
   cases n with
   | zero => simp [hF z hz, complexMGF_eq_integral]
   | succ n =>

@@ -736,98 +736,6 @@ theorem integrableOn_theta_div_id_mul_log_sq (x : ℝ) :
   change -(deriv F t.val * (∑ n ∈ Icc 0 ⌊t.val⌋₊, a n)) = _
   simp only [he, hd, neg_mul, neg_neg, div_eq_inv_mul₀]
 
-
-/-- Expresses the prime counting function `π` in terms of `θ` by using Abel summation. -/
-theorem primeCounting_eq_theta_div_log_add_integral {x : ℝ} (hx : 2 ≤ x) :
-    π ⌊x⌋₊ =
-      Checked.div (θ x) (log x) (log_pos (one_lt_two.trans_le hx)).ne'.isUnit +
-      intervalIntegral.integralSubtypeOn (fun t : Set.Ioi (1 : ℝ) ↦
-        Checked.div (θ t.val) (t.val * log t.val ^ 2)
-          ((lt_trans (show (0 : ℝ) < 1 from zero_lt_one) t.property).ne'.isUnit.mul
-            ((log_pos t.property).ne'.isUnit.pow 2)))
-        2 x := by
-  obtain ⟨F, hF, hFd, hFc⟩ := exists_invLog_representative
-  have hDom : Set.Icc (2 : ℝ) x ⊆ Set.Ioi 1 := fun _ ht ↦ one_lt_two.trans_le ht.1
-  have hInt : IntegrableOn (deriv F) (Set.Icc 2 x) :=
-    ((hFc.continuousOn_deriv_of_isOpen isOpen_Ioi le_rfl).mono hDom).integrableOn_Icc
-  have hAE : ∀ᵐ u ∂volume.restrict (Set.uIcc (2 : ℝ) x), u ∈ Set.Ioi 1 := by
-    refine (ae_restrict_iff' measurableSet_uIcc).mpr (.of_forall fun u hu ↦ hDom ?_)
-    simpa only [Set.uIcc_of_le hx] using hu
-  have hint (g : ℝ → ℝ) : (∫ u in (2 : ℝ)..x, deriv F u * g u) =
-      -intervalIntegral.integralSubtypeOn (fun t : Set.Ioi (1 : ℝ) ↦
-        Checked.div (g t.val) (t.val * log t.val ^ 2)
-          ((lt_trans (show (0 : ℝ) < 1 from zero_lt_one) t.property).ne'.isUnit.mul
-            ((log_pos t.property).ne'.isUnit.pow 2)))
-        2 x := by
-    have he : (fun t : Set.Ioi (1 : ℝ) ↦ -(deriv F t.val * g t.val)) =
-        (fun t : Set.Ioi (1 : ℝ) ↦
-          Checked.div (g t.val) (t.val * log t.val ^ 2)
-            ((lt_trans (show (0 : ℝ) < 1 from zero_lt_one) t.property).ne'.isUnit.mul
-              ((log_pos t.property).ne'.isUnit.pow 2))) := by
-      funext t
-      simp only [(hFd t).deriv, neg_mul, neg_neg, div_eq_inv_mul₀]
-    rw [← he, intervalIntegral.integral_subtypeOn_eq_integral measurableSet_Ioi
-      (fun u ↦ -(deriv F u id * g u)) hAE, intervalIntegral.integral_neg, neg_neg]
-  simp only [primeCounting, primeCounting', count_eq_card_filter_range]
-  rw [card_eq_sum_ones, range_succ_eq_Icc_zero, sum_filter]
-  push_cast
-  let a : ℕ → ℝ := Set.indicator (Set.ofPred Nat.Prime) (fun n ↦ log n)
-  trans ∑ n ∈ Icc 0 ⌊x⌋₊, F n * a n
-  · refine sum_congr rfl fun n _ ↦ ?_
-    split_ifs with hp
-    · have hn : 1 < (n : ℝ) := by exact_mod_cast hp.one_lt
-      have hFn : F n = Checked.inv (log n) (log_pos hn).ne'.isUnit := hF ⟨n, hn⟩
-      simp [a, hp, hFn, inv_mul_cancel₀]
-    · simp [a, hp]
-  have hSum (t : ℝ) : ∑ n ∈ Icc 0 ⌊t⌋₊, a n = θ t := by
-    simp [a, Set.indicator_apply, theta_eq_sum_Icc, sum_filter]
-  have hFx : F x = Checked.inv (log x) (log_pos (one_lt_two.trans_le hx)).ne'.isUnit :=
-    hF ⟨x, one_lt_two.trans_le hx⟩
-  rw [sum_mul_eq_sub_integral_mul₁ a (by simp [a]) (by simp [a]) x
-    (fun u hu ↦ (hFd ⟨u, hDom hu⟩).differentiableAt) hInt,
-    ← intervalIntegral.integral_of_le hx, hint]
-  simp_rw [hSum, hFx, div_eq_inv_mul₀, sub_neg_eq_add]
-
-
-/-- Expresses the Chebyshev theta function `ϑ` in terms of `π` by using Abel summation. -/
-theorem theta_eq_primeCounting_mul_log_sub_integral {x : ℝ} (hx : 2 ≤ x) :
-    θ x = π ⌊x⌋₊ * log x - intervalIntegral.integralSubtype
-      (fun t : Set.uIcc (2 : ℝ) x ↦ Checked.div (π ⌊t.val⌋₊ : ℝ) t.val (by
-        have ht : t.val ∈ Set.Icc (2 : ℝ) x := by simpa only [Set.uIcc_of_le hx] using t.property
-        exact (lt_of_lt_of_le two_pos (Set.mem_Icc.mp ht).1).ne'.isUnit)) := by
-  -- Rewrite in a form to which Abel summation can be applied
-  rw [theta_eq_sum_Icc, sum_filter]
-  let a : ℕ → ℝ := Set.indicator (Set.ofPred Nat.Prime) (fun n ↦ 1)
-  trans ∑ n ∈ Icc 0 ⌊x⌋₊, log n * a n
-  · refine sum_congr rfl fun n _ ↦ ?_
-    split_ifs with h <;> simp [a, h]
-  rw [sum_mul_eq_sub_integral_mul₁ a (by simp [a, not_prime_zero])
-    (by simp [a, not_prime_one]) x (fun z hz ↦
-      (Real.hasDerivAt_log (hx := (lt_of_lt_of_le two_pos hz.1).ne'.isUnit)).differentiableAt)
-    ?hint,
-    ← intervalIntegral.integral_of_le hx]
-  case hint =>
-    refine ((Real.contDiffOn_log (n := 1)).continuousOn_deriv_of_isOpen
-      isOpen_compl_singleton le_rfl).mono (t := Set.Icc (2 : ℝ) x) ?_ |>.integrableOn_Icc
-    exact fun z hz ↦ (lt_of_lt_of_le two_pos hz.1).ne'
-  -- Rewrite the derivative inside the integral
-  simp only [primeCounting, primeCounting', count_eq_card_filter_range]
-  have int_deriv (f : ℝ → ℝ) : (∫ u in 2..x, deriv log u * f u) =
-      intervalIntegral.integralSubtype (fun t : Set.uIcc (2 : ℝ) x ↦
-        Checked.div (f t.val) t.val (by
-          have ht : t.val ∈ Set.Icc (2 : ℝ) x := by
-            simpa only [Set.uIcc_of_le hx] using t.property
-          exact (lt_of_lt_of_le two_pos (Set.mem_Icc.mp ht).1).ne'.isUnit)) := by
-    refine (intervalIntegral.integral_subtype_eq_integral (a := (2 : ℝ)) (b := x)
-      (fun u ↦ deriv log u id * f u)).symm.trans ?_
-    apply congrArg intervalIntegral.integralSubtype
-    funext t
-    have ht : t.val ∈ Set.Icc (2 : ℝ) x := by simpa only [Set.uIcc_of_le hx] using t.property
-    have hunit : IsUnit t.val := (lt_of_lt_of_le two_pos ht.1).ne'.isUnit
-    simp only [Real.deriv_log t.val (hx := hunit), div_eq_inv_mul₀]
-  rw [int_deriv]
-  simp [a, Set.indicator_apply, range_succ_eq_Icc_zero, mul_comm]
-
 private noncomputable abbrev divLog (a : ℝ) (x : Set.Ioi (1 : ℝ)) : ℝ :=
   Checked.div a (log x.val) (log_pos x.property).ne'.isUnit
 
@@ -850,12 +758,158 @@ private lemma exists_invLogSq_representative :
   refine ⟨fun t ↦ F t ^ 2, fun t ↦ ?_, hc.continuousOn.pow 2⟩
   simp only [hF t, divLogSq, inv_pow₀, one_div₀]
 
+private theorem subtypeOn_integral_exists (f : Set.Ioi (1 : ℝ) → ℝ) (F : ℝ → ℝ)
+    (hF : ∀ t : Set.Ioi (1 : ℝ), F t.val = f t) (a b : Set.Ioi (1 : ℝ))
+    (hi : IntervalIntegrable F volume a.val b.val) :
+    IntervalIntegralOnExists f a.val b.val := by
+  have he : f = fun t ↦ F t.val := funext fun t ↦ (hF t).symm
+  subst f
+  refine IntervalIntegralOnExists.of_measurable measurableSet_Ioi ?_
+  exact (hi.hasIntervalIntegral.subtypeOn
+    (ae_restrict_of_forall_mem measurableSet_uIcc fun _ ht ↦
+      uIcc_subset_one_lt a b ht)).bochnerIntegralExists
+
 private lemma integral_subtypeOn_Ioi_eq_integral (f : Set.Ioi (1 : ℝ) → ℝ) (F : ℝ → ℝ)
-    (hF : ∀ t : Set.Ioi (1 : ℝ), F t.val = f t) (a b : Set.Ioi (1 : ℝ)) :
-    intervalIntegral.integralSubtypeOn f a.val b.val = ∫ t in a.val..b.val, F t := by
-  simpa only [hF] using intervalIntegral.integral_subtypeOn_eq_integral (a := a.val) (b := b.val)
-    measurableSet_Ioi F ((ae_restrict_iff' measurableSet_uIcc).2
-      (.of_forall fun _ ht ↦ uIcc_subset_one_lt a b ht))
+    (hF : ∀ t : Set.Ioi (1 : ℝ), F t.val = f t) (a b : Set.Ioi (1 : ℝ))
+    (hi : IntervalIntegrable F volume a.val b.val) :
+    intervalIntegral.integralSubtypeOn f a.val b.val
+      (subtypeOn_integral_exists f F hF a b hi) = ∫ t in a.val..b.val, F t := by
+  have he : f = fun t ↦ F t.val := funext fun t ↦ (hF t).symm
+  subst f
+  exact intervalIntegral.integral_subtypeOn_eq_integral F
+    (ae_restrict_of_forall_mem measurableSet_uIcc fun _ ht ↦
+      uIcc_subset_one_lt a b ht) hi.intervalIntegralExists
+
+theorem intervalIntegralOnExists_one_div_log_sq (a b : Set.Ioi (1 : ℝ)) :
+    IntervalIntegralOnExists (fun t : Set.Ioi (1 : ℝ) ↦
+      Checked.div 1 (log t.val ^ 2) ((log_pos t.property).ne'.isUnit.pow 2)) a.val b.val := by
+  obtain ⟨F, hF, hc⟩ := exists_invLogSq_representative
+  exact subtypeOn_integral_exists (divLogSq 1) F hF a b
+    (hc.mono (uIcc_subset_one_lt a b)).intervalIntegrable
+
+theorem intervalIntegralOnExists_theta_div_id_mul_log_sq (x : Set.Ioi (1 : ℝ)) :
+    IntervalIntegralOnExists (fun t : Set.Ioi (1 : ℝ) ↦
+      Checked.div (θ t.val) (t.val * log t.val ^ 2)
+        ((zero_lt_one.trans t.property).ne'.isUnit.mul ((log_pos t.property).ne'.isUnit.pow 2)))
+      2 x.val := by
+  obtain ⟨F, _, hFd, hFc⟩ := exists_invLog_representative
+  let a : ℕ → ℝ := Set.indicator (Set.ofPred Nat.Prime) (fun n ↦ log n)
+  have hSum (t : ℝ) : ∑ n ∈ Icc 0 ⌊t⌋₊, a n = θ t := by
+    simp [a, Set.indicator_apply, theta_eq_sum_Icc, sum_filter]
+  have hi : IntegrableOn (deriv F) (Set.Icc (min 2 x.val) (max 2 x.val)) :=
+    ((hFc.continuousOn_deriv_of_isOpen isOpen_Ioi le_rfl).mono
+      (uIcc_subset_one_lt twoAboveOne x)).integrableOn_Icc
+  refine subtypeOn_integral_exists thetaDivIdMulLogSq
+    (fun t ↦ -(deriv F t * ∑ n ∈ Icc 0 ⌊t⌋₊, a n)) ?_ twoAboveOne x ?_
+  · intro t
+    simp only [(hFd t).deriv, neg_mul, neg_neg, hSum, thetaDivIdMulLogSq, div_eq_inv_mul₀]
+  · rw [intervalIntegrable_iff']
+    exact (integrableOn_mul_sum_Icc a (m := 0)
+      (le_min zero_le_two (zero_le_one.trans x.property.le)) hi).neg
+
+/-- Expresses the prime counting function `π` in terms of `θ` by using Abel summation. -/
+theorem primeCounting_eq_theta_div_log_add_integral {x : ℝ} (hx : 2 ≤ x) :
+    π ⌊x⌋₊ =
+      Checked.div (θ x) (log x) (log_pos (one_lt_two.trans_le hx)).ne'.isUnit +
+      intervalIntegral.integralSubtypeOn (fun t : Set.Ioi (1 : ℝ) ↦
+        Checked.div (θ t.val) (t.val * log t.val ^ 2)
+          ((lt_trans (show (0 : ℝ) < 1 from zero_lt_one) t.property).ne'.isUnit.mul
+            ((log_pos t.property).ne'.isUnit.pow 2)))
+        2 x (intervalIntegralOnExists_theta_div_id_mul_log_sq ⟨x, one_lt_two.trans_le hx⟩) := by
+  obtain ⟨F, hF, hFd, hFc⟩ := exists_invLog_representative
+  have hDom : Set.Icc (2 : ℝ) x ⊆ Set.Ioi 1 := fun _ ht ↦ one_lt_two.trans_le ht.1
+  have hInt : IntegrableOn (deriv F) (Set.Icc 2 x) :=
+    ((hFc.continuousOn_deriv_of_isOpen isOpen_Ioi le_rfl).mono hDom).integrableOn_Icc
+  simp only [primeCounting, primeCounting', count_eq_card_filter_range]
+  rw [card_eq_sum_ones, range_succ_eq_Icc_zero, sum_filter]
+  push_cast
+  let a : ℕ → ℝ := Set.indicator (Set.ofPred Nat.Prime) (fun n ↦ log n)
+  trans ∑ n ∈ Icc 0 ⌊x⌋₊, F n * a n
+  · refine sum_congr rfl fun n _ ↦ ?_
+    split_ifs with hp
+    · have hn : 1 < (n : ℝ) := by exact_mod_cast hp.one_lt
+      have hFn : F n = Checked.inv (log n) (log_pos hn).ne'.isUnit := hF ⟨n, hn⟩
+      simp [a, hp, hFn, inv_mul_cancel₀]
+    · simp [a, hp]
+  have hSum (t : ℝ) : ∑ n ∈ Icc 0 ⌊t⌋₊, a n = θ t := by
+    simp [a, Set.indicator_apply, theta_eq_sum_Icc, sum_filter]
+  have hFx : F x = Checked.inv (log x) (log_pos (one_lt_two.trans_le hx)).ne'.isUnit :=
+    hF ⟨x, one_lt_two.trans_le hx⟩
+  have hi : IntervalIntegrable (fun t ↦ deriv F t * ∑ n ∈ Icc 0 ⌊t⌋₊, a n) volume 2 x :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le hx).mpr
+      (integrableOn_mul_sum_Icc a zero_le_two hInt)
+  have he (t : Set.Ioi (1 : ℝ)) :
+      -(deriv F t.val * ∑ n ∈ Icc 0 ⌊t.val⌋₊, a n) = thetaDivIdMulLogSq t := by
+    simp only [hSum, (hFd t).deriv, neg_mul, neg_neg, thetaDivIdMulLogSq, div_eq_inv_mul₀]
+  rw [sum_mul_eq_sub_integral_mul₁ a (by simp [a]) (by simp [a]) x
+    (fun u hu ↦ (hFd ⟨u, hDom hu⟩).differentiableAt) hInt,
+    ← intervalIntegral.integral_of_le hx hi.intervalIntegralExists,
+    integral_subtypeOn_Ioi_eq_integral thetaDivIdMulLogSq
+      (fun t ↦ -(deriv F t * ∑ n ∈ Icc 0 ⌊t⌋₊, a n)) he twoAboveOne
+      ⟨x, one_lt_two.trans_le hx⟩ hi.neg, intervalIntegral.integral_neg hi.intervalIntegralExists,
+    hSum x, hFx, div_eq_inv_mul₀, sub_eq_add_neg]
+
+theorem bochnerIntegralExists_primeCounting_div_id {x : ℝ} (hx : 2 ≤ x) :
+    BochnerIntegralExists
+      (fun t : Set.uIcc (2 : ℝ) x ↦ Checked.div (π ⌊t.val⌋₊ : ℝ) t.val (by
+        have ht : t.val ∈ Set.Icc (2 : ℝ) x := by simpa only [Set.uIcc_of_le hx] using t.property
+        exact (lt_of_lt_of_le two_pos (Set.mem_Icc.mp ht).1).ne'.isUnit))
+      (volume.comap Subtype.val) := by
+  let a : ℕ → ℝ := Set.indicator (Set.ofPred Nat.Prime) (fun n ↦ 1)
+  have hi : IntegrableOn (deriv log) (Set.Icc (2 : ℝ) x) := by
+    refine ((Real.contDiffOn_log (n := 1)).continuousOn_deriv_of_isOpen
+      isOpen_compl_singleton le_rfl).mono (t := Set.Icc (2 : ℝ) x) ?_ |>.integrableOn_Icc
+    exact fun z hz ↦ (lt_of_lt_of_le two_pos hz.1).ne'
+  have hint : IntervalIntegrable (fun t ↦ deriv log t * ∑ k ∈ Icc 0 ⌊t⌋₊, a k) volume 2 x :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le hx).mpr
+      (integrableOn_mul_sum_Icc a zero_le_two hi)
+  refine (hint.hasIntervalIntegral.subtype.congr (.of_forall fun t ↦ ?_)).bochnerIntegralExists
+  have ht : t.val ∈ Set.Icc (2 : ℝ) x := by simpa only [Set.uIcc_of_le hx] using t.property
+  have hunit : IsUnit t.val := (lt_of_lt_of_le two_pos ht.1).ne'.isUnit
+  simp [Real.deriv_log t.val (hx := hunit), div_eq_inv_mul₀, primeCounting,
+    primeCounting', count_eq_card_filter_range, a, Set.indicator_apply, range_succ_eq_Icc_zero]
+
+private theorem integralSubtype_eq_of_eq {x : ℝ} {f g : Set.uIcc (2 : ℝ) x → ℝ}
+    (h : f = g) {hf : BochnerIntegralExists f (volume.comap Subtype.val)}
+    {hg : BochnerIntegralExists g (volume.comap Subtype.val)} :
+    intervalIntegral.integralSubtype f hf = intervalIntegral.integralSubtype g hg := by
+  subst g
+  rfl
+
+/-- Expresses the Chebyshev theta function `ϑ` in terms of `π` by using Abel summation. -/
+theorem theta_eq_primeCounting_mul_log_sub_integral {x : ℝ} (hx : 2 ≤ x) :
+    θ x = π ⌊x⌋₊ * log x - intervalIntegral.integralSubtype
+      (fun t : Set.uIcc (2 : ℝ) x ↦ Checked.div (π ⌊t.val⌋₊ : ℝ) t.val (by
+        have ht : t.val ∈ Set.Icc (2 : ℝ) x := by simpa only [Set.uIcc_of_le hx] using t.property
+        exact (lt_of_lt_of_le two_pos (Set.mem_Icc.mp ht).1).ne'.isUnit))
+      (bochnerIntegralExists_primeCounting_div_id hx) := by
+  -- Rewrite in a form to which Abel summation can be applied
+  rw [theta_eq_sum_Icc, sum_filter]
+  let a : ℕ → ℝ := Set.indicator (Set.ofPred Nat.Prime) (fun n ↦ 1)
+  trans ∑ n ∈ Icc 0 ⌊x⌋₊, log n * a n
+  · refine sum_congr rfl fun n _ ↦ ?_
+    split_ifs with h <;> simp [a, h]
+  have hi : IntegrableOn (deriv log) (Set.Icc (2 : ℝ) x) := by
+    refine ((Real.contDiffOn_log (n := 1)).continuousOn_deriv_of_isOpen
+      isOpen_compl_singleton le_rfl).mono (t := Set.Icc (2 : ℝ) x) ?_ |>.integrableOn_Icc
+    exact fun z hz ↦ (lt_of_lt_of_le two_pos hz.1).ne'
+  have hint : IntervalIntegrable (fun t ↦ deriv log t * ∑ k ∈ Icc 0 ⌊t⌋₊, a k) volume 2 x :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le hx).mpr
+      (integrableOn_mul_sum_Icc a zero_le_two hi)
+  rw [sum_mul_eq_sub_integral_mul₁ a (by simp [a, Nat.not_prime_zero])
+    (by simp [a, Nat.not_prime_one]) x (fun z hz ↦
+      (Real.hasDerivAt_log (hx := (lt_of_lt_of_le two_pos hz.1).ne'.isUnit)).differentiableAt)
+    hi, ← intervalIntegral.integral_of_le hx hint.intervalIntegralExists,
+    ← intervalIntegral.integral_subtype_eq_integral _ hint.intervalIntegralExists]
+  refine congrArg₂ (fun u v : ℝ ↦ u - v) ?_ ?_
+  · simp [primeCounting, primeCounting', count_eq_card_filter_range, a, Set.indicator_apply,
+      range_succ_eq_Icc_zero, mul_comm]
+  · apply integralSubtype_eq_of_eq
+    funext t
+    have ht : t.val ∈ Set.Icc (2 : ℝ) x := by simpa only [Set.uIcc_of_le hx] using t.property
+    have hunit : IsUnit t.val := (lt_of_lt_of_le two_pos ht.1).ne'.isUnit
+    simp [Real.deriv_log t.val (hx := hunit), div_eq_inv_mul₀, primeCounting,
+      primeCounting', count_eq_card_filter_range, a, Set.indicator_apply, range_succ_eq_Icc_zero]
 
 /-- The reciprocal squared logarithm is integrable over closed intervals above one. -/
 theorem integrable_uIcc_one_div_log_sq (a b : Set.Ioi (1 : ℝ)) :
@@ -875,9 +929,12 @@ theorem integrable_uIcc_one_div_log_sq (a b : Set.Ioi (1 : ℝ)) :
 /-- Simple bound on the integral from monotonicity.
 We will bound the integral on 2..x by splitting into two intervals and using this result on both. -/
 private theorem integral_1_div_log_sq_le {a b : Set.Ioi (1 : ℝ)} (hab : a ≤ b) :
-    intervalIntegral.integralSubtypeOn (divLogSq 1) a.val b.val ≤ divLogSq (b.val - a.val) a := by
+    intervalIntegral.integralSubtypeOn (divLogSq 1) a.val b.val
+      (intervalIntegralOnExists_one_div_log_sq a b) ≤ divLogSq (b.val - a.val) a := by
   obtain ⟨F, hF, hc⟩ := exists_invLogSq_representative
-  rw [integral_subtypeOn_Ioi_eq_integral _ F hF]
+  have hi : IntervalIntegrable F volume a.val b.val :=
+    (hc.mono (uIcc_subset_one_lt a b)).intervalIntegrable
+  rw [integral_subtypeOn_Ioi_eq_integral _ F hF a b hi]
   calc
     _ ≤ ∫ t in a.val..b.val, divLogSq 1 a := by
       refine intervalIntegral.integral_mono_on hab
@@ -895,7 +952,8 @@ private theorem integral_1_div_log_sq_le {a b : Set.Ioi (1 : ℝ)} (hab : a ≤ 
 /-- Explicit integral bound, we expose a BigO version below since the constants and lower order term
 aren't very convenient. -/
 private theorem integral_one_div_log_sq_le_explicit {x : Set.Ioi (1 : ℝ)} (hx : 4 ≤ x.val) :
-    intervalIntegral.integralSubtypeOn (divLogSq 1) 2 x.val ≤
+    intervalIntegral.integralSubtypeOn (divLogSq 1) 2 x.val
+      (intervalIntegralOnExists_one_div_log_sq ⟨2, one_lt_two⟩ x) ≤
       divLogSq (4 * x.val) x + divLogSq (√x.val) twoAboveOne := by
   let a := twoAboveOne
   have two_le_sqrt : 2 ≤ √x.val := le_sqrt_of_sq_le <| by norm_num [hx]
@@ -903,21 +961,27 @@ private theorem integral_one_div_log_sq_le_explicit {x : Set.Ioi (1 : ℝ)} (hx 
     (sqrt_le_left (by linarith)).mpr (le_self_pow₀ (by linarith) (by decide))
   let s : Set.Ioi (1 : ℝ) := ⟨√x.val, Set.mem_Ioi.mpr (one_lt_two.trans_le two_le_sqrt)⟩
   obtain ⟨F, hF, hc⟩ := exists_invLogSq_representative
-  have hi (a b : Set.Ioi (1 : ℝ)) := integral_subtypeOn_Ioi_eq_integral _ F hF a b
   have hint (a b : Set.Ioi (1 : ℝ)) : IntervalIntegrable F volume a.val b.val :=
     (hc.mono (uIcc_subset_one_lt a b)).intervalIntegrable
-  have hsplit : intervalIntegral.integralSubtypeOn (divLogSq 1) a.val x.val =
-      intervalIntegral.integralSubtypeOn (divLogSq 1) a.val s.val +
-      intervalIntegral.integralSubtypeOn (divLogSq 1) s.val x.val := by
+  have hi (a b : Set.Ioi (1 : ℝ)) :=
+    integral_subtypeOn_Ioi_eq_integral _ F hF a b (hint a b)
+  have hsplit : intervalIntegral.integralSubtypeOn (divLogSq 1) a.val x.val
+      (intervalIntegralOnExists_one_div_log_sq a x) =
+      intervalIntegral.integralSubtypeOn (divLogSq 1) a.val s.val
+        (intervalIntegralOnExists_one_div_log_sq a s) +
+      intervalIntegral.integralSubtypeOn (divLogSq 1) s.val x.val
+        (intervalIntegralOnExists_one_div_log_sq s x) := by
     rw [hi a x, hi a s, hi s x,
-      intervalIntegral.integral_add_adjacent_intervals (hint a s) (hint s x)]
+      intervalIntegral.integral_add_adjacent_intervals
+        (hint a s).intervalIntegralExists (hint s x).intervalIntegralExists]
   have hden : divLogSq (x.val - s.val) s = divLogSq (4 * (x.val - s.val)) x := by
     apply div_eq_div_iff.mpr
     dsimp only [s]
     rw [log_sqrt (show 0 ≤ x.val from (zero_lt_one.trans x.property).le)]
     field_simp
     ring
-  change intervalIntegral.integralSubtypeOn (divLogSq 1) a.val x.val ≤ _
+  change intervalIntegral.integralSubtypeOn (divLogSq 1) a.val x.val
+      (intervalIntegralOnExists_one_div_log_sq a x) ≤ _
   rw [hsplit]
   refine (_root_.add_le_add (integral_1_div_log_sq_le (a := a) (b := s) two_le_sqrt)
     (integral_1_div_log_sq_le (a := s) (b := x) sqrt_le_x)).trans ?_
@@ -951,20 +1015,25 @@ private theorem sqrt_isLittleO :
 
 theorem integral_one_div_log_sq_isBigO :
     (fun x : Set.Ioi (1 : ℝ) ↦ intervalIntegral.integralSubtypeOn (fun t : Set.Ioi (1 : ℝ) ↦
-      Checked.div 1 (log t.val ^ 2) ((log_pos t.property).ne'.isUnit.pow 2)) 2 x.val)
+      Checked.div 1 (log t.val ^ 2) ((log_pos t.property).ne'.isUnit.pow 2)) 2 x.val
+      (intervalIntegralOnExists_one_div_log_sq ⟨2, one_lt_two⟩ x))
       =O[atTop] (fun x ↦ Checked.div x.val (log x.val ^ 2)
         ((log_pos x.property).ne'.isUnit.pow 2)) := by
-  change (fun x : Set.Ioi (1 : ℝ) ↦ intervalIntegral.integralSubtypeOn (divLogSq 1) 2 x.val)
+  change (fun x : Set.Ioi (1 : ℝ) ↦ intervalIntegral.integralSubtypeOn (divLogSq 1) 2 x.val
+      (intervalIntegralOnExists_one_div_log_sq ⟨2, one_lt_two⟩ x))
     =O[atTop] (fun x ↦ divLogSq x.val x)
   let a := twoAboveOne
   trans (fun x : Set.Ioi (1 : ℝ) ↦ divLogSq (4 * x.val) x + divLogSq (√x.val) a)
   · apply IsBigO.of_bound'
     filter_upwards [eventually_ge_atTop (⟨4, by norm_num⟩ : Set.Ioi (1 : ℝ))] with x hx
     have hx4 : (4 : ℝ) ≤ x.val := hx
-    obtain ⟨F, hF, _⟩ := exists_invLogSq_representative
-    have hpos : 0 ≤ intervalIntegral.integralSubtypeOn (divLogSq 1) 2 x.val := by
-      rw [integral_subtypeOn_Ioi_eq_integral _ F hF a x]
-      refine intervalIntegral.integral_nonneg (by linarith) fun t ht ↦ ?_
+    obtain ⟨F, hF, hc⟩ := exists_invLogSq_representative
+    have hi : IntervalIntegrable F volume a.val x.val :=
+      (hc.mono (uIcc_subset_one_lt a x)).intervalIntegrable
+    have hpos : 0 ≤ intervalIntegral.integralSubtypeOn (divLogSq 1) 2 x.val
+      (intervalIntegralOnExists_one_div_log_sq ⟨2, one_lt_two⟩ x) := by
+      rw [integral_subtypeOn_Ioi_eq_integral _ F hF a x hi]
+      refine intervalIntegral.integral_nonneg (show (2 : ℝ) ≤ x.val by linarith) (fun t ht ↦ ?_) hi
       rw [hF ⟨t, one_lt_two.trans_le ht.1⟩]
       unfold divLogSq
       positivity
@@ -981,9 +1050,11 @@ theorem integral_theta_div_log_sq_isBigO :
     (fun x : Set.Ioi (1 : ℝ) ↦ intervalIntegral.integralSubtypeOn (fun t : Set.Ioi (1 : ℝ) ↦
       Checked.div (θ t.val) (t.val * log t.val ^ 2)
         ((zero_lt_one.trans t.property).ne'.isUnit.mul ((log_pos t.property).ne'.isUnit.pow 2)))
-      2 x.val) =O[atTop] (fun x ↦ Checked.div x.val (log x.val ^ 2)
+      2 x.val (intervalIntegralOnExists_theta_div_id_mul_log_sq x)) =O[atTop]
+      (fun x ↦ Checked.div x.val (log x.val ^ 2)
         ((log_pos x.property).ne'.isUnit.pow 2)) := by
-  change (fun x : Set.Ioi (1 : ℝ) ↦ intervalIntegral.integralSubtypeOn thetaDivIdMulLogSq 2 x.val)
+  change (fun x : Set.Ioi (1 : ℝ) ↦ intervalIntegral.integralSubtypeOn thetaDivIdMulLogSq 2 x.val
+      (intervalIntegralOnExists_theta_div_id_mul_log_sq x))
     =O[atTop] (fun x ↦ divLogSq x.val x)
   refine (IsBigO.of_bound (log 4) ?_).trans integral_one_div_log_sq_isBigO
   let a := twoAboveOne
@@ -999,15 +1070,17 @@ theorem integral_theta_div_log_sq_isBigO :
     refine (integrableOn_iff_comap_subtypeVal measurableSet_Icc).mpr <|
       (integrableOn_theta_div_id_mul_log_sq x.val).congr (.of_forall fun t ↦ ?_)
     exact (hG ⟨t.val, one_lt_two.trans_le t.property.1⟩).symm
-  rw [integral_subtypeOn_Ioi_eq_integral _ G hG a x,
-    integral_subtypeOn_Ioi_eq_integral _ F hF a x]
-  simp_rw [norm_eq_abs]
   have hFint : IntervalIntegrable F volume 2 x.val :=
     (hFc.mono (uIcc_subset_one_lt a x)).intervalIntegrable
+  rw [integral_subtypeOn_Ioi_eq_integral _ G hG a x hGint,
+    integral_subtypeOn_Ioi_eq_integral _ F hF a x hFint]
+  simp_rw [norm_eq_abs]
   calc
-    |∫ t in 2..x.val, G t| ≤ ∫ t in 2..x.val, |G t| :=
-      intervalIntegral.abs_integral_le_integral_abs hx2
-    _ ≤ ∫ t in 2..x.val, log 4 * F t := by
+    |∫ t in 2..x.val, G t| ≤
+        intervalIntegral (fun t ↦ |G t|) 2 x.val volume hGint.abs.intervalIntegralExists :=
+      intervalIntegral.abs_integral_le_integral_abs hx2 hGint
+    _ ≤ intervalIntegral (fun t ↦ log 4 * F t) 2 x.val volume
+        (hFint.const_mul _).intervalIntegralExists := by
       refine intervalIntegral.integral_mono_on hx2 hGint.abs (hFint.const_mul _) fun t ht ↦ ?_
       let u : Set.Ioi (1 : ℝ) := ⟨t, one_lt_two.trans_le ht.1⟩
       rw [hF u, hG u]
@@ -1018,16 +1091,17 @@ theorem integral_theta_div_log_sq_isBigO :
         mul_one_div₀, div_le_div_iff₀ (mul_pos ht0 hl) hl]
       simpa only [mul_assoc] using mul_le_mul_of_nonneg_right (theta_le_log4_mul_x ht0.le) hl.le
     _ ≤ log 4 * |∫ t in 2..x.val, F t| := by
-      rw [intervalIntegral.integral_const_mul]
+      rw [intervalIntegral.integral_const_mul _ _ hFint.intervalIntegralExists]
       exact mul_le_mul_of_nonneg_left (le_abs_self _) (log_nonneg (by norm_num))
 
 theorem integral_theta_div_log_sq_isLittleO :
     (fun x : Set.Ioi (1 : ℝ) ↦ intervalIntegral.integralSubtypeOn (fun t : Set.Ioi (1 : ℝ) ↦
       Checked.div (θ t.val) (t.val * log t.val ^ 2)
         ((zero_lt_one.trans t.property).ne'.isUnit.mul ((log_pos t.property).ne'.isUnit.pow 2)))
-      2 x.val) =o[atTop]
+      2 x.val (intervalIntegralOnExists_theta_div_id_mul_log_sq x)) =o[atTop]
         (fun x ↦ Checked.div x.val (log x.val) (log_pos x.property).ne'.isUnit) := by
-  change (fun x : Set.Ioi (1 : ℝ) ↦ intervalIntegral.integralSubtypeOn thetaDivIdMulLogSq 2 x.val)
+  change (fun x : Set.Ioi (1 : ℝ) ↦ intervalIntegral.integralSubtypeOn thetaDivIdMulLogSq 2 x.val
+      (intervalIntegralOnExists_theta_div_id_mul_log_sq x))
     =o[atTop] (fun x ↦ divLog x.val x)
   refine integral_theta_div_log_sq_isBigO.trans_isLittleO ?_
   have htend : Tendsto (fun x : Set.Ioi (1 : ℝ) ↦ Checked.inv (log x.val)
@@ -1057,7 +1131,8 @@ theorem primeCounting_sub_theta_div_log_isBigO :
   have hx2 : (2 : ℝ) ≤ x.val := hx
   have he := primeCounting_eq_theta_div_log_add_integral hx2
   change (π ⌊x.val⌋₊ : ℝ) = divLog (θ x.val) x +
-    intervalIntegral.integralSubtypeOn thetaDivIdMulLogSq 2 x.val at he
+    intervalIntegral.integralSubtypeOn thetaDivIdMulLogSq 2 x.val
+      (intervalIntegralOnExists_theta_div_id_mul_log_sq x) at he
   simp only [he, add_sub_cancel_left]
 
 /-- Chebyshev's upper bound on the prime counting function -/
@@ -1071,7 +1146,8 @@ theorem eventually_primeCounting_le {ε : ℝ} (εpos : 0 < ε) :
   have hx0 : 0 ≤ x.val := (zero_lt_one.trans x.property).le
   have he := primeCounting_eq_theta_div_log_add_integral hx2
   change (π ⌊x.val⌋₊ : ℝ) = divLog (θ x.val) x +
-    intervalIntegral.integralSubtypeOn thetaDivIdMulLogSq 2 x.val at he
+    intervalIntegral.integralSubtypeOn thetaDivIdMulLogSq 2 x.val
+      (intervalIntegralOnExists_theta_div_id_mul_log_sq x) at he
   rw [he]
   rw [norm_of_nonneg (div_nonneg hx0 (log_pos x.property).le)] at hI
   have hθ : divLog (θ x.val) x ≤ divLog (log 4 * x.val) x := by

@@ -212,7 +212,8 @@ structure IsRatCondKernelCDF (f : α × β → ℚ → ℝ) (κ : Kernel α (β 
   isRatStieltjesPoint_ae (a : α) : ∀ᵐ b ∂(ν a), IsRatStieltjesPoint f (a, b)
   integrable (a : α) (q : ℚ) : Integrable (fun b ↦ f (a, b) q) (ν a)
   setIntegral (a : α) {s : Set β} (_hs : MeasurableSet s) (q : ℚ) :
-    ∫ b in s, f (a, b) q ∂(ν a) = (κ a).real (s ×ˢ Iic (q : ℝ))
+    integral ((ν a).restrict s) _ (integrable a q).restrict.bochnerIntegralExists =
+      (κ a).real (s ×ˢ Iic (q : ℝ))
 
 lemma IsRatCondKernelCDF.mono (hf : IsRatCondKernelCDF f κ ν) (a : α) :
     ∀ᵐ b ∂(ν a), Monotone (f (a, b)) := by
@@ -237,10 +238,12 @@ private lemma stieltjesOfMeasurableRat_ae_eq (hf : IsRatCondKernelCDF f κ ν) (
 
 private lemma setIntegral_stieltjesOfMeasurableRat_rat (hf : IsRatCondKernelCDF f κ ν) (a : α)
     (q : ℚ) {s : Set β} (hs : MeasurableSet s) :
-    ∫ b in s, stieltjesOfMeasurableRat f hf.measurable (a, b) q ∂(ν a)
-      = (κ a).real (s ×ˢ Iic (q : ℝ)) := by
-  rw [setIntegral_congr_ae hs (g := fun b ↦ f (a, b) q) ?_, hf.setIntegral a hs]
-  filter_upwards [stieltjesOfMeasurableRat_ae_eq hf a q] with b hb using fun _ ↦ hb
+    integral ((ν a).restrict s) (fun b ↦ stieltjesOfMeasurableRat f hf.measurable (a, b) q)
+        ((hf.integrable a q).congr
+          (stieltjesOfMeasurableRat_ae_eq hf a q).symm).restrict.bochnerIntegralExists =
+      (κ a).real (s ×ˢ Iic (q : ℝ)) := by
+  rw [← hf.setIntegral a hs]
+  exact integral_congr_ae (ae_restrict_of_ae (stieltjesOfMeasurableRat_ae_eq hf a q)) _
 
 private lemma setLIntegral_stieltjesOfMeasurableRat_rat [IsFiniteKernel κ]
     (hf : IsRatCondKernelCDF f κ ν) (a : α) (q : ℚ) {s : Set β} (hs : MeasurableSet s) :
@@ -332,11 +335,13 @@ private lemma integrable_stieltjesOfMeasurableRat [IsFiniteKernel κ] (hf : IsRa
 
 private lemma setIntegral_stieltjesOfMeasurableRat [IsFiniteKernel κ]
     (hf : IsRatCondKernelCDF f κ ν) (a : α) (x : ℝ) {s : Set β} (hs : MeasurableSet s) :
-    ∫ b in s, stieltjesOfMeasurableRat f hf.measurable (a, b) x ∂(ν a)
-      = (κ a).real (s ×ˢ Iic x) := by
+    integral ((ν a).restrict s) (fun b ↦ stieltjesOfMeasurableRat f hf.measurable (a, b) x)
+        (integrable_stieltjesOfMeasurableRat hf a x).restrict.bochnerIntegralExists =
+      (κ a).real (s ×ˢ Iic x) := by
   rw [← ENNReal.ofReal_eq_ofReal_iff, ofReal_measureReal]
   rotate_left
-  · exact setIntegral_nonneg hs (fun _ _ ↦ stieltjesOfMeasurableRat_nonneg _ _ _)
+  · exact integral_nonneg (fun _ ↦ stieltjesOfMeasurableRat_nonneg _ _ _)
+      (integrable_stieltjesOfMeasurableRat hf a x).restrict.bochnerIntegralExists
   · exact ENNReal.toReal_nonneg
   rw [ofReal_integral_eq_lintegral_ofReal, setLIntegral_stieltjesOfMeasurableRat hf _ _ hs]
   · exact (integrable_stieltjesOfMeasurableRat hf _ _).restrict
@@ -357,21 +362,23 @@ structure IsRatCondKernelCDFAux (f : α × β → ℚ → ℝ) (κ : Kernel α (
   mono' (a : α) {q r : ℚ} (_hqr : q ≤ r) : ∀ᵐ c ∂(ν a), f (a, c) q ≤ f (a, c) r
   nonneg' (a : α) (q : ℚ) : ∀ᵐ c ∂(ν a), 0 ≤ f (a, c) q
   le_one' (a : α) (q : ℚ) : ∀ᵐ c ∂(ν a), f (a, c) q ≤ 1
+  integrable (a : α) (q : ℚ) : Integrable (fun c ↦ f (a, c) q) (ν a)
   /- Same as `Tendsto (fun q : ℚ ↦ ∫ c, f (a, c) q ∂(ν a)) atBot (𝓝 0)` but slightly easier
   to prove in the current applications of this definition (some integral convergence lemmas
   currently apply only to `ℕ`, not `ℚ`) -/
   tendsto_integral_of_antitone (a : α) (seq : ℕ → ℚ) (_hs : Antitone seq)
     (_hs_tendsto : Tendsto seq atTop atBot) :
-    Tendsto (fun m ↦ ∫ c, f (a, c) (seq m) ∂(ν a)) atTop (𝓝 0)
+    Tendsto (fun m ↦ integral (ν a) _ (integrable a (seq m)).bochnerIntegralExists) atTop (𝓝 0)
   /- Same as `Tendsto (fun q : ℚ ↦ ∫ c, f (a, c) q ∂(ν a)) atTop (𝓝 ((ν a).real univ))` but
   slightly easier to prove in the current applications of this definition (some integral convergence
   lemmas currently apply only to `ℕ`, not `ℚ`) -/
   tendsto_integral_of_monotone (a : α) (seq : ℕ → ℚ) (_hs : Monotone seq)
     (_hs_tendsto : Tendsto seq atTop atTop) :
-    Tendsto (fun m ↦ ∫ c, f (a, c) (seq m) ∂(ν a)) atTop (𝓝 ((ν a).real univ))
-  integrable (a : α) (q : ℚ) : Integrable (fun c ↦ f (a, c) q) (ν a)
+    Tendsto (fun m ↦ integral (ν a) _ (integrable a (seq m)).bochnerIntegralExists) atTop
+      (𝓝 ((ν a).real univ))
   setIntegral (a : α) {A : Set β} (_hA : MeasurableSet A) (q : ℚ) :
-    ∫ c in A, f (a, c) q ∂(ν a) = (κ a).real (A ×ˢ Iic ↑q)
+    integral ((ν a).restrict A) _ (integrable a q).restrict.bochnerIntegralExists =
+      (κ a).real (A ×ˢ Iic ↑q)
 
 lemma IsRatCondKernelCDFAux.measurable_right (hf : IsRatCondKernelCDFAux f κ ν) (a : α) (q : ℚ) :
     Measurable (fun t ↦ f (a, t) q) := by
@@ -475,36 +482,35 @@ lemma _root_.MeasureTheory.Measure.iInf_rat_gt_prod_Iic {ρ : Measure (α × ℝ
 
 lemma IsRatCondKernelCDFAux.setIntegral_iInf_rat_gt (hf : IsRatCondKernelCDFAux f κ ν)
     [IsFiniteKernel κ] [IsFiniteKernel ν] (a : α) (q : ℚ) {A : Set β} (hA : MeasurableSet A) :
-    ∫ t in A, ⨅ r : Ioi q, f (a, t) r ∂(ν a) = (κ a).real (A ×ˢ Iic (q : ℝ)) := by
+    integral ((ν a).restrict A) _ (hf.integrable_iInf_rat_gt a q).restrict.bochnerIntegralExists =
+      (κ a).real (A ×ˢ Iic (q : ℝ)) := by
   refine le_antisymm ?_ ?_
-  · have h : ∀ r : Ioi q, ∫ t in A, ⨅ r' : Ioi q, f (a, t) r' ∂(ν a)
+  · have h : ∀ r : Ioi q, integral ((ν a).restrict A) _
+        (hf.integrable_iInf_rat_gt a q).restrict.bochnerIntegralExists
         ≤ (κ a).real (A ×ˢ Iic (r : ℝ)) := by
       intro r
       rw [← hf.setIntegral a hA]
-      refine setIntegral_mono_ae ?_ ?_ ?_
-      · exact (hf.integrable_iInf_rat_gt _ _).integrableOn
-      · exact (hf.integrable _ _).integrableOn
-      · filter_upwards [hf.bddBelow_range a] with t ht using ciInf_le (ht _) r
-    calc ∫ t in A, ⨅ r : Ioi q, f (a, t) r ∂(ν a)
-      ≤ ⨅ r : Ioi q, (κ a).real (A ×ˢ Iic (r : ℝ)) := le_ciInf h
-    _ = (κ a).real (A ×ˢ Iic (q : ℝ)) := by
-        rw [measureReal_def, ← Measure.iInf_rat_gt_prod_Iic hA q]
-        exact (ENNReal.toReal_iInf (fun r ↦ measure_ne_top _ _)).symm
+      refine setIntegral_mono_ae _ _ ?_
+      filter_upwards [hf.bddBelow_range a] with t ht using ciInf_le (ht _) r
+    refine (le_ciInf h).trans_eq ?_
+    rw [measureReal_def, ← Measure.iInf_rat_gt_prod_Iic hA q]
+    exact (ENNReal.toReal_iInf (fun r ↦ measure_ne_top _ _)).symm
   · rw [← hf.setIntegral a hA]
-    refine setIntegral_mono_ae ?_ ?_ ?_
-    · exact (hf.integrable _ _).integrableOn
-    · exact (hf.integrable_iInf_rat_gt _ _).integrableOn
-    · filter_upwards [hf.mono a] with c h_mono using le_ciInf (fun r ↦ h_mono (le_of_lt r.prop))
+    refine setIntegral_mono_ae _ _ ?_
+    filter_upwards [hf.mono a] with c h_mono using le_ciInf (fun r ↦ h_mono (le_of_lt r.prop))
 
 lemma IsRatCondKernelCDFAux.iInf_rat_gt_eq (hf : IsRatCondKernelCDFAux f κ ν) [IsFiniteKernel κ]
     [IsFiniteKernel ν] (a : α) :
     ∀ᵐ t ∂(ν a), ∀ q : ℚ, ⨅ r : Ioi q, f (a, t) r = f (a, t) q := by
   rw [ae_all_iff]
   refine fun q ↦ ae_eq_of_forall_setIntegral_eq_of_sigmaFinite (μ := ν a) ?_ ?_ ?_
-  · exact fun _ _ _ ↦ (hf.integrable_iInf_rat_gt _ _).integrableOn
+  · exact fun _ _ _ ↦ (hf.integrable_iInf_rat_gt a q).integrableOn
   · exact fun _ _ _ ↦ (hf.integrable a _).integrableOn
   · intro s hs _
-    rw [hf.setIntegral _ hs, hf.setIntegral_iInf_rat_gt _ _ hs]
+    have he := (hasBochnerIntegral_integral (μ := (ν a).restrict s)
+      (hf.integrable_iInf_rat_gt a q).restrict.bochnerIntegralExists).sub
+        (hasBochnerIntegral_integral (hf.integrable a q).restrict.bochnerIntegralExists)
+    rwa [hf.setIntegral _ hs, hf.setIntegral_iInf_rat_gt _ _ hs, sub_self] at he
 
 lemma IsRatCondKernelCDFAux.isRatStieltjesPoint_ae (hf : IsRatCondKernelCDFAux f κ ν)
     [IsFiniteKernel κ] [IsFiniteKernel ν] (a : α) :
@@ -538,7 +544,8 @@ structure IsCondKernelCDF (f : α × β → StieltjesFunction ℝ) (κ : Kernel 
   tendsto_atTop_one (p : α × β) : Tendsto (f p) atTop (𝓝 1)
   tendsto_atBot_zero (p : α × β) : Tendsto (f p) atBot (𝓝 0)
   setIntegral (a : α) {s : Set β} (_hs : MeasurableSet s) (x : ℝ) :
-    ∫ b in s, f (a, b) x ∂(ν a) = (κ a).real (s ×ˢ Iic x)
+    integral ((ν a).restrict s) _ (integrable a x).restrict.bochnerIntegralExists =
+      (κ a).real (s ×ˢ Iic x)
 
 lemma IsCondKernelCDF.nonneg (hf : IsCondKernelCDF f κ ν) (p : α × β) (x : ℝ) : 0 ≤ f p x :=
   Monotone.le_of_tendsto (f p).mono (hf.tendsto_atBot_zero p) x
@@ -548,8 +555,10 @@ lemma IsCondKernelCDF.le_one (hf : IsCondKernelCDF f κ ν) (p : α × β) (x : 
 
 lemma IsCondKernelCDF.integral
     {f : α × β → StieltjesFunction ℝ} (hf : IsCondKernelCDF f κ ν) (a : α) (x : ℝ) :
-    ∫ b, f (a, b) x ∂(ν a) = (κ a).real (univ ×ˢ Iic x) := by
-  rw [← hf.setIntegral _ MeasurableSet.univ, Measure.restrict_univ]
+    MeasureTheory.integral (ν a) _ (hf.integrable a x).bochnerIntegralExists =
+      (κ a).real (univ ×ˢ Iic x) := by
+  rw [← hf.setIntegral _ MeasurableSet.univ,
+    setIntegral_univ (hf.integrable a x).bochnerIntegralExists]
 
 lemma IsCondKernelCDF.setLIntegral [IsFiniteKernel κ]
     {f : α × β → StieltjesFunction ℝ} (hf : IsCondKernelCDF f κ ν)
@@ -582,7 +591,11 @@ lemma IsCondKernelCDF.ae_eq {f g : α × β → StieltjesFunction ℝ} (hf : IsC
   have h_rat (q : ℚ) : ∀ᵐ b ∂(ν a), f (a, b) q = g (a, b) q :=
     ae_eq_of_forall_setIntegral_eq_of_sigmaFinite (μ := ν a)
       (fun _ _ _ ↦ (hf.integrable a q).integrableOn) (fun _ _ _ ↦ (hg.integrable a q).integrableOn)
-      fun s hs _ ↦ by rw [hf.setIntegral a hs q, hg.setIntegral a hs q]
+      fun s hs _ ↦ by
+        have he := (hasBochnerIntegral_integral (μ := (ν a).restrict s)
+          (hf.integrable a q).restrict.bochnerIntegralExists).sub
+            (hasBochnerIntegral_integral (hg.integrable a q).restrict.bochnerIntegralExists)
+        rwa [hf.setIntegral a hs q, hg.setIntegral a hs q, sub_self] at he
   filter_upwards [ae_all_iff.2 h_rat] with b hb
   ext x
   rw [← StieltjesFunction.iInf_rat_gt_eq (f (a, b)) x,
@@ -602,7 +615,8 @@ lemma IsCondKernelCDF.congr {g : α × β → StieltjesFunction ℝ} (hf : IsCon
   tendsto_atBot_zero := hg_atBot
   setIntegral a s hs x := by
     rw [← hf.setIntegral a hs x]
-    exact setIntegral_congr_ae hs (by filter_upwards [h a] with b hb _; rw [hb])
+    exact (setIntegral_congr_ae hs (by filter_upwards [h a] with b hb _; rw [hb])
+      (hf.integrable a x).restrict.bochnerIntegralExists).symm
 
 private lemma isCondKernelCDF_stieltjesOfMeasurableRat {f : α × β → ℚ → ℝ}
     (hf : IsRatCondKernelCDF f κ ν) [IsFiniteKernel κ] :

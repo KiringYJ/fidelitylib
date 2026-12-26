@@ -8,6 +8,7 @@ module
 public import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
 public import Mathlib.MeasureTheory.Measure.Haar.Quotient
 public import Mathlib.Topology.Algebra.Order.Floor
+public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 
 /-!
 # Integrals of periodic functions
@@ -20,8 +21,8 @@ circle" `ℝ ⧸ (ℤ ∙ T)` is measure-preserving, with respect to the restric
 `Ioc t (t + T)` (upstairs) and with respect to Haar measure (downstairs).
 
 Another consequence (`Function.Periodic.intervalIntegral_add_eq` and related declarations) is that
-`∫ x in t..t + T, f x = ∫ x in s..s + T, f x` for any (not necessarily measurable) function with
-period `T`.
+`∫ x in t..t + T, f x = ∫ x in s..s + T, f x` for a function with period `T` whose
+integral exists over one period. Existence on smaller intervals is a separate condition.
 -/
 
 @[expose] public section
@@ -185,39 +186,40 @@ protected theorem lintegral_preimage (t : ℝ) (f : AddCircle T → ℝ≥0∞) 
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
-attribute [local instance] Subtype.measureSpace in
-/-- The integral of an almost-everywhere strongly measurable function over `AddCircle T` is equal
-to the integral over an interval $(t, t + T]$ in `ℝ` of its lift to `ℝ`. -/
-protected theorem integral_preimage (t : ℝ) (f : AddCircle T → E) :
-    (∫ a in Ioc t (t + T), f a) = ∫ b : AddCircle T, f b := by
-  have m : MeasurableSet (Ioc t (t + T)) := measurableSet_Ioc
-  have := integral_map_equiv (μ := volume) (measurableEquivIoc T t).symm f
-  simp only [measurableEquivIoc, equivIoc, QuotientAddGroup.equivIocMod, MeasurableEquiv.symm_mk,
-    MeasurableEquiv.coe_mk, Equiv.coe_fn_symm_mk] at this
-  rw [← (AddCircle.measurePreserving_mk T t).map_eq, ← integral_subtype m, ← this]
-  have : ((↑) : Ioc t (t + T) → AddCircle T) = ((↑) : ℝ → AddCircle T) ∘ ((↑) : _ → ℝ) := by
-    ext1 x; rfl
-  simp_rw [this]
-  rw [← Measure.map_map measurable_subtype_coe.aemeasurable
-    AddCircle.measurable_mk'.aemeasurable]
-  simp only [Subtype.volume_def, map_comap_subtype_coe m]
+/-- Pulling back to any fundamental interval preserves the target-valued integral. -/
+protected theorem hasIntervalIntegral_preimage (t : ℝ) {f : AddCircle T → E} {v : E}
+    (hf : HasBochnerIntegral f v volume) :
+    HasIntervalIntegral (fun x : ℝ ↦ f x) v volume t (t + T) :=
+  (hasIntervalIntegral_iff_of_le (le_add_of_nonneg_right hT.out.le)).mpr
+    (hf.comp_measurePreserving (AddCircle.measurePreserving_mk T t))
 
-/-- The integral of an almost-everywhere strongly measurable function over `AddCircle T` is equal
-to the integral over an interval $(t, t + T]$ in `ℝ` of its lift to `ℝ`. -/
-protected theorem intervalIntegral_preimage (t : ℝ) (f : AddCircle T → E) :
-    ∫ a in t..t + T, f a = ∫ b : AddCircle T, f b := by
-  rw [integral_of_le, AddCircle.integral_preimage T t f]
-  linarith [hT.out]
+protected theorem integral_preimage (t : ℝ) (f : AddCircle T → E)
+    (hf : BochnerIntegralExists f volume := by bochner_integral_exists) :
+    integral (volume.restrict (Ioc t (t + T))) (fun x : ℝ ↦ f x)
+      (hf.choose_spec.comp_measurePreserving (AddCircle.measurePreserving_mk T t)
+        ).bochnerIntegralExists = ∫ x, f x :=
+  ((hasBochnerIntegral_integral hf).comp_measurePreserving
+    (AddCircle.measurePreserving_mk T t)).integral_eq
 
-/-- The integral of a function lifted to AddCircle from an interval `(t, t + T]` to `AddCircle T`
-is equal to the intervalIntegral over the interval. -/
-lemma integral_liftIoc_eq_intervalIntegral {t : ℝ} {f : ℝ → E} :
-    ∫ a, liftIoc T t f a = ∫ a in t..t + T, f a := by
-  rw [← AddCircle.intervalIntegral_preimage T t]
-  apply intervalIntegral.integral_congr_ae
-  refine .of_forall fun x hx ↦ ?_
-  rw [uIoc_of_le (by linarith [hT.out])] at hx
-  rw [liftIoc_coe_apply hx]
+protected theorem intervalIntegral_preimage (t : ℝ) (f : AddCircle T → E)
+    (hf : BochnerIntegralExists f volume := by bochner_integral_exists) :
+    intervalIntegral (fun x : ℝ ↦ f x) t (t + T) volume
+      (AddCircle.hasIntervalIntegral_preimage T t hf.choose_spec).intervalIntegralExists =
+      ∫ x, f x :=
+  (AddCircle.hasIntervalIntegral_preimage T t (hasBochnerIntegral_integral hf)).intervalIntegral_eq
+
+theorem hasBochnerIntegral_liftIoc {t : ℝ} {f : ℝ → E} {v : E}
+    (hf : HasIntervalIntegral f v volume t (t + T)) :
+    HasBochnerIntegral (liftIoc T t f) v volume :=
+  ((hasIntervalIntegral_iff_of_le (le_add_of_nonneg_right hT.out.le)).mp hf).comp_measurePreserving
+    ((measurePreserving_subtype_coe measurableSet_Ioc).comp (measurePreserving_equivIoc T))
+
+lemma integral_liftIoc_eq_intervalIntegral {t : ℝ} {f : ℝ → E}
+    (hf : IntervalIntegralExists f volume t (t + T) := by interval_integral_exists) :
+    integral volume (liftIoc T t f)
+      (hasBochnerIntegral_liftIoc T hf.choose_spec).bochnerIntegralExists =
+      ∫ a in t..t + T, f a :=
+  (hasBochnerIntegral_liftIoc T (hasIntervalIntegral_intervalIntegral hf)).integral_eq
 
 end AddCircle
 
@@ -244,25 +246,25 @@ protected theorem measurePreserving_mk (t : ℝ) :
       (volume.restrict (Ioc t (t + 1))) :=
   AddCircle.measurePreserving_mk 1 t
 
-/-- The integral of a measurable function over `UnitAddCircle` is equal to the integral over an
-interval $(t, t + 1]$ in `ℝ` of its lift to `ℝ`. -/
 protected theorem lintegral_preimage (t : ℝ) (f : UnitAddCircle → ℝ≥0∞) :
     (∫⁻ a in Ioc t (t + 1), f a) = ∫⁻ b : UnitAddCircle, f b :=
   AddCircle.lintegral_preimage 1 t f
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
-/-- The integral of an almost-everywhere strongly measurable function over `UnitAddCircle` is
-equal to the integral over an interval $(t, t + 1]$ in `ℝ` of its lift to `ℝ`. -/
-protected theorem integral_preimage (t : ℝ) (f : UnitAddCircle → E) :
-    (∫ a in Ioc t (t + 1), f a) = ∫ b : UnitAddCircle, f b :=
-  AddCircle.integral_preimage 1 t f
+protected theorem integral_preimage (t : ℝ) (f : UnitAddCircle → E)
+    (hf : BochnerIntegralExists f volume := by bochner_integral_exists) :
+    integral (volume.restrict (Ioc t (t + 1))) (fun x : ℝ ↦ f x)
+      (hf.choose_spec.comp_measurePreserving (UnitAddCircle.measurePreserving_mk t)
+        ).bochnerIntegralExists = ∫ x, f x :=
+  AddCircle.integral_preimage 1 t f hf
 
-/-- The integral of an almost-everywhere strongly measurable function over `UnitAddCircle` is
-equal to the integral over an interval $(t, t + 1]$ in `ℝ` of its lift to `ℝ`. -/
-protected theorem intervalIntegral_preimage (t : ℝ) (f : UnitAddCircle → E) :
-    ∫ a in t..t + 1, f a = ∫ b : UnitAddCircle, f b :=
-  AddCircle.intervalIntegral_preimage 1 t f
+protected theorem intervalIntegral_preimage (t : ℝ) (f : UnitAddCircle → E)
+    (hf : BochnerIntegralExists f volume := by bochner_integral_exists) :
+    intervalIntegral (fun x : ℝ ↦ f x) t (t + 1) volume
+      (AddCircle.hasIntervalIntegral_preimage 1 t hf.choose_spec).intervalIntegralExists =
+      ∫ x, f x :=
+  AddCircle.intervalIntegral_preimage 1 t f hf
 
 end UnitAddCircle
 
@@ -343,52 +345,66 @@ theorem intervalIntegrable₀ (h₁f : Function.Periodic f T) (hT : T ≠ 0)
 
 variable [NormedSpace ℝ E]
 
-/-- If `f` is a periodic function with period `T`, then its integral over `[t, t + T]` does not
-depend on `t`. -/
-theorem intervalIntegral_add_eq (hf : Periodic f T) (t s : ℝ) :
-    ∫ x in t..t + T, f x = ∫ x in s..s + T, f x := by
-  wlog hT : 0 < T
-  · rcases (not_lt.1 hT).eq_or_lt with hT | hT
-    · simp [hT]
-    · rw [← neg_inj, ← integral_symm, ← integral_symm]
-      simpa only [← sub_eq_add_neg, add_sub_cancel_right] using
-        this hf.neg (t + T) (s + T) (neg_pos.mpr hT)
-  simp only [integral_of_le, hT.le, le_add_iff_nonneg_right]
-  have : VAddInvariantMeasure (AddSubgroup.zmultiples T) ℝ volume :=
-    ⟨fun c s _ => measure_preimage_add _ _ _⟩
-  apply IsAddFundamentalDomain.setIntegral_eq (G := AddSubgroup.zmultiples T)
-  exacts [isAddFundamentalDomain_Ioc hT t, isAddFundamentalDomain_Ioc hT s, hf.map_vadd_zmultiples]
+/-- Moving the starting angle of a full period preserves its integral, even when
+subintervals have no integral in the target. -/
+theorem hasIntervalIntegral_add {t : ℝ} {v : E} (hf : Periodic f T)
+    (h : HasIntervalIntegral f v volume t (t + T)) (s : ℝ) :
+    HasIntervalIntegral f v volume s (s + T) := by
+  wlog hT : 0 < T generalizing T t s v
+  · rcases (not_lt.mp hT).eq_or_lt with hT | hT
+    · subst T
+      simpa using h
+    · have hv : HasIntervalIntegral f (-v) volume (t + T) (t + T + -T) := by
+        simpa using h.symm
+      simpa using (this hf.neg hv (s + T) (neg_pos.mpr hT)).symm
+  have : Fact (0 < T) := ⟨hT⟩
+  have he : AddCircle.liftIoc T t f = hf.lift := by
+    funext x
+    obtain ⟨y, hy, rfl⟩ := show x ∈ ((↑) : ℝ → AddCircle T) '' Ioc t (t + T) by
+      rw [AddCircle.coe_image_Ioc_eq]
+      trivial
+    rw [AddCircle.liftIoc_coe_apply hy]
+    rfl
+  have h' := AddCircle.hasBochnerIntegral_liftIoc T h
+  rw [he] at h'
+  exact AddCircle.hasIntervalIntegral_preimage T s h'
 
-/-- If `f` is an integrable periodic function with period `T`, then its integral over `[t, s + T]`
-is the sum of its integrals over the intervals `[t, s]` and `[t, t + T]`. -/
+theorem intervalIntegral_add_eq (hf : Periodic f T) (t s : ℝ)
+    (h : IntervalIntegralExists f volume t (t + T) := by interval_integral_exists) :
+    (∫ x in t..t + T, f x) =
+      intervalIntegral f s (s + T) volume (hf.hasIntervalIntegral_add h.choose_spec s
+        ).intervalIntegralExists :=
+  (hf.hasIntervalIntegral_add (hasIntervalIntegral_intervalIntegral h) s).intervalIntegral_eq.symm
+
 theorem intervalIntegral_add_eq_add (hf : Periodic f T) (t s : ℝ)
-    (h_int : ∀ t₁ t₂, IntervalIntegrable f MeasureSpace.volume t₁ t₂) :
-    ∫ x in t..s + T, f x = (∫ x in t..s, f x) + ∫ x in t..t + T, f x := by
-  rw [hf.intervalIntegral_add_eq t s, integral_add_adjacent_intervals (h_int t s) (h_int s _)]
+    (h : IntervalIntegralExists f volume t (t + T)) (hs : IntervalIntegralExists f volume t s) :
+    intervalIntegral f t (s + T) volume
+      (hs.trans (hf.hasIntervalIntegral_add h.choose_spec s).intervalIntegralExists) =
+        (∫ x in t..s, f x) + ∫ x in t..t + T, f x :=
+  ((hasIntervalIntegral_intervalIntegral hs).trans
+    (hf.hasIntervalIntegral_add (hasIntervalIntegral_intervalIntegral h) s)).intervalIntegral_eq
 
-/-- If `f` is an integrable periodic function with period `T`, and `n` is an integer, then its
-integral over `[t, t + n • T]` is `n` times its integral over `[t, t + T]`. -/
-theorem intervalIntegral_add_zsmul_eq (hf : Periodic f T) (n : ℤ) (t : ℝ)
-    (h_int : ∀ t₁ t₂, IntervalIntegrable f MeasureSpace.volume t₁ t₂) :
-    ∫ x in t..t + n • T, f x = n • ∫ x in t..t + T, f x := by
-  -- Reduce to the case `b = 0`
-  suffices (∫ x in 0..(n • T), f x) = n • ∫ x in 0..T, f x by
-    simp only [hf.intervalIntegral_add_eq t 0, (hf.zsmul n).intervalIntegral_add_eq t 0, zero_add,
-      this]
-  -- First prove it for natural numbers
-  have : ∀ m : ℕ, (∫ x in 0..m • T, f x) = m • ∫ x in 0..T, f x := fun m ↦ by
+theorem hasIntervalIntegral_add_zsmul {t : ℝ} {v : E} (hf : Periodic f T)
+    (h : HasIntervalIntegral f v volume t (t + T)) (n : ℤ) :
+    HasIntervalIntegral f (n • v) volume t (t + n • T) := by
+  have hn (m : ℕ) (s : ℝ) : HasIntervalIntegral f (m • v) volume s (s + m • T) := by
     induction m with
     | zero => simp
     | succ m ih =>
-      simp only [succ_nsmul, hf.intervalIntegral_add_eq_add 0 (m • T) h_int, ih, zero_add]
-  -- Then prove it for all integers
-  rcases n with n | n
-  · simp [← this n]
-  · conv_rhs => rw [negSucc_zsmul]
-    have h₀ : Int.negSucc n • T + (n + 1) • T = 0 := by simp; linarith
-    rw [integral_symm, ← (hf.nsmul (n + 1)).funext, neg_inj]
-    simp_rw [integral_comp_add_right, h₀, zero_add, this (n + 1), add_comm T,
-      hf.intervalIntegral_add_eq ((n + 1) • T) 0, zero_add]
+      simpa only [succ_nsmul, ← add_assoc] using
+        ih.trans (hf.hasIntervalIntegral_add h (s + m • T))
+  cases n with
+  | ofNat n => simpa using hn n t
+  | negSucc n =>
+    simpa only [negSucc_zsmul, add_assoc, neg_add_cancel, add_zero] using
+      (hn (n + 1) (t + -((n + 1) • T))).symm
+
+theorem intervalIntegral_add_zsmul_eq (hf : Periodic f T) (n : ℤ) (t : ℝ)
+    (h : IntervalIntegralExists f volume t (t + T) := by interval_integral_exists) :
+    intervalIntegral f t (t + n • T) volume
+      (hf.hasIntervalIntegral_add_zsmul h.choose_spec n).intervalIntegralExists =
+        n • ∫ x in t..t + T, f x :=
+  (hf.hasIntervalIntegral_add_zsmul (hasIntervalIntegral_intervalIntegral h) n).intervalIntegral_eq
 
 section RealValued
 
@@ -398,73 +414,88 @@ variable {g : ℝ → ℝ}
 variable (hg : Periodic g T)
 include hg
 
-/-- If `g : ℝ → ℝ` is periodic with period `T > 0`, then for any `t : ℝ`, the function
-`t ↦ ∫ x in 0..t, g x` is bounded below by `t ↦ X + ⌊t/T⌋ • Y` for appropriate constants `X` and
-`Y`. -/
-theorem sInf_add_zsmul_le_integral_of_pos (h_int : IntervalIntegrable g MeasureSpace.volume 0 T)
+private theorem primitive_remainder (h : IntervalIntegrable g volume 0 T)
     (hT : 0 < T) (t : ℝ) :
-    (sInf ((fun t => ∫ x in 0..t, g x) '' Icc 0 T) + ⌊t / T⌋ • ∫ x in 0..T, g x) ≤
-      ∫ x in 0..t, g x := by
-  let h'_int := hg.intervalIntegrable₀ hT.ne' h_int
-  let ε := Int.fract (t / T) * T
-  conv_rhs =>
-    rw [← Int.fract_div_mul_self_add_zsmul_eq T t (ha := hT.ne'.isUnit),
-      ← integral_add_adjacent_intervals (h'_int 0 ε) (h'_int _ _)]
-  rw [hg.intervalIntegral_add_zsmul_eq ⌊t / T⌋ ε (hg.intervalIntegrable₀ hT.ne' h_int),
-    hg.intervalIntegral_add_eq ε 0, zero_add, add_le_add_iff_right]
-  exact (continuous_primitive h'_int 0).continuousOn.sInf_image_Icc_le <|
-    mem_Icc_of_Ico (Int.fract_div_mul_self_mem_Ico T t hT)
+    let p := fun r ↦ intervalIntegral g 0 r volume
+      ((hg.intervalIntegrable₀ hT.ne' h) 0 r).intervalIntegralExists
+    ∃ r ∈ Icc 0 T, p t = p r + ⌊t / T⌋ • p T := by
+  intro p
+  let r := Int.fract (t / T) * T
+  refine ⟨r, mem_Icc_of_Ico (Int.fract_div_mul_self_mem_Ico T t hT), ?_⟩
+  have hw : HasIntervalIntegral g (p T) volume 0 (0 + T) := by
+    rw [zero_add]
+    exact h.hasIntervalIntegral
+  have hs := (hg.intervalIntegrable₀ hT.ne' h 0 r).hasIntervalIntegral.trans
+    (hg.hasIntervalIntegral_add_zsmul (hg.hasIntervalIntegral_add hw r) ⌊t / T⌋)
+  rw [show r + ⌊t / T⌋ • T = t from Int.fract_div_mul_self_add_zsmul_eq T t] at hs
+  exact hs.intervalIntegral_eq
 
-/-- If `g : ℝ → ℝ` is periodic with period `T > 0`, then for any `t : ℝ`, the function
-`t ↦ ∫ x in 0..t, g x` is bounded above by `t ↦ X + ⌊t/T⌋ • Y` for appropriate constants `X` and
-`Y`. -/
-theorem integral_le_sSup_add_zsmul_of_pos (h_int : IntervalIntegrable g MeasureSpace.volume 0 T)
+private theorem primitive_bound (h : IntervalIntegrable g volume 0 T) (hT : 0 < T)
+    {r : ℝ} (hr : r ∈ Icc 0 T) :
+    |intervalIntegral g 0 r volume ((hg.intervalIntegrable₀ hT.ne' h) 0 r).intervalIntegralExists|
+      ≤ intervalIntegral (fun x ↦ |g x|) 0 T volume h.norm.intervalIntegralExists :=
+  (abs_integral_le_integral_abs hr.1 (hg.intervalIntegrable₀ hT.ne' h 0 r)).trans
+    (integral_mono_interval le_rfl hr.1 hr.2 (ae_of_all _ fun _ ↦ abs_nonneg _) h.norm)
+
+theorem sInf_add_zsmul_le_integral_of_pos (h : IntervalIntegrable g volume 0 T)
     (hT : 0 < T) (t : ℝ) :
-    (∫ x in 0..t, g x) ≤
-      sSup ((fun t => ∫ x in 0..t, g x) '' Icc 0 T) + ⌊t / T⌋ • ∫ x in 0..T, g x := by
-  let h'_int := hg.intervalIntegrable₀ hT.ne' h_int
-  let ε := Int.fract (t / T) * T
-  conv_lhs =>
-    rw [← Int.fract_div_mul_self_add_zsmul_eq T t (ha := hT.ne'.isUnit), ←
-      integral_add_adjacent_intervals (h'_int 0 ε) (h'_int _ _)]
-  rw [hg.intervalIntegral_add_zsmul_eq ⌊t / T⌋ ε h'_int, hg.intervalIntegral_add_eq ε 0, zero_add,
-    add_le_add_iff_right]
-  exact (continuous_primitive h'_int 0).continuousOn.le_sSup_image_Icc
-    (mem_Icc_of_Ico (Int.fract_div_mul_self_mem_Ico T t hT))
+    let p := fun r ↦ intervalIntegral g 0 r volume
+      ((hg.intervalIntegrable₀ hT.ne' h) 0 r).intervalIntegralExists
+    sInf (p '' Icc 0 T) + ⌊t / T⌋ • p T ≤ p t := by
+  intro p
+  obtain ⟨r, hr, he⟩ := hg.primitive_remainder h hT t
+  have hb : BddBelow (p '' Icc 0 T) := by
+    refine ⟨-intervalIntegral (fun x ↦ |g x|) 0 T volume h.norm.intervalIntegralExists, ?_⟩
+    rintro _ ⟨x, hx, rfl⟩
+    exact (abs_le.mp (hg.primitive_bound h hT hx)).1
+  exact (add_le_add_left (csInf_le hb (mem_image_of_mem p hr)) _).trans_eq he.symm
 
-/-- If `g : ℝ → ℝ` is periodic with period `T > 0` and `0 < ∫ x in 0..T, g x`, then
-`t ↦ ∫ x in 0..t, g x` tends to `∞` as `t` tends to `∞`. -/
-theorem tendsto_atTop_intervalIntegral_of_pos (h₀ : 0 < ∫ x in 0..T, g x) (hT : 0 < T) :
-    Tendsto (fun t => ∫ x in 0..t, g x) atTop atTop := by
-  have h_int := intervalIntegrable_of_integral_ne_zero h₀.ne'
-  apply tendsto_atTop_mono (hg.sInf_add_zsmul_le_integral_of_pos h_int hT)
-  apply atTop.tendsto_atTop_add_const_left (sInf <| (fun t => ∫ x in 0..t, g x) '' Icc 0 T)
+theorem integral_le_sSup_add_zsmul_of_pos (h : IntervalIntegrable g volume 0 T)
+    (hT : 0 < T) (t : ℝ) :
+    let p := fun r ↦ intervalIntegral g 0 r volume
+      ((hg.intervalIntegrable₀ hT.ne' h) 0 r).intervalIntegralExists
+    p t ≤ sSup (p '' Icc 0 T) + ⌊t / T⌋ • p T := by
+  intro p
+  obtain ⟨r, hr, he⟩ := hg.primitive_remainder h hT t
+  have hb : BddAbove (p '' Icc 0 T) := by
+    refine ⟨intervalIntegral (fun x ↦ |g x|) 0 T volume h.norm.intervalIntegralExists, ?_⟩
+    rintro _ ⟨x, hx, rfl⟩
+    exact (abs_le.mp (hg.primitive_bound h hT hx)).2
+  exact he.trans_le (add_le_add_left (le_csSup hb (mem_image_of_mem p hr)) _)
+
+theorem tendsto_atTop_intervalIntegral_of_pos (h : IntervalIntegrable g volume 0 T)
+    (h₀ : 0 < ∫ x in 0..T, g x) (hT : 0 < T) :
+    Tendsto (fun t ↦ intervalIntegral g 0 t volume
+      ((hg.intervalIntegrable₀ hT.ne' h) 0 t).intervalIntegralExists) atTop atTop := by
+  let p := fun t ↦ intervalIntegral g 0 t volume
+    ((hg.intervalIntegrable₀ hT.ne' h) 0 t).intervalIntegralExists
+  apply tendsto_atTop_mono (hg.sInf_add_zsmul_le_integral_of_pos h hT)
+  apply atTop.tendsto_atTop_add_const_left (sInf (p '' Icc 0 T))
   apply Tendsto.atTop_zsmul_const h₀
   exact tendsto_floor_atTop.comp (tendsto_id.atTop_mul_const (inv_pos.mpr hT))
 
-/-- If `g : ℝ → ℝ` is periodic with period `T > 0` and `0 < ∫ x in 0..T, g x`, then
-`t ↦ ∫ x in 0..t, g x` tends to `-∞` as `t` tends to `-∞`. -/
-theorem tendsto_atBot_intervalIntegral_of_pos (h₀ : 0 < ∫ x in 0..T, g x) (hT : 0 < T) :
-    Tendsto (fun t => ∫ x in 0..t, g x) atBot atBot := by
-  have h_int := intervalIntegrable_of_integral_ne_zero h₀.ne'
-  apply tendsto_atBot_mono (hg.integral_le_sSup_add_zsmul_of_pos h_int hT)
-  apply atBot.tendsto_atBot_add_const_left (sSup <| (fun t => ∫ x in 0..t, g x) '' Icc 0 T)
+theorem tendsto_atTop_intervalIntegral_of_pos' (h : IntervalIntegrable g volume 0 T)
+    (h₀ : ∀ x, 0 < g x) (hT : 0 < T) :
+    Tendsto (fun t ↦ intervalIntegral g 0 t volume
+      ((hg.intervalIntegrable₀ hT.ne' h) 0 t).intervalIntegralExists) atTop atTop :=
+  hg.tendsto_atTop_intervalIntegral_of_pos h (intervalIntegral_pos_of_pos h h₀ hT) hT
+
+theorem tendsto_atBot_intervalIntegral_of_pos (h : IntervalIntegrable g volume 0 T)
+    (h₀ : 0 < ∫ x in 0..T, g x) (hT : 0 < T) :
+    Tendsto (fun t ↦ intervalIntegral g 0 t volume
+      ((hg.intervalIntegrable₀ hT.ne' h) 0 t).intervalIntegralExists) atBot atBot := by
+  let p := fun t ↦ intervalIntegral g 0 t volume
+    ((hg.intervalIntegrable₀ hT.ne' h) 0 t).intervalIntegralExists
+  apply tendsto_atBot_mono (hg.integral_le_sSup_add_zsmul_of_pos h hT)
+  apply atBot.tendsto_atBot_add_const_left (sSup (p '' Icc 0 T))
   apply Tendsto.atBot_zsmul_const h₀
   exact tendsto_floor_atBot.comp (tendsto_id.atBot_mul_const (inv_pos.mpr hT))
 
-/-- If `g : ℝ → ℝ` is periodic with period `T > 0` and `∀ x, 0 < g x`, then `t ↦ ∫ x in 0..t, g x`
-tends to `∞` as `t` tends to `∞`. -/
-theorem tendsto_atTop_intervalIntegral_of_pos'
-    (h_int : IntervalIntegrable g MeasureSpace.volume 0 T) (h₀ : ∀ x, 0 < g x) (hT : 0 < T) :
-    Tendsto (fun t => ∫ x in 0..t, g x) atTop atTop :=
-  hg.tendsto_atTop_intervalIntegral_of_pos (intervalIntegral_pos_of_pos h_int h₀ hT) hT
-
-/-- If `g : ℝ → ℝ` is periodic with period `T > 0` and `∀ x, 0 < g x`, then `t ↦ ∫ x in 0..t, g x`
-tends to `-∞` as `t` tends to `-∞`. -/
-theorem tendsto_atBot_intervalIntegral_of_pos'
-    (h_int : IntervalIntegrable g MeasureSpace.volume 0 T) (h₀ : ∀ x, 0 < g x) (hT : 0 < T) :
-    Tendsto (fun t => ∫ x in 0..t, g x) atBot atBot := by
-  exact hg.tendsto_atBot_intervalIntegral_of_pos (intervalIntegral_pos_of_pos h_int h₀ hT) hT
+theorem tendsto_atBot_intervalIntegral_of_pos' (h : IntervalIntegrable g volume 0 T)
+    (h₀ : ∀ x, 0 < g x) (hT : 0 < T) :
+    Tendsto (fun t ↦ intervalIntegral g 0 t volume
+      ((hg.intervalIntegrable₀ hT.ne' h) 0 t).intervalIntegralExists) atBot atBot :=
+  hg.tendsto_atBot_intervalIntegral_of_pos h (intervalIntegral_pos_of_pos h h₀ hT) hT
 
 end RealValued
 

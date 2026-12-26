@@ -9,7 +9,7 @@ public import Mathlib.Analysis.Matrix.Order
 public import Mathlib.Analysis.Matrix.SigmaAlgebra
 public import Mathlib.Probability.Distributions.Gaussian.CharFun
 
-import Mathlib.Probability.Distributions.Gaussian.Fernique
+public import Mathlib.Probability.Distributions.Gaussian.Fernique
 import Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.Measurable
 
 /-!
@@ -64,7 +64,6 @@ multivariate Gaussian distribution
 
 @[expose] public section
 
-
 open MeasureTheory Matrix WithLp Module Complex
 open scoped RealInnerProductSpace MatrixOrder Matrix.Norms.L2Operator
 
@@ -98,54 +97,64 @@ instance isProbabilityMeasure_stdGaussian : IsProbabilityMeasure (stdGaussian E)
   rw [stdGaussian]
   infer_instance
 
-@[simp]
-lemma integral_id_stdGaussian : ∫ x, x ∂(stdGaussian E) = 0 := by
-  rw [stdGaussian, integral_map _ (by fun_prop), integral_finsetSum]
-  · simp [integral_smul_const, integral_eval]
-  · exact fun i _ ↦ Integrable.smul_const (integrable_eval IsGaussian.integrable_id) _
-
-lemma variance_dual_stdGaussian (L : StrongDual ℝ E) :
-    Var[L; stdGaussian E] = ‖L‖ ^ 2 := by
-  rw [stdGaussian, variance_map (Measurable.aemeasurable (by fun_prop)) L.continuous.aemeasurable]
-  have : L ∘ (fun x : Fin (Module.finrank ℝ E) → ℝ ↦ ∑ i, x i • stdOrthonormalBasis ℝ E i) =
-      ∑ i, (fun x : Fin (Module.finrank ℝ E) → ℝ ↦ L (stdOrthonormalBasis ℝ E i) * x i) := by
-    ext x; simp [mul_comm]
-  rw [this, variance_sum_pi]
-  · change ∑ i, Var[fun x ↦ _ * (id x); gaussianReal 0 1] = _
-    simp_rw [variance_const_mul, variance_id_gaussianReal, (stdOrthonormalBasis ℝ E).norm_dual]
-    simp
-  · exact fun i ↦ IsGaussian.memLp_two_id.const_mul _
-
 lemma charFun_stdGaussian (t : E) :
     charFun (stdGaussian E) t = exp (- ‖t‖ ^ 2 / 2) := by
-  rw [charFun_apply, stdGaussian, integral_map (Measurable.aemeasurable (by fun_prop))
-    (Measurable.aestronglyMeasurable (by fun_prop))]
-  simp_rw [sum_inner, ofReal_sum, Finset.sum_mul, exp_sum,
-    integral_fintype_prod_eq_prod (f := fun i x ↦ exp (⟪x • stdOrthonormalBasis ℝ E i, t⟫ * I)),
-    real_inner_smul_left, mul_comm _ (⟪_, _⟫), ofReal_mul, ← charFun_apply_real,
-    charFun_gaussianReal]
-  simp only [ofReal_zero, mul_zero, zero_mul, NNReal.coe_one, one_mul, zero_sub]
-  simp_rw [← exp_sum, Finset.sum_neg_distrib, ← ofReal_sum, ← Finset.sum_div,
-    (stdOrthonormalBasis ℝ E).sum_sq_inner_right, neg_div₀, ofReal_neg]
+  let b := stdOrthonormalBasis ℝ E
+  let F (x : Fin (Module.finrank ℝ E) → ℝ) := ∑ i, x i • b i
+  have hm : Measurable F := Finset.measurable_sum _ (by fun_prop)
+  have hf := HasBochnerIntegral.fintype_prod
+    (μ := fun _ : Fin (Module.finrank ℝ E) ↦ gaussianReal 0 1)
+    (f := fun i x ↦ cexp (⟪x, ⟪b i, t⟫⟫ * I))
+    (v := fun i ↦ charFun (gaussianReal 0 1) ⟪b i, t⟫)
+    (fun i ↦ hasBochnerIntegral_charFun _)
+  have he : (∏ i, charFun (gaussianReal 0 1) ⟪b i, t⟫) = exp (- ‖t‖ ^ 2 / 2) := by
+    simp only [charFun_gaussianReal, ofReal_zero, mul_zero, zero_mul, NNReal.coe_one,
+      one_mul, zero_sub]
+    rw [← exp_sum, Finset.sum_neg_distrib, ← ofReal_sum, ← Finset.sum_div,
+      b.sum_sq_inner_right, neg_div₀, ofReal_neg]
+  rw [← he]
+  apply (hasBochnerIntegral_charFun t).unique
+  refine HasBochnerIntegral.map (φ := F) ?_ hm.aemeasurable (by fun_prop)
+  refine hf.congr (.of_forall fun x ↦ ?_)
+  simp [F, sum_inner, real_inner_smul_left, ofReal_sum, Finset.mul_sum, exp_sum, mul_comm]
 
 instance isGaussian_stdGaussian : IsGaussian (stdGaussian E) := by
   refine isGaussian_iff_gaussian_charFun.2 ⟨0, innerSL ℝ,
     LinearMap.BilinForm.isPosSemidef_iff.2 isPosSemidef_inner, ?_⟩
   simp [charFun_stdGaussian, neg_div₀, innerSL_apply_apply ℝ]
 
+private lemma stdGaussian_parameters :
+    (0 : E) = integral (stdGaussian E) id IsGaussian.integrable_id.bochnerIntegralExists ∧
+      innerSL ℝ = covarianceBilin (stdGaussian E) (IsGaussian.varianceExists_dual _) := by
+  refine gaussian_charFun_congr 0 _ ?_ ?_
+  · exact LinearMap.BilinForm.isPosSemidef_iff.2 isPosSemidef_inner
+  · simp [charFun_stdGaussian, neg_div₀, innerSL_apply_apply ℝ]
+
 @[simp]
-lemma integral_strongDual_stdGaussian (L : StrongDual ℝ E) : ∫ x, L x ∂(stdGaussian E) = 0 := by
-  rw [L.integral_comp_id_comm IsGaussian.integrable_id, integral_id_stdGaussian, map_zero]
+lemma integral_id_stdGaussian :
+    integral (stdGaussian E) id IsGaussian.integrable_id.bochnerIntegralExists = 0 :=
+  stdGaussian_parameters.1.symm
+
+lemma covarianceBilin_stdGaussian :
+    covarianceBilin (stdGaussian E) (IsGaussian.varianceExists_dual _) = innerSL ℝ :=
+  stdGaussian_parameters.2.symm
+
+lemma variance_dual_stdGaussian (L : StrongDual ℝ E) :
+    variance L (stdGaussian E) (IsGaussian.varianceExists_dual _ L) = ‖L‖ ^ 2 := by
+  obtain ⟨x, rfl⟩ := (InnerProductSpace.toDual ℝ E).surjective L
+  have h := covarianceBilin_self (IsGaussian.varianceExists_dual (stdGaussian E)) x
+  rw [covarianceBilin_stdGaussian] at h
+  rw [LinearIsometryEquiv.norm_map]
+  exact h.symm.trans (real_inner_self_eq_norm_sq x)
+
+@[simp]
+lemma integral_strongDual_stdGaussian (L : StrongDual ℝ E) :
+    integral (stdGaussian E) L (IsGaussian.integrable_dual _ L).bochnerIntegralExists = 0 := by
+  rw [IsGaussian.integral_dual, integral_id_stdGaussian, map_zero]
 
 lemma charFunDual_stdGaussian (L : StrongDual ℝ E) :
     charFunDual (stdGaussian E) L = exp (- ‖L‖ ^ 2 / 2) := by
   simp [IsGaussian.charFunDual_eq, variance_dual_stdGaussian, neg_div₀]
-
-lemma covarianceBilin_stdGaussian :
-    covarianceBilin (stdGaussian E) = innerSL ℝ := by
-  refine gaussian_charFun_congr 0 _ ?_ ?_ |>.2.symm
-  · exact LinearMap.BilinForm.isPosSemidef_iff.2 isPosSemidef_inner
-  · simp [charFun_stdGaussian, neg_div₀, innerSL_apply_apply ℝ]
 
 lemma stdGaussian_map {F : Type*} [NormedAddCommGroup F] [InnerProductSpace ℝ F] [SigmaAlgebra F]
     [BorelSpace F] (f : E ≃ₗᵢ[ℝ] F) :
@@ -160,7 +169,9 @@ lemma map_pi_eq_stdGaussian :
     (Measure.pi (fun _ ↦ gaussianReal 0 1)).map (toLp 2) = stdGaussian (EuclideanSpace ℝ ι) := by
   apply Measure.ext_of_charFun (E := EuclideanSpace ℝ ι)
   ext t
-  simp_rw [charFun_stdGaussian, charFun_pi, charFun_gaussianReal, ← exp_sum,
+  refine (charFun_pi (μ := fun _ : ι ↦ gaussianReal 0 1) t
+    (fun i ↦ integrable_innerProbChar (t i))).trans ?_
+  simp_rw [charFun_stdGaussian, charFun_gaussianReal, ← exp_sum,
     EuclideanSpace.real_norm_sq_eq]
   simp [div_eq_mul_inv₀, Finset.sum_mul]
 
@@ -231,40 +242,55 @@ instance isGaussian_multivariateGaussian (hS : S.PosSemidef) :
 
 @[simp]
 lemma integral_id_multivariateGaussian (hS : S.PosSemidef) :
-    ∫ x, x ∂(multivariateGaussian μ S hS) = μ := by
-  rw [multivariateGaussian, integral_map (by fun_prop) (by fun_prop),
-    integral_add (integrable_const _), integral_const]
-  · simp [ContinuousLinearMap.integral_comp_comm _ IsGaussian.integrable_fun_id]
-  · exact (toEuclideanCLM (𝕜 := ℝ) (CFC.sqrt S)).integrable_comp
-      (IsGaussian.integrable_id (μ := stdGaussian (EuclideanSpace ℝ ι)))
+    integral (multivariateGaussian μ S hS) id IsGaussian.integrable_id.bochnerIntegralExists =
+      μ := by
+  let L := toEuclideanCLM (𝕜 := ℝ) (CFC.sqrt S)
+  have hl : HasLaw (fun x ↦ μ + L x) (multivariateGaussian μ S hS)
+      (stdGaussian (EuclideanSpace ℝ ι)) := ⟨by fun_prop, rfl⟩
+  have hi := (integral_eq_iff_hasBochnerIntegral _).mp
+    (integral_id_stdGaussian (E := EuclideanSpace ℝ ι))
+  have he := (hasBochnerIntegral_const (μ := stdGaussian (EuclideanSpace ℝ ι)) μ).add
+    (hi.continuousLinearMap L)
+  rw [probReal_univ, one_smul, map_zero, add_zero] at he
+  exact (hl.integral_eq IsGaussian.integrable_id.bochnerIntegralExists).symm.trans he.integral_eq
 
 lemma covarianceBilin_multivariateGaussian (hS : S.PosSemidef) (x y : EuclideanSpace ℝ ι) :
-    covarianceBilin (multivariateGaussian μ S hS) x y = x ⬝ᵥ S *ᵥ y := by
-  have h : (fun x ↦ μ + x) ∘ ((toEuclideanCLM (𝕜 := ℝ) (CFC.sqrt S))) =
-    (fun x ↦ μ + (toEuclideanCLM (𝕜 := ℝ) (CFC.sqrt S)) x) := rfl
-  simp only [multivariateGaussian]
-  rw [Measure.map_congr (ae_of_all _ fun z ↦ congrFun h.symm z) (by fun_prop),
-    ← Measure.map_map (by fun_prop) (measurable_const_add μ).aemeasurable,
-    covarianceBilin_map_const_add,
-    covarianceBilin_map, covarianceBilin_stdGaussian, innerSL_apply_apply,
+    covarianceBilin (multivariateGaussian μ S hS) (IsGaussian.varianceExists_dual _) x y =
+      x ⬝ᵥ S *ᵥ y := by
+  let L := toEuclideanCLM (𝕜 := ℝ) (CFC.sqrt S)
+  have he : multivariateGaussian μ S hS =
+      ((stdGaussian (EuclideanSpace ℝ ι)).map L).map (fun x ↦ μ + x) := by
+    rw [Measure.map_map (by fun_prop) (by fun_prop)]
+    rfl
+  simp only [he]
+  rw [covarianceBilin_map_const_add _ IsGaussian.memLp_two_id,
+    covarianceBilin_map IsGaussian.memLp_two_id, covarianceBilin_stdGaussian]
+  unfold L
+  rw [innerSL_apply_apply,
     ContinuousLinearMap.adjoint_inner_left, IsSelfAdjoint.adjoint_eq,
     ← ContinuousLinearMap.comp_apply, ← ContinuousLinearMap.mul_def, ← map_mul,
       CFC.sqrt_mul_sqrt_self _ hS.nonneg, inner_toEuclideanCLM]
   · exact (CFC.sqrt_nonneg S).isSelfAdjoint.map _
-  · exact IsGaussian.memLp_two_id
+
+lemma varianceExists_eval_multivariateGaussian (hS : S.PosSemidef) (i : ι) :
+    VarianceExists (fun x ↦ x i) (multivariateGaussian μ S hS) :=
+  IsGaussian.varianceExists_dual _ (EuclideanSpace.proj i)
 
 lemma covariance_eval_multivariateGaussian (hS : S.PosSemidef) (i j : ι) :
-    cov[fun x ↦ x i, fun x ↦ x j; multivariateGaussian μ S hS] = S i j := by
-  have (i : ι) : (fun x : EuclideanSpace ℝ ι ↦ x i) =
-      fun x ↦ ⟪EuclideanSpace.basisFun ι ℝ i, x⟫ := by ext; simp [PiLp.inner_apply]
-  rw [this, this, ← covarianceBilin_apply_eq_cov, covarianceBilin_multivariateGaussian hS]
-  · simp
-  · exact IsGaussian.memLp_two_id
+    covariance (fun x ↦ x i) (fun x ↦ x j) (multivariateGaussian μ S hS)
+      ((varianceExists_eval_multivariateGaussian hS i).covariance
+        (varianceExists_eval_multivariateGaussian hS j)) = S i j := by
+  have h := covarianceBilin_apply_eq_cov (IsGaussian.varianceExists_dual
+    (multivariateGaussian μ S hS)) (EuclideanSpace.basisFun ι ℝ i) (EuclideanSpace.basisFun ι ℝ j)
+  rw [covarianceBilin_multivariateGaussian] at h
+  simp only [EuclideanSpace.basisFun_inner] at h
+  simpa using h.symm
 
 lemma variance_eval_multivariateGaussian (hS : S.PosSemidef) (i : ι) :
-    Var[fun x ↦ x i; multivariateGaussian μ S hS] = S i i := by
-  rw [← covariance_self, covariance_eval_multivariateGaussian hS]
-  exact Measurable.aemeasurable <| by fun_prop
+    variance (fun x ↦ x i) (multivariateGaussian μ S hS)
+      (varianceExists_eval_multivariateGaussian hS i) = S i i := by
+  rw [← covariance_self (varianceExists_eval_multivariateGaussian hS i),
+    covariance_eval_multivariateGaussian hS]
 
 lemma measurePreserving_eval_multivariateGaussian (hS : S.PosSemidef) {i : ι} :
     MeasurePreserving (fun x ↦ x i) (multivariateGaussian μ S hS)
@@ -275,9 +301,8 @@ lemma measurePreserving_eval_multivariateGaussian (hS : S.PosSemidef) {i : ι} :
         EuclideanSpace.proj i := (EuclideanSpace.coe_proj ℝ).symm
     rw [Measure.map_congr (ae_of_all _ fun x ↦ congrFun heval x) (by fun_prop),
       IsGaussian.map_eq_gaussianReal,
-      ContinuousLinearMap.integral_comp_id_comm]
-    · simp [variance_eval_multivariateGaussian hS]
-    exact IsGaussian.integrable_id
+      IsGaussian.integral_dual]
+    simp [variance_eval_multivariateGaussian hS]
 
 lemma charFun_multivariateGaussian (hS : S.PosSemidef) (x : EuclideanSpace ℝ ι) :
     charFun (multivariateGaussian μ S hS) x =
@@ -297,19 +322,19 @@ lemma measurePreserving_restrict₂_multivariateGaussian {ι : Type*} [Decidable
   map_eq := by
     apply IsGaussian.ext
     · simp only [integral_id_multivariateGaussian]
-      rw [ContinuousLinearMap.integral_id_map, integral_id_multivariateGaussian]
-      exact IsGaussian.integrable_id
+      rw [ContinuousLinearMap.integral_id_map IsGaussian.integrable_id.bochnerIntegralExists]
+      exact congrArg (EuclideanSpace.restrict₂ hJI) (integral_id_multivariateGaussian hS)
     rw [← ContinuousLinearMap.toBilinForm_inj]
     refine LinearMap.BilinForm.ext_basis (EuclideanSpace.basisFun J ℝ).toBasis fun i j ↦ ?_
     rw [ContinuousLinearMap.toBilinForm_apply, ContinuousLinearMap.toBilinForm_apply,
-      covarianceBilin_apply_eq_cov, covariance_map]
-    · have (i : J) : (fun u ↦ ⟪(EuclideanSpace.basisFun J ℝ).toBasis i, u⟫) ∘
-          EuclideanSpace.restrict₂ hJI = fun u ↦ u ⟨i.1, hJI i.2⟩ := by ext; simp [PiLp.inner_apply]
-      simp_rw [this, covariance_eval_multivariateGaussian hS,
-        covarianceBilin_multivariateGaussian (hS.submatrix _)]
-      simp
-    any_goals exact Measurable.aestronglyMeasurable (by fun_prop)
-    · exact IsGaussian.memLp_two_id
+      covarianceBilin_map_apply_eq_cov, covarianceBilin_multivariateGaussian]
+    have he (k : J) : (fun ω ↦ ⟪(EuclideanSpace.basisFun J ℝ).toBasis k,
+        (EuclideanSpace.restrict₂ hJI) ω⟫) = (fun ω ↦ ω ⟨k, hJI k.2⟩) := by
+      ext
+      simp [PiLp.inner_apply]
+    simp only [he]
+    simpa using covariance_eval_multivariateGaussian (μ := μ) hS
+      ⟨i, hJI i.2⟩ ⟨j, hJI j.2⟩
 
 /-- The multivariate Gaussian distribution depends measurably on its mean and covariance
 matrix. -/

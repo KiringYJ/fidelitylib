@@ -3,8 +3,8 @@ Copyright (c) 2026 Yi-Jing Tseng. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Yi-Jing Tseng
 -/
-import Mathlib.MeasureTheory.Integral.Bochner.Dyadic
-import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
+import FidelityTest.MeasureTheory.DyadicBasis
+import Mathlib.MeasureTheory.Integral.Bochner.Series
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.HasIntegral
 
 /-! Cancellation on adjacent intervals in an incomplete real normed space. -/
@@ -72,18 +72,18 @@ private lemma dyadic_integral (d : ℝ) (f : ℝ → E) (u : ℕ → E) {C : ℝ
   refine ⟨hi, ?_⟩
   let T : E →L[ℝ] Completion E := Completion.toComplL
   have hT := T.integrable_comp hi
-  have hs := hasSum_integral_measure hT
-  rw [integral_eq (fun x ↦ T (f x)) hT] at hs
   rw [L1.completedIntegral_apply]
-  refine hs.congr_fun fun n ↦ ?_
-  have he' : (fun x ↦ T (f x)) =ᵐ[volume.restrict (piece d n)] fun _ ↦ T (u n) :=
-    (he n).mono fun _ hx ↦ congrArg T hx
-  rw [integral_congr_ae he', integral_const, measureReal_restrict_apply_univ, volume_piece]
-  rfl
+  refine hT.hasBochnerIntegral.hasSum_measure ?_
+  intro n
+  have : IsFiniteMeasure (volume.restrict (piece d n)) :=
+    isFiniteMeasure_restrict.mpr measure_Ioc_lt_top.ne
+  have hc := hasBochnerIntegral_const (μ := volume.restrict (piece d n)) (T (u n))
+  rw [measureReal_restrict_apply_univ, volume_piece] at hc
+  exact hc.congr ((he n).symm.mono fun _ hx ↦ congrArg T hx)
 
-private lemma exists_cancelling_function {E : Type*} [Zero E] [Neg E] (u : ℕ → E) :
+private lemma exists_cancelling_function {E : Type*} [AddGroup E] (u : ℕ → E) :
     ∃ f : ℝ → E, (∀ n, ∀ x ∈ piece 0 n, f x = u n) ∧
-      (∀ n, ∀ x ∈ piece 1 n, f x = -u n) := by
+      (∀ n, ∀ x ∈ piece 1 n, f x = -u n) ∧ (∀ x ∉ Ioc (0 : ℝ) 2, f x = 0) := by
   classical
   let g (x : ℝ) := if h : ∃ n, x ∈ piece 0 n then u h.choose else 0
   have hg (n : ℕ) (x : ℝ) (hx : x ∈ piece 0 n) : g x = u n := by
@@ -92,7 +92,7 @@ private lemma exists_cancelling_function {E : Type*} [Zero E] [Neg E] (u : ℕ �
       by_contra hne
       exact Set.disjoint_left.mp (disjoint_piece 0 hne) h.choose_spec hx
     simp only [g, dite_eq_left h, he]
-  refine ⟨fun x ↦ if x ≤ 1 then g x else -g (x - 1), ?_, ?_⟩
+  refine ⟨fun x ↦ if x ≤ 1 then g x else -g (x - 1), ?_, ?_, ?_⟩
   · intro n x hx
     have hx' : x ∈ Ioc (0 : ℝ) (0 + 1) := by
       rw [← iUnion_piece]
@@ -108,32 +108,47 @@ private lemma exists_cancelling_function {E : Type*} [Zero E] [Neg E] (u : ℕ �
     apply hg
     obtain ⟨hl, hr⟩ := hx
     constructor <;> linarith
+  · have hz (y : ℝ) (hy : y ∉ Ioc (0 : ℝ) 1) : g y = 0 := by
+      have hy' : ¬ ∃ n, y ∈ piece 0 n := by
+        rw [← mem_iUnion, iUnion_piece, zero_add]
+        exact hy
+      exact dite_eq_right hy'
+    intro x hx
+    dsimp only
+    split_ifs with h
+    · exact hz _ fun hi ↦ hx ⟨hi.1, hi.2.trans one_le_two⟩
+    · rw [hz, neg_zero]
+      rintro ⟨_, hi⟩
+      exact hx ⟨zero_lt_one.trans (not_le.mp h), by linarith⟩
 
 -- A single bounded sequence with no target sum produces both failures of descent.
-example (hE : ¬ CompleteSpace E) :
-    ∃ f : ℝ → E, IntervalIntegrable f volume 0 1 ∧ IntervalIntegrable f volume 1 2 ∧
-      HasIntervalIntegral f 0 volume 0 2 ∧
-      ¬ IntervalIntegralExists f volume 0 1 ∧ ¬ IntervalIntegralExists f volume 1 2 := by
-  have hn := mt (completeSpace_iff_summable_dyadic E).mpr hE
-  obtain ⟨u, hu⟩ := not_forall.mp hn
-  obtain ⟨hb, hnot⟩ := not_imp.mp hu
-  obtain ⟨C, hC⟩ := hb.exists_norm_le
-  obtain ⟨f, h₁, h₂⟩ := exists_cancelling_function u
-  have hleft := dyadic_integral 0 f u (C := C) (fun n ↦ hC _ (mem_range_self n)) h₁
+private theorem cancelling_intervals (u : ℕ → E) {C : ℝ} (hu : ∀ n, ‖u n‖ ≤ C)
+    (hnot : ¬ Summable (fun n ↦ (1 / 2 : ℝ) ^ (n + 1) • u n)) :
+    ∃ f : ℝ → E, (∀ n, ∀ x ∈ piece 0 n, f x = u n) ∧
+      (∀ n, ∀ x ∈ piece 1 n, f x = -u n) ∧ (∀ x ∉ Ioc (0 : ℝ) 2, f x = 0) ∧
+      ∃ (hi : Integrable f (volume.restrict (Ioc 0 1)))
+        (hi' : Integrable f (volume.restrict (Ioc 1 2))),
+        HasSum (fun n ↦ (1 / 2 : ℝ) ^ (n + 1) • (u n : Completion E))
+          (L1.completedIntegral (hi.toL1 f)) ∧
+        L1.completedIntegral (hi'.toL1 f) = -L1.completedIntegral (hi.toL1 f) ∧
+        (∃ h : IntervalIntegralExists f volume 0 2, intervalIntegral f 0 2 volume h = 0) ∧
+        ¬ IntervalIntegralExists f volume 0 1 ∧ ¬ IntervalIntegralExists f volume 1 2 := by
+  obtain ⟨f, h₁, h₂, hzero⟩ := exists_cancelling_function u
+  have hleft := dyadic_integral 0 f u hu h₁
   have hright := dyadic_integral 1 f (fun n ↦ -u n) (C := C)
-    (fun n ↦ by rw [norm_neg]; exact hC _ (mem_range_self n)) h₂
+    (fun n ↦ by rw [norm_neg]; exact hu n) h₂
   rw [zero_add] at hleft
   rw [one_add_one_eq_two] at hright
   obtain ⟨hi, hs⟩ := hleft
   obtain ⟨hi', hs'⟩ := hright
+  have heq : L1.completedIntegral (hi'.toL1 f) = -L1.completedIntegral (hi.toL1 f) := by
+    apply hs'.unique
+    simpa only [Completion.coe_neg, smul_neg] using hs.neg
   have htotal : HasIntervalIntegral f 0 volume 0 2 := by
     rw [hasIntervalIntegral_iff_of_le (by norm_num : (0 : ℝ) ≤ 2),
       ← Ioc_union_Ioc_eq_Ioc zero_le_one one_le_two,
       Measure.restrict_union (Ioc_disjoint_Ioc_of_le le_rfl) measurableSet_Ioc]
     refine ⟨hi.add_measure hi', ?_⟩
-    have heq : L1.completedIntegral (hi'.toL1 f) = -L1.completedIntegral (hi.toL1 f) := by
-      apply hs'.unique
-      simpa only [Completion.coe_neg, smul_neg] using hs.neg
     rw [Integrable.completedIntegral_add_measure, heq, add_neg_cancel, Completion.coe_zero]
   have hfail : ¬ IntervalIntegralExists f volume 0 1 := by
     rintro ⟨v, hv⟩
@@ -142,6 +157,40 @@ example (hE : ¬ CompleteSpace E) :
     refine ⟨v, (hasSum_iff_hasSum_compl _ _).mp ?_⟩
     rw [← hv.completedIntegral_eq]
     exact hs.congr_fun fun n ↦ Completion.coe_smul _ _
-  exact ⟨f, (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).mpr hi,
-    (intervalIntegrable_iff_integrableOn_Ioc_of_le one_le_two).mpr hi', htotal, hfail,
+  exact ⟨f, h₁, h₂, hzero, hi, hi', hs, heq,
+    ⟨htotal.intervalIntegralExists, htotal.intervalIntegral_eq⟩, hfail,
     fun h ↦ hfail (htotal.intervalIntegralExists.left_of_trans h)⟩
+
+example (hE : ¬ CompleteSpace E) :
+    ∃ f : ℝ → E, IntervalIntegrable f volume 0 1 ∧ IntervalIntegrable f volume 1 2 ∧
+      (∃ h : IntervalIntegralExists f volume 0 2, intervalIntegral f 0 2 volume h = 0) ∧
+      ¬ IntervalIntegralExists f volume 0 1 ∧ ¬ IntervalIntegralExists f volume 1 2 := by
+  have hn := mt (completeSpace_iff_summable_dyadic E).mpr hE
+  obtain ⟨u, hu⟩ := not_forall.mp hn
+  obtain ⟨hb, hnot⟩ := not_imp.mp hu
+  obtain ⟨C, hC⟩ := hb.exists_norm_le
+  obtain ⟨f, _, _, _, hi, hi', _, _, h⟩ :=
+    cancelling_intervals u (C := C) (fun n ↦ hC _ (mem_range_self n)) hnot
+  exact ⟨f, (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).mpr hi,
+    (intervalIntegrable_iff_integrableOn_Ioc_of_le one_le_two).mpr hi', h⟩
+
+open FidelityTest.DyadicBasis
+
+-- The first half has the infinite-support vector (1/2, 1/4, …) as its completed integral.
+-- The translated, negated copy cancels it exactly.
+example : ∃ f : ℝ → finiteSequences, (∀ n, ∀ x ∈ piece 0 n, f x = basisVector n) ∧
+    (∀ n, ∀ x ∈ piece 1 n, f x = -basisVector n) ∧ (∀ x ∉ Ioc (0 : ℝ) 2, f x = 0) ∧
+    ∃ (hi : Integrable f (volume.restrict (Ioc 0 1)))
+      (hi' : Integrable f (volume.restrict (Ioc 1 2))),
+      (∀ k, (coordinate k).completion (L1.completedIntegral (hi.toL1 f)) =
+        ↑((1 / 2 : ℝ) ^ (k + 1))) ∧
+      (∀ k, (coordinate k).completion (L1.completedIntegral (hi'.toL1 f)) =
+        -↑((1 / 2 : ℝ) ^ (k + 1))) ∧
+      (∃ h : IntervalIntegralExists f volume 0 2, intervalIntegral f 0 2 volume h = 0) ∧
+      ¬ IntervalIntegralExists f volume 0 1 ∧ ¬ IntervalIntegralExists f volume 1 2 := by
+  obtain ⟨f, hl, hr, hz, hi, hi', hs, heq, h⟩ :=
+    cancelling_intervals basisVector (fun n ↦ (norm_basisVector n).le) not_summable_basisVector
+  refine ⟨f, hl, hr, hz, hi, hi', coordinate_completed_sum hs, fun k ↦ ?_, h⟩
+  rw [heq]
+  exact (map_neg (coordinate k).completion _).trans
+    (congrArg Neg.neg (coordinate_completed_sum hs k))

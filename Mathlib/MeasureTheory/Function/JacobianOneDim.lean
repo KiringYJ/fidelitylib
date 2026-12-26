@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.Calculus.Deriv.MeanValue
 public import Mathlib.MeasureTheory.Function.Jacobian
+public import Mathlib.MeasureTheory.Integral.Bochner.Set
 
 /-!
 # Change of variable formulas for integrals in dimension 1
@@ -60,15 +61,29 @@ theorem integrableOn_image_iff_integrableOn_abs_deriv_smul
     integrableOn_image_iff_integrableOn_abs_det_fderiv_smul volume hs
       (fun x hx => (hf' x hx).hasFDerivWithinAt) hf g
 
+/-- The Jacobian formula on the line preserves existence and the target-valued integral. -/
+theorem hasBochnerIntegral_image_iff_abs_deriv_smul
+    (hs : MeasurableSet s) (hd : ∀ x ∈ s, HasDerivWithinAt f (f' x) s x)
+    (hinj : InjOn f s) (g : ℝ → F) {v : F} :
+    HasBochnerIntegral g v (volume.restrict (f '' s)) ↔
+      HasBochnerIntegral (fun x ↦ |f' x| • g (f x)) v (volume.restrict s) := by
+  simpa only [det_toSpanSingleton] using
+    hasBochnerIntegral_image_iff_abs_det_fderiv_smul volume hs
+      (fun x hx => (hd x hx).hasFDerivWithinAt) hinj g (v := v)
+
 /-- Change of variable formula for differentiable functions (one-variable version): if a function
 `f` is injective and differentiable on a measurable set `s ⊆ ℝ`, then the Bochner integral of a
 function `g : ℝ → F` on `f '' s` coincides with the integral of `|(f' x)| • g ∘ f` on `s`. -/
 theorem integral_image_eq_integral_abs_deriv_smul
     (hs : MeasurableSet s) (hf' : ∀ x ∈ s, HasDerivWithinAt f (f' x) s x)
-    (hf : InjOn f s) (g : ℝ → F) : ∫ x in f '' s, g x = ∫ x in s, |f' x| • g (f x) := by
-  simpa only [det_toSpanSingleton] using
-    integral_image_eq_integral_abs_det_fderiv_smul volume hs
-      (fun x hx => (hf' x hx).hasFDerivWithinAt) hf g
+    (hf : InjOn f s) (g : ℝ → F)
+    (hg : BochnerIntegralExists g (volume.restrict (f '' s)) := by bochner_integral_exists) :
+    integral (volume.restrict (f '' s)) g hg =
+      integral (volume.restrict s) (fun x ↦ |f' x| • g (f x))
+        ((hasBochnerIntegral_image_iff_abs_deriv_smul hs hf' hf g).mp
+          hg.choose_spec).bochnerIntegralExists :=
+  ((hasBochnerIntegral_image_iff_abs_deriv_smul hs hf' hf g).mp
+    (hasBochnerIntegral_integral hg)).integral_eq.symm
 
 /-- Technical structure theorem for monotone differentiable functions.
 
@@ -260,57 +275,56 @@ theorem integrableOn_image_iff_integrableOn_deriv_smul_of_monotoneOn (hs : Measu
     one_apply_eq_self, smul_eq_mul, one_mul, F']
   rw [abs_of_nonneg (deriv_c x hx)]
 
+/-- In the monotone substitution formula, constant pieces of the map have zero derivative.
+The image of each such piece is null. -/
+theorem hasBochnerIntegral_image_iff_deriv_smul_of_monotoneOn (hs : MeasurableSet s)
+    (hf' : ∀ x ∈ s, HasDerivWithinAt f (f' x) s x) (hf : MonotoneOn f s) (g : ℝ → F) {v : F} :
+    HasBochnerIntegral g v (volume.restrict (f '' s)) ↔
+      HasBochnerIntegral (fun x ↦ f' x • g (f x)) v (volume.restrict s) := by
+  rcases exists_decomposition_of_monotoneOn_hasDerivWithinAt hs hf hf' with
+    ⟨a, b, c, h_union, ha, hb, hc, _, _, a_count, fb_count, deriv_b, deriv_c, inj_c⟩
+  have c_s : c ⊆ s := by rw [← h_union]; exact subset_union_right.trans subset_union_right
+  have hi : f '' s =ᵐ[volume] f '' c := by
+    rw [← h_union, image_union, image_union]
+    exact (union_ae_eq_right_of_ae_eq_empty
+      (ae_eq_empty.mpr ((a_count.image f).measure_zero volume))).trans
+        (union_ae_eq_right_of_ae_eq_empty (ae_eq_empty.mpr (fb_count.measure_zero volume)))
+  have h₁ : ∀ᵐ x ∂volume.restrict a, f' x • g (f x) = 0 := by
+    rw [Measure.restrict_eq_zero.mpr (a_count.measure_zero volume)]
+    simp
+  have h₂ : ∀ᵐ x ∂volume.restrict b, f' x • g (f x) = 0 := by
+    filter_upwards [ae_restrict_mem hb] with x hx
+    rw [deriv_b x hx, zero_smul]
+  rw [Measure.restrict_congr_set hi, ← h_union, union_comm a,
+    hasBochnerIntegral_union_iff_of_ae h₁, union_comm b,
+    hasBochnerIntegral_union_iff_of_ae h₂,
+    hasBochnerIntegral_image_iff_abs_deriv_smul hc
+      (fun x hx ↦ (hf' x (c_s hx)).mono c_s) inj_c]
+  have he : (fun x ↦ |f' x| • g (f x)) =ᵐ[volume.restrict c] fun x ↦ f' x • g (f x) := by
+    filter_upwards [ae_restrict_mem hc] with x hx
+    rw [abs_of_nonneg (deriv_c x hx)]
+  exact ⟨fun h ↦ h.congr he, fun h ↦ h.congr he.symm⟩
+
 /-- Change of variable formula for differentiable functions: if a real function `f` is
 monotone and differentiable on a measurable set `s`, then the Bochner integral of a function
 `g : ℝ → F` on `f '' s` coincides with the integral of `(f' x) • g ∘ f` on `s` . -/
 theorem integral_image_eq_integral_deriv_smul_of_monotoneOn (hs : MeasurableSet s)
-    (hf' : ∀ x ∈ s, HasDerivWithinAt f (f' x) s x) (hf : MonotoneOn f s) (g : ℝ → F) :
-    ∫ x in f '' s, g x = ∫ x in s, f' x • g (f x) := by
-  by_cases H : IntegrableOn g (f '' s); swap
-  · rw [integral_undef H, integral_undef]
-    simpa [integrableOn_image_iff_integrableOn_deriv_smul_of_monotoneOn hs hf' hf] using! H
-  have H' : IntegrableOn (fun x ↦ (f' x) • g (f x)) s :=
-    (integrableOn_image_iff_integrableOn_deriv_smul_of_monotoneOn hs hf' hf g).1 H
-  rcases exists_decomposition_of_monotoneOn_hasDerivWithinAt hs hf hf' with
-    ⟨a, b, c, h_union, ha, hb, hc, h_disj, h_disj', a_count, fb_count, deriv_b, deriv_c, inj_c⟩
-  have a_s : a ⊆ s := by rw [← h_union]; exact subset_union_left
-  have bc_s : b ∪ c ⊆ s := by rw [← h_union]; exact subset_union_right
-  have b_s : b ⊆ s := by rw [← h_union]; exact subset_union_left.trans subset_union_right
-  have c_s : c ⊆ s := by rw [← h_union]; exact subset_union_right.trans subset_union_right
-  have I : ∫ x in s, f' x • g (f x) = ∫ x in c, f' x • g (f x) := by
-    have : ∫ x in a, f' x • g (f x) = 0 :=
-      setIntegral_measure_zero _ (a_count.measure_zero volume)
-    rw [← h_union, setIntegral_union h_disj (hb.union hc) (H'.mono_set a_s) (H'.mono_set bc_s),
-      this, zero_add]
-    have : ∫ x in b, f' x • g (f x) = 0 :=
-      setIntegral_eq_zero_of_forall_eq_zero (fun x hx ↦ by simp [deriv_b x hx])
-    rw [setIntegral_union h_disj' hc (H'.mono_set b_s) (H'.mono_set c_s), this, zero_add]
-  have J : ∫ x in f '' s, g x = ∫ x in f '' c, g x := by
-    apply setIntegral_congr_set
-    rw [← h_union, image_union, image_union]
-    have A : (f '' a ∪ (f '' b ∪ f '' c) : Set ℝ) =ᵐ[volume] (f '' b ∪ f '' c : Set ℝ) := by
-      refine union_ae_eq_right_of_ae_eq_empty (ae_eq_empty.mpr ?_)
-      exact (a_count.image _).measure_zero _
-    have B : (f '' b ∪ f '' c : Set ℝ) =ᵐ[volume] f '' c :=
-      union_ae_eq_right_of_ae_eq_empty (ae_eq_empty.mpr (fb_count.measure_zero _))
-    exact A.trans B
-  rw [I, J]
-  let F' : ℝ → (ℝ →L[ℝ] ℝ) := fun x ↦ ContinuousLinearMap.smulRight (1 : ℝ →L[ℝ] ℝ) (f' x)
-  have hF' (x : ℝ) (hx : x ∈ c) : HasFDerivWithinAt f (F' x) c x :=
-    (hf' x (c_s hx)).hasFDerivWithinAt.mono c_s
-  have : ∫ x in c, f' x • g (f x) = ∫ x in c, |(F' x).det| • g (f x) := by
-    apply setIntegral_congr_fun hc (fun x hx ↦ ?_)
-    simp only [LinearMap.det_ring, ContinuousLinearMap.coe_coe, ContinuousLinearMap.smulRight_apply,
-      one_apply_eq_self, smul_eq_mul, one_mul, F']
-    rw [abs_of_nonneg (deriv_c x hx)]
-  rw [this]
-  exact integral_image_eq_integral_abs_det_fderiv_smul _ hc hF' inj_c _
+    (hf' : ∀ x ∈ s, HasDerivWithinAt f (f' x) s x) (hf : MonotoneOn f s) (g : ℝ → F)
+    (hg : BochnerIntegralExists g (volume.restrict (f '' s)) := by bochner_integral_exists) :
+    integral (volume.restrict (f '' s)) g hg =
+      integral (volume.restrict s) (fun x ↦ f' x • g (f x))
+        ((hasBochnerIntegral_image_iff_deriv_smul_of_monotoneOn hs hf' hf g).mp
+          hg.choose_spec).bochnerIntegralExists :=
+  ((hasBochnerIntegral_image_iff_deriv_smul_of_monotoneOn hs hf' hf g).mp
+    (hasBochnerIntegral_integral hg)).integral_eq.symm
 
-theorem integral_Icc_deriv_smul_of_deriv_nonneg {a b : ℝ} {g : ℝ → F}
+
+theorem HasBochnerIntegral.Icc_deriv_smul_of_deriv_nonneg {a b : ℝ}
     (hf : ContinuousOn f (Icc a b))
     (hff' : ∀ x ∈ Ioo a b, HasDerivAt f (f' x) x)
-    (hf' : ∀ x ∈ Ioo a b, 0 ≤ f' x) (hab : a ≤ b) :
-    ∫ x in Icc a b, f' x • g (f x) = ∫ u in Icc (f a) (f b), g u := by
+    (hf' : ∀ x ∈ Ioo a b, 0 ≤ f' x) (hab : a ≤ b) {v : F}
+    (hg : HasBochnerIntegral g v (volume.restrict (Icc (f a) (f b)))) :
+    HasBochnerIntegral (fun x ↦ f' x • g (f x)) v (volume.restrict (Icc a b)) := by
   have M : MonotoneOn f (Icc a b) := by
     apply monotoneOn_of_deriv_nonneg (convex_Icc a b) hf
     · rw [interior_Icc]
@@ -318,17 +332,27 @@ theorem integral_Icc_deriv_smul_of_deriv_nonneg {a b : ℝ} {g : ℝ → F}
     · rw [interior_Icc]
       intro z hz
       simpa [(hff' z hz).deriv] using hf' z hz
-  have A : ∫ u in Icc (f a) (f b), g u = ∫ u in f '' (Ioo a b), g u := by
-    apply setIntegral_congr_set
+  have A : Icc (f a) (f b) =ᵐ[volume] f '' Ioo a b := by
     rw [← hf.image_Icc_of_monotoneOn hab M]
     refine ae_eq_set.2 ⟨?_, by simp [show f '' Ioo a b \ f '' Icc a b = ∅ by grind]⟩
     have : f '' (Icc a b) \ f '' Ioo a b ⊆ {f a, f b} := by grind
     apply measure_mono_null this
     apply Finite.measure_zero (by simp)
-  rw [A, integral_Icc_eq_integral_Ioo,
-    integral_image_eq_integral_deriv_smul_of_monotoneOn measurableSet_Ioo]
-  · exact fun z hz ↦ (hff' z hz).hasDerivWithinAt
-  · exact M.mono Ioo_subset_Icc_self
+  rw [Measure.restrict_congr_set A] at hg
+  rw [← Measure.restrict_congr_set Ioo_ae_eq_Icc]
+  exact (hasBochnerIntegral_image_iff_deriv_smul_of_monotoneOn measurableSet_Ioo
+    (fun x hx ↦ (hff' x hx).hasDerivWithinAt) (M.mono Ioo_subset_Icc_self) g).mp hg
+
+theorem integral_Icc_deriv_smul_of_deriv_nonneg {a b : ℝ} {g : ℝ → F}
+    (hf : ContinuousOn f (Icc a b))
+    (hff' : ∀ x ∈ Ioo a b, HasDerivAt f (f' x) x)
+    (hf' : ∀ x ∈ Ioo a b, 0 ≤ f' x) (hab : a ≤ b)
+    (hg : BochnerIntegralExists g (volume.restrict (Icc (f a) (f b))) := by
+      bochner_integral_exists) :
+    integral (volume.restrict (Icc a b)) (fun x ↦ f' x • g (f x))
+      (hg.choose_spec.Icc_deriv_smul_of_deriv_nonneg hf hff' hf' hab).bochnerIntegralExists =
+        integral (volume.restrict (Icc (f a) (f b))) g hg :=
+  ((hasBochnerIntegral_integral hg).Icc_deriv_smul_of_deriv_nonneg hf hff' hf' hab).integral_eq
 
 theorem integrableOn_Icc_deriv_smul_iff_of_deriv_nonneg {a b : ℝ} {g : ℝ → F}
     (hf : ContinuousOn f (Icc a b))
@@ -401,32 +425,42 @@ theorem integrableOn_image_iff_integrableOn_deriv_smul_of_antitoneOn (hs : Measu
   rw [A, ← image_comp] at B
   convert! B using 3 with x hx x <;> simp [n, e]
 
+theorem hasBochnerIntegral_image_iff_deriv_smul_of_antitoneOn (hs : MeasurableSet s)
+    (hf' : ∀ x ∈ s, HasDerivWithinAt f (f' x) s x) (hf : AntitoneOn f s) (g : ℝ → F) {v : F} :
+    HasBochnerIntegral g v (volume.restrict (f '' s)) ↔
+      HasBochnerIntegral (fun x ↦ (-f' x) • g (f x)) v (volume.restrict s) := by
+  let n : ℝ → ℝ := (fun x ↦ -x)
+  let e := n ∘ f
+  have hd (x) (hx : x ∈ s) : HasDerivWithinAt e (-f' x) s x := (hf' x hx).neg
+  have hi := hasBochnerIntegral_image_iff_abs_deriv_smul
+    (hs.image_of_monotoneOn hf.neg) (f := n) (f' := fun _ ↦ -1)
+    (fun _ _ ↦ hasDerivWithinAt_neg _ _) neg_injective.injOn g (v := v)
+  have hm := hasBochnerIntegral_image_iff_deriv_smul_of_monotoneOn hs hd hf.neg (g ∘ n) (v := v)
+  change HasBochnerIntegral g v (volume.restrict (n '' e '' s)) ↔
+      HasBochnerIntegral (fun x ↦ (|-1| : ℝ) • g (n x)) v (volume.restrict (e '' s)) at hi
+  simp only [abs_neg, abs_one, one_smul] at hi
+  simpa only [← image_comp, Function.comp_def, n, e, neg_neg] using hi.trans hm
+
 /-- Change of variable formula for differentiable functions: if a real function `f` is
 antitone and differentiable on a measurable set `s`, then the Bochner integral of a function
 `g : ℝ → F` on `f '' s` coincides with the integral of `(-f' x) • g ∘ f` on `s` . -/
 theorem integral_image_eq_integral_deriv_smul_of_antitoneOn (hs : MeasurableSet s)
-    (hf' : ∀ x ∈ s, HasDerivWithinAt f (f' x) s x) (hf : AntitoneOn f s) (g : ℝ → F) :
-    ∫ x in f '' s, g x = ∫ x in s, (-f' x) • g (f x) := by
-  let n : ℝ → ℝ := (fun x ↦ -x)
-  let e := n ∘ f
-  have hg' (x) (hx : x ∈ s) : HasDerivWithinAt e (-f' x) s x := (hf' x hx).neg
-  have A : ∫ x in e '' s, g (n x) = ∫ x in s, (-f' x) • (g ∘ n) (e x) := by
-    rw [← integral_image_eq_integral_deriv_smul_of_monotoneOn hs hg' hf.neg (g ∘ n)]; rfl
-  have B : ∫ x in n '' e '' s, g x = ∫ x in e '' s, (|-1| : ℝ) • g (n x) :=
-    integral_image_eq_integral_abs_deriv_smul (hs.image_of_monotoneOn hf.neg)
-      (fun x hx ↦ hasDerivWithinAt_neg _ _) neg_injective.injOn _
-  simp only [abs_neg, abs_one, one_smul] at B
-  rw [A, ← image_comp] at B
-  convert! B using 3 with x hx x <;> simp [n, e]
+    (hf' : ∀ x ∈ s, HasDerivWithinAt f (f' x) s x) (hf : AntitoneOn f s) (g : ℝ → F)
+    (hg : BochnerIntegralExists g (volume.restrict (f '' s)) := by bochner_integral_exists) :
+    integral (volume.restrict (f '' s)) g hg =
+      integral (volume.restrict s) (fun x ↦ (-f' x) • g (f x))
+        ((hasBochnerIntegral_image_iff_deriv_smul_of_antitoneOn hs hf' hf g).mp
+          hg.choose_spec).bochnerIntegralExists :=
+  ((hasBochnerIntegral_image_iff_deriv_smul_of_antitoneOn hs hf' hf g).mp
+    (hasBochnerIntegral_integral hg)).integral_eq.symm
 
-@[deprecated (since := "2026-03-19")] alias integral_image_eq_integral_deriv_smul_of_antitone :=
-  integral_image_eq_integral_deriv_smul_of_antitoneOn
 
-theorem integral_Icc_deriv_smul_of_deriv_nonpos {a b : ℝ} {g : ℝ → F}
+theorem HasBochnerIntegral.Icc_deriv_smul_of_deriv_nonpos {a b : ℝ}
     (hf : ContinuousOn f (Icc a b))
     (hff' : ∀ x ∈ Ioo a b, HasDerivAt f (f' x) x)
-    (hf' : ∀ x ∈ Ioo a b, f' x ≤ 0) (hab : a ≤ b) :
-    ∫ x in Icc a b, f' x • g (f x) = - ∫ u in Icc (f b) (f a), g u := by
+    (hf' : ∀ x ∈ Ioo a b, f' x ≤ 0) (hab : a ≤ b) {v : F}
+    (hg : HasBochnerIntegral g v (volume.restrict (Icc (f b) (f a)))) :
+    HasBochnerIntegral (fun x ↦ f' x • g (f x)) (-v) (volume.restrict (Icc a b)) := by
   have M : AntitoneOn f (Icc a b) := by
     apply antitoneOn_of_deriv_nonpos (convex_Icc a b) hf
     · rw [interior_Icc]
@@ -434,18 +468,28 @@ theorem integral_Icc_deriv_smul_of_deriv_nonpos {a b : ℝ} {g : ℝ → F}
     · rw [interior_Icc]
       intro z hz
       simpa [(hff' z hz).deriv] using hf' z hz
-  have A : ∫ u in Icc (f b) (f a), g u = ∫ u in f '' (Ioo a b), g u := by
-    apply setIntegral_congr_set
+  have A : Icc (f b) (f a) =ᵐ[volume] f '' Ioo a b := by
     rw [← hf.image_Icc_of_antitoneOn hab M]
     refine ae_eq_set.2 ⟨?_, by simp [show f '' Ioo a b \ f '' Icc a b = ∅ by grind]⟩
     have : f '' (Icc a b) \ f '' Ioo a b ⊆ {f a, f b} := by grind
     apply measure_mono_null this
     apply Finite.measure_zero (by simp)
-  rw [A, integral_Icc_eq_integral_Ioo,
-    integral_image_eq_integral_deriv_smul_of_antitoneOn measurableSet_Ioo (f' := f')]
-  · simp [integral_neg]
-  · exact fun z hz ↦ (hff' z hz).hasDerivWithinAt
-  · exact M.mono Ioo_subset_Icc_self
+  rw [Measure.restrict_congr_set A] at hg
+  rw [← Measure.restrict_congr_set Ioo_ae_eq_Icc]
+  have h := (hasBochnerIntegral_image_iff_deriv_smul_of_antitoneOn measurableSet_Ioo
+    (fun x hx ↦ (hff' x hx).hasDerivWithinAt) (M.mono Ioo_subset_Icc_self) g).mp hg
+  simpa only [Pi.neg_def, neg_smul, neg_neg] using h.neg
+
+theorem integral_Icc_deriv_smul_of_deriv_nonpos {a b : ℝ} {g : ℝ → F}
+    (hf : ContinuousOn f (Icc a b))
+    (hff' : ∀ x ∈ Ioo a b, HasDerivAt f (f' x) x)
+    (hf' : ∀ x ∈ Ioo a b, f' x ≤ 0) (hab : a ≤ b)
+    (hg : BochnerIntegralExists g (volume.restrict (Icc (f b) (f a))) := by
+      bochner_integral_exists) :
+    integral (volume.restrict (Icc a b)) (fun x ↦ f' x • g (f x))
+      (hg.choose_spec.Icc_deriv_smul_of_deriv_nonpos hf hff' hf' hab).bochnerIntegralExists =
+        -integral (volume.restrict (Icc (f b) (f a))) g hg :=
+  ((hasBochnerIntegral_integral hg).Icc_deriv_smul_of_deriv_nonpos hf hff' hf' hab).integral_eq
 
 theorem integrableOn_Icc_deriv_smul_iff_of_deriv_nonpos {a b : ℝ} {g : ℝ → F}
     (hf : ContinuousOn f (Icc a b))
@@ -479,7 +523,10 @@ lemma _root_.MeasurableEmbedding.withDensity_ofReal_comap_apply_eq_integral_abs_
     {g : ℝ → ℝ} (hg : ∀ᵐ x, x ∈ f '' s → 0 ≤ g x) (hf_int : IntegrableOn g (f '' s))
     {f' : ℝ → ℝ} (hf' : ∀ x ∈ s, HasDerivWithinAt f (f' x) s x) :
     (volume.withDensity (fun x ↦ ENNReal.ofReal (g x))).comap f s
-      = ENNReal.ofReal (∫ x in s, |f' x| * g (f x)) := by
+      = ENNReal.ofReal (integral (volume.restrict s) (fun x ↦ |f' x| * g (f x))
+        (((integrableOn_image_iff_integrableOn_abs_deriv_smul hs
+          hf' hf.injective.injOn g).mp hf_int)
+            |>.bochnerIntegralExists)) := by
   rw [hf.withDensity_ofReal_comap_apply_eq_integral_abs_det_fderiv_mul volume hs
     hg hf_int hf']
   simp only [det_toSpanSingleton]
@@ -490,7 +537,10 @@ lemma _root_.MeasurableEquiv.withDensity_ofReal_map_symm_apply_eq_integral_abs_d
     {f' : ℝ → ℝ} (hf' : ∀ x ∈ s, HasDerivWithinAt f (f' x) s x) :
     ((volume.withDensity (fun x ↦ ENNReal.ofReal (g x))).map f.symm
       f.symm.measurable.aemeasurable) s
-      = ENNReal.ofReal (∫ x in s, |f' x| * g (f x)) := by
+      = ENNReal.ofReal (integral (volume.restrict s) (fun x ↦ |f' x| * g (f x))
+        (((integrableOn_image_iff_integrableOn_abs_deriv_smul hs
+          hf' f.injective.injOn g).mp hf_int)
+            |>.bochnerIntegralExists)) := by
   rw [MeasurableEquiv.withDensity_ofReal_map_symm_apply_eq_integral_abs_det_fderiv_mul volume hs
       f hg hf_int hf']
   simp only [det_toSpanSingleton]
@@ -500,7 +550,10 @@ lemma _root_.MeasurableEmbedding.withDensity_ofReal_comap_apply_eq_integral_abs_
     {f' : ℝ → ℝ} (hf' : ∀ x, HasDerivAt f (f' x) x)
     {g : ℝ → ℝ} (hg : 0 ≤ᵐ[volume] g) (hg_int : Integrable g) :
     (volume.withDensity (fun x ↦ ENNReal.ofReal (g x))).comap f s
-      = ENNReal.ofReal (∫ x in s, |f' x| * g (f x)) :=
+      = ENNReal.ofReal (integral (volume.restrict s) (fun x ↦ |f' x| * g (f x))
+        (((integrableOn_image_iff_integrableOn_abs_deriv_smul hs
+          (fun x _ ↦ (hf' x).hasDerivWithinAt) hf.injective.injOn g).mp hg_int.integrableOn)
+            |>.bochnerIntegralExists)) :=
   hf.withDensity_ofReal_comap_apply_eq_integral_abs_deriv_mul hs
     (by filter_upwards [hg] with x hx using fun _ ↦ hx) hg_int.integrableOn
     (fun x _ => (hf' x).hasDerivWithinAt)
@@ -511,7 +564,10 @@ lemma _root_.MeasurableEquiv.withDensity_ofReal_map_symm_apply_eq_integral_abs_d
     {g : ℝ → ℝ} (hg : 0 ≤ᵐ[volume] g) (hg_int : Integrable g) :
     ((volume.withDensity (fun x ↦ ENNReal.ofReal (g x))).map f.symm
       f.symm.measurable.aemeasurable) s
-      = ENNReal.ofReal (∫ x in s, |f' x| * g (f x)) := by
+      = ENNReal.ofReal (integral (volume.restrict s) (fun x ↦ |f' x| * g (f x))
+        (((integrableOn_image_iff_integrableOn_abs_deriv_smul hs
+          (fun x _ ↦ (hf' x).hasDerivWithinAt) f.injective.injOn g).mp hg_int.integrableOn)
+            |>.bochnerIntegralExists)) := by
   rw [MeasurableEquiv.withDensity_ofReal_map_symm_apply_eq_integral_abs_det_fderiv_mul volume hs
       f (by filter_upwards [hg] with x hx using fun _ ↦ hx) hg_int.integrableOn
       (fun x _ => (hf' x).hasDerivWithinAt)]

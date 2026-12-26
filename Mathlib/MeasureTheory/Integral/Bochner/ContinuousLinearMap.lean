@@ -6,351 +6,435 @@ Authors: Zhouhang Zhou, Yury Kudryashov
 module
 
 public import Mathlib.Analysis.Normed.Operator.CompleteCodomain
-public import Mathlib.MeasureTheory.Integral.Bochner.Set
+public import Mathlib.MeasureTheory.Integral.Bochner.Real
 public import Mathlib.Topology.ContinuousMap.ContinuousMapZero
+public import Mathlib.Topology.Instances.RealVectorSpace
 
 /-!
-# Continuous linear maps composed with integration
+# Continuous linear maps and Bochner integrals
 
-The goal of this file is to prove that integration commutes with continuous linear maps.
-This holds for simple functions. The general result follows from the continuity of all involved
-operations on the space `L¹`. Note that composition by a continuous linear map on `L¹` is not just
-the composition, as we are dealing with classes of functions, but it has already been defined
-as `ContinuousLinearMap.compLp`. We take advantage of this construction here.
+A continuous additive map between normed real vector spaces is real-linear. Thus all
+continuous semilinear maps considered here preserve existence of a Bochner integral
+in the target. Even isometries need not reflect existence in an incomplete source.
+
+Testing against continuous real linear functionals characterizes the value of an
+integrable function. This reduces the change-of-density identity to real integrals
+without any completeness assumption.
 -/
 
 public section
 
-open MeasureTheory RCLike
+open MeasureTheory RCLike UniformSpace
 open scoped ENNReal NNReal
 
 variable {X Y E F Fₗ : Type*} [SigmaAlgebra X] {μ : Measure X} {𝕜 𝕜' : Type*} [RCLike 𝕜]
   [RCLike 𝕜'] [NormedAddCommGroup E] [NormedSpace 𝕜 E] [NormedAddCommGroup F] [NormedSpace 𝕜' F]
   [NormedAddCommGroup Fₗ] [NormedSpace 𝕜 Fₗ] {p : ℝ≥0∞}
 
+variable [NormedSpace ℝ F] [NormedSpace ℝ Fₗ] {σ : 𝕜 →+* 𝕜'}
+
 namespace ContinuousLinearMap
 
-variable [NormedSpace ℝ F] [NormedSpace ℝ Fₗ]
+section Lp
 
-variable {σ : 𝕜 →+* 𝕜'} [RingHomIsometric σ]
+variable [RingHomIsometric σ]
 
-theorem integral_compLp (L : E →SL[σ] F) (φ : Lp E p μ) :
-    ∫ x, (L.compLp φ) x ∂μ = ∫ x, L (φ x) ∂μ :=
-  integral_congr_ae <| coeFn_compLp _ _
+theorem integral_compLp (L : E →SL[σ] F) (φ : Lp E p μ)
+    (hφ : BochnerIntegralExists (fun x ↦ L (φ x)) μ := by bochner_integral_exists) :
+    integral μ (L.compLp φ) (hφ.congr (ae_eq_symm (L.coeFn_compLp φ))) = ∫ x, L (φ x) ∂μ :=
+  (integral_congr_ae (ae_eq_symm (L.coeFn_compLp φ)) hφ).symm
 
-theorem setIntegral_compLp (L : E →SL[σ] F) (φ : Lp E p μ) {s : Set X} (hs : MeasurableSet s) :
-    ∫ x in s, (L.compLp φ) x ∂μ = ∫ x in s, L (φ x) ∂μ :=
-  setIntegral_congr_ae hs ((L.coeFn_compLp φ).mono fun _x hx _ => hx)
+theorem setIntegral_compLp (L : E →SL[σ] F) (φ : Lp E p μ) {s : Set X}
+    (hφ : BochnerIntegralExists (fun x ↦ L (φ x)) (μ.restrict s) := by bochner_integral_exists) :
+    integral (μ.restrict s) (L.compLp φ)
+      (hφ.congr (ae_restrict_of_ae (ae_eq_symm (L.coeFn_compLp φ)))) =
+      ∫ x in s, L (φ x) ∂μ :=
+  (integral_congr_ae (ae_restrict_of_ae (ae_eq_symm (L.coeFn_compLp φ))) hφ).symm
 
-theorem continuous_integral_comp_L1 (L : E →SL[σ] F) :
-    Continuous fun φ : X →₁[μ] E => ∫ x : X, L (φ x) ∂μ := by
-  rw [← funext L.integral_compLp]; exact continuous_integral.comp (L.compLpL 1 μ).continuous
+theorem continuous_integral_comp_L1 (L : E →SL[σ] F)
+    (h : ∀ φ : X →₁[μ] E, BochnerIntegralExists (fun x ↦ L (φ x)) μ := by
+      intro φ
+      exact (L.integrable_comp (L1.integrable_coeFn φ)).bochnerIntegralExists) :
+    Continuous fun φ : X →₁[μ] E ↦ integral μ (fun x ↦ L (φ x)) (h φ) := by
+  apply (Completion.isUniformInducing_coe F).isInducing.continuous_iff.mpr
+  convert! L1.completedIntegral.continuous.comp (L.compLpL 1 μ).continuous using 1
+  funext φ
+  simp only [Function.comp_apply, ← (hasBochnerIntegral_integral (h φ)).completedIntegral_eq]
+  exact congrArg L1.completedIntegral
+    (Lp.ext ((h φ).integrable.coeFn_toL1.trans (L.coeFn_compLpL φ).symm))
 
-variable [CompleteSpace F] [CompleteSpace Fₗ] [NormedSpace ℝ E]
-
-theorem integral_comp_commSL [CompleteSpace E] (hσ : ∀ (r : ℝ) (x : 𝕜), σ (r • x) = r • σ x)
-    (L : E →SL[σ] F) {φ : X → E} (φ_int : Integrable φ μ) : ∫ x, L (φ x) ∂μ = L (∫ x, φ x ∂μ) := by
-  apply φ_int.induction (P := fun φ => ∫ x, L (φ x) ∂μ = L (∫ x, φ x ∂μ))
-  · intro e s s_meas _
-    rw [integral_indicator_const e s_meas, ← @smul_one_smul E ℝ 𝕜 _ _ _ _ _ (μ.real s) e,
-      map_smulₛₗ, hσ, map_one, smul_assoc, one_smul,
-      ← integral_indicator_const (L e) s_meas]
-    congr 1 with a
-    rw [← Function.comp_def L, Set.indicator_comp_of_zero L.map_zero, Function.comp_apply]
-  · intro f g _ f_int g_int hf hg
-    simp [L.map_add, integral_add (μ := μ) f_int g_int,
-      integral_add (μ := μ) (L.integrable_comp f_int) (L.integrable_comp g_int), hf, hg]
-  · exact isClosed_eq L.continuous_integral_comp_L1 (L.continuous.comp continuous_integral)
-  · intro f g hfg _ hf
-    convert! hf using 1 <;> clear hf
-    · exact integral_congr_ae (hfg.fun_comp L).symm
-    · rw [integral_congr_ae hfg.symm]
-
-theorem integral_comp_comm [CompleteSpace E] (L : E →L[𝕜] Fₗ) {φ : X → E} (φ_int : Integrable φ μ) :
-    ∫ x, L (φ x) ∂μ = L (∫ x, φ x ∂μ) := integral_comp_commSL (by simp) L φ_int
-
-theorem integral_apply {H : Type*} [NormedAddCommGroup H] [NormedSpace 𝕜 H] {φ : X → H →L[𝕜] E}
-    (φ_int : Integrable φ μ) (v : H) : (∫ x, φ x ∂μ) v = ∫ x, φ x v ∂μ := by
-  by_cases hE : CompleteSpace E
-  · exact ((ContinuousLinearMap.apply 𝕜 E v).integral_comp_comm φ_int).symm
-  · rcases subsingleton_or_nontrivial H with hH | hH
-    · simp [Subsingleton.eq_zero v]
-    · have : ¬(CompleteSpace (H →L[𝕜] E)) := by
-        rwa [SeparatingDual.completeSpace_continuousLinearMap_iff]
-      simp [integral, hE, this]
-
-theorem _root_.ContinuousMultilinearMap.integral_apply {ι : Type*} [Fintype ι] {M : ι → Type*}
-    [∀ i, NormedAddCommGroup (M i)] [∀ i, NormedSpace 𝕜 (M i)]
-    {φ : X → ContinuousMultilinearMap 𝕜 M E} (φ_int : Integrable φ μ) (m : ∀ i, M i) :
-    (∫ x, φ x ∂μ) m = ∫ x, φ x m ∂μ := by
-  by_cases hE : CompleteSpace E
-  · exact ((ContinuousMultilinearMap.apply 𝕜 M E m).integral_comp_comm φ_int).symm
-  · by_cases! hm : ∀ i, m i ≠ 0
-    · have : ¬ CompleteSpace (ContinuousMultilinearMap 𝕜 M E) := by
-        rwa [SeparatingDual.completeSpace_continuousMultilinearMap_iff _ _ hm]
-      simp [integral, hE, this]
-    · rcases hm with ⟨i, hi⟩
-      simp [ContinuousMultilinearMap.map_coord_zero _ i hi]
-
-variable [CompleteSpace E]
-
-theorem integral_comp_comm' (L : E →L[𝕜] Fₗ) {K} (hL : AntilipschitzWith K L) (φ : X → E) :
-    ∫ x, L (φ x) ∂μ = L (∫ x, φ x ∂μ) := by
-  by_cases h : Integrable φ μ
-  · exact integral_comp_comm L h
-  have : ¬Integrable (fun x => L (φ x)) μ := by
-    rwa [← Function.comp_def,
-      LipschitzWith.integrable_comp_iff_of_antilipschitz L.lipschitzWith hL L.map_zero]
-  simp [integral_undef, h, this]
-
-theorem integral_comp_L1_comm (L : E →L[𝕜] Fₗ) (φ : X →₁[μ] E) :
-    ∫ x, L (φ x) ∂μ = L (∫ x, φ x ∂μ) :=
-  L.integral_comp_comm (L1.integrable_coeFn φ)
+end Lp
 
 end ContinuousLinearMap
 
-namespace LinearIsometry
+variable [NormedSpace ℝ E]
 
-variable [CompleteSpace F] [NormedSpace 𝕜 F] [NormedSpace ℝ F] [CompleteSpace E] [NormedSpace ℝ E]
+theorem MeasureTheory.HasBochnerIntegral.continuousSemilinearMap {φ : X → E} {v : E}
+    (h : HasBochnerIntegral φ v μ) (L : E →SL[σ] F) :
+    HasBochnerIntegral (fun x ↦ L (φ x)) (L v) μ :=
+  h.continuousLinearMap (L.toAddMonoidHom.toRealLinearMap L.continuous)
 
-theorem integral_comp_comm (L : E →ₗᵢ[𝕜] F) (φ : X → E) : ∫ x, L (φ x) ∂μ = L (∫ x, φ x ∂μ) :=
-  L.toContinuousLinearMap.integral_comp_comm' L.antilipschitz _
+theorem MeasureTheory.BochnerIntegralExists.continuousSemilinearMap {φ : X → E}
+    (h : BochnerIntegralExists φ μ) (L : E →SL[σ] F) :
+    BochnerIntegralExists (fun x ↦ L (φ x)) μ :=
+  (h.choose_spec.continuousSemilinearMap L).bochnerIntegralExists
 
-end LinearIsometry
+namespace ContinuousLinearMap
 
-namespace ContinuousLinearEquiv
+theorem integral_comp_commSL (L : E →SL[σ] F) {φ : X → E} (hφ : BochnerIntegralExists φ μ) :
+    integral μ (fun x ↦ L (φ x)) (hφ.continuousSemilinearMap L) = L (integral μ φ) :=
+  ((hasBochnerIntegral_integral hφ).continuousSemilinearMap L).integral_eq
 
-variable [NormedSpace ℝ F] [NormedSpace 𝕜 F] [NormedSpace ℝ E]
+theorem integral_comp_comm (L : E →L[𝕜] Fₗ) {φ : X → E} (hφ : BochnerIntegralExists φ μ) :
+    integral μ (fun x ↦ L (φ x)) (hφ.continuousSemilinearMap L) = L (integral μ φ) :=
+  L.integral_comp_commSL hφ
 
-theorem integral_comp_comm (L : E ≃L[𝕜] F) (φ : X → E) : ∫ x, L (φ x) ∂μ = L (∫ x, φ x ∂μ) := by
-  have : CompleteSpace E ↔ CompleteSpace F :=
-    completeSpace_congr (e := L.toEquiv) L.isUniformEmbedding
-  obtain ⟨_, _⟩ | ⟨_, _⟩ := iff_iff_and_or_not_and_not.mp this
-  · exact L.toContinuousLinearMap.integral_comp_comm' L.antilipschitz _
-  · simp [integral, *]
+theorem integral_apply {H : Type*} [NormedAddCommGroup H] [NormedSpace 𝕜 H] {φ : X → H →L[𝕜] E}
+    (hφ : BochnerIntegralExists φ μ) (v : H) :
+    (∫ x, φ x ∂μ) v =
+      integral μ (fun x ↦ φ x v) (hφ.continuousSemilinearMap (apply 𝕜 E v)) :=
+  ((apply 𝕜 E v).integral_comp_comm hφ).symm
 
-end ContinuousLinearEquiv
+theorem _root_.ContinuousMultilinearMap.integral_apply {ι : Type*} [Fintype ι] {M : ι → Type*}
+    [∀ i, NormedAddCommGroup (M i)] [∀ i, NormedSpace 𝕜 (M i)]
+    {φ : X → ContinuousMultilinearMap 𝕜 M E} (hφ : BochnerIntegralExists φ μ) (m : ∀ i, M i) :
+    (∫ x, φ x ∂μ) m = integral μ (fun x ↦ φ x m)
+      (hφ.continuousSemilinearMap (ContinuousMultilinearMap.apply 𝕜 M E m)) :=
+  ((ContinuousMultilinearMap.apply 𝕜 M E m).integral_comp_comm hφ).symm
+
+/-- In a complete source, an antilipschitz map lets us verify integrability after composition. -/
+theorem integral_comp_comm' [CompleteSpace E] (L : E →L[𝕜] Fₗ) {K}
+    (hL : AntilipschitzWith K L) (φ : X → E) (h : Integrable (L ∘ φ) μ) :
+    let hφ := (LipschitzWith.integrable_comp_iff_of_antilipschitz
+      L.lipschitzWith hL L.map_zero).mp h
+    integral μ (L ∘ φ) (hφ.bochnerIntegralExists.continuousSemilinearMap L) =
+      L (integral μ φ hφ.bochnerIntegralExists) :=
+  L.integral_comp_comm ((LipschitzWith.integrable_comp_iff_of_antilipschitz
+    L.lipschitzWith hL L.map_zero).mp h).bochnerIntegralExists
+
+theorem integral_comp_L1_comm (L : E →L[𝕜] Fₗ) (φ : X →₁[μ] E)
+    (hφ : BochnerIntegralExists φ μ := by
+      exact (L1.integrable_coeFn φ).bochnerIntegralExists) :
+    integral μ (fun x ↦ L (φ x)) (hφ.continuousSemilinearMap L) = L (∫ x, φ x ∂μ) :=
+  L.integral_comp_comm hφ
+
+end ContinuousLinearMap
+
+section Equiv
+
+variable [NormedSpace 𝕜 F]
+
+theorem LinearIsometry.integral_comp_comm (L : E →ₗᵢ[𝕜] F) (φ : X → E)
+    (hφ : BochnerIntegralExists φ μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ L (φ x)) (hφ.continuousSemilinearMap L.toContinuousLinearMap) =
+      L (∫ x, φ x ∂μ) :=
+  L.toContinuousLinearMap.integral_comp_comm hφ
+
+theorem ContinuousLinearEquiv.integral_comp_comm (L : E ≃L[𝕜] F) (φ : X → E)
+    (hφ : BochnerIntegralExists φ μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ L (φ x)) (hφ.continuousSemilinearMap L.toContinuousLinearMap) =
+      L (∫ x, φ x ∂μ) :=
+  L.toContinuousLinearMap.integral_comp_comm hφ
+
+theorem ContinuousLinearEquiv.bochnerIntegralExists_comp_iff (L : E ≃L[𝕜] F) {φ : X → E} :
+    BochnerIntegralExists (fun x ↦ L (φ x)) μ ↔ BochnerIntegralExists φ μ := by
+  refine ⟨fun h ↦ ?_, fun h ↦ h.continuousSemilinearMap L.toContinuousLinearMap⟩
+  exact (h.continuousSemilinearMap L.symm.toContinuousLinearMap).congr
+    (Filter.Eventually.of_forall fun x ↦ L.symm_apply_apply _)
+
+end Equiv
 
 section ContinuousMap
 
 variable [TopologicalSpace Y] [CompactSpace Y]
 
-lemma ContinuousMap.integral_apply [NormedSpace ℝ E] [CompleteSpace E] {f : X → C(Y, E)}
-    (hf : Integrable f μ) (y : Y) : (∫ x, f x ∂μ) y = ∫ x, f x y ∂μ := by
-  calc (∫ x, f x ∂μ) y = ContinuousMap.evalCLM ℝ y (∫ x, f x ∂μ) := rfl
-    _ = ∫ x, ContinuousMap.evalCLM ℝ y (f x) ∂μ :=
-          (ContinuousLinearMap.integral_comp_comm _ hf).symm
-    _ = _ := rfl
+lemma ContinuousMap.integral_apply {f : X → C(Y, E)} (hf : BochnerIntegralExists f μ) (y : Y) :
+    (∫ x, f x ∂μ) y =
+      integral μ (fun x ↦ f x y) (hf.continuousLinearMap (ContinuousMap.evalCLM ℝ y)) :=
+  (integral_continuousLinearMap (ContinuousMap.evalCLM ℝ y) hf).symm
 
 open scoped ContinuousMapZero in
 theorem ContinuousMapZero.integral_apply {R : Type*} [NormedCommRing R] [Zero Y]
-    [NormedAlgebra ℝ R] [CompleteSpace R] {f : X → C(Y, R)₀}
-    (hf : MeasureTheory.Integrable f μ) (y : Y) :
-    (∫ (x : X), f x ∂μ) y = ∫ (x : X), (f x) y ∂μ := by
-  calc (∫ x, f x ∂μ) y = ContinuousMapZero.evalCLM ℝ y (∫ x, f x ∂μ) := rfl
-    _ = ∫ x, ContinuousMapZero.evalCLM ℝ y (f x) ∂μ :=
-          (ContinuousLinearMap.integral_comp_comm _ hf).symm
-    _ = _ := rfl
+    [NormedAlgebra ℝ R] {f : X → C(Y, R)₀} (hf : BochnerIntegralExists f μ) (y : Y) :
+    (∫ (x : X), f x ∂μ) y =
+      integral μ (fun x ↦ f x y) (hf.continuousLinearMap (ContinuousMapZero.evalCLM ℝ y)) :=
+  (integral_continuousLinearMap (ContinuousMapZero.evalCLM ℝ y) hf).symm
 
 end ContinuousMap
 
 @[norm_cast]
-theorem integral_ofReal {f : X → ℝ} : ∫ x, (f x : 𝕜) ∂μ = ↑(∫ x, f x ∂μ) :=
-  (@RCLike.ofRealLI 𝕜 _).integral_comp_comm f
+theorem integral_ofReal {f : X → ℝ} (hf : Integrable f μ) :
+    integral μ (fun x ↦ (f x : 𝕜)) hf.ofReal.bochnerIntegralExists = ↑(∫ x, f x ∂μ) :=
+  (@RCLike.ofRealLI 𝕜 _).integral_comp_comm f hf.bochnerIntegralExists
 
 @[norm_cast]
-theorem integral_complex_ofReal {f : X → ℝ} : ∫ x, (f x : ℂ) ∂μ = ∫ x, f x ∂μ := integral_ofReal
+theorem integral_complex_ofReal {f : X → ℝ} (hf : Integrable f μ) :
+    integral μ (fun x ↦ (f x : ℂ)) hf.ofReal.bochnerIntegralExists = ∫ x, f x ∂μ :=
+  integral_ofReal hf
 
 theorem integral_re {f : X → 𝕜} (hf : Integrable f μ) :
-    ∫ x, RCLike.re (f x) ∂μ = RCLike.re (∫ x, f x ∂μ) :=
-  (@RCLike.reCLM 𝕜 _).integral_comp_comm hf
+    integral μ (fun x ↦ RCLike.re (f x)) hf.re.bochnerIntegralExists =
+      RCLike.re (∫ x, f x ∂μ) :=
+  integral_continuousLinearMap (@RCLike.reCLM 𝕜 _) hf.bochnerIntegralExists
 
 theorem integral_im {f : X → 𝕜} (hf : Integrable f μ) :
-    ∫ x, RCLike.im (f x) ∂μ = RCLike.im (∫ x, f x ∂μ) :=
-  (@RCLike.imCLM 𝕜 _).integral_comp_comm hf
+    integral μ (fun x ↦ RCLike.im (f x)) hf.im.bochnerIntegralExists =
+      RCLike.im (∫ x, f x ∂μ) :=
+  integral_continuousLinearMap (@RCLike.imCLM 𝕜 _) hf.bochnerIntegralExists
 
 open scoped ComplexConjugate in
-theorem integral_conj {f : X → 𝕜} : ∫ x, conj (f x) ∂μ = conj (∫ x, f x ∂μ) :=
-  (@RCLike.conjLIE 𝕜 _).toLinearIsometry.integral_comp_comm f
-
-theorem integral_coe_re_add_coe_im {f : X → 𝕜} (hf : Integrable f μ) :
-    ∫ x, (re (f x) : 𝕜) ∂μ + (∫ x, (im (f x) : 𝕜) ∂μ) * RCLike.I = ∫ x, f x ∂μ := by
-  rw [mul_comm, ← smul_eq_mul, ← integral_smul, ← integral_add]
-  · congr
-    ext1 x
-    rw [smul_eq_mul, mul_comm, RCLike.re_add_im]
-  · exact hf.re.ofReal
-  · exact hf.im.ofReal.smul (𝕜 := 𝕜) (β := 𝕜) RCLike.I
+theorem integral_conj {f : X → 𝕜} (hf : Integrable f μ) :
+    integral μ (fun x ↦ conj (f x))
+      (hf.bochnerIntegralExists.continuousLinearMap
+        (@RCLike.conjLIE 𝕜 _).toLinearIsometry.toContinuousLinearMap) =
+      conj (∫ x, f x ∂μ) :=
+  (@RCLike.conjLIE 𝕜 _).toLinearIsometry.integral_comp_comm f hf.bochnerIntegralExists
 
 theorem integral_re_add_im {f : X → 𝕜} (hf : Integrable f μ) :
-    ((∫ x, RCLike.re (f x) ∂μ : ℝ) : 𝕜) + (∫ x, RCLike.im (f x) ∂μ : ℝ) * RCLike.I =
-      ∫ x, f x ∂μ := by
-  rw [← integral_ofReal, ← integral_ofReal, integral_coe_re_add_coe_im hf]
+    ((integral μ (fun x ↦ re (f x)) hf.re.bochnerIntegralExists : ℝ) : 𝕜) +
+      ((integral μ (fun x ↦ im (f x)) hf.im.bochnerIntegralExists : ℝ) : 𝕜) * RCLike.I =
+        ∫ x, f x ∂μ := by
+  rw [integral_re hf, integral_im hf, RCLike.re_add_im]
+
+theorem integral_coe_re_add_coe_im {f : X → 𝕜} (hf : Integrable f μ) :
+    integral μ (fun x ↦ (re (f x) : 𝕜)) hf.re.ofReal.bochnerIntegralExists +
+      integral μ (fun x ↦ (im (f x) : 𝕜)) hf.im.ofReal.bochnerIntegralExists * RCLike.I =
+        ∫ x, f x ∂μ := by
+  rw [integral_ofReal hf.re, integral_ofReal hf.im]
+  exact integral_re_add_im hf
 
 theorem setIntegral_re_add_im {f : X → 𝕜} {i : Set X} (hf : IntegrableOn f i μ) :
-    ((∫ x in i, RCLike.re (f x) ∂μ : ℝ) : 𝕜) + (∫ x in i, RCLike.im (f x) ∂μ : ℝ) * RCLike.I =
-      ∫ x in i, f x ∂μ :=
+    ((integral (μ.restrict i) (fun x ↦ re (f x)) hf.re.bochnerIntegralExists : ℝ) : 𝕜) +
+      ((integral (μ.restrict i) (fun x ↦ im (f x)) hf.im.bochnerIntegralExists : ℝ) : 𝕜) *
+        RCLike.I = integral (μ.restrict i) f (Integrable.bochnerIntegralExists hf) :=
   integral_re_add_im hf
 
-variable [NormedSpace ℝ E] [NormedSpace ℝ F]
+lemma swap_integral (f : X → E × F) (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    (∫ x, f x ∂μ).swap = integral μ (fun x ↦ (f x).swap)
+      (hf.continuousLinearMap (ContinuousLinearEquiv.prodComm ℝ E F).toContinuousLinearMap) :=
+  ((ContinuousLinearEquiv.prodComm ℝ E F).integral_comp_comm f hf).symm
 
-lemma swap_integral (f : X → E × F) : (∫ x, f x ∂μ).swap = ∫ x, (f x).swap ∂μ :=
-  .symm <| (ContinuousLinearEquiv.prodComm ℝ E F).integral_comp_comm f
+theorem fst_integral {f : X → E × F} (hf : BochnerIntegralExists f μ) :
+    (∫ x, f x ∂μ).1 =
+      integral μ (fun x ↦ (f x).1) (hf.continuousLinearMap (ContinuousLinearMap.fst ℝ E F)) :=
+  (integral_continuousLinearMap (ContinuousLinearMap.fst ℝ E F) hf).symm
 
-theorem fst_integral [CompleteSpace F] {f : X → E × F} (hf : Integrable f μ) :
-    (∫ x, f x ∂μ).1 = ∫ x, (f x).1 ∂μ := by
-  by_cases hE : CompleteSpace E
-  · exact ((ContinuousLinearMap.fst ℝ E F).integral_comp_comm hf).symm
-  · have : ¬(CompleteSpace (E × F)) := fun h ↦ hE <| .fst_of_prod (β := F)
-    simp [integral, *]
+theorem snd_integral {f : X → E × F} (hf : BochnerIntegralExists f μ) :
+    (∫ x, f x ∂μ).2 =
+      integral μ (fun x ↦ (f x).2) (hf.continuousLinearMap (ContinuousLinearMap.snd ℝ E F)) :=
+  (integral_continuousLinearMap (ContinuousLinearMap.snd ℝ E F) hf).symm
 
-theorem snd_integral [CompleteSpace E] {f : X → E × F} (hf : Integrable f μ) :
-    (∫ x, f x ∂μ).2 = ∫ x, (f x).2 ∂μ := by
-  rw [← Prod.fst_swap, swap_integral]
-  exact fst_integral <| hf.snd.prodMk hf.fst
+theorem MeasureTheory.HasBochnerIntegral.prodMk {f : X → E} {g : X → F} {v : E} {w : F}
+    (hf : HasBochnerIntegral f v μ) (hg : HasBochnerIntegral g w μ) :
+    HasBochnerIntegral (fun x ↦ (f x, g x)) (v, w) μ := by
+  have h := (hf.continuousLinearMap (ContinuousLinearMap.inl ℝ E F)).add
+    (hg.continuousLinearMap (ContinuousLinearMap.inr ℝ E F))
+  simpa [Function.comp_def, Pi.add_def, Prod.mk_add_mk] using h
 
-theorem integral_pair [CompleteSpace E] [CompleteSpace F] {f : X → E} {g : X → F}
-    (hf : Integrable f μ) (hg : Integrable g μ) :
-    ∫ x, (f x, g x) ∂μ = (∫ x, f x ∂μ, ∫ x, g x ∂μ) :=
-  have := hf.prodMk hg
-  Prod.ext (fst_integral this) (snd_integral this)
+theorem MeasureTheory.BochnerIntegralExists.prodMk {f : X → E} {g : X → F}
+    (hf : BochnerIntegralExists f μ) (hg : BochnerIntegralExists g μ) :
+    BochnerIntegralExists (fun x ↦ (f x, g x)) μ :=
+  (hf.choose_spec.prodMk hg.choose_spec).bochnerIntegralExists
 
-theorem integral_smul_const {𝕜 : Type*} [RCLike 𝕜] [NormedSpace 𝕜 E] [CompleteSpace E]
-    (f : X → 𝕜) (c : E) :
-    ∫ x, f x • c ∂μ = (∫ x, f x ∂μ) • c := by
-  by_cases hf : Integrable f μ
-  · exact ((1 : 𝕜 →L[𝕜] 𝕜).smulRight c).integral_comp_comm hf
-  · by_cases hc : c = 0
-    · simp [hc, integral_zero, smul_zero]
-    rw [integral_undef hf, integral_undef, zero_smul]
-    rw [integrable_smul_const hc]
-    simp_rw [hf, not_false_eq_true]
+theorem integral_pair {f : X → E} {g : X → F}
+    (hf : BochnerIntegralExists f μ) (hg : BochnerIntegralExists g μ) :
+    integral μ (fun x ↦ (f x, g x)) (hf.prodMk hg) = (∫ x, f x ∂μ, ∫ x, g x ∂μ) :=
+  ((hasBochnerIntegral_integral hf).prodMk (hasBochnerIntegral_integral hg)).integral_eq
 
-/-
-Note that the integrability hypothesis in the two lemmas below is necessary: consider the case
-where `A = ℝ × ℝ`, `c = (1,0)`, and `f` is only integrable on the first component.
--/
+theorem integral_smul_const {𝕜 : Type*} [RCLike 𝕜] [NormedSpace 𝕜 E]
+    (f : X → 𝕜) (c : E) (hf : Integrable f μ := by fun_prop) :
+    integral μ (fun x ↦ f x • c)
+      (hf.bochnerIntegralExists.continuousSemilinearMap ((1 : 𝕜 →L[𝕜] 𝕜).smulRight c)) =
+        (∫ x, f x ∂μ) • c :=
+  ((1 : 𝕜 →L[𝕜] 𝕜).smulRight c).integral_comp_comm hf.bochnerIntegralExists
+
 lemma integral_const_mul_of_integrable {A : Type*} [NonUnitalNormedRing A] [NormedSpace ℝ A]
-    [IsScalarTower ℝ A A] [SMulCommClass ℝ A A] {f : X → A} (hf : Integrable f μ) {c : A} :
-    ∫ x, c * f x ∂μ = c * ∫ x, f x ∂μ := by
-  by_cases hA : CompleteSpace A
-  · change ∫ x, ContinuousLinearMap.mul ℝ _ c (f x) ∂μ = ContinuousLinearMap.mul ℝ _ c (∫ x, f x ∂μ)
-    rw [ContinuousLinearMap.integral_comp_comm _ hf]
-  · simp [integral, hA]
+    [IsScalarTower ℝ A A] [SMulCommClass ℝ A A] {f : X → A} (hf : BochnerIntegralExists f μ)
+    {c : A} :
+    integral μ (fun x ↦ c * f x) (hf.continuousLinearMap (ContinuousLinearMap.mul ℝ A c)) =
+      c * ∫ x, f x ∂μ :=
+  integral_continuousLinearMap (ContinuousLinearMap.mul ℝ A c) hf
 
 lemma integral_mul_const_of_integrable {A : Type*} [NonUnitalNormedRing A] [NormedSpace ℝ A]
-    [IsScalarTower ℝ A A] [SMulCommClass ℝ A A] {f : X → A} (hf : Integrable f μ) {c : A} :
-    ∫ x, f x * c ∂μ = (∫ x, f x ∂μ) * c := by
-  by_cases hA : CompleteSpace A
-  · change ∫ x, (ContinuousLinearMap.mul ℝ _).flip c (f x) ∂μ
-      = (ContinuousLinearMap.mul ℝ _).flip c (∫ x, f x ∂μ)
-    rw [ContinuousLinearMap.integral_comp_comm _ hf]
-  · simp [integral, hA]
+    [IsScalarTower ℝ A A] [SMulCommClass ℝ A A] {f : X → A} (hf : BochnerIntegralExists f μ)
+    {c : A} :
+    integral μ (fun x ↦ f x * c) (hf.continuousLinearMap ((ContinuousLinearMap.mul ℝ A).flip c)) =
+      (∫ x, f x ∂μ) * c :=
+  integral_continuousLinearMap ((ContinuousLinearMap.mul ℝ A).flip c) hf
 
-theorem integral_withDensity_eq_integral_smul {f : X → ℝ≥0} (f_meas : Measurable f) (g : X → E) :
-    ∫ x, g x ∂μ.withDensity (fun x => f x) = ∫ x, f x • g x ∂μ := by
-  by_cases hE : CompleteSpace E; swap; · simp [integral, hE]
-  by_cases hg : Integrable g (μ.withDensity fun x => f x); swap
-  · rw [integral_undef hg, integral_undef]
-    rwa [← integrable_withDensity_iff_integrable_smul f_meas]
-  refine Integrable.induction
-    (P := fun g => ∫ x, g x ∂μ.withDensity (fun x => f x) = ∫ x, f x • g x ∂μ) ?_ ?_ ?_ ?_ hg
-  · intro c s s_meas hs
-    rw [integral_indicator s_meas]
-    simp_rw [← Set.indicator_smul_apply, integral_indicator s_meas]
-    simp only [s_meas, integral_const, Measure.restrict_apply', Set.univ_inter, withDensity_apply,
-      measureReal_def]
-    rw [lintegral_coe_eq_integral, ENNReal.toReal_ofReal, ← integral_smul_const]
-    · rfl
-    · exact integral_nonneg fun x => NNReal.coe_nonneg _
-    · refine ⟨f_meas.coe_nnreal_real.aemeasurable.aestronglyMeasurable, ?_⟩
-      simpa [withDensity_apply _ s_meas, hasFiniteIntegral_iff_enorm] using hs
-  · intro u u' _ u_int u'_int h h'
-    change
-      (∫ x : X, u x + u' x ∂μ.withDensity fun x : X => ↑(f x)) = ∫ x : X, f x • (u x + u' x) ∂μ
-    simp_rw [smul_add]
-    rw [integral_add u_int u'_int, h, h', integral_add]
-    · exact (integrable_withDensity_iff_integrable_smul f_meas).1 u_int
-    · exact (integrable_withDensity_iff_integrable_smul f_meas).1 u'_int
-  · have C1 :
-      Continuous fun u : Lp E 1 (μ.withDensity fun x => f x) =>
-        ∫ x, u x ∂μ.withDensity fun x => f x :=
-      continuous_integral
-    have C2 : Continuous fun u : Lp E 1 (μ.withDensity fun x => f x) => ∫ x, f x • u x ∂μ := by
-      have : Continuous ((fun u : Lp E 1 μ => ∫ x, u x ∂μ) ∘ withDensitySMulLI (E := E) μ f_meas) :=
-        continuous_integral.comp (withDensitySMulLI (E := E) μ f_meas).continuous
-      convert! this with u
-      simp only [Function.comp_apply, withDensitySMulLI_apply]
-      exact integral_congr_ae (memL1_smul_of_L1_withDensity f_meas u).coeFn_toLp.symm
-    exact isClosed_eq C1 C2
-  · intro u v huv _ hu
-    rw [← integral_congr_ae huv, hu]
-    apply integral_congr_ae
-    filter_upwards [(ae_withDensity_iff f_meas.coe_nnreal_ennreal).1 huv] with x hx
-    rcases eq_or_ne (f x) 0 with (h'x | h'x)
-    · simp only [h'x, zero_smul]
-    · rw [hx _]
-      simpa only [Ne, ENNReal.coe_eq_zero] using h'x
+/-- An integrable function integrates to a given vector if and only if every bounded real
+linear functional gives the corresponding real integral. The integrability premise remains
+essential, even when all scalar integrals exist. -/
+theorem MeasureTheory.hasBochnerIntegral_iff_forall_dual {g : X → E} (hg : Integrable g μ)
+    {v : E} :
+    HasBochnerIntegral g v μ ↔
+      ∀ L : E →L[ℝ] ℝ, HasBochnerIntegral (L ∘ g) (L v) μ := by
+  refine ⟨fun h L ↦ h.continuousLinearMap L, fun h ↦ ⟨hg, ?_⟩⟩
+  apply (SeparatingDual.eq_iff_forall_dual_eq (R := ℝ)).mpr
+  intro L
+  let J : E →L[ℝ] Completion E := Completion.toComplL
+  have hJ : HasBochnerIntegral (J ∘ g) (L1.completedIntegral (hg.toL1 g)) μ := by
+    rw [L1.completedIntegral_apply]
+    exact (J.integrable_comp hg).hasBochnerIntegral
+  exact (hJ.continuousLinearMap L).unique (h (L.comp J))
 
-theorem integral_withDensity_eq_integral_smul₀ {f : X → ℝ≥0} (hf : AEMeasurable f μ) (g : X → E) :
-    ∫ x, g x ∂μ.withDensity (fun x => f x) = ∫ x, f x • g x ∂μ := by
-  let f' := hf.mk _
-  calc
-    ∫ x, g x ∂μ.withDensity (fun x => f x) = ∫ x, g x ∂μ.withDensity fun x => f' x := by
-      congr 1
-      apply withDensity_congr_ae
-      filter_upwards [hf.ae_eq_mk] with x hx
-      rw [hx]
-    _ = ∫ x, f' x • g x ∂μ := integral_withDensity_eq_integral_smul hf.measurable_mk _
-    _ = ∫ x, f x • g x ∂μ := by
-      apply integral_congr_ae
-      filter_upwards [hf.ae_eq_mk] with x hx
-      rw [hx]
+section WithDensity
 
-theorem integral_withDensity_eq_integral_toReal_smul₀ {f : X → ℝ≥0∞} (f_meas : AEMeasurable f μ)
-    (hf_lt_top : ∀ᵐ x ∂μ, f x < ∞) (g : X → E) :
-    ∫ x, g x ∂μ.withDensity f = ∫ x, (f x).toReal • g x ∂μ := by
-  dsimp only [ENNReal.toReal, ← NNReal.smul_def]
-  rw [← integral_withDensity_eq_integral_smul₀ f_meas.ennreal_toNNReal,
-    withDensity_congr_ae (coe_toNNReal_ae_eq hf_lt_top)]
+private theorem integral_withDensity_real {f : X → ℝ≥0} (hf : AEMeasurable f μ) {g : X → ℝ}
+    (hg : Integrable g (μ.withDensity fun x ↦ f x)) :
+    integral (μ.withDensity fun x ↦ f x) g hg.bochnerIntegralExists =
+      integral μ (fun x ↦ f x • g x)
+        ((integrable_withDensity_iff_integrable_smul₀ hf).mp hg).bochnerIntegralExists := by
+  rw [integral_eq_lintegral_pos_part_sub_lintegral_neg_part hg,
+    integral_eq_lintegral_pos_part_sub_lintegral_neg_part
+      ((integrable_withDensity_iff_integrable_smul₀ hf).mp hg),
+    lintegral_withDensity_eq_lintegral_mul₀' hf.coe_nnreal_ennreal hg.aemeasurable.ennreal_ofReal,
+    lintegral_withDensity_eq_lintegral_mul₀' (g := fun x ↦ ENNReal.ofReal (-g x))
+      hf.coe_nnreal_ennreal hg.neg.aemeasurable.ennreal_ofReal]
+  simp only [Pi.mul_apply, NNReal.smul_def, smul_eq_mul, ← mul_neg,
+    ENNReal.ofReal_mul (NNReal.coe_nonneg _), ENNReal.ofReal_coe_nnreal]
 
-theorem integral_withDensity_eq_integral_toReal_smul {f : X → ℝ≥0∞} (f_meas : Measurable f)
-    (hf_lt_top : ∀ᵐ x ∂μ, f x < ∞) (g : X → E) :
-    ∫ x, g x ∂μ.withDensity f = ∫ x, (f x).toReal • g x ∂μ :=
-  integral_withDensity_eq_integral_toReal_smul₀ f_meas.aemeasurable hf_lt_top g
+/-- Changing the density preserves the specifying relation, including when the target is
+incomplete. Integrability transports along the density and the value is tested by real linear
+functionals. -/
+theorem MeasureTheory.hasBochnerIntegral_withDensity_iff {f : X → ℝ≥0} (hf : AEMeasurable f μ)
+    {g : X → E} {v : E} :
+    HasBochnerIntegral g v (μ.withDensity fun x ↦ f x) ↔
+      HasBochnerIntegral (fun x ↦ f x • g x) v μ := by
+  have hi := integrable_withDensity_iff_integrable_smul₀ (g := g) hf
+  by_cases hg : Integrable g (μ.withDensity fun x ↦ f x)
+  · rw [hasBochnerIntegral_iff_forall_dual hg, hasBochnerIntegral_iff_forall_dual (hi.mp hg)]
+    refine forall_congr' fun L ↦ ?_
+    have he : (L ∘ fun x ↦ f x • g x) = fun x ↦ f x • (L ∘ g) x := by
+      ext x
+      simp [NNReal.smul_def]
+    have hL : Integrable (L ∘ g) (μ.withDensity fun x ↦ f x) := L.integrable_comp hg
+    rw [he, ← integral_eq_iff_hasBochnerIntegral hL.bochnerIntegralExists,
+      integral_withDensity_real hf hL, integral_eq_iff_hasBochnerIntegral]
+  exact iff_of_false (fun h ↦ hg h.integrable) (fun h ↦ hg (hi.mpr h.integrable))
+
+theorem MeasureTheory.bochnerIntegralExists_withDensity_iff {f : X → ℝ≥0}
+    (hf : AEMeasurable f μ) {g : X → E} :
+    BochnerIntegralExists g (μ.withDensity fun x ↦ f x) ↔
+      BochnerIntegralExists (fun x ↦ f x • g x) μ :=
+  exists_congr fun _ ↦ hasBochnerIntegral_withDensity_iff hf
+
+theorem MeasureTheory.hasBochnerIntegral_withDensity_toReal_iff {f : X → ℝ≥0∞}
+    (hf : AEMeasurable f μ) (hf_top : ∀ᵐ x ∂μ, f x < ∞) {g : X → E} {v : E} :
+    HasBochnerIntegral g v (μ.withDensity f) ↔
+      HasBochnerIntegral (fun x ↦ (f x).toReal • g x) v μ := by
+  rw [← withDensity_congr_ae (coe_toNNReal_ae_eq hf_top),
+    hasBochnerIntegral_withDensity_iff hf.ennreal_toNNReal]
+  rfl
+
+theorem MeasureTheory.bochnerIntegralExists_withDensity_toReal_iff {f : X → ℝ≥0∞}
+    (hf : AEMeasurable f μ) (hf_top : ∀ᵐ x ∂μ, f x < ∞) {g : X → E} :
+    BochnerIntegralExists g (μ.withDensity f) ↔
+      BochnerIntegralExists (fun x ↦ (f x).toReal • g x) μ :=
+  exists_congr fun _ ↦ hasBochnerIntegral_withDensity_toReal_iff hf hf_top
+
+theorem integral_withDensity_eq_integral_smul₀ {f : X → ℝ≥0} (hf : AEMeasurable f μ)
+    (g : X → E)
+    (hg : BochnerIntegralExists g (μ.withDensity fun x ↦ f x) := by bochner_integral_exists) :
+    (∫ x, g x ∂μ.withDensity (fun x ↦ f x)) =
+      integral μ (fun x ↦ f x • g x) ((bochnerIntegralExists_withDensity_iff hf).mp hg) :=
+  ((hasBochnerIntegral_withDensity_iff hf).mp (hasBochnerIntegral_integral hg)).integral_eq.symm
+
+theorem integral_withDensity_eq_integral_smul {f : X → ℝ≥0} (hf : Measurable f) (g : X → E)
+    (hg : BochnerIntegralExists g (μ.withDensity fun x ↦ f x) := by bochner_integral_exists) :
+    (∫ x, g x ∂μ.withDensity (fun x ↦ f x)) =
+      integral μ (fun x ↦ f x • g x)
+        ((bochnerIntegralExists_withDensity_iff hf.aemeasurable).mp hg) :=
+  integral_withDensity_eq_integral_smul₀ hf.aemeasurable g hg
+
+theorem integral_withDensity_eq_integral_toReal_smul₀ {f : X → ℝ≥0∞} (hf : AEMeasurable f μ)
+    (hf_top : ∀ᵐ x ∂μ, f x < ∞) (g : X → E)
+    (hg : BochnerIntegralExists g (μ.withDensity f) := by bochner_integral_exists) :
+    ∫ x, g x ∂μ.withDensity f = integral μ (fun x ↦ (f x).toReal • g x)
+      ((bochnerIntegralExists_withDensity_toReal_iff hf hf_top).mp hg) :=
+  ((hasBochnerIntegral_withDensity_toReal_iff hf hf_top).mp
+    (hasBochnerIntegral_integral hg)).integral_eq.symm
+
+theorem integral_withDensity_eq_integral_toReal_smul {f : X → ℝ≥0∞} (hf : Measurable f)
+    (hf_top : ∀ᵐ x ∂μ, f x < ∞) (g : X → E)
+    (hg : BochnerIntegralExists g (μ.withDensity f) := by bochner_integral_exists) :
+    ∫ x, g x ∂μ.withDensity f = integral μ (fun x ↦ (f x).toReal • g x)
+      ((bochnerIntegralExists_withDensity_toReal_iff hf.aemeasurable hf_top).mp hg) :=
+  integral_withDensity_eq_integral_toReal_smul₀ hf.aemeasurable hf_top g hg
 
 theorem setIntegral_withDensity_eq_setIntegral_smul₀ {f : X → ℝ≥0} {s : Set X}
-    (hf : AEMeasurable f (μ.restrict s)) (g : X → E) (hs : MeasurableSet s) :
-    ∫ x in s, g x ∂μ.withDensity (fun x => f x) = ∫ x in s, f x • g x ∂μ := by
-  rw [restrict_withDensity hs, integral_withDensity_eq_integral_smul₀ hf]
+    (hf : AEMeasurable f (μ.restrict s)) (g : X → E) (hs : MeasurableSet s)
+    (hg : BochnerIntegralExists g ((μ.withDensity (fun x ↦ f x)).restrict s) := by
+      bochner_integral_exists) :
+    (∫ x in s, g x ∂μ.withDensity (fun x ↦ f x)) = integral (μ.restrict s) (fun x ↦ f x • g x)
+      ((bochnerIntegralExists_withDensity_iff hf).mp
+        (by rwa [← restrict_withDensity hs])) := by
+  apply (integral_eq_iff_hasBochnerIntegral hg).mpr
+  rw [restrict_withDensity hs, hasBochnerIntegral_withDensity_iff hf]
+  exact hasBochnerIntegral_integral _
 
 theorem setIntegral_withDensity_eq_setIntegral_toReal_smul₀ {f : X → ℝ≥0∞} {s : Set X}
-    (hf : AEMeasurable f (μ.restrict s)) (hf_top : ∀ᵐ x ∂μ.restrict s, f x < ∞) (g : X → E)
-    (hs : MeasurableSet s) :
-    ∫ x in s, g x ∂μ.withDensity (fun x => f x) = ∫ x in s, (f x).toReal • g x ∂μ := by
-  rw [restrict_withDensity hs, integral_withDensity_eq_integral_toReal_smul₀ hf hf_top]
+    (hf : AEMeasurable f (μ.restrict s))
+    (hf_top : ∀ᵐ x ∂μ.restrict s, f x < ∞) (g : X → E) (hs : MeasurableSet s)
+    (hg : BochnerIntegralExists g ((μ.withDensity f).restrict s) := by
+      bochner_integral_exists) :
+    (∫ x in s, g x ∂μ.withDensity f) = integral (μ.restrict s) (fun x ↦ (f x).toReal • g x)
+      ((bochnerIntegralExists_withDensity_toReal_iff hf hf_top).mp
+        (by rwa [← restrict_withDensity hs])) := by
+  apply (integral_eq_iff_hasBochnerIntegral hg).mpr
+  rw [restrict_withDensity hs, hasBochnerIntegral_withDensity_toReal_iff hf hf_top]
+  exact hasBochnerIntegral_integral _
 
-theorem setIntegral_withDensity_eq_setIntegral_smul {f : X → ℝ≥0} (f_meas : Measurable f)
-    (g : X → E) {s : Set X} (hs : MeasurableSet s) :
-    ∫ x in s, g x ∂μ.withDensity (fun x => f x) = ∫ x in s, f x • g x ∂μ :=
-  setIntegral_withDensity_eq_setIntegral_smul₀ f_meas.aemeasurable _ hs
+theorem setIntegral_withDensity_eq_setIntegral_smul {f : X → ℝ≥0} (hf : Measurable f)
+    (g : X → E) {s : Set X} (hs : MeasurableSet s)
+    (hg : BochnerIntegralExists g ((μ.withDensity (fun x ↦ f x)).restrict s) := by
+      bochner_integral_exists) :
+    (∫ x in s, g x ∂μ.withDensity (fun x ↦ f x)) = integral (μ.restrict s) (fun x ↦ f x • g x)
+      ((bochnerIntegralExists_withDensity_iff hf.aemeasurable).mp
+        (by rwa [← restrict_withDensity hs])) :=
+  setIntegral_withDensity_eq_setIntegral_smul₀ hf.aemeasurable g hs hg
 
 theorem setIntegral_withDensity_eq_setIntegral_toReal_smul {f : X → ℝ≥0∞} {s : Set X}
-    (hf : Measurable f) (hf_top : ∀ᵐ x ∂μ.restrict s, f x < ∞) (g : X → E) (hs : MeasurableSet s) :
-    ∫ x in s, g x ∂μ.withDensity (fun x => f x) = ∫ x in s, (f x).toReal • g x ∂μ :=
-  setIntegral_withDensity_eq_setIntegral_toReal_smul₀ hf.aemeasurable hf_top g hs
+    (hf : Measurable f)
+    (hf_top : ∀ᵐ x ∂μ.restrict s, f x < ∞) (g : X → E) (hs : MeasurableSet s)
+    (hg : BochnerIntegralExists g ((μ.withDensity f).restrict s) := by
+      bochner_integral_exists) :
+    (∫ x in s, g x ∂μ.withDensity f) = integral (μ.restrict s) (fun x ↦ (f x).toReal • g x)
+      ((bochnerIntegralExists_withDensity_toReal_iff hf.aemeasurable hf_top).mp
+        (by rwa [← restrict_withDensity hs])) :=
+  setIntegral_withDensity_eq_setIntegral_toReal_smul₀ hf.aemeasurable hf_top g hs hg
 
 theorem setIntegral_withDensity_eq_setIntegral_smul₀' [SFinite μ] {f : X → ℝ≥0} (s : Set X)
-    (hf : AEMeasurable f (μ.restrict s)) (g : X → E) :
-    ∫ x in s, g x ∂μ.withDensity (fun x => f x) = ∫ x in s, f x • g x ∂μ := by
-  rw [restrict_withDensity' s, integral_withDensity_eq_integral_smul₀ hf]
+    (hf : AEMeasurable f (μ.restrict s)) (g : X → E)
+    (hg : BochnerIntegralExists g ((μ.withDensity (fun x ↦ f x)).restrict s) := by
+      bochner_integral_exists) :
+    (∫ x in s, g x ∂μ.withDensity (fun x ↦ f x)) = integral (μ.restrict s) (fun x ↦ f x • g x)
+      ((bochnerIntegralExists_withDensity_iff hf).mp
+        (by rwa [← restrict_withDensity' s])) := by
+  apply (integral_eq_iff_hasBochnerIntegral hg).mpr
+  rw [restrict_withDensity' s, hasBochnerIntegral_withDensity_iff hf]
+  exact hasBochnerIntegral_integral _
 
 theorem setIntegral_withDensity_eq_setIntegral_toReal_smul₀' [SFinite μ] {f : X → ℝ≥0∞} (s : Set X)
-    (hf : AEMeasurable f (μ.restrict s)) (hf_top : ∀ᵐ x ∂μ.restrict s, f x < ∞) (g : X → E) :
-    ∫ x in s, g x ∂μ.withDensity f = ∫ x in s, (f x).toReal • g x ∂μ := by
-  rw [restrict_withDensity' s, integral_withDensity_eq_integral_toReal_smul₀ hf hf_top]
+    (hf : AEMeasurable f (μ.restrict s))
+    (hf_top : ∀ᵐ x ∂μ.restrict s, f x < ∞) (g : X → E)
+    (hg : BochnerIntegralExists g ((μ.withDensity f).restrict s) := by
+      bochner_integral_exists) :
+    (∫ x in s, g x ∂μ.withDensity f) = integral (μ.restrict s) (fun x ↦ (f x).toReal • g x)
+      ((bochnerIntegralExists_withDensity_toReal_iff hf hf_top).mp
+        (by rwa [← restrict_withDensity' s])) := by
+  apply (integral_eq_iff_hasBochnerIntegral hg).mpr
+  rw [restrict_withDensity' s, hasBochnerIntegral_withDensity_toReal_iff hf hf_top]
+  exact hasBochnerIntegral_integral _
 
 theorem setIntegral_withDensity_eq_setIntegral_toReal_smul' [SFinite μ] {f : X → ℝ≥0∞} (s : Set X)
-    (hf : Measurable f) (hf_top : ∀ᵐ x ∂μ.restrict s, f x < ∞) (g : X → E) :
-    ∫ x in s, g x ∂μ.withDensity f = ∫ x in s, (f x).toReal • g x ∂μ :=
-  setIntegral_withDensity_eq_setIntegral_toReal_smul₀' s hf.aemeasurable hf_top g
+    (hf : Measurable f)
+    (hf_top : ∀ᵐ x ∂μ.restrict s, f x < ∞) (g : X → E)
+    (hg : BochnerIntegralExists g ((μ.withDensity f).restrict s) := by
+      bochner_integral_exists) :
+    (∫ x in s, g x ∂μ.withDensity f) = integral (μ.restrict s) (fun x ↦ (f x).toReal • g x)
+      ((bochnerIntegralExists_withDensity_toReal_iff hf.aemeasurable hf_top).mp
+        (by rwa [← restrict_withDensity' s])) :=
+  setIntegral_withDensity_eq_setIntegral_toReal_smul₀' s hf.aemeasurable hf_top g hg
+
+end WithDensity

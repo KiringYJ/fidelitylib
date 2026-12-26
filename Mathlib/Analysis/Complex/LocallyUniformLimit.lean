@@ -37,19 +37,37 @@ namespace Complex
 
 section Cderiv
 
+/-- The normalized Cauchy integral with squared kernel has value `v` in the target. -/
+def HasCderiv (r : ℝ) (f : ℂ → E) (z : ℂ) (v : E) (hr : IsUnit r) : Prop :=
+  HasCircleIntegralOn (fun w : sphere z |r| ↦ Checked.inv ((w.val - z) ^ 2)
+    ((isUnit_sub_center_of_mem_sphere hr w).pow 2) • f w.val) ((2 * π * I : ℂ) • v) z r
+
+theorem HasCderiv.unique {u v : E} {hr : IsUnit r} (hu : HasCderiv r f z u hr)
+    (hv : HasCderiv r f z v hr) : u = v :=
+  smul_right_injective E (by simp : (2 * π * I : ℂ) ≠ 0) (HasCircleIntegralOn.unique hu hv)
+
 /-- A circle integral which coincides with `deriv f z` whenever one can apply the Cauchy formula for
 the derivative. It is useful in the proof that locally uniform limits of holomorphic functions are
 holomorphic, because it depends continuously on `f` for the uniform topology. -/
-noncomputable def cderiv (r : ℝ) (f : ℂ → E) (z : ℂ) {hr : IsUnit r} : E :=
-  (2 * π * I : ℂ)⁻¹ • circleIntegralOn (fun w : sphere z |r| ↦ Checked.inv ((w.val - z) ^ 2)
-    ((isUnit_sub_center_of_mem_sphere hr w).pow 2) • f w.val) z r
+noncomputable def cderiv (r : ℝ) (f : ℂ → E) (z : ℂ) {hr : IsUnit r}
+    (h : ∃ v, HasCderiv r f z v hr) : E :=
+  h.choose
+
+theorem HasCderiv.cderiv_eq {v : E} {hr : IsUnit r} (h : HasCderiv r f z v hr) :
+    cderiv r f z (hr := hr) ⟨v, h⟩ = v :=
+  (show ∃ v, HasCderiv r f z v hr from ⟨v, h⟩).choose_spec.unique h
+
+theorem hasCderiv_deriv [CompleteSpace E] (hU : IsOpen U) (hf : DifferentiableOn ℂ f U)
+    (hr : 0 < r) (hzr : closedBall z r ⊆ U) : HasCderiv r f z (deriv f z) hr.ne'.isUnit :=
+  hasCircleIntegralOn_sub_sq_inv_smul_of_differentiable hU hzr hf (mem_ball_self hr)
 
 theorem cderiv_eq_deriv [CompleteSpace E] (hU : IsOpen U) (hf : DifferentiableOn ℂ f U) (hr : 0 < r)
-    (hzr : closedBall z r ⊆ U) : cderiv r f z (hr := hr.ne'.isUnit) = deriv f z :=
-  two_pi_I_inv_smul_circleIntegral_sub_sq_inv_smul_of_differentiable hU hzr hf (mem_ball_self hr)
+    (hzr : closedBall z r ⊆ U) :
+    cderiv r f z (hr := hr.ne'.isUnit) ⟨_, hasCderiv_deriv hU hf hr hzr⟩ = deriv f z :=
+  (hasCderiv_deriv hU hf hr hzr).cderiv_eq
 
-theorem norm_cderiv_le (hr : 0 < r) (hf : ∀ w ∈ sphere z r, ‖f w‖ ≤ M) :
-    ‖cderiv r f z (hr := hr.ne'.isUnit)‖ ≤ M / r := by
+theorem norm_cderiv_le (hr : 0 < r) (hf : ∀ w ∈ sphere z r, ‖f w‖ ≤ M)
+    {v : E} (hv : HasCderiv r f z v hr.ne'.isUnit) : ‖v‖ ≤ M / r := by
   have hM : 0 ≤ M := by
     obtain ⟨w, hw⟩ : (sphere z r).Nonempty := NormedSpace.sphere_nonempty.mpr hr.le
     exact (norm_nonneg _).trans (hf w hw)
@@ -63,16 +81,26 @@ theorem norm_cderiv_le (hr : 0 < r) (hf : ∀ w ∈ sphere z r, ‖f w‖ ≤ M)
     simp only [norm_smul, deriv_circleMap, norm_mul, norm_circleMap_zero, abs_of_pos hr, norm_I,
       mul_one, k, norm_inv, norm_pow, hnorm, inv_mul_eq_div₀]
     exact mul_le_mul_of_nonneg_left (div_le_div₀ hM (hf _ hw) (sq_pos_of_pos hr) le_rfl) hr.le
+  rw [HasCderiv, hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' z r)] at hv
   have h2 := intervalIntegral.norm_integral_le_of_norm_le_const (a := 0) (b := 2 * π)
-    (fun θ _ ↦ h1 θ)
-  simp only [cderiv, circleIntegralOn_sphere, norm_smul]
+    (fun θ _ ↦ h1 θ) hv.intervalIntegralExists
+  have he : (2 * π * I : ℂ)⁻¹ •
+      (intervalIntegral (fun θ ↦ deriv (circleMap z r) θ • k θ • f (circleMap z r θ))
+        0 (2 * π) volume hv.intervalIntegralExists) = v := by
+    exact (congrArg ((2 * π * I : ℂ)⁻¹ • ·) hv.intervalIntegral_eq).trans (by rw [inv_smul_smul₀])
+  rw [← he, norm_smul]
   refine (mul_le_mul le_rfl h2 (norm_nonneg _) (norm_nonneg _)).trans (le_of_eq ?_)
   simp [norm_inv, abs_of_pos Real.two_pi_pos, field]
 
-theorem cderiv_sub (hr : 0 < r) (hf : ContinuousOn f (sphere z r))
-    (hg : ContinuousOn g (sphere z r)) :
-    cderiv r (f - g) z (hr := hr.ne'.isUnit) =
-      cderiv r f z (hr := hr.ne'.isUnit) - cderiv r g z (hr := hr.ne'.isUnit) := by
+theorem cderiv_sub {u v : E} {hr : IsUnit r} (hf : HasCderiv r f z u hr)
+    (hg : HasCderiv r g z v hr) : HasCderiv r (f - g) z (u - v) hr := by
+  simp only [HasCderiv, hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' z r)]
+    at hf hg ⊢
+  rw [smul_sub]
+  exact (hf.sub hg).congr_ae (.of_forall fun θ ↦ by simp [smul_sub])
+
+theorem exists_hasCderiv [CompleteSpace E] (hr : 0 < r) (hf : ContinuousOn f (sphere z r)) :
+    ∃ v, HasCderiv r f z v hr.ne'.isUnit := by
   let u (θ : ℝ) : IsUnit (circleMap z r θ - z) :=
     isUnit_sub_center_of_mem_sphere hr.ne'.isUnit ⟨circleMap z r θ, circleMap_mem_sphere' z r θ⟩
   let k (θ : ℝ) := Checked.inv ((circleMap z r θ - z) ^ 2) ((u θ).pow 2)
@@ -86,34 +114,40 @@ theorem cderiv_sub (hr : 0 < r) (hf : ContinuousOn f (sphere z r))
         volume 0 (2 * π) :=
     (hd.continuousOn.smul (hk.continuousOn.smul (hh.comp (continuous_circleMap z r).continuousOn
       fun θ _ ↦ circleMap_mem_sphere z hr.le θ))).intervalIntegrable
-  simp only [cderiv, circleIntegralOn_sphere, ← smul_sub]
-  congr 1
-  simpa only [k, Pi.sub_apply, smul_sub] using intervalIntegral.integral_sub (hint f hf) (hint g hg)
+  obtain ⟨v, hv⟩ := (hint f hf).intervalIntegralExists
+  refine ⟨(2 * π * I : ℂ)⁻¹ • v, ?_⟩
+  rw [HasCderiv, hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' z r),
+    smul_inv_smul₀]
+  exact hv
 
 theorem norm_cderiv_lt (hr : 0 < r) (hfM : ∀ w ∈ sphere z r, ‖f w‖ < M)
-    (hf : ContinuousOn f (sphere z r)) : ‖cderiv r f z (hr := hr.ne'.isUnit)‖ < M / r := by
+    (hf : ContinuousOn f (sphere z r)) {v : E} (hv : HasCderiv r f z v hr.ne'.isUnit) :
+    ‖v‖ < M / r := by
   obtain ⟨L, hL1, hL2⟩ : ∃ L < M, ∀ w ∈ sphere z r, ‖f w‖ ≤ L := by
     have e1 : (sphere z r).Nonempty := NormedSpace.sphere_nonempty.mpr hr.le
     have e2 : ContinuousOn (fun w => ‖f w‖) (sphere z r) := continuous_norm.comp_continuousOn hf
     obtain ⟨x, hx, hx'⟩ := (isCompact_sphere z r).exists_isMaxOn e1 e2
     exact ⟨‖f x‖, hfM x hx, hx'⟩
-  exact (norm_cderiv_le hr hL2).trans_lt ((div_lt_div_iff_of_pos_right hr).mpr hL1)
+  exact (norm_cderiv_le hr hL2 hv).trans_lt ((div_lt_div_iff_of_pos_right hr).mpr hL1)
 
 theorem norm_cderiv_sub_lt (hr : 0 < r) (hfg : ∀ w ∈ sphere z r, ‖f w - g w‖ < M)
-    (hf : ContinuousOn f (sphere z r)) (hg : ContinuousOn g (sphere z r)) :
-    ‖cderiv r f z (hr := hr.ne'.isUnit) - cderiv r g z (hr := hr.ne'.isUnit)‖ < M / r :=
-  cderiv_sub hr hf hg ▸ norm_cderiv_lt hr hfg (hf.sub hg)
+    (hf : ContinuousOn f (sphere z r)) (hg : ContinuousOn g (sphere z r)) {u v : E}
+    (hu : HasCderiv r f z u hr.ne'.isUnit) (hv : HasCderiv r g z v hr.ne'.isUnit) :
+    ‖u - v‖ < M / r :=
+  norm_cderiv_lt hr hfg (hf.sub hg) (cderiv_sub hu hv)
 
 theorem _root_.TendstoUniformlyOn.cderiv (hF : TendstoUniformlyOn F f φ (cthickening δ K))
-    (hδ : 0 < δ) (hFn : ∀ᶠ n in φ, ContinuousOn (F n) (cthickening δ K)) :
-    TendstoUniformlyOn (fun i ↦ cderiv δ (F i) (hr := hδ.ne'.isUnit))
-      (cderiv δ f (hr := hδ.ne'.isUnit)) φ K := by
+    (hδ : 0 < δ) (hFn : ∀ᶠ n in φ, ContinuousOn (F n) (cthickening δ K))
+    {G : ι → ℂ → E} {g : ℂ → E}
+    (hG : ∀ᶠ n in φ, ∀ z ∈ K, HasCderiv δ (F n) z (G n z) hδ.ne'.isUnit)
+    (hg : ∀ z ∈ K, HasCderiv δ f z (g z) hδ.ne'.isUnit) :
+    TendstoUniformlyOn G g φ K := by
   rcases φ.eq_or_neBot with rfl | hne
   · simp only [TendstoUniformlyOn, eventually_bot, imp_true_iff]
   have e1 : ContinuousOn f (cthickening δ K) := TendstoUniformlyOn.continuousOn hF hFn.frequently
   rw [tendstoUniformlyOn_iff] at hF ⊢
   rintro ε hε
-  filter_upwards [hF (ε * δ) (mul_pos hε hδ), hFn] with n h h' z hz
+  filter_upwards [hF (ε * δ) (mul_pos hε hδ), hFn, hG] with n h h' hn z hz
   simp_rw [dist_eq_norm] at h ⊢
   have e2 : ∀ w ∈ sphere z δ, ‖f w - F n w‖ < ε * δ := fun w hw1 =>
     h w (closedBall_subset_cthickening hz δ (sphere_subset_closedBall hw1))
@@ -121,6 +155,7 @@ theorem _root_.TendstoUniformlyOn.cderiv (hF : TendstoUniformlyOn F f φ (cthick
   have hf : ContinuousOn f (sphere z δ) :=
     e1.mono (sphere_subset_closedBall.trans (closedBall_subset_cthickening hz δ))
   simpa only [mul_div_cancel_right₀] using norm_cderiv_sub_lt hδ e2 hf (h'.mono e3)
+    (hg z hz) (hn z hz)
 
 end Cderiv
 
@@ -130,23 +165,30 @@ section Weierstrass
 
 theorem tendstoUniformlyOn_deriv_of_cthickening_subset (hf : TendstoLocallyUniformlyOn F f φ U)
     (hF : ∀ᶠ n in φ, DifferentiableOn ℂ (F n) U) {δ : ℝ} (hδ : 0 < δ) (hK : IsCompact K)
-    (hU : IsOpen U) (hKU : cthickening δ K ⊆ U) :
-    TendstoUniformlyOn (deriv ∘ F) (cderiv δ f (hr := hδ.ne'.isUnit)) φ K := by
+    (hU : IsOpen U) (hKU : cthickening δ K ⊆ U)
+    {g : ℂ → E} (hg : ∀ z ∈ K, HasCderiv δ f z (g z) hδ.ne'.isUnit) :
+    TendstoUniformlyOn (deriv ∘ F) g φ K := by
   have h1 : ∀ᶠ n in φ, ContinuousOn (F n) (cthickening δ K) := by
     filter_upwards [hF] with n h using h.continuousOn.mono hKU
   have h2 : IsCompact (cthickening δ K) := hK.cthickening
   have h3 : TendstoUniformlyOn F f φ (cthickening δ K) :=
     (tendstoLocallyUniformlyOn_iff_forall_isCompact hU).mp hf (cthickening δ K) hKU h2
-  apply (h3.cderiv hδ h1).congr
+  refine h3.cderiv hδ h1 ?_ hg
   filter_upwards [hF] with n h z hz
-  exact cderiv_eq_deriv hU h hδ ((closedBall_subset_cthickening hz δ).trans hKU)
+  exact hasCderiv_deriv hU h hδ ((closedBall_subset_cthickening hz δ).trans hKU)
 
-theorem exists_cthickening_tendstoUniformlyOn (hf : TendstoLocallyUniformlyOn F f φ U)
+theorem exists_cthickening_tendstoUniformlyOn [φ.NeBot]
+    (hf : TendstoLocallyUniformlyOn F f φ U)
     (hF : ∀ᶠ n in φ, DifferentiableOn ℂ (F n) U) (hK : IsCompact K) (hU : IsOpen U) (hKU : K ⊆ U) :
-    ∃ δ, ∃ hδ : 0 < δ, cthickening δ K ⊆ U ∧
-      TendstoUniformlyOn (deriv ∘ F) (cderiv δ f (hr := hδ.ne'.isUnit)) φ K := by
+    ∃ δ, ∃ hδ : 0 < δ, cthickening δ K ⊆ U ∧ ∃ g : ℂ → E,
+      (∀ z ∈ K, HasCderiv δ f z (g z) hδ.ne'.isUnit) ∧ TendstoUniformlyOn (deriv ∘ F) g φ K := by
   obtain ⟨δ, hδ, hKδ⟩ := hK.exists_cthickening_subset_open hU hKU
-  exact ⟨δ, hδ, hKδ, tendstoUniformlyOn_deriv_of_cthickening_subset hf hF hδ hK hU hKδ⟩
+  have hfc : ContinuousOn f U := hf.continuousOn (hF.frequently.mono fun n hn ↦ hn.continuousOn)
+  have hi : ∀ z ∈ K, ∃ v, HasCderiv δ f z v hδ.ne'.isUnit := fun z hz ↦
+    exists_hasCderiv hδ (hfc.mono <|
+      sphere_subset_closedBall.trans ((closedBall_subset_cthickening hz δ).trans hKδ))
+  choose! g hg using hi
+  exact ⟨δ, hδ, hKδ, g, hg, tendstoUniformlyOn_deriv_of_cthickening_subset hf hF hδ hK hU hKδ hg⟩
 
 /-- A locally uniform limit of holomorphic functions on an open domain of the complex plane is
 holomorphic (the derivatives converge locally uniformly to that of the limit, which is proved
@@ -156,15 +198,14 @@ theorem _root_.TendstoLocallyUniformlyOn.differentiableOn [φ.NeBot]
     (hU : IsOpen U) : DifferentiableOn ℂ f U := by
   rintro x hx
   obtain ⟨K, ⟨hKx, hK⟩, hKU⟩ := (compact_basis_nhds x).mem_iff.mp (hU.mem_nhds hx)
-  obtain ⟨δ, hδ, _, h1⟩ := exists_cthickening_tendstoUniformlyOn hf hF hK hU hKU
+  obtain ⟨_, _, _, g, _, h1⟩ := exists_cthickening_tendstoUniformlyOn hf hF hK hU hKU
   have h2 : interior K ⊆ U := interior_subset.trans hKU
   have h3 : ∀ᶠ n in φ, DifferentiableOn ℂ (F n) (interior K) := by
     filter_upwards [hF] with n h using h.mono h2
   have h4 : TendstoLocallyUniformlyOn F f φ (interior K) := hf.mono h2
-  have h5 : TendstoLocallyUniformlyOn (deriv ∘ F) (cderiv δ f (hr := hδ.ne'.isUnit))
-      φ (interior K) :=
+  have h5 : TendstoLocallyUniformlyOn (deriv ∘ F) g φ (interior K) :=
     h1.tendstoLocallyUniformlyOn.mono interior_subset
-  have h6 : ∀ x ∈ interior K, HasDerivAt f (cderiv δ f x (hr := hδ.ne'.isUnit)) x := fun x h =>
+  have h6 : ∀ x ∈ interior K, HasDerivAt f (g x) x := fun x h =>
     hasDerivAt_of_tendsto_locally_uniformly_on' isOpen_interior h5 h3 (fun _ => h4.tendsto_at) h
   have h7 : DifferentiableOn ℂ f (interior K) := fun x hx =>
     (h6 x hx).differentiableAt.differentiableWithinAt
@@ -177,8 +218,9 @@ theorem _root_.TendstoLocallyUniformlyOn.deriv (hf : TendstoLocallyUniformlyOn F
   rcases φ.eq_or_neBot with rfl | hne
   · simp only [TendstoUniformlyOn, eventually_bot, imp_true_iff]
   rintro K hKU hK
-  obtain ⟨δ, hδ, hK4, h⟩ := exists_cthickening_tendstoUniformlyOn hf hF hK hU hKU
-  refine h.congr_right fun z hz => cderiv_eq_deriv hU (hf.differentiableOn hF hU) hδ ?_
+  obtain ⟨δ, hδ, hK4, g, hg, h⟩ := exists_cthickening_tendstoUniformlyOn hf hF hK hU hKU
+  refine h.congr_right fun z hz ↦ (hg z hz).unique
+    (hasCderiv_deriv hU (hf.differentiableOn hF hU) hδ ?_)
   exact (closedBall_subset_cthickening hz δ).trans hK4
 
 end Weierstrass

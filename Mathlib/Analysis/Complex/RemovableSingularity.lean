@@ -144,41 +144,30 @@ theorem tendsto_limUnder_of_differentiable_on_punctured_nhds_of_bounded_under {f
   exact ⟨C, eventually_map.2 (tendsto_comap.eventually (eventually_map.1 hC))⟩
 
 /-- The Cauchy formula for the derivative of a holomorphic function. -/
-theorem two_pi_I_inv_smul_circleIntegral_sub_sq_inv_smul_of_differentiable {U : Set ℂ}
+theorem hasCircleIntegralOn_sub_sq_inv_smul_of_differentiable {U : Set ℂ}
     (hU : IsOpen U) {c w₀ : ℂ} {R : ℝ} {f : ℂ → E} (hc : closedBall c R ⊆ U)
     (hf : DifferentiableOn ℂ f U) (hw₀ : w₀ ∈ ball c R) :
-    (2 * π * I : ℂ)⁻¹ • circleIntegralOn (fun z : sphere c |R| ↦ Checked.inv ((z.val - w₀) ^ 2)
-      ((isUnit_sub_of_mem_sphere_of_mem_ball hw₀ z).pow 2) • f z.val) c R = deriv f w₀ := by
+    HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.inv ((z.val - w₀) ^ 2)
+      ((isUnit_sub_of_mem_sphere_of_mem_ball hw₀ z).pow 2) • f z.val)
+      ((2 * π * I : ℂ) • deriv f w₀) c R := by
   -- We apply the removable singularity theorem and the Cauchy formula to `dslope f w₀`
   have hf' : DifferentiableOn ℂ (dslope f w₀) U :=
     (differentiableOn_dslope (hU.mem_nhds ((ball_subset_closedBall.trans hc) hw₀))).mpr hf
-  have h0 := (hf'.diffContOnCl_ball hc).two_pi_i_inv_smul_circleIntegral_sub_inv_smul hw₀
-  rw [← dslope_same, ← h0]
-  congr 1
-  simp only [circleIntegralOn_sphere]
+  have h0 := (hf'.diffContOnCl_ball hc).circleIntegral_sub_inv_smul hw₀
+  rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)] at h0 ⊢
   let u (θ : ℝ) : IsUnit (circleMap c R θ - w₀) :=
     isUnit_sub_of_mem_sphere_of_mem_ball hw₀ ⟨circleMap c R θ, circleMap_mem_sphere' c R θ⟩
   let k (θ : ℝ) : ℂ := Checked.inv ((circleMap c R θ - w₀) ^ 2) ((u θ).pow 2)
-  have hD : Continuous (deriv (circleMap c R)) := by
-    rw [funext (deriv_circleMap c R)]
-    fun_prop
-  have hk : Continuous k :=
-    (((continuous_circleMap c R).sub continuous_const).pow 2).fun_inv₀
-  have hcf : ContinuousOn (fun θ : ℝ ↦ f (circleMap c R θ)) [[0, 2 * π]] :=
-    hf.continuousOn.comp (continuous_circleMap c R).continuousOn fun θ _ ↦
-      hc (sphere_subset_closedBall (circleMap_mem_sphere c (pos_of_mem_ball hw₀).le θ))
-  have hInt : IntervalIntegrable
-      (fun θ : ℝ ↦ deriv (circleMap c R) θ • k θ • f (circleMap c R θ)) volume 0 (2 * π) :=
-    (hD.continuousOn.smul (hk.continuousOn.smul hcf)).intervalIntegrable
-  have hInt' : IntervalIntegrable
-      (fun θ : ℝ ↦ deriv (circleMap c R) θ • k θ • f w₀) volume 0 (2 * π) :=
-    (hD.smul (hk.smul continuous_const)).intervalIntegrable _ _
   have hne (θ : ℝ) : circleMap c R θ ≠ w₀ := sub_ne_zero.mp (u θ).ne_zero
-  have hzero : (∫ θ in 0..2 * π, deriv (circleMap c R) θ • k θ) = 0 := by
-    have hz := circleIntegral.integral_sub_zpow_of_ne (by decide : (-2 : ℤ) ≠ -1) c w₀ R
+  have hzero : HasIntervalIntegral (fun θ ↦ deriv (circleMap c R) θ • k θ) 0
+      volume 0 (2 * π) := by
+    have hz := circleIntegral.hasCircleIntegralOn_sub_zpow_of_ne (by decide : (-2 : ℤ) ≠ -1)
+      c w₀ R (.inr (.inr (by
+        rw [abs_of_pos (pos_of_mem_ball hw₀)]
+        exact fun h ↦ (mem_sphere.mp h).not_lt hw₀)))
     have hmap (θ : ℝ) : circleMap c R θ ∈ {z : ℂ | (-2 : ℤ) < 0 → z ≠ w₀} :=
       fun _ ↦ hne θ
-    rw [circleIntegralOn_eq_intervalIntegral _ hmap] at hz
+    rw [hasCircleIntegralOn_iff_intervalIntegral _ hmap] at hz
     have hk_eq (θ : ℝ) :
         Checked.zpow (circleMap c R θ - w₀) (-2) (fun _ ↦ u θ) = k θ := by
       simpa only [k, zpow_ofNat₀] using zpow_neg₀ (u θ).ne_zero (2 : ℤ)
@@ -188,8 +177,15 @@ theorem two_pi_I_inv_smul_circleIntegral_sub_sq_inv_smul_of_differentiable {U : 
         k θ • f (circleMap c R θ) - k θ • f w₀ := by
     rw [dslope_of_ne f (hne θ)]
     simp only [slope, vsub_eq_sub, k, sq, mul_inv_rev₀, smul_smul, smul_sub]
-  change (∫ θ in 0..2 * π, deriv (circleMap c R) θ • k θ • f (circleMap c R θ)) = _
-  simp only [heq, smul_sub, intervalIntegral.integral_sub hInt hInt']
-  simp only [← smul_assoc, intervalIntegral.integral_smul_const, hzero, zero_smul, sub_zero]
+  let T : ℂ →L[ℂ] E := ContinuousLinearMap.toSpanSingleton ℂ (f w₀)
+  have hcst := hzero.continuousLinearMap (T.restrictScalars ℝ)
+  convert! h0.add hcst using 1
+  · funext θ
+    change deriv (circleMap c R) θ • k θ • f (circleMap c R θ) =
+      deriv (circleMap c R) θ •
+        Checked.inv (circleMap c R θ - w₀) (u θ) • dslope f w₀ (circleMap c R θ) +
+      (deriv (circleMap c R) θ • k θ) • f w₀
+    rw [heq, smul_sub, smul_assoc, sub_add_cancel]
+  · rw [map_zero, add_zero, dslope_same]
 
 end Complex

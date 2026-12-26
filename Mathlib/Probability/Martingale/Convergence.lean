@@ -319,9 +319,11 @@ theorem Martingale.isCondExp_of_tendsto_eLpNorm (hf : Martingale f ℱ μ)
   integrableOn _ _ _ := (hf.integrable n).integrableOn
   completedIntegral_eq s hs hgs := by
     apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
-    have ht : Tendsto (fun m ↦ ∫ ω in s, f m ω ∂μ) atTop (𝓝 (∫ ω in s, g ω ∂μ)) :=
-      tendsto_integral_of_L1' g hgs.aestronglyMeasurable
-        (.of_forall fun m ↦ (hf.integrable m).restrict)
+    have ht : Tendsto (fun m ↦ integral (μ.restrict s) (f m)
+        (hf.integrable m).restrict.bochnerIntegralExists) atTop
+        (𝓝 (integral (μ.restrict s) g hgs.bochnerIntegralExists)) :=
+      tendsto_integral_of_L1' hgs.bochnerIntegralExists
+        (fun m ↦ (hf.integrable m).restrict.bochnerIntegralExists)
         (tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hgtends (fun _ ↦ zero_le)
           fun _ ↦ eLpNorm_mono_measure _ Measure.restrict_le_self)
     exact tendsto_nhds_unique
@@ -375,27 +377,32 @@ theorem Integrable.tendsto_ae_condExp (hg : Integrable g μ)
     (memLp_limitProcess_of_eLpNorm_bdd hunif.1 hR).integrable le_rfl
   -- the limit process has the integrals of `g` over the sets of every `ℱ n`
   have hint (n : ℕ) (s : Set Ω) (hs : s ∈ ℱ n) :
-      ∫ ω in s, g ω ∂μ = ∫ ω in s, ℱ.limitProcess G' μ ω ∂μ := by
-    rw [← (hG' n).setIntegral_eq s hs hg.integrableOn,
-      (hmart.isCondExp_limitProcess hunif n).setIntegral_eq s hs hlimint.integrableOn]
+      HasBochnerIntegral (g - ℱ.limitProcess G' μ) 0 (μ.restrict s) := by
+    have he := (hasBochnerIntegral_integral (μ := μ.restrict s)
+      hg.restrict.bochnerIntegralExists).sub
+        (hasBochnerIntegral_integral hlimint.restrict.bochnerIntegralExists)
+    rwa [← (hG' n).setIntegral_eq s hs hg.integrableOn,
+      (hmart.isCondExp_limitProcess hunif n).setIntegral_eq s hs hlimint.integrableOn,
+      sub_self] at he
   -- hence over the sets of `⨆ n, ℱ n`, by Dynkin's π-λ theorem
   have hpi : IsPiSystem (⋃ n, ((ℱ n : SigmaAlgebra Ω) : Set (Set Ω))) :=
     isPiSystem_iUnion_of_monotone _ (fun n ↦ (ℱ n).isPiSystem) fun _ _ ↦ ℱ.mono
   have hsup (s : Set Ω) (hs : s ∈ ⨆ n, ℱ n) :
-      ∫ ω in s, g ω ∂μ = ∫ ω in s, ℱ.limitProcess G' μ ω ∂μ := by
+      HasBochnerIntegral (g - ℱ.limitProcess G' μ) 0 (μ.restrict s) := by
     induction s, hs
       using SigmaAlgebra.induction_on_inter (SigmaAlgebra.iSup_eq_generateFrom ℱ) hpi with
-    | empty => simp only [Measure.restrict_empty, integral_zero_measure]
+    | empty => exact HasBochnerIntegral.empty
     | basic s hs =>
       obtain ⟨n, hn⟩ := Set.mem_iUnion.mp hs
       exact hint n s hn
     | compl t ht ih =>
-      rw [setIntegral_compl (hle ht) hg, setIntegral_compl (hle ht) hlimint, ih]
-      congr 1
-      simpa only [setIntegral_univ] using hint 0 _ (ℱ 0).univ_mem
+      have hu := HasBochnerIntegral.univ_iff.mp (hint 0 _ (ℱ 0).univ_mem)
+      simpa only [sub_zero] using hu.compl₀ (MeasurableSet.nullMeasurableSet (hle ht)) ih
     | iUnion t ht_disj ht ih =>
-      exact (hasSum_integral_iUnion (fun n ↦ hle (ht n)) ht_disj hg.integrableOn).unique
-        ((hasSum_integral_iUnion (fun n ↦ hle (ht n)) ht_disj hlimint.integrableOn).congr_fun ih)
+      exact (hasBochnerIntegral_iUnion_iff (z := fun _ ↦ 0)
+        (fun n ↦ MeasurableSet.nullMeasurableSet (hle (ht n)))
+        (ht_disj.mono fun _ _ h ↦ h.aedisjoint) (hg.sub hlimint).integrableOn ih).mpr
+          hasSum_zero
   -- so the limit process is `g` almost everywhere
   have heq : g =ᵐ[μ] ℱ.limitProcess G' μ :=
     ae_eq_of_forall_setIntegral_eq_of_sigmaFinite' hle (fun _ _ _ ↦ hg.integrableOn)

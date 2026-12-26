@@ -10,51 +10,43 @@ public import Mathlib.Analysis.Calculus.Deriv.ZPow
 public import Mathlib.Analysis.SpecialFunctions.Complex.CircleMap
 public import Mathlib.Analysis.SpecialFunctions.NonIntegrable
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
+public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+public import Mathlib.MeasureTheory.Integral.DominatedConvergence
+public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
+public import Mathlib.MeasureTheory.Integral.Bochner.EvaluateMeasure
+public import Mathlib.MeasureTheory.Integral.Bochner.Real
+public import Mathlib.MeasureTheory.Integral.Bochner.Continuity
 
 /-!
 # Integral over a circle in `ℂ`
 
 In this file we define `∮ z in C(c, R), f z` to be the integral $\oint_{|z-c|=|R|} f(z)\,dz$ and
-prove some properties of this integral. We give definition and prove most lemmas for a function
-`f : ℂ → E`, where `E` is a complex Banach space. For this reason,
-some lemmas use, e.g., `(z - c)⁻¹ • f z` instead of `f z / (z - c)`.
+prove its basic properties in a complex normed space. Evaluation requires the integral of
+the derivative-weighted angular function to exist in that target. Completeness suffices to
+derive this from circle integrability.
 
 ## Main definitions
 
-* `CircleIntegrable f c R`: a function `f : ℂ → E` is integrable on the circle with center `c` and
-  radius `R` if `f ∘ circleMap c R` is integrable on `[0, 2π]`;
-
-* `circleIntegral f c R`: the integral $\oint_{|z-c|=|R|} f(z)\,dz$, defined as
-  $\int_{0}^{2π}(c + Re^{θ i})' f(c+Re^{θ i})\,dθ$;
-
-* `cauchyPowerSeries f c R`: the power series that is equal to
-  $\sum_{n=0}^{\infty} \oint_{|z-c|=R} \left(\frac{w-c}{z - c}\right)^n \frac{1}{z-c}f(z)\,dz$ at
-  `w - c`. The coefficients of this power series depend only on `f ∘ circleMap c R`, and the power
-  series converges to `f w` if `f` is differentiable on the closed ball `Metric.closedBall c R`
-  and `w` belongs to the corresponding open ball.
+* `CircleIntegrable f c R` means that `f ∘ circleMap c R` is integrable on `[0, 2π]`.
+* `HasCircleIntegral f v c R` specifies the path integral in the original target.
+  The checked value `circleIntegral f c R` requires `CircleIntegralExists f c R`.
+* `circleIntegralOn` uses exactly the angles where the integrand is defined.
+* The coefficient of degree $n$ in `cauchyPowerSeries f c R` is
+  $\frac{1}{2πi}\oint_{|z-c|=|R|}(z-c)^{-n-1} f(z)\,dz$.
+  Its domain requires all these coefficients to belong to the target.
 
 ## Main statements
 
-* `hasFPowerSeriesOn_cauchy_integral`: for any circle integrable function `f`, the power series
-  `cauchyPowerSeries f c R`, `R > 0`, converges to the Cauchy integral
-  `(2 * π * I : ℂ)⁻¹ • ∮ z in C(c, R), (z - w)⁻¹ • f z` on the open disc `Metric.ball c R`;
-
-* `circleIntegral.integral_sub_zpow_of_undef`, `circleIntegral.integral_sub_zpow_of_ne`, and
-  `circleIntegral.integral_sub_inv_of_mem_ball`: formulas for `∮ z in C(c, R), (z - w) ^ n`,
-  `n : ℤ`. These lemmas cover the following cases:
-
-  - `circleIntegral.integral_sub_zpow_of_undef`, `n < 0` and `|w - c| = |R|`: in this case the
-    function is not integrable, so the integral is equal to its default value (zero);
-
-  - `circleIntegral.integral_sub_zpow_of_ne`, `n ≠ -1`: in the cases not covered by the previous
-    lemma, we have `(z - w) ^ n = ((z - w) ^ (n + 1) / (n + 1))'`, thus the integral equals zero;
-
-  - `circleIntegral.integral_sub_inv_of_mem_ball`, `n = -1`, `|w - c| < R`: in this case the
-    integral is equal to `2πi`.
-
-  The case `n = -1`, `|w -c| > R` is not covered by these lemmas. While it is possible to construct
-  an explicit primitive, it is easier to apply Cauchy theorem, so we postpone the proof till we have
-  this theorem (see https://github.com/leanprover-community/mathlib4/pull/10000).
+* `circleIntegralOnExists_cauchyIntegralKernel_iff` identifies target-valued existence of
+  the Cauchy integral at a point of the disc with summability there, given the coefficients.
+* `hasFPowerSeriesOn_cauchy_integral` gives the power series on the disc when all these values
+  exist. Circle integrability suffices for both conditions when the target is complete.
+* `circleIntegral.not_circleIntegralOnExists_sub_zpow` rules out a pole on a nonzero circle.
+  The radius-zero path always integrates to zero.
+* `circleIntegral.integral_sub_zpow_of_ne` computes the integral of $(z-w)^n$ as zero when
+  $n ≠ -1$ and the integral exists.
+* `circleIntegral.integral_sub_inv_of_mem_ball` computes the integral of $(z-w)^{-1}$ as
+  $2πi$ for $|w-c| < R$.
 
 ## Notation
 
@@ -179,21 +171,31 @@ def CircleIntegrable (f : ℂ → E) (c : ℂ) (R : ℝ) : Prop :=
 def circleAngles (s : Set ℂ) (c : ℂ) (R : ℝ) : Set ℝ :=
   Icc 0 (2 * π) ∩ circleMap c R ⁻¹' s
 
-/-- Integrability of a function on the part of a circle in its domain. -/
+/-- Integrability on the part of a circle in the integrand's domain. The angular
+domain itself must be null-measurable for its subtype measure to give the trace. -/
 def CircleIntegrableOn {s : Set ℂ} (f : s → E) (c : ℂ) (R : ℝ) : Prop :=
-  Integrable (fun θ : circleAngles s c R ↦ f ⟨circleMap c R θ.val, θ.2.2⟩)
-    (volume.comap Subtype.val)
+  NullMeasurableSet (circleAngles s c R) volume ∧
+    Integrable (fun θ : circleAngles s c R ↦ f ⟨circleMap c R θ.val, θ.2.2⟩)
+      (volume.comap Subtype.val)
 
 theorem measurableSet_circleAngles {s : Set ℂ} (hs : MeasurableSet s) (c : ℂ) (R : ℝ) :
     MeasurableSet (circleAngles s c R) :=
   measurableSet_Icc.inter (hs.preimage (measurable_circleMap c R))
 
-theorem circleIntegrableOn_iff_integrableOn {s : Set ℂ} (hs : MeasurableSet s)
-    (f : ℂ → E) (c : ℂ) (R : ℝ) :
+theorem measurableSet_circleAngles_zero_radius (s : Set ℂ) (c : ℂ) :
+    MeasurableSet (circleAngles s c 0) := by
+  by_cases hc : c ∈ s
+  · rw [show circleAngles s c 0 = Icc 0 (2 * π) by ext θ; simp [circleAngles, hc] ]
+    exact measurableSet_Icc
+  · rw [show circleAngles s c 0 = ∅ by ext θ; simp [circleAngles, hc] ]
+    exact MeasurableSet.empty
+
+theorem circleIntegrableOn_iff_integrableOn {s : Set ℂ} (f : ℂ → E) (c : ℂ) (R : ℝ) :
     CircleIntegrableOn (fun z : s ↦ f z.val) c R ↔
+      NullMeasurableSet (circleAngles s c R) volume ∧
       IntegrableOn (fun θ ↦ f (circleMap c R θ)) (circleAngles s c R) :=
-  (integrableOn_iff_comap_subtypeVal (μ := volume) (f := fun θ : ℝ ↦ f (circleMap c R θ))
-    (measurableSet_circleAngles hs c R)).symm
+  and_congr_right fun hs ↦
+    (integrableOn_iff_comap_subtypeVal₀ (f := fun θ ↦ f (circleMap c R θ)) hs).symm
 
 theorem circleIntegrable_def (f : ℂ → E) (c : ℂ) (R : ℝ) : CircleIntegrable f c R ↔
     IntervalIntegrable (fun θ : ℝ ↦ f (circleMap c R θ)) volume 0 (2 * π) := Iff.rfl
@@ -412,7 +414,8 @@ theorem circleIntegrable_sub_zpow_iff {c w : ℂ} {R : ℝ} {n : ℤ} :
   change CircleIntegrableOn g c R ↔ _
   have hiff : CircleIntegrableOn g c R ↔
       IntegrableOn (G ∘ circleMap c R) (circleAngles S c R) := by
-    rw [integrableOn_iff_comap_subtypeVal hparam]
+    rw [CircleIntegrableOn, and_iff_right hparam.nullMeasurableSet,
+      integrableOn_iff_comap_subtypeVal hparam]
     exact integrable_congr (Eventually.of_forall fun θ ↦
       (hG ⟨circleMap c R θ.val, θ.2.2⟩).symm)
   rw [hiff]
@@ -483,7 +486,6 @@ theorem circleIntegrable_sub_inv_iff {c w : ℂ} {R : ℝ} :
         R = 0 ∨ w ∉ sphere c |R| := by
   let S : Set ℂ := {z | (-1 : ℤ) < 0 → z ≠ w}
   have hset : S = {w}ᶜ := by ext z; simp [S]
-  have hmeas : MeasurableSet ({w}ᶜ : Set ℂ) := (measurableSet_singleton w).compl
   let g (z : ({w}ᶜ : Set ℂ)) := Checked.inv (z.val - w) (sub_ne_zero.mpr z.2).isUnit
   let G : ℂ → ℂ := Function.extend Subtype.val g 0
   have hG (z : ({w}ᶜ : Set ℂ)) : G z.val = g z := Subtype.val_injective.extend_apply _ _ _
@@ -495,9 +497,9 @@ theorem circleIntegrable_sub_inv_iff {c w : ℂ} {R : ℝ} :
   have h := circleIntegrable_sub_zpow_iff (c := c) (w := w) (R := R) (n := -1)
   change CircleIntegrableOn (fun z : S ↦
     Checked.zpow (z.val - w) (-1) (fun hn ↦ (sub_ne_zero.mpr (z.2 hn)).isUnit)) c R ↔ _ at h
-  rw [hpow, circleIntegrableOn_iff_integrableOn (hset.symm ▸ hmeas) G c R, hset] at h
+  rw [hpow, circleIntegrableOn_iff_integrableOn G c R, hset] at h
   change CircleIntegrableOn g c R ↔ _
-  rw [← funext hG, circleIntegrableOn_iff_integrableOn hmeas G c R]
+  rw [← funext hG, circleIntegrableOn_iff_integrableOn G c R]
   simpa only [show ¬ (0 : ℤ) ≤ -1 by decide, false_or] using h
 
 variable [NormedSpace ℂ E]
@@ -518,65 +520,276 @@ theorem CircleIntegrable.sub_zpow_smul {f : ℂ → E} {c w : ℂ} {R : ℝ} (n 
   have hset : circleAngles {z : ℂ | n < 0 → z ≠ w} c R = Icc 0 (2 * π) := by
     ext θ
     simp [circleAngles, hmap]
+  refine ⟨(hset.symm ▸ measurableSet_Icc : MeasurableSet _).nullMeasurableSet, ?_⟩
   exact (integrableOn_iff_comap_subtypeVal (hset.symm ▸ measurableSet_Icc)).mp
     (hset.symm ▸ (intervalIntegrable_iff_integrableOn_Icc_of_le Real.two_pi_pos.le).mp hg)
 
-/-- Definition for $\oint_{|z-c|=R} f(z)\,dz$ -/
-def circleIntegral (f : ℂ → E) (c : ℂ) (R : ℝ) : E :=
-  ∫ θ : ℝ in 0..2 * π, deriv (circleMap c R) θ • f (circleMap c R θ)
+namespace MeasureTheory
 
-/-- The integral along the part of a circle in the integrand's domain. -/
-def circleIntegralOn {s : Set ℂ} (f : s → E) (c : ℂ) (R : ℝ) : E :=
-  ∫ θ : circleAngles s c R,
-    deriv (circleMap c R) θ.val • f ⟨circleMap c R θ.val, θ.2.2⟩ ∂(volume.comap Subtype.val)
+variable {c : ℂ} {R : ℝ} {v w : E} {f : ℂ → E} {s : Set ℂ} {g : s → E}
 
-theorem circleIntegralOn_eq_integral {s : Set ℂ} (hs : MeasurableSet s) (f : ℂ → E)
-    (c : ℂ) (R : ℝ) :
-    circleIntegralOn (fun z : s ↦ f z.val) c R =
-      ∫ θ in circleAngles s c R, deriv (circleMap c R) θ • f (circleMap c R θ) :=
-  integral_subtype_comap (μ := volume) (measurableSet_circleAngles hs c R)
-    (fun θ : ℝ ↦ deriv (circleMap c R) θ id • f (circleMap c R θ))
+/-- The target-valued path integral over one positively oriented turn. -/
+def HasCircleIntegral (f : ℂ → E) (v : E) (c : ℂ) (R : ℝ) : Prop :=
+  HasIntervalIntegral (fun θ ↦ deriv (circleMap c R) θ • f (circleMap c R θ))
+    v volume 0 (2 * π)
 
-/-- `∮ z in C(c, R), f z` is the circle integral $\oint_{|z-c|=R} f(z)\,dz$. -/
-notation3 "∮ "(...)" in ""C("c", "R")"", "r:60:(scoped f => circleIntegral f c R) => r
+/-- The complex path integral exists in the original target. -/
+def CircleIntegralExists (f : ℂ → E) (c : ℂ) (R : ℝ) : Prop :=
+  ∃ v, HasCircleIntegral f v c R
 
-theorem circleIntegral_def_Icc (f : ℂ → E) (c : ℂ) (R : ℝ) :
-    (∮ z in C(c, R), f z) = ∫ θ in Icc 0 (2 * π),
-    deriv (circleMap c R) θ • f (circleMap c R θ) := by
-  rw [circleIntegral, intervalIntegral.integral_of_le Real.two_pi_pos.le,
+theorem circleIntegralExists_iff :
+    CircleIntegralExists f c R ↔ IntervalIntegralExists
+      (fun θ ↦ deriv (circleMap c R) θ • f (circleMap c R θ)) volume 0 (2 * π) :=
+  Iff.rfl
+
+theorem HasCircleIntegral.unique (h : HasCircleIntegral f v c R)
+    (h' : HasCircleIntegral f w c R) : v = w :=
+  HasIntervalIntegral.unique h h'
+
+theorem HasCircleIntegral.circleIntegrable (h : HasCircleIntegral f v c R) :
+    CircleIntegrable f c R :=
+  (circleIntegrable_iff R).mpr (HasIntervalIntegral.intervalIntegrable h)
+
+theorem HasCircleIntegral.reverse (h : HasCircleIntegral f v c R) :
+    HasIntervalIntegral (fun θ ↦ deriv (circleMap c R) θ • f (circleMap c R θ))
+      (-v) volume (2 * π) 0 :=
+  HasIntervalIntegral.symm h
+
+theorem HasCircleIntegral.zero_radius : HasCircleIntegral f 0 c 0 := by
+  rw [HasCircleIntegral, hasIntervalIntegral_iff_of_le Real.two_pi_pos.le]
+  have hz (θ : ℝ) : deriv (circleMap c 0) θ = 0 := deriv_circleMap_eq_zero_iff.mpr rfl
+  simp_rw [hz, zero_smul]
+  exact HasBochnerIntegral.zero
+
+@[simp]
+theorem hasCircleIntegral_zero_radius_iff : HasCircleIntegral f v c 0 ↔ v = 0 :=
+  ⟨fun h ↦ h.unique .zero_radius, fun h ↦ h.symm ▸ HasCircleIntegral.zero_radius⟩
+
+/-- The path integral on the part of the circle belonging to `s`. Its angular preimage
+in one turn must be null-measurable, even for the zero integrand. -/
+def HasCircleIntegralOn {s : Set ℂ} (f : s → E) (v : E) (c : ℂ) (R : ℝ) : Prop :=
+  NullMeasurableSet (circleAngles s c R) volume ∧
+    HasBochnerIntegral (fun θ : circleAngles s c R ↦
+      deriv (circleMap c R) θ.val • f ⟨circleMap c R θ.val, θ.2.2⟩) v (volume.comap Subtype.val)
+
+/-- Existence of the path integral restricted to the integrand's domain. -/
+def CircleIntegralOnExists {s : Set ℂ} (f : s → E) (c : ℂ) (R : ℝ) : Prop :=
+  ∃ v, HasCircleIntegralOn f v c R
+
+theorem circleIntegralOnExists_iff :
+    CircleIntegralOnExists g c R ↔ NullMeasurableSet (circleAngles s c R) volume ∧
+      BochnerIntegralExists (fun θ : circleAngles s c R ↦
+        deriv (circleMap c R) θ.val • g ⟨circleMap c R θ.val, θ.2.2⟩) (volume.comap Subtype.val) :=
+  ⟨fun ⟨v, hs, hv⟩ ↦ ⟨hs, v, hv⟩, fun ⟨hs, v, hv⟩ ↦ ⟨v, hs, hv⟩⟩
+
+theorem HasCircleIntegralOn.unique (h : HasCircleIntegralOn g v c R)
+    (h' : HasCircleIntegralOn g w c R) : v = w :=
+  h.2.unique h'.2
+
+theorem HasCircleIntegralOn.reverse (h : HasCircleIntegralOn g v c R) :
+    HasBochnerIntegral (fun θ : circleAngles s c R ↦
+      -deriv (circleMap c R) θ.val • g ⟨circleMap c R θ.val, θ.2.2⟩) (-v)
+      (volume.comap Subtype.val) := by
+  simpa only [neg_smul, Pi.neg_def] using h.2.neg
+
+theorem HasCircleIntegralOn.zero_radius : HasCircleIntegralOn g 0 c 0 := by
+  refine ⟨(measurableSet_circleAngles_zero_radius s c).nullMeasurableSet, ?_⟩
+  have hz (θ : circleAngles s c 0) : deriv (circleMap c 0) θ.val = 0 := by
+    exact deriv_circleMap_eq_zero_iff.mpr rfl
+  simp_rw [hz, zero_smul]
+  exact HasBochnerIntegral.zero
+
+@[simp]
+theorem hasCircleIntegralOn_zero_radius_iff : HasCircleIntegralOn g v c 0 ↔ v = 0 :=
+  ⟨fun h ↦ h.unique .zero_radius, fun h ↦ h.symm ▸ HasCircleIntegralOn.zero_radius⟩
+
+
+theorem HasCircleIntegral.circleIntegralExists (h : HasCircleIntegral f v c R) :
+    CircleIntegralExists f c R := ⟨v, h⟩
+
+theorem HasCircleIntegralOn.circleIntegralOnExists (h : HasCircleIntegralOn g v c R) :
+    CircleIntegralOnExists g c R := ⟨v, h⟩
+
+theorem _root_.CircleIntegrable.circleIntegralExists [CompleteSpace E]
+    (hf : CircleIntegrable f c R) : CircleIntegralExists f c R :=
+  circleIntegralExists_iff.mpr hf.out.intervalIntegralExists
+
+theorem _root_.CircleIntegrableOn.circleIntegralOnExists [CompleteSpace E]
+    (hg : CircleIntegrableOn g c R) : CircleIntegralOnExists g c R := by
+  refine circleIntegralOnExists_iff.mpr ⟨hg.1, Integrable.bochnerIntegralExists ?_⟩
+  simp only [deriv_circleMap]
+  let u (θ : circleAngles s c R) := circleMap 0 R θ.val * Complex.I
+  have hc : Continuous u :=
+    ((continuous_circleMap 0 R).comp continuous_subtype_val).mul continuous_const
+  exact hg.2.bdd_smul |R| hc.aestronglyMeasurable
+    (ae_of_all _ fun θ ↦ by simp)
+
+/-- Infer existence from the actual angular integrand or from circle integrability when the
+codomain is complete. Radius zero is a genuine integral of zero. -/
+syntax (name := circleIntegralExistsTac) "circle_integral_exists" : tactic
+
+macro_rules
+  | `(tactic| circle_integral_exists) => `(tactic| first
+    | assumption
+    | exact HasCircleIntegral.circleIntegralExists (by assumption)
+    | exact HasCircleIntegral.zero_radius.circleIntegralExists
+    | exact CircleIntegrable.circleIntegralExists (by assumption)
+    | exact CircleIntegrable.circleIntegralExists (ContinuousOn.circleIntegrable' (by assumption))
+    | exact circleIntegralExists_iff.mpr (by interval_integral_exists)
+    | fail "expected a proof of CircleIntegralExists for this integrand, center and radius")
+
+/-- Infer a restricted path integral using the measure on its actual angle domain. -/
+syntax (name := circleIntegralOnExistsTac) "circle_integral_on_exists" : tactic
+
+macro_rules
+  | `(tactic| circle_integral_on_exists) => `(tactic| first
+    | assumption
+    | exact HasCircleIntegralOn.circleIntegralOnExists (by assumption)
+    | with_reducible exact HasCircleIntegralOn.zero_radius.circleIntegralOnExists
+    | exact CircleIntegrableOn.circleIntegralOnExists (by assumption)
+    | refine circleIntegralOnExists_iff.mpr ⟨?_, ?_⟩
+      · first
+        | assumption
+        | exact MeasurableSet.nullMeasurableSet (by assumption)
+        | exact (measurableSet_circleAngles (by measurability) _ _).nullMeasurableSet
+      · bochner_integral_exists
+    | fail "expected a proof of CircleIntegralOnExists on the restricted circle")
+
+end MeasureTheory
+
+/-- The integral with respect to `dz` over one positively oriented turn. -/
+def circleIntegral (f : ℂ → E) (c : ℂ) (R : ℝ)
+    (h : CircleIntegralExists f c R := by circle_integral_exists) : E :=
+  intervalIntegral (fun θ ↦ deriv (circleMap c R) θ • f (circleMap c R θ))
+    0 (2 * π) volume (circleIntegralExists_iff.mp h)
+
+/-- The integral along the part of the circle in the integrand's domain. -/
+def circleIntegralOn {s : Set ℂ} (f : s → E) (c : ℂ) (R : ℝ)
+    (h : CircleIntegralOnExists f c R := by circle_integral_on_exists) : E :=
+  integral (volume.comap Subtype.val) (fun θ : circleAngles s c R ↦
+    deriv (circleMap c R) θ.val • f ⟨circleMap c R θ.val, θ.2.2⟩)
+    (circleIntegralOnExists_iff.mp h).2
+
+/-- `∮ z in C(c, R), f z` is the circle integral $\oint_{|z-c|=|R|} f(z)\,dz$. -/
+notation3 (prettyPrint := false) "∮ "(...)" in ""C("c", "R")"", "r:60:(scoped f =>
+  circleIntegral f c R) => r
+
+/-- Recover the usual circle binder from a checked integral. -/
+@[app_unexpander circleIntegral]
+meta def circleIntegralUnexpander : Lean.PrettyPrinter.Unexpander
+  | `($_ (fun $z:ident ↦ $body) $c $R $_) => `(∮ $z:ident in C($c, $R), $body)
+  | _ => throw ()
+
+namespace MeasureTheory
+
+variable {f : ℂ → E} {c : ℂ} {R : ℝ} {v : E} {s : Set ℂ} {g : s → E}
+
+theorem CircleIntegralExists.hasCircleIntegral (h : CircleIntegralExists f c R) :
+    HasCircleIntegral f (circleIntegral f c R h) c R :=
+  h.choose_spec
+
+theorem CircleIntegralOnExists.hasCircleIntegralOn (h : CircleIntegralOnExists g c R) :
+    HasCircleIntegralOn g (circleIntegralOn g c R h) c R :=
+  ⟨h.choose_spec.1, hasBochnerIntegral_integral (circleIntegralOnExists_iff.mp h).2⟩
+
+theorem HasCircleIntegral.circleIntegral_eq (h : HasCircleIntegral f v c R) :
+    circleIntegral f c R h.circleIntegralExists = v :=
+  h.circleIntegralExists.hasCircleIntegral.unique h
+
+theorem HasCircleIntegralOn.circleIntegralOn_eq (h : HasCircleIntegralOn g v c R) :
+    circleIntegralOn g c R h.circleIntegralOnExists = v :=
+  h.circleIntegralOnExists.hasCircleIntegralOn.unique h
+
+end MeasureTheory
+
+/-- Change between a restricted circle and its actual angular measure. -/
+theorem hasCircleIntegralOn_iff {s : Set ℂ} (f : ℂ → E) (c : ℂ) (R : ℝ) {v : E} :
+    HasCircleIntegralOn (fun z : s ↦ f z.val) v c R ↔
+      NullMeasurableSet (circleAngles s c R) volume ∧
+      HasBochnerIntegral (fun θ ↦ deriv (circleMap c R) θ • f (circleMap c R θ)) v
+        (volume.restrict (circleAngles s c R)) :=
+  and_congr_right fun hs ↦ hasBochnerIntegral_subtype_comap_iff₀ (v := v)
+    (f := fun θ ↦ deriv (circleMap c R) θ id • f (circleMap c R θ)) hs
+
+theorem circleIntegralOn_eq_integral {s : Set ℂ} (f : ℂ → E)
+    (c : ℂ) (R : ℝ) (h : CircleIntegralOnExists (fun z : s ↦ f z.val) c R := by
+      circle_integral_on_exists) :
+    circleIntegralOn (fun z : s ↦ f z.val) c R h =
+      integral (volume.restrict (circleAngles s c R))
+        (fun θ ↦ deriv (circleMap c R) θ • f (circleMap c R θ))
+        ((hasCircleIntegralOn_iff f c R).mp h.choose_spec).2.bochnerIntegralExists :=
+  ((hasCircleIntegralOn_iff f c R).mp h.hasCircleIntegralOn).2.integral_eq.symm
+
+theorem hasCircleIntegral_iff_Icc {f : ℂ → E} {c : ℂ} {R : ℝ} {v : E} :
+    HasCircleIntegral f v c R ↔ HasBochnerIntegral
+      (fun θ ↦ deriv (circleMap c R) θ • f (circleMap c R θ)) v
+      (volume.restrict (Icc 0 (2 * π))) := by
+  rw [HasCircleIntegral, hasIntervalIntegral_iff_of_le Real.two_pi_pos.le,
     Measure.restrict_congr_set Ioc_ae_eq_Icc]
 
-theorem circleIntegralOn_eq_circleIntegral {s : Set ℂ} (hs : MeasurableSet s) (f : ℂ → E)
-    (c : ℂ) (R : ℝ)
-    (h : ∀ᵐ θ ∂volume.restrict (Icc 0 (2 * π)), circleMap c R θ ∈ s) :
-    circleIntegralOn (fun z : s ↦ f z.val) c R = circleIntegral f c R := by
-  rw [circleIntegralOn_eq_integral hs, circleIntegral_def_Icc]
-  congr 1
-  apply Measure.restrict_congr_set
-  filter_upwards [(ae_restrict_iff' measurableSet_Icc).mp h] with θ hθ
-  exact propext (and_iff_left_of_imp hθ)
+theorem circleIntegral_def_Icc (f : ℂ → E) (c : ℂ) (R : ℝ)
+    (h : CircleIntegralExists f c R := by circle_integral_exists) :
+    circleIntegral f c R h = integral (volume.restrict (Icc 0 (2 * π)))
+      (fun θ ↦ deriv (circleMap c R) θ • f (circleMap c R θ))
+      (hasCircleIntegral_iff_Icc.mp h.choose_spec).bochnerIntegralExists :=
+  (hasCircleIntegral_iff_Icc.mp h.hasCircleIntegral).integral_eq.symm
 
-theorem circleIntegralOn_eq_intervalIntegral {s : Set ℂ} {c : ℂ} {R : ℝ} (f : s → E)
-    (h : ∀ θ, circleMap c R θ ∈ s) :
-    circleIntegralOn f c R =
-      ∫ θ in 0..2 * π, deriv (circleMap c R) θ • f ⟨circleMap c R θ, h θ⟩ := by
+theorem MeasureTheory.HasCircleIntegral.restrict {s : Set ℂ}
+    {f : ℂ → E} {c : ℂ} {R : ℝ} {v : E}
+    (hf : HasCircleIntegral f v c R)
+    (h : ∀ᵐ θ ∂volume.restrict (Icc 0 (2 * π)), circleMap c R θ ∈ s) :
+    HasCircleIntegralOn (fun z : s ↦ f z.val) v c R := by
+  have hset : circleAngles s c R =ᵐ[volume] Icc 0 (2 * π) := by
+    filter_upwards [(ae_restrict_iff' measurableSet_Icc).mp h] with θ hθ
+    exact propext (and_iff_left_of_imp hθ)
+  rw [hasCircleIntegralOn_iff]
+  refine ⟨measurableSet_Icc.nullMeasurableSet.congr hset.symm, ?_⟩
+  rw [Measure.restrict_congr_set hset]
+  exact hasCircleIntegral_iff_Icc.mp hf
+
+theorem circleIntegralOn_eq_circleIntegral {s : Set ℂ} (f : ℂ → E)
+    (c : ℂ) (R : ℝ) (h : ∀ᵐ θ ∂volume.restrict (Icc 0 (2 * π)), circleMap c R θ ∈ s)
+    (hf : CircleIntegralExists f c R := by circle_integral_exists) :
+    circleIntegralOn (fun z : s ↦ f z.val) c R
+      (hf.choose_spec.restrict h).circleIntegralOnExists = circleIntegral f c R hf :=
+  (hf.hasCircleIntegral.restrict h).circleIntegralOn_eq
+
+theorem hasCircleIntegralOn_iff_intervalIntegral {s : Set ℂ} {c : ℂ} {R : ℝ} {v : E}
+    (f : s → E) (h : ∀ θ, circleMap c R θ ∈ s) :
+    HasCircleIntegralOn f v c R ↔ HasIntervalIntegral
+      (fun θ ↦ deriv (circleMap c R) θ • f ⟨circleMap c R θ, h θ⟩) v volume 0 (2 * π) := by
   let g (θ : ℝ) := deriv (circleMap c R) θ • f ⟨circleMap c R θ, h θ⟩
   have hset : circleAngles s c R = Icc 0 (2 * π) := by
     ext θ
     simp [circleAngles, h]
-  change (∫ θ : circleAngles s c R, g θ.val ∂(volume.comap Subtype.val)) =
-    ∫ θ in 0..2 * π, g θ
-  rw [integral_subtype_comap (hset.symm ▸ measurableSet_Icc), hset,
-    integral_Icc_eq_integral_Ioc, intervalIntegral.integral_of_le Real.two_pi_pos.le]
+  have hm : MeasurableSet (circleAngles s c R) := hset.symm ▸ measurableSet_Icc
+  rw [HasCircleIntegralOn, and_iff_right hm.nullMeasurableSet]
+  change HasBochnerIntegral (fun θ : circleAngles s c R ↦ g θ.val) v
+      (volume.comap Subtype.val) ↔ HasIntervalIntegral g v volume 0 (2 * π)
+  rw [hasBochnerIntegral_subtype_comap_iff (hset.symm ▸ measurableSet_Icc), hset,
+    hasIntervalIntegral_iff_of_le Real.two_pi_pos.le, Measure.restrict_congr_set Ioc_ae_eq_Icc]
 
-theorem circleIntegralOn_sphere {c : ℂ} {R : ℝ} (f : sphere c |R| → E) :
-    circleIntegralOn f c R =
-      ∫ θ in 0..2 * π, deriv (circleMap c R) θ •
-        f ⟨circleMap c R θ, circleMap_mem_sphere' c R θ⟩ :=
-  circleIntegralOn_eq_intervalIntegral f (circleMap_mem_sphere' c R)
+theorem circleIntegralOn_eq_intervalIntegral {s : Set ℂ} {c : ℂ} {R : ℝ} (f : s → E)
+    (h : ∀ θ, circleMap c R θ ∈ s)
+    (hf : CircleIntegralOnExists f c R := by circle_integral_on_exists) :
+    circleIntegralOn f c R hf =
+      intervalIntegral (fun θ ↦ deriv (circleMap c R) θ • f ⟨circleMap c R θ, h θ⟩)
+        0 (2 * π) volume
+        ((hasCircleIntegralOn_iff_intervalIntegral f h).mp hf.choose_spec).intervalIntegralExists :=
+  ((hasCircleIntegralOn_iff_intervalIntegral f h).mp
+    hf.hasCircleIntegralOn).intervalIntegral_eq.symm
+
+theorem circleIntegralOn_sphere {c : ℂ} {R : ℝ} (f : sphere c |R| → E)
+    (hf : CircleIntegralOnExists f c R := by circle_integral_on_exists) :
+    circleIntegralOn f c R hf =
+      intervalIntegral (fun θ ↦ deriv (circleMap c R) θ •
+        f ⟨circleMap c R θ, circleMap_mem_sphere' c R θ⟩) 0 (2 * π) volume
+        ((hasCircleIntegralOn_iff_intervalIntegral f (circleMap_mem_sphere' c R)).mp
+          hf.choose_spec).intervalIntegralExists :=
+  circleIntegralOn_eq_intervalIntegral f (circleMap_mem_sphere' c R) hf
 
 private theorem circleIntegrableOn_of_weighted {s : Set ℂ} {c : ℂ} {R : ℝ} (hR : R ≠ 0)
-    {f : s → E}
+    {f : s → E} (hs : NullMeasurableSet (circleAngles s c R) volume)
     (hf : Integrable (fun θ : circleAngles s c R ↦
       deriv (circleMap c R) θ.val • f ⟨circleMap c R θ.val, θ.2.2⟩) (volume.comap Subtype.val)) :
     CircleIntegrableOn f c R := by
@@ -587,7 +800,8 @@ private theorem circleIntegrableOn_of_weighted {s : Set ℂ} {c : ℂ} {R : ℝ}
   have hcont : Continuous u :=
     ((continuous_circleMap 0 R).comp continuous_subtype_val).mul continuous_const
   have hInv : Continuous (fun θ ↦ Checked.inv (u θ) (hu θ)) := hcont.fun_inv₀
-  simp only [CircleIntegrableOn, deriv_circleMap] at hf ⊢
+  refine ⟨hs, ?_⟩
+  simp only [deriv_circleMap] at hf
   refine (hf.norm.const_mul |R|⁻¹).mono' ?_ ?_
   · simpa only [u, inv_smul_smul₀] using
       hInv.aestronglyMeasurable.fun_smul hf.aestronglyMeasurable
@@ -609,198 +823,292 @@ theorem isUnit_sub_of_mem_sphere_of_mem_ball {c w : ℂ} {R : ℝ} (hw : w ∈ b
     simpa only [mem_sphere, abs_of_pos hR] using z.2
   exact (show dist w c < R from hw).ne hnorm
 
-/-- If a sequence of continuous functions converges uniformly on the circle,
-then their circle integrals converge to the circle integral of the limit function. -/
-theorem _root_.TendstoUniformlyOn.tendsto_circleIntegral_of_continuousOn
-    {ι : Type*} {f : ι → ℂ → E} {g : ℂ → E} {c : ℂ} {R : ℝ}
-    {l : Filter ι} [l.IsCountablyGenerated] (hR : 0 ≤ R)
-    (hf : ∀ᶠ i in l, ContinuousOn (f i) (sphere c R)) (h : TendstoUniformlyOn f g l (sphere c R)) :
-    Tendsto (fun n ↦ ∮ z in C(c, R), f n z) l (𝓝 (∮ z in C(c, R), g z)) := by
-  apply TendstoUniformlyOn.tendsto_intervalIntegral_of_continuousOn
-  · refine hf.mono fun i hi ↦ .smul ?_ (hi.comp ?_ ?_)
-    · rw [funext (deriv_circleMap _ _)]
-      fun_prop
-    · fun_prop
-    · simp [hR, MapsTo]
-  · rw [Metric.tendstoUniformlyOn_iff] at h ⊢
-    simp only [dist_smul₀, deriv_circleMap, norm_mul, norm_I, norm_circleMap_zero,
-      abs_of_nonneg hR, mul_one]
-    intro ε hε
-    rcases exists_pos_mul_lt hε R with ⟨δ, hδ₀, hRδ⟩
-    refine (h δ hδ₀).mono fun i hi x hx ↦ ?_
-    grw [← hRδ, hi (circleMap c R x) (by simp [hR])]
+namespace MeasureTheory.HasCircleIntegral
+
+variable {f g : ℂ → E} {c : ℂ} {R : ℝ} {v w : E}
+
+theorem congr (h : HasCircleIntegral f v c R) (hfg : EqOn f g (sphere c |R|)) :
+    HasCircleIntegral g v c R :=
+  HasIntervalIntegral.congr_ae h (.of_forall fun θ ↦
+    congrArg (deriv (circleMap c R) θ • ·) (hfg (circleMap_mem_sphere' c R θ)))
+
+theorem congr_codiscreteWithin (h : HasCircleIntegral f v c R)
+    (hfg : f =ᶠ[codiscreteWithin (sphere c |R|)] g) (hR : R ≠ 0) :
+    HasCircleIntegral g v c R := by
+  refine HasIntervalIntegral.congr_ae h ?_
+  have he : (fun θ ↦ f (circleMap c R θ)) =ᵐ[volume.restrict (Ι 0 (2 * π))]
+      fun θ ↦ g (circleMap c R θ) :=
+    ae_restrict_le_codiscreteWithin measurableSet_uIoc
+      (codiscreteWithin_mono (by tauto) (circleMap_preimage_codiscrete hR hfg))
+  exact he.mono fun θ hθ ↦ congrArg (deriv (circleMap c R) θ • ·) hθ
+
+theorem add (hf : HasCircleIntegral f v c R) (hg : HasCircleIntegral g w c R) :
+    HasCircleIntegral (f + g) (v + w) c R := by
+  simpa only [HasCircleIntegral, smul_add, Pi.add_def] using HasIntervalIntegral.add hf hg
+
+theorem sub (hf : HasCircleIntegral f v c R) (hg : HasCircleIntegral g w c R) :
+    HasCircleIntegral (f - g) (v - w) c R := by
+  simpa only [HasCircleIntegral, smul_sub, Pi.sub_def] using HasIntervalIntegral.sub hf hg
+
+theorem smul {𝕜 : Type*} [RCLike 𝕜] [NormedSpace 𝕜 E] [SMulCommClass 𝕜 ℂ E]
+    (hf : HasCircleIntegral f v c R) (a : 𝕜) :
+    HasCircleIntegral (fun z ↦ a • f z) (a • v) c R := by
+  simpa only [HasCircleIntegral, ← smul_comm a (_ : ℂ) (_ : E)] using
+    HasIntervalIntegral.smul hf a
+
+theorem smul_const {f : ℂ → ℂ} {z : ℂ} (hf : HasCircleIntegral f z c R) (a : E) :
+    HasCircleIntegral (fun w ↦ f w • a) (z • a) c R := by
+  have h := HasIntervalIntegral.continuousLinearMap hf
+    ((ContinuousLinearMap.id ℂ ℂ).smulRight a |>.restrictScalars ℝ)
+  change HasIntervalIntegral
+    (fun θ ↦ (deriv (circleMap c R) θ * f (circleMap c R θ)) • a) (z • a) volume 0 (2 * π) at h
+  simpa only [HasCircleIntegral, mul_smul] using h
+
+theorem sum {ι : Type*} {s : Finset ι} {u : ι → ℂ → E} {z : ι → E}
+    (h : ∀ i ∈ s, HasCircleIntegral (u i) (z i) c R) :
+    HasCircleIntegral (fun x ↦ ∑ i ∈ s, u i x) (∑ i ∈ s, z i) c R := by
+  have he := HasIntervalIntegral.sum
+    (u := fun i θ ↦ deriv (circleMap c R) θ id • u i (circleMap c R θ)) (z := z) (s := s)
+    (μ := volume) (a := 0) (b := 2 * π) h
+  unfold HasCircleIntegral
+  convert! he using 1
+  funext θ
+  simp only [Finset.smul_sum, Finset.sum_apply]
+
+theorem sub_inv_smul_sub_smul (h : HasCircleIntegral f v c R) (w : ℂ) :
+    HasCircleIntegralOn (fun z : ({w}ᶜ : Set ℂ) ↦
+      Checked.inv (z.val - w) (sub_ne_zero.mpr z.2).isUnit • (z.val - w) • f z.val) v c R := by
+  simp only [inv_smul_smul₀]
+  by_cases hR : R = 0
+  · subst R
+    rw [hasCircleIntegral_zero_radius_iff.mp h]
+    exact .zero_radius
+  exact h.restrict (((countable_singleton w).preimage_circleMap c hR).ae_notMem _)
+
+end MeasureTheory.HasCircleIntegral
 
 namespace circleIntegral
 
 @[simp]
-theorem integral_radius_zero (f : ℂ → E) (c : ℂ) : (∮ z in C(c, 0), f z) = 0 := by
-  simp only [circleIntegral, deriv_circleMap]
-  simp
+theorem integral_radius_zero (f : ℂ → E) (c : ℂ) : (∮ z in C(c, 0), f z) = 0 :=
+  HasCircleIntegral.zero_radius.circleIntegral_eq
 
-theorem integral_congr {f g : ℂ → E} {c : ℂ} {R : ℝ} (hR : 0 ≤ R) (h : EqOn f g (sphere c R)) :
-    (∮ z in C(c, R), f z) = ∮ z in C(c, R), g z :=
-  intervalIntegral.integral_congr fun θ _ => by simp only [h (circleMap_mem_sphere _ hR _)]
+theorem integral_congr {f g : ℂ → E} {c : ℂ} {R : ℝ} (hR : 0 ≤ R) (h : EqOn f g (sphere c R))
+    (hf : CircleIntegralExists f c R := by circle_integral_exists) :
+    circleIntegral f c R hf =
+      circleIntegral g c R
+        (hf.choose_spec.congr (by rwa [abs_of_nonneg hR])).circleIntegralExists :=
+  (hf.hasCircleIntegral.congr (by rwa [abs_of_nonneg hR])).circleIntegral_eq.symm
 
-/-- Circle integrals are invariant when functions change along discrete sets. -/
-theorem circleIntegral_congr_codiscreteWithin {c : ℂ} {R : ℝ} {f₁ f₂ : ℂ → ℂ}
-    (hf : f₁ =ᶠ[codiscreteWithin (sphere c |R|)] f₂) (hR : R ≠ 0) :
-    (∮ z in C(c, R), f₁ z) = (∮ z in C(c, R), f₂ z) := by
-  apply intervalIntegral.integral_congr_ae_restrict
-  apply ae_restrict_le_codiscreteWithin measurableSet_uIoc
-  simp only [deriv_circleMap, smul_eq_mul, mul_eq_mul_left_iff, mul_eq_zero,
-    circleMap_eq_center_iff, hR, Complex.I_ne_zero, or_self, or_false]
-  exact codiscreteWithin_mono (by tauto) (circleMap_preimage_codiscrete hR hf)
+theorem circleIntegral_congr_codiscreteWithin {c : ℂ} {R : ℝ} {f₁ f₂ : ℂ → E}
+    (hf : f₁ =ᶠ[codiscreteWithin (sphere c |R|)] f₂) (hR : R ≠ 0)
+    (h : CircleIntegralExists f₁ c R := by circle_integral_exists) :
+    circleIntegral f₁ c R h = circleIntegral f₂ c R
+      (h.choose_spec.congr_codiscreteWithin hf hR).circleIntegralExists :=
+  (h.hasCircleIntegral.congr_codiscreteWithin hf hR).circleIntegral_eq.symm
 
-theorem integral_sub_inv_smul_sub_smul (f : ℂ → E) (c w : ℂ) (R : ℝ) :
+theorem integral_sub_inv_smul_sub_smul (f : ℂ → E) (c w : ℂ) (R : ℝ)
+    (h : CircleIntegralExists f c R := by circle_integral_exists) :
     circleIntegralOn (fun z : ({w}ᶜ : Set ℂ) ↦
-      Checked.inv (z.val - w) (sub_ne_zero.mpr z.2).isUnit • (z.val - w) • f z.val) c R =
-        ∮ z in C(c, R), f z := by
-  simp only [inv_smul_smul₀]
-  by_cases hR : R = 0
-  · simp only [circleIntegralOn, deriv_circleMap]
-    simp [hR]
-  apply circleIntegralOn_eq_circleIntegral (measurableSet_singleton w).compl
-  exact ((countable_singleton w).preimage_circleMap c hR).ae_notMem _
+      Checked.inv (z.val - w) (sub_ne_zero.mpr z.2).isUnit • (z.val - w) • f z.val) c R
+      (h.choose_spec.sub_inv_smul_sub_smul w).circleIntegralOnExists = circleIntegral f c R h :=
+  (h.hasCircleIntegral.sub_inv_smul_sub_smul w).circleIntegralOn_eq
 
-theorem integral_undef {f : ℂ → E} {c : ℂ} {R : ℝ} (hf : ¬CircleIntegrable f c R) :
-    (∮ z in C(c, R), f z) = 0 :=
-  intervalIntegral.integral_undef (mt (circleIntegrable_iff R).mpr hf)
+theorem integral_add {f g : ℂ → E} {c : ℂ} {R : ℝ} (hf : CircleIntegralExists f c R)
+    (hg : CircleIntegralExists g c R) :
+    circleIntegral (f + g) c R (hf.choose_spec.add hg.choose_spec).circleIntegralExists =
+      (∮ z in C(c, R), f z) + (∮ z in C(c, R), g z) :=
+  (hf.hasCircleIntegral.add hg.hasCircleIntegral).circleIntegral_eq
 
-theorem integral_add {f g : ℂ → E} {c : ℂ} {R : ℝ} (hf : CircleIntegrable f c R)
-    (hg : CircleIntegrable g c R) :
-    (∮ z in C(c, R), f z + g z) = (∮ z in C(c, R), f z) + (∮ z in C(c, R), g z) := by
-  simp only [circleIntegral, smul_add, intervalIntegral.integral_add hf.out hg.out]
+theorem integral_sub {f g : ℂ → E} {c : ℂ} {R : ℝ} (hf : CircleIntegralExists f c R)
+    (hg : CircleIntegralExists g c R) :
+    circleIntegral (f - g) c R (hf.choose_spec.sub hg.choose_spec).circleIntegralExists =
+      (∮ z in C(c, R), f z) - ∮ z in C(c, R), g z :=
+  (hf.hasCircleIntegral.sub hg.hasCircleIntegral).circleIntegral_eq
 
-theorem integral_sub {f g : ℂ → E} {c : ℂ} {R : ℝ} (hf : CircleIntegrable f c R)
-    (hg : CircleIntegrable g c R) :
-    (∮ z in C(c, R), f z - g z) = (∮ z in C(c, R), f z) - ∮ z in C(c, R), g z := by
-  simp only [circleIntegral, smul_sub, intervalIntegral.integral_sub hf.out hg.out]
+theorem hasCircleIntegral_fun_sum {ι : Type*} {s : Finset ι} {f : ι → ℂ → E} {c : ℂ} {R : ℝ}
+    (h : ∀ i ∈ s, CircleIntegralExists (f i) c R) :
+    HasCircleIntegral (fun z ↦ ∑ i ∈ s, f i z)
+      (∑ i ∈ s.attach, circleIntegral (f i.val) c R (h i.val i.property)) c R := by
+  have hs := HasCircleIntegral.sum (s := s.attach) (u := fun i : s ↦ f i.val)
+    (z := fun i : s ↦ circleIntegral (f i.val) c R (h i.val i.property))
+    (fun i _ ↦ (h i.val i.property).hasCircleIntegral)
+  have he : (fun z ↦ ∑ i ∈ s.attach, f i.val z) = (fun z ↦ ∑ i ∈ s, f i z) :=
+    funext fun z ↦ Finset.sum_attach s (fun i ↦ f i z)
+  rw [he] at hs
+  exact hs
 
 theorem integral_fun_sum {ι : Type*} {s : Finset ι} {f : ι → ℂ → E} {c : ℂ} {R : ℝ}
-    (h : ∀ i ∈ s, CircleIntegrable (f i) c R) :
-    (∮ z in C(c, R), ∑ i ∈ s, f i z) = ∑ i ∈ s, ∮ z in C(c, R), f i z := by
-  simp only [circleIntegral, Finset.smul_sum,
-    intervalIntegral.integral_finsetSum fun i hi ↦ (h i hi).out]
+    (h : ∀ i ∈ s, CircleIntegralExists (f i) c R) :
+    circleIntegral (fun z ↦ ∑ i ∈ s, f i z) c R
+      (hasCircleIntegral_fun_sum h).circleIntegralExists =
+      ∑ i ∈ s.attach, circleIntegral (f i.val) c R (h i.val i.property) :=
+  (hasCircleIntegral_fun_sum h).circleIntegral_eq
+
+@[simp]
+theorem integral_smul {𝕜 : Type*} [RCLike 𝕜] [NormedSpace 𝕜 E] [SMulCommClass 𝕜 ℂ E] (a : 𝕜)
+    (f : ℂ → E) (c : ℂ) (R : ℝ) (hf : CircleIntegralExists f c R := by circle_integral_exists) :
+    circleIntegral (fun z ↦ a • f z) c R (hf.choose_spec.smul a).circleIntegralExists =
+      a • circleIntegral f c R hf :=
+  (hf.hasCircleIntegral.smul a).circleIntegral_eq
+
+@[simp]
+theorem integral_smul_const (f : ℂ → ℂ) (a : E) (c : ℂ) (R : ℝ)
+    (hf : CircleIntegralExists f c R := by circle_integral_exists) :
+    circleIntegral (fun z ↦ f z • a) c R (hf.choose_spec.smul_const a).circleIntegralExists =
+      circleIntegral f c R hf • a :=
+  (hf.hasCircleIntegral.smul_const a).circleIntegral_eq
+
+@[simp]
+theorem integral_const_mul (a : ℂ) (f : ℂ → ℂ) (c : ℂ) (R : ℝ)
+    (hf : CircleIntegralExists f c R := by circle_integral_exists) :
+    circleIntegral (fun z ↦ a * f z) c R (hf.choose_spec.smul a).circleIntegralExists =
+      a * circleIntegral f c R hf :=
+  integral_smul a f c R hf
 
 theorem norm_integral_le_of_norm_le_const' {f : ℂ → E} {c : ℂ} {R C : ℝ}
-    (hf : ∀ z ∈ sphere c |R|, ‖f z‖ ≤ C) : ‖∮ z in C(c, R), f z‖ ≤ 2 * π * |R| * C :=
-  calc
-    ‖∮ z in C(c, R), f z‖ ≤ |R| * C * |2 * π - 0| :=
-      intervalIntegral.norm_integral_le_of_norm_le_const fun θ _ =>
-        calc
-          ‖deriv (circleMap c R) θ • f (circleMap c R θ)‖ = |R| * ‖f (circleMap c R θ)‖ := by
-            simp [norm_smul]
-          _ ≤ |R| * C := by
-            gcongr; exact hf _ <| circleMap_mem_sphere' _ _ _
-    _ = 2 * π * |R| * C := by rw [sub_zero, _root_.abs_of_pos Real.two_pi_pos]; ac_rfl
+    (hf : ∀ z ∈ sphere c |R|, ‖f z‖ ≤ C)
+    (h : CircleIntegralExists f c R := by circle_integral_exists) :
+    ‖∮ z in C(c, R), f z‖ ≤ 2 * π * |R| * C := by
+  rw [circleIntegral]
+  refine (intervalIntegral.norm_integral_le_of_norm_le_const (C := |R| * C)
+    ?_ (circleIntegralExists_iff.mp h)).trans ?_
+  · intro θ _
+    simpa only [norm_smul, deriv_circleMap, norm_mul, norm_I, norm_circleMap_zero, mul_one] using
+      mul_le_mul_of_nonneg_left (hf _ (circleMap_mem_sphere' c R θ)) (abs_nonneg R)
+  · rw [sub_zero, _root_.abs_of_pos Real.two_pi_pos]
+    exact le_of_eq (by ac_rfl)
 
 theorem norm_integral_le_of_norm_le_const {f : ℂ → E} {c : ℂ} {R C : ℝ} (hR : 0 ≤ R)
-    (hf : ∀ z ∈ sphere c R, ‖f z‖ ≤ C) : ‖∮ z in C(c, R), f z‖ ≤ 2 * π * R * C :=
-  have : |R| = R := abs_of_nonneg hR
-  calc
-    ‖∮ z in C(c, R), f z‖ ≤ 2 * π * |R| * C := norm_integral_le_of_norm_le_const' <| by rwa [this]
-    _ = 2 * π * R * C := by rw [this]
+    (hf : ∀ z ∈ sphere c R, ‖f z‖ ≤ C)
+    (h : CircleIntegralExists f c R := by circle_integral_exists) :
+    ‖∮ z in C(c, R), f z‖ ≤ 2 * π * R * C := by
+  simpa only [abs_of_nonneg hR] using
+    norm_integral_le_of_norm_le_const' (C := C) (by rwa [abs_of_nonneg hR]) h
 
 theorem norm_two_pi_i_inv_smul_integral_le_of_norm_le_const {f : ℂ → E} {c : ℂ} {R C : ℝ}
-    (hR : 0 ≤ R) (hf : ∀ z ∈ sphere c R, ‖f z‖ ≤ C) :
+    (hR : 0 ≤ R) (hf : ∀ z ∈ sphere c R, ‖f z‖ ≤ C)
+    (h : CircleIntegralExists f c R := by circle_integral_exists) :
     ‖(2 * π * I : ℂ)⁻¹ • ∮ z in C(c, R), f z‖ ≤ R * C := by
   have : ‖(2 * π * I : ℂ)⁻¹‖ = (2 * π)⁻¹ := by simp
   rw [norm_smul, this, ← div_eq_inv_mul₀, div_le_iff₀ Real.two_pi_pos,
     mul_comm (R * C), ← mul_assoc]
-  exact norm_integral_le_of_norm_le_const hR hf
+  exact norm_integral_le_of_norm_le_const hR hf h
 
 /-- If `f` is continuous on the circle `|z - c| = R`, `R > 0`, the `‖f z‖` is less than or equal to
 `C : ℝ` on this circle, and this norm is strictly less than `C` at some point `z` of the circle,
 then `‖∮ z in C(c, R), f z‖ < 2 * π * R * C`. -/
 theorem norm_integral_lt_of_norm_le_const_of_lt {f : ℂ → E} {c : ℂ} {R C : ℝ} (hR : 0 < R)
     (hc : ContinuousOn f (sphere c R)) (hf : ∀ z ∈ sphere c R, ‖f z‖ ≤ C)
-    (hlt : ∃ z ∈ sphere c R, ‖f z‖ < C) : ‖∮ z in C(c, R), f z‖ < 2 * π * R * C := by
+    (hlt : ∃ z ∈ sphere c R, ‖f z‖ < C)
+    (hi : CircleIntegralExists f c R := by circle_integral_exists) :
+    ‖∮ z in C(c, R), f z‖ < 2 * π * R * C := by
   rw [← _root_.abs_of_pos hR, ← image_circleMap_Ioc] at hlt
   rcases hlt with ⟨_, ⟨θ₀, hmem, rfl⟩, hlt⟩
-  calc
-    ‖∮ z in C(c, R), f z‖ ≤ ∫ θ in 0..2 * π, ‖deriv (circleMap c R) θ • f (circleMap c R θ)‖ :=
-      intervalIntegral.norm_integral_le_integral_norm Real.two_pi_pos.le
-    _ < ∫ _ in 0..2 * π, R * C := by
-      simp only [deriv_circleMap, norm_smul, norm_mul, norm_circleMap_zero, abs_of_pos hR, norm_I,
-        mul_one]
-      refine intervalIntegral.integral_lt_integral_of_continuousOn_of_le_of_exists_lt
-          Real.two_pi_pos ?_ continuousOn_const (fun θ _ => ?_) ⟨θ₀, Ioc_subset_Icc_self hmem, ?_⟩
-      · exact continuousOn_const.mul (hc.comp (continuous_circleMap _ _).continuousOn fun θ _ =>
-          circleMap_mem_sphere _ hR.le _).norm
-      · gcongr
-        exact hf _ <| circleMap_mem_sphere _ hR.le _
-      · gcongr
-    _ = 2 * π * R * C := by simp [mul_assoc]; ring
+  let g (θ : ℝ) := ‖deriv (circleMap c R) θ id • f (circleMap c R θ)‖
+  have hnorm (θ : ℝ) : g θ = R * ‖f (circleMap c R θ)‖ := by simp [g, norm_smul, abs_of_pos hR]
+  have hg : ContinuousOn g (Icc 0 (2 * π)) := by
+    rw [funext hnorm]
+    exact continuousOn_const.mul (hc.comp (continuous_circleMap _ _).continuousOn fun θ _ ↦
+      circleMap_mem_sphere _ hR.le _).norm
+  have h₁ := intervalIntegral.norm_integral_le_integral_norm Real.two_pi_pos.le
+    (circleIntegralExists_iff.mp hi)
+  refine lt_of_le_of_lt h₁ ?_
+  have h₂ := intervalIntegral.integral_lt_integral_of_continuousOn_of_le_of_exists_lt
+    Real.two_pi_pos hg (continuousOn_const (c := R * C))
+    (fun θ _ ↦ by rw [hnorm]; exact mul_le_mul_of_nonneg_left (hf _ <|
+      circleMap_mem_sphere _ hR.le _) hR.le)
+    ⟨θ₀, Ioc_subset_Icc_self hmem, by rw [hnorm]; exact mul_lt_mul_of_pos_left hlt hR⟩
+  rw [intervalIntegral.integral_const, sub_zero, smul_eq_mul, ← mul_assoc] at h₂
+  exact h₂
 
-@[simp]
-theorem integral_smul {𝕜 : Type*} [RCLike 𝕜] [NormedSpace 𝕜 E] [SMulCommClass 𝕜 ℂ E] (a : 𝕜)
-    (f : ℂ → E) (c : ℂ) (R : ℝ) : (∮ z in C(c, R), a • f z) = a • ∮ z in C(c, R), f z := by
-  simp only [circleIntegral, ← smul_comm a (_ : ℂ) (_ : E), intervalIntegral.integral_smul]
+/-- Uniform convergence transfers to any given target-valued circle integrals. -/
+theorem _root_.TendstoUniformlyOn.tendsto_circleIntegral
+    {ι : Type*} {f : ι → ℂ → E} {g : ℂ → E} {c : ℂ} {R : ℝ} {l : Filter ι}
+    {v : ι → E} {w : E} (hR : 0 ≤ R) (hf : ∀ᶠ i in l, HasCircleIntegral (f i) (v i) c R)
+    (hg : HasCircleIntegral g w c R) (h : TendstoUniformlyOn f g l (sphere c R)) :
+    Tendsto v l (𝓝 w) := by
+  rw [Metric.tendsto_nhds]
+  rw [Metric.tendstoUniformlyOn_iff] at h
+  intro ε hε
+  obtain ⟨δ, hδ, hεδ⟩ := exists_pos_mul_lt hε (2 * π * R)
+  filter_upwards [h δ hδ, hf] with i hi hvi
+  rw [dist_eq_norm, ← (hvi.sub hg).circleIntegral_eq]
+  refine (norm_integral_le_of_norm_le_const hR ?_ (hvi.sub hg).circleIntegralExists).trans_lt hεδ
+  intro z hz
+  simpa only [Pi.sub_apply, ← dist_eq_norm, dist_comm] using (hi z hz).le
 
-@[simp]
-theorem integral_smul_const [CompleteSpace E] (f : ℂ → ℂ) (a : E) (c : ℂ) (R : ℝ) :
-    (∮ z in C(c, R), f z • a) = (∮ z in C(c, R), f z) • a := by
-  simp only [circleIntegral, intervalIntegral.integral_smul_const, ← smul_assoc]
-
-@[simp]
-theorem integral_const_mul (a : ℂ) (f : ℂ → ℂ) (c : ℂ) (R : ℝ) :
-    (∮ z in C(c, R), a * f z) = a * ∮ z in C(c, R), f z :=
-  integral_smul a f c R
-
-@[simp]
-theorem integral_sub_center_inv (c : ℂ) {R : ℝ} (hR : R ≠ 0) :
-    circleIntegralOn (fun z : sphere c |R| ↦
-      Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR.isUnit z)) c R = 2 * π * I := by
-  rw [circleIntegralOn_sphere]
+theorem hasCircleIntegralOn_sub_center_inv (c : ℂ) {R : ℝ} (hR : R ≠ 0) :
+    HasCircleIntegralOn (fun z : sphere c |R| ↦
+      Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR.isUnit z)) (2 * π * I) c R := by
+  rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)]
   have h (θ : ℝ) : deriv (circleMap c R) θ •
       Checked.inv (circleMap c R θ - c)
         (isUnit_sub_center_of_mem_sphere hR.isUnit ⟨circleMap c R θ, circleMap_mem_sphere' c R θ⟩) =
       I := by
     rw [deriv_circleMap, smul_eq_mul, ← circleMap_sub_center c R θ]
     rw [mul_comm _ I, mul_assoc, mul_inv_cancel₀, mul_one]
-  simp only [h, intervalIntegral.integral_const, sub_zero, real_smul, ofReal_mul, ofReal_ofNat]
+  simp_rw [h]
+  have hi : IntervalIntegralExists (fun _ ↦ I) volume 0 (2 * π) :=
+    (hasIntervalIntegral_const I).intervalIntegralExists
+  simpa only [intervalIntegral.integral_const, sub_zero, real_smul, ofReal_mul, ofReal_ofNat]
+    using hasIntervalIntegral_intervalIntegral hi
 
-/-- If `f' : ℂ → E` is a derivative of a complex differentiable function on the circle
-`Metric.sphere c |R|`, then `∮ z in C(c, R), f' z = 0`. -/
-theorem integral_eq_zero_of_hasDerivWithinAt' [CompleteSpace E] {f f' : ℂ → E} {c : ℂ} {R : ℝ}
-    (h : ∀ z ∈ sphere c |R|, HasDerivWithinAt f (f' z) (sphere c |R|) z) :
-    (∮ z in C(c, R), f' z) = 0 := by
-  by_cases hi : CircleIntegrable f' c R
-  · rw [← sub_eq_zero.2 ((periodic_circleMap c R).comp f).eq]
-    refine intervalIntegral.integral_eq_sub_of_hasDerivAt (fun θ _ => ?_) hi.out
-    exact (h _ (circleMap_mem_sphere' _ _ _)).scomp_hasDerivAt θ
-      (differentiable_circleMap _ _ _).hasDerivAt (circleMap_mem_sphere' _ _)
-  · exact integral_undef hi
+@[simp]
+theorem integral_sub_center_inv (c : ℂ) {R : ℝ} (hR : R ≠ 0) :
+    circleIntegralOn (fun z : sphere c |R| ↦
+      Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR.isUnit z)) c R
+      (hasCircleIntegralOn_sub_center_inv c hR).circleIntegralOnExists = 2 * π * I :=
+  (hasCircleIntegralOn_sub_center_inv c hR).circleIntegralOn_eq
 
-/-- If `f' : ℂ → E` is a derivative of a complex differentiable function on the circle
-`Metric.sphere c R`, then `∮ z in C(c, R), f' z = 0`. -/
-theorem integral_eq_zero_of_hasDerivWithinAt [CompleteSpace E]
-    {f f' : ℂ → E} {c : ℂ} {R : ℝ} (hR : 0 ≤ R)
-    (h : ∀ z ∈ sphere c R, HasDerivWithinAt f (f' z) (sphere c R) z) : (∮ z in C(c, R), f' z) = 0 :=
-  integral_eq_zero_of_hasDerivWithinAt' <| (abs_of_nonneg hR).symm ▸ h
-
-/-- If `n < 0` and `|w - c| = |R|`, then `(z - w) ^ n` is not circle integrable on the circle with
-center `c` and radius `|R|`, so the integral `∮ z in C(c, R), (z - w) ^ n` is equal to zero. -/
-theorem integral_sub_zpow_of_undef {n : ℤ} {c w : ℂ} {R : ℝ} (hn : n < 0)
-    (hw : w ∈ sphere c |R|) :
-    circleIntegralOn (fun z : {z : ℂ | n < 0 → z ≠ w} ↦
-      Checked.zpow (z.val - w) n (fun h ↦ (sub_ne_zero.mpr (z.2 h)).isUnit)) c R = 0 := by
-  by_cases hR : R = 0
-  · simp only [circleIntegralOn, deriv_circleMap, smul_eq_mul]
-    simp [hR]
-  unfold circleIntegralOn
-  apply MeasureTheory.integral_undef
-  intro hint
-  have h := circleIntegrable_sub_zpow_iff.mp (circleIntegrableOn_of_weighted hR hint)
+/-- A pole on a nondegenerate circle makes the weighted integral divergent, even after
+removing the point from the parameter domain. -/
+theorem not_circleIntegralOnExists_sub_zpow {n : ℤ} {c w : ℂ} {R : ℝ}
+    (hn : n < 0) (hR : R ≠ 0) (hw : w ∈ sphere c |R|) :
+    ¬CircleIntegralOnExists (fun z : {z : ℂ | n < 0 → z ≠ w} ↦
+      Checked.zpow (z.val - w) n (fun h ↦ (sub_ne_zero.mpr (z.2 h)).isUnit)) c R := by
+  intro hi
+  obtain ⟨hs, hint⟩ := circleIntegralOnExists_iff.mp hi
+  have h := circleIntegrable_sub_zpow_iff.mp
+    (circleIntegrableOn_of_weighted hR hs hint.integrable)
   exact h.elim hR fun h' ↦ h'.elim hn.not_ge (fun h'' ↦ h'' hw)
 
-/-- If `n ≠ -1` is an integer number, then the integral of `(z - w) ^ n` over the circle equals
-zero. -/
-theorem integral_sub_zpow_of_ne {n : ℤ} (hn : n ≠ -1) (c w : ℂ) (R : ℝ) :
-    circleIntegralOn (fun z : {z : ℂ | n < 0 → z ≠ w} ↦
-      Checked.zpow (z.val - w) n (fun h ↦ (sub_ne_zero.mpr (z.2 h)).isUnit)) c R = 0 := by
-  by_cases H : w ∈ sphere c |R| ∧ n < 0
-  · exact integral_sub_zpow_of_undef H.2 H.1
+
+/-- A derivative on the circle integrates to zero whenever the derivative-weighted
+angular integrand is integrable. The closed path supplies the target value. -/
+theorem hasCircleIntegral_zero_of_hasDerivWithinAt {f f' : ℂ → E} {c : ℂ} {R : ℝ}
+    (h : ∀ z ∈ sphere c |R|, HasDerivWithinAt f (f' z) (sphere c |R|) z)
+    (hi : CircleIntegrable f' c R) : HasCircleIntegral f' 0 c R := by
+  unfold HasCircleIntegral
+  rw [← sub_eq_zero.2 ((periodic_circleMap c R).comp f).eq]
+  refine intervalIntegral.hasIntervalIntegral_of_hasDerivAt (fun θ _ ↦ ?_) hi.out
+  exact (h _ (circleMap_mem_sphere' _ _ _)).scomp_hasDerivAt θ
+    (differentiable_circleMap _ _ _).hasDerivAt (circleMap_mem_sphere' _ _)
+
+theorem integral_eq_zero_of_hasDerivWithinAt' {f f' : ℂ → E} {c : ℂ} {R : ℝ}
+    (h : ∀ z ∈ sphere c |R|, HasDerivWithinAt f (f' z) (sphere c |R|) z)
+    (hi : CircleIntegrable f' c R) :
+    circleIntegral f' c R
+      (hasCircleIntegral_zero_of_hasDerivWithinAt h hi).circleIntegralExists = 0 :=
+  (hasCircleIntegral_zero_of_hasDerivWithinAt h hi).circleIntegral_eq
+
+theorem integral_eq_zero_of_hasDerivWithinAt {f f' : ℂ → E} {c : ℂ} {R : ℝ}
+    (hR : 0 ≤ R) (h : ∀ z ∈ sphere c R, HasDerivWithinAt f (f' z) (sphere c R) z)
+    (hi : CircleIntegrable f' c R) :
+    circleIntegral f' c R
+      (HasCircleIntegral.circleIntegralExists
+        (hasCircleIntegral_zero_of_hasDerivWithinAt ((abs_of_nonneg hR).symm ▸ h) hi)) = 0 :=
+  integral_eq_zero_of_hasDerivWithinAt' ((abs_of_nonneg hR).symm ▸ h) hi
+
+/-- An integer power other than `-1` has a primitive along any circle avoiding its poles.
+At radius zero the pullback vanishes identically. -/
+theorem hasCircleIntegralOn_sub_zpow_of_ne {n : ℤ} (hn : n ≠ -1) (c w : ℂ) (R : ℝ)
+    (hdom : R = 0 ∨ 0 ≤ n ∨ w ∉ sphere c |R|) :
+    HasCircleIntegralOn (fun z : {z : ℂ | n < 0 → z ≠ w} ↦
+      Checked.zpow (z.val - w) n (fun h ↦ (sub_ne_zero.mpr (z.2 h)).isUnit)) 0 c R := by
+  rcases hdom with rfl | hdom
+  · exact .zero_radius
+  have H : ¬ (w ∈ sphere c |R| ∧ n < 0) := fun h ↦ hdom.elim h.2.not_ge (fun nw ↦ nw h.1)
   have hs (θ : ℝ) (h : n < 0) : circleMap c R θ ≠ w :=
     ne_of_mem_of_not_mem (circleMap_mem_sphere' c R θ) fun hw ↦ H ⟨hw, h⟩
   have hu (θ : ℝ) (h : n < 0) : IsUnit (circleMap c R θ - w) :=
@@ -826,209 +1134,307 @@ theorem integral_sub_zpow_of_ne {n : ℤ} (hn : n ≠ -1) (c w : ℂ) (R : ℝ) 
   have hdcont : Continuous (fun θ ↦ deriv (circleMap c R) θ • g θ) := by
     simp_rw [deriv_circleMap]
     exact ((continuous_circleMap _ _).mul continuous_const).smul hg
-  rw [circleIntegralOn_eq_intervalIntegral (s := {z : ℂ | n < 0 → z ≠ w}) _ hs]
-  change (∫ θ in 0..2 * π, deriv (circleMap c R) θ • g θ) = 0
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun θ _ ↦ hd θ)
-    (hdcont.intervalIntegrable _ _), sub_eq_zero]
-  simp only [F, x, (periodic_circleMap c R).eq]
+  rw [hasCircleIntegralOn_iff_intervalIntegral (s := {z : ℂ | n < 0 → z ≠ w}) _ hs]
+  have hi := intervalIntegral.hasIntervalIntegral_of_hasDerivAt (fun θ _ ↦ hd θ)
+    (hdcont.intervalIntegrable 0 (2 * π))
+  have he : F (2 * π) = F 0 := by simp only [F, x, (periodic_circleMap c R).eq]
+  rw [he, sub_self] at hi
+  exact hi
+
+theorem integral_sub_zpow_of_ne {n : ℤ} (hn : n ≠ -1) (c w : ℂ) (R : ℝ)
+    (hdom : R = 0 ∨ 0 ≤ n ∨ w ∉ sphere c |R|) :
+    circleIntegralOn (fun z : {z : ℂ | n < 0 → z ≠ w} ↦
+      Checked.zpow (z.val - w) n (fun h ↦ (sub_ne_zero.mpr (z.2 h)).isUnit)) c R
+      (hasCircleIntegralOn_sub_zpow_of_ne hn c w R hdom).circleIntegralOnExists = 0 :=
+  (hasCircleIntegralOn_sub_zpow_of_ne hn c w R hdom).circleIntegralOn_eq
 
 end circleIntegral
 
-/-- The power series that is equal to
-$\frac{1}{2πi}\sum_{n=0}^{\infty}
-  \oint_{|z-c|=R} \left(\frac{w-c}{z - c}\right)^n \frac{1}{z-c}f(z)\,dz$ at
-`w - c`. The coefficients of this power series depend only on `f ∘ circleMap c R`, and the power
-series converges to `f w` if `f` is differentiable on the closed ball `Metric.closedBall c R` and
-`w` belongs to the corresponding open ball. For any circle integrable function `f`, this power
-series converges to the Cauchy integral for `f`. -/
-def cauchyPowerSeries (f : ℂ → E) (c : ℂ) (R : ℝ) {hR : IsUnit R} :
-    FormalMultilinearSeries ℂ ℂ E := fun n =>
+/-- The angular kernel for the `n`th coefficient of the Cauchy series. The derivative
+factor cancels one power of the centered denominator. -/
+def cauchyCoefficientKernel (f : ℂ → E) (c : ℂ) (R : ℝ) (hR : IsUnit R) (n : ℕ) (θ : ℝ) : E :=
+  Checked.inv (circleMap c R θ - c)
+    (isUnit_sub_center_of_mem_sphere hR ⟨_, circleMap_mem_sphere' c R θ⟩) ^ n •
+    f (circleMap c R θ)
+
+/-- Each coefficient must have an integral in the target. The zeroth kernel is the
+unweighted angular function, so this also implies circle integrability. -/
+def CauchyPowerSeriesExists (f : ℂ → E) (c : ℂ) (R : ℝ) (hR : IsUnit R) : Prop :=
+  ∀ n, IntervalIntegralExists (cauchyCoefficientKernel f c R hR n) volume 0 (2 * π)
+
+theorem CauchyPowerSeriesExists.circleIntegrable {f : ℂ → E} {c : ℂ} {R : ℝ} {hR : IsUnit R}
+    (h : CauchyPowerSeriesExists f c R hR) : CircleIntegrable f c R := by
+  have h₀ : cauchyCoefficientKernel f c R hR 0 = (fun θ ↦ f (circleMap c R θ)) := by
+    funext θ
+    simp [cauchyCoefficientKernel]
+  rw [CircleIntegrable, ← h₀]
+  exact (h 0).intervalIntegrable
+
+theorem CircleIntegrable.cauchyPowerSeriesExists [CompleteSpace E] {f : ℂ → E} {c : ℂ} {R : ℝ}
+    (hf : CircleIntegrable f c R) (hR : IsUnit R) : CauchyPowerSeriesExists f c R hR := by
+  have hθ (θ : ℝ) : IsUnit (circleMap c R θ - c) :=
+    isUnit_sub_center_of_mem_sphere hR ⟨circleMap c R θ, circleMap_mem_sphere' c R θ⟩
+  intro n
+  apply IntervalIntegrable.intervalIntegralExists
+  exact (circleIntegrable_def _ _ _).mp hf |>.continuousOn_smul
+    (((continuous_circleMap c R).sub continuous_const).fun_inv₀ (h0 := hθ) |>.pow n).continuousOn
+
+/-- Use the entire family of coefficient witnesses or circle integrability in a complete
+target. -/
+syntax (name := cauchyPowerSeriesExistsTac) "cauchy_power_series_exists" : tactic
+
+macro_rules
+  | `(tactic| cauchy_power_series_exists) => `(tactic| first
+    | assumption
+    | exact CircleIntegrable.cauchyPowerSeriesExists (by assumption) _
+    | fail "the Cauchy power series needs all its coefficient integrals in the target")
+
+/-- The formal Cauchy series with coefficients in the specified target space. -/
+def cauchyPowerSeries (f : ℂ → E) (c : ℂ) (R : ℝ) {hR : IsUnit R}
+    (h : CauchyPowerSeriesExists f c R hR := by cauchy_power_series_exists) :
+    FormalMultilinearSeries ℂ ℂ E := fun n ↦
   ContinuousMultilinearMap.mkPiRing ℂ _ <|
-    (2 * π * I : ℂ)⁻¹ • circleIntegralOn (fun z : sphere c |R| ↦
-      Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR z) ^ n •
-        Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR z) • f z.val) c R
+    (2 * π)⁻¹ • intervalIntegral (cauchyCoefficientKernel f c R hR n) 0 (2 * π) volume (h n)
+
+theorem hasCircleIntegralOn_cauchyPowerSeries (f : ℂ → E) (c : ℂ) (R : ℝ) (n : ℕ) (w : ℂ)
+    {hR : IsUnit R} (h : CauchyPowerSeriesExists f c R hR) :
+    HasCircleIntegralOn (fun z : sphere c |R| ↦
+      Checked.div w (z.val - c) (isUnit_sub_center_of_mem_sphere hR z) ^ n •
+        Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR z) • f z.val)
+      ((2 * π * I : ℂ) • cauchyPowerSeries f c R h n (fun _ ↦ w)) c R := by
+  rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)]
+  have hθ (θ : ℝ) : IsUnit (circleMap c R θ - c) :=
+    isUnit_sub_center_of_mem_sphere hR ⟨circleMap c R θ, circleMap_mem_sphere' c R θ⟩
+  convert! (hasIntervalIntegral_intervalIntegral (h n)).smul (I * w ^ n) using 1
+  · funext θ
+    simp only [deriv_circleMap, ← circleMap_sub_center c R θ, cauchyCoefficientKernel,
+      div_eq_mul_inv₀, mul_pow, smul_smul]
+    congr 1
+    field_simp [hθ θ]
+  · simp only [cauchyPowerSeries, ContinuousMultilinearMap.mkPiRing_apply, Fin.prod_const,
+      ← Complex.coe_smul, Complex.ofReal_inv, ofReal_mul,
+      ofReal_ofNat, smul_smul]
+    congr 1
+    field_simp
 
 theorem cauchyPowerSeries_apply (f : ℂ → E) (c : ℂ) (R : ℝ) (n : ℕ) (w : ℂ)
-    {hR : IsUnit R} :
-    (cauchyPowerSeries f c R (hR := hR) n fun _ => w) =
+    {hR : IsUnit R} (h : CauchyPowerSeriesExists f c R hR := by cauchy_power_series_exists) :
+    (cauchyPowerSeries f c R h n fun _ ↦ w) =
       (2 * π * I : ℂ)⁻¹ • circleIntegralOn (fun z : sphere c |R| ↦
         Checked.div w (z.val - c) (isUnit_sub_center_of_mem_sphere hR z) ^ n •
-          Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR z) • f z.val) c R := by
-  simp only [cauchyPowerSeries, ContinuousMultilinearMap.mkPiRing_apply, Fin.prod_const,
-    circleIntegralOn_sphere, div_eq_mul_inv₀, mul_pow, mul_smul]
-  simp_rw [← smul_comm (w ^ n), intervalIntegral.integral_smul]
-  rw [← smul_comm (w ^ n)]
+          Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR z) • f z.val) c R
+        (hasCircleIntegralOn_cauchyPowerSeries f c R n w h).circleIntegralOnExists := by
+  rw [(hasCircleIntegralOn_cauchyPowerSeries f c R n w h).circleIntegralOn_eq, inv_smul_smul₀]
 
-theorem norm_cauchyPowerSeries_le (f : ℂ → E) (c : ℂ) (R : ℝ) (n : ℕ) {hR : IsUnit R} :
-    ‖cauchyPowerSeries f c R (hR := hR) n‖ ≤
-      ((2 * π)⁻¹ * ∫ θ : ℝ in 0..2 * π, ‖f (circleMap c R θ)‖) *
-        Checked.inv |R| (abs_ne_zero.mpr hR.ne_zero).isUnit ^ n :=
+theorem norm_cauchyPowerSeries_le (f : ℂ → E) (c : ℂ) (R : ℝ) (n : ℕ) {hR : IsUnit R}
+    (h : CauchyPowerSeriesExists f c R hR := by cauchy_power_series_exists) :
+    ‖cauchyPowerSeries f c R h n‖ ≤
+      ((2 * π)⁻¹ * intervalIntegral (fun θ ↦ ‖f (circleMap c R θ)‖) 0 (2 * π) volume
+        (IntervalIntegrable.norm h.circleIntegrable).intervalIntegralExists) *
+          Checked.inv |R| (abs_ne_zero.mpr hR.ne_zero).isUnit ^ n := by
   let iR := Checked.inv |R| (abs_ne_zero.mpr hR.ne_zero).isUnit
-  let hθ (θ : ℝ) : IsUnit (circleMap c R θ - c) :=
-    isUnit_sub_center_of_mem_sphere hR ⟨circleMap c R θ, circleMap_mem_sphere' c R θ⟩
-  let g (θ : ℝ) := deriv (circleMap c R) θ •
-    Checked.inv (circleMap c R θ - c) (hθ θ) ^ n •
-      Checked.inv (circleMap c R θ - c) (hθ θ) • f (circleMap c R θ)
-  calc ‖cauchyPowerSeries f c R (hR := hR) n‖
-    _ = (2 * π)⁻¹ * ‖∫ θ in 0..2 * π, g θ‖ := by
-      simp [cauchyPowerSeries, circleIntegralOn_sphere, g, norm_smul]
-    _ ≤ (2 * π)⁻¹ * ∫ θ in 0..2 * π, ‖g θ‖ := by
-      gcongr
-      exact intervalIntegral.norm_integral_le_integral_norm (by positivity)
-    _ = (2 * π)⁻¹ * (iR ^ n * ∫ x : ℝ in 0..2 * π, ‖f (circleMap c R x)‖) := by
-      simp [g, iR, norm_smul, mul_left_comm |R|]
-      simpa only [smul_eq_mul] using
-        (intervalIntegral.integral_smul (a := 0) (b := 2 * π) (μ := volume)
-          (Checked.inv (|R| ^ n) ((abs_ne_zero.mpr hR.ne_zero).isUnit.pow n))
-          (fun θ : ℝ ↦ ‖f (circleMap c R θ)‖))
-    _ = ((2 * π)⁻¹ * ∫ θ : ℝ in 0..2 * π, ‖f (circleMap c R θ)‖) * iR ^ n := by
-      ring
+  have hnorm := (IntervalIntegrable.norm h.circleIntegrable).intervalIntegralExists
+  have he := (hasIntervalIntegral_intervalIntegral hnorm).smul (iR ^ n)
+  have he' : HasIntervalIntegral (fun θ ↦ ‖cauchyCoefficientKernel f c R hR n θ‖)
+      ((iR ^ n) • intervalIntegral (fun θ ↦ ‖f (circleMap c R θ)‖) 0 (2 * π) volume hnorm)
+      volume 0 (2 * π) := by
+    refine he.congr_ae (.of_forall fun θ ↦ ?_)
+    simp [cauchyCoefficientKernel, iR, norm_smul]
+  rw [cauchyPowerSeries, ContinuousMultilinearMap.norm_mkPiRing, norm_smul, Real.norm_of_nonneg
+    (inv_nonneg.mpr Real.two_pi_pos.le)]
+  refine (mul_le_mul_of_nonneg_left
+    (intervalIntegral.norm_integral_le_integral_norm Real.two_pi_pos.le (h n))
+    (inv_nonneg.mpr Real.two_pi_pos.le)).trans ?_
+  rw [he'.intervalIntegral_eq, smul_eq_mul]
+  exact le_of_eq (by dsimp only [iR]; ring)
 
-theorem le_radius_cauchyPowerSeries (f : ℂ → E) (c : ℂ) (R : ℝ≥0) {hR : IsUnit (R : ℝ)} :
-    ↑R ≤ (cauchyPowerSeries f c R (hR := hR)).radius := by
-  refine
-    (cauchyPowerSeries f c R (hR := hR)).le_radius_of_bound
-      ((2 * π)⁻¹ * ∫ θ : ℝ in 0..2 * π, ‖f (circleMap c R θ)‖) fun n => ?_
-  refine (mul_le_mul_of_nonneg_right (norm_cauchyPowerSeries_le _ _ _ _ (hR := hR))
+theorem le_radius_cauchyPowerSeries (f : ℂ → E) (c : ℂ) (R : ℝ≥0) {hR : IsUnit (R : ℝ)}
+    (h : CauchyPowerSeriesExists f c R hR := by cauchy_power_series_exists) :
+    ↑R ≤ (cauchyPowerSeries f c R h).radius := by
+  refine (cauchyPowerSeries f c R h).le_radius_of_bound
+    ((2 * π)⁻¹ * intervalIntegral (fun θ ↦ ‖f (circleMap c R θ)‖) 0 (2 * π) volume
+      (IntervalIntegrable.norm h.circleIntegrable).intervalIntegralExists) fun n ↦ ?_
+  refine (mul_le_mul_of_nonneg_right (norm_cauchyPowerSeries_le _ _ _ _ h)
     (pow_nonneg R.coe_nonneg _)).trans ?_
   simp only [abs_of_nonneg R.coe_nonneg, inv_pow₀, inv_mul_cancel_right₀, le_refl]
 
-/-- For any circle integrable function `f`, the power series `cauchyPowerSeries f c R` multiplied
-by `2πI` converges to the integral `∮ z in C(c, R), (z - w)⁻¹ • f z` on the open disc
-`Metric.ball c R`. -/
-theorem hasSum_two_pi_I_cauchyPowerSeries_integral {f : ℂ → E} {c : ℂ} {R : ℝ} {w : ℂ}
-    (hf : CircleIntegrable f c R) (hw : ‖w‖ < R) :
-    HasSum (fun n : ℕ ↦ circleIntegralOn (fun z : sphere c |R| ↦
-      Checked.div w (z.val - c)
-        (isUnit_sub_center_of_mem_sphere (norm_nonneg w |>.trans_lt hw).ne'.isUnit z) ^ n •
-        Checked.inv (z.val - c)
-          (isUnit_sub_center_of_mem_sphere (norm_nonneg w |>.trans_lt hw).ne'.isUnit z) •
-          f z.val) c R)
-      (circleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - (c + w))
-        (isUnit_sub_of_mem_sphere_of_mem_ball
-          (mem_ball_iff_norm.mpr (by simpa only [add_sub_cancel_left] using hw)) z)
-          • f z.val) c R) := by
+/-- The Cauchy kernel at a point of the open disc, defined on its boundary. -/
+def cauchyIntegralKernel (f : ℂ → E) (c : ℂ) (R : ℝ) (w : ball c R) (z : sphere c |R|) : E :=
+  Checked.inv (z.val - w.val) (isUnit_sub_of_mem_sphere_of_mem_ball w.property z) • f z.val
+
+/-- The Cauchy integral has the given target value exactly when the Cauchy series sums to
+that value after multiplication by the normalization factor. -/
+theorem hasCircleIntegralOn_iff_hasSum_cauchyPowerSeries {f : ℂ → E} {c : ℂ} {R : ℝ}
+    {w : ℂ} (hw : ‖w‖ < R)
+    (h : CauchyPowerSeriesExists f c R (norm_nonneg w |>.trans_lt hw).ne'.isUnit)
+    {v : E} :
+    HasCircleIntegralOn (cauchyIntegralKernel f c R
+      ⟨c + w, mem_ball_iff_norm.mpr (by simpa only [add_sub_cancel_left] using hw)⟩) v c R ↔
+      HasSum (fun n : ℕ ↦ (2 * π * I : ℂ) • cauchyPowerSeries f c R h n (fun _ ↦ w)) v := by
   have hR : 0 < R := (norm_nonneg w).trans_lt hw
   let hθ (θ : ℝ) : IsUnit (circleMap c R θ - c) :=
     isUnit_sub_center_of_mem_sphere hR.ne'.isUnit ⟨circleMap c R θ, circleMap_mem_sphere' c R θ⟩
   have hwR : ‖w‖ / R ∈ Ico (0 : ℝ) 1 :=
     ⟨div_nonneg (norm_nonneg w) hR.le, (div_lt_one hR).2 hw⟩
-  simp only [circleIntegralOn_sphere]
+  rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)]
   obtain ⟨C, hC⟩ := summable_geometric_of_lt_one hwR.1 hwR.2
-  refine intervalIntegral.hasSum_integral_of_dominated_convergence
-      (Bnd := fun θ ↦ ‖f (circleMap c R θ)‖ * C)
-      (fun n θ => ‖f (circleMap c R θ)‖ * (‖w‖ / R) ^ n) (fun n => ?_) (fun n => ?_) ?_ ?_ ?_
-  · simp only [deriv_circleMap]
-    apply_rules [AEStronglyMeasurable.smul, hf.def'.1] <;> apply Measurable.aestronglyMeasurable
-    · fun_prop
-    · exact ((continuous_const.div₀ ((continuous_circleMap _ _).sub continuous_const)
-        (h₀ := hθ)).pow _).measurable
-    · exact (((continuous_circleMap _ _).sub continuous_const).fun_inv₀ (h0 := hθ)).measurable
-  · simp [norm_smul, abs_of_pos hR, mul_left_comm R, mul_comm ‖_‖]
-  · exact Eventually.of_forall fun _ _ => hC.mul_left _
-  · exact hf.norm.mul_continuousOn continuousOn_const
-  · refine Eventually.of_forall fun θ _ => HasSum.const_smul _ ?_
-    simp only [smul_smul]
+  have hF (n : ℕ) := (hasCircleIntegralOn_iff_intervalIntegral _
+    (circleMap_mem_sphere' c R)).mp (hasCircleIntegralOn_cauchyPowerSeries f c R n w h)
+  refine intervalIntegral.hasIntervalIntegral_iff_hasSum_of_dominated_convergence
+    (B := fun θ ↦ ‖f (circleMap c R θ)‖ * C)
+    (fun n θ ↦ ‖f (circleMap c R θ)‖ * (‖w‖ / R) ^ n) hF ?_ ?_ ?_ ?_
+  · intro n
+    exact .of_forall fun θ ↦ by
+      simp [norm_smul, abs_of_pos hR, mul_left_comm R, mul_comm ‖_‖]
+  · exact Eventually.of_forall fun _ ↦ hC.mul_left _
+  · exact (IntervalIntegrable.norm h.circleIntegrable).mul_continuousOn continuousOn_const
+  · refine Eventually.of_forall fun θ ↦ HasSum.const_smul _ ?_
+    simp only [cauchyIntegralKernel, smul_smul]
     refine HasSum.smul_const ?_ _
     have : ‖Checked.div w (circleMap c R θ - c) (hθ θ)‖ < 1 := by
       simpa [abs_of_pos hR] using hwR.2
     convert! (hasSum_geometric_of_norm_lt_one this).mul_right _ using 1
     field [hθ θ]
 
-/-- For any circle integrable function `f`, the power series `cauchyPowerSeries f c R`, `R > 0`,
-converges to the Cauchy integral `(2 * π * I : ℂ)⁻¹ • ∮ z in C(c, R), (z - w)⁻¹ • f z` on the open
-disc `Metric.ball c R`. -/
-theorem hasSum_cauchyPowerSeries_integral {f : ℂ → E} {c : ℂ} {R : ℝ} {w : ℂ}
-    (hf : CircleIntegrable f c R) (hw : ‖w‖ < R) :
-    HasSum (fun n => cauchyPowerSeries f c R (hR := (norm_nonneg w |>.trans_lt hw).ne'.isUnit)
-      n fun _ => w)
-      ((2 * π * I : ℂ)⁻¹ • circleIntegralOn (fun z : sphere c |R| ↦
-        Checked.inv (z.val - (c + w))
-          (isUnit_sub_of_mem_sphere_of_mem_ball (mem_ball_iff_norm.mpr
-            (by simpa only [add_sub_cancel_left] using hw)) z) • f z.val) c R) := by
-  simp only [cauchyPowerSeries_apply]
-  exact (hasSum_two_pi_I_cauchyPowerSeries_integral hf hw).const_smul _
+section CauchySum
 
-/-- The radius bound gives summability of the Cauchy series throughout the open disc. -/
-theorem summable_cauchyPowerSeries [CompleteSpace E] (f : ℂ → E) (c : ℂ) {R : ℝ} {w : ℂ}
-    (hw : ‖w‖ < R) :
-    Summable (fun n ↦ cauchyPowerSeries f c R (hR := (norm_nonneg w |>.trans_lt hw).ne'.isUnit)
-      n fun _ ↦ w) := by
+variable {f : ℂ → E} {c : ℂ} {R : ℝ} {w : ℂ} {v : E}
+
+theorem hasSum_two_pi_I_cauchyPowerSeries_integral (hw : ‖w‖ < R)
+    (h : CauchyPowerSeriesExists f c R (norm_nonneg w |>.trans_lt hw).ne'.isUnit)
+    (hI : HasCircleIntegralOn (cauchyIntegralKernel f c R
+      ⟨c + w, mem_ball_iff_norm.mpr (by simpa only [add_sub_cancel_left] using hw)⟩) v c R) :
+    HasSum (fun n : ℕ ↦ (2 * π * I : ℂ) • cauchyPowerSeries f c R h n (fun _ ↦ w)) v :=
+  (hasCircleIntegralOn_iff_hasSum_cauchyPowerSeries hw h).mp hI
+
+/-- On the open disc the Cauchy series sums to the normalized path integral whenever the
+specified integral belongs to the original space. -/
+theorem hasSum_cauchyPowerSeries_integral (hw : ‖w‖ < R)
+    (h : CauchyPowerSeriesExists f c R (norm_nonneg w |>.trans_lt hw).ne'.isUnit)
+    (hI : HasCircleIntegralOn (cauchyIntegralKernel f c R
+      ⟨c + w, mem_ball_iff_norm.mpr (by simpa only [add_sub_cancel_left] using hw)⟩) v c R) :
+    HasSum (fun n : ℕ ↦ cauchyPowerSeries f c R h n (fun _ ↦ w)) ((2 * π * I : ℂ)⁻¹ • v) := by
+  refine ((hasSum_two_pi_I_cauchyPowerSeries_integral hw h hI).const_smul
+    ((2 * π * I : ℂ)⁻¹)).congr_fun fun n ↦ ?_
+  rw [inv_smul_smul₀]
+
+/-- In a complete space the radius estimate supplies convergence throughout the disc. -/
+theorem summable_cauchyPowerSeries [CompleteSpace E] (hw : ‖w‖ < R)
+    (h : CauchyPowerSeriesExists f c R (norm_nonneg w |>.trans_lt hw).ne'.isUnit) :
+    Summable (fun n ↦ cauchyPowerSeries f c R h n fun _ ↦ w) := by
   have hR := (norm_nonneg w).trans_lt hw
   apply FormalMultilinearSeries.summable
   rw [Metric.mem_eball, edist_zero_right, enorm_eq_nnnorm]
   exact lt_of_lt_of_le (ENNReal.coe_lt_coe.mpr (show ‖w‖₊ < (⟨R, hR.le⟩ : ℝ≥0) from hw))
-    (le_radius_cauchyPowerSeries f c ⟨R, hR.le⟩ (hR := hR.ne'.isUnit))
+    (le_radius_cauchyPowerSeries f c ⟨R, hR.le⟩ h)
 
-/-- For any circle integrable function `f`, the power series `cauchyPowerSeries f c R`, `R > 0`,
-converges to the Cauchy integral `(2 * π * I : ℂ)⁻¹ • ∮ z in C(c, R), (z - w)⁻¹ • f z` on the open
-disc `Metric.ball c R`. -/
-theorem sum_cauchyPowerSeries_eq_integral [CompleteSpace E] {f : ℂ → E} {c : ℂ} {R : ℝ} {w : ℂ}
-    (hf : CircleIntegrable f c R) (hw : ‖w‖ < R) :
-    (cauchyPowerSeries f c R (hR := (norm_nonneg w |>.trans_lt hw).ne'.isUnit)).sum w
-      (summable_cauchyPowerSeries f c hw).hasUniqueSum =
-      (2 * π * I : ℂ)⁻¹ • circleIntegralOn (fun z : sphere c |R| ↦
-        Checked.inv (z.val - (c + w))
-          (isUnit_sub_of_mem_sphere_of_mem_ball (mem_ball_iff_norm.mpr
-            (by simpa only [add_sub_cancel_left] using hw)) z) • f z.val) c R :=
-  (hasSum_cauchyPowerSeries_integral hf hw).tsum_eq
+/-- On an open disc, summability in the target and descent of the corresponding Cauchy
+integral are equivalent once the coefficients lie in the target. -/
+theorem circleIntegralOnExists_cauchyIntegralKernel_iff (w : ball c R)
+    (h : CauchyPowerSeriesExists f c R (norm_nonneg _ |>.trans_lt
+      (mem_ball_iff_norm.mp w.2)).ne'.isUnit) :
+    CircleIntegralOnExists (cauchyIntegralKernel f c R w) c R ↔
+      Summable (fun n : ℕ ↦ cauchyPowerSeries f c R h n (fun _ ↦ w.val - c)) := by
+  have hw := mem_ball_iff_norm.mp w.2
+  have he : (⟨c + (w.val - c), mem_ball_iff_norm.mpr
+      (by simpa only [add_sub_cancel_left] using hw)⟩ : ball c R) = w :=
+    Subtype.ext (by dsimp only; abel)
+  constructor
+  · rintro ⟨v, hv⟩
+    exact (hasSum_cauchyPowerSeries_integral hw h (v := v) (by rwa [he])).summable
+  · rintro ⟨v, hs⟩
+    have hi := (hasCircleIntegralOn_iff_hasSum_cauchyPowerSeries hw h).mpr
+      (hs.const_smul (2 * π * I : ℂ))
+    rw [he] at hi
+    exact hi.circleIntegralOnExists
 
-/-- For any circle integrable function `f`, the power series `cauchyPowerSeries f c R`, `R > 0`,
-converges to the Cauchy integral `(2 * π * I : ℂ)⁻¹ • ∮ z in C(c, R), (z - w)⁻¹ • f z` on the open
-disc `Metric.ball c R`. -/
-theorem hasFPowerSeriesOn_cauchy_integral {f : ℂ → E} {c : ℂ} {R : ℝ≥0}
-    (hf : CircleIntegrable f c R) (hR : 0 < R) :
-    HasFPowerSeriesOnBall (fun w : ball c (R : ℝ) ↦ (2 * π * I : ℂ)⁻¹ •
-      circleIntegralOn (fun z : sphere c |(R : ℝ)| ↦
-        Checked.inv (z.val - w.val) (isUnit_sub_of_mem_sphere_of_mem_ball w.2 z) • f z.val) c R)
-      (cauchyPowerSeries f c R (hR := (show 0 < (R : ℝ) from hR).ne'.isUnit))
+theorem CircleIntegrable.circleIntegralOnExists_cauchyIntegralKernel [CompleteSpace E]
+    (hf : CircleIntegrable f c R) (w : ball c R) :
+    CircleIntegralOnExists (cauchyIntegralKernel f c R w) c R := by
+  have hw := mem_ball_iff_norm.mp w.2
+  have h := hf.cauchyPowerSeriesExists (norm_nonneg _ |>.trans_lt hw).ne'.isUnit
+  exact (circleIntegralOnExists_cauchyIntegralKernel_iff w h).mpr (summable_cauchyPowerSeries hw h)
+
+theorem sum_cauchyPowerSeries_eq_integral (hw : ‖w‖ < R)
+    (h : CauchyPowerSeriesExists f c R (norm_nonneg w |>.trans_lt hw).ne'.isUnit)
+    (hI : HasCircleIntegralOn (cauchyIntegralKernel f c R
+      ⟨c + w, mem_ball_iff_norm.mpr (by simpa only [add_sub_cancel_left] using hw)⟩) v c R) :
+    (cauchyPowerSeries f c R h).sum w (hasSum_cauchyPowerSeries_integral hw h hI).hasUniqueSum =
+      (2 * π * I : ℂ)⁻¹ • v :=
+  (hasSum_cauchyPowerSeries_integral hw h hI).tsum_eq
+
+/-- The Cauchy integrals have a power series when all the coefficients and the values
+on the disc descend to the original target. -/
+theorem hasFPowerSeriesOn_cauchy_integral {R : ℝ≥0} (hR : 0 < R)
+    (h : CauchyPowerSeriesExists f c R (show 0 < (R : ℝ) from hR).ne'.isUnit)
+    {V : ball c (R : ℝ) → E}
+    (hv : ∀ z, HasCircleIntegralOn (cauchyIntegralKernel f c R z) (V z) c R) :
+    HasFPowerSeriesOnBall (fun z ↦ (2 * π * I : ℂ)⁻¹ • V z) (cauchyPowerSeries f c R h)
       ⟨c, mem_ball_self (show 0 < (R : ℝ) from hR)⟩ R Subtype.val := by
-  refine ⟨le_radius_cauchyPowerSeries _ _ _ (hR := (show 0 < (R : ℝ) from hR).ne'.isUnit),
-    ENNReal.coe_pos.2 hR, ?_⟩
+  refine ⟨le_radius_cauchyPowerSeries f c R h, ENNReal.coe_pos.2 hR, ?_⟩
   intro w _
-  have hw : c + (w.val - c) = w.val := by abel
-  simpa only [hw] using
-    hasSum_cauchyPowerSeries_integral hf (mem_ball_iff_norm.mp w.2)
+  refine hasSum_cauchyPowerSeries_integral (mem_ball_iff_norm.mp w.2) h ?_
+  have hmem := mem_ball_iff_norm.mp w.2
+  have he : (⟨c + (w.val - c), mem_ball_iff_norm.mpr
+      (by simpa only [add_sub_cancel_left] using hmem)⟩ : ball c (R : ℝ)) = w :=
+    Subtype.ext (by dsimp only; abel)
+  rw [he]
+  exact hv w
+
+end CauchySum
 
 namespace circleIntegral
 
-/-- Integral $\oint_{|z-c|=R} \frac{dz}{z-w} = 2πi$ whenever $|w-c| < R$. -/
-theorem integral_sub_inv_of_mem_ball {c w : ℂ} {R : ℝ} (hw : w ∈ ball c R) :
-    circleIntegralOn (fun z : sphere c |R| ↦
-      Checked.inv (z.val - w) (isUnit_sub_of_mem_sphere_of_mem_ball hw z)) c R = 2 * π * I := by
+/-- The centered kernel integrates to `2πi` at any pole strictly inside the circle. -/
+theorem hasCircleIntegralOn_sub_inv_of_mem_ball {c w : ℂ} {R : ℝ} (hw : w ∈ ball c R) :
+    HasCircleIntegralOn (fun z : sphere c |R| ↦
+      Checked.inv (z.val - w) (isUnit_sub_of_mem_sphere_of_mem_ball hw z)) (2 * π * I) c R := by
   have hR : 0 < R := dist_nonneg.trans_lt hw
-  suffices H : HasSum (fun n : ℕ ↦ circleIntegralOn (fun z : sphere c |R| ↦
-      Checked.div (w - c) (z.val - c) (isUnit_sub_center_of_mem_sphere hR.ne'.isUnit z) ^ n *
-        Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR.ne'.isUnit z)) c R)
-      (2 * π * I) by
-    have A : CircleIntegrable (fun _ => (1 : ℂ)) c R := continuousOn_const.circleIntegrable'
-    refine (H.unique ?_).symm
-    simpa only [smul_eq_mul, mul_one, add_sub_cancel] using
-      hasSum_two_pi_I_cauchyPowerSeries_integral A (mem_ball_iff_norm.1 hw)
-  let u (z : sphere c |R|) :=
-    Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR.ne'.isUnit z)
-  let q (z : sphere c |R|) :=
-    Checked.div (w - c) (z.val - c) (isUnit_sub_center_of_mem_sphere hR.ne'.isUnit z)
-  change HasSum (fun n : ℕ ↦ circleIntegralOn (fun z ↦ q z ^ n * u z) c R) (2 * π * I)
-  have h₀ : circleIntegralOn (fun z ↦ q z ^ 0 * u z) c R = 2 * π * I := by
-    simpa only [pow_zero, one_mul, u] using integral_sub_center_inv c hR.ne'
-  refine h₀ ▸ hasSum_single _ fun n hn ↦ ?_
-  have hₙ : circleIntegralOn (fun z ↦ u z ^ (n + 1)) c R = 0 := by
+  have hnorm := mem_ball_iff_norm.mp hw
+  have h := (circleIntegrable_const (1 : ℂ) c R).cauchyPowerSeriesExists hR.ne'.isUnit
+  let p := cauchyPowerSeries (fun _ ↦ (1 : ℂ)) c R h
+  have hcoeff (n : ℕ) := hasCircleIntegralOn_cauchyPowerSeries
+    (fun _ ↦ (1 : ℂ)) c R n (w - c) h
+  have hz : (2 * π * I : ℂ) • p 0 (fun _ ↦ w - c) = 2 * π * I := by
+    have h₀ := hcoeff 0
+    simp only [pow_zero, smul_eq_mul, one_mul, mul_one] at h₀
+    exact h₀.unique (hasCircleIntegralOn_sub_center_inv c hR.ne')
+  have hs : HasSum (fun n ↦ (2 * π * I : ℂ) • p n (fun _ ↦ w - c)) (2 * π * I) := by
+    let u (n : ℕ) := (2 * π * I : ℂ) • p n (fun _ ↦ w - c)
+    change HasSum u (2 * π * I)
+    rw [← hz]
+    refine hasSum_single 0 fun n hn ↦ ?_
+    refine (hcoeff n).unique ?_
+    rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)]
     have hn' : (-((n + 1 : ℕ) : ℤ)) ≠ -1 := by omega
-    have h := integral_sub_zpow_of_ne hn' c c R
+    have hi := hasCircleIntegralOn_sub_zpow_of_ne hn' c c R
+      (.inr (.inr (by rw [mem_sphere, dist_self]; exact (abs_ne_zero.mpr hR.ne').symm)))
     have hmap (θ : ℝ) : circleMap c R θ ∈ {z : ℂ | (-((n + 1 : ℕ) : ℤ)) < 0 → z ≠ c} :=
       fun _ ↦ circleMap_ne_center hR.ne'
-    rw [circleIntegralOn_eq_intervalIntegral _ hmap] at h
-    rw [circleIntegralOn_sphere]
-    convert h using 2
-    rfl
-  calc
-    _ = (w - c) ^ n * circleIntegralOn (fun z ↦ u z ^ (n + 1)) c R := by
-      simp only [circleIntegralOn_sphere, q, u, div_eq_mul_inv₀, mul_pow, pow_succ, smul_eq_mul]
-      rw [← intervalIntegral.integral_const_mul]
-      congr 1
-      funext θ
-      ring
-    _ = 0 := by rw [hₙ, mul_zero]
+    rw [hasCircleIntegralOn_iff_intervalIntegral _ hmap] at hi
+    have hi' := hi.smul ((w - c) ^ n)
+    rw [smul_zero] at hi'
+    refine hi'.congr_ae (.of_forall fun θ ↦ ?_)
+    dsimp only
+    have hu : IsUnit (circleMap c R θ - c) :=
+      (sub_ne_zero.mpr (circleMap_ne_center hR.ne')).isUnit
+    simp only [smul_eq_mul, div_eq_mul_inv₀, mul_pow, mul_one]
+    change (w - c) ^ n * (deriv (circleMap c R) θ id *
+      ((circleMap c R θ - c)⁻¹ ^ (n + 1))) = _
+    rw [pow_succ]
+    ring
+  have hi := (hasCircleIntegralOn_iff_hasSum_cauchyPowerSeries hnorm h).mpr hs
+  have he : (⟨c + (w - c), mem_ball_iff_norm.mpr
+      (by simpa only [add_sub_cancel_left] using hnorm)⟩ : ball c R) = ⟨w, hw⟩ :=
+    Subtype.ext (by dsimp only; abel)
+  rw [he] at hi
+  simpa +unfoldPartialApp only [cauchyIntegralKernel, smul_eq_mul, mul_one] using hi
+
+/-- Integral of the Cauchy kernel at a point strictly inside the circle. -/
+theorem integral_sub_inv_of_mem_ball {c w : ℂ} {R : ℝ} (hw : w ∈ ball c R) :
+    circleIntegralOn (fun z : sphere c |R| ↦
+      Checked.inv (z.val - w) (isUnit_sub_of_mem_sphere_of_mem_ball hw z)) c R
+      (hasCircleIntegralOn_sub_inv_of_mem_ball hw).circleIntegralOnExists = 2 * π * I :=
+  (hasCircleIntegralOn_sub_inv_of_mem_ball hw).circleIntegralOn_eq
 
 end circleIntegral

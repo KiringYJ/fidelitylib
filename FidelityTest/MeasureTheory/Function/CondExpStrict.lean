@@ -139,9 +139,27 @@ example : ¬∃ g, IsCondExp ⊥ (volume : Measure ℝ) ((Icc (0 : ℝ) 1).indic
     have hint : Integrable (fun _ : ℝ ↦ c) volume := (hg.integrable hf).congr hgg'
     by_contra hc
     exact (integrable_const_iff.1 hint).resolve_left hc |>.measure_univ_lt_top.ne (by simp)
-  have h := hg.integral_eq hf
-  rw [integral_congr_ae hgg', hc, integral_zero, integral_indicator measurableSet_Icc] at h
-  simp at h
+  have h₀ : HasBochnerIntegral g 0 volume := by
+    apply HasBochnerIntegral.zero.congr
+    filter_upwards [hgg'] with x hx
+    simpa [hc] using hx.symm
+  have h₁ : HasBochnerIntegral ((Icc (0 : ℝ) 1).indicator (1 : ℝ → ℝ))
+      (volume.real (Icc (0 : ℝ) 1)) volume :=
+    (hasBochnerIntegral_one_restrict (by simp)).indicator measurableSet_Icc
+  have he := hg.integral_eq hf
+  rw [h₀.integral_eq, h₁.integral_eq] at he
+  simp at he
+
+/-- Conditioning on the trivial σ-algebra has a constant version on a nonzero finite
+measure space. -/
+example [IsFiniteMeasure μ] [NeZero μ] (hf : Integrable f μ) :
+    IsCondExp ⊥ μ f (fun _ ↦ average μ f
+      (.of_finite (NeZero.ne _) hf.bochnerIntegralExists)) :=
+  isCondExp_bot _
+
+/-- Conditioning on a zero measure leaves every version valid, although there is no average. -/
+example : IsCondExp ⊥ (0 : Measure[m0] α) f g ∧ ¬ AverageExists f (0 : Measure[m0] α) :=
+  ⟨isCondExp_zero_measure, fun h ↦ h.mass_ne_zero (by simp)⟩
 
 /-! Martingales. -/
 
@@ -152,7 +170,8 @@ example (hF : Martingale F ℱ μ) {i j : ι} (hij : i ≤ j) : IsCondExp (ℱ i
   hF.isCondExp hij
 
 example (hF : Martingale F ℱ μ) {i j : ι} (hij : i ≤ j) {s : Set α} (hs : s ∈ ℱ i) :
-    ∫ x in s, F i x ∂μ = ∫ x in s, F j x ∂μ :=
+    integral (μ.restrict s) (F i) (hF.integrable i).restrict.bochnerIntegralExists =
+      integral (μ.restrict s) (F j) (hF.integrable j).restrict.bochnerIntegralExists :=
   hF.setIntegral_eq hij hs
 
 /-- Every version of the conditional expectation of a submartingale dominates it. -/

@@ -60,20 +60,17 @@ lemma norm_sub_le_integral_of_norm_deriv_le_of_le {B : ℝ → ℝ} (hab : a ≤
       hfB.mono fun t htB ht ↦ by
         simpa only [hdg t ht, UniformSpace.Completion.norm_coe] using htB ht
     simpa [g, ← dist_eq_norm_sub] using this hgc hgd hgn inferInstance
-  -- In a complete space, we have
-  -- `‖f b - f a‖ = ‖∫ t in a..b, deriv f t‖ ≤ ∫ t in a..b, ‖deriv f t‖`
   have hfB' : (‖deriv f ·‖) ≤ᵐ[volume.restrict (uIoc a b)] B := by
     rwa [uIoc_of_le hab, ← Measure.restrict_congr_set Ioo_ae_eq_Ioc, EventuallyLE,
         ae_restrict_iff' measurableSet_Ioo]
-  rw [← intervalIntegral.integral_eq_sub_of_hasDeriv_right (f' := deriv f)]
-  · apply intervalIntegral.norm_integral_le_of_norm_le hab _ hBi
-    rwa [← ae_restrict_iff' measurableSet_Ioc, ← uIoc_of_le hab]
-  · rwa [uIcc_of_le hab]
-  · rw [min_eq_left hab, max_eq_right hab]
-    intro t ht
-    exact hfd.hasDerivAt (isOpen_Ioo.mem_nhds ht) |>.hasDerivWithinAt
-  · apply hBi.mono_fun (aestronglyMeasurable_deriv _ _)
-    exact hfB'.trans <| .of_forall fun _ ↦ le_abs_self _
+  have hi : IntervalIntegrable (deriv f) volume a b :=
+    hBi.mono_fun (aestronglyMeasurable_deriv _ _)
+      (hfB'.trans <| .of_forall fun _ ↦ le_abs_self _)
+  have hv := intervalIntegral.hasIntervalIntegral_of_hasDerivAt_of_le hab hfc
+    (fun _ ht ↦ hfd.hasDerivAt (isOpen_Ioo.mem_nhds ht)) hi
+  rw [← hv.intervalIntegral_eq]
+  apply intervalIntegral.norm_integral_le_of_norm_le hab _ hBi hv.intervalIntegralExists
+  rwa [← ae_restrict_iff' measurableSet_Ioc, ← uIoc_of_le hab]
 
 /-- Let `f : ℝ → E` be a function which is continuous on `[a, b]` and is differentiable on `(a, b)`.
 Suppose that `‖f' t‖ ≤ C` for a.e. `t ∈ (a, b)`.
@@ -87,6 +84,9 @@ lemma norm_sub_le_mul_volume_of_norm_deriv_le_of_le {C : ℝ} (hab : a ≤ b)
     ‖f b - f a‖ ≤ C * volume.real {x ∈ Ioo a b | deriv f x ≠ 0} := by
   set s := toMeasurable volume {x | deriv f x ≠ 0}
   have hsm : MeasurableSet s := by measurability
+  have hi : IntervalIntegrable (indicator s (fun _ ↦ C)) volume a b := by
+    rw [intervalIntegrable_iff_integrableOn_Ioo_of_le hab]
+    refine (integrableOn_const ?_ ?_).indicator hsm <;> simp
   have hle : ‖f b - f a‖ ≤ ∫ t in a..b, indicator s (fun _ ↦ C) t := by
     apply norm_sub_le_integral_of_norm_deriv_le_of_le hab hfc hfd
     · refine hnorm.mono fun t ht ht_mem ↦ ?_
@@ -94,14 +94,21 @@ lemma norm_sub_le_mul_volume_of_norm_deriv_le_of_le {C : ℝ} (hab : a ≤ b)
       · exact fun _ ↦ ht ht_mem
       · simp only [s, norm_le_zero_iff]
         exact not_imp_comm.2 fun h ↦ subset_toMeasurable _ _ h
-    · rw [intervalIntegrable_iff_integrableOn_Ioo_of_le hab]
-      refine (integrableOn_const ?_ ?_).indicator hsm <;> simp
+    · exact hi
   refine hle.trans_eq ?_
-  rw [intervalIntegral.integral_of_le hab, Measure.restrict_congr_set Ioo_ae_eq_Ioc.symm,
-    integral_indicator hsm, Measure.restrict_restrict hsm, setIntegral_const, smul_eq_mul, mul_comm]
-  simp only [measureReal_def, s]
-  rw [Measure.measure_toMeasurable_inter_of_sFinite measurableSet_Ioo]
-  simp only [inter_def, mem_ofPred_eq, and_comm]
+  apply (intervalIntegral_eq_iff_hasIntervalIntegral hi.intervalIntegralExists).mpr
+  rw [hasIntervalIntegral_iff_of_le hab, Measure.restrict_congr_set Ioo_ae_eq_Ioc.symm]
+  apply HasBochnerIntegral.of_restrict_indicator _ hsm
+  rw [Measure.restrict_restrict hsm]
+  have : IsFiniteMeasure (volume.restrict (s ∩ Ioo a b)) :=
+    isFiniteMeasure_restrict.mpr ((measure_mono inter_subset_right).trans_lt
+      measure_Ioo_lt_top).ne
+  have H := hasBochnerIntegral_const (μ := volume.restrict (s ∩ Ioo a b)) C
+  rwa [measureReal_restrict_apply_univ, smul_eq_mul, mul_comm, measureReal_def,
+    show volume (s ∩ Ioo a b) = volume {x ∈ Ioo a b | deriv f x ≠ 0} by
+      unfold s
+      rw [Measure.measure_toMeasurable_inter_of_sFinite measurableSet_Ioo]
+      simp only [inter_def, mem_ofPred_eq, and_comm], ← measureReal_def] at H
 
 end Line
 

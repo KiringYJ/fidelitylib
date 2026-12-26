@@ -38,68 +38,110 @@ lemma IsMarkovKernel.integrable (μ : Measure α) [IsFiniteMeasure μ]
     Integrable (fun x => (κ x).real s) μ :=
   IsFiniteKernel.integrable μ κ hs
 
-lemma integral_congr_ae₂ {f g : α → β → E} {μ : Measure α} (h : ∀ᵐ a ∂μ, f a =ᵐ[κ a] g a) :
-    ∫ a, ∫ b, f a b ∂(κ a) ∂μ = ∫ a, ∫ b, g a b ∂(κ a) ∂μ := by
-  apply integral_congr_ae
-  filter_upwards [h] with _ ha
-  apply integral_congr_ae
-  filter_upwards [ha] with _ hb using hb
+lemma integral_congr_ae₂ {f g : α → β → E} {μ : Measure α} {F G : α → E}
+    (h : ∀ᵐ a ∂μ, f a =ᵐ[κ a] g a)
+    (hF : ∀ᵐ a ∂μ, HasBochnerIntegral (f a) (F a) (κ a))
+    (hG : ∀ᵐ a ∂μ, HasBochnerIntegral (g a) (G a) (κ a))
+    (hi : BochnerIntegralExists F μ) :
+    ∃ hj : BochnerIntegralExists G μ, integral μ F hi = integral μ G hj := by
+  have he : F =ᵐ[μ] G := by
+    filter_upwards [h, hF, hG] with a ha hfa hga using (hfa.congr ha).unique hga
+  exact ⟨hi.congr he, integral_congr_ae he hi⟩
 
-lemma integral_indicator₂ (f : α → β → E) (s : Set α) (a : α) :
-    ∫ y, s.indicator (f · y) a ∂κ a = s.indicator (fun x ↦ ∫ y, f x y ∂κ x) a := by
-  by_cases ha : a ∈ s <;> simp [ha]
+lemma integral_indicator₂ (f : α → β → E) (s : Set α) (a : α) {F : α → E}
+    (hF : ∀ x ∈ s, HasBochnerIntegral (f x) (F x) (κ x)) :
+    HasBochnerIntegral (fun y ↦ s.indicator (f · y) a) (s.indicator F a) (κ a) := by
+  by_cases ha : a ∈ s
+  · simpa [ha] using hF a ha
+  · simp only [Set.indicator_of_notMem ha]
+    exact HasBochnerIntegral.zero
 
 section Deterministic
 
-variable [CompleteSpace E] {g : α → β}
+variable {g : α → β}
+
+theorem hasBochnerIntegral_deterministic' (hg : Measurable g) (hf : StronglyMeasurable f) :
+    HasBochnerIntegral f (f (g a)) (deterministic g hg a) := by
+  rw [deterministic_apply]
+  exact .dirac' _ hf
+
+theorem hasBochnerIntegral_deterministic [MeasurableSingletonClass β] (hg : Measurable g) :
+    HasBochnerIntegral f (f (g a)) (deterministic g hg a) := by
+  rw [deterministic_apply]
+  exact .dirac _ _
 
 theorem integral_deterministic' (hg : Measurable g) (hf : StronglyMeasurable f) :
-    ∫ x, f x ∂deterministic g hg a = f (g a) := by
-  rw [deterministic_apply, integral_dirac' _ _ hf]
+    integral (deterministic g hg a) f
+      (hasBochnerIntegral_deterministic' hg hf).bochnerIntegralExists = f (g a) :=
+  (hasBochnerIntegral_deterministic' hg hf).integral_eq
 
 @[simp]
 theorem integral_deterministic [MeasurableSingletonClass β] (hg : Measurable g) :
-    ∫ x, f x ∂deterministic g hg a = f (g a) := by
-  rw [deterministic_apply, integral_dirac _ (g a)]
+    integral (deterministic g hg a) f
+      (hasBochnerIntegral_deterministic hg).bochnerIntegralExists = f (g a) :=
+  (hasBochnerIntegral_deterministic hg).integral_eq
 
 theorem setIntegral_deterministic' (hg : Measurable g)
     (hf : StronglyMeasurable f) {s : Set β} (hs : MeasurableSet s) [Decidable (g a ∈ s)] :
-    ∫ x in s, f x ∂deterministic g hg a = if g a ∈ s then f (g a) else 0 := by
-  rw [deterministic_apply, setIntegral_dirac' hf _ hs]
+    integral ((deterministic g hg a).restrict s) f (by
+      rw [deterministic_apply]
+      exact (hasBochnerIntegral_restrict_dirac' hf (g a) hs).bochnerIntegralExists) =
+      if g a ∈ s then f (g a) else 0 := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  rw [deterministic_apply]
+  exact hasBochnerIntegral_restrict_dirac' hf _ hs
 
 @[simp]
 theorem setIntegral_deterministic [MeasurableSingletonClass β] (hg : Measurable g)
     (s : Set β) [Decidable (g a ∈ s)] :
-    ∫ x in s, f x ∂deterministic g hg a = if g a ∈ s then f (g a) else 0 := by
-  rw [deterministic_apply, setIntegral_dirac f _ s]
+    integral ((deterministic g hg a).restrict s) f (by
+      rw [deterministic_apply]
+      exact (hasBochnerIntegral_restrict_dirac f (g a) s).bochnerIntegralExists) =
+      if g a ∈ s then f (g a) else 0 := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  rw [deterministic_apply]
+  exact hasBochnerIntegral_restrict_dirac f _ s
 
 end Deterministic
 
-section Const
-
 @[simp]
-theorem integral_const {μ : Measure β} : ∫ x, f x ∂const α μ a = ∫ x, f x ∂μ := by
+theorem integral_const {μ : Measure β} (h : BochnerIntegralExists f μ) :
+    integral (const α μ a) f (by rw [const_apply]; exact h) = integral μ f h := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
   rw [const_apply]
+  exact hasBochnerIntegral_integral h
 
 @[simp]
-theorem setIntegral_const {μ : Measure β} {s : Set β} :
-    ∫ x in s, f x ∂const α μ a = ∫ x in s, f x ∂μ := by rw [const_apply]
-
-end Const
+theorem setIntegral_const {μ : Measure β} {s : Set β}
+    (h : BochnerIntegralExists f (μ.restrict s)) :
+    integral ((const α μ a).restrict s) f (by rw [const_apply]; exact h) =
+      integral (μ.restrict s) f h := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  rw [const_apply]
+  exact hasBochnerIntegral_integral h
 
 section Restrict
 
 variable {s : Set β}
 
 @[simp]
-theorem integral_restrict (hs : MeasurableSet s) :
-    ∫ x, f x ∂κ.restrict hs a = ∫ x in s, f x ∂κ a := by
+theorem integral_restrict (hs : MeasurableSet s)
+    (h : BochnerIntegralExists f ((κ a).restrict s)) :
+    integral (κ.restrict hs a) f (by rw [restrict_apply]; exact h) =
+      integral ((κ a).restrict s) f h := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
   rw [restrict_apply]
+  exact hasBochnerIntegral_integral h
 
 @[simp]
-theorem setIntegral_restrict (hs : MeasurableSet s) (t : Set β) :
-    ∫ x in t, f x ∂κ.restrict hs a = ∫ x in t ∩ s, f x ∂κ a := by
+theorem setIntegral_restrict (hs : MeasurableSet s) (t : Set β)
+    (h : BochnerIntegralExists f ((κ a).restrict (t ∩ s))) :
+    integral ((κ.restrict hs a).restrict t) f
+      (by rw [restrict_apply, Measure.restrict_restrict' hs]; exact h) =
+        integral ((κ a).restrict (t ∩ s)) f h := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
   rw [restrict_apply, Measure.restrict_restrict' hs]
+  exact hasBochnerIntegral_integral h
 
 end Restrict
 
@@ -107,14 +149,23 @@ section Piecewise
 
 variable {η : Kernel α β} {s : Set α} {hs : MeasurableSet s} [DecidablePred (· ∈ s)]
 
-theorem integral_piecewise (a : α) (g : β → E) :
-    ∫ b, g b ∂piecewise hs κ η a = if a ∈ s then ∫ b, g b ∂κ a else ∫ b, g b ∂η a := by
-  simp_rw [piecewise_apply]; split_ifs <;> rfl
+theorem integral_piecewise (a : α) (g : β → E)
+    (h : BochnerIntegralExists g (piecewise hs κ η a)) :
+    integral (piecewise hs κ η a) g h =
+      if ha : a ∈ s then integral (κ a) g (by simpa [piecewise_apply, ha] using h)
+      else integral (η a) g (by simpa [piecewise_apply, ha] using h) := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  split <;> rename_i ha <;> rw [piecewise_apply] <;>
+    simp only [ha, ↓reduceIte] <;> exact hasBochnerIntegral_integral _
 
-theorem setIntegral_piecewise (a : α) (g : β → E) (t : Set β) :
-    ∫ b in t, g b ∂piecewise hs κ η a =
-      if a ∈ s then ∫ b in t, g b ∂κ a else ∫ b in t, g b ∂η a := by
-  simp_rw [piecewise_apply]; split_ifs <;> rfl
+theorem setIntegral_piecewise (a : α) (g : β → E) (t : Set β)
+    (h : BochnerIntegralExists g ((piecewise hs κ η a).restrict t)) :
+    integral ((piecewise hs κ η a).restrict t) g h =
+      if ha : a ∈ s then integral ((κ a).restrict t) g (by simpa [piecewise_apply, ha] using h)
+      else integral ((η a).restrict t) g (by simpa [piecewise_apply, ha] using h) := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  split <;> rename_i ha <;> rw [piecewise_apply] <;>
+    simp only [ha, ↓reduceIte] <;> exact hasBochnerIntegral_integral _
 
 end Piecewise
 

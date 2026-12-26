@@ -57,9 +57,10 @@ example : ¬ (diagonal ![(1 : ℝ), -1]).PosSemidef := by
   simp [Fin.forall_fin_two]
 
 example (ν : Measure (EuclideanSpace ℝ (Fin 2))) :
-    ¬ ∀ x y, covarianceBilin ν x y = x ⬝ᵥ diagonal ![(1 : ℝ), -1] *ᵥ y := by
-  intro h
-  have := covarianceBilin_self_nonneg (μ := ν) (EuclideanSpace.single 1 1)
+    ¬ ∃ h : ∀ L : StrongDual ℝ (EuclideanSpace ℝ (Fin 2)), VarianceExists L ν,
+      ∀ x y, covarianceBilin ν h x y = x ⬝ᵥ diagonal ![(1 : ℝ), -1] *ᵥ y := by
+  rintro ⟨hv, h⟩
+  have := covarianceBilin_self_nonneg hv (EuclideanSpace.single 1 1)
   rw [h] at this
   norm_num [dotProduct, mulVec, diagonal, Fin.sum_univ_two] at this
 
@@ -89,17 +90,20 @@ example (μ x : EuclideanSpace ℝ (Fin 2)) :
 
 -- No measure has `nonsymmetric` as its covariance matrix, because covariances are symmetric.
 example (ν : Measure (EuclideanSpace ℝ (Fin 2))) :
-    ¬ ∀ x y, covarianceBilin ν x y = x ⬝ᵥ nonsymmetric *ᵥ y := by
-  intro h
-  have := covarianceBilin_comm (μ := ν) (EuclideanSpace.single 0 1) (EuclideanSpace.single 1 1)
+    ¬ ∃ h : ∀ L : StrongDual ℝ (EuclideanSpace ℝ (Fin 2)), VarianceExists L ν,
+      ∀ x y, covarianceBilin ν h x y = x ⬝ᵥ nonsymmetric *ᵥ y := by
+  rintro ⟨hv, h⟩
+  have := covarianceBilin_comm hv (EuclideanSpace.single 0 1) (EuclideanSpace.single 1 1)
   rw [h, h] at this
   norm_num [nonsymmetric, dotProduct, mulVec, Fin.sum_univ_two] at this
 
 /-! ### The mean and the covariance matrix determine the distribution -/
 
 example (μ : EuclideanSpace ℝ ι) {S : Matrix ι ι ℝ} (hS : S.PosSemidef)
-    (ν : Measure (EuclideanSpace ℝ ι)) [IsGaussian ν] (hm : ∫ x, x ∂ν = μ)
-    (hc : ∀ x y, covarianceBilin ν x y = x ⬝ᵥ S *ᵥ y) : ν = multivariateGaussian μ S hS :=
+    (ν : Measure (EuclideanSpace ℝ ι)) [IsGaussian ν]
+    (hm : integral ν id IsGaussian.integrable_id.bochnerIntegralExists = μ)
+    (hc : ∀ x y, covarianceBilin ν (IsGaussian.varianceExists_dual ν) x y = x ⬝ᵥ S *ᵥ y) :
+    ν = multivariateGaussian μ S hS :=
   IsGaussian.ext (by rw [hm, integral_id_multivariateGaussian hS])
     (by ext x y; rw [hc, covarianceBilin_multivariateGaussian hS])
 
@@ -130,11 +134,14 @@ example (μ : EuclideanSpace ℝ ι) {S : Matrix ι ι ℝ} (hS : S.PosSemidef) 
   inferInstance
 
 example (μ : EuclideanSpace ℝ ι) {S : Matrix ι ι ℝ} (hS : S.PosSemidef) :
-    ∫ x, x ∂(multivariateGaussian μ S hS) = μ := by
+    integral (multivariateGaussian μ S hS) id IsGaussian.integrable_id.bochnerIntegralExists =
+      μ := by
   simp
 
 example (μ : EuclideanSpace ℝ ι) {S : Matrix ι ι ℝ} (hS : S.PosSemidef) (i j : ι) :
-    cov[fun x ↦ x i, fun x ↦ x j; multivariateGaussian μ S hS] = S i j :=
+    covariance (fun x ↦ x i) (fun x ↦ x j) (multivariateGaussian μ S hS)
+      ((varianceExists_eval_multivariateGaussian hS i).covariance
+        (varianceExists_eval_multivariateGaussian hS j)) = S i j :=
   covariance_eval_multivariateGaussian hS i j
 
 -- The standard Gaussian distribution is recovered for any proof about the identity matrix.
@@ -167,10 +174,62 @@ example (μ x : EuclideanSpace ℝ ι) {S : Matrix ι ι ℝ} (hS hS' : S.PosSem
 -- `rw [h]` cannot replace the matrix below its proof; `simp only [h]` and `subst` can.
 example (μ : EuclideanSpace ℝ ι) {S T : Matrix ι ι ℝ} (hS : S.PosSemidef) (hT : T.PosSemidef)
     (h : S = T) :
-    ∫ x, x ∂(multivariateGaussian μ S hS) = ∫ x, x ∂(multivariateGaussian μ T hT) := by
+    integral (multivariateGaussian μ S hS) id IsGaussian.integrable_id.bochnerIntegralExists =
+      integral (multivariateGaussian μ T hT) id IsGaussian.integrable_id.bochnerIntegralExists := by
   simp only [h]
 
 example (μ : EuclideanSpace ℝ ι) {S T : Matrix ι ι ℝ} (hS : S.PosSemidef) (hT : T.PosSemidef)
     (h : S = T) : multivariateGaussian μ S hS = multivariateGaussian μ T hT := by
   subst h
   rfl
+
+-- A covariance form requires variances of the linear probes. Strong second moments suffice.
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [SigmaAlgebra E]
+    (ν : Measure E) [IsFiniteMeasure ν] (h : MemLp id 2 ν) (L : StrongDual ℝ E) :
+    covarianceBilinDual ν h.varianceExists_dual L L = variance L ν (h.varianceExists_dual L) :=
+  covarianceBilinDual_self_eq_variance _ _
+
+example (ν : Measure ℝ) (h : ¬VarianceExists id ν) :
+    ¬∀ L : StrongDual ℝ ℝ, VarianceExists L ν := fun he ↦ h (he (.id ℝ ℝ))
+
+/-- error: unsolved goals
+ι : Type u_1
+inst✝¹ : Fintype ι
+inst✝ : DecidableEq ι
+ν : Measure ℝ
+⊢ ∀ (L : StrongDual ℝ ℝ), VarianceExists (⇑L) ν
+-/
+#guard_msgs in
+example (ν : Measure ℝ) : StrongDual ℝ ℝ →L[ℝ] StrongDual ℝ ℝ →L[ℝ] ℝ := by
+  refine covarianceBilinDual ν ?_
+
+-- Existence of all weak second moments suffices for the uncentered form on a Hilbert space.
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [CompleteSpace E]
+    [SigmaAlgebra E] (ν : Measure E) (h : ∀ L : StrongDual ℝ E, MemLp L 2 ν) :
+    (covarianceOperator ν h).toLinearMap.IsPositive :=
+  isPositive_covarianceOperator h
+
+example (ν : Measure ℝ) (h : ¬MemLp id 2 ν) :
+    ¬∀ L : StrongDual ℝ ℝ, MemLp L 2 ν := fun he ↦ h (he (.id ℝ ℝ))
+
+/-- error: unsolved goals
+ι : Type u_1
+inst✝¹ : Fintype ι
+inst✝ : DecidableEq ι
+ν : Measure ℝ
+⊢ ∀ (L : StrongDual ℝ ℝ), MemLp (⇑L) 2 ν
+-/
+#guard_msgs in
+example (ν : Measure ℝ) : StrongDual ℝ ℝ →L[ℝ] Lp ℝ 2 ν := by
+  refine StrongDual.toLp ν 2 ?_
+
+/-- error: unsolved goals
+ι : Type u_1
+inst✝¹ : Fintype ι
+inst✝ : DecidableEq ι
+ν : Measure ℝ
+⊢ ∀ (L : StrongDual ℝ ℝ), MemLp (⇑L) 2 ν
+-/
+#guard_msgs in
+example (ν : Measure ℝ) : ℝ →L[ℝ] ℝ := by
+  refine covarianceOperator ν ?_

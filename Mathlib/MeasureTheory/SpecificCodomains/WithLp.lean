@@ -39,13 +39,12 @@ lemma integrable_piLp_iff : Integrable f μ ↔ ∀ i, Integrable (f · i) μ :=
 
 alias ⟨Integrable.eval_piLp, Integrable.of_eval_piLp⟩ := integrable_piLp_iff
 
-variable [∀ i, NormedSpace ℝ (E i)] [∀ i, CompleteSpace (E i)]
+variable [∀ i, NormedSpace ℝ (E i)]
 
-lemma eval_integral_piLp (hf : ∀ i, Integrable (f · i) μ) (i : ι) :
-    (∫ x, f x ∂μ) i = ∫ x, f x i ∂μ := by
-  rw [← PiLp.proj_apply (𝕜 := ℝ) q E i (∫ x, f x ∂μ), ← ContinuousLinearMap.integral_comp_comm]
-  · simp
-  exact Integrable.of_eval_piLp hf
+lemma eval_integral_piLp (hf : BochnerIntegralExists f μ) (i : ι) :
+    (∫ x, f x ∂μ) i =
+      integral μ (fun x ↦ f x i) (hf.continuousSemilinearMap (PiLp.proj (𝕜 := ℝ) q E i)) :=
+  ((PiLp.proj (𝕜 := ℝ) q E i).integral_comp_comm hf).symm
 
 end Pi
 
@@ -83,21 +82,19 @@ alias ⟨_, Integrable.of_fst_of_snd_prodLp⟩ := integrable_prodLp_iff
 
 variable [NormedSpace ℝ E] [NormedSpace ℝ F]
 
-theorem fst_integral_withLp [CompleteSpace F] (hf : Integrable f μ) :
-    (∫ x, f x ∂μ).fst = ∫ x, (f x).fst ∂μ := by
-  rw [← WithLp.ofLp_fst]
-  conv => enter [1, 1]; change WithLp.prodContinuousLinearEquiv q ℝ E F _
-  rw [← ContinuousLinearEquiv.integral_comp_comm, fst_integral]
-  · rfl
-  · exact (ContinuousLinearEquiv.integrable_comp_iff _).2 hf
+theorem fst_integral_withLp (hf : BochnerIntegralExists f μ) :
+    (∫ x, f x ∂μ).fst = integral μ (fun x ↦ (f x).fst)
+      (hf.continuousSemilinearMap ((ContinuousLinearMap.fst ℝ E F).comp
+        (WithLp.prodContinuousLinearEquiv q ℝ E F).toContinuousLinearMap)) :=
+  (((ContinuousLinearMap.fst ℝ E F).comp
+    (WithLp.prodContinuousLinearEquiv q ℝ E F).toContinuousLinearMap).integral_comp_comm hf).symm
 
-theorem snd_integral_withLp [CompleteSpace E] (hf : Integrable f μ) :
-    (∫ x, f x ∂μ).snd = ∫ x, (f x).snd ∂μ := by
-  rw [← WithLp.ofLp_snd]
-  conv => enter [1, 1]; change WithLp.prodContinuousLinearEquiv q ℝ E F _
-  rw [← ContinuousLinearEquiv.integral_comp_comm, snd_integral]
-  · rfl
-  · exact (ContinuousLinearEquiv.integrable_comp_iff _).2 hf
+theorem snd_integral_withLp (hf : BochnerIntegralExists f μ) :
+    (∫ x, f x ∂μ).snd = integral μ (fun x ↦ (f x).snd)
+      (hf.continuousSemilinearMap ((ContinuousLinearMap.snd ℝ E F).comp
+        (WithLp.prodContinuousLinearEquiv q ℝ E F).toContinuousLinearMap)) :=
+  (((ContinuousLinearMap.snd ℝ E F).comp
+    (WithLp.prodContinuousLinearEquiv q ℝ E F).toContinuousLinearMap).integral_comp_comm hf).symm
 
 end Prod
 

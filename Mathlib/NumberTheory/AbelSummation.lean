@@ -8,6 +8,7 @@ module
 public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.MeasureTheory.Function.Floor
 public import Mathlib.MeasureTheory.Integral.Asymptotics
+public import Mathlib.MeasureTheory.Integral.Bochner.Set
 public import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 public import Mathlib.Topology.Order.IsLocallyClosed
 
@@ -65,18 +66,21 @@ open scoped Interval in
 private theorem integralmulsum (hf_diff : ∀ t ∈ Set.Icc a b, DifferentiableAt ℝ f t)
     (hf_int : IntegrableOn (deriv f) (Set.Icc a b)) (t₁ t₂ : ℝ) (n : ℕ) (h : t₁ ≤ t₂)
     (h₁ : n ≤ t₁) (h₂ : t₂ ≤ n + 1) (h₃ : a ≤ t₁) (h₄ : t₂ ≤ b) :
-    ∫ t in t₁..t₂, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k =
-      (f t₂ - f t₁) * ∑ k ∈ Icc 0 n, c k := by
+    HasIntervalIntegral (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
+      ((f t₂ - f t₁) * ∑ k ∈ Icc 0 n, c k) volume t₁ t₂ := by
   have h_inc₁ : Ι t₁ t₂ ⊆ Set.Icc n (n + 1) :=
     Set.uIoc_of_le h ▸ Set.Ioc_subset_Icc_self.trans <| Set.Icc_subset_Icc h₁ h₂
   have h_inc₂ : Set.uIcc t₁ t₂ ⊆ Set.Icc a b := Set.uIcc_of_le h ▸ Set.Icc_subset_Icc h₃ h₄
-  rw [← integral_deriv_eq_sub (fun t ht ↦ hf_diff t (h_inc₂ ht)),
-      ← intervalIntegral.integral_mul_const]
-  · refine integral_congr_ae ?_
-    filter_upwards [sumlocc c n] with t h h'
-    rw [h (h_inc₁ h')]
-  · refine (intervalIntegrable_iff_integrableOn_Icc_of_le h).mpr (hf_int.mono_set ?_)
-    rwa [← Set.uIcc_of_le h]
+  have hi : IntervalIntegrable (deriv f) volume t₁ t₂ :=
+    (hf_int.mono_set h_inc₂).intervalIntegrable
+  let T := (ContinuousLinearMap.toSpanSingleton 𝕜 (∑ k ∈ Icc 0 n, c k)).restrictScalars ℝ
+  refine ((hasIntervalIntegral_deriv (fun t ht ↦ hf_diff t (h_inc₂ ht)) hi
+    ).continuousLinearMap T).congr_ae ?_
+  rw [Filter.EventuallyEq, ae_restrict_iff' measurableSet_uIoc]
+  filter_upwards [sumlocc c n] with t he ht
+  dsimp
+  rw [he (h_inc₁ ht)]
+  rfl
 
 private theorem ineqofmemIco {k : ℕ} (hk : k ∈ Set.Ico (⌊a⌋₊ + 1) ⌊b⌋₊) :
     a ≤ k ∧ k + 1 ≤ b := by
@@ -126,59 +130,65 @@ theorem _root_.integrableOn_mul_sum_Icc {m : ℕ} (ha : 0 ≤ a) {g : ℝ → �
   · rw [Set.Icc_eq_empty_of_lt hab]
     exact integrableOn_empty
 
+theorem _root_.bochnerIntegralExists_mul_sum_Icc {m : ℕ} (ha : 0 ≤ a) {g : ℝ → 𝕜}
+    (hg : IntegrableOn g (Set.Icc a b)) :
+    BochnerIntegralExists (fun t ↦ g t * ∑ k ∈ Icc m ⌊t⌋₊, c k)
+      (volume.restrict (Set.Ioc a b)) :=
+  Integrable.bochnerIntegralExists
+    ((integrableOn_mul_sum_Icc c ha hg).mono_set Set.Ioc_subset_Icc_self)
+
 /-- Abel's summation formula. -/
-theorem _root_.sum_mul_eq_sub_sub_integral_mul (ha : 0 ≤ a) (hab : a ≤ b)
+theorem _root_.hasIntervalIntegral_mul_sum_Icc (ha : 0 ≤ a) (hab : a ≤ b)
     (hf_diff : ∀ t ∈ Set.Icc a b, DifferentiableAt ℝ f t)
     (hf_int : IntegrableOn (deriv f) (Set.Icc a b)) :
-    ∑ k ∈ Ioc ⌊a⌋₊ ⌊b⌋₊, f k * c k =
-      f b * (∑ k ∈ Icc 0 ⌊b⌋₊, c k) - f a * (∑ k ∈ Icc 0 ⌊a⌋₊, c k) -
-        ∫ t in Set.Ioc a b, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k := by
-  rw [← integral_of_le hab]
+    HasIntervalIntegral (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
+      (f b * (∑ k ∈ Icc 0 ⌊b⌋₊, c k) - f a * (∑ k ∈ Icc 0 ⌊a⌋₊, c k) -
+        ∑ k ∈ Ioc ⌊a⌋₊ ⌊b⌋₊, f k * c k) volume a b := by
   have aux1 : ⌊a⌋₊ ≤ a := Nat.floor_le ha
   have aux2 : b ≤ ⌊b⌋₊ + 1 := (Nat.lt_floor_add_one _).le
   -- We consider two cases depending on whether the sum is empty or not
   obtain hb | hb := eq_or_lt_of_le (Nat.floor_le_floor hab)
-  · rw [hb, Ioc_eq_empty_of_le le_rfl, sum_empty, ← sub_mul,
-      integralmulsum c hf_diff hf_int _ _ ⌊b⌋₊ hab (hb ▸ aux1) aux2 le_rfl le_rfl, sub_self]
+  · have h := integralmulsum c hf_diff hf_int _ _ ⌊b⌋₊ hab
+      (hb ▸ aux1) aux2 le_rfl le_rfl
+    rw [hb, Ioc_eq_empty_of_le le_rfl, sum_empty, ← sub_mul, sub_zero]
+    exact h
   have aux3 : a ≤ ⌊a⌋₊ + 1 := (Nat.lt_floor_add_one _).le
   have aux4 : ⌊a⌋₊ + 1 ≤ b := by rwa [← Nat.cast_add_one, ← Nat.le_floor_iff (ha.trans hab)]
   have aux5 : ⌊b⌋₊ ≤ b := Nat.floor_le (ha.trans hab)
   have aux6 : a ≤ ⌊b⌋₊ := Nat.floor_lt ha |>.mp hb |>.le
   simp_rw [← smul_eq_mul, sum_Ioc_by_parts (fun k ↦ f k) _ hb, range_eq_Ico,
     Ico_add_one_right_eq_Icc, smul_eq_mul]
-  have : ∑ k ∈ Ioc ⌊a⌋₊ (⌊b⌋₊ ∸ 1), (f ↑(k + 1) - f k) * ∑ n ∈ Icc 0 k, c n =
-        ∑ k ∈ Ico (⌊a⌋₊ + 1) ⌊b⌋₊, ∫ t in k..↑(k + 1), deriv f t * ∑ n ∈ Icc 0 ⌊t⌋₊, c n := by
-    rw [← Ico_add_one_add_one_eq_Ioc, Nat.monus_add_cancel_of_le (by lia), Eq.comm]
-    exact sum_congr rfl fun k hk ↦ (integralmulsum c hf_diff hf_int _ _ _ (mod_cast k.le_succ)
-      le_rfl (mod_cast le_rfl) (ineqofmemIco' hk).1 <| mod_cast (ineqofmemIco' hk).2)
-  rw [this, sum_integral_adjacent_intervals_Ico hb, Nat.cast_add, Nat.cast_one,
-    ← integral_interval_sub_left (a := a) (c := ⌊a⌋₊ + 1),
-    ← integral_add_adjacent_intervals (b := ⌊b⌋₊) (c := b),
-    integralmulsum c hf_diff hf_int _ _ _ aux3 aux1 le_rfl le_rfl aux4,
-    integralmulsum c hf_diff hf_int _ _ _ aux5 le_rfl aux2 aux6 le_rfl]
-  · ring
-  -- now deal with the integrability side goals
-  -- (Note we have 5 goals, but the 1st and 3rd are identical. TODO: find a non-hacky way of dealing
-  -- with both at once.)
-  · rw [intervalIntegrable_iff_integrableOn_Icc_of_le aux6]
-    exact (integrableOn_mul_sum_Icc c ha hf_int).mono_set (Set.Icc_subset_Icc_right aux5)
-  · rw [intervalIntegrable_iff_integrableOn_Icc_of_le aux5]
-    exact (integrableOn_mul_sum_Icc c ha hf_int).mono_set (Set.Icc_subset_Icc_left aux6)
-  · rw [intervalIntegrable_iff_integrableOn_Icc_of_le aux6]
-    exact (integrableOn_mul_sum_Icc c ha hf_int).mono_set (Set.Icc_subset_Icc_right aux5)
-  · rw [intervalIntegrable_iff_integrableOn_Icc_of_le aux3]
-    exact (integrableOn_mul_sum_Icc c ha hf_int).mono_set (Set.Icc_subset_Icc_right aux4)
-  · exact fun k hk ↦ (intervalIntegrable_iff_integrableOn_Icc_of_le (mod_cast k.le_succ)).mpr
-      <| (integrableOn_mul_sum_Icc c ha hf_int).mono_set
-        <| (Set.Icc_subset_Icc_iff (mod_cast k.le_succ)).mpr <| mod_cast (ineqofmemIco hk)
+  let w := fun k : ℕ ↦ (f ↑(k + 1) - f k) * ∑ n ∈ Icc 0 k, c n
+  have hsum := HasIntervalIntegral.sum_adjacent_Ico (x := fun n : ℕ ↦ (n : ℝ))
+    (v := w) hb (fun k hk ↦ integralmulsum c hf_diff hf_int _ _ k (mod_cast k.le_succ)
+      le_rfl (mod_cast le_rfl) (ineqofmemIco hk).1 (mod_cast (ineqofmemIco hk).2))
+  rw [Nat.cast_add_one] at hsum
+  have hl := integralmulsum c hf_diff hf_int _ _ _ aux3 aux1 le_rfl le_rfl aux4
+  have hr := integralmulsum c hf_diff hf_int _ _ _ aux5 le_rfl aux2 aux6 le_rfl
+  have ht := (hl.trans hsum).trans hr
+  rw [← Ico_add_one_add_one_eq_Ioc, Nat.monus_add_cancel_of_le (by lia)]
+  convert! ht using 1
+  simp only [w, Nat.cast_add_one, sub_mul]
+  abel
 
-/-- A version of `sum_mul_eq_sub_sub_integral_mul` where the endpoints are `Nat`. -/
+theorem _root_.sum_mul_eq_sub_sub_integral_mul (ha : 0 ≤ a) (hab : a ≤ b)
+    (hf_diff : ∀ t ∈ Set.Icc a b, DifferentiableAt ℝ f t)
+    (hf_int : IntegrableOn (deriv f) (Set.Icc a b)) :
+    ∑ k ∈ Ioc ⌊a⌋₊ ⌊b⌋₊, f k * c k =
+      f b * (∑ k ∈ Icc 0 ⌊b⌋₊, c k) - f a * (∑ k ∈ Icc 0 ⌊a⌋₊, c k) -
+        integral (volume.restrict (Set.Ioc a b)) (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
+          (bochnerIntegralExists_mul_sum_Icc c ha hf_int) := by
+  rw [((hasIntervalIntegral_iff_of_le hab).mp
+    (hasIntervalIntegral_mul_sum_Icc c ha hab hf_diff hf_int)).integral_eq]
+  abel
+
 theorem _root_.sum_mul_eq_sub_sub_integral_mul' {n m : ℕ} (h : n ≤ m)
     (hf_diff : ∀ t ∈ Set.Icc (n : ℝ) m, DifferentiableAt ℝ f t)
     (hf_int : IntegrableOn (deriv f) (Set.Icc (n : ℝ) m)) :
     ∑ k ∈ Ioc n m, f k * c k =
       f m * (∑ k ∈ Icc 0 m, c k) - f n * (∑ k ∈ Icc 0 n, c k) -
-        ∫ t in Set.Ioc (n : ℝ) m, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k := by
+        integral (volume.restrict (Set.Ioc (n : ℝ) m)) (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
+          (bochnerIntegralExists_mul_sum_Icc c n.cast_nonneg hf_int) := by
   convert! sum_mul_eq_sub_sub_integral_mul c n.cast_nonneg (Nat.cast_le.mpr h) hf_diff hf_int
   all_goals rw [Nat.floor_natCast]
 
@@ -191,7 +201,9 @@ theorem sum_mul_eq_sub_integral_mul {b : ℝ} (hb : 0 ≤ b)
     (hf_diff : ∀ t ∈ Set.Icc 0 b, DifferentiableAt ℝ f t)
     (hf_int : IntegrableOn (deriv f) (Set.Icc 0 b)) :
     ∑ k ∈ Icc 0 ⌊b⌋₊, f k * c k =
-      f b * (∑ k ∈ Icc 0 ⌊b⌋₊, c k) - ∫ t in Set.Ioc 0 b, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k := by
+      f b * (∑ k ∈ Icc 0 ⌊b⌋₊, c k) -
+        integral (volume.restrict (Set.Ioc 0 b)) (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
+          (bochnerIntegralExists_mul_sum_Icc c le_rfl hf_int) := by
   nth_rewrite 1 [Icc_eq_cons_Ioc (Nat.zero_le _)]
   rw [sum_cons, ← Nat.floor_zero (R := ℝ), sum_mul_eq_sub_sub_integral_mul c le_rfl hb hf_diff
     hf_int, Nat.floor_zero, Nat.cast_zero, Icc_self, sum_singleton]
@@ -203,7 +215,8 @@ theorem sum_mul_eq_sub_integral_mul' (m : ℕ)
     (hf_int : IntegrableOn (deriv f) (Set.Icc (0 : ℝ) m)) :
     ∑ k ∈ Icc 0 m, f k * c k =
       f m * (∑ k ∈ Icc 0 m, c k) -
-        ∫ t in Set.Ioc (0 : ℝ) m, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k := by
+        integral (volume.restrict (Set.Ioc (0 : ℝ) m)) (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
+          (bochnerIntegralExists_mul_sum_Icc c le_rfl hf_int) := by
   convert! sum_mul_eq_sub_integral_mul c m.cast_nonneg hf_diff hf_int
   all_goals rw [Nat.floor_natCast]
 
@@ -213,7 +226,9 @@ theorem sum_mul_eq_sub_integral_mul₀ (hc : c 0 = 0) (b : ℝ)
     (hf_diff : ∀ t ∈ Set.Icc 1 b, DifferentiableAt ℝ f t)
     (hf_int : IntegrableOn (deriv f) (Set.Icc 1 b)) :
     ∑ k ∈ Icc 0 ⌊b⌋₊, f k * c k =
-      f b * (∑ k ∈ Icc 0 ⌊b⌋₊, c k) - ∫ t in Set.Ioc 1 b, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k := by
+      f b * (∑ k ∈ Icc 0 ⌊b⌋₊, c k) -
+        integral (volume.restrict (Set.Ioc 1 b)) (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
+          (bochnerIntegralExists_mul_sum_Icc c zero_le_one hf_int) := by
   obtain hb | hb := le_or_gt 1 b
   · have : 1 ≤ ⌊b⌋₊ := (Nat.one_le_floor_iff _).mpr hb
     nth_rewrite 1 [Icc_eq_cons_Ioc (Nat.zero_le _), sum_cons, ← Icc_add_one_left_eq_Ioc,
@@ -232,7 +247,8 @@ theorem sum_mul_eq_sub_integral_mul₀' (hc : c 0 = 0) (m : ℕ)
     (hf_int : IntegrableOn (deriv f) (Set.Icc (1 : ℝ) m)) :
     ∑ k ∈ Icc 0 m, f k * c k =
       f m * (∑ k ∈ Icc 0 m, c k) -
-        ∫ t in Set.Ioc (1 : ℝ) m, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k := by
+        integral (volume.restrict (Set.Ioc (1 : ℝ) m)) (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
+          (bochnerIntegralExists_mul_sum_Icc c zero_le_one hf_int) := by
   convert! sum_mul_eq_sub_integral_mul₀ c hc m hf_diff hf_int
   all_goals rw [Nat.floor_natCast]
 
@@ -241,7 +257,9 @@ theorem sum_mul_eq_sub_integral_mul₁ (hc : c 0 = 0) (hc1 : c 1 = 0) (b : ℝ)
     (hf_diff : ∀ t ∈ Set.Icc 2 b, DifferentiableAt ℝ f t)
     (hf_int : IntegrableOn (deriv f) (Set.Icc 2 b)) :
     ∑ k ∈ Icc 0 ⌊b⌋₊, f k * c k =
-      f b * (∑ k ∈ Icc 0 ⌊b⌋₊, c k) - ∫ t in Set.Ioc 2 b, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k := by
+      f b * (∑ k ∈ Icc 0 ⌊b⌋₊, c k) -
+        integral (volume.restrict (Set.Ioc 2 b)) (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
+          (bochnerIntegralExists_mul_sum_Icc c zero_le_two hf_int) := by
   by_cases! hb : b < 2
   · -- Easy case, everything is 0
     have H₁ : ∀ n ∈ Icc 0 ⌊b⌋₊, c n = 0 := by grind [(Nat.floor_lt' two_ne_zero).mpr hb]
@@ -281,6 +299,14 @@ theorem locallyIntegrableOn_mul_sum_Icc {m : ℕ} (ha : 0 ≤ a) {g : ℝ → �
   · rw [Set.not_nonempty_iff_eq_empty.mp hK₃]
     exact integrableOn_empty
 
+theorem integrableOn_mul_sum_Icc_of_isBigO {E : Type*} [NormedAddCommGroup E]
+    {m : ℕ} (ha : 0 ≤ a) {h : ℝ → 𝕜} (hh : LocallyIntegrableOn h (Set.Ici a))
+    {g : ℝ → E} (hO : (fun t ↦ h t * ∑ k ∈ Icc m ⌊t⌋₊, c k) =O[atTop] g)
+    (hg : IntegrableAtFilter g atTop) :
+    IntegrableOn (fun t ↦ h t * ∑ k ∈ Icc m ⌊t⌋₊, c k) (Set.Ioi a) :=
+  ((locallyIntegrableOn_mul_sum_Icc c ha hh).integrableOn_of_isBigO_atTop hO hg).mono_set
+    Set.Ioi_subset_Ici_self
+
 theorem tendsto_sum_mul_atTop_nhds_one_sub_integral
     (hf_diff : ∀ t ∈ Set.Ici 0, DifferentiableAt ℝ f t)
     (hf_int : LocallyIntegrableOn (deriv f) (Set.Ici 0)) {l : 𝕜}
@@ -288,17 +314,22 @@ theorem tendsto_sum_mul_atTop_nhds_one_sub_integral
     {g : ℝ → 𝕜} (hg_dom : (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k) =O[atTop] g)
     (hg_int : IntegrableAtFilter g atTop) :
     Tendsto (fun n : ℕ ↦ ∑ k ∈ Icc 0 n, f k * c k) atTop
-      (𝓝 (l - ∫ t in Set.Ioi 0, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)) := by
-  have h_lim' : Tendsto (fun n : ℕ ↦ ∫ t in Set.Ioc (0 : ℝ) n, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
-      atTop (𝓝 (∫ t in Set.Ioi 0, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)) := by
-    refine Tendsto.congr (fun _ ↦ by rw [← integral_of_le (Nat.cast_nonneg _)]) ?_
-    refine intervalIntegral_tendsto_integral_Ioi _ ?_ tendsto_natCast_atTop_atTop
-    exact Iff.mp integrableOn_Ici_iff_integrableOn_Ioi
-      <| (locallyIntegrableOn_mul_sum_Icc c le_rfl hf_int).integrableOn_of_isBigO_atTop
-        hg_dom hg_int
-  refine (h_lim.sub h_lim').congr (fun _ ↦ ?_)
-  rw [sum_mul_eq_sub_integral_mul' _ _ (fun t ht ↦ hf_diff _ ht.1)]
-  exact hf_int.integrableOn_compact_subset Set.Icc_subset_Ici_self isCompact_Icc
+      (𝓝 (l - integral (volume.restrict (Set.Ioi 0))
+        (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
+        (Integrable.bochnerIntegralExists
+          (integrableOn_mul_sum_Icc_of_isBigO c le_rfl hf_int hg_dom hg_int)))) := by
+  have hi := integrableOn_mul_sum_Icc_of_isBigO c le_rfl hf_int hg_dom hg_int
+  have h_lim' := intervalIntegral_tendsto_integral_Ioi 0
+    (hasBochnerIntegral_integral (Integrable.bochnerIntegralExists hi))
+    tendsto_natCast_atTop_atTop (V := fun n : ℕ ↦ f n * (∑ k ∈ Icc 0 n, c k) -
+      ∑ k ∈ Icc 0 n, f k * c k) (by
+      filter_upwards [eventually_ge_atTop 0] with n hn
+      rw [sum_mul_eq_sub_integral_mul' c n (fun t ht ↦ hf_diff _ ht.1)
+        (hf_int.integrableOn_compact_subset Set.Icc_subset_Ici_self isCompact_Icc),
+        sub_sub_cancel]
+      exact (hasIntervalIntegral_iff_of_le (Nat.cast_nonneg n)).mpr
+        (hasBochnerIntegral_integral _))
+  simpa only [sub_sub_cancel] using h_lim.sub h_lim'
 
 theorem tendsto_sum_mul_atTop_nhds_one_sub_integral₀ (hc : c 0 = 0)
     (hf_diff : ∀ t ∈ Set.Ici 1, DifferentiableAt ℝ f t)
@@ -307,20 +338,22 @@ theorem tendsto_sum_mul_atTop_nhds_one_sub_integral₀ (hc : c 0 = 0)
     {g : ℝ → ℝ} (hg_dom : (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k) =O[atTop] g)
     (hg_int : IntegrableAtFilter g atTop) :
     Tendsto (fun n : ℕ ↦ ∑ k ∈ Icc 0 n, f k * c k) atTop
-      (𝓝 (l - ∫ t in Set.Ioi 1, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)) := by
-  have h : (fun n : ℕ ↦ ∫ (x : ℝ) in (1 : ℝ)..n, deriv f x * ∑ k ∈ Icc 0 ⌊x⌋₊, c k) =ᶠ[atTop]
-      (fun n : ℕ ↦ ∫ (t : ℝ) in Set.Ioc 1 ↑n, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k) := by
-    filter_upwards [eventually_ge_atTop 1] with _ h
-    rw [← integral_of_le (Nat.one_le_cast.mpr h)]
-  have h_lim' : Tendsto (fun n : ℕ ↦ ∫ t in Set.Ioc (1 : ℝ) n, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
-      atTop (𝓝 (∫ t in Set.Ioi 1, deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)) := by
-    refine Tendsto.congr' h (intervalIntegral_tendsto_integral_Ioi _ ?_ tendsto_natCast_atTop_atTop)
-    exact Iff.mp integrableOn_Ici_iff_integrableOn_Ioi
-      <| (locallyIntegrableOn_mul_sum_Icc c zero_le_one hf_int).integrableOn_of_isBigO_atTop
-        hg_dom hg_int
-  refine (h_lim.sub h_lim').congr (fun _ ↦ ?_)
-  rw [sum_mul_eq_sub_integral_mul₀' _ hc _ (fun t ht ↦ hf_diff _ ht.1)]
-  exact hf_int.integrableOn_compact_subset Set.Icc_subset_Ici_self isCompact_Icc
+      (𝓝 (l - integral (volume.restrict (Set.Ioi 1))
+        (fun t ↦ deriv f t * ∑ k ∈ Icc 0 ⌊t⌋₊, c k)
+        (Integrable.bochnerIntegralExists
+          (integrableOn_mul_sum_Icc_of_isBigO c zero_le_one hf_int hg_dom hg_int)))) := by
+  have hi := integrableOn_mul_sum_Icc_of_isBigO c zero_le_one hf_int hg_dom hg_int
+  have h_lim' := intervalIntegral_tendsto_integral_Ioi 1
+    (hasBochnerIntegral_integral (Integrable.bochnerIntegralExists hi))
+    tendsto_natCast_atTop_atTop (V := fun n : ℕ ↦ f n * (∑ k ∈ Icc 0 n, c k) -
+      ∑ k ∈ Icc 0 n, f k * c k) (by
+      filter_upwards [eventually_ge_atTop 1] with n hn
+      rw [sum_mul_eq_sub_integral_mul₀' c hc n (fun t ht ↦ hf_diff _ ht.1)
+        (hf_int.integrableOn_compact_subset Set.Icc_subset_Ici_self isCompact_Icc),
+        sub_sub_cancel]
+      exact (hasIntervalIntegral_iff_of_le (Nat.one_le_cast.mpr hn)).mpr
+        (hasBochnerIntegral_integral _))
+  simpa only [sub_sub_cancel] using h_lim.sub h_lim'
 
 end limit
 
@@ -331,40 +364,38 @@ open Filter
 private theorem summable_mul_of_bigO_atTop_aux (m : ℕ)
     (h_bdd : (fun n : ℕ ↦ ‖f n‖ * ∑ k ∈ Icc 0 n, ‖c k‖) =O[atTop] fun _ ↦ (1 : ℝ))
     (hf_int : LocallyIntegrableOn (deriv (fun t ↦ ‖f t‖)) (Set.Ici (m : ℝ)))
-    (hf : ∀ n : ℕ, ∑ k ∈ Icc 0 n, ‖f k‖ * ‖c k‖ =
-      ‖f n‖ * ∑ k ∈ Icc 0 n, ‖c k‖ -
-        ∫ (t : ℝ) in Set.Ioc ↑m ↑n, deriv (fun t ↦ ‖f t‖) t * ∑ k ∈ Icc 0 ⌊t⌋₊, ‖c k‖)
+    (hf : ∀ n : ℕ, HasBochnerIntegral
+      (fun t ↦ deriv (fun t ↦ ‖f t‖) t * ∑ k ∈ Icc 0 ⌊t⌋₊, ‖c k‖)
+      (‖f n‖ * (∑ k ∈ Icc 0 n, ‖c k‖) - ∑ k ∈ Icc 0 n, ‖f k‖ * ‖c k‖)
+      (volume.restrict (Set.Ioc (m : ℝ) n)))
     {g : ℝ → ℝ}
     (hg₁ : (fun t ↦ deriv (fun t ↦ ‖f t‖) t * ∑ k ∈ Icc 0 ⌊t⌋₊, ‖c k‖) =O[atTop] g)
     (hg₂ : IntegrableAtFilter g atTop) :
     Summable (fun n : ℕ ↦ f n * c n) := by
   obtain ⟨C₁, hC₁⟩ := Asymptotics.isBigO_one_nat_atTop_iff.mp h_bdd
-  let C₂ := ∫ t in Set.Ioi (m : ℝ), ‖deriv (fun t ↦ ‖f t‖) t * ∑ k ∈ Icc 0 ⌊t⌋₊, ‖c k‖‖
+  let F := fun t ↦ deriv (fun t ↦ ‖f t‖) t * ∑ k ∈ Icc 0 ⌊t⌋₊, ‖c k‖
+  have hi : IntegrableOn F (Set.Ioi (m : ℝ)) :=
+    integrableOn_mul_sum_Icc_of_isBigO (fun k ↦ ‖c k‖) m.cast_nonneg hf_int hg₁ hg₂
+  let C₂ := integral (volume.restrict (Set.Ioi (m : ℝ))) (fun t ↦ ‖F t‖)
+    (Integrable.norm hi).bochnerIntegralExists
   refine summable_of_sum_range_norm_le (c := max (C₁ + C₂) 1) fun n ↦ ?_
   cases n with
   | zero => simp only [range_zero, norm_mul, sum_empty, le_sup_iff, zero_le_one, or_true]
   | succ n =>
       rw [Nat.range_eq_Icc_zero_monus_one _ n.add_one_ne_zero, Nat.add_monus_cancel_right]
-      calc
-        _ = ∑ k ∈ Icc 0 n, ‖f k‖ * ‖c k‖ := by simp_rw [norm_mul]
-        _ = ‖f n‖ * ∑ k ∈ Icc 0 n, ‖c k‖ -
-              ∫ t in Set.Ioc ↑m ↑n, deriv (fun t ↦ ‖f t‖) t * ∑ k ∈ Icc 0 ⌊t⌋₊, ‖c k‖ := ?_
-        _ ≤ C₁ - ∫ t in Set.Ioc ↑m ↑n, deriv (fun t ↦ ‖f t‖) t * ∑ k ∈ Icc 0 ⌊t⌋₊, ‖c k‖ := ?_
-        _ ≤ C₁ + ∫ t in Set.Ioc ↑m ↑n, ‖deriv (fun t ↦ ‖f t‖) t * ∑ k ∈ Icc 0 ⌊t⌋₊, ‖c k‖‖ := ?_
-        _ ≤ C₁ + C₂ := ?_
-        _ ≤ max (C₁ + C₂) 1 := le_max_left _ _
-      · exact hf _
-      · refine tsub_le_tsub_right (le_of_eq_of_le (Real.norm_of_nonneg ?_).symm (hC₁ n)) _
+      have h₁ : ‖f n‖ * ∑ k ∈ Icc 0 n, ‖c k‖ ≤ C₁ := by
+        refine le_of_eq_of_le (Real.norm_of_nonneg ?_).symm (hC₁ n)
         exact mul_nonneg (norm_nonneg _) (sum_nonneg fun _ _ ↦ norm_nonneg _)
-      · grw [sub_eq_add_neg, neg_le_abs, abs_integral_le_integral_abs]
-        simp
-      · unfold C₂
-        grw [setIntegral_mono_set ?_ (.of_forall fun _ ↦ norm_nonneg _)
-          Set.Ioc_subset_Ioi_self.eventuallySubset]
-        rw [← integrableOn_Ici_iff_integrableOn_Ioi, IntegrableOn,
-          integrable_norm_iff (by fun_prop)]
-        exact (locallyIntegrableOn_mul_sum_Icc _ m.cast_nonneg hf_int).integrableOn_of_isBigO_atTop
-          hg₁ hg₂
+      have h₂ := (norm_integral_le_integral_norm F (hf n).bochnerIntegralExists).trans
+        (setIntegral_mono_set (Integrable.norm hi).bochnerIntegralExists
+          (.of_forall fun _ ↦ norm_nonneg _) Set.Ioc_subset_Ioi_self.eventuallySubset
+          (hf n).integrable.norm.bochnerIntegralExists)
+      rw [(hf n).integral_eq, Real.norm_eq_abs] at h₂
+      have h₃ := (abs_le.mp h₂).1
+      simp_rw [norm_mul]
+      refine le_trans ?_ (le_max_left (C₁ + C₂) 1)
+      unfold C₂
+      linarith
 
 theorem summable_mul_of_bigO_atTop
     (hf_diff : ∀ t ∈ Set.Ici 0, DifferentiableAt ℝ (fun x ↦ ‖f x‖) t)
@@ -374,8 +405,10 @@ theorem summable_mul_of_bigO_atTop
     (hg₂ : IntegrableAtFilter g atTop) :
     Summable (fun n : ℕ ↦ f n * c n) := by
   refine summable_mul_of_bigO_atTop_aux c 0 h_bdd (by rwa [Nat.cast_zero]) (fun n ↦ ?_) hg₁ hg₂
-  exact_mod_cast sum_mul_eq_sub_integral_mul' _ _ (fun _ ht ↦ hf_diff _ ht.1)
-    (hf_int.integrableOn_compact_subset Set.Icc_subset_Ici_self isCompact_Icc)
+  rw [Nat.cast_zero, sum_mul_eq_sub_integral_mul' (fun k ↦ ‖c k‖) n
+    (f := fun t ↦ ‖f t‖) (fun _ ht ↦ hf_diff _ ht.1)
+    (hf_int.integrableOn_compact_subset Set.Icc_subset_Ici_self isCompact_Icc), sub_sub_cancel]
+  exact hasBochnerIntegral_integral _
 
 /-- A version of `summable_mul_of_bigO_atTop` that can be useful to avoid difficulties near zero. -/
 theorem summable_mul_of_bigO_atTop'
@@ -394,9 +427,10 @@ theorem summable_mul_of_bigO_atTop'
   simp_rw [h] at h_bdd hg₁
   refine Summable.congr_atTop (summable_mul_of_bigO_atTop_aux (fun n ↦ if n = 0 then 0 else c n) 1
     h_bdd (by rwa [Nat.cast_one]) (fun n ↦ ?_) hg₁ hg₂) ?_
-  · exact_mod_cast sum_mul_eq_sub_integral_mul₀' _ (by simp only [reduceIte, norm_zero]) n
-      (fun _ ht ↦ hf_diff _ ht.1)
-      (hf_int.integrableOn_compact_subset Set.Icc_subset_Ici_self isCompact_Icc)
+  · rw [Nat.cast_one, sum_mul_eq_sub_integral_mul₀' (fun k ↦ ‖if k = 0 then 0 else c k‖)
+      (f := fun t ↦ ‖f t‖) (by simp) n (fun _ ht ↦ hf_diff _ ht.1)
+      (hf_int.integrableOn_compact_subset Set.Icc_subset_Ici_self isCompact_Icc), sub_sub_cancel]
+    exact hasBochnerIntegral_integral _
   · filter_upwards [eventually_ne_atTop 0] with k hk
     simp_rw [ite_eq_right hk]
 

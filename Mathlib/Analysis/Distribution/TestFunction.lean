@@ -677,25 +677,34 @@ variable [Algebra ℝ 𝕜] [IsScalarTower ℝ 𝕜 F₁] [NormedSpace ℝ F₃]
 and a function `φ : E → F₂` which is locally `μ`-integrable on `Ω`, this is the *continuous*
 `𝕜`-linear map `f ↦ ∫ x, B (f x) (φ x) ∂μ` from `𝓓^{n}(E, F₁)` to `F₃`. -/
 noncomputable def integralAgainstBilinCLM (B : F₁ →L[𝕜] F₂ →L[𝕜] F₃) (μ : Measure E) (φ : E → F₂)
-    (hφ : LocallyIntegrableOn φ Ω μ) : 𝓓^{n}(Ω, F₁) →L[𝕜] F₃ :=
-  TestFunction.limitCLM 𝕜 (fun f ↦ ∫ x, B (f x) (φ x) ∂μ)
+    (hφ : LocallyIntegrableOn φ Ω μ)
+    (hI : ∀ f : 𝓓^{n}(Ω, F₁), BochnerIntegralExists (fun x ↦ B (f x) (φ x)) μ := by
+      intro f
+      exact (f.integrable_bilin _ (by assumption)).bochnerIntegralExists) : 𝓓^{n}(Ω, F₁) →L[𝕜] F₃ :=
+  TestFunction.limitCLM 𝕜 (fun f ↦ integral μ (fun x ↦ B (f x) (φ x)) (hI f))
     (fun K K_sub_Ω ↦ ContDiffMapSupportedIn.integralAgainstBilinCLM B μ φ
-      (hφ.integrableOn_compact_subset K_sub_Ω K.2))
-    (fun K K_sub_Ω f ↦ by simp)
+      (hφ.integrableOn_compact_subset K_sub_Ω K.2) (fun f ↦ hI (ofSupportedIn K_sub_Ω f)))
+    (fun _ _ _ ↦ rfl)
 
+omit [OpensSigmaAlgebra E] in
 @[simp]
 lemma integralAgainstBilinCLM_apply {B : F₁ →L[𝕜] F₂ →L[𝕜] F₃} {μ : Measure E} {φ : E → F₂}
-    {hφ : LocallyIntegrableOn φ Ω μ} {f : 𝓓^{n}(Ω, F₁)} :
-    integralAgainstBilinCLM B μ φ hφ f = ∫ x, B (f x) (φ x) ∂μ :=
+    {hφ : LocallyIntegrableOn φ Ω μ}
+    {hI : ∀ f : 𝓓^{n}(Ω, F₁), BochnerIntegralExists (fun x ↦ B (f x) (φ x)) μ}
+    {f : 𝓓^{n}(Ω, F₁)} :
+    integralAgainstBilinCLM B μ φ hφ hI f = integral μ (fun x ↦ B (f x) (φ x)) (hI f) :=
   rfl
 
+omit [OpensSigmaAlgebra E] in
 lemma integralAgainstBilinCLM_ofSupportedIn {B : F₁ →L[𝕜] F₂ →L[𝕜] F₃} {μ : Measure E} {φ : E → F₂}
-    {hφ : LocallyIntegrableOn φ Ω μ} {K : Compacts E} (K_sub_Ω : (K : Set E) ⊆ Ω)
+    {hφ : LocallyIntegrableOn φ Ω μ}
+    {hI : ∀ f : 𝓓^{n}(Ω, F₁), BochnerIntegralExists (fun x ↦ B (f x) (φ x)) μ}
+    {K : Compacts E} (K_sub_Ω : (K : Set E) ⊆ Ω)
     {f : 𝓓^{n}_{K}(E, F₁)} :
-    integralAgainstBilinCLM B μ φ hφ (ofSupportedIn K_sub_Ω f) =
+    integralAgainstBilinCLM B μ φ hφ hI (ofSupportedIn K_sub_Ω f) =
       ContDiffMapSupportedIn.integralAgainstBilinCLM B μ φ
-        (hφ.integrableOn_compact_subset K_sub_Ω K.isCompact) f := by
-  simp
+        (hφ.integrableOn_compact_subset K_sub_Ω K.isCompact)
+        (fun g ↦ hI (ofSupportedIn K_sub_Ω g)) f := rfl
 
 end Integral
 

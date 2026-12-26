@@ -307,7 +307,8 @@ example : ¬ IsCondKernelCDF (fun _ : Unit × ℝ ↦ cdf (Measure.dirac (0 : �
   have hcdf : cdf (Measure.dirac (0 : ℝ)) 0 = 1 := by
     rw [cdf_eq_real, measureReal_def, Measure.dirac_apply' _ measurableSet_Iic]
     simp
-  rw [Measure.restrict_univ, integral_const, hcdf, Kernel.const_apply] at h1
+  rw [setIntegral_univ (h.integrable () 0).bochnerIntegralExists, integral_const,
+    hcdf, Kernel.const_apply] at h1
   simp only [measureReal_def] at h1
   rw [Measure.dirac_apply' _ (MeasurableSet.univ.prod measurableSet_Iic)] at h1
   simp at h1

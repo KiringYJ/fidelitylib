@@ -101,26 +101,30 @@ lemma paretoPDFReal_nonneg (ht : 0 < t) (hr : 0 < r) (x : ℝ) :
   · positivity [ht.trans_le h]
   · positivity
 
+/-- The normalized Pareto density has integral one. -/
+lemma hasBochnerIntegral_paretoPDFReal (ht : 0 < t) (hr : 0 < r) :
+    HasBochnerIntegral (paretoPDFReal t r ht hr) 1 volume := by
+  have ha : -(r + 1) < -1 := by linarith
+  have h := (integral_eq_iff_hasBochnerIntegral _).mp (integral_Ioi_rpow_of_lt ha ht)
+  have hi := ((h.congr_set Ioi_ae_eq_Ici).smul (r * t ^ r)).indicator measurableSet_Ici
+  have he : r * t ^ r *
+      Checked.div (-t ^ (-(r + 1) + 1)) (-(r + 1) + 1) (show -(r + 1) + 1 ≠ 0 by linarith).isUnit
+      = 1 := by
+    suffices h : t ^ r * t ^ (-r) = 1 by simpa [field] using h
+    rw [← rpow_add ht, add_neg_cancel, rpow_zero]
+  simp only [smul_eq_mul, he] at hi
+  refine hi.congr (.of_forall fun x ↦ ?_)
+  by_cases hx : t ≤ x <;> simp [hx, paretoPDFReal]
+
 /-- The pdf of the Pareto distribution integrates to `1`. -/
 @[simp]
 lemma lintegral_paretoPDF_eq_one (ht : 0 < t) (hr : 0 < r) :
     ∫⁻ x, paretoPDF t r ht hr x = 1 := by
-  have leftSide : ∫⁻ x in Iio t, paretoPDF t r ht hr x = 0 :=
-    lintegral_paretoPDF_of_le ht hr (le_refl t)
-  have rightSide : ∫⁻ x in Ici t, paretoPDF t r ht hr x =
-      ∫⁻ x in Ici t, ENNReal.ofReal (r * t ^ r * x ^ (-(r + 1))) :=
-    setLIntegral_congr_fun measurableSet_Ici (fun _ ↦ paretoPDF_of_le ht hr)
-  rw [← ENNReal.toReal_eq_one_iff, ← lintegral_add_compl _ measurableSet_Ici, compl_Ici,
-    leftSide, rightSide, add_zero, ← integral_eq_lintegral_of_nonneg_ae]
-  · rw [integral_Ici_eq_integral_Ioi, integral_const_mul, integral_Ioi_rpow_of_lt _ ht]
-    · suffices h : t ^ r * t ^ (-r) = 1 by simpa [field] using h
-      rw [← rpow_add ht, add_neg_cancel, rpow_zero]
-    linarith
-  · rw [EventuallyLE, ae_restrict_iff' measurableSet_Ici]
-    filter_upwards with x hx using by positivity [lt_of_lt_of_le ht hx]
-  · apply (measurable_paretoPDFReal ht hr).aestronglyMeasurable.congr
-    refine (ae_restrict_iff' measurableSet_Ici).mpr <| ae_of_all _ fun x (hx : t ≤ x) ↦ ?_
-    simp_rw [paretoPDFReal, eq_true_intro hx, ite_true]
+  have h := hasBochnerIntegral_paretoPDFReal ht hr
+  unfold paretoPDF
+  rw [← ofReal_integral_eq_lintegral_ofReal h.integrable
+      (.of_forall fun x ↦ paretoPDFReal_nonneg ht hr x),
+    h.integral_eq, ENNReal.ofReal_one]
 
 end ParetoPDF
 
@@ -138,11 +142,11 @@ section ParetoCDF
 
 /-- CDF of the Pareto distribution equals the integral of the PDF. -/
 lemma cdf_paretoMeasure_eq_integral (ht : 0 < t) (hr : 0 < r) (x : ℝ) :
-    cdf (paretoMeasure t r ht hr) x = ∫ x in Iic x, paretoPDFReal t r ht hr x := by
+    cdf (paretoMeasure t r ht hr) x = integral (volume.restrict (Iic x)) (paretoPDFReal t r ht hr)
+      (hasBochnerIntegral_paretoPDFReal ht hr).integrable.restrict.bochnerIntegralExists := by
   rw [cdf_eq_real, paretoMeasure, measureReal_def, withDensity_apply _ measurableSet_Iic]
-  refine (integral_eq_lintegral_of_nonneg_ae ?_ ?_).symm
-  · exact ae_of_all _ fun _ ↦ by simp only [Pi.zero_apply, paretoPDFReal_nonneg ht hr]
-  · fun_prop
+  exact (integral_eq_lintegral_of_nonneg_ae (.of_forall fun y ↦ paretoPDFReal_nonneg ht hr y)
+    (hasBochnerIntegral_paretoPDFReal ht hr).integrable.restrict).symm
 
 lemma cdf_paretoMeasure_eq_lintegral (ht : 0 < t) (hr : 0 < r) (x : ℝ) :
     cdf (paretoMeasure t r ht hr) x = ENNReal.toReal (∫⁻ x in Iic x, paretoPDF t r ht hr x) := by

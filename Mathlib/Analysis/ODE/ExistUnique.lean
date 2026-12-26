@@ -59,12 +59,11 @@ theorem exists_eq_forall_mem_Icc_hasDerivWithinAt
       ∀ t ∈ Icc tmin tmax, HasDerivWithinAt α (f t (α t)) (Icc tmin tmax) t := by
   obtain ⟨α, hα⟩ := FunSpace.exists_isFixedPt_next hf hx
   refine ⟨α.compProj, by rw [FunSpace.compProj_val, ← hα, FunSpace.next_apply₀], fun t ht ↦ ?_⟩
-  apply hasDerivWithinAt_picard_Icc t₀.2 hf.continuousOn_uncurry
-    α.continuous_compProj.continuousOn (fun _ ht' ↦ α.compProj_mem_closedBall hf.mul_max_le)
-    x ht |>.congr_of_mem _ ht
-  intro t' ht'
-  nth_rw 1 [← hα]
-  rw [FunSpace.compProj_of_mem ht', FunSpace.next_apply]
+  refine hasDerivWithinAt_picard_Icc (t₀ := t₀) hf.continuousOn_uncurry
+    α.continuous_compProj.continuousOn (fun _ _ ↦ α.compProj_mem_closedBall hf.mul_max_le)
+    x ht ?_
+  exact Filter.eventually_of_mem self_mem_nhdsWithin fun _ ht' ↦
+    FunSpace.hasIntervalIntegral_of_isFixedPt _ hf hx hα ht'
 
 /-- **Picard-Lindelöf (Cauchy-Lipschitz) theorem**, differential form. -/
 theorem exists_eq_forall_mem_Icc_hasDerivWithinAt₀
@@ -82,31 +81,24 @@ theorem exists_forall_mem_closedBall_eq_hasDerivWithinAt_lipschitzOnWith
       ∃ L' : ℝ≥0, ∀ t ∈ Icc tmin tmax, LipschitzOnWith L' (α · t) (closedBall x₀ r) := by
   classical
   have (x) (hx : x ∈ closedBall x₀ r) := FunSpace.exists_isFixedPt_next hf hx
-  choose α hα using this
-  set α' := fun (x : E) ↦ if hx : x ∈ closedBall x₀ r then
-    α x hx |>.compProj else 0 with hα'
-  refine ⟨α', fun x hx ↦ ⟨?_, fun t ht ↦ ?_⟩, ?_⟩
-  · rw [hα']
-    beta_reduce
-    rw [dite_eq_left hx, FunSpace.compProj_val, ← hα, FunSpace.next_apply₀]
-  · rw [hα']
-    beta_reduce
-    rw [dite_eq_left hx, FunSpace.compProj_apply]
-    apply hasDerivWithinAt_picard_Icc t₀.2 hf.continuousOn_uncurry
-      (α x hx |>.continuous_compProj.continuousOn)
-      (fun _ ht' ↦ α x hx |>.compProj_mem_closedBall hf.mul_max_le)
-      x ht |>.congr_of_mem _ ht
-    intro t' ht'
-    nth_rw 1 [← hα]
-    rw [FunSpace.compProj_of_mem ht', FunSpace.next_apply]
-  · obtain ⟨L', h⟩ := FunSpace.exists_forall_closedBall_funSpace_dist_le_mul hf
+  choose! α hα using this
+  refine ⟨fun x ↦ (α x).compProj, fun x hx ↦ ⟨?_, fun t ht ↦ ?_⟩, ?_⟩
+  · dsimp only
+    rw [FunSpace.compProj_val, ← hα x hx, FunSpace.next_apply₀]
+  · refine hasDerivWithinAt_picard_Icc (t₀ := t₀) hf.continuousOn_uncurry
+      (α x).continuous_compProj.continuousOn
+      (fun _ _ ↦ (α x).compProj_mem_closedBall hf.mul_max_le) x ht ?_
+    exact Filter.eventually_of_mem self_mem_nhdsWithin fun _ ht' ↦
+      FunSpace.hasIntervalIntegral_of_isFixedPt _ hf hx (hα x hx) ht'
+  · obtain ⟨L', h⟩ := FunSpace.exists_forall_closedBall_funSpace_dist_le_mul
+      (FunSpace.picardExists hf) hf
     refine ⟨L', fun t ht ↦ LipschitzOnWith.of_dist_le_mul fun x hx y hy ↦ ?_⟩
-    simp_rw [hα']
-    rw [dite_eq_left hx, dite_eq_left hy, FunSpace.compProj_apply, FunSpace.compProj_apply,
+    dsimp only
+    rw [FunSpace.compProj_apply, FunSpace.compProj_apply,
       ← FunSpace.toContinuousMap_apply_eq_apply, ← FunSpace.toContinuousMap_apply_eq_apply]
     have : Nonempty (Icc tmin tmax) := ⟨t₀⟩
     apply ContinuousMap.dist_le_iff_of_nonempty.mp
-    exact h x y hx hy (α x hx) (α y hy) (hα x hx) (hα y hy)
+    exact h x y hx hy (α x) (α y) (hα x hx) (hα y hy)
 
 /-- **Picard-Lindelöf (Cauchy-Lipschitz) theorem**, differential form. This version shows the
 existence of a local flow and that it is continuous on its domain as a (partial) map `E × ℝ → E`. -/

@@ -365,17 +365,41 @@ variable [PseudoMetricSpace Ω] [OpensSigmaAlgebra Ω]
 lemma BoundedContinuousFunction.integral_eq_integral_meas_le_of_hasFiniteIntegral
     {α : Type*} [SigmaAlgebra α] [TopologicalSpace α] [OpensSigmaAlgebra α]
     (f : α →ᵇ ℝ) (μ : Measure α) (f_nn : 0 ≤ᵐ[μ] f) (hf : HasFiniteIntegral f μ) :
-    ∫ ω, f ω ∂μ = ∫ t in Ioc 0 ‖f‖, μ.real {a : α | t ≤ f a} := by
-  rw [Integrable.integral_eq_integral_Ioc_meas_le (M := ‖f‖) ?_ f_nn ?_]
-  · exact ⟨f.continuous.measurable.aestronglyMeasurable, hf⟩
-  · exact Eventually.of_forall (fun x ↦ BoundedContinuousFunction.apply_le_norm f x)
+    integral μ f (show Integrable f μ from
+      ⟨f.continuous.measurable.aestronglyMeasurable, hf⟩).bochnerIntegralExists =
+      integral (volume.restrict (Ioc 0 ‖f‖)) (fun t ↦ μ.real {a : α | t ≤ f a}) (by
+        have hi : Integrable f μ := ⟨f.continuous.measurable.aestronglyMeasurable, hf⟩
+        exact ((hi.integrable_meas_le f_nn).mono_measure
+          (Measure.restrict_mono Ioc_subset_Ioi_self le_rfl)).bochnerIntegralExists) := by
+  have hi : Integrable f μ := ⟨f.continuous.measurable.aestronglyMeasurable, hf⟩
+  exact hi.integral_eq_integral_Ioc_meas_le f_nn (.of_forall fun x ↦ f.apply_le_norm x)
+
+omit [OpensSigmaAlgebra Ω] [PseudoMetricSpace Ω] in
+lemma integrableOn_measureReal_antitone (μ : Measure Ω) [IsFiniteMeasure μ]
+    {A : Set ℝ} (hA : volume A ≠ ∞) {s : ℝ → Set Ω} (hs : Antitone s) :
+    IntegrableOn (fun t ↦ μ.real (s t)) A := by
+  refine Measure.integrableOn_of_bounded (M := μ.real univ) hA ?_ ?_
+  · exact (Antitone.measurable (f := fun t ↦ μ (s t))
+      (fun _ _ h ↦ measure_mono (hs h))).ennreal_toReal.aestronglyMeasurable
+  · exact .of_forall fun t ↦ by
+      rw [Real.norm_of_nonneg measureReal_nonneg]
+      exact measureReal_mono (subset_univ _) (measure_ne_top _ _)
+
+omit [OpensSigmaAlgebra Ω] in
+lemma integrableOn_thickening (μ : Measure Ω) [IsFiniteMeasure μ] (f : Ω →ᵇ ℝ)
+    {A : Set ℝ} (hA : volume A ≠ ∞) (ε : ℝ) :
+    IntegrableOn (fun t ↦ μ.real (thickening ε {a | t ≤ f a})) A :=
+  integrableOn_measureReal_antitone μ hA fun _ _ h ↦
+    thickening_subset_of_subset _ fun _ hx ↦ h.trans hx
 
 /-- A version of the layer cake formula for bounded continuous functions and finite measures:
 `∫ f dμ = ∫ t in (0, ‖f‖], μ {x | f(x) ≥ t} dt`. -/
 lemma BoundedContinuousFunction.integral_eq_integral_meas_le
     {α : Type*} [SigmaAlgebra α] [TopologicalSpace α] [OpensSigmaAlgebra α]
     (f : α →ᵇ ℝ) (μ : Measure α) [IsFiniteMeasure μ] (f_nn : 0 ≤ᵐ[μ] f) :
-    ∫ ω, f ω ∂μ = ∫ t in Ioc 0 ‖f‖, μ.real {a : α | t ≤ f a} :=
+    ∫ ω, f ω ∂μ = integral (volume.restrict (Ioc 0 ‖f‖)) (fun t ↦ μ.real {a | t ≤ f a})
+      (((f.integrable μ).integrable_meas_le f_nn).mono_measure
+        (Measure.restrict_mono Ioc_subset_Ioi_self le_rfl)).bochnerIntegralExists :=
   integral_eq_integral_meas_le_of_hasFiniteIntegral _ _ f_nn (f.integrable μ).2
 
 /-- Assuming `levyProkhorovEDist μ ν < ε`, we can bound `∫ f ∂μ` in terms of
@@ -384,7 +408,9 @@ lemma BoundedContinuousFunction.integral_le_of_levyProkhorovEDist_lt (μ ν : Me
     [IsFiniteMeasure μ] [IsFiniteMeasure ν] {ε : ℝ} (ε_pos : 0 < ε)
     (hμν : levyProkhorovEDist μ ν < ENNReal.ofReal ε) (f : Ω →ᵇ ℝ) (f_nn : 0 ≤ᵐ[μ] f) :
     ∫ ω, f ω ∂μ
-      ≤ (∫ t in Ioc 0 ‖f‖, ν.real (thickening ε {a | t ≤ f a})) + ε * ‖f‖ := by
+      ≤ integral (volume.restrict (Ioc 0 ‖f‖)) (fun t ↦ ν.real (thickening ε {a | t ≤ f a}))
+          (integrableOn_thickening ν f measure_Ioc_lt_top.ne ε).bochnerIntegralExists +
+        ε * ‖f‖ := by
   rw [BoundedContinuousFunction.integral_eq_integral_meas_le f μ f_nn]
   have key : (fun (t : ℝ) ↦ μ.real {a | t ≤ f a})
               ≤ (fun (t : ℝ) ↦ ν.real (thickening ε {a | t ≤ f a}) + ε) := by
@@ -396,50 +422,37 @@ lemma BoundedContinuousFunction.integral_le_of_levyProkhorovEDist_lt (μ ν : Me
           (f.continuous.measurable measurableSet_Ici)
     · rw [ENNReal.toReal_add (measure_ne_top ν _) ofReal_ne_top, ENNReal.toReal_ofReal ε_pos.le]
     · exact ENNReal.add_ne_top.mpr ⟨measure_ne_top ν _, ofReal_ne_top⟩
-  have intble₁ : IntegrableOn (fun t ↦ μ.real {a | t ≤ f a}) (Ioc 0 ‖f‖) := by
-    apply Measure.integrableOn_of_bounded (M := μ.real univ) measure_Ioc_lt_top.ne
-    · apply (Measurable.ennreal_toReal (Antitone.measurable ?_)).aestronglyMeasurable
-      exact fun _ _ hst ↦ measure_mono (fun _ h ↦ hst.trans h)
-    · apply Eventually.of_forall <| fun t ↦ ?_
-      simp only [Real.norm_eq_abs, abs_of_nonneg measureReal_nonneg]
-      exact measureReal_mono (subset_univ _)
-  have intble₂ : IntegrableOn (fun t ↦ ν.real (thickening ε {a | t ≤ f a})) (Ioc 0 ‖f‖) := by
-    apply Measure.integrableOn_of_bounded (M := ν.real univ) measure_Ioc_lt_top.ne
-    · apply (Measurable.ennreal_toReal (Antitone.measurable ?_)).aestronglyMeasurable
-      exact fun _ _ hst ↦ measure_mono <| thickening_subset_of_subset ε (fun _ h ↦ hst.trans h)
-    · apply Eventually.of_forall <| fun t ↦ ?_
-      simp only [Real.norm_eq_abs, abs_of_nonneg measureReal_nonneg]
-      exact ENNReal.toReal_mono (by finiteness) <| measure_mono (subset_univ _)
-  apply le_trans (setIntegral_mono (s := Ioc 0 ‖f‖) ?_ ?_ key)
-  · rw [integral_add]
-    · simp [(mul_comm _ ε).le]
-    · exact intble₂
-    · exact integrable_const ε
-  · exact intble₁
-  · exact intble₂.add <| integrable_const ε
+  have hi := integrableOn_thickening ν f (A := Ioc 0 ‖f‖) measure_Ioc_lt_top.ne ε
+  have hj := integrableOn_measureReal_antitone μ (A := Ioc 0 ‖f‖) measure_Ioc_lt_top.ne
+    (s := fun t ↦ {a | t ≤ f a}) (fun _ _ h _ hx ↦ h.trans hx)
+  apply le_trans (integral_mono hj.bochnerIntegralExists
+    (hi.add (integrable_const ε)).bochnerIntegralExists key)
+  erw [integral_add hi.bochnerIntegralExists (hasBochnerIntegral_const ε).bochnerIntegralExists]
+  simp [(mul_comm _ ε).le]
 
 /-- A monotone decreasing convergence lemma for integrals of measures of thickenings:
 `∫ t in (0, ‖f‖], μ (thickening ε {x | f(x) ≥ t}) dt` tends to
 `∫ t in (0, ‖f‖], μ {x | f(x) ≥ t} dt` as `ε → 0`. -/
 lemma tendsto_integral_meas_thickening_le (f : Ω →ᵇ ℝ)
     {A : Set ℝ} (A_finmeas : volume A ≠ ∞) (μ : ProbabilityMeasure Ω) :
-    Tendsto (fun ε ↦ ∫ t in A, (Measure.real μ (thickening ε {a | t ≤ f a}))) (𝓝[>] (0 : ℝ))
-      (𝓝 (∫ t in A, (Measure.real μ {a | t ≤ f a}))) := by
-  apply tendsto_integral_filter_of_dominated_convergence (G := ℝ) (μ := volume.restrict A)
-        (F := fun ε t ↦ (μ (thickening ε {a | t ≤ f a}))) (f := fun t ↦ (μ {a | t ≤ f a})) 1
-  · apply Eventually.of_forall fun n ↦ Measurable.aestronglyMeasurable ?_
-    simp only [measurable_coe_nnreal_real_iff]
-    apply measurable_toNNReal.comp <| Antitone.measurable (fun s t hst ↦ ?_)
-    exact measure_mono <| thickening_subset_of_subset _ <| fun ω h ↦ hst.trans h
+    Tendsto (fun ε ↦ integral (volume.restrict A)
+        (fun t ↦ (μ : Measure Ω).real (thickening ε {a | t ≤ f a}))
+        (integrableOn_thickening μ f A_finmeas ε).bochnerIntegralExists) (𝓝[>] (0 : ℝ))
+      (𝓝 (integral (volume.restrict A) (fun t ↦ (μ : Measure Ω).real {a | t ≤ f a})
+        (integrableOn_measureReal_antitone μ A_finmeas
+          (s := fun t ↦ {a | t ≤ f a}) (fun _ _ h _ hx ↦ h.trans hx)).bochnerIntegralExists)) := by
+  refine tendsto_integral_filter_of_dominated_convergence 1
+    (Eventually.of_forall fun ε ↦ hasBochnerIntegral_integral
+      (integrableOn_thickening μ f A_finmeas ε).bochnerIntegralExists) ?_ ?_ ?_
+    (hasBochnerIntegral_integral _)
   · apply Eventually.of_forall (fun i ↦ ?_)
     apply Eventually.of_forall (fun t ↦ ?_)
-    simp only [Real.norm_eq_abs, NNReal.abs_eq, Pi.one_apply]
+    simp only [Real.norm_eq_abs, abs_of_nonneg measureReal_nonneg, Pi.one_apply]
     exact ENNReal.toReal_mono one_ne_top prob_le_one
   · have aux : IsFiniteMeasure (volume.restrict A) := ⟨by simp [lt_top_iff_ne_top, A_finmeas]⟩
     apply integrable_const
   · apply Eventually.of_forall (fun t ↦ ?_)
-    simp only [NNReal.tendsto_coe]
-    apply (ENNReal.tendsto_toNNReal _).comp
+    apply (ENNReal.tendsto_toReal _).comp
     · apply tendsto_measure_thickening_of_isClosed ?_ ?_
       · exact ⟨1, ⟨Real.zero_lt_one, measure_ne_top _ _⟩⟩
       · exact isClosed_le continuous_const f.continuous
@@ -457,7 +470,7 @@ lemma LevyProkhorov.continuous_toMeasure_probabilityMeasure :
   intro f f_nn
   by_cases f_zero : ‖f‖ = 0
   · simp only [norm_eq_zero] at f_zero
-    simp [f_zero, limsup_const]
+    simp [f_zero, integral_zero', limsup_const]
   have norm_f_pos : 0 < ‖f‖ := lt_of_le_of_ne (norm_nonneg _) (fun a => f_zero a.symm)
   apply _root_.le_of_forall_pos_le_add
   intro δ δ_pos
@@ -496,7 +509,8 @@ lemma LevyProkhorov.continuous_toMeasure_probabilityMeasure :
     · exact Eventually.of_forall f_nn
   · simp only [IsCoboundedUnder, IsCobounded, eventually_map, eventually_atTop,
                forall_exists_index]
-    refine ⟨0, fun a i hia ↦ le_trans (integral_nonneg f_nn) (hia i le_rfl)⟩
+    refine ⟨0, fun a i hia ↦
+      le_trans (integral_nonneg f_nn (f.integrable _).bochnerIntegralExists) (hia i le_rfl)⟩
 
 /-- The topology of the Lévy-Prokhorov metric is at least as fine as the topology of convergence in
 distribution. -/

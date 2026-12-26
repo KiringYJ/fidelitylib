@@ -462,41 +462,38 @@ theorem exists_taylor_mean_remainder_bound {f : ℝ → E} {a b : ℝ} {n : ℕ}
   refine taylor_mean_remainder_bound hab hf hx fun y => ?_
   exact (hf.continuousOn_iteratedDerivWithin rfl.le <| uniqueDiffOn_Icc h).norm.le_sSup_image_Icc
 
-/-- **Taylor's theorem** with the Integral form of the remainder. This is an auxiliary theorem
-which is used to prove the two useful versions `taylor_integral_remainder_of_absolutelyContinuous`
-and `taylor_integral_remainder`.
+open MeasureTheory
 
-We assume that for any `k ≤ n`, the following equation on integration by parts hold:
-$$\int_{x_0}^x \frac{f^{(k+1)}(t) (x - t)^k}{k!} =
-\frac{f^{(k)}(t) (x - t)^k}{k!} |_{x_0}^x -\int_{x_0}^x \frac{f^{(k)}(t) (x - t)^{k-1}}{(k-1)!}.$$
-Then
-$$f(x) - (P_n f)(x₀, x) = \int_{x_0}^x \frac{f^{(n+1)}(t) (x - t)^n}{n!} dt,$$
-where $P_n f$ denotes the Taylor polynomial of degree $n$ and $f^{(n+1)}$ is the $n+1$-th iterated
-derivative. -/
-theorem taylor_integral_remainder_aux [NormedAddCommGroup F] [NormedSpace ℝ F]
+private theorem taylor_congr_interior [NormedAddCommGroup F] [NormedSpace ℝ F]
+    {u v : ℝ → F} {x y : ℝ} {z : F}
+    (hu : HasIntervalIntegral u z volume x y)
+    (h : ∀ t ∈ uIoo x y, u t = v t) : HasIntervalIntegral v z volume x y := by
+  apply hu.congr_ae
+  rw [Filter.EventuallyEq, uIoc, ← restrict_Ioo_eq_restrict_Ioc]
+  exact (ae_restrict_mem measurableSet_Ioo).mono h
+
+/-- Integration by parts on the product derivative gives the Taylor remainder directly
+in the original target. The induction supplies the integral of the preceding term. -/
+theorem hasIntervalIntegral_taylor_remainder_aux [NormedAddCommGroup F] [NormedSpace ℝ F]
     {f : ℝ → F} {x x₀ : ℝ} {n : ℕ}
-    (hf : ∀ k ≤ n, let u := fun t ↦ (x - t) ^ k / (k ! : ℝ);
-      let v := fun t ↦ iteratedDerivWithin k f [[x₀, x]] t;
-      ∫ (t : ℝ) in x₀..x, u t • deriv v t = u x • v x - u x₀ • v x₀ -
-      ∫ (t : ℝ) in x₀..x, deriv u t • v t) :
-    f x - taylorWithinEval f n (uIcc x₀ x) x₀ x =
-      ∫ t in x₀..x, ((x - t) ^ n / (n ! : ℝ)) • iteratedDerivWithin (n + 1) f (uIcc x₀ x) t := by
-  rcases eq_or_ne x₀ x with rfl | this
-  · simp
+    (hf : ∀ k ≤ n,
+      let u := fun t ↦ (x - t) ^ k / (k ! : ℝ)
+      let v := fun t ↦ iteratedDerivWithin k f [[x₀, x]] t
+      HasIntervalIntegral (fun t ↦ deriv u t • v t + u t • deriv v t)
+        (u x • v x - u x₀ • v x₀) volume x₀ x) :
+    HasIntervalIntegral
+      (fun t ↦ ((x - t) ^ n / (n ! : ℝ)) • iteratedDerivWithin (n + 1) f [[x₀, x]] t)
+      (f x - taylorWithinEval f n [[x₀, x]] x₀ x) volume x₀ x := by
   induction n with
   | zero =>
+    specialize hf 0 le_rfl
+    have hconst (t : ℝ) : deriv (fun _ : ℝ ↦ (1 : ℝ)) t = 0 := (hasDerivAt_const t 1).deriv
+    simp only [pow_zero, Nat.factorial_zero, Nat.cast_one, div_self, iteratedDerivWithin_zero,
+      hconst, zero_smul, zero_add, one_smul] at hf
     simp only [taylor_within_zero_eval, pow_zero, Nat.factorial_zero, Nat.cast_one,
       div_self, zero_add, iteratedDerivWithin_one, one_smul]
-    simp only [nonpos_iff_eq_zero, sub_self, deriv_div_const, forall_eq, pow_zero,
-      Nat.factorial_zero, Nat.cast_one, div_self,
-      iteratedDerivWithin_zero, one_smul] at hf
-    have hconst (t : ℝ) : deriv (fun _ : ℝ ↦ (1 : ℝ)) t = 0 :=
-      (hasDerivAt_const t 1).deriv
-    simp only [hconst, zero_div, zero_smul, intervalIntegral.integral_zero, sub_zero] at hf
-    rw [← hf]
-    refine intervalIntegral.integral_congr_uIoo fun _ ⟨h1, h2⟩ => ?_
-    rw [← derivWithin_of_mem_nhds <| Icc_mem_nhds h1 h2]
-    rfl
+    refine taylor_congr_interior hf fun _ ⟨h₁, h₂⟩ ↦ ?_
+    exact (derivWithin_of_mem_nhds (Icc_mem_nhds h₁ h₂)).symm
   | succ n ih =>
     specialize ih (fun k hk ↦ hf k (by omega))
     let p (t : ℝ) : ℝ := (x - t) ^ (n + 1) / ((n + 1)! : ℝ)
@@ -511,41 +508,33 @@ theorem taylor_integral_remainder_aux [NormedAddCommGroup F] [NormedSpace ℝ F]
       change deriv p t = _ at hderiv
       rw [hderiv, neg_mul, neg_div₀]
       simp only [Nat.factorial_succ, Nat.cast_mul, Nat.cast_add, Nat.cast_one, mul_div_mul_left]
-    have hpb : (∫ t in x₀..x, p t • deriv v t) =
-        p x • v x - p x₀ • v x₀ - ∫ t in x₀..x, deriv p t • v t :=
-      hf (n + 1) le_rfl
-    rw [taylorWithinEval_succ, sub_add_eq_sub_sub, ih, ← hp x₀]
-    calc
-      _ = ∫ t in x₀..x, p t • deriv v t := by
-        rw [hpb]
-        simp only [hpx, zero_smul, zero_sub, hd, neg_smul, intervalIntegral.integral_neg,
-          sub_neg_eq_add]
-        abel
-      _ = _ := by
-        refine intervalIntegral.integral_congr_uIoo fun t ⟨h₁, h₂⟩ ↦ ?_
-        change p t • deriv v t = p t • iteratedDerivWithin (n + 1 + 1) f [[x₀, x]] t
-        have hsucc := congrFun (iteratedDerivWithin_succ (n := n + 1) (f := f)
-          (s := [[x₀, x]])) t
-        rw [hsucc]
-        exact congrArg (p t • ·) (derivWithin_of_mem_nhds (f := v) (Icc_mem_nhds h₁ h₂)).symm
+    have hpb : HasIntervalIntegral (fun t ↦ deriv p t • v t + p t • deriv v t)
+        (p x • v x - p x₀ • v x₀) volume x₀ x := hf (n + 1) le_rfl
+    have hprev : HasIntervalIntegral (fun t ↦ deriv p t • v t)
+        (-(f x - taylorWithinEval f n [[x₀, x]] x₀ x)) volume x₀ x := by
+      simpa only [hd, neg_smul, Pi.neg_def, v] using! ih.neg
+    have hnext := hpb.of_add_left hprev
+    rw [hpx, zero_smul] at hnext
+    rw [taylorWithinEval_succ, sub_add_eq_sub_sub, ← hp x₀]
+    have hv : 0 - p x₀ • v x₀ - -(f x - taylorWithinEval f n [[x₀, x]] x₀ x) =
+        f x - taylorWithinEval f n [[x₀, x]] x₀ x - p x₀ • v x₀ := by abel
+    rw [hv] at hnext
+    refine taylor_congr_interior hnext fun t ⟨h₁, h₂⟩ ↦ ?_
+    change p t • deriv v t = p t • iteratedDerivWithin (n + 1 + 1) f [[x₀, x]] t
+    rw [iteratedDerivWithin_succ]
+    exact congrArg (p t • ·) (derivWithin_of_mem_nhds (f := v) (Icc_mem_nhds h₁ h₂)).symm
 
-/-- **Taylor's theorem** with the Integral form of the remainder.
-
-We assume that `f` is `n`-times continuously differentiable on the closed set `uIcc x₀ x` and
-its `n`-th derivative is absolutely continuous on `uIcc x₀ x`. Then
-$$f(x) - (P_n f)(x₀, x) = \int_{x_0}^x \frac{f^{(n+1)}(t) (x - t)^n}{n!} dt,$$
-where $P_n f$ denotes the Taylor polynomial of degree $n$ and $f^{(n+1)}$ is the $n+1$-th iterated
-derivative. -/
-theorem taylor_integral_remainder_of_absolutelyContinuous {f : ℝ → ℝ} {x x₀ : ℝ} {n : ℕ}
-    (hf₁ : ContDiffOn ℝ n f (uIcc x₀ x))
+theorem hasIntervalIntegral_taylor_remainder_of_absolutelyContinuous {f : ℝ → ℝ}
+    {x x₀ : ℝ} {n : ℕ} (hf₁ : ContDiffOn ℝ n f (uIcc x₀ x))
     (hf₂ : AbsolutelyContinuousOnInterval (iteratedDerivWithin n f (uIcc x₀ x)) x₀ x) :
-    f x - taylorWithinEval f n (uIcc x₀ x) x₀ x =
-      ∫ t in x₀..x, ((x - t) ^ n / (n ! : ℝ)) * iteratedDerivWithin (n + 1) f (uIcc x₀ x) t := by
+    HasIntervalIntegral
+      (fun t ↦ ((x - t) ^ n / (n ! : ℝ)) * iteratedDerivWithin (n + 1) f [[x₀, x]] t)
+      (f x - taylorWithinEval f n [[x₀, x]] x₀ x) volume x₀ x := by
   rcases eq_or_ne x₀ x with rfl | this
   · simp
-  apply taylor_integral_remainder_aux
+  apply hasIntervalIntegral_taylor_remainder_aux
   intro k hk
-  apply AbsolutelyContinuousOnInterval.integral_mul_deriv_eq_deriv_mul
+  apply AbsolutelyContinuousOnInterval.hasIntervalIntegral_deriv_mul
   · apply ContDiffOn.absolutelyContinuousOnInterval
     fun_prop
   · rcases hk.eq_or_lt with rfl | hk
@@ -554,30 +543,37 @@ theorem taylor_integral_remainder_of_absolutelyContinuous {f : ℝ → ℝ} {x x
     grind [ContDiffOn.absolutelyContinuousOnInterval, uniqueDiffOn_uIcc,
       contDiffOn_nat_succ_iff_contDiffOn_one_iteratedDerivWithin]
 
-/-- **Taylor's theorem** with the Integral form of the remainder.
+theorem taylor_integral_remainder_of_absolutelyContinuous {f : ℝ → ℝ} {x x₀ : ℝ} {n : ℕ}
+    (hf₁ : ContDiffOn ℝ n f (uIcc x₀ x))
+    (hf₂ : AbsolutelyContinuousOnInterval (iteratedDerivWithin n f (uIcc x₀ x)) x₀ x) :
+    f x - taylorWithinEval f n [[x₀, x]] x₀ x =
+      intervalIntegral
+        (fun t ↦ ((x - t) ^ n / (n ! : ℝ)) * iteratedDerivWithin (n + 1) f [[x₀, x]] t)
+        x₀ x volume
+        (hasIntervalIntegral_taylor_remainder_of_absolutelyContinuous
+          hf₁ hf₂).intervalIntegralExists :=
+  (hasIntervalIntegral_taylor_remainder_of_absolutelyContinuous hf₁ hf₂).intervalIntegral_eq.symm
 
-We assume that `f` is `n+1`-times continuously differentiable on the closed set `uIcc x₀ x`. Then
-$$f(x) - (P_n f)(x₀, x) = \int_{x_0}^x \frac{f^{(n+1)}(t) (x - t)^n}{n!} dt,$$
-where $P_n f$ denotes the Taylor polynomial of degree $n$ and $f^{(n+1)}$ is the $n+1$-th iterated
-derivative. -/
-theorem taylor_integral_remainder [NormedAddCommGroup F] [NormedSpace ℝ F]
-    [CompleteSpace F] {f : ℝ → F} {x x₀ : ℝ} {n : ℕ}
-    (hf : ContDiffOn ℝ (n + 1 : ℕ) f (uIcc x₀ x)) :
-    f x - taylorWithinEval f n (uIcc x₀ x) x₀ x =
-      ∫ t in x₀..x, ((x - t) ^ n / (n ! : ℝ)) • iteratedDerivWithin (n + 1) f (uIcc x₀ x) t := by
+theorem hasIntervalIntegral_taylor_remainder [NormedAddCommGroup F] [NormedSpace ℝ F]
+    {f : ℝ → F} {x x₀ : ℝ} {n : ℕ} (hf : ContDiffOn ℝ (n + 1 : ℕ) f (uIcc x₀ x)) :
+    HasIntervalIntegral
+      (fun t ↦ ((x - t) ^ n / (n ! : ℝ)) • iteratedDerivWithin (n + 1) f [[x₀, x]] t)
+      (f x - taylorWithinEval f n [[x₀, x]] x₀ x) volume x₀ x := by
   rcases eq_or_ne x₀ x with rfl | this
   · simp
   have : UniqueDiffOn ℝ [[x₀, x]] := uniqueDiffOn_uIcc this
-  apply taylor_integral_remainder_aux
+  apply hasIntervalIntegral_taylor_remainder_aux
   intro k hk
-  apply intervalIntegral.integral_smul_deriv_eq_deriv_smul_of_hasDerivAt
+  apply intervalIntegral.hasIntervalIntegral_deriv_smul_eq_sub_of_hasDeriv_right
     (u := fun t ↦ (x - t) ^ k / (k ! : ℝ)) (v := fun t ↦ iteratedDerivWithin k f (uIcc x₀ x) t)
   · fun_prop
   · exact hf.continuousOn_iteratedDerivWithin (by norm_cast; omega) this
   · intro t ht
+    apply HasDerivAt.hasDerivWithinAt
     apply DifferentiableAt.hasDerivAt
     fun_prop
   · intro t ht
+    apply HasDerivAt.hasDerivWithinAt
     refine DifferentiableOn.hasDerivAt (s := uIoo x₀ x) ?_ (by grind [Ioo_mem_nhds, uIoo])
     exact hf.differentiableOn_iteratedDerivWithin (by norm_cast; omega) this
       |>.mono (by grind [uIoo, uIcc])
@@ -589,3 +585,11 @@ theorem taylor_integral_remainder [NormedAddCommGroup F] [NormedSpace ℝ F]
       filter_upwards [MeasureTheory.volume.ae_ne x₀, MeasureTheory.volume.ae_ne x] with _ _ _ _
       rw [iteratedDerivWithin_succ]
       grind [derivWithin_of_mem_nhds, Icc_mem_nhds, uIcc]
+
+theorem taylor_integral_remainder [NormedAddCommGroup F] [NormedSpace ℝ F]
+    {f : ℝ → F} {x x₀ : ℝ} {n : ℕ} (hf : ContDiffOn ℝ (n + 1 : ℕ) f (uIcc x₀ x)) :
+    f x - taylorWithinEval f n [[x₀, x]] x₀ x =
+      intervalIntegral
+        (fun t ↦ ((x - t) ^ n / (n ! : ℝ)) • iteratedDerivWithin (n + 1) f [[x₀, x]] t)
+        x₀ x volume (hasIntervalIntegral_taylor_remainder hf).intervalIntegralExists :=
+  (hasIntervalIntegral_taylor_remainder hf).intervalIntegral_eq.symm

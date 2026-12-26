@@ -7,9 +7,9 @@ module
 
 public import Mathlib.Probability.Distributions.Gaussian.IsGaussianProcess.Def
 
-import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
+public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Independence
-import Mathlib.Probability.Distributions.Gaussian.IsGaussianProcess.Basic
+public import Mathlib.Probability.Distributions.Gaussian.IsGaussianProcess.Basic
 import Mathlib.Probability.Independence.Process.Basic
 
 /-!
@@ -66,7 +66,9 @@ lemma iIndepFun_of_covariance_strongDual [NormedSpace ℝ E]
     (hX : IsGaussianProcess (fun (p : (t : T) × S t) ω ↦ X p.1 p.2 ω) P)
     (mX : ∀ t s, AEMeasurable (X t s) P)
     (h : ∀ t₁ t₂, t₁ ≠ t₂ → ∀ (s₁ : S t₁) (s₂ : S t₂) (L₁ L₂ : StrongDual ℝ E),
-      cov[L₁ ∘ X t₁ s₁, L₂ ∘ X t₂ s₂; P] = 0) :
+      covariance (L₁ ∘ X t₁ s₁) (L₂ ∘ X t₂ s₂) P
+        (((hX.hasGaussianLaw_eval ⟨t₁, s₁⟩).varianceExists_dual L₁).covariance
+          ((hX.hasGaussianLaw_eval ⟨t₂, s₂⟩).varianceExists_dual L₂)) = 0) :
     iIndepFun (fun t ω s ↦ X t s ω) P := by
   have := hX.isProbabilityMeasure
   classical
@@ -81,7 +83,8 @@ lemma iIndepFun_of_covariance_strongDual [NormedSpace ℝ E]
     ext; simp [-ContinuousLinearMap.comp_apply, ← L₁.sum_comp_single]
   have h2 : L₂ ∘ (fun ω k ↦ X j k ω) = ∑ k : J j, (L₂ ∘L .single ℝ _ k) ∘ X j k := by
     ext; simp [-ContinuousLinearMap.comp_apply, ← L₂.sum_comp_single]
-  rw [h1, h2, covariance_sum_sum]
+  simp only [h1, h2]
+  rw [covariance_sum_sum]
   · exact sum_eq_zero fun _ _ ↦ sum_eq_zero fun _ _ ↦ h i j (by simpa) ..
   · exact fun k ↦ ((hX.hasGaussianLaw_eval ⟨i, k⟩).map _).memLp_two
   · exact fun k ↦ ((hX.hasGaussianLaw_eval ⟨j, k⟩).map _).memLp_two
@@ -93,7 +96,9 @@ lemma iIndepFun_of_covariance_inner [InnerProductSpace ℝ E]
     (hX : IsGaussianProcess (fun (p : (t : T) × S t) ω ↦ X p.1 p.2 ω) P)
     (mX : ∀ t s, AEMeasurable (X t s) P)
     (h : ∀ t₁ t₂, t₁ ≠ t₂ → ∀ (s₁ : S t₁) (s₂ : S t₂) (x y : E),
-      cov[fun ω ↦ ⟪x, X t₁ s₁ ω⟫, fun ω ↦ ⟪y, X t₂ s₂ ω⟫; P] = 0) :
+      covariance (fun ω ↦ ⟪x, X t₁ s₁ ω⟫) (fun ω ↦ ⟪y, X t₂ s₂ ω⟫) P
+        (((hX.hasGaussianLaw_eval ⟨t₁, s₁⟩).varianceExists_inner x).covariance
+          ((hX.hasGaussianLaw_eval ⟨t₂, s₂⟩).varianceExists_inner y)) = 0) :
     ProbabilityTheory.iIndepFun (fun t ω s ↦ X t s ω) P :=
   hX.iIndepFun_of_covariance_strongDual mX fun t₁ t₂ ht s₁ s₂ L₁ L₂ ↦ by
     simpa using! h t₁ t₂ ht s₁ s₂ ((toDual ℝ E).symm L₁) ((toDual ℝ E).symm L₂)
@@ -104,10 +109,12 @@ $s_1 \in S_{t_1}$, $s_2 \in S_{t_2}$, $X^{t_1}_{s_1}$ and $X^{t_2}_{s_2}$ are un
 lemma iIndepFun_of_covariance_eq_zero {X : (t : T) → (s : S t) → Ω → ℝ}
     (hX : IsGaussianProcess (fun (p : (t : T) × S t) ω ↦ X p.1 p.2 ω) P)
     (mX : ∀ t s, AEMeasurable (X t s) P)
-    (h : ∀ t₁ t₂, t₁ ≠ t₂ → ∀ (s₁ : S t₁) (s₂ : S t₂), cov[X t₁ s₁, X t₂ s₂; P] = 0) :
+    (h : ∀ t₁ t₂, t₁ ≠ t₂ → ∀ (s₁ : S t₁) (s₂ : S t₂), covariance (X t₁ s₁) (X t₂ s₂) P
+      ((hX.hasGaussianLaw_eval ⟨t₁, s₁⟩).varianceExists.covariance
+        (hX.hasGaussianLaw_eval ⟨t₂, s₂⟩).varianceExists) = 0) :
     ProbabilityTheory.iIndepFun (fun t ω s ↦ X t s ω) P :=
-  hX.iIndepFun_of_covariance_inner mX fun _ _ h' _ _ _ _ ↦ by
-    simp [covariance_mul_const_left, covariance_mul_const_right, h _ _ h']
+  hX.iIndepFun_of_covariance_inner mX fun i j hij k l x y ↦ by
+    simpa using covariance_mul_const_mul_const_eq_zero (h i j hij k l) x y
 
 end iIndepFun
 
@@ -120,7 +127,9 @@ are independent if for all $s \in S$ and $t \in T$, $X_s$ and $Y_t$ are uncorrel
 lemma indepFun_of_covariance_strongDual [NormedSpace ℝ E]
     (hXY : IsGaussianProcess (Sum.elim X Y) P)
     (mX : ∀ s, AEMeasurable (X s) P) (mY : ∀ t, AEMeasurable (Y t) P)
-    (h : ∀ s t (L₁ L₂ : StrongDual ℝ E), cov[L₁ ∘ X s, L₂ ∘ Y t; P] = 0) :
+    (h : ∀ s t (L₁ L₂ : StrongDual ℝ E), covariance (L₁ ∘ X s) (L₂ ∘ Y t) P
+      (((hXY.hasGaussianLaw_eval (.inl s)).varianceExists_dual L₁).covariance
+        ((hXY.hasGaussianLaw_eval (.inr t)).varianceExists_dual L₂)) = 0) :
     IndepFun (fun ω s ↦ X s ω) (fun ω t ↦ Y t ω) P := by
   have := hXY.isProbabilityMeasure
   refine IndepFun.process_indepFun_process₀ mX mY fun I J ↦
@@ -136,7 +145,8 @@ lemma indepFun_of_covariance_strongDual [NormedSpace ℝ E]
     ext; simp [-ContinuousLinearMap.comp_apply, ← L₁.sum_comp_single]
   have h2 : L₂ ∘ (fun ω j ↦ Y j ω) = ∑ j : J, (L₂ ∘L .single ℝ _ j) ∘ Y j := by
     ext; simp [-ContinuousLinearMap.comp_apply, ← L₂.sum_comp_single]
-  rw [h1, h2, covariance_sum_sum]
+  simp only [h1, h2]
+  rw [covariance_sum_sum]
   · exact sum_eq_zero fun i _ ↦ sum_eq_zero fun j _ ↦ h ..
   · exact fun s ↦ ((hXY.hasGaussianLaw_eval (.inl s)).map _).memLp_two
   · exact fun t ↦ ((hXY.hasGaussianLaw_eval (.inr t)).map _).memLp_two
@@ -146,7 +156,9 @@ are independent if for all $s \in S$ and $t \in T$, $X_s$ and $Y_t$ are uncorrel
 lemma indepFun_of_covariance_inner [InnerProductSpace ℝ E]
     (hXY : IsGaussianProcess (Sum.elim X Y) P)
     (mX : ∀ s, AEMeasurable (X s) P) (mY : ∀ t, AEMeasurable (Y t) P)
-    (h : ∀ s t x y, cov[fun ω ↦ ⟪x, X s ω⟫, fun ω ↦ ⟪y, Y t ω⟫; P] = 0) :
+    (h : ∀ s t x y, covariance (fun ω ↦ ⟪x, X s ω⟫) (fun ω ↦ ⟪y, Y t ω⟫) P
+      (((hXY.hasGaussianLaw_eval (.inl s)).varianceExists_inner x).covariance
+        ((hXY.hasGaussianLaw_eval (.inr t)).varianceExists_inner y)) = 0) :
     IndepFun (fun ω s ↦ X s ω) (fun ω t ↦ Y t ω) P :=
   hXY.indepFun_of_covariance_strongDual mX mY fun s t L₁ L₂ ↦ by
     simpa using! h s t ((toDual ℝ E).symm L₁) ((toDual ℝ E).symm L₂)
@@ -155,10 +167,12 @@ lemma indepFun_of_covariance_inner [InnerProductSpace ℝ E]
 are independent if for all $s \in S$ and $t \in T$, $X_s$ and $Y_t$ are uncorrelated. -/
 lemma indepFun_of_covariance_eq_zero {X : S → Ω → ℝ} {Y : T → Ω → ℝ}
     (hXY : IsGaussianProcess (Sum.elim X Y) P) (mX : ∀ s, AEMeasurable (X s) P)
-    (mY : ∀ t, AEMeasurable (Y t) P) (h : ∀ s t, cov[X s, Y t; P] = 0) :
+    (mY : ∀ t, AEMeasurable (Y t) P) (h : ∀ s t, covariance (X s) (Y t) P
+      ((hXY.hasGaussianLaw_eval (.inl s)).varianceExists.covariance
+        (hXY.hasGaussianLaw_eval (.inr t)).varianceExists) = 0) :
     IndepFun (fun ω s ↦ X s ω) (fun ω t ↦ Y t ω) P :=
-  hXY.indepFun_of_covariance_inner mX mY fun _ _ _ _ ↦ by
-    simp [covariance_mul_const_left, covariance_mul_const_right, h]
+  hXY.indepFun_of_covariance_inner mX mY fun s t x y ↦ by
+    simpa using covariance_mul_const_mul_const_eq_zero (h s t) x y
 
 end IndepFun
 

@@ -9,6 +9,7 @@ public import Mathlib.Data.Nat.Monus.Lemmas
 public import Mathlib.Analysis.Calculus.LineDeriv.Basic
 public import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 public import Mathlib.MeasureTheory.Measure.Prod
+public import Mathlib.MeasureTheory.Integral.Bochner.Fubini
 
 /-!
 # Integration by parts for line derivatives
@@ -24,6 +25,9 @@ argument.
 
 ## Main statements
 
+* `hasBochnerIntegral_bilinear_hasLineDerivAt_zero` gives the integral of the sum
+  of the two terms in the product rule. This holds for any target normed space.
+  The other results use the existence of one integral to recover the other.
 * `integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable`: integration by parts
   in terms of line derivatives, with `HasLineDerivAt` assumptions and general bilinear form.
 * `integral_bilinear_hasFDerivAt_right_eq_neg_left_of_integrable`: integration by parts
@@ -56,40 +60,38 @@ variable {E F G W : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAdd
   [NormedSpace ℝ F] [NormedAddCommGroup G] [NormedSpace ℝ G] [NormedAddCommGroup W]
   [NormedSpace ℝ W] [SigmaAlgebra E] {μ : Measure E}
 
-lemma integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable_aux1 [SigmaFinite μ]
+lemma hasBochnerIntegral_bilinear_hasLineDerivAt_zero_prod [SigmaFinite μ]
     {f f' : E × ℝ → F} {g g' : E × ℝ → G} {B : F →L[ℝ] G →L[ℝ] W}
     (hf'g : Integrable (fun x ↦ B (f' x) (g x)) (μ.prod volume))
     (hfg' : Integrable (fun x ↦ B (f x) (g' x)) (μ.prod volume))
     (hfg : Integrable (fun x ↦ B (f x) (g x)) (μ.prod volume))
     (hf : ∀ x ∈ tsupport g, HasLineDerivAt ℝ f (f' x) x (0, 1))
     (hg : ∀ x ∈ tsupport f, HasLineDerivAt ℝ g (g' x) x (0, 1)) :
-    ∫ x, B (f x) (g' x) ∂(μ.prod volume) = - ∫ x, B (f' x) (g x) ∂(μ.prod volume) := by
+    HasBochnerIntegral (fun x ↦ B (f x) (g' x) + B (f' x) (g x)) 0 (μ.prod volume) := by
   rw [Measure.prod_eq_productBySections μ volume] at hf'g hfg' hfg ⊢
-  calc
-    ∫ x, B (f x) (g' x) ∂(μ.productBySections volume)
-      = ∫ x, (∫ t, B (f (x, t)) (g' (x, t))) ∂μ := integral_prod _ hfg'
-    _ = ∫ x, (- ∫ t, B (f' (x, t)) (g (x, t))) ∂μ := by
-      apply integral_congr_ae
-      filter_upwards [hf'g.prod_right_ae, hfg'.prod_right_ae, hfg.prod_right_ae]
-        with x hf'gx hfg'x hfgx
-      apply integral_bilinear_hasDerivAt_right_eq_neg_left_of_integrable ?_ ?_ hfg'x hf'gx hfgx
-      · intro t ht
-        have : (x, t) ∈ tsupport g :=
-          tsupport_comp_subset_preimage (f := fun y ↦ (x, y)) g (by fun_prop) ht
-        convert! (hf (x, t) this).scomp_of_eq t ((hasDerivAt_id t).add (hasDerivAt_const t (-t)))
-          (by simp) <;> simp
-      · intro t ht
-        have : (x, t) ∈ tsupport f :=
-          tsupport_comp_subset_preimage (f := fun y ↦ (x, y)) f (by fun_prop) ht
-        convert!
-          (hg (x, t) this).scomp_of_eq t ((hasDerivAt_id t).add (hasDerivAt_const t (-t)))
-            (by simp) <;> simp
-    _ = - ∫ x, B (f' x) (g x) ∂(μ.productBySections volume) := by
-      rw [integral_neg, integral_prod _ hf'g]
+  have hsec : HasBochnerSectionIntegrals
+      (fun x ↦ B (f x) (g' x) + B (f' x) (g x)) (fun _ ↦ 0) μ volume := by
+    filter_upwards [hf'g.prod_right_ae, hfg'.prod_right_ae, hfg.prod_right_ae]
+      with x hf'gx hfg'x hfgx
+    refine hasBochnerIntegral_eq_zero_of_hasDerivAt_of_integrable
+      (f := fun t ↦ B (f (x, t)) (g (x, t))) ?_ (hfg'x.add hf'gx) hfgx
+    intro t
+    apply B.hasDerivAt_of_bilinear
+    · intro ht
+      have : (x, t) ∈ tsupport g :=
+        tsupport_comp_subset_preimage (f := fun y ↦ (x, y)) g (by fun_prop) ht
+      convert! (hf (x, t) this).scomp_of_eq t ((hasDerivAt_id t).add (hasDerivAt_const t (-t)))
+        (by simp) <;> simp
+    · intro ht
+      have : (x, t) ∈ tsupport f :=
+        tsupport_comp_subset_preimage (f := fun y ↦ (x, y)) f (by fun_prop) ht
+      convert! (hg (x, t) this).scomp_of_eq t ((hasDerivAt_id t).add (hasDerivAt_const t (-t)))
+        (by simp) <;> simp
+  exact (hsec.hasBochnerIntegral_iff (hfg'.add hf'g)).mpr .zero
 
 variable [BorelSpace E]
 
-lemma integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable_aux2
+lemma hasBochnerIntegral_bilinear_hasLineDerivAt_zero_addHaar_prod
     [FiniteDimensional ℝ E] {μ : Measure (E × ℝ)} [IsAddHaarMeasure μ]
     {f f' : E × ℝ → F} {g g' : E × ℝ → G} {B : F →L[ℝ] G →L[ℝ] W}
     (hf'g : Integrable (fun x ↦ B (f' x) (g x)) μ)
@@ -97,7 +99,7 @@ lemma integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable_aux2
     (hfg : Integrable (fun x ↦ B (f x) (g x)) μ)
     (hf : ∀ x ∈ tsupport g, HasLineDerivAt ℝ f (f' x) x (0, 1))
     (hg : ∀ x ∈ tsupport f, HasLineDerivAt ℝ g (g' x) x (0, 1)) :
-    ∫ x, B (f x) (g' x) ∂μ = - ∫ x, B (f' x) (g x) ∂μ := by
+    HasBochnerIntegral (fun x ↦ B (f x) (g' x) + B (f' x) (g x)) 0 μ := by
   let ν : Measure E := addHaar
   have huniq : HasUniqueProduct ν (volume : Measure ℝ) :=
     hasUniqueProduct_of_sigmaFinite _ _
@@ -110,24 +112,27 @@ lemma integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable_aux2
     rw [A]; exact hfg'.smul_measure_nnreal
   have Hfg : Integrable (fun x ↦ B (f x) (g x)) (ν.prod (volume : Measure ℝ) huniq) := by
     rw [A]; exact hfg.smul_measure_nnreal
+  have hh := hasBochnerIntegral_bilinear_hasLineDerivAt_zero_prod
+    Hf'g Hfg' Hfg hf hg
   rw [isAddLeftInvariant_eq_smul μ (ν.prod (volume : Measure ℝ) huniq)]
-  simp [integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable_aux1 Hf'g Hfg' Hfg hf hg]
+  simpa only [smul_zero] using hh.smul_nnreal_measure
+    (addHaarScalarFactor μ (ν.prod (volume : Measure ℝ) huniq))
 
 variable [FiniteDimensional ℝ E] [IsAddHaarMeasure μ]
 
 /-- **Integration by parts for line derivatives**
 Version with a general bilinear form `B`.
 If `B f g` is integrable, as well as `B f' g` and `B f g'` where `f'` and `g'` are derivatives
-of `f` and `g` in a given direction `v`, then `∫ B f g' = - ∫ B f' g`. -/
-theorem integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable
+of `f` and `g` in a given direction `v`, then `B f g' + B f' g` has integral zero.
+This holds even if neither term has an integral in the target space. -/
+theorem hasBochnerIntegral_bilinear_hasLineDerivAt_zero
     {f f' : E → F} {g g' : E → G} {v : E} {B : F →L[ℝ] G →L[ℝ] W}
-    (hf'g : Integrable (fun x ↦ B (f' x) (g x)) μ) (hfg' : Integrable (fun x ↦ B (f x) (g' x)) μ)
+    (hf'g : Integrable (fun x ↦ B (f' x) (g x)) μ)
+    (hfg' : Integrable (fun x ↦ B (f x) (g' x)) μ)
     (hfg : Integrable (fun x ↦ B (f x) (g x)) μ)
     (hf : ∀ x ∈ tsupport g, HasLineDerivAt ℝ f (f' x) x v)
     (hg : ∀ x ∈ tsupport f, HasLineDerivAt ℝ g (g' x) x v) :
-    ∫ x, B (f x) (g' x) ∂μ = - ∫ x, B (f' x) (g x) ∂μ := by
-  by_cases hW : CompleteSpace W; swap
-  · simp [integral, hW]
+    HasBochnerIntegral (fun x ↦ B (f x) (g' x) + B (f' x) (g x)) 0 μ := by
   rcases eq_or_ne v 0 with rfl | hv
   · have Hf' x : B (f' x) (g x) = 0 := by
       by_cases hx : x ∈ tsupport g
@@ -137,7 +142,7 @@ theorem integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable
       by_cases hx : x ∈ tsupport f
       · simp [(hasLineDerivAt_zero (f := g) (x := x)).lineDeriv, (hg x hx).lineDeriv.symm]
       · simp [image_eq_zero_of_notMem_tsupport hx]
-    simp [Hf', Hg']
+    simpa only [Hf', Hg', add_zero] using! (HasBochnerIntegral.zero (μ := μ) (E := W))
   have : Nontrivial E := nontrivial_iff.2 ⟨v, 0, hv⟩
   let n := finrank ℝ E
   let E' := Fin (n ∸ 1) → ℝ
@@ -151,14 +156,13 @@ theorem integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable
       · simp
     exact ⟨L₀.trans M, by simp [hM]⟩
   let ν := Measure.map L μ (by fun_prop)
-  suffices H : ∫ (x : E' × ℝ), (B (f (L.symm x))) (g' (L.symm x)) ∂ν =
-      -∫ (x : E' × ℝ), (B (f' (L.symm x))) (g (L.symm x)) ∂ν by
-    have : μ = Measure.map L.symm ν (by fun_prop) := by
-      simp [ν, Measure.map_map L.continuous.aemeasurable L.symm.continuous.aemeasurable]
-    have hL : IsClosedEmbedding L.symm := L.symm.toHomeomorph.isClosedEmbedding
-    simpa [this, hL.integral_map] using H
+  suffices H : HasBochnerIntegral (fun x : E' × ℝ ↦ B (f (L.symm x)) (g' (L.symm x)) +
+      B (f' (L.symm x)) (g (L.symm x))) 0 ν by
+    have hLμ : MeasurePreserving L μ ν := ⟨L.continuous.measurable, rfl⟩
+    simpa only [Function.comp_def, ContinuousLinearEquiv.symm_apply_apply] using!
+      H.comp_measurePreserving hLμ
   have L_emb : MeasurableEmbedding L := L.toHomeomorph.measurableEmbedding
-  apply integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable_aux2
+  apply hasBochnerIntegral_bilinear_hasLineDerivAt_zero_addHaar_prod
   · simpa [ν, L_emb.integrable_map_iff, Function.comp_def] using hf'g
   · simpa [ν, L_emb.integrable_map_iff, Function.comp_def] using hfg'
   · simpa [ν, L_emb.integrable_map_iff, Function.comp_def] using hfg
@@ -181,6 +185,21 @@ theorem integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable
     · simp
     · simp [← hL]
 
+/-- If one summand has a target-valued integral, so does the other and they cancel. -/
+theorem integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable
+    {f f' : E → F} {g g' : E → G} {v : E} {B : F →L[ℝ] G →L[ℝ] W}
+    (hf'g : BochnerIntegralExists (fun x ↦ B (f' x) (g x)) μ)
+    (hfg' : Integrable (fun x ↦ B (f x) (g' x)) μ)
+    (hfg : Integrable (fun x ↦ B (f x) (g x)) μ)
+    (hf : ∀ x ∈ tsupport g, HasLineDerivAt ℝ f (f' x) x v)
+    (hg : ∀ x ∈ tsupport f, HasLineDerivAt ℝ g (g' x) x v) :
+    integral μ (fun x ↦ B (f x) (g' x))
+      ((hasBochnerIntegral_bilinear_hasLineDerivAt_zero
+        hf'g.integrable hfg' hfg hf hg).of_sum_right hf'g.choose_spec).bochnerIntegralExists =
+      -integral μ (fun x ↦ B (f' x) (g x)) hf'g := by
+  have h := hasBochnerIntegral_bilinear_hasLineDerivAt_zero hf'g.integrable hfg' hfg hf hg
+  simpa only [zero_sub] using (h.of_sum_right (hasBochnerIntegral_integral hf'g)).integral_eq
+
 /-- **Integration by parts for Fréchet derivatives**
 Version with a general bilinear form `B`.
 If `B f g` is integrable, as well as `B f' g` and `B f g'` where `f'` and `g'` are derivatives
@@ -188,12 +207,16 @@ of `f` and `g` in a given direction `v`, then `∫ B f g' = - ∫ B f' g`. -/
 theorem integral_bilinear_hasFDerivAt_right_eq_neg_left_of_integrable
     {f : E → F} {f' : E → (E →L[ℝ] F)}
     {g : E → G} {g' : E → (E →L[ℝ] G)} {v : E} {B : F →L[ℝ] G →L[ℝ] W}
-    (hf'g : Integrable (fun x ↦ B (f' x v) (g x)) μ)
+    (hf'g : BochnerIntegralExists (fun x ↦ B (f' x v) (g x)) μ)
     (hfg' : Integrable (fun x ↦ B (f x) (g' x v)) μ)
     (hfg : Integrable (fun x ↦ B (f x) (g x)) μ)
     (hf : ∀ x ∈ tsupport g, HasFDerivAt f (f' x) x)
     (hg : ∀ x ∈ tsupport f, HasFDerivAt g (g' x) x) :
-    ∫ x, B (f x) (g' x v) ∂μ = - ∫ x, B (f' x v) (g x) ∂μ :=
+    integral μ (fun x ↦ B (f x) (g' x v))
+      ((hasBochnerIntegral_bilinear_hasLineDerivAt_zero hf'g.integrable hfg' hfg
+          (hf · · |>.hasLineDerivAt v) (hg · · |>.hasLineDerivAt v)).of_sum_right
+        hf'g.choose_spec).bochnerIntegralExists =
+      -integral μ (fun x ↦ B (f' x v) (g x)) hf'g :=
   integral_bilinear_hasLineDerivAt_right_eq_neg_left_of_integrable hf'g hfg' hfg
     (hf · · |>.hasLineDerivAt v) (hg · · |>.hasLineDerivAt v)
 
@@ -203,12 +226,17 @@ If `B f g` is integrable, as well as `B f' g` and `B f g'` where `f'` and `g'` a
 of `f` and `g` in a given direction `v`, then `∫ B f g' = - ∫ B f' g`. -/
 theorem integral_bilinear_fderiv_right_eq_neg_left_of_integrable
     {f : E → F} {g : E → G} {v : E} {B : F →L[ℝ] G →L[ℝ] W}
-    (hf'g : Integrable (fun x ↦ B (fderiv ℝ f x id v) (g x)) μ)
+    (hf'g : BochnerIntegralExists (fun x ↦ B (fderiv ℝ f x id v) (g x)) μ)
     (hfg' : Integrable (fun x ↦ B (f x) (fderiv ℝ g x id v)) μ)
     (hfg : Integrable (fun x ↦ B (f x) (g x)) μ)
     (hf : ∀ x ∈ tsupport g, DifferentiableAt ℝ f x)
     (hg : ∀ x ∈ tsupport f, DifferentiableAt ℝ g x) :
-    ∫ x, B (f x) (fderiv ℝ g x id v) ∂μ = - ∫ x, B (fderiv ℝ f x id v) (g x) ∂μ :=
+    integral μ (fun x ↦ B (f x) (fderiv ℝ g x id v))
+      ((hasBochnerIntegral_bilinear_hasLineDerivAt_zero hf'g.integrable hfg' hfg
+          (hf · · |>.hasFDerivAt.hasLineDerivAt v)
+          (hg · · |>.hasFDerivAt.hasLineDerivAt v)).of_sum_right
+        hf'g.choose_spec).bochnerIntegralExists =
+      -integral μ (fun x ↦ B (fderiv ℝ f x id v) (g x)) hf'g :=
   integral_bilinear_hasFDerivAt_right_eq_neg_left_of_integrable hf'g hfg' hfg
     (hf · · |>.hasFDerivAt) (hg · · |>.hasFDerivAt)
 
@@ -220,12 +248,17 @@ Version with a scalar function: `∫ f • g' = - ∫ f' • g` when `f • g'` 
 are integrable, where `f'` and `g'` are the derivatives of `f` and `g` in a given direction `v`. -/
 theorem integral_smul_fderiv_eq_neg_fderiv_smul_of_integrable
     {f : E → 𝕜} {g : E → G} {v : E}
-    (hf'g : Integrable (fun x ↦ fderiv ℝ f x id v • g x) μ)
+    (hf'g : BochnerIntegralExists (fun x ↦ fderiv ℝ f x id v • g x) μ)
     (hfg' : Integrable (fun x ↦ f x • fderiv ℝ g x id v) μ)
     (hfg : Integrable (fun x ↦ f x • g x) μ)
     (hf : ∀ x ∈ tsupport g, DifferentiableAt ℝ f x)
     (hg : ∀ x ∈ tsupport f, DifferentiableAt ℝ g x) :
-    ∫ x, f x • fderiv ℝ g x id v ∂μ = - ∫ x, fderiv ℝ f x id v • g x ∂μ :=
+    integral μ (fun x ↦ f x • fderiv ℝ g x id v)
+      ((hasBochnerIntegral_bilinear_hasLineDerivAt_zero (B := ContinuousLinearMap.lsmul ℝ 𝕜)
+          hf'g.integrable hfg' hfg (hf · · |>.hasFDerivAt.hasLineDerivAt v)
+          (hg · · |>.hasFDerivAt.hasLineDerivAt v)).of_sum_right
+        hf'g.choose_spec).bochnerIntegralExists =
+      -integral μ (fun x ↦ fderiv ℝ f x id v • g x) hf'g :=
   integral_bilinear_fderiv_right_eq_neg_left_of_integrable
     (B := ContinuousLinearMap.lsmul ℝ 𝕜) hf'g hfg' hfg hf hg
 
@@ -234,11 +267,16 @@ Version with two scalar functions: `∫ f * g' = - ∫ f' * g` when `f * g'` and
 are integrable, where `f'` and `g'` are the derivatives of `f` and `g` in a given direction `v`. -/
 theorem integral_mul_fderiv_eq_neg_fderiv_mul_of_integrable
     {f : E → 𝕜} {g : E → 𝕜} {v : E}
-    (hf'g : Integrable (fun x ↦ fderiv ℝ f x id v * g x) μ)
+    (hf'g : BochnerIntegralExists (fun x ↦ fderiv ℝ f x id v * g x) μ)
     (hfg' : Integrable (fun x ↦ f x * fderiv ℝ g x id v) μ)
     (hfg : Integrable (fun x ↦ f x * g x) μ)
     (hf : ∀ x ∈ tsupport g, DifferentiableAt ℝ f x)
     (hg : ∀ x ∈ tsupport f, DifferentiableAt ℝ g x) :
-    ∫ x, f x * fderiv ℝ g x id v ∂μ = - ∫ x, fderiv ℝ f x id v * g x ∂μ :=
+    integral μ (fun x ↦ f x * fderiv ℝ g x id v)
+      ((hasBochnerIntegral_bilinear_hasLineDerivAt_zero (B := ContinuousLinearMap.mul ℝ 𝕜)
+          hf'g.integrable hfg' hfg (hf · · |>.hasFDerivAt.hasLineDerivAt v)
+          (hg · · |>.hasFDerivAt.hasLineDerivAt v)).of_sum_right
+        hf'g.choose_spec).bochnerIntegralExists =
+      -integral μ (fun x ↦ fderiv ℝ f x id v * g x) hf'g :=
   integral_bilinear_fderiv_right_eq_neg_left_of_integrable
     (B := ContinuousLinearMap.mul ℝ 𝕜) hf'g hfg' hfg hf hg

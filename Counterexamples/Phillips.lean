@@ -9,6 +9,7 @@ public import Mathlib.Analysis.Normed.Module.HahnBanach
 public import Mathlib.MeasureTheory.Integral.Bochner.Set
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 public import Mathlib.Topology.ContinuousMap.Bounded.Star
+import Mathlib.MeasureTheory.Integral.Bochner.Basic
 
 /-!
 # A counterexample on Pettis integrability
@@ -126,13 +127,16 @@ Hahn-Banach. -/
 def boundedIntegrableFunctionsIntegralCLM [SigmaAlgebra α] (μ : Measure α) [IsFiniteMeasure μ] :
     boundedIntegrableFunctions μ →L[ℝ] ℝ :=
   LinearMap.mkContinuous (E := ↥(boundedIntegrableFunctions μ))
-    { toFun := fun f => ∫ x, f.1 x ∂μ
-      map_add' := fun f g => integral_add f.2 g.2
-      map_smul' := fun c f => integral_smul c f.1 } (μ.real univ)
+    { toFun := fun f => integral μ f.1 (show Integrable f.1 μ from f.2).bochnerIntegralExists
+      map_add' := fun f g => integral_add (show Integrable f.1 μ from f.2).bochnerIntegralExists
+        (show Integrable g.1 μ from g.2).bochnerIntegralExists
+      map_smul' := fun c f => integral_smul c f.1
+        (show Integrable f.1 μ from f.2).bochnerIntegralExists } (μ.real univ)
     (by
       intro f
       rw [mul_comm]
-      apply norm_integral_le_of_norm_le_const
+      have hi : Integrable (fun x : α ↦ f.1 x) μ := f.2
+      refine norm_integral_le_of_norm_le_const (α := α) (μ := μ) ?_ hi.bochnerIntegralExists
       apply Filter.Eventually.of_forall
       intro x
       exact BoundedContinuousFunction.norm_coe_le_norm f.1 x)
@@ -142,7 +146,8 @@ def boundedIntegrableFunctionsIntegralCLM [SigmaAlgebra α] (μ : Measure α) [I
 theorem exists_linear_extension_to_boundedFunctions [SigmaAlgebra α] (μ : Measure α)
     [IsFiniteMeasure μ] :
     ∃ φ : (DiscreteCopy α →ᵇ ℝ) →L[ℝ] ℝ,
-      ∀ f : DiscreteCopy α →ᵇ ℝ, Integrable f μ → φ f = ∫ x, f x ∂μ := by
+      ∀ (f : DiscreteCopy α →ᵇ ℝ) (hf : Integrable f μ),
+        φ f = integral μ f hf.bochnerIntegralExists := by
   rcases exists_extension_norm_eq _ (boundedIntegrableFunctionsIntegralCLM μ) with ⟨φ, hφ⟩
   exact ⟨φ, fun f hf => hφ.1 ⟨f, hf⟩⟩
 
@@ -423,7 +428,7 @@ theorem toFunctions_toMeasure [SigmaAlgebra α] (μ : Measure α) [IsFiniteMeasu
     μ.extensionToBoundedFunctions.toBoundedAdditiveMeasure s = μ.real s := by
   simp only [ContinuousLinearMap.toBoundedAdditiveMeasure]
   rw [extensionToBoundedFunctions_apply]
-  · simp [integral_indicator hs]
+  · exact integral_indicator_one hs (measure_ne_top μ s)
   · simp only [coe_ofNormedAddCommGroupDiscrete]
     have : Integrable (fun _ => (1 : ℝ)) μ := integrable_const (1 : ℝ)
     apply
@@ -541,7 +546,9 @@ theorem integrable_comp (Hcont : #ℝ = ℵ₁) (φ : (DiscreteCopy ℝ →ᵇ �
   exact Integrable.congr this (comp_ae_eq_const Hcont φ)
 
 theorem integral_comp (Hcont : #ℝ = ℵ₁) (φ : (DiscreteCopy ℝ →ᵇ ℝ) →L[ℝ] ℝ) :
-    ∫ x in Icc 0 1, φ (f Hcont x) = φ.toBoundedAdditiveMeasure.continuousPart univ := by
+    integral (volume.restrict (Icc 0 1)) _
+      (integrable_comp Hcont φ).bochnerIntegralExists =
+        φ.toBoundedAdditiveMeasure.continuousPart univ := by
   rw [← integral_congr_ae (comp_ae_eq_const Hcont φ)]
   simp
 
@@ -569,7 +576,9 @@ set_option backward.isDefEq.respectTransparency false in
 /-- The function `f Hcont : ℝ → (DiscreteCopy ℝ →ᵇ ℝ)` has no Pettis integral. -/
 theorem no_pettis_integral (Hcont : #ℝ = ℵ₁) :
     ¬∃ g : DiscreteCopy ℝ →ᵇ ℝ,
-        ∀ φ : (DiscreteCopy ℝ →ᵇ ℝ) →L[ℝ] ℝ, ∫ x in Icc 0 1, φ (f Hcont x) = φ g := by
+        ∀ φ : (DiscreteCopy ℝ →ᵇ ℝ) →L[ℝ] ℝ,
+          integral (volume.restrict (Icc 0 1)) _
+            (integrable_comp Hcont φ).bochnerIntegralExists = φ g := by
   rintro ⟨g, h⟩
   simp only [integral_comp] at h
   have : g = 0 := by

@@ -9,6 +9,7 @@ public import Mathlib.Data.Nat.Monus
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 public import Mathlib.Data.Set.Function
 
+import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 
 /-!
@@ -58,130 +59,259 @@ open Set MeasureTheory intervalIntegral
 
 variable {x₀ : ℝ} {a b : ℕ} {f g : ℝ → ℝ}
 
+private theorem unit_interval_values {p : ℕ → ℝ} (hp : Monotone p) (hab : a ≤ b)
+    (hg : IntervalIntegrable g volume (p a) (p b)) :
+    ∃ v : ℕ → ℝ, (∀ i ∈ Ico a b, HasIntervalIntegral g (v i) volume (p i) (p (i + 1))) ∧
+      HasIntervalIntegral g (∑ i ∈ Finset.Ico a b, v i) volume (p a) (p b) := by
+  have h (i : ℕ) (hi : i ∈ Ico a b) :
+      ∃ v, HasIntervalIntegral g v volume (p i) (p (i + 1)) := by
+    have hs : uIcc (p i) (p (i + 1)) ⊆ uIcc (p a) (p b) := by
+      rw [uIcc_of_le (hp i.le_succ), uIcc_of_le (hp hab)]
+      exact Icc_subset_Icc (hp hi.1) (hp hi.2)
+    exact (hg.mono_set hs).intervalIntegralExists
+  choose! v hv using h
+  exact ⟨v, hv, HasIntervalIntegral.sum_adjacent_Ico hab hv⟩
+
+private lemma unit_lower_bound {p u : ℕ → ℝ} (hp : Monotone p)
+    (hp' : ∀ k, p (k + 1) - p k = 1) (hab : a ≤ b)
+    (hg : IntervalIntegrable g volume (p a) (p b))
+    (h : ∀ i ∈ Ico a b, ∀ x ∈ Ioo (p i) (p (i + 1)), u i ≤ g x) :
+    ∑ i ∈ Finset.Ico a b, u i ≤ ∫ x in p a..p b, g x := by
+  obtain ⟨v, hv, hsum⟩ := unit_interval_values hp hab hg
+  rw [hsum.intervalIntegral_eq]
+  refine Finset.sum_le_sum fun i hii ↦ ?_
+  have hi := Finset.mem_Ico.mp hii
+  have hm := integral_mono_on_of_le_Ioo (hp i.le_succ)
+    (intervalIntegrable_const (c := u i)) (hv i hi).intervalIntegrable (h i hi)
+  rw [(hv i hi).intervalIntegral_eq, intervalIntegral.integral_const, hp', one_smul] at hm
+  exact hm
+
+private lemma unit_upper_bound {p u : ℕ → ℝ} (hp : Monotone p)
+    (hp' : ∀ k, p (k + 1) - p k = 1) (hab : a ≤ b)
+    (hg : IntervalIntegrable g volume (p a) (p b))
+    (h : ∀ i ∈ Ico a b, ∀ x ∈ Ioo (p i) (p (i + 1)), g x ≤ u i) :
+    (∫ x in p a..p b, g x) ≤ ∑ i ∈ Finset.Ico a b, u i := by
+  have hn := unit_lower_bound (u := -u) hp hp' hab hg.neg
+    (fun i hi x hx ↦ neg_le_neg (h i hi x hx))
+  simpa only [Pi.neg_apply, Finset.sum_neg_distrib, Pi.neg_def,
+    intervalIntegral.integral_neg hg.intervalIntegralExists, neg_le_neg_iff] using hn
+
 lemma sum_Ico_le_integral_of_le (hab : a ≤ b)
     (h : ∀ i ∈ Ico a b, ∀ x ∈ Ico (i : ℝ) ↑(i + 1), f i ≤ g x)
-    (hg : IntegrableOn g (Ico a b)) : ∑ i ∈ .Ico a b, f i ≤ ∫ x in a..b, g x := by
-  have A i (hi : i ∈ Finset.Ico a b) : IntervalIntegrable g volume i ↑(i + 1) := by
-    rw [intervalIntegrable_iff_integrableOn_Ico_of_le (by simp)]
-    simp only [Finset.mem_Ico, ← Nat.add_one_le_iff] at hi
-    rify at hi
-    exact hg.mono (by grind) le_rfl
-  calc
-  _ = ∑ i ∈ .Ico a b, (∫ x in (i : ℝ)..↑(i + 1), f i) := by simp
-  _ ≤ ∑ i ∈ .Ico a b, (∫ x in (i : ℝ)..↑(i + 1), g x) := by
-    gcongr with i hi
-    apply integral_mono_on_of_le_Ioo (by simp) (by simp) (A _ hi) (fun x hx ↦ ?_)
-    exact h _ (by simpa using hi) _ (Ioo_subset_Ico_self hx)
-  _ = _ := by rw [sum_integral_adjacent_intervals_Ico (a := (↑·)) hab]; grind
+    (hg : IntegrableOn g (Ico a b)) :
+    ∑ i ∈ Finset.Ico a b, f i ≤ intervalIntegral g a b volume
+      ((intervalIntegrable_iff_integrableOn_Ico_of_le (Nat.cast_le.mpr hab)).mpr hg
+        ).intervalIntegralExists :=
+  unit_lower_bound (p := fun i ↦ (i : ℝ)) (fun _ _ h ↦ Nat.cast_le.mpr h)
+    (by simp) hab ((intervalIntegrable_iff_integrableOn_Ico_of_le (Nat.cast_le.mpr hab)).mpr hg)
+    (fun i hi x hx ↦ h i hi x (Ioo_subset_Ico_self hx))
 
 lemma integral_le_sum_Ico_of_le (hab : a ≤ b)
     (h : ∀ i ∈ Ico a b, ∀ x ∈ Ico (i : ℝ) ↑(i + 1), g x ≤ f i)
-    (hg : IntegrableOn g (Ico a b)) : ∫ x in a..b, g x ≤ ∑ i ∈ .Ico a b, f i := by
-  convert! neg_le_neg (sum_Ico_le_integral_of_le (f := -f) (g := -g) hab
-    (fun i hi x hx ↦ neg_le_neg (h i hi x hx)) hg.neg) <;> simp
-
-private theorem intervalIntegrable_subset_of_integrableOn
-    (hfi : IntegrableOn f (Icc x₀ (x₀ + a)))
-    (k : ℕ) (hk : k + 1 ≤ a) : IntervalIntegrable f volume (x₀ + k) (x₀ + ↑(k + 1)) := by
-  refine (hfi.mono_set ?_).intervalIntegrable
-  rw [uIcc_of_le (by simp)]
-  apply Icc_subset_Icc <;> simp [-Nat.cast_add, hk]
+    (hg : IntegrableOn g (Ico a b)) :
+    intervalIntegral g a b volume
+      ((intervalIntegrable_iff_integrableOn_Ico_of_le (Nat.cast_le.mpr hab)).mpr hg
+        ).intervalIntegralExists ≤
+        ∑ i ∈ Finset.Ico a b, f i :=
+  unit_upper_bound (p := fun i ↦ (i : ℝ)) (fun _ _ h ↦ Nat.cast_le.mpr h)
+    (by simp) hab ((intervalIntegrable_iff_integrableOn_Ico_of_le (Nat.cast_le.mpr hab)).mpr hg)
+    (fun i hi x hx ↦ h i hi x (Ioo_subset_Ico_self hx))
 
 theorem AntitoneOn.integral_le_sum_of_integrableOn (hf : AntitoneOn f (Ico x₀ (x₀ + a)))
     (hfi : IntegrableOn f (Icc x₀ (x₀ + a))) :
-    ∫ x in x₀..x₀ + a, f x ≤ ∑ i ∈ .range a, f (x₀ + i) :=
-  have hii := intervalIntegrable_subset_of_integrableOn hfi
-  calc
-  _ = ∑ i ∈ .range a, ∫ x in x₀ + i..x₀ + ↑(i + 1), f x := by
-    convert! (sum_integral_adjacent_intervals hii).symm
-    simp
-  _ ≤ ∑ i ∈ .range a, ∫ _ in x₀ + i..x₀ + ↑(i + 1), f (x₀ + i) := by
-    gcongr with i hi
-    rw [Finset.mem_range, ← Nat.add_one_le_iff] at hi
-    have := hii _ hi
-    rify at hi this ⊢
-    refine integral_mono_on_of_le_Ioo (by simp) this (by simp) fun _ _ ↦ by apply hf <;> grind
-  _ = _ := by simp
+    intervalIntegral f x₀ (x₀ + a) volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)).mpr hfi).intervalIntegralExists ≤
+      ∑ i ∈ Finset.range a, f (x₀ + i) := by
+  have hi : IntervalIntegrable f volume x₀ (x₀ + a) := by
+    rw [intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)]
+    exact hfi
+  let p := fun i : ℕ ↦ x₀ + i
+  have hp : Monotone p := fun _ _ h ↦ add_le_add_right (Nat.cast_le.mpr h) _
+  have hii : IntervalIntegrable f volume (p 0) (p a) := by simpa [p]
+  have h := unit_upper_bound (u := fun i ↦ f (p i)) hp
+    (by simp [p]) (Nat.zero_le a) hii (by
+      intro i hi x hx
+      have h1 := hp (Nat.zero_le i)
+      have h2 := hp (show i + 1 ≤ a from hi.2)
+      have h3 := hp i.le_succ
+      rw [show x₀ = p 0 by simp [p], show p 0 + a = p a by simp [p]] at hf
+      apply hf <;> grind)
+  simpa only [p, Nat.Ico_zero_eq_range, Nat.cast_zero, add_zero] using! h
 
 theorem AntitoneOn.integral_le_sum (hf : AntitoneOn f (Icc x₀ (x₀ + a))) :
-    ∫ x in x₀..x₀ + a, f x ≤ ∑ i ∈ .range a, f (x₀ + i) :=
+    intervalIntegral f x₀ (x₀ + a) volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)).mpr
+        (hf.integrableOn_isCompact isCompact_Icc)).intervalIntegralExists ≤
+      ∑ i ∈ Finset.range a, f (x₀ + i) :=
   (hf.mono Ico_subset_Icc_self).integral_le_sum_of_integrableOn
     (hf.integrableOn_isCompact isCompact_Icc)
 
-theorem AntitoneOn.integral_le_sum_Ico (hab : a ≤ b) (hf : AntitoneOn f (Set.Icc a b)) :
-    ∫ x in a..b, f x ≤ ∑ x ∈ .Ico a b, f x := by
-  suffices ∫ x in a..a + ↑(b ∸ a), f x ≤ ∑ x ∈ .Ico (0 + a) (b ∸ a + a), f x by
-    simp_all
-  rw [← Finset.sum_Ico_add, Nat.Ico_zero_eq_range]
-  suffices ∫ x in a..a + ↑(b ∸ a), f x ≤ ∑ x ∈ .range (b ∸ a), f (a + x) by simp_all
-  exact AntitoneOn.integral_le_sum (by simp only [hf, hab, Nat.cast_monus, add_sub_cancel])
+theorem AntitoneOn.integral_le_sum_Ico (hab : a ≤ b) (hf : AntitoneOn f (Icc a b)) :
+    intervalIntegral f a b volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (Nat.cast_le.mpr hab)).mpr
+        (hf.integrableOn_isCompact isCompact_Icc)).intervalIntegralExists ≤
+        ∑ i ∈ Finset.Ico a b, f i := by
+  have hi : IntervalIntegrable f volume a b :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le (Nat.cast_le.mpr hab)).mpr
+    (hf.integrableOn_isCompact isCompact_Icc)
+  refine unit_upper_bound (p := fun i ↦ (i : ℝ))
+    (fun _ _ h ↦ Nat.cast_le.mpr h) (by simp) hab hi ?_
+  intro i hii x hx
+  have h1 := Nat.cast_le (α := ℝ) |>.mpr hii.1
+  have h2 := Nat.cast_le (α := ℝ) |>.mpr (show i + 1 ≤ b from hii.2)
+  apply hf <;> grind
 
 theorem AntitoneOn.sum_le_integral_of_integrableOn (hf : AntitoneOn f (Ioc x₀ (x₀ + a)))
     (hfi : IntegrableOn f (Icc x₀ (x₀ + a))) :
-    ∑ i ∈ .range a, f (x₀ + ↑(i + 1)) ≤ ∫ x in x₀..x₀ + a, f x :=
-  have hii := intervalIntegrable_subset_of_integrableOn hfi
-  calc
-  _ = ∑ i ∈ .range a, ∫ _ in x₀ + i..x₀ + ↑(i + 1), f (x₀ + ↑(i + 1)) := by simp
-  _ ≤ ∑ i ∈ .range a, ∫ x in x₀ + i..x₀ + ↑(i + 1), f x := by
-    gcongr with i hi
-    rw [Finset.mem_range, ← Nat.add_one_le_iff] at hi
-    have := hii _ hi
-    rify at hi this ⊢
-    exact integral_mono_on_of_le_Ioo (by simp) (by simp) this fun _ _ ↦ by apply hf <;> grind
-  _ = _ := by
-    convert! sum_integral_adjacent_intervals hii
-    simp [-Nat.cast_add]
+    ∑ i ∈ Finset.range a, f (x₀ + ↑(i + 1)) ≤
+      intervalIntegral f x₀ (x₀ + a) volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)).mpr hfi
+        ).intervalIntegralExists := by
+  have hi : IntervalIntegrable f volume x₀ (x₀ + a) := by
+    rw [intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)]
+    exact hfi
+  let p := fun i : ℕ ↦ x₀ + i
+  have hp : Monotone p := fun _ _ h ↦ add_le_add_right (Nat.cast_le.mpr h) _
+  have hii : IntervalIntegrable f volume (p 0) (p a) := by simpa [p]
+  have h := unit_lower_bound (u := fun i ↦ f (p (i + 1))) hp
+    (by simp [p]) (Nat.zero_le a) hii (by
+      intro i hi x hx
+      have h1 := hp (Nat.zero_le i)
+      have h2 := hp (show i + 1 ≤ a from hi.2)
+      have h3 := hp i.le_succ
+      rw [show x₀ = p 0 by simp [p], show p 0 + a = p a by simp [p]] at hf
+      apply hf <;> grind)
+  simpa only [p, Nat.Ico_zero_eq_range, Nat.cast_zero, add_zero] using! h
 
 theorem AntitoneOn.sum_le_integral (hf : AntitoneOn f (Icc x₀ (x₀ + a))) :
-    ∑ i ∈ .range a, f (x₀ + ↑(i + 1)) ≤ ∫ x in x₀..x₀ + a, f x :=
+    ∑ i ∈ Finset.range a, f (x₀ + ↑(i + 1)) ≤
+      intervalIntegral f x₀ (x₀ + a) volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)).mpr
+        (hf.integrableOn_isCompact isCompact_Icc)).intervalIntegralExists :=
   (hf.mono Ioc_subset_Icc_self).sum_le_integral_of_integrableOn
     (hf.integrableOn_isCompact isCompact_Icc)
 
 theorem AntitoneOn.sum_le_integral_Ico (hab : a ≤ b) (hf : AntitoneOn f (Icc a b)) :
-    ∑ i ∈ .Ico a b, f ↑(i + 1) ≤ ∫ x in a..b, f x := by
-  suffices ∑ i ∈ .Ico (0 + a) (b ∸ a + a), f ↑(i + 1) ≤ ∫ x in a..a + ↑(b ∸ a), f x by
-    simp_all
-  simp_rw [← Finset.sum_Ico_add, Nat.Ico_zero_eq_range, add_assoc]
-  suffices ∑ x ∈ .range (b ∸ a), f (a + ↑(x + 1)) ≤ ∫ x in a..a + ↑(b ∸ a), f x by simp_all
-  exact AntitoneOn.sum_le_integral (by simp [hf, hab])
+    ∑ i ∈ Finset.Ico a b, f ↑(i + 1) ≤
+      intervalIntegral f a b volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (Nat.cast_le.mpr hab)).mpr
+        (hf.integrableOn_isCompact isCompact_Icc)).intervalIntegralExists := by
+  have hi : IntervalIntegrable f volume a b :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le (Nat.cast_le.mpr hab)).mpr
+    (hf.integrableOn_isCompact isCompact_Icc)
+  refine unit_lower_bound (p := fun i ↦ (i : ℝ))
+    (fun _ _ h ↦ Nat.cast_le.mpr h) (by simp) hab hi ?_
+  intro i hii x hx
+  have h1 := Nat.cast_le (α := ℝ) |>.mpr hii.1
+  have h2 := Nat.cast_le (α := ℝ) |>.mpr (show i + 1 ≤ b from hii.2)
+  apply hf <;> grind
 
 theorem MonotoneOn.sum_le_integral_of_integrableOn (hf : MonotoneOn f (Ico x₀ (x₀ + a)))
     (hfi : IntegrableOn f (Icc x₀ (x₀ + a))) :
-    ∑ i ∈ .range a, f (x₀ + i) ≤ ∫ x in x₀..x₀ + a, f x := by
-  rw [← neg_le_neg_iff, ← Finset.sum_neg_distrib, ← intervalIntegral.integral_neg]
-  exact hf.neg.integral_le_sum_of_integrableOn hfi.neg
+    ∑ i ∈ Finset.range a, f (x₀ + i) ≤
+      intervalIntegral f x₀ (x₀ + a) volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)).mpr hfi
+        ).intervalIntegralExists := by
+  have hi : IntervalIntegrable f volume x₀ (x₀ + a) := by
+    rw [intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)]
+    exact hfi
+  let p := fun i : ℕ ↦ x₀ + i
+  have hp : Monotone p := fun _ _ h ↦ add_le_add_right (Nat.cast_le.mpr h) _
+  have hii : IntervalIntegrable f volume (p 0) (p a) := by simpa [p]
+  have h := unit_lower_bound (u := fun i ↦ f (p i)) hp
+    (by simp [p]) (Nat.zero_le a) hii (by
+      intro i hi x hx
+      have h1 := hp (Nat.zero_le i)
+      have h2 := hp (show i + 1 ≤ a from hi.2)
+      have h3 := hp i.le_succ
+      rw [show x₀ = p 0 by simp [p], show p 0 + a = p a by simp [p]] at hf
+      apply hf <;> grind)
+  simpa only [p, Nat.Ico_zero_eq_range, Nat.cast_zero, add_zero] using! h
 
 theorem MonotoneOn.sum_le_integral (hf : MonotoneOn f (Icc x₀ (x₀ + a))) :
-    ∑ i ∈ .range a, f (x₀ + i) ≤ ∫ x in x₀..x₀ + a, f x := by
-  rw [← neg_le_neg_iff, ← Finset.sum_neg_distrib, ← intervalIntegral.integral_neg]
-  exact hf.neg.integral_le_sum
+    ∑ i ∈ Finset.range a, f (x₀ + i) ≤
+      intervalIntegral f x₀ (x₀ + a) volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)).mpr
+        (hf.integrableOn_isCompact isCompact_Icc)).intervalIntegralExists :=
+  (hf.mono Ico_subset_Icc_self).sum_le_integral_of_integrableOn
+    (hf.integrableOn_isCompact isCompact_Icc)
 
-theorem MonotoneOn.sum_le_integral_Ico (hab : a ≤ b) (hf : MonotoneOn f (Set.Icc a b)) :
-    ∑ x ∈ .Ico a b, f x ≤ ∫ x in a..b, f x := by
-  rw [← neg_le_neg_iff, ← Finset.sum_neg_distrib, ← intervalIntegral.integral_neg]
-  exact hf.neg.integral_le_sum_Ico hab
+theorem MonotoneOn.sum_le_integral_Ico (hab : a ≤ b) (hf : MonotoneOn f (Icc a b)) :
+    ∑ i ∈ Finset.Ico a b, f i ≤
+      intervalIntegral f a b volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (Nat.cast_le.mpr hab)).mpr
+        (hf.integrableOn_isCompact isCompact_Icc)).intervalIntegralExists := by
+  have hi : IntervalIntegrable f volume a b :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le (Nat.cast_le.mpr hab)).mpr
+    (hf.integrableOn_isCompact isCompact_Icc)
+  refine unit_lower_bound (p := fun i ↦ (i : ℝ))
+    (fun _ _ h ↦ Nat.cast_le.mpr h) (by simp) hab hi ?_
+  intro i hii x hx
+  have h1 := Nat.cast_le (α := ℝ) |>.mpr hii.1
+  have h2 := Nat.cast_le (α := ℝ) |>.mpr (show i + 1 ≤ b from hii.2)
+  apply hf <;> grind
 
 theorem MonotoneOn.integral_le_sum_of_integrableOn (hf : MonotoneOn f (Ioc x₀ (x₀ + a)))
     (hfi : IntegrableOn f (Icc x₀ (x₀ + a))) :
-    ∫ x in x₀..x₀ + a, f x ≤ ∑ i ∈ .range a, f (x₀ + ↑(i + 1)) := by
-  rw [← neg_le_neg_iff, ← Finset.sum_neg_distrib, ← intervalIntegral.integral_neg]
-  exact hf.neg.sum_le_integral_of_integrableOn hfi.neg
+    intervalIntegral f x₀ (x₀ + a) volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)).mpr hfi).intervalIntegralExists ≤
+      ∑ i ∈ Finset.range a, f (x₀ + ↑(i + 1)) := by
+  have hi : IntervalIntegrable f volume x₀ (x₀ + a) := by
+    rw [intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)]
+    exact hfi
+  let p := fun i : ℕ ↦ x₀ + i
+  have hp : Monotone p := fun _ _ h ↦ add_le_add_right (Nat.cast_le.mpr h) _
+  have hii : IntervalIntegrable f volume (p 0) (p a) := by simpa [p]
+  have h := unit_upper_bound (u := fun i ↦ f (p (i + 1))) hp
+    (by simp [p]) (Nat.zero_le a) hii (by
+      intro i hi x hx
+      have h1 := hp (Nat.zero_le i)
+      have h2 := hp (show i + 1 ≤ a from hi.2)
+      have h3 := hp i.le_succ
+      rw [show x₀ = p 0 by simp [p], show p 0 + a = p a by simp [p]] at hf
+      apply hf <;> grind)
+  simpa only [p, Nat.Ico_zero_eq_range, Nat.cast_zero, add_zero] using! h
 
 theorem MonotoneOn.integral_le_sum (hf : MonotoneOn f (Icc x₀ (x₀ + a))) :
-    ∫ x in x₀..x₀ + a, f x ≤ ∑ i ∈ .range a, f (x₀ + ↑(i + 1)) := by
-  rw [← neg_le_neg_iff, ← Finset.sum_neg_distrib, ← intervalIntegral.integral_neg]
-  exact hf.neg.sum_le_integral
+    intervalIntegral f x₀ (x₀ + a) volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)).mpr
+        (hf.integrableOn_isCompact isCompact_Icc)).intervalIntegralExists ≤
+      ∑ i ∈ Finset.range a, f (x₀ + ↑(i + 1)) :=
+  (hf.mono Ioc_subset_Icc_self).integral_le_sum_of_integrableOn
+    (hf.integrableOn_isCompact isCompact_Icc)
 
-theorem MonotoneOn.integral_le_sum_Ico (hab : a ≤ b) (hf : MonotoneOn f (Set.Icc a b)) :
-    ∫ x in a..b, f x ≤ ∑ i ∈ .Ico a b, f ↑(i + 1) := by
-  rw [← neg_le_neg_iff, ← Finset.sum_neg_distrib, ← intervalIntegral.integral_neg]
-  exact hf.neg.sum_le_integral_Ico hab
+theorem MonotoneOn.integral_le_sum_Ico (hab : a ≤ b) (hf : MonotoneOn f (Icc a b)) :
+    intervalIntegral f a b volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (Nat.cast_le.mpr hab)).mpr
+        (hf.integrableOn_isCompact isCompact_Icc)).intervalIntegralExists ≤
+        ∑ i ∈ Finset.Ico a b, f ↑(i + 1) := by
+  have hi : IntervalIntegrable f volume a b :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le (Nat.cast_le.mpr hab)).mpr
+    (hf.integrableOn_isCompact isCompact_Icc)
+  refine unit_upper_bound (p := fun i ↦ (i : ℝ))
+    (fun _ _ h ↦ Nat.cast_le.mpr h) (by simp) hab hi ?_
+  intro i hii x hx
+  have h1 := Nat.cast_le (α := ℝ) |>.mpr hii.1
+  have h2 := Nat.cast_le (α := ℝ) |>.mpr (show i + 1 ≤ b from hii.2)
+  apply hf <;> grind
+
+theorem integrableOn_monotone_mul_antitone_shift
+    (hf : MonotoneOn f (Icc a b))
+    (hg : AntitoneOn g (Icc ((a : ℝ) - 1) ((b : ℝ) - 1))) :
+    IntegrableOn (fun x ↦ f x * g (x - 1)) (Ico a b) volume := by
+  apply Integrable.mono_measure _ (volume.restrict_mono_set Ico_subset_Icc_self)
+  apply (hf.integrableOn_isCompact isCompact_Icc).mul_of_top_left
+  apply AntitoneOn.memLp_isCompact isCompact_Icc
+  intro _ _ _ _ _
+  apply hg <;> grind
 
 lemma sum_mul_Ico_le_integral_of_monotone_antitone
     (hab : a ≤ b) (hf : MonotoneOn f (Icc a b))
     (hg : AntitoneOn g (Icc ((a : ℝ) - 1) ((b : ℝ) - 1)))
     (fpos : 0 ≤ f a) (gpos : 0 ≤ g ((b : _root_.Real) - 1)) :
-    ∑ i ∈ .Ico a b, f i * g i ≤ ∫ x in a..b, f x * g (x - 1) := by
+    ∑ i ∈ .Ico a b, f i * g i ≤ intervalIntegral (fun x ↦ f x * g (x - 1)) a b volume
+      ((intervalIntegrable_iff_integrableOn_Ico_of_le (Nat.cast_le.mpr hab)).mpr
+        (integrableOn_monotone_mul_antitone_shift hf hg)).intervalIntegralExists := by
   apply sum_Ico_le_integral_of_le (f := fun x ↦ f x * g x) hab
   · intro i hi x hx
     simp only [Nat.cast_add, Nat.cast_one, mem_Ico, ← Nat.add_one_le_iff] at hx hi
@@ -191,17 +321,26 @@ lemma sum_mul_Ico_le_integral_of_monotone_antitone
     · grw [fpos]; apply hf <;> grind
     · apply hf <;> grind
     · apply hg <;> grind
-  · apply Integrable.mono_measure _ (volume.restrict_mono_set Ico_subset_Icc_self)
-    apply (hf.integrableOn_isCompact isCompact_Icc).mul_of_top_left
-    apply AntitoneOn.memLp_isCompact isCompact_Icc
-    intro _ _ _ _ _
-    apply hg <;> grind
+  · exact integrableOn_monotone_mul_antitone_shift hf hg
+
+theorem integrableOn_antitone_mul_monotone_shift
+    (hf : AntitoneOn f (Icc a b))
+    (hg : MonotoneOn g (Icc ((a : ℝ) - 1) ((b : ℝ) - 1))) :
+    IntegrableOn (fun x ↦ f x * g (x - 1)) (Ico a b) volume := by
+  apply Integrable.mono_measure _ (volume.restrict_mono_set Ico_subset_Icc_self)
+  apply (hf.integrableOn_isCompact isCompact_Icc).mul_of_top_left
+  apply MonotoneOn.memLp_isCompact isCompact_Icc
+  intro _ _ _ _ _
+  apply hg <;> grind
 
 lemma integral_le_sum_mul_Ico_of_antitone_monotone
     (hab : a ≤ b) (hf : AntitoneOn f (Icc a b))
     (hg : MonotoneOn g (Icc ((a : ℝ) - 1) ((b : ℝ) - 1)))
     (fpos : 0 ≤ f b) (gpos : 0 ≤ g ((a : _root_.Real) - 1)) :
-    ∫ x in a..b, f x * g (x - 1) ≤ ∑ i ∈ .Ico a b, f i * g i := by
+    intervalIntegral (fun x ↦ f x * g (x - 1)) a b volume
+      ((intervalIntegrable_iff_integrableOn_Ico_of_le (Nat.cast_le.mpr hab)).mpr
+        (integrableOn_antitone_mul_monotone_shift hf hg)).intervalIntegralExists ≤
+      ∑ i ∈ .Ico a b, f i * g i := by
   apply integral_le_sum_Ico_of_le (f := fun x ↦ f x * g x) hab
   · intro i hi x hx
     simp only [Nat.cast_add, Nat.cast_one, mem_Ico, ← Nat.add_one_le_iff] at hx hi
@@ -211,11 +350,8 @@ lemma integral_le_sum_mul_Ico_of_antitone_monotone
     · grw [fpos]; apply hf <;> grind
     · apply hf <;> grind
     · apply hg <;> grind
-  · apply Integrable.mono_measure _ (volume.restrict_mono_set Ico_subset_Icc_self)
-    apply (hf.integrableOn_isCompact isCompact_Icc).mul_of_top_left
-    apply MonotoneOn.memLp_isCompact isCompact_Icc
-    intro _ _ _ _ _
-    apply hg <;> grind
+  · exact integrableOn_antitone_mul_monotone_shift hf hg
+
 
 /-! ## Comparison of infinite sums and integrals -/
 
@@ -223,17 +359,26 @@ lemma integral_le_sum_mul_Ico_of_antitone_monotone
 by the integral over `(a, ∞)`. -/
 lemma AntitoneOn.sum_Ico_le_integral {a b : ℕ} (anti : AntitoneOn f (Icc a b))
     (integrable : IntegrableOn f (Ioi a)) (nonneg : ∀ t ∈ Ioi (a : ℝ), 0 ≤ f t) :
-    ∑ n ∈ .Ico a b, f ↑(n + 1) ≤ ∫ x in Ioi (a : ℝ), f x := by
+    ∑ n ∈ .Ico a b, f ↑(n + 1) ≤
+      integral (volume.restrict (Ioi (a : ℝ))) f integrable.bochnerIntegralExists := by
   by_cases! hab : b < a
-  · simpa [Finset.Ico_eq_empty_of_le hab.le] using setIntegral_nonneg measurableSet_Ioi nonneg
-  grw [anti.sum_le_integral_Ico hab, integral_of_le (mod_cast hab)]
-  apply setIntegral_mono_set integrable _ Ioc_subset_Ioi_self.eventuallySubset
-  exact ae_restrict_of_forall_mem measurableSet_Ioi nonneg
+  · rw [Finset.Ico_eq_empty_of_le hab.le, Finset.sum_empty]
+    exact setIntegral_nonneg measurableSet_Ioi nonneg integrable
+  have hi : IntervalIntegrable f volume a b :=
+    (intervalIntegrable_iff_integrableOn_Ioc_of_le (Nat.cast_le.mpr hab)).mpr
+      (integrable.mono_set Ioc_subset_Ioi_self)
+  refine (anti.sum_le_integral_Ico hab).trans ?_
+  rw [integral_of_le (Nat.cast_le.mpr hab) hi.intervalIntegralExists]
+  exact setIntegral_mono_set integrable.bochnerIntegralExists
+    (ae_restrict_of_forall_mem measurableSet_Ioi nonneg)
+    Ioc_subset_Ioi_self.eventuallySubset
+    (integrable.mono_set Ioc_subset_Ioi_self).bochnerIntegralExists
 
 /-- The partial sums of a nonnegative function are bounded by the integral over `(0, ∞)`. -/
 lemma AntitoneOn.sum_range_le_integral {N : ℕ} (anti : AntitoneOn f (Icc 0 (N : ℝ)))
     (integrable : IntegrableOn f (Ioi 0)) (nonneg : ∀ t ∈ Ioi 0, 0 ≤ f t) :
-    ∑ n ∈ Finset.range N, f ((n + 1 : ℕ)) ≤ ∫ x in Ioi 0, f x := by
+    ∑ n ∈ Finset.range N, f ((n + 1 : ℕ)) ≤
+      integral (volume.restrict (Ioi 0)) f integrable.bochnerIntegralExists := by
   rw [Finset.range_eq_Ico]
   exact_mod_cast AntitoneOn.sum_Ico_le_integral (a := 0) (mod_cast anti)
     (mod_cast integrable) (mod_cast nonneg)
@@ -244,7 +389,9 @@ theorem AntitoneOn.summable_of_integrableOn_Ioi {N : ℕ} (anti : AntitoneOn f (
     (integrable : IntegrableOn f (Ioi (N : ℝ))) (nonneg : ∀ t ∈ Ioi (N : ℝ), 0 ≤ f t) :
     Summable (fun (n : ℕ) ↦ f n) := by
   rw [← summable_nat_add_iff (N + 1)]
-  refine summable_of_sum_range_le (c := ∫ t in Ioi (N : ℝ), f t) (by grind) fun M ↦ ?_
+  refine summable_of_sum_range_le
+    (c := integral (volume.restrict (Ioi (N : ℝ))) f integrable.bochnerIntegralExists)
+    (by grind) fun M ↦ ?_
   calc
     _ = ∑ n ∈ Finset.Ico N (N + M), f (n + 1 : ℕ) := by rw [Finset.sum_Ico_eq_sum_range]; grind
     _ ≤ _ := (anti.mono Icc_subset_Ici_self).sum_Ico_le_integral integrable nonneg
@@ -261,7 +408,8 @@ theorem AntitoneOn.tsum_comp_add_le_integral (N : ℕ) (anti : AntitoneOn f (Ici
     have h : Summable (fun n : ℕ ↦ f (n + N + 1 : ℕ)) := by
       simpa only [Nat.add_assoc] using (summable_nat_add_iff (N + 1)).mpr
         (anti.summable_of_integrableOn_Ioi integrable nonneg)
-    ∑' (n : ℕ),  f (n + N + 1 : ℕ) ≤ ∫ x in Ioi (N : ℝ), f x := by
+    ∑' (n : ℕ),  f (n + N + 1 : ℕ) ≤
+      integral (volume.restrict (Ioi (N : ℝ))) f integrable.bochnerIntegralExists := by
   intro h
   refine h.tsum_le_of_sum_le fun s ↦ ?_
   obtain ⟨t, ht⟩ := tendsto_finset_range.eventually (Ici_mem_atTop s) |>.exists
@@ -269,14 +417,15 @@ theorem AntitoneOn.tsum_comp_add_le_integral (N : ℕ) (anti : AntitoneOn f (Ici
     ∑ i ∈ s, f ↑(i + N + 1) ≤ ∑ i ∈ range t, f ↑(i + N + 1) :=
       sum_le_sum_of_subset_of_nonneg ht <| by grind
     _ = ∑ i ∈ Ico N (N + t), f ↑(i + 1) := by rw [Finset.sum_Ico_eq_sum_range]; grind
-    _ ≤ ∫ (x : ℝ) in Set.Ioi (N : ℝ), f x :=
+    _ ≤ _ :=
       (anti.mono <| by grind).sum_Ico_le_integral integrable nonneg
 
 /-- **Integral test**: bounds the sum from 1 by an integral. -/
 theorem AntitoneOn.tsum_add_one_le_integral (anti : AntitoneOn f (Ici 0))
     (integrable : IntegrableOn f (Ioi 0)) (nonneg : ∀ t ∈ Ioi 0, 0 ≤ f t) :
     have := (summable_nat_add_iff 1).mpr (anti.summable_of_integrableOn_Ioi_zero integrable nonneg)
-    ∑' (n : ℕ),  f (n + 1 : ℕ) ≤ ∫ x in Ioi 0, f x  := by
+    ∑' (n : ℕ),  f (n + 1 : ℕ) ≤
+      integral (volume.restrict (Ioi 0)) f integrable.bochnerIntegralExists := by
   exact_mod_cast AntitoneOn.tsum_comp_add_le_integral 0 (mod_cast anti) (mod_cast integrable)
     (mod_cast nonneg)
 
@@ -284,7 +433,8 @@ theorem AntitoneOn.tsum_add_one_le_integral (anti : AntitoneOn f (Ici 0))
 theorem AntitoneOn.tsum_le_integral (anti : AntitoneOn f (Ici 0))
     (integrable : IntegrableOn f (Ioi 0)) (nonneg : ∀ t ∈ Ioi 0, 0 ≤ f t) :
     have := anti.summable_of_integrableOn_Ioi_zero integrable nonneg
-    ∑' (n : ℕ),  f n ≤ f 0 + ∫ x in Ioi 0, f x  := by
+    ∑' (n : ℕ),  f n ≤ f 0 +
+      integral (volume.restrict (Ioi 0)) f integrable.bochnerIntegralExists := by
   grind [(anti.summable_of_integrableOn_Ioi_zero integrable nonneg).tsum_eq_zero_add,
     anti.tsum_add_one_le_integral integrable nonneg]
 
@@ -296,7 +446,8 @@ theorem AntitoneOn.abs_tsum_sub_sum_range_le_integral {N : ℕ} (hN : 1 ≤ N)
     have h : Summable (fun n : ℕ ↦ f n) := by
       apply AntitoneOn.summable_of_integrableOn_Ioi (N := N ∸ 1)
       all_goals rwa [Nat.cast_monus hN, Nat.cast_one]
-    |(∑' (n : ℕ), f n) - ∑ n ∈ Finset.range N, f n| ≤ ∫ x in Ioi ((N : ℝ) - 1 : ℝ), f x := by
+    |(∑' (n : ℕ), f n) - ∑ n ∈ Finset.range N, f n| ≤
+      integral (volume.restrict (Ioi ((N : ℝ) - 1))) f integrable.bochnerIntegralExists := by
   intro h
   rw [← h.sum_add_tsum_nat_add N, add_sub_cancel_left,
     abs_of_nonneg (tsum_nonneg <| by grind)]
@@ -305,26 +456,34 @@ theorem AntitoneOn.abs_tsum_sub_sum_range_le_integral {N : ℕ} (hN : 1 ≤ N)
   · congr; ext; congr 2; grind
   · norm_cast
 
+private theorem integral_le_sum_shift (N M : ℕ) (anti : AntitoneOn f (Ici (N : ℝ))) :
+    intervalIntegral f N (N + (M : ℝ)) volume
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)).mpr
+        ((anti.mono Icc_subset_Ici_self).integrableOn_isCompact isCompact_Icc)
+        ).intervalIntegralExists ≤ ∑ n ∈ Finset.range M, f (n + N : ℕ) := by
+  simpa only [Nat.cast_add, add_comm (N : ℝ) (_ : ℝ)] using!
+    AntitoneOn.integral_le_sum (a := M) (x₀ := N) (anti.mono Icc_subset_Ici_self)
+
 open Filter in
-/-- Converse to the integral test: a nonnegative, integrable, summable function is integrable. -/
+/-- A nonnegative antitone function with summable values is integrable. -/
 theorem AntitoneOn.integrableOn_Ioi_of_summable_comp_add {N : ℕ} (anti : AntitoneOn f (Ici (N : ℝ)))
     (summable : Summable (fun n ↦ f (n + N : ℕ))) (nonneg : ∀ t ∈ Ioi (N : ℝ), 0 ≤ f t) :
     IntegrableOn f (Ioi (N : ℝ)) := by
-  refine integrableOn_Ioi_of_intervalIntegral_norm_bounded (∑' (n : ℕ), f (n + N : ℕ)) _ ?_
-    (tendsto_atTop_add_const_right atTop (N : ℝ) tendsto_natCast_atTop_atTop) ?_
-  · intro n
-    rw [← intervalIntegrable_iff_integrableOn_Ioc_of_le (by grind)]
-    exact (anti.mono <| by grind [uIcc_of_le]).intervalIntegrable
-  · filter_upwards [eventually_gt_atTop 0] with M hM
-    calc
-      _ = ∫ x in N..M+N, f x := by
-        refine intervalIntegral.integral_congr_uIoo fun x ↦ ?_
-        grind [Real.norm_of_nonneg, uIoo_of_le]
-      _ ≤ ∑ n ∈ Finset.range M, f (n + N : ℕ) := by
-        convert! AntitoneOn.integral_le_sum (anti.mono _) using 2 <;> grind
-      _ ≤ _ := by grind [summable.sum_le_tsum, Nat.cast_pos]
+  have hlim : Tendsto (fun M : ℕ ↦ (N : ℝ) + M) atTop atTop :=
+    tendsto_atTop_add_const_left atTop (N : ℝ) tendsto_natCast_atTop_atTop
+  have hi (M : ℕ) : IntervalIntegrable f volume (N : ℝ) (N + (M : ℝ)) :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)).mpr
+      ((anti.mono Icc_subset_Ici_self).integrableOn_isCompact isCompact_Icc)
+  refine integrableOn_Ioi_of_intervalIntegral_norm_bounded (∑' n : ℕ, f (n + N : ℕ))
+    _ (fun n ↦ (hi n).1) hlim ?_
+  filter_upwards [eventually_gt_atTop 0] with M hM
+  refine ⟨_, (hi M).hasIntervalIntegral.congr_ae ?_, (integral_le_sum_shift N M anti).trans ?_⟩
+  · rw [uIoc_of_le (by simp)]
+    exact ae_restrict_of_forall_mem measurableSet_Ioc fun t ht ↦
+      (Real.norm_of_nonneg (nonneg t ht.1)).symm
+  · exact summable.sum_le_tsum _ (by grind [Nat.cast_pos])
 
-/-- Converse to the integral test: a nonnegative, integrable, summable function is integrable. -/
+/-- A nonnegative antitone function with summable values is integrable. -/
 theorem AntitoneOn.integrableOn_Ioi_zero_of_summable (anti : AntitoneOn f (Ici 0))
     (summable : Summable (fun (n : ℕ) ↦ f n)) (nonneg : ∀ t ∈ Ioi 0, 0 ≤ f t) :
     IntegrableOn f (Ioi 0) :=
@@ -336,22 +495,25 @@ open Filter in
 theorem AntitoneOn.integral_le_tsum_comp_add (N : ℕ) (anti : AntitoneOn f (Ici (N : ℝ)))
     (summable : Summable (fun (n : ℕ) ↦ f n)) (nonneg : ∀ t ∈ Ioi (N : ℝ), 0 ≤ f t) :
     have := (summable_nat_add_iff N).mpr summable
-    ∫ x in Ioi (N : ℝ), f x ≤ ∑' (n : ℕ),  f (n + N : ℕ) := by
-  rw [← summable_nat_add_iff N] at summable
-  have lim := summable.tendsto_sum_tsum_nat
-  have  := tendsto_atTop_add_const_right atTop (N : ℝ) tendsto_natCast_atTop_atTop
-  have integrable := anti.integrableOn_Ioi_of_summable_comp_add summable nonneg
-  refine le_of_tendsto_of_tendsto (intervalIntegral_tendsto_integral_Ioi N integrable this) lim ?_
-  filter_upwards with M
-  calc
-    _ ≤ ∑ n ∈ Finset.Ico N (N + M), f n := by
-      convert!  AntitoneOn.integral_le_sum_Ico _ _ using 2 <;> grind [anti.mono]
-    _ = _ := by
-      rw [Finset.sum_Ico_eq_sum_range]
-      grind
+    integral (volume.restrict (Ioi (N : ℝ))) f
+      (anti.integrableOn_Ioi_of_summable_comp_add this nonneg).bochnerIntegralExists ≤
+      ∑' n : ℕ, f (n + N : ℕ) := by
+  intro hs
+  have hlim : Tendsto (fun M : ℕ ↦ (N : ℝ) + M) atTop atTop :=
+    tendsto_atTop_add_const_left atTop (N : ℝ) tendsto_natCast_atTop_atTop
+  have hi (M : ℕ) : IntervalIntegrable f volume (N : ℝ) (N + (M : ℝ)) :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le (by simp)).mpr
+      ((anti.mono Icc_subset_Ici_self).integrableOn_isCompact isCompact_Icc)
+  have integrable := anti.integrableOn_Ioi_of_summable_comp_add hs nonneg
+  refine le_of_tendsto_of_tendsto (intervalIntegral_tendsto_integral_Ioi N
+    (hasBochnerIntegral_integral integrable.bochnerIntegralExists) hlim
+    (.of_forall fun M ↦ (hi M).hasIntervalIntegral)) hs.tendsto_sum_tsum_nat ?_
+  exact .of_forall fun M ↦ integral_le_sum_shift N M anti
 
 /-- The sum of a nonnegative, antitone function is bounded below by its integral. -/
 theorem AntitoneOn.integral_le_tsum (anti : AntitoneOn f (Ici 0))
     (summable : Summable (fun (n : ℕ) ↦ f n)) (nonneg : ∀ t ∈ Ioi 0, 0 ≤ f t) :
-    ∫ x in Ioi 0, f x ≤ ∑' (n : ℕ),  f n :=
+    integral (volume.restrict (Ioi 0)) f
+      (anti.integrableOn_Ioi_zero_of_summable summable nonneg).bochnerIntegralExists ≤
+      ∑' n : ℕ, f n :=
   mod_cast AntitoneOn.integral_le_tsum_comp_add 0 (mod_cast anti) summable (mod_cast nonneg)

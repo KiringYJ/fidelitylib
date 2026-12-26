@@ -243,8 +243,10 @@ lemma integrable_rpowIntegrand₀₁ (hp : p ∈ Ioo 0 1) (x : ℝ≥0) :
   simpa only [Function.comp_def, hg] using h
 
 lemma integral_rpowIntegrand₀₁_eq_rpow_mul_const (hp : p ∈ Ioo 0 1) (x : ℝ≥0) :
-    (∫ t : Ioi (0 : ℝ), rpowIntegrand₀₁ p t x ∂volume.comap Subtype.val) =
-      (x : ℝ) ^ p * (∫ t : Ioi (0 : ℝ), rpowIntegrand₀₁ p t 1 ∂volume.comap Subtype.val) := by
+    (integral (volume.comap Subtype.val) _
+        (integrable_rpowIntegrand₀₁ hp x).bochnerIntegralExists) =
+      (x : ℝ) ^ p * (integral (volume.comap Subtype.val) _
+        (integrable_rpowIntegrand₀₁ hp 1).bochnerIntegralExists) := by
   by_cases hx : x = 0
   · simp [hx, Real.zero_rpow hp.1.ne']
   have hxpos : 0 < (x : ℝ) := NNReal.coe_pos.mpr (pos_iff_ne_zero.mpr hx)
@@ -252,12 +254,13 @@ lemma integral_rpowIntegrand₀₁_eq_rpow_mul_const (hp : p ∈ Ioo 0 1) (x : �
     Function.extend Subtype.val (fun t : Ioi (0 : ℝ) ↦ rpowIntegrand₀₁ p t y) 0
   have hg (y : ℝ≥0) (t : Ioi (0 : ℝ)) : g y t = rpowIntegrand₀₁ p t y :=
     Subtype.val_injective.extend_apply _ _ _
-  have hI (y : ℝ≥0) :
-      (∫ t : Ioi (0 : ℝ), rpowIntegrand₀₁ p t y ∂volume.comap Subtype.val) =
-        ∫ t in Ioi 0, g y t := by
-    rw [← integral_subtype_comap measurableSet_Ioi]
-    exact integral_congr_ae (.of_forall fun t ↦ (hg y t).symm)
-  rw [hI x, hI 1]
+  have hI (y : ℝ≥0) : HasBochnerIntegral (g y)
+      (integral (volume.comap Subtype.val) _
+        (integrable_rpowIntegrand₀₁ hp y).bochnerIntegralExists) (volume.restrict (Ioi 0)) := by
+    apply (hasBochnerIntegral_subtype_comap_iff measurableSet_Ioi).mp
+    exact (hasBochnerIntegral_integral
+      (integrable_rpowIntegrand₀₁ hp y).bochnerIntegralExists).congr
+      (.of_forall fun t ↦ (hg y t).symm)
   have heq : EqOn (fun t : ℝ ↦ g x ((x : ℝ) * t) * x)
       (fun t ↦ g 1 t * (x : ℝ) ^ p) (Ioi 0) := by
     intro t ht
@@ -267,14 +270,22 @@ lemma integral_rpowIntegrand₀₁_eq_rpow_mul_const (hp : p ∈ Ioo 0 1) (x : �
     change g x ((x : ℝ) * t) * x = g 1 t * (x : ℝ) ^ p
     rw [hgx, hg₁]
     exact rpowIntegrand₀₁_apply_mul' (p := p) (t := ⟨t, ht⟩) hxpos
-  have hcv : (∫ t in Ioi 0, g x ((x : ℝ) * t) * x) = ∫ t in Ioi 0, g x t := by
-    rw [integral_mul_const, mul_comm]
-    simpa only [smul_eq_mul, mul_zero] using integral_comp_mul_left_Ioi' (g x) 0 hxpos
-  rw [← hcv, setIntegral_congr_fun measurableSet_Ioi heq, integral_mul_const, mul_comm]
+  have hcv := hasBochnerIntegral_comp_mul_left_Ioi (g x) 0 hxpos
+    (v := integral (volume.comap Subtype.val) _
+      (integrable_rpowIntegrand₀₁ hp x).bochnerIntegralExists)
+    (by rw [mul_zero]; exact hI x)
+  have hm := hcv.smul (x : ℝ)
+  rw [smul_eq_mul, smul_eq_mul, mul_inv_cancel_left₀ (ha := hxpos.ne'.isUnit)] at hm
+  apply hm.unique
+  refine ((hI 1).smul ((x : ℝ) ^ p)).congr ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
+  simpa only [Pi.smul_apply, smul_eq_mul, mul_comm] using (heq ht).symm
+
 lemma le_integral_rpowIntegrand₀₁_one (hp : p ∈ Ioo 0 1) :
     Checked.div (-1) (2 * (p - 1))
       (mul_ne_zero (by norm_num) (sub_ne_zero.mpr hp.2.ne)).isUnit ≤
-        ∫ t : Ioi (0 : ℝ), rpowIntegrand₀₁ p t 1 ∂volume.comap Subtype.val := by
+        integral (volume.comap Subtype.val) _
+        (integrable_rpowIntegrand₀₁ hp 1).bochnerIntegralExists := by
   have hpne : p - 1 ≠ 0 := sub_ne_zero.mpr hp.2.ne
   let g : ℝ → ℝ := Function.extend Subtype.val (fun t : Ioi (0 : ℝ) ↦ rpowIntegrand₀₁ p t 1) 0
   have hg (t : Ioi (0 : ℝ)) : g t = rpowIntegrand₀₁ p t 1 :=
@@ -282,21 +293,27 @@ lemma le_integral_rpowIntegrand₀₁_one (hp : p ∈ Ioo 0 1) :
   have hgint : IntegrableOn g (Ioi 0) := by
     rw [integrableOn_iff_comap_subtypeVal measurableSet_Ioi]
     simpa only [Function.comp_def, hg] using integrable_rpowIntegrand₀₁ hp 1
-  have hI : (∫ t : Ioi (0 : ℝ), rpowIntegrand₀₁ p t 1 ∂volume.comap Subtype.val) =
-      ∫ t in Ioi 0, g t := by
-    rw [← integral_subtype_comap measurableSet_Ioi]
-    exact integral_congr_ae (.of_forall fun t ↦ (hg t).symm)
-  rw [hI]
+  have hI : HasBochnerIntegral g (integral (volume.comap Subtype.val) _
+      (integrable_rpowIntegrand₀₁ hp 1).bochnerIntegralExists) (volume.restrict (Ioi 0)) := by
+    apply (hasBochnerIntegral_subtype_comap_iff measurableSet_Ioi).mp
+    exact (hasBochnerIntegral_integral
+      (integrable_rpowIntegrand₀₁ hp 1).bochnerIntegralExists).congr
+      (.of_forall fun t ↦ (hg t).symm)
+  rw [← hI.integral_eq]
+  have hb := integrableOn_Ioi_rpow_of_lt (a := p - 2) (by linarith [hp.2]) zero_lt_one
+  have hg₁ := hgint.mono_set (Ioi_subset_Ioi zero_le_one)
   calc _ = (1 / 2) * -((1 : ℝ) ^ (p - 1)) / (p - 1) := by
         simp only [one_rpow]
         field_simp
-    _ = ∫ t in Ioi 1, ((1 : ℝ) / 2) * t ^ (p - 2) := by
-      rw [integral_const_mul, integral_Ioi_rpow_of_lt (by linarith [hp.2]) zero_lt_one]
+    _ = integral (volume.restrict (Ioi 1)) _
+        (hb.const_mul ((1 : ℝ) / 2)).bochnerIntegralExists := by
+      rw [integral_const_mul _ _ hb.bochnerIntegralExists,
+        integral_Ioi_rpow_of_lt (by linarith [hp.2]) zero_lt_one]
       ring_nf
     _ ≤ ∫ t in Ioi 1, g t := by
-      refine setIntegral_mono_on ?_ (hgint.mono_set (Ioi_subset_Ioi zero_le_one))
+      refine setIntegral_mono_on (hb.const_mul ((1 : ℝ) / 2)).bochnerIntegralExists
+        hg₁.bochnerIntegralExists
         measurableSet_Ioi ?_
-      · exact (integrableOn_Ioi_rpow_of_lt (by linarith [hp.2]) zero_lt_one).const_mul _
       · intro t ht
         have ht' : 1 < t := ht
         let u : Ioi (0 : ℝ) := ⟨t, Set.mem_Ioi.mpr (zero_lt_one.trans ht')⟩
@@ -304,13 +321,15 @@ lemma le_integral_rpowIntegrand₀₁_one (hp : p ∈ Ioo 0 1) :
         rw [hgu]
         exact rpowIntegrand₀₁_one_ge_rpow_sub_two (t := u) ht'.le
     _ ≤ ∫ t in Ioi 0, g t := by
-      refine setIntegral_mono_set hgint ?_ (.of_forall (Ioi_subset_Ioi zero_le_one))
+      refine setIntegral_mono_set hgint.bochnerIntegralExists ?_
+        (.of_forall (Ioi_subset_Ioi zero_le_one))
       refine ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_
       rw [hg ⟨t, ht⟩]
       exact rpowIntegrand₀₁_nonneg
 
 lemma integral_rpowIntegrand₀₁_one_pos (hp : p ∈ Ioo 0 1) :
-    0 < ∫ t : Ioi (0 : ℝ), rpowIntegrand₀₁ p t 1 ∂volume.comap Subtype.val := by
+    0 < integral (volume.comap Subtype.val) _
+        (integrable_rpowIntegrand₀₁ hp 1).bochnerIntegralExists := by
   apply lt_of_lt_of_le _ (le_integral_rpowIntegrand₀₁_one hp)
   exact div_pos_of_neg_of_neg (by norm_num)
     (mul_neg_of_pos_of_neg (by norm_num) (sub_neg.mpr hp.2))
@@ -318,24 +337,26 @@ lemma integral_rpowIntegrand₀₁_one_pos (hp : p ∈ Ioo 0 1) :
 /-- The integral representation for nonnegative arguments and exponents in `(0,1)`. -/
 lemma rpow_eq_const_mul_integral (hp : p ∈ Ioo 0 1) (x : ℝ≥0) :
     (x : ℝ) ^ p = Checked.inv
-      (∫ t : Ioi (0 : ℝ), rpowIntegrand₀₁ p t 1 ∂volume.comap Subtype.val)
+      (integral (volume.comap Subtype.val) _
+        (integrable_rpowIntegrand₀₁ hp 1).bochnerIntegralExists)
       (integral_rpowIntegrand₀₁_one_pos hp).ne'.isUnit *
-        ∫ t : Ioi (0 : ℝ), rpowIntegrand₀₁ p t x ∂volume.comap Subtype.val := by
+        integral (volume.comap Subtype.val) _
+        (integrable_rpowIntegrand₀₁ hp x).bochnerIntegralExists := by
   rw [integral_rpowIntegrand₀₁_eq_rpow_mul_const hp x, mul_left_comm, inv_mul_cancel₀, mul_one]
 
 /-- A positive measure on the actual integration domain represents every nonnegative argument. -/
 lemma exists_measure_rpow_eq_integral_rpowIntegrand₀₁ (hp : p ∈ Ioo 0 1) :
     ∃ μ : Measure (Ioi (0 : ℝ)), ∀ x : ℝ≥0,
-      Integrable (fun t ↦ rpowIntegrand₀₁ p t x) μ ∧
-        (x : ℝ) ^ p = ∫ t, rpowIntegrand₀₁ p t x ∂μ := by
+      HasBochnerIntegral (fun t ↦ rpowIntegrand₀₁ p t x) ((x : ℝ) ^ p) μ := by
   let C : ℝ≥0 := ⟨Checked.inv
-    (∫ t : Ioi (0 : ℝ), rpowIntegrand₀₁ p t 1 ∂volume.comap Subtype.val)
+    (integral (volume.comap Subtype.val) _
+        (integrable_rpowIntegrand₀₁ hp 1).bochnerIntegralExists)
     (integral_rpowIntegrand₀₁_one_pos hp).ne'.isUnit,
     inv_nonneg.mpr (integral_rpowIntegrand₀₁_one_pos hp).le⟩
-  refine ⟨C • volume.comap Subtype.val, fun x ↦ ⟨?_, ?_⟩⟩
-  · exact (integrable_rpowIntegrand₀₁ hp x).smul_measure_nnreal
-  · rw [integral_smul_nnreal_measure]
-    exact rpow_eq_const_mul_integral hp x
+  refine ⟨C • volume.comap Subtype.val, fun x ↦ ?_⟩
+  have h := (hasBochnerIntegral_integral
+    (integrable_rpowIntegrand₀₁ hp x).bochnerIntegralExists).smul_nnreal_measure C
+  exact (rpow_eq_const_mul_integral hp x).symm ▸ h
 end ZeroOne
 
 section OneTwo
@@ -395,27 +416,28 @@ private lemma rpow_eq_mul_rpow_sub_one_of_one_lt (hp : 1 < p) (x : ℝ≥0) :
 /-- The integral representation for nonnegative arguments and exponents in `(1,2)`. -/
 lemma rpow_eq_const_mul_integral_rpowIntegrand₁₂ (hp : p ∈ Ioo 1 2) (x : ℝ≥0) :
     (x : ℝ) ^ p = Checked.inv
-      (∫ t : Ioi (0 : ℝ), rpowIntegrand₀₁ (p - 1) t 1 ∂volume.comap Subtype.val)
+      (integral (volume.comap Subtype.val) _
+        (integrable_rpowIntegrand₀₁ (p := p - 1)
+          (by constructor <;> linarith [hp.1, hp.2]) 1).bochnerIntegralExists)
       (integral_rpowIntegrand₀₁_one_pos
         (show p - 1 ∈ Ioo 0 1 from by constructor <;> linarith [hp.1, hp.2])).ne'.isUnit *
-      ∫ t : Ioi (0 : ℝ), rpowIntegrand₁₂ p t x ∂volume.comap Subtype.val := by
+      integral (volume.comap Subtype.val) _
+        (integrable_rpowIntegrand₁₂ hp x).bochnerIntegralExists := by
   have hp' : p - 1 ∈ Ioo 0 1 := by constructor <;> linarith [hp.1, hp.2]
   have hx := rpow_eq_mul_rpow_sub_one_of_one_lt hp.1 x
-  simp_rw [rpowIntegrand₁₂_eq_mul_rpowIntegrand₀₁]
-  rw [integral_const_mul, mul_left_comm, ← rpow_eq_const_mul_integral hp' x, ← hx]
+  erw [((hasBochnerIntegral_integral
+    (integrable_rpowIntegrand₀₁ hp' x).bochnerIntegralExists).smul (x : ℝ)).integral_eq,
+    smul_eq_mul, mul_left_comm, ← rpow_eq_const_mul_integral hp' x, ← hx]
 
 /-- A measure on positive integration parameters represents exponents in `(1,2)`. -/
 lemma exists_measure_rpow_eq_integral_rpowIntegrand₁₂ (hp : p ∈ Ioo 1 2) :
     ∃ μ : Measure (Ioi (0 : ℝ)), ∀ x : ℝ≥0,
-      Integrable (fun t ↦ rpowIntegrand₁₂ p t x) μ ∧
-        (x : ℝ) ^ p = ∫ t, rpowIntegrand₁₂ p t x ∂μ := by
+      HasBochnerIntegral (fun t ↦ rpowIntegrand₁₂ p t x) ((x : ℝ) ^ p) μ := by
   obtain ⟨μ, hμ⟩ := exists_measure_rpow_eq_integral_rpowIntegrand₀₁
     (show p - 1 ∈ Ioo 0 1 from by constructor <;> linarith [hp.1, hp.2])
-  refine ⟨μ, fun x ↦ ⟨?_, ?_⟩⟩
-  · simpa only [rpowIntegrand₁₂_eq_mul_rpowIntegrand₀₁] using (hμ x).1.const_mul (x : ℝ)
-  · simp_rw [rpowIntegrand₁₂_eq_mul_rpowIntegrand₀₁]
-    rw [integral_const_mul, ← (hμ x).2]
-    exact rpow_eq_mul_rpow_sub_one_of_one_lt hp.1 x
+  refine ⟨μ, fun x ↦ ?_⟩
+  rw [rpow_eq_mul_rpow_sub_one_of_one_lt hp.1 x]
+  exact (hμ x).smul (x : ℝ)
 end OneTwo
 
 end Real
@@ -500,12 +522,14 @@ variable (A) in
 lemma exists_measure_nnrpow_eq_integral_cfcₙ_rpowIntegrand₀₁ [CompleteSpace A] {p : ℝ≥0}
     (hp : p ∈ Ioo 0 1) :
     ∃ μ : Measure (Ioi (0 : ℝ)), ∀ a ∈ Ici (0 : A),
-      Integrable (fun t ↦ cfcₙ (NNReal.rpowIntegrand₀₁ p t) a) μ ∧
-        a ^ p = ∫ t, cfcₙ (NNReal.rpowIntegrand₀₁ p t) a ∂μ := by
+      HasBochnerIntegral (fun t ↦ cfcₙ (NNReal.rpowIntegrand₀₁ p t) a) (a ^ p) μ := by
   have hp' : (p : ℝ) ∈ Ioo 0 1 := by exact_mod_cast hp
   obtain ⟨μ, hμ⟩ := Real.exists_measure_rpow_eq_integral_rpowIntegrand₀₁ hp'
   refine ⟨μ, fun a (ha : 0 ≤ a) ↦ ?_⟩
-  nontriviality A
+  obtain hA | hA := subsingleton_or_nontrivial A
+  · have he : a ^ p = 0 := Subsingleton.elim _ _
+    rw [he]
+    exact HasBochnerIntegral.zero.congr (.of_forall fun _ ↦ Subsingleton.elim _ _)
   let f (t : Ioi (0 : ℝ)) (r : ℝ) := Real.rpowIntegrand₀₁ p t r.toNNReal
   let maxr := sSup (quasispectrum ℝ a)
   let bound (t : Ioi (0 : ℝ)) := ‖f t maxr‖
@@ -518,38 +542,32 @@ lemma exists_measure_nnrpow_eq_integral_cfcₙ_rpowIntegrand₀₁ [CompleteSpac
     simp only [f, bound, Real.norm_of_nonneg Real.rpowIntegrand₀₁_nonneg]
     apply Real.rpowIntegrand₀₁_monotone
     exact Real.toNNReal_le_toNNReal (le_csSup (IsCompact.bddAbove (quasispectrum.isCompact _)) hr)
-  have hfinite : HasFiniteIntegral bound μ := (hμ maxr.toNNReal).1.norm.hasFiniteIntegral
+  have hfinite : HasFiniteIntegral bound μ := (hμ maxr.toNNReal).integrable.norm.hasFiniteIntegral
   have hzero : ∀ᵐ t ∂μ, f t 0 = 0 := .of_forall fun _ ↦ by simp [f]
   have hcfc (t : Ioi (0 : ℝ)) :
       cfcₙ (NNReal.rpowIntegrand₀₁ p t) a = cfcₙ (f t) a := by
     simpa only [f, NNReal.coe_rpowIntegrand₀₁] using
       cfcₙ_nnreal_eq_real (NNReal.rpowIntegrand₀₁ p t) a ha
-  refine ⟨?_, ?_⟩
-  · simpa only [← hcfc] using
-      integrable_cfcₙ f bound a hf.continuousOn hzero hbound hfinite ha.isSelfAdjoint
-  · calc
-      a ^ p = cfcₙ (fun r ↦ ∫ t, f t r ∂μ) a := by
-        rw [nnrpow_eq_cfcₙ_real _ _]
-        apply cfcₙ_congr
-        intro r hr
-        have hr0 : 0 ≤ r := by grind
-        simpa only [f, Real.coe_toNNReal r hr0] using (hμ r.toNNReal).2
-      _ = ∫ t, cfcₙ (f t) a ∂μ :=
-        cfcₙ_integral f bound a hf.continuousOn hzero hbound hfinite ha.isSelfAdjoint
-      _ = ∫ t, cfcₙ (NNReal.rpowIntegrand₀₁ p t) a ∂μ :=
-        integral_congr_ae (.of_forall fun t ↦ (hcfc t).symm)
+  rw [nnrpow_eq_cfcₙ_real _ _]
+  refine (hasBochnerIntegral_cfcₙ f bound a hf.continuousOn hzero hbound hfinite
+    ?_ ha.isSelfAdjoint).congr (.of_forall fun t ↦ (hcfc t).symm)
+  intro r hr
+  have hr0 : 0 ≤ r := by grind
+  simpa only [f, Real.coe_toNNReal r hr0] using (hμ r.toNNReal)
 
 variable (A) in
 /-- The operator integral representation over positive integration parameters for `p ∈ (1,2)`. -/
 lemma exists_measure_nnrpow_eq_integral_cfcₙ_rpowIntegrand₁₂ [CompleteSpace A] {p : ℝ≥0}
     (hp : p ∈ Ioo 1 2) :
     ∃ μ : Measure (Ioi (0 : ℝ)), ∀ a ∈ Ici (0 : A),
-      Integrable (fun t ↦ cfcₙ (NNReal.rpowIntegrand₁₂ p t) a) μ ∧
-        a ^ p = ∫ t, cfcₙ (NNReal.rpowIntegrand₁₂ p t) a ∂μ := by
+      HasBochnerIntegral (fun t ↦ cfcₙ (NNReal.rpowIntegrand₁₂ p t) a) (a ^ p) μ := by
   have hp' : (p : ℝ) ∈ Ioo 1 2 := by exact_mod_cast hp
   obtain ⟨μ, hμ⟩ := Real.exists_measure_rpow_eq_integral_rpowIntegrand₁₂ hp'
   refine ⟨μ, fun a (ha : 0 ≤ a) ↦ ?_⟩
-  nontriviality A
+  obtain hA | hA := subsingleton_or_nontrivial A
+  · have he : a ^ p = 0 := Subsingleton.elim _ _
+    rw [he]
+    exact HasBochnerIntegral.zero.congr (.of_forall fun _ ↦ Subsingleton.elim _ _)
   let f (t : Ioi (0 : ℝ)) (r : ℝ) := Real.rpowIntegrand₁₂ p t r.toNNReal
   let maxr := sSup (quasispectrum ℝ a)
   let bound (t : Ioi (0 : ℝ)) := ‖f t maxr‖
@@ -562,26 +580,19 @@ lemma exists_measure_nnrpow_eq_integral_cfcₙ_rpowIntegrand₁₂ [CompleteSpac
     simp only [f, bound, Real.norm_of_nonneg Real.rpowIntegrand₁₂_nonneg]
     apply Real.monotone_rpowIntegrand₁₂
     exact Real.toNNReal_le_toNNReal (le_csSup (IsCompact.bddAbove (quasispectrum.isCompact _)) hr)
-  have hfinite : HasFiniteIntegral bound μ := (hμ maxr.toNNReal).1.norm.hasFiniteIntegral
+  have hfinite : HasFiniteIntegral bound μ := (hμ maxr.toNNReal).integrable.norm.hasFiniteIntegral
   have hzero : ∀ᵐ t ∂μ, f t 0 = 0 := .of_forall fun _ ↦ by simp [f]
   have hcfc (t : Ioi (0 : ℝ)) :
       cfcₙ (NNReal.rpowIntegrand₁₂ p t) a = cfcₙ (f t) a := by
     simpa only [f, NNReal.coe_rpowIntegrand₁₂] using
       cfcₙ_nnreal_eq_real (NNReal.rpowIntegrand₁₂ p t) a ha
-  refine ⟨?_, ?_⟩
-  · simpa only [← hcfc] using
-      integrable_cfcₙ f bound a hf.continuousOn hzero hbound hfinite ha.isSelfAdjoint
-  · calc
-      a ^ p = cfcₙ (fun r ↦ ∫ t, f t r ∂μ) a := by
-        rw [nnrpow_eq_cfcₙ_real _ _]
-        apply cfcₙ_congr
-        intro r hr
-        have hr0 : 0 ≤ r := by grind
-        simpa only [f, Real.coe_toNNReal r hr0] using (hμ r.toNNReal).2
-      _ = ∫ t, cfcₙ (f t) a ∂μ :=
-        cfcₙ_integral f bound a hf.continuousOn hzero hbound hfinite ha.isSelfAdjoint
-      _ = ∫ t, cfcₙ (NNReal.rpowIntegrand₁₂ p t) a ∂μ :=
-        integral_congr_ae (.of_forall fun t ↦ (hcfc t).symm)
+  rw [nnrpow_eq_cfcₙ_real _ _]
+  refine (hasBochnerIntegral_cfcₙ f bound a hf.continuousOn hzero hbound hfinite
+    ?_ ha.isSelfAdjoint).congr (.of_forall fun t ↦ (hcfc t).symm)
+  intro r hr
+  have hr0 : 0 ≤ r := by grind
+  simpa only [f, Real.coe_toNNReal r hr0] using (hμ r.toNNReal)
+
 end NonUnitalCFC
 
 section UnitalCStarAlgebra

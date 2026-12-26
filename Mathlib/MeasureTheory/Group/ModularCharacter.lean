@@ -57,43 +57,26 @@ lemma modularCharacterFun_eq_haarScalarFactor [SigmaAlgebra G] [BorelSpace G] (�
   let ν := MeasureTheory.Measure.haar (G := G)
   obtain ⟨⟨f, f_cont⟩, f_comp, f_nonneg, f_one⟩ :
     ∃ f : C(G, ℝ), HasCompactSupport f ∧ 0 ≤ f ∧ f 1 ≠ 0 := exists_continuous_nonneg_pos 1
-  have int_f_ne_zero (μ₀ : Measure G) [IsHaarMeasure μ₀] : ∫ x, f x ∂μ₀ ≠ 0 :=
-    ne_of_gt (f_cont.integral_pos_of_hasCompactSupport_nonneg_nonzero f_comp f_nonneg f_one)
-  apply NNReal.coe_injective
-  have t : (∫ x, f (x * g) ∂ν) = (∫ x, f (x * g) ∂(haarScalarFactor ν μ • μ)) := by
-    refine integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport ν μ ?_ ?_
-    · exact Continuous.comp' f_cont (continuous_mul_const g)
-    · have j : (fun x ↦ f (x * g)) = (f ∘ (Homeomorph.mulRight g)) := rfl
-      rw [j]
-      exact HasCompactSupport.comp_homeomorph f_comp _
-  have hc : (haarScalarFactor ν μ : ℝ) ≠ 0 :=
-    NNReal.coe_ne_zero.mpr (haarScalarFactor_pos_of_isHaarMeasure _ _).ne'
-  have hν := int_f_ne_zero ν
-  have hμ := int_f_ne_zero μ
-  have hscale := integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport ν μ f_cont f_comp
-  simp only [integral_smul_nnreal_measure, NNReal.smul_def, smul_eq_mul] at t hscale
-  calc
-  ↑(modularCharacterFun g) =
-      ↑(haarScalarFactor (map (· * g) ν (measurable_mul_const g).aemeasurable) ν) := by
+  let F := fun x ↦ f (x * g)
+  have hF : Continuous F := f_cont.comp (continuous_mul_const g)
+  have hFc : HasCompactSupport F := f_comp.comp_homeomorph (Homeomorph.mulRight g)
+  have H (σ : Measure G) [IsHaarMeasure σ] :
+      (haarScalarFactor (map (· * g) σ (measurable_mul_const g).aemeasurable) σ : ℝ) *
+          integral σ f (f_cont.integrable_of_hasCompactSupport f_comp).bochnerIntegralExists =
+        integral σ F (hF.integrable_of_hasCompactSupport hFc).bochnerIntegralExists := by
+    rw [haarScalarFactor_mul_integral _ _ f_cont f_comp]
+    exact integral_map (measurable_mul_const g).aemeasurable f_cont.aestronglyMeasurable _
+  have he : modularCharacterFun g =
+      haarScalarFactor (map (· * g) ν (measurable_mul_const g).aemeasurable) ν := by
     borelize G
     rfl
-  _ = (∫ x, f x ∂(map (· * g) ν (measurable_mul_const g).aemeasurable)) /
-      ∫ x, f x ∂ν :=
-    haarScalarFactor_eq_integral_div _ _ f_cont f_comp (hμ := hν.isUnit)
-  _ = (∫ x, f (x * g) ∂ν) / ∫ x, f x ∂ν := by
-    rw [integral_map (AEMeasurable.mul_const aemeasurable_id' _)
-    (Continuous.aestronglyMeasurable f_cont)]
-  _ = ((haarScalarFactor ν μ : ℝ) * ∫ x, f (x * g) ∂μ) /
-      ((haarScalarFactor ν μ : ℝ) * ∫ x, f x ∂μ) := by
-    apply eq_div_iff_mul_eq.mpr
-    rw [← hscale, div_mul_cancel₀, t]
-  _ = (∫ x, f (x * g) ∂μ) / ∫ x, f x ∂μ := mul_div_mul_left _ _
-  _ = (∫ x, f x ∂(map (· * g) μ (measurable_mul_const g).aemeasurable)) /
-      ∫ x, f x ∂μ := by
-    rw [integral_map (AEMeasurable.mul_const aemeasurable_id' _)
-    (Continuous.aestronglyMeasurable f_cont)]
-  _ = haarScalarFactor (map (· * g) μ (measurable_mul_const g).aemeasurable) μ :=
-    (haarScalarFactor_eq_integral_div _ _ f_cont f_comp (hμ := hμ.isUnit)).symm
+  rw [he]
+  apply NNReal.coe_injective
+  have hp := f_cont.integral_pos_of_hasCompactSupport_nonneg_nonzero
+    (μ := ν) f_comp f_nonneg f_one
+  apply mul_right_cancel₀ hp.ne'
+  rw [H ν, ← haarScalarFactor_mul_integral ν μ hF hFc, ← H μ,
+    mul_left_comm, haarScalarFactor_mul_integral ν μ f_cont f_comp]
 
 @[to_additive]
 lemma map_right_mul_eq_modularCharacterFun_smul [SigmaAlgebra G] [BorelSpace G] (μ : Measure G)

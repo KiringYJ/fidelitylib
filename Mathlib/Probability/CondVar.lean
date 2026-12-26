@@ -188,14 +188,17 @@ theorem nonneg (hm : m ≤ m₀) (h : IsCondVar m μ X v) (hX : Integrable X μ)
 the variance of `X` around a conditional expectation `g` of `X`. -/
 theorem integral_eq (hm : m ≤ m₀) (h : IsCondVar m μ X v) (hX : Integrable X μ)
     (hg : IsCondExp m μ X g) (hXg : Integrable (fun ω ↦ (X ω - g ω) ^ 2) μ) :
-    ∫ ω, v ω ∂μ = ∫ ω, (X ω - g ω) ^ 2 ∂μ :=
+    integral μ v ((h.isCondExp_sub_sq hm hX hg).integrable hXg).bochnerIntegralExists =
+      integral μ _ hXg.bochnerIntegralExists :=
   (h.isCondExp_sub_sq hm hX hg).integral_eq hXg
 
 /-- The integral of a conditional variance of an integrable `X` over a set of `m` is the integral
 of `(X - g) ^ 2` over that set, for a conditional expectation `g` of `X`. -/
 theorem setIntegral_eq (hm : m ≤ m₀) (h : IsCondVar m μ X v) (hX : Integrable X μ)
     (hg : IsCondExp m μ X g) (hs : s ∈ m) (hXg : IntegrableOn (fun ω ↦ (X ω - g ω) ^ 2) s μ) :
-    ∫ ω in s, v ω ∂μ = ∫ ω in s, (X ω - g ω) ^ 2 ∂μ :=
+    integral (μ.restrict s) v
+        ((h.isCondExp_sub_sq hm hX hg).integrableOn s hs hXg).bochnerIntegralExists =
+      integral (μ.restrict s) _ hXg.bochnerIntegralExists :=
   (h.isCondExp_sub_sq hm hX hg).setIntegral_eq s hs hXg
 
 theorem smul (h : IsCondVar m μ X v) (c : ℝ) : IsCondVar m μ (c • X) (c ^ 2 • v) := by
@@ -258,28 +261,45 @@ of a square-integrable `X` plus the variance of a conditional expectation of `X`
 `X`. -/
 theorem integral_add_variance (hm : m ≤ m₀) [IsProbabilityMeasure μ] (h : IsCondVar m μ X v)
     (hX₂ : MemLp X 2 μ) (hg : IsCondExp m μ X g) :
-    ∫ ω, v ω ∂μ + Var[g; μ] = Var[X; μ] := by
+    integral μ v (h.integrable hm (hX₂.integrable one_le_two) hX₂).bochnerIntegralExists +
+        variance g μ (.of_memLp (hg.memLp one_le_two hm (hX₂.integrable one_le_two) hX₂)) =
+      Var[X; μ] := by
   have hX : Integrable X μ := hX₂.integrable one_le_two
   have hX_sq : Integrable (X ^ 2) μ := hX₂.integrable_sq
   have hg₂ : MemLp g 2 μ := hg.memLp one_le_two hm hX hX₂
   obtain ⟨k, -, hk⟩ := exists_stronglyMeasurable_isCondExp hm hX_sq
-  rw [integral_congr_ae (h.ae_eq hm hX hX₂ (isCondVar_condExp_sq_sub_sq_condExp hm hX hX₂ hg hk))]
-  simp only [Pi.sub_apply]
-  rw [integral_sub (g := g ^ 2) (hk.integrable hX_sq) hg₂.integrable_sq,
+  rw [integral_congr_ae (h.ae_eq hm hX hX₂ (isCondVar_condExp_sq_sub_sq_condExp hm hX hX₂ hg hk))
+      (h.integrable hm hX hX₂).bochnerIntegralExists,
+    integral_sub (g := g ^ 2) (hk.integrable hX_sq).bochnerIntegralExists
+      hg₂.integrable_sq.bochnerIntegralExists,
     hk.integral_eq hX_sq, variance_eq_sub hg₂, variance_eq_sub hX₂, hg.integral_eq hX]
+  simp only [Pi.pow_def]
   ring
 
 end IsCondVar
 
-/-- Given the trivial σ-algebra, the conditional variance of a square-integrable random variable
-for a finite measure is the constant function equal to the mean of its square deviation from its
-mean. -/
-theorem isCondVar_bot [IsFiniteMeasure μ] (hX : MemLp X 2 μ) :
-    IsCondVar ⊥ μ X fun _ ↦ ⨍ ω, (X ω - ⨍ ω', X ω' ∂μ) ^ 2 ∂μ := by
-  refine ⟨fun _ ↦ ⨍ ω, X ω ∂μ, ?_, ?_⟩
-  · exact isCondExp_bot (hX.integrable one_le_two)
-  · simpa only [Pi.sub_apply] using
-      isCondExp_bot (μ := μ) (hX.sub (memLp_const (⨍ ω, X ω ∂μ))).integrable_sq
+/-- For the zero measure, every function represents a conditional variance. -/
+theorem isCondVar_zero_measure : IsCondVar m (0 : Measure[m₀] Ω) X v :=
+  ⟨0, isCondExp_zero_measure, isCondExp_zero_measure⟩
+
+/-- For a nonzero finite measure, conditioning on the trivial σ-algebra gives the mean
+of the square deviation from the mean. -/
+theorem isCondVar_bot [IsFiniteMeasure μ] [NeZero μ] (hX : MemLp X 2 μ) :
+    let a := average μ X (.of_finite (NeZero.ne _) (hX.integrable one_le_two).bochnerIntegralExists)
+    IsCondVar ⊥ μ X fun _ ↦ average μ (fun ω ↦ (X ω - a) ^ 2)
+      (.of_finite (NeZero.ne _) (hX.sub (memLp_const a)).integrable_sq.bochnerIntegralExists) := by
+  intro a
+  refine ⟨fun _ ↦ a, isCondExp_bot _, isCondExp_bot _⟩
+
+/-- On a probability space the constant variance is a conditional variance given `⊥`. -/
+theorem isCondVar_bot_of_isProbabilityMeasure [IsProbabilityMeasure μ] (hX : MemLp X 2 μ) :
+    IsCondVar ⊥ μ X (fun _ ↦ Var[X; μ]) := by
+  have h := VarianceExists.of_memLp hX
+  exact ⟨fun _ ↦ integral μ X h.integrable.bochnerIntegralExists,
+    (isCondExp_bot_const_iff h.integrable _).mpr
+      (hasBochnerIntegral_integral h.integrable.bochnerIntegralExists),
+    (isCondExp_bot_const_iff h.integrable_sq _).mpr
+      (hasBochnerIntegral_integral h.integrable_sq.bochnerIntegralExists)⟩
 
 /-! ### The domain -/
 
@@ -454,9 +474,7 @@ a probability measure is its variance. -/
 @[simp]
 theorem condVar_bot [IsProbabilityMeasure μ] (hX : MemLp X 2 μ) (h : HasCondVar ⊥ μ X) :
     condVar ⊥ μ X h = (Var[X; μ] : (ae μ).Germ ℝ) := by
-  rw [(isCondVar_bot hX).condVar_eq h]
-  simp only [average_eq_integral, variance_eq_integral hX.aemeasurable]
-  rfl
+  exact (isCondVar_bot_of_isProbabilityMeasure hX).condVar_eq h
 
 theorem condVar_smul (c : ℝ) (h : HasCondVar m μ X) (h' : HasCondVar m μ (c • X)) :
     condVar m μ (c • X) h' = c ^ 2 • condVar m μ X h := by

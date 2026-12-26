@@ -27,95 +27,76 @@ variable {𝕜 : Type*} [RCLike 𝕜] {μ : Measure ℝ} {E : Type*} [NormedAddC
 
 namespace intervalIntegral
 
-/-- Differentiation under integral of `x ↦ ∫ t in a..b, F x t` at a given point `x₀`, assuming
-`F x₀` is integrable, `x ↦ F x a` is locally Lipschitz on a neighborhood of `x₀` for ae `a`
-(with a neighborhood independent of `a`) with integrable Lipschitz bound, and `F x` is ae-measurable
-for `x` in a possibly smaller neighborhood of `x₀`. -/
-nonrec theorem hasFDerivAt_integral_of_dominated_loc_of_lip
-    {F : H → ℝ → E} {F' : ℝ → H →L[𝕜] E} {x₀ : H}
-    (hs : s ∈ 𝓝 x₀) (hF_meas : ∀ᶠ x in 𝓝 x₀, AEStronglyMeasurable (F x) (μ.restrict (Ι a b)))
-    (hF_int : IntervalIntegrable (F x₀) μ a b)
-    (hF'_meas : AEStronglyMeasurable F' (μ.restrict (Ι a b)))
+/-- Differentiate an oriented integral using a Lipschitz bound common to a neighborhood.
+The inner integrals need to agree with `u` only near the evaluation point. -/
+theorem hasFDerivAt_integral_of_dominated_loc_of_lip
+    {F : H → ℝ → E} {F' : ℝ → H →L[𝕜] E} {x₀ : H} {u : H → E} {v : H →L[𝕜] E}
+    (hs : s ∈ 𝓝 x₀) (hF : ∀ᶠ x in 𝓝 x₀, HasIntervalIntegral (F x) (u x) μ a b)
+    (hF' : HasIntervalIntegral F' v μ a b)
     (h_lip : ∀ᵐ t ∂μ, t ∈ Ι a b →
       LipschitzOnWith (Real.nnabs <| bound t) (fun x => F x t) s)
     (bound_integrable : IntervalIntegrable bound μ a b)
     (h_diff : ∀ᵐ t ∂μ, t ∈ Ι a b → HasFDerivAt (fun x => F x t) (F' t) x₀) :
-    IntervalIntegrable F' μ a b ∧
-      HasFDerivAt (fun x => ∫ t in a..b, F x t ∂μ) (∫ t in a..b, F' t ∂μ) x₀ := by
+    HasFDerivAt u v x₀ := by
   rw [← ae_restrict_iff' measurableSet_uIoc] at h_lip h_diff
-  simp only [intervalIntegrable_iff] at hF_int bound_integrable ⊢
-  simp only [intervalIntegral_eq_integral_uIoc]
-  have := hasFDerivAt_integral_of_dominated_loc_of_lip hs hF_meas hF_int hF'_meas h_lip
-    bound_integrable h_diff
-  exact ⟨this.1, this.2.const_smul _⟩
+  exact hasFDerivAt_integral_of_dominated_loc_of_lip_interval hs hF hF' h_lip bound_integrable
+    h_diff
 
-/-- Differentiation under integral of `x ↦ ∫ F x a` at a given point `x₀`, assuming
-`F x₀` is integrable, `x ↦ F x a` is differentiable on a neighborhood of `x₀` for ae `a` with
-derivative norm uniformly bounded by an integrable function (the neighborhood independent of `a`),
-and `F x` is ae-measurable for `x` in a possibly smaller neighborhood of `x₀`. -/
-nonrec theorem hasFDerivAt_integral_of_dominated_of_fderiv_le
-    {F : H → ℝ → E} {F' : H → ℝ → H →L[𝕜] E} {x₀ : H} (hs : s ∈ 𝓝 x₀)
-    (hF_meas : ∀ᶠ x in 𝓝 x₀, AEStronglyMeasurable (F x) (μ.restrict (Ι a b)))
-    (hF_int : IntervalIntegrable (F x₀) μ a b)
-    (hF'_meas : AEStronglyMeasurable (F' x₀) (μ.restrict (Ι a b)))
+/-- Differentiate an oriented integral using a uniform bound on the Fréchet derivative. -/
+theorem hasFDerivAt_integral_of_dominated_of_fderiv_le
+    {F : H → ℝ → E} {F' : H → ℝ → H →L[𝕜] E} {x₀ : H} {u : H → E} {v : H →L[𝕜] E}
+    (hs : s ∈ 𝓝 x₀) (hF : ∀ᶠ x in 𝓝 x₀, HasIntervalIntegral (F x) (u x) μ a b)
+    (hF' : HasIntervalIntegral (F' x₀) v μ a b)
     (h_bound : ∀ᵐ t ∂μ, t ∈ Ι a b → ∀ x ∈ s, ‖F' x t‖ ≤ bound t)
     (bound_integrable : IntervalIntegrable bound μ a b)
     (h_diff : ∀ᵐ t ∂μ, t ∈ Ι a b → ∀ x ∈ s, HasFDerivAt (fun x => F x t) (F' x t) x) :
-    HasFDerivAt (fun x => ∫ t in a..b, F x t ∂μ) (∫ t in a..b, F' x₀ t ∂μ) x₀ := by
+    HasFDerivAt u v x₀ := by
   rw [← ae_restrict_iff' measurableSet_uIoc] at h_bound h_diff
-  simp only [intervalIntegrable_iff] at hF_int bound_integrable
-  simp only [intervalIntegral_eq_integral_uIoc]
-  exact (hasFDerivAt_integral_of_dominated_of_fderiv_le hs hF_meas hF_int hF'_meas h_bound
-    bound_integrable h_diff).const_smul _
+  exact hasFDerivAt_integral_of_dominated_of_fderiv_le'' hs hF hF' h_bound bound_integrable h_diff
 
-/-- Derivative under integral of `x ↦ ∫ F x a` at a given point `x₀ : 𝕜`, `𝕜 = ℝ` or `𝕜 = ℂ`,
-assuming `F x₀` is integrable, `x ↦ F x a` is locally Lipschitz on a neighborhood of `x₀` for ae `a`
-(with a neighborhood independent of `a`) with integrable Lipschitz bound, and `F x` is
-ae-measurable for `x` in a possibly smaller neighborhood of `x₀`. -/
+/-- Scalar differentiation of an oriented integral under a common Lipschitz bound. -/
 nonrec theorem hasDerivAt_integral_of_dominated_loc_of_lip {F : 𝕜 → ℝ → E} {F' : ℝ → E} {x₀ : 𝕜}
-    {s : Set 𝕜} (hs : s ∈ 𝓝 x₀)
-    (hF_meas : ∀ᶠ x in 𝓝 x₀, AEStronglyMeasurable (F x) (μ.restrict (Ι a b)))
-    (hF_int : IntervalIntegrable (F x₀) μ a b)
-    (hF'_meas : AEStronglyMeasurable F' (μ.restrict (Ι a b)))
+    {s : Set 𝕜} {u : 𝕜 → E} {v : E} (hs : s ∈ 𝓝 x₀)
+    (hF : ∀ᶠ x in 𝓝 x₀, HasIntervalIntegral (F x) (u x) μ a b)
+    (hF' : HasIntervalIntegral F' v μ a b)
     (h_lipsch : ∀ᵐ t ∂μ, t ∈ Ι a b →
       LipschitzOnWith (Real.nnabs <| bound t) (fun x => F x t) s)
     (bound_integrable : IntervalIntegrable (bound : ℝ → ℝ) μ a b)
     (h_diff : ∀ᵐ t ∂μ, t ∈ Ι a b → HasDerivAt (fun x => F x t) (F' t) x₀) :
-    IntervalIntegrable F' μ a b ∧
-      HasDerivAt (fun x => ∫ t in a..b, F x t ∂μ) (∫ t in a..b, F' t ∂μ) x₀ := by
+    HasDerivAt u v x₀ := by
   rw [← ae_restrict_iff' measurableSet_uIoc] at h_lipsch h_diff
-  simp only [intervalIntegrable_iff] at hF_int bound_integrable ⊢
-  simp only [intervalIntegral_eq_integral_uIoc]
-  have := hasDerivAt_integral_of_dominated_loc_of_lip hs hF_meas hF_int hF'_meas h_lipsch
-    bound_integrable h_diff
-  exact ⟨this.1, this.2.const_smul _⟩
+  by_cases hab : a ≤ b
+  · simp only [HasIntervalIntegral, ite_eq_left hab] at hF hF'
+    exact hasDerivAt_integral_of_dominated_loc_of_lip hs hF hF' h_lipsch bound_integrable.def'
+      h_diff
+  · simp only [HasIntervalIntegral, ite_eq_right hab] at hF hF'
+    have hd := hasDerivAt_integral_of_dominated_loc_of_lip (u := -u)
+      hs hF hF' h_lipsch bound_integrable.def' h_diff
+    simpa only [neg_neg] using hd.neg
 
-/-- Derivative under integral of `x ↦ ∫ F x a` at a given point `x₀ : 𝕜`, `𝕜 = ℝ` or `𝕜 = ℂ`,
-assuming `F x₀` is integrable, `x ↦ F x a` is differentiable on a neighborhood of `x₀` for ae `a`
-(with a neighborhood independent of `a`) with derivative uniformly bounded by an integrable
-function, and `F x` is ae-measurable for `x` in a possibly smaller neighborhood of `x₀`. -/
+/-- Differentiate an oriented integral on an open coordinate domain under an integrable bound
+for the derivatives on a common neighborhood. -/
 nonrec theorem hasDerivAt_integral_of_dominated_loc_of_deriv_le
     {D : Type*} [TopologicalSpace D] {coord : D → 𝕜}
     {F F' : D → ℝ → E} {x₀ : D} {s : Set D}
-    (hs : s ∈ 𝓝 x₀) (hF_meas : ∀ᶠ x in 𝓝 x₀, AEStronglyMeasurable (F x) (μ.restrict (Ι a b)))
-    (hF_int : IntervalIntegrable (F x₀) μ a b)
-    (hF'_meas : AEStronglyMeasurable (F' x₀) (μ.restrict (Ι a b)))
+    {u : D → E} {v : E} (hs : s ∈ 𝓝 x₀)
+    (hF : ∀ᶠ x in 𝓝 x₀, HasIntervalIntegral (F x) (u x) μ a b)
+    (hF' : HasIntervalIntegral (F' x₀) v μ a b)
     (h_bound : ∀ᵐ t ∂μ, t ∈ Ι a b → ∀ x ∈ s, ‖F' x t‖ ≤ bound t)
     (bound_integrable : IntervalIntegrable bound μ a b)
     (h_diff : ∀ᵐ t ∂μ, t ∈ Ι a b → ∀ x ∈ s, HasDerivAt (fun x => F x t) (F' x t) x coord)
     (hcoord : Topology.IsOpenEmbedding coord := by exact Topology.IsOpenEmbedding.id) :
-    IntervalIntegrable (F' x₀) μ a b ∧
-      HasDerivAt (fun x => ∫ t in a..b, F x t ∂μ) (∫ t in a..b, F' x₀ t ∂μ) x₀ coord := by
+    HasDerivAt u v x₀ coord := by
   rw [← ae_restrict_iff' measurableSet_uIoc] at h_bound h_diff
-  simp only [intervalIntegrable_iff] at hF_int bound_integrable ⊢
-  simp only [intervalIntegral_eq_integral_uIoc]
-  have := hasDerivAt_integral_of_dominated_loc_of_deriv_le hs hF_meas hF_int hF'_meas h_bound
-    bound_integrable h_diff hcoord
-  refine ⟨this.1, ?_⟩
-  let sign : ℝ := if a ≤ b then 1 else -1
-  have hfun : sign • (fun x : D ↦ ∫ t in Ι a b, F x t ∂μ) =
-      (fun x : D ↦ sign • ∫ t in Ι a b, F x t ∂μ) := rfl
-  simpa only [hfun, sign, smul_apply, ContinuousLinearMap.toSpanSingleton_apply, one_smul] using
-    (this.2.hasFDerivAt.const_smul sign).hasDerivAt
+  by_cases hab : a ≤ b
+  · simp only [HasIntervalIntegral, ite_eq_left hab] at hF hF'
+    exact hasDerivAt_integral_of_dominated_loc_of_deriv_le hs hF hF' h_bound bound_integrable.def'
+      h_diff hcoord
+  · simp only [HasIntervalIntegral, ite_eq_right hab] at hF hF'
+    have hd := hasDerivAt_integral_of_dominated_loc_of_deriv_le (u := -u) hs hF hF' h_bound
+      bound_integrable.def' h_diff hcoord
+    simpa only [neg_neg, neg_apply,
+      ContinuousLinearMap.toSpanSingleton_apply, one_smul] using
+      hd.hasFDerivAt.neg.hasDerivAt
 
 end intervalIntegral

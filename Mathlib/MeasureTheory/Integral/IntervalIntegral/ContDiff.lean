@@ -27,58 +27,71 @@ variable {𝕜 E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
 namespace intervalIntegral
 
-variable [CompleteSpace E]
-
-/-- Fundamental theorem of calculus-2: If `f : ℝ → E` is `C^1` on `[a, b]`,
-then `∫ y in a..b, deriv f y` equals `f b - f a`. -/
-theorem integral_deriv_of_contDiffOn_Icc (h : ContDiffOn ℝ 1 f (Icc a b)) (hab : a ≤ b) :
-    ∫ x in a..b, deriv f x = f b - f a := by
+theorem hasIntervalIntegral_deriv_of_contDiffOn_Icc (h : ContDiffOn ℝ 1 f (Icc a b))
+    (hab : a ≤ b) :
+    HasIntervalIntegral (deriv f) (f b - f a) volume a b := by
   rcases hab.eq_or_lt with rfl | h'ab
   · simp
-  apply integral_eq_sub_of_hasDerivAt_of_le hab h.continuousOn
+  apply hasIntervalIntegral_of_hasDerivAt_of_le hab h.continuousOn
   · intro x hx
     apply DifferentiableAt.hasDerivAt
     apply ((h x ⟨hx.1.le, hx.2.le⟩).differentiableWithinAt one_ne_zero).differentiableAt
     exact Icc_mem_nhds hx.1 hx.2
   · have := (h.derivWithin (m := 0) (uniqueDiffOn_Icc h'ab) (by simp)).continuousOn
     apply (this.intervalIntegrable_of_Icc (μ := volume) hab).congr_ae
-    simp only [hab, uIoc_of_le]
-    rw [← restrict_Ioo_eq_restrict_Ioc]
+    rw [uIoc_of_le hab, ← restrict_Ioo_eq_restrict_Ioc]
     filter_upwards [self_mem_ae_restrict measurableSet_Ioo] with x hx
     exact derivWithin_of_mem_nhds (Icc_mem_nhds hx.1 hx.2)
 
-/-- Fundamental theorem of calculus-2: If `f : ℝ → E` is `C^1` on `[a, b]`,
-then `∫ y in a..b, derivWithin f (Icc a b) y` equals `f b - f a`. -/
-theorem integral_derivWithin_Icc_of_contDiffOn_Icc (h : ContDiffOn ℝ 1 f (Icc a b)) (hab : a ≤ b) :
-    ∫ x in a..b, derivWithin f (Icc a b) x = f b - f a := by
-  rw [← integral_deriv_of_contDiffOn_Icc h hab]
-  rw [integral_of_le hab, integral_of_le hab]
-  apply MeasureTheory.integral_congr_ae
-  rw [← restrict_Ioo_eq_restrict_Ioc]
+theorem integral_deriv_of_contDiffOn_Icc (h : ContDiffOn ℝ 1 f (Icc a b))
+    (hab : a ≤ b) :
+    intervalIntegral (deriv f) a b volume
+      (hasIntervalIntegral_deriv_of_contDiffOn_Icc h hab).intervalIntegralExists =
+        f b - f a :=
+  (hasIntervalIntegral_deriv_of_contDiffOn_Icc h hab).intervalIntegral_eq
+
+theorem hasIntervalIntegral_derivWithin_Icc_of_contDiffOn_Icc (h : ContDiffOn ℝ 1 f (Icc a b))
+    (hab : a ≤ b) :
+    HasIntervalIntegral (derivWithin f (Icc a b)) (f b - f a) volume a b := by
+  apply (hasIntervalIntegral_deriv_of_contDiffOn_Icc h hab).congr_ae
+  rw [uIoc_of_le hab, ← restrict_Ioo_eq_restrict_Ioc]
   filter_upwards [self_mem_ae_restrict measurableSet_Ioo] with x hx
-  exact derivWithin_of_mem_nhds (Icc_mem_nhds hx.1 hx.2)
+  exact (derivWithin_of_mem_nhds (Icc_mem_nhds hx.1 hx.2)).symm
 
-/-- Fundamental theorem of calculus-2: If `f : ℝ → E` is `C^1` on `[a, b]`,
-then `∫ y in a..b, deriv f y` equals `f b - f a`. -/
-theorem integral_deriv_of_contDiffOn_uIcc (h : ContDiffOn ℝ 1 f (uIcc a b)) :
-    ∫ x in a..b, deriv f x = f b - f a := by
-  rcases le_or_gt a b with hab | hab
+theorem integral_derivWithin_Icc_of_contDiffOn_Icc (h : ContDiffOn ℝ 1 f (Icc a b))
+    (hab : a ≤ b) :
+    intervalIntegral (derivWithin f (Icc a b)) a b volume
+      (hasIntervalIntegral_derivWithin_Icc_of_contDiffOn_Icc h hab).intervalIntegralExists =
+        f b - f a :=
+  (hasIntervalIntegral_derivWithin_Icc_of_contDiffOn_Icc h hab).intervalIntegral_eq
+
+theorem hasIntervalIntegral_deriv_of_contDiffOn_uIcc (h : ContDiffOn ℝ 1 f (uIcc a b)) :
+    HasIntervalIntegral (deriv f) (f b - f a) volume a b := by
+  rcases le_total a b with hab | hab
   · simp only [uIcc_of_le hab] at h
-    exact integral_deriv_of_contDiffOn_Icc h hab
-  · simp only [uIcc_of_ge hab.le] at h
-    rw [integral_symm, integral_deriv_of_contDiffOn_Icc h hab.le]
-    abel
+    exact hasIntervalIntegral_deriv_of_contDiffOn_Icc h hab
+  · simp only [uIcc_of_ge hab] at h
+    simpa only [neg_sub] using (hasIntervalIntegral_deriv_of_contDiffOn_Icc h hab).symm
 
-/-- Fundamental theorem of calculus-2: If `f : ℝ → E` is `C^1` on `[a, b]`,
-then `∫ y in a..b, derivWithin f (uIcc a b) y` equals `f b - f a`. -/
-theorem integral_derivWithin_uIcc_of_contDiffOn_uIcc (h : ContDiffOn ℝ 1 f (uIcc a b)) :
-    ∫ x in a..b, derivWithin f (uIcc a b) x = f b - f a := by
-  rcases le_or_gt a b with hab | hab
+theorem integral_deriv_of_contDiffOn_uIcc (h : ContDiffOn ℝ 1 f (uIcc a b)) :
+    intervalIntegral (deriv f) a b volume
+      (hasIntervalIntegral_deriv_of_contDiffOn_uIcc h).intervalIntegralExists =
+        f b - f a :=
+  (hasIntervalIntegral_deriv_of_contDiffOn_uIcc h).intervalIntegral_eq
+
+theorem hasIntervalIntegral_derivWithin_uIcc_of_contDiffOn_uIcc (h : ContDiffOn ℝ 1 f (uIcc a b)) :
+    HasIntervalIntegral (derivWithin f (uIcc a b)) (f b - f a) volume a b := by
+  rcases le_total a b with hab | hab
   · simp only [uIcc_of_le hab] at h ⊢
-    exact integral_derivWithin_Icc_of_contDiffOn_Icc h hab
-  · simp only [uIcc_of_ge hab.le] at h ⊢
-    rw [integral_symm, integral_derivWithin_Icc_of_contDiffOn_Icc h hab.le]
-    abel
+    exact hasIntervalIntegral_derivWithin_Icc_of_contDiffOn_Icc h hab
+  · simp only [uIcc_of_ge hab] at h ⊢
+    simpa only [neg_sub] using (hasIntervalIntegral_derivWithin_Icc_of_contDiffOn_Icc h hab).symm
+
+theorem integral_derivWithin_uIcc_of_contDiffOn_uIcc (h : ContDiffOn ℝ 1 f (uIcc a b)) :
+    intervalIntegral (derivWithin f (uIcc a b)) a b volume
+      (hasIntervalIntegral_derivWithin_uIcc_of_contDiffOn_uIcc h).intervalIntegralExists =
+        f b - f a :=
+  (hasIntervalIntegral_derivWithin_uIcc_of_contDiffOn_uIcc h).intervalIntegral_eq
 
 end intervalIntegral
 
@@ -87,24 +100,11 @@ open intervalIntegral
 theorem enorm_sub_le_lintegral_deriv_of_contDiffOn_Icc (h : ContDiffOn ℝ 1 f (Icc a b))
     (hab : a ≤ b) :
     ‖f b - f a‖ₑ ≤ ∫⁻ x in Icc a b, ‖deriv f x‖ₑ := by
-  /- We want to write `f b - f a = ∫ x in Icc a b, deriv f x` and use the inequality between
-  norm of integral and integral of norm. There is a small difficulty that this formula is not
-  true when `E` is not complete, so we need to go first to the completion, and argue there. -/
-  let g := UniformSpace.Completion.toComplₗᵢ (𝕜 := ℝ) (E := E)
-  have : ‖(g ∘ f) b - (g ∘ f) a‖ₑ = ‖f b - f a‖ₑ := by
-    rw [← edist_eq_enorm_sub, Function.comp_def, g.isometry.edist_eq, edist_eq_enorm_sub]
-  rw [← this, ← integral_deriv_of_contDiffOn_Icc (g.contDiff.comp_contDiffOn h) hab,
-    integral_of_le hab, restrict_Ioc_eq_restrict_Icc]
-  apply (enorm_integral_le_lintegral_enorm _).trans
-  apply lintegral_mono_ae
-  rw [← restrict_Ioo_eq_restrict_Icc]
-  filter_upwards [self_mem_ae_restrict measurableSet_Ioo] with x hx
-  rw [fderiv_comp_deriv]; rotate_left
-  · exact (g.contDiff.differentiable one_ne_zero).differentiableAt
-  · exact (h x ⟨hx.1.le, hx.2.le⟩).contDiffAt (Icc_mem_nhds hx.1 hx.2)
-      |>.differentiableAt one_ne_zero
-  have : fderiv ℝ g (f x) = g.toContinuousLinearMap := g.toContinuousLinearMap.fderiv
-  simp [this]
+  have hI := (hasIntervalIntegral_iff_of_le hab).mp
+    (hasIntervalIntegral_deriv_of_contDiffOn_Icc h hab)
+  rw [← restrict_Ioc_eq_restrict_Icc]
+  have hb := enorm_le_iff_norm_le.mpr hI.norm_le
+  rwa [Integrable.enorm_toL1] at hb
 
 theorem enorm_sub_le_lintegral_derivWithin_Icc_of_contDiffOn_Icc (h : ContDiffOn ℝ 1 f (Icc a b))
     (hab : a ≤ b) :

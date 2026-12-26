@@ -48,7 +48,7 @@ random variables. Let `Yₙ` be the truncation of `Xₙ` up to `n`. We claim tha
     ≤ ∑_k (c^k ε)^{-2} ∑_{i=0}^{c^k - 1} Var[Yᵢ]    (by Markov inequality)
     ≤ ∑_i (C/i^2) Var[Yᵢ]                           (as ∑_{c^k > i} 1/(c^k)^2 ≤ C/i^2)
     ≤ ∑_i (C/i^2) 𝔼[Yᵢ^2]
-    ≤ 2C 𝔼[X^2]                                     (see `sum_variance_truncation_le`)
+    ≤ 2C 𝔼[X]                                       (see `sum_variance_truncation_le`)
   ```
 * As `𝔼[Yᵢ]` converges to `𝔼[X]`, it follows from the two previous items and Cesàro that, along
   the sequence `n = c^k`, one has `(∑_{i=0}^{n-1} Xᵢ) / n → 𝔼[X]` almost surely.
@@ -133,71 +133,128 @@ theorem _root_.MeasureTheory.AEStronglyMeasurable.integrable_truncation [IsFinit
     (hf : AEStronglyMeasurable f μ) {A : ℝ} : Integrable (truncation f A) μ := by
   rw [← memLp_one_iff_integrable]; exact hf.memLp_truncation
 
-theorem moment_truncation_eq_intervalIntegral (hf : AEStronglyMeasurable f μ) {A : ℝ} (hA : 0 ≤ A)
-    {n : ℕ} (hn : n ≠ 0) : ∫ x, truncation f A x ^ n ∂μ = ∫ y in -A..A, y ^ n ∂Measure.map f μ := by
-  have M : MeasurableSet (Set.Ioc (-A) A) := measurableSet_Ioc
-  change ∫ x, (fun z => indicator (Set.Ioc (-A) A) id z ^ n) (f x) ∂μ = _
-  rw [← integral_map (f := fun z => _ ^ n) hf.aemeasurable, intervalIntegral.integral_of_le,
-    ← integral_indicator M]
-  · simp only [indicator, zero_pow hn, id, ite_pow]
-  · linarith
-  · exact ((measurable_id.indicator M).pow_const n).aestronglyMeasurable
+theorem _root_.MeasureTheory.Integrable.truncation (hf : Integrable f μ) {A : ℝ} :
+    Integrable (truncation f A) μ :=
+  hf.mono hf.1.truncation (.of_forall fun x ↦ abs_truncation_le_abs_self f A x)
 
-theorem moment_truncation_eq_intervalIntegral_of_nonneg (hf : AEStronglyMeasurable f μ) {A : ℝ}
-    {n : ℕ} (hn : n ≠ 0) (h'f : 0 ≤ f) :
-    ∫ x, truncation f A x ^ n ∂μ = ∫ y in 0..A, y ^ n ∂Measure.map f μ := by
-  have M : MeasurableSet (Set.Ioc 0 A) := measurableSet_Ioc
-  have M' : MeasurableSet (Set.Ioc A 0) := measurableSet_Ioc
+private theorem hasBochnerIntegral_indicator_pow_comp_iff (hf : AEStronglyMeasurable f μ)
+    {A B : ℝ} {n : ℕ} (hn : n ≠ 0) {v : ℝ} :
+    HasBochnerIntegral (fun x ↦ indicator (Set.Ioc B A) id (f x) ^ n) v μ ↔
+      HasBochnerIntegral (fun y : ℝ ↦ y ^ n) v
+        ((μ.map f hf.aemeasurable).restrict (Set.Ioc B A)) := by
+  rw [← hasBochnerIntegral_indicator_iff measurableSet_Ioc,
+    hasBochnerIntegral_map_iff (g := (Set.Ioc B A).indicator (fun y : ℝ ↦ y ^ n))
+      hf.aemeasurable
+      (((measurable_id.pow_const n).indicator measurableSet_Ioc).aestronglyMeasurable)]
+  simp only [Function.comp_def, indicator, id_eq, ite_pow, zero_pow hn]
+
+theorem hasBochnerIntegral_truncation_pow_iff (hf : AEStronglyMeasurable f μ) {A : ℝ}
+    (hA : 0 ≤ A) {n : ℕ} (hn : n ≠ 0) {v : ℝ} :
+    HasBochnerIntegral (fun x ↦ truncation f A x ^ n) v μ ↔
+      HasIntervalIntegral (fun y ↦ y ^ n) v (μ.map f hf.aemeasurable) (-A) A := by
+  rw [hasIntervalIntegral_iff_of_le (neg_nonpos.mpr hA |>.trans hA)]
+  exact hasBochnerIntegral_indicator_pow_comp_iff hf hn
+
+theorem hasBochnerIntegral_truncation_pow_iff_of_nonneg (hf : AEStronglyMeasurable f μ)
+    {A : ℝ} {n : ℕ} (hn : n ≠ 0) (h'f : 0 ≤ f) {v : ℝ} :
+    HasBochnerIntegral (fun x ↦ truncation f A x ^ n) v μ ↔
+      HasIntervalIntegral (fun y ↦ y ^ n) v (μ.map f hf.aemeasurable) 0 A := by
   rw [truncation_eq_of_nonneg h'f]
-  change ∫ x, (fun z => indicator (Set.Ioc 0 A) id z ^ n) (f x) ∂μ = _
-  rcases le_or_gt 0 A with (hA | hA)
-  · rw [← integral_map (f := fun z => _ ^ n) hf.aemeasurable, intervalIntegral.integral_of_le hA,
-      ← integral_indicator M]
-    · simp only [indicator, zero_pow hn, id, ite_pow]
-    · exact ((measurable_id.indicator M).pow_const n).aestronglyMeasurable
-  · rw [← integral_map (f := fun z => _ ^ n) hf.aemeasurable, intervalIntegral.integral_of_ge hA.le,
-      ← integral_indicator M']
-    · simp only [Set.Ioc_eq_empty_of_le hA.le, zero_pow hn, Set.indicator_empty, integral_zero,
-        zero_eq_neg]
-      apply integral_eq_zero_of_ae
-      have : ∀ᵐ x ∂Measure.map f μ, (0 : ℝ) ≤ x :=
-        (ae_map_iff hf.aemeasurable measurableSet_Ici).2 (Eventually.of_forall h'f)
-      filter_upwards [this] with x hx
-      simp only [indicator, Set.mem_Ioc, Pi.zero_apply, ite_eq_right_iff, and_imp]
-      intro _ h''x
-      have : x = 0 := by linarith
-      simp [this, zero_pow hn]
-    · exact ((measurable_id.indicator M).pow_const n).aestronglyMeasurable
+  rcases le_or_gt 0 A with hA | hA
+  · rw [hasIntervalIntegral_iff_of_le hA]
+    exact hasBochnerIntegral_indicator_pow_comp_iff hf hn
+  rw [hasIntervalIntegral_iff_of_ge hA.le]
+  have hz : HasBochnerIntegral (fun y : ℝ ↦ y ^ n) 0
+      ((μ.map f hf.aemeasurable).restrict (Set.Ioc A 0)) := by
+    have h : ∀ᵐ x ∂μ.map f, (0 : ℝ) ≤ x :=
+      (ae_map_iff hf.aemeasurable measurableSet_Ici).2 (Eventually.of_forall h'f)
+    refine HasBochnerIntegral.zero.congr ?_
+    filter_upwards [ae_restrict_of_ae h, ae_restrict_mem measurableSet_Ioc] with x hx hxa
+    simp [hxa.2.antisymm hx, zero_pow hn]
+  simp only [Set.Ioc_eq_empty_of_le hA.le, Set.indicator_empty', Function.comp_apply,
+    Pi.zero_apply, zero_pow hn]
+  constructor
+  · intro h
+    rw [h.unique HasBochnerIntegral.zero, neg_zero]
+    exact hz
+  · intro h
+    rw [neg_eq_zero.mp (h.unique hz)]
+    exact HasBochnerIntegral.zero
 
-theorem integral_truncation_eq_intervalIntegral (hf : AEStronglyMeasurable f μ) {A : ℝ}
-    (hA : 0 ≤ A) : ∫ x, truncation f A x ∂μ = ∫ y in -A..A, y ∂Measure.map f μ := by
-  simpa using moment_truncation_eq_intervalIntegral hf hA one_ne_zero
+theorem moment_truncation_eq_intervalIntegral (hf : AEStronglyMeasurable f μ)
+    {A : ℝ} (hA : 0 ≤ A) {n : ℕ} (hn : n ≠ 0)
+    (hi : Integrable (fun x ↦ truncation f A x ^ n) μ) :
+    integral μ _ hi.bochnerIntegralExists =
+      intervalIntegral (fun y ↦ y ^ n) (-A) A (μ.map f hf.aemeasurable)
+        ((hasBochnerIntegral_truncation_pow_iff hf hA hn).mp
+          hi.hasBochnerIntegral).intervalIntegralExists :=
+  ((hasBochnerIntegral_truncation_pow_iff hf hA hn).mp
+    (hasBochnerIntegral_integral hi.bochnerIntegralExists)).intervalIntegral_eq.symm
 
-theorem integral_truncation_eq_intervalIntegral_of_nonneg (hf : AEStronglyMeasurable f μ) {A : ℝ}
-    (h'f : 0 ≤ f) : ∫ x, truncation f A x ∂μ = ∫ y in 0..A, y ∂Measure.map f μ := by
-  simpa using moment_truncation_eq_intervalIntegral_of_nonneg hf one_ne_zero h'f
+theorem moment_truncation_eq_intervalIntegral_of_nonneg (hf : AEStronglyMeasurable f μ)
+    {A : ℝ} {n : ℕ} (hn : n ≠ 0) (h'f : 0 ≤ f)
+    (hi : Integrable (fun x ↦ truncation f A x ^ n) μ) :
+    integral μ _ hi.bochnerIntegralExists =
+      intervalIntegral (fun y ↦ y ^ n) 0 A (μ.map f hf.aemeasurable)
+        ((hasBochnerIntegral_truncation_pow_iff_of_nonneg hf hn h'f).mp
+          hi.hasBochnerIntegral).intervalIntegralExists :=
+  ((hasBochnerIntegral_truncation_pow_iff_of_nonneg hf hn h'f).mp
+    (hasBochnerIntegral_integral hi.bochnerIntegralExists)).intervalIntegral_eq.symm
+
+
+theorem hasBochnerIntegral_truncation_iff (hf : AEStronglyMeasurable f μ)
+    {A : ℝ} (hA : 0 ≤ A) {v : ℝ} :
+    HasBochnerIntegral (truncation f A) v μ ↔
+      HasIntervalIntegral id v (μ.map f hf.aemeasurable) (-A) A := by
+  simpa only [pow_one] using!
+    hasBochnerIntegral_truncation_pow_iff hf hA one_ne_zero (A := A) (v := v)
+
+theorem integral_truncation_eq_intervalIntegral (hf : AEStronglyMeasurable f μ)
+    {A : ℝ} (hA : 0 ≤ A) (hi : Integrable (truncation f A) μ) :
+    integral μ _ hi.bochnerIntegralExists =
+      intervalIntegral id (-A) A (μ.map f hf.aemeasurable)
+        ((hasBochnerIntegral_truncation_iff hf hA).mp
+          hi.hasBochnerIntegral).intervalIntegralExists :=
+  ((hasBochnerIntegral_truncation_iff hf hA).mp
+    (hasBochnerIntegral_integral hi.bochnerIntegralExists)).intervalIntegral_eq.symm
+
+theorem hasBochnerIntegral_truncation_iff_of_nonneg (hf : AEStronglyMeasurable f μ)
+    {A : ℝ} (h'f : 0 ≤ f) {v : ℝ} :
+    HasBochnerIntegral (truncation f A) v μ ↔
+      HasIntervalIntegral id v (μ.map f hf.aemeasurable) 0 A := by
+  simpa only [pow_one] using!
+    hasBochnerIntegral_truncation_pow_iff_of_nonneg hf one_ne_zero h'f (A := A) (v := v)
+
+theorem integral_truncation_eq_intervalIntegral_of_nonneg (hf : AEStronglyMeasurable f μ)
+    {A : ℝ} (h'f : 0 ≤ f) (hi : Integrable (truncation f A) μ) :
+    integral μ _ hi.bochnerIntegralExists =
+      intervalIntegral id 0 A (μ.map f hf.aemeasurable)
+        ((hasBochnerIntegral_truncation_iff_of_nonneg hf h'f).mp
+          hi.hasBochnerIntegral).intervalIntegralExists :=
+  ((hasBochnerIntegral_truncation_iff_of_nonneg hf h'f).mp
+    (hasBochnerIntegral_integral hi.bochnerIntegralExists)).intervalIntegral_eq.symm
 
 theorem integral_truncation_le_integral_of_nonneg (hf : Integrable f μ) (h'f : 0 ≤ f) {A : ℝ} :
-    ∫ x, truncation f A x ∂μ ≤ ∫ x, f x ∂μ := by
-  apply integral_mono_of_nonneg
-    (Eventually.of_forall fun x => ?_) hf (Eventually.of_forall fun x => ?_)
-  · exact truncation_nonneg _ (h'f x)
-  · calc
-      truncation f A x ≤ |truncation f A x| := le_abs_self _
-      _ ≤ |f x| := abs_truncation_le_abs_self _ _ _
-      _ = f x := abs_of_nonneg (h'f x)
+    integral μ (truncation f A) hf.truncation.bochnerIntegralExists ≤
+      integral μ f hf.bochnerIntegralExists := by
+  refine integral_mono hf.truncation.bochnerIntegralExists hf.bochnerIntegralExists fun x ↦ ?_
+  calc
+    truncation f A x ≤ |truncation f A x| := le_abs_self _
+    _ ≤ |f x| := abs_truncation_le_abs_self _ _ _
+    _ = f x := abs_of_nonneg (h'f x)
 
 /-- If a function is integrable, then the integral of its truncated versions converges to the
 integral of the whole function. -/
 theorem tendsto_integral_truncation {f : α → ℝ} (hf : Integrable f μ) :
-    Tendsto (fun A => ∫ x, truncation f A x ∂μ) atTop (𝓝 (∫ x, f x ∂μ)) := by
-  refine tendsto_integral_filter_of_dominated_convergence (fun x => abs (f x)) ?_ ?_ ?_ ?_
-  · exact Eventually.of_forall fun A ↦ hf.aestronglyMeasurable.truncation
+    Tendsto (fun A ↦ integral μ (truncation f A) hf.truncation.bochnerIntegralExists) atTop
+      (𝓝 (integral μ f hf.bochnerIntegralExists)) := by
+  refine tendsto_integral_filter_of_dominated_convergence (fun x ↦ |f x|)
+    (.of_forall fun A ↦ hasBochnerIntegral_integral hf.truncation.bochnerIntegralExists)
+    ?_ hf.abs ?_ (hasBochnerIntegral_integral hf.bochnerIntegralExists)
   · filter_upwards with A
     filter_upwards with x
     rw [Real.norm_eq_abs]
     exact abs_truncation_le_abs_self _ _ _
-  · exact hf.abs
   · filter_upwards with x
     apply tendsto_const_nhds.congr' _
     filter_upwards [Ioi_mem_atTop (abs (f x))] with A hA
@@ -216,75 +273,35 @@ variable {Ω : Type*} [MeasureSpace Ω] [IsProbabilityMeasure (ℙ : Measure Ω)
 
 section MomentEstimates
 
-theorem sum_prob_mem_Ioc_le {X : Ω → ℝ} (hint : Integrable X) (hnonneg : 0 ≤ X) {K : ℕ} {N : ℕ}
-    (hKN : K ≤ N) :
+theorem sum_prob_mem_Ioc_le {X : Ω → ℝ} (hint : Integrable X) (hnonneg : 0 ≤ X) (K N : ℕ) :
     ∑ j ∈ range K, ℙ {ω | X ω ∈ Set.Ioc (j : ℝ) N} ≤ ENNReal.ofReal (𝔼[X] + 1) := by
-  let ρ : Measure ℝ := Measure.map X ℙ
-  have A : ∑ j ∈ range K, ∫ _ in j..N, (1 : ℝ) ∂ρ ≤ 𝔼[X] + 1 :=
-    calc
-      ∑ j ∈ range K, ∫ _ in j..N, (1 : ℝ) ∂ρ =
-          ∑ j ∈ range K, ∑ i ∈ Ico j N, ∫ _ in i..(i + 1 : ℕ), (1 : ℝ) ∂ρ := by
-        apply sum_congr rfl fun j hj => ?_
-        rw [intervalIntegral.sum_integral_adjacent_intervals_Ico ((mem_range.1 hj).le.trans hKN)]
-        intro k _
-        exact continuous_const.intervalIntegrable _ _
-      _ = ∑ i ∈ range N, ∑ j ∈ range (min (i + 1) K), ∫ _ in i..(i + 1 : ℕ), (1 : ℝ) ∂ρ := by
-        simp_rw [sum_sigma']
-        refine sum_nbij' (fun p ↦ ⟨p.2, p.1⟩) (fun p ↦ ⟨p.2, p.1⟩) ?_ ?_ ?_ ?_ ?_ <;>
-          aesop (add simp Nat.lt_succ_iff)
-      _ ≤ ∑ i ∈ range N, (i + 1) * ∫ _ in i..(i + 1 : ℕ), (1 : ℝ) ∂ρ := by
-        gcongr with i
-        simp only [Nat.cast_add, Nat.cast_one, sum_const, card_range, nsmul_eq_mul, Nat.cast_min]
-        refine mul_le_mul_of_nonneg_right (min_le_left _ _) ?_
-        apply intervalIntegral.integral_nonneg
-        · simp only [le_add_iff_nonneg_right, zero_le_one]
-        · simp only [zero_le_one, imp_true_iff]
-      _ ≤ ∑ i ∈ range N, ∫ x in i..(i + 1 : ℕ), x + 1 ∂ρ := by
-        gcongr with i
-        have I : (i : ℝ) ≤ (i + 1 : ℕ) := by
-          simp only [Nat.cast_add, Nat.cast_one, le_add_iff_nonneg_right, zero_le_one]
-        simp_rw [intervalIntegral.integral_of_le I, ← integral_const_mul]
-        apply setIntegral_mono_on
-        · exact continuous_const.integrableOn_Ioc
-        · exact (continuous_id.add continuous_const).integrableOn_Ioc
-        · exact measurableSet_Ioc
-        · intro x hx
-          simp only [Nat.cast_add, Nat.cast_one, Set.mem_Ioc] at hx
-          simp [hx.1.le]
-      _ = ∫ x in 0..N, x + 1 ∂ρ := by
-        rw [intervalIntegral.sum_integral_adjacent_intervals fun k _ => ?_]
-        · norm_cast
-        · exact (continuous_id.add continuous_const).intervalIntegrable _ _
-      _ = ∫ x in 0..N, x ∂ρ + ∫ x in 0..N, 1 ∂ρ := by
-        rw [intervalIntegral.integral_add]
-        · exact continuous_id.intervalIntegrable _ _
-        · exact continuous_const.intervalIntegrable _ _
-      _ = 𝔼[truncation X N] + ∫ x in 0..N, 1 ∂ρ := by
-        rw [integral_truncation_eq_intervalIntegral_of_nonneg hint.1 hnonneg]
-      _ ≤ 𝔼[X] + ∫ x in 0..N, 1 ∂ρ := by
-        grw [integral_truncation_le_integral_of_nonneg hint hnonneg]
-      _ ≤ 𝔼[X] + 1 := by
-        gcongr
-        rw [intervalIntegral.integral_of_le (Nat.cast_nonneg _)]
-        simp only [integral_const, measureReal_restrict_apply', measurableSet_Ioc, Set.univ_inter,
-          smul_eq_mul, mul_one]
-        rw [← ENNReal.toReal_one]
-        exact ENNReal.toReal_mono ENNReal.one_ne_top prob_le_one
-  have B : ∀ a b, ℙ {ω | X ω ∈ Set.Ioc a b} = ENNReal.ofReal (∫ _ in Set.Ioc a b, (1 : ℝ) ∂ρ) := by
-    intro a b
-    rw [ofReal_setIntegral_one ρ _,
-      Measure.map_apply measurableSet_Ioc hint.aemeasurable]
-    rfl
-  calc
-    ∑ j ∈ range K, ℙ {ω | X ω ∈ Set.Ioc (j : ℝ) N} =
-        ∑ j ∈ range K, ENNReal.ofReal (∫ _ in Set.Ioc (j : ℝ) N, (1 : ℝ) ∂ρ) := by simp_rw [B]
-    _ = ENNReal.ofReal (∑ j ∈ range K, ∫ _ in Set.Ioc (j : ℝ) N, (1 : ℝ) ∂ρ) := by
-      simp [ENNReal.ofReal_sum_of_nonneg]
-    _ = ENNReal.ofReal (∑ j ∈ range K, ∫ _ in (j : ℝ)..N, (1 : ℝ) ∂ρ) := by
-      congr 1
-      refine sum_congr rfl fun j hj => ?_
-      rw [intervalIntegral.integral_of_le (Nat.cast_le.2 ((mem_range.1 hj).le.trans hKN))]
-    _ ≤ ENNReal.ofReal (𝔼[X] + 1) := ENNReal.ofReal_le_ofReal A
+  classical
+  let S (j : ℕ) := {ω | X ω ∈ Set.Ioc (j : ℝ) N}
+  have hS (j : ℕ) : NullMeasurableSet (S j) ℙ :=
+    hint.aemeasurable.nullMeasurable measurableSet_Ioc
+  have hsum : HasBochnerIntegral (∑ j ∈ range K, (S j).indicator fun _ ↦ (1 : ℝ))
+      (∑ j ∈ range K, (ℙ : Measure Ω).real (S j)) ℙ :=
+    HasBochnerIntegral.sum fun j _ ↦
+      (hasBochnerIntegral_indicator_iff₀ (hS j)).mpr
+        (hasBochnerIntegral_one_restrict (measure_ne_top _ _))
+  have h1 : HasBochnerIntegral (fun _ ↦ (1 : ℝ)) 1 (ℙ : Measure Ω) := by
+    simpa using hasBochnerIntegral_const (μ := (ℙ : Measure Ω)) (1 : ℝ)
+  have hle : ∑ j ∈ range K, (ℙ : Measure Ω).real (S j) ≤ 𝔼[X] + 1 := by
+    refine hsum.mono ((hasBochnerIntegral_integral hint.bochnerIntegralExists).add h1)
+      (.of_forall fun ω ↦ ?_)
+    simp only [Pi.add_apply, Finset.sum_apply, Set.indicator_apply]
+    rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul, mul_one]
+    have hc : ((range K).filter fun j ↦ ω ∈ S j).card ≤ ⌊X ω⌋₊ + 1 := by
+      rw [← card_range (⌊X ω⌋₊ + 1)]
+      refine card_le_card fun j hj ↦ mem_range.mpr (Nat.lt_succ_of_le ?_)
+      exact Nat.le_floor ((mem_filter.mp hj).2.1.le)
+    exact (Nat.cast_le.mpr hc).trans (by
+      rw [Nat.cast_add, Nat.cast_one]
+      exact add_le_add_left (Nat.floor_le (hnonneg ω)) _)
+  refine le_trans ?_ (ENNReal.ofReal_le_ofReal hle)
+  rw [ENNReal.ofReal_sum_of_nonneg fun _ _ ↦ measureReal_nonneg]
+  exact le_of_eq (sum_congr rfl fun j _ ↦ (ofReal_measureReal (μ := (ℙ : Measure Ω))
+    (s := S j)).symm)
 
 theorem tsum_prob_mem_Ioi_lt_top {X : Ω → ℝ} (hint : Integrable X) (hnonneg : 0 ≤ X) :
     (∑' j : ℕ, ℙ {ω | X ω ∈ Set.Ioi (j : ℝ)}) < ∞ := by
@@ -307,83 +324,73 @@ theorem tsum_prob_mem_Ioi_lt_top {X : Ω → ℝ} (hint : Integrable X) (hnonneg
     intro m n hmn x hx
     exact ⟨hx.1, hx.2.trans (Nat.cast_le.2 hmn)⟩
   apply le_of_tendsto_of_tendsto A tendsto_const_nhds
-  filter_upwards [Ici_mem_atTop K] with N hN
-  exact sum_prob_mem_Ioc_le hint hnonneg hN
+  exact Eventually.of_forall fun N ↦ sum_prob_mem_Ioc_le hint hnonneg K N
 
 private theorem isUnit_sq_natCast_of_mem_Ioo {k n : ℕ} (j : Ioo k n) :
     IsUnit (((j : ℕ) : ℝ) ^ 2) :=
   ((Nat.cast_ne_zero.mpr (ne_of_gt ((Nat.zero_le k).trans_lt
     (mem_Ioo.mp j.2).1))).isUnit).pow 2
 
+omit [MeasureSpace Ω] [IsProbabilityMeasure (ℙ : Measure Ω)] in
+private lemma sum_truncation_sq_le {X : Ω → ℝ} (hX : 0 ≤ X) (ω : Ω) (K : ℕ) :
+    ∑ j : Ioo 0 K, Checked.inv (((j : ℕ) : ℝ) ^ 2) (by exact isUnit_sq_natCast_of_mem_Ioo j) *
+      truncation X j ω ^ 2 ≤ 2 * X ω := by
+  rcases (hX ω).eq_or_lt with hx | hx
+  · simp [truncation, ← hx, Set.indicator]
+  change 0 < X ω at hx
+  obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero
+    (show ⌈X ω⌉₊ ≠ 0 by simpa [Nat.ceil_eq_zero] using hx)
+  have hk' : X ω ≤ (k : ℝ) + 1 := by
+    simpa only [hk, Nat.cast_succ] using (Nat.le_ceil (X ω))
+  let e : Ioo k K → Ioo 0 K := fun j ↦
+    ⟨j, mem_Ioo.mpr ⟨(Nat.zero_le k).trans_lt (mem_Ioo.mp j.2).1, (mem_Ioo.mp j.2).2⟩⟩
+  have he : Function.Injective e := fun _ _ h ↦
+    Subtype.ext (congrArg (fun i : Ioo 0 K ↦ (i : ℕ)) h)
+  calc
+    _ = ∑ j : Ioo k K, Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) *
+          X ω ^ 2 := by
+      symm
+      refine Fintype.sum_of_injective e he _ _ ?_ ?_
+      · intro j hj
+        have hle : (j : ℕ) ≤ k := le_of_not_gt fun h ↦
+          hj ⟨⟨j, mem_Ioo.mpr ⟨h, (mem_Ioo.mp j.2).2⟩⟩, rfl⟩
+        have hlt : ((j : ℕ) : ℝ) < X ω := Nat.lt_ceil.mp (by rw [hk]; exact Nat.lt_succ_of_le hle)
+        simp [truncation_eq_of_nonneg hX, hlt.not_ge]
+      · intro j
+        have hge : X ω ≤ ((j : ℕ) : ℝ) := Nat.ceil_le.mp (by rw [hk]; exact (mem_Ioo.mp j.2).1)
+        simp [e, truncation_eq_of_nonneg hX, Set.indicator, hx, hge]
+    _ ≤ 2 / ((k : ℝ) + 1) * X ω ^ 2 := by
+      rw [← Finset.sum_mul]
+      exact mul_le_mul_of_nonneg_right (sum_Ioo_inv_sq_le k K) (sq_nonneg _)
+    _ = X ω / ((k : ℝ) + 1) * (2 * X ω) := by ring
+    _ ≤ 1 * (2 * X ω) :=
+      mul_le_mul_of_nonneg_right ((div_le_one₀ (by positivity)).mpr hk') (by positivity)
+    _ = _ := one_mul _
+
 theorem sum_variance_truncation_le {X : Ω → ℝ} (hint : Integrable X) (hnonneg : 0 ≤ X) (K : ℕ) :
     ∑ j : Ioo 0 K, Checked.inv (((j : ℕ) : ℝ) ^ 2) (by exact isUnit_sq_natCast_of_mem_Ioo j) *
-      𝔼[truncation X j ^ 2] ≤ 2 * 𝔼[X] := by
-  set Y := fun n : ℕ => truncation X n
-  let ρ : Measure ℝ := Measure.map X ℙ
-  have Y2 : ∀ n, 𝔼[Y n ^ 2] = ∫ x in 0..n, x ^ 2 ∂ρ := by
-    intro n
-    change 𝔼[fun x => Y n x ^ 2] = _
-    rw [moment_truncation_eq_intervalIntegral_of_nonneg hint.1 two_ne_zero hnonneg]
-  calc
-    ∑ j : Ioo 0 K, Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) *
-        𝔼[Y j ^ 2] =
-        ∑ j : Ioo 0 K, Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) *
-          ∫ x in 0..(j : ℕ), x ^ 2 ∂ρ := by simp_rw [Y2]
-    _ = ∑ j : Ioo 0 K, Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) *
-        ∑ k ∈ range (j : ℕ), ∫ x in k..(k + 1 : ℕ), x ^ 2 ∂ρ := by
-      congr 1 with j
-      congr 1
-      rw [intervalIntegral.sum_integral_adjacent_intervals]
-      · norm_cast
-      intro k _
-      exact (continuous_id.pow _).intervalIntegrable _ _
-    _ = ∑ k ∈ range K, (∑ j : Ioo k K,
-        Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j)) *
-          ∫ x in k..(k + 1 : ℕ), x ^ 2 ∂ρ := by
-      let e : (Σ j : Ioo 0 K, Fin (j : ℕ)) ≃ (Σ k : Fin K, Ioo (k : ℕ) K) := {
-        toFun := fun p ↦ ⟨⟨p.2, p.2.isLt.trans (mem_Ioo.mp p.1.2).2⟩,
-          ⟨p.1, mem_Ioo.mpr ⟨p.2.isLt, (mem_Ioo.mp p.1.2).2⟩⟩⟩
-        invFun := fun p ↦ ⟨⟨p.2, mem_Ioo.mpr ⟨(Nat.zero_le _).trans_lt (mem_Ioo.mp p.2.2).1,
-            (mem_Ioo.mp p.2.2).2⟩⟩,
-          ⟨p.1, (mem_Ioo.mp p.2.2).1⟩⟩
-        left_inv := by rintro ⟨⟨j, hj⟩, ⟨k, hk⟩⟩; rfl
-        right_inv := by rintro ⟨⟨k, hk⟩, ⟨j, hj⟩⟩; rfl }
-      simp_rw [mul_sum, sum_mul, ← Fin.sum_univ_eq_sum_range, ← Fintype.sum_sigma']
-      exact Fintype.sum_equiv e _ _ (fun _ ↦ rfl)
-    _ ≤ ∑ k ∈ range K, 2 / (k + 1 : ℝ) * ∫ x in k..(k + 1 : ℕ), x ^ 2 ∂ρ := by
-      gcongr with k
-      · refine intervalIntegral.integral_nonneg_of_forall ?_ fun u => sq_nonneg _
-        simp
-      · apply sum_Ioo_inv_sq_le
-    _ ≤ ∑ k ∈ range K, ∫ x in k..(k + 1 : ℕ), 2 * x ∂ρ := by
-      gcongr with k
-      have Ik : (k : ℝ) ≤ (k + 1 : ℕ) := by simp
-      rw [← intervalIntegral.integral_const_mul, intervalIntegral.integral_of_le Ik,
-        intervalIntegral.integral_of_le Ik]
-      refine setIntegral_mono_on ?_ ?_ measurableSet_Ioc fun x hx => ?_
-      · apply Continuous.integrableOn_Ioc (by fun_prop)
-      · apply Continuous.integrableOn_Ioc (by fun_prop)
-      · calc
-          2 / (↑k + 1) * x ^ 2 = x / ((k : ℝ) + 1) * (2 * x) := by ring
-          _ ≤ 1 * (2 * x) := by
-              have : 0 < x := k.cast_nonneg.trans_lt hx.1
-              gcongr
-              exact (div_le_one₀ (by positivity)).2 <| mod_cast hx.2
-          _ = 2 * x := by rw [one_mul]
-    _ = 2 * ∫ x in (0 : ℝ)..K, x ∂ρ := by
-      rw [intervalIntegral.sum_integral_adjacent_intervals fun k _ => ?_]
-      swap; · exact (continuous_const.mul continuous_id').intervalIntegrable _ _
-      rw [intervalIntegral.integral_const_mul]
-      norm_cast
-    _ ≤ 2 * 𝔼[X] := mul_le_mul_of_nonneg_left (by
-      rw [← integral_truncation_eq_intervalIntegral_of_nonneg hint.1 hnonneg]
-      exact integral_truncation_le_integral_of_nonneg hint hnonneg) zero_le_two
+      integral ℙ (fun ω ↦ truncation X j ω ^ 2)
+        hint.1.memLp_truncation.integrable_sq.bochnerIntegralExists ≤ 2 * 𝔼[X] := by
+  let c (j : Ioo 0 K) := Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j)
+  have hi (j : Ioo 0 K) : Integrable (fun ω ↦ truncation X j ω ^ 2) :=
+    hint.1.memLp_truncation.integrable_sq
+  have hsum := HasBochnerIntegral.sum (s := Finset.univ) fun j (_ : j ∈ Finset.univ) ↦
+    (hasBochnerIntegral_integral (hi j).bochnerIntegralExists).smul (c j)
+  refine hsum.mono ((hasBochnerIntegral_integral hint.bochnerIntegralExists).smul 2) ?_
+  filter_upwards with ω
+  simpa only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, c] using
+    sum_truncation_sq_le hnonneg ω K
 
 end MomentEstimates
 
 /-! Proof of the strong law of large numbers (almost sure version, assuming only
 pairwise independence) for nonnegative random variables, following Etemadi's proof. -/
 section StrongLawNonneg
+
+/-- The sum of the first `n` truncated variables is integrable. -/
+theorem integrable_truncation_sum {X : ℕ → Ω → ℝ} (hident : ∀ i, IdentDistrib (X i) (X 0))
+    (n : ℕ) : Integrable (∑ i ∈ range n, truncation (X i) i) :=
+  integrable_finsetSum' _ fun i _ ↦ (hident i).aestronglyMeasurable_fst.integrable_truncation
 
 variable (X : ℕ → Ω → ℝ) (hint : Integrable (X 0))
   (hindep : Pairwise (IndepFun on X)) (hident : ∀ i, IdentDistrib (X i) (X 0))
@@ -394,11 +401,12 @@ include hint hindep hident hnonneg in
 the truncated expectation) along the sequence `c^n`, for any `c > 1`, up to a given `ε > 0`.
 This follows from a variance control. -/
 theorem strong_law_aux1 {c : ℝ} (c_one : 1 < c) {ε : ℝ} (εpos : 0 < ε) : ∀ᵐ ω, ∀ᶠ n : ℕ in atTop,
-    |∑ i ∈ range ⌊c ^ n⌋₊, truncation (X i) i ω - 𝔼[∑ i ∈ range ⌊c ^ n⌋₊, truncation (X i) i]| <
-    ε * ⌊c ^ n⌋₊ := by
+    |∑ i ∈ range ⌊c ^ n⌋₊, truncation (X i) i ω -
+      integral ℙ _ (integrable_truncation_sum hident ⌊c ^ n⌋₊).bochnerIntegralExists| <
+      ε * ⌊c ^ n⌋₊ := by
   /- Let `S n = ∑ i ∈ range n, Y i` where `Y i = truncation (X i) i`. We should show that
-    `|S k - 𝔼[S k]| / k ≤ ε` along the sequence of powers of `c`. For this, we apply Borel-Cantelli:
-    it suffices to show that the converse probabilities are summable. From Chebyshev inequality,
+    `|S k - 𝔼[S k]| / k ≤ ε` along powers of `c`. By the Borel-Cantelli lemma it suffices to
+    show that the complementary probabilities are summable. From Chebyshev’s inequality,
     this will follow from a variance control `∑' Var[S (c^i)] / (c^i)^2 < ∞`. This is checked in
     `I2` using pairwise independence to expand the variance of the sum as the sum of the variances,
     and then a straightforward but tedious computation (essentially boiling down to the fact that
@@ -417,33 +425,38 @@ theorem strong_law_aux1 {c : ℝ} (c_one : 1 < c) {ε : ℝ} (εpos : 0 < ε) : 
   have hu_real (i : ℕ) : 0 < (u i : ℝ) := Nat.cast_pos.mpr (nat_floor_pow_pos_of_one_lt c_one i)
   let reciprocalFloorSquare (i : ℕ) :=
     Checked.inv ((u i : ℝ) ^ 2) ((hu_real i).ne'.isUnit.pow 2)
+  have hY (i : ℕ) : VarianceExists (Y i) ℙ := .of_memLp (hX i).memLp_truncation
+  have hV (n : ℕ) : VarianceExists (S n) ℙ := .sum fun i _ ↦ hY i
+  let vY j := variance (Y j) ℙ (hY j)
+  let vS n := variance (S n) ℙ (hV n)
+  let mS n := integral ℙ (S n) (hV n).integrable.bochnerIntegralExists
   have I1 : ∀ K, ∑ j : Ioo 0 K, Checked.inv (((j : ℕ) : ℝ) ^ 2)
-      (isUnit_sq_natCast_of_mem_Ioo j) * Var[Y j] ≤ 2 * 𝔼[X 0] := by
+      (isUnit_sq_natCast_of_mem_Ioo j) * vY j ≤ 2 * 𝔼[X 0] := by
     intro K
     calc
       ∑ j : Ioo 0 K, Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) *
-          Var[Y j] ≤
+          vY j ≤
           ∑ j : Ioo 0 K, Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) *
-            𝔼[truncation (X 0) j ^ 2] := by
+            integral ℙ (fun ω ↦ truncation (X 0) j ω ^ 2)
+              hint.1.memLp_truncation.integrable_sq.bochnerIntegralExists := by
         gcongr with j
-        rw [(hident j).truncation.variance_eq]
-        exact variance_le_expectation_sq (hX 0).truncation
+        dsimp only [vY, Y]
+        rw [(hident j).truncation.variance_eq (hY j)]
+        exact variance_le_expectation_sq (hX 0).memLp_truncation
       _ ≤ 2 * 𝔼[X 0] := sum_variance_truncation_le hint (hnonneg 0) K
   let C := c ^ 5 * (c - 1)⁻¹ ^ 3 * (2 * 𝔼[X 0])
-  have I2 : ∀ N, ∑ i ∈ range N, reciprocalFloorSquare i * Var[S (u i)] ≤ C := by
+  have I2 : ∀ N, ∑ i ∈ range N, reciprocalFloorSquare i * vS (u i) ≤ C := by
     intro N
     calc
-      ∑ i ∈ range N, reciprocalFloorSquare i * Var[S (u i)] =
-          ∑ i ∈ range N, reciprocalFloorSquare i * ∑ j ∈ range (u i), Var[Y j] := by
+      ∑ i ∈ range N, reciprocalFloorSquare i * vS (u i) =
+          ∑ i ∈ range N, reciprocalFloorSquare i * ∑ j ∈ range (u i), vY j := by
         congr 1 with i
         congr 1
-        rw [hS, IndepFun.variance_sum]
-        · intro j _
-          exact (hident j).aestronglyMeasurable_fst.memLp_truncation
-        · intro k _ l _ hkl
-          exact (hindep hkl).comp (A k).measurable (A l).measurable
+        have he := IndepFun.variance_sum (s := range (u i)) (X := Y) (fun j _ ↦ hY j)
+          (fun k _ l _ hkl ↦ (hindep hkl).comp (A k).measurable (A l).measurable)
+        exact he.trans (Finset.sum_attach _ (fun j ↦ vY j))
       _ = ∑ j ∈ range (u (N ∸ 1)),
-          (∑ i ∈ range N with j < u i, reciprocalFloorSquare i) * Var[Y j] := by
+          (∑ i ∈ range N with j < u i, reciprocalFloorSquare i) * vY j := by
         simp_rw [mul_sum, sum_mul, sum_sigma']
         refine sum_nbij' (fun p ↦ ⟨p.2, p.1⟩) (fun p ↦ ⟨p.2, p.1⟩) ?_ ?_ ?_ ?_ ?_
         · simp only [mem_sigma, mem_range, mem_filter, and_imp,
@@ -451,62 +464,60 @@ theorem strong_law_aux1 {c : ℝ} (c_one : 1 < c) {ε : ℝ} (εpos : 0 < ε) : 
           exact fun a b haN hb ↦ ⟨hb.trans_le <| u_mono <| Nat.le_monus_one_of_lt haN, haN, hb⟩
         all_goals simp
       _ = ∑ j : Ioo 0 (u (N ∸ 1)),
-          (∑ i ∈ range N with (j : ℕ) < u i, reciprocalFloorSquare i) * Var[Y j] := by
+          (∑ i ∈ range N with (j : ℕ) < u i, reciprocalFloorSquare i) * vY j := by
         rw [sum_coe_sort (f := fun j : ℕ ↦
-          (∑ i ∈ range N with j < u i, reciprocalFloorSquare i) * Var[Y j])]
+          (∑ i ∈ range N with j < u i, reciprocalFloorSquare i) * vY j)]
         symm
         refine sum_subset (fun j hj ↦ mem_range.mpr (mem_Ioo.mp hj).2) (fun j hj hj' ↦ ?_)
         have hzero : j = 0 := by
           by_contra h
           exact hj' (mem_Ioo.mpr ⟨Nat.pos_of_ne_zero h, mem_range.mp hj⟩)
-        simp only [hzero, Y, Nat.cast_zero, truncation_zero, variance_zero, mul_zero]
+        simp only [hzero, vY, Y, Nat.cast_zero, truncation_zero, variance_zero, mul_zero]
       _ ≤ ∑ j : Ioo 0 (u (N ∸ 1)), c ^ 5 * (c - 1)⁻¹ ^ 3 *
-          Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) * Var[Y j] := by
+          Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) * vY j := by
         apply Finset.sum_le_sum
         intro j _
-        apply mul_le_mul_of_nonneg_right _ (variance_nonneg _ _)
+        apply mul_le_mul_of_nonneg_right _ (variance_nonneg _ _ (hY j))
         have hj : 0 < ((j : ℕ) : ℝ) := Nat.cast_pos.mpr (mem_Ioo.mp j.2).1
         simpa only [u, reciprocalFloorSquare, Nat.cast_lt, one_div₀, div_eq_mul_inv₀, one_mul] using
           sum_div_nat_floor_pow_sq_le_div_sq N hj c_one
       _ = c ^ 5 * (c - 1)⁻¹ ^ 3 * ∑ j : Ioo 0 (u (N ∸ 1)),
-          Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) * Var[Y j] := by
+          Checked.inv (((j : ℕ) : ℝ) ^ 2) (isUnit_sq_natCast_of_mem_Ioo j) * vY j := by
         simp_rw [mul_sum, mul_assoc]
       _ ≤ c ^ 5 * (c - 1)⁻¹ ^ 3 * (2 * 𝔼[X 0]) := by
         apply mul_le_mul_of_nonneg_left (I1 _)
         apply mul_nonneg (pow_nonneg c_pos.le _)
         exact pow_nonneg (inv_nonneg.2 (sub_nonneg.2 c_one.le)) _
-  have I3 : ∀ N, ∑ i ∈ range N, ℙ {ω | (u i * ε : ℝ) ≤ |S (u i) ω - 𝔼[S (u i)]|} ≤
+  have I3 : ∀ N, ∑ i ∈ range N, ℙ {ω | (u i * ε : ℝ) ≤ |S (u i) ω - mS (u i)|} ≤
       ENNReal.ofReal (ε⁻¹ ^ 2 * C) := by
     intro N
     have hε (i : ℕ) : IsUnit (((u i : ℝ) * ε) ^ 2) :=
       ((mul_pos (hu_real i) εpos).ne'.isUnit).pow 2
     calc
-      ∑ i ∈ range N, ℙ {ω | (u i * ε : ℝ) ≤ |S (u i) ω - 𝔼[S (u i)]|} ≤
-          ∑ i ∈ range N, ENNReal.ofReal (Checked.div (Var[S (u i)]) ((u i * ε) ^ 2) (hε i)) := by
+      ∑ i ∈ range N, ℙ {ω | (u i * ε : ℝ) ≤ |S (u i) ω - mS (u i)|} ≤
+          ∑ i ∈ range N, ENNReal.ofReal (Checked.div (vS (u i)) ((u i * ε) ^ 2) (hε i)) := by
         gcongr with i _
-        apply meas_ge_le_variance_div_sq
-        · exact memLp_finsetSum' _ fun j _ => (hident j).aestronglyMeasurable_fst.memLp_truncation
-        · exact mul_pos (hu_real i) εpos
-      _ = ENNReal.ofReal (∑ i ∈ range N, Checked.div (Var[S (u i)]) ((u i * ε) ^ 2) (hε i)) := by
+        exact meas_ge_le_variance_div_sq (hV (u i)) (mul_pos (hu_real i) εpos)
+      _ = ENNReal.ofReal (∑ i ∈ range N, Checked.div (vS (u i)) ((u i * ε) ^ 2) (hε i)) := by
         rw [ENNReal.ofReal_sum_of_nonneg fun i _ => ?_]
-        exact div_nonneg (variance_nonneg _ _) (sq_nonneg _)
+        exact div_nonneg (variance_nonneg _ _ (hV (u i))) (sq_nonneg _)
       _ ≤ ENNReal.ofReal (ε⁻¹ ^ 2 * C) := by
         apply ENNReal.ofReal_le_ofReal
         have hεinv : 0 ≤ ε⁻¹ := by positivity
         have hscaled := mul_le_mul_of_nonneg_left (I2 N) (pow_nonneg hεinv 2)
         calc
-          _ = ε⁻¹ ^ 2 * ∑ i ∈ range N, reciprocalFloorSquare i * Var[S (u i)] := by
+          _ = ε⁻¹ ^ 2 * ∑ i ∈ range N, reciprocalFloorSquare i * vS (u i) := by
             rw [mul_sum]
             refine sum_congr rfl (fun i _ ↦ ?_)
             dsimp only [reciprocalFloorSquare]
             field_simp
           _ ≤ _ := hscaled
-  have I4 : (∑' i, ℙ {ω | (u i * ε : ℝ) ≤ |S (u i) ω - 𝔼[S (u i)]|}) < ∞ :=
+  have I4 : (∑' i, ℙ {ω | (u i * ε : ℝ) ≤ |S (u i) ω - mS (u i)|}) < ∞ :=
     (le_of_tendsto_of_tendsto' (ENNReal.tendsto_nat_tsum _) tendsto_const_nhds I3).trans_lt
       ENNReal.ofReal_lt_top
   filter_upwards [ae_eventually_notMem I4.ne] with ω hω
-  simp_rw [S, not_le, mul_comm, Finset.sum_apply] at hω
-  convert! hω; simp only [Y, u, Finset.sum_apply]
+  simp_rw [mS, S, not_le, mul_comm, Finset.sum_apply] at hω
+  exact hω
 
 include hint hindep hident hnonneg in
 /-- The truncation of `Xᵢ` up to `i` satisfies the strong law of large numbers
@@ -514,7 +525,8 @@ include hint hindep hident hnonneg in
 `c^n`, for any `c > 1`. This follows from `strong_law_aux1` by varying `ε`. -/
 theorem strong_law_aux2 {c : ℝ} (c_one : 1 < c) :
     ∀ᵐ ω, (fun n : ℕ => ∑ i ∈ range ⌊c ^ n⌋₊, truncation (X i) i ω -
-      𝔼[∑ i ∈ range ⌊c ^ n⌋₊, truncation (X i) i]) =o[atTop] fun n : ℕ => (⌊c ^ n⌋₊ : ℝ) := by
+      integral ℙ _ (integrable_truncation_sum hident ⌊c ^ n⌋₊).bochnerIntegralExists) =o[atTop]
+        fun n : ℕ ↦ (⌊c ^ n⌋₊ : ℝ) := by
   obtain ⟨v, -, v_pos, v_lim⟩ :
       ∃ v : ℕ → ℝ, StrictAnti v ∧ (∀ n : ℕ, 0 < v n) ∧ Tendsto v atTop (𝓝 0) :=
     exists_seq_strictAnti_tendsto (0 : ℝ)
@@ -530,16 +542,18 @@ include hint hident in
 /-- The expectation of the truncated version of `Xᵢ` behaves asymptotically like the whole
 expectation. This follows from convergence and Cesàro averaging. -/
 theorem strong_law_aux3 :
-    (fun n => 𝔼[∑ i ∈ range n, truncation (X i) i] - n * 𝔼[X 0]) =o[atTop] ((↑) : ℕ → ℝ) := by
-  have A : Tendsto (fun i => 𝔼[truncation (X i) i]) atTop (𝓝 𝔼[X 0]) := by
-    convert! (tendsto_integral_truncation hint).comp tendsto_natCast_atTop_atTop using 1
-    ext i
-    exact (hident i).truncation.integral_eq
+    (fun n ↦ integral ℙ _ (integrable_truncation_sum hident n).bochnerIntegralExists -
+      n * 𝔼[X 0]) =o[atTop] ((↑) : ℕ → ℝ) := by
+  have hi (i : ℕ) : Integrable (truncation (X i) i) :=
+    (hident i).aestronglyMeasurable_fst.integrable_truncation
+  have A : Tendsto (fun i ↦ integral ℙ _ (hi i).bochnerIntegralExists) atTop (𝓝 𝔼[X 0]) := by
+    exact ((tendsto_integral_truncation hint).comp tendsto_natCast_atTop_atTop).congr
+      fun i ↦ ((hident i).truncation.integral_eq (hi i).bochnerIntegralExists).symm
   convert! Asymptotics.isLittleO_sum_range_of_tendsto_zero (tendsto_sub_nhds_zero_iff.2 A) using 1
   ext1 n
-  simp only [sum_sub_distrib, sum_const, card_range, nsmul_eq_mul, Finset.sum_apply, sub_left_inj]
-  rw [integral_finsetSum _ fun i _ => ?_]
-  exact ((hident i).symm.integrable_snd hint).1.integrable_truncation
+  simp only [sum_sub_distrib, sum_const, card_range, nsmul_eq_mul, sub_left_inj]
+  exact (HasBochnerIntegral.sum (s := range n)
+    (fun i _ ↦ hasBochnerIntegral_integral (hi i).bochnerIntegralExists)).integral_eq
 
 include hint hindep hident hnonneg in
 /-- The truncation of `Xᵢ` up to `i` satisfies the strong law of large numbers
@@ -637,7 +651,7 @@ theorem strong_law_ae_real {Ω : Type*} {m : SigmaAlgebra Ω} {μ : Measure Ω}
     (hindep : Pairwise ((· ⟂ᵢ[μ] ·) on X))
     (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ) :
     ∀ᵐ ω ∂μ, Tendsto (fun n : ℕ ↦ (∑ i ∈ range (n + 1), X i ω) / ((n + 1 : ℕ) : ℝ))
-      atTop (𝓝 (∫ x, X 0 x ∂μ)) := by
+      atTop (𝓝 (integral μ (X 0) hint.bochnerIntegralExists)) := by
   let mΩ : MeasureSpace Ω := ⟨μ⟩
   -- first get rid of the trivial case where the space is not a probability space
   by_cases h : ∀ᵐ ω, X 0 ω = 0
@@ -656,19 +670,24 @@ theorem strong_law_ae_real {Ω : Type*} {m : SigmaAlgebra Ω} {μ : Measure Ω}
   have posm : Measurable pos := measurable_id'.max measurable_const
   have negm : Measurable neg := measurable_id'.neg.max measurable_const
   have A : ∀ᵐ ω, Tendsto (fun n : ℕ ↦ (∑ i ∈ range (n + 1), (pos ∘ X i) ω) / ((n + 1 : ℕ) : ℝ))
-      atTop (𝓝 𝔼[pos ∘ X 0]) :=
+      atTop (𝓝 (integral μ (pos ∘ X 0) hint.pos_part.bochnerIntegralExists)) :=
     strong_law_aux7 _ hint.pos_part (fun i j hij => (hindep hij).comp posm posm)
       (fun i => (hident i).comp posm) fun i ω => le_max_right _ _
   have B : ∀ᵐ ω, Tendsto (fun n : ℕ ↦ (∑ i ∈ range (n + 1), (neg ∘ X i) ω) / ((n + 1 : ℕ) : ℝ))
-      atTop (𝓝 𝔼[neg ∘ X 0]) :=
+      atTop (𝓝 (integral μ (neg ∘ X 0) hint.neg_part.bochnerIntegralExists)) :=
     strong_law_aux7 _ hint.neg_part (fun i j hij => (hindep hij).comp negm negm)
       (fun i => (hident i).comp negm) fun i ω => le_max_right _ _
   filter_upwards [A, B] with ω hωpos hωneg
   convert! hωpos.sub hωneg using 2
   · simp only [pos, neg, ← sub_div, ← sum_sub_distrib, max_zero_sub_max_neg_zero_eq_self,
       Function.comp_apply]
-  · simp +instances only [pos, neg, ← integral_sub hint.pos_part hint.neg_part,
-      max_zero_sub_max_neg_zero_eq_self, Function.comp_apply, mΩ]
+  · have he : HasBochnerIntegral (X 0)
+        (integral μ (pos ∘ X 0) hint.pos_part.bochnerIntegralExists -
+          integral μ (neg ∘ X 0) hint.neg_part.bochnerIntegralExists) μ := by
+      refine ((hasBochnerIntegral_integral hint.pos_part.bochnerIntegralExists).sub
+        (hasBochnerIntegral_integral hint.neg_part.bochnerIntegralExists)).congr ?_
+      exact .of_forall fun x ↦ max_zero_sub_max_neg_zero_eq_self _
+    exact he.integral_eq
 
 end StrongLawAeReal
 
@@ -688,26 +707,30 @@ lemma strong_law_ae_simpleFunc_comp (X : ℕ → Ω → E) (h' : Measurable (X 0
     (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ) (φ : SimpleFunc E E) :
     ∀ᵐ ω ∂μ,
       Tendsto (fun n : ℕ ↦ ((n + 1 : ℕ) : ℝ)⁻¹ • (∑ i ∈ range (n + 1), φ (X i ω))) atTop
-        (𝓝 (∫ x, (φ ∘ (X 0)) x ∂μ)) := by
+        (𝓝 (integral μ (φ ∘ X 0)
+          (φ.comp (X 0) h').integrable_of_isFiniteMeasure.bochnerIntegralExists)) := by
   -- this follows from the one-dimensional version when `φ` takes a single value, and is then
   -- extended to the general case by linearity.
   refine SimpleFunc.induction (motive := fun ψ ↦ ∀ᵐ ω ∂μ,
     Tendsto (fun n : ℕ ↦ ((n + 1 : ℕ) : ℝ)⁻¹ • (∑ i ∈ range (n + 1), ψ (X i ω))) atTop
-      (𝓝 (∫ x, (ψ ∘ (X 0)) x ∂μ))) ?_ ?_ φ
+      (𝓝 (integral μ (ψ ∘ X 0)
+        (ψ.comp (X 0) h').integrable_of_isFiniteMeasure.bochnerIntegralExists))) ?_ ?_ φ
   · intro c s hs
     simp only [SimpleFunc.const_zero, SimpleFunc.coe_piecewise, SimpleFunc.coe_const,
-      SimpleFunc.coe_zero, piecewise_eq_indicator, Function.comp_apply]
+      SimpleFunc.coe_zero, piecewise_eq_indicator]
     let F : E → ℝ := indicator s 1
     have F_meas : Measurable F := (measurable_indicator_const_iff 1).2 hs
     let Y : ℕ → Ω → ℝ := fun n ↦ F ∘ (X n)
+    have hY : Integrable (Y 0) μ :=
+      SimpleFunc.integrable_of_isFiniteMeasure
+        ((SimpleFunc.piecewise s hs (SimpleFunc.const _ (1 : ℝ))
+          (SimpleFunc.const _ (0 : ℝ))).comp (X 0) h')
     have : ∀ᵐ (ω : Ω) ∂μ,
         Tendsto (fun n : ℕ ↦ ((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ range (n + 1), Y i ω)
-          atTop (𝓝 (∫ x, Y 0 x ∂μ)) := by
+          atTop (𝓝 (integral μ (Y 0) hY.bochnerIntegralExists)) := by
       simp only [smul_eq_mul, ← div_eq_inv_mul₀]
       apply strong_law_ae_real
-      · exact SimpleFunc.integrable_of_isFiniteMeasure
-          ((SimpleFunc.piecewise s hs (SimpleFunc.const _ (1 : ℝ))
-            (SimpleFunc.const _ (0 : ℝ))).comp (X 0) h')
+      · exact hY
       · exact fun i j hij ↦ IndepFun.comp (hindep hij) F_meas F_meas
       · exact fun i ↦ (hident i).comp F_meas
     filter_upwards [this] with ω hω
@@ -717,18 +740,21 @@ lemma strong_law_ae_simpleFunc_comp (X : ℕ → Ω → E) (h' : Measurable (X 0
       congr! 1
       ext
       simp
-    simp only [I, integral_smul_const]
+    have hi : HasBochnerIntegral ((indicator s (Function.const E c)) ∘ X 0)
+        ((integral μ (Y 0) hY.bochnerIntegralExists) • c) μ := by
+      rw [I]
+      exact (integral_eq_iff_hasBochnerIntegral _).mp (integral_smul_const (Y 0) c hY)
+    rw [hi.integral_eq, I]
     convert! Tendsto.smul_const hω c using 1
     simp [F, Y, ← sum_smul, smul_smul]
   · rintro φ ψ - hφ hψ
     filter_upwards [hφ, hψ] with ω hωφ hωψ
     convert! hωφ.add hωψ using 1
     · simp [sum_add_distrib]
-    · congr 1
-      rw [← integral_add]
-      · rfl
-      · exact (φ.comp (X 0) h').integrable_of_isFiniteMeasure
-      · exact (ψ.comp (X 0) h').integrable_of_isFiniteMeasure
+    · exact congrArg nhds ((hasBochnerIntegral_integral
+        (φ.comp (X 0) h').integrable_of_isFiniteMeasure.bochnerIntegralExists).add
+          (hasBochnerIntegral_integral
+            (ψ.comp (X 0) h').integrable_of_isFiniteMeasure.bochnerIntegralExists)).integral_eq
 
 variable [BorelSpace E]
 
@@ -741,7 +767,7 @@ lemma strong_law_ae_of_measurable
     (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ) :
     ∀ᵐ ω ∂μ,
       Tendsto (fun n : ℕ ↦ ((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ range (n + 1), X i ω)
-        atTop (𝓝 (∫ x, X 0 x ∂μ)) := by
+        atTop (𝓝 (integral μ (X 0) hint.bochnerIntegralExists)) := by
   /- Choose a simple function `φ` such that `φ (X 0)` approximates well enough `X 0` -- this is
   possible as `X 0` is strongly measurable. Then `φ (X n)` approximates well `X n`.
   Then the strong law for `φ (X n)` implies the strong law for `X n`, up to a small
@@ -757,14 +783,19 @@ lemma strong_law_ae_of_measurable
     SimpleFunc.nearestPt (fun k => Nat.casesOn k 0 ((↑) ∘ denseSeq s) : ℕ → E)
   let Y : ℕ → ℕ → Ω → E := fun k i ↦ (φ k) ∘ (X i)
   -- strong law for `φ (X n)`
+  have hi (k : ℕ) : Integrable (Y k 0) μ :=
+    ((φ k).comp (X 0) h'.measurable).integrable_of_isFiniteMeasure
+  have hd (k : ℕ) : Integrable (X 0 - Y k 0) μ := hint.sub (hi k)
+  let mY k := integral μ _ (hi k).bochnerIntegralExists
+  let mX := integral μ (X 0) hint.bochnerIntegralExists
   have A : ∀ᵐ ω ∂μ, ∀ k,
       Tendsto (fun n : ℕ ↦ ((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ range (n + 1), Y k i ω)
-        atTop (𝓝 (∫ x, Y k 0 x ∂μ)) :=
+        atTop (𝓝 (mY k)) :=
     ae_all_iff.2 (fun k ↦ strong_law_ae_simpleFunc_comp X h'.measurable hindep hident (φ k))
   -- strong law for the error `‖X i - φ (X i)‖`
   have B : ∀ᵐ ω ∂μ, ∀ k,
       Tendsto (fun n : ℕ ↦ (∑ i ∈ range (n + 1), ‖(X i - Y k i) ω‖) / ((n + 1 : ℕ) : ℝ))
-        atTop (𝓝 (∫ ω, ‖(X 0 - Y k 0) ω‖ ∂μ)) := by
+        atTop (𝓝 (integral μ _ (hd k).norm.bochnerIntegralExists)) := by
     apply ae_all_iff.2 (fun k ↦ ?_)
     let G : ℕ → E → ℝ := fun k x ↦ ‖x - φ k x‖
     have G_meas : ∀ k, Measurable (G k) :=
@@ -788,35 +819,42 @@ lemma strong_law_ae_of_measurable
   obtain ⟨δ, δpos, hδ⟩ : ∃ δ, 0 < δ ∧ δ + δ + δ < ε := ⟨ε/4, by positivity, by linarith⟩
   -- choose `k` large enough so that `φₖ (X 0)` approximates well enough `X 0`, up to the
   -- precision `δ`.
-  obtain ⟨k, hk⟩ : ∃ k, ∫ ω, ‖(X 0 - Y k 0) ω‖ ∂μ < δ := by
-    simp_rw [Pi.sub_apply, norm_sub_rev (X 0 _)]
-    exact ((tendsto_order.1 (tendsto_integral_norm_approxOn_sub h'.measurable hint)).2 δ
-      δpos).exists
-  have : ‖∫ x, Y k 0 x ∂μ - ∫ x, X 0 x ∂μ‖ < δ := by
-    rw [norm_sub_rev, ← integral_sub hint]
-    · exact (norm_integral_le_integral_norm _).trans_lt hk
-    · exact ((φ k).comp (X 0) h'.measurable).integrable_of_isFiniteMeasure
+  obtain ⟨k, hk⟩ : ∃ k, integral μ _ (hd k).norm.bochnerIntegralExists < δ := by
+    have ht : Tendsto (fun k ↦ integral μ _ (hd k).norm.bochnerIntegralExists) atTop (𝓝 0) := by
+      have h := (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp
+        (SimpleFunc.tendsto_approxOn_range_L1_enorm h'.measurable hint)
+      rw [ENNReal.toReal_zero] at h
+      refine h.congr fun k ↦ ?_
+      rw [integral_norm_eq_lintegral_enorm (hd k)]
+      apply congrArg ENNReal.toReal
+      refine lintegral_congr_ae (.of_forall fun x ↦ ?_)
+      exact enorm_sub_rev _ _
+    exact ((tendsto_order.1 ht).2 δ δpos).exists
+  have : ‖mY k - mX‖ < δ := by
+    dsimp only [mY, mX]
+    rw [norm_sub_rev, ← integral_sub hint.bochnerIntegralExists (hi k).bochnerIntegralExists]
+    exact (norm_integral_le_integral_norm _ (hd k).bochnerIntegralExists).trans_lt hk
   -- consider `n` large enough for which the above convergences have taken place within `δ`.
   have I : ∀ᶠ n in atTop, (∑ i ∈ range (n + 1), ‖(X i - Y k i) ω‖) / ((n + 1 : ℕ) : ℝ) < δ :=
     (tendsto_order.1 (h'ω k)).2 δ hk
   have J : ∀ᶠ (n : ℕ) in atTop,
-      ‖((n + 1 : ℕ) : ℝ)⁻¹ • (∑ i ∈ range (n + 1), Y k i ω) - ∫ x, Y k 0 x ∂μ‖ < δ := by
+      ‖((n + 1 : ℕ) : ℝ)⁻¹ • (∑ i ∈ range (n + 1), Y k i ω) - mY k‖ < δ := by
     specialize hω k
     rw [tendsto_iff_norm_sub_tendsto_zero] at hω
     exact (tendsto_order.1 hω).2 δ δpos
   filter_upwards [I, J] with n hn h'n
   -- at such an `n`, the strong law is realized up to `ε`.
   calc
-  ‖((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ Finset.range (n + 1), X i ω - ∫ x, X 0 x ∂μ‖
+  ‖((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ Finset.range (n + 1), X i ω - mX‖
     = ‖((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ Finset.range (n + 1), (X i ω - Y k i ω) +
-        (((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ Finset.range (n + 1), Y k i ω - ∫ x, Y k 0 x ∂μ) +
-        (∫ x, Y k 0 x ∂μ - ∫ x, X 0 x ∂μ)‖ := by
+        (((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ Finset.range (n + 1), Y k i ω - mY k) +
+        (mY k - mX)‖ := by
       congr
       simp only [sum_sub_distrib, smul_sub]
       abel
   _ ≤ ‖((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ Finset.range (n + 1), (X i ω - Y k i ω)‖ +
-        ‖((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ Finset.range (n + 1), Y k i ω - ∫ x, Y k 0 x ∂μ‖ +
-        ‖∫ x, Y k 0 x ∂μ - ∫ x, X 0 x ∂μ‖ :=
+        ‖((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ Finset.range (n + 1), Y k i ω - mY k‖ +
+        ‖mY k - mX‖ :=
       norm_add₃_le
   _ ≤ (∑ i ∈ Finset.range (n + 1), ‖X i ω - Y k i ω‖) / ((n + 1 : ℕ) : ℝ) + δ + δ := by
       gcongr
@@ -839,7 +877,7 @@ theorem strong_law_ae (X : ℕ → Ω → E) (hint : Integrable (X 0) μ)
     (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ) :
     ∀ᵐ ω ∂μ,
       Tendsto (fun n : ℕ ↦ ((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ range (n + 1), X i ω)
-        atTop (𝓝 (∫ x, X 0 x ∂μ)) := by
+        atTop (𝓝 (integral μ (X 0) hint.bochnerIntegralExists)) := by
   -- First exclude the trivial case where the space is not a probability space
   by_cases h : ∀ᵐ ω ∂μ, X 0 ω = 0
   · have I : ∀ᵐ ω ∂μ, ∀ i, X i ω = 0 := by
@@ -859,12 +897,14 @@ theorem strong_law_ae (X : ℕ → Ω → E) (hint : Integrable (X 0) μ)
   have Yint : Integrable (Y 0) μ := Integrable.congr hint (AEStronglyMeasurable.ae_eq_mk (A 0).1)
   have C : ∀ᵐ ω ∂μ,
       Tendsto (fun n : ℕ ↦ ((n + 1 : ℕ) : ℝ)⁻¹ • ∑ i ∈ range (n + 1), Y i ω)
-        atTop (𝓝 (∫ x, Y 0 x ∂μ)) := by
+        atTop (𝓝 (integral μ (Y 0) Yint.bochnerIntegralExists)) := by
     apply strong_law_ae_of_measurable Y Yint ((A 0).1.stronglyMeasurable_mk)
       (fun i j hij ↦ IndepFun.congr (hindep hij) (A i).1.ae_eq_mk (A j).1.ae_eq_mk)
       (fun i ↦ ((A i).1.identDistrib_mk.symm.trans (hident i)).trans (A 0).1.identDistrib_mk)
   filter_upwards [B, C] with ω h₁ h₂
-  have : ∫ x, X 0 x ∂μ = ∫ x, Y 0 x ∂μ := integral_congr_ae (AEStronglyMeasurable.ae_eq_mk (A 0).1)
+  have : integral μ (X 0) hint.bochnerIntegralExists =
+      integral μ (Y 0) Yint.bochnerIntegralExists :=
+    integral_congr_ae (AEStronglyMeasurable.ae_eq_mk (A 0).1) hint.bochnerIntegralExists
   rw [this]
   apply Tendsto.congr (fun n ↦ ?_) h₂
   congr with i
@@ -878,6 +918,19 @@ variable {Ω : Type*} {mΩ : SigmaAlgebra Ω} {μ : Measure Ω}
   {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
   [SigmaAlgebra E] [BorelSpace E]
 
+omit [NormedSpace ℝ E] [CompleteSpace E] in
+/-- A nonzero variable in a finite-exponent `Lᵖ` space which is independent of another
+variable forces the ambient measure to be a probability measure. The zero case is integrable
+for any measure. -/
+theorem _root_.MeasureTheory.MemLp.integrable_of_indepFun {p : ℝ≥0∞}
+    (hp : 1 ≤ p) (hp' : p ≠ ∞) {X Y : Ω → E}
+    (hX : MemLp X p μ) (hXY : X ⟂ᵢ[μ] Y) : Integrable X μ := by
+  by_cases h : X =ᵐ[μ] 0
+  · exact (integrable_zero _ _ _).congr h.symm
+  have : IsProbabilityMeasure μ := MemLp.isProbabilityMeasure_of_indepFun X Y
+    (zero_lt_one.trans_le hp).ne' hp' hX h hXY
+  exact hX.integrable hp
+
 /-- **Strong law of large numbers**, Lᵖ version: if `X n` is a sequence of independent
 identically distributed random variables in Lᵖ, then `n⁻¹ • ∑ i ∈ range n, X i`
 converges in `Lᵖ` to `𝔼[X 0]`. -/
@@ -886,7 +939,9 @@ theorem strong_law_Lp {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞) (X : ℕ
     (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ) :
     Tendsto
       (fun n : ℕ ↦ eLpNorm
-        (fun ω ↦ ((n + 1 : ℕ) : ℝ)⁻¹ • (∑ i ∈ range (n + 1), X i ω) - ∫ x, X 0 x ∂μ) p μ)
+        (fun ω ↦ ((n + 1 : ℕ) : ℝ)⁻¹ • (∑ i ∈ range (n + 1), X i ω) -
+          integral μ (X 0) (hℒp.integrable_of_indepFun hp hp'
+            (hindep zero_ne_one)).bochnerIntegralExists) p μ)
       atTop (𝓝 0) := by
   -- First exclude the trivial case where the space is not a probability space
   by_cases h : ∀ᵐ ω ∂μ, X 0 ω = 0
@@ -895,7 +950,9 @@ theorem strong_law_Lp {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞) (X : ℕ
       intro i
       exact (hident i).symm.ae_snd (p := fun x ↦ x = 0) measurableSet_eq h
     have A (n : ℕ) :
-        eLpNorm (fun ω ↦ ((n + 1 : ℕ) : ℝ)⁻¹ • (∑ i ∈ range (n + 1), X i ω) - ∫ x, X 0 x ∂μ)
+        eLpNorm (fun ω ↦ ((n + 1 : ℕ) : ℝ)⁻¹ • (∑ i ∈ range (n + 1), X i ω) -
+          integral μ (X 0) (hℒp.integrable_of_indepFun hp hp'
+            (hindep zero_ne_one)).bochnerIntegralExists)
           p μ = 0 := by
       simp only [integral_eq_zero_of_ae h, sub_zero]
       apply eLpNorm_eq_zero_of_ae_zero

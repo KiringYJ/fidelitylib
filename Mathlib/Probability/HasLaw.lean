@@ -190,11 +190,21 @@ lemma HasLaw.integrable [TopologicalSpace 𝓧] [ContinuousENorm 𝓧] (hX : Has
     (hμ : Integrable id μ) :
     Integrable X P := hX.integrable_comp hμ
 
+lemma HasLaw.hasBochnerIntegral_comp {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (hX : HasLaw X μ P) {f : 𝓧 → E} {x : E} (hf : HasBochnerIntegral f x μ) :
+    HasBochnerIntegral (f ∘ X) x P := by
+  rw [← hX.map_eq] at hf
+  exact hf.comp_aemeasurable hX.aemeasurable
+
+lemma HasLaw.bochnerIntegralExists_comp {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (hX : HasLaw X μ P) {f : 𝓧 → E} (hf : BochnerIntegralExists f μ) :
+    BochnerIntegralExists (f ∘ X) P :=
+  (hX.hasBochnerIntegral_comp (hasBochnerIntegral_integral hf)).bochnerIntegralExists
+
 lemma HasLaw.integral_comp {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    {X : Ω → 𝓧} (hX : HasLaw X μ P) {f : 𝓧 → E} (hf : AEStronglyMeasurable f μ) :
-    ∫ x, (f ∘ X) x ∂P = ∫ x, f x ∂μ := by
-  rw [← hX.map_eq, integral_map hX.aemeasurable, Function.comp_def]
-  rwa [hX.map_eq]
+    (hX : HasLaw X μ P) {f : 𝓧 → E} (hf : BochnerIntegralExists f μ) :
+    integral P (f ∘ X) (hX.bochnerIntegralExists_comp hf) = integral μ f hf :=
+  (hX.hasBochnerIntegral_comp (hasBochnerIntegral_integral hf)).integral_eq
 
 lemma HasLaw.lintegral_comp {X : Ω → 𝓧} (hX : HasLaw X μ P) {f : 𝓧 → ℝ≥0∞}
     (hf : AEMeasurable f μ) : ∫⁻ ω, f (X ω) ∂P = ∫⁻ x, f x ∂μ := by
@@ -202,28 +212,37 @@ lemma HasLaw.lintegral_comp {X : Ω → 𝓧} (hX : HasLaw X μ P) {f : 𝓧 →
   rwa [hX.map_eq]
 
 lemma HasLaw.integral_eq {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [SecondCountableTopology E] {mE : SigmaAlgebra E} [OpensSigmaAlgebra E] {μ : Measure E}
-    {X : Ω → E} (hX : HasLaw X μ P) : ∫ x, X x ∂P = ∫ x, x ∂μ := by
-  rw [← Function.id_comp X, hX.integral_comp aestronglyMeasurable_id]
-  simp
+    {mE : SigmaAlgebra E} {μ : Measure E} {X : Ω → E} (hX : HasLaw X μ P)
+    (hμ : BochnerIntegralExists id μ) :
+    integral P X (hX.bochnerIntegralExists_comp hμ) = integral μ id hμ :=
+  hX.integral_comp hμ
+
+lemma HasLaw.covarianceExists_comp (hX : HasLaw X μ P) {f g : 𝓧 → ℝ}
+    (h : CovarianceExists f g μ) : CovarianceExists (f ∘ X) (g ∘ X) P := by
+  rw [← hX.map_eq] at h
+  exact h.comp hX.aemeasurable
 
 lemma HasLaw.covariance_comp (hX : HasLaw X μ P) {f g : 𝓧 → ℝ}
-    (hf : AEMeasurable f μ) (hg : AEMeasurable g μ) :
-    cov[f ∘ X, g ∘ X; P] = cov[f, g; μ] := by
-  rw [← hX.map_eq, covariance_map hX.aemeasurable]
-  · rw [hX.map_eq]
-    exact hf.aestronglyMeasurable
-  · rw [hX.map_eq]
-    exact hg.aestronglyMeasurable
+    (h : CovarianceExists f g μ) :
+    covariance (f ∘ X) (g ∘ X) P (hX.covarianceExists_comp h) = covariance f g μ h := by
+  obtain ⟨hX, rfl⟩ := hX
+  exact (covariance_map hX h).symm
 
 lemma HasLaw.covariance_fun_comp (hX : HasLaw X μ P) {f g : 𝓧 → ℝ}
-    (hf : AEMeasurable f μ) (hg : AEMeasurable g μ) :
-    cov[fun ω ↦ f (X ω), fun ω ↦ g (X ω); P] = cov[f, g; μ] :=
-  hX.covariance_comp hf hg
+    (h : CovarianceExists f g μ) :
+    covariance (fun ω ↦ f (X ω)) (fun ω ↦ g (X ω)) P (hX.covarianceExists_comp h) =
+      covariance f g μ h :=
+  hX.covariance_comp h
 
-lemma HasLaw.variance_eq {μ : Measure ℝ} {X : Ω → ℝ} (hX : HasLaw X μ P) :
-    Var[X; P] = Var[id; μ] := by
-  rw [← hX.map_eq, variance_map hX.aemeasurable aemeasurable_id, Function.id_comp]
+lemma HasLaw.varianceExists {μ : Measure ℝ} {X : Ω → ℝ} (hX : HasLaw X μ P)
+    (h : VarianceExists id μ) : VarianceExists X P := by
+  rw [← hX.map_eq] at h
+  exact VarianceExists.comp (X := id) (Z := X) hX.aemeasurable h
+
+lemma HasLaw.variance_eq {μ : Measure ℝ} {X : Ω → ℝ} (hX : HasLaw X μ P)
+    (h : VarianceExists id μ) : variance X P (hX.varianceExists h) = variance id μ h := by
+  obtain ⟨hX, rfl⟩ := hX
+  exact (variance_map hX h).symm
 
 lemma HasPDF.hasLaw [h : HasPDF X P μ] :
     HasLaw X (μ.withDensity (pdf X P μ (HasPDF.aemeasurable X P μ))) P where

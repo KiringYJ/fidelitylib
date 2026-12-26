@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2021 Rémy Degenne. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Rémy Degenne
+Authors: Rémy Degenne, Yi-Jing Tseng
 -/
 module
 
@@ -10,6 +10,8 @@ public import Mathlib.Analysis.Normed.Module.HahnBanach
 public import Mathlib.MeasureTheory.Function.AEEqOfLIntegral
 public import Mathlib.MeasureTheory.Function.StronglyMeasurable.Lp
 public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.MeasureTheory.Integral.Bochner.Set
 public import Mathlib.Order.Filter.Ring
 
 /-! # From equality of integrals to equality of functions
@@ -25,7 +27,8 @@ This file is about Bochner integrals. See the file `AEEqOfLIntegral` for Lebesgu
 
 All results listed below apply to two functions `f, g`, together with two main hypotheses,
 * `f` and `g` are integrable on all measurable sets with finite measure,
-* for all measurable sets `s` with finite measure, `∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ`.
+* on each such set the difference has integral zero. This expresses equality in the completion
+  even if the individual integrals do not both belong to the original target.
 
 The conclusion is then `f =ᵐ[μ] g`. The main lemmas are:
 * `ae_eq_of_forall_setIntegral_eq_of_sigmaFinite`: case of a sigma-finite measure.
@@ -119,7 +122,7 @@ theorem ae_eq_zero_of_forall_dual [NormedAddCommGroup E] [NormedSpace 𝕜 E]
 end AeEqOfForall
 
 variable {α E : Type*} {m m0 : SigmaAlgebra α} {μ : Measure α}
-  [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] {p : ℝ≥0∞}
+  [NormedAddCommGroup E] [NormedSpace ℝ E] {p : ℝ≥0∞}
 
 section AeEqOfForallSetIntegralEq
 
@@ -128,46 +131,57 @@ section Real
 variable {f : α → ℝ}
 
 theorem ae_nonneg_of_forall_setIntegral_nonneg (hf : Integrable f μ)
-    (hf_zero : ∀ s, MeasurableSet s → μ s < ∞ → 0 ≤ ∫ x in s, f x ∂μ) : 0 ≤ᵐ[μ] f := by
+    (hf_zero : ∀ s, MeasurableSet s → μ s < ∞ →
+      0 ≤ integral (μ.restrict s) f hf.integrableOn.bochnerIntegralExists) : 0 ≤ᵐ[μ] f := by
   simp_rw [EventuallyLE, Pi.zero_apply]
   rw [ae_const_le_iff_forall_lt_measure_zero]
   intro b hb_neg
   let s := {x | f x ≤ b}
   have hs : NullMeasurableSet s μ := nullMeasurableSet_le hf.1.aemeasurable aemeasurable_const
   have mus : μ s < ∞ := Integrable.measure_le_lt_top hf hb_neg
+  have hi : IntegrableOn f s μ := hf.integrableOn
   have h_int_gt : (∫ x in s, f x ∂μ) ≤ b * μ.real s := by
+    have := Fact.mk mus
     have h_const_le : (∫ x in s, f x ∂μ) ≤ ∫ _ in s, b ∂μ := by
-      refine setIntegral_mono_ae_restrict hf.integrableOn (integrableOn_const mus.ne) ?_
+      have hc : IntegrableOn (fun _ ↦ b) s μ := integrableOn_const mus.ne
+      refine setIntegral_mono_ae_restrict hi.bochnerIntegralExists hc.bochnerIntegralExists ?_
       rw [EventuallyLE, ae_restrict_iff₀ (hs.mono μ.restrict_le_self)]
       exact Eventually.of_forall fun x hxs => hxs
-    rwa [setIntegral_const, smul_eq_mul, mul_comm] at h_const_le
+    rwa [integral_const, measureReal_restrict_apply_univ, smul_eq_mul, mul_comm] at h_const_le
   contrapose! h_int_gt with H
   calc
     b * μ.real s < 0 := mul_neg_of_neg_of_pos hb_neg <| ENNReal.toReal_pos H mus.ne
     _ ≤ ∫ x in s, f x ∂μ := by
-      rw [← μ.restrict_toMeasurable mus.ne]
-      exact hf_zero _ (measurableSet_toMeasurable ..) (by rwa [measure_toMeasurable])
+      have he := hf_zero _ (measurableSet_toMeasurable μ s) (by rwa [measure_toMeasurable])
+      simpa only [μ.restrict_toMeasurable mus.ne] using he
 
 theorem ae_le_of_forall_setIntegral_le {f g : α → ℝ} (hf : Integrable f μ) (hg : Integrable g μ)
-    (hf_le : ∀ s, MeasurableSet s → μ s < ∞ → (∫ x in s, f x ∂μ) ≤ ∫ x in s, g x ∂μ) :
+    (hf_le : ∀ s, MeasurableSet s → μ s < ∞ →
+      integral (μ.restrict s) f hf.integrableOn.bochnerIntegralExists ≤
+        integral (μ.restrict s) g hg.integrableOn.bochnerIntegralExists) :
     f ≤ᵐ[μ] g := by
   rw [← eventually_sub_nonneg]
   refine ae_nonneg_of_forall_setIntegral_nonneg (hg.sub hf) fun s hs => ?_
-  rw [integral_sub' hg.integrableOn hf.integrableOn, sub_nonneg]
+  rw [integral_sub (hg.integrableOn (s := s)).bochnerIntegralExists
+    hf.integrableOn.bochnerIntegralExists, sub_nonneg]
   exact hf_le s hs
 
 theorem ae_nonneg_restrict_of_forall_setIntegral_nonneg_inter {f : α → ℝ} {t : Set α}
     (hf : IntegrableOn f t μ)
-    (hf_zero : ∀ s, MeasurableSet s → μ (s ∩ t) < ∞ → 0 ≤ ∫ x in s ∩ t, f x ∂μ) :
+    (hf_zero : ∀ s, MeasurableSet s → μ (s ∩ t) < ∞ →
+      0 ≤ integral (μ.restrict (s ∩ t)) f
+        (hf.mono_set Set.inter_subset_right).bochnerIntegralExists) :
     0 ≤ᵐ[μ.restrict t] f := by
   refine ae_nonneg_of_forall_setIntegral_nonneg hf fun s hs h's => ?_
-  simp_rw [Measure.restrict_restrict hs]
+  simp only [Measure.restrict_restrict hs]
   apply hf_zero s hs
   rwa [Measure.restrict_apply hs] at h's
 
 theorem ae_nonneg_of_forall_setIntegral_nonneg_of_sigmaFinite [SigmaFinite μ] {f : α → ℝ}
     (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
-    (hf_zero : ∀ s, MeasurableSet s → μ s < ∞ → 0 ≤ ∫ x in s, f x ∂μ) : 0 ≤ᵐ[μ] f := by
+    (hf_zero : ∀ s, ∀ hs : MeasurableSet s, ∀ hμs : μ s < ∞,
+      0 ≤ integral (μ.restrict s) f (hf_int_finite s hs hμs).bochnerIntegralExists) :
+    0 ≤ᵐ[μ] f := by
   apply ae_of_forall_measure_lt_top_ae_restrict
   intro t t_meas t_lt_top
   apply ae_nonneg_restrict_of_forall_setIntegral_nonneg_inter (hf_int_finite t t_meas t_lt_top)
@@ -179,7 +193,9 @@ theorem ae_nonneg_of_forall_setIntegral_nonneg_of_sigmaFinite [SigmaFinite μ] {
 theorem AEFinStronglyMeasurable.ae_nonneg_of_forall_setIntegral_nonneg {f : α → ℝ}
     (hf : AEFinStronglyMeasurable f μ)
     (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
-    (hf_zero : ∀ s, MeasurableSet s → μ s < ∞ → 0 ≤ ∫ x in s, f x ∂μ) : 0 ≤ᵐ[μ] f := by
+    (hf_zero : ∀ s, ∀ hs : MeasurableSet s, ∀ hμs : μ s < ∞,
+      0 ≤ integral (μ.restrict s) f (hf_int_finite s hs hμs).bochnerIntegralExists) :
+    0 ≤ᵐ[μ] f := by
   let t := hf.sigmaFiniteSet
   suffices 0 ≤ᵐ[μ.restrict t] f from
     ae_of_ae_restrict_of_ae_restrict_compl _ this hf.ae_eq_zero_compl.symm.le
@@ -189,13 +205,14 @@ theorem AEFinStronglyMeasurable.ae_nonneg_of_forall_setIntegral_nonneg {f : α �
   · rw [IntegrableOn, Measure.restrict_restrict hs]
     rw [Measure.restrict_apply hs] at hμts
     exact hf_int_finite (s ∩ t) (hs.inter hf.measurableSet) hμts
-  · rw [Measure.restrict_restrict hs]
-    rw [Measure.restrict_apply hs] at hμts
-    exact hf_zero (s ∩ t) (hs.inter hf.measurableSet) hμts
+  · have h := hf_zero (s ∩ t) (hs.inter hf.measurableSet)
+      (by rwa [Measure.restrict_apply hs] at hμts)
+    simpa only [Measure.restrict_restrict hs] using h
 
 theorem ae_nonneg_restrict_of_forall_setIntegral_nonneg {f : α → ℝ}
     (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
-    (hf_zero : ∀ s, MeasurableSet s → μ s < ∞ → 0 ≤ ∫ x in s, f x ∂μ) {t : Set α}
+    (hf_zero : ∀ s, ∀ hs : MeasurableSet s, ∀ hμs : μ s < ∞,
+      0 ≤ integral (μ.restrict s) f (hf_int_finite s hs hμs).bochnerIntegralExists) {t : Set α}
     (ht : MeasurableSet t) (hμt : μ t ≠ ∞) : 0 ≤ᵐ[μ.restrict t] f := by
   refine
     ae_nonneg_restrict_of_forall_setIntegral_nonneg_inter
@@ -205,14 +222,14 @@ theorem ae_nonneg_restrict_of_forall_setIntegral_nonneg {f : α → ℝ}
 
 theorem ae_eq_zero_restrict_of_forall_setIntegral_eq_zero_real {f : α → ℝ}
     (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
-    (hf_zero : ∀ s, MeasurableSet s → μ s < ∞ → ∫ x in s, f x ∂μ = 0) {t : Set α}
+    (hf_zero : ∀ s, MeasurableSet s → μ s < ∞ → HasBochnerIntegral f 0 (μ.restrict s)) {t : Set α}
     (ht : MeasurableSet t) (hμt : μ t ≠ ∞) : f =ᵐ[μ.restrict t] 0 := by
   suffices h_and : f ≤ᵐ[μ.restrict t] 0 ∧ 0 ≤ᵐ[μ.restrict t] f from
     h_and.1.mp (h_and.2.mono fun x hx1 hx2 => le_antisymm hx2 hx1)
   refine
     ⟨?_,
       ae_nonneg_restrict_of_forall_setIntegral_nonneg hf_int_finite
-        (fun s hs hμs => (hf_zero s hs hμs).symm.le) ht hμt⟩
+        (fun s hs hμs => (hf_zero s hs hμs).integral_eq.symm.le) ht hμt⟩
   suffices h_neg : 0 ≤ᵐ[μ.restrict t] -f by
     refine h_neg.mono fun x hx => ?_
     rw [Pi.neg_apply] at hx
@@ -220,15 +237,14 @@ theorem ae_eq_zero_restrict_of_forall_setIntegral_eq_zero_real {f : α → ℝ}
   refine
     ae_nonneg_restrict_of_forall_setIntegral_nonneg (fun s hs hμs => (hf_int_finite s hs hμs).neg)
       (fun s hs hμs => ?_) ht hμt
-  simp_rw [Pi.neg_apply]
-  rw [integral_neg, neg_nonneg]
-  exact (hf_zero s hs hμs).le
+  simpa using (hf_zero s hs hμs).neg.integral_eq.symm.le
 
 end Real
 
 theorem ae_eq_zero_restrict_of_forall_setIntegral_eq_zero {f : α → E}
     (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
-    (hf_zero : ∀ s : Set α, MeasurableSet s → μ s < ∞ → ∫ x in s, f x ∂μ = 0) {t : Set α}
+    (hf_zero : ∀ s : Set α, MeasurableSet s → μ s < ∞ → HasBochnerIntegral f 0 (μ.restrict s))
+    {t : Set α}
     (ht : MeasurableSet t) (hμt : μ t ≠ ∞) : f =ᵐ[μ.restrict t] 0 := by
   rcases (hf_int_finite t ht hμt.lt_top).aestronglyMeasurable.isSeparable_ae_range with
     ⟨u, u_sep, hu⟩
@@ -237,26 +253,23 @@ theorem ae_eq_zero_restrict_of_forall_setIntegral_eq_zero {f : α → E}
   · intro s hs hμs
     exact ContinuousLinearMap.integrable_comp c (hf_int_finite s hs hμs)
   · intro s hs hμs
-    rw [ContinuousLinearMap.integral_comp_comm c (hf_int_finite s hs hμs), hf_zero s hs hμs]
-    exact map_zero _
+    simpa only [map_zero, Function.comp_def] using (hf_zero s hs hμs).continuousLinearMap c
 
 theorem ae_eq_restrict_of_forall_setIntegral_eq {f g : α → E}
     (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
     (hg_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn g s μ)
-    (hfg_zero : ∀ s : Set α, MeasurableSet s → μ s < ∞ → ∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ)
+    (hfg_zero : ∀ s : Set α, MeasurableSet s → μ s < ∞ →
+      HasBochnerIntegral (f - g) 0 (μ.restrict s))
     {t : Set α} (ht : MeasurableSet t) (hμt : μ t ≠ ∞) : f =ᵐ[μ.restrict t] g := by
   rw [← sub_ae_eq_zero]
-  have hfg' : ∀ s : Set α, MeasurableSet s → μ s < ∞ → (∫ x in s, (f - g) x ∂μ) = 0 := by
-    intro s hs hμs
-    rw [integral_sub' (hf_int_finite s hs hμs) (hg_int_finite s hs hμs)]
-    exact sub_eq_zero.mpr (hfg_zero s hs hμs)
   have hfg_int : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn (f - g) s μ := fun s hs hμs =>
     (hf_int_finite s hs hμs).sub (hg_int_finite s hs hμs)
-  exact ae_eq_zero_restrict_of_forall_setIntegral_eq_zero hfg_int hfg' ht hμt
+  exact ae_eq_zero_restrict_of_forall_setIntegral_eq_zero hfg_int hfg_zero ht hμt
 
 theorem ae_eq_zero_of_forall_setIntegral_eq_of_sigmaFinite [SigmaFinite μ] {f : α → E}
     (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
-    (hf_zero : ∀ s : Set α, MeasurableSet s → μ s < ∞ → ∫ x in s, f x ∂μ = 0) : f =ᵐ[μ] 0 := by
+    (hf_zero : ∀ s : Set α, MeasurableSet s → μ s < ∞ → HasBochnerIntegral f 0 (μ.restrict s)) :
+    f =ᵐ[μ] 0 := by
   let S := spanningSets μ
   rw [← @Measure.restrict_univ _ _ μ, ← iUnion_spanningSets μ, EventuallyEq, ae_iff,
     Measure.restrict_apply' (MeasurableSet.iUnion (measurableSet_spanningSets μ))]
@@ -270,20 +283,17 @@ theorem ae_eq_zero_of_forall_setIntegral_eq_of_sigmaFinite [SigmaFinite μ] {f :
 theorem ae_eq_of_forall_setIntegral_eq_of_sigmaFinite [SigmaFinite μ] {f g : α → E}
     (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
     (hg_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn g s μ)
-    (hfg_eq : ∀ s : Set α, MeasurableSet s → μ s < ∞ → ∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ) :
+    (hfg_eq : ∀ s : Set α, MeasurableSet s → μ s < ∞ →
+      HasBochnerIntegral (f - g) 0 (μ.restrict s)) :
     f =ᵐ[μ] g := by
   rw [← sub_ae_eq_zero]
-  have hfg : ∀ s : Set α, MeasurableSet s → μ s < ∞ → (∫ x in s, (f - g) x ∂μ) = 0 := by
-    intro s hs hμs
-    rw [integral_sub' (hf_int_finite s hs hμs) (hg_int_finite s hs hμs),
-      sub_eq_zero.mpr (hfg_eq s hs hμs)]
   have hfg_int : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn (f - g) s μ := fun s hs hμs =>
     (hf_int_finite s hs hμs).sub (hg_int_finite s hs hμs)
-  exact ae_eq_zero_of_forall_setIntegral_eq_of_sigmaFinite hfg_int hfg
+  exact ae_eq_zero_of_forall_setIntegral_eq_of_sigmaFinite hfg_int hfg_eq
 
 theorem AEFinStronglyMeasurable.ae_eq_zero_of_forall_setIntegral_eq_zero {f : α → E}
     (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
-    (hf_zero : ∀ s : Set α, MeasurableSet s → μ s < ∞ → ∫ x in s, f x ∂μ = 0)
+    (hf_zero : ∀ s : Set α, MeasurableSet s → μ s < ∞ → HasBochnerIntegral f 0 (μ.restrict s))
     (hf : AEFinStronglyMeasurable f μ) : f =ᵐ[μ] 0 := by
   let t := hf.sigmaFiniteSet
   suffices f =ᵐ[μ.restrict t] 0 from
@@ -302,27 +312,26 @@ theorem AEFinStronglyMeasurable.ae_eq_zero_of_forall_setIntegral_eq_zero {f : α
 theorem AEFinStronglyMeasurable.ae_eq_of_forall_setIntegral_eq {f g : α → E}
     (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
     (hg_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn g s μ)
-    (hfg_eq : ∀ s : Set α, MeasurableSet s → μ s < ∞ → ∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ)
+    (hfg_eq : ∀ s : Set α, MeasurableSet s → μ s < ∞ →
+      HasBochnerIntegral (f - g) 0 (μ.restrict s))
     (hf : AEFinStronglyMeasurable f μ) (hg : AEFinStronglyMeasurable g μ) : f =ᵐ[μ] g := by
   rw [← sub_ae_eq_zero]
-  have hfg : ∀ s : Set α, MeasurableSet s → μ s < ∞ → (∫ x in s, (f - g) x ∂μ) = 0 := by
-    intro s hs hμs
-    rw [integral_sub' (hf_int_finite s hs hμs) (hg_int_finite s hs hμs),
-      sub_eq_zero.mpr (hfg_eq s hs hμs)]
   have hfg_int : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn (f - g) s μ := fun s hs hμs =>
     (hf_int_finite s hs hμs).sub (hg_int_finite s hs hμs)
-  exact (hf.sub hg).ae_eq_zero_of_forall_setIntegral_eq_zero hfg_int hfg
+  exact (hf.sub hg).ae_eq_zero_of_forall_setIntegral_eq_zero hfg_int hfg_eq
 
 theorem Lp.ae_eq_zero_of_forall_setIntegral_eq_zero (f : Lp E p μ) (hp_ne_zero : p ≠ 0)
     (hp_ne_top : p ≠ ∞) (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
-    (hf_zero : ∀ s : Set α, MeasurableSet s → μ s < ∞ → ∫ x in s, f x ∂μ = 0) : f =ᵐ[μ] 0 :=
+    (hf_zero : ∀ s : Set α, MeasurableSet s → μ s < ∞ → HasBochnerIntegral f 0 (μ.restrict s)) :
+    f =ᵐ[μ] 0 :=
   AEFinStronglyMeasurable.ae_eq_zero_of_forall_setIntegral_eq_zero hf_int_finite hf_zero
     (Lp.finStronglyMeasurable _ hp_ne_zero hp_ne_top).aefinStronglyMeasurable
 
 theorem Lp.ae_eq_of_forall_setIntegral_eq (f g : Lp E p μ) (hp_ne_zero : p ≠ 0) (hp_ne_top : p ≠ ∞)
     (hf_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn f s μ)
     (hg_int_finite : ∀ s, MeasurableSet s → μ s < ∞ → IntegrableOn g s μ)
-    (hfg : ∀ s : Set α, MeasurableSet s → μ s < ∞ → ∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ) :
+    (hfg : ∀ s : Set α, MeasurableSet s → μ s < ∞ →
+      HasBochnerIntegral (⇑f - ⇑g) 0 (μ.restrict s)) :
     f =ᵐ[μ] g :=
   AEFinStronglyMeasurable.ae_eq_of_forall_setIntegral_eq hf_int_finite hg_int_finite hfg
     (Lp.finStronglyMeasurable _ hp_ne_zero hp_ne_top).aefinStronglyMeasurable
@@ -330,7 +339,7 @@ theorem Lp.ae_eq_of_forall_setIntegral_eq (f g : Lp E p μ) (hp_ne_zero : p ≠ 
 
 theorem ae_eq_zero_of_forall_setIntegral_eq_of_finStronglyMeasurable_trim (hm : m ≤ m0) {f : α → E}
     (hf_int_finite : ∀ s, s ∈ m → μ s < ∞ → IntegrableOn f s μ)
-    (hf_zero : ∀ s : Set α, s ∈ m → μ s < ∞ → ∫ x in s, f x ∂μ = 0)
+    (hf_zero : ∀ s : Set α, s ∈ m → μ s < ∞ → HasBochnerIntegral f 0 (μ.restrict s))
     (hf : FinStronglyMeasurable f (μ.trim hm)) : f =ᵐ[μ] 0 := by
   obtain ⟨t, ht_meas, htf_zero, htμ⟩ := hf.exists_set_sigmaFinite
   have : SigmaFinite ((μ.restrict t).trim hm) := by rwa [restrict_trim hm μ ht_meas] at htμ
@@ -353,70 +362,80 @@ theorem ae_eq_zero_of_forall_setIntegral_eq_of_finStronglyMeasurable_trim (hm : 
     rw [restrict_trim hm (μ.restrict t) hs, Measure.restrict_restrict (hm hs)]
     rw [← restrict_trim hm μ ht_meas, Measure.restrict_apply hs,
       trim_measurableSet_eq hm (m.inter_mem hs ht_meas)] at hμs
-    rw [← integral_trim hm hf_meas_m]
-    exact hf_zero _ (m.inter_mem hs ht_meas) hμs
+    exact (hasBochnerIntegral_trim_iff hm hf_meas_m).mpr
+      (hf_zero _ (m.inter_mem hs ht_meas) hμs)
 
 theorem Integrable.ae_eq_zero_of_forall_setIntegral_eq_zero {f : α → E} (hf : Integrable f μ)
-    (hf_zero : ∀ s, MeasurableSet s → μ s < ∞ → ∫ x in s, f x ∂μ = 0) : f =ᵐ[μ] 0 :=
+    (hf_zero : ∀ s, MeasurableSet s → μ s < ∞ → HasBochnerIntegral f 0 (μ.restrict s)) :
+    f =ᵐ[μ] 0 :=
   hf.aefinStronglyMeasurable.ae_eq_zero_of_forall_setIntegral_eq_zero
     (fun _ _ _ => hf.integrableOn) hf_zero
 
 theorem Integrable.ae_eq_of_forall_setIntegral_eq (f g : α → E) (hf : Integrable f μ)
     (hg : Integrable g μ)
-    (hfg : ∀ s : Set α, MeasurableSet s → μ s < ∞ → ∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ) :
+    (hfg : ∀ s : Set α, MeasurableSet s → μ s < ∞ →
+      HasBochnerIntegral (f - g) 0 (μ.restrict s)) :
     f =ᵐ[μ] g :=
   AEFinStronglyMeasurable.ae_eq_of_forall_setIntegral_eq (fun _ _ _ => hf.integrableOn)
     (fun _ _ _ => hg.integrableOn) hfg hf.aefinStronglyMeasurable hg.aefinStronglyMeasurable
 
 variable {β : Type*} [TopologicalSpace β] [SigmaAlgebra β] [BorelSpace β]
 
-/-- If an integrable function has zero integral on all closed sets, then it is zero
-almost everywhere. -/
+/-- A function whose integral vanishes on closed sets is zero almost everywhere. -/
 lemma ae_eq_zero_of_forall_setIntegral_isClosed_eq_zero {μ : Measure β} {f : β → E}
-    (hf : Integrable f μ) (h'f : ∀ (s : Set β), IsClosed s → ∫ x in s, f x ∂μ = 0) :
+    (hf : Integrable f μ) (h'f : ∀ s : Set β, IsClosed s → HasBochnerIntegral f 0 (μ.restrict s)) :
     f =ᵐ[μ] 0 := by
-  suffices ∀ s, MeasurableSet s → ∫ x in s, f x ∂μ = 0 from
+  suffices ∀ s, MeasurableSet s → HasBochnerIntegral f 0 (μ.restrict s) from
     hf.ae_eq_zero_of_forall_setIntegral_eq_zero (fun s hs _ ↦ this s hs)
-  have A : ∀ (t : Set β), MeasurableSet t → ∫ (x : β) in t, f x ∂μ = 0
-      → ∫ (x : β) in tᶜ, f x ∂μ = 0 := by
-    intro t t_meas ht
-    have I : ∫ x, f x ∂μ = 0 := by rw [← setIntegral_univ]; exact h'f _ isClosed_univ
-    simpa [ht, I] using integral_add_compl t_meas hf
+  have hμ : HasBochnerIntegral f 0 μ := by
+    simpa only [Measure.restrict_univ] using h'f _ isClosed_univ
+  have hc (t : Set β) (ht : MeasurableSet t) (h : HasBochnerIntegral f 0 (μ.restrict t)) :
+      HasBochnerIntegral f 0 (μ.restrict tᶜ) := by
+    simpa only [sub_zero] using hμ.compl₀ ht.nullMeasurableSet h
   intro s hs
   induction s, hs using MeasurableSet.induction_on_open with
-  | isOpen U hU => exact compl_compl U ▸ A _ hU.measurableSet.compl (h'f _ hU.isClosed_compl)
-  | compl s hs ihs => exact A s hs ihs
-  | iUnion g g_disj g_meas hg => simp [integral_iUnion g_meas g_disj hf.integrableOn, hg]
+  | isOpen U hU => exact compl_compl U ▸ hc _ hU.measurableSet.compl (h'f _ hU.isClosed_compl)
+  | compl s hs ihs => exact hc s hs ihs
+  | iUnion g g_disj g_meas hg =>
+    exact (hasBochnerIntegral_iUnion_iff (z := fun _ ↦ 0)
+      (fun i ↦ (g_meas i).nullMeasurableSet) g_disj.aedisjoint hf.integrableOn hg).mpr hasSum_zero
 
-/-- If an integrable function has zero integral on all compact sets in a sigma-compact space, then
-it is zero almost everywhere. -/
+/-- Vanishing on compact sets suffices in a σ-compact space. The exhaustion only needs
+the integrals on the compact pieces and convergence in the completion. -/
 lemma ae_eq_zero_of_forall_setIntegral_isCompact_eq_zero
     [SigmaCompactSpace β] [R1Space β] {μ : Measure β} {f : β → E} (hf : Integrable f μ)
-    (h'f : ∀ (s : Set β), IsCompact s → ∫ x in s, f x ∂μ = 0) :
+    (h'f : ∀ s : Set β, IsCompact s → HasBochnerIntegral f 0 (μ.restrict s)) :
     f =ᵐ[μ] 0 := by
   apply ae_eq_zero_of_forall_setIntegral_isClosed_eq_zero hf (fun s hs ↦ ?_)
   let t : ℕ → Set β := fun n ↦ closure (compactCovering β n) ∩ s
-  suffices H : Tendsto (fun n ↦ ∫ x in t n, f x ∂μ) atTop (𝓝 (∫ x in s, f x ∂μ)) by
-    have A : ∀ n, ∫ x in t n, f x ∂μ = 0 :=
-      fun n ↦ h'f _ ((isCompact_compactCovering β n).closure.inter_right hs)
-    simp_rw [A, tendsto_const_nhds_iff] at H
-    exact H.symm
-  have B : s = ⋃ n, t n := by
-    rw [← Set.iUnion_inter, iUnion_closure_compactCovering, Set.univ_inter]
-  rw [B]
-  apply tendsto_setIntegral_of_monotone
-  · intro n
-    exact (isClosed_closure.inter hs).measurableSet
-  · intro m n hmn
+  have hm (n : ℕ) : MeasurableSet (t n) := (isClosed_closure.inter hs).measurableSet
+  have hi (n : ℕ) : HasBochnerIntegral ((t n).indicator f) 0 μ :=
+    (hasBochnerIntegral_indicator_iff (hm n)).mpr
+      (h'f _ ((isCompact_compactCovering β n).closure.inter_right hs))
+  have ht : Monotone t := by
+    intro i j hij
     simp only [t]
     gcongr
-  · exact hf.integrableOn
+  have hs' : s = ⋃ n, t n := by
+    rw [← Set.iUnion_inter, iUnion_closure_compactCovering, Set.univ_inter]
+  apply (hasBochnerIntegral_indicator_iff hs.measurableSet).mp
+  refine (hasBochnerIntegral_iff_tendsto_of_dominated_convergence
+    (fs := fun n ↦ (t n).indicator f) (vs := fun _ ↦ 0) hi hf.norm ?_ ?_).mpr tendsto_const_nhds
+  · intro n
+    exact ae_of_all _ fun x ↦ by
+      by_cases hx : x ∈ t n <;> simp [hx]
+  · refine ae_of_all _ fun x ↦ tendsto_const_nhds.congr' ?_
+    by_cases hx : x ∈ s
+    · obtain ⟨i, hi⟩ := Set.mem_iUnion.mp (hs' ▸ hx : x ∈ ⋃ i, t i)
+      filter_upwards [eventually_ge_atTop i] with j hj
+      rw [Set.indicator_of_mem hx, Set.indicator_of_mem (ht hj hi)]
+    · exact .of_forall fun i ↦ by simp [t, hx]
 
 /-- If a locally integrable function has zero integral on all compact sets in a sigma-compact space,
 then it is zero almost everywhere. -/
 lemma ae_eq_zero_of_forall_setIntegral_isCompact_eq_zero'
     [SigmaCompactSpace β] [R1Space β] {μ : Measure β} {f : β → E} (hf : LocallyIntegrable f μ)
-    (h'f : ∀ (s : Set β), IsCompact s → ∫ x in s, f x ∂μ = 0) :
+    (h'f : ∀ (s : Set β), IsCompact s → HasBochnerIntegral f 0 (μ.restrict s)) :
     f =ᵐ[μ] 0 := by
   rw [← μ.restrict_univ, ← iUnion_closure_compactCovering]
   apply (ae_restrict_iUnion_iff _ _).2 (fun n ↦ ?_)
@@ -425,7 +444,6 @@ lemma ae_eq_zero_of_forall_setIntegral_isCompact_eq_zero'
   · intro s hs
     rw [Measure.restrict_restrict' measurableSet_closure]
     exact h'f _ (hs.inter_right isClosed_closure)
-
 end AeEqOfForallSetIntegralEq
 
 end MeasureTheory

@@ -62,21 +62,21 @@ theorem integrable_of_nnreal [OpensSigmaAlgebra X] (f : X →ᵇ ℝ≥0) :
   simp only [hasFiniteIntegral_iff_enorm, Function.comp_apply, NNReal.enorm_eq]
   exact lintegral_lt_top_of_nnreal _ f
 
-theorem integral_eq_integral_nnrealPart_sub [OpensSigmaAlgebra X] (f : X →ᵇ ℝ) :
-    ∫ x, f x ∂μ = (∫ x, (f.nnrealPart x : ℝ) ∂μ) - ∫ x, ((-f).nnrealPart x : ℝ) ∂μ := by
-  simp only [f.self_eq_nnrealPart_sub_nnrealPart_neg, Pi.sub_apply, integral_sub,
-             integrable_of_nnreal]
-  simp only [Function.comp_apply]
-
 theorem lintegral_of_real_lt_top (f : X →ᵇ ℝ) :
     ∫⁻ x, ENNReal.ofReal (f x) ∂μ < ∞ := lintegral_lt_top_of_nnreal _ f.nnrealPart
 
-theorem toReal_lintegral_coe_eq_integral [OpensSigmaAlgebra X] (f : X →ᵇ ℝ≥0) (μ : Measure X) :
-    (∫⁻ x, (f x : ℝ≥0∞) ∂μ).toReal = ∫ x, (f x : ℝ) ∂μ := by
-  rw [integral_eq_lintegral_of_nonneg_ae _ (by simpa [Function.comp_apply] using!
-        (NNReal.continuous_coe.comp f.continuous).measurable.aestronglyMeasurable)]
-  · simp only [ENNReal.ofReal_coe_nnreal]
-  · exact Eventually.of_forall (by simp)
+theorem toReal_lintegral_coe_eq_integral_of_integrable (f : X →ᵇ ℝ≥0) (μ : Measure X)
+    (hf : Integrable (fun x ↦ (f x : ℝ)) μ) :
+    (∫⁻ x, (f x : ℝ≥0∞) ∂μ).toReal =
+      integral μ (fun x ↦ (f x : ℝ)) hf.bochnerIntegralExists := by
+  rw [integral_eq_lintegral_of_nonneg_ae (Eventually.of_forall fun _ ↦ NNReal.coe_nonneg _) hf]
+  simp only [ENNReal.ofReal_coe_nnreal]
+
+theorem toReal_lintegral_coe_eq_integral [OpensSigmaAlgebra X] (f : X →ᵇ ℝ≥0) (μ : Measure X)
+    [IsFiniteMeasure μ] :
+    (∫⁻ x, (f x : ℝ≥0∞) ∂μ).toReal =
+      integral μ (fun x ↦ (f x : ℝ)) (integrable_of_nnreal μ f).bochnerIntegralExists :=
+  toReal_lintegral_coe_eq_integral_of_integrable f μ (integrable_of_nnreal μ f)
 
 end NNRealValued
 
@@ -93,40 +93,37 @@ lemma lintegral_nnnorm_le (f : X →ᵇ E) :
     _ ≤ ∫⁻ _, ‖f‖₊ ∂μ       := by gcongr; apply nnnorm_coe_le_nnnorm
     _ = ‖f‖₊ * (μ Set.univ) := by rw [lintegral_const]
 
-variable [OpensSigmaAlgebra X] [SecondCountableTopology E] [SigmaAlgebra E] [BorelSpace E]
-
-set_option linter.style.whitespace false in -- manual alignment is not recognised
-lemma integrable [IsFiniteMeasure μ] (f : X →ᵇ E) :
-    Integrable f μ := by
-  refine ⟨f.continuous.measurable.aestronglyMeasurable, (hasFiniteIntegral_def _ _).mp ?_⟩
-  calc  ∫⁻ x, ‖f x‖₊ ∂μ
-    _ ≤ ‖f‖₊ * (μ Set.univ) := f.lintegral_nnnorm_le μ
-    _ < ∞                   := ENNReal.mul_lt_top ENNReal.coe_lt_top (measure_lt_top μ Set.univ)
+@[fun_prop]
+lemma integrable [OpensSigmaAlgebra X] [SecondCountableTopologyEither X E]
+    [IsFiniteMeasure μ] (f : X →ᵇ E) : Integrable f μ := by
+  refine ⟨f.continuous.aestronglyMeasurable, (hasFiniteIntegral_def _ _).mp ?_⟩
+  exact (f.lintegral_nnnorm_le μ).trans_lt
+    (ENNReal.mul_lt_top ENNReal.coe_lt_top (measure_lt_top μ Set.univ))
 
 variable [NormedSpace ℝ E]
 
-set_option linter.style.whitespace false in -- manual alignment is not recognised
-lemma norm_integral_le_mul_norm [IsFiniteMeasure μ] (f : X →ᵇ E) :
-    ‖∫ x, f x ∂μ‖ ≤ μ.real Set.univ * ‖f‖ := by
-  calc  ‖∫ x, f x ∂μ‖
-    _ ≤ ∫ x, ‖f x‖ ∂μ := norm_integral_le_integral_norm _
-    _ ≤ ∫ _, ‖f‖ ∂μ := ?_
-    _ = μ.real Set.univ • ‖f‖ := by rw [integral_const]
-  apply integral_mono _ (integrable_const ‖f‖) (fun x ↦ f.norm_coe_le_norm x) -- NOTE: `gcongr`?
-  exact (integrable_norm_iff f.continuous.measurable.aestronglyMeasurable).mpr (f.integrable μ)
+lemma bochnerIntegralExists [OpensSigmaAlgebra X] [SecondCountableTopologyEither X E]
+    [IsFiniteMeasure μ] [CompleteSpace E] (f : X →ᵇ E) : BochnerIntegralExists f μ :=
+  (f.integrable μ).bochnerIntegralExists
 
-lemma norm_integral_le_norm [IsProbabilityMeasure μ] (f : X →ᵇ E) :
-    ‖∫ x, f x ∂μ‖ ≤ ‖f‖ := by
-  convert! f.norm_integral_le_mul_norm μ
-  simp
+lemma norm_integral_le_mul_norm [IsFiniteMeasure μ] (f : X →ᵇ E)
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    ‖integral μ f hf‖ ≤ μ.real Set.univ * ‖f‖ := by
+  rw [mul_comm]
+  exact norm_integral_le_of_norm_le_const (ae_of_all μ f.norm_coe_le_norm) hf
+
+lemma norm_integral_le_norm [IsProbabilityMeasure μ] (f : X →ᵇ E)
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    ‖integral μ f hf‖ ≤ ‖f‖ := by
+  simpa using f.norm_integral_le_mul_norm μ hf
 
 lemma isBounded_range_integral
-    {ι : Type*} (μs : ι → Measure X) [∀ i, IsProbabilityMeasure (μs i)] (f : X →ᵇ E) :
-    Bornology.IsBounded (Set.range (fun i ↦ ∫ x, f x ∂(μs i))) := by
-  apply isBounded_iff_forall_norm_le.mpr ⟨‖f‖, fun v hv ↦ ?_⟩
-  obtain ⟨i, hi⟩ := hv
-  rw [← hi]
-  apply f.norm_integral_le_norm (μs i)
+    {ι : Type*} (μs : ι → Measure X) [∀ i, IsProbabilityMeasure (μs i)] (f : X →ᵇ E)
+    (h : ∀ i, BochnerIntegralExists f (μs i)) :
+    Bornology.IsBounded (Set.range (fun i ↦ integral (μs i) f (h i))) := by
+  refine isBounded_iff_forall_norm_le.mpr ⟨‖f‖, ?_⟩
+  rintro _ ⟨i, rfl⟩
+  exact f.norm_integral_le_norm _ (h i)
 
 end BochnerIntegral
 
@@ -135,13 +132,29 @@ section RealValued
 variable {X : Type*} [TopologicalSpace X]
 variable [SigmaAlgebra X] [OpensSigmaAlgebra X] {μ : Measure X} [IsFiniteMeasure μ]
 
+theorem integral_eq_integral_nnrealPart_sub (μ : Measure X) [IsFiniteMeasure μ] (f : X →ᵇ ℝ) :
+    integral μ f (f.bochnerIntegralExists μ) =
+      integral μ (fun x ↦ (f.nnrealPart x : ℝ))
+        (integrable_of_nnreal μ f.nnrealPart).bochnerIntegralExists -
+      integral μ (fun x ↦ ((-f).nnrealPart x : ℝ))
+        (integrable_of_nnreal μ (-f).nnrealPart).bochnerIntegralExists := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  rw [f.self_eq_nnrealPart_sub_nnrealPart_neg]
+  exact (hasBochnerIntegral_integral
+    (integrable_of_nnreal μ f.nnrealPart).bochnerIntegralExists).sub
+    (hasBochnerIntegral_integral (integrable_of_nnreal μ (-f).nnrealPart).bochnerIntegralExists)
+
 lemma integral_add_const (f : X →ᵇ ℝ) (c : ℝ) :
-    ∫ x, (f + const X c) x ∂μ = ∫ x, f x ∂μ + μ.real Set.univ • c := by
-  simp [integral_add (f.integrable _) (integrable_const c)]
+    integral μ (f + const X c) ((f + const X c).bochnerIntegralExists μ) =
+      integral μ f (f.bochnerIntegralExists μ) + μ.real Set.univ • c :=
+  ((hasBochnerIntegral_integral (f.bochnerIntegralExists μ)).add
+    (hasBochnerIntegral_const c)).integral_eq
 
 lemma integral_const_sub (f : X →ᵇ ℝ) (c : ℝ) :
-    ∫ x, (const X c - f) x ∂μ = μ.real Set.univ • c - ∫ x, f x ∂μ := by
-  simp [integral_sub (integrable_const c) (f.integrable _)]
+    integral μ (const X c - f) ((const X c - f).bochnerIntegralExists μ) =
+      μ.real Set.univ • c - integral μ f (f.bochnerIntegralExists μ) :=
+  ((hasBochnerIntegral_const (μ := μ) c).sub
+    (hasBochnerIntegral_integral (f.bochnerIntegralExists μ))).integral_eq
 
 end RealValued
 
@@ -151,50 +164,61 @@ variable {X : Type*} [TopologicalSpace X] [SigmaAlgebra X] [OpensSigmaAlgebra X]
 
 lemma tendsto_integral_of_forall_limsup_integral_le_integral {ι : Type*} {L : Filter ι}
     {μ : Measure X} [IsProbabilityMeasure μ] {μs : ι → Measure X} [∀ i, IsProbabilityMeasure (μs i)]
-    (h : ∀ f : X →ᵇ ℝ, 0 ≤ f → L.limsup (fun i ↦ ∫ x, f x ∂(μs i)) ≤ ∫ x, f x ∂μ)
+    (h : ∀ f : X →ᵇ ℝ, 0 ≤ f →
+      L.limsup (fun i ↦ integral (μs i) f (f.bochnerIntegralExists (μs i))) ≤
+        integral μ f (f.bochnerIntegralExists μ))
     (f : X →ᵇ ℝ) :
-    Tendsto (fun i ↦ ∫ x, f x ∂(μs i)) L (𝓝 (∫ x, f x ∂μ)) := by
+    Tendsto (fun i ↦ integral (μs i) f (f.bochnerIntegralExists (μs i))) L
+      (𝓝 (integral μ f (f.bochnerIntegralExists μ))) := by
   rcases eq_or_neBot L with rfl | hL
   · simp only [tendsto_bot]
-  have obs := BoundedContinuousFunction.isBounded_range_integral μs f
+  have obs := f.isBounded_range_integral μs (fun i ↦ f.bochnerIntegralExists (μs i))
   have bdd_above := BddAbove.isBoundedUnder L.univ_mem (by simpa using obs.bddAbove)
   have bdd_below := BddBelow.isBoundedUnder L.univ_mem (by simpa using obs.bddBelow)
   apply tendsto_of_le_liminf_of_limsup_le _ _ bdd_above bdd_below
   · have key := h _ (f.norm_sub_nonneg)
     simp_rw [f.integral_const_sub ‖f‖] at key
     simp only [probReal_univ, smul_eq_mul, one_mul] at key
-    have := limsup_const_sub L (fun i ↦ ∫ x, f x ∂(μs i)) ‖f‖ bdd_above.isCobounded_ge bdd_below
+    have := limsup_const_sub L (fun i ↦ integral (μs i) f (f.bochnerIntegralExists (μs i))) ‖f‖
+      bdd_above.isCobounded_ge bdd_below
     rwa [this, _root_.sub_le_sub_iff_left ‖f‖] at key
   · have key := h _ (f.add_norm_nonneg)
     simp_rw [f.integral_add_const ‖f‖] at key
     simp only [probReal_univ, smul_eq_mul, one_mul] at key
-    have := limsup_add_const L (fun i ↦ ∫ x, f x ∂(μs i)) ‖f‖ bdd_above bdd_below.isCobounded_le
+    have := limsup_add_const L (fun i ↦ integral (μs i) f (f.bochnerIntegralExists (μs i))) ‖f‖
+      bdd_above bdd_below.isCobounded_le
     rwa [this, add_le_add_iff_right] at key
 
 lemma tendsto_integral_of_forall_integral_le_liminf_integral {ι : Type*} {L : Filter ι}
     {μ : Measure X} [IsProbabilityMeasure μ] {μs : ι → Measure X} [∀ i, IsProbabilityMeasure (μs i)]
-    (h : ∀ f : X →ᵇ ℝ, 0 ≤ f → ∫ x, f x ∂μ ≤ L.liminf (fun i ↦ ∫ x, f x ∂(μs i)))
+    (h : ∀ f : X →ᵇ ℝ, 0 ≤ f → integral μ f (f.bochnerIntegralExists μ) ≤
+      L.liminf (fun i ↦ integral (μs i) f (f.bochnerIntegralExists (μs i))))
     (f : X →ᵇ ℝ) :
-    Tendsto (fun i ↦ ∫ x, f x ∂(μs i)) L (𝓝 (∫ x, f x ∂μ)) := by
+    Tendsto (fun i ↦ integral (μs i) f (f.bochnerIntegralExists (μs i))) L
+      (𝓝 (integral μ f (f.bochnerIntegralExists μ))) := by
   rcases eq_or_neBot L with rfl | hL
   · simp only [tendsto_bot]
-  have obs := BoundedContinuousFunction.isBounded_range_integral μs f
+  have obs := f.isBounded_range_integral μs (fun i ↦ f.bochnerIntegralExists (μs i))
   have bdd_above := BddAbove.isBoundedUnder L.univ_mem (by simpa using obs.bddAbove)
   have bdd_below := BddBelow.isBoundedUnder L.univ_mem (by simpa using obs.bddBelow)
-  apply @tendsto_of_le_liminf_of_limsup_le ℝ ι _ _ _ L (fun i ↦ ∫ x, f x ∂(μs i)) (∫ x, f x ∂μ)
+  apply @tendsto_of_le_liminf_of_limsup_le ℝ ι _ _ _ L
+    (fun i ↦ integral (μs i) f (f.bochnerIntegralExists (μs i)))
+    (integral μ f (f.bochnerIntegralExists μ))
   · have key := h _ (f.add_norm_nonneg)
     simp_rw [f.integral_add_const ‖f‖] at key
     simp only [probReal_univ, smul_eq_mul, one_mul] at key
-    have := liminf_add_const L (fun i ↦ ∫ x, f x ∂(μs i)) ‖f‖ bdd_above.isCobounded_ge bdd_below
+    have := liminf_add_const L (fun i ↦ integral (μs i) f (f.bochnerIntegralExists (μs i))) ‖f‖
+      bdd_above.isCobounded_ge bdd_below
     rwa [this, add_le_add_iff_right] at key
   · have key := h _ (f.norm_sub_nonneg)
     simp_rw [f.integral_const_sub ‖f‖] at key
     simp only [probReal_univ, smul_eq_mul, one_mul] at key
-    have := liminf_const_sub L (fun i ↦ ∫ x, f x ∂(μs i)) ‖f‖ bdd_above bdd_below.isCobounded_le
+    have := liminf_const_sub L (fun i ↦ integral (μs i) f (f.bochnerIntegralExists (μs i))) ‖f‖
+      bdd_above bdd_below.isCobounded_le
     rwa [this, sub_le_sub_iff_left] at key
   · exact bdd_above
   · exact bdd_below
 
-end tendsto_integral --section
+end tendsto_integral
 
 end BoundedContinuousFunction

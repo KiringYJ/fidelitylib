@@ -34,7 +34,7 @@ Approximation*][MR3156076] for a detailed discussion.
 
 @[expose] public section
 
-open Filter Metric Real Set
+open Filter MeasureTheory Metric Real Set
 open scoped Topology
 
 namespace ValueDistribution
@@ -58,26 +58,6 @@ macro_rules
       | intro hr; subst_vars; simpa using (by assumption)
       | fail "at radius zero, the center value must differ from the target")
 
-/-- Nevanlinna proximity on its finite real domain. At a finite target the integral evaluates
-the reciprocal only on the set of angles with nonzero distance to the target. -/
-noncomputable def proximity (f : ℂ → E) (a : WithTop E) (_hf : Meromorphic f := by fun_prop_default)
-    (_ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a := by value_distribution_frequently_ne)
-    (r : ℝ) (hr : r = 0 → (f 0 : WithTop E) ≠ a := by value_distribution_radius) : ℝ :=
-  match a, hr with
-  | ⊤, _ => circleAverage (log⁺ ‖f ·‖) 0 r
-  | (a₀ : E), _ => (2 * π)⁻¹ • intervalIntegral.integralSubtypeOn
-      (fun θ : {θ : ℝ | f (circleMap 0 r θ) ≠ a₀} ↦
-        log⁺ (Checked.inv ‖f (circleMap 0 r θ.val) - a₀‖
-          (norm_ne_zero_iff.mpr (sub_ne_zero.mpr θ.property)).isUnit)) 0 (2 * π)
-
-/-- Proximity to infinity is the circle average of the positive part of the log norm. -/
-lemma proximity_top {hf : Meromorphic f} :
-    (fun r ↦ proximity f ⊤ hf (frequently_coe_ne_top f) r) = circleAverage (log⁺ ‖f ·‖) 0 := rfl
-
-@[simp] lemma proximity_top_apply {hf : Meromorphic f}
-    {ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ ⊤} {r : ℝ} {hr : r = 0 → (f 0 : WithTop E) ≠ ⊤} :
-    proximity f ⊤ hf ha r hr = circleAverage (log⁺ ‖f ·‖) 0 r := rfl
-
 /-!
 ## The Domain
 
@@ -98,62 +78,6 @@ lemma finite_sphere_inter_setOf_eq (hf : Meromorphic f)
     (codiscreteWithin_mono (subset_univ _) (mem_codiscrete_iff_forall_mem_nhdsNE.2 fun z ↦
       eventually_ne_of_frequently_coe_ne (hf z) (ha z)))).subset
     fun _ hw ↦ ⟨hw.1, fun h ↦ h hw.2⟩
-
-open MeasureTheory in
-open scoped Interval in
-/-- The angular integral for a finite target is the circle average of the negative part
-of the log distance on every admissible radius. -/
-lemma proximity_coe {f : ℂ → E} {a : E} {hf : Meromorphic f}
-    {ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a} {r : ℝ}
-    (hr : r = 0 → (f 0 : WithTop E) ≠ a) :
-    proximity f a hf ha r hr = circleAverage (fun z ↦ max 0 (-log ‖f z - a‖)) 0 r := by
-  have hz := finite_sphere_inter_setOf_eq hf ha r
-  let S := {θ : ℝ | f (circleMap 0 r θ) ≠ a}
-  let Z := sphere (0 : ℂ) |r| ∩ {z | f z = a}
-  have hS : S = (circleMap 0 r ⁻¹' Z)ᶜ := by
-    ext θ
-    simp [S, Z]
-  have hs : MeasurableSet S := hS ▸ (hz.measurableSet.preimage (measurable_circleMap _ _)).compl
-  have hfull : ∀ᵐ θ ∂volume.restrict [[(0 : ℝ), 2 * π]], θ ∈ S := by
-    by_cases h : r = 0
-    · subst r
-      exact .of_forall fun θ ↦ by simpa [S] using (WithTop.coe_injective.ne_iff.mp (hr rfl))
-    · have hcod : Zᶜ ∈ codiscreteWithin (sphere (0 : ℂ) |r|) := by
-        rw [mem_codiscreteWithin_iff_forall_mem_nhdsNE]
-        intro z _
-        exact Filter.mem_of_superset ((nhdsNE_le_cofinite z) hz.compl_mem_cofinite)
-          Set.subset_union_left
-      apply ae_restrict_le_codiscreteWithin measurableSet_uIcc
-      rw [hS, ← preimage_compl]
-      exact codiscreteWithin_mono (subset_univ _) (circleMap_preimage_codiscrete h hcod)
-  have he : (fun θ : S ↦ log⁺ (Checked.inv ‖f (circleMap 0 r θ.val) - a‖
-      (norm_ne_zero_iff.mpr (sub_ne_zero.mpr θ.property)).isUnit)) =
-      fun θ : S ↦ max 0 (-log ‖f (circleMap 0 r θ.val) - a‖) := by
-    funext θ
-    rw [posLog_apply, log_inv]
-  change (2 * π)⁻¹ • intervalIntegral.integralSubtypeOn
-    (fun θ : S ↦ log⁺ (Checked.inv ‖f (circleMap 0 r θ.val) - a‖
-      (norm_ne_zero_iff.mpr (sub_ne_zero.mpr θ.property)).isUnit)) 0 (2 * π) = _
-  rw [he, circleAverage_def]
-  exact congrArg ((2 * π)⁻¹ • ·) (intervalIntegral.integral_subtypeOn_eq_integral hs
-    (fun θ : ℝ ↦ max 0 (-log ‖f (circleMap 0 r θ) - a‖)) hfull)
-
-/-- Proximity to zero is the circle average of the negative part of the log norm. -/
-lemma proximity_zero {hf : Meromorphic f} {ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ 0}
-    {r : ℝ} (hr : r = 0 → (f 0 : WithTop E) ≠ 0) :
-    proximity f 0 hf ha r hr = circleAverage (fun z ↦ max 0 (-log ‖f z‖)) 0 r := by
-  simpa only [sub_zero, WithTop.coe_zero] using (proximity_coe (hf := hf) (a := 0) (ha := ha) hr)
-
-/-- At radius zero a finite-target proximity evaluates the genuine reciprocal distance. -/
-@[simp] lemma proximity_coe_eval_zero {hf : Meromorphic f}
-    {ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a₀} (hn : f 0 ≠ a₀) :
-    proximity f a₀ hf ha 0 (fun _ ↦ WithTop.coe_injective.ne_iff.mpr hn) =
-      log⁺ (Checked.inv ‖f 0 - a₀‖ (norm_ne_zero_iff.mpr (sub_ne_zero.mpr hn)).isUnit) := by
-  rw [proximity_coe, circleAverage_zero, posLog_apply, log_inv]
-
-lemma proximity_top_eval_zero {hf : Meromorphic f} :
-    proximity f ⊤ hf (frequently_coe_ne_top f) 0 = log⁺ ‖f 0‖ := by
-  rw [proximity_top_apply, circleAverage_zero]
 
 /-- The negative part of the log distance is integrable on every circle. -/
 lemma circleIntegrable_neg_log_norm_sub (hf : Meromorphic f) (a₀ : E) (r : ℝ) :
@@ -179,6 +103,7 @@ lemma circleIntegrable_posLog_norm_sub_inv (hf : Meromorphic f) (a : E)
     simp [circleAngles, S, Z]
   have hmeas : MeasurableSet (circleAngles S 0 r) := hset ▸
     measurableSet_Icc.inter (hZ.measurableSet.preimage (measurable_circleMap _ _)).compl
+  refine ⟨hmeas.nullMeasurableSet, ?_⟩
   let F (θ : ℝ) := max 0 (-log ‖f (circleMap 0 r θ) - a‖)
   have H : IntegrableOn F (Icc 0 (2 * π)) :=
     (intervalIntegrable_iff_integrableOn_Icc_of_le (by positivity)).mp
@@ -189,6 +114,126 @@ lemma circleIntegrable_posLog_norm_sub_inv (hf : Meromorphic f) (a : E)
     (norm_ne_zero_iff.mpr (sub_ne_zero.mpr θ.property.2)).isUnit)) _
   change Integrable (fun θ : circleAngles S 0 r ↦ F θ.val) _ at hi
   simpa only [posLog_apply, log_inv, F] using hi
+
+open scoped Interval in
+private theorem measurable_domain_proximity_coe (hf : Meromorphic f) (a : E)
+    (ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a) (r : ℝ)
+    (hr : r = 0 → (f 0 : WithTop E) ≠ a) :
+    MeasurableSet {θ : ℝ | f (circleMap 0 r θ) ≠ a} ∧
+      ∀ᵐ θ ∂volume.restrict [[(0 : ℝ), 2 * π]], θ ∈ {θ : ℝ | f (circleMap 0 r θ) ≠ a} := by
+  have hz := finite_sphere_inter_setOf_eq hf ha r
+  let S := {θ : ℝ | f (circleMap 0 r θ) ≠ a}
+  let Z := sphere (0 : ℂ) |r| ∩ {z | f z = a}
+  have hS : S = (circleMap 0 r ⁻¹' Z)ᶜ := by
+    ext θ
+    simp [S, Z]
+  have hs : MeasurableSet S := hS ▸ (hz.measurableSet.preimage (measurable_circleMap _ _)).compl
+  have hfull : ∀ᵐ θ ∂volume.restrict [[(0 : ℝ), 2 * π]], θ ∈ S := by
+    by_cases h : r = 0
+    · subst r
+      exact .of_forall fun θ ↦ by simpa [S] using (WithTop.coe_injective.ne_iff.mp (hr rfl))
+    · have hcod : Zᶜ ∈ codiscreteWithin (sphere (0 : ℂ) |r|) := by
+        rw [mem_codiscreteWithin_iff_forall_mem_nhdsNE]
+        intro z _
+        exact Filter.mem_of_superset ((nhdsNE_le_cofinite z) hz.compl_mem_cofinite)
+          Set.subset_union_left
+      apply ae_restrict_le_codiscreteWithin measurableSet_uIcc
+      rw [hS, ← preimage_compl]
+      exact codiscreteWithin_mono (subset_univ _) (circleMap_preimage_codiscrete h hcod)
+  exact ⟨hs, hfull⟩
+
+open MeasureTheory in
+open scoped Interval in
+/-- The genuine reciprocal-distance integrand has the same angular integral as the
+negative part of the logarithmic distance on every admissible circle. -/
+theorem hasBochnerIntegral_proximity_coe (hf : Meromorphic f) (a : E)
+    (ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a) (r : ℝ)
+    (hr : r = 0 → (f 0 : WithTop E) ≠ a) :
+    HasBochnerIntegral
+      (fun θ : ↥([[(0 : ℝ), 2 * π]] ∩ {θ : ℝ | f (circleMap 0 r θ) ≠ a}) ↦
+        log⁺ (Checked.inv ‖f (circleMap 0 r θ.val) - a‖
+          (norm_ne_zero_iff.mpr (sub_ne_zero.mpr θ.2.2)).isUnit))
+      ((2 * π) • circleAverage (fun z ↦ max 0 (-log ‖f z - a‖)) 0 r
+        (circleIntegrable_neg_log_norm_sub hf a r).circleAverageExists)
+      (volume.comap Subtype.val) := by
+  have hfull := (measurable_domain_proximity_coe hf a ha r hr).2
+  have hi := HasIntervalIntegral.subtypeOn
+    (circleIntegrable_neg_log_norm_sub hf a r).circleAverageExists.hasCircleAverage hfull
+  rw [ite_eq_left two_pi_pos.le] at hi
+  refine hi.congr (.of_forall fun θ ↦ ?_)
+  simp only [posLog_apply, log_inv]
+
+theorem intervalIntegralOnExists_proximity_coe (hf : Meromorphic f) (a : E)
+    (ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a) (r : ℝ)
+    (hr : r = 0 → (f 0 : WithTop E) ≠ a) :
+    IntervalIntegralOnExists (fun θ : {θ : ℝ | f (circleMap 0 r θ) ≠ a} ↦
+      log⁺ (Checked.inv ‖f (circleMap 0 r θ.val) - a‖
+        (norm_ne_zero_iff.mpr (sub_ne_zero.mpr θ.property)).isUnit)) 0 (2 * π) :=
+  .of_measurable (measurable_domain_proximity_coe hf a ha r hr).1
+    (hasBochnerIntegral_proximity_coe hf a ha r hr).bochnerIntegralExists
+
+/-- Nevanlinna proximity on its finite real domain. At a finite target the integral evaluates
+the reciprocal only on the set of angles with nonzero distance to the target. -/
+noncomputable def proximity (f : ℂ → E) (a : WithTop E) (hf : Meromorphic f := by fun_prop_default)
+    (ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a := by value_distribution_frequently_ne)
+    (r : ℝ) (hr : r = 0 → (f 0 : WithTop E) ≠ a := by value_distribution_radius) : ℝ :=
+  match a, ha, hr with
+  | ⊤, _, _ => circleAverage (log⁺ ‖f ·‖) 0 r
+      hf.meromorphicOn.circleIntegrable_posLog_norm.circleAverageExists
+  | (a₀ : E), ha, hr => (2 * π)⁻¹ • intervalIntegral.integralSubtypeOn
+      (fun θ : {θ : ℝ | f (circleMap 0 r θ) ≠ a₀} ↦
+        log⁺ (Checked.inv ‖f (circleMap 0 r θ.val) - a₀‖
+          (norm_ne_zero_iff.mpr (sub_ne_zero.mpr θ.property)).isUnit)) 0 (2 * π)
+      (intervalIntegralOnExists_proximity_coe hf a₀ ha r hr)
+
+/-- Proximity to infinity is the circle average of the positive part of the log norm. -/
+lemma proximity_top {hf : Meromorphic f} :
+    (fun r ↦ proximity f ⊤ hf (frequently_coe_ne_top f) r) =
+      fun r ↦ circleAverage (log⁺ ‖f ·‖) 0 r
+        hf.meromorphicOn.circleIntegrable_posLog_norm.circleAverageExists := rfl
+
+@[simp] lemma proximity_top_apply {hf : Meromorphic f}
+    {ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ ⊤} {r : ℝ} {hr : r = 0 → (f 0 : WithTop E) ≠ ⊤} :
+    proximity f ⊤ hf ha r hr = circleAverage (log⁺ ‖f ·‖) 0 r
+      hf.meromorphicOn.circleIntegrable_posLog_norm.circleAverageExists := rfl
+
+open MeasureTheory in
+open scoped Interval in
+/-- The angular integral for a finite target is the circle average of the negative part
+of the log distance on every admissible radius. -/
+lemma proximity_coe {f : ℂ → E} {a : E} {hf : Meromorphic f}
+    {ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a} {r : ℝ}
+    (hr : r = 0 → (f 0 : WithTop E) ≠ a) :
+    proximity f a hf ha r hr = circleAverage (fun z ↦ max 0 (-log ‖f z - a‖)) 0 r
+      (circleIntegrable_neg_log_norm_sub hf a r).circleAverageExists := by
+  have hfull := (measurable_domain_proximity_coe hf a ha r hr).2
+  have he := intervalIntegral.integral_subtypeOn_eq_integral
+    (fun θ : ℝ ↦ max 0 (-log ‖f (circleMap 0 r θ) - a‖)) hfull
+      (circleAverageExists_iff.mp (circleIntegrable_neg_log_norm_sub hf a r).circleAverageExists)
+  rw [circleAverage_def (circleIntegrable_neg_log_norm_sub hf a r).circleAverageExists]
+  simpa only [proximity, posLog_apply, log_inv] using congrArg ((2 * π)⁻¹ • ·) he
+
+lemma circleIntegrable_neg_log_norm (hf : Meromorphic f) (r : ℝ) :
+    CircleIntegrable (fun z ↦ max 0 (-log ‖f z‖)) 0 r := by
+  simpa only [sub_zero] using circleIntegrable_neg_log_norm_sub hf 0 r
+
+/-- Proximity to zero is the circle average of the negative part of the log norm. -/
+lemma proximity_zero {hf : Meromorphic f} {ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ 0}
+    {r : ℝ} (hr : r = 0 → (f 0 : WithTop E) ≠ 0) :
+    proximity f 0 hf ha r hr = circleAverage (fun z ↦ max 0 (-log ‖f z‖)) 0 r
+      (circleIntegrable_neg_log_norm hf r).circleAverageExists := by
+  simpa only [sub_zero, WithTop.coe_zero] using (proximity_coe (hf := hf) (a := 0) (ha := ha) hr)
+
+/-- At radius zero a finite-target proximity evaluates the genuine reciprocal distance. -/
+@[simp] lemma proximity_coe_eval_zero {hf : Meromorphic f}
+    {ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a₀} (hn : f 0 ≠ a₀) :
+    proximity f a₀ hf ha 0 (fun _ ↦ WithTop.coe_injective.ne_iff.mpr hn) =
+      log⁺ (Checked.inv ‖f 0 - a₀‖ (norm_ne_zero_iff.mpr (sub_ne_zero.mpr hn)).isUnit) := by
+  rw [proximity_coe, circleAverage_zero, posLog_apply, log_inv]
+
+lemma proximity_top_eval_zero {hf : Meromorphic f} :
+    proximity f ⊤ hf (frequently_coe_ne_top f) 0 = log⁺ ‖f 0‖ := by
+  rw [proximity_top_apply, circleAverage_zero]
 
 /-!
 ## Elementary Properties of the Proximity Function
@@ -205,7 +250,7 @@ lemma proximity_congr_codiscreteWithin {f g : ℂ → E} {a : WithTop E} {r : �
     proximity f a hf ha r (fun e ↦ (hr e).elim) = proximity g a hg hga r (fun e ↦ (hr e).elim) := by
   induction a using WithTop.recTopCoe <;>
   · simp only [proximity_top_apply, proximity_coe]
-    apply circleAverage_congr_codiscreteWithin _ hr
+    refine circleAverage_congr_codiscreteWithin ?_ hr _
     filter_upwards [hfg] using by aesop
 
 /--
@@ -240,11 +285,12 @@ theorem proximity_inv {f : ℂ → ℂ} (hf : Meromorphic f)
     proximity f 0 hf ha r (fun h ↦ WithTop.coe_injective.ne_iff.mpr (hr h)) =
       (2 * π)⁻¹ • intervalIntegral.integralSubtypeOn
         (fun θ : {θ : ℝ | f (circleMap 0 r θ) ≠ 0} ↦
-          log⁺ ‖Checked.inv (f (circleMap 0 r θ.val)) θ.property.isUnit‖) 0 (2 * π) := by
-  change (2 * π)⁻¹ • intervalIntegral.integralSubtypeOn
-    (fun θ : {θ : ℝ | f (circleMap 0 r θ) ≠ 0} ↦ log⁺ (Checked.inv ‖f (circleMap 0 r θ.val) - 0‖
-      (norm_ne_zero_iff.mpr (sub_ne_zero.mpr θ.property)).isUnit)) 0 (2 * π) = _
-  simp only [sub_zero, norm_inv]
+          log⁺ ‖Checked.inv (f (circleMap 0 r θ.val)) θ.property.isUnit‖) 0 (2 * π)
+          (by
+            simpa only [sub_zero, norm_inv] using
+              (intervalIntegralOnExists_proximity_coe hf 0 ha r
+                (fun h ↦ WithTop.coe_injective.ne_iff.mpr (hr h)))) := by
+  simp only [proximity, sub_zero, norm_inv]
 
 /-- The difference between proximity to infinity and proximity to zero is the circle
 average of the log norm on their common finite domain. -/
@@ -252,24 +298,25 @@ theorem proximity_sub_proximity_zero_eq_circleAverage {f : ℂ → ℂ} (hf : Me
     (ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop ℂ) ≠ 0) (r : ℝ) (hr : r = 0 → f 0 ≠ 0) :
     proximity f ⊤ hf (frequently_coe_ne_top f) r -
       proximity f 0 hf ha r (fun h ↦ WithTop.coe_injective.ne_iff.mpr (hr h)) =
-        circleAverage (log ‖f ·‖) 0 r := by
-  rw [proximity_zero]
-  change circleAverage (log⁺ ‖f ·‖) 0 r - _ = _
-  rw [← circleAverage_sub]
-  · congr 1
-    funext z
-    change max 0 (log ‖f z‖) - max 0 (-log ‖f z‖) = log ‖f z‖
-    rcases le_total 0 (log ‖f z‖) with h | h
-    · rw [max_eq_right h, max_eq_left (neg_nonpos.mpr h), sub_zero]
-    · rw [max_eq_left h, max_eq_right (neg_nonneg.mpr h), zero_sub, neg_neg]
-  · exact hf.meromorphicOn.circleIntegrable_posLog_norm
-  · simpa only [sub_zero] using circleIntegrable_neg_log_norm_sub hf 0 r
+        circleAverage (log ‖f ·‖) 0 r
+          hf.meromorphicOn.circleIntegrable_log_norm.circleAverageExists := by
+  rw [proximity_zero, proximity_top_apply]
+  have hi := hf.meromorphicOn.circleIntegrable_posLog_norm (c := 0) (R := r)
+  have hj := circleIntegrable_neg_log_norm hf r
+  rw [← circleAverage_sub hi.circleAverageExists hj.circleAverageExists]
+  congr 1
+  funext z
+  change max 0 (log ‖f z‖) - max 0 (-log ‖f z‖) = log ‖f z‖
+  rcases le_total 0 (log ‖f z‖) with h | h
+  · rw [max_eq_right h, max_eq_left (neg_nonpos.mpr h), sub_zero]
+  · rw [max_eq_left h, max_eq_right (neg_nonneg.mpr h), zero_sub, neg_neg]
 
 /-- Negating an admissible radius leaves proximity unchanged. -/
 theorem proximity_even {hf : Meromorphic f} {ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a}
     (r : ℝ) (hr : r = 0 → (f 0 : WithTop E) ≠ a) :
     proximity f a hf ha (-r) (fun h ↦ hr (neg_eq_zero.mp h)) = proximity f a hf ha r hr := by
-  induction a using WithTop.recTopCoe <;> simp [proximity_top_apply, proximity_coe]
+  induction a using WithTop.recTopCoe <;>
+    simp only [proximity_top_apply, proximity_coe] <;> exact circleAverage_neg_radius _
 
 /--
 The proximity function is non-negative.
@@ -278,10 +325,14 @@ theorem proximity_nonneg {a : WithTop E} {hf : Meromorphic f}
     {ha : ∀ z, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop E) ≠ a} (r : ℝ)
     (hr : r = 0 → (f 0 : WithTop E) ≠ a) : 0 ≤ proximity f a hf ha r hr := by
   induction a using WithTop.recTopCoe with
-  | top => rw [proximity_top_apply]; exact circleAverage_nonneg_of_nonneg (fun _ _ ↦ posLog_nonneg)
+  | top =>
+    rw [proximity_top_apply]
+    exact circleAverage_nonneg_of_nonneg (fun _ _ ↦ posLog_nonneg)
+      hf.meromorphicOn.circleIntegrable_posLog_norm
   | coe a =>
     rw [proximity_coe]
     exact circleAverage_nonneg_of_nonneg (fun _ _ ↦ le_max_left _ _)
+      (circleIntegrable_neg_log_norm_sub hf _ _)
 
 omit [NormedSpace ℂ E] in
 @[simp] lemma circleAverage_posLog_norm_const (c : E) (r : ℝ) :
@@ -297,8 +348,10 @@ proximity function at `⊤` is continuous.
 -/
 @[fun_prop] theorem continuous_proximity_top (hc : Continuous f) {hf : Meromorphic f} :
     Continuous (proximity f ⊤ hf) := by
-  rw [proximity_top]
-  fun_prop
+  have h : Continuous (log⁺ ‖f ·‖) := by fun_prop
+  exact (h.circleAverage fun r ↦
+    (hf.meromorphicOn.circleIntegrable_posLog_norm (c := 0) (R := r)).circleAverageExists
+      |>.hasCircleAverage)
 
 /-!
 ## Behaviour under Arithmetic Operations
@@ -312,27 +365,19 @@ theorem proximity_sum_top_le {α : Type*} (s : Finset α) (f : α → ℂ → E)
     (hf : ∀ a ∈ s, Meromorphic (f a)) :
     proximity (∑ a ∈ s, f a) ⊤ (Meromorphic.sum hf) ≤
       ∑ a ∈ s.attach, (proximity (f a) ⊤ (hf a a.2)) + (fun _ ↦ log s.card) := by
-  simp only [proximity_top_apply, Finset.sum_apply]
-  rw [Finset.sum_attach s fun a ↦ circleAverage (log⁺ ‖f a ·‖) 0]
   intro r
   have h₂f : ∀ i ∈ s, CircleIntegrable (log⁺ ‖f i ·‖) 0 r :=
     fun i hi ↦ MeromorphicOn.circleIntegrable_posLog_norm (fun x _ ↦ hf i hi x)
-  simp only [Pi.add_apply, Finset.sum_apply]
-  calc circleAverage (log⁺ ‖∑ c ∈ s, f c ·‖) 0 r
-    _ ≤ circleAverage (∑ c ∈ s, log⁺ ‖f c ·‖ + log s.card) 0 r := by
-      apply circleAverage_mono
-      · apply (Meromorphic.fun_sum hf).meromorphicOn.circleIntegrable_posLog_norm
-      · fun_prop
-      · intro x hx
-        rw [add_comm]
-        apply posLog_norm_sum_le
-    _ = ∑ c ∈ s, circleAverage (log⁺ ‖f c ·‖) 0 r + log s.card := by
-      nth_rw 2 [← circleAverage_const (log s.card) 0 r]
-      rw [← circleAverage_sum h₂f, ← circleAverage_add (CircleIntegrable.sum s h₂f)
-        (circleIntegrable_const (log s.card) 0 r)]
-      congr 1
-      ext x
-      simp
+  have hi := (Meromorphic.sum hf).meromorphicOn.circleIntegrable_posLog_norm (c := 0) (R := r)
+  have hj := (CircleIntegrable.sum s h₂f).add (circleIntegrable_const (log s.card) 0 r)
+  refine (circleAverage_mono hi hj (fun x _ ↦ ?_)).trans_eq ?_
+  · simp only [Pi.add_apply, Finset.sum_apply]
+    rw [add_comm]
+    apply posLog_norm_sum_le
+  · rw [circleAverage_add (CircleIntegrable.sum s h₂f).circleAverageExists
+        (circleIntegrable_const (log s.card) 0 r).circleAverageExists,
+        circleAverage_sum (fun i hi ↦ (h₂f i hi).circleAverageExists), circleAverage_const]
+    simp only [Pi.add_apply, Finset.sum_apply, proximity_top_apply]
 
 /--
 The proximity function of `f + g` at `⊤` is less than or equal to the sum of the proximity functions
@@ -341,9 +386,13 @@ of `f` and `g`, plus `log 2` (where `2` is the number of summands).
 theorem proximity_add_top_le {f₁ f₂ : ℂ → E} (h₁f₁ : Meromorphic f₁) (h₁f₂ : Meromorphic f₂) :
     proximity (f₁ + f₂) ⊤ (h₁f₁.add h₁f₂) ≤
       (proximity f₁ ⊤ h₁f₁) + (proximity f₂ ⊤ h₁f₂) + (fun _ ↦ log 2) := by
-  have h := proximity_sum_top_le Finset.univ ![f₁, f₂] fun i _ ↦ by fin_cases i <;> assumption
-  simp only [proximity_top_apply] at h ⊢
-  rw [Finset.sum_attach Finset.univ fun i ↦ circleAverage (log⁺ ‖![f₁, f₂] i ·‖) 0] at h
+  intro r
+  have h := proximity_sum_top_le Finset.univ ![f₁, f₂] (fun i _ ↦ by fin_cases i <;> assumption) r
+  have hmer : ∀ i : Fin 2, Meromorphic (![f₁, f₂] i) := by
+    intro i; fin_cases i <;> assumption
+  simp only [Pi.add_apply, Finset.sum_apply] at h
+  rw [Finset.sum_attach Finset.univ
+    (fun i ↦ proximity (![f₁, f₂] i) ⊤ (hmer i) (frequently_coe_ne_top _) r)] at h
   simpa using h
 
 /--
@@ -352,24 +401,15 @@ The proximity function `f * g` at `⊤` is less than or equal to the sum of the 
 -/
 theorem proximity_mul_top_le {f₁ f₂ : ℂ → ℂ} (h₁f₁ : Meromorphic f₁) (h₁f₂ : Meromorphic f₂) :
     proximity (f₁ * f₂) ⊤ (h₁f₁.mul h₁f₂) ≤ proximity f₁ ⊤ h₁f₁ + proximity f₂ ⊤ h₁f₂ := by
-  calc proximity (f₁ * f₂) ⊤ (h₁f₁.mul h₁f₂)
-    _ = circleAverage (fun x ↦ log⁺ (‖f₁ x‖ * ‖f₂ x‖)) 0 := by
-      simp
-    _ ≤ circleAverage (fun x ↦ log⁺ ‖f₁ x‖ + log⁺ ‖f₂ x‖) 0 := by
-      intro r
-      apply circleAverage_mono
-      · simp_rw [← norm_mul]
-        exact ((h₁f₁.meromorphicOn (s := sphere (0 : ℂ) |r|)).mul
-          h₁f₂.meromorphicOn).circleIntegrable_posLog_norm
-      · apply (MeromorphicOn.circleIntegrable_posLog_norm h₁f₁.meromorphicOn).add
-          (MeromorphicOn.circleIntegrable_posLog_norm h₁f₂.meromorphicOn)
-      · exact fun _ _ ↦ posLog_mul
-    _ = circleAverage (log⁺ ‖f₁ ·‖) 0 + circleAverage (log⁺ ‖f₂ ·‖) 0 := by
-      ext r
-      apply circleAverage_add
-      · exact MeromorphicOn.circleIntegrable_posLog_norm h₁f₁.meromorphicOn
-      · exact MeromorphicOn.circleIntegrable_posLog_norm h₁f₂.meromorphicOn
-    _ = proximity f₁ ⊤ h₁f₁ + proximity f₂ ⊤ h₁f₂ := by simp
+  intro r
+  have hi := h₁f₁.meromorphicOn.circleIntegrable_posLog_norm (c := 0) (R := r)
+  have hj := h₁f₂.meromorphicOn.circleIntegrable_posLog_norm (c := 0) (R := r)
+  simp only [Pi.add_apply, proximity_top_apply]
+  rw [← circleAverage_add hi.circleAverageExists hj.circleAverageExists]
+  refine circleAverage_mono (h₁f₁.mul h₁f₂).meromorphicOn.circleIntegrable_posLog_norm
+    (hi.add hj) ?_
+  intro x _
+  simpa only [Pi.mul_apply, norm_mul, Pi.add_apply] using (posLog_mul (x := ‖f₁ x‖) (y := ‖f₂ x‖))
 
 /--
 The proximity function `f * g` at `0` is less than or equal to the sum of the proximity functions of
@@ -388,7 +428,7 @@ theorem proximity_mul_zero_le {f₁ f₂ : ℂ → ℂ}
   have hi {f : ℂ → ℂ} (hf : Meromorphic f) :
       CircleIntegrable (fun y ↦ max 0 (-log ‖f y‖)) 0 r := by
     simpa only [sub_zero] using circleIntegrable_neg_log_norm_sub hf 0 r
-  rw [← circleAverage_add (hi h₁f₁) (hi h₁f₂)]
+  rw [← circleAverage_add (hi h₁f₁).circleAverageExists (hi h₁f₂).circleAverageExists]
   apply circleAverage_mono (hi (h₁f₁.mul h₁f₂)) ((hi h₁f₁).add (hi h₁f₂))
   intro y _
   change max 0 (-log ‖f₁ y * f₂ y‖) ≤ max 0 (-log ‖f₁ y‖) + max 0 (-log ‖f₂ y‖)
@@ -401,11 +441,12 @@ theorem proximity_mul_zero_le {f₁ f₂ : ℂ → ℂ}
   simpa only [add_comm] using
     add_le_add (le_max_right 0 (-log ‖f₁ y‖)) (le_max_right 0 (-log ‖f₂ y‖))
 
-@[simp] lemma circleAverage_nat_mul_posLog_norm (f : ℂ → ℂ) (n : ℕ) (r : ℝ) :
-    circleAverage (fun z ↦ (n : ℝ) * log⁺ ‖f z‖) 0 r =
-      (n : ℝ) * circleAverage (log⁺ ‖f ·‖) 0 r := by
-  simpa only [smul_eq_mul] using
-    (circleAverage_fun_smul (a := (n : ℝ)) (f := fun z ↦ log⁺ ‖f z‖) (c := 0) (R := r))
+@[simp] lemma circleAverage_nat_mul_posLog_norm (f : ℂ → ℂ) (n : ℕ) (r : ℝ)
+    (h : CircleAverageExists (log⁺ ‖f ·‖) 0 r) :
+    circleAverage (fun z ↦ (n : ℝ) * log⁺ ‖f z‖) 0 r
+      (h.choose_spec.smul (n : ℝ)).circleAverageExists =
+      (n : ℝ) * circleAverage (log⁺ ‖f ·‖) 0 r :=
+  circleAverage_fun_smul (a := (n : ℝ)) h
 
 /--
 For natural numbers `n`, the proximity function of `f ^ n` at `⊤` equals `n` times the proximity
@@ -415,7 +456,9 @@ theorem proximity_pow_top {f : ℂ → ℂ} {n : ℕ} (hf : Meromorphic f)
     {hf' : Meromorphic (f ^ n)} :
     proximity (f ^ n) ⊤ hf' = n • (proximity f ⊤ hf) := by
   ext x
-  simp [nsmul_eq_mul]
+  have hi := (hf.meromorphicOn.circleIntegrable_posLog_norm (c := 0) (R := x)).circleAverageExists
+  simpa only [proximity_top_apply, Pi.smul_apply, Pi.pow_apply, norm_pow, posLog_pow,
+    nsmul_eq_mul] using circleAverage_nat_mul_posLog_norm f n x hi
 
 /--
 For natural numbers `n`, the proximity function of `f ^ n` at `0` equals `n` times the proximity
@@ -428,7 +471,8 @@ theorem proximity_pow_zero {f : ℂ → ℂ} {n : ℕ} (hf : Meromorphic f)
         (fun e ↦ WithTop.coe_injective.ne_iff.mpr (pow_ne_zero _ (hr e))) =
       n * proximity f 0 hf ha r (fun e ↦ WithTop.coe_injective.ne_iff.mpr (hr e)) := by
   simp only [proximity_zero, Pi.pow_apply, norm_pow, log_pow, ← mul_neg]
-  rw [← smul_eq_mul, ← circleAverage_fun_smul]
+  rw [← smul_eq_mul,
+    ← circleAverage_fun_smul (circleIntegrable_neg_log_norm hf r).circleAverageExists]
   congr 1
   funext y
   simpa only [mul_zero, smul_eq_mul] using

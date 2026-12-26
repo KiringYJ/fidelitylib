@@ -69,11 +69,19 @@ noncomputable def measureT : Measure ℝ :=
   ((volume.comap (Subtype.val : Ioo (-1 : ℝ) 1 → ℝ)).withDensity
     (fun x ↦ (weightT x : ℝ≥0∞))).map Subtype.val measurable_subtype_coe.aemeasurable
 
-theorem integral_measureT (f : ℝ → ℝ) :
-    ∫ x, f x ∂measureT = ∫ x : Ioo (-1 : ℝ) 1, f x * (weightT x : ℝ) ∂volume.comap Subtype.val := by
-  rw [measureT, (MeasurableEmbedding.subtype_coe measurableSet_Ioo).integral_map,
-    integral_withDensity_eq_integral_smul measurable_weightT]
+theorem hasBochnerIntegral_measureT_iff {f : ℝ → ℝ} {v : ℝ} :
+    HasBochnerIntegral f v measureT ↔
+      HasBochnerIntegral (fun x : Ioo (-1 : ℝ) 1 ↦ f x * (weightT x : ℝ)) v
+        (volume.comap Subtype.val) := by
+  rw [measureT, (MeasurableEmbedding.subtype_coe measurableSet_Ioo).hasBochnerIntegral_map_iff,
+    hasBochnerIntegral_withDensity_iff measurable_weightT.aemeasurable]
   simp [NNReal.smul_def, mul_comm]
+
+theorem integral_measureT (f : ℝ → ℝ) (hf : BochnerIntegralExists f measureT) :
+    (∫ x, f x ∂measureT) = integral (volume.comap Subtype.val)
+      (fun x : Ioo (-1 : ℝ) 1 ↦ f x * (weightT x : ℝ))
+      (hasBochnerIntegral_measureT_iff.mp hf.choose_spec).bochnerIntegralExists :=
+  (hasBochnerIntegral_measureT_iff.mp (hasBochnerIntegral_integral hf)).integral_eq.symm
 
 private theorem intervalIntegrable_deriv_arcsin :
     IntervalIntegrable (fun x ↦ deriv arcsin x) volume (-1) 1 := by
@@ -90,6 +98,7 @@ theorem intervalIntegrable_sqrt_one_sub_sq_inv :
   apply (integrableOn_iff_comap_subtypeVal (f := fun x ↦ deriv arcsin x id) measurableSet_Ioo).mp
   exact (intervalIntegrable_deriv_arcsin.1).mono_set Ioo_subset_Ioc_self
 
+@[fun_prop]
 theorem integrable_measureT {f : ℝ → ℝ} (hf : ContinuousOn f (Icc (-1) 1)) :
     Integrable f measureT := by
   rw [measureT, (MeasurableEmbedding.subtype_coe measurableSet_Ioo).integrable_map_iff,
@@ -101,83 +110,108 @@ theorem integrable_measureT {f : ℝ → ℝ} (hf : ContinuousOn f (Icc (-1) 1))
     simpa [uIcc_of_le (by norm_num : (-1 : ℝ) ≤ 1)] using hf
   exact (intervalIntegrable_deriv_arcsin.continuousOn_mul hfc).1.mono_set Ioo_subset_Ioc_self
 
-theorem integral_measureT_eq_integral_cos {f : ℝ → ℝ} :
-    ∫ x, f x ∂measureT = ∫ θ in 0..π, f (cos θ) := calc
-  ∫ x, f x ∂measureT = ∫ x in -1..1, f x * deriv arcsin x := by
-    rw [integral_measureT, integral_of_le (by norm_num), integral_Ioc_eq_integral_Ioo]
-    simp_rw [coe_weightT]
-    exact integral_subtype_comap measurableSet_Ioo (fun x ↦ f x * deriv arcsin x)
-  _ = ∫ x in 1..-1, f x * -(deriv arcsin x) := by
-    rw [integral_symm, ← intervalIntegral.integral_neg]
-    simp
-  _ = ∫ θ in (arccos 1)..(arccos (-1)), f (cos θ) := by
-    rw [← integral_comp_mul_deriv_of_deriv_nonpos (f' := fun x ↦ -(deriv arcsin x))]
-    · exact integral_congr <| fun x hx ↦ by
-        simp [Function.comp_apply, cos_arccos (x := x) (by aesop) (by aesop)]
-    · fun_prop
-    · intro x hx
-      have hi : x ∈ Ioo (-1 : ℝ) 1 := by simpa using hx
-      simpa only [deriv_arcsin] using hasDerivAt_arccos hi.1.ne' hi.2.ne
-    · intro x hx
-      have hi : x ∈ Ioo (-1 : ℝ) 1 := by simpa using hx
-      rw [← coe_weightT ⟨x, hi⟩]
-      exact neg_nonpos.mpr (weightT ⟨x, hi⟩).property
-  _ = ∫ θ in 0..π, f (cos θ) := by simp
+/-- The Chebyshev measure is the image of the angular measure. This equivalence transports
+both the existence and the value of the integral, even for discontinuous integrands. -/
+theorem hasBochnerIntegral_measureT_iff_intervalIntegral_cos {f : ℝ → ℝ} {v : ℝ} :
+    HasBochnerIntegral f v measureT ↔
+      HasIntervalIntegral (fun θ ↦ f (cos θ)) v volume 0 π := by
+  let g (θ : ℝ) := f (cos θ)
+  have hd : ∀ x ∈ Ioo (min 1 (-1 : ℝ)) (max 1 (-1 : ℝ)),
+      HasDerivAt arccos (-(deriv arcsin x)) x := by
+    intro x hx
+    have hi : x ∈ Ioo (-1 : ℝ) 1 := by simpa using hx
+    simpa only [deriv_arcsin] using hasDerivAt_arccos hi.1.ne' hi.2.ne
+  have hn : ∀ x ∈ Ioo (min 1 (-1 : ℝ)) (max 1 (-1 : ℝ)), -(deriv arcsin x) ≤ 0 := by
+    intro x hx
+    have hi : x ∈ Ioo (-1 : ℝ) 1 := by simpa using hx
+    rw [← coe_weightT ⟨x, hi⟩]
+    exact neg_nonpos.mpr (weightT ⟨x, hi⟩).property
+  let p (x : ℝ) := (g ∘ arccos) x * -(deriv arcsin x)
+  have he : HasBochnerIntegral f v measureT ↔ HasIntervalIntegral p v volume 1 (-1) := by
+    rw [hasBochnerIntegral_measureT_iff, hasIntervalIntegral_iff_of_ge (by norm_num),
+      ← Measure.restrict_congr_set Ioo_ae_eq_Ioc,
+      ← hasBochnerIntegral_subtype_comap_iff measurableSet_Ioo]
+    have hfun : (fun x : Ioo (-1 : ℝ) 1 ↦ p x.val) =
+        -(fun x : Ioo (-1 : ℝ) 1 ↦ f x * (weightT x : ℝ)) := by
+      funext x
+      simp only [p, g, Function.comp_apply, Pi.neg_apply, coe_weightT,
+        cos_arccos x.2.1.le x.2.2.le, mul_neg]
+    rw [hfun]
+    exact ⟨fun h ↦ h.neg, fun h ↦ by simpa using h.neg⟩
+  have hsub : ∀ {y : ℝ}, HasIntervalIntegral g y volume 0 π →
+      HasIntervalIntegral p y volume 1 (-1) := by
+    intro y hy
+    exact hasIntervalIntegral_comp_mul_deriv_of_deriv_nonpos (g := g)
+      continuous_arccos.continuousOn hd hn (by simpa using hy)
+  rw [he]
+  refine ⟨fun hv ↦ ?_, hsub⟩
+  have hi : IntervalIntegrable g volume 0 π := by
+    simpa using (integrable_comp_mul_deriv_iff_of_deriv_nonpos (g := g)
+      continuous_arccos.continuousOn hd hn).mp hv.intervalIntegrable
+  rw [hv.unique (hsub hi.hasIntervalIntegral)]
+  exact hi.hasIntervalIntegral
 
-@[deprecated (since := "2026-03-19")]
-alias integral_measureT_eq_integral_cos_of_continuous := integral_measureT_eq_integral_cos
+theorem integral_measureT_eq_integral_cos {f : ℝ → ℝ} (hf : BochnerIntegralExists f measureT) :
+    (∫ x, f x ∂measureT) = intervalIntegral (fun θ ↦ f (cos θ)) 0 π volume
+      (hasBochnerIntegral_measureT_iff_intervalIntegral_cos.mp hf.choose_spec
+        ).intervalIntegralExists :=
+  (hasBochnerIntegral_measureT_iff_intervalIntegral_cos.mp
+    (hasBochnerIntegral_integral hf)).intervalIntegral_eq.symm
 
 theorem integral_eval_T_real_measureT_zero :
     ∫ x, (T ℝ 0).eval x ∂measureT = π := by
-  rw [integral_measureT_eq_integral_cos]; simp
+  apply HasBochnerIntegral.integral_eq
+  rw [hasBochnerIntegral_measureT_iff_intervalIntegral_cos]
+  simpa using hasIntervalIntegral_intervalIntegral
+    (hasIntervalIntegral_const (μ := volume) (a := 0) (b := π) (1 : ℝ)).intervalIntegralExists
 
 theorem integral_eval_T_real_measureT_of_ne_zero {n : ℤ} (hn : n ≠ 0) :
     ∫ x, (T ℝ n).eval x ∂measureT = 0 := by
   have hn' : (n : ℝ) ≠ 0 := Int.cast_ne_zero.mpr hn
-  suffices ∫ θ in 0..n * π, cos θ = 0 by
-    rw [integral_measureT_eq_integral_cos]
-    simp_rw [T_real_cos]
-    rw [integral_comp_mul_left _ (hc := hn'), mul_zero, this, smul_zero]
-  trans ∫ θ in 0..n * π, (deriv sin) θ
-  · refine integral_congr <| fun x hx => (congrFun deriv_sin x).symm
-  by_cases! 0 ≤ n
-  case pos => rw [integral_deriv_of_contDiffOn_Icc contDiff_sin.contDiffOn (by positivity)]; simp
-  case neg hn =>
-    rw [integral_symm, integral_deriv_of_contDiffOn_Icc contDiff_sin.contDiffOn]
-    · simp
-    exact mul_nonpos_of_nonpos_of_nonneg (Int.cast_nonpos.mpr <| le_of_lt hn) pi_nonneg
+  apply HasBochnerIntegral.integral_eq
+  rw [hasBochnerIntegral_measureT_iff_intervalIntegral_cos]
+  simp_rw [T_real_cos]
+  have h : HasIntervalIntegral cos 0 volume (n * 0) (n * π) := by
+    simpa using hasIntervalIntegral_of_hasDerivAt
+      (fun x _ ↦ hasDerivAt_sin x) (continuous_cos.intervalIntegrable (n * 0) (n * π))
+  simpa only [smul_zero] using h.comp_mul_left hn'
 
 theorem integral_eval_T_real_mul_eval_T_real_measureT (n m : ℤ) :
-    ∫ x, (T ℝ n).eval x * (T ℝ m).eval x ∂measureT =
+    MeasureTheory.integral measureT (fun x ↦ (T ℝ n).eval x * (T ℝ m).eval x)
+      (integrable_measureT (by fun_prop)).bochnerIntegralExists =
     ((∫ x, (T ℝ (n + m)).eval x ∂measureT) +
      (∫ x, (T ℝ (n - m)).eval x ∂measureT)) / 2 := by
-  suffices ∫ x, (2 * T ℝ n * T ℝ m).eval x ∂measureT =
-      (∫ x, (T ℝ (n + m)).eval x ∂measureT) +
-      (∫ x, (T ℝ (n - m)).eval x ∂measureT) by
-    simp_rw [eval_mul, eval_ofNat, mul_assoc] at this
-    rw [MeasureTheory.integral_const_mul] at this
-    rw [eq_div_iff, mul_comm]
-    exact this
-  simp_rw [T_mul_T, eval_add]
-  rw [MeasureTheory.integral_add
-    (integrable_measureT (by fun_prop)) (integrable_measureT (by fun_prop))]
+  have ha := hasBochnerIntegral_integral ((integrable_measureT (f := fun x ↦
+    (T ℝ (n + m)).eval x) (by fun_prop)).bochnerIntegralExists)
+  have hb := hasBochnerIntegral_integral ((integrable_measureT (f := fun x ↦
+    (T ℝ (n - m)).eval x) (by fun_prop)).bochnerIntegralExists)
+  apply HasBochnerIntegral.integral_eq
+  rw [div_eq_inv_mul₀, ← smul_eq_mul]
+  refine ((ha.add hb).smul ((2 : ℝ)⁻¹)).congr (.of_forall fun x ↦ ?_)
+  have h := congrArg (fun p : ℝ[X] ↦ p.eval x) (T_mul_T ℝ n m)
+  simp only [eval_add, eval_mul, eval_ofNat] at h
+  simp only [Pi.smul_apply, Pi.add_apply, smul_eq_mul]
+  rw [← h]
+  ring
 
 theorem integral_eval_T_real_mul_eval_T_real_measureT_of_ne {n m : ℕ} (h : n ≠ m) :
-    ∫ x, (T ℝ n).eval x * (T ℝ m).eval x ∂measureT = 0 := by
+    MeasureTheory.integral measureT (fun x ↦ (T ℝ n).eval x * (T ℝ m).eval x)
+      (integrable_measureT (by fun_prop)).bochnerIntegralExists = 0 := by
   rw [integral_eval_T_real_mul_eval_T_real_measureT,
     integral_eval_T_real_measureT_of_ne_zero (by grind),
     integral_eval_T_real_measureT_of_ne_zero (by grind)]
   simp
 
 theorem integral_eval_T_real_mul_self_measureT_zero :
-    ∫ x, (T ℝ 0).eval x * (T ℝ 0).eval x ∂measureT = π := by
-  simp_rw [← eval_mul, show (T ℝ 0) * (T ℝ 0) = T ℝ 0 by simp]
-  exact integral_eval_T_real_measureT_zero
+    MeasureTheory.integral measureT (fun x ↦ (T ℝ 0).eval x * (T ℝ 0).eval x)
+      (integrable_measureT (by fun_prop)).bochnerIntegralExists = π := by
+  simpa only [T_zero, eval_one, mul_one] using integral_eval_T_real_measureT_zero
 
 theorem integral_T_real_mul_self_measureT_of_ne_zero {n : ℕ} (hn : n ≠ 0) :
-    ∫ x, (T ℝ n).eval x * (T ℝ n).eval x ∂measureT = π / 2 := by
+    MeasureTheory.integral measureT (fun x ↦ (T ℝ n).eval x * (T ℝ n).eval x)
+      (integrable_measureT (by fun_prop)).bochnerIntegralExists = π / 2 := by
   rw [integral_eval_T_real_mul_eval_T_real_measureT,
-    integral_eval_T_real_measureT_of_ne_zero (by grind), sub_self,
-    integral_eval_T_real_measureT_zero, zero_add]
+    integral_eval_T_real_measureT_of_ne_zero (by grind), zero_add]
+  simp only [sub_self, integral_eval_T_real_measureT_zero]
 
 end Polynomial.Chebyshev

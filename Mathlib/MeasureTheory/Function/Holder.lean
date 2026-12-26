@@ -147,9 +147,12 @@ def lpPairing (B : E →L[𝕜] F →L[𝕜] G) : Lp E p μ →L[𝕜] Lp F q μ
   (L1.integralCLM' 𝕜 |>.postcomp <| Lp F q μ) ∘L (B.holderL μ p q 1)
 
 lemma lpPairing_eq_integral (f : Lp E p μ) (g : Lp F q μ) :
-    B.lpPairing μ p q f g = ∫ x, B (f x) (g x) ∂μ := by
-  simpa [lpPairing, ← L1.integral_eq', L1.integral_eq_integral] using
-    integral_congr_ae <| B.coeFn_holder _ _
+    B.lpPairing μ p q f g = integral μ (fun x ↦ B (f x) (g x))
+      ((L1.integrable_coeFn (B.holder 1 f g)).congr
+        (B.coeFn_holder f g)).bochnerIntegralExists := by
+  rw [← integral_congr_ae (B.coeFn_holder f g) (L1.integrable_coeFn _).bochnerIntegralExists,
+    ← L1.integral_eq_integral, L1.integral_eq' 𝕜]
+  rfl
 
 end ContinuousLinearMap
 

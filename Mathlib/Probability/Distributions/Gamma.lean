@@ -117,27 +117,27 @@ lemma gammaPDFReal_nonneg {a r : ℝ} (ha : 0 < a) (hr : 0 < r) (x : ℝ) :
 
 open Measure
 
-/-- The pdf of the gamma distribution integrates to 1 -/
+/-- The normalized gamma density has integral one. -/
+lemma hasBochnerIntegral_gammaPDFReal {a r : ℝ} (ha : 0 < a) (hr : 0 < r) :
+    HasBochnerIntegral (gammaPDFReal a r ha hr) 1 volume := by
+  have h := ((hasBochnerIntegral_rpow_mul_exp_neg_mul_Ioi ha hr).congr_set
+    Ioi_ae_eq_Ici).smul (r ^ a / Gamma a)
+  have he : r ^ a / Gamma a * ((1 / r) ^ a * Gamma a) = 1 := by
+    rw [div_mul_eq_mul_div₀, ← mul_assoc, mul_div_assoc₀, div_self, mul_one,
+      div_rpow zero_le_one hr.le, one_rpow, mul_one_div₀, div_self]
+  simp only [smul_eq_mul, he] at h
+  refine (h.indicator measurableSet_Ici).congr (.of_forall fun x ↦ ?_)
+  by_cases hx : 0 ≤ x <;> simp [hx, gammaPDFReal, mul_assoc]
+
+/-- The pdf of the gamma distribution integrates to 1. -/
 @[simp]
 lemma lintegral_gammaPDF_eq_one {a r : ℝ} (ha : 0 < a) (hr : 0 < r) :
     ∫⁻ x, gammaPDF a r ha hr x = 1 := by
-  have leftSide : ∫⁻ x in Iio 0, gammaPDF a r ha hr x = 0 := by
-    rw [setLIntegral_congr_fun measurableSet_Iio
-      (fun x (hx : x < 0) ↦ gammaPDF_of_neg ha hr hx), lintegral_zero]
-  have rightSide : ∫⁻ x in Ici 0, gammaPDF a r ha hr x =
-      ∫⁻ x in Ici 0, ENNReal.ofReal (r ^ a / Gamma a * x ^ (a - 1) * exp (-(r * x))) :=
-    setLIntegral_congr_fun measurableSet_Ici (fun _ ↦ gammaPDF_of_nonneg ha hr)
-  rw [← ENNReal.toReal_eq_one_iff, ← lintegral_add_compl _ measurableSet_Ici, compl_Ici,
-    leftSide, rightSide, add_zero, ← integral_eq_lintegral_of_nonneg_ae]
-  · simp_rw [integral_Ici_eq_integral_Ioi, mul_assoc]
-    rw [integral_const_mul, integral_rpow_mul_exp_neg_mul_Ioi ha hr, div_mul_eq_mul_div₀,
-      ← mul_assoc, mul_div_assoc₀, div_self, mul_one,
-      div_rpow zero_le_one hr.le, one_rpow, mul_one_div₀, div_self]
-  · rw [EventuallyLE, ae_restrict_iff' measurableSet_Ici]
-    exact ae_of_all _ (fun x (hx : 0 ≤ x) ↦ by positivity)
-  · apply (measurable_gammaPDFReal ha hr).aestronglyMeasurable.congr
-    refine (ae_restrict_iff' measurableSet_Ici).mpr <| ae_of_all _ fun x (hx : 0 ≤ x) ↦ ?_
-    simp_rw [gammaPDFReal, eq_true_intro hx, ite_true]
+  have h := hasBochnerIntegral_gammaPDFReal ha hr
+  unfold gammaPDF
+  rw [← ofReal_integral_eq_lintegral_ofReal h.integrable
+      (.of_forall fun x ↦ gammaPDFReal_nonneg ha hr x),
+    h.integral_eq, ENNReal.ofReal_one]
 
 end GammaPDF
 
@@ -155,11 +155,11 @@ instance isProbabilityMeasure_gammaMeasure {a r : ℝ} (ha : 0 < a) (hr : 0 < r)
 section GammaCDF
 
 lemma cdf_gammaMeasure_eq_integral {a r : ℝ} (ha : 0 < a) (hr : 0 < r) (x : ℝ) :
-    cdf (gammaMeasure a r ha hr) x = ∫ x in Iic x, gammaPDFReal a r ha hr x := by
+    cdf (gammaMeasure a r ha hr) x = integral (volume.restrict (Iic x)) (gammaPDFReal a r ha hr)
+      (hasBochnerIntegral_gammaPDFReal ha hr).integrable.restrict.bochnerIntegralExists := by
   rw [cdf_eq_real, gammaMeasure, measureReal_def, withDensity_apply _ measurableSet_Iic]
-  refine (integral_eq_lintegral_of_nonneg_ae ?_ ?_).symm
-  · exact ae_of_all _ fun b ↦ by simp [gammaPDFReal_nonneg ha hr]
-  · fun_prop
+  exact (integral_eq_lintegral_of_nonneg_ae (.of_forall fun y ↦ gammaPDFReal_nonneg ha hr y)
+    (hasBochnerIntegral_gammaPDFReal ha hr).integrable.restrict).symm
 
 lemma cdf_gammaMeasure_eq_lintegral {a r : ℝ} (ha : 0 < a) (hr : 0 < r) (x : ℝ) :
     cdf (gammaMeasure a r ha hr) x = ENNReal.toReal (∫⁻ x in Iic x, gammaPDF a r ha hr x) := by

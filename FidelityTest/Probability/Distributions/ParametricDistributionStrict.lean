@@ -225,7 +225,9 @@ example {a r : ℝ} (ha : 0 < a) (hr : 0 < r) : IsProbabilityMeasure (gammaMeasu
 
 -- The cdf and its probability statements need no local instance.
 example {a r : ℝ} (ha : 0 < a) (hr : 0 < r) (x : ℝ) :
-    cdf (gammaMeasure a r ha hr) x = ∫ y in Iic x, gammaPDFReal a r ha hr y :=
+    cdf (gammaMeasure a r ha hr) x =
+      integral (volume.restrict (Iic x)) (gammaPDFReal a r ha hr)
+        (hasBochnerIntegral_gammaPDFReal ha hr).integrable.restrict.bochnerIntegralExists :=
   cdf_gammaMeasure_eq_integral ha hr x
 
 example {t r : ℝ} (ht : 0 < t) (hr : 0 < r) (x : ℝ) : cdf (paretoMeasure t r ht hr) x ≤ 1 :=
@@ -263,6 +265,18 @@ example {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) :
   fun_prop
 
 -- The total mass of a density is an unconditional simp lemma.
+example {a r : ℝ} (ha : 0 < a) (hr : 0 < r) :
+    HasBochnerIntegral (gammaPDFReal a r ha hr) 1 volume :=
+  hasBochnerIntegral_gammaPDFReal ha hr
+
+example {t r : ℝ} (ht : 0 < t) (hr : 0 < r) :
+    HasBochnerIntegral (paretoPDFReal t r ht hr) 1 volume :=
+  hasBochnerIntegral_paretoPDFReal ht hr
+
+example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) :
+    HasBochnerIntegral (betaPDFReal a b ha hb) 1 volume :=
+  hasBochnerIntegral_betaPDFReal ha hb
+
 example {a r : ℝ} (ha : 0 < a) (hr : 0 < r) : ∫⁻ x, gammaPDF a r ha hr x = 1 := by
   simp
 
@@ -290,7 +304,9 @@ example {p : unitInterval} (hp hp' : p ≠ 0) : geometricMeasure p hp = geometri
 
 -- A lemma stated with some proofs rewrites a goal that carries others.
 example {a r : ℝ} (ha ha' : 0 < a) (hr hr' : 0 < r) (x : ℝ) :
-    cdf (gammaMeasure a r ha' hr') x = ∫ y in Iic x, gammaPDFReal a r ha hr y := by
+    cdf (gammaMeasure a r ha' hr') x =
+      integral (volume.restrict (Iic x)) (gammaPDFReal a r ha hr)
+        (hasBochnerIntegral_gammaPDFReal ha hr).integrable.restrict.bochnerIntegralExists := by
   rw [cdf_gammaMeasure_eq_integral ha hr]
 
 example {p : unitInterval} (hp hp' : p ≠ 0) (n : ℕ) :

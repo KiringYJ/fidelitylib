@@ -5,6 +5,8 @@ Authors: Kexing Ying
 -/
 module
 
+public import Mathlib.MeasureTheory.Integral.Bochner.ChangeMeasure
+public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 public import Mathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 public import Mathlib.MeasureTheory.Measure.Haar.OfBasis
 public import Mathlib.Probability.Independence.Basic
@@ -12,37 +14,24 @@ public import Mathlib.Probability.Independence.Basic
 /-!
 # Probability density function
 
-This file defines the probability density function of random variables, by which we mean
-measurable functions taking values in a Borel space. The probability density function is defined
-as the Radon–Nikodym derivative of the law of `X`. In particular, a measurable function `f`
-is said to the probability density function of a random variable `X` if for all measurable
-sets `S`, `ℙ(X ∈ S) = ∫ x in S, f x dx`. Probability density functions are one way of describing
-the distribution of a random variable, and are useful for calculating probabilities and
-finding moments (although the latter is better achieved with moment-generating functions).
-
-This file also defines the continuous uniform distribution and proves some properties about
-random variables with this distribution.
+The density of a random variable `X` is the Radon–Nikodym derivative of its law with
+respect to the reference measure `μ`. Densities determine probabilities by integration
+over measurable sets and give formulas for expectations whenever the relevant
+integrals exist. `Mathlib.Probability.Distributions.Uniform` treats uniform laws.
 
 ## Main definitions
 
-* `MeasureTheory.HasPDF` : A random variable `X : Ω → E` is said to `HasPDF` with
-  respect to the measure `ℙ` on `Ω` and `μ` on `E` if the push-forward measure of `ℙ` along `X`
-  is absolutely continuous with respect to `μ` and they `HaveLebesgueDecomposition`.
-* `MeasureTheory.pdf` : If `X` is a random variable that `HasPDF X ℙ μ`, then `pdf X`
-  is the Radon–Nikodym derivative of the push-forward measure of `ℙ` along `X` with respect to `μ`.
-* `MeasureTheory.pdf.IsUniform` : A random variable `X` is said to follow the uniform
-  distribution if it has a constant probability density function with a compact, non-null support.
+* `MeasureTheory.HasPDF X ℙ μ` requires an almost everywhere measurable random variable
+  whose law is absolutely continuous with respect to `μ` and has a Lebesgue decomposition.
+* `MeasureTheory.pdf X ℙ μ` is the Radon–Nikodym derivative of the law with respect to `μ`.
 
 ## Main results
 
-* `MeasureTheory.pdf.integral_pdf_smul` : Law of the unconscious statistician,
-  i.e. if a random variable `X : Ω → E` has pdf `f`, then `𝔼(g(X)) = ∫ x, f x • g x dx` for
-  all measurable `g : E → F`.
-* `MeasureTheory.pdf.integral_mul_eq_integral` : A real-valued random variable `X` with
-  pdf `f` has expectation `∫ x, x * f x dx`.
-* `MeasureTheory.pdf.IsUniform.integral_eq` : If `X` follows the uniform distribution with
-  its pdf having support `s`, then `X` has expectation `(λ s)⁻¹ * ∫ x in s, x dx` where `λ`
-  is the Lebesgue measure.
+* `MeasureTheory.pdf.hasBochnerIntegral_pdf_smul_iff` identifies, for each target vector,
+  the integral of a function of `X` with its integral weighted by the probability density.
+* `MeasureTheory.pdf.integral_pdf_smul` evaluates the two integrals given existence of one.
+* `MeasureTheory.pdf.integral_mul_eq_integral` identifies the expectation of an integrable
+  real random variable with the first moment of its density.
 -/
 
 @[expose] public section
@@ -231,16 +220,24 @@ theorem integrable_pdf_smul_iff [IsFiniteMeasure ℙ] {X : Ω → E} [HasPDF X �
     map_eq_withDensity_pdf X ℙ μ, pdf, integrable_rnDeriv_smul_iff HasPDF.absolutelyContinuous]
   rw [withDensity_rnDeriv_eq _ _ HasPDF.absolutelyContinuous]
 
-/-- **The Law of the Unconscious Statistician**: Given a random variable `X` and a measurable
-function `f`, `f ∘ X` is a random variable with expectation `∫ x, pdf X x • f x ∂μ`
-where `μ` is a measure on the codomain of `X`. -/
+/-- **The law of the unconscious statistician**. A function of `X` and its density-weighted
+integrand have the same target-valued integrals, including in incomplete spaces. -/
+theorem hasBochnerIntegral_pdf_smul_iff [IsFiniteMeasure ℙ] {X : Ω → E} [HasPDF X ℙ μ]
+    {f : E → F} (hf : AEStronglyMeasurable f μ) {v : F} :
+    HasBochnerIntegral (fun x ↦ (pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) x).toReal • f x) v μ ↔
+      HasBochnerIntegral (f ∘ X) v ℙ := by
+  rw [← hasBochnerIntegral_withDensity_toReal_iff
+      (measurable_pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ)).aemeasurable
+      (ae_lt_top (HasPDF.aemeasurable X ℙ μ)), ← map_eq_withDensity_pdf X ℙ μ]
+  exact hasBochnerIntegral_map_iff (HasPDF.aemeasurable X ℙ μ)
+    (hf.mono_ac HasPDF.absolutelyContinuous)
+
 theorem integral_pdf_smul [IsFiniteMeasure ℙ] {X : Ω → E} [HasPDF X ℙ μ] {f : E → F}
-    (hf : AEStronglyMeasurable f μ) :
-    ∫ x, (pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) x).toReal • f x ∂μ =
-      ∫ x, f (X x) ∂ℙ := by
-  rw [← integral_map (HasPDF.aemeasurable X ℙ μ) (hf.mono_ac HasPDF.absolutelyContinuous),
-    map_eq_withDensity_pdf X ℙ μ, pdf, integral_rnDeriv_smul HasPDF.absolutelyContinuous,
-    withDensity_rnDeriv_eq _ _ HasPDF.absolutelyContinuous]
+    (hf : AEStronglyMeasurable f μ) (hi : BochnerIntegralExists (f ∘ X) ℙ) :
+    integral μ (fun x ↦ (pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) x).toReal • f x)
+        ((hasBochnerIntegral_pdf_smul_iff hf).mpr hi.choose_spec).bochnerIntegralExists =
+      integral ℙ (f ∘ X) hi :=
+  ((hasBochnerIntegral_pdf_smul_iff hf).mpr (hasBochnerIntegral_integral hi)).integral_eq
 
 end IntegralPDFMul
 
@@ -289,15 +286,20 @@ nonrec theorem _root_.Real.hasPDF_iff_of_aemeasurable [SFinite ℙ] (hX : AEMeas
 
 variable [IsFiniteMeasure ℙ]
 
-/-- If `X` is a real-valued random variable that has pdf `f`, then the expectation of `X` equals
-`∫ x, x * f x ∂λ` where `λ` is the Lebesgue measure. -/
-theorem integral_mul_eq_integral [HasPDF X ℙ] :
-    ∫ x, x * (pdf X ℙ volume (HasPDF.aemeasurable X ℙ volume) x).toReal = ∫ x, X x ∂ℙ :=
-  calc
-    _ = ∫ x, (pdf X ℙ volume (HasPDF.aemeasurable X ℙ volume) x).toReal * x := by
-      congr with x
-      exact mul_comm _ _
-    _ = _ := integral_pdf_smul measurable_id.aestronglyMeasurable
+theorem hasBochnerIntegral_mul_pdf_iff [HasPDF X ℙ] {v : ℝ} :
+    HasBochnerIntegral (fun x ↦ x * (pdf X ℙ volume (HasPDF.aemeasurable X ℙ volume) x).toReal)
+      v volume ↔ HasBochnerIntegral X v ℙ := by
+  simpa only [id, smul_eq_mul, Function.comp_def, mul_comm] using
+    (hasBochnerIntegral_pdf_smul_iff (X := X) (μ := volume) (v := v)
+      measurable_id.aestronglyMeasurable)
+
+/-- An integrable real random variable has expectation given by the first moment of its PDF. -/
+theorem integral_mul_eq_integral [HasPDF X ℙ] (hX : Integrable X ℙ) :
+    integral volume (fun x ↦ x * (pdf X ℙ volume (HasPDF.aemeasurable X ℙ volume) x).toReal)
+        (hasBochnerIntegral_mul_pdf_iff.mpr hX.hasBochnerIntegral).bochnerIntegralExists =
+      integral ℙ X hX.bochnerIntegralExists :=
+  (hasBochnerIntegral_mul_pdf_iff.mpr
+    (hasBochnerIntegral_integral hX.bochnerIntegralExists)).integral_eq
 
 theorem hasFiniteIntegral_mul {f : ℝ → ℝ} {g : ℝ → ℝ≥0∞} (hX : AEMeasurable X ℙ)
     (hg : pdf X ℙ volume hX =ᵐ[volume] g)

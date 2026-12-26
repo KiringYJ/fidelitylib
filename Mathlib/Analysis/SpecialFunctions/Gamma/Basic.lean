@@ -97,34 +97,57 @@ theorem GammaIntegral_convergent {s : ℂ} (hs : 0 < s.re) :
       norm_cpow_eq_rpow_re_of_pos hx _]
     simp
 
+/-- The Euler integral converges exactly on the right half-plane. -/
+theorem GammaIntegral_convergent_iff {s : ℂ} :
+    IntegrableOn (fun x => (-x).exp * x ^ (s - 1) : ℝ → ℂ) (Ioi 0) ↔ 0 < s.re := by
+  refine ⟨fun h ↦ ?_, GammaIntegral_convergent⟩
+  have hi := (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).mpr
+    (IntegrableOn.mono_set h.norm Ioc_subset_Ioi_self)
+  have h₁ := (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).mp
+    (hi.continuousOn_mul Real.continuous_exp.continuousOn)
+  have h₂ : IntegrableOn (fun x : ℝ ↦ x ^ (s.re - 1)) (Ioo 0 1) := by
+    refine (h₁.mono_set Ioo_subset_Ioc_self).congr_fun (fun x hx ↦ ?_) measurableSet_Ioo
+    dsimp only
+    rw [norm_mul, Complex.norm_of_nonneg (Real.exp_pos _).le,
+      norm_cpow_eq_rpow_re_of_pos hx.1, ← mul_assoc, ← Real.exp_add, add_neg_cancel,
+      Real.exp_zero, one_mul, sub_re, one_re]
+  have := (integrableOn_Ioo_rpow_iff zero_lt_one).mp h₂
+  linarith
+
 /-- Euler's integral for the `Γ` function (of a complex variable `s`), defined as
 `∫ x in Ioi 0, exp (-x) * x ^ (s - 1)`.
 
 See `Complex.GammaIntegral_convergent` for a proof of the convergence of the integral for
 `0 < re s`. -/
-@[expose] def GammaIntegral (s : ℂ) : ℂ :=
-  ∫ x in Ioi (0 : ℝ), ↑(-x).exp * ↑x ^ (s - 1)
+@[expose] def GammaIntegral (s : ℂ) (hs : 0 < s.re) : ℂ :=
+  integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ ↑(-x).exp * ↑x ^ (s - 1))
+    (GammaIntegral_convergent hs).bochnerIntegralExists
 
-theorem GammaIntegral_conj (s : ℂ) : GammaIntegral (conj s) = conj (GammaIntegral s) := by
-  rw [GammaIntegral, GammaIntegral, ← integral_conj]
-  refine setIntegral_congr_fun measurableSet_Ioi fun x hx => ?_
+theorem GammaIntegral_conj (s : ℂ) (hs : 0 < s.re) :
+    GammaIntegral (conj s) hs = conj (GammaIntegral s hs) := by
+  rw [GammaIntegral, GammaIntegral, ← integral_conj (GammaIntegral_convergent hs)]
+  refine setIntegral_congr_fun measurableSet_Ioi (fun x hx => ?_)
+    (GammaIntegral_convergent (s := conj s) hs).bochnerIntegralExists
   rw [map_mul, conj_ofReal, cpow_def_of_ne_zero (ofReal_ne_zero.mpr (ne_of_gt hx)),
     cpow_def_of_ne_zero (ofReal_ne_zero.mpr (ne_of_gt hx)), ← exp_conj, map_mul,
     ← ofReal_log (le_of_lt hx), conj_ofReal, map_sub, map_one]
 
-theorem GammaIntegral_ofReal (s : ℝ) :
-    GammaIntegral ↑s = ↑(∫ x : ℝ in Ioi 0, Real.exp (-x) * x ^ (s - 1)) := by
+theorem GammaIntegral_ofReal (s : ℝ) (hs : 0 < s) :
+    GammaIntegral ↑s hs =
+      ↑(integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ Real.exp (-x) * x ^ (s - 1))
+        (Real.GammaIntegral_convergent hs).bochnerIntegralExists) := by
   have : ∀ r : ℝ, Complex.ofReal r = @RCLike.ofReal ℂ _ r := fun r => rfl
   rw [GammaIntegral]
-  conv_rhs => rw [this, ← _root_.integral_ofReal]
+  conv_rhs => rw [this, ← _root_.integral_ofReal (Real.GammaIntegral_convergent hs)]
   refine setIntegral_congr_fun measurableSet_Ioi ?_
+    (GammaIntegral_convergent (s := ↑s) hs).bochnerIntegralExists
   intro x hx; dsimp only
   conv_rhs => rw [← this]
   rw [ofReal_mul, ofReal_cpow (mem_Ioi.mp hx).le]
   simp
 
 @[simp]
-theorem GammaIntegral_one : GammaIntegral 1 = 1 := by
+theorem GammaIntegral_one : GammaIntegral 1 (by simp) = 1 := by
   simpa only [← ofReal_one, GammaIntegral_ofReal, ofReal_inj, sub_self, rpow_zero,
     mul_one] using integral_exp_neg_Ioi_zero
 
@@ -137,51 +160,40 @@ namespace Complex
 
 section GammaRecurrence
 
-/-- The indefinite version of the `Γ` function, `Γ(s, X) = ∫ x ∈ 0..X, exp(-x) x ^ (s - 1)`. -/
-@[expose] def partialGamma (s : ℂ) (X : ℝ) : ℂ :=
-  ∫ x in 0..X, (-x).exp * x ^ (s - 1)
+/-- The Euler integrand is integrable on every bounded interval for positive real part. -/
+theorem Gamma_integrand_intervalIntegrable (s : ℂ) {X : ℝ} (hs : 0 < s.re) :
+    IntervalIntegrable (fun x => (-x).exp * x ^ (s - 1) : ℝ → ℂ) volume 0 X :=
+  (intervalIntegrable_cpow' (by rw [sub_re, one_re]; linarith)).continuousOn_mul
+    (continuous_ofReal.comp continuous_neg.rexp).continuousOn
+
+/-- The partial Euler integral, with convergence checked on the interval of integration. -/
+@[expose] def partialGamma (s : ℂ) (X : ℝ)
+    (h : IntervalIntegralExists (fun x : ℝ ↦ ↑(-x).exp * (x : ℂ) ^ (s - 1)) volume 0 X) : ℂ :=
+  intervalIntegral (fun x : ℝ ↦ ↑(-x).exp * (x : ℂ) ^ (s - 1)) 0 X volume h
 
 theorem tendsto_partialGamma {s : ℂ} (hs : 0 < s.re) :
-    Tendsto (fun X : ℝ => partialGamma s X) atTop (𝓝 <| GammaIntegral s) :=
-  intervalIntegral_tendsto_integral_Ioi 0 (GammaIntegral_convergent hs) tendsto_id
-
-private theorem Gamma_integrand_intervalIntegrable (s : ℂ) {X : ℝ} (hs : 0 < s.re) (hX : 0 ≤ X) :
-    IntervalIntegrable (fun x => (-x).exp * x ^ (s - 1) : ℝ → ℂ) volume 0 X := by
-  rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hX]
-  exact IntegrableOn.mono_set (GammaIntegral_convergent hs) Ioc_subset_Ioi_self
-
-private theorem Gamma_integrand_deriv_integrable_A {s : ℂ} (hs : 0 < s.re) {X : ℝ} (hX : 0 ≤ X) :
-    IntervalIntegrable (fun x => -((-x).exp * x ^ s) : ℝ → ℂ) volume 0 X := by
-  convert! (Gamma_integrand_intervalIntegrable (s + 1) _ hX).neg
-  · simp only [ofReal_exp, ofReal_neg, add_sub_cancel_right]; rfl
-  · simp only [add_re, one_re]; linarith
-
-private theorem Gamma_integrand_deriv_integrable_B {s : ℂ} (hs : 0 < s.re) {Y : ℝ} (hY : 0 ≤ Y) :
-    IntervalIntegrable (fun x : ℝ => (-x).exp * (s * x ^ (s - 1)) : ℝ → ℂ) volume 0 Y := by
-  have : (fun x => (-x).exp * (s * x ^ (s - 1)) : ℝ → ℂ) =
-      (fun x => s * ((-x).exp * x ^ (s - 1)) : ℝ → ℂ) := by ext1; ring
-  rw [this, intervalIntegrable_iff_integrableOn_Ioc_of_le hY]
-  constructor
-  · refine (continuousOn_const.mul ?_).aestronglyMeasurable measurableSet_Ioc
-    apply (continuous_ofReal.comp continuous_neg.rexp).continuousOn.mul
-    apply continuousOn_of_forall_continuousAt
-    intro x hx
-    refine (?_ : ContinuousAt (fun x : ℂ => x ^ (s - 1)) _).comp continuous_ofReal.continuousAt
-    exact continuousAt_cpow_const <| ofReal_mem_slitPlane.2 hx.1
-  rw [← hasFiniteIntegral_norm_iff]
-  simp_rw [norm_mul]
-  refine (((Real.GammaIntegral_convergent hs).mono_set
-    Ioc_subset_Ioi_self).hasFiniteIntegral.congr ?_).const_mul _
-  rw [EventuallyEq, ae_restrict_iff']
-  · filter_upwards with x hx
-    rw [Complex.norm_of_nonneg (exp_pos _).le, norm_cpow_eq_rpow_re_of_pos hx.1]
-    simp
-  · exact measurableSet_Ioc
+    Tendsto (fun X : ℝ => partialGamma s X
+      (Gamma_integrand_intervalIntegrable s hs).intervalIntegralExists) atTop
+        (𝓝 <| GammaIntegral s hs) :=
+  intervalIntegral_tendsto_integral_Ioi 0
+    (hasBochnerIntegral_integral (GammaIntegral_convergent hs).bochnerIntegralExists) tendsto_id
+    (Eventually.of_forall fun _ ↦ hasIntervalIntegral_intervalIntegral
+      (Gamma_integrand_intervalIntegrable s hs).intervalIntegralExists)
 
 /-- The recurrence relation for the indefinite version of the `Γ` function. -/
 theorem partialGamma_add_one {s : ℂ} (hs : 0 < s.re) {X : ℝ} (hX : 0 ≤ X) :
-    partialGamma (s + 1) X = s * partialGamma s X - (-X).exp * X ^ s := by
-  rw [partialGamma, partialGamma, add_sub_cancel_right]
+    partialGamma (s + 1) X (Gamma_integrand_intervalIntegrable _ (by
+      rw [add_re, one_re]; linarith)).intervalIntegralExists =
+    s * partialGamma s X (Gamma_integrand_intervalIntegrable _ hs).intervalIntegralExists -
+      (-X).exp * X ^ s := by
+  have hI := Gamma_integrand_intervalIntegrable s hs (X := X)
+  have hA : IntervalIntegrable (fun x : ℝ ↦ ↑(-x).exp * (x : ℂ) ^ s) volume 0 X := by
+    simpa only [add_sub_cancel_right] using Gamma_integrand_intervalIntegrable (s + 1)
+      (X := X) (by rw [add_re, one_re]; linarith)
+  have hB : IntervalIntegrable (fun x : ℝ ↦
+      ↑(-x).exp * (s * (x : ℂ) ^ (s - 1))) volume 0 X := by
+    simpa only [mul_left_comm s] using hI.const_mul s
+  simp only [partialGamma, add_sub_cancel_right]
   have F_der_I : ∀ x : ℝ, x ∈ Ioo 0 X → HasDerivAt (fun x => (-x).exp * x ^ s : ℝ → ℂ)
       (-((-x).exp * x ^ s) + (-x).exp * (s * x ^ (s - 1))) x := by
     intro x hx
@@ -193,31 +205,32 @@ theorem partialGamma_add_one {s : ℂ} (hs : 0 < s.re) {X : ℝ} (hX : 0 ≤ X) 
       · exact ofReal_mem_slitPlane.2 hx.1
     simpa only [ofReal_neg, neg_mul] using! d1.ofReal_comp.mul d2
   have cont := (continuous_ofReal.comp continuous_neg.rexp).mul (continuous_ofReal_cpow_const hs)
-  have der_ible :=
-    (Gamma_integrand_deriv_integrable_A hs hX).add (Gamma_integrand_deriv_integrable_B hs hX)
-  have int_eval := integral_eq_sub_of_hasDerivAt_of_le hX cont.continuousOn F_der_I der_ible
-  -- We are basically done here but manipulating the output into the right form is fiddly.
+  have int_eval := integral_eq_sub_of_hasDerivAt_of_le hX cont.continuousOn F_der_I
+    (hA.neg.add hB)
   apply_fun fun x : ℂ => -x at int_eval
-  rw [intervalIntegral.integral_add (Gamma_integrand_deriv_integrable_A hs hX)
-      (Gamma_integrand_deriv_integrable_B hs hX),
-    intervalIntegral.integral_neg, neg_add, neg_neg] at int_eval
+  have hnA : IntervalIntegralExists (fun x : ℝ ↦ -(↑(-x).exp * (x : ℂ) ^ s)) volume 0 X :=
+    hA.neg.intervalIntegralExists
+  rw [intervalIntegral.integral_add hnA hB.intervalIntegralExists,
+    intervalIntegral.integral_neg hA.intervalIntegralExists, neg_add, neg_neg] at int_eval
   rw [eq_sub_of_add_eq int_eval, sub_neg_eq_add, neg_sub, add_comm, add_sub]
   have hn : s ≠ 0 := by contrapose! hs; rw [hs, zero_re]
   simp only [Pi.mul_apply, Function.comp_apply, ofReal_zero, zero_cpow hn, mul_zero, add_zero,
-    ← intervalIntegral.integral_const_mul]
+    ← intervalIntegral.integral_const_mul s _ hI.intervalIntegralExists]
   congr with x
   ring
 
-/-- The recurrence relation for the `Γ` integral. -/
+/-- The recurrence relation for Euler's integral. -/
 theorem GammaIntegral_add_one {s : ℂ} (hs : 0 < s.re) :
-    GammaIntegral (s + 1) = s * GammaIntegral s := by
-  suffices Tendsto (s + 1).partialGamma atTop (𝓝 <| s * GammaIntegral s) by
-    refine tendsto_nhds_unique ?_ this
-    apply tendsto_partialGamma; rw [add_re, one_re]; linarith
-  have : (fun X : ℝ => s * partialGamma s X - X ^ s * (-X).exp) =ᶠ[atTop]
-      (s + 1).partialGamma := by
+    GammaIntegral (s + 1) (by rw [add_re, one_re]; linarith) = s * GammaIntegral s hs := by
+  have h₁ : 0 < (s + 1).re := by rw [add_re, one_re]; linarith
+  refine tendsto_nhds_unique (tendsto_partialGamma h₁) ?_
+  have : (fun X : ℝ => s * partialGamma s X
+      (Gamma_integrand_intervalIntegrable s hs).intervalIntegralExists -
+      X ^ s * (-X).exp) =ᶠ[atTop] fun X ↦ partialGamma (s + 1) X
+        (Gamma_integrand_intervalIntegrable _ h₁).intervalIntegralExists := by
     apply eventuallyEq_of_mem (Ici_mem_atTop (0 : ℝ))
     intro X hX
+    dsimp only
     rw [partialGamma_add_one hs (mem_Ici.mp hX)]
     ring_nf
   refine Tendsto.congr' this ?_
@@ -239,71 +252,68 @@ end GammaRecurrence
 
 section GammaDef
 
-/-- The `n`th function in this family is `Γ(s)` if `-n < s.re`, and junk otherwise. -/
-private noncomputable def GammaAux : ℕ → ℂ → ℂ
-  | 0 => GammaIntegral
-  | n + 1 => fun s : ℂ => by
-    classical
-    exact if hs : s = 0 then 0 else GammaAux n (s + 1) / s
+private theorem GammaAux_bound (s : ℂ) (n : ℕ) (h : -s.re < ↑(n + 1)) :
+    -(s + 1).re < ↑n := by
+  rw [Nat.cast_succ] at h
+  rw [add_re, one_re]
+  linarith
 
-private theorem GammaAux_recurrence1 (s : ℂ) (n : ℕ) (h1 : -s.re < ↑n) :
-    GammaAux n s = if hs : s = 0 then 0 else GammaAux n (s + 1) / s := by
+/-- The recursion starts from Euler's integral at an argument with positive real part. -/
+private noncomputable def GammaAux : (n : ℕ) → (s : ℂ) → -s.re < ↑n → ℂ
+  | 0, s, h => GammaIntegral s (by simpa using h)
+  | n + 1, s, h => by
+    classical
+    exact if hs : s = 0 then 0 else GammaAux n (s + 1) (GammaAux_bound s n h) / s
+
+private theorem GammaAux_succ (s : ℂ) (n : ℕ) (h : -s.re < ↑n) :
+    GammaAux n s h = GammaAux (n + 1) s
+      (by rw [Nat.cast_succ]; linarith) := by
   induction n generalizing s with
   | zero =>
-    simp only [CharP.cast_eq_zero, Left.neg_neg_iff] at h1
-    have hs : s ≠ 0 := by
-      rintro rfl
-      simp at h1
+    have hp : 0 < s.re := by simpa using h
+    have hs : s ≠ 0 := by rintro rfl; simp at hp
     simp only [GammaAux, dite_eq_right hs]
-    rw [GammaIntegral_add_one h1, mul_comm, mul_div_cancel_right₀]
-  | succ n hn =>
-    dsimp only [GammaAux]
-    have hh1 : -(s + 1).re < n := by
-      rw [Nat.cast_add, Nat.cast_one] at h1
-      rw [add_re, one_re]; linarith
-    rw [← hn (s + 1) hh1]
+    rw [GammaIntegral_add_one hp, mul_comm, mul_div_cancel_right₀]
+  | succ n ih =>
+    have h' := ih (s + 1) (GammaAux_bound s n h)
+    rw [GammaAux, GammaAux, h']
 
-private theorem GammaAux_recurrence2 (s : ℂ) (n : ℕ) (h1 : -s.re < ↑n) :
-    GammaAux n s = GammaAux (n + 1) s :=
-  GammaAux_recurrence1 s n h1
+private theorem GammaAux_floor (s : ℂ) : -s.re < ↑⌊1 - s.re⌋₊ := by
+  simpa only [sub_sub_cancel_left] using Nat.sub_one_lt_floor (1 - s.re)
 
 /- This definition is deliberately not @[expose]'d, since `GammaAux` is not mathematically
 interesting. -/
 /-- The `Γ` function (of a complex variable `s`). -/
 @[irreducible, pp_nodot] def Gamma (s : ℂ) : ℂ :=
-  GammaAux ⌊1 - s.re⌋₊ s
+  GammaAux ⌊1 - s.re⌋₊ s (GammaAux_floor s)
 
-private theorem Gamma_eq_GammaAux (s : ℂ) (n : ℕ) (h1 : -s.re < ↑n) : Gamma s = GammaAux n s := by
-  have u : ∀ k : ℕ, GammaAux (⌊1 - s.re⌋₊ + k) s = Gamma s := fun k ↦ by
+private theorem Gamma_eq_GammaAux (s : ℂ) (n : ℕ) (h : -s.re < ↑n) :
+    Gamma s = GammaAux n s h := by
+  have heq (m k : ℕ) (hm : -s.re < ↑m) :
+      GammaAux m s hm = GammaAux (m + k) s
+        (by rw [Nat.cast_add]; exact lt_add_of_lt_of_nonneg hm (Nat.cast_nonneg _)) := by
     induction k with
-    | zero => simp [Gamma]
-    | succ k hk =>
-      rw [← hk, ← add_assoc]
-      refine (GammaAux_recurrence2 s (⌊1 - s.re⌋₊ + k) ?_).symm
-      rw [Nat.cast_add]
-      have i0 := Nat.sub_one_lt_floor (1 - s.re)
-      simp only [sub_sub_cancel_left] at i0
-      refine lt_add_of_lt_of_nonneg i0 ?_
-      rw [← Nat.cast_zero, Nat.cast_le]; exact Nat.zero_le k
-  convert! (u <| n ∸ ⌊1 - s.re⌋₊).symm; rw [Nat.add_monus_cancel_of_le]
-  by_cases h : 0 ≤ 1 - s.re
-  · apply Nat.le_of_lt_succ
-    exact_mod_cast lt_of_le_of_lt (Nat.floor_le h) (by linarith : 1 - s.re < n + 1)
-  · rw [Nat.floor_of_nonpos]
-    · lia
-    · linarith
+    | zero => rfl
+    | succ k ih =>
+      rw [ih]
+      exact GammaAux_succ _ _ _
+  unfold Gamma
+  rw [heq _ n, heq n ⌊1 - s.re⌋₊]
+  congr 1
+  exact Nat.add_comm _ _
 
 /-- The recurrence relation for the `Γ` function. -/
 @[grind =]
 theorem Gamma_add_one (s : ℂ) (h2 : s ≠ 0) : Gamma (s + 1) = s * Gamma s := by
   let n := ⌊1 - s.re⌋₊
-  have t1 : -s.re < n := by simpa only [sub_sub_cancel_left] using Nat.sub_one_lt_floor (1 - s.re)
-  have t2 : -(s + 1).re < n := by rw [add_re, one_re]; linarith
-  rw [Gamma_eq_GammaAux s n t1, Gamma_eq_GammaAux (s + 1) n t2,
-    GammaAux_recurrence1 s n t1, dite_eq_right h2]
+  have t1 : -s.re < ↑(n + 1) := by
+    rw [Nat.cast_succ]
+    exact lt_add_of_lt_of_pos (GammaAux_floor s) one_pos
+  rw [Gamma_eq_GammaAux s (n + 1) t1, Gamma_eq_GammaAux (s + 1) n (GammaAux_bound s n t1),
+    GammaAux, dite_eq_right h2]
   field_simp
 
-theorem Gamma_eq_integral {s : ℂ} (hs : 0 < s.re) : Gamma s = GammaIntegral s :=
+theorem Gamma_eq_integral {s : ℂ} (hs : 0 < s.re) : Gamma s = GammaIntegral s hs :=
   Gamma_eq_GammaAux s 0 (by norm_cast; linarith)
 
 /-- The right half-plane avoids every pole of Gamma. -/
@@ -347,46 +357,58 @@ theorem Gamma_neg_nat_eq_zero (n : ℕ) : Gamma (-n) = 0 := by
     exact mul_ne_zero A IH
 
 theorem Gamma_conj (s : ℂ) : Gamma (conj s) = conj (Gamma s) := by
-  suffices ∀ (n : ℕ) (s : ℂ), GammaAux n (conj s) = conj (GammaAux n s) by
-    simp [Gamma, this]
-  intro n
-  induction n with
-  | zero => rw [GammaAux]; exact GammaIntegral_conj
-  | succ n IH =>
-    intro s
-    by_cases hs : s = 0
-    · simp [GammaAux, hs]
-    have hc : conj s ≠ 0 := (map_ne_zero conj).mpr hs
-    simp only [GammaAux, dite_eq_right hs, dite_eq_right hc, map_div₀]
-    suffices conj s + 1 = conj (s + 1) by rw [this, IH]
-    rw [map_add, map_one]
+  have hc (n : ℕ) (s : ℂ) (hs : -s.re < ↑n) :
+      Gamma (conj s) = conj (Gamma s) := by
+    induction n generalizing s with
+    | zero =>
+      have hp : 0 < s.re := by simpa using hs
+      rw [Gamma_eq_integral (s := conj s) hp, Gamma_eq_integral hp, GammaIntegral_conj]
+    | succ n ih =>
+      by_cases h : s = 0
+      · simp [h]
+      have h' := ih (s + 1) (GammaAux_bound s n hs)
+      rw [map_add, map_one, Gamma_add_one _ ((map_ne_zero conj).mpr h), Gamma_add_one _ h,
+        map_mul] at h'
+      exact mul_left_cancel₀ ((map_ne_zero conj).mpr h) h'
+  exact hc _ s (GammaAux_floor s)
 
-/-- Expresses the integral over `Ioi 0` of `t ^ (a - 1) * exp (-(r * t))` in terms of the Gamma
-function, for complex `a`. -/
-lemma integral_cpow_mul_exp_neg_mul_Ioi {a : ℂ} {r : ℝ} (ha : 0 < a.re) (hr : 0 < r) :
-    ∫ (t : ℝ) in Ioi 0, t ^ (a - 1) * exp (-(r * t)) = (1 / (r : ℂ)) ^ a * Gamma a := by
+
+/-- Euler's integral after a positive scaling of its input. -/
+lemma hasBochnerIntegral_cpow_mul_exp_neg_mul_Ioi {a : ℂ} {r : ℝ}
+    (ha : 0 < a.re) (hr : 0 < r) :
+    HasBochnerIntegral (fun t : ℝ ↦ (t : ℂ) ^ (a - 1) * exp (-(r * t)))
+      ((1 / (r : ℂ)) ^ a * Gamma a) (volume.restrict (Ioi 0)) := by
   have aux : (1 / (r : ℂ)) ^ a = 1 / (r : ℂ) * (1 / (r : ℂ)) ^ (a - 1) := by
     nth_rewrite 2 [← cpow_one (1 / (r : ℂ))]
     rw [← cpow_add _ _ (one_div_ne_zero (ha := (ofReal_ne_zero.mpr hr.ne').isUnit)),
       add_sub_cancel]
-  calc
-    _ = ∫ (t : ℝ) in Ioi 0, (1 / (r : ℂ)) ^ (a - 1) * (r * t) ^ (a - 1) * exp (-(r * t)) := by
-      refine MeasureTheory.setIntegral_congr_fun measurableSet_Ioi (fun x hx ↦ ?_)
-      rw [mem_Ioi] at hx
-      rw [mul_cpow_ofReal_nonneg hr.le hx.le, ← mul_assoc, one_div₀,
-        ← ofReal_inv (hr := hr.ne'.isUnit),
-        ← mul_cpow_ofReal_nonneg (inv_pos.mpr hr).le hr.le, ← ofReal_mul r⁻¹,
-        inv_mul_cancel₀, ofReal_one, one_cpow, one_mul]
-    _ = 1 / (r : ℂ) * ∫ (t : ℝ) in Ioi 0, (1 / (r : ℂ)) ^ (a - 1) * t ^ (a - 1) * exp (-t) := by
-      simp_rw [← ofReal_mul]
-      rw [integral_comp_mul_left_Ioi (fun x ↦ _ * x ^ (a - 1) * exp (-x)) _ hr, mul_zero,
-        real_smul, ← one_div₀, ofReal_div, ofReal_one]
-    _ = 1 / (r : ℂ) * (1 / (r : ℂ)) ^ (a - 1) * (∫ (t : ℝ) in Ioi 0, t ^ (a - 1) * exp (-t)) := by
-      simp_rw [← MeasureTheory.integral_const_mul, mul_assoc]
-    _ = (1 / (r : ℂ)) ^ a * Gamma a := by
-      rw [aux, Gamma_eq_integral ha]
-      congr 2 with x
-      rw [ofReal_exp, ofReal_neg, mul_comm]
+  have h0 : HasBochnerIntegral (fun t : ℝ ↦ ↑(Real.exp (-t)) * (t : ℂ) ^ (a - 1))
+      (Gamma a) (volume.restrict (Ioi (r * 0))) := by
+    rw [mul_zero, Gamma_eq_integral ha]
+    exact hasBochnerIntegral_integral (GammaIntegral_convergent ha).bochnerIntegralExists
+  have h := (hasBochnerIntegral_comp_mul_left_Ioi _ _ hr h0).smul_of_comm
+    ((1 / (r : ℂ)) ^ (a - 1))
+  rw [aux, mul_assoc, mul_left_comm (1 / (r : ℂ))]
+  have he : (1 / (r : ℂ)) * Gamma a = r⁻¹ • Gamma a := by
+    rw [real_smul, ofReal_inv (hr := hr.ne'.isUnit), one_div₀]
+  rw [he]
+  refine h.congr ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with x hx
+  change (1 / (r : ℂ)) ^ (a - 1) * (↑(Real.exp (-(r * x))) *
+    (↑(r * x) : ℂ) ^ (a - 1)) = _
+  rw [mem_Ioi] at hx
+  rw [ofReal_exp, ofReal_neg, ofReal_mul, mul_left_comm,
+    mul_cpow_ofReal_nonneg hr.le hx.le, ← mul_assoc ((1 / (r : ℂ)) ^ (a - 1)), one_div₀,
+    ← ofReal_inv (hr := hr.ne'.isUnit), ← mul_cpow_ofReal_nonneg (inv_pos.mpr hr).le hr.le,
+    ← ofReal_mul r⁻¹, inv_mul_cancel₀, ofReal_one, one_cpow, one_mul, mul_comm]
+
+/-- Expresses the integral over `Ioi 0` of `t ^ (a - 1) * exp (-(r * t))` in terms of the Gamma
+function, for complex `a`. -/
+lemma integral_cpow_mul_exp_neg_mul_Ioi {a : ℂ} {r : ℝ} (ha : 0 < a.re) (hr : 0 < r) :
+    integral (volume.restrict (Ioi 0)) (fun t : ℝ ↦ (t : ℂ) ^ (a - 1) * exp (-(r * t)))
+      (hasBochnerIntegral_cpow_mul_exp_neg_mul_Ioi ha hr).bochnerIntegralExists =
+        (1 / (r : ℂ)) ^ a * Gamma a :=
+  (hasBochnerIntegral_cpow_mul_exp_neg_mul_Ioi ha hr).integral_eq
 
 end GammaDef
 
@@ -399,7 +421,8 @@ namespace Real
   (Complex.Gamma s).re
 
 theorem Gamma_eq_integral {s : ℝ} (hs : 0 < s) :
-    Gamma s = ∫ x in Ioi 0, exp (-x) * x ^ (s - 1) := by
+    Gamma s = integral (volume.restrict (Ioi 0))
+      (fun x : ℝ ↦ exp (-x) * x ^ (s - 1)) (GammaIntegral_convergent hs).bochnerIntegralExists := by
   rw [Gamma, Complex.Gamma_eq_integral (RCLike.ofReal_pos.mp hs), Complex.GammaIntegral_ofReal,
     Complex.ofReal_re]
 
@@ -443,12 +466,11 @@ theorem Gamma_pos_of_pos {s : ℝ} (hs : 0 < s) : 0 < Gamma s := by
     intro x hx
     rw [Function.mem_support]
     exact mul_ne_zero (exp_pos _).ne' (rpow_pos_of_pos hx _).ne'
-  rw [setIntegral_pos_iff_support_of_nonneg_ae]
+  rw [setIntegral_pos_iff_support_of_nonneg_ae _ (GammaIntegral_convergent hs)]
   · rw [this, volume_Ioi, ← ENNReal.ofReal_zero]
     exact ENNReal.ofReal_lt_top
   · refine eventually_of_mem (self_mem_ae_restrict measurableSet_Ioi) ?_
     exact fun x hx => (mul_pos (exp_pos _) (rpow_pos_of_pos hx _)).le
-  · exact GammaIntegral_convergent hs
 
 theorem Gamma_nonneg_of_nonneg {s : ℝ} (hs : 0 ≤ s) : 0 ≤ Gamma s := by
   obtain rfl | h := eq_or_lt_of_le hs
@@ -456,15 +478,29 @@ theorem Gamma_nonneg_of_nonneg {s : ℝ} (hs : 0 ≤ s) : 0 ≤ Gamma s := by
   · exact (Gamma_pos_of_pos h).le
 
 open Complex in
+/-- Euler's integral after a positive real scaling. -/
+lemma hasBochnerIntegral_rpow_mul_exp_neg_mul_Ioi {a r : ℝ} (ha : 0 < a) (hr : 0 < r) :
+    HasBochnerIntegral (fun t : ℝ ↦ t ^ (a - 1) * Real.exp (-(r * t)))
+      ((1 / r) ^ a * Gamma a) (volume.restrict (Ioi 0)) := by
+  have h := (hasBochnerIntegral_cpow_mul_exp_neg_mul_Ioi (a := ↑a) ha hr).continuousLinearMap
+    reCLM
+  have he : (1 / (r : ℂ)) ^ (a : ℂ) * Complex.Gamma a =
+      ↑((1 / r) ^ a * Gamma a) := by
+    rw [ofReal_mul, ofReal_cpow (by positivity), ofReal_div, ofReal_one, Gamma_ofReal]
+  rw [he, reCLM_apply, ofReal_re] at h
+  refine h.congr ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
+  rw [Function.comp_apply, reCLM_apply, ← ofReal_one, ← ofReal_sub, ← ofReal_cpow ht.le,
+    ← ofReal_mul, ← ofReal_neg, ← ofReal_exp, ← ofReal_mul, ofReal_re]
+
+open Complex in
 /-- Expresses the integral over `Ioi 0` of `t ^ (a - 1) * exp (-(r * t))`, for positive real `r`,
 in terms of the Gamma function. -/
 lemma integral_rpow_mul_exp_neg_mul_Ioi {a r : ℝ} (ha : 0 < a) (hr : 0 < r) :
-    ∫ t : ℝ in Ioi 0, t ^ (a - 1) * exp (-(r * t)) = (1 / r) ^ a * Gamma a := by
-  rw [← ofReal_inj, ofReal_mul, ← Gamma_ofReal, ofReal_cpow (by positivity), ofReal_div]
-  convert! integral_cpow_mul_exp_neg_mul_Ioi (by rwa [ofReal_re] : 0 < (a : ℂ).re) hr
-  refine integral_ofReal.symm.trans <| setIntegral_congr_fun measurableSet_Ioi (fun t ht ↦ ?_)
-  norm_cast
-  simp_rw [← ofReal_cpow ht.le, RCLike.ofReal_mul, coe_algebraMap]
+    integral (volume.restrict (Ioi 0)) (fun t : ℝ ↦ t ^ (a - 1) * exp (-(r * t)))
+      (hasBochnerIntegral_rpow_mul_exp_neg_mul_Ioi ha hr).bochnerIntegralExists =
+        (1 / r) ^ a * Gamma a :=
+  (hasBochnerIntegral_rpow_mul_exp_neg_mul_Ioi ha hr).integral_eq
 
 open Lean.Meta Qq Mathlib.Meta.Positivity in
 /-- The `positivity` extension which identifies expressions of the form `Gamma a`. -/

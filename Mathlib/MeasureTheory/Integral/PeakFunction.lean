@@ -15,6 +15,10 @@ a point `x₀`. Given such a sequence `φₙ`, then `∫ φₙ g` tends to `g x�
 a whole zoo of possible assumptions on `φₙ` and `g`. This file is devoted to such results. Such
 functions are also called approximations of unity, or approximations of identity.
 
+The convergence results specify the weighted integral values only eventually. A choice of values
+away from this filter has no effect on the limit. In particular, a shrinking support does not
+require target-valued integrals on every neighborhood separately.
+
 ## Main results
 
 * `tendsto_setIntegral_peak_smul_of_integrableOn_of_tendsto`: If a sequence of peak
@@ -56,7 +60,7 @@ variable {α E ι : Type*} {hm : SigmaAlgebra α} {μ : Measure α} [Topological
 theorem integrableOn_peak_smul_of_integrableOn_of_tendsto
     (hs : MeasurableSet s) (h'st : t ∈ 𝓝[s] x₀)
     (hlφ : ∀ u : Set α, IsOpen u → x₀ ∈ u → TendstoUniformlyOn φ 0 l (s \ u))
-    (hiφ : Tendsto (fun i ↦ ∫ x in t, φ i x ∂μ) l (𝓝 1))
+    (hiφ : ∀ᶠ i in l, IntegrableOn (φ i) t μ)
     (h'iφ : ∀ᶠ i in l, AEStronglyMeasurable (φ i) (μ.restrict s))
     (hmg : IntegrableOn g s μ) (hcg : Tendsto g (𝓝[s] x₀) (𝓝 a)) :
     ∀ᶠ i in l, IntegrableOn (fun x => φ i x • g x) s μ := by
@@ -67,10 +71,8 @@ theorem integrableOn_peak_smul_of_integrableOn_of_tendsto
     refine ⟨u, u_open, x₀u, ?_, hu.trans inter_subset_right⟩
     rw [inter_comm]
     exact hu.trans inter_subset_left
-  rw [tendsto_iff_norm_sub_tendsto_zero] at hiφ
   filter_upwards [tendstoUniformlyOn_iff.1 (hlφ u u_open x₀u) 1 zero_lt_one,
-    (tendsto_order.1 hiφ).2 1 zero_lt_one, h'iφ] with i hi h'i h''i
-  have I : IntegrableOn (φ i) t μ := .of_integral_ne_zero (fun h ↦ by simp [h] at h'i)
+    hiφ, h'iφ] with i hi I h''i
   have A : IntegrableOn (fun x => φ i x • g x) (s \ u) μ := by
     refine Integrable.smul_of_top_right (hmg.mono sdiff_subset le_rfl) ?_
     apply memLp_top_of_bound (h''i.mono_set sdiff_subset) 1
@@ -87,33 +89,30 @@ theorem integrableOn_peak_smul_of_integrableOn_of_tendsto
   convert! A.union B
   simp only [sdiff_union_inter]
 
-/-- If a sequence of peak functions `φᵢ` converges uniformly to zero away from a point `x₀` and its
-integral on some finite-measure neighborhood of `x₀` converges to `1`, and `g` is integrable and
-has a limit `a` at `x₀`, then `∫ φᵢ • g` converges to `a`.
-Auxiliary lemma where one assumes additionally `a = 0`. -/
+section Local
+
+omit [BorelSpace α]
+
+variable {m : ι → ℝ} {V : ι → E}
+
+/-- A single integrable majorant on the whole set avoids assuming that the vector
+integrals also exist on a neighborhood and its complement separately. -/
 theorem tendsto_setIntegral_peak_smul_of_integrableOn_of_tendsto_aux
     (hs : MeasurableSet s) (ht : MeasurableSet t) (hts : t ⊆ s) (h'ts : t ∈ 𝓝[s] x₀)
     (hnφ : ∀ᶠ i in l, ∀ x ∈ s, 0 ≤ φ i x)
     (hlφ : ∀ u : Set α, IsOpen u → x₀ ∈ u → TendstoUniformlyOn φ 0 l (s \ u))
-    (hiφ : Tendsto (fun i ↦ ∫ x in t, φ i x ∂μ) l (𝓝 1))
-    (h'iφ : ∀ᶠ i in l, AEStronglyMeasurable (φ i) (μ.restrict s))
-    (hmg : IntegrableOn g s μ) (hcg : Tendsto g (𝓝[s] x₀) (𝓝 0)) :
-    Tendsto (fun i : ι => ∫ x in s, φ i x • g x ∂μ) l (𝓝 0) := by
-  refine Metric.tendsto_nhds.2 fun ε εpos => ?_
-  obtain ⟨δ, hδ, δpos, δone⟩ : ∃ δ, (δ * ∫ x in s, ‖g x‖ ∂μ) + 2 * δ < ε ∧ 0 < δ ∧ δ < 1 := by
-    have A :
-      Tendsto (fun δ => (δ * ∫ x in s, ‖g x‖ ∂μ) + 2 * δ) (𝓝[>] 0)
-        (𝓝 ((0 * ∫ x in s, ‖g x‖ ∂μ) + 2 * 0)) := by
-      apply Tendsto.mono_left _ nhdsWithin_le_nhds
-      exact (tendsto_id.mul tendsto_const_nhds).add (tendsto_id.const_mul _)
-    rw [zero_mul, zero_add, mul_zero] at A
-    have : Ioo (0 : ℝ) 1 ∈ 𝓝[>] 0 := Ioo_mem_nhdsGT zero_lt_one
-    rcases (((tendsto_order.1 A).2 ε εpos).and this).exists with ⟨δ, hδ, h'δ⟩
-    exact ⟨δ, hδ, h'δ.1, h'δ.2⟩
-  suffices ∀ᶠ i in l, ‖∫ x in s, φ i x • g x ∂μ‖ ≤ (δ * ∫ x in s, ‖g x‖ ∂μ) + 2 * δ by
-    filter_upwards [this] with i hi
-    simp only [dist_zero_right]
-    exact hi.trans_lt hδ
+    (hiφ : ∀ᶠ i in l, HasBochnerIntegral (φ i) (m i) (μ.restrict t))
+    (hm : Tendsto m l (𝓝 1)) (hmg : IntegrableOn g s μ) (hcg : Tendsto g (𝓝[s] x₀) (𝓝 0))
+    (hV : ∀ᶠ i in l, HasBochnerIntegral (fun x ↦ φ i x • g x) (V i) (μ.restrict s)) :
+    Tendsto V l (𝓝 0) := by
+  have hG := hasBochnerIntegral_integral (Integrable.bochnerIntegralExists hmg.norm)
+  let B := integral _ _ (Integrable.bochnerIntegralExists hmg.norm)
+  refine Metric.tendsto_nhds.mpr fun ε εpos ↦ ?_
+  obtain ⟨δ, hδ, δpos⟩ : ∃ δ : ℝ, δ * B + δ * 2 < ε ∧ 0 < δ := by
+    have A : Tendsto (fun δ ↦ δ * B + δ * 2) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
+      have h : Tendsto id (𝓝[>] (0 : ℝ)) (𝓝 0) := nhdsWithin_le_nhds
+      simpa using (h.mul_const B).add (h.mul_const 2)
+    exact (((tendsto_order.mp A).2 ε εpos).and self_mem_nhdsWithin).exists
   obtain ⟨u, u_open, x₀u, ut, hu⟩ :
       ∃ u, IsOpen u ∧ x₀ ∈ u ∧ s ∩ u ⊆ t ∧ ∀ x ∈ u ∩ s, g x ∈ ball 0 δ := by
     rcases mem_nhdsWithin.1 (Filter.inter_mem h'ts (hcg (ball_mem_nhds _ δpos)))
@@ -121,129 +120,88 @@ theorem tendsto_setIntegral_peak_smul_of_integrableOn_of_tendsto_aux
     refine ⟨u, u_open, x₀u, ?_, hu.trans inter_subset_right⟩
     rw [inter_comm]
     exact hu.trans inter_subset_left
-  filter_upwards [tendstoUniformlyOn_iff.1 (hlφ u u_open x₀u) δ δpos,
-    (tendsto_order.1 (tendsto_iff_norm_sub_tendsto_zero.1 hiφ)).2 δ δpos, hnφ,
-    integrableOn_peak_smul_of_integrableOn_of_tendsto hs h'ts hlφ hiφ h'iφ hmg hcg]
-    with i hi h'i hφpos h''i
-  have I : IntegrableOn (φ i) t μ := by
-    apply Integrable.of_integral_ne_zero (fun h ↦ ?_)
-    simp [h] at h'i
-    linarith
-  have B : ‖∫ x in s ∩ u, φ i x • g x ∂μ‖ ≤ 2 * δ :=
-    calc
-      ‖∫ x in s ∩ u, φ i x • g x ∂μ‖ ≤ ∫ x in s ∩ u, ‖φ i x • g x‖ ∂μ :=
-        norm_integral_le_integral_norm _
-      _ ≤ ∫ x in s ∩ u, ‖φ i x‖ * δ ∂μ := by
-        refine setIntegral_mono_on ?_ ?_ (hs.inter u_open.measurableSet) fun x hx => ?_
-        · exact IntegrableOn.mono_set h''i.norm inter_subset_left
-        · exact IntegrableOn.mono_set (I.norm.mul_const _) ut
-        rw [norm_smul]
-        gcongr
-        rw [inter_comm] at hu
-        exact (mem_ball_zero_iff.1 (hu x hx)).le
-      _ ≤ ∫ x in t, ‖φ i x‖ * δ ∂μ := by
-        apply setIntegral_mono_set
-        · exact I.norm.mul_const _
-        · exact Eventually.of_forall fun x => mul_nonneg (norm_nonneg _) δpos.le
-        · exact Eventually.of_forall ut
-      _ = ∫ x in t, φ i x * δ ∂μ := by
-        apply setIntegral_congr_fun ht fun x hx => ?_
-        rw [Real.norm_of_nonneg (hφpos _ (hts hx))]
-      _ = (∫ x in t, φ i x ∂μ) * δ := by rw [integral_mul_const]
-      _ ≤ 2 * δ := by gcongr; linarith [(le_abs_self _).trans h'i.le]
-  have C : ‖∫ x in s \ u, φ i x • g x ∂μ‖ ≤ δ * ∫ x in s, ‖g x‖ ∂μ :=
-    calc
-      ‖∫ x in s \ u, φ i x • g x ∂μ‖ ≤ ∫ x in s \ u, ‖φ i x • g x‖ ∂μ :=
-        norm_integral_le_integral_norm _
-      _ ≤ ∫ x in s \ u, δ * ‖g x‖ ∂μ := by
-        refine setIntegral_mono_on ?_ ?_ (hs.diff u_open.measurableSet) fun x hx => ?_
-        · exact IntegrableOn.mono_set h''i.norm sdiff_subset
-        · exact IntegrableOn.mono_set (hmg.norm.const_mul _) sdiff_subset
-        rw [norm_smul]
-        gcongr
-        simpa only [Pi.zero_apply, dist_zero_left] using (hi x hx).le
-      _ ≤ δ * ∫ x in s, ‖g x‖ ∂μ := by
-        rw [integral_const_mul]
-        apply mul_le_mul_of_nonneg_left (setIntegral_mono_set hmg.norm _ _) δpos.le
-        · filter_upwards with x using norm_nonneg _
-        · filter_upwards using sdiff_subset (s := s) (t := u)
-  calc
-    ‖∫ x in s, φ i x • g x ∂μ‖ =
-      ‖(∫ x in s \ u, φ i x • g x ∂μ) + ∫ x in s ∩ u, φ i x • g x ∂μ‖ := by
-      conv_lhs => rw [← sdiff_union_inter s u]
-      rw [setIntegral_union disjoint_sdiff_inter (hs.inter u_open.measurableSet)
-          (h''i.mono_set sdiff_subset) (h''i.mono_set inter_subset_left)]
-    _ ≤ ‖∫ x in s \ u, φ i x • g x ∂μ‖ + ‖∫ x in s ∩ u, φ i x • g x ∂μ‖ := norm_add_le _ _
-    _ ≤ (δ * ∫ x in s, ‖g x‖ ∂μ) + 2 * δ := add_le_add C B
+  filter_upwards [tendstoUniformlyOn_iff.mp (hlφ u u_open x₀u) δ δpos,
+    (tendsto_order.mp hm).2 2 one_lt_two, hnφ, hiφ, hV] with i hi hm' hpos hI h
+  have hI' : HasBochnerIntegral (t.indicator (φ i)) (m i) (μ.restrict s) := by
+    apply HasBochnerIntegral.indicator _ ht
+    rw [Measure.restrict_restrict ht, inter_eq_left.mpr hts]
+    exact hI
+  have hM := (hG.smul δ).add (hI'.smul δ)
+  have hbound : ∀ᵐ x ∂μ.restrict s,
+      ‖φ i x • g x‖ ≤ δ * ‖g x‖ + δ * t.indicator (φ i) x := by
+    filter_upwards [ae_restrict_mem hs] with x hx
+    have hp := hpos x hx
+    rw [norm_smul, Real.norm_of_nonneg hp]
+    by_cases hx' : x ∈ u
+    · rw [indicator_of_mem (ut ⟨hx, hx'⟩), mul_comm]
+      exact (mul_le_mul_of_nonneg_right (mem_ball_zero_iff.mp (hu x ⟨hx', hx⟩)).le hp).trans
+        (le_add_of_nonneg_left (mul_nonneg δpos.le (norm_nonneg _)))
+    · have hsmall : φ i x ≤ δ := by
+        simpa only [Pi.zero_apply, dist_zero_left, Real.norm_of_nonneg hp] using
+          (hi x ⟨hx, hx'⟩).le
+      have hn : 0 ≤ t.indicator (φ i) x := by by_cases h : x ∈ t <;> simp [h, hp]
+      exact (mul_le_mul_of_nonneg_right hsmall (norm_nonneg _)).trans
+        (le_add_of_nonneg_right (mul_nonneg δpos.le hn))
+  have he := norm_integral_le_of_norm_le hM.integrable hbound h.bochnerIntegralExists
+  rw [h.integral_eq, hM.integral_eq] at he
+  rw [dist_zero_right]
+  exact he.trans_lt ((add_le_add_right (mul_le_mul_of_nonneg_left hm'.le δpos.le) (δ * B)
+    ).trans_lt hδ)
 
-variable [CompleteSpace E]
-
-/-- If a sequence of peak functions `φᵢ` converges uniformly to zero away from a point `x₀` and its
-integral on some finite-measure neighborhood of `x₀` converges to `1`, and `g` is integrable and
-has a limit `a` at `x₀`, then `∫ φᵢ • g` converges to `a`. Version localized to a subset. -/
+/-- The mass of a nonnegative peak tends to one. Any eventual values of the weighted
+integrals therefore converge to the limiting value of the function at the peak. -/
 theorem tendsto_setIntegral_peak_smul_of_integrableOn_of_tendsto
-    (hs : MeasurableSet s) {t : Set α} (ht : MeasurableSet t) (hts : t ⊆ s) (h'ts : t ∈ 𝓝[s] x₀)
+    (hs : MeasurableSet s) (ht : MeasurableSet t) (hts : t ⊆ s) (h'ts : t ∈ 𝓝[s] x₀)
     (h't : μ t ≠ ∞) (hnφ : ∀ᶠ i in l, ∀ x ∈ s, 0 ≤ φ i x)
     (hlφ : ∀ u : Set α, IsOpen u → x₀ ∈ u → TendstoUniformlyOn φ 0 l (s \ u))
-    (hiφ : Tendsto (fun i ↦ ∫ x in t, φ i x ∂μ) l (𝓝 1))
-    (h'iφ : ∀ᶠ i in l, AEStronglyMeasurable (φ i) (μ.restrict s))
-    (hmg : IntegrableOn g s μ) (hcg : Tendsto g (𝓝[s] x₀) (𝓝 a)) :
-    Tendsto (fun i : ι ↦ ∫ x in s, φ i x • g x ∂μ) l (𝓝 a) := by
+    (hiφ : ∀ᶠ i in l, HasBochnerIntegral (φ i) (m i) (μ.restrict t))
+    (hm : Tendsto m l (𝓝 1)) (hmg : IntegrableOn g s μ) (hcg : Tendsto g (𝓝[s] x₀) (𝓝 a))
+    (hV : ∀ᶠ i in l, HasBochnerIntegral (fun x ↦ φ i x • g x) (V i) (μ.restrict s)) :
+    Tendsto V l (𝓝 a) := by
   let h := g - t.indicator (fun _ ↦ a)
-  have A : Tendsto (fun i : ι => (∫ x in s, φ i x • h x ∂μ) + (∫ x in t, φ i x ∂μ) • a) l
-      (𝓝 (0 + (1 : ℝ) • a)) := by
-    refine Tendsto.add ?_ (Tendsto.smul hiφ tendsto_const_nhds)
-    apply tendsto_setIntegral_peak_smul_of_integrableOn_of_tendsto_aux hs ht hts h'ts
-        hnφ hlφ hiφ h'iφ
-    · apply hmg.sub
-      simp only [integrableOn_indicator_iff ht, integrableOn_const_iff (C := a)]
-      right
-      exact lt_of_le_of_lt (measure_mono inter_subset_left) (h't.lt_top)
-    · rw [← sub_self a]
-      apply Tendsto.sub hcg
-      apply tendsto_const_nhds.congr'
-      filter_upwards [h'ts] with x hx using by simp [hx]
-  simp only [one_smul, zero_add] at A
-  refine Tendsto.congr' ?_ A
-  filter_upwards [integrableOn_peak_smul_of_integrableOn_of_tendsto hs h'ts
-    hlφ hiφ h'iφ hmg hcg,
-    (tendsto_order.1 (tendsto_iff_norm_sub_tendsto_zero.1 hiφ)).2 1 zero_lt_one] with i hi h'i
-  simp only [h, Pi.sub_apply, smul_sub, ← indicator_smul_apply]
-  rw [integral_sub hi, setIntegral_indicator ht, inter_eq_right.mpr hts,
-    integral_smul_const, sub_add_cancel]
-  rw [integrable_indicator_iff ht]
-  apply Integrable.smul_const
-  rw [restrict_restrict ht, inter_eq_left.mpr hts]
-  exact .of_integral_ne_zero (fun h ↦ by simp [h] at h'i)
+  have hi : IntegrableOn h s μ := by
+    apply hmg.sub
+    simp only [integrableOn_indicator_iff ht, integrableOn_const_iff (C := a)]
+    exact Or.inr ((measure_mono inter_subset_left).trans_lt h't.lt_top)
+  have hc : Tendsto h (𝓝[s] x₀) (𝓝 0) := by
+    rw [← sub_self a]
+    apply Tendsto.sub hcg
+    exact tendsto_const_nhds.congr' (Filter.mem_of_superset h'ts
+      fun x hx ↦ (indicator_of_mem hx _).symm)
+  have hsub : ∀ᶠ i in l, HasBochnerIntegral (fun x ↦ φ i x • h x)
+      (V i - m i • a) (μ.restrict s) := by
+    filter_upwards [hiφ, hV] with i hi hVi
+    have hI : HasBochnerIntegral (t.indicator (φ i)) (m i) (μ.restrict s) := by
+      apply HasBochnerIntegral.indicator _ ht
+      rw [Measure.restrict_restrict ht, inter_eq_left.mpr hts]
+      exact hi
+    refine (hVi.sub (hI.continuousLinearMap (ContinuousLinearMap.toSpanSingleton ℝ a))).congr ?_
+    exact ae_of_all _ fun x ↦ by by_cases hx : x ∈ t <;> simp [h, hx, smul_sub]
+  have he := tendsto_setIntegral_peak_smul_of_integrableOn_of_tendsto_aux
+    hs ht hts h'ts hnφ hlφ hiφ hm hi hc hsub
+  simpa using he.add (hm.smul (tendsto_const_nhds (x := a)))
 
-/-- If a sequence of peak functions `φᵢ` converges uniformly to zero away from a point `x₀` and its
-integral on some finite-measure neighborhood of `x₀` converges to `1`, and `g` is integrable and
-has a limit `a` at `x₀`, then `∫ φᵢ • g` converges to `a`. -/
 theorem tendsto_integral_peak_smul_of_integrable_of_tendsto
-    {t : Set α} (ht : MeasurableSet t) (h'ts : t ∈ 𝓝 x₀)
+    (ht : MeasurableSet t) (h'ts : t ∈ 𝓝 x₀)
     (h't : μ t ≠ ∞) (hnφ : ∀ᶠ i in l, ∀ x, 0 ≤ φ i x)
     (hlφ : ∀ u : Set α, IsOpen u → x₀ ∈ u → TendstoUniformlyOn φ 0 l uᶜ)
-    (hiφ : Tendsto (fun i ↦ ∫ x in t, φ i x ∂μ) l (𝓝 1))
-    (h'iφ : ∀ᶠ i in l, AEStronglyMeasurable (φ i) μ)
-    (hmg : Integrable g μ) (hcg : Tendsto g (𝓝 x₀) (𝓝 a)) :
-    Tendsto (fun i : ι ↦ ∫ x, φ i x • g x ∂μ) l (𝓝 a) := by
-  suffices Tendsto (fun i : ι ↦ ∫ x in univ, φ i x • g x ∂μ) l (𝓝 a) by simpa
-  exact tendsto_setIntegral_peak_smul_of_integrableOn_of_tendsto MeasurableSet.univ ht (x₀ := x₀)
-    (subset_univ _) (by simpa [nhdsWithin_univ]) h't (by simpa)
-    (by simpa [← compl_eq_univ_sdiff] using hlφ) hiφ
-    (by simpa) (by simpa) (by simpa [nhdsWithin_univ])
+    (hiφ : ∀ᶠ i in l, HasBochnerIntegral (φ i) (m i) (μ.restrict t))
+    (hm : Tendsto m l (𝓝 1)) (hmg : Integrable g μ) (hcg : Tendsto g (𝓝 x₀) (𝓝 a))
+    (hV : ∀ᶠ i in l, HasBochnerIntegral (fun x ↦ φ i x • g x) (V i) μ) :
+    Tendsto V l (𝓝 a) :=
+  tendsto_setIntegral_peak_smul_of_integrableOn_of_tendsto MeasurableSet.univ ht (subset_univ _)
+    (x₀ := x₀) (by simpa [nhdsWithin_univ]) h't (by simpa)
+    (by simpa [← compl_eq_univ_sdiff] using hlφ) hiφ hm (by simpa)
+    (by simpa [nhdsWithin_univ]) (by simpa)
 
-/-!
-### Peak functions of the form `x ↦ (c x) ^ n / ∫ (c y) ^ n`
--/
+end Local
 
-/-- Every powered integral is positive when the function is positive at a point and every
-neighborhood of that point within the compact set has positive measure. -/
 lemma setIntegral_pow_pos_of_measure_nhdsWithin_pos
     [MetrizableSpace α] [IsLocallyFiniteMeasure μ] (hs : IsCompact s)
     (hμ : ∀ u, IsOpen u → x₀ ∈ u → 0 < μ (u ∩ s)) {c : α → ℝ} (hc : ContinuousOn c s)
     (hnc : ∀ x ∈ s, 0 ≤ c x) (hnc₀ : 0 < c x₀) (h₀ : x₀ ∈ s) (n : ℕ) :
-    0 < ∫ x in s, c x ^ n ∂μ := by
+    0 < integral (μ.restrict s) (fun x ↦ c x ^ n)
+      ((hc.pow n).integrableOn_compact hs).bochnerIntegralExists := by
   have hnonneg : 0 ≤ᵐ[μ.restrict s] fun x : α ↦ c x ^ n := by
     filter_upwards [ae_restrict_mem hs.measurableSet] with x hx
     exact pow_nonneg (hnc x hx) n
@@ -268,7 +226,8 @@ when the function is nonnegative and is positive at that point. -/
 lemma setIntegral_pow_pos_of_mem_closure_interior
     [MetrizableSpace α] [IsLocallyFiniteMeasure μ] [IsOpenPosMeasure μ] (hs : IsCompact s)
     {c : α → ℝ} (hc : ContinuousOn c s) (hnc : ∀ x ∈ s, 0 ≤ c x) (hnc₀ : 0 < c x₀)
-    (h₀ : x₀ ∈ closure (interior s)) (n : ℕ) : 0 < ∫ x in s, c x ^ n ∂μ :=
+    (h₀ : x₀ ∈ closure (interior s)) (n : ℕ) : 0 < integral (μ.restrict s) (fun x ↦ c x ^ n)
+      ((hc.pow n).integrableOn_compact hs).bochnerIntegralExists :=
   setIntegral_pow_pos_of_measure_nhdsWithin_pos hs
     (fun _ hu hx ↦ measure_inter_pos_of_mem_closure_interior h₀ hu hx) hc hnc hnc₀
     (closure_minimal interior_subset hs.isClosed h₀) n
@@ -286,10 +245,13 @@ theorem tendsto_setIntegral_pow_smul_of_unique_maximum_of_isCompact_of_measure_n
     [MetrizableSpace α] [IsLocallyFiniteMeasure μ] (hs : IsCompact s)
     (hμ : ∀ u, IsOpen u → x₀ ∈ u → 0 < μ (u ∩ s)) {c : α → ℝ} (hc : ContinuousOn c s)
     (h'c : ∀ y ∈ s, y ≠ x₀ → c y < c x₀) (hnc : ∀ x ∈ s, 0 ≤ c x) (hnc₀ : 0 < c x₀) (h₀ : x₀ ∈ s)
-    (hmg : IntegrableOn g s μ) (hcg : ContinuousWithinAt g s x₀) :
-    Tendsto (fun n : ℕ ↦ Checked.inv (∫ x in s, c x ^ n ∂μ)
+    (hmg : IntegrableOn g s μ) (hcg : ContinuousWithinAt g s x₀)
+    {V : ℕ → E} (hV : ∀ᶠ n in atTop,
+      HasBochnerIntegral (fun x ↦ c x ^ n • g x) (V n) (μ.restrict s)) :
+    Tendsto (fun n : ℕ ↦ Checked.inv (integral (μ.restrict s) (fun x ↦ c x ^ n)
+      ((hc.pow n).integrableOn_compact hs).bochnerIntegralExists)
       (setIntegral_pow_pos_of_measure_nhdsWithin_pos hs hμ hc hnc hnc₀ h₀ n).ne'.isUnit •
-      ∫ x in s, c x ^ n • g x ∂μ)
+      V n)
       atTop (𝓝 (g x₀)) := by
   /- We apply the general result
     `tendsto_setIntegral_peak_smul_of_integrableOn_of_continuousWithinAt` to the sequence of
@@ -300,17 +262,22 @@ theorem tendsto_setIntegral_pow_smul_of_unique_maximum_of_isCompact_of_measure_n
     It follows that, on `s \ u`, then `φₙ x ≤ t ^ n / (t' ^ n μ v)`,
     which tends (exponentially fast) to zero with `n`. -/
   have P := setIntegral_pow_pos_of_measure_nhdsWithin_pos hs hμ hc hnc hnc₀ h₀
-  let φ (n : ℕ) (x : α) := Checked.inv (∫ y in s, c y ^ n ∂μ) (P n).ne'.isUnit * c x ^ n
+  have I : ∀ n : ℕ, IntegrableOn (fun x ↦ c x ^ n) s μ :=
+    fun n ↦ (hc.pow n).integrableOn_compact hs
+  let W := fun n ↦ integral (μ.restrict s) (fun x ↦ c x ^ n) (I n).bochnerIntegralExists
+  let φ (n : ℕ) (x : α) := Checked.inv (W n) (P n).ne'.isUnit * c x ^ n
   have hnφ (n : ℕ) (x : α) (hx : x ∈ s) : 0 ≤ φ n x :=
     mul_nonneg (inv_nonneg.2 (P n).le) (pow_nonneg (hnc x hx) _)
-  have I : ∀ n, IntegrableOn (fun x => c x ^ n) s μ := fun n =>
-    ContinuousOn.integrableOn_compact hs (hc.pow n)
-  have J : ∀ n, 0 ≤ᵐ[μ.restrict s] fun x : α => c x ^ n := by
+  have J : ∀ n : ℕ, 0 ≤ᵐ[μ.restrict s] fun x : α ↦ c x ^ n := by
     intro n
     filter_upwards [ae_restrict_mem hs.measurableSet] with x hx
     exact pow_nonneg (hnc x hx) n
-  have hiφ : ∀ n, ∫ x in s, φ n x ∂μ = 1 := fun n => by
-    rw [integral_const_mul, inv_mul_cancel₀]
+  have hiφ (n : ℕ) : HasBochnerIntegral (φ n) 1 (μ.restrict s) := by
+    have hu := (P n).ne'.isUnit
+    have h := (hasBochnerIntegral_integral (I n).bochnerIntegralExists).smul
+      (Checked.inv (W n) hu)
+    change HasBochnerIntegral (φ n) (Checked.inv (W n) hu * W n) (μ.restrict s) at h
+    rwa [inv_mul_cancel₀] at h
   have A : ∀ u : Set α, IsOpen u → x₀ ∈ u → TendstoUniformlyOn φ 0 atTop (s \ u) := by
     intro u u_open x₀u
     obtain ⟨t, t_pos, tx₀, ht⟩ : ∃ t, 0 ≤ t ∧ t < c x₀ ∧ ∀ x ∈ s \ u, c x ≤ t := by
@@ -330,18 +297,18 @@ theorem tendsto_setIntegral_pow_smul_of_unique_maximum_of_isCompact_of_measure_n
       ((measure_mono inter_subset_right).trans_lt hs.measure_lt_top).ne
     have M : ∀ n, ∀ x ∈ s \ u, φ n x ≤ (μ.real (v ∩ s))⁻¹ * (t / t') ^ n := by
       intro n x hx
-      have B : t' ^ n * μ.real (v ∩ s) ≤ ∫ y in s, c y ^ n ∂μ :=
-        calc
-          t' ^ n * μ.real (v ∩ s) = ∫ _ in v ∩ s, t' ^ n ∂μ := by simp [mul_comm]
-          _ ≤ ∫ y in v ∩ s, c y ^ n ∂μ := by
-            apply setIntegral_mono_on _ _ (v_open.measurableSet.inter hs.measurableSet) _
-            · refine integrableOn_const (C := t' ^ n) ?_
-              exact (lt_of_le_of_lt (measure_mono inter_subset_right) hs.measure_lt_top).ne
-            · exact (I n).mono inter_subset_right le_rfl
-            · intro x hx
-              exact pow_le_pow_left₀ t'_pos.le (hv hx).le _
-          _ ≤ ∫ y in s, c y ^ n ∂μ :=
-            setIntegral_mono_set (I n) (J n) (Eventually.of_forall inter_subset_right)
+      have B : t' ^ n * μ.real (v ∩ s) ≤ W n := by
+        have hm : MeasurableSet (v ∩ s) := v_open.measurableSet.inter hs.measurableSet
+        have : IsFiniteMeasure (μ.restrict (v ∩ s)) :=
+          isFiniteMeasure_restrict.mpr ((measure_mono inter_subset_right).trans_lt
+            hs.measure_lt_top).ne
+        have hlo := hasBochnerIntegral_const (μ := μ.restrict (v ∩ s)) (t' ^ n)
+        rw [measureReal_restrict_apply_univ, smul_eq_mul, mul_comm] at hlo
+        have hi := ((I n).mono_set (s := v ∩ s) inter_subset_right).bochnerIntegralExists
+        refine (hlo.mono (hasBochnerIntegral_integral hi) ?_).trans
+          (setIntegral_mono_set (I n).bochnerIntegralExists (J n)
+            (Eventually.of_forall inter_subset_right) hi)
+        exact (ae_restrict_mem hm).mono fun x hx ↦ pow_le_pow_left₀ t'_pos.le (hv hx).le _
       have hden : 0 < t' ^ n * μ.real (v ∩ s) := mul_pos (pow_pos t'_pos n) hvol
       calc
         φ n x ≤ (t' ^ n * μ.real (v ∩ s))⁻¹ * t ^ n := by
@@ -362,38 +329,28 @@ theorem tendsto_setIntegral_pow_smul_of_unique_maximum_of_isCompact_of_measure_n
     filter_upwards [(tendsto_order.1 N).2 ε εpos] with n hn x hx
     simp only [Pi.zero_apply, dist_zero_left, Real.norm_of_nonneg (hnφ n x hx.1)]
     exact (M n x hx).trans_lt hn
-  have : Tendsto (fun i : ℕ => ∫ x : α in s, φ i x • g x ∂μ) atTop (𝓝 (g x₀)) := by
-    have B : Tendsto (fun i ↦ ∫ (x : α) in s, φ i x ∂μ) atTop (𝓝 1) :=
-      tendsto_const_nhds.congr (fun n ↦ (hiφ n).symm)
-    have C : ∀ᶠ (i : ℕ) in atTop, AEStronglyMeasurable (fun x ↦ φ i x) (μ.restrict s) := by
-      apply Eventually.of_forall (fun n ↦ ((I n).const_mul _).aestronglyMeasurable)
-    exact tendsto_setIntegral_peak_smul_of_integrableOn_of_tendsto hs.measurableSet
-      hs.measurableSet (Subset.rfl) (self_mem_nhdsWithin)
-      hs.measure_lt_top.ne (Eventually.of_forall hnφ) A B C hmg hcg
-  convert! this
-  simp_rw [φ, ← smul_smul, integral_smul]
+  refine tendsto_setIntegral_peak_smul_of_integrableOn_of_tendsto hs.measurableSet
+    hs.measurableSet Subset.rfl self_mem_nhdsWithin hs.measure_lt_top.ne
+    (Eventually.of_forall hnφ) A (Eventually.of_forall hiφ) tendsto_const_nhds hmg hcg ?_
+  filter_upwards [hV] with n hn
+  simpa only [φ, mul_smul, Pi.smul_def, W] using!
+    hn.smul (Checked.inv (W n) (P n).ne'.isUnit)
 
-/-- If a continuous function `c` realizes its maximum at a unique point `x₀` in a compact set `s`,
-then the sequence of functions `(c x) ^ n / ∫ (c x) ^ n` is a sequence of peak functions
-concentrating around `x₀`. Therefore, `∫ (c x) ^ n * g / ∫ (c x) ^ n` converges to `g x₀` if `g` is
-integrable on `s` and continuous at `x₀`.
-
-Version assuming that `μ` gives positive mass to all open sets.
-For a less precise but more usable version, see
-`tendsto_setIntegral_pow_smul_of_unique_maximum_of_isCompact_of_continuousOn`.
--/
 theorem tendsto_setIntegral_pow_smul_of_unique_maximum_of_isCompact_of_integrableOn
     [MetrizableSpace α] [IsLocallyFiniteMeasure μ] [IsOpenPosMeasure μ] (hs : IsCompact s)
     {c : α → ℝ} (hc : ContinuousOn c s) (h'c : ∀ y ∈ s, y ≠ x₀ → c y < c x₀)
     (hnc : ∀ x ∈ s, 0 ≤ c x) (hnc₀ : 0 < c x₀) (h₀ : x₀ ∈ closure (interior s))
-    (hmg : IntegrableOn g s μ) (hcg : ContinuousWithinAt g s x₀) :
-    Tendsto (fun n : ℕ ↦ Checked.inv (∫ x in s, c x ^ n ∂μ)
+    (hmg : IntegrableOn g s μ) (hcg : ContinuousWithinAt g s x₀)
+    {V : ℕ → E} (hV : ∀ᶠ n in atTop,
+      HasBochnerIntegral (fun x ↦ c x ^ n • g x) (V n) (μ.restrict s)) :
+    Tendsto (fun n : ℕ ↦ Checked.inv (integral (μ.restrict s) (fun x ↦ c x ^ n)
+      ((hc.pow n).integrableOn_compact hs).bochnerIntegralExists)
       (setIntegral_pow_pos_of_mem_closure_interior hs hc hnc hnc₀ h₀ n).ne'.isUnit •
-      ∫ x in s, c x ^ n • g x ∂μ) atTop
+      V n) atTop
       (𝓝 (g x₀)) := by
   exact tendsto_setIntegral_pow_smul_of_unique_maximum_of_isCompact_of_measure_nhdsWithin_pos hs
     (fun _ hu hx ↦ measure_inter_pos_of_mem_closure_interior h₀ hu hx) hc h'c hnc hnc₀
-    (closure_minimal interior_subset hs.isClosed h₀) hmg hcg
+    (closure_minimal interior_subset hs.isClosed h₀) hmg hcg hV
 
 /-- If a continuous function `c` realizes its maximum at a unique point `x₀` in a compact set `s`,
 then the sequence of functions `(c x) ^ n / ∫ (c x) ^ n` is a sequence of peak functions
@@ -403,19 +360,23 @@ theorem tendsto_setIntegral_pow_smul_of_unique_maximum_of_isCompact_of_continuou
     [MetrizableSpace α] [IsLocallyFiniteMeasure μ] [IsOpenPosMeasure μ] (hs : IsCompact s)
     {c : α → ℝ} (hc : ContinuousOn c s) (h'c : ∀ y ∈ s, y ≠ x₀ → c y < c x₀)
     (hnc : ∀ x ∈ s, 0 ≤ c x) (hnc₀ : 0 < c x₀) (h₀ : x₀ ∈ closure (interior s))
-    (hmg : ContinuousOn g s) :
-    Tendsto (fun n : ℕ ↦ Checked.inv (∫ x in s, c x ^ n ∂μ)
+    (hmg : ContinuousOn g s)
+    {V : ℕ → E} (hV : ∀ᶠ n in atTop,
+      HasBochnerIntegral (fun x ↦ c x ^ n • g x) (V n) (μ.restrict s)) :
+    Tendsto (fun n : ℕ ↦ Checked.inv (integral (μ.restrict s) (fun x ↦ c x ^ n)
+      ((hc.pow n).integrableOn_compact hs).bochnerIntegralExists)
       (setIntegral_pow_pos_of_mem_closure_interior hs hc hnc hnc₀ h₀ n).ne'.isUnit •
-      ∫ x in s, c x ^ n • g x ∂μ) atTop (𝓝 (g x₀)) :=
+      V n) atTop (𝓝 (g x₀)) :=
   have hx : x₀ ∈ s := closure_minimal interior_subset hs.isClosed h₀
   tendsto_setIntegral_pow_smul_of_unique_maximum_of_isCompact_of_integrableOn hs hc h'c hnc hnc₀ h₀
-    (hmg.integrableOn_compact hs) (hmg x₀ hx)
+    (hmg.integrableOn_compact hs) (hmg x₀ hx) hV
 
 /-!
 ### Peak functions of the form `x ↦ c ^ dim * φ (c x)`
 -/
 
 open Module Bornology
+open scoped Pointwise
 
 variable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F] [FiniteDimensional ℝ F]
   [SigmaAlgebra F] [BorelSpace F] {μ : Measure F} [IsAddHaarMeasure μ]
@@ -425,15 +386,21 @@ Then suitable renormalizations of `φ` form a sequence of peak functions around 
 `∫ (c ^ d * φ (c • x)) • g x` converges to `g 0` as `c → ∞` if `g` is continuous at `0`
 and integrable. -/
 theorem tendsto_integral_comp_smul_smul_of_integrable
-    {φ : F → ℝ} (hφ : ∀ x, 0 ≤ φ x) (h'φ : ∫ x, φ x ∂μ = 1)
+    {φ : F → ℝ} (hφ : ∀ x, 0 ≤ φ x) (h'φ : HasBochnerIntegral φ 1 μ)
     (h : Tendsto (fun x ↦ ‖x‖ ^ finrank ℝ F * φ x) (cobounded F) (𝓝 0))
-    {g : F → E} (hg : Integrable g μ) (h'g : ContinuousAt g 0) :
-    Tendsto (fun (c : ℝ) ↦ ∫ x, (c ^ (finrank ℝ F) * φ (c • x)) • g x ∂μ) atTop (𝓝 (g 0)) := by
-  have I : Integrable φ μ := integrable_of_integral_eq_one h'φ
-  apply tendsto_integral_peak_smul_of_integrable_of_tendsto (t := closedBall 0 1) (x₀ := 0)
-  · exact isClosed_closedBall.measurableSet
-  · exact closedBall_mem_nhds _ zero_lt_one
-  · exact (isCompact_closedBall 0 1).measure_ne_top
+    {g : F → E} (hg : Integrable g μ) (h'g : ContinuousAt g 0)
+    {V : ℝ → E} (hV : ∀ᶠ c in atTop, HasBochnerIntegral
+      (fun x ↦ (c ^ finrank ℝ F * φ (c • x)) • g x) (V c) μ) :
+    Tendsto V atTop (𝓝 (g 0)) := by
+  let m := fun c : ℝ ↦ integral (μ.restrict (closedBall 0 c)) φ
+    h'φ.integrable.integrableOn.bochnerIntegralExists
+  have hm : Tendsto m atTop (𝓝 1) :=
+    (aecover_closedBall tendsto_id).integral_tendsto_of_countably_generated h'φ
+      (Eventually.of_forall fun _ ↦ hasBochnerIntegral_integral _)
+  refine tendsto_integral_peak_smul_of_integrable_of_tendsto
+    (φ := fun c x ↦ c ^ finrank ℝ F * φ (c • x)) (t := closedBall 0 1) (x₀ := 0)
+    isClosed_closedBall.measurableSet (closedBall_mem_nhds _ zero_lt_one)
+    (isCompact_closedBall 0 1).measure_ne_top ?_ ?_ ?_ hm hg h'g hV
   · filter_upwards [Ici_mem_atTop 0] with c (hc : 0 ≤ c) x using mul_nonneg (by positivity) (hφ _)
   · intro u u_open hu
     apply tendstoUniformlyOn_iff.2 (fun ε εpos ↦ ?_)
@@ -465,38 +432,43 @@ theorem tendsto_integral_comp_smul_smul_of_integrable
         simp only [mem_compl_iff, mem_closedBall, dist_zero_right, norm_smul, Real.norm_eq_abs,
           abs_of_nonneg cpos.le, not_le]
         exact hc.trans_le (by gcongr)
-  · have : Tendsto (fun c ↦ ∫ (x : F) in closedBall 0 c, φ x ∂μ) atTop (𝓝 1) := by
-      rw [← h'φ]
-      exact (aecover_closedBall tendsto_id).integral_tendsto_of_countably_generated I
-    apply this.congr'
-    filter_upwards [Ioi_mem_atTop 0] with c (hc : 0 < c)
-    rw [integral_const_mul, setIntegral_comp_smul_of_pos _ _ _ hc, smul_eq_mul, ← mul_assoc,
-      mul_inv_cancel₀, _root_.smul_closedBall _ _ zero_le_one]
-    simp [abs_of_nonneg hc.le]
   · filter_upwards [Ioi_mem_atTop 0] with c (hc : 0 < c)
-    exact (I.comp_smul hc.ne').aestronglyMeasurable.const_mul _
-  · exact hg
-  · exact h'g
+    have hp : 0 < c ^ finrank ℝ F := by positivity
+    have A : MeasurableEmbedding (fun x : F ↦ c • x) :=
+      (Homeomorph.smul (Units.mk0 c hc.ne')).isClosedEmbedding.measurableEmbedding
+    have hC : HasBochnerIntegral φ (m c) (μ.restrict ((fun x : F ↦ c • x) '' closedBall 0 1)) := by
+      change HasBochnerIntegral φ (m c) (μ.restrict (c • closedBall 0 1))
+      rw [_root_.smul_closedBall _ _ zero_le_one]
+      simpa only [smul_zero, Real.norm_eq_abs, abs_of_pos hc, mul_one] using!
+        (show HasBochnerIntegral φ (m c) (μ.restrict (closedBall 0 c)) from
+          hasBochnerIntegral_integral _)
+    have hD := hC.smul_measure
+      (c := ENNReal.ofReal |(c ^ finrank ℝ F)⁻¹|) ENNReal.ofReal_ne_top
+    rw [← Measure.restrict_smul, ← map_addHaar_smul μ hc.ne', A.restrict_map,
+      preimage_image_eq _ A.injective, ENNReal.toReal_ofReal (abs_nonneg _),
+      abs_of_pos (inv_pos.mpr hp)] at hD
+    have hscaled := (A.hasBochnerIntegral_map_iff.mp hD).smul (c ^ finrank ℝ F)
+    rw [smul_inv_smul₀] at hscaled
+    exact hscaled
 
-/-- Consider a nonnegative function `φ` with integral one, decaying quickly enough at infinity.
-Then suitable renormalizations of `φ` form a sequence of peak functions around any point:
-`∫ (c ^ d * φ (c • (x₀ - x)) • g x` converges to `g x₀` as `c → ∞` if `g` is continuous at `x₀`
-and integrable. -/
+/-- The same estimate after translating the peak to an arbitrary point. -/
 theorem tendsto_integral_comp_smul_smul_of_integrable'
-    {φ : F → ℝ} (hφ : ∀ x, 0 ≤ φ x) (h'φ : ∫ x, φ x ∂μ = 1)
+    {φ : F → ℝ} (hφ : ∀ x, 0 ≤ φ x) (h'φ : HasBochnerIntegral φ 1 μ)
     (h : Tendsto (fun x ↦ ‖x‖ ^ finrank ℝ F * φ x) (cobounded F) (𝓝 0))
-    {g : F → E} {x₀ : F} (hg : Integrable g μ) (h'g : ContinuousAt g x₀) :
-    Tendsto (fun (c : ℝ) ↦ ∫ x, (c ^ (finrank ℝ F) * φ (c • (x₀ - x))) • g x ∂μ)
-      atTop (𝓝 (g x₀)) := by
+    {g : F → E} {x₀ : F} (hg : Integrable g μ) (h'g : ContinuousAt g x₀)
+    {V : ℝ → E} (hV : ∀ᶠ c in atTop, HasBochnerIntegral
+      (fun x ↦ (c ^ finrank ℝ F * φ (c • (x₀ - x))) • g x) (V c) μ) :
+    Tendsto V atTop (𝓝 (g x₀)) := by
   let f := fun x ↦ g (x₀ - x)
-  have If : Integrable f μ := by simpa [f, sub_eq_add_neg] using (hg.comp_add_left x₀).comp_neg
-  have : Tendsto (fun (c : ℝ) ↦ ∫ x, (c ^ (finrank ℝ F) * φ (c • x)) • f x ∂μ)
-      atTop (𝓝 (f 0)) := by
-    apply tendsto_integral_comp_smul_smul_of_integrable hφ h'φ h If
-    have A : ContinuousAt g (x₀ - 0) := by simpa using h'g
-    exact A.comp <| by fun_prop
-  simp only [f, sub_zero] at this
-  convert! this using 2 with c
-  conv_rhs => rw [← integral_add_left_eq_self x₀ (μ := μ)
-    (f := fun x ↦ (c ^ finrank ℝ F * φ (c • x)) • g (x₀ - x)), ← integral_neg_eq_self]
-  simp [sub_eq_add_neg]
+  have hi : Integrable f μ := by
+    simpa [f, sub_eq_add_neg] using (hg.comp_add_left x₀).comp_neg
+  have hc : ContinuousAt f 0 := by
+    have hs : ContinuousAt g (x₀ - 0) := by simpa using h'g
+    exact hs.comp (by fun_prop)
+  have hV' : ∀ᶠ c in atTop, HasBochnerIntegral
+      (fun x ↦ (c ^ finrank ℝ F * φ (c • x)) • f x) (V c) μ := by
+    filter_upwards [hV] with c hc
+    simpa only [Function.comp_def, sub_sub_cancel, f] using!
+      hc.comp_measurePreserving (measurePreserving_sub_left μ x₀)
+  simpa only [f, sub_zero] using!
+    tendsto_integral_comp_smul_smul_of_integrable hφ h'φ h hi hc hV'

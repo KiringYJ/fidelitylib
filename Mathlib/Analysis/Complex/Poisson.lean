@@ -135,20 +135,6 @@ lemma continuous_herglotzRieszKernel (c w : ℂ) : Continuous (herglotzRieszKern
     (continuous_subtype_val.sub continuous_const)
     (h₀ := fun z ↦ (sub_ne_zero.mpr (mem_compl_singleton_iff.mp z.2)).isUnit)
 
-private theorem circleAverageOn_sub_center_smul {c : ℂ} {R : ℝ}
-    (g : sphere c |R| → E) :
-    Real.circleAverageOn (fun z : sphere c |R| ↦ (z.val - c) • g z) =
-      (2 * π * I : ℂ)⁻¹ • circleIntegralOn
-        (fun z : sphere c (abs |R|) ↦ g ⟨z.val, by simpa only [abs_abs] using z.2⟩) c |R| := by
-  by_cases hR : R = 0
-  · subst R
-    rw [circleIntegralOn_sphere]
-    simp only [deriv_circleMap]
-    simp [circleAverageOn, circleMap_zero_radius, Function.const_apply]
-  · simpa only [inv_smul_smul₀] using
-      (Real.circleAverageOn_eq_circleIntegralOn
-        (f := fun z : sphere c |R| ↦ (z.val - c) • g z) hR)
-
 private theorem poisson_reflected_denominator {c w y : ℂ} {R : ℝ}
     (hw : w ∈ ball c R) (hy : y ∈ closedBall c R) :
     IsUnit ((R : ℂ) ^ 2 - (starRingEnd ℂ) (w - c) * (y - c)) := by
@@ -190,23 +176,14 @@ private lemma intervalIntegrable_smul_on_sphere {c : ℂ} {R : ℝ} (hf : Circle
   ((circleIntegrable_def _ _ _).mp hf).continuousOn_smul
     (hk.comp ((continuous_circleMap c |R|).subtype_mk _)).continuousOn
 
-private lemma circleAverageOn_add {c : ℂ} {R : ℝ} {u v : sphere c |R| → E}
-    (hu : IntervalIntegrable (fun θ : ℝ ↦
-      u ⟨circleMap c |R| θ, circleMap_mem_sphere c (abs_nonneg R) θ⟩) volume 0 (2 * π))
-    (hv : IntervalIntegrable (fun θ : ℝ ↦
-      v ⟨circleMap c |R| θ, circleMap_mem_sphere c (abs_nonneg R) θ⟩) volume 0 (2 * π)) :
-    Real.circleAverageOn (fun z ↦ u z + v z) =
-      Real.circleAverageOn u + Real.circleAverageOn v := by
-  simp only [circleAverageOn, intervalIntegral.integral_add hu hv, smul_add]
-
 /-- The Poisson integral formula for the real part of the Herglotz–Riesz kernel. -/
-theorem DiffContOnCl.circleAverage_re_herglotzRieszKernel_smul [CompleteSpace E] {c : ℂ}
+theorem DiffContOnCl.circleAverage_re_herglotzRieszKernel_smul {c : ℂ}
     (hf : DiffContOnCl ℂ f (ball c R)) (hw : w ∈ ball c R) :
-    Real.circleAverageOn (fun z : sphere c |R| ↦
+    HasCircleAverageOn (fun z : sphere c |R| ↦
       (herglotzRieszKernel c w
         ⟨z.val, mem_compl_singleton_iff.mpr
           (sub_ne_zero.mp (isUnit_sub_of_mem_sphere_of_mem_ball hw z).ne_zero)⟩).re •
-        f z.val) = f w := by
+        f z.val) (f w) := by
   have hR : 0 < R := pos_of_mem_ball hw
   let q (z : ℂ) := (R : ℂ) ^ 2 - (starRingEnd ℂ) (w - c) * (z - c)
   let U : Set ℂ := {z | IsUnit (q z)}
@@ -238,28 +215,22 @@ theorem DiffContOnCl.circleAverage_re_herglotzRieszKernel_smul [CompleteSpace E]
     (isUnit_sub_of_mem_sphere_of_mem_ball hw z)
   let A (z : S) := k z • f z.val
   let B (z : S) := (z.val - c) • g z.val
-  have hAc : Continuous k :=
-    (continuous_subtype_val.sub continuous_const).div₀
-      (continuous_subtype_val.sub continuous_const)
-  have hAcircle : Real.circleAverageOn A = f w := by
+  have hAcircle : HasCircleAverageOn A (f w) := by
     have hfAbs : DiffContOnCl ℂ f (ball c |R|) := by simpa only [abs_of_pos hR] using hf
     have hwAbs : w ∈ ball c |R| := by simpa only [abs_of_pos hR] using hw
     exact hfAbs.circleAverage_smul_div hwAbs
-  have hBcircle : Real.circleAverageOn B = 0 := by
-    rw [circleAverageOn_sub_center_smul (fun z : S ↦ g z.val), circleIntegralOn_sphere]
-    change (2 * π * I : ℂ)⁻¹ • circleIntegral g c |R| = 0
-    rw [abs_of_pos hR, hgd.circleIntegral_eq_zero hR.le, smul_zero]
-  have hsub : sphere c (abs |R|) ⊆ closedBall c R := by
-    rw [abs_abs, abs_of_pos hR]
-    exact sphere_subset_closedBall
-  have hfint : CircleIntegrable f c |R| := (hf.continuousOn_ball.mono hsub).circleIntegrable'
-  have hAint := intervalIntegrable_smul_on_sphere hfint hAc
-  have hBcont : ContinuousOn (fun z : ℂ ↦ (z - c) • g z) (sphere c (abs |R|)) :=
-    ((continuous_id.sub continuous_const).continuousOn).smul (hgd.continuousOn_ball.mono hsub)
-  have hBint : IntervalIntegrable
-      (fun θ : ℝ ↦ B ⟨circleMap c |R| θ, circleMap_mem_sphere c (abs_nonneg R) θ⟩)
-      volume 0 (2 * π) := by
-    exact hBcont.circleIntegrable' (R := |R|)
+  have hBcircle : HasCircleAverageOn B 0 := by
+    have hg : HasCircleIntegral g 0 c |R| := by
+      rw [abs_of_pos hR]
+      exact hgd.circleIntegral_eq_zero hR.le
+    unfold HasCircleAverageOn
+    rw [smul_zero]
+    have h := HasIntervalIntegral.smul hg (-I)
+    rw [smul_zero] at h
+    refine h.congr_ae (.of_forall fun θ ↦ ?_)
+    dsimp only [B]
+    rw [deriv_circleMap, ← circleMap_sub_center c |R| θ, smul_smul, mul_comm (-I), mul_assoc,
+      mul_neg, I_mul_I, neg_neg, mul_one]
   have hpoint (z : S) :
       (herglotzRieszKernel c w
         ⟨z.val, mem_compl_singleton_iff.mpr
@@ -282,183 +253,157 @@ theorem DiffContOnCl.circleAverage_re_herglotzRieszKernel_smul [CompleteSpace E]
     congr 1
     rw [mul_assoc, mul_left_comm]
   simp_rw [hpoint]
-  rw [circleAverageOn_add hAint hBint, hAcircle, hBcircle, add_zero]
+  have h := HasIntervalIntegral.add hAcircle hBcircle
+  rw [smul_zero, add_zero] at h
+  exact h
 
 /-- The Poisson integral formula with the Herglotz–Riesz kernel expanded. -/
-theorem DiffContOnCl.circleAverage_re_herglotzRieszKernel_smul' [CompleteSpace E] {c : ℂ}
+theorem DiffContOnCl.circleAverage_re_herglotzRieszKernel_smul' {c : ℂ}
     (hf : DiffContOnCl ℂ f (ball c R)) (hw : w ∈ ball c R) :
-    Real.circleAverageOn (fun z : sphere c |R| ↦
+    HasCircleAverageOn (fun z : sphere c |R| ↦
       (Checked.div (z.val - c + (w - c)) (z.val - w)
-        (isUnit_sub_of_mem_sphere_of_mem_ball hw z)).re • f z.val) = f w := by
+        (isUnit_sub_of_mem_sphere_of_mem_ball hw z)).re • f z.val) (f w) := by
   simpa only [herglotzRieszKernel_def] using hf.circleAverage_re_herglotzRieszKernel_smul hw
 
 /-- The Poisson integral formula for complex differentiable functions. -/
-theorem DiffContOnCl.circleAverage_poissonKernel_smul [CompleteSpace E] {c : ℂ}
+theorem DiffContOnCl.circleAverage_poissonKernel_smul {c : ℂ}
     (hf : DiffContOnCl ℂ f (ball c R)) (hw : w ∈ ball c R) :
-    Real.circleAverageOn (fun z : sphere c |R| ↦
+    HasCircleAverageOn (fun z : sphere c |R| ↦
       poissonKernel c w ⟨z.val, mem_compl_singleton_iff.mpr
           (sub_ne_zero.mp (isUnit_sub_of_mem_sphere_of_mem_ball hw z).ne_zero)⟩ •
-        f z.val) = f w := by
+        f z.val) (f w) := by
   simpa only [poissonKernel_eq_re_herglotzRieszKernel, Function.comp_apply] using
     hf.circleAverage_re_herglotzRieszKernel_smul hw
 
 /-- The Poisson integral formula with the Poisson kernel expanded. -/
-theorem DiffContOnCl.circleAverage_poissonKernel_smul' [CompleteSpace E] {c : ℂ}
+theorem DiffContOnCl.circleAverage_poissonKernel_smul' {c : ℂ}
     (hf : DiffContOnCl ℂ f (ball c R)) (hw : w ∈ ball c R) :
-    Real.circleAverageOn (fun z : sphere c |R| ↦ Checked.div
+    HasCircleAverageOn (fun z : sphere c |R| ↦ Checked.div
       (‖z.val - c‖ ^ 2 - ‖w - c‖ ^ 2) (‖z.val - w‖ ^ 2)
       ((norm_ne_zero_iff.mpr (isUnit_sub_of_mem_sphere_of_mem_ball hw z).ne_zero).isUnit.pow 2)
-        • f z.val) = f w := by
+        • f z.val) (f w) := by
   simpa only [poissonKernel_def] using hf.circleAverage_poissonKernel_smul hw
+
+/-- The angular integral for the Herglotz–Riesz average exists in a complete target. -/
+theorem circleAverageOnExists_herglotzRieszKernel_smul [CompleteSpace E]
+    (hf : CircleIntegrable f 0 |R|) (hw : w ∉ sphere 0 |R|) :
+    CircleAverageOnExists (fun z : sphere (0 : ℂ) |R| ↦
+      herglotzRieszKernel 0 w ⟨z.val,
+        mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 hw)⟩ • f z.val) := by
+  apply circleAverageOnExists_iff.mpr
+  exact (intervalIntegrable_smul_on_sphere hf
+    ((continuous_herglotzRieszKernel 0 w).comp
+      (continuous_subtype_val.subtype_mk fun z ↦
+        mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 hw)))).intervalIntegralExists
 
 /-- Taking real parts commutes with the Herglotz–Riesz average of a real-valued function. -/
 theorem re_circleAverage_herglotzRieszKernel_smul {g : ℂ → ℝ}
-    (hg : CircleIntegrable g 0 |R|) (hw : w ∉ sphere 0 |R|) :
-    (Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
+    (hw : w ∉ sphere 0 |R|) {v : ℂ}
+    (hv : HasCircleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
       herglotzRieszKernel 0 w ⟨z.val,
-        mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 hw)⟩ • (g z.val : ℂ))).re =
-      Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
-        (herglotzRieszKernel 0 w ⟨z.val,
-          mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 hw)⟩).re • g z.val) := by
-  let k (z : sphere (0 : ℂ) |R|) :=
-    herglotzRieszKernel 0 w ⟨z.val, mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 hw)⟩
-  have hk : Continuous k := (continuous_herglotzRieszKernel 0 w).comp
-    (continuous_subtype_val.subtype_mk _)
-  have hg' : CircleIntegrable (fun z ↦ (g z : ℂ)) 0 |R| := by
-    simp only [CircleIntegrable, intervalIntegrable_iff] at hg ⊢
-    exact Complex.ofRealCLM.integrable_comp hg
-  have hi := intervalIntegrable_smul_on_sphere hg' hk
-  change Complex.reCLM (Real.circleAverageOn (fun z ↦ k z • (g z.val : ℂ))) =
-    Real.circleAverageOn (fun z ↦ (k z).re • g z.val)
-  simp only [Real.circleAverageOn, map_smul]
-  rw [← Complex.reCLM.intervalIntegral_comp_comm hi]
-  simp only [Complex.reCLM_apply, smul_eq_mul, Complex.mul_re,
+        mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 hw)⟩ • (g z.val : ℂ)) v) :
+    HasCircleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
+      (herglotzRieszKernel 0 w ⟨z.val,
+        mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 hw)⟩).re • g z.val) v.re := by
+  have h := HasIntervalIntegral.continuousLinearMap hv Complex.reCLM
+  rw [map_smul] at h
+  refine h.congr_ae (.of_forall fun θ ↦ ?_)
+  simp only [Function.comp_apply, Complex.reCLM_apply, smul_eq_mul, Complex.mul_re,
     Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
-
-private lemma circleAverageOn_const_smul {c : ℂ} {R : ℝ}
-    (a : ℂ) (g : sphere c |R| → E) :
-    Real.circleAverageOn (fun z ↦ a • g z) = a • Real.circleAverageOn g := by
-  simp only [Real.circleAverageOn, intervalIntegral.integral_smul]
-  rw [smul_comm]
-
-private lemma circleAverageOn_herglotzRieszKernel_smul_eq_integral_sub
-    (hf : CircleIntegrable f 0 |R|) (hw : w ∉ sphere 0 |R|) :
-    Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
-      herglotzRieszKernel 0 w ⟨z.val,
-        mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 hw)⟩ • f z.val) =
-    (2 * (2 * π * I)⁻¹ : ℂ) • circleIntegralOn (fun z : sphere (0 : ℂ) (abs |R|) ↦
-      Checked.inv (z.val - w) (sub_ne_zero.mpr (ne_of_mem_of_not_mem
-        (by simpa only [abs_abs] using z.2 : z.val ∈ sphere 0 |R|) hw)).isUnit • f z.val) 0 |R| -
-      Real.circleAverage f 0 R := by
-  let S := sphere (0 : ℂ) |R|
-  let k (z : S) := Checked.inv (z.val - w)
-    (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit
-  let A (z : S) := z.val • k z • f z.val
-  have hkc : Continuous k := ((continuous_subtype_val.sub continuous_const)).fun_inv₀
-  have hai : IntervalIntegrable (fun θ : ℝ ↦
-      A ⟨circleMap 0 |R| θ, circleMap_mem_sphere 0 (abs_nonneg R) θ⟩)
-      volume 0 (2 * π) := by
-    simpa only [A, Pi.mul_apply, mul_smul] using
-      intervalIntegrable_smul_on_sphere hf (continuous_subtype_val.mul hkc)
-  have hH (z : S) : herglotzRieszKernel 0 w ⟨z.val,
-    mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 hw)⟩ =
-      Checked.div (2 * z.val) (z.val - w)
-        (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit - 1 := by
-    have hunit : IsUnit (z.val - w) := (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit
-    simp only [herglotzRieszKernel_def, sub_zero]
-    field_simp
-    ring
-  have hpoint (z : S) : herglotzRieszKernel 0 w ⟨z.val,
-    mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 hw)⟩ • f z.val =
-      (2 : ℂ) • A z - f z.val := by
-    simp only [hH, A, k, div_eq_mul_inv₀, sub_smul, one_smul, mul_smul]
-  have hsplit :
-      Real.circleAverageOn (fun z : S ↦ (2 : ℂ) • A z - f z.val) =
-        (2 : ℂ) • Real.circleAverageOn A - Real.circleAverage f 0 R := by
-    have hbi : IntervalIntegrable (fun θ : ℝ ↦ (2 : ℂ) •
-        A ⟨circleMap 0 |R| θ, circleMap_mem_sphere 0 (abs_nonneg R) θ⟩) volume 0 (2 * π) :=
-      hai.smul (2 : ℂ)
-    rw [← circleAverageOn_restrict (R := R) (c := 0)]
-    simp only [circleAverageOn]
-    rw [intervalIntegral.integral_sub hbi hf, smul_sub, intervalIntegral.integral_smul, smul_comm]
-  have hfun : (fun z : S ↦ herglotzRieszKernel 0 w ⟨z.val,
-    mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 hw)⟩ •
-      f z.val) = fun z : S ↦ (2 : ℂ) • A z - f z.val := funext hpoint
-  rw [hfun, hsplit]
-  have hA := circleAverageOn_sub_center_smul (fun z : S ↦ k z • f z.val)
-  simp only [sub_zero] at hA
-  rw [hA, smul_smul]
 
 /-- The derivative in the pole parameter is the circle average with the squared denominator. -/
 theorem hasDerivAt_circleAverage_herglotzRieszKernel_smul (hf : CircleIntegrable f 0 |R|)
-    (hw : w ∉ sphere 0 |R|) :
-    HasDerivAt (fun x : ((sphere (0 : ℂ) |R|)ᶜ : Set ℂ) ↦
-      Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
+    (hw : w ∉ sphere 0 |R|) {V : ((sphere (0 : ℂ) |R|)ᶜ : Set ℂ) → E} {v : E}
+    (hV : ∀ᶠ x in 𝓝 (⟨w, hw⟩ : ((sphere (0 : ℂ) |R|)ᶜ : Set ℂ)),
+      HasCircleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
         herglotzRieszKernel 0 x.val ⟨z.val,
-          mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 x.2)⟩ • f z.val))
-      (Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦ Checked.div
-        (2 * z.val) ((z.val - w) ^ 2)
-        ((sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit.pow 2) • f z.val))
-      ⟨w, hw⟩ Subtype.val := by
+          mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 x.2)⟩ • f z.val) (V x))
+    (hv : HasCircleAverageOn (fun z : sphere (0 : ℂ) |R| ↦ Checked.div
+      (2 * z.val) ((z.val - w) ^ 2)
+      ((sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit.pow 2) • f z.val) v) :
+    HasDerivAt V v ⟨w, hw⟩ Subtype.val := by
+  have hw' : w ∉ sphere 0 (abs |R|) := by simpa only [abs_abs] using hw
+  obtain ⟨d, hd, hdist⟩ := exists_ball_forall_le_norm_circleMap_sub hw'
   let D : Set ℂ := (sphere (0 : ℂ) |R|)ᶜ
-  let D' : Set ℂ := (sphere (0 : ℂ) (abs |R|))ᶜ
-  let p (x : D) : D' := ⟨x.val, by simpa only [D', abs_abs] using x.2⟩
-  have hp : Continuous p := continuous_subtype_val.subtype_mk _
-  let G (x : D) := circleIntegralOn (fun z : sphere (0 : ℂ) (abs |R|) ↦
-    Checked.inv (z.val - x.val)
-      (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 (p x).2)).isUnit • f z.val) 0 |R|
-  let L := circleIntegralOn (fun z : sphere (0 : ℂ) (abs |R|) ↦
-    Checked.zpow (z.val - w) (-2)
-      (fun _ ↦ (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 (p ⟨w, hw⟩).2)).isUnit) • f z.val) 0 |R|
-  have hd : HasDerivAt G L (⟨w, hw⟩ : D) Subtype.val := by
-    have h := hasDerivAt_circleIntegral_sub_inv_smul hf (p ⟨w, hw⟩).2
-    apply hasDerivAt_iff_hasFDerivAt.mpr
-    simpa only [HasFDerivAt, G, L, p, Function.comp_def] using
-      h.hasFDerivAt.comp_tendsto p
-        (hp.continuousAt.tendsto.prodMap (Filter.tendsto_pure_pure ..))
-  let β : ℂ := 2 * (2 * π * I)⁻¹
-  have hG :
-      (fun x : D ↦ Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
-        herglotzRieszKernel 0 x.val ⟨z.val,
-          mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 x.2)⟩ • f z.val)) =
-      fun x : D ↦ β • G x - Real.circleAverage f 0 R := by
-    funext x
-    exact circleAverageOn_herglotzRieszKernel_smul_eq_integral_sub hf x.2
-  have hL :
-      Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦ Checked.div
-        (2 * z.val) ((z.val - w) ^ 2)
-        ((sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit.pow 2) • f z.val) = β • L := by
-    simp_rw [div_eq_mul_inv₀, mul_smul]
-    rw [circleAverageOn_const_smul]
-    have hcenter := circleAverageOn_sub_center_smul (fun z : sphere (0 : ℂ) |R| ↦
-      Checked.inv ((z.val - w) ^ 2)
-        ((sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit.pow 2) • f z.val)
-    simp only [sub_zero] at hcenter
-    rw [hcenter, smul_smul]
-    dsimp only [β, L]
-    congr 2
-    funext z
-    have hu : IsUnit (z.val - w) :=
-      (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 (p ⟨w, hw⟩).2)).isUnit
-    have hz : Checked.zpow (z.val - w) (-2) (fun _ ↦ hu) =
-        Checked.inv ((z.val - w) ^ 2) (hu.pow 2) := by
-      simpa only [zpow_ofNat₀] using zpow_neg₀ hu.ne_zero (2 : ℤ)
-    simp only [hz]
-  rw [hG, hL]
-  simpa only [Pi.smul_apply, Pi.sub_apply, smul_apply, ContinuousLinearMap.toSpanSingleton_apply,
-    one_smul] using
-    ((hd.hasFDerivAt.const_smul β).sub_const (Real.circleAverage f 0 R)).hasDerivAt
+  let x₀ : D := ⟨w, hw⟩
+  let z := circleMap 0 |R|
+  let u (x : D) (θ : ℝ) : IsUnit (z θ - x.val) :=
+    (sub_ne_zero.mpr (ne_of_mem_of_not_mem (circleMap_mem_sphere 0 (abs_nonneg R) θ) x.2)).isUnit
+  let F (x : D) (θ : ℝ) := (2 * z θ) • Checked.inv (z θ - x.val) (u x θ) • f (z θ) - f (z θ)
+  let F' (x : D) (θ : ℝ) := Checked.div (2 * z θ) ((z θ - x.val) ^ 2)
+    ((u x θ).pow 2) • f (z θ)
+  let M := Checked.div (2 * |R|) (d ^ 2) (pow_pos hd 2).ne'.isUnit
+  have hfi : IntervalIntegrable (fun θ ↦ f (z θ)) volume 0 (2 * π) := hf
+  have hV' : ∀ᶠ x in 𝓝 x₀, HasIntervalIntegral (F x) ((2 * π) • V x) volume 0 (2 * π) := by
+    refine hV.mono fun x hx ↦ HasIntervalIntegral.congr_ae hx (.of_forall fun θ ↦ ?_)
+    have he : herglotzRieszKernel 0 x.val
+        ⟨z θ, mem_compl_singleton_iff.mpr (sub_ne_zero.mp (u x θ).ne_zero)⟩ =
+        Checked.div (2 * z θ) (z θ - x.val) (u x θ) - 1 := by
+      simp only [herglotzRieszKernel_def, sub_zero]
+      field_simp [u x θ]
+      ring
+    dsimp only
+    change herglotzRieszKernel 0 x.val ⟨z θ, _⟩ • f (z θ) = _
+    rw [he, sub_smul, one_smul, div_eq_mul_inv₀, mul_smul]
+  have hD : IsOpen D := isClosed_sphere.isOpen_compl
+  have hder : HasDerivAt (fun x ↦ (2 * π) • V x) ((2 * π) • v) x₀ Subtype.val := by
+    refine intervalIntegral.hasDerivAt_integral_of_dominated_loc_of_deriv_le
+      (F' := F') (bound := fun θ ↦ M * ‖f (z θ)‖)
+      (continuous_subtype_val.continuousAt.preimage_mem_nhds (ball_mem_nhds w hd))
+      hV' hv ?_ (hfi.norm.const_mul M) ?_ hD.isOpenEmbedding_subtypeVal
+    · filter_upwards with θ _ x hx
+      have hle : d ≤ ‖z θ - x.val‖ := hdist x.val hx θ
+      have hz : ‖z θ‖ = |R| := by simp [z]
+      simp only [F', M, norm_smul, norm_div, norm_pow, norm_mul, Complex.norm_ofNat, hz]
+      exact mul_le_mul_of_nonneg_right
+        (div_le_div_of_nonneg_left (by positivity) (by positivity)
+          (pow_le_pow_left₀ hd.le hle 2)) (norm_nonneg _)
+    · filter_upwards with θ _ x _
+      let q (y : D) : {a : ℂ | IsUnit (z θ - a)} := ⟨y.val, u y θ⟩
+      have hq : Continuous q := continuous_subtype_val.subtype_mk _
+      have hp : HasFDerivAt (fun y : D ↦ Checked.inv (z θ - y.val) (u y θ))
+          (ContinuousLinearMap.toSpanSingleton ℂ (Checked.inv (z θ - x.val) (u x θ) ^ 2))
+          x Subtype.val := by
+        have he := ((hasDerivAt_id x.val).const_sub (z θ)).inv (u x θ)
+        simpa only [HasFDerivAt, q, Function.comp_def, neg_neg, one_mul] using!
+          he.hasFDerivAt.comp_tendsto q
+            (hq.continuousAt.tendsto.prodMap (tendsto_pure_pure ..))
+      let A : ℂ →L[ℂ] E := (2 * z θ) • ContinuousLinearMap.toSpanSingleton ℂ (f (z θ))
+      have hA := A.hasFDerivAt.comp x hp continuous_subtype_val.continuousAt Topology.IsEmbedding.id
+      convert (hA.sub_const (f (z θ))).hasDerivAt using 1
+      · rfl
+      · simp only [F', A, ContinuousLinearMap.comp_apply, smul_apply,
+          ContinuousLinearMap.toSpanSingleton_apply, one_smul, div_eq_mul_inv₀, inv_pow₀, mul_smul]
+  convert! (hder.hasFDerivAt.const_smul ((2 * π : ℝ)⁻¹)).hasDerivAt using 1
+  · funext x
+    rw [Pi.smul_apply, inv_smul_smul₀]
+  · rw [smul_apply, ContinuousLinearMap.toSpanSingleton_apply, one_smul, inv_smul_smul₀]
+
+/-- In a complete target the derivative kernel has a value at every off-circle point. -/
+theorem circleAverageOnExists_herglotzRieszKernel_deriv_smul [CompleteSpace E]
+    (hf : CircleIntegrable f 0 |R|) (hw : w ∉ sphere 0 |R|) :
+    CircleAverageOnExists (fun z : sphere (0 : ℂ) |R| ↦ Checked.div (2 * z.val) ((z.val - w) ^ 2)
+      ((sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit.pow 2) • f z.val) := by
+  apply circleAverageOnExists_iff.mpr
+  let k (z : sphere (0 : ℂ) |R|) := Checked.div (2 * z.val) ((z.val - w) ^ 2)
+    ((sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit.pow 2)
+  have hk : Continuous k := (continuous_const.mul continuous_subtype_val).div₀
+    ((continuous_subtype_val.sub continuous_const).pow 2)
+  exact (intervalIntegrable_smul_on_sphere hf hk).intervalIntegralExists
 
 /-- The Herglotz–Riesz average is differentiable off the integration circle. -/
-theorem differentiableOn_circleAverage_herglotzRieszKernel_smul (hf : CircleIntegrable f 0 |R|) :
-    DifferentiableOn ℂ
-      (fun x : ((sphere (0 : ℂ) |R|)ᶜ : Set ℂ) ↦
-        Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
-          herglotzRieszKernel 0 x.val ⟨z.val,
-            mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 x.2)⟩ • f z.val))
-      univ Subtype.val :=
-  fun x _ ↦ (hasDerivAt_circleAverage_herglotzRieszKernel_smul hf x.2).hasFDerivAt
-    |>.hasFDerivWithinAt.differentiableWithinAt
+theorem differentiableOn_circleAverage_herglotzRieszKernel_smul (hf : CircleIntegrable f 0 |R|)
+    {V : ((sphere (0 : ℂ) |R|)ᶜ : Set ℂ) → E}
+    (hV : ∀ x, HasCircleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
+      herglotzRieszKernel 0 x.val ⟨z.val,
+        mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 x.2)⟩ • f z.val) (V x))
+    (hv : ∀ x : ((sphere (0 : ℂ) |R|)ᶜ : Set ℂ),
+      CircleAverageOnExists (fun z : sphere (0 : ℂ) |R| ↦
+        Checked.div (2 * z.val) ((z.val - x.val) ^ 2)
+        ((sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 x.2)).isUnit.pow 2) • f z.val)) :
+    DifferentiableOn ℂ V univ Subtype.val :=
+  fun x _ ↦ (hasDerivAt_circleAverage_herglotzRieszKernel_smul hf x.2
+    (.of_forall hV) (hv x).choose_spec).hasFDerivAt.hasFDerivWithinAt.differentiableWithinAt
 
 /-- The Herglotz–Riesz average is analytic off the integration circle. -/
 theorem analyticOnNhd_circleAverage_herglotzRieszKernel_smul [CompleteSpace E]
@@ -467,19 +412,24 @@ theorem analyticOnNhd_circleAverage_herglotzRieszKernel_smul [CompleteSpace E]
       (fun x : ((sphere (0 : ℂ) |R|)ᶜ : Set ℂ) ↦
         Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
           herglotzRieszKernel 0 x.val ⟨z.val,
-            mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 x.2)⟩ • f z.val))
+            mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 x.2)⟩ • f z.val)
+          (circleAverageOnExists_herglotzRieszKernel_smul hf x.2))
       univ Subtype.val := by
   let D : Set ℂ := (sphere (0 : ℂ) |R|)ᶜ
   let g (x : D) := Real.circleAverageOn (fun z : sphere (0 : ℂ) |R| ↦
     herglotzRieszKernel 0 x.val ⟨z.val,
       mem_compl_singleton_iff.mpr (ne_of_mem_of_not_mem z.2 x.2)⟩ • f z.val)
+    (circleAverageOnExists_herglotzRieszKernel_smul hf x.2)
   let G : ℂ → E := Function.extend (Subtype.val : D → ℂ) g 0
   have heq : (fun x : D ↦ G x.val) = g :=
     funext fun x ↦ Subtype.val_injective.extend_apply _ _ x
   have hOpen : IsOpen D := isClosed_sphere.isOpen_compl
   have hG : DifferentiableOn ℂ G D := by
     intro x hx
-    have h := (hasDerivAt_circleAverage_herglotzRieszKernel_smul (f := f) hf hx).differentiableAt
+    have h := (hasDerivAt_circleAverage_herglotzRieszKernel_smul (V := g) hf hx
+      (.of_forall fun y ↦
+        (circleAverageOnExists_herglotzRieszKernel_smul hf y.2).hasCircleAverageOn)
+      (circleAverageOnExists_herglotzRieszKernel_deriv_smul hf hx).choose_spec).differentiableAt
     simpa only [heq, id_eq] using
       (DifferentiableAt.of_restrict (s := D) (x := (⟨x, hx⟩ : D)) (by rw [heq]; exact h)
         (hOpen.mem_nhds hx)).differentiableWithinAt

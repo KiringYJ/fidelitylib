@@ -134,23 +134,40 @@ lemma integrable_llr_map (hμν : μ ≪ ν) (hg : Measurable g)
   refine convexOn_klFun.integrable_comp_rnDeriv_map hμν hg (by fun_prop) (by fun_prop) ?_
   rwa [integrable_klFun_rnDeriv_iff hμν]
 
-lemma toReal_klDiv_map_of_ac (hμν : μ ≪ ν) (hg : Measurable g) :
+lemma integrable_klFun_rnDeriv_map (hg : Measurable g)
+    (hi : klDiv (μ.map g) (ν.map g) ≠ ∞) :
+    Integrable (fun x ↦ klFun ((μ.map g).rnDeriv (ν.map g) (g x)).toReal) ν := by
+  obtain ⟨h, hi⟩ := klDiv_ne_top_iff.mp hi
+  exact ((integrable_klFun_rnDeriv_iff h).mpr hi).comp_measurable hg
+
+lemma toReal_klDiv_map_of_ac (hμν : μ ≪ ν) (hg : Measurable g)
+    (hi : Integrable (llr (μ.map g) (ν.map g)) (μ.map g)) :
     (klDiv (μ.map g) (ν.map g)).toReal =
-      ∫ x, klFun ((μ.map g).rnDeriv (ν.map g) (g x)).toReal ∂ν := by
-  rw [toReal_klDiv_eq_integral_klFun (hμν.map hg), integral_map hg.aemeasurable
-      (StronglyMeasurable.aestronglyMeasurable (by fun_prop))]
+      integral ν (fun x ↦ klFun ((μ.map g).rnDeriv (ν.map g) (g x)).toReal)
+        (((integrable_klFun_rnDeriv_iff (hμν.map hg)).mpr hi).comp_measurable
+          hg).bochnerIntegralExists := by
+  have hf := (integrable_klFun_rnDeriv_iff (hμν.map hg)).mpr hi
+  rw [toReal_klDiv_eq_integral_klFun (hμν.map hg) hi]
+  exact integral_map hg.aemeasurable hf.aestronglyMeasurable
+    (hf.comp_measurable hg).bochnerIntegralExists
 
-lemma klDiv_map_of_ac (hμν : μ ≪ ν) (hg : Measurable g) (h_int : Integrable (llr μ ν) μ) :
+lemma klDiv_map_of_ac (hμν : μ ≪ ν) (hg : Measurable g)
+    (hi : Integrable (llr (μ.map g) (ν.map g)) (μ.map g)) :
     klDiv (μ.map g) (ν.map g) =
-      ENNReal.ofReal (∫ x, klFun ((μ.map g).rnDeriv (ν.map g) (g x)).toReal ∂ν) := by
-  rw [klDiv_eq_integral_klFun, ite_eq_left ⟨hμν.map hg, integrable_llr_map hμν hg h_int⟩]
-  congr
-  rw [← toReal_klDiv_eq_integral_klFun (hμν.map hg), toReal_klDiv_map_of_ac hμν hg]
+      ENNReal.ofReal (integral ν (fun x ↦ klFun ((μ.map g).rnDeriv (ν.map g) (g x)).toReal)
+        (((integrable_klFun_rnDeriv_iff (hμν.map hg)).mpr hi).comp_measurable
+          hg).bochnerIntegralExists) := by
+  rw [← toReal_klDiv_map_of_ac hμν hg hi, ENNReal.ofReal_toReal (klDiv_ne_top (hμν.map hg) hi)]
 
-lemma toReal_klDiv_trim_of_ac (hm : m ≤ m𝓧) (hμν : μ ≪ ν) :
+lemma toReal_klDiv_trim_of_ac (hm : m ≤ m𝓧) (hμν : μ ≪ ν)
+    (hi : klDiv (μ.trim hm) (ν.trim hm) ≠ ∞) :
     (klDiv (μ.trim hm) (ν.trim hm)).toReal =
-      ∫ x, klFun ((μ.trim hm).rnDeriv (ν.trim hm) x).toReal ∂ν := by
-  simp [trim_eq_map, toReal_klDiv_map_of_ac hμν (measurable_id'' hm)]
+      integral ν (fun x ↦ klFun ((μ.trim hm).rnDeriv (ν.trim hm) x).toReal) (by
+        simp only [trim_eq_map] at hi ⊢
+        exact (integrable_klFun_rnDeriv_map (m𝓨 := m)
+          (measurable_id'' hm) hi).bochnerIntegralExists) := by
+  simp only [trim_eq_map, klDiv_ne_top_iff] at hi ⊢
+  exact toReal_klDiv_map_of_ac (m𝓨 := m) hμν (measurable_id'' hm) hi.2
 
 variable (μ ν) in
 /-- **Data processing inequality** for the Kullback-Leibler divergence and measurable functions. -/
@@ -159,8 +176,8 @@ theorem klDiv_map_le (hg : Measurable g) : klDiv (μ.map g) (ν.map g) ≤ klDiv
   swap; · simp [hμν]
   by_cases h_int : Integrable (llr μ ν) μ
   swap; · simp [klDiv_of_not_integrable h_int]
-  rw [klDiv_map_of_ac hμν hg h_int, klDiv_eq_integral_klFun]
-  simp only [hμν, h_int, and_self, ↓reduceIte]
+  rw [klDiv_map_of_ac hμν hg (integrable_llr_map hμν hg h_int), klDiv_eq_integral_klFun,
+    dite_eq_left ⟨hμν, h_int⟩]
   have hf : StronglyMeasurable klFun := by fun_prop
   have hf_cont : ContinuousWithinAt klFun (Ici 0) 0 := by fun_prop
   have h_int' : Integrable (fun x ↦ klFun (μ.rnDeriv ν x).toReal) ν := by
@@ -169,9 +186,10 @@ theorem klDiv_map_le (hg : Measurable g) : klDiv (μ.map g) (ν.map g) ≤ klDiv
   obtain ⟨k, -, hk⟩ := exists_stronglyMeasurable_isCondExp hg.comap_le h_int'
   conv_rhs => rw [← hk.integral_eq h_int']
   gcongr 1
-  refine integral_mono_ae ?_ (hk.integrable h_int') ?_
-  · exact (convexOn_klFun.integrable_comp_rnDeriv_map hμν hg hf hf_cont h_int').comp_measurable hg
-  · exact convexOn_klFun.comp_rnDeriv_map_le hμν hg hf_cont h_int' hk
+  exact integral_mono_ae
+    ((convexOn_klFun.integrable_comp_rnDeriv_map hμν hg hf hf_cont h_int').comp_measurable
+      hg).bochnerIntegralExists (hk.integrable h_int').bochnerIntegralExists
+    (convexOn_klFun.comp_rnDeriv_map_le hμν hg hf_cont h_int' hk)
 
 variable (μ ν) in
 /-- **Data processing inequality** for the Kullback-Leibler divergence and sub-sigma-algebras. -/

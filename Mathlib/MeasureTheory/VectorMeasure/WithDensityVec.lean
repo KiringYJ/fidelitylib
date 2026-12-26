@@ -403,7 +403,7 @@ lemma variation_withDensity
 is the measure with density `‖f‖ₑ` with respect to `μ`. -/
 lemma _root_.MeasureTheory.Measure.variation_withDensityᵥ [CompleteSpace E]
     {μ : Measure X} {f : X → E} (hf : Integrable f μ) :
-    (μ.withDensityᵥ f hf).variation = μ.withDensity (fun x ↦ ‖f x‖ₑ) := by
+    (μ.withDensityᵥ f hf.hasBochnerDensity).variation = μ.withDensity (fun x ↦ ‖f x‖ₑ) := by
   /- Use the finite measure with density `‖f‖`. Its almost-everywhere positive norm
   admits an everywhere invertible representative `d`; normalization uses only `d⁻¹`.
   Values of the representative on the zero-weight set do not affect either measure. -/
@@ -432,15 +432,19 @@ lemma _root_.MeasureTheory.Measure.variation_withDensityᵥ [CompleteSpace E]
     · exact hnorm.mono fun x hx => hx.le
   have heqμ : ∀ᵐ x ∂μ, ‖f x‖ₑ ≠ 0 → ‖f x‖ = d x :=
     (ae_withDensity_iff' hf.aestronglyMeasurable.enorm).mp heq
-  have hμ : μ.withDensityᵥ f hf = ν.toSignedMeasure.withDensity
+  have hμ : μ.withDensityᵥ f hf.hasBochnerDensity = ν.toSignedMeasure.withDensity
       g (ContinuousLinearMap.lsmul ℝ ℝ).flip (HasDensity.of_integrable I) := by
     ext s hs
-    rw [withDensityᵥ_apply hf hs, withDensity_apply _ hs, setIntegral_toSignedMeasure hs,
-      setIntegral_withDensity_eq_setIntegral_toReal_smul₀ _ _ _ hs]; rotate_left
+    have hi : MeasureTheory.Integrable g ν := by
+      simpa only [VectorMeasure.Integrable, Measure.variation_toSignedMeasure] using I
+    rw [withDensityᵥ_apply hf.hasBochnerDensity hs, withDensity_apply _ hs,
+      setIntegral_toSignedMeasure hs,
+      setIntegral_withDensity_eq_setIntegral_toReal_smul₀ _ _ _ hs
+        hi.integrableOn.bochnerIntegralExists]; rotate_left
     · exact hf.aestronglyMeasurable.restrict.enorm
     · filter_upwards with x using by simp
-    apply MeasureTheory.setIntegral_congr_ae hs
-    filter_upwards [heqμ] with x hx _
+    refine MeasureTheory.integral_congr_ae ?_ hf.integrableOn.bochnerIntegralExists
+    filter_upwards [ae_restrict_of_ae heqμ] with x hx
     by_cases hfx : f x = 0
     · simp [g, hfx]
     have hd_eq : ‖f x‖ = d x := hx (by simpa using hfx)

@@ -6,6 +6,7 @@ Authors: Yoh Tanimoto, Oliver Butterley
 module
 
 public import Mathlib.MeasureTheory.Integral.Bochner.Set
+public import Mathlib.MeasureTheory.Integral.BoundedContinuousFunction
 public import Mathlib.MeasureTheory.Integral.CompactlySupported
 public import Mathlib.MeasureTheory.Integral.RieszMarkovKakutani.Basic
 public import Mathlib.Order.Interval.Set.Union
@@ -63,6 +64,10 @@ variable [LocallyCompactSpace X]
 and the `NNReal`-version of `rieszContent`. This is under the namespace `RealRMK`, while
 `rieszMeasure` without namespace is for `NNReal`-linear `Λ`. -/
 noncomputable def rieszMeasure := (rieszContent (toNNRealLinear Λ)).measure
+
+/-- The Riesz measure induced by a positive linear functional on `C_c(X, ℝ)` is regular. -/
+instance regular_rieszMeasure : (rieszMeasure Λ).Regular :=
+  (rieszContent _).regular
 
 set_option backward.isDefEq.respectTransparency.types false in
 /-- If `f` assumes values between `0` and `1` and the support is contained in `V`, then
@@ -189,8 +194,10 @@ private lemma exists_nat_large (a' b' : ℝ) {ε : ℝ} (hε : 0 < ε) : ∃ (N 
 set_option backward.isDefEq.respectTransparency false in
 /-- The main estimate in the proof of the Riesz-Markov-Kakutani: `Λ f` is bounded above by the
 integral of `f` with respect to the `rieszMeasure` associated to `Λ`. -/
-private lemma integral_riesz_aux (f : C_c(X, ℝ)) : Λ f ≤ ∫ x, f x ∂(rieszMeasure Λ) := by
+private lemma integral_riesz_aux (f : C_c(X, ℝ)) :
+    Λ f ≤ integral (rieszMeasure Λ) f f.integrable.bochnerIntegralExists := by
   let μ := rieszMeasure Λ
+  have hi : Integrable f μ := f.integrable
   let K := tsupport f
   -- Suffices to show that `Λ f ≤ ∫ x, f x ∂μ + ε` for arbitrary `ε`.
   apply le_iff_forall_pos_le_add.mpr
@@ -254,9 +261,10 @@ private lemma integral_riesz_aux (f : C_c(X, ℝ)) : Λ f ≤ ∫ x, f x ∂(rie
     _ ≤ ∑ n, (|a| + y n + ε') * (μ.real (E n) + ε' / (N : ℝ)) - |a| * μ.real K := ?_
     _ = ∑ n, (y n - ε') * μ.real (E n) +
       2 * ε' * μ.real K + ε' / (N : ℝ) * ∑ n, (|a| + y n + ε') := ?_
-    _ ≤ ∫ x, f x ∂μ + 2 * ε' * μ.real K + ε' / (N : ℝ) * ∑ n, (|a| + y n + ε') := ?_
-    _ ≤ ∫ x, f x ∂μ + ε' * (2 * μ.real K + |a| + b + ε') := ?_
-    _ ≤ ∫ x, f x ∂μ + ε := by simp [hε'.2]
+    _ ≤ integral μ f hi.bochnerIntegralExists + 2 * ε' * μ.real K +
+        ε' / (N : ℝ) * ∑ n, (|a| + y n + ε') := ?_
+    _ ≤ integral μ f hi.bochnerIntegralExists + ε' * (2 * μ.real K + |a| + b + ε') := ?_
+    _ ≤ integral μ f hi.bochnerIntegralExists + ε := by simp [hε'.2]
   · -- Equality since `∑ i : Fin N, (g i)` is equal to unity on the support of `f`
     congr; ext x
     simp only [coe_sum, smul_eq_mul, coe_mul, Pi.mul_apply,
@@ -314,23 +322,23 @@ private lemma integral_riesz_aux (f : C_c(X, ℝ)) : Λ f ≤ ∫ x, f x ∂(rie
     linarith
   · -- Use that `y n - ε' ≤ f x` on `E n`
     gcongr
-    have h : ∀ n, (y n - ε') * μ.real (E n) ≤ ∫ x in (E n), f x ∂μ := by
+    have h : ∀ n, (y n - ε') * μ.real (E n) ≤
+        integral (μ.restrict (E n)) f hi.restrict.bochnerIntegralExists := by
       intro n
-      apply setIntegral_ge_of_const_le_real (hE.2.2.2 n) (hE' n)
-      · intro x hx
-        dsimp [y]; linarith [(hE.2.2.1 n x hx).1]
-      · apply Integrable.integrableOn
-        dsimp [μ, rieszMeasure]
-        exact Continuous.integrable_of_hasCompactSupport f.1.2 f.2
+      refine setIntegral_ge_of_const_le_real (hE.2.2.2 n) (hE' n) ?_ hi.integrableOn
+      intro x hx
+      dsimp [y]
+      linarith [(hE.2.2.1 n x hx).1]
     calc
-      _ ≤ ∑ n, ∫ (x : X) in E n, f x ∂μ := Finset.sum_le_sum fun i a ↦ h i
-      _ = ∫ x in (⋃ n, E n), f x ∂μ := by
-        refine Eq.symm <| integral_iUnion_fintype hE.2.2.2 (fun _ _ ↦ hE.2.1 trivial trivial) ?_
-        dsimp [μ, rieszMeasure]
-        exact fun _ ↦
-          Integrable.integrableOn <| Continuous.integrable_of_hasCompactSupport f.1.2 f.2
-      _ = ∫ x in tsupport f, f x ∂μ := by simp_rw [hE.1]
-      _ = _ := setIntegral_tsupport
+      _ ≤ ∑ n, integral (μ.restrict (E n)) f hi.restrict.bochnerIntegralExists :=
+        Finset.sum_le_sum fun i _ ↦ h i
+      _ = integral (μ.restrict (⋃ n, E n)) f hi.restrict.bochnerIntegralExists :=
+        (integral_iUnion_fintype hE.2.2.2 (fun _ _ ↦ hE.2.1 trivial trivial)
+          (fun _ ↦ hi.restrict.bochnerIntegralExists)).symm
+      _ = integral (μ.restrict (tsupport f)) f hi.restrict.bochnerIntegralExists :=
+        setIntegral_congr_set (Eventually.of_forall fun x ↦ by rw [hE.1])
+          hi.restrict.bochnerIntegralExists
+      _ = _ := setIntegral_tsupport hi.bochnerIntegralExists
   · -- Rough bound of the sum
     have h : ∑ n : Fin N, y n ≤ N * b := by
       have (n : Fin N) := calc y n
@@ -346,20 +354,16 @@ private lemma integral_riesz_aux (f : C_c(X, ℝ)) : Λ f ≤ ∫ x, f x ∂(rie
 /-- The **Riesz-Markov-Kakutani representation theorem**: given a positive linear functional `Λ`,
 the integral of `f` with respect to the `rieszMeasure` associated to `Λ` is equal to `Λ f`. -/
 @[simp]
-theorem integral_rieszMeasure (f : C_c(X, ℝ)) : ∫ x, f x ∂(rieszMeasure Λ) = Λ f := by
-  -- We apply the result `Λ f ≤ ∫ x, f x ∂(rieszMeasure hΛ)` to `f` and `-f`.
+theorem integral_rieszMeasure (f : C_c(X, ℝ)) :
+    integral (rieszMeasure Λ) f f.integrable.bochnerIntegralExists = Λ f := by
   apply le_antisymm
-  -- prove the inequality for `- f`
   · calc
-      _ = - ∫ x, (-f) x ∂(rieszMeasure Λ) := by simpa using integral_neg' (-f)
-      _ ≤ - Λ (-f) := neg_le_neg (integral_riesz_aux Λ (-f))
+      _ = -integral (rieszMeasure Λ) (-f) (-f).integrable.bochnerIntegralExists := by
+        apply neg_eq_iff_eq_neg.mp
+        exact (integral_neg (μ := rieszMeasure Λ) f.integrable.bochnerIntegralExists).symm
+      _ ≤ -Λ (-f) := neg_le_neg (integral_riesz_aux Λ (-f))
       _ = _ := by simp
-  -- prove the inequality for `f`
   · exact integral_riesz_aux Λ f
-
-/-- The Riesz measure induced by a positive linear functional on `C_c(X, ℝ)` is regular. -/
-instance regular_rieszMeasure : (rieszMeasure Λ).Regular :=
-  (rieszContent _).regular
 
 end Construction
 
@@ -370,11 +374,12 @@ variable {μ ν : Measure X} [LocallyCompactSpace X]
 /-! We show that `RealRMK.rieszMeasure` is a bijection between positive linear functionals on
 `C_c(X, ℝ)` and regular measures with inverse `RealRMK.integralPositiveLinearMap`. -/
 
-/-- Note: the assumption `IsFiniteMeasureOnCompacts μ` cannot be removed. For example, if
-`μ` is infinite on any nonempty set and `ν = 0`, then the hypotheses are satisfied. -/
+/-- Comparison on compactly supported continuous functions gives comparison on compact sets.
+Finiteness on compact sets ensures that the integrals used for testing exist. -/
 lemma measure_le_of_isCompact_of_integral [ν.OuterRegular]
     [IsFiniteMeasureOnCompacts ν] [IsFiniteMeasureOnCompacts μ]
-    (hμν : ∀ f : C_c(X, ℝ), ∫ x, f x ∂μ ≤ ∫ x, f x ∂ν)
+    (hμν : ∀ f : C_c(X, ℝ), integral μ f f.integrable.bochnerIntegralExists ≤
+      integral ν f f.integrable.bochnerIntegralExists)
     ⦃K : Set X⦄ (hK : IsCompact K) : μ K ≤ ν K := by
   refine ENNReal.le_of_forall_pos_le_add fun ε hε hν ↦ ?_
   have hνK : ν K ≠ ⊤ := hν.ne
@@ -397,24 +402,25 @@ lemma measure_le_of_isCompact_of_integral [ν.OuterRegular]
     by_cases hx : x ∈ K
     · simp [hx, pf1 hx]
     · simp [hx, (pf3 x).1]
+  have hK' := (hasBochnerIntegral_one_restrict hμK).indicator hK.measurableSet
+  have hV' := (hasBochnerIntegral_one_restrict VltTop.ne).indicator pV2.measurableSet
   calc
-    μ.real K = ∫ x, K.indicator 1 x ∂μ := integral_indicator_one hK.measurableSet |>.symm
-    _ ≤ ∫ x, f x ∂μ := by
-      refine integral_mono ?_ f.integrable hfK
-      exact (continuousOn_const.integrableOn_compact hK).integrable_indicator hK.measurableSet
-    _ ≤ ∫ x, f x ∂ν := hμν f
-    _ ≤ ∫ x, V.indicator 1 x ∂ν := by
-      refine integral_mono f.integrable ?_ hfV
-      exact IntegrableOn.integrable_indicator integrableOn_const pV2.measurableSet
+    μ.real K ≤ integral μ f f.integrable.bochnerIntegralExists :=
+      hK'.mono (hasBochnerIntegral_integral f.integrable.bochnerIntegralExists)
+        (Eventually.of_forall hfK)
+    _ ≤ integral ν f f.integrable.bochnerIntegralExists := hμν f
+    _ ≤ ν.real V := (hasBochnerIntegral_integral f.integrable.bochnerIntegralExists).mono hV'
+      (Eventually.of_forall hfV)
     _ ≤ (ν K).toReal + ↑ε := by
-      rwa [integral_indicator_one pV2.measurableSet, measureReal_def,
-        ← ENNReal.coe_toReal, ← ENNReal.toReal_add, ENNReal.toReal_le_toReal]
+      rwa [measureReal_def, ← ENNReal.coe_toReal, ← ENNReal.toReal_add, ENNReal.toReal_le_toReal]
       all_goals finiteness
 
 /-- If two regular measures give the same integral for every function in `C_c(X, ℝ)`,
 then they are equal. -/
 theorem _root_.MeasureTheory.Measure.ext_of_integral_eq_on_compactlySupported
-    [μ.Regular] [ν.Regular] (hμν : ∀ f : C_c(X, ℝ), ∫ x, f x ∂μ = ∫ x, f x ∂ν) :
+    [μ.Regular] [ν.Regular]
+    (hμν : ∀ f : C_c(X, ℝ), integral μ f f.integrable.bochnerIntegralExists =
+      integral ν f f.integrable.bochnerIntegralExists) :
     μ = ν := by
   apply Measure.OuterRegular.ext_isOpen
   apply Measure.InnerRegularWRT.eq_of_innerRegularWRT_of_forall_eq Measure.Regular.innerRegular
@@ -458,13 +464,10 @@ instance [CompactSpace X] (Λ : C_c(X, ℝ) →ₚ[ℝ] ℝ) : IsFiniteMeasure (
 integrates in the same way bounded continuous functions, and is regular. -/
 lemma _root_.MeasureTheory.Measure.exists_regular_eq_of_compactSpace [CompactSpace X]
     (μ : Measure X) [IsFiniteMeasure μ] :
-    ∃ (ν : Measure X), ν.Regular ∧ IsFiniteMeasure ν ∧
-      ∀ g : X →ᵇ ℝ, ∫ x, g x ∂μ = ∫ x, g x ∂ν := by
-  let Λ : C_c(X, ℝ) →ₚ[ℝ] ℝ :=
-  { toFun g := ∫ x, g x ∂μ
-    map_add' g g' := integral_add g.integrable g'.integrable
-    map_smul' c g := integral_smul c g
-    monotone' g g' hgg' := integral_mono g.integrable g'.integrable hgg' }
+    ∃ (ν : Measure X), ν.Regular ∧ ∃ _ : IsFiniteMeasure ν,
+      ∀ g : X →ᵇ ℝ, integral μ g (g.bochnerIntegralExists μ) =
+        integral ν g (g.bochnerIntegralExists ν) := by
+  let Λ := integralPositiveLinearMap μ
   refine ⟨RealRMK.rieszMeasure Λ, by infer_instance, by infer_instance, fun g ↦ ?_⟩
   let g' : C_c(X, ℝ) :=
   { toFun := g
@@ -475,23 +478,26 @@ lemma _root_.MeasureTheory.Measure.exists_regular_eq_of_compactSpace [CompactSpa
 integrates in the same way bounded continuous functions, and is regular. -/
 lemma _root_.MeasureTheory.Measure.exists_innerRegular_eq_of_isCompact
     (μ : Measure X) [IsFiniteMeasure μ] {K : Set X} (hK : IsCompact K) (h : μ Kᶜ = 0) :
-    ∃ (ν : Measure X), ν.InnerRegular ∧ IsFiniteMeasure ν ∧ ν Kᶜ = 0 ∧
-      ∀ g : X →ᵇ ℝ, ∫ x, g x ∂μ = ∫ x, g x ∂ν := by
-  let μ' : Measure K := μ.comap Subtype.val
-  obtain ⟨ν', ν'_reg, ν'_fin, hν'⟩ : ∃ (ν : Measure K), ν.Regular ∧ IsFiniteMeasure ν ∧
-      ∀ g : K →ᵇ ℝ, ∫ x, g x ∂μ' = ∫ x, g x ∂ν := by
-    have : CompactSpace K := isCompact_iff_compactSpace.mp hK
-    exact Measure.exists_regular_eq_of_compactSpace μ'
+    ∃ (ν : Measure X), ν.InnerRegular ∧ ∃ _ : IsFiniteMeasure ν, ν Kᶜ = 0 ∧
+      ∀ g : X →ᵇ ℝ, integral μ g (g.bochnerIntegralExists μ) =
+        integral ν g (g.bochnerIntegralExists ν) := by
+  let μ' := μ.comap (Subtype.val : K → X)
+  have : CompactSpace K := isCompact_iff_compactSpace.mp hK
+  obtain ⟨ν', ν'_reg, ν'_fin, hν'⟩ := Measure.exists_regular_eq_of_compactSpace μ'
   refine ⟨ν'.map Subtype.val, Measure.InnerRegular.map_of_continuous (by fun_prop),
     by infer_instance, ?_, fun g ↦ ?_⟩
   · rw [Measure.map_apply hK.measurableSet.compl]
     simp
-  convert! hν' (g.compContinuous ⟨Subtype.val, by fun_prop⟩)
-  · simp only [BoundedContinuousFunction.compContinuous_apply, ContinuousMap.coe_mk]
-    rw [← integral_map (φ := Subtype.val) (by fun_prop) (by fun_prop)]
-    simp only [map_comap_subtype_coe hK.measurableSet, μ', Measure.restrict_eq_self_of_ae_mem h]
-  · rw [integral_map (φ := Subtype.val) (by fun_prop) (by fun_prop)]
-    simp
+  let u := g.compContinuous ⟨(Subtype.val : K → X), by fun_prop⟩
+  have hmap : μ'.map Subtype.val = μ := by
+    rw [map_comap_subtype_coe hK.measurableSet, Measure.restrict_eq_self_of_ae_mem h]
+  have h₁ : HasBochnerIntegral u (integral μ g (g.bochnerIntegralExists μ)) μ' := by
+    apply HasBochnerIntegral.comp_aemeasurable (φ := Subtype.val) (g := g) (by fun_prop)
+    rw [hmap]
+    exact hasBochnerIntegral_integral _
+  have h₂ := (hasBochnerIntegral_integral (u.bochnerIntegralExists ν')).map
+    (g := g) (φ := Subtype.val) (by fun_prop) g.continuous.aestronglyMeasurable
+  exact h₁.integral_eq.symm.trans ((hν' u).trans h₂.integral_eq.symm)
 
 end Compact
 

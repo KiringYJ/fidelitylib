@@ -24,8 +24,21 @@ variable {X Y E : Type*} {mX : SigmaAlgebra X} {mY : SigmaAlgebra Y}
   [NormedAddCommGroup E] [NormedSpace ℝ E] (κ : Kernel X Y)
 
 lemma integral_integral_indicator (μ : Measure X) (f : X → Y → E) {s : Set X}
-    (hs : MeasurableSet s) :
-    ∫ x, ∫ y, s.indicator (f · y) x ∂κ x ∂μ = ∫ x in s, ∫ y, f x y ∂κ x ∂μ := by
-  simp_rw [← integral_indicator hs, Kernel.integral_indicator₂]
+    (hs : MeasurableSet s) {g : X → E}
+    (h : ∀ᵐ x ∂μ.restrict s, HasBochnerIntegral (f x) (g x) (κ x)) {v : E} :
+    HasBochnerIntegral g v (μ.restrict s) ↔
+      ∃ u : X → E, (∀ᵐ x ∂μ, HasBochnerIntegral (fun y ↦ s.indicator (f · y) x) (u x) (κ x)) ∧
+        HasBochnerIntegral u v μ := by
+  have hu : ∀ᵐ x ∂μ,
+      HasBochnerIntegral (fun y ↦ s.indicator (f · y) x) (s.indicator g x) (κ x) := by
+    filter_upwards [(ae_restrict_iff' hs).mp h] with x hx
+    by_cases hxs : x ∈ s
+    · simpa [hxs] using hx hxs
+    · simp only [Set.indicator_of_notMem hxs]
+      exact HasBochnerIntegral.zero
+  rw [← hasBochnerIntegral_indicator_iff hs]
+  refine ⟨fun hv ↦ ⟨_, hu, hv⟩, ?_⟩
+  rintro ⟨u, h₁, h₂⟩
+  exact h₂.congr ((h₁.and hu).mono fun _ h' ↦ h'.1.unique h'.2)
 
 end ProbabilityTheory.Kernel

@@ -24,27 +24,49 @@ open scoped ProbabilityTheory
 namespace MeasureTheory
 variable {Ω : Type*} {m : SigmaAlgebra Ω} {X : Ω → ℝ} {μ : Measure Ω}
 
-/-- If an `AEMeasurable` function is ae equal to `0` or `1`, then its integral is equal to the
-measure of the set where it equals `1`. -/
-lemma integral_of_ae_eq_zero_or_one (hXmeas : AEMeasurable X μ) (hX : ∀ᵐ ω ∂μ, X ω = 0 ∨ X ω = 1) :
-    ∫ ω, X ω ∂μ = μ.real {ω | X ω = 1} := by
-  refine (integral_map (f := id) hXmeas <| by fun_prop).symm.trans ?_
-  rw [(Measure.ae_eq_or_eq_iff_map_eq_dirac_add_dirac hXmeas zero_ne_one).1 hX]
-  by_cases h : μ {ω | X ω = 1} = ⊤
-  · simp [h, Measure.real, Set.preimage, integral_undef, Integrable, HasFiniteIntegral]
-  rw [integral_add_measure ⟨by fun_prop, by simp [HasFiniteIntegral]⟩ <|
-    .smul_measure (by simp [integrable_dirac]) h]
-  simp [Measure.real, Set.preimage]
+/-- An almost surely binary function is the indicator of its one set, so a finite mass
+of that set gives its integral even when the whole space has infinite mass. -/
+lemma hasBochnerIntegral_of_ae_eq_zero_or_one (hXmeas : AEMeasurable X μ)
+    (hX : ∀ᵐ ω ∂μ, X ω = 0 ∨ X ω = 1) (h₁ : μ {ω | X ω = 1} ≠ ⊤) :
+    HasBochnerIntegral X (μ.real {ω | X ω = 1}) μ := by
+  have hs : NullMeasurableSet {ω | X ω = 1} μ :=
+    hXmeas.nullMeasurable (measurableSet_singleton 1)
+  refine ((hasBochnerIntegral_indicator_iff₀ hs).mpr (hasBochnerIntegral_one_restrict h₁)).congr ?_
+  filter_upwards [hX] with ω hω
+  rcases hω with hω | hω <;> simp [hω]
 
-/-- If a random variable is ae equal to `0` or `1`, then one minus its expectation is equal to the
-probability that it equals `0`. -/
+/-- For a binary random variable, integrability is exactly finiteness of the one set. -/
+lemma integrable_iff_of_ae_eq_zero_or_one (hXmeas : AEMeasurable X μ)
+    (hX : ∀ᵐ ω ∂μ, X ω = 0 ∨ X ω = 1) :
+    Integrable X μ ↔ μ {ω | X ω = 1} ≠ ⊤ := by
+  refine ⟨fun hi ↦ ?_, fun h₁ ↦ (hasBochnerIntegral_of_ae_eq_zero_or_one hXmeas hX h₁).integrable⟩
+  have hs : NullMeasurableSet {ω | X ω = 1} μ :=
+    hXmeas.nullMeasurable (measurableSet_singleton 1)
+  have hc : IntegrableOn (fun _ ↦ (1 : ℝ)) {ω | X ω = 1} μ :=
+    hi.restrict.congr (ae_restrict_mem₀ hs)
+  simpa [integrableOn_const_iff, lt_top_iff_ne_top] using hc
+
+lemma integral_of_ae_eq_zero_or_one (hXmeas : AEMeasurable X μ)
+    (hX : ∀ᵐ ω ∂μ, X ω = 0 ∨ X ω = 1) (h₁ : μ {ω | X ω = 1} ≠ ⊤ := by finiteness) :
+    integral μ X (hasBochnerIntegral_of_ae_eq_zero_or_one hXmeas hX h₁).bochnerIntegralExists =
+      μ.real {ω | X ω = 1} :=
+  (hasBochnerIntegral_of_ae_eq_zero_or_one hXmeas hX h₁).integral_eq
+
+/-- The integral of one minus a binary function is the mass of its zero set. -/
+lemma hasBochnerIntegral_one_sub_of_ae_eq_zero_or_one (hXmeas : AEMeasurable X μ)
+    (hX : ∀ᵐ ω ∂μ, X ω = 0 ∨ X ω = 1) (h₀ : μ {ω | X ω = 0} ≠ ⊤) :
+    HasBochnerIntegral (fun ω ↦ 1 - X ω) (μ.real {ω | X ω = 0}) μ := by
+  simpa [Pi.sub_def] using hasBochnerIntegral_of_ae_eq_zero_or_one
+    (aemeasurable_const (b := 1).sub hXmeas)
+    (by simpa [sub_eq_zero, or_comm, eq_comm (a := (1 : ℝ))] using hX)
+    (by simpa using h₀)
+
 lemma integral_one_sub_of_ae_eq_zero_or_one (hXmeas : AEMeasurable X μ)
-    (hX : ∀ᵐ ω ∂μ, X ω = 0 ∨ X ω = 1) : ∫ ω, 1 - X ω ∂μ = μ.real {ω | X ω = 0} := by
-  calc
-    _ = μ.real {ω | 1 - X ω = 1} :=
-      integral_of_ae_eq_zero_or_one (aemeasurable_const (b := 1).sub hXmeas)
-        (by simpa [sub_eq_zero, or_comm, eq_comm (a := (1 : ℝ))] using hX)
-    _ = μ.real {ω | X ω = 0} := by simp
+    (hX : ∀ᵐ ω ∂μ, X ω = 0 ∨ X ω = 1) (h₀ : μ {ω | X ω = 0} ≠ ⊤ := by finiteness) :
+    integral μ (fun ω ↦ 1 - X ω)
+        (hasBochnerIntegral_one_sub_of_ae_eq_zero_or_one hXmeas hX h₀).bochnerIntegralExists =
+      μ.real {ω | X ω = 0} :=
+  (hasBochnerIntegral_one_sub_of_ae_eq_zero_or_one hXmeas hX h₀).integral_eq
 
 end MeasureTheory
 
@@ -82,32 +104,30 @@ theorem condVar_of_ae_eq_zero_or_one (hm : m ≤ m₀) [IsFiniteMeasure μ] (hX 
     (isCondExp_const 1).sub hg (integrable_const 1) hX_int
   rw [(isCondVar_of_ae_eq_zero_or_one hm hX_int hX01 hg).condVar_eq h, hg.condExp_eq,
     h_one_sub.condExp_eq, Filter.Germ.coe_mul]
+/-- A bounded binary random variable belongs to `L²` for a finite measure. -/
+lemma memLp_two_of_ae_eq_zero_or_one [IsFiniteMeasure μ]
+    (hXmeas : AEMeasurable X μ) (hX : ∀ᵐ ω ∂μ, X ω = 0 ∨ X ω = 1) : MemLp X 2 μ := by
+  refine .of_bound hXmeas.aestronglyMeasurable 1 ?_
+  filter_upwards [hX] with ω hω
+  rcases hω with hω | hω <;> simp [hω]
 
-/-- If a random variable is ae equal to `0` or `1`, then its variance is the product of
-the probabilities that it's equal to `0` and that it's equal to `1`. -/
+/-- The variance of a binary random variable is the product of its two probabilities. -/
 lemma variance_of_ae_eq_zero_or_one {μ : Measure Ω} [IsZeroOrProbabilityMeasure μ]
     (hXmeas : AEMeasurable X μ) (hX : ∀ᵐ ω ∂μ, X ω = 0 ∨ X ω = 1) :
-    Var[X; μ] = μ.real {ω | X ω = 0} * μ.real {ω | X ω = 1} := by
+    variance X μ (.of_memLp (memLp_two_of_ae_eq_zero_or_one hXmeas hX)) =
+      μ.real {ω | X ω = 0} * μ.real {ω | X ω = 1} := by
   obtain rfl | hμ := eq_zero_or_isProbabilityMeasure μ
   · simp
-  have hX_bdd : ∀ᵐ ω ∂μ, ‖X ω‖ ≤ 1 := by
-    filter_upwards [hX]
-    rintro ω (hω | hω) <;> simp [hω]
-  have hX_int : Integrable X μ := .of_bound hXmeas.aestronglyMeasurable 1 hX_bdd
-  have hX₂ : MemLp X 2 μ := .of_bound hXmeas.aestronglyMeasurable 1 hX_bdd
-  -- given the trivial σ-algebra, the mean is a conditional expectation and the variance is a
-  -- conditional variance
-  have hg : IsCondExp ⊥ μ X fun _ ↦ ∫ ω, X ω ∂μ := by
-    simpa only [average_eq_integral] using isCondExp_bot (μ := μ) hX_int
-  have h_var : IsCondVar ⊥ μ X fun _ ↦ (∫ ω, X ω ∂μ) * (1 - ∫ ω, X ω ∂μ) :=
-    isCondVar_of_ae_eq_zero_or_one bot_le hX_int hX hg
-  have h_eq : Var[X; μ] = (∫ ω, X ω ∂μ) * (1 - ∫ ω, X ω ∂μ) := by
-    simpa [average_eq_integral, ← variance_eq_integral hXmeas] using
-      (isCondVar_bot hX₂).ae_eq bot_le hX_int hX₂ h_var
-  have h_one_sub : 1 - ∫ ω, X ω ∂μ = μ.real {ω | X ω = 0} := by
-    rw [← integral_one_sub_of_ae_eq_zero_or_one hXmeas hX,
-      integral_sub (integrable_const 1) hX_int]
-    simp
-  rw [h_eq, h_one_sub, integral_of_ae_eq_zero_or_one hXmeas hX, mul_comm]
+  have hX₂ := memLp_two_of_ae_eq_zero_or_one hXmeas hX
+  have h₁ := hasBochnerIntegral_of_ae_eq_zero_or_one hXmeas hX (measure_ne_top μ _)
+  have h₀ := hasBochnerIntegral_one_sub_of_ae_eq_zero_or_one hXmeas hX (measure_ne_top μ _)
+  have hc : HasBochnerIntegral (fun _ ↦ (1 : ℝ)) 1 μ := by
+    simpa using hasBochnerIntegral_const (μ := μ) (1 : ℝ)
+  have hg := (isCondExp_bot_const_iff h₁.integrable _).mpr h₁
+  have hv := isCondVar_of_ae_eq_zero_or_one bot_le h₁.integrable hX hg
+  have he := (isCondVar_bot_of_isProbabilityMeasure hX₂).ae_eq bot_le h₁.integrable hX₂ hv
+  obtain ⟨ω, hω⟩ := he.exists
+  rw [h₀.unique (hc.sub h₁), mul_comm]
+  exact hω
 
 end ProbabilityTheory

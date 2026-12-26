@@ -787,7 +787,8 @@ theorem Function.locallyFinsuppWithin.logCounting_divisor_eq_circleAverage_sub_c
     {f : ℂ → ℂ} (h : Meromorphic f)
     (h₀ : ∀ z (hz : z ∈ univ), meromorphicOrderAt f z (h.meromorphicOn z hz) ≠ ⊤) (hR : R ≠ 0) :
     logCounting (divisor f univ h₀) R =
-      circleAverage (log ‖f ·‖) 0 R - log ‖meromorphicTrailingCoeffAt f 0 (h₀ 0 (mem_univ 0))‖ := by
+      circleAverage (log ‖f ·‖) 0 R h.meromorphicOn.circleIntegrable_log_norm.circleAverageExists -
+        log ‖meromorphicTrailingCoeffAt f 0 (h₀ 0 (mem_univ 0))‖ := by
   rw [logCounting_eq_finsum, MeromorphicOn.circleAverage_log_norm hR h.meromorphicOn
     (fun z _ ↦ h₀ z (mem_univ z)), add_sub_cancel_right]
   have hd := toClosedBall_divisor (r := R) (coord := _root_.id) (hf := h.meromorphicOn) h₀
@@ -801,7 +802,8 @@ theorem ValueDistribution.logCounting_zero_sub_logCounting_top_eq_circleAverage_
     {f : ℂ → ℂ} (h : Meromorphic f (_root_.id : ℂ → ℂ))
     (ha : ∀ z : ℂ, ∃ᶠ w in 𝓝[≠] z, (f w : WithTop ℂ) ≠ 0)
     (hR : R ≠ 0) :
-    (logCounting f 0 h ha - logCounting f ⊤ h) R = circleAverage (log ‖f ·‖) 0 R -
+    (logCounting f 0 h ha - logCounting f ⊤ h) R =
+      circleAverage (log ‖f ·‖) 0 R h.meromorphicOn.circleIntegrable_log_norm.circleAverageExists -
       log ‖meromorphicTrailingCoeffAt f (0 : ℂ)
         ((frequently_coe_ne_zero_iff (h (0 : ℂ))).1 (ha 0))‖ := by
   rw [← log_counting_zero_sub_logCounting_top h

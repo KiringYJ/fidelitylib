@@ -66,7 +66,9 @@ an integrable function `F₂` exactly when `F₁` and `F₂` have the same integ
 `m'`. -/
 private lemma isCondExp_iff_setIntegral_eq_of_isCondExp {F₁ F₂ V : Ω → ℝ}
     (h : IsCondExp m' μ F₁ V) (hF₁ : Integrable F₁ μ) (hF₂ : Integrable F₂ μ) :
-    IsCondExp m' μ F₂ V ↔ ∀ s ∈ m', ∫ x in s, F₂ x ∂μ = ∫ x in s, F₁ x ∂μ := by
+    IsCondExp m' μ F₂ V ↔ ∀ s ∈ m',
+      integral (μ.restrict s) F₂ hF₂.restrict.bochnerIntegralExists =
+        integral (μ.restrict s) F₁ hF₁.restrict.bochnerIntegralExists := by
   refine ⟨fun h₂ s hs ↦ ?_, fun h_eq ↦ ⟨h.aestronglyMeasurable,
     fun _ _ _ ↦ (h.integrable hF₁).integrableOn, fun s hs _ ↦ ?_⟩⟩
   · rw [← h₂.setIntegral_eq s hs hF₂.integrableOn, h.setIntegral_eq s hs hF₁.integrableOn]
@@ -475,21 +477,24 @@ theorem condIndepFun_iff_prodMkRight_mem_condDistrib
       hgu_int.mul_bdd (c := 1) (hH_meas.mono hm).aestronglyMeasurable (ae_of_all _ hH_le)
     -- pull out the `k`-measurable factor
     have hBH := hB.mul_right hm hH_meas.aestronglyMeasurable hHB_int hgu_int
-    have h_int_A {s : Set γ} (hs : MeasurableSet s) :
-        ∫ ω in k ⁻¹' s, (g ⁻¹' u ∩ f ⁻¹' t).indicator (fun _ ↦ (1 : ℝ)) ω ∂μ =
-          μ.real (k ⁻¹' s ∩ g ⁻¹' u ∩ f ⁻¹' t) := by
-      rw [integral_indicator₀ (hA.mono Measure.restrict_le_self), setIntegral_const, smul_eq_mul,
-        mul_one, measureReal_restrict_apply' (hk hs), Set.inter_comm, Set.inter_assoc]
-    have h_int_H {s : Set γ} (hs : MeasurableSet s) :
-        ∫ ω in k ⁻¹' s,
-            ((g ⁻¹' u).indicator (fun _ ↦ (1 : ℝ)) * fun ω ↦ (η (k ω)).real t) ω ∂μ =
-          (∫⁻ ω in k ⁻¹' s ∩ g ⁻¹' u, η (k ω) t ∂μ).toReal := by
-      rw [h_eq, integral_indicator₀ (hgu.mono Measure.restrict_le_self),
-        Measure.restrict_restrict₀ (hgu.mono Measure.restrict_le_self), Set.inter_comm]
-      exact integral_toReal ((η.measurable_coe ht).comp hk).aemeasurable
-        (ae_of_all _ fun ω ↦ measure_lt_top _ _)
     have h_fin {s : Set γ} : ∫⁻ ω in k ⁻¹' s ∩ g ⁻¹' u, η (k ω) t ∂μ ≠ ∞ :=
       ((setLIntegral_mono measurable_const fun ω _ ↦ prob_le_one).trans_lt (by simp)).ne
+    have h_int_A {s : Set γ} (hs : MeasurableSet s) :
+        integral (μ.restrict (k ⁻¹' s)) _ hA_int.restrict.bochnerIntegralExists =
+          μ.real (k ⁻¹' s ∩ g ⁻¹' u ∩ f ⁻¹' t) := by
+      apply (integral_eq_iff_hasBochnerIntegral _).mpr
+      rw [hasBochnerIntegral_indicator_iff₀ (hA.mono Measure.restrict_le_self),
+        Measure.restrict_restrict' (hk hs), Set.inter_assoc,
+        Set.inter_comm (g ⁻¹' u ∩ f ⁻¹' t) (k ⁻¹' s)]
+      exact hasBochnerIntegral_one_restrict (measure_ne_top μ _)
+    have h_int_H {s : Set γ} (hs : MeasurableSet s) :
+        integral (μ.restrict (k ⁻¹' s)) _ hHB_int.restrict.bochnerIntegralExists =
+          (∫⁻ ω in k ⁻¹' s ∩ g ⁻¹' u, η (k ω) t ∂μ).toReal := by
+      apply (integral_eq_iff_hasBochnerIntegral _).mpr
+      rw [h_eq, hasBochnerIntegral_indicator_iff₀ (hgu.mono Measure.restrict_le_self),
+        Measure.restrict_restrict' (hk hs), Set.inter_comm (g ⁻¹' u) (k ⁻¹' s)]
+      exact (integral_eq_iff_hasBochnerIntegral _).mp
+        (integral_toReal ((η.measurable_coe ht).comp hk).aemeasurable (h_fin (s := s)))
     rw [isCondExp_iff_setIntegral_eq_of_isCondExp hBH hHB_int hA_int]
     refine ⟨fun h s hs ↦ ?_, fun h ↦ ?_⟩
     · have h₁ := h _ ⟨s, hs, rfl⟩

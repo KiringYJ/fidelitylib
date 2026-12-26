@@ -1,11 +1,12 @@
 /-
 Copyright (c) 2023 David Loeffler. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: David Loeffler
+Authors: David Loeffler, Yi-Jing Tseng
 -/
 module
 
 public import Mathlib.Analysis.Fourier.PoissonSummation
+public import Mathlib.Analysis.SpecialFunctions.Gaussian.FourierTransform
 
 
 /-!
@@ -126,13 +127,17 @@ theorem Complex.tsum_exp_neg_quadratic {a : ℂ} (ha : 0 < a.re) (b : ℂ) :
   have h_half : IsUnit (a ^ (1 / 2 : ℂ)) :=
     (cpow_ne_zero_iff.2 (Or.inl ha'.ne_zero)).isUnit
   let f : ℝ → ℂ := fun x ↦ cexp (-π * a * x ^ 2 + 2 * π * b * x)
-  have hFf : 𝓕 f = fun x : ℝ ↦
-      1 / a ^ (1 / 2 : ℂ) * cexp (-(π : ℂ) / a * (x + I * b) ^ 2) := fourier_gaussian_pi' ha b
   have f_bd := isBigO_exp_neg_quadratic ha b
-  have Ff_bd : (𝓕 f) =O[cocompact ℝ] (fun x => |x| ^ (-2 : ℝ)) := by
+  have hc : Continuous f := by unfold f; fun_prop
+  have hi := Real.integrable_of_rpow_decay hc one_lt_two f_bd
+  have hFf : 𝓕 hi.fourierInput = fun x : ℝ ↦
+      1 / a ^ (1 / 2 : ℂ) * cexp (-(π : ℂ) / a * (x + I * b) ^ 2) := by
+    funext x
+    exact (Real.hasFourierIntegral_fourier hi.fourierInput x).unique
+      (hasFourierIntegral_gaussian_pi' ha b x)
+  have Ff_bd : (𝓕 hi.fourierInput) =O[cocompact ℝ] (fun x => |x| ^ (-2 : ℝ)) := by
     rw [hFf]
     exact (isBigO_exp_neg_quadratic_shift ha b).const_mul_left _
-  have hc : Continuous f := by unfold f; fun_prop
   have h := Real.tsum_eq_tsum_fourier_of_rpow_decay hc one_lt_two f_bd Ff_bd 0
   refine Eq.trans ?_ (h.trans ?_)
   · exact tsum_congr fun n ↦ by simp only [f, zero_add, ofReal_intCast]

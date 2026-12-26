@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Yi-Jing Tseng
 -/
 import Mathlib.MeasureTheory.Integral.Bochner.Dyadic
-import Mathlib.MeasureTheory.Integral.Bochner.Fubini
+import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Integral.Bochner.Measure
 import Mathlib.MeasureTheory.Measure.Count
 
@@ -84,5 +84,110 @@ example (hE : ¬CompleteSpace E) {ν : Measure ℕ} [IsProbabilityMeasure ν]
   · rintro ⟨g, hg⟩
     rw [HasBochnerSectionIntegrals, ae_add_measure_iff, ae_dirac_eq, Filter.eventually_pure] at hg
     exact hn hg.1.bochnerIntegralExists
+
+-- One product witness and the a.e. section graph suffice for the checked equality.
+example {α β : Type*} [SigmaAlgebra α] [SigmaAlgebra β] {μ : Measure α} {ν : Measure β}
+    [SFinite ν] {f : α × β → E} {g : α → E} (hg : HasBochnerSectionIntegrals f g μ ν)
+    (hp : BochnerIntegralExists f (μ.productBySections ν)) :
+    integral (μ.productBySections ν) f hp =
+      integral μ g ((hg.bochnerIntegralExists_iff hp.integrable).mp hp) :=
+  integral_prod f hp.integrable hg hp
+
+-- In a complete target, no separate proof of section existence is needed.
+example {α β : Type*} [SigmaAlgebra α] [SigmaAlgebra β] {μ : Measure α} {ν : Measure β}
+    [SFinite ν] [CompleteSpace E] {f : α × β → E} (hf : Integrable f (μ.productBySections ν)) :
+    let g := hf.bochnerSectionIntegrals hf.ae_bochnerIntegralExists
+    integral (μ.productBySections ν) f hf.bochnerIntegralExists =
+      integral μ g (L1.integrable_coeFn g).bochnerIntegralExists :=
+  integral_prod f hf (hf.hasBochnerSectionIntegrals hf.ae_bochnerIntegralExists)
+
+section Swap
+
+variable {α β : Type*} [SigmaAlgebra α] [SigmaAlgebra β] {μ : Measure α} {ν : Measure β}
+  [SFinite μ] [SFinite ν]
+
+-- A witness on the rectangle supplies the outer integral and the integral after a swap.
+example (s : Set α) (t : Set β) (f : α × β → E) {g : α → E}
+    (hg : HasBochnerSectionIntegrals f g (μ.restrict s) (ν.restrict t))
+    (hp : BochnerIntegralExists f ((μ.productBySections ν).restrict (s ×ˢ t))) :
+    ∃ (ho : BochnerIntegralExists g (μ.restrict s))
+      (hs : BochnerIntegralExists (f ∘ Prod.swap) ((ν.productBySections μ).restrict (t ×ˢ s))),
+      integral (μ.restrict s) g ho =
+        integral ((ν.productBySections μ).restrict (t ×ˢ s)) (f ∘ Prod.swap) hs := by
+  have h := setIntegral_prod f hp.integrable hg hp
+  have h' := setIntegral_prod_swap s t f hp
+  exact ⟨_, _, h.symm.trans h'.symm⟩
+
+-- Neither the product nor the second outer integral is assumed to exist.
+example {f : α → β → E} {g : α → E} {k : β → E}
+    (hf : Integrable (Function.uncurry f) (μ.productBySections ν))
+    (hg : HasBochnerSectionIntegrals (Function.uncurry f) g μ ν)
+    (hk : HasBochnerSectionIntegrals (Function.uncurry f ∘ Prod.swap) k ν μ)
+    (ho : BochnerIntegralExists g μ) :
+    ∃ h : BochnerIntegralExists k ν, integral μ g ho = integral ν k h := by
+  have hrev := integral_integral_symm hf hg ho
+  have hp := (hg.bochnerIntegralExists_iff hf).mpr ho
+  have hprod := integral_prod_symm (Function.uncurry f) hf hk hp
+  exact ⟨_, hrev.trans ((integral_prod_swap _ hp).trans hprod)⟩
+
+-- The direct swap theorem only needs the witness from the first order of integration.
+example {f : α → β → E} {g : α → E} {k : β → E}
+    (hf : Integrable (Function.uncurry f) (μ.productBySections ν))
+    (hg : HasBochnerSectionIntegrals (Function.uncurry f) g μ ν)
+    (hk : HasBochnerSectionIntegrals (Function.uncurry f ∘ Prod.swap) k ν μ)
+    (ho : BochnerIntegralExists g μ) :
+    integral μ g ho =
+      integral ν k ((hg.swap_iff hk hf).mp ho.choose_spec).bochnerIntegralExists :=
+  integral_integral_swap hf hg hk ho
+
+-- In a complete target the section graph proves integrability of the outer function.
+example [CompleteSpace E] {f : α → β → E} {g : α → E} {k : β → E}
+    (hf : Integrable (Function.uncurry f) (μ.productBySections ν))
+    (hg : HasBochnerSectionIntegrals (Function.uncurry f) g μ ν)
+    (hk : HasBochnerSectionIntegrals (Function.uncurry f ∘ Prod.swap) k ν μ) :
+    integral μ g (hg.integrable hf).bochnerIntegralExists =
+      integral ν k (hk.integrable hf.swap).bochnerIntegralExists :=
+  integral_integral_swap hf hg hk
+
+/-- error: expected a proof of BochnerIntegralExists for this function and measure -/
+#guard_msgs (substring := true) in
+example {f : α → β → E} {g : α → E} {k : β → E}
+    (hf : Integrable (Function.uncurry f) (μ.productBySections ν))
+    (hg : HasBochnerSectionIntegrals (Function.uncurry f) g μ ν)
+    (hk : HasBochnerSectionIntegrals (Function.uncurry f ∘ Prod.swap) k ν μ) : True := by
+  have := integral_integral_swap hf hg hk
+  trivial
+
+-- Even a reversed interval needs only one outer witness.
+example {f : ℝ → α → E} {g : ℝ → E} {k : α → E}
+    (hf : Integrable (Function.uncurry f) ((volume.restrict (uIoc (1 : ℝ) 0)).productBySections μ))
+    (hg : HasBochnerSectionIntegrals (Function.uncurry f) g (volume.restrict (uIoc (1 : ℝ) 0)) μ)
+    (hk : ∀ᵐ y ∂μ, HasIntervalIntegral (fun x ↦ f x y) (k y) volume 1 0)
+    (ho : IntervalIntegralExists g volume 1 0) :
+    ∃ h : BochnerIntegralExists k μ, intervalIntegral g 1 0 volume ho = integral μ k h :=
+  ⟨_, intervalIntegral_integral_swap hf hg hk ho⟩
+
+example {F : ℝ → ℝ → E} {a b c d : ℝ} {g k : ℝ → E}
+    (hf : IntegrableOn F.uncurry (uIoc a b ×ˢ uIoc c d))
+    (hg : ∀ᵐ x ∂volume.restrict (uIoc a b), HasIntervalIntegral (F x) (g x) volume c d)
+    (hk : ∀ᵐ y ∂volume.restrict (uIoc c d), HasIntervalIntegral (fun x ↦ F x y) (k y) volume a b)
+    (ho : IntervalIntegralExists g volume a b) :
+    ∃ h : IntervalIntegralExists k volume c d,
+      intervalIntegral g a b volume ho = intervalIntegral k c d volume h :=
+  ⟨_, intervalIntegral_intervalIntegral_swap hf hg hk ho⟩
+
+end Swap
+
+-- Compact support suffices without σ-finiteness of the ambient measures.
+example {X Y : Type*} [SigmaAlgebra X] [SigmaAlgebra Y]
+    [TopologicalSpace X] [TopologicalSpace Y] [OpensSigmaAlgebra X] [OpensSigmaAlgebra Y]
+    {ρ : Measure X} {σ : Measure Y} [IsFiniteMeasureOnCompacts ρ] [IsFiniteMeasureOnCompacts σ]
+    {f : X → Y → E} {g : X → E} {k : Y → E}
+    (hf : Continuous f.uncurry) (h'f : HasCompactSupport f.uncurry)
+    (hg : HasBochnerSectionIntegrals f.uncurry g ρ σ)
+    (hk : HasBochnerSectionIntegrals (f.uncurry ∘ Prod.swap) k σ ρ)
+    (ho : BochnerIntegralExists g ρ) :
+    ∃ h : BochnerIntegralExists k σ, integral ρ g ho = integral σ k h :=
+  ⟨_, integral_integral_swap_of_hasCompactSupport hf h'f hg hk ho⟩
 
 end

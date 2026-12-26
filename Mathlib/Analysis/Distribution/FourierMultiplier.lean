@@ -39,7 +39,7 @@ namespace SchwartzMap
 open scoped SchwartzMap
 
 variable [RCLike 𝕜]
-  [NormedAddCommGroup E] [NormedAddCommGroup F]
+  [NormedAddCommGroup E] [NormedAddCommGroup F] [CompleteSpace F]
   [InnerProductSpace ℝ E] [NormedSpace ℂ F] [NormedSpace 𝕜 F] [SMulCommClass ℂ 𝕜 F]
   [FiniteDimensional ℝ E] [SigmaAlgebra E] [BorelSpace E]
 
@@ -79,7 +79,6 @@ theorem fourierMultiplierCLM_sum {g : ι → E → 𝕜} {s : Finset ι}
   ext1 f
   simp [fourierMultiplierCLM_apply, smulLeftCLM_sum hg]
 
-variable [CompleteSpace F]
 
 @[simp]
 theorem fourierMultiplierCLM_const (c : 𝕜) {hc : (fun (_ : E) ↦ c).HasTemperateGrowth} :

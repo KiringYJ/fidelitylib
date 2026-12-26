@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Probability.Distributions.Fernique
 public import Mathlib.Probability.Distributions.Gaussian.Basic
+public import Mathlib.Probability.Moments.CovarianceBilinDual
 
 /-!
 # Fernique's theorem for Gaussian measures
@@ -47,9 +48,10 @@ For a Gaussian measure, the hypothesis `∀ L : StrongDual ℝ E, ∫ x, L x ∂
 simpler `∫ x, x ∂μ = 0`, but at this point we don't know yet that `μ` has a first moment so we can't
 use it.
 See `charFunDual_eq_of_integral_eq_zero` -/
-lemma charFunDual_eq_of_forall_strongDual_eq_zero (hμ : ∀ L : StrongDual ℝ E, ∫ x, L x ∂μ = 0)
+lemma charFunDual_eq_of_forall_strongDual_eq_zero
+    (hμ : ∀ L : StrongDual ℝ E, integral μ L (integrable_dual μ L).bochnerIntegralExists = 0)
     (L : StrongDual ℝ E) :
-    charFunDual μ L = exp (- Var[L; μ] / 2) := by
+    charFunDual μ L = exp (- variance L μ (varianceExists_dual μ L) / 2) := by
   simp [charFunDual_eq L, hμ L, neg_div₀]
 
 /-- For a centered Gaussian measure `μ`, the product measure `μ.prod μ` is invariant under rotation.
@@ -58,7 +60,8 @@ The hypothesis `∀ L : StrongDual ℝ E, ∫ x, L x ∂μ = 0` is equivalent to
 See `map_rotation_eq_self`. -/
 lemma map_rotation_eq_self_of_forall_strongDual_eq_zero
     [SecondCountableTopology E] [CompleteSpace E]
-    (hμ : ∀ L : StrongDual ℝ E, ∫ x, L x ∂μ = 0) (θ : ℝ) :
+    (hμ : ∀ L : StrongDual ℝ E, integral μ L (integrable_dual μ L).bochnerIntegralExists = 0)
+    (θ : ℝ) :
     (μ.prod μ).map (ContinuousLinearMap.rotation θ) = μ.prod μ := by
   simp only [Measure.prod_eq_productBySections μ μ]
   refine Measure.ext_of_charFunDual ?_
@@ -82,14 +85,14 @@ lemma map_rotation_eq_self_of_forall_strongDual_eq_zero
       ContinuousLinearMap.inl_apply, smul_eq_mul]
     rw [← L.comp_inl_add_comp_inr]
     simp
-  rw [h1, h2]
-  simp only [FunLike.coe_sub, FunLike.coe_smul,
-    FunLike.coe_add]
-  rw [variance_sub, variance_smul, variance_add, variance_smul, variance_smul, covariance_smul_left,
-    covariance_smul_right, variance_smul, covariance_smul_left, covariance_smul_right]
-  · have h := Real.cos_sq_add_sin_sq θ
-    grind
-  all_goals exact (memLp_dual _ _ _ (by simp)).const_smul _
+  let h := varianceExists_dual μ
+  simp only [← covarianceBilinDual_self_eq_variance h, h1, h2, map_sub, map_add,
+    map_smul, add_apply, sub_apply,
+    smul_apply, smul_eq_mul]
+  have hθ := Real.cos_sq_add_sin_sq θ
+  linear_combination
+    (covarianceBilinDual μ h (L.comp (.inl ℝ E E)) (L.comp (.inl ℝ E E)) +
+     covarianceBilinDual μ h (L.comp (.inr ℝ E E)) (L.comp (.inr ℝ E E))) * hθ
 
 end Rotation
 
@@ -99,20 +102,18 @@ variable [SecondCountableTopology E]
 
 /-- The convolution of a Gaussian measure `μ` and its map by `x ↦ -x` is centered. -/
 lemma integral_dual_conv_map_neg_eq_zero (L : StrongDual ℝ E) :
-    ∫ x, L x ∂(μ ∗ (μ.map (ContinuousLinearEquiv.neg ℝ))) = 0 := by
-  rw [integral_conv (by fun_prop)]
-  simp only [map_add]
-  calc ∫ x, ∫ y, L x + L y ∂μ.map (ContinuousLinearEquiv.neg ℝ) ∂μ
-  _ = ∫ x, L x + ∫ y, L y ∂μ.map (ContinuousLinearEquiv.neg ℝ) ∂μ := by
-    congr with x
-    rw [integral_add (by fun_prop) (by fun_prop)]
-    simp [-ContinuousLinearEquiv.coe_neg, integral_const, smul_eq_mul]
-  _ = ∫ x, L x ∂μ + ∫ y, L y ∂μ.map (ContinuousLinearEquiv.neg ℝ) := by
-    rw [integral_add (by fun_prop) (by fun_prop)]
-    simp
-  _ = 0 := by
-    rw [integral_map (by fun_prop) (by fun_prop)]
-    simp [integral_neg]
+    integral (μ ∗ μ.map (ContinuousLinearEquiv.neg ℝ)) L
+      (integrable_dual _ L).bochnerIntegralExists = 0 := by
+  obtain ⟨m, v, h⟩ := exists_map_eq_gaussianReal (μ := μ) L
+  have hneg : (μ.map (ContinuousLinearEquiv.neg ℝ)).map L = (μ.map L).map (fun x ↦ -x) := by
+    rw [Measure.map_map (by fun_prop) (by fun_prop), Measure.map_map (by fun_prop) (by fun_prop)]
+    exact Measure.map_congr (.of_forall fun x ↦ map_neg L x) (by fun_prop)
+  have hl : HasLaw L (gaussianReal 0 (v + v)) (μ ∗ μ.map (ContinuousLinearEquiv.neg ℝ)) := by
+    refine ⟨by fun_prop, ?_⟩
+    rw [Measure.map_conv_continuousLinearMap L]
+    simp only [hneg, h, gaussianReal_map_neg,
+      gaussianReal_conv_gaussianReal, add_neg_cancel]
+  rw [hl.integral_eq integrable_id_gaussianReal.bochnerIntegralExists, integral_id_gaussianReal]
 
 /-- If `x ↦ exp (C * ‖x‖ ^ 2)` is integrable with respect to the centered Gaussian
 `μ ∗ (μ.map (ContinuousLinearEquiv.neg ℝ))`, then for all `C' < C`, `x ↦ exp (C' * ‖x‖ ^ 2)`
@@ -218,12 +219,15 @@ lemma integrable_id : Integrable id μ :=
 @[to_fun memLp_two_fun_id]
 lemma memLp_two_id : MemLp id 2 μ := memLp_id μ 2 (by norm_num)
 
-lemma integral_dual (L : StrongDual ℝ E) : ∫ x, L x ∂μ = L (∫ x, x ∂μ) :=
-  L.integral_comp_comm ((memLp_id μ 1 (by simp)).integrable le_rfl)
+lemma integral_dual (L : StrongDual ℝ E) :
+    integral μ L (integrable_dual μ L).bochnerIntegralExists =
+      L (integral μ id integrable_id.bochnerIntegralExists) :=
+  L.integral_comp_comm integrable_id.bochnerIntegralExists
 
 /-- A Gaussian measure with variance zero is a Dirac. -/
-lemma eq_dirac_of_variance_eq_zero (h : ∀ L : StrongDual ℝ E, Var[L; μ] = 0) :
-    μ = Measure.dirac (∫ x, x ∂μ) := by
+lemma eq_dirac_of_variance_eq_zero
+    (h : ∀ L : StrongDual ℝ E, variance L μ (varianceExists_dual μ L) = 0) :
+    μ = Measure.dirac (integral μ id integrable_id.bochnerIntegralExists) := by
   refine Measure.ext_of_charFunDual ?_
   ext L
   rw [charFunDual_dirac, charFunDual_eq L, h L, integral_dual L]
@@ -232,7 +236,7 @@ lemma eq_dirac_of_variance_eq_zero (h : ∀ L : StrongDual ℝ E, Var[L; μ] = 0
 /-- If a Gaussian measure is not a Dirac, then it has value zero on singletons. -/
 lemma nullSingletonClass (h : ∀ x, μ ≠ Measure.dirac x) : NullSingletonClass μ where
   measure_singleton x := by
-    obtain ⟨L, hL⟩ : ∃ L : StrongDual ℝ E, Var[L; μ] ≠ 0 := by
+    obtain ⟨L, hL⟩ : ∃ L : StrongDual ℝ E, variance L μ (varianceExists_dual μ L) ≠ 0 := by
       contrapose! h
       exact ⟨_, eq_dirac_of_variance_eq_zero h⟩
     have hL_zero : (μ.map L) {L x} = 0 := by
@@ -240,7 +244,7 @@ lemma nullSingletonClass (h : ∀ x, μ ≠ Measure.dirac x) : NullSingletonClas
         rw [map_eq_gaussianReal L]
         refine nullSingletonClass_gaussianReal ?_
         simp only [ne_eq, Real.toNNReal_eq_zero, not_le]
-        exact lt_of_le_of_ne (variance_nonneg _ _) hL.symm
+        exact lt_of_le_of_ne (variance_nonneg _ _ (varianceExists_dual μ L)) hL.symm
       rw [measure_singleton]
     rw [Measure.map_apply (measurableSet_singleton _) (by fun_prop)] at hL_zero
     refine measure_mono_null ?_ hL_zero
@@ -250,14 +254,16 @@ lemma nullSingletonClass (h : ∀ x, μ ≠ Measure.dirac x) : NullSingletonClas
 alias noAtoms := nullSingletonClass
 
 /-- Characteristic function of a centered Gaussian measure. -/
-lemma charFunDual_eq_of_integral_eq_zero (hμ : ∫ x, x ∂μ = 0) (L : StrongDual ℝ E) :
-    charFunDual μ L = exp (- Var[L; μ] / 2) := by
+lemma charFunDual_eq_of_integral_eq_zero
+    (hμ : integral μ id integrable_id.bochnerIntegralExists = 0) (L : StrongDual ℝ E) :
+    charFunDual μ L = exp (- variance L μ (varianceExists_dual μ L) / 2) := by
   refine charFunDual_eq_of_forall_strongDual_eq_zero (fun L ↦ ?_) L
   simp [integral_dual, hμ]
 
 /-- For a centered Gaussian measure `μ`, the product measure `μ.prod μ` is invariant under
 rotation. -/
-lemma map_rotation_eq_self (hμ : ∫ x, x ∂μ = 0) (θ : ℝ) :
+lemma map_rotation_eq_self (hμ : integral μ id integrable_id.bochnerIntegralExists = 0)
+    (θ : ℝ) :
     (μ.prod μ).map (ContinuousLinearMap.rotation θ) = μ.prod μ := by
   refine map_rotation_eq_self_of_forall_strongDual_eq_zero (fun L ↦ ?_) θ
   simp [integral_dual, hμ]

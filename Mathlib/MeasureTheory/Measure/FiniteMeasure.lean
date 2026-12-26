@@ -717,9 +717,9 @@ theorem tendsto_of_forall_integral_tendsto {γ : Type*} {F : Filter γ} {μs : �
   have f₀_ae_nn : 0 ≤ᵐ[(μ : Measure Ω)] ⇑f₀ := .of_forall f₀_nn
   have f₀_ae_nns : ∀ i, 0 ≤ᵐ[(μs i : Measure Ω)] ⇑f₀ := fun i ↦ .of_forall f₀_nn
   have aux :=
-    integral_eq_lintegral_of_nonneg_ae f₀_ae_nn f₀.continuous.measurable.aestronglyMeasurable
+    integral_eq_lintegral_of_nonneg_ae f₀_ae_nn (integrable μ f₀)
   have auxs := fun i ↦
-    integral_eq_lintegral_of_nonneg_ae (f₀_ae_nns i) f₀.continuous.measurable.aestronglyMeasurable
+    integral_eq_lintegral_of_nonneg_ae (f₀_ae_nns i) (integrable (μs i) f₀)
   simp_rw [f₀_eq, Function.comp_apply, ENNReal.ofReal_coe_nnreal] at aux auxs
   simpa only [← aux, ← auxs] using! h f₀
 
@@ -763,7 +763,7 @@ theorem tendsto_iff_forall_integral_rclike_tendsto {γ : Type*} (𝕜 : Type*) [
   · specialize h ((RCLike.ofRealAm (K := 𝕜)).compLeftContinuousBounded ℝ
       RCLike.lipschitzWith_ofReal f)
     simp only [AlgHom.compLeftContinuousBounded_apply_apply, RCLike.ofRealAm_coe,
-      integral_ofReal] at h
+      integral_ofReal (integrable μ f), integral_ofReal (integrable (μs _) f)] at h
     exact tendsto_ofReal_iff'.mp h
 
 instance : ContinuousAdd (FiniteMeasure Ω) := by
@@ -789,7 +789,8 @@ instance : ContinuousSMul ℝ≥0 (FiniteMeasure Ω) := by
       (𝓝 (∫ x, g x ∂p.2)) := by
     rw [nhds_prod_eq]
     exact (tendsto_iff_forall_integral_tendsto.1 tendsto_id g).comp tendsto_snd
-  convert! A.smul B with q <;> simp
+  convert! A.smul B with q <;> simp only [toMeasure_smul] <;>
+    exact integral_smul_nnreal_measure g _ (integrable _ g).bochnerIntegralExists
 
 variable {X : Type*} [TopologicalSpace X] {μs : X → FiniteMeasure Ω}
 
@@ -829,7 +830,10 @@ lemma continuous_iff_forall_continuousMap_continuous_lintegral :
 /-- The characterization of weak convergence of finite measures by the usual (defining)
 condition that the integrals of every continuous bounded function are continuous. -/
 lemma continuous_iff_forall_continuousMap_continuous_integral :
-    Continuous μs ↔ ∀ f : C(Ω, ℝ), Continuous fun x ↦ ∫ ω, f ω ∂(μs x) :=
+    Continuous μs ↔ ∀ f : C(Ω, ℝ), Continuous fun x ↦
+      integral (μs x : Measure Ω) (ContinuousMap.equivBoundedOfCompact Ω ℝ f)
+        (integrable (μs x : Measure Ω) (ContinuousMap.equivBoundedOfCompact Ω ℝ f)
+          |>.bochnerIntegralExists) :=
   continuous_iff_forall_continuous_integral.trans
     (ContinuousMap.equivBoundedOfCompact ..).symm.forall_congr_left
 
@@ -840,7 +844,10 @@ lemma continuous_lintegral_continuousMap [FunLike F X ℝ≥0] [ContinuousMapCla
   continuous_iff_forall_continuousMap_continuous_lintegral.1 continuous_id ⟨f, map_continuous f⟩
 
 lemma continuous_integral_continuousMap [FunLike F X ℝ] [ContinuousMapClass F X ℝ] (f : F) :
-    Continuous fun μ : FiniteMeasure X ↦ ∫ x, f x ∂μ :=
+    Continuous fun μ : FiniteMeasure X ↦
+      integral (μ : Measure X) (ContinuousMap.equivBoundedOfCompact X ℝ ⟨f, map_continuous f⟩)
+        (integrable (μ : Measure X) (ContinuousMap.equivBoundedOfCompact X ℝ
+          ⟨f, map_continuous f⟩)).bochnerIntegralExists :=
   continuous_iff_forall_continuousMap_continuous_integral.1 continuous_id ⟨f, map_continuous f⟩
 
 end FiniteMeasureConvergenceByBoundedContinuousFunctions -- section
@@ -879,13 +886,15 @@ lemma _root_.Topology.IsClosedEmbedding.continuousOn_comap_finiteMeasure [Normal
   obtain ⟨g', -, hg'⟩ : ∃ g' : Ω' →ᵇ ℝ, ‖g'‖ = ‖g‖ ∧ g' ∘ f = g :=
     exists_extension_norm_eq_of_isClosedEmbedding g hf
   have A x : g x = g' (f x) := by change (⇑g) x = (⇑g' ∘ f) x; simp only [hg']
-  simp only [comap, toMeasure_mk, A, ← MeasurableEmbedding.integral_map hf.measurableEmbedding,
-    MeasurableEmbedding.map_comap hf.measurableEmbedding]
   have B {ν : FiniteMeasure Ω'} (hν : ν (range f)ᶜ = 0) :
-      ∫ y in range f, g' y ∂ν = ∫ y, g' y ∂ν := by
-    congr
+      (∫ y, g y ∂(ν.comap f)) = ∫ y, g' y ∂ν := by
+    apply (integral_eq_iff_hasBochnerIntegral _).mpr
+    refine HasBochnerIntegral.congr (f := g' ∘ f) ?_ (ae_of_all _ fun x ↦ (A x).symm)
+    apply hf.measurableEmbedding.hasBochnerIntegral_map_iff.mp
     simp only [null_iff_toMeasure_null] at hν
-    exact Measure.restrict_eq_self_of_ae_mem hν
+    rw [comap, toMeasure_mk, hf.measurableEmbedding.map_comap,
+      Measure.restrict_eq_self_of_ae_mem (s := range f) hν]
+    exact hasBochnerIntegral_integral _
   rw [B hμ]
   have : Tendsto (fun (ν : FiniteMeasure Ω') ↦ ∫ y, g' y ∂ν) (𝓝[{μ | μ (range f)ᶜ = 0}] μ)
       (𝓝 (∫ (y : Ω'), g' y ∂μ)) := by

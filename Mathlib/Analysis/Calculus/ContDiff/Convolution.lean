@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2022 Floris van Doorn. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Floris van Doorn
+Authors: Floris van Doorn, Yi-Jing Tseng
 -/
 module
 
@@ -53,46 +53,48 @@ variable (L : E →L[𝕜] E' →L[𝕜] F)
 
 variable [NormedAddCommGroup G] [BorelSpace G]
 
-variable [NormedSpace 𝕜 G] [SFinite μ] [IsAddLeftInvariant μ]
+variable [NormedSpace 𝕜 G]
 
-/-- Compute the total derivative of `f ⋆ g` if `g` is `C^1` with compact support and `f` is locally
-integrable. To write down the total derivative as a convolution, we use
-`ContinuousLinearMap.precompR`. -/
+/-- Compute the derivative from the convolution values near the point and the
+convolution of the derivative at that point. Neither output space needs completeness. -/
 theorem _root_.HasCompactSupport.hasFDerivAt_convolution_right (hcg : HasCompactSupport g)
-    (hf : LocallyIntegrable f μ) (hg : ContDiff 𝕜 1 g) (x₀ : G) :
-    HasFDerivAt (f ⋆[L, μ] g) ((f ⋆[L.precompR G, μ] fderiv 𝕜 g) x₀) x₀ := by
+    (hf : LocallyIntegrable f μ) (hg : ContDiff 𝕜 1 g) (x₀ : G)
+    {u : G → F} {v : G →L[𝕜] F}
+    (hu : ∀ᶠ x in 𝓝 x₀, HasConvolutionAt f g x L μ (u x))
+    (hv : HasConvolutionAt f (fderiv 𝕜 g) x₀ (L.precompR G) μ v) :
+    HasFDerivAt u v x₀ := by
   rcases hcg.eq_zero_or_finiteDimensional 𝕜 hg.continuous with (rfl | fin_dim)
-  · have : fderiv 𝕜 (0 : G → E') = 0 := fderiv_const (0 : E')
-    simp only [this, convolution_zero, Pi.zero_apply]
-    exact hasFDerivAt_const (0 : F) x₀
+  · have he : fderiv 𝕜 (0 : G → E') = 0 := fderiv_const (0 : E')
+    rw [he] at hv
+    rw [hv.unique hasConvolutionAt_zero_right]
+    exact (hasFDerivAt_const (0 : F) x₀).congr_of_eventuallyEq
+      (hu.mono fun _ h ↦ h.unique hasConvolutionAt_zero_right)
   have : ProperSpace G := FiniteDimensional.proper_rclike 𝕜 G
   set L' := L.precompR G
-  have h1 : ∀ᶠ x in 𝓝 x₀, AEStronglyMeasurable (fun t => L (f t) (g (x - t))) μ :=
-    Eventually.of_forall
-      (hf.aestronglyMeasurable.convolution_integrand_snd L hg.continuous.aestronglyMeasurable)
-  have h2 : ∀ x, AEStronglyMeasurable (fun t => L' (f t) (fderiv 𝕜 g (x - t))) μ :=
-    hf.aestronglyMeasurable.convolution_integrand_snd L'
-      (hg.continuous_fderiv one_ne_zero).aestronglyMeasurable
   have h3 : ∀ x t, HasFDerivAt (fun x => g (x - t)) (fderiv 𝕜 g (x - t)) x := fun x t ↦ by
     simpa using!
       (hg.differentiable one_ne_zero).differentiableAt.hasFDerivAt.comp x
         ((hasFDerivAt_id x).sub (hasFDerivAt_const t x))
   let K' := -tsupport (fderiv 𝕜 g) + closedBall x₀ 1
   have hK' : IsCompact K' := (hcg.fderiv 𝕜).isCompact.neg.add (isCompact_closedBall x₀ 1)
-  apply hasFDerivAt_integral_of_dominated_of_fderiv_le (ball_mem_nhds _ zero_lt_one) h1 _ (h2 x₀)
+  apply hasFDerivAt_integral_of_dominated_of_fderiv_le
+    (F' := fun x t ↦ L' (f t) (fderiv 𝕜 g (x - t)))
+    (ball_mem_nhds _ zero_lt_one) hu hv
   · filter_upwards with t x hx using
       (hcg.fderiv 𝕜).convolution_integrand_bound_right L' (hg.continuous_fderiv one_ne_zero)
         (ball_subset_closedBall hx)
   · rw [integrable_indicator_iff hK'.measurableSet]
     exact ((hf.integrableOn_isCompact hK').norm.const_mul _).mul_const _
   · exact Eventually.of_forall fun t x _ => (L _).hasFDerivAt.comp x (h3 x t)
-  · exact hcg.convolutionExists_right L hf hg.continuous x₀
 
-theorem _root_.HasCompactSupport.hasFDerivAt_convolution_left [IsNegInvariant μ]
-    (hcf : HasCompactSupport f) (hf : ContDiff 𝕜 1 f) (hg : LocallyIntegrable g μ) (x₀ : G) :
-    HasFDerivAt (f ⋆[L, μ] g) ((fderiv 𝕜 f ⋆[L.precompL G, μ] g) x₀) x₀ := by
-  simp +singlePass only [← convolution_flip]
+theorem _root_.HasCompactSupport.hasFDerivAt_convolution_left [IsAddLeftInvariant μ]
+    [IsNegInvariant μ] (hcf : HasCompactSupport f) (hf : ContDiff 𝕜 1 f)
+    (hg : LocallyIntegrable g μ) (x₀ : G) {u : G → F} {v : G →L[𝕜] F}
+    (hu : ∀ᶠ x in 𝓝 x₀, HasConvolutionAt f g x L μ (u x))
+    (hv : HasConvolutionAt (fderiv 𝕜 f) g x₀ (L.precompL G) μ v) :
+    HasFDerivAt u v x₀ := by
   exact hcf.hasFDerivAt_convolution_right L.flip hg hf x₀
+    (hu.mono fun _ h ↦ HasConvolutionAt.flip L h) (HasConvolutionAt.flip _ hv)
 
 end RCLike
 
@@ -107,20 +109,26 @@ variable [NormedSpace ℝ F] [NormedSpace 𝕜 F]
 variable {f₀ : 𝕜 → E} {g₀ : 𝕜 → E'}
 variable (L : E →L[𝕜] E' →L[𝕜] F)
 variable {μ : Measure 𝕜}
-variable [IsAddLeftInvariant μ] [SFinite μ]
 
 theorem _root_.HasCompactSupport.hasDerivAt_convolution_right (hf : LocallyIntegrable f₀ μ)
-    (hcg : HasCompactSupport g₀) (hg : ContDiff 𝕜 1 g₀) (x₀ : 𝕜) :
-    HasDerivAt (f₀ ⋆[L, μ] g₀) ((f₀ ⋆[L, μ] deriv g₀) x₀) x₀ := by
-  convert (hcg.hasFDerivAt_convolution_right L hf hg x₀).hasDerivAt
-  rw [convolution_precompR_apply L hf (hcg.fderiv 𝕜) (hg.continuous_fderiv one_ne_zero)]
-  rfl
+    (hcg : HasCompactSupport g₀) (hg : ContDiff 𝕜 1 g₀) (x₀ : 𝕜) {u : 𝕜 → F} {v : F}
+    (hu : ∀ᶠ x in 𝓝 x₀, HasConvolutionAt f₀ g₀ x L μ (u x))
+    (hv : HasConvolutionAt f₀ (deriv g₀) x₀ L μ v) : HasDerivAt u v x₀ := by
+  let M : F →L[𝕜] 𝕜 →L[𝕜] F := ContinuousLinearMap.smulRightL 𝕜 𝕜 F 1
+  apply hasDerivAt_iff_hasFDerivAt.mpr
+  apply hcg.hasFDerivAt_convolution_right L hf hg x₀ hu
+  refine (hv.continuousSemilinearMap M).congr (ae_of_all _ fun a ↦ ?_)
+  apply ContinuousLinearMap.ext_ring
+  change (1 : 𝕜) • L (f₀ a) (deriv g₀ (x₀ - a)) = L (f₀ a) (deriv g₀ (x₀ - a))
+  exact one_smul _ _
 
-theorem _root_.HasCompactSupport.hasDerivAt_convolution_left [IsNegInvariant μ]
-    (hcf : HasCompactSupport f₀) (hf : ContDiff 𝕜 1 f₀) (hg : LocallyIntegrable g₀ μ) (x₀ : 𝕜) :
-    HasDerivAt (f₀ ⋆[L, μ] g₀) ((deriv f₀ ⋆[L, μ] g₀) x₀) x₀ := by
-  simp +singlePass only [← convolution_flip]
+theorem _root_.HasCompactSupport.hasDerivAt_convolution_left
+    [IsAddLeftInvariant μ] [IsNegInvariant μ]
+    (hcf : HasCompactSupport f₀) (hf : ContDiff 𝕜 1 f₀) (hg : LocallyIntegrable g₀ μ) (x₀ : 𝕜)
+    {u : 𝕜 → F} {v : F} (hu : ∀ᶠ x in 𝓝 x₀, HasConvolutionAt f₀ g₀ x L μ (u x))
+    (hv : HasConvolutionAt (deriv f₀) g₀ x₀ L μ v) : HasDerivAt u v x₀ := by
   exact hcf.hasDerivAt_convolution_right L.flip hg hf x₀
+    (hu.mono fun _ h ↦ HasConvolutionAt.flip L h) (HasConvolutionAt.flip L hv)
 
 end Real
 
@@ -138,13 +146,12 @@ parameter in `s`). -/
 theorem hasFDerivAt_convolution_right_with_param {g : P → G → E'} {s : Set P} {k : Set G}
     (hs : IsOpen s) (hk : IsCompact k) (hgs : ∀ p, ∀ x, p ∈ s → x ∉ k → g p x = 0)
     (hf : LocallyIntegrable f μ) (hg : ContDiffOn 𝕜 1 ↿g (s ×ˢ univ)) (q₀ : P × G)
-    (hq₀ : q₀.1 ∈ s) :
-    HasFDerivAt (fun q : P × G => (f ⋆[L, μ] g q.1) q.2)
-      ((f ⋆[L.precompR (P × G), μ] fun x : G => fderiv 𝕜 ↿g (q₀.1, x)) q₀.2) q₀ := by
+    (hq₀ : q₀.1 ∈ s) {u : P × G → F} {v : P × G →L[𝕜] F}
+    (hu : ∀ᶠ q in 𝓝 q₀, HasConvolutionAt f (g q.1) q.2 L μ (u q))
+    (hv : HasConvolutionAt f (fun x : G ↦ fderiv 𝕜 ↿g (q₀.1, x))
+      q₀.2 (L.precompR (P × G)) μ v) :
+    HasFDerivAt u v q₀ := by
   let g' := fderiv 𝕜 ↿g
-  have A : ∀ p ∈ s, Continuous (g p) := fun p hp ↦ by
-    refine hg.continuousOn.comp_continuous (.prodMk_right _) fun x => ?_
-    simpa only [prodMk_mem_set_prod_eq, mem_univ, and_true] using hp
   have A' : ∀ q : P × G, q.1 ∈ s → s ×ˢ univ ∈ 𝓝 q := fun q hq ↦ by
     apply (hs.prod isOpen_univ).mem_nhds
     simpa only [mem_prod, mem_univ, and_true] using hq
@@ -192,29 +199,6 @@ theorem hasFDerivAt_convolution_right_with_param {g : P → G → E'} {s : Set P
     · have : g' (p, x) = 0 := g'_zero _ _ hps hx
       rw [this]
       simpa only [norm_zero] using Cpos.le
-  /- Now, we wish to apply a theorem on differentiation of integrals. For this, we need to check
-    trivial measurability or integrability assumptions (in `I1`, `I2`, `I3`), as well as a uniform
-    integrability assumption over the derivative (in `I4` and `I5`) and pointwise differentiability
-    in `I6`. -/
-  have I1 :
-    ∀ᶠ x : P × G in 𝓝 q₀, AEStronglyMeasurable (fun a : G => L (f a) (g x.1 (x.2 - a))) μ := by
-    filter_upwards [A' q₀ hq₀]
-    rintro ⟨p, x⟩ ⟨hp, -⟩
-    refine (HasCompactSupport.convolutionExists_right L ?_ hf (A _ hp) _).1
-    apply hk.of_isClosed_subset (isClosed_tsupport _)
-    exact closure_minimal (support_subset_iff'.2 fun z hz => hgs _ _ hp hz) hk.isClosed
-  have I2 : Integrable (fun a : G => L (f a) (g q₀.1 (q₀.2 - a))) μ := by
-    have M : HasCompactSupport (g q₀.1) := HasCompactSupport.intro hk fun x hx => hgs q₀.1 x hq₀ hx
-    apply M.convolutionExists_right L hf (A q₀.1 hq₀) q₀.2
-  have I3 : AEStronglyMeasurable (fun a : G => (L (f a)).comp (g' (q₀.fst, q₀.snd - a))) μ := by
-    have T : HasCompactSupport fun y => g' (q₀.1, y) :=
-      HasCompactSupport.intro hk fun x hx => g'_zero q₀.1 x hq₀ hx
-    apply (HasCompactSupport.convolutionExists_right (L.precompR (P × G) :) T hf _ q₀.2).1
-    have : ContinuousOn g' (s ×ˢ univ) :=
-      hg.continuousOn_fderiv_of_isOpen (hs.prod isOpen_univ) le_rfl
-    apply this.comp_continuous (.prodMk_right _)
-    intro x
-    simpa only [prodMk_mem_set_prod_eq, mem_univ, and_true] using hq₀
   set K' := (-k + {q₀.2} : Set G) with K'_def
   have hK' : IsCompact K' := hk.neg.add isCompact_singleton
   obtain ⟨U, U_open, K'U, hU⟩ : ∃ U, IsOpen U ∧ K' ⊆ U ∧ IntegrableOn f U μ :=
@@ -272,167 +256,138 @@ theorem hasFDerivAt_convolution_right_with_param {g : P → G → E'} {s : Set P
       (Z.comp (D' := P × G) (f := fun q : P × G ↦ (q.1, q.2 - a)) x Z')
     rw [ContinuousLinearMap.comp_id] at hcomp
     exact hcomp
-  exact hasFDerivAt_integral_of_dominated_of_fderiv_le (ball_mem_nhds _ δpos) I1 I2 I3 I4 I5 I6
+  exact hasFDerivAt_integral_of_dominated_of_fderiv_le
+    (F' := fun q a ↦ (L (f a)).comp (g' (q.1, q.2 - a)))
+    (ball_mem_nhds _ δpos) hu hv I4 I5 I6
 
-/-- The convolution `f * g` is `C^n` when `f` is locally integrable and `g` is `C^n` and compactly
-supported. Version where `g` depends on an additional parameter in an open subset `s` of a
-parameter space `P` (and the compact support `k` is independent of the parameter in `s`).
-In this version, all the types belong to the same universe (to get an induction working in the
-proof). Use instead `contDiffOn_convolution_right_with_param`, which removes this restriction. -/
-theorem contDiffOn_convolution_right_with_param_aux {G : Type uP} {E' : Type uP} {F : Type uP}
-    {P : Type uP} [NormedAddCommGroup E'] [NormedAddCommGroup F] [NormedSpace 𝕜 E']
-    [NormedSpace ℝ F] [NormedSpace 𝕜 F] [SigmaAlgebra G]
-    {μ : Measure G}
-    [NormedAddCommGroup G] [BorelSpace G] [NormedSpace 𝕜 G] [NormedAddCommGroup P] [NormedSpace 𝕜 P]
-    {f : G → E} {n : ℕ∞} (L : E →L[𝕜] E' →L[𝕜] F) {g : P → G → E'} {s : Set P} {k : Set G}
+/-- The smoothness induction with output universes large enough for iterated derivatives. -/
+private theorem contDiffOn_convolution_right_with_param_aux
+    {E' : Type max uG uP uE'} {F : Type max uG uP uF}
+    [NormedAddCommGroup E'] [NormedAddCommGroup F] [NormedSpace 𝕜 E']
+    [NormedSpace ℝ F] [NormedSpace 𝕜 F] [CompleteSpace F] {f : G → E}
+    {n : ℕ∞} (L : E →L[𝕜] E' →L[𝕜] F) {g : P → G → E'} {s : Set P} {k : Set G}
     (hs : IsOpen s) (hk : IsCompact k) (hgs : ∀ p, ∀ x, p ∈ s → x ∉ k → g p x = 0)
-    (hf : LocallyIntegrable f μ) (hg : ContDiffOn 𝕜 n ↿g (s ×ˢ univ)) :
-    ContDiffOn 𝕜 n (fun q : P × G => (f ⋆[L, μ] g q.1) q.2) (s ×ˢ univ) := by
-  /- We have a formula for the derivation of `f * g`, which is of the same form, thanks to
-    `hasFDerivAt_convolution_right_with_param`. Therefore, we can prove the result by induction on
-    `n` (but for this we need the spaces at the different steps of the induction to live in the same
-    universe, which is why we make the assumption in the lemma that all the relevant spaces
-    come from the same universe). -/
+    (hf : LocallyIntegrable f μ) (hg : ContDiffOn 𝕜 n ↿g (s ×ˢ univ))
+    {u : P × G → F} (hu : ∀ q ∈ s ×ˢ (univ : Set G), HasConvolutionAt f (g q.1) q.2 L μ (u q)) :
+    ContDiffOn 𝕜 n u (s ×ˢ univ) := by
   induction n using ENat.nat_induction generalizing g E' F with
   | zero =>
     rw [WithTop.coe_zero, contDiffOn_zero] at hg ⊢
-    exact continuousOn_convolution_right_with_param L hk hgs hf hg
+    exact continuousOn_convolution_right_with_param L hk hgs hf hg hu
   | succ n ih =>
     simp only [Nat.succ_eq_add_one, Nat.cast_add, Nat.cast_one, WithTop.coe_add,
       WithTop.coe_natCast, WithTop.coe_one] at hg ⊢
-    let f' : P → G → P × G →L[𝕜] F := fun p a =>
-      (f ⋆[L.precompR (P × G), μ] fun x : G => fderiv 𝕜 (uncurry g) (p, x)) a
-    have A : ∀ q₀ : P × G, q₀.1 ∈ s →
-        HasFDerivAt (fun q : P × G => (f ⋆[L, μ] g q.1) q.2) (f' q₀.1 q₀.2) q₀ :=
-      hasFDerivAt_convolution_right_with_param L hs hk hgs hf hg.one_of_succ
-    rw [contDiffOn_succ_iff_fderiv_of_isOpen (hs.prod (@isOpen_univ G _))] at hg ⊢
-    refine ⟨?_, by simp, ?_⟩
-    · rintro ⟨p, x⟩ ⟨hp, -⟩
-      exact (A (p, x) hp).differentiableAt.differentiableWithinAt
-    · suffices H : ContDiffOn 𝕜 n ↿f' (s ×ˢ univ) by
-        apply H.congr
-        rintro ⟨p, x⟩ ⟨hp, -⟩
-        exact (A (p, x) hp).fderiv
-      have B : ∀ (p : P) (x : G), p ∈ s → x ∉ k → fderiv 𝕜 (uncurry g) (p, x) = 0 := by
-        intro p x hp hx
-        apply (hasFDerivAt_zero_of_eventually_const (0 : E') _).fderiv
-        have M2 : kᶜ ∈ 𝓝 x := IsOpen.mem_nhds hk.isClosed.isOpen_compl hx
-        have M1 : s ∈ 𝓝 p := hs.mem_nhds hp
-        rw [nhds_prod_eq]
-        filter_upwards [prod_mem_prod M1 M2]
-        rintro ⟨p, y⟩ ⟨hp, hy⟩
-        exact hgs p y hp hy
-      apply ih (L.precompR (P × G) :) B
-      convert! hg.2.2
+    let g' := fderiv 𝕜 (uncurry g)
+    have hgs' : ∀ (p : P) (x : G), p ∈ s → x ∉ k → g' (p, x) = 0 := by
+      intro p x hp hx
+      apply (hasFDerivAt_zero_of_eventually_const (0 : E') _).fderiv
+      have h₁ : s ∈ 𝓝 p := hs.mem_nhds hp
+      have h₂ : kᶜ ∈ 𝓝 x := hk.isClosed.isOpen_compl.mem_nhds hx
+      rw [nhds_prod_eq]
+      filter_upwards [prod_mem_prod h₁ h₂]
+      rintro ⟨p, y⟩ ⟨hp, hy⟩
+      exact hgs p y hp hy
+    have hs' := hs.prod (@isOpen_univ G _)
+    have hg₁ := hg.one_of_succ
+    rw [contDiffOn_succ_iff_fderiv_of_isOpen hs'] at hg ⊢
+    have hex (q : P × G) (hq : q ∈ s ×ˢ (univ : Set G)) : ∃ z,
+        HasConvolutionAt f (fun x ↦ g' (q.1, x)) q.2 (L.precompR (P × G)) μ z := by
+      have hcg : HasCompactSupport (fun x ↦ g' (q.1, x)) :=
+        HasCompactSupport.intro hk fun x hx ↦ hgs' q.1 x hq.1 hx
+      have hcont : Continuous (fun x ↦ g' (q.1, x)) :=
+        hg.2.2.continuousOn.comp_continuous (.prodMk_right _)
+          (fun _ ↦ ⟨hq.1, mem_univ _⟩)
+      exact hcg.convolutionExists_right (L.precompR (P × G)) hf hcont q.2
+    choose! du hdu using hex
+    have A (q : P × G) (hq : q ∈ s ×ˢ (univ : Set G)) : HasFDerivAt u (du q) q :=
+      hasFDerivAt_convolution_right_with_param L hs hk hgs hf hg₁ q hq.1
+        (mem_of_superset (hs'.mem_nhds hq) hu) (hdu q hq)
+    refine ⟨fun q hq ↦ (A q hq).differentiableAt.differentiableWithinAt, by simp, ?_⟩
+    have hcont : ContDiffOn 𝕜 n du (s ×ˢ univ) := by
+      apply ih (L.precompR (P × G) :) hgs' _ hdu
+      exact hg.2.2
+    exact hcont.congr fun q hq ↦ (A q hq).fderiv
   | top ih =>
     rw [contDiffOn_infty] at hg ⊢
-    exact fun n ↦ ih n L hgs (hg n)
+    exact fun n ↦ ih n L hgs (hg n) hu
 
-/-- The convolution `f * g` is `C^n` when `f` is locally integrable and `g` is `C^n` and compactly
-supported. Version where `g` depends on an additional parameter in an open subset `s` of a
-parameter space `P` (and the compact support `k` is independent of the parameter in `s`). -/
-theorem contDiffOn_convolution_right_with_param {f : G → E} {n : ℕ∞} (L : E →L[𝕜] E' →L[𝕜] F)
-    {g : P → G → E'} {s : Set P} {k : Set G} (hs : IsOpen s) (hk : IsCompact k)
-    (hgs : ∀ p, ∀ x, p ∈ s → x ∉ k → g p x = 0) (hf : LocallyIntegrable f μ)
-    (hg : ContDiffOn 𝕜 n ↿g (s ×ˢ univ)) :
-    ContDiffOn 𝕜 n (fun q : P × G => (f ⋆[L, μ] g q.1) q.2) (s ×ˢ univ) := by
-  /- The result is known when all the universes are the same, from
-    `contDiffOn_convolution_right_with_param_aux`. We reduce to this situation by pushing
-    everything through `ULift` continuous linear equivalences. -/
-  let eG : Type max uG uE' uF uP := ULift.{max uE' uF uP} G
-  borelize eG
-  let eE' : Type max uE' uG uF uP := ULift.{max uG uF uP} E'
-  let eF : Type max uF uG uE' uP := ULift.{max uG uE' uP} F
-  let eP : Type max uP uG uE' uF := ULift.{max uG uE' uF} P
-  let isoG : eG ≃L[𝕜] G := ContinuousLinearEquiv.ulift
+/-- A represented convolution family is smooth on every open set of parameters where the
+right factors are jointly smooth and have a common compact support. -/
+theorem contDiffOn_convolution_right_with_param [CompleteSpace F] {f : G → E} {n : ℕ∞}
+    (L : E →L[𝕜] E' →L[𝕜] F) {g : P → G → E'} {s : Set P} {k : Set G}
+    (hs : IsOpen s) (hk : IsCompact k) (hgs : ∀ p, ∀ x, p ∈ s → x ∉ k → g p x = 0)
+    (hf : LocallyIntegrable f μ) (hg : ContDiffOn 𝕜 n ↿g (s ×ˢ univ))
+    {u : P × G → F} (hu : ∀ q ∈ s ×ˢ (univ : Set G), HasConvolutionAt f (g q.1) q.2 L μ (u q)) :
+    ContDiffOn 𝕜 n u (s ×ˢ univ) := by
+  let eE' : Type max uG uP uE' := ULift.{max uG uP} E'
+  let eF : Type max uG uP uF := ULift.{max uG uP} F
   let isoE' : eE' ≃L[𝕜] E' := ContinuousLinearEquiv.ulift
   let isoF : eF ≃L[𝕜] F := ContinuousLinearEquiv.ulift
-  let isoP : eP ≃L[𝕜] P := ContinuousLinearEquiv.ulift
-  let ef := f ∘ isoG
-  let eμ : Measure eG := Measure.map isoG.symm μ (by fun_prop)
-  let eg : eP → eG → eE' := fun ep ex => isoE'.symm (g (isoP ep) (isoG ex))
-  let eL :=
-    ContinuousLinearMap.comp
-      ((ContinuousLinearEquiv.arrowCongr isoE' isoF).symm : (E' →L[𝕜] F) →L[𝕜] eE' →L[𝕜] eF) L
-  let R := fun q : eP × eG => (ef ⋆[eL, eμ] eg q.1) q.2
-  have R_contdiff : ContDiffOn 𝕜 n R ((isoP ⁻¹' s) ×ˢ univ) := by
-    have hek : IsCompact (isoG ⁻¹' k) := isoG.toHomeomorph.isClosedEmbedding.isCompact_preimage hk
-    have hes : IsOpen (isoP ⁻¹' s) := isoP.continuous.isOpen_preimage _ hs
-    refine contDiffOn_convolution_right_with_param_aux eL hes hek ?_ ?_ ?_
+  let eg : P → G → eE' := fun p x ↦ isoE'.symm (g p x)
+  let eL := ContinuousLinearMap.comp
+    ((ContinuousLinearEquiv.arrowCongr isoE' isoF).symm : (E' →L[𝕜] F) →L[𝕜] eE' →L[𝕜] eF) L
+  have hcont : ContDiffOn 𝕜 n (isoF.symm ∘ u) (s ×ˢ univ) := by
+    refine contDiffOn_convolution_right_with_param_aux.{u𝕜, uG, uE, uE', uF, uP}
+      (g := eg) eL hs hk ?_ hf ?_ ?_
     · intro p x hp hx
-      simp only [eg,
-        ContinuousLinearEquiv.map_eq_zero_iff]
-      exact hgs _ _ hp hx
-    · exact (locallyIntegrable_map_homeomorph isoG.symm.toHomeomorph).2 hf
-    · apply isoE'.symm.contDiff.comp_contDiffOn
-      apply hg.comp (isoP.prodCongr isoG).contDiff.contDiffOn
-      rintro ⟨p, x⟩ ⟨hp, -⟩
-      simpa only [mem_preimage, ContinuousLinearEquiv.prodCongr_apply, prodMk_mem_set_prod_eq,
-        mem_univ, and_true] using hp
-  have A : ContDiffOn 𝕜 n (isoF ∘ R ∘ (isoP.prodCongr isoG).symm) (s ×ˢ univ) := by
-    apply isoF.contDiff.comp_contDiffOn
-    apply R_contdiff.comp (ContinuousLinearEquiv.contDiff _).contDiffOn
-    rintro ⟨p, x⟩ ⟨hp, -⟩
-    simpa only [mem_preimage, mem_prod, mem_univ, and_true, ContinuousLinearEquiv.prodCongr_symm,
-      ContinuousLinearEquiv.prodCongr_apply, ContinuousLinearEquiv.apply_symm_apply] using hp
-  have : isoF ∘ R ∘ (isoP.prodCongr isoG).symm = fun q : P × G => (f ⋆[L, μ] g q.1) q.2 := by
-    apply funext
-    rintro ⟨p, x⟩
-    simp only [(· ∘ ·), ContinuousLinearEquiv.prodCongr_symm, ContinuousLinearEquiv.prodCongr_apply]
-    simp only [R, convolution]
-    rw [IsClosedEmbedding.integral_map, ← isoF.integral_comp_comm]
-    · rfl
-    · exact isoG.symm.toHomeomorph.isClosedEmbedding
-  simp_rw [this] at A
-  exact A
+      simp only [eg, ContinuousLinearEquiv.map_eq_zero_iff]
+      exact hgs p x hp hx
+    · exact isoE'.symm.contDiff.comp_contDiffOn hg
+    · intro q hq
+      exact (hu q hq).continuousSemilinearMap (isoF.symm : F →L[𝕜] eF)
+  simpa only [Function.comp_def, ContinuousLinearEquiv.apply_symm_apply] using
+    isoF.contDiff.comp_contDiffOn hcont
 
-/-- The convolution `f * g` is `C^n` when `f` is locally integrable and `g` is `C^n` and compactly
-supported. Version where `g` depends on an additional parameter in an open subset `s` of a
-parameter space `P` (and the compact support `k` is independent of the parameter in `s`),
-given in terms of composition with an additional `C^n` function. -/
-theorem contDiffOn_convolution_right_with_param_comp {n : ℕ∞} (L : E →L[𝕜] E' →L[𝕜] F) {s : Set P}
-    {v : P → G} (hv : ContDiffOn 𝕜 n v s) {f : G → E} {g : P → G → E'} {k : Set G} (hs : IsOpen s)
-    (hk : IsCompact k) (hgs : ∀ p, ∀ x, p ∈ s → x ∉ k → g p x = 0) (hf : LocallyIntegrable f μ)
-    (hg : ContDiffOn 𝕜 n ↿g (s ×ˢ univ)) : ContDiffOn 𝕜 n (fun x => (f ⋆[L, μ] g x) (v x)) s := by
-  apply (contDiffOn_convolution_right_with_param L hs hk hgs hf hg).comp (contDiffOn_id.prodMk hv)
-  intro x hx
-  simp only [hx, prodMk_mem_set_prod_eq, mem_univ, and_self_iff, _root_.id]
-
-/-- The convolution `g * f` is `C^n` when `f` is locally integrable and `g` is `C^n` and compactly
-supported. Version where `g` depends on an additional parameter in an open subset `s` of a
-parameter space `P` (and the compact support `k` is independent of the parameter in `s`). -/
-theorem contDiffOn_convolution_left_with_param [μ.IsAddLeftInvariant] [μ.IsNegInvariant]
-    (L : E' →L[𝕜] E →L[𝕜] F) {f : G → E} {n : ℕ∞} {g : P → G → E'} {s : Set P} {k : Set G}
-    (hs : IsOpen s) (hk : IsCompact k) (hgs : ∀ p, ∀ x, p ∈ s → x ∉ k → g p x = 0)
-    (hf : LocallyIntegrable f μ) (hg : ContDiffOn 𝕜 n ↿g (s ×ˢ univ)) :
-    ContDiffOn 𝕜 n (fun q : P × G => (g q.1 ⋆[L, μ] f) q.2) (s ×ˢ univ) := by
-  simpa only [convolution_flip] using contDiffOn_convolution_right_with_param L.flip hs hk hgs hf hg
-
-/-- The convolution `g * f` is `C^n` when `f` is locally integrable and `g` is `C^n` and compactly
-supported. Version where `g` depends on an additional parameter in an open subset `s` of a
-parameter space `P` (and the compact support `k` is independent of the parameter in `s`),
-given in terms of composition with additional `C^n` functions. -/
-theorem contDiffOn_convolution_left_with_param_comp [μ.IsAddLeftInvariant] [μ.IsNegInvariant]
-    (L : E' →L[𝕜] E →L[𝕜] F) {s : Set P} {n : ℕ∞} {v : P → G} (hv : ContDiffOn 𝕜 n v s) {f : G → E}
-    {g : P → G → E'} {k : Set G} (hs : IsOpen s) (hk : IsCompact k)
+theorem contDiffOn_convolution_right_with_param_comp [CompleteSpace F] {n : ℕ∞}
+    (L : E →L[𝕜] E' →L[𝕜] F) {s : Set P} {v : P → G} (hv : ContDiffOn 𝕜 n v s)
+    {f : G → E} {g : P → G → E'} {k : Set G} (hs : IsOpen s) (hk : IsCompact k)
     (hgs : ∀ p, ∀ x, p ∈ s → x ∉ k → g p x = 0) (hf : LocallyIntegrable f μ)
-    (hg : ContDiffOn 𝕜 n ↿g (s ×ˢ univ)) : ContDiffOn 𝕜 n (fun x => (g x ⋆[L, μ] f) (v x)) s := by
-  apply (contDiffOn_convolution_left_with_param L hs hk hgs hf hg).comp (contDiffOn_id.prodMk hv)
-  intro x hx
-  simp only [hx, prodMk_mem_set_prod_eq, mem_univ, and_self_iff, _root_.id]
+    (hg : ContDiffOn 𝕜 n ↿g (s ×ˢ univ)) {u : P → F}
+    (hu : ∀ p ∈ s, HasConvolutionAt f (g p) (v p) L μ (u p)) : ContDiffOn 𝕜 n u s := by
+  have hex (q : P × G) (hq : q ∈ s ×ˢ (univ : Set G)) :
+      ∃ z, HasConvolutionAt f (g q.1) q.2 L μ z := by
+    have hcg : HasCompactSupport (g q.1) := HasCompactSupport.intro hk fun x hx ↦ hgs _ _ hq.1 hx
+    have hcont : Continuous (g q.1) := hg.continuousOn.comp_continuous (.prodMk_right _)
+      (fun _ ↦ ⟨hq.1, mem_univ _⟩)
+    exact hcg.convolutionExists_right L hf hcont q.2
+  choose! U hU using hex
+  have hcont := contDiffOn_convolution_right_with_param L hs hk hgs hf hg hU
+  apply (hcont.comp (contDiffOn_id.prodMk hv) (fun _ hx ↦ ⟨hx, mem_univ _⟩)).congr
+  exact fun p hp ↦ (hu p hp).unique (hU (p, v p) ⟨hp, mem_univ _⟩)
 
-theorem _root_.HasCompactSupport.contDiff_convolution_right {n : ℕ∞} (hcg : HasCompactSupport g)
-    (hf : LocallyIntegrable f μ) (hg : ContDiff 𝕜 n g) : ContDiff 𝕜 n (f ⋆[L, μ] g) := by
+theorem contDiffOn_convolution_left_with_param [μ.IsAddLeftInvariant] [μ.IsNegInvariant]
+    [CompleteSpace F] (L : E' →L[𝕜] E →L[𝕜] F) {f : G → E} {n : ℕ∞} {g : P → G → E'}
+    {s : Set P} {k : Set G} (hs : IsOpen s) (hk : IsCompact k)
+    (hgs : ∀ p, ∀ x, p ∈ s → x ∉ k → g p x = 0) (hf : LocallyIntegrable f μ)
+    (hg : ContDiffOn 𝕜 n ↿g (s ×ˢ univ)) {u : P × G → F}
+    (hu : ∀ q ∈ s ×ˢ (univ : Set G), HasConvolutionAt (g q.1) f q.2 L μ (u q)) :
+    ContDiffOn 𝕜 n u (s ×ˢ univ) :=
+  contDiffOn_convolution_right_with_param L.flip hs hk hgs hf hg
+    (fun q hq ↦ HasConvolutionAt.flip L (hu q hq))
+
+theorem contDiffOn_convolution_left_with_param_comp [μ.IsAddLeftInvariant] [μ.IsNegInvariant]
+    [CompleteSpace F] (L : E' →L[𝕜] E →L[𝕜] F) {s : Set P} {n : ℕ∞} {v : P → G}
+    (hv : ContDiffOn 𝕜 n v s) {f : G → E} {g : P → G → E'} {k : Set G}
+    (hs : IsOpen s) (hk : IsCompact k) (hgs : ∀ p, ∀ x, p ∈ s → x ∉ k → g p x = 0)
+    (hf : LocallyIntegrable f μ) (hg : ContDiffOn 𝕜 n ↿g (s ×ˢ univ)) {u : P → F}
+    (hu : ∀ p ∈ s, HasConvolutionAt (g p) f (v p) L μ (u p)) : ContDiffOn 𝕜 n u s :=
+  contDiffOn_convolution_right_with_param_comp L.flip hv hs hk hgs hf hg
+    (fun p hp ↦ HasConvolutionAt.flip L (hu p hp))
+
+theorem _root_.HasCompactSupport.contDiff_convolution_right [CompleteSpace F] {n : ℕ∞}
+    (hcg : HasCompactSupport g) (hf : LocallyIntegrable f μ) (hg : ContDiff 𝕜 n g)
+    {u : G → F} (hu : ∀ x, HasConvolutionAt f g x L μ (u x)) : ContDiff 𝕜 n u := by
   rcases exists_compact_iff_hasCompactSupport.2 hcg with ⟨k, hk, h'k⟩
   rw [← contDiffOn_univ]
   exact contDiffOn_convolution_right_with_param_comp L contDiffOn_id isOpen_univ hk
-    (fun p x _ hx => h'k x hx) hf (hg.comp contDiff_snd).contDiffOn
+    (g := fun _ : G ↦ g) (fun _ x _ hx ↦ h'k x hx) hf (hg.comp contDiff_snd).contDiffOn
+    (fun p _ ↦ hu p)
 
 theorem _root_.HasCompactSupport.contDiff_convolution_left [μ.IsAddLeftInvariant] [μ.IsNegInvariant]
-    {n : ℕ∞} (hcf : HasCompactSupport f) (hf : ContDiff 𝕜 n f) (hg : LocallyIntegrable g μ) :
-    ContDiff 𝕜 n (f ⋆[L, μ] g) := by
-  rw [← convolution_flip]
-  exact hcf.contDiff_convolution_right L.flip hg hf
+    [CompleteSpace F] {n : ℕ∞} (hcf : HasCompactSupport f) (hf : ContDiff 𝕜 n f)
+    (hg : LocallyIntegrable g μ) {u : G → F} (hu : ∀ x, HasConvolutionAt f g x L μ (u x)) :
+    ContDiff 𝕜 n u :=
+  hcf.contDiff_convolution_right L.flip hg hf (fun x ↦ HasConvolutionAt.flip L (hu x))
 
 end WithParam
 

@@ -93,9 +93,7 @@ lemma hasSum_integral_poissonMeasure [CompleteSpace E] {r : ℝ≥0} {f : ℕ �
       fun n ↦ (ENNReal.ofReal (exp (-r) * r ^ n / (n ! : ℝ))).toReal • f n := by
     ext; rw [ENNReal.toReal_ofReal (by positivity)]
   rw [this]
-  apply hasSum_integral_sum_dirac (by simp)
-  convert! integrable_poissonMeasure_iff.1 hf
-  rw [ENNReal.toReal_ofReal (by positivity)]
+  exact hasSum_integral_sum_dirac (by simp) hf.bochnerIntegralExists
 
 /-- If a function is integrable with respect to `poissonMeasure r`, then its integral
 against this measure is given by its sum weighted by `exp (-r) * r ^ n / n!`. -/
@@ -110,9 +108,9 @@ lemma integral_map_cast_poissonMeasure [CompleteSpace E] [Countable R] [Measurab
     ∫ x, f x ∂Po(R, r) =
       tsum _ _ (hasSum_integral_poissonMeasure
         (integrable_map_cast_poissonMeasure_iff.mp hf)).hasUniqueSum := by
-  rw [integral_map .of_discrete .of_discrete]
-  rw [integrable_map_cast_poissonMeasure_iff] at hf
-  exact integral_poissonMeasure hf
+  have h := integrable_map_cast_poissonMeasure_iff.mp hf
+  rw [integral_map .of_discrete .of_discrete h.bochnerIntegralExists]
+  exact integral_poissonMeasure h
 
 end Integral
 
@@ -124,11 +122,13 @@ open Complex
 `t ↦ exp(r(exp(it) - 1))`. -/
 lemma charFun_map_cast_poissonMeasure (r : ℝ≥0) (t : ℝ) :
     charFun Po(ℝ, r) t = cexp (r * (cexp (t * I) - 1)) := by
-  rw [charFun_apply, integral_map .of_discrete (by fun_prop)]
-  simp_rw [Real.inner_apply]
   have hint : Integrable (fun n : ℕ ↦ cexp ((n * t : ℝ) * I)) Po(r) := by
     refine (integrable_const (1 : ℝ)).mono' .of_discrete ?_
     exact .of_forall fun n ↦ (Complex.norm_exp_ofReal_mul_I (n * t)).le
+  rw [charFun_apply]
+  simp_rw [Real.inner_apply]
+  rw [integral_map («φ» := (Nat.cast : ℕ → ℝ)) (g := fun x ↦ cexp ((x * t : ℝ) * I))
+    .of_discrete (by fun_prop) hint.bochnerIntegralExists]
   refine (hasSum_integral_poissonMeasure hint).unique ?_
   have h := (NormedSpace.expSeries_div_hasSum_exp (r * cexp (t * I))).mul_left
     (rexp (-r) : ℂ)

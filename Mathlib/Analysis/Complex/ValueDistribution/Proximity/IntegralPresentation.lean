@@ -8,6 +8,7 @@ module
 
 public import Mathlib.Analysis.Complex.ValueDistribution.Proximity.Basic
 public import Mathlib.Analysis.SpecialFunctions.Integrals.PosLogEqCircleAverage
+public import Mathlib.MeasureTheory.Integral.Prod
 
 /-!
 # Integral Presentation of the Proximity Function
@@ -64,29 +65,36 @@ theorem measurable_cartanKernel (hf : Measurable f) :
     Measurable (fun p : ℝ × ℝ ↦ cartanKernel f R p.1 p.2) := by
   unfold cartanKernel; fun_prop
 
+lemma hasBochnerIntegral_cartanKernel_left (f : ℂ → ℂ) (R β : ℝ) :
+    HasBochnerIntegral (fun α ↦ cartanKernel f R α β) ((2 * π) * log⁺ ‖f (circleMap 0 R β)‖)
+      (volume.restrict (Ioc 0 (2 * π))) := by
+  let z := f (circleMap 0 R β)
+  have hi := (circleIntegrable_log_norm_sub_const (a := z) (c := 0) 1).circleAverageExists
+    |>.hasCircleAverage
+  rw [circleAverage_log_norm_sub_const_eq_posLog] at hi
+  refine ((hasIntervalIntegral_iff_of_le two_pi_pos.le).mp hi).congr (.of_forall fun α ↦ ?_)
+  exact congrArg log (norm_sub_rev _ _)
+
 /- Formula for the `L¹` norm of an angular slice of the Cartan kernel. -/
 private lemma integral_norm_cartanKernel_eq (f : ℂ → ℂ) (R β : ℝ) :
-    ∫ α in Ioc 0 (2 * π), ‖cartanKernel f R α β‖ =
-      2 * (∫ α, (cartanKernel f R α β)⁺ ∂(volume.restrict (Ioc 0 (2 * π)))) -
+    integral (volume.restrict (Ioc 0 (2 * π))) (fun α ↦ ‖cartanKernel f R α β‖)
+        (integrableOn_cartanKernel_left f R β).norm.bochnerIntegralExists =
+      2 * integral (volume.restrict (Ioc 0 (2 * π))) (fun α ↦ (cartanKernel f R α β)⁺)
+          (integrableOn_cartanKernel_left f R β).pos_part.bochnerIntegralExists -
         (2 * π) * log⁺ ‖f (circleMap 0 R β)‖ := by
-  let μ : Measure ℝ := volume.restrict (Ioc 0 (2 * π))
-  calc ∫ α, ‖cartanKernel f R α β‖ ∂μ
-    _ = 2 * (∫ α, (cartanKernel f R α β)⁺ ∂μ) - ∫ α, cartanKernel f R α β ∂μ :=
-      integral_abs_eq_two_mul_integral_posPart_sub_integral (integrableOn_cartanKernel_left f R β)
-    _ = 2 * (∫ α, (cartanKernel f R α β)⁺ ∂μ) - 2 * π * log⁺ ‖f (circleMap 0 R β)‖ := by
-      congr
-      set z := f (circleMap 0 R β)
-      suffices h_avg : circleAverage (log ‖z - ·‖) 0 1 = log⁺ ‖z‖ by
-        convert congr(2 * π * $h_avg)
-        simp [circleAverage_def, field, cartanKernel, intervalIntegral.integral_of_le two_pi_pos.le]
-      simp [norm_sub_rev]
+  have he := integral_abs_eq_two_mul_integral_posPart_sub_integral
+    (integrableOn_cartanKernel_left f R β)
+  rw [(hasBochnerIntegral_cartanKernel_left f R β).integral_eq] at he
+  exact he
 
 /-
 If `f : ℂ → ℂ` is meromorphic,, then the `L¹` norms of the angular slices of the Cartan kernel form
 an integrable family.
 -/
 lemma integrable_integral_norm_cartanKernel (h : Meromorphic f) :
-    Integrable (∫ α, ‖cartanKernel f R α ·‖ ∂(volume.restrict (Ioc 0 (2 * π))))
+    Integrable (fun β ↦ integral (volume.restrict (Ioc 0 (2 * π)))
+      (fun α ↦ ‖cartanKernel f R α β‖)
+      (integrableOn_cartanKernel_left f R β).norm.bochnerIntegralExists)
       (volume.restrict (Ioc 0 (2 * π))) := by
   let μ : Measure ℝ := volume.restrict (Ioc 0 (2 * π))
   have h_meas_K : Measurable (fun a : ℝ × ℝ ↦ (cartanKernel f R a.1 a.2)⁺) := by fun_prop
@@ -95,18 +103,23 @@ lemma integrable_integral_norm_cartanKernel (h : Meromorphic f) :
     rwa [CircleIntegrable, intervalIntegrable_iff_integrableOn_Ioc_of_le two_pi_pos.le] at this
   have h_int_Bound : Integrable (fun β ↦ log⁺ ‖f (circleMap 0 R β)‖ + log 2) μ :=
     h_int_posLog.add (integrable_const _)
-  have h_int_Term1 : Integrable (fun β ↦ ∫ α, (cartanKernel f R α β)⁺ ∂μ) μ := by
+  have hp (β : ℝ) : Integrable (fun α ↦ (cartanKernel f R α β)⁺) μ :=
+    (integrableOn_cartanKernel_left f R β).pos_part
+  have h_int_Term1 : Integrable (fun β ↦ integral μ (fun α ↦ (cartanKernel f R α β)⁺)
+      (hp β).bochnerIntegralExists) μ := by
     apply Integrable.mono (h_int_Bound.const_mul (2 * π))
-      h_meas_K.stronglyMeasurable.integral_prod_left'.aestronglyMeasurable
+      (h_meas_K.stronglyMeasurable.integral_prod_left'
+        (fun β ↦ hasBochnerIntegral_integral (hp β).bochnerIntegralExists)).aestronglyMeasurable
     filter_upwards with β
-    have h_int_nonneg : 0 ≤ ∫ α, (cartanKernel f R α β)⁺ ∂μ := by positivity
+    have h_int_nonneg := integral_nonneg (f := fun α ↦ (cartanKernel f R α β)⁺)
+      (fun _ ↦ posPart_nonneg _) (hp β).bochnerIntegralExists
     have h_bound_nonneg : 0 ≤ (2 * π) * (log⁺ ‖f (circleMap 0 R β)‖ + log 2) := by
       positivity [posLog_nonneg (x := ‖f (circleMap 0 R β)‖)]
     rw [norm_of_nonneg h_int_nonneg, norm_of_nonneg h_bound_nonneg]
-    have : ∫ α, (cartanKernel f R α β)⁺ ∂(volume.restrict (Ioc 0 (2 * π))) ≤
-        ∫ _, log⁺ ‖f (circleMap 0 R β)‖ + log 2 ∂(volume.restrict (Ioc 0 (2 * π))) := by
-      refine integral_mono_of_nonneg (.of_forall (by simp [posPart])) (integrable_const _)
-        (.of_forall ?_)
+    have : integral μ (fun α ↦ (cartanKernel f R α β)⁺) (hp β).bochnerIntegralExists ≤
+        ∫ _, log⁺ ‖f (circleMap 0 R β)‖ + log 2 ∂μ := by
+      refine integral_mono (hp β).bochnerIntegralExists
+        (hasBochnerIntegral_const _).bochnerIntegralExists ?_
       intro α
       calc (cartanKernel f R α β)⁺
         _ = log⁺ ‖f (circleMap 0 R β) + (-circleMap 0 1 α)‖ := by
@@ -115,8 +128,9 @@ lemma integrable_integral_norm_cartanKernel (h : Meromorphic f) :
           posLog_norm_add_le (f (circleMap 0 R β)) (-circleMap 0 1 α)
         _ = log⁺ ‖f (circleMap 0 R β)‖ + log 2 := by
           simp [norm_circleMap_zero, add_comm]
-    rwa [integral_const, smul_eq_mul, mul_comm, measureReal_restrict_apply_univ,
-      mul_comm, volume_real_Ioc_of_le two_pi_pos.le, sub_zero] at this
+    unfold μ at this
+    rwa [integral_const, smul_eq_mul, measureReal_restrict_apply_univ,
+      volume_real_Ioc_of_le two_pi_pos.le, sub_zero] at this
   exact Integrable.congr ((h_int_Term1.const_mul 2).sub (h_int_posLog.const_mul (2 * π)))
     (Eventually.of_forall fun β ↦ (integral_norm_cartanKernel_eq f R β).symm)
 
@@ -130,75 +144,86 @@ theorem integrableOn_cartanKernel (h : Meromorphic f) :
   have := h.measurable
   simpa [uIoc_of_le two_pi_pos.le] using (integrable_prod_iff' (by fun_prop)).2
     ⟨Eventually.of_forall (integrableOn_cartanKernel_left f R),
-      integrable_integral_norm_cartanKernel h⟩
+      ⟨_, Eventually.of_forall fun β ↦ hasBochnerIntegral_integral
+        (integrableOn_cartanKernel_left f R β).norm.bochnerIntegralExists,
+        integrable_integral_norm_cartanKernel h⟩⟩
+
+private theorem integrable_cartanKernel (h : Meromorphic f) :
+    Integrable (fun p : ℝ × ℝ ↦ cartanKernel f R p.1 p.2)
+      ((volume.restrict (Ioc 0 (2 * π))).productBySections (volume.restrict (Ioc 0 (2 * π)))) := by
+  have hi := integrableOn_cartanKernel (R := R) h
+  rwa [uIoc_of_le two_pi_pos.le, IntegrableOn, Measure.volume_eq_productBySections,
+    ← Measure.productBySections_restrict] at hi
+
+lemma hasBochnerIntegral_cartanKernel_right (h : Meromorphic f) (R α : ℝ) :
+    HasBochnerIntegral (cartanKernel f R α)
+      ((2 * π) * circleAverage (log ‖f · - circleMap 0 1 α‖) 0 R
+        ((h.fun_sub (.const (circleMap 0 1 α))).meromorphicOn.circleIntegrable_log_norm
+        |>.circleAverageExists))
+      (volume.restrict (Ioc 0 (2 * π))) :=
+  (hasIntervalIntegral_iff_of_le two_pi_pos.le).mp
+    ((h.fun_sub (.const (circleMap 0 1 α))).meromorphicOn.circleIntegrable_log_norm
+      |>.circleAverageExists.hasCircleAverage)
 
 /--
 Corollary of `integrableOn_cartanKernel`: If `f : ℂ → ℂ` is meromorphic, then the function
 `β ↦ ∫ α in 0..2 * π, Cartan.cartanKernel f R α β` is integrable.
 -/
 lemma integrableOn_intervalIntegral_cartanKernel_left (h : Meromorphic f) :
-    IntegrableOn (∫ α in 0..2 * π, Cartan.cartanKernel f R α ·) (Ioc 0 (2 * π)) := by
-  have h_int := Cartan.integrableOn_cartanKernel (R := R) h
-  rw [uIoc_of_le two_pi_pos.le, IntegrableOn, Measure.volume_eq_productBySections,
-    ← Measure.productBySections_restrict]
-    at h_int
-  simpa [IntegrableOn, intervalIntegral.integral_of_le two_pi_pos.le, Cartan.cartanKernel]
-    using h_int.integral_prod_right
+    IntegrableOn (fun β ↦ (2 * π) * log⁺ ‖f (circleMap 0 R β)‖) (Ioc 0 (2 * π)) :=
+  (integrable_cartanKernel (R := R) h).integral_prod_right
+    (Eventually.of_forall (hasBochnerIntegral_cartanKernel_left f R))
 
 /--
 Corollary of `integrableOn_cartanKernel`: If `f : ℂ → ℂ` is meromorphic, then the function
 `α ↦ ∫ β in 0..2 * π, Cartan.cartanKernel f R α β` is integrable.
 -/
 lemma integrableOn_intervalIntegral_cartanKernel_right (h : Meromorphic f) :
-    IntegrableOn (∫ β in 0..2 * π, Cartan.cartanKernel f R · β) (Ioc 0 (2 * π)) := by
-  have h_int := Cartan.integrableOn_cartanKernel (R := R) h
-  rw [uIoc_of_le two_pi_pos.le, IntegrableOn, Measure.volume_eq_productBySections,
-    ← Measure.productBySections_restrict]
-    at h_int
-  simpa [IntegrableOn, intervalIntegral.integral_of_le two_pi_pos.le, Cartan.cartanKernel]
-    using h_int.integral_prod_left
+    IntegrableOn (fun α ↦ (2 * π) * circleAverage (log ‖f · - circleMap 0 1 α‖) 0 R
+      ((h.fun_sub (.const (circleMap 0 1 α))).meromorphicOn.circleIntegrable_log_norm
+        |>.circleAverageExists))
+      (Ioc 0 (2 * π)) :=
+  (integrable_cartanKernel (R := R) h).integral_prod_left
+    (Eventually.of_forall (hasBochnerIntegral_cartanKernel_right h R))
 
 end Cartan
 
-/--
-Presentation of the proximity function as iterated circle averages.
--/
-theorem circleAverage_circleAverage_eq_proximity_top (h : Meromorphic f) :
-    (fun R ↦ circleAverage (fun a ↦ circleAverage (log ‖f · - a‖) 0 R) 0 1) =
-      proximity f ⊤ h := by
-  ext R
-  let F : ℝ → ℝ → ℝ := Cartan.cartanKernel f R
-  calc circleAverage (fun a ↦ circleAverage (log ‖f · - a‖) 0 R) 0 1
-    _ = (2 * π)⁻¹ * (2 * π)⁻¹ * ∫ α in 0..2 * π, ∫ β in 0..2 * π, F α β := by
-      simp [circleAverage, F, Cartan.cartanKernel, mul_assoc]
-    _ = (2 * π)⁻¹ * (2 * π)⁻¹ * ∫ β in 0..2 * π, ∫ α in 0..2 * π, F α β := by
-      rw [MeasureTheory.intervalIntegral_intervalIntegral_swap]
-      exact Cartan.integrableOn_cartanKernel h
-    _ = (2 * π)⁻¹ * ∫ β in 0..2 * π, ((2 * π)⁻¹ * ∫ α in 0..2 * π, F α β) := by
-      simp [mul_comm, mul_left_comm]
-    _ = (2 * π)⁻¹ * ∫ β in 0..2 * π, log⁺ ‖f (circleMap 0 R β)‖ := by
-      congr 1
-      apply intervalIntegral.integral_congr
-      intro β hβ
-      calc (2 * π)⁻¹ * ∫ α in 0..2 * π, F α β
-        _ = circleAverage (log ‖f (circleMap 0 R β) - ·‖) 0 1 := by
-          simp [F, circleAverage, Cartan.cartanKernel]
-        _ = log⁺ ‖f (circleMap 0 R β)‖ := by
-          simp [norm_sub_rev]
-    _ = circleAverage (log⁺ ‖f ·‖) 0 R := by
-      simp [circleAverage, intervalIntegral.integral_of_le two_pi_pos.le]
+/-- The positive-log proximity equals the mean of the circular logarithmic potentials.
+Both orders of integration are specified by target-valued section integrals. -/
+theorem hasCircleAverage_circleAverage_log_norm_sub (h : Meromorphic f) :
+    HasCircleAverage (fun a ↦ circleAverage (log ‖f · - a‖) 0 R
+      (h.fun_sub (.const a)).meromorphicOn.circleIntegrable_log_norm.circleAverageExists)
+      (proximity f ⊤ h (frequently_coe_ne_top f) R) 0 1 := by
+  let μ := volume.restrict (Ioc (0 : ℝ) (2 * π))
+  let K (p : ℝ × ℝ) := Cartan.cartanKernel f R p.1 p.2
+  let U (α : ℝ) := circleAverage (log ‖f · - circleMap 0 1 α‖) 0 R
+    ((h.fun_sub (.const (circleMap 0 1 α))).meromorphicOn.circleIntegrable_log_norm
+        |>.circleAverageExists)
+  have hu : HasBochnerSectionIntegrals K (fun α ↦ (2 * π) • U α) μ μ :=
+    Eventually.of_forall (Cartan.hasBochnerIntegral_cartanKernel_right h R)
+  have hv : HasBochnerSectionIntegrals (K ∘ Prod.swap)
+      (fun β ↦ (2 * π) • log⁺ ‖f (circleMap 0 R β)‖) μ μ :=
+    Eventually.of_forall (Cartan.hasBochnerIntegral_cartanKernel_left f R)
+  have htop := (h.meromorphicOn.circleIntegrable_posLog_norm (c := 0) (R := R)).circleAverageExists
+    |>.hasCircleAverage
+  have ht := (hasIntervalIntegral_iff_of_le two_pi_pos.le).mp htop
+  have hi := (hu.swap_iff hv (Cartan.integrable_cartanKernel h)).mpr (ht.smul_of_comm (2 * π))
+  rw [HasCircleAverage, hasIntervalIntegral_iff_of_le two_pi_pos.le, proximity_top_apply]
+  have hh := hi.smul_of_comm ((2 * π : ℝ)⁻¹)
+  rw [inv_smul_smul₀] at hh
+  exact hh.congr (.of_forall fun _ ↦ inv_smul_smul₀ _)
 
-/--
-Complementary statement to `proximity_top_eq_circleAverage_circleAverage`, providing circle
-integrability of the integrand.
--/
+/-- The inner circle averages are circle integrable in the remaining variable. -/
 theorem circleIntegrable_circleAverage_log_norm_sub (h : Meromorphic f) :
-    CircleIntegrable (fun a ↦ circleAverage (log ‖f · - a‖) 0 R) 0 1 := by
-  by_cases hR : R = 0
-  · simp [hR, circleAverage_zero, norm_sub_rev, circleIntegrable_log_norm_sub_const]
-  rw [CircleIntegrable, intervalIntegrable_iff_integrableOn_Ioc_of_le two_pi_pos.le]
-  apply IntegrableOn.congr_fun
-    ((Cartan.integrableOn_intervalIntegral_cartanKernel_right (R := R) h).const_mul (2 * π)⁻¹)
-    (fun _ _ ↦ by simp [circleAverage, Cartan.cartanKernel]) measurableSet_Ioc
+    CircleIntegrable (fun a ↦ circleAverage (log ‖f · - a‖) 0 R
+      (h.fun_sub (.const a)).meromorphicOn.circleIntegrable_log_norm.circleAverageExists) 0 1 :=
+  (hasCircleAverage_circleAverage_log_norm_sub h).circleIntegrable
+
+/-- Presentation of the proximity function as iterated circle averages. -/
+theorem circleAverage_circleAverage_eq_proximity_top (h : Meromorphic f) :
+    (fun R ↦ circleAverage (fun a ↦ circleAverage (log ‖f · - a‖) 0 R
+      (h.fun_sub (.const a)).meromorphicOn.circleIntegrable_log_norm.circleAverageExists)
+      0 1 (circleIntegrable_circleAverage_log_norm_sub h).circleAverageExists) = proximity f ⊤ h :=
+  funext fun _ ↦ (hasCircleAverage_circleAverage_log_norm_sub h).circleAverage_eq
 
 end ValueDistribution

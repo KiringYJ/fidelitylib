@@ -82,15 +82,19 @@ variable [NormedSpace ℝ E] [NormedAddCommGroup F]
 
 /-- Let `f : X x Y → Z`. If as `y` tends to `l`, `f(x, y) = O(g(y))` uniformly on `s : Set X`
 of finite measure, then the integral of `f` along `s` is `O(g(y))`. -/
-theorem IsBigO.set_integral_isBigO (hf : f =O[𝓟 s ×ˢ l] (g ∘ Prod.snd)) (hμ : μ s < ⊤) :
-    (fun x ↦ ∫ i in s, f (i, x) ∂μ) =O[l] g := by
+theorem IsBigO.set_integral_isBigO (hf : f =O[𝓟 s ×ˢ l] (g ∘ Prod.snd)) (hμ : μ s < ⊤)
+    {I : _ → E} (hI : ∀ᶠ x in l, HasBochnerIntegral (fun i ↦ f (i, x)) (I x) (μ.restrict s)) :
+    I =O[l] g := by
   obtain ⟨C, hC⟩ := hf.bound
   obtain ⟨t, htl, ht⟩ := hC.exists_mem
   obtain ⟨u, hu, v, hv, huv⟩ := mem_prod_iff.mp htl
-  refine isBigO_iff.mpr ⟨C * μ.real s, eventually_iff_exists_mem.mpr ⟨v, hv, fun x hx ↦ ?_⟩⟩
+  refine isBigO_iff.mpr ⟨C * μ.real s, ?_⟩
+  filter_upwards [hv, hI] with x hx hi
+  rw [← hi.integral_eq]
   calc
     _ ≤ C * ‖g x‖ * μ.real s :=
-      norm_setIntegral_le_of_norm_le_const hμ fun y hy ↦ ht (y, x) <| huv ⟨hu hy, hx⟩
+      norm_setIntegral_le_of_norm_le_const hμ
+        (fun y hy ↦ ht (y, x) <| huv ⟨hu hy, hx⟩) hi.bochnerIntegralExists
     _ = _ := by ring
 
 end Asymptotics

@@ -1442,7 +1442,7 @@ section Condexp
 
 
 variable [LinearOrder ι] {μ : Measure Ω} {ℱ : Filtration ι m} {τ σ : Ω → WithTop ι} {E : Type*}
-  [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] {f : Ω → E}
+  [NormedAddCommGroup E] [NormedSpace ℝ E] {f : Ω → E}
 
 /-- Conditional expectations of an integrable function given the σ-algebra of a stopping time `τ`
 with countable range and given `ℱ i` agree almost everywhere on `{τ = i}`. -/

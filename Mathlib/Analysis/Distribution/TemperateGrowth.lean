@@ -569,12 +569,17 @@ one can bound explicitly the integral of `x ^ k * f`. -/
 lemma _root_.integral_pow_mul_le_of_le_of_pow_mul_le
     {μ : Measure E} [μ.HasTemperateGrowth] {f : E → F} {C₁ C₂ : ℝ} {k : ℕ}
     (hf : ∀ x, ‖f x‖ ≤ C₁) (h'f : ∀ x, ‖x‖ ^ (k + μ.integrablePower) * ‖f x‖ ≤ C₂) :
-    ∫ x, ‖x‖ ^ k * ‖f x‖ ∂μ ≤ 2 ^ μ.integrablePower *
-      (∫ x, (1 + ‖x‖) ^ (- (μ.integrablePower : ℝ)) ∂μ) * (C₁ + C₂) := by
-  rw [← integral_const_mul, ← integral_mul_const]
-  apply integral_mono_of_nonneg
-  · filter_upwards with v using by positivity
-  · exact ((integrable_pow_neg_integrablePower μ).const_mul _).mul_const _
+    ∀ hi₀ : Integrable (fun x ↦ ‖x‖ ^ k * ‖f x‖) μ,
+    integral μ (fun x ↦ ‖x‖ ^ k * ‖f x‖)
+      hi₀.bochnerIntegralExists ≤
+    2 ^ μ.integrablePower * integral μ (fun x ↦ (1 + ‖x‖) ^ (- (μ.integrablePower : ℝ)))
+      (integrable_pow_neg_integrablePower μ).bochnerIntegralExists * (C₁ + C₂) := by
+  intro hi₀
+  have hi := integrable_pow_neg_integrablePower μ
+  rw [← integral_const_mul _ _ hi.bochnerIntegralExists,
+    ← integral_mul_const _ _ (hi.const_mul _).bochnerIntegralExists]
+  refine integral_mono_ae hi₀.bochnerIntegralExists
+    ((hi.const_mul _).mul_const _).bochnerIntegralExists ?_
   filter_upwards with v
   exact (pow_mul_le_of_le_of_pow_mul_le (norm_nonneg _) (norm_nonneg _) (hf v) (h'f v)).trans
     (le_of_eq (by ring))

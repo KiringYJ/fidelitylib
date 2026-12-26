@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2023 David Loeffler. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: David Loeffler
+Authors: David Loeffler, Yi-Jing Tseng
 -/
 module
 
@@ -38,27 +38,32 @@ theorem integrableOn_exp_Iic (c : ℝ) : IntegrableOn exp (Iic c) := by
     integrableOn_Iic_of_intervalIntegral_norm_bounded (exp c) c
       (fun y => intervalIntegrable_exp.1) tendsto_id
       (eventually_of_mem (Iic_mem_atBot 0) fun y _ => ?_)
-  simp_rw [norm_of_nonneg (exp_pos _).le, integral_exp, sub_le_self_iff]
-  exact (exp_pos _).le
+  simp only [Real.norm_of_nonneg (exp_pos _).le]
+  exact ⟨_, (intervalIntegral_eq_iff_hasIntervalIntegral _).mp (integral_exp (a := y) (b := c)),
+    sub_le_self _ (exp_pos y).le⟩
 
 theorem integrableOn_exp_neg_Ioi (c : ℝ) : IntegrableOn (fun (x : ℝ) => exp (-x)) (Ioi c) :=
   Iff.mp integrableOn_Ici_iff_integrableOn_Ioi (integrableOn_exp_Iic (-c)).comp_neg_Ici
 
-theorem integral_exp_Iic (c : ℝ) : ∫ x : ℝ in Iic c, exp x = exp c := by
-  refine
-    tendsto_nhds_unique
-      (intervalIntegral_tendsto_integral_Iic _ (integrableOn_exp_Iic _) tendsto_id) ?_
-  simp_rw [integral_exp, show 𝓝 (exp c) = 𝓝 (exp c - 0) by rw [sub_zero]]
-  exact tendsto_exp_atBot.const_sub _
+theorem integral_exp_Iic (c : ℝ) :
+    integral (volume.restrict (Iic c)) exp (integrableOn_exp_Iic c).bochnerIntegralExists = exp c :=
+  (integral_Iic_of_hasDerivAt_of_tendsto' (f := exp) (fun x _ ↦ hasDerivAt_exp x)
+    (integrableOn_exp_Iic c) tendsto_exp_atBot).trans (sub_zero _)
 
-theorem integral_exp_Iic_zero : ∫ x : ℝ in Iic 0, exp x = 1 :=
-  exp_zero ▸ integral_exp_Iic 0
+theorem integral_exp_Iic_zero :
+    integral (volume.restrict (Iic 0)) exp (integrableOn_exp_Iic 0).bochnerIntegralExists = 1 :=
+  (integral_exp_Iic 0).trans exp_zero
 
-theorem integral_exp_neg_Ioi (c : ℝ) : (∫ x : ℝ in Ioi c, exp (-x)) = exp (-c) := by
-  simpa only [integral_comp_neg_Ioi] using integral_exp_Iic (-c)
+theorem integral_exp_neg_Ioi (c : ℝ) :
+    integral (volume.restrict (Ioi c)) (fun x ↦ exp (-x))
+      (integrableOn_exp_neg_Ioi c).bochnerIntegralExists = exp (-c) :=
+  (integral_comp_neg_Ioi c exp (integrableOn_exp_Iic (-c)).bochnerIntegralExists).trans
+    (integral_exp_Iic (-c))
 
-theorem integral_exp_neg_Ioi_zero : (∫ x : ℝ in Ioi 0, exp (-x)) = 1 := by
-  simpa only [neg_zero, exp_zero] using integral_exp_neg_Ioi 0
+theorem integral_exp_neg_Ioi_zero :
+    integral (volume.restrict (Ioi 0)) (fun x ↦ exp (-x))
+      (integrableOn_exp_neg_Ioi 0).bochnerIntegralExists = 1 := by
+  rw [integral_exp_neg_Ioi, neg_zero, exp_zero]
 
 theorem integrableOn_exp_mul_complex_Ioi {a : ℂ} (ha : a.re < 0) (c : ℝ) :
     IntegrableOn (fun x : ℝ => Complex.exp (a * x)) (Ioi c) := by
@@ -85,39 +90,51 @@ theorem integrableOn_exp_mul_Iic {a : ℝ} (ha : 0 < a) (c : ℝ) :
   simpa [Complex.norm_exp] using! this
 
 theorem integral_exp_mul_complex_Ioi {a : ℂ} (ha : a.re < 0) (c : ℝ) :
-    (∫ x : ℝ in Set.Ioi c, Complex.exp (a * x)) =
+    integral (volume.restrict (Ioi c)) (fun x : ℝ ↦ Complex.exp (a * x))
+      (integrableOn_exp_mul_complex_Ioi ha c).bochnerIntegralExists =
       Checked.div (-Complex.exp (a * c)) a (show a ≠ 0 by
         intro he
         simp [he] at ha).isUnit := by
   have ha0 : a ≠ 0 := by
     intro he
     simp [he] at ha
-  refine tendsto_nhds_unique (intervalIntegral_tendsto_integral_Ioi c
-    (integrableOn_exp_mul_complex_Ioi ha c) tendsto_id) ?_
-  simp_rw [integral_exp_mul_complex (c := a) ha0, id_eq]
+  have ht := intervalIntegral_tendsto_integral_Ioi c
+    (hasBochnerIntegral_integral (integrableOn_exp_mul_complex_Ioi ha c).bochnerIntegralExists)
+    tendsto_id (V := fun x : ℝ ↦ (Complex.exp (a * x) - Complex.exp (a * c)) / a)
+    (Eventually.of_forall fun x ↦ (intervalIntegral_eq_iff_hasIntervalIntegral _).mp
+      (integral_exp_mul_complex (a := c) (b := x) ha0))
+  refine tendsto_nhds_unique ht ?_
   suffices Tendsto (fun x : ℝ ↦ Complex.exp (a * x)) atTop (𝓝 0) by
     simpa using (this.sub_const _).div_const₀ _ (hy := ha0.isUnit)
   simpa [Complex.tendsto_exp_nhds_zero_iff] using tendsto_const_nhds.neg_mul_atTop ha tendsto_id
 
 theorem integral_exp_mul_complex_Iic {a : ℂ} (ha : 0 < a.re) (c : ℝ) :
-    (∫ x : ℝ in Set.Iic c, Complex.exp (a * x)) =
-      Checked.div (Complex.exp (a * c)) a (Complex.ne_zero_of_re_pos ha).isUnit := by
-  simpa [neg_mul, ← mul_neg, ← Complex.ofReal_neg, div_neg₀, neg_div₀,
-    integral_comp_neg_Ioi (f := fun x : ℝ ↦ Complex.exp (a * x))]
-    using integral_exp_mul_complex_Ioi (a := -a) (by simpa) (-c)
+    integral (volume.restrict (Iic c)) (fun x : ℝ ↦ Complex.exp (a * x))
+      (integrableOn_exp_mul_complex_Iic ha c).bochnerIntegralExists =
+        Checked.div (Complex.exp (a * c)) a (Complex.ne_zero_of_re_pos ha).isUnit := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  have hi := (integral_eq_iff_hasBochnerIntegral _).mp
+    (integral_exp_mul_complex_Ioi (a := -a) (by simpa) (-c))
+  have he := (hasBochnerIntegral_comp_neg_Iic_iff c).mpr hi
+  simpa [neg_mul, div_neg₀, neg_div₀] using he
 
 theorem integral_exp_mul_Ioi {a : ℝ} (ha : a < 0) (c : ℝ) :
-    ∫ x : ℝ in Set.Ioi c, Real.exp (a * x) = - Real.exp (a * c) / a := by
-  simp_rw [Real.exp, ← RCLike.re_to_complex, Complex.ofReal_mul]
-  rw [integral_re, integral_exp_mul_complex_Ioi (by simpa using ha), RCLike.re_to_complex,
-    RCLike.re_to_complex, Complex.div_ofReal_re, Complex.neg_re]
-  exact integrableOn_exp_mul_complex_Ioi (by simpa using ha) _
+    integral (volume.restrict (Ioi c)) (fun x ↦ exp (a * x))
+      (integrableOn_exp_mul_Ioi ha c).bochnerIntegralExists = -exp (a * c) / a := by
+  have hi := (integral_eq_iff_hasBochnerIntegral _).mp
+    (integral_exp_mul_complex_Ioi (a := a) (by simpa using ha) c)
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  simpa [Function.comp_def, Real.exp, Complex.ofReal_mul, Complex.div_ofReal_re] using
+    hi.continuousLinearMap Complex.reCLM
 
 theorem integral_exp_mul_Iic {a : ℝ} (ha : 0 < a) (c : ℝ) :
-    ∫ x : ℝ in Set.Iic c, Real.exp (a * x) = Real.exp (a * c) / a := by
-  simpa [neg_mul, ← mul_neg, div_neg₀, neg_div₀,
-    integral_comp_neg_Ioi (f := fun x : ℝ ↦ Real.exp (a * x))]
-    using integral_exp_mul_Ioi (a := -a) (by simpa) (-c)
+    integral (volume.restrict (Iic c)) (fun x ↦ exp (a * x))
+      (integrableOn_exp_mul_Iic ha c).bochnerIntegralExists = exp (a * c) / a := by
+  have hi := (integral_eq_iff_hasBochnerIntegral _).mp
+    (integral_exp_mul_complex_Iic (a := a) (by simpa using ha) c)
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  simpa [Function.comp_def, Real.exp, Complex.ofReal_mul, Complex.div_ofReal_re] using
+    hi.continuousLinearMap Complex.reCLM
 
 /-- If `-m < c`, then `(fun t : ℝ ↦ (t + m) ^ a)` is integrable on `(c, ∞)` for all `a < -1`. -/
 theorem integrableOn_add_rpow_Ioi_of_lt {a c m : ℝ} (ha : a < -1) (hc : -m < c) :
@@ -193,11 +210,13 @@ theorem not_integrableOn_Ioi_rpow_of_neg_one_le {a s : ℝ} (hs : -1 ≤ s) :
   rw [← integrableAtFilter_rpow_atTop_iff]
   exact ⟨Ioi a, Ioi_mem_atTop a, h⟩
 
-theorem setIntegral_Ioi_zero_rpow (s : ℝ) : ∫ x in Ioi (0 : ℝ), x ^ s = 0 :=
-  MeasureTheory.integral_undef (not_integrableOn_Ioi_rpow s)
+theorem not_bochnerIntegralExists_Ioi_rpow (s : ℝ) :
+    ¬ BochnerIntegralExists (fun x ↦ x ^ s) (volume.restrict (Ioi (0 : ℝ))) :=
+  fun h ↦ not_integrableOn_Ioi_rpow s h.integrable
 
 theorem integral_Ioi_rpow_of_lt {a : ℝ} (ha : a < -1) {c : ℝ} (hc : 0 < c) :
-    ∫ t : ℝ in Ioi c, t ^ a =
+    integral (volume.restrict (Ioi c)) (fun t : ℝ ↦ t ^ a)
+      (integrableOn_Ioi_rpow_of_lt ha hc).bochnerIntegralExists =
       Checked.div (-c ^ (a + 1)) (a + 1) (show a + 1 ≠ 0 by linarith).isUnit := by
   have h₀ : IsUnit (a + 1) := (show a + 1 ≠ 0 by linarith).isUnit
   have hd : ∀ x ∈ Ici c, HasDerivAt (fun t => t ^ (a + 1) / (a + 1)) (x ^ a) x := by
@@ -271,11 +290,13 @@ theorem not_integrableOn_Ioi_cpow (s : ℂ) :
     rw [integrableOn_Ioi_cpow_iff zero_lt_one] at this
     exact hs.not_gt this
 
-theorem setIntegral_Ioi_zero_cpow (s : ℂ) : ∫ x in Ioi (0 : ℝ), (x : ℂ) ^ s = 0 :=
-  MeasureTheory.integral_undef (not_integrableOn_Ioi_cpow s)
+theorem not_bochnerIntegralExists_Ioi_cpow (s : ℂ) :
+    ¬ BochnerIntegralExists (fun x : ℝ ↦ (x : ℂ) ^ s) (volume.restrict (Ioi 0)) :=
+  fun h ↦ not_integrableOn_Ioi_cpow s h.integrable
 
 theorem integral_Ioi_cpow_of_lt {a : ℂ} (ha : a.re < -1) {c : ℝ} (hc : 0 < c) :
-    (∫ t : ℝ in Ioi c, (t : ℂ) ^ a) =
+    integral (volume.restrict (Ioi c)) (fun t : ℝ ↦ (t : ℂ) ^ a)
+      (integrableOn_Ioi_cpow_of_lt ha hc).bochnerIntegralExists =
       Checked.div (-(c : ℂ) ^ (a + 1)) (a + 1) (show a + 1 ≠ 0 by
         intro h
         have hre := congrArg Complex.re h
@@ -286,17 +307,18 @@ theorem integral_Ioi_cpow_of_lt {a : ℂ} (ha : a.re < -1) {c : ℝ} (hc : 0 < c
     have hre := congrArg Complex.re h
     simp only [Complex.add_re, Complex.one_re, Complex.zero_re] at hre
     linarith).isUnit
-  refine
-    tendsto_nhds_unique
-      (intervalIntegral_tendsto_integral_Ioi c (integrableOn_Ioi_cpow_of_lt ha hc) tendsto_id) ?_
-  suffices
-    Tendsto (fun x : ℝ => ((x : ℂ) ^ (a + 1) - (c : ℂ) ^ (a + 1)) / (a + 1)) atTop
-      (𝓝 <| -(c : ℂ) ^ (a + 1) / (a + 1)) by
-    refine this.congr' ((eventually_gt_atTop 0).mp (Eventually.of_forall fun x hx => ?_))
+  let V (x : ℝ) := ((x : ℂ) ^ (a + 1) - (c : ℂ) ^ (a + 1)) / (a + 1)
+  have hV : ∀ᶠ x in atTop,
+      HasIntervalIntegral (fun t : ℝ ↦ (t : ℂ) ^ a) (V x) volume c x := by
+    filter_upwards [eventually_gt_atTop (0 : ℝ)] with x hx
     have ha' : a ≠ -1 := fun h ↦ ha.ne (by
       simpa only [Complex.neg_re, Complex.one_re] using congrArg Complex.re h)
-    exact (integral_cpow (a := c) (b := x) (r := a)
-      (Or.inr ⟨ha', notMem_uIcc_of_lt hc hx⟩)).symm
+    exact (intervalIntegral_eq_iff_hasIntervalIntegral _).mp
+      (integral_cpow (a := c) (b := x) (r := a) (Or.inr ⟨ha', notMem_uIcc_of_lt hc hx⟩))
+  refine tendsto_nhds_unique (intervalIntegral_tendsto_integral_Ioi c
+    (hasBochnerIntegral_integral (integrableOn_Ioi_cpow_of_lt ha hc).bochnerIntegralExists)
+    tendsto_id hV) ?_
+  unfold V
   simp_rw [← zero_sub, sub_div]
   refine (Tendsto.div_const₀ ?_ _ (hy := h₀)).sub_const _
   rw [tendsto_zero_iff_norm_tendsto_zero]
@@ -316,22 +338,26 @@ theorem integrable_inv_one_add_sq : Integrable fun (x : ℝ) ↦
 
 @[simp]
 theorem integral_Iic_inv_one_add_sq {i : ℝ} :
-    ∫ (x : ℝ) in Set.Iic i, Checked.inv (1 + x ^ 2)
-      (show 0 < 1 + x ^ 2 by positivity).ne'.isUnit = arctan i + (π / 2) :=
+    integral (volume.restrict (Iic i)) (fun x : ℝ ↦ Checked.inv (1 + x ^ 2)
+      (show 0 < 1 + x ^ 2 by positivity).ne'.isUnit)
+      integrable_inv_one_add_sq.integrableOn.bochnerIntegralExists = arctan i + (π / 2) :=
   integral_Iic_of_hasDerivAt_of_tendsto' (fun x _ => hasDerivAt_arctan' x)
     integrable_inv_one_add_sq.integrableOn (tendsto_nhds_of_tendsto_nhdsWithin tendsto_arctan_atBot)
     |>.trans (sub_neg_eq_add _ _)
 
 @[simp]
 theorem integral_Ioi_inv_one_add_sq {i : ℝ} :
-    ∫ (x : ℝ) in Set.Ioi i, Checked.inv (1 + x ^ 2)
-      (show 0 < 1 + x ^ 2 by positivity).ne'.isUnit = (π / 2) - arctan i :=
+    integral (volume.restrict (Ioi i)) (fun x : ℝ ↦ Checked.inv (1 + x ^ 2)
+      (show 0 < 1 + x ^ 2 by positivity).ne'.isUnit)
+      integrable_inv_one_add_sq.integrableOn.bochnerIntegralExists = (π / 2) - arctan i :=
   integral_Ioi_of_hasDerivAt_of_tendsto' (fun x _ => hasDerivAt_arctan' x)
     integrable_inv_one_add_sq.integrableOn (tendsto_nhds_of_tendsto_nhdsWithin tendsto_arctan_atTop)
 
 @[simp]
 theorem integral_univ_inv_one_add_sq :
-    ∫ (x : ℝ), Checked.inv (1 + x ^ 2) (show 0 < 1 + x ^ 2 by positivity).ne'.isUnit = π :=
+    integral volume (fun x : ℝ ↦ Checked.inv (1 + x ^ 2)
+      (show 0 < 1 + x ^ 2 by positivity).ne'.isUnit)
+      integrable_inv_one_add_sq.bochnerIntegralExists = π :=
   (by ring : π = (π / 2) - (-(π / 2))) ▸ integral_of_hasDerivAt_of_tendsto hasDerivAt_arctan'
     integrable_inv_one_add_sq (tendsto_nhds_of_tendsto_nhdsWithin tendsto_arctan_atBot)
     (tendsto_nhds_of_tendsto_nhdsWithin tendsto_arctan_atTop)
@@ -343,11 +369,13 @@ theorem integrable_inv_one_add_mul_sq {b : ℝ} (hb : b ≠ 0) :
 
 @[simp]
 theorem integral_univ_inv_one_add_mul_sq (b : ℝ) {hb : b ≠ 0} :
-    ∫ x, Checked.inv (1 + (b * x) ^ 2)
-      (show 0 < 1 + (b * x) ^ 2 by positivity).ne'.isUnit =
+    integral volume (fun x ↦ Checked.inv (1 + (b * x) ^ 2)
+      (show 0 < 1 + (b * x) ^ 2 by positivity).ne'.isUnit)
+      (integrable_inv_one_add_mul_sq hb).bochnerIntegralExists =
         Checked.div π |b| (abs_ne_zero.mpr hb).isUnit := by
   rw [Measure.integral_comp_mul_left (fun x ↦ Checked.inv (1 + x ^ 2)
-    (show 0 < 1 + x ^ 2 by positivity).ne'.isUnit) b (ha := hb.isUnit),
+    (show 0 < 1 + x ^ 2 by positivity).ne'.isUnit) b (ha := hb.isUnit)
+      integrable_inv_one_add_sq.bochnerIntegralExists,
     integral_univ_inv_one_add_sq]
   simp [div_eq_inv_mul₀]
 
@@ -371,21 +399,23 @@ theorem integrableOn_Ioi_zero_inv_mul_one_add_log_sq {b : ℝ} (hb : b ≠ 0) :
 
 /-- The mass of the log-Cauchy density on the positive half-line for a nonzero scale. -/
 theorem integral_Ioi_zero_inv_mul_one_add_log_sq (b : ℝ) {hb : IsUnit b} :
-    (∫ t : Ioi (0 : ℝ),
+    integral (volume.comap Subtype.val) (fun t : Ioi (0 : ℝ) ↦
       Checked.inv (t.val * (1 + (b * log t.val) ^ 2))
-        (mul_ne_zero t.2.ne' (show 0 < 1 + (b * log t.val) ^ 2 by positivity).ne').isUnit
-          ∂(volume.comap Subtype.val)) = π / |b| := by
+        (mul_ne_zero t.2.ne' (show 0 < 1 + (b * log t.val) ^ 2 by positivity).ne').isUnit)
+      (integrableOn_Ioi_zero_inv_mul_one_add_log_sq hb.ne_zero).bochnerIntegralExists =
+      π / |b| := by
   simp_rw [inv_mul_one_add_log_sq]
   exact (integral_comp_log_Ioi_zero (fun u ↦ Checked.inv (1 + (b * u) ^ 2)
-    (show 0 < 1 + (b * u) ^ 2 by positivity).ne'.isUnit)).trans
+    (show 0 < 1 + (b * u) ^ 2 by positivity).ne'.isUnit)
+      (integrable_inv_one_add_mul_sq hb.ne_zero).bochnerIntegralExists).trans
     (integral_univ_inv_one_add_mul_sq b (hb := hb.ne_zero))
 
-private theorem integrable_integral_inv_div_log_sq_Ioi {c : ℝ} (hc : 1 < c) :
+private theorem hasBochnerIntegral_inv_div_log_sq_Ioi {c : ℝ} (hc : 1 < c) :
     let g (t : Ioi c) :=
       Checked.div (Checked.inv t.val (zero_lt_one.trans (hc.trans t.2)).ne'.isUnit)
         (log t.val ^ 2) ((log_pos (hc.trans t.2)).ne'.isUnit.pow 2)
-    Integrable g (volume.comap Subtype.val) ∧
-      (∫ t, g t ∂(volume.comap Subtype.val)) = Checked.inv (log c) (log_pos hc).ne'.isUnit := by
+    HasBochnerIntegral g (Checked.inv (log c) (log_pos hc).ne'.isUnit)
+      (volume.comap Subtype.val) := by
   let D := Ioi (1 : ℝ)
   have h₀ (t : D) : IsUnit t.val := (zero_lt_one.trans t.2).ne'.isUnit
   have hl (t : D) : IsUnit (log t.val) := (log_pos t.2).ne'.isUnit
@@ -428,16 +458,11 @@ private theorem integrable_integral_inv_div_log_sq_Ioi {c : ℝ} (hc : 1 < c) :
     have h := (hlog.fun_inv_tendsto_atTop (h0 := hl)).neg
     simpa only [neg_zero] using h.congr (fun t ↦ (hF t).symm)
   have hi := integrableOn_Ioi_deriv_of_nonneg' hderiv hGpos hlim
-  have he := integral_Ioi_of_hasDerivAt_of_nonneg' hderiv hGpos hlim
-  refine ⟨?_, ?_⟩
-  · exact ((integrableOn_iff_comap_subtypeVal measurableSet_Ioi).mp hi).congr
+  have he := hasBochnerIntegral_Ioi_of_hasDerivAt_of_tendsto' hderiv hi hlim
+  rw [show F c = f ⟨c, hc⟩ from hF ⟨c, hc⟩] at he
+  simpa only [f, zero_sub, neg_neg] using
+    ((hasBochnerIntegral_subtype_comap_iff measurableSet_Ioi).mpr he).congr
       (Eventually.of_forall fun t ↦ hG ⟨t.val, hc.trans t.2⟩)
-  · calc
-      _ = ∫ t in Ioi c, G t := by
-        rw [← integral_subtype_comap measurableSet_Ioi G]
-        exact integral_congr_ae (Eventually.of_forall fun t ↦ (hG ⟨t.val, hc.trans t.2⟩).symm)
-      _ = 0 - F c := he
-      _ = _ := by rw [show F c = f ⟨c, hc⟩ from hF ⟨c, hc⟩]; simp [f]
 
 @[simp]
 theorem integrableOn_inv_div_log_sq_Ioi {c : ℝ} (hc : 1 < c) :
@@ -445,12 +470,13 @@ theorem integrableOn_inv_div_log_sq_Ioi {c : ℝ} (hc : 1 < c) :
       Checked.div (Checked.inv t.val (zero_lt_one.trans (hc.trans t.2)).ne'.isUnit)
         (log t.val ^ 2) ((log_pos (hc.trans t.2)).ne'.isUnit.pow 2))
       (volume.comap Subtype.val) :=
-  (integrable_integral_inv_div_log_sq_Ioi hc).1
+  (hasBochnerIntegral_inv_div_log_sq_Ioi hc).integrable
 
 @[simp]
 theorem integral_inv_div_log_sq_Ioi {c : ℝ} (hc : 1 < c) :
-    (∫ t : Ioi c,
+    integral (volume.comap Subtype.val) (fun t : Ioi c ↦
       Checked.div (Checked.inv t.val (zero_lt_one.trans (hc.trans t.2)).ne'.isUnit)
-        (log t.val ^ 2) ((log_pos (hc.trans t.2)).ne'.isUnit.pow 2)
-          ∂(volume.comap Subtype.val)) = Checked.inv (log c) (log_pos hc).ne'.isUnit :=
-  (integrable_integral_inv_div_log_sq_Ioi hc).2
+        (log t.val ^ 2) ((log_pos (hc.trans t.2)).ne'.isUnit.pow 2))
+         (integrableOn_inv_div_log_sq_Ioi hc).bochnerIntegralExists =
+          Checked.inv (log c) (log_pos hc).ne'.isUnit :=
+  (hasBochnerIntegral_inv_div_log_sq_Ioi hc).integral_eq

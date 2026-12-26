@@ -46,28 +46,46 @@ lemma continuous_one_add_mul_inv {z : ℂ} (hz : 1 + z ∈ slitPlane) :
       Checked.inv (1 + (t : ℝ) * z) (one_add_mul_ne_zero t.2 hz).isUnit) :=
   Continuous.fun_inv₀ (by fun_prop)
 
+private lemma integrable_on_unitInterval {E : Type*} [NormedAddCommGroup E]
+    {g : Set.Icc (0 : ℝ) 1 → E} (hg : Continuous g) :
+    MeasureTheory.Integrable g (MeasureTheory.volume.comap Subtype.val) := by
+  revert g
+  rw [← Set.uIcc_of_le (show (0 : ℝ) ≤ 1 from zero_le_one)]
+  exact fun {_} h ↦ intervalIntegral.integrable_subtype_uIcc h
+
+lemma integrable_one_add_mul_inv {z : ℂ} (hz : 1 + z ∈ slitPlane) :
+    MeasureTheory.Integrable (fun t : Set.Icc (0 : ℝ) 1 ↦
+      Checked.inv (1 + (t : ℝ) * z) (one_add_mul_ne_zero t.2 hz).isUnit)
+      (MeasureTheory.volume.comap Subtype.val) :=
+  integrable_on_unitInterval (continuous_one_add_mul_inv hz)
+
 open intervalIntegral in
 /-- Represent `log (1 + z)` as an integral over the unit interval -/
 lemma log_eq_integral {z : ℂ} (hz : 1 + z ∈ slitPlane) :
-    log (1 + z) = z * ∫ t : Set.Icc (0 : ℝ) 1,
-      Checked.inv (1 + (t : ℝ) * z) (one_add_mul_ne_zero t.2 hz).isUnit
-        ∂(MeasureTheory.volume.comap Subtype.val) := by
-  convert!
-    (integral_unitInterval_deriv_eq_sub (z₀ := 1) (z₁ := z) (continuous_one_add_mul_inv hz)
-        (fun t ↦ by simpa only [real_smul] using
-          hasDerivAt_log <|
-            StarConvex.add_smul_mem starConvex_one_slitPlane hz t.2.1 t.2.2)).symm using 1
-  change log (1 + z) = log (1 + ((1 : ℝ) : ℂ) * z) - log (1 + ((0 : ℝ) : ℂ) * z)
-  simp
+    log (1 + z) = z * MeasureTheory.integral (MeasureTheory.volume.comap Subtype.val)
+      (fun t : Set.Icc (0 : ℝ) 1 ↦
+        Checked.inv (1 + (t : ℝ) * z) (one_add_mul_ne_zero t.2 hz).isUnit)
+      (integrable_one_add_mul_inv hz).bochnerIntegralExists := by
+  have h := integral_unitInterval_deriv_eq_sub (f := log) (coord := id)
+    (γ := fun t ↦ 1 + (t : ℝ) • z) (z₀ := 1) (z₁ := z) (continuous_one_add_mul_inv hz)
+    (fun t ↦ by simpa only [real_smul] using
+      hasDerivAt_log (StarConvex.add_smul_mem starConvex_one_slitPlane hz t.2.1 t.2.2))
+    (h := (integrable_one_add_mul_inv hz).bochnerIntegralExists)
+  change _ = log (1 + (1 : ℝ) • z) - log (1 + (0 : ℝ) • z) at h
+  simpa only [one_smul, zero_smul,
+    add_zero, log_one, sub_zero, smul_eq_mul] using h.symm
 
 /-- Represent `log (1 - z)⁻¹` as an integral over the unit interval -/
 lemma log_inv_eq_integral {z : ℂ} (hz : 1 - z ∈ slitPlane) :
     log (Checked.inv (1 - z) (slitPlane_ne_zero hz).isUnit) =
-      z * ∫ t : Set.Icc (0 : ℝ) 1,
-        Checked.inv (1 - (t : ℝ) * z)
+      z * MeasureTheory.integral (MeasureTheory.volume.comap Subtype.val)
+        (fun t : Set.Icc (0 : ℝ) 1 ↦ Checked.inv (1 - (t : ℝ) * z)
           (by simpa only [mul_neg, ← sub_eq_add_neg] using
-            (one_add_mul_ne_zero t.2 (z := -z) (by simpa only [← sub_eq_add_neg] using hz)).isUnit)
-          ∂(MeasureTheory.volume.comap Subtype.val) := by
+            (one_add_mul_ne_zero t.2 (z := -z) (by simpa only [← sub_eq_add_neg] using hz)).isUnit))
+        (by
+          simpa only [mul_neg, ← sub_eq_add_neg] using
+            (integrable_one_add_mul_inv (z := -z)
+              (by simpa only [← sub_eq_add_neg] using hz)).bochnerIntegralExists) := by
   rw [log_inv _ <| slitPlane_arg_ne_pi hz]
   simpa only [mul_neg, ← sub_eq_add_neg, neg_mul, neg_neg] using
     congrArg Neg.neg (log_eq_integral (z := -z) (by simpa only [← sub_eq_add_neg] using hz))
@@ -183,8 +201,10 @@ lemma norm_log_sub_logTaylor_le (n : ℕ) {z : ℂ} (hz : ‖z‖ < 1) :
   have hcont : Continuous f' :=
     (by fun_prop : Continuous fun t : Set.Icc (0 : ℝ) 1 ↦ (-(t : ℝ) * z) ^ n).mul
       (continuous_one_add_mul_inv hzS)
+  have hi := (integrable_on_unitInterval hcont).bochnerIntegralExists
   have H : f z = z * ∫ t, f' t ∂(MeasureTheory.volume.comap Subtype.val) := by
-    have h := (integral_unitInterval_deriv_eq_sub hcont hderiv).symm
+    have h := (integral_unitInterval_deriv_eq_sub (f := f) (coord := id)
+      (γ := fun t ↦ 0 + (t : ℝ) • z) (z₀ := 0) (z₁ := z) hcont hderiv (h := hi)).symm
     change f (0 + (1 : ℝ) • z) - f (0 + (0 : ℝ) • z) =
       z • ∫ t, f' t ∂(MeasureTheory.volume.comap Subtype.val) at h
     simpa only [f, zero_add, add_zero, zero_smul, one_smul, log_one, logTaylor_at_zero,
@@ -195,9 +215,14 @@ lemma norm_log_sub_logTaylor_le (n : ℕ) {z : ℂ} (hz : ‖z‖ < 1) :
       ((continuous_pow n).continuousOn.integrableOn_compact isCompact_Icc)
   have hint : (∫ t : Set.Icc (0 : ℝ) 1, (t : ℝ) ^ n
       ∂(MeasureTheory.volume.comap Subtype.val)) = 1 / ((n : ℝ) + 1) := by
-    rw [MeasureTheory.integral_subtype_comap measurableSet_Icc (fun t : ℝ ↦ t ^ n),
-      MeasureTheory.integral_Icc_eq_integral_Ioc, ← integral_of_le zero_le_one, integral_pow]
-    simp
+    have h := (intervalIntegral_eq_iff_hasIntervalIntegral _).mp
+      (integral_pow (a := 0) (b := 1) n)
+    have he := (MeasureTheory.hasBochnerIntegral_subtype_comap_iff measurableSet_Icc).mpr
+      (((MeasureTheory.hasIntervalIntegral_iff_of_le zero_le_one).mp h).congr_set
+        MeasureTheory.Ioc_ae_eq_Icc)
+    simpa using he.integral_eq
+  have hmul := hpow.mul_const (‖z‖ ^ n)
+  have hbound := hmul.mul_const ((1 - ‖z‖)⁻¹)
   calc
     ‖log (1 + z) - logTaylor (n + 1) z‖ =
         ‖z‖ * ‖∫ t, f' t ∂(MeasureTheory.volume.comap Subtype.val)‖ := by
@@ -205,14 +230,14 @@ lemma norm_log_sub_logTaylor_le (n : ℕ) {z : ℂ} (hz : ‖z‖ < 1) :
     _ ≤ ‖z‖ * ∫ t : Set.Icc (0 : ℝ) 1, (t : ℝ) ^ n * ‖z‖ ^ n * (1 - ‖z‖)⁻¹
         ∂(MeasureTheory.volume.comap Subtype.val) := by
       apply mul_le_mul_of_nonneg_left _ (norm_nonneg z)
-      refine MeasureTheory.norm_integral_le_of_norm_le
-        ((hpow.mul_const (‖z‖ ^ n)).mul_const ((1 - ‖z‖)⁻¹)) ?_
+      refine MeasureTheory.norm_integral_le_of_norm_le hbound ?_ hi
       filter_upwards with t
       simp only [f', norm_mul, norm_pow, norm_neg, Complex.norm_of_nonneg t.2.1, mul_pow]
       exact mul_le_mul_of_nonneg_left (norm_one_add_mul_inv_le t.2 hz)
         (mul_nonneg (pow_nonneg t.2.1 n) (pow_nonneg (norm_nonneg z) n))
     _ = ‖z‖ ^ (n + 1) * (1 - ‖z‖)⁻¹ / ((n : ℝ) + 1) := by
-      rw [MeasureTheory.integral_mul_const, MeasureTheory.integral_mul_const, hint]
+      rw [MeasureTheory.integral_mul_const _ _ hmul.bochnerIntegralExists,
+        MeasureTheory.integral_mul_const _ _ hpow.bochnerIntegralExists, hint]
       rw [pow_succ, div_eq_mul_inv₀]
       ring
 

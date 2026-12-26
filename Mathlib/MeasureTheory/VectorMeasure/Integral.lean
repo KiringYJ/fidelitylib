@@ -862,9 +862,11 @@ theorem norm_integral_le_lintegral_norm (hf : μ.IntegralExists f B) :
   HasIntegral.norm_le_lintegral_norm (hasIntegral_integral hf)
 
 theorem norm_integral_le_integral_norm (hf : μ.IntegralExists f B) :
-    ‖μ.integral f B hf‖ ≤ ‖B‖ * ∫ a, ‖f a‖ ∂μ.variation := by
+    ‖μ.integral f B hf‖ ≤ ‖B‖ *
+      MeasureTheory.integral μ.variation (fun a ↦ ‖f a‖)
+        hf.integrable.norm.bochnerIntegralExists := by
   rw [integral_eq_lintegral_of_nonneg_ae (Eventually.of_forall fun a ↦ norm_nonneg _)
-    hf.integrable.aestronglyMeasurable.norm]
+    hf.integrable.norm]
   exact norm_integral_le_lintegral_norm hf
 
 theorem enorm_integral_le_lintegral_enorm (hf : μ.IntegralExists f B) :
@@ -1227,7 +1229,8 @@ theorem hasIntegral_toSignedMeasure_iff {ρ : Measure X} [IsFiniteMeasure ρ] {f
 theorem integral_toSignedMeasure {ρ : Measure X} [IsFiniteMeasure ρ] {f : X → G}
     (hf : BochnerIntegralExists f ρ) :
     ρ.toSignedMeasure.integral f (lsmul ℝ ℝ).flip
-      (hasIntegral_toSignedMeasure_iff.mpr hf.choose_spec).integralExists = hf.choose :=
+      (hasIntegral_toSignedMeasure_iff.mpr hf.choose_spec).integralExists =
+        MeasureTheory.integral ρ f hf :=
   (integral_eq_iff _).mpr (hasIntegral_toSignedMeasure_iff.mpr hf.choose_spec)
 
 end VectorMeasure

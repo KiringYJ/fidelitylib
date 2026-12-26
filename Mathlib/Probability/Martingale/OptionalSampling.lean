@@ -53,7 +53,7 @@ namespace MeasureTheory
 namespace Martingale
 
 variable {Ω E : Type*} {m : SigmaAlgebra Ω} {μ : Measure Ω} [NormedAddCommGroup E]
-  [NormedSpace ℝ E] [CompleteSpace E]
+  [NormedSpace ℝ E]
 
 section FirstCountableTopology
 
@@ -97,6 +97,8 @@ theorem stoppedValue_ae_eq_restrict_eq_of_isCondExp (h : Martingale f ℱ μ)
   simp [stoppedValue, hx]
 
 end FirstCountableTopology
+
+variable [CompleteSpace E]
 
 section CountableRange
 
@@ -192,12 +194,18 @@ theorem isCondExp_stoppedValue_of_le_const_of_countable_range (h : Martingale f 
   have h_meas_s (i : S) : MeasurableSet (s ∩ {x | τ x = (i : ι)}) := ℱ.le i (h_inter i hs)
   have h_disj_s : Pairwise (Disjoint on fun i : S ↦ s ∩ {x | τ x = (i : ι)}) :=
     fun i j hij ↦ (h_disj hij).mono Set.inter_subset_right Set.inter_subset_right
-  rw [← h_iUnion_s]
-  refine (hasSum_integral_iUnion h_meas_s h_disj_s h_int.integrableOn).unique
-    ((hasSum_integral_iUnion h_meas_s h_disj_s (h.integrable n).integrableOn).congr_fun
-      fun i ↦ ?_)
-  rw [setIntegral_congr_fun (h_meas_s i) fun x hx ↦ h_eq i hx.2]
-  exact h.setIntegral_eq (h_le i) (h_inter i hs)
+  have he : integral (μ.restrict (⋃ i : S, s ∩ {x | τ x = (i : ι)}))
+        (stoppedValue f τ) h_int.restrict.bochnerIntegralExists =
+      integral (μ.restrict (⋃ i : S, s ∩ {x | τ x = (i : ι)}))
+        (f n) (h.integrable n).restrict.bochnerIntegralExists := by
+    refine (hasSum_integral_iUnion h_meas_s h_disj_s h_int.restrict.bochnerIntegralExists
+      (fun _ ↦ h_int.restrict.bochnerIntegralExists)).unique
+        ((hasSum_integral_iUnion h_meas_s h_disj_s (h.integrable n).restrict.bochnerIntegralExists
+          (fun _ ↦ (h.integrable n).restrict.bochnerIntegralExists)).congr_fun fun i ↦ ?_)
+    rw [setIntegral_congr_fun (h_meas_s i) (fun x hx ↦ h_eq i hx.2)
+      h_int.restrict.bochnerIntegralExists]
+    exact h.setIntegral_eq (h_le i) (h_inter i hs)
+  simpa only [h_iUnion_s] using he
 
 /-- The value of a martingale `f` at a stopping time `τ` bounded by `n` is a conditional
 expectation of `f n` given the σ-algebra of `τ`, for a countable index type. -/
@@ -275,11 +283,15 @@ theorem isCondExp_stoppedValue_min (h : Martingale f ℱ μ) (hτ : IsStoppingTi
   -- integrands agree
   have h_le : MeasurableSet {x | σ x ≤ τ x} :=
     hσ.sigmaAlgebra_le (hσ.measurableSet_le_stopping_time hτ)
-  rw [← integral_inter_add_sdiff h_le (h_min.integrable h_int).integrableOn,
-    ← integral_inter_add_sdiff h_le h_int.integrableOn,
+  rw [← integral_inter_add_sdiff h_le (h_min.integrable h_int).restrict.bochnerIntegralExists
+      (h_min.integrable h_int).restrict.bochnerIntegralExists,
+    ← integral_inter_add_sdiff h_le h_int.restrict.bochnerIntegralExists
+      h_int.restrict.bochnerIntegralExists,
     h_min.setIntegral_eq _ (hσ.measurableSet_inter_le hτ s hs) h_int.integrableOn]
   congr 1
-  refine setIntegral_congr_fun (MeasurableSet.diff (hσ.sigmaAlgebra_le hs) h_le) fun x hx ↦ ?_
+  refine setIntegral_congr_fun (MeasurableSet.diff (hσ.sigmaAlgebra_le hs) h_le) ?_
+    (h_min.integrable h_int).restrict.bochnerIntegralExists
+  intro x hx
   have hx_lt : τ x < σ x := not_le.1 hx.2
   simp only [stoppedValue, min_eq_right hx_lt.le]
 

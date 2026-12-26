@@ -253,23 +253,30 @@ example (ρ : Measure (ℝ × ℝ)) [ρ.HasUniqueCondKernel] :
 
 /-! ### Integrals against a conditional kernel -/
 
-example (ρ : Measure (ℝ × ℝ)) [SFinite ρ.fst] (η : Kernel ℝ ℝ) [IsSFiniteKernel η]
-    [ρ.IsCondKernel η] {f : ℝ × ℝ → ℝ} (hf : Integrable f ρ) :
-    ∫ b, ∫ ω, f (b, ω) ∂η b ∂ρ.fst = ∫ x, f x ∂ρ :=
-  Measure.integral_condKernel hf
+example (ρ : Measure (ℝ × ℝ)) (η : Kernel ℝ ℝ) [IsSFiniteKernel η] [ρ.IsCondKernel η]
+    {f : ℝ × ℝ → ℝ} (hf : Integrable f ρ) :
+    ∃ g : ℝ → ℝ, (∀ᵐ x ∂ρ.fst, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) ∧
+      ∃ hg : Integrable g ρ.fst,
+        integral ρ.fst g hg.bochnerIntegralExists = integral ρ f hf.bochnerIntegralExists := by
+  obtain ⟨g, hg⟩ := hf.exists_hasBochnerIntegral_condKernel (η := η)
+  exact ⟨g, hg, hf.integral_condKernel hg, Measure.integral_condKernel hf.bochnerIntegralExists hg⟩
 
--- For a kernel, only the fiber at the point needs an s-finite first marginal.
+-- Only section integrals almost everywhere for the first marginal are used.
 example (κ : Kernel ℝ (ℝ × ℝ)) (η : Kernel (ℝ × ℝ) ℝ) [IsSFiniteKernel η] [κ.IsCondKernel η]
-    (a : ℝ) [SFinite (Kernel.fst κ a)] {f : ℝ × ℝ → ℝ} (hf : Integrable f (κ a)) :
-    ∫ b, ∫ ω, f (b, ω) ∂η (a, b) ∂Kernel.fst κ a = ∫ x, f x ∂κ a :=
-  ProbabilityTheory.integral_condKernel a hf
+    (a : ℝ) {f : ℝ × ℝ → ℝ} (hf : Integrable f (κ a)) {g : ℝ → ℝ}
+    (hg : ∀ᵐ x ∂Kernel.fst κ a, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η (a, x)))
+    (hi : Integrable g (Kernel.fst κ a)) :
+    integral (Kernel.fst κ a) g hi.bochnerIntegralExists =
+      integral (κ a) f hf.bochnerIntegralExists :=
+  ProbabilityTheory.integral_condKernel a hf.bochnerIntegralExists hg hi.bochnerIntegralExists
 
 -- The conditional kernel need only be s-finite on the fiber.
 example (κ : Kernel ℝ (ℝ × ℝ)) (η : Kernel (ℝ × ℝ) ℝ) [κ.IsCondKernel η] (a : ℝ)
-    [SFinite (Kernel.fst κ a)] [IsSFiniteKernel (Kernel.sectR η a)] {f : ℝ × ℝ → ℝ}
-    (hf : Integrable f (κ a)) :
-    ∫ b, ∫ ω, f (b, ω) ∂η (a, b) ∂Kernel.fst κ a = ∫ x, f x ∂κ a :=
-  ProbabilityTheory.integral_condKernel a hf
+    [IsSFiniteKernel (Kernel.sectR η a)] {f : ℝ × ℝ → ℝ} {g : ℝ → ℝ}
+    (hf : Integrable f (κ a))
+    (hg : ∀ᵐ x ∂Kernel.fst κ a, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η (a, x)))
+    (v : ℝ) : HasBochnerIntegral g v (Kernel.fst κ a) ↔ HasBochnerIntegral f v (κ a) :=
+  ProbabilityTheory.hasBochnerIntegral_condKernel_iff a hf hg
 
 /-! ### Conditional distributions -/
 
@@ -412,13 +419,14 @@ example (μ : Measure ℝ) {X Y : ℝ → ℝ} (hX : AEMeasurable X μ) (hY : AE
       η ∈ condDistrib Y X μ :=
   mem_condDistrib_fst_prod_iff hX hY volume
 
--- The integrals against an s-finite representative, for an s-finite law of `X`.
+-- Section integrals against an s-finite representative need no s-finiteness of the law of `X`.
 example (μ : Measure α) {X Y : α → ℝ} (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
-    [(μ.map (fun a ↦ (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel] [SFinite (μ.map X hX)]
+    [(μ.map (fun a ↦ (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
     (η : Kernel ℝ ℝ) [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ) {f : ℝ × ℝ → ℝ}
-    (hf : Integrable f (μ.map fun a ↦ (X a, Y a))) :
-    Integrable (fun a ↦ ∫ y, f (X a, y) ∂η (X a)) μ :=
-  hf.integral_condDistrib hX hY hη
+    (hf : Integrable f (μ.map fun a ↦ (X a, Y a))) {g : ℝ → ℝ}
+    (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
+    Integrable (g ∘ X) μ :=
+  hf.integral_condDistrib hX hY hη hg
 
 -- A conditional probability given `X` under an infinite measure whose law of `X` is σ-finite,
 -- which supplies the class of the joint law.

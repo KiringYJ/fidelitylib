@@ -28,6 +28,26 @@ variable {α G E F : Type*} [SigmaAlgebra G]
 variable [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup F]
 variable {μ : Measure G} {f : G → E} {g : G}
 
+theorem HasBochnerIntegral.of_invariant {A : Type*} {m : SigmaAlgebra A} {ρ : Measure A}
+    (u : A → A) (hu : Measurable u) (he : ρ.map u hu.aemeasurable = ρ)
+    {f : A → E} {v : E} (hf : HasBochnerIntegral f v ρ) :
+    HasBochnerIntegral (fun x ↦ f (u x)) v ρ :=
+  hf.comp_measurePreserving ⟨hu, he⟩
+
+theorem Integrable.hasBochnerIntegral_zero_of_neg {A : Type*} {m : SigmaAlgebra A} {ρ : Measure A}
+    (u : A → A) (hu : Measurable u) (he : ρ.map u hu.aemeasurable = ρ)
+    {f : A → E} (hf : Integrable f ρ) (h : ∀ x, f (u x) = -f x) :
+    HasBochnerIntegral f 0 ρ := by
+  let j : E →L[ℝ] UniformSpace.Completion E := UniformSpace.Completion.toComplL
+  have hi := (j.integrable_comp hf).hasBochnerIntegral
+  have hn := (HasBochnerIntegral.of_invariant u hu he hi).congr (g := -(j ∘ f))
+    (Filter.Eventually.of_forall fun x ↦ by simp [Function.comp_def, h])
+  have hz := hn.unique hi.neg
+  have : IsAddTorsionFree (UniformSpace.Completion E) := .of_isTorsionFree ℝ _
+  refine ⟨hf, ?_⟩
+  rw [L1.completedIntegral_apply, UniformSpace.Completion.coe_zero]
+  exact self_eq_neg.mp hz
+
 section MeasurableInv
 
 variable [Group G] [MeasurableInv G]
@@ -38,10 +58,14 @@ theorem Integrable.comp_inv [IsInvInvariant μ] {f : G → F} (hf : Integrable f
   (hf.mono_measure (map_inv_eq_self μ).le).comp_measurable measurable_inv
 
 @[to_additive]
-theorem integral_inv_eq_self (f : G → E) (μ : Measure G) [IsInvInvariant μ] :
-    ∫ x, f x⁻¹ ∂μ = ∫ x, f x ∂μ := by
-  have h : MeasurableEmbedding fun x : G => x⁻¹ := (MeasurableEquiv.inv G).measurableEmbedding
-  rw [← h.integral_map, map_inv_eq_self]
+theorem integral_inv_eq_self (f : G → E) (μ : Measure G) [IsInvInvariant μ]
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ f x⁻¹)
+      (HasBochnerIntegral.of_invariant (fun x ↦ x⁻¹) measurable_inv
+        (map_inv_eq_self μ) hf.choose_spec).bochnerIntegralExists =
+        integral μ f hf :=
+  (HasBochnerIntegral.of_invariant (fun x ↦ x⁻¹) measurable_inv (map_inv_eq_self μ)
+    (hasBochnerIntegral_integral hf)).integral_eq
 
 @[to_additive]
 theorem IntegrableOn.comp_inv [IsInvInvariant μ] {f : G → F} {s : Set G} (hf : IntegrableOn f s μ) :
@@ -89,46 +113,71 @@ left-invariant measure. -/
 @[to_additive
       /-- Translating a function by left-addition does not change its integral with respect to a
       left-invariant measure. -/]
-theorem integral_mul_left_eq_self [IsMulLeftInvariant μ] (f : G → E) (g : G) :
-    (∫ x, f (g * x) ∂μ) = ∫ x, f x ∂μ := by
-  have h_mul : MeasurableEmbedding fun x => g * x := (MeasurableEquiv.mulLeft g).measurableEmbedding
-  rw [← h_mul.integral_map, map_mul_left_eq_self μ g (measurable_const_mul g)]
+theorem integral_mul_left_eq_self [IsMulLeftInvariant μ] (f : G → E) (g : G)
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ f (g * x))
+      (HasBochnerIntegral.of_invariant (fun x ↦ g * x) (measurable_const_mul g)
+    (map_mul_left_eq_self μ g (measurable_const_mul g)) hf.choose_spec).bochnerIntegralExists =
+        integral μ f hf :=
+  (HasBochnerIntegral.of_invariant (fun x ↦ g * x) (measurable_const_mul g)
+    (map_mul_left_eq_self μ g (measurable_const_mul g))
+    (hasBochnerIntegral_integral hf)).integral_eq
 
 /-- Translating a function by right-multiplication does not change its integral with respect to a
 right-invariant measure. -/
 @[to_additive
       /-- Translating a function by right-addition does not change its integral with respect to a
       right-invariant measure. -/]
-theorem integral_mul_right_eq_self [IsMulRightInvariant μ] (f : G → E) (g : G) :
-    (∫ x, f (x * g) ∂μ) = ∫ x, f x ∂μ := by
-  have h_mul : MeasurableEmbedding fun x => x * g :=
-    (MeasurableEquiv.mulRight g).measurableEmbedding
-  rw [← h_mul.integral_map, map_mul_right_eq_self μ g (measurable_mul_const g)]
+theorem integral_mul_right_eq_self [IsMulRightInvariant μ] (f : G → E) (g : G)
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ f (x * g))
+      (HasBochnerIntegral.of_invariant (fun x ↦ x * g) (measurable_mul_const g)
+    (map_mul_right_eq_self μ g (measurable_mul_const g)) hf.choose_spec).bochnerIntegralExists =
+        integral μ f hf :=
+  (HasBochnerIntegral.of_invariant (fun x ↦ x * g) (measurable_mul_const g)
+    (map_mul_right_eq_self μ g (measurable_mul_const g))
+    (hasBochnerIntegral_integral hf)).integral_eq
 
 @[to_additive]
-theorem integral_div_right_eq_self [IsMulRightInvariant μ] (f : G → E) (g : G) :
-    (∫ x, f (x / g) ∂μ) = ∫ x, f x ∂μ := by
-  simp_rw [div_eq_mul_inv, integral_mul_right_eq_self f g⁻¹]
+theorem integral_div_right_eq_self [IsMulRightInvariant μ] (f : G → E) (g : G)
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ f (x / g)) (by
+      have h := hf.choose_spec
+      refine ⟨hf.choose, ?_⟩
+      simp_rw [div_eq_mul_inv]
+      exact HasBochnerIntegral.of_invariant (fun x ↦ x * g⁻¹) (measurable_mul_const g⁻¹)
+        (map_mul_right_eq_self μ g⁻¹ (measurable_mul_const g⁻¹)) h) = integral μ f hf := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  have h := hasBochnerIntegral_integral hf
+  simp_rw [div_eq_mul_inv]
+  exact HasBochnerIntegral.of_invariant (fun x ↦ x * g⁻¹) (measurable_mul_const g⁻¹)
+    (map_mul_right_eq_self μ g⁻¹ (measurable_mul_const g⁻¹)) h
 
 /-- If some left-translate of a function negates it, then the integral of the function with respect
 to a left-invariant measure is 0. -/
 @[to_additive
       /-- If some left-translate of a function negates it, then the integral of the function with
       respect to a left-invariant measure is 0. -/]
-theorem integral_eq_zero_of_mul_left_eq_neg [IsMulLeftInvariant μ] (hf' : ∀ x, f (g * x) = -f x) :
-    ∫ x, f x ∂μ = 0 := by
-  have : IsAddTorsionFree E := .of_isTorsionFree ℝ E
-  simp_rw [← self_eq_neg, ← integral_neg, ← hf', integral_mul_left_eq_self]
+theorem integral_eq_zero_of_mul_left_eq_neg [IsMulLeftInvariant μ] (hf' : ∀ x, f (g * x) = -f x)
+    (hf : Integrable f μ) :
+    integral μ f (Integrable.hasBochnerIntegral_zero_of_neg (fun x ↦ g * x) (measurable_const_mul g)
+        (map_mul_left_eq_self μ g (measurable_const_mul g)) hf hf').bochnerIntegralExists =
+        0 :=
+  (Integrable.hasBochnerIntegral_zero_of_neg (fun x ↦ g * x) (measurable_const_mul g)
+        (map_mul_left_eq_self μ g (measurable_const_mul g)) hf hf').integral_eq
 
 /-- If some right-translate of a function negates it, then the integral of the function with respect
 to a right-invariant measure is 0. -/
 @[to_additive
       /-- If some right-translate of a function negates it, then the integral of the function with
       respect to a right-invariant measure is 0. -/]
-theorem integral_eq_zero_of_mul_right_eq_neg [IsMulRightInvariant μ] (hf' : ∀ x, f (x * g) = -f x) :
-    ∫ x, f x ∂μ = 0 := by
-  have : IsAddTorsionFree E := .of_isTorsionFree ℝ E
-  simp_rw [← self_eq_neg, ← integral_neg, ← hf', integral_mul_right_eq_self]
+theorem integral_eq_zero_of_mul_right_eq_neg [IsMulRightInvariant μ] (hf' : ∀ x, f (x * g) = -f x)
+    (hf : Integrable f μ) :
+    integral μ f (Integrable.hasBochnerIntegral_zero_of_neg (fun x ↦ x * g) (measurable_mul_const g)
+        (map_mul_right_eq_self μ g (measurable_mul_const g)) hf hf').bochnerIntegralExists =
+        0 :=
+  (Integrable.hasBochnerIntegral_zero_of_neg (fun x ↦ x * g) (measurable_mul_const g)
+        (map_mul_right_eq_self μ g (measurable_mul_const g)) hf hf').integral_eq
 
 @[to_additive]
 theorem Integrable.comp_mul_left {f : G → F} [IsMulLeftInvariant μ] (hf : Integrable f μ) (g : G) :
@@ -162,9 +211,21 @@ theorem integrable_comp_div_left (f : G → F) [IsInvInvariant μ] [IsMulLeftInv
 
 @[to_additive]
 theorem integral_div_left_eq_self (f : G → E) (μ : Measure G) [IsInvInvariant μ]
-    [IsMulLeftInvariant μ] (x' : G) : (∫ x, f (x' / x) ∂μ) = ∫ x, f x ∂μ := by
-  simp_rw [div_eq_mul_inv, integral_inv_eq_self (fun x => f (x' * x)) μ,
-    integral_mul_left_eq_self f x']
+    [IsMulLeftInvariant μ] (x' : G)
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ f (x' / x)) (by
+      have h := hf.choose_spec
+      refine ⟨hf.choose, ?_⟩
+      simp_rw [div_eq_mul_inv]
+      exact HasBochnerIntegral.of_invariant (fun x ↦ x⁻¹) measurable_inv (map_inv_eq_self μ)
+        (HasBochnerIntegral.of_invariant (fun x ↦ x' * x) (measurable_const_mul x')
+          (map_mul_left_eq_self μ x' (measurable_const_mul x')) h)) = integral μ f hf := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  have h := hasBochnerIntegral_integral hf
+  simp_rw [div_eq_mul_inv]
+  exact HasBochnerIntegral.of_invariant (fun x ↦ x⁻¹) measurable_inv (map_inv_eq_self μ)
+    (HasBochnerIntegral.of_invariant (fun x ↦ x' * x) (measurable_const_mul x')
+      (map_mul_left_eq_self μ x' (measurable_const_mul x')) h)
 
 end MeasurableMul
 
@@ -173,10 +234,16 @@ section SMul
 variable {G : Type*} [Group G] [SigmaAlgebra α] [MulAction G α] [MeasurableConstSMul G α]
 
 @[to_additive]
-theorem integral_smul_eq_self {μ : Measure α} [SMulInvariantMeasure G α μ] (f : α → E) {g : G} :
-    (∫ x, f (g • x) ∂μ) = ∫ x, f x ∂μ := by
-  have h : MeasurableEmbedding fun x : α => g • x := (MeasurableEquiv.smul g).measurableEmbedding
-  rw [← h.integral_map, MeasureTheory.map_smul]
+theorem integral_smul_eq_self {μ : Measure α} [SMulInvariantMeasure G α μ] (f : α → E) {g : G}
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral μ (fun x ↦ f (g • x))
+      (HasBochnerIntegral.of_invariant (fun x ↦ g • x) ((MeasurableEquiv.smul g).measurable)
+        (MeasureTheory.map_smul g μ)
+         hf.choose_spec).bochnerIntegralExists =
+        integral μ f hf :=
+  (HasBochnerIntegral.of_invariant (fun x ↦ g • x) ((MeasurableEquiv.smul g).measurable)
+        (MeasureTheory.map_smul g μ)
+    (hasBochnerIntegral_integral hf)).integral_eq
 
 end SMul
 

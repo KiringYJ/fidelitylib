@@ -20,7 +20,7 @@ open Real ValueDistribution
 /-! Without meromorphy, the proximity function cannot be formed. -/
 
 /--
-error: could not synthesize default value for parameter '_hf' using tactics
+error: could not synthesize default value for parameter 'hf' using tactics
 ---
 error: `fun_prop` was unable to prove `Meromorphic f id`
 
@@ -31,7 +31,7 @@ Issues:
 noncomputable example (f : ℂ → ℂ) : ℝ → ℝ := proximity f ⊤
 
 /--
-error: could not synthesize default value for parameter '_hf' using tactics
+error: could not synthesize default value for parameter 'hf' using tactics
 ---
 error: `fun_prop` was unable to prove `Meromorphic (⇑(starRingEnd ℂ)) id`
 
@@ -48,7 +48,7 @@ noncomputable example {f : ℂ → ℂ} (hf : Meromorphic f) (r : ℝ) : ℝ := 
 /-! A finite value needs that `f` takes it on no punctured neighborhood. -/
 
 /--
-error: could not synthesize default value for parameter '_ha' using tactics
+error: could not synthesize default value for parameter 'ha' using tactics
 ---
 error: the function must take the value on no punctured neighborhood; only for ⊤ is this supplied by default
 f : ℂ → ℂ
@@ -62,16 +62,19 @@ noncomputable example {f : ℂ → ℂ} (hf : Meromorphic f) (a : ℂ) : ℝ := 
 /-! Within the domain, the proximity function is the circle average of the integrand. -/
 
 example {f : ℂ → ℂ} (hf : Meromorphic f) :
-    proximity f ⊤ = circleAverage (log⁺ ‖f ·‖) 0 :=
+    proximity f ⊤ = fun r ↦ circleAverage (log⁺ ‖f ·‖) 0 r
+      hf.meromorphicOn.circleIntegrable_posLog_norm.circleAverageExists :=
   proximity_top
 
 example {f : ℂ → ℂ} (hf : Meromorphic f) {a : ℂ}
     (ha : ∀ z, ∃ᶠ w in nhdsWithin z {z}ᶜ, (f w : WithTop ℂ) ≠ a) (r : ℝ) (hr : r ≠ 0) :
-    proximity f a hf ha r = circleAverage (fun z ↦ max 0 (-log ‖f z - a‖)) 0 r :=
+    proximity f a hf ha r = circleAverage (fun z ↦ max 0 (-log ‖f z - a‖)) 0 r
+      (circleIntegrable_neg_log_norm_sub hf a r).circleAverageExists :=
   proximity_coe (fun e ↦ (hr e).elim)
 
 example {f : ℂ → ℂ} (hf : Meromorphic f) :
-    proximity f ⊤ = circleAverage (log⁺ ‖f ·‖) 0 := rfl
+    proximity f ⊤ = fun r ↦ circleAverage (log⁺ ‖f ·‖) 0 r
+      hf.meromorphicOn.circleIntegrable_posLog_norm.circleAverageExists := rfl
 
 /-! The logarithmic counting function and the characteristic function share the default argument
 for the value. -/
@@ -152,7 +155,10 @@ example {f : ℂ → ℂ} (hf : Meromorphic f)
     (ha : ∀ z, ∃ᶠ w in nhdsWithin z {z}ᶜ, (f w : WithTop ℂ) ≠ 0) (r : ℝ) (hr : r ≠ 0) :
     proximity f 0 hf ha r = (2 * π)⁻¹ • intervalIntegral.integralSubtypeOn
       (fun θ : {θ : ℝ | f (circleMap 0 r θ) ≠ 0} ↦
-        log⁺ ‖Checked.inv (f (circleMap 0 r θ.val)) θ.property.isUnit‖) 0 (2 * π) :=
+        log⁺ ‖Checked.inv (f (circleMap 0 r θ.val)) θ.property.isUnit‖) 0 (2 * π)
+        (by
+          simpa only [sub_zero, norm_inv] using
+            (intervalIntegralOnExists_proximity_coe hf 0 ha r (fun h ↦ (hr h).elim))) :=
   proximity_inv hf ha r fun h ↦ (hr h).elim
 
 /-! An entire function has a continuous proximity function for the poles. -/

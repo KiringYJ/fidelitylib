@@ -292,67 +292,86 @@ section ofFun
 
 open MeasureTheory
 
-variable [SigmaAlgebra E] [OpensSigmaAlgebra E]
+variable [SigmaAlgebra E]
 variable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
 
 variable (Ω) in
 /-- The distribution induced by a function `f : E → F` that is locally integrable on `Ω` with
 respect to a measure `μ`, sending a test function `φ` to `∫ x, φ x • f x ∂μ`. -/
 noncomputable def ofFun (f : E → F) (μ : Measure E := by volume_tac) (n : ℕ∞)
-    (hf : LocallyIntegrableOn f Ω μ) : 𝓓'^{n}(Ω, F) :=
-  ⟨TestFunction.integralAgainstBilinCLM (ContinuousLinearMap.lsmul ℝ ℝ) μ f hf⟩
+    (hf : LocallyIntegrableOn f Ω μ)
+    (hI : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • f x) μ := by
+      intro φ
+      exact (φ.integrable_smul (by assumption)).bochnerIntegralExists) : 𝓓'^{n}(Ω, F) :=
+  ⟨TestFunction.integralAgainstBilinCLM (ContinuousLinearMap.lsmul ℝ ℝ) μ f hf hI⟩
 
 @[grind =]
 theorem ofFun_apply {f : E → F} {μ : Measure E} {hf : LocallyIntegrableOn f Ω μ}
+    {hI : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • f x) μ}
     {φ : 𝓓^{n}(Ω, ℝ)} :
-    ofFun Ω f μ n hf φ = ∫ x, φ x • f x ∂μ :=
+    ofFun Ω f μ n hf hI φ = integral μ (fun x ↦ φ x • f x) (hI φ) :=
   rfl
 
 @[simp, grind =]
-theorem ofFun_zero {μ : Measure E} {h0 : LocallyIntegrableOn (0 : E → F) Ω μ} :
-    ofFun Ω (0 : E → F) μ n h0 = 0 := by
-  ext; simp [ofFun_apply]
+theorem ofFun_zero {μ : Measure E} {h0 : LocallyIntegrableOn (0 : E → F) Ω μ}
+    {hI : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • (0 : E → F) x) μ} :
+    ofFun Ω (0 : E → F) μ n h0 hI = 0 := by
+  ext φ
+  rw [ofFun_apply]
+  exact (HasBochnerIntegral.zero.congr (ae_of_all _ fun x ↦ by simp)).integral_eq
 
-theorem ofFun_congr_ae {f f' : E → F} {μ : Measure E} {hf : LocallyIntegrableOn f Ω μ}
-    (h : f =ᵐ[μ.restrict Ω] f') :
-    ofFun Ω f μ n hf = ofFun Ω f' μ n (hf.congr h) := by
+variable {μ : Measure E} {f g : E → F}
+  {hf : LocallyIntegrableOn f Ω μ} {hg : LocallyIntegrableOn g Ω μ}
+  {hF : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • f x) μ}
+  {hG : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • g x) μ}
+
+theorem ofFun_congr_ae [OpensSigmaAlgebra E] (h : f =ᵐ[μ.restrict Ω] g) :
+    ofFun Ω f μ n hf hF = ofFun Ω g μ n hg hG := by
   ext φ
   rw [ofFun_apply, ofFun_apply]
-  have h' : ∀ x ∉ Ω, φ x • f x = 0 ∧ φ x • f' x = 0 := fun x hx ↦ by simp [φ.zero_on_compl hx]
-  obtain ⟨h₁, h₂⟩ := forall₂_and.mp h'
-  rw [← setIntegral_eq_integral_of_ae_compl_eq_zero (.of_forall h₁),
-    ← setIntegral_eq_integral_of_ae_compl_eq_zero (.of_forall h₂)]
-  exact integral_congr_ae <| ae_eq_rfl.smul h
+  refine integral_congr_ae ?_ (hF φ)
+  filter_upwards [(ae_restrict_iff' Ω.isOpen.measurableSet).mp h] with x hx
+  by_cases hx' : x ∈ Ω
+  · rw [hx hx']
+  · simp [φ.zero_on_compl hx']
 
 @[simp]
-theorem ofFun_add {f g : E → F} {μ : Measure E} {hfg : LocallyIntegrableOn (f + g) Ω μ}
-    (hf : LocallyIntegrableOn f Ω μ) (hg : LocallyIntegrableOn g Ω μ) :
-    ofFun Ω (f + g) μ n hfg = ofFun Ω f μ n hf + ofFun Ω g μ n hg := by
+theorem ofFun_add {hfg : LocallyIntegrableOn (f + g) Ω μ}
+    {h : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • (f + g) x) μ}
+    (hf : LocallyIntegrableOn f Ω μ) (hg : LocallyIntegrableOn g Ω μ)
+    (hF : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • f x) μ)
+    (hG : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • g x) μ) :
+    ofFun Ω (f + g) μ n hfg h = ofFun Ω f μ n hf hF + ofFun Ω g μ n hg hG := by
   ext φ
-  rw [add_apply, ofFun_apply, ofFun_apply, ofFun_apply,
-    ← integral_add (φ.integrable_smul hf) (φ.integrable_smul hg)]
-  simp
+  rw [add_apply, ofFun_apply, ofFun_apply, ofFun_apply, ← integral_add (hF φ) (hG φ)]
+  exact integral_congr_ae (ae_of_all _ fun x ↦ by simp) (h φ)
 
 @[simp]
-theorem ofFun_neg {f : E → F} {μ : Measure E} {hf' : LocallyIntegrableOn (-f) Ω μ}
-    (hf : LocallyIntegrableOn f Ω μ) :
-    ofFun Ω (-f) μ n hf' = -ofFun Ω f μ n hf := by
-  ext; simp [ofFun_apply, integral_neg]
-
-@[simp]
-theorem ofFun_smul {f : E → F} {μ : Measure E} (c : ℝ) {hcf : LocallyIntegrableOn (c • f) Ω μ}
-    (hf : LocallyIntegrableOn f Ω μ) :
-    ofFun Ω (c • f) μ n hcf = c • ofFun Ω f μ n hf := by
+theorem ofFun_neg {hf' : LocallyIntegrableOn (-f) Ω μ}
+    {h : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • (-f) x) μ}
+    (hf : LocallyIntegrableOn f Ω μ)
+    (hF : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • f x) μ) :
+    ofFun Ω (-f) μ n hf' h = -ofFun Ω f μ n hf hF := by
   ext φ
-  rw [ofFun_apply, smul_apply, ofFun_apply, ← integral_smul]
-  refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
-  simp [smul_comm c]
+  rw [neg_apply, ofFun_apply, ofFun_apply, ← integral_neg (hF φ)]
+  exact integral_congr_ae (ae_of_all _ fun x ↦ by simp) (h φ)
 
-variable [BorelSpace E] [FiniteDimensional ℝ E] [CompleteSpace F]
+theorem ofFun_smul (c : ℝ) {hcf : LocallyIntegrableOn (c • f) Ω μ}
+    {h : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • (c • f) x) μ}
+    (hf : LocallyIntegrableOn f Ω μ)
+    (hF : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • f x) μ) :
+    ofFun Ω (c • f) μ n hcf h = c • ofFun Ω f μ n hf hF := by
+  ext φ
+  rw [ofFun_apply, smul_apply, ofFun_apply, ← integral_smul _ _ (hF φ)]
+  exact integral_congr_ae (ae_of_all _ fun x ↦ by simp [smul_comm c]) (h φ)
+
+variable [BorelSpace E] [FiniteDimensional ℝ E]
 
 theorem ofFun_injective {f f' : E → F} {μ : Measure E}
     (hf : LocallyIntegrableOn f Ω μ) (hf' : LocallyIntegrableOn f' Ω μ)
-    (h : ofFun Ω f μ n hf = ofFun Ω f' μ n hf') :
+    {h₁ : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • f x) μ}
+    {h₂ : ∀ φ : 𝓓^{n}(Ω, ℝ), BochnerIntegralExists (fun x ↦ φ x • f' x) μ}
+    (h : ofFun Ω f μ n hf h₁ = ofFun Ω f' μ n hf' h₂) :
     f =ᵐ[μ.restrict Ω] f' := by
   suffices h' : ∀ᵐ x ∂μ, x ∈ Ω → (f - f') x = 0 by
     rw [← sub_ae_eq_zero]
@@ -360,11 +379,13 @@ theorem ofFun_injective {f f' : E → F} {μ : Measure E}
   refine Ω.isOpen.ae_eq_zero_of_integral_contDiff_smul_eq_zero (hf.sub hf')
     fun g g_diff g_compact g_tsupp ↦ ?_
   let φ : 𝓓^{n}(Ω, ℝ) := ⟨g, g_diff.of_le (mod_cast le_top), g_compact, g_tsupp⟩
-  have : ∫ x, φ x • (f - f') x ∂μ = 0:= by
-    simp_rw [Pi.sub_apply, smul_sub]
-    rw [integral_sub (φ.integrable_smul hf) (φ.integrable_smul hf'), sub_eq_zero]
-    rw [← ofFun_apply (hf := hf), ← ofFun_apply (hf := hf'), h]
-  congr
+  have h₁ := hasBochnerIntegral_integral (h₁ φ)
+  have h₂ := hasBochnerIntegral_integral (h₂ φ)
+  have he := DFunLike.congr_fun h φ
+  rw [ofFun_apply, ofFun_apply] at he
+  have hsub := h₁.sub h₂
+  rw [he, sub_self] at hsub
+  exact hsub.congr (ae_of_all _ fun x ↦ by simp [φ, smul_sub])
 
 end ofFun
 

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2021 Heather Macbeth. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Heather Macbeth, David Loeffler
+Authors: Heather Macbeth, David Loeffler, Yi-Jing Tseng
 -/
 module
 
@@ -11,6 +11,7 @@ public import Mathlib.Analysis.InnerProductSpace.l2Space
 public import Mathlib.MeasureTheory.Function.ContinuousMapDense
 public import Mathlib.MeasureTheory.Function.L2Space
 public import Mathlib.MeasureTheory.Group.Integral
+public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Topology.ContinuousMap.StoneWeierstrass
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts
@@ -32,7 +33,7 @@ This file contains basic results on Fourier series for functions on the additive
   bundled as a continuous map from `AddCircle T` to `ℂ`.
 * `fourierBasis` is the Hilbert basis of `Lp ℂ 2 haarAddCircle` given by the images of the
   monomials `fourier n`.
-* `fourierCoeff f n`, for `f : AddCircle T → E` (with `E` a complete normed `ℂ`-vector space), is
+* `fourierCoeff f n`, for `f : AddCircle T → E` (with `E` a normed `ℂ`-vector space), is
   the `n`-th Fourier coefficient of `f`, defined as an integral over `AddCircle T`. The lemma
   `fourierCoeff_eq_intervalIntegral` expresses this as an integral over `[a, a + T]` for any real
   `a`.
@@ -63,7 +64,6 @@ converges to `f` in the uniform-convergence topology of `C(AddCircle T, ℂ)`.
 
 @[expose] public section
 
-
 noncomputable section
 
 open scoped ENNReal ComplexConjugate Real
@@ -93,10 +93,30 @@ theorem volume_eq_smul_haarAddCircle :
     (volume : Measure (AddCircle T)) = ENNReal.ofReal T • (@haarAddCircle T _) :=
   rfl
 
+theorem hasBochnerIntegral_volume {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {f : AddCircle T → E} {v : E} (h : HasBochnerIntegral f v haarAddCircle) :
+    HasBochnerIntegral f (T • v) volume := by
+  have hs := h.smul_measure (c := ENNReal.ofReal T) ENNReal.ofReal_ne_top
+  rw [ENNReal.toReal_ofReal hT.out.le] at hs
+  exact hs
+
+theorem hasBochnerIntegral_haarAddCircle {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {f : AddCircle T → E} {v : E} (h : HasBochnerIntegral f v volume) :
+    HasBochnerIntegral f (T⁻¹ • v) haarAddCircle := by
+  have ht : ENNReal.ofReal T ≠ 0 := (ENNReal.ofReal_pos.mpr hT.out).ne'
+  have hs := h.smul_measure (c := (ENNReal.ofReal T)⁻¹) (ENNReal.inv_ne_top.mpr ht)
+  rw [volume_eq_smul_haarAddCircle, smul_smul, ENNReal.inv_mul_cancel ht ENNReal.ofReal_ne_top,
+    one_smul] at hs
+  have he := (hasBochnerIntegral_volume hs).unique h
+  rw [← he, inv_smul_smul₀ (ha := hT.out.ne'.isUnit)]
+  exact hs
+
 lemma integral_haarAddCircle {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    {f : AddCircle T → E} : ∫ t, f t ∂haarAddCircle = T⁻¹ • ∫ t, f t := by
-  rw [volume_eq_smul_haarAddCircle, integral_smul_measure, ENNReal.toReal_ofReal hT.out.le,
-    inv_smul_smul₀ (ha := hT.out.ne'.isUnit)]
+    {f : AddCircle T → E} (h : BochnerIntegralExists f volume) :
+    integral haarAddCircle f
+      (hasBochnerIntegral_haarAddCircle h.choose_spec).bochnerIntegralExists =
+      T⁻¹ • integral volume f h :=
+  (hasBochnerIntegral_haarAddCircle (hasBochnerIntegral_integral h)).integral_eq
 
 end AddCircle
 
@@ -288,14 +308,21 @@ theorem orthonormal_fourier : Orthonormal ℂ (@fourierLp T _ 2 _) := by
   rw [orthonormal_iff_ite]
   intro i j
   rw [ContinuousMap.inner_toLp (@haarAddCircle T hT) (fourier i) (fourier j)]
-  simp_rw [← fourier_neg, ← fourier_add]
-  split_ifs with h
-  · simp [h]
-  have hij : j + -i ≠ 0 := by
-    exact sub_ne_zero.mpr (Ne.symm h)
-  convert!
-    integral_eq_zero_of_add_right_eq_neg (μ := haarAddCircle)
-      (fourier_add_half_inv_index hij)
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  have h : HasBochnerIntegral (fourier (j + -i) : C(AddCircle T, ℂ))
+      (if i = j then 1 else 0) haarAddCircle := by
+    split_ifs with hij
+    · subst j
+      have hc := hasBochnerIntegral_const (μ := @haarAddCircle T hT) (1 : ℂ)
+      rw [probReal_univ, one_smul] at hc
+      exact hc.congr (ae_of_all _ fun x ↦ by simp)
+    · have hne : j + -i ≠ 0 := sub_ne_zero.mpr (Ne.symm hij)
+      have hi := (fourier (T := T) (j + -i)).continuous.integrable_of_hasCompactSupport
+        (μ := haarAddCircle) (HasCompactSupport.of_compactSpace _)
+      exact (integral_eq_iff_hasBochnerIntegral hi.bochnerIntegralExists).mp
+        (integral_eq_zero_of_add_right_eq_neg (fourier_add_half_inv_index hne) hi)
+  refine h.congr (ae_of_all _ fun x ↦ ?_)
+  rw [fourier_add, fourier_neg]
 
 end Monomials
 
@@ -308,23 +335,13 @@ section fourierCoeff
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
 
-/-- The `n`-th Fourier coefficient of a function `AddCircle T → E`, for `E` a complete normed
-`ℂ`-vector space, defined as the integral over `AddCircle T` of `fourier (-n) t • f t`. -/
-def fourierCoeff (f : AddCircle T → E) (n : ℤ) : E :=
-  ∫ t : AddCircle T, fourier (-n) t • f t ∂haarAddCircle
+/-- Existence of the `n`-th Fourier coefficient in the original codomain. -/
+abbrev FourierCoeffExists (f : AddCircle T → E) (n : ℤ) : Prop :=
+  BochnerIntegralExists (fun t ↦ fourier (-n) t • f t) haarAddCircle
 
-/-- The Fourier coefficients of a function on `AddCircle T` can be computed as an integral
-over `[a, a + T]`, for any real `a`. -/
-theorem fourierCoeff_eq_intervalIntegral (f : AddCircle T → E) (n : ℤ) (a : ℝ) :
-    fourierCoeff f n = (1 / T) • ∫ x in a..a + T, fourier (T := T) (-n) x • f x := by
-  have : ∀ x : ℝ, fourier (T := T) (-n) x • f x =
-      (fun z : AddCircle T => fourier (T := T) (-n) z • f z) x := by
-    intro x
-    rfl
-  simp_rw +singlePass [this]
-  rw [fourierCoeff, AddCircle.intervalIntegral_preimage T a (fun z => _ • _),
-    volume_eq_smul_haarAddCircle, integral_smul_measure, ENNReal.toReal_ofReal hT.out.le,
-    ← smul_assoc, smul_eq_mul, one_div_mul_cancel, one_smul]
+/-- A vector has the requested coefficient when it integrates the weighted function. -/
+abbrev HasFourierCoeff (f : AddCircle T → E) (n : ℤ) (v : E) : Prop :=
+  HasBochnerIntegral (fun t ↦ fourier (-n) t • f t) v haarAddCircle
 
 theorem MeasureTheory.Integrable.fourier_smul {f : AddCircle T → E}
     (hf : Integrable f haarAddCircle) (n : ℤ) :
@@ -334,94 +351,189 @@ theorem MeasureTheory.Integrable.fourier_smul {f : AddCircle T → E}
   · apply ae_of_all; intro t
     rw [fourier_apply, Circle.norm_coe]
 
-theorem fourierCoeff.add {f g : AddCircle T → E} (hf : Integrable f haarAddCircle)
-    (hg : Integrable g haarAddCircle) :
-    fourierCoeff (f + g) = fourierCoeff f + fourierCoeff g := by
-  ext x
-  simpa [fourierCoeff, -fourier_apply] using integral_add (hf.fourier_smul _) (hg.fourier_smul _)
+theorem MeasureTheory.Integrable.fourierCoeffExists [CompleteSpace E] {f : AddCircle T → E}
+    (hf : Integrable f haarAddCircle) (n : ℤ) : FourierCoeffExists f n :=
+  (hf.fourier_smul (-n)).bochnerIntegralExists
 
-theorem fourierCoeff.sum {ι : Type*} (s : Finset ι) (f : ι → AddCircle T → E)
-    (hf : ∀ i ∈ s, Integrable (f i) haarAddCircle) :
-    fourierCoeff (∑ i ∈ s, f i) = ∑ i ∈ s, fourierCoeff (f i) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => ext; simp [fourierCoeff]
-  | insert a s ha iha =>
-      obtain ⟨hf₁, hf₂⟩ := by simpa using hf
-      rw [s.sum_insert ha, s.sum_insert ha,
-        fourierCoeff.add hf₁ (integrable_finsetSum' s hf₂), iha hf₂]
+theorem fourierCoeffExists_continuous [CompleteSpace E] (u : C(AddCircle T, E)) (n : ℤ) :
+    FourierCoeffExists u n :=
+  Integrable.fourierCoeffExists (u.continuous.integrable_of_hasCompactSupport
+    (HasCompactSupport.of_compactSpace _)) n
 
+theorem fourierCoeffExists_L2 [CompleteSpace E] (u : Lp E 2 <| @haarAddCircle T hT) (n : ℤ) :
+    FourierCoeffExists u n :=
+  Integrable.fourierCoeffExists ((Lp.memLp u).integrable (by norm_num)) n
 
-theorem fourierCoeff.const_smul (f : AddCircle T → E) (c : ℂ) (n : ℤ) :
-    fourierCoeff (c • f :) n = c • fourierCoeff f n := by
-  simp_rw [fourierCoeff, Pi.smul_apply, ← smul_assoc, smul_eq_mul, mul_comm, ← smul_eq_mul,
-    smul_assoc, integral_smul]
+/-- Prove existence of a Fourier coefficient from a witness or standard integrability criteria. -/
+syntax (name := fourierCoeffExistsTac) "fourier_coeff_exists" : tactic
 
-theorem fourierCoeff.const_mul (f : AddCircle T → ℂ) (c : ℂ) (n : ℤ) :
-    fourierCoeff (fun x => c * f x) n = c * fourierCoeff f n :=
-  fourierCoeff.const_smul f c n
+macro_rules
+  | `(tactic| fourier_coeff_exists) => `(tactic| first
+    | assumption
+    | exact Integrable.fourierCoeffExists (by assumption) _
+    | exact fourierCoeffExists_continuous _ _
+    | exact fourierCoeffExists_L2 _ _
+    | fail "expected FourierCoeffExists for the requested coefficient")
 
-lemma fourierCoeff_congr_ae {f g : AddCircle T → E}
-    (h : f =ᵐ[haarAddCircle] g) : fourierCoeff f = fourierCoeff g :=
-  funext fun _ ↦ integral_congr_ae <| .smul (.refl _ _) h
+/-- The `n`-th Fourier coefficient against the Haar probability measure. -/
+def fourierCoeff (f : AddCircle T → E) (n : ℤ)
+    (h : FourierCoeffExists f n := by fourier_coeff_exists) : E :=
+  integral haarAddCircle _ h
 
-/-- For a function on `ℝ`, the Fourier coefficients of `f` on `[a, b]` are defined as the
-Fourier coefficients of the unique periodic function agreeing with `f` on `Ioc a b`. -/
-def fourierCoeffOn {a b : ℝ} (hab : a < b) (f : ℝ → E) (n : ℤ) : E :=
-  haveI := Fact.mk (by linarith : 0 < b - a)
-  fourierCoeff (AddCircle.liftIoc (b - a) a f) n
+theorem hasFourierCoeff_fourierCoeff {f : AddCircle T → E} {n : ℤ}
+    (h : FourierCoeffExists f n) : HasFourierCoeff f n (fourierCoeff f n h) :=
+  hasBochnerIntegral_integral h
 
-theorem fourierCoeffOn_eq_integral {a b : ℝ} (f : ℝ → E) (n : ℤ) (hab : a < b) :
+theorem HasFourierCoeff.intervalIntegral {f : AddCircle T → E} {n : ℤ} {v : E}
+    (h : HasFourierCoeff f n v) (a : ℝ) :
+    HasIntervalIntegral (fun x : ℝ ↦ fourier (T := T) (-n) x • f x) (T • v)
+      volume a (a + T) :=
+  AddCircle.hasIntervalIntegral_preimage T a (AddCircle.hasBochnerIntegral_volume h)
+
+theorem fourierCoeff_eq_intervalIntegral (f : AddCircle T → E) (n : ℤ) (a : ℝ)
+    (h : FourierCoeffExists f n := by fourier_coeff_exists) :
+    fourierCoeff f n h = (1 / T) • intervalIntegral
+      (fun x : ℝ ↦ fourier (T := T) (-n) x • f x) a (a + T) volume
+      (HasFourierCoeff.intervalIntegral h.choose_spec a).intervalIntegralExists := by
+  rw [(HasFourierCoeff.intervalIntegral (hasFourierCoeff_fourierCoeff h) a).intervalIntegral_eq,
+    ← smul_assoc, smul_eq_mul, one_div_mul_cancel, one_smul]
+
+theorem HasFourierCoeff.add {f g : AddCircle T → E} {n : ℤ} {u v : E}
+    (hf : HasFourierCoeff f n u) (hg : HasFourierCoeff g n v) :
+    HasFourierCoeff (f + g) n (u + v) :=
+  (HasBochnerIntegral.add hf hg).congr (ae_of_all _ fun t ↦ by simp only [Pi.add_apply, smul_add])
+
+theorem fourierCoeff.add {f g : AddCircle T → E} {n : ℤ}
+    (hf : FourierCoeffExists f n) (hg : FourierCoeffExists g n) :
+    fourierCoeff (f + g) n
+      (HasFourierCoeff.add hf.choose_spec hg.choose_spec).bochnerIntegralExists =
+      fourierCoeff f n hf + fourierCoeff g n hg :=
+  (HasFourierCoeff.add (hasFourierCoeff_fourierCoeff hf)
+    (hasFourierCoeff_fourierCoeff hg)).integral_eq
+
+theorem HasFourierCoeff.sum {ι : Type*} {s : Finset ι} {f : ι → AddCircle T → E} {n : ℤ}
+    {v : ι → E} (h : ∀ i ∈ s, HasFourierCoeff (f i) n (v i)) :
+    HasFourierCoeff (∑ i ∈ s, f i) n (∑ i ∈ s, v i) := by
+  refine (HasBochnerIntegral.sum (u := fun i t ↦ fourier (-n) t • f i t) h).congr ?_
+  filter_upwards with t
+  simp only [Finset.sum_apply, Finset.smul_sum]
+
+theorem fourierCoeff.sum {ι : Type*} (s : Finset ι) (f : ι → AddCircle T → E) (n : ℤ)
+    (hf : ∀ i, FourierCoeffExists (f i) n) :
+    fourierCoeff (∑ i ∈ s, f i) n
+      (HasFourierCoeff.sum (s := s) (f := f) (fun i _ ↦ (hf i).choose_spec)).bochnerIntegralExists =
+      ∑ i ∈ s, fourierCoeff (f i) n (hf i) :=
+  (HasFourierCoeff.sum (s := s) (f := f)
+    (fun i _ ↦ hasFourierCoeff_fourierCoeff (hf i))).integral_eq
+
+theorem HasFourierCoeff.const_smul {f : AddCircle T → E} {n : ℤ} {v : E}
+    (h : HasFourierCoeff f n v) (c : ℂ) : HasFourierCoeff (c • f) n (c • v) :=
+  (h.smul_of_comm c).congr (ae_of_all _ fun t ↦ smul_comm c (fourier (-n) t) _)
+
+theorem fourierCoeff.const_smul (f : AddCircle T → E) (c : ℂ) (n : ℤ)
+    (h : FourierCoeffExists f n := by fourier_coeff_exists) :
+    fourierCoeff (c • f) n (HasFourierCoeff.const_smul h.choose_spec c).bochnerIntegralExists =
+      c • fourierCoeff f n h :=
+  (HasFourierCoeff.const_smul (hasFourierCoeff_fourierCoeff h) c).integral_eq
+
+theorem fourierCoeff.const_mul (f : AddCircle T → ℂ) (c : ℂ) (n : ℤ)
+    (h : FourierCoeffExists f n := by fourier_coeff_exists) :
+    fourierCoeff (fun x ↦ c * f x) n
+      (HasFourierCoeff.const_smul h.choose_spec c).bochnerIntegralExists = c * fourierCoeff f n h :=
+  fourierCoeff.const_smul f c n h
+
+lemma fourierCoeff_congr_ae {f g : AddCircle T → E} {n : ℤ}
+    (h : f =ᵐ[haarAddCircle] g) (hf : FourierCoeffExists f n) (hg : FourierCoeffExists g n) :
+    fourierCoeff f n hf = fourierCoeff g n hg :=
+  integral_congr_ae (Filter.EventuallyEq.smul (.refl _ _) h) hf
+
+/-- Weighted integrand for the Fourier coefficient on a fundamental interval. -/
+def fourierOnIntegrand {a b : ℝ} (hab : a < b) (f : ℝ → E) (n : ℤ) (x : ℝ) : E :=
+  haveI : Fact (0 < b - a) := ⟨sub_pos.mpr hab⟩
+  fourier (-n) (x : AddCircle (b - a)) • f x
+
+/-- Exact existence condition for a Fourier coefficient on `(a,b]`. -/
+abbrev FourierCoeffOnExists {a b : ℝ} (hab : a < b) (f : ℝ → E) (n : ℤ) : Prop :=
+  IntervalIntegralExists (fourierOnIntegrand hab f n) volume a b
+
+theorem IntervalIntegrable.fourierCoeffOnExists [CompleteSpace E] {a b : ℝ} {f : ℝ → E}
+    (h : IntervalIntegrable f volume a b) (hab : a < b) (n : ℤ) : FourierCoeffOnExists hab f n := by
+  have : Fact (0 < b - a) := ⟨sub_pos.mpr hab⟩
+  exact (h.continuousOn_smul
+    (((fourier (-n) : C(AddCircle (b - a), ℂ)).continuous.comp
+      (AddCircle.continuous_mk' _)).continuousOn)).intervalIntegralExists
+
+/-- The `n`-th Fourier coefficient on the interval `(a,b]`, normalized by the period. -/
+def fourierCoeffOn {a b : ℝ} (hab : a < b) (f : ℝ → E) (n : ℤ)
+    (h : FourierCoeffOnExists hab f n) : E :=
+  haveI : Fact (0 < b - a) := ⟨sub_pos.mpr hab⟩
+  (1 / (b - a)) • intervalIntegral (fourierOnIntegrand hab f n) a b volume h
+
+theorem fourierCoeffOn_eq_integral {a b : ℝ} (f : ℝ → E) (n : ℤ) (hab : a < b)
+    (h : FourierCoeffOnExists hab f n) :
     haveI : Fact (0 < b - a) := ⟨sub_pos.mpr hab⟩
-    fourierCoeffOn hab f n =
-      (1 / (b - a)) • ∫ x in a..b, fourier (-n) (x : AddCircle (b - a)) • f x := by
-  have := Fact.mk (by linarith : 0 < b - a)
-  rw [fourierCoeffOn, fourierCoeff_eq_intervalIntegral _ _ a, add_sub, add_sub_cancel_left]
-  congr 1
-  simp_rw [intervalIntegral.integral_of_le hab.le]
-  refine setIntegral_congr_fun measurableSet_Ioc fun x hx => ?_
-  rw [liftIoc_coe_apply]
-  rwa [add_sub, add_sub_cancel_left]
+    fourierCoeffOn hab f n h = (1 / (b - a)) • intervalIntegral
+      (fun x ↦ fourier (-n) (x : AddCircle (b - a)) • f x) a b volume h := rfl
 
-theorem fourierCoeffOn.const_smul {a b : ℝ} (f : ℝ → E) (c : ℂ) (n : ℤ) (hab : a < b) :
-    fourierCoeffOn hab (c • f) n = c • fourierCoeffOn hab f n := by
-  have := Fact.mk (by linarith : 0 < b - a)
-  apply fourierCoeff.const_smul
+theorem fourierCoeffOn.const_smul {a b : ℝ} (f : ℝ → E) (c : ℂ) (n : ℤ) (hab : a < b)
+    (h : FourierCoeffOnExists hab f n) (hc : FourierCoeffOnExists hab (c • f) n) :
+    fourierCoeffOn hab (c • f) n hc = c • fourierCoeffOn hab f n h := by
+  have h' : HasIntervalIntegral (fourierOnIntegrand hab (c • f) n)
+      (c • intervalIntegral _ _ _ _ h) volume a b :=
+    ((hasIntervalIntegral_intervalIntegral h).smul c).congr_ae
+      (ae_of_all _ fun t ↦ smul_comm c _ _)
+  rw [fourierCoeffOn, fourierCoeffOn, h'.intervalIntegral_eq, smul_comm]
 
-theorem fourierCoeffOn.const_mul {a b : ℝ} (f : ℝ → ℂ) (c : ℂ) (n : ℤ) (hab : a < b) :
-    fourierCoeffOn hab (fun x => c * f x) n = c * fourierCoeffOn hab f n :=
-  fourierCoeffOn.const_smul _ _ _ _
+theorem fourierCoeffOn.const_mul {a b : ℝ} (f : ℝ → ℂ) (c : ℂ) (n : ℤ) (hab : a < b)
+    (h : FourierCoeffOnExists hab f n) (hc : FourierCoeffOnExists hab (fun x ↦ c * f x) n) :
+    fourierCoeffOn hab (fun x ↦ c * f x) n hc = c * fourierCoeffOn hab f n h :=
+  fourierCoeffOn.const_smul _ _ _ _ h hc
 
 lemma fourierCoeffOn_congr_ae {a b : ℝ} (hab : a < b) {f g : ℝ → E}
-    (h : f =ᵐ[volume.restrict (Ioc a b)] g) :
-    fourierCoeffOn hab f = fourierCoeffOn hab g := by
-  ext n
-  rw [fourierCoeffOn_eq_integral, fourierCoeffOn_eq_integral]
-  congr! 1
-  apply intervalIntegral.integral_congr_ae_restrict
-  simp only [uIoc_of_le hab.le]
-  filter_upwards [h] with x hx
-  rw [hx]
+    (h : f =ᵐ[volume.restrict (Ioc a b)] g) {n : ℤ} (hf : FourierCoeffOnExists hab f n)
+    (hg : FourierCoeffOnExists hab g n) :
+    fourierCoeffOn hab f n hf = fourierCoeffOn hab g n hg := by
+  have he : fourierOnIntegrand hab f n =ᵐ[volume.restrict (uIoc a b)]
+      fourierOnIntegrand hab g n := by
+    rw [uIoc_of_le hab.le]
+    filter_upwards [h] with x hx
+    simp only [fourierOnIntegrand, hx]
+  rw [fourierCoeffOn, fourierCoeffOn,
+    ((hasIntervalIntegral_intervalIntegral hf).congr_ae he).intervalIntegral_eq]
 
-theorem fourierCoeff_liftIoc_eq {a : ℝ} (f : ℝ → ℂ) (n : ℤ) :
-    fourierCoeff (AddCircle.liftIoc T a f) n =
-    fourierCoeffOn (lt_add_of_pos_right a hT.out) f n := by
-  rw [fourierCoeffOn_eq_integral, fourierCoeff_eq_intervalIntegral _ _ a]
-  simp only [add_sub_cancel_left]
-  congr 1
-  refine intervalIntegral.integral_congr_ae (ae_of_all _ fun x hx => ?_)
-  rw [liftIoc_coe_apply (by simpa only [uIoc_of_le (lt_add_of_pos_right a hT.out).le] using hx)]
-  simp only [fourier_coe_apply, add_sub_cancel_left]
+private theorem fourierCoeff_lift_eq {a : ℝ} (f : ℝ → E) (g : AddCircle T → E) (n : ℤ)
+    (hfg : ∀ x ∈ Ioo a (a + T), g x = f x)
+    (h : FourierCoeffExists g n)
+    (hf : FourierCoeffOnExists (lt_add_of_pos_right a hT.out) f n) :
+    fourierCoeff g n h = fourierCoeffOn (lt_add_of_pos_right a hT.out) f n hf := by
+  let hab := lt_add_of_pos_right a hT.out
+  have hi := HasFourierCoeff.intervalIntegral (hasFourierCoeff_fourierCoeff h) a
+  have hi' : HasIntervalIntegral (fourierOnIntegrand hab f n) (T • fourierCoeff g n h)
+      volume a (a + T) := by
+    refine hi.congr_ae ?_
+    rw [uIoc_of_le hab.le, ← restrict_Ioo_eq_restrict_Ioc]
+    refine ae_restrict_of_forall_mem measurableSet_Ioo fun x hx ↦ ?_
+    simp only [fourierOnIntegrand, hfg x hx, fourier_coe_apply, add_sub_cancel_left]
+  rw [fourierCoeffOn, hi'.intervalIntegral_eq, ← smul_assoc, smul_eq_mul]
+  have : Fact (0 < a + T - a) := ⟨sub_pos.mpr hab⟩
+  have hc : (1 / (a + T - a)) * T = (1 : ℝ) := by
+    conv_lhs => rhs; rw [show T = a + T - a by abel]
+    rw [one_div_mul_cancel]
+  rw [hc, one_smul]
 
-theorem fourierCoeff_liftIco_eq {a : ℝ} (f : ℝ → ℂ) (n : ℤ) :
-    fourierCoeff (AddCircle.liftIco T a f) n =
-    fourierCoeffOn (lt_add_of_pos_right a hT.out) f n := by
-  rw [fourierCoeffOn_eq_integral, fourierCoeff_eq_intervalIntegral _ _ a]
-  simp only [add_sub_cancel_left]
-  congr 1
-  refine intervalIntegral.integral_congr_Ioo_of_le (le_add_of_nonneg_right hT.out.le) fun x hx => ?_
-  rw [liftIco_coe_apply (Ioo_subset_Ico_self hx)]
-  simp only [fourier_coe_apply, add_sub_cancel_left]
+theorem fourierCoeff_liftIoc_eq {a : ℝ} (f : ℝ → E) (n : ℤ)
+    (h : FourierCoeffExists (AddCircle.liftIoc T a f) n)
+    (hf : FourierCoeffOnExists (lt_add_of_pos_right a hT.out) f n) :
+    fourierCoeff (AddCircle.liftIoc T a f) n h =
+    fourierCoeffOn (lt_add_of_pos_right a hT.out) f n hf :=
+  fourierCoeff_lift_eq f _ n (fun _ hx ↦ liftIoc_coe_apply (Ioo_subset_Ioc_self hx)) h hf
+
+theorem fourierCoeff_liftIco_eq {a : ℝ} (f : ℝ → E) (n : ℤ)
+    (h : FourierCoeffExists (AddCircle.liftIco T a f) n)
+    (hf : FourierCoeffOnExists (lt_add_of_pos_right a hT.out) f n) :
+    fourierCoeff (AddCircle.liftIco T a f) n h =
+    fourierCoeffOn (lt_add_of_pos_right a hT.out) f n hf :=
+  fourierCoeff_lift_eq f _ n (fun _ hx ↦ liftIco_coe_apply (Ioo_subset_Ico_self hx)) h hf
 
 end fourierCoeff
 
@@ -442,64 +554,105 @@ theorem coe_fourierBasis : ⇑(@fourierBasis T hT) = @fourierLp T hT 2 _ :=
 `i`-th coefficient is `fourierCoeff f i`, i.e., the integral over `AddCircle T` of
 `fun t => fourier (-i) t * f t` with respect to the Haar measure of total mass 1. -/
 theorem fourierBasis_repr (f : Lp ℂ 2 <| @haarAddCircle T hT) (i : ℤ) :
-    fourierBasis.repr f i = fourierCoeff f i := by
-  trans ∫ t : AddCircle T, conj ((@fourierLp T hT 2 _ i : AddCircle T → ℂ) t) * f t ∂haarAddCircle
-  · rw [fourierBasis.repr_apply_apply f i, MeasureTheory.L2.inner_def, coe_fourierBasis]
-    simp only [RCLike.inner_apply']
-  · apply integral_congr_ae
-    filter_upwards [coeFn_fourierLp 2 i] with _ ht
-    rw [ht, ← fourier_neg, smul_eq_mul]
+    fourierBasis.repr f i = fourierCoeff f i (fourierCoeffExists_L2 f i) := by
+  rw [fourierBasis.repr_apply_apply f i, coe_fourierBasis]
+  symm
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  refine (L2.hasBochnerIntegral_inner (𝕜 := ℂ) (fourierLp 2 i) f).congr ?_
+  filter_upwards [coeFn_fourierLp 2 i] with x hx
+  simp only [RCLike.inner_apply', hx, ← fourier_neg, smul_eq_mul]
 
-/-- The Fourier series of an `L2` function `f` sums to `f`, in the `L²` space of `AddCircle T`. -/
+/-- The Fourier series of an `L²` function converges to it in `L²`. -/
 theorem hasSum_fourier_series_L2 (f : Lp ℂ 2 <| @haarAddCircle T hT) :
-    HasSum (fun i => fourierCoeff f i • fourierLp 2 i) f := by
-  simp_rw [← fourierBasis_repr]; rw [← coe_fourierBasis]
+    HasSum (fun i ↦ fourierCoeff f i (fourierCoeffExists_L2 f i) • fourierLp 2 i) f := by
+  simp_rw [← fourierBasis_repr]
+  rw [← coe_fourierBasis]
   exact HilbertBasis.hasSum_repr fourierBasis f
 
-/-- **Parseval's identity**: for an `L²` function `f` on `AddCircle T`, the sum of the squared
-norms of the Fourier coefficients equals the `L²` norm of `f`. -/
+theorem hasBochnerIntegral_sq_fourier (f : Lp ℂ 2 <| @haarAddCircle T hT) :
+    HasBochnerIntegral (fun t ↦ ‖f t‖ ^ 2) (‖f‖ ^ 2) haarAddCircle := by
+  have h := (L2.hasBochnerIntegral_inner (𝕜 := ℂ) f f).continuousLinearMap (@RCLike.reCLM ℂ _)
+  change HasBochnerIntegral (fun t ↦ RCLike.re (inner ℂ (f t) (f t)))
+    (RCLike.re (inner ℂ f f)) haarAddCircle at h
+  simpa only [← norm_sq_eq_re_inner] using h
+
+/-- Parseval's identity on the additive circle. -/
 theorem hasSum_sq_fourierCoeff (f : Lp ℂ 2 <| @haarAddCircle T hT) :
-    HasSum (fun i => ‖fourierCoeff f i‖ ^ 2) (∫ t : AddCircle T, ‖f t‖ ^ 2 ∂haarAddCircle) := by
+    HasSum (fun i ↦ ‖fourierCoeff f i (fourierCoeffExists_L2 f i)‖ ^ 2)
+      (integral haarAddCircle (fun t ↦ ‖f t‖ ^ 2) (hasBochnerIntegral_sq_fourier f
+        |>.bochnerIntegralExists)) := by
   simp_rw [← fourierBasis_repr]
-  have H₁ : HasSum (fun i => ‖fourierBasis.repr f i‖ ^ 2) (‖fourierBasis.repr f‖ ^ 2) := by
-    apply_mod_cast lp.hasSum_norm ?_ (fourierBasis.repr f)
-    simp
-  have H₂ : ‖fourierBasis.repr f‖ ^ 2 = ‖f‖ ^ 2 := by simp
-  have H₃ := congr_arg RCLike.re (@L2.inner_def (AddCircle T) ℂ ℂ _ _ _ _ _ f f)
-  rw [← integral_re] at H₃
-  · simp only [← norm_sq_eq_re_inner] at H₃
-    rwa [H₂, H₃] at H₁
-  · exact L2.integrable_inner f f
+  rw [(hasBochnerIntegral_sq_fourier f).integral_eq, ← fourierBasis.repr.norm_map f]
+  apply_mod_cast lp.hasSum_norm ?_ (fourierBasis.repr f)
+  simp
 
 theorem tsum_sq_fourierCoeff (f : Lp ℂ 2 <| @haarAddCircle T hT) :
-    tsum (fun i : ℤ ↦ ‖fourierCoeff f i‖ ^ 2) _ (hasSum_sq_fourierCoeff f).hasUniqueSum =
-      ∫ t : AddCircle T, ‖f t‖ ^ 2 ∂haarAddCircle :=
+    tsum (fun i : ℤ ↦ ‖fourierCoeff f i (fourierCoeffExists_L2 f i)‖ ^ 2) _
+      (hasSum_sq_fourierCoeff f).hasUniqueSum = integral haarAddCircle (fun t ↦ ‖f t‖ ^ 2)
+        (hasBochnerIntegral_sq_fourier f).bochnerIntegralExists :=
   (hasSum_sq_fourierCoeff _).tsum_eq
 
-/-- **Parseval's identity**: for a function `f` which is square integrable on `(a,b]`,
-the sum of the squared norms of the Fourier coefficients equals the `L²` norm of `f`. -/
-theorem hasSum_sq_fourierCoeffOn
-    {a b : ℝ} {f : ℝ → ℂ} (hab : a < b) (hL2 : MemLp f 2 (volume.restrict (Ioc a b))) :
-    HasSum (fun i => ‖fourierCoeffOn hab f i‖ ^ 2) ((b - a)⁻¹ • ∫ x in a..b, ‖f x‖ ^ 2) := by
-  have := Fact.mk (by linarith : 0 < b - a)
-  rw [← add_sub_cancel a b] at hL2
-  have h := hL2.memLp_liftIoc.haarAddCircle
-  convert hasSum_sq_fourierCoeff h.toLp
-  · simp [fourierCoeff_congr_ae h.coeFn_toLp, fourierCoeff_liftIoc_eq]
-  · have heq : (∫ x in a..b, ‖f x‖ ^ 2) = (∫ x in a..a + (b - a), ‖f x‖ ^ 2) := by
-      rw [add_sub_cancel a b]
-    rw [heq]
-    rw [← AddCircle.integral_liftIoc_eq_intervalIntegral, ← Function.comp_def (f := (‖·‖ ^ 2))]
-    simp only [liftIoc_comp_apply, ← AddCircle.integral_haarAddCircle]
-    apply integral_congr_ae
-    filter_upwards [h.coeFn_toLp] with x hx
-    simp [hx]
+theorem MeasureTheory.MemLp.fourierCoeffOnExists {a b : ℝ} {f : ℝ → ℂ}
+    (h : MemLp f 2 (volume.restrict (Ioc a b))) (hab : a < b) (n : ℤ) :
+    FourierCoeffOnExists hab f n :=
+  ((intervalIntegrable_iff_integrableOn_Ioc_of_le hab.le).mpr
+    (h.integrable (by norm_num))).fourierCoeffOnExists hab n
 
-theorem tsum_sq_fourierCoeffOn
-    {a b : ℝ} {f : ℝ → ℂ} (hab : a < b) (hL2 : MemLp f 2 (volume.restrict (Ioc a b))) :
-    tsum (fun i : ℤ ↦ ‖fourierCoeffOn hab f i‖ ^ 2) _
-      (hasSum_sq_fourierCoeffOn hab hL2).hasUniqueSum = (b - a)⁻¹ • ∫ x in a..b, ‖f x‖ ^ 2 :=
-  (hasSum_sq_fourierCoeffOn _ hL2).tsum_eq
+theorem MeasureTheory.MemLp.sq_norm_intervalIntegralExists {a b : ℝ} {f : ℝ → ℂ}
+    (h : MemLp f 2 (volume.restrict (Ioc a b))) (hab : a < b) :
+    IntervalIntegralExists (fun t ↦ ‖f t‖ ^ 2) volume a b :=
+  ((intervalIntegrable_iff_integrableOn_Ioc_of_le hab.le).mpr
+    h.norm.integrable_sq).intervalIntegralExists
+
+/-- Parseval's identity for a square integrable function on the interval. -/
+theorem hasSum_sq_fourierCoeffOn {a b : ℝ} {f : ℝ → ℂ}
+    (hab : a < b) (hL2 : MemLp f 2 (volume.restrict (Ioc a b))) :
+    HasSum (fun i ↦ ‖fourierCoeffOn hab f i (hL2.fourierCoeffOnExists hab i)‖ ^ 2)
+      ((b - a)⁻¹ • intervalIntegral (fun t ↦ ‖f t‖ ^ 2) a b volume
+        (hL2.sq_norm_intervalIntegralExists hab)) := by
+  have ht : Fact (0 < b - a) := ⟨sub_pos.mpr hab⟩
+  have h' : MemLp f 2 (volume.restrict (Ioc a (a + (b - a)))) := by
+    rwa [add_sub_cancel a b]
+  have h := h'.memLp_liftIoc.haarAddCircle
+  let u := h.toLp
+  have hu := (hasBochnerIntegral_sq_fourier u).congr (g := fun t ↦ ‖liftIoc (b - a) a f t‖ ^ 2)
+    (h.coeFn_toLp.fun_comp (fun z ↦ ‖z‖ ^ 2))
+  have he := AddCircle.hasIntervalIntegral_preimage (b - a) a
+    (AddCircle.hasBochnerIntegral_volume hu)
+  rw [add_sub_cancel a b] at he
+  have hi : HasIntervalIntegral (fun t ↦ ‖f t‖ ^ 2) ((b - a) • ‖u‖ ^ 2) volume a b := by
+    refine he.congr_ae ?_
+    rw [uIoc_of_le hab.le]
+    refine ae_restrict_of_forall_mem measurableSet_Ioc fun x hx ↦ ?_
+    have hx' : x ∈ Ioc a (a + (b - a)) := by rwa [add_sub_cancel a b]
+    simp only [liftIoc_coe_apply hx']
+  rw [hi.intervalIntegral_eq, inv_smul_smul₀ (ha := ht.out.ne'.isUnit)]
+  have hsum := hasSum_sq_fourierCoeff u
+  rw [(hasBochnerIntegral_sq_fourier u).integral_eq] at hsum
+  refine hsum.congr_fun fun i ↦ congrArg (fun z : ℂ ↦ ‖z‖ ^ 2) ?_
+  have hc := (hasFourierCoeff_fourierCoeff (fourierCoeffExists_L2 u i)).congr
+    (g := fun t ↦ fourier (-i) t • liftIoc (b - a) a f t) (by
+      filter_upwards [h.coeFn_toLp] with t ht
+      simp only [u, ht])
+  have hp := HasFourierCoeff.intervalIntegral hc a
+  rw [add_sub_cancel a b] at hp
+  have hp' : HasIntervalIntegral (fourierOnIntegrand hab f i)
+      ((b - a) • fourierCoeff u i (fourierCoeffExists_L2 u i)) volume a b := by
+    refine hp.congr_ae ?_
+    rw [uIoc_of_le hab.le]
+    refine ae_restrict_of_forall_mem measurableSet_Ioc fun x hx ↦ ?_
+    have hx' : x ∈ Ioc a (a + (b - a)) := by rwa [add_sub_cancel a b]
+    simp only [fourierOnIntegrand, liftIoc_coe_apply hx']
+  rw [fourierCoeffOn, hp'.intervalIntegral_eq, ← smul_assoc, smul_eq_mul,
+    one_div_mul_cancel, one_smul]
+
+theorem tsum_sq_fourierCoeffOn {a b : ℝ} {f : ℝ → ℂ}
+    (hab : a < b) (hL2 : MemLp f 2 (volume.restrict (Ioc a b))) :
+    tsum (fun i ↦ ‖fourierCoeffOn hab f i (hL2.fourierCoeffOnExists hab i)‖ ^ 2) _
+      (hasSum_sq_fourierCoeffOn hab hL2).hasUniqueSum =
+        (b - a)⁻¹ • intervalIntegral (fun t ↦ ‖f t‖ ^ 2) a b volume
+          (hL2.sq_norm_intervalIntegralExists hab) :=
+  (hasSum_sq_fourierCoeffOn hab hL2).tsum_eq
 
 end FourierL2
 
@@ -508,15 +661,16 @@ section Convergence
 variable (f : C(AddCircle T, ℂ))
 
 theorem fourierCoeff_toLp (n : ℤ) :
-    fourierCoeff (toLp (E := ℂ) 2 haarAddCircle ℂ f) n = fourierCoeff f n :=
-  integral_congr_ae (Filter.EventuallyEq.mul (Filter.Eventually.of_forall (by tauto))
-    (ContinuousMap.coeFn_toAEEqFun haarAddCircle f))
+    fourierCoeff (toLp (E := ℂ) 2 haarAddCircle ℂ f) n
+      (fourierCoeffExists_L2 _ _) = fourierCoeff f n (fourierCoeffExists_continuous f n) :=
+  fourierCoeff_congr_ae (ContinuousMap.coeFn_toLp (p := 2) (𝕜 := ℂ) haarAddCircle f)
+    (fourierCoeffExists_L2 _ _) (fourierCoeffExists_continuous f n)
 
 variable {f}
 
 /-- If the sequence of Fourier coefficients of `f` is summable, then the Fourier series converges
 uniformly to `f`. -/
-theorem hasSum_fourier_series_of_summable (h : Summable (fourierCoeff f)) :
+theorem hasSum_fourier_series_of_summable (h : Summable (fun n ↦ fourierCoeff f n)) :
     HasSum (fun i => fourierCoeff f i • fourier i) f := by
   have sum_L2 := hasSum_fourier_series_L2 (toLp (E := ℂ) 2 haarAddCircle ℂ f)
   simp_rw [fourierCoeff_toLp] at sum_L2
@@ -526,7 +680,7 @@ theorem hasSum_fourier_series_of_summable (h : Summable (fourierCoeff f)) :
 
 /-- If the sequence of Fourier coefficients of `f` is summable, then the Fourier series of `f`
 converges everywhere pointwise to `f`. -/
-theorem has_pointwise_sum_fourier_series_of_summable (h : Summable (fourierCoeff f))
+theorem has_pointwise_sum_fourier_series_of_summable (h : Summable (fun n ↦ fourierCoeff f n))
     (x : AddCircle T) : HasSum (fun i => fourierCoeff f i • fourier i x) (f x) := by
   convert! (ContinuousMap.evalCLM ℂ x).hasSum (hasSum_fourier_series_of_summable h)
 
@@ -537,9 +691,10 @@ end ScopeHT
 section computations
 
 theorem fourierCoeff_fourier {T : ℝ} [hT : Fact (0 < T)] (n : ℤ) :
-    fourierCoeff (T := T) (fourier n) = Pi.single n 1 := by
+    (fun i ↦ fourierCoeff (T := T) (fourier n) i) = Pi.single n 1 := by
   ext m
-  rw [← fourierCoeff_congr_ae (coeFn_fourierLp 2 n), ← fourierBasis_repr,
+  rw [← fourierCoeff_congr_ae (n := m) (coeFn_fourierLp 2 n)
+    (fourierCoeffExists_L2 _ _) (fourierCoeffExists_continuous _ _), ← fourierBasis_repr,
     HilbertBasis.repr_apply_apply, coe_fourierBasis]
   obtain (rfl | hmn) := eq_or_ne m n
   · rw [inner_self_eq_norm_sq_to_K, (orthonormal_fourier (hT := hT)).1 m]; simp
@@ -584,32 +739,43 @@ theorem has_antideriv_at_fourier_neg (hT : Fact (0 < T)) {n : ℤ} (hn : n ≠ 0
   apply ((hasDerivAt_fourier_neg T n x).const_mul _).congr_deriv
   field_simp [hn, hT.out.ne', Real.pi_pos.ne']
 
-/-- Express Fourier coefficients of `f` on an interval in terms of those of its derivative. -/
 theorem fourierCoeffOn_of_hasDeriv_right {a b : ℝ} (hab : a < b) {f f' : ℝ → ℂ}
     {n : ℤ} (hn : n ≠ 0)
     (hf : ContinuousOn f [[a, b]])
     (hff' : ∀ x, x ∈ Ioo (min a b) (max a b) → HasDerivWithinAt f (f' x) (Ioi x) x)
     (hf' : IntervalIntegrable f' volume a b) :
     haveI : Fact (0 < b - a) := ⟨sub_pos.mpr hab⟩
-    fourierCoeffOn hab f n = 1 / (-2 * π * I * n) *
-      (fourier (-n) (a : AddCircle (b - a)) * (f b - f a) - (b - a) * fourierCoeffOn hab f' n) := by
+    fourierCoeffOn hab f n (hf.intervalIntegrable.fourierCoeffOnExists hab n) =
+      1 / (-2 * π * I * n) * (fourier (-n) (a : AddCircle (b - a)) * (f b - f a) -
+        (b - a) * fourierCoeffOn hab f' n (hf'.fourierCoeffOnExists hab n)) := by
+  have hT : Fact (0 < b - a) := ⟨sub_pos.mpr hab⟩
+  let P : ℝ → ℂ := fun x ↦ fourier (-n) (x : AddCircle (b - a))
+  let A : ℂ := (↑(b - a) : ℂ) / (-2 * π * I * n)
+  let w := intervalIntegral (fourierOnIntegrand hab f' n) a b volume
+    (hf'.fourierCoeffOnExists hab n)
+  have hi : HasIntervalIntegral (fun x ↦ f' x * (A * P x)) (A * w) volume a b := by
+    refine ((hasIntervalIntegral_intervalIntegral (hf'.fourierCoeffOnExists hab n)).smul A
+      ).congr_ae (ae_of_all _ fun x ↦ ?_)
+    change A * (P x * f' x) = f' x * (A * P x)
+    ring
+  have hP : Continuous P := (map_continuous (fourier _)).comp (AddCircle.continuous_mk' _)
+  have h := hasIntervalIntegral_mul_deriv_eq_deriv_mul_of_hasDeriv_right
+    (u := f) (v := fun x ↦ A * P x) (v' := P) hf (continuous_const.mul hP).continuousOn
+    hff' (fun x _ ↦ (has_antideriv_at_fourier_neg hT hn x).hasDerivWithinAt)
+    hf' (hP.intervalIntegrable _ _) hi
+  have h' : HasIntervalIntegral (fourierOnIntegrand hab f n)
+      (f b * (A * P b) - f a * (A * P a) - A * w) volume a b :=
+    h.congr_ae (ae_of_all _ fun x ↦ mul_comm (f x) (P x))
+  have hperiod : P b = P a := by
+    have hs : (b : AddCircle (b - a)) = (a : AddCircle (b - a)) := by
+      simpa using coe_add_period (b - a) a
+    exact congrArg (fourier (-n)) hs
+  rw [fourierCoeffOn, fourierCoeffOn, h'.intervalIntegral_eq, hperiod]
+  change (1 / (b - a)) • (f b * (A * P a) - f a * (A * P a) - A * w) =
+    1 / (-2 * π * I * n) * (P a * (f b - f a) - (b - a) * ((1 / (b - a)) • w))
   rw [← ofReal_sub]
-  have hT : Fact (0 < b - a) := ⟨by linarith⟩
-  simp_rw [fourierCoeffOn_eq_integral, smul_eq_mul, real_smul, ofReal_div, ofReal_one]
-  conv => pattern (occs := 1 2 3) fourier _ _ * _ <;> (rw [mul_comm])
-  rw [integral_mul_deriv_eq_deriv_mul_of_hasDeriv_right hf
-    (fun x _ ↦ has_antideriv_at_fourier_neg hT hn x |>.continuousAt |>.continuousWithinAt) hff'
-    (fun x _ ↦ has_antideriv_at_fourier_neg hT hn x |>.hasDerivWithinAt) hf'
-    (((map_continuous (fourier (-n))).comp (AddCircle.continuous_mk' _)).intervalIntegrable _ _)]
-  have hmul (u v w : ℂ) {hv : IsUnit v} :
-      u * (Checked.div (↑(b - a) : ℂ) v hv * w) =
-        Checked.div (↑(b - a) : ℂ) v hv * (u * w) := by ring
-  conv in intervalIntegral _ _ _ _ => congr; ext; rw [hmul]
-  rw [(by ring : ((b - a : ℝ) : ℂ) / (-2 * π * I * n) = ((b - a : ℝ) : ℂ) * (1 / (-2 * π * I * n)))]
-  have s2 : (b : AddCircle (b - a)) = (a : AddCircle (b - a)) := by
-    simpa using coe_add_period (b - a) a
-  rw [s2, intervalIntegral.integral_const_mul, ← sub_mul, mul_sub, mul_sub]
-  congr 1 <;> field_simp [ofReal_ne_zero.mpr hT.out.ne', hn, Real.pi_pos.ne']
+  simp only [real_smul, ofReal_div, ofReal_one, A]
+  field_simp [ofReal_ne_zero.mpr hT.out.ne', hn, Real.pi_pos.ne']
 
 /-- Express Fourier coefficients of `f` on an interval in terms of those of its derivative. -/
 theorem fourierCoeffOn_of_hasDerivAt_Ioo {a b : ℝ} (hab : a < b) {f f' : ℝ → ℂ}
@@ -618,16 +784,22 @@ theorem fourierCoeffOn_of_hasDerivAt_Ioo {a b : ℝ} (hab : a < b) {f f' : ℝ �
     (hff' : ∀ x, x ∈ Ioo (min a b) (max a b) → HasDerivAt f (f' x) x)
     (hf' : IntervalIntegrable f' volume a b) :
     haveI : Fact (0 < b - a) := ⟨sub_pos.mpr hab⟩
-    fourierCoeffOn hab f n = 1 / (-2 * π * I * n) *
-      (fourier (-n) (a : AddCircle (b - a)) * (f b - f a) - (b - a) * fourierCoeffOn hab f' n) :=
+    fourierCoeffOn hab f n (hf.intervalIntegrable.fourierCoeffOnExists hab n) =
+      1 / (-2 * π * I * n) *
+      (fourier (-n) (a : AddCircle (b - a)) * (f b - f a) -
+        (b - a) * fourierCoeffOn hab f' n (hf'.fourierCoeffOnExists hab n)) :=
   fourierCoeffOn_of_hasDeriv_right hab hn hf (fun x hx ↦ hff' x hx |>.hasDerivWithinAt) hf'
 
 /-- Express Fourier coefficients of `f` on an interval in terms of those of its derivative. -/
 theorem fourierCoeffOn_of_hasDerivAt {a b : ℝ} (hab : a < b) {f f' : ℝ → ℂ} {n : ℤ} (hn : n ≠ 0)
     (hf : ∀ x, x ∈ [[a, b]] → HasDerivAt f (f' x) x) (hf' : IntervalIntegrable f' volume a b) :
     haveI : Fact (0 < b - a) := ⟨sub_pos.mpr hab⟩
-    fourierCoeffOn hab f n = 1 / (-2 * π * I * n) *
-      (fourier (-n) (a : AddCircle (b - a)) * (f b - f a) - (b - a) * fourierCoeffOn hab f' n) :=
+    fourierCoeffOn hab f n
+        ((show ContinuousOn f [[a, b]] from fun x hx ↦ (hf x hx).continuousAt.continuousWithinAt
+          ).intervalIntegrable.fourierCoeffOnExists hab n) =
+      1 / (-2 * π * I * n) *
+      (fourier (-n) (a : AddCircle (b - a)) * (f b - f a) -
+        (b - a) * fourierCoeffOn hab f' n (hf'.fourierCoeffOnExists hab n)) :=
   fourierCoeffOn_of_hasDerivAt_Ioo hab hn
     (fun x hx ↦ hf x hx |>.continuousAt.continuousWithinAt)
     (fun x hx ↦ hf x <| mem_Icc_of_Ioo hx)

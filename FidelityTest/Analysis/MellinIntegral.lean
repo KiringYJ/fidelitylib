@@ -15,14 +15,15 @@ private theorem hasMellin_interval (v : E) :
     HasMellin (fun t : Ioi (0 : ℝ) ↦ (Icc (1 : ℝ) 2).indicator (fun _ ↦ v) t.val) 1 v := by
   have h : HasMellin (fun t : Ioi (0 : ℝ) ↦
       (Icc (1 : ℝ) 2).indicator (fun _ ↦ (1 : ℂ)) t.val) 1 1 := by
-    rw [hasMellin_iff_integrableOn (F := (Icc (1 : ℝ) 2).indicator (fun _ ↦ (1 : ℂ)))]
-    simp only [sub_self, Complex.cpow_zero, one_smul, IntegrableOn,
-      integrable_indicator_iff measurableSet_Icc, integral_indicator measurableSet_Icc,
+    rw [hasMellin_iff_hasBochnerIntegral (F := (Icc (1 : ℝ) 2).indicator (fun _ ↦ (1 : ℂ)))]
+    simp only [sub_self, Complex.cpow_zero, one_smul,
+      hasBochnerIntegral_indicator_iff measurableSet_Icc,
       Measure.restrict_restrict_of_subset
         ((Icc_subset_Ioi_iff (by norm_num : (1 : ℝ) ≤ 2)).mpr zero_lt_one)]
-    refine ⟨integrableOn_const (measure_Icc_lt_top.ne), ?_⟩
-    rw [setIntegral_const, Real.volume_real_Icc]
-    norm_num
+    have h := hasBochnerIntegral_const_restrict (μ := volume) (s := Icc (1 : ℝ) 2)
+      (1 : ℂ) measure_Icc_lt_top.ne
+    norm_num [Real.volume_real_Icc] at h
+    exact h
   have hm := h.smul_const v
   rw [one_smul] at hm
   refine hm.congr (.of_forall fun t ↦ ?_)
@@ -97,3 +98,60 @@ example : ¬MellinInvExists 0 (fun _ ↦ (1 : ℂ)) ⟨1, mem_Ioi.mpr zero_lt_on
 example {F : ℂ → E} {σ : ℝ} {x : Ioi (0 : ℝ)} {v : E} (h : HasMellinInv σ F x v) :
     mellinInv σ F x = v :=
   h.mellinInv_eq
+
+open Filter Asymptotics
+
+-- The factor on the reciprocal interval is continuous there. Extending it by a bounded
+-- function on the left avoids evaluating a reciprocal at zero.
+private noncomputable def compactPair (v : E) : WeakFEPair E where
+  f := (Icc 1 2).indicator (fun _ ↦ v)
+  g := (Icc (1 / 2) 1).indicator
+    (fun x : ℝ ↦ Checked.inv (max (1 / 2 : ℝ) x)
+      (show 0 < max (1 / 2 : ℝ) x by positivity).ne'.isUnit • v)
+  k := 1
+  ε := 1
+  f₀ := 0
+  g₀ := 0
+  hf_int := by
+    apply LocallyIntegrable.locallyIntegrableOn
+    apply Integrable.locallyIntegrable
+    rw [integrable_indicator_iff measurableSet_Icc]
+    exact continuous_const.continuousOn.integrableOn_compact isCompact_Icc
+  hg_int := by
+    have hpos (x : ℝ) : 0 < max (1 / 2 : ℝ) x := by positivity
+    have hc : Continuous (fun x : ℝ ↦ Checked.inv (max (1 / 2 : ℝ) x) (hpos x).ne'.isUnit • v) :=
+      ((continuous_const.max continuous_id').fun_inv₀
+        (h0 := fun x ↦ (hpos x).ne'.isUnit)).smul continuous_const
+    apply LocallyIntegrable.locallyIntegrableOn
+    apply Integrable.locallyIntegrable
+    rw [integrable_indicator_iff measurableSet_Icc]
+    exact hc.continuousOn.integrableOn_compact isCompact_Icc
+  hk := zero_lt_one
+  hε := one_ne_zero
+  h_feq x hx := by
+    have hmem : 1 / x ∈ Icc (1 : ℝ) 2 ↔ x ∈ Icc (1 / 2 : ℝ) 1 := by
+      rw [mem_Icc, mem_Icc, le_div_iff₀ hx, div_le_iff₀ hx, div_le_iff₀ (by norm_num : (0 : ℝ) < 2)]
+      constructor <;> rintro ⟨h, k⟩ <;> constructor <;> linarith
+    by_cases h : x ∈ Icc (1 / 2 : ℝ) 1
+    · rw [indicator_of_mem (hmem.mpr h), indicator_of_mem h]
+      simp only [Real.rpow_one, one_mul, Complex.coe_smul, max_eq_right h.1]
+      exact (smul_inv_smul₀ (ha := hx.ne'.isUnit) v).symm
+    · rw [indicator_of_notMem (mt hmem.mp h), indicator_of_notMem h, smul_zero]
+  hf_top r := by
+    rw [isBigO_iff]
+    refine ⟨0, ?_⟩
+    filter_upwards [eventually_gt_atTop (2 : ℝ)] with x hx
+    simp [indicator_of_notMem (show x ∉ Icc (1 : ℝ) 2 from fun h ↦ hx.not_ge h.2)]
+  hg_top r := by
+    rw [isBigO_iff]
+    refine ⟨0, ?_⟩
+    filter_upwards [eventually_gt_atTop (1 : ℝ)] with x hx
+    simp [hx.not_ge]
+
+example (v : E) (hv : v ≠ 0) :
+    ∃ P : WeakFEPair E, IsStrongFEPair P ∧ ∃ h : P.HasMellinValue 1, P.Λ₀ 1 h ≠ 0 := by
+  let P := compactPair v
+  have hP : IsStrongFEPair P := ⟨rfl, rfl⟩
+  have hm : HasMellin (fun t : Ioi (0 : ℝ) ↦ P.f t.val) 1 v := hasMellin_interval v
+  have h := (hP.hasMellinValue_iff 1).mpr ⟨v, hm⟩
+  exact ⟨P, hP, h, (((P.hasMellin_Λ₀ 1 h).congr hP.f_modif_ae_eq).unique hm).trans_ne hv⟩

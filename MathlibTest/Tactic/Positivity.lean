@@ -572,9 +572,13 @@ variable {D : Type*} [NormedAddCommGroup D] [NormedSpace ℝ D]
   {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [SigmaAlgebra D] [BorelSpace D]
   (μ : Measure D)
 
-example (f : D → E) : 0 ≤ ∫ x, ‖f x‖ ∂μ := by positivity
-example (f g : D → E) : 0 ≤ ∫ x, ‖f x‖ + ‖g x‖ ∂μ := by positivity
-example (f : D → E) (c : ℝ) (hc : 0 < c): 0 ≤ ∫ x, c * ‖f x‖ ∂μ := by positivity
+example (f : D → E) (h : BochnerIntegralExists (fun x ↦ ‖f x‖) μ) :
+    0 ≤ ∫ x, ‖f x‖ ∂μ := by positivity
+example (f g : D → E) (h : BochnerIntegralExists (fun x ↦ ‖f x‖ + ‖g x‖) μ) :
+    0 ≤ ∫ x, ‖f x‖ + ‖g x‖ ∂μ := by positivity
+example (f : D → E) (c : ℝ) (hc : 0 < c)
+    (h : BochnerIntegralExists (fun x ↦ c * ‖f x‖) μ) :
+    0 ≤ ∫ x, c * ‖f x‖ ∂μ := by positivity
 
 end Integral
 

@@ -103,18 +103,16 @@ function is linear, this gives the result.
 -/
 
 theorem integral_inv_smul_sub_mul_tendsto_integral_lineDeriv_mul
-    (hf : LipschitzWith C f) (hg : Integrable g μ) (v : E) :
-    Tendsto
-      (fun (t : ↥({0}ᶜ : Set ℝ)) ↦ ∫ x, ((t : ℝ)⁻¹ • (f (x + (t : ℝ) • v) - f x)) * g x ∂μ)
-      (comap (↑) (𝓝[>] (0 : ℝ)))
-      (𝓝 (∫ x, lineDeriv ℝ f x v * g x ∂μ)) := by
-  apply tendsto_integral_filter_of_dominated_convergence (fun x ↦ (C * ‖v‖) * ‖g x‖)
-  · filter_upwards with t
-    apply AEStronglyMeasurable.mul ?_ hg.aestronglyMeasurable
-    apply aestronglyMeasurable_const.fun_smul
-    apply AEStronglyMeasurable.sub _ hf.continuous.measurable.aestronglyMeasurable
-    apply AEMeasurable.aestronglyMeasurable
-    exact hf.continuous.measurable.comp_aemeasurable' (aemeasurable_id'.add_const _)
+    (hf : LipschitzWith C f) (hg : Integrable g μ) (v : E)
+    {V : ↥({0}ᶜ : Set ℝ) → ℝ} {z : ℝ}
+    [NeBot (comap (Subtype.val : ↥({0}ᶜ : Set ℝ) → ℝ) (𝓝[>] (0 : ℝ)))]
+    (hV : ∀ t : ↥({0}ᶜ : Set ℝ), HasBochnerIntegral
+      (fun x ↦ ((t : ℝ)⁻¹ • (f (x + (t : ℝ) • v) - f x)) * g x) (V t) μ) :
+    HasBochnerIntegral (fun x ↦ lineDeriv ℝ f x v * g x) z μ ↔
+      Tendsto V (comap (↑) (𝓝[>] (0 : ℝ))) (𝓝 z) := by
+  refine hasBochnerIntegral_iff_tendsto_filter_of_dominated_convergence (fun x ↦ (C * ‖v‖) * ‖g x‖)
+      (Eventually.of_forall hV) ?_ ?_ ?_
+  swap
   · have hpos : ∀ᶠ t : ↥({0}ᶜ : Set ℝ) in comap (↑) (𝓝[>] (0 : ℝ)), 0 < (t : ℝ) :=
       tendsto_comap.eventually self_mem_nhdsWithin
     filter_upwards [hpos] with t ht
@@ -130,21 +128,19 @@ theorem integral_inv_smul_sub_mul_tendsto_integral_lineDeriv_mul
     exact hx.hasLineDerivAt.tendsto_slope_zero_right.mul tendsto_const_nhds
 
 theorem integral_inv_smul_sub_mul_tendsto_integral_lineDeriv_mul'
-    (hf : LipschitzWith C f) (h'f : HasCompactSupport f) (hg : Continuous g) (v : E) :
-    Tendsto
-      (fun (t : ↥({0}ᶜ : Set ℝ)) ↦ ∫ x, ((t : ℝ)⁻¹ • (f (x + (t : ℝ) • v) - f x)) * g x ∂μ)
-      (comap (↑) (𝓝[>] (0 : ℝ)))
-      (𝓝 (∫ x, lineDeriv ℝ f x v * g x ∂μ)) := by
+    (hf : LipschitzWith C f) (h'f : HasCompactSupport f) (hg : Continuous g) (v : E)
+    {V : ↥({0}ᶜ : Set ℝ) → ℝ} {z : ℝ}
+    [NeBot (comap (Subtype.val : ↥({0}ᶜ : Set ℝ) → ℝ) (𝓝[>] (0 : ℝ)))]
+    (hV : ∀ t : ↥({0}ᶜ : Set ℝ), HasBochnerIntegral
+      (fun x ↦ ((t : ℝ)⁻¹ • (f (x + (t : ℝ) • v) - f x)) * g x) (V t) μ) :
+    HasBochnerIntegral (fun x ↦ lineDeriv ℝ f x v * g x) z μ ↔
+      Tendsto V (comap (↑) (𝓝[>] (0 : ℝ))) (𝓝 z) := by
   let K := cthickening (‖v‖) (tsupport f)
   have K_compact : IsCompact K := IsCompact.cthickening h'f
-  apply tendsto_integral_filter_of_dominated_convergence
+  refine hasBochnerIntegral_iff_tendsto_filter_of_dominated_convergence
       (K.indicator (fun x ↦ (C * ‖v‖) * ‖g x‖))
-  · filter_upwards with t
-    apply AEStronglyMeasurable.mul ?_ hg.aestronglyMeasurable
-    apply aestronglyMeasurable_const.fun_smul
-    apply AEStronglyMeasurable.sub _ hf.continuous.measurable.aestronglyMeasurable
-    apply AEMeasurable.aestronglyMeasurable
-    exact hf.continuous.measurable.comp_aemeasurable' (aemeasurable_id'.add_const _)
+      (Eventually.of_forall hV) ?_ ?_ ?_
+  swap
   · have hbound : ∀ᶠ t : ↥({0}ᶜ : Set ℝ) in comap (↑) (𝓝[>] (0 : ℝ)),
         (t : ℝ) ∈ Ioc 0 1 := tendsto_comap.eventually (Ioc_mem_nhdsGT zero_lt_one)
     filter_upwards [hbound] with t ht
@@ -180,40 +176,35 @@ theorem integral_inv_smul_sub_mul_tendsto_integral_lineDeriv_mul'
 them is compactly supported. -/
 theorem integral_lineDeriv_mul_eq
     (hf : LipschitzWith C f) (hg : LipschitzWith D g) (h'g : HasCompactSupport g) (v : E) :
-    ∫ x, lineDeriv ℝ f x v * g x ∂μ = ∫ x, lineDeriv ℝ g x (-v) * f x ∂μ := by
-  /- Write down the line derivative as the limit of `(f (x + t v) - f x) / t` and
-  `(g (x - t v) - g x) / t`, and therefore the integrals as limits of the corresponding integrals
-  thanks to the dominated convergence theorem. At fixed positive `t`, the integrals coincide
-  (with the change of variables `y = x + t v`), so the limits also coincide. -/
-  have A := integral_inv_smul_sub_mul_tendsto_integral_lineDeriv_mul (μ := μ)
-    hf (hg.continuous.integrable_of_hasCompactSupport h'g) v
-  have B := integral_inv_smul_sub_mul_tendsto_integral_lineDeriv_mul' (μ := μ)
-    hg h'g hf.continuous (-v)
+    ∃ z, HasBochnerIntegral (fun x ↦ lineDeriv ℝ f x v * g x) z μ ∧
+      HasBochnerIntegral (fun x ↦ lineDeriv ℝ g x (-v) * f x) z μ := by
+  have hi := hg.continuous.integrable_of_hasCompactSupport (μ := μ) h'g
+  obtain ⟨z, hz⟩ := (hi.mul_of_top_right (hf.memLp_lineDeriv v)).bochnerIntegralExists
+  refine ⟨z, hz, ?_⟩
   let D := ↥({0}ᶜ : Set ℝ)
   have hr : Set.range (Subtype.val : D → ℝ) ∈ 𝓝[>] (0 : ℝ) := by
     filter_upwards [self_mem_nhdsWithin] with t ht
     exact ⟨⟨t, (show 0 < t from ht).ne'⟩, rfl⟩
   have : NeBot (comap (Subtype.val : D → ℝ) (𝓝[>] (0 : ℝ))) :=
     (inferInstance : NeBot (𝓝[>] (0 : ℝ))).comap_of_range_mem hr
-  suffices S1 : ∀ (t : D), ∫ x, ((t : ℝ)⁻¹ • (f (x + (t : ℝ) • v) - f x)) * g x ∂μ =
-                            ∫ x, ((t : ℝ)⁻¹ • (g (x + (t : ℝ) • (-v)) - g x)) * f x ∂μ by
-    simp only [S1] at A; exact tendsto_nhds_unique A B
-  intro t
-  suffices S2 : ∫ x, (f (x + (t : ℝ) • v) - f x) * g x ∂μ =
-      ∫ x, f x * (g (x + (t : ℝ) • (-v)) - g x) ∂μ by
-    simp only [smul_eq_mul, mul_assoc, integral_const_mul, S2, mul_comm (f _)]
-  have S3 : ∫ x, f (x + (t : ℝ) • v) * g x ∂μ = ∫ x, f x * g (x + (t : ℝ) • (-v)) ∂μ := by
-    rw [← integral_add_right_eq_self _ ((t : ℝ) • (-v))]; simp
-  simp_rw [_root_.sub_mul, _root_.mul_sub]
-  rw [integral_sub, integral_sub, S3]
-  · apply Continuous.integrable_of_hasCompactSupport
-    · exact hf.continuous.mul (hg.continuous.comp (continuous_add_const _))
-    · exact (h'g.comp_homeomorph (Homeomorph.addRight ((t : ℝ) • (-v)))).mul_left
-  · exact (hf.continuous.mul hg.continuous).integrable_of_hasCompactSupport h'g.mul_left
-  · apply Continuous.integrable_of_hasCompactSupport
-    · exact (hf.continuous.comp (continuous_add_const _)).mul hg.continuous
-    · exact h'g.mul_left
-  · exact (hf.continuous.mul hg.continuous).integrable_of_hasCompactSupport h'g.mul_left
+  have hab : ∀ t : D, ∃ w : ℝ,
+      HasBochnerIntegral (fun x ↦ ((t : ℝ)⁻¹ • (f (x + (t : ℝ) • v) - f x)) * g x) w μ ∧
+      HasBochnerIntegral (fun x ↦ ((t : ℝ)⁻¹ • (g (x + (t : ℝ) • (-v)) - g x)) * f x) w μ := by
+    intro t
+    obtain ⟨u, hu⟩ := ((hf.continuous.mul hg.continuous).integrable_of_hasCompactSupport
+      (μ := μ) h'g.mul_left).bochnerIntegralExists
+    obtain ⟨w, hw⟩ := (((hf.continuous.comp (continuous_add_const ((t : ℝ) • v))).mul
+      hg.continuous).integrable_of_hasCompactSupport (μ := μ) h'g.mul_left).bochnerIntegralExists
+    have hw' := HasBochnerIntegral.of_invariant _ (measurable_add_const ((t : ℝ) • (-v)))
+      (map_add_right_eq_self μ _ (measurable_add_const _)) hw
+    refine ⟨(t : ℝ)⁻¹ • (w - u), ((hw.sub hu).smul_of_comm _).congr ?_,
+      ((hw'.sub hu).smul_of_comm _).congr ?_⟩
+    · exact ae_of_all _ fun x ↦ by simp [smul_eq_mul, sub_mul, mul_assoc]
+    · exact ae_of_all _ fun x ↦ by
+        simp [smul_eq_mul, sub_mul, mul_assoc, mul_comm (f _)]
+  choose V h₁ h₂ using hab
+  exact (integral_inv_smul_sub_mul_tendsto_integral_lineDeriv_mul' hg h'g hf.continuous
+    (-v) h₂).mpr ((integral_inv_smul_sub_mul_tendsto_integral_lineDeriv_mul hf hi v h₁).mp hz)
 
 /-- The line derivative of a Lipschitz function is almost everywhere linear with respect to fixed
 coefficients. -/
@@ -226,33 +217,26 @@ theorem ae_lineDeriv_sum_eq
   apply ae_eq_of_integral_contDiff_smul_eq (hf.locallyIntegrable_lineDeriv _)
     (locallyIntegrable_finsetSum _ (fun i hi ↦ (hf.locallyIntegrable_lineDeriv (v i)).smul (a i)))
     (fun g g_smooth g_comp ↦ ?_)
-  simp_rw [Finset.smul_sum]
-  have A : ∀ i ∈ s, Integrable (fun x ↦ g x • (a i • fun x ↦ lineDeriv ℝ f x (v i)) x) μ :=
-    fun i hi ↦ (g_smooth.continuous.integrable_of_hasCompactSupport g_comp).smul_of_top_left
-      ((hf.memLp_lineDeriv (v i)).const_smul (a i))
-  rw [integral_finsetSum _ A]
-  suffices S1 : ∫ x, lineDeriv ℝ f x (∑ i ∈ s, a i • v i) * g x ∂μ
-      = ∑ i ∈ s, a i * ∫ x, lineDeriv ℝ f x (v i) * g x ∂μ by
-    dsimp only [smul_eq_mul, Pi.smul_apply]
-    simp_rw [← mul_assoc, mul_comm _ (a _), mul_assoc, integral_const_mul, mul_comm (g _), S1]
-  suffices S2 : ∫ x, (∑ i ∈ s, a i * fderiv ℝ g x id (v i)) * f x ∂μ =
-                  ∑ i ∈ s, a i * ∫ x, fderiv ℝ g x id (v i) * f x ∂μ by
-    obtain ⟨D, g_lip⟩ : ∃ D, LipschitzWith D g :=
-      ContDiff.lipschitzWith_of_hasCompactSupport g_comp g_smooth (by simp)
-    simp_rw [integral_lineDeriv_mul_eq hf g_lip g_comp]
-    simp_rw [(g_smooth.differentiable (by simp)).differentiableAt.lineDeriv_eq_fderiv]
-    simp only [map_neg, _root_.map_sum, map_smul, smul_eq_mul, neg_mul]
-    simp only [integral_neg, mul_neg, Finset.sum_neg_distrib, neg_inj]
-    exact S2
-  suffices B : ∀ i ∈ s, Integrable (fun x ↦ a i * (fderiv ℝ g x id (v i) * f x)) μ by
-    simp_rw [Finset.sum_mul, mul_assoc, integral_finsetSum s B, integral_const_mul]
-  intro i _hi
-  let L : StrongDual ℝ E → ℝ := fun f ↦ f (v i)
-  change Integrable (fun x ↦ a i * ((L ∘ (fderiv ℝ g)) x * f x)) μ
-  refine (Continuous.integrable_of_hasCompactSupport ?_ ?_).const_mul _
-  · exact ((g_smooth.continuous_fderiv (by simp)).clm_apply continuous_const).mul
-      hf.continuous
-  · exact ((g_comp.fderiv ℝ).comp_left rfl).mul_right
+  obtain ⟨D, g_lip⟩ : ∃ D, LipschitzWith D g :=
+    ContDiff.lipschitzWith_of_hasCompactSupport g_comp g_smooth (by simp)
+  choose z hz hz' using fun w ↦ integral_lineDeriv_mul_eq (μ := μ) hf g_lip g_comp w
+  refine ⟨∑ i ∈ s, a i • z (v i), ?_, ?_⟩
+  · have h := HasBochnerIntegral.sum (s := s) (u := fun i x ↦ a i •
+        (lineDeriv ℝ g x (-v i) * f x))
+      (fun i _ ↦ (hz' (v i)).smul_of_comm (a i))
+    have he : z (∑ i ∈ s, a i • v i) = ∑ i ∈ s, a i • z (v i) := by
+      apply (hz' _).unique
+      apply h.congr
+      exact ae_of_all _ fun x ↦ by
+        simp [(g_smooth.differentiable (by simp)).differentiableAt.lineDeriv_eq_fderiv,
+          Finset.sum_mul, mul_assoc]
+    rw [← he]
+    exact (hz _).congr (ae_of_all _ fun x ↦ by simp [mul_comm])
+  · have h := HasBochnerIntegral.sum (s := s) (u := fun i x ↦ a i •
+        (lineDeriv ℝ f x (v i) * g x))
+      (fun i _ ↦ (hz (v i)).smul_of_comm (a i))
+    exact h.congr (ae_of_all _ fun x ↦ by
+      simp [Finset.mul_sum, mul_comm, mul_left_comm])
 
 /-!
 ### Step 3: construct the derivative using the line derivatives along a basis

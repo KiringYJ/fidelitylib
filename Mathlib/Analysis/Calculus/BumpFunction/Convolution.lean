@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2022 Floris van Doorn. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Floris van Doorn
+Authors: Floris van Doorn, Yi-Jing Tseng
 -/
 module
 
@@ -50,84 +50,108 @@ namespace ContDiffBump
 
 variable {G : Type uG} {E' : Type uE'} [NormedAddCommGroup E'] {g : G → E'} [SigmaAlgebra G]
   {μ : MeasureTheory.Measure G} [NormedSpace ℝ E'] [NormedAddCommGroup G] [NormedSpace ℝ G]
-  [CompleteSpace E'] {φ : ContDiffBump (0 : G)} {x₀ : G}
+  {φ : ContDiffBump (0 : G)} {x₀ : G}
 
-/-- If `φ` is a bump function, compute `(φ ⋆ g) x₀`
-if `g` is constant on `Metric.ball x₀ φ.rOut`. -/
-theorem convolution_eq_right [HasContDiffBump G] {x₀ : G} (hg : ∀ x ∈ ball x₀ φ.rOut, g x = g x₀) :
-    (φ ⋆[lsmul ℝ ℝ, μ] g : G → E') x₀ = integral μ φ • g x₀ := by
-  simp_rw [convolution_eq_right' _ φ.support_eq.subset hg, lsmul_apply, integral_smul_const]
+omit [NormedSpace ℝ G] in
+/-- A function constant on the translates of the support factors out of the integral. -/
+theorem hasConvolutionAt_of_constant {u : G → ℝ} {v R : ℝ} (hu : HasBochnerIntegral u v μ)
+    (hs : support u ⊆ ball (0 : G) R) (hg : ∀ x ∈ ball x₀ R, g x = g x₀) :
+    HasConvolutionAt u g x₀ (lsmul ℝ ℝ) μ (v • g x₀) := by
+  apply (hu.continuousLinearMap (ContinuousLinearMap.toSpanSingleton ℝ (g x₀))).congr
+  refine ae_of_all _ fun t ↦ ?_
+  change u t • g x₀ = u t • g (x₀ - t)
+  by_cases ht : t ∈ support u
+  · have hb := hs ht
+    rw [mem_ball_zero_iff] at hb
+    rw [hg (x₀ - t) (by simpa [mem_ball, dist_eq_norm_sub] using hb)]
+  · simp [notMem_support.mp ht]
 
-variable [BorelSpace G] [FiniteDimensional ℝ G]
+/-- At a point locally constant on the support ball the convolution equals the mass of the
+bump times that constant. No values of the convolution are needed at other points. -/
+theorem convolution_eq_right [HasContDiffBump G] {x₀ : G}
+    (hg : ∀ x ∈ ball x₀ φ.rOut, g x = g x₀)
+    (hφ : Integrable φ μ := by fun_prop) :
+    (φ ⋆[lsmul ℝ ℝ, μ] g) x₀
+      (hasConvolutionAt_of_constant hφ.hasBochnerIntegral
+        φ.support_eq.subset hg).bochnerIntegralExists =
+        integral μ φ hφ.bochnerIntegralExists • g x₀ :=
+  (hasConvolutionAt_of_constant (hasBochnerIntegral_integral hφ.bochnerIntegralExists)
+    φ.support_eq.subset hg).integral_eq
 
-/-- If `φ` is a normed bump function, compute `φ ⋆ g`
-if `g` is constant on `Metric.ball x₀ φ.rOut`. -/
-theorem normed_convolution_eq_right [IsLocallyFiniteMeasure μ] [μ.IsOpenPosMeasure] {x₀ : G}
-    (hg : ∀ x ∈ ball x₀ φ.rOut, g x = g x₀) :
-    (φ.normed μ ⋆[lsmul ℝ ℝ, μ] g : G → E') x₀ = g x₀ := by
-  rw [convolution_eq_right' _ φ.support_normed_eq.subset hg]
-  exact integral_normed_smul φ μ (g x₀)
+section General
 
-variable [μ.IsAddHaarMeasure]
+variable [HasContDiffBump G]
 
-/-- If `φ` is a normed bump function, approximate `(φ ⋆ g) x₀`
-if `g` is near `g x₀` on a ball with radius `φ.rOut` around `x₀`. -/
-theorem dist_normed_convolution_le {x₀ : G} {ε : ℝ} (hmg : AEStronglyMeasurable g μ)
-    (hg : ∀ x ∈ ball x₀ φ.rOut, dist (g x) (g x₀) ≤ ε) :
-    dist ((φ.normed μ ⋆[lsmul ℝ ℝ, μ] g : G → E') x₀) (g x₀) ≤ ε :=
-  dist_convolution_le (by simp_rw [← dist_self (g x₀), hg x₀ (mem_ball_self φ.rOut_pos)])
-    φ.support_normed_eq.subset φ.nonneg_normed φ.integral_normed hmg hg
+theorem hasBochnerIntegral_normed (φ : ContDiffBump (0 : G)) (hφ : φ.HasNormalization μ) :
+    HasBochnerIntegral (fun x ↦ φ.normed μ x hφ) 1 μ :=
+  (integral_eq_iff_hasBochnerIntegral _).mp (φ.integral_normed (hμ := hφ))
 
-/-- `(φ i ⋆ g i) (k i)` tends to `z₀` as `i` tends to some filter `l` if
-* `φ` is a sequence of normed bump functions
-  such that `(φ i).rOut` tends to `0` as `i` tends to `l`;
-* `g i` is `μ`-a.e. strongly measurable as `i` tends to `l`;
-* `g i x` tends to `z₀` as `(i, x)` tends to `l ×ˢ 𝓝 x₀`;
-* `k i` tends to `x₀`. -/
+theorem normed_convolution_eq_right (hg : ∀ x ∈ ball x₀ φ.rOut, g x = g x₀)
+    (hφ : φ.HasNormalization μ := by bump_normalization) :
+    ((fun x ↦ φ.normed μ x hφ) ⋆[lsmul ℝ ℝ, μ] g) x₀
+      (hasConvolutionAt_of_constant (φ.hasBochnerIntegral_normed hφ)
+        φ.support_normed_eq.subset hg).bochnerIntegralExists = g x₀ := by
+  exact (hasConvolutionAt_of_constant (φ.hasBochnerIntegral_normed hφ)
+    φ.support_normed_eq.subset hg).integral_eq.trans (one_smul _ _)
+
+theorem dist_normed_convolution_le {ε : ℝ} {u : E'}
+    (hg : ∀ x ∈ ball x₀ φ.rOut, dist (g x) (g x₀) ≤ ε) (hφ : φ.HasNormalization μ)
+    (hu : HasConvolutionAt (fun x ↦ φ.normed μ x hφ) g x₀ (lsmul ℝ ℝ) μ u) :
+    dist u (g x₀) ≤ ε :=
+  dist_convolution_le (by simpa using hg x₀ (mem_ball_self φ.rOut_pos))
+    φ.support_normed_eq.subset φ.nonneg_normed (φ.hasBochnerIntegral_normed hφ) hg hu
+
+/-- Convolutions of normalized bump functions concentrating at zero converge along any
+filter on which the convolutions eventually have the given values. -/
 nonrec theorem convolution_tendsto_right {ι} {φ : ι → ContDiffBump (0 : G)} {g : ι → G → E'}
-    {k : ι → G} {x₀ : G} {z₀ : E'} {l : Filter ι} (hφ : Tendsto (fun i => (φ i).rOut) l (𝓝 0))
-    (hig : ∀ᶠ i in l, AEStronglyMeasurable (g i) μ) (hcg : Tendsto (uncurry g) (l ×ˢ 𝓝 x₀) (𝓝 z₀))
-    (hk : Tendsto k l (𝓝 x₀)) :
-    Tendsto (fun i => ((φ i).normed μ ⋆[lsmul ℝ ℝ, μ] g i) (k i)) l (𝓝 z₀) :=
-  convolution_tendsto_right (Eventually.of_forall fun i => (φ i).nonneg_normed)
-    (Eventually.of_forall fun i => (φ i).integral_normed) (tendsto_support_normed_smallSets hφ) hig
-    hcg hk
-
-/-- Special case of `ContDiffBump.convolution_tendsto_right` where `g` is continuous,
-  and the limit is taken only in the first function. -/
-theorem convolution_tendsto_right_of_continuous {ι} {φ : ι → ContDiffBump (0 : G)} {l : Filter ι}
-    (hφ : Tendsto (fun i => (φ i).rOut) l (𝓝 0)) (hg : Continuous g) (x₀ : G) :
-    Tendsto (fun i => ((φ i).normed μ ⋆[lsmul ℝ ℝ, μ] g) x₀) l (𝓝 (g x₀)) :=
-  convolution_tendsto_right hφ (Eventually.of_forall fun _ => hg.aestronglyMeasurable)
-    ((hg.tendsto x₀).comp tendsto_snd) tendsto_const_nhds
-
-/-- If a function `g` is locally integrable, then the convolution `φ i * g` converges almost
-everywhere to `g` if `φ i` is a sequence of bump functions with support tending to `0`, provided
-that the ratio between the inner and outer radii of `φ i` remains bounded. -/
-theorem ae_convolution_tendsto_right_of_locallyIntegrable
-    {ι} {φ : ι → ContDiffBump (0 : G)} {l : Filter ι} {K : ℝ}
+    {k : ι → G} {x₀ : G} {z₀ : E'} {l : Filter ι} {u : ι → E'}
     (hφ : Tendsto (fun i ↦ (φ i).rOut) l (𝓝 0))
-    (h'φ : ∀ᶠ i in l, (φ i).rOut ≤ K * (φ i).rIn) (hg : LocallyIntegrable g μ) : ∀ᵐ x₀ ∂μ,
-    Tendsto (fun i ↦ ((φ i).normed μ ⋆[lsmul ℝ ℝ, μ] g) x₀) l (𝓝 (g x₀)) := by
-  -- By Lebesgue differentiation theorem, the average of `g` on a small ball converges
-  -- almost everywhere to the value of `g` as the radius shrinks to zero.
-  -- We will see that this set of points satisfies the desired conclusion.
-  filter_upwards [(Besicovitch.vitaliFamily μ).ae_tendsto_average_norm_sub hg] with x₀ h₀
-  simp only [convolution_eq_swap, lsmul_apply]
+    (hcg : Tendsto (uncurry g) (l ×ˢ 𝓝 x₀) (𝓝 z₀)) (hk : Tendsto k l (𝓝 x₀))
+    (hμ : ∀ i, (φ i).HasNormalization μ)
+    (hu : ∀ᶠ i in l, HasConvolutionAt (fun x ↦ (φ i).normed μ x (hμ i))
+      (g i) (k i) (lsmul ℝ ℝ) μ (u i)) :
+    Tendsto u l (𝓝 z₀) :=
+  convolution_tendsto_right (Eventually.of_forall fun i ↦ (φ i).nonneg_normed)
+    (Eventually.of_forall fun i ↦ (φ i).hasBochnerIntegral_normed (hμ i))
+    (tendsto_support_normed_smallSets (hφμ := hμ) hφ) hcg hk hu
+
+theorem convolution_tendsto_right_of_continuous {ι} {φ : ι → ContDiffBump (0 : G)}
+    {l : Filter ι} {u : ι → E'} (hφ : Tendsto (fun i ↦ (φ i).rOut) l (𝓝 0))
+    (hg : Continuous g) (x₀ : G) (hμ : ∀ i, (φ i).HasNormalization μ)
+    (hu : ∀ᶠ i in l, HasConvolutionAt (fun x ↦ (φ i).normed μ x (hμ i))
+      g x₀ (lsmul ℝ ℝ) μ (u i)) :
+    Tendsto u l (𝓝 (g x₀)) :=
+  convolution_tendsto_right (g := fun _ ↦ g) (k := fun _ ↦ x₀) hφ
+    ((hg.tendsto x₀).comp tendsto_snd) tendsto_const_nhds hμ hu
+
+end General
+
+variable [BorelSpace G] [FiniteDimensional ℝ G] [μ.IsAddHaarMeasure]
+
+/-- At a Lebesgue point of a locally integrable function, normalized bump convolutions
+concentrating at zero tend to the function value, provided the radii have bounded ratio. -/
+theorem ae_convolution_tendsto_right_of_locallyIntegrable
+    {ι : Type*} {φ : ι → ContDiffBump (0 : G)} {l : Filter ι} {K : ℝ}
+    (hφ : Tendsto (fun i ↦ (φ i).rOut) l (𝓝 0))
+    (h'φ : ∀ᶠ i in l, (φ i).rOut ≤ K * (φ i).rIn) (hg : LocallyIntegrable g μ)
+    {u : ι → G → E'}
+    (hu : ∀ᵐ x ∂μ, ∀ᶠ i in l, HasConvolutionAt (fun t ↦ (φ i).normed μ t) g x
+      (lsmul ℝ ℝ) μ (u i x)) :
+    ∀ᵐ x₀ ∂μ, Tendsto (fun i ↦ u i x₀) l (𝓝 (g x₀)) := by
+  filter_upwards [(Besicovitch.vitaliFamily μ).ae_tendsto_average_norm_sub hg, hu] with x₀ h₀ hx₀
+  obtain ⟨d, hd, hdlim⟩ := h₀
   have hφ' : Tendsto (fun i ↦ (φ i).rOut) l (𝓝[>] 0) :=
     tendsto_nhdsWithin_iff.2 ⟨hφ, Eventually.of_forall (fun i ↦ (φ i).rOut_pos)⟩
-  have := (h₀.comp (Besicovitch.tendsto_filterAt μ x₀)).comp hφ'
-  apply tendsto_integral_smul_of_tendsto_average_norm_sub (K ^ (Module.finrank ℝ G)) this
-  · filter_upwards with i using
-      hg.integrableOn_isCompact (isCompact_closedBall _ _)
-  · apply tendsto_const_nhds.congr (fun i ↦ ?_)
-    rw [← integral_neg_eq_self]
-    simp only [sub_neg_eq_add]
-    have hi := ((φ i).integral_pos (μ := μ)).ne'.isUnit
-    exact ((φ i).integral_normed (hμ := hi)).symm.trans
-      (integral_add_left_eq_self (μ := μ) (fun x ↦ (φ i).normed μ x hi) x₀).symm
+  have ht := (Besicovitch.tendsto_filterAt μ x₀).comp hφ'
+  refine tendsto_integral_smul_of_tendsto_average_norm_sub
+    (a := fun i ↦ closedBall x₀ (φ i).rOut) (f := g)
+    (g := fun i y ↦ (φ i).normed μ (x₀ - y)) (z := fun _ ↦ 1)
+    (K ^ (Module.finrank ℝ G)) (ht.eventually hd) (hdlim.comp ht) ?_ tendsto_const_nhds ?_ ?_ ?_
+  · exact Eventually.of_forall fun i ↦ ((φ i).hasBochnerIntegral_normed
+      ((φ i).hasNormalization (μ := μ))).comp_measurePreserving (μ.measurePreserving_sub_left x₀)
+  · exact hx₀.mono fun i hi ↦ HasConvolutionAt.flip (lsmul ℝ ℝ) hi
   · filter_upwards with i
-    change support ((ContDiffBump.normed (φ i) μ) ∘ (fun y ↦ x₀ - y)) ⊆ closedBall x₀ (φ i).rOut
+    change support ((fun t ↦ (φ i).normed μ t) ∘ (fun y ↦ x₀ - y)) ⊆ closedBall x₀ (φ i).rOut
     simp only [support_comp_eq_preimage, support_normed_eq]
     intro x hx
     simp only [mem_preimage, mem_ball, dist_zero_right] at hx

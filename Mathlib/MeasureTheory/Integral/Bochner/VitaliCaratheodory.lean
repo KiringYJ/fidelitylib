@@ -1,11 +1,11 @@
 /-
 Copyright (c) 2021 Sébastien Gouëzel. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Sébastien Gouëzel
+Authors: Sébastien Gouëzel, Yi-Jing Tseng
 -/
 module
 
-public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.MeasureTheory.Integral.Bochner.Real
 
 /-!
 # Vitali-Carathéodory theorem
@@ -259,7 +259,8 @@ theorem exists_lt_lowerSemicontinuous_integral_gt_nnreal [SigmaFinite μ] (f : �
       (∀ x, (f x : ℝ≥0∞) < g x) ∧
       LowerSemicontinuous g ∧
       (∀ᵐ x ∂μ, g x < ⊤) ∧
-      Integrable (fun x => (g x).toReal) μ ∧ (∫ x, (g x).toReal ∂μ) < (∫ x, ↑(f x) ∂μ) + ε := by
+      ∃ hg : Integrable (fun x => (g x).toReal) μ,
+        integral μ (fun x ↦ (g x).toReal) hg.bochnerIntegralExists < (∫ x, ↑(f x) ∂μ) + ε := by
   have fmeas : AEMeasurable f μ := by
     convert! fint.aestronglyMeasurable.real_toNNReal.aemeasurable
     simp only [Real.toNNReal_coe]
@@ -276,11 +277,12 @@ theorem exists_lt_lowerSemicontinuous_integral_gt_nnreal [SigmaFinite μ] (f : �
     apply lintegral_congr_ae
     filter_upwards [g_lt_top] with _ hx
     simp only [hx.ne, ENNReal.ofReal_toReal, Ne, not_false_iff]
-  refine ⟨g, f_lt_g, gcont, g_lt_top, ?_, ?_⟩
-  · refine ⟨gcont.measurable.ennreal_toReal.aemeasurable.aestronglyMeasurable, ?_⟩
+  have hg : Integrable (fun x ↦ (g x).toReal) μ := by
+    refine ⟨gcont.measurable.ennreal_toReal.aemeasurable.aestronglyMeasurable, ?_⟩
     simp only [hasFiniteIntegral_iff_norm, Real.norm_eq_abs, abs_of_nonneg ENNReal.toReal_nonneg]
     convert! gint_ne.lt_top using 1
-  · rw [integral_eq_lintegral_of_nonneg_ae, integral_eq_lintegral_of_nonneg_ae]
+  refine ⟨g, f_lt_g, gcont, g_lt_top, hg, ?_⟩
+  · rw [integral_eq_lintegral_of_nonneg_ae _ hg, integral_eq_lintegral_of_nonneg_ae _ fint]
     · calc
         ENNReal.toReal (∫⁻ a : α, ENNReal.ofReal (g a).toReal ∂μ) =
             ENNReal.toReal (∫⁻ a : α, g a ∂μ) := by congr 1
@@ -292,9 +294,7 @@ theorem exists_lt_lowerSemicontinuous_integral_gt_nnreal [SigmaFinite μ] (f : �
         _ < ENNReal.toReal (∫⁻ a : α, f a ∂μ) + ε := by gcongr
         _ = (∫⁻ a : α, ENNReal.ofReal ↑(f a) ∂μ).toReal + ε := by simp
     · apply Filter.Eventually.of_forall fun x => _; simp
-    · exact fmeas.coe_nnreal_real.aestronglyMeasurable
     · apply Filter.Eventually.of_forall fun x => _; simp
-    · apply gcont.measurable.ennreal_toReal.aemeasurable.aestronglyMeasurable
 
 /-! ### Upper semicontinuous lower bound for nonnegative functions -/
 
@@ -388,7 +388,8 @@ theorem exists_upperSemicontinuous_le_integral_le (f : α → ℝ≥0)
     ∃ g : α → ℝ≥0,
       (∀ x, g x ≤ f x) ∧
       UpperSemicontinuous g ∧
-      Integrable (fun x => (g x : ℝ)) μ ∧ (∫ x, (f x : ℝ) ∂μ) - ε ≤ ∫ x, ↑(g x) ∂μ := by
+      ∃ hg : Integrable (fun x => (g x : ℝ)) μ,
+        (∫ x, (f x : ℝ) ∂μ) - ε ≤ integral μ (fun x ↦ ↑(g x)) hg.bochnerIntegralExists := by
   lift ε to ℝ≥0 using εpos.le
   rw [NNReal.coe_pos, ← ENNReal.coe_pos] at εpos
   have If : (∫⁻ x, f x ∂μ) < ∞ := hasFiniteIntegral_iff_ofNNReal.1 fint.hasFiniteIntegral
@@ -396,20 +397,19 @@ theorem exists_upperSemicontinuous_le_integral_le (f : α → ℝ≥0)
   have Ig : (∫⁻ x, g x ∂μ) < ∞ := by
     refine lt_of_le_of_lt (lintegral_mono fun x => ?_) If
     simpa using gf x
-  refine ⟨g, gf, gcont, ?_, ?_⟩
-  · refine
-      Integrable.mono fint gcont.measurable.coe_nnreal_real.aemeasurable.aestronglyMeasurable ?_
+  have hg : Integrable (fun x ↦ (g x : ℝ)) μ := by
+    refine Integrable.mono fint
+      gcont.measurable.coe_nnreal_real.aemeasurable.aestronglyMeasurable ?_
     exact Filter.Eventually.of_forall fun x => by simp [gf x]
-  · rw [integral_eq_lintegral_of_nonneg_ae, integral_eq_lintegral_of_nonneg_ae]
+  refine ⟨g, gf, gcont, hg, ?_⟩
+  · rw [integral_eq_lintegral_of_nonneg_ae _ fint, integral_eq_lintegral_of_nonneg_ae _ hg]
     · rw [sub_le_iff_le_add]
       convert! ENNReal.toReal_mono _ gint
       · simp
       · rw [ENNReal.toReal_add Ig.ne ENNReal.coe_ne_top]; simp
       · simpa using Ig.ne
     · apply Filter.Eventually.of_forall; simp
-    · exact gcont.measurable.coe_nnreal_real.aemeasurable.aestronglyMeasurable
     · apply Filter.Eventually.of_forall; simp
-    · exact fint.aestronglyMeasurable
 
 /-! ### Vitali-Carathéodory theorem -/
 
@@ -422,8 +422,9 @@ theorem exists_lt_lowerSemicontinuous_integral_lt [SigmaFinite μ] (f : α → �
     ∃ g : α → EReal,
       (∀ x, (f x : EReal) < g x) ∧
       LowerSemicontinuous g ∧
-      Integrable (fun x => EReal.toReal (g x)) μ ∧
-      (∀ᵐ x ∂μ, g x < ⊤) ∧ (∫ x, EReal.toReal (g x) ∂μ) < (∫ x, f x ∂μ) + ε := by
+      ∃ hg : Integrable (fun x => EReal.toReal (g x)) μ,
+        (∀ᵐ x ∂μ, g x < ⊤) ∧
+        integral μ (fun x ↦ (g x).toReal) hg.bochnerIntegralExists < (∫ x, f x ∂μ) + ε := by
   let δ : ℝ≥0 := .mk (ε / 2) (half_pos εpos).le
   have δpos : 0 < δ := half_pos εpos
   let fp : α → ℝ≥0 := fun x => Real.toNNReal (f x)
@@ -440,28 +441,34 @@ theorem exists_lt_lowerSemicontinuous_integral_lt [SigmaFinite μ] (f : α → �
     filter_upwards [gp_lt_top] with x hx
     dsimp only [g]
     apply EReal.toReal_sub <;> simp [hx.ne]
-  refine ⟨g, ?lt, ?lsc, ?int, ?aelt, ?intlt⟩
-  case int =>
-    show Integrable (fun x => EReal.toReal (g x)) μ
-    rw [integrable_congr ae_g]
-    convert! gp_integrable.sub gm_integrable
-    simp
+  have hd := gp_integrable.sub gm_integrable
+  have hdiff : (fun x ↦ (g x).toReal) =ᵐ[μ]
+      (fun x ↦ (gp x).toReal) - (fun x ↦ (gm x : ℝ)) := by
+    simpa [Filter.EventuallyEq] using ae_g
+  have hg := hd.congr hdiff.symm
+  refine ⟨g, ?lt, ?lsc, hg, ?aelt, ?intlt⟩
   case intlt =>
-    show (∫ x : α, (g x).toReal ∂μ) < (∫ x : α, f x ∂μ) + ε
     exact
       calc
-        (∫ x : α, (g x).toReal ∂μ) = ∫ x : α, EReal.toReal (gp x) - EReal.toReal (gm x) ∂μ :=
-          integral_congr_ae ae_g
-        _ = (∫ x : α, EReal.toReal (gp x) ∂μ) - ∫ x : α, ↑(gm x) ∂μ := by
-          simp only [EReal.toReal_coe_ennreal, ENNReal.coe_toReal]
-          exact integral_sub gp_integrable gm_integrable
+        (∫ x, (g x).toReal ∂μ) = (∫ x, (gp x).toReal ∂μ) - ∫ x, (gm x : ℝ) ∂μ :=
+          (integral_congr_ae hdiff hg.bochnerIntegralExists).trans
+            (integral_sub gp_integrable.bochnerIntegralExists gm_integrable.bochnerIntegralExists)
         _ < (∫ x : α, ↑(fp x) ∂μ) + ↑δ - ∫ x : α, ↑(gm x) ∂μ := by
           apply sub_lt_sub_right
-          convert! gpint
-          simp only [EReal.toReal_coe_ennreal]
+          exact gpint
         _ ≤ (∫ x : α, ↑(fp x) ∂μ) + ↑δ - ((∫ x : α, ↑(fm x) ∂μ) - δ) := sub_le_sub_left gmint _
         _ = (∫ x : α, f x ∂μ) + 2 * δ := by
-          simp_rw [integral_eq_integral_pos_part_sub_integral_neg_part hf]; ring
+          have he : (fun x ↦ (fp x : ℝ)) - (fun x ↦ (fm x : ℝ)) = f := by
+            ext x
+            change (f x).toNNReal - ((-f x).toNNReal : ℝ) = f x
+            rcases le_total 0 (f x) with hx | hx
+            · simp [max_eq_left hx, max_eq_right (neg_nonpos.mpr hx)]
+            · simp [max_eq_right hx, max_eq_left (neg_nonneg.mpr hx)]
+          have hsplit := integral_sub int_fp.bochnerIntegralExists int_fm.bochnerIntegralExists
+          have hv := (integral_congr_ae (Filter.Eventually.of_forall fun x ↦ congrFun he x)
+            (int_fp.sub int_fm).bochnerIntegralExists).symm.trans hsplit
+          rw [hv]
+          ring
         _ = (∫ x : α, f x ∂μ) + ε := by
           congr 1
           change (2 : ℝ) * (ε / 2) = ε
@@ -504,20 +511,25 @@ theorem exists_upperSemicontinuous_lt_integral_gt [SigmaFinite μ] (f : α → �
     ∃ g : α → EReal,
       (∀ x, (g x : EReal) < f x) ∧
       UpperSemicontinuous g ∧
-      Integrable (fun x => EReal.toReal (g x)) μ ∧
-      (∀ᵐ x ∂μ, ⊥ < g x) ∧ (∫ x, f x ∂μ) < (∫ x, EReal.toReal (g x) ∂μ) + ε := by
-  rcases exists_lt_lowerSemicontinuous_integral_lt (fun x => -f x) hf.neg εpos with
+      ∃ hg : Integrable (fun x => EReal.toReal (g x)) μ,
+        (∀ᵐ x ∂μ, ⊥ < g x) ∧
+        (∫ x, f x ∂μ) < integral μ (fun x ↦ (g x).toReal) hg.bochnerIntegralExists + ε := by
+  rcases exists_lt_lowerSemicontinuous_integral_lt (-f) hf.neg εpos with
     ⟨g, g_lt_f, gcont, g_integrable, g_lt_top, gint⟩
-  refine ⟨fun x => -g x, ?_, ?_, ?_, ?_, ?_⟩
-  · exact fun x => EReal.neg_lt_comm.1 (by simpa only [EReal.coe_neg] using g_lt_f x)
+  have hneg : Integrable (fun x ↦ (-g x).toReal) μ := by simpa using g_integrable.neg
+  refine ⟨fun x => -g x, ?_, ?_, hneg, ?_, ?_⟩
+  · exact fun x => EReal.neg_lt_comm.1 (by
+      simpa only [Pi.neg_apply, EReal.coe_neg] using g_lt_f x)
   · exact
       continuous_neg.comp_lowerSemicontinuous_antitone gcont fun x y hxy =>
         EReal.neg_le_neg_iff.2 hxy
-  · convert! g_integrable.neg
-    simp
   · simpa [bot_lt_iff_ne_bot, lt_top_iff_ne_top] using g_lt_top
-  · simp_rw [integral_neg, lt_neg_add_iff_add_lt] at gint
-    rw [add_comm] at gint
-    simpa [integral_neg] using gint
+  · rw [integral_neg hf.bochnerIntegralExists] at gint
+    have he : (fun x ↦ (-g x).toReal) =ᵐ[μ] -(fun x ↦ (g x).toReal) :=
+      Filter.Eventually.of_forall fun x ↦ by simp
+    rw [integral_congr_ae he hneg.bochnerIntegralExists,
+      integral_neg g_integrable.bochnerIntegralExists]
+    linarith
+
 
 end MeasureTheory

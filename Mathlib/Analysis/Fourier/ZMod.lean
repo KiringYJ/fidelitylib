@@ -1,13 +1,14 @@
 /-
 Copyright (c) 2024 David Loeffler. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: David Loeffler
+Authors: David Loeffler, Yi-Jing Tseng
 -/
 module
 
 public import Mathlib.Algebra.Group.EvenFunction
 public import Mathlib.Analysis.SpecialFunctions.Complex.CircleAddChar
 public import Mathlib.Analysis.Fourier.FourierTransform
+public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 public import Mathlib.NumberTheory.DirichletCharacter.GaussSum
 
 /-!
@@ -129,15 +130,21 @@ lemma invDFT_def' (Ψ : ZMod N → E) : 𝓕⁻ Ψ = fun k ↦ (N : ℂ)⁻¹ �
 lemma dft_apply_zero (Φ : ZMod N → E) : 𝓕 Φ 0 = ∑ j, Φ j := by
   simp only [dft_apply, mul_zero, neg_zero, map_zero_eq_one, one_smul]
 
-/--
-The discrete Fourier transform agrees with the general one (assuming the target space is a complete
-normed space).
--/
-lemma dft_eq_fourier {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E] [CompleteSpace E]
+/-- The discrete Fourier transform is a Fourier integral for counting measure.
+The integral exists for every finite input, even in an incomplete target. -/
+lemma hasFourierIntegral_dft {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
     (Φ : ZMod N → E) (k : ZMod N) :
-    𝓕 Φ k = Fourier.fourierIntegral toCircle Measure.count Φ k := by
-  simp only [dft_apply, stdAddChar_apply, Fourier.fourierIntegral_def, Circle.smul_def,
-    integral_countable <| .of_finite .., count_real_singleton, one_smul, tsum_fintype]
+    VectorFourier.HasFourierIntegral toCircle Measure.count (LinearMap.mul _ _) Φ k (𝓕 Φ k) := by
+  have h := HasBochnerIntegral.fintype
+    (Integrable.of_finite (f := fun j ↦ toCircle (-(j * k)) • Φ j) (μ := Measure.count))
+  simpa only [dft_apply, stdAddChar_apply, count_real_singleton, one_smul, Circle.smul_def]
+    using! h
+
+lemma dft_eq_fourier {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
+    (Φ : ZMod N → E) (k : ZMod N) :
+    𝓕 Φ k = Fourier.fourierIntegral toCircle Measure.count Φ k
+      (hasFourierIntegral_dft Φ k).bochnerIntegralExists :=
+  (hasFourierIntegral_dft Φ k).integral_eq.symm
 
 end defs
 

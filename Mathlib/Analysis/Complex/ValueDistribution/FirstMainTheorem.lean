@@ -50,7 +50,8 @@ lemma characteristic_sub_characteristic_zero (hf : Meromorphic f)
     characteristic f ⊤ hf (frequently_coe_ne_top f) R -
       characteristic f 0 hf (fun z ↦ (frequently_coe_ne_zero_iff (hf z)).mpr (h₀ z trivial)) R
         (fun e ↦ WithTop.coe_injective.ne_iff.mpr (hr e)) =
-      circleAverage (log ‖f ·‖) 0 R - (divisor f Set.univ h₀).logCounting R := by
+      circleAverage (log ‖f ·‖) 0 R hf.meromorphicOn.circleIntegrable_log_norm.circleAverageExists -
+        (divisor f Set.univ h₀).logCounting R := by
   let ha z := (frequently_coe_ne_zero_iff (hf z)).mpr (h₀ z trivial)
   have hp := proximity_sub_proximity_zero_eq_circleAverage hf ha R hr
   have hc := congrFun (log_counting_zero_sub_logCounting_top hf h₀) R
@@ -132,8 +133,9 @@ theorem abs_characteristic_sub_characteristic_shift_le {r : ℝ} (h : Meromorphi
   change |(_ : ℝ) - _| ≤ _
   rw [show characteristic f ⊤ h (frequently_coe_ne_top f) r -
       characteristic (f · - a₀) ⊤ (h.fun_sub (.const a₀)) _ r = _ from hshift]
-  simp only [Pi.sub_apply, proximity_top_apply, ← circleAverage_sub h₁f h₂f]
-  apply le_trans abs_circleAverage_le_circleAverage_abs
+  simp only [Pi.sub_apply, proximity_top_apply,
+    ← circleAverage_sub h₁f.circleAverageExists h₂f.circleAverageExists]
+  apply le_trans (abs_circleAverage_le_circleAverage_abs (h₁f.sub h₂f))
   apply circleAverage_mono_on_of_le_circle
   · apply (h₁f.sub h₂f).abs
   · intro θ hθ

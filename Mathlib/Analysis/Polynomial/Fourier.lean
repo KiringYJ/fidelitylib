@@ -69,13 +69,18 @@ zero if `n < 0`. -/
 theorem fourierCoeff_toAddCircle (n : ℤ) :
     fourierCoeff (T := 2 * π) p.toAddCircle n = if 0 ≤ n then p.coeff n.natAbs else 0 := by
   have : n < 0 ∨ ∃ k : ℕ, n = k := lt_or_ge n 0 |>.imp_right Int.eq_ofNat_of_zero_le
-  induction p using Polynomial.induction_on' with obtain (hn | ⟨k, rfl⟩) := this
+  induction p using Polynomial.induction_on' with
   | add p q hp hq =>
-    simp_all [not_le_of_gt, fourierCoeff.add (toAddCircle.integrable p) (toAddCircle.integrable q)]
+    simp only [map_add, ContinuousMap.coe_add, coeff_add,
+      fourierCoeff.add (fourierCoeffExists_continuous p.toAddCircle n)
+        (fourierCoeffExists_continuous q.toAddCircle n), hp, hq]
+    split <;> simp
   | monomial m a =>
-    simp_all [not_le_of_gt, coeff_monomial, toAddCircle_monomial_eq_smul_fourier,
-      fourierCoeff.const_smul, fourierCoeff_fourier, Pi.single_apply]
-    grind
+    have h := congrFun (fourierCoeff_fourier (T := 2 * π) (m : ℤ)) n
+    obtain hn | ⟨k, rfl⟩ := this <;>
+      simp_all [not_le_of_gt, coeff_monomial, toAddCircle_monomial_eq_smul_fourier,
+        fourierCoeff.const_smul _ _ _ (fourierCoeffExists_continuous _ _), Pi.single_apply]
+    all_goals grind
 
 /-- The `n`th Fourier coefficient of a polynomial is the coefficient of `X ^ n` -/
 theorem fourierCoeff_toAddCircle_natCast (n : ℕ) :
@@ -100,15 +105,19 @@ theorem sum_sq_norm_coeff_eq_circleAverage : ∑ i ∈ p.support, ‖p.coeff i�
     · simp [h]
   simp only [Finset.sum_map, Function.Embedding.coeFn_mk, Nat.cast_nonneg,
     ↓reduceIte, Int.natAbs_natCast, ContinuousMap.coe_toLp] at this
-  have h1 : ∫ (t : AddCircle (2 * π)), ‖toAddCircle p t‖ ^ 2 ∂haarAddCircle =
-      ∫ (t : AddCircle (2 * π)),
-        ‖(ContinuousMap.toAEEqFun haarAddCircle (toAddCircle p)) t‖ ^ 2 ∂haarAddCircle := by
-    refine integral_congr_ae ?_
+  have hi : HasBochnerIntegral (fun t ↦ ‖toAddCircle p t‖ ^ 2)
+      (∑ i ∈ p.support, ‖p.coeff i‖ ^ 2) haarAddCircle := by
+    rw [this]
+    refine (hasBochnerIntegral_integral _).congr ?_
     filter_upwards [ContinuousMap.coeFn_toAEEqFun haarAddCircle (toAddCircle p)] with t ht
-    rw [← ht]
-  rw [this, ← h1, AddCircle.integral_haarAddCircle, Real.circleAverage,
-    ← AddCircle.intervalIntegral_preimage (2 * π) 0]
-  simp [toAddCircle, toCircle, circleMap]
+    rw [ht]
+  have hv := AddCircle.hasIntervalIntegral_preimage (2 * π) 0
+    (AddCircle.hasBochnerIntegral_volume hi)
+  rw [zero_add] at hv
+  symm
+  apply HasCircleAverage.circleAverage_eq
+  unfold HasCircleAverage
+  simpa [toAddCircle, toCircle, circleMap] using hv
 
 end complex
 end Polynomial

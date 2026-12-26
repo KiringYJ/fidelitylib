@@ -88,12 +88,23 @@ variable (ι)
 in the unit ball, via integration against Lebesgue measure. -/
 def L : MvPolynomial ι ℝ →ₗ[ℝ]
     Module.Dual ℝ (ContDiffSupportedOn ℝ (EuclideanSpace ℝ ι) ℝ ⊤ (closedBall 0 1)) :=
-  have int := ContDiffSupportedOn.integrable_eval_mul (ι := ι)
-  .mk₂ ℝ (fun p f ↦ ∫ x : EuclideanSpace ℝ ι, eval x p • f x)
-    (fun p₁ p₂ f ↦ by simp [add_mul, integral_add (int p₁ f) (int p₂ f)])
-    (fun r p f ↦ by simp [mul_assoc, integral_const_mul])
-    (fun p f₁ f₂ ↦ by simp_rw [smul_eq_mul, ← integral_add (int p _) (int p _), ← mul_add]; rfl)
-    fun r p f ↦ by simp_rw [← integral_smul, smul_comm r]; rfl
+  have hi := fun p f ↦ (integrable_eval_mul (ι := ι) p f).bochnerIntegralExists
+  have h := fun p f ↦ hasBochnerIntegral_integral (hi p f)
+  .mk₂ ℝ (fun p f ↦ integral volume _ (hi p f))
+    (fun p q f ↦ by
+      apply (integral_eq_iff_hasBochnerIntegral _).mpr
+      exact ((h p f).add (h q f)).congr (ae_of_all _ fun x ↦ by simp [add_mul]))
+    (fun r p f ↦ by
+      apply (integral_eq_iff_hasBochnerIntegral _).mpr
+      exact ((h p f).smul r).congr (ae_of_all _ fun x ↦ by simp [mul_assoc]))
+    (fun p f g ↦ by
+      apply (integral_eq_iff_hasBochnerIntegral _).mpr
+      refine ((h p f).add (h p g)).congr (ae_of_all _ fun x ↦ ?_)
+      exact (mul_add _ _ _).symm)
+    fun r p f ↦ by
+      apply (integral_eq_iff_hasBochnerIntegral _).mpr
+      refine ((h p f).smul r).congr (ae_of_all _ fun x ↦ ?_)
+      exact mul_left_comm _ _ _
 
 set_option backward.isDefEq.respectTransparency.types false in
 lemma inj_L : Injective (L ι) :=
@@ -103,7 +114,12 @@ lemma inj_L : Injective (L ι) :=
         (p.continuous_eval.comp (continuous_ofLp 2 _)
           |>.locallyIntegrable.locallyIntegrableOn _)
         fun g hg _h2g g_supp ↦ by
-          simpa [mul_comm (g _), L] using congr($hp ⟨g, g_supp.trans ball_subset_closedBall, hg⟩)
+          let φ : ContDiffSupportedOn ℝ (EuclideanSpace ℝ ι) ℝ ⊤ (closedBall 0 1) :=
+            ⟨g, g_supp.trans ball_subset_closedBall, hg⟩
+          have he : integral volume _ (integrable_eval_mul p φ).bochnerIntegralExists = 0 :=
+            congr($hp φ)
+          refine ((integral_eq_iff_hasBochnerIntegral _).mp he).congr (ae_of_all _ fun x ↦ ?_)
+          exact mul_comm _ _
     simp_rw [MvPolynomial.funext_iff, map_zero]
     refine fun x ↦ AnalyticOnNhd.eval_linearMap (EuclideanSpace.equiv ι ℝ).toLinearMap p
       |>.eqOn_zero_of_preconnected_of_eventuallyEq_zero
@@ -118,9 +134,12 @@ lemma inj_L : Injective (L ι) :=
 lemma hairer (N : ℕ) (ι : Type*) [Fintype ι] :
     ∃ (ρ : EuclideanSpace ℝ ι → ℝ), tsupport ρ ⊆ closedBall 0 1 ∧ ContDiff ℝ ∞ ρ ∧
     ∀ (p : MvPolynomial ι ℝ), p.totalDegree ≤ N →
-    ∫ x : EuclideanSpace ℝ ι, eval x p • ρ x = eval 0 p := by
+    HasBochnerIntegral (fun x : EuclideanSpace ℝ ι ↦ eval x p • ρ x) (eval 0 p) volume := by
   have := (inj_L ι).comp (restrictTotalDegree ι ℝ N).injective_subtype
   rw [← LinearMap.coe_comp] at this
   obtain ⟨⟨φ, supφ, difφ⟩, hφ⟩ :=
     LinearMap.flip_surjective_iff₁.2 this ((aeval 0).toLinearMap.comp <| Submodule.subtype _)
-  exact ⟨φ, supφ, difφ, fun P hP ↦ congr($hφ ⟨P, (mem_restrictTotalDegree ι N P).mpr hP⟩)⟩
+  refine ⟨φ, supφ, difφ, fun P hP ↦ ?_⟩
+  exact (integral_eq_iff_hasBochnerIntegral
+    (integrable_eval_mul P ⟨φ, supφ, difφ⟩).bochnerIntegralExists).mp
+      congr($hφ ⟨P, (mem_restrictTotalDegree ι N P).mpr hP⟩)

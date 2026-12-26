@@ -46,8 +46,9 @@ noncomputable def trapezoidal_integral (f : ℝ → ℝ) (N : ℕ) (a b : ℝ)
 
 /-- The signed error of trapezoidal integration. -/
 noncomputable def trapezoidal_error (f : ℝ → ℝ) (N : ℕ) (a b : ℝ)
-    (hN : 0 < N := by first | assumption | positivity) : ℝ :=
-  (trapezoidal_integral f N a b) - (∫ x in a..b, f x)
+    (hN : 0 < N := by first | assumption | positivity)
+    (hf : IntervalIntegralExists f volume a b := by interval_integral_exists) : ℝ :=
+  trapezoidal_integral f N a b hN - intervalIntegral f a b volume hf
 
 /-- Just like exact integration, the trapezoidal approximation retains the same magnitude but
 changes sign when the endpoints are swapped. -/
@@ -63,13 +64,15 @@ theorem trapezoidal_integral_symm (f : ℝ → ℝ) {N : ℕ} (N_nonzero : 0 < N
   rw [Nat.monus_monus, add_comm 1, Nat.cast_add, Nat.cast_monus (mem_range.mp hk),
     Nat.cast_monus N_nonzero]
   apply congr_arg
-  field
+  field_simp
+  ring
 
 /-- The signed error of the trapezoidal rule changes sign when the endpoints are swapped. -/
-theorem trapezoidal_error_symm (f : ℝ → ℝ) {N : ℕ} (N_nonzero : 0 < N) (a b : ℝ) :
+theorem trapezoidal_error_symm (f : ℝ → ℝ) {N : ℕ} (N_nonzero : 0 < N) (a b : ℝ)
+    (hf : IntervalIntegralExists f volume a b := by interval_integral_exists) :
     trapezoidal_error f N a b = -trapezoidal_error f N b a := by
   unfold trapezoidal_error
-  rw [trapezoidal_integral_symm f N_nonzero a b, integral_symm, neg_sub_neg, neg_sub]
+  rw [trapezoidal_integral_symm f N_nonzero a b, integral_symm b a hf.symm, neg_sub_neg, neg_sub]
 
 /-- Just like exact integration, the trapezoidal integration from `a` to `a` is zero. -/
 @[simp]
@@ -111,25 +114,35 @@ theorem trapezoidal_integral_ext {f : ℝ → ℝ} {N : ℕ} {a h : ℝ} (N_nonz
       ← sum_trapezoidal_integral_adjacent_intervals (Nat.add_pos_left N_nonzero 1),
       sum_range_succ, Nat.cast_add_one]
 
-/-- Since we have `sum_[]_adjacent_intervals` theorems for both exact and trapezoidal integration,
-it's natural to combine them into a similar formula for the error.  This theorem is in particular
-used in the proof of the general error bound. -/
-theorem sum_trapezoidal_error_adjacent_intervals {f : ℝ → ℝ} {N : ℕ} {a h : ℝ} (N_nonzero : 0 < N)
-    (h_f_int : IntervalIntegrable f volume a (a + N * h)) :
-    ∑ i ∈ range N, trapezoidal_error f 1 (a + i * h) (a + (i + 1) * h)
-      = trapezoidal_error f N a (a + N * h) := by
-  unfold trapezoidal_error
-  rw [sum_sub_distrib, sum_trapezoidal_integral_adjacent_intervals N_nonzero]
-  norm_cast
-  rw [sum_integral_adjacent_intervals]
-  · simp
-  · intro k hk
-    suffices ∀ {k : ℕ}, k ≤ N → a + k * h ∈ [[a, a + N * h]] from
-      IntervalIntegrable.mono h_f_int (Set.uIcc_subset_uIcc (this hk.le) (this hk)) le_rfl
+theorem trapezoidal_intervalIntegralExists {f : ℝ → ℝ} {N : ℕ} {a h : ℝ}
+    (hi : IntervalIntegrable f volume a (a + N * h)) (k : ℕ) (hk : k < N) :
+    IntervalIntegralExists f volume (a + k * h) (a + (k + 1) * h) := by
+  have hm : ∀ {k : ℕ}, k ≤ N → a + k * h ∈ [[a, a + N * h]] := by
     rcases le_total h 0 with h_neg | h_pos <;> intro k hk <;> rw [← Nat.cast_le (α := ℝ)] at hk
     · simpa [Set.mem_uIcc] using .inr
         ⟨mul_le_mul_of_nonpos_right hk h_neg, mul_nonpos_of_nonneg_of_nonpos k.cast_nonneg h_neg⟩
     · exact Set.mem_uIcc_of_le (le_add_of_nonneg_right (by positivity)) (by grw [hk])
+  have hnext := hm (k := k + 1) hk
+  rw [Nat.cast_add_one] at hnext
+  exact (hi.mono_set (Set.uIcc_subset_uIcc (hm hk.le) hnext)).intervalIntegralExists
+
+/-- The signed error of the whole partition is the sum of the errors of its pieces. -/
+theorem sum_trapezoidal_error_adjacent_intervals {f : ℝ → ℝ} {N : ℕ} {a h : ℝ} (N_nonzero : 0 < N)
+    (h_f_int : IntervalIntegrable f volume a (a + N * h)) :
+    ∑ i ∈ (range N).attach, trapezoidal_error f 1 (a + i.val * h) (a + (i.val + 1) * h)
+      one_pos (trapezoidal_intervalIntegralExists h_f_int i.val (mem_range.mp i.property))
+      = trapezoidal_error f N a (a + N * h) := by
+  have hx (k : ℕ) (hk : k < N) : IntervalIntegralExists f volume (a + k * h)
+      (a + ((k + 1 : ℕ) : ℝ) * h) := by
+    rw [Nat.cast_add_one]
+    exact trapezoidal_intervalIntegralExists h_f_int k hk
+  have H := sum_integral_adjacent_intervals (a := fun i ↦ a + i * h) hx
+  unfold trapezoidal_error
+  rw [sum_sub_distrib]
+  refine congrArg₂ (· - ·) ?_ ?_
+  · exact (Finset.sum_attach (range N) (fun i : ℕ ↦ trapezoidal_integral f 1 (a + i * h)
+      (a + (i + 1) * h))).trans (sum_trapezoidal_integral_adjacent_intervals N_nonzero)
+  · simpa only [Nat.cast_zero, zero_mul, add_zero, Nat.cast_add_one] using H
 
 /-- The most basic case possible: two ordered points, with N = 1. This lemma is used in the proof of
 the general error bound later on. -/
@@ -137,22 +150,24 @@ private lemma trapezoidal_error_le_of_lt' {f : ℝ → ℝ} {ζ : ℝ} {a b : �
     (h_df : DifferentiableOn ℝ f (Icc a b))
     (h_ddf : DifferentiableOn ℝ (derivWithin f (Icc a b)) (Icc a b))
     (fpp_bound : ∀ x, |iteratedDerivWithin 2 f (Icc a b) x| ≤ ζ) :
-    |trapezoidal_error f 1 a b| ≤ (b - a) ^ 3 * ζ / 12 := by
+    |trapezoidal_error f 1 a b one_pos
+      (h_df.continuousOn.intervalIntegrable_of_Icc a_lt_b.le).intervalIntegralExists| ≤
+        (b - a) ^ 3 * ζ / 12 := by
   rw [mul_div_assoc₀, mul_comm]
-  let g (t : ℝ) := trapezoidal_error f 1 a t
+  obtain ⟨P, _, hP⟩ := exists_continuousOn_primitive h_df.continuousOn.integrableOn_Icc
+    a (left_mem_Icc.mpr a_lt_b.le)
+  let g (t : ℝ) := trapezoidal_integral f 1 a t - P t
   -- Hand-computed expressions for g' and g''.
   let dg (t : ℝ) := (1 / 2) * (f a + f t) + ((t - a) / 2) * (derivWithin f (Icc a b) t) - f t
   let ddg (t : ℝ) := ((t - a) / 2) * (iteratedDerivWithin 2 f (Icc a b) t)
   -- Compute g' by applying standard derivative identities.
   have h_dg (y : ℝ) (hy : y ∈ Icc a b) : HasDerivWithinAt g (dg y) (Icc a b) y := by
-    simp only [g, trapezoidal_error, trapezoidal_integral_one]
+    simp only [g, trapezoidal_integral_one]
     refine fun_sub (fun_mul (div_const (sub_const _ (hasDerivWithinAt_id _ _)) _)
       (const_add _ (h_df y hy).hasDerivWithinAt)) ?_
     have := Fact.mk hy -- Needed for integral_hasDerivWithinAt_right
-    apply integral_hasDerivWithinAt_right
-    · exact (h_df.continuousOn.mono (Icc_subset_Icc le_rfl hy.2)).intervalIntegrable_of_Icc hy.1
-    · exact h_df.continuousOn.stronglyMeasurableAtFilter_nhdsWithin measurableSet_Icc y
-    · exact h_df.continuousOn.continuousWithinAt hy
+    exact integral_hasDerivWithinAt_right
+      (Filter.mem_of_superset self_mem_nhdsWithin hP) (h_df.continuousOn.continuousWithinAt hy)
   -- Compute g'', once again applying standard derivative identities.
   have h_ddg (y : ℝ) (hx : y ∈ Icc a b) : HasDerivWithinAt dg (ddg y) (Icc a b) y := by
     -- The eventual expression for g'' has several terms that cancel, which we have to undo here
@@ -184,7 +199,11 @@ private lemma trapezoidal_error_le_of_lt' {f : ℝ → ℝ} {ζ : ℝ} {a b : �
       (fun x hx ↦ (h x hx).continuousWithinAt)
       (fun x hx ↦ by grind [Icc_mem_nhdsGE_of_mem, mono_of_mem_nhdsWithin])
       (by simp [h0]) hB (fun x hx ↦ h_bound x (Ico_subset_Icc_self hx)) ht
-  exact (key h_dg (trapezoidal_error_eq f 1 a) (key h_ddg (by ring) bound_ddg) b
+  have hzero : g a = 0 := by
+    simp [g, (hP a (left_mem_Icc.mpr a_lt_b.le)).unique .refl]
+  unfold trapezoidal_error
+  rw [(hP b (right_mem_Icc.mpr a_lt_b.le)).intervalIntegral_eq]
+  exact (key h_dg hzero (key h_ddg (by ring) bound_ddg) b
     ⟨a_lt_b.le, le_rfl⟩).trans_eq (by ring_nf)
 
 /-- The hard part of the trapezoidal rule error bound: proving it in the case of a non-empty closed
@@ -195,58 +214,70 @@ private lemma trapezoidal_error_le_of_lt {f : ℝ → ℝ} {ζ : ℝ} {a b : ℝ
     (h_ddf : DifferentiableOn ℝ (derivWithin f (Icc a b)) (Icc a b))
     (fpp_bound : ∀ x, |iteratedDerivWithin 2 f (Icc a b) x| ≤ ζ)
     {N : ℕ} (N_nonzero : 0 < N) :
-    |trapezoidal_error f N a b| ≤ (b - a) ^ 3 * ζ / (12 * (N : ℝ) ^ 2) := by
+    |trapezoidal_error f N a b N_nonzero
+      (h_df.continuousOn.intervalIntegrable_of_Icc a_lt_b.le).intervalIntegralExists|
+      ≤ (b - a) ^ 3 * ζ / (12 * (N : ℝ) ^ 2) := by
   let h := (b - a) / (N : ℝ)
   let ak (k : ℕ) := a + k * h
   have h0 : ∀ k : ℕ, ak (k + 1) - ak k = h := by simp [ak, ← sub_mul]
   have hab : 0 < b - a := sub_pos.mpr a_lt_b
   have hpos : 0 < h := by positivity
-  have hb : b = a + N * h := by field
-  rw [hb, ← sum_trapezoidal_error_adjacent_intervals N_nonzero
-    (hb ▸ h_df.continuousOn.intervalIntegrable_of_Icc a_lt_b.le)]
-  grw [abs_sum_le_sum_abs]
-  suffices ∀ k ∈ range N, |trapezoidal_error f 1 (ak k) (ak (k + 1))| ≤ (ζ / 12) * h ^ 3 by
-    norm_cast
-    calc
-      _ ≤ ∑ k ∈ range N, ζ / 12 * h ^ 3 := sum_le_sum this
-      _ = N * (ζ / 12 * h ^ 3)          := by simp [sum_const]
-      _ = _                             := by push_cast; field
-  intro k hk
-  rw [Finset.mem_range] at hk
-  have h1 : a ≤ ak k := by simp only [ak, le_add_iff_nonneg_right]; positivity
-  have h2 : ak (k + 1) ≤ b := by simp only [ak, hb]; grw [Nat.lt_iff_add_one_le.mp hk]
-  have h3 : Icc (ak k) (ak (k + 1)) ⊆ Icc a b := Icc_subset_Icc h1 h2
-  have h4 : ak k < ak (k + 1) := by rwa [← sub_pos, h0]
-  have h5 : EqOn (derivWithin f (Icc a b))
-      (derivWithin f (Icc (ak k) (ak (k + 1)))) (Icc (ak k) (ak (k + 1))) := by
-    intro x hx
-    change derivWithin f (Icc a b) x = derivWithin f (Icc (ak k) (ak (k + 1))) x
-    rw [← derivWithin_subset h3 (uniqueDiffOn_Icc h4 x hx) (h_df x (h3 hx))]
-  have h6 : EqOn (iteratedDerivWithin 2 f (Icc a b))
-    (iteratedDerivWithin 2 f (Icc (ak k) (ak (k + 1)))) (Icc (ak k) (ak (k + 1))) := by
-    intro x hx
-    simp only [iteratedDerivWithin_succ', iteratedDerivWithin_zero]
-    rw [← derivWithin_subset h3 (uniqueDiffOn_Icc h4 x hx) (h_ddf x (h3 hx))]
-    exact derivWithin_congr h5 (h5 hx)
-  have h7 (x : ℝ) : |iteratedDerivWithin 2 f (Set.Icc (ak k) (ak (k + 1))) x| ≤ ζ := by
-    by_cases hx : x ∈ Icc (ak k) (ak (k + 1))
-    · grw [← h6 hx, fpp_bound]
-    · have h_cl : x ∉ closure (Icc (ak k) (ak (k + 1))) := by rwa [closure_Icc]
-      rw [iteratedDerivWithin_succ]
-      dsimp only
-      rw [derivWithin_zero_of_notMem_closure h_cl, abs_zero]
-      exact (abs_nonneg _).trans (fpp_bound 0)
-  refine (trapezoidal_error_le_of_lt' (ζ := ζ) h4 (h_df.mono h3) ?_ h7).trans_eq ?_
-  · refine h_ddf.congr_mono (fun x hx ↦ ?_) h3
-    exact derivWithin_subset h3 (uniqueDiffOn_Icc h4 x hx) (h_df x (h3 hx))
-  · rw [h0, mul_div_assoc₀, mul_comm]
+  have hb : b = a + N * h := by unfold h; field_simp; ring
+  have hi : IntervalIntegrable f volume a (a + N * h) :=
+    hb ▸ h_df.continuousOn.intervalIntegrable_of_Icc a_lt_b.le
+  have local_bound (k : ℕ) (hk : k < N) :
+      |trapezoidal_error f 1 (ak k) (ak (k + 1)) one_pos
+        (by simpa only [ak, Nat.cast_add_one] using trapezoidal_intervalIntegralExists hi k hk)| ≤
+        (ζ / 12) * h ^ 3 := by
+    have h1 : a ≤ ak k := by simp only [ak, le_add_iff_nonneg_right]; positivity
+    have h2 : ak (k + 1) ≤ b := by simp only [ak, hb]; grw [Nat.lt_iff_add_one_le.mp hk]
+    have h3 : Icc (ak k) (ak (k + 1)) ⊆ Icc a b := Icc_subset_Icc h1 h2
+    have h4 : ak k < ak (k + 1) := by rwa [← sub_pos, h0]
+    have h5 : EqOn (derivWithin f (Icc a b))
+        (derivWithin f (Icc (ak k) (ak (k + 1)))) (Icc (ak k) (ak (k + 1))) := by
+      intro x hx
+      change derivWithin f (Icc a b) x = derivWithin f (Icc (ak k) (ak (k + 1))) x
+      rw [← derivWithin_subset h3 (uniqueDiffOn_Icc h4 x hx) (h_df x (h3 hx))]
+    have h6 : EqOn (iteratedDerivWithin 2 f (Icc a b))
+      (iteratedDerivWithin 2 f (Icc (ak k) (ak (k + 1)))) (Icc (ak k) (ak (k + 1))) := by
+      intro x hx
+      simp only [iteratedDerivWithin_succ', iteratedDerivWithin_zero]
+      rw [← derivWithin_subset h3 (uniqueDiffOn_Icc h4 x hx) (h_ddf x (h3 hx))]
+      exact derivWithin_congr h5 (h5 hx)
+    have h7 (x : ℝ) : |iteratedDerivWithin 2 f (Set.Icc (ak k) (ak (k + 1))) x| ≤ ζ := by
+      by_cases hx : x ∈ Icc (ak k) (ak (k + 1))
+      · grw [← h6 hx, fpp_bound]
+      · have h_cl : x ∉ closure (Icc (ak k) (ak (k + 1))) := by rwa [closure_Icc]
+        rw [iteratedDerivWithin_succ]
+        dsimp only
+        rw [derivWithin_zero_of_notMem_closure h_cl, abs_zero]
+        exact (abs_nonneg _).trans (fpp_bound 0)
+    refine (trapezoidal_error_le_of_lt' (ζ := ζ) h4 (h_df.mono h3) ?_ h7).trans_eq ?_
+    · refine h_ddf.congr_mono (fun x hx ↦ ?_) h3
+      exact derivWithin_subset h3 (uniqueDiffOn_Icc h4 x hx) (h_df x (h3 hx))
+    · rw [h0, mul_div_assoc₀, mul_comm]
+  have he : trapezoidal_error f N a b N_nonzero
+      (h_df.continuousOn.intervalIntegrable_of_Icc a_lt_b.le).intervalIntegralExists =
+      trapezoidal_error f N a (a + N * h) N_nonzero hi.intervalIntegralExists := by
+    congr 1
+  rw [he, ← sum_trapezoidal_error_adjacent_intervals N_nonzero hi]
+  refine (abs_sum_le_sum_abs _ _).trans ?_
+  calc
+    _ ≤ ∑ _i ∈ (range N).attach, ζ / 12 * h ^ 3 := by
+      apply sum_le_sum
+      intro i _
+      simpa only [ak, Nat.cast_add_one] using local_bound i.val (mem_range.mp i.property)
+    _ = N * (ζ / 12 * h ^ 3) := by simp [sum_const]
+    _ = _ := by unfold h; field_simp
 
 /-- The standard error bound for trapezoidal integration on the general interval `[[a, b]]`. -/
 theorem trapezoidal_error_le {f : ℝ → ℝ} {a b : ℝ}
     (h_df : DifferentiableOn ℝ f [[a, b]])
     (h_ddf : DifferentiableOn ℝ (derivWithin f [[a, b]]) [[a, b]]) {ζ : ℝ}
     (fpp_bound : ∀ x, |iteratedDerivWithin 2 f [[a, b]] x| ≤ ζ) {N : ℕ} (N_nonzero : 0 < N) :
-    |trapezoidal_error f N a b| ≤ |b - a| ^ 3 * ζ / (12 * (N : ℝ) ^ 2) := by
+    |trapezoidal_error f N a b N_nonzero
+      h_df.continuousOn.intervalIntegrable.intervalIntegralExists|
+      ≤ |b - a| ^ 3 * ζ / (12 * (N : ℝ) ^ 2) := by
   rcases lt_trichotomy a b with h_lt | h_eq | h_gt
   -- Standard case: a < b
   · rw [uIcc_of_lt h_lt] at *
@@ -257,14 +288,18 @@ theorem trapezoidal_error_le {f : ℝ → ℝ} {a b : ℝ}
   -- Slightly trickier case: a > b (requires flipping the direction and sign of the true and
   -- approximate integrals)
   · rw [uIcc_of_gt h_gt] at *
-    rw [abs_of_neg (sub_neg.mpr h_gt), neg_sub, trapezoidal_error_symm f N_nonzero a b, abs_neg]
+    rw [abs_of_neg (sub_neg.mpr h_gt), neg_sub, trapezoidal_error_symm f N_nonzero a b
+      (h_df.continuousOn.intervalIntegrable_of_Icc h_gt.le).symm.intervalIntegralExists, abs_neg]
     exact trapezoidal_error_le_of_lt h_gt h_df h_ddf fpp_bound N_nonzero
 
 /-- The error bound for trapezoidal integration in the slightly weaker, but very common, case where
 `f` is `C^2`. -/
 theorem trapezoidal_error_le_of_c2 {f : ℝ → ℝ} {a b : ℝ} (h_f_c2 : ContDiffOn ℝ 2 f [[a, b]])
     {ζ : ℝ} (fpp_bound : ∀ x, |iteratedDerivWithin 2 f [[a, b]] x| ≤ ζ) {N : ℕ}
-    (N_nonzero : 0 < N) : |trapezoidal_error f N a b| ≤ |b - a| ^ 3 * ζ / (12 * (N : ℝ) ^ 2) := by
+    (N_nonzero : 0 < N) :
+    |trapezoidal_error f N a b N_nonzero
+      h_f_c2.continuousOn.intervalIntegrable.intervalIntegralExists|
+      ≤ |b - a| ^ 3 * ζ / (12 * (N : ℝ) ^ 2) := by
   -- This use of rcases slightly duplicates effort from the proof of trapezoidal_error_le, but doing
   -- it any other way that I can think of would be worse.
   rcases eq_or_ne a b with h_eq | h_ne

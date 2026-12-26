@@ -46,9 +46,10 @@ alias ⟨Integrable.eval, Integrable.of_eval⟩ := integrable_pi_iff
 variable [∀ i, NormedSpace ℝ (E i)] [∀ i, CompleteSpace (E i)]
 
 lemma eval_integral (hf : ∀ i, Integrable (f · i) μ) (i : ι) :
-    (∫ x, f x ∂μ) i = ∫ x, f x i ∂μ := by
-  simp [← ContinuousLinearMap.proj_apply (R := ℝ) i (∫ x, f x ∂μ),
-    ← ContinuousLinearMap.integral_comp_comm _ (Integrable.of_eval hf)]
+    (integral μ f (Integrable.of_eval hf).bochnerIntegralExists) i =
+      integral μ (fun x ↦ f x i) (hf i).bochnerIntegralExists :=
+  ((ContinuousLinearMap.proj (R := ℝ) i).integral_comp_comm
+    (Integrable.of_eval hf).bochnerIntegralExists).symm
 
 end Pi
 

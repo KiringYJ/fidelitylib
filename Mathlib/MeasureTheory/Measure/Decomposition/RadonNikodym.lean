@@ -344,58 +344,64 @@ lemma integrableOn_toReal_rnDeriv {s : Set α} (hμs : μ s ≠ ∞) :
   refine integrable_toReal_of_lintegral_ne_top (Measure.measurable_rnDeriv _ _).aemeasurable ?_
   exact ((setLIntegral_rnDeriv_le _).trans_lt hμs.lt_top).ne
 
-lemma setIntegral_toReal_rnDeriv_eq_withDensity' [SigmaFinite μ]
-    {s : Set α} (hs : MeasurableSet s) :
-    ∫ x in s, (μ.rnDeriv ν x).toReal ∂ν = (ν.withDensity (μ.rnDeriv ν)).real s := by
-  rw [integral_toReal (Measure.measurable_rnDeriv _ _).aemeasurable, measureReal_def]
-  · rw [ENNReal.toReal_eq_toReal_iff, ← withDensity_apply _ hs]
-    simp
-  · exact ae_restrict_of_ae (Measure.rnDeriv_lt_top _ _)
+lemma setIntegral_toReal_rnDeriv_eq_withDensity'
+    {s : Set α} (hs : MeasurableSet s)
+    (hfin : ν.withDensity (μ.rnDeriv ν) s ≠ ∞ := by finiteness) :
+    integral (ν.restrict s) (fun x ↦ (μ.rnDeriv ν x).toReal)
+      (integrable_toReal_of_lintegral_ne_top (measurable_rnDeriv _ _).aemeasurable
+        (by rwa [← withDensity_apply _ hs])).bochnerIntegralExists =
+      (ν.withDensity (μ.rnDeriv ν)).real s := by
+  rw [measureReal_def, integral_toReal (measurable_rnDeriv _ _).aemeasurable
+    (by rwa [← withDensity_apply _ hs]), withDensity_apply _ hs]
 
-lemma setIntegral_toReal_rnDeriv_eq_withDensity [SigmaFinite μ] [SFinite ν] (s : Set α) :
-    ∫ x in s, (μ.rnDeriv ν x).toReal ∂ν = (ν.withDensity (μ.rnDeriv ν)).real s := by
-  rw [integral_toReal (Measure.measurable_rnDeriv _ _).aemeasurable, measureReal_def]
-  · rw [ENNReal.toReal_eq_toReal_iff, ← withDensity_apply' _ s]
-    simp
-  · exact ae_restrict_of_ae (Measure.rnDeriv_lt_top _ _)
+lemma setIntegral_toReal_rnDeriv_eq_withDensity [SFinite ν]
+    (s : Set α)
+    (hfin : ν.withDensity (μ.rnDeriv ν) s ≠ ∞ := by finiteness) :
+    integral (ν.restrict s) (fun x ↦ (μ.rnDeriv ν x).toReal)
+      (integrable_toReal_of_lintegral_ne_top (measurable_rnDeriv _ _).aemeasurable
+        (by rwa [← withDensity_apply' _ s])).bochnerIntegralExists =
+      (ν.withDensity (μ.rnDeriv ν)).real s := by
+  rw [measureReal_def, integral_toReal (measurable_rnDeriv _ _).aemeasurable
+    (by rwa [← withDensity_apply' _ s]), withDensity_apply' _ s]
 
-lemma setIntegral_toReal_rnDeriv_le [SigmaFinite μ] {s : Set α} (hμs : μ s ≠ ∞) :
-    ∫ x in s, (μ.rnDeriv ν x).toReal ∂ν ≤ μ.real s := by
-  set t := toMeasurable μ s with ht
-  have ht_m : MeasurableSet t := measurableSet_toMeasurable μ s
-  have hμt : μ t ≠ ∞ := by rwa [ht, measure_toMeasurable s]
-  calc ∫ x in s, (μ.rnDeriv ν x).toReal ∂ν
-    ≤ ∫ x in t, (μ.rnDeriv ν x).toReal ∂ν := by
-        refine setIntegral_mono_set ?_ ?_ (subset_toMeasurable ..).eventuallySubset
-        · exact integrableOn_toReal_rnDeriv hμt
-        · exact ae_of_all _ (by simp)
-  _ = (withDensity ν (rnDeriv μ ν)).real t := setIntegral_toReal_rnDeriv_eq_withDensity' ht_m
-  _ ≤ μ.real t := by
-        simp only [measureReal_def]
-        gcongr
-        apply withDensity_rnDeriv_le
-  _ = μ.real s := by rw [measureReal_def, measureReal_def, measure_toMeasurable s]
+lemma setIntegral_toReal_rnDeriv_le {s : Set α} (hμs : μ s ≠ ∞) :
+    integral (ν.restrict s) (fun x ↦ (μ.rnDeriv ν x).toReal)
+      (integrableOn_toReal_rnDeriv hμs).bochnerIntegralExists ≤ μ.real s := by
+  have hi := ((setLIntegral_rnDeriv_le (μ := μ) (ν := ν) s).trans_lt hμs.lt_top).ne
+  rw [integral_toReal (measurable_rnDeriv _ _).aemeasurable hi, measureReal_def]
+  exact ENNReal.toReal_mono hμs (setLIntegral_rnDeriv_le _)
 
-lemma setIntegral_toReal_rnDeriv' [SigmaFinite μ] [HaveLebesgueDecomposition μ ν]
-    (hμν : μ ≪ ν) {s : Set α} (hs : MeasurableSet s) :
-    ∫ x in s, (μ.rnDeriv ν x).toReal ∂ν = μ.real s := by
-  rw [setIntegral_toReal_rnDeriv_eq_withDensity' hs, Measure.withDensity_rnDeriv_eq _ _ hμν,
-    measureReal_def]
+lemma setIntegral_toReal_rnDeriv' [HaveLebesgueDecomposition μ ν]
+    (hμν : μ ≪ ν) {s : Set α} (hs : MeasurableSet s) (hμs : μ s ≠ ∞ := by finiteness) :
+    integral (ν.restrict s) (fun x ↦ (μ.rnDeriv ν x).toReal)
+      (integrableOn_toReal_rnDeriv hμs).bochnerIntegralExists = μ.real s := by
+  rw [setIntegral_toReal_rnDeriv_eq_withDensity' hs
+    (by rwa [withDensity_rnDeriv_eq μ ν hμν]), withDensity_rnDeriv_eq μ ν hμν]
 
-lemma setIntegral_toReal_rnDeriv [SigmaFinite μ] [SigmaFinite ν] (hμν : μ ≪ ν) (s : Set α) :
-    ∫ x in s, (μ.rnDeriv ν x).toReal ∂ν = μ.real s := by
-  rw [setIntegral_toReal_rnDeriv_eq_withDensity s, Measure.withDensity_rnDeriv_eq _ _ hμν]
+lemma setIntegral_toReal_rnDeriv [SigmaFinite μ] [SigmaFinite ν]
+    (hμν : μ ≪ ν) (s : Set α) (hμs : μ s ≠ ∞ := by finiteness) :
+    integral (ν.restrict s) (fun x ↦ (μ.rnDeriv ν x).toReal)
+      (integrableOn_toReal_rnDeriv hμs).bochnerIntegralExists = μ.real s := by
+  rw [setIntegral_toReal_rnDeriv_eq_withDensity s
+    (by rwa [withDensity_rnDeriv_eq μ ν hμν]), withDensity_rnDeriv_eq μ ν hμν]
 
-lemma integral_toReal_rnDeriv [SigmaFinite μ] [SigmaFinite ν] (hμν : μ ≪ ν) :
-    ∫ x, (μ.rnDeriv ν x).toReal ∂ν = μ.real Set.univ := by
-  rw [← setIntegral_univ, setIntegral_toReal_rnDeriv hμν Set.univ]
+lemma integral_toReal_rnDeriv [IsFiniteMeasure μ] [SigmaFinite ν] (hμν : μ ≪ ν) :
+    integral ν (fun x ↦ (μ.rnDeriv ν x).toReal)
+      (integrable_toReal_of_lintegral_ne_top (measurable_rnDeriv _ _).aemeasurable
+        (lintegral_rnDeriv_lt_top μ ν).ne).bochnerIntegralExists = μ.real Set.univ := by
+  rw [integral_toReal (measurable_rnDeriv _ _).aemeasurable
+    (lintegral_rnDeriv_lt_top μ ν).ne, lintegral_rnDeriv hμν, measureReal_def]
 
 lemma integral_toReal_rnDeriv' [IsFiniteMeasure μ] [SigmaFinite ν] :
-    ∫ x, (μ.rnDeriv ν x).toReal ∂ν = μ.real Set.univ - (μ.singularPart ν).real Set.univ := by
-  rw [measureReal_def, measureReal_def,
+    integral ν (fun x ↦ (μ.rnDeriv ν x).toReal)
+      (integrable_toReal_of_lintegral_ne_top (measurable_rnDeriv _ _).aemeasurable
+        (lintegral_rnDeriv_lt_top μ ν).ne).bochnerIntegralExists =
+      μ.real Set.univ - (μ.singularPart ν).real Set.univ := by
+  rw [integral_toReal (measurable_rnDeriv _ _).aemeasurable
+    (lintegral_rnDeriv_lt_top μ ν).ne, measureReal_def, measureReal_def,
     ← ENNReal.toReal_monus_of_le (μ.singularPart_le ν Set.univ) (measure_ne_top _ _),
     ← Measure.sub_apply .univ (Measure.singularPart_le μ ν), Measure.measure_sub_singularPart,
-    ← measureReal_def, ← Measure.setIntegral_toReal_rnDeriv_eq_withDensity, setIntegral_univ]
+    withDensity_apply _ MeasurableSet.univ, setLIntegral_univ]
 
 end integral
 
@@ -604,41 +610,77 @@ lemma integrable_toReal_rnDeriv_mul_iff (hμν : μ ≪ ν) {f : α → ℝ} :
     Integrable (fun x ↦ (μ.rnDeriv ν x).toReal * f x) ν ↔ Integrable f μ :=
   integrable_rnDeriv_smul_iff hμν
 
-theorem integral_rnDeriv_smul (hμν : μ ≪ ν) :
-    ∫ x, (μ.rnDeriv ν x).toReal • f x ∂ν = ∫ x, f x ∂μ := by
-  rw [← integral_withDensity_eq_integral_toReal_smul (measurable_rnDeriv _ _) (rnDeriv_lt_top _ _),
-    withDensity_rnDeriv_eq _ _ hμν]
+theorem hasBochnerIntegral_rnDeriv_smul_iff
+    (hμν : μ ≪ ν) {v : E} :
+    HasBochnerIntegral (fun x ↦ (μ.rnDeriv ν x).toReal • f x) v ν ↔
+      HasBochnerIntegral f v μ := by
+  rw [← hasBochnerIntegral_withDensity_toReal_iff
+    (measurable_rnDeriv μ ν).aemeasurable (rnDeriv_lt_top μ ν),
+    withDensity_rnDeriv_eq μ ν hμν]
 
-lemma integral_toReal_rnDeriv_mul (hμν : μ ≪ ν) {f : α → ℝ} :
-    ∫ x, (μ.rnDeriv ν x).toReal * f x ∂ν = ∫ x, f x ∂μ := integral_rnDeriv_smul hμν
+theorem integral_rnDeriv_smul (hμν : μ ≪ ν)
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral ν (fun x ↦ (μ.rnDeriv ν x).toReal • f x)
+      ((hasBochnerIntegral_rnDeriv_smul_iff hμν).mpr
+        hf.choose_spec).bochnerIntegralExists = integral μ f hf :=
+  ((hasBochnerIntegral_rnDeriv_smul_iff hμν).mpr
+    (hasBochnerIntegral_integral hf)).integral_eq
 
-/-- See also `setIntegral_rnDeriv_smul'` for a version that requires both measures to be σ-finite,
-but doesn't require `s` to be a measurable set. -/
-lemma setIntegral_rnDeriv_smul (hμν : μ ≪ ν) {s : Set α} (hs : MeasurableSet s) :
-    ∫ x in s, (μ.rnDeriv ν x).toReal • f x ∂ν = ∫ x in s, f x ∂μ := by
-  rw [← setIntegral_withDensity_eq_setIntegral_toReal_smul, withDensity_rnDeriv_eq _ _ hμν]
-  exacts [measurable_rnDeriv _ _, ae_restrict_of_ae (rnDeriv_lt_top _ _), hs]
+lemma integral_toReal_rnDeriv_mul (hμν : μ ≪ ν) {f : α → ℝ}
+    (hf : BochnerIntegralExists f μ := by bochner_integral_exists) :
+    integral ν (fun x ↦ (μ.rnDeriv ν x).toReal * f x)
+      ((hasBochnerIntegral_rnDeriv_smul_iff hμν).mpr
+        hf.choose_spec).bochnerIntegralExists = integral μ f hf :=
+  integral_rnDeriv_smul hμν hf
 
-/-- See also `setIntegral_toReal_rnDeriv_mul'` for a version that requires both measures to be
-σ-finite, but doesn't require `s` to be a measurable set. -/
-lemma setIntegral_toReal_rnDeriv_mul (hμν : μ ≪ ν) {f : α → ℝ} {s : Set α} (hs : MeasurableSet s) :
-    ∫ x in s, (μ.rnDeriv ν x).toReal * f x ∂ν = ∫ x in s, f x ∂μ :=
-  setIntegral_rnDeriv_smul hμν hs
+theorem hasBochnerIntegral_restrict_rnDeriv_smul_iff
+    (hμν : μ ≪ ν) {s : Set α} (hs : MeasurableSet s) {v : E} :
+    HasBochnerIntegral (fun x ↦ (μ.rnDeriv ν x).toReal • f x) v (ν.restrict s) ↔
+      HasBochnerIntegral f v (μ.restrict s) := by
+  rw [← hasBochnerIntegral_withDensity_toReal_iff
+    (measurable_rnDeriv μ ν).aemeasurable.restrict (ae_restrict_of_ae (rnDeriv_lt_top μ ν)),
+    ← restrict_withDensity hs, withDensity_rnDeriv_eq μ ν hμν]
+
+theorem setIntegral_rnDeriv_smul (hμν : μ ≪ ν) {s : Set α} (hs : MeasurableSet s)
+    (hf : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral (ν.restrict s) (fun x ↦ (μ.rnDeriv ν x).toReal • f x)
+      ((hasBochnerIntegral_restrict_rnDeriv_smul_iff hμν hs).mpr
+        hf.choose_spec).bochnerIntegralExists = integral (μ.restrict s) f hf :=
+  ((hasBochnerIntegral_restrict_rnDeriv_smul_iff hμν hs).mpr
+    (hasBochnerIntegral_integral hf)).integral_eq
+
+lemma setIntegral_toReal_rnDeriv_mul (hμν : μ ≪ ν) {f : α → ℝ} {s : Set α} (hs : MeasurableSet s)
+    (hf : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral (ν.restrict s) (fun x ↦ (μ.rnDeriv ν x).toReal * f x)
+      ((hasBochnerIntegral_restrict_rnDeriv_smul_iff hμν hs).mpr
+        hf.choose_spec).bochnerIntegralExists = integral (μ.restrict s) f hf :=
+  setIntegral_rnDeriv_smul hμν hs hf
 
 omit [HaveLebesgueDecomposition μ ν] in
-/-- A version of `setIntegral_rnDeriv_smul` that requires both measures to be σ-finite,
-but doesn't require `s` to be a measurable set. -/
-lemma setIntegral_rnDeriv_smul' [SigmaFinite ν] (hμν : μ ≪ ν) (s : Set α) :
-    ∫ x in s, (μ.rnDeriv ν x).toReal • f x ∂ν = ∫ x in s, f x ∂μ := by
-  rw [← setIntegral_withDensity_eq_setIntegral_toReal_smul', withDensity_rnDeriv_eq _ _ hμν]
-  exacts [measurable_rnDeriv _ _, ae_restrict_of_ae (rnDeriv_lt_top _ _)]
+theorem hasBochnerIntegral_restrict_rnDeriv_smul_iff' [SigmaFinite ν]
+    (hμν : μ ≪ ν) (s : Set α) {v : E} :
+    HasBochnerIntegral (fun x ↦ (μ.rnDeriv ν x).toReal • f x) v (ν.restrict s) ↔
+      HasBochnerIntegral f v (μ.restrict s) := by
+  rw [← hasBochnerIntegral_withDensity_toReal_iff
+    (measurable_rnDeriv μ ν).aemeasurable.restrict (ae_restrict_of_ae (rnDeriv_lt_top μ ν)),
+    ← restrict_withDensity' s, withDensity_rnDeriv_eq μ ν hμν]
 
 omit [HaveLebesgueDecomposition μ ν] in
-/-- A version of `setIntegral_toReal_rnDeriv_mul` that requires both measures to be σ-finite,
-but doesn't require `s` to be a measurable set. -/
-lemma setIntegral_toReal_rnDeriv_mul' [SigmaFinite ν] (hμν : μ ≪ ν) (f : α → ℝ) (s : Set α) :
-    ∫ x in s, (μ.rnDeriv ν x).toReal * f x ∂ν = ∫ x in s, f x ∂μ :=
-  setIntegral_rnDeriv_smul' hμν s
+theorem setIntegral_rnDeriv_smul' [SigmaFinite ν] (hμν : μ ≪ ν) (s : Set α)
+    (hf : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral (ν.restrict s) (fun x ↦ (μ.rnDeriv ν x).toReal • f x)
+      ((hasBochnerIntegral_restrict_rnDeriv_smul_iff' hμν s).mpr
+        hf.choose_spec).bochnerIntegralExists = integral (μ.restrict s) f hf :=
+  ((hasBochnerIntegral_restrict_rnDeriv_smul_iff' hμν s).mpr
+    (hasBochnerIntegral_integral hf)).integral_eq
+
+omit [HaveLebesgueDecomposition μ ν] in
+lemma setIntegral_toReal_rnDeriv_mul' [SigmaFinite ν] (hμν : μ ≪ ν) (f : α → ℝ) (s : Set α)
+    (hf : BochnerIntegralExists f (μ.restrict s) := by bochner_integral_exists) :
+    integral (ν.restrict s) (fun x ↦ (μ.rnDeriv ν x).toReal * f x)
+      ((hasBochnerIntegral_restrict_rnDeriv_smul_iff' hμν s).mpr
+        hf.choose_spec).bochnerIntegralExists = integral (μ.restrict s) f hf :=
+  setIntegral_rnDeriv_smul' hμν s hf
 
 end IntegralRNDerivMul
 

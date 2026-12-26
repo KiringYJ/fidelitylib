@@ -1,12 +1,14 @@
 /-
 Copyright (c) 2022 Floris van Doorn. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Floris van Doorn
+Authors: Floris van Doorn, Yi-Jing Tseng
 -/
 module
 
 public import Mathlib.Analysis.Calculus.BumpFunction.Basic
 public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.MeasureTheory.Integral.Bochner.Set
 public import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
 
 /-!
@@ -32,6 +34,7 @@ section Integral
 
 variable [BorelSpace E] [FiniteDimensional ℝ E] [IsLocallyFiniteMeasure μ]
 
+@[fun_prop]
 protected theorem integrable : Integrable f μ :=
   f.continuous.integrable_of_hasCompactSupport f.hasCompactSupport
 
@@ -42,19 +45,39 @@ theorem integral_pos [μ.IsOpenPosMeasure] : 0 < ∫ x, f x ∂μ := by
 
 end Integral
 
+/-- A bump can be normalized precisely when its real integral exists and is nonzero. -/
+structure HasNormalization (μ : Measure E) : Prop where
+  /-- The unnormalized bump is integrable. -/
+  integrable : Integrable f μ
+  /-- Its integral is a unit, permitting division. -/
+  unit : IsUnit (integral μ f integrable.bochnerIntegralExists)
+
+theorem hasNormalization [BorelSpace E] [FiniteDimensional ℝ E] [IsLocallyFiniteMeasure μ]
+    [μ.IsOpenPosMeasure] : f.HasNormalization μ :=
+  ⟨f.integrable, f.integral_pos.ne'.isUnit⟩
+
+/-- Discharge the normalization hypothesis in the locally finite, full support case. -/
+syntax (name := bumpNormalization) "bump_normalization" : tactic
+
+macro_rules
+  | `(tactic| bump_normalization) => `(tactic| first
+    | assumption
+    | exact ContDiffBump.hasNormalization _
+    | fail "expected an integrable bump with nonzero integral")
+
 /-- A bump function normalized by its nonzero integral. -/
 protected def normed (μ : Measure E) (x : E)
-    (hμ : IsUnit (∫ x, f x ∂μ) := by
-      first | checked_unit | exact (ContDiffBump.integral_pos _).ne'.isUnit) : ℝ :=
-  Checked.div (f x) (∫ y, f y ∂μ) hμ
+    (hμ : f.HasNormalization μ := by bump_normalization) : ℝ :=
+  Checked.div (f x) (integral μ f hμ.integrable.bochnerIntegralExists) hμ.unit
 
-variable {hμ : IsUnit (∫ x, f x ∂μ)}
+variable {hμ : f.HasNormalization μ}
 
-theorem normed_def (x : E) : f.normed μ x hμ = f x / ∫ x, f x ∂μ :=
+theorem normed_def (x : E) : f.normed μ x hμ =
+    Checked.div (f x) (integral μ f hμ.integrable.bochnerIntegralExists) hμ.unit :=
   rfl
 
 theorem nonneg_normed (x : E) : 0 ≤ f.normed μ x hμ :=
-  div_nonneg f.nonneg <| integral_nonneg f.nonneg'
+  div_nonneg f.nonneg <| integral_nonneg f.nonneg' hμ.integrable.bochnerIntegralExists
 
 theorem contDiff_normed {n : ℕ∞} : ContDiff ℝ n (f.normed μ · hμ) :=
   f.contDiff.div_const _
@@ -65,16 +88,19 @@ theorem continuous_normed : Continuous (f.normed μ · hμ) :=
 theorem normed_sub (x : E) : f.normed μ (c - x) hμ = f.normed μ (c + x) hμ := by
   simp_rw [f.normed_def, f.sub]
 
-theorem normed_neg (f : ContDiffBump (0 : E)) {hμ : IsUnit (∫ x, f x ∂μ)} (x : E) :
+theorem normed_neg (f : ContDiffBump (0 : E)) {hμ : f.HasNormalization μ} (x : E) :
     f.normed μ (-x) hμ = f.normed μ x hμ := by
   simp_rw [f.normed_def, f.neg]
 
-protected theorem integrable_normed [BorelSpace E] [FiniteDimensional ℝ E]
-    [IsLocallyFiniteMeasure μ] : Integrable (f.normed μ · hμ) μ :=
-  f.integrable.div_const _
+protected theorem integrable_normed : Integrable (f.normed μ · hμ) μ :=
+  hμ.integrable.div_const _
 
-theorem integral_normed : ∫ x, f.normed μ x hμ ∂μ = 1 := by
-  simp_rw [ContDiffBump.normed, div_eq_inv_mul₀, ← smul_eq_mul, integral_smul]
+theorem integral_normed :
+    integral μ (fun x ↦ f.normed μ x hμ)
+      (f.integrable_normed (hμ := hμ)).bochnerIntegralExists = 1 := by
+  have hu := hμ.unit
+  simp_rw [ContDiffBump.normed, div_eq_inv_mul₀, ← smul_eq_mul]
+  rw [integral_smul _ _ hμ.integrable.bochnerIntegralExists]
   exact inv_mul_cancel₀
 
 theorem support_normed_eq : Function.support (f.normed μ · hμ) = Metric.ball c f.rOut := by
@@ -90,7 +116,7 @@ theorem hasCompactSupport_normed [FiniteDimensional ℝ E] :
   simp only [HasCompactSupport, f.tsupport_normed_eq (μ := μ), isCompact_closedBall]
 
 theorem tendsto_support_normed_smallSets {ι} {φ : ι → ContDiffBump c} {l : Filter ι}
-    {hφμ : ∀ i, IsUnit (∫ x, φ i x ∂μ)}
+    {hφμ : ∀ i, (φ i).HasNormalization μ}
     (hφ : Tendsto (fun i => (φ i).rOut) l (𝓝 0)) :
     Tendsto (fun i => Function.support ((φ i).normed μ · (hφμ i))) l (𝓝 c).smallSets := by
   simp_rw [NormedAddGroup.tendsto_nhds_zero, Real.norm_eq_abs,
@@ -103,16 +129,25 @@ theorem tendsto_support_normed_smallSets {ι} {φ : ι → ContDiffBump c} {l : 
 variable (μ)
 
 theorem integral_normed_smul {X} [NormedAddCommGroup X] [NormedSpace ℝ X]
-    [CompleteSpace X] (z : X) : ∫ x, f.normed μ x hμ • z ∂μ = z := by
-  simp_rw [integral_smul_const, f.integral_normed (μ := μ), one_smul]
+    (z : X) :
+    integral μ (fun x ↦ f.normed μ x hμ • z)
+      ((f.integrable_normed (hμ := hμ)).bochnerIntegralExists.continuousLinearMap
+        ((1 : ℝ →L[ℝ] ℝ).smulRight z)) = z := by
+  rw [integral_smul_const _ z (f.integrable_normed (hμ := hμ)), f.integral_normed, one_smul]
 
 variable [BorelSpace E] [FiniteDimensional ℝ E] [IsLocallyFiniteMeasure μ]
 
-theorem measure_closedBall_le_integral : μ.real (closedBall c f.rIn) ≤ ∫ x, f x ∂μ := by calc
-  μ.real (closedBall c f.rIn) = ∫ x in closedBall c f.rIn, 1 ∂μ := by simp
-  _ = ∫ x in closedBall c f.rIn, f x ∂μ := setIntegral_congr_fun measurableSet_closedBall
-        (fun x hx ↦ (one_of_mem_closedBall f hx).symm)
-  _ ≤ ∫ x, f x ∂μ := setIntegral_le_integral f.integrable (Eventually.of_forall (fun x ↦ f.nonneg))
+theorem measure_closedBall_le_integral : μ.real (closedBall c f.rIn) ≤ ∫ x, f x ∂μ := by
+  have : Fact (μ (closedBall c f.rIn) < ⊤) := ⟨measure_closedBall_lt_top⟩
+  calc
+    μ.real (closedBall c f.rIn) = ∫ x in closedBall c f.rIn, 1 ∂μ := by simp
+    _ = integral (μ.restrict (closedBall c f.rIn)) f
+          f.integrable.integrableOn.bochnerIntegralExists := setIntegral_congr_fun
+          measurableSet_closedBall (fun x hx ↦ (one_of_mem_closedBall f hx).symm)
+            (integrable_const _).bochnerIntegralExists
+    _ ≤ ∫ x, f x ∂μ := setIntegral_le_integral
+        f.integrable.bochnerIntegralExists (Eventually.of_forall (fun x ↦ f.nonneg))
+        f.integrable.integrableOn.bochnerIntegralExists
 
 omit [HasContDiffBump E] in
 theorem measureReal_closedBall_pos [μ.IsOpenPosMeasure] {r : ℝ} (hr : 0 < r) :
@@ -128,15 +163,19 @@ theorem normed_le_div_measure_closedBall_rIn [μ.IsOpenPosMeasure] (x : E) :
   · exact f.le_one
   · exact f.measure_closedBall_le_integral μ
 
-theorem integral_le_measure_closedBall : ∫ x, f x ∂μ ≤ μ.real (closedBall c f.rOut) := by calc
-  ∫ x, f x ∂μ = ∫ x in closedBall c f.rOut, f x ∂μ := by
-    apply (setIntegral_eq_integral_of_forall_compl_eq_zero (fun x hx ↦ ?_)).symm
-    apply f.zero_of_le_dist (le_of_lt _)
-    simpa using hx
-  _ ≤ ∫ x in closedBall c f.rOut, 1 ∂μ := by
-    apply setIntegral_mono f.integrable.integrableOn _ (fun x ↦ f.le_one)
-    simp [measure_closedBall_lt_top]
-  _ = μ.real (closedBall c f.rOut) := by simp
+theorem integral_le_measure_closedBall : ∫ x, f x ∂μ ≤ μ.real (closedBall c f.rOut) := by
+  have : Fact (μ (closedBall c f.rOut) < ⊤) := ⟨measure_closedBall_lt_top⟩
+  calc
+    ∫ x, f x ∂μ = integral (μ.restrict (closedBall c f.rOut)) f
+        f.integrable.integrableOn.bochnerIntegralExists := by
+      apply (setIntegral_eq_integral_of_forall_compl_eq_zero (fun x hx ↦ ?_)
+        f.integrable.bochnerIntegralExists).symm
+      apply f.zero_of_le_dist (le_of_lt _)
+      simpa using hx
+    _ ≤ ∫ x in closedBall c f.rOut, 1 ∂μ := by
+      exact setIntegral_mono f.integrable.integrableOn.bochnerIntegralExists
+        (integrable_const _).bochnerIntegralExists (fun x ↦ f.le_one)
+    _ = μ.real (closedBall c f.rOut) := by simp
 
 theorem measure_closedBall_div_le_integral [IsAddHaarMeasure μ] (K : ℝ) (h : f.rOut ≤ K * f.rIn) :
     have hK : 0 < K := pos_of_mul_pos_left (f.rOut_pos.trans_le h) f.rIn_pos.le

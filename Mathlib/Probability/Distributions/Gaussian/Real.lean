@@ -6,7 +6,8 @@ Authors: Lorenzo Luccioli, Rémy Degenne, Alexander Bentkamp
 module
 
 public import Mathlib.Data.Nat.Monus
-public import Mathlib.Analysis.SpecialFunctions.Gaussian.FourierTransform
+public import Mathlib.Analysis.SpecialFunctions.PolarCoord
+public import Mathlib.MeasureTheory.Function.JacobianOneDim
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Moments.MGFAnalytic
 public import Mathlib.Tactic.CrossRefAttribute
@@ -119,13 +120,73 @@ lemma stronglyMeasurable_gaussianPDFReal (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0)
     StronglyMeasurable (gaussianPDFReal μ v hv) := by
   fun_prop
 
-@[fun_prop]
-lemma integrable_gaussianPDFReal (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
-    Integrable (gaussianPDFReal μ v hv) := by
-  have hv' : 0 < (v : ℝ) := NNReal.coe_pos.2 (pos_iff_ne_zero.2 hv)
-  have h : 0 < (2 : ℝ) * v := mul_pos zero_lt_two hv'
-  simpa only [gaussianPDFReal_def, div_eq_inv_mul₀, mul_neg, neg_mul] using
-    ((integrable_exp_neg_mul_sq (inv_pos.mpr h)).const_mul (√(2 * π * v))⁻¹).comp_sub_right μ
+open Set Real in
+private lemma radial_gaussian_integral (b : ℝ) (hb : 0 < b) :
+    ENNReal.ofReal (2 * b) * (∫⁻ r : ℝ in Ioi 0,
+      ENNReal.ofReal r * ENNReal.ofReal (exp (-b * r ^ 2))) = 1 := by
+  let φ (r : ℝ) := exp (-b * r ^ 2)
+  have hd (r : ℝ) : HasDerivAt φ (-(2 * b * r * φ r)) r := by
+    unfold φ
+    convert! ((hasDerivAt_pow 2 r).const_mul (-b)).exp using 1
+    ring
+  have hi : InjOn φ (Ioi 0) := by
+    intro x hx y hy he
+    have hxy : x ^ 2 = y ^ 2 :=
+      mul_left_cancel₀ (neg_ne_zero.mpr hb.ne') (Real.exp_injective he)
+    exact (sq_eq_sq₀ (le_of_lt hx) (le_of_lt hy)).mp hxy
+  have hr : φ '' Ioi 0 = Ioo 0 1 := by
+    ext y
+    constructor
+    · rintro ⟨x, hx, rfl⟩
+      exact ⟨exp_pos _, exp_lt_one_iff.mpr (mul_neg_of_neg_of_pos (neg_neg_of_pos hb)
+        (sq_pos_of_pos hx))⟩
+    · intro hy
+      have hs := div_pos (neg_pos.mpr (Real.log_neg hy.1 hy.2)) hb
+      refine ⟨√(-Real.log y / b), sqrt_pos.mpr hs, ?_⟩
+      unfold φ
+      rw [sq_sqrt hs.le, neg_mul, mul_div_cancel₀, neg_neg, Real.exp_log hy.1]
+  have h := lintegral_image_eq_lintegral_abs_deriv_mul (f := φ)
+    (f' := fun r ↦ -(2 * b * r * φ r)) measurableSet_Ioi
+    (fun r _ ↦ (hd r).hasDerivWithinAt) hi (fun _ ↦ 1)
+  rw [hr, setLIntegral_one, Real.volume_Ioo] at h
+  simp only [sub_zero, ENNReal.ofReal_one, mul_one] at h
+  rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top, h]
+  refine setLIntegral_congr_fun measurableSet_Ioi fun r hr ↦ ?_
+  have hp : 0 < r := hr
+  unfold φ
+  rw [abs_neg, abs_of_pos (show 0 < 2 * b * r * exp (-b * r ^ 2) by positivity),
+    ENNReal.ofReal_mul (show 0 ≤ 2 * b * r by positivity),
+    ENNReal.ofReal_mul (show 0 ≤ 2 * b by positivity), mul_assoc]
+
+open Set Real in
+private lemma gaussian_scale_lintegral (b : ℝ) (hb : 0 < b) :
+    (∫⁻ x : ℝ, ENNReal.ofReal (exp (-b * x ^ 2))).toReal = √(π / b) := by
+  let G (x : ℝ) := ENNReal.ofReal (exp (-b * x ^ 2))
+  let R (x : ℝ) := ENNReal.ofReal x * G x
+  have hG : Measurable G := by unfold G; fun_prop
+  have hR : Measurable R := by unfold R; fun_prop
+  have hs : (∫⁻ x : ℝ, G x) * (∫⁻ x : ℝ, G x) =
+      (∫⁻ r : ℝ in Ioi 0, R r) * ENNReal.ofReal (2 * π) := by
+    rw [← lintegral_productBySections_mul hG.aemeasurable hG.aemeasurable,
+      ← Measure.volume_eq_productBySections, ← lintegral_comp_polarCoord_symm]
+    have ha : (∫⁻ _ : ℝ in Ioo (-π) π, (1 : ℝ≥0∞)) = ENNReal.ofReal (2 * π) := by
+      rw [setLIntegral_one, Real.volume_Ioo]
+      congr 1
+      ring
+    rw [← ha, ← lintegral_productBySections_mul hR.aemeasurable aemeasurable_const]
+    rw [Measure.productBySections_restrict, ← Measure.volume_eq_productBySections]
+    refine lintegral_congr_ae (.of_forall fun p ↦ ?_)
+    simp only [G, R, smul_eq_mul, polarCoord_symm_apply, mul_one, ← ENNReal.ofReal_mul
+      (exp_pos _).le, ← Real.exp_add]
+    congr 3
+    rw [← mul_add, mul_pow, mul_pow, ← mul_add, cos_sq_add_sin_sq, mul_one]
+  have hr := congrArg ENNReal.toReal (radial_gaussian_integral b hb)
+  change (ENNReal.ofReal (2 * b) * ∫⁻ r : ℝ in Ioi 0, R r).toReal = _ at hr
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (by positivity), ENNReal.toReal_one] at hr
+  apply (sq_eq_sq₀ ENNReal.toReal_nonneg (sqrt_nonneg _)).mp
+  rw [sq_sqrt (div_pos Real.pi_pos hb).le, sq, ← ENNReal.toReal_mul, hs,
+    ENNReal.toReal_mul, ENNReal.toReal_ofReal (by positivity), eq_div_iff]
+  linear_combination π * hr
 
 /-- The Gaussian distribution pdf integrates to 1. -/
 lemma lintegral_gaussianPDFReal_eq_one (μ : ℝ) {v : ℝ≥0} (h : v ≠ 0) :
@@ -134,17 +195,31 @@ lemma lintegral_gaussianPDFReal_eq_one (μ : ℝ) {v : ℝ≥0} (h : v ≠ 0) :
   have hden : 0 < (2 : ℝ) * v := mul_pos zero_lt_two hv
   have hinv : 0 < ((2 : ℝ) * v)⁻¹ := inv_pos.mpr hden
   rw [← ENNReal.toReal_eq_one_iff]
-  have hfm : AEStronglyMeasurable (gaussianPDFReal μ v h) volume := by fun_prop
-  have hf : 0 ≤ₐₛ gaussianPDFReal μ v h := ae_of_all _ (gaussianPDFReal_nonneg μ h)
-  rw [← integral_eq_lintegral_of_nonneg_ae hf hfm]
-  simp only [gaussianPDFReal,
-    integral_const_mul]
-  rw [integral_sub_right_eq_self (μ := volume) (fun a ↦ rexp (-a ^ 2 / ((2 : ℝ) * v))) μ]
-  have he : π / ((2 : ℝ) * v)⁻¹ = 2 * π * v := by
+  let b := Checked.inv ((2 : ℝ) * v) hden.ne'.isUnit
+  let f (x : ℝ) := ENNReal.ofReal (rexp (-b * x ^ 2))
+  have hf : Measurable f := by unfold f; fun_prop
+  have hshift : (∫⁻ x : ℝ, f (x - μ)) = ∫⁻ x : ℝ, f x := by
+    rw [← lintegral_map hf (measurable_id'.sub_const μ), map_sub_right_eq_self volume μ]
+  have hfn (x : ℝ) : ENNReal.ofReal (gaussianPDFReal μ v h x) =
+      ENNReal.ofReal ((√(2 * π * v))⁻¹) * f (x - μ) := by
+    rw [gaussianPDFReal_def, ENNReal.ofReal_mul (by positivity)]
+    simp only [f, b, div_eq_inv_mul₀, mul_neg, neg_mul]
+  simp_rw [hfn]
+  rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top, hshift, ENNReal.toReal_mul,
+    ENNReal.toReal_ofReal (by positivity), gaussian_scale_lintegral b hinv]
+  have he : π / b = 2 * π * v := by
+    dsimp only [b]
     rw [div_inv_eq_mul₀]
     ring
-  simp_rw [div_eq_inv_mul₀, mul_neg, ← neg_mul]
-  rw [integral_gaussian _ (hb₀ := hinv.ne'.isUnit), he, inv_mul_cancel₀]
+  rw [he, inv_mul_cancel₀]
+
+@[fun_prop]
+lemma integrable_gaussianPDFReal (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
+    Integrable (gaussianPDFReal μ v hv) := by
+  refine ⟨(stronglyMeasurable_gaussianPDFReal μ hv).aestronglyMeasurable, ?_⟩
+  rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ (gaussianPDFReal_nonneg μ hv)),
+    lintegral_gaussianPDFReal_eq_one μ hv]
+  exact ENNReal.one_lt_top
 
 /-- The Gaussian distribution pdf integrates to 1. -/
 lemma integral_gaussianPDFReal_eq_one (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
@@ -152,7 +227,8 @@ lemma integral_gaussianPDFReal_eq_one (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
   have h := lintegral_gaussianPDFReal_eq_one μ hv
   rw [← ofReal_integral_eq_lintegral_ofReal (integrable_gaussianPDFReal _ hv)
     (ae_of_all _ (gaussianPDFReal_nonneg _ hv)), ← ENNReal.ofReal_one] at h
-  rwa [← ENNReal.ofReal_eq_ofReal_iff (integral_nonneg (gaussianPDFReal_nonneg _ hv)) zero_le_one]
+  rwa [← ENNReal.ofReal_eq_ofReal_iff (integral_nonneg (gaussianPDFReal_nonneg _ hv)
+    (integrable_gaussianPDFReal _ hv).bochnerIntegralExists) zero_le_one]
 
 lemma gaussianPDFReal_sub {μ : ℝ} {v : ℝ≥0} (hv : v ≠ 0) (x y : ℝ) :
     gaussianPDFReal μ v hv (x - y) = gaussianPDFReal (μ + y) v hv x := by
@@ -282,7 +358,8 @@ lemma gaussianReal_apply (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) (s : Set ℝ) :
   rw [gaussianReal_of_var_ne_zero _ hv, withDensity_apply' _ s]
 
 lemma gaussianReal_apply_eq_integral (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) (s : Set ℝ) :
-    gaussianReal μ v s = ENNReal.ofReal (∫ x in s, gaussianPDFReal μ v hv x) := by
+    gaussianReal μ v s = ENNReal.ofReal (integral (volume.restrict s) (gaussianPDFReal μ v hv)
+      (integrable_gaussianPDFReal _ hv).restrict.bochnerIntegralExists) := by
   rw [gaussianReal_apply _ hv s, ofReal_integral_eq_lintegral_ofReal]
   · rfl
   · exact (integrable_gaussianPDFReal _ hv).restrict
@@ -312,12 +389,22 @@ lemma rnDeriv_gaussianReal_zero_var (μ : ℝ) : ∂(gaussianReal μ 0)/∂volum
   refine (Measure.eq_rnDeriv measurable_zero (mutuallySingular_dirac μ volume) ?_).symm
   rw [withDensity_zero, add_zero]
 
-lemma integral_gaussianReal_eq_integral_smul {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    {μ : ℝ} {v : ℝ≥0} {f : ℝ → E} (hv : v ≠ 0) :
-    ∫ x, f x ∂(gaussianReal μ v) = ∫ x, gaussianPDFReal μ v hv x • f x := by
-  simp [gaussianReal_of_var_ne_zero _ hv,
-    integral_withDensity_eq_integral_toReal_smul (measurable_gaussianPDF _ hv)
+lemma hasBochnerIntegral_gaussianReal_iff {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {μ : ℝ} {v : ℝ≥0} {f : ℝ → E} {a : E} (hv : v ≠ 0) :
+    HasBochnerIntegral f a (gaussianReal μ v) ↔
+      HasBochnerIntegral (fun x ↦ gaussianPDFReal μ v hv x • f x) a volume := by
+  rw [gaussianReal_of_var_ne_zero _ hv,
+    hasBochnerIntegral_withDensity_toReal_iff (measurable_gaussianPDF _ hv).aemeasurable
       (ae_of_all _ fun _ ↦ gaussianPDF_lt_top)]
+  simp only [toReal_gaussianPDF]
+
+lemma integral_gaussianReal_eq_integral_smul {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {μ : ℝ} {v : ℝ≥0} {f : ℝ → E} (hv : v ≠ 0)
+    (hf : BochnerIntegralExists f (gaussianReal μ v) := by bochner_integral_exists) :
+    ∫ x, f x ∂(gaussianReal μ v) = integral volume (fun x ↦ gaussianPDFReal μ v hv x • f x)
+      ((hasBochnerIntegral_gaussianReal_iff hv).mp
+        (hasBochnerIntegral_integral hf)).bochnerIntegralExists :=
+  ((hasBochnerIntegral_gaussianReal_iff hv).mp (hasBochnerIntegral_integral hf)).integral_eq.symm
 
 @[fun_prop]
 lemma measurable_gaussianReal :
@@ -331,27 +418,35 @@ section Transformations
 
 variable {μ : ℝ} {v : ℝ≥0}
 
+lemma _root_.MeasurableEmbedding.integrableOn_gaussianPDFReal_comp (hv : v ≠ 0)
+    {f : ℝ → ℝ} (hf : MeasurableEmbedding f)
+    {f' : ℝ → ℝ} (h_deriv : ∀ x, HasDerivAt f (f' x) x) {s : Set ℝ} (hs : MeasurableSet s) :
+    Integrable (fun x ↦ |f' x| * gaussianPDFReal μ v hv (f x)) (volume.restrict s) :=
+  (integrableOn_image_iff_integrableOn_abs_deriv_smul hs
+    (fun x _ ↦ (h_deriv x).hasDerivWithinAt) hf.injective.injOn (gaussianPDFReal μ v hv)).mp
+      (integrable_gaussianPDFReal μ hv).integrableOn
+
 lemma _root_.MeasurableEmbedding.gaussianReal_comap_apply (hv : v ≠ 0)
     {f : ℝ → ℝ} (hf : MeasurableEmbedding f)
     {f' : ℝ → ℝ} (h_deriv : ∀ x, HasDerivAt f (f' x) x) {s : Set ℝ} (hs : MeasurableSet s) :
     (gaussianReal μ v).comap f s
-      = ENNReal.ofReal (∫ x in s, |f' x| * gaussianPDFReal μ v hv (f x)) := by
-  rw [gaussianReal_of_var_ne_zero _ hv, gaussianPDF_def]
-  exact hf.withDensity_ofReal_comap_apply_eq_integral_abs_deriv_mul' hs h_deriv
-    (ae_of_all _ (gaussianPDFReal_nonneg _ hv)) (integrable_gaussianPDFReal _ hv)
+      = ENNReal.ofReal (integral (volume.restrict s) (fun x ↦ |f' x| * gaussianPDFReal μ v hv (f x))
+          (hf.integrableOn_gaussianPDFReal_comp hv h_deriv hs).bochnerIntegralExists) := by
+  rw [Measure.comap_apply f hf.injective (fun _ ↦ hf.measurableSet_image.mpr) _ hs,
+    gaussianReal_apply μ hv, lintegral_image_eq_lintegral_abs_deriv_mul hs
+      (fun x _ ↦ (h_deriv x).hasDerivWithinAt) hf.injective.injOn,
+    ofReal_integral_eq_lintegral_ofReal (hf.integrableOn_gaussianPDFReal_comp hv h_deriv hs)
+      (ae_of_all _ fun x ↦ mul_nonneg (abs_nonneg _) (gaussianPDFReal_nonneg μ hv _))]
+  simp only [gaussianPDF_def, ENNReal.ofReal_mul (abs_nonneg _)]
 
 lemma _root_.MeasurableEquiv.gaussianReal_map_symm_apply (hv : v ≠ 0) (f : ℝ ≃ᵐ ℝ) {f' : ℝ → ℝ}
     (h_deriv : ∀ x, HasDerivAt f (f' x) x) {s : Set ℝ} (hs : MeasurableSet s) :
     ((gaussianReal μ v).map f.symm) s
-      = ENNReal.ofReal (∫ x in s, |f' x| * gaussianPDFReal μ v hv (f x)) := by
-  have hmap := congrArg (Measure.mapₗ f.symm f.symm.measurable)
-    (gaussianReal_of_var_ne_zero μ hv)
-  have hmap' : (gaussianReal μ v).map f.symm =
-      (volume.withDensity (gaussianPDF μ v hv)).map f.symm := by
-    simpa only [Measure.mapₗ_apply_of_measurable] using hmap
-  rw [hmap', gaussianPDF_def]
-  exact f.withDensity_ofReal_map_symm_apply_eq_integral_abs_deriv_mul' hs h_deriv
-    (ae_of_all _ (gaussianPDFReal_nonneg _ hv)) (integrable_gaussianPDFReal _ hv)
+      = ENNReal.ofReal (integral (volume.restrict s) (fun x ↦ |f' x| * gaussianPDFReal μ v hv (f x))
+          (f.measurableEmbedding.integrableOn_gaussianPDFReal_comp
+            hv h_deriv hs).bochnerIntegralExists) := by
+  rw [MeasurableEquiv.map_symm]
+  exact f.measurableEmbedding.gaussianReal_comap_apply hv h_deriv hs
 
 /-- The map of a Gaussian distribution by addition of a constant is a Gaussian. -/
 lemma gaussianReal_map_add_const (y : ℝ) :
@@ -503,6 +598,16 @@ open Real Complex
 
 variable {Ω : Type*} {mΩ : SigmaAlgebra Ω} {p : Measure Ω} {μ : ℝ} {v : ℝ≥0} {X : Ω → ℝ}
 
+private lemma gaussianPDFReal_mul_exp (hv : v ≠ 0) (t x : ℝ) :
+    gaussianPDFReal μ v hv x * rexp (t * x) =
+      rexp (μ * t + v * t ^ 2 / 2) * gaussianPDFReal (μ + v * t) v hv x := by
+  have hvR : (v : ℝ) ≠ 0 := NNReal.coe_ne_zero.mpr hv
+  simp only [gaussianPDFReal_def, mul_assoc]
+  rw [mul_left_comm (rexp _) _ (rexp _), ← Real.exp_add, ← Real.exp_add]
+  congr 2
+  field_simp
+  ring
+
 /-- Exponential tilting translates a Gaussian density, so the real exponential is
 integrable at every parameter. The zero-variance law is a point mass. -/
 lemma integrable_exp_mul_gaussianReal (t : ℝ) :
@@ -511,17 +616,9 @@ lemma integrable_exp_mul_gaussianReal (t : ℝ) :
   · subst v
     rw [gaussianReal_zero_var]
     exact integrable_dirac (by simp)
-  have hvR : (v : ℝ) ≠ 0 := NNReal.coe_ne_zero.mpr hv
-  have h (x : ℝ) : gaussianPDFReal μ v hv x * rexp (t * x) =
-      rexp (μ * t + v * t ^ 2 / 2) * gaussianPDFReal (μ + v * t) v hv x := by
-    simp only [gaussianPDFReal_def, mul_assoc]
-    rw [mul_left_comm (rexp _) _ (rexp _), ← Real.exp_add, ← Real.exp_add]
-    congr 2
-    field_simp
-    ring
   rw [gaussianReal_of_var_ne_zero μ hv, integrable_withDensity_iff_integrable_smul'
     (measurable_gaussianPDF _ hv) (ae_of_all _ fun _ ↦ gaussianPDF_lt_top)]
-  simp_rw [toReal_gaussianPDF, smul_eq_mul, h]
+  simp_rw [toReal_gaussianPDF, smul_eq_mul, gaussianPDFReal_mul_exp hv]
   exact (integrable_gaussianPDFReal _ hv).const_mul _
 
 lemma integrable_cexp_mul_gaussianReal (z : ℂ) :
@@ -529,67 +626,63 @@ lemma integrable_cexp_mul_gaussianReal (z : ℂ) :
   integrable_cexp_mul_of_re_mem_integrableExpSet (X := id) aemeasurable_id
     (integrable_exp_mul_gaussianReal z.re)
 
--- see https://github.com/leanprover-community/mathlib4/issues/29041
-set_option linter.unusedSimpArgs false in
-/-- The complex moment-generating function of a Gaussian distribution with mean `μ` and variance `v`
-is given by `z ↦ exp (z * μ + v * z ^ 2 / 2)`. -/
+private lemma mgf_id_gaussianReal_apply (t : ℝ) :
+    mgf id (gaussianReal μ v) t (integrable_exp_mul_gaussianReal t) =
+      rexp (μ * t + v * t ^ 2 / 2) := by
+  by_cases hv : v = 0
+  · subst v
+    simp [mgf_dirac', mul_comm t μ]
+  have h := (integral_eq_iff_hasBochnerIntegral (integrable_gaussianPDFReal
+    (μ + v * t) hv).bochnerIntegralExists).mp (integral_gaussianPDFReal_eq_one _ hv)
+  rw [mgf_eq_integral, integral_eq_iff_hasBochnerIntegral, hasBochnerIntegral_gaussianReal_iff hv]
+  have h' := h.smul (rexp (μ * t + v * t ^ 2 / 2))
+  rw [smul_eq_mul, mul_one] at h'
+  refine h'.congr (ae_of_all _ fun x ↦ ?_)
+  exact (gaussianPDFReal_mul_exp hv t x).symm
+
+@[simp]
+lemma integrableExpSet_id_gaussianReal : integrableExpSet id (gaussianReal μ v) = Set.univ := by
+  ext
+  simpa [integrableExpSet] using integrable_exp_mul_gaussianReal _
+
+open Filter Topology in
+/-- Completing the square gives the MGF on the real axis, and analytic continuation
+then determines the complex MGF at every parameter. -/
 theorem complexMGF_id_gaussianReal (z : ℂ) :
     complexMGF id (gaussianReal μ v) z (integrable_cexp_mul_gaussianReal z) =
       cexp (z * μ + v * z ^ 2 / 2) := by
-  rw [complexMGF_eq_integral]
-  by_cases hv : v = 0
-  · simp [hv]
-  have hvR : (v : ℝ) ≠ 0 := NNReal.coe_ne_zero.mpr hv
-  have hvC : (v : ℂ) ≠ 0 := by exact_mod_cast hvR
-  calc ∫ x, cexp (z * x) ∂gaussianReal μ v
-    _ = ∫ x, gaussianPDFReal μ v hv x * cexp (z * x) ∂ℙ := by
-      simp_rw [integral_gaussianReal_eq_integral_smul hv, Complex.real_smul]
-    _ = (√(2 * π * v))⁻¹
-        * ∫ x : ℝ, cexp (-(2 * v)⁻¹ * x ^ 2 + (z + (μ : ℂ) / (v : ℂ)) * x
-          + -(μ : ℂ) ^ 2 / (2 * (v : ℂ))) ∂ℙ := by
-      unfold gaussianPDFReal
-      push_cast
-      simp_rw [mul_assoc, integral_const_mul, ← Complex.exp_add]
-      congr with x
-      congr 1
-      ring
-    _ = (√(2 * π * v))⁻¹ * ((π : ℂ) / - -(2 * (v : ℂ))⁻¹) ^ (1 / 2 : ℂ)
-        * cexp (-(μ : ℂ) ^ 2 / (2 * (v : ℂ))
-          - (z + (μ : ℂ) / (v : ℂ)) ^ 2 / (4 * -(2 * (v : ℂ))⁻¹)) := by
-      have hv_pos : 0 < v := pos_iff_ne_zero.mpr hv
-      have h_scale : IsUnit (2 * v) := (mul_pos zero_lt_two hv_pos).ne'.isUnit
-      let q : ℝ≥0 := Checked.inv (2 * v) h_scale
-      have hb : (-((q : ℝ) : ℂ)).re < 0 := by
-        rw [neg_re, ofReal_re, neg_lt_zero]
-        exact NNReal.coe_pos.mpr (inv_pos.mpr (mul_pos zero_lt_two hv_pos))
-      dsimp only [q] at hb
-      rw [integral_cexp_quadratic hb, ← mul_assoc]
-      push_cast
-      rfl
-    _ = 1 * cexp (-(μ : ℂ) ^ 2 / (2 * (v : ℂ))
-          - (z + (μ : ℂ) / (v : ℂ)) ^ 2 / (4 * -(2 * (v : ℂ))⁻¹)) := by
-      congr 1
-      simp only [field, sqrt_eq_rpow, one_div, ofReal_inv, NNReal.coe_inv, NNReal.coe_mul,
-        NNReal.coe_ofNat, ofReal_mul, ofReal_ofNat, neg_neg, div_inv_eq_mul,
-        ne_eq, ofReal_eq_zero, rpow_eq_zero, not_false_eq_true]
-      rw [Complex.ofReal_cpow (by positivity)]
-      push_cast
-      ring_nf
-      rw [inv_inv₀]
-    _ = cexp (z * μ + v * z ^ 2 / 2) := by
-      rw [one_mul]
-      congr 1
-      have : (v : ℂ) ≠ 0 := by simpa
-      simp [field]
-      ring
+  obtain ⟨F, hF⟩ := exists_isComplexMGFOnStrip id (gaussianReal μ v)
+  let G (w : ℂ) := cexp (w * μ + v * w ^ 2 / 2)
+  have ha : AnalyticOnNhd ℂ F Set.univ := by
+    simpa using analyticOnNhd_complexMGF hF
+  have hb : AnalyticOnNhd ℂ G Set.univ := by
+    apply DifferentiableOn.analyticOnNhd _ isOpen_univ
+    unfold G
+    fun_prop
+  have he (x : ℝ) : F x = G x := by
+    rw [hF.ofReal (by simp), mgf_id_gaussianReal_apply]
+    simp [G, mul_comm (x : ℂ)]
+  have hf : ∃ᶠ w in 𝓝[≠] (0 : ℂ), F w = G w := by
+    have hr : ∃ᶠ (x : ℝ) in 𝓝[≠] (0 : ℝ), F x = G x := .of_forall he
+    rw [frequently_iff_seq_forall] at hr ⊢
+    obtain ⟨xs, hx, heq⟩ := hr
+    refine ⟨fun n ↦ xs n, ?_, heq⟩
+    rw [tendsto_nhdsWithin_iff] at hx ⊢
+    exact ⟨by simpa [Function.comp_def] using (Complex.continuous_ofReal.tendsto 0).comp hx.1,
+      by simpa using hx.2⟩
+  exact (hF z (by simp)).symm.trans (congrFun (ha.eq_of_frequently_eq hb hf) z)
 
 /-- The complex moment-generating function of a random variable with Gaussian distribution
 with mean `μ` and variance `v` is given by `z ↦ exp (z * μ + v * z ^ 2 / 2)`. -/
 theorem complexMGF_gaussianReal (hX : HasLaw X (gaussianReal μ v) p) (z : ℂ) :
     complexMGF X p z (hX.integrable_comp (integrable_cexp_mul_gaussianReal z)) =
       cexp (z * μ + v * z ^ 2 / 2) := by
-  rw [complexMGF_eq_integral, ← complexMGF_id_gaussianReal, complexMGF_eq_integral]
-  exact hX.integral_comp (integrable_cexp_mul_gaussianReal z).aestronglyMeasurable
+  have hh : HasBochnerIntegral (fun x : ℝ ↦ cexp (z * x))
+      (cexp (z * μ + v * z ^ 2 / 2)) (p.map X hX.aemeasurable) := by
+    rw [hX.map_eq]
+    exact (integral_eq_iff_hasBochnerIntegral (integrable_cexp_mul_gaussianReal
+      z).bochnerIntegralExists).mp (complexMGF_id_gaussianReal z)
+  exact (hh.comp_aemeasurable hX.aemeasurable).integral_eq
 
 /-- The characteristic function of a Gaussian distribution with mean `μ` and variance `v`
 is given by `t ↦ exp (t * μ * I - v * t ^ 2 / 2)`. -/
@@ -630,11 +723,6 @@ theorem cgf_gaussianReal (hX : HasLaw X (gaussianReal μ v) p) (t : ℝ) :
   rw [cgf_eq_log_mgf, mgf_gaussianReal hX t, Real.log_exp]
 
 @[simp]
-lemma integrableExpSet_id_gaussianReal : integrableExpSet id (gaussianReal μ v) = Set.univ := by
-  ext
-  simpa [integrableExpSet] using integrable_exp_mul_gaussianReal _
-
-@[simp]
 lemma integrableExpSet_fun_id_gaussianReal :
     integrableExpSet (fun x ↦ x) (gaussianReal μ v) = Set.univ :=
   integrableExpSet_id_gaussianReal
@@ -660,44 +748,6 @@ private lemma hasDerivAt_gaussian_exponent (v : ℝ≥0) (t : ℝ) :
     ring
   exact h_slope ▸ h
 
-/-- The mean of a real Gaussian distribution `gaussianReal μ v` is its mean parameter `μ`. -/
-@[simp]
-lemma integral_id_gaussianReal : ∫ x, x ∂gaussianReal μ v = μ := by
-  rw [← deriv_mgf_zero isMGFOnInterior_gaussianReal (by simp)]
-  have h := ((hasDerivAt_id (0 : ℝ)).const_mul μ).add (hasDerivAt_gaussian_exponent v 0)
-  simpa using h.exp.deriv
-
-/-- The variance of a real Gaussian distribution `gaussianReal μ v` is
-its variance parameter `v`. -/
-@[simp]
-lemma variance_fun_id_gaussianReal : Var[fun x ↦ x; gaussianReal μ v] = v := by
-  rw [variance_eq_integral measurable_id'.aemeasurable]
-  simp only [integral_id_gaussianReal]
-  calc ∫ ω, (ω - μ) ^ 2 ∂gaussianReal μ v
-  _ = ∫ ω, ω ^ 2 ∂(gaussianReal μ v).map (fun x ↦ x - μ) := by
-    rw [integral_map (by fun_prop) (by fun_prop)]
-  _ = ∫ ω, ω ^ 2 ∂(gaussianReal 0 v) := by simp [gaussianReal_map_sub_const]
-  _ = iteratedDeriv 2 (fun t : ℝ ↦ rexp (0 * t + v * t ^ 2 / 2)) 0 := by
-    rw [iteratedDeriv_mgf_zero (isMGFOnInterior_gaussianReal (μ := 0) (v := v))] <;> simp
-  _ = v := by
-    rw [iteratedDeriv_succ, iteratedDeriv_one]
-    simp only [zero_mul, zero_add]
-    have h : deriv (fun t : ℝ ↦ rexp (v * t ^ 2 / 2)) =
-        fun t : ℝ ↦ v * t * rexp (v * t ^ 2 / 2) := by
-      funext t
-      exact (hasDerivAt_gaussian_exponent v t).exp.deriv.trans (mul_comm _ _)
-    rw [h]
-    have h' := ((hasDerivAt_id (0 : ℝ)).const_mul (v : ℝ)).mul
-      (hasDerivAt_gaussian_exponent v 0).exp
-    change HasDerivAt (fun t : ℝ ↦ v * t * rexp (v * t ^ 2 / 2)) _ _ at h'
-    simpa using h'.deriv
-
-/-- The variance of a real Gaussian distribution `gaussianReal μ v` is
-its variance parameter `v`. -/
-@[simp]
-lemma variance_id_gaussianReal : Var[id; gaussianReal μ v] = v :=
-  variance_fun_id_gaussianReal
-
 /-- All the moments of a real Gaussian distribution are finite. That is, the identity is in Lp for
 all finite `p`. -/
 lemma memLp_id_gaussianReal (p : ℝ≥0) : MemLp id p (gaussianReal μ v) :=
@@ -709,18 +759,69 @@ lemma memLp_id_gaussianReal' (p : ℝ≥0∞) (hp : p ≠ ∞) : MemLp id p (gau
   lift p to ℝ≥0 using hp
   exact memLp_id_gaussianReal p
 
+lemma integrable_id_gaussianReal : Integrable id (gaussianReal μ v) :=
+  integrable_of_mem_interior_integrableExpSet (by simp)
+
+lemma varianceExists_id_gaussianReal : VarianceExists id (gaussianReal μ v) :=
+  .of_memLp (memLp_id_gaussianReal' 2 (by simp))
+
+/-- A real Gaussian has mean equal to its location parameter. -/
+@[simp]
+lemma integral_id_gaussianReal :
+    integral (gaussianReal μ v) id integrable_id_gaussianReal.bochnerIntegralExists = μ := by
+  change integral (gaussianReal μ v) (fun x ↦ x) _ = μ
+  rw [← deriv_mgf_zero isMGFOnInterior_gaussianReal (by simp)]
+  have h := ((hasDerivAt_id (0 : ℝ)).const_mul μ).add (hasDerivAt_gaussian_exponent v 0)
+  simpa using h.exp.deriv
+
+/-- The second central moment equals the variance parameter. -/
+@[simp]
+lemma variance_fun_id_gaussianReal :
+    variance (fun x ↦ x) (gaussianReal μ v) varianceExists_id_gaussianReal = v := by
+  have h := varianceExists_id_gaussianReal (μ := μ) (v := v)
+  change variance id (gaussianReal μ v) h = _
+  rw [variance_eq_sub h.memLp, integral_id_gaussianReal]
+  let F := fun t : ℝ ↦ rexp (μ * t + v * t ^ 2 / 2)
+  have hd (t : ℝ) : HasDerivAt F (F t * (μ + v * t)) t := by
+    simpa [F] using (((hasDerivAt_id t).const_mul μ).add
+      (hasDerivAt_gaussian_exponent v t)).exp
+  have he : deriv F = fun t ↦ F t * (μ + v * t) := funext fun t ↦ (hd t).deriv
+  have h₂ : iteratedDeriv 2 F 0 = (v : ℝ) + μ ^ 2 := by
+    rw [iteratedDeriv_succ, iteratedDeriv_one, he]
+    have h' := (hd 0).mul (((hasDerivAt_id (0 : ℝ)).const_mul (v : ℝ)).const_add μ)
+    refine h'.deriv.trans ?_
+    simp [F]
+    ring
+  have h₀ := iteratedDeriv_mgf_zero (μ := gaussianReal μ v)
+    isMGFOnInterior_gaussianReal (by simp) 2
+  refine (congrArg (· - μ ^ 2) h₀.symm).trans ?_
+  exact (congrArg (· - μ ^ 2) h₂).trans (add_sub_cancel_right _ _)
+
+@[simp]
+lemma variance_id_gaussianReal :
+    variance id (gaussianReal μ v) varianceExists_id_gaussianReal = v :=
+  variance_fun_id_gaussianReal
+
 end Moments
 
 /-- Two real Gaussian distributions are equal iff they have the same mean and variance. -/
 lemma gaussianReal_ext_iff {μ₁ μ₂ : ℝ} {v₁ v₂ : ℝ≥0} :
     gaussianReal μ₁ v₁ = gaussianReal μ₂ v₂ ↔ μ₁ = μ₂ ∧ v₁ = v₂ := by
   refine ⟨fun h ↦ ?_, by rintro ⟨rfl, rfl⟩; rfl⟩
-  rw [← integral_id_gaussianReal (μ := μ₁) (v := v₁),
-    ← integral_id_gaussianReal (μ := μ₂) (v := v₂), h]
-  simp only [integral_id_gaussianReal, true_and]
-  suffices (v₁ : ℝ) = v₂ by simpa
-  rw [← variance_id_gaussianReal (μ := μ₁) (v := v₁),
-    ← variance_id_gaussianReal (μ := μ₂) (v := v₂), h]
+  have he : HasBochnerIntegral id μ₁ (gaussianReal μ₁ v₁) :=
+    (integral_eq_iff_hasBochnerIntegral _).mp integral_id_gaussianReal
+  rw [h] at he
+  have hμ : μ₁ = μ₂ := he.unique ((integral_eq_iff_hasBochnerIntegral _).mp
+    integral_id_gaussianReal)
+  refine ⟨hμ, NNReal.eq ?_⟩
+  have hv : HasBochnerIntegral (fun x ↦ (x - μ₁) ^ 2) (v₁ : ℝ) (gaussianReal μ₁ v₁) := by
+    have h' := (variance_eq_integral (varianceExists_id_gaussianReal (μ := μ₁) (v := v₁))).symm
+    have h'' := (integral_eq_iff_hasBochnerIntegral _).mp (h'.trans variance_id_gaussianReal)
+    simpa only [id_eq, integral_id_gaussianReal] using h''
+  rw [h, hμ] at hv
+  have h' := (variance_eq_integral (varianceExists_id_gaussianReal (μ := μ₂) (v := v₂))).symm
+  have h'' := (integral_eq_iff_hasBochnerIntegral _).mp (h'.trans variance_id_gaussianReal)
+  exact hv.unique (by simpa only [id_eq, integral_id_gaussianReal] using h'')
 
 section LinearMap
 
@@ -743,28 +844,38 @@ lemma gaussianReal_map_continuousLinearMap (L : ℝ →L[ℝ] ℝ) :
     (gaussianReal μ v).map L = gaussianReal (L μ) ((L 1 ^ 2).toNNReal * v) :=
   gaussianReal_map_linearMap L
 
+lemma integrable_linearMap_gaussianReal (L : ℝ →ₗ[ℝ] ℝ) :
+    Integrable L (gaussianReal μ v) :=
+  L.toContinuousLinearMap.integrable_comp (integrable_id_gaussianReal (μ := μ) (v := v))
+
+lemma varianceExists_linearMap_gaussianReal (L : ℝ →ₗ[ℝ] ℝ) :
+    VarianceExists L (gaussianReal μ v) :=
+  .of_memLp (ContinuousLinearMap.comp_memLp' L.toContinuousLinearMap
+    (memLp_id_gaussianReal' 2 (by simp)))
+
 @[simp]
 lemma integral_linearMap_gaussianReal (L : ℝ →ₗ[ℝ] ℝ) :
-    ∫ x, L x ∂(gaussianReal μ v) = L μ := by
-  have : ∫ x, L x ∂(gaussianReal μ v) = ∫ x, x ∂((gaussianReal μ v).map L) := by
-    rw [integral_map (φ := L) (by fun_prop) (by fun_prop)]
-  simp [this, gaussianReal_map_linearMap]
+    integral (gaussianReal μ v) L (integrable_linearMap_gaussianReal L).bochnerIntegralExists =
+      L μ :=
+  (L.toContinuousLinearMap.integral_comp_id_comm
+    integrable_id_gaussianReal.bochnerIntegralExists).trans (congrArg L integral_id_gaussianReal)
 
 @[simp]
 lemma integral_continuousLinearMap_gaussianReal (L : ℝ →L[ℝ] ℝ) :
-    ∫ x, L x ∂(gaussianReal μ v) = L μ := integral_linearMap_gaussianReal L
+    integral (gaussianReal μ v) L (integrable_linearMap_gaussianReal L).bochnerIntegralExists =
+      L μ := integral_linearMap_gaussianReal L
 
 @[simp]
 lemma variance_linearMap_gaussianReal (L : ℝ →ₗ[ℝ] ℝ) :
-    Var[L; gaussianReal μ v] = (L 1 ^ 2).toNNReal * v := by
-  rw [← variance_id_map, gaussianReal_map_linearMap, variance_id_gaussianReal]
-  · simp only [NNReal.coe_mul, Real.coe_toNNReal']
-  · fun_prop
+    variance L (gaussianReal μ v) (varianceExists_linearMap_gaussianReal L) =
+      (L 1 ^ 2).toNNReal * v := by
+  have hh := variance_id_map (μ := gaussianReal μ v) (varianceExists_linearMap_gaussianReal L)
+  simpa only [gaussianReal_map_linearMap, variance_id_gaussianReal, NNReal.coe_mul] using hh.symm
 
 @[simp]
 lemma variance_continuousLinearMap_gaussianReal (L : ℝ →L[ℝ] ℝ) :
-    Var[L; gaussianReal μ v] = (L 1 ^ 2).toNNReal * v :=
-  variance_linearMap_gaussianReal L
+    variance L (gaussianReal μ v) (varianceExists_linearMap_gaussianReal L) =
+      (L 1 ^ 2).toNNReal * v := variance_linearMap_gaussianReal L
 
 end LinearMap
 

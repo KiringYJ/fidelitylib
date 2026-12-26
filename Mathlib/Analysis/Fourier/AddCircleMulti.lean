@@ -1,12 +1,12 @@
 /-
 Copyright (c) 2023 David Loeffler. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: David Loeffler
+Authors: David Loeffler, Yi-Jing Tseng
 -/
 module
 
 public import Mathlib.Analysis.Fourier.AddCircle
-public import Mathlib.MeasureTheory.Integral.Pi
+public import Mathlib.MeasureTheory.Integral.Prod
 
 /-!
 # Multivariate Fourier series
@@ -196,14 +196,21 @@ theorem lintegral_preimage (f : UnitAddTorus d → ℝ≥0∞) (a : d → ℝ) :
   · rw [← lintegral_subtype_comap (MeasurableSet.univ_pi' (fun i => measurableSet_Ioc))]
     rfl
 
+theorem hasBochnerIntegral_preimage {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {f : UnitAddTorus d → E} {v : E} (a : d → ℝ) (h : HasBochnerIntegral f v volume) :
+    HasBochnerIntegral (fun x : d → ℝ ↦ f (fun i ↦ x i)) v
+      (volume.restrict {x : d → ℝ | ∀ i, x i ∈ Ioc (a i) (a i + 1)}) := by
+  apply (hasBochnerIntegral_subtype_comap_iff
+    (MeasurableSet.univ_pi' (fun i ↦ measurableSet_Ioc))).mp
+  exact h.comp_measurePreserving (measurePreserving_equivPiIoc a).symm
+
 theorem integral_preimage {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (f : UnitAddTorus d → E) (a : d → ℝ) :
-    ∫ x : UnitAddTorus d, f x =
-    ∫ (x : d → ℝ) in {x : d → ℝ | ∀ i, x i ∈ Ioc (a i) (a i + 1)}, f (fun i => x i) := by
-  convert! integral_map_equiv (μ := volume.comap Subtype.val) (measurableEquivPiIoc a).symm f
-  · exact (measurePreserving_equivPiIoc a).symm.map_eq.symm
-  · rw [← integral_subtype_comap (MeasurableSet.univ_pi' (fun i => measurableSet_Ioc))]
-    rfl
+    (f : UnitAddTorus d → E) (a : d → ℝ) (h : BochnerIntegralExists f volume) :
+    integral volume f h =
+      integral (volume.restrict {x : d → ℝ | ∀ i, x i ∈ Ioc (a i) (a i + 1)})
+        (fun x ↦ f (fun i ↦ x i))
+        (hasBochnerIntegral_preimage a h.choose_spec).bochnerIntegralExists :=
+  (hasBochnerIntegral_preimage a (hasBochnerIntegral_integral h)).integral_eq.symm
 
 end Integral
 
@@ -227,19 +234,40 @@ theorem span_mFourierLp_closure_eq_top {p : ℝ≥0∞} [Fact (1 ≤ p)] (hp : p
     (ContinuousMap.toLp_denseRange ℂ volume ℂ hp).topologicalClosure_map_submodule
       span_mFourier_closure_eq_top
 
-/-- The monomials `mFourierLp 2 n` are an orthonormal set in `L²`. -/
+private theorem mFourier_sign [DecidableEq d] {n : d → ℤ} {i : d} (hi : n i ≠ 0)
+    (x : UnitAddTorus d) :
+    mFourier n (x + Pi.single i (↑((1 : ℝ) / 2 / (n i : ℝ)) : UnitAddCircle)) =
+      -mFourier n x := by
+  simp only [mFourier, ContinuousMap.coe_mk, Pi.add_apply]
+  rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i),
+    ← Finset.mul_prod_erase _ (fun j ↦ fourier (n j) (x j)) (Finset.mem_univ i),
+    Pi.single_eq_same, fourier_add_half_inv_index hi, neg_mul]
+  congr 2
+  apply Finset.prod_congr rfl
+  intro j hj
+  rw [Pi.single_eq_of_ne (Finset.mem_erase.mp hj).1, add_zero]
+
+/-- Distinct monomials are orthogonal by a half-period translation in one coordinate. -/
 theorem orthonormal_mFourier : Orthonormal ℂ (mFourierLp (d := d) 2) := by
+  classical
   rw [orthonormal_iff_ite]
   intro m n
-  simp only [ContinuousMap.inner_toLp, ← mFourier_neg, ← mFourier_add]
-  split_ifs with h
-  · simpa only [h, add_neg_cancel, mFourier_zero, probReal_univ, one_smul] using!
-      integral_const (α := UnitAddTorus d) (μ := volume) (1 : ℂ)
-  rw [mFourier, ContinuousMap.coe_mk, MeasureTheory.integral_fintype_prod_volume_eq_prod]
-  obtain ⟨i, hi⟩ := Function.ne_iff.mp h
-  apply Finset.prod_eq_zero (Finset.mem_univ i)
-  simpa only [eq_false_intro hi, ite_false, ContinuousMap.inner_toLp, ← fourier_neg,
-    ← fourier_add] using! (orthonormal_iff_ite.mp <| orthonormal_fourier) (m i) (n i)
+  rw [ContinuousMap.inner_toLp volume (mFourier m) (mFourier n)]
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  have h : HasBochnerIntegral (mFourier (n + -m)) (if m = n then 1 else 0) volume := by
+    split_ifs with hmn
+    · subst n
+      have hc := hasBochnerIntegral_const (μ := (volume : Measure (UnitAddTorus d))) (1 : ℂ)
+      rw [probReal_univ, one_smul] at hc
+      exact hc.congr (ae_of_all _ fun x ↦ by simp [mFourier_zero])
+    · obtain ⟨i, hi⟩ := Function.ne_iff.mp hmn
+      have hne : (n + -m) i ≠ 0 := sub_ne_zero.mpr (Ne.symm hi)
+      have hi := (mFourier (n + -m)).continuous.integrable_of_hasCompactSupport
+        (μ := volume) (HasCompactSupport.of_compactSpace _)
+      exact (integral_eq_iff_hasBochnerIntegral hi.bochnerIntegralExists).mp
+        (integral_eq_zero_of_add_right_eq_neg (mFourier_sign hne) hi)
+  refine h.congr (ae_of_all _ fun x ↦ ?_)
+  rw [mFourier_add, mFourier_neg]
 
 end Lp
 
@@ -247,17 +275,28 @@ section fourierCoeff
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
 
-/-- The `n`-th Fourier coefficient of a function `UnitAddTorus d → E`, for `E` a complete normed
-`ℂ`-vector space, defined as the integral over `UnitAddTorus d` of `mFourier (-n) t • f t`. -/
-def mFourierCoeff (f : UnitAddTorus d → E) (n : d → ℤ) : E := ∫ t, mFourier (-n) t • f t
+/-- Existence of a specific multivariate Fourier coefficient. -/
+abbrev MFourierCoeffExists (f : UnitAddTorus d → E) (n : d → ℤ) : Prop :=
+  BochnerIntegralExists (fun t ↦ mFourier (-n) t • f t) volume
 
-/-- The Fourier coefficients of a function on `UnitAddTorus d` can be computed as integrals
-over `∏ i, (aᵢ, aᵢ + 1]`, for any `a : d → ℝ`. -/
-theorem mFourierCoeff_eq_integral (f : UnitAddTorus d → E) (n : d → ℤ) (a : d → ℝ) :
-    mFourierCoeff f n =
-    ∫ (x : d → ℝ) in {x : d → ℝ | ∀ i, x i ∈ Ioc (a i) (a i + 1)},
-    mFourier (-n) (fun i => x i) • f (fun i => x i) :=
-  integral_preimage (fun x => (mFourier (-n)) x • f x) a
+theorem mFourierCoeffExists_of_integrable [CompleteSpace E] {f : UnitAddTorus d → E}
+    (h : Integrable f) (n : d → ℤ) : MFourierCoeffExists f n := by
+  apply Integrable.bochnerIntegralExists
+  refine h.bdd_smul 1 (mFourier (-n)).continuous.aestronglyMeasurable ?_
+  exact ae_of_all _ fun x ↦ (ContinuousMap.norm_coe_le_norm (mFourier (-n)) x).trans_eq
+    mFourier_norm
+
+/-- The coefficient at a specified frequency, with values in the given normed space. -/
+def mFourierCoeff (f : UnitAddTorus d → E) (n : d → ℤ) (h : MFourierCoeffExists f n) : E :=
+  integral volume _ h
+
+theorem mFourierCoeff_eq_integral (f : UnitAddTorus d → E) (n : d → ℤ) (a : d → ℝ)
+    (h : MFourierCoeffExists f n) :
+    mFourierCoeff f n h =
+      integral (volume.restrict {x : d → ℝ | ∀ i, x i ∈ Ioc (a i) (a i + 1)})
+        (fun x ↦ mFourier (-n) (fun i ↦ x i) • f (fun i ↦ x i))
+        (hasBochnerIntegral_preimage a h.choose_spec).bochnerIntegralExists :=
+  integral_preimage _ a h
 
 end fourierCoeff
 
@@ -276,37 +315,51 @@ monomials `mFourier n` on `UnitAddTorus d` considered as elements of `L²`. -/
 @[simp]
 theorem coe_mFourierBasis : ⇑(mFourierBasis (d := d)) = mFourierLp 2 := HilbertBasis.coe_mk _ _
 
-/-- Under the isometric isomorphism `mFourierBasis` from `L²(UnitAddTorus d)` to `ℓ²(ℤᵈ, ℂ)`,
-the `i`-th coefficient is `mFourierCoeff f i`. -/
-theorem mFourierBasis_repr (f : L²(UnitAddTorus d)) (i : d → ℤ) :
-    mFourierBasis.repr f i = mFourierCoeff f i := by
-  trans ∫ t, conj (mFourierLp 2 i t) * f t
-  · rw [mFourierBasis.repr_apply_apply f i, MeasureTheory.L2.inner_def, coe_mFourierBasis]
-    simp only [RCLike.inner_apply, mul_comm]
-  · apply integral_congr_ae
-    filter_upwards [coeFn_mFourierLp 2 i] with _ ht
-    rw [ht, ← mFourier_neg, smul_eq_mul]
+theorem mFourierCoeffExists_L2 (f : L²(UnitAddTorus d)) (n : d → ℤ) : MFourierCoeffExists f n :=
+  mFourierCoeffExists_of_integrable ((Lp.memLp f).integrable (by norm_num)) n
 
-/-- The Fourier series of an `L2` function `f` sums to `f` in the `L²` norm. -/
+theorem mFourierBasis_repr (f : L²(UnitAddTorus d)) (i : d → ℤ) :
+    mFourierBasis.repr f i = mFourierCoeff f i (mFourierCoeffExists_L2 f i) := by
+  rw [mFourierBasis.repr_apply_apply f i, coe_mFourierBasis]
+  symm
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  refine (L2.hasBochnerIntegral_inner (𝕜 := ℂ) (mFourierLp 2 i) f).congr ?_
+  filter_upwards [coeFn_mFourierLp 2 i] with x hx
+  simp only [RCLike.inner_apply', hx, ← mFourier_neg, smul_eq_mul]
+
 theorem hasSum_mFourier_series_L2 (f : L²(UnitAddTorus d)) :
-    HasSum (fun i ↦ mFourierCoeff f i • mFourierLp 2 i) f := by
+    HasSum (fun i ↦ mFourierCoeff f i (mFourierCoeffExists_L2 f i) • mFourierLp 2 i) f := by
   simpa [← coe_mFourierBasis, mFourierBasis_repr] using mFourierBasis.hasSum_repr f
 
-/-- **Parseval's identity** for inner products: for `L²` functions `f, g` on `UnitAddTorus d`, the
-inner product of the Fourier coefficients of `f` and `g` is the inner product of `f` and `g`. -/
-theorem hasSum_prod_mFourierCoeff (f g : L²(UnitAddTorus d)) :
-    HasSum (fun i ↦ conj (mFourierCoeff f i) * (mFourierCoeff g i)) (∫ t, conj (f t) * g t) := by
-  simp_rw [mul_comm (conj _)]
-  refine HasSum.congr_fun (mFourierBasis.hasSum_inner_mul_inner f g) (fun n ↦ ?_)
-  simp only [← mFourierBasis_repr, HilbertBasis.repr_apply_apply, inner_conj_symm,
-    mul_comm (inner ℂ f _)]
+theorem hasBochnerIntegral_mFourier_inner (f g : L²(UnitAddTorus d)) :
+    HasBochnerIntegral (fun t ↦ conj (f t) * g t) (inner ℂ f g) volume := by
+  refine (L2.hasBochnerIntegral_inner (𝕜 := ℂ) f g).congr (ae_of_all _ fun x ↦ ?_)
+  exact RCLike.inner_apply' _ _
 
-/-- **Parseval's identity** for norms: for an `L²` function `f` on `UnitAddTorus d`, the sum of the
-squared norms of the Fourier coefficients equals the `L²` norm of `f`. -/
+theorem hasSum_prod_mFourierCoeff (f g : L²(UnitAddTorus d)) :
+    HasSum (fun i ↦ conj (mFourierCoeff f i (mFourierCoeffExists_L2 f i)) *
+      mFourierCoeff g i (mFourierCoeffExists_L2 g i)) (integral volume
+        (fun t ↦ conj (f t) * g t)
+        (hasBochnerIntegral_mFourier_inner f g).bochnerIntegralExists) := by
+  rw [(hasBochnerIntegral_mFourier_inner f g).integral_eq]
+  refine HasSum.congr_fun (mFourierBasis.hasSum_inner_mul_inner f g) fun n ↦ ?_
+  simp only [← mFourierBasis_repr, HilbertBasis.repr_apply_apply, inner_conj_symm]
+
+theorem hasBochnerIntegral_sq_mFourier (f : L²(UnitAddTorus d)) :
+    HasBochnerIntegral (fun t ↦ ‖f t‖ ^ 2) (‖f‖ ^ 2) volume := by
+  have h := (L2.hasBochnerIntegral_inner (𝕜 := ℂ) f f).continuousLinearMap (@RCLike.reCLM ℂ _)
+  change HasBochnerIntegral (fun t ↦ RCLike.re (inner ℂ (f t) (f t)))
+    (RCLike.re (inner ℂ f f)) volume at h
+  simpa only [← norm_sq_eq_re_inner] using h
+
 theorem hasSum_sq_mFourierCoeff (f : L²(UnitAddTorus d)) :
-    HasSum (fun i ↦ ‖mFourierCoeff f i‖ ^ 2) (∫ t, ‖f t‖ ^ 2) := by
-  simpa only [← RCLike.inner_apply', inner_self_eq_norm_sq, ← integral_re
-    (L2.integrable_inner f f)] using RCLike.hasSum_re ℂ (hasSum_prod_mFourierCoeff f f)
+    HasSum (fun i ↦ ‖mFourierCoeff f i (mFourierCoeffExists_L2 f i)‖ ^ 2)
+      (integral volume (fun t ↦ ‖f t‖ ^ 2)
+        (hasBochnerIntegral_sq_mFourier f).bochnerIntegralExists) := by
+  simp_rw [← mFourierBasis_repr]
+  rw [(hasBochnerIntegral_sq_mFourier f).integral_eq, ← mFourierBasis.repr.norm_map f]
+  apply_mod_cast lp.hasSum_norm ?_ (mFourierBasis.repr f)
+  simp
 
 end FourierL2
 
@@ -314,25 +367,34 @@ section Convergence
 
 variable (f : C(UnitAddTorus d, ℂ))
 
+theorem mFourierCoeffExists_continuous (n : d → ℤ) : MFourierCoeffExists f n :=
+  mFourierCoeffExists_of_integrable
+    (f.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)) n
+
 theorem mFourierCoeff_toLp (n : d → ℤ) :
-    mFourierCoeff (f.toLp 2 volume ℂ) n = mFourierCoeff f n :=
-  integral_congr_ae (ae_eq_rfl.mul <| f.coeFn_toAEEqFun _)
+    mFourierCoeff (f.toLp 2 volume ℂ) n (mFourierCoeffExists_L2 _ _) =
+      mFourierCoeff f n (mFourierCoeffExists_continuous _ _) := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  refine (hasBochnerIntegral_integral (mFourierCoeffExists_continuous f n)).congr ?_
+  filter_upwards [f.coeFn_toLp (p := 2) (𝕜 := ℂ) volume] with x hx
+  simp only [hx]
 
 variable {f}
 
-/-- If the sequence of Fourier coefficients of `f` is summable, then the Fourier series converges
-uniformly to `f`. -/
-theorem hasSum_mFourier_series_of_summable (h : Summable (mFourierCoeff f)) :
-    HasSum (fun i ↦ mFourierCoeff f i • mFourier i) f := by
+/-- A summable Fourier expansion of a continuous function converges uniformly. -/
+theorem hasSum_mFourier_series_of_summable
+    (h : Summable fun i ↦ mFourierCoeff f i (mFourierCoeffExists_continuous f i)) :
+    HasSum (fun i ↦ mFourierCoeff f i (mFourierCoeffExists_continuous f i) • mFourier i) f := by
   have sum_L2 := hasSum_mFourier_series_L2 (ContinuousMap.toLp 2 volume ℂ f)
   simp only [mFourierCoeff_toLp] at sum_L2
   refine ContinuousMap.hasSum_of_hasSum_Lp (.of_norm ?_) sum_L2
   simpa only [norm_smul, mFourier_norm, mul_one] using h.norm
 
-/-- If the sequence of Fourier coefficients of `f` is summable, then the Fourier series of `f`
-converges everywhere pointwise to `f`. -/
-theorem hasSum_mFourier_series_apply_of_summable (h : Summable (mFourierCoeff f))
-    (x : UnitAddTorus d) : HasSum (fun i ↦ mFourierCoeff f i • mFourier i x) (f x) := by
+theorem hasSum_mFourier_series_apply_of_summable
+    (h : Summable fun i ↦ mFourierCoeff f i (mFourierCoeffExists_continuous f i))
+    (x : UnitAddTorus d) :
+    HasSum (fun i ↦ mFourierCoeff f i (mFourierCoeffExists_continuous f i) • mFourier i x)
+      (f x) := by
   simpa only [map_smul] using! (ContinuousMap.evalCLM ℂ x).hasSum
     (hasSum_mFourier_series_of_summable h)
 

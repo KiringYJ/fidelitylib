@@ -49,33 +49,32 @@ theorem MonotoneOn.intervalIntegrable_slope {f : ℝ → ℝ} {a b c : ℝ}
 of the slope from `x` to `x + c` is at most `f (b + c) - f a`. -/
 theorem MonotoneOn.intervalIntegral_slope_le {f : ℝ → ℝ} {a b c : ℝ}
     (hf : MonotoneOn f (Icc a (b + c))) (hab : a ≤ b) (hc : 0 < c) :
-    ∫ x in a..b, slope f x (x + c) (lt_add_of_pos_right x hc).ne ≤ f (b + c) - f a := by
+    intervalIntegral (fun x ↦ slope f x (x + c) (lt_add_of_pos_right x hc).ne) a b volume
+      (hf.intervalIntegrable_slope hab hc).intervalIntegralExists ≤ f (b + c) - f a := by
   have hu := hc.ne'.isUnit
   rw [← uIcc_of_le (by linarith)] at hf
   have hf' := hf.intervalIntegrable (μ := volume)
-  simp only [slope, add_sub_cancel_left, vsub_eq_sub, smul_eq_mul]
-  rw [intervalIntegral.integral_const_mul c⁻¹ (fun x ↦ f (x + c) - f x),
-       intervalIntegral.integral_sub
-        (hf'.comp_add_right c |>.mono_set (by grind [uIcc]))
-        (hf'.mono_set (by grind [uIcc])),
-      intervalIntegral.integral_comp_add_right,
-      intervalIntegral.integral_interval_sub_interval_comm'
-        (hf'.mono_set (by grind [uIcc]))
-        (hf'.mono_set (by grind [uIcc]))
-        (hf'.mono_set (by grind [uIcc]))]
-  have fU : ∫ (x : ℝ) in b..b + c, f x ≤ c * f (b + c) := by
+  have h₁ : IntervalIntegrable f volume a b := hf'.mono_set (by grind [uIcc])
+  have h₂ : IntervalIntegrable f volume (a + c) (b + c) := hf'.mono_set (by grind [uIcc])
+  have h₃ : IntervalIntegrable f volume (a + c) a := hf'.mono_set (by grind [uIcc])
+  have h₄ : IntervalIntegrable f volume b (b + c) := hf'.mono_set (by grind [uIcc])
+  have ht : IntervalIntegrable (fun x ↦ f (x + c)) volume a b :=
+    (IntervalIntegrable.comp_add_right_iff (by finiteness)).mpr h₂
+  have hsum := (ht.sub h₁).intervalIntegralExists
+  have hU : ∫ (x : ℝ) in b..b + c, f x ≤ c * f (b + c) := by
     grw [intervalIntegral.integral_mono_on (g := fun _ ↦ f (b + c))
-          (by linarith)
-          (hf'.mono_set (by grind [uIcc]))
-          (by simp)
-          (by intros; apply hf <;> grind [uIcc])]
+          (by linarith) h₄ (by simp) (by intros; apply hf <;> grind [uIcc])]
     simp
-  have fL : c * f a ≤ ∫ (x : ℝ) in a..a + c, f x := by
+  have ha := h₃.symm
+  have hL : c * f a ≤ ∫ (x : ℝ) in a..a + c, f x := by
     grw [← intervalIntegral.integral_mono_on (f := fun _ ↦ f a)
-            (by linarith)
-            (by simp)
-            (hf'.mono_set (by grind [uIcc]))
-            (by intros; apply hf <;> grind [uIcc])]
+            (by linarith) (by simp) h₃.symm (by intros; apply hf <;> grind [uIcc])]
     simp
-  grw [fU, ← fL]
+  simp only [slope, add_sub_cancel_left, vsub_eq_sub, smul_eq_mul]
+  rw [intervalIntegral.integral_const_mul c⁻¹ (fun x ↦ f (x + c) - f x) hsum,
+    intervalIntegral.integral_sub ht.intervalIntegralExists h₁.intervalIntegralExists,
+    intervalIntegral.integral_comp_add_right f c h₂.intervalIntegralExists,
+    intervalIntegral.integral_interval_sub_interval_comm'
+      h₂.intervalIntegralExists h₁.intervalIntegralExists h₃.intervalIntegralExists]
+  grw [hU, ← hL]
   rw [← mul_sub, inv_mul_cancel_left₀]

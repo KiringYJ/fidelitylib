@@ -39,7 +39,7 @@ public section
 
 noncomputable section
 
-open intervalIntegral MeasureTheory.MeasureSpace Set Polynomial Real
+open intervalIntegral MeasureTheory Set Polynomial Real
 open scoped Nat
 
 /-- The sequence of integrals used for Cartwright's proof of irrationality of `π`. -/
@@ -49,7 +49,10 @@ variable {n : ℕ} {θ : ℝ}
 
 private lemma I_zero : I 0 θ * θ = 2 * sin θ := by
   rw [mul_comm, I]
-  simp [mul_integral_comp_mul_right, two_mul]
+  simp only [pow_zero, one_mul]
+  rw [mul_integral_comp_mul_right θ (continuous_cos.intervalIntegrable _ _).intervalIntegralExists,
+    integral_cos]
+  simp [two_mul]
 
 /--
 Auxiliary for the proof that `π` is irrational.
@@ -64,7 +67,6 @@ combining the proof of the "usual" recursion formula and the base case `I 1 θ`.
 private lemma recursion' (n : ℕ) :
     I (n + 1) θ * θ ^ 2 = - (2 * 2 * ((n + 1) * (0 ^ n * cos θ))) +
       2 * (n + 1) * (2 * n + 1) * I n θ - 4 * (n + 1) * n * I (n ∸ 1) θ := by
-  rw [I]
   let f (x : ℝ) : ℝ := 1 - x ^ 2
   let u₁ (x : ℝ) : ℝ := f x ^ (n + 1)
   let u₁' (x : ℝ) : ℝ := - (2 * (n + 1) * x * f x ^ n)
@@ -95,30 +97,39 @@ private lemma recursion' (n : ℕ) :
     simp only [u₂']
     ring
   have hv₂ (x) : HasDerivAt v₂ (v₂' x) x := (hasDerivAt_mul_const θ).cos
-  convert_to (∫ (x : ℝ) in (-1)..1, u₁ x * v₁' x) * θ = _ using 1
-  · simp_rw [u₁, v₁', f, ← intervalIntegral.integral_mul_const, sq θ, mul_assoc]
-  rw [integral_mul_deriv_eq_deriv_mul (fun x _ => hu₁ x) (fun x _ => hv₁ x)
-    (hu₁d.intervalIntegrable _ _) (hv₁d.intervalIntegrable _ _), hu₁_eval_one, hu₁_eval_neg_one,
-    zero_mul, zero_mul, sub_zero, zero_sub, ← integral_neg, ← integral_mul_const]
-  convert_to ((-2 : ℝ) * (n + 1)) * ∫ (x : ℝ) in (-1)..1, (u₂ x * v₂' x) = _ using 1
-  · rw [← integral_const_mul]
-    congr 1 with x
-    dsimp [u₁', v₁, u₂, v₂']
+  have hI (m : ℕ) : HasIntervalIntegral (fun x ↦ f x ^ m * v₂ x) (I m θ) volume (-1) 1 :=
+    hasIntervalIntegral_intervalIntegral _
+  have hder₂ : HasIntervalIntegral (fun x ↦ u₂' x * v₂ x)
+      ((2 * n + 1) * I n θ - 2 * n * I (n ∸ 1) θ) volume (-1) 1 := by
+    refine (((hI n).smul (2 * n + 1 : ℝ)).sub
+      ((hI (n ∸ 1)).smul (2 * n : ℝ))).congr_ae (.of_forall fun x ↦ ?_)
+    have he : u₂' x = (2 * n + 1) * f x ^ n - 2 * n * f x ^ (n ∸ 1) := by
+      cases n with
+      | zero => simp [u₂']
+      | succ n => ring!
+    simp only [Pi.sub_apply, smul_eq_mul, he, sub_mul, mul_assoc]
+  have h₂ := hasIntervalIntegral_mul_deriv_eq_deriv_mul
+    (fun x _ ↦ hu₂ x) (fun x _ ↦ hv₂ x) (hu₂d.intervalIntegrable _ _)
+    (hv₂d.intervalIntegrable _ _) hder₂
+  rw [t] at h₂
+  have hi : IntervalIntegrable (fun x ↦ u₁' x * v₁ x) volume (-1) 1 :=
+    (hu₁d.mul (by fun_prop : Continuous v₁)).intervalIntegrable _ _
+  obtain ⟨b, hb⟩ := hi.intervalIntegralExists
+  have h₁ := hasIntervalIntegral_mul_deriv_eq_deriv_mul
+    (fun x _ ↦ hu₁ x) (fun x _ ↦ hv₁ x) (hu₁d.intervalIntegrable _ _)
+    (hv₁d.intervalIntegrable _ _) hb
+  rw [hu₁_eval_one, hu₁_eval_neg_one, zero_mul, zero_mul, sub_zero, zero_sub] at h₁
+  have hleft : θ * I (n + 1) θ = -b := by
+    refine (((hI (n + 1)).smul θ).congr_ae (g := fun x ↦ u₁ x * v₁' x)
+      (.of_forall fun x ↦ ?_)).unique h₁
+    simp only [smul_eq_mul, u₁, v₁', v₂]
     ring
-  rw [integral_mul_deriv_eq_deriv_mul (fun x _ => hu₂ x) (fun x _ => hv₂ x)
-    (hu₂d.intervalIntegrable _ _) (hv₂d.intervalIntegrable _ _),
-    mul_sub, t, neg_mul, neg_mul, neg_mul, sub_neg_eq_add]
-  have (x : _) : u₂' x = (2 * n + 1) * f x ^ n - 2 * n * f x ^ (n ∸ 1) := by
-    cases n with
-    | zero => simp [u₂']
-    | succ n => ring!
-  simp_rw [this, sub_mul, mul_assoc _ _ (v₂ _)]
-  have : Continuous v₂ := by fun_prop
-  rw [mul_mul_mul_comm, integral_sub, mul_sub, add_sub_assoc]
-  · congr 1
-    simp_rw [integral_const_mul]
-    ring!
-  all_goals exact Continuous.intervalIntegrable (by fun_prop) _ _
+  have hright : θ * b = 2 * (n + 1) *
+      (2 * (0 ^ n * cos θ) - ((2 * n + 1) * I n θ - 2 * n * I (n ∸ 1) θ)) := by
+    refine (hb.smul θ).unique <| (h₂.smul (2 * (n + 1) : ℝ)).congr_ae (.of_forall fun x ↦ ?_)
+    simp only [smul_eq_mul, u₁', v₁, u₂, v₂']
+    ring
+  linear_combination θ * hleft - hright
 
 /--
 Auxiliary for the proof that `π` is irrational.
@@ -252,7 +263,8 @@ integral is bounded above by `2`.
 -/
 private lemma I_le (n : ℕ) : I n (π / 2) ≤ 2 := by
   rw [← norm_of_nonneg I_pos.le]
-  refine (norm_integral_le_of_norm_le_const ?_).trans (show (1 : ℝ) * _ ≤ _ by norm_num)
+  refine (intervalIntegral.norm_integral_le_of_norm_le_const ?_ _).trans
+    (show (1 : ℝ) * _ ≤ _ by norm_num)
   intro x hx
   simp only [uIoc_of_le, neg_le_self_iff, zero_le_one, mem_Ioc] at hx
   rw [norm_eq_abs, abs_mul, abs_pow]

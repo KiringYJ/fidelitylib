@@ -27,8 +27,9 @@ lemma IsCompact.measure_eq_biInf_integral_hasCompactSupport
     {k : Set X} (hk : IsCompact k)
     (μ : Measure X) [IsFiniteMeasureOnCompacts μ] [InnerRegularCompactLTTop μ]
     [LocallyCompactSpace X] [RegularSpace X] :
-    μ k = ⨅ (f : X → ℝ) (_ : Continuous f) (_ : HasCompactSupport f) (_ : EqOn f 1 k)
-      (_ : 0 ≤ f), ENNReal.ofReal (∫ x, f x ∂μ) := by
+    μ k = ⨅ (f : X → ℝ) (hc : Continuous f) (hkf : HasCompactSupport f) (_ : EqOn f 1 k)
+      (_ : 0 ≤ f), ENNReal.ofReal (integral μ f
+        (hc.integrable_of_hasCompactSupport hkf).bochnerIntegralExists) := by
   apply le_antisymm
   · simp only [le_iInf_iff]
     intro f f_cont f_comp fk f_nonneg
@@ -43,7 +44,8 @@ lemma IsCompact.measure_eq_biInf_integral_hasCompactSupport
         ∧ HasCompactSupport f ∧ ∀ (x : X), f x ∈ Icc 0 1 := exists_continuous_one_zero_of_isCompact
       hk U_open.isClosed_compl (disjoint_compl_right_iff_subset.mpr kU)
     refine ⟨f, f_cont, f_comp, fk, fun x ↦ (f_range x).1, ?_⟩
-    exact (integral_le_measure (fun x _hx ↦ (f_range x).2) (fun x hx ↦ (fU hx).le)).trans_lt mu_U
+    exact (integral_le_measure (fun x _hx ↦ (f_range x).2) (fun x hx ↦ (fU hx).le)
+      (f_cont.integrable_of_hasCompactSupport f_comp)).trans_lt mu_U
 
 /-- Given an inner regular finite measure, the measure of an open set is the supremum of the
 integrals of nonnegative continuous functions supported in this set and bounded by `1`. -/
@@ -51,8 +53,9 @@ lemma IsOpen.measure_eq_biSup_integral_continuous
     {X : Type*} [TopologicalSpace X] [SigmaAlgebra X] [BorelSpace X] [T2Space X]
     {U : Set X} (hU : IsOpen U)
     (μ : Measure X) [IsFiniteMeasure μ] [InnerRegularCompactLTTop μ] [NormalSpace X] :
-    μ U = ⨆ (f : X → ℝ) (_ : Continuous f) (_ : EqOn f 0 Uᶜ) (_ : 0 ≤ f) (_ : f ≤ 1),
-      ENNReal.ofReal (∫ x, f x ∂μ) := by
+    μ U = ⨆ (f : X → ℝ) (hc : Continuous f) (_ : EqOn f 0 Uᶜ) (hn : 0 ≤ f) (hl : f ≤ 1),
+      ENNReal.ofReal (integral μ f (Integrable.of_mem_Icc 0 1 hc.aemeasurable
+        (ae_of_all _ fun x ↦ ⟨hn x, hl x⟩)).bochnerIntegralExists) := by
   apply le_antisymm
   · apply le_of_forall_lt (fun r hr ↦ ?_)
     simp only [lt_iSup_iff, exists_prop]
@@ -72,4 +75,5 @@ lemma IsOpen.measure_eq_biSup_integral_continuous
       exact fK hx
   · simp only [iSup_le_iff]
     intro f f_cont fU f_nonneg f_le
-    exact integral_le_measure (fun x hx ↦ f_le x) (fun x hx ↦ le_of_eq (fU hx))
+    exact integral_le_measure (fun x _ ↦ f_le x) (fun x hx ↦ le_of_eq (fU hx))
+      (Integrable.of_mem_Icc 0 1 f_cont.aemeasurable (ae_of_all _ fun x ↦ ⟨f_nonneg x, f_le x⟩))

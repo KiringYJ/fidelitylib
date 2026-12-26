@@ -90,8 +90,9 @@ example (f : 𝕜 → 𝕜) (a : A) (F : C(spectrum 𝕜 a, 𝕜))
 
 example [NormedSpace ℝ A] (f : X → 𝕜 → 𝕜) (a : A) (F : X → C(spectrum 𝕜 a, 𝕜))
     (hF : ∀ᵐ x ∂μ, ⇑(F x) = (spectrum 𝕜 a).domRestrict (f x)) (hF_int : Integrable F μ)
+    {g : 𝕜 → 𝕜} (hg : ∀ z ∈ spectrum 𝕜 a, HasBochnerIntegral (fun x ↦ f x z) (g z) μ)
     (ha : p a) :
-    cfc (fun z => ∫ x, f x z ∂μ) a = ∫ x, cfc (f x) a ∂μ :=
-  cfc_integral' f a F hF hF_int ha
+    HasBochnerIntegral (fun x ↦ cfc (f x) a) (cfc g a) μ :=
+  hasBochnerIntegral_cfc' f a F hF hF_int hg ha
 
 end CFC

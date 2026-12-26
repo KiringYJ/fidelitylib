@@ -92,22 +92,29 @@ lemma mulEquivHaarChar_smul_eq_comap (μ : Measure G)
 
 @[to_additive addEquivAddHaarChar_smul_integral_map]
 lemma mulEquivHaarChar_smul_integral_map (μ : Measure G)
-    [IsHaarMeasure μ] [Regular μ] {f : G → ℝ} (φ : G ≃ₜ* G) :
-    mulEquivHaarChar φ •
-      ∫ a, f a ∂(μ.map φ (map_continuous φ).measurable.aemeasurable) = ∫ a, f a ∂μ := by
-  calc
-    mulEquivHaarChar φ •
-        ∫ a, f a ∂(μ.map φ (map_continuous φ).measurable.aemeasurable) =
-      ∫ a, f a ∂(mulEquivHaarChar φ •
-        μ.map φ (map_continuous φ).measurable.aemeasurable) := by
-        rw [integral_smul_nnreal_measure]
-    _ = ∫ a, f a ∂μ := by rw [mulEquivHaarChar_smul_map]
+    [IsHaarMeasure μ] [Regular μ] {f : G → ℝ} (φ : G ≃ₜ* G)
+    (hf : Integrable f (μ.map φ (map_continuous φ).measurable.aemeasurable)) :
+    mulEquivHaarChar φ • integral _ f hf.bochnerIntegralExists =
+      integral μ f (by
+        rw [← mulEquivHaarChar_smul_map μ φ]
+        exact (hf.hasBochnerIntegral.smul_nnreal_measure _).bochnerIntegralExists) := by
+  symm
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  have h := (hasBochnerIntegral_integral hf.bochnerIntegralExists).smul_nnreal_measure
+    (mulEquivHaarChar φ)
+  rwa [mulEquivHaarChar_smul_map] at h
 
 @[to_additive integral_comap_eq_addEquivAddHaarChar_smul]
 lemma integral_comap_eq_mulEquivHaarChar_smul (μ : Measure G)
-    [IsHaarMeasure μ] [Regular μ] {f : G → ℝ} (φ : G ≃ₜ* G) :
-    ∫ a, f a ∂(μ.comap φ) = mulEquivHaarChar φ • ∫ a, f a ∂μ := by
-  rw [← mulEquivHaarChar_smul_eq_comap μ φ, integral_smul_nnreal_measure]
+    [IsHaarMeasure μ] [Regular μ] {f : G → ℝ} (φ : G ≃ₜ* G)
+    (hf : Integrable f μ) :
+    integral (μ.comap φ) f (by
+      rw [← mulEquivHaarChar_smul_eq_comap μ φ]
+      exact (hf.hasBochnerIntegral.smul_nnreal_measure _).bochnerIntegralExists) =
+      mulEquivHaarChar φ • integral μ f hf.bochnerIntegralExists := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  rw [← mulEquivHaarChar_smul_eq_comap μ φ]
+  exact (hasBochnerIntegral_integral hf.bochnerIntegralExists).smul_nnreal_measure _
 
 @[to_additive addEquivAddHaarChar_smul_preimage]
 lemma mulEquivHaarChar_smul_preimage

@@ -59,10 +59,6 @@ section BetaIntegral
 
 namespace Complex
 
-/-- The Beta function `Β (u, v)`, defined as `∫ x:ℝ in 0..1, x ^ (u - 1) * (1 - x) ^ (v - 1)`. -/
-noncomputable def betaIntegral (u v : ℂ) : ℂ :=
-  ∫ x : ℝ in 0..1, (x : ℂ) ^ (u - 1) * (1 - (x : ℂ)) ^ (v - 1)
-
 /-- Auxiliary lemma for `betaIntegral_convergent`, showing convergence at the left endpoint. -/
 theorem betaIntegral_convergent_left {u : ℂ} (hu : 0 < re u) (v : ℂ) :
     IntervalIntegrable (fun x =>
@@ -90,14 +86,67 @@ theorem betaIntegral_convergent {u v : ℂ} (hu : 0 < re u) (hv : 0 < re v) :
   · norm_num
   · simp
 
-theorem betaIntegral_symm (u v : ℂ) : betaIntegral v u = betaIntegral u v := by
-  simpa [betaIntegral, ← intervalIntegral.integral_symm, add_comm, mul_comm, sub_eq_add_neg]
-    using intervalIntegral.integral_comp_mul_add (a := 0) (b := 1) (c := -1)
-      (hc := neg_ne_zero.mpr one_ne_zero)
-      (fun x : ℝ => (x : ℂ) ^ (u - 1) * (1 - (x : ℂ)) ^ (v - 1)) 1
+private theorem betaIntegral_convergent_left_necessary {u v : ℂ}
+    (h : IntervalIntegrable (fun x : ℝ ↦ (x : ℂ) ^ (u - 1) *
+      (1 - (x : ℂ)) ^ (v - 1)) volume 0 1) : 0 < u.re := by
+  have h' := (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).mp h
+  have hi := (intervalIntegrable_iff_integrableOn_Ioc_of_le one_half_pos.le).mpr
+    (IntegrableOn.mono_set h'.norm (Ioc_subset_Ioc_right one_half_lt_one.le))
+  have hc : ContinuousOn (fun x : ℝ ↦ (1 - x) ^ (1 - v.re)) (uIcc 0 (1 / 2 : ℝ)) := by
+    rw [uIcc_of_le one_half_pos.le]
+    apply ContinuousOn.rpow_const (by fun_prop)
+    intro x hx
+    exact Or.inl (by linarith [hx.2])
+  have hi' := (intervalIntegrable_iff_integrableOn_Ioc_of_le one_half_pos.le).mp
+    (hi.mul_continuousOn hc)
+  have hp : IntegrableOn (fun x : ℝ ↦ x ^ (u.re - 1)) (Ioo 0 (1 / 2)) := by
+    refine (hi'.mono_set Ioo_subset_Ioc_self).congr_fun (fun x hx ↦ ?_) measurableSet_Ioo
+    have hx' : 0 < 1 - x := by linarith [hx.2]
+    dsimp only
+    rw [norm_mul, norm_cpow_eq_rpow_re_of_pos hx.1,
+      show (1 : ℂ) - x = ((1 - x : ℝ) : ℂ) by simp,
+      norm_cpow_eq_rpow_re_of_pos hx', sub_re, sub_re, one_re, mul_assoc, ← rpow_add hx',
+      sub_add_sub_cancel, sub_self, rpow_zero, mul_one]
+  have := (integrableOn_Ioo_rpow_iff one_half_pos).mp hp
+  linarith
+
+/-- Euler's beta integral converges exactly when both arguments have positive real part. -/
+theorem betaIntegral_convergent_iff {u v : ℂ} :
+    IntervalIntegrable (fun x : ℝ ↦ (x : ℂ) ^ (u - 1) * (1 - (x : ℂ)) ^ (v - 1)) volume 0 1 ↔
+      0 < u.re ∧ 0 < v.re := by
+  refine ⟨fun h ↦ ⟨betaIntegral_convergent_left_necessary h, ?_⟩,
+    fun h ↦ betaIntegral_convergent h.1 h.2⟩
+  apply betaIntegral_convergent_left_necessary (v := u)
+  rw [IntervalIntegrable.iff_comp_neg]
+  convert! (h.comp_add_right 1).symm using 1
+  · ext1 x
+    conv_lhs => rw [mul_comm]
+    congr 2 <;> · push_cast; ring
+  · norm_num
+  · simp
+
+/-- Euler's beta integral on its half-planes of convergence. -/
+noncomputable def betaIntegral (u v : ℂ) (hu : 0 < u.re) (hv : 0 < v.re) : ℂ :=
+  intervalIntegral (fun x : ℝ ↦ (x : ℂ) ^ (u - 1) * (1 - (x : ℂ)) ^ (v - 1))
+    0 1 volume (betaIntegral_convergent hu hv).intervalIntegralExists
+
+theorem hasIntervalIntegral_beta {u v : ℂ} (hu : 0 < u.re) (hv : 0 < v.re) :
+    HasIntervalIntegral (fun x : ℝ ↦ (x : ℂ) ^ (u - 1) * (1 - (x : ℂ)) ^ (v - 1))
+      (betaIntegral u v hu hv) volume 0 1 :=
+  hasIntervalIntegral_intervalIntegral (betaIntegral_convergent hu hv).intervalIntegralExists
+
+theorem betaIntegral_symm (u v : ℂ) (hu : 0 < u.re) (hv : 0 < v.re) :
+    betaIntegral v u hv hu = betaIntegral u v hu hv := by
+  have h := hasIntervalIntegral_beta hu hv
+  have h' := HasIntervalIntegral.comp_sub_left (a := 0) (b := 1) (d := 1)
+    (f := fun x : ℝ ↦ (x : ℂ) ^ (u - 1) * (1 - (x : ℂ)) ^ (v - 1))
+    (v := betaIntegral u v hu hv) (by simpa only [sub_self, sub_zero] using h)
+  apply (hasIntervalIntegral_beta hv hu).unique
+  refine h'.congr_ae (ae_of_all _ (fun x ↦ ?_))
+  simp only [ofReal_sub, ofReal_one, sub_sub_cancel, mul_comm]
 
 theorem betaIntegral_eval_one_right {u : ℂ} (hu : 0 < re u) :
-    betaIntegral u 1 = Checked.div (1 : ℂ) u (ne_zero_of_re_pos hu).isUnit := by
+    betaIntegral u 1 hu (by simp) = Checked.div (1 : ℂ) u (ne_zero_of_re_pos hu).isUnit := by
   simp_rw [betaIntegral, sub_self, cpow_zero, mul_one]
   have hu' : -1 < re (u - 1) := by rw [sub_re, one_re]; linarith
   have hden : u - 1 + 1 = u := sub_add_cancel _ _
@@ -109,20 +158,25 @@ theorem betaIntegral_eval_one_right {u : ℂ} (hu : 0 < re u) :
       congrArg (fun z : ℂ ↦ Checked.div (1 : ℂ) (u - 1 + 1) hne.isUnit * z) hden.symm
     _ = 1 := div_mul_cancel₀ 1
 
-theorem betaIntegral_scaled (s t : ℂ) {a : ℝ} (ha : 0 < a) :
-    ∫ x in 0..a, (x : ℂ) ^ (s - 1) * ((a : ℂ) - x) ^ (t - 1) =
-    (a : ℂ) ^ (s + t - 1) * betaIntegral s t := by
+
+theorem hasIntervalIntegral_beta_scaled {s t : ℂ} (hs : 0 < s.re) (ht : 0 < t.re)
+    {a : ℝ} (ha : 0 < a) :
+    HasIntervalIntegral (fun x : ℝ ↦ (x : ℂ) ^ (s - 1) * ((a : ℂ) - x) ^ (t - 1))
+      ((a : ℂ) ^ (s + t - 1) * betaIntegral s t hs ht) volume 0 a := by
   have ha' : (a : ℂ) ≠ 0 := ofReal_ne_zero.mpr ha.ne'
-  rw [betaIntegral]
+  have h := hasIntervalIntegral_beta hs ht
+  have h' := HasIntervalIntegral.comp_div (a := 0) (b := a)
+    (f := fun x : ℝ ↦ (x : ℂ) ^ (s - 1) * (1 - (x : ℂ)) ^ (t - 1))
+    (v := betaIntegral s t hs ht) ha.ne'.isUnit (by simpa only [zero_div, div_self] using h)
+  have H := h'.smul ((a : ℂ) ^ (s - 1) * (a : ℂ) ^ (t - 1))
   have A : (a : ℂ) ^ (s + t - 1) = a * ((a : ℂ) ^ (s - 1) * (a : ℂ) ^ (t - 1)) := by
     rw [(by abel : s + t - 1 = 1 + (s - 1) + (t - 1)), cpow_add _ _ ha', cpow_add 1 _ ha', cpow_one,
       mul_assoc]
-  rw [A, mul_assoc, ← intervalIntegral.integral_const_mul, ← real_smul,
-    ← zero_div a (ha := ha.ne'.isUnit), ← div_self (ha := ha.ne'.isUnit),
-    ← intervalIntegral.integral_comp_div _ (hc := ha.ne'.isUnit), zero_div]
-  simp_rw [intervalIntegral.integral_of_le ha.le]
-  refine setIntegral_congr_fun measurableSet_Ioc fun x hx => ?_
-  rw [mul_mul_mul_comm]
+  rw [real_smul, smul_eq_mul, mul_left_comm, ← mul_assoc, ← A] at H
+  refine H.congr_ae ?_
+  rw [uIoc_of_le ha.le]
+  filter_upwards [ae_restrict_mem measurableSet_Ioc] with x hx
+  rw [smul_eq_mul, mul_mul_mul_comm]
   congr 1
   · rw [← mul_cpow_ofReal_nonneg ha.le (div_pos hx.1 ha).le, ofReal_div, mul_div_cancel₀]
   · rw [(by norm_cast : (1 : ℂ) - ↑(x / a) = ↑(1 - x / a)), ←
@@ -130,27 +184,41 @@ theorem betaIntegral_scaled (s t : ℂ) {a : ℝ} (ha : 0 < a) :
     push_cast
     rw [mul_sub, mul_one, mul_div_cancel₀]
 
+theorem betaIntegral_scaled {s t : ℂ} (hs : 0 < s.re) (ht : 0 < t.re) {a : ℝ} (ha : 0 < a) :
+    intervalIntegral (fun x : ℝ ↦ (x : ℂ) ^ (s - 1) * ((a : ℂ) - x) ^ (t - 1))
+      0 a volume (hasIntervalIntegral_beta_scaled hs ht ha).intervalIntegralExists =
+        (a : ℂ) ^ (s + t - 1) * betaIntegral s t hs ht :=
+  (hasIntervalIntegral_beta_scaled hs ht ha).intervalIntegral_eq
+
 /-- Relation between Beta integral and Gamma function. -/
 theorem Gamma_mul_Gamma_eq_betaIntegral {s t : ℂ} (hs : 0 < re s) (ht : 0 < re t) :
-    Gamma s * Gamma t = Gamma (s + t) * betaIntegral s t := by
-  -- Note that we haven't proved (yet) that the Gamma function has no zeroes, so we can't formulate
-  -- this as a formula for the Beta function.
-  have conv_int := integral_posConvolution
-    (GammaIntegral_convergent hs) (GammaIntegral_convergent ht) (ContinuousLinearMap.mul ℝ ℂ)
-  simp_rw [ContinuousLinearMap.mul_apply'] at conv_int
+    Gamma s * Gamma t = Gamma (s + t) * betaIntegral s t hs ht := by
   have hst : 0 < re (s + t) := by rw [add_re]; exact add_pos hs ht
-  rw [Gamma_eq_integral hs, Gamma_eq_integral ht, Gamma_eq_integral hst, GammaIntegral,
-    GammaIntegral, GammaIntegral, ← conv_int, ← MeasureTheory.integral_mul_const (betaIntegral _ _)]
-  refine setIntegral_congr_fun measurableSet_Ioi fun x hx => ?_
-  rw [mul_assoc, ← betaIntegral_scaled s t hx, ← intervalIntegral.integral_const_mul]
-  congr 1 with y : 1
+  have hg {z : ℂ} (hz : 0 < re z) :
+      HasBochnerIntegral (fun x : ℝ ↦ ↑(-x).exp * (x : ℂ) ^ (z - 1))
+        (Gamma z) (volume.restrict (Ioi 0)) := by
+    rw [Gamma_eq_integral hz]
+    exact hasBochnerIntegral_integral (GammaIntegral_convergent hz).bochnerIntegralExists
+  have h := (hg hst).smul_of_comm (betaIntegral s t hs ht)
+  rw [smul_eq_mul, mul_comm (betaIntegral _ _ _ _)] at h
+  refine HasBochnerIntegral.unique
+    (hasBochnerIntegral_posConvolution (L := ContinuousLinearMap.mul ℝ ℂ) (hg hs) (hg ht) ?_) h
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with x hx
+  have he := (hasIntervalIntegral_beta_scaled hs ht hx).smul (↑(-x).exp : ℂ)
+  rw [smul_eq_mul, ← mul_assoc, mul_comm _ (betaIntegral _ _ _ _)] at he
+  refine ((hasIntervalIntegral_iff_of_le hx.le).mp he).congr ?_
+  refine ae_of_all _ fun y ↦ ?_
+  simp only [smul_eq_mul, ContinuousLinearMap.mul_apply']
   push_cast
   suffices Complex.exp (-x) = Complex.exp (-y) * Complex.exp (-(x - y)) by rw [this]; ring
-  rw [← Complex.exp_add]; congr 1; abel
+  rw [← Complex.exp_add]
+  congr 1
+  abel
 
 /-- Recurrence formula for the Beta function. -/
 theorem betaIntegral_recurrence {u v : ℂ} (hu : 0 < re u) (hv : 0 < re v) :
-    u * betaIntegral u (v + 1) = v * betaIntegral (u + 1) v := by
+    u * betaIntegral u (v + 1) hu (by rw [add_re, one_re]; positivity) =
+      v * betaIntegral (u + 1) v (by rw [add_re, one_re]; positivity) hv := by
   -- NB: If we knew `Gamma (u + v + 1) ≠ 0` this would be an easy consequence of
   -- `Gamma_mul_Gamma_eq_betaIntegral`; but we don't know that yet. We will prove it later, but
   -- this lemma is needed in the proof. So we give a (somewhat laborious) direct argument.
@@ -196,18 +264,22 @@ theorem betaIntegral_recurrence {u v : ℂ} (hu : 0 < re u) (hv : 0 < re v) :
     simp only [F, mul_eq_zero, ofReal_one, one_cpow, one_ne_zero, sub_self, cpow_eq_zero_iff,
       Ne, true_and, false_or]
     contrapose! hv; rw [hv, zero_re]
-  rw [hF0, hF1, sub_zero, intervalIntegral.integral_sub, intervalIntegral.integral_const_mul,
-    intervalIntegral.integral_const_mul] at int_ev
-  · rw [betaIntegral, betaIntegral, ← sub_eq_zero]
-    convert! int_ev <;> ring
-  · apply IntervalIntegrable.const_mul
-    convert! betaIntegral_convergent hu hv'; ring
-  · apply IntervalIntegrable.const_mul
-    convert! betaIntegral_convergent hu' hv; ring
+  have hi := (betaIntegral_convergent hu hv').intervalIntegralExists
+  have hj := (betaIntegral_convergent hu' hv).intervalIntegralExists
+  simp only [add_sub_cancel_right] at hi hj
+  have hiu := hi.smul u
+  have hjv := hj.smul v
+  simp only [smul_eq_mul] at hiu hjv
+  rw [intervalIntegral.integral_sub hiu hjv,
+    intervalIntegral.integral_const_mul _ _ hi,
+    intervalIntegral.integral_const_mul _ _ hj, hF0, hF1, sub_zero] at int_ev
+  apply sub_eq_zero.mp
+  simpa only [betaIntegral, add_sub_cancel_right] using int_ev
 
 /-- Explicit formula for the Beta function when second argument is a positive integer. -/
 theorem betaIntegral_eval_nat_add_one_right {u : ℂ} (hu : 0 < re u) (n : ℕ) :
-    betaIntegral u (n + 1) = Checked.div (n ! : ℂ)
+    betaIntegral u (n + 1) hu (by rw [add_re, natCast_re, one_re]; positivity) =
+      Checked.div (n ! : ℂ)
       (∏ j ∈ Finset.range (n + 1), (u + j))
       (Finset.prod_ne_zero_iff.mpr (fun j _ ↦
         ne_zero_of_re_pos (by simpa only [add_re, natCast_re] using
@@ -221,18 +293,19 @@ theorem betaIntegral_eval_nat_add_one_right {u : ℂ} (hu : 0 < re u) (n : ℕ) 
     have hu' : 0 < (u + 1).re := by rw [add_re, one_re]; positivity
     have hv : 0 < re (n.succ : ℂ) := by rw [natCast_re]; positivity
     have hstep := betaIntegral_recurrence hu hv
-    rw [Nat.cast_succ] at hstep
+    simp only [Nat.cast_succ] at hstep
     rw [ih (u := u + 1) hu'] at hstep
     apply (eq_div_iff).mpr
     rw [Finset.prod_range_succ' (fun j : ℕ ↦ u + (j : ℂ)) n.succ,
-      Nat.cast_zero, add_zero, mul_comm _ u, ← mul_assoc, mul_comm (betaIntegral _ _) u,
-      Nat.cast_succ, hstep]
+      Nat.cast_zero, add_zero, mul_comm _ u, ← mul_assoc, mul_comm (betaIntegral _ _ _ _) u]
+    simp only [Nat.cast_succ, hstep]
     have hprod : (∏ j ∈ Finset.range (n + 1), (u + ((j + 1 : ℕ) : ℂ))) =
         ∏ j ∈ Finset.range (n + 1), (u + 1 + (j : ℂ)) := by
       apply Finset.prod_congr rfl
       intro j _
       push_cast
       ring
+    simp only [Nat.cast_succ] at hprod
     rw [hprod, mul_assoc, div_mul_cancel₀, Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ]
 
 end Complex
@@ -256,7 +329,8 @@ noncomputable def GammaSeq (s : ℂ) (n : ℕ) (hs : ∀ j ≤ n, s ≠ -j) : �
 
 theorem GammaSeq_eq_betaIntegral_of_re_pos {s : ℂ} (hs : 0 < re s) (n : ℕ) :
     GammaSeq s n (fun j _ ↦ Gamma_regular_of_re_pos hs j) =
-      (n : ℂ) ^ s * betaIntegral s (n + 1) := by
+      (n : ℂ) ^ s * betaIntegral s (n + 1) hs
+        (by rw [add_re, natCast_re, one_re]; positivity) := by
   rw [GammaSeq, betaIntegral_eval_nat_add_one_right hs n, ← mul_div_assoc₀]
 
 theorem GammaSeq_add_one_left (s : ℂ) {n : ℕ} (hn : n ≠ 0)
@@ -284,34 +358,44 @@ theorem GammaSeq_add_one_left (s : ℂ) {n : ℕ} (hn : n ≠ 0)
     cpow_add _ _ (Nat.cast_ne_zero.mpr hn), cpow_one]
   ring
 
-theorem GammaSeq_eq_approx_Gamma_integral {s : ℂ} (hs : 0 < re s) {n : ℕ} (hn : n ≠ 0) :
-    GammaSeq s n (fun j _ ↦ Gamma_regular_of_re_pos hs j) =
-      ∫ x : ℝ in 0..n, ↑((1 - x / (n : ℝ)) ^ n) * (x : ℂ) ^ (s - 1) := by
-  have : ∀ x : ℝ, x = x / (n : ℝ) * n := by intro x; rw [div_mul_cancel₀]
-  conv_rhs => enter [1, x, 2, 1]; rw [this x]
-  rw [GammaSeq_eq_betaIntegral_of_re_pos hs]
-  have := intervalIntegral.integral_comp_div (a := 0) (b := n)
-    (hc := (Nat.cast_ne_zero.mpr hn).isUnit)
-    (fun x => ↑((1 - x) ^ n) * ↑(x * ↑n) ^ (s - 1) : ℝ → ℂ)
-  rw [betaIntegral, this, real_smul, zero_div, div_self, add_sub_cancel_right,
-    ← intervalIntegral.integral_const_mul, ← intervalIntegral.integral_const_mul]
-  simp_rw [intervalIntegral.integral_of_le zero_le_one]
-  refine setIntegral_congr_fun measurableSet_Ioc fun x hx => ?_
-  push_cast
+/-- Each Euler approximant is the integral of a polynomial cutoff times the Mellin kernel. -/
+theorem hasIntervalIntegral_approx_Gamma {s : ℂ} (hs : 0 < re s) {n : ℕ} (hn : n ≠ 0) :
+    HasIntervalIntegral (fun x : ℝ ↦ ↑((1 - x / (n : ℝ)) ^ n) * (x : ℂ) ^ (s - 1))
+      (GammaSeq s n (fun j _ ↦ Gamma_regular_of_re_pos hs j)) volume 0 n := by
+  have hp : 0 < (n : ℝ) := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn)
   have hn' : (n : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr hn
+  have hv : 0 < ((n : ℂ) + 1).re := by rw [add_re, natCast_re, one_re]; positivity
+  have h := hasIntervalIntegral_beta hs hv
+  have h' := HasIntervalIntegral.comp_div (a := 0) (b := n)
+    (f := fun x : ℝ ↦ (x : ℂ) ^ (s - 1) * (1 - (x : ℂ)) ^ ((n : ℂ) + 1 - 1))
+    (v := betaIntegral s (n + 1) hs hv) hp.ne'.isUnit (by simpa only [zero_div, div_self] using h)
+  have H := h'.smul ((n : ℂ) ^ (s - 1))
   have A : (n : ℂ) ^ s = (n : ℂ) ^ (s - 1) * n := by
     conv_lhs => rw [(by ring : s = s - 1 + 1), cpow_add _ _ hn']
     simp
-  have B : ((x : ℂ) * ↑n) ^ (s - 1) = (x : ℂ) ^ (s - 1) * (n : ℂ) ^ (s - 1) := by
-    rw [← ofReal_natCast,
-      mul_cpow_ofReal_nonneg hx.1.le (Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn)).le]
-  rw [A, B, cpow_natCast]; ring
+  rw [GammaSeq_eq_betaIntegral_of_re_pos hs, A, mul_assoc]
+  rw [real_smul, ofReal_natCast, smul_eq_mul] at H
+  refine H.congr_ae ?_
+  rw [uIoc_of_le hp.le]
+  filter_upwards [ae_restrict_mem measurableSet_Ioc] with x hx
+  rw [smul_eq_mul, ← mul_assoc, ← ofReal_natCast,
+    ← mul_cpow_ofReal_nonneg hp.le (div_pos hx.1 hp).le, ← ofReal_mul,
+    mul_div_cancel₀, add_sub_cancel_right, ofReal_pow, ofReal_sub, ofReal_one,
+    ofReal_natCast, cpow_natCast, mul_comm]
+
+theorem GammaSeq_eq_approx_Gamma_integral {s : ℂ} (hs : 0 < re s) {n : ℕ} (hn : n ≠ 0) :
+    GammaSeq s n (fun j _ ↦ Gamma_regular_of_re_pos hs j) =
+      intervalIntegral (fun x : ℝ ↦ ↑((1 - x / (n : ℝ)) ^ n) * (x : ℂ) ^ (s - 1)) 0 n volume
+        (hasIntervalIntegral_approx_Gamma hs hn).intervalIntegralExists :=
+  (hasIntervalIntegral_approx_Gamma hs hn).intervalIntegral_eq.symm
 
 /-- The main technical lemma for `GammaSeq_tendsto_Gamma`, expressing the integral defining the
 Gamma function for `0 < re s` as the limit of a sequence of integrals over finite intervals. -/
 theorem approx_Gamma_integral_tendsto_Gamma_integral {s : ℂ} (hs : 0 < re s) :
     Tendsto (fun n : {n : ℕ // n ≠ 0} =>
-      ∫ x : ℝ in 0..(n : ℕ), ((1 - x / ((n : ℕ) : ℝ)) ^ (n : ℕ) : ℝ) * (x : ℂ) ^ (s - 1))
+      intervalIntegral
+        (fun x : ℝ ↦ ↑((1 - x / ((n : ℕ) : ℝ)) ^ (n : ℕ)) * (x : ℂ) ^ (s - 1))
+        0 n.val volume (hasIntervalIntegral_approx_Gamma hs n.2).intervalIntegralExists)
       (comap Subtype.val atTop)
       (𝓝 <| Gamma s) := by
   rw [Gamma_eq_integral hs]
@@ -320,16 +404,17 @@ theorem approx_Gamma_integral_tendsto_Gamma_integral {s : ℂ} (hs : 0 < re s) :
   let f : {n : ℕ // n ≠ 0} → ℝ → ℂ := fun n =>
     indicator (Ioc 0 ((n : ℕ) : ℝ)) fun x : ℝ =>
       ((1 - x / ((n : ℕ) : ℝ)) ^ (n : ℕ) : ℝ) * (x : ℂ) ^ (s - 1)
-  -- integrability of f
-  have f_ible : ∀ n : {n : ℕ // n ≠ 0}, Integrable (f n) (volume.restrict (Ioi 0)) := by
-    intro n
-    rw [integrable_indicator_iff (measurableSet_Ioc : MeasurableSet (Ioc (_ : ℝ) _)), IntegrableOn,
-      Measure.restrict_restrict_of_subset Ioc_subset_Ioi_self, ← IntegrableOn, ←
-      intervalIntegrable_iff_integrableOn_Ioc_of_le (by positivity : (0 : ℝ) ≤ (n : ℕ))]
-    apply IntervalIntegrable.continuousOn_mul
-    · refine intervalIntegral.intervalIntegrable_cpow' ?_
-      rwa [sub_re, one_re, ← zero_sub, sub_lt_sub_iff_right]
-    · fun_prop
+  have hf (n : {n : ℕ // n ≠ 0}) : HasBochnerIntegral (f n)
+      (intervalIntegral
+        (fun x : ℝ ↦ ↑((1 - x / ((n : ℕ) : ℝ)) ^ (n : ℕ)) * (x : ℂ) ^ (s - 1))
+        0 n.val volume (hasIntervalIntegral_approx_Gamma hs n.2).intervalIntegralExists)
+      (volume.restrict (Ioi 0)) := by
+    rw [← GammaSeq_eq_approx_Gamma_integral hs n.2]
+    unfold f
+    rw [hasBochnerIntegral_indicator_iff measurableSet_Ioc,
+      Measure.restrict_restrict_of_subset Ioc_subset_Ioi_self]
+    exact (hasIntervalIntegral_iff_of_le (Nat.cast_nonneg n.val)).mp
+      (hasIntervalIntegral_approx_Gamma hs n.2)
   -- pointwise limit of f
   have f_tends : ∀ x : ℝ, x ∈ Ioi (0 : ℝ) →
       Tendsto (fun n => f n x) (comap Subtype.val atTop)
@@ -363,16 +448,11 @@ theorem approx_Gamma_integral_tendsto_Gamma_integral {s : ℂ} (hs : 0 < re s) :
           norm_cpow_eq_rpow_re_of_pos hx, sub_re, one_re]
       gcongr
       exact one_sub_div_pow_le_exp_neg hxn
-  convert! tendsto_integral_filter_of_dominated_convergence
-      (l := comap (Subtype.val : {n : ℕ // n ≠ 0} → ℕ) atTop)
-      (fun x : ℝ ↦ Real.exp (-x) * x ^ (s.re - 1))
-      (Eventually.of_forall fun n ↦ (f_ible n).1) (Eventually.of_forall hbound)
-      (Real.GammaIntegral_convergent hs)
-      ((ae_restrict_iff' measurableSet_Ioi).mpr (ae_of_all _ f_tends)) using 1
-  ext1 n
-  rw [MeasureTheory.integral_indicator (measurableSet_Ioc : MeasurableSet (Ioc (_ : ℝ) _)),
-    intervalIntegral.integral_of_le (by positivity : 0 ≤ ((n : ℕ) : ℝ)),
-    Measure.restrict_restrict_of_subset Ioc_subset_Ioi_self]
+  exact tendsto_integral_filter_of_dominated_convergence
+    (fun x : ℝ ↦ Real.exp (-x) * x ^ (s.re - 1))
+    (Eventually.of_forall hf) (Eventually.of_forall hbound) (Real.GammaIntegral_convergent hs)
+    ((ae_restrict_iff' measurableSet_Ioi).mpr (ae_of_all _ f_tends))
+    (hasBochnerIntegral_integral (GammaIntegral_convergent hs).bochnerIntegralExists)
 
 /-- Euler's limit formula for the complex Gamma function. -/
 theorem GammaSeq_tendsto_Gamma (s : ℂ) (hregular : ∀ j : ℕ, s ≠ -j) :
@@ -791,7 +871,7 @@ theorem deriv_reciprocalGamma_neg_nat_ne_zero (n : ℕ) :
     (Nat.cast_ne_zero.mpr n.factorial_ne_zero)
 
 lemma betaIntegral_eq_Gamma_mul_div (u v : ℂ) (hu : 0 < u.re) (hv : 0 < v.re) :
-    betaIntegral u v = Checked.div (Gamma u * Gamma v) (Gamma (u + v))
+    betaIntegral u v hu hv = Checked.div (Gamma u * Gamma v) (Gamma (u + v))
       (Gamma_ne_zero_of_re_pos (by simpa only [add_re] using add_pos hu hv)).isUnit := by
   rw [Gamma_mul_Gamma_eq_betaIntegral hu hv,
       mul_div_cancel_left₀]

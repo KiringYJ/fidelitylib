@@ -16,6 +16,11 @@ Integration results for independent random variables. Specifically, for two
 independent random variables X and Y over the extended non-negative
 reals, `E[X * Y] = E[X] * E[Y]`, and similar results.
 
+For Bochner integration, `IndepFun.hasBochnerIntegral_bilin` derives the value of a
+bilinear combination from the two original values. Under a lower bound on the norm,
+`IndepFun.hasBochnerIntegral_bilin_iff` also treats vanishing factors, even if the other
+factor has no integral.
+
 ## Implementation notes
 
 Many lemmas in this file take two arguments of the same typeclass. It is worth remembering that lean
@@ -23,8 +28,8 @@ will always pick the later typeclass in this situation, and does not care whethe
 `[]`, `{}`, or `()`. All of these use the `SigmaAlgebra` `M2` to define `μ`:
 
 ```lean
-example {M1 : SigmaAlgebra Ω} [M2 : SigmaAlgebra Ω] {μ : Measure Ω} : sorry := sorry
-example [M1 : SigmaAlgebra Ω] {M2 : SigmaAlgebra Ω} {μ : Measure Ω} : sorry := sorry
+example {M1 : SigmaAlgebra Ω} [M2 : SigmaAlgebra Ω] {μ : Measure Ω} : Measure[M2] Ω := μ
+example [M1 : SigmaAlgebra Ω] {M2 : SigmaAlgebra Ω} {μ : Measure Ω} : Measure[M2] Ω := μ
 ```
 
 -/
@@ -237,116 +242,115 @@ theorem IndepFun.integrable_right_of_integrable_op
     h'XY hY hX h'X
   grw [mul_right_comm, hB]
 
-/-- If `X` and `Y` are independent random variables such that `f(X)` and `g(Y)` are integrable
-and `B` is a continuous bilinear map, then
-`∫ ω, B (f (X ω)) (g (Y ω)) ∂μ = B (∫ ω, f (X ω) ∂μ) (∫ ω, g (Y ω) ∂μ).` -/
-theorem IndepFun.integral_bilin_comp_comp
-    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E] [CompleteSpace E]
-    [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedSpace 𝕜 F] [CompleteSpace F]
-    [NormedAddCommGroup G] [NormedSpace ℝ G] [NormedSpace 𝕜 G] [CompleteSpace G]
+/-- Bilinear factorization for independent variables. The hypotheses refer to the laws of
+the two variables, so they include exactly the integrals on the right-hand side. -/
+theorem IndepFun.hasBochnerIntegral_bilin_comp_comp
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedSpace 𝕜 F]
+    [NormedAddCommGroup G] [NormedSpace ℝ G] [NormedSpace 𝕜 G]
     {X : Ω → 𝓧} {Y : Ω → 𝓨} {f : 𝓧 → E} {g : 𝓨 → F} (hXY : X ⟂ᵢ[μ] Y)
     (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
-    (hf : Integrable f (μ.map X)) (hg : Integrable g (μ.map Y)) (B : E →L[𝕜] F →L[𝕜] G) :
-    ∫ ω, B (f (X ω)) (g (Y ω)) ∂μ = B (∫ ω, f (X ω) ∂μ) (∫ ω, g (Y ω) ∂μ) := by
-  by_cases h : ∀ᵐ ω ∂μ, f (X ω) = 0
-  · have h1 : ∀ᵐ ω ∂μ, B (f (X ω)) (g (Y ω)) = 0 := by
-      filter_upwards [h] with ω hω
-      simp [hω]
-    simp [integral_congr_ae h1, integral_congr_ae h]
+    {u : E} {v : F} (hf : HasBochnerIntegral f u (μ.map X)) (hg : HasBochnerIntegral g v (μ.map Y))
+    (B : E →L[𝕜] F →L[𝕜] G) :
+    HasBochnerIntegral (fun ω ↦ B (f (X ω)) (g (Y ω))) (B u v) μ := by
+  have hf' := hf.comp_aemeasurable hX
+  by_cases h : f ∘ X =ᵐ[μ] 0
+  · have hu := hf'.unique (HasBochnerIntegral.zero.congr h.symm)
+    rw [hu, map_zero, zero_apply]
+    exact HasBochnerIntegral.zero.congr (h.mono fun ω hω ↦ by
+      change f (X ω) = 0 at hω
+      simp [hω])
   borelize E F
   have : IsProbabilityMeasure μ :=
-    (Integrable.comp_aemeasurable hX hf).isProbabilityMeasure_of_indepFun (f ∘ X) (g ∘ Y) h
-      (hXY.comp₀ hX hY hf.1.aemeasurable hg.1.aemeasurable)
-  rw [← integral_map (f := fun z ↦ B (f z.1) (g z.2)) (φ := fun ω ↦ (X ω, Y ω)) (by fun_prop),
-    hXY.map_prod_eq_prod_map_map hX hY, Measure.prod_eq_productBySections (μ.map X) (μ.map Y),
-    integral_prod_bilin _ hf hg, integral_map hX hf.1, integral_map hY hg.1]
-  rw [hXY.map_prod_eq_prod_map_map hX hY, Measure.prod_eq_productBySections (μ.map X) (μ.map Y)]
-  exact Continuous.comp_aestronglyMeasurable₂ (g := (B · ·)) (by fun_prop)
-    hf.1.comp_fst hg.1.comp_snd
+    hf'.integrable.isProbabilityMeasure_of_indepFun (f ∘ X) (g ∘ Y) h
+      (hXY.comp₀ hX hY hf.integrable.aemeasurable hg.integrable.aemeasurable)
+  have hi := HasBochnerIntegral.prod_bilin B hf hg
+  rw [← Measure.prod_eq_productBySections (μ.map X hX) (μ.map Y hY),
+    ← hXY.map_prod_eq_prod_map_map hX hY] at hi
+  exact hi.comp_aemeasurable (hX.prodMk hY)
 
-/-- If `X` and `Y` are random variables and `B` is a continuous bilinear map
-such that `∀ x y, c * ‖x‖ * ‖y‖ ≤ ‖B x y‖`, then
-`∫ ω, B (f (X ω)) (g (Y ω)) ∂μ = B (∫ ω, f (X ω) ∂μ) (∫ ω, g (Y ω) ∂μ).`
-
-The assumption on `B` allows to drop the integrability condition in
-`IndepFun.integral_bilin_comp_comp`, which is useful for the versions where `B` is the scalar
-multiplication or the multiplication. -/
-theorem IndepFun.integral_bilin_comp_comp'
-    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E] [CompleteSpace E]
-    [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedSpace 𝕜 F] [CompleteSpace F]
-    [NormedAddCommGroup G] [NormedSpace ℝ G] [NormedSpace 𝕜 G] [CompleteSpace G]
+theorem IndepFun.integral_bilin_comp_comp
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedSpace 𝕜 F]
+    [NormedAddCommGroup G] [NormedSpace ℝ G] [NormedSpace 𝕜 G]
     {X : Ω → 𝓧} {Y : Ω → 𝓨} {f : 𝓧 → E} {g : 𝓨 → F} (hXY : X ⟂ᵢ[μ] Y)
     (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
-    (hf : AEStronglyMeasurable f (μ.map X)) (hg : AEStronglyMeasurable g (μ.map Y))
-    (B : E →L[𝕜] F →L[𝕜] G) (c : ℝ≥0) (hc : c ≠ 0) (hB : ∀ x y, c * ‖x‖ * ‖y‖ ≤ ‖B x y‖) :
-    ∫ ω, B (f (X ω)) (g (Y ω)) ∂μ = B (∫ ω, f (X ω) ∂μ) (∫ ω, g (Y ω) ∂μ) := by
-  borelize E F
-  have hfXgY := (hXY.comp₀ hX hY hf.aemeasurable hg.aemeasurable)
-  have hfX := AEStronglyMeasurable.comp_aemeasurable hX hf
-  have hgY := AEStronglyMeasurable.comp_aemeasurable hY hg
-  by_cases h'X : ∀ᵐ ω ∂μ, f (X ω) = 0
-  · have h' : ∀ᵐ ω ∂μ, B (f (X ω)) (g (Y ω)) = 0 := by
-      filter_upwards [h'X] with ω hω
-      simp [hω]
-    simp [integral_congr_ae h'X, integral_congr_ae h']
-  by_cases h'Y : ∀ᵐ ω ∂μ, g (Y ω) = 0
-  · have h' : ∀ᵐ ω ∂μ, B (f (X ω)) (g (Y ω)) = 0 := by
-      filter_upwards [h'Y] with ω hω
-      simp [hω]
-    simp [integral_congr_ae h'Y, integral_congr_ae h']
-  have hB x y : c * ‖x‖ₑ * ‖y‖ₑ ≤ ‖B x y‖ₑ := by
-    rw [← toReal_le_toReal]
-    · simpa using hB x y
-    all_goals finiteness
-  by_cases h : Integrable (fun ω ↦ B (f (X ω)) (g (Y ω))) μ
-  · have h1 : Integrable f (μ.map X) := (integrable_map_measure hX hf).2 <|
-      hfXgY.integrable_left_of_integrable_op (B · ·) c hc hB h hfX hgY h'Y
-    have h2 : Integrable g (μ.map Y) := (integrable_map_measure hY hg).2 <|
-      hfXgY.integrable_right_of_integrable_op (B · ·) c hc hB h hfX hgY h'X
-    exact hXY.integral_bilin_comp_comp hX hY h1 h2 B
-  · rw [integral_undef h]
-    obtain h | h : ¬(Integrable (fun ω ↦ f (X ω)) μ) ∨ ¬(Integrable (fun ω ↦ g (Y ω)) μ) :=
-      not_and_or.1 fun ⟨HX, HY⟩ ↦ h (hfXgY.integrable_bilin HX HY B)
-    all_goals simp [integral_undef h]
+    (hf : BochnerIntegralExists f (μ.map X)) (hg : BochnerIntegralExists g (μ.map Y))
+    (B : E →L[𝕜] F →L[𝕜] G) :
+    integral μ (fun ω ↦ B (f (X ω)) (g (Y ω)))
+        (hXY.hasBochnerIntegral_bilin_comp_comp hX hY hf.choose_spec
+          hg.choose_spec B).bochnerIntegralExists =
+      B (integral μ (f ∘ X) (hf.choose_spec.comp_aemeasurable hX).bochnerIntegralExists)
+        (integral μ (g ∘ Y) (hg.choose_spec.comp_aemeasurable hY).bochnerIntegralExists) := by
+  rw [← integral_map hX hf.integrable.1 (hf.choose_spec.comp_aemeasurable hX).bochnerIntegralExists,
+    ← integral_map hY hg.integrable.1 (hg.choose_spec.comp_aemeasurable hY).bochnerIntegralExists]
+  exact (hXY.hasBochnerIntegral_bilin_comp_comp hX hY
+    (hasBochnerIntegral_integral hf) (hasBochnerIntegral_integral hg) B).integral_eq
 
-/-- If `X` and `Y` are independent and integrable random variables and `B`
-is a continuous bilinear map, then `∫ ω, B (X ω) (Y ω) ∂μ = B (∫ ω, X ω ∂μ) (∫ ω, Y ω ∂μ)`. -/
+/-- A continuous bilinear map carries independent integrals to the integral of the paired
+variables, even when none of the three spaces is complete. -/
+theorem IndepFun.hasBochnerIntegral_bilin
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E] [SigmaAlgebra E] [BorelSpace E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedSpace 𝕜 F] [SigmaAlgebra F] [BorelSpace F]
+    [NormedAddCommGroup G] [NormedSpace ℝ G] [NormedSpace 𝕜 G]
+    {X : Ω → E} {Y : Ω → F} {x : E} {y : F} (hXY : X ⟂ᵢ[μ] Y)
+    (hX : HasBochnerIntegral X x μ) (hY : HasBochnerIntegral Y y μ)
+    (B : E →L[𝕜] F →L[𝕜] G) :
+    HasBochnerIntegral (fun ω ↦ B (X ω) (Y ω)) (B x y) μ :=
+  hXY.hasBochnerIntegral_bilin_comp_comp (f := id) (g := id)
+    hX.integrable.aemeasurable hY.integrable.aemeasurable
+    ((hasBochnerIntegral_map_iff hX.integrable.aemeasurable
+      hX.integrable.aestronglyMeasurable.aestronglyMeasurable_id_map).mpr hX)
+    ((hasBochnerIntegral_map_iff hY.integrable.aemeasurable
+      hY.integrable.aestronglyMeasurable.aestronglyMeasurable_id_map).mpr hY) B
+
 theorem IndepFun.integral_bilin
-    [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-    [SigmaAlgebra E] [BorelSpace E]
-    [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F]
-    [SigmaAlgebra F] [BorelSpace F]
-    [NormedAddCommGroup G] [NormedSpace ℝ G] [CompleteSpace G]
-    {X : Ω → E} {Y : Ω → F} (hXY : X ⟂ᵢ[μ] Y) (hX : Integrable X μ) (hY : Integrable Y μ)
-    (B : E →L[ℝ] F →L[ℝ] G) :
-    ∫ ω, B (X ω) (Y ω) ∂μ = B (∫ ω, X ω ∂μ) (∫ ω, Y ω ∂μ) :=
-  hXY.integral_bilin_comp_comp hX.aemeasurable hY.aemeasurable
-    ((integrable_map_measure hX.aemeasurable
-      hX.aestronglyMeasurable.aestronglyMeasurable_id_map).2
-      hX)
-    ((integrable_map_measure hY.aemeasurable
-      hY.aestronglyMeasurable.aestronglyMeasurable_id_map).2
-      hY) B
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E] [SigmaAlgebra E] [BorelSpace E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedSpace 𝕜 F] [SigmaAlgebra F] [BorelSpace F]
+    [NormedAddCommGroup G] [NormedSpace ℝ G] [NormedSpace 𝕜 G]
+    {X : Ω → E} {Y : Ω → F} (hXY : X ⟂ᵢ[μ] Y)
+    (hX : BochnerIntegralExists X μ) (hY : BochnerIntegralExists Y μ)
+    (B : E →L[𝕜] F →L[𝕜] G) :
+    integral μ (fun ω ↦ B (X ω) (Y ω))
+        (hXY.hasBochnerIntegral_bilin hX.choose_spec hY.choose_spec B).bochnerIntegralExists =
+      B (integral μ X hX) (integral μ Y hY) :=
+  (hXY.hasBochnerIntegral_bilin (hasBochnerIntegral_integral hX)
+    (hasBochnerIntegral_integral hY) B).integral_eq
 
-/-- If `X` and `Y` are random variables and `B` is a continuous bilinear map
-such that `∀ x y, c * ‖x‖ * ‖y‖ ≤ ‖B x y‖`, then
-`∫ ω, B (X ω) (Y ω) ∂μ = B (∫ ω, X ω ∂μ) (∫ ω, Y ω ∂μ)`.
-
-The assumption on `B` allows to drop the integrability condition in
-`IndepFun.integral_bilin'`, which is useful for the versions where `B` is the scalar
-multiplication or the multiplication. -/
-theorem IndepFun.integral_bilin'
-    [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-    [SigmaAlgebra E] [BorelSpace E]
-    [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F]
-    [SigmaAlgebra F] [BorelSpace F]
-    [NormedAddCommGroup G] [NormedSpace ℝ G] [CompleteSpace G]
-    {X : Ω → E} {Y : Ω → F} (hXY : X ⟂ᵢ[μ] Y) (hX : AEStronglyMeasurable X μ)
-    (hY : AEStronglyMeasurable Y μ)
-    (B : E →L[ℝ] F →L[ℝ] G) (c : ℝ≥0) (hc : c ≠ 0) (hB : ∀ x y, c * ‖x‖ * ‖y‖ ≤ ‖B x y‖) :
-    ∫ ω, B (X ω) (Y ω) ∂μ = B (∫ ω, X ω ∂μ) (∫ ω, Y ω ∂μ) :=
-  hXY.integral_bilin_comp_comp' hX.aemeasurable hY.aemeasurable
-    hX.aestronglyMeasurable_id_map hY.aestronglyMeasurable_id_map B c hc hB
+/-- For a bilinear map bounded below in norm and complete factor spaces, the product has
+integral `v` exactly when an a.e. zero factor forces `v = 0`, or both factor integrals
+exist and combine to `v`. No completeness of the output space is required. -/
+theorem IndepFun.hasBochnerIntegral_bilin_iff
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E] [SigmaAlgebra E] [BorelSpace E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedSpace 𝕜 F] [SigmaAlgebra F] [BorelSpace F]
+    [NormedAddCommGroup G] [NormedSpace ℝ G] [NormedSpace 𝕜 G]
+    [CompleteSpace E] [CompleteSpace F]
+    {X : Ω → E} {Y : Ω → F} {v : G} (hXY : X ⟂ᵢ[μ] Y)
+    (hX : AEStronglyMeasurable X μ) (hY : AEStronglyMeasurable Y μ)
+    (B : E →L[𝕜] F →L[𝕜] G) (c : ℝ≥0) (hc : c ≠ 0) (hB : ∀ x y, c * ‖x‖ * ‖y‖ ≤ ‖B x y‖) :
+    HasBochnerIntegral (fun ω ↦ B (X ω) (Y ω)) v μ ↔
+      ((X =ᵐ[μ] 0 ∨ Y =ᵐ[μ] 0) ∧ v = 0) ∨
+        ∃ x y, HasBochnerIntegral X x μ ∧ HasBochnerIntegral Y y μ ∧ B x y = v := by
+  have hz (h : X =ᵐ[μ] 0 ∨ Y =ᵐ[μ] 0) :
+      HasBochnerIntegral (fun ω ↦ B (X ω) (Y ω)) 0 μ := by
+    apply HasBochnerIntegral.zero.congr
+    rcases h with h | h <;> filter_upwards [h] with ω hω <;> simp [hω]
+  constructor
+  · intro h
+    by_cases hzero : X =ᵐ[μ] 0 ∨ Y =ᵐ[μ] 0
+    · exact Or.inl ⟨hzero, h.unique (hz hzero)⟩
+    have hb x y : c * ‖x‖ₑ * ‖y‖ₑ ≤ ‖B x y‖ₑ := by
+      rw [← toReal_le_toReal]
+      · simpa using hB x y
+      all_goals finiteness
+    have hx := (hXY.integrable_left_of_integrable_op (B · ·) c hc hb h.integrable
+      hX hY (not_or.mp hzero).2).hasBochnerIntegral
+    have hy := (hXY.integrable_right_of_integrable_op (B · ·) c hc hb h.integrable
+      hX hY (not_or.mp hzero).1).hasBochnerIntegral
+    exact Or.inr ⟨_, _, hx, hy, (hXY.hasBochnerIntegral_bilin hx hy B).unique h⟩
+  · rintro (⟨h, rfl⟩ | ⟨x, y, hx, hy, rfl⟩)
+    · exact hz h
+    · exact hXY.hasBochnerIntegral_bilin hx hy B
 
 /-- The scalar product of two independent and integrable random variables is integrable. -/
 theorem IndepFun.integrable_smul
@@ -364,69 +368,107 @@ theorem IndepFun.integrable_mul
     {X Y : Ω → E} (hXY : X ⟂ᵢ[μ] Y) (hX : Integrable X μ) (hY : Integrable Y μ) :
     Integrable (X * Y) μ := hXY.integrable_smul hX hY
 
+
 @[deprecated (since := "2026-04-30")] alias IndepFun.integrable_left_of_integrable_mul :=
   IndepFun.integrable_left_of_integrable_op
 
 @[deprecated (since := "2026-04-30")] alias IndepFun.integrable_right_of_integrable_mul :=
   IndepFun.integrable_right_of_integrable_op
 
+lemma IndepFun.hasBochnerIntegral_smul
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E] [SigmaAlgebra E] [BorelSpace E]
+    {X : Ω → 𝕜} {Y : Ω → E} {x : 𝕜} {y : E} (hXY : X ⟂ᵢ[μ] Y)
+    (hX : HasBochnerIntegral X x μ) (hY : HasBochnerIntegral Y y μ) :
+    HasBochnerIntegral (X • Y) (x • y) μ :=
+  hXY.hasBochnerIntegral_bilin hX hY (ContinuousLinearMap.lsmul 𝕜 𝕜)
+
+/-- The integral of a product of independent variables is the product of their integrals. -/
+lemma IndepFun.hasBochnerIntegral_mul {x y : 𝕜} (hXY : X ⟂ᵢ[μ] Y)
+    (hX : HasBochnerIntegral X x μ) (hY : HasBochnerIntegral Y y μ) :
+    HasBochnerIntegral (X * Y) (x * y) μ :=
+  hXY.hasBochnerIntegral_smul hX hY
+
 lemma IndepFun.integral_fun_comp_smul_comp
     [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E]
     {X : Ω → 𝓧} {Y : Ω → 𝓨} {f : 𝓧 → 𝕜} {g : 𝓨 → E}
     (hXY : X ⟂ᵢ[μ] Y) (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
-    (hf : AEStronglyMeasurable f (μ.map X)) (hg : AEStronglyMeasurable g (μ.map Y)) :
-    ∫ ω, f (X ω) • g (Y ω) ∂μ = (∫ ω, f (X ω) ∂μ) • (∫ ω, g (Y ω) ∂μ) := by
-  by_cases hE : CompleteSpace E
-  · exact hXY.integral_bilin_comp_comp' hX hY hf hg (.lsmul ℝ 𝕜) 1 (by simp) (by simp [norm_smul])
-  · simp [integral, hE]
-
-lemma IndepFun.integral_fun_comp_mul_comp
-    {X : Ω → 𝓧} {Y : Ω → 𝓨} {f : 𝓧 → 𝕜} {g : 𝓨 → 𝕜}
-    (hXY : X ⟂ᵢ[μ] Y) (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
-    (hf : AEStronglyMeasurable f (μ.map X)) (hg : AEStronglyMeasurable g (μ.map Y)) :
-    ∫ ω, f (X ω) * g (Y ω) ∂μ = (∫ ω, f (X ω) ∂μ) * (∫ ω, g (Y ω) ∂μ) :=
-  hXY.integral_fun_comp_smul_comp hX hY hf hg
+    (hf : BochnerIntegralExists f (μ.map X)) (hg : BochnerIntegralExists g (μ.map Y)) :
+    integral μ (fun ω ↦ f (X ω) • g (Y ω))
+        (hXY.hasBochnerIntegral_bilin_comp_comp hX hY hf.choose_spec hg.choose_spec
+          (ContinuousLinearMap.lsmul 𝕜 𝕜)).bochnerIntegralExists =
+      integral μ (f ∘ X) (hf.choose_spec.comp_aemeasurable hX).bochnerIntegralExists •
+        integral μ (g ∘ Y) (hg.choose_spec.comp_aemeasurable hY).bochnerIntegralExists :=
+  hXY.integral_bilin_comp_comp hX hY hf hg (ContinuousLinearMap.lsmul 𝕜 𝕜)
 
 lemma IndepFun.integral_comp_smul_comp
     [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E]
     {X : Ω → 𝓧} {Y : Ω → 𝓨} {f : 𝓧 → 𝕜} {g : 𝓨 → E}
     (hXY : X ⟂ᵢ[μ] Y) (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
-    (hf : AEStronglyMeasurable f (μ.map X)) (hg : AEStronglyMeasurable g (μ.map Y)) :
-    ∫ ω, ((f ∘ X) • (g ∘ Y)) ω ∂μ = (∫ ω, (f ∘ X) ω ∂μ) • ∫ ω, (g ∘ Y) ω ∂μ :=
-  hXY.integral_fun_comp_smul_comp hX hY hf hg
-
-lemma IndepFun.integral_comp_mul_comp
-    {X : Ω → 𝓧} {Y : Ω → 𝓨} {f : 𝓧 → 𝕜} {g : 𝓨 → 𝕜}
-    (hXY : X ⟂ᵢ[μ] Y) (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
-    (hf : AEStronglyMeasurable f (μ.map X)) (hg : AEStronglyMeasurable g (μ.map Y)) :
-    ∫ ω, ((f ∘ X) * (g ∘ Y)) ω ∂μ = (∫ ω, (f ∘ X) ω ∂μ) * ∫ ω, (g ∘ Y) ω ∂μ :=
-  hXY.integral_fun_comp_mul_comp hX hY hf hg
-
-lemma IndepFun.integral_smul_eq_smul_integral
-    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E] [SigmaAlgebra E] [BorelSpace E]
-    {X : Ω → 𝕜} {Y : Ω → E} (hXY : X ⟂ᵢ[μ] Y)
-    (hX : AEStronglyMeasurable X μ) (hY : AEStronglyMeasurable Y μ) :
-    ∫ ω, (X • Y) ω ∂μ = (∫ ω, X ω ∂μ) • ∫ ω, Y ω ∂μ := by
-  by_cases hE : CompleteSpace E
-  · exact hXY.integral_bilin' hX hY (.lsmul ℝ 𝕜) 1 (by simp) (by simp [norm_smul])
-  · simp [integral, hE]
-
-lemma IndepFun.integral_mul_eq_mul_integral
-    (hXY : X ⟂ᵢ[μ] Y) (hX : AEStronglyMeasurable X μ) (hY : AEStronglyMeasurable Y μ) :
-    ∫ ω, (X * Y) ω ∂μ = (∫ ω, X ω ∂μ) * ∫ ω, Y ω ∂μ :=
-  hXY.integral_smul_eq_smul_integral hX hY
+    (hf : BochnerIntegralExists f (μ.map X)) (hg : BochnerIntegralExists g (μ.map Y)) :
+    integral μ ((f ∘ X) • (g ∘ Y))
+        (hXY.hasBochnerIntegral_bilin_comp_comp hX hY hf.choose_spec hg.choose_spec
+          (ContinuousLinearMap.lsmul 𝕜 𝕜)).bochnerIntegralExists =
+      integral μ (f ∘ X) (hf.choose_spec.comp_aemeasurable hX).bochnerIntegralExists •
+        integral μ (g ∘ Y) (hg.choose_spec.comp_aemeasurable hY).bochnerIntegralExists :=
+  hXY.integral_bilin_comp_comp hX hY hf hg (ContinuousLinearMap.lsmul 𝕜 𝕜)
 
 lemma IndepFun.integral_fun_smul_eq_smul_integral
     [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E] [SigmaAlgebra E] [BorelSpace E]
     {X : Ω → 𝕜} {Y : Ω → E} (hXY : X ⟂ᵢ[μ] Y)
-    (hX : AEStronglyMeasurable X μ) (hY : AEStronglyMeasurable Y μ) :
-    ∫ ω, X ω • Y ω ∂μ = (∫ ω, X ω ∂μ) • ∫ ω, Y ω ∂μ :=
-  hXY.integral_smul_eq_smul_integral hX hY
+    (hX : BochnerIntegralExists X μ) (hY : BochnerIntegralExists Y μ) :
+    integral μ (fun ω ↦ X ω • Y ω)
+        (hXY.hasBochnerIntegral_smul hX.choose_spec hY.choose_spec).bochnerIntegralExists =
+      integral μ X hX • integral μ Y hY :=
+  (hXY.hasBochnerIntegral_smul (hasBochnerIntegral_integral hX)
+    (hasBochnerIntegral_integral hY)).integral_eq
 
-lemma IndepFun.integral_fun_mul_eq_mul_integral
-    (hXY : X ⟂ᵢ[μ] Y) (hX : AEStronglyMeasurable X μ) (hY : AEStronglyMeasurable Y μ) :
-    ∫ ω, X ω * Y ω ∂μ = (∫ ω, X ω ∂μ) * ∫ ω, Y ω ∂μ :=
-  hXY.integral_fun_smul_eq_smul_integral hX hY
+lemma IndepFun.integral_smul_eq_smul_integral
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedSpace 𝕜 E] [SigmaAlgebra E] [BorelSpace E]
+    {X : Ω → 𝕜} {Y : Ω → E} (hXY : X ⟂ᵢ[μ] Y)
+    (hX : BochnerIntegralExists X μ) (hY : BochnerIntegralExists Y μ) :
+    integral μ (X • Y)
+        (hXY.hasBochnerIntegral_smul hX.choose_spec hY.choose_spec).bochnerIntegralExists =
+      integral μ X hX • integral μ Y hY :=
+  (hXY.hasBochnerIntegral_smul (hasBochnerIntegral_integral hX)
+    (hasBochnerIntegral_integral hY)).integral_eq
+
+lemma IndepFun.integral_fun_comp_mul_comp
+    {X : Ω → 𝓧} {Y : Ω → 𝓨} {f : 𝓧 → 𝕜} {g : 𝓨 → 𝕜}
+    (hXY : X ⟂ᵢ[μ] Y) (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
+    (hf : BochnerIntegralExists f (μ.map X)) (hg : BochnerIntegralExists g (μ.map Y)) :
+    integral μ (fun ω ↦ f (X ω) * g (Y ω))
+        (hXY.hasBochnerIntegral_bilin_comp_comp hX hY hf.choose_spec hg.choose_spec
+          (ContinuousLinearMap.lsmul 𝕜 𝕜)).bochnerIntegralExists =
+      integral μ (f ∘ X) (hf.choose_spec.comp_aemeasurable hX).bochnerIntegralExists *
+        integral μ (g ∘ Y) (hg.choose_spec.comp_aemeasurable hY).bochnerIntegralExists :=
+  hXY.integral_bilin_comp_comp hX hY hf hg (ContinuousLinearMap.lsmul 𝕜 𝕜)
+
+lemma IndepFun.integral_comp_mul_comp
+    {X : Ω → 𝓧} {Y : Ω → 𝓨} {f : 𝓧 → 𝕜} {g : 𝓨 → 𝕜}
+    (hXY : X ⟂ᵢ[μ] Y) (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
+    (hf : BochnerIntegralExists f (μ.map X)) (hg : BochnerIntegralExists g (μ.map Y)) :
+    integral μ ((f ∘ X) * (g ∘ Y))
+        (hXY.hasBochnerIntegral_bilin_comp_comp hX hY hf.choose_spec hg.choose_spec
+          (ContinuousLinearMap.lsmul 𝕜 𝕜)).bochnerIntegralExists =
+      integral μ (f ∘ X) (hf.choose_spec.comp_aemeasurable hX).bochnerIntegralExists *
+        integral μ (g ∘ Y) (hg.choose_spec.comp_aemeasurable hY).bochnerIntegralExists :=
+  hXY.integral_bilin_comp_comp hX hY hf hg (ContinuousLinearMap.lsmul 𝕜 𝕜)
+
+lemma IndepFun.integral_fun_mul_eq_mul_integral (hXY : X ⟂ᵢ[μ] Y)
+    (hX : BochnerIntegralExists X μ) (hY : BochnerIntegralExists Y μ) :
+    integral μ (fun ω ↦ X ω * Y ω)
+        (hXY.hasBochnerIntegral_mul hX.choose_spec hY.choose_spec).bochnerIntegralExists =
+      integral μ X hX * integral μ Y hY :=
+  (hXY.hasBochnerIntegral_mul (hasBochnerIntegral_integral hX)
+    (hasBochnerIntegral_integral hY)).integral_eq
+
+lemma IndepFun.integral_mul_eq_mul_integral (hXY : X ⟂ᵢ[μ] Y)
+    (hX : BochnerIntegralExists X μ) (hY : BochnerIntegralExists Y μ) :
+    integral μ (X * Y)
+        (hXY.hasBochnerIntegral_mul hX.choose_spec hY.choose_spec).bochnerIntegralExists =
+      integral μ X hX * integral μ Y hY :=
+  (hXY.hasBochnerIntegral_mul (hasBochnerIntegral_integral hX)
+    (hasBochnerIntegral_integral hY)).integral_eq
 
 end Integral
 
@@ -436,89 +478,144 @@ end Integral
 theorem indepFun_iff_integral_comp_mul [IsFiniteMeasure μ] {β β' : Type*} {mβ : SigmaAlgebra β}
     {mβ' : SigmaAlgebra β'} {f : Ω → β} {g : Ω → β'} {hfm : Measurable f} {hgm : Measurable g} :
     f ⟂ᵢ[μ] g ↔ ∀ {φ : β → ℝ} {ψ : β' → ℝ}, Measurable φ → Measurable ψ →
-      Integrable (φ ∘ f) μ → Integrable (ψ ∘ g) μ →
-        integral μ (φ ∘ f * ψ ∘ g) = integral μ (φ ∘ f) * integral μ (ψ ∘ g) := by
-  refine ⟨fun hfg _ _ hφ hψ _ _ => hfg.integral_comp_mul_comp
-      hfm.aemeasurable hgm.aemeasurable hφ.aestronglyMeasurable hψ.aestronglyMeasurable, ?_⟩
+      ∀ {x y}, HasBochnerIntegral (φ ∘ f) x μ → HasBochnerIntegral (ψ ∘ g) y μ →
+        HasBochnerIntegral (φ ∘ f * ψ ∘ g) (x * y) μ := by
+  refine ⟨fun hfg _ _ hφ hψ _ _ ↦ (hfg.comp hφ hψ).hasBochnerIntegral_mul, ?_⟩
   rw [IndepFun_iff]
   rintro h _ _ ⟨A, hA, rfl⟩ ⟨B, hB, rfl⟩
-  specialize
-    h (measurable_one.indicator hA) (measurable_one.indicator hB)
-      ((integrable_const 1).indicator (hfm.comp measurable_id hA))
-      ((integrable_const 1).indicator (hgm.comp measurable_id hB))
-  rwa [← toReal_eq_toReal_iff' (measure_ne_top μ _), toReal_mul, ← measureReal_def,
-    ← measureReal_def, ← measureReal_def,
-    ← integral_indicator_one (MeasurableSet.inter (hfm hA) (hgm hB)),
-    ← integral_indicator_one (hfm hA), ← integral_indicator_one (hgm hB), Set.inter_indicator_one]
-  exact mul_ne_top (measure_ne_top μ _) (measure_ne_top μ _)
+  have h₁ := (hasBochnerIntegral_one_restrict (measure_ne_top μ _)).indicator (hfm hA)
+  have h₂ := (hasBochnerIntegral_one_restrict (measure_ne_top μ _)).indicator (hgm hB)
+  have h₃ := (hasBochnerIntegral_one_restrict (measure_ne_top μ _)).indicator
+    (MeasurableSet.inter (hfm hA) (hgm hB))
+  have h' := h (measurable_one.indicator hA) (measurable_one.indicator hB)
+    (h₁.congr (.of_forall fun ω ↦ by by_cases hω : f ω ∈ A <;> simp [hω]))
+    (h₂.congr (.of_forall fun ω ↦ by by_cases hω : g ω ∈ B <;> simp [hω]))
+  rw [← toReal_eq_toReal_iff' (measure_ne_top μ _) (mul_ne_top (measure_ne_top μ _)
+    (measure_ne_top μ _)), toReal_mul]
+  exact h₃.unique (h'.congr (.of_forall fun ω ↦ by
+    by_cases ha : f ω ∈ A <;> by_cases hb : g ω ∈ B <;> simp [ha, hb]))
 
 variable {ι : Type*} [Fintype ι] {𝓧 : ι → Type*} {m𝓧 : ∀ i, SigmaAlgebra (𝓧 i)}
     {X : (i : ι) → Ω → 𝓧 i} {f : (i : ι) → 𝓧 i → 𝕜}
 
-lemma iIndepFun.integral_fun_prod_comp (hX : iIndepFun X μ)
-    (mX : ∀ i, AEMeasurable (X i) μ) (hf : ∀ i, AEStronglyMeasurable (f i) (μ.map (X i))) :
-    ∫ ω, ∏ i, f i (X i ω) ∂μ = ∏ i, ∫ ω, f i (X i ω) ∂μ := by
+lemma iIndepFun.hasBochnerIntegral_prod_comp (hX : iIndepFun X μ)
+    (mX : ∀ i, AEMeasurable (X i) μ) {v : ι → 𝕜}
+    (hf : ∀ i, HasBochnerIntegral (f i) (v i) (μ.map (X i))) :
+    HasBochnerIntegral (fun ω ↦ ∏ i, f i (X i ω)) (∏ i, v i) μ := by
   have := hX.isProbabilityMeasure
-  change ∫ ω, (fun x ↦ ∏ i, f i (x i)) (X · ω) ∂μ = _
-  rw [← integral_map (f := fun x ↦ ∏ i, f i (x i)) (φ := fun ω ↦ (X · ω)),
-    hX.map_fun_eq_pi_map mX, integral_fintype_prod_eq_prod]
-  · congr with i
-    rw [integral_map (mX i) (hf i)]
-  · fun_prop
-  rw [hX.map_fun_eq_pi_map mX]
-  exact Finset.aestronglyMeasurable_fun_prod Finset.univ fun i _ ↦
-    (hf i).comp_quasiMeasurePreserving (Measure.quasiMeasurePreserving_eval _ i)
+  have h := HasBochnerIntegral.fintype_prod hf
+  rw [← hX.map_fun_eq_pi_map mX] at h
+  have he := h.comp_aemeasurable (AEMeasurable.of_eval mX)
+  exact he
+
+lemma iIndepFun.integral_fun_prod_comp (hX : iIndepFun X μ)
+    (mX : ∀ i, AEMeasurable (X i) μ)
+    (hf : ∀ i, BochnerIntegralExists (f i) (μ.map (X i))) :
+    integral μ (fun ω ↦ ∏ i, f i (X i ω))
+        (hX.hasBochnerIntegral_prod_comp mX (fun i ↦ (hf i).choose_spec)).bochnerIntegralExists =
+      ∏ i, integral μ (f i ∘ X i)
+        ((hf i).choose_spec.comp_aemeasurable (mX i)).bochnerIntegralExists := by
+  refine (hX.hasBochnerIntegral_prod_comp mX
+    (fun i ↦ hasBochnerIntegral_integral (hf i))).integral_eq.trans ?_
+  exact Finset.prod_congr rfl fun i _ ↦
+    ((hasBochnerIntegral_integral (hf i)).comp_aemeasurable (mX i)).integral_eq.symm
 
 lemma iIndepFun.integral_prod_comp (hX : iIndepFun X μ)
-    (mX : ∀ i, AEMeasurable (X i) μ) (hf : ∀ i, AEStronglyMeasurable (f i) (μ.map (X i))) :
-    ∫ ω, (∏ i, (f i) ∘ (X i)) ω ∂μ = ∏ i, ∫ ω, ((f i) ∘ (X i)) ω ∂μ := by
-  convert! hX.integral_fun_prod_comp mX hf
-  simp
+    (mX : ∀ i, AEMeasurable (X i) μ)
+    (hf : ∀ i, BochnerIntegralExists (f i) (μ.map (X i))) :
+    integral μ (∏ i, f i ∘ X i)
+        ((hX.hasBochnerIntegral_prod_comp mX fun i ↦ (hf i).choose_spec).congr
+          (.of_forall fun ω ↦ by simp)).bochnerIntegralExists =
+      ∏ i, integral μ (f i ∘ X i)
+        ((hf i).choose_spec.comp_aemeasurable (mX i)).bochnerIntegralExists := by
+  refine (integral_congr_ae (g := fun ω ↦ ∏ i, f i (X i ω)) (.of_forall fun ω ↦ by simp) _).trans ?_
+  exact hX.integral_fun_prod_comp mX hf
 
 variable {X : (i : ι) → Ω → 𝕜}
 
-lemma iIndepFun.integral_prod_eq_prod_integral
-    (hX : iIndepFun X μ) (mX : ∀ i, AEStronglyMeasurable (X i) μ) :
-    ∫ ω, (∏ i, X i) ω ∂μ = ∏ i, ∫ ω, X i ω ∂μ :=
-  hX.integral_prod_comp (fun i ↦ (mX i).aemeasurable) (fun _ ↦ aestronglyMeasurable_id)
+lemma iIndepFun.hasBochnerIntegral_prod (hX : iIndepFun X μ) {v : ι → 𝕜}
+    (h : ∀ i, HasBochnerIntegral (X i) (v i) μ) :
+    HasBochnerIntegral (∏ i, X i) (∏ i, v i) μ := by
+  have he := hX.hasBochnerIntegral_prod_comp (f := fun _ ↦ id)
+    (fun i ↦ (h i).integrable.aemeasurable)
+    (fun i ↦ (hasBochnerIntegral_map_iff (h i).integrable.aemeasurable
+      aestronglyMeasurable_id).mpr (h i))
+  exact he.congr (.of_forall fun ω ↦ by simp)
 
-lemma iIndepFun.integral_fun_prod_eq_prod_integral
-    (hX : iIndepFun X μ) (mX : ∀ i, AEStronglyMeasurable (X i) μ) :
-    ∫ ω, ∏ i, X i ω ∂μ = ∏ i, ∫ ω, X i ω ∂μ :=
-  hX.integral_fun_prod_comp (fun i ↦ (mX i).aemeasurable) (fun _ ↦ aestronglyMeasurable_id)
+lemma iIndepFun.integral_prod_eq_prod_integral (hX : iIndepFun X μ)
+    (h : ∀ i, BochnerIntegralExists (X i) μ) :
+    integral μ (∏ i, X i)
+        (hX.hasBochnerIntegral_prod (fun i ↦ (h i).choose_spec)).bochnerIntegralExists =
+      ∏ i, integral μ (X i) (h i) :=
+  (hX.hasBochnerIntegral_prod fun i ↦ hasBochnerIntegral_integral (h i)).integral_eq
+
+lemma iIndepFun.integral_fun_prod_eq_prod_integral (hX : iIndepFun X μ)
+    (h : ∀ i, BochnerIntegralExists (X i) μ) :
+    integral μ (fun ω ↦ ∏ i, X i ω)
+        ((hX.hasBochnerIntegral_prod fun i ↦ (h i).choose_spec).congr
+          (.of_forall fun ω ↦ by simp)).bochnerIntegralExists =
+      ∏ i, integral μ (X i) (h i) :=
+  ((hX.hasBochnerIntegral_prod fun i ↦ hasBochnerIntegral_integral (h i)).congr
+    (.of_forall fun ω ↦ by simp)).integral_eq
 
 section SetIntegral
 
 variable {Ω 𝓧 : Type*} {m mΩ : SigmaAlgebra Ω} {P : Measure Ω} [m𝓧 : SigmaAlgebra 𝓧]
   {X : Ω → 𝓧} {A : Set Ω}
 
-/-- If a random variable `X` is independent of a sigma-algebra `m` and `A` is a set in `m`
-then `∫ ω in A, f (X ω) ∂P = P.real A • ∫ ω, f (X ω) ∂P` for a measurable function `f : 𝓧 → E`. -/
-lemma Indep.setIntegral_eq_smul {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (hm : m ≤ mΩ) {f : 𝓧 → E} (hA1 : Indep m (m𝓧.comap X) P)
-    (hX : AEMeasurable X P) (hA2 : A ∈ m)
-    (hf : AEStronglyMeasurable f (P.map X)) :
-    ∫ ω in A, f (X ω) ∂P = P.real A • ∫ ω, f (X ω) ∂P :=
-  calc ∫ ω in A, f (X ω) ∂P
-    = ∫ ω, id (A.indicator (1 : Ω → ℝ) ω) • f (X ω) ∂P := by
-        rw [← integral_indicator (hm hA2)]
-        congr with ω
-        by_cases hω : ω ∈ A <;> simp [hω]
-  _ = P.real A • ∫ ω, f (X ω) ∂P := by
-    rw [IndepFun.integral_fun_comp_smul_comp _ _ hX (by fun_prop) hf]
-    · have hA2' : MeasurableSet A := hm hA2
-      simp [hA2']
-    · exact hA1.indicator_indepFun 1 hA2
-    · exact (aemeasurable_indicator_const_iff 1).2
-        (MeasurableSet.nullMeasurableSet (hm hA2))
+lemma Indep.map_restrict_eq_smul_map (hm : m ≤ mΩ) (hind : Indep m (m𝓧.comap X) P)
+    (hX : AEMeasurable X P) (hA : A ∈ m) :
+    (P.restrict A).map X hX.restrict = P A • P.map X hX := by
+  ext t ht
+  rw [Measure.map_apply ht, Measure.restrict_apply' (hm hA), Set.inter_comm,
+    (Indep_iff _ _ _).mp hind _ _ hA ⟨t, ht, rfl⟩, Measure.smul_apply,
+    Measure.map_apply ht, smul_eq_mul]
 
-/-- If a random variable `X` is independent of a sigma-algebra `m` and `A` is a set in `m`
-then `∫ ω in A, f (X ω) ∂P = P.real A * ∫ ω, f (X ω) ∂P` for a measurable function `f : 𝓧 → ℝ`. -/
-lemma Indep.setIntegral_eq_mul (hm : m ≤ mΩ) {f : 𝓧 → ℝ} (hA1 : Indep m (m𝓧.comap X) P)
-    (hX : AEMeasurable X P) (hA : A ∈ m)
-    (hf : AEStronglyMeasurable f (P.map X)) :
-    ∫ ω in A, f (X ω) ∂P = P.real A * ∫ ω, f (X ω) ∂P :=
-  hA1.setIntegral_eq_smul hm hX hA hf
+lemma Indep.hasBochnerIntegral_restrict {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (hm : m ≤ mΩ) {f : 𝓧 → E} (hind : Indep m (m𝓧.comap X) P)
+    (hX : AEMeasurable X P) (hA : A ∈ m) {v : E}
+    (hf : HasBochnerIntegral f v (P.map X)) (hμA : P A ≠ ∞ := by finiteness) :
+    HasBochnerIntegral (f ∘ X) (P.real A • v) (P.restrict A) := by
+  have he := hind.map_restrict_eq_smul_map hm hX hA
+  have hi := hf.smul_measure hμA
+  rw [← he] at hi
+  exact hi.comp_aemeasurable hX.restrict
+
+/-- An infinite independent event forces any integrable function of the variable to
+vanish almost everywhere on the event. -/
+lemma Indep.hasBochnerIntegral_restrict_of_measure_eq_top {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (hm : m ≤ mΩ) {f : 𝓧 → E} (hind : Indep m (m𝓧.comap X) P)
+    (hX : AEMeasurable X P) (hA : A ∈ m) (hf : Integrable f (P.map X)) (hμA : P A = ∞) :
+    HasBochnerIntegral (f ∘ X) 0 (P.restrict A) := by
+  have he := hind.map_restrict_eq_smul_map hm hX hA
+  have hi : Integrable f ((P.restrict A).map X hX.restrict) :=
+    hf.mono_measure (Measure.map_mono_of_aemeasurable Measure.restrict_le_self hX)
+  rw [hμA] at he
+  rw [he] at hi
+  have h := hasBochnerIntegral_top_smul_measure_iff.mpr
+    ⟨integrable_top_smul_measure_iff.mp hi, rfl⟩
+  rw [← he] at h
+  exact h.comp_aemeasurable hX.restrict
+
+lemma Indep.setIntegral_eq_smul {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (hm : m ≤ mΩ) {f : 𝓧 → E} (hind : Indep m (m𝓧.comap X) P)
+    (hX : AEMeasurable X P) (hA : A ∈ m) (hf : BochnerIntegralExists f (P.map X))
+    (hμA : P A ≠ ∞ := by finiteness) :
+    integral (P.restrict A) (f ∘ X)
+        (hind.hasBochnerIntegral_restrict hm hX hA hf.choose_spec hμA).bochnerIntegralExists =
+      P.real A •
+        integral P (f ∘ X) (hf.choose_spec.comp_aemeasurable hX).bochnerIntegralExists := by
+  rw [← integral_map hX hf.integrable.1 (hf.choose_spec.comp_aemeasurable hX).bochnerIntegralExists]
+  exact (hind.hasBochnerIntegral_restrict hm hX hA (hasBochnerIntegral_integral hf) hμA).integral_eq
+
+lemma Indep.setIntegral_eq_mul (hm : m ≤ mΩ) {f : 𝓧 → ℝ} (hind : Indep m (m𝓧.comap X) P)
+    (hX : AEMeasurable X P) (hA : A ∈ m) (hf : BochnerIntegralExists f (P.map X))
+    (hμA : P A ≠ ∞ := by finiteness) :
+    integral (P.restrict A) (f ∘ X)
+        (hind.hasBochnerIntegral_restrict hm hX hA hf.choose_spec hμA).bochnerIntegralExists =
+      P.real A * integral P (f ∘ X) (hf.choose_spec.comp_aemeasurable hX).bochnerIntegralExists :=
+  hind.setIntegral_eq_smul hm hX hA hf hμA
 
 end SetIntegral
 

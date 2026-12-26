@@ -19,6 +19,15 @@ noncomputable section
 example (z : ℂ) : Complex.logTaylor 2 z = z := by
   simp [Complex.logTaylor]
 
+-- The derivative of log integrates on the closed segment when it stays in the slit plane.
+example {z v : ℂ} (hz : 1 + z ∈ Complex.slitPlane)
+    (h : MeasureTheory.HasBochnerIntegral
+      (fun t : Set.Icc (0 : ℝ) 1 ↦
+        Checked.inv (1 + (t : ℝ) * z) (Complex.one_add_mul_ne_zero t.2 hz).isUnit)
+      v (MeasureTheory.volume.comap Subtype.val)) :
+    Complex.log (1 + z) = z * v :=
+  (Complex.log_eq_integral hz).trans (congrArg (z * ·) h.integral_eq)
+
 example (z : ℂ) (hz : ‖z‖ < 1) :
     HasSum (fun n : ℕ ↦ z ^ (n + 1) / ((n : ℂ) + 1)) (-Complex.log (1 - z)) :=
   Complex.hasSum_taylorSeries_neg_log hz

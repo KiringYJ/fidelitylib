@@ -40,7 +40,7 @@ discussion.
 
 public section
 
-open Filter Metric Real Set
+open Filter MeasureTheory Metric Real Set
 open scoped Topology
 
 variable {f : ℂ → ℂ} {R : ℝ}
@@ -108,7 +108,8 @@ appears in Cartan's formula, in the case where `f` has a zero at the origin.
 theorem circleAverage_log_norm_meromorphicTrailingCoeffAt_of_meromorphicOrderAt_pos
     (hf : MeromorphicAt f (0 : ℂ)) (h : 0 < meromorphicOrderAt f (0 : ℂ) hf)
     (hfin : ∀ a : ℂ, meromorphicOrderAt (f · - a) (0 : ℂ) ≠ ⊤) :
-    circleAverage (fun a ↦ log ‖meromorphicTrailingCoeffAt (f · - a) (0 : ℂ) (hfin a)‖) 0 1 = 0 :=
+    circleAverage (fun a ↦ log ‖meromorphicTrailingCoeffAt (f · - a) (0 : ℂ) (hfin a)‖) 0 1
+      (circleIntegrable_log_meromorphicTrailingCoeffAt hf hfin).circleAverageExists = 0 :=
   circleAverage_const_on_circle (fun _ hx ↦ log_trailingCoeff_eq_zero_on_unitSphere hf h hx)
 
 /--
@@ -119,11 +120,18 @@ theorem circleAverage_log_norm_meromorphicTrailingCoeffAt_of_meromorphicOrderAt_
     (hf : MeromorphicAt f (0 : ℂ)) (h : meromorphicOrderAt f (0 : ℂ) hf = 0)
     (hfin : ∀ a : ℂ, meromorphicOrderAt (f · - a) (0 : ℂ) ≠ ⊤) :
     circleAverage (fun a ↦ log ‖meromorphicTrailingCoeffAt (f · - a) (0 : ℂ) (hfin a)‖) 0 1
+      (circleIntegrable_log_meromorphicTrailingCoeffAt hf hfin).circleAverageExists
       = log⁺ ‖meromorphicTrailingCoeffAt f (0 : ℂ) (h.trans_ne WithTop.coe_ne_top)‖ := by
-  rw [← circleAverage_congr_codiscreteWithin
-    (eventuallyEq_log_trailingCoeff_of_meromorphicOrderAt_eq_zero hf h hfin) zero_ne_one.symm]
-  simp_rw [norm_sub_rev]
-  rw [circleAverage_log_norm_sub_const_eq_posLog]
+  let a := meromorphicTrailingCoeffAt f (0 : ℂ) (h.trans_ne WithTop.coe_ne_top)
+  have hi := (circleIntegrable_log_norm_sub_const (a := a) (c := 0) 1).circleAverageExists
+    |>.hasCircleAverage
+  rw [circleAverage_log_norm_sub_const_eq_posLog] at hi
+  have he : (fun z ↦ log ‖z - a‖) = (fun z ↦ log ‖a - z‖) := funext fun z ↦
+    congrArg log (norm_sub_rev z a)
+  rw [he] at hi
+  exact (hi.congr_codiscreteWithin
+    (eventuallyEq_log_trailingCoeff_of_meromorphicOrderAt_eq_zero hf h hfin)
+    zero_ne_one.symm).circleAverage_eq
 
 /--
 Circle average of the function `fun a ↦ log ‖meromorphicTrailingCoeffAt (f · - a) 0 (hfin a)‖` that
@@ -133,12 +141,10 @@ theorem circleAverage_log_norm_meromorphicTrailingCoeffAt_of_meromorphicOrderAt_
     (hf : MeromorphicAt f (0 : ℂ)) (h : meromorphicOrderAt f (0 : ℂ) hf < 0)
     (hfin : ∀ a : ℂ, meromorphicOrderAt (f · - a) (0 : ℂ) ≠ ⊤) :
     circleAverage (fun a ↦ log ‖meromorphicTrailingCoeffAt (f · - a) (0 : ℂ) (hfin a)‖) 0 1
+      (circleIntegrable_log_meromorphicTrailingCoeffAt hf hfin).circleAverageExists
       = log ‖meromorphicTrailingCoeffAt f (0 : ℂ) h.ne_top‖ := by
-  rw [circleAverage_congr_sphere
-      (f₂ := fun _ ↦ log ‖meromorphicTrailingCoeffAt f (0 : ℂ) h.ne_top‖),
-    circleAverage_const]
+  apply circleAverage_const_on_circle
   intro a ha
-  simp only
   congr 2
   rw [MeromorphicAt.meromorphicTrailingCoeffAt_fun_sub_eq_left_of_lt hf (.const a 0)]
   rw [meromorphicOrderAt_const]
@@ -161,7 +167,9 @@ private lemma logCounting_add_log_trailingCoeff_eq_circleAverage_add_logCounting
     (ha : meromorphicOrderAt (f · - a) (0 : ℂ) (h.fun_sub (.const a) 0) ≠ ⊤) :
     logCounting f a h (frequently_coe_ne_of_meromorphicOrderAt_sub_ne_top h ha) R +
         log ‖meromorphicTrailingCoeffAt (f · - a) (0 : ℂ) ha‖ =
-      circleAverage (log ‖f · - a‖) 0 R + (logCounting f ⊤ h) R := by
+      circleAverage (log ‖f · - a‖) 0 R
+        (h.fun_sub (.const a)).meromorphicOn.circleIntegrable_log_norm.circleAverageExists +
+        (logCounting f ⊤ h) R := by
   have h' : Meromorphic (f · - a) := by fun_prop
   have h₀ : ∀ z (hz : z ∈ univ), meromorphicOrderAt (f · - a) z (h'.meromorphicOn z hz) ≠ ⊤ :=
     fun z _ ↦ h'.exists_meromorphicOrderAt_ne_top_iff_forall.1 ⟨0, ha⟩ z
@@ -218,27 +226,25 @@ for every `a`.
 See `circleIntegrable_logCounting` and `circleIntegrable_log_meromorphicTrailingCoeffAt` for the
 facts that the summands are actually circle integrable.
 -/
-theorem characteristic_top_eq_circleAverage_add_circleAverage (h : Meromorphic f)
+theorem characteristic_top_eq_circleAverage_add_circleAverage
+    (h : Meromorphic f (_root_.id : ℂ → ℂ))
     (hfin : ∀ a : ℂ, meromorphicOrderAt (f · - a) (0 : ℂ) (h.fun_sub (.const a) 0) ≠ ⊤)
     (hR : R ≠ 0) :
     (characteristic f ⊤ h) R = circleAverage (fun a ↦ logCounting f a h
         (frequently_coe_ne_of_meromorphicOrderAt_sub_ne_top h (hfin a)) R) 0 1
+        (circleIntegrable_logCounting h hfin).circleAverageExists
       + circleAverage
-        (fun a ↦ log ‖meromorphicTrailingCoeffAt (f · - a) (0 : ℂ) (hfin a)‖) 0 1 := calc
-  (characteristic f ⊤ h) R
-      = circleAverage (fun a ↦ circleAverage (log ‖f · - a‖) 0 R + (logCounting f ⊤ h) R) 0 1 := by
-      simp only [characteristic]
-      rw [← congrFun (circleAverage_circleAverage_eq_proximity_top h) R,
-        circleAverage_fun_add (circleIntegrable_circleAverage_log_norm_sub h)
-          (circleIntegrable_const ((logCounting f ⊤ h) R) 0 1), circleAverage_const]
-    _ = circleAverage (fun a ↦ logCounting f a h
-          (frequently_coe_ne_of_meromorphicOrderAt_sub_ne_top h (hfin a)) R) 0 1
-          + circleAverage
-            (fun a ↦ log ‖meromorphicTrailingCoeffAt (f · - a) (0 : ℂ) (hfin a)‖) 0 1 := by
-      rw [← circleAverage_add (circleIntegrable_logCounting h hfin)
-        (circleIntegrable_log_meromorphicTrailingCoeffAt (h 0) hfin), circleAverage_congr_sphere]
-      intro a ha
-      simp [logCounting_add_log_trailingCoeff_eq_circleAverage_add_logCounting_top h hR a (hfin a)]
+        (fun a ↦ log ‖meromorphicTrailingCoeffAt (f · - a) (0 : ℂ) (hfin a)‖) 0 1
+        (circleIntegrable_log_meromorphicTrailingCoeffAt (h 0) hfin).circleAverageExists := by
+  have hmean := (hasCircleAverage_circleAverage_log_norm_sub (R := R) h).add
+    (HasCircleAverage.const ((logCounting f ⊤ h) R) 0 1)
+  have hu := (circleIntegrable_logCounting (R := R) h hfin).circleAverageExists.hasCircleAverage
+  have hv := (circleIntegrable_log_meromorphicTrailingCoeffAt (h 0) hfin).circleAverageExists
+    |>.hasCircleAverage
+  refine (hmean.congr ?_).unique (hu.add hv)
+  intro a _
+  exact (logCounting_add_log_trailingCoeff_eq_circleAverage_add_logCounting_top h hR a
+    (hfin a)).symm
 
 /--
 **Cartan's formula** in the case where `0 < meromorphicOrderAt f 0`.
@@ -248,7 +254,8 @@ theorem characteristic_top_eq_circleAverage_of_meromorphicOrderAt_pos
     (hfin : ∀ a : ℂ, meromorphicOrderAt (f · - a) (0 : ℂ) (h₁f.fun_sub (.const a) 0) ≠ ⊤)
     (h₂f : 0 < meromorphicOrderAt f (0 : ℂ) (h₁f 0)) (hR : R ≠ 0) :
     (characteristic f ⊤ h₁f) R = circleAverage (fun a ↦ logCounting f a h₁f
-      (frequently_coe_ne_of_meromorphicOrderAt_sub_ne_top h₁f (hfin a)) R) 0 1 := by
+      (frequently_coe_ne_of_meromorphicOrderAt_sub_ne_top h₁f (hfin a)) R) 0 1
+      (circleIntegrable_logCounting h₁f hfin).circleAverageExists := by
   rw [characteristic_top_eq_circleAverage_add_circleAverage h₁f hfin hR]
   simp [circleAverage_log_norm_meromorphicTrailingCoeffAt_of_meromorphicOrderAt_pos (h₁f 0) h₂f
     hfin]
@@ -262,8 +269,10 @@ specific value of the constant does not matter in practice.
 theorem characteristic_top_eq_circleAverage_add_const (h : Meromorphic f)
     (hfin : ∀ a : ℂ, meromorphicOrderAt (f · - a) (0 : ℂ) (h.fun_sub (.const a) 0) ≠ ⊤) :
     ∃ const, ∀ R ≠ 0, (characteristic f ⊤ h) R = circleAverage (fun a ↦ logCounting f a h
-      (frequently_coe_ne_of_meromorphicOrderAt_sub_ne_top h (hfin a)) R) 0 1 + const :=
-  ⟨circleAverage (fun a ↦ log ‖meromorphicTrailingCoeffAt (f · - a) (0 : ℂ) (hfin a)‖) 0 1,
+      (frequently_coe_ne_of_meromorphicOrderAt_sub_ne_top h (hfin a)) R) 0 1
+      (circleIntegrable_logCounting h hfin).circleAverageExists + const :=
+  ⟨circleAverage (fun a ↦ log ‖meromorphicTrailingCoeffAt (f · - a) (0 : ℂ) (hfin a)‖) 0 1
+    (circleIntegrable_log_meromorphicTrailingCoeffAt (h 0) hfin).circleAverageExists,
     fun _ hr ↦ characteristic_top_eq_circleAverage_add_circleAverage h hfin hr⟩
 
 /-!

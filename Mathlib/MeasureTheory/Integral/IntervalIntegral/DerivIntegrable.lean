@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Function.AbsolutelyContinuous
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Slope
+public import Mathlib.MeasureTheory.Integral.Bochner.CheckedBasic
 import Mathlib.Algebra.Order.Interval.Set.Group
 
 /-!
@@ -31,6 +32,17 @@ public section
 open MeasureTheory Set Filter
 
 open scoped Topology
+
+private theorem integral_Icc (f : ℝ → ℝ) {a b : ℝ} (hab : a ≤ b)
+    (hf : Integrable f (volume.restrict (Icc a b))) :
+    integral (volume.restrict (Icc a b)) f (Integrable.bochnerIntegralExists hf) =
+      intervalIntegral f a b volume
+        ((intervalIntegrable_iff_integrableOn_Icc_of_le hab).mpr hf).intervalIntegralExists := by
+  symm
+  apply (intervalIntegral_eq_iff_hasIntervalIntegral _).mpr
+  rw [hasIntervalIntegral_iff_of_le hab, Measure.restrict_congr_set Ioc_ae_eq_Icc]
+  exact hasBochnerIntegral_integral _
+
 
 /-- If `f` is monotone on `[a, b]`, then `f'` is the limit of `G n` a.e. on `[a, b]`, where each
 `G n` is `AEStronglyMeasurable` and the liminf of the lower Lebesgue integral of `‖G n ·‖ₑ` is at
@@ -78,16 +90,19 @@ lemma MonotoneOn.exists_tendsto_deriv_liminf_lintegral_enorm_le
       simpa only [add_zero] using hsum
     simpa only [Function.comp_def, G, u] using hx₁.hasDerivAt.tendsto_slope.comp hu
   · calc
-      _ = liminf (fun (n : ℕ) ↦ ENNReal.ofReal (∫ (x : ℝ) in Icc a b, G n x)) atTop := by
+      _ = liminf (fun (n : ℕ) ↦ ENNReal.ofReal (integral
+          (volume.restrict (Icc a b)) (G n) (G_integrable n).bochnerIntegralExists)) atTop := by
         apply Filter.liminf_congr
         filter_upwards with n
         rw [← MeasureTheory.ofReal_integral_norm_eq_lintegral_enorm (G_integrable n)]
-        congr with y
-        exact abs_eq_self.mpr (hg.monotoneOn univ |>.slope_nonneg trivial trivial)
+        congr 1
+        refine integral_congr_ae ?_ (G_integrable n).norm.bochnerIntegralExists
+        exact ae_of_all _ fun y ↦ abs_eq_self.mpr
+          (hg.monotoneOn univ |>.slope_nonneg trivial trivial)
       _ ≤ ENNReal.ofReal (g b - g a) := by
         refine Filter.liminf_le_of_frequently_le'
           (Filter.Frequently.of_forall fun n ↦ ENNReal.ofReal_le_ofReal ?_)
-        rw [integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hab]
+        rw [integral_Icc _ hab (G_integrable n)]
         have hcn := (hc n).le
         convert! hg.monotoneOn (Icc a (b + c n)) |>.intervalIntegral_slope_le hab (hc n) using 2
         simp [g, min_eq_right (le_add_of_nonneg_right hcn)]
@@ -110,14 +125,17 @@ theorem MonotoneOn.intervalIntegrable_deriv {f : ℝ → ℝ} {a b : ℝ}
 `f'` on `a..b` is in between `0` and `f b - f a`. -/
 theorem MonotoneOn.intervalIntegral_deriv_mem_uIcc {f : ℝ → ℝ} {a b : ℝ}
     (hf : MonotoneOn f (uIcc a b)) :
-    ∫ x in a..b, deriv f x ∈ uIcc 0 (f b - f a) := by
+    intervalIntegral (deriv f) a b volume hf.intervalIntegrable_deriv.intervalIntegralExists ∈
+      uIcc 0 (f b - f a) := by
   wlog hab : a ≤ b generalizing a b with h
   · specialize h (uIcc_comm a b ▸ hf) (by linarith)
     have : f b ≤ f a := hf (by simp) (by simp) (by linarith)
-    rw [intervalIntegral.integral_symm, uIcc_of_ge (by linarith)]
+    rw [intervalIntegral.integral_symm _ _ hf.intervalIntegrable_deriv.symm.intervalIntegralExists,
+      uIcc_of_ge (by linarith)]
     refine neg_mem_Icc_iff.mpr ?_
     simp only [neg_zero, neg_sub]
     rwa [uIcc_of_le (by linarith)] at h
+  have hf' := hf.intervalIntegrable_deriv
   rw [uIcc_of_le hab] at hf
   obtain ⟨G, hGf, hG, hG'⟩ := hf.exists_tendsto_deriv_liminf_lintegral_enorm_le hab
   have hG'₀ : liminf (fun (n : ℕ) ↦ ∫⁻ (x : ℝ) in Icc a b, ‖G n x‖ₑ) atTop ≠ ⊤ :=
@@ -131,7 +149,7 @@ theorem MonotoneOn.intervalIntegral_deriv_mem_uIcc {f : ℝ → ℝ} {a b : ℝ}
     rw [← derivWithin_of_mem_nhds (Icc_mem_nhds hx.left hx.right)]
     exact hf.derivWithin_nonneg
   constructor
-  · apply intervalIntegral.integral_nonneg_of_ae_restrict hab
+  · refine intervalIntegral.integral_nonneg_of_ae_restrict hab ?_ hf'
     rw [Filter.EventuallyLE, ← restrict_Ioo_eq_restrict_Icc,
       MeasureTheory.ae_restrict_iff' measurableSet_Ioo]
     exact Filter.Eventually.of_forall @f_deriv_nonneg
@@ -142,10 +160,9 @@ theorem MonotoneOn.intervalIntegral_deriv_mem_uIcc {f : ℝ → ℝ} {a b : ℝ}
     rw [uIcc_of_le hab,
         ← MeasureTheory.ofReal_integral_norm_eq_lintegral_enorm integrable_f_deriv,
         ENNReal.ofReal_le_ofReal_iff (by linarith),
-        integral_Icc_eq_integral_Ioc,
-        ← intervalIntegral.integral_of_le hab] at ebound
+        integral_Icc _ hab integrable_f_deriv.norm] at ebound
     convert! ebound using 1
-    refine intervalIntegral.integral_congr_uIoo ?_
+    refine intervalIntegral.integral_congr_uIoo ?_ hf'.intervalIntegralExists
     rw [uIoo_of_le hab]
     intro x hx
     exact Eq.symm <| abs_eq_self.mpr <| f_deriv_nonneg hx

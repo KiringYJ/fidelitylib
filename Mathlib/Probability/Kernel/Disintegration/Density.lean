@@ -216,10 +216,15 @@ lemma integrable_densityProcess (hκν : fst κ ≤ ν) [IsFiniteKernel ν] (n :
 lemma setIntegral_densityProcess_of_mem (hκν : fst κ ≤ ν) [hν : IsFiniteKernel ν]
     (n : ℕ) (a : α) {s : Set β} (hs : MeasurableSet s) {u : Set γ}
     (hu : u ∈ countablePartition γ n) :
-    ∫ x in u, densityProcess κ ν n a x s ∂(ν a) = (κ a).real (u ×ˢ s) := by
+    integral ((ν a).restrict u) _
+        (integrable_densityProcess hκν n a hs).restrict.bochnerIntegralExists =
+      (κ a).real (u ×ˢ s) := by
   have : IsFiniteKernel κ := isFiniteKernel_of_isFiniteKernel_fst (h := isFiniteKernel_of_le hκν)
   have hu_meas : MeasurableSet u := measurableSet_countablePartition n hu
-  simp_rw [densityProcess]
+  change integral ((ν a).restrict u) (fun x ↦
+    (ENNReal.divInf (κ a (countablePartitionSet n x ×ˢ s))
+      (ν a (countablePartitionSet n x))).toReal)
+    (integrable_densityProcess hκν n a hs).restrict.bochnerIntegralExists = _
   rw [integral_toReal]
   rotate_left
   · refine Measurable.aemeasurable ?_
@@ -228,7 +233,8 @@ lemma setIntegral_densityProcess_of_mem (hκν : fst κ ≤ ν) [hν : IsFiniteK
         (ν p.1 (countablePartitionSet n p.2))) ∘
       (fun x ↦ (a, x)))
     exact (measurable_densityProcess_aux κ ν n hs).comp measurable_prodMk_left
-  · exact ae_of_all _ (fun x ↦ (divInf_cell_le_one hκν n a x s).trans_lt one_lt_top)
+  · exact ((lintegral_mono (g := fun _ ↦ 1)
+      (fun x ↦ divInf_cell_le_one hκν n a x s)).trans_lt (by simp)).ne
   congr
   have : ∫⁻ x in u, ENNReal.divInf (κ a (countablePartitionSet n x ×ˢ s))
           (ν a (countablePartitionSet n x)) ∂(ν a)
@@ -252,7 +258,9 @@ open scoped Function in -- required for scoped `on` notation
 lemma setIntegral_densityProcess (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
     (n : ℕ) (a : α) {s : Set β} (hs : MeasurableSet s) {A : Set γ}
     (hA : A ∈ countableFiltration γ n) :
-    ∫ x in A, densityProcess κ ν n a x s ∂(ν a) = (κ a).real (A ×ˢ s) := by
+    integral ((ν a).restrict A) _
+        (integrable_densityProcess hκν n a hs).restrict.bochnerIntegralExists =
+      (κ a).real (A ×ˢ s) := by
   have : IsFiniteKernel κ := isFiniteKernel_of_isFiniteKernel_fst (h := isFiniteKernel_of_le hκν)
   obtain ⟨S, hS_subset, rfl⟩ := (mem_generateFrom_countablePartition_iff _ _).mp hA
   simp_rw [sUnion_eq_iUnion]
@@ -270,20 +278,25 @@ lemma setIntegral_densityProcess (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
   rw [iUnion_prod_const, measureReal_def]
   refine Eq.trans ?_ (congrArg ENNReal.toReal hmass).symm
   refine (hasSum_integral_iUnion hm h_disj
-    (integrable_densityProcess hκν _ _ hs).integrableOn).unique ?_
+    (integrable_densityProcess hκν n a hs).restrict.bochnerIntegralExists
+    (fun _ ↦ (integrable_densityProcess hκν n a hs).restrict.bochnerIntegralExists)).unique ?_
   refine (ENNReal.hasSum_toReal (ne_of_eq_of_ne hmass.symm
     (measure_ne_top _ _))).congr_fun fun i ↦ ?_
   exact setIntegral_densityProcess_of_mem hκν _ _ hs (hS_subset (by simp))
 
 lemma integral_densityProcess (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
     (n : ℕ) (a : α) {s : Set β} (hs : MeasurableSet s) :
-    ∫ x, densityProcess κ ν n a x s ∂(ν a) = (κ a).real (univ ×ˢ s) := by
-  rw [← setIntegral_univ, setIntegral_densityProcess hκν _ _ hs MeasurableSet.univ]
+    integral (ν a) _ (integrable_densityProcess hκν n a hs).bochnerIntegralExists =
+      (κ a).real (univ ×ˢ s) := by
+  rw [← setIntegral_univ (integrable_densityProcess hκν n a hs).bochnerIntegralExists,
+    setIntegral_densityProcess hκν n a hs MeasurableSet.univ]
 
 lemma setIntegral_densityProcess_of_le (hκν : fst κ ≤ ν)
     [IsFiniteKernel ν] {n m : ℕ} (hnm : n ≤ m) (a : α) {s : Set β} (hs : MeasurableSet s)
     {A : Set γ} (hA : A ∈ countableFiltration γ n) :
-    ∫ x in A, densityProcess κ ν m a x s ∂(ν a) = (κ a).real (A ×ˢ s) :=
+    integral ((ν a).restrict A) _
+        (integrable_densityProcess hκν m a hs).restrict.bochnerIntegralExists =
+      (κ a).real (A ×ˢ s) :=
   setIntegral_densityProcess hκν m a hs ((countableFiltration γ).mono hnm hA)
 
 /-- For `i ≤ j`, `densityProcess κ ν i a · s` is a conditional expectation of
@@ -493,12 +506,14 @@ lemma integrable_density (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
 
 lemma tendsto_setIntegral_densityProcess (hκν : fst κ ≤ ν)
     [IsFiniteKernel ν] (a : α) {s : Set β} (hs : MeasurableSet s) (A : Set γ) :
-    Tendsto (fun i ↦ ∫ x in A, densityProcess κ ν i a x s ∂(ν a)) atTop
-      (𝓝 (∫ x in A, density κ ν a x s ∂(ν a))) := by
-  refine tendsto_setIntegral_of_L1' (μ := ν a) (fun x ↦ density κ ν a x s)
-    (integrable_density hκν a hs).aestronglyMeasurable
-    (F := fun i x ↦ densityProcess κ ν i a x s) (l := atTop)
-    (Eventually.of_forall (fun n ↦ integrable_densityProcess hκν _ _ hs)) ?_ A
+    Tendsto (fun i ↦ integral ((ν a).restrict A) _
+        (integrable_densityProcess hκν i a hs).restrict.bochnerIntegralExists) atTop
+      (𝓝 (integral ((ν a).restrict A) _
+        (integrable_density hκν a hs).restrict.bochnerIntegralExists)) := by
+  refine tendsto_integral_of_L1' (integrable_density hκν a hs).restrict.bochnerIntegralExists
+    (fun n ↦ (integrable_densityProcess hκν n a hs).restrict.bochnerIntegralExists) ?_
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds ?_ (fun _ ↦ zero_le)
+    (fun _ ↦ eLpNorm_mono_measure _ Measure.restrict_le_self)
   refine (tendsto_congr fun n ↦ ?_).mp (tendsto_eLpNorm_one_densityProcess_limitProcess hκν a hs)
   refine eLpNorm_congr_ae ?_
   exact EventuallyEq.rfl.sub (density_ae_eq_limitProcess hκν a hs).symm
@@ -507,29 +522,22 @@ lemma tendsto_setIntegral_densityProcess (hκν : fst κ ≤ ν)
 lemma setIntegral_density_of_measurableSet (hκν : fst κ ≤ ν)
     [IsFiniteKernel ν] (n : ℕ) (a : α) {s : Set β} (hs : MeasurableSet s) {A : Set γ}
     (hA : A ∈ countableFiltration γ n) :
-    ∫ x in A, density κ ν a x s ∂(ν a) = (κ a).real (A ×ˢ s) := by
-  suffices ∫ x in A, density κ ν a x s ∂(ν a) = ∫ x in A, densityProcess κ ν n a x s ∂(ν a) by
-    exact this ▸ setIntegral_densityProcess hκν _ _ hs hA
-  suffices ∫ x in A, density κ ν a x s ∂(ν a)
-      = limsup (fun i ↦ ∫ x in A, densityProcess κ ν i a x s ∂(ν a)) atTop by
-    rw [this, ← limsup_const (α := ℕ) (f := atTop) (∫ x in A, densityProcess κ ν n a x s ∂(ν a)),
-      limsup_congr]
-    simp only [eventually_atTop]
-    refine ⟨n, fun m hnm ↦ ?_⟩
-    rw [setIntegral_densityProcess_of_le hκν hnm _ hs hA,
-      setIntegral_densityProcess hκν _ _ hs hA]
-  -- use L1 convergence
-  have h := tendsto_setIntegral_densityProcess hκν a hs A
-  rw [h.limsup_eq]
+    integral ((ν a).restrict A) _ (integrable_density hκν a hs).restrict.bochnerIntegralExists =
+      (κ a).real (A ×ˢ s) :=
+  tendsto_nhds_unique (tendsto_setIntegral_densityProcess hκν a hs A)
+    (tendsto_atTop_of_eventually_const fun _ hm ↦ setIntegral_densityProcess_of_le hκν hm a hs hA)
 
 lemma integral_density (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
     (a : α) {s : Set β} (hs : MeasurableSet s) :
-    ∫ x, density κ ν a x s ∂(ν a) = (κ a).real (univ ×ˢ s) := by
-  rw [← setIntegral_univ, setIntegral_density_of_measurableSet hκν 0 a hs MeasurableSet.univ]
+    integral (ν a) _ (integrable_density hκν a hs).bochnerIntegralExists =
+      (κ a).real (univ ×ˢ s) := by
+  rw [← setIntegral_univ (integrable_density hκν a hs).bochnerIntegralExists,
+    setIntegral_density_of_measurableSet hκν 0 a hs MeasurableSet.univ]
 
 lemma setIntegral_density (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
     (a : α) {s : Set β} (hs : MeasurableSet s) {A : Set γ} (hA : MeasurableSet A) :
-    ∫ x in A, density κ ν a x s ∂(ν a) = (κ a).real (A ×ˢ s) := by
+    integral ((ν a).restrict A) _ (integrable_density hκν a hs).restrict.bochnerIntegralExists =
+      (κ a).real (A ×ˢ s) := by
   have : IsFiniteKernel κ := isFiniteKernel_of_isFiniteKernel_fst (h := isFiniteKernel_of_le hκν)
   have hgen : ‹SigmaAlgebra γ› =
       .generateFrom (⋃ n, ((countableFiltration γ n : SigmaAlgebra γ) : Set (Set γ))) := by
@@ -546,7 +554,8 @@ lemma setIntegral_density (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
     rcases Set.mem_iUnion.mp hA with ⟨n, hn⟩
     exact setIntegral_density_of_measurableSet hκν n a hs hn
   | compl A hA hA_eq =>
-    have h := integral_add_compl hA (integrable_density hκν a hs)
+    have h := integral_add_compl hA (integrable_density hκν a hs).restrict.bochnerIntegralExists
+      (integrable_density hκν a hs).restrict.bochnerIntegralExists
     rw [hA_eq, integral_density hκν a hs] at h
     have : Aᶜ ×ˢ s = univ ×ˢ s \ A ×ˢ s := by
       rw [prod_sdiff_prod, compl_eq_univ_sdiff]
@@ -562,7 +571,9 @@ lemma setIntegral_density (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
     have hd := hf_disj.mono fun _ _ h ↦ h.set_prod_left s s
     have hp := fun i ↦ MeasurableSet.prod (hf i) hs
     rw [iUnion_prod_const, measureReal_def, measure_iUnion hd hp]
-    refine (hasSum_integral_iUnion hf hf_disj (integrable_density hκν _ hs).integrableOn).unique ?_
+    refine (hasSum_integral_iUnion hf hf_disj
+      (integrable_density hκν a hs).restrict.bochnerIntegralExists
+      (fun _ ↦ (integrable_density hκν a hs).restrict.bochnerIntegralExists)).unique ?_
     refine (ENNReal.hasSum_toReal (f := fun i ↦ κ a (f i ×ˢ s))
       (by rw [← measure_iUnion hd hp]; exact measure_ne_top _ _)).congr_fun ?_
     exact h_eq
@@ -587,7 +598,9 @@ end Integral
 lemma tendsto_integral_density_of_monotone (hκν : fst κ ≤ ν) [IsFiniteKernel ν]
     (a : α) (seq : ℕ → Set β) (hseq : Monotone seq) (hseq_iUnion : ⋃ i, seq i = univ)
     (hseq_meas : ∀ m, MeasurableSet (seq m)) :
-    Tendsto (fun m ↦ ∫ x, density κ ν a x (seq m) ∂(ν a)) atTop (𝓝 ((κ a).real univ)) := by
+    Tendsto (fun m ↦ integral (ν a) _
+      (integrable_density hκν a (hseq_meas m)).bochnerIntegralExists) atTop
+        (𝓝 ((κ a).real univ)) := by
   have : IsFiniteKernel κ := isFiniteKernel_of_isFiniteKernel_fst (h := isFiniteKernel_of_le hκν)
   simp_rw [integral_density hκν a (hseq_meas _)]
   have h_cont := continuousOn_toReal.continuousAt (x := κ a univ) ?_
@@ -604,7 +617,8 @@ lemma tendsto_integral_density_of_monotone (hκν : fst κ ≤ ν) [IsFiniteKern
 lemma tendsto_integral_density_of_antitone (hκν : fst κ ≤ ν) [IsFiniteKernel ν] (a : α)
     (seq : ℕ → Set β) (hseq : Antitone seq) (hseq_iInter : ⋂ i, seq i = ∅)
     (hseq_meas : ∀ m, MeasurableSet (seq m)) :
-    Tendsto (fun m ↦ ∫ x, density κ ν a x (seq m) ∂(ν a)) atTop (𝓝 0) := by
+    Tendsto (fun m ↦ integral (ν a) _
+      (integrable_density hκν a (hseq_meas m)).bochnerIntegralExists) atTop (𝓝 0) := by
   have : IsFiniteKernel κ := isFiniteKernel_of_isFiniteKernel_fst (h := isFiniteKernel_of_le hκν)
   simp_rw [integral_density hκν a (hseq_meas _), ← toReal_zero]
   have h_cont := continuousAt_toReal zero_ne_top

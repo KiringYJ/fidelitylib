@@ -401,28 +401,28 @@ theorem Submartingale.sum_sub_upcrossingStrat_mul (hf : Submartingale f ℱ μ)
     simp [upcrossingStrat_le_one]
 
 theorem Submartingale.sum_mul_upcrossingStrat_le (hf : Submartingale f ℱ μ) :
-    ∫ ω, (∑ k ∈ Finset.range n, upcrossingStrat a b f N k * (f (k + 1) - f k)) ω ∂μ ≤
-      ∫ ω, f n ω ∂μ - ∫ ω, f 0 ω ∂μ := by
-  have h₁ : (0 : ℝ) ≤
-      ∫ ω, (∑ k ∈ Finset.range n, (1 - upcrossingStrat a b f N k) * (f (k + 1) - f k)) ω ∂μ := by
-    have :=
-      (hf.sum_sub_upcrossingStrat_mul a b N).setIntegral_le (zero_le (a := n))
-        (ℱ 0).univ_mem
-    rw [setIntegral_univ, setIntegral_univ] at this
-    refine le_trans ?_ this
-    simp only [Finset.range_zero, Finset.sum_empty, integral_zero', le_refl]
-  have h₂ : ∫ ω, (∑ k ∈ Finset.range n, (1 - upcrossingStrat a b f N k) * (f (k + 1) - f k)) ω ∂μ =
-    ∫ ω, (∑ k ∈ Finset.range n, (f (k + 1) - f k)) ω ∂μ -
-      ∫ ω, (∑ k ∈ Finset.range n, upcrossingStrat a b f N k * (f (k + 1) - f k)) ω ∂μ := by
-    simp only [sub_mul, one_mul, Finset.sum_sub_distrib, Pi.sub_apply, Finset.sum_apply,
-      Pi.mul_apply]
-    refine integral_sub (Integrable.sub (integrable_finsetSum _ fun i _ => hf.integrable _)
-      (integrable_finsetSum _ fun i _ => hf.integrable _)) ?_
-    convert! (hf.sum_upcrossingStrat_mul a b N).integrable n using 1
-    ext; simp
-  rw [h₂, sub_nonneg] at h₁
-  refine le_trans h₁ ?_
-  simp_rw [Finset.sum_range_sub, integral_sub' (hf.integrable _) (hf.integrable _), le_refl]
+    integral μ (∑ k ∈ Finset.range n, upcrossingStrat a b f N k * (f (k + 1) - f k))
+        ((hf.sum_upcrossingStrat_mul a b N).integrable n).bochnerIntegralExists ≤
+      integral μ _ (hf.integrable n).bochnerIntegralExists -
+        integral μ _ (hf.integrable 0).bochnerIntegralExists := by
+  have hm := hf.sum_sub_upcrossingStrat_mul a b N
+  have h := hm.setIntegral_le (zero_le (a := n)) (ℱ 0).univ_mem
+  rw [setIntegral_univ (hm.integrable 0).bochnerIntegralExists,
+    setIntegral_univ (hm.integrable n).bochnerIntegralExists] at h
+  have h₀ : integral μ _ (hm.integrable 0).bochnerIntegralExists = 0 := by
+    apply (integral_eq_iff_hasBochnerIntegral _).mpr
+    simpa only [Finset.range_zero, Finset.sum_empty] using
+      (HasBochnerIntegral.zero (μ := μ) (E := ℝ))
+  have he := ((hasBochnerIntegral_integral (hf.integrable n).bochnerIntegralExists).sub
+    (hasBochnerIntegral_integral (hf.integrable 0).bochnerIntegralExists)).sub
+      (hasBochnerIntegral_integral
+        ((hf.sum_upcrossingStrat_mul a b N).integrable n).bochnerIntegralExists)
+  rw [h₀] at h
+  refine sub_nonneg.mp (h.trans_eq ?_)
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  simp only [sub_mul, one_mul]
+  rw [Finset.sum_sub_distrib, Finset.sum_range_sub]
+  exact he
 
 /-- The number of upcrossings (strictly) before time `N`. -/
 noncomputable def upcrossingsBefore [Preorder ι] [OrderBot ι] [InfSet ι] (a b : ℝ) (f : ι → Ω → ℝ)
@@ -617,20 +617,6 @@ theorem mul_upcrossingsBefore_le (hf : a ≤ f N ω) (hab : a < b) :
   refine le_trans ?_ h₂
   rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_comm]
 
-theorem integral_mul_upcrossingsBefore_le_integral (hf : Submartingale f ℱ μ)
-    (hfN : ∀ ω, a ≤ f N ω) (hfzero : 0 ≤ f 0) (hab : a < b) :
-    (b - a) * ∫ ω, (upcrossingsBefore a b f N ω : ℝ) ∂μ ≤ ∫ ω, f N ω ∂μ :=
-  calc
-    (b - a) * ∫ ω, (upcrossingsBefore a b f N ω : ℝ) ∂μ ≤
-        ∫ ω, (∑ k ∈ Finset.range N, upcrossingStrat a b f N k * (f (k + 1) - f k)) ω ∂μ := by
-      rw [← integral_const_mul]
-      refine integral_mono_of_nonneg ?_ ((hf.sum_upcrossingStrat_mul a b N).integrable N) ?_
-      · exact Eventually.of_forall fun ω => mul_nonneg (sub_nonneg.2 hab.le) (Nat.cast_nonneg _)
-      · filter_upwards with ω
-        simpa using mul_upcrossingsBefore_le (hfN ω) hab
-    _ ≤ ∫ ω, f N ω ∂μ - ∫ ω, f 0 ω ∂μ := hf.sum_mul_upcrossingStrat_le
-    _ ≤ ∫ ω, f N ω ∂μ := (sub_le_self_iff _).2 (integral_nonneg hfzero)
-
 theorem crossing_pos_eq (hab : a < b) :
     upperCrossingTime 0 (b - a) (fun n ω => (f n ω - a)⁺) N n = upperCrossingTime a b f N n ∧
       lowerCrossingTime 0 (b - a) (fun n ω => (f n ω - a)⁺) N n = lowerCrossingTime a b f N n := by
@@ -676,28 +662,6 @@ theorem upcrossingsBefore_pos_eq (hab : a < b) :
     upcrossingsBefore 0 (b - a) (fun n ω => (f n ω - a)⁺) N ω = upcrossingsBefore a b f N ω := by
   simp_rw [upcrossingsBefore, (crossing_pos_eq hab).1]
 
-theorem mul_integral_upcrossingsBefore_le_integral_pos_part_aux [IsFiniteMeasure μ]
-    (hf : Submartingale f ℱ μ) (hab : a < b) :
-    (b - a) * ∫ ω, (upcrossingsBefore a b f N ω : ℝ) ∂μ ≤ ∫ ω, (f N ω - a)⁺ ∂μ := by
-  refine le_trans (le_of_eq ?_)
-    (integral_mul_upcrossingsBefore_le_integral (hf.sub_martingale (martingale_const _ _ _)).pos
-      (fun ω => posPart_nonneg _)
-      (fun ω => posPart_nonneg _) (sub_pos.2 hab))
-  simp_rw [sub_zero, ← upcrossingsBefore_pos_eq hab]
-  rfl
-
-/-- **Doob's upcrossing estimate**: given a real-valued discrete submartingale `f` and real
-values `a` and `b`, we have `(b - a) * 𝔼[upcrossingsBefore a b f N] ≤ 𝔼[(f N - a)⁺]` where
-`upcrossingsBefore a b f N` is the number of times the process `f` crossed from below `a` to above
-`b` before the time `N`. -/
-theorem Submartingale.mul_integral_upcrossingsBefore_le_integral_pos_part [IsFiniteMeasure μ]
-    (a b : ℝ) (hf : Submartingale f ℱ μ) (N : ℕ) :
-    (b - a) * ∫ ω, (upcrossingsBefore a b f N ω : ℝ) ∂μ ≤ ∫ ω, (f N ω - a)⁺ ∂μ := by
-  by_cases! hab : a < b
-  · exact mul_integral_upcrossingsBefore_le_integral_pos_part_aux hf hab
-  · rw [← sub_nonpos] at hab
-    exact le_trans (mul_nonpos_of_nonpos_of_nonneg hab (by positivity))
-      (integral_nonneg fun ω => posPart_nonneg _)
 
 /-!
 
@@ -772,6 +736,64 @@ theorem StronglyAdapted.integrable_upcrossingsBefore [IsFiniteMeasure μ]
   ⟨Measurable.aestronglyMeasurable (measurable_from_top.comp (hf.measurable_upcrossingsBefore hab)),
     .of_bounded this⟩
 
+/-- On an arbitrary measure space, a terminal lower bound makes the crossing count
+integrable. The trading gain dominates the count times the positive gap. -/
+theorem Submartingale.integrable_upcrossingsBefore_of_le (hf : Submartingale f ℱ μ)
+    (hfN : ∀ ω, a ≤ f N ω) (hab : a < b) :
+    Integrable (fun ω ↦ (upcrossingsBefore a b f N ω : ℝ)) μ := by
+  refine (((hf.sum_upcrossingStrat_mul a b N).integrable N).const_mul
+    (b - a)⁻¹).mono_nonneg (measurable_from_top.comp
+      (hf.stronglyAdapted.measurable_upcrossingsBefore hab)).aestronglyMeasurable
+      (.of_forall fun _ ↦ Nat.cast_nonneg _) ?_
+  filter_upwards with ω
+  rw [le_inv_mul_iff₀ (sub_pos.mpr hab)]
+  simpa using mul_upcrossingsBefore_le (hfN ω) hab
+
+theorem integral_mul_upcrossingsBefore_le_integral (hf : Submartingale f ℱ μ)
+    (hfN : ∀ ω, a ≤ f N ω) (hfzero : 0 ≤ f 0) (hab : a < b) :
+    (b - a) * integral μ _ (hf.integrable_upcrossingsBefore_of_le hfN hab).bochnerIntegralExists ≤
+      integral μ _ (hf.integrable N).bochnerIntegralExists := by
+  rw [← integral_const_mul _ _
+    (hf.integrable_upcrossingsBefore_of_le hfN hab).bochnerIntegralExists]
+  refine le_trans (integral_mono_ae _
+    ((hf.sum_upcrossingStrat_mul a b N).integrable N).bochnerIntegralExists ?_)
+    (hf.sum_mul_upcrossingStrat_le.trans (sub_le_self _
+      (integral_nonneg hfzero (hf.integrable 0).bochnerIntegralExists)))
+  filter_upwards with ω
+  simpa using mul_upcrossingsBefore_le (hfN ω) hab
+
+theorem mul_integral_upcrossingsBefore_le_integral_pos_part_aux [IsFiniteMeasure μ]
+    (hf : Submartingale f ℱ μ) (hab : a < b) :
+    (b - a) * integral μ (fun ω ↦ (upcrossingsBefore a b f N ω : ℝ))
+        (hf.stronglyAdapted.integrable_upcrossingsBefore hab).bochnerIntegralExists ≤
+      integral μ (fun ω ↦ (f N ω - a)⁺)
+        ((hf.integrable N).sub (integrable_const a)).pos_part.bochnerIntegralExists := by
+  have h := integral_mul_upcrossingsBefore_le_integral (N := N)
+    (hf.sub_martingale (martingale_const ℱ μ a)).pos
+    (fun ω ↦ posPart_nonneg _) (fun ω ↦ posPart_nonneg _) (sub_pos.2 hab)
+  rw [sub_zero] at h
+  refine le_trans (le_of_eq (congrArg ((b - a) * ·) ?_)) h
+  exact integral_congr_ae (.of_forall fun ω ↦
+    congrArg (Nat.cast : ℕ → ℝ) (upcrossingsBefore_pos_eq hab).symm)
+      (hf.stronglyAdapted.integrable_upcrossingsBefore hab).bochnerIntegralExists
+
+/-- **Doob's upcrossing estimate**: given a real-valued discrete submartingale `f` and real
+values `a` and `b`, we have `(b - a) * 𝔼[upcrossingsBefore a b f N] ≤ 𝔼[(f N - a)⁺]` where
+`upcrossingsBefore a b f N` is the number of times the process `f` crossed from below `a` to above
+`b` before the time `N`. -/
+theorem Submartingale.mul_integral_upcrossingsBefore_le_integral_pos_part [IsFiniteMeasure μ]
+    (a b : ℝ) (hf : Submartingale f ℱ μ) (N : ℕ)
+    (hU : BochnerIntegralExists (fun ω ↦ (upcrossingsBefore a b f N ω : ℝ)) μ := by
+      bochner_integral_exists) :
+    (b - a) * integral μ _ hU ≤ integral μ (fun ω ↦ (f N ω - a)⁺)
+      ((hf.integrable N).sub (integrable_const a)).pos_part.bochnerIntegralExists := by
+  by_cases! hab : a < b
+  · exact mul_integral_upcrossingsBefore_le_integral_pos_part_aux hf hab
+  · apply le_trans (mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hab)
+      (integral_nonneg (fun _ ↦ Nat.cast_nonneg _) hU))
+    exact integral_nonneg (fun ω ↦ posPart_nonneg _)
+      ((hf.integrable N).sub (integrable_const a)).pos_part.bochnerIntegralExists
+
 /-- The number of upcrossings of a realization of a stochastic process (`upcrossings` takes value
 in `ℝ≥0∞` and so is allowed to be `∞`). -/
 noncomputable def upcrossings [Preorder ι] [OrderBot ι] [InfSet ι] (a b : ℝ) (f : ι → Ω → ℝ)
@@ -805,19 +827,22 @@ theorem Submartingale.mul_lintegral_upcrossings_le_lintegral_pos_part [IsFiniteM
       ⨆ N, ∫⁻ ω, ENNReal.ofReal ((f N ω - a)⁺) ∂μ := by
   by_cases! hab : a < b
   · simp_rw [upcrossings]
-    have : ∀ N, ∫⁻ ω, ENNReal.ofReal ((f N ω - a)⁺) ∂μ = ENNReal.ofReal (∫ ω, (f N ω - a)⁺ ∂μ) := by
-      intro N
-      rw [ofReal_integral_eq_lintegral_ofReal]
-      · exact (hf.sub_martingale (martingale_const _ _ _)).pos.integrable _
-      · exact Eventually.of_forall fun ω => posPart_nonneg _
+    have hpos (N : ℕ) : Integrable (fun ω ↦ (f N ω - a)⁺) μ :=
+      (hf.sub_martingale (martingale_const ℱ μ a)).pos.integrable N
+    have he (N : ℕ) : ∫⁻ ω, ENNReal.ofReal ((f N ω - a)⁺) ∂μ =
+        ENNReal.ofReal (integral μ _ (hpos N).bochnerIntegralExists) :=
+      (ofReal_integral_eq_lintegral_ofReal (hpos N)
+        (Eventually.of_forall fun ω ↦ posPart_nonneg _)).symm
     rw [lintegral_iSup']
-    · simp_rw [this, ENNReal.mul_iSup, iSup_le_iff]
+    · simp_rw [he, ENNReal.mul_iSup, iSup_le_iff]
       intro N
       rw [(by simp :
           ∫⁻ ω, upcrossingsBefore a b f N ω ∂μ = ∫⁻ ω, ↑(upcrossingsBefore a b f N ω : ℝ≥0) ∂μ),
         lintegral_coe_eq_integral, ← ENNReal.ofReal_mul (sub_pos.2 hab).le]
       · simp_rw [NNReal.coe_natCast]
-        grw [hf.mul_integral_upcrossingsBefore_le_integral_pos_part a b N, ← le_iSup _ N]
+        grw [hf.mul_integral_upcrossingsBefore_le_integral_pos_part a b N
+          (hf.stronglyAdapted.integrable_upcrossingsBefore hab).bochnerIntegralExists,
+          ← le_iSup _ N]
       · simp only [NNReal.coe_natCast, hf.stronglyAdapted.integrable_upcrossingsBefore hab]
     · exact fun n => measurable_from_top.comp_aemeasurable
         (hf.stronglyAdapted.measurable_upcrossingsBefore hab).aemeasurable

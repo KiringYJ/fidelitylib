@@ -55,6 +55,8 @@ lemma isUnit_sqrt_sampleSize (n : PositiveNat) : IsUnit (√((n : ℕ) : ℝ)) :
 
 local notation "invSqrt(" n ")" => Checked.inv (√((n : ℕ) : ℝ)) (isUnit_sqrt_sampleSize n)
 
+variable [IsProbabilityMeasure P]
+
 lemma charFun_inv_sqrt_mul_sum (hindep : iIndepFun X P)
     (hident : ∀ (i : ℕ), IdentDistrib (X i) (X 0) P P) {n : PositiveNat} {t : ℝ} :
     charFun (P.map (fun ω ↦ invSqrt(n) * ∑ k ∈ Finset.range n, X k ω)
@@ -62,14 +64,18 @@ lemma charFun_inv_sqrt_mul_sum (hindep : iIndepFun X P)
       (charFun (P.map (X 0) (hident 0).aemeasurable_fst) (invSqrt(n) * t)) ^ (n : ℕ) := by
   have mX n := (hident n).aemeasurable_fst
   rw [charFun_map_mul_comp, (hindep.restrict _).charFun_map_fun_finsetSum_eq_prod (fun _ _ ↦ mX _)]
-  · simp [fun i ↦ (hident i).map_eq]
+  · let z := charFun (P.map (X 0) (hident 0).aemeasurable_fst) (invSqrt(n) * t)
+    calc
+      _ = ∏ _i : Finset.range (n : ℕ), z := by
+        refine Finset.prod_congr rfl fun i _ ↦ ?_
+        simp only [z, (hident (i : ℕ)).map_eq]
+      _ = _ := by rw [Finset.prod_const]; simp [z]
   · exact Finset.aemeasurable_fun_sum _ fun _ _ ↦ mX _
 
-variable [IsProbabilityMeasure P]
-
 lemma tendsto_charFun_inv_sqrt_mul_pow {X : Ω → ℝ}
-    (hX : AEMeasurable X P) (h0 : ∫ ω, X ω ∂P = 0) (h1 : ∫ ω, (X ^ 2) ω ∂P = 1) (t : ℝ) :
-    Tendsto (fun (n : PositiveNat) ↦ (charFun (P.map X hX) (invSqrt(n) * t)) ^ (n : ℕ))
+    (h0 : HasBochnerIntegral X 0 P) (h1 : HasBochnerIntegral (X ^ 2) 1 P) (t : ℝ) :
+    Tendsto (fun (n : PositiveNat) ↦
+        (charFun (P.map X h0.integrable.aemeasurable) (invSqrt(n) * t)) ^ (n : ℕ))
       atTopPositiveNat (𝓝 (exp (- t ^ 2 / 2))) := by
   apply tendsto_pow_exp_of_isLittleO_sub_add_div
   have hsq (n : PositiveNat) : (invSqrt(n) * t) ^ 2 = t ^ 2 / ((n : ℕ) : ℝ) := by
@@ -79,7 +85,8 @@ lemma tendsto_charFun_inv_sqrt_mul_pow {X : Ω → ℝ}
       apply inv_eq_of_mul_eq_one_right₀
       rw [Real.sq_sqrt hn.le, mul_inv_cancel₀]
     rw [mul_pow, inv_pow₀, hinv, div_eq_inv_mul₀]
-  suffices (fun (n : PositiveNat) ↦ charFun (Measure.map X P hX) (invSqrt(n) * t) -
+  suffices (fun (n : PositiveNat) ↦
+      charFun (Measure.map X P h0.integrable.aemeasurable) (invSqrt(n) * t) -
       (1 + (-((invSqrt(n) * t) ^ 2 / 2) : ℂ))) =o[atTopPositiveNat] fun n ↦ (invSqrt(n) * t) ^ 2 by
     have aux : (fun (n : PositiveNat) ↦ ‖1 / ((n : ℕ) : ℂ)‖) =
         fun n : PositiveNat ↦ ‖1 / ((n : ℕ) : ℝ)‖ := by
@@ -96,7 +103,7 @@ lemma tendsto_charFun_inv_sqrt_mul_pow {X : Ω → ℝ}
     have h_sqrt : Tendsto (fun n : PositiveNat ↦ √((n : ℕ) : ℝ)) atTopPositiveNat atTop :=
       Real.tendsto_sqrt_atTop.comp (tendsto_natCast_atTop_atTop.comp tendsto_comap)
     exact .mul_const t (h_sqrt.fun_inv_tendsto_atTop (h0 := isUnit_sqrt_sampleSize))
-  convert! (taylor_charFun_two hX h0 h1).comp_tendsto this using 2
+  convert! (taylor_charFun_two h0 h1).comp_tendsto this using 2
 
 variable [IsProbabilityMeasure P']
 
@@ -106,7 +113,8 @@ independent, identically distributed, centered and with variance `1` and a rando
 `n ↦ (√n)⁻¹ * ∑ k ∈ Finset.range n, X k` over positive sample sizes converges to `Y`
 in distribution. -/
 theorem tendstoInDistribution_inv_sqrt_mul_sum (hY : HasLaw Y (gaussianReal 0 1) P')
-    (h0 : ∫ ω, X 0 ω ∂P = 0) (h1 : ∫ ω, (X 0 ^ 2) ω ∂P = 1) (hindep : iIndepFun X P)
+    (h0 : HasBochnerIntegral (X 0) 0 P) (h1 : HasBochnerIntegral (X 0 ^ 2) 1 P)
+    (hindep : iIndepFun X P)
     (hident : ∀ (i : ℕ), IdentDistrib (X i) (X 0) P P) :
     TendstoInDistribution (fun (n : PositiveNat) ω ↦ invSqrt(n) * ∑ k ∈ Finset.range n, X k ω)
       atTopPositiveNat Y
@@ -130,17 +138,18 @@ theorem tendstoInDistribution_inv_sqrt_mul_sum (hY : HasLaw Y (gaussianReal 0 1)
       have h_char : Tendsto (fun n : PositiveNat ↦ charFun (Q n : Measure ℝ) t)
           atTopPositiveNat (𝓝 (charFun (Q₀ : Measure ℝ) t)) := by
         have hmap : (Q₀ : Measure ℝ) = gaussianReal 0 1 := hY.map_eq
-        rw [hmap]
+        simp only [hmap]
         simpa [Q, charFun_inv_sqrt_mul_sum hindep hident, charFun_gaussianReal, neg_div₀] using
-          tendsto_charFun_inv_sqrt_mul_pow (hident 0).aemeasurable_fst h0 h1 t
+          tendsto_charFun_inv_sqrt_mul_pow h0 h1 t
       exact h_char.comp h_succ
     have h_index (n : PositiveNat) : succIndex ((n : ℕ) ∸ 1) = n :=
       Subtype.ext (Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero n.property))
     simpa only [Function.comp_def, h_index] using h_Q.comp h_pred
 
 omit [IsProbabilityMeasure P] in
-private lemma isUnit_sqrt_variance (h : Var[X 0; P] ≠ 0) : IsUnit (√Var[X 0; P]) :=
-  (Real.sqrt_pos.2 (lt_of_le_of_ne (variance_nonneg _ _) h.symm)).ne'.isUnit
+private lemma isUnit_sqrt_variance {hv : VarianceExists (X 0) P}
+    (h : variance (X 0) P hv ≠ 0) : IsUnit (√(variance (X 0) P hv)) :=
+  (Real.sqrt_pos.2 (lt_of_le_of_ne (variance_nonneg _ _ hv) h.symm)).ne'.isUnit
 
 /-- **Central Limit Theorem:** Given a sequence of random variables `X : ℕ → Ω → ℝ` that are
 independent, identically distributed with mean `μ` and non-zero variance `v`, and a random variable
@@ -149,32 +158,48 @@ independent, identically distributed with mean `μ` and non-zero variance `v`, a
 converges to `Y` in distribution. -/
 private theorem tendstoInDistribution_inv_sqrt_mul_var_mul_sum_sub
     (hY : HasLaw Y (gaussianReal 0 1) P')
-    (hX : Var[X 0; P] ≠ 0) (hindep : iIndepFun X P)
+    (hv : VarianceExists (X 0) P) (hX : Var[X 0; P] ≠ 0) (hindep : iIndepFun X P)
     (hident : ∀ (i : ℕ), IdentDistrib (X i) (X 0) P P) :
     TendstoInDistribution
-      (fun (n : PositiveNat) ω ↦ invSqrt(n) * Checked.inv (√Var[X 0; P]) (isUnit_sqrt_variance hX) *
-        (∑ k ∈ Finset.range n, X k ω - (n : ℕ) * ∫ x, X 0 x ∂P))
+      (fun (n : PositiveNat) ω ↦ invSqrt(n) *
+        Checked.inv (√Var[X 0; P]) (isUnit_sqrt_variance hX) *
+        (∑ k ∈ Finset.range n, X k ω - (n : ℕ) *
+          integral P (X 0) hv.integrable.bochnerIntegralExists))
       atTopPositiveNat Y (fun _ ↦ P) P' := by
-  have mX0 := (hident 0).aemeasurable_fst
   have hσ := isUnit_sqrt_variance hX
-  have intX0 : Integrable (X 0) P := memLp_one_iff_integrable.1 <|
-    (memLp_two_of_variance_ne_zero mX0.aestronglyMeasurable hX).mono_exponent (by simp)
+  let m := integral P (X 0) hv.integrable.bochnerIntegralExists
   have (n : PositiveNat) ω : invSqrt(n) * (√Var[X 0; P])⁻¹ *
-      (∑ k ∈ Finset.range n, X k ω - (n : ℕ) * ∫ x, X 0 x ∂P) =
-      invSqrt(n) * ∑ k ∈ Finset.range n, (X k ω - ∫ x, X 0 x ∂P) / √Var[X 0; P] := by
+      (∑ k ∈ Finset.range n, X k ω - (n : ℕ) * m) =
+      invSqrt(n) * ∑ k ∈ Finset.range n, (X k ω - m) / √Var[X 0; P] := by
     rw [← Finset.sum_div, Finset.sum_sub_distrib, div_eq_mul_inv₀]
     simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
     ring
+  let v := variance (X 0) P hv
+  have hm : HasBochnerIntegral (X 0) m P := hasBochnerIntegral_integral _
+  have hcen := hm.sub (hasBochnerIntegral_const (μ := P) m)
+  rw [probReal_univ, one_smul, sub_self] at hcen
+  have hs : HasBochnerIntegral (fun ω ↦ (X 0 ω - m) ^ 2) v P :=
+    (integral_eq_iff_hasBochnerIntegral _).mp (variance_eq_integral hv).symm
+  have hzero : HasBochnerIntegral (fun ω ↦ (X 0 ω - m) / √v) 0 P := by
+    have hz := hcen.smul (Checked.inv (√v) hσ)
+    rw [smul_zero] at hz
+    refine hz.congr (.of_forall fun ω ↦ ?_)
+    simp only [div_eq_inv_mul₀, Pi.smul_apply, smul_eq_mul, Pi.sub_apply]
+  have hone : HasBochnerIntegral ((fun ω ↦ (X 0 ω - m) / √v) ^ 2) 1 P := by
+    have he : Checked.inv (√v) hσ ^ 2 * v = 1 := by
+      have he := inv_mul_cancel₀ (ha := hσ.pow 2)
+      rw [inv_pow₀]
+      simpa only [v, Real.sq_sqrt (variance_nonneg _ _ hv)] using he
+    have hz := hs.smul (Checked.inv (√v) hσ ^ 2)
+    rw [smul_eq_mul, he] at hz
+    refine hz.congr (.of_forall fun ω ↦ ?_)
+    simp only [Pi.pow_apply, div_eq_inv_mul₀, mul_pow, Pi.smul_apply, smul_eq_mul]
+  change TendstoInDistribution (fun n : PositiveNat ↦ fun ω ↦ invSqrt(n) *
+    (√Var[X 0; P])⁻¹ * (∑ k ∈ Finset.range n, X k ω - (n : ℕ) * m)) _ _ _ _
   simp_rw [this]
-  convert! tendstoInDistribution_inv_sqrt_mul_sum hY ?_ ?_ ?_ ?_
-  · rw [integral_div, integral_sub intX0 (by simp)]
-    simp
-  · simp only [Pi.pow_apply, div_pow₀]
-    rw [integral_div, ← variance_eq_integral mX0]
-    apply div_eq_iff.2
-    rw [one_mul, Real.sq_sqrt (variance_nonneg _ _)]
-  · exact hindep.comp (fun _ x ↦ (x - ∫ ω, X 0 ω ∂P) / √Var[X 0; P]) (by fun_prop)
-  · convert! fun n ↦ (hident n).comp (u := fun x ↦ (x - ∫ ω, X 0 ω ∂P) / √Var[X 0; P]) (by fun_prop)
+  exact tendstoInDistribution_inv_sqrt_mul_sum (X := fun k ω ↦ (X k ω - m) / √v) hY hzero hone
+    (hindep.comp (fun _ x ↦ (x - m) / √v) (by fun_prop))
+    (fun n ↦ (hident n).comp (u := fun x ↦ (x - m) / √v) (by fun_prop))
 
 /-- **Central Limit Theorem:** Given a sequence of random variables `X : ℕ → Ω → ℝ` that are
 independent, identically distributed with mean `μ` and variance `v`, and a random variable
@@ -183,27 +208,31 @@ independent, identically distributed with mean `μ` and variance `v`, and a rand
 converges to `Y` in distribution. -/
 @[wikidata Q190391]
 theorem tendstoInDistribution_inv_sqrt_mul_sum_sub
-    (hY : HasLaw Y (gaussianReal 0 Var[X 0; P].toNNReal) P')
-    (hX : MemLp (X 0) 2 P) (hindep : iIndepFun X P)
+    (hX : MemLp (X 0) 2 P) (hY : HasLaw Y (gaussianReal 0 Var[X 0; P].toNNReal) P')
+    (hindep : iIndepFun X P)
     (hident : ∀ (i : ℕ), IdentDistrib (X i) (X 0) P P) :
     TendstoInDistribution
       (fun (n : PositiveNat) ω ↦ invSqrt(n) * (∑ k ∈ Finset.range n, X k ω -
-        (n : ℕ) * ∫ x, X 0 x ∂P)) atTopPositiveNat Y (fun _ ↦ P) P' := by
+        (n : ℕ) * integral P (X 0) (hX.integrable one_le_two).bochnerIntegralExists))
+        atTopPositiveNat Y (fun _ ↦ P) P' := by
+  let hv := VarianceExists.of_memLp hX
+  let m := integral P (X 0) hv.integrable.bochnerIntegralExists
   obtain h | h := eq_or_ne Var[X 0; P] 0
-  · have : ∀ᵐ ω ∂P, ∀ n, X n ω = ∫ x, X 0 x ∂P := by
+  · have : ∀ᵐ ω ∂P, ∀ n, X n ω = m := by
       refine ae_all_iff.2 fun n ↦ ?_
-      convert! (ae_eq_integral_of_variance_eq_zero ((hident n).memLp_iff.2 hX)) ?_ using 3
-      · rw [(hident n).integral_eq]
-      · rwa [(hident n).variance_eq]
+      have hn := (hident n).symm.varianceExists_snd hv
+      have he := ae_eq_integral_of_variance_eq_zero hn
+        (((hident n).variance_eq hn).trans h)
+      exact he.mono fun _ hω ↦ hω.trans ((hident n).integral_eq hn.integrable.bochnerIntegralExists)
     have mX (n : ℕ) := (hident n).aemeasurable_fst
     refine tendstoInDistribution_of_identDistrib ⟨1, one_ne_zero⟩ (fun n ↦ ?_) ?_
     · refine ⟨by fun_prop, by fun_prop, Measure.map_congr ?_ (by fun_prop)⟩
       filter_upwards [this] with ω hω
-      simp [hω]
+      simp [hω, m]
     · refine ⟨by fun_prop, by fun_prop, ?_⟩
       rw [hY.map_eq]
       have hzero : (fun ω ↦ (√(1 : ℝ))⁻¹ *
-          (X 0 ω - ∫ x, X 0 x ∂P)) =ᵐ[P] fun _ ↦ 0 := by
+          (X 0 ω - m)) =ᵐ[P] fun _ ↦ 0 := by
         filter_upwards [this] with ω hω using by simp [hω]
       simp only [Finset.sum_range_one, Nat.cast_one, one_mul]
       rw [Measure.map_congr hzero (by fun_prop)]
@@ -218,7 +247,8 @@ theorem tendstoInDistribution_inv_sqrt_mul_sum_sub
       change (Var[X 0; P].toNNReal : ℝ) = 1 * √Var[X 0; P] ^ 2
       simp [Real.sq_sqrt (variance_nonneg _ _)]
   convert
-    (tendstoInDistribution_inv_sqrt_mul_var_mul_sum_sub this h hindep hident).continuous_comp (g :=
+    (tendstoInDistribution_inv_sqrt_mul_var_mul_sum_sub this hv h hindep hident).continuous_comp
+      (g :=
       (√Var[X 0; P] * ·)) (by fun_prop) using 1
   · ext n ω
     simp only [Function.comp_apply]

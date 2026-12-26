@@ -10,9 +10,9 @@ public import Mathlib.Probability.Distributions.Gaussian.IsGaussianProcess.Def
 public import Mathlib.Probability.Independence.Process.HasIndepIncrements.Basic
 
 import Mathlib.Probability.Distributions.Gaussian.Fernique
-import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
+public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Independence
-import Mathlib.Probability.Distributions.Gaussian.IsGaussianProcess.Basic
+public import Mathlib.Probability.Distributions.Gaussian.IsGaussianProcess.Basic
 import Mathlib.Probability.Distributions.Gaussian.IsGaussianProcess.Independence
 import Mathlib.Probability.Independence.Process.HasIndepIncrements.IsGaussianProcess
 
@@ -57,7 +57,7 @@ pre-Brownian motion, Brownian motion, Markov property
 public section
 
 open MeasureTheory ProbabilityTheory.BrownianReal
-open scoped ENNReal NNReal Topology
+open scoped ENNReal NNReal Topology RealInnerProductSpace
 
 variable {Ω : Type*} {mΩ : SigmaAlgebra Ω} {B X : ℝ≥0 → Ω → ℝ} {P : Measure Ω}
 
@@ -108,29 +108,39 @@ lemma IsPreBrownianReal.hasLaw_sub (hB : IsPreBrownianReal B P) (s t : ℝ≥0) 
   (measurePreserving_eval_sub_eval_projectiveFamily
     {s, t} ⟨s, by simp⟩ ⟨t, by simp⟩).hasLaw.comp (hB.hasLaw _)
 
-lemma IsPreBrownianReal.integral_eval (hB : IsPreBrownianReal B P) (t : ℝ≥0) :
-    ∫ ω, B t ω ∂P = 0 := by
-  rw [(hB.hasLaw_eval t).integral_eq, integral_id_gaussianReal]
-
 lemma IsPreBrownianReal.integrable_eval (hB : IsPreBrownianReal B P) (t : ℝ≥0) :
-    Integrable (B t) P := (hB.isGaussianProcess.hasGaussianLaw_eval t).integrable
+    Integrable (B t) P := (hB.hasLaw_eval t).integrable integrable_id_gaussianReal
+
+lemma IsPreBrownianReal.integral_eval (hB : IsPreBrownianReal B P) (t : ℝ≥0) :
+    integral P (B t) (hB.integrable_eval t).bochnerIntegralExists = 0 := by
+  rw [(hB.hasLaw_eval t).integral_eq integrable_id_gaussianReal.bochnerIntegralExists,
+    integral_id_gaussianReal]
+
+lemma IsPreBrownianReal.varianceExists_eval (hB : IsPreBrownianReal B P) (t : ℝ≥0) :
+    VarianceExists (B t) P := (hB.hasLaw_eval t).varianceExists varianceExists_id_gaussianReal
+
+lemma IsPreBrownianReal.covarianceExists_eval (hB : IsPreBrownianReal B P) (s t : ℝ≥0) :
+    CovarianceExists (B s) (B t) P :=
+  (hB.varianceExists_eval s).covariance (hB.varianceExists_eval t)
 
 lemma IsPreBrownianReal.covariance_eval (hB : IsPreBrownianReal B P) (s t : ℝ≥0) :
-    cov[B s, B t; P] = min s t := by
-  convert (hB.hasLaw {s, t}).covariance_fun_comp
-    (f := Function.eval ⟨s, by simp⟩) (g := fun x ↦ x ⟨t, by simp⟩) ?_ ?_
-  · simp
-  · simp
-  · rw [covariance_eval_projectiveFamily]
-  all_goals exact Measurable.aemeasurable (by fun_prop)
+    covariance (B s) (B t) P (hB.covarianceExists_eval s t) = min s t := by
+  let i : ({s, t} : Finset ℝ≥0) := ⟨s, by simp⟩
+  let j : ({s, t} : Finset ℝ≥0) := ⟨t, by simp⟩
+  exact ((hB.hasLaw {s, t}).covariance_fun_comp (f := fun x ↦ x i) (g := fun x ↦ x j)
+    ((varianceExists_eval_projectiveFamily i).covariance
+      (varianceExists_eval_projectiveFamily j))).trans (covariance_eval_projectiveFamily _ i j)
 
 lemma IsPreBrownianReal.covariance_fun_eval (hB : IsPreBrownianReal B P) (s t : ℝ≥0) :
-    cov[fun ω ↦ B s ω, fun ω ↦ B t ω; P] = min s t :=
+    covariance (fun ω ↦ B s ω) (fun ω ↦ B t ω) P (hB.covarianceExists_eval s t) = min s t :=
   hB.covariance_eval s t
 
 /-- A centered Gaussian process with the right covariance is a pre-Brownian motion. -/
 theorem IsGaussianProcess.isPreBrownianReal_of_covariance (h1 : IsGaussianProcess X P)
-    (h2 : ∀ t, ∫ ω, X t ω ∂P = 0) (h3 : ∀ s t, s ≤ t → cov[X s, X t; P] = s) :
+    (h2 : ∀ t, integral P (X t) (h1.hasGaussianLaw_eval t).integrable.bochnerIntegralExists = 0)
+    (h3 : ∀ s t, s ≤ t → covariance (X s) (X t) P
+      ((h1.hasGaussianLaw_eval s).varianceExists.covariance
+        (h1.hasGaussianLaw_eval t).varianceExists) = s) :
     IsPreBrownianReal X P where
   hasLaw I := by
     refine ⟨.of_eval fun _ ↦ h1.aemeasurable _, ?_⟩
@@ -143,37 +153,48 @@ theorem IsGaussianProcess.isPreBrownianReal_of_covariance (h1 : IsGaussianProces
           ν.map ⇑(PiLp.continuousLinearEquiv 2 ℝ (fun _ : I ↦ ℝ)).symm := by
       simpa using Measure.map_congr (ae_of_all ν fun x ↦ congrFun hfun x)
         (MeasurableEquiv.toLp 2 (I → ℝ)).measurable.aemeasurable
+    let U := fun ω ↦ I.restrict (X · ω)
+    let e := (PiLp.continuousLinearEquiv 2 ℝ (fun _ : I ↦ ℝ)).symm
+    have hU : HasGaussianLaw U P := h1.hasGaussianLaw I
     calc
-      _ = _ := hmap _
-      _ = _ := by
-        have := (h1.hasGaussianLaw I).isGaussian_map
+      _ = (P.map U hU.aemeasurable).map e := hmap _
+      _ = (projectiveFamily I).map e := by
+        have := hU.isGaussian_map
+        have hzero : HasBochnerIntegral U 0 P := by
+          have hi := hasBochnerIntegral_integral hU.integrable.bochnerIntegralExists
+          apply (integral_eq_iff_hasBochnerIntegral hU.integrable.bochnerIntegralExists).mp
+          ext i
+          exact (hi.continuousLinearMap (ContinuousLinearMap.proj (R := ℝ) i)).unique
+            ((integral_eq_iff_hasBochnerIntegral _).mp (h2 i))
         apply IsGaussian.ext
-        · rw [integral_map, integral_map, integral_map]
-          · rw [ContinuousLinearEquiv.integral_comp_id_comm IsGaussian.integrable_id,
-              ContinuousLinearEquiv.integral_comp_comm]
-            simp only [PiLp.continuousLinearEquiv_symm_apply, integral_id_projectiveFamily,
-              WithLp.toLp_zero, WithLp.toLp_eq_zero]
-            congr with i
-            rw [eval_integral]
-            · simpa using h2 _
-            · exact fun _ ↦ (h1.hasGaussianLaw_eval _).integrable
-          any_goals fun_prop
+        · have hh := hzero.map (φ := U) (g := id) hU.aemeasurable aestronglyMeasurable_id
+          have hr := (integral_eq_iff_hasBochnerIntegral _).mp (integral_id_projectiveFamily I)
+          have h₁ := (hh.continuousLinearMap e.toContinuousLinearMap).map
+            (φ := e) (g := id) (by fun_prop) aestronglyMeasurable_id
+          have h₂ := (hr.continuousLinearMap e.toContinuousLinearMap).map
+            (φ := e) (g := id) (by fun_prop) aestronglyMeasurable_id
+          exact h₁.integral_eq.trans h₂.integral_eq.symm
         · rw [← ContinuousLinearMap.toBilinForm_inj]
-          refine LinearMap.BilinForm.ext_of_isSymm isPosSemidef_covarianceBilin.isSymm
-            isPosSemidef_covarianceBilin.isSymm fun x ↦ ?_
-          simp only [ContinuousLinearMap.toBilinForm_apply]
-          rw [← hmap, ← hmap, covarianceBilin_apply_pi (hmap := by fun_prop),
-            covarianceBilin_apply_pi (hmap := by fun_prop)]
-          · congrm ∑ i, ∑ j, _ * ?_
-            simp only [MeasurableEquiv.coe_toLp, WithLp.ofLp_toLp]
-            rw [covariance_eval_projectiveFamily, covariance_map]
-            · wlog hij : i.1 ≤ j.1 generalizing i j
-              · rw [covariance_comm, this j i (by grind), min_comm]
-              rw [min_eq_left hij]
+          refine LinearMap.BilinForm.ext_basis (EuclideanSpace.basisFun I ℝ).toBasis
+            fun i j ↦ ?_
+          rw [ContinuousLinearMap.toBilinForm_apply, ContinuousLinearMap.toBilinForm_apply,
+            covarianceBilin_map_apply_eq_cov, covarianceBilin_map_apply_eq_cov]
+          have hji := (IsGaussian.hasGaussianLaw_id (μ := P.map U hU.aemeasurable)).eval
+          have hc := covariance_map_fun (Z := U) hU.aemeasurable
+            ((hji i).varianceExists.covariance (hji j).varianceExists)
+          have hm : covariance (X i) (X j) P
+              ((h1.hasGaussianLaw_eval i).varianceExists.covariance
+                (h1.hasGaussianLaw_eval j).varianceExists) = min i.1 j.1 := by
+            rcases le_total i.1 j.1 with hij | hji
+            · rw [min_eq_left hij]
               exact h3 i j hij
-            any_goals exact Measurable.aestronglyMeasurable (by fun_prop)
-          · exact fun i ↦ (IsGaussian.hasGaussianLaw_id.eval i).memLp_two
-          · exact fun i ↦ ((h1.hasGaussianLaw I).isGaussian_map.hasGaussianLaw_id.eval i).memLp_two
+            rw [min_eq_right hji]
+            exact (covariance_comm _ _ ((h1.hasGaussianLaw_eval i).varianceExists.covariance
+              (h1.hasGaussianLaw_eval j).varianceExists)).trans (h3 j i hji)
+          have he (k : I) : (fun ω ↦ ⟪(EuclideanSpace.basisFun I ℝ).toBasis k, e ω⟫) =
+              (fun ω ↦ ω k) := by ext; simp [e, PiLp.inner_apply]
+          simp only [he]
+          exact (hc.trans hm).trans (covariance_eval_projectiveFamily I i j).symm
       _ = _ := (hmap _).symm
 
 /-- A pre-Brownian motion has independent increments. -/
@@ -205,19 +226,18 @@ theorem HasIndepIncrements.isPreBrownianReal_of_hasLaw
       exact law 0
   refine IsGaussianProcess.isPreBrownianReal_of_covariance ?_ (fun t ↦ ?_) (fun s t hst ↦ ?_)
   · exact incr.isGaussianProcess (fun t ↦ (law t).hasGaussianLaw) h0
-  · rw [(law t).integral_eq, integral_id_gaussianReal]
+  · rw [(law t).integral_eq integrable_id_gaussianReal.bochnerIntegralExists,
+      integral_id_gaussianReal]
   have h1 := incr.indepFun_eval_sub zero_le hst h0
   have := (law 0).isProbabilityMeasure
-  have h2 : X t = X t - X s + X s := by simp
-  rw [h2, covariance_add_right, h1.covariance_eq_zero, covariance_self, (law s).variance_eq,
-    variance_id_gaussianReal]
-  · simp
-  · exact (law s).aemeasurable
-  · exact (law s).hasGaussianLaw.memLp_two
-  · exact (law t).hasGaussianLaw.memLp_two.sub (law s).hasGaussianLaw.memLp_two
-  · exact (law s).hasGaussianLaw.memLp_two
-  · exact (law t).hasGaussianLaw.memLp_two.sub (law s).hasGaussianLaw.memLp_two
-  · exact (law s).hasGaussianLaw.memLp_two
+  have hs := (law s).varianceExists varianceExists_id_gaussianReal
+  have ht := (law t).varianceExists varianceExists_id_gaussianReal
+  have hu := ht.sub hs
+  have he : X t =ᵐ[P] X t - X s + X s := .of_forall fun _ ↦ by simp
+  refine (covariance_congr Filter.EventuallyEq.rfl he (hs.covariance ht)).trans ?_
+  rw [covariance_add_right hs.memLp hu.memLp hs.memLp,
+    h1.covariance_eq_zero (hs.covariance hu), covariance_self hs,
+    (law s).variance_eq varianceExists_id_gaussianReal, variance_id_gaussianReal, zero_add]
 
 lemma IsPreBrownianReal.neg (hB : IsPreBrownianReal B P) : IsPreBrownianReal (-B) P := by
   refine HasIndepIncrements.isPreBrownianReal_of_hasLaw (fun t ↦ ?_) (fun n t ht ↦ ?_)
@@ -234,8 +254,11 @@ lemma IsPreBrownianReal.smul (hB : IsPreBrownianReal B P) {c : ℝ≥0} (hc : c 
   · have this t ω : (√c)⁻¹ * B (c * t) ω = (√c)⁻¹ • ((B ∘ (c * ·)) t ω) := rfl
     simp_rw [this]
     exact (hB.isGaussianProcess.comp_right _).smul _
-  · rw [integral_const_mul, hB.integral_eval, mul_zero]
-  · rw [covariance_const_mul_left, covariance_const_mul_right, hB.covariance_eval, min_eq_left]
+  · rw [integral_const_mul _ _ (hB.integrable_eval _).bochnerIntegralExists,
+      hB.integral_eval, mul_zero]
+  · have hc' := hB.covarianceExists_eval (c * s) (c * t)
+    rw [covariance_const_mul_left _ (hc'.symm.const_mul_left _).symm,
+      covariance_const_mul_right _ hc', hB.covariance_eval, min_eq_left]
     · simp [field, mul_comm]
     · exact mul_le_mul_right hst c
 
@@ -247,15 +270,16 @@ lemma IsPreBrownianReal.shift (hB : IsPreBrownianReal B P) (t₀ : ℝ≥0) :
     IsPreBrownianReal (fun t ω ↦ B (t₀ + t) ω - B t₀ ω) P := by
   refine (hB.isGaussianProcess.shift t₀).isPreBrownianReal_of_covariance
     (fun t ↦ ?_) (fun s t hst ↦ ?_)
-  · rw [integral_sub, hB.integral_eval, hB.integral_eval, sub_zero]
-    all_goals exact (hB.isGaussianProcess.hasGaussianLaw_eval _).integrable
+  · have hu := (integral_eq_iff_hasBochnerIntegral _).mp (hB.integral_eval (t₀ + t))
+    have hv := (integral_eq_iff_hasBochnerIntegral _).mp (hB.integral_eval t₀)
+    exact (hu.sub hv).integral_eq.trans (sub_zero _)
   · have := hB.isGaussianProcess.isProbabilityMeasure
-    rw [covariance_fun_sub_left, covariance_fun_sub_right, covariance_fun_sub_right,
-      hB.covariance_eval, hB.covariance_eval, hB.covariance_eval, hB.covariance_eval, ← add_min,
-      min_eq_left hst, min_eq_right, min_eq_left, min_self]
-    any_goals simp
-    any_goals exact (hB.isGaussianProcess.hasGaussianLaw_eval _).memLp_two
-    exact hB.isGaussianProcess.hasGaussianLaw_sub.memLp_two
+    rw [covariance_fun_sub_fun_sub (hB.varianceExists_eval _).memLp
+      (hB.varianceExists_eval _).memLp (hB.varianceExists_eval _).memLp
+      (hB.varianceExists_eval _).memLp, hB.covariance_eval, hB.covariance_eval,
+      hB.covariance_eval, hB.covariance_eval, ← add_min, min_eq_left hst,
+      min_eq_right, min_eq_left, min_self]
+    all_goals simp
 
 /-- **Weak Markov property**: If `B` is a pre-Brownian motion, then
 `B (t₀ + t) - B t₀` is a pre-Brownian motion which is independent from `(B t, t ≤ t₀)`.
@@ -265,7 +289,8 @@ lemma IsPreBrownianReal.indepFun_shift (hB : IsPreBrownianReal B P) (t₀ : ℝ�
     IndepFun (fun ω t ↦ B (t₀ + t) ω - B t₀ ω) (fun ω (t : Set.Iic t₀) ↦ B t ω) P := by
   have mX t := hB.aemeasurable t
   apply IsGaussianProcess.indepFun_of_covariance_eq_zero
-  · apply hB.isGaussianProcess.of_isGaussianProcess
+  case hXY =>
+    apply hB.isGaussianProcess.of_isGaussianProcess
     rintro (t | ⟨t, ht⟩)
     · exact ⟨{t₀, t₀ + t},
         { toFun x := x ⟨t₀ + t, by simp⟩ - x ⟨t₀, by simp⟩
@@ -300,14 +325,22 @@ lemma IsPreBrownianReal.inv (hB : IsPreBrownianReal B P) :
         fun ω ↦ by simp [ht, u, Finset.restrict_def]⟩
     · exact ⟨∅, 0, fun ω ↦ by simp [ht]⟩
   · by_cases ht : t ≠ 0
-    · simp only [dite_eq_left ht, integral_const_mul, hB.integral_eval, mul_zero]
+    · simp only [dite_eq_left ht]
+      rw [integral_const_mul _ _ (hB.integrable_eval _).bochnerIntegralExists,
+        hB.integral_eval, mul_zero]
     · simp [ht]
   · have := hB.isGaussianProcess.isProbabilityMeasure
     obtain rfl | hs := eq_or_ne s 0
-    · simp
+    · by_cases ht : t ≠ 0
+      · have hi := (hB.integrable_eval (1 / t)).const_mul (t : ℝ)
+        simp only [dite_eq_left ht, ne_eq, not_true_eq_false, dite_false, NNReal.coe_zero]
+        exact covariance_zero_left hi
+      · simp [ht]
     have ht := ((pos_of_ne_zero hs).trans_le hst).ne'
     simp only [dite_eq_left hs, dite_eq_left ht]
-    rw [covariance_const_mul_left, covariance_const_mul_right, hB.covariance_eval, min_eq_right]
+    have hc := hB.covarianceExists_eval (1 / s) (1 / t)
+    rw [covariance_const_mul_left _ (hc.symm.const_mul_left _).symm,
+      covariance_const_mul_right _ hc, hB.covariance_eval, min_eq_right]
     · norm_cast
       field_simp
     exact one_div_le_one_div_of_le (pos_of_ne_zero hs) hst

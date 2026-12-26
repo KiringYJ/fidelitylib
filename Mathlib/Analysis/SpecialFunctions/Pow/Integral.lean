@@ -60,10 +60,6 @@ theorem lintegral_rpow_eq_lintegral_meas_le_mul
     ∫⁻ ω, ENNReal.ofReal (f ω ^ p) ∂μ =
       ENNReal.ofReal p * ∫⁻ t in Ioi 0, μ {a : α | t ≤ f a} * ENNReal.ofReal (t ^ (p - 1)) := by
   have one_lt_p : -1 < p - 1 := by linarith
-  have obs : ∀ x : ℝ, ∫ t : ℝ in 0..x, t ^ (p - 1) = x ^ p / p := by
-    intro x
-    rw [integral_rpow (Or.inl one_lt_p)]
-    simp [Real.zero_rpow p_pos.ne.symm]
   set g := fun t : ℝ => t ^ (p - 1)
   have g_nn : ∀ᵐ t ∂volume.restrict (Ioi (0 : ℝ)), 0 ≤ g t := by
     filter_upwards [self_mem_ae_restrict (measurableSet_Ioi : MeasurableSet (Ioi (0 : ℝ)))]
@@ -71,8 +67,18 @@ theorem lintegral_rpow_eq_lintegral_meas_le_mul
     exact Real.rpow_nonneg (mem_Ioi.mp t_pos).le (p - 1)
   have g_intble (t) (ht : 0 < t) : IntervalIntegrable g volume 0 t :=
     intervalIntegral.intervalIntegrable_rpow' one_lt_p
+  have obs : (fun ω ↦ ENNReal.ofReal (integral (volume.restrict (Ioc 0 (f ω))) g
+      (integrable_restrict_Ioc_of_pos g_intble (f ω)).bochnerIntegralExists)) =ᵐ[μ]
+      fun ω ↦ ENNReal.ofReal (f ω ^ p / p) := by
+    filter_upwards [f_nn] with ω hω
+    change 0 ≤ f ω at hω
+    have hi := intervalIntegralExists_rpow (a := 0) (b := f ω) (Or.inl one_lt_p)
+    have he := integral_rpow (a := 0) (b := f ω) (Or.inl one_lt_p)
+    rw [intervalIntegral.integral_of_le hω hi] at he
+    simpa only [g, sub_add_cancel, Real.zero_rpow p_pos.ne', sub_zero] using
+      congrArg ENNReal.ofReal he
   have key := lintegral_comp_eq_lintegral_meas_le_mul μ f_nn f_mble g_intble g_nn
-  rw [← key, ← lintegral_const_mul'' (ENNReal.ofReal p)] <;> simp_rw [obs]
+  rw [← key, lintegral_congr_ae obs, ← lintegral_const_mul'' (ENNReal.ofReal p)]
   · congr with ω
     rw [← ENNReal.ofReal_mul p_pos.le, mul_div_cancel₀]
   · have aux := (measurable_const (a := p)).aemeasurable (μ := μ)

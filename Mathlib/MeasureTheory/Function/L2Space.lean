@@ -9,6 +9,8 @@ public import Mathlib.Analysis.InnerProductSpace.GramMatrix
 public import Mathlib.MeasureTheory.Function.LpSpace.ContinuousFunctions
 public import Mathlib.MeasureTheory.Function.StronglyMeasurable.Inner
 public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
+public import Mathlib.MeasureTheory.Integral.Bochner.Set
+import Mathlib.Analysis.InnerProductSpace.Completion
 
 /-! # `L^2` space
 
@@ -83,17 +85,46 @@ theorem Integrable.inner_const (hf : Integrable f μ) (c : E) :
     Integrable (fun x => ⟪f x, c⟫) μ := by
   rw [← memLp_one_iff_integrable] at hf ⊢; exact hf.inner_const c
 
-variable [CompleteSpace E] [NormedSpace ℝ E]
+variable [NormedSpace ℝ E]
 
-theorem _root_.integral_inner {f : α → E} (hf : Integrable f μ) (c : E) :
-    ∫ x, ⟪c, f x⟫ ∂μ = ⟪c, ∫ x, f x ∂μ⟫ :=
-  ((innerSL 𝕜 c).restrictScalars ℝ).integral_comp_comm hf
+theorem HasBochnerIntegral.const_inner {v : E} (hf : HasBochnerIntegral f v μ) (c : E) :
+    HasBochnerIntegral (fun x ↦ ⟪c, f x⟫) ⟪c, v⟫ μ :=
+  hf.continuousLinearMap ((innerSL 𝕜 c).restrictScalars ℝ)
+
+theorem _root_.integral_inner {f : α → E} (hf : BochnerIntegralExists f μ) (c : E) :
+    integral μ (fun x ↦ ⟪c, f x⟫) (hf.integrable.const_inner c).bochnerIntegralExists =
+      ⟪c, integral μ f hf⟫ :=
+  ((hasBochnerIntegral_integral hf).const_inner c).integral_eq
 
 variable (𝕜)
 
-theorem _root_.integral_eq_zero_of_forall_integral_inner_eq_zero (f : α → E) (hf : Integrable f μ)
-    (hf_int : ∀ c : E, ∫ x, ⟪c, f x⟫ ∂μ = 0) : ∫ x, f x ∂μ = 0 := by
-  specialize hf_int (∫ x, f x ∂μ); rwa [integral_inner hf, inner_self_eq_zero] at hf_int
+open UniformSpace in
+/-- Vanishing of all scalar inner integrals forces the completed integral to be zero,
+so it has a value even in an incomplete target. -/
+theorem hasBochnerIntegral_zero_of_forall_integral_inner_eq_zero (hf : Integrable f μ)
+    (h : ∀ c : E, HasBochnerIntegral (fun x ↦ ⟪c, f x⟫) 0 μ) : HasBochnerIntegral f 0 μ := by
+  let j : E →L[ℝ] Completion E := Completion.toComplL
+  let w := L1.completedIntegral (hf.toL1 f)
+  have hw : HasBochnerIntegral (j ∘ f) w μ := by
+    unfold w
+    rw [L1.completedIntegral_apply]
+    exact (j.integrable_comp hf).hasBochnerIntegral
+  have he (y : Completion E) : ⟪y, w⟫ = 0 := by
+    refine Completion.induction_on y ?_ ?_
+    · exact isClosed_eq (continuous_id.inner continuous_const) continuous_const
+    · intro c
+      refine (hw.const_inner (c : Completion E)).unique ?_
+      exact (h c).congr (ae_of_all _ fun x ↦ (Completion.inner_coe c (f x)).symm)
+  refine ⟨hf, ?_⟩
+  rw [Completion.coe_zero]
+  exact inner_self_eq_zero.mp (he w)
+
+theorem _root_.integral_eq_zero_of_forall_integral_inner_eq_zero (f : α → E)
+    (hf : Integrable f μ) (h : ∀ c : E, HasBochnerIntegral (fun x ↦ ⟪c, f x⟫) 0 μ) :
+    integral μ f
+      (hasBochnerIntegral_zero_of_forall_integral_inner_eq_zero 𝕜 hf h).bochnerIntegralExists =
+        0 :=
+  (hasBochnerIntegral_zero_of_forall_integral_inner_eq_zero 𝕜 hf h).integral_eq
 
 end InnerProductSpace
 
@@ -131,20 +162,42 @@ section InnerProductSpace
 
 open scoped ComplexConjugate
 
-instance : Inner 𝕜 (α →₂[μ] E) :=
-  ⟨fun f g => ∫ a, ⟪f a, g a⟫ ∂μ⟩
+theorem mem_L1_inner (f g : α →₂[μ] E) :
+    AEEqFun.mk (fun x => ⟪f x, g x⟫)
+        ((Lp.aestronglyMeasurable f).inner (Lp.aestronglyMeasurable g)) ∈
+      Lp 𝕜 1 μ := by
+  simp_rw [mem_Lp_iff_eLpNorm_lt_top, eLpNorm_aeeqFun]; exact eLpNorm_inner_lt_top f g
 
-theorem inner_def (f g : α →₂[μ] E) : ⟪f, g⟫ = ∫ a : α, ⟪f a, g a⟫ ∂μ :=
+theorem integrable_inner (f g : α →₂[μ] E) : Integrable (fun x : α => ⟪f x, g x⟫) μ :=
+  (integrable_congr
+        (AEEqFun.coeFn_mk (fun x => ⟪f x, g x⟫)
+          ((Lp.aestronglyMeasurable f).inner (Lp.aestronglyMeasurable g)))).mp
+    (AEEqFun.integrable_iff_mem_L1.mpr (mem_L1_inner f g))
+
+instance : Inner 𝕜 (α →₂[μ] E) :=
+  ⟨fun f g ↦ integral μ (fun a ↦ ⟪f a, g a⟫)
+    (integrable_inner f g).bochnerIntegralExists⟩
+
+theorem inner_def (f g : α →₂[μ] E) : ⟪f, g⟫ =
+    integral μ (fun a ↦ ⟪f a, g a⟫) (integrable_inner f g).bochnerIntegralExists :=
   rfl
 
+theorem hasBochnerIntegral_inner (f g : α →₂[μ] E) :
+    HasBochnerIntegral (fun a ↦ ⟪f a, g a⟫) ⟪f, g⟫ μ :=
+  hasBochnerIntegral_integral (integrable_inner f g).bochnerIntegralExists
+
 theorem integral_inner_eq_sq_eLpNorm (f : α →₂[μ] E) :
-    ∫ a, ⟪f a, f a⟫ ∂μ = ENNReal.toReal (∫⁻ a, (‖f a‖₊ : ℝ≥0∞) ^ (2 : ℝ) ∂μ) := by
-  simp_rw [inner_self_eq_norm_sq_to_K]
-  norm_cast
-  rw [integral_eq_lintegral_of_nonneg_ae]
-  rotate_left
-  · exact Filter.Eventually.of_forall fun x => sq_nonneg _
-  · exact ((Lp.aestronglyMeasurable f).norm.aemeasurable.pow_const _).aestronglyMeasurable
+    integral μ (fun x ↦ ⟪f x, f x⟫) (integrable_inner f f).bochnerIntegralExists =
+      ENNReal.toReal (∫⁻ a, (‖f a‖₊ : ℝ≥0∞) ^ (2 : ℝ) ∂μ) := by
+  have hi := (memLp_two_iff_integrable_sq_norm (Lp.aestronglyMeasurable f)).mp (Lp.memLp f)
+  have he : (fun a ↦ ⟪f a, f a⟫) = fun a ↦ ((‖f a‖ ^ 2 : ℝ) : 𝕜) := by
+    funext a
+    simp [inner_self_eq_norm_sq_to_K]
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  rw [he]
+  apply (integral_eq_iff_hasBochnerIntegral hi.ofReal.bochnerIntegralExists).mp
+  rw [integral_ofReal hi, integral_eq_lintegral_of_nonneg_ae
+    (Filter.Eventually.of_forall fun x ↦ sq_nonneg _) hi]
   congr
   ext1 x
   have h_two : (2 : ℝ) = ((2 : ℕ) : ℝ) := by simp
@@ -164,33 +217,25 @@ private theorem norm_sq_eq_re_inner (f : α →₂[μ] E) : ‖f‖ ^ 2 = RCLike
     rw [eLpNorm_eq_eLpNorm' two_ne_zero ENNReal.ofNat_ne_top] at htop
     simpa only [h_two] using htop
 
-theorem mem_L1_inner (f g : α →₂[μ] E) :
-    AEEqFun.mk (fun x => ⟪f x, g x⟫)
-        ((Lp.aestronglyMeasurable f).inner (Lp.aestronglyMeasurable g)) ∈
-      Lp 𝕜 1 μ := by
-  simp_rw [mem_Lp_iff_eLpNorm_lt_top, eLpNorm_aeeqFun]; exact eLpNorm_inner_lt_top f g
-
-theorem integrable_inner (f g : α →₂[μ] E) : Integrable (fun x : α => ⟪f x, g x⟫) μ :=
-  (integrable_congr
-        (AEEqFun.coeFn_mk (fun x => ⟪f x, g x⟫)
-          ((Lp.aestronglyMeasurable f).inner (Lp.aestronglyMeasurable g)))).mp
-    (AEEqFun.integrable_iff_mem_L1.mpr (mem_L1_inner f g))
-
 private theorem add_left' (f f' g : α →₂[μ] E) : ⟪f + f', g⟫ = ⟪f, g⟫ + ⟪f', g⟫ := by
-  simp_rw [inner_def, ← integral_add (integrable_inner (𝕜 := 𝕜) f g) (integrable_inner f' g),
-    ← inner_add_left]
-  refine integral_congr_ae ((coeFn_add f f').mono fun x hx => ?_)
-  simp only [hx, Pi.add_apply]
+  refine (hasBochnerIntegral_inner (𝕜 := 𝕜) _ _).unique
+    (((hasBochnerIntegral_inner f g).add (hasBochnerIntegral_inner f' g)).congr ?_)
+  filter_upwards [coeFn_add f f'] with x hx
+  rw [hx, Pi.add_apply, Pi.add_apply, inner_add_left]
 
 private theorem smul_left' (f g : α →₂[μ] E) (r : 𝕜) : ⟪r • f, g⟫ = conj r * ⟪f, g⟫ := by
-  rw [inner_def, inner_def, ← smul_eq_mul, ← integral_smul]
-  refine integral_congr_ae ((coeFn_smul r f).mono fun x hx => ?_)
-  simp only
-  rw [smul_eq_mul, ← inner_smul_left, hx, Pi.smul_apply]
+  refine (hasBochnerIntegral_inner (𝕜 := 𝕜) _ _).unique
+    (((hasBochnerIntegral_inner f g).smul_of_comm (conj r)).congr ?_)
+  filter_upwards [coeFn_smul r f] with x hx
+  rw [hx, Pi.smul_apply, inner_smul_left, smul_eq_mul]
 
 instance innerProductSpace : InnerProductSpace 𝕜 (α →₂[μ] E) where
   norm_sq_eq_re_inner := private norm_sq_eq_re_inner
-  conj_inner_symm _ _ := by simp_rw [inner_def, ← integral_conj, inner_conj_symm]
+  conj_inner_symm f g := by
+    have h := (hasBochnerIntegral_inner (𝕜 := 𝕜) g f).continuousLinearMap
+      (@RCLike.conjLIE 𝕜 _).toLinearIsometry.toContinuousLinearMap
+    exact h.unique ((hasBochnerIntegral_inner f g).congr
+      (ae_of_all _ fun _ ↦ (inner_conj_symm _ _).symm))
   add_left := private add_left'
   smul_left := private smul_left'
 
@@ -200,42 +245,55 @@ section IndicatorConstLp
 
 variable (𝕜) {s t : Set α}
 
+theorem hasBochnerIntegral_indicatorConstLp_inner (f : Lp E 2 μ) (hs : MeasurableSet s)
+    (c : E) (hμs : μ s ≠ ∞) :
+    HasBochnerIntegral (fun x ↦ ⟪c, f x⟫) ⟪indicatorConstLp 2 hs hμs c, f⟫ (μ.restrict s) := by
+  apply (hasBochnerIntegral_indicator_iff hs).mp
+  apply (hasBochnerIntegral_inner (𝕜 := 𝕜) _ _).congr
+  filter_upwards [@indicatorConstLp_coeFn _ _ _ 2 μ _ s hs hμs c] with x hx
+  by_cases hxs : x ∈ s <;> simp [hx, hxs]
+
 /-- The inner product in `L2` of the indicator of a set `indicatorConstLp 2 hs hμs c` and `f` is
 equal to the integral of the inner product over `s`: `∫ x in s, ⟪c, f x⟫ ∂μ`. -/
 theorem inner_indicatorConstLp_eq_setIntegral_inner (f : Lp E 2 μ) (hs : MeasurableSet s) (c : E)
-    (hμs : μ s ≠ ∞) : (⟪indicatorConstLp 2 hs hμs c, f⟫ : 𝕜) = ∫ x in s, ⟪c, f x⟫ ∂μ := by
-  rw [inner_def, ← integral_indicator hs]
-  refine integral_congr_ae ((@indicatorConstLp_coeFn _ _ _ 2 μ _ s hs hμs c).mono fun x hx ↦ ?_)
-  have : ⟪indicatorConstLp 2 hs hμs c x, f x⟫ = s.indicator (fun x ↦ ⟪c, f x⟫) x := by
-    by_cases hxs : x ∈ s <;> simp [hx, hxs]
-  simpa
+    (hμs : μ s ≠ ∞) : (⟪indicatorConstLp 2 hs hμs c, f⟫ : 𝕜) =
+      integral (μ.restrict s) (fun x ↦ ⟪c, f x⟫)
+        (hasBochnerIntegral_indicatorConstLp_inner 𝕜 f hs c hμs).bochnerIntegralExists :=
+  (hasBochnerIntegral_indicatorConstLp_inner 𝕜 f hs c hμs).integral_eq.symm
 
 /-- The inner product in `L2` of the indicator of a set `indicatorConstLp 2 hs hμs c` and `f` is
 equal to the inner product of the constant `c` and the integral of `f` over `s`. -/
-theorem inner_indicatorConstLp_eq_inner_setIntegral [CompleteSpace E] [NormedSpace ℝ E]
-    (hs : MeasurableSet s) (hμs : μ s ≠ ∞) (c : E) (f : Lp E 2 μ) :
-    (⟪indicatorConstLp 2 hs hμs c, f⟫ : 𝕜) = ⟪c, ∫ x in s, f x ∂μ⟫ := by
-  rw [← integral_inner (integrableOn_Lp_of_measure_ne_top f fact_one_le_two_ennreal.elim hμs),
-    L2.inner_indicatorConstLp_eq_setIntegral_inner]
+theorem inner_indicatorConstLp_eq_inner_setIntegral [NormedSpace ℝ E]
+    (hs : MeasurableSet s) (hμs : μ s ≠ ∞) (c : E) (f : Lp E 2 μ)
+    (hf : BochnerIntegralExists f (μ.restrict s)) :
+    (⟪indicatorConstLp 2 hs hμs c, f⟫ : 𝕜) = ⟪c, integral _ f hf⟫ :=
+  (hasBochnerIntegral_indicatorConstLp_inner 𝕜 f hs c hμs).unique
+    ((hasBochnerIntegral_integral hf).const_inner c)
 
 variable {𝕜}
 
 /-- The inner product in `L2` of the indicator of a set `indicatorConstLp 2 hs hμs (1 : 𝕜)` and
 a real or complex function `f` is equal to the integral of `f` over `s`. -/
 theorem inner_indicatorConstLp_one (hs : MeasurableSet s) (hμs : μ s ≠ ∞) (f : Lp 𝕜 2 μ) :
-    ⟪indicatorConstLp 2 hs hμs (1 : 𝕜), f⟫ = ∫ x in s, f x ∂μ := by
-  rw [L2.inner_indicatorConstLp_eq_inner_setIntegral 𝕜 hs hμs (1 : 𝕜) f]; simp
+    ⟪indicatorConstLp 2 hs hμs (1 : 𝕜), f⟫ =
+      integral (μ.restrict s) f
+        (integrableOn_Lp_of_measure_ne_top f
+          fact_one_le_two_ennreal.elim hμs).bochnerIntegralExists := by
+  rw [inner_indicatorConstLp_eq_inner_setIntegral 𝕜 hs hμs (1 : 𝕜) f
+    (integrableOn_Lp_of_measure_ne_top f fact_one_le_two_ennreal.elim hμs).bochnerIntegralExists]
+  simp
 
 /-- The inner product in `L2` of two `indicatorConstLp`s, i.e. functions which are constant `a : E`
 and `b : E` on measurable `s t : Set α` with finite measure, respectively, is `⟪a, b⟫` times the
 measure of `s ∩ t`. -/
-lemma inner_indicatorConstLp_indicatorConstLp [CompleteSpace E]
+lemma inner_indicatorConstLp_indicatorConstLp
     (hs : MeasurableSet s) (ht : MeasurableSet t) (hμs : μ s ≠ ∞ := by finiteness)
     (hμt : μ t ≠ ∞ := by finiteness) (a b : E) :
     ⟪indicatorConstLp 2 hs hμs a, indicatorConstLp 2 ht hμt b⟫ = μ.real (s ∩ t) • ⟪a, b⟫ := by
   let : InnerProductSpace ℝ E := InnerProductSpace.rclikeToReal 𝕜 E
-  rw [inner_indicatorConstLp_eq_inner_setIntegral, setIntegral_indicatorConstLp hs,
-    inner_smul_right_eq_smul, Set.inter_comm]
+  have h := HasBochnerIntegral.restrict_indicatorConstLp (p := 2) s ht hμt b
+  rw [inner_indicatorConstLp_eq_inner_setIntegral 𝕜 hs hμs a _ h.bochnerIntegralExists,
+    h.integral_eq, inner_smul_right_eq_smul, Set.inter_comm]
 
 /-- The inner product in `L2` of indicators of two sets with finite measure
 is the measure of the intersection. -/
@@ -271,31 +329,40 @@ open scoped BoundedContinuousFunction ComplexConjugate
 
 local notation "⟪" x ", " y "⟫" => inner 𝕜 x y
 
+theorem BoundedContinuousFunction.hasBochnerIntegral_inner_toLp (f g : α →ᵇ 𝕜) :
+    HasBochnerIntegral (fun x ↦ g x * conj (f x))
+      ⟪BoundedContinuousFunction.toLp 2 μ 𝕜 f, BoundedContinuousFunction.toLp 2 μ 𝕜 g⟫ μ := by
+  apply (L2.hasBochnerIntegral_inner (𝕜 := 𝕜) _ _).congr
+  filter_upwards [f.coeFn_toLp 2 μ 𝕜, g.coeFn_toLp 2 μ 𝕜] with x hx hy
+  rw [hx, hy]
+  simp
+
 /-- For bounded continuous functions `f`, `g` on a finite-measure topological space `α`, the L^2
 inner product is the integral of their pointwise inner product. -/
 theorem BoundedContinuousFunction.inner_toLp (f g : α →ᵇ 𝕜) :
     ⟪BoundedContinuousFunction.toLp 2 μ 𝕜 f, BoundedContinuousFunction.toLp 2 μ 𝕜 g⟫ =
-      ∫ x, g x * conj (f x) ∂μ := by
-  apply integral_congr_ae
-  have hf_ae := f.coeFn_toLp 2 μ 𝕜
-  have hg_ae := g.coeFn_toLp 2 μ 𝕜
-  filter_upwards [hf_ae, hg_ae] with _ hf hg
-  rw [hf, hg]
-  simp
+      integral μ (fun x ↦ g x * conj (f x))
+        (BoundedContinuousFunction.hasBochnerIntegral_inner_toLp μ f g).bochnerIntegralExists :=
+  (BoundedContinuousFunction.hasBochnerIntegral_inner_toLp μ f g).integral_eq.symm
 
 variable [CompactSpace α]
+
+theorem ContinuousMap.hasBochnerIntegral_inner_toLp (f g : C(α, 𝕜)) :
+    HasBochnerIntegral (fun x ↦ g x * conj (f x))
+      ⟪ContinuousMap.toLp 2 μ 𝕜 f, ContinuousMap.toLp 2 μ 𝕜 g⟫ μ := by
+  apply (L2.hasBochnerIntegral_inner (𝕜 := 𝕜) _ _).congr
+  filter_upwards [f.coeFn_toLp (p := 2) (𝕜 := 𝕜) μ,
+    g.coeFn_toLp (p := 2) (𝕜 := 𝕜) μ] with x hx hy
+  rw [hx, hy]
+  simp
 
 /-- For continuous functions `f`, `g` on a compact, finite-measure topological space `α`, the L^2
 inner product is the integral of their pointwise inner product. -/
 theorem ContinuousMap.inner_toLp (f g : C(α, 𝕜)) :
     ⟪ContinuousMap.toLp 2 μ 𝕜 f, ContinuousMap.toLp 2 μ 𝕜 g⟫ =
-      ∫ x, g x * conj (f x) ∂μ := by
-  apply integral_congr_ae
-  have hf_ae := f.coeFn_toLp (p := 2) (𝕜 := 𝕜) μ
-  have hg_ae := g.coeFn_toLp (p := 2) (𝕜 := 𝕜) μ
-  filter_upwards [hf_ae, hg_ae] with _ hf hg
-  rw [hf, hg]
-  simp
+      integral μ (fun x ↦ g x * conj (f x))
+        (ContinuousMap.hasBochnerIntegral_inner_toLp μ f g).bochnerIntegralExists :=
+  (ContinuousMap.hasBochnerIntegral_inner_toLp μ f g).integral_eq.symm
 
 end InnerContinuous
 

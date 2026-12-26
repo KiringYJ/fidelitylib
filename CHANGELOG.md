@@ -16,6 +16,12 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Bochner integration.** `∫ x, f x ∂μ` requires `BochnerIntegralExists f μ`.
+  In a complete space, `Integrable f μ` suffices. In an incomplete space,
+  `HasBochnerIntegral f v μ` says the integral in the completion is the image of `v`.
+  Restricted integrals check the restricted measure separately. Interval, circle
+  and curve integrals, averages, moments and Mellin transforms now expose their
+  domains. See [#91](https://github.com/KiringYJ/fidelitylib/issues/91).
 - **Infinite sums and products.** `tsum` and `tprod` require a unique limit on the
   specified summation filter. `Summable` and `Multipliable` still assert existence.
   In a Hausdorff target, a convergence witness on a nontrivial filter suffices for

@@ -19,10 +19,10 @@ averages over suitable weighted functions.
 
 public section
 
-open Complex Metric Real Set
+open Complex MeasureTheory Metric Real Set
 
 variable
-  {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E] [CompleteSpace E]
+  {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
   {f : ℂ → E} {R : ℝ} {c w : ℂ} {s : Set ℂ}
 
 /-!
@@ -41,14 +41,18 @@ countably many points of its interior, then for every point `w` in the disk, the
 theorem circleAverage_sub_sub_inv_smul_of_differentiable_on_off_countable (hs : s.Countable)
     (h₁f : ContinuousOn f (closedBall c |R|)) (h₂f : ∀ z ∈ ball c |R| \ s, DifferentiableAt ℂ f z)
     (hw : w ∈ ball c |R|) :
-    circleAverageOn (fun z : sphere c |R| ↦ Checked.div (z.val - c) (z.val - w)
+    HasCircleAverageOn (fun z : sphere c |R| ↦ Checked.div (z.val - c) (z.val - w)
       (isUnit_sub_of_mem_sphere_of_mem_ball hw ⟨z.val, by simpa only [abs_abs] using z.2⟩) •
-        f z.val) = f w := by
-  have hR : R ≠ 0 := abs_pos.mp (dist_nonneg.trans_lt hw)
-  rw [circleAverageOn_eq_circleIntegralOn hR]
-  simpa only [div_eq_mul_inv₀, mul_smul, inv_smul_smul₀] using
-    two_pi_I_inv_smul_circleIntegral_sub_inv_smul_of_differentiable_on_off_countable
-      hs hw h₁f h₂f
+        f z.val) (f w) := by
+  have h := circleIntegral_sub_inv_smul_of_differentiable_on_off_countable hs hw h₁f h₂f
+  rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c |R|)] at h
+  have hi := h.smul (-I)
+  rw [smul_smul, mul_comm (-I), mul_assoc, mul_neg, I_mul_I, neg_neg, mul_one,
+    ← ofReal_ofNat, ← ofReal_mul, coe_smul] at hi
+  refine hi.congr_ae (.of_forall fun θ ↦ ?_)
+  dsimp only [cauchyIntegralKernel]
+  rw [deriv_circleMap, ← circleMap_sub_center c |R| θ, div_eq_mul_inv₀,
+    smul_smul (-I), mul_comm (-I), mul_assoc, mul_neg, I_mul_I, neg_neg, mul_one, mul_smul]
 
 /--
 The **Generalized Mean Value Property** of complex differentiable functions: If `f : ℂ → E` is
@@ -58,9 +62,9 @@ equals `f w`.
 -/
 theorem DiffContOnCl.circleAverage_smul_div (hf : DiffContOnCl ℂ f (ball c |R|))
     (hw : w ∈ ball c |R|) :
-    circleAverageOn (fun z : sphere c |R| ↦ Checked.div (z.val - c) (z.val - w)
+    HasCircleAverageOn (fun z : sphere c |R| ↦ Checked.div (z.val - c) (z.val - w)
       (isUnit_sub_of_mem_sphere_of_mem_ball hw ⟨z.val, by simpa only [abs_abs] using z.2⟩) •
-        f z.val) = f w := by
+        f z.val) (f w) := by
   have hR : 0 < |R| := dist_nonneg.trans_lt hw
   apply circleAverage_sub_sub_inv_smul_of_differentiable_on_off_countable countable_empty _ _ hw
   · simpa [← closure_ball _ hR.ne'] using hf.2
@@ -83,12 +87,17 @@ points of its interior, then the circle average `circleAverage f c R` equals `f 
 -/
 theorem circleAverage_of_differentiable_on_off_countable (hs : s.Countable)
     (h₁f : ContinuousOn f (closedBall c |R|)) (h₂f : ∀ z ∈ ball c |R| \ s, DifferentiableAt ℂ f z) :
-    circleAverage f c R = f c := by
+    HasCircleAverage f (f c) c R := by
   by_cases hR : R = 0
-  · simp [hR]
-  · simpa only [div_self, one_smul, circleAverageOn_restrict] using
+  · subst R
+    exact .zero_radius
+  have h : HasCircleAverage f (f c) c |R| := by
+    simpa only [div_self, one_smul] using!
       circleAverage_sub_sub_inv_smul_of_differentiable_on_off_countable hs h₁f h₂f
         (mem_ball_self (abs_pos.mpr hR))
+  rcases le_total 0 R with h₀ | h₀
+  · rwa [abs_of_nonneg h₀] at h
+  · simpa only [abs_of_nonpos h₀, neg_neg] using h.neg_radius
 
 /--
 The **Mean Value Property** of complex differentiable functions: If `f : ℂ → E` is complex
@@ -96,8 +105,6 @@ differentiable at all points of a closed disc of radius `R` and center `c`, then
 `circleAverage f c R` equals `f c`.
 -/
 theorem DiffContOnCl.circleAverage (hf : DiffContOnCl ℂ f (ball c |R|)) :
-    circleAverage f c R = f c := by
-  by_cases hR : R = 0
-  · simp [hR]
-  · simpa only [div_self, one_smul, circleAverageOn_restrict] using
-      hf.circleAverage_smul_div (mem_ball_self (abs_pos.mpr hR))
+    HasCircleAverage f (f c) c R :=
+  circleAverage_of_differentiable_on_off_countable countable_empty hf.continuousOn_ball
+    (fun _ hz ↦ hf.differentiableAt isOpen_ball hz.1)

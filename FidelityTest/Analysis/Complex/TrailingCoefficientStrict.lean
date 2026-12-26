@@ -131,10 +131,12 @@ example : MonotoneOn (characteristic (fun _ : ℂ ↦ (1 : ℂ)) ⊤) (Set.Ioi 0
 
 /-! Cartan's formula takes finite order of `f - a` at the origin for every `a`. -/
 
-example {f : ℂ → ℂ} {R : ℝ} (h : Meromorphic f)
+example {f : ℂ → ℂ} {R : ℝ} (h : Meromorphic f (_root_.id : ℂ → ℂ))
     (hfin : ∀ a : ℂ, meromorphicOrderAt (f · - a) (0 : ℂ) (h.fun_sub (.const a) 0) ≠ ⊤)
     (hR : R ≠ 0) :
     (characteristic f ⊤ h) R = circleAverage (fun a ↦ logCounting f a h
         (frequently_coe_ne_of_meromorphicOrderAt_sub_ne_top h (hfin a)) R) 0 1
-      + circleAverage (fun a ↦ Real.log ‖meromorphicTrailingCoeffAt (f · - a) 0 (hfin a)‖) 0 1 :=
+        (circleIntegrable_logCounting h hfin).circleAverageExists
+      + circleAverage (fun a ↦ Real.log ‖meromorphicTrailingCoeffAt (f · - a) 0 (hfin a)‖) 0 1
+        (circleIntegrable_log_meromorphicTrailingCoeffAt (h 0) hfin).circleAverageExists :=
   characteristic_top_eq_circleAverage_add_circleAverage h hfin hR

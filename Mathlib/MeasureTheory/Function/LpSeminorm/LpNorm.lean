@@ -41,28 +41,26 @@ lemma lpNorm_of_not_memLp (hf' : ¬ MemLp f p μ) : lpNorm f p μ = 0 := by simp
 
 @[simp] lemma lpNorm_nonneg : 0 ≤ lpNorm f p μ := by simp [lpNorm, apply_ite]
 
-lemma lpNorm_eq_integral_norm_rpow_toReal (hp₀ : p ≠ 0) (hp : p ≠ ∞)
-    (hf : AEStronglyMeasurable f μ) :
-    lpNorm f p μ = (∫ x, ‖f x‖ ^ p.toReal ∂μ) ^ (p⁻¹).toReal := by
-  have hpUnit : IsUnit p.toReal := (ENNReal.toReal_pos hp₀ hp).ne'.isUnit
-  rw [ENNReal.toReal_inv (ha := hpUnit), ← one_div₀]
-  rw [← toReal_eLpNorm hf, eLpNorm_eq_lintegral_rpow_enorm_toReal hp₀ hp, ← ENNReal.toReal_rpow,
-    ← integral_toReal]
-  · simp [← ENNReal.toReal_rpow]
-  · simp_rw [← ofReal_norm]
-    borelize E
-    fun_prop
-  · exact .of_forall fun x ↦ ENNReal.rpow_lt_top_of_nonneg (by positivity) (by simp)
+lemma lpNorm_eq_integral_norm_rpow_toReal (hp₀ : p ≠ 0) (hp : p ≠ ∞) (hf : MemLp f p μ) :
+    lpNorm f p μ = (integral μ (fun x ↦ ‖f x‖ ^ p.toReal)
+      (hf.integrable_norm_rpow hp₀ hp).bochnerIntegralExists) ^ (p⁻¹).toReal := by
+  rw [← toReal_eLpNorm hf.aestronglyMeasurable, hf.eLpNorm_eq_integral_rpow_norm hp₀ hp,
+    ENNReal.toReal_ofReal]
+  exact Real.rpow_nonneg (integral_nonneg (fun x ↦ by exact Real.rpow_nonneg (norm_nonneg _) _)
+    (hf.integrable_norm_rpow hp₀ hp).bochnerIntegralExists) _
 
-lemma lpNorm_nnreal_eq_integral_norm_rpow {p : ℝ≥0} (hp : p ≠ 0) (hf : AEStronglyMeasurable f μ) :
-    lpNorm f p μ = (∫ x, ‖f x‖ ^ (p : ℝ) ∂μ) ^ (p⁻¹ : ℝ) := by
+lemma lpNorm_nnreal_eq_integral_norm_rpow {p : ℝ≥0} (hp : p ≠ 0) (hf : MemLp f p μ) :
+    lpNorm f p μ = (integral μ (fun x ↦ ‖f x‖ ^ (p : ℝ))
+      (hf.integrable_norm_rpow (by positivity) (by simp)).bochnerIntegralExists) ^
+        (p⁻¹ : ℝ) := by
   have hpUnit : IsUnit ((p : ℝ≥0∞).toReal) := (NNReal.coe_ne_zero.mpr hp).isUnit
   rw [lpNorm_eq_integral_norm_rpow_toReal (by positivity) (by simp) hf]
   simp only [ENNReal.toReal_inv (ha := hpUnit), ENNReal.coe_toReal]
 
-lemma lpNorm_one_eq_integral_norm (hf : AEStronglyMeasurable f μ) :
-    lpNorm f 1 μ = ∫ x, ‖f x‖ ∂μ := by
-  simp [lpNorm_eq_integral_norm_rpow_toReal one_ne_zero ENNReal.coe_ne_top hf]
+lemma lpNorm_one_eq_integral_norm (hf : Integrable f μ) :
+    lpNorm f 1 μ = integral μ (fun x ↦ ‖f x‖) hf.norm.bochnerIntegralExists := by
+  rw [← toReal_eLpNorm hf.aestronglyMeasurable, eLpNorm_one_eq_lintegral_enorm,
+    integral_norm_eq_lintegral_enorm hf]
 
 @[simp] lemma lpNorm_exponent_zero (f : α → E) : lpNorm f 0 μ = 0 := by simp [lpNorm]
 @[simp] lemma lpNorm_measure_zero (f : α → E) : lpNorm f p (0 : Measure α) = 0 := by simp [lpNorm]

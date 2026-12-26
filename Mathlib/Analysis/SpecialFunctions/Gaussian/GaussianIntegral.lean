@@ -158,8 +158,15 @@ theorem integrable_mul_cexp_neg_mul_sq {b : ℂ} (hb : 0 < b.re) :
   convert! this
   rw [norm_mul, norm_mul, norm_cexp_neg_mul_sq b, norm_real, norm_of_nonneg (exp_pos _).le]
 
+/-- A complex Gaussian is integrable precisely on the right half-plane. -/
+theorem integrable_cexp_neg_mul_sq_iff {b : ℂ} :
+    (Integrable fun x : ℝ ↦ cexp (-b * (x : ℂ) ^ 2)) ↔ 0 < b.re := by
+  refine ⟨fun h ↦ integrable_exp_neg_mul_sq_iff.mp ?_, integrable_cexp_neg_mul_sq⟩
+  simpa only [norm_cexp_neg_mul_sq] using h.norm
+
 theorem integral_mul_cexp_neg_mul_sq {b : ℂ} (hb : 0 < b.re) :
-    ∫ r : ℝ in Ioi 0, (r : ℂ) * cexp (-b * (r : ℂ) ^ 2) =
+    integral (volume.restrict (Ioi 0)) (fun r : ℝ ↦ (r : ℂ) * cexp (-b * (r : ℂ) ^ 2))
+      (integrable_mul_cexp_neg_mul_sq hb).integrableOn.bochnerIntegralExists =
       Checked.inv (2 * b)
         ((two_ne_zero : (2 : ℂ) ≠ 0).isUnit.mul (ne_zero_of_re_pos hb).isUnit) := by
   have hb' := ne_zero_of_re_pos hb
@@ -182,76 +189,82 @@ theorem integral_mul_cexp_neg_mul_sq {b : ℂ} (hb : 0 < b.re) :
 
 /-- The *square* of the Gaussian integral `∫ x:ℝ, exp (-b * x^2)` is equal to `π / b`. -/
 theorem integral_gaussian_sq_complex {b : ℂ} (hb : 0 < b.re) :
-    (∫ x : ℝ, cexp (-b * (x : ℂ) ^ 2)) ^ 2 =
+    (integral volume (fun x : ℝ ↦ cexp (-b * (x : ℂ) ^ 2))
+      (integrable_cexp_neg_mul_sq hb).bochnerIntegralExists) ^ 2 =
       Checked.div (π : ℂ) b (ne_zero_of_re_pos hb).isUnit := by
   have hu := (ne_zero_of_re_pos hb).isUnit
-  /- We compute `(∫ exp (-b x^2))^2` as an integral over `ℝ^2`, and then make a polar change
-  of coordinates. We are left with `∫ r * exp (-b r^2)`, which has been computed in
-  `integral_mul_cexp_neg_mul_sq` using the fact that this function has an obvious primitive. -/
-  calc
-    (∫ x : ℝ, cexp (-b * (x : ℂ) ^ 2)) ^ 2 =
-        ∫ p : ℝ × ℝ, cexp (-b * (p.1 : ℂ) ^ 2) * cexp (-b * (p.2 : ℂ) ^ 2) := by
-      rw [pow_two, ← integral_prod_mul, Measure.volume_eq_productBySections]
-    _ = ∫ p : ℝ × ℝ, cexp (-b * ((p.1 : ℂ) ^ 2 + (p.2 : ℂ) ^ 2)) := by
-      congr
-      ext1 p
-      rw [← Complex.exp_add, mul_add]
-    _ = ∫ p in polarCoord.target, p.1 •
-        cexp (-b * ((p.1 * Complex.cos p.2) ^ 2 + (p.1 * Complex.sin p.2) ^ 2)) := by
-      rw [← integral_comp_polarCoord_symm]
-      simp only [polarCoord_symm_apply, ofReal_mul, ofReal_cos, ofReal_sin]
-    _ = (∫ r in Ioi (0 : ℝ), r * cexp (-b * (r : ℂ) ^ 2)) * ∫ θ in Ioo (-π) π, 1 := by
-      rw [← setIntegral_prod_mul, Measure.volume_eq_productBySections]
-      congr with p : 1
-      rw [mul_one]
-      congr
-      conv_rhs => rw [← one_mul ((p.1 : ℂ) ^ 2), ← sin_sq_add_cos_sq (p.2 : ℂ)]
-      ring
-    _ = ↑π / b := by
-      simp only [integral_const, MeasurableSet.univ, measureReal_restrict_apply,
-        univ_inter, real_smul, mul_one, integral_mul_cexp_neg_mul_sq hb]
-      rw [volume_real_Ioo_of_le (by linarith [pi_nonneg])]
-      simp
-      ring
+  have h := hasBochnerIntegral_integral (integrable_cexp_neg_mul_sq hb).bochnerIntegralExists
+  have hp := h.prod_smul h
+  rw [← Measure.volume_eq_productBySections] at hp
+  have hr := hasBochnerIntegral_integral
+    ((integrable_mul_cexp_neg_mul_sq hb).integrableOn (s := Ioi (0 : ℝ))).bochnerIntegralExists
+  rw [integral_mul_cexp_neg_mul_sq hb] at hr
+  have ht := hasBochnerIntegral_const_restrict (μ := volume) (s := Ioo (-π) π)
+    (1 : ℂ) (by rw [Real.volume_Ioo]; exact ENNReal.ofReal_ne_top)
+  rw [volume_real_Ioo_of_le (by linarith [pi_nonneg]), real_smul, mul_one] at ht
+  have hrt := hr.prod_smul ht
+  rw [Measure.productBySections_restrict, ← Measure.volume_eq_productBySections] at hrt
+  have he : (2 * b)⁻¹ * (↑(π - -π) : ℂ) = ↑π / b := by
+    push_cast
+    field
+  simp only [smul_eq_mul, mul_one, he] at hrt
+  rw [pow_two]
+  refine hp.comp_polarCoord_symm.unique (hrt.congr ?_)
+  refine ae_of_all _ fun p ↦ ?_
+  simp only [polarCoord_symm_apply, ofReal_mul, ofReal_cos, ofReal_sin, real_smul, smul_eq_mul,
+    ← Complex.exp_add]
+  congr 2
+  conv_lhs => rw [← one_mul ((p.1 : ℂ) ^ 2), ← sin_sq_add_cos_sq (p.2 : ℂ)]
+  ring
 
-theorem integral_gaussian (b : ℝ) {hb₀ : IsUnit b} :
-    ∫ x : ℝ, exp (-b * x ^ 2) = √(π / b) := by
-  -- For negative `b`, both sides vanish.
-  rcases le_or_gt b 0 with (hb | hb)
-  · rw [integral_undef, sqrt_eq_zero_of_nonpos]
-    · exact div_nonpos_of_nonneg_of_nonpos pi_pos.le hb
-    · simpa only [not_lt, integrable_exp_neg_mul_sq_iff] using hb
-  -- Assume now `b > 0`. Then both sides are non-negative and their squares agree.
-  refine (sq_eq_sq₀ (by positivity) (by positivity)).1 ?_
-  rw [← ofReal_inj, ofReal_pow, ← coe_algebraMap, RCLike.algebraMap_eq_ofReal, ← integral_ofReal,
-    sq_sqrt (div_pos pi_pos hb).le, ← RCLike.algebraMap_eq_ofReal, coe_algebraMap, ofReal_div]
-  convert! integral_gaussian_sq_complex (by rwa [ofReal_re] : 0 < (b : ℂ).re) with _ x
+theorem integral_gaussian (b : ℝ) (hb : 0 < b) :
+    integral volume (fun x : ℝ ↦ exp (-b * x ^ 2))
+      (integrable_exp_neg_mul_sq hb).bochnerIntegralExists = √(π / b) := by
+  have hb₀ : IsUnit b := hb.ne'.isUnit
+  have hp := integral_nonneg (μ := volume)
+    (show ∀ x : ℝ, 0 ≤ exp (-b * x ^ 2) from fun _ ↦ (exp_pos _).le)
+    (integrable_exp_neg_mul_sq hb).bochnerIntegralExists
+  refine (sq_eq_sq₀ hp (by positivity)).1 ?_
+  rw [← ofReal_inj, ofReal_pow, ← integral_complex_ofReal (integrable_exp_neg_mul_sq hb),
+    sq_sqrt (div_pos pi_pos hb).le, ofReal_div]
+  convert! integral_gaussian_sq_complex (b := b) hb with _ x
   rw [ofReal_exp, ofReal_mul, ofReal_pow, ofReal_neg]
 
-theorem continuousAt_gaussian_integral (b : ℂ) (hb : 0 < re b) :
-    ContinuousAt (fun c : ℂ => ∫ x : ℝ, cexp (-c * (x : ℂ) ^ 2)) b := by
-  let f : ℂ → ℝ → ℂ := fun (c : ℂ) (x : ℝ) => cexp (-c * (x : ℂ) ^ 2)
-  obtain ⟨d, hd, hd'⟩ := exists_between hb
-  have f_le_bd : ∀ᶠ c : ℂ in 𝓝 b, ∀ᵐ x : ℝ, ‖f c x‖ ≤ exp (-d * x ^ 2) := by
-    refine eventually_of_mem ((continuous_re.isOpen_preimage _ isOpen_Ioi).mem_nhds hd') ?_
-    intro c hc; filter_upwards with x
+/-- The complex Gaussian integral depends continuously on its parameter in the right half-plane. -/
+theorem continuousAt_gaussian_integral (b : {z : ℂ // 0 < z.re}) :
+    ContinuousAt (fun c : {z : ℂ // 0 < z.re} ↦
+      integral volume (fun x : ℝ ↦ cexp (-(c : ℂ) * (x : ℂ) ^ 2))
+        (integrable_cexp_neg_mul_sq c.2).bochnerIntegralExists) b := by
+  let D := {c : ℂ | 0 < c.re}
+  let f (c : D) (x : ℝ) := cexp (-(c : ℂ) * (x : ℂ) ^ 2)
+  obtain ⟨d, hd, hd'⟩ := exists_between b.2
+  have hbd : ∀ᶠ c : D in 𝓝 b, ∀ᵐ x : ℝ, ‖f c x‖ ≤ exp (-d * x ^ 2) := by
+    refine eventually_of_mem
+      (((continuous_re.comp continuous_subtype_val).isOpen_preimage _ isOpen_Ioi).mem_nhds hd') ?_
+    intro c hc
+    filter_upwards with x
+    unfold f
     rw [norm_cexp_neg_mul_sq]
     gcongr
     exact le_of_lt hc
-  exact continuousAt_of_dominated (Eventually.of_forall (by fun_prop)) f_le_bd
-    (integrable_exp_neg_mul_sq hd) (ae_of_all _ (by fun_prop))
+  exact continuousAt_of_dominated (F := f)
+    (hasBochnerIntegral_integral (integrable_cexp_neg_mul_sq b.2).bochnerIntegralExists)
+    (Eventually.of_forall fun c ↦
+      hasBochnerIntegral_integral (integrable_cexp_neg_mul_sq c.2).bochnerIntegralExists)
+    hbd (integrable_exp_neg_mul_sq hd) (ae_of_all _ (by unfold f; fun_prop))
 
 theorem integral_gaussian_complex {b : ℂ} (hb : 0 < re b) :
-    ∫ x : ℝ, cexp (-b * (x : ℂ) ^ 2) =
+    integral volume (fun x : ℝ ↦ cexp (-b * (x : ℂ) ^ 2))
+      (integrable_cexp_neg_mul_sq hb).bochnerIntegralExists =
       (Checked.div (π : ℂ) b (ne_zero_of_re_pos hb).isUnit) ^ (1 / 2 : ℂ) := by
   let D := {c : ℂ | 0 < c.re}
   let _ : PreconnectedSpace D :=
     isPreconnected_iff_preconnectedSpace.mp (convex_halfSpace_re_gt 0).isPreconnected
-  let f (c : D) : ℂ := ∫ x : ℝ, cexp (-(c : ℂ) * (x : ℂ) ^ 2)
+  let f (c : D) : ℂ := integral volume (fun x : ℝ ↦ cexp (-(c : ℂ) * (x : ℂ) ^ 2))
+    (integrable_cexp_neg_mul_sq c.2).bochnerIntegralExists
   let q (c : D) : ℂ := Checked.div (π : ℂ) (c : ℂ) (ne_zero_of_re_pos c.2).isUnit
   let g (c : D) : ℂ := q c ^ (1 / 2 : ℂ)
-  have hf : Continuous f := continuous_iff_continuousAt.2 fun c ↦
-    (continuousAt_gaussian_integral c c.2).comp continuous_subtype_val.continuousAt
+  have hf : Continuous f := continuous_iff_continuousAt.2 continuousAt_gaussian_integral
   have hq : Continuous q := continuous_const.mul
     (continuous_subtype_val.fun_inv₀ (h0 := fun c : D ↦ (ne_zero_of_re_pos c.2).isUnit))
   have hg : Continuous g := by
@@ -274,63 +287,57 @@ theorem integral_gaussian_complex {b : ℂ} (hb : 0 < re b) :
     · dsimp only [g]
       rw [Ne, cpow_eq_zero_iff, not_and_or]
       exact Or.inl (hq_ne c)
-    · change (∫ x : ℝ, cexp (-(1 : ℂ) * (x : ℂ) ^ 2)) = ((π : ℂ) / 1) ^ (1 / 2 : ℂ)
+    · change integral volume (fun x : ℝ ↦ cexp (-(1 : ℂ) * (x : ℂ) ^ 2))
+        (integrable_cexp_neg_mul_sq (b := 1) (by simp)).bochnerIntegralExists =
+          ((π : ℂ) / 1) ^ (1 / 2 : ℂ)
       have hcast (x : ℝ) : cexp (-(1 : ℂ) * (x : ℂ) ^ 2) = exp (-(1 : ℝ) * x ^ 2) := by
         simp only [ofReal_exp, neg_mul, one_mul, ofReal_neg, ofReal_pow]
       have hhalf : (↑(1 / (2 : ℝ)) : ℂ) = (1 / 2 : ℂ) := by
         simpa only [ofReal_one, ofReal_ofNat] using ofReal_div (1 : ℝ) 2
-      simp_rw [hcast, ← coe_algebraMap, RCLike.algebraMap_eq_ofReal, integral_ofReal,
-        ← RCLike.algebraMap_eq_ofReal, coe_algebraMap]
+      simp only [hcast, integral_complex_ofReal (integrable_exp_neg_mul_sq zero_lt_one)]
       rw [div_one₀, ← hhalf, ← ofReal_cpow pi_pos.le, ofReal_inj]
-      simpa only [div_one₀, sqrt_eq_rpow] using integral_gaussian 1 (hb₀ := isUnit_one)
+      simpa only [div_one₀, sqrt_eq_rpow] using integral_gaussian 1 zero_lt_one
   exact heq (x := ⟨b, hb⟩) (mem_univ _)
 
--- The Gaussian integral on the half-line, `∫ x in Ioi 0, exp (-b * x^2)`, for complex `b`.
+/-- The complex Gaussian integral on the positive half-line. -/
 theorem integral_gaussian_complex_Ioi {b : ℂ} (hb : 0 < re b) :
-    ∫ x : ℝ in Ioi 0, cexp (-b * (x : ℂ) ^ 2) =
+    integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ cexp (-b * (x : ℂ) ^ 2))
+      (integrable_cexp_neg_mul_sq hb).integrableOn.bochnerIntegralExists =
       (Checked.div (π : ℂ) b (ne_zero_of_re_pos hb).isUnit) ^ (1 / 2 : ℂ) / 2 := by
-  have hu := (ne_zero_of_re_pos hb).isUnit
-  let f : ℝ → ℂ := fun x => cexp (-b * (x : ℂ) ^ 2)
-  have full_integral := integral_gaussian_complex hb
-  have h_eq := calc
-    ∫ x : ℝ in Iic 0, f x = ∫ x : ℝ in Ioi 0, f (-x) := by
-      simpa [f] using (integral_comp_neg_Ioi 0 f).symm
-    _ = ∫ x : ℝ in Ioi 0, f x :=
-      setIntegral_congr_fun measurableSet_Ioi fun _ _ ↦ (by simp [f])
-  rw [← integral_add_compl (s := Ioi 0) (by simp) (integrable_cexp_neg_mul_sq hb), compl_Ioi, h_eq,
-    ← mul_two] at full_integral
-  exact eq_div_iff.2 (by simpa using full_integral)
+  have hi := hasBochnerIntegral_integral
+    ((integrable_cexp_neg_mul_sq hb).integrableOn (s := Ioi (0 : ℝ))).bochnerIntegralExists
+  have hh := hi.comp_abs
+  simp only [← ofReal_pow, sq_abs] at hh
+  rw [eq_div_iff, mul_two, ← integral_gaussian_complex hb]
+  simpa only [ofReal_pow] using hh.integral_eq.symm
 
--- The Gaussian integral on the half-line, `∫ x in Ioi 0, exp (-b * x^2)`, for real `b`.
-theorem integral_gaussian_Ioi (b : ℝ) {hb₀ : IsUnit b} :
-    ∫ x in Ioi (0 : ℝ), exp (-b * x ^ 2) = √(π / b) / 2 := by
-  rcases le_or_gt b 0 with (hb | hb)
-  · rw [integral_undef, sqrt_eq_zero_of_nonpos, zero_div]
-    · exact div_nonpos_of_nonneg_of_nonpos pi_pos.le hb
-    · rwa [← IntegrableOn, integrableOn_Ioi_exp_neg_mul_sq_iff, not_lt]
-  rw [← RCLike.ofReal_inj (K := ℂ), ← integral_ofReal, ← RCLike.algebraMap_eq_ofReal,
-    coe_algebraMap]
-  convert! integral_gaussian_complex_Ioi (by rwa [ofReal_re] : 0 < (b : ℂ).re)
-  · simp
-  · have hdiv₂ (x : ℝ) : (↑(x / 2) : ℂ) = (x : ℂ) / 2 := by
-      simpa only [ofReal_ofNat] using ofReal_div x 2
-    have hquot : (↑(π / b) : ℂ) = (π : ℂ) / (b : ℂ) := @ofReal_div π b hb₀
-    simp only [hdiv₂, sqrt_eq_rpow, ofReal_cpow (div_pos pi_pos hb).le, hquot, ofReal_one]
+/-- The real Gaussian integral on the positive half-line. -/
+theorem integral_gaussian_Ioi (b : ℝ) (hb : 0 < b) :
+    integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ exp (-b * x ^ 2))
+      (integrable_exp_neg_mul_sq hb).integrableOn.bochnerIntegralExists = √(π / b) / 2 := by
+  have hi := hasBochnerIntegral_integral
+    ((integrable_exp_neg_mul_sq hb).integrableOn (s := Ioi (0 : ℝ))).bochnerIntegralExists
+  have hh := hi.comp_abs
+  simp only [sq_abs] at hh
+  rw [eq_div_iff, mul_two, ← integral_gaussian b hb]
+  exact hh.integral_eq.symm
 
--- see https://github.com/leanprover-community/mathlib4/issues/29041
-set_option linter.unusedSimpArgs false in
 /-- The special-value formula `Γ(1/2) = √π`, which is equivalent to the Gaussian integral. -/
 theorem Real.Gamma_one_half_eq : Real.Gamma (1 / 2) = √π := by
-  rw [Gamma_eq_integral one_half_pos, ← integral_comp_rpow_Ioi_of_pos zero_lt_two]
-  convert! congr_arg (fun x : ℝ => 2 * x) (integral_gaussian_Ioi 1 (hb₀ := isUnit_one)) using 1
-  · rw [← integral_const_mul]
-    refine setIntegral_congr_fun measurableSet_Ioi fun x hx => ?_
+  have hi := (GammaIntegral_convergent one_half_pos).bochnerIntegralExists
+  have hg :=
+    ((integrable_exp_neg_mul_sq zero_lt_one).integrableOn (s := Ioi (0 : ℝ))).bochnerIntegralExists
+  rw [Gamma_eq_integral one_half_pos, ← integral_comp_rpow_Ioi_of_pos zero_lt_two hi]
+  convert! congr_arg (fun x : ℝ => 2 * x) (integral_gaussian_Ioi 1 zero_lt_one) using 1
+  · rw [← integral_const_mul _ _ hg]
+    refine (setIntegral_congr_fun measurableSet_Ioi (fun x hx => ?_)
+      ((hasBochnerIntegral_integral hg).smul_of_comm (2 : ℝ)).bochnerIntegralExists).symm
     have hx' : 0 < x := mem_Ioi.mp hx
     have : (x ^ (2 : ℝ)) ^ (1 / (2 : ℝ) - 1) = x⁻¹ := by
       rw [← rpow_mul hx'.le, show (2 : ℝ) * (1 / 2 - 1) = -1 by norm_num,
         rpow_neg_one x (hx := hx'.ne'.isUnit)]
     rw [smul_eq_mul, this]
-    simp [field, (ne_of_lt (show 0 < x from hx)).symm]
+    simp [field]
     norm_num
   · rw [div_one₀, mul_div_cancel₀]
 

@@ -35,54 +35,47 @@ namespace MeasureTheory
 
 open ProbabilityTheory
 
-variable {Ω E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+variable {Ω E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   {m₁ m₂ m : SigmaAlgebra Ω} {μ : Measure Ω} {f : Ω → E}
 
-/-- If `m₁, m₂` are independent σ-algebras and `f` is an integrable `m₁`-measurable function,
-then the constant `𝔼[f]` is a conditional expectation of `f` given `m₂`. No σ-finiteness is needed:
-if a set of `m₂` has infinite measure, then so does the whole space, and `𝔼[f] = 0`. -/
-theorem isCondExp_integral_of_indep (hle₁ : m₁ ≤ m) (hle₂ : m₂ ≤ m)
-    (hf : AEStronglyMeasurable[m₁] f μ) (hfint : Integrable f μ) (hindp : Indep m₁ m₂ μ) :
-    IsCondExp m₂ μ f fun _ ↦ ∫ x, f x ∂μ := by
-  have h_eq (s : Set Ω) (hs : s ∈ m₂) : μ.real s • ∫ x, f x ∂μ = ∫ x in s, f x ∂μ := by
-    rw [← memLp_one_iff_integrable] at hfint
-    refine MemLp.induction_stronglyMeasurable hle₁ ENNReal.one_ne_top _ ?_ ?_ ?_ ?_ hfint hf
-    · intro c t hmt _
-      rw [Indep_iff] at hindp
-      rw [integral_indicator (hle₁ hmt), setIntegral_const, smul_smul, measureReal_def,
-        measureReal_def, ← ENNReal.toReal_mul,
-        mul_comm, ← hindp _ _ hmt hs, setIntegral_indicator (hle₁ hmt), setIntegral_const,
-        Set.inter_comm, measureReal_def]
-    · intro u v _ huint hvint hu hv hu_eq hv_eq
-      rw [memLp_one_iff_integrable] at huint hvint
-      rw [integral_add' huint hvint, smul_add, hu_eq, hv_eq,
-        integral_add' huint.integrableOn hvint.integrableOn]
-    · have h_integral : Continuous fun f : lpMeas E ℝ m₁ 1 μ => ∫ x, (f : Ω → E) x ∂μ := by
-        simpa using! continuous_integral.comp
-          (ContinuousLinearMap.continuous (Submodule.subtypeL _))
-      have h_setIntegral : Continuous fun f : lpMeas E ℝ m₁ 1 μ => ∫ x in s, (f : Ω → E) x ∂μ := by
-        simpa using! (continuous_setIntegral s).comp
-          (ContinuousLinearMap.continuous (Submodule.subtypeL _))
-      exact isClosed_eq (Continuous.const_smul h_integral _) h_setIntegral
-    · intro u v huv _ hueq
-      rwa [← integral_congr_ae huv, ←
-        (setIntegral_congr_ae (hle₂ hs) _ : ∫ x in s, u x ∂μ = ∫ x in s, v x ∂μ)]
-      filter_upwards [huv] with x hx _ using hx
-  refine ⟨aestronglyMeasurable_const, fun s hs _ ↦ ?_, fun s hs _ ↦ ?_⟩
-  · rcases (le_top : μ s ≤ ∞).lt_or_eq with hμs | hμs
-    · exact integrableOn_const hμs.ne
-    have h_univ : μ Set.univ = ∞ := top_le_iff.mp (hμs ▸ measure_mono (Set.subset_univ s))
-    have h_zero : ∫ x, f x ∂μ = 0 := by
-      simpa [measureReal_def, h_univ] using (h_eq Set.univ m₂.univ_mem).symm
-    simp [h_zero]
-  · apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
-    rw [setIntegral_const, h_eq s hs]
+/-- Independence makes every target-valued integral a constant conditional expectation.
+For an infinite ambient measure the independence equation forces an integrable
+`m₁`-measurable function to vanish almost everywhere. -/
+theorem isCondExp_const_of_indep (hle₁ : m₁ ≤ m) (hle₂ : m₂ ≤ m)
+    (hf : AEStronglyMeasurable[m₁] f μ) {v : E} (hi : HasBochnerIntegral f v μ)
+    (hindp : Indep m₁ m₂ μ) : IsCondExp m₂ μ f (fun _ ↦ v) := by
+  have hμ (s : Set Ω) (hs : s ∈ m₂) : (μ.restrict s).trim hle₁ = μ s • μ.trim hle₁ := by
+    refine @Measure.ext Ω m₁ _ _ fun t ht ↦ ?_
+    rw [trim_measurableSet_eq hle₁ ht, Measure.restrict_apply' (hle₂ hs),
+      (Indep_iff _ _ _).mp hindp _ _ ht hs, Measure.smul_apply,
+      trim_measurableSet_eq hle₁ ht, smul_eq_mul, mul_comm]
+  obtain ⟨g, hgm, hfg⟩ := hf
+  have hg := (hi.congr hfg).trim hle₁ hgm
+  by_cases hfin : μ Set.univ = ∞
+  · have h := hμ Set.univ m₂.univ_mem
+    rw [Measure.restrict_univ, hfin] at h
+    rw [h, hasBochnerIntegral_top_smul_measure_iff] at hg
+    rw [hg.2]
+    exact IsCondExp.zero.congr_left (hfg.trans (ae_eq_of_ae_eq_trim hg.1)).symm
+  have hfinite : IsFiniteMeasure μ := ⟨lt_top_iff_ne_top.mpr hfin⟩
+  refine ⟨aestronglyMeasurable_const, fun _ _ _ ↦ integrableOn_const, fun s hs _ ↦ ?_⟩
+  have hs' : HasBochnerIntegral g ((μ s).toReal • v) (μ.restrict s) := by
+    rw [← hasBochnerIntegral_trim_iff hle₁ hgm, hμ s hs]
+    exact hg.smul_measure (measure_ne_top _ _)
+  exact (hasBochnerIntegral_const_restrict v (measure_ne_top μ s)).completedIntegral_eq.trans
+    (hs'.congr (ae_restrict_of_ae hfg.symm)).completedIntegral_eq.symm
 
-/-- If `m₁, m₂` are independent σ-algebras and `f` is an integrable `m₁`-measurable function, then
-`𝔼[f | m₂] = 𝔼[f]`. -/
+/-- An independent variable with an integral has the constant version given by its integral. -/
+theorem isCondExp_integral_of_indep (hle₁ : m₁ ≤ m) (hle₂ : m₂ ≤ m)
+    (hf : AEStronglyMeasurable[m₁] f μ) (hi : BochnerIntegralExists f μ)
+    (hindp : Indep m₁ m₂ μ) :
+    IsCondExp m₂ μ f (fun _ ↦ integral μ f hi) :=
+  isCondExp_const_of_indep hle₁ hle₂ hf (hasBochnerIntegral_integral hi) hindp
+
+/-- The conditional expectation class for independent σ-algebras is constant. -/
 theorem condExp_indep_eq (hle₁ : m₁ ≤ m) (hle₂ : m₂ ≤ m) (hf : AEStronglyMeasurable[m₁] f μ)
-    (hfint : Integrable f μ) (hindp : Indep m₁ m₂ μ) (h : HasUniqueCondExp m₂ μ f) :
-    condExp m₂ μ f h = ((fun _ ↦ ∫ x, f x ∂μ : Ω → E) : (ae μ).Germ E) :=
-  (isCondExp_integral_of_indep hle₁ hle₂ hf hfint hindp).condExp_eq h
+    (hi : BochnerIntegralExists f μ) (hindp : Indep m₁ m₂ μ) (h : HasUniqueCondExp m₂ μ f) :
+    condExp m₂ μ f h = ((fun _ ↦ integral μ f hi : Ω → E) : (ae μ).Germ E) :=
+  (isCondExp_integral_of_indep hle₁ hle₂ hf hi hindp).condExp_eq h
 
 end MeasureTheory

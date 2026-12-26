@@ -1116,14 +1116,6 @@ variable {μ : Measure D} [hμ : HasTemperateGrowth μ]
 
 attribute [local instance 101] secondCountableTopologyEither_of_left
 
-variable (𝕜 μ) in
-lemma integral_pow_mul_iteratedFDeriv_le (f : 𝓢(D, V)) (k n : ℕ) :
-    ∫ x, ‖x‖ ^ k * ‖iteratedFDeriv ℝ n f x‖ ∂μ ≤ 2 ^ μ.integrablePower *
-      (∫ x, (1 + ‖x‖) ^ (- (μ.integrablePower : ℝ)) ∂μ) *
-        (SchwartzMap.seminorm 𝕜 0 n f + SchwartzMap.seminorm 𝕜 (k + μ.integrablePower) n f) :=
-  integral_pow_mul_le_of_le_of_pow_mul_le (norm_iteratedFDeriv_le_seminorm ℝ _ _)
-    (le_seminorm ℝ _ _ _)
-
 variable [BorelSpace D] [SecondCountableTopology D]
 
 variable (μ) in
@@ -1132,6 +1124,16 @@ lemma integrable_pow_mul_iteratedFDeriv
     (k n : ℕ) : Integrable (fun x ↦ ‖x‖ ^ k * ‖iteratedFDeriv ℝ n f x‖) μ :=
   integrable_of_le_of_pow_mul_le (norm_iteratedFDeriv_le_seminorm ℝ _ _) (le_seminorm ℝ _ _ _)
     ((f.smooth ⊤).continuous_iteratedFDeriv (mod_cast le_top)).aestronglyMeasurable
+
+variable (𝕜 μ) in
+lemma integral_pow_mul_iteratedFDeriv_le (f : 𝓢(D, V)) (k n : ℕ) :
+    integral μ (fun x ↦ ‖x‖ ^ k * ‖iteratedFDeriv ℝ n f x‖)
+      (f.integrable_pow_mul_iteratedFDeriv μ k n).bochnerIntegralExists ≤ 2 ^ μ.integrablePower *
+      (integral μ (fun x ↦ (1 + ‖x‖) ^ (- (μ.integrablePower : ℝ)))
+        (integrable_pow_neg_integrablePower μ).bochnerIntegralExists) *
+        (SchwartzMap.seminorm 𝕜 0 n f + SchwartzMap.seminorm 𝕜 (k + μ.integrablePower) n f) :=
+  integral_pow_mul_le_of_le_of_pow_mul_le (norm_iteratedFDeriv_le_seminorm ℝ _ _)
+    (le_seminorm ℝ _ _ _) (f.integrable_pow_mul_iteratedFDeriv μ k n)
 
 variable (μ) in
 lemma integrable_pow_mul (f : 𝓢(D, V))
@@ -1146,13 +1148,16 @@ lemma integrable (f : 𝓢(D, V)) : Integrable f μ :=
 
 variable (𝕜 μ) in
 /-- The integral as a continuous linear map from Schwartz space to the codomain. -/
-def integralCLM : 𝓢(D, V) →L[𝕜] V := by
-  refine mkCLMtoNormedSpace (∫ x, · x ∂μ)
-    (fun f g ↦ integral_add f.integrable g.integrable) (integral_smul · ·) ?_
+def integralCLM
+    (hI : ∀ f : 𝓢(D, V), BochnerIntegralExists f μ := by
+      intro f
+      exact f.integrable.bochnerIntegralExists) : 𝓢(D, V) →L[𝕜] V := by
+  refine mkCLMtoNormedSpace (fun f ↦ integral μ f (hI f))
+    (fun f g ↦ integral_add (hI f) (hI g)) (fun c f ↦ integral_smul c _ (hI f)) ?_
   rcases hμ.exists_integrable with ⟨n, h⟩
   let m := (n, 0)
   use Finset.Iic m, 2 ^ n * ∫ x : D, (1 + ‖x‖) ^ (- (n : ℝ)) ∂μ
-  refine ⟨by positivity, fun f ↦ (norm_integral_le_integral_norm f).trans ?_⟩
+  refine ⟨by positivity, fun f ↦ (norm_integral_le_integral_norm f (hI f)).trans ?_⟩
   have h' : ∀ x, ‖f x‖ ≤ (1 + ‖x‖) ^ (-(n : ℝ)) *
       (2 ^ n * ((Finset.Iic m).sup (fun m' => SchwartzMap.seminorm 𝕜 m'.1 m'.2) f)) := by
     intro x
@@ -1163,14 +1168,15 @@ def integralCLM : 𝓢(D, V) →L[𝕜] V := by
         SchwartzMap.seminorm 𝕜 m'.1 m'.2) f)) / (1 + ‖x‖) ^ n :=
       (le_div_iff₀' (pow_pos hpos n)).2 (by simpa using h)
     simpa only [rpow_natCast, div_eq_inv_mul₀] using hb
-  apply (integral_mono (by simpa using f.integrable_pow_mul μ 0) _ h').trans
+  apply (integral_mono f.integrable.norm.bochnerIntegralExists
+    (h.mul_const _).bochnerIntegralExists h').trans
   · unfold schwartzSeminormFamily
-    rw [integral_mul_const, ← mul_assoc, mul_comm (2 ^ n)]
-  apply h.mul_const
+    rw [integral_mul_const _ _ h.bochnerIntegralExists, ← mul_assoc, mul_comm (2 ^ n)]
 
 variable (𝕜) in
 @[simp]
-lemma integralCLM_apply (f : 𝓢(D, V)) : integralCLM 𝕜 μ f = ∫ x, f x ∂μ := by rfl
+lemma integralCLM_apply {hI : ∀ f : 𝓢(D, V), BochnerIntegralExists f μ} (f : 𝓢(D, V)) :
+    integralCLM 𝕜 μ hI f = integral μ f (hI f) := rfl
 
 end Integration
 
@@ -1353,12 +1359,14 @@ theorem norm_toLp {f : 𝓢(E, F)} {p : ℝ≥0∞} {μ : Measure E} [hμ : μ.H
 
 theorem norm_toLp' {f : 𝓢(E, F)} {p : ℝ≥0∞} {μ : Measure E} (hp₁ : p ≠ 0) (hp₂ : p ≠ ⊤)
     [hμ : μ.HasTemperateGrowth] :
-    ‖f.toLp p μ‖ = (∫ x, ‖f x‖ ^ p.toReal ∂μ) ^ (p⁻¹).toReal := by
+    ‖f.toLp p μ‖ = (integral μ (fun x ↦ ‖f x‖ ^ p.toReal)
+      ((f.memLp p μ).integrable_norm_rpow hp₁ hp₂).bochnerIntegralExists) ^ (p⁻¹).toReal := by
   rw [norm_toLp, MeasureTheory.MemLp.eLpNorm_eq_integral_rpow_norm hp₁ hp₂ (f.memLp p μ),
     ENNReal.toReal_ofReal (by positivity)]
 
 theorem norm_toLp_one {f : 𝓢(E, F)} {μ : Measure E} [hμ : μ.HasTemperateGrowth] :
-    ‖f.toLp 1 μ‖ = ∫ x, ‖f x‖ ∂μ := by
+    ‖f.toLp 1 μ‖ = integral μ (fun x ↦ ‖f x‖)
+      (memLp_one_iff_integrable.mp (f.memLp 1 μ)).norm.bochnerIntegralExists := by
   simpa using norm_toLp' (p := 1) (by simp) (by simp)
 
 theorem norm_toLp_top_le {f : 𝓢(E, F)} {μ : Measure E} [hμ : μ.HasTemperateGrowth] :
@@ -1424,14 +1432,20 @@ variable [NormedAddCommGroup H] [NormedSpace ℝ H] [FiniteDimensional ℝ H]
   [SigmaAlgebra H] [BorelSpace H]
   [NormedAddCommGroup V] [InnerProductSpace ℂ V]
 
-@[simp]
-theorem inner_toL2_toL2_eq (f g : 𝓢(H, V)) (μ : Measure H := by volume_tac) [μ.HasTemperateGrowth] :
-    inner ℂ (f.toLp 2 μ) (g.toLp 2 μ) = ∫ x, inner ℂ (f x) (g x) ∂μ := by
-  apply integral_congr_ae
+theorem hasBochnerIntegral_inner_toL2 (f g : 𝓢(H, V)) (μ : Measure H := by volume_tac)
+    [μ.HasTemperateGrowth] :
+    HasBochnerIntegral (fun x ↦ inner ℂ (f x) (g x)) (inner ℂ (f.toLp 2 μ) (g.toLp 2 μ)) μ := by
+  apply (L2.hasBochnerIntegral_inner (𝕜 := ℂ) _ _).congr
   have hf_ae := f.coeFn_toLp 2 μ
   have hg_ae := g.coeFn_toLp 2 μ
   filter_upwards [hf_ae, hg_ae] with _ hf hg
   rw [hf, hg]
+
+@[simp]
+theorem inner_toL2_toL2_eq (f g : 𝓢(H, V)) (μ : Measure H := by volume_tac) [μ.HasTemperateGrowth] :
+    inner ℂ (f.toLp 2 μ) (g.toLp 2 μ) = integral μ (fun x ↦ inner ℂ (f x) (g x))
+      (hasBochnerIntegral_inner_toL2 f g μ).bochnerIntegralExists :=
+  (hasBochnerIntegral_inner_toL2 f g μ).integral_eq.symm
 
 end L2
 

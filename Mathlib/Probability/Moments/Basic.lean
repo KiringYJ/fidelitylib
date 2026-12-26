@@ -5,7 +5,10 @@ Authors: Rémy Degenne
 -/
 module
 
+public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 public import Mathlib.Probability.IdentDistrib
+public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
+public import Mathlib.MeasureTheory.Integral.Bochner.Holder
 import Mathlib.Probability.Independence.Integration
 
 /-!
@@ -44,11 +47,11 @@ variable {Ω ι : Type*} {m : SigmaAlgebra Ω} {X : Ω → ℝ} {p : ℕ} {μ : 
 
 /-- The integral of the pointwise power, on its exact integrability domain. -/
 def moment (X : Ω → ℝ) (p : ℕ) (μ : Measure Ω) (h : Integrable (X ^ p) μ) : ℝ :=
-  L1.integral (h.toL1 _)
+  integral μ _ h.bochnerIntegralExists
 
 lemma moment_def (X : Ω → ℝ) (p : ℕ) (μ : Measure Ω) (h : Integrable (X ^ p) μ) :
     moment X p μ h = ∫ x, (X ^ p) x ∂μ :=
-  (MeasureTheory.integral_eq _ h).symm
+  rfl
 
 /-- At order zero only the mass is needed. At each positive order the mean must exist
 and the corresponding centered power must be integrable. -/
@@ -56,18 +59,18 @@ def CentralMomentExists (X : Ω → ℝ) (p : ℕ) (μ : Measure Ω) : Prop :=
   match p with
   | 0 => IsFiniteMeasure μ
   | n + 1 => ∃ h : Integrable X μ,
-      Integrable (fun ω ↦ (X ω - L1.integral (h.toL1 X)) ^ (n + 1)) μ
+      Integrable (fun ω ↦ (X ω - integral μ X h.bochnerIntegralExists) ^ (n + 1)) μ
 
 /-- The central moment of order `p`, using the integral of `X` as the center at positive order. -/
 def centralMoment (X : Ω → ℝ) (p : ℕ) (μ : Measure Ω) (h : CentralMomentExists X p μ) : ℝ :=
   match p with
   | 0 => μ.real Set.univ
-  | _ + 1 => L1.integral (h.choose_spec.toL1 _)
+  | _ + 1 => integral μ _ h.choose_spec.bochnerIntegralExists
 
 lemma centralMoment_succ (n : ℕ) (h : CentralMomentExists X (n + 1) μ) :
-    centralMoment X (n + 1) μ h = ∫ x, (X x - ∫ ω, X ω ∂μ) ^ (n + 1) ∂μ := by
-  rw [MeasureTheory.integral_eq X h.choose]
-  exact (MeasureTheory.integral_eq _ h.choose_spec).symm
+    centralMoment X (n + 1) μ h = integral μ
+      (fun ω ↦ (X ω - integral μ X h.choose.bochnerIntegralExists) ^ (n + 1))
+      h.choose_spec.bochnerIntegralExists := rfl
 
 @[simp]
 lemma moment_order_zero (X : Ω → ℝ) (μ : Measure Ω) [IsFiniteMeasure μ] :
@@ -92,14 +95,14 @@ theorem CentralMomentExists.zero_fun (hp : p ≠ 0) :
   | zero => exact (hp rfl).elim
   | succ n =>
     refine ⟨integrable_zero _ _ _, ?_⟩
-    simp [L1.integral_zero]
+    simp [integral_zero']
 
 @[simp]
 theorem centralMoment_zero (hp : p ≠ 0) :
     centralMoment 0 p μ (.zero_fun hp) = 0 := by
   cases p with
   | zero => exact (hp rfl).elim
-  | succ n => simp [centralMoment_succ]
+  | succ n => simp [centralMoment_succ, integral_zero']
 
 lemma moment_one (h : Integrable X μ) :
     moment X 1 μ (by simpa using h) = ∫ x, X x ∂μ := by simp [moment_def]
@@ -123,7 +126,10 @@ theorem centralMoment_one' [IsFiniteMeasure μ] (h_int : Integrable X μ) :
     centralMoment X 1 μ (.one h_int) = (1 - μ.real Set.univ) * ∫ x, X x ∂μ := by
   rw [centralMoment_succ]
   simp only [zero_add, pow_one]
-  rw [integral_sub h_int (integrable_const _)]
+  have he := integral_sub h_int.bochnerIntegralExists
+    (integrable_const (μ := μ) (integral μ X h_int.bochnerIntegralExists)).bochnerIntegralExists
+  simp only [Pi.sub_def] at he
+  rw [he]
   simp only [sub_mul, integral_const, smul_eq_mul, one_mul]
 
 @[simp]
@@ -133,9 +139,7 @@ theorem centralMoment_one [IsZeroOrProbabilityMeasure μ] (h_int : Integrable X 
   rcases eq_zero_or_isProbabilityMeasure μ with rfl | h <;> simp
 
 lemma centralMoment_two_eq_variance (h : CentralMomentExists X 2 μ) :
-    centralMoment X 2 μ h = variance X μ := by
-  rw [centralMoment_succ]
-  exact (variance_eq_integral h.choose.aemeasurable).symm
+    centralMoment X 2 μ h = variance X μ ⟨h.choose, h.choose_spec⟩ := rfl
 
 /-- A.e. equality preserves the exact domain of the central moment. -/
 lemma CentralMomentExists.congr {Y : Ω → ℝ} (h : CentralMomentExists X p μ) (hXY : X =ᵐ[μ] Y) :
@@ -145,7 +149,7 @@ lemma CentralMomentExists.congr {Y : Ω → ℝ} (h : CentralMomentExists X p μ
   | succ n =>
     obtain ⟨hx, hp⟩ := h
     refine ⟨hx.congr hXY, ?_⟩
-    rw [← (Integrable.toL1_eq_toL1_iff X Y hx _).mpr hXY]
+    rw [← integral_congr_ae hXY hx.bochnerIntegralExists]
     exact hp.congr (hXY.mono fun _ h ↦ by simp [h])
 
 lemma centralMoment_congr_ae {Y : Ω → ℝ} (hXY : X =ᵐ[μ] Y) (h : CentralMomentExists X p μ) :
@@ -153,8 +157,10 @@ lemma centralMoment_congr_ae {Y : Ω → ℝ} (hXY : X =ᵐ[μ] Y) (h : CentralM
   cases p with
   | zero => rfl
   | succ n =>
-    rw [centralMoment_succ, centralMoment_succ, integral_congr_ae hXY]
-    exact integral_congr_ae (hXY.mono fun _ he ↦ by simp [he])
+    rw [centralMoment_succ, centralMoment_succ]
+    refine integral_congr_ae ?_ h.choose_spec.bochnerIntegralExists
+    filter_upwards [hXY] with ω he
+    simp only [he, integral_congr_ae hXY h.choose.bochnerIntegralExists]
 
 section MomentGeneratingFunction
 
@@ -163,11 +169,11 @@ variable {t : ℝ}
 /-- The moment-generating function evaluated at a parameter of exponential integrability. -/
 def mgf (X : Ω → ℝ) (μ : Measure Ω) (t : ℝ)
     (h : Integrable (fun ω ↦ exp (t * X ω)) μ) : ℝ :=
-  L1.integral (h.toL1 _)
+  integral μ _ h.bochnerIntegralExists
 
 lemma mgf_eq_integral (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
     mgf X μ t h = ∫ ω, exp (t * X ω) ∂μ :=
-  (MeasureTheory.integral_eq _ h).symm
+  rfl
 
 /-- The real cumulant-generating function is the logarithm of the positive MGF. -/
 def cgf (X : Ω → ℝ) (μ : Measure Ω) (t : ℝ)
@@ -181,6 +187,10 @@ lemma cgf_eq_log_mgf (h : Integrable (fun ω ↦ exp (t * X ω)) μ)
 theorem mgf_zero_measure : mgf X (0 : Measure Ω) t integrable_zero_measure = 0 := by
   simp [mgf_eq_integral]
 
+lemma mgf_eq_lintegral (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
+    mgf X μ t h = (∫⁻ ω, ENNReal.ofReal (exp (t * X ω)) ∂μ).toReal :=
+  integral_eq_lintegral_of_nonneg_ae (.of_forall fun _ ↦ (exp_pos _).le) h
+
 theorem mgf_nonneg (h : Integrable (fun ω ↦ exp (t * X ω)) μ) : 0 ≤ mgf X μ t h := by
   rw [mgf_eq_integral]
   exact integral_nonneg (fun _ ↦ (exp_pos _).le)
@@ -188,20 +198,8 @@ theorem mgf_nonneg (h : Integrable (fun ω ↦ exp (t * X ω)) μ) : 0 ≤ mgf X
 theorem mgf_pos' (hμ : μ ≠ 0) (h_int_X : Integrable (fun ω => exp (t * X ω)) μ) :
     0 < mgf X μ t h_int_X := by
   rw [mgf_eq_integral]
-  have : ∫ x : Ω, exp (t * X x) ∂μ = ∫ x : Ω in Set.univ, exp (t * X x) ∂μ := by
-    simp only [Measure.restrict_univ]
-  rw [this, setIntegral_pos_iff_support_of_nonneg_ae _ _]
-  · have h_eq_univ : (Function.support fun x : Ω => exp (t * X x)) = Set.univ := by
-      ext1 x
-      simp only [Function.mem_support, Set.mem_univ, iff_true]
-      exact (exp_pos _).ne'
-    rw [h_eq_univ, Set.inter_univ _]
-    refine Ne.bot_lt ?_
-    simp only [hμ, ENNReal.bot_eq_zero, Ne, Measure.measure_univ_eq_zero, not_false_iff]
-  · filter_upwards with x
-    rw [Pi.zero_apply]
-    exact (exp_pos _).le
-  · rwa [integrableOn_univ]
+  have : NeZero μ := ⟨hμ⟩
+  exact integral_exp_pos h_int_X
 
 theorem mgf_pos [IsProbabilityMeasure μ] (h_int_X : Integrable (fun ω => exp (t * X ω)) μ) :
     0 < mgf X μ t h_int_X :=
@@ -279,15 +277,16 @@ lemma mgf_map {Ω' : Type*} {mΩ' : SigmaAlgebra Ω'} {ν : Measure Ω'} {Y : Ω
     (hY : AEMeasurable Y ν) (hX : Integrable (fun ω ↦ exp (t * X ω)) (ν.map Y)) :
     mgf X (ν.map Y) t hX = mgf (X ∘ Y) ν t
       (Integrable.comp_aemeasurable (g := fun ω ↦ exp (t * X ω)) hY hX) := by
-  rw [mgf_eq_integral, mgf_eq_integral, integral_map hY hX.aestronglyMeasurable]
+  rw [mgf_eq_integral, mgf_eq_integral, integral_map hY hX.aestronglyMeasurable
+    (hX.comp_aemeasurable hY).bochnerIntegralExists]
   rfl
 
 lemma mgf_id_map (hX : AEMeasurable X μ)
     (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
     mgf id (μ.map X) t ((integrable_map_measure hX
       (measurable_const_mul t).exp.aestronglyMeasurable).mpr h) = mgf X μ t h := by
-  rw [mgf_eq_integral, mgf_eq_integral, integral_map hX (by fun_prop)]
-  rfl
+  exact mgf_map hX ((integrable_map_measure hX
+    (measurable_const_mul t).exp.aestronglyMeasurable).mpr h)
 
 lemma mgf_congr {Y : Ω → ℝ} (h : X =ᵐ[μ] Y) (hx : Integrable (fun ω ↦ exp (t * X ω)) μ) :
     mgf X μ t hx = mgf Y μ t (hx.congr (h.mono fun _ he ↦ by simp [he])) := by
@@ -298,8 +297,14 @@ lemma mgf_congr_identDistrib {Ω' : Type*} {mΩ' : SigmaAlgebra Ω'} {μ' : Meas
     {Y : Ω' → ℝ} (h : IdentDistrib X Y μ μ') (hx : Integrable (fun ω ↦ exp (t * X ω)) μ) :
     mgf X μ t hx =
       mgf Y μ' t ((h.comp (measurable_const_mul t).exp).integrable_snd hx) := by
-  rw [mgf_eq_integral, mgf_eq_integral]
-  exact (h.comp (measurable_const_mul t).exp).integral_eq
+  have he := h.comp (measurable_const_mul t).exp
+  have hi : HasBochnerIntegral id (mgf X μ t hx)
+      (μ.map (fun ω ↦ exp (t * X ω)) hx.aemeasurable) :=
+    (hasBochnerIntegral_integral hx.bochnerIntegralExists).map
+      (g := id) hx.aemeasurable aestronglyMeasurable_id
+  change HasBochnerIntegral id _ (μ.map _ he.aemeasurable_fst) at hi
+  rw [he.map_eq] at hi
+  exact (hi.comp_aemeasurable he.aemeasurable_snd).integral_eq.symm
 
 /-- Equality of moment-generating functions includes equality of their domains and agreement
 at every parameter in the common domain. -/
@@ -339,7 +344,7 @@ lemma integrable_exp_mul_neg (h : Integrable (fun ω ↦ exp (-t * X ω)) μ) :
 
 theorem mgf_neg (h : Integrable (fun ω ↦ exp (-t * X ω)) μ) :
     mgf (-X) μ t (integrable_exp_mul_neg h) = mgf X μ (-t) h := by
-  simp_rw [mgf_eq_integral, Pi.neg_apply, mul_neg, neg_mul]
+  simp_rw [mgf_eq_lintegral, Pi.neg_apply, mul_neg, neg_mul]
 
 theorem cgf_neg (h : Integrable (fun ω ↦ exp (-t * X ω)) μ) (hpos : 0 < mgf X μ (-t) h) :
     cgf (-X) μ t (integrable_exp_mul_neg h) (by rwa [mgf_neg]) = cgf X μ (-t) h hpos := by
@@ -351,7 +356,7 @@ lemma integrable_exp_mul_smul (a : ℝ) (h : Integrable (fun ω ↦ exp (a * t *
 
 theorem mgf_smul_left (a : ℝ) (h : Integrable (fun ω ↦ exp (a * t * X ω)) μ) :
     mgf (a • X) μ t (integrable_exp_mul_smul a h) = mgf X μ (a * t) h := by
-  simp_rw [mgf_eq_integral, Pi.smul_apply, smul_eq_mul, mul_comm a t, mul_assoc]
+  simp_rw [mgf_eq_lintegral, Pi.smul_apply, smul_eq_mul, mul_comm a t, mul_assoc]
 
 theorem mgf_const_mul (a : ℝ) (h : Integrable (fun ω ↦ exp (a * t * X ω)) μ) :
     mgf (fun ω ↦ a * X ω) μ t (integrable_exp_mul_smul a h) = mgf X μ (a * t) h :=
@@ -364,24 +369,30 @@ lemma integrable_exp_mul_const_add (a : ℝ) (h : Integrable (fun ω ↦ exp (t 
 
 theorem mgf_const_add (a : ℝ) (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
     mgf (fun ω ↦ a + X ω) μ t (integrable_exp_mul_const_add a h) = exp (t * a) * mgf X μ t h := by
-  simp_rw [mgf_eq_integral, mul_add, exp_add, integral_const_mul]
+  have he := (hasBochnerIntegral_integral h.bochnerIntegralExists).smul (exp (t * a))
+  refine (he.congr (g := fun ω ↦ exp (t * (a + X ω))) ?_).integral_eq
+  exact .of_forall fun ω ↦ by simp [mul_add, exp_add]
 
 theorem mgf_add_const (a : ℝ) (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
     mgf (fun ω ↦ X ω + a) μ t (by simpa [add_comm] using integrable_exp_mul_const_add a h) =
       mgf X μ t h * exp (t * a) := by
-  simp_rw [mgf_eq_integral, mul_add, exp_add, integral_mul_const]
+  rw [mul_comm]
+  exact (mgf_congr (Y := fun ω ↦ a + X ω) (.of_forall fun _ ↦ add_comm _ _) _).trans
+    (mgf_const_add a h)
 
 lemma mgf_add_measure {ν : Measure Ω}
     (hμ : Integrable (fun ω ↦ exp (t * X ω)) μ) (hν : Integrable (fun ω ↦ exp (t * X ω)) ν) :
     mgf X (μ + ν) t (hμ.add_measure hν) = mgf X μ t hμ + mgf X ν t hν := by
-  simp only [mgf_eq_integral, integral_add_measure hμ hν]
+  rw [mgf_eq_integral, integral_add_measure hμ.bochnerIntegralExists hν.bochnerIntegralExists]
+  rfl
 
 lemma hasSum_mgf_measure {ι : Type*} {μ : ι → Measure Ω}
     (hμ : Integrable (fun ω ↦ exp (t * X ω)) (Measure.sum μ)) :
     HasSum (fun i ↦ mgf X (μ i) t (hμ.mono_measure (Measure.le_sum μ i)))
       (mgf X (Measure.sum μ) t hμ) := by
   simp only [mgf_eq_integral]
-  exact hasSum_integral_measure hμ
+  exact hasSum_integral_measure hμ.bochnerIntegralExists
+    (fun i ↦ (hμ.mono_measure (Measure.le_sum μ i)).bochnerIntegralExists)
 
 lemma mgf_sum_measure {ι : Type*} {μ : ι → Measure Ω}
     (hμ : Integrable (fun ω ↦ exp (t * X ω)) (Measure.sum μ)) :
@@ -392,14 +403,15 @@ lemma mgf_sum_measure {ι : Type*} {μ : ι → Measure Ω}
 
 lemma mgf_smul_measure {c : ℝ≥0∞} (hc : c ≠ ∞) (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
     mgf X (c • μ) t (h.smul_measure hc) = c.toReal * mgf X μ t h := by
-  rw [mgf_eq_integral, integral_smul_measure, mgf_eq_integral, smul_eq_mul]
+  rw [mgf_eq_integral, integral_smul_measure _ _ hc h.bochnerIntegralExists,
+    mgf_eq_integral, smul_eq_mul]
 
 /-- The MGF is monotone in the random variable at nonnegative parameters. -/
 lemma mgf_mono_of_nonneg {Y : Ω → ℝ} (hXY : X ≤ᵐ[μ] Y) (ht : 0 ≤ t)
     (htX : Integrable (fun ω ↦ exp (t * X ω)) μ) (htY : Integrable (fun ω ↦ exp (t * Y ω)) μ) :
     mgf X μ t htX ≤ mgf Y μ t htY := by
   rw [mgf_eq_integral, mgf_eq_integral]
-  refine integral_mono_ae htX htY ?_
+  refine integral_mono_ae htX.bochnerIntegralExists htY.bochnerIntegralExists ?_
   filter_upwards [hXY] with ω hω using exp_monotone <| mul_le_mul_of_nonneg_left hω ht
 
 /-- The MGF is antitone in the random variable at nonpositive parameters. -/
@@ -407,7 +419,7 @@ lemma mgf_anti_of_nonpos {Y : Ω → ℝ} (hXY : X ≤ᵐ[μ] Y) (ht : t ≤ 0)
     (htX : Integrable (fun ω ↦ exp (t * X ω)) μ) (htY : Integrable (fun ω ↦ exp (t * Y ω)) μ) :
     mgf Y μ t htY ≤ mgf X μ t htX := by
   rw [mgf_eq_integral, mgf_eq_integral]
-  refine integral_mono_ae htY htX ?_
+  refine integral_mono_ae htY.bochnerIntegralExists htX.bochnerIntegralExists ?_
   filter_upwards [hXY] with ω hω using exp_monotone <| mul_le_mul_of_nonpos_left hω ht
 
 section IndepFun
@@ -452,9 +464,11 @@ theorem IndepFun.mgf_add {X Y : Ω → ℝ} (h_indep : X ⟂ᵢ[μ] Y)
     (hX : Integrable (fun ω => exp (t * X ω)) μ)
     (hY : Integrable (fun ω => exp (t * Y ω)) μ) :
     mgf (X + Y) μ t (h_indep.integrable_exp_mul_add hX hY) = mgf X μ t hX * mgf Y μ t hY := by
-  simp_rw [mgf_eq_integral, Pi.add_apply, mul_add, exp_add]
-  exact (h_indep.exp_mul t t).integral_mul_eq_mul_integral
-    hX.aestronglyMeasurable hY.aestronglyMeasurable
+  have he := (h_indep.exp_mul t t).hasBochnerIntegral_mul
+    (hasBochnerIntegral_integral hX.bochnerIntegralExists)
+    (hasBochnerIntegral_integral hY.bochnerIntegralExists)
+  refine (he.congr (g := fun ω ↦ exp (t * (X + Y) ω)) ?_).integral_eq
+  exact .of_forall fun _ ↦ by simp [mul_add, exp_add]
 
 theorem IndepFun.cgf_add {X Y : Ω → ℝ} (h_indep : X ⟂ᵢ[μ] Y)
     (hX : Integrable (fun ω => exp (t * X ω)) μ)
@@ -496,8 +510,8 @@ theorem iIndepFun.mgf_sum₀ {X : ι → Ω → ℝ}
       ∏ i ∈ s.attach, mgf (X i) μ t (h_int _ i.property) := by
   have := h_indep.isProbabilityMeasure
   classical
-  simp only [mgf_eq_integral]
-  rw [Finset.prod_attach (f := fun i ↦ ∫ ω, exp (t * X i ω) ∂μ)]
+  simp only [mgf_eq_lintegral]
+  rw [Finset.prod_attach (f := fun i ↦ (∫⁻ ω, ENNReal.ofReal (exp (t * X i ω)) ∂μ).toReal)]
   induction s using Finset.induction_on with
   | empty => simp
   | insert i s hi ih =>
@@ -505,7 +519,7 @@ theorem iIndepFun.mgf_sum₀ {X : ι → Ω → ℝ}
     have hs := fun j (hj : j ∈ s) ↦ h_int j (mem_insert_of_mem hj)
     have hind := (h_indep.indepFun_finsetSum_of_notMem₀ h_meas hi).symm
     have he := hind.mgf_add hi' (h_indep.integrable_exp_mul_sum₀ h_meas hs)
-    simp only [mgf_eq_integral] at he
+    simp only [mgf_eq_lintegral] at he
     rw [sum_insert hi, he, ih hs, prod_insert hi]
 
 theorem iIndepFun.mgf_sum {X : ι → Ω → ℝ}
@@ -592,7 +606,7 @@ theorem measure_le_le_exp_mul_mgf [IsFiniteMeasure μ] (ε : ℝ) (ht : t ≤ 0)
     μ.real {ω | X ω ≤ ε} ≤ exp (-t * ε) * mgf X μ t h_int := by
   have hneg : Integrable (fun ω ↦ exp (-t * (-X) ω)) μ := by
     simpa only [Pi.neg_apply, neg_mul_neg] using h_int
-  simpa only [mgf_eq_integral, Pi.neg_apply, neg_le_neg_iff, neg_neg, mul_neg,
+  simpa only [mgf_eq_lintegral, Pi.neg_apply, neg_le_neg_iff, neg_neg, mul_neg,
     neg_mul_neg, neg_mul] using measure_ge_le_exp_mul_mgf (-ε) (neg_nonneg.mpr ht) hneg
 
 /-- **Chernoff bound** on the upper tail of a real random variable. -/
@@ -614,9 +628,10 @@ end Chernoff
 lemma mgf_dirac {x : ℝ} (hX : HasLaw X (.dirac x) μ) (t : ℝ) :
     mgf X μ t (hX.integrable_comp (f := fun y ↦ exp (t * y)) (integrable_dirac (by finiteness))) =
       exp (x * t) := by
-  rw [mgf_eq_integral]
-  change ∫ a, ((fun y ↦ exp (t * y)) ∘ X) a ∂μ = _
-  rw [hX.integral_comp (f := fun y ↦ exp (t * y)) (by fun_prop), integral_dirac, mul_comm]
+  have he : HasBochnerIntegral (fun y ↦ exp (t * y)) (exp (x * t)) (μ.map X hX.aemeasurable) := by
+    rw [hX.map_eq, mul_comm x t]
+    exact (integral_eq_iff_hasBochnerIntegral _).mp (integral_dirac _ _)
+  exact (he.comp_aemeasurable hX.aemeasurable).integral_eq
 
 lemma mgf_dirac' [MeasurableSingletonClass Ω] {ω : Ω} :
     mgf X (Measure.dirac ω) t (integrable_dirac (by finiteness)) = exp (t * X ω) := by
@@ -651,38 +666,40 @@ end ProbabilityTheory
 namespace ContinuousLinearMap
 
 variable {𝕜 E F : Type*} [RCLike 𝕜] [NormedAddCommGroup E] [NormedAddCommGroup F]
-    [NormedSpace 𝕜 E] [NormedSpace ℝ E] [NormedSpace 𝕜 F] [NormedSpace ℝ F] [CompleteSpace E]
-    [CompleteSpace F] [SigmaAlgebra E] {μ : Measure E}
+    [NormedSpace 𝕜 E] [NormedSpace ℝ E] [NormedSpace 𝕜 F] [NormedSpace ℝ F]
+    [SigmaAlgebra E] {μ : Measure E}
 
-lemma integral_comp_id_comm (h : Integrable id μ) (L : E →L[𝕜] F) :
-    ∫ x, L x ∂μ = L (∫ x, x ∂μ) :=
+lemma integral_comp_id_comm (h : BochnerIntegralExists id μ) (L : E →L[𝕜] F) :
+    integral μ L (h.continuousSemilinearMap L) = L (∫ x, x ∂μ) :=
   L.integral_comp_comm h
 
 variable [OpensSigmaAlgebra E] [SigmaAlgebra F] [BorelSpace F] [SecondCountableTopology F]
 
-lemma integral_id_map (h : Integrable id μ) (L : E →L[𝕜] F) :
-    ∫ x, x ∂(μ.map L) = L (∫ x, x ∂μ) := by
-  rw [integral_map (by fun_prop) (by fun_prop)]
-  simp [L.integral_comp_id_comm h]
+lemma integral_id_map (h : BochnerIntegralExists id μ) (L : E →L[𝕜] F) :
+    integral (μ.map L) id ((bochnerIntegralExists_map_iff L.continuous.measurable.aemeasurable
+      aestronglyMeasurable_id).mpr (h.continuousSemilinearMap L)) = L (∫ x, x ∂μ) :=
+  (integral_map L.continuous.measurable.aemeasurable aestronglyMeasurable_id
+    (h.continuousSemilinearMap L)).trans (L.integral_comp_id_comm h)
 
 end ContinuousLinearMap
 
 namespace ContinuousLinearEquiv
 
 variable {𝕜 E F : Type*} [RCLike 𝕜] [NormedAddCommGroup E] [NormedAddCommGroup F]
-    [NormedSpace 𝕜 E] [NormedSpace ℝ E] [NormedSpace 𝕜 F] [NormedSpace ℝ F] [CompleteSpace E]
-    [CompleteSpace F] [SigmaAlgebra E] {μ : Measure E}
+    [NormedSpace 𝕜 E] [NormedSpace ℝ E] [NormedSpace 𝕜 F] [NormedSpace ℝ F]
+    [SigmaAlgebra E] {μ : Measure E}
 
-lemma integral_comp_id_comm (h : Integrable id μ) (L : E ≃L[𝕜] F) :
-    ∫ x, L x ∂μ = L (∫ x, x ∂μ) :=
+lemma integral_comp_id_comm (h : BochnerIntegralExists id μ) (L : E ≃L[𝕜] F) :
+    integral μ L (h.continuousSemilinearMap L.toContinuousLinearMap) = L (∫ x, x ∂μ) :=
   ContinuousLinearMap.integral_comp_id_comm h L.toContinuousLinearMap
 
 variable [BorelSpace E] [SigmaAlgebra F] [BorelSpace F]
 
-lemma integral_id_map (h : Integrable id μ) (L : E ≃L[𝕜] F) :
-    ∫ x, x ∂(μ.map L) = L (∫ x, x ∂μ) := by
-  change ∫ x, x ∂(μ.map (L.toHomeomorph.toMeasurableEquiv : E → F)) = _
-  rw [integral_map_equiv]
-  simpa using L.integral_comp_id_comm h
+lemma integral_id_map (h : BochnerIntegralExists id μ) (L : E ≃L[𝕜] F) :
+    integral (μ.map L) id
+      (L.toHomeomorph.toMeasurableEquiv.measurableEmbedding.bochnerIntegralExists_map_iff.mpr
+        (h.continuousSemilinearMap L.toContinuousLinearMap)) = L (∫ x, x ∂μ) :=
+  (integral_map_equiv L.toHomeomorph.toMeasurableEquiv id
+    (h.continuousSemilinearMap L.toContinuousLinearMap)).trans (L.integral_comp_id_comm h)
 
 end ContinuousLinearEquiv

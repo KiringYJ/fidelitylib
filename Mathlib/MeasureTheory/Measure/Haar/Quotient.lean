@@ -369,6 +369,46 @@ lemma _root_.MeasureTheory.IsFundamentalDomain.absolutelyContinuous_map
 
 attribute [-instance] Quotient.instSigmaAlgebra
 
+open UniformSpace in
+/-- Unfold an automorphic sum into its integral over the group. Use the completion
+for the individual translated integrals, then descend their common value. -/
+@[to_additive]
+lemma QuotientGroup.hasBochnerIntegral_automorphize {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] [μ.IsMulRightInvariant] {f : G → E} {v : E}
+    (hf : HasBochnerIntegral f v μ) (hs : ∀ x, HasUniqueSum (fun γ : Γ.op ↦ f (γ • x)))
+    (hm : AEStronglyMeasurable (automorphize f hs) μ_𝓕) :
+    HasBochnerIntegral (automorphize f hs) v μ_𝓕 := by
+  let j : E →L[ℝ] Completion E := Completion.toComplL
+  let π : G → G ⧸ Γ := QuotientGroup.mk
+  let U := automorphize f hs ∘ π
+  have hπ : Measurable π := continuous_quotient_mk'.measurable
+  have hj := hf.continuousLinearMap j
+  have hu (γ : Γ.op) :
+      Integrable (fun x ↦ j (f (γ • x))) (μ.restrict 𝓕) :=
+    (hj.comp_measurePreserving (measurePreserving_smul γ μ)).integrable.restrict
+  have hJ : HasBochnerIntegral (j ∘ U) (j v) (μ.restrict 𝓕) := by
+    apply (hasBochnerIntegral_iff_hasSum_of_lintegral_norm
+      (F := fun γ : Γ.op ↦ fun x ↦ j (f (γ • x)))
+      (fun γ ↦ (hu γ).hasBochnerIntegral) ?_ ?_).mpr
+    · exact h𝓕.hasSum_integral_smul hj (fun γ ↦ (hu γ).hasBochnerIntegral)
+    · have he : ∀ a : E, ‖j a‖ₑ = ‖a‖ₑ := by
+        intro a
+        rw [← ofReal_norm, ← ofReal_norm]
+        exact congrArg ENNReal.ofReal (Completion.norm_coe a)
+      simp only [he]
+      exact ne_of_eq_of_ne (h𝓕.lintegral_eq_tsum'' (‖f ·‖ₑ)).symm hf.integrable.2.ne
+    · exact ae_of_all _ fun x ↦ (hs x).hasSum.mapL j
+  have hU : Integrable U (μ.restrict 𝓕) := by
+    have hmeas : AEStronglyMeasurable U (μ.restrict 𝓕) := hm.comp_measurable hπ
+    apply (integrable_norm_iff hmeas).mp
+    simpa only [Function.comp_apply, j, Completion.coe_toComplL, Completion.norm_coe] using
+      hJ.integrable.norm
+  have hval : HasBochnerIntegral U v (μ.restrict 𝓕) := by
+    refine ⟨hU, ?_⟩
+    rw [L1.completedIntegral_apply]
+    exact hJ.integrable.hasBochnerIntegral.unique hJ
+  exact hval.map hπ.aemeasurable hm
+
 /-- This is a simple version of the **Unfolding Trick**: Given a subgroup `Γ` of a group `G`, the
   integral of a function `f` on `G` with respect to a right-invariant measure `μ` is equal to the
   integral over the quotient `G ⧸ Γ` of the automorphization of `f`. -/
@@ -376,45 +416,59 @@ attribute [-instance] Quotient.instSigmaAlgebra
   additive group `G`, the integral of a function `f` on `G` with respect to a right-invariant
   measure `μ` is equal to the integral over the quotient `G ⧸ Γ` of the automorphization of `f`. -/]
 lemma QuotientGroup.integral_eq_integral_automorphize {E : Type*} [NormedAddCommGroup E]
-    [NormedSpace ℝ E] [CompleteSpace E] [μ.IsMulRightInvariant] {f : G → E}
-    (hf₁ : Integrable f μ) (hs : ∀ x, HasUniqueSum (fun γ : Γ.op ↦ f (γ • x)))
-    (hf₂ : AEStronglyMeasurable (automorphize f hs) μ_𝓕) :
-    ∫ x : G, f x ∂μ = ∫ x : G ⧸ Γ, automorphize f hs x ∂μ_𝓕 := by
-  refine Eq.trans ?_ (integral_map continuous_quotient_mk'.aemeasurable hf₂).symm
-  exact (h𝓕.hasSum_integral_smul f hf₁).unique
-    (hasSum_integral (fun i ↦ (hf₁.1.comp_quasiMeasurePreserving
-      (measurePreserving_smul i μ).quasiMeasurePreserving).restrict)
-        (ne_of_eq_of_ne (h𝓕.lintegral_eq_tsum'' (‖f ·‖ₑ)).symm hf₁.2.ne)
-        (.of_forall fun x ↦ (hs x).hasSum))
+    [NormedSpace ℝ E] [μ.IsMulRightInvariant] {f : G → E}
+    (hf : BochnerIntegralExists f μ) (hs : ∀ x, HasUniqueSum (fun γ : Γ.op ↦ f (γ • x)))
+    (hm : AEStronglyMeasurable (automorphize f hs) μ_𝓕) :
+    integral μ f hf = integral μ_𝓕 (automorphize f hs)
+      (hasBochnerIntegral_automorphize h𝓕 hf.choose_spec hs hm).bochnerIntegralExists :=
+  (hasBochnerIntegral_automorphize h𝓕 (hasBochnerIntegral_integral hf) hs hm).integral_eq.symm
 
 -- we can't use `to_additive`, because it tries to translate `*` into `+`
+
+/-- Multiplying an integrable function by the lift of an essentially bounded function
+on the quotient preserves integrability. -/
+lemma QuotientGroup.integrable_mul_quotient_mk {K : Type*} [NormedField K]
+    [μ.IsMulRightInvariant] {f : G → K}
+    (f_ℒ_1 : Integrable f μ) {g : G ⧸ Γ → K} (hg : AEStronglyMeasurable g μ_𝓕)
+    (g_ℒ_infinity : essSup (‖g ·‖ₑ) μ_𝓕 ≠ ∞) :
+    Integrable (fun x : G ↦ g (x : G ⧸ Γ) * f x) μ := by
+  let π : G → G ⧸ Γ := QuotientGroup.mk
+  have meas_π : Measurable π := continuous_quotient_mk'.measurable
+  have : AEStronglyMeasurable (fun (x : G) ↦ g (x : (G ⧸ Γ))) μ :=
+    (hg.mono_ac h𝓕.absolutelyContinuous_map).comp_measurable meas_π
+  refine Integrable.essSup_smul f_ℒ_1 this ?_
+  have hg' : AEStronglyMeasurable (‖g ·‖ₑ) μ_𝓕 := continuous_enorm.comp_aestronglyMeasurable hg
+  rw [← essSup_comp_quotientGroup_mk h𝓕 hg'.aemeasurable]
+  exact g_ℒ_infinity
+
+lemma QuotientGroup.hasBochnerIntegral_mul_automorphize_mul {K : Type*} [NormedField K]
+    [NormedSpace ℝ K] [μ.IsMulRightInvariant] {f : G → K}
+    {g : G ⧸ Γ → K} (hg : AEStronglyMeasurable g μ_𝓕)
+    (hs : ∀ x, HasUniqueSum (fun γ : Γ.op ↦ f (γ • x)))
+    (hF : AEStronglyMeasurable (QuotientGroup.automorphize f hs) μ_𝓕)
+    {v : K} (h : HasBochnerIntegral (fun x : G ↦ g (x : G ⧸ Γ) * f x) v μ) :
+    HasBochnerIntegral (fun x ↦ g x * QuotientGroup.automorphize f hs x) v μ_𝓕 := by
+  have hm : AEStronglyMeasurable (g • QuotientGroup.automorphize f hs) μ_𝓕 := hg.mul hF
+  change HasBochnerIntegral (g • QuotientGroup.automorphize f hs) v μ_𝓕
+  rw [← QuotientGroup.automorphize_smul_left f g hs] at hm ⊢
+  exact QuotientGroup.hasBochnerIntegral_automorphize h𝓕 h _ hm
+
 /-- This is the **Unfolding Trick**: Given a subgroup `Γ` of a group `G`, the integral of a
   function `f` on `G` times the lift to `G` of a function `g` on the quotient `G ⧸ Γ` with respect
   to a right-invariant measure `μ` on `G`, is equal to the integral over the quotient of the
   automorphization of `f` times `g`. -/
 lemma QuotientGroup.integral_mul_eq_integral_automorphize_mul {K : Type*} [NormedField K]
-    [NormedSpace ℝ K] [CompleteSpace K] [μ.IsMulRightInvariant] {f : G → K}
-    (f_ℒ_1 : Integrable f μ) {g : G ⧸ Γ → K} (hg : AEStronglyMeasurable g μ_𝓕)
-    (g_ℒ_infinity : essSup (fun x ↦ ↑‖g x‖ₑ) μ_𝓕 ≠ ∞)
+    [NormedSpace ℝ K] [μ.IsMulRightInvariant] {f : G → K}
+    {g : G ⧸ Γ → K} (hg : AEStronglyMeasurable g μ_𝓕)
     (hs : ∀ x, HasUniqueSum (fun γ : Γ.op ↦ f (γ • x)))
-    (F_ae_measurable : AEStronglyMeasurable (QuotientGroup.automorphize f hs) μ_𝓕) :
-    ∫ x : G, g (x : G ⧸ Γ) * (f x) ∂μ
-      = ∫ x : G ⧸ Γ, g x * (QuotientGroup.automorphize f hs x) ∂μ_𝓕 := by
-  let π : G → G ⧸ Γ := QuotientGroup.mk
-  have meas_π : Measurable π := continuous_quotient_mk'.measurable
-  have H₁ : Integrable ((g ∘ π) * f) μ := by
-    have : AEStronglyMeasurable (fun (x : G) ↦ g (x : (G ⧸ Γ))) μ :=
-      (hg.mono_ac h𝓕.absolutelyContinuous_map).comp_measurable meas_π
-    refine Integrable.essSup_smul f_ℒ_1 this ?_
-    have hg' : AEStronglyMeasurable (‖g ·‖ₑ) μ_𝓕 := continuous_enorm.comp_aestronglyMeasurable hg
-    rw [← essSup_comp_quotientGroup_mk h𝓕 hg'.aemeasurable]
-    exact g_ℒ_infinity
-  have H₂ := QuotientGroup.automorphize_smul_left f g hs
-  have hm : AEStronglyMeasurable (g • QuotientGroup.automorphize f hs) μ_𝓕 :=
-    hg.mul F_ae_measurable
-  change _ = ∫ x, (g • QuotientGroup.automorphize f hs) x ∂μ_𝓕
-  rw [← H₂] at hm ⊢
-  exact QuotientGroup.integral_eq_integral_automorphize h𝓕 H₁ _ hm
+    (hF : AEStronglyMeasurable (QuotientGroup.automorphize f hs) μ_𝓕)
+    (h : BochnerIntegralExists (fun x : G ↦ g (x : G ⧸ Γ) * f x) μ) :
+    integral μ (fun x : G ↦ g (x : G ⧸ Γ) * f x) h =
+      integral μ_𝓕 (fun x ↦ g x * QuotientGroup.automorphize f hs x)
+        (QuotientGroup.hasBochnerIntegral_mul_automorphize_mul h𝓕 hg hs hF
+          h.choose_spec).bochnerIntegralExists :=
+  (QuotientGroup.hasBochnerIntegral_mul_automorphize_mul h𝓕 hg hs hF
+    (hasBochnerIntegral_integral h)).integral_eq.symm
 
 end UnfoldingTrick
 
@@ -428,32 +482,49 @@ include h𝓕
 
 local notation "μ_𝓕" => Measure.map (@QuotientAddGroup.mk G' _ Γ') (μ'.restrict 𝓕')
 
+/-- Multiplying an integrable function by the lift of an essentially bounded function
+on the quotient preserves integrability. -/
+lemma QuotientAddGroup.integrable_mul_quotient_mk {K : Type*} [NormedField K]
+    [μ'.IsAddRightInvariant] {f : G' → K}
+    (f_ℒ_1 : Integrable f μ') {g : G' ⧸ Γ' → K} (hg : AEStronglyMeasurable g μ_𝓕)
+    (g_ℒ_infinity : essSup (‖g ·‖ₑ) μ_𝓕 ≠ ∞) :
+    Integrable (fun x : G' ↦ g (x : G' ⧸ Γ') * f x) μ' := by
+  let π : G' → G' ⧸ Γ' := QuotientAddGroup.mk
+  have meas_π : Measurable π := continuous_quotient_mk'.measurable
+  have : AEStronglyMeasurable (fun (x : G') ↦ g (x : (G' ⧸ Γ'))) μ' :=
+    (hg.mono_ac h𝓕.absolutelyContinuous_map).comp_measurable meas_π
+  refine Integrable.essSup_smul f_ℒ_1 this ?_
+  have hg' : AEStronglyMeasurable (‖g ·‖ₑ) μ_𝓕 := continuous_enorm.comp_aestronglyMeasurable hg
+  rw [← essSup_comp_quotientAddGroup_mk h𝓕 hg'.aemeasurable]
+  exact g_ℒ_infinity
+
+lemma QuotientAddGroup.hasBochnerIntegral_mul_automorphize_mul {K : Type*} [NormedField K]
+    [NormedSpace ℝ K] [μ'.IsAddRightInvariant] {f : G' → K}
+    {g : G' ⧸ Γ' → K} (hg : AEStronglyMeasurable g μ_𝓕)
+    (hs : ∀ x, HasUniqueSum (fun γ : Γ'.op ↦ f (γ +ᵥ x)))
+    (hF : AEStronglyMeasurable (QuotientAddGroup.automorphize f hs) μ_𝓕)
+    {v : K} (h : HasBochnerIntegral (fun x : G' ↦ g (x : G' ⧸ Γ') * f x) v μ') :
+    HasBochnerIntegral (fun x ↦ g x * QuotientAddGroup.automorphize f hs x) v μ_𝓕 := by
+  have hm : AEStronglyMeasurable (g • QuotientAddGroup.automorphize f hs) μ_𝓕 := hg.mul hF
+  change HasBochnerIntegral (g • QuotientAddGroup.automorphize f hs) v μ_𝓕
+  rw [← QuotientAddGroup.automorphize_smul_left f g hs] at hm ⊢
+  exact QuotientAddGroup.hasBochnerIntegral_automorphize h𝓕 h _ hm
+
 /-- This is the **Unfolding Trick**: Given an additive subgroup `Γ'` of an additive group `G'`, the
   integral of a function `f` on `G'` times the lift to `G'` of a function `g` on the quotient
   `G' ⧸ Γ'` with respect to a right-invariant measure `μ` on `G'`, is equal to the integral over
   the quotient of the automorphization of `f` times `g`. -/
 lemma QuotientAddGroup.integral_mul_eq_integral_automorphize_mul {K : Type*} [NormedField K]
-    [NormedSpace ℝ K] [CompleteSpace K] [μ'.IsAddRightInvariant] {f : G' → K}
-    (f_ℒ_1 : Integrable f μ') {g : G' ⧸ Γ' → K} (hg : AEStronglyMeasurable g μ_𝓕)
-    (g_ℒ_infinity : essSup (‖g ·‖ₑ) μ_𝓕 ≠ ∞)
+    [NormedSpace ℝ K] [μ'.IsAddRightInvariant] {f : G' → K}
+    {g : G' ⧸ Γ' → K} (hg : AEStronglyMeasurable g μ_𝓕)
     (hs : ∀ x, HasUniqueSum (fun γ : Γ'.op ↦ f (γ +ᵥ x)))
-    (F_ae_measurable : AEStronglyMeasurable (QuotientAddGroup.automorphize f hs) μ_𝓕) :
-    ∫ x : G', g (x : G' ⧸ Γ') * (f x) ∂μ'
-      = ∫ x : G' ⧸ Γ', g x * (QuotientAddGroup.automorphize f hs x) ∂μ_𝓕 := by
-  let π : G' → G' ⧸ Γ' := QuotientAddGroup.mk
-  have meas_π : Measurable π := continuous_quotient_mk'.measurable
-  have H₁ : Integrable ((g ∘ π) * f) μ' := by
-    have : AEStronglyMeasurable (fun (x : G') ↦ g (x : (G' ⧸ Γ'))) μ' :=
-      (hg.mono_ac h𝓕.absolutelyContinuous_map).comp_measurable meas_π
-    refine Integrable.essSup_smul f_ℒ_1 this ?_
-    have hg' : AEStronglyMeasurable (‖g ·‖ₑ) μ_𝓕 := continuous_enorm.comp_aestronglyMeasurable hg
-    rw [← essSup_comp_quotientAddGroup_mk h𝓕 hg'.aemeasurable]
-    exact g_ℒ_infinity
-  have H₂ := QuotientAddGroup.automorphize_smul_left f g hs
-  have hm : AEStronglyMeasurable (g • QuotientAddGroup.automorphize f hs) μ_𝓕 :=
-    hg.mul F_ae_measurable
-  change _ = ∫ x, (g • QuotientAddGroup.automorphize f hs) x ∂μ_𝓕
-  rw [← H₂] at hm ⊢
-  exact QuotientAddGroup.integral_eq_integral_automorphize h𝓕 H₁ _ hm
+    (hF : AEStronglyMeasurable (QuotientAddGroup.automorphize f hs) μ_𝓕)
+    (h : BochnerIntegralExists (fun x : G' ↦ g (x : G' ⧸ Γ') * f x) μ') :
+    integral μ' (fun x : G' ↦ g (x : G' ⧸ Γ') * f x) h =
+      integral μ_𝓕 (fun x ↦ g x * QuotientAddGroup.automorphize f hs x)
+        (QuotientAddGroup.hasBochnerIntegral_mul_automorphize_mul h𝓕 hg hs hF
+          h.choose_spec).bochnerIntegralExists :=
+  (QuotientAddGroup.hasBochnerIntegral_mul_automorphize_mul h𝓕 hg hs hF
+    (hasBochnerIntegral_integral h)).integral_eq.symm
 
 end

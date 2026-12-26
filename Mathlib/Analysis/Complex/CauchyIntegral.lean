@@ -188,16 +188,20 @@ rectangle, and $\frac{\partial f}{\partial \bar z}$ is integrable on this rectan
 integral of `f` over the boundary of the rectangle is equal to the integral of
 $2i\frac{\partial f}{\partial \bar z}=i\frac{\partial f}{\partial x}-\frac{\partial f}{\partial y}$
 over the rectangle. -/
-theorem integral_boundary_rect_of_hasFDerivAt_real_off_countable (f : ℂ → E) (f' : ℂ → ℂ →L[ℝ] E)
+theorem integral_boundary_rect_of_hasFDerivAt_real_off_countable [CompleteSpace E]
+    (f : ℂ → E) (f' : ℂ → ℂ →L[ℝ] E)
     (z w : ℂ) (s : Set ℂ) (hs : s.Countable)
     (Hc : ContinuousOn f ([[z.re, w.re]] ×ℂ [[z.im, w.im]]))
     (Hd : ∀ x ∈ Ioo (min z.re w.re) (max z.re w.re) ×ℂ Ioo (min z.im w.im) (max z.im w.im) \ s,
       HasFDerivAt f (f' x) x)
-    (Hi : IntegrableOn (fun z => I • f' z 1 - f' z I) ([[z.re, w.re]] ×ℂ [[z.im, w.im]])) :
-    (∫ x : ℝ in z.re..w.re, f (x + z.im * I)) - (∫ x : ℝ in z.re..w.re, f (x + w.im * I)) +
-      I • (∫ y : ℝ in z.im..w.im, f (re w + y * I)) -
-      I • ∫ y : ℝ in z.im..w.im, f (re z + y * I) =
-      ∫ x : ℝ in z.re..w.re, ∫ y : ℝ in z.im..w.im, I • f' (x + y * I) 1 - f' (x + y * I) I := by
+    (Hi : IntegrableOn (fun z => I • f' z 1 - f' z I) ([[z.re, w.re]] ×ℂ [[z.im, w.im]]))
+    {u v t r : E}
+    (hu : HasIntervalIntegral (fun x ↦ f (x + z.im * I)) u volume z.re w.re)
+    (hv : HasIntervalIntegral (fun x ↦ f (x + w.im * I)) v volume z.re w.re)
+    (ht : HasIntervalIntegral (fun y ↦ f (w.re + y * I)) t volume z.im w.im)
+    (hr : HasIntervalIntegral (fun y ↦ f (z.re + y * I)) r volume z.im w.im) :
+    HasIntervalIntegral₂ (fun p ↦ I • f' (p.1 + p.2 * I) 1 - f' (p.1 + p.2 * I) I)
+      (u - v + I • t - I • r) z.re z.im w.re w.im := by
   set e : (ℝ × ℝ) ≃L[ℝ] ℂ := equivRealProdCLM.symm
   have he : ∀ x y : ℝ, ↑x + ↑y * I = e (x, y) := fun x y => (mk_eq_add_mul_I x y).symm
   have he₁ : e (1, 0) = 1 := rfl; have he₂ : e (0, 1) = I := rfl
@@ -209,22 +213,26 @@ theorem integral_boundary_rect_of_hasFDerivAt_real_off_countable (f : ℂ → E)
     simp only [F', neg_apply, smul_apply, ContinuousLinearMap.comp_apply,
       ContinuousLinearEquiv.coe_coe, he₁, he₂, neg_add_eq_sub, neg_sub]
   set R : Set (ℝ × ℝ) := [[z.re, w.re]] ×ˢ [[w.im, z.im]]
-  set t : Set (ℝ × ℝ) := e ⁻¹' s
+  set s₁ : Set (ℝ × ℝ) := e ⁻¹' s
   rw [uIcc_comm z.im] at Hc Hi; rw [min_comm z.im, max_comm z.im] at Hd
   have hR : e ⁻¹' ([[z.re, w.re]] ×ℂ [[w.im, z.im]]) = R := rfl
   have htc : ContinuousOn F R := Hc.comp e.continuousOn hR.ge
   have htd :
-    ∀ p ∈ Ioo (min z.re w.re) (max z.re w.re) ×ˢ Ioo (min w.im z.im) (max w.im z.im) \ t,
+    ∀ p ∈ Ioo (min z.re w.re) (max z.re w.re) ×ˢ Ioo (min w.im z.im) (max w.im z.im) \ s₁,
       HasFDerivAt F (F' p) p :=
     fun p hp => (Hd (e p) hp).comp p e.hasFDerivAt
-  simp_rw [← intervalIntegral.integral_smul, intervalIntegral.integral_symm w.im z.im, ←
-    intervalIntegral.integral_neg, ← hF']
-  refine (integral2_divergence_prod_of_hasFDerivAt_off_countable (fun p => -(I • F p)) F
-    (fun p => -(I • F' p)) F' z.re w.im w.re z.im t (hs.preimage e.injective)
-    (htc.const_smul _).neg htc (fun p hp => ((htd p hp).const_smul I).neg) htd ?_).symm
-  rw [← (volume_preserving_equiv_real_prod.symm _).integrableOn_comp_preimage
-    (MeasurableEquiv.measurableEmbedding _)] at Hi
-  simpa only [hF'] using! Hi.neg
+  have hdiv : IntegrableOn (fun p ↦ (-(I • F' p)) (1, 0) + F' p (0, 1)) R := by
+    rw [← (volume_preserving_equiv_real_prod.symm _).integrableOn_comp_preimage
+      (MeasurableEquiv.measurableEmbedding _)] at Hi
+    simpa only [hF'] using! Hi.neg
+  have h := integral2_divergence_prod_of_hasFDerivAt_off_countable (fun p => -(I • F p)) F
+    (fun p => -(I • F' p)) F' z.re w.im w.re z.im s₁ (hs.preimage e.injective)
+    (htc.const_smul _).neg htc (fun p hp => ((htd p hp).const_smul I).neg) htd hdiv
+    hu hv (ht.symm.smul I).neg (hr.symm.smul I).neg
+  convert! h.symm_right.neg using 1
+  · funext p
+    simp only [Pi.neg_apply, hF', neg_neg]
+  · simp only [smul_neg, neg_neg]
 
 /-- Suppose that a function `f : ℂ → E` is continuous on a closed rectangle with opposite corners at
 `z w : ℂ`, is *real* differentiable on the corresponding open rectangle, and
@@ -232,38 +240,45 @@ $\frac{\partial f}{\partial \bar z}$ is integrable on this rectangle. Then the i
 the boundary of the rectangle is equal to the integral of
 $2i\frac{\partial f}{\partial \bar z}=i\frac{\partial f}{\partial x}-\frac{\partial f}{\partial y}$
 over the rectangle. -/
-theorem integral_boundary_rect_of_continuousOn_of_hasFDerivAt_real (f : ℂ → E) (f' : ℂ → ℂ →L[ℝ] E)
+theorem integral_boundary_rect_of_continuousOn_of_hasFDerivAt_real [CompleteSpace E]
+    (f : ℂ → E) (f' : ℂ → ℂ →L[ℝ] E)
     (z w : ℂ) (Hc : ContinuousOn f ([[z.re, w.re]] ×ℂ [[z.im, w.im]]))
     (Hd : ∀ x ∈ Ioo (min z.re w.re) (max z.re w.re) ×ℂ Ioo (min z.im w.im) (max z.im w.im),
       HasFDerivAt f (f' x) x)
-    (Hi : IntegrableOn (fun z => I • f' z 1 - f' z I) ([[z.re, w.re]] ×ℂ [[z.im, w.im]])) :
-    (∫ x : ℝ in z.re..w.re, f (x + z.im * I)) - (∫ x : ℝ in z.re..w.re, f (x + w.im * I)) +
-      I • (∫ y : ℝ in z.im..w.im, f (re w + y * I)) -
-      I • (∫ y : ℝ in z.im..w.im, f (re z + y * I)) =
-      ∫ x : ℝ in z.re..w.re, ∫ y : ℝ in z.im..w.im, I • f' (x + y * I) 1 - f' (x + y * I) I :=
+    (Hi : IntegrableOn (fun z => I • f' z 1 - f' z I) ([[z.re, w.re]] ×ℂ [[z.im, w.im]]))
+    {u v t r : E}
+    (hu : HasIntervalIntegral (fun x ↦ f (x + z.im * I)) u volume z.re w.re)
+    (hv : HasIntervalIntegral (fun x ↦ f (x + w.im * I)) v volume z.re w.re)
+    (ht : HasIntervalIntegral (fun y ↦ f (w.re + y * I)) t volume z.im w.im)
+    (hr : HasIntervalIntegral (fun y ↦ f (z.re + y * I)) r volume z.im w.im) :
+    HasIntervalIntegral₂ (fun p ↦ I • f' (p.1 + p.2 * I) 1 - f' (p.1 + p.2 * I) I)
+      (u - v + I • t - I • r) z.re z.im w.re w.im :=
   integral_boundary_rect_of_hasFDerivAt_real_off_countable f f' z w ∅ countable_empty Hc
-    (fun x hx => Hd x hx.1) Hi
+    (fun x hx => Hd x hx.1) Hi hu hv ht hr
 
 /-- Suppose that a function `f : ℂ → E` is *real* differentiable on a closed rectangle with opposite
 corners at `z w : ℂ` and $\frac{\partial f}{\partial \bar z}$ is integrable on this rectangle. Then
 the integral of `f` over the boundary of the rectangle is equal to the integral of
 $2i\frac{\partial f}{\partial \bar z}=i\frac{\partial f}{\partial x}-\frac{\partial f}{\partial y}$
 over the rectangle. -/
-theorem integral_boundary_rect_of_differentiableOn_real (f : ℂ → E) (z w : ℂ)
+theorem integral_boundary_rect_of_differentiableOn_real [CompleteSpace E]
+    (f : ℂ → E) (z w : ℂ)
     (Hd : DifferentiableOn ℝ f ([[z.re, w.re]] ×ℂ [[z.im, w.im]]))
     (Hi : IntegrableOn (fun z => I • fderiv ℝ f z id 1 - fderiv ℝ f z id I)
-      ([[z.re, w.re]] ×ℂ [[z.im, w.im]])) :
-    (∫ x : ℝ in z.re..w.re, f (x + z.im * I)) - (∫ x : ℝ in z.re..w.re, f (x + w.im * I)) +
-      I • (∫ y : ℝ in z.im..w.im, f (re w + y * I)) -
-      I • (∫ y : ℝ in z.im..w.im, f (re z + y * I)) =
-      ∫ x : ℝ in z.re..w.re, ∫ y : ℝ in z.im..w.im,
-        I • fderiv ℝ f (x + y * I) id 1 - fderiv ℝ f (x + y * I) id I :=
+      ([[z.re, w.re]] ×ℂ [[z.im, w.im]]))
+    {u v t r : E}
+    (hu : HasIntervalIntegral (fun x ↦ f (x + z.im * I)) u volume z.re w.re)
+    (hv : HasIntervalIntegral (fun x ↦ f (x + w.im * I)) v volume z.re w.re)
+    (ht : HasIntervalIntegral (fun y ↦ f (w.re + y * I)) t volume z.im w.im)
+    (hr : HasIntervalIntegral (fun y ↦ f (z.re + y * I)) r volume z.im w.im) :
+    HasIntervalIntegral₂ (fun p ↦ I • fderiv ℝ f (p.1 + p.2 * I) id 1 -
+      fderiv ℝ f (p.1 + p.2 * I) id I) (u - v + I • t - I • r) z.re z.im w.re w.im :=
   integral_boundary_rect_of_hasFDerivAt_real_off_countable f (fun x ↦ fderiv ℝ f x id)
     z w ∅ countable_empty
     Hd.continuousOn
     (fun x hx => Hd.hasFDerivAt <| by
       simpa only [← mem_interior_iff_mem_nhds, interior_reProdIm, uIcc, interior_Icc] using hx.1)
-    Hi
+    Hi hu hv ht hr
 
 /-- **Cauchy-Goursat theorem** for a rectangle: the integral of a complex differentiable function
 over the boundary of a rectangle equals zero. More precisely, if `f` is continuous on a closed
@@ -272,14 +287,29 @@ rectangle, then its integral over the boundary of the rectangle equals zero. -/
 theorem integral_boundary_rect_eq_zero_of_differentiable_on_off_countable (f : ℂ → E) (z w : ℂ)
     (s : Set ℂ) (hs : s.Countable) (Hc : ContinuousOn f ([[z.re, w.re]] ×ℂ [[z.im, w.im]]))
     (Hd : ∀ x ∈ Ioo (min z.re w.re) (max z.re w.re) ×ℂ Ioo (min z.im w.im) (max z.im w.im) \ s,
-      DifferentiableAt ℂ f x) :
-    (∫ x : ℝ in z.re..w.re, f (x + z.im * I)) - (∫ x : ℝ in z.re..w.re, f (x + w.im * I)) +
-      I • (∫ y : ℝ in z.im..w.im, f (re w + y * I)) -
-      I • (∫ y : ℝ in z.im..w.im, f (re z + y * I)) = 0 := by
-  refine (integral_boundary_rect_of_hasFDerivAt_real_off_countable f
-    (fun z => (fderiv ℂ f z id).restrictScalars ℝ) z w s hs Hc
-    (fun x hx => (Hd x hx).hasFDerivAt.restrictScalars ℝ) ?_).trans ?_ <;>
-      simp
+      DifferentiableAt ℂ f x)
+    {u v t r : E}
+    (hu : HasIntervalIntegral (fun x ↦ f (x + z.im * I)) u volume z.re w.re)
+    (hv : HasIntervalIntegral (fun x ↦ f (x + w.im * I)) v volume z.re w.re)
+    (ht : HasIntervalIntegral (fun y ↦ f (w.re + y * I)) t volume z.im w.im)
+    (hr : HasIntervalIntegral (fun y ↦ f (z.re + y * I)) r volume z.im w.im) :
+    u - v + I • t - I • r = 0 := by
+  let T : E →L[ℂ] UniformSpace.Completion E := UniformSpace.Completion.toComplL
+  have Hc' := T.continuous.comp_continuousOn Hc
+  have Hd' : ∀ x ∈ Ioo (min z.re w.re) (max z.re w.re) ×ℂ
+      Ioo (min z.im w.im) (max z.im w.im) \ s, DifferentiableAt ℂ (T ∘ f) x :=
+    fun x hx ↦ T.differentiableAt.comp x (Hd x hx)
+  have h := integral_boundary_rect_of_hasFDerivAt_real_off_countable (T ∘ f)
+    (fun z ↦ (fderiv ℂ (T ∘ f) z id).restrictScalars ℝ) z w s hs Hc'
+    (fun x hx ↦ (Hd' x hx).hasFDerivAt.restrictScalars ℝ) (by simp)
+    (hu.continuousLinearMap (T.restrictScalars ℝ)) (hv.continuousLinearMap (T.restrictScalars ℝ))
+    (ht.continuousLinearMap (T.restrictScalars ℝ)) (hr.continuousLinearMap (T.restrictScalars ℝ))
+  apply UniformSpace.Completion.coe_injective E
+  change T _ = T _
+  simp only [map_sub, map_add, map_smul, map_zero]
+  refine h.unique ?_
+  simpa using! (HasIntervalIntegral₂.zero (E := UniformSpace.Completion E)
+    (a₁ := z.re) (a₂ := z.im) (b₁ := w.re) (b₂ := w.im))
 
 /-- **Cauchy-Goursat theorem for a rectangle**: the integral of a complex differentiable function
 over the boundary of a rectangle equals zero. More precisely, if `f` is continuous on a closed
@@ -288,24 +318,30 @@ the boundary of the rectangle equals zero. -/
 theorem integral_boundary_rect_eq_zero_of_continuousOn_of_differentiableOn (f : ℂ → E) (z w : ℂ)
     (Hc : ContinuousOn f ([[z.re, w.re]] ×ℂ [[z.im, w.im]]))
     (Hd : DifferentiableOn ℂ f
-      (Ioo (min z.re w.re) (max z.re w.re) ×ℂ Ioo (min z.im w.im) (max z.im w.im))) :
-    (∫ x : ℝ in z.re..w.re, f (x + z.im * I)) - (∫ x : ℝ in z.re..w.re, f (x + w.im * I)) +
-      I • (∫ y : ℝ in z.im..w.im, f (re w + y * I)) -
-      I • (∫ y : ℝ in z.im..w.im, f (re z + y * I)) = 0 :=
+      (Ioo (min z.re w.re) (max z.re w.re) ×ℂ Ioo (min z.im w.im) (max z.im w.im)))
+    {u v t r : E}
+    (hu : HasIntervalIntegral (fun x ↦ f (x + z.im * I)) u volume z.re w.re)
+    (hv : HasIntervalIntegral (fun x ↦ f (x + w.im * I)) v volume z.re w.re)
+    (ht : HasIntervalIntegral (fun y ↦ f (w.re + y * I)) t volume z.im w.im)
+    (hr : HasIntervalIntegral (fun y ↦ f (z.re + y * I)) r volume z.im w.im) :
+    u - v + I • t - I • r = 0 :=
   integral_boundary_rect_eq_zero_of_differentiable_on_off_countable f z w ∅ countable_empty Hc
-    fun _x hx => Hd.differentiableAt <| (isOpen_Ioo.reProdIm isOpen_Ioo).mem_nhds hx.1
+    (fun _x hx => Hd.differentiableAt <| (isOpen_Ioo.reProdIm isOpen_Ioo).mem_nhds hx.1) hu hv ht hr
 
 /-- **Cauchy-Goursat theorem** for a rectangle: the integral of a complex differentiable function
 over the boundary of a rectangle equals zero. More precisely, if `f` is complex differentiable on a
 closed rectangle, then its integral over the boundary of the rectangle equals zero. -/
 theorem integral_boundary_rect_eq_zero_of_differentiableOn (f : ℂ → E) (z w : ℂ)
-    (H : DifferentiableOn ℂ f ([[z.re, w.re]] ×ℂ [[z.im, w.im]])) :
-    (∫ x : ℝ in z.re..w.re, f (x + z.im * I)) - (∫ x : ℝ in z.re..w.re, f (x + w.im * I)) +
-      I • (∫ y : ℝ in z.im..w.im, f (re w + y * I)) -
-      I • (∫ y : ℝ in z.im..w.im, f (re z + y * I)) = 0 :=
-  integral_boundary_rect_eq_zero_of_continuousOn_of_differentiableOn f z w H.continuousOn <|
-    H.mono <|
-      inter_subset_inter (preimage_mono Ioo_subset_Icc_self) (preimage_mono Ioo_subset_Icc_self)
+    (H : DifferentiableOn ℂ f ([[z.re, w.re]] ×ℂ [[z.im, w.im]]))
+    {u v t r : E}
+    (hu : HasIntervalIntegral (fun x ↦ f (x + z.im * I)) u volume z.re w.re)
+    (hv : HasIntervalIntegral (fun x ↦ f (x + w.im * I)) v volume z.re w.re)
+    (ht : HasIntervalIntegral (fun y ↦ f (w.re + y * I)) t volume z.im w.im)
+    (hr : HasIntervalIntegral (fun y ↦ f (z.re + y * I)) r volume z.im w.im) :
+    u - v + I • t - I • r = 0 :=
+  integral_boundary_rect_eq_zero_of_continuousOn_of_differentiableOn f z w H.continuousOn
+    (H.mono <| inter_subset_inter (preimage_mono Ioo_subset_Icc_self)
+      (preimage_mono Ioo_subset_Icc_self)) hu hv ht hr
 
 end rectangle
 
@@ -314,12 +350,13 @@ section annulus
 ## Functions on annuli
 -/
 
-private theorem circleIntegralOn_sub_center_inv_smul_eq_intervalIntegral
-    {c : ℂ} {R : ℝ} (hR : R ≠ 0) (f : ℂ → E) :
-    circleIntegralOn (fun z : sphere c |R| ↦
-      Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR.isUnit z) • f z.val) c R =
-      ∫ θ in 0..2 * π, I • f (circleMap c R θ) := by
-  rw [circleIntegralOn_sphere]
+private theorem hasCircleIntegralOn_sub_center_inv_smul_iff {c : ℂ} {R : ℝ} (hR : R ≠ 0)
+    (f : ℂ → E) {u : E} :
+    HasCircleIntegralOn (fun z : sphere c |R| ↦
+      Checked.inv (z.val - c) (isUnit_sub_center_of_mem_sphere hR.isUnit z) • f z.val) u c R ↔
+      HasIntervalIntegral (fun θ ↦ I • f (circleMap c R θ)) u volume 0 (2 * π) := by
+  rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)]
+  apply Iff.of_eq
   congr 1
   funext θ
   rw [deriv_circleMap, ← circleMap_sub_center c R θ, smul_smul,
@@ -332,13 +369,14 @@ over the circles `‖z - c‖ = r` and `‖z - c‖ = R` are equal to each other
 theorem circleIntegral_sub_center_inv_smul_eq_of_differentiable_on_annulus_off_countable {c : ℂ}
     {r R : ℝ} (h0 : 0 < r) (hle : r ≤ R) {f : ℂ → E} {s : Set ℂ} (hs : s.Countable)
     (hc : ContinuousOn f (closedBall c R \ ball c r))
-    (hd : ∀ z ∈ (ball c R \ closedBall c r) \ s, DifferentiableAt ℂ f z) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - c)
-      (isUnit_sub_center_of_mem_sphere (h0.trans_le hle).ne'.isUnit z) • f z.val) c R =
-    circleIntegralOn (fun z : sphere c |r| ↦ Checked.inv (z.val - c)
-      (isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z) • f z.val) c r := by
-  rw [circleIntegralOn_sub_center_inv_smul_eq_intervalIntegral (h0.trans_le hle).ne',
-    circleIntegralOn_sub_center_inv_smul_eq_intervalIntegral h0.ne']
+    (hd : ∀ z ∈ (ball c R \ closedBall c r) \ s, DifferentiableAt ℂ f z)
+    {u v : E}
+    (hu : HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - c)
+      (isUnit_sub_center_of_mem_sphere (h0.trans_le hle).ne'.isUnit z) • f z.val) u c R)
+    (hv : HasCircleIntegralOn (fun z : sphere c |r| ↦ Checked.inv (z.val - c)
+      (isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z) • f z.val) v c r) : u = v := by
+  rw [hasCircleIntegralOn_sub_center_inv_smul_iff (h0.trans_le hle).ne'] at hu
+  rw [hasCircleIntegralOn_sub_center_inv_smul_iff h0.ne'] at hv
   /- We apply the previous lemma to `fun z ↦ f (c + exp z)` on the rectangle
     `[log r, log R] × [0, 2 * π]`. -/
   set A := closedBall c R \ ball c r
@@ -356,8 +394,25 @@ theorem circleIntegral_sub_center_inv_smul_eq_of_differentiable_on_annulus_off_c
       DifferentiableAt ℂ (f ∘ g) z := by
     refine fun z hz => (hd (g z) ⟨?_, hz.2⟩).comp z (hdg _)
     simpa [g, dist_eq, norm_exp, hle, and_comm] using hz.1.1
-  simpa [g, circleMap, exp_periodic _, sub_eq_zero, ← exp_add] using
-    integral_boundary_rect_eq_zero_of_differentiable_on_off_countable _ ⟨a, 0⟩ ⟨b, 2 * π⟩ _ hs hc hd
+  let T : E →L[ℂ] UniformSpace.Completion E := UniformSpace.Completion.toComplL
+  have ht := T.continuous.comp_continuousOn hc
+  have hx : ContinuousOn (fun x : ℝ ↦ T (f (g (x + (0 : ℝ) * I)))) [[a, b]] := by
+    refine ht.comp (f := fun x : ℝ ↦ x + (0 : ℝ) * I) (by fun_prop) fun x hx ↦ ?_
+    simpa [R, mem_reProdIm] using And.intro hx (left_mem_uIcc (a := (0 : ℝ)) (b := 2 * π))
+  obtain ⟨p, hp⟩ := (hx.intervalIntegrable (μ := volume)).intervalIntegralExists
+  have hq : HasIntervalIntegral (fun x ↦ T (f (g (x + (2 * π : ℝ) * I)))) p volume a b := by
+    simpa [g, exp_periodic _] using hp
+  have hy {d : ℝ} {x : E} (h : HasIntervalIntegral (fun θ ↦ I • f (circleMap c (Real.exp d) θ))
+      x volume 0 (2 * π)) :
+      HasIntervalIntegral (fun y ↦ T (f (g (d + y * I)))) ((-I) • T x) volume 0 (2 * π) := by
+    simpa [Function.comp_def, g, circleMap, ← exp_add, smul_smul] using
+      (h.continuousLinearMap (T.restrictScalars ℝ)).smul (-I)
+  have he := integral_boundary_rect_eq_zero_of_differentiable_on_off_countable
+    (T ∘ f ∘ g) ⟨a, 0⟩ ⟨b, 2 * π⟩ _ hs ht
+    (fun x hx ↦ T.differentiableAt.comp x (hd x hx)) hp hq (hy hu) (hy hv)
+  apply UniformSpace.Completion.coe_injective E
+  change T u = T v
+  simpa [smul_smul, sub_eq_zero] using he
 
 /-- **Cauchy-Goursat theorem** for an annulus. If `f : ℂ → E` is continuous on the closed annulus
 `r ≤ ‖z - c‖ ≤ R`, `0 < r ≤ R`, and is complex differentiable at all but countably many points of
@@ -366,34 +421,44 @@ to each other. -/
 theorem circleIntegral_eq_of_differentiable_on_annulus_off_countable {c : ℂ} {r R : ℝ} (h0 : 0 < r)
     (hle : r ≤ R) {f : ℂ → E} {s : Set ℂ} (hs : s.Countable)
     (hc : ContinuousOn f (closedBall c R \ ball c r))
-    (hd : ∀ z ∈ (ball c R \ closedBall c r) \ s, DifferentiableAt ℂ f z) :
-    (∮ z in C(c, R), f z) = ∮ z in C(c, r), f z := by
+    (hd : ∀ z ∈ (ball c R \ closedBall c r) \ s, DifferentiableAt ℂ f z)
+    {u v : E} (hu : HasCircleIntegral f u c R) (hv : HasCircleIntegral f v c r) : u = v := by
   have hcont : Continuous (fun z : ℂ ↦ z - c) := continuous_id.sub continuous_const
-  simpa only [inv_smul_smul₀, circleIntegralOn_sphere, circleIntegral] using
-    (circleIntegral_sub_center_inv_smul_eq_of_differentiable_on_annulus_off_countable
-      (f := fun z ↦ (z - c) • f z) h0 hle hs (hcont.continuousOn.fun_smul hc) fun z hz =>
-      (differentiableAt_id.sub_const c).smul (hd z hz))
+  refine circleIntegral_sub_center_inv_smul_eq_of_differentiable_on_annulus_off_countable
+    (f := fun z ↦ (z - c) • f z) h0 hle hs (hcont.continuousOn.fun_smul hc)
+    (fun z hz ↦ (differentiableAt_id.sub_const c).smul (hd z hz)) ?_ ?_
+  · simpa only [inv_smul_smul₀] using
+      hu.restrict (.of_forall (circleMap_mem_sphere' c R))
+  · simpa only [inv_smul_smul₀] using
+      hv.restrict (.of_forall (circleMap_mem_sphere' c r))
 
 end annulus
-
-variable [CompleteSpace E]
 
 section circle
 /-!
 ## Circle integrals
 -/
 
-/-- **Cauchy integral formula** for the value at the center of a disc. If `f` is continuous on a
-punctured closed disc of radius `R`, is differentiable at all but countably many points of the
-interior of this disc, and has a limit `y` at the center of the disc, then the integral
-$\oint_{‖z-c‖=R} \frac{f(z)}{z-c}\,dz$ is equal to `2πiy`. -/
-theorem circleIntegral_sub_center_inv_smul_of_differentiable_on_off_countable_of_tendsto {c : ℂ}
+private theorem hasIntervalIntegral_of_completion {g : ℝ → E} {v : E}
+    (hg : IntervalIntegrable g volume 0 (2 * π))
+    (h : HasIntervalIntegral (fun θ ↦ (g θ : UniformSpace.Completion E))
+      (v : UniformSpace.Completion E) volume 0 (2 * π)) :
+    HasIntervalIntegral g v volume 0 (2 * π) := by
+  rw [hasIntervalIntegral_iff_of_le Real.two_pi_pos.le] at h ⊢
+  have hi := (intervalIntegrable_iff_integrableOn_Ioc_of_le Real.two_pi_pos.le).mp hg
+  exact ⟨hi, hi.completedIntegral_eq_integral.trans h.integral_eq⟩
+
+private theorem hasIntervalIntegral_sub_center [CompleteSpace E] {c : ℂ}
     {R : ℝ} (h0 : 0 < R) {f : ℂ → E} {y : E} {s : Set ℂ} (hs : s.Countable)
     (hc : ContinuousOn f (closedBall c R \ {c}))
     (hd : ∀ z ∈ (ball c R \ {c}) \ s, DifferentiableAt ℂ f z) (hy : Tendsto f (𝓝[{c}ᶜ] c) (𝓝 y)) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - c)
-      (isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z) • f z.val) c R =
-      (2 * π * I : ℂ) • y := by
+    HasIntervalIntegral (fun θ ↦ I • f (circleMap c R θ)) ((2 * π * I : ℂ) • y)
+      volume 0 (2 * π) := by
+  have hi : ContinuousOn (fun θ ↦ I • f (circleMap c R θ)) [[0, 2 * π]] :=
+    continuousOn_const.smul <| hc.comp (continuous_circleMap c R).continuousOn fun θ _ ↦
+      ⟨sphere_subset_closedBall (circleMap_mem_sphere c h0.le θ), circleMap_ne_center h0.ne'⟩
+  obtain ⟨u, hu⟩ := (hi.intervalIntegrable (μ := volume)).intervalIntegralExists
+  suffices u = (2 * π * I : ℂ) • y by exact this ▸ hu
   rw [← sub_eq_zero, ← norm_le_zero_iff]
   refine le_of_forall_gt_imp_ge_of_dense fun ε ε0 => ?_
   obtain ⟨δ, δ0, hδ⟩ : ∃ δ > (0 : ℝ), ∀ z ∈ closedBall c δ \ {c}, dist (f z) y < ε / (2 * π) :=
@@ -405,27 +470,50 @@ theorem circleIntegral_sub_center_inv_smul_of_differentiable_on_off_countable_of
     sdiff_subset_sdiff_right (singleton_subset_iff.2 <| mem_ball_self hr0)
   have hsub' : ball c R \ closedBall c r ⊆ ball c R \ {c} :=
     sdiff_subset_sdiff_right (singleton_subset_iff.2 <| mem_closedBall_self hr0.le)
-  rw [circleIntegral_sub_center_inv_smul_eq_of_differentiable_on_annulus_off_countable hr0
-    hrR hs (hc.mono hsub) (fun z hz ↦ hd z ⟨hsub' hz.1, hz.2⟩),
-    circleIntegralOn_sub_center_inv_smul_eq_intervalIntegral hr0.ne']
   have hz (θ : ℝ) : circleMap c r θ ∈ closedBall c r \ {c} :=
     ⟨sphere_subset_closedBall (circleMap_mem_sphere c hr0.le θ), circleMap_ne_center hr0.ne'⟩
   have hcont : ContinuousOn (fun θ ↦ I • f (circleMap c r θ)) [[0, 2 * π]] :=
     continuousOn_const.smul <|
       hc.comp (continuous_circleMap c r).continuousOn fun θ _ ↦
         ⟨closedBall_subset_closedBall hrR (hz θ).1, (hz θ).2⟩
-  have hconst : (∫ _ : ℝ in 0..2 * π, I • y) = (2 * π * I : ℂ) • y := by
-    rw [intervalIntegral.integral_const, sub_zero, ← coe_smul, smul_smul, ofReal_mul,
-      ofReal_ofNat]
-  rw [← hconst, ← intervalIntegral.integral_sub hcont.intervalIntegrable
-    intervalIntegrable_const]
+  obtain ⟨v, hv⟩ := (hcont.intervalIntegrable (μ := volume)).intervalIntegralExists
+  have he := circleIntegral_sub_center_inv_smul_eq_of_differentiable_on_annulus_off_countable
+      hr0 hrR hs (hc.mono hsub) (fun z hz ↦ hd z ⟨hsub' hz.1, hz.2⟩)
+      ((hasCircleIntegralOn_sub_center_inv_smul_iff h0.ne' f).mpr hu)
+      ((hasCircleIntegralOn_sub_center_inv_smul_iff hr0.ne' f).mpr hv)
+  have hconst : HasIntervalIntegral (fun _ ↦ I • y) ((2 * π * I : ℂ) • y) volume 0 (2 * π) := by
+    simpa only [intervalIntegral.integral_const, sub_zero, ← coe_smul, smul_smul, ofReal_mul,
+      ofReal_ofNat] using hasIntervalIntegral_intervalIntegral
+        (hasIntervalIntegral_const (μ := volume) (a := 0) (b := 2 * π)
+          (I • y)).intervalIntegralExists
+  rw [he, ← (hv.sub hconst).intervalIntegral_eq]
   calc
     _ ≤ (ε / (2 * π)) * |2 * π - 0| := by
-      apply intervalIntegral.norm_integral_le_of_norm_le_const
+      refine intervalIntegral.norm_integral_le_of_norm_le_const ?_ _
       intro θ _
-      rw [← smul_sub, norm_smul, norm_I, one_mul, ← dist_eq_norm]
+      rw [Pi.sub_apply, ← smul_sub, norm_smul, norm_I, one_mul, ← dist_eq_norm]
       exact (hδ _ ⟨closedBall_subset_closedBall hrδ (hz θ).1, (hz θ).2⟩).le
     _ = ε := by rw [sub_zero, abs_of_pos Real.two_pi_pos, div_mul_cancel₀]
+
+/-- **Cauchy integral formula** for the value at the center of a disc. If `f` is continuous on a
+punctured closed disc of radius `R`, is differentiable at all but countably many points of the
+interior of this disc, and has a limit `y` at the center of the disc, then the integral
+$\oint_{‖z-c‖=R} \frac{f(z)}{z-c}\,dz$ is equal to `2πiy`. -/
+theorem circleIntegral_sub_center_inv_smul_of_differentiable_on_off_countable_of_tendsto {c : ℂ}
+    {R : ℝ} (h0 : 0 < R) {f : ℂ → E} {y : E} {s : Set ℂ} (hs : s.Countable)
+    (hc : ContinuousOn f (closedBall c R \ {c}))
+    (hd : ∀ z ∈ (ball c R \ {c}) \ s, DifferentiableAt ℂ f z) (hy : Tendsto f (𝓝[{c}ᶜ] c) (𝓝 y)) :
+    HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - c)
+      (isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z) • f z.val) ((2 * π * I : ℂ) • y) c R := by
+  rw [hasCircleIntegralOn_sub_center_inv_smul_iff h0.ne']
+  let T : E →L[ℂ] UniformSpace.Completion E := UniformSpace.Completion.toComplL
+  have hi : ContinuousOn (fun θ ↦ I • f (circleMap c R θ)) [[0, 2 * π]] :=
+    continuousOn_const.smul <| hc.comp (continuous_circleMap c R).continuousOn fun θ _ ↦
+      ⟨sphere_subset_closedBall (circleMap_mem_sphere c h0.le θ), circleMap_ne_center h0.ne'⟩
+  apply hasIntervalIntegral_of_completion hi.intervalIntegrable
+  have h := hasIntervalIntegral_sub_center h0 hs (T.continuous.comp_continuousOn hc)
+    (fun x hx ↦ T.differentiableAt.comp x (hd x hx)) (T.continuous.continuousAt.tendsto.comp hy)
+  simpa only [Function.comp_apply, T, UniformSpace.Completion.coe_smul] using! h
 
 /--
 **Cauchy integral formula** for the value at the center of a disc. If `f : ℂ → E` is continuous on a
@@ -436,36 +524,32 @@ points of its interior, then the integral $\oint_{|z-c|=R} \frac{f(z)}{z-c}\,dz$
 theorem circleIntegral_sub_center_inv_smul_of_differentiable_on_off_countable {R : ℝ} (h0 : 0 < R)
     {f : ℂ → E} {c : ℂ} {s : Set ℂ} (hs : s.Countable) (hc : ContinuousOn f (closedBall c R))
     (hd : ∀ z ∈ ball c R \ s, DifferentiableAt ℂ f z) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - c)
-      (isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z) • f z.val) c R =
-      (2 * π * I : ℂ) • f c :=
+    HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - c)
+      (isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z) • f z.val) ((2 * π * I : ℂ) • f c) c R :=
   circleIntegral_sub_center_inv_smul_of_differentiable_on_off_countable_of_tendsto h0 hs
     (hc.mono sdiff_subset) (fun z hz => hd z ⟨hz.1.1, hz.2⟩)
     (hc.continuousAt <| closedBall_mem_nhds _ h0).continuousWithinAt
 
-omit [CompleteSpace E] in
 /-- **Cauchy-Goursat theorem** for a disk: if `f : ℂ → E` is continuous on a closed disk
 `{z | ‖z - c‖ ≤ R}` and is complex differentiable at all but countably many points of its interior,
 then the integral $\oint_{|z-c|=R}f(z)\,dz$ equals zero. -/
 theorem circleIntegral_eq_zero_of_differentiable_on_off_countable {R : ℝ} (h0 : 0 ≤ R) {f : ℂ → E}
     {c : ℂ} {s : Set ℂ} (hs : s.Countable) (hc : ContinuousOn f (closedBall c R))
-    (hd : ∀ z ∈ ball c R \ s, DifferentiableAt ℂ f z) : (∮ z in C(c, R), f z) = 0 := by
-  wlog hE : CompleteSpace E generalizing
-  · simp [circleIntegral, intervalIntegral, integral, hE]
-  rcases h0.eq_or_lt with (rfl | h0); · apply circleIntegral.integral_radius_zero
+    (hd : ∀ z ∈ ball c R \ s, DifferentiableAt ℂ f z) : HasCircleIntegral f 0 c R := by
+  rcases h0.eq_or_lt with rfl | h0
+  · exact .zero_radius
   have hcont : Continuous (fun z : ℂ ↦ z - c) := continuous_id.sub continuous_const
-  simpa only [inv_smul_smul₀, circleIntegralOn_sphere, circleIntegral,
-    sub_self, zero_smul, smul_zero] using
-    (circleIntegral_sub_center_inv_smul_of_differentiable_on_off_countable
-      (f := fun z ↦ (z - c) • f z) h0 hs (hcont.continuousOn.fun_smul hc) fun z hz =>
-      (differentiableAt_id.sub_const c).smul (hd z hz))
+  have h := circleIntegral_sub_center_inv_smul_of_differentiable_on_off_countable
+    (f := fun z ↦ (z - c) • f z) h0 hs (hcont.continuousOn.fun_smul hc) fun z hz ↦
+    (differentiableAt_id.sub_const c).smul (hd z hz)
+  rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)] at h
+  simpa only [HasCircleIntegral, inv_smul_smul₀, sub_self, zero_smul, smul_zero] using h
 
-omit [CompleteSpace E] in
 /-- **Cauchy-Goursat theorem** for a disk: if `f : ℂ → E` is continuous on a closed disk
 `{z | ‖z - c‖ ≤ R}` and is complex differentiable on the open disk,
 then the integral $\oint_{|z-c|=R}f(z)\,dz$ equals zero. -/
 theorem _root_.DiffContOnCl.circleIntegral_eq_zero {R : ℝ} (h0 : 0 ≤ R) {f : ℂ → E}
-    {c : ℂ} (hc : DiffContOnCl ℂ f (ball c R)) : ∮ z in C(c, R), f z = 0 :=
+    {c : ℂ} (hc : DiffContOnCl ℂ f (ball c R)) : HasCircleIntegral f 0 c R :=
   circleIntegral_eq_zero_of_differentiable_on_off_countable h0 countable_empty
     hc.continuousOn_ball fun _z hz ↦ hc.differentiableAt isOpen_ball hz.1
 
@@ -475,9 +559,7 @@ theorem _root_.DiffContOnCl.circleIntegral_eq_zero {R : ℝ} (h0 : 0 ≤ R) {f :
 theorem circleIntegral_sub_inv_smul_of_differentiable_on_off_countable_aux {R : ℝ} {c w : ℂ}
     {f : ℂ → E} {s : Set ℂ} (hs : s.Countable) (hw : w ∈ ball c R \ s)
     (hc : ContinuousOn f (closedBall c R)) (hd : ∀ x ∈ ball c R \ s, DifferentiableAt ℂ f x) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - w)
-      (isUnit_sub_of_mem_sphere_of_mem_ball hw.1 z) • f z.val) c R =
-      (2 * π * I : ℂ) • f w := by
+    HasCircleIntegralOn (cauchyIntegralKernel f c R ⟨w, hw.1⟩) ((2 * π * I : ℂ) • f w) c R := by
   have hR : 0 < R := dist_nonneg.trans_lt hw.1
   set F : ℂ → E := dslope f w
   have hws : (insert w s).Countable := hs.insert w
@@ -490,50 +572,42 @@ theorem circleIntegral_sub_inv_smul_of_differentiable_on_off_countable_aux {R : 
   let u (θ : ℝ) : IsUnit (circleMap c R θ - w) :=
     isUnit_sub_of_mem_sphere_of_mem_ball hw.1 ⟨circleMap c R θ, circleMap_mem_sphere' c R θ⟩
   let k (θ : ℝ) := Checked.inv (circleMap c R θ - w) (u θ)
-  have hk : Continuous k := ((continuous_circleMap c R).sub continuous_const).fun_inv₀
-  have hd' : Continuous (deriv (circleMap c R)) := by
-    rw [funext (deriv_circleMap c R)]
-    fun_prop
-  have hcf : ContinuousOn (fun θ : ℝ ↦ f (circleMap c R θ)) [[0, 2 * π]] :=
-    hc.comp (continuous_circleMap c R).continuousOn fun θ _ ↦
-      sphere_subset_closedBall (circleMap_mem_sphere c hR.le θ)
-  have hint : IntervalIntegrable
-      (fun θ : ℝ ↦ deriv (circleMap c R) θ • k θ • f (circleMap c R θ)) volume 0 (2 * π) :=
-    (hd'.continuousOn.smul (hk.continuousOn.smul hcf)).intervalIntegrable
-  have hint' : IntervalIntegrable
-      (fun θ : ℝ ↦ deriv (circleMap c R) θ • k θ • f w) volume 0 (2 * π) :=
-    (hd'.smul (hk.smul continuous_const)).intervalIntegrable _ _
   have heq (θ : ℝ) : F (circleMap c R θ) = k θ • f (circleMap c R θ) - k θ • f w := by
     have hne : circleMap c R θ ≠ w := sub_ne_zero.mp (u θ).ne_zero
     dsimp only [F]
     rw [dslope_of_ne f hne]
     exact smul_sub _ _ _
-  have hkernel : (∫ θ in 0..2 * π, deriv (circleMap c R) θ • k θ) = 2 * π * I := by
-    simpa only [circleIntegralOn_sphere, k] using circleIntegral.integral_sub_inv_of_mem_ball hw.1
-  simp only [circleIntegral, heq, smul_sub] at HI
-  rw [intervalIntegral.integral_sub hint hint'] at HI
-  simp only [← smul_assoc, intervalIntegral.integral_smul_const, hkernel] at HI
-  simpa only [circleIntegralOn_sphere, k, smul_assoc] using (sub_eq_zero.mp HI)
+  have hker := (hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)).mp
+    (circleIntegral.hasCircleIntegralOn_sub_inv_of_mem_ball hw.1)
+  let T : ℂ →L[ℂ] E := ContinuousLinearMap.toSpanSingleton ℂ (f w)
+  have hcst := hker.continuousLinearMap (T.restrictScalars ℝ)
+  rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)]
+  unfold HasCircleIntegral at HI
+  convert! HI.add hcst using 1
+  · funext θ
+    change deriv (circleMap c R) θ • k θ • f (circleMap c R θ) =
+      deriv (circleMap c R) θ • F (circleMap c R θ) + (deriv (circleMap c R) θ • k θ) • f w
+    rw [heq, smul_sub, smul_assoc, sub_add_cancel]
+  · rw [zero_add]
+    rfl
 
-/-- **Cauchy integral formula**: if `f : ℂ → E` is continuous on a closed disc of radius `R` and is
-complex differentiable at all but countably many points of its interior, then for any `w` in this
-interior we have $\frac{1}{2πi}\oint_{|z-c|=R}(z-w)^{-1}f(z)\,dz=f(w)$.
--/
-theorem two_pi_I_inv_smul_circleIntegral_sub_inv_smul_of_differentiable_on_off_countable {R : ℝ}
+private theorem integral_sub_inv_smul_of_completeSpace [CompleteSpace E] {R : ℝ}
     {c w : ℂ} {f : ℂ → E} {s : Set ℂ} (hs : s.Countable) (hw : w ∈ ball c R)
     (hc : ContinuousOn f (closedBall c R)) (hd : ∀ x ∈ ball c R \ s, DifferentiableAt ℂ f x) :
-    (2 * π * I : ℂ)⁻¹ • circleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - w)
-      (isUnit_sub_of_mem_sphere_of_mem_ball hw z) • f z.val) c R = f w := by
+    HasCircleIntegralOn (cauchyIntegralKernel f c R ⟨w, hw⟩) ((2 * π * I : ℂ) • f w) c R := by
   have hR : 0 < R := dist_nonneg.trans_lt hw
   suffices w ∈ closure (ball c R \ s) by
     lift R to ℝ≥0 using hR.le
     let w' : ball c (R : ℝ) := ⟨w, hw⟩
-    let G (w : ball c (R : ℝ)) : E := (2 * π * I : ℂ)⁻¹ •
-      circleIntegralOn (fun z : sphere c |(R : ℝ)| ↦ Checked.inv (z.val - w.val)
-        (isUnit_sub_of_mem_sphere_of_mem_ball w.2 z) • f z.val) c R
+    have hi := (hc.mono sphere_subset_closedBall).circleIntegrable R.coe_nonneg
+    let V (z : ball c (R : ℝ)) := circleIntegralOn (cauchyIntegralKernel f c R z) c R
+      (hi.circleIntegralOnExists_cauchyIntegralKernel z)
+    have hV (z : ball c (R : ℝ)) : HasCircleIntegralOn (cauchyIntegralKernel f c R z) (V z) c R :=
+      (hi.circleIntegralOnExists_cauchyIntegralKernel z).hasCircleIntegralOn
+    let G (z : ball c (R : ℝ)) : E := (2 * π * I : ℂ)⁻¹ • V z
     have A : ContinuousAt G w' := by
-      have hseries := hasFPowerSeriesOn_cauchy_integral
-        ((hc.mono sphere_subset_closedBall).circleIntegrable R.coe_nonneg) hR
+      have hseries := hasFPowerSeriesOn_cauchy_integral (R := R) hR
+        (hi.cauchyPowerSeriesExists hR.ne'.isUnit) hV
       have hmem : w' ∈ Subtype.val ⁻¹' Metric.eball c (R : ℝ≥0∞) := by
         simpa only [Set.mem_preimage, Metric.eball_coe] using hw
       exact (hseries.continuousOn continuous_subtype_val).continuousAt
@@ -542,12 +616,18 @@ theorem two_pi_I_inv_smul_circleIntegral_sub_inv_smul_of_differentiable_on_off_c
       (hc.continuousAt (closedBall_mem_nhds_of_mem hw)).comp continuous_subtype_val.continuousAt
     have hfreq := mem_closure_iff_frequently.1 this
     rw [← (isOpen_ball.isOpenEmbedding_subtypeVal.map_nhds_eq w'), frequently_map] at hfreq
-    apply tendsto_nhds_unique_of_frequently_eq A B
-    exact hfreq.mono fun z hz ↦
-      (show G z = f z.val by
-        dsimp only [G]
-        rw [circleIntegral_sub_inv_smul_of_differentiable_on_off_countable_aux hs hz hc hd,
-          inv_smul_smul₀])
+    have he : G w' = f w := by
+      apply tendsto_nhds_unique_of_frequently_eq A B
+      exact hfreq.mono fun z hz ↦
+        (show G z = f z.val by
+          have h := (hV z).unique
+            (circleIntegral_sub_inv_smul_of_differentiable_on_off_countable_aux hs hz hc hd)
+          dsimp only [G]
+          rw [h, inv_smul_smul₀])
+    rw [← he]
+    unfold G
+    rw [smul_inv_smul₀]
+    exact hV w'
   refine mem_closure_iff_nhds.2 fun t ht => ?_
   -- TODO: generalize to any vector space over `ℝ`
   set g : ℝ → ℂ := fun x => w + ofReal x
@@ -569,19 +649,43 @@ interior we have $\oint_{|z-c|=R}(z-w)^{-1}f(z)\,dz=2πif(w)$.
 theorem circleIntegral_sub_inv_smul_of_differentiable_on_off_countable {R : ℝ} {c w : ℂ} {f : ℂ → E}
     {s : Set ℂ} (hs : s.Countable) (hw : w ∈ ball c R) (hc : ContinuousOn f (closedBall c R))
     (hd : ∀ x ∈ ball c R \ s, DifferentiableAt ℂ f x) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - w)
-      (isUnit_sub_of_mem_sphere_of_mem_ball hw z) • f z.val) c R =
-      (2 * π * I : ℂ) • f w := by
-  rw [← two_pi_I_inv_smul_circleIntegral_sub_inv_smul_of_differentiable_on_off_countable
-    hs hw hc hd, smul_inv_smul₀]
+    HasCircleIntegralOn (cauchyIntegralKernel f c R ⟨w, hw⟩) ((2 * π * I : ℂ) • f w) c R := by
+  let T : E →L[ℂ] UniformSpace.Completion E := UniformSpace.Completion.toComplL
+  have h := integral_sub_inv_smul_of_completeSpace hs hw (T.continuous.comp_continuousOn hc)
+    (fun x hx ↦ T.differentiableAt.comp x (hd x hx))
+  rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)] at h ⊢
+  refine hasIntervalIntegral_of_completion ?_ ?_
+  · have hR : 0 < R := dist_nonneg.trans_lt hw
+    have hcf : ContinuousOn (fun θ : ℝ ↦ f (circleMap c R θ)) [[0, 2 * π]] :=
+      hc.comp (continuous_circleMap c R).continuousOn fun θ _ ↦
+        sphere_subset_closedBall (circleMap_mem_sphere c hR.le θ)
+    have hd' : Continuous (deriv (circleMap c R)) := by
+      rw [funext (deriv_circleMap c R)]
+      fun_prop
+    exact (hd'.continuousOn.smul ((continuous_circleMap_inv hw).continuousOn.smul hcf)
+      ).intervalIntegrable
+  · simpa only [cauchyIntegralKernel, Function.comp_apply, T, UniformSpace.Completion.coe_smul]
+      using! h
+
+/-- **Cauchy integral formula**: if `f : ℂ → E` is continuous on a closed disc of radius `R` and is
+complex differentiable at all but countably many points of its interior, then for any `w` in this
+interior we have $\frac{1}{2πi}\oint_{|z-c|=R}(z-w)^{-1}f(z)\,dz=f(w)$.
+-/
+theorem two_pi_I_inv_smul_circleIntegral_sub_inv_smul_of_differentiable_on_off_countable {R : ℝ}
+    {c w : ℂ} {f : ℂ → E} {s : Set ℂ} (hs : s.Countable) (hw : w ∈ ball c R)
+    (hc : ContinuousOn f (closedBall c R)) (hd : ∀ x ∈ ball c R \ s, DifferentiableAt ℂ f x) :
+    (2 * π * I : ℂ)⁻¹ • circleIntegralOn (cauchyIntegralKernel f c R ⟨w, hw⟩) c R
+      (circleIntegral_sub_inv_smul_of_differentiable_on_off_countable hs hw hc hd
+        ).circleIntegralOnExists = f w := by
+  rw [(circleIntegral_sub_inv_smul_of_differentiable_on_off_countable hs hw hc hd
+    ).circleIntegralOn_eq, inv_smul_smul₀]
 
 /-- **Cauchy integral formula**: if `f : ℂ → E` is complex differentiable on an open disc and is
 continuous on its closure, then for any `w` in this open ball we have
 $\oint_{|z-c|=R}(z-w)^{-1}f(z)\,dz=2πif(w)$. -/
 theorem _root_.DiffContOnCl.circleIntegral_sub_inv_smul {R : ℝ} {c w : ℂ} {f : ℂ → E}
     (h : DiffContOnCl ℂ f (ball c R)) (hw : w ∈ ball c R) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - w)
-      (isUnit_sub_of_mem_sphere_of_mem_ball hw z) • f z.val) c R = (2 * π * I : ℂ) • f w :=
+    HasCircleIntegralOn (cauchyIntegralKernel f c R ⟨w, hw⟩) ((2 * π * I : ℂ) • f w) c R :=
   circleIntegral_sub_inv_smul_of_differentiable_on_off_countable countable_empty hw
     h.continuousOn_ball fun _x hx => h.differentiableAt isOpen_ball hx.1
 
@@ -590,20 +694,15 @@ continuous on its closure, then for any `w` in this open ball we have
 $\frac{1}{2πi}\oint_{|z-c|=R}(z-w)^{-1}f(z)\,dz=f(w)$. -/
 theorem _root_.DiffContOnCl.two_pi_i_inv_smul_circleIntegral_sub_inv_smul {R : ℝ} {c w : ℂ}
     {f : ℂ → E} (hf : DiffContOnCl ℂ f (ball c R)) (hw : w ∈ ball c R) :
-    (2 * π * I : ℂ)⁻¹ • circleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - w)
-      (isUnit_sub_of_mem_sphere_of_mem_ball hw z) • f z.val) c R = f w := by
-  have hR : 0 < R := not_le.mp (ball_eq_empty.not.mp (Set.nonempty_of_mem hw).ne_empty)
-  refine two_pi_I_inv_smul_circleIntegral_sub_inv_smul_of_differentiable_on_off_countable
-    countable_empty hw ?_ ?_
-  · simpa only [closure_ball c hR.ne.symm] using hf.continuousOn
-  · simpa only [sdiff_empty] using fun z hz => hf.differentiableAt isOpen_ball hz
+    (2 * π * I : ℂ)⁻¹ • circleIntegralOn (cauchyIntegralKernel f c R ⟨w, hw⟩) c R
+      (hf.circleIntegral_sub_inv_smul hw).circleIntegralOnExists = f w := by
+  rw [(hf.circleIntegral_sub_inv_smul hw).circleIntegralOn_eq, inv_smul_smul₀]
 
 /-- **Cauchy integral formula**: if `f : ℂ → E` is complex differentiable on a closed disc of radius
 `R`, then for any `w` in its interior we have $\oint_{|z-c|=R}(z-w)^{-1}f(z)\,dz=2πif(w)$. -/
 theorem _root_.DifferentiableOn.circleIntegral_sub_inv_smul {R : ℝ} {c w : ℂ} {f : ℂ → E}
     (hd : DifferentiableOn ℂ f (closedBall c R)) (hw : w ∈ ball c R) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.inv (z.val - w)
-      (isUnit_sub_of_mem_sphere_of_mem_ball hw z) • f z.val) c R = (2 * π * I : ℂ) • f w :=
+    HasCircleIntegralOn (cauchyIntegralKernel f c R ⟨w, hw⟩) ((2 * π * I : ℂ) • f w) c R :=
   (hd.mono closure_ball_subset_closedBall).diffContOnCl.circleIntegral_sub_inv_smul hw
 
 /-- **Cauchy integral formula**: if `f : ℂ → ℂ` is continuous on a closed disc of radius `R` and is
@@ -613,12 +712,11 @@ interior we have $\oint_{|z-c|=R}\frac{f(z)}{z-w}dz=2\pi i\,f(w)$.
 theorem circleIntegral_div_sub_of_differentiable_on_off_countable {R : ℝ} {c w : ℂ} {s : Set ℂ}
     (hs : s.Countable) (hw : w ∈ ball c R) {f : ℂ → ℂ} (hc : ContinuousOn f (closedBall c R))
     (hd : ∀ z ∈ ball c R \ s, DifferentiableAt ℂ f z) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.div (f z.val) (z.val - w)
-      (isUnit_sub_of_mem_sphere_of_mem_ball hw z)) c R = 2 * π * I * f w := by
-  simpa only [smul_eq_mul, div_eq_inv_mul₀] using
+    HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.div (f z.val) (z.val - w)
+      (isUnit_sub_of_mem_sphere_of_mem_ball hw z)) (2 * π * I * f w) c R := by
+  simpa only [smul_eq_mul, div_eq_inv_mul₀] using!
     circleIntegral_sub_inv_smul_of_differentiable_on_off_countable hs hw hc hd
 
-omit [CompleteSpace E] in
 /--
 **Derivative of Cauchy-type integrals**: if `f` is circle integrable and `w` does not lie on the
 circle, then for every `n : ℤ` the Cauchy-type integral
@@ -626,13 +724,14 @@ circle, then for every `n : ℤ` the Cauchy-type integral
 `-n • ∮ z in C(c, R), (z - w) ^ (n - 1) • f z` at `w`.
 -/
 theorem hasDerivAt_circleIntegral_sub_zpow_smul {f : ℂ → E} {R : ℝ} {c w : ℂ} {n : ℤ}
-    (hf : CircleIntegrable f c R) (hw : w ∉ sphere c |R|) :
-    HasDerivAt (fun x : ((sphere c |R|)ᶜ : Set ℂ) ↦
-      circleIntegralOn (fun z : sphere c |R| ↦ Checked.zpow (z.val - x.val) n
-        (fun _ ↦ (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 x.2)).isUnit) • f z.val) c R)
-      ((-n : ℂ) • circleIntegralOn (fun z : sphere c |R| ↦ Checked.zpow (z.val - w) (n - 1)
-        (fun _ ↦ (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit) • f z.val) c R)
-      ⟨w, hw⟩ Subtype.val := by
+    (hf : CircleIntegrable f c R) (hw : w ∉ sphere c |R|)
+    {V : ((sphere c |R|)ᶜ : Set ℂ) → E} {v : E}
+    (hV : ∀ᶠ x in 𝓝 (⟨w, hw⟩ : ((sphere c |R|)ᶜ : Set ℂ)),
+      HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.zpow (z.val - x.val) n
+        (fun _ ↦ (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 x.2)).isUnit) • f z.val) (V x) c R)
+    (hv : HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.zpow (z.val - w) (n - 1)
+        (fun _ ↦ (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit) • f z.val) v c R) :
+    HasDerivAt V ((-n : ℂ) • v) ⟨w, hw⟩ Subtype.val := by
   obtain ⟨d, hd, hdist⟩ := exists_ball_forall_le_norm_circleMap_sub hw
   let D : Set ℂ := (sphere c |R|)ᶜ
   let x₀ : D := ⟨w, hw⟩
@@ -643,97 +742,90 @@ theorem hasDerivAt_circleIntegral_sub_zpow_smul {f : ℂ → E} {R : ℝ} {c w :
   let F' (x : D) (θ : ℝ) := (-n : ℂ) • (circleMap 0 R θ * I) •
     k (n - 1) x θ • f (circleMap c R θ)
   have hD : IsOpen D := isClosed_sphere.isOpen_compl
-  have hK (m : ℤ) (x : D) : Continuous (k m x) :=
-    ((continuous_circleMap c R).sub continuous_const).zpow₀ m
-  have hθ : Continuous (fun θ : ℝ ↦ circleMap 0 R θ * I) :=
-    (continuous_circleMap 0 R).mul continuous_const
   have hfi : IntervalIntegrable (fun θ ↦ f (circleMap c R θ)) volume 0 (2 * π) := hf
-  have hfm : AEStronglyMeasurable (fun θ ↦ f (circleMap c R θ))
-      (volume.restrict (uIoc 0 (2 * π))) := (intervalIntegrable_iff.1 hfi).aestronglyMeasurable
   have hupper : 0 < |R| + dist c w + d :=
     add_pos_of_nonneg_of_pos (add_nonneg (abs_nonneg _) dist_nonneg) hd
   let M := |(n : ℝ)| * |R| * max
     (Checked.zpow d (n - 1) (fun _ ↦ hd.ne'.isUnit))
     (Checked.zpow (|R| + dist c w + d) (n - 1) (fun _ ↦ hupper.ne'.isUnit))
-  have hdiff : HasDerivAt (fun x : D ↦ ∫ θ in 0..2 * π, F x θ)
-      (∫ θ in 0..2 * π, F' x₀ θ) x₀ Subtype.val := by
-    refine (intervalIntegral.hasDerivAt_integral_of_dominated_loc_of_deriv_le
-      (F' := F') (bound := fun θ ↦ M * ‖f (circleMap c R θ)‖)
-      (continuous_subtype_val.continuousAt.preimage_mem_nhds (ball_mem_nhds w hd))
-      ?_ ?_ ?_ ?_ (hfi.norm.const_mul M) ?_ hD.isOpenEmbedding_subtypeVal).2
-    · -- Measurability of the integrand for parameters close to the evaluation point.
-      filter_upwards with x
-      exact hθ.aestronglyMeasurable.smul ((hK n x).aestronglyMeasurable.smul hfm)
-    · -- Integrability of the integrand at the evaluation point.
-      exact (hfi.continuousOn_smul (hK n x₀).continuousOn).continuousOn_smul hθ.continuousOn
-    · -- Measurability of the differentiated integrand.
-      exact (hθ.aestronglyMeasurable.smul
-        ((hK (n - 1) x₀).aestronglyMeasurable.smul hfm)).const_smul _
-    · -- Uniform bound for the differentiated integrand.
-      filter_upwards with θ _ x hx
-      have hlb : d ≤ ‖circleMap c R θ - x.val‖ := hdist x.val hx θ
-      have hpos := hd.trans_le hlb
-      have hub : ‖circleMap c R θ - x.val‖ ≤ |R| + dist c w + d := by
-        have := mem_ball.1 hx
-        linarith [norm_circleMap_sub_le c R θ x.val, dist_triangle_right c x.val w]
-      have key : ‖circleMap c R θ - x.val‖ ^ (n - 1) ≤
-          max (d ^ (n - 1)) ((|R| + dist c w + d) ^ (n - 1)) := by
-        rcases le_or_gt 0 (n - 1) with h | h
-        · exact le_max_of_le_right (zpow_le_zpow_left₀ h (norm_nonneg _) hub)
-        · refine le_max_of_le_left ?_
-          simp only [show n - 1 = -(1 - n) by ring, zpow_neg₀ hpos.ne', zpow_neg₀ hd.ne']
-          exact inv_anti₀ (zpow_pos hd _) (zpow_le_zpow_left₀ (by omega) hd.le hlb)
-      have hnorm : ‖F' x θ‖ = |(n : ℝ)| * |R| *
-          ‖circleMap c R θ - x.val‖ ^ (n - 1) * ‖f (circleMap c R θ)‖ := by
-        simp only [F', k, norm_smul, norm_neg, Complex.norm_intCast, norm_zpow, norm_mul,
-          Complex.norm_I, mul_one, norm_circleMap_zero]
-        ring
-      rw [hnorm]
-      exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left key (by positivity))
-        (norm_nonneg _)
-    · -- Differentiate the kernel in the open coordinate domain.
-      filter_upwards with θ _ x _
-      let q (x : D) : {y : ℂ // n < 0 → IsUnit y} := ⟨circleMap c R θ - x.val, fun _ ↦ u x θ⟩
-      have he : HasFDerivAt (fun y : D ↦ circleMap c R θ - y.val)
-          (ContinuousLinearMap.toSpanSingleton ℂ (-1 : ℂ)) x Subtype.val := by
-        simpa only [HasFDerivAt, Function.comp_def, id_eq] using
-          ((hasDerivAt_id x.val).const_sub (circleMap c R θ)).hasFDerivAt.comp_tendsto
-            Subtype.val (continuous_subtype_val.continuousAt.tendsto.prodMap (tendsto_pure_pure ..))
-      have hp := (hasDerivAt_zpow n (q x)).hasFDerivAt.comp x (f := q)
-        (by simpa only [q, Function.comp_def] using he)
-        continuous_subtype_val.continuousAt Topology.IsEmbedding.subtypeVal
-      let A : ℂ →L[ℂ] E := (circleMap 0 R θ * I) •
-        ContinuousLinearMap.toSpanSingleton ℂ (f (circleMap c R θ))
-      have hA := A.hasFDerivAt.comp x hp continuous_subtype_val.continuousAt Topology.IsEmbedding.id
-      convert hA.hasDerivAt using 1
-      · rfl
-      · simp only [F', A, k, q, ContinuousLinearMap.comp_apply, smul_apply,
-          ContinuousLinearMap.toSpanSingleton_apply, smul_eq_mul, mul_neg, mul_one]
-        split_ifs with hn
-        · simp [hn]
-        · module
-  simpa only [circleIntegralOn_sphere, deriv_circleMap, F, F', k, x₀,
-    intervalIntegral.integral_smul] using hdiff
+  have hV' : ∀ᶠ x in 𝓝 x₀, HasIntervalIntegral (F x) (V x) volume 0 (2 * π) := by
+    refine hV.mono fun x hx ↦ ?_
+    rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)] at hx
+    simpa only [deriv_circleMap, F, k] using hx
+  have hv' : HasIntervalIntegral (F' x₀) ((-n : ℂ) • v) volume 0 (2 * π) := by
+    rw [hasCircleIntegralOn_iff_intervalIntegral _ (circleMap_mem_sphere' c R)] at hv
+    simpa only [deriv_circleMap, F', k, x₀] using hv.smul (-n : ℂ)
+  refine intervalIntegral.hasDerivAt_integral_of_dominated_loc_of_deriv_le
+    (F' := F') (bound := fun θ ↦ M * ‖f (circleMap c R θ)‖)
+    (continuous_subtype_val.continuousAt.preimage_mem_nhds (ball_mem_nhds w hd))
+    hV' hv' ?_ (hfi.norm.const_mul M) ?_ hD.isOpenEmbedding_subtypeVal
+  · -- Uniform bound for the differentiated integrand.
+    filter_upwards with θ _ x hx
+    have hlb : d ≤ ‖circleMap c R θ - x.val‖ := hdist x.val hx θ
+    have hpos := hd.trans_le hlb
+    have hub : ‖circleMap c R θ - x.val‖ ≤ |R| + dist c w + d := by
+      have := mem_ball.1 hx
+      linarith [norm_circleMap_sub_le c R θ x.val, dist_triangle_right c x.val w]
+    have key : ‖circleMap c R θ - x.val‖ ^ (n - 1) ≤
+        max (d ^ (n - 1)) ((|R| + dist c w + d) ^ (n - 1)) := by
+      rcases le_or_gt 0 (n - 1) with h | h
+      · exact le_max_of_le_right (zpow_le_zpow_left₀ h (norm_nonneg _) hub)
+      · refine le_max_of_le_left ?_
+        simp only [show n - 1 = -(1 - n) by ring, zpow_neg₀ hpos.ne', zpow_neg₀ hd.ne']
+        exact inv_anti₀ (zpow_pos hd _) (zpow_le_zpow_left₀ (by omega) hd.le hlb)
+    have hnorm : ‖F' x θ‖ = |(n : ℝ)| * |R| *
+        ‖circleMap c R θ - x.val‖ ^ (n - 1) * ‖f (circleMap c R θ)‖ := by
+      simp only [F', k, norm_smul, norm_neg, Complex.norm_intCast, norm_zpow, norm_mul,
+        Complex.norm_I, mul_one, norm_circleMap_zero]
+      ring
+    rw [hnorm]
+    exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left key (by positivity))
+      (norm_nonneg _)
+  · -- Differentiate the kernel in the open coordinate domain.
+    filter_upwards with θ _ x _
+    let q (x : D) : {y : ℂ // n < 0 → IsUnit y} := ⟨circleMap c R θ - x.val, fun _ ↦ u x θ⟩
+    have he : HasFDerivAt (fun y : D ↦ circleMap c R θ - y.val)
+        (ContinuousLinearMap.toSpanSingleton ℂ (-1 : ℂ)) x Subtype.val := by
+      simpa only [HasFDerivAt, Function.comp_def, id_eq] using
+        ((hasDerivAt_id x.val).const_sub (circleMap c R θ)).hasFDerivAt.comp_tendsto
+          Subtype.val (continuous_subtype_val.continuousAt.tendsto.prodMap (tendsto_pure_pure ..))
+    have hp := (hasDerivAt_zpow n (q x)).hasFDerivAt.comp x (f := q)
+      (by simpa only [q, Function.comp_def] using he)
+      continuous_subtype_val.continuousAt Topology.IsEmbedding.subtypeVal
+    let A : ℂ →L[ℂ] E := (circleMap 0 R θ * I) •
+      ContinuousLinearMap.toSpanSingleton ℂ (f (circleMap c R θ))
+    have hA := A.hasFDerivAt.comp x hp continuous_subtype_val.continuousAt Topology.IsEmbedding.id
+    convert hA.hasDerivAt using 1
+    · rfl
+    · simp only [F', A, k, q, ContinuousLinearMap.comp_apply, smul_apply,
+        ContinuousLinearMap.toSpanSingleton_apply, smul_eq_mul, mul_neg, mul_one]
+      split_ifs with hn
+      · simp [hn]
+      · module
 
-omit [CompleteSpace E] in
 /--
 **Derivative of the Cauchy integral**: if `f` is circle integrable and `w` does not lie on the
 circle, then the Cauchy-type integral `fun w ↦ ∮ z in C(c, R), (z - w)⁻¹ • f z` has derivative
 `∮ z in C(c, R), (z - w) ^ (-2) • f z` at `w`.
 -/
 theorem hasDerivAt_circleIntegral_sub_inv_smul {f : ℂ → E} {R : ℝ} {c w : ℂ}
-    (hf : CircleIntegrable f c R) (hw : w ∉ sphere c |R|) :
-    HasDerivAt (fun x : ((sphere c |R|)ᶜ : Set ℂ) ↦ circleIntegralOn (fun z : sphere c |R| ↦
-      Checked.inv (z.val - x.val) (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 x.2)).isUnit •
-        f z.val) c R)
-      (circleIntegralOn (fun z : sphere c |R| ↦ Checked.zpow (z.val - w) (-2)
-        (fun _ ↦ (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit) • f z.val) c R)
-      ⟨w, hw⟩ Subtype.val := by
-  simpa only [show (-1 : ℤ) - 1 = -2 by norm_num, zpow_neg_one₀, Int.cast_neg, Int.cast_one,
-    neg_neg, one_smul]
-    using hasDerivAt_circleIntegral_sub_zpow_smul (n := -1) hf hw
+    (hf : CircleIntegrable f c R) (hw : w ∉ sphere c |R|)
+    {V : ((sphere c |R|)ᶜ : Set ℂ) → E} {v : E}
+    (hV : ∀ᶠ x in 𝓝 (⟨w, hw⟩ : ((sphere c |R|)ᶜ : Set ℂ)),
+      HasCircleIntegralOn (fun z : sphere c |R| ↦
+        Checked.inv (z.val - x.val) (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 x.2)).isUnit •
+          f z.val) (V x) c R)
+    (hv : HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.zpow (z.val - w) (-2)
+      (fun _ ↦ (sub_ne_zero.mpr (ne_of_mem_of_not_mem z.2 hw)).isUnit) • f z.val) v c R) :
+    HasDerivAt V v ⟨w, hw⟩ Subtype.val := by
+  have he : (-1 : ℤ) - 1 = -2 := by norm_num
+  simpa only [Int.cast_neg, Int.cast_one, neg_neg, one_smul] using
+    hasDerivAt_circleIntegral_sub_zpow_smul (n := -1) (V := V) (v := v) hf hw
+      (by simpa only [zpow_neg_one₀] using hV) (by simpa only [he] using hv)
 
 end circle
+
+variable [CompleteSpace E]
 
 section analyticity
 /-!
@@ -747,18 +839,21 @@ theorem hasFPowerSeriesOnBall_of_differentiable_off_countable {R : ℝ≥0} {c :
     {s : Set ℂ} (hs : s.Countable) (hc : ContinuousOn f (closedBall c R))
     (hd : ∀ z ∈ ball c R \ s, DifferentiableAt ℂ f z) (hR : 0 < R) :
     HasFPowerSeriesOnBall f
-      (cauchyPowerSeries f c R (hR := (show 0 < (R : ℝ) from hR).ne'.isUnit)) c R where
-  r_le := le_radius_cauchyPowerSeries _ _ _ (hR := (show 0 < (R : ℝ) from hR).ne'.isUnit)
+      (cauchyPowerSeries f c R
+        ((hc.mono sphere_subset_closedBall).circleIntegrable R.coe_nonneg
+          |>.cauchyPowerSeriesExists (show 0 < (R : ℝ) from hR).ne'.isUnit)) c R where
+  r_le := le_radius_cauchyPowerSeries _ _ _ _
   r_pos := ENNReal.coe_pos.2 hR
   hasSum := fun {w} hw => by
     have hw' : w ∈ ball c R := by
       simpa only [id_eq, mem_ball_iff_norm, ← coe_nnnorm, mem_eball_zero_iff,
         NNReal.coe_lt_coe, enorm_lt_coe] using hw
-    rw [← two_pi_I_inv_smul_circleIntegral_sub_inv_smul_of_differentiable_on_off_countable
-      hs hw' hc hd]
-    exact (hasFPowerSeriesOn_cauchy_integral
-      ((hc.mono sphere_subset_closedBall).circleIntegrable R.2) hR).hasSum
-        (y := (⟨w, hw'⟩ : ball c (R : ℝ))) hw
+    have hi := (hc.mono sphere_subset_closedBall).circleIntegrable R.coe_nonneg
+    have h := hasFPowerSeriesOn_cauchy_integral (R := R) hR
+      (hi.cauchyPowerSeriesExists (show 0 < (R : ℝ) from hR).ne'.isUnit)
+      (V := fun z ↦ (2 * π * I : ℂ) • f z.val)
+      (fun z ↦ circleIntegral_sub_inv_smul_of_differentiable_on_off_countable hs z.2 hc hd)
+    simpa only [inv_smul_smul₀, id_eq] using h.hasSum (y := (⟨w, hw'⟩ : ball c (R : ℝ))) hw
 
 /-- If `f : ℂ → E` is complex differentiable on an open disc of positive radius and is continuous
 on its closure, then it is analytic on the open disc with coefficients of the power series given by
@@ -766,7 +861,9 @@ Cauchy integral formulas. -/
 theorem _root_.DiffContOnCl.hasFPowerSeriesOnBall {R : ℝ≥0} {c : ℂ} {f : ℂ → E}
     (hf : DiffContOnCl ℂ f (ball c R)) (hR : 0 < R) :
     HasFPowerSeriesOnBall f
-      (cauchyPowerSeries f c R (hR := (show 0 < (R : ℝ) from hR).ne'.isUnit)) c R :=
+      (cauchyPowerSeries f c R
+        ((hf.continuousOn_ball.mono sphere_subset_closedBall).circleIntegrable R.coe_nonneg
+          |>.cauchyPowerSeriesExists (show 0 < (R : ℝ) from hR).ne'.isUnit)) c R :=
   hasFPowerSeriesOnBall_of_differentiable_off_countable countable_empty hf.continuousOn_ball
     (fun _z hz => hf.differentiableAt isOpen_ball hz.1) hR
 
@@ -778,7 +875,9 @@ weaker assumptions. -/
 protected theorem _root_.DifferentiableOn.hasFPowerSeriesOnBall {R : ℝ≥0} {c : ℂ} {f : ℂ → E}
     (hd : DifferentiableOn ℂ f (closedBall c R)) (hR : 0 < R) :
     HasFPowerSeriesOnBall f
-      (cauchyPowerSeries f c R (hR := (show 0 < (R : ℝ) from hR).ne'.isUnit)) c R :=
+      (cauchyPowerSeries f c R
+        ((hd.continuousOn.mono sphere_subset_closedBall).circleIntegrable R.coe_nonneg
+          |>.cauchyPowerSeriesExists (show 0 < (R : ℝ) from hR).ne'.isUnit)) c R :=
   (hd.mono closure_ball_subset_closedBall).diffContOnCl.hasFPowerSeriesOnBall hR
 
 /-- A complex differentiable function in embedded coordinates admits a power series on an open
@@ -866,7 +965,9 @@ series centered at `z` in the entirety of `ℂ`, regardless of `R : ℝ≥0`, wi
 protected theorem _root_.Differentiable.hasFPowerSeriesOnBall {f : ℂ → E} (h : Differentiable ℂ f)
     (z : ℂ) {R : ℝ≥0} (hR : 0 < R) :
     HasFPowerSeriesOnBall f
-      (cauchyPowerSeries f z R (hR := (show 0 < (R : ℝ) from hR).ne'.isUnit)) z ∞ :=
+      (cauchyPowerSeries f z R
+        ((h.continuous.continuousOn (s := sphere z R)).circleIntegrable R.coe_nonneg
+          |>.cauchyPowerSeriesExists (show 0 < (R : ℝ) from hR).ne'.isUnit)) z ∞ :=
   (h.differentiableOn.hasFPowerSeriesOnBall hR).r_eq_top_of_exists fun _r hr =>
     ⟨_, h.differentiableOn.hasFPowerSeriesOnBall hr⟩
 
@@ -923,17 +1024,18 @@ differentiable on its interior away from a countable set. -/
 lemma circleIntegral_one_div_sub_center_pow_smul_of_differentiable_on_off_countable
     (h0 : 0 < R) (n : ℕ) (hs : s.Countable)
     (hc : ContinuousOn f (closedBall c R)) (hd : ∀ z ∈ ball c R \ s, DifferentiableAt ℂ f z) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ (n + 1))
-      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow _) • f z.val) c R =
-      (2 * π * I / (n.factorial : ℂ)) • iteratedDeriv n f c := by
+    HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ (n + 1))
+      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow _) • f z.val)
+      ((2 * π * I / (n.factorial : ℂ)) • iteratedDeriv n f c) c R := by
   have := hasFPowerSeriesOnBall_of_differentiable_off_countable (R := .mk R h0.le) hs hc hd h0
       |>.factorial_smul 1 n
   rw [iteratedFDeriv_apply_eq_iteratedDeriv_mul_prod, Finset.prod_const_one, one_smul] at this
-  rw [← this, cauchyPowerSeries_apply, ← Nat.cast_smul_eq_nsmul ℂ, ← mul_smul, ← mul_smul,
-    div_mul_cancel₀, mul_inv_cancel₀, one_smul]
-  simp only [div_eq_mul_inv₀, one_mul, inv_pow₀, pow_succ, mul_inv_rev₀, smul_smul]
-  congr 1
+  rw [← this, ← Nat.cast_smul_eq_nsmul ℂ, ← mul_smul, div_mul_cancel₀]
+  have hi := (hc.mono sphere_subset_closedBall).circleIntegrable h0.le
+  convert! hasCircleIntegralOn_cauchyPowerSeries f c R n 1
+    (hi.cauchyPowerSeriesExists h0.ne'.isUnit) using 1
   funext z
+  simp only [div_eq_mul_inv₀, one_mul, inv_pow₀, pow_succ, mul_inv_rev₀, smul_smul]
   rw [mul_comm]
 
 /-- **Cauchy integral formula for the first order derivative**, assuming `f` is continuous on a
@@ -941,9 +1043,9 @@ closed ball and differentiable on its interior away from a countable set. -/
 lemma differentiable_on_off_countable_deriv_eq_smul_circleIntegral
     (h0 : 0 < R) (hs : s.Countable) (hc : ContinuousOn f (closedBall c R))
     (hd : ∀ z ∈ ball c R \ s, DifferentiableAt ℂ f z) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ 2)
-      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow 2) • f z.val) c R =
-      (2 * π * I) • deriv f c := by
+    HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ 2)
+      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow 2) • f z.val)
+      ((2 * π * I) • deriv f c) c R := by
   simpa using circleIntegral_one_div_sub_center_pow_smul_of_differentiable_on_off_countable
     h0 1 hs hc hd
 
@@ -951,9 +1053,9 @@ lemma differentiable_on_off_countable_deriv_eq_smul_circleIntegral
 differentiable on its interior. -/
 lemma _root_.DiffContOnCl.circleIntegral_one_div_sub_center_pow_smul
     (h0 : 0 < R) (n : ℕ) (hc : DiffContOnCl ℂ f (ball c R)) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ (n + 1))
-      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow _) • f z.val) c R =
-      (2 * π * I / (n.factorial : ℂ)) • iteratedDeriv n f c :=
+    HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ (n + 1))
+      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow _) • f z.val)
+      ((2 * π * I / (n.factorial : ℂ)) • iteratedDeriv n f c) c R :=
   c.circleIntegral_one_div_sub_center_pow_smul_of_differentiable_on_off_countable h0 n
     Set.countable_empty hc.continuousOn_ball fun _ hx ↦ hc.differentiableAt isOpen_ball hx.1
 
@@ -961,17 +1063,17 @@ lemma _root_.DiffContOnCl.circleIntegral_one_div_sub_center_pow_smul
 closed ball and differentiable on its interior. -/
 lemma _root_.DiffContOnCl.deriv_eq_smul_circleIntegral (h0 : 0 < R)
     (hc : DiffContOnCl ℂ f (ball c R)) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ 2)
-      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow 2) • f z.val) c R =
-      (2 * π * I) • deriv f c := by
+    HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ 2)
+      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow 2) • f z.val)
+      ((2 * π * I) • deriv f c) c R := by
   simpa using DiffContOnCl.circleIntegral_one_div_sub_center_pow_smul h0 1 hc
 
 /-- **Cauchy integral formula for derivatives**, assuming `f` is differentiable on a closed ball. -/
 lemma _root_.DifferentiableOn.circleIntegral_one_div_sub_center_pow_smul (h0 : 0 < R) (n : ℕ)
     (hc : DifferentiableOn ℂ f (closedBall c R)) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ (n + 1))
-      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow _) • f z.val) c R =
-      (2 * π * I / (n.factorial : ℂ)) • iteratedDeriv n f c :=
+    HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ (n + 1))
+      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow _) • f z.val)
+      ((2 * π * I / (n.factorial : ℂ)) • iteratedDeriv n f c) c R :=
   (hc.mono closure_ball_subset_closedBall).diffContOnCl
     |>.circleIntegral_one_div_sub_center_pow_smul h0 n
 
@@ -979,9 +1081,9 @@ lemma _root_.DifferentiableOn.circleIntegral_one_div_sub_center_pow_smul (h0 : 0
 a closed ball. -/
 lemma _root_.DifferentiableOn.deriv_eq_smul_circleIntegral (h0 : 0 < R)
     (hc : DifferentiableOn ℂ f (closedBall c R)) :
-    circleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ 2)
-      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow 2) • f z.val) c R =
-      (2 * π * I) • deriv f c := by
+    HasCircleIntegralOn (fun z : sphere c |R| ↦ Checked.div 1 ((z.val - c) ^ 2)
+      ((isUnit_sub_center_of_mem_sphere h0.ne'.isUnit z).pow 2) • f z.val)
+      ((2 * π * I) • deriv f c) c R := by
   simpa using DifferentiableOn.circleIntegral_one_div_sub_center_pow_smul h0 1 hc
 
 end derivatives

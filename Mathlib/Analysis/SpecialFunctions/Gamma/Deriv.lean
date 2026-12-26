@@ -31,7 +31,7 @@ public section
 
 noncomputable section
 
-open Filter Set Real Asymptotics
+open Filter Set Real Asymptotics MeasureTheory
 open scoped Topology
 
 namespace Complex
@@ -44,25 +44,28 @@ section GammaHasDeriv
 /-- On the convergent half-plane the Gamma integral is the Mellin transform of exponential
 decay. -/
 theorem hasMellin_exp_neg {s : ℂ} (hs : 0 < s.re) :
-    HasMellin (fun x : Ioi (0 : ℝ) ↦ ↑(Real.exp (-x.val))) s (GammaIntegral s) := by
-  rw [hasMellin_iff_integrableOn (F := fun x : ℝ ↦ (Real.exp (-x) : ℂ))]
-  constructor
-  · simpa only [smul_eq_mul, mul_comm] using GammaIntegral_convergent hs
-  · simp only [GammaIntegral, smul_eq_mul, mul_comm]
+    HasMellin (fun x : Ioi (0 : ℝ) ↦ ↑(Real.exp (-x.val))) s (GammaIntegral s hs) := by
+  rw [hasMellin_iff_hasBochnerIntegral (F := fun x : ℝ ↦ (Real.exp (-x) : ℂ))]
+  simpa only [GammaIntegral, smul_eq_mul, mul_comm] using
+    hasBochnerIntegral_integral (GammaIntegral_convergent hs).bochnerIntegralExists
 
-/-- The derivative of the `Γ` integral, at any `s ∈ ℂ` with `0 < re s`, is given by the Mellin
-transform of `log t * exp (-t)`. -/
-theorem hasDerivAt_GammaIntegral {s : ℂ} (hs : 0 < s.re) :
-    HasDerivAt GammaIntegral (∫ t : ℝ in Ioi 0, t ^ (s - 1) * (Real.log t * Real.exp (-t))) s := by
+/-- On the right half-plane, differentiation of Euler's integral introduces a logarithmic
+factor. The resulting integral converges and gives the derivative of `Γ`. -/
+theorem hasBochnerIntegral_deriv_Gamma {s : ℂ} (hs : 0 < s.re) :
+    ∃ v, HasBochnerIntegral (fun t : ℝ ↦ (t : ℂ) ^ (s - 1) * (Real.log t * Real.exp (-t)))
+      v (volume.restrict (Ioi 0)) ∧ HasDerivAt Gamma v s := by
   have hM : ∀ᶠ z in 𝓝 s,
-      HasMellin (fun t : Ioi (0 : ℝ) ↦ ↑(Real.exp (-t.val))) z (GammaIntegral z) :=
-    (continuous_re.continuousAt.eventually (lt_mem_nhds hs)).mono fun _ hz ↦ hasMellin_exp_neg hz
+      HasMellin (fun t : Ioi (0 : ℝ) ↦ ↑(Real.exp (-t.val))) z (Gamma z) := by
+    filter_upwards [continuous_re.continuousAt.eventually (lt_mem_nhds hs)] with z hz
+    rw [Gamma_eq_integral hz]
+    exact hasMellin_exp_neg hz
   suffices h : ∃ v, HasMellin (fun t : Ioi (0 : ℝ) ↦
-      Real.log t.val • (↑(Real.exp (-t.val)) : ℂ)) s v ∧ HasDerivAt GammaIntegral v s by
+      Real.log t.val • (↑(Real.exp (-t.val)) : ℂ)) s v ∧ HasDerivAt Gamma v s by
     obtain ⟨v, hv, hd⟩ := h
-    rw [← ((hasMellin_iff_integrableOn (F := fun t : ℝ ↦
-      Real.log t • (↑(Real.exp (-t)) : ℂ))).mp hv).2] at hd
-    simpa only [smul_eq_mul, real_smul, ofReal_mul] using hd
+    refine ⟨v, ?_, hd⟩
+    rw [hasMellin_iff_hasBochnerIntegral (F := fun t : ℝ ↦
+      Real.log t • (↑(Real.exp (-t)) : ℂ))] at hv
+    simpa only [smul_eq_mul, real_smul, ofReal_mul] using hv
   refine mellin_hasDerivAt_of_isBigO_rpow (E := ℂ) (a := s.re + 1) (b := 0)
     (f := fun t : ℝ ↦ ↑(Real.exp (-t))) ?_ ?_ (lt_add_one _) ?_ hs hM
   · refine (Continuous.continuousOn ?_).locallyIntegrableOn measurableSet_Ioi
@@ -75,6 +78,25 @@ theorem hasDerivAt_GammaIntegral {s : ℂ} (hs : 0 < s.re) :
     rw [(by simp : (1 : ℂ) = Real.exp (-0))]
     exact (continuous_ofReal.comp (Real.continuous_exp.comp continuous_neg)).continuousWithinAt
 
+/-- The derivative of `Γ` on the right half-plane as a checked integral. -/
+theorem hasDerivAt_Gamma_of_re_pos {s : ℂ} (hs : 0 < s.re) :
+    HasDerivAt Gamma (integral (volume.restrict (Ioi 0))
+      (fun t : ℝ ↦ (t : ℂ) ^ (s - 1) * (Real.log t * Real.exp (-t)))
+      (hasBochnerIntegral_deriv_Gamma hs).choose_spec.1.bochnerIntegralExists) s := by
+  rw [(hasBochnerIntegral_deriv_Gamma hs).choose_spec.1.integral_eq]
+  exact (hasBochnerIntegral_deriv_Gamma hs).choose_spec.2
+
+/-- Differentiation of Euler's integral on its open half-plane of convergence. -/
+theorem hasDerivAt_GammaIntegral (s : {z : ℂ // 0 < z.re}) :
+    HasDerivAt (fun z : {z : ℂ // 0 < z.re} ↦ GammaIntegral z z.2)
+      (integral (volume.restrict (Ioi 0))
+        (fun t : ℝ ↦ (t : ℂ) ^ ((s : ℂ) - 1) * (Real.log t * Real.exp (-t)))
+        (hasBochnerIntegral_deriv_Gamma s.2).choose_spec.1.bochnerIntegralExists)
+      s Subtype.val := by
+  simp only [← Gamma_eq_integral, hasDerivAt_iff_hasFDerivAt, hasFDerivAt_iff_isLittleOTVS]
+  exact (hasDerivAt_Gamma_of_re_pos s.2).hasFDerivAt.isLittleOTVS.comp_tendsto
+    (continuous_subtype_val.tendsto s)
+
 @[fun_prop]
 theorem differentiableAt_Gamma (s : ℂ) (hs : ∀ m : ℕ, s ≠ -m) : DifferentiableAt ℂ Gamma s := by
   -- We will show, by induction on `n`, that `Gamma` is differentiable on `-n < Re s`.
@@ -85,9 +107,7 @@ theorem differentiableAt_Gamma (s : ℂ) (hs : ∀ m : ℕ, s ≠ -m) : Differen
   | zero =>
     -- Case `n = 0`: use relation to `gammaIntegral`
     replace hsre : 0 < s.re := by simpa using hsre
-    have : IsOpen {s : ℂ | 0 < s.re} := continuous_re.isOpen_preimage _ isOpen_Ioi
-    apply (hasDerivAt_GammaIntegral (by simpa using hsre)).differentiableAt.congr_of_eventuallyEq
-    filter_upwards [this.mem_nhds hsre] with a using Gamma_eq_integral
+    exact (hasDerivAt_Gamma_of_re_pos hsre).differentiableAt
   | succ n IH =>
     -- Induction step: use recurrence relation
     have hsne : s ≠ 0 := by grind [hs 0]

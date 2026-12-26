@@ -5,6 +5,8 @@ Authors: Sébastien Gouëzel, Yi-Jing Tseng
 -/
 module
 
+import Mathlib.MeasureTheory.Constructions.Polish.StronglyMeasurable
+
 public import Mathlib.MeasureTheory.Integral.Bochner.HasIntegral
 public import Mathlib.MeasureTheory.Integral.Prod
 public import Mathlib.MeasureTheory.VectorMeasure.Integral

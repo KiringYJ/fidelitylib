@@ -38,10 +38,10 @@ variable {α E' F' 𝕜 : Type*} {p : ℝ≥0∞} {m m0 : SigmaAlgebra α} {μ :
   -- 𝕜 for ℝ or ℂ
   -- E' for an inner product space on which we compute integrals
   [NormedAddCommGroup E']
-  [InnerProductSpace 𝕜 E'] [CompleteSpace E'] [NormedSpace ℝ E']
+  [InnerProductSpace 𝕜 E'] [NormedSpace ℝ E']
   -- F' for integrals on a Lp submodule
   [NormedAddCommGroup F']
-  [NormedSpace ℝ F'] [CompleteSpace F']
+  [NormedSpace ℝ F']
 
 section UniquenessOfConditionalExpectation
 
@@ -50,7 +50,8 @@ section UniquenessOfConditionalExpectation
 theorem lpMeas.ae_eq_zero_of_forall_setIntegral_eq_zero (hm : m ≤ m0) (f : lpMeas E' 𝕜 m p μ)
     (hp_ne_zero : p ≠ 0) (hp_ne_top : p ≠ ∞)
     (hf_int_finite : ∀ s, s ∈ m → μ s < ∞ → IntegrableOn (f : Lp E' p μ) s μ)
-    (hf_zero : ∀ s : Set α, s ∈ m → μ s < ∞ → ∫ x in s, (f : Lp E' p μ) x ∂μ = 0) :
+    (hf_zero : ∀ s : Set α, s ∈ m → μ s < ∞ →
+      HasBochnerIntegral (f : Lp E' p μ) 0 (μ.restrict s)) :
     f =ᵐ[μ] (0 : α → E') := by
   obtain ⟨g, hg_sm, hfg⟩ := lpMeas.ae_fin_strongly_measurable' hm f hp_ne_zero hp_ne_top
   refine hfg.trans ?_
@@ -59,10 +60,7 @@ theorem lpMeas.ae_eq_zero_of_forall_setIntegral_eq_zero (hm : m ≤ m0) (f : lpM
     have hfg_restrict : f =ᵐ[μ.restrict s] g := ae_restrict_of_ae hfg
     rw [IntegrableOn, integrable_congr hfg_restrict.symm]
     exact hf_int_finite s hs hμs
-  · intro s hs hμs
-    have hfg_restrict : f =ᵐ[μ.restrict s] g := ae_restrict_of_ae hfg
-    rw [integral_congr_ae hfg_restrict.symm]
-    exact hf_zero s hs hμs
+  · exact fun s hs hμs ↦ (hf_zero s hs hμs).congr (ae_restrict_of_ae hfg)
 
 variable (𝕜)
 
@@ -70,7 +68,7 @@ include 𝕜 in
 theorem Lp.ae_eq_zero_of_forall_setIntegral_eq_zero' (hm : m ≤ m0) (f : Lp E' p μ)
     (hp_ne_zero : p ≠ 0) (hp_ne_top : p ≠ ∞)
     (hf_int_finite : ∀ s, s ∈ m → μ s < ∞ → IntegrableOn f s μ)
-    (hf_zero : ∀ s : Set α, s ∈ m → μ s < ∞ → ∫ x in s, f x ∂μ = 0)
+    (hf_zero : ∀ s : Set α, s ∈ m → μ s < ∞ → HasBochnerIntegral f 0 (μ.restrict s))
     (hf_meas : AEStronglyMeasurable[m] f μ) : f =ᵐ[μ] 0 := by
   let f_meas : lpMeas E' 𝕜 m p μ := ⟨f, hf_meas⟩
   have hf_f_meas : f =ᵐ[μ] f_meas := by simp [f_meas]
@@ -83,16 +81,13 @@ include 𝕜 in
 theorem Lp.ae_eq_of_forall_setIntegral_eq' (hm : m ≤ m0) (f g : Lp E' p μ) (hp_ne_zero : p ≠ 0)
     (hp_ne_top : p ≠ ∞) (hf_int_finite : ∀ s, s ∈ m → μ s < ∞ → IntegrableOn f s μ)
     (hg_int_finite : ∀ s, s ∈ m → μ s < ∞ → IntegrableOn g s μ)
-    (hfg : ∀ s : Set α, s ∈ m → μ s < ∞ → ∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ)
+    (hfg : ∀ s : Set α, s ∈ m → μ s < ∞ → HasBochnerIntegral (⇑f - ⇑g) 0 (μ.restrict s))
     (hf_meas : AEStronglyMeasurable[m] f μ) (hg_meas : AEStronglyMeasurable[m] g μ) :
     f =ᵐ[μ] g := by
   suffices h_sub : ⇑(f - g) =ᵐ[μ] 0 by
     rw [← sub_ae_eq_zero]; exact (Lp.coeFn_sub f g).symm.trans h_sub
-  have hfg' : ∀ s : Set α, s ∈ m → μ s < ∞ → (∫ x in s, (f - g) x ∂μ) = 0 := by
-    intro s hs hμs
-    rw [integral_congr_ae (ae_restrict_of_ae (Lp.coeFn_sub f g))]
-    rw [integral_sub' (hf_int_finite s hs hμs) (hg_int_finite s hs hμs)]
-    exact sub_eq_zero.mpr (hfg s hs hμs)
+  have hfg' : ∀ s : Set α, s ∈ m → μ s < ∞ → HasBochnerIntegral (⇑(f - g)) 0 (μ.restrict s) :=
+    fun s hs hμs ↦ (hfg s hs hμs).congr (ae_restrict_of_ae (Lp.coeFn_sub f g).symm)
   have hfg_int : ∀ s, s ∈ m → μ s < ∞ → IntegrableOn (⇑(f - g)) s μ := by
     intro s hs hμs
     rw [IntegrableOn, integrable_congr (ae_restrict_of_ae (Lp.coeFn_sub f g))]
@@ -105,7 +100,7 @@ variable {𝕜}
 theorem ae_eq_of_forall_setIntegral_eq_of_sigmaFinite' (hm : m ≤ m0) [SigmaFinite (μ.trim hm)]
     {f g : α → F'} (hf_int_finite : ∀ s, s ∈ m → μ s < ∞ → IntegrableOn f s μ)
     (hg_int_finite : ∀ s, s ∈ m → μ s < ∞ → IntegrableOn g s μ)
-    (hfg_eq : ∀ s : Set α, s ∈ m → μ s < ∞ → ∫ x in s, f x ∂μ = ∫ x in s, g x ∂μ)
+    (hfg_eq : ∀ s : Set α, s ∈ m → μ s < ∞ → HasBochnerIntegral (f - g) 0 (μ.restrict s))
     (hfm : AEStronglyMeasurable[m] f μ) (hgm : AEStronglyMeasurable[m] g μ) : f =ᵐ[μ] g := by
   rw [← ae_eq_trim_iff_of_aestronglyMeasurable hm hfm hgm]
   have hf_mk_int_finite (s) :
@@ -122,18 +117,13 @@ theorem ae_eq_of_forall_setIntegral_eq_of_sigmaFinite' (hm : m ≤ m0) [SigmaFin
     rw [IntegrableOn, restrict_trim hm _ hs]
     refine Integrable.trim hm ?_ hgm.stronglyMeasurable_mk
     exact Integrable.congr (hg_int_finite s hs hμs) (ae_restrict_of_ae hgm.ae_eq_mk)
-  have hfg_mk_eq :
-    ∀ s : Set α,
-      s ∈ m →
-        μ.trim hm s < ∞ → ∫ x in s, hfm.mk f x ∂μ.trim hm = ∫ x in s, hgm.mk g x ∂μ.trim hm := by
-    intro s hs hμs
-    rw [trim_measurableSet_eq hm hs] at hμs
-    rw [restrict_trim hm _ hs, ← integral_trim hm hfm.stronglyMeasurable_mk, ←
-      integral_trim hm hgm.stronglyMeasurable_mk,
-      integral_congr_ae (ae_restrict_of_ae hfm.ae_eq_mk.symm),
-      integral_congr_ae (ae_restrict_of_ae hgm.ae_eq_mk.symm)]
-    exact hfg_eq s hs hμs
-  exact ae_eq_of_forall_setIntegral_eq_of_sigmaFinite hf_mk_int_finite hg_mk_int_finite hfg_mk_eq
+  refine ae_eq_of_forall_setIntegral_eq_of_sigmaFinite hf_mk_int_finite hg_mk_int_finite ?_
+  intro s hs hμs
+  rw [trim_measurableSet_eq hm hs] at hμs
+  rw [restrict_trim hm _ hs]
+  apply (hasBochnerIntegral_trim_iff hm
+    (hfm.stronglyMeasurable_mk.sub hgm.stronglyMeasurable_mk)).mpr
+  exact (hfg_eq s hs hμs).congr (ae_restrict_of_ae (hfm.ae_eq_mk.sub hgm.ae_eq_mk))
 
 end UniquenessOfConditionalExpectation
 
@@ -147,29 +137,27 @@ Then `∫ x in s, ‖g x‖ ∂μ ≤ ∫ x in s, ‖f x‖ ∂μ` on all `m`-me
 theorem integral_norm_le_of_forall_fin_meas_integral_eq (hm : m ≤ m0) {f g : α → ℝ}
     (hf : StronglyMeasurable f) (hfi : IntegrableOn f s μ) (hg : StronglyMeasurable[m] g)
     (hgi : IntegrableOn g s μ)
-    (hgf : ∀ t, t ∈ m → μ t < ∞ → ∫ x in t, g x ∂μ = ∫ x in t, f x ∂μ)
-    (hs : s ∈ m) (hμs : μ s ≠ ∞) : (∫ x in s, ‖g x‖ ∂μ) ≤ ∫ x in s, ‖f x‖ ∂μ := by
+    (hgf : ∀ t, t ∈ m → μ t < ∞ → HasBochnerIntegral (g - f) 0 (μ.restrict t))
+    (hs : s ∈ m) (hμs : μ s ≠ ∞) :
+    integral _ (fun x ↦ ‖g x‖) hgi.norm.bochnerIntegralExists ≤
+      integral _ (fun x ↦ ‖f x‖) hfi.norm.bochnerIntegralExists := by
+  have he (t : Set α) (ht : t ∈ m) :
+      integral ((μ.restrict s).restrict t) g (Integrable.restrict hgi).bochnerIntegralExists =
+        integral ((μ.restrict s).restrict t) f (Integrable.restrict hfi).bochnerIntegralExists := by
+    apply sub_eq_zero.mp
+    apply ((hasBochnerIntegral_integral (Integrable.restrict hgi).bochnerIntegralExists).sub
+      (hasBochnerIntegral_integral (Integrable.restrict hfi).bochnerIntegralExists)).unique
+    rw [Measure.restrict_restrict (hm ht)]
+    exact hgf _ (m.inter_mem ht hs) ((measure_mono Set.inter_subset_right).trans_lt hμs.lt_top)
   rw [integral_norm_eq_pos_sub_neg hgi, integral_norm_eq_pos_sub_neg hfi]
   have h_meas_nonneg_g : {x | 0 ≤ g x} ∈ m :=
     (@stronglyMeasurable_const _ _ m _ _).measurableSet_le hg
-  have h_meas_nonneg_f : MeasurableSet {x | 0 ≤ f x} :=
-    stronglyMeasurable_const.measurableSet_le hf
   have h_meas_nonpos_g : {x | g x ≤ 0} ∈ m :=
     hg.measurableSet_le (@stronglyMeasurable_const _ _ m _ _)
-  have h_meas_nonpos_f : MeasurableSet {x | f x ≤ 0} :=
-    hf.measurableSet_le stronglyMeasurable_const
   refine sub_le_sub ?_ ?_
-  · rw [Measure.restrict_restrict (hm h_meas_nonneg_g), Measure.restrict_restrict h_meas_nonneg_f,
-      hgf _ (m.inter_mem h_meas_nonneg_g hs)
-        ((measure_mono Set.inter_subset_right).trans_lt (lt_top_iff_ne_top.mpr hμs)),
-      ← Measure.restrict_restrict (hm h_meas_nonneg_g), ←
-      Measure.restrict_restrict h_meas_nonneg_f]
+  · rw [he _ h_meas_nonneg_g]
     exact setIntegral_le_nonneg (hm h_meas_nonneg_g) hf hfi
-  · rw [Measure.restrict_restrict (hm h_meas_nonpos_g), Measure.restrict_restrict h_meas_nonpos_f,
-      hgf _ (m.inter_mem h_meas_nonpos_g hs)
-        ((measure_mono Set.inter_subset_right).trans_lt (lt_top_iff_ne_top.mpr hμs)),
-      ← Measure.restrict_restrict (hm h_meas_nonpos_g), ←
-      Measure.restrict_restrict h_meas_nonpos_f]
+  · rw [he _ h_meas_nonpos_g]
     exact setIntegral_nonpos_le (hm h_meas_nonpos_g) hf hfi
 
 /-- Let `m` be a sub-σ-algebra of `m0`, `f` an `m0`-measurable function and `g` an `m`-measurable
@@ -179,12 +167,12 @@ measure. -/
 theorem lintegral_enorm_le_of_forall_fin_meas_integral_eq (hm : m ≤ m0) {f g : α → ℝ}
     (hf : StronglyMeasurable f) (hfi : IntegrableOn f s μ) (hg : StronglyMeasurable[m] g)
     (hgi : IntegrableOn g s μ)
-    (hgf : ∀ t, t ∈ m → μ t < ∞ → ∫ x in t, g x ∂μ = ∫ x in t, f x ∂μ)
+    (hgf : ∀ t, t ∈ m → μ t < ∞ → HasBochnerIntegral (g - f) 0 (μ.restrict t))
     (hs : s ∈ m) (hμs : μ s ≠ ∞) : (∫⁻ x in s, ‖g x‖ₑ ∂μ) ≤ ∫⁻ x in s, ‖f x‖ₑ ∂μ := by
   rw [← ofReal_integral_norm_eq_lintegral_enorm hfi, ←
     ofReal_integral_norm_eq_lintegral_enorm hgi, ENNReal.ofReal_le_ofReal_iff]
   · exact integral_norm_le_of_forall_fin_meas_integral_eq hm hf hfi hg hgi hgf hs hμs
-  · positivity
+  · exact integral_nonneg (fun _ ↦ norm_nonneg _) hfi.norm.bochnerIntegralExists
 
 end IntegralNormLE
 

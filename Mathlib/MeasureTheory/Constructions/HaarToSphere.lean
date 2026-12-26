@@ -120,7 +120,8 @@ lemma volumeIoiPow_apply_Iio (n : ℕ) (x : Ioi (0 : ℝ)) :
   rw [volumeIoiPow, withDensity_apply _ measurableSet_Iio,
     setLIntegral_subtype measurableSet_Ioi _ fun a : ℝ ↦ .ofReal (a ^ n),
     image_subtype_val_Ioi_Iio, restrict_congr_set Ioo_ae_eq_Ioc,
-    ← ofReal_integral_eq_lintegral_ofReal (intervalIntegrable_pow _).1, ← integral_of_le hr₀]
+    ← ofReal_integral_eq_lintegral_ofReal (intervalIntegrable_pow _).1, ← integral_of_le hr₀
+      (intervalIntegrable_pow _).intervalIntegralExists]
   · simp
   · filter_upwards [ae_restrict_mem measurableSet_Ioc] with y hy
     exact pow_nonneg hy.1.le _
@@ -300,25 +301,35 @@ lemma integrableOn_fun_norm_addHaar {f : ℝ → F} {r : ℝ} :
     _ ↔ IntegrableOn (fun y ↦ y ^ (Module.finrank ℝ E ∸ 1) • f y) (Ioo 0 r) volume := by
       rw [← integrable_indicator_iff measurableSet_Ioo, ← integrableOn_univ]
 
-lemma integral_fun_norm_addHaar (f : ℝ → F) :
-    ∫ x, f (‖x‖) ∂μ = dim E • μ.real (ball 0 1) • ∫ y in Ioi (0 : ℝ), y ^ (dim E ∸ 1) • f y :=
-  calc
-    ∫ x, f (‖x‖) ∂μ = ∫ x : ({(0)}ᶜ : Set E), f (‖x.1‖) ∂(μ.comap (↑)) := by
-      rw [integral_subtype_comap (measurableSet_singleton _).compl fun x ↦ f (‖x‖),
-        restrict_compl_singleton]
-    _ = ∫ x, f x.2 ∂μ.toSphere.prod (.volumeIoiPow (dim E ∸ 1)) := by
-      simpa using μ.measurePreserving_homeomorphUnitSphereProd.integral_comp
-        (Homeomorph.measurableEmbedding _) (f ∘ Subtype.val ∘ Prod.snd)
-    _ = μ.toSphere.real univ • ∫ x : Ioi (0 : ℝ), f x ∂.volumeIoiPow (dim E ∸ 1) := by
-      rw [Measure.prod_eq_productBySections μ.toSphere (.volumeIoiPow (dim E ∸ 1))]
-      exact integral_fun_snd (f ∘ Subtype.val)
-    _ = _ := by
-      simp only [Measure.volumeIoiPow, ENNReal.ofReal]
-      rw [integral_withDensity_eq_integral_smul, μ.toSphere_real_apply_univ,
-        ← nsmul_eq_mul, smul_assoc,
-        integral_subtype_comap measurableSet_Ioi fun a ↦ Real.toNNReal (a ^ (dim E ∸ 1)) • f a,
-        setIntegral_congr_fun measurableSet_Ioi fun x hx ↦ ?_]
-      · rw [NNReal.smul_def, Real.coe_toNNReal _ (pow_nonneg hx.out.le _)]
-      · exact (measurable_subtype_coe.pow_const _).real_toNNReal
+/-- A radial integral is obtained from the one-dimensional integral with density
+`r ^ (dim E ∸ 1)` and the total angular measure. -/
+lemma HasBochnerIntegral.fun_norm_addHaar {f : ℝ → F} {v : F}
+    (h : HasBochnerIntegral (fun y : ℝ ↦ y ^ (dim E ∸ 1) • f y) v
+      (volume.restrict (Ioi 0))) :
+    HasBochnerIntegral (fun x ↦ f ‖x‖) (dim E • μ.real (ball 0 1) • v) μ := by
+  have hr : HasBochnerIntegral (fun x : Ioi (0 : ℝ) ↦ f x) v
+      (.volumeIoiPow (dim E ∸ 1)) := by
+    rw [Measure.volumeIoiPow, hasBochnerIntegral_withDensity_toReal_iff
+      (by fun_prop) (by simp)]
+    have hh := (hasBochnerIntegral_subtype_comap_iff measurableSet_Ioi).mpr h
+    refine hh.congr (ae_of_all _ fun x ↦ ?_)
+    dsimp only
+    rw [ENNReal.toReal_ofReal (pow_nonneg x.property.le _)]
+  have ht := (hasBochnerIntegral_const (μ := μ.toSphere) (1 : ℝ)).prod_smul hr
+  simp only [smul_eq_mul, mul_one, one_smul] at ht
+  rw [← Measure.prod_eq_productBySections μ.toSphere (.volumeIoiPow (dim E ∸ 1))] at ht
+  have hi := ht.comp_measurePreserving μ.measurePreserving_homeomorphUnitSphereProd
+  rw [← restrict_compl_singleton (μ := μ) 0,
+    ← hasBochnerIntegral_subtype_comap_iff (measurableSet_singleton _).compl]
+  simpa only [comp_def, homeomorphUnitSphereProd_apply_snd_coe,
+    μ.toSphere_real_apply_univ, ← nsmul_eq_mul, smul_assoc, restrict_compl_singleton] using hi
+
+lemma integral_fun_norm_addHaar (f : ℝ → F)
+    (hf : BochnerIntegralExists (fun y : ℝ ↦ y ^ (dim E ∸ 1) • f y)
+      (volume.restrict (Ioi 0)) := by bochner_integral_exists) :
+    integral μ (fun x ↦ f ‖x‖) (hf.choose_spec.fun_norm_addHaar μ).bochnerIntegralExists =
+      dim E • μ.real (ball 0 1) • integral (volume.restrict (Ioi 0))
+        (fun y : ℝ ↦ y ^ (dim E ∸ 1) • f y) hf :=
+  ((hasBochnerIntegral_integral hf).fun_norm_addHaar μ).integral_eq
 
 end MeasureTheory

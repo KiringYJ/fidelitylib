@@ -59,14 +59,32 @@ theorem pullback_def (f : CompactlySupportedContinuousMap B E) (b : B) (a : A) :
 variable [SigmaAlgebra A] [BorelSpace A] (μA : Measure A) [hμA : IsHaarMeasure μA]
   [NormedSpace ℝ E]
 
+/-- To push forward one compactly supported function it suffices to have a target
+integral over every fiber. -/
+@[to_additive /-- For every `b : B`, the function `a ↦ f (b + φ a)` has a Bochner integral
+with respect to `μA` in the target space `E`. -/]
+def HasFiberIntegrals (f : CompactlySupportedContinuousMap B E) : Prop :=
+  ∀ b, BochnerIntegralExists (H.pullback f b) μA
+
 @[to_additive]
-theorem integral_pullback_invFun_apply (f : CompactlySupportedContinuousMap B E) (b : B) :
-    ∫ a, H.pullback f (Function.invFun ψ (ψ b)) a ∂μA = ∫ a, H.pullback f b a ∂μA := by
+theorem integral_pullback_invFun_apply (f : CompactlySupportedContinuousMap B E)
+    (hI : H.HasFiberIntegrals μA f) (b : B) :
+    integral μA (H.pullback f (Function.invFun ψ (ψ b))) (hI _) =
+      integral μA (H.pullback f b) (hI b) := by
   have h : ψ ((Function.invFun ψ (ψ b))⁻¹ * b) = 1 := by simp [Function.apply_invFun_apply]
   rw [← ψ.mem_ker, H.mulExact.monoidHom_ker_eq] at h
   obtain ⟨a, ha⟩ := h
-  rw [← integral_mul_left_eq_self _ a]
-  simp [pullback_def, ha, mul_assoc]
+  have hi := HasBochnerIntegral.of_invariant (fun x ↦ a * x) (measurable_const_mul a)
+    (map_mul_left_eq_self μA a (measurable_const_mul a)) (hasBochnerIntegral_integral
+      (hI (Function.invFun ψ (ψ b))))
+  symm
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  exact hi.congr (ae_of_all _ fun x ↦ by simp [pullback_def, ha, mul_assoc])
+
+@[to_additive]
+theorem hasFiberIntegrals_of_complete [CompleteSpace E] (f : CompactlySupportedContinuousMap B E) :
+    H.HasFiberIntegrals μA f :=
+  fun _ ↦ (H.pullback f _).integrable.bochnerIntegralExists
 
 variable [IsTopologicalGroup C] [LocallyCompactSpace B]
 
@@ -76,22 +94,23 @@ supported function on `C` by integrating over `A`. -/
 @[to_additive /-- If `φ : A →+ B` and `ψ : B →+ C` define a short exact sequence of additive
 topological groups, then we can push forward a continuous compactly supported function on `B` to a
 continuous compactly supported function on `C` by integrating over `A`. -/]
-noncomputable def pushforward :
-    CompactlySupportedContinuousMap B E →ₗ[ℝ] CompactlySupportedContinuousMap C E where
-  toFun f :=
-  { toFun := fun c ↦ ∫ a, pullback H f (Function.invFun ψ c) a ∂μA
+noncomputable def pushforwardOf (f : CompactlySupportedContinuousMap B E)
+    (hI : H.HasFiberIntegrals μA f) : CompactlySupportedContinuousMap C E :=
+  { toFun := fun c ↦ integral μA (H.pullback f (Function.invFun ψ c)) (hI _)
     hasCompactSupport' := by
       obtain ⟨K, hK, hf⟩ := exists_compact_iff_hasCompactSupport.mpr f.hasCompactSupport
       refine exists_compact_iff_hasCompactSupport.mp
         ⟨ψ '' K, hK.image H.isOpenQuotientMap.continuous, fun x hx ↦ ?_⟩
-      suffices ∀ a : A, f (Function.invFun ψ x * φ a) = 0 by simp [this, pullback_def]
+      suffices ∀ a : A, f (Function.invFun ψ x * φ a) = 0 by
+        apply (integral_eq_iff_hasBochnerIntegral _).mpr
+        exact HasBochnerIntegral.zero.congr (ae_of_all _ fun a ↦ (this a).symm)
       refine fun a ↦ hf _ (mt (Set.mem_image_of_mem ψ) ?_)
       rwa [map_mul, Function.rightInverse_invFun H.isOpenQuotientMap.surjective,
         H.mulExact.apply_apply_eq_one, mul_one]
     continuous_toFun := by
       let := IsTopologicalGroup.rightUniformSpace B
       simp_rw [← H.isOpenQuotientMap.continuous_comp_iff, Function.comp_def,
-        integral_pullback_invFun_apply, Metric.continuous_iff']
+        integral_pullback_invFun_apply H μA f hI, Metric.continuous_iff']
       intro b ε hε
       obtain ⟨U₀, hU₀, hb⟩ := exists_compact_mem_nhds b
       obtain ⟨K, hK, hf₀⟩ := exists_compact_iff_hasCompactSupport.mpr f.hasCompactSupport
@@ -117,61 +136,126 @@ noncomputable def pushforward :
       have h (a) (ha : a ∈ S) : edist (H.pullback f (t * b) a) (H.pullback f b a) ≤ .ofReal δ := by
         rw [edist_dist]
         exact ENNReal.ofReal_le_ofReal (@hf ⟨t * b * φ a, b * φ a⟩ (by simpa)).le
-      grw [Set.mem_ofPred_eq, dist_integral_le_lintegral_edist (H.pullback f (t * b)).integrable
-        (H.pullback f b).integrable, ← setLIntegral_eq_of_support_subset]
+      grw [Set.mem_ofPred_eq, dist_integral_le_lintegral_edist (hI (t * b))
+        (hI b), ← setLIntegral_eq_of_support_subset]
       · refine ENNReal.toReal_lt_of_lt_ofReal ((setLIntegral_mono measurable_const h).trans_lt ?_)
         rwa [lintegral_const, restrict_apply_univ]
       · intro y hy
         contrapose hy
         rw [Function.notMem_support, hS htb hy, hS (mem_of_mem_nhds hb) hy, edist_self] }
+
+/-- The domain of the linear pushforward consists of the functions whose fiber
+integrals all belong to the chosen target. -/
+@[to_additive /-- The submodule of compactly supported continuous functions on `B` whose
+integrals over all cosets of `φ(A)` belong to `E`. -/]
+noncomputable def pushforwardDomain (E : Type*) [NormedAddCommGroup E] [NormedSpace ℝ E] :
+    Submodule ℝ (CompactlySupportedContinuousMap B E) where
+  carrier := {f | H.HasFiberIntegrals μA f}
+  zero_mem' _ := HasBochnerIntegral.zero.bochnerIntegralExists
+  add_mem' hf hg b := (hf b).add (hg b)
+  smul_mem' r _ hf b := (hf b).smul r
+
+/-- The linear pushforward on the submodule of functions with target-valued fiber integrals. -/
+@[to_additive /-- The linear pushforward to `C` obtained by integrating over each coset
+of `φ(A)`, on the submodule where these integrals exist in `E`. -/]
+noncomputable def pushforwardOn :
+    H.pushforwardDomain μA E →ₗ[ℝ] CompactlySupportedContinuousMap C E where
+  toFun f := H.pushforwardOf μA f.val f.property
   map_add' f g := by
     ext c
-    exact integral_add (pullback H f _).integrable (pullback H g _).integrable
-  map_smul' x f := by
+    exact integral_add (f.property (Function.invFun ψ c)) (g.property (Function.invFun ψ c))
+  map_smul' r f := by
     ext c
-    apply integral_smul
+    exact integral_smul r (H.pullback f.val (Function.invFun ψ c))
+      (f.property (Function.invFun ψ c))
+
+/-- The linear pushforward on the whole function space when the target is complete. -/
+@[to_additive /-- When `E` is complete, integrating over the fibers of `ψ` gives a linear
+pushforward on all compactly supported continuous functions from `B` to `E`. -/]
+noncomputable def pushforward [CompleteSpace E] :
+    CompactlySupportedContinuousMap B E →ₗ[ℝ] CompactlySupportedContinuousMap C E :=
+  (H.pushforwardOn μA).comp (LinearMap.id.codRestrict _
+    (fun f ↦ H.hasFiberIntegrals_of_complete μA f))
 
 @[to_additive]
-theorem pushforward_def (f : CompactlySupportedContinuousMap B E) (c : C) :
-    pushforward H μA f c = ∫ a, pullback H f (Function.invFun ψ c) a ∂μA :=
+theorem pushforward_def [CompleteSpace E] (f : CompactlySupportedContinuousMap B E) (c : C) :
+    pushforward H μA f c = integral μA (H.pullback f (Function.invFun ψ c))
+      ((H.pullback f _).integrable.bochnerIntegralExists) :=
   rfl
 
 @[to_additive]
-theorem pushforward_apply_apply (f : CompactlySupportedContinuousMap B E) (b : B) :
-    pushforward H μA f (ψ b) = ∫ a, pullback H f b a ∂μA :=
-  integral_pullback_invFun_apply H μA f b
+theorem pushforward_apply_apply [CompleteSpace E]
+    (f : CompactlySupportedContinuousMap B E) (b : B) :
+    pushforward H μA f (ψ b) =
+      integral μA (H.pullback f b) (H.pullback f b).integrable.bochnerIntegralExists :=
+  integral_pullback_invFun_apply H μA f (H.hasFiberIntegrals_of_complete μA f) b
 
 @[to_additive]
 theorem pushforward_mono {f g : CompactlySupportedContinuousMap B ℝ} (h : f ≤ g) :
     pushforward H μA f ≤ pushforward H μA g :=
-  fun _ ↦ integral_mono (pullback H f _).integrable (pullback H g _).integrable (fun _ ↦ h _)
+  fun c ↦ integral_mono (H.hasFiberIntegrals_of_complete μA f (Function.invFun ψ c))
+    (H.hasFiberIntegrals_of_complete μA g (Function.invFun ψ c)) (fun _ ↦ h _)
 
 variable [SigmaAlgebra C] [BorelSpace C] (μC : Measure C) [hμC : IsHaarMeasure μC]
+
+/-- Integrating in stages requires a target value for the pushforward as well as the fibers. -/
+@[to_additive /-- The submodule of functions with fiber integrals in `E` whose pushforward
+also has a Bochner integral in `E` with respect to `μC`. -/]
+noncomputable def integrateDomain (E : Type*) [NormedAddCommGroup E] [NormedSpace ℝ E] :
+    Submodule ℝ (H.pushforwardDomain μA E) where
+  carrier := {f | BochnerIntegralExists (H.pushforwardOn μA f) μC}
+  zero_mem' := by
+    simp only [Set.mem_ofPred_eq, map_zero, CompactlySupportedContinuousMap.coe_zero]
+    exact HasBochnerIntegral.zero.bochnerIntegralExists
+  add_mem' := by
+    intro f g hf hg
+    change BochnerIntegralExists (H.pushforwardOn μA (f + g)) μC
+    rw [map_add]
+    exact BochnerIntegralExists.add hf hg
+  smul_mem' := by
+    intro r f hf
+    change BochnerIntegralExists (H.pushforwardOn μA (r • f)) μC
+    rw [map_smul]
+    exact BochnerIntegralExists.smul hf r
+
+/-- The linear integral on the domain where both integrations have values in the target. -/
+@[to_additive /-- The linear map obtained by integrating first over the fibers of `ψ` and
+then over `C`, on the submodule where both integrals exist in `E`. -/]
+noncomputable def integrateOn : H.integrateDomain μA μC E →ₗ[ℝ] E where
+  toFun f := integral μC (H.pushforwardOn μA f.val) f.property
+  map_add' f g := by
+    apply (integral_eq_iff_hasBochnerIntegral _).mpr
+    change HasBochnerIntegral (H.pushforwardOn μA (f.val + g.val)) _ μC
+    rw [map_add]
+    exact (hasBochnerIntegral_integral f.property).add (hasBochnerIntegral_integral g.property)
+  map_smul' r f := by
+    apply (integral_eq_iff_hasBochnerIntegral _).mpr
+    change HasBochnerIntegral (H.pushforwardOn μA (r • f.val)) _ μC
+    rw [map_smul]
+    exact (hasBochnerIntegral_integral f.property).smul r
 
 /-- If `φ : A →* B` and `ψ : B →* C` define a short exact sequence of topological groups, then we
 can integrate a continuous compactly supported function on `B` by integrating over `A` and `C`. -/
 @[to_additive /-- If `φ : A →+ B` and `ψ : B →+ C` define a short exact sequence of additive
 topological groups, then we can integrate a continuous compactly supported function on `B` by
 integrating over `A` and `C`. -/]
-noncomputable def integrate : CompactlySupportedContinuousMap B E →ₗ[ℝ] E where
-  toFun f := ∫ c, pushforward H μA f c ∂μC
-  map_add' f g := by
-    rw [map_add]
-    exact integral_add (pushforward H μA f).integrable (pushforward H μA g).integrable
-  map_smul' x f := by
-    rw [map_smul]
-    exact integral_smul x (H.pushforward μA f)
+noncomputable def integrate [CompleteSpace E] : CompactlySupportedContinuousMap B E →ₗ[ℝ] E :=
+  (H.integrateOn μA μC).comp
+    ((LinearMap.id.codRestrict (H.pushforwardDomain μA E)
+      (fun f ↦ H.hasFiberIntegrals_of_complete μA f)).codRestrict _
+        fun f ↦ (H.pushforward μA f).integrable.bochnerIntegralExists)
 
 @[to_additive]
-theorem integrate_apply (f : CompactlySupportedContinuousMap B E) :
-    H.integrate μA μC f = ∫ c, pushforward H μA f c ∂μC :=
+theorem integrate_apply [CompleteSpace E] (f : CompactlySupportedContinuousMap B E) :
+    H.integrate μA μC f =
+      integral μC (H.pushforward μA f) (H.pushforward μA f).integrable.bochnerIntegralExists :=
   rfl
 
 @[to_additive]
 theorem integrate_mono {f g : CompactlySupportedContinuousMap B ℝ} (h : f ≤ g) :
     integrate H μA μC f ≤ integrate H μA μC g :=
-  integral_mono (pushforward H μA f).integrable (pushforward H μA g).integrable
-    (pushforward_mono H μA h)
+  integral_mono (H.pushforward μA f).integrable.bochnerIntegralExists
+    (H.pushforward μA g).integrable.bochnerIntegralExists (pushforward_mono H μA h)
 
 variable [T2Space B] [SigmaAlgebra B] [BorelSpace B]
 
@@ -189,7 +273,8 @@ instance inducedMeasure_regular : (inducedMeasure H μA μC).Regular :=
 
 @[to_additive]
 theorem integral_inducedMeasure (f : CompactlySupportedContinuousMap B ℝ) :
-    ∫ b : B, f b ∂(inducedMeasure H μA μC) = integrate H μA μC f := by
+    integral (inducedMeasure H μA μC) f f.integrable.bochnerIntegralExists =
+      integrate H μA μC f := by
   apply RealRMK.integral_rieszMeasure
 
 @[to_additive]
@@ -203,14 +288,20 @@ instance isHaarMeasure_inducedMeasure : IsHaarMeasure (inducedMeasure H μA μC)
     have : ((inducedMeasure H μA μC).map (b * ·) (by fun_prop)).Regular :=
       Regular.map (Homeomorph.mulLeft b)
     refine ext_of_integral_eq_on_compactlySupported fun f ↦ ?_
-    rw [integral_map (by fun_prop) (by fun_prop)]
-    have h (x : B) : f (b * x) = f.comp (Homeomorph.mulLeft b).toCocompactMap x := rfl
-    simp_rw [h, integral_inducedMeasure, integrate_apply]
-    rw [← integral_mul_left_eq_self _ (ψ b)⁻¹]
-    congr with c
+    let u := f.comp (Homeomorph.mulLeft b).toCocompactMap
+    apply (integral_eq_iff_hasBochnerIntegral _).mpr
+    apply (hasBochnerIntegral_map_iff (measurable_const_mul b).aemeasurable
+      f.continuous.aestronglyMeasurable).mpr
+    change HasBochnerIntegral u _ (H.inducedMeasure μA μC)
+    apply (integral_eq_iff_hasBochnerIntegral u.integrable.bochnerIntegralExists).mp
+    rw [integral_inducedMeasure, integral_inducedMeasure, integrate_apply, integrate_apply]
+    rw [← integral_mul_left_eq_self (H.pushforward μA u) (ψ b)⁻¹
+      (H.pushforward μA u).integrable.bochnerIntegralExists]
+    refine integral_congr_ae (ae_of_all _ fun c ↦ ?_) _
     obtain ⟨b', rfl⟩ := H.isOpenQuotientMap.surjective c
     rw [← map_inv, ← map_mul, pushforward_apply_apply, pushforward_apply_apply]
-    simp [pullback_def, mul_assoc]
+    refine integral_congr_ae (ae_of_all _ fun a ↦ ?_) _
+    simp [u, pullback_def, mul_assoc]
   open_pos U hU := by
     rintro ⟨b, hb⟩
     obtain ⟨K, hK, hb, hKU⟩ := exists_compact_subset hU hb
@@ -246,7 +337,7 @@ theorem inducedMeasure_lt_of_injOn {U : Set B} (hU : IsOpen U) [DiscreteTopology
   have ht : μA {1} < ⊤ := isCompact_singleton.measure_lt_top
   obtain ⟨K, hKU, hK, h⟩ := Regular.innerRegular hU _ h
   obtain ⟨f, hf1, hf2, hf3, hf4⟩ := exists_continuousMap_one_of_isCompact_subset_isOpen hK hU hKU
-  replace h : μC Set.univ * μA {1} < ENNReal.ofReal (∫ c : C, pushforward H μA ⟨f, hf2⟩ c ∂μC) :=
+  replace h : μC Set.univ * μA {1} < ENNReal.ofReal (H.integrate μA μC ⟨f, hf2⟩) :=
     lt_of_lt_of_le h ((RealRMK.rieszMeasure_le_of_eq_one (f := ⟨f, hf2⟩) _ (fun x ↦ (hf4 x).1)
       hK (fun x hx ↦ hf1 hx)))
   obtain ⟨c, hc⟩ : ∃ c : C, (μA {1}).toReal < pushforward H μA ⟨f, hf2⟩ c := by
@@ -256,18 +347,26 @@ theorem inducedMeasure_lt_of_injOn {U : Set B} (hU : IsOpen U) [DiscreteTopology
     · have : IsFiniteMeasure μC := ⟨hC⟩
       rw [ENNReal.ofReal_le_iff_le_toReal (ENNReal.mul_lt_top hC ht).ne, ENNReal.toReal_mul,
         ← Measure.real_def, ← smul_eq_mul, ← integral_const]
-      exact integral_mono (H.pushforward μA ⟨f, hf2⟩).integrable (integrable_const _) h
+      exact integral_mono (H.pushforward μA ⟨f, hf2⟩).integrable.bochnerIntegralExists
+        (integrable_const _).bochnerIntegralExists h
   contrapose! hc
   obtain ⟨b, rfl⟩ := H.isOpenQuotientMap.surjective c
-  simp only [pushforward_apply_apply, pullback_def, CompactlySupportedContinuousMap.coe_mk]
-  rw [← setIntegral_support]
-  have key : (Function.support fun a ↦ f (b * φ a)).Subsingleton := by
+  rw [pushforward_apply_apply]
+  let p := H.pullback ⟨f, hf2⟩ b
+  have hi : Integrable p μA := p.integrable
+  have hr := (hasBochnerIntegral_integral hi.bochnerIntegralExists).restrict_of_ae_compl_eq_zero
+    (s := Function.support p) (ae_of_all _ fun _ hx ↦ Function.notMem_support.mp hx)
+  have key : (Function.support p).Subsingleton := by
     intro a ha b hb
     simpa [H.isClosedEmbedding.injective.eq_iff] using hc (hf3 (subset_tsupport _ ha))
       (hf3 (subset_tsupport _ hb)) (by simp [H.mulExact.apply_apply_eq_one])
   obtain h | ⟨a, ha⟩ := key.eq_empty_or_singleton
-  · simp [h]
-  · rw [ha, integral_singleton, real_def, haar_singleton, smul_eq_mul, mul_le_iff_le_one_right]
+  · rw [h] at hr
+    rw [show integral μA p hi.bochnerIntegralExists = 0 from hr.unique HasBochnerIntegral.empty]
+    positivity
+  · rw [ha] at hr
+    have hval := hr.unique (HasBochnerIntegral.singleton p a isCompact_singleton.measure_ne_top)
+    rw [hval, real_def, haar_singleton, smul_eq_mul, mul_le_iff_le_one_right]
     · exact (hf4 _).2
     · exact ENNReal.toReal_pos ho.ne' ht.ne
 

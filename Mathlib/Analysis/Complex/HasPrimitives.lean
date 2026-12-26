@@ -50,16 +50,13 @@ private lemma re_add_im_mul_mem_ball (hz : z ∈ ball c r) :
     Real.sq_sqrt (by positivity)]
   simp [sq_nonneg _]
 
-private lemma mem_ball_re_aux (hx : x ∈ Ioo (z.re - (r - dist z c)) (z.re + (r - dist z c))) :
-    x + z.im * I ∈ ball c r := by
-  set r₁ := r - dist z c
-  set s := Ioo (z.re - r₁) (z.re + r₁)
-  have s_ball₁ : s ×ℂ {z.im} ⊆ ball z r₁ := by
-    rintro y ⟨yRe : y.re ∈ s, yIm : y.im = z.im⟩
-    rw [mem_ball, dist_eq_re_im, yIm, sub_self, zero_pow two_ne_zero, add_zero, Real.sqrt_sq_eq_abs]
-    grind [abs_lt]
-  suffices s ×ℂ {z.im} ⊆ ball c r from this <| by simp [mem_reProdIm, hx]
-  exact s_ball₁.trans <| ball_subset_ball' <| by simp [r₁]
+private lemma mem_closedBall_re_aux (hw : z ∈ closedBall c r) (hx : x ∈ Ι c.re z.re) :
+    x + c.im * I ∈ closedBall c r := by
+  refine le_trans ?_ (mem_closedBall.mp hw)
+  rw [dist_eq_re_im, dist_eq_re_im, Real.le_sqrt (by positivity) (by positivity),
+    Real.sq_sqrt (by positivity)]
+  suffices (x - c.re) ^ 2 ≤ (z.re - c.re) ^ 2 + (z.im - c.im) ^ 2 by simpa
+  cases mem_uIoc.mp hx <;> nlinarith [sq_nonneg (z.im - c.im)]
 
 private lemma mem_closedBall_aux (z_in_ball : z ∈ closedBall c r) (y_in_I : y ∈ Ι c.im z.im) :
     z.re + y * I ∈ closedBall c r := by
@@ -79,36 +76,66 @@ private lemma mem_ball_of_map_im_aux₁ {a b₁ b₂ : ℝ} (hb₁ : a + b₁ * 
   convert Convex.rectangle_subset (convex_ball c r) hb₁ hb₂ ?_ ?_ <;>
   simp [verticalSegment_eq a b₁ b₂, hb₁, hb₂, Rectangle]
 
-private lemma mem_ball_of_map_im_aux₂ {w : ℂ} (hw : w ∈ ball z (r - dist z c)) :
-    (fun (y : ℝ) ↦ w.re + y * I) '' [[z.im, w.im]] ⊆ ball c r := by
-  apply mem_ball_of_map_im_aux₁ <;>
-  apply mem_of_subset_of_mem (ball_subset_ball' (by simp) : ball z (r - dist z c) ⊆ ball c r)
-  · exact re_add_im_mul_mem_ball hw
-  · simpa using hw
-
 end AuxiliaryLemmata
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
 
-/-- The `(z, w)`-wedge-integral of `f`, is the integral of `f` over two sides of the rectangle
-  determined by `z` and `w`. -/
-def wedgeIntegral (z w : ℂ) (f : ℂ → E) : E :=
-  (∫ x : ℝ in z.re..w.re, f (x + z.im * I)) + I • (∫ y : ℝ in z.im..w.im, f (w.re + y * I))
+open UniformSpace (Completion)
 
-lemma wedgeIntegral_add_wedgeIntegral_eq (z w : ℂ) (f : ℂ → E) :
-    wedgeIntegral z w f + wedgeIntegral w z f =
-      (∫ x : ℝ in z.re..w.re, f (x + z.im * I)) -
-      (∫ x : ℝ in z.re..w.re, f (x + w.im * I)) +
-      I • (∫ y : ℝ in z.im..w.im, f (w.re + y * I)) -
-      I • (∫ y : ℝ in z.im..w.im, f (z.re + y * I)) := by
-  simp only [wedgeIntegral, intervalIntegral.integral_symm z.re w.re,
-    intervalIntegral.integral_symm z.im w.im, smul_neg]
+/-- The sum of the two oriented integrals in the completion is the image of `v`. The sum
+may belong to the original target even if neither leg has a value there separately. -/
+def HasWedgeIntegral (z w : ℂ) (f : ℂ → E) (v : E) : Prop :=
+  ∃ a b : Completion E,
+    HasIntervalIntegral (fun x ↦ (f (x + z.im * I) : Completion E)) a volume z.re w.re ∧
+    HasIntervalIntegral (fun y ↦ (f (w.re + y * I) : Completion E)) b volume z.im w.im ∧
+    a + I • b = (v : Completion E)
+
+theorem HasWedgeIntegral.unique {z w : ℂ} {f : ℂ → E} {u v : E}
+    (hu : HasWedgeIntegral z w f u) (hv : HasWedgeIntegral z w f v) : u = v := by
+  obtain ⟨a, b, ha, hb, he⟩ := hu
+  obtain ⟨a', b', ha', hb', he'⟩ := hv
+  apply UniformSpace.Completion.coe_injective E
+  rw [← he, ← he', ha.unique ha', hb.unique hb']
+
+theorem hasWedgeIntegral_of_hasIntervalIntegral {z w : ℂ} {f : ℂ → E} {u v : E}
+    (hu : HasIntervalIntegral (fun x ↦ f (x + z.im * I)) u volume z.re w.re)
+    (hv : HasIntervalIntegral (fun y ↦ f (w.re + y * I)) v volume z.im w.im) :
+    HasWedgeIntegral z w f (u + I • v) := by
+  let T : E →L[ℝ] Completion E := UniformSpace.Completion.toComplL
+  exact ⟨T u, T v, hu.continuousLinearMap T, hv.continuousLinearMap T, by
+    rw [UniformSpace.Completion.coe_add, UniformSpace.Completion.coe_smul]; rfl⟩
+
+/-- The wedge integral travels horizontally from `z` and then vertically to `w`. -/
+def wedgeIntegral (z w : ℂ) (f : ℂ → E) (h : ∃ v, HasWedgeIntegral z w f v) : E :=
+  h.choose
+
+theorem HasWedgeIntegral.wedgeIntegral_eq {z w : ℂ} {f : ℂ → E} {v : E}
+    (hv : HasWedgeIntegral z w f v) : wedgeIntegral z w f ⟨v, hv⟩ = v :=
+  (show ∃ v, HasWedgeIntegral z w f v from ⟨v, hv⟩).choose_spec.unique hv
+
+lemma wedgeIntegral_add_wedgeIntegral_eq {z w : ℂ} {f : ℂ → E} {u v : E}
+    (hu : HasWedgeIntegral z w f u) (hv : HasWedgeIntegral w z f v)
+    {a b c d : Completion E}
+    (ha : HasIntervalIntegral (fun x ↦ (f (x + z.im * I) : Completion E)) a volume z.re w.re)
+    (hb : HasIntervalIntegral (fun x ↦ (f (x + w.im * I) : Completion E)) b volume z.re w.re)
+    (hc : HasIntervalIntegral (fun y ↦ (f (w.re + y * I) : Completion E)) c volume z.im w.im)
+    (hd : HasIntervalIntegral (fun y ↦ (f (z.re + y * I) : Completion E)) d volume z.im w.im) :
+    ((u + v : E) : Completion E) = a - b + I • c - I • d := by
+  obtain ⟨_, _, hx, hy, he⟩ := hu
+  obtain ⟨_, _, hx', hy', he'⟩ := hv
+  rw [UniformSpace.Completion.coe_add, ← he, ← he', hx.unique ha, hy.unique hc,
+    hx'.unique hb.symm, hy'.unique hd.symm, smul_neg]
   abel
 
-/-- A function `f` `IsConservativeOn` in `U` if, for any rectangle contained in `U`
-  the integral of `f` over the rectangle is zero. -/
+/-- A conservative function has zero integral on every rectangular boundary in `U`.
+The individual edges may have values only in the completion. -/
 def IsConservativeOn (f : ℂ → E) (U : Set ℂ) : Prop :=
-  ∀ z w, Rectangle z w ⊆ U → wedgeIntegral z w f = - wedgeIntegral w z f
+  ∀ z w, Rectangle z w ⊆ U → ∃ a b c d : Completion E,
+    HasIntervalIntegral (fun x ↦ (f (x + z.im * I) : Completion E)) a volume z.re w.re ∧
+    HasIntervalIntegral (fun x ↦ (f (x + w.im * I) : Completion E)) b volume z.re w.re ∧
+    HasIntervalIntegral (fun y ↦ (f (w.re + y * I) : Completion E)) c volume z.im w.im ∧
+    HasIntervalIntegral (fun y ↦ (f (z.re + y * I) : Completion E)) d volume z.im w.im ∧
+    a - b + I • c - I • d = 0
 
 /-- A function `f` `IsExactOn` in `U` if it is the complex derivative of a function on `U`.
 
@@ -130,8 +157,27 @@ lemma IsConservativeOn.mono {U V : Set ℂ} (h : U ⊆ V) (hf : IsConservativeOn
 theorem _root_.DifferentiableOn.isConservativeOn {U : Set ℂ} (hf : DifferentiableOn ℂ f U) :
     IsConservativeOn f U := by
   rintro z w hzw
-  rw [← add_eq_zero_iff_eq_neg, wedgeIntegral_add_wedgeIntegral_eq]
-  exact integral_boundary_rect_eq_zero_of_differentiableOn f z w <| hf.mono hzw
+  let T : E →L[ℂ] Completion E := UniformSpace.Completion.toComplL
+  have hd : DifferentiableOn ℂ (T ∘ f) (Rectangle z w) :=
+    T.differentiable.comp_differentiableOn (hf.mono hzw)
+  have hx {y : ℝ} (hy : y ∈ [[z.im, w.im]]) :
+      IntervalIntegralExists (fun x ↦ T (f (x + y * I))) volume z.re w.re := by
+    apply IntervalIntegrable.intervalIntegralExists
+    refine ContinuousOn.intervalIntegrable
+      (hd.continuousOn.comp (f := fun x : ℝ ↦ x + y * I) (by fun_prop) fun x h ↦ ?_)
+    simpa [Rectangle, mem_reProdIm] using And.intro h hy
+  have hy {x : ℝ} (hx : x ∈ [[z.re, w.re]]) :
+      IntervalIntegralExists (fun y ↦ T (f (x + y * I))) volume z.im w.im := by
+    apply IntervalIntegrable.intervalIntegralExists
+    refine ContinuousOn.intervalIntegrable
+      (hd.continuousOn.comp (f := fun y : ℝ ↦ x + y * I) (by fun_prop) fun y h ↦ ?_)
+    simpa [Rectangle, mem_reProdIm] using And.intro hx h
+  obtain ⟨a, ha⟩ := hx left_mem_uIcc
+  obtain ⟨b, hb⟩ := hx right_mem_uIcc
+  obtain ⟨u, hu⟩ := hy right_mem_uIcc
+  obtain ⟨v, hv⟩ := hy left_mem_uIcc
+  exact ⟨a, b, u, v, ha, hb, hu, hv,
+    integral_boundary_rect_eq_zero_of_differentiableOn _ z w hd ha hb hu hv⟩
 
 variable [CompleteSpace E]
 
@@ -146,127 +192,94 @@ section ContinuousOnBall
 variable (f_cont : ContinuousOn f (ball c r)) {z : ℂ} (hz : z ∈ ball c r)
 include f_cont hz
 
-set_option linter.style.whitespace false in -- manual alignment is not recognised
-omit [CompleteSpace E] in
+private theorem exists_hasWedgeIntegral : ∃ v, HasWedgeIntegral c z f v := by
+  have hz' := re_add_im_mul_mem_ball hz
+  have hx : c.re + c.im * I ∈ ball c r := by simpa using mem_ball_self (x := c) (pos_of_mem_ball hz)
+  have hy : z.re + z.im * I ∈ ball c r := by simpa using hz
+  have hi : IntervalIntegrable (fun x ↦ f (x + c.im * I)) volume c.re z.re :=
+    ((f_cont.mono (mem_ball_of_map_re_aux hx hz')).comp (by fun_prop)
+      (mapsTo_image _ _)).intervalIntegrable
+  have hj : IntervalIntegrable (fun y ↦ f (z.re + y * I)) volume c.im z.im :=
+    ((f_cont.mono (mem_ball_of_map_im_aux₁ hz' hy)).comp (by fun_prop)
+      (mapsTo_image _ _)).intervalIntegrable
+  exact ⟨_, hasWedgeIntegral_of_hasIntervalIntegral hi.hasIntervalIntegral hj.hasIntervalIntegral⟩
+
+omit f_cont [CompleteSpace E] in
 /-- If a function `f` `IsConservativeOn` on a disk of center `c`, then for points `z` in this disk,
 the wedge integral from `c` to `z` is additive under a detour through a nearby point `w`. -/
 lemma IsConservativeOn.eventually_nhds_wedgeIntegral_sub_wedgeIntegral
-    (hf : IsConservativeOn f (ball c r)) :
-    ∀ᶠ w in 𝓝 z, wedgeIntegral c w f - wedgeIntegral c z f = wedgeIntegral z w f := by
+    (hf : IsConservativeOn f (ball c r))
+    {g : ℂ → E} (hg : ∀ w ∈ ball c r, HasWedgeIntegral c w f (g w)) :
+    ∀ᶠ w in 𝓝 z, HasWedgeIntegral z w f (g w - g z) := by
   refine eventually_nhds_iff_ball.mpr ⟨r - dist z c, by simpa using hz, fun w w_in_z_ball ↦ ?_⟩
-  set I₁ :=     ∫ x in c.re..w.re, f (x + c.im * I)
-  set I₂ := I • ∫ y in c.im..w.im, f (w.re + y * I)
-  set I₃ :=     ∫ x in c.re..z.re, f (x + c.im * I)
-  set I₄ := I • ∫ y in c.im..z.im, f (z.re + y * I)
-  set I₅ :=     ∫ x in z.re..w.re, f (x + z.im * I)
-  set I₆ := I • ∫ y in z.im..w.im, f (w.re + y * I)
-  set I₇ :=     ∫ x in z.re..w.re, f (x + c.im * I)
-  set I₈ := I • ∫ y in c.im..z.im, f (w.re + y * I)
   have z_ball : ball z (r - dist z c) ⊆ ball c r := ball_subset_ball' (by simp)
   have w_mem : w ∈ ball c r := mem_of_subset_of_mem z_ball w_in_z_ball
-  have integrableHoriz (a₁ a₂ b : ℝ) (ha₁ : a₁ + b * I ∈ ball c r) (ha₂ : a₂ + b * I ∈ ball c r) :
-      IntervalIntegrable (fun x ↦ f (x + b * I)) volume a₁ a₂ :=
-    ((f_cont.mono (mem_ball_of_map_re_aux ha₁ ha₂)).comp (by fun_prop)
-      (mapsTo_image _ _)).intervalIntegrable
-  have integrableVert (a b₁ b₂ : ℝ) (hb₁ : a + b₁ * I ∈ ball c r) (hb₂ : a + b₂ * I ∈ ball c r) :
-      IntervalIntegrable (fun y ↦ f (a + y * I)) volume b₁ b₂ :=
-    ((f_cont.mono (mem_ball_of_map_im_aux₁ hb₁ hb₂)).comp (by fun_prop)
-      (mapsTo_image _ _)).intervalIntegrable
-  have hI₁ : I₁ = I₃ + I₇ := by
-    rw [intervalIntegral.integral_add_adjacent_intervals] <;> apply integrableHoriz
-    · exact re_add_im_mul_mem_ball <| mem_ball_self (pos_of_mem_ball hz)
-    · exact re_add_im_mul_mem_ball hz
-    · exact re_add_im_mul_mem_ball hz
-    · exact re_add_im_mul_mem_ball w_mem
-  have hI₂ : I₂ = I₈ + I₆ := by
-    rw [← smul_add, intervalIntegral.integral_add_adjacent_intervals] <;> apply integrableVert
-    · exact re_add_im_mul_mem_ball w_mem
-    · exact mem_of_subset_of_mem z_ball (re_add_im_mul_mem_ball w_in_z_ball)
-    · exact mem_of_subset_of_mem z_ball (re_add_im_mul_mem_ball w_in_z_ball)
-    · simpa using w_mem
-  have hI₀ : I₇ - I₅ + I₈ - I₄ = 0 := by
-    have wzInBall : w.re + z.im * I ∈ ball c r :=
-      mem_of_subset_of_mem z_ball (re_add_im_mul_mem_ball w_in_z_ball)
-    have wcInBall : w.re + c.im * I ∈ ball c r := re_add_im_mul_mem_ball w_mem
-    have hU : Rectangle (z.re + c.im * I) (w.re + z.im * I) ⊆ ball c r :=
-      (convex_ball c r).rectangle_subset (re_add_im_mul_mem_ball hz) wzInBall
-        (by simpa using hz) (by simpa using wcInBall)
-    simpa [← add_eq_zero_iff_eq_neg, wedgeIntegral_add_wedgeIntegral_eq] using
-      hf (z.re + c.im * I) (w.re + z.im * I) hU
-  grind [wedgeIntegral]
+  have wzInBall : w.re + z.im * I ∈ ball c r :=
+    mem_of_subset_of_mem z_ball (re_add_im_mul_mem_ball w_in_z_ball)
+  have wcInBall : w.re + c.im * I ∈ ball c r := re_add_im_mul_mem_ball w_mem
+  have hU : Rectangle (z.re + c.im * I) (w.re + z.im * I) ⊆ ball c r :=
+    (convex_ball c r).rectangle_subset (re_add_im_mul_mem_ball hz) wzInBall
+      (by simpa using hz) (by simpa using wcInBall)
+  obtain ⟨a, b, d, e, ha, hb, hd, he, h⟩ := hf _ _ hU
+  simp only [add_re, add_im, mul_re, mul_im, ofReal_re, ofReal_im, I_re, I_im, mul_zero,
+    mul_one, add_zero, zero_add, sub_zero] at ha hb hd he
+  obtain ⟨u, v, hu, hv, huv⟩ := hg w w_mem
+  obtain ⟨p, q, hp, hq, hpq⟩ := hg z hz
+  refine ⟨b, -d + v, hb, hd.symm.trans hv, ?_⟩
+  rw [UniformSpace.Completion.coe_sub, ← huv, ← hpq, hu.unique (hp.trans ha), hq.unique he,
+    smul_add, smul_neg]
+  linear_combination (norm := abel) -h
 
-/- The horizontal integral of `f` from `z` to `z.re + w.im * I` is equal to `(w - z).re * f z`
-  up to `o(w - z)`, as `w` tends to `z`. -/
-private lemma hasDerivAt_wedgeIntegral_re_aux :
-    (fun w ↦ (∫ x in z.re..w.re, f (x + z.im * I)) - (w - z).re • f z) =o[𝓝 z] fun w ↦ w - z := by
-  suffices (fun x ↦ (∫ t in z.re..x, f (t + z.im * I)) - (x - z.re) • f z) =o[𝓝 z.re]
-      fun x ↦ x - z.re from
-    this.comp_tendsto (continuous_re.tendsto z) |>.trans_isBigO isBigO_re_sub_re
-  let r₁ := r - dist z c
-  have r₁_pos : 0 < r₁ := by simpa only [mem_ball, sub_pos, r₁] using hz
-  let s : Set ℝ := Ioo (z.re - r₁) (z.re + r₁)
-  have zRe_mem_s : z.re ∈ s := by simp [s, r₁_pos]
-  have f_contOn : ContinuousOn (fun (x : ℝ) ↦ f (x + z.im * I)) s :=
-    f_cont.comp ((continuous_add_const _).comp continuous_ofReal).continuousOn <|
-      fun _ ↦ mem_ball_re_aux
-  have int1 : IntervalIntegrable (fun (x : ℝ) ↦ f (x + z.im * I)) volume z.re z.re :=
-    ContinuousOn.intervalIntegrable <| f_contOn.mono <| by simpa
-  have int2 : StronglyMeasurableAtFilter (fun (x : ℝ) ↦ f (x + z.im * I)) (𝓝 z.re) :=
-    f_contOn.stronglyMeasurableAtFilter isOpen_Ioo _ zRe_mem_s
-  have int3 : ContinuousAt (fun (x : ℝ) ↦ f (x + z.im * I)) z.re :=
-    isOpen_Ioo.continuousOn_iff.mp f_contOn zRe_mem_s
-  simpa using intervalIntegral.integral_hasDerivAt_right int1 int2 int3 |>.isLittleO
+omit f_cont hz [CompleteSpace E] in
+private lemma norm_sub_intervalIntegral_const_le {a b ε : ℝ} {u v : Completion E}
+    {p : ℝ → Completion E} (h : HasIntervalIntegral p u volume a b)
+    (hp : ∀ t ∈ Ι a b, ‖p t - v‖ ≤ ε) :
+    ‖u - (b - a) • v‖ ≤ ε * |b - a| := by
+  have hc : HasIntervalIntegral (fun _ ↦ v) ((b - a) • v) volume a b := by
+    simpa only [intervalIntegral.integral_const] using hasIntervalIntegral_intervalIntegral
+      (hasIntervalIntegral_const (μ := volume) (a := a) (b := b) v).intervalIntegralExists
+  rw [← (h.sub hc).intervalIntegral_eq]
+  exact intervalIntegral.norm_integral_le_of_norm_le_const (f := p - fun _ ↦ v) hp _
 
-/-- The vertical integral of `f` from `w.re + z.im * I` to `w` is equal to `(w - z).im * f z`
-  up to `o(w - z)`, as `w` tends to `z`. -/
-private lemma hasDerivAt_wedgeIntegral_im_aux :
-    (fun w ↦ (∫ y in z.im..w.im, f (w.re + y * I)) - (w - z).im • f z) =o[𝓝 z] fun w ↦ w - z := by
-  suffices (fun w ↦ ∫ y in z.im..w.im, f (w.re + y * I) - f z) =o[𝓝 z] fun w ↦ w - z by
-    calc
-      _ = fun w ↦ (∫ y in z.im..w.im, f (w.re + y * I)) - (∫ _ in z.im..w.im, f z) := by simp
-      _ =ᶠ[𝓝 z] fun w ↦ ∫ y in z.im..w.im, f (w.re + y * I) - f z := ?_
-      _ =o[𝓝 z] fun w ↦ w - z := this
-    refine eventually_nhds_iff_ball.mpr ⟨r - dist z c, by simpa using hz, fun w hw ↦ ?_⟩
-    exact (intervalIntegral.integral_sub
-      ((f_cont.mono (mem_ball_of_map_im_aux₂ hw)).comp (by fun_prop)
-        (mapsTo_image _ _)).intervalIntegrable intervalIntegrable_const).symm
-  have : (fun w ↦ f w - f z) =o[𝓝 z] fun _ ↦ (1 : ℝ) := by
-    rw [Asymptotics.isLittleO_one_iff, tendsto_sub_nhds_zero_iff]
-    exact f_cont.continuousAt <| _root_.mem_nhds_iff.mpr ⟨ball c r, le_refl _, isOpen_ball, hz⟩
-  rw [Asymptotics.IsLittleO] at this ⊢
-  intro ε ε_pos
-  replace := this ε_pos
-  simp only [Asymptotics.isBigOWith_iff, norm_one, mul_one] at this ⊢
-  replace this : ∀ᶠ w in 𝓝 z, ∀ y ∈ Ι z.im w.im, ‖f (w.re + y * I) - f z‖ ≤ ε := by
-    rw [Metric.nhds_basis_closedBall.eventually_iff] at this ⊢
-    obtain ⟨i, i_pos, hi⟩ := this
-    exact ⟨i, i_pos, fun w w_in_ball y y_in_I ↦ hi (mem_closedBall_aux w_in_ball y_in_I)⟩
-  filter_upwards [this] with w hw
-  calc
-    _ ≤ ε * ‖w.im - z.im‖ := intervalIntegral.norm_integral_le_of_norm_le_const hw
-    _ = ε * ‖(w - z).im‖ := by simp
-    _ ≤ ε * ‖w - z‖ := (mul_le_mul_iff_of_pos_left ε_pos).mpr (abs_im_le_norm _)
-
-/-- The `wedgeIntegral` has derivative at `z` equal to `f z`. -/
-theorem IsConservativeOn.hasDerivAt_wedgeIntegral (h : IsConservativeOn f (ball c r)) :
-    HasDerivAt (fun w ↦ wedgeIntegral c w f) (f z) z := by
-  rw [hasDerivAt_iff_isLittleO]
-  calc
-    _ =ᶠ[𝓝 z] (fun w ↦ wedgeIntegral z w f - (w - z) • f z) := ?_
-    _ = (fun w ↦ (∫ x in z.re..w.re, f (x + z.im * I)) - (w - z).re • f z)
-        + I • (fun w ↦ (∫ y in z.im..w.im, f (w.re + y * I)) - (w - z).im • f z) := ?_
-    _ =o[𝓝 z] fun w ↦ w - z := (hasDerivAt_wedgeIntegral_re_aux f_cont hz).add
-        ((hasDerivAt_wedgeIntegral_im_aux f_cont hz).const_smul_left I)
-  · exact (h.eventually_nhds_wedgeIntegral_sub_wedgeIntegral f_cont hz).mono <| by simp
-  ext w
-  set I₁ := ∫ x in z.re..w.re, f (x + z.im * I)
-  set I₂ := ∫ y in z.im..w.im, f (w.re + y * I)
-  calc
-    _ = I₁ + I • I₂ - ((w - z).re + (w - z).im * I) • f z := by congr; rw [re_add_im]
-    _ = I₁ + I • I₂ - ((w.re - z.re : ℂ) + (w.im - z.im) * I) • f z := by simp
-    _ = I₁ - (w.re - z.re : ℂ) • f z + I • (I₂ - (w.im - z.im : ℂ) • f z) := ?_
-  · rw [add_smul, smul_sub, smul_smul, mul_comm I]; abel
-  · congr <;> simp
+omit [CompleteSpace E] in
+/-- A function giving the wedge integrals from the center of the disk has derivative `f z`
+at every interior point. -/
+theorem IsConservativeOn.hasDerivAt_wedgeIntegral (h : IsConservativeOn f (ball c r))
+    {g : ℂ → E} (hg : ∀ w ∈ ball c r, HasWedgeIntegral c w f (g w)) :
+    HasDerivAt g (f z) z := by
+  rw [hasDerivAt_iff_isLittleO, Asymptotics.isLittleO_iff]
+  intro ε hε
+  have hlim := (f_cont.continuousAt (isOpen_ball.mem_nhds hz)).eventually
+    (closedBall_mem_nhds (f z) (half_pos hε))
+  rw [Metric.nhds_basis_closedBall.eventually_iff] at hlim
+  obtain ⟨δ, hδ, hsmall⟩ := hlim
+  filter_upwards [h.eventually_nhds_wedgeIntegral_sub_wedgeIntegral hz hg,
+    closedBall_mem_nhds z hδ] with w hw hwδ
+  obtain ⟨u, v, hu, hv, he⟩ := hw
+  let y : Completion E := f z
+  have hnorm {x : ℂ} (hx : x ∈ closedBall z δ) : ‖(f x : Completion E) - y‖ ≤ ε / 2 := by
+    rw [show y = (f z : Completion E) from rfl, ← UniformSpace.Completion.coe_sub,
+      UniformSpace.Completion.norm_coe, ← dist_eq_norm]
+    exact hsmall hx
+  have h₁ := norm_sub_intervalIntegral_const_le hu
+    (fun _ hx ↦ hnorm (mem_closedBall_re_aux hwδ hx))
+  have h₂ := norm_sub_intervalIntegral_const_le hv
+    (fun _ hx ↦ hnorm (mem_closedBall_aux hwδ hx))
+  change ‖g w - g z - (w - z) • f z‖ ≤ ε * ‖w - z‖
+  rw [← UniformSpace.Completion.norm_coe, UniformSpace.Completion.coe_sub, ← he,
+    UniformSpace.Completion.coe_smul]
+  have hs : (w - z) • y = (w.re - z.re) • y + I • (w.im - z.im) • y := by
+    rw [← Complex.coe_smul, ← Complex.coe_smul (w.im - z.im), smul_smul, mul_comm I, ← add_smul]
+    congr 1
+    exact (re_add_im (w - z)).symm
+  change ‖u + I • v - (w - z) • y‖ ≤ _
+  rw [hs, add_sub_add_comm, ← smul_sub]
+  apply (norm_add_le _ _).trans
+  rw [norm_smul, norm_I, one_mul]
+  have hr : |w.re - z.re| ≤ ‖w - z‖ := abs_re_le_norm (w - z)
+  have hi : |w.im - z.im| ≤ ‖w - z‖ := abs_im_le_norm (w - z)
+  exact (add_le_add (h₁.trans (mul_le_mul_of_nonneg_left hr (half_pos hε).le))
+    (h₂.trans (mul_le_mul_of_nonneg_left hi (half_pos hε).le))).trans_eq (by ring)
 
 end ContinuousOnBall
 
@@ -274,8 +287,11 @@ end ContinuousOnBall
   vanish, has primitives. -/
 theorem IsConservativeOn.isExactOn_ball (hf' : ContinuousOn f (ball c r))
     (hf : IsConservativeOn f (ball c r)) :
-    IsExactOn f (ball c r) :=
-  ⟨fun z ↦ wedgeIntegral c z f, fun _ ↦ hf.hasDerivAt_wedgeIntegral hf'⟩
+    IsExactOn f (ball c r) := by
+  have hi : ∀ z ∈ ball c r, ∃ v, HasWedgeIntegral c z f v :=
+    fun _ hz ↦ exists_hasWedgeIntegral hf' hz
+  choose! g hg using hi
+  exact ⟨g, fun _ hz ↦ hf.hasDerivAt_wedgeIntegral hf' hz hg⟩
 
 theorem isConservativeOn_and_continuousOn_iff_isDifferentiableOn
     {U : Set ℂ} (hU : IsOpen U) :
@@ -298,10 +314,12 @@ rectangles vanish, has primitives.
 -/
 theorem IsConservativeOn.isExactOn_univ (h₁ : Continuous f) (h₂ : IsConservativeOn f univ) :
     IsExactOn f univ := by
-  use (wedgeIntegral 0 · f)
-  intro z _
+  have hi : ∀ z : ℂ, ∃ v, HasWedgeIntegral 0 z f v := fun z ↦
+    exists_hasWedgeIntegral (r := ‖z‖ + 1) h₁.continuousOn (by simp)
+  choose g hg using hi
+  refine ⟨g, fun z _ ↦ ?_⟩
   have h₃ : IsConservativeOn f (ball 0 (‖z‖ + 1)) := h₂.mono (subset_univ _)
-  exact h₃.hasDerivAt_wedgeIntegral (by fun_prop) (by aesop)
+  exact h₃.hasDerivAt_wedgeIntegral h₁.continuousOn (by simp) (fun w _ ↦ hg w)
 
 /--
 **Morera's theorem for the complex plane** A holomorphic function on `ℂ` has

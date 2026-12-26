@@ -104,10 +104,31 @@ end summable
 
 section integralrepresentation
 
+/-- The integral representing an L-series converges under a growth bound
+on the partial sums of its coefficients. -/
+theorem integrableOn_Ioi_sum_mul_cpow (f : ℕ → ℂ) {r : ℝ} (hr : 0 ≤ r) {s : ℂ} (hs : r < s.re)
+    (hO : (fun n ↦ ∑ k ∈ Icc 1 n, f k) =O[atTop] fun n ↦ (n : ℝ) ^ r) :
+    IntegrableOn (fun t : ℝ ↦ (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1))) (Set.Ioi 1) := by
+  have h₁ : (fun t : ℝ ↦ ∑ k ∈ Icc 1 ⌊t⌋₊, f k) =O[atTop] fun t ↦ t ^ r :=
+    (hO.comp_tendsto tendsto_nat_floor_atTop).trans
+      (isEquivalent_nat_floor.isBigO.rpow hr (eventually_ge_atTop 0))
+  simp_rw [mul_comm]
+  refine integrableOn_mul_sum_Icc_of_isBigO f zero_le_one ?_ (g := fun t ↦
+    t ^ ((-(s + 1)).re + r)) ?_ ?_
+  · refine ContinuousOn.locallyIntegrableOn (fun t ht ↦ ?_) measurableSet_Ici
+    exact (continuousAt_ofReal_cpow_const _ _ <|
+      Or.inr (zero_lt_one.trans_le ht).ne').continuousWithinAt
+  · refine IsBigO.mul_atTop_rpow_of_isBigO_rpow _ _ _ ?_ h₁ le_rfl
+    exact (norm_ofReal_cpow_eventually_eq_atTop _).isBigO.of_norm_left
+  · rw [integrableAtFilter_rpow_atTop_iff, neg_re, add_re, one_re]
+    linarith
+
 private theorem LSeries_eq_mul_integral_aux {f : ℕ → ℂ} (hf : f 0 = 0) {r : ℝ} (hr : 0 ≤ r) {s : ℂ}
     (hs : r < s.re) (hS : LSeriesSummable f s)
     (hO : (fun n ↦ ∑ k ∈ Icc 1 n, f k) =O[atTop] fun n ↦ (n : ℝ) ^ r) :
-    LSeries f s hS = s * ∫ t in Set.Ioi (1 : ℝ), (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)) := by
+    LSeries f s hS = s * integral (volume.restrict (Set.Ioi (1 : ℝ)))
+      (fun t ↦ (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)))
+      (integrableOn_Ioi_sum_mul_cpow f hr hs hO).bochnerIntegralExists := by
   have h₁ : (-s - 1).re + r < -1 := by
     rwa [sub_re, one_re, neg_re, neg_sub_left, neg_add_lt_iff_lt_add, add_neg_cancel_comm]
   have h₂ : s ≠ 0 := ne_zero_of_re_pos (hr.trans_lt hs)
@@ -115,15 +136,17 @@ private theorem LSeries_eq_mul_integral_aux {f : ℕ → ℂ} (hf : f 0 = 0) {r 
     differentiableAt_id.ofReal_cpow_const (zero_lt_one.trans_le ht).ne' (neg_ne_zero.mpr h₂)
   have h₄ : ∀ n, ∑ k ∈ Icc 0 n, f k = ∑ k ∈ Icc 1 n, f k := fun n ↦ by
     rw [← insert_Icc_add_one_left_eq_Icc n.zero_le, sum_insert (by aesop), hf, zero_add, zero_add]
+  rw [← integral_const_mul s _ (integrableOn_Ioi_sum_mul_cpow f hr hs hO).bochnerIntegralExists]
   simp_rw [← h₄] at hO
-  rw [← integral_const_mul]
   refine tendsto_nhds_unique ((tendsto_add_atTop_iff_nat 1).mpr hS.hasSum.tendsto_sum_nat) ?_
   simp_rw [Nat.range_succ_eq_Icc_zero, term_eq_cpow_neg_mul_of_zero hf]
   convert!
     tendsto_sum_mul_atTop_nhds_one_sub_integral₀ (f := fun x ↦ (x : ℂ) ^ (-s)) (l := 0) ?_ hf h₃ ?_
       ?_ ?_ (integrableAtFilter_rpow_atTop_iff.mpr h₁)
   · rw [zero_sub, ← integral_neg]
-    refine setIntegral_congr_fun measurableSet_Ioi fun t ht ↦ ?_
+    apply integral_congr_ae
+    refine ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_
+    simp only [Pi.neg_apply]
     rw [deriv_ofReal_cpow_const (zero_lt_one.trans ht).ne', h₄]
     · ring_nf
     · exact neg_ne_zero.mpr <| ne_zero_of_re_pos (hr.trans_lt hs)
@@ -146,22 +169,32 @@ L-series `LSeries f` converges at `s : ℂ` with `r < s.re`, then
 theorem LSeries_eq_mul_integral (f : ℕ → ℂ) {r : ℝ} (hr : 0 ≤ r) {s : ℂ} (hs : r < s.re)
     (hS : LSeriesSummable f s)
     (hO : (fun n ↦ ∑ k ∈ Icc 1 n, f k) =O[atTop] fun n ↦ (n : ℝ) ^ r) :
-    LSeries f s hS = s * ∫ t in Set.Ioi (1 : ℝ), (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)) := by
+    LSeries f s hS = s * integral (volume.restrict (Set.Ioi (1 : ℝ)))
+      (fun t ↦ (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)))
+      (integrableOn_Ioi_sum_mul_cpow f hr hs hO).bochnerIntegralExists := by
   have hS' : LSeriesSummable (fun n ↦ if n = 0 then 0 else f n) s :=
     (LSeriesSummable_congr s (fun {n} hn ↦ ite_eq_right hn)).mpr hS
   have (n : _) : ∑ k ∈ Icc 1 n, (if k = 0 then 0 else f k) = ∑ k ∈ Icc 1 n, f k :=
     Finset.sum_congr rfl fun k hk ↦ by
       rw [ite_eq_right (zero_lt_one.trans_le (mem_Icc.mp hk).1).ne']
+  have hO' : (fun n ↦ ∑ k ∈ Icc 1 n, (if k = 0 then 0 else f k)) =O[atTop]
+      fun n ↦ (n : ℝ) ^ r := by simpa only [this]
   rw [← LSeries_congr (fun {n} hn ↦ ite_eq_right hn) s hS',
-    LSeries_eq_mul_integral_aux (ite_eq_left rfl) hr hs hS'] <;>
-  simp_all
+    LSeries_eq_mul_integral_aux (ite_eq_left rfl) hr hs hS' hO']
+  congr 1
+  apply integral_congr_ae
+  exact .of_forall fun t ↦ by simp only [this]
 
 /-- A version of `LSeries_eq_mul_integral` where we use the stronger condition that the partial sums
 `∑ k ∈ Icc 1 n, ‖f k‖` are `O(n ^ r)` to deduce the integral representation. -/
 theorem LSeries_eq_mul_integral' (f : ℕ → ℂ) {r : ℝ} (hr : 0 ≤ r) {s : ℂ} (hs : r < s.re)
     (hO : (fun n ↦ ∑ k ∈ Icc 1 n, ‖f k‖) =O[atTop] fun n ↦ (n : ℝ) ^ r) :
     LSeries f s (LSeriesSummable_of_sum_norm_bigO hO hr hs) =
-      s * ∫ t in Set.Ioi (1 : ℝ), (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)) :=
+      s * integral (volume.restrict (Set.Ioi (1 : ℝ)))
+        (fun t ↦ (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * t ^ (-(s + 1)))
+        (integrableOn_Ioi_sum_mul_cpow f hr hs
+          ((isBigO_of_le _ fun _ ↦ (norm_sum_le _ _).trans
+            (Real.le_norm_self _)).trans hO)).bochnerIntegralExists :=
   LSeries_eq_mul_integral _ hr hs (LSeriesSummable_of_sum_norm_bigO hO hr hs) <|
     (isBigO_of_le _ fun _ ↦ (norm_sum_le _ _).trans <| Real.le_norm_self _).trans hO
 
@@ -171,7 +204,12 @@ for some real `0 ≤ r`, then for `s : ℂ` with `r < s.re`, we have
 theorem LSeries_eq_mul_integral_of_nonneg (f : ℕ → ℝ) {r : ℝ} (hr : 0 ≤ r) {s : ℂ} (hs : r < s.re)
     (hO : (fun n ↦ ∑ k ∈ Icc 1 n, f k) =O[atTop] fun n ↦ (n : ℝ) ^ r) (hf : ∀ n, 0 ≤ f n) :
     LSeries (fun n ↦ f n) s (LSeriesSummable_of_sum_norm_bigO_and_nonneg hO hf hr hs) =
-      s * ∫ t in Set.Ioi (1 : ℝ), (∑ k ∈ Icc 1 ⌊t⌋₊, (f k : ℂ)) * t ^ (-(s + 1)) :=
+      s * integral (volume.restrict (Set.Ioi (1 : ℝ)))
+        (fun t ↦ (∑ k ∈ Icc 1 ⌊t⌋₊, (f k : ℂ)) * t ^ (-(s + 1)))
+        (integrableOn_Ioi_sum_mul_cpow (fun k ↦ f k) hr hs
+          ((isBigO_of_le _ fun _ ↦ (norm_sum_le _ _).trans
+            (Real.le_norm_self _)).trans
+            (hO.congr_left fun _ ↦ by simp [abs_of_nonneg (hf _)]))).bochnerIntegralExists :=
   LSeries_eq_mul_integral' _ hr hs <| hO.congr_left fun _ ↦ by simp [abs_of_nonneg (hf _)]
 
 end integralrepresentation
@@ -200,23 +238,9 @@ private theorem lemma₁ (hlim : Tendsto (fun n : {n : ℕ // n ≠ 0} ↦
         (Nat.cast_ne_zero.mpr n.2).isUnit) (comap Subtype.val atTop) (𝓝 l))
     {s : ℝ} (hs : 1 < s) :
     IntegrableOn (fun t : ℝ ↦ (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * (t : ℂ) ^ (-(s : ℂ) - 1)) (Set.Ici 1) := by
-  have h₁ : LocallyIntegrableOn (fun t : ℝ ↦ (∑ k ∈ Icc 1 ⌊t⌋₊, f k) * (t : ℂ) ^ (-(s : ℂ) - 1))
-        (Set.Ici 1) := by
-    simp_rw [mul_comm]
-    refine locallyIntegrableOn_mul_sum_Icc f zero_le_one ?_
-    refine ContinuousOn.locallyIntegrableOn (fun t ht ↦ ?_) measurableSet_Ici
-    exact (continuousAt_ofReal_cpow_const _ _ <|
-      Or.inr (zero_lt_one.trans_le ht).ne').continuousWithinAt
-  have h₂ : (fun t : ℝ ↦ ∑ k ∈ Icc 1 ⌊t⌋₊, f k) =O[atTop] fun t ↦ t ^ (1 : ℝ) := by
-    simp_rw [Real.rpow_one]
-    refine IsBigO.trans_isEquivalent ?_ isEquivalent_nat_floor
-    have hbound := isBigO_natCast_of_tendsto_div (g := fun n ↦ ∑ k ∈ Icc 1 n, f k)
-      (b := l) hlim
-    simpa only [Real.rpow_one, Function.comp_def] using hbound.comp_tendsto tendsto_nat_floor_atTop
-  refine h₁.integrableOn_of_isBigO_atTop (g := fun t ↦ t ^ (-s)) ?_ ?_
-  · refine IsBigO.mul_atTop_rpow_of_isBigO_rpow 1 (-s - 1) _ h₂ ?_ (by linarith)
-    exact (norm_ofReal_cpow_eventually_eq_atTop _).isBigO.of_norm_left
-  · rwa [integrableAtFilter_rpow_atTop_iff, neg_lt_neg_iff]
+  refine Iff.mpr integrableOn_Ici_iff_integrableOn_Ioi ?_
+  simpa only [neg_add'] using integrableOn_Ioi_sum_mul_cpow f zero_le_one
+    (s := (s : ℂ)) (by rwa [ofReal_re]) (isBigO_natCast_of_tendsto_div hlim)
 
 private theorem lemma₂ {s T ε : ℝ} {S : ℝ → ℂ} (hs : 1 < s)
     (hS₁ : LocallyIntegrableOn (fun t ↦ S t) (Set.Ici 1)) (hS₂ : ∀ t ≥ T, ‖S t‖ ≤ ε * t) :
@@ -270,27 +294,34 @@ private theorem LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_aux₁
 private theorem LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_aux₂ {s T ε : ℝ} {S : ℝ → ℂ}
     (hS : LocallyIntegrableOn (fun t ↦ S t - l * t) (Set.Ici 1)) (hε : 0 < ε)
     (hs : 1 < s) (hT₁ : 1 ≤ T) (hT : ∀ t ≥ T, ‖S t - l * t‖ ≤ ε * t) :
-    (s - 1) * ∫ (t : ℝ) in Set.Ioi T, ‖S t - l * t‖ * t ^ (-s - 1) ≤ ε := by
+    (s - 1) * integral (volume.restrict (Set.Ioi T))
+      (fun t ↦ ‖S t - l * t‖ * t ^ (-s - 1))
+      ((lemma₂ hs hS hT).mono_set (Set.Ioi_subset_Ici_iff.mpr hT₁)).bochnerIntegralExists ≤ ε := by
   have hT₀ : 0 < T := zero_lt_one.trans_le hT₁
   have h {t : ℝ} (ht : 0 < t) : t ^ (-s) = t * t ^ (-s - 1) := by
     rw [← Real.rpow_one_add' ht.le (by linarith : 1 + (-s - 1) ≠ 0)]
     congr 1
     ring
+  have hhi := integrableOn_Ioi_rpow_of_lt (neg_lt_neg_iff.mpr hs) hT₀
+  have hhi' := integrableOn_Ioi_rpow_of_lt (neg_lt_neg_iff.mpr hs) zero_lt_one
   calc
-    _ ≤ (s - 1) * ∫ (t : ℝ) in Set.Ioi T, ε * t ^ (-s) := by
+    _ ≤ (s - 1) * integral (volume.restrict (Set.Ioi T)) (fun t ↦ ε * t ^ (-s))
+        (hhi.const_mul ε).bochnerIntegralExists := by
       refine mul_le_mul_of_nonneg_left (setIntegral_mono_on ?_ ?_ measurableSet_Ioi fun t ht ↦ ?_)
         (sub_pos_of_lt hs).le
-      · exact (lemma₂ hs hS hT).mono_set <| Set.Ioi_subset_Ici_iff.mpr hT₁
-      · exact (integrableOn_Ioi_rpow_of_lt (neg_lt_neg_iff.mpr hs) hT₀).const_mul _
+      · exact ((lemma₂ hs hS hT).mono_set (Set.Ioi_subset_Ici_iff.mpr hT₁)).bochnerIntegralExists
+      · exact (hhi.const_mul ε).bochnerIntegralExists
       · have ht' : 0 < t := hT₀.trans ht
         rw [h ht', ← mul_assoc]
         exact mul_le_mul_of_nonneg_right (hT t ht.le) (Real.rpow_nonneg ht'.le _)
-    _ ≤ ε * ((s - 1) * ∫ (t : ℝ) in Set.Ioi 1, t ^ (-s)) := by
-      rw [integral_const_mul, ← mul_assoc, ← mul_assoc, mul_comm ε]
-      refine mul_le_mul_of_nonneg_left (setIntegral_mono_set ?_ ?_
-        (Set.Ioi_subset_Ioi hT₁).eventuallySubset) (mul_nonneg (sub_pos_of_lt hs).le hε.le)
-      · exact integrableOn_Ioi_rpow_of_lt (neg_lt_neg_iff.mpr hs) zero_lt_one
-      · exact (ae_restrict_iff' measurableSet_Ioi).mpr <| univ_mem' fun t ht ↦
+    _ ≤ ε * ((s - 1) * integral (volume.restrict (Set.Ioi (1 : ℝ))) (fun t ↦ t ^ (-s))
+        hhi'.bochnerIntegralExists) := by
+      rw [integral_const_mul _ _ hhi.bochnerIntegralExists, ← mul_assoc, ← mul_assoc,
+        mul_comm ε]
+      refine mul_le_mul_of_nonneg_left (setIntegral_mono_set hhi'.bochnerIntegralExists ?_
+        (Set.Ioi_subset_Ioi hT₁).eventuallySubset hhi.bochnerIntegralExists)
+        (mul_nonneg (sub_pos_of_lt hs).le hε.le)
+      exact (ae_restrict_iff' measurableSet_Ioi).mpr <| univ_mem' fun t ht ↦
         Real.rpow_nonneg (zero_le_one.trans ht.le) _
     _ = ε := by
       rw [integral_Ioi_rpow_of_lt (by rwa [neg_lt_neg_iff]) zero_lt_one, Real.one_rpow]
@@ -307,78 +338,92 @@ private theorem LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_aux₃
     (LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_aux₁
       hlim hε)).frequently.forall_exists_of_atTop 1
   let S : ℝ → ℂ := fun t ↦ ∑ k ∈ Icc 1 ⌊t⌋₊, f k
-  let C := ∫ t in Set.Ioc 1 T, ‖S t - l * t‖ * t ^ (-1 - 1 : ℝ)
-  have hC : 0 ≤ C := by
-    refine setIntegral_nonneg_ae measurableSet_Ioc (univ_mem' fun t ht ↦ ?_)
-    exact mul_nonneg (norm_nonneg _) <| Real.rpow_nonneg (zero_le_one.trans ht.1.le) _
-  refine ⟨C, hC, ?_⟩
-  filter_upwards [eventually_mem_nhdsWithin] with s hs
-  rw [Set.mem_Ioi] at hs
-  have hs' : 0 ≤ (s - 1) * s := mul_nonneg (sub_nonneg.mpr hs.le) (zero_le_one.trans hs.le)
   have h₀ : LocallyIntegrableOn (fun t ↦ S t - l * t) (Set.Ici 1) := by
     refine .sub ?_ <| ContinuousOn.locallyIntegrableOn (by fun_prop) measurableSet_Ici
     simpa using locallyIntegrableOn_mul_sum_Icc f zero_le_one (locallyIntegrableOn_const 1)
-  have h₁ : IntegrableOn (fun t ↦ ‖S t - l * t‖ * t ^ (-s - 1)) (Set.Ici 1) :=
-    lemma₂ hs h₀ fun t ht ↦ (hT t ht).le
   have h₂ : IntegrableOn (fun t : ℝ ↦ ‖S t - l * t‖ * (t ^ ((-1 : ℝ) - 1))) (Set.Ioc 1 T) := by
     refine ((h₀.norm.mul_continuousOn ?_ isLocallyClosed_Ici).integrableOn_compact_subset
       Set.Icc_subset_Ici_self isCompact_Icc).mono_set Set.Ioc_subset_Icc_self
     exact fun t ht ↦ (Real.continuousAt_rpow_const _ _
       <| Or.inl (zero_lt_one.trans_le ht).ne').continuousWithinAt
-  have h₃ : (s - 1) * ∫ (t : ℝ) in Set.Ioi 1, (t : ℂ) ^ (-s : ℂ) = 1 := by
-    rw [integral_Ioi_cpow_of_lt (by rwa [neg_re, neg_lt_neg_iff]) zero_lt_one, ofReal_one,
-      one_cpow]
+  let C := integral (volume.restrict (Set.Ioc 1 T))
+    (fun t ↦ ‖S t - l * t‖ * t ^ ((-1 : ℝ) - 1)) h₂.bochnerIntegralExists
+  have hC : 0 ≤ C := by
+    refine setIntegral_nonneg_ae measurableSet_Ioc (univ_mem' fun t ht ↦ ?_) h₂
+    exact mul_nonneg (norm_nonneg _) <| Real.rpow_nonneg (zero_le_one.trans ht.1.le) _
+  refine ⟨C, hC, ?_⟩
+  filter_upwards [eventually_mem_nhdsWithin] with s hs
+  rw [Set.mem_Ioi] at hs
+  have hs' : 0 ≤ (s - 1) * s := mul_nonneg (sub_nonneg.mpr hs.le) (zero_le_one.trans hs.le)
+  have h₁ : IntegrableOn (fun t ↦ ‖S t - l * t‖ * t ^ (-s - 1)) (Set.Ici 1) :=
+    lemma₂ hs h₀ fun t ht ↦ (hT t ht).le
+  have hcp := integrableOn_Ioi_cpow_of_lt
+    (show (-(s : ℂ)).re < -1 by rwa [neg_re, ofReal_re, neg_lt_neg_iff]) zero_lt_one
+  have h₃ : ((s : ℂ) - 1) * integral (volume.restrict (Set.Ioi (1 : ℝ)))
+      (fun t ↦ (t : ℂ) ^ (-(s : ℂ))) hcp.bochnerIntegralExists = 1 := by
+    rw [integral_Ioi_cpow_of_lt (by rwa [neg_re, ofReal_re, neg_lt_neg_iff]) zero_lt_one,
+      ofReal_one, one_cpow]
     field
-  let Cs := ∫ t in Set.Ioc 1 T, ‖S t - l * t‖ * t ^ (-s - 1)
+  have hleft := h₁.mono_set (show Set.Ioc 1 T ⊆ Set.Ici 1 from
+    Set.Ioc_subset_Ioi_self.trans Set.Ioi_subset_Ici_self)
+  have hright := h₁.mono_set (Set.Ioi_subset_Ici_iff.mpr hT₁)
+  let Cs := integral (volume.restrict (Set.Ioc 1 T))
+    (fun t ↦ ‖S t - l * t‖ * t ^ (-s - 1)) hleft.bochnerIntegralExists
   have h₄ : Cs ≤ C := by
-    refine setIntegral_mono_on ?_ h₂ measurableSet_Ioc fun t ht ↦ ?_
-    · exact h₁.mono_set <| Set.Ioc_subset_Ioi_self.trans Set.Ioi_subset_Ici_self
-    · gcongr
-      exact ht.1.le
+    refine setIntegral_mono_on hleft.bochnerIntegralExists h₂.bochnerIntegralExists
+      measurableSet_Ioc fun t ht ↦ ?_
+    gcongr
+    exact ht.1.le
+  have hS := (lemma₁ hlim hs).mono_set Set.Ioi_subset_Ici_self
+  have hsv : F s = s * integral (volume.restrict (Set.Ioi (1 : ℝ)))
+      (fun t ↦ S t * (t : ℂ) ^ (-(s : ℂ) - 1)) hS.bochnerIntegralExists := by
+    rw [← (hfS _ hs).LSeries_eq,
+      LSeries_eq_mul_integral _ zero_le_one (by rwa [ofReal_re])
+        (hfS _ hs).LSeriesSummable (isBigO_natCast_of_tendsto_div hlim)]
+    congr 1
+    apply integral_congr_ae
+    exact .of_forall fun t ↦ by rw [neg_add']
+  let R := fun t : ℝ ↦ (S t - l * t) * (t : ℂ) ^ (-(s : ℂ) - 1)
+  have hR : HasBochnerIntegral R
+      (integral _ _ hS.bochnerIntegralExists - l * integral _ _ hcp.bochnerIntegralExists)
+      (volume.restrict (Set.Ioi 1)) := by
+    refine ((hasBochnerIntegral_integral hS.bochnerIntegralExists).sub
+      ((hasBochnerIntegral_integral hcp.bochnerIntegralExists).smul_of_comm l)).congr ?_
+    refine ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_
+    have ht' : (t : ℂ) ≠ 0 := ne_zero_of_one_lt_re ht
+    have hpow : (t : ℂ) ^ (-s : ℂ) = (t : ℂ) * (t : ℂ) ^ (-(s : ℂ) - 1) := by
+      calc
+        _ = (t : ℂ) ^ (1 + (-(s : ℂ) - 1)) := by congr 1; ring
+        _ = _ := by rw [cpow_add _ _ ht', cpow_one]
+    change S t * _ - l * (t : ℂ) ^ (-(s : ℂ)) = _
+    rw [hpow]
+    unfold R
+    ring
+  have hnorm : HasBochnerIntegral (fun t ↦ ‖R t‖)
+      (Cs + integral (volume.restrict (Set.Ioi T))
+        (fun t ↦ ‖S t - l * t‖ * t ^ (-s - 1)) hright.bochnerIntegralExists)
+      (volume.restrict (Set.Ioi 1)) := by
+    have h := (hasBochnerIntegral_integral hleft.bochnerIntegralExists).union
+      (hasBochnerIntegral_integral hright.bochnerIntegralExists)
+      Set.Ioc_disjoint_Ioi_same measurableSet_Ioi
+    rw [Set.Ioc_union_Ioi_eq_Ioi hT₁] at h
+    refine h.congr (ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_)
+    replace ht : 0 ≤ t := zero_le_one.trans ht.le
+    simp only [R, norm_mul, show (-(s : ℂ) - 1) = (-s - 1 : ℝ) by simp,
+      ← ofReal_cpow ht, norm_real, Real.norm_of_nonneg (Real.rpow_nonneg ht _)]
   calc
-    -- First, we replace `s * l` by `(s - 1) * s` times the integral of `l * t ^ (-s)` using `h₃`
-    -- and replace `LSeries f s` by its integral representation.
-    _ = ‖((s - 1) * s * ∫ t in Set.Ioi 1, S t * ↑t ^ (-(s : ℂ) - 1)) -
-          l * s * ((s - 1) * ∫ (t : ℝ) in Set.Ioi 1, ↑t ^ (-(s : ℂ)))‖ := by
-      rw [h₃, mul_one, mul_comm l, ← (hfS _ hs).LSeries_eq,
-        LSeries_eq_mul_integral _ zero_le_one (by rwa [ofReal_re])
-          (hfS _ hs).LSeriesSummable, neg_add', mul_assoc]
-      exact isBigO_natCast_of_tendsto_div hlim
-    _ = ‖(s - 1) * s * ∫ t in Set.Ioi 1, (S t * (t : ℂ) ^ (-s - 1 : ℂ) - l * t ^ (-s : ℂ))‖ := by
-      rw [integral_sub, integral_const_mul]
-      · congr; ring
-      · exact (lemma₁ hlim hs).mono_set Set.Ioi_subset_Ici_self
-      · exact (integrableOn_Ioi_cpow_of_lt
-          (by rwa [neg_re, ofReal_re, neg_lt_neg_iff]) zero_lt_one).const_mul _
-    _ = ‖(s - 1) * s * ∫ t in Set.Ioi 1, (S t - l * t) * (t : ℂ) ^ (-s - 1 : ℂ)‖ := by
-      congr 2
-      refine setIntegral_congr_fun measurableSet_Ioi fun t ht ↦ ?_
-      replace ht : (t : ℂ) ≠ 0 := ne_zero_of_one_lt_re ht
-      have hpow : (t : ℂ) ^ (-s : ℂ) = (t : ℂ) * (t : ℂ) ^ (-(s : ℂ) - 1) := by
-        calc
-          _ = (t : ℂ) ^ (1 + (-(s : ℂ) - 1)) := by congr 1; ring
-          _ = _ := by rw [cpow_add _ _ ht, cpow_one]
-      rw [sub_mul, hpow]
-      ring
-    _ ≤ (s - 1) * s * ∫ t in Set.Ioi 1, ‖(S t - l * ↑t) * ↑t ^ (-s - 1 : ℂ)‖ := by
+    _ = ‖((s : ℂ) - 1) * s * integral _ R hR.bochnerIntegralExists‖ := by
+      rw [hsv, hR.integral_eq]
+      congr 1
+      linear_combination (s : ℂ) * l * h₃
+    _ ≤ (s - 1) * s * (Cs + integral (volume.restrict (Set.Ioi T))
+        (fun t ↦ ‖S t - l * t‖ * t ^ (-s - 1)) hright.bochnerIntegralExists) := by
       rw [norm_mul, show ((s : ℂ) - 1) * s = ((s - 1) * s : ℝ) by simp, norm_real,
         Real.norm_of_nonneg hs']
-      exact mul_le_mul_of_nonneg_left (norm_integral_le_integral_norm _) hs'
-    -- Next, step is to bound the integral of `‖S t - l * t‖ * t ^ (-s - 1)`.
-    _ = (s - 1) * s * ∫ t in Set.Ioi 1, ‖S t - l * t‖ * t ^ (-s - 1) := by
-      congr 1
-      refine setIntegral_congr_fun measurableSet_Ioi fun t ht ↦ ?_
-      replace ht : 0 ≤ t := zero_le_one.trans ht.le
-      rw [norm_mul, show (-(s : ℂ) - 1) = (-s - 1 : ℝ) by simp, ← ofReal_cpow ht, norm_real,
-        Real.norm_of_nonneg (Real.rpow_nonneg ht _)]
-    -- For that, we cut the integral in two parts using `T` as the cutting point.
-    _ = (s - 1) * s * (Cs + ∫ t in Set.Ioi T, ‖S t - l * t‖ * t ^ (-s - 1)) := by
-      rw [← Set.Ioc_union_Ioi_eq_Ioi hT₁, setIntegral_union Set.Ioc_disjoint_Ioi_same
-        measurableSet_Ioi]
-      · exact h₁.mono_set <| Set.Ioc_subset_Ioi_self.trans Set.Ioi_subset_Ici_self
-      · exact h₁.mono_set <| Set.Ioi_subset_Ici_self.trans <| Set.Ici_subset_Ici.mpr hT₁
-    -- The first part can be bounded by `C` using `h₄`.
-    _ ≤ (s - 1) * s * C + s * ((s - 1) * ∫ t in Set.Ioi T, ‖S t - l * t‖ * t ^ (-s - 1)) := by
+      exact mul_le_mul_of_nonneg_left
+        ((norm_integral_le_integral_norm R hR.bochnerIntegralExists).trans_eq hnorm.integral_eq) hs'
+    _ ≤ (s - 1) * s * C + s * ((s - 1) * integral (volume.restrict (Set.Ioi T))
+        (fun t ↦ ‖S t - l * t‖ * t ^ (-s - 1)) hright.bochnerIntegralExists) := by
       rw [mul_add, ← mul_assoc, mul_comm s]
       gcongr
     -- The second part is bounded using `LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_aux₂`

@@ -110,9 +110,19 @@ example (μ : FiniteMeasure Ω) (hμ : μ ≠ 0) (s : Set Ω) :
     μ.mass * μ.normalize hμ s = μ s := by
   simp
 
-example (μ : FiniteMeasure Ω) (hμ : μ ≠ 0) (f : Ω → ℝ) :
-    ∫ x, f x ∂(μ.normalize hμ : Measure Ω) = (μ.mass : ℝ)⁻¹ * ∫ x, f x ∂(μ : Measure Ω) := by
-  simp [NNReal.smul_def]
+example (μ : FiniteMeasure Ω) (hμ : μ ≠ 0) (f : Ω → ℝ) (hf : Integrable f (μ : Measure Ω)) :
+    integral (μ.normalize hμ : Measure Ω) f (by
+      rw [FiniteMeasure.toMeasure_normalize]
+      exact hf.smul_measure_nnreal.bochnerIntegralExists)
+      = (μ.mass : ℝ)⁻¹ * ∫ x, f x ∂(μ : Measure Ω) := by
+  have hm := ((FiniteMeasure.mass_nonzero_iff μ).mpr hμ).isUnit
+  simpa only [FiniteMeasure.toMeasure_normalize, NNReal.smul_def, smul_eq_mul, NNReal.coe_inv]
+    using! integral_smul_nnreal_measure f (Checked.inv μ.mass hm) hf.bochnerIntegralExists
+
+/-- error: expected a proof of BochnerIntegralExists for this function and measure -/
+#guard_msgs (substring := true) in
+example (μ : FiniteMeasure Ω) (hμ : μ ≠ 0) (f : Ω → ℝ) : ℝ :=
+  ∫ x, f x ∂(μ.normalize hμ : Measure Ω)
 
 /-! ### Transfer between probability measures and finite measures -/
 

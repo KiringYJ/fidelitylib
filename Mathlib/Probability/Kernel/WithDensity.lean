@@ -257,10 +257,15 @@ theorem lintegral_withDensity (κ : Kernel α β)
 theorem integral_withDensity {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     {f : β → E} {a : α} {g : α → β → ℝ≥0}
     {h : Measurable fun a ↦ (κ a).withDensity (fun b ↦ g a b)}
-    (hg : Measurable (g a)) :
-    ∫ b, f b ∂withDensity κ (fun a b => g a b) h a = ∫ b, g a b • f b ∂κ a := by
-  rw [Kernel.withDensity_apply, integral_withDensity_eq_integral_smul]
-  exact hg
+    (hg : Measurable (g a))
+    (hf : BochnerIntegralExists (fun b ↦ g a b • f b) (κ a) := by bochner_integral_exists) :
+    integral (withDensity κ (fun a b ↦ g a b) h a) f
+      (by rw [Kernel.withDensity_apply]
+          exact (bochnerIntegralExists_withDensity_iff hg.aemeasurable).mpr hf) =
+        integral (κ a) (fun b ↦ g a b • f b) hf := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  rw [Kernel.withDensity_apply, hasBochnerIntegral_withDensity_iff hg.aemeasurable]
+  exact hasBochnerIntegral_integral hf
 
 theorem withDensity_add_left (κ η : Kernel α β) (f : α → β → ℝ≥0∞)
     {hκ : Measurable fun a ↦ (κ a).withDensity (f a)}

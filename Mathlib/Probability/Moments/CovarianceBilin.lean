@@ -43,99 +43,116 @@ open scoped RealInnerProductSpace
 namespace ProbabilityTheory
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-  [SigmaAlgebra E] [BorelSpace E] {μ : Measure E}
+  [SigmaAlgebra E] {μ : Measure E}
 
-/-- Covariance of a measure on an inner product space, as a continuous bilinear form. -/
-noncomputable
-def covarianceBilin (μ : Measure E) : E →L[ℝ] E →L[ℝ] ℝ :=
-  ContinuousLinearMap.bilinearComp (covarianceBilinDual μ)
+/-- The restriction of the dual covariance form to the image of the inner product map. -/
+noncomputable def covarianceBilin (μ : Measure E)
+    (h : ∀ L : StrongDual ℝ E, VarianceExists L μ) : E →L[ℝ] E →L[ℝ] ℝ :=
+  ContinuousLinearMap.bilinearComp (covarianceBilinDual μ h)
     (toDualMap ℝ E).toContinuousLinearMap (toDualMap ℝ E).toContinuousLinearMap
 
 @[simp]
-lemma covarianceBilin_zero : covarianceBilin (0 : Measure E) = 0 := by
-  rw [covarianceBilin]
-  simp
-
-lemma covarianceBilin_eq_covarianceBilinDual (x y : E) :
-    covarianceBilin μ x y = covarianceBilinDual μ (toDualMap ℝ E x) (toDualMap ℝ E y) := rfl
-
-@[simp]
-lemma covarianceBilin_of_not_memLp (h : ¬MemLp id 2 μ) :
-    covarianceBilin μ = 0 := by
-  ext
-  simp [covarianceBilin_eq_covarianceBilinDual, h]
-
-lemma covarianceBilin_apply [CompleteSpace E] [IsFiniteMeasure μ] (h : MemLp id 2 μ) (x y : E) :
-    covarianceBilin μ x y = ∫ z, ⟪x, z - ∫ u, u ∂μ⟫ * ⟪y, z - ∫ u, u ∂μ⟫ ∂μ := by
-  simp [covarianceBilin, covarianceBilinDual_apply' h]
-
-lemma covarianceBilin_comm (x y : E) :
-    covarianceBilin μ x y = covarianceBilin μ y x := by
-  rw [covarianceBilin_eq_covarianceBilinDual, covarianceBilinDual_comm,
-    covarianceBilin_eq_covarianceBilinDual]
-
-lemma covarianceBilin_self [CompleteSpace E] [IsFiniteMeasure μ] (h : MemLp id 2 μ) (x : E) :
-    covarianceBilin μ x x = Var[fun u ↦ ⟪x, u⟫; μ] := by
-  rw [covarianceBilin_eq_covarianceBilinDual, covarianceBilinDual_self_eq_variance h]
-  rfl
-
-lemma covarianceBilin_apply_eq_cov [CompleteSpace E] [IsFiniteMeasure μ]
-    (h : MemLp id 2 μ) (x y : E) :
-    covarianceBilin μ x y = cov[fun u ↦ ⟪x, u⟫, fun u ↦ ⟪y, u⟫; μ] := by
-  rw [covarianceBilin_eq_covarianceBilinDual, covarianceBilinDual_eq_covariance h]
-  rfl
-
-lemma covarianceBilin_real {μ : Measure ℝ} [IsFiniteMeasure μ] (x y : ℝ) :
-    covarianceBilin μ x y = x * y * Var[id; μ] := by
-  by_cases h : MemLp id 2 μ
-  · simp only [covarianceBilin_apply_eq_cov h, RCLike.inner_apply, conj_trivial, mul_comm]
-    rw [covariance_const_mul_left, covariance_const_mul_right, ← mul_assoc,
-      covariance_self aemeasurable_id', Function.id_def]
-  · simp [h, variance_of_not_memLp, aestronglyMeasurable_id]
-
-lemma covarianceBilin_real_self {μ : Measure ℝ} [IsFiniteMeasure μ] (x : ℝ) :
-    covarianceBilin μ x x = x ^ 2 * Var[id; μ] := by
-  rw [covarianceBilin_real, pow_two]
-
-@[simp]
-lemma covarianceBilin_self_nonneg (x : E) :
-    0 ≤ covarianceBilin μ x x := by
+lemma covarianceBilin_zero :
+    covarianceBilin (0 : Measure E) (fun _ ↦ .zero_measure) = 0 := by
+  ext x y
   simp [covarianceBilin]
 
-lemma isPosSemidef_covarianceBilin :
-    (covarianceBilin μ).toBilinForm.IsPosSemidef where
-  eq := covarianceBilin_comm
-  nonneg := covarianceBilin_self_nonneg
+section
+variable (h : ∀ L : StrongDual ℝ E, VarianceExists L μ)
+
+lemma covarianceBilin_eq_covarianceBilinDual (x y : E) :
+    covarianceBilin μ h x y =
+      covarianceBilinDual μ h (toDualMap ℝ E x) (toDualMap ℝ E y) := rfl
+
+lemma covarianceBilin_apply (hi : BochnerIntegralExists id μ) (x y : E) :
+    covarianceBilin μ h x y = integral μ
+      (fun z ↦ ⟪x, z - integral μ id hi⟫ * ⟪y, z - integral μ id hi⟫)
+      (by
+        have hc := (h (toDualMap ℝ E x)).covariance (h (toDualMap ℝ E y))
+        have he := hc.integrable_mul.bochnerIntegralExists
+        simp only [centered_dual hi, Pi.mul_def] at he
+        exact he) :=
+  covarianceBilinDual_apply' h hi (toDualMap ℝ E x) (toDualMap ℝ E y)
+
+lemma covarianceBilin_comm (x y : E) :
+    covarianceBilin μ h x y = covarianceBilin μ h y x :=
+  covarianceBilinDual_comm h _ _
+
+lemma covarianceBilin_self (x : E) :
+    covarianceBilin μ h x x = variance (fun u ↦ ⟪x, u⟫) μ (h (toDualMap ℝ E x)) :=
+  covarianceBilinDual_self_eq_variance h (toDualMap ℝ E x)
+
+lemma covarianceBilin_apply_eq_cov (x y : E) :
+    covarianceBilin μ h x y = covariance (fun u ↦ ⟪x, u⟫) (fun u ↦ ⟪y, u⟫) μ
+      ((h (toDualMap ℝ E x)).covariance (h (toDualMap ℝ E y))) :=
+  covarianceBilinDual_eq_covariance h (toDualMap ℝ E x) (toDualMap ℝ E y)
+
+@[simp]
+lemma covarianceBilin_self_nonneg (x : E) : 0 ≤ covarianceBilin μ h x x :=
+  covarianceBilinDual_self_nonneg h _
+
+lemma isPosSemidef_covarianceBilin : (covarianceBilin μ h).toBilinForm.IsPosSemidef where
+  eq := covarianceBilin_comm h
+  nonneg := covarianceBilin_self_nonneg h
+
+end
+
+lemma covarianceBilin_real {μ : Measure ℝ} (h : ∀ L : StrongDual ℝ ℝ, VarianceExists L μ)
+    (x y : ℝ) :
+    covarianceBilin μ h x y = x * y * variance id μ (h (.id ℝ ℝ)) := by
+  have hone : covarianceBilin μ h 1 1 = variance id μ (h (.id ℝ ℝ)) := by
+    simpa [RCLike.inner_apply, Function.id_def] using covarianceBilin_self h 1
+  calc
+    _ = covarianceBilin μ h (x • 1) (y • 1) := by simp
+    _ = _ := by
+      rw [map_smul, map_smul, smul_apply, hone]
+      simp only [smul_eq_mul]
+      ring
+
+lemma covarianceBilin_real_self {μ : Measure ℝ} (h : ∀ L : StrongDual ℝ ℝ, VarianceExists L μ)
+    (x : ℝ) : covarianceBilin μ h x x = x ^ 2 * variance id μ (h (.id ℝ ℝ)) := by
+  rw [covarianceBilin_real, pow_two]
+
+lemma covarianceBilin_map_apply_eq_cov {Ω : Type*} [SigmaAlgebra Ω] {ν : Measure Ω}
+    {X : Ω → E} (hX : AEMeasurable X ν)
+    (h : ∀ L : StrongDual ℝ E, VarianceExists L (ν.map X hX)) (x y : E) :
+    covarianceBilin (ν.map X hX) h x y = covariance (fun ω ↦ ⟪x, X ω⟫) (fun ω ↦ ⟪y, X ω⟫)
+      ν (((h (toDualMap ℝ E x)).covariance (h (toDualMap ℝ E y))).comp hX) :=
+  (covarianceBilin_apply_eq_cov h x y).trans
+    (covariance_map_fun hX ((h (toDualMap ℝ E x)).covariance (h (toDualMap ℝ E y))))
+
+section Map
+
+variable [BorelSpace E]
 
 lemma covarianceBilin_map {F : Type*} [NormedAddCommGroup F] [InnerProductSpace ℝ F]
     [SigmaAlgebra F] [BorelSpace F] [SecondCountableTopology F] [CompleteSpace F]
     [CompleteSpace E] [IsFiniteMeasure μ] (h : MemLp id 2 μ) (L : E →L[ℝ] F) (u v : F) :
-    covarianceBilin (μ.map L) u v = covarianceBilin μ (L.adjoint u) (L.adjoint v) := by
-  rw [covarianceBilin_apply, covarianceBilin_apply h]
-  · simp_rw [L.integral_id_map (h.integrable (by simp))]
-    rw [integral_map]
-    · simp_rw [← map_sub, ← L.adjoint_inner_left]
-    all_goals fun_prop
-  · exact memLp_map_measure_iff (by fun_prop) (by fun_prop) |>.2 (L.comp_memLp' h)
+    covarianceBilin (μ.map L)
+      ((memLp_map_measure_iff L.continuous.aemeasurable aestronglyMeasurable_id).mpr
+        (L.comp_memLp' h)).varianceExists_dual u v =
+      covarianceBilin μ h.varianceExists_dual (L.adjoint u) (L.adjoint v) := by
+  rw [covarianceBilin_map_apply_eq_cov, covarianceBilin_apply_eq_cov]
+  simp only [ContinuousLinearMap.adjoint_inner_left]
 
-lemma covarianceBilin_map_const_add [CompleteSpace E] [IsProbabilityMeasure μ] (c : E) :
-    covarianceBilin (μ.map (fun x ↦ c + x)) = covarianceBilin μ := by
-  by_cases h : MemLp id 2 μ
-  · ext x y
-    have h_Lp : MemLp id 2 (μ.map (fun x ↦ c + x)) :=
-      (measurableEmbedding_addLeft _).memLp_map_measure_iff.mpr <| (memLp_const c).add h
-    rw [covarianceBilin_apply h_Lp,
-      covarianceBilin_apply h, integral_map (by fun_prop) (by fun_prop)]
-    congr with z
-    rw [integral_map (f := fun u ↦ u) (by fun_prop) h_Lp.1, integral_add (integrable_const _)]
-    · simp
-    · exact h.integrable (by simp)
-  · ext
-    rw [covarianceBilin_of_not_memLp, covarianceBilin_of_not_memLp h]
-    rw [(measurableEmbedding_addLeft _).memLp_map_measure_iff.not]
-    contrapose h
-    convert! (memLp_const (-c)).add h
-    ext; simp
+omit [InnerProductSpace ℝ E] in
+theorem memLp_id_map_const_add [IsProbabilityMeasure μ] (c : E) (h : MemLp id 2 μ) :
+    MemLp id 2 (μ.map (fun x ↦ c + x)) :=
+  (measurableEmbedding_addLeft c).memLp_map_measure_iff.mpr <| (memLp_const c).add h
+
+lemma covarianceBilin_map_const_add [IsProbabilityMeasure μ] (c : E) (h : MemLp id 2 μ) :
+    covarianceBilin (μ.map (fun x ↦ c + x))
+      (memLp_id_map_const_add c h).varianceExists_dual =
+        covarianceBilin μ h.varianceExists_dual := by
+  ext x y
+  rw [covarianceBilin_map_apply_eq_cov, covarianceBilin_apply_eq_cov]
+  have hc := (h.varianceExists_dual (toDualMap ℝ E x)).covariance
+    (h.varianceExists_dual (toDualMap ℝ E y))
+  change CovarianceExists (fun u ↦ ⟪x, u⟫) (fun u ↦ ⟪y, u⟫) μ at hc
+  simp only [inner_add_right, add_comm ⟪x, c⟫, add_comm ⟪y, c⟫]
+  rw [covariance_add_const_left (hc.symm.add_const_left ⟪y, c⟫).symm, covariance_add_const_right hc]
+
+end Map
 
 private lemma aemeasurable_toLp_pi {ι Ω : Type*} [Countable ι] {mΩ : SigmaAlgebra Ω}
     {μ : Measure Ω} {X : ι → Ω → ℝ} (hX : ∀ i, AEMeasurable (X i) μ) :
@@ -143,50 +160,45 @@ private lemma aemeasurable_toLp_pi {ι Ω : Type*} [Countable ι] {mΩ : SigmaAl
   (AEMeasurable.of_eval hX).comp_aemeasurable
     (MeasurableEquiv.toLp 2 (ι → ℝ)).measurable.aemeasurable
 
+theorem memLp_id_map_toLp_pi {ι Ω : Type*} [Fintype ι] {mΩ : SigmaAlgebra Ω}
+    {μ : Measure Ω} {X : ι → Ω → ℝ} (hX : ∀ i, MemLp (X i) 2 μ)
+    (hmap : AEMeasurable (fun ω ↦ toLp 2 (X · ω)) μ) :
+    MemLp id 2 (μ.map (fun ω ↦ toLp 2 (X · ω)) hmap) :=
+  (memLp_map_measure_iff hmap aestronglyMeasurable_id).2 (MemLp.of_eval_piLp hX)
+
 lemma covarianceBilin_apply_basisFun {ι Ω : Type*} [Fintype ι] {mΩ : SigmaAlgebra Ω}
     {μ : Measure Ω} [IsFiniteMeasure μ] {X : ι → Ω → ℝ} (hX : ∀ i, MemLp (X i) 2 μ) (i j : ι)
     (hmap : AEMeasurable (fun ω ↦ toLp 2 (X · ω)) μ := by
       exact aemeasurable_toLp_pi fun i ↦ (hX i).aemeasurable) :
     covarianceBilin (μ.map (fun ω ↦ toLp 2 (X · ω)) hmap)
-      (basisFun ι ℝ i) (basisFun ι ℝ j) = cov[X i, X j; μ] := by
-  have (i : ι) := (hX i).aemeasurable
-  rw [covarianceBilin_apply_eq_cov, covariance_map hmap]
-  · simp [basisFun_inner]; rfl
-  · exact Measurable.aestronglyMeasurable (by fun_prop)
-  · exact Measurable.aestronglyMeasurable (by fun_prop)
-  · exact (memLp_map_measure_iff hmap aestronglyMeasurable_id).2
-      (MemLp.of_eval_piLp hX)
+      (memLp_id_map_toLp_pi hX hmap).varianceExists_dual (basisFun ι ℝ i) (basisFun ι ℝ j) =
+      covariance (X i) (X j) μ (.of_memLp (hX i) (hX j)) := by
+  rw [covarianceBilin_map_apply_eq_cov]
+  simp only [basisFun_inner]
 
 lemma covarianceBilin_apply_basisFun_self {ι Ω : Type*} [Fintype ι] {mΩ : SigmaAlgebra Ω}
     {μ : Measure Ω} [IsFiniteMeasure μ] {X : ι → Ω → ℝ} (hX : ∀ i, MemLp (X i) 2 μ) (i : ι)
     (hmap : AEMeasurable (fun ω ↦ toLp 2 (X · ω)) μ := by
       exact aemeasurable_toLp_pi fun i ↦ (hX i).aemeasurable) :
     covarianceBilin (μ.map (fun ω ↦ toLp 2 (X · ω)) hmap)
-      (basisFun ι ℝ i) (basisFun ι ℝ i) = Var[X i; μ] := by
-  rw [covarianceBilin_apply_basisFun hX i i hmap, covariance_self]
-  have (i : ι) := (hX i).aemeasurable
-  fun_prop
+      (memLp_id_map_toLp_pi hX hmap).varianceExists_dual (basisFun ι ℝ i) (basisFun ι ℝ i) =
+      variance (X i) μ (.of_memLp (hX i)) := by
+  rw [covarianceBilin_apply_basisFun hX i i hmap, covariance_self (.of_memLp (hX i))]
 
 lemma covarianceBilin_apply_pi {ι Ω : Type*} [Fintype ι] {mΩ : SigmaAlgebra Ω}
     {μ : Measure Ω} [IsFiniteMeasure μ] {X : ι → Ω → ℝ}
     (hX : ∀ i, MemLp (X i) 2 μ) (x y : EuclideanSpace ℝ ι)
     (hmap : AEMeasurable (fun ω ↦ toLp 2 (X · ω)) μ := by
       exact aemeasurable_toLp_pi fun i ↦ (hX i).aemeasurable) :
-    covarianceBilin (μ.map (fun ω ↦ toLp 2 (X · ω)) hmap) x y =
-      ∑ i, ∑ j, x i * y j * cov[X i, X j; μ] := by
-  have (i : ι) := (hX i).aemeasurable
-  nth_rw 1 [covarianceBilin_apply_eq_cov, covariance_map_fun hmap,
-    ← (basisFun ι ℝ).sum_repr' x,
-    ← (basisFun ι ℝ).sum_repr' y]
-  · simp_rw [sum_inner, real_inner_smul_left, basisFun_inner]
-    rw [covariance_fun_sum_fun_sum]
-    · refine Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ ?_
-      rw [covariance_const_mul_left, covariance_const_mul_right]
-      ring
-    all_goals exact fun i ↦ (hX i).const_mul _
-  any_goals exact Measurable.aestronglyMeasurable (by fun_prop)
-  · exact (memLp_map_measure_iff hmap aestronglyMeasurable_id).2
-      (MemLp.of_eval_piLp hX)
+    covarianceBilin (μ.map (fun ω ↦ toLp 2 (X · ω)) hmap)
+      (memLp_id_map_toLp_pi hX hmap).varianceExists_dual x y =
+      ∑ i, ∑ j, x i * y j * covariance (X i) (X j) μ (.of_memLp (hX i) (hX j)) := by
+  nth_rw 1 [← (basisFun ι ℝ).sum_repr' x, ← (basisFun ι ℝ).sum_repr' y]
+  simp only [map_sum, map_smul, sum_apply, smul_apply, smul_eq_mul, Finset.mul_sum,
+    covarianceBilin_apply_basisFun hX _ _ hmap, basisFun_inner]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ ?_
+  ring
 
 section covarianceOperator
 
@@ -200,42 +212,47 @@ associated to the continuous bilinear form `B : E →L[ℝ] E →L[ℝ] ℝ` suc
 Note that the bilinear form `B` is the _uncentered_ covariance bilinear form associated to the
 measure `µ`, which is not to be confused with the covariance bilinear form defined earlier in this
 file as `covarianceBilin μ`. -/
-noncomputable def covarianceOperator (μ : Measure E) : E →L[ℝ] E :=
-  continuousLinearMapOfBilin <| ContinuousLinearMap.bilinearComp (uncenteredCovarianceBilinDual μ)
+noncomputable def covarianceOperator (μ : Measure E)
+    (h : ∀ L : StrongDual ℝ E, MemLp L 2 μ) : E →L[ℝ] E :=
+  continuousLinearMapOfBilin <| ContinuousLinearMap.bilinearComp (uncenteredCovarianceBilinDual μ h)
     (toDualMap ℝ E).toContinuousLinearMap (toDualMap ℝ E).toContinuousLinearMap
 
 @[simp]
-lemma covarianceOperator_zero : covarianceOperator (0 : Measure E) = 0 := by
+lemma covarianceOperator_zero :
+    covarianceOperator (0 : Measure E) (fun _ ↦ by simp) = 0 := by
   simp [covarianceOperator]
 
-@[simp]
-lemma covarianceOperator_of_not_memLp (hμ : ¬MemLp id 2 μ) :
-    covarianceOperator μ = 0 := by
-  ext x
-  refine (unique_continuousLinearMapOfBilin _ fun y ↦ ?_).symm
-  simp [hμ, uncenteredCovarianceBilinDual_of_not_memLp]
-
-lemma covarianceOperator_inner (hμ : MemLp id 2 μ) (x y : E) :
-    ⟪covarianceOperator μ x, y⟫ = ∫ z, ⟪x, z⟫ * ⟪y, z⟫ ∂μ := by
-  simp [covarianceOperator, uncenteredCovarianceBilinDual_apply hμ]
+lemma covarianceOperator_inner (h : ∀ L : StrongDual ℝ E, MemLp L 2 μ) (x y : E) :
+    ⟪covarianceOperator μ h x, y⟫ = integral μ (fun z ↦ ⟪x, z⟫ * ⟪y, z⟫)
+      ((h (toDualMap ℝ E x)).integrable_mul (h (toDualMap ℝ E y))).bochnerIntegralExists := by
+  rw [covarianceOperator, continuousLinearMapOfBilin_apply]
+  exact uncenteredCovarianceBilinDual_apply h _ _
 
 lemma covarianceOperator_apply (hμ : MemLp id 2 μ) (x : E) :
-    covarianceOperator μ x = ∫ y, ⟪x, y⟫ • y ∂μ := by
-  refine (unique_continuousLinearMapOfBilin _ fun y ↦ ?_).symm
-  rw [real_inner_comm, ← integral_inner]
-  · simp_rw [inner_smul_right, ← continuousLinearMapOfBilin_apply, ← covarianceOperator_inner hμ]
-    rfl
-  exact memLp_one_iff_integrable.1 <| hμ.smul (hμ.const_inner x)
+    covarianceOperator μ (fun L ↦ hμ.continuousLinearMap_comp L) x =
+      integral μ (fun y ↦ ⟪x, y⟫ • y)
+        (memLp_one_iff_integrable.mp (hμ.smul (hμ.const_inner x))).bochnerIntegralExists := by
+  have hi : Integrable (fun y ↦ ⟪x, y⟫ • y) μ :=
+    memLp_one_iff_integrable.mp (hμ.smul (hμ.const_inner x))
+  apply ext_inner_right ℝ
+  intro y
+  rw [covarianceOperator_inner, real_inner_comm y _]
+  have he := (toDualMap ℝ E y).integral_comp_comm hi.bochnerIntegralExists
+  refine Eq.trans ?_ he
+  refine integral_congr_ae (.of_forall fun z ↦ ?_)
+    ((hμ.const_inner x).integrable_mul (hμ.const_inner y)).bochnerIntegralExists
+  simp
 
-lemma isPositive_covarianceOperator : (covarianceOperator μ).toLinearMap.IsPositive := by
-  by_cases hμ : MemLp id 2 μ
-  swap; · simp [hμ]
+lemma isPositive_covarianceOperator (h : ∀ L : StrongDual ℝ E, MemLp L 2 μ) :
+    (covarianceOperator μ h).toLinearMap.IsPositive := by
   refine ⟨fun x y ↦ ?_, fun x ↦ ?_⟩
-  · simp_rw [ContinuousLinearMap.coe_coe, real_inner_comm _ x, covarianceOperator_inner hμ,
-      mul_comm]
-  · simp only [ContinuousLinearMap.coe_coe, covarianceOperator_inner hμ, ← pow_two,
-      RCLike.re_to_real]
-    positivity
+  · rw [ContinuousLinearMap.coe_coe, real_inner_comm _ x, covarianceOperator_inner,
+      covarianceOperator_inner]
+    exact integral_congr_ae (.of_forall fun _ ↦ mul_comm _ _)
+      ((h (toDualMap ℝ E x)).integrable_mul (h (toDualMap ℝ E y))).bochnerIntegralExists
+  · simp only [ContinuousLinearMap.coe_coe, covarianceOperator_inner, RCLike.re_to_real]
+    exact integral_nonneg (fun _ ↦ mul_self_nonneg _)
+      ((h (toDualMap ℝ E x)).integrable_mul (h (toDualMap ℝ E x))).bochnerIntegralExists
 
 end covarianceOperator
 

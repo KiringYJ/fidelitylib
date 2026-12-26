@@ -50,52 +50,49 @@ lemma isTightMeasureSet_of_tendsto_charFun {μ : ℕ → Measure E} [∀ i, IsPr
   -- it suffices to show that a limsup tends to 0
   refine isTightMeasureSet_range_of_tendsto_limsup_measureReal_inner_of_norm_eq_one ℝ
     (fun z hz ↦ ?_) 1 (.of_forall fun _ ↦ by simp)
-  -- first, prove an auxiliary inequality that will be used to bound the limsup
+  have hf_meas : Measurable f := by
+    refine measurable_of_tendsto_metrizable (f := fun n t ↦ charFun (μ n) t) (by fun_prop) ?_
+    rwa [tendsto_pi_nhds]
+  let G (n : ℕ) (t : ℝ) := 1 - charFun (μ n) (t • z)
+  let g (t : ℝ) := 1 - f (t • z)
+  have hg_lim (t : ℝ) : Tendsto (fun n ↦ G n t) atTop (𝓝 (g t)) :=
+    tendsto_const_nhds.sub (h _)
+  have hG (n : ℕ) (a b : ℝ) : IntervalIntegralExists (G n) volume a b :=
+    (intervalIntegrable_one_sub_charFun_smul z a b).intervalIntegralExists
+  have hg (a b : ℝ) : IntervalIntegralExists g volume a b := by
+    apply IntervalIntegrable.intervalIntegralExists
+    refine IntervalIntegrable.mono_fun' (g := fun _ ↦ 2) (by simp)
+      (Measurable.aestronglyMeasurable (by unfold g; fun_prop)) (.of_forall fun t ↦ ?_)
+    exact le_of_tendsto (hg_lim t).norm (.of_forall fun _ ↦ norm_one_sub_charFun_le_two)
   have h_le_4 n r (hr : 0 < r) :
-      2⁻¹ * r * ‖∫ t in -2 * r⁻¹..2 * r⁻¹, 1 - charFun (μ n) (t • z)‖ ≤ 4 := by
-    have hr' : -(2 * r⁻¹) ≤ 2 * r⁻¹ := by rw [neg_le_self_iff]; positivity
-    calc 2⁻¹ * r * ‖∫ t in -2 * r⁻¹..2 * r⁻¹, 1 - charFun (μ n) (t • z)‖
-    _ ≤ 2⁻¹ * r * ∫ t in -(2 * r⁻¹)..2 * r⁻¹, ‖1 - charFun (μ n) (t • z)‖ := by
-      grw [neg_mul, intervalIntegral.norm_integral_le_integral_norm hr']
-    _ ≤ 2⁻¹ * r * ∫ t in -(2 * r⁻¹)..2 * r⁻¹, 2 := by
-      gcongr
-      rw [intervalIntegral.integral_of_le hr', intervalIntegral.integral_of_le hr']
-      refine integral_mono_of_nonneg ?_ (by fun_prop) ?_
-      · exact ae_of_all _ fun _ ↦ by positivity
-      · exact ae_of_all _ fun _ ↦ norm_one_sub_charFun_le_two
-    _ ≤ 4 := by
-      simp only [intervalIntegral.integral_const, sub_neg_eq_add, smul_eq_mul]
-      field_simp
-      ring_nf
-      exact le_rfl
+      2⁻¹ * r * ‖intervalIntegral (G n) (-2 * r⁻¹) (2 * r⁻¹) volume (hG n _ _)‖ ≤ 4 := by
+    refine (mul_le_mul_of_nonneg_left (intervalIntegral.norm_integral_le_of_norm_le_const
+      (fun _ _ ↦ norm_one_sub_charFun_le_two) (hG n _ _)) (by positivity)).trans ?_
+    rw [neg_mul, sub_neg_eq_add, abs_of_nonneg (by positivity)]
+    field_simp
+    ring_nf
+    exact le_rfl
   have h_le n r (hr : 0 < r) : (μ n).real {x | r < |⟪z, x⟫|} ≤
-      2⁻¹ * r * ‖∫ t in -2 * r⁻¹..2 * r⁻¹, 1 - charFun (μ n) (t • z)‖ :=
+      2⁻¹ * r * ‖intervalIntegral (G n) (-2 * r⁻¹) (2 * r⁻¹) volume (hG n _ _)‖ :=
     measureReal_abs_inner_gt_le_integral_charFun hr
-  -- We introduce an upper bound for the limsup.
-  -- This is where we use that `charFun (μ n)` converges to `f`.
   have h_limsup_le r (hr : 0 < r) :
       limsup (fun n ↦ (μ n).real {x | r < |⟪z, x⟫|}) atTop
-        ≤ 2⁻¹ * r * ‖∫ t in -2 * r⁻¹..2 * r⁻¹, 1 - f (t • z)‖ := by
-    calc limsup (fun n ↦ (μ n).real {x | r < |⟪z, x⟫|}) atTop
-    _ ≤ limsup (fun n ↦ 2⁻¹ * r
-        * ‖∫ t in -2 * r⁻¹..2 * r⁻¹, 1 - charFun (μ n) (t • z)‖) atTop := by
-      refine limsup_le_limsup (.of_forall fun n ↦ h_le n r hr) ?_ ?_
-      · exact IsCoboundedUnder.of_frequently_ge <| .of_forall fun _ ↦ ENNReal.toReal_nonneg
-      · refine ⟨4, ?_⟩
-        simp only [eventually_map, eventually_atTop]
-        exact ⟨0, fun n _ ↦ h_le_4 n r hr⟩
-    _ = 2⁻¹ * r * ‖∫ t in -2 * r⁻¹..2 * r⁻¹, 1 - f (t • z)‖ := by
-      refine ((Tendsto.norm ?_).const_mul _).limsup_eq
-      simp only [neg_mul]
-      have hr' : -(2 * r⁻¹) ≤ 2 * r⁻¹ := by rw [neg_le_self_iff]; positivity
-      simp_rw [intervalIntegral.integral_of_le hr']
-      refine tendsto_integral_of_dominated_convergence (fun _ ↦ 2) ?_ (by fun_prop) ?_ ?_
-      · exact fun _ ↦ Measurable.aestronglyMeasurable <| by fun_prop
-      · exact fun _ ↦ ae_of_all _ fun _ ↦ norm_one_sub_charFun_le_two
-      · exact ae_of_all _ fun _ ↦ tendsto_const_nhds.sub (h _)
-  -- It suffices to show that the upper bound tends to 0.
+        ≤ 2⁻¹ * r * ‖intervalIntegral g (-2 * r⁻¹) (2 * r⁻¹) volume (hg _ _)‖ := by
+    have hi : Tendsto (fun n ↦ intervalIntegral (G n) (-2 * r⁻¹) (2 * r⁻¹) volume (hG n _ _))
+        atTop (𝓝 (intervalIntegral g (-2 * r⁻¹) (2 * r⁻¹) volume (hg _ _))) :=
+      intervalIntegral.tendsto_integral_filter_of_dominated_convergence (F := G)
+        (fun _ ↦ 2) (.of_forall fun n ↦ hasIntervalIntegral_intervalIntegral (hG n _ _))
+        (.of_forall fun _ ↦ .of_forall fun _ ↦ norm_one_sub_charFun_le_two)
+        intervalIntegrable_const (.of_forall hg_lim) (hasIntervalIntegral_intervalIntegral (hg _ _))
+    rw [← (hi.norm.const_mul (2⁻¹ * r)).limsup_eq]
+    refine limsup_le_limsup (.of_forall fun n ↦ h_le n r hr) ?_ ?_
+    · exact IsCoboundedUnder.of_frequently_ge <| .of_forall fun _ ↦ ENNReal.toReal_nonneg
+    · refine ⟨4, ?_⟩
+      simp only [eventually_map, eventually_atTop]
+      exact ⟨0, fun n _ ↦ h_le_4 n r hr⟩
   let B (r : ℝ) : ℝ :=
-    2⁻¹ * max r 1 * ‖∫ t in -2 * (max r 1)⁻¹..2 * (max r 1)⁻¹, 1 - f (t • z)‖
+    2⁻¹ * max r 1 *
+      ‖intervalIntegral g (-2 * (max r 1)⁻¹) (2 * (max r 1)⁻¹) volume (hg _ _)‖
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds
     (h := B) ?_ ?_ ?_
   rotate_left
@@ -136,20 +133,10 @@ lemma isTightMeasureSet_of_tendsto_charFun {μ : ℕ → Measure E} [∀ i, IsPr
       field_simp
       nlinarith [show 0 < δ ^ 3 by positivity]
   rw [abs_of_nonneg hr.le]
-  calc 2⁻¹ * r * ‖∫ t in -(2 * r⁻¹)..2 * r⁻¹, 1 - f (t • z)‖
-  _ ≤ 2⁻¹ * r * ∫ t in -(2 * r⁻¹)..2 * r⁻¹, ‖1 - f (t • z)‖ := by
-    grw [intervalIntegral.norm_integral_le_integral_norm hr']
-  _ ≤ 2⁻¹ * r * ∫ t in -(2 * r⁻¹)..2 * r⁻¹, ε / 4 := by
-    gcongr
-    rw [intervalIntegral.integral_of_le hr', intervalIntegral.integral_of_le hr']
-    have hf_meas : Measurable f := by
-      refine measurable_of_tendsto_metrizable (f := fun n t ↦ charFun (μ n) t) (by fun_prop) ?_
-      rwa [tendsto_pi_nhds]
-    refine integral_mono_ae ?_ (by fun_prop) ?_
-    · refine Integrable.mono' (integrable_const (ε / 4)) ?_ ?_
-      · exact Measurable.aestronglyMeasurable <| by fun_prop
-      · simpa using ae_restrict_of_forall_mem measurableSet_Ioc h_le_Ioc
-    · exact ae_restrict_of_forall_mem measurableSet_Ioc h_le_Ioc
+  calc 2⁻¹ * r * ‖intervalIntegral g (-(2 * r⁻¹)) (2 * r⁻¹) volume (hg _ _)‖
+  _ ≤ 2⁻¹ * r * ∫ _ in -(2 * r⁻¹)..2 * r⁻¹, ε / 4 := by
+    exact mul_le_mul_of_nonneg_left (intervalIntegral.norm_integral_le_of_norm_le hr'
+      (.of_forall h_le_Ioc) intervalIntegrable_const (hg _ _)) (by positivity)
   _ = ε / 2 := by simp; field
   _ < ε := by simp [hε]
 
@@ -181,26 +168,25 @@ lemma ProbabilityMeasure.tendsto_of_tight_of_separatesPoints (𝕜 : Type*) [RCL
 
 variable {ι : Type*} {𝓕 : Filter ι} {μ₀ : ProbabilityMeasure E}
 
-set_option backward.isDefEq.respectTransparency.types false in
 omit [FiniteDimensional ℝ E] in
 lemma ProbabilityMeasure.tendsto_charPoly_of_tendsto_charFun {μ : ι → ProbabilityMeasure E}
     (h : ∀ t : E, Tendsto (fun n ↦ charFun (μ n) t) 𝓕 (𝓝 (charFun μ₀ t)))
     {g : E →ᵇ ℂ} (hg : g ∈ charPoly continuous_probChar (L := innerₗ E) continuous_inner) :
     Tendsto (fun n ↦ ∫ x, g x ∂(μ n)) 𝓕 (𝓝 (∫ x, g x ∂μ₀)) := by
-  rw [mem_charPoly] at hg
-  obtain ⟨w, hw⟩ := hg
-  have h_eq (μ : Measure E) (hμ : IsProbabilityMeasure μ) :
-      ∫ x, g x ∂μ = w.coeff.sum (fun a z ↦ z * ∫ x, (probChar (innerₗ E x a) : ℂ) ∂μ) := by
-    simp_rw [hw, Finsupp.sum]
-    rw [integral_finsetSum]
-    · congr with y
-      rw [integral_const_mul]
-    · refine fun i hi ↦ Integrable.const_mul ?_ _
-      change Integrable (innerProbChar i) μ
-      exact BoundedContinuousFunction.integrable μ _
+  obtain ⟨w, hw⟩ := (mem_charPoly (he := continuous_probChar) (L := innerₗ E)
+    (hL := continuous_inner) g).mp hg
+  have h_eq (ρ : Measure E) [IsProbabilityMeasure ρ] :
+      (∫ x, g x ∂ρ) = ∑ a ∈ w.coeff.support, w.coeff a * charFun ρ (a : E) := by
+    apply (integral_eq_iff_hasBochnerIntegral _).mpr
+    let φ (a : Multiplicative E) (v : E) := w.coeff a * Complex.exp (⟪v, (a : E)⟫ * Complex.I)
+    have hs := HasBochnerIntegral.sum (s := w.coeff.support)
+      (u := φ) (z := fun a ↦ w.coeff a * charFun ρ (a : E))
+      (fun a _ ↦ (hasBochnerIntegral_charFun (μ := ρ) (a : E)).smul_of_comm (w.coeff a))
+    refine hs.congr (.of_forall fun v ↦ ?_)
+    rw [Finset.sum_apply, hw]
+    simp [Finsupp.sum, probChar_apply]
   simp_rw [h_eq (μ _), h_eq μ₀]
-  refine tendsto_finsetSum _ fun y hy ↦ Tendsto.const_mul _ ?_
-  simpa [← charFun_eq_integral_probChar] using h y
+  exact tendsto_finsetSum _ fun y _ ↦ (h y).const_mul _
 
 variable {μ : ℕ → ProbabilityMeasure E}
 
@@ -210,7 +196,7 @@ lemma ProbabilityMeasure.tendsto_of_tendsto_charFun
     (h : ∀ t : E, Tendsto (fun n ↦ charFun (μ n) t) atTop (𝓝 (charFun μ₀ t))) :
     Tendsto μ atTop (𝓝 μ₀) := by
   have h_tight : IsTightMeasureSet (𝓧 := E) {μ n | n} :=
-    isTightMeasureSet_of_tendsto_charFun (by fun_prop) h
+    isTightMeasureSet_of_tendsto_charFun continuous_charFun.continuousAt h
   refine tendsto_of_tight_of_separatesPoints h_tight (𝕜 := ℂ)
     (A := charPoly continuous_probChar (L := innerₗ E) continuous_inner) ?_ ?_
   · refine separatesPoints_charPoly continuous_probChar probChar_ne_one _ ?_
@@ -237,7 +223,8 @@ characteristic function of a pushforward measure, then the random variables conv
 distribution. -/
 lemma TendstoInDistribution.of_tendsto_charFun
     (hX : ∀ n, AEMeasurable (X n) (P n)) (hX' : AEMeasurable X' P')
-    (h : ∀ t : E, Tendsto (fun n ↦ charFun ((P n).map (X n)) t) atTop (𝓝 (charFun (P'.map X') t))) :
+    (h : ∀ t : E, Tendsto (fun n ↦ charFun ((P n).map (X n)) t) atTop
+      (𝓝 (charFun (P'.map X') t))) :
     TendstoInDistribution X atTop X' P P' where
   forall_aemeasurable := hX
   aemeasurable_limit := hX'

@@ -12,6 +12,8 @@ import Mathlib.Analysis.Complex.CauchyIntegral
 public import Mathlib.Analysis.Analytic.Basic
 public import Mathlib.Analysis.Calculus.Deriv.Basic
 public import Mathlib.Analysis.InnerProductSpace.Basic
+public import Mathlib.Analysis.RCLike.Lemmas
+public import Mathlib.MeasureTheory.Constructions.BorelSpace.Complex
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.Tactic.Positivity
 
@@ -20,8 +22,8 @@ public import Mathlib.Tactic.Positivity
 
 Given a normed algebra `A` over a normed field `𝕜` and a measure `μ` on `𝕜`, the
 resolvent transform at `a : A` integrates the inverse of `algebraMap 𝕜 A x - a`.
-Its input carries the a.e. invertibility condition, and the integral is taken over the
-resolvent set with the pullback of `μ` to that set.
+The resolvent must be defined almost everywhere, and its integral over that conull set must
+exist in the original algebra. `HasResolventTransform μ a v` records these two facts.
 
 For `𝕜 = ℝ` and `A = ℂ` this gives the Stieltjes transform. For `𝕜 = A = ℂ` it gives
 the Cauchy transform.
@@ -48,35 +50,65 @@ section Definition
 variable [NormedField 𝕜] [NormedRing A] [NormedAlgebra 𝕜 A] [NormedAlgebra ℝ A]
   [SigmaAlgebra 𝕜]
 
-/-- The points where the resolvent of `a` exists `μ`-almost everywhere. -/
+/-- At `a` the resolvent exists almost everywhere and integrates to `v` in the target algebra. -/
 @[expose]
-def resolventTransformDomain (μ : Measure 𝕜) : Set A := {a | resolventSet 𝕜 a ∈ ae μ}
+def HasResolventTransform (μ : Measure 𝕜) (a v : A) : Prop :=
+  resolventSet 𝕜 a ∈ ae μ ∧
+    HasBochnerIntegral (resolvent a) v (μ.comap (Subtype.val : resolventSet 𝕜 a → 𝕜))
+
+theorem HasResolventTransform.unique {μ : Measure 𝕜} {a u v : A}
+    (h : HasResolventTransform μ a u) (h' : HasResolventTransform μ a v) : u = v :=
+  h.2.unique h'.2
+
+/-- The points at which the resolvent transform has a value in `A`. -/
+@[expose]
+def resolventTransformDomain (μ : Measure 𝕜) : Set A := {a | ∃ v, HasResolventTransform μ a v}
+
+theorem HasResolventTransform.mem_domain {μ : Measure 𝕜} {a v : A}
+    (h : HasResolventTransform μ a v) : a ∈ resolventTransformDomain μ :=
+  ⟨v, h⟩
 
 /-- The integral of the resolvent over its `μ`-conull domain. -/
 @[expose]
 noncomputable def resolventTransform (μ : Measure 𝕜)
     (a : resolventTransformDomain (A := A) μ) : A :=
-  ∫ x : resolventSet 𝕜 a.val, resolvent a.val x ∂μ.comap Subtype.val
+  integral (μ.comap Subtype.val) (resolvent a.val) a.2.choose_spec.2.bochnerIntegralExists
 
 lemma resolventTransform_def (μ : Measure 𝕜) :
-    resolventTransform μ = fun (a : resolventTransformDomain (A := A) μ) ↦
-      ∫ x : resolventSet 𝕜 a.val, resolvent a.val x ∂μ.comap Subtype.val := rfl
+    resolventTransform μ = fun a : resolventTransformDomain (A := A) μ ↦
+      integral (μ.comap Subtype.val) (resolvent a.val)
+        a.2.choose_spec.2.bochnerIntegralExists := rfl
 
 lemma resolventTransform_apply (μ : Measure 𝕜) (a : resolventTransformDomain (A := A) μ) :
     resolventTransform μ a =
-      ∫ x : resolventSet 𝕜 a.val, resolvent a.val x ∂μ.comap Subtype.val := rfl
+      integral (μ.comap Subtype.val) (resolvent a.val)
+        a.2.choose_spec.2.bochnerIntegralExists := rfl
+
+theorem hasResolventTransform_resolventTransform (μ : Measure 𝕜)
+    (a : resolventTransformDomain (A := A) μ) :
+    HasResolventTransform μ a.val (resolventTransform μ a) :=
+  ⟨a.2.choose_spec.1, hasBochnerIntegral_integral _⟩
+
+theorem HasResolventTransform.resolventTransform_eq {μ : Measure 𝕜} {a v : A}
+    (h : HasResolventTransform μ a v) : resolventTransform μ ⟨a, h.mem_domain⟩ = v :=
+  (hasResolventTransform_resolventTransform μ _).unique h
+
+theorem hasResolventTransform_zero_measure (a : A) :
+    HasResolventTransform (0 : Measure 𝕜) a 0 := by
+  refine ⟨by simp, ?_⟩
+  rw [Measure.comap_zero]
+  exact hasBochnerIntegral_zero_measure _
 
 @[simp]
 lemma resolventTransform_zero_measure : resolventTransform (0 : Measure 𝕜) =
     (0 : resolventTransformDomain (A := A) (0 : Measure 𝕜) → A) := by
   ext a
-  simp [resolventTransform]
+  exact (hasResolventTransform_zero_measure a.val).resolventTransform_eq
 
-@[simp]
-lemma resolventTransform_dirac [MeasurableSingletonClass 𝕜] [CompleteSpace A]
+theorem hasResolventTransform_dirac [MeasurableSingletonClass 𝕜]
     (x : 𝕜) (a : A) (hx : x ∈ resolventSet 𝕜 a) :
-    resolventTransform (.dirac x) ⟨a, by simpa [resolventTransformDomain, ae_dirac_eq] using hx⟩ =
-      resolvent a ⟨x, hx⟩ := by
+    HasResolventTransform (.dirac x) a (resolvent a ⟨x, hx⟩) := by
+  refine ⟨by simpa [ae_dirac_eq] using hx, ?_⟩
   let y : resolventSet 𝕜 a := ⟨x, hx⟩
   have hnull : NullMeasurableSet (resolventSet 𝕜 a) (.dirac x) := by
     apply NullMeasurableSet.compl_iff.mp
@@ -100,8 +132,15 @@ lemma resolventTransform_dirac [MeasurableSingletonClass 𝕜] [CompleteSpace A]
     · rw [indicator_of_mem hx', indicator_of_mem (hmem.mp hx')]
       rfl
     · rw [indicator_of_notMem hx', indicator_of_notMem (hmem.not.mp hx')]
-  change ∫ z : resolventSet 𝕜 a, resolvent a z ∂(Measure.dirac x).comap Subtype.val = resolvent a y
-  rw [hcomap, integral_dirac]
+  rw [hcomap]
+  exact HasBochnerIntegral.dirac _ y
+
+@[simp]
+lemma resolventTransform_dirac [MeasurableSingletonClass 𝕜]
+    (x : 𝕜) (a : A) (hx : x ∈ resolventSet 𝕜 a) :
+    resolventTransform (.dirac x) ⟨a, (hasResolventTransform_dirac x a hx).mem_domain⟩ =
+      resolvent a ⟨x, hx⟩ :=
+  (hasResolventTransform_dirac x a hx).resolventTransform_eq
 
 end Definition
 
@@ -124,9 +163,9 @@ theorem mem_resolventSet_of_mem_support {μ : Measure 𝕜} {a : A}
     x ∈ resolventSet 𝕜 a :=
   (sub_ne_zero.mpr fun h ↦ ha ⟨x, hx, h⟩).isUnit
 
-theorem mem_resolventTransformDomain_of_notMem_image_support [HereditarilyLindelofSpace 𝕜]
+theorem ae_mem_resolventSet_of_notMem_image_support [HereditarilyLindelofSpace 𝕜]
     {μ : Measure 𝕜} {a : A} (ha : a ∉ algebraMap 𝕜 A '' μ.support) :
-    a ∈ resolventTransformDomain μ :=
+    resolventSet 𝕜 a ∈ ae μ :=
   Filter.mem_of_superset (support_mem_ae (μ := μ)) fun _ hx ↦
     mem_resolventSet_of_mem_support ha hx
 
@@ -179,12 +218,13 @@ theorem integrable_resolvent [CompleteSpace 𝕜] [HereditarilyLindelofSpace �
   · have hzero := support_eq_empty_iff.mp (not_nonempty_iff_eq_empty.mp h)
     simp [hzero]
 
-private theorem resolventTransform_eq_integral_support [NormedAlgebra ℝ A]
-    [HereditarilyLindelofSpace 𝕜] {μ : Measure 𝕜} {a : A}
+/-- Off the embedded support, the integral can equivalently be taken over the support. -/
+theorem hasResolventTransform_iff_support [NormedAlgebra ℝ A]
+    [HereditarilyLindelofSpace 𝕜] {μ : Measure 𝕜} {a v : A}
     (ha : a ∉ algebraMap 𝕜 A '' μ.support) :
-    resolventTransform μ ⟨a, mem_resolventTransformDomain_of_notMem_image_support ha⟩ =
-      ∫ x : μ.support, resolvent a ⟨x.val, mem_resolventSet_of_mem_support ha x.2⟩
-        ∂μ.comap Subtype.val := by
+    HasResolventTransform μ a v ↔
+      HasBochnerIntegral (fun x : μ.support ↦
+        resolvent a ⟨x.val, mem_resolventSet_of_mem_support ha x.2⟩) v (μ.comap Subtype.val) := by
   let i : μ.support → resolventSet 𝕜 a := inclusion fun _ hx ↦
     mem_resolventSet_of_mem_support ha hx
   have hi : Measurable i := measurable_inclusion _
@@ -208,10 +248,16 @@ private theorem resolventTransform_eq_integral_support [NormedAlgebra ℝ A]
     rw [map_comap_subtype_coe hS μ, map_comap_subtype_coe hρ μ,
       Measure.restrict_eq_self_of_ae_mem (s := μ.support) support_mem_ae,
       Measure.restrict_eq_self_of_ae_mem (s := resolventSet 𝕜 a)
-        (mem_resolventTransformDomain_of_notMem_image_support ha)]
-  change ∫ x, resolvent a x ∂μ.comap Subtype.val = _
-  rw [← hm]
-  exact ei.integral_map _
+        (ae_mem_resolventSet_of_notMem_image_support ha)]
+  rw [HasResolventTransform, and_iff_right (ae_mem_resolventSet_of_notMem_image_support ha), ← hm]
+  exact ei.hasBochnerIntegral_map_iff
+
+theorem mem_resolventTransformDomain_of_notMem_image_support [NormedAlgebra ℝ A]
+    [CompleteSpace 𝕜] [HereditarilyLindelofSpace 𝕜] [SecondCountableTopology A]
+    [SigmaAlgebra A] [BorelSpace A] {μ : Measure 𝕜} [IsFiniteMeasure μ] {a : A}
+    (ha : a ∉ algebraMap 𝕜 A '' μ.support) : a ∈ resolventTransformDomain μ :=
+  ((hasResolventTransform_iff_support ha).mpr
+    (integrable_resolvent ha).hasBochnerIntegral).mem_domain
 
 end Resolvent
 
@@ -220,49 +266,51 @@ section Deriv
 variable [NontriviallyNormedField 𝕜] [HereditarilyLindelofSpace 𝕜] [CompleteSpace 𝕜]
   [SigmaAlgebra 𝕜] [BorelSpace 𝕜]
 
-theorem hasDerivAt_resolventTransform [RCLike A] [NormedAlgebra 𝕜 A] {μ : Measure 𝕜}
-    [IsFiniteMeasure μ] (a : {a : A // a ∉ algebraMap 𝕜 A '' μ.support}) :
-    HasDerivAt
-      (fun w : {w : A // w ∉ algebraMap 𝕜 A '' μ.support} ↦ resolventTransform μ
-        ⟨w.val, mem_resolventTransformDomain_of_notMem_image_support w.2⟩)
-      (∫ x : μ.support, resolvent a.val ⟨x.val, mem_resolventSet_of_mem_support a.2 x.2⟩ ^ 2
-        ∂μ.comap Subtype.val) a Subtype.val := by
+omit [HereditarilyLindelofSpace 𝕜] [BorelSpace 𝕜] in
+private theorem exists_resolvent_bound [RCLike A] [NormedAlgebra 𝕜 A] {μ : Measure 𝕜}
+    {a : A} (ha : a ∉ algebraMap 𝕜 A '' μ.support) :
+    ∃ R > (0 : ℝ), ∀ x : μ.support, 2 * R ≤ ‖algebraMap 𝕜 A x - a‖ := by
+  obtain ⟨δ, hδ, hs⟩ := Metric.isOpen_iff.mp (isClosed_image_support μ).isOpen_compl a ha
+  refine ⟨δ / 2, half_pos hδ, fun x ↦ ?_⟩
+  rw [mul_div_cancel₀, ← dist_eq_norm]
+  exact le_of_not_gt fun h ↦ hs (mem_ball.mpr h) (mem_image_of_mem (algebraMap 𝕜 A) x.2)
+
+omit [HereditarilyLindelofSpace 𝕜] in
+theorem integrable_resolvent_sq [RCLike A] [NormedAlgebra 𝕜 A] {μ : Measure 𝕜}
+    [IsFiniteMeasure μ] {a : A} (ha : a ∉ algebraMap 𝕜 A '' μ.support) :
+    Integrable (fun x : μ.support ↦ resolvent a
+      ⟨x.val, mem_resolventSet_of_mem_support ha x.2⟩ ^ 2) (μ.comap Subtype.val) := by
+  obtain ⟨R, hR, h⟩ := exists_resolvent_bound ha
+  refine ⟨((measurable_resolvent_on_support ha).pow_const 2).aestronglyMeasurable,
+    HasFiniteIntegral.of_bounded (C := Checked.inv R hR.ne'.isUnit ^ 2) ?_⟩
+  refine Eventually.of_forall fun x ↦ ?_
+  have hle : R ≤ ‖algebraMap 𝕜 A x - a‖ := by linarith [h x]
+  rw [norm_pow, norm_resolvent_eq_inv_norm]
+  gcongr
+
+/-- A function giving the transform near `a` has the indicated derivative at `a`. -/
+theorem hasDerivAt_resolventTransform_of_eventually [RCLike A] [NormedAlgebra 𝕜 A]
+    {μ : Measure 𝕜} [IsFiniteMeasure μ] (a : {a : A // a ∉ algebraMap 𝕜 A '' μ.support})
+    {g : {w : A // w ∉ algebraMap 𝕜 A '' μ.support} → A} {v : A}
+    (hg : ∀ᶠ w in 𝓝 a, HasResolventTransform μ w.val (g w))
+    (hv : HasBochnerIntegral (fun x : μ.support ↦ resolvent a.val
+      ⟨x.val, mem_resolventSet_of_mem_support a.2 x.2⟩ ^ 2) v (μ.comap Subtype.val)) :
+    HasDerivAt g v a Subtype.val := by
   let D : Set A := (algebraMap 𝕜 A '' μ.support)ᶜ
   let F (w : D) (x : μ.support) : A :=
     resolvent w.val ⟨x.val, mem_resolventSet_of_mem_support w.2 x.2⟩
   let ν := μ.comap (Subtype.val : μ.support → 𝕜)
-  have hF : (fun w : D ↦ resolventTransform μ
-      ⟨w.val, mem_resolventTransformDomain_of_notMem_image_support w.2⟩) =
-      (fun w : D ↦ ∫ x, F w x ∂ν) :=
-    funext fun w ↦ resolventTransform_eq_integral_support w.2
-  change HasDerivAt (fun w : D ↦ resolventTransform μ
-    ⟨w.val, mem_resolventTransformDomain_of_notMem_image_support w.2⟩)
-      (∫ x, (F a x) ^ 2 ∂ν) a Subtype.val
-  rw [hF]
-  by_cases! hμ : μ.support.Nonempty
-  swap
-  · have hzero := support_eq_empty_iff.mp hμ
-    simp only [ν, hzero, Measure.comap_zero, integral_zero_measure]
-    have hc : HasFDerivAt (fun _ : D ↦ (0 : A)) (0 : A →L[A] A) a Subtype.val :=
-      (hasFDerivAt_const (𝕜 := A) (0 : A) a.val).comp_tendsto
-        (Subtype.val : D → A) (continuous_subtype_val.continuousAt.tendsto.prodMap
-          (Filter.tendsto_pure_pure ..))
-    simpa only [zero_apply] using hc.hasDerivAt
-  have hd := infDist_image_support_pos a.2 hμ
-  let R := infDist a.val (algebraMap 𝕜 A '' μ.support) / 2
-  have hR : 0 < R := by positivity
+  have hF : ∀ᶠ w in 𝓝 a, HasBochnerIntegral (F w) (g w) ν :=
+    hg.mono fun w hw ↦ (hasResolventTransform_iff_support w.2).mp hw
+  obtain ⟨R, hR, hd⟩ := exists_resolvent_bound a.2
   let s : Set D := Subtype.val ⁻¹' ball a.val R
   have hs : s ∈ 𝓝 a := continuous_subtype_val.continuousAt.preimage_mem_nhds (ball_mem_nhds _ hR)
-  have hmeas (w : D) : Measurable (F w) := measurable_resolvent_on_support w.2
   have hdist {w : D} (hw : w ∈ s) (x : μ.support) : R ≤ ‖algebraMap 𝕜 A x - w.val‖ := by
     calc
-      R ≤ infDist a.val (algebraMap 𝕜 A '' μ.support) - R := by
-        dsimp [R]
-        linarith
+      R = 2 * R - R := by ring
       _ ≤ ‖algebraMap 𝕜 A x - a.val‖ - ‖a.val - w.val‖ := by
         gcongr
-        · simpa only [dist_comm a.val, dist_eq_norm] using
-            (infDist_le_dist_of_mem (x := a.val) (mem_image_of_mem (algebraMap 𝕜 A) x.2))
+        · exact hd x
         · have hw' : dist w.val a.val < R := hw
           simpa only [dist_eq_norm, norm_sub_rev w.val a.val] using hw'.le
       _ ≤ ‖algebraMap 𝕜 A x - w.val‖ := by
@@ -289,11 +337,23 @@ theorem hasDerivAt_resolventTransform [RCLike A] [NormedAlgebra 𝕜 A] {μ : Me
     simpa only [Function.comp_def, F, i, mul_one] using
       (hasDerivAt_resolvent_const_right (i w).2).comp w hid
         continuous_subtype_val.continuousAt Topology.IsEmbedding.subtypeVal
-  exact (hasDerivAt_integral_of_dominated_loc_of_deriv_le hs
-    (Eventually.of_forall fun w ↦ (hmeas w).aestronglyMeasurable) (integrable_resolvent a.2)
-    ((hmeas a).pow_const 2).aestronglyMeasurable hbound (integrable_const _)
+  exact hasDerivAt_integral_of_dominated_loc_of_deriv_le (F' := fun w x ↦ (F w x) ^ 2)
+    hs hF hv hbound (integrable_const _)
     (Eventually.of_forall fun x w _ ↦ hderiv w x)
-    (isClosed_image_support μ).isOpen_compl.isOpenEmbedding_subtypeVal).2
+    (isClosed_image_support μ).isOpen_compl.isOpenEmbedding_subtypeVal
+
+theorem hasDerivAt_resolventTransform [RCLike A] [NormedAlgebra 𝕜 A] {μ : Measure 𝕜}
+    [IsFiniteMeasure μ] (a : {a : A // a ∉ algebraMap 𝕜 A '' μ.support}) :
+    HasDerivAt
+      (fun w : {w : A // w ∉ algebraMap 𝕜 A '' μ.support} ↦ resolventTransform μ
+        ⟨w.val, mem_resolventTransformDomain_of_notMem_image_support w.2⟩)
+      (integral (μ.comap Subtype.val) (fun x : μ.support ↦ resolvent a.val
+        ⟨x.val, mem_resolventSet_of_mem_support a.2 x.2⟩ ^ 2)
+        (integrable_resolvent_sq a.2).bochnerIntegralExists) a Subtype.val :=
+  hasDerivAt_resolventTransform_of_eventually a
+    (Eventually.of_forall fun w ↦ hasResolventTransform_resolventTransform μ
+      ⟨w.val, mem_resolventTransformDomain_of_notMem_image_support w.2⟩)
+    (hasBochnerIntegral_integral _)
 
 theorem analyticOn_resolventTransform [NormedAlgebra 𝕜 ℂ] {μ : Measure 𝕜} [IsFiniteMeasure μ] :
     AnalyticOn ℂ (fun a : {a : ℂ // a ∉ algebraMap 𝕜 ℂ '' μ.support} ↦ resolventTransform μ

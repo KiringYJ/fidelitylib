@@ -72,27 +72,28 @@ open scoped Uniformity Topology ENNReal Pointwise NNReal
 
 namespace MeasureTheory
 
-/-- The parameterized integral `x ↦ ∫ y, g (y⁻¹ * x) ∂μ` depends continuously on `y` when `g` is a
+/-- The parameterized integral `x ↦ ∫ y, g (y⁻¹ * x) ∂μ` depends continuously on `x` when `g` is a
 compactly supported continuous function on a topological group `G`, and `μ` is finite on compact
 sets. -/
-@[to_additive /-- The parameterized integral `x ↦ ∫ y, g (-y + x) ∂μ` depends continuously on `y`
+@[to_additive /-- The parameterized integral `x ↦ ∫ y, g (-y + x) ∂μ` depends continuously on `x`
 when `g` is a compactly supported continuous function on a topological additive group `G`, and `μ`
 is finite on compact sets. -/]
 lemma continuous_integral_apply_inv_mul
     {G : Type*} [TopologicalSpace G] [LocallyCompactSpace G] [Group G] [IsTopologicalGroup G]
-    [SigmaAlgebra G] [BorelSpace G]
+    [SigmaAlgebra G]
     {μ : Measure G} [IsFiniteMeasureOnCompacts μ] {E : Type*} [NormedAddCommGroup E]
     [NormedSpace ℝ E] {g : G → E}
-    (hg : Continuous g) (h'g : HasCompactSupport g) :
-    Continuous (fun (x : G) ↦ ∫ y, g (y⁻¹ * x) ∂μ) := by
+    (hg : Continuous g) (h'g : HasCompactSupport g) {I : G → E}
+    (hi : ∀ x, HasBochnerIntegral (fun y ↦ g (y⁻¹ * x)) (I x) μ) : Continuous I := by
   let k := tsupport g
   have k_comp : IsCompact k := h'g
   apply continuous_iff_continuousAt.2 (fun x₀ ↦ ?_)
   obtain ⟨t, t_comp, ht⟩ : ∃ t, IsCompact t ∧ t ∈ 𝓝 x₀ := exists_compact_mem_nhds x₀
   let k' : Set G := t • k⁻¹
   have k'_comp : IsCompact k' := t_comp.smul_set k_comp.inv
-  have A : ContinuousOn (fun (x : G) ↦ ∫ y, g (y⁻¹ * x) ∂μ) t := by
-    apply continuousOn_integral_of_compact_support k'_comp
+  have A : ContinuousOn I t := by
+    refine continuousOn_integral_of_compact_support (μ := μ)
+      (f := fun x y ↦ g (y⁻¹ * x)) k'_comp ?_ ?_ (fun x _ ↦ hi x)
     · exact (hg.comp (continuous_snd.inv.mul continuous_fst)).continuousOn
     · intro p x hp hx
       contrapose! hx
@@ -119,6 +120,13 @@ As one may use the same right invariant measure, this shows that two different l
 measures will give the same integral, up to some fixed scalar.
 -/
 
+@[to_additive]
+lemma integrable_apply_inv_mul {ν : Measure G} [IsFiniteMeasureOnCompacts ν]
+    {g : G → ℝ} (hg : Continuous g) (h'g : HasCompactSupport g) (x : G) :
+    Integrable (fun y ↦ g (y⁻¹ * x)) ν :=
+  Continuous.integrable_of_hasCompactSupport (by fun_prop)
+    (h'g.comp_homeomorph ((Homeomorph.inv G).trans (Homeomorph.mulRight x)))
+
 /-- Integrating translates of a nonzero nonnegative compactly supported continuous function
 against a measure positive on open sets gives a positive value. -/
 @[to_additive /-- Integrating translates of a nonzero nonnegative compactly supported continuous
@@ -126,7 +134,8 @@ function against a measure positive on open sets gives a positive value. -/]
 lemma integral_apply_inv_mul_pos {ν : Measure G} [IsFiniteMeasureOnCompacts ν]
     [IsOpenPosMeasure ν] {g : G → ℝ} (hg : Continuous g) (h'g : HasCompactSupport g)
     (g_nonneg : 0 ≤ g) {x₀ : G} (g_pos : g x₀ ≠ 0) (x : G) :
-    0 < ∫ y, g (y⁻¹ * x) ∂ν := by
+    0 < integral ν (fun y ↦ g (y⁻¹ * x))
+      (integrable_apply_inv_mul hg h'g x).bochnerIntegralExists := by
   have hC : Continuous (fun y ↦ g (y⁻¹ * x)) := by fun_prop
   apply hC.integral_pos_of_hasCompactSupport_nonneg_nonzero
     (h'g.comp_homeomorph ((Homeomorph.inv G).trans (Homeomorph.mulRight x)))
@@ -146,87 +155,114 @@ lemma integral_isMulLeftInvariant_isMulRightInvariant_combo
     [IsMulLeftInvariant μ] [IsMulRightInvariant ν] [IsOpenPosMeasure ν]
     {f g : G → ℝ} (hf : Continuous f) (h'f : HasCompactSupport f)
     (hg : Continuous g) (h'g : HasCompactSupport g) (g_nonneg : 0 ≤ g) {x₀ : G} (g_pos : g x₀ ≠ 0) :
-    ∫ x, f x ∂μ = (∫ y, f y * Checked.inv (∫ z, g (z⁻¹ * y) ∂ν)
-      (integral_apply_inv_mul_pos hg h'g g_nonneg g_pos y).ne'.isUnit ∂ν) * ∫ x, g x ∂μ := by
-  -- The group has to be locally compact, otherwise all integrals vanish and the result is trivial.
-  rcases h'f.eq_zero_or_locallyCompactSpace_of_group hf with Hf | Hf
-  · simp [Hf]
-  let D : G → ℝ := fun (x : G) ↦ ∫ y, g (y⁻¹ * x) ∂ν
-  have D_cont : Continuous D := continuous_integral_apply_inv_mul hg h'g
+    ∃ c : ℝ, HasBochnerIntegral (fun y ↦ f y * Checked.inv
+        (integral ν (fun z ↦ g (z⁻¹ * y)) (integrable_apply_inv_mul hg h'g y).bochnerIntegralExists)
+        (integral_apply_inv_mul_pos hg h'g g_nonneg g_pos y).ne'.isUnit) c ν ∧
+      integral μ f (hf.integrable_of_hasCompactSupport h'f).bochnerIntegralExists =
+        c * integral μ g (hg.integrable_of_hasCompactSupport h'g).bochnerIntegralExists := by
+  have : LocallyCompactSpace G := (h'g.eq_zero_or_locallyCompactSpace_of_group hg).resolve_left
+    fun he ↦ g_pos (congrFun he _)
+  let D : G → ℝ := fun x ↦ integral ν (fun y ↦ g (y⁻¹ * x))
+    (integrable_apply_inv_mul hg h'g x).bochnerIntegralExists
+  have hD (x : G) : HasBochnerIntegral (fun y ↦ g (y⁻¹ * x)) (D x) ν :=
+    hasBochnerIntegral_integral _
+  have D_cont : Continuous D := continuous_integral_apply_inv_mul hg h'g hD
   have D_unit (x : G) : IsUnit (D x) :=
     (integral_apply_inv_mul_pos hg h'g g_nonneg g_pos x).ne'.isUnit
   let Dinv : G → ℝ := fun x ↦ Checked.inv (D x) (D_unit x)
   have Dinv_cont : Continuous Dinv := D_cont.fun_inv₀
-  calc
-  ∫ x, f x ∂μ = ∫ x, f x * Dinv x * D x ∂μ := by
-    congr with x
-    simp only [Dinv, mul_assoc, inv_mul_cancel₀, mul_one]
-  _ = ∫ x, (∫ y, f x * Dinv x * g (y⁻¹ * x) ∂ν) ∂μ := by
-      simp only [D, integral_const_mul]
-  _ = ∫ y, (∫ x, f x * Dinv x * g (y⁻¹ * x) ∂μ) ∂ν := by
-      apply integral_integral_swap_of_hasCompactSupport
-      · apply Continuous.mul
-        · exact (hf.comp continuous_fst).mul (Dinv_cont.comp continuous_fst)
-        · exact hg.comp (continuous_snd.inv.mul continuous_fst)
-      · let K := tsupport f
-        have K_comp : IsCompact K := h'f
-        let L := tsupport g
-        have L_comp : IsCompact L := h'g
-        let M := (fun (p : G × G) ↦ p.1 * p.2⁻¹) '' (K ×ˢ L)
-        have M_comp : IsCompact M :=
-          (K_comp.prod L_comp).image (continuous_fst.mul continuous_snd.inv)
-        have M'_comp : IsCompact (closure M) := M_comp.closure
-        have : ∀ (p : G × G), p ∉ K ×ˢ closure M → f p.1 * Dinv p.1 * g (p.2⁻¹ * p.1) = 0 := by
-          rintro ⟨x, y⟩ hxy
-          by_cases H : x ∈ K; swap
-          · simp [image_eq_zero_of_notMem_tsupport H]
-          have : g (y⁻¹ * x) = 0 := by
-            apply image_eq_zero_of_notMem_tsupport
-            contrapose hxy
-            simp only [mem_prod, H, true_and]
-            apply subset_closure
-            simp only [M, mem_image, mem_prod, Prod.exists]
-            exact ⟨x, y⁻¹ * x, ⟨H, hxy⟩, by group⟩
-          simp [this]
-        apply HasCompactSupport.intro' (K_comp.prod M'_comp) ?_ this
-        exact (isClosed_tsupport f).prod isClosed_closure
-  _ = ∫ y, (∫ x, f (y * x) * Dinv (y * x) * g x ∂μ) ∂ν := by
-      congr with y
-      rw [← integral_mul_left_eq_self _ y]
-      simp
-  _ = ∫ x, (∫ y, f (y * x) * Dinv (y * x) * g x ∂ν) ∂μ := by
-      apply (integral_integral_swap_of_hasCompactSupport _ _).symm
-      · apply Continuous.mul ?_ (hg.comp continuous_fst)
-        exact (hf.comp (continuous_snd.mul continuous_fst)).mul
-          (Dinv_cont.comp (continuous_snd.mul continuous_fst))
-      · let K := tsupport f
-        have K_comp : IsCompact K := h'f
-        let L := tsupport g
-        have L_comp : IsCompact L := h'g
-        let M := (fun (p : G × G) ↦ p.1 * p.2⁻¹) '' (K ×ˢ L)
-        have M_comp : IsCompact M :=
-          (K_comp.prod L_comp).image (continuous_fst.mul continuous_snd.inv)
-        have M'_comp : IsCompact (closure M) := M_comp.closure
-        have : ∀ (p : G × G), p ∉ L ×ˢ closure M →
-            f (p.2 * p.1) * Dinv (p.2 * p.1) * g p.1 = 0 := by
-          rintro ⟨x, y⟩ hxy
-          by_cases H : x ∈ L; swap
-          · simp [image_eq_zero_of_notMem_tsupport H]
-          have : f (y * x) = 0 := by
-            apply image_eq_zero_of_notMem_tsupport
-            contrapose hxy
-            simp only [mem_prod, H, true_and]
-            apply subset_closure
-            simp only [M, mem_image, mem_prod, Prod.exists]
-            exact ⟨y * x, x, ⟨hxy, H⟩, by group⟩
-          simp [this]
-        apply HasCompactSupport.intro' (L_comp.prod M'_comp) ?_ this
-        exact (isClosed_tsupport g).prod isClosed_closure
-  _ = ∫ x, (∫ y, f y * Dinv y ∂ν) * g x ∂μ := by
-      simp_rw [integral_mul_const]
-      congr with x
-      conv_rhs => rw [← integral_mul_right_eq_self _ x]
-  _ = (∫ y, f y * Dinv y ∂ν) * ∫ x, g x ∂μ := integral_const_mul _ _
+  let W := fun x ↦ f x * Dinv x
+  have hWc : Continuous W := hf.mul Dinv_cont
+  have hWs : HasCompactSupport W := h'f.mul_right
+  have hW := hasBochnerIntegral_integral
+    (hWc.integrable_of_hasCompactSupport (μ := ν) hWs).bochnerIntegralExists
+  refine ⟨_, hW, ?_⟩
+  let P := fun x y ↦ W x * g (y⁻¹ * x)
+  let Q := fun x y ↦ W (y * x) * g x
+  have hPc : Continuous P.uncurry :=
+    (hWc.comp continuous_fst).mul (hg.comp (continuous_snd.inv.mul continuous_fst))
+  have hQc : Continuous Q.uncurry :=
+    (hWc.comp (continuous_snd.mul continuous_fst)).mul (hg.comp continuous_fst)
+  have hPs : HasCompactSupport P.uncurry := by
+    let K := tsupport f
+    have K_comp : IsCompact K := h'f
+    let L := tsupport g
+    have L_comp : IsCompact L := h'g
+    let M := (fun (p : G × G) ↦ p.1 * p.2⁻¹) '' (K ×ˢ L)
+    have M_comp : IsCompact M :=
+      (K_comp.prod L_comp).image (continuous_fst.mul continuous_snd.inv)
+    have M'_comp : IsCompact (closure M) := M_comp.closure
+    have : ∀ (p : G × G), p ∉ K ×ˢ closure M → f p.1 * Dinv p.1 * g (p.2⁻¹ * p.1) = 0 := by
+      rintro ⟨x, y⟩ hxy
+      by_cases H : x ∈ K; swap
+      · simp [image_eq_zero_of_notMem_tsupport H]
+      have : g (y⁻¹ * x) = 0 := by
+        apply image_eq_zero_of_notMem_tsupport
+        contrapose hxy
+        simp only [mem_prod, H, true_and]
+        apply subset_closure
+        simp only [M, mem_image, mem_prod, Prod.exists]
+        exact ⟨x, y⁻¹ * x, ⟨H, hxy⟩, by group⟩
+      simp [this]
+    apply HasCompactSupport.intro' (K_comp.prod M'_comp) ?_ this
+    exact (isClosed_tsupport f).prod isClosed_closure
+  have hQs : HasCompactSupport Q.uncurry := by
+    let K := tsupport f
+    have K_comp : IsCompact K := h'f
+    let L := tsupport g
+    have L_comp : IsCompact L := h'g
+    let M := (fun (p : G × G) ↦ p.1 * p.2⁻¹) '' (K ×ˢ L)
+    have M_comp : IsCompact M :=
+      (K_comp.prod L_comp).image (continuous_fst.mul continuous_snd.inv)
+    have M'_comp : IsCompact (closure M) := M_comp.closure
+    have : ∀ (p : G × G), p ∉ L ×ˢ closure M →
+        f (p.2 * p.1) * Dinv (p.2 * p.1) * g p.1 = 0 := by
+      rintro ⟨x, y⟩ hxy
+      by_cases H : x ∈ L; swap
+      · simp [image_eq_zero_of_notMem_tsupport H]
+      have : f (y * x) = 0 := by
+        apply image_eq_zero_of_notMem_tsupport
+        contrapose hxy
+        simp only [mem_prod, H, true_and]
+        apply subset_closure
+        simp only [M, mem_image, mem_prod, Prod.exists]
+        exact ⟨y * x, x, ⟨hxy, H⟩, by group⟩
+      simp [this]
+    apply HasCompactSupport.intro' (L_comp.prod M'_comp) ?_ this
+    exact (isClosed_tsupport g).prod isClosed_closure
+  have hPi (y : G) : Integrable (fun x ↦ P x y) μ :=
+    (hWc.mul (hg.comp (continuous_const.mul continuous_id))).integrable_of_hasCompactSupport
+      hWs.mul_right
+  let J := fun y ↦ integral μ (fun x ↦ P x y) (hPi y).bochnerIntegralExists
+  have hJ (y : G) : HasBochnerIntegral (fun x ↦ P x y) (J y) μ :=
+    hasBochnerIntegral_integral _
+  have hP₁ : HasBochnerSectionIntegrals P.uncurry f μ ν := by
+    refine ae_of_all _ fun x ↦ ?_
+    have he : W x * D x = f x := by
+      simp only [W, Dinv, mul_assoc, inv_mul_cancel₀, mul_one]
+    have A := (hD x).smul (W x)
+    rw [smul_eq_mul, he] at A
+    exact A
+  have hP₂ : HasBochnerSectionIntegrals (P.uncurry ∘ Prod.swap) J ν μ := ae_of_all _ hJ
+  let c := integral ν W (hWc.integrable_of_hasCompactSupport hWs).bochnerIntegralExists
+  have hQ₁ : HasBochnerSectionIntegrals Q.uncurry (c • g) μ ν := by
+    refine ae_of_all _ fun x ↦ ?_
+    have A := HasBochnerIntegral.of_invariant (fun y ↦ y * x) (measurable_mul_const x)
+      (map_mul_right_eq_self ν x (measurable_mul_const x)) hW
+    have A' : HasBochnerIntegral (fun y ↦ g x * W (y * x)) (g x * c) ν := A.smul (g x)
+    rw [mul_comm (g x) c] at A'
+    exact A'.congr (ae_of_all _ fun y ↦ mul_comm _ _)
+  have hQ₂ : HasBochnerSectionIntegrals (Q.uncurry ∘ Prod.swap) J ν μ := by
+    refine ae_of_all _ fun y ↦ ?_
+    have A := HasBochnerIntegral.of_invariant (fun x ↦ y * x) (measurable_const_mul y)
+      (map_mul_left_eq_self μ y (measurable_const_mul y)) (hJ y)
+    exact A.congr (ae_of_all _ fun x ↦ by simp [P, Q])
+  have hG := (hasBochnerIntegral_integral
+    (hg.integrable_of_hasCompactSupport (μ := μ) h'g).bochnerIntegralExists).smul c
+  exact (integral_integral_swap_of_hasCompactSupport (f := P) hPc hPs hP₁ hP₂
+    (hf.integrable_of_hasCompactSupport h'f).bochnerIntegralExists).trans
+    ((integral_integral_swap_of_hasCompactSupport (f := Q) hQc hQs hQ₁ hQ₂
+      hG.bochnerIntegralExists).symm.trans hG.integral_eq)
 
 /-- Given two left-invariant measures which are finite on
 compacts, they coincide in the following sense: they give the same value to the integral of
@@ -237,37 +273,38 @@ compacts, they coincide in the following sense: they give the same value to the 
 continuous compactly supported functions, up to a multiplicative constant. -/]
 lemma exists_integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport (μ' μ : Measure G)
     [IsHaarMeasure μ] [IsFiniteMeasureOnCompacts μ'] [IsMulLeftInvariant μ'] :
-    ∃ (c : ℝ≥0), ∀ (f : G → ℝ), Continuous f → HasCompactSupport f →
-      ∫ x, f x ∂μ' = ∫ x, f x ∂(c • μ) := by
+    ∃ (c : ℝ≥0), ∀ (f : G → ℝ) (hf : Continuous f) (hc : HasCompactSupport f),
+      integral μ' f (hf.integrable_of_hasCompactSupport hc).bochnerIntegralExists =
+        integral (c • μ) f (hf.integrable_of_hasCompactSupport hc).bochnerIntegralExists := by
   -- The group has to be locally compact, otherwise all integrals vanish and the result is trivial.
   by_cases H : LocallyCompactSpace G; swap
   · refine ⟨0, fun f f_cont f_comp ↦ ?_⟩
     rcases f_comp.eq_zero_or_locallyCompactSpace_of_group f_cont with hf | hf
-    · simp [hf]
+    · subst f
+      rw [integral_zero', integral_zero']
     · exact (H hf).elim
   -- Fix some nonzero continuous function with compact support `g`.
   obtain ⟨⟨g, g_cont⟩, g_comp, g_nonneg, g_one⟩ :
     ∃ (g : C(G, ℝ)), HasCompactSupport g ∧ 0 ≤ g ∧ g 1 ≠ 0 := exists_continuous_nonneg_pos 1
-  have int_g_pos : 0 < ∫ x, g x ∂μ :=
+  have hg (σ : Measure G) [IsFiniteMeasureOnCompacts σ] : BochnerIntegralExists g σ :=
+    (g_cont.integrable_of_hasCompactSupport g_comp).bochnerIntegralExists
+  have int_g_pos : 0 < integral μ g (hg μ) :=
     g_cont.integral_pos_of_hasCompactSupport_nonneg_nonzero g_comp g_nonneg g_one
-  -- The proportionality constant we are looking for will be the ratio of the integrals of `g`
-  -- with respect to `μ'` and `μ`.
-  let c : ℝ := (∫ x, g x ∂μ)⁻¹ * (∫ x, g x ∂μ')
+  let c : ℝ := (integral μ g (hg μ))⁻¹ * integral μ' g (hg μ')
   have c_nonneg : 0 ≤ c :=
-    mul_nonneg (inv_nonneg.2 (integral_nonneg g_nonneg)) (integral_nonneg g_nonneg)
+    mul_nonneg (inv_nonneg.2 int_g_pos.le) (integral_nonneg g_nonneg (hg μ'))
   refine ⟨.mk c c_nonneg, fun f f_cont f_comp ↦ ?_⟩
-  /- use the lemma `integral_mulLeftInvariant_mulRightInvariant_combo` for `μ` and then `μ'`
-  to reexpress the integral of `f` as the integral of `g` times a factor which only depends
-  on a right-invariant measure `ν`. We use `ν = μ.inv` for convenience. -/
   let ν := μ.inv
-  have A := (mul_inv_eq_iff_eq_mul₀ (hb := int_g_pos.ne'.isUnit)).mpr <|
-    integral_isMulLeftInvariant_isMulRightInvariant_combo (μ := μ) (ν := ν)
-      f_cont f_comp g_cont g_comp g_nonneg g_one
-  have B := integral_isMulLeftInvariant_isMulRightInvariant_combo (μ := μ') (ν := ν)
+  obtain ⟨u, hu, h⟩ := integral_isMulLeftInvariant_isMulRightInvariant_combo (μ := μ) (ν := ν)
     f_cont f_comp g_cont g_comp g_nonneg g_one
-  /- Since the `ν`-factor is the same for `μ` and `μ'`, this gives the result. -/
-  rw [← A, mul_assoc, mul_comm] at B
-  simp [B, integral_smul_nnreal_measure, c, NNReal.smul_def]
+  obtain ⟨w, hw, h'⟩ := integral_isMulLeftInvariant_isMulRightInvariant_combo (μ := μ') (ν := ν)
+    f_cont f_comp g_cont g_comp g_nonneg g_one
+  rw [← hu.unique hw] at h'
+  rw [integral_smul_nnreal_measure f _ (f_cont.integrable_of_hasCompactSupport
+    (μ := μ) f_comp).bochnerIntegralExists, h, h']
+  change u * integral μ' g (hg μ') = c * (u * integral μ g (hg μ))
+  rw [show c * (u * integral μ g (hg μ)) = u * (c * integral μ g (hg μ)) by ring]
+  simp [c, mul_right_comm _ (integral μ' g (hg μ')), inv_mul_cancel₀]
 
 open scoped Classical in
 /-- Given two left-invariant measures which are finite on compacts, `haarScalarFactor μ' μ` is a
@@ -304,9 +341,12 @@ sets, and `measure_isAddHaarMeasure_eq_smul_of_isOpen` for open sets. -/]
 theorem integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport
     (μ' μ : Measure G) [IsHaarMeasure μ] [IsFiniteMeasureOnCompacts μ'] [IsMulLeftInvariant μ']
     {f : G → ℝ} (hf : Continuous f) (h'f : HasCompactSupport f) :
-    ∫ x, f x ∂μ' = ∫ x, f x ∂(haarScalarFactor μ' μ • μ) := by
+    integral μ' f (hf.integrable_of_hasCompactSupport h'f).bochnerIntegralExists =
+      integral (haarScalarFactor μ' μ • μ) f
+        (hf.integrable_of_hasCompactSupport h'f).bochnerIntegralExists := by
   rcases h'f.eq_zero_or_locallyCompactSpace_of_group hf with Hf | Hf
-  · simp [Hf]
+  · subst f
+    rw [integral_zero', integral_zero']
   · simp only [haarScalarFactor, Hf, not_true_eq_false, ite_false]
     exact (exists_integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport μ' μ).choose_spec
       f hf h'f
@@ -314,10 +354,14 @@ theorem integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport
 @[to_additive addHaarScalarFactor_eq_integral_div]
 lemma haarScalarFactor_eq_integral_div (μ' μ : Measure G) [IsHaarMeasure μ]
     [IsFiniteMeasureOnCompacts μ'] [IsMulLeftInvariant μ'] {f : G → ℝ} (hf : Continuous f)
-    (h'f : HasCompactSupport f) {hμ : IsUnit (∫ x, f x ∂μ)} :
-    haarScalarFactor μ' μ = (∫ x, f x ∂μ') / ∫ x, f x ∂μ := by
+    (h'f : HasCompactSupport f)
+    {hμ : IsUnit (integral μ f (hf.integrable_of_hasCompactSupport h'f).bochnerIntegralExists)} :
+    haarScalarFactor μ' μ =
+      integral μ' f (hf.integrable_of_hasCompactSupport h'f).bochnerIntegralExists /
+      integral μ f (hf.integrable_of_hasCompactSupport h'f).bochnerIntegralExists := by
   have := integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport μ' μ hf h'f
-  rw [integral_smul_nnreal_measure] at this
+  rw [integral_smul_nnreal_measure _ _ (hf.integrable_of_hasCompactSupport
+    (μ := μ) h'f).bochnerIntegralExists] at this
   exact eq_div_iff_mul_eq.mpr this.symm
 
 @[to_additive addHaarScalarFactor_eq_integral_div_of_continuous_nonneg_pos]
@@ -325,27 +369,37 @@ lemma haarScalarFactor_eq_integral_div_of_continuous_nonneg_pos
     (μ' μ : Measure G) [IsHaarMeasure μ]
     [IsFiniteMeasureOnCompacts μ'] [IsMulLeftInvariant μ']
     {f : C(G, ℝ)} (hf : HasCompactSupport f ∧ 0 ≤ f ∧ f 1 ≠ 0) :
-    haarScalarFactor μ' μ = Checked.div (∫ x, f x ∂μ') (∫ x, f x ∂μ)
+    haarScalarFactor μ' μ = Checked.div
+      (integral μ' f (f.2.integrable_of_hasCompactSupport hf.1).bochnerIntegralExists)
+      (integral μ f (f.2.integrable_of_hasCompactSupport hf.1).bochnerIntegralExists)
       (f.2.integral_pos_of_hasCompactSupport_nonneg_nonzero hf.1 hf.2.1 hf.2.2).ne'.isUnit :=
   haarScalarFactor_eq_integral_div _ _ f.2 hf.1
     (hμ := (f.2.integral_pos_of_hasCompactSupport_nonneg_nonzero hf.1 hf.2.1 hf.2.2).ne'.isUnit)
+
+@[to_additive addHaarScalarFactor_mul_integral]
+lemma haarScalarFactor_mul_integral (μ' μ : Measure G) [IsHaarMeasure μ]
+    [IsFiniteMeasureOnCompacts μ'] [IsMulLeftInvariant μ'] {f : G → ℝ} (hf : Continuous f)
+    (hc : HasCompactSupport f) :
+    (haarScalarFactor μ' μ : ℝ) *
+        integral μ f (hf.integrable_of_hasCompactSupport hc).bochnerIntegralExists =
+      integral μ' f (hf.integrable_of_hasCompactSupport hc).bochnerIntegralExists := by
+  exact (integral_smul_nnreal_measure f (haarScalarFactor μ' μ)
+    (hf.integrable_of_hasCompactSupport (μ := μ) hc).bochnerIntegralExists).symm.trans
+      (integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport μ' μ hf hc).symm
 
 @[to_additive (attr := simp) addHaarScalarFactor_smul]
 lemma haarScalarFactor_smul [LocallyCompactSpace G] (μ' μ : Measure G) [IsHaarMeasure μ]
     [IsFiniteMeasureOnCompacts μ'] [IsMulLeftInvariant μ'] {c : ℝ≥0} :
     haarScalarFactor (c • μ') μ = c • haarScalarFactor μ' μ := by
   obtain ⟨g, hg⟩ := exists_continuous_nonneg_pos (1 : G)
-  have hg₀ : 0 < ∫ x, g x ∂μ :=
-    g.2.integral_pos_of_hasCompactSupport_nonneg_nonzero hg.1 hg.2.1 hg.2.2
+  have hp := g.2.integral_pos_of_hasCompactSupport_nonneg_nonzero
+    (μ := μ) hg.1 hg.2.1 hg.2.2
   apply NNReal.coe_injective
-  calc
-    haarScalarFactor (c • μ') μ = (∫ x, g x ∂(c • μ')) / ∫ x, g x ∂μ :=
-      haarScalarFactor_eq_integral_div_of_continuous_nonneg_pos _ _ hg
-    _ = (c • (∫ x, g x ∂μ')) / ∫ x, g x ∂μ := by simp
-    _ = c • ((∫ x, g x ∂μ') / ∫ x, g x ∂μ) := by
-      simp only [div_eq_mul_inv₀, NNReal.smul_def, smul_eq_mul, mul_assoc]
-    _ = c • haarScalarFactor μ' μ := by
-      rw [← haarScalarFactor_eq_integral_div_of_continuous_nonneg_pos _ _ hg]
+  apply mul_right_cancel₀ hp.ne'
+  rw [smul_eq_mul, NNReal.coe_mul, mul_assoc, haarScalarFactor_mul_integral _ _ g.2 hg.1,
+    haarScalarFactor_mul_integral _ _ g.2 hg.1]
+  exact integral_smul_nnreal_measure g c
+    (g.2.integrable_of_hasCompactSupport (μ := μ') hg.1).bochnerIntegralExists
 
 @[to_additive mul_addHaarScalarFactor_smul]
 lemma mul_haarScalarFactor_smul [LocallyCompactSpace G] (μ' μ : Measure G)
@@ -355,25 +409,15 @@ lemma mul_haarScalarFactor_smul [LocallyCompactSpace G] (μ' μ : Measure G)
     c * haarScalarFactor μ' (c • μ) = haarScalarFactor μ' μ := by
   have : IsHaarMeasure (c • μ) := IsHaarMeasure.nnreal_smul _ hc
   obtain ⟨g, hg⟩ := exists_continuous_nonneg_pos (1 : G)
-  have hg₀ : 0 < ∫ x, g x ∂μ :=
-    g.2.integral_pos_of_hasCompactSupport_nonneg_nonzero hg.1 hg.2.1 hg.2.2
-  have hg₁ : 0 < ∫ x, g x ∂(c • μ) :=
-    g.2.integral_pos_of_hasCompactSupport_nonneg_nonzero hg.1 hg.2.1 hg.2.2
-  have hc₀ : 0 < (c : ℝ) := by exact_mod_cast pos_iff_ne_zero.mpr hc
-  have hcg : ∫ x, g x ∂(c • μ) = (c : ℝ) * ∫ x, g x ∂μ := by
-    simp only [integral_smul_nnreal_measure, NNReal.smul_def, smul_eq_mul]
+  have hp := g.2.integral_pos_of_hasCompactSupport_nonneg_nonzero
+    (μ := μ) hg.1 hg.2.1 hg.2.2
+  have hcg := integral_smul_nnreal_measure g.toFun c
+    (g.2.integrable_of_hasCompactSupport (μ := μ) hg.1).bochnerIntegralExists
+  simp only [NNReal.smul_def, smul_eq_mul] at hcg
   apply NNReal.coe_injective
-  calc
-    c * haarScalarFactor μ' (c • μ) = c * ((∫ x, g x ∂μ') / ∫ x, g x ∂(c • μ)) := by
-      rw [haarScalarFactor_eq_integral_div_of_continuous_nonneg_pos _ _ hg]
-    _ = c * ((∫ x, g x ∂μ') / ((c : ℝ) * ∫ x, g x ∂μ)) := by
-      congr 1
-      apply eq_div_iff_mul_eq.mpr
-      rw [← hcg, div_mul_cancel₀]
-    _ = (∫ x, g x ∂μ') / (∫ x, g x ∂μ) := by
-      rw [← mul_div_assoc₀, mul_div_mul_left]
-    _ = μ'.haarScalarFactor μ :=
-      (haarScalarFactor_eq_integral_div_of_continuous_nonneg_pos _ _ hg).symm
+  apply mul_right_cancel₀ hp.ne'
+  rw [NNReal.coe_mul, mul_comm (c : ℝ), mul_assoc, ← hcg,
+    haarScalarFactor_mul_integral _ _ g.2 hg.1, haarScalarFactor_mul_integral _ _ g.2 hg.1]
 
 @[to_additive addHaarScalarFactor_smul_smul]
 lemma haarScalarFactor_smul_smul [LocallyCompactSpace G] (μ' μ : Measure G)
@@ -389,13 +433,11 @@ lemma haarScalarFactor_self (μ : Measure G) [IsHaarMeasure μ] :
   by_cases hG : LocallyCompactSpace G; swap
   · simp [haarScalarFactor, hG]
   obtain ⟨g, hg⟩ := exists_continuous_nonneg_pos (1 : G)
-  have int_g_ne_zero : ∫ x, g x ∂μ ≠ 0 :=
-    ne_of_gt (g.2.integral_pos_of_hasCompactSupport_nonneg_nonzero hg.1 hg.2.1 hg.2.2)
+  have hp := g.2.integral_pos_of_hasCompactSupport_nonneg_nonzero
+    (μ := μ) hg.1 hg.2.1 hg.2.2
   apply NNReal.coe_injective
-  calc
-    haarScalarFactor μ μ = (∫ x, g x ∂μ) / ∫ x, g x ∂μ :=
-      haarScalarFactor_eq_integral_div_of_continuous_nonneg_pos _ _ hg
-    _ = 1 := div_self
+  apply mul_right_cancel₀ hp.ne'
+  rw [NNReal.coe_one, one_mul, haarScalarFactor_mul_integral _ _ g.2 hg.1]
 
 @[to_additive addHaarScalarFactor_eq_mul]
 lemma haarScalarFactor_eq_mul (μ' μ ν : Measure G)
@@ -407,17 +449,13 @@ lemma haarScalarFactor_eq_mul (μ' μ ν : Measure G)
   -- Fix some nonzero continuous function with compact support `g`.
   obtain ⟨⟨g, g_cont⟩, g_comp, g_nonneg, g_one⟩ :
     ∃ (g : C(G, ℝ)), HasCompactSupport g ∧ 0 ≤ g ∧ g 1 ≠ 0 := exists_continuous_nonneg_pos 1
-  have Z := integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport μ' μ g_cont g_comp
-  simp only [integral_smul_nnreal_measure, smul_smul,
-    integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport μ' ν g_cont g_comp,
-    integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport μ ν g_cont g_comp] at Z
-  have int_g_pos : 0 < ∫ x, g x ∂ν := by
-    apply (integral_pos_iff_support_of_nonneg g_nonneg _).2
-    · exact IsOpen.measure_pos ν g_cont.isOpen_support ⟨1, g_one⟩
-    · exact g_cont.integrable_of_hasCompactSupport g_comp
-  change (haarScalarFactor μ' ν : ℝ) * ∫ (x : G), g x ∂ν =
-    (haarScalarFactor μ' μ * haarScalarFactor μ ν : ℝ≥0) * ∫ (x : G), g x ∂ν at Z
-  simpa only [mul_eq_mul_right_iff (M₀ := ℝ), int_g_pos.ne', or_false, ← NNReal.eq_iff] using Z
+  have hp := g_cont.integral_pos_of_hasCompactSupport_nonneg_nonzero
+    (μ := ν) g_comp g_nonneg g_one
+  apply NNReal.coe_injective
+  apply mul_right_cancel₀ hp.ne'
+  rw [NNReal.coe_mul, mul_assoc, haarScalarFactor_mul_integral μ' ν g_cont g_comp,
+    haarScalarFactor_mul_integral μ ν g_cont g_comp,
+    haarScalarFactor_mul_integral μ' μ g_cont g_comp]
 
 @[to_additive]
 lemma haarScalarFactor_map (μ' μ : Measure G) [IsHaarMeasure μ] [IsHaarMeasure μ'] (φ : G ≃ₜ* G) :
@@ -426,19 +464,18 @@ lemma haarScalarFactor_map (μ' μ : Measure G) [IsHaarMeasure μ] [IsHaarMeasur
   by_cases hG : LocallyCompactSpace G; swap
   · simp [haarScalarFactor, hG]
   obtain ⟨⟨f, f_cont⟩, hf⟩ := exists_continuous_nonneg_pos (1 : G)
-  have int_f_ne_zero : ∫ (x : G), f x ∂(map φ μ) ≠ 0 :=
-    ne_of_gt (f_cont.integral_pos_of_hasCompactSupport_nonneg_nonzero hf.1 hf.2.1 hf.2.2)
-  have hmap (σ : Measure G) : (∫ x, f x ∂(map φ σ)) = ∫ x, f (φ x) ∂σ :=
-    integral_map φ.continuous.measurable.aemeasurable f_cont.aestronglyMeasurable
-  have hden : (∫ x, f (φ x) ∂μ) ≠ 0 := by rwa [← hmap μ]
+  have hp := f_cont.integral_pos_of_hasCompactSupport_nonneg_nonzero
+    (μ := map φ μ) hf.1 hf.2.1 hf.2.2
+  have hmap (σ : Measure G) [IsHaarMeasure σ] :
+      integral (map φ σ) f (f_cont.integrable_of_hasCompactSupport hf.1).bochnerIntegralExists =
+        integral σ (f ∘ φ) ((f_cont.comp φ.continuous).integrable_of_hasCompactSupport
+          (hf.1.comp_homeomorph φ.toHomeomorph)).bochnerIntegralExists :=
+    integral_map φ.continuous.measurable.aemeasurable f_cont.aestronglyMeasurable _
   apply NNReal.coe_injective
-  rw [haarScalarFactor_eq_integral_div (map φ μ') (map φ μ) f_cont hf.1
-      (hμ := int_f_ne_zero.isUnit),
-    haarScalarFactor_eq_integral_div μ' μ (f_cont.comp φ.continuous)
-      (hf.1.comp_homeomorph φ.toHomeomorph) (hμ := hden.isUnit)]
-  apply eq_div_iff_mul_eq.mpr
-  change _ * (∫ x, f (φ x) ∂μ) = ∫ x, f (φ x) ∂μ'
-  rw [← hmap μ, div_mul_cancel₀, hmap μ']
+  apply mul_right_cancel₀ hp.ne'
+  rw [haarScalarFactor_mul_integral _ _ f_cont hf.1, hmap μ, hmap μ']
+  exact (haarScalarFactor_mul_integral μ' μ (f_cont.comp φ.continuous)
+    (hf.1.comp_homeomorph φ.toHomeomorph)).symm
 
 /-- The scalar factor between two left-invariant measures is non-zero when both measures are
 positive on open sets. -/
@@ -514,16 +551,26 @@ lemma measure_preimage_isMulLeftInvariant_eq_smul_of_hasCompactSupport
   have vf_cont n : Continuous ((v n) ∘ f) := by
     apply Continuous.comp (continuous_induced_dom.comp ?_) hf
     exact BoundedContinuousFunction.continuous (thickenedIndicator (u_mem n).left {1})
-  have I : ∀ (ν : Measure G), IsFiniteMeasureOnCompacts ν →
-      Tendsto (fun n ↦ ∫ x, v n (f x) ∂ν) atTop
-      (𝓝 (∫ x, Set.indicator ({1} : Set ℝ) (fun _ ↦ 1) (f x) ∂ν)) := by
-    intro ν hν
-    apply tendsto_integral_of_dominated_convergence
-        (bound := (tsupport f).indicator (fun (_ : G) ↦ (1 : ℝ)))
-    · exact fun n ↦ (vf_cont n).aestronglyMeasurable
+  have vf_comp (n : ℕ) : HasCompactSupport (v n ∘ f) := by
+    apply h'f.comp_left
+    simp only [v, thickenedIndicator_apply, NNReal.coe_eq_zero]
+    rw [thickenedIndicatorAux_zero (u_mem n).1]
+    · simp only [ENNReal.toNNReal_zero]
+    · simpa using (u_mem n).2.le
+  have C : IsCompact (f ⁻¹' {1}) := h'f.isCompact_preimage hf isClosed_singleton (by simp)
+  have mf : MeasurableSet (f ⁻¹' {1}) := (isClosed_singleton.preimage hf).measurableSet
+  have I (ν : Measure G) [IsFiniteMeasureOnCompacts ν] :
+      Tendsto (fun n ↦ integral ν (v n ∘ f)
+        ((vf_cont n).integrable_of_hasCompactSupport (vf_comp n)).bochnerIntegralExists)
+        atTop (𝓝 (ν.real (f ⁻¹' {1}))) := by
+    have hi := (hasBochnerIntegral_one_restrict (μ := ν) C.measure_ne_top).indicator mf
+    refine hi.tendsto_of_dominated_convergence
+      (F := fun n ↦ v n ∘ f) (.of_forall fun n ↦ hasBochnerIntegral_integral _)
+      (bound := (tsupport f).indicator (fun (_ : G) ↦ (1 : ℝ))) ?_ ?_ ?_
     · apply IntegrableOn.integrable_indicator _ (isClosed_tsupport f).measurableSet
       simpa using IsCompact.measure_lt_top h'f
-    · refine fun n ↦ Eventually.of_forall (fun x ↦ ?_)
+    · refine .of_forall fun n ↦ Eventually.of_forall (fun x ↦ ?_)
+      simp only [Function.comp_apply]
       by_cases hx : x ∈ tsupport f
       · simp only [v, Real.norm_eq_abs, NNReal.abs_eq, hx, indicator_of_mem]
         norm_cast
@@ -536,30 +583,12 @@ lemma measure_preimage_isMulLeftInvariant_eq_smul_of_hasCompactSupport
       have T := tendsto_pi_nhds.1 (thickenedIndicator_tendsto_indicator_closure
         (fun n ↦ (u_mem n).1) u_lim ({1} : Set ℝ)) (f x)
       simp only [thickenedIndicator_apply, closure_singleton] at T
-      convert! NNReal.tendsto_coe.2 T
-      simp
-  have M n : ∫ (x : G), v n (f x) ∂μ' = ∫ (x : G), v n (f x) ∂(haarScalarFactor μ' μ • μ) := by
-    apply integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport μ' μ (vf_cont n)
-    apply h'f.comp_left
-    simp only [v, thickenedIndicator_apply, NNReal.coe_eq_zero]
-    rw [thickenedIndicatorAux_zero (u_mem n).1]
-    · simp only [ENNReal.toNNReal_zero]
-    · simpa using (u_mem n).2.le
-  have I1 := I μ' (by infer_instance)
-  simp_rw [M] at I1
-  have J1 : ∫ (x : G), indicator {1} (fun _ ↦ (1 : ℝ)) (f x) ∂μ'
-      = ∫ (x : G), indicator {1} (fun _ ↦ 1) (f x) ∂(haarScalarFactor μ' μ • μ) :=
-    tendsto_nhds_unique I1 (I (haarScalarFactor μ' μ • μ) (by infer_instance))
-  have J2 : μ'.real (f ⁻¹' {1})
-      = (haarScalarFactor μ' μ • μ).real (f ⁻¹' {1}) := by
-    have : (fun x ↦ indicator {1} (fun _ ↦ (1 : ℝ)) (f x)) =
-        (fun x ↦ indicator (f ⁻¹' {1}) (fun _ ↦ (1 : ℝ)) x) := by
-      ext x
-      exact (indicator_comp_right f (s := ({1} : Set ℝ)) (g := (fun _ ↦ (1 : ℝ))) (x := x)).symm
-    have mf : MeasurableSet (f ⁻¹' {1}) := (isClosed_singleton.preimage hf).measurableSet
-    simpa only [this, mf, integral_indicator_const, smul_eq_mul, mul_one, Pi.smul_apply,
-      nnreal_smul_coe_apply, ENNReal.toReal_mul, ENNReal.coe_toReal] using J1
-  have C : IsCompact (f ⁻¹' {1}) := h'f.isCompact_preimage hf isClosed_singleton (by simp)
+      convert! NNReal.tendsto_coe.2 T using 2
+      simp [indicator]
+      split <;> simp
+  have M (n : ℕ) := integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport μ' μ
+    (vf_cont n) (vf_comp n)
+  have J2 := tendsto_nhds_unique ((I μ').congr' (.of_forall M)) (I (haarScalarFactor μ' μ • μ))
   rw [measureReal_eq_measureReal_iff C.measure_lt_top.ne C.measure_lt_top.ne] at J2
   simpa using J2
 
@@ -1081,22 +1110,19 @@ lemma addHaarScalarFactor_domSMul (g : Gᵈᵐᵃ) :
     addHaarScalarFactor (g • μ) (g • ν) = addHaarScalarFactor μ ν := by
   obtain ⟨⟨f, f_cont⟩, f_comp, f_nonneg, f_zero⟩ :
     ∃ f : C(A, ℝ), HasCompactSupport f ∧ 0 ≤ f ∧ f 0 ≠ 0 := exists_continuous_nonneg_pos 0
-  have int_f_ne_zero : ∫ x, f x ∂g • ν ≠ 0 :=
-    (f_cont.integral_pos_of_hasCompactSupport_nonneg_nonzero f_comp f_nonneg f_zero).ne'
+  have hp := f_cont.integral_pos_of_hasCompactSupport_nonneg_nonzero
+    (μ := g • ν) f_comp f_nonneg f_zero
   let e := Homeomorph.smul ((DomMulAct.mk.symm g : G)⁻¹) (α := A)
-  have hden : IsUnit (∫ x, f (e x) ∂ν) := by
-    change IsUnit (∫ x, f ((DomMulAct.mk.symm g : G)⁻¹ • x) ∂ν)
-    rw [← integral_domSMul g]
-    exact int_f_ne_zero.isUnit
+  have hc := f_comp.comp_isClosedEmbedding e.isClosedEmbedding
+  have hm (σ : Measure A) [IsAddHaarMeasure σ] :
+      integral (g • σ) f (f_cont.integrable_of_hasCompactSupport f_comp).bochnerIntegralExists =
+        integral σ (f ∘ e)
+          ((f_cont.comp e.continuous).integrable_of_hasCompactSupport hc).bochnerIntegralExists :=
+    integral_domSMul g _ _
   apply NNReal.coe_injective
-  rw [addHaarScalarFactor_eq_integral_div (g • μ) (g • ν) f_cont f_comp
-    (hμ := int_f_ne_zero.isUnit),
-    addHaarScalarFactor_eq_integral_div μ ν (f_cont.comp e.continuous)
-      (f_comp.comp_isClosedEmbedding e.isClosedEmbedding) (hμ := hden)]
-  apply eq_div_iff_mul_eq.mpr
-  change _ * (∫ x, f ((DomMulAct.mk.symm g : G)⁻¹ • x) ∂ν) =
-    ∫ x, f ((DomMulAct.mk.symm g : G)⁻¹ • x) ∂μ
-  rw [← integral_domSMul g, div_mul_cancel₀, integral_domSMul]
+  apply mul_right_cancel₀ hp.ne'
+  rw [addHaarScalarFactor_mul_integral _ _ f_cont f_comp, hm μ, hm ν,
+    addHaarScalarFactor_mul_integral _ _ (f_cont.comp e.continuous) hc]
 
 variable (μ) in
 lemma addHaarScalarFactor_smul_congr (g : Gᵈᵐᵃ) :

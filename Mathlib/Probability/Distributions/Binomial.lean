@@ -183,20 +183,38 @@ lemma integrable_map_cast_binomial [MeasurableSingletonClass R] (f : R → E) :
 lemma integrable_binomial (f : ℕ → E) :
     Integrable f Bin(n, p) := (integrable_map_cast_binomial f).comp_measurable .of_discrete
 
-variable [NormedSpace ℝ E] [CompleteSpace E]
+variable [NormedSpace ℝ E]
+
+lemma hasBochnerIntegral_binomial (f : ℕ → E) :
+    HasBochnerIntegral f
+      (∑ k ∈ Finset.Iic n, (n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n ∸ k)) • f k)
+      Bin(n, p) := by
+  rw [binomial_eq_sum_dirac]
+  refine HasBochnerIntegral.finsetSum_measure fun k _ ↦ ?_
+  have hp : 0 ≤ 1 - (p : ℝ) := sub_nonneg.mpr p.2.2
+  have hk : 0 ≤ n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n ∸ k) :=
+    mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg p.2.1 _)) (pow_nonneg hp _)
+  simpa only [ENNReal.toReal_ofReal hk] using
+    (HasBochnerIntegral.dirac f k).smul_measure
+      (c := ENNReal.ofReal (n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n ∸ k)))
+      ENNReal.ofReal_ne_top
 
 lemma integral_binomial (f : ℕ → E) :
-    ∫ x, f x ∂Bin(n, p) =
-      ∑ k ∈ Finset.Iic n, (n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n ∸ k)) • f k := by
-  rw [binomial_eq_sum_dirac, integral_finsetSum_measure]
-  · simp
-  exact fun _ _ ↦ (integrable_dirac (by simp)).smul_measure (by simp)
+    integral Bin(n, p) f (hasBochnerIntegral_binomial f).bochnerIntegralExists =
+      ∑ k ∈ Finset.Iic n, (n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n ∸ k)) • f k :=
+  (hasBochnerIntegral_binomial f).integral_eq
+
+lemma hasBochnerIntegral_map_cast_binomial [MeasurableSingletonClass R] (f : R → E) :
+    HasBochnerIntegral f
+      (∑ k ∈ Finset.Iic n, (n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n ∸ k)) • f k)
+      Bin(R, n, p) :=
+  (hasBochnerIntegral_binomial (n := n) (p := p) (f ∘ Nat.cast)).map
+    .of_discrete (integrable_map_cast_binomial f).aestronglyMeasurable
 
 lemma integral_map_cast_binomial [MeasurableSingletonClass R] (f : R → E) :
-    ∫ x, f x ∂Bin(R, n, p) =
-      ∑ k ∈ Finset.Iic n, (n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n ∸ k)) • f k := by
-  rw [integral_map .of_discrete (integrable_map_cast_binomial f).aestronglyMeasurable,
-    integral_binomial]
+    integral Bin(R, n, p) f (hasBochnerIntegral_map_cast_binomial f).bochnerIntegralExists =
+      ∑ k ∈ Finset.Iic n, (n.choose k * (p : ℝ) ^ k * (1 - p) ^ (n ∸ k)) • f k :=
+  (hasBochnerIntegral_map_cast_binomial f).integral_eq
 
 end Integral
 
@@ -207,8 +225,12 @@ variable {X : Ω → ℝ}
 /-- **Expectation of a binomial random variable**.
 
 The expectation of a binomial random variable with parameters `n` and `p` is `pn`. -/
-theorem integral_of_hasLaw_binomial (hX : HasLaw X Bin(ℝ, n, p) P) : ∫ x, X x ∂P = p.val * n := by
-  rw [hX.integral_eq, integral_map_cast_binomial, ← n.range_succ_eq_Iic, Finset.sum_range_succ']
+theorem integral_of_hasLaw_binomial (hX : HasLaw X Bin(ℝ, n, p) P) :
+    integral P X (hX.integrable (integrable_map_cast_binomial id)).bochnerIntegralExists =
+      p.val * n := by
+  rw [hX.integral_eq (integrable_map_cast_binomial id).bochnerIntegralExists,
+    integral_map_cast_binomial, ← n.range_succ_eq_Iic, Finset.sum_range_succ']
+  simp only [id_eq]
   cases n with norm_num | succ n
   calc
     _ = p * ∑ x ∈ Finset.range (n + 1), (n + 1).choose (x + 1) * (x + 1) *

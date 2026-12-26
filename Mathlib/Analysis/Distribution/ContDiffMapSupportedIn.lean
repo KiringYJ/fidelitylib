@@ -913,63 +913,106 @@ variable [SMulCommClass ℝ 𝕜 F₁] [NormedSpace ℝ F₃] [SMulCommClass ℝ
 -- TODO: semilinearize
 /-- Given a continuous `𝕜`-bilinear map `B : F₁ →L[𝕜] F₂ →L[𝕜] F₃`, a measure `μ` on `E`,
 and a function `φ : E → F₂` which is `μ`-integrable on `K`, this is the `𝕜`-linear map
-`f ↦ ∫ x, B (f x) (φ x) ∂μ` from `𝓓^{n}_{K}(E, F₁)` to `F₃`.
+`f ↦ integral μ (fun x ↦ B (f x) (φ x)) (hI f)` from `𝓓^{n}_{K}(E, F₁)` to `F₃`.
 
 You should probably use `integralAgainstBilinCLM`, which bundles the continuity. -/
 noncomputable def integralAgainstBilinLM (B : F₁ →L[𝕜] F₂ →L[𝕜] F₃) (μ : Measure E) (φ : E → F₂)
-    (hφ : IntegrableOn φ K μ) : 𝓓^{n}_{K}(E, F₁) →ₗ[𝕜] F₃ where
-  toFun f := ∫ x, B (f x) (φ x) ∂μ
+    (_hφ : IntegrableOn φ K μ)
+    (hI : ∀ f : 𝓓^{n}_{K}(E, F₁), BochnerIntegralExists (fun x ↦ B (f x) (φ x)) μ := by
+      intro f
+      exact (f.integrable_bilin _ (by assumption)).bochnerIntegralExists) :
+    𝓓^{n}_{K}(E, F₁) →ₗ[𝕜] F₃ where
+  toFun f := integral μ (fun x ↦ B (f x) (φ x)) (hI f)
   map_add' f g := by
-    simp_rw [add_apply, map_add, add_apply,
-      integral_add (f.integrable_bilin B hφ) (g.integrable_bilin B hφ)]
+    apply (integral_eq_iff_hasBochnerIntegral _).mpr
+    refine ((hasBochnerIntegral_integral (hI f)).add (hasBochnerIntegral_integral (hI g))).congr ?_
+    exact ae_of_all _ fun x ↦ by simp
   map_smul' c f := by
-    simp_rw [smul_apply, map_smul, smul_apply, integral_smul c, RingHom.id_apply]
+    apply (integral_eq_iff_hasBochnerIntegral _).mpr
+    refine ((hasBochnerIntegral_integral (hI f)).smul_of_comm c).congr ?_
+    exact ae_of_all _ fun x ↦ by simp
 
+omit [OpensSigmaAlgebra E] in
 @[simp]
 lemma integralAgainstBilinLM_apply {B : F₁ →L[𝕜] F₂ →L[𝕜] F₃} {μ : Measure E} {φ : E → F₂}
-    {hφ : IntegrableOn φ K μ} {f : 𝓓^{n}_{K}(E, F₁)} :
-    integralAgainstBilinLM B μ φ hφ f = ∫ x, B (f x) (φ x) ∂μ :=
+    {hφ : IntegrableOn φ K μ}
+    {hI : ∀ f : 𝓓^{n}_{K}(E, F₁), BochnerIntegralExists (fun x ↦ B (f x) (φ x)) μ}
+    {f : 𝓓^{n}_{K}(E, F₁)} :
+    integralAgainstBilinLM B μ φ hφ hI f = integral μ (fun x ↦ B (f x) (φ x)) (hI f) :=
   rfl
 
+omit [OpensSigmaAlgebra E] in
+omit [OpensSigmaAlgebra E] in
+omit [OpensSigmaAlgebra E] in
 lemma integralAgainstBilinLM_eq_setIntegral {B : F₁ →L[𝕜] F₂ →L[𝕜] F₃} {μ : Measure E} {φ : E → F₂}
-    {hφ : IntegrableOn φ K μ} {f : 𝓓^{n}_{K}(E, F₁)} :
-    integralAgainstBilinLM B μ φ hφ f = ∫ x in K, B (f x) (φ x) ∂μ := by
-  rw [integralAgainstBilinLM_apply, setIntegral_eq_integral_of_forall_compl_eq_zero]
+    {hφ : IntegrableOn φ K μ}
+    {hI : ∀ f : 𝓓^{n}_{K}(E, F₁), BochnerIntegralExists (fun x ↦ B (f x) (φ x)) μ}
+    {f : 𝓓^{n}_{K}(E, F₁)} :
+    integralAgainstBilinLM B μ φ hφ hI f =
+      integral (μ.restrict K) (fun x ↦ B (f x) (φ x))
+        ((hI f).choose_spec.restrict_of_ae_compl_eq_zero (.of_forall fun x hx ↦ by
+          rw [f.zero_on_compl hx, Pi.zero_apply, map_zero, zero_apply])).bochnerIntegralExists := by
+  rw [integralAgainstBilinLM_apply]
+  symm
+  apply setIntegral_eq_integral_of_forall_compl_eq_zero _ (hI f)
   intro x hx
   rw [f.zero_on_compl hx, Pi.zero_apply, map_zero, zero_apply]
 
+omit [OpensSigmaAlgebra E] in
 lemma norm_integralAgainstBilinLM_le {B : F₁ →L[𝕜] F₂ →L[𝕜] F₃} {μ : Measure E} {φ : E → F₂}
-    {hφ : IntegrableOn φ K μ} {f : 𝓓^{n}_{K}(E, F₁)} :
-    ‖integralAgainstBilinLM B μ φ hφ f‖ ≤
-      (∫ x in K, ‖φ x‖ ∂μ) * ‖B‖ * N[𝕜]_{K, n, 0} f := by
+    {hφ : IntegrableOn φ K μ}
+    {hI : ∀ f : 𝓓^{n}_{K}(E, F₁), BochnerIntegralExists (fun x ↦ B (f x) (φ x)) μ}
+    {f : 𝓓^{n}_{K}(E, F₁)} :
+    ‖integralAgainstBilinLM B μ φ hφ hI f‖ ≤
+      (integral (μ.restrict K) (fun x ↦ ‖φ x‖) hφ.norm.bochnerIntegralExists) *
+        ‖B‖ * N[𝕜]_{K, n, 0} f := by
   have h : ∀ᵐ x ∂(μ.restrict K), ‖B (f x) (φ x)‖ ≤ ‖φ x‖ * ‖B‖ * N[𝕜]_{K, n, 0} f := by
     filter_upwards [] with x
     grw [ContinuousLinearMap.le_opNorm, ContinuousLinearMap.le_opNorm, norm_apply_le_seminorm 𝕜,
       mul_comm, mul_assoc]
   rw [integralAgainstBilinLM_eq_setIntegral]
+  have hi := ((hI f).choose_spec.restrict_of_ae_compl_eq_zero (.of_forall fun x hx ↦ by
+    rw [f.zero_on_compl hx, Pi.zero_apply, map_zero, zero_apply])).bochnerIntegralExists
   apply le_trans (norm_integral_le_of_norm_le ((hφ.norm.mul_const _).mul_const _) h)
-  rw [integral_mul_const, integral_mul_const]
+  rw [integral_mul_const _ _ (hφ.norm.mul_const _).bochnerIntegralExists,
+    integral_mul_const _ _ hφ.norm.bochnerIntegralExists]
 
 -- TODO: semilinearize
 /-- Given a continuous `𝕜`-bilinear map `B : F₁ →L[𝕜] F₂ →L[𝕜] F₃`, a measure `μ` on `E`,
 and a function `φ : E → F₂` which is integrable on `K`, this is the *continuous* `𝕜`-linear map
-`f ↦ ∫ x, B (f x) (φ x) ∂μ` from `𝓓^{n}_{K}(E, F₁)` to `F₃`. -/
+`f ↦ integral μ (fun x ↦ B (f x) (φ x)) (hI f)` from `𝓓^{n}_{K}(E, F₁)` to `F₃`. -/
 noncomputable def integralAgainstBilinCLM (B : F₁ →L[𝕜] F₂ →L[𝕜] F₃) (μ : Measure E) (φ : E → F₂)
-    (hφ : IntegrableOn φ K μ) : 𝓓^{n}_{K}(E, F₁) →L[𝕜] F₃ :=
-  ContDiffMapSupportedIn.mkCLMtoNormedSpace 𝕜 (integralAgainstBilinLM B μ φ hφ)
-    (integralAgainstBilinLM B μ φ hφ).map_add (integralAgainstBilinLM B μ φ hφ).map_smul
-    ⟨{⟨0, by simp⟩}, (∫ x in K, ‖φ x‖ ∂μ) * ‖B‖, by positivity,
-      fun f ↦ by simpa using! norm_integralAgainstBilinLM_le (hφ := hφ)⟩
+    (hφ : IntegrableOn φ K μ)
+    (hI : ∀ f : 𝓓^{n}_{K}(E, F₁), BochnerIntegralExists (fun x ↦ B (f x) (φ x)) μ := by
+      intro f
+      exact (f.integrable_bilin _ (by assumption)).bochnerIntegralExists) :
+    𝓓^{n}_{K}(E, F₁) →L[𝕜] F₃ :=
+  ContDiffMapSupportedIn.mkCLMtoNormedSpace 𝕜 (integralAgainstBilinLM B μ φ hφ hI)
+    (integralAgainstBilinLM B μ φ hφ hI).map_add (integralAgainstBilinLM B μ φ hφ hI).map_smul
+    ⟨{⟨0, by simp⟩},
+      (integral (μ.restrict K) (fun x ↦ ‖φ x‖) hφ.norm.bochnerIntegralExists) * ‖B‖, by
+      exact mul_nonneg (integral_nonneg (fun _ ↦ norm_nonneg _) hφ.norm.bochnerIntegralExists)
+        (norm_nonneg _),
+      fun f ↦ by simpa using! norm_integralAgainstBilinLM_le (hφ := hφ) (hI := hI)⟩
 
+omit [OpensSigmaAlgebra E] in
 @[simp]
 lemma integralAgainstBilinCLM_apply {B : F₁ →L[𝕜] F₂ →L[𝕜] F₃} {μ : Measure E} {φ : E → F₂}
-    {hφ : IntegrableOn φ K μ} {f : 𝓓^{n}_{K}(E, F₁)} :
-    integralAgainstBilinCLM B μ φ hφ f = ∫ x, B (f x) (φ x) ∂μ :=
+    {hφ : IntegrableOn φ K μ}
+    {hI : ∀ f : 𝓓^{n}_{K}(E, F₁), BochnerIntegralExists (fun x ↦ B (f x) (φ x)) μ}
+    {f : 𝓓^{n}_{K}(E, F₁)} :
+    integralAgainstBilinCLM B μ φ hφ hI f = integral μ (fun x ↦ B (f x) (φ x)) (hI f) :=
   integralAgainstBilinLM_apply (hφ := hφ)
 
+omit [OpensSigmaAlgebra E] in
 lemma integralAgainstBilinCLM_eq_setIntegral {B : F₁ →L[𝕜] F₂ →L[𝕜] F₃} {μ : Measure E} {φ : E → F₂}
-    {hφ : IntegrableOn φ K μ} {f : 𝓓^{n}_{K}(E, F₁)} :
-    integralAgainstBilinCLM B μ φ hφ f = ∫ x in K, B (f x) (φ x) ∂μ :=
+    {hφ : IntegrableOn φ K μ}
+    {hI : ∀ f : 𝓓^{n}_{K}(E, F₁), BochnerIntegralExists (fun x ↦ B (f x) (φ x)) μ}
+    {f : 𝓓^{n}_{K}(E, F₁)} :
+    integralAgainstBilinCLM B μ φ hφ hI f =
+      integral (μ.restrict K) (fun x ↦ B (f x) (φ x))
+        ((hI f).choose_spec.restrict_of_ae_compl_eq_zero (.of_forall fun x hx ↦ by
+          rw [f.zero_on_compl hx, Pi.zero_apply, map_zero, zero_apply])).bochnerIntegralExists :=
   integralAgainstBilinLM_eq_setIntegral (hφ := hφ)
 
 end Integral

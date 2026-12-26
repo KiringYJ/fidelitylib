@@ -15,8 +15,8 @@ public import Mathlib.Probability.ConditionalProbability
 
 For a sub-σ-algebra `m ≤ mΩ`, we define `condExpKernel μ hm`, the `μ.trim hm`-almost-everywhere
 class of the Markov kernels `η` from `(Ω, m)` to `Ω` with `(μ.trim hm) ⊗ₘ η = μ.map (ω ↦ (ω, ω))`.
-When `μ.trim hm` is s-finite, for every such kernel and every integrable function `f`,
-`fun ω => ∫ y, f y ∂(η ω)` is a conditional expectation of `f` given `m`. When the joint law below
+For an integrable function `f`, every family of integrals of `f` against `η ω` defined almost
+everywhere for the trim is a conditional expectation of `f` given `m`. When the joint law below
 has a unique conditional kernel, two such kernels agree `μ.trim hm`-almost everywhere, and every
 Markov kernel that agrees with one of them `μ.trim hm`-almost everywhere is another, so the kernel
 associated with the conditional expectation is their class, not a chosen kernel.
@@ -46,9 +46,10 @@ The standard Borel space assumption on `Ω` allows us to do so.
   if and only if `(μ.trim hm) ⊗ₘ η = μ.map (fun ω ↦ (ω, ω))`.
 * `mem_condExpKernel_iff`: if `μ.trim hm` is σ-finite, a kernel `η` for which `(μ.trim hm) ⊗ₘ η`
   exists represents `condExpKernel μ hm` if and only if `(μ.trim hm) ⊗ₘ η = μ.map (fun ω ↦ (ω, ω))`.
-* `isCondExp_integral_condExpKernel`: if `μ.trim hm` is s-finite, then for every s-finite
-  representative `η` of `condExpKernel μ hm` and every integrable `f`, `fun ω => ∫ y, f y ∂(η ω)` is
-  a conditional expectation of `f` given `m`.
+* `isCondExp_integral_condExpKernel` identifies the conditional expectation from the
+  fiber integrals of any representative. The family exists for complete targets by
+  `exists_isCondExp_integral_condExpKernel`. Conversely, a strongly measurable version gives the
+  fiber integrals almost everywhere by `IsCondExp.ae_hasBochnerIntegral_condExpKernel`.
 
 -/
 
@@ -142,8 +143,8 @@ that is, the `μ.trim hm`-almost-everywhere class of the Markov kernels `η` fro
 unique conditional kernel, for example when `Ω` is a standard Borel space and `μ.trim hm` is
 σ-finite (`ProbabilityTheory.hasUniqueCondKernel_condExpJointLaw`).
 
-When `μ.trim hm` is s-finite, for every s-finite representative `η` and every integrable `f`,
-`fun ω => ∫ y, f y ∂(η ω)` is a conditional expectation of `f` given `m`
+For each representative `η` and integrable `f`, a family `g` of integrals of `f` against `η ω`
+defined almost everywhere for the trim is a conditional expectation of `f` given `m`
 (`ProbabilityTheory.isCondExp_integral_condExpKernel`). The representatives are those of the
 conditional distribution of the identity given the identity, where the second identity is viewed as
 a map from `Ω` with the σ-algebra `mΩ` to `Ω` with the σ-algebra `m`
@@ -158,14 +159,6 @@ lemma exists_isMarkovKernel_mem_condExpKernel (μ : Measure Ω) (hm : m ≤ mΩ)
     ∃ η : @Kernel Ω Ω m mΩ, IsMarkovKernel η ∧ η ∈ condExpKernel μ hm :=
   let ⟨η, h₁, _, h₂⟩ := (condExpJointLaw μ hm).exists_isMarkovKernel_mem_condKernel
   ⟨η, h₁, (Kernel.AEClass.mem_copy _).2 h₂⟩
-
-/-- The law of the identity from `(Ω, mΩ)` to `(Ω, m)` is the trim of `μ`, so it is s-finite when
-the trim is. -/
-private lemma sFinite_map_id {hm : m ≤ mΩ} [SFinite (μ.trim hm)] :
-    SFinite (@Measure.map Ω Ω mΩ m id μ
-      (@Measurable.aemeasurable Ω Ω mΩ m id μ (measurable_id'' hm))) := by
-  rw [← trim_eq_map hm]
-  infer_instance
 
 variable {hm : m ≤ mΩ} [(condExpJointLaw μ hm).HasUniqueCondKernel] {η : @Kernel Ω Ω m mΩ}
 
@@ -262,17 +255,28 @@ lemma aestronglyMeasurable_trim_condExpKernel (hη : η ∈ condExpKernel μ hm)
   rw [condExpKernel_comp_trim hη]
   exact hf.ae_eq_mk
 
+/-- A family of kernel integrals defined almost everywhere for the trimmed measure
+is measurable for the same measure. -/
+theorem aestronglyMeasurable_trim_integral_condExpKernel [NormedSpace ℝ F]
+    (hη : η ∈ condExpKernel μ hm) (hf : AEStronglyMeasurable f μ) {g : Ω → F}
+    (hg : ∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x)) :
+    AEStronglyMeasurable[m] g (μ.trim hm) := by
+  have h : AEStronglyMeasurable f (η ∘ₘ μ.trim hm) := by rwa [condExpKernel_comp_trim hη]
+  exact AEStronglyMeasurable.integral_kernel_comp
+    (κ := Kernel.const Unit (μ.trim hm)) (η := η) (a := ()) h hg
+
 theorem aestronglyMeasurable_integral_condExpKernel [NormedSpace ℝ F]
-    (hη : η ∈ condExpKernel μ hm) (hf : AEStronglyMeasurable f μ) :
-    AEStronglyMeasurable[m] (fun ω => ∫ y, f y ∂η ω) μ :=
-  ⟨fun ω ↦ ∫ y, hf.mk f y ∂η ω, hf.stronglyMeasurable_mk.integral_kernel,
-    ae_of_ae_trim hm ((aestronglyMeasurable_trim_condExpKernel hη hf).mono fun _ hω ↦
-      integral_congr_ae hω)⟩
+    (hη : η ∈ condExpKernel μ hm) (hf : AEStronglyMeasurable f μ) {g : Ω → F}
+    (hg : ∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x)) :
+    AEStronglyMeasurable[m] g μ := by
+  obtain ⟨u, hu, he⟩ := aestronglyMeasurable_trim_integral_condExpKernel hη hf hg
+  exact ⟨u, hu, ae_eq_of_ae_eq_trim he⟩
 
 theorem _root_.MeasureTheory.AEStronglyMeasurable.integral_condExpKernel [NormedSpace ℝ F]
-    (hη : η ∈ condExpKernel μ hm) (hf : AEStronglyMeasurable f μ) :
-    AEStronglyMeasurable (fun ω => ∫ y, f y ∂η ω) μ :=
-  (aestronglyMeasurable_integral_condExpKernel hη hf).mono hm
+    (hη : η ∈ condExpKernel μ hm) (hf : AEStronglyMeasurable f μ) {g : Ω → F}
+    (hg : ∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x)) :
+    AEStronglyMeasurable g μ :=
+  (aestronglyMeasurable_integral_condExpKernel hη hf hg).mono hm
 
 end Measurability
 
@@ -287,21 +291,24 @@ theorem _root_.MeasureTheory.Integrable.condExpKernel_ae (hη : η ∈ condExpKe
   exact ae_of_ae_trim hm (Measure.ae_integrable_of_integrable_comp h)
 
 theorem _root_.MeasureTheory.Integrable.integral_norm_condExpKernel (hη : η ∈ condExpKernel μ hm)
-    (hf_int : Integrable f μ) :
-    Integrable (fun ω => ∫ y, ‖f y‖ ∂η ω) μ := by
+    (hf : Integrable f μ) {g : Ω → ℝ}
+    (hg : ∀ᵐ x ∂μ.trim hm, HasBochnerIntegral (fun y ↦ ‖f y‖) (g x) (η x)) :
+    Integrable g μ := by
   have h : Integrable f (η ∘ₘ μ.trim hm) := by rwa [condExpKernel_comp_trim hη]
-  exact integrable_of_integrable_trim hm (Measure.integrable_integral_norm_of_integrable_comp h)
+  exact integrable_of_integrable_trim hm (Measure.integrable_integral_norm_of_integrable_comp h hg)
 
 theorem _root_.MeasureTheory.Integrable.integral_condExpKernel [NormedSpace ℝ F]
-    (hη : η ∈ condExpKernel μ hm) (hf_int : Integrable f μ) :
-    Integrable (fun ω => ∫ y, f y ∂η ω) μ :=
-  (hf_int.integral_norm_condExpKernel hη).mono (hf_int.1.integral_condExpKernel hη)
-    (ae_of_all _ fun _ ↦ (norm_integral_le_integral_norm _).trans (Real.le_norm_self _))
+    (hη : η ∈ condExpKernel μ hm) (hf : Integrable f μ) {g : Ω → F}
+    (hg : ∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x)) :
+    Integrable g μ := by
+  have h : Integrable f (η ∘ₘ μ.trim hm) := by rwa [condExpKernel_comp_trim hη]
+  exact integrable_of_integrable_trim hm (Measure.integrable_section_of_comp h hg)
 
 theorem _root_.MeasureTheory.Integrable.norm_integral_condExpKernel [NormedSpace ℝ F]
-    (hη : η ∈ condExpKernel μ hm) (hf_int : Integrable f μ) :
-    Integrable (fun ω => ‖∫ y, f y ∂η ω‖) μ :=
-  (hf_int.integral_condExpKernel hη).norm
+    (hη : η ∈ condExpKernel μ hm) (hf : Integrable f μ) {g : Ω → F}
+    (hg : ∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x)) :
+    Integrable (fun x ↦ ‖g x‖) μ :=
+  (hf.integral_condExpKernel hη hg).norm
 
 end Integrability
 
@@ -452,35 +459,76 @@ lemma condDistrib_apply_ae_eq_condExpKernel_map {β γ : Type*} {mβ : SigmaAlge
   rw [prob_compl_eq_one_sub hs, preimage_compl, prob_compl_eq_one_sub (hX hs)] at h'
   exact (ENNReal.monus_le_monus_iff_left prob_le_one ENNReal.one_ne_top).1 h'
 
-/-- If `μ.trim hm` is s-finite, then for every s-finite representative `η` of `condExpKernel μ hm`
-and every integrable `f`, `fun ω => ∫ y, f y ∂(η ω)` is a conditional expectation of `f` given
-`m`. -/
-theorem isCondExp_integral_condExpKernel [NormedAddCommGroup F] {f : Ω → F}
-    [NormedSpace ℝ F] [CompleteSpace F] [SFinite (μ.trim hm)] [IsSFiniteKernel η]
-    (hη : η ∈ condExpKernel μ hm) (hf_int : Integrable f μ) :
-    IsCondExp m μ f fun ω => ∫ y, f y ∂η ω := by
-  have := sFinite_map_id (μ := μ) (hm := hm)
-  have := hasUniqueCondKernel_map_id_id (μ := μ) (hm := hm)
-  have hX : @Measurable Ω Ω mΩ m id := measurable_id'' hm
-  have h := isCondExp_integral_condDistrib_id hX hf_int
-    (mem_condExpKernel_iff_mem_condDistrib.1 hη)
-  simpa only [SigmaAlgebra.comap_id, id_eq] using! h
+/-- A conditional kernel disintegrates every restriction to a conditioning event. -/
+lemma condExpKernel_comp_trim_restrict (hη : η ∈ condExpKernel μ hm)
+    {s : Set Ω} (hs : s ∈ m) :
+    η ∘ₘ (μ.trim hm).restrict s = μ.restrict s := by
+  have := hasCompProd_trim_of_mem_condExpKernel hη
+  ext t ht
+  rw [Measure.bind_apply ht η.aemeasurable, ← Measure.compProd_apply_prod hs ht,
+    compProd_trim_condExpKernel hη, condExpJointLaw_apply_prod hs ht,
+    Measure.restrict_apply ht, Set.inter_comm]
 
-/-- If `μ.trim hm` is s-finite, an `m`-strongly measurable conditional expectation `g` of an
-integrable `f` given `m` is `μ.trim hm`-almost everywhere equal to the integral `∫ y, f y ∂(η ω)`
-for every s-finite representative `η` of `condExpKernel μ hm`. -/
-theorem _root_.MeasureTheory.IsCondExp.ae_eq_trim_integral_condExpKernel [NormedAddCommGroup F]
-    {f g : Ω → F} [NormedSpace ℝ F] [CompleteSpace F] [SFinite (μ.trim hm)] [IsSFiniteKernel η]
+/-- A family of kernel integrals specified almost everywhere for the trimmed measure
+is a version of the conditional expectation. -/
+theorem isCondExp_integral_condExpKernel [NormedAddCommGroup F] {f g : Ω → F}
+    [NormedSpace ℝ F] (hη : η ∈ condExpKernel μ hm) (hf : Integrable f μ)
+    (hg : ∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x)) :
+    IsCondExp m μ f g := by
+  have hgm := aestronglyMeasurable_trim_integral_condExpKernel hη hf.1 hg
+  have hgi := hf.integral_condExpKernel hη hg
+  refine ⟨aestronglyMeasurable_integral_condExpKernel hη hf.1 hg,
+    fun _ _ _ ↦ hgi.integrableOn, fun s hs _ ↦ ?_⟩
+  let j : F →L[ℝ] UniformSpace.Completion F := UniformSpace.Completion.toComplL
+  rw [L1.completedIntegral_apply, L1.completedIntegral_apply]
+  apply (j.integrable_comp hgi.restrict).hasBochnerIntegral.unique
+  apply (hasBochnerIntegral_trim_iff_of_aestronglyMeasurable hm ?_).mp
+  · rw [← restrict_trim hm μ hs]
+    have hj : Integrable (j ∘ f) (η ∘ₘ (μ.trim hm).restrict s) := by
+      rw [condExpKernel_comp_trim_restrict hη hs]
+      exact j.integrable_comp hf.restrict
+    apply (Measure.hasBochnerIntegral_comp_iff hj
+      (ae_restrict_of_ae (hg.mono fun _ hx ↦ hx.continuousLinearMap j))).mp
+    rw [condExpKernel_comp_trim_restrict hη hs]
+    exact (j.integrable_comp hf.restrict).hasBochnerIntegral
+  · rw [← restrict_trim hm μ hs]
+    exact j.continuous.comp_aestronglyMeasurable hgm.restrict
+
+/-- In a complete target, an integrable random variable has a conditional expectation
+given by the integrals of any conditional kernel. -/
+theorem exists_isCondExp_integral_condExpKernel [NormedAddCommGroup F] {f : Ω → F}
+    [NormedSpace ℝ F] [CompleteSpace F]
+    (hη : η ∈ condExpKernel μ hm) (hf : Integrable f μ) :
+    ∃ g : Ω → F, (∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x)) ∧ IsCondExp m μ f g := by
+  have h : Integrable f (η ∘ₘ μ.trim hm) := by rwa [condExpKernel_comp_trim hη]
+  choose! g hg using fun x (hx : Integrable f (η x)) ↦ hx.bochnerIntegralExists
+  have he := (Measure.ae_integrable_of_integrable_comp h).mono hg
+  exact ⟨g, he, isCondExp_integral_condExpKernel hη hf he⟩
+
+/-- A strongly measurable conditional expectation gives the fiber integrals almost everywhere
+for every representative of the conditioning kernel. The conclusion holds even in incomplete
+targets, by embedding the given version into the completion and using uniqueness there. -/
+theorem _root_.MeasureTheory.IsCondExp.ae_hasBochnerIntegral_condExpKernel [NormedAddCommGroup F]
+    {f g : Ω → F} [NormedSpace ℝ F]
     (hg : IsCondExp m μ f g)
-    (hgm : StronglyMeasurable[m] g) (hη : η ∈ condExpKernel μ hm) (hf_int : Integrable f μ) :
-    g =ᵐ[μ.trim hm] fun ω ↦ ∫ y, f y ∂η ω := by
-  have hf := hf_int.1
-  have h_int : Integrable (hf.mk f) μ := hf_int.congr hf.ae_eq_mk
-  have h_eq : g =ᵐ[μ.trim hm] fun ω ↦ ∫ y, hf.mk f y ∂η ω :=
-    hgm.ae_eq_trim_of_stronglyMeasurable hm hf.stronglyMeasurable_mk.integral_kernel
-      ((hg.congr_left hf.ae_eq_mk).ae_eq hm h_int (isCondExp_integral_condExpKernel hη h_int))
-  filter_upwards [h_eq, aestronglyMeasurable_trim_condExpKernel hη hf] with ω h h'
-  rw [h, integral_congr_ae h']
+    (hgm : StronglyMeasurable[m] g) (hη : η ∈ condExpKernel μ hm) (hf : Integrable f μ) :
+    ∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x) := by
+  let j : F →L[ℝ] UniformSpace.Completion F := UniformSpace.Completion.toComplL
+  obtain ⟨u, hu, hce⟩ := exists_isCondExp_integral_condExpKernel hη (j.integrable_comp hf)
+  have hum := aestronglyMeasurable_trim_integral_condExpKernel hη
+    (j.integrable_comp hf).aestronglyMeasurable hu
+  have he : j ∘ g =ᵐ[μ.trim hm] u := by
+    refine EventuallyEq.trans ?_ hum.ae_eq_mk.symm
+    apply (j.continuous.comp_stronglyMeasurable hgm).ae_eq_trim_of_stronglyMeasurable hm
+      hum.stronglyMeasurable_mk
+    exact ((hg.comp_continuousLinearMap hf j).ae_eq hm (j.integrable_comp hf) hce).trans
+      (ae_eq_of_ae_eq_trim hum.ae_eq_mk)
+  have h : Integrable f (η ∘ₘ μ.trim hm) := by rwa [condExpKernel_comp_trim hη]
+  filter_upwards [Measure.ae_integrable_of_integrable_comp h, he, hu] with x hx he' hu'
+  rw [← he'] at hu'
+  refine ⟨hx, ?_⟩
+  rw [L1.completedIntegral_apply]
+  exact (j.integrable_comp hx).hasBochnerIntegral.unique hu'
 
 section Cond
 
@@ -497,28 +545,30 @@ measure `μ[|s]`. -/
 lemma _root_.MeasureTheory.IsCondExp.ae_eq_integral_cond_of_generateFrom_singleton
     (hs : MeasurableSet s) (hμs : μ s ≠ 0) {f g : Ω → F} (hf : Integrable f μ)
     (hg : IsCondExp (generateFrom {s}) μ f g) :
-    g =ᵐ[μ.restrict s] fun _ ↦ ∫ x, f x ∂μ[|s] := by
+    g =ᵐ[μ.restrict s] fun _ ↦ integral μ[|s] f
+      (hf.restrict.bochnerIntegralExists.smul_measure (ENNReal.inv_ne_top.mpr hμs)) := by
   have hm := generateFrom_singleton_le hs
   have hu : IsUnit (μ s).toReal := (ENNReal.toReal_ne_zero.2 ⟨hμs, measure_ne_top _ _⟩).isUnit
-  have hc : IsCondExp (generateFrom {s}) (μ.restrict s) f fun _ ↦ ∫ x, f x ∂μ[|s] := by
-    refine ⟨aestronglyMeasurable_const, fun t _ _ ↦ ?_, fun t ht _ ↦ ?_⟩
-    · rw [integrableOn_const_iff]
-      exact Or.inr <| measure_lt_top (μ.restrict s) t
+  have hi : BochnerIntegralExists f μ[|s] :=
+    hf.restrict.bochnerIntegralExists.smul_measure (ENNReal.inv_ne_top.mpr hμs)
+  let w := integral μ[|s] f hi
+  have hw : HasBochnerIntegral (fun _ ↦ w)
+      (integral (μ.restrict s) f hf.restrict.bochnerIntegralExists) (μ.restrict s) := by
+    have he : μ.real s • w = integral (μ.restrict s) f hf.restrict.bochnerIntegralExists := by
+      unfold w cond
+      rw [integral_smul_measure f _ (ENNReal.inv_ne_top.mpr hμs)
+          hf.restrict.bochnerIntegralExists,
+        ENNReal.toReal_inv (μ s) (ha := hu), measureReal_def, smul_inv_smul₀]
+    rw [← he]
+    exact hasBochnerIntegral_const_restrict w (measure_ne_top μ s)
+  have hc : IsCondExp (generateFrom {s}) (μ.restrict s) f fun _ ↦ w := by
+    refine ⟨aestronglyMeasurable_const, fun _ _ _ ↦ integrableOn_const, fun t ht _ ↦ ?_⟩
     apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
-    obtain (h | h | h | h) := mem_generateFrom_singleton_iff.1 ht
-    · simp [h]
-    · simp only [h, cond, integral_smul_measure, ENNReal.toReal_inv (μ s) (ha := hu),
-        integral_const, MeasurableSet.univ, measureReal_restrict_apply, univ_inter,
-        measureReal_restrict_apply_self, ← measureReal_def]
-      rw [smul_inv_smul₀, Measure.restrict_restrict hs, inter_self]
-    · simp only [h, integral_const, MeasurableSet.univ, measureReal_restrict_apply, univ_inter,
-        measureReal_restrict_apply hs.compl, compl_inter_self, measureReal_empty, zero_smul,
-        ((Measure.restrict_apply_eq_zero hs.compl).2 <| compl_inter_self s ▸ measure_empty),
-        setIntegral_measure_zero]
-    · simp only [h, Measure.restrict_univ, cond, integral_smul_measure,
-        ENNReal.toReal_inv (μ s) (ha := hu), ← measureReal_def, integral_const, MeasurableSet.univ,
-        measureReal_restrict_apply, univ_inter]
-      rw [smul_inv_smul₀]
+    obtain (rfl | rfl | rfl | rfl) := mem_generateFrom_singleton_iff.1 ht
+    · simp
+    · simpa only [Measure.restrict_restrict hs, Set.inter_self] using hw.integral_eq
+    · simp [Measure.restrict_restrict hs.compl]
+    · simpa only [Measure.restrict_univ] using hw.integral_eq
   exact (hg.restrict hm (SigmaAlgebra.mem_generateFrom rfl)).ae_eq hm hf.restrict hc
 
 /-- On a measurable set `s` of positive measure, a conditional probability of a measurable set `t`
@@ -530,7 +580,8 @@ lemma _root_.MeasureTheory.IsCondExp.ae_eq_cond_of_generateFrom_singleton (hs : 
     g =ᵐ[μ.restrict s] fun _ ↦ μ[|s].real t := by
   have h := hg.ae_eq_integral_cond_of_generateFrom_singleton hs hμs
     ((integrable_const 1).indicator ht)
-  rwa [← Pi.one_def, integral_indicator_one ht] at h
+  have h₁ := (hasBochnerIntegral_one_restrict (measure_ne_top μ[|s] t)).indicator ht
+  rwa [h₁.integral_eq] at h
 
 /-- A kernel measurable for the σ-algebra generated by `s` takes the same value at two points that
 `s` does not separate (`ProbabilityTheory.Kernel.apply_congr_of_indistinguishable`). -/

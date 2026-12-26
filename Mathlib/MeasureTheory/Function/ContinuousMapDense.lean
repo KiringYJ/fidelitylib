@@ -190,9 +190,13 @@ continuous functions when `0 < p < ∞`, version in terms of `∫`. -/
 theorem MemLp.exists_hasCompactSupport_integral_rpow_sub_le
     [R1Space α] [WeaklyLocallyCompactSpace α] [μ.Regular]
     {p : ℝ} (hp : 0 < p) {f : α → E} (hf : MemLp f (ENNReal.ofReal p) μ) {ε : ℝ} (hε : 0 < ε) :
-    ∃ g : α → E,
-      HasCompactSupport g ∧
-        (∫ x, ‖f x - g x‖ ^ p ∂μ) ≤ ε ∧ Continuous g ∧ MemLp g (ENNReal.ofReal p) μ := by
+    ∃ g : α → E, HasCompactSupport g ∧ Continuous g ∧
+      ∃ hg : MemLp g (ENNReal.ofReal p) μ,
+        integral μ (fun x ↦ ‖f x - g x‖ ^ p) (by
+          have h := (hf.sub hg).integrable_norm_rpow (ENNReal.ofReal_ne_zero_iff.mpr hp)
+            ENNReal.ofReal_ne_top
+          rw [ENNReal.toReal_ofReal hp.le] at h
+          exact h.bochnerIntegralExists) ≤ ε := by
   have I : 0 < ε ^ (1 / p) := Real.rpow_pos_of_pos hε _
   have A : ENNReal.ofReal (ε ^ (1 / p)) ≠ 0 := by
     simp only [Ne, ENNReal.ofReal_eq_zero, not_le, I]
@@ -202,11 +206,14 @@ theorem MemLp.exists_hasCompactSupport_integral_rpow_sub_le
   rcases hf.exists_hasCompactSupport_eLpNorm_sub_le ENNReal.coe_ne_top A with
     ⟨g, g_support, hg, g_cont, g_mem⟩
   change eLpNorm _ (ENNReal.ofReal p) _ ≤ _ at hg
-  refine ⟨g, g_support, ?_, g_cont, g_mem⟩
+  refine ⟨g, g_support, g_cont, g_mem, ?_⟩
   rw [(hf.sub g_mem).eLpNorm_eq_integral_rpow_norm B ENNReal.coe_ne_top,
     ENNReal.ofReal_le_ofReal_iff I.le, ENNReal.toReal_inv (ha := hpUnit)] at hg
   simp only [ENNReal.toReal_ofReal hp.le, one_div₀] at hg
-  exact (Real.rpow_le_rpow_iff (by positivity) hε.le (inv_pos.2 hp)).mp hg
+  refine (Real.rpow_le_rpow_iff ?_ hε.le (inv_pos.2 hp)).mp hg
+  apply integral_nonneg
+  intro x
+  exact Real.rpow_nonneg (norm_nonneg _) _
 
 
 /-- In a locally compact space, any integrable function can be approximated by compactly supported
@@ -224,11 +231,14 @@ continuous functions, version in terms of `∫`. -/
 theorem Integrable.exists_hasCompactSupport_integral_sub_le
     [R1Space α] [WeaklyLocallyCompactSpace α] [μ.Regular]
     {f : α → E} (hf : Integrable f μ) {ε : ℝ} (hε : 0 < ε) :
-    ∃ g : α → E, HasCompactSupport g ∧ (∫ x, ‖f x - g x‖ ∂μ) ≤ ε ∧
-      Continuous g ∧ Integrable g μ := by
-  simp only [← memLp_one_iff_integrable, ← ENNReal.ofReal_one]
-    at hf ⊢
-  simpa using hf.exists_hasCompactSupport_integral_rpow_sub_le zero_lt_one hε
+    ∃ g : α → E, HasCompactSupport g ∧ Continuous g ∧
+      ∃ hg : Integrable g μ,
+        integral μ (fun x ↦ ‖f x - g x‖) (hf.sub hg).norm.bochnerIntegralExists ≤ ε := by
+  obtain ⟨g, hs, hle, hc, hg⟩ :=
+    hf.exists_hasCompactSupport_lintegral_sub_le (ENNReal.ofReal_pos.mpr hε).ne'
+  refine ⟨g, hs, hc, hg, ?_⟩
+  refine (integral_norm_eq_lintegral_enorm (hf.sub hg)).trans_le ?_
+  exact (ENNReal.toReal_mono ENNReal.ofReal_ne_top hle).trans_eq (ENNReal.toReal_ofReal hε.le)
 
 /-- Any function in `ℒp` can be approximated by bounded continuous functions when `p < ∞`,
 version in terms of `eLpNorm`. -/
@@ -285,7 +295,12 @@ theorem MemLp.exists_boundedContinuous_eLpNorm_sub_le [μ.WeaklyRegular] (hp : p
 version in terms of `∫`. -/
 theorem MemLp.exists_boundedContinuous_integral_rpow_sub_le [μ.WeaklyRegular] {p : ℝ} (hp : 0 < p)
     {f : α → E} (hf : MemLp f (ENNReal.ofReal p) μ) {ε : ℝ} (hε : 0 < ε) :
-    ∃ g : α →ᵇ E, (∫ x, ‖f x - g x‖ ^ p ∂μ) ≤ ε ∧ MemLp g (ENNReal.ofReal p) μ := by
+    ∃ g : α →ᵇ E, ∃ hg : MemLp g (ENNReal.ofReal p) μ,
+        integral μ (fun x ↦ ‖f x - g x‖ ^ p) (by
+          have h := (hf.sub hg).integrable_norm_rpow (ENNReal.ofReal_ne_zero_iff.mpr hp)
+            ENNReal.ofReal_ne_top
+          rw [ENNReal.toReal_ofReal hp.le] at h
+          exact h.bochnerIntegralExists) ≤ ε := by
   have I : 0 < ε ^ (1 / p) := Real.rpow_pos_of_pos hε _
   have A : ENNReal.ofReal (ε ^ (1 / p)) ≠ 0 := by
     simp only [Ne, ENNReal.ofReal_eq_zero, not_le, I]
@@ -294,11 +309,14 @@ theorem MemLp.exists_boundedContinuous_integral_rpow_sub_le [μ.WeaklyRegular] {
     (ENNReal.toReal_pos B ENNReal.coe_ne_top).ne'.isUnit
   rcases hf.exists_boundedContinuous_eLpNorm_sub_le ENNReal.coe_ne_top A with ⟨g, hg, g_mem⟩
   change eLpNorm _ (ENNReal.ofReal p) _ ≤ _ at hg
-  refine ⟨g, ?_, g_mem⟩
+  refine ⟨g, g_mem, ?_⟩
   rw [(hf.sub g_mem).eLpNorm_eq_integral_rpow_norm B ENNReal.coe_ne_top,
     ENNReal.ofReal_le_ofReal_iff I.le, ENNReal.toReal_inv (ha := hpUnit)] at hg
   simp only [ENNReal.toReal_ofReal hp.le, one_div₀] at hg
-  exact (Real.rpow_le_rpow_iff (by positivity) hε.le (inv_pos.2 hp)).mp hg
+  refine (Real.rpow_le_rpow_iff ?_ hε.le (inv_pos.2 hp)).mp hg
+  apply integral_nonneg
+  intro x
+  exact Real.rpow_nonneg (norm_nonneg _) _
 
 /-- Any integrable function can be approximated by bounded continuous functions,
 version in terms of `∫⁻`. -/
@@ -312,10 +330,13 @@ theorem Integrable.exists_boundedContinuous_lintegral_sub_le [μ.WeaklyRegular] 
 version in terms of `∫`. -/
 theorem Integrable.exists_boundedContinuous_integral_sub_le [μ.WeaklyRegular] {f : α → E}
     (hf : Integrable f μ) {ε : ℝ} (hε : 0 < ε) :
-    ∃ g : α →ᵇ E, (∫ x, ‖f x - g x‖ ∂μ) ≤ ε ∧ Integrable g μ := by
-  simp only [← memLp_one_iff_integrable, ← ENNReal.ofReal_one]
-    at hf ⊢
-  simpa using hf.exists_boundedContinuous_integral_rpow_sub_le zero_lt_one hε
+    ∃ g : α →ᵇ E, ∃ hg : Integrable g μ,
+        integral μ (fun x ↦ ‖f x - g x‖) (hf.sub hg).norm.bochnerIntegralExists ≤ ε := by
+  obtain ⟨g, hle, hg⟩ :=
+    hf.exists_boundedContinuous_lintegral_sub_le (ENNReal.ofReal_pos.mpr hε).ne'
+  refine ⟨g, hg, ?_⟩
+  refine (integral_norm_eq_lintegral_enorm (hf.sub hg)).trans_le ?_
+  exact (ENNReal.toReal_mono ENNReal.ofReal_ne_top hle).trans_eq (ENNReal.toReal_ofReal hε.le)
 
 namespace Lp
 

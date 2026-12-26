@@ -166,15 +166,25 @@ theorem mul_pdf_integrable (hcs : IsCompact s) (huX : IsUniform X s P) :
       continuous_nnnorm).ne
     (ENNReal.inv_lt_top.2 (pos_iff_ne_zero.mpr huX.isConditionable.measure_ne_zero)).ne
 
-/-- A real uniform random variable `X` with support `s` has expectation
-`(λ s)⁻¹ * ∫ x in s, x ∂λ` where `λ` is the Lebesgue measure. -/
-theorem integral_eq (huX : IsUniform X s P) :
-    ∫ x, X x ∂P = (volume s)⁻¹.toReal * ∫ x in s, x := by
-  rw [← smul_eq_mul, ← integral_smul_measure]
-  have h := huX.hasLaw
-  dsimp only [ProbabilityTheory.cond] at h
-  rw [← h.map_eq]
-  exact (integral_map huX.aemeasurable aestronglyMeasurable_id).symm
+/-- Integrability under a real uniform law is equivalent to a finite first absolute moment
+over the support. Finiteness of the support's measure by itself is insufficient. -/
+theorem integrable_iff (huX : IsUniform X s P) :
+    Integrable X P ↔ IntegrableOn (id : ℝ → ℝ) s volume := by
+  change Integrable (id ∘ X) P ↔ _
+  rw [← integrable_map_measure huX.aemeasurable aestronglyMeasurable_id, huX.map_eq,
+    ProbabilityTheory.cond, integrable_smul_measure]
+  · rfl
+  · exact ENNReal.inv_ne_zero.mpr huX.isConditionable.measure_ne_top
+  · exact ENNReal.inv_ne_top.mpr huX.isConditionable.measure_ne_zero
+
+/-- The uniform mean is the first moment of the support divided by its mass. -/
+theorem integral_eq (huX : IsUniform X s P) (hi : IntegrableOn (id : ℝ → ℝ) s volume) :
+    integral P X ((huX.integrable_iff).mpr hi).bochnerIntegralExists =
+      (volume s)⁻¹.toReal * integral (volume.restrict s) id hi.bochnerIntegralExists := by
+  apply (integral_eq_iff_hasBochnerIntegral _).mpr
+  exact huX.hasLaw.hasBochnerIntegral_comp
+    ((hasBochnerIntegral_integral hi.bochnerIntegralExists).smul_measure
+      (ENNReal.inv_ne_top.mpr huX.isConditionable.measure_ne_zero))
 
 end IsUniform
 

@@ -445,11 +445,12 @@ theorem ae_differentiableAt {f : ℝ → ℝ} {a b : ℝ}
     ∀ᵐ (x : ℝ), x ∈ uIcc a b → DifferentiableAt ℝ f x :=
   hf.boundedVariationOn.ae_differentiableAt_of_mem_uIcc
 
-/-- If `f` is interval integrable on `a..b` and `c ∈ uIcc a b`, then `fun x ↦ ∫ v in c..x, f v` is
-absolutely continuous on `uIcc a b`. -/
+/-- If `P` represents the interval integral of `f` from `c` at every endpoint in
+`uIcc a b`, then `P` is absolutely continuous there. -/
 theorem _root_.IntervalIntegrable.absolutelyContinuousOnInterval_intervalIntegral {f : ℝ → ℝ}
-    {a b c : ℝ} (h : IntervalIntegrable f volume a b) (hc : c ∈ uIcc a b) :
-    AbsolutelyContinuousOnInterval (fun x ↦ ∫ v in c..x, f v) a b := by
+    {a b c : ℝ} (h : IntervalIntegrable f volume a b) {P : ℝ → ℝ}
+    (hP : ∀ x ∈ uIcc a b, HasIntervalIntegral f (P x) volume c x) :
+    AbsolutelyContinuousOnInterval P a b := by
   -- Step 1: Use `MeasureTheory.tendsto_setLIntegral_zero` to conclude that the function sending
   -- `E` to `∫⁻ (x : ℝ) in s E, ‖f x‖ₑ ∂volume.restrict (uIoc a b))` tends to `0` along
   -- `totalLengthFilter ⊓ 𝓟 (disjWithin a b)`.
@@ -473,22 +474,19 @@ theorem _root_.IntervalIntegrable.absolutelyContinuousOnInterval_intervalIntegra
   filter_upwards [this] with (n, I) hnI
   obtain ⟨hnI1, hnI2⟩ := mem_ofPred_eq ▸ hnI
   simp only
-  rw [← integral_norm_eq_lintegral_enorm (h.aestronglyMeasurable_restrict_uIoc.restrict),
-      integral_biUnion_finset _ (by simp +contextual [uIoc]) hnI2]
-  · refine Finset.sum_le_sum (fun i hi ↦ ?_)
-    rw [Real.dist_eq,
-        intervalIntegral.integral_interval_sub_left
-          (by apply IntervalIntegrable.mono_set' h; grind [uIoc, uIcc])
-          (by apply IntervalIntegrable.mono_set' h; grind [uIoc, uIcc]),
-        Measure.restrict_restrict_of_subset
-          (uIoc_subset_of_mem_disjWithin hnI (Finset.mem_range.mp hi)),
-        intervalIntegral.integral_symm, abs_neg,
-        intervalIntegral.abs_intervalIntegral_eq]
-    exact abs_integral_le_integral_abs
+  rw [lintegral_biUnion_finset hnI2 (fun _ _ ↦ measurableSet_uIoc), ENNReal.toReal_sum]
+  · refine Finset.sum_le_sum fun i hi ↦ ?_
+    have he := (hP _ (hnI1 i hi).2).right_of_trans (hP _ (hnI1 i hi).1)
+    unfold HasIntervalIntegral at he
+    have hle := he.norm_le
+    rw [Integrable.norm_toL1_eq_lintegral_enorm] at hle
+    rw [Measure.restrict_restrict_of_subset
+      (uIoc_subset_of_mem_disjWithin hnI (Finset.mem_range.mp hi)),
+      dist_comm, dist_eq_norm]
+    split_ifs at hle <;> simpa only [norm_neg] using hle
   · intro i hi
-    unfold IntegrableOn
-    have h_subset := uIoc_subset_of_mem_disjWithin hnI (Finset.mem_range.mp hi)
-    rw [Measure.restrict_restrict_of_subset h_subset]
-    exact IntegrableOn.mono_set h.def'.norm h_subset |>.integrable
+    have hs := uIoc_subset_of_mem_disjWithin hnI (Finset.mem_range.mp hi)
+    rw [Measure.restrict_restrict_of_subset hs]
+    exact (h.def'.mono_set hs).hasFiniteIntegral.ne
 
 end AbsolutelyContinuousOnInterval

@@ -61,16 +61,32 @@ lemma IsMGFOnInterior.eventuallyEq (hM : IsMGFOnInterior X μ M) (hN : IsMGFOnIn
     (ht : t ∈ interior (integrableExpSet X μ)) : M =ᶠ[𝓝 t] N := by
   filter_upwards [isOpen_interior.eventually_mem ht] with u hu using (hM u hu).trans (hN u hu).symm
 
+lemma integrable_mul_exp_of_mem_interior_integrableExpSet
+    (h : t ∈ interior (integrableExpSet X μ)) :
+    Integrable (fun ω ↦ X ω * exp (t * X ω)) μ := by
+  simpa using integrable_pow_mul_exp_of_mem_interior_integrableExpSet h 1
+
 /-- Differentiation of the exponentially weighted real moments on the interior. -/
 lemma hasDerivAt_integral_pow_mul_exp_real (ht : t ∈ interior (integrableExpSet X μ)) (n : ℕ)
-    (hM : ∀ u ∈ interior (integrableExpSet X μ), M u = ∫ ω, X ω ^ n * exp (u * X ω) ∂μ) :
-    HasDerivAt M (∫ ω, X ω ^ (n + 1) * exp (t * X ω) ∂μ) t := by
+    (hM : ∀ u, ∀ hu : u ∈ interior (integrableExpSet X μ),
+      M u = integral μ (fun ω ↦ X ω ^ n * exp (u * X ω))
+        (integrable_pow_mul_exp_of_mem_interior_integrableExpSet hu n).bochnerIntegralExists) :
+    HasDerivAt M (integral μ (fun ω ↦ X ω ^ (n + 1) * exp (t * X ω))
+      (integrable_pow_mul_exp_of_mem_interior_integrableExpSet ht (n + 1)).bochnerIntegralExists)
+      t := by
   have h_re_of_mem n t (ht' : t ∈ interior (integrableExpSet X μ)) :
-      (∫ ω, X ω ^ n * Complex.exp (t * X ω) ∂μ).re = ∫ ω, X ω ^ n * exp (t * X ω) ∂μ := by
-    rw [← RCLike.re_eq_complex_re, ← integral_re]
-    · norm_cast
-    · refine integrable_pow_mul_cexp_of_re_mem_interior_integrableExpSet ?_ n
-      simpa using ht'
+      (integral μ (fun ω ↦ X ω ^ n * Complex.exp (t * X ω))
+        (integrable_pow_mul_cexp_of_re_mem_interior_integrableExpSet (z := t)
+          (by simpa using ht') n).bochnerIntegralExists).re =
+        integral μ (fun ω ↦ X ω ^ n * exp (t * X ω))
+          (integrable_pow_mul_exp_of_mem_interior_integrableExpSet
+            ht' n).bochnerIntegralExists := by
+    have hi := integrable_pow_mul_cexp_of_re_mem_interior_integrableExpSet (z := t)
+      (X := X) (μ := μ) (by simpa using ht') n
+    refine (integral_re hi).symm.trans ?_
+    refine integral_congr_ae (.of_forall fun ω ↦ ?_) hi.re.bochnerIntegralExists
+    simp only [RCLike.re_eq_complex_re, ← Complex.ofReal_pow, ← Complex.ofReal_mul,
+      ← Complex.ofReal_exp, Complex.ofReal_re]
   obtain ⟨F, hF⟩ := exists_isComplexMGFOnStrip X μ
   have he : (fun u : ℝ ↦ (iteratedDeriv n F u).re) =ᶠ[𝓝 t] M := by
     filter_upwards [isOpen_interior.eventually_mem ht] with u hu
@@ -81,13 +97,16 @@ lemma hasDerivAt_integral_pow_mul_exp_real (ht : t ∈ interior (integrableExpSe
 section DerivMGF
 
 lemma hasDerivAt_mgf (hM : IsMGFOnInterior X μ M) (h : t ∈ interior (integrableExpSet X μ)) :
-    HasDerivAt M (∫ ω, X ω * exp (t * X ω) ∂μ) t := by
+    HasDerivAt M (integral μ (fun ω ↦ X ω * exp (t * X ω))
+      (integrable_mul_exp_of_mem_interior_integrableExpSet h).bochnerIntegralExists) t := by
   simpa using hasDerivAt_integral_pow_mul_exp_real (M := M) h 0
     (fun u hu ↦ by simp [hM u hu, mgf_eq_integral])
 
 lemma hasDerivAt_iteratedDeriv_mgf (hM : IsMGFOnInterior X μ M)
     (ht : t ∈ interior (integrableExpSet X μ)) (n : ℕ) :
-    HasDerivAt (iteratedDeriv n M) (∫ ω, X ω ^ (n + 1) * exp (t * X ω) ∂μ) t := by
+    HasDerivAt (iteratedDeriv n M) (integral μ (fun ω ↦ X ω ^ (n + 1) * exp (t * X ω))
+      (integrable_pow_mul_exp_of_mem_interior_integrableExpSet ht (n + 1)).bochnerIntegralExists)
+      t := by
   induction n generalizing t with
   | zero => simp [hasDerivAt_mgf hM ht]
   | succ n hn =>
@@ -96,7 +115,8 @@ lemma hasDerivAt_iteratedDeriv_mgf (hM : IsMGFOnInterior X μ M)
 
 lemma iteratedDeriv_mgf (hM : IsMGFOnInterior X μ M)
     (ht : t ∈ interior (integrableExpSet X μ)) (n : ℕ) :
-    iteratedDeriv n M t = ∫ ω, X ω ^ n * exp (t * X ω) ∂μ := by
+    iteratedDeriv n M t = integral μ (fun ω ↦ X ω ^ n * exp (t * X ω))
+      (integrable_pow_mul_exp_of_mem_interior_integrableExpSet ht n).bochnerIntegralExists := by
   cases n with
   | zero => simp [hM t ht, mgf_eq_integral]
   | succ n =>
@@ -106,15 +126,18 @@ lemma iteratedDeriv_mgf (hM : IsMGFOnInterior X μ M)
 /-- The derivatives at zero give the moments. -/
 lemma iteratedDeriv_mgf_zero (hM : IsMGFOnInterior X μ M)
     (h : 0 ∈ interior (integrableExpSet X μ)) (n : ℕ) :
-    iteratedDeriv n M 0 = ∫ ω, (X ^ n) ω ∂μ := by
+    iteratedDeriv n M 0 = integral μ (fun ω ↦ X ω ^ n)
+      (integrable_pow_of_mem_interior_integrableExpSet h n).bochnerIntegralExists := by
   simp [iteratedDeriv_mgf hM h n]
 
 lemma deriv_mgf (hM : IsMGFOnInterior X μ M) (h : t ∈ interior (integrableExpSet X μ)) :
-    deriv M t = ∫ ω, X ω * exp (t * X ω) ∂μ :=
+    deriv M t = integral μ (fun ω ↦ X ω * exp (t * X ω))
+      (integrable_mul_exp_of_mem_interior_integrableExpSet h).bochnerIntegralExists :=
   (hasDerivAt_mgf hM h).deriv
 
 lemma deriv_mgf_zero (hM : IsMGFOnInterior X μ M) (h : 0 ∈ interior (integrableExpSet X μ)) :
-    deriv M 0 = ∫ ω, X ω ∂μ := by
+    deriv M 0 =
+      integral μ X (integrable_of_mem_interior_integrableExpSet h).bochnerIntegralExists := by
   simp [deriv_mgf hM h]
 
 end DerivMGF
@@ -141,7 +164,9 @@ lemma hasFPowerSeriesAt_mgf (hM : IsMGFOnInterior X μ M)
     (hv : v ∈ interior (integrableExpSet X μ)) :
     HasFPowerSeriesAt M
       (FormalMultilinearSeries.ofScalars ℝ
-        (fun n ↦ (∫ ω, X ω ^ n * exp (v * X ω) ∂μ : ℝ) / (n ! : ℝ))) v := by
+        (fun n ↦ integral μ (fun ω ↦ X ω ^ n * exp (v * X ω))
+          (integrable_pow_mul_exp_of_mem_interior_integrableExpSet hv n).bochnerIntegralExists /
+            (n ! : ℝ))) v := by
   convert! (analyticAt_mgf hM hv).hasFPowerSeriesAt
   rw [iteratedDeriv_mgf hM hv]
 
@@ -242,7 +267,8 @@ private lemma deriv_cgf_eq (hK : IsCGFOnInterior X μ K) (hM : IsMGFOnInterior X
   exact deriv.log (differentiableAt_mgf hM h) (hx := (hM.isUnit h).ne_zero)
 
 lemma deriv_cgf (hK : IsCGFOnInterior X μ K) (h : v ∈ interior (integrableExpSet X μ)) :
-    deriv K v = Checked.div (∫ ω, X ω * exp (v * X ω) ∂μ)
+    deriv K v = Checked.div (integral μ (fun ω ↦ X ω * exp (v * X ω))
+      (integrable_mul_exp_of_mem_interior_integrableExpSet h).bochnerIntegralExists)
       (mgf X μ v (integrable_exp_mul_of_mem_interior_integrableExpSet h))
       (isUnit_mgf_of_mem_interior h) := by
   obtain ⟨M, hM⟩ := exists_isMGFOnInterior X μ
@@ -252,20 +278,27 @@ lemma deriv_cgf (hK : IsCGFOnInterior X μ K) (h : v ∈ interior (integrableExp
 
 lemma isUnit_measureReal_univ_of_zero_mem_interior
     (h : 0 ∈ interior (integrableExpSet X μ)) : IsUnit (μ.real Set.univ) := by
+  have : IsFiniteMeasure μ := by
+    simpa [integrable_const_iff] using integrable_exp_mul_of_mem_interior_integrableExpSet h
   simpa [mgf_eq_integral] using isUnit_mgf_of_mem_interior h
 
 lemma deriv_cgf_zero (hK : IsCGFOnInterior X μ K) (h : 0 ∈ interior (integrableExpSet X μ)) :
-    deriv K 0 = Checked.div (∫ ω, X ω ∂μ) (μ.real Set.univ)
+    deriv K 0 = Checked.div (integral μ X
+      (integrable_of_mem_interior_integrableExpSet h).bochnerIntegralExists) (μ.real Set.univ)
       (isUnit_measureReal_univ_of_zero_mem_interior h) := by
   apply eq_div_iff.2
+  have : IsFiniteMeasure μ := by
+    simpa [integrable_const_iff] using integrable_exp_mul_of_mem_interior_integrableExpSet h
   simpa [mgf_eq_integral] using eq_div_iff.1 (deriv_cgf hK h)
 
 private lemma iteratedDeriv_two_cgf_eq (hK : IsCGFOnInterior X μ K) (hM : IsMGFOnInterior X μ M)
     (h : v ∈ interior (integrableExpSet X μ)) :
-    iteratedDeriv 2 K v = Checked.div (∫ ω, (X ω) ^ 2 * exp (v * X ω) ∂μ) (M v)
+    iteratedDeriv 2 K v = Checked.div (integral μ (fun ω ↦ X ω ^ 2 * exp (v * X ω))
+      (integrable_pow_mul_exp_of_mem_interior_integrableExpSet h 2).bochnerIntegralExists) (M v)
       (hM.isUnit h) - deriv K v ^ 2 := by
   let A := deriv M
-  let B := ∫ ω, (X ω) ^ 2 * exp (v * X ω) ∂μ
+  let B := integral μ (fun ω ↦ X ω ^ 2 * exp (v * X ω))
+    (integrable_pow_mul_exp_of_mem_interior_integrableExpSet h 2).bochnerIntegralExists
   let D := {u : ℝ | IsUnit (M u)}
   have hA : HasDerivAt A B v := by
     simpa only [A, B, iteratedDeriv_one] using hasDerivAt_iteratedDeriv_mgf hM h 1
@@ -295,7 +328,8 @@ private lemma iteratedDeriv_two_cgf_eq (hK : IsCGFOnInterior X μ K) (hM : IsMGF
 
 lemma iteratedDeriv_two_cgf (hK : IsCGFOnInterior X μ K)
     (h : v ∈ interior (integrableExpSet X μ)) :
-    iteratedDeriv 2 K v = Checked.div (∫ ω, (X ω) ^ 2 * exp (v * X ω) ∂μ)
+    iteratedDeriv 2 K v = Checked.div (integral μ (fun ω ↦ X ω ^ 2 * exp (v * X ω))
+      (integrable_pow_mul_exp_of_mem_interior_integrableExpSet h 2).bochnerIntegralExists)
       (mgf X μ v (integrable_exp_mul_of_mem_interior_integrableExpSet h))
       (isUnit_mgf_of_mem_interior h) - deriv K v ^ 2 := by
   obtain ⟨M, hM⟩ := exists_isMGFOnInterior X μ
@@ -303,53 +337,65 @@ lemma iteratedDeriv_two_cgf (hK : IsCGFOnInterior X μ K)
   rw [← hM v h]
   exact eq_div_iff.mp (eq_sub_iff_add_eq.mp (iteratedDeriv_two_cgf_eq hK hM h))
 
+omit [NeZero μ] in
+lemma hasBochnerIntegral_centered_sq_mul_exp (h : v ∈ interior (integrableExpSet X μ)) (a : ℝ) :
+    HasBochnerIntegral (fun ω ↦ (X ω - a) ^ 2 * exp (v * X ω))
+      (integral μ (fun ω ↦ X ω ^ 2 * exp (v * X ω))
+        (integrable_pow_mul_exp_of_mem_interior_integrableExpSet h 2).bochnerIntegralExists -
+        2 * integral μ (fun ω ↦ X ω * exp (v * X ω))
+          (integrable_mul_exp_of_mem_interior_integrableExpSet h).bochnerIntegralExists * a +
+        a ^ 2 * mgf X μ v (integrable_exp_mul_of_mem_interior_integrableExpSet h)) μ := by
+  have h₂ := hasBochnerIntegral_integral
+    (integrable_pow_mul_exp_of_mem_interior_integrableExpSet h 2).bochnerIntegralExists
+  have h₁ := hasBochnerIntegral_integral
+    (integrable_mul_exp_of_mem_interior_integrableExpSet h).bochnerIntegralExists
+  have h₀ := hasBochnerIntegral_integral
+    (integrable_exp_mul_of_mem_interior_integrableExpSet h).bochnerIntegralExists
+  rw [mul_right_comm (2 : ℝ)]
+  refine ((h₂.sub (h₁.smul (2 * a))).add (h₀.smul (a ^ 2))).congr (.of_forall fun ω ↦ ?_)
+  simp only [Pi.add_apply, Pi.sub_apply, Pi.smul_apply, smul_eq_mul]
+  ring
+
+private lemma second_deriv_cgf_algebra (A B d m y : ℝ) (hd : IsUnit d)
+    (hm : m * d = A) (hy : (y + m ^ 2) * d = B) :
+    y = Checked.div (B - 2 * A * m + m ^ 2 * d) d hd := by
+  rw [eq_div_iff, ← hm, ← hy]
+  ring
+
+lemma hasBochnerIntegral_centered_sq_deriv_mul_exp (hK : IsCGFOnInterior X μ K)
+    (h : v ∈ interior (integrableExpSet X μ)) :
+    HasBochnerIntegral (fun ω ↦ (X ω - deriv K v) ^ 2 * exp (v * X ω))
+      (iteratedDeriv 2 K v * mgf X μ v
+        (integrable_exp_mul_of_mem_interior_integrableExpSet h)) μ := by
+  let A := integral μ _
+    (integrable_mul_exp_of_mem_interior_integrableExpSet h).bochnerIntegralExists
+  let B := integral μ _
+    (integrable_pow_mul_exp_of_mem_interior_integrableExpSet h 2).bochnerIntegralExists
+  let d := mgf X μ v (integrable_exp_mul_of_mem_interior_integrableExpSet h)
+  have hm : deriv K v * d = A := eq_div_iff.mp (deriv_cgf hK h)
+  have hy : (iteratedDeriv 2 K v + deriv K v ^ 2) * d = B :=
+    eq_div_iff.mp (eq_sub_iff_add_eq.mp (iteratedDeriv_two_cgf hK h))
+  have he := eq_div_iff.mp (second_deriv_cgf_algebra A B d (deriv K v) (iteratedDeriv 2 K v)
+    (isUnit_mgf_of_mem_interior h) hm hy)
+  rw [he]
+  exact hasBochnerIntegral_centered_sq_mul_exp h (deriv K v)
+
 lemma iteratedDeriv_two_cgf_eq_integral (hK : IsCGFOnInterior X μ K)
     (h : v ∈ interior (integrableExpSet X μ)) :
     iteratedDeriv 2 K v =
-      Checked.div (∫ ω, (X ω - deriv K v) ^ 2 * exp (v * X ω) ∂μ)
+      Checked.div (integral μ _
+        (hasBochnerIntegral_centered_sq_deriv_mul_exp hK h).bochnerIntegralExists)
         (mgf X μ v (integrable_exp_mul_of_mem_interior_integrableExpSet h))
-        (isUnit_mgf_of_mem_interior h) := by
-  let d := mgf X μ v (integrable_exp_mul_of_mem_interior_integrableExpSet h)
-  have hv : IsUnit d := isUnit_mgf_of_mem_interior h
-  rw [iteratedDeriv_two_cgf hK h]
-  calc (∫ ω, (X ω) ^ 2 * exp (v * X ω) ∂μ) / d - deriv K v ^ 2
-  _ = (∫ ω, (X ω) ^ 2 * exp (v * X ω) ∂μ - 2 * (∫ ω, X ω * exp (v * X ω) ∂μ) * deriv K v
-      + deriv K v ^ 2 * d) / d := by
-    rw [add_div, sub_div, sub_add]
-    congr 1
-    rw [mul_div_cancel_right₀, deriv_cgf hK h]
-    ring
-  _ = (∫ ω, ((X ω) ^ 2 - 2 * X ω * deriv K v + deriv K v ^ 2) * exp (v * X ω) ∂μ)
-      / d := by
-    congr 1
-    simp_rw [add_mul, sub_mul]
-    have h_int : Integrable (fun ω ↦ 2 * X ω * deriv K v * exp (v * X ω)) μ := by
-      simp_rw [mul_assoc, mul_comm (deriv K v)]
-      refine Integrable.const_mul ?_ _
-      simp_rw [← mul_assoc]
-      refine Integrable.mul_const ?_ _
-      convert! integrable_pow_mul_exp_of_mem_interior_integrableExpSet h 1
-      simp
-    rw [integral_add]
-    rotate_left
-    · exact (integrable_pow_mul_exp_of_mem_interior_integrableExpSet h 2).sub h_int
-    · exact (integrable_exp_mul_of_mem_interior_integrableExpSet h).const_mul _
-    rw [integral_sub (integrable_pow_mul_exp_of_mem_interior_integrableExpSet h 2) h_int]
-    congr
-    · rw [← integral_const_mul, ← integral_mul_const]
-      congr with ω
-      ring
-    · rw [integral_const_mul]
-      rw [show d = ∫ ω, exp (v * X ω) ∂μ from mgf_eq_integral _]
-  _ = (∫ ω, (X ω - deriv K v) ^ 2 * exp (v * X ω) ∂μ) / d := by
-    congr with ω
-    ring
+        (isUnit_mgf_of_mem_interior h) :=
+  eq_div_iff.mpr (hasBochnerIntegral_centered_sq_deriv_mul_exp hK h).integral_eq.symm
 
 end CGF
 
 lemma exists_cgf_eq_iteratedDeriv_two_cgf_mul [IsProbabilityMeasure μ]
     (hK : IsCGFOnInterior X μ K) (ht : 0 < t)
-    (hc : ∫ ω, X ω ∂μ = 0) (hs : Set.Icc 0 t ⊆ interior (integrableExpSet X μ)) :
+    (hs : Set.Icc 0 t ⊆ interior (integrableExpSet X μ))
+    (hc : integral μ X (integrable_of_mem_interior_integrableExpSet
+      (hs ⟨le_rfl, ht.le⟩)).bochnerIntegralExists = 0) :
     ∃ u ∈ Set.Ioo 0 t, K t = (iteratedDeriv 2 K u) * t ^ 2 / 2 := by
   have hu : UniqueDiffOn ℝ (Set.Icc 0 t) := uniqueDiffOn_Icc ht
   have h0 := hs (show (0 : ℝ) ∈ Set.Icc 0 t from ⟨le_rfl, ht.le⟩)

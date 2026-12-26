@@ -201,12 +201,18 @@ theorem id_mem_condExpKernel_count :
 
 -- The measurability and integrability statements hold for every measure and representative.
 example {f : ℝ → ℝ} (hf : Integrable f (Measure.count : Measure ℝ)) :
-    Integrable (fun ω ↦ ∫ y, f y ∂(Kernel.id : Kernel ℝ ℝ) ω) Measure.count :=
-  hf.integral_condExpKernel id_mem_condExpKernel_count
+    Integrable (fun ω ↦ integral ((Kernel.id : Kernel ℝ ℝ) ω) f
+      (by rw [Kernel.id_apply]; exact (HasBochnerIntegral.dirac _ _).bochnerIntegralExists))
+      Measure.count := by
+  refine hf.integral_condExpKernel id_mem_condExpKernel_count (.of_forall fun x ↦ ?_)
+  exact hasBochnerIntegral_integral _
 
 example {f : ℝ → ℝ} (hf : AEStronglyMeasurable f (Measure.count : Measure ℝ)) :
-    AEStronglyMeasurable (fun ω ↦ ∫ y, f y ∂(Kernel.id : Kernel ℝ ℝ) ω) Measure.count :=
-  hf.integral_condExpKernel id_mem_condExpKernel_count
+    AEStronglyMeasurable (fun ω ↦ integral ((Kernel.id : Kernel ℝ ℝ) ω) f
+      (by rw [Kernel.id_apply]; exact (HasBochnerIntegral.dirac _ _).bochnerIntegralExists))
+      Measure.count := by
+  refine hf.integral_condExpKernel id_mem_condExpKernel_count (.of_forall fun x ↦ ?_)
+  exact hasBochnerIntegral_integral _
 
 /-! ### Measures that are not finite -/
 
@@ -228,8 +234,17 @@ example : Kernel.id ∈ condExpKernel (volume : Measure ℝ) le_rfl := by
 example {Ω : Type*} {m : SigmaAlgebra Ω} [mΩ : SigmaAlgebra Ω] [StandardBorelSpace Ω]
     {μ : Measure Ω} (hm : m ≤ mΩ) [SigmaFinite (μ.trim hm)] {η : @Kernel Ω Ω m mΩ}
     [IsMarkovKernel η] (hη : η ∈ condExpKernel μ hm) {f : Ω → ℝ} (hf : Integrable f μ) :
-    IsCondExp m μ f fun ω ↦ ∫ y, f y ∂η ω :=
-  isCondExp_integral_condExpKernel hη hf
+    ∃ g : Ω → ℝ, (∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x)) ∧ IsCondExp m μ f g :=
+  exists_isCondExp_integral_condExpKernel hη hf
+
+-- Conversely, the fibers have the specified values even in incomplete targets.
+example {Ω E : Type*} {m : SigmaAlgebra Ω} [mΩ : SigmaAlgebra Ω]
+    [NormedAddCommGroup E] [NormedSpace ℝ E] {μ : Measure Ω} (hm : m ≤ mΩ)
+    [(condExpJointLaw μ hm).HasUniqueCondKernel] {η : @Kernel Ω Ω m mΩ}
+    (hη : η ∈ condExpKernel μ hm) {f g : Ω → E} (hf : Integrable f μ)
+    (h : IsCondExp m μ f g) (hg : StronglyMeasurable[m] g) :
+    ∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x) :=
+  h.ae_hasBochnerIntegral_condExpKernel hg hη hf
 
 -- A measurable set of infinite measure needs its finiteness as a hypothesis.
 example {Ω : Type*} {m : SigmaAlgebra Ω} [mΩ : SigmaAlgebra Ω] [StandardBorelSpace Ω]

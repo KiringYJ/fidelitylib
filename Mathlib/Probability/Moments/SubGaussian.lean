@@ -261,7 +261,7 @@ lemma neg {c : ℝ≥0} (h : HasSubgaussianMGF X c κ ν) : HasSubgaussianMGF (-
   integrable_exp_mul t := by simpa using h.integrable_exp_mul (-t)
   mgf_le := by
     filter_upwards [h.mgf_le, h.ae_forall_integrable_exp_mul] with ω' hm hi t ht
-    simpa [mgf_eq_integral] using hm (-t) (hi (-t))
+    simpa [mgf_eq_lintegral] using hm (-t) (hi (-t))
 
 lemma congr {Y : Ω → ℝ} (h : HasSubgaussianMGF X c κ ν) (h' : X =ᵐ[κ ∘ₘ ν] Y) :
     HasSubgaussianMGF Y c κ ν where
@@ -297,7 +297,9 @@ lemma of_map {Ω'' : Type*} {mΩ'' : SigmaAlgebra Ω''} {κ : Kernel Ω' Ω''}
     have h' := hm t (hi t)
     rw [Kernel.map_apply _ _ hY] at hi
     simp only [mgf_eq_integral, Kernel.map_apply _ _ hY] at h'
-    rw [integral_map hY.aemeasurable (hi t).aestronglyMeasurable] at h'
+    rw [integral_map hY.aemeasurable (hi t).aestronglyMeasurable
+      (Integrable.comp_aemeasurable (g := fun y ↦ exp (t * X y))
+        hY.aemeasurable (hi t)).bochnerIntegralExists] at h'
     exact (mgf_eq_integral ht).trans_le h'
 
 lemma id_map_iff (hX : Measurable X) :
@@ -309,9 +311,9 @@ lemma id_map_iff (hX : Measurable X) :
       Measure.deterministic_comp_eq_map, integrable_map_measure hX.aemeasurable (by fun_prop)]
     exact h.integrable_exp_mul t
   · filter_upwards [h.mgf_le, h.ae_forall_integrable_exp_mul] with ω' hm hi t ht
-    simp only [mgf_eq_integral, Kernel.map_apply _ _ hX]
-    rw [integral_map hX.aemeasurable (by fun_prop)]
-    simpa [mgf_eq_integral] using hm t (hi t)
+    simp only [mgf_eq_lintegral, Kernel.map_apply _ _ hX]
+    rw [MeasureTheory.lintegral_map (by fun_prop) hX]
+    simpa [mgf_eq_lintegral] using hm t (hi t)
 
 protected lemma const_mul (h : HasSubgaussianMGF X c κ ν) (r : ℝ) :
     HasSubgaussianMGF (fun ω ↦ r * X ω) (.mk (r ^ 2) (sq_nonneg r) * c) κ ν where
@@ -466,24 +468,23 @@ lemma add {Y : Ω → ℝ} {cX cY : ℝ≥0} (hX : HasSubgaussianMGF X cX κ ν)
       filter_upwards [hX.mgf_le, hY.mgf_le, hX.ae_forall_memLp_exp_mul p,
         hY.ae_forall_memLp_exp_mul q, hX.ae_forall_integrable_exp_mul,
         hY.ae_forall_integrable_exp_mul] with ω' hmX hmY hlX hlY hiX hiY t ht
-      rw [mgf_eq_integral]
-      calc ∫ ω, exp (t * (X ω + Y ω)) ∂(κ ω')
-      _ ≤ (∫ ω, exp (t * X ω) ^ (p : ℝ) ∂(κ ω')) ^ (1 / (p : ℝ)) *
-          (∫ ω, exp (t * Y ω) ^ (q : ℝ) ∂(κ ω')) ^ (1 / (q : ℝ)) := by
-        simp_rw [mul_add, exp_add]
-        apply integral_mul_le_Lp_mul_Lq_of_nonneg hpq
-        · exact ae_of_all _ fun _ ↦ exp_nonneg _
-        · exact ae_of_all _ fun _ ↦ exp_nonneg _
-        · simpa using (hlX t)
-        · simpa using (hlY t)
-      _ ≤ exp (cX * (t * p) ^ 2 / 2) ^ (1 / (p : ℝ)) *
-          exp (cY * (t * q) ^ 2 / 2) ^ (1 / (q : ℝ)) := by
-        simp_rw [← exp_mul _ p, ← exp_mul _ q, mul_right_comm t _ p, mul_right_comm t _ q]
-        gcongr
+      have hxmem : MemLp (fun ω ↦ exp (t * X ω)) (ENNReal.ofReal p) (κ ω') := by
+        simpa using hlX t
+      have hymem : MemLp (fun ω ↦ exp (t * Y ω)) (ENNReal.ofReal q) (κ ω') := by
+        simpa using hlY t
+      have hmul := integral_mul_le_Lp_mul_Lq_of_nonneg hpq
+        (ae_of_all _ fun _ ↦ exp_nonneg _) (ae_of_all _ fun _ ↦ exp_nonneg _) hxmem hymem
+      refine le_trans (le_of_eq ?_) (hmul.trans ?_)
+      · rw [mgf_eq_integral]
+        exact integral_congr_ae (.of_forall fun _ ↦ by simp [mul_add, exp_add])
+          ht.bochnerIntegralExists
+      simp_rw [← exp_mul _ p, ← exp_mul _ q, mul_right_comm t _ p, mul_right_comm t _ q]
+      refine le_trans ?_ (show exp (cX * (t * p) ^ 2 / 2) ^ (1 / (p : ℝ)) *
+          exp (cY * (t * q) ^ 2 / 2) ^ (1 / (q : ℝ)) = _ from ?_).le
+      · gcongr
         · simpa only [mgf_eq_integral] using hmX (t * p) (hiX _)
         · simpa only [mgf_eq_integral] using hmY (t * q) (hiY _)
-      _ = exp ((cX.sqrt + cY.sqrt) ^ 2 * t ^ 2 / 2) := by
-        simp only [← exp_mul, ← exp_add, exp_eq_exp]
+      · simp only [← exp_mul, ← exp_add, exp_eq_exp]
         have hexponent (d r : ℝ) (hr : IsUnit r) :
             d * (t * r) ^ 2 / 2 * (1 / r) = d * r * t ^ 2 / 2 := by
           rw [← mul_div_right_comm₀]
@@ -552,22 +553,23 @@ lemma add_compProd {η : Kernel (Ω' × Ω) Ω''} [IsZeroOrMarkovKernel η]
     Measure.ae_ae_of_ae_compProd (hY.ae_integrable_exp_mul q),
     Measure.ae_integrable_of_integrable_comp <| integrable_exp_add_compProd hX hY q]
     with ω' hX_mgf hX_int hY_mgf hY_int h_int_mul hq
-  calc mgf (fun p ↦ X p.1 + Y p.2) ((κ ⊗ₖ η) ω') q hq
-  _ = ∫ x, exp (q * X x) * ∫ y, exp (q * Y y) ∂(η (ω', x)) ∂(κ ω') := by
-    rw [mgf_eq_integral]
-    simp_rw [mul_add, exp_add] at h_int_mul ⊢
-    simp_rw [integral_compProd h_int_mul, integral_const_mul]
-  _ ≤ ∫ x, exp (q * X x) * exp ((cY : ℝ) * (q : ℝ) ^ 2 / 2) ∂(κ ω') := by
-    refine integral_mono_of_nonneg ?_ (hX_int.mul_const _) ?_
-    · exact ae_of_all _ fun ω ↦ mul_nonneg (by positivity)
-        (integral_nonneg (fun _ ↦ by positivity))
-    · filter_upwards [all_ae_of hY_mgf q, hY_int] with ω hY_mgf hY_int
-      gcongr
-      simpa only [mgf_eq_integral] using hY_mgf hY_int
-  _ ≤ exp (((c + cY : ℝ≥0) : ℝ) * (q : ℝ) ^ 2 / 2) := by
-    rw [integral_mul_const, NNReal.coe_add, add_mul, add_div, exp_add]
-    gcongr
-    simpa only [mgf_eq_integral] using hX_mgf q hX_int
+  choose! B hB using fun x (hx : Integrable (fun y ↦ exp (q * Y y)) (η (ω', x))) ↦
+    (show ∃ v, HasBochnerIntegral (fun y ↦ exp (q * Y y)) v (η (ω', x)) from
+      hx.bochnerIntegralExists)
+  have hs : ∀ᵐ x ∂κ ω', HasBochnerIntegral (fun y ↦ exp (q * (X x + Y y)))
+      (exp (q * X x) * B x) (η (ω', x)) := by
+    filter_upwards [hY_int] with x hx
+    refine ((hB x hx).smul (exp (q * X x))).congr ?_
+    exact ae_of_all _ fun _ ↦ by simp [mul_add, exp_add]
+  have hi := h_int_mul.integral_compProd hs
+  refine (integral_compProd h_int_mul hs hq.bochnerIntegralExists).trans_le ?_
+  refine (integral_mono_ae hi.bochnerIntegralExists
+    (hX_int.mul_const (exp ((cY : ℝ) * (q : ℝ) ^ 2 / 2))).bochnerIntegralExists ?_).trans ?_
+  · filter_upwards [hY_mgf, hY_int] with x hle hx
+    exact mul_le_mul_of_nonneg_left ((hB x hx).integral_eq.symm.trans_le (hle q hx)) (exp_nonneg _)
+  rw [integral_mul_const _ _ hX_int.bochnerIntegralExists, NNReal.coe_add, add_mul,
+    add_div, exp_add]
+  exact mul_le_mul_of_nonneg_right (hX_mgf q hX_int) (exp_nonneg _)
 
 /-- For `ν : Measure Ω'`, `κ : Kernel Ω' Ω` and `η : Ω Ω''`, if a random variable `X : Ω → ℝ`
 has a sub-Gaussian mgf with respect to `κ` and `ν` and another random variable `Y : Ω'' → ℝ` has
@@ -683,18 +685,19 @@ lemma hasCondSubgaussianMGF_iff_of_mem [(condExpJointLaw μ hm).HasUniqueCondKer
     refine .of_rat (by rw [condExpKernel_comp_trim hη₀]; exact h.integrable_exp_mul) fun q ↦ ?_
     obtain ⟨g, hgm, hg⟩ := exists_stronglyMeasurable_isCondExp hm (h.integrable_exp_mul q)
     filter_upwards [h.ae_trim_le_of_isCondExp q hg hgm,
-      hg.ae_eq_trim_integral_condExpKernel hgm hη₀ (h.integrable_exp_mul q)] with ω' h₁ h₂ hq
-    rw [mgf_eq_integral]
-    rwa [h₂] at h₁
+      hg.ae_hasBochnerIntegral_condExpKernel hgm hη₀ (h.integrable_exp_mul q)] with ω' h₁ h₂ hq
+    exact h₂.integral_eq.trans_le h₁
   · intro h
     have h_int : ∀ t, Integrable (fun ω ↦ exp (t * X ω)) μ := by
       rw [← condExpKernel_comp_trim hη₀]
       exact h.integrable_exp_mul
     have := isFiniteMeasure_of_integrable_exp_mul h_int
-    refine ⟨h_int, fun t ↦ ⟨fun ω ↦ ∫ y, exp (t * X y) ∂η₀ ω,
-      isCondExp_integral_condExpKernel hη₀ (h_int t), ae_of_ae_trim hm ?_⟩⟩
-    filter_upwards [h.mgf_le, h.ae_integrable_exp_mul t] with ω' h_mgf hi
-    simpa only [mgf_eq_integral] using h_mgf t hi
+    refine ⟨h_int, fun t ↦ ?_⟩
+    obtain ⟨g, hgm, hg⟩ := exists_stronglyMeasurable_isCondExp hm (h_int t)
+    refine ⟨g, hg, ae_of_ae_trim hm ?_⟩
+    filter_upwards [h.mgf_le, hg.ae_hasBochnerIntegral_condExpKernel hgm hη₀ (h_int t)]
+      with ω' h_mgf hi
+    exact hi.integral_eq.symm.trans_le (h_mgf t hi.integrable)
 
 namespace HasCondSubgaussianMGF
 
@@ -814,7 +817,8 @@ lemma trim (hm : m ≤ mΩ) (hXm : Measurable[m] X) (hX : HasSubgaussianMGF X c 
     refine (hX.integrable_exp_mul t).trim hm ?_
     exact Measurable.stronglyMeasurable <| by fun_prop
   mgf_le t := by
-    rw [mgf_eq_integral, ← integral_trim]
+    have hi := hX.integrable_exp_mul t
+    rw [mgf_eq_integral, ← integral_trim hm _ hi.bochnerIntegralExists]
     · simpa only [mgf_eq_integral] using hX.mgf_le t
     · exact Measurable.stronglyMeasurable <| by fun_prop
 
@@ -932,6 +936,7 @@ lemma measure_sum_range_ge_le_of_iIndepFun {X : ℕ → Ω → ℝ} (h_indep : i
 /-- For `X, Y` two independent sub-Gaussian random variables such that `∫ ω, X ω ∂μ ≥ ∫ ω, Y ω ∂μ`,
 the probability that `X ≤ Y` is bounded by an exponential decay term. -/
 lemma measureReal_le_le_exp {Y : Ω → ℝ} {cX cY : ℝ≥0}
+    (hiX : Integrable X μ) (hiY : Integrable Y μ)
     (hX : HasSubgaussianMGF (fun ω ↦ X ω - ∫ x, X x ∂μ) cX μ)
     (hY : HasSubgaussianMGF (fun ω ↦ Y ω - ∫ x, Y x ∂μ) cY μ)
     (hindep : IndepFun X Y μ) (h_le : ∫ x, Y x ∂μ ≤ ∫ x, X x ∂μ)
@@ -959,18 +964,20 @@ end HasSubgaussianMGF
 section HoeffdingLemma
 
 protected lemma mgf_le_of_mem_Icc_of_integral_eq_zero [IsProbabilityMeasure μ] {a b t : ℝ}
-    (hm : AEMeasurable X μ) (hb : ∀ᵐ ω ∂μ, X ω ∈ Set.Icc a b) (hc : ∫ x, X x ∂μ = 0) (ht : 0 < t) :
+    (hm : AEMeasurable X μ) (hb : ∀ᵐ ω ∂μ, X ω ∈ Set.Icc a b)
+    (hc : integral μ X (Integrable.of_mem_Icc a b hm hb).bochnerIntegralExists = 0) (ht : 0 < t) :
     mgf X μ t (integrable_exp_mul_of_mem_Icc hm hb) ≤ exp ((‖b - a‖₊ / 2) ^ 2 * t ^ 2 / 2) := by
   have hi (u : ℝ) : Integrable (fun ω ↦ exp (u * X ω)) μ := integrable_exp_mul_of_mem_Icc hm hb
   have hs : Set.Icc 0 t ⊆ interior (integrableExpSet X μ) := by simp [hi, integrableExpSet]
   obtain ⟨K, hK⟩ := exists_isCGFOnInterior X μ
-  obtain ⟨u, h1, h2⟩ := exists_cgf_eq_iteratedDeriv_two_cgf_mul hK ht hc hs
-  have hTilt := isUnit_tilted_of_mgf (mgf_pos (hi u)).ne'.isUnit
+  obtain ⟨u, h1, h2⟩ := exists_cgf_eq_iteratedDeriv_two_cgf_mul hK ht hs hc
+  have hTilt := exponentialTiltExists_of_mgf (mgf_pos (hi u)).ne'.isUnit
   rw [← exp_cgf (hi t) (mgf_pos (hi t)), exp_le_exp, ← hK t (hs ⟨ht.le, le_rfl⟩), h2]
   gcongr
   calc
-  _ = Var[X; μ.tilted (u * X ·) hTilt] := by
-    rw [← variance_tilted_mul hK (hs (Set.mem_Icc_of_Ioo h1))]
+  _ = variance X (μ.tilted (u * X ·) hTilt) (varianceExists_tilted_mul
+      (hs (Set.mem_Icc_of_Ioo h1))) :=
+    (variance_tilted_mul hK (hs (Set.mem_Icc_of_Ioo h1))).symm
   _ ≤ ((b - a) / 2) ^ 2 := by
     have : IsProbabilityMeasure (μ.tilted (u * X ·) hTilt) :=
       isProbabilityMeasure_tilted (μ := μ) (f := fun ω ↦ u * X ω) (h := hTilt)
@@ -982,7 +989,8 @@ protected lemma mgf_le_of_mem_Icc_of_integral_eq_zero [IsProbabilityMeasure μ] 
 that has expectation zero and is almost surely in `Set.Icc a b` for some `a ≤ b`, then `X` has a
 sub-Gaussian moment-generating function with parameter `((b - a) / 2) ^ 2`. -/
 lemma hasSubgaussianMGF_of_mem_Icc_of_integral_eq_zero [IsProbabilityMeasure μ] {a b : ℝ}
-    (hm : AEMeasurable X μ) (hb : ∀ᵐ ω ∂μ, X ω ∈ Set.Icc a b) (hc : ∫ x, X x ∂μ = 0) :
+    (hm : AEMeasurable X μ) (hb : ∀ᵐ ω ∂μ, X ω ∈ Set.Icc a b)
+    (hc : integral μ X (Integrable.of_mem_Icc a b hm hb).bochnerIntegralExists = 0) :
     HasSubgaussianMGF X ((‖b - a‖₊ / 2) ^ 2) μ where
   integrable_exp_mul t := integrable_exp_mul_of_mem_Icc hm hb
   mgf_le t := by
@@ -994,21 +1002,29 @@ lemma hasSubgaussianMGF_of_mem_Icc_of_integral_eq_zero [IsProbabilityMeasure μ]
       filter_upwards [hb] with ω ⟨hl, hr⟩ using ⟨neg_le_neg_iff.2 hr, neg_le_neg_iff.2 hl⟩
     calc
     _ = mgf (-X) μ (-t) (integrable_exp_mul_of_mem_Icc hm.neg hneg) := by
-      simp [mgf_eq_integral]
+      simp [mgf_eq_lintegral]
     _ ≤ exp ((‖-a - -b‖₊ / 2) ^ 2 * (-t) ^ 2 / 2) := by
       apply ProbabilityTheory.mgf_le_of_mem_Icc_of_integral_eq_zero hm.neg hneg
-      · simp only [Pi.neg_apply]; rw [integral_neg, hc, neg_zero]
+      · exact (integral_neg (Integrable.of_mem_Icc a b hm hb).bochnerIntegralExists).trans
+          (by rw [hc, neg_zero])
       · rwa [Left.neg_pos_iff]
     _ = exp (((‖b - a‖₊ / 2) ^ 2) * t ^ 2 / 2) := by ring_nf
 
 /-- A corollary of Hoeffding's lemma for bounded random variables. -/
 lemma hasSubgaussianMGF_of_mem_Icc [IsProbabilityMeasure μ] {a b : ℝ} (hm : AEMeasurable X μ)
     (hb : ∀ᵐ ω ∂μ, X ω ∈ Set.Icc a b) :
-    HasSubgaussianMGF (fun ω ↦ X ω - ∫ x, X x ∂μ) ((‖b - a‖₊ / 2) ^ 2) μ := by
-  rw [← sub_sub_sub_cancel_right b a (∫ x, X x ∂μ)]
-  apply hasSubgaussianMGF_of_mem_Icc_of_integral_eq_zero (hm.sub_const _)
-  · filter_upwards [hb] with ω hab using by simpa using hab
-  · simp [integral_sub (Integrable.of_mem_Icc a b hm hb) (integrable_const _)]
+    HasSubgaussianMGF (centered X μ (Integrable.of_mem_Icc a b hm hb))
+      ((‖b - a‖₊ / 2) ^ 2) μ := by
+  have hi := Integrable.of_mem_Icc a b hm hb
+  let m := integral μ X hi.bochnerIntegralExists
+  have h' : ∀ᵐ ω ∂μ, centered X μ hi ω ∈ Set.Icc (a - m) (b - m) := by
+    filter_upwards [hb] with ω hω using by simpa [centered, m] using hω
+  rw [← sub_sub_sub_cancel_right b a m]
+  apply hasSubgaussianMGF_of_mem_Icc_of_integral_eq_zero (hm.sub_const m) h'
+  have h := (hasBochnerIntegral_integral hi.bochnerIntegralExists).sub
+    (hasBochnerIntegral_const (μ := μ) m)
+  rw [probReal_univ, one_smul] at h
+  exact h.integral_eq.trans (sub_self _)
 
 end HoeffdingLemma
 
@@ -1064,16 +1080,23 @@ lemma HasSubgaussianMGF.add_of_hasCondSubgaussianMGF
   have h_pull : IsCondExp m μ (fun ω ↦ exp (t * (X + Y) ω)) ((fun ω ↦ exp (t * X ω)) * gY) := by
     rw [h_eq]
     exact hgY.mul_left hm (hX_meas t) (by rw [← h_eq]; exact h_int t) (hY.integrable_exp_mul t)
-  calc mgf (X + Y) μ t (h_int t)
-  _ = ∫ ω, ((fun ω ↦ exp (t * X ω)) * gY) ω ∂μ := by
-    rw [mgf_eq_integral]
-    exact (h_pull.integral_eq (h_int t)).symm
-  _ ≤ ∫ ω, exp (t * X ω) * exp (cY * t ^ 2 / 2) ∂μ := by
-    refine integral_mono_ae (h_pull.integrable (h_int t)) ((hX_int t).mul_const _) ?_
-    filter_upwards [hgY_le] with ω hω
+  have hgoal : HasBochnerIntegral ((fun ω ↦ exp (t * X ω)) * gY)
+      (mgf (X + Y) μ t (h_int t)) μ := by
+    have he := h_pull.hasBochnerIntegral_iff m.univ_mem (h_int t).integrableOn
+      (v := mgf (X + Y) μ t (h_int t))
+    rw [Measure.restrict_univ] at he
+    exact he.mpr (hasBochnerIntegral_integral (h_int t).bochnerIntegralExists)
+  have hmean : HasBochnerIntegral (fun ω ↦ exp (t * X ω))
+      (mgf X (μ.trim hm) t (hX.integrable_exp_mul t)) μ :=
+    (hasBochnerIntegral_trim_iff_of_aestronglyMeasurable hm (hX.integrable_exp_mul t).1).mp
+      (hasBochnerIntegral_integral (hX.integrable_exp_mul t).bochnerIntegralExists)
+  refine (hgoal.mono (hmean.smul (exp (cY * t ^ 2 / 2))) ?_).trans ?_
+  · filter_upwards [hgY_le] with ω hω
+    simp only [Pi.mul_apply, Pi.smul_apply, smul_eq_mul]
+    rw [mul_comm (exp (cY * t ^ 2 / 2))]
     exact mul_le_mul_of_nonneg_left hω (exp_nonneg _)
-  _ = mgf X (μ.trim hm) t (hX.integrable_exp_mul t) * exp (cY * t ^ 2 / 2) := by
-    rw [integral_mul_const, mgf_eq_integral, integral_trim_ae hm (hX.integrable_exp_mul t).1]
+  rw [smul_eq_mul, mul_comm]
+  calc
   _ ≤ exp (cX * t ^ 2 / 2) * exp (cY * t ^ 2 / 2) :=
     mul_le_mul_of_nonneg_right (hX.mgf_le t) (exp_nonneg _)
   _ = exp ((cX + cY : ℝ≥0) * t ^ 2 / 2) := by

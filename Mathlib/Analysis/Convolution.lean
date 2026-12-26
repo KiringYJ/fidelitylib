@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2022 Floris van Doorn. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Floris van Doorn
+Authors: Floris van Doorn, Yi-Jing Tseng
 -/
 module
 
@@ -11,76 +11,20 @@ public import Mathlib.MeasureTheory.Function.LocallyIntegrable
 public import Mathlib.MeasureTheory.Group.Integral
 public import Mathlib.MeasureTheory.Group.Prod
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
+public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
+public import Mathlib.MeasureTheory.Integral.Bochner.Set
 
 /-!
-# Convolution of functions
+# Convolution
 
-This file defines the convolution on two functions, i.e. `x ↦ ∫ f(t)g(x - t) ∂t`.
-In the general case, these functions can be vector-valued, and have an arbitrary (additive)
-group as domain. We use a continuous bilinear operation `L` on these function values as
-"multiplication". The domain must be equipped with a Haar measure `μ`
-(though many individual results have weaker conditions on `μ`).
+For a measure `μ` and a continuous bilinear pairing `L`, the value at `x` is the integral
+of `t ↦ L (f t) (g (x - t))`. The names distinguish integrability of this function
+(`ConvolutionIntegrableAt`) from existence of a value in the requested space
+(`ConvolutionExistsAt`). The latter is the domain of `(f ⋆[L, μ] g) x h`.
 
-For many applications we can take `L = ContinuousLinearMap.lsmul ℝ ℝ` or
-`L = ContinuousLinearMap.mul ℝ ℝ`.
-
-We also define `ConvolutionExists` and `ConvolutionExistsAt` to state that the convolution is
-well-defined (everywhere or at a single point). These conditions are needed for pointwise
-computations (e.g. `ConvolutionExistsAt.distrib_add`), but are generally not strong enough for any
-local (or global) properties of the convolution. For this we need stronger assumptions on `f`
-and/or `g`, and generally if we impose stronger conditions on one of the functions, we can impose
-weaker conditions on the other.
-We have proven many of the properties of the convolution assuming one of these functions
-has compact support (in which case the other function only needs to be locally integrable).
-We still need to prove the properties for other pairs of conditions (e.g. both functions are
-rapidly decreasing)
-
-## Design Decisions
-
-We use a bilinear map `L` to "multiply" the two functions in the integrand.
-This generality has several advantages
-
-* This allows us to compute the total derivative of the convolution, in case the functions are
-  multivariate. The total derivative is again a convolution, but where the codomains of the
-  functions can be higher-dimensional. See `HasCompactSupport.hasFDerivAt_convolution_right`.
-* This allows us to use `@[to_additive]` everywhere (which would not be possible if we would use
-  `mul`/`smul` in the integral, since `@[to_additive]` will incorrectly also try to additivize
-  those definitions).
-* We need to support the case where at least one of the functions is vector-valued, but if we use
-  `smul` to multiply the functions, that would be an asymmetric definition.
-
-## Main Definitions
-
-* `MeasureTheory.convolution f g L μ x = (f ⋆[L, μ] g) x = ∫ t, L (f t) (g (x - t)) ∂μ`
-  is the convolution of `f` and `g` w.r.t. the continuous bilinear map `L` and measure `μ`.
-* `MeasureTheory.ConvolutionExistsAt f g x L μ` states that the convolution `(f ⋆[L, μ] g) x`
-  is well-defined (i.e. the integral exists).
-* `MeasureTheory.ConvolutionExists f g L μ` states that the convolution `f ⋆[L, μ] g`
-  is well-defined at each point.
-
-## Main Results
-
-* `MeasureTheory.convolution_tendsto_right`: Given a sequence of nonnegative normalized functions
-  whose support tends to a small neighborhood around `0`, the convolution tends to the right
-  argument. This is specialized to bump functions in `ContDiffBump.convolution_tendsto_right`.
-
-## Notation
-
-The following notations are localized in the scope `Convolution`:
-* `f ⋆[L, μ] g` for the convolution. Note: you have to use parentheses to apply the convolution
-  to an argument: `(f ⋆[L, μ] g) x`.
-* `f ⋆[L] g := f ⋆[L, volume] g`
-* `f ⋆ g := f ⋆[lsmul ℝ ℝ] g`
-
-## To do
-
-* Uniform continuity of the convolution if
-  one of the maps is in `ℒ^p` and the other in `ℒ^q` with `1 / p + 1 / q = 1`.
-  This might require a generalization of `MeasureTheory.MemLp.smul` where `smul` is generalized
-  to a continuous bilinear map.
-  (see e.g. [Fremlin, *Measure Theory* (volume 2)][fremlin_vol2], 255K)
-* Prove properties about the convolution if both functions are rapidly decreasing.
-* Use `@[to_additive]` everywhere (this likely requires changes in `to_additive`)
+For integrable inputs, the convolution integrand is integrable almost everywhere. In
+general the output is specified by the relation `HasConvolutionAt` only on the points
+where a target-valued integral exists.
 -/
 
 assert_not_exists ContDiffAt HasDerivAt
@@ -150,22 +94,20 @@ end NoMeasurability
 section Measurability
 variable [SigmaAlgebra G] {μ ν : Measure G}
 
-/-- The convolution of `f` and `g` exists at `x` when the function `t ↦ L (f t) (g (x - t))` is
-integrable. There are various conditions on `f` and `g` to prove this. -/
-def ConvolutionExistsAt [Sub G] (f : G → E) (g : G → E') (x : G) (L : E →L[𝕜] E' →L[𝕜] F)
+/-- Integrability of the convolution integrand at `x`. -/
+def ConvolutionIntegrableAt [Sub G] (f : G → E) (g : G → E') (x : G) (L : E →L[𝕜] E' →L[𝕜] F)
     (μ : Measure G := by volume_tac) : Prop :=
   Integrable (fun t => L (f t) (g (x - t))) μ
 
-/-- The convolution of `f` and `g` exists when the function `t ↦ L (f t) (g (x - t))` is integrable
-for all `x : G`. There are various conditions on `f` and `g` to prove this. -/
-def ConvolutionExists [Sub G] (f : G → E) (g : G → E') (L : E →L[𝕜] E' →L[𝕜] F)
+/-- Integrability of the convolution integrand for every `x`. -/
+def ConvolutionIntegrable [Sub G] (f : G → E) (g : G → E') (L : E →L[𝕜] E' →L[𝕜] F)
     (μ : Measure G := by volume_tac) : Prop :=
-  ∀ x : G, ConvolutionExistsAt f g x L μ
+  ∀ x : G, ConvolutionIntegrableAt f g x L μ
 
-section ConvolutionExists
+section ConvolutionIntegrable
 
 variable {L} in
-theorem ConvolutionExistsAt.integrable [Sub G] {x : G} (h : ConvolutionExistsAt f g x L μ) :
+theorem ConvolutionIntegrableAt.integrable [Sub G] {x : G} (h : ConvolutionIntegrableAt f g x L μ) :
     Integrable (fun t => L (f t) (g (x - t))) μ :=
   h
 
@@ -194,15 +136,15 @@ theorem AEStronglyMeasurable.convolution_integrand_swap_snd' {x : G}
     AEStronglyMeasurable (fun t => L (f (x - t)) (g t)) μ :=
   L.aestronglyMeasurable_comp₂ (hf.comp_measurable <| measurable_id.const_sub x) hg
 
-/-- A sufficient condition to prove that `f ⋆[L, μ] g` exists.
+/-- A sufficient condition for integrability of the convolution integrand.
 We assume that `f` is integrable on a set `s` and `g` is bounded and ae strongly measurable
 on `x₀ - s` (note that both properties hold if `g` is continuous with compact support). -/
-theorem _root_.BddAbove.convolutionExistsAt' {x₀ : G} {s : Set G}
+theorem _root_.BddAbove.convolutionIntegrableAt' {x₀ : G} {s : Set G}
     (hbg : BddAbove ((fun i => ‖g i‖) '' ((fun t => -t + x₀) ⁻¹' s))) (hs : MeasurableSet s)
     (h2s : (support fun t => L (f t) (g (x₀ - t))) ⊆ s) (hf : IntegrableOn f s μ)
     (hmg : AEStronglyMeasurable g <| map (fun t => x₀ - t) (μ.restrict s)) :
-    ConvolutionExistsAt f g x₀ L μ := by
-  rw [ConvolutionExistsAt]
+    ConvolutionIntegrableAt f g x₀ L μ := by
+  rw [ConvolutionIntegrableAt]
   rw [← integrableOn_iff_integrable_of_support_subset h2s]
   set s' := (fun t => -t + x₀) ⁻¹' s
   have : ∀ᵐ t : G ∂μ.restrict s,
@@ -218,11 +160,11 @@ theorem _root_.BddAbove.convolutionExistsAt' {x₀ : G} {s : Set G}
   · rw [integrable_indicator_iff hs]; exact ((hf.norm.const_mul _).mul_const _).integrableOn
   · exact hf.aestronglyMeasurable.convolution_integrand_snd' L hmg
 
-/-- If `‖f‖ *[μ] ‖g‖` exists, then `f *[L, μ] g` exists. -/
-theorem ConvolutionExistsAt.of_norm' {x₀ : G}
-    (h : ConvolutionExistsAt (fun x => ‖f x‖) (fun x => ‖g x‖) x₀ (mul ℝ ℝ) μ)
+/-- If `‖f‖ *[μ] ‖g‖` is integrable, then `f *[L, μ] g` is integrable. -/
+theorem ConvolutionIntegrableAt.of_norm' {x₀ : G}
+    (h : ConvolutionIntegrableAt (fun x => ‖f x‖) (fun x => ‖g x‖) x₀ (mul ℝ ℝ) μ)
     (hmf : AEStronglyMeasurable f μ) (hmg : AEStronglyMeasurable g <| map (fun t => x₀ - t) μ) :
-    ConvolutionExistsAt f g x₀ L μ := by
+    ConvolutionIntegrableAt f g x₀ L μ := by
   refine (h.const_mul ‖L‖).mono'
     (hmf.convolution_integrand_snd' L hmg) (Eventually.of_forall fun x => ?_)
   rw [mul_apply', ← mul_assoc]
@@ -248,11 +190,11 @@ theorem AEStronglyMeasurable.convolution_integrand_swap_snd
             x).absolutelyContinuous).convolution_integrand_swap_snd'
     L hg
 
-/-- If `‖f‖ *[μ] ‖g‖` exists, then `f *[L, μ] g` exists. -/
-theorem ConvolutionExistsAt.of_norm {x₀ : G}
-    (h : ConvolutionExistsAt (fun x => ‖f x‖) (fun x => ‖g x‖) x₀ (mul ℝ ℝ) μ)
+/-- If `‖f‖ *[μ] ‖g‖` is integrable, then `f *[L, μ] g` is integrable. -/
+theorem ConvolutionIntegrableAt.of_norm {x₀ : G}
+    (h : ConvolutionIntegrableAt (fun x => ‖f x‖) (fun x => ‖g x‖) x₀ (mul ℝ ℝ) μ)
     (hmf : AEStronglyMeasurable f μ) (hmg : AEStronglyMeasurable g μ) :
-    ConvolutionExistsAt f g x₀ L μ :=
+    ConvolutionIntegrableAt f g x₀ L μ :=
   h.of_norm' L hmf <|
     hmg.mono_ac (quasiMeasurePreserving_sub_left_of_right_invariant μ x₀).absolutelyContinuous
 
@@ -269,39 +211,27 @@ theorem AEStronglyMeasurable.convolution_integrand (hf : AEStronglyMeasurable f 
     hg.mono_ac (quasiMeasurePreserving_sub_of_right_invariant μ ν).absolutelyContinuous
 
 theorem Integrable.convolution_integrand (hf : Integrable f ν) (hg : Integrable g μ) :
-    Integrable (fun p : G × G => L (f p.2) (g (p.1 - p.2))) (μ.productBySections ν) := by
-  have h_meas :
-      AEStronglyMeasurable (fun p : G × G => L (f p.2) (g (p.1 - p.2))) (μ.productBySections ν) :=
-    hf.aestronglyMeasurable.convolution_integrand L hg.aestronglyMeasurable
-  have h2_meas : AEStronglyMeasurable (fun y : G => ∫ x : G, ‖L (f y) (g (x - y))‖ ∂μ) ν :=
-    h_meas.prod_swap.norm.integral_prod_right'
-  simp_rw [integrable_prod_iff' h_meas]
-  refine ⟨Eventually.of_forall fun t => (L (f t)).integrable_comp (hg.comp_sub_right t), ?_⟩
-  refine Integrable.mono' ?_ h2_meas
-      (Eventually.of_forall fun t => (?_ : _ ≤ ‖L‖ * ‖f t‖ * ∫ x, ‖g (x - t)‖ ∂μ))
-  · simp only [integral_sub_right_eq_self (‖g ·‖)]
-    fun_prop
-  · simp_rw [← integral_const_mul]
-    rw [Real.norm_of_nonneg (by positivity)]
-    exact integral_mono_of_nonneg (Eventually.of_forall fun t => norm_nonneg _)
-      ((hg.comp_sub_right t).norm.const_mul _) (Eventually.of_forall fun t => L.le_opNorm₂ _ _)
+    Integrable (fun p : G × G ↦ L (f p.2) (g (p.1 - p.2))) (μ.productBySections ν) := by
+  have hi : Integrable (fun p : G × G ↦ L (f p.1) (g p.2)) (ν.productBySections μ) :=
+    hf.op_fst_snd (op := fun u v ↦ L u v) L.continuous₂ ⟨‖L‖, L.le_opNorm₂⟩ hg
+  have h := (measurePreserving_prod_sub_swap μ ν).integrable_comp_of_integrable hi
+  exact h
 
-theorem Integrable.ae_convolution_exists (hf : Integrable f ν) (hg : Integrable g μ) :
-    ∀ᵐ x ∂μ, ConvolutionExistsAt f g x L ν :=
-  ((integrable_prod_iff <|
-          hf.aestronglyMeasurable.convolution_integrand L hg.aestronglyMeasurable).mp <|
-      hf.convolution_integrand L hg).1
+theorem Integrable.ae_convolution_integrable (hf : Integrable f ν) (hg : Integrable g μ) :
+    ∀ᵐ x ∂μ, ConvolutionIntegrableAt f g x L ν :=
+  (hf.convolution_integrand L hg).prod_right_ae
 
 end Right
 
 variable [TopologicalSpace G] [IsTopologicalAddGroup G] [BorelSpace G]
 
-theorem _root_.HasCompactSupport.convolutionExistsAt {x₀ : G}
+theorem _root_.HasCompactSupport.convolutionIntegrableAt {x₀ : G}
     (h : HasCompactSupport fun t => L (f t) (g (x₀ - t))) (hf : LocallyIntegrable f μ)
-    (hg : Continuous g) : ConvolutionExistsAt f g x₀ L μ := by
+    (hg : Continuous g) : ConvolutionIntegrableAt f g x₀ L μ := by
   let u := (Homeomorph.neg G).trans (Homeomorph.addRight x₀)
   let v := (Homeomorph.neg G).trans (Homeomorph.addLeft x₀)
-  apply ((u.isCompact_preimage.mpr h).bddAbove_image hg.norm.continuousOn).convolutionExistsAt' L
+  apply ((u.isCompact_preimage.mpr h).bddAbove_image hg.norm.continuousOn).convolutionIntegrableAt'
+    L
     isClosed_closure.measurableSet subset_closure (hf.integrableOn_isCompact h)
   have A : AEStronglyMeasurable (g ∘ v)
       (μ.restrict (tsupport fun t : G => L (f t) (g (x₀ - t)))) := by
@@ -316,19 +246,19 @@ theorem _root_.HasCompactSupport.convolutionExistsAt {x₀ : G}
   simp only [v, Homeomorph.neg, sub_eq_add_neg, val_toAddUnits_apply, Homeomorph.trans_apply,
     Equiv.neg_apply, Homeomorph.homeomorph_mk_coe, Homeomorph.coe_addLeft]
 
-theorem _root_.HasCompactSupport.convolutionExists_right (hcg : HasCompactSupport g)
-    (hf : LocallyIntegrable f μ) (hg : Continuous g) : ConvolutionExists f g L μ := by
+theorem _root_.HasCompactSupport.convolutionIntegrable_right (hcg : HasCompactSupport g)
+    (hf : LocallyIntegrable f μ) (hg : Continuous g) : ConvolutionIntegrable f g L μ := by
   intro x₀
-  refine HasCompactSupport.convolutionExistsAt L ?_ hf hg
+  refine HasCompactSupport.convolutionIntegrableAt L ?_ hf hg
   refine (hcg.comp_homeomorph (Homeomorph.subLeft x₀)).mono ?_
   refine fun t => mt fun ht : g (x₀ - t) = 0 => ?_
   simp_rw [ht, (L _).map_zero]
 
-theorem _root_.HasCompactSupport.convolutionExists_left_of_continuous_right
+theorem _root_.HasCompactSupport.convolutionIntegrable_left_of_continuous_right
     (hcf : HasCompactSupport f) (hf : LocallyIntegrable f μ) (hg : Continuous g) :
-    ConvolutionExists f g L μ := by
+    ConvolutionIntegrable f g L μ := by
   intro x₀
-  refine HasCompactSupport.convolutionExistsAt L ?_ hf hg
+  refine HasCompactSupport.convolutionIntegrableAt L ?_ hf hg
   refine hcf.mono ?_
   refine fun t => mt fun ht : f t = 0 => ?_
   simp_rw [ht, L.map_zero₂]
@@ -343,18 +273,18 @@ section MeasurableGroup
 
 variable [MeasurableNeg G] [IsAddLeftInvariant μ]
 
-/-- A sufficient condition to prove that `f ⋆[L, μ] g` exists.
+/-- A sufficient condition for integrability of the convolution integrand.
 We assume that the integrand has compact support and `g` is bounded on this support (note that
 both properties hold if `g` is continuous with compact support). We also require that `f` is
 integrable on the support of the integrand, and that both functions are strongly measurable.
 
-This is a variant of `BddAbove.convolutionExistsAt'` in an abelian group with a left-invariant
+This is a variant of `BddAbove.convolutionIntegrableAt'` in an abelian group with a left-invariant
 measure. This allows us to state the boundedness and measurability of `g` in a more natural way. -/
-theorem _root_.BddAbove.convolutionExistsAt [MeasurableAdd₂ G] [SFinite μ] {x₀ : G} {s : Set G}
+theorem _root_.BddAbove.convolutionIntegrableAt [MeasurableAdd₂ G] [SFinite μ] {x₀ : G} {s : Set G}
     (hbg : BddAbove ((fun i => ‖g i‖) '' ((fun t => x₀ - t) ⁻¹' s))) (hs : MeasurableSet s)
     (h2s : (support fun t => L (f t) (g (x₀ - t))) ⊆ s) (hf : IntegrableOn f s μ)
-    (hmg : AEStronglyMeasurable g μ) : ConvolutionExistsAt f g x₀ L μ := by
-  refine BddAbove.convolutionExistsAt' L ?_ hs h2s hf ?_
+    (hmg : AEStronglyMeasurable g μ) : ConvolutionIntegrableAt f g x₀ L μ := by
+  refine BddAbove.convolutionIntegrableAt' L ?_ hs h2s hf ?_
   · simp_rw [← sub_eq_neg_add, hbg]
   · have : AEStronglyMeasurable g (map (fun t : G => x₀ - t) μ) :=
       hmg.mono_ac (quasiMeasurePreserving_sub_left_of_right_invariant μ x₀).absolutelyContinuous
@@ -363,46 +293,86 @@ theorem _root_.BddAbove.convolutionExistsAt [MeasurableAdd₂ G] [SFinite μ] {x
 
 variable {L} [MeasurableAdd G] [IsNegInvariant μ]
 
-theorem convolutionExistsAt_flip :
-    ConvolutionExistsAt g f x L.flip μ ↔ ConvolutionExistsAt f g x L μ := by
-  simp_rw [ConvolutionExistsAt, ← integrable_comp_sub_left (fun t => L (f t) (g (x - t))) x,
+theorem convolutionIntegrableAt_flip :
+    ConvolutionIntegrableAt g f x L.flip μ ↔ ConvolutionIntegrableAt f g x L μ := by
+  simp_rw [ConvolutionIntegrableAt, ← integrable_comp_sub_left (fun t => L (f t) (g (x - t))) x,
     sub_sub_cancel, flip_apply]
 
-theorem ConvolutionExistsAt.integrable_swap (h : ConvolutionExistsAt f g x L μ) :
+theorem ConvolutionIntegrableAt.integrable_swap (h : ConvolutionIntegrableAt f g x L μ) :
     Integrable (fun t => L (f (x - t)) (g t)) μ := by
   convert! h.comp_sub_left x
   simp_rw [sub_sub_self]
 
-theorem convolutionExistsAt_iff_integrable_swap :
-    ConvolutionExistsAt f g x L μ ↔ Integrable (fun t => L (f (x - t)) (g t)) μ :=
-  convolutionExistsAt_flip.symm
+theorem convolutionIntegrableAt_iff_integrable_swap :
+    ConvolutionIntegrableAt f g x L μ ↔ Integrable (fun t => L (f (x - t)) (g t)) μ :=
+  convolutionIntegrableAt_flip.symm
 
 end MeasurableGroup
 
 variable [TopologicalSpace G] [IsTopologicalAddGroup G] [BorelSpace G]
 variable [IsAddLeftInvariant μ] [IsNegInvariant μ]
 
-theorem _root_.HasCompactSupport.convolutionExists_left
+theorem _root_.HasCompactSupport.convolutionIntegrable_left
     (hcf : HasCompactSupport f) (hf : Continuous f)
-    (hg : LocallyIntegrable g μ) : ConvolutionExists f g L μ := fun x₀ =>
-  convolutionExistsAt_flip.mp <| hcf.convolutionExists_right L.flip hg hf x₀
+    (hg : LocallyIntegrable g μ) : ConvolutionIntegrable f g L μ := fun x₀ =>
+  convolutionIntegrableAt_flip.mp <| hcf.convolutionIntegrable_right L.flip hg hf x₀
 
-theorem _root_.HasCompactSupport.convolutionExists_right_of_continuous_left
+theorem _root_.HasCompactSupport.convolutionIntegrable_right_of_continuous_left
     (hcg : HasCompactSupport g) (hf : Continuous f) (hg : LocallyIntegrable g μ) :
-    ConvolutionExists f g L μ := fun x₀ =>
-  convolutionExistsAt_flip.mp <| hcg.convolutionExists_left_of_continuous_right L.flip hg hf x₀
+    ConvolutionIntegrable f g L μ := fun x₀ =>
+  convolutionIntegrableAt_flip.mp <|
+    hcg.convolutionIntegrable_left_of_continuous_right L.flip hg hf x₀
 
 end CommGroup
 
-end ConvolutionExists
+end ConvolutionIntegrable
 
 variable [NormedSpace ℝ F]
 
-/-- The convolution of two functions `f` and `g` with respect to a continuous bilinear map `L` and
-measure `μ`. It is defined to be `(f ⋆[L, μ] g) x = ∫ t, L (f t) (g (x - t)) ∂μ`. -/
+/-- The value of the convolution at a point. -/
+abbrev HasConvolutionAt [Sub G] (f : G → E) (g : G → E') (x : G) (L : E →L[𝕜] E' →L[𝕜] F)
+    (μ : Measure G) (v : F) : Prop :=
+  HasBochnerIntegral (fun t ↦ L (f t) (g (x - t))) v μ
+
+/-- The convolution exists at a point precisely when the weighted integral exists there. -/
+abbrev ConvolutionExistsAt [Sub G] (f : G → E) (g : G → E') (x : G)
+    (L : E →L[𝕜] E' →L[𝕜] F) (μ : Measure G := by volume_tac) : Prop :=
+  BochnerIntegralExists (fun t ↦ L (f t) (g (x - t))) μ
+
+/-- Existence of a target-valued convolution at every point. -/
+def ConvolutionExists [Sub G] (f : G → E) (g : G → E') (L : E →L[𝕜] E' →L[𝕜] F)
+    (μ : Measure G := by volume_tac) : Prop :=
+  ∀ x, ConvolutionExistsAt f g x L μ
+
+section Existence
+
+variable {L} [Sub G]
+
+theorem ConvolutionExistsAt.integrable (h : ConvolutionExistsAt f g x L μ) :
+    Integrable (fun t ↦ L (f t) (g (x - t))) μ :=
+  BochnerIntegralExists.integrable h
+
+theorem ConvolutionIntegrableAt.convolutionExistsAt [CompleteSpace F]
+    (h : ConvolutionIntegrableAt f g x L μ) : ConvolutionExistsAt f g x L μ :=
+  h.integrable.bochnerIntegralExists
+
+theorem ConvolutionIntegrable.convolutionExists [CompleteSpace F]
+    (h : ConvolutionIntegrable f g L μ) : ConvolutionExists f g L μ :=
+  fun x ↦ (h x).convolutionExistsAt
+
+theorem convolutionExistsAt_iff [CompleteSpace F] :
+    ConvolutionExistsAt f g x L μ ↔ ConvolutionIntegrableAt f g x L μ :=
+  ⟨fun h ↦ h.integrable, fun h ↦ h.convolutionExistsAt⟩
+
+theorem ConvolutionExists.apply (h : ConvolutionExists f g L μ) (x : G) :
+    ConvolutionExistsAt f g x L μ := h x
+
+end Existence
+
+/-- Convolution at `x` on its exact domain. -/
 noncomputable def convolution [Sub G] (f : G → E) (g : G → E') (L : E →L[𝕜] E' →L[𝕜] F)
-    (μ : Measure G := by volume_tac) : G → F := fun x =>
-  ∫ t, L (f t) (g (x - t)) ∂μ
+    (μ : Measure G) (x : G) (h : ConvolutionExistsAt f g x L μ) : F :=
+  integral μ _ h
 
 /-- The convolution of two functions with respect to a bilinear operation `L` and a measure `μ`. -/
 scoped[Convolution] notation:67 f " ⋆[" L:67 ", " μ:67 "] " g:66 => convolution f g L μ
@@ -418,116 +388,157 @@ scoped[Convolution]
 
 open scoped Convolution
 
-theorem convolution_def [Sub G] : (f ⋆[L, μ] g) x = ∫ t, L (f t) (g (x - t)) ∂μ :=
-  rfl
+theorem hasConvolutionAt_convolution [Sub G] (h : ConvolutionExistsAt f g x L μ) :
+    HasConvolutionAt f g x L μ (convolution f g L μ x h) :=
+  hasBochnerIntegral_integral h
 
-/-- The definition of convolution where the bilinear operator is scalar multiplication.
-Note: it often helps the elaborator to give the type of the convolution explicitly. -/
-theorem convolution_lsmul [Sub G] {f : G → 𝕜} {g : G → F} :
-    (f ⋆[lsmul 𝕜 𝕜, μ] g : G → F) x = ∫ t, f t • g (x - t) ∂μ :=
-  rfl
+theorem convolution_def [Sub G] (h : ConvolutionExistsAt f g x L μ) :
+    (f ⋆[L, μ] g) x h = integral μ (fun t ↦ L (f t) (g (x - t))) h := rfl
 
-/-- The definition of convolution where the bilinear operator is multiplication. -/
-theorem convolution_mul [Sub G] [NormedSpace ℝ 𝕜] {f : G → 𝕜} {g : G → 𝕜} :
-    (f ⋆[mul 𝕜 𝕜, μ] g) x = ∫ t, f t * g (x - t) ∂μ :=
-  rfl
+theorem convolution_lsmul [Sub G] {f : G → 𝕜} {g : G → F}
+    (h : ConvolutionExistsAt f g x (lsmul 𝕜 𝕜) μ) :
+    (f ⋆[lsmul 𝕜 𝕜, μ] g) x h = integral μ (fun t ↦ f t • g (x - t)) h := rfl
+
+theorem convolution_mul [Sub G] [NormedSpace ℝ 𝕜] {f : G → 𝕜} {g : G → 𝕜}
+    (h : ConvolutionExistsAt f g x (mul 𝕜 𝕜) μ) :
+    (f ⋆[mul 𝕜 𝕜, μ] g) x h = integral μ (fun t ↦ f t * g (x - t)) h := rfl
 
 section Group
 
-variable {L} [AddGroup G]
+variable {L} [AddGroup G] {u v : F}
 
-theorem smul_convolution [SMulCommClass ℝ 𝕜 F] {y : 𝕜} : y • f ⋆[L, μ] g = y • (f ⋆[L, μ] g) := by
-  ext; simp only [Pi.smul_apply, convolution_def, ← integral_smul, L.map_smul₂]
+theorem HasConvolutionAt.smul_left [SMulCommClass ℝ 𝕜 F]
+    (h : HasConvolutionAt f g x L μ u) (c : 𝕜) :
+    HasConvolutionAt (c • f) g x L μ (c • u) :=
+  (h.smul_of_comm c).congr (ae_of_all _ fun t ↦ by simp only [Pi.smul_apply, L.map_smul₂])
 
-theorem convolution_smul [SMulCommClass ℝ 𝕜 F] {y : 𝕜} : f ⋆[L, μ] y • g = y • (f ⋆[L, μ] g) := by
-  ext; simp only [Pi.smul_apply, convolution_def, ← integral_smul, (L _).map_smul]
+theorem HasConvolutionAt.smul_right [SMulCommClass ℝ 𝕜 F]
+    (h : HasConvolutionAt f g x L μ u) (c : 𝕜) :
+    HasConvolutionAt f (c • g) x L μ (c • u) :=
+  (h.smul_of_comm c).congr (ae_of_all _ fun t ↦ by simp only [Pi.smul_apply, map_smul])
+
+theorem smul_convolution [SMulCommClass ℝ 𝕜 F] (h : ConvolutionExistsAt f g x L μ) (c : 𝕜) :
+    convolution (c • f) g L μ x (HasConvolutionAt.smul_left h.choose_spec c).bochnerIntegralExists =
+      c • convolution f g L μ x h :=
+  (HasConvolutionAt.smul_left (hasConvolutionAt_convolution L h) c).integral_eq
+
+theorem convolution_smul [SMulCommClass ℝ 𝕜 F] (h : ConvolutionExistsAt f g x L μ) (c : 𝕜) :
+    convolution f (c • g) L μ x
+      (HasConvolutionAt.smul_right h.choose_spec c).bochnerIntegralExists =
+      c • convolution f g L μ x h :=
+  (HasConvolutionAt.smul_right (hasConvolutionAt_convolution L h) c).integral_eq
+
+theorem hasConvolutionAt_zero_left : HasConvolutionAt 0 g x L μ 0 :=
+  HasBochnerIntegral.zero.congr (ae_of_all _ fun t ↦ by simp)
+
+theorem hasConvolutionAt_zero_right : HasConvolutionAt f 0 x L μ 0 :=
+  HasBochnerIntegral.zero.congr (ae_of_all _ fun t ↦ by simp)
 
 @[simp]
-theorem zero_convolution : 0 ⋆[L, μ] g = 0 := by
-  ext
-  simp_rw [convolution_def, Pi.zero_apply, L.map_zero₂, integral_zero]
+theorem zero_convolution :
+    convolution 0 g L μ x hasConvolutionAt_zero_left.bochnerIntegralExists = 0 :=
+  hasConvolutionAt_zero_left.integral_eq
 
 @[simp]
-theorem convolution_zero : f ⋆[L, μ] 0 = 0 := by
-  ext
-  simp_rw [convolution_def, Pi.zero_apply, (L _).map_zero, integral_zero]
+theorem convolution_zero :
+    convolution f 0 L μ x hasConvolutionAt_zero_right.bochnerIntegralExists = 0 :=
+  hasConvolutionAt_zero_right.integral_eq
 
-theorem ConvolutionExistsAt.distrib_add {x : G} (hfg : ConvolutionExistsAt f g x L μ)
-    (hfg' : ConvolutionExistsAt f g' x L μ) :
-    (f ⋆[L, μ] (g + g')) x = (f ⋆[L, μ] g) x + (f ⋆[L, μ] g') x := by
-  simp only [convolution_def, (L _).map_add, Pi.add_apply, integral_add hfg hfg']
+theorem HasConvolutionAt.add_right (h : HasConvolutionAt f g x L μ u)
+    (h' : HasConvolutionAt f g' x L μ v) : HasConvolutionAt f (g + g') x L μ (u + v) :=
+  (h.add h').congr (ae_of_all _ fun t ↦ by simp only [Pi.add_apply, map_add])
 
-theorem ConvolutionExists.distrib_add (hfg : ConvolutionExists f g L μ)
-    (hfg' : ConvolutionExists f g' L μ) : f ⋆[L, μ] (g + g') = f ⋆[L, μ] g + f ⋆[L, μ] g' := by
-  ext x
-  exact (hfg x).distrib_add (hfg' x)
+theorem HasConvolutionAt.add_left (h : HasConvolutionAt f g x L μ u)
+    (h' : HasConvolutionAt f' g x L μ v) : HasConvolutionAt (f + f') g x L μ (u + v) :=
+  (h.add h').congr (ae_of_all _ fun t ↦ by simp only [Pi.add_apply, L.map_add₂])
 
-theorem ConvolutionExistsAt.add_distrib {x : G} (hfg : ConvolutionExistsAt f g x L μ)
-    (hfg' : ConvolutionExistsAt f' g x L μ) :
-    ((f + f') ⋆[L, μ] g) x = (f ⋆[L, μ] g) x + (f' ⋆[L, μ] g) x := by
-  simp only [convolution_def, L.map_add₂, Pi.add_apply, integral_add hfg hfg']
+theorem ConvolutionExistsAt.distrib_add (h : ConvolutionExistsAt f g x L μ)
+    (h' : ConvolutionExistsAt f g' x L μ) :
+    convolution f (g + g') L μ x
+      (HasConvolutionAt.add_right h.choose_spec h'.choose_spec).bochnerIntegralExists =
+      convolution f g L μ x h + convolution f g' L μ x h' :=
+  (HasConvolutionAt.add_right (hasConvolutionAt_convolution L h)
+    (hasConvolutionAt_convolution L h')).integral_eq
 
-theorem ConvolutionExists.add_distrib (hfg : ConvolutionExists f g L μ)
-    (hfg' : ConvolutionExists f' g L μ) : (f + f') ⋆[L, μ] g = f ⋆[L, μ] g + f' ⋆[L, μ] g := by
-  ext x
-  exact (hfg x).add_distrib (hfg' x)
+theorem ConvolutionExists.distrib_add (h : ConvolutionExists f g L μ)
+    (h' : ConvolutionExists f g' L μ) : ConvolutionExists f (g + g') L μ :=
+  fun x ↦ (HasConvolutionAt.add_right (h x).choose_spec (h' x).choose_spec).bochnerIntegralExists
+
+theorem ConvolutionExistsAt.add_distrib (h : ConvolutionExistsAt f g x L μ)
+    (h' : ConvolutionExistsAt f' g x L μ) :
+    convolution (f + f') g L μ x
+      (HasConvolutionAt.add_left h.choose_spec h'.choose_spec).bochnerIntegralExists =
+      convolution f g L μ x h + convolution f' g L μ x h' :=
+  (HasConvolutionAt.add_left (hasConvolutionAt_convolution L h)
+    (hasConvolutionAt_convolution L h')).integral_eq
+
+theorem ConvolutionExists.add_distrib (h : ConvolutionExists f g L μ)
+    (h' : ConvolutionExists f' g L μ) : ConvolutionExists (f + f') g L μ :=
+  fun x ↦ (HasConvolutionAt.add_left (h x).choose_spec (h' x).choose_spec).bochnerIntegralExists
 
 theorem convolution_mono_right {f g g' : G → ℝ} (hfg : ConvolutionExistsAt f g x (lsmul ℝ ℝ) μ)
     (hfg' : ConvolutionExistsAt f g' x (lsmul ℝ ℝ) μ) (hf : ∀ x, 0 ≤ f x) (hg : ∀ x, g x ≤ g' x) :
-    (f ⋆[lsmul ℝ ℝ, μ] g) x ≤ (f ⋆[lsmul ℝ ℝ, μ] g') x := by
-  apply integral_mono hfg hfg'
-  simp only [lsmul_apply, smul_eq_mul]
-  intro t
-  dsimp
-  gcongr
-  exacts [hf _, hg _]
+    (f ⋆[lsmul ℝ ℝ, μ] g) x hfg ≤ (f ⋆[lsmul ℝ ℝ, μ] g') x hfg' :=
+  integral_mono hfg hfg' (fun t ↦ mul_le_mul_of_nonneg_left (hg _) (hf t))
 
 theorem convolution_mono_right_of_nonneg {f g g' : G → ℝ}
-    (hfg' : ConvolutionExistsAt f g' x (lsmul ℝ ℝ) μ) (hf : ∀ x, 0 ≤ f x) (hg : ∀ x, g x ≤ g' x)
-    (hg' : ∀ x, 0 ≤ g' x) : (f ⋆[lsmul ℝ ℝ, μ] g) x ≤ (f ⋆[lsmul ℝ ℝ, μ] g') x := by
-  by_cases H : ConvolutionExistsAt f g x (lsmul ℝ ℝ) μ
-  · exact convolution_mono_right H hfg' hf hg
-  have : (f ⋆[lsmul ℝ ℝ, μ] g) x = 0 := integral_undef H
-  rw [this]
-  exact integral_nonneg fun y => mul_nonneg (hf y) (hg' (x - y))
+    (hfg' : ConvolutionExistsAt f g' x (lsmul ℝ ℝ) μ) (hf : ∀ x, 0 ≤ f x)
+    (hg : ∀ x, g x ≤ g' x) (hg₀ : ∀ x, 0 ≤ g x)
+    (hm : AEStronglyMeasurable (fun t ↦ f t * g (x - t)) μ) :
+    ∃ h : ConvolutionExistsAt f g x (lsmul ℝ ℝ) μ,
+      convolution f g (lsmul ℝ ℝ) μ x h ≤ convolution f g' (lsmul ℝ ℝ) μ x hfg' := by
+  have h : Integrable (fun t ↦ f t * g (x - t)) μ := by
+    refine hfg'.integrable.mono' hm (ae_of_all _ fun t ↦ ?_)
+    rw [Real.norm_of_nonneg (mul_nonneg (hf _) (hg₀ _))]
+    exact mul_le_mul_of_nonneg_left (hg _) (hf _)
+  exact ⟨h.bochnerIntegralExists, convolution_mono_right h.bochnerIntegralExists hfg' hf hg⟩
 
 variable (L)
 
-theorem convolution_congr [MeasurableAdd₂ G] [MeasurableNeg G] [SFinite μ]
-    [IsAddRightInvariant μ] (h1 : f =ᵐ[μ] f') (h2 : g =ᵐ[μ] g') : f ⋆[L, μ] g = f' ⋆[L, μ] g' := by
-  ext x
-  apply integral_congr_ae
-  exact (h1.prodMk <| h2.comp_tendsto
-    (quasiMeasurePreserving_sub_left_of_right_invariant μ x).tendsto_ae).fun_comp ↿fun x y ↦ L x y
+theorem HasConvolutionAt.congr_ae [MeasurableAdd₂ G] [MeasurableNeg G] [SFinite μ]
+    [IsAddRightInvariant μ] (h : HasConvolutionAt f g x L μ u)
+    (h1 : f =ᵐ[μ] f') (h2 : g =ᵐ[μ] g') : HasConvolutionAt f' g' x L μ u :=
+  h.congr ((h1.prodMk <| h2.comp_tendsto
+    (quasiMeasurePreserving_sub_left_of_right_invariant μ x).tendsto_ae).fun_comp
+      ↿fun x y ↦ L x y)
 
-theorem support_convolution_subset_swap : support (f ⋆[L, μ] g) ⊆ support g + support f := by
+theorem convolution_congr [MeasurableAdd₂ G] [MeasurableNeg G] [SFinite μ]
+    [IsAddRightInvariant μ] (h1 : f =ᵐ[μ] f') (h2 : g =ᵐ[μ] g')
+    (h : ConvolutionExistsAt f g x L μ) :
+    convolution f g L μ x h =
+      convolution f' g' L μ x
+        (HasConvolutionAt.congr_ae L h.choose_spec h1 h2).bochnerIntegralExists :=
+  (HasConvolutionAt.congr_ae L (hasConvolutionAt_convolution L h) h1 h2).integral_eq.symm
+
+theorem support_convolution_subset_swap {u : G → F}
+    (h : ∀ x, HasConvolutionAt f g x L μ (u x)) : support u ⊆ support g + support f := by
   intro x h2x
   by_contra hx
   apply h2x
+  refine (h x).unique (HasBochnerIntegral.zero.congr (ae_of_all _ fun t ↦ ?_))
   simp_rw [Set.mem_add, ← exists_and_left, not_exists, not_and_or, notMem_support] at hx
-  rw [convolution_def]
-  convert! integral_zero G F using 2
-  ext t
   rcases hx (x - t) t with (h | h | h)
-  · rw [h, (L _).map_zero]
-  · rw [h, L.map_zero₂]
+  · simp [h]
+  · simp [h]
   · exact (h <| sub_add_cancel x t).elim
 
 section IsAddRightInvariant
 
 variable [MeasurableAdd₂ G] [MeasurableNeg G] [SFinite μ] [IsAddRightInvariant μ]
 
-/-- The convolution of two a.e. strongly measurable functions is a.e. strongly measurable. -/
-@[fun_prop]
+theorem Integrable.ae_convolution_exists [CompleteSpace F] (hf : Integrable f ν)
+    [SFinite ν] (hg : Integrable g μ) : ∀ᵐ x ∂μ, ConvolutionExistsAt f g x L ν :=
+  (hf.convolution_integrand L hg).prod_right_ae.mono fun _ h ↦ h.bochnerIntegralExists
+
 protected theorem AEStronglyMeasurable.convolution (hf : AEStronglyMeasurable f μ)
-    (hg : AEStronglyMeasurable g μ) : AEStronglyMeasurable (f ⋆[L, μ] g) μ := by
-  suffices AEStronglyMeasurable (fun ⟨x, t⟩ ↦ g (x - t)) (μ.productBySections μ) from
-    (L.aestronglyMeasurable_comp₂ hf.comp_snd this).integral_prod_right'
-  exact hg.comp_quasiMeasurePreserving (quasiMeasurePreserving_sub_of_right_invariant μ μ)
+    (hg : AEStronglyMeasurable g μ) {u : G → F}
+    (h : ∀ᵐ x ∂μ, HasConvolutionAt f g x L μ (u x)) : AEStronglyMeasurable u μ :=
+  (hf.convolution_integrand L hg).integral_prod_right' h
 
 theorem Integrable.integrable_convolution (hf : Integrable f μ)
-    (hg : Integrable g μ) : Integrable (f ⋆[L, μ] g) μ :=
-  (hf.convolution_integrand L hg).integral_prod_left
+    (hg : Integrable g μ) {u : G → F}
+    (h : ∀ᵐ x ∂μ, HasConvolutionAt f g x L μ (u x)) : Integrable u μ :=
+  (hf.convolution_integrand L hg).integral_prod_left h
 
 end IsAddRightInvariant
 
@@ -545,53 +556,69 @@ lemma eLpNorm_convolution_integrand_le {p q r : ENNReal} [hpq : p.HolderTriple q
 
 omit [NormedSpace ℝ F] in
 /-- If `MemLp f p μ` and `MemLp g q μ`, where `p` and `q` are Hölder conjugates, then the
-convolution of `f` and `g` exists everywhere. -/
-theorem ConvolutionExists.of_memLp_memLp [SFinite μ] [IsAddRightInvariant μ] {p q : ENNReal}
+convolution integrand is integrable at every point. -/
+theorem ConvolutionIntegrable.of_memLp_memLp [SFinite μ] [IsAddRightInvariant μ] {p q : ENNReal}
     [hpq : p.HolderConjugate q] (hfp : MemLp f p μ) (hgq : MemLp g q μ) :
-    ConvolutionExists f g L μ := by
+    ConvolutionIntegrable f g L μ := by
   intro x
   refine memLp_one_iff_integrable.mp ⟨?_, ?_⟩
   · exact hfp.aestronglyMeasurable.convolution_integrand_snd L hgq.aestronglyMeasurable x
   · exact (eLpNorm_convolution_integrand_le L hfp.aestronglyMeasurable
       hgq.aestronglyMeasurable x).trans_lt (by finiteness)
 
-/-- If `p` and `q` are Hölder conjugates, then the convolution of `f` and `g` is bounded everywhere
-by `‖L‖ₑ * eLpNorm f p μ * eLpNorm g q μ`. -/
+theorem ConvolutionExists.of_memLp_memLp [SFinite μ] [IsAddRightInvariant μ] [CompleteSpace F]
+    {p q : ENNReal} [p.HolderConjugate q] (hfp : MemLp f p μ) (hgq : MemLp g q μ) :
+    ConvolutionExists f g L μ :=
+  (ConvolutionIntegrable.of_memLp_memLp L hfp hgq).convolutionExists
+
 theorem enorm_convolution_le {p q : ENNReal}
     [hpq : p.HolderConjugate q] (hf : AEStronglyMeasurable f μ) (hg : AEStronglyMeasurable g μ)
-    (x₀ : G) : ‖(f ⋆[L, μ] g) x₀‖ₑ ≤ ‖L‖ₑ * eLpNorm f p μ * eLpNorm g q μ :=
-  calc ‖(f ⋆[L, μ] g) x₀‖ₑ ≤ ∫⁻ a, ‖L (f a) (g (x₀ - a))‖ₑ ∂μ := enorm_integral_le_lintegral_enorm _
-    _ = eLpNorm (fun a ↦ L (f a) (g (x₀ - a))) 1 μ := eLpNorm_one_eq_lintegral_enorm.symm
-    _ ≤ ‖L‖ₑ * eLpNorm f p μ * eLpNorm g q μ := eLpNorm_convolution_integrand_le L hf hg x₀
+    (x₀ : G) (h : ConvolutionExistsAt f g x₀ L μ) :
+    ‖convolution f g L μ x₀ h‖ₑ ≤ ‖L‖ₑ * eLpNorm f p μ * eLpNorm g q μ := by
+  refine (enorm_integral_le_lintegral_enorm _ h).trans ?_
+  rw [← eLpNorm_one_eq_lintegral_enorm]
+  exact eLpNorm_convolution_integrand_le L hf hg x₀
 
 end IsAddLeftInvariant
 
-variable [TopologicalSpace G]
-variable [IsTopologicalAddGroup G]
+variable [TopologicalSpace G] [IsTopologicalAddGroup G]
 
 protected theorem _root_.HasCompactSupport.convolution [T2Space G] (hcf : HasCompactSupport f)
-    (hcg : HasCompactSupport g) : HasCompactSupport (f ⋆[L, μ] g) :=
+    (hcg : HasCompactSupport g) {u : G → F} (h : ∀ x, HasConvolutionAt f g x L μ (u x)) :
+    HasCompactSupport u :=
   (hcg.isCompact.add hcf).of_isClosed_subset isClosed_closure <|
     closure_minimal
-      ((support_convolution_subset_swap L).trans <| add_subset_add subset_closure subset_closure)
+      ((support_convolution_subset_swap L h).trans <| add_subset_add subset_closure subset_closure)
       (hcg.isCompact.add hcf).isClosed
 
 variable [BorelSpace G] [TopologicalSpace P]
 
+theorem _root_.HasCompactSupport.convolutionExists_right [CompleteSpace F]
+    (hcg : HasCompactSupport g) (hf : LocallyIntegrable f μ) (hg : Continuous g) :
+    ConvolutionExists f g L μ :=
+  (hcg.convolutionIntegrable_right L hf hg).convolutionExists
+
+theorem _root_.HasCompactSupport.convolutionExists_left_of_continuous_right [CompleteSpace F]
+    (hcf : HasCompactSupport f) (hf : LocallyIntegrable f μ) (hg : Continuous g) :
+    ConvolutionExists f g L μ :=
+  (hcf.convolutionIntegrable_left_of_continuous_right L hf hg).convolutionExists
+
+omit [BorelSpace G] in
 /-- The convolution `f * g` is continuous if `f` is locally integrable and `g` is continuous and
 compactly supported. Version where `g` depends on an additional parameter in a subset `s` of
 a parameter space `P` (and the compact support `k` is independent of the parameter in `s`). -/
 theorem continuousOn_convolution_right_with_param {g : P → G → E'} {s : Set P} {k : Set G}
     (hk : IsCompact k) (hgs : ∀ p, ∀ x, p ∈ s → x ∉ k → g p x = 0)
-    (hf : LocallyIntegrable f μ) (hg : ContinuousOn ↿g (s ×ˢ univ)) :
-    ContinuousOn (fun q : P × G => (f ⋆[L, μ] g q.1) q.2) (s ×ˢ univ) := by
+    (hf : LocallyIntegrable f μ) (hg : ContinuousOn ↿g (s ×ˢ univ))
+    {u : P × G → F} (h : ∀ q ∈ s ×ˢ (univ : Set G), HasConvolutionAt f (g q.1) q.2 L μ (u q)) :
+    ContinuousOn u (s ×ˢ univ) := by
   /- First get rid of the case where the space is not locally compact. Then `g` vanishes everywhere
   and the conclusion is trivial. -/
   by_cases! H : ∀ p ∈ s, ∀ x, g p x = 0
   · apply (continuousOn_const (c := 0)).congr
     rintro ⟨p, x⟩ ⟨hp, -⟩
-    apply integral_eq_zero_of_ae (Eventually.of_forall (fun y ↦ ?_))
-    simp [H p hp _]
+    refine (h (p, x) ⟨hp, mem_univ _⟩).unique (HasBochnerIntegral.zero.congr ?_)
+    exact ae_of_all _ fun y ↦ by simp [H p hp]
   have : LocallyCompactSpace G := by
     rcases H with ⟨p, hp, x, hx⟩
     have A : support (g p) ⊆ k := support_subset_iff'.2 (fun y hy ↦ hgs p y hp hy)
@@ -616,9 +643,9 @@ theorem continuousOn_convolution_right_with_param {g : P → G → E'} {s : Set 
     rw [this]
     refine hg.comp (by fun_prop) ?_
     simp +contextual [s', MapsTo]
-  have B : ContinuousOn (fun a ↦ ∫ x, L (f x) (g' a x) ∂μ) s' := by
-    apply continuousOn_integral_bilinear_of_locally_integrable_of_compact_support L k'_comp A _
-      (hf.integrableOn_isCompact k'_comp)
+  have B : ContinuousOn u s' := by
+    refine continuousOn_integral_bilinear_of_locally_integrable_of_compact_support L k'_comp A ?_
+      (hf.integrableOn_isCompact k'_comp) (fun p hp ↦ h p ⟨hp.1, mem_univ _⟩)
     rintro ⟨p, x⟩ y ⟨hp, hx⟩ hy
     apply hgs p _ hp
     contrapose hy
@@ -626,44 +653,44 @@ theorem continuousOn_convolution_right_with_param {g : P → G → E'} {s : Set 
   apply ContinuousWithinAt.mono_of_mem_nhdsWithin (B (q₀, x₀) ⟨hq₀, mem_of_mem_nhds ht⟩)
   exact mem_nhdsWithin_prod_iff.2 ⟨s, self_mem_nhdsWithin, t, nhdsWithin_le_nhds ht, Subset.rfl⟩
 
-/-- The convolution `f * g` is continuous if `f` is locally integrable and `g` is continuous and
-compactly supported. Version where `g` depends on an additional parameter in an open subset `s` of
-a parameter space `P` (and the compact support `k` is independent of the parameter in `s`),
-given in terms of compositions with an additional continuous map. -/
+omit [BorelSpace G] in
 theorem continuousOn_convolution_right_with_param_comp {s : Set P} {v : P → G}
     (hv : ContinuousOn v s) {g : P → G → E'} {k : Set G} (hk : IsCompact k)
     (hgs : ∀ p, ∀ x, p ∈ s → x ∉ k → g p x = 0) (hf : LocallyIntegrable f μ)
-    (hg : ContinuousOn ↿g (s ×ˢ univ)) : ContinuousOn (fun x => (f ⋆[L, μ] g x) (v x)) s := by
-  apply
-    (continuousOn_convolution_right_with_param L hk hgs hf hg).comp (continuousOn_id.prodMk hv)
+    (hg : ContinuousOn ↿g (s ×ˢ univ)) {u : P × G → F}
+    (h : ∀ q ∈ s ×ˢ (univ : Set G), HasConvolutionAt f (g q.1) q.2 L μ (u q)) :
+    ContinuousOn (fun x ↦ u (x, v x)) s := by
+  apply (continuousOn_convolution_right_with_param L hk hgs hf hg h).comp
+    (continuousOn_id.prodMk hv)
   intro x hx
-  simp only [hx, prodMk_mem_set_prod_eq, mem_univ, and_self_iff, _root_.id]
+  exact ⟨hx, mem_univ _⟩
 
-/-- The convolution is continuous if one function is locally integrable and the other has compact
-support and is continuous. -/
+omit [BorelSpace G] in
 theorem _root_.HasCompactSupport.continuous_convolution_right (hcg : HasCompactSupport g)
-    (hf : LocallyIntegrable f μ) (hg : Continuous g) : Continuous (f ⋆[L, μ] g) := by
+    (hf : LocallyIntegrable f μ) (hg : Continuous g) {u : G → F}
+    (h : ∀ x, HasConvolutionAt f g x L μ (u x)) : Continuous u := by
   rw [← continuousOn_univ]
-  let g' : G → G → E' := fun _ q => g q
-  have : ContinuousOn ↿g' (univ ×ˢ univ) := (hg.comp continuous_snd).continuousOn
+  let g' : G → G → E' := fun _ q ↦ g q
+  have h' : ContinuousOn ↿g' (univ ×ˢ univ) := (hg.comp continuous_snd).continuousOn
   exact continuousOn_convolution_right_with_param_comp L
     (continuousOn_univ.2 continuous_id) hcg
-    (fun p x _ hx => image_eq_zero_of_notMem_tsupport hx) hf this
+    (fun p x _ hx ↦ image_eq_zero_of_notMem_tsupport hx) hf h' (u := fun q ↦ u q.2)
+    (fun q _ ↦ h q.2)
 
-/-- The convolution is continuous if one function is integrable and the other is bounded and
-continuous. -/
+omit [BorelSpace G] in
 theorem _root_.BddAbove.continuous_convolution_right_of_integrable
-    [FirstCountableTopology G] [SecondCountableTopologyEither G E']
-    (hbg : BddAbove (range fun x => ‖g x‖)) (hf : Integrable f μ) (hg : Continuous g) :
-    Continuous (f ⋆[L, μ] g) := by
-  refine continuous_iff_continuousAt.mpr fun x₀ => ?_
-  have : ∀ᶠ x in 𝓝 x₀, ∀ᵐ t : G ∂μ, ‖L (f t) (g (x - t))‖ ≤ ‖L‖ * ‖f t‖ * ⨆ i, ‖g i‖ := by
-    filter_upwards with x; filter_upwards with t
+    [FirstCountableTopology G]
+    (hbg : BddAbove (range fun x ↦ ‖g x‖)) (hf : Integrable f μ) (hg : Continuous g)
+    {u : G → F} (h : ∀ x, HasConvolutionAt f g x L μ (u x)) : Continuous u := by
+  refine continuous_iff_continuousAt.mpr fun x₀ ↦ ?_
+  have hb : ∀ᶠ x in 𝓝 x₀, ∀ᵐ t : G ∂μ, ‖L (f t) (g (x - t))‖ ≤ ‖L‖ * ‖f t‖ * ⨆ i, ‖g i‖ := by
+    filter_upwards with x
+    filter_upwards with t
     apply_rules [L.le_of_opNorm₂_le_of_le, le_rfl, le_ciSup hbg (x - t)]
-  refine continuousAt_of_dominated ?_ this (by fun_prop) ?_
-  · exact Eventually.of_forall fun x =>
-      hf.aestronglyMeasurable.convolution_integrand_snd' L hg.aestronglyMeasurable
-  · filter_upwards with t; fun_prop
+  refine continuousAt_of_dominated (F := fun x t ↦ L (f t) (g (x - t)))
+    (h x₀) (Eventually.of_forall h) hb (by fun_prop) ?_
+  filter_upwards with t
+  fun_prop
 
 end Group
 
@@ -671,70 +698,87 @@ section CommGroup
 
 variable [AddCommGroup G]
 
-theorem support_convolution_subset : support (f ⋆[L, μ] g) ⊆ support f + support g :=
-  (support_convolution_subset_swap L).trans (add_comm _ _).subset
+theorem support_convolution_subset {u : G → F} (h : ∀ x, HasConvolutionAt f g x L μ (u x)) :
+    support u ⊆ support f + support g :=
+  (support_convolution_subset_swap L h).trans (add_comm _ _).subset
 
 variable [MeasurableNeg G] [MeasurableAdd G]
 variable [IsAddLeftInvariant μ] [IsNegInvariant μ]
 
 section Measurable
 
-/-- Commutativity of convolution -/
-theorem convolution_flip : g ⋆[L.flip, μ] f = f ⋆[L, μ] g := by
-  ext1 x
-  simp_rw [convolution_def]
-  rw [← integral_sub_left_eq_self _ μ x]
-  simp_rw [sub_sub_self, flip_apply]
+theorem HasConvolutionAt.flip {v : F} (h : HasConvolutionAt f g x L μ v) :
+    HasConvolutionAt g f x L.flip μ v := by
+  refine (h.comp_measurePreserving (μ.measurePreserving_sub_left x)).congr ?_
+  filter_upwards with t
+  simp
 
-/-- Special case of `convolution_flip` when `L` is symmetric. -/
-theorem convolution_symm (L : E →L[𝕜] E →L[𝕜] F) (hL : L.flip = L) :
-    f ⋆[L, μ] f' = f' ⋆[L, μ] f := by
-  rw [← convolution_flip, hL]
+theorem convolutionExistsAt_flip :
+    ConvolutionExistsAt g f x L.flip μ ↔ ConvolutionExistsAt f g x L μ :=
+  ⟨fun h ↦ (HasConvolutionAt.flip L.flip h.choose_spec).bochnerIntegralExists,
+    fun h ↦ (HasConvolutionAt.flip L h.choose_spec).bochnerIntegralExists⟩
 
-/-- The symmetric definition of convolution. -/
-theorem convolution_eq_swap : (f ⋆[L, μ] g) x = ∫ t, L (f (x - t)) (g t) ∂μ := by
-  rw [← convolution_flip]; rfl
+theorem ConvolutionExistsAt.integrable_swap (h : ConvolutionExistsAt f g x L μ) :
+    Integrable (fun t ↦ L (f (x - t)) (g t)) μ :=
+  (HasConvolutionAt.flip L h.choose_spec).integrable
 
-/-- The symmetric definition of convolution where the bilinear operator is scalar multiplication. -/
-theorem convolution_lsmul_swap {f : G → 𝕜} {g : G → F} :
-    (f ⋆[lsmul 𝕜 𝕜, μ] g : G → F) x = ∫ t, f (x - t) • g t ∂μ :=
-  convolution_eq_swap _
+theorem convolution_flip (h : ConvolutionExistsAt f g x L μ) :
+    convolution g f L.flip μ x ((convolutionExistsAt_flip L).mpr h) = convolution f g L μ x h :=
+  (HasConvolutionAt.flip L (hasConvolutionAt_convolution L h)).integral_eq
 
-/-- The symmetric definition of convolution where the bilinear operator is multiplication. -/
-theorem convolution_mul_swap [NormedSpace ℝ 𝕜] {f : G → 𝕜} {g : G → 𝕜} :
-    (f ⋆[mul 𝕜 𝕜, μ] g) x = ∫ t, f (x - t) * g t ∂μ :=
-  convolution_eq_swap _
+theorem convolution_symm (L : E →L[𝕜] E →L[𝕜] F) (hL : L.flip = L)
+    (h : ConvolutionExistsAt f f' x L μ) (h' : ConvolutionExistsAt f' f x L μ) :
+    convolution f f' L μ x h = convolution f' f L μ x h' := by
+  have he := HasConvolutionAt.flip L (hasConvolutionAt_convolution L h)
+  rw [hL] at he
+  exact he.integral_eq.symm
 
-/-- The convolution of two even functions is also even. -/
-theorem convolution_neg_of_neg_eq (h1 : ∀ᵐ x ∂μ, f (-x) = f x) (h2 : ∀ᵐ x ∂μ, g (-x) = g x) :
-    (f ⋆[L, μ] g) (-x) = (f ⋆[L, μ] g) x :=
-  calc
-    ∫ t : G, (L (f t)) (g (-x - t)) ∂μ = ∫ t : G, (L (f (-t))) (g (x + t)) ∂μ := by
-      apply integral_congr_ae
-      filter_upwards [h1, (eventually_add_left_iff μ x).2 h2] with t ht h't
-      simp_rw [ht, ← h't, neg_add']
-    _ = ∫ t : G, (L (f t)) (g (x - t)) ∂μ := by
-      rw [← integral_neg_eq_self]
-      simp only [neg_neg, ← sub_eq_add_neg]
+theorem convolution_eq_swap (h : ConvolutionExistsAt f g x L μ) :
+    convolution f g L μ x h = integral μ (fun t ↦ L (f (x - t)) (g t))
+      ((convolutionExistsAt_flip L).mpr h) :=
+  (convolution_flip L h).symm
+
+theorem convolution_lsmul_swap {f : G → 𝕜} {g : G → F}
+    (h : ConvolutionExistsAt f g x (lsmul 𝕜 𝕜) μ) :
+    convolution f g (lsmul 𝕜 𝕜) μ x h =
+      integral μ (fun t ↦ f (x - t) • g t) ((convolutionExistsAt_flip (lsmul 𝕜 𝕜)).mpr h) :=
+  convolution_eq_swap _ h
+
+theorem convolution_mul_swap [NormedSpace ℝ 𝕜] {f : G → 𝕜} {g : G → 𝕜}
+    (h : ConvolutionExistsAt f g x (mul 𝕜 𝕜) μ) :
+    convolution f g (mul 𝕜 𝕜) μ x h =
+      integral μ (fun t ↦ f (x - t) * g t) ((convolutionExistsAt_flip (mul 𝕜 𝕜)).mpr h) :=
+  convolution_eq_swap _ h
+
+theorem HasConvolutionAt.neg_of_neg_eq {v : F} (h : HasConvolutionAt f g x L μ v)
+    (h1 : ∀ᵐ t ∂μ, f (-t) = f t) (h2 : ∀ᵐ t ∂μ, g (-t) = g t) :
+    HasConvolutionAt f g (-x) L μ v := by
+  refine (HasBochnerIntegral.of_invariant (fun t ↦ -t)
+    measurable_neg (map_neg_eq_self μ) h).congr ?_
+  filter_upwards [h1, (eventually_add_left_iff μ x).2 h2] with t ht ht'
+  simp only [ht, sub_neg_eq_add, ← ht', neg_add']
+
+theorem convolution_neg_of_neg_eq (h1 : ∀ᵐ t ∂μ, f (-t) = f t)
+    (h2 : ∀ᵐ t ∂μ, g (-t) = g t) (h : ConvolutionExistsAt f g x L μ) :
+    convolution f g L μ (-x)
+      (HasConvolutionAt.neg_of_neg_eq L h.choose_spec h1 h2).bochnerIntegralExists =
+      convolution f g L μ x h :=
+  (HasConvolutionAt.neg_of_neg_eq L (hasConvolutionAt_convolution L h) h1 h2).integral_eq
 
 end Measurable
 
-variable [TopologicalSpace G]
-variable [IsTopologicalAddGroup G]
-variable [BorelSpace G]
+variable [TopologicalSpace G] [IsTopologicalAddGroup G]
 
 theorem _root_.HasCompactSupport.continuous_convolution_left
-    (hcf : HasCompactSupport f) (hf : Continuous f) (hg : LocallyIntegrable g μ) :
-    Continuous (f ⋆[L, μ] g) := by
-  rw [← convolution_flip]
-  exact hcf.continuous_convolution_right L.flip hg hf
+    (hcf : HasCompactSupport f) (hf : Continuous f) (hg : LocallyIntegrable g μ)
+    {u : G → F} (h : ∀ x, HasConvolutionAt f g x L μ (u x)) : Continuous u :=
+  hcf.continuous_convolution_right L.flip hg hf fun x ↦ HasConvolutionAt.flip L (h x)
 
 theorem _root_.BddAbove.continuous_convolution_left_of_integrable
-    [FirstCountableTopology G] [SecondCountableTopologyEither G E]
-    (hbf : BddAbove (range fun x => ‖f x‖)) (hf : Continuous f) (hg : Integrable g μ) :
-    Continuous (f ⋆[L, μ] g) := by
-  rw [← convolution_flip]
-  exact hbf.continuous_convolution_right_of_integrable L.flip hg hf
+    [FirstCountableTopology G]
+    (hbf : BddAbove (range fun x ↦ ‖f x‖)) (hf : Continuous f) (hg : Integrable g μ)
+    {u : G → F} (h : ∀ x, HasConvolutionAt f g x L μ (u x)) : Continuous u :=
+  hbf.continuous_convolution_right_of_integrable L.flip hg hf fun x ↦ HasConvolutionAt.flip L (h x)
 
 end CommGroup
 
@@ -742,13 +786,10 @@ section NormedAddCommGroup
 
 variable [SeminormedAddCommGroup G]
 
-/-- Compute `(f ⋆ g) x₀` if the support of the `f` is within `Metric.ball 0 R`, and `g` is constant
-on `Metric.ball x₀ R`.
-
-We can simplify the RHS further if we assume `f` is integrable, but also if `L = (•)` or more
-generally if `L` has an `AntilipschitzWith`-condition. -/
 theorem convolution_eq_right' {x₀ : G} {R : ℝ} (hf : support f ⊆ ball (0 : G) R)
-    (hg : ∀ x ∈ ball x₀ R, g x = g x₀) : (f ⋆[L, μ] g) x₀ = ∫ t, L (f t) (g x₀) ∂μ := by
+    (hg : ∀ x ∈ ball x₀ R, g x = g x₀) (h : ConvolutionExistsAt f g x₀ L μ)
+    (hu : BochnerIntegralExists (fun t ↦ L (f t) (g x₀)) μ) :
+    convolution f g L μ x₀ h = integral μ (fun t ↦ L (f t) (g x₀)) hu := by
   have h2 : ∀ t, L (f t) (g (x₀ - t)) = L (f t) (g x₀) := fun t ↦ by
     by_cases ht : t ∈ support f
     · have h2t := hf ht
@@ -758,29 +799,15 @@ theorem convolution_eq_right' {x₀ : G} {R : ℝ} (hf : support f ⊆ ball (0 :
       rw [hg h2t]
     · rw [notMem_support] at ht
       simp_rw [ht, L.map_zero₂]
-  simp_rw [convolution_def, h2]
+  exact ((hasConvolutionAt_convolution L h).congr (ae_of_all _ h2)).integral_eq.symm
 
-variable [BorelSpace G] [SecondCountableTopology G]
-variable [IsAddLeftInvariant μ] [SFinite μ]
-
-/-- Approximate `(f ⋆ g) x₀` if the support of the `f` is bounded within a ball, and `g` is near
-`g x₀` on a ball with the same radius around `x₀`. See `dist_convolution_le` for a special case.
-
-We can simplify the second argument of `dist` further if we add some extra type-classes on `E`
-and `𝕜` or if `L` is scalar multiplication. -/
-theorem dist_convolution_le' {x₀ : G} {R ε : ℝ} {z₀ : E'} (hε : 0 ≤ ε) (hif : Integrable f μ)
-    (hf : support f ⊆ ball (0 : G) R) (hmg : AEStronglyMeasurable g μ)
-    (hg : ∀ x ∈ ball x₀ R, dist (g x) z₀ ≤ ε) :
-    dist ((f ⋆[L, μ] g : G → F) x₀) (∫ t, L (f t) z₀ ∂μ) ≤ (‖L‖ * ∫ x, ‖f x‖ ∂μ) * ε := by
-  have hfg : ConvolutionExistsAt f g x₀ L μ := by
-    refine BddAbove.convolutionExistsAt L ?_ Metric.isOpen_ball.measurableSet (Subset.trans ?_ hf)
-      hif.integrableOn hmg
-    swap; · refine fun t => mt fun ht : f t = 0 => ?_; simp_rw [ht, L.map_zero₂]
-    rw [bddAbove_def]
-    refine ⟨‖z₀‖ + ε, ?_⟩
-    rintro _ ⟨x, hx, rfl⟩
-    refine norm_le_norm_add_const_of_dist_le (hg x ?_)
-    rwa [mem_ball_iff_norm, norm_sub_rev, ← mem_ball_zero_iff]
+/-- Estimate two specified values directly. Neither the convolution nor the
+comparison integral needs to exist away from the point of evaluation. -/
+theorem dist_convolution_le' {x₀ : G} {R ε : ℝ} {z₀ : E'} {u v : F} (hε : 0 ≤ ε)
+    (hif : Integrable f μ) (hf : support f ⊆ ball (0 : G) R)
+    (hg : ∀ x ∈ ball x₀ R, dist (g x) z₀ ≤ ε)
+    (hu : HasConvolutionAt f g x₀ L μ u) (hv : HasBochnerIntegral (fun t ↦ L (f t) z₀) v μ) :
+    dist u v ≤ (‖L‖ * integral μ (fun x ↦ ‖f x‖) hif.norm.bochnerIntegralExists) * ε := by
   have h2 : ∀ t, dist (L (f t) (g (x₀ - t))) (L (f t) z₀) ≤ ‖L (f t)‖ * ε := by
     intro t; by_cases ht : t ∈ support f
     · have h2t := hf ht
@@ -793,53 +820,39 @@ theorem dist_convolution_le' {x₀ : G} {R ε : ℝ} {z₀ : E'} (hε : 0 ≤ ε
     · rw [notMem_support] at ht
       simp_rw [ht, L.map_zero₂, L.map_zero, norm_zero, zero_mul, dist_self]
       rfl
-  simp_rw [convolution_def]
-  simp_rw [dist_eq_norm] at h2 ⊢
-  rw [← integral_sub hfg.integrable]; swap; · exact (L.flip z₀).integrable_comp hif
-  refine (norm_integral_le_of_norm_le ((L.integrable_comp hif).norm.mul_const ε)
-    (Eventually.of_forall h2)).trans ?_
-  rw [integral_mul_const]
-  gcongr
-  have h3 : ∀ t, ‖L (f t)‖ ≤ ‖L‖ * ‖f t‖ := by
-    intro t
-    exact L.le_opNorm (f t)
-  refine (integral_mono (L.integrable_comp hif).norm (hif.norm.const_mul _) h3).trans_eq ?_
-  rw [integral_const_mul]
+  let r := integral μ (fun x ↦ ‖f x‖) hif.norm.bochnerIntegralExists
+  have hbound : HasBochnerIntegral (fun t ↦ ε * (‖L‖ * ‖f t‖)) (ε * (‖L‖ * r)) μ :=
+    ((hasBochnerIntegral_integral hif.norm.bochnerIntegralExists).smul ‖L‖).smul ε
+  have hd := hu.sub hv
+  rw [dist_eq_norm, mul_comm _ ε]
+  refine (hd.norm_le.trans_eq (L1.norm_of_fun_eq_integral_norm hd.integrable)).trans ?_
+  refine (hasBochnerIntegral_integral hd.integrable.norm.bochnerIntegralExists).mono hbound ?_
+  filter_upwards with t
+  rw [Pi.sub_apply, ← dist_eq_norm, mul_comm ε]
+  exact (h2 t).trans (mul_le_mul_of_nonneg_right (L.le_opNorm _) hε)
 
-variable [NormedSpace ℝ E] [NormedSpace ℝ E'] [CompleteSpace E']
+variable [NormedSpace ℝ E']
 
-/-- Approximate `f ⋆ g` if the support of the `f` is bounded within a ball, and `g` is near `g x₀`
-on a ball with the same radius around `x₀`.
+theorem dist_convolution_le {f : G → ℝ} {x₀ : G} {R ε : ℝ} {z₀ u : E'} (hε : 0 ≤ ε)
+    (hf : support f ⊆ ball (0 : G) R) (hnf : ∀ x, 0 ≤ f x) (hintf : HasBochnerIntegral f 1 μ)
+    (hg : ∀ x ∈ ball x₀ R, dist (g x) z₀ ≤ ε)
+    (hu : HasConvolutionAt f g x₀ (lsmul ℝ ℝ) μ u) : dist u z₀ ≤ ε := by
+  have hv : HasBochnerIntegral (fun t ↦ f t • z₀) z₀ μ := by
+    simpa [Function.comp_def] using
+      hintf.continuousLinearMap (ContinuousLinearMap.toSpanSingleton ℝ z₀)
+  have hnorm : HasBochnerIntegral (fun x ↦ ‖f x‖) 1 μ :=
+    hintf.congr (ae_of_all _ fun x ↦ (Real.norm_of_nonneg (hnf x)).symm)
+  refine (dist_convolution_le' (lsmul ℝ ℝ) hε hintf.integrable hf hg hu hv).trans ?_
+  rw [hnorm.integral_eq, mul_one]
+  exact (mul_le_mul_of_nonneg_right opNorm_lsmul_le hε).trans_eq (one_mul ε)
 
-This is a special case of `dist_convolution_le'` where `L` is `(•)`, `f` has integral 1 and `f` is
-nonnegative. -/
-theorem dist_convolution_le {f : G → ℝ} {x₀ : G} {R ε : ℝ} {z₀ : E'} (hε : 0 ≤ ε)
-    (hf : support f ⊆ ball (0 : G) R) (hnf : ∀ x, 0 ≤ f x) (hintf : ∫ x, f x ∂μ = 1)
-    (hmg : AEStronglyMeasurable g μ) (hg : ∀ x ∈ ball x₀ R, dist (g x) z₀ ≤ ε) :
-    dist ((f ⋆[lsmul ℝ ℝ, μ] g : G → E') x₀) z₀ ≤ ε := by
-  have hif : Integrable f μ := integrable_of_integral_eq_one hintf
-  convert! (dist_convolution_le' (lsmul ℝ ℝ) hε hif hf hmg hg).trans _
-  · simp_rw [lsmul_apply, integral_smul_const, hintf, one_smul]
-  · simp_rw [Real.norm_of_nonneg (hnf _), hintf, mul_one]
-    exact (mul_le_mul_of_nonneg_right opNorm_lsmul_le hε).trans_eq (one_mul ε)
-
-/-- `(φ i ⋆ g i) (k i)` tends to `z₀` as `i` tends to some filter `l` if
-* `φ` is a sequence of nonnegative functions with integral `1` as `i` tends to `l`;
-* The support of `φ` tends to small neighborhoods around `(0 : G)` as `i` tends to `l`;
-* `g i` is `mu`-a.e. strongly measurable as `i` tends to `l`;
-* `g i x` tends to `z₀` as `(i, x)` tends to `l ×ˢ 𝓝 x₀`;
-* `k i` tends to `x₀`.
-
-See also `ContDiffBump.convolution_tendsto_right`.
--/
 theorem convolution_tendsto_right {ι} {g : ι → G → E'} {l : Filter ι} {x₀ : G} {z₀ : E'}
-    {φ : ι → G → ℝ} {k : ι → G} (hnφ : ∀ᶠ i in l, ∀ x, 0 ≤ φ i x)
-    (hiφ : ∀ᶠ i in l, ∫ x, φ i x ∂μ = 1)
-    -- todo: we could weaken this to "the integral tends to 1"
-    (hφ : Tendsto (fun n => support (φ n)) l (𝓝 0).smallSets)
-    (hmg : ∀ᶠ i in l, AEStronglyMeasurable (g i) μ) (hcg : Tendsto (uncurry g) (l ×ˢ 𝓝 x₀) (𝓝 z₀))
-    (hk : Tendsto k l (𝓝 x₀)) :
-    Tendsto (fun i : ι => (φ i ⋆[lsmul ℝ ℝ, μ] g i : G → E') (k i)) l (𝓝 z₀) := by
+    {φ : ι → G → ℝ} {k : ι → G} {u : ι → E'}
+    (hnφ : ∀ᶠ i in l, ∀ x, 0 ≤ φ i x) (hiφ : ∀ᶠ i in l, HasBochnerIntegral (φ i) 1 μ)
+    (hφ : Tendsto (fun n ↦ support (φ n)) l (𝓝 0).smallSets)
+    (hcg : Tendsto (uncurry g) (l ×ˢ 𝓝 x₀) (𝓝 z₀)) (hk : Tendsto k l (𝓝 x₀))
+    (hu : ∀ᶠ i in l, HasConvolutionAt (φ i) (g i) (k i) (lsmul ℝ ℝ) μ (u i)) :
+    Tendsto u l (𝓝 z₀) := by
   simp_rw [tendsto_smallSets_iff] at hφ
   rw [Metric.tendsto_nhds] at hcg ⊢
   simp_rw [Metric.eventually_prod_nhds_iff] at hcg
@@ -849,13 +862,13 @@ theorem convolution_tendsto_right {ι} {g : ι → G → E'} {l : Filter ι} {x�
   dsimp only [uncurry] at hgδ
   have h2k := hk.eventually (ball_mem_nhds x₀ <| half_pos hδ)
   have h2φ := hφ (ball (0 : G) _) <| ball_mem_nhds _ (half_pos hδ)
-  filter_upwards [hp, h2k, h2φ, hnφ, hiφ, hmg] with i hpi hki hφi hnφi hiφi hmgi
+  filter_upwards [hp, h2k, h2φ, hnφ, hiφ, hu] with i hpi hki hφi hnφi hiφi hui
   have hgi : dist (g i (k i)) z₀ < ε / 3 := hgδ hpi (hki.trans <| half_lt_self hδ)
   have h1 : ∀ x' ∈ ball (k i) (δ / 2), dist (g i x') (g i (k i)) ≤ ε / 3 + ε / 3 := by
     intro x' hx'
     grw [dist_triangle_right, hgδ hpi ?_, hgi]
     grw [dist_triangle, hx'.out, hki, add_halves]
-  have := dist_convolution_le (add_pos h2ε h2ε).le hφi hnφi hiφi hmgi h1
+  have := dist_convolution_le (add_pos h2ε h2ε).le hφi hnφi hiφi h1 hui
   refine ((dist_triangle _ _ _).trans_lt (add_lt_add_of_le_of_lt this hgi)).trans_eq ?_
   ring
 
@@ -865,121 +878,124 @@ end Measurability
 
 end NontriviallyNormedField
 
-open scoped Convolution
-
 section RCLike
-variable [RCLike 𝕜]
-variable [NormedSpace 𝕜 E]
-variable [NormedSpace 𝕜 E']
-variable [NormedSpace 𝕜 E'']
-variable [NormedSpace ℝ F] [NormedSpace 𝕜 F]
-variable [SigmaAlgebra G] {μ ν : Measure G}
-variable (L : E →L[𝕜] E' →L[𝕜] F)
+
+variable [RCLike 𝕜] [NormedSpace 𝕜 E] [NormedSpace 𝕜 E'] [NormedSpace 𝕜 E'']
+  [NormedSpace ℝ F] [NormedSpace 𝕜 F] [SigmaAlgebra G] {μ ν : Measure G}
+  (L : E →L[𝕜] E' →L[𝕜] F)
 
 section Assoc
-variable [CompleteSpace F]
-variable [NormedAddCommGroup F'] [NormedSpace ℝ F'] [NormedSpace 𝕜 F'] [CompleteSpace F']
-variable [NormedAddCommGroup F''] [NormedSpace ℝ F''] [NormedSpace 𝕜 F''] [CompleteSpace F'']
-variable {k : G → E''}
-variable (L₂ : F →L[𝕜] E'' →L[𝕜] F')
-variable (L₃ : E →L[𝕜] F'' →L[𝕜] F')
-variable (L₄ : E' →L[𝕜] E'' →L[𝕜] F'')
-variable [AddGroup G]
-variable [SFinite μ] [SFinite ν] [IsAddRightInvariant μ]
 
-theorem integral_convolution [MeasurableAdd₂ G] [MeasurableNeg G] [NormedSpace ℝ E]
-    [NormedSpace ℝ E'] [CompleteSpace E] [CompleteSpace E'] (hf : Integrable f ν)
-    (hg : Integrable g μ) : ∫ x, (f ⋆[L, ν] g) x ∂μ = L (∫ x, f x ∂ν) (∫ x, g x ∂μ) := by
-  refine (integral_integral_swap (by apply hf.convolution_integrand L hg)).trans ?_
-  simp_rw [integral_comp_comm _ (hg.comp_sub_right _), integral_sub_right_eq_self]
-  exact (L.flip (∫ x, g x ∂μ)).integral_comp_comm hf
+variable [NormedAddCommGroup F'] [NormedSpace ℝ F'] [NormedSpace 𝕜 F']
+  [NormedAddCommGroup F''] [NormedSpace ℝ F''] [NormedSpace 𝕜 F'']
+  {k : G → E''} {u : G → F} {v : G → F''}
+  (L₂ : F →L[𝕜] E'' →L[𝕜] F') (L₃ : E →L[𝕜] F'' →L[𝕜] F')
+  (L₄ : E' →L[𝕜] E'' →L[𝕜] F'')
+  [AddGroup G] [SFinite μ] [SFinite ν] [IsAddRightInvariant μ]
+  [MeasurableAdd₂ G] [MeasurableNeg G]
 
-variable [MeasurableAdd₂ G] [IsAddRightInvariant ν] [MeasurableNeg G]
+/-- The integral of any representative of the a.e. convolution is the pairing of
+the integrals. This holds without completeness of the input or output spaces. -/
+theorem hasBochnerIntegral_convolution [NormedSpace ℝ E] [NormedSpace ℝ E'] {a : E} {b : E'}
+    (hf : HasBochnerIntegral f a ν) (hg : HasBochnerIntegral g b μ)
+    (hu : ∀ᵐ x ∂μ, HasConvolutionAt f g x L ν (u x)) :
+    HasBochnerIntegral u (L a b) μ := by
+  have hp := (HasBochnerIntegral.prod_bilin L hf hg).comp_measurePreserving
+    (measurePreserving_prod_sub_swap μ ν)
+  have he : HasBochnerSectionIntegrals (fun p : G × G ↦ L (f p.2) (g (p.1 - p.2))) u μ ν := hu
+  exact (he.hasBochnerIntegral_iff hp.integrable).mp hp
 
-/-- Convolution is associative. This has a weak but inconvenient integrability condition.
-See also `MeasureTheory.convolution_assoc`. -/
-theorem convolution_assoc' (hL : ∀ (x : E) (y : E') (z : E''), L₂ (L x y) z = L₃ x (L₄ y z))
-    {x₀ : G} (hfg : ∀ᵐ y ∂μ, ConvolutionExistsAt f g y L ν)
-    (hgk : ∀ᵐ x ∂ν, ConvolutionExistsAt g k x L₄ μ)
-    (hi :
-      Integrable (uncurry fun x y => (L₃ (f y)) ((L₄ (g (x - y))) (k (x₀ - x))))
-        (μ.productBySections ν)) :
-    ((f ⋆[L, ν] g) ⋆[L₂, μ] k) x₀ = (f ⋆[L₃, ν] g ⋆[L₄, μ] k) x₀ :=
-  calc
-    ((f ⋆[L, ν] g) ⋆[L₂, μ] k) x₀ = ∫ t, L₂ (∫ s, L (f s) (g (t - s)) ∂ν) (k (x₀ - t)) ∂μ := rfl
-    _ = ∫ t, ∫ s, L₂ (L (f s) (g (t - s))) (k (x₀ - t)) ∂ν ∂μ :=
-      (integral_congr_ae (hfg.mono fun t ht => ((L₂.flip (k (x₀ - t))).integral_comp_comm ht).symm))
-    _ = ∫ t, ∫ s, L₃ (f s) (L₄ (g (t - s)) (k (x₀ - t))) ∂ν ∂μ := by simp_rw [hL]
-    _ = ∫ s, ∫ t, L₃ (f s) (L₄ (g (t - s)) (k (x₀ - t))) ∂μ ∂ν := by rw [integral_integral_swap hi]
-    _ = ∫ s, ∫ u, L₃ (f s) (L₄ (g u) (k (x₀ - s - u))) ∂μ ∂ν := by
-      congr; ext t
-      rw [eq_comm, ← integral_sub_right_eq_self _ t]
-      simp_rw [sub_sub_sub_cancel_right]
-    _ = ∫ s, L₃ (f s) (∫ u, L₄ (g u) (k (x₀ - s - u)) ∂μ) ∂ν := by
-      refine integral_congr_ae ?_
-      refine ((quasiMeasurePreserving_sub_left_of_right_invariant ν x₀).ae hgk).mono fun t ht => ?_
-      exact (L₃ (f t)).integral_comp_comm ht
-    _ = (f ⋆[L₃, ν] g ⋆[L₄, μ] k) x₀ := rfl
+theorem integral_convolution [NormedSpace ℝ E] [NormedSpace ℝ E']
+    (hf : BochnerIntegralExists f ν) (hg : BochnerIntegralExists g μ)
+    (hu : ∀ᵐ x ∂μ, HasConvolutionAt f g x L ν (u x)) :
+    integral μ u (hasBochnerIntegral_convolution L hf.choose_spec hg.choose_spec hu
+      |>.bochnerIntegralExists) = L (integral ν f hf) (integral μ g hg) :=
+  (hasBochnerIntegral_convolution L (hasBochnerIntegral_integral hf)
+    (hasBochnerIntegral_integral hg) hu).integral_eq
 
-/-- Convolution is associative. This requires that
-* all maps are a.e. strongly measurable w.r.t. one of the measures
-* `f ⋆[L, ν] g` exists almost everywhere
-* `‖g‖ ⋆[μ] ‖k‖` exists almost everywhere
-* `‖f‖ ⋆[ν] (‖g‖ ⋆[μ] ‖k‖)` exists at `x₀` -/
-theorem convolution_assoc (hL : ∀ (x : E) (y : E') (z : E''), L₂ (L x y) z = L₃ x (L₄ y z)) {x₀ : G}
+variable [IsAddRightInvariant ν]
+
+/-- Associativity as an equivalence. Given both a.e. inner convolutions, the two
+outer convolutions have the same domain and the same value there. -/
+theorem hasConvolutionAt_assoc {w : F'}
+    (hL : ∀ x y z, L₂ (L x y) z = L₃ x (L₄ y z)) {x₀ : G}
+    (hfg : ∀ᵐ y ∂μ, HasConvolutionAt f g y L ν (u y))
+    (hgk : ∀ᵐ x ∂ν, HasConvolutionAt g k x L₄ μ (v x))
+    (hi : Integrable (uncurry fun x y ↦ L₃ (f y) (L₄ (g (x - y)) (k (x₀ - x))))
+      (μ.productBySections ν)) :
+    HasConvolutionAt u k x₀ L₂ μ w ↔ HasConvolutionAt f v x₀ L₃ ν w := by
+  let p := uncurry fun x y ↦ L₃ (f y) (L₄ (g (x - y)) (k (x₀ - x)))
+  have h₁ : HasBochnerSectionIntegrals p (fun x ↦ L₂ (u x) (k (x₀ - x))) μ ν := by
+    filter_upwards [hfg] with x hx
+    refine (hx.continuousSemilinearMap (L₂.flip (k (x₀ - x)))).congr ?_
+    exact ae_of_all _ fun y ↦ hL _ _ _
+  have h₂ : HasBochnerSectionIntegrals (p ∘ Prod.swap) (fun y ↦ L₃ (f y) (v (x₀ - y))) ν μ := by
+    filter_upwards [(quasiMeasurePreserving_sub_left_of_right_invariant ν x₀).ae hgk] with y hy
+    have ht := (hy.continuousSemilinearMap (L₃ (f y))).comp_measurePreserving
+      (measurePreserving_sub_right μ y)
+    refine ht.congr (ae_of_all _ fun x ↦ ?_)
+    simp [p, sub_sub_sub_cancel_right]
+  exact h₁.swap_iff h₂ hi
+
+theorem convolution_assoc' (hL : ∀ x y z, L₂ (L x y) z = L₃ x (L₄ y z)) {x₀ : G}
+    (hfg : ∀ᵐ y ∂μ, HasConvolutionAt f g y L ν (u y))
+    (hgk : ∀ᵐ x ∂ν, HasConvolutionAt g k x L₄ μ (v x))
+    (hi : Integrable (uncurry fun x y ↦ L₃ (f y) (L₄ (g (x - y)) (k (x₀ - x))))
+      (μ.productBySections ν))
+    (hl : ConvolutionExistsAt u k x₀ L₂ μ) (hr : ConvolutionExistsAt f v x₀ L₃ ν) :
+    convolution u k L₂ μ x₀ hl = convolution f v L₃ ν x₀ hr :=
+  ((hasConvolutionAt_assoc L L₂ L₃ L₄ hL hfg hgk hi).mp
+    (hasConvolutionAt_convolution L₂ hl)).integral_eq.symm
+
+/-- Associativity with a scalar convolution of the pointwise norms as majorant. -/
+theorem convolution_assoc (hL : ∀ x y z, L₂ (L x y) z = L₃ x (L₄ y z)) {x₀ : G}
     (hf : AEStronglyMeasurable f ν) (hg : AEStronglyMeasurable g μ) (hk : AEStronglyMeasurable k μ)
-    (hfg : ∀ᵐ y ∂μ, ConvolutionExistsAt f g y L ν)
-    (hgk : ∀ᵐ x ∂ν, ConvolutionExistsAt (fun x => ‖g x‖) (fun x => ‖k x‖) x (mul ℝ ℝ) μ)
-    (hfgk :
-      ConvolutionExistsAt (fun x => ‖f x‖) ((fun x => ‖g x‖) ⋆[mul ℝ ℝ, μ] fun x => ‖k x‖) x₀
-        (mul ℝ ℝ) ν) :
-    ((f ⋆[L, ν] g) ⋆[L₂, μ] k) x₀ = (f ⋆[L₃, ν] g ⋆[L₄, μ] k) x₀ := by
-  refine convolution_assoc' L L₂ L₃ L₄ hL hfg (hgk.mono fun x hx => hx.of_norm L₄ hg hk) ?_
-  -- the following is similar to `Integrable.convolution_integrand`
-  have h_meas :
-    AEStronglyMeasurable (uncurry fun x y => L₃ (f y) (L₄ (g x) (k (x₀ - y - x))))
-      (μ.productBySections ν) := by
-    refine L₃.aestronglyMeasurable_comp₂ hf.comp_snd ?_
-    refine L₄.aestronglyMeasurable_comp₂ hg.comp_fst ?_
+    (hfg : ∀ᵐ y ∂μ, HasConvolutionAt f g y L ν (u y))
+    (hgk : ∀ᵐ x ∂ν, HasConvolutionAt g k x L₄ μ (v x)) {b : G → ℝ}
+    (hbgk : ∀ᵐ x ∂ν, HasConvolutionAt (fun y ↦ ‖g y‖) (fun y ↦ ‖k y‖) x (mul ℝ ℝ) μ (b x))
+    (hfgk : ConvolutionIntegrableAt (fun y ↦ ‖f y‖) b x₀ (mul ℝ ℝ) ν)
+    (hl : ConvolutionExistsAt u k x₀ L₂ μ) (hr : ConvolutionExistsAt f v x₀ L₃ ν) :
+    convolution u k L₂ μ x₀ hl = convolution f v L₃ ν x₀ hr := by
+  refine convolution_assoc' L L₂ L₃ L₄ hL hfg hgk ?_ hl hr
+  have hm : AEStronglyMeasurable (fun p : G × G ↦ k (x₀ - p.2 - p.1)) (μ.productBySections ν) := by
     refine (hk.mono_ac ?_).comp_measurable (by fun_prop)
     refine QuasiMeasurePreserving.absolutelyContinuous ?_
-    refine QuasiMeasurePreserving.prod_of_left (by fun_prop) (Eventually.of_forall fun y => ?_)
+    refine QuasiMeasurePreserving.prod_of_left (by fun_prop) (Eventually.of_forall fun y ↦ ?_)
     dsimp only
-    exact quasiMeasurePreserving_sub_left_of_right_invariant μ _
-  have h2_meas :
-      AEStronglyMeasurable (fun y => ∫ x, ‖L₃ (f y) (L₄ (g x) (k (x₀ - y - x)))‖ ∂μ) ν :=
-    h_meas.prod_swap.norm.integral_prod_right'
-  have h3 : map (fun z : G × G => (z.1 - z.2, z.2)) (μ.productBySections ν) =
-      μ.productBySections ν :=
-    (measurePreserving_sub_prod μ ν).map_eq
-  suffices Integrable
-      (uncurry fun x y => L₃ (f y) (L₄ (g x) (k (x₀ - y - x)))) (μ.productBySections ν) by
-    rw [← h3] at this
-    convert! this.comp_measurable (measurable_sub.prodMk measurable_snd)
-    ext ⟨x, y⟩
-    simp +unfoldPartialApp only [uncurry, Function.comp_apply,
-      sub_sub_sub_cancel_right]
-  simp_rw [integrable_prod_iff' h_meas]
-  refine ⟨((quasiMeasurePreserving_sub_left_of_right_invariant ν x₀).ae hgk).mono fun t ht =>
-    (L₃ (f t)).integrable_comp <| ht.of_norm L₄ hg hk, ?_⟩
-  refine (hfgk.const_mul (‖L₃‖ * ‖L₄‖)).mono' h2_meas
-    (((quasiMeasurePreserving_sub_left_of_right_invariant ν x₀).ae hgk).mono fun t ht => ?_)
-  simp_rw [convolution_def, mul_apply', mul_mul_mul_comm ‖L₃‖ ‖L₄‖, ← integral_const_mul]
-  rw [Real.norm_of_nonneg (by positivity)]
-  refine integral_mono_of_nonneg (Eventually.of_forall fun t => norm_nonneg _)
-    ((ht.const_mul _).const_mul _) (Eventually.of_forall fun s => ?_)
-  simp only [← mul_assoc ‖L₄‖]
-  apply_rules [ContinuousLinearMap.le_of_opNorm₂_le_of_le, le_rfl]
+    exact quasiMeasurePreserving_sub_left_of_right_invariant μ (x₀ - y)
+  let Q := fun p : G × G ↦ ‖f p.2‖ * (‖g p.1‖ * ‖k (x₀ - p.2 - p.1)‖)
+  have hQ : Integrable Q (μ.productBySections ν) := by
+    have hmQ : AEStronglyMeasurable Q (μ.productBySections ν) :=
+      hf.comp_snd.norm.mul (hg.comp_fst.norm.mul hm.norm)
+    have hsec : ∀ᵐ y ∂ν, HasBochnerIntegral (fun x ↦ Q (x, y)) (‖f y‖ * b (x₀ - y)) μ := by
+      filter_upwards [(quasiMeasurePreserving_sub_left_of_right_invariant ν x₀).ae hbgk] with y hy
+      exact hy.smul ‖f y‖
+    refine (integrable_prod_iff' hmQ).mpr ⟨hsec.mono fun _ hy ↦ hy.integrable,
+      (fun y ↦ ‖f y‖ * b (x₀ - y)), ?_, hfgk.integrable⟩
+    filter_upwards [hsec] with y hy
+    refine hy.congr (ae_of_all _ fun x ↦ ?_)
+    exact (Real.norm_of_nonneg (show 0 ≤ Q (x, y) from by unfold Q; positivity)).symm
+  let U := uncurry fun x y ↦ L₃ (f y) (L₄ (g x) (k (x₀ - y - x)))
+  have hU : Integrable U (μ.productBySections ν) := by
+    refine (hQ.const_mul (‖L₃‖ * ‖L₄‖)).mono'
+      (L₃.aestronglyMeasurable_comp₂ hf.comp_snd (L₄.aestronglyMeasurable_comp₂ hg.comp_fst hm)) ?_
+    filter_upwards with p
+    simp only [U, Q]
+    refine (L₃.le_opNorm₂ _ _).trans ?_
+    refine (mul_le_mul_of_nonneg_left (L₄.le_opNorm₂ _ _) (by positivity)).trans_eq ?_
+    ring
+  have hh := (measurePreserving_sub_prod μ ν).integrable_comp_of_integrable hU
+  simpa [U, Function.comp_def, uncurry, sub_sub_sub_cancel_right] using! hh
 
 end Assoc
 
-theorem convolution_precompR_apply [NormedAddCommGroup G] [BorelSpace G]
-    {g : G → E'' →L[𝕜] E'} (hf : LocallyIntegrable f μ)
-    (hcg : HasCompactSupport g) (hg : Continuous g) (x₀ : G) (x : E'') :
-    (f ⋆[L.precompR E'', μ] g) x₀ x = (f ⋆[L, μ] fun a => g a x) x₀ := by
-  have := hcg.convolutionExists_right (L.precompR E'' :) hf hg x₀
-  simp_rw [convolution_def, ContinuousLinearMap.integral_apply this]
-  rfl
+theorem convolution_precompR_apply [NormedAddCommGroup G]
+    {g : G → E'' →L[𝕜] E'} (x₀ : G) (x : E'')
+    (h : ConvolutionExistsAt f g x₀ (L.precompR E'') μ) :
+    convolution f g (L.precompR E'') μ x₀ h x =
+      convolution f (fun a ↦ g a x) L μ x₀
+        (h.continuousSemilinearMap (ContinuousLinearMap.apply 𝕜 F x)) :=
+  ContinuousLinearMap.integral_apply h x
 
 end RCLike
 
@@ -987,61 +1003,73 @@ section Nonneg
 
 variable [NormedSpace ℝ E] [NormedSpace ℝ E'] [NormedSpace ℝ F]
 
-/-- The forward convolution of two functions `f` and `g` on `ℝ`, with respect to a continuous
-bilinear map `L` and measure `ν`. It is defined to be the function mapping `x` to
-`∫ t in 0..x, L (f t) (g (x - t)) ∂ν` if `0 < x`, and 0 otherwise. -/
+/-- The forward convolution integrates over the actual half-open interval `(0, x]`.
+That interval is empty when `x ≤ 0`, in which case the integral genuinely vanishes. -/
+abbrev HasPosConvolutionAt (f : ℝ → E) (g : ℝ → E') (x : ℝ) (L : E →L[ℝ] E' →L[ℝ] F)
+    (ν : Measure ℝ) (v : F) : Prop :=
+  HasConvolutionAt f g x L (ν.restrict (Ioc 0 x)) v
+
+/-- Forward convolution on its target-valued domain. -/
 noncomputable def posConvolution (f : ℝ → E) (g : ℝ → E') (L : E →L[ℝ] E' →L[ℝ] F)
-    (ν : Measure ℝ := by volume_tac) : ℝ → F :=
-  indicator (Ioi (0 : ℝ)) fun x => ∫ t in 0..x, L (f t) (g (x - t)) ∂ν
+    (ν : Measure ℝ) (x : ℝ) (h : ConvolutionExistsAt f g x L (ν.restrict (Ioc 0 x))) : F :=
+  convolution f g L (ν.restrict (Ioc 0 x)) x h
 
-theorem posConvolution_eq_convolution_indicator (f : ℝ → E) (g : ℝ → E') (L : E →L[ℝ] E' →L[ℝ] F)
-    (ν : Measure ℝ := by volume_tac) [NullSingletonClass ν] :
-    posConvolution f g L ν = convolution (indicator (Ioi 0) f) (indicator (Ioi 0) g) L ν := by
-  ext1 x
-  rw [convolution, posConvolution, indicator]
-  split_ifs with h
-  · rw [intervalIntegral.integral_of_le (le_of_lt h), integral_Ioc_eq_integral_Ioo, ←
-      integral_indicator (measurableSet_Ioo : MeasurableSet (Ioo 0 x))]
-    congr 1 with t : 1
-    have : t ≤ 0 ∨ t ∈ Ioo 0 x ∨ x ≤ t := by
-      rcases le_or_gt t 0 with (h | h)
-      · exact Or.inl h
-      · rcases lt_or_ge t x with (h' | h')
-        exacts [Or.inr (Or.inl ⟨h, h'⟩), Or.inr (Or.inr h')]
-    rcases this with (ht | ht | ht)
-    · rw [indicator_of_notMem (notMem_Ioo_of_le ht), indicator_of_notMem (notMem_Ioi.mpr ht),
-        map_zero, zero_apply]
-    · rw [indicator_of_mem ht, indicator_of_mem (mem_Ioi.mpr ht.1),
-          indicator_of_mem (mem_Ioi.mpr <| sub_pos.mpr ht.2)]
-    · rw [indicator_of_notMem (notMem_Ioo_of_ge ht),
-          indicator_of_notMem (notMem_Ioi.mpr (sub_nonpos_of_le ht)), map_zero]
-  · convert! (integral_zero ℝ F).symm with t
-    by_cases ht : 0 < t
-    · rw [indicator_of_notMem (_ : x - t ∉ Ioi 0), map_zero]
-      rw [notMem_Ioi] at h ⊢
-      exact sub_nonpos.mpr (h.trans ht.le)
-    · rw [indicator_of_notMem (mem_Ioi.not.mpr ht), map_zero, zero_apply]
+variable {f : ℝ → E} {g : ℝ → E'} {L : E →L[ℝ] E' →L[ℝ] F} {x : ℝ}
+  {μ ν : Measure ℝ} [NullSingletonClass ν] {v : F} {u : ℝ → F}
 
-theorem integrable_posConvolution {f : ℝ → E} {g : ℝ → E'} {μ ν : Measure ℝ} [SFinite μ]
-    [SFinite ν] [IsAddRightInvariant μ] [NullSingletonClass ν] (hf : IntegrableOn f (Ioi 0) ν)
-    (hg : IntegrableOn g (Ioi 0) μ) (L : E →L[ℝ] E' →L[ℝ] F) :
-    Integrable (posConvolution f g L ν) μ := by
-  rw [← integrable_indicator_iff (measurableSet_Ioi : MeasurableSet (Ioi (0 : ℝ)))] at hf hg
-  rw [posConvolution_eq_convolution_indicator f g L ν]
-  exact (hf.convolution_integrand L hg).integral_prod_left
+theorem hasPosConvolutionAt_iff_indicator :
+    HasPosConvolutionAt f g x L ν v ↔
+      HasConvolutionAt ((Ioi 0).indicator f) ((Ioi 0).indicator g) x L ν v := by
+  rw [HasPosConvolutionAt, HasConvolutionAt, ← restrict_Ioo_eq_restrict_Ioc,
+    ← hasBochnerIntegral_indicator_iff measurableSet_Ioo]
+  have he : (Ioo 0 x).indicator (fun t ↦ L (f t) (g (x - t))) =
+      fun t ↦ L ((Ioi 0).indicator f t) ((Ioi 0).indicator g (x - t)) := by
+    funext t
+    by_cases ht : 0 < t <;> by_cases hx : t < x <;> simp [ht, hx, sub_pos]
+  rw [he]
 
-/-- The integral over `Ioi 0` of a forward convolution of two functions is equal to the product
-of their integrals over this set. (Compare `integral_convolution` for the two-sided convolution.) -/
-theorem integral_posConvolution [CompleteSpace E] [CompleteSpace E'] [CompleteSpace F]
-    {μ ν : Measure ℝ}
-    [SFinite μ] [SFinite ν] [IsAddRightInvariant μ] [NullSingletonClass ν] {f : ℝ → E} {g : ℝ → E'}
-    (hf : IntegrableOn f (Ioi 0) ν) (hg : IntegrableOn g (Ioi 0) μ) (L : E →L[ℝ] E' →L[ℝ] F) :
-    ∫ x : ℝ in Ioi 0, ∫ t : ℝ in 0..x, L (f t) (g (x - t)) ∂ν ∂μ =
-      L (∫ x : ℝ in Ioi 0, f x ∂ν) (∫ x : ℝ in Ioi 0, g x ∂μ) := by
+theorem posConvolution_eq_convolution_indicator
+    (h : ConvolutionExistsAt f g x L (ν.restrict (Ioc 0 x))) :
+    posConvolution f g L ν x h = convolution ((Ioi 0).indicator f) ((Ioi 0).indicator g) L ν x
+      (hasPosConvolutionAt_iff_indicator.mp h.choose_spec).bochnerIntegralExists :=
+  (hasPosConvolutionAt_iff_indicator.mp (hasConvolutionAt_convolution L h)).integral_eq.symm
+
+variable [SFinite μ] [SFinite ν] [IsAddRightInvariant μ]
+
+theorem integrable_posConvolution (hf : IntegrableOn f (Ioi 0) ν) (hg : IntegrableOn g (Ioi 0) μ)
+    (hu : ∀ᵐ x ∂μ, HasPosConvolutionAt f g x L ν (u x)) : Integrable u μ := by
   rw [← integrable_indicator_iff measurableSet_Ioi] at hf hg
-  simp_rw [← integral_indicator measurableSet_Ioi]
-  convert! integral_convolution L hf hg using 4 with x
-  apply posConvolution_eq_convolution_indicator
+  exact (hf.convolution_integrand L hg).integral_prod_left
+    (hu.mono fun _ h ↦ hasPosConvolutionAt_iff_indicator.mp h)
+
+/-- Integrating a forward convolution over the positive half-line pairs the two
+half-line integrals. No choice of its value on exceptional points is used. -/
+theorem hasBochnerIntegral_posConvolution {a : E} {b : E'}
+    (hf : HasBochnerIntegral f a (ν.restrict (Ioi 0)))
+    (hg : HasBochnerIntegral g b (μ.restrict (Ioi 0)))
+    (hu : ∀ᵐ x ∂μ.restrict (Ioi 0), HasPosConvolutionAt f g x L ν (u x)) :
+    HasBochnerIntegral u (L a b) (μ.restrict (Ioi 0)) := by
+  apply (hasBochnerIntegral_indicator_iff measurableSet_Ioi).mp
+  refine hasBochnerIntegral_convolution L (hf.indicator measurableSet_Ioi)
+    (hg.indicator measurableSet_Ioi) ?_
+  filter_upwards [(ae_restrict_iff' measurableSet_Ioi).mp hu] with x hx
+  apply hasPosConvolutionAt_iff_indicator.mp
+  by_cases h : x ∈ Ioi (0 : ℝ)
+  · rw [indicator_of_mem h]
+    exact hx h
+  · rw [indicator_of_notMem h]
+    rw [HasPosConvolutionAt, Ioc_eq_empty (show ¬ 0 < x from h), Measure.restrict_empty]
+    exact hasBochnerIntegral_zero_measure _
+
+theorem integral_posConvolution (hf : BochnerIntegralExists f (ν.restrict (Ioi 0)))
+    (hg : BochnerIntegralExists g (μ.restrict (Ioi 0)))
+    (hu : ∀ᵐ x ∂μ.restrict (Ioi 0), HasPosConvolutionAt f g x L ν (u x)) :
+    integral (μ.restrict (Ioi 0)) u
+      (hasBochnerIntegral_posConvolution hf.choose_spec hg.choose_spec hu).bochnerIntegralExists =
+      L (integral (ν.restrict (Ioi 0)) f hf) (integral (μ.restrict (Ioi 0)) g hg) :=
+  (hasBochnerIntegral_posConvolution (hasBochnerIntegral_integral hf)
+    (hasBochnerIntegral_integral hg) hu).integral_eq
 
 end Nonneg
+
 end MeasureTheory

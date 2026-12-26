@@ -179,18 +179,18 @@ lemma integrable_klFun_rnDeriv_iff (hμν : μ ≪ ν) :
   fun_prop
 
 lemma integral_klFun_rnDeriv (hμν : μ ≪ ν) (h_int : Integrable (llr μ ν) μ) :
-    ∫ x, klFun (μ.rnDeriv ν x).toReal ∂ν
+    integral ν (fun x ↦ klFun (μ.rnDeriv ν x).toReal)
+      ((integrable_klFun_rnDeriv_iff hμν).mpr h_int).bochnerIntegralExists
       = ∫ x, llr μ ν x ∂μ + ν.real univ - μ.real univ := by
-  unfold klFun
-  rw [integral_sub, integral_add, integral_const, Measure.integral_toReal_rnDeriv hμν, smul_eq_mul,
-    mul_one]
-  · congr 2
-    exact integral_rnDeriv_smul hμν
-  · rwa [integrable_rnDeriv_mul_log_iff hμν]
-  · fun_prop
-  · refine Integrable.add ?_ (integrable_const _)
-    rwa [integrable_rnDeriv_mul_log_iff hμν]
-  · fun_prop
+  have h₁ := hasBochnerIntegral_integral
+    ((integrable_rnDeriv_mul_log_iff hμν).mpr h_int).bochnerIntegralExists
+  have h₂ := hasBochnerIntegral_const (μ := ν) (1 : ℝ)
+  have h₃ := hasBochnerIntegral_integral
+    (Measure.integrable_toReal_rnDeriv (μ := μ) (ν := ν)).bochnerIntegralExists
+  rw [integral_rnDeriv_mul_log hμν h_int] at h₁
+  rw [smul_eq_mul, mul_one] at h₂
+  rw [Measure.integral_toReal_rnDeriv hμν] at h₃
+  exact ((h₁.add h₂).sub h₃).integral_eq
 
 end Integral
 

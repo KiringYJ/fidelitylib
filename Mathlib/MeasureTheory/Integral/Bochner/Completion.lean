@@ -57,17 +57,19 @@ private theorem compLpL_indicatorConstLp (T : E →L[ℝ] F) {s : Set α} (hs : 
 theorem completedIntegral_indicatorConstLp {s : Set α} (hs : MeasurableSet s) (hμs : μ s ≠ ∞)
     (x : E) :
     completedIntegral (indicatorConstLp 1 hs hμs x) = (↑(μ.real s • x) : Completion E) := by
-  rw [completedIntegral_apply, compLpL_indicatorConstLp, integral_eq_setToL1,
-    setToL1_indicatorConstLp, weightedSMul_apply]
-  exact (map_smul (Completion.toComplL : E →L[ℝ] Completion E) _ x).symm
+  rw [completedIntegral_apply, compLpL_indicatorConstLp, integral_eq]
+  let A : μ.FiniteEvent := .ofSet s hs hμs
+  exact ((Measure.FiniteEvent.dominated_weightedSMul (Completion E) μ).toL1_indicatorConstLp A
+    (x : Completion E)).trans (Completion.coe_smul _ _).symm
 
 theorem completedIntegral_simpleFunc (f : α →₁ₛ[μ] E) :
     completedIntegral (f : α →₁[μ] E) = (↑(SimpleFunc.integral f) : Completion E) := by
   induction f using Lp.simpleFunc.induction one_ne_zero ENNReal.one_ne_top with
-  | indicatorConst x hs hμs =>
+  | @indicatorConst x s hs hμs =>
     rw [Lp.simpleFunc.coe_indicatorConst, completedIntegral_indicatorConstLp,
-      SimpleFunc.integral_eq_setToL1S, SimpleFunc.setToL1S_indicatorConst
-        (fun _ _ ↦ weightedSMul_null) weightedSMul_union hs hμs, weightedSMul_apply]
+      show SimpleFunc.integral (Lp.simpleFunc.indicatorConst 1 hs hμs.ne x) = μ.real s • x from
+        (Measure.FiniteEvent.dominated_weightedSMul E μ).toL1Simple_indicatorConst
+          (.ofSet _ hs hμs.ne) x]
   | add _ _ _ hf hg =>
     rw [AddSubgroup.coe_add, map_add, hf, hg, SimpleFunc.integral_add, Completion.coe_add]
 

@@ -8,7 +8,7 @@ module
 public import Mathlib.MeasureTheory.Constructions.Projective
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 
-import Mathlib.Probability.Distributions.Gaussian.Fernique
+public import Mathlib.Probability.Distributions.Gaussian.Fernique
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 
 /-!
@@ -43,7 +43,6 @@ Brownian motion, covariance matrix, projective family
 -/
 
 @[expose] public section
-
 
 open MeasureTheory NormedSpace Set WithLp
 open scoped ENNReal NNReal
@@ -109,24 +108,28 @@ lemma measurePreserving_toLp_projectiveFamily (I : Finset ℝ≥0) :
     simp [← MeasurableEquiv.coe_toLp]
 
 lemma integral_projectiveFamily {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (I : Finset ℝ≥0) (f : (I → ℝ) → E) :
-    ∫ x, f x ∂projectiveFamily I =
-      ∫ x, f (ofLp x) ∂multivariateGaussian 0 (covMatrix I) (posSemidef_covMatrix I) := by
-  simp [projectiveFamily, integral_map_equiv]
+    (I : Finset ℝ≥0) (f : (I → ℝ) → E) (h : BochnerIntegralExists f (projectiveFamily I)) :
+    integral (projectiveFamily I) f h =
+      integral (multivariateGaussian 0 (covMatrix I) (posSemidef_covMatrix I))
+        (fun x ↦ f (ofLp x))
+        ((measurePreserving_ofLp_multivariateGaussian I).hasLaw.bochnerIntegralExists_comp h) :=
+  ((measurePreserving_ofLp_multivariateGaussian I).hasLaw.integral_comp h).symm
 
 @[to_fun covariance_fun_projectiveFamily]
-lemma covariance_projectiveFamily (I : Finset ℝ≥0) (f g : (I → ℝ) → ℝ) :
-    cov[f, g; projectiveFamily I] =
-      cov[f ∘ ofLp, g ∘ ofLp; multivariateGaussian 0 (covMatrix I) (posSemidef_covMatrix I)] := by
-  rw [projectiveFamily, covariance_map_equiv]
-  rfl
+lemma covariance_projectiveFamily (I : Finset ℝ≥0) (f g : (I → ℝ) → ℝ)
+    (h : CovarianceExists f g (projectiveFamily I)) :
+    covariance f g (projectiveFamily I) h = covariance (f ∘ ofLp) (g ∘ ofLp)
+      (multivariateGaussian 0 (covMatrix I) (posSemidef_covMatrix I))
+      ((measurePreserving_ofLp_multivariateGaussian I).hasLaw.covarianceExists_comp h) :=
+  ((measurePreserving_ofLp_multivariateGaussian I).hasLaw.covariance_comp h).symm
 
 @[to_fun variance_fun_projectiveFamily]
-lemma variance_projectiveFamily (I : Finset ℝ≥0) (f : (I → ℝ) → ℝ) :
-    Var[f; projectiveFamily I] =
-      Var[f ∘ ofLp; multivariateGaussian 0 (covMatrix I) (posSemidef_covMatrix I)] := by
-  rw [projectiveFamily, variance_map_equiv]
-  rfl
+lemma variance_projectiveFamily (I : Finset ℝ≥0) (f : (I → ℝ) → ℝ)
+    (h : VarianceExists f (projectiveFamily I)) :
+    variance f (projectiveFamily I) h = variance (f ∘ ofLp)
+      (multivariateGaussian 0 (covMatrix I) (posSemidef_covMatrix I))
+      ((measurePreserving_ofLp_multivariateGaussian I).varianceExists_comp h) :=
+  ((measurePreserving_ofLp_multivariateGaussian I).variance_fun_comp h).symm
 
 instance isGaussian_projectiveFamily (I : Finset ℝ≥0) :
     IsGaussian (projectiveFamily I) := by
@@ -138,28 +141,43 @@ instance isGaussian_projectiveFamily (I : Finset ℝ≥0) :
 
 @[simp]
 lemma integral_id_projectiveFamily (I : Finset ℝ≥0) :
-    ∫ x, x ∂(projectiveFamily I) = 0 := by
-  rw [integral_projectiveFamily, ← PiLp.coe_continuousLinearEquiv 2 ℝ,
-    ContinuousLinearEquiv.integral_comp_id_comm IsGaussian.integrable_id,
-    integral_id_multivariateGaussian, map_zero]
+    integral (projectiveFamily I) id (IsGaussian.integrable_id (μ := projectiveFamily I)
+      ).bochnerIntegralExists = 0 := by
+  rw [integral_projectiveFamily]
+  have h := (integral_eq_iff_hasBochnerIntegral _).mp
+    (integral_id_multivariateGaussian (μ := 0) (posSemidef_covMatrix I))
+  have he := h.continuousLinearMap
+    (PiLp.continuousLinearEquiv 2 ℝ (fun _ : I ↦ ℝ)).toContinuousLinearMap
+  rw [map_zero] at he
+  exact he.integral_eq
 
 @[simp]
 lemma integral_eval_projectiveFamily (I : Finset ℝ≥0) (s : I) :
-    ∫ x, x s ∂(projectiveFamily I) = 0 := by
-  conv => enter [1, 2]; change fun x ↦ ContinuousLinearMap.proj (R := ℝ) s x
-  rw [ContinuousLinearMap.integral_comp_id_comm, integral_id_projectiveFamily, map_zero]
-  exact IsGaussian.integrable_id
+    integral (projectiveFamily I) (fun x ↦ x s)
+      (IsGaussian.integrable_dual (projectiveFamily I)
+        (ContinuousLinearMap.proj (R := ℝ) s)).bochnerIntegralExists =
+      0 := by
+  have h := (integral_eq_iff_hasBochnerIntegral _).mp (integral_id_projectiveFamily I)
+  have he := h.continuousLinearMap (ContinuousLinearMap.proj (R := ℝ) s)
+  rw [map_zero] at he
+  exact he.integral_eq
+
+lemma varianceExists_eval_projectiveFamily (s : I) :
+    VarianceExists (fun x ↦ x s) (projectiveFamily I) :=
+  IsGaussian.varianceExists_dual (projectiveFamily I) (ContinuousLinearMap.proj (R := ℝ) s)
 
 lemma covariance_eval_projectiveFamily (I : Finset ℝ≥0) (s t : I) :
-    cov[fun x ↦ x s, fun x ↦ x t; projectiveFamily I] = min s.1 t.1 := by
-  rw [covariance_fun_projectiveFamily,
-    covariance_eval_multivariateGaussian (posSemidef_covMatrix I),
-    covMatrix_apply]
+    covariance (fun x ↦ x s) (fun x ↦ x t) (projectiveFamily I)
+      ((varianceExists_eval_projectiveFamily s).covariance (varianceExists_eval_projectiveFamily t))
+        = min s.1 t.1 := by
+  rw [covariance_fun_projectiveFamily]
+  exact covariance_eval_multivariateGaussian (μ := 0) (posSemidef_covMatrix I) s t
 
 lemma variance_eval_projectiveFamily (s : I) :
-    Var[fun x ↦ x s; projectiveFamily I] = s := by
-  rw [← covariance_self, covariance_eval_projectiveFamily, min_self]
-  exact aemeasurable_id.eval s
+    variance (fun x ↦ x s) (projectiveFamily I) (varianceExists_eval_projectiveFamily s) =
+      s := by
+  rw [← covariance_self (varianceExists_eval_projectiveFamily s), covariance_eval_projectiveFamily,
+    min_self]
 
 /-- The distribution of finite-dimensional marginals of the real Brownian motion at time `s`
 is the centered Gaussian with variance `s`. -/
@@ -178,12 +196,20 @@ lemma measurePreserving_eval_sub_eval_projectiveFamily (I : Finset ℝ≥0) (s t
       (gaussianReal 0 (nndist s.1 t.1)) where
   measurable := by fun_prop
   map_eq := by
-    rw [HasGaussianLaw.map_eq_gaussianReal, variance_fun_sub,
+    have hs := varianceExists_eval_projectiveFamily s
+    have ht := varianceExists_eval_projectiveFamily t
+    have he := (integral_eq_iff_hasBochnerIntegral _).mp (integral_eval_projectiveFamily I s)
+    have he' := (integral_eq_iff_hasBochnerIntegral _).mp (integral_eval_projectiveFamily I t)
+    have hi : HasBochnerIntegral (fun x ↦ x s - x t) 0 (projectiveFamily I) := by
+      simpa only [Pi.sub_def, zero_sub, neg_zero] using he.sub he'
+    have hG : HasGaussianLaw (fun x ↦ x s - x t) (projectiveFamily I) :=
+      (IsGaussian.hasGaussianLaw_id.prodMk s t).sub
+    rw [hG.map_eq_gaussianReal, hi.integral_eq, variance_fun_sub hs.memLp ht.memLp,
       variance_eval_projectiveFamily, variance_eval_projectiveFamily,
-      covariance_eval_projectiveFamily, integral_sub]
-    · congr
-      · simp
-      norm_cast
+      covariance_eval_projectiveFamily]
+    clear hs ht he he' hi hG
+    congr 1
+    · norm_cast
       rw [sub_add_eq_add_sub, ← NNReal.coe_add, ← NNReal.coe_sub, Real.toNNReal_coe]
       · wlog hst : (s : ℝ≥0) ≤ t generalizing s t
         · convert this t s (le_of_not_ge hst) using 1
@@ -192,11 +218,6 @@ lemma measurePreserving_eval_sub_eval_projectiveFamily (I : Finset ℝ≥0) (s t
         grw [min_eq_left hst, NNReal.nndist_eq, max_eq_right (by grw [hst]), two_mul,
           add_tsub_add_eq_tsub_left]
       nth_grw 1 [two_mul, min_le_left, min_le_right]
-    · exact (IsGaussian.hasGaussianLaw_id.eval s).integrable
-    · exact (IsGaussian.hasGaussianLaw_id.eval t).integrable
-    · exact (IsGaussian.hasGaussianLaw_id.eval s).memLp_two
-    · exact (IsGaussian.hasGaussianLaw_id.eval t).memLp_two
-    · exact (IsGaussian.hasGaussianLaw_id.prodMk s t).sub
 
 lemma isProjectiveMeasureFamily_projectiveFamily :
     IsProjectiveMeasureFamily (α := fun _ ↦ ℝ) projectiveFamily := by

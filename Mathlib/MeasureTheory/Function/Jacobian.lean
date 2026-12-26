@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Calculus.FDeriv.Congr
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.ContinuousLinearMap
 public import Mathlib.MeasureTheory.Covering.BesicovitchVectorSpace
+public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 public import Mathlib.Analysis.Calculus.InverseFunctionTheorem.ApproximatesLinearOn
 
 /-!
@@ -1226,29 +1227,51 @@ theorem integrableOn_image_iff_integrableOn_abs_det_fderiv_smul (hs : Measurable
   · simp_rw [IntegrableOn, Real.coe_toNNReal _ (abs_nonneg _), Function.comp_apply]
   · exact aemeasurable_toNNReal_abs_det_fderivWithin μ hs hf'
 
+/-- The change of variables formula preserves existence as well as the value, including
+for integrands in an incomplete normed space. -/
+theorem hasBochnerIntegral_image_iff_abs_det_fderiv_smul (hs : MeasurableSet s)
+    (hf' : ∀ x ∈ s, HasFDerivWithinAt f (f' x) s x) (hf : InjOn f s) (g : E → F) {v : F} :
+    HasBochnerIntegral g v (μ.restrict (f '' s)) ↔
+      HasBochnerIntegral (fun x ↦ |(f' x).det| • g (f x)) v (μ.restrict s) := by
+  rw [← restrict_map_withDensity_abs_det_fderiv_eq_addHaar μ hs hf' hf,
+    (measurableEmbedding_of_fderivWithin hs hf' hf).hasBochnerIntegral_map_iff]
+  simp only [Set.domRestrict_eq, ← Function.comp_assoc, ENNReal.ofReal]
+  rw [← (MeasurableEmbedding.subtype_coe hs).hasBochnerIntegral_map_iff,
+    map_comap_subtype_coe hs, restrict_withDensity hs,
+    hasBochnerIntegral_withDensity_iff (aemeasurable_toNNReal_abs_det_fderivWithin μ hs hf')]
+  simp only [NNReal.smul_def, Real.coe_toNNReal _ (abs_nonneg _), Function.comp_apply]
+
 /-- Change of variable formula for differentiable functions: if a function `f` is
 injective and differentiable on a measurable set `s`, then the Bochner integral of a function
 `g : E → F` on `f '' s` coincides with the integral of `|(f' x).det| • g ∘ f` on `s`. -/
 theorem integral_image_eq_integral_abs_det_fderiv_smul (hs : MeasurableSet s)
-    (hf' : ∀ x ∈ s, HasFDerivWithinAt f (f' x) s x) (hf : InjOn f s) (g : E → F) :
-    ∫ x in f '' s, g x ∂μ = ∫ x in s, |(f' x).det| • g (f x) ∂μ := by
-  rw [← restrict_map_withDensity_abs_det_fderiv_eq_addHaar μ hs hf' hf,
-    (measurableEmbedding_of_fderivWithin hs hf' hf).integral_map]
-  simp only [Set.domRestrict_apply, ← Function.comp_apply (f := g), ENNReal.ofReal]
-  rw [← (MeasurableEmbedding.subtype_coe hs).integral_map, map_comap_subtype_coe hs,
-    setIntegral_withDensity_eq_setIntegral_smul₀
-      (aemeasurable_toNNReal_abs_det_fderivWithin μ hs hf') _ hs]
-  congr with x
-  rw [NNReal.smul_def, Real.coe_toNNReal _ (abs_nonneg (f' x).det)]
+    (hf' : ∀ x ∈ s, HasFDerivWithinAt f (f' x) s x) (hf : InjOn f s) (g : E → F)
+    (hg : BochnerIntegralExists g (μ.restrict (f '' s)) := by bochner_integral_exists) :
+    integral (μ.restrict (f '' s)) g hg =
+      integral (μ.restrict s) (fun x ↦ |(f' x).det| • g (f x))
+        ((hasBochnerIntegral_image_iff_abs_det_fderiv_smul μ hs hf' hf g).mp
+          hg.choose_spec).bochnerIntegralExists :=
+  ((hasBochnerIntegral_image_iff_abs_det_fderiv_smul μ hs hf' hf g).mp
+    (hasBochnerIntegral_integral hg)).integral_eq.symm
 
-theorem integral_target_eq_integral_abs_det_fderiv_smul {f : OpenPartialHomeomorph E E}
-    (hf' : ∀ x ∈ f.source, HasFDerivAt f (f' x) x) (g : E → F) :
-    ∫ x in f.target, g x ∂μ = ∫ x in f.source, |(f' x).det| • g (f x) ∂μ := by
+theorem hasBochnerIntegral_target_iff_abs_det_fderiv_smul {f : OpenPartialHomeomorph E E}
+    (hf' : ∀ x ∈ f.source, HasFDerivAt f (f' x) x) (g : E → F) {v : F} :
+    HasBochnerIntegral g v (μ.restrict f.target) ↔
+      HasBochnerIntegral (fun x ↦ |(f' x).det| • g (f x)) v (μ.restrict f.source) := by
   have : f '' f.source = f.target := PartialEquiv.image_source_eq_target f.toPartialEquiv
   rw [← this]
-  apply integral_image_eq_integral_abs_det_fderiv_smul μ f.open_source.measurableSet _ f.injOn
-  intro x hx
-  exact (hf' x hx).hasFDerivWithinAt
+  exact hasBochnerIntegral_image_iff_abs_det_fderiv_smul μ f.open_source.measurableSet
+    (fun x hx ↦ (hf' x hx).hasFDerivWithinAt) f.injOn g
+
+theorem integral_target_eq_integral_abs_det_fderiv_smul {f : OpenPartialHomeomorph E E}
+    (hf' : ∀ x ∈ f.source, HasFDerivAt f (f' x) x) (g : E → F)
+    (hg : BochnerIntegralExists g (μ.restrict f.target) := by bochner_integral_exists) :
+    integral (μ.restrict f.target) g hg =
+      integral (μ.restrict f.source) (fun x ↦ |(f' x).det| • g (f x))
+        ((hasBochnerIntegral_target_iff_abs_det_fderiv_smul μ hf' g).mp
+          hg.choose_spec).bochnerIntegralExists :=
+  ((hasBochnerIntegral_target_iff_abs_det_fderiv_smul μ hf' g).mp
+    (hasBochnerIntegral_integral hg)).integral_eq.symm
 
 section withDensity
 
@@ -1257,13 +1280,16 @@ lemma _root_.MeasurableEmbedding.withDensity_ofReal_comap_apply_eq_integral_abs_
     {g : E → ℝ} (hg : ∀ᵐ x ∂μ, x ∈ f '' s → 0 ≤ g x) (hg_int : IntegrableOn g (f '' s) μ)
     (hf' : ∀ x ∈ s, HasFDerivWithinAt f (f' x) s x) :
     (μ.withDensity (fun x ↦ ENNReal.ofReal (g x))).comap f s
-      = ENNReal.ofReal (∫ x in s, |(f' x).det| * g (f x) ∂μ) := by
+      = ENNReal.ofReal (integral (μ.restrict s) (fun x ↦ |(f' x).det| * g (f x))
+        (((integrableOn_image_iff_integrableOn_abs_det_fderiv_smul μ hs hf' hf.injective.injOn g).mp
+          hg_int).bochnerIntegralExists)) := by
   rw [Measure.comap_apply f hf.injective (fun t ht ↦ hf.measurableSet_image' ht) _ hs,
     withDensity_apply _ (hf.measurableSet_image' hs),
     ← ofReal_integral_eq_lintegral_ofReal hg_int
       ((ae_restrict_iff' (hf.measurableSet_image' hs)).mpr hg),
-    integral_image_eq_integral_abs_det_fderiv_smul μ hs hf' hf.injective.injOn]
-  simp_rw [smul_eq_mul]
+    integral_image_eq_integral_abs_det_fderiv_smul μ hs hf' hf.injective.injOn g
+      hg_int.bochnerIntegralExists]
+  rfl
 
 lemma _root_.MeasurableEquiv.withDensity_ofReal_map_symm_apply_eq_integral_abs_det_fderiv_mul
     (hs : MeasurableSet s) (f : E ≃ᵐ E)
@@ -1271,7 +1297,9 @@ lemma _root_.MeasurableEquiv.withDensity_ofReal_map_symm_apply_eq_integral_abs_d
     (hf' : ∀ x ∈ s, HasFDerivWithinAt f (f' x) s x) :
     (μ.withDensity (fun x ↦ ENNReal.ofReal (g x))).map f.symm
         f.symm.measurable.aemeasurable s
-      = ENNReal.ofReal (∫ x in s, |(f' x).det| * g (f x) ∂μ) := by
+      = ENNReal.ofReal (integral (μ.restrict s) (fun x ↦ |(f' x).det| * g (f x))
+        (((integrableOn_image_iff_integrableOn_abs_det_fderiv_smul μ hs hf' f.injective.injOn g).mp
+          hg_int).bochnerIntegralExists)) := by
   rw [MeasurableEquiv.map_symm,
     MeasurableEmbedding.withDensity_ofReal_comap_apply_eq_integral_abs_det_fderiv_mul μ hs
       f.measurableEmbedding hg hg_int hf']

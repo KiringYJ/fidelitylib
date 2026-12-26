@@ -136,23 +136,26 @@ theorem polarCoord_source_ae_eq_univ : polarCoord.source =ᵐ[volume] univ := by
   simp only [ae_eq_univ]
   exact le_antisymm ((measure_mono A).trans (le_of_eq B)) bot_le
 
+theorem MeasureTheory.HasBochnerIntegral.comp_polarCoord_symm {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] {f : ℝ × ℝ → E} {v : E}
+    (hf : HasBochnerIntegral f v volume) :
+    HasBochnerIntegral (fun p ↦ p.1 • f (polarCoord.symm p)) v
+      (volume.restrict polarCoord.target) := by
+  have h : HasBochnerIntegral f v (volume.restrict polarCoord.symm.target) := by
+    rw [OpenPartialHomeomorph.symm_target, Measure.restrict_congr_set
+      polarCoord_source_ae_eq_univ, Measure.restrict_univ]
+    exact hf
+  have hi := (hasBochnerIntegral_target_iff_abs_det_fderiv_smul volume
+    (f := polarCoord.symm) (fun p _ ↦ hasFDerivAt_polarCoord_symm p) f).mp h
+  refine hi.congr ?_
+  filter_upwards [ae_restrict_mem polarCoord.open_target.measurableSet] with x hx
+  rw [det_fderivPolarCoordSymm, abs_of_pos hx.1]
+
 theorem integral_comp_polarCoord_symm {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (f : ℝ × ℝ → E) :
-    (∫ p in polarCoord.target, p.1 • f (polarCoord.symm p)) = ∫ p, f p := by
-  symm
-  calc
-    ∫ p, f p = ∫ p in polarCoord.source, f p := by
-      rw [← setIntegral_univ]
-      apply setIntegral_congr_set
-      exact polarCoord_source_ae_eq_univ.symm
-    _ = ∫ p in polarCoord.target, |p.1| • f (polarCoord.symm p) := by
-      rw [← OpenPartialHomeomorph.symm_target,
-      integral_target_eq_integral_abs_det_fderiv_smul volume
-      (fun p _ ↦ hasFDerivAt_polarCoord_symm p), OpenPartialHomeomorph.symm_source]
-      simp_rw [det_fderivPolarCoordSymm]
-    _ = ∫ p in polarCoord.target, p.1 • f (polarCoord.symm p) := by
-      apply setIntegral_congr_fun polarCoord.open_target.measurableSet fun x hx => ?_
-      rw [abs_of_pos hx.1]
+    (f : ℝ × ℝ → E) (hf : BochnerIntegralExists f volume := by bochner_integral_exists) :
+    integral (volume.restrict polarCoord.target) (fun p ↦ p.1 • f (polarCoord.symm p))
+      hf.choose_spec.comp_polarCoord_symm.bochnerIntegralExists = ∫ p, f p :=
+  (hasBochnerIntegral_integral hf).comp_polarCoord_symm.integral_eq
 
 theorem lintegral_comp_polarCoord_symm (f : ℝ × ℝ → ℝ≥0∞) :
     ∫⁻ (p : ℝ × ℝ) in polarCoord.target, ENNReal.ofReal p.1 • f (polarCoord.symm p) =
@@ -177,6 +180,7 @@ noncomputable section Complex
 
 namespace Complex
 
+open MeasureTheory
 open scoped Real ENNReal
 
 /-- The polar coordinates open partial homeomorphism in `ℂ`, mapping `r (cos θ + I * sin θ)` to
@@ -206,11 +210,13 @@ theorem norm_polarCoord_symm (p : ℝ × ℝ) :
     ‖Complex.polarCoord.symm p‖ = |p.1| := by simp
 
 protected theorem integral_comp_polarCoord_symm {E : Type*} [NormedAddCommGroup E]
-    [NormedSpace ℝ E] (f : ℂ → E) :
-    (∫ p in polarCoord.target, p.1 • f (Complex.polarCoord.symm p)) = ∫ p, f p := by
-  rw [← (Complex.volume_preserving_equiv_real_prod.symm).integral_comp
-    measurableEquivRealProd.symm.measurableEmbedding, ← integral_comp_polarCoord_symm]
-  simp_rw [measurableEquivRealProd_symm_polarCoord_symm_apply]
+    [NormedSpace ℝ E] (f : ℂ → E)
+    (hf : BochnerIntegralExists f volume := by bochner_integral_exists) :
+    integral (volume.restrict polarCoord.target) (fun p ↦ p.1 • f (Complex.polarCoord.symm p))
+      ((hf.choose_spec.comp_measurePreserving volume_preserving_equiv_real_prod.symm)
+        |>.comp_polarCoord_symm).bochnerIntegralExists = ∫ p, f p :=
+  ((hasBochnerIntegral_integral hf).comp_measurePreserving
+    volume_preserving_equiv_real_prod.symm).comp_polarCoord_symm.integral_eq
 
 protected theorem lintegral_comp_polarCoord_symm (f : ℂ → ℝ≥0∞) :
     (∫⁻ p in polarCoord.target, ENNReal.ofReal p.1 • f (Complex.polarCoord.symm p)) =
@@ -264,26 +270,39 @@ theorem pi_polarCoord_symm_target_ae_eq_univ :
   rw [Set.piMap_image_univ_pi, polarCoord.symm_image_target_eq_source, volume_pi, ← Set.pi_univ]
   exact ae_eq_set_pi fun _ _ ↦ polarCoord_source_ae_eq_univ
 
-theorem integral_comp_pi_polarCoord_symm {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (f : (ι → ℝ × ℝ) → E) :
-    (∫ p in (Set.univ.pi fun _ : ι ↦ polarCoord.target),
-      (∏ i, (p i).1) • f (fun i ↦ polarCoord.symm (p i))) = ∫ p, f p := by
-  rw [← setIntegral_univ (f := f), ← setIntegral_congr_set pi_polarCoord_symm_target_ae_eq_univ]
-  convert!
-    (integral_image_eq_integral_abs_det_fderiv_smul volume measurableSet_pi_polarCoord_target
-        (fun p _ ↦ (hasFDerivAt_pi_polarCoord_symm p).hasFDerivWithinAt) injOn_pi_polarCoord_symm
-        f).symm using 1
-  refine setIntegral_congr_fun measurableSet_pi_polarCoord_target fun x hx ↦ ?_
+theorem MeasureTheory.HasBochnerIntegral.comp_pi_polarCoord_symm {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] {f : (ι → ℝ × ℝ) → E} {v : E}
+    (hf : HasBochnerIntegral f v volume) :
+    HasBochnerIntegral (fun p ↦ (∏ i, (p i).1) • f (fun i ↦ polarCoord.symm (p i))) v
+      (volume.restrict (Set.univ.pi fun _ : ι ↦ polarCoord.target)) := by
+  have hi := (hasBochnerIntegral_image_iff_abs_det_fderiv_smul volume
+    measurableSet_pi_polarCoord_target
+    (fun p _ ↦ (hasFDerivAt_pi_polarCoord_symm p).hasFDerivWithinAt) injOn_pi_polarCoord_symm
+    f (v := v)).mp (by
+      erw [Measure.restrict_congr_set pi_polarCoord_symm_target_ae_eq_univ, Measure.restrict_univ]
+      exact hf)
+  refine hi.congr ?_
+  filter_upwards [ae_restrict_mem measurableSet_pi_polarCoord_target] with x hx
   simp_rw [det_fderivPiPolarCoordSymm, Finset.abs_prod, abs_fst_of_mem_pi_polarCoord_target hx]
 
+theorem integral_comp_pi_polarCoord_symm {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (f : (ι → ℝ × ℝ) → E) (hf : BochnerIntegralExists f volume := by bochner_integral_exists) :
+    integral (volume.restrict (Set.univ.pi fun _ : ι ↦ polarCoord.target))
+      (fun p ↦ (∏ i, (p i).1) • f (fun i ↦ polarCoord.symm (p i)))
+      hf.choose_spec.comp_pi_polarCoord_symm.bochnerIntegralExists = ∫ p, f p :=
+  (hasBochnerIntegral_integral hf).comp_pi_polarCoord_symm.integral_eq
+
 protected theorem Complex.integral_comp_pi_polarCoord_symm {E : Type*} [NormedAddCommGroup E]
-    [NormedSpace ℝ E] (f : (ι → ℂ) → E) :
-    (∫ p in (Set.univ.pi fun _ : ι ↦ Complex.polarCoord.target),
-      (∏ i, (p i).1) • f (fun i ↦ Complex.polarCoord.symm (p i))) = ∫ p, f p := by
-  let e := MeasurableEquiv.piCongrRight (fun _ : ι ↦ measurableEquivRealProd.symm)
-  have := volume_preserving_pi (fun _ : ι ↦ Complex.volume_preserving_equiv_real_prod.symm)
-  rw [← MeasurePreserving.integral_comp this e.measurableEmbedding f]
-  exact integral_comp_pi_polarCoord_symm (f ∘ e)
+    [NormedSpace ℝ E] (f : (ι → ℂ) → E)
+    (hf : BochnerIntegralExists f volume := by bochner_integral_exists) :
+    integral (volume.restrict (Set.univ.pi fun _ : ι ↦ Complex.polarCoord.target))
+      (fun p ↦ (∏ i, (p i).1) • f (fun i ↦ Complex.polarCoord.symm (p i)))
+      ((hf.choose_spec.comp_measurePreserving
+        (volume_preserving_pi (fun _ : ι ↦ Complex.volume_preserving_equiv_real_prod.symm)))
+        |>.comp_pi_polarCoord_symm).bochnerIntegralExists = ∫ p, f p :=
+  ((hasBochnerIntegral_integral hf).comp_measurePreserving
+    (volume_preserving_pi (fun _ : ι ↦ Complex.volume_preserving_equiv_real_prod.symm)))
+      |>.comp_pi_polarCoord_symm.integral_eq
 
 theorem lintegral_comp_pi_polarCoord_symm (f : (ι → ℝ × ℝ) → ℝ≥0∞) :
     ∫⁻ p in (Set.univ.pi fun _ : ι ↦ polarCoord.target),

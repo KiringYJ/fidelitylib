@@ -49,6 +49,7 @@ open scoped Topology
 variable {E : Type*} [TopologicalSpace E] [SigmaAlgebra E] [BorelSpace E]
     {P : Measure E} [IsFiniteMeasure P] {ε : ℝ}
 
+@[fun_prop]
 theorem integrable_mulExpNegMulSq_comp (f : C(E, ℝ)) (hε : 0 < ε) :
     Integrable (fun x => mulExpNegMulSq ε (f x)) P := by
   apply integrable P ⟨⟨fun x => mulExpNegMulSq ε (f x), by fun_prop⟩, ⟨2 * (√ε)⁻¹, _⟩⟩
@@ -59,33 +60,39 @@ theorem integrable_mulExpNegMulSq_comp_restrict_of_isCompact {K : Set E} (hK : I
     Integrable (fun x => mulExpNegMulSq ε (g x)) (P.restrict K) :=
   g.continuous.mulExpNegMulSq.continuousOn.integrableOn_compact' hK hKmeas
 
+@[fun_prop]
+lemma integrable_mulExpNegMulSq_comp_bounded (g : E →ᵇ ℝ) (ε : ℝ) :
+    Integrable (fun x ↦ mulExpNegMulSq ε (g x)) P := by
+  obtain ⟨C, hC⟩ := (isCompact_Icc (a := -‖g‖) (b := ‖g‖)).exists_bound_of_continuousOn
+    (show ContinuousOn (mulExpNegMulSq ε) _ from continuous_mulExpNegMulSq.continuousOn)
+  exact (integrable_const C).mono' g.continuous.mulExpNegMulSq.aestronglyMeasurable
+    (.of_forall fun x ↦ hC (g x) (abs_le.mp (g.norm_coe_le_norm x)))
+
 /-- The integral of `mulExpNegMulSq ε ∘ g` with respect to a finite measure `P` converges to the
 integral of `g`, as `ε → 0` from above. -/
 theorem tendsto_integral_mulExpNegMulSq_comp (g : E →ᵇ ℝ) :
     Tendsto (fun ε => ∫ x, mulExpNegMulSq ε (g x) ∂P) (𝓝[>] 0) (𝓝 (∫ x, g x ∂P)) := by
-  apply tendsto_of_seq_tendsto
-  intro u hu
-  obtain ⟨N, hupos⟩ := eventually_atTop.mp (tendsto_nhdsWithin_iff.mp hu).2
-  apply tendsto_integral_filter_of_norm_le_const ?h_meas ?h_bound ?h_lim
-  · exact Eventually.of_forall (fun n => g.continuous.mulExpNegMulSq.aestronglyMeasurable)
-  · use norm g
-    rw [eventually_atTop]
-    use N
-    intro n hn
-    exact Eventually.of_forall
-      (fun _ => abs_mulExpNegMulSq_comp_le_norm g (le_of_lt (Set.mem_Ioi.mp (hupos n hn))))
-  · exact Eventually.of_forall (fun _ => (tendsto_nhdsWithin_of_tendsto_nhds
-        tendsto_mulExpNegMulSq).comp hu)
+  refine (hasBochnerIntegral_integral (g.integrable P).bochnerIntegralExists)
+    |>.tendsto_of_dominated_convergence
+      (F := fun ε x ↦ mulExpNegMulSq ε (g x))
+      (.of_forall fun ε ↦ hasBochnerIntegral_integral
+        (integrable_mulExpNegMulSq_comp_bounded g ε).bochnerIntegralExists)
+      (integrable_const ‖g‖) ?_ ?_
+  · filter_upwards [self_mem_nhdsWithin] with ε hε
+    exact .of_forall fun _ ↦ abs_mulExpNegMulSq_comp_le_norm g (Set.mem_Ioi.mp hε).le
+  · exact .of_forall fun _ ↦ tendsto_nhdsWithin_of_tendsto_nhds tendsto_mulExpNegMulSq
 
 /-- The integral of `mulExpNegMulSq ε ∘ g` with respect to a finite measure `P` can be
 approximated by the integral of the sequence approximating the exponential function. -/
 theorem tendsto_integral_mul_one_add_inv_smul_sq_pow (g : E →ᵇ ℝ) (hε : 0 < ε) :
     Tendsto (fun (n : ℕ) => ∫ x, (g * (1 + (n + 1 : ℝ)⁻¹ • -(ε • g * g)) ^ (n + 1)) x ∂P)
     atTop (𝓝 (∫ x, mulExpNegMulSq ε (g x) ∂P)) := by
-  apply tendsto_integral_filter_of_norm_le_const ?h_meas ?h_bound ?h_lim
-  · apply Eventually.of_forall
-    exact fun n => StronglyMeasurable.aestronglyMeasurable (Continuous.stronglyMeasurable
-        (Continuous.mul g.continuous ((1 + ((n + 1 : ℝ)⁻¹ • -(ε • g * g))) ^ (n + 1)).continuous))
+  refine tendsto_integral_filter_of_norm_le_const
+    (F := fun n : ℕ ↦ ⇑(g * (1 + (n + 1 : ℝ)⁻¹ • -(ε • g * g)) ^ (n + 1)))
+    (.of_forall fun n ↦ hasBochnerIntegral_integral
+      ((g * (1 + (n + 1 : ℝ)⁻¹ • -(ε • g * g)) ^ (n + 1)).integrable P).bochnerIntegralExists)
+    ?_ ?_ (hasBochnerIntegral_integral
+      (integrable_mulExpNegMulSq_comp_bounded g ε).bochnerIntegralExists)
   · obtain ⟨N, hgN⟩ := exists_nat_gt (ε * (norm g * norm g))
     use norm g
     rw [eventually_atTop]
@@ -143,7 +150,8 @@ theorem abs_integral_sub_setIntegral_mulExpNegMulSq_comp_lt (f : C(E, ℝ))
     |∫ x, mulExpNegMulSq ε (f x) ∂P - ∫ x in K, mulExpNegMulSq ε (f x) ∂P| < √ε := by
   apply lt_of_le_of_lt (norm_integral_sub_setIntegral_le
     (Eventually.of_forall (fun _ => abs_mulExpNegMulSq_le hε)) hK
-    (integrable_mulExpNegMulSq_comp f hε))
+    (integrable_mulExpNegMulSq_comp f hε).bochnerIntegralExists
+    (integrable_mulExpNegMulSq_comp f hε).bochnerIntegralExists)
   rw [mul_inv_lt_iff₀ (sqrt_pos_of_pos hε), mul_self_sqrt (le_of_lt hε)]
   exact toReal_lt_of_lt_ofReal hKP
 
@@ -152,10 +160,13 @@ theorem abs_setIntegral_mulExpNegMulSq_comp_sub_le_mul_measure {K : Set E} (hK :
     (hfg : ∀ x ∈ K, |g x - f x| < δ) :
     |∫ x in K, mulExpNegMulSq ε (g x) ∂P - ∫ x in K, mulExpNegMulSq ε (f x) ∂P|
       ≤ δ * (P K).toReal := by
-  rw [← (integral_sub (integrable_mulExpNegMulSq_comp_restrict_of_isCompact hK hKmeas g)
-      (integrable_mulExpNegMulSq_comp_restrict_of_isCompact hK hKmeas f)), ← norm_eq_abs]
+  have hg := (integrable_mulExpNegMulSq_comp_restrict_of_isCompact
+    (P := P) (ε := ε) hK hKmeas g).bochnerIntegralExists
+  have hf := (integrable_mulExpNegMulSq_comp_restrict_of_isCompact
+    (P := P) (ε := ε) hK hKmeas f).bochnerIntegralExists
+  rw [← integral_sub hg hf, ← norm_eq_abs]
   exact norm_setIntegral_le_of_norm_le_const hK.measure_lt_top
-    (fun x hxK => le_trans (dist_mulExpNegMulSq_le_dist hε) (hfg x hxK).le)
+    (fun x hxK => le_trans (dist_mulExpNegMulSq_le_dist hε) (hfg x hxK).le) (hg.sub hf)
 
 variable {E : Type*} [SigmaAlgebra E] [PseudoEMetricSpace E] [BorelSpace E] [CompleteSpace E]
     [SecondCountableTopology E]
