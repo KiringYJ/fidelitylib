@@ -227,7 +227,7 @@ end AddCircle
 also satisfies `MemLp` with respect to the Haar measure. -/
 lemma MeasureTheory.MemLp.memLp_liftIoc {T : ℝ} [hT : Fact (0 < T)] {t : ℝ} {f : ℝ → ℂ} {p : ℝ≥0∞}
     (hLp : MemLp f p (volume.restrict (Ioc t (t + T)))) :
-      MemLp (AddCircle.liftIoc T t f) p := by
+      MemLp (AddCircle.liftIoc T t f) p volume := by
   simp only [AddCircle.liftIoc, Set.domRestrict_def, Function.comp_def]
   apply hLp.comp_measurePreserving
   refine .comp (measurePreserving_subtype_coe measurableSet_Ioc) ?_

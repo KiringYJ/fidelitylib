@@ -16,6 +16,9 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Real Lᵖ values.** `lpNorm f p μ hp hf` requires a positive exponent and
+  `hf : MemLp f p μ`. The extended magnitude and membership predicate now require an
+  explicit measure. See [#56](https://github.com/KiringYJ/fidelitylib/issues/56).
 - **Integral averages.** Both `⨍` and `⨍⁻` require positive finite mass for the specified
   measure, including after restriction. Nonnegative averages may be infinite. The interval
   notation `⨍ x in a..b, f x` fixes Lebesgue measure.

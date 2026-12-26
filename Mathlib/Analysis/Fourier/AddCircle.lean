@@ -123,7 +123,7 @@ end AddCircle
 namespace MeasureTheory
 
 lemma memLp_haarAddCircle_iff [hT : Fact (0 < T)] {f : AddCircle T → ℂ} {p : ℝ≥0∞} :
-    MemLp f p AddCircle.haarAddCircle ↔ MemLp f p := by
+    MemLp f p AddCircle.haarAddCircle ↔ MemLp f p volume := by
   rw [AddCircle.volume_eq_smul_haarAddCircle]
   have hT' := hT.out
   refine ⟨fun h ↦ h.smul_measure (by finiteness), fun h ↦ ?_⟩

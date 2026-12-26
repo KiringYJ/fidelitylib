@@ -21,6 +21,9 @@ and is almost everywhere strongly measurable.
 
 ## Main definitions
 
+The measure is explicit throughout. For a positive exponent, `lpNorm f p μ hp hf` is the
+finite real size of a representative with `hf : MemLp f p μ`.
+
 * `eLpNorm' f p μ` : `(∫ ‖f a‖^p ∂μ) ^ (1/p)` for `f : α → F` and nonzero `p : ℝ`,
   where `α` is a measurable
   space and `F` is a normed group.
@@ -54,7 +57,7 @@ formula (for which we use the notation `eLpNorm' f p μ`), and for `p = ∞` it 
 supremum (for which we use the notation `eLpNormEssSup f μ`).
 
 We also define a predicate `MemLp f p μ`, requesting that a function is almost everywhere
-measurable and has finite `eLpNorm f p μ`.
+strongly measurable and has finite `eLpNorm f p μ`.
 
 This paragraph is devoted to the basic properties of these definitions. It is constructed as
 follows: for a given property, we prove it for `eLpNorm'` and `eLpNormEssSup` when it makes sense,
@@ -87,7 +90,7 @@ lemma eLpNormEssSup_eq_essSup_enorm (f : α → ε) (μ : Measure α) :
 `essSup ‖f‖ μ` for `p = ∞`.
 The `p = 0` branch is an inherited convention, not a value of the real-exponent integral formula. -/
 def eLpNorm {_ : SigmaAlgebra α}
-    (f : α → ε) (p : ℝ≥0∞) (μ : Measure α := by volume_tac) : ℝ≥0∞ :=
+    (f : α → ε) (p : ℝ≥0∞) (μ : Measure α) : ℝ≥0∞ :=
   if hp0 : p = 0 then 0 else if hptop : p = ∞ then eLpNormEssSup f μ
   else eLpNorm' f p.toReal μ (ENNReal.toReal_pos hp0 hptop).ne'.isUnit
 
@@ -118,8 +121,9 @@ theorem eLpNorm_one_eq_lintegral_enorm {f : α → ε} : eLpNorm f 1 μ = ∫⁻
 theorem eLpNorm_exponent_top {f : α → ε} : eLpNorm f ∞ μ = eLpNormEssSup f μ := by simp [eLpNorm]
 
 /-- The property that `f : α → E` is a.e. strongly measurable and `(∫ ‖f a‖ ^ p ∂μ) ^ (1/p)`
-is finite if `p < ∞`, or `essSup ‖f‖ < ∞` if `p = ∞`. -/
-def MemLp [TopologicalSpace ε] (f : α → ε) (p : ℝ≥0∞) (μ : Measure α := by volume_tac) : Prop :=
+is finite if `0 < p < ∞`, or `essSup ‖f‖ < ∞` if `p = ∞`. At zero only a.e. strong
+measurability remains. -/
+def MemLp [TopologicalSpace ε] (f : α → ε) (p : ℝ≥0∞) (μ : Measure α) : Prop :=
   AEStronglyMeasurable f μ ∧ eLpNorm f p μ < ∞
 
 theorem MemLp.aestronglyMeasurable [TopologicalSpace ε] {f : α → ε} {p : ℝ≥0∞} (h : MemLp f p μ) :
@@ -142,12 +146,17 @@ lemma eLpNorm_nnreal_pow_eq_lintegral {f : α → ε} {p : ℝ≥0} (hp : p ≠ 
   simp [eLpNorm_eq_eLpNorm' (by exact_mod_cast hp) ENNReal.coe_ne_top,
     lintegral_rpow_enorm_eq_rpow_eLpNorm' ((NNReal.coe_pos.trans pos_iff_ne_zero).mpr hp)]
 
-/-- Real-valued `ℒp` seminorm, equal to `0` for `p = 0`, to `(∫ ‖f a‖^p ∂μ) ^ p⁻¹` for `0 < p < ∞`
-and to `essSup ‖f‖ μ` for `p = ∞`.
+/-- The size of the measurable Lᵖ class represented by `f` for a positive exponent.
+On representatives this is a seminorm for `1 ≤ p` and a quasi-seminorm for `0 < p < 1`.
+At `p = ∞` the extended value is the essential supremum of the norm.
 
-This is well-defined only if `MemLp f p μ`. Otherwise, it equals `0`. -/
-noncomputable def lpNorm (f : α → E) (p : ℝ≥0∞) (μ : Measure α) : ℝ :=
-  open scoped Classical in if AEStronglyMeasurable f μ then (eLpNorm f p μ).toReal else 0
+A finite `eLpNorm` admits numerical conversion to a real even without a.e. strong
+measurability. Membership in the measurable class additionally requires that measurability.
+The exponent-zero convention for `eLpNorm` does not define an L⁰ norm.
+See `Mathlib.MeasureTheory.Function.LpSeminorm.LpNorm` for the comparison theorems. -/
+noncomputable def lpNorm (f : α → E) (p : ℝ≥0∞) (μ : Measure α)
+    (_hp : p ≠ 0) (_hf : MemLp f p μ) : ℝ :=
+  (eLpNorm f p μ).toReal
 
 end Lp
 

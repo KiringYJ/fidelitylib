@@ -59,8 +59,8 @@ example (f : Unit → ℝ) (p : ℝ≥0∞) (μ : Measure Unit)
 
 -- Real-valued constant norms use the reciprocal in ENNReal before taking toReal.
 example (c : ℝ) (μ : Measure Unit) (hμ : μ ≠ 0) :
-    lpNorm (fun _ : Unit => c) ∞ μ = ‖c‖ := by
-  simpa using lpNorm_const (p := ∞) ENNReal.top_ne_zero hμ c
+    lpNorm (fun _ : Unit => c) ∞ μ ENNReal.top_ne_zero (memLp_top_const c) = ‖c‖ := by
+  simpa using lpNorm_const_exponent_top hμ c
 
 -- Zero is rejected by the reciprocal-exponent construction itself.
 /--

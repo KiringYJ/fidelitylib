@@ -295,7 +295,9 @@ theorem IsCondExp.memLp {p : ℝ≥0∞} (hp : 1 ≤ p) (hm : m ≤ m0) (h : IsC
 /-- A conditional expectation of an integrable function in `Lᵖ`, `1 ≤ p`, has at most its `Lᵖ`
 norm. -/
 theorem IsCondExp.lpNorm_le {p : ℝ≥0∞} (hp : 1 ≤ p) (hm : m ≤ m0) (h : IsCondExp m μ f g)
-    (hf : Integrable f μ) (hf' : MemLp f p μ) : lpNorm g p μ ≤ lpNorm f p μ := by
+    (hf : Integrable f μ) (hf' : MemLp f p μ) :
+    lpNorm g p μ (zero_lt_one.trans_le hp).ne' (h.memLp hp hm hf hf') ≤
+      lpNorm f p μ (zero_lt_one.trans_le hp).ne' hf' := by
   rcases eq_zero_or_neZero μ with rfl | hμ
   · simp
   have hp' : 0 < p := zero_lt_one.trans_le hp
@@ -313,7 +315,8 @@ theorem IsCondExp.lpNorm_le {p : ℝ≥0∞} (hp : 1 ≤ p) (hm : m ≤ m0) (h :
 theorem IsCondExp.eLpNorm_le {p : ℝ≥0∞} (hp : 1 ≤ p) (hm : m ≤ m0) (h : IsCondExp m μ f g)
     (hf : Integrable f μ) : eLpNorm g p μ ≤ eLpNorm f p μ := by
   by_cases! hf' : MemLp f p μ
-  · rw [← ofReal_lpNorm hf', ← ofReal_lpNorm (h.memLp hp hm hf hf')]
+  · rw [← ofReal_lpNorm (zero_lt_one.trans_le hp).ne' hf',
+      ← ofReal_lpNorm (zero_lt_one.trans_le hp).ne' (h.memLp hp hm hf hf')]
     exact ofReal_le_ofReal (h.lpNorm_le hp hm hf hf')
   · have : eLpNorm f p μ = ∞ := top_le_iff.1 (not_lt.1 fun h ↦ hf' ⟨hf.1, h⟩)
     simp [this]
