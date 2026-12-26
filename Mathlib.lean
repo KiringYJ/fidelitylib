@@ -5699,6 +5699,7 @@ public import Mathlib.MeasureTheory.Integral.Bochner.HasIntegral
 public import Mathlib.MeasureTheory.Integral.Bochner.L1
 public import Mathlib.MeasureTheory.Integral.Bochner.Measure
 public import Mathlib.MeasureTheory.Integral.Bochner.Order
+public import Mathlib.MeasureTheory.Integral.Bochner.Series
 public import Mathlib.MeasureTheory.Integral.Bochner.Set
 public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 public import Mathlib.MeasureTheory.Integral.Bochner.VitaliCaratheodory

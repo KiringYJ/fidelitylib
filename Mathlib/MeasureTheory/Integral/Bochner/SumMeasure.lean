@@ -6,9 +6,9 @@ Authors: Etienne Marion
 module
 
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
-public import Mathlib.MeasureTheory.Integral.Bochner.HasIntegral
+public import Mathlib.MeasureTheory.Integral.Bochner.ChangeMeasure
+public import Mathlib.MeasureTheory.Integral.Bochner.Series
 public import Mathlib.MeasureTheory.Integral.IntegrableOn
-import Mathlib.Topology.Algebra.InfiniteSum.GroupCompletion
 
 /-!
 # Integral with respect to a sum of measures
@@ -165,36 +165,23 @@ lemma hasSum_integral_sum_dirac [CompleteSpace E] (hc : ∀ i, c i ≠ ∞)
       (∫ x, f x ∂Measure.sum (fun i ↦ (c i) • .dirac (x i))) := by
   simpa using hasSum_integral_measure (integrable_sum_dirac hc hf)
 
-open UniformSpace in
-private lemma Integrable.hasSum_completedIntegral_sum_dirac (hc : ∀ i, c i ≠ ∞)
-    (hf : Integrable f (Measure.sum (fun i ↦ (c i) • .dirac (x i)))) :
-    HasSum (Completion.toCompl ∘ fun i ↦ (c i).toReal • f (x i))
-      (L1.completedIntegral (hf.toL1 f)) := by
-  let T : E →L[ℝ] Completion E := Completion.toComplL
-  have hT := T.integrable_comp hf
-  have h := hasSum_integral_sum_dirac (f := T ∘ f) (x := x) hc hT.summable_of_dirac
-  rw [integral_eq (T ∘ f) hT] at h
-  rw [L1.completedIntegral_apply]
-  exact h.congr_fun fun i ↦ map_smul T (c i).toReal (f (x i))
-
-/-- The Bochner integral against countably many finite Dirac masses has value `v` exactly
-when the function is integrable and its weighted values sum to `v` in the original space.
-The norm condition in `integrable_sum_dirac_iff` ensures summability in the completion. -/
+omit [Countable ι] in
+/-- The weighted vectors must have the stated sum in the original target. -/
 lemma hasBochnerIntegral_sum_dirac_iff {v : E} (hc : ∀ i, c i ≠ ∞) :
     HasBochnerIntegral f v (Measure.sum (fun i ↦ (c i) • .dirac (x i))) ↔
       Integrable f (Measure.sum (fun i ↦ (c i) • .dirac (x i))) ∧
         HasSum (fun i ↦ (c i).toReal • f (x i)) v := by
-  constructor
-  · intro h
-    refine ⟨h.integrable, (hasSum_iff_hasSum_compl _ _).mp ?_⟩
-    rw [← h.completedIntegral_eq]
-    exact h.integrable.hasSum_completedIntegral_sum_dirac hc
-  · rintro ⟨hf, hs⟩
-    exact ⟨hf, (hf.hasSum_completedIntegral_sum_dirac hc).unique
-      ((hasSum_iff_hasSum_compl _ _).mpr hs)⟩
+  have hi (i : ι) : HasBochnerIntegral f ((c i).toReal • f (x i)) (c i • Measure.dirac (x i)) := by
+    have hd : HasBochnerIntegral f (f (x i)) (Measure.dirac (x i)) := by
+      let A : (Measure.dirac (x i)).FiniteEvent := .ofSet univ .univ (measure_ne_top _ _)
+      have hconst : HasBochnerIntegral (fun _ : X ↦ f (x i)) (f (x i)) (Measure.dirac (x i)) := by
+        simpa [A] using A.hasBochnerIntegral_indicator (f (x i))
+      exact hconst.congr (ae_eq_dirac f).symm
+    exact hd.smul_measure (hc i)
+  exact ⟨fun h ↦ ⟨h.integrable, h.hasSum_measure hi⟩,
+    fun h ↦ (h.1.hasBochnerIntegral_sum_iff hi).mpr h.2⟩
 
-/-- For an integrable function, existence in the target amounts to summability of the
-weighted values there, even when the target is incomplete. -/
+omit [Countable ι] in
 lemma bochnerIntegralExists_sum_dirac_iff (hc : ∀ i, c i ≠ ∞) :
     BochnerIntegralExists f (Measure.sum (fun i ↦ (c i) • .dirac (x i))) ↔
       Integrable f (Measure.sum (fun i ↦ (c i) • .dirac (x i))) ∧
