@@ -11,7 +11,7 @@ public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 /-!
 # Integral average over an interval
 
-In this file we introduce notation `⨍ x in a..b, f x` for the average `⨍ x in Ι a b, f x` of `f`
+In this file we introduce notation `⨍ x in a..b, f x` for the average of `f`
 over the interval `Ι a b = Set.Ioc (min a b) (max a b)` w.r.t. the Lebesgue measure, then prove
 formulas for this average when the endpoints are distinct and the integral exists in the target.
 
@@ -41,10 +41,11 @@ open scoped Interval
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
-/-- `⨍ x in a..b, f x` is the average of `f` over the interval `Ι a b` w.r.t. the Lebesgue
-measure. -/
+/-- `⨍ x in a..b, f x` uses Lebesgue measure even in the presence of a local measure space.
+For a specified measure use `⨍ x in Ι a b, f x ∂μ`. -/
 notation3 (prettyPrint := false) "⨍ "(...)" in "a".."b",
-  "r:60:(scoped f => average (Measure.restrict volume (uIoc a b)) f) => r
+  "r:60:(scoped f =>
+    average (Measure.restrict (@MeasureTheory.volume ℝ Real.measureSpace) (uIoc a b)) f) => r
 
 theorem averageExists_interval_iff {f : ℝ → E} {a b : ℝ} :
     AverageExists f (volume.restrict (Ι a b)) ↔ a ≠ b ∧ IntervalIntegralExists f volume a b := by

@@ -17,12 +17,12 @@ and the integral of `f` exists in its target. It is the integral against the pro
 measure obtained by normalizing `μ`. The predicate `HasAverage` specifies the value directly,
 and `AverageExists` records the domain of `⨍ x, f x ∂μ`.
 
-For the average on a set, we use `⨍ x in s, f x ∂μ` (notation for `⨍ x, f x ∂(μ.restrict s)`). For
-average w.r.t. the volume, one can omit `∂volume`.
+For the average on a set, we use `⨍ x in s, f x ∂μ` (notation for `⨍ x, f x ∂(μ.restrict s)`).
 
-Both have a version for the Lebesgue integral. The normalized measure gives
-`laverage_eq` and `setLAverage_eq` in terms of `ENNReal.divInf`, including when the total mass
-is zero or infinite.
+For nonnegative functions, `⨍⁻ x, f x ∂μ` requires only positive finite mass. Its value may be
+infinite. Multiplication by the mass recovers the lower integral, even in that case.
+Both binders use the specified measure. See `Mathlib.MeasureTheory.Integral.IntervalAverage`
+for the Lebesgue interval convention.
 
 We prove several versions of the first moment method: An integrable function is below/above its
 average on a set of positive measure:
@@ -36,7 +36,6 @@ integral, center mass, average value, set average
 
 @[expose] public section
 
-
 open ENNReal MeasureTheory MeasureTheory.Measure Set Filter TopologicalSpace Function
 
 open scoped BigOperators Topology ENNReal Convex
@@ -45,62 +44,84 @@ variable {α E F : Type*} {m0 : SigmaAlgebra α} [NormedAddCommGroup E] [NormedS
   [NormedAddCommGroup F] [NormedSpace ℝ F] {μ ν : Measure α}
   {s t : Set α}
 
-
 namespace MeasureTheory
 section ENNReal
 variable (μ) {f g : α → ℝ≥0∞}
 
-/-- Average value of an `ℝ≥0∞`-valued function `f` w.r.t. a measure `μ`, denoted `⨍⁻ x, f x ∂μ`.
+/-- Normalization to a probability measure requires finite nonzero mass. -/
+structure LAverageExists (μ : Measure α) : Prop where
+  /-- The measure has positive mass. -/
+  mass_ne_zero : μ univ ≠ 0
+  /-- The measure has finite mass. -/
+  mass_ne_top : μ univ ≠ ∞
 
-It is equal to `(μ univ)⁻¹ * ∫⁻ x, f x ∂μ`, so it takes value zero if `μ` is an infinite measure. If
-`μ` is a probability measure, then the average of any function is equal to its integral.
+variable {μ}
 
-For the average on a set, use `⨍⁻ x in s, f x ∂μ`, defined as `⨍⁻ x, f x ∂(μ.restrict s)`. For the
-average w.r.t. the volume, one can omit `∂volume`. -/
-noncomputable def laverage (f : α → ℝ≥0∞) := ∫⁻ x, f x ∂(μ univ)⁻¹ • μ
+theorem LAverageExists.of_finite [IsFiniteMeasure μ] [NeZero μ] : LAverageExists μ :=
+  ⟨NeZero.ne _, measure_ne_top _ _⟩
 
-/-- Average value of an `ℝ≥0∞`-valued function `f` w.r.t. a measure `μ`.
+theorem LAverageExists.restrict (h₀ : μ s ≠ 0) (h : μ s ≠ ∞) :
+    LAverageExists (μ.restrict s) :=
+  ⟨by rwa [restrict_apply_univ], by rwa [restrict_apply_univ]⟩
 
-It is equal to `(μ univ)⁻¹ * ∫⁻ x, f x ∂μ`, so it takes value zero if `μ` is an infinite measure. If
-`μ` is a probability measure, then the average of any function is equal to its integral.
+theorem LAverageExists.add (h : LAverageExists μ) (k : LAverageExists ν) :
+    LAverageExists (μ + ν) := by
+  exact ⟨by rw [Measure.add_apply]; exact add_eq_zero.not.mpr fun e => h.mass_ne_zero e.1,
+    by rw [Measure.add_apply]; exact ENNReal.add_ne_top.mpr ⟨h.mass_ne_top, k.mass_ne_top⟩⟩
 
-For the average on a set, use `⨍⁻ x in s, f x ∂μ`, defined as `⨍⁻ x, f x ∂(μ.restrict s)`. For the
-average w.r.t. the volume, one can omit `∂volume`. -/
-notation3 "⨍⁻ " (...) ", " r:60:(scoped f => f) " ∂" μ:70 => laverage μ r
+theorem LAverageExists.union (h : LAverageExists (μ.restrict s))
+    (k : LAverageExists (μ.restrict t)) (hd : AEDisjoint μ s t) (ht : NullMeasurableSet t μ) :
+    LAverageExists (μ.restrict (s ∪ t)) := by
+  rw [restrict_union₀ hd ht]
+  exact h.add k
 
-/-- Average value of an `ℝ≥0∞`-valued function `f` w.r.t. the standard measure.
+/-- Check the mass of the measure actually used for normalization. -/
+syntax (name := laverageExistsTac) "laverage_exists" : tactic
 
-It is equal to `(volume univ)⁻¹ * ∫⁻ x, f x`, so it takes value zero if the space has infinite
-measure. In a probability space, the average of any function is equal to its integral.
+macro_rules
+  | `(tactic| laverage_exists) => `(tactic| first
+    | assumption
+    | exact MeasureTheory.LAverageExists.of_finite
+    | exact MeasureTheory.LAverageExists.mk (by assumption) (by assumption)
+    | exact MeasureTheory.LAverageExists.mk
+        (MeasureTheory.Measure.measure_univ_ne_zero.mpr (by assumption)) (by finiteness)
+    | exact MeasureTheory.LAverageExists.restrict (by assumption)
+        (by first | assumption | finiteness)
+    | exact MeasureTheory.LAverageExists.add (by assumption) (by assumption)
+    | exact MeasureTheory.LAverageExists.union
+        (by first | assumption | exact .restrict (by assumption) (by assumption))
+        (by first | assumption | exact .restrict (by assumption) (by assumption))
+        (by assumption) (by assumption)
+    | fail "expected positive finite mass")
 
-For the average on a set, use `⨍⁻ x in s, f x`, defined as `⨍⁻ x, f x ∂(volume.restrict s)`. -/
-notation3 "⨍⁻ " (...) ", " r:60:(scoped f => laverage volume f) => r
+variable (μ)
 
-/-- Average value of an `ℝ≥0∞`-valued function `f` w.r.t. a measure `μ` on a set `s`.
+/-- Nonnegative average against the probability measure obtained by normalizing `μ`. -/
+noncomputable def laverage (f : α → ℝ≥0∞) (_h : LAverageExists μ := by laverage_exists) :=
+  ∫⁻ x, f x ∂(μ univ)⁻¹ • μ
 
-It is equal to `(μ s)⁻¹ * ∫⁻ x, f x ∂μ`, so it takes value zero if `s` has infinite measure. If `s`
-has measure `1`, then the average of any function is equal to its integral.
+@[inherit_doc laverage]
+notation3 (prettyPrint := false) "⨍⁻ " (...) ", " r:60:(scoped f => f) " ∂" μ:70 => laverage μ r
 
-For the average w.r.t. the volume, one can omit `∂volume`. -/
-notation3 "⨍⁻ " (...) " in " s ", " r:60:(scoped f => f) " ∂" μ:70 =>
+@[inherit_doc laverage]
+notation3 (prettyPrint := false) "⨍⁻ " (...) " in " s ", " r:60:(scoped f => f) " ∂" μ:70 =>
   laverage (Measure.restrict μ s) r
 
-/-- Average value of an `ℝ≥0∞`-valued function `f` w.r.t. the standard measure on a set `s`.
-
-It is equal to `(volume s)⁻¹ * ∫⁻ x, f x`, so it takes value zero if `s` has infinite measure. If
-`s` has measure `1`, then the average of any function is equal to its integral. -/
-notation3 (prettyPrint := false)
-  "⨍⁻ " (...) " in " s ", " r:60:(scoped f => laverage Measure.restrict volume s f) => r
-
-@[simp]
-theorem laverage_zero : ⨍⁻ _x, (0 : ℝ≥0∞) ∂μ = 0 := by rw [laverage, lintegral_zero]
+/-- Restore the nonnegative average binder without its mass proof. -/
+@[app_unexpander MeasureTheory.laverage]
+meta def laverageUnexpander : Lean.PrettyPrinter.Unexpander
+  | `($_ $μ (fun $x:ident ↦ $body) $_) => `(⨍⁻ $x:ident, $body ∂$μ)
+  | `($_ $μ (fun ($x:ident : $α) ↦ $body) $_) => `(⨍⁻ $x:ident : $α, $body ∂$μ)
+  | _ => throw ()
 
 @[simp]
-theorem laverage_zero_measure (f : α → ℝ≥0∞) : ⨍⁻ x, f x ∂(0 : Measure α) = 0 := by simp [laverage]
+theorem laverage_zero (h : LAverageExists μ) : ⨍⁻ _x, (0 : ℝ≥0∞) ∂μ = 0 := by
+  rw [laverage, lintegral_zero]
 
-theorem laverage_eq' (f : α → ℝ≥0∞) : ⨍⁻ x, f x ∂μ = ∫⁻ x, f x ∂(μ univ)⁻¹ • μ := rfl
+theorem laverage_eq' (f : α → ℝ≥0∞) (h : LAverageExists μ) :
+    ⨍⁻ x, f x ∂μ = ∫⁻ x, f x ∂(μ univ)⁻¹ • μ := rfl
 
-theorem laverage_eq (f : α → ℝ≥0∞) :
+theorem laverage_eq (f : α → ℝ≥0∞) (h : LAverageExists μ) :
     ⨍⁻ x, f x ∂μ = ENNReal.divInf (∫⁻ x, f x ∂μ) (μ univ) := by
   rw [laverage_eq', lintegral_smul_measure, smul_eq_mul, ENNReal.divInf]
   exact mul_comm _ _
@@ -109,74 +130,85 @@ theorem laverage_eq_lintegral [IsProbabilityMeasure μ] (f : α → ℝ≥0∞) 
     ⨍⁻ x, f x ∂μ = ∫⁻ x, f x ∂μ := by rw [laverage, measure_univ, ENNReal.inv_one, one_smul]
 
 @[simp]
-theorem measure_mul_laverage [IsFiniteMeasure μ] (f : α → ℝ≥0∞) :
+theorem measure_mul_laverage (f : α → ℝ≥0∞) (h : LAverageExists μ) :
     μ univ * ⨍⁻ x, f x ∂μ = ∫⁻ x, f x ∂μ := by
-  rcases eq_or_ne μ 0 with hμ | hμ
-  · rw [hμ, lintegral_zero_measure, laverage_zero_measure, mul_zero]
-  · rw [mul_comm, laverage_eq, ENNReal.divInf,
-      ENNReal.inv_mul_cancel_right (measure_univ_ne_zero.2 hμ) (measure_ne_top _ _)]
+  rw [mul_comm, laverage_eq, ENNReal.divInf,
+    ENNReal.inv_mul_cancel_right h.mass_ne_zero h.mass_ne_top]
 
-theorem setLAverage_eq (f : α → ℝ≥0∞) (s : Set α) :
+theorem laverage_eq_iff (f : α → ℝ≥0∞) (h : LAverageExists μ) {y : ℝ≥0∞} :
+    ⨍⁻ x, f x ∂μ = y ↔ μ univ * y = ∫⁻ x, f x ∂μ := by
+  constructor
+  · rintro rfl
+    exact measure_mul_laverage μ f h
+  · intro hy
+    rw [laverage_eq, ← hy, ENNReal.divInf, mul_comm (μ univ),
+      ENNReal.mul_inv_cancel_right h.mass_ne_zero h.mass_ne_top]
+
+theorem setLAverage_eq (f : α → ℝ≥0∞) (s : Set α)
+    (hm : LAverageExists (μ.restrict s)) :
     ⨍⁻ x in s, f x ∂μ = ENNReal.divInf (∫⁻ x in s, f x ∂μ) (μ s) := by
   rw [laverage_eq, restrict_apply_univ]
 
-theorem setLAverage_eq' (f : α → ℝ≥0∞) (s : Set α) :
+theorem setLAverage_eq' (f : α → ℝ≥0∞) (s : Set α)
+    (hm : LAverageExists (μ.restrict s)) :
     ⨍⁻ x in s, f x ∂μ = ∫⁻ x, f x ∂(μ s)⁻¹ • μ.restrict s := by
   simp only [laverage_eq', restrict_apply_univ]
 
 variable {μ}
 
-theorem laverage_congr {f g : α → ℝ≥0∞} (h : f =ᵐ[μ] g) : ⨍⁻ x, f x ∂μ = ⨍⁻ x, g x ∂μ := by
+theorem laverage_congr (hm : LAverageExists μ) (h : f =ᵐ[μ] g) : ⨍⁻ x, f x ∂μ = ⨍⁻ x, g x ∂μ := by
   simp only [laverage_eq, lintegral_congr_ae h]
 
-theorem setLAverage_congr (h : s =ᵐ[μ] t) : ⨍⁻ x in s, f x ∂μ = ⨍⁻ x in t, f x ∂μ := by
+theorem setLAverage_congr (h : s =ᵐ[μ] t) (hm : LAverageExists (μ.restrict s)) :
+    let ht : LAverageExists (μ.restrict t) := (restrict_congr_set h) ▸ hm
+    ⨍⁻ x in s, f x ∂μ = ⨍⁻ x in t, f x ∂μ := by
   simp only [setLAverage_eq, setLIntegral_congr h, measure_congr h]
 
-theorem setLAverage_congr_fun_ae (hs : MeasurableSet s) (h : ∀ᵐ x ∂μ, x ∈ s → f x = g x) :
+theorem setLAverage_congr_fun_ae (hm : LAverageExists (μ.restrict s))
+    (hs : MeasurableSet s) (h : ∀ᵐ x ∂μ, x ∈ s → f x = g x) :
     ⨍⁻ x in s, f x ∂μ = ⨍⁻ x in s, g x ∂μ := by
   simp only [laverage_eq, setLIntegral_congr_fun_ae hs h]
 
-theorem setLAverage_congr_fun (hs : MeasurableSet s) (h : EqOn f g s) :
+theorem setLAverage_congr_fun (hm : LAverageExists (μ.restrict s))
+    (hs : MeasurableSet s) (h : EqOn f g s) :
     ⨍⁻ x in s, f x ∂μ = ⨍⁻ x in s, g x ∂μ := by
   simp only [laverage_eq, setLIntegral_congr_fun hs h]
 
-theorem laverage_lt_top (hf : ∫⁻ x, f x ∂μ ≠ ∞) : ⨍⁻ x, f x ∂μ < ∞ := by
-  obtain rfl | hμ := eq_or_ne μ 0
-  · simp
-  · rw [laverage_eq]
-    exact ENNReal.div_lt_top hf (measure_univ_ne_zero.2 hμ)
+theorem laverage_lt_top (hf : ∫⁻ x, f x ∂μ ≠ ∞) (hm : LAverageExists μ) :
+    ⨍⁻ x, f x ∂μ < ∞ := by
+  rw [laverage_eq]
+  exact ENNReal.div_lt_top hf hm.mass_ne_zero
 
-theorem setLAverage_lt_top : ∫⁻ x in s, f x ∂μ ≠ ∞ → ⨍⁻ x in s, f x ∂μ < ∞ :=
-  laverage_lt_top
+theorem setLAverage_lt_top (hf : ∫⁻ x in s, f x ∂μ ≠ ∞)
+    (hm : LAverageExists (μ.restrict s) := by laverage_exists) :
+    ⨍⁻ x in s, f x ∂μ < ∞ :=
+  laverage_lt_top hf hm
 
-theorem laverage_add_measure :
+theorem laverage_add_measure (hμ : LAverageExists μ) (hν : LAverageExists ν) :
     ⨍⁻ x, f x ∂(μ + ν) =
       ENNReal.divInf (μ univ) (μ univ + ν univ) * ⨍⁻ x, f x ∂μ +
         ENNReal.divInf (ν univ) (μ univ + ν univ) * ⨍⁻ x, f x ∂ν := by
-  by_cases hμ : IsFiniteMeasure μ; swap
-  · rw [not_isFiniteMeasure_iff] at hμ
-    simp [laverage_eq, ENNReal.divInf, hμ]
-  by_cases hν : IsFiniteMeasure ν; swap
-  · rw [not_isFiniteMeasure_iff] at hν
-    simp [laverage_eq, ENNReal.divInf, hν]
   calc
     _ = ((∫⁻ x, f x ∂μ) + ∫⁻ x, f x ∂ν) * (μ univ + ν univ)⁻¹ := by
       rw [laverage_eq, ENNReal.divInf, lintegral_add_measure, Measure.add_apply]
     _ = _ := by
-      rw [← measure_mul_laverage μ f, ← measure_mul_laverage ν f]
+      rw [← measure_mul_laverage μ f hμ, ← measure_mul_laverage ν f hν]
       simp only [ENNReal.divInf, add_mul]
       ac_rfl
 
-theorem measure_mul_setLAverage (f : α → ℝ≥0∞) (h : μ s ≠ ∞) :
+theorem measure_mul_setLAverage (f : α → ℝ≥0∞) (h : LAverageExists (μ.restrict s)) :
     μ s * ⨍⁻ x in s, f x ∂μ = ∫⁻ x in s, f x ∂μ := by
-  have := Fact.mk h.lt_top
-  rw [← measure_mul_laverage, restrict_apply_univ]
+  simpa only [restrict_apply_univ] using measure_mul_laverage _ f h
 
-theorem laverage_union (hd : AEDisjoint μ s t) (ht : NullMeasurableSet t μ) :
+theorem laverage_union (hd : AEDisjoint μ s t) (ht : NullMeasurableSet t μ)
+    (hs' : LAverageExists (μ.restrict s)) (ht' : LAverageExists (μ.restrict t)) :
     ⨍⁻ x in s ∪ t, f x ∂μ =
       ENNReal.divInf (μ s) (μ s + μ t) * ⨍⁻ x in s, f x ∂μ +
         ENNReal.divInf (μ t) (μ s + μ t) * ⨍⁻ x in t, f x ∂μ := by
-  rw [restrict_union₀ hd ht, laverage_add_measure, restrict_apply_univ, restrict_apply_univ]
+  simp only [laverage_eq, restrict_union₀ hd ht, lintegral_add_measure, Measure.add_apply,
+    restrict_apply_univ]
+  have H := laverage_add_measure (f := f) hs' ht'
+  simpa only [laverage_eq, lintegral_add_measure, Measure.add_apply, restrict_apply_univ] using H
 
 theorem laverage_union_mem_openSegment (hd : AEDisjoint μ s t) (ht : NullMeasurableSet t μ)
     (hs₀ : μ s ≠ 0) (ht₀ : μ t ≠ 0) (hsμ : μ s ≠ ∞) (htμ : μ t ≠ ∞) :
@@ -184,24 +216,19 @@ theorem laverage_union_mem_openSegment (hd : AEDisjoint μ s t) (ht : NullMeasur
   have h₀ : μ s + μ t ≠ 0 := add_eq_zero.not.2 fun h => hs₀ h.1
   have hfin : μ s + μ t ≠ ∞ := ENNReal.add_ne_top.2 ⟨hsμ, htμ⟩
   refine ⟨μ s / (μ s + μ t), μ t / (μ s + μ t),
-    ENNReal.div_pos hs₀ h₀ hfin, ENNReal.div_pos ht₀ h₀ hfin, ?_, (laverage_union hd ht).symm⟩
+    ENNReal.div_pos hs₀ h₀ hfin, ENNReal.div_pos ht₀ h₀ hfin, ?_,
+    (laverage_union hd ht (.restrict hs₀ hsμ) (.restrict ht₀ htμ)).symm⟩
   simp only [ENNReal.div_eq_mul_inv, ← add_mul, ENNReal.mul_inv_cancel h₀ hfin]
 
 theorem laverage_union_mem_segment (hd : AEDisjoint μ s t) (ht : NullMeasurableSet t μ)
-    (hsμ : μ s ≠ ∞) (htμ : μ t ≠ ∞) :
-    ⨍⁻ x in s ∪ t, f x ∂μ ∈ [⨍⁻ x in s, f x ∂μ -[ℝ≥0∞] ⨍⁻ x in t, f x ∂μ] := by
-  by_cases hs₀ : μ s = 0
-  · rw [← ae_eq_empty] at hs₀
-    rw [restrict_congr_set (hs₀.union EventuallyEq.rfl), empty_union]
-    exact right_mem_segment _ _ _
-  · have h₀ : μ s + μ t ≠ 0 := add_eq_zero.not.2 fun h => hs₀ h.1
-    have hfin : μ s + μ t ≠ ∞ := ENNReal.add_ne_top.2 ⟨hsμ, htμ⟩
-    refine ⟨μ s / (μ s + μ t), μ t / (μ s + μ t), zero_le, zero_le,
-      ?_, (laverage_union hd ht).symm⟩
-    simp only [ENNReal.div_eq_mul_inv, ← add_mul, ENNReal.mul_inv_cancel h₀ hfin]
+    (hs₀ : μ s ≠ 0) (ht₀ : μ t ≠ 0) (hsμ : μ s ≠ ∞) (htμ : μ t ≠ ∞) :
+    ⨍⁻ x in s ∪ t, f x ∂μ ∈ [⨍⁻ x in s, f x ∂μ -[ℝ≥0∞] ⨍⁻ x in t, f x ∂μ] :=
+  openSegment_subset_segment _ _ _ (laverage_union_mem_openSegment hd ht hs₀ ht₀ hsμ htμ)
 
 theorem laverage_mem_openSegment_compl_self [IsFiniteMeasure μ] (hs : NullMeasurableSet s μ)
     (hs₀ : μ s ≠ 0) (hsc₀ : μ sᶜ ≠ 0) :
+    let hm : LAverageExists μ :=
+      ⟨(hs₀.bot_lt.trans_le (measure_mono (subset_univ s))).ne', measure_ne_top _ _⟩
     ⨍⁻ x, f x ∂μ ∈ openSegment ℝ≥0∞ (⨍⁻ x in s, f x ∂μ) (⨍⁻ x in sᶜ, f x ∂μ) := by
   simpa only [union_compl_self, restrict_univ] using
     laverage_union_mem_openSegment aedisjoint_compl_right hs.compl hs₀ hsc₀ (measure_ne_top _ _)
@@ -223,45 +250,39 @@ theorem setLAverage_one (hs₀ : μ s ≠ 0) (hs : μ s ≠ ∞) : ⨍⁻ _x in 
   setLAverage_const hs₀ hs _
 
 @[simp]
-theorem laverage_mul_measure_univ (μ : Measure α) [IsFiniteMeasure μ] (f : α → ℝ≥0∞) :
+theorem laverage_mul_measure_univ (μ : Measure α) (f : α → ℝ≥0∞) (h : LAverageExists μ) :
     (⨍⁻ (a : α), f a ∂μ) * μ univ = ∫⁻ x, f x ∂μ := by
-  obtain rfl | hμ := eq_or_ne μ 0
-  · simp
-  · rw [laverage_eq, ENNReal.divInf,
-      ENNReal.inv_mul_cancel_right (measure_univ_ne_zero.2 hμ) (measure_ne_top _ _)]
+  rw [mul_comm, measure_mul_laverage]
 
-theorem lintegral_laverage (μ : Measure α) [IsFiniteMeasure μ] (f : α → ℝ≥0∞) :
+theorem lintegral_laverage (μ : Measure α) (f : α → ℝ≥0∞) (h : LAverageExists μ) :
     ∫⁻ _x, ⨍⁻ a, f a ∂μ ∂μ = ∫⁻ x, f x ∂μ := by
   simp
 
-theorem setLIntegral_setLAverage (μ : Measure α) [IsFiniteMeasure μ] (f : α → ℝ≥0∞) (s : Set α) :
+theorem setLIntegral_setLAverage (μ : Measure α) (f : α → ℝ≥0∞) (s : Set α)
+    (hm : LAverageExists (μ.restrict s)) :
     ∫⁻ _x in s, ⨍⁻ a in s, f a ∂μ ∂μ = ∫⁻ x in s, f x ∂μ :=
-  lintegral_laverage _ _
+  lintegral_laverage _ _ hm
 
 @[gcongr]
-theorem laverage_mono_ae (h : f ≤ᶠ[ae μ] g) :
+theorem laverage_mono_ae (hm : LAverageExists μ) (h : f ≤ᶠ[ae μ] g) :
     ⨍⁻ a, f a ∂μ ≤ ⨍⁻ a, g a ∂μ :=
   lintegral_mono_ae <| h.filter_mono <| Measure.ae_mono' Measure.smul_absolutelyContinuous
 
 @[gcongr]
-theorem setLAverage_mono_ae (s : Set α) (h : f ≤ᶠ[ae μ] g) :
+theorem setLAverage_mono_ae (hm : LAverageExists (μ.restrict s))
+    (h : f ≤ᶠ[ae μ] g) :
     ⨍⁻ a in s, f a ∂μ ≤ ⨍⁻ a in s, g a ∂μ :=
-  laverage_mono_ae <| h.filter_mono <| ae_mono Measure.restrict_le_self
+  laverage_mono_ae hm <| h.filter_mono <| ae_mono Measure.restrict_le_self
 
-theorem setLAverage_le_essSup (s : Set α) (f : α → ℝ≥0∞) : ⨍⁻ x in s, f x ∂μ ≤ essSup f μ := by
-  by_cases hμ : IsFiniteMeasure (μ.restrict s); swap
-  · simp [laverage, not_isFiniteMeasure_iff.mp hμ]
-  by_cases hμ0 : μ s = 0
-  · rw [laverage, ← setLIntegral_univ]
-    exact le_of_eq_of_le (setLIntegral_measure_zero univ f <| by simp [hμ0]) zero_le
-  apply le_of_le_of_eq (laverage_mono_ae <| Eventually.filter_mono ae_restrict_le ae_le_essSup)
-  have : NeZero (μ.restrict s) :=
-    have : NeZero (μ s) := { out := hμ0 }
-    restrict.neZero
-  exact laverage_const (μ.restrict s) _
+theorem setLAverage_le_essSup (hm : LAverageExists (μ.restrict s))
+    (f : α → ℝ≥0∞) : ⨍⁻ x in s, f x ∂μ ≤ essSup f μ := by
+  apply le_of_le_of_eq (laverage_mono_ae hm <| Eventually.filter_mono ae_restrict_le ae_le_essSup)
+  rw [laverage_eq_iff, lintegral_const, mul_comm]
 
-theorem laverage_le_essSup (f : α → ℝ≥0∞) : ⨍⁻ x, f x ∂μ ≤ essSup f μ := by
-  simpa using setLAverage_le_essSup univ f
+theorem laverage_le_essSup (f : α → ℝ≥0∞) (hm : LAverageExists μ) :
+    ⨍⁻ x, f x ∂μ ≤ essSup f μ := by
+  apply le_of_le_of_eq (laverage_mono_ae hm ae_le_essSup)
+  rw [laverage_eq_iff, lintegral_const, mul_comm]
 
 end ENNReal
 
@@ -346,15 +367,8 @@ noncomputable def average (f : α → E) (h : AverageExists f μ := by average_e
 notation3 (prettyPrint := false) "⨍ " (...) ", " r:60:(scoped f => f) " ∂" μ:70 => average μ r
 
 @[inherit_doc average]
-notation3 (prettyPrint := false) "⨍ " (...) ", " r:60:(scoped f => average volume f) => r
-
-@[inherit_doc average]
 notation3 (prettyPrint := false) "⨍ " (...) " in " s ", " r:60:(scoped f => f) " ∂" μ:70 =>
   average (Measure.restrict μ s) r
-
-@[inherit_doc average]
-notation3 (prettyPrint := false) "⨍ " (...) " in " s ", "
-  r:60:(scoped f => average (Measure.restrict volume s) f) => r
 
 /-- Restore the average binder without displaying its proof argument. -/
 @[app_unexpander MeasureTheory.average]
@@ -850,10 +864,8 @@ theorem measure_le_setLAverage_pos (hμ : μ s ≠ 0) (hμ₁ : μ s ≠ ∞)
 
 /-- **First moment method**. A measurable function is greater than its mean on a set of positive
 measure. -/
-theorem measure_setLAverage_le_pos (hμ : μ s ≠ 0) (hs : NullMeasurableSet s μ)
+theorem measure_setLAverage_le_pos (hμ : μ s ≠ 0) (hμ₁ : μ s ≠ ∞) (hs : NullMeasurableSet s μ)
     (hint : ∫⁻ a in s, f a ∂μ ≠ ∞) : 0 < μ {x ∈ s | ⨍⁻ a in s, f a ∂μ ≤ f x} := by
-  obtain hμ₁ | hμ₁ := eq_or_ne (μ s) ∞
-  · simp [setLAverage_eq, ENNReal.divInf, hμ₁]
   obtain ⟨g, hg, hgf, hfg⟩ := exists_measurable_le_lintegral_eq (μ.restrict s) f
   have hfg' : ⨍⁻ a in s, f a ∂μ = ⨍⁻ a in s, g a ∂μ := by simp_rw [laverage_eq, hfg]
   rw [hfg] at hint
@@ -876,17 +888,21 @@ theorem exists_le_setLAverage (hμ : μ s ≠ 0) (hμ₁ : μ s ≠ ∞) (hf : A
   ⟨x, hx, h⟩
 
 /-- **First moment method**. The maximum of a measurable function is greater than its mean. -/
-theorem exists_setLAverage_le (hμ : μ s ≠ 0) (hs : NullMeasurableSet s μ)
+theorem exists_setLAverage_le (hμ : μ s ≠ 0) (hμ₁ : μ s ≠ ∞) (hs : NullMeasurableSet s μ)
     (hint : ∫⁻ a in s, f a ∂μ ≠ ∞) : ∃ x ∈ s, ⨍⁻ a in s, f a ∂μ ≤ f x :=
-  let ⟨x, hx, h⟩ := nonempty_of_measure_ne_zero (measure_setLAverage_le_pos hμ hs hint).ne'
+  let ⟨x, hx, h⟩ := nonempty_of_measure_ne_zero (measure_setLAverage_le_pos hμ hμ₁ hs hint).ne'
   ⟨x, hx, h⟩
+
+section FiniteMeasure
+variable [IsFiniteMeasure μ]
 
 /-- **First moment method**. A measurable function is greater than its mean on a set of positive
 measure. -/
 theorem measure_laverage_le_pos (hμ : μ ≠ 0) (hint : ∫⁻ a, f a ∂μ ≠ ∞) :
     0 < μ {x | ⨍⁻ a, f a ∂μ ≤ f x} := by
   simpa [hint] using
-    @measure_setLAverage_le_pos _ _ _ _ f (measure_univ_ne_zero.2 hμ) nullMeasurableSet_univ
+    @measure_setLAverage_le_pos _ _ _ _ f (measure_univ_ne_zero.2 hμ) (measure_ne_top _ _)
+      nullMeasurableSet_univ
 
 /-- **First moment method**. The maximum of a measurable function is greater than its mean. -/
 theorem exists_laverage_le (hμ : μ ≠ 0) (hint : ∫⁻ a, f a ∂μ ≠ ∞) : ∃ x, ⨍⁻ a, f a ∂μ ≤ f x :=
@@ -901,9 +917,6 @@ theorem exists_notMem_null_laverage_le (hμ : μ ≠ 0) (hint : ∫⁻ a : α, f
   rw [← measure_sdiff_null hN] at this
   obtain ⟨x, hx, hxN⟩ := nonempty_of_measure_ne_zero this.ne'
   exact ⟨x, hxN, hx⟩
-
-section FiniteMeasure
-variable [IsFiniteMeasure μ]
 
 /-- **First moment method**. A measurable function is smaller than its mean on a set of positive
 measure. -/

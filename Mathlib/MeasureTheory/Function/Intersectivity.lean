@@ -113,10 +113,9 @@ lemma bergelson' {s : ℕ → Set α} (hs : ∀ n, MeasurableSet (s n)) (hr₀ :
     · simp_rw [← hu.mem_toFinset]
       exact hN₁ _ ⟨x, mem_iInter₂.2 fun n hn ↦ hux <| hu.mem_toFinset.1 hn, hxN⟩
   · refine Eventually.of_forall fun n ↦ ?_
-    obtain rfl | _ := eq_zero_or_neZero μ
-    · simp
-    · rw [← laverage_const μ 1]
-      exact lintegral_mono (hf₁ _)
+    have : NeZero μ := ⟨hμ⟩
+    rw [← laverage_const μ 1]
+    exact lintegral_mono (hf₁ _)
   · obtain ⟨n, hn⟩ := hb.exists
     rw [laverage_eq] at hn
     exact (ENNReal.div_le_div_right (hrf n) (μ univ) (hmass r) (hmass _)).trans hn

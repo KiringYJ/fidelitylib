@@ -16,6 +16,10 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Integral averages.** Both `⨍` and `⨍⁻` require positive finite mass for the specified
+  measure, including after restriction. Nonnegative averages may be infinite. The interval
+  notation `⨍ x in a..b, f x` fixes Lebesgue measure.
+  See [#57](https://github.com/KiringYJ/fidelitylib/issues/57).
 - **Bochner integration.** `∫ x, f x ∂μ` requires `BochnerIntegralExists f μ`.
   In a complete space, `Integrable f μ` suffices. In an incomplete space,
   `HasBochnerIntegral f v μ` says the integral in the completion is the image of `v`.

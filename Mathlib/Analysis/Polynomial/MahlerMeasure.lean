@@ -340,15 +340,15 @@ theorem mahlerMeasure_le_sqrt_sum_sq_norm_coeff (p : Polynomial ℂ) :
   simp only [mahlerMeasure, logMahlerMeasure, ne_eq, hp, not_false_eq_true, ↓reduceIte]
   rw [circleAverage_eq_intervalAverage p.circleIntegrable_log_norm_eval.circleAverageExists]
   calc
-    exp (⨍ θ in uIoc 0 (2 * π), log ‖p.eval (circleMap 0 1 θ)‖)
-        ≤ ⨍ θ in uIoc 0 (2 * π), exp (log ‖p.eval (circleMap 0 1 θ)‖) := by
+    exp (⨍ θ in uIoc 0 (2 * π), log ‖p.eval (circleMap 0 1 θ)‖ ∂volume)
+        ≤ ⨍ θ in uIoc 0 (2 * π), exp (log ‖p.eval (circleMap 0 1 θ)‖) ∂volume := by
       exact convexOn_exp.map_average_le continuousOn_exp isClosed_univ (by simp)
         hlog.bochnerIntegralExists hexp
-    _ = ⨍ θ in uIoc 0 (2 * π), ‖p.eval (circleMap 0 1 θ)‖ := average_congr hlogAe
-    _ = √((⨍ θ in uIoc 0 (2 * π), ‖p.eval (circleMap 0 1 θ)‖) ^ 2) := by
+    _ = ⨍ θ in uIoc 0 (2 * π), ‖p.eval (circleMap 0 1 θ)‖ ∂volume := average_congr hlogAe
+    _ = √((⨍ θ in uIoc 0 (2 * π), ‖p.eval (circleMap 0 1 θ)‖ ∂volume) ^ 2) := by
       rw [sqrt_sq]
       exact average_nonneg (fun _ ↦ norm_nonneg _)
-    _ ≤ √(⨍ θ in uIoc 0 (2 * π), ‖p.eval (circleMap 0 1 θ)‖ ^ 2) := by
+    _ ≤ √(⨍ θ in uIoc 0 (2 * π), ‖p.eval (circleMap 0 1 θ)‖ ^ 2 ∂volume) := by
       gcongr
       exact (convexOn_pow 2).map_average_le (continuousOn_pow 2)
         isClosed_Ici (by filter_upwards; simp) hnorm.bochnerIntegralExists hsq
