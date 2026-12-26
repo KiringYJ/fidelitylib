@@ -9,34 +9,24 @@ public import Mathlib.Probability.IdentDistrib
 import Mathlib.Probability.Independence.Integration
 
 /-!
-# Moments and moment-generating function
+# Moments and moment-generating functions
 
-## Main definitions
-
-* `ProbabilityTheory.moment X p μ h` integrates the pointwise power `X ^ p` using its
-  integrability proof `h`.
-* `ProbabilityTheory.centralMoment X p μ h` integrates the centered power for positive orders.
-  Here `h : CentralMomentExists X p μ` supplies integrability of both the center and the power.
-  At order zero the value is the finite total mass, independently of the center.
-* `ProbabilityTheory.mgf X μ t`: moment-generating function of `X` with respect to measure `μ`,
-  `∫ ω, exp (t * X ω) ∂μ`
-* `ProbabilityTheory.cgf X μ t`: cumulant-generating function, logarithm of the moment-generating
-  function
+* `moment X p μ h` integrates the power `X ^ p`, with `h` proving its integrability.
+* `centralMoment X p μ h` integrates the corresponding centered power for positive orders.
+  `CentralMomentExists` requires a mean only at positive orders. At order zero both moments
+  equal the total mass of the finite measure even if the mean does not exist.
+* `mgf X μ t h` integrates the exponential at the parameter `t`. The proof `h` establishes
+  integrability of this exponential. `MgfEq` compares both the domains and the values.
+* `cgf X μ t h hpos` is the logarithm of the MGF at a parameter where it is positive.
+  The zero measure has an identically zero MGF and has no real-valued CGF.
 
 ## Main results
 
-* `ProbabilityTheory.IndepFun.mgf_add`: if two real random variables `X` and `Y` are independent
-  and their moment-generating functions are defined at `t`, then
-  `mgf (X + Y) μ t = mgf X μ t * mgf Y μ t`
-* `ProbabilityTheory.IndepFun.cgf_add`: if two real random variables `X` and `Y` are independent
-  and their cumulant-generating functions are defined at `t`, then
-  `cgf (X + Y) μ t = cgf X μ t + cgf Y μ t`
-* `ProbabilityTheory.measure_ge_le_exp_cgf` and `ProbabilityTheory.measure_le_le_exp_cgf`:
-  Chernoff bound on the upper (resp. lower) tail of a random variable. For `t` nonnegative such that
-  the cumulant-generating function exists, `ℙ(ε ≤ X) ≤ exp(- t*ε + cgf X ℙ t)`. See also
-  `ProbabilityTheory.measure_ge_le_exp_mul_mgf` and
-  `ProbabilityTheory.measure_le_le_exp_mul_mgf` for versions of these results using `mgf` instead
-  of `cgf`.
+* `IndepFun.mgf_add` and `IndepFun.cgf_add` give the product and sum laws for independent
+  random variables. Integrability of the two exponentials implies integrability for the sum.
+* `measure_ge_le_exp_cgf` and `measure_le_le_exp_cgf` give Chernoff bounds on the upper and
+  lower tails. The corresponding `measure_ge_le_exp_mul_mgf` and `measure_le_le_exp_mul_mgf`
+  bounds apply even when the MGF vanishes.
 -/
 
 @[expose] public section
@@ -170,74 +160,34 @@ section MomentGeneratingFunction
 
 variable {t : ℝ}
 
-/-- Moment-generating function of a real random variable `X`:
-`fun t => ∫ ω, exp (t * X ω) ∂μ`. -/
-def mgf (X : Ω → ℝ) (μ : Measure Ω) (t : ℝ) : ℝ :=
-  ∫ ω, exp (t * X ω) ∂μ
+/-- The moment-generating function evaluated at a parameter of exponential integrability. -/
+def mgf (X : Ω → ℝ) (μ : Measure Ω) (t : ℝ)
+    (h : Integrable (fun ω ↦ exp (t * X ω)) μ) : ℝ :=
+  L1.integral (h.toL1 _)
 
-/-- Cumulant-generating function of a real random variable `X`:
-`fun t => log (∫ ω, exp (t * X ω) ∂μ)`. -/
-def cgf (X : Ω → ℝ) (μ : Measure Ω) (t : ℝ) : ℝ :=
-  log (mgf X μ t)
+lemma mgf_eq_integral (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
+    mgf X μ t h = ∫ ω, exp (t * X ω) ∂μ :=
+  (MeasureTheory.integral_eq _ h).symm
 
-@[simp]
-theorem mgf_zero_fun : mgf 0 μ t = μ.real Set.univ := by
-  simp only [mgf, Pi.zero_apply, mul_zero, exp_zero, integral_const, smul_eq_mul, mul_one]
+/-- The real cumulant-generating function is the logarithm of the positive MGF. -/
+def cgf (X : Ω → ℝ) (μ : Measure Ω) (t : ℝ)
+    (h : Integrable (fun ω ↦ exp (t * X ω)) μ) (hpos : 0 < mgf X μ t h) : ℝ :=
+  log (⟨mgf X μ t h, hpos⟩ : Set.Ioi (0 : ℝ)).val
 
-@[simp]
-theorem cgf_zero_fun : cgf 0 μ t = log (μ.real Set.univ) := by simp only [cgf, mgf_zero_fun]
-
-@[simp]
-theorem mgf_zero_measure : mgf X (0 : Measure Ω) = 0 := by ext; simp [mgf]
+lemma cgf_eq_log_mgf (h : Integrable (fun ω ↦ exp (t * X ω)) μ)
+    (hpos : 0 < mgf X μ t h) : cgf X μ t h hpos = log (mgf X μ t h) := rfl
 
 @[simp]
-theorem cgf_zero_measure : cgf X (0 : Measure Ω) = 0 := by ext; simp [cgf]
+theorem mgf_zero_measure : mgf X (0 : Measure Ω) t integrable_zero_measure = 0 := by
+  simp [mgf_eq_integral]
 
-@[simp]
-theorem mgf_const' (c : ℝ) : mgf (fun _ => c) μ t = μ.real Set.univ * exp (t * c) := by
-  simp only [mgf, integral_const, smul_eq_mul]
-
-theorem mgf_const (c : ℝ) [IsProbabilityMeasure μ] : mgf (fun _ => c) μ t = exp (t * c) := by
-  simp
-
-@[simp]
-theorem cgf_const' [IsFiniteMeasure μ] (hμ : μ ≠ 0) (c : ℝ) :
-    cgf (fun _ => c) μ t = log (μ.real Set.univ) + t * c := by
-  simp only [cgf, mgf_const']
-  rw [log_mul _ (exp_pos _).ne']
-  · rw [log_exp _]
-  · rw [Ne, measureReal_eq_zero_iff, Measure.measure_univ_eq_zero]
-    simp only [hμ, not_false_iff]
-
-@[simp]
-theorem cgf_const [IsProbabilityMeasure μ] (c : ℝ) : cgf (fun _ => c) μ t = t * c := by
-  simp only [cgf, mgf_const, log_exp]
-
-@[simp]
-theorem mgf_zero' : mgf X μ 0 = μ.real Set.univ := by
-  simp only [mgf, zero_mul, exp_zero, integral_const, smul_eq_mul, mul_one]
-
-theorem mgf_zero [IsProbabilityMeasure μ] : mgf X μ 0 = 1 := by
-  simp [mgf_zero']
-
-theorem cgf_zero' : cgf X μ 0 = log (μ.real Set.univ) := by simp only [cgf, mgf_zero']
-
-@[simp]
-theorem cgf_zero [IsZeroOrProbabilityMeasure μ] : cgf X μ 0 = 0 := by
-  rcases eq_zero_or_isProbabilityMeasure μ with rfl | h <;> simp [cgf_zero']
-
-theorem mgf_undef (hX : ¬Integrable (fun ω => exp (t * X ω)) μ) : mgf X μ t = 0 := by
-  simp only [mgf, integral_undef hX]
-
-theorem cgf_undef (hX : ¬Integrable (fun ω => exp (t * X ω)) μ) : cgf X μ t = 0 := by
-  simp only [cgf, mgf_undef hX, log_zero]
-
-theorem mgf_nonneg : 0 ≤ mgf X μ t := by
-  unfold mgf; positivity
+theorem mgf_nonneg (h : Integrable (fun ω ↦ exp (t * X ω)) μ) : 0 ≤ mgf X μ t h := by
+  rw [mgf_eq_integral]
+  exact integral_nonneg (fun _ ↦ (exp_pos _).le)
 
 theorem mgf_pos' (hμ : μ ≠ 0) (h_int_X : Integrable (fun ω => exp (t * X ω)) μ) :
-    0 < mgf X μ t := by
-  simp_rw [mgf]
+    0 < mgf X μ t h_int_X := by
+  rw [mgf_eq_integral]
   have : ∫ x : Ω, exp (t * X x) ∂μ = ∫ x : Ω in Set.univ, exp (t * X x) ∂μ := by
     simp only [Measure.restrict_univ]
   rw [this, setIntegral_pos_iff_support_of_nonneg_ae _ _]
@@ -254,86 +204,211 @@ theorem mgf_pos' (hμ : μ ≠ 0) (h_int_X : Integrable (fun ω => exp (t * X ω
   · rwa [integrableOn_univ]
 
 theorem mgf_pos [IsProbabilityMeasure μ] (h_int_X : Integrable (fun ω => exp (t * X ω)) μ) :
-    0 < mgf X μ t :=
+    0 < mgf X μ t h_int_X :=
   mgf_pos' (IsProbabilityMeasure.ne_zero μ) h_int_X
 
-lemma mgf_pos_iff [hμ : NeZero μ] :
-    0 < mgf X μ t ↔ Integrable (fun ω ↦ exp (t * X ω)) μ := by
-  refine ⟨fun h ↦ ?_, fun h ↦ mgf_pos' hμ.out h⟩
-  contrapose! h with h
-  simp [mgf_undef h]
+lemma mgf_pos_iff (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
+    0 < mgf X μ t h ↔ μ ≠ 0 := by
+  refine ⟨fun hp hμ ↦ ?_, fun hμ ↦ mgf_pos' hμ h⟩
+  subst μ
+  simp at hp
 
-lemma exp_cgf [hμ : NeZero μ] (hX : Integrable (fun ω ↦ exp (t * X ω)) μ) :
-    exp (cgf X μ t) = mgf X μ t := by rw [cgf, exp_log (mgf_pos' hμ.out hX)]
+lemma exp_cgf (h : Integrable (fun ω ↦ exp (t * X ω)) μ)
+    (hpos : 0 < mgf X μ t h) : exp (cgf X μ t h hpos) = mgf X μ t h :=
+  exp_log hpos
 
-lemma mgf_map {Ω' : Type*} {mΩ' : SigmaAlgebra Ω'} {μ : Measure Ω'} {Y : Ω' → Ω} {X : Ω → ℝ}
-    (hY : AEMeasurable Y μ) {t : ℝ} (hX : AEStronglyMeasurable (fun ω ↦ exp (t * X ω)) (μ.map Y)) :
-    mgf X (μ.map Y) t = mgf (X ∘ Y) μ t := by
-  simp_rw [mgf, integral_map hY hX, Function.comp_apply]
+theorem integrable_exp_mul_zero [IsFiniteMeasure μ] (X : Ω → ℝ) :
+    Integrable (fun ω ↦ exp (0 * X ω)) μ := by simp
 
-lemma mgf_id_map (hX : AEMeasurable X μ) : mgf id (μ.map X) = mgf X μ := by
-  ext t
-  rw [mgf_map hX, Function.id_comp]
-  exact (measurable_const_mul _).exp.aestronglyMeasurable
+theorem integrable_exp_mul_const [IsFiniteMeasure μ] (t c : ℝ) :
+    Integrable (fun _ : Ω ↦ exp (t * c)) μ := integrable_const _
 
-lemma mgf_congr {Y : Ω → ℝ} (h : X =ᵐ[μ] Y) : mgf X μ t = mgf Y μ t :=
-  integral_congr_ae <| by filter_upwards [h] with ω hω using by rw [hω]
+@[simp]
+theorem mgf_const' [IsFiniteMeasure μ] (c : ℝ) :
+    mgf (fun _ => c) μ t (integrable_const _) = μ.real Set.univ * exp (t * c) := by
+  simp only [mgf_eq_integral, integral_const, smul_eq_mul]
+
+@[simp]
+theorem mgf_zero_fun [IsFiniteMeasure μ] :
+    mgf 0 μ t (integrable_exp_mul_const t 0) = μ.real Set.univ := by
+  simp [mgf_eq_integral]
+
+theorem mgf_const (c : ℝ) [IsProbabilityMeasure μ] :
+    mgf (fun _ => c) μ t (integrable_const _) = exp (t * c) := by simp
+
+@[simp]
+theorem cgf_const' [IsFiniteMeasure μ] (hμ : μ ≠ 0) (c : ℝ) :
+    cgf (fun _ => c) μ t (integrable_const _) (mgf_pos' hμ (integrable_const _)) =
+      log (μ.real Set.univ) + t * c := by
+  simp only [cgf_eq_log_mgf, mgf_const']
+  rw [log_mul _ (exp_pos _).ne']
+  · rw [log_exp _]
+  · rw [Ne, measureReal_eq_zero_iff, Measure.measure_univ_eq_zero]
+    simp only [hμ, not_false_iff]
+
+@[simp]
+theorem cgf_const [IsProbabilityMeasure μ] (c : ℝ) :
+    cgf (fun _ => c) μ t (integrable_const _) (mgf_pos (integrable_const _)) = t * c := by
+  rw [cgf_eq_log_mgf, mgf_const, log_exp]
+
+@[simp]
+theorem cgf_zero_fun [IsFiniteMeasure μ] (hμ : μ ≠ 0) :
+    cgf 0 μ t (integrable_exp_mul_const t 0) (mgf_pos' hμ (integrable_exp_mul_const t 0)) =
+      log (μ.real Set.univ) := by
+  rw [cgf_eq_log_mgf, mgf_zero_fun]
+
+@[simp]
+theorem mgf_zero' [IsFiniteMeasure μ] :
+    mgf X μ 0 (integrable_exp_mul_zero X) = μ.real Set.univ := by
+  simp [mgf_eq_integral]
+
+theorem mgf_zero [IsProbabilityMeasure μ] : mgf X μ 0 (integrable_exp_mul_zero X) = 1 := by
+  simp
+
+theorem cgf_zero' [IsFiniteMeasure μ] (hμ : μ ≠ 0) :
+    cgf X μ 0 (integrable_exp_mul_zero X) (mgf_pos' hμ (integrable_exp_mul_zero X)) =
+      log (μ.real Set.univ) := by
+  rw [cgf_eq_log_mgf, mgf_zero']
+
+@[simp]
+theorem cgf_zero [IsProbabilityMeasure μ] :
+    cgf X μ 0 (integrable_exp_mul_zero X) (mgf_pos (integrable_exp_mul_zero X)) = 0 := by
+  rw [cgf_eq_log_mgf, mgf_zero, log_one]
+
+lemma mgf_map {Ω' : Type*} {mΩ' : SigmaAlgebra Ω'} {ν : Measure Ω'} {Y : Ω' → Ω}
+    (hY : AEMeasurable Y ν) (hX : Integrable (fun ω ↦ exp (t * X ω)) (ν.map Y)) :
+    mgf X (ν.map Y) t hX = mgf (X ∘ Y) ν t
+      (Integrable.comp_aemeasurable (g := fun ω ↦ exp (t * X ω)) hY hX) := by
+  rw [mgf_eq_integral, mgf_eq_integral, integral_map hY hX.aestronglyMeasurable]
+  rfl
+
+lemma mgf_id_map (hX : AEMeasurable X μ)
+    (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
+    mgf id (μ.map X) t ((integrable_map_measure hX
+      (measurable_const_mul t).exp.aestronglyMeasurable).mpr h) = mgf X μ t h := by
+  rw [mgf_eq_integral, mgf_eq_integral, integral_map hX (by fun_prop)]
+  rfl
+
+lemma mgf_congr {Y : Ω → ℝ} (h : X =ᵐ[μ] Y) (hx : Integrable (fun ω ↦ exp (t * X ω)) μ) :
+    mgf X μ t hx = mgf Y μ t (hx.congr (h.mono fun _ he ↦ by simp [he])) := by
+  rw [mgf_eq_integral, mgf_eq_integral]
+  exact integral_congr_ae (h.mono fun _ he ↦ by simp [he])
 
 lemma mgf_congr_identDistrib {Ω' : Type*} {mΩ' : SigmaAlgebra Ω'} {μ' : Measure Ω'}
-    {Y : Ω' → ℝ} (h : IdentDistrib X Y μ μ') :
-    mgf X μ = mgf Y μ' := by
-  rw [← mgf_id_map h.aemeasurable_fst, ← mgf_id_map h.aemeasurable_snd, h.map_eq]
+    {Y : Ω' → ℝ} (h : IdentDistrib X Y μ μ') (hx : Integrable (fun ω ↦ exp (t * X ω)) μ) :
+    mgf X μ t hx =
+      mgf Y μ' t ((h.comp (measurable_const_mul t).exp).integrable_snd hx) := by
+  rw [mgf_eq_integral, mgf_eq_integral]
+  exact (h.comp (measurable_const_mul t).exp).integral_eq
 
-theorem mgf_neg : mgf (-X) μ t = mgf X μ (-t) := by simp_rw [mgf, Pi.neg_apply, mul_neg, neg_mul]
+/-- Equality of moment-generating functions includes equality of their domains and agreement
+at every parameter in the common domain. -/
+structure MgfEq {Ω' : Type*} {m' : SigmaAlgebra Ω'} (X : Ω → ℝ) (μ : Measure Ω)
+    (Y : Ω' → ℝ) (ν : Measure Ω') : Prop where
+  /-- Both exponential integrals exist at the same parameters. -/
+  integrable_iff (t : ℝ) :
+    Integrable (fun ω ↦ exp (t * X ω)) μ ↔ Integrable (fun ω ↦ exp (t * Y ω)) ν
+  /-- The values agree wherever they exist. -/
+  eq {t : ℝ} (hx : Integrable (fun ω ↦ exp (t * X ω)) μ)
+    (hy : Integrable (fun ω ↦ exp (t * Y ω)) ν) : mgf X μ t hx = mgf Y ν t hy
 
-theorem cgf_neg : cgf (-X) μ t = cgf X μ (-t) := by simp_rw [cgf, mgf_neg]
+namespace MgfEq
 
-theorem mgf_smul_left (α : ℝ) : mgf (α • X) μ t = mgf X μ (α * t) := by
-  simp_rw [mgf, Pi.smul_apply, smul_eq_mul, mul_comm α t, mul_assoc]
+variable {Ω' Ω'' : Type*} {m' : SigmaAlgebra Ω'} {m'' : SigmaAlgebra Ω''}
+  {ν : Measure Ω'} {ρ : Measure Ω''} {Y : Ω' → ℝ} {Z : Ω'' → ℝ}
 
-theorem mgf_const_mul (α : ℝ) : mgf (fun ω ↦ α * X ω) μ t = mgf X μ (α * t) := mgf_smul_left α
+lemma refl (X : Ω → ℝ) (μ : Measure Ω) : MgfEq X μ X μ := ⟨fun _ ↦ Iff.rfl, fun _ _ ↦ rfl⟩
 
-theorem mgf_const_add (α : ℝ) : mgf (fun ω => α + X ω) μ t = exp (t * α) * mgf X μ t := by
-  rw [mgf, mgf, ← integral_const_mul]
-  congr with x
-  rw [mul_add, exp_add]
+lemma symm (h : MgfEq X μ Y ν) : MgfEq Y ν X μ :=
+  ⟨fun t ↦ (h.integrable_iff t).symm, fun hy hx ↦ (h.eq hx hy).symm⟩
 
-theorem mgf_add_const (α : ℝ) : mgf (fun ω => X ω + α) μ t = mgf X μ t * exp (t * α) := by
-  simp only [add_comm, mgf_const_add, mul_comm]
+lemma trans (h : MgfEq X μ Y ν) (h' : MgfEq Y ν Z ρ) : MgfEq X μ Z ρ :=
+  ⟨fun t ↦ (h.integrable_iff t).trans (h'.integrable_iff t), fun hx hz ↦
+    (h.eq hx ((h.integrable_iff _).mp hx)).trans (h'.eq ((h.integrable_iff _).mp hx) hz)⟩
+
+end MgfEq
+
+lemma IdentDistrib.mgfEq {Ω' : Type*} {m' : SigmaAlgebra Ω'} {ν : Measure Ω'}
+    {Y : Ω' → ℝ} (h : IdentDistrib X Y μ ν) : MgfEq X μ Y ν where
+  integrable_iff t := (h.comp (measurable_const_mul t).exp).integrable_iff
+  eq hx _ := mgf_congr_identDistrib h hx
+
+lemma integrable_exp_mul_neg (h : Integrable (fun ω ↦ exp (-t * X ω)) μ) :
+    Integrable (fun ω ↦ exp (t * (-X) ω)) μ := by
+  simpa only [Pi.neg_apply, mul_neg, neg_mul] using h
+
+theorem mgf_neg (h : Integrable (fun ω ↦ exp (-t * X ω)) μ) :
+    mgf (-X) μ t (integrable_exp_mul_neg h) = mgf X μ (-t) h := by
+  simp_rw [mgf_eq_integral, Pi.neg_apply, mul_neg, neg_mul]
+
+theorem cgf_neg (h : Integrable (fun ω ↦ exp (-t * X ω)) μ) (hpos : 0 < mgf X μ (-t) h) :
+    cgf (-X) μ t (integrable_exp_mul_neg h) (by rwa [mgf_neg]) = cgf X μ (-t) h hpos := by
+  rw [cgf_eq_log_mgf, mgf_neg, cgf_eq_log_mgf]
+
+lemma integrable_exp_mul_smul (a : ℝ) (h : Integrable (fun ω ↦ exp (a * t * X ω)) μ) :
+    Integrable (fun ω ↦ exp (t * (a • X) ω)) μ := by
+  simpa only [Pi.smul_apply, smul_eq_mul, mul_comm a t, mul_assoc] using h
+
+theorem mgf_smul_left (a : ℝ) (h : Integrable (fun ω ↦ exp (a * t * X ω)) μ) :
+    mgf (a • X) μ t (integrable_exp_mul_smul a h) = mgf X μ (a * t) h := by
+  simp_rw [mgf_eq_integral, Pi.smul_apply, smul_eq_mul, mul_comm a t, mul_assoc]
+
+theorem mgf_const_mul (a : ℝ) (h : Integrable (fun ω ↦ exp (a * t * X ω)) μ) :
+    mgf (fun ω ↦ a * X ω) μ t (integrable_exp_mul_smul a h) = mgf X μ (a * t) h :=
+  mgf_smul_left a h
+
+lemma integrable_exp_mul_const_add (a : ℝ) (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
+    Integrable (fun ω ↦ exp (t * (a + X ω))) μ := by
+  simp_rw [mul_add, exp_add]
+  exact h.const_mul _
+
+theorem mgf_const_add (a : ℝ) (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
+    mgf (fun ω ↦ a + X ω) μ t (integrable_exp_mul_const_add a h) = exp (t * a) * mgf X μ t h := by
+  simp_rw [mgf_eq_integral, mul_add, exp_add, integral_const_mul]
+
+theorem mgf_add_const (a : ℝ) (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
+    mgf (fun ω ↦ X ω + a) μ t (by simpa [add_comm] using integrable_exp_mul_const_add a h) =
+      mgf X μ t h * exp (t * a) := by
+  simp_rw [mgf_eq_integral, mul_add, exp_add, integral_mul_const]
 
 lemma mgf_add_measure {ν : Measure Ω}
     (hμ : Integrable (fun ω ↦ exp (t * X ω)) μ) (hν : Integrable (fun ω ↦ exp (t * X ω)) ν) :
-    mgf X (μ + ν) t = mgf X μ t + mgf X ν t := by
-  rw [mgf, integral_add_measure hμ hν, mgf, mgf]
+    mgf X (μ + ν) t (hμ.add_measure hν) = mgf X μ t hμ + mgf X ν t hν := by
+  simp only [mgf_eq_integral, integral_add_measure hμ hν]
+
+lemma hasSum_mgf_measure {ι : Type*} {μ : ι → Measure Ω}
+    (hμ : Integrable (fun ω ↦ exp (t * X ω)) (Measure.sum μ)) :
+    HasSum (fun i ↦ mgf X (μ i) t (hμ.mono_measure (Measure.le_sum μ i)))
+      (mgf X (Measure.sum μ) t hμ) := by
+  simp only [mgf_eq_integral]
+  exact hasSum_integral_measure hμ
 
 lemma mgf_sum_measure {ι : Type*} {μ : ι → Measure Ω}
     (hμ : Integrable (fun ω ↦ exp (t * X ω)) (Measure.sum μ)) :
-    mgf X (Measure.sum μ) t =
-      tsum (fun i ↦ mgf X (μ i) t) _ (hasSum_integral_measure hμ).hasUniqueSum :=
-  integral_sum_measure hμ
+    mgf X (Measure.sum μ) t hμ =
+      tsum (fun i ↦ mgf X (μ i) t (hμ.mono_measure (Measure.le_sum μ i))) _
+        (hasSum_mgf_measure hμ).hasUniqueSum :=
+  (hasSum_mgf_measure hμ).tsum_eq.symm
 
-lemma mgf_smul_measure (c : ℝ≥0∞) : mgf X (c • μ) t = c.toReal * mgf X μ t := by
-  rw [mgf, integral_smul_measure, mgf, smul_eq_mul]
+lemma mgf_smul_measure {c : ℝ≥0∞} (hc : c ≠ ∞) (h : Integrable (fun ω ↦ exp (t * X ω)) μ) :
+    mgf X (c • μ) t (h.smul_measure hc) = c.toReal * mgf X μ t h := by
+  rw [mgf_eq_integral, integral_smul_measure, mgf_eq_integral, smul_eq_mul]
 
-/-- The moment-generating function is monotone in the random variable for `t ≥ 0`. -/
+/-- The MGF is monotone in the random variable at nonnegative parameters. -/
 lemma mgf_mono_of_nonneg {Y : Ω → ℝ} (hXY : X ≤ᵐ[μ] Y) (ht : 0 ≤ t)
-    (htY : Integrable (fun ω ↦ exp (t * Y ω)) μ) :
-    mgf X μ t ≤ mgf Y μ t := by
-  by_cases htX : Integrable (fun ω ↦ exp (t * X ω)) μ
-  · refine integral_mono_ae htX htY ?_
-    filter_upwards [hXY] with ω hω using by gcongr
-  · rw [mgf_undef htX]
-    exact mgf_nonneg
+    (htX : Integrable (fun ω ↦ exp (t * X ω)) μ) (htY : Integrable (fun ω ↦ exp (t * Y ω)) μ) :
+    mgf X μ t htX ≤ mgf Y μ t htY := by
+  rw [mgf_eq_integral, mgf_eq_integral]
+  refine integral_mono_ae htX htY ?_
+  filter_upwards [hXY] with ω hω using exp_monotone <| mul_le_mul_of_nonneg_left hω ht
 
-/-- The moment-generating function is antitone in the random variable for `t ≤ 0`. -/
+/-- The MGF is antitone in the random variable at nonpositive parameters. -/
 lemma mgf_anti_of_nonpos {Y : Ω → ℝ} (hXY : X ≤ᵐ[μ] Y) (ht : t ≤ 0)
-    (htX : Integrable (fun ω ↦ exp (t * X ω)) μ) :
-    mgf Y μ t ≤ mgf X μ t := by
-  by_cases htY : Integrable (fun ω ↦ exp (t * Y ω)) μ
-  · refine integral_mono_ae htY htX ?_
-    filter_upwards [hXY] with ω hω using exp_monotone <| mul_le_mul_of_nonpos_left hω ht
-  · rw [mgf_undef htY]
-    exact mgf_nonneg
+    (htX : Integrable (fun ω ↦ exp (t * X ω)) μ) (htY : Integrable (fun ω ↦ exp (t * Y ω)) μ) :
+    mgf Y μ t htY ≤ mgf X μ t htX := by
+  rw [mgf_eq_integral, mgf_eq_integral]
+  refine integral_mono_ae htY htX ?_
+  filter_upwards [hXY] with ω hω using exp_monotone <| mul_le_mul_of_nonpos_left hω ht
 
 section IndepFun
 
@@ -343,31 +418,6 @@ theorem IndepFun.exp_mul {X Y : Ω → ℝ} (h_indep : X ⟂ᵢ[μ] Y) (s t : �
   have h_meas : ∀ t, Measurable fun x => exp (t * x) := fun t => (measurable_id'.const_mul t).exp
   change IndepFun ((fun x => exp (s * x)) ∘ X) ((fun x => exp (t * x)) ∘ Y) μ
   exact IndepFun.comp h_indep (h_meas s) (h_meas t)
-
-theorem IndepFun.mgf_add {X Y : Ω → ℝ} (h_indep : X ⟂ᵢ[μ] Y)
-    (hX : AEStronglyMeasurable (fun ω => exp (t * X ω)) μ)
-    (hY : AEStronglyMeasurable (fun ω => exp (t * Y ω)) μ) :
-    mgf (X + Y) μ t = mgf X μ t * mgf Y μ t := by
-  simp_rw [mgf, Pi.add_apply, mul_add, exp_add]
-  exact (h_indep.exp_mul t t).integral_mul_eq_mul_integral hX hY
-
-theorem IndepFun.mgf_add' {X Y : Ω → ℝ} (h_indep : X ⟂ᵢ[μ] Y) (hX : AEStronglyMeasurable X μ)
-    (hY : AEStronglyMeasurable Y μ) : mgf (X + Y) μ t = mgf X μ t * mgf Y μ t := by
-  have A : Continuous fun x : ℝ => exp (t * x) := by fun_prop
-  have h'X : AEStronglyMeasurable (fun ω => exp (t * X ω)) μ :=
-    AEStronglyMeasurable.comp_aemeasurable (f := X) hX.aemeasurable A.aestronglyMeasurable
-  have h'Y : AEStronglyMeasurable (fun ω => exp (t * Y ω)) μ :=
-    AEStronglyMeasurable.comp_aemeasurable (f := Y) hY.aemeasurable A.aestronglyMeasurable
-  exact h_indep.mgf_add h'X h'Y
-
-theorem IndepFun.cgf_add {X Y : Ω → ℝ} (h_indep : X ⟂ᵢ[μ] Y)
-    (h_int_X : Integrable (fun ω => exp (t * X ω)) μ)
-    (h_int_Y : Integrable (fun ω => exp (t * Y ω)) μ) :
-    cgf (X + Y) μ t = cgf X μ t + cgf Y μ t := by
-  by_cases hμ : μ = 0
-  · simp [hμ]
-  simp only [cgf, h_indep.mgf_add h_int_X.aestronglyMeasurable h_int_Y.aestronglyMeasurable]
-  exact log_mul (mgf_pos' hμ h_int_X).ne' (mgf_pos' hμ h_int_Y).ne'
 
 theorem aestronglyMeasurable_exp_mul_add {X Y : Ω → ℝ}
     (h_int_X : AEStronglyMeasurable (fun ω => exp (t * X ω)) μ)
@@ -398,10 +448,28 @@ theorem IndepFun.integrable_exp_mul_add {X Y : Ω → ℝ} (h_indep : X ⟂ᵢ[�
   simp_rw [Pi.add_apply, mul_add, exp_add]
   exact (h_indep.exp_mul t t).integrable_mul h_int_X h_int_Y
 
-theorem iIndepFun.integrable_exp_mul_sum [IsFiniteMeasure μ] {X : ι → Ω → ℝ}
-    (h_indep : iIndepFun X μ) (h_meas : ∀ i, Measurable (X i))
+theorem IndepFun.mgf_add {X Y : Ω → ℝ} (h_indep : X ⟂ᵢ[μ] Y)
+    (hX : Integrable (fun ω => exp (t * X ω)) μ)
+    (hY : Integrable (fun ω => exp (t * Y ω)) μ) :
+    mgf (X + Y) μ t (h_indep.integrable_exp_mul_add hX hY) = mgf X μ t hX * mgf Y μ t hY := by
+  simp_rw [mgf_eq_integral, Pi.add_apply, mul_add, exp_add]
+  exact (h_indep.exp_mul t t).integral_mul_eq_mul_integral
+    hX.aestronglyMeasurable hY.aestronglyMeasurable
+
+theorem IndepFun.cgf_add {X Y : Ω → ℝ} (h_indep : X ⟂ᵢ[μ] Y)
+    (hX : Integrable (fun ω => exp (t * X ω)) μ)
+    (hY : Integrable (fun ω => exp (t * Y ω)) μ) (hμ : μ ≠ 0) :
+    cgf (X + Y) μ t (h_indep.integrable_exp_mul_add hX hY)
+      (mgf_pos' hμ (h_indep.integrable_exp_mul_add hX hY)) =
+    cgf X μ t hX (mgf_pos' hμ hX) + cgf Y μ t hY (mgf_pos' hμ hY) := by
+  simp only [cgf_eq_log_mgf, h_indep.mgf_add hX hY]
+  exact log_mul (mgf_pos' hμ hX).ne' (mgf_pos' hμ hY).ne'
+
+theorem iIndepFun.integrable_exp_mul_sum₀ {X : ι → Ω → ℝ}
+    (h_indep : iIndepFun X μ) (h_meas : ∀ i, AEMeasurable (X i) μ)
     {s : Finset ι} (h_int : ∀ i ∈ s, Integrable (fun ω => exp (t * X i ω)) μ) :
     Integrable (fun ω => exp (t * (∑ i ∈ s, X i) ω)) μ := by
+  have := h_indep.isProbabilityMeasure
   classical
   induction s using Finset.induction_on with
   | empty =>
@@ -413,79 +481,95 @@ theorem iIndepFun.integrable_exp_mul_sum [IsFiniteMeasure μ] {X : ι → Ω →
     specialize h_rec this
     rw [sum_insert hi_notin_s]
     refine IndepFun.integrable_exp_mul_add ?_ (h_int i (mem_insert_self _ _)) h_rec
-    exact (h_indep.indepFun_finsetSum_of_notMem h_meas hi_notin_s).symm
+    exact (h_indep.indepFun_finsetSum_of_notMem₀ h_meas hi_notin_s).symm
+
+theorem iIndepFun.integrable_exp_mul_sum {X : ι → Ω → ℝ}
+    (h_indep : iIndepFun X μ) (h_meas : ∀ i, Measurable (X i))
+    {s : Finset ι} (h_int : ∀ i ∈ s, Integrable (fun ω => exp (t * X i ω)) μ) :
+    Integrable (fun ω => exp (t * (∑ i ∈ s, X i) ω)) μ :=
+  h_indep.integrable_exp_mul_sum₀ (fun i ↦ (h_meas i).aemeasurable) h_int
 
 theorem iIndepFun.mgf_sum₀ {X : ι → Ω → ℝ}
     (h_indep : iIndepFun X μ) (h_meas : ∀ i, AEMeasurable (X i) μ)
-    (s : Finset ι) : mgf (∑ i ∈ s, X i) μ t = ∏ i ∈ s, mgf (X i) μ t := by
-  have : IsProbabilityMeasure μ := h_indep.isProbabilityMeasure
+    (s : Finset ι) (h_int : ∀ i ∈ s, Integrable (fun ω => exp (t * X i ω)) μ) :
+    mgf (∑ i ∈ s, X i) μ t (h_indep.integrable_exp_mul_sum₀ h_meas h_int) =
+      ∏ i ∈ s.attach, mgf (X i) μ t (h_int _ i.property) := by
+  have := h_indep.isProbabilityMeasure
   classical
+  simp only [mgf_eq_integral]
+  rw [Finset.prod_attach (f := fun i ↦ ∫ ω, exp (t * X i ω) ∂μ)]
   induction s using Finset.induction_on with
   | empty => simp
-  | insert i s hi_notin_s h_rec =>
-    have h_int' : ∀ i : ι, AEStronglyMeasurable (fun ω : Ω => exp (t * X i ω)) μ := fun i =>
-      ((h_meas i).const_mul t).exp.aestronglyMeasurable
-    rw [sum_insert hi_notin_s,
-      IndepFun.mgf_add (h_indep.indepFun_finsetSum_of_notMem₀ h_meas hi_notin_s).symm (h_int' i)
-        (aestronglyMeasurable_exp_mul_sum fun i _ => h_int' i),
-      h_rec, prod_insert hi_notin_s]
+  | insert i s hi ih =>
+    have hi' := h_int i (mem_insert_self i s)
+    have hs := fun j (hj : j ∈ s) ↦ h_int j (mem_insert_of_mem hj)
+    have hind := (h_indep.indepFun_finsetSum_of_notMem₀ h_meas hi).symm
+    have he := hind.mgf_add hi' (h_indep.integrable_exp_mul_sum₀ h_meas hs)
+    simp only [mgf_eq_integral] at he
+    rw [sum_insert hi, he, ih hs, prod_insert hi]
 
 theorem iIndepFun.mgf_sum {X : ι → Ω → ℝ}
     (h_indep : iIndepFun X μ) (h_meas : ∀ i, Measurable (X i))
-    (s : Finset ι) : mgf (∑ i ∈ s, X i) μ t = ∏ i ∈ s, mgf (X i) μ t :=
-  h_indep.mgf_sum₀ (by fun_prop) s
+    (s : Finset ι) (h_int : ∀ i ∈ s, Integrable (fun ω => exp (t * X i ω)) μ) :
+    mgf (∑ i ∈ s, X i) μ t (h_indep.integrable_exp_mul_sum h_meas h_int) =
+      ∏ i ∈ s.attach, mgf (X i) μ t (h_int _ i.property) :=
+  h_indep.mgf_sum₀ (fun i ↦ (h_meas i).aemeasurable) s h_int
 
 theorem iIndepFun.cgf_sum₀ {X : ι → Ω → ℝ}
     (h_indep : iIndepFun X μ) (h_meas : ∀ i, AEMeasurable (X i) μ)
     {s : Finset ι} (h_int : ∀ i ∈ s, Integrable (fun ω => exp (t * X i ω)) μ) :
-    cgf (∑ i ∈ s, X i) μ t = ∑ i ∈ s, cgf (X i) μ t := by
-  have : IsProbabilityMeasure μ := h_indep.isProbabilityMeasure
-  simp_rw [cgf]
-  rw [← log_prod fun j hj => ?_]
-  · rw [h_indep.mgf_sum₀ h_meas]
-  · exact (mgf_pos (h_int j hj)).ne'
+    letI := h_indep.isProbabilityMeasure
+    cgf (∑ i ∈ s, X i) μ t (h_indep.integrable_exp_mul_sum₀ h_meas h_int)
+      (mgf_pos (h_indep.integrable_exp_mul_sum₀ h_meas h_int)) =
+      ∑ i ∈ s.attach, cgf (X i) μ t (h_int _ i.property) (mgf_pos (h_int _ i.property)) := by
+  have := h_indep.isProbabilityMeasure
+  simp only [cgf_eq_log_mgf, h_indep.mgf_sum₀ h_meas s h_int]
+  exact log_prod fun j _ ↦ (mgf_pos (h_int _ j.property)).ne'
 
 theorem iIndepFun.cgf_sum {X : ι → Ω → ℝ}
     (h_indep : iIndepFun X μ) (h_meas : ∀ i, Measurable (X i))
     {s : Finset ι} (h_int : ∀ i ∈ s, Integrable (fun ω => exp (t * X i ω)) μ) :
-    cgf (∑ i ∈ s, X i) μ t = ∑ i ∈ s, cgf (X i) μ t :=
-  h_indep.cgf_sum₀ (by fun_prop) h_int
+    letI := h_indep.isProbabilityMeasure
+    cgf (∑ i ∈ s, X i) μ t (h_indep.integrable_exp_mul_sum h_meas h_int)
+      (mgf_pos (h_indep.integrable_exp_mul_sum h_meas h_int)) =
+      ∑ i ∈ s.attach, cgf (X i) μ t (h_int _ i.property) (mgf_pos (h_int _ i.property)) :=
+  h_indep.cgf_sum₀ (fun i ↦ (h_meas i).aemeasurable) h_int
 
 end IndepFun
 
-theorem mgf_congr_of_identDistrib
-    (X : Ω → ℝ) {Ω' : Type*} {m' : SigmaAlgebra Ω'} {μ' : Measure Ω'} (X' : Ω' → ℝ)
-    (hident : IdentDistrib X X' μ μ') (t : ℝ) :
-    mgf X μ t = mgf X' μ' t := hident.comp (measurable_const_mul t).exp |>.integral_eq
-
 theorem mgf_sum_of_identDistrib₀
-    {X : ι → Ω → ℝ}
-    {s : Finset ι} {j : ι}
+    {X : ι → Ω → ℝ} {s : Finset ι} {j : ι}
     (h_meas : ∀ i, AEMeasurable (X i) μ)
     (h_indep : iIndepFun X μ)
     (hident : ∀ i ∈ s, ∀ j ∈ s, IdentDistrib (X i) (X j) μ μ)
-    (hj : j ∈ s) (t : ℝ) : mgf (∑ i ∈ s, X i) μ t = mgf (X j) μ t ^ #s := by
-  rw [h_indep.mgf_sum₀ h_meas]
-  exact Finset.prod_eq_pow_card fun i hi =>
-    mgf_congr_of_identDistrib (X i) (X j) (hident i hi j hj) t
+    (hj : j ∈ s) (t : ℝ) (h : Integrable (fun ω ↦ exp (t * X j ω)) μ) :
+    mgf (∑ i ∈ s, X i) μ t (h_indep.integrable_exp_mul_sum₀ h_meas
+      (fun i hi ↦ ((hident j hj i hi).comp (measurable_const_mul t).exp).integrable_snd h)) =
+    mgf (X j) μ t h ^ #s := by
+  have hs := fun i hi ↦
+    ((hident j hj i hi).comp (measurable_const_mul t).exp).integrable_snd h
+  rw [h_indep.mgf_sum₀ h_meas s hs, ← card_attach (s := s)]
+  exact Finset.prod_eq_pow_card fun i _ ↦ (mgf_congr_identDistrib (hident j hj _ i.property) h).symm
 
 theorem mgf_sum_of_identDistrib
-    {X : ι → Ω → ℝ}
-    {s : Finset ι} {j : ι}
+    {X : ι → Ω → ℝ} {s : Finset ι} {j : ι}
     (h_meas : ∀ i, Measurable (X i))
     (h_indep : iIndepFun X μ)
     (hident : ∀ i ∈ s, ∀ j ∈ s, IdentDistrib (X i) (X j) μ μ)
-    (hj : j ∈ s) (t : ℝ) : mgf (∑ i ∈ s, X i) μ t = mgf (X j) μ t ^ #s :=
-  mgf_sum_of_identDistrib₀ (by fun_prop) h_indep hident hj t
+    (hj : j ∈ s) (t : ℝ) (h : Integrable (fun ω ↦ exp (t * X j ω)) μ) :
+    mgf (∑ i ∈ s, X i) μ t (h_indep.integrable_exp_mul_sum h_meas
+      (fun i hi ↦ ((hident j hj i hi).comp (measurable_const_mul t).exp).integrable_snd h)) =
+    mgf (X j) μ t h ^ #s :=
+  mgf_sum_of_identDistrib₀ (fun i ↦ (h_meas i).aemeasurable) h_indep hident hj t h
 
 section Chernoff
 
 /-- **Chernoff bound** on the upper tail of a real random variable. -/
 theorem measure_ge_le_exp_mul_mgf [IsFiniteMeasure μ] (ε : ℝ) (ht : 0 ≤ t)
     (h_int : Integrable (fun ω => exp (t * X ω)) μ) :
-    μ.real {ω | ε ≤ X ω} ≤ exp (-t * ε) * mgf X μ t := by
+    μ.real {ω | ε ≤ X ω} ≤ exp (-t * ε) * mgf X μ t h_int := by
   rcases ht.eq_or_lt with ht_zero_eq | ht_pos
-  · rw [ht_zero_eq.symm]
+  · subst t
     simp only [neg_zero, zero_mul, exp_zero, mgf_zero', one_mul]
     gcongr
     exacts [measure_ne_top _ _, Set.subset_univ _]
@@ -500,43 +584,43 @@ theorem measure_ge_le_exp_mul_mgf [IsFiniteMeasure μ] (ε : ℝ) (ht : 0 ≤ t)
           ∫ ω, exp (t * X ω) ∂μ :=
         mul_meas_ge_le_integral_of_nonneg (ae_of_all _ fun x => (exp_pos _).le) h_int _
       rwa [mul_comm (exp (t * ε))⁻¹, ← div_eq_mul_inv₀, le_div_iff₀' (exp_pos _)]
-    _ = exp (-t * ε) * mgf X μ t := by rw [neg_mul, exp_neg]; rfl
+    _ = exp (-t * ε) * mgf X μ t h_int := by rw [neg_mul, exp_neg, mgf_eq_integral]
 
 /-- **Chernoff bound** on the lower tail of a real random variable. -/
 theorem measure_le_le_exp_mul_mgf [IsFiniteMeasure μ] (ε : ℝ) (ht : t ≤ 0)
     (h_int : Integrable (fun ω => exp (t * X ω)) μ) :
-    μ.real {ω | X ω ≤ ε} ≤ exp (-t * ε) * mgf X μ t := by
-  rw [← neg_neg t, ← mgf_neg, neg_neg, ← neg_mul_neg (-t)]
-  refine Eq.trans_le ?_ (measure_ge_le_exp_mul_mgf (-ε) (neg_nonneg.mpr ht) ?_)
-  · simp only [Pi.neg_apply, neg_le_neg_iff]
-  · simp_rw [Pi.neg_apply, neg_mul_neg]
-    exact h_int
+    μ.real {ω | X ω ≤ ε} ≤ exp (-t * ε) * mgf X μ t h_int := by
+  have hneg : Integrable (fun ω ↦ exp (-t * (-X) ω)) μ := by
+    simpa only [Pi.neg_apply, neg_mul_neg] using h_int
+  simpa only [mgf_eq_integral, Pi.neg_apply, neg_le_neg_iff, neg_neg, mul_neg,
+    neg_mul_neg, neg_mul] using measure_ge_le_exp_mul_mgf (-ε) (neg_nonneg.mpr ht) hneg
 
 /-- **Chernoff bound** on the upper tail of a real random variable. -/
 theorem measure_ge_le_exp_cgf [IsFiniteMeasure μ] (ε : ℝ) (ht : 0 ≤ t)
-    (h_int : Integrable (fun ω => exp (t * X ω)) μ) :
-    μ.real {ω | ε ≤ X ω} ≤ exp (-t * ε + cgf X μ t) := by
-  refine (measure_ge_le_exp_mul_mgf ε ht h_int).trans ?_
-  rw [exp_add]
-  exact mul_le_mul le_rfl (le_exp_log _) mgf_nonneg (exp_pos _).le
+    (h_int : Integrable (fun ω => exp (t * X ω)) μ) (hpos : 0 < mgf X μ t h_int) :
+    μ.real {ω | ε ≤ X ω} ≤ exp (-t * ε + cgf X μ t h_int hpos) := by
+  rw [exp_add, exp_cgf]
+  exact measure_ge_le_exp_mul_mgf ε ht h_int
 
 /-- **Chernoff bound** on the lower tail of a real random variable. -/
 theorem measure_le_le_exp_cgf [IsFiniteMeasure μ] (ε : ℝ) (ht : t ≤ 0)
-    (h_int : Integrable (fun ω => exp (t * X ω)) μ) :
-    μ.real {ω | X ω ≤ ε} ≤ exp (-t * ε + cgf X μ t) := by
-  refine (measure_le_le_exp_mul_mgf ε ht h_int).trans ?_
-  rw [exp_add]
-  exact mul_le_mul le_rfl (le_exp_log _) mgf_nonneg (exp_pos _).le
+    (h_int : Integrable (fun ω => exp (t * X ω)) μ) (hpos : 0 < mgf X μ t h_int) :
+    μ.real {ω | X ω ≤ ε} ≤ exp (-t * ε + cgf X μ t h_int hpos) := by
+  rw [exp_add, exp_cgf]
+  exact measure_le_le_exp_mul_mgf ε ht h_int
 
 end Chernoff
 
-lemma mgf_dirac {x : ℝ} (hX : HasLaw X (.dirac x) μ) (t : ℝ) : mgf X μ t = exp (x * t) := by
-  have : IsProbabilityMeasure (μ.map X) := by rw [hX.map_eq]; infer_instance
-  rw [← mgf_id_map hX.aemeasurable, mgf, hX.map_eq, integral_dirac, mul_comm, id_def]
+lemma mgf_dirac {x : ℝ} (hX : HasLaw X (.dirac x) μ) (t : ℝ) :
+    mgf X μ t (hX.integrable_comp (f := fun y ↦ exp (t * y)) (integrable_dirac (by finiteness))) =
+      exp (x * t) := by
+  rw [mgf_eq_integral]
+  change ∫ a, ((fun y ↦ exp (t * y)) ∘ X) a ∂μ = _
+  rw [hX.integral_comp (f := fun y ↦ exp (t * y)) (by fun_prop), integral_dirac, mul_comm]
 
 lemma mgf_dirac' [MeasurableSingletonClass Ω] {ω : Ω} :
-    mgf X (Measure.dirac ω) t = exp (t * X ω) := by
-  rw [mgf, integral_dirac]
+    mgf X (Measure.dirac ω) t (integrable_dirac (by finiteness)) = exp (t * X ω) := by
+  rw [mgf_eq_integral, integral_dirac]
 
 end MomentGeneratingFunction
 

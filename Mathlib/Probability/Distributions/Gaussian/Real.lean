@@ -503,14 +503,42 @@ open Real Complex
 
 variable {Ω : Type*} {mΩ : SigmaAlgebra Ω} {p : Measure Ω} {μ : ℝ} {v : ℝ≥0} {X : Ω → ℝ}
 
+/-- Exponential tilting translates a Gaussian density, so the real exponential is
+integrable at every parameter. The zero-variance law is a point mass. -/
+lemma integrable_exp_mul_gaussianReal (t : ℝ) :
+    Integrable (fun x ↦ rexp (t * x)) (gaussianReal μ v) := by
+  by_cases hv : v = 0
+  · subst v
+    rw [gaussianReal_zero_var]
+    exact integrable_dirac (by simp)
+  have hvR : (v : ℝ) ≠ 0 := NNReal.coe_ne_zero.mpr hv
+  have h (x : ℝ) : gaussianPDFReal μ v hv x * rexp (t * x) =
+      rexp (μ * t + v * t ^ 2 / 2) * gaussianPDFReal (μ + v * t) v hv x := by
+    simp only [gaussianPDFReal_def, mul_assoc]
+    rw [mul_left_comm (rexp _) _ (rexp _), ← Real.exp_add, ← Real.exp_add]
+    congr 2
+    field_simp
+    ring
+  rw [gaussianReal_of_var_ne_zero μ hv, integrable_withDensity_iff_integrable_smul'
+    (measurable_gaussianPDF _ hv) (ae_of_all _ fun _ ↦ gaussianPDF_lt_top)]
+  simp_rw [toReal_gaussianPDF, smul_eq_mul, h]
+  exact (integrable_gaussianPDFReal _ hv).const_mul _
+
+lemma integrable_cexp_mul_gaussianReal (z : ℂ) :
+    Integrable (fun x : ℝ ↦ cexp (z * x)) (gaussianReal μ v) :=
+  integrable_cexp_mul_of_re_mem_integrableExpSet (X := id) aemeasurable_id
+    (integrable_exp_mul_gaussianReal z.re)
+
 -- see https://github.com/leanprover-community/mathlib4/issues/29041
 set_option linter.unusedSimpArgs false in
 /-- The complex moment-generating function of a Gaussian distribution with mean `μ` and variance `v`
 is given by `z ↦ exp (z * μ + v * z ^ 2 / 2)`. -/
 theorem complexMGF_id_gaussianReal (z : ℂ) :
-    complexMGF id (gaussianReal μ v) z = cexp (z * μ + v * z ^ 2 / 2) := by
+    complexMGF id (gaussianReal μ v) z (integrable_cexp_mul_gaussianReal z) =
+      cexp (z * μ + v * z ^ 2 / 2) := by
+  rw [complexMGF_eq_integral]
   by_cases hv : v = 0
-  · simp [complexMGF, hv]
+  · simp [hv]
   have hvR : (v : ℝ) ≠ 0 := NNReal.coe_ne_zero.mpr hv
   have hvC : (v : ℂ) ≠ 0 := by exact_mod_cast hvR
   calc ∫ x, cexp (z * x) ∂gaussianReal μ v
@@ -558,8 +586,10 @@ theorem complexMGF_id_gaussianReal (z : ℂ) :
 /-- The complex moment-generating function of a random variable with Gaussian distribution
 with mean `μ` and variance `v` is given by `z ↦ exp (z * μ + v * z ^ 2 / 2)`. -/
 theorem complexMGF_gaussianReal (hX : HasLaw X (gaussianReal μ v) p) (z : ℂ) :
-    complexMGF X p z = cexp (z * μ + v * z ^ 2 / 2) := by
-  rw [← complexMGF_id_map hX.aemeasurable, hX.map_eq, complexMGF_id_gaussianReal]
+    complexMGF X p z (hX.integrable_comp (integrable_cexp_mul_gaussianReal z)) =
+      cexp (z * μ + v * z ^ 2 / 2) := by
+  rw [complexMGF_eq_integral, ← complexMGF_id_gaussianReal, complexMGF_eq_integral]
+  exact hX.integral_comp (integrable_cexp_mul_gaussianReal z).aestronglyMeasurable
 
 /-- The characteristic function of a Gaussian distribution with mean `μ` and variance `v`
 is given by `t ↦ exp (t * μ * I - v * t ^ 2 / 2)`. -/
@@ -574,33 +604,30 @@ theorem charFun_gaussianReal (t : ℝ) :
 /-- The moment-generating function of a random variable with Gaussian distribution
 with mean `μ` and variance `v` is given by `t ↦ exp (μ * t + v * t ^ 2 / 2)`. -/
 theorem mgf_gaussianReal (hX : HasLaw X (gaussianReal μ v) p) (t : ℝ) :
-    mgf X p t = rexp (μ * t + v * t ^ 2 / 2) := by
-  suffices (mgf X p t : ℂ) = rexp (μ * t + ↑v * t ^ 2 / 2) from mod_cast this
-  rw [← mgf_id_map hX.aemeasurable, ← complexMGF_ofReal, hX.map_eq, complexMGF_id_gaussianReal,
-    mul_comm μ]
-  rw [Complex.ofReal_exp]
+    mgf X p t (hX.integrable_comp (integrable_exp_mul_gaussianReal t)) =
+      rexp (μ * t + v * t ^ 2 / 2) := by
+  apply Complex.ofReal_injective
+  rw [← complexMGF_ofReal, complexMGF_gaussianReal hX, mul_comm μ, Complex.ofReal_exp]
   push_cast
   rfl
 
 theorem mgf_fun_id_gaussianReal :
-    mgf (fun x ↦ x) (gaussianReal μ v) = fun t ↦ rexp (μ * t + v * t ^ 2 / 2) := by
-  ext t
-  rw [mgf_gaussianReal]
-  simp
+    (fun t ↦ mgf (fun x ↦ x) (gaussianReal μ v) t (integrable_exp_mul_gaussianReal t)) =
+      fun t ↦ rexp (μ * t + v * t ^ 2 / 2) := by
+  funext t
+  exact mgf_gaussianReal (μ := μ) (v := v) (by simp) t
 
-theorem mgf_id_gaussianReal : mgf id (gaussianReal μ v) = fun t ↦ rexp (μ * t + v * t ^ 2 / 2) :=
+theorem mgf_id_gaussianReal :
+    (fun t ↦ mgf id (gaussianReal μ v) t (integrable_exp_mul_gaussianReal t)) =
+      fun t ↦ rexp (μ * t + v * t ^ 2 / 2) :=
   mgf_fun_id_gaussianReal
 
 /-- The cumulant-generating function of a random variable with Gaussian distribution
 with mean `μ` and variance `v` is given by `t ↦ μ * t + v * t ^ 2 / 2`. -/
 theorem cgf_gaussianReal (hX : HasLaw X (gaussianReal μ v) p) (t : ℝ) :
-    cgf X p t = μ * t + v * t ^ 2 / 2 := by
-  rw [cgf, mgf_gaussianReal hX t, Real.log_exp]
-
-lemma integrable_exp_mul_gaussianReal (t : ℝ) :
-    Integrable (fun x ↦ rexp (t * x)) (gaussianReal μ v) := by
-  rw [← mgf_pos_iff, mgf_gaussianReal (μ := μ) (v := v) (by simp)]
-  exact Real.exp_pos _
+    cgf X p t (hX.integrable_comp (integrable_exp_mul_gaussianReal t))
+      (by rw [mgf_gaussianReal hX]; exact Real.exp_pos _) = μ * t + v * t ^ 2 / 2 := by
+  rw [cgf_eq_log_mgf, mgf_gaussianReal hX t, Real.log_exp]
 
 @[simp]
 lemma integrableExpSet_id_gaussianReal : integrableExpSet id (gaussianReal μ v) = Set.univ := by
@@ -611,6 +638,10 @@ lemma integrableExpSet_id_gaussianReal : integrableExpSet id (gaussianReal μ v)
 lemma integrableExpSet_fun_id_gaussianReal :
     integrableExpSet (fun x ↦ x) (gaussianReal μ v) = Set.univ :=
   integrableExpSet_id_gaussianReal
+
+lemma isMGFOnInterior_gaussianReal :
+    IsMGFOnInterior (fun x ↦ x) (gaussianReal μ v) (fun t ↦ rexp (μ * t + v * t ^ 2 / 2)) :=
+  fun t _ ↦ (congrFun (mgf_fun_id_gaussianReal (μ := μ) (v := v)) t).symm
 
 end CharacteristicFunction
 
@@ -632,7 +663,7 @@ private lemma hasDerivAt_gaussian_exponent (v : ℝ≥0) (t : ℝ) :
 /-- The mean of a real Gaussian distribution `gaussianReal μ v` is its mean parameter `μ`. -/
 @[simp]
 lemma integral_id_gaussianReal : ∫ x, x ∂gaussianReal μ v = μ := by
-  rw [← deriv_mgf_zero (by simp), mgf_fun_id_gaussianReal]
+  rw [← deriv_mgf_zero isMGFOnInterior_gaussianReal (by simp)]
   have h := ((hasDerivAt_id (0 : ℝ)).const_mul μ).add (hasDerivAt_gaussian_exponent v 0)
   simpa using h.exp.deriv
 
@@ -646,10 +677,10 @@ lemma variance_fun_id_gaussianReal : Var[fun x ↦ x; gaussianReal μ v] = v := 
   _ = ∫ ω, ω ^ 2 ∂(gaussianReal μ v).map (fun x ↦ x - μ) := by
     rw [integral_map (by fun_prop) (by fun_prop)]
   _ = ∫ ω, ω ^ 2 ∂(gaussianReal 0 v) := by simp [gaussianReal_map_sub_const]
-  _ = iteratedDeriv 2 (mgf (fun x ↦ x) (gaussianReal 0 v)) 0 := by
-    rw [iteratedDeriv_mgf_zero] <;> simp
+  _ = iteratedDeriv 2 (fun t : ℝ ↦ rexp (0 * t + v * t ^ 2 / 2)) 0 := by
+    rw [iteratedDeriv_mgf_zero (isMGFOnInterior_gaussianReal (μ := 0) (v := v))] <;> simp
   _ = v := by
-    rw [mgf_fun_id_gaussianReal, iteratedDeriv_succ, iteratedDeriv_one]
+    rw [iteratedDeriv_succ, iteratedDeriv_one]
     simp only [zero_mul, zero_add]
     have h : deriv (fun t : ℝ ↦ rexp (v * t ^ 2 / 2)) =
         fun t : ℝ ↦ v * t * rexp (v * t ^ 2 / 2) := by

@@ -236,7 +236,8 @@ example {η : @Kernel Ω Ω m' mΩ} (hm₁ : ∀ s ∈ m₁, NullMeasurableSet s
 -- The conditionally sub-Gaussian bound then holds almost surely for all `t` at once.
 example {X : Ω → ℝ} {c : NNReal} (h : HasCondSubgaussianMGF m' hm' X c μ)
     {η : @Kernel Ω Ω m' mΩ} (hη : η ∈ condExpKernel μ hm') :
-    ∀ᵐ ω' ∂(μ.trim hm'), ∀ t, mgf X (η ω') t ≤ Real.exp (c * t ^ 2 / 2) :=
+    ∀ᵐ ω' ∂(μ.trim hm'), ∀ t (ht : Integrable (fun ω ↦ Real.exp (t * X ω)) (η ω')),
+      mgf X (η ω') t ht ≤ Real.exp (c * t ^ 2 / 2) :=
   h.mgf_le hη
 
 end Kernel

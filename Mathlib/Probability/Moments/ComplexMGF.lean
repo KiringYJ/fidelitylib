@@ -12,52 +12,24 @@ public import Mathlib.Probability.Moments.Basic
 public import Mathlib.Probability.Moments.IntegrableExpMul
 
 /-!
-# The complex-valued moment-generating function
+# The complex moment-generating function
 
-The moment-generating function (mgf) is `t : ℝ ↦ ∫ ω, rexp (t * X ω) ∂μ`. It can be extended to
-a complex function `z : ℂ ↦ ∫ ω, cexp (z * X ω) ∂μ`, which we call `complexMGF X μ`.
-That function is holomorphic on the vertical strip with base the interior of the interval
-of definition of the mgf.
-On the vertical line that goes through 0, `complexMGF X μ` is equal to the characteristic function.
-This allows us to link properties of the characteristic function and the mgf (mostly deducing
-properties of the mgf from those of the characteristic function).
+The value at `z` requires integrability of `ω ↦ cexp (z * X ω)`. For a measurable random
+variable, taking norms identifies this domain with the vertical strip above
+`integrableExpSet X μ`, including any endpoints where the exponential is integrable.
 
-## Main definitions
+The calculus API works with any `F : ℂ → ℂ` satisfying `IsComplexMGFOnStrip X μ F`.
+All such functions have the same germ at every point of the open strip. In particular,
+the derivatives and analytic continuation statements are independent of their values elsewhere.
 
-* `complexMGF X μ`: the function `z : ℂ ↦ ∫ ω, cexp (z * X ω) ∂μ`.
-
-## Main results
-
-* `complexMGF_ofReal`: for `x : ℝ`, `complexMGF X μ x = mgf X μ x`.
-
-* `hasDerivAt_complexMGF`: for all `z : ℂ` such that the real part `z.re` belongs to the interior
-  of the interval of definition of the mgf, `complexMGF X μ` is differentiable at `z`
-  with derivative `∫ ω, X ω * cexp (z * X ω) ∂μ`.
-* `differentiableOn_complexMGF`: `complexMGF X μ` is holomorphic on the vertical strip
-  `{z | z.re ∈ interior (integrableExpSet X μ)}`.
-* `analyticOn_complexMGF`: `complexMGF X μ` is analytic on the vertical strip
-  `{z | z.re ∈ interior (integrableExpSet X μ)}`.
-
-* `eqOn_complexMGF_of_mgf`: if two random variables have the same moment-generating function,
-  then they have the same `complexMGF` on the vertical strip
-  `{z | z.re ∈ interior (integrableExpSet X μ)}`.
-  Once we know that equal `mgf` implies equal distributions, we will be able to show that
-  the `complexMGF` are equal everywhere, not only on the strip.
-  This lemma will be used in the proof of the equality of distributions.
-
-* `ext_of_complexMGF_eq`: If the complex moment-generating functions of two random variables `X`
-  and `Y` with respect to the finite measures `μ`, `μ'`, respectively, coincide, then
-  `μ.map X = μ'.map Y`. In other words, complex moment-generating functions separate the
-  distributions of random variables.
-
-## TODO
-
-* Prove that if two random variables have the same `mgf`, then the have the same `complexMGF`.
-
+* `complexMGF_ofReal` and `complexMGF_mul_I` give the real MGF and the characteristic function.
+* `iteratedDeriv_complexMGF` computes all derivatives on the open strip.
+* `eqOn_complexMGF_of_mgf` transports equality of real MGFs to the common open strip.
+* `MeasureTheory.Measure.ext_of_complexMGF_eq` separates distributions of measurable
+  random variables under finite measures.
 -/
 
 @[expose] public section
-
 
 open MeasureTheory Filter Real Complex
 
@@ -65,65 +37,113 @@ open scoped MeasureTheory ProbabilityTheory ENNReal NNReal Topology
 
 namespace ProbabilityTheory
 
-variable {Ω : Type*} {m : SigmaAlgebra Ω} {X : Ω → ℝ} {μ : Measure Ω} {t u : ℝ} {z ε : ℂ}
+variable {Ω : Type*} {m : SigmaAlgebra Ω} {X : Ω → ℝ} {μ : Measure Ω} {t : ℝ} {z : ℂ}
 
-/-- Complex extension of the moment-generating function. -/
-noncomputable
-def complexMGF (X : Ω → ℝ) (μ : Measure Ω) (z : ℂ) : ℂ := ∫ ω, cexp (z * X ω) ∂μ
+/-- The complex moment-generating function at a parameter of exponential integrability. -/
+noncomputable def complexMGF (X : Ω → ℝ) (μ : Measure Ω) (z : ℂ)
+    (h : Integrable (fun ω ↦ cexp (z * X ω)) μ) : ℂ :=
+  L1.integral (h.toL1 _)
 
-lemma complexMGF_undef (hX : AEMeasurable X μ) (h : ¬ Integrable (fun ω ↦ rexp (z.re * X ω)) μ) :
-    complexMGF X μ z = 0 := by
-  rw [complexMGF, integral_undef]
-  rw [← integrable_norm_iff (by fun_prop)]
-  simpa [Complex.norm_exp] using h
+lemma complexMGF_eq_integral (h : Integrable (fun ω ↦ cexp (z * X ω)) μ) :
+    complexMGF X μ z h = ∫ ω, cexp (z * X ω) ∂μ :=
+  (MeasureTheory.integral_eq _ h).symm
 
-lemma complexMGF_id_map (hX : AEMeasurable X μ) : complexMGF id (μ.map X) = complexMGF X μ := by
-  ext t
-  rw [complexMGF, integral_map hX]
-  · rfl
-  · fun_prop
+lemma integrable_exp_mul_re_of_integrable_cexp
+    (h : Integrable (fun ω ↦ cexp (z * X ω)) μ) :
+    Integrable (fun ω ↦ rexp (z.re * X ω)) μ := by
+  simpa [Complex.norm_exp] using h.norm
+
+lemma integrable_cexp_mul_iff (hX : AEMeasurable X μ) :
+    Integrable (fun ω ↦ cexp (z * X ω)) μ ↔ z.re ∈ integrableExpSet X μ :=
+  ⟨integrable_exp_mul_re_of_integrable_cexp, integrable_cexp_mul_of_re_mem_integrableExpSet hX⟩
+
+lemma integrable_cexp_mul_ofReal (h : Integrable (fun ω ↦ rexp (t * X ω)) μ) :
+    Integrable (fun ω ↦ cexp (t * X ω)) μ := by
+  have h' : Integrable (fun ω ↦ (rexp (t * X ω) : ℂ)) μ := h.ofReal
+  simpa only [Complex.ofReal_exp, Complex.ofReal_mul] using h'
+
+lemma complexMGF_id_map (hX : AEMeasurable X μ)
+    (h : Integrable (fun ω ↦ cexp (z * X ω)) μ) :
+    complexMGF id (μ.map X) z ((integrable_map_measure (g := fun x : ℝ ↦ cexp (z * x))
+      hX (by fun_prop)).mpr h) = complexMGF X μ z h := by
+  rw [complexMGF_eq_integral, complexMGF_eq_integral, integral_map hX (by fun_prop)]
+  rfl
 
 lemma complexMGF_congr_identDistrib {Ω' : Type*} {mΩ' : SigmaAlgebra Ω'} {μ' : Measure Ω'}
-    {Y : Ω' → ℝ} (h : IdentDistrib X Y μ μ') :
-    complexMGF X μ = complexMGF Y μ' := by
-  rw [← complexMGF_id_map h.aemeasurable_fst, ← complexMGF_id_map h.aemeasurable_snd, h.map_eq]
+    {Y : Ω' → ℝ} (h : IdentDistrib X Y μ μ') (hx : Integrable (fun ω ↦ cexp (z * X ω)) μ) :
+    complexMGF X μ z hx = complexMGF Y μ' z
+      ((h.comp (show Measurable (fun x : ℝ ↦ cexp (z * x)) by fun_prop)).integrable_snd hx) := by
+  rw [complexMGF_eq_integral, complexMGF_eq_integral]
+  exact (h.comp (show Measurable (fun x : ℝ ↦ cexp (z * x)) by fun_prop)).integral_eq
 
-lemma norm_complexMGF_le_mgf : ‖complexMGF X μ z‖ ≤ mgf X μ z.re := by
-  rw [complexMGF, ← re_add_im z]
-  simp_rw [add_mul, Complex.exp_add, re_add_im]
-  calc ‖∫ ω, cexp (z.re * X ω) * cexp (z.im * I * X ω) ∂μ‖
-  _ ≤ ∫ ω, ‖cexp (z.re * X ω) * cexp (z.im * I * X ω)‖ ∂μ := norm_integral_le_integral_norm _
-  _ = ∫ ω, rexp (z.re * X ω) ∂μ := by simp [Complex.norm_exp]
+lemma norm_complexMGF_le_mgf (h : Integrable (fun ω ↦ cexp (z * X ω)) μ) :
+    ‖complexMGF X μ z h‖ ≤ mgf X μ z.re (integrable_exp_mul_re_of_integrable_cexp h) := by
+  rw [complexMGF_eq_integral, mgf_eq_integral]
+  simpa only [Complex.norm_exp, mul_re, ofReal_re, ofReal_im, mul_zero, sub_zero] using
+    norm_integral_le_integral_norm (μ := μ) (fun ω ↦ cexp (z * X ω))
 
-lemma complexMGF_ofReal (x : ℝ) : complexMGF X μ x = mgf X μ x := by
-  rw [complexMGF, mgf]
+lemma complexMGF_ofReal (x : ℝ) (h : Integrable (fun ω ↦ rexp (x * X ω)) μ) :
+    complexMGF X μ x (integrable_cexp_mul_ofReal h) = mgf X μ x h := by
+  rw [complexMGF_eq_integral, mgf_eq_integral]
   norm_cast
 
-lemma re_complexMGF_ofReal (x : ℝ) : (complexMGF X μ x).re = mgf X μ x := by
-  simp [complexMGF_ofReal]
+lemma re_complexMGF_ofReal (x : ℝ) (h : Integrable (fun ω ↦ rexp (x * X ω)) μ) :
+    (complexMGF X μ x (integrable_cexp_mul_ofReal h)).re = mgf X μ x h := by
+  exact congrArg Complex.re (complexMGF_ofReal x h)
 
-lemma re_complexMGF_ofReal' : (fun x : ℝ ↦ (complexMGF X μ x).re) = mgf X μ := by
-  ext x
-  exact re_complexMGF_ofReal x
+lemma integrable_cexp_mul_I [IsFiniteMeasure μ] (hX : AEMeasurable X μ) (t : ℝ) :
+    Integrable (fun ω ↦ cexp (t * I * X ω)) μ :=
+  integrable_cexp_mul_of_re_mem_integrableExpSet hX (by
+    simpa using (show (0 : ℝ) ∈ integrableExpSet X μ from integrable_exp_mul_zero X))
 
-lemma complexMGF_id_mul_I {μ : Measure ℝ} (t : ℝ) :
-    complexMGF id μ (t * I) = charFun μ t := by
-  simp only [complexMGF, id_eq, charFun, RCLike.inner_apply, conj_trivial, ofReal_mul]
+lemma complexMGF_id_mul_I {μ : Measure ℝ} [IsFiniteMeasure μ] (t : ℝ) :
+    complexMGF id μ (t * I) (integrable_cexp_mul_I aemeasurable_id t) = charFun μ t := by
+  simp only [complexMGF_eq_integral, id_eq, charFun, RCLike.inner_apply, conj_trivial, ofReal_mul]
   congr with x
   ring_nf
 
-lemma complexMGF_mul_I (hX : AEMeasurable X μ) (t : ℝ) :
-    complexMGF X μ (t * I) = charFun (μ.map X) t := by
+lemma complexMGF_mul_I [IsFiniteMeasure μ] (hX : AEMeasurable X μ) (t : ℝ) :
+    complexMGF X μ (t * I) (integrable_cexp_mul_I hX t) = charFun (μ.map X) t := by
   rw [← complexMGF_id_map hX, complexMGF_id_mul_I]
+
+/-- Agreement with the complex MGF on the open strip, for calculus on open neighborhoods. -/
+def IsComplexMGFOnStrip (X : Ω → ℝ) (μ : Measure Ω) (F : ℂ → ℂ) : Prop :=
+  ∀ z : ℂ, ∀ hz : z.re ∈ interior (integrableExpSet X μ),
+    F z = complexMGF X μ z (integrable_cexp_mul_of_re_mem_interior_integrableExpSet hz)
+
+theorem exists_isComplexMGFOnStrip (X : Ω → ℝ) (μ : Measure Ω) :
+    ∃ F, IsComplexMGFOnStrip X μ F := by
+  let s := {z : ℂ | z.re ∈ interior (integrableExpSet X μ)}
+  let g : s → ℂ := fun z ↦ complexMGF X μ z
+    (integrable_cexp_mul_of_re_mem_interior_integrableExpSet z.property)
+  obtain ⟨F, hF⟩ := Subtype.val_injective.surjective_comp_right g
+  exact ⟨F, fun z hz ↦ congrFun hF ⟨z, hz⟩⟩
+
+variable {F G : ℂ → ℂ}
+
+theorem IsComplexMGFOnStrip.eventuallyEq (hF : IsComplexMGFOnStrip X μ F)
+    (hG : IsComplexMGFOnStrip X μ G) (hz : z.re ∈ interior (integrableExpSet X μ)) :
+    F =ᶠ[𝓝 z] G := by
+  filter_upwards [(isOpen_interior.preimage Complex.continuous_re).eventually_mem hz]
+    with w hw using (hF w hw).trans (hG w hw).symm
+
+lemma IsComplexMGFOnStrip.ofReal (hF : IsComplexMGFOnStrip X μ F)
+    (ht : t ∈ interior (integrableExpSet X μ)) :
+    F t = mgf X μ t (interior_subset (s := integrableExpSet X μ) ht) :=
+  (hF t (by simpa using ht)).trans (complexMGF_ofReal t _)
 
 section Analytic
 
-/-- For `z : ℂ` with `z.re ∈ interior (integrableExpSet X μ)`, the derivative of the function
-`z' ↦ ∫ ω, X ω ^ n * cexp (z' * X ω) ∂μ` at `z` is
-`∫ ω, X ω ^ (n + 1) * cexp (z * X ω) ∂μ`. -/
-lemma hasDerivAt_integral_pow_mul_exp (hz : z.re ∈ interior (integrableExpSet X μ)) (n : ℕ) :
-    HasDerivAt (fun z ↦ ∫ ω, X ω ^ n * cexp (z * X ω) ∂μ)
-        (∫ ω, X ω ^ (n + 1) * cexp (z * X ω) ∂μ) z := by
+/-- Differentiation under the integral on the interior strip only uses the local values
+of the weighted integral. -/
+lemma hasDerivAt_integral_pow_mul_exp (hz : z.re ∈ interior (integrableExpSet X μ)) (n : ℕ)
+    (hF : ∀ w : ℂ, w.re ∈ interior (integrableExpSet X μ) →
+      F w = ∫ ω, X ω ^ n * cexp (w * X ω) ∂μ) :
+    HasDerivAt F (∫ ω, X ω ^ (n + 1) * cexp (z * X ω) ∂μ) z := by
+  have he : F =ᶠ[𝓝 z] fun w ↦ ∫ ω, X ω ^ n * cexp (w * X ω) ∂μ := by
+    filter_upwards [(isOpen_interior.preimage Complex.continuous_re).eventually_mem hz]
+      with w hw using hF w hw
+  rw [EventuallyEq.hasDerivAt_iff he]
   have hX : AEMeasurable X μ := aemeasurable_of_mem_interior_integrableExpSet hz
   have hz' := hz
   rw [mem_interior_iff_mem_nhds, mem_nhds_iff_exists_Ioo_subset] at hz'
@@ -165,180 +185,106 @@ lemma hasDerivAt_integral_pow_mul_exp (hz : z.re ∈ interior (integrableExpSet 
     convert! hasDerivAt_exp_smul_const (X ω : ℂ) ε using 1
     rw [smul_eq_mul, mul_comm]
 
-/-- For all `z : ℂ` with `z.re ∈ interior (integrableExpSet X μ)`,
-`complexMGF X μ` is differentiable at `z` with derivative `∫ ω, X ω * cexp (z * X ω) ∂μ`. -/
-theorem hasDerivAt_complexMGF (hz : z.re ∈ interior (integrableExpSet X μ)) :
-    HasDerivAt (complexMGF X μ) (∫ ω, X ω * cexp (z * X ω) ∂μ) z := by
-  convert! hasDerivAt_integral_pow_mul_exp hz 0
-  · simp [complexMGF]
-  · simp
+theorem hasDerivAt_complexMGF (hF : IsComplexMGFOnStrip X μ F)
+    (hz : z.re ∈ interior (integrableExpSet X μ)) :
+    HasDerivAt F (∫ ω, X ω * cexp (z * X ω) ∂μ) z := by
+  simpa using hasDerivAt_integral_pow_mul_exp (F := F) hz 0
+    (fun w hw ↦ by simp [hF w hw, complexMGF_eq_integral])
 
-/-- `complexMGF X μ` is holomorphic on the vertical strip
-`{z | z.re ∈ interior (integrableExpSet X μ)}`. -/
-theorem differentiableOn_complexMGF :
-    DifferentiableOn ℂ (complexMGF X μ) {z | z.re ∈ interior (integrableExpSet X μ)} := by
-  intro z hz
-  have h := hasDerivAt_complexMGF hz
-  rw [hasDerivAt_iff_hasFDerivAt] at h
-  exact h.hasFDerivWithinAt.differentiableWithinAt
+theorem differentiableOn_complexMGF (hF : IsComplexMGFOnStrip X μ F) :
+    DifferentiableOn ℂ F {z | z.re ∈ interior (integrableExpSet X μ)} :=
+  fun _ hz ↦ (hasDerivAt_complexMGF hF hz).differentiableAt.differentiableWithinAt
 
-theorem analyticOnNhd_complexMGF :
-    AnalyticOnNhd ℂ (complexMGF X μ) {z | z.re ∈ interior (integrableExpSet X μ)} :=
-  differentiableOn_complexMGF.analyticOnNhd (isOpen_interior.preimage Complex.continuous_re)
+theorem analyticOnNhd_complexMGF (hF : IsComplexMGFOnStrip X μ F) :
+    AnalyticOnNhd ℂ F {z | z.re ∈ interior (integrableExpSet X μ)} :=
+  (differentiableOn_complexMGF hF).analyticOnNhd (isOpen_interior.preimage Complex.continuous_re)
 
-/-- `complexMGF X μ` is analytic on the vertical strip
-  `{z | z.re ∈ interior (integrableExpSet X μ)}`. -/
-theorem analyticOn_complexMGF :
-    AnalyticOn ℂ (complexMGF X μ) {z | z.re ∈ interior (integrableExpSet X μ)} :=
-  analyticOnNhd_complexMGF.analyticOn
+theorem analyticOn_complexMGF (hF : IsComplexMGFOnStrip X μ F) :
+    AnalyticOn ℂ F {z | z.re ∈ interior (integrableExpSet X μ)} :=
+  (analyticOnNhd_complexMGF hF).analyticOn
 
-/-- `complexMGF X μ` is analytic at any point `z` with `z.re ∈ interior (integrableExpSet X μ)`. -/
-lemma analyticAt_complexMGF (hz : z.re ∈ interior (integrableExpSet X μ)) :
-    AnalyticAt ℂ (complexMGF X μ) z :=
-  analyticOnNhd_complexMGF z hz
+lemma analyticAt_complexMGF (hF : IsComplexMGFOnStrip X μ F)
+    (hz : z.re ∈ interior (integrableExpSet X μ)) : AnalyticAt ℂ F z :=
+  analyticOnNhd_complexMGF hF z hz
+
+lemma hasDerivAt_iteratedDeriv_complexMGF (hF : IsComplexMGFOnStrip X μ F)
+    (hz : z.re ∈ interior (integrableExpSet X μ)) (n : ℕ) :
+    HasDerivAt (iteratedDeriv n F) (∫ ω, X ω ^ (n + 1) * cexp (z * X ω) ∂μ) z := by
+  induction n generalizing z with
+  | zero => simp [hasDerivAt_complexMGF hF hz]
+  | succ n hn =>
+    rw [iteratedDeriv_succ]
+    exact hasDerivAt_integral_pow_mul_exp hz (n + 1) fun _ hw ↦ (hn hw).deriv
+
+/-- Every extension has the same derivatives on the open strip. -/
+lemma iteratedDeriv_complexMGF (hF : IsComplexMGFOnStrip X μ F)
+    (hz : z.re ∈ interior (integrableExpSet X μ)) (n : ℕ) :
+    iteratedDeriv n F z = ∫ ω, X ω ^ n * cexp (z * X ω) ∂μ := by
+  cases n with
+  | zero => simp [hF z hz, complexMGF_eq_integral]
+  | succ n =>
+    rw [iteratedDeriv_succ]
+    exact (hasDerivAt_iteratedDeriv_complexMGF hF hz n).deriv
 
 end Analytic
 
-section Deriv
-
-/-! ### Iterated derivatives of `complexMGF` -/
-
-lemma hasDerivAt_iteratedDeriv_complexMGF (hz : z.re ∈ interior (integrableExpSet X μ)) (n : ℕ) :
-    HasDerivAt (iteratedDeriv n (complexMGF X μ)) (∫ ω, X ω ^ (n + 1) * cexp (z * X ω) ∂μ) z := by
-  induction n generalizing z with
-  | zero => simp [hasDerivAt_complexMGF hz]
-  | succ n hn =>
-    rw [iteratedDeriv_succ]
-    have : deriv (iteratedDeriv n (complexMGF X μ))
-        =ᶠ[𝓝 z] fun z ↦ ∫ ω, X ω ^ (n + 1) * cexp (z * X ω) ∂μ := by
-      have h_mem : ∀ᶠ y in 𝓝 z, y.re ∈ interior (integrableExpSet X μ) := by
-        refine IsOpen.eventually_mem ?_ hz
-        exact isOpen_interior.preimage Complex.continuous_re
-      filter_upwards [h_mem] with y hy using HasDerivAt.deriv (hn hy)
-    rw [EventuallyEq.hasDerivAt_iff this]
-    exact hasDerivAt_integral_pow_mul_exp hz (n + 1)
-
-/-- For `z : ℂ` with `z.re ∈ interior (integrableExpSet X μ)`, the n-th derivative of the function
-`complexMGF X μ` at `z` is `∫ ω, X ω ^ n * cexp (z * X ω) ∂μ`. -/
-lemma iteratedDeriv_complexMGF (hz : z.re ∈ interior (integrableExpSet X μ)) (n : ℕ) :
-    iteratedDeriv n (complexMGF X μ) z = ∫ ω, X ω ^ n * cexp (z * X ω) ∂μ := by
-  induction n generalizing z with
-  | zero => simp [complexMGF]
-  | succ n hn =>
-    rw [iteratedDeriv_succ]
-    exact (hasDerivAt_iteratedDeriv_complexMGF hz n).deriv
-
-end Deriv
-
-section EqOfMGF
-
-/-! We prove that if two random variables have the same `mgf`, then
-they also have the same `complexMGF`. -/
-
 variable {Ω' : Type*} {mΩ' : SigmaAlgebra Ω'} {Y : Ω' → ℝ} {μ' : Measure Ω'}
 
-/-- If two random variables have the same moment-generating function then they have
-the same `integrableExpSet`. -/
-lemma integrableExpSet_eq_of_mgf' (hXY : mgf X μ = mgf Y μ') (hμμ' : μ = 0 ↔ μ' = 0) :
-    integrableExpSet X μ = integrableExpSet Y μ' := by
-  ext t
-  simp only [integrableExpSet, Set.mem_ofPred_eq]
-  by_cases hμ : μ = 0
-  · simp [hμ, hμμ'.mp hμ]
-  have : NeZero μ := ⟨hμ⟩
-  have : NeZero μ' := ⟨(not_iff_not.mpr hμμ').mp hμ⟩
-  rw [← mgf_pos_iff, ← mgf_pos_iff, hXY]
+lemma integrableExpSet_eq_of_mgf (hXY : MgfEq X μ Y μ') :
+    integrableExpSet X μ = integrableExpSet Y μ' :=
+  Set.ext fun t ↦ hXY.integrable_iff t
 
-/-- If two random variables have the same moment-generating function then they have
-the same `integrableExpSet`. -/
-lemma integrableExpSet_eq_of_mgf [IsProbabilityMeasure μ]
-    (hXY : mgf X μ = mgf Y μ') :
-    integrableExpSet X μ = integrableExpSet Y μ' := by
-  refine integrableExpSet_eq_of_mgf' hXY ?_
-  simp only [IsProbabilityMeasure.ne_zero, false_iff]
-  suffices mgf Y μ' 0 ≠ 0 by
-    intro h_contra
-    simp [h_contra] at this
-  rw [← hXY]
-  exact (mgf_pos (by simp)).ne'
-
-/-- If two random variables have the same moment-generating function then they have
-the same `complexMGF` on the vertical strip `{z | z.re ∈ interior (integrableExpSet X μ)}`.
-
-TODO: once we know that equal `mgf` implies equal distributions, we will be able to show that
-the `complexMGF` are equal everywhere, not only on the strip.
-This lemma will be used in the proof of the equality of distributions. -/
-lemma eqOn_complexMGF_of_mgf' (hXY : mgf X μ = mgf Y μ') (hμμ' : μ = 0 ↔ μ' = 0) :
-    Set.EqOn (complexMGF X μ) (complexMGF Y μ') {z | z.re ∈ interior (integrableExpSet X μ)} := by
+/-- Equality of the real MGFs gives equality throughout the interior strip. -/
+lemma eqOn_complexMGF_of_mgf (hXY : MgfEq X μ Y μ')
+    (hF : IsComplexMGFOnStrip X μ F) (hG : IsComplexMGFOnStrip Y μ' G) :
+    Set.EqOn F G {z | z.re ∈ interior (integrableExpSet X μ)} := by
   by_cases h_empty : interior (integrableExpSet X μ) = ∅
   · simp [h_empty]
-  rw [← ne_eq, ← Set.nonempty_iff_ne_empty] at h_empty
-  obtain ⟨t, ht⟩ := h_empty
-  have hX : AnalyticOnNhd ℂ (complexMGF X μ) {z | z.re ∈ interior (integrableExpSet X μ)} :=
-    analyticOnNhd_complexMGF
-  have hY : AnalyticOnNhd ℂ (complexMGF Y μ') {z | z.re ∈ interior (integrableExpSet Y μ')} :=
-    analyticOnNhd_complexMGF
-  rw [integrableExpSet_eq_of_mgf' hXY hμμ'] at hX ht ⊢
-  refine AnalyticOnNhd.eqOn_of_preconnected_of_frequently_eq hX hY
+  obtain ⟨t, ht⟩ := Set.nonempty_iff_ne_empty.mpr h_empty
+  have hY := analyticOnNhd_complexMGF hG
+  rw [← integrableExpSet_eq_of_mgf hXY] at hY
+  refine AnalyticOnNhd.eqOn_of_preconnected_of_frequently_eq (analyticOnNhd_complexMGF hF) hY
     (convex_integrableExpSet.interior.linear_preimage reLm).isPreconnected
     (z₀ := (t : ℂ)) (by simp [ht]) ?_
-  have h_real : ∃ᶠ (x : ℝ) in 𝓝[≠] t, complexMGF X μ x = complexMGF Y μ' x := by
-    refine .of_forall fun y ↦ ?_
-    rw [complexMGF_ofReal, complexMGF_ofReal, hXY]
+  have h_real : ∃ᶠ (x : ℝ) in 𝓝[≠] t, F x = G x := by
+    apply Eventually.frequently
+    filter_upwards [mem_nhdsWithin_of_mem_nhds (isOpen_interior.mem_nhds ht)] with x hx
+    have hy : x ∈ interior (integrableExpSet Y μ') := by
+      rwa [← integrableExpSet_eq_of_mgf hXY]
+    rw [hF.ofReal hx, hG.ofReal hy, hXY.eq (t := x)
+      (interior_subset (s := integrableExpSet X μ) hx)
+      (interior_subset (s := integrableExpSet Y μ') hy)]
   rw [frequently_iff_seq_forall] at h_real ⊢
   obtain ⟨xs, hx_tendsto, hx_eq⟩ := h_real
-  refine ⟨fun n ↦ xs n, ?_, fun n ↦ ?_⟩
-  · rw [tendsto_nhdsWithin_iff] at hx_tendsto ⊢
-    constructor
-    · rw [tendsto_ofReal_iff]
-      exact hx_tendsto.1
-    · simpa using hx_tendsto.2
-  · simp [hx_eq]
+  refine ⟨fun n ↦ xs n, ?_, hx_eq⟩
+  rw [tendsto_nhdsWithin_iff] at hx_tendsto ⊢
+  exact ⟨tendsto_ofReal_iff.mpr hx_tendsto.1, by simpa using hx_tendsto.2⟩
 
-/-- If two random variables have the same moment-generating function then they have
-the same `complexMGF` on the vertical strip `{z | z.re ∈ interior (integrableExpSet X μ)}`. -/
-lemma eqOn_complexMGF_of_mgf [IsProbabilityMeasure μ]
-    (hXY : mgf X μ = mgf Y μ') :
-    Set.EqOn (complexMGF X μ) (complexMGF Y μ') {z | z.re ∈ interior (integrableExpSet X μ)} := by
-  refine eqOn_complexMGF_of_mgf' hXY ?_
-  simp only [IsProbabilityMeasure.ne_zero, false_iff]
-  suffices mgf Y μ' 0 ≠ 0 by
-    intro h_contra
-    simp [h_contra] at this
-  rw [← hXY]
-  exact (mgf_pos (by simp)).ne'
+theorem complexMGF_eq_of_mgf (hXY : MgfEq X μ Y μ')
+    (hz : z.re ∈ interior (integrableExpSet X μ)) :
+    complexMGF X μ z (integrable_cexp_mul_of_re_mem_interior_integrableExpSet hz) =
+      complexMGF Y μ' z (integrable_cexp_mul_of_re_mem_interior_integrableExpSet
+        (by rwa [← integrableExpSet_eq_of_mgf hXY])) := by
+  obtain ⟨F, hF⟩ := exists_isComplexMGFOnStrip X μ
+  obtain ⟨G, hG⟩ := exists_isComplexMGFOnStrip Y μ'
+  exact (hF z hz).symm.trans ((eqOn_complexMGF_of_mgf hXY hF hG hz).trans
+    (hG z (by rwa [← integrableExpSet_eq_of_mgf hXY])))
 
-end EqOfMGF
-
-section ext
-
-variable {Ω' : Type*} {mΩ' : SigmaAlgebra Ω'} {Y : Ω' → ℝ} {μ' : Measure Ω'}
-
-/-- If the complex moment-generating functions of two random variables `X` and `Y` with respect to
-the finite measures `μ`, `μ'`, respectively, coincide, then `μ.map X = μ'.map Y`. In other words,
-complex moment-generating functions separate the distributions of random variables. -/
+/-- Agreement at the common parameters of the complex MGFs determines the distributions.
+In fact the imaginary axis suffices. -/
 theorem _root_.MeasureTheory.Measure.ext_of_complexMGF_eq [IsFiniteMeasure μ]
     [IsFiniteMeasure μ'] (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ')
-    (h : complexMGF X μ = complexMGF Y μ') :
+    (h : ∀ z hx hy, complexMGF X μ z hx = complexMGF Y μ' z hy) :
     μ.map X = μ'.map Y := by
-  have inner_ne_zero (x : ℝ) (h : x ≠ 0) : innerₗ ℝ x ≠ 0 :=
-    DFunLike.ne_iff.mpr ⟨x, inner_self_ne_zero.mpr h⟩
-  have h_cont : Continuous fun p : ℝ × ℝ ↦ innerₗ ℝ p.1 p.2 := continuous_inner
-  apply MeasureTheory.ext_of_integral_char_eq continuous_probChar probChar_ne_one inner_ne_zero
-    h_cont (fun w ↦ ?_)
-  rw [funext_iff] at h
-  specialize h (Multiplicative.toAdd w * I)
-  simp_rw [complexMGF, mul_assoc, mul_comm I, ← mul_assoc] at h
-  simp only [BoundedContinuousFunction.char_apply, innerₗ_apply_apply,
-    RCLike.inner_apply, conj_trivial, probChar_apply, ofReal_mul]
-  rwa [integral_map hX (by fun_prop), integral_map hY (by fun_prop)]
+  apply Measure.ext_of_charFun
+  funext t
+  rw [← complexMGF_mul_I hX, ← complexMGF_mul_I hY]
+  exact h _ _ _
 
 lemma _root_.MeasureTheory.Measure.ext_of_complexMGF_id_eq
     {μ μ' : Measure ℝ} [IsFiniteMeasure μ] [IsFiniteMeasure μ']
-    (h : complexMGF id μ = complexMGF id μ') :
+    (h : ∀ z hx hy, complexMGF id μ z hx = complexMGF id μ' z hy) :
     μ = μ' := by
   simpa using Measure.ext_of_complexMGF_eq aemeasurable_id aemeasurable_id h
-
-end ext
 
 end ProbabilityTheory
