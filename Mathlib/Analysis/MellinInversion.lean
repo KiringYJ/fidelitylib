@@ -53,9 +53,11 @@ private theorem rexp_cexp_aux (x : ℝ) (s : ℂ) (f : E) :
     Complex.log_exp (by simp [pi_pos]) (by simpa using pi_nonneg)]
   ring_nf
 
-/-- In logarithmic coordinates, the Mellin transform is a Fourier transform. -/
-theorem mellin_eq_fourier (f : Ioi (0 : ℝ) → E) {s : ℂ} :
-    mellin f s = 𝓕 (fun u : ℝ ↦
+variable [CompleteSpace E]
+
+/-- In logarithmic coordinates, each Mellin value is a Fourier transform. -/
+theorem HasMellin.eq_fourier {f : Ioi (0 : ℝ) → E} {s : ℂ} {v : E} (h : HasMellin f s v) :
+    v = 𝓕 (fun u : ℝ ↦
       rexp (-s.re * u) • f ⟨rexp (-u), mem_Ioi.mpr (Real.exp_pos _)⟩)
       (s.im / (2 * π)) := by
   let f' : ℝ → E := Function.extend Subtype.val f 0
@@ -63,9 +65,10 @@ theorem mellin_eq_fourier (f : Ioi (0 : ℝ) → E) {s : ℂ} :
     Subtype.val_injective.extend_apply f _ x
   have hrestrict : (fun x : Ioi (0 : ℝ) ↦ f' x.val) = f := funext hf'
   calc
-    mellin f s
+    v
       = ∫ (u : ℝ), Complex.exp (-s * u) • f ⟨rexp (-u), mem_Ioi.mpr (Real.exp_pos _)⟩ := by
-      rw [← hrestrict, mellin_eq_integral f' s]
+      rw [← hrestrict] at h ⊢
+      rw [← ((hasMellin_iff_integrableOn (F := f')).mp h).2]
       conv_lhs => rw [← rexp_neg_image_aux]
       rw [integral_image_eq_integral_abs_deriv_smul MeasurableSet.univ rexp_neg_deriv_aux
         rexp_neg_injOn_aux]
@@ -86,7 +89,8 @@ theorem mellin_eq_fourier (f : Ioi (0 : ℝ) → E) {s : ℂ} :
     _ = _ := by
       simp [fourier_eq', mul_comm]
 
-theorem mellinInv_eq_fourierInv (σ : ℝ) (f : ℂ → E) (x : Ioi (0 : ℝ)) :
+theorem mellinInv_eq_fourierInv (σ : ℝ) (f : ℂ → E) (x : Ioi (0 : ℝ))
+    (h : VerticalIntegrable f σ) :
     mellinInv σ f x =
     (x.val : ℂ) ^ (-σ : ℂ) •
       𝓕⁻ (fun (y : ℝ) ↦ f (σ + 2 * π * y * I)) (-Real.log x.val) := calc
@@ -94,7 +98,8 @@ theorem mellinInv_eq_fourierInv (σ : ℝ) (f : ℂ → E) (x : Ioi (0 : ℝ)) :
     = (x.val : ℂ) ^ (-σ : ℂ) •
       (∫ (y : ℝ), Complex.exp (2 * π * (y * (-Real.log x.val)) * I) •
         f (σ + 2 * π * y * I)) := by
-    rw [mellinInv, one_div₀, ← abs_of_pos (show 0 < (2 * π)⁻¹ by positivity)]
+    rw [mellinInv_eq_integral σ f x (h.mellinInvExists x), one_div₀,
+      ← abs_of_pos (show 0 < (2 * π)⁻¹ by positivity)]
     have hx0 : (x.val : ℂ) ≠ 0 := ofReal_ne_zero.mpr x.property.ne'
     simp_rw [neg_add, cpow_add _ _ hx0, mul_smul, integral_smul]
     rw [smul_comm, ← Measure.integral_comp_mul_left _ (2 * π)
@@ -106,13 +111,13 @@ theorem mellinInv_eq_fourierInv (σ : ℝ) (f : ℂ → E) (x : Ioi (0 : ℝ)) :
   _ = _ := by
     simp [fourierInv_eq', mul_comm (Real.log _)]
 
-variable [CompleteSpace E]
-
-/-- Mellin inversion recovers `f x` at each point of continuity on its positive source domain. -/
-theorem mellinInv_mellin_eq (σ : ℝ) (f : Ioi (0 : ℝ) → E) {x : Ioi (0 : ℝ)}
-    (hf : MellinConvergent f σ)
-    (hFf : VerticalIntegrable (mellin f) σ) (hfx : ContinuousAt f x) :
-    mellinInv σ (mellin f) x = f x := by
+/-- Mellin inversion recovers `f x` at a point of continuity. Only the values of the
+transform on the specified vertical line are required. -/
+theorem mellinInv_mellin_eq (σ : ℝ) (f : Ioi (0 : ℝ) → E) {x : Ioi (0 : ℝ)} {F : ℂ → E}
+    (hM : ∀ y : ℝ, HasMellin f (σ + y * I) (F (σ + y * I)))
+    (hF : VerticalIntegrable F σ) (hfx : ContinuousAt f x) :
+    mellinInv σ F x = f x := by
+  have hf : MellinConvergent f σ := by simpa using (hM 0).mellinConvergent
   let g := fun (u : ℝ) => rexp (-σ * u) • f (expPositive (-u))
   replace hf : Integrable g := by
     let f' : ℝ → E := Function.extend Subtype.val f 0
@@ -127,25 +132,21 @@ theorem mellinInv_mellin_eq (σ : ℝ) (f : Ioi (0 : ℝ) → E) {x : Ioi (0 : �
     change Integrable (fun t : ℝ ↦ cexp (-↑σ * ↑t) • f' (expPositive (-t)).val) at hf
     simp_rw [hf'] at hf
     norm_cast at hf
-  replace hFf : Integrable (𝓕 g) := by
+  have hFourier : (fun y : ℝ ↦ F (σ + 2 * π * y * I)) = 𝓕 g := by
+    funext y
+    simpa [g, expPositive, mul_div_cancel_left₀] using (hM (2 * π * y)).eq_fourier
+  have hFf : Integrable (𝓕 g) := by
+    rw [← hFourier]
     have h2π : 2 * π ≠ 0 := by simp
-    have : Integrable (𝓕 (fun u ↦ rexp (-(σ * u)) • f (expPositive (-u)))) := by
-      simpa [Complex.VerticalIntegrable, mellin_eq_fourier, expPositive, mul_div_cancel_right₀]
-        using hFf.comp_mul_right' h2π
-    simp_rw [neg_mul_eq_neg_mul] at this
-    exact this
+    simpa [Function.comp_def, mul_comm _ (2 * π)] using hF.comp_mul_right' h2π
   replace hfx : ContinuousAt g (-Real.log x.val) := by
     have hx : expPositive (- -Real.log x.val) = x :=
       Subtype.ext (by simp [expPositive, Real.exp_log x.property])
     refine ContinuousAt.fun_smul (by fun_prop) (ContinuousAt.comp (hx.symm ▸ hfx) ?_)
     exact continuous_expPositive.continuousAt.comp continuous_neg.continuousAt
   calc
-    mellinInv σ (mellin f) x
-      = mellinInv σ (fun s ↦ 𝓕 g (s.im / (2 * π))) x := by
-      simp [g, expPositive, mellinInv, mellin_eq_fourier]
-    _ = (x.val : ℂ) ^ (-σ : ℂ) • g (-Real.log x.val) := by
-      rw [mellinInv_eq_fourierInv, ← hf.fourierInv_fourier_eq hFf hfx]
-      simp [mul_div_cancel_left₀]
+    mellinInv σ F x = (x.val : ℂ) ^ (-σ : ℂ) • g (-Real.log x.val) := by
+      rw [mellinInv_eq_fourierInv σ F x hF, hFourier, hf.fourierInv_fourier_eq hFf hfx]
     _ = (x.val : ℂ) ^ (-σ : ℂ) • rexp (σ * Real.log x.val) • f x := by
       have hx : expPositive (Real.log x.val) = x :=
         Subtype.ext (Real.exp_log x.property)

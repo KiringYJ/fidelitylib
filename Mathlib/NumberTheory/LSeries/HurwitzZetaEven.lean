@@ -714,16 +714,12 @@ lemma hasSum_int_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
       linear_combination 2 * h)⟩
   have hM := (P.hasMellin (s := u) (by
     change (1 / 2 : ℝ) < (s / 2).re
-    rwa [div_ofNat_re, div_lt_div_iff_of_pos_right two_pos])).mellin_eq
-  have hEq : completedCosZeta a s (hs := ⟨hs0, Or.inl hs1⟩) =
-      mellin (fun t : Ioi (0 : ℝ) ↦ (cosKernel a t t.2 - 1 : ℂ) / 2) (s / 2) := by
-    rw [mellin_div_const]
+    rwa [div_ofNat_re, div_lt_div_iff_of_pos_right two_pos]))
+  have hEq : HasMellin (fun t : Ioi (0 : ℝ) ↦ (cosKernel a t t.2 - 1 : ℂ) / 2) (s / 2)
+      (completedCosZeta a s (hs := ⟨hs0, Or.inl hs1⟩)) := by
     have he (t : Ioi (0 : ℝ)) : P.f t = (cosKernel a t t.2 : ℂ) :=
       hurwitzEvenFEPair_g_pos _ t
-    have hM' := congrArg (fun z : ℂ ↦ z / 2) hM.symm
-    simp only [he] at hM'
-    exact hM'
-  rw [hEq]
+    simpa only [he] using! hM.div_const 2 (ha := two_ne_zero.isUnit)
   have hseries : Summable (fun n : {n : ℤ // (n : ℝ) ≠ 0} ↦
       Checked.div ‖c n‖ (|(n : ℝ)| ^ s.re)
         (Real.rpow_ne_zero_of_pos (abs_pos.mpr n.2) s.re).isUnit) := by
@@ -737,8 +733,9 @@ lemma hasSum_int_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
       (by push_cast; ring : 2 * π * I * a * (n : ℤ) = ↑(2 * π * a * (n : ℤ)) * I),
       norm_exp_ofReal_mul_I]
     exact div_right_comm₀
-  have hbase := hasSum_mellin_pi_mul_sq (zero_lt_one.trans hs)
+  obtain ⟨v, hv, hbase⟩ := hasSum_mellin_pi_mul_sq (zero_lt_one.trans hs)
     (fun t ↦ hF t.val t.property) hseries
+  rw [hEq.unique hv]
   let e : {n : ℤ // n ≠ 0} ≃ {n : ℤ // (n : ℝ) ≠ 0} :=
     Equiv.subtypeEquivRight (fun n ↦ by simp only [Int.cast_ne_zero])
   apply (e.hasSum_iff.mpr hbase).congr_fun
@@ -787,18 +784,14 @@ lemma hasSum_int_completedHurwitzZetaEven (a : ℝ) {s : ℂ} (hs : 1 < re s) :
       linear_combination 2 * h)⟩
   have hM := (P.hasMellin (s := u) (by
     change (1 / 2 : ℝ) < (s / 2).re
-    rwa [div_ofNat_re, div_lt_div_iff_of_pos_right two_pos])).mellin_eq
-  have hEq : completedHurwitzZetaEven a s (hs := ⟨hs1, Or.inl hs0⟩) =
-      mellin (fun t : Ioi (0 : ℝ) ↦
-        ((evenKernel (a : UnitAddCircle) t t.2 : ℂ) -
-          (if (a : UnitAddCircle) = 0 then 1 else 0)) / 2) (s / 2) := by
-    rw [mellin_div_const]
+    rwa [div_ofNat_re, div_lt_div_iff_of_pos_right two_pos]))
+  have hEq : HasMellin (fun t : Ioi (0 : ℝ) ↦
+      ((evenKernel (a : UnitAddCircle) t t.2 : ℂ) -
+        (if (a : UnitAddCircle) = 0 then 1 else 0)) / 2) (s / 2)
+      (completedHurwitzZetaEven a s (hs := ⟨hs1, Or.inl hs0⟩)) := by
     have he (t : Ioi (0 : ℝ)) : P.f t = (evenKernel a t t.2 : ℂ) :=
       hurwitzEvenFEPair_f_pos _ t
-    have hM' := congrArg (fun z : ℂ ↦ z / 2) hM.symm
-    simp only [he] at hM'
-    exact hM'
-  rw [hEq]
+    simpa only [he] using! hM.div_const 2 (ha := two_ne_zero.isUnit)
   have hseries : Summable (fun n : {n : ℤ // (n : ℝ) + a ≠ 0} ↦
       Checked.div ‖(1 / 2 : ℂ)‖ (|(n : ℝ) + a| ^ s.re)
         (Real.rpow_ne_zero_of_pos (abs_pos.mpr n.2) s.re).isUnit) := by
@@ -807,9 +800,10 @@ lemma hasSum_int_completedHurwitzZetaEven (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     intro n
     simp only [norm_div, norm_one, Complex.norm_two]
     exact div_right_comm₀
-  have hbase := hasSum_mellin_pi_mul_sq (r := fun n : ℤ ↦ (n : ℝ) + a) (a := fun _ ↦ (1 / 2 : ℂ))
-    (zero_lt_one.trans hs) (fun t ↦ hF t.val t.property) hseries
-  simp only [apply_ite ofReal, ofReal_one, ofReal_zero] at hbase
+  obtain ⟨v, hv, hbase⟩ := hasSum_mellin_pi_mul_sq (r := fun n : ℤ ↦ (n : ℝ) + a)
+    (a := fun _ ↦ (1 / 2 : ℂ)) (zero_lt_one.trans hs) (fun t ↦ hF t.val t.property) hseries
+  simp only [apply_ite ofReal, ofReal_one, ofReal_zero] at hv
+  rw [hEq.unique hv]
   apply hbase.congr_fun
   intro n
   field_simp

@@ -15,7 +15,7 @@ private theorem hasMellin_interval (v : E) :
     HasMellin (fun t : Ioi (0 : ℝ) ↦ (Icc (1 : ℝ) 2).indicator (fun _ ↦ v) t.val) 1 v := by
   have h : HasMellin (fun t : Ioi (0 : ℝ) ↦
       (Icc (1 : ℝ) 2).indicator (fun _ ↦ (1 : ℂ)) t.val) 1 1 := by
-    rw [hasMellin_iff, mellin_eq_integral, mellinConvergent_iff_integrableOn]
+    rw [hasMellin_iff_integrableOn (F := (Icc (1 : ℝ) 2).indicator (fun _ ↦ (1 : ℂ)))]
     simp only [sub_self, Complex.cpow_zero, one_smul, IntegrableOn,
       integrable_indicator_iff measurableSet_Icc, integral_indicator measurableSet_Icc,
       Measure.restrict_restrict_of_subset
@@ -54,3 +54,46 @@ noncomputable example (P : WeakFEPair E) (s : ℂ) : E := P.Λ₀ s
 example (P : WeakFEPair E) (s : ℂ) (h : P.symm.HasMellinValue s) :
     P.Λ₀ (P.k - s) (P.symm_hasMellinValue h) = P.ε • P.symm.Λ₀ s :=
   P.functional_equation₀ s h
+
+example (v : E) :
+    mellin (fun t : Ioi (0 : ℝ) ↦ (Icc (1 : ℝ) 2).indicator (fun _ ↦ v) t.val) 1
+      (hasMellin_interval v).mellinExists = v :=
+  (hasMellin_interval v).mellin_eq
+
+example {f : Ioi (0 : ℝ) → ℂ} {s : ℂ} (h : MellinConvergent f s) :
+    HasMellin f s (mellin f s) :=
+  h.mellinExists.hasMellin
+
+/--
+error: the Mellin transform needs a target-valued integral at this exponent
+-/
+#guard_msgs (substring := true) in
+noncomputable example {f : Ioi (0 : ℝ) → E} {s : ℂ} (_ : MellinConvergent f s) : E :=
+  mellin f s
+
+/--
+error: the inverse Mellin transform needs a target-valued integral on this vertical line
+-/
+#guard_msgs (substring := true) in
+noncomputable example {F : ℂ → E} {σ : ℝ} (x : Ioi (0 : ℝ))
+    (_ : Complex.VerticalIntegrable F σ) : E := mellinInv σ F x
+
+noncomputable example {F : ℂ → ℂ} {σ : ℝ} (x : Ioi (0 : ℝ))
+    (h : Complex.VerticalIntegrable F σ) : ℂ :=
+  mellinInv σ F x
+
+example : ¬MellinExists (fun _ : Ioi (0 : ℝ) ↦ (1 : ℂ)) 1 := by
+  intro h
+  have hc := (mellinConvergent_iff_integrableOn (f := fun _ ↦ (1 : ℂ))).mp h.mellinConvergent
+  simp [integrableOn_const_iff] at hc
+
+example : ¬MellinInvExists 0 (fun _ ↦ (1 : ℂ)) ⟨1, mem_Ioi.mpr zero_lt_one⟩ := by
+  intro h
+  have hi : Integrable (fun _ : ℝ ↦ (1 : ℂ)) volume := by
+    simpa using h.choose_spec.integrable
+  let _ := (integrable_const_iff_isFiniteMeasure one_ne_zero).mp hi
+  exact measure_ne_top (volume : Measure ℝ) univ (by simp)
+
+example {F : ℂ → E} {σ : ℝ} {x : Ioi (0 : ℝ)} {v : E} (h : HasMellinInv σ F x v) :
+    mellinInv σ F x = v :=
+  h.mellinInv_eq

@@ -146,15 +146,14 @@ private lemma hasSum_Λ_of_qExpansion_isBigO {r : ℝ}
     (hpos : 0 < s.re) (hs : r + 1 < s.re)
     (hsΛ : (s ≠ 0 ∨ (weakFEPair hk f).f₀ = 0) ∧
       (s ≠ ((weakFEPair hk f).k : ℂ) ∨ (weakFEPair hk f).ε • (weakFEPair hk f).g₀ = 0))
-    (hΛ : Λ hk f ⟨s, hsΛ⟩ = mellin (fun t : Set.Ioi (0 : ℝ) ↦
-      (weakFEPair hk f).f t.val - (weakFEPair hk f).f₀) s)
+    (hΛ : HasMellin (fun t : Set.Ioi (0 : ℝ) ↦
+      (weakFEPair hk f).f t.val - (weakFEPair hk f).f₀) s (Λ hk f ⟨s, hsΛ⟩))
     (hcoeff : (fun n ↦ (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
       =O[atTop] fun n ↦ (n : ℝ) ^ r) :
     HasSum (fun n : ℕ+ ↦ Checked.div
       (π ^ (-s) * Gamma s * (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
       ((mellinFrequency Γ n : ℂ) ^ s) (mellinFrequency_cpow_isUnit Γ n s))
       (Λ hk f ⟨s, hsΛ⟩) := by
-  rw [hΛ]
   have hh := Γ.strictWidthInfty_pos
   have hΓ := Γ.strictWidthInfty_mem_strictPeriods
   let p := mellinFrequency Γ
@@ -217,7 +216,9 @@ private lemma hasSum_Λ_of_qExpansion_isBigO {r : ℝ}
     have hn (n : ℕ) : 0 < ((n + 1 : ℕ) : ℝ) := by positivity
     simp_rw [Real.rpow_sub (hn _), div_eq_mul_inv₀]
     exact hc.mul (isBigO_refl _ _)
-  exact e.hasSum_iff.mpr (hasSum_mellin_pi_mul₀ hp₀ hpos hseries hsummable)
+  obtain ⟨v, hv, h⟩ := hasSum_mellin_pi_mul₀ hp₀ hpos hseries hsummable
+  rw [hΛ.unique hv]
+  exact e.hasSum_iff.mpr h
 
 lemma hasSum_Λ (hs : k + 1 < s.re) :
     HasSum (fun n : ℕ+ ↦ Checked.div
@@ -227,7 +228,8 @@ lemma hasSum_Λ (hs : k + 1 < s.re) :
   refine hasSum_Λ_of_qExpansion_isBigO hk f (r := k)
     (by linarith [show (0 : ℝ) < k from mod_cast hk]) hs _ ?_ ?_
   · have hlarge : (weakFEPair hk f).k < s.re := by change (k : ℝ) < s.re; linarith
-    exact ((weakFEPair hk f).hasMellin hlarge).mellin_eq.symm
+    exact (weakFEPair hk f).hasMellin
+      (s := ⟨s, regular_of_weight_lt_re hk f (by linarith)⟩) hlarge
   · simpa only [Real.rpow_intCast (h := fun hkneg ↦ (not_lt_of_ge hk.le hkneg).elim)] using
       ModularFormClass.qExpansion_isBigO hk.le f
 
@@ -338,10 +340,10 @@ lemma regular (s : ℂ) : (s ≠ 0 ∨ (weakFEPair hk f).f₀ = 0) ∧
 lemma differentiable_Λ : Differentiable ℂ (fun s ↦ Λ hk f ⟨s, regular hk f s⟩) :=
   (isStrongFEPair hk f).differentiable_Λ
 
-lemma Λ_eq_mellin : (fun s ↦ Λ hk f ⟨s, regular hk f s⟩) =
-    mellin (fun t : Set.Ioi (0 : ℝ) ↦ f (ofComplex (I * (t : ℝ)))) := by
-  funext s
-  exact (isStrongFEPair hk f).Λ_eq ⟨s, regular hk f s⟩
+lemma hasMellin (s : ℂ) :
+    HasMellin (fun t : Set.Ioi (0 : ℝ) ↦ f (ofComplex (I * (t : ℝ)))) s
+      (Λ hk f ⟨s, regular hk f s⟩) :=
+  (isStrongFEPair hk f).hasMellin s
 
 lemma hasSum_Λ (hk : 0 < k) (hs : (k : ℝ) / 2 + 1 < s.re) :
     HasSum (fun n : ℕ+ ↦ Checked.div
@@ -351,7 +353,7 @@ lemma hasSum_Λ (hk : 0 < k) (hs : (k : ℝ) / 2 + 1 < s.re) :
   refine hasSum_Λ_of_qExpansion_isBigO hk f (r := (k : ℝ) / 2)
     (by linarith [show (0 : ℝ) < k from mod_cast hk]) hs _ ?_ ?_
   · simpa only [ModularForm.Λ, (isStrongFEPair hk f).hf₀, sub_zero] using
-      (isStrongFEPair hk f).Λ_eq ⟨s, regular hk f s⟩
+      (isStrongFEPair hk f).hasMellin s
   · exact CuspFormClass.qExpansion_isBigO f
 
 @[fun_prop]

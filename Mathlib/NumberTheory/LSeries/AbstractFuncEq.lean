@@ -205,42 +205,24 @@ lemma hf_zero' : (fun x : ℝ ↦ P.f x - P.f₀) =O[𝓝[>] 0] (· ^ (-P.k)) :=
     rw [norm_of_nonneg (rpow_pos_of_pos hx _).le, rpow_neg hx.le]
     exact (one_le_inv₀ (rpow_pos_of_pos hx _)).2 (rpow_le_one hx.le hx' P.hk.le)
 
-private theorem functional_equation_aux (s : ℂ) :
-    mellin (fun t : Ioi (0 : ℝ) ↦ (P.f t.val : UniformSpace.Completion E)) (P.k - s) =
-      P.ε • mellin (fun t : Ioi (0 : ℝ) ↦ (P.g t.val : UniformSpace.Completion E)) s := by
-  -- Substitute inversion on the actual positive integration domain.
-  have step1 := mellin_comp_inv
-    (fun t : Ioi (0 : ℝ) ↦ (P.g t.val : UniformSpace.Completion E)) (-s)
-  simp only [neg_neg] at step1
-  -- introduce a power of `t` to match the hypothesis `P.h_feq`
-  have step2 := mellin_cpow_smul
-    (fun t : Ioi (0 : ℝ) ↦
-      (P.g (Checked.inv t.val t.property.ne'.isUnit) : UniformSpace.Completion E))
-    (P.k - s) (-P.k)
-  rw [← sub_eq_add_neg, sub_right_comm, sub_self, zero_sub, step1] at step2
-  -- put in the constant `P.ε`
-  have step3 := mellin_const_smul (fun t : Ioi (0 : ℝ) ↦
-    (t.val : ℂ) ^ (-P.k : ℂ) •
-      (P.g (Checked.inv t.val t.property.ne'.isUnit) : UniformSpace.Completion E)) (P.k - s) P.ε
-  rw [step2] at step3
-  rw [← step3]
-  -- now the integrand matches `P.h_feq'` on `Ioi 0`, so we can apply `setIntegral_congr_fun`
-  apply integral_congr_ae
-  filter_upwards [] with t
+private theorem functional_equation_aux {s : ℂ} {v : E}
+    (h : HasMellin (fun t : Ioi (0 : ℝ) ↦ P.g t.val) s v) :
+    HasMellin (fun t : Ioi (0 : ℝ) ↦ P.f t.val) (P.k - s) (P.ε • v) := by
+  have h1 := HasMellin.comp_inv (s := -s) (f := fun t : Ioi (0 : ℝ) ↦ P.g t.val)
+    (v := v) (by rwa [neg_neg])
+  have h2 := (hasMellin_cpow_smul (s := (P.k : ℂ) - s) (a := -(P.k : ℂ))
+    (f := fun t : Ioi (0 : ℝ) ↦ P.g (Checked.inv t.val t.property.ne'.isUnit)) (v := v)).mpr
+    (by rw [← sub_eq_add_neg, sub_right_comm, sub_self, zero_sub]; exact h1)
+  refine (h2.const_smul P.ε).congr (.of_forall fun t ↦ ?_)
   have ht : 0 < t.val := t.property
-  simp_rw [← one_div₀, P.h_feq' t.val ht, UniformSpace.Completion.coe_smul, ← mul_smul]
-  -- some simple `cpow` arithmetic to finish
   have ht0 : (t.val : ℂ) ≠ 0 := ofReal_ne_zero.mpr ht.ne'
   have hpow : (t.val : ℂ) ^ (P.k : ℂ) ≠ 0 := cpow_ne_zero_iff.mpr (.inl ht0)
   have hε : IsUnit P.ε := P.hε.isUnit
   have hunit : IsUnit ((t.val : ℂ) ^ (P.k : ℂ)) := hpow.isUnit
-  rw [cpow_neg (t.val : ℂ) (P.k : ℂ) (hxy := hunit), ofReal_cpow (le_of_lt ht)]
-  match_scalars
-  symm
-  calc
-    _ = (t.val : ℂ) ^ ((P.k : ℂ) - s - 1) * (P.ε * P.ε⁻¹) *
-        (((t.val : ℂ) ^ (P.k : ℂ))⁻¹ * (t.val : ℂ) ^ (P.k : ℂ)) := by ac_rfl
-    _ = _ := by simp only [mul_inv_cancel₀, inv_mul_cancel₀, mul_one]
+  dsimp only
+  rw [← one_div₀, P.h_feq' t.val ht, ← mul_smul, ofReal_cpow ht.le,
+    cpow_neg _ _ (hxy := hunit), ← mul_smul, mul_mul_mul_comm, mul_inv_cancel₀,
+    inv_mul_cancel₀, one_mul, one_smul]
 
 end WeakFEPair
 
@@ -264,13 +246,15 @@ theorem mellinConvergent (s : ℂ) :
   let ⟨_, hu⟩ := exists_lt s.re
   mellinConvergent_of_isBigO_rpow P.hf_int (hP.hf_top _) ht (hP.hf_zero _) hu
 
-/-- The Mellin transform of `P.f` is globally convergent. Private since it is superseded by
-`IsStrongFEPair.differentiable_Λ` below. -/
-private theorem differentiable_mellin [CompleteSpace E] :
-    Differentiable ℂ (mellin (fun t : Ioi (0 : ℝ) ↦ P.f t.val)) := fun s ↦
+/-- A function representing the Mellin integral of this kernel at all exponents is entire
+in a complete target. -/
+private theorem differentiable_mellin [CompleteSpace E] {M : ℂ → E}
+    (hM : ∀ z, HasMellin (fun t : Ioi (0 : ℝ) ↦ P.f t.val) z (M z)) :
+    Differentiable ℂ M := fun s ↦
   let ⟨_, ht⟩ := exists_gt s.re
   let ⟨_, hu⟩ := exists_lt s.re
   mellin_differentiableAt_of_isBigO_rpow P.hf_int (hP.hf_top _) ht (hP.hf_zero _) hu
+    (.of_forall hM)
 
 end IsStrongFEPair
 
@@ -381,10 +365,10 @@ lemma f_modif_aux1 : EqOn (fun x ↦ P.f_modif x - P.f x + P.f₀)
 /-- The pointwise domain of the modified transform. The weighted kernel is always norm
 integrable. Its Bochner integral must also belong to the target at the requested exponent. -/
 def HasMellinValue (s : ℂ) : Prop :=
-  ∃ v, HasMellin (fun t : Ioi (0 : ℝ) ↦ P.f_modif t.val) s v
+  MellinExists (fun t : Ioi (0 : ℝ) ↦ P.f_modif t.val) s
 
 theorem hasMellinValue [CompleteSpace E] (s : ℂ) : P.HasMellinValue s :=
-  ⟨_, P.isStrongFEPair_toStrongFEPair.mellinConvergent s |>.hasMellin⟩
+  (P.isStrongFEPair_toStrongFEPair.mellinConvergent s).mellinExists
 
 /-- Use a pointwise witness if available, or the global convergence theorem in a complete
 target. -/
@@ -399,15 +383,15 @@ macro_rules
 /-- The Mellin transform of the modified kernel at an exponent where it takes values in `E`.
 For complete targets this gives an entire function. -/
 def Λ₀ (s : ℂ) (h : P.HasMellinValue s := by fe_pair_mellin_value) : E :=
-  h.choose
+  mellin (fun t : Ioi (0 : ℝ) ↦ P.f_modif t.val) s h
 
 theorem hasMellin_Λ₀ (s : ℂ) (h : P.HasMellinValue s := by fe_pair_mellin_value) :
     HasMellin (fun t : Ioi (0 : ℝ) ↦ P.f_modif t.val) s (P.Λ₀ s h) :=
-  h.choose_spec
+  MellinExists.hasMellin h
 
-theorem Λ₀_eq_mellin [CompleteSpace E] (s : ℂ) :
-    P.Λ₀ s = mellin (fun t : Ioi (0 : ℝ) ↦ P.f_modif t.val) s :=
-  (P.hasMellin_Λ₀ s).mellin_eq.symm
+theorem Λ₀_eq_mellin (s : ℂ) (h : P.HasMellinValue s := by fe_pair_mellin_value) :
+    P.Λ₀ s h = mellin (fun t : Ioi (0 : ℝ) ↦ P.f_modif t.val) s h :=
+  rfl
 
 open Classical in
 /-- At a regular exponent, the modified transform determines the continued value. A zero
@@ -547,8 +531,8 @@ lemma f_modif_aux2 {s : ℂ} (hs : P.k < s.re) :
 ## Main theorems on weak FE-pairs
 -/
 
-theorem differentiable_Λ₀ [CompleteSpace E] : Differentiable ℂ (fun s ↦ P.Λ₀ s) := by
-  simpa only [P.Λ₀_eq_mellin] using! P.isStrongFEPair_toStrongFEPair.differentiable_mellin
+theorem differentiable_Λ₀ [CompleteSpace E] : Differentiable ℂ (fun s ↦ P.Λ₀ s) :=
+  P.isStrongFEPair_toStrongFEPair.differentiable_mellin (fun s ↦ P.hasMellin_Λ₀ s)
 
 theorem differentiableAt_Λ [CompleteSpace E]
     (s : {s : ℂ // (s ≠ 0 ∨ P.f₀ = 0) ∧ (s ≠ P.k ∨ P.ε • P.g₀ = 0)}) :
@@ -614,16 +598,10 @@ theorem hasMellin {s : {s : ℂ // (s ≠ 0 ∨ P.f₀ = 0) ∧ (s ≠ P.k ∨ P
   refine ((P.hasMellin_Λ₀ s.val h).sub (P.f_modif_aux2 hs)).congr ?_
   exact .of_forall fun t ↦ by dsimp only; abel
 
-/-- Reflection transports existence of the modified Mellin integral. The identity is proved
-first in the completion, then the given value supplies a preimage of the reflected value. -/
+/-- Reflection transports the target-valued integral via inversion on the positive ray. -/
 theorem hasMellin_reflection (s : ℂ) (h : P.symm.HasMellinValue s) :
-    HasMellin (fun t : Ioi (0 : ℝ) ↦ P.f_modif t.val) (P.k - s) (P.ε • P.symm.Λ₀ s h) := by
-  have hf : MellinConvergent (fun t : Ioi (0 : ℝ) ↦ P.f_modif t.val) (P.k - s) :=
-    P.isStrongFEPair_toStrongFEPair.mellinConvergent _
-  have hg := P.symm.hasMellin_Λ₀ s h
-  apply hf.hasMellin_iff_completion.mpr
-  rw [UniformSpace.Completion.coe_smul, ← hg.mellinConvergent.hasMellin_iff_completion.mp hg]
-  exact P.toStrongFEPair.functional_equation_aux s
+    HasMellin (fun t : Ioi (0 : ℝ) ↦ P.f_modif t.val) (P.k - s) (P.ε • P.symm.Λ₀ s h) :=
+  P.toStrongFEPair.functional_equation_aux (P.symm.hasMellin_Λ₀ s h)
 
 theorem symm_hasMellinValue {s : ℂ} (h : P.symm.HasMellinValue s) :
     P.HasMellinValue (P.k - s) :=
@@ -792,29 +770,38 @@ theorem hasMellin (s : ℂ) (h : P.HasMellinValue s := by fe_pair_mellin_value) 
   simp only [Λ, hP.hf₀, hP.hg₀, smul_zero, dite_true, sub_zero, add_zero]
   exact (P.hasMellin_Λ₀ s h).congr hP.f_modif_ae_eq
 
-variable [CompleteSpace E]
+theorem hasMellin_Λ₀ (s : ℂ) (h : P.HasMellinValue s := by fe_pair_mellin_value) :
+    HasMellin (fun t : Ioi (0 : ℝ) ↦ P.f t.val) s (P.Λ₀ s h) :=
+  (P.hasMellin_Λ₀ s h).congr hP.f_modif_ae_eq
 
-/-- For a strong FE-pair in a complete target the continued function is its Mellin transform. -/
-lemma Λ_eq (s : {s : ℂ // (s ≠ 0 ∨ P.f₀ = 0) ∧ (s ≠ P.k ∨ P.ε • P.g₀ = 0)}) :
-    P.Λ s = mellin (fun t : Ioi (0 : ℝ) ↦ P.f t.val) s.val :=
-  (hP.hasMellin s.val).mellin_eq.symm
+/-- A strong FE-pair agrees with the Mellin transform wherever the value exists. -/
+lemma Λ_eq (s : {s : ℂ // (s ≠ 0 ∨ P.f₀ = 0) ∧ (s ≠ P.k ∨ P.ε • P.g₀ = 0)})
+    (h : P.HasMellinValue s.val := by fe_pair_mellin_value) :
+    P.Λ s h = mellin (fun t : Ioi (0 : ℝ) ↦ P.f t.val) s.val
+      (hP.hasMellin s.val h).mellinExists :=
+  (hP.hasMellin s.val h).mellin_eq.symm
 
-lemma Λ₀_eq (s : ℂ) : P.Λ₀ s = mellin (fun t : Ioi (0 : ℝ) ↦ P.f t.val) s :=
-  ((P.hasMellin_Λ₀ s).congr hP.f_modif_ae_eq).mellin_eq.symm
+lemma Λ₀_eq (s : ℂ) (h : P.HasMellinValue s := by fe_pair_mellin_value) :
+    P.Λ₀ s h = mellin (fun t : Ioi (0 : ℝ) ↦ P.f t.val) s (hP.hasMellin_Λ₀ s h).mellinExists :=
+  (hP.hasMellin_Λ₀ s h).mellin_eq.symm
 
-lemma symm_Λ₀_eq (s : ℂ) : P.symm.Λ₀ s = mellin (fun t : Ioi (0 : ℝ) ↦ P.g t.val) s :=
-  hP.symm.Λ₀_eq s
+lemma symm_Λ₀_eq (s : ℂ) (h : P.symm.HasMellinValue s := by fe_pair_mellin_value) :
+    P.symm.Λ₀ s h = mellin (fun t : Ioi (0 : ℝ) ↦ P.g t.val) s
+      (hP.symm.hasMellin_Λ₀ s h).mellinExists :=
+  hP.symm.Λ₀_eq s h
 
 lemma symm_Λ_eq
     (s : {s : ℂ // (s ≠ 0 ∨ P.symm.f₀ = 0) ∧
-      (s ≠ P.symm.k ∨ P.symm.ε • P.symm.g₀ = 0)}) :
-    P.symm.Λ s = mellin (fun t : Ioi (0 : ℝ) ↦ P.g t.val) s.val :=
-  hP.symm.Λ_eq s
+      (s ≠ P.symm.k ∨ P.symm.ε • P.symm.g₀ = 0)})
+    (h : P.symm.HasMellinValue s.val := by fe_pair_mellin_value) :
+    P.symm.Λ s h = mellin (fun t : Ioi (0 : ℝ) ↦ P.g t.val) s.val
+      (hP.symm.hasMellin s.val h).mellinExists :=
+  hP.symm.Λ_eq s h
 
-/-- If `P` is a strong FE pair, then `P.Λ` is entire. -/
-theorem differentiable_Λ :
+/-- A strong FE pair in a complete target has an entire transform. -/
+theorem differentiable_Λ [CompleteSpace E] :
     Differentiable ℂ (fun s : ℂ ↦
-      P.Λ ⟨s, Or.inr hP.hf₀, Or.inr (by rw [hP.hg₀, smul_zero])⟩) := by
-  simpa only [hP.Λ_eq] using hP.differentiable_mellin
+      P.Λ ⟨s, Or.inr hP.hf₀, Or.inr (by rw [hP.hg₀, smul_zero])⟩) :=
+  hP.differentiable_mellin (fun s ↦ hP.hasMellin s)
 
 end IsStrongFEPair

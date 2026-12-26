@@ -41,24 +41,30 @@ namespace Complex
 
 section GammaHasDeriv
 
-/-- Rewrite the Gamma integral as an example of a Mellin transform. -/
-theorem GammaIntegral_eq_mellin :
-    GammaIntegral = mellin (fun x : Ioi (0 : ℝ) ↦ ↑(Real.exp (-x.val))) := by
-  funext s
-  rw [mellin_eq_integral (fun x : ℝ ↦ (Real.exp (-x) : ℂ)) s]
-  simp only [GammaIntegral, smul_eq_mul, mul_comm]
+/-- On the convergent half-plane the Gamma integral is the Mellin transform of exponential
+decay. -/
+theorem hasMellin_exp_neg {s : ℂ} (hs : 0 < s.re) :
+    HasMellin (fun x : Ioi (0 : ℝ) ↦ ↑(Real.exp (-x.val))) s (GammaIntegral s) := by
+  rw [hasMellin_iff_integrableOn (F := fun x : ℝ ↦ (Real.exp (-x) : ℂ))]
+  constructor
+  · simpa only [smul_eq_mul, mul_comm] using GammaIntegral_convergent hs
+  · simp only [GammaIntegral, smul_eq_mul, mul_comm]
 
 /-- The derivative of the `Γ` integral, at any `s ∈ ℂ` with `0 < re s`, is given by the Mellin
 transform of `log t * exp (-t)`. -/
 theorem hasDerivAt_GammaIntegral {s : ℂ} (hs : 0 < s.re) :
     HasDerivAt GammaIntegral (∫ t : ℝ in Ioi 0, t ^ (s - 1) * (Real.log t * Real.exp (-t))) s := by
-  rw [GammaIntegral_eq_mellin]
-  suffices h : HasDerivAt (mellin (fun t : Ioi (0 : ℝ) ↦ ↑(Real.exp (-t.val))))
-      (mellin (fun t : Ioi (0 : ℝ) ↦ Real.log t.val • (↑(Real.exp (-t.val)) : ℂ)) s) s by
-    rw [mellin_eq_integral (fun t : ℝ ↦ Real.log t • (Real.exp (-t) : ℂ)) s] at h
-    simpa only [smul_eq_mul, real_smul, ofReal_mul] using h
-  apply (mellin_hasDerivAt_of_isBigO_rpow (E := ℂ) (a := s.re + 1) (b := 0)
-    (f := fun t : ℝ ↦ ↑(Real.exp (-t))) ?_ ?_ (lt_add_one _) ?_ hs).2
+  have hM : ∀ᶠ z in 𝓝 s,
+      HasMellin (fun t : Ioi (0 : ℝ) ↦ ↑(Real.exp (-t.val))) z (GammaIntegral z) :=
+    (continuous_re.continuousAt.eventually (lt_mem_nhds hs)).mono fun _ hz ↦ hasMellin_exp_neg hz
+  suffices h : ∃ v, HasMellin (fun t : Ioi (0 : ℝ) ↦
+      Real.log t.val • (↑(Real.exp (-t.val)) : ℂ)) s v ∧ HasDerivAt GammaIntegral v s by
+    obtain ⟨v, hv, hd⟩ := h
+    rw [← ((hasMellin_iff_integrableOn (F := fun t : ℝ ↦
+      Real.log t • (↑(Real.exp (-t)) : ℂ))).mp hv).2] at hd
+    simpa only [smul_eq_mul, real_smul, ofReal_mul] using hd
+  refine mellin_hasDerivAt_of_isBigO_rpow (E := ℂ) (a := s.re + 1) (b := 0)
+    (f := fun t : ℝ ↦ ↑(Real.exp (-t))) ?_ ?_ (lt_add_one _) ?_ hs hM
   · refine (Continuous.continuousOn ?_).locallyIntegrableOn measurableSet_Ioi
     exact continuous_ofReal.comp (Real.continuous_exp.comp continuous_neg)
   · rw [← isBigO_norm_left]

@@ -423,19 +423,33 @@ lemma differentiable_completedSinZeta (a : UnitAddCircle) :
   ((hurwitzOddFEPair a).symm.differentiable_Λ₀.comp
     ((differentiable_id.add_const 1).div_const 2)).div_const 2
 
+private lemma hasMellin_oddKernel (a : UnitAddCircle) (s : ℂ) :
+    HasMellin (fun t : Ioi (0 : ℝ) ↦ (oddKernel a t t.2 : ℂ) / 2) ((s + 1) / 2)
+      (completedHurwitzZetaOdd a s) := by
+  simpa only [hurwitzOddFEPair_f_pos] using!
+    ((isStrong_hurwitzOddFEPair a).hasMellin_Λ₀ ((s + 1) / 2)).div_const 2
+      (ha := two_ne_zero.isUnit)
+
+private lemma hasMellin_sinKernel (a : UnitAddCircle) (s : ℂ) :
+    HasMellin (fun t : Ioi (0 : ℝ) ↦ (sinKernel a t t.2 : ℂ) / 2) ((s + 1) / 2)
+      (completedSinZeta a s) := by
+  simpa only [WeakFEPair.symm, hurwitzOddFEPair_g_pos] using!
+    ((isStrong_hurwitzOddFEPair a).symm.hasMellin_Λ₀ ((s + 1) / 2)).div_const 2
+      (ha := two_ne_zero.isUnit)
+
 /-!
 ## Parity and functional equations
 -/
 
 lemma completedHurwitzZetaOdd_neg (a : UnitAddCircle) (s : ℂ) :
     completedHurwitzZetaOdd (-a) s = -completedHurwitzZetaOdd a s := by
-  simp only [completedHurwitzZetaOdd, (isStrong_hurwitzOddFEPair _).Λ₀_eq, hurwitzOddFEPair_f_pos]
-  simp [mellin, fun t : Ioi (0 : ℝ) ↦ oddKernel_neg a t t.2, integral_neg, neg_div₀]
+  refine (hasMellin_oddKernel (-a) s).unique ((hasMellin_oddKernel a s).neg.congr ?_)
+  exact .of_forall fun t ↦ by simp only [oddKernel_neg a t t.2, ofReal_neg, neg_div₀]
 
 lemma completedSinZeta_neg (a : UnitAddCircle) (s : ℂ) :
     completedSinZeta (-a) s = -completedSinZeta a s := by
-  simp only [completedSinZeta, (isStrong_hurwitzOddFEPair _).symm_Λ₀_eq, hurwitzOddFEPair_g_pos]
-  simp [mellin, fun t : Ioi (0 : ℝ) ↦ sinKernel_neg a t t.2, integral_neg, neg_div₀]
+  refine (hasMellin_sinKernel (-a) s).unique ((hasMellin_sinKernel a s).neg.congr ?_)
+  exact .of_forall fun t ↦ by simp only [sinKernel_neg a t t.2, ofReal_neg, neg_div₀]
 
 /-- Functional equation for the odd Hurwitz zeta function. -/
 theorem completedHurwitzZetaOdd_one_sub (a : UnitAddCircle) (s : ℂ) :
@@ -485,11 +499,9 @@ lemma hasSum_int_completedSinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     change 1 / |(n : ℝ) + 0| ^ s.re / 2 = ‖c n‖ / |(n : ℝ)| ^ s.re
     simp only [add_zero, hc]
     exact div_right_comm₀
-  have hbase := hasSum_mellin_pi_mul_sq' (zero_lt_one.trans hs)
+  obtain ⟨v, hv, hbase⟩ := hasSum_mellin_pi_mul_sq' (zero_lt_one.trans hs)
     (fun t ↦ by simpa only [ofReal_intCast] using hF t.val t.property) hseries
-  rw [mellin_div_const] at hbase
-  rw [completedSinZeta, (isStrong_hurwitzOddFEPair _).symm_Λ₀_eq]
-  simp only [hurwitzOddFEPair_g_pos]
+  rw [(hasMellin_sinKernel a s).unique hv]
   let e : {n : ℤ // n ≠ 0} ≃ {n : ℤ // (n : ℝ) ≠ 0} :=
     Equiv.subtypeEquivRight (fun n ↦ by simp only [Int.cast_ne_zero])
   apply (e.hasSum_iff.mpr hbase).congr_fun
@@ -534,11 +546,9 @@ lemma hasSum_int_completedHurwitzZetaOdd (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     intro n
     simp only [r, c, norm_div, norm_one, Complex.norm_two]
     exact div_right_comm₀
-  have hbase := hasSum_mellin_pi_mul_sq' (zero_lt_one.trans hs)
+  obtain ⟨v, hv, hbase⟩ := hasSum_mellin_pi_mul_sq' (zero_lt_one.trans hs)
     (fun t ↦ hF t.val t.property) hseries
-  rw [mellin_div_const] at hbase
-  rw [completedHurwitzZetaOdd, (isStrong_hurwitzOddFEPair _).Λ₀_eq]
-  simp only [hurwitzOddFEPair_f_pos]
+  rw [(hasMellin_oddKernel a s).unique hv]
   apply hbase.congr_fun
   intro n
   simp only [r, c]
