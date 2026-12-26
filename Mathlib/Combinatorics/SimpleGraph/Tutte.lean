@@ -218,23 +218,21 @@ private theorem tutte_exists_isPerfectMatching_of_near_matchings {x a b c : V}
         p.toSubgraph.Adj a c ∧ ¬p.toSubgraph.Adj x b := by
     obtain ⟨p, hp⟩ := hcycles.exists_cycle_toSubgraph_verts_eq_connectedComponentSupp hacc
       ⟨_, hcac⟩
-    obtain ⟨p', hp'⟩ := hp.1.exists_isCycle_snd_verts_eq (by
+    obtain ⟨p', hp', hsnd, hverts⟩ := hp.1.exists_isCycle_snd_verts_eq (by
       rwa [hp.1.adj_toSubgraph_iff_of_isCycles hcycles (hp.2 ▸ hacc)])
     obtain ⟨x', hx', hx'p, htw⟩ := Walk.exists_mem_support_forall_mem_support_imp_eq {x, b} <| by
       use x
       simp only [Finset.mem_filter, Finset.mem_insert, Finset.mem_singleton, true_or, true_and]
-      rwa [← @Walk.mem_verts_toSubgraph, hp'.2.2, hp.2]
-    refine ⟨x', hx', p'.takeUntil x' hx'p, hp'.1.isPath_takeUntil hx'p, ?_, fun h ↦ ?_⟩; swap
+      rwa [← @Walk.mem_verts_toSubgraph, hverts, hp.2]
+    refine ⟨x', hx', p'.takeUntil x' hx'p, hp'.isPath_takeUntil hx'p, ?_, fun h ↦ ?_⟩; swap
     · simp [htw _ (by simp) (Walk.mem_support_of_adj_toSubgraph h.symm),
         htw _ (by simp) (Walk.mem_support_of_adj_toSubgraph h)] at hnxb
-    have : (p'.takeUntil x' hx'p).toSubgraph.Adj a (p'.takeUntil x' hx'p).snd := by
-      apply Walk.toSubgraph_adj_snd
-      rw [Walk.nil_takeUntil]
-      grind
-    rwa [Walk.snd_takeUntil, hp'.2.1] at this
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hx'
-    obtain rfl | rfl := hx'
-    exacts [hxa.ne, hab.ne.symm]
+    have hne : x' ≠ a := by
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hx'
+      obtain rfl | rfl := hx'
+      exacts [hxa.ne, hab.ne.symm]
+    have := (p'.takeUntil x' hx'p).toSubgraph_adj_snd (Walk.not_nil_of_ne hne.symm)
+    rwa [Walk.snd_takeUntil hne, hsnd] at this
   -- We show this path satisfies all requirements
   have hle : p.toSubgraph.spanningCoe ≤ G ⊔ edge a c := by
     rw [← sdiff_edge _ (by simpa : ¬p.toSubgraph.spanningCoe.Adj x b), sdiff_le_iff']

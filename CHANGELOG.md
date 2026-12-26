@@ -16,6 +16,9 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Walk positions.** `p.getVert` takes a position in `Fin (p.length + 1)`. Use `Fin.last _`
+  for the endpoint. The second and penultimate vertices require a nonempty walk. Prefix and
+  suffix lengths still accept arbitrary counts and stop at the end of the walk.
 - **Real Lᵖ values.** `lpNorm f p μ hp hf` requires a positive exponent and
   `hf : MemLp f p μ`. The extended magnitude and membership predicate now require an
   explicit measure. See [#56](https://github.com/KiringYJ/fidelitylib/issues/56).

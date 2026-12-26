@@ -264,35 +264,26 @@ lemma toSubgraph_le_induce_support (p : G.Walk u v) :
   convert! Subgraph.le_induce_top_verts
   exact p.verts_toSubgraph.symm
 
-theorem toSubgraph_adj_getVert {u v} (w : G.Walk u v) {i : ℕ} (hi : i < w.length) :
-    w.toSubgraph.Adj (w.getVert i) (w.getVert (i + 1)) := by
-  induction w generalizing i with
-  | nil => cases hi
-  | cons hxy i' ih =>
-    cases i
-    · simp
-    · simp only [Walk.toSubgraph, getVert_cons_succ, Subgraph.sup_adj, subgraphOfAdj_adj, Sym2.eq,
-        Sym2.rel_iff', Prod.mk.injEq, Prod.swap_prod_mk]
-      right
-      exact ih (Nat.succ_lt_succ_iff.mp hi)
-
-theorem toSubgraph_adj_snd {u v} (w : G.Walk u v) (h : ¬ w.Nil) : w.toSubgraph.Adj u w.snd := by
-  simpa using w.toSubgraph_adj_getVert (not_nil_iff_lt_length.mp h)
-
-theorem toSubgraph_adj_penultimate {u v} (w : G.Walk u v) (h : ¬ w.Nil) :
-    w.toSubgraph.Adj w.penultimate v := by
-  rw [not_nil_iff_lt_length] at h
-  simpa [Nat.monus_add_cancel_of_le h] using
-    w.toSubgraph_adj_getVert (Nat.monus_lt h Nat.zero_lt_one)
-
 lemma adj_toSubgraph_iff_mem_edges {u v u' v' : V} {p : G.Walk u v} :
     p.toSubgraph.Adj u' v' ↔ s(u', v') ∈ p.edges := by
   rw [← mem_edges_toSubgraph, Subgraph.mem_edgeSet]
 
 theorem toSubgraph_adj_iff {u v u' v'} (w : G.Walk u v) :
-    w.toSubgraph.Adj u' v' ↔ ∃ i, s(w.getVert i, w.getVert (i + 1)) =
-      s(u', v') ∧ i < w.length := by
-  grind [adj_toSubgraph_iff_mem_edges, mk_mem_edges_iff_exists]
+    w.toSubgraph.Adj u' v' ↔
+      ∃ i : Fin w.length, s(w.getVert i.castSucc, w.getVert i.succ) = s(u', v') :=
+  adj_toSubgraph_iff_mem_edges.trans w.mk_mem_edges_iff_exists
+
+theorem toSubgraph_adj_getVert {u v} (w : G.Walk u v) (i : Fin w.length) :
+    w.toSubgraph.Adj (w.getVert i.castSucc) (w.getVert i.succ) :=
+  w.toSubgraph_adj_iff.mpr ⟨i, rfl⟩
+
+theorem toSubgraph_adj_snd {u v} (w : G.Walk u v) (h : ¬ w.Nil) :
+    w.toSubgraph.Adj u (w.snd h) :=
+  adj_toSubgraph_iff_mem_edges.mpr (w.mk_start_snd_mem_edges h)
+
+theorem toSubgraph_adj_penultimate {u v} (w : G.Walk u v) (h : ¬ w.Nil) :
+    w.toSubgraph.Adj (w.penultimate h) v :=
+  adj_toSubgraph_iff_mem_edges.mpr (w.mk_penultimate_end_mem_edges h)
 
 lemma mem_support_of_adj_toSubgraph {u v u' v' : V} {p : G.Walk u v} (hp : p.toSubgraph.Adj u' v') :
     u' ∈ p.support := p.mem_verts_toSubgraph.mp (p.toSubgraph.edge_vert hp)
@@ -352,113 +343,127 @@ theorem isInduced_toSubgraph {w : G.Walk u v} : w.toSubgraph.IsInduced ↔ w.IsC
     mem_verts_toSubgraph, adj_toSubgraph_iff_mem_edges]
   grind only
 
+private lemma neighborSet_toSubgraph_of_unique {u v} (p : G.Walk u v) {i : Fin (p.length + 1)}
+    (h : i ≠ 0) (h' : i.val < p.length)
+    (unique : ∀ j, p.getVert j = p.getVert i → j = i) :
+    p.toSubgraph.neighborSet (p.getVert i) =
+      {p.getVert (i.pred h).castSucc, p.getVert (i.castLT h').succ} := by
+  ext x
+  rw [Subgraph.mem_neighborSet, Set.mem_insert_iff, Set.mem_singleton_iff]
+  constructor
+  · intro hadj
+    obtain ⟨j, hj⟩ := p.toSubgraph_adj_iff.mp hadj
+    simp only [Sym2.eq, Sym2.rel_iff', Prod.mk.injEq, Prod.swap_prod_mk] at hj
+    rcases hj with ⟨hl, rfl⟩ | ⟨rfl, hr⟩
+    · right
+      have he := congrArg Fin.val (unique _ hl)
+      exact congrArg p.getVert (Fin.ext (congrArg Nat.succ he))
+    · left
+      rw [(Fin.pred_eq_iff_eq_succ h).mpr (unique _ hr).symm]
+  · rintro (rfl | rfl)
+    · have ha := p.toSubgraph_adj_getVert (i.pred h)
+      rw [Fin.succ_pred] at ha
+      exact ha.symm
+    · exact p.toSubgraph_adj_getVert (i.castLT h')
+
 namespace IsPath
 
 lemma neighborSet_toSubgraph_startpoint {u v} {p : G.Walk u v}
-    (hp : p.IsPath) (hnp : ¬ p.Nil) : p.toSubgraph.neighborSet u = {p.snd} := by
-  have hadj1 := p.toSubgraph_adj_snd hnp
-  ext v
-  simp_all only [Subgraph.mem_neighborSet, Set.mem_singleton_iff,
-    SimpleGraph.Walk.toSubgraph_adj_iff, Sym2.eq, Sym2.rel_iff', Prod.mk.injEq, Prod.swap_prod_mk]
-  grind [getVert_eq_start_iff]
+    (hp : p.IsPath) (hnp : ¬ p.Nil) : p.toSubgraph.neighborSet u = {p.snd hnp} := by
+  ext x
+  rw [Subgraph.mem_neighborSet, Set.mem_singleton_iff]
+  exact ⟨fun ha ↦ hp.eq_snd_of_mem_edges (adj_toSubgraph_iff_mem_edges.mp ha),
+    by rintro rfl; exact p.toSubgraph_adj_snd hnp⟩
 
 lemma neighborSet_toSubgraph_endpoint {u v} {p : G.Walk u v}
-    (hp : p.IsPath) (hnp : ¬ p.Nil) : p.toSubgraph.neighborSet v = {p.penultimate} := by
-  simpa using IsPath.neighborSet_toSubgraph_startpoint hp.reverse
-      (by rw [Walk.not_nil_iff_lt_length, Walk.length_reverse]; exact
-        Walk.not_nil_iff_lt_length.mp hnp)
+    (hp : p.IsPath) (hnp : ¬ p.Nil) : p.toSubgraph.neighborSet v = {p.penultimate hnp} := by
+  ext x
+  rw [Subgraph.mem_neighborSet, Set.mem_singleton_iff]
+  exact ⟨fun ha ↦ hp.eq_penultimate_of_mem_edges (adj_toSubgraph_iff_mem_edges.mp ha),
+    by rintro rfl; exact (p.toSubgraph_adj_penultimate hnp).symm⟩
 
-lemma neighborSet_toSubgraph_internal {u} {i : ℕ} {p : G.Walk u v} (hp : p.IsPath)
-    (h : i ≠ 0) (h' : i < p.length) :
-    p.toSubgraph.neighborSet (p.getVert i) = {p.getVert (i ∸ 1), p.getVert (i + 1)} := by
-  have hi : i ∸ 1 < p.length := (Nat.monus_lt (Nat.pos_of_ne_zero h) Nat.zero_lt_one).trans h'
-  have hadj1 := (Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero h) ▸
-    p.toSubgraph_adj_getVert hi).symm
-  ext v
-  simp_all only [ne_eq, Subgraph.mem_neighborSet, Set.mem_insert_iff, Set.mem_singleton_iff,
-    SimpleGraph.Walk.toSubgraph_adj_iff, Sym2.eq, Sym2.rel_iff', Prod.mk.injEq,
-    Prod.swap_prod_mk]
-  refine ⟨?_, by aesop⟩
-  rintro ⟨i', ⟨hl, _⟩ | ⟨_, hl⟩⟩ <;>
-    apply hp.getVert_injOn (by rw [Set.mem_ofPred_eq]; lia)
-      (by rw [Set.mem_ofPred_eq]; lia) at hl <;> aesop
+lemma neighborSet_toSubgraph_internal {u} {p : G.Walk u v} (hp : p.IsPath)
+    {i : Fin (p.length + 1)} (h : i ≠ 0) (h' : i.val < p.length) :
+    p.toSubgraph.neighborSet (p.getVert i) =
+      {p.getVert (i.pred h).castSucc, p.getVert (i.castLT h').succ} :=
+  p.neighborSet_toSubgraph_of_unique h h' fun _ he ↦ hp.getVert_injective he
 
-lemma ncard_neighborSet_toSubgraph_internal_eq_two {u} {i : ℕ} {p : G.Walk u v} (hp : p.IsPath)
-    (h : i ≠ 0) (h' : i < p.length) :
+lemma ncard_neighborSet_toSubgraph_internal_eq_two {u} {p : G.Walk u v} (hp : p.IsPath)
+    {i : Fin (p.length + 1)} (h : i ≠ 0) (h' : i.val < p.length) :
     (p.toSubgraph.neighborSet (p.getVert i)).ncard = 2 := by
   rw [hp.neighborSet_toSubgraph_internal h h']
-  have : p.getVert (i ∸ 1) ≠ p.getVert (i + 1) := by
-    intro h
-    have := hp.getVert_injOn (by rw [Set.mem_ofPred_eq]; lia) (by rw [Set.mem_ofPred_eq]; lia) h
-    lia
-  simp_all
+  apply Set.ncard_pair
+  intro he
+  have hi := congrArg Fin.val (Fin.succ_pred i h)
+  have he' := congrArg Fin.val (hp.getVert_injective he)
+  simp only [Fin.val_castSucc, Fin.val_succ, Fin.val_castLT] at hi he'
+  omega
 
 lemma snd_of_toSubgraph_adj {u v v'} {p : G.Walk u v} (hp : p.IsPath)
-    (hadj : p.toSubgraph.Adj u v') : p.snd = v' := by
-  have ⟨i, hi⟩ := p.toSubgraph_adj_iff.mp hadj
-  simp only [Sym2.eq, Sym2.rel_iff', Prod.mk.injEq, Prod.swap_prod_mk] at hi
-  rcases hi.1 with ⟨hl1, rfl⟩ | ⟨hr1, hr2⟩
-  · have : i = 0 := by
-      apply hp.getVert_injOn (by rw [Set.mem_ofPred]; lia) (by rw [Set.mem_ofPred]; lia)
-      rw [p.getVert_zero, hl1]
-    simp [this]
-  · have : i + 1 = 0 := by
-      apply hp.getVert_injOn (by rw [Set.mem_ofPred]; lia) (by rw [Set.mem_ofPred]; lia)
-      rw [p.getVert_zero, hr2]
-    contradiction
+    (hadj : p.toSubgraph.Adj u v') : p.snd (not_nil_of_adj_toSubgraph hadj) = v' :=
+  (hp.eq_snd_of_mem_edges (adj_toSubgraph_iff_mem_edges.mp hadj)).symm
 
 end IsPath
 
 namespace IsCycle
 
 lemma neighborSet_toSubgraph_endpoint {u} {p : G.Walk u u} (hpc : p.IsCycle) :
-    p.toSubgraph.neighborSet u = {p.snd, p.penultimate} := by
-  have hadj1 := p.toSubgraph_adj_snd hpc.not_nil
-  ext v
-  simp_all only [Subgraph.mem_neighborSet, Set.mem_insert_iff, Set.mem_singleton_iff,
-    SimpleGraph.Walk.toSubgraph_adj_iff, Sym2.eq, Sym2.rel_iff', Prod.mk.injEq, Prod.swap_prod_mk]
-  grind [getVert_endpoint_iff, Nat.add_monus_cancel_right]
+    p.toSubgraph.neighborSet u = {p.snd hpc.not_nil, p.penultimate hpc.not_nil} := by
+  ext x
+  rw [Subgraph.mem_neighborSet, Set.mem_insert_iff, Set.mem_singleton_iff]
+  constructor
+  · intro hadj
+    obtain ⟨j, hj⟩ := p.toSubgraph_adj_iff.mp hadj
+    simp only [Sym2.eq, Sym2.rel_iff', Prod.mk.injEq, Prod.swap_prod_mk] at hj
+    rcases hj with ⟨hl, rfl⟩ | ⟨rfl, hr⟩
+    · left
+      apply congrArg p.getVert
+      apply Fin.ext
+      rcases hpc.getVert_endpoint_iff.mp hl with he | he
+      · exact congrArg Nat.succ (congrArg Fin.val he)
+      · exact (j.isLt.ne (congrArg Fin.val he)).elim
+    · right
+      apply congrArg p.getVert
+      apply Fin.ext
+      rcases hpc.getVert_endpoint_iff.mp hr with he | he
+      · exact (Nat.succ_ne_zero j.val (congrArg Fin.val he)).elim
+      · have he' := congrArg Fin.val he
+        simp only [Fin.val_succ, Fin.val_last] at he'
+        simp [← he']
+  · rintro (rfl | rfl)
+    · exact p.toSubgraph_adj_snd hpc.not_nil
+    · exact (p.toSubgraph_adj_penultimate hpc.not_nil).symm
 
-lemma neighborSet_toSubgraph_internal {u} {i : ℕ} {p : G.Walk u u} (hpc : p.IsCycle)
-    (h : i ≠ 0) (h' : i < p.length) :
-    p.toSubgraph.neighborSet (p.getVert i) = {p.getVert (i ∸ 1), p.getVert (i + 1)} := by
-  have hi : i ∸ 1 < p.length := (Nat.monus_lt (Nat.pos_of_ne_zero h) Nat.zero_lt_one).trans h'
-  have hadj1 := (Nat.monus_add_cancel_of_le (Nat.pos_of_ne_zero h) ▸
-    p.toSubgraph_adj_getVert hi).symm
-  ext v
-  simp_all only [ne_eq, Subgraph.mem_neighborSet, Set.mem_insert_iff, Set.mem_singleton_iff,
-    SimpleGraph.Walk.toSubgraph_adj_iff, Sym2.eq, Sym2.rel_iff', Prod.mk.injEq,
-    Prod.swap_prod_mk]
-  refine ⟨?_, by aesop⟩
-  rintro ⟨i', ⟨hl1, hl2⟩ | ⟨hr1, hr2⟩⟩
-  · apply hpc.getVert_injOn' (by rw [Set.mem_ofPred_eq]; lia)
-      (by rw [Set.mem_ofPred_eq]; lia) at hl1
-    simp_all
-  · apply hpc.getVert_injOn (by rw [Set.mem_ofPred_eq]; lia)
-      (by rw [Set.mem_ofPred_eq]; lia) at hr2
-    aesop
+lemma neighborSet_toSubgraph_internal {u} {p : G.Walk u u} (hpc : p.IsCycle)
+    {i : Fin (p.length + 1)} (h : i ≠ 0) (h' : i.val < p.length) :
+    p.toSubgraph.neighborSet (p.getVert i) =
+      {p.getVert (i.pred h).castSucc, p.getVert (i.castLT h').succ} := by
+  refine p.neighborSet_toSubgraph_of_unique h h' fun j he ↦ ?_
+  by_cases hj : j.val < p.length
+  · exact hpc.getVert_injOn' hj h' he
+  · exact hpc.getVert_injOn (show 0 < j.val by omega)
+      (Nat.pos_of_ne_zero (fun he ↦ h (Fin.ext he))) he
 
 lemma ncard_neighborSet_toSubgraph_eq_two {u v} {p : G.Walk u u} (hpc : p.IsCycle)
     (h : v ∈ p.support) : (p.toSubgraph.neighborSet v).ncard = 2 := by
-  simp only [SimpleGraph.Walk.mem_support_iff_exists_getVert] at h ⊢
-  obtain ⟨i, hi⟩ := h
-  by_cases! he : i = 0 ∨ i = p.length
-  · have huv : u = v := by aesop
-    rw [← huv, hpc.neighborSet_toSubgraph_endpoint]
+  obtain ⟨i, rfl⟩ := mem_support_iff_exists_getVert.mp h
+  by_cases he : p.getVert i = u
+  · rw [he, hpc.neighborSet_toSubgraph_endpoint]
     exact Set.ncard_pair hpc.snd_ne_penultimate
-  rw [← hi.1, hpc.neighborSet_toSubgraph_internal he.1 (by lia)]
-  exact Set.ncard_pair (hpc.getVert_sub_one_ne_getVert_add_one (by lia))
+  rw [hpc.getVert_endpoint_iff, not_or] at he
+  have hi : i.val < p.length := (Nat.le_of_lt_succ i.isLt).lt_of_ne (fun e ↦ he.2 (Fin.ext e))
+  rw [hpc.neighborSet_toSubgraph_internal he.1 hi]
+  exact Set.ncard_pair (hpc.getVert_pred_ne_getVert_succ he.1 hi)
 
 lemma exists_isCycle_snd_verts_eq {p : G.Walk v v} (h : p.IsCycle) (hadj : p.toSubgraph.Adj v w) :
-    ∃ (p' : G.Walk v v), p'.IsCycle ∧ p'.snd = w ∧ p'.toSubgraph.verts = p.toSubgraph.verts := by
+    ∃ (p' : G.Walk v v) (h' : p'.IsCycle), p'.snd h'.not_nil = w ∧
+      p'.toSubgraph.verts = p.toSubgraph.verts := by
   have : w ∈ p.toSubgraph.neighborSet v := hadj
   rw [h.neighborSet_toSubgraph_endpoint] at this
   push _ ∈ _ at this
   obtain hl | hr := this
-  · exact ⟨p, ⟨h, hl.symm, rfl⟩⟩
-  · use p.reverse
-    rw [penultimate, ← getVert_reverse] at hr
-    exact ⟨h.reverse, hr.symm, by rw [toSubgraph_reverse _]⟩
+  · exact ⟨p, h, hl.symm, rfl⟩
+  · exact ⟨p.reverse, h.reverse, (p.snd_reverse _).trans hr.symm, by rw [toSubgraph_reverse]⟩
 
 end IsCycle
 

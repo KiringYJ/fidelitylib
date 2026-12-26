@@ -100,7 +100,7 @@ lemma egirth_le_two_mul_ediam_add_one (h : ¬ G.IsAcyclic) : G.egirth ≤ 2 * G.
   have hr := (w.take q).reachable
   obtain ⟨p, hp, hplen⟩ := hr.exists_path_of_dist
   have htake : (w.take q).length = q := by rw [take_length, inf_eq_left.mpr hq.le]
-  have hdist : q ≤ G.dist u (w.getVert q) hr := by
+  have hdist : q ≤ G.dist u _ hr := by
     by_contra! hlt
     have hne : p ≠ w.take q := by
       intro he
@@ -116,9 +116,8 @@ lemma egirth_le_two_mul_ediam_add_one (h : ¬ G.IsAcyclic) : G.egirth ≤ 2 * G.
     have : w.length ≤ 2 * q + 1 := by omega
     exact_mod_cast this
   have hdiam : (q : ℕ∞) ≤ G.ediam := calc
-    (q : ℕ∞) ≤ (G.dist u (w.getVert q) hr : ℕ∞) := ENat.natCast_le_natCast.mpr hdist
-    _ = G.edist u (w.getVert q) := hr.coe_dist_eq_edist
-    _ ≤ G.ediam := edist_le_ediam
+    (q : ℕ∞) ≤ (G.dist u _ hr : ℕ∞) := ENat.natCast_le_natCast.mpr hdist
+    _ ≤ G.ediam := hr.coe_dist_eq_edist.trans_le edist_le_ediam
   grw [hwl, hbound, hdiam]
 
 @[gcongr only]

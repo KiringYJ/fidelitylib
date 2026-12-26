@@ -138,29 +138,44 @@ theorem cycleGraph.length_cycle : (cycleGraph.cycle n).length = n + 3 := by
   unfold cycleGraph.cycle
   simp [cycleGraph.length_cycle_cons]
 
-private theorem cycleGraph.getVert_cycleCons (m : Fin (n + 3)) (i : ℕ) (hi : i ≤ m.val) :
-    (cycleGraph.cycleCons n m).getVert i = ((m : _root_.Nat) ∸ i) % (n + 3) := by
+private theorem cycleGraph.support_cycleCons_val (m : Fin (n + 3)) (i : ℕ)
+    (hi : i < (cycleGraph.cycleCons n m).support.length) :
+    (cycleGraph.cycleCons n m).support[i].val = m.val ∸ i := by
   obtain ⟨m, hm⟩ := m
   induction i generalizing m with
-  | zero => simp [Nat.mod_eq_of_lt hm]
+  | zero => simp
   | succ i ih =>
     cases m with
-    | zero => cases hi
+    | zero => simp [cycleGraph.length_cycle_cons] at hi
     | succ m =>
-      simpa only [cycleGraph.cycleCons, getVert_cons_succ, Fin.val_mk, Nat.succ_monus_succ] using
-        ih m (Nat.lt_of_succ_lt hm) (Nat.le_of_succ_le_succ hi)
+      simp only [cycleGraph.cycleCons, support_cons, List.length_cons, Nat.succ_lt_succ_iff] at hi
+      simp only [cycleGraph.cycleCons, support_cons, List.getElem_cons_succ, Nat.succ_monus_succ]
+      exact ih m (Nat.lt_of_succ_lt hm) hi
 
-theorem cycleGraph.getVert_cycle {m : ℕ} (hm : m ≤ n + 3) :
-    (cycleGraph.cycle n).getVert m = ⟨(n + 3 ∸ m) % (n + 3), Nat.mod_lt _ (by lia)⟩ := by
-  cases m
-  · simp
-  · grind +locals [getVert_cons_succ, cycleGraph.getVert_cycleCons]
+theorem cycleGraph.getVert_cycle (m : Fin ((cycleGraph.cycle n).length + 1)) :
+    (cycleGraph.cycle n).getVert m = ⟨(n + 3 ∸ m.val) % (n + 3), Nat.mod_lt _ (by lia)⟩ := by
+  obtain ⟨m, hm⟩ := m
+  have hb : m < (cycleGraph.cycle n).support.length := by simpa only [length_support]
+  rw [getVert_eq_support_get]
+  apply Fin.ext
+  change (cycleGraph.cycle n).support[m].val = (n + 3 ∸ m) % (n + 3)
+  cases m with
+  | zero => simp
+  | succ m =>
+    have hi : m < (cycleGraph.cycleCons n (Fin.last (n + 2))).support.length := by
+      simpa only [cycleGraph.cycle, support_cons, List.length_cons, Nat.succ_lt_succ_iff] using hb
+    rw [Nat.succ_monus_succ, Nat.mod_eq_of_lt (by lia)]
+    simp only [cycleGraph.cycle, support_cons, List.getElem_cons_succ]
+    exact cycleGraph.support_cycleCons_val _ m hi
 
 theorem cycleGraph.isPath_tail_cycle : (cycleGraph.cycle n).tail.IsPath := by
-  refine isPath_iff_injective_get_support _ |>.mpr fun ⟨i, hi⟩ ⟨j, hj⟩ hij ↦ ?_
-  rw [support_tail_of_not_nil _ (of_decide_eq_false rfl)] at hi hj
-  simp only [List.get_eq_getElem, support_getElem_eq_getVert, getVert_tail] at hij
-  grind [← Nat.mod_eq_of_lt, cycleGraph.getVert_cycle]
+  rw [isPath_def, support_tail_of_not_nil _ (of_decide_eq_false rfl), cycleGraph.cycle,
+    support_cons, List.tail_cons, List.nodup_iff_injective_get]
+  intro ⟨i, hi⟩ ⟨j, hj⟩ hij
+  have he := congrArg Fin.val hij
+  simp only [List.get_eq_getElem, cycleGraph.support_cycleCons_val, Fin.val_last] at he
+  simp only [length_support, cycleGraph.length_cycle_cons, Fin.val_last] at hi hj
+  exact Fin.ext (by lia)
 
 theorem cycleGraph.isCycle_cycle : (cycleGraph.cycle n).IsCycle :=
   isCycle_iff_isPath_tail_and_le_length.mpr ⟨cycleGraph.isPath_tail_cycle, by simp⟩
@@ -191,7 +206,8 @@ lemma cycleGraph_isContained_iff {n : ℕ} (hn : 2 < n) :
         Fin.coe_sub_iff_lt.mpr hle
       rw [hval] at hab
       simp_rw [show x = n ∸ 1 by lia, show y = 0 by lia, Fin.succ_mk, show n ∸ 1 + 1 = n by lia]
-      simp [← hp₂, hp₁.not_nil]
+      simp only [← hp₂, Fin.getElem_fin, support_getElem_length, zero_add, support_getElem_one]
+      exact p.adj_snd hp₁.not_nil
   · have hlen : p.tail.support.length = n := by grind [length_tail_add_one]
     have (m : Fin n) : p.support[m.succ]'(by grind) = p.tail.support[m] := by simp [hp₁.not_nil]
     simp_rw [this]

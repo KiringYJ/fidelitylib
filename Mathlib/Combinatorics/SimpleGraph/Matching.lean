@@ -453,16 +453,21 @@ lemma Subgraph.IsPerfectMatching.symmDiff_isCycles
 
 lemma IsCycles.snd_of_mem_support_of_isPath_of_adj [Finite V] {v w w' : V}
     (hcyc : G.IsCycles) (p : G.Walk v w) (hw : w ≠ w') (hw' : w' ∈ p.support) (hp : p.IsPath)
-    (hadj : G.Adj v w') : p.snd = w' := by
-  apply hp.snd_of_toSubgraph_adj
-  rw [Walk.mem_support_iff_exists_getVert] at hw'
-  obtain ⟨n, ⟨rfl, hnl⟩⟩ := hw'
-  by_cases hn : n = 0 ∨ n = p.length
-  · aesop
+    (hadj : G.Adj v w') :
+    p.snd (Walk.not_nil_of_mem_support hadj.ne' hw') = w' := by
+  refine hp.snd_of_toSubgraph_adj ?_
+  obtain ⟨n, rfl⟩ := Walk.mem_support_iff_exists_getVert.mp hw'
+  have hn : n ≠ 0 := by
+    rintro rfl
+    exact hadj.ne p.getVert_zero.symm
+  have hlast : n.val < p.length := by
+    by_contra! h
+    have he : n = Fin.last p.length := Fin.ext (by simp; omega)
+    exact hw (by rw [he, p.getVert_last])
   have e : G.neighborSet (p.getVert n) ≃ p.toSubgraph.neighborSet (p.getVert n) := by
     refine @Classical.ofNonempty _ ?_
     rw [← Cardinal.eq, ← Set.cast_ncard (Set.toFinite _), ← Set.cast_ncard (Set.toFinite _),
-        hp.ncard_neighborSet_toSubgraph_internal_eq_two (by lia) (by lia),
+        hp.ncard_neighborSet_toSubgraph_internal_eq_two hn hlast,
         hcyc (Set.nonempty_of_mem hadj.symm)]
   rw [Subgraph.adj_comm, Subgraph.adj_iff_of_neighborSet_equiv e (Set.toFinite _)]
   exact hadj.symm

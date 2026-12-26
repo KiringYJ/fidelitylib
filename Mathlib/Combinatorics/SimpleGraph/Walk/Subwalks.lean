@@ -120,9 +120,10 @@ theorem isSubwalk_iff_support_isInfix {v w v' w' : V} {p₁ : G.Walk v w} {p₂ 
   · grind [support_append, support_append_eq_support_dropLast_append]
   · have : (s.length + p₁.length) ≤ p₂.length := by grind [_=_ length_support]
     refine ⟨p₂.take s.length |>.copy rfl ?_, p₂.drop (s.length + p₁.length) |>.copy ?_ rfl, ?_⟩
-    · simp [p₂.getVert_eq_support_getElem (by lia : s.length ≤ p₂.length), ← h,
-        List.getElem_zero]
-    · simp [p₂.getVert_eq_support_getElem this, ← h, ← p₁.getVert_eq_support_getElem le_rfl]
+    · rw [p₂.getVert_eq_support_getElem (min_le_right _ _)]
+      simp [min_eq_left (by lia : s.length ≤ p₂.length), ← h, List.getElem_zero]
+    · rw [p₂.getVert_eq_support_getElem (min_le_right _ _)]
+      simp [min_eq_left this, ← h]
     apply ext_support
     simp only [← h, support_append, support_copy, support_take,
       List.take_append, drop_support_eq_support_drop_min, List.tail_drop]
@@ -152,14 +153,10 @@ theorem isSubwalk_iff_darts_isInfix {p₁ : G.Walk u v} {p₂ : G.Walk u' v'} (h
       Option.some_inj] at hf
     rw [getElem?_pos p₂.support _ (p₂.length_support.symm ▸ Nat.succ_lt_succ hik),
       Option.some_inj] at hs
-    rw [darts_getElem_eq_getVert _ hi₂, darts_getElem_eq_getVert _ hi]
     ext
-    · change p₂.getVert (i + k) = p₁.getVert i
-      rw [p₂.getVert_eq_support_getElem hik.le, p₁.getVert_eq_support_getElem hi'.le]
-      exact hf
-    · change p₂.getVert (i + k + 1) = p₁.getVert (i + 1)
-      rw [p₂.getVert_eq_support_getElem hik, p₁.getVert_eq_support_getElem hi']
-      exact hs
+    · rw [darts_getElem_eq_getVert _ hi₂, darts_getElem_eq_getVert _ hi]
+      simpa only [support_getElem_eq_getVert] using hf
+    · simpa only [snd_darts_getElem, List.getElem_tail] using hs
   · rintro ⟨k, hk, h⟩
     have hk' : p₁.length + k ≤ p₂.length := by simpa only [length_darts] using hk
     have hdarts (j : Nat) (hj : j < p₁.length) :
@@ -179,17 +176,13 @@ theorem isSubwalk_iff_darts_isInfix {p₁ : G.Walk u v} {p₂ : G.Walk u' v'} (h
       Option.some_inj]
     rcases hi'.lt_or_eq with hi' | rfl
     · have e := congrArg (·.fst) (hdarts i hi')
-      simp only [darts_getElem_eq_getVert] at e
-      change p₂.getVert (i + k) = p₁.getVert i at e
-      rwa [p₂.getVert_eq_support_getElem hik, p₁.getVert_eq_support_getElem hi'.le] at e
+      rw [darts_getElem_eq_getVert, darts_getElem_eq_getVert] at e
+      simpa only [support_getElem_eq_getVert] using e
     · obtain ⟨j, hj⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (not_nil_iff_lt_length.mp hnil))
       change p₁.length = j + 1 at hj
       have hj' : j < p₁.length := hj.symm ▸ Nat.lt_succ_self j
       have e := congrArg (·.snd) (hdarts j hj')
-      simp only [darts_getElem_eq_getVert] at e
-      change p₂.getVert (j + k + 1) = p₁.getVert (j + 1) at e
-      rw [Nat.add_right_comm j k 1, ← hj] at e
-      rwa [p₂.getVert_eq_support_getElem hik, p₁.getVert_eq_support_getElem le_rfl] at e
+      simpa only [snd_darts_getElem, List.getElem_tail, Nat.add_right_comm j k 1, ← hj] using e
 
 @[simp]
 theorem isSubwalk_nil_iff_mem_support (p : G.Walk u v) :
@@ -267,29 +260,16 @@ protected lemma IsSubwalk.tail {u v u' v'} {p : G.Walk u v} {q : G.Walk u' v'}
     (hpq : p.IsSubwalk q) : p.tail.IsSubwalk q :=
   (isSubwalk_drop _ _).trans hpq
 
-set_option backward.isDefEq.respectTransparency false in
 theorem take_isSubwalk_take {u v n k} (p : G.Walk u v) (h : n ≤ k) :
     (p.take n).IsSubwalk (p.take k) := by
-  induction k, h using Nat.le_induction with
-  | base => rfl
-  | succ k h ih =>
-    apply ih.trans
-    cases p
-    · exact isSubwalk_take _ _
-    · cases k
-      · exact isSubwalk_of_append_left rfl
-      simp [isSubwalk_iff_support_isInfix, support_take, List.IsPrefix.isInfix]
+  rw [isSubwalk_iff_support_isInfix, support_take, support_take]
+  exact (List.take_prefix_take_left (Nat.succ_le_succ h)).isInfix
 
 theorem drop_isSubwalk_drop {u v n k} (p : G.Walk u v) (h : n ≤ k) :
     (p.drop k).IsSubwalk (p.drop n) := by
-  induction k, h using Nat.le_induction with
-  | base => rfl
-  | succ k h ih =>
-    apply IsSubwalk.trans ?_ ih
-    clear h ih
-    induction k generalizing p u with
-    | zero => exact p.drop_zero ▸ (p.isSubwalk_rfl.copy rfl rfl p.getVert_zero.symm rfl).tail
-    | succ _ ih => cases p <;> simp [drop, ih]
+  rw [isSubwalk_iff_support_isInfix, drop_support_eq_support_drop_min,
+    drop_support_eq_support_drop_min]
+  exact (List.drop_suffix_drop_left _ (min_le_min_right _ h)).isInfix
 
 end Walk
 

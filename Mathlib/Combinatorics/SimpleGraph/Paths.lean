@@ -368,11 +368,8 @@ lemma IsCycle.isPath_of_append_left {p : G.Walk u v} {q : G.Walk v u} (h : ¬ q.
 theorem IsCycle.isPath_tail {p : G.Walk u u} (h : p.IsCycle) : p.tail.IsPath :=
   IsPath.mk' <| p.support_tail_of_not_nil h.not_nil ▸ h.support_nodup
 
-lemma IsPath.tail {p : G.Walk u v} (hp : p.IsPath) : p.tail.IsPath := by
-  cases p with
-  | nil => simp
-  | cons hadj p =>
-    simp_all [Walk.isPath_def]
+lemma IsPath.tail {p : G.Walk u v} (hp : p.IsPath) : p.tail.IsPath :=
+  hp.drop 1
 
 theorem IsCycle.isPath_dropLast {p : G.Walk u u} (h : p.IsCycle) : p.dropLast.IsPath :=
   .mk' <| p.support_dropLast h.not_nil ▸ h.nodup_dropLast_support
@@ -381,17 +378,12 @@ theorem IsPath.dropLast (hp : p.IsPath) : p.dropLast.IsPath :=
   hp.take _
 
 theorem IsCycle.isPath_drop {u n} {p : G.Walk u u} (h : p.IsCycle) (hn : 0 < n) :
-    (p.drop n).IsPath := by
-  replace h : (p.drop 1).IsPath := h.isPath_tail
-  rw [← Nat.add_monus_cancel_of_le hn, drop_add_eq]
-  simp [h.drop (n ∸ 1), -drop_drop]
+    (p.drop n).IsPath :=
+  IsPath.drop_of_drop (k := 1) h.isPath_tail hn
 
 theorem IsCycle.isPath_take {u n} {p : G.Walk u u} (h : p.IsCycle) (hn : n < p.length) :
-    (p.take n).IsPath := by
-  replace h : (p.take (p.length ∸ 1)).IsPath := h.isPath_dropLast
-  suffices ((p.take (p.length ∸ 1)).take n).IsPath by
-    rwa [take_take, isPath_copy, show min (p.length ∸ 1) n = n by omega] at this
-  exact h.take n
+    (p.take n).IsPath :=
+  IsPath.take_of_take (k := p.length ∸ 1) h.isPath_dropLast (by lia)
 
 /-- There exists a trail of maximal length in a non-empty graph on finite edges. -/
 lemma exists_isTrail_forall_isTrail_length_le_length (G : SimpleGraph V) [N : Nonempty V]
@@ -434,82 +426,41 @@ theorem IsPath.length_lt [Fintype V] {u v : V} {p : G.Walk u v} (hp : p.IsPath) 
   rw [Nat.lt_iff_add_one_le, ← length_support]
   exact hp.support_nodup.length_le_card
 
-lemma IsPath.getVert_injOn {p : G.Walk u v} (hp : p.IsPath) :
-    Set.InjOn p.getVert {i | i ≤ p.length} := by
-  intro n hn m hm hnm
-  induction p generalizing n m with
-  | nil => simp_all
-  | @cons v w u h p ihp =>
-    simp only [length_cons, Set.mem_ofPred_eq] at hn hm hnm
-    by_cases hn0 : n = 0 <;> by_cases hm0 : m = 0
-    · lia
-    · simp only [hn0, getVert_zero, Walk.getVert_cons p h hm0] at hnm
-      have hvp : v ∉ p.support := by aesop
-      exact (hvp (Walk.mem_support_iff_exists_getVert.mpr ⟨(m ∸ 1), ⟨hnm.symm, by lia⟩⟩)).elim
-    · simp only [hm0, Walk.getVert_cons p h hn0] at hnm
-      have hvp : v ∉ p.support := by simp_all
-      exact (hvp (Walk.mem_support_iff_exists_getVert.mpr ⟨(n ∸ 1), ⟨hnm, by lia⟩⟩)).elim
-    · simp only [Walk.getVert_cons _ _ hn0, Walk.getVert_cons _ _ hm0] at hnm
-      have := ihp hp.of_cons (by lia : (n ∸ 1) ≤ p.length)
-        (by lia : (m ∸ 1) ≤ p.length) hnm
-      lia
+lemma IsPath.getVert_injective {p : G.Walk u v} (hp : p.IsPath) :
+    Function.Injective p.getVert := by
+  intro i j hij
+  rw [getVert_eq_support_get, getVert_eq_support_get] at hij
+  exact Fin.cast_injective _ (hp.support_nodup.injective_get hij)
 
-lemma IsPath.getVert_eq_start_iff_of_not_nil {i : ℕ} {p : G.Walk u w} (hp : p.IsPath) (h : ¬p.Nil) :
+lemma IsPath.getVert_eq_start_iff {p : G.Walk u w} (hp : p.IsPath) {i : Fin (p.length + 1)} :
     p.getVert i = u ↔ i = 0 := by
-  refine ⟨fun h ↦ ?_, by simp_all⟩
-  by_cases h' : i ≤ p.length
-  · apply hp.getVert_injOn (by rw [Set.mem_ofPred]; lia) (by rw [Set.mem_ofPred]; lia)
-    simp [h]
-  · rw [p.getVert_of_length_le (le_of_not_ge h')] at h
-    subst h
-    simp_all
+  simpa only [getVert_zero] using hp.getVert_injective.eq_iff (a := i) (b := 0)
 
-lemma IsPath.getVert_eq_start_iff {i : ℕ} {p : G.Walk u w} (hp : p.IsPath) (hi : i ≤ p.length) :
-    p.getVert i = u ↔ i = 0 := by
-  cases p
-  · simpa using hi
-  · exact hp.getVert_eq_start_iff_of_not_nil not_nil_cons
+lemma IsPath.getVert_eq_end_iff {p : G.Walk u w} (hp : p.IsPath) {i : Fin (p.length + 1)} :
+    p.getVert i = w ↔ i = Fin.last p.length := by
+  simpa only [getVert_last] using
+    hp.getVert_injective.eq_iff (a := i) (b := Fin.last p.length)
 
-lemma IsPath.getVert_eq_end_iff {i : ℕ} {p : G.Walk u w} (hp : p.IsPath) (hi : i ≤ p.length) :
-    p.getVert i = w ↔ i = p.length := by
-  have := hp.reverse.getVert_eq_start_iff (by lia : p.reverse.length ∸ i ≤ p.reverse.length)
-  simp only [length_reverse, getVert_reverse, show p.length ∸ (p.length ∸ i) = i by lia] at this
-  rw [this]
-  lia
-
-lemma IsPath.getVert_injOn_iff (p : G.Walk u v) : Set.InjOn p.getVert {i | i ≤ p.length} ↔
-    p.IsPath := by
-  refine ⟨?_, fun a => a.getVert_injOn⟩
-  induction p with
-  | nil => simp
-  | cons h q ih =>
-    intro hinj
-    rw [cons_isPath_iff]
-    refine ⟨ih (by
-      intro n hn m hm hnm
-      simp only [Set.mem_ofPred_eq] at hn hm
-      have := hinj
-        (by rw [length_cons]; lia : n + 1 ≤ (q.cons h).length)
-        (by rw [length_cons]; lia : m + 1 ≤ (q.cons h).length)
-        (by simpa [getVert_cons] using hnm)
-      lia), fun h' => ?_⟩
-    obtain ⟨n, ⟨hn, hnl⟩⟩ := mem_support_iff_exists_getVert.mp h'
-    have := hinj
-      (by rw [length_cons]; lia : (n + 1) ≤ (q.cons h).length)
-      (by lia : 0 ≤ (q.cons h).length)
-      (by rwa [getVert_cons _ _ n.add_one_ne_zero, getVert_zero])
-    lia
+lemma IsPath.getVert_injective_iff (p : G.Walk u v) : Function.Injective p.getVert ↔ p.IsPath := by
+  refine ⟨fun hinj ↦ p.isPath_iff_injective_get_support.mpr ?_, IsPath.getVert_injective⟩
+  rw [← p.getVert_comp_cast_eq_get_support]
+  exact hinj.comp (Fin.cast_injective _)
 
 theorem IsPath.eq_snd_of_mem_edges {p : G.Walk u v} (hp : p.IsPath) (hmem : s(u, w) ∈ p.edges) :
-    w = p.snd := by
-  have hnil := edges_eq_nil.not.mp <| List.ne_nil_of_mem hmem
-  rw [← cons_tail_eq _ hnil, edges_cons, List.mem_cons, Sym2.eq, Sym2.rel_iff'] at hmem
-  have : u ∉ p.tail.support := by induction p <;> simp_all
-  grind [fst_mem_support_of_mem_edges]
+    w = p.snd (edges_eq_nil.not.mp <| List.ne_nil_of_mem hmem) := by
+  cases p with
+  | nil => simp at hmem
+  | cons h p =>
+    rw [snd_cons]
+    have hu := (cons_isPath_iff _ _ |>.mp hp).2
+    rw [edges_cons, List.mem_cons, Sym2.eq, Sym2.rel_iff'] at hmem
+    grind [fst_mem_support_of_mem_edges]
 
 theorem IsPath.eq_penultimate_of_mem_edges {p : G.Walk u v} (hp : p.IsPath)
-    (hmem : s(v, w) ∈ p.edges) : w = p.penultimate := by
-  simpa [hmem] using isPath_reverse_iff p |>.mpr hp |>.eq_snd_of_mem_edges (w := w)
+    (hmem : s(v, w) ∈ p.edges) :
+    w = p.penultimate (edges_eq_nil.not.mp <| List.ne_nil_of_mem hmem) := by
+  have hrev : s(v, w) ∈ p.reverse.edges := by simpa using hmem
+  exact (hp.reverse.eq_snd_of_mem_edges hrev).trans (p.snd_reverse _)
 
 theorem IsPath.injOn_support_of_isPath_map (h : (p.map f).IsPath) :
     Set.InjOn f {w | w ∈ p.support} := by
@@ -524,54 +475,64 @@ theorem IsPath.injOn_support_of_isPath_map (h : (p.map f).IsPath) :
 
 /-! ### About cycles -/
 
--- TODO: These results could possibly be less laborious with a periodic function getCycleVert
+/-- The vertices of a cycle after its initial position are distinct. -/
 lemma IsCycle.getVert_injOn {p : G.Walk u u} (hpc : p.IsCycle) :
-    Set.InjOn p.getVert {i | 1 ≤ i ∧ i ≤ p.length} := by
-  rw [← p.cons_tail_eq hpc.not_nil] at hpc
-  intro n hn m hm hnm
-  rw [← SimpleGraph.Walk.length_tail_add_one
-    (p.not_nil_of_tail_not_nil (not_nil_of_isCycle_cons hpc)), Set.mem_ofPred] at hn hm
-  have := ((Walk.cons_isCycle_iff _ _).mp hpc).1.getVert_injOn
-    (by lia : n ∸ 1 ≤ p.tail.length) (by lia : m ∸ 1 ≤ p.tail.length)
-    (by simp_all [Nat.monus_add_cancel_of_le hn.1, Nat.monus_add_cancel_of_le hm.1])
-  lia
+    Set.InjOn p.getVert {i | 0 < i.val} := by
+  rintro ⟨_ | i, hi⟩ hi' ⟨_ | j, hj⟩ hj' hij
+  · exact (Nat.lt_irrefl 0 hi').elim
+  · exact (Nat.lt_irrefl 0 hi').elim
+  · exact (Nat.lt_irrefl 0 hj').elim
+  have hi'' : i < p.support.tail.length := by rw [length_tail_support]; lia
+  have hj'' : j < p.support.tail.length := by rw [length_tail_support]; lia
+  rw [p.getVert_eq_support_getElem (Nat.le_of_lt_succ hi),
+    p.getVert_eq_support_getElem (Nat.le_of_lt_succ hj), ← List.getElem_tail hi'',
+    ← List.getElem_tail hj''] at hij
+  exact Fin.ext (congrArg Nat.succ (hpc.support_nodup.getElem_inj_iff.mp hij))
 
+/-- The vertices of a cycle before its final position are distinct. -/
 lemma IsCycle.getVert_injOn' {p : G.Walk u u} (hpc : p.IsCycle) :
-    Set.InjOn p.getVert {i |  i ≤ p.length ∸ 1} := by
-  intro n hn m hm hnm
-  simp only [Set.mem_ofPred_eq] at *
-  have := hpc.three_le_length
-  have : p.length ∸ n = p.length ∸ m := Walk.length_reverse _ ▸ hpc.reverse.getVert_injOn
-    (by simp only [Walk.length_reverse, Set.mem_ofPred_eq]; lia)
-    (by simp only [Walk.length_reverse, Set.mem_ofPred_eq]; lia)
-    (by simp [Walk.getVert_reverse, show p.length ∸ (p.length ∸ n) = n by lia, hnm,
-      show p.length ∸ (p.length ∸ m) = m by lia])
-  lia
+    Set.InjOn p.getVert {i | i.val < p.length} := by
+  intro i hi j hj hij
+  have hl := p.length_dropLast_add_one hpc.not_nil
+  have eq : p.dropLast.getVert ⟨i.val, hl.symm ▸ show i.val < p.length from hi⟩ =
+      p.dropLast.getVert ⟨j.val, hl.symm ▸ show j.val < p.length from hj⟩ := by
+    rw [getVert_dropLast, getVert_dropLast]
+    exact hij
+  have he := hpc.isPath_dropLast.getVert_injective eq
+  exact Fin.ext (congrArg (fun k : Fin (p.dropLast.length + 1) ↦ k.val) he)
 
-lemma IsCycle.snd_ne_penultimate {p : G.Walk u u} (hp : p.IsCycle) : p.snd ≠ p.penultimate := by
+lemma IsCycle.snd_ne_penultimate {p : G.Walk u u} (hp : p.IsCycle) :
+    p.snd hp.not_nil ≠ p.penultimate hp.not_nil := by
   intro h
   have := hp.three_le_length
-  apply hp.getVert_injOn (by simp; lia) (by simp; lia) at h
+  unfold snd penultimate at h
+  have he := hp.getVert_injOn (Nat.zero_lt_one) (show 0 < p.length ∸ 1 by lia) h
+  have := congrArg Fin.val he
+  simp only at this
   lia
 
-lemma IsCycle.getVert_endpoint_iff {i : ℕ} {p : G.Walk u u} (hpc : p.IsCycle) (hl : i ≤ p.length) :
-    p.getVert i = u ↔ i = 0 ∨ i = p.length := by
-  refine ⟨?_, by aesop⟩
-  rw [or_iff_not_imp_left]
-  intro h hi
-  exact hpc.getVert_injOn (by simp only [Set.mem_ofPred_eq]; lia)
-    (by simp only [Set.mem_ofPred_eq]; lia) (h.symm ▸ (Walk.getVert_length p).symm)
+lemma IsCycle.getVert_endpoint_iff {p : G.Walk u u} (hpc : p.IsCycle) {i : Fin (p.length + 1)} :
+    p.getVert i = u ↔ i = 0 ∨ i = Fin.last p.length := by
+  refine ⟨fun h ↦ or_iff_not_imp_left.mpr fun hi ↦ ?_, ?_⟩
+  · have := hpc.three_le_length
+    exact hpc.getVert_injOn (Nat.pos_of_ne_zero (fun h ↦ hi (Fin.ext h)))
+      (show 0 < p.length by lia) (h.trans p.getVert_last.symm)
+  · rintro (rfl | rfl) <;> simp
 
-lemma IsCycle.getVert_sub_one_ne_getVert_add_one {i : ℕ} {p : G.Walk u u} (hpc : p.IsCycle)
-    (h : i ≤ p.length) : p.getVert (i ∸ 1) ≠ p.getVert (i + 1) := by
-  intro h'
+/-- The two neighbors at an interior position of a cycle are distinct. -/
+lemma IsCycle.getVert_pred_ne_getVert_succ {p : G.Walk u u} (hpc : p.IsCycle)
+    {i : Fin (p.length + 1)} (hi₀ : i ≠ 0) (h : i.val < p.length) :
+    p.getVert (i.pred hi₀).castSucc ≠ p.getVert (i.castLT h).succ := by
+  change p.getVert ⟨i.val ∸ 1, by lia⟩ ≠ p.getVert ⟨i.val + 1, by lia⟩
+  intro he
   have hl := hpc.three_le_length
-  by_cases hi' : i ≥ p.length ∸ 1
-  · rw [p.getVert_of_length_le (by lia : p.length ≤ i + 1),
-      hpc.getVert_endpoint_iff (by lia)] at h'
-    lia
-  have := hpc.getVert_injOn' (by simp only [Set.mem_ofPred_eq, Nat.monus_le_iff_le_add]; lia)
-    (by simp only [Set.mem_ofPred_eq]; lia) h'
+  by_cases hi : i.val + 1 = p.length
+  · rw [show (⟨i.val + 1, by lia⟩ : Fin (p.length + 1)) = Fin.last p.length from Fin.ext hi,
+      getVert_last, hpc.getVert_endpoint_iff] at he
+    rcases he with he | he <;> have := congrArg Fin.val he <;> simp at this <;> lia
+  have he' := hpc.getVert_injOn' (by simp; lia) (by simp; lia) he
+  have := congrArg Fin.val he'
+  simp only at this
   lia
 
 theorem isCycle_iff_isPath_tail_and_le_length {p : G.Walk u u} :
@@ -580,14 +541,14 @@ theorem isCycle_iff_isPath_tail_and_le_length {p : G.Walk u u} :
   cases p with
   | nil => simp_all
   | cons h' p =>
-    simp only [getVert_cons_succ, tail_cons, isPath_copy, length_cons] at h₁ h₂
+    rw [isPath_def, support_tail_of_not_nil _ not_nil_cons, support_cons, List.tail_cons,
+      ← isPath_def] at h₁
+    rw [length_cons] at h₂
     refine p.cons_isCycle_iff h' |>.mpr ⟨h₁, fun hh ↦ ?_⟩
-    have hi : p.length ∸ 1 < p.support.length := by
-      rw [length_support]
-      exact Nat.lt_succ_of_le Nat.monus_le_self
-    have : p.support[0] = p.support[p.length ∸ 1] := by
-      simp [← List.head_eq_getElem_zero, h₁.eq_penultimate_of_mem_edges hh]
-    have := p.isPath_iff_injective_get_support.mp h₁ this
+    have h := h₁.eq_penultimate_of_mem_edges hh
+    unfold penultimate at h
+    have := congrArg Fin.val (h₁.getVert_eq_start_iff.mp h.symm)
+    simp at this
     lia
 
 /-! ### Walk decompositions -/
@@ -656,13 +617,12 @@ theorem IsCycle.count_support_of_mem {c : G.Walk v v} (hc : c.IsCycle) (hu : u �
 lemma endpoint_notMem_support_takeUntil {p : G.Walk u v} (hp : p.IsPath) (hw : w ∈ p.support)
     (h : v ≠ w) : v ∉ (p.takeUntil w hw).support := by
   intro hv
-  rw [Walk.mem_support_iff_exists_getVert] at hv
-  obtain ⟨n, ⟨hn, hnl⟩⟩ := hv
-  rw [getVert_takeUntil hw hnl] at hn
+  obtain ⟨i, hi⟩ := Walk.mem_support_iff_exists_getVert.mp hv
+  rw [getVert_takeUntil hw i] at hi
   have := p.length_takeUntil_lt_length hw h.symm
-  have : n = p.length := hp.getVert_injOn (by rw [Set.mem_ofPred]; lia) (by simp)
-    (hn.symm ▸ p.getVert_length.symm)
-  lia
+  have he := congrArg Fin.val (hp.getVert_eq_end_iff.mp hi)
+  simp only [Fin.val_last] at he
+  omega
 
 end WalkDecomp
 
@@ -670,11 +630,17 @@ theorem isPath_iff_isSubwalk_imp_nil {u v} {p : G.Walk u v} :
     p.IsPath ↔ ∀ (v : V) (w : G.Walk v v), w.IsSubwalk p → w.Nil := by
   refine ⟨fun hp v w hwp ↦ ?_, fun h ↦ .mk' ?_⟩
   · simp [w.isPath_iff_nil.mp <| isPath_of_isSubwalk hwp hp]
-  · refine List.pairwise_iff_getElem.mpr fun i j _ _ _ _ ↦ ?_
-    let p' := p.take j |>.drop i
-    have : ¬p'.Nil := by grind [nil_drop_iff, take_length]
-    have : p'.IsSubwalk p := isSubwalk_drop _ i |>.trans <| p.isSubwalk_take j
-    grind [take_getVert, getVert_eq_support_getElem]
+  · refine List.pairwise_iff_getElem.mpr fun i j hi hj hij he ↦ ?_
+    have hj' : j ≤ p.length := by rw [length_support] at hj; lia
+    have hi' : i ≤ (p.take j).length := by rw [take_length]; lia
+    have he' : (p.take j).getVert ⟨min i (p.take j).length, by lia⟩ =
+        p.getVert ⟨min j p.length, by lia⟩ := by
+      simpa only [take_getVert, min_eq_left hi', min_eq_left hj',
+        support_getElem_eq_getVert] using he
+    have hs := (isSubwalk_drop _ i).trans (p.isSubwalk_take j)
+    have hn := h _ _ (hs.copy he' rfl rfl rfl)
+    rw [nil_copy, nil_drop_iff, take_length] at hn
+    lia
 
 theorem IsTrail.isPath_iff_isSubwalk_imp_not_isCycle {u v} {p : G.Walk u v} (ht : p.IsTrail) :
     p.IsPath ↔ ∀ (v : V) (w : G.Walk v v), w.IsSubwalk p → ¬w.IsCycle := by
@@ -761,18 +727,13 @@ variable {G} {u v : V}
 
 theorem IsPath.length_eq_one_of_mem_edges {p : G.Walk u v} (hp : p.IsPath) (h : s(u, v) ∈ p.edges) :
     p.length = 1 := by
-  suffices p.length ∸ 1 = 0 by grind [length_edges]
-  rw [← hp.getVert_eq_start_iff (i := p.length ∸ 1) Nat.monus_le_self]
-  exact (hp.eq_penultimate_of_mem_edges <| Sym2.eq_swap ▸ h).symm
+  have he := hp.eq_snd_of_mem_edges h
+  unfold snd at he
+  exact (congrArg Fin.val (hp.getVert_eq_end_iff.mp he.symm)).symm
 
 theorem IsPath.eq_adj_toWalk_of_mem_edges {p : G.Walk u v} (hp : p.IsPath) (h : s(u, v) ∈ p.edges) :
-    p = (p.adj_of_mem_edges h).toWalk := by
-  apply p.ext_getVert_le_length <| by simp [hp.length_eq_one_of_mem_edges h]
-  intro _ hl
-  cases Nat.le_one_iff_eq_zero_or_eq_one.mp (hp.length_eq_one_of_mem_edges h ▸ hl) with
-  | inl hl => simp [hl]
-  | inr hl =>
-    rw [hl, getVert_cons_succ, getVert_zero, ← hp.length_eq_one_of_mem_edges h, getVert_length]
+    p = (p.adj_of_mem_edges h).toWalk :=
+  eq_of_length_le_one (hp.length_eq_one_of_mem_edges h).le (by simp)
 
 theorem IsPath.disjoint_edges_of_disjoint_support {p : G.Walk u v} {q : G.Walk v u} (hp : p.IsPath)
     (hd : p.support.tail.Disjoint q.support.tail) (hl : p.length ≠ 1) :

@@ -127,10 +127,17 @@ variable {V : Type*} [DecidableEq V] {G : SimpleGraph V} {u v : V} (w : G.Walk u
 
 /-- The subgraph of a walk contains the path graph with the same number of vertices -/
 def pathGraphHomToSubgraph : pathGraph (w.length + 1) →g w.toSubgraph.coe where
-  toFun n := ⟨w.support[n], w.mem_verts_toSubgraph.mpr <| List.getElem_mem _⟩
+  toFun n := ⟨w.getVert n, w.mem_verts_toSubgraph.mpr <| w.getVert_mem_support n⟩
   map_rel' {a b} h := by
-    grind [support_getElem_eq_getVert, Subgraph.coe_adj, pathGraph_adj, toSubgraph_adj_getVert,
-      Subgraph.Adj.symm]
+    have step (i j : Fin (w.length + 1)) (hij : i.val + 1 = j.val) :
+        w.toSubgraph.Adj (w.getVert i) (w.getVert j) := by
+      let k : Fin w.length := ⟨i.val, by omega⟩
+      have hj : k.succ = j := Fin.ext hij
+      rw [← hj]
+      exact w.toSubgraph_adj_getVert k
+    rcases pathGraph_adj.mp h with hab | hba
+    · exact step a b hab
+    · exact (step b a hba).symm
 
 /-- A walk induces a homomorphism from a path graph to the graph -/
 def pathGraphHom : pathGraph (w.length + 1) →g G :=
@@ -142,12 +149,18 @@ def IsPath.pathGraphIsoToSubgraph (hw : w.IsPath) :
     pathGraph (w.length + 1) ≃g w.toSubgraph.coe where
   toFun := w.pathGraphHomToSubgraph
   invFun v := ⟨w.support.idxOf v.val, by grind [w.mem_verts_toSubgraph]⟩
-  left_inv := by grind [pathGraphHomToSubgraph, RelHom.coeFn_mk, hw.support_nodup]
-  right_inv := by grind [pathGraphHomToSubgraph, RelHom.coeFn_mk]
-  map_rel_iff' := by
+  left_inv i := hw.getVert_injective (w.getVert_support_idxOf (w.getVert_mem_support i))
+  right_inv x := Subtype.ext (w.getVert_support_idxOf (w.mem_verts_toSubgraph.mp x.property))
+  map_rel_iff' {a b} := by
     refine ⟨fun hadj ↦ ?_, w.pathGraphHomToSubgraph.map_rel'⟩
-    grind [w.toSubgraph_adj_iff.mp hadj, pathGraph_adj, getVert_eq_getD_support,
-      pathGraphHomToSubgraph, RelHom.coeFn_mk, hw.support_nodup.getElem_inj_iff]
+    change w.toSubgraph.Adj (w.getVert a) (w.getVert b) at hadj
+    obtain ⟨i, hi⟩ := w.toSubgraph_adj_iff.mp hadj
+    rw [pathGraph_adj]
+    rcases Sym2.eq_iff.mp hi with ⟨ha, hb⟩ | ⟨hb, ha⟩
+    · rw [← hw.getVert_injective ha, ← hw.getVert_injective hb]
+      exact Or.inl rfl
+    · rw [← hw.getVert_injective ha, ← hw.getVert_injective hb]
+      exact Or.inr rfl
 
 variable {w} in
 /-- A path induces an injective homomorphism from a path graph to the graph -/

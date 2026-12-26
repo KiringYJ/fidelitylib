@@ -13,9 +13,13 @@ public import Mathlib.Combinatorics.SimpleGraph.Walk.Subwalks
 # Decomposing walks
 
 ## Main definitions
-- `takeUntil`: The path obtained by taking edges of an existing path until a given vertex.
-- `dropUntil`: The path obtained by dropping edges of an existing path until a given vertex.
+- `takeUntil`: The prefix ending at the first visit to a given vertex.
+- `dropUntil`: The suffix starting at that same first visit.
 - `rotate`: Rotate a loop walk such that it is centered at the given vertex.
+
+A graph map preserves cuts at fixed positions (`map_take`, `map_drop`). It can identify an
+earlier vertex with the target, so that the first visit occurs sooner in the image.
+See `length_takeUntil_map_eq_iff` for the exact condition.
 -/
 
 @[expose] public section
@@ -29,6 +33,11 @@ variable {V : Type u} {G : SimpleGraph V} {v w u : V}
 /-! ### Walk decompositions -/
 
 section WalkDecomp
+
+lemma not_nil_of_mem_support (hsu : w ≠ u) {p : G.Walk u v} (h : w ∈ p.support) : ¬ p.Nil := by
+  intro hp
+  rw [nil_iff_support_eq.mp hp, List.mem_singleton] at h
+  exact hsu h
 
 variable [DecidableEq V]
 
@@ -59,9 +68,16 @@ lemma takeUntil_first (p : G.Walk u v) :
 lemma nil_takeUntil (p : G.Walk u v) (hwp : w ∈ p.support) :
     (p.takeUntil w hwp).Nil ↔ u = w := ⟨Nil.eq, (by cases ·; simp)⟩
 
+lemma getVert_min_support_idxOf (p : G.Walk u v) (h : w ∈ p.support) :
+    p.getVert ⟨min (p.support.idxOf w) p.length, Nat.lt_succ_of_le (min_le_right _ _)⟩ = w := by
+  have hl : p.support.idxOf w ≤ p.length := by
+    rw [Nat.le_iff_lt_add_one, ← length_support]
+    exact List.idxOf_lt_length_of_mem h
+  exact (congrArg p.getVert (Fin.ext (min_eq_left hl))).trans (p.getVert_support_idxOf h)
+
 set_option backward.isDefEq.respectTransparency.types false in
 lemma takeUntil_eq_take (p : G.Walk u v) (h : w ∈ p.support) :
-    p.takeUntil w h = (p.take <| p.support.idxOf w).copy rfl (p.getVert_support_idxOf h) := by
+    p.takeUntil w h = (p.take <| p.support.idxOf w).copy rfl (p.getVert_min_support_idxOf h) := by
   apply ext_support
   induction p with
   | nil =>
@@ -109,7 +125,7 @@ lemma dropUntil_first (p : G.Walk u v) (h : u ∈ p.support) : p.dropUntil u h =
 
 set_option backward.isDefEq.respectTransparency.types false in
 lemma dropUntil_eq_drop (p : G.Walk u v) (h : w ∈ p.support) :
-    p.dropUntil w h = (p.drop <| p.support.idxOf w).copy (p.getVert_support_idxOf h) rfl := by
+    p.dropUntil w h = (p.drop <| p.support.idxOf w).copy (p.getVert_min_support_idxOf h) rfl := by
   apply ext_support
   induction p with
   | nil =>
@@ -118,7 +134,8 @@ lemma dropUntil_eq_drop (p : G.Walk u v) (h : w ∈ p.support) :
   | @cons a _ _ _ p ih =>
     by_cases! h' : w = a
     · subst h'
-      simp [dropUntil_first]
+      rw [dropUntil_first, support_copy, drop_support_eq_support_drop_min]
+      simp
     · rw [drop_cons_eq _ _ _ (by grind), support_copy, dropUntil]
       grind
 
@@ -268,48 +285,86 @@ lemma takeUntil_append_of_mem_left {x : V} (p : G.Walk u v) (q : G.Walk v w) (hx
   | nil => rw [mem_support_nil_iff] at hx; subst_vars; simp
   | cons => grind [cons_append, takeUntil]
 
-lemma getVert_takeUntil {u v : V} {n : ℕ} {p : G.Walk u v} (hw : w ∈ p.support)
-    (hn : n ≤ (p.takeUntil w hw).length) : (p.takeUntil w hw).getVert n = p.getVert n := by
-  conv_rhs => rw [← take_spec p hw, getVert_append]
-  cases hn.lt_or_eq <;> simp_all
+lemma getVert_takeUntil {u v : V} {p : G.Walk u v} (hw : w ∈ p.support)
+    (i : Fin ((p.takeUntil w hw).length + 1)) :
+    (p.takeUntil w hw).getVert i =
+      p.getVert ⟨i.val, i.isLt.trans_le (Nat.succ_le_succ (p.length_takeUntil_le_length hw))⟩ := by
+  have hi := Nat.le_of_lt_succ i.isLt
+  rw [(p.takeUntil w hw).getVert_eq_support_getElem hi,
+    p.getVert_eq_support_getElem (hi.trans (p.length_takeUntil_le_length hw))]
+  exact (p.support_takeUntil_prefix_support hw).getElem _
 
 lemma snd_takeUntil (hsu : w ≠ u) (p : G.Walk u v) (h : w ∈ p.support) :
-    (p.takeUntil w h).snd = p.snd := by
-  apply p.getVert_takeUntil h
-  contrapose hsu
-  symm
-  simpa [length_eq_zero_iff] using hsu
+    (p.takeUntil w h).snd (not_nil_of_ne hsu.symm) = p.snd (not_nil_of_mem_support hsu h) :=
+  p.getVert_takeUntil h ⟨1, Nat.succ_lt_succ (not_nil_iff_lt_length.mp (not_nil_of_ne hsu.symm))⟩
 
 lemma getVert_length_takeUntil {p : G.Walk v w} (h : u ∈ p.support) :
-    p.getVert (p.takeUntil _ h).length = u := by
-  have := congr_arg₂ (y := (p.takeUntil _ h).length) getVert (p.take_spec h) rfl
-  grind [getVert_append, getVert_zero]
+    p.getVert ⟨(p.takeUntil _ h).length, Nat.lt_succ_of_le (p.length_takeUntil_le_length h)⟩ = u :=
+  (p.getVert_takeUntil h (Fin.last _)).symm.trans (p.takeUntil _ h).getVert_last
 
-lemma getVert_lt_length_takeUntil_ne {n : ℕ} {p : G.Walk v w} (h : u ∈ p.support)
-    (hn : n < (p.takeUntil _ h).length) : p.getVert n ≠ u := by
-  rintro rfl
-  let q := p.takeUntil _ h
-  have hd : n < q.support.dropLast.length := q.length_dropLast_support.symm ▸ hn
-  have heq : q.support.dropLast[n]'hd = p.getVert n := calc
-    _ = q.support[n]'(q.length_support.symm ▸ Nat.lt_succ_of_lt hn) := List.getElem_dropLast hd
-    _ = q.getVert n := (q.getVert_eq_support_getElem hn.le).symm
-    _ = _ := p.getVert_takeUntil h hn.le
-  have hmem := (congrArg (· ∈ q.support.dropLast) heq).mp (List.getElem_mem hd)
-  have hcount := dropLast_support_concat q ▸ p.count_support_takeUntil_eq_one h
-  simp only [List.count_append, List.count_cons_self, List.count_nil] at hcount
-  exact List.not_mem_of_count_eq_zero (Nat.add_right_cancel hcount) hmem
+lemma length_takeUntil_le_of_getVert {p : G.Walk v w} (h : u ∈ p.support)
+    {i : Fin (p.length + 1)} (hi : p.getVert i = u) : (p.takeUntil _ h).length ≤ i.val := by
+  rw [length_takeUntil, Nat.le_iff_lt_add_one, ← List.mem_take_iff_idxOf_lt h,
+    List.mem_take_iff_getElem]
+  refine ⟨i.val, lt_min (Nat.lt_succ_self _) (p.length_support.symm ▸ i.isLt), ?_⟩
+  exact (p.getVert_eq_support_getElem (Nat.le_of_lt_succ i.isLt)).symm.trans hi
 
-theorem getVert_le_length_takeUntil_eq_iff {n : ℕ} {p : G.Walk v w} (h : u ∈ p.support)
-    (hn : n ≤ (p.takeUntil _ h).length) : p.getVert n = u ↔ n = (p.takeUntil _ h).length := by
-  grind [getVert_length_takeUntil, getVert_lt_length_takeUntil_ne]
+lemma getVert_lt_length_takeUntil_ne {p : G.Walk v w} (h : u ∈ p.support)
+    {i : Fin (p.length + 1)} (hi : i.val < (p.takeUntil _ h).length) : p.getVert i ≠ u :=
+  fun he ↦ hi.not_ge (p.length_takeUntil_le_of_getVert h he)
+
+theorem getVert_le_length_takeUntil_eq_iff {p : G.Walk v w} (h : u ∈ p.support)
+    {i : Fin (p.length + 1)} (hi : i.val ≤ (p.takeUntil _ h).length) :
+    p.getVert i = u ↔ i.val = (p.takeUntil _ h).length := by
+  refine ⟨fun he ↦ hi.antisymm (p.length_takeUntil_le_of_getVert h he), fun he ↦ ?_⟩
+  exact (congrArg p.getVert (Fin.ext he)).trans (p.getVert_length_takeUntil h)
 
 lemma length_takeUntil_lt_length {u v w : V} {p : G.Walk v w} (h : u ∈ p.support) (huw : u ≠ w) :
     (p.takeUntil u h).length < p.length := by
   rw [(p.length_takeUntil_le_length h).lt_iff_ne]
-  exact fun hl ↦ huw (by simpa using (hl ▸ getVert_takeUntil h (by rfl) :
-    (p.takeUntil u h).getVert (p.takeUntil u h).length = p.getVert p.length))
+  intro hl
+  apply huw
+  exact (p.getVert_length_takeUntil h).symm.trans ((congrArg p.getVert (Fin.ext hl)).trans
+    p.getVert_last)
 
 @[deprecated (since := "2026-05-25")] alias length_takeUntil_lt := length_takeUntil_lt_length
+
+section Map
+
+variable {V' : Type*} [DecidableEq V'] {G' : SimpleGraph V'} (f : G →g G') (p : G.Walk v w)
+
+/-- The first visit to the image vertex can only occur earlier under a graph map. -/
+theorem length_takeUntil_map_le (h : u ∈ p.support) :
+    ((p.map f).takeUntil (f u) (by rw [support_map]; exact List.mem_map_of_mem h)).length ≤
+      (p.takeUntil u h).length := by
+  have hi := p.length_takeUntil_le_length h
+  refine length_takeUntil_le_of_getVert (i := ⟨(p.takeUntil u h).length, ?_⟩) _ ?_
+  · rw [length_map]
+    exact Nat.lt_succ_of_le hi
+  · rw [getVert_map]
+    exact congrArg f (p.getVert_length_takeUntil h)
+
+/-- The first visit stays at the same position exactly when no earlier vertex maps to the
+target. This does not require the graph map to be injective elsewhere. -/
+theorem length_takeUntil_map_eq_iff (h : u ∈ p.support) :
+    ((p.map f).takeUntil (f u) (by rw [support_map]; exact List.mem_map_of_mem h)).length =
+      (p.takeUntil u h).length ↔
+      ∀ i : Fin (p.length + 1), i.val < (p.takeUntil u h).length → f (p.getVert i) ≠ f u := by
+  have hm : f u ∈ (p.map f).support := by rw [support_map]; exact List.mem_map_of_mem h
+  constructor
+  · intro he i hi
+    let j : Fin ((p.map f).length + 1) := ⟨i.val, by rw [length_map]; exact i.isLt⟩
+    have hj := (p.map f).getVert_lt_length_takeUntil_ne hm (i := j) (he.symm ▸ hi)
+    rw [getVert_map] at hj
+    exact hj
+  · intro hne
+    apply (p.length_takeUntil_map_le f h).eq_of_not_lt
+    intro hlt
+    have he := (p.map f).getVert_length_takeUntil hm
+    rw [getVert_map] at he
+    exact hne _ hlt he
+
+end Map
 
 lemma length_dropUntil_lt_length {u v w : V} {p : G.Walk v w} (h : u ∈ p.support) (huv : u ≠ v) :
     (p.dropUntil u h).length < p.length := by
@@ -370,15 +425,14 @@ lemma rotate_eq_nil {c : G.Walk v v} (h) : c.rotate u h = nil ↔ c = nil := by 
 
 end WalkDecomp
 
-/-- Given a walk `p` and a node in the support, there exists a natural `n`, such that given node
-is the `n`-th node (zero-indexed) in the walk. In addition, `n` is at most the length of the walk.
-Due to the definition of `getVert` it would otherwise be legal to return a larger `n` for the last
-node. -/
+/-- Vertex membership in a walk is witnessed by a position in its support. -/
 theorem mem_support_iff_exists_getVert {u v w : V} {p : G.Walk v w} :
-    u ∈ p.support ↔ ∃ n, p.getVert n = u ∧ n ≤ p.length := by
-  classical
-  exact Iff.intro
-    (fun h ↦ ⟨_, p.getVert_length_takeUntil h, p.length_takeUntil_le_length h⟩)
-    (fun ⟨_, h, _⟩ ↦ h ▸ getVert_mem_support _ _)
+    u ∈ p.support ↔ ∃ i : Fin (p.length + 1), p.getVert i = u := by
+  constructor
+  · intro h
+    obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.mp h
+    exact ⟨_, (p.support_getElem_eq_getVert hi).symm.trans he⟩
+  · rintro ⟨i, rfl⟩
+    exact p.getVert_mem_support i
 
 end SimpleGraph.Walk

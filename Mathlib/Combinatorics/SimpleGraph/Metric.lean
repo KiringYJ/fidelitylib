@@ -150,10 +150,11 @@ lemma edist_eq_two_iff {u v : V} :
   · simp +decide [← G.edist_eq_zero_iff.not (b := u = v), h]
   · simp +decide [← edist_eq_one_iff_adj, h]
   · obtain ⟨w, hw⟩ := exists_walk_of_edist_eq_coe h
-    use w.getVert 1
-    suffices w.getVert 1 ∈ G.commonNeighbors (w.getVert 0) (w.getVert w.length) by simpa
-    refine hw ▸ G.mem_commonNeighbors.mp ?_
-    exact ⟨w.adj_getVert_succ (by simp [hw]), (w.adj_getVert_succ (by simp [hw])).symm⟩
+    cases w with | nil => simp at hw | cons h₁ w
+    cases w with | nil => simp at hw | cons h₂ w
+    cases w with
+    | nil => exact ⟨_, G.mem_commonNeighbors.mpr ⟨h₁, h₂.symm⟩⟩
+    | cons => simp at hw
   · obtain ⟨w, hw⟩ := h.2.2
     rw [mem_commonNeighbors] at hw
     have := (Walk.cons hw.1 <| .cons hw.2.symm .nil).edist_le
@@ -343,23 +344,17 @@ of length at least two: the first and third nodes are different and not connecte
 lemma Walk.exists_adj_adj_not_adj_ne {p : G.Walk v w} (hp : p.length = G.dist v w p.reachable)
     (hl : 1 < G.dist v w p.reachable) :
     ∃ (x a b : V), G.Adj x a ∧ G.Adj a b ∧ ¬ G.Adj x b ∧ x ≠ b := by
-  use v, p.getVert 1, p.getVert 2
-  have hnp : ¬p.Nil := by grind [Nil.length_eq_zero]
-  have : p.tail.tail.length < p.tail.length := by
-    rw [← p.tail.length_tail_add_one (by
-      simp only [not_nil_iff_lt_length, ← p.length_tail_add_one hnp] at hp ⊢
-      lia)]
+  rw [← hp] at hl
+  cases p with | nil => simp at hl | cons h₁ p
+  cases p with | nil => simp at hl | cons h₂ p
+  rw [length_cons, length_cons] at hp
+  refine ⟨_, _, _, h₁, h₂, fun h ↦ ?_, fun he ↦ ?_⟩
+  · have := dist_le (p.cons h)
+    rw [length_cons] at this
     lia
-  have : p.tail.length < p.length := by rw [← p.length_tail_add_one hnp]; lia
-  by_cases hv : v = p.getVert 2
-  · have : G.dist v w p.reachable ≤ p.tail.tail.length := by
-      simpa [hv, p.getVert_tail] using dist_le p.tail.tail
+  · subst v
+    have := dist_le p
     lia
-  by_cases hadj : G.Adj v (p.getVert 2)
-  · have : G.dist v w p.reachable ≤ p.tail.tail.length + 1 :=
-      dist_le <| p.tail.tail.cons <| p.getVert_tail ▸ hadj
-    lia
-  exact ⟨p.adj_snd hnp, p.adj_getVert_succ (hp ▸ hl), hadj, hv⟩
 
 end dist
 

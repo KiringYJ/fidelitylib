@@ -70,8 +70,16 @@ Note that `u` and `v` may be the same. -/
 @[simps]
 def walkLengthTwoEquivCommonNeighbors (u v : V) :
     {p : G.Walk u v // p.length = 2} ≃ G.commonNeighbors u v where
-  toFun p := ⟨p.val.snd, match p with
-    | ⟨.cons _ (.cons _ .nil), _⟩ => ⟨‹G.Adj u _›, ‹G.Adj _ v›.symm⟩⟩
+  toFun p := ⟨p.val.snd (Walk.not_nil_iff_lt_length.mpr (by rw [p.property]; decide)), by
+    obtain ⟨p, hp⟩ := p
+    cases p with
+    | nil => simp at hp
+    | cons hu q =>
+      cases q with
+      | nil => simp at hp
+      | cons hv r =>
+        have he : r.length = 0 := by simpa using hp
+        exact ⟨hu, (Walk.eq_of_length_eq_zero he) ▸ hv.symm⟩⟩
   invFun w := ⟨w.prop.1.toWalk.concat w.prop.2.symm, rfl⟩
   left_inv | ⟨.cons _ (.cons _ .nil), hp⟩ => by rfl
 

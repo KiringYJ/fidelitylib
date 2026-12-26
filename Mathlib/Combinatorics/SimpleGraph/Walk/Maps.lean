@@ -107,8 +107,30 @@ theorem edges_map : (p.map f).edges = p.edges.map (Sym2.map f) := by
 theorem edgeSet_map : (p.map f).edgeSet = Sym2.map f '' p.edgeSet := by ext; simp
 
 @[simp]
-theorem getVert_map (n : ℕ) : (p.map f).getVert n = f (p.getVert n) := by
-  induction p generalizing n <;> cases n <;> simp [*]
+theorem getVert_map (i : Fin ((p.map f).length + 1)) :
+    (p.map f).getVert i = f (p.getVert ⟨i.val, by rw [← length_map f p]; exact i.isLt⟩) := by
+  obtain ⟨i, hi⟩ := i
+  rw [getVert_eq_support_getElem _ (Nat.le_of_lt_succ hi),
+    getVert_eq_support_getElem _ (by simpa using Nat.le_of_lt_succ hi : i ≤ p.length)]
+  simp only [support_map, List.getElem_map]
+
+lemma getVert_map_min (n : ℕ) :
+    (p.map f).getVert ⟨min n (p.map f).length, Nat.lt_succ_of_le (min_le_right _ _)⟩ =
+      f (p.getVert ⟨min n p.length, Nat.lt_succ_of_le (min_le_right _ _)⟩) := by
+  rw [getVert_map]
+  simp only [length_map]
+
+/-- A graph map preserves the cut after a specified number of edges, even if it identifies
+vertices on opposite sides of the cut. -/
+theorem map_take (n : ℕ) :
+    (p.take n).map f = ((p.map f).take n).copy rfl (p.getVert_map_min f n) := by
+  apply ext_support
+  simp [support_take]
+
+theorem map_drop (n : ℕ) :
+    (p.drop n).map f = ((p.map f).drop n).copy (p.getVert_map_min f n) rfl := by
+  apply ext_support
+  simp
 
 theorem map_injective_of_injective {f : G →g G'} (hinj : Function.Injective f) (u v : V) :
     Function.Injective (Walk.map f : G.Walk u v → G'.Walk (f u) (f v)) := by

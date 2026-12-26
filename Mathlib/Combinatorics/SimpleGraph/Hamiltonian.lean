@@ -112,21 +112,24 @@ end
 def IsHamiltonian.supportGetEquiv (hp : p.IsHamiltonian) : Fin p.support.length ≃ α :=
   p.support.getEquivOfForallCountEqOne hp
 
-/-- If a path `p` is Hamiltonian, then `p.getVert` defines an equivalence between
-`Fin p.support.length` and `α`. -/
-@[simps]
-def IsHamiltonian.getVertEquiv (hp : p.IsHamiltonian) : Fin p.support.length ≃ α where
-  toFun := p.getVert ∘ Fin.val
-  invFun := hp.supportGetEquiv.invFun
-  left_inv := p.getVert_comp_val_eq_get_support ▸ hp.supportGetEquiv.left_inv
-  right_inv := p.getVert_comp_val_eq_get_support ▸ hp.supportGetEquiv.right_inv
+/-- A Hamiltonian path visits each vertex at a unique position. -/
+@[simps!]
+def IsHamiltonian.getVertEquiv (hp : p.IsHamiltonian) : Fin (p.length + 1) ≃ α where
+  toFun := p.getVert
+  invFun x := (hp.supportGetEquiv.symm x).cast p.length_support
+  left_inv i := by
+    apply hp.isPath.getVert_injective
+    rw [getVert_eq_support_get]
+    exact hp.supportGetEquiv.apply_symm_apply _
+  right_inv x := by
+    rw [getVert_eq_support_get]
+    exact hp.supportGetEquiv.apply_symm_apply _
 
 theorem isHamiltonian_iff_support_get_bijective : p.IsHamiltonian ↔ p.support.get.Bijective :=
   p.support.get_bijective_iff.symm
 
 theorem IsHamiltonian.getVert_surjective (hp : p.IsHamiltonian) : p.getVert.Surjective :=
-  .of_comp <| p.getVert_comp_val_eq_get_support ▸
-    isHamiltonian_iff_support_get_bijective.mp hp |>.surjective
+  hp.getVertEquiv.surjective
 
 omit [DecidableEq β] in
 theorem IsHamiltonian.injective_of_isPath_map (hp : p.IsHamiltonian) (h : (p.map f).IsPath) :
@@ -169,9 +172,9 @@ lemma IsHamiltonianCycle.map (hf : Bijective f)
     intro x
     rcases p with (_ | ⟨y, p⟩)
     · cases hp.ne_nil rfl
-    simp only [map_cons, getVert_cons_succ, tail_cons, support_copy, support_map]
+    simp only [map_cons, tail_cons, support_copy, support_map]
     rw [List.count_map_of_injective _ _ hf.injective]
-    simpa using hp.isHamiltonian_tail x
+    simpa only [tail_cons, support_copy] using hp.isHamiltonian_tail x
 
 /-- If a cycle `p` is Hamiltonian then the graph has finitely many vertices. -/
 protected lemma IsHamiltonianCycle.finite (hp : p.IsHamiltonianCycle) : Finite α :=

@@ -148,16 +148,10 @@ theorem Iso.symm_apply_reachable {G : SimpleGraph V} {G' : SimpleGraph V'} {φ :
 lemma Reachable.mem_subgraphVerts {u v} {H : G.Subgraph} (hr : G.Reachable u v)
     (h : ∀ v ∈ H.verts, ∀ w, G.Adj v w → H.Adj v w)
     (hu : u ∈ H.verts) : v ∈ H.verts := by
-  let rec aux {v' : V} (hv' : v' ∈ H.verts) (p : G.Walk v' v) : v ∈ H.verts := by
-    by_cases hnp : p.Nil
-    · exact hnp.eq ▸ hv'
-    exact aux (H.edge_vert (h _ hv' _ (Walk.adj_snd hnp)).symm) p.tail
-  termination_by p.length
-  decreasing_by {
-    rw [← Walk.length_tail_add_one hnp]
-    lia
-  }
-  exact aux hu hr.some
+  obtain ⟨p⟩ := hr
+  induction p with
+  | nil => exact hu
+  | cons hadj _ ih => exact ih (H.edge_vert (h _ hu _ hadj).symm)
 
 variable (G)
 
@@ -963,8 +957,9 @@ lemma IsTrail.not_mem_support_of_subsingleton_neighborSet (hw : w.IsTrail) (hxu 
   obtain ⟨y, -, hxy⟩ := adj_of_mem_walk_support w (by rintro ⟨⟩; simp_all) hxw
   refine hw.not_mem_support_of_not_reachable (x := y) ?_ ?_ hxw <;>
   · rintro ⟨p⟩
-    obtain ⟨hx₂, -, hy₂⟩ : G.Adj x p.penultimate ∧ _ ∧ ¬p.penultimate = y := by
-      simpa using p.reverse.adj_snd (not_nil_of_ne ‹_›)
+    have hn : ¬p.reverse.Nil := not_nil_of_ne ‹_›
+    obtain ⟨hx₂, -, hy₂⟩ : G.Adj x (p.reverse.snd hn) ∧ _ ∧ p.reverse.snd hn ≠ y := by
+      simpa using p.reverse.adj_snd hn
     exact hy₂ <| hx hx₂ hxy
 
 end Walk

@@ -165,13 +165,9 @@ theorem IsTree.coe_subgraphOfAdj {u v : V} (h : G.Adj u v) : G.subgraphOfAdj h |
   refine ⟨Subgraph.subgraphOfAdj_connected h, fun w p hp ↦ ?_⟩
   have : _ = _ := p.adj_snd hp.not_nil
   have : _ = _ := p.adj_penultimate hp.not_nil
-  #adaptation_note /-- Before https://github.com/leanprover/lean4/pull/13166
-  (replacing grind's canonicalizer with a type-directed normalizer), `grind` closed this goal.
-  It is not yet clear whether this is due to defeq abuse in Mathlib or a problem in the new
-  canonicalizer; a minimization would help. The original proof was:
-  `grind [Sym2.eq_iff, IsCycle.snd_ne_penultimate]` -/
-  simp_all
-  grind [IsCycle.snd_ne_penultimate]
+  apply hp.snd_ne_penultimate
+  apply Subtype.ext
+  grind [Sym2.eq_iff]
 
 theorem isAcyclic_iff_forall_isBridge : G.IsAcyclic ↔ ∀ ⦃e⦄, e ∈ G.edgeSet → G.IsBridge e where
   mp hG e he := isBridge_iff_forall_cycle_notMem he |>.mpr fun v p hc ↦ hG p hc |>.elim
@@ -190,7 +186,7 @@ theorem isAcyclic_iff_subsingleton_path : G.IsAcyclic ↔ ∀ u v, Subsingleton 
   refine ⟨fun h u v ↦ ⟨fun p q ↦ ?_⟩, fun h v c hc ↦ ?_⟩
   · have := p.isPath.exists_isCycle_of_ne q.isPath
     grind [IsAcyclic, Subtype.coe_inj]
-  · have := h _ v |>.elim ⟨_, hc.isPath_tail⟩ ⟨_, .of_adj <| c.adj_snd hc.not_nil |>.symm⟩
+  · have := h _ v |>.elim ⟨_, hc.isPath_tail⟩ ⟨_, .of_adj <| c.adj_tail hc.not_nil |>.symm⟩
     grind [length_cons, length_nil, hc.three_le_length, c.length_tail_add_one hc.not_nil]
 
 alias ⟨IsAcyclic.subsingleton_path, _⟩ := isAcyclic_iff_subsingleton_path
@@ -209,16 +205,18 @@ theorem isAcyclic_iff_path_unique : G.IsAcyclic ↔ ∀ ⦃v w : V⦄ (p q : G.P
   isAcyclic_iff_subsingleton_path.trans <| forall₂_congr fun _ _ ↦ subsingleton_iff
 
 theorem IsAcyclic.eq_snd_of_adj_start (h : G.IsAcyclic) {u v w : V} {p : G.Walk u v} (hp : p.IsPath)
-    (hadj : G.Adj u w) (hsupp : w ∈ p.support) : w = p.snd := by
+    (hadj : G.Adj u w) (hsupp : w ∈ p.support) :
+    w = p.snd (not_nil_of_mem_support hadj.ne' hsupp) := by
   classical
-  have := h.subsingleton_path u w |>.elim ⟨_, hp.takeUntil hsupp⟩ <| .singleton hadj
-  grind [p.getVert_length_takeUntil hsupp, Path.singleton_coe, length]
+  have he : p.takeUntil w hsupp = .cons hadj .nil :=
+    Subtype.mk.inj <| h.subsingleton_path u w |>.elim ⟨_, hp.takeUntil hsupp⟩ (.singleton hadj)
+  refine hp.eq_snd_of_mem_edges (p.edges_takeUntil_subset_edges hsupp ?_)
+  simp [he]
 
 theorem IsAcyclic.eq_penultimate_of_adj_end (h : G.IsAcyclic) {u v w : V} {p : G.Walk u v}
-    (hp : p.IsPath) (hadj : G.Adj v w) (hsupp : w ∈ p.support) : w = p.penultimate := by
-  rw [← snd_reverse]
-  apply h.eq_snd_of_adj_start hp.reverse hadj
-  simpa
+    (hp : p.IsPath) (hadj : G.Adj v w) (hsupp : w ∈ p.support) :
+    w = p.penultimate (by intro hn; cases hn; exact hadj.ne' (mem_support_nil_iff.mp hsupp)) := by
+  exact (h.eq_snd_of_adj_start hp.reverse hadj (by simpa)).trans (p.snd_reverse _)
 
 lemma IsAcyclic.mem_support_of_ne_mem_support_of_adj_of_isPath (hG : G.IsAcyclic) {u v w : V}
     {p : G.Walk u v} {q : G.Walk u w} (hp : p.IsPath) (hq : q.IsPath) (hadj : G.Adj v w)
@@ -286,9 +284,10 @@ theorem IsAcyclic.isPath_iff_isChain (hG : G.IsAcyclic) {v w : V} (p : G.Walk v 
       refine ⟨⟨?_, edges_nodup_of_support_nodup this⟩, this⟩
       by_contra hhh
       refine hcc.1 s(u', v') ?_ rfl
-      rw [← tail.cons_tail_eq (by simp [not_nil_iff_lt_length, h'])]
+      have hn := not_nil_iff_lt_length.mpr h'
+      rw [← tail.cons_tail_eq hn]
       have := IsPath.mk' this |>.eq_snd_of_mem_edges (Sym2.eq_swap ▸ hhh)
-      simp [this, snd_takeUntil head.ne]
+      simp [this, snd_takeUntil head.ne, tail.tail_start_eq_snd hn]
 
 theorem IsAcyclic.isPath_iff_isTrail (hG : G.IsAcyclic) {v w : V} (p : G.Walk v w) :
     p.IsPath ↔ p.IsTrail :=
@@ -316,9 +315,10 @@ lemma IsTree.card_edgeFinset [Fintype V] [Fintype G.edgeSet] (hG : G.IsTree) :
     rw [dart_edge_eq_iff] at h
     obtain (h | h) := h
     · exact (congrArg (·.fst) h)
-    · have h1 : ((f a).firstDart <| not_nil_of_ne (by simpa using ha)).snd = b :=
-        congrArg (·.snd) h
-      have h3 := congrArg length (hf' _ ((f _).tail.copy h1 rfl) ?_)
+    · have hn : ¬ (f a).Nil := not_nil_of_ne (by simpa using ha)
+      have h1 : (f a).snd hn = b := congrArg (·.snd) h
+      have h3 := congrArg length (hf' _ ((f a).tail.copy
+        (((f a).tail_start_eq_snd hn).trans h1) rfl) ?_)
       · rw [length_copy, ← add_left_inj 1,
           length_tail_add_one (not_nil_of_ne (by simpa using ha))] at h3
         lia
@@ -553,8 +553,10 @@ lemma Connected.induce_compl_singleton_of_degree_eq_one (hconn : G.Connected) {v
   subst_vars
   refine List.nodup_iff_forall_not_duplicate.mp (pwu.append pux).toPath.nodup_support u ?_
   rw [p_eq_pwzx, support_append, List.duplicate_iff_two_le_count, List.count_append]
-  have := List.one_le_count_iff.mpr (pwz.getVert_mem_support (pwz.length ∸ 1))
-  simp only [hu _ (pwz.adj_penultimate (not_nil_of_ne (by aesop))).symm] at this
+  have hn : ¬pwz.Nil := not_nil_of_ne (by aesop)
+  have hm : pwz.penultimate hn ∈ pwz.support := pwz.getVert_mem_support _
+  have := List.one_le_count_iff.mpr hm
+  rw [hu _ (pwz.adj_penultimate hn).symm] at this
   have := List.one_le_count_iff.mpr (pzx.snd_mem_tail_support (not_nil_of_ne (by aesop)))
   rw [hu _ (pzx.adj_snd (not_nil_of_ne (by aesop)))] at this
   lia
