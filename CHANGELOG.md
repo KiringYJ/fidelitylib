@@ -16,6 +16,12 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Adjoined roots.** Use `h.map g = x` to say that `g` represents `x`. The inverse
+  of the first isomorphism now recovers the unique kernel class, and `IsAdjoinRoot.lift`
+  evaluates through the quotient. Over a nontrivial commutative ring, every class has
+  a unique representative below the defining degree exactly when the leading coefficient
+  is a unit. Use `h.toMonic hf` to obtain the monic presentation in this case.
+  See [#262](https://github.com/KiringYJ/fidelitylib/issues/262).
 - **Positive Mellin sources.** The Hurwitz kernels and the functions of a `WeakFEPair` take
   positive real arguments. Continued values still require target-valued Mellin integrals.
   A strong pair over an incomplete space can have values everywhere and fail to be differentiable.
