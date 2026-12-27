@@ -58,8 +58,8 @@ section GammaPDF
 `0 < r`. -/
 @[nolint unusedArguments]
 noncomputable
-def gammaPDFReal (a r : ℝ) (_ha : 0 < a) (_hr : 0 < r) (x : ℝ) : ℝ :=
-  if 0 ≤ x then r ^ a / (Gamma a) * x ^ (a - 1) * exp (-(r * x)) else 0
+def gammaPDFReal (a r : ℝ) (ha : 0 < a) (_hr : 0 < r) (x : ℝ) : ℝ :=
+  if 0 ≤ x then r ^ a / Gamma a (Gamma_regular_of_pos ha) * x ^ (a - 1) * exp (-(r * x)) else 0
 
 /-- The pdf of the gamma distribution, as a function valued in `ℝ≥0∞`, defined for `0 < a` and
 `0 < r`. -/
@@ -69,7 +69,8 @@ def gammaPDF (a r : ℝ) (ha : 0 < a) (hr : 0 < r) (x : ℝ) : ℝ≥0∞ :=
 
 lemma gammaPDF_eq {a r : ℝ} (ha : 0 < a) (hr : 0 < r) (x : ℝ) :
     gammaPDF a r ha hr x =
-      ENNReal.ofReal (if 0 ≤ x then r ^ a / (Gamma a) * x ^ (a - 1) * exp (-(r * x)) else 0) :=
+      ENNReal.ofReal (if 0 ≤ x then
+        r ^ a / Gamma a (Gamma_regular_of_pos ha) * x ^ (a - 1) * exp (-(r * x)) else 0) :=
   rfl
 
 lemma gammaPDF_of_neg {a r x : ℝ} (ha : 0 < a) (hr : 0 < r) (hx : x < 0) :
@@ -78,7 +79,8 @@ lemma gammaPDF_of_neg {a r x : ℝ} (ha : 0 < a) (hr : 0 < r) (hx : x < 0) :
 
 lemma gammaPDF_of_nonneg {a r x : ℝ} (ha : 0 < a) (hr : 0 < r) (hx : 0 ≤ x) :
     gammaPDF a r ha hr x =
-      ENNReal.ofReal (r ^ a / (Gamma a) * x ^ (a - 1) * exp (-(r * x))) := by
+      ENNReal.ofReal (r ^ a / Gamma a (Gamma_regular_of_pos ha) *
+        x ^ (a - 1) * exp (-(r * x))) := by
   simp only [gammaPDF_eq, ite_eq_left hx]
 
 /-- The Lebesgue integral of the gamma pdf over nonpositive reals equals 0 -/
@@ -121,8 +123,9 @@ open Measure
 lemma hasBochnerIntegral_gammaPDFReal {a r : ℝ} (ha : 0 < a) (hr : 0 < r) :
     HasBochnerIntegral (gammaPDFReal a r ha hr) 1 volume := by
   have h := ((hasBochnerIntegral_rpow_mul_exp_neg_mul_Ioi ha hr).congr_set
-    Ioi_ae_eq_Ici).smul (r ^ a / Gamma a)
-  have he : r ^ a / Gamma a * ((1 / r) ^ a * Gamma a) = 1 := by
+    Ioi_ae_eq_Ici).smul (r ^ a / Gamma a (Gamma_regular_of_pos ha))
+  have he : r ^ a / Gamma a (Gamma_regular_of_pos ha) *
+      ((1 / r) ^ a * Gamma a (Gamma_regular_of_pos ha)) = 1 := by
     rw [div_mul_eq_mul_div₀, ← mul_assoc, mul_div_assoc₀, div_self, mul_one,
       div_rpow zero_le_one hr.le, one_rpow, mul_one_div₀, div_self]
   simp only [smul_eq_mul, he] at h

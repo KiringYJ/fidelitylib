@@ -48,9 +48,9 @@ section BetaPDF
 /-- The normalizing constant `Γ(α) Γ(β) / Γ(α + β)` of the beta distribution with shape
 parameters `α` and `β`, defined for `0 < α` and `0 < β`. It is the real part of the beta integral
 `Complex.betaIntegral α β hα hβ` (`beta_eq_betaIntegralReal`). -/
-@[nolint unusedArguments]
-noncomputable def beta (α β : ℝ) (_hα : 0 < α) (_hβ : 0 < β) : ℝ :=
-  Real.Gamma α * Real.Gamma β / Real.Gamma (α + β)
+noncomputable def beta (α β : ℝ) (hα : 0 < α) (hβ : 0 < β) : ℝ :=
+  Real.Gamma α (Real.Gamma_regular_of_pos hα) * Real.Gamma β (Real.Gamma_regular_of_pos hβ) /
+    Real.Gamma (α + β) (Real.Gamma_regular_of_pos (add_pos hα hβ))
 
 lemma beta_pos {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) : 0 < beta α β hα hβ :=
   div_pos (mul_pos (Real.Gamma_pos_of_pos hα) (Real.Gamma_pos_of_pos hβ))
@@ -60,7 +60,9 @@ lemma beta_pos {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) : 0 < beta α β hα 
 theorem beta_eq_betaIntegralReal (α β : ℝ) (hα : 0 < α) (hβ : 0 < β) :
     beta α β hα hβ = (betaIntegral α β (by simpa) (by simpa)).re := by
   rw [betaIntegral_eq_Gamma_mul_div]
-  · simp_rw [beta, ← ofReal_add α β, Gamma_ofReal]
+  · simp only [beta, ← ofReal_add α β, Gamma_ofReal α (Real.Gamma_regular_of_pos hα),
+      Gamma_ofReal β (Real.Gamma_regular_of_pos hβ),
+      Gamma_ofReal (α + β) (Real.Gamma_regular_of_pos (add_pos hα hβ))]
     rw [← ofReal_mul, ← ofReal_div _ _ (hs := (Real.Gamma_pos_of_pos (add_pos hα hβ)).ne'.isUnit),
       ofReal_re]
 

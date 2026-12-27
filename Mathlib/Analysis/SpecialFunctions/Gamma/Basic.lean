@@ -16,16 +16,16 @@ This file defines the `Γ` function (of a real or complex variable `s`). We defi
 integral `Γ(s) = ∫ x in Ioi 0, exp (-x) * x ^ (s - 1)` in the range where this integral converges
 (i.e., for `0 < s` in the real case, and `0 < re s` in the complex case).
 
-We show that this integral satisfies `Γ(1) = 1` and `Γ(s + 1) = s * Γ(s)`; hence we can define
-`Γ(s)` for all `s` as the unique function satisfying this recurrence and agreeing with Euler's
-integral in the convergence range. (If `s = -n` for `n ∈ ℕ`, then the function is undefined, and we
-set it to be `0` by convention.)
+The identity `Γ(s + 1) = s * Γ(s)` extends the integral uniquely to all arguments outside
+the nonpositive integers. Both scalar functions take an explicit proof of regularity.
+Use `GammaOn` for calculus on the open regular domain. The entire reciprocal function is
+constructed in `Mathlib.Analysis.SpecialFunctions.Gamma.Beta`.
 
 ## Gamma function: main statements (complex case)
 
 * `Complex.Gamma`: the `Γ` function (of a complex variable).
 * `Complex.Gamma_eq_integral`: for `0 < re s`, `Γ(s)` agrees with Euler's integral.
-* `Complex.Gamma_add_one`: for all `s : ℂ` with `s ≠ 0`, we have `Γ (s + 1) = s Γ(s)`.
+* `Complex.Gamma_add_one`: for all regular `s : ℂ`, we have `Γ (s + 1) = s Γ(s)`.
 * `Complex.Gamma_nat_eq_factorial`: for all `n : ℕ` we have `Γ (n + 1) = n!`.
 
 ## Gamma function: main statements (real case)
@@ -247,74 +247,35 @@ theorem GammaIntegral_add_one {s : ℂ} (hs : 0 < s.re) :
 
 end GammaRecurrence
 
-/-! Now we define `Γ(s)` on the whole complex plane, by recursion. -/
-
+/-! We continue Euler's integral by shifting a regular argument into the right half-plane. -/
 
 section GammaDef
 
-private theorem GammaAux_bound (s : ℂ) (n : ℕ) (h : -s.re < ↑(n + 1)) :
-    -(s + 1).re < ↑n := by
-  rw [Nat.cast_succ] at h
-  rw [add_re, one_re]
-  linarith
+/-- The regular arguments of the Gamma function. -/
+abbrev GammaDomain : Set ℂ := {s | ∀ n : ℕ, s ≠ -n}
 
-/-- The recursion starts from Euler's integral at an argument with positive real part. -/
-private noncomputable def GammaAux : (n : ℕ) → (s : ℂ) → -s.re < ↑n → ℂ
-  | 0, s, h => GammaIntegral s (by simpa using h)
-  | n + 1, s, h => by
-    classical
-    exact if hs : s = 0 then 0 else GammaAux n (s + 1) (GammaAux_bound s n h) / s
+theorem isOpen_GammaDomain : IsOpen GammaDomain := by
+  have h : IsClosed (Set.range fun n : ℕ ↦ -(n : ℂ)) := by
+    apply Topology.IsClosedEmbedding.isClosed_range
+    refine Metric.isClosedEmbedding_of_pairwise_le_dist zero_lt_one ?_
+    intro m n hmn
+    simpa only [dist_neg_neg, ← ofReal_natCast, isometry_ofReal.dist_eq, Nat.dist_cast_real] using
+      (Nat.pairwise_one_le_dist hmn)
+  convert h.isOpen_compl using 1
+  ext s
+  simp [GammaDomain, eq_comm]
 
-private theorem GammaAux_succ (s : ℂ) (n : ℕ) (h : -s.re < ↑n) :
-    GammaAux n s h = GammaAux (n + 1) s
-      (by rw [Nat.cast_succ]; linarith) := by
-  induction n generalizing s with
-  | zero =>
-    have hp : 0 < s.re := by simpa using h
-    have hs : s ≠ 0 := by rintro rfl; simp at hp
-    simp only [GammaAux, dite_eq_right hs]
-    rw [GammaIntegral_add_one hp, mul_comm, mul_div_cancel_right₀]
-  | succ n ih =>
-    have h' := ih (s + 1) (GammaAux_bound s n h)
-    rw [GammaAux, GammaAux, h']
+theorem Gamma_regular_add_one {s : ℂ} (hs : ∀ n : ℕ, s ≠ -n) (n : ℕ) : s + 1 ≠ -n := by
+  intro h
+  apply hs (n + 1)
+  push_cast
+  linear_combination h
 
-private theorem GammaAux_floor (s : ℂ) : -s.re < ↑⌊1 - s.re⌋₊ := by
-  simpa only [sub_sub_cancel_left] using Nat.sub_one_lt_floor (1 - s.re)
-
-/- This definition is deliberately not @[expose]'d, since `GammaAux` is not mathematically
-interesting. -/
-/-- The `Γ` function (of a complex variable `s`). -/
-@[irreducible, pp_nodot] def Gamma (s : ℂ) : ℂ :=
-  GammaAux ⌊1 - s.re⌋₊ s (GammaAux_floor s)
-
-private theorem Gamma_eq_GammaAux (s : ℂ) (n : ℕ) (h : -s.re < ↑n) :
-    Gamma s = GammaAux n s h := by
-  have heq (m k : ℕ) (hm : -s.re < ↑m) :
-      GammaAux m s hm = GammaAux (m + k) s
-        (by rw [Nat.cast_add]; exact lt_add_of_lt_of_nonneg hm (Nat.cast_nonneg _)) := by
-    induction k with
-    | zero => rfl
-    | succ k ih =>
-      rw [ih]
-      exact GammaAux_succ _ _ _
-  unfold Gamma
-  rw [heq _ n, heq n ⌊1 - s.re⌋₊]
-  congr 1
-  exact Nat.add_comm _ _
-
-/-- The recurrence relation for the `Γ` function. -/
-@[grind =]
-theorem Gamma_add_one (s : ℂ) (h2 : s ≠ 0) : Gamma (s + 1) = s * Gamma s := by
-  let n := ⌊1 - s.re⌋₊
-  have t1 : -s.re < ↑(n + 1) := by
-    rw [Nat.cast_succ]
-    exact lt_add_of_lt_of_pos (GammaAux_floor s) one_pos
-  rw [Gamma_eq_GammaAux s (n + 1) t1, Gamma_eq_GammaAux (s + 1) n (GammaAux_bound s n t1),
-    GammaAux, dite_eq_right h2]
-  field_simp
-
-theorem Gamma_eq_integral {s : ℂ} (hs : 0 < s.re) : Gamma s = GammaIntegral s hs :=
-  Gamma_eq_GammaAux s 0 (by norm_cast; linarith)
+theorem Gamma_regular_add_nat {s : ℂ} (hs : ∀ n : ℕ, s ≠ -n) (k n : ℕ) : s + k ≠ -n := by
+  intro h
+  apply hs (n + k)
+  push_cast
+  linear_combination h
 
 /-- The right half-plane avoids every pole of Gamma. -/
 theorem Gamma_regular_of_re_pos {s : ℂ} (hs : 0 < s.re) (n : ℕ) : s ≠ -n := by
@@ -322,74 +283,144 @@ theorem Gamma_regular_of_re_pos {s : ℂ} (hs : 0 < s.re) (n : ℕ) : s ≠ -n :
   rw [hn, neg_re, natCast_re] at hs
   exact (not_lt_of_ge (neg_nonpos.mpr n.cast_nonneg)) hs
 
-@[simp]
-theorem Gamma_one : Gamma 1 = 1 := by rw [Gamma_eq_integral] <;> simp
+theorem Gamma_regular_conj {s : ℂ} (hs : ∀ n : ℕ, s ≠ -n) (n : ℕ) : conj s ≠ -n := by
+  intro h
+  exact hs n (by simpa using congrArg conj h)
 
-theorem Gamma_nat_eq_factorial (n : ℕ) : Gamma (n + 1) = n ! := by
+private theorem GammaAux_bound (s : ℂ) (n : ℕ) (h : -s.re < ↑(n + 1)) :
+    -(s + 1).re < ↑n := by
+  rw [Nat.cast_succ] at h
+  rw [add_re, one_re]
+  linarith
+
+/-- Shift a regular argument to Euler's integral. Every divisor here is nonzero. -/
+private noncomputable def GammaAux :
+    (n : ℕ) → (s : ℂ) → (∀ m : ℕ, s ≠ -m) → -s.re < ↑n → ℂ
+  | 0, s, _, h => GammaIntegral s (by simpa using h)
+  | n + 1, s, hs, h =>
+    Checked.div (GammaAux n (s + 1) (Gamma_regular_add_one hs) (GammaAux_bound s n h)) s
+      (show s ≠ 0 by simpa using hs 0).isUnit
+
+private theorem GammaAux_succ (s : ℂ) (hs : ∀ m : ℕ, s ≠ -m) (n : ℕ) (h : -s.re < ↑n) :
+    GammaAux n s hs h = GammaAux (n + 1) s hs
+      (by rw [Nat.cast_succ]; linarith) := by
+  induction n generalizing s with
+  | zero =>
+    have hp : 0 < s.re := by simpa using h
+    simp only [GammaAux]
+    rw [GammaIntegral_add_one hp, mul_comm, mul_div_cancel_right₀]
+  | succ n ih =>
+    have h' := ih (s + 1) (Gamma_regular_add_one hs) (GammaAux_bound s n h)
+    rw [GammaAux, GammaAux, h']
+
+private theorem GammaAux_floor (s : ℂ) : -s.re < ↑⌊1 - s.re⌋₊ := by
+  simpa only [sub_sub_cancel_left] using Nat.sub_one_lt_floor (1 - s.re)
+
+/-- The complex Gamma function, evaluated away from the nonpositive integers. -/
+@[irreducible, pp_nodot] def Gamma (s : ℂ) (hs : ∀ n : ℕ, s ≠ -n) : ℂ :=
+  GammaAux ⌊1 - s.re⌋₊ s hs (GammaAux_floor s)
+
+/-- Gamma on its regular domain, in the inclusion coordinate. -/
+abbrev GammaOn (s : GammaDomain) : ℂ := Gamma s s.property
+
+theorem Gamma_congr {s t : ℂ} {hs : ∀ n : ℕ, s ≠ -n} {ht : ∀ n : ℕ, t ≠ -n}
+    (h : s = t) : Gamma s hs = Gamma t ht := by subst t; rfl
+
+/-- For results on ambient functions, a representative exists. Only its values on the
+regular domain are specified. -/
+theorem exists_Gamma_extension : ∃ g : ℂ → ℂ, ∀ z hz, g z = Gamma z hz := by
+  refine ⟨Function.extend Subtype.val GammaOn 0, fun z hz ↦ ?_⟩
+  exact Subtype.val_injective.extend_apply GammaOn 0 (⟨z, hz⟩ : GammaDomain)
+
+private theorem Gamma_eq_GammaAux (s : ℂ) (hs : ∀ m : ℕ, s ≠ -m) (n : ℕ) (h : -s.re < ↑n) :
+    Gamma s hs = GammaAux n s hs h := by
+  have heq (m k : ℕ) (hm : -s.re < ↑m) :
+      GammaAux m s hs hm = GammaAux (m + k) s hs
+        (by rw [Nat.cast_add]; exact lt_add_of_lt_of_nonneg hm (Nat.cast_nonneg _)) := by
+    induction k with
+    | zero => rfl
+    | succ k ih =>
+      rw [ih]
+      exact GammaAux_succ _ _ _ _
+  unfold Gamma
+  rw [heq _ n, heq n ⌊1 - s.re⌋₊]
+  congr 1
+  exact Nat.add_comm _ _
+
+/-- The recurrence holds at every regular argument. -/
+@[grind =]
+theorem Gamma_add_one (s : ℂ) (hs : ∀ m : ℕ, s ≠ -m) :
+    Gamma (s + 1) (Gamma_regular_add_one hs) = s * Gamma s hs := by
+  let n := ⌊1 - s.re⌋₊
+  have t1 : -s.re < ↑(n + 1) := by
+    rw [Nat.cast_succ]
+    exact lt_add_of_lt_of_pos (GammaAux_floor s) one_pos
+  rw [Gamma_eq_GammaAux s hs (n + 1) t1,
+    Gamma_eq_GammaAux (s + 1) (Gamma_regular_add_one hs) n (GammaAux_bound s n t1),
+    GammaAux, mul_div_cancel₀]
+
+theorem Gamma_eq_integral {s : ℂ} (hs : 0 < s.re) :
+    Gamma s (Gamma_regular_of_re_pos hs) = GammaIntegral s hs :=
+  Gamma_eq_GammaAux s _ 0 (by norm_cast; linarith)
+
+@[simp]
+theorem Gamma_one : Gamma 1 (Gamma_regular_of_re_pos (by simp)) = 1 := by
+  rw [Gamma_eq_integral (by simp), GammaIntegral_one]
+
+theorem Gamma_nat_eq_factorial (n : ℕ) :
+    Gamma (n + 1) (Gamma_regular_of_re_pos (by rw [add_re, natCast_re, one_re]; positivity)) =
+      n ! := by
   induction n with
   | zero => simp
   | succ n hn =>
-    rw [Gamma_add_one n.succ <| Nat.cast_ne_zero.mpr <| Nat.succ_ne_zero n]
-    simp only [Nat.cast_succ, Nat.factorial_succ, Nat.cast_mul]
-    congr
+    rw [Gamma_add_one _ (Gamma_regular_of_re_pos (by rw [natCast_re]; positivity))]
+    simp only [Nat.cast_succ, Nat.factorial_succ, Nat.cast_mul, hn]
 
 @[simp]
 theorem Gamma_ofNat_eq_factorial (n : ℕ) [(n + 1).AtLeastTwo] :
-    Gamma (ofNat(n + 1) : ℂ) = n ! :=
-  mod_cast Gamma_nat_eq_factorial (n : ℕ)
+    Gamma (ofNat(n + 1) : ℂ) (by
+      change ∀ k : ℕ, ((n + 1 : ℕ) : ℂ) ≠ -k
+      apply Gamma_regular_of_re_pos
+      rw [natCast_re]
+      positivity) = n ! := by
+  refine (Gamma_congr (t := (n : ℂ) + 1) ?_).trans (Gamma_nat_eq_factorial n)
+  exact Nat.cast_succ _
 
-/-- At `0` the Gamma function is undefined; by convention we assign it the value `0`. -/
-@[simp]
-theorem Gamma_zero : Gamma 0 = 0 := by
-  simp only [Gamma, zero_re, sub_zero, Nat.floor_one, GammaAux, dite_eq_left rfl]
-
-/-- At `-n` for `n ∈ ℕ`, the Gamma function is undefined; by convention we assign it the value 0. -/
-theorem Gamma_neg_nat_eq_zero (n : ℕ) : Gamma (-n) = 0 := by
-  induction n with
-  | zero => rw [Nat.cast_zero, neg_zero, Gamma_zero]
-  | succ n IH =>
-    have A : -(n.succ : ℂ) ≠ 0 := by
-      rw [neg_ne_zero, Nat.cast_ne_zero]
-      apply Nat.succ_ne_zero
-    have : -(n : ℂ) = -↑n.succ + 1 := by simp
-    rw [this, Gamma_add_one _ A] at IH
-    contrapose! IH
-    exact mul_ne_zero A IH
-
-theorem Gamma_conj (s : ℂ) : Gamma (conj s) = conj (Gamma s) := by
-  have hc (n : ℕ) (s : ℂ) (hs : -s.re < ↑n) :
-      Gamma (conj s) = conj (Gamma s) := by
+theorem Gamma_conj (s : ℂ) (hreg : ∀ m : ℕ, s ≠ -m) :
+    Gamma (conj s) (Gamma_regular_conj hreg) = conj (Gamma s hreg) := by
+  have hc (n : ℕ) (s : ℂ) (hs : -s.re < ↑n) (hr : ∀ m : ℕ, s ≠ -m) :
+      Gamma (conj s) (Gamma_regular_conj hr) = conj (Gamma s hr) := by
     induction n generalizing s with
     | zero =>
       have hp : 0 < s.re := by simpa using hs
       rw [Gamma_eq_integral (s := conj s) hp, Gamma_eq_integral hp, GammaIntegral_conj]
     | succ n ih =>
-      by_cases h : s = 0
-      · simp [h]
-      have h' := ih (s + 1) (GammaAux_bound s n hs)
-      rw [map_add, map_one, Gamma_add_one _ ((map_ne_zero conj).mpr h), Gamma_add_one _ h,
-        map_mul] at h'
+      have h : s ≠ 0 := by simpa using hr 0
+      have h' := ih (s + 1) (GammaAux_bound s n hs) (Gamma_regular_add_one hr)
+      have heq : conj (s + 1) = conj s + 1 := by rw [map_add, map_one]
+      rw [Gamma_congr (ht := Gamma_regular_add_one (Gamma_regular_conj hr)) heq,
+        Gamma_add_one _ (Gamma_regular_conj hr), Gamma_add_one _ hr, map_mul] at h'
       exact mul_left_cancel₀ ((map_ne_zero conj).mpr h) h'
-  exact hc _ s (GammaAux_floor s)
-
+  exact hc _ s (GammaAux_floor s) hreg
 
 /-- Euler's integral after a positive scaling of its input. -/
 lemma hasBochnerIntegral_cpow_mul_exp_neg_mul_Ioi {a : ℂ} {r : ℝ}
     (ha : 0 < a.re) (hr : 0 < r) :
     HasBochnerIntegral (fun t : ℝ ↦ (t : ℂ) ^ (a - 1) * exp (-(r * t)))
-      ((1 / (r : ℂ)) ^ a * Gamma a) (volume.restrict (Ioi 0)) := by
+      ((1 / (r : ℂ)) ^ a * Gamma a (Gamma_regular_of_re_pos ha)) (volume.restrict (Ioi 0)) := by
   have aux : (1 / (r : ℂ)) ^ a = 1 / (r : ℂ) * (1 / (r : ℂ)) ^ (a - 1) := by
     nth_rewrite 2 [← cpow_one (1 / (r : ℂ))]
     rw [← cpow_add _ _ (one_div_ne_zero (ha := (ofReal_ne_zero.mpr hr.ne').isUnit)),
       add_sub_cancel]
   have h0 : HasBochnerIntegral (fun t : ℝ ↦ ↑(Real.exp (-t)) * (t : ℂ) ^ (a - 1))
-      (Gamma a) (volume.restrict (Ioi (r * 0))) := by
+      (Gamma a (Gamma_regular_of_re_pos ha)) (volume.restrict (Ioi (r * 0))) := by
     rw [mul_zero, Gamma_eq_integral ha]
     exact hasBochnerIntegral_integral (GammaIntegral_convergent ha).bochnerIntegralExists
   have h := (hasBochnerIntegral_comp_mul_left_Ioi _ _ hr h0).smul_of_comm
     ((1 / (r : ℂ)) ^ (a - 1))
   rw [aux, mul_assoc, mul_left_comm (1 / (r : ℂ))]
-  have he : (1 / (r : ℂ)) * Gamma a = r⁻¹ • Gamma a := by
+  have he : (1 / (r : ℂ)) * Gamma a (Gamma_regular_of_re_pos ha) =
+      r⁻¹ • Gamma a (Gamma_regular_of_re_pos ha) := by
     rw [real_smul, ofReal_inv (hr := hr.ne'.isUnit), one_div₀]
   rw [he]
   refine h.congr ?_
@@ -407,7 +438,7 @@ function, for complex `a`. -/
 lemma integral_cpow_mul_exp_neg_mul_Ioi {a : ℂ} {r : ℝ} (ha : 0 < a.re) (hr : 0 < r) :
     integral (volume.restrict (Ioi 0)) (fun t : ℝ ↦ (t : ℂ) ^ (a - 1) * exp (-(r * t)))
       (hasBochnerIntegral_cpow_mul_exp_neg_mul_Ioi ha hr).bochnerIntegralExists =
-        (1 / (r : ℂ)) ^ a * Gamma a :=
+        (1 / (r : ℂ)) ^ a * Gamma a (Gamma_regular_of_re_pos ha) :=
   (hasBochnerIntegral_cpow_mul_exp_neg_mul_Ioi ha hr).integral_eq
 
 end GammaDef
@@ -416,50 +447,95 @@ end Complex
 
 namespace Real
 
-/-- The `Γ` function (of a real variable `s`). -/
-@[pp_nodot, expose] def Gamma (s : ℝ) : ℝ :=
-  (Complex.Gamma s).re
+
+/-- The regular arguments of the Gamma function. -/
+abbrev GammaDomain : Set ℝ := {s | ∀ n : ℕ, s ≠ -n}
+
+theorem isOpen_GammaDomain : IsOpen GammaDomain := by
+  have h : IsClosed (Set.range fun n : ℕ ↦ -(n : ℝ)) := by
+    apply Topology.IsClosedEmbedding.isClosed_range
+    refine Metric.isClosedEmbedding_of_pairwise_le_dist zero_lt_one ?_
+    intro m n hmn
+    simpa only [dist_neg_neg, Nat.dist_cast_real] using
+      (Nat.pairwise_one_le_dist hmn)
+  convert h.isOpen_compl using 1
+  ext s
+  simp [GammaDomain, eq_comm]
+
+theorem Gamma_regular_add_one {s : ℝ} (hs : ∀ n : ℕ, s ≠ -n) (n : ℕ) : s + 1 ≠ -n := by
+  intro h
+  apply hs (n + 1)
+  push_cast
+  linear_combination h
+
+theorem Gamma_regular_add_nat {s : ℝ} (hs : ∀ n : ℕ, s ≠ -n) (k n : ℕ) : s + k ≠ -n := by
+  intro h
+  apply hs (n + k)
+  push_cast
+  linear_combination h
+
+/-- Every positive argument is regular for the real Gamma function. -/
+theorem Gamma_regular_of_pos {s : ℝ} (hs : 0 < s) (n : ℕ) : s ≠ -n :=
+  ne_of_gt (lt_of_le_of_lt (neg_nonpos.mpr n.cast_nonneg) hs)
+
+theorem _root_.Complex.Gamma_regular_ofReal {s : ℝ} (hs : ∀ n : ℕ, s ≠ -n)
+    (n : ℕ) : (s : ℂ) ≠ -n := by
+  rw [← Complex.ofReal_natCast, ← Complex.ofReal_neg, Ne, Complex.ofReal_inj]
+  exact hs n
+
+/-- The real Gamma function, evaluated away from the nonpositive integers. -/
+@[pp_nodot, expose] def Gamma (s : ℝ) (hs : ∀ n : ℕ, s ≠ -n) : ℝ :=
+  (Complex.Gamma s (Complex.Gamma_regular_ofReal hs)).re
+
+/-- Gamma on its regular domain, in the inclusion coordinate. -/
+abbrev GammaOn (s : GammaDomain) : ℝ := Gamma s s.property
+
+theorem Gamma_congr {s t : ℝ} {hs : ∀ n : ℕ, s ≠ -n} {ht : ∀ n : ℕ, t ≠ -n}
+    (h : s = t) : Gamma s hs = Gamma t ht := by subst t; rfl
+
+/-- For results on ambient functions, a representative exists. Only its values on the
+regular domain are specified. -/
+theorem exists_Gamma_extension : ∃ g : ℝ → ℝ, ∀ z hz, g z = Gamma z hz := by
+  refine ⟨Function.extend Subtype.val GammaOn 0, fun z hz ↦ ?_⟩
+  exact Subtype.val_injective.extend_apply GammaOn 0 (⟨z, hz⟩ : GammaDomain)
 
 theorem Gamma_eq_integral {s : ℝ} (hs : 0 < s) :
-    Gamma s = integral (volume.restrict (Ioi 0))
+    Gamma s (Gamma_regular_of_pos hs) = integral (volume.restrict (Ioi 0))
       (fun x : ℝ ↦ exp (-x) * x ^ (s - 1)) (GammaIntegral_convergent hs).bochnerIntegralExists := by
   rw [Gamma, Complex.Gamma_eq_integral (RCLike.ofReal_pos.mp hs), Complex.GammaIntegral_ofReal,
     Complex.ofReal_re]
 
-theorem Gamma_add_one {s : ℝ} (hs : s ≠ 0) : Gamma (s + 1) = s * Gamma s := by
-  simp_rw [Gamma]
-  rw [Complex.ofReal_add, Complex.ofReal_one, Complex.Gamma_add_one, Complex.re_ofReal_mul]
-  rwa [Complex.ofReal_ne_zero]
+theorem Gamma_add_one {s : ℝ} (hs : ∀ n : ℕ, s ≠ -n) :
+    Gamma (s + 1) (Gamma_regular_add_one hs) = s * Gamma s hs := by
+  have heq : (↑(s + 1) : ℂ) = (s : ℂ) + 1 := by simp
+  rw [Gamma, Gamma,
+    Complex.Gamma_congr (ht := Complex.Gamma_regular_add_one (Complex.Gamma_regular_ofReal hs)) heq,
+    Complex.Gamma_add_one _ (Complex.Gamma_regular_ofReal hs), Complex.re_ofReal_mul]
 
 @[simp]
-theorem Gamma_one : Gamma 1 = 1 := by
-  rw [Gamma, Complex.ofReal_one, Complex.Gamma_one, Complex.one_re]
+theorem Gamma_one : Gamma 1 (Gamma_regular_of_pos zero_lt_one) = 1 := by
+  rw [Gamma, Complex.Gamma_congr (ht := Complex.Gamma_regular_of_re_pos (by simp))
+    Complex.ofReal_one, Complex.Gamma_one, Complex.one_re]
 
-theorem _root_.Complex.Gamma_ofReal (s : ℝ) : Complex.Gamma (s : ℂ) = Gamma s := by
-  rw [Gamma, eq_comm, ← Complex.conj_eq_iff_re, ← Complex.Gamma_conj, Complex.conj_ofReal]
+theorem _root_.Complex.Gamma_ofReal (s : ℝ) (hs : ∀ n : ℕ, s ≠ -n) :
+    Complex.Gamma (s : ℂ) (Complex.Gamma_regular_ofReal hs) = Gamma s hs := by
+  rw [Gamma, eq_comm, ← Complex.conj_eq_iff_re, ← Complex.Gamma_conj]
+  exact Complex.Gamma_congr (Complex.conj_ofReal _)
 
-theorem Gamma_nat_eq_factorial (n : ℕ) : Gamma (n + 1) = n ! := by
-  rw [Gamma, Complex.ofReal_add, Complex.ofReal_natCast, Complex.ofReal_one,
-    Complex.Gamma_nat_eq_factorial, ← Complex.ofReal_natCast, Complex.ofReal_re]
+theorem Gamma_nat_eq_factorial (n : ℕ) :
+    Gamma (n + 1) (Gamma_regular_of_pos (by positivity)) = n ! := by
+  rw [← Complex.ofReal_inj, ← Complex.Gamma_ofReal, Complex.ofReal_natCast]
+  exact (Complex.Gamma_congr (by push_cast; rfl)).trans (Complex.Gamma_nat_eq_factorial n)
 
 @[simp]
 theorem Gamma_ofNat_eq_factorial (n : ℕ) [(n + 1).AtLeastTwo] :
-    Gamma (ofNat(n + 1) : ℝ) = n ! :=
-  mod_cast Gamma_nat_eq_factorial (n : ℕ)
+    Gamma (ofNat(n + 1) : ℝ) (by
+      change ∀ k : ℕ, ((n + 1 : ℕ) : ℝ) ≠ -k
+      exact Gamma_regular_of_pos (by positivity)) = n ! := by
+  refine (Gamma_congr (t := (n : ℝ) + 1) ?_).trans (Gamma_nat_eq_factorial n)
+  exact Nat.cast_succ _
 
-/-- At `0` the Gamma function is undefined; by convention we assign it the value `0`. -/
-@[simp]
-theorem Gamma_zero : Gamma 0 = 0 := by
-  simpa only [← Complex.ofReal_zero, Complex.Gamma_ofReal, Complex.ofReal_inj] using
-    Complex.Gamma_zero
-
-/-- At `-n` for `n ∈ ℕ`, the Gamma function is undefined; by convention we assign it the value `0`.
--/
-theorem Gamma_neg_nat_eq_zero (n : ℕ) : Gamma (-n) = 0 := by
-  simpa only [← Complex.ofReal_natCast, ← Complex.ofReal_neg, Complex.Gamma_ofReal,
-    Complex.ofReal_eq_zero] using Complex.Gamma_neg_nat_eq_zero n
-
-theorem Gamma_pos_of_pos {s : ℝ} (hs : 0 < s) : 0 < Gamma s := by
+theorem Gamma_pos_of_pos {s : ℝ} (hs : 0 < s) : 0 < Gamma s (Gamma_regular_of_pos hs) := by
   rw [Gamma_eq_integral hs]
   have : (Function.support fun x : ℝ => exp (-x) * x ^ (s - 1)) ∩ Ioi 0 = Ioi 0 := by
     rw [inter_eq_right]
@@ -472,21 +548,23 @@ theorem Gamma_pos_of_pos {s : ℝ} (hs : 0 < s) : 0 < Gamma s := by
   · refine eventually_of_mem (self_mem_ae_restrict measurableSet_Ioi) ?_
     exact fun x hx => (mul_pos (exp_pos _) (rpow_pos_of_pos hx _)).le
 
-theorem Gamma_nonneg_of_nonneg {s : ℝ} (hs : 0 ≤ s) : 0 ≤ Gamma s := by
-  obtain rfl | h := eq_or_lt_of_le hs
-  · rw [Gamma_zero]
-  · exact (Gamma_pos_of_pos h).le
+/-- On its regular domain, Gamma is positive at every nonnegative argument. -/
+theorem Gamma_pos_of_nonneg {s : ℝ} (hs : 0 ≤ s) (hr : ∀ n : ℕ, s ≠ -n) :
+    0 < Gamma s hr :=
+  Gamma_pos_of_pos (lt_of_le_of_ne hs (Ne.symm (by simpa using hr 0 : s ≠ 0)))
 
 open Complex in
 /-- Euler's integral after a positive real scaling. -/
 lemma hasBochnerIntegral_rpow_mul_exp_neg_mul_Ioi {a r : ℝ} (ha : 0 < a) (hr : 0 < r) :
     HasBochnerIntegral (fun t : ℝ ↦ t ^ (a - 1) * Real.exp (-(r * t)))
-      ((1 / r) ^ a * Gamma a) (volume.restrict (Ioi 0)) := by
+      ((1 / r) ^ a * Gamma a (Gamma_regular_of_pos ha)) (volume.restrict (Ioi 0)) := by
   have h := (hasBochnerIntegral_cpow_mul_exp_neg_mul_Ioi (a := ↑a) ha hr).continuousLinearMap
     reCLM
-  have he : (1 / (r : ℂ)) ^ (a : ℂ) * Complex.Gamma a =
-      ↑((1 / r) ^ a * Gamma a) := by
-    rw [ofReal_mul, ofReal_cpow (by positivity), ofReal_div, ofReal_one, Gamma_ofReal]
+  have he : (1 / (r : ℂ)) ^ (a : ℂ) *
+      Complex.Gamma a (Complex.Gamma_regular_ofReal (Gamma_regular_of_pos ha)) =
+      ↑((1 / r) ^ a * Gamma a (Gamma_regular_of_pos ha)) := by
+    rw [ofReal_mul, ofReal_cpow (by positivity), ofReal_div, ofReal_one,
+      Gamma_ofReal a (Gamma_regular_of_pos ha)]
   rw [he, reCLM_apply, ofReal_re] at h
   refine h.congr ?_
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
@@ -499,59 +577,36 @@ in terms of the Gamma function. -/
 lemma integral_rpow_mul_exp_neg_mul_Ioi {a r : ℝ} (ha : 0 < a) (hr : 0 < r) :
     integral (volume.restrict (Ioi 0)) (fun t : ℝ ↦ t ^ (a - 1) * exp (-(r * t)))
       (hasBochnerIntegral_rpow_mul_exp_neg_mul_Ioi ha hr).bochnerIntegralExists =
-        (1 / r) ^ a * Gamma a :=
+        (1 / r) ^ a * Gamma a (Gamma_regular_of_pos ha) :=
   (hasBochnerIntegral_rpow_mul_exp_neg_mul_Ioi ha hr).integral_eq
 
 open Lean.Meta Qq Mathlib.Meta.Positivity in
 /-- The `positivity` extension which identifies expressions of the form `Gamma a`. -/
-@[positivity Gamma (_ : ℝ)]
+@[positivity Gamma (_ : ℝ) _]
 meta def _root_.Mathlib.Meta.Positivity.evalGamma : PositivityExt where eval {u α} _zα pα? e :=
   match pα? with | none => pure .none | some _ => do
   match u, α, e with
-  | 0, ~q(ℝ), ~q(Gamma $a) =>
+  | 0, ~q(ℝ), ~q(Gamma $a $ha) =>
     match ← core q(inferInstance) (some q(inferInstance)) a with
     | .positive pa =>
       assertInstancesCommute
       pure (.positive q(Gamma_pos_of_pos $pa))
     | .nonnegative pa =>
       assertInstancesCommute
-      pure (.nonnegative q(Gamma_nonneg_of_nonneg $pa))
+      pure (.positive q(Gamma_pos_of_nonneg $pa $ha))
     | _ => pure .none
   | _, _, _ => throwError "failed to match on Gamma application"
 
-/-- The Gamma function does not vanish on `ℝ` (except at non-positive integers, where the function
-is mathematically undefined and we set it to `0` by convention). -/
-theorem Gamma_ne_zero {s : ℝ} (hs : ∀ m : ℕ, s ≠ -m) : Gamma s ≠ 0 := by
-  suffices ∀ {n : ℕ}, -(n : ℝ) < s → Gamma s ≠ 0 by
-    apply this
-    swap
-    · exact ⌊-s⌋₊ + 1
-    rw [neg_lt, Nat.cast_add, Nat.cast_one]
-    exact Nat.lt_floor_add_one _
-  intro n
+/-- The real Gamma function is nonzero at all regular points. -/
+theorem Gamma_ne_zero {s : ℝ} (hs : ∀ m : ℕ, s ≠ -m) : Gamma s hs ≠ 0 := by
+  obtain ⟨n, hn⟩ := exists_nat_gt (-s)
   induction n generalizing s with
   | zero =>
-    intro hs
-    refine (Gamma_pos_of_pos ?_).ne'
-    rwa [Nat.cast_zero, neg_zero] at hs
-  | succ _ n_ih =>
-    intro hs'
-    have : Gamma (s + 1) ≠ 0 := by
-      apply n_ih
-      · intro m
-        specialize hs (1 + m)
-        contrapose hs
-        rw [← eq_sub_iff_add_eq] at hs
-        rw [hs]
-        push_cast
-        ring
-      · rw [Nat.cast_add, Nat.cast_one, neg_add] at hs'
-        linarith
-    rw [Gamma_add_one, mul_ne_zero_iff] at this
-    · exact this.2
-    · simpa using hs 0
-
-theorem Gamma_eq_zero_iff (s : ℝ) : Gamma s = 0 ↔ ∃ m : ℕ, s = -m :=
-  ⟨by contrapose!; exact Gamma_ne_zero, by rintro ⟨m, rfl⟩; exact Gamma_neg_nat_eq_zero m⟩
+    have hp : 0 < s := by simpa using hn
+    exact (Gamma_pos_of_pos hp).ne'
+  | succ n ih =>
+    have h := ih (Gamma_regular_add_one hs) (by rw [Nat.cast_succ] at hn; linarith)
+    rw [Gamma_add_one hs, mul_ne_zero_iff] at h
+    exact h.2
 
 end Real

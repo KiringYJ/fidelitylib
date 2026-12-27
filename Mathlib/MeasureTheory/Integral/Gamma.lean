@@ -26,7 +26,8 @@ section real
 theorem hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow {p q b : ℝ}
     (hp : 0 < p) (hq : -1 < q) (hb : 0 < b) :
     HasBochnerIntegral (fun x : ℝ ↦ x ^ q * exp (-b * x ^ p))
-      (b ^ (-(q + 1) / p) * (1 / p) * Gamma ((q + 1) / p)) (volume.restrict (Ioi 0)) := by
+      (b ^ (-(q + 1) / p) * (1 / p) * Gamma ((q + 1) / p)
+        (Gamma_regular_of_pos (div_pos (by linarith) hp))) (volume.restrict (Ioi 0)) := by
   have ha : 0 < (q + 1) / p := div_pos (by linarith) hp
   have h := (hasBochnerIntegral_comp_rpow_Ioi _ hp.ne'
     (hasBochnerIntegral_rpow_mul_exp_neg_mul_Ioi ha hb)).smul (1 / p)
@@ -45,44 +46,50 @@ theorem hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow {p q b : ℝ}
 theorem integral_rpow_mul_exp_neg_mul_rpow {p q b : ℝ} (hp : 0 < p) (hq : -1 < q) (hb : 0 < b) :
     integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ x ^ q * exp (-b * x ^ p))
       (hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq hb).bochnerIntegralExists =
-        b ^ (-(q + 1) / p) * (1 / p) * Gamma ((q + 1) / p) :=
+        b ^ (-(q + 1) / p) * (1 / p) * Gamma ((q + 1) / p)
+          (Gamma_regular_of_pos (div_pos (by linarith) hp)) :=
   (hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq hb).integral_eq
 
 theorem hasBochnerIntegral_rpow_mul_exp_neg_rpow {p q : ℝ} (hp : 0 < p) (hq : -1 < q) :
     HasBochnerIntegral (fun x : ℝ ↦ x ^ q * exp (-x ^ p))
-      ((1 / p) * Gamma ((q + 1) / p)) (volume.restrict (Ioi 0)) := by
+      ((1 / p) * Gamma ((q + 1) / p)
+        (Gamma_regular_of_pos (div_pos (by linarith) hp))) (volume.restrict (Ioi 0)) := by
   simpa only [neg_one_mul, one_rpow, one_mul] using
     hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq zero_lt_one
 
 theorem integral_rpow_mul_exp_neg_rpow {p q : ℝ} (hp : 0 < p) (hq : -1 < q) :
     integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ x ^ q * exp (-x ^ p))
       (hasBochnerIntegral_rpow_mul_exp_neg_rpow hp hq).bochnerIntegralExists =
-        (1 / p) * Gamma ((q + 1) / p) :=
+        (1 / p) * Gamma ((q + 1) / p)
+          (Gamma_regular_of_pos (div_pos (by linarith) hp)) :=
   (hasBochnerIntegral_rpow_mul_exp_neg_rpow hp hq).integral_eq
 
 theorem hasBochnerIntegral_exp_neg_rpow {p : ℝ} (hp : 0 < p) :
-    HasBochnerIntegral (fun x : ℝ ↦ exp (-x ^ p)) (Gamma (1 / p + 1))
+    HasBochnerIntegral (fun x : ℝ ↦ exp (-x ^ p))
+      (Gamma (1 / p + 1) (Gamma_regular_of_pos (by positivity)))
       (volume.restrict (Ioi 0)) := by
-  rw [Gamma_add_one (one_div_ne_zero (ha := hp.ne'.isUnit))]
+  rw [Gamma_add_one (Gamma_regular_of_pos (one_div_pos.mpr hp))]
   simpa only [rpow_zero, one_mul, zero_add] using
     hasBochnerIntegral_rpow_mul_exp_neg_rpow hp neg_one_lt_zero
 
 theorem integral_exp_neg_rpow {p : ℝ} (hp : 0 < p) :
     integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ exp (-x ^ p))
-      (hasBochnerIntegral_exp_neg_rpow hp).bochnerIntegralExists = Gamma (1 / p + 1) :=
+      (hasBochnerIntegral_exp_neg_rpow hp).bochnerIntegralExists =
+        Gamma (1 / p + 1) (Gamma_regular_of_pos (by positivity)) :=
   (hasBochnerIntegral_exp_neg_rpow hp).integral_eq
 
 theorem hasBochnerIntegral_exp_neg_mul_rpow {p b : ℝ} (hp : 0 < p) (hb : 0 < b) :
-    HasBochnerIntegral (fun x : ℝ ↦ exp (-b * x ^ p)) (b ^ (-1 / p) * Gamma (1 / p + 1))
+    HasBochnerIntegral (fun x : ℝ ↦ exp (-b * x ^ p))
+      (b ^ (-1 / p) * Gamma (1 / p + 1) (Gamma_regular_of_pos (by positivity)))
       (volume.restrict (Ioi 0)) := by
-  rw [Gamma_add_one (one_div_ne_zero (ha := hp.ne'.isUnit))]
+  rw [Gamma_add_one (Gamma_regular_of_pos (one_div_pos.mpr hp))]
   simpa only [rpow_zero, one_mul, zero_add, mul_assoc] using
     hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp neg_one_lt_zero hb
 
 theorem integral_exp_neg_mul_rpow {p b : ℝ} (hp : 0 < p) (hb : 0 < b) :
     integral (volume.restrict (Ioi 0)) (fun x : ℝ ↦ exp (-b * x ^ p))
       (hasBochnerIntegral_exp_neg_mul_rpow hp hb).bochnerIntegralExists =
-        b ^ (-1 / p) * Gamma (1 / p + 1) :=
+        b ^ (-1 / p) * Gamma (1 / p + 1) (Gamma_regular_of_pos (by positivity)) :=
   (hasBochnerIntegral_exp_neg_mul_rpow hp hb).integral_eq
 
 end real
@@ -117,12 +124,15 @@ theorem hasBochnerIntegral_radial {f : ℝ → ℝ} {v : ℝ}
 theorem hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow {p q b : ℝ}
     (hp : 0 < p) (hq : -2 < q) (hb : 0 < b) :
     HasBochnerIntegral (fun z : ℂ ↦ ‖z‖ ^ q * rexp (-b * ‖z‖ ^ p))
-      ((2 * π / p) * b ^ (-(q + 2) / p) * Real.Gamma ((q + 2) / p)) volume := by
+      ((2 * π / p) * b ^ (-(q + 2) / p) * Real.Gamma ((q + 2) / p)
+        (Real.Gamma_regular_of_pos (div_pos (by linarith) hp))) volume := by
   have hi := _root_.hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp
     (show -1 < q + 1 by linarith) hb
-  rw [show q + 1 + 1 = q + 2 by ring] at hi
-  have he : 2 * π * (b ^ (-(q + 2) / p) * (1 / p) * Real.Gamma ((q + 2) / p)) =
-      (2 * π / p) * b ^ (-(q + 2) / p) * Real.Gamma ((q + 2) / p) := by ring
+  simp only [show q + 1 + 1 = q + 2 by ring] at hi
+  have he : 2 * π * (b ^ (-(q + 2) / p) * (1 / p) * Real.Gamma ((q + 2) / p)
+        (Real.Gamma_regular_of_pos (div_pos (by linarith) hp))) =
+      (2 * π / p) * b ^ (-(q + 2) / p) * Real.Gamma ((q + 2) / p)
+        (Real.Gamma_regular_of_pos (div_pos (by linarith) hp)) := by ring
   rw [← he]
   apply hasBochnerIntegral_radial (f := fun r ↦ r ^ q * rexp (-b * r ^ p))
   refine hi.congr ?_
@@ -134,26 +144,30 @@ theorem integral_rpow_mul_exp_neg_mul_rpow {p q b : ℝ}
     (hp : 0 < p) (hq : -2 < q) (hb : 0 < b) :
     integral volume (fun z : ℂ ↦ ‖z‖ ^ q * rexp (-b * ‖z‖ ^ p))
       (hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq hb).bochnerIntegralExists =
-        (2 * π / p) * b ^ (-(q + 2) / p) * Real.Gamma ((q + 2) / p) :=
+        (2 * π / p) * b ^ (-(q + 2) / p) * Real.Gamma ((q + 2) / p)
+          (Real.Gamma_regular_of_pos (div_pos (by linarith) hp)) :=
   (hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq hb).integral_eq
 
 theorem hasBochnerIntegral_rpow_mul_exp_neg_rpow {p q : ℝ} (hp : 0 < p) (hq : -2 < q) :
     HasBochnerIntegral (fun z : ℂ ↦ ‖z‖ ^ q * rexp (-‖z‖ ^ p))
-      ((2 * π / p) * Real.Gamma ((q + 2) / p)) volume := by
+      ((2 * π / p) * Real.Gamma ((q + 2) / p)
+        (Real.Gamma_regular_of_pos (div_pos (by linarith) hp))) volume := by
   simpa only [neg_one_mul, one_rpow, mul_one] using
     hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp hq zero_lt_one
 
 theorem integral_rpow_mul_exp_neg_rpow {p q : ℝ} (hp : 0 < p) (hq : -2 < q) :
     integral volume (fun z : ℂ ↦ ‖z‖ ^ q * rexp (-‖z‖ ^ p))
       (hasBochnerIntegral_rpow_mul_exp_neg_rpow hp hq).bochnerIntegralExists =
-        (2 * π / p) * Real.Gamma ((q + 2) / p) :=
+        (2 * π / p) * Real.Gamma ((q + 2) / p)
+          (Real.Gamma_regular_of_pos (div_pos (by linarith) hp)) :=
   (hasBochnerIntegral_rpow_mul_exp_neg_rpow hp hq).integral_eq
 
 theorem hasBochnerIntegral_exp_neg_mul_rpow {p b : ℝ} (hp : 0 < p) (hb : 0 < b) :
     HasBochnerIntegral (fun z : ℂ ↦ rexp (-b * ‖z‖ ^ p))
-      (π * b ^ (-2 / p) * Real.Gamma (2 / p + 1)) volume := by
+      (π * b ^ (-2 / p) * Real.Gamma (2 / p + 1)
+        (Real.Gamma_regular_of_pos (by positivity))) volume := by
   have h := hasBochnerIntegral_rpow_mul_exp_neg_mul_rpow hp (by norm_num : (-2 : ℝ) < 0) hb
-  rw [Real.Gamma_add_one (div_ne_zero two_ne_zero (hb := hp.ne'.isUnit))]
+  rw [Real.Gamma_add_one (Real.Gamma_regular_of_pos (div_pos two_pos hp))]
   simp only [rpow_zero, one_mul, zero_add] at h
   convert! h using 1
   ring
@@ -161,17 +175,19 @@ theorem hasBochnerIntegral_exp_neg_mul_rpow {p b : ℝ} (hp : 0 < p) (hb : 0 < b
 theorem integral_exp_neg_mul_rpow {p b : ℝ} (hp : 0 < p) (hb : 0 < b) :
     integral volume (fun z : ℂ ↦ rexp (-b * ‖z‖ ^ p))
       (hasBochnerIntegral_exp_neg_mul_rpow hp hb).bochnerIntegralExists =
-        π * b ^ (-2 / p) * Real.Gamma (2 / p + 1) :=
+        π * b ^ (-2 / p) * Real.Gamma (2 / p + 1) (Real.Gamma_regular_of_pos (by positivity)) :=
   (hasBochnerIntegral_exp_neg_mul_rpow hp hb).integral_eq
 
 theorem hasBochnerIntegral_exp_neg_rpow {p : ℝ} (hp : 0 < p) :
-    HasBochnerIntegral (fun z : ℂ ↦ rexp (-‖z‖ ^ p)) (π * Real.Gamma (2 / p + 1)) volume := by
+    HasBochnerIntegral (fun z : ℂ ↦ rexp (-‖z‖ ^ p))
+      (π * Real.Gamma (2 / p + 1) (Real.Gamma_regular_of_pos (by positivity))) volume := by
   simpa only [neg_one_mul, one_rpow, mul_one] using
     hasBochnerIntegral_exp_neg_mul_rpow hp zero_lt_one
 
 theorem integral_exp_neg_rpow {p : ℝ} (hp : 0 < p) :
     integral volume (fun z : ℂ ↦ rexp (-‖z‖ ^ p))
-      (hasBochnerIntegral_exp_neg_rpow hp).bochnerIntegralExists = π * Real.Gamma (2 / p + 1) :=
+      (hasBochnerIntegral_exp_neg_rpow hp).bochnerIntegralExists =
+        π * Real.Gamma (2 / p + 1) (Real.Gamma_regular_of_pos (by positivity)) :=
   (hasBochnerIntegral_exp_neg_rpow hp).integral_eq
 
 end Complex

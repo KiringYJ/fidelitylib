@@ -23,21 +23,22 @@ refined properties of the Gamma function using these relations.
 * `Complex.betaIntegral`: the Beta function `Β(u, v)`, where `u`, `v` are complex with positive
   real part.
 * `Complex.Gamma_mul_Gamma_eq_betaIntegral`: the formula
-  `Gamma u * Gamma v = Gamma (u + v) * betaIntegral u v`.
+  `Γ(u) Γ(v) = Γ(u + v) Β(u, v)` when both arguments have positive real part.
 
 ## Results on the Gamma function
 
 * `Complex.Gamma_ne_zero`: for all `s : ℂ` with `s ∉ {-n : n ∈ ℕ}` we have `Γ s ≠ 0`.
 * `Complex.GammaSeq_tendsto_Gamma`: for `s` away from the nonpositive integers, the limit of
-  `n ↦ n ^ s * n! / (s * (s + 1) * ... * (s + n))` is `Γ(s)`.
+  `n ↦ n ^ s * n! / (s * (s + 1) * ... * (s + n))` through positive indices is `Γ(s)`.
 * `Complex.Gamma_mul_Gamma_one_sub`: Euler's reflection formula
-  `Gamma s * Gamma (1 - s) = π / sin π s`.
+  `Γ(s) Γ(1 - s) = π / sin(π s)` for nonintegers,
+  as in [DLMF (5.5.3)](https://dlmf.nist.gov/5.5.E3).
 * `Complex.reciprocalGamma`: the entire reciprocal Gamma function, with zeros at the
   nonpositive integers.
 * `Complex.differentiable_reciprocalGamma`: the reciprocal Gamma function is differentiable
   everywhere.
 * `Complex.Gamma_mul_Gamma_add_half`: Legendre's duplication formula
-  `Gamma s * Gamma (s + 1 / 2) = Gamma (2 * s) * 2 ^ (1 - 2 * s) * √π`.
+  `Γ(s) Γ(s + 1/2) = Γ(2s) 2 ^ (1 - 2s) √π` when `2s` is regular.
 * `Real.Gamma_ne_zero`, `Real.GammaSeq_tendsto_Gamma`,
   `Real.Gamma_mul_Gamma_one_sub`, `Real.Gamma_mul_Gamma_add_half`: real versions of the above.
 -/
@@ -192,11 +193,13 @@ theorem betaIntegral_scaled {s t : ℂ} (hs : 0 < s.re) (ht : 0 < t.re) {a : ℝ
 
 /-- Relation between Beta integral and Gamma function. -/
 theorem Gamma_mul_Gamma_eq_betaIntegral {s t : ℂ} (hs : 0 < re s) (ht : 0 < re t) :
-    Gamma s * Gamma t = Gamma (s + t) * betaIntegral s t hs ht := by
+    Gamma s (Gamma_regular_of_re_pos hs) * Gamma t (Gamma_regular_of_re_pos ht) =
+      Gamma (s + t) (Gamma_regular_of_re_pos (by rw [add_re]; exact add_pos hs ht)) *
+        betaIntegral s t hs ht := by
   have hst : 0 < re (s + t) := by rw [add_re]; exact add_pos hs ht
   have hg {z : ℂ} (hz : 0 < re z) :
       HasBochnerIntegral (fun x : ℝ ↦ ↑(-x).exp * (x : ℂ) ^ (z - 1))
-        (Gamma z) (volume.restrict (Ioi 0)) := by
+        (Gamma z (Gamma_regular_of_re_pos hz)) (volume.restrict (Ioi 0)) := by
     rw [Gamma_eq_integral hz]
     exact hasBochnerIntegral_integral (GammaIntegral_convergent hz).bochnerIntegralExists
   have h := (hg hst).smul_of_comm (betaIntegral s t hs ht)
@@ -219,7 +222,7 @@ theorem Gamma_mul_Gamma_eq_betaIntegral {s t : ℂ} (hs : 0 < re s) (ht : 0 < re
 theorem betaIntegral_recurrence {u v : ℂ} (hu : 0 < re u) (hv : 0 < re v) :
     u * betaIntegral u (v + 1) hu (by rw [add_re, one_re]; positivity) =
       v * betaIntegral (u + 1) v (by rw [add_re, one_re]; positivity) hv := by
-  -- NB: If we knew `Gamma (u + v + 1) ≠ 0` this would be an easy consequence of
+  -- NB: If we knew `Γ(u + v + 1) ≠ 0` this would be an easy consequence of
   -- `Gamma_mul_Gamma_eq_betaIntegral`; but we don't know that yet. We will prove it later, but
   -- this lemma is needed in the proof. So we give a (somewhat laborious) direct argument.
   let F : ℝ → ℂ := fun x => (x : ℂ) ^ u * (1 - (x : ℂ)) ^ v
@@ -319,23 +322,29 @@ section LimitFormula
 
 namespace Complex
 
-/-- The sequence with `n`-th term `n ^ s * n! / (s * (s + 1) * ... * (s + n))`, for complex `s`.
-The finite quotient is defined exactly when `s` avoids `0, -1, ..., -n`.
-For arguments avoiding all nonpositive integers it tends to `Γ(s)` as `n → ∞`. -/
-noncomputable def GammaSeq (s : ℂ) (n : ℕ) (hs : ∀ j ≤ n, s ≠ -j) : ℂ :=
+/-- Euler's approximant `n ^ s * n! / (s * (s + 1) * ... * (s + n))`. A positive index
+requires only that `s` avoid `0, -1, ..., -n`. At index zero the power extends continuously
+from positive bases precisely when `0 < re s` among arguments with nonzero denominator. -/
+noncomputable def GammaSeq (s : ℂ) (n : ℕ) (_hn : n ≠ 0 ∨ 0 < s.re)
+    (hs : ∀ j ≤ n, s ≠ -j) : ℂ :=
   Checked.div ((n : ℂ) ^ s * n !) (∏ j ∈ Finset.range (n + 1), (s + j))
     (Finset.prod_ne_zero_iff.mpr fun j hj h ↦
       hs j (Nat.le_of_lt_succ (Finset.mem_range.mp hj)) (by linear_combination h)).isUnit
 
+@[simp] theorem GammaSeq_zero {s : ℂ} (hs : 0 < re s) :
+    GammaSeq s 0 (.inr hs) (fun j _ ↦ Gamma_regular_of_re_pos hs j) = 0 := by
+  have h : s ≠ 0 := by simpa using Gamma_regular_of_re_pos hs 0
+  rw [GammaSeq, Nat.cast_zero, zero_cpow h, zero_mul, zero_div]
+
 theorem GammaSeq_eq_betaIntegral_of_re_pos {s : ℂ} (hs : 0 < re s) (n : ℕ) :
-    GammaSeq s n (fun j _ ↦ Gamma_regular_of_re_pos hs j) =
+    GammaSeq s n (.inr hs) (fun j _ ↦ Gamma_regular_of_re_pos hs j) =
       (n : ℂ) ^ s * betaIntegral s (n + 1) hs
         (by rw [add_re, natCast_re, one_re]; positivity) := by
   rw [GammaSeq, betaIntegral_eval_nat_add_one_right hs n, ← mul_div_assoc₀]
 
 theorem GammaSeq_add_one_left (s : ℂ) {n : ℕ} (hn : n ≠ 0)
     (hs : ∀ j ≤ n + 1, s ≠ -j) :
-    Checked.div (GammaSeq (s + 1) n (by
+    Checked.div (GammaSeq (s + 1) n (.inl hn) (by
         intro j hj h
         apply hs (j + 1) (by omega)
         push_cast
@@ -344,7 +353,7 @@ theorem GammaSeq_add_one_left (s : ℂ) {n : ℕ} (hn : n ≠ 0)
         have h := hs (n + 1) le_rfl
         contrapose! h
         push_cast
-        linear_combination h)) * GammaSeq s n (fun j hj ↦ hs j (by omega)) := by
+        linear_combination h)) * GammaSeq s n (.inl hn) (fun j hj ↦ hs j (by omega)) := by
   unfold GammaSeq
   field_simp
   have hprod : (∏ j ∈ Finset.range n, (s + 1 + (j : ℂ))) =
@@ -361,7 +370,7 @@ theorem GammaSeq_add_one_left (s : ℂ) {n : ℕ} (hn : n ≠ 0)
 /-- Each Euler approximant is the integral of a polynomial cutoff times the Mellin kernel. -/
 theorem hasIntervalIntegral_approx_Gamma {s : ℂ} (hs : 0 < re s) {n : ℕ} (hn : n ≠ 0) :
     HasIntervalIntegral (fun x : ℝ ↦ ↑((1 - x / (n : ℝ)) ^ n) * (x : ℂ) ^ (s - 1))
-      (GammaSeq s n (fun j _ ↦ Gamma_regular_of_re_pos hs j)) volume 0 n := by
+      (GammaSeq s n (.inl hn) (fun j _ ↦ Gamma_regular_of_re_pos hs j)) volume 0 n := by
   have hp : 0 < (n : ℝ) := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn)
   have hn' : (n : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr hn
   have hv : 0 < ((n : ℂ) + 1).re := by rw [add_re, natCast_re, one_re]; positivity
@@ -384,7 +393,7 @@ theorem hasIntervalIntegral_approx_Gamma {s : ℂ} (hs : 0 < re s) {n : ℕ} (hn
     ofReal_natCast, cpow_natCast, mul_comm]
 
 theorem GammaSeq_eq_approx_Gamma_integral {s : ℂ} (hs : 0 < re s) {n : ℕ} (hn : n ≠ 0) :
-    GammaSeq s n (fun j _ ↦ Gamma_regular_of_re_pos hs j) =
+    GammaSeq s n (.inl hn) (fun j _ ↦ Gamma_regular_of_re_pos hs j) =
       intervalIntegral (fun x : ℝ ↦ ↑((1 - x / (n : ℝ)) ^ n) * (x : ℂ) ^ (s - 1)) 0 n volume
         (hasIntervalIntegral_approx_Gamma hs hn).intervalIntegralExists :=
   (hasIntervalIntegral_approx_Gamma hs hn).intervalIntegral_eq.symm
@@ -397,7 +406,7 @@ theorem approx_Gamma_integral_tendsto_Gamma_integral {s : ℂ} (hs : 0 < re s) :
         (fun x : ℝ ↦ ↑((1 - x / ((n : ℕ) : ℝ)) ^ (n : ℕ)) * (x : ℂ) ^ (s - 1))
         0 n.val volume (hasIntervalIntegral_approx_Gamma hs n.2).intervalIntegralExists)
       (comap Subtype.val atTop)
-      (𝓝 <| Gamma s) := by
+      (𝓝 <| Gamma s (Gamma_regular_of_re_pos hs)) := by
   rw [Gamma_eq_integral hs]
   -- We apply dominated convergence to the following function, which we will show is uniformly
   -- bounded above by the Gamma integrand `exp (-x) * x ^ (re s - 1)`.
@@ -454,49 +463,49 @@ theorem approx_Gamma_integral_tendsto_Gamma_integral {s : ℂ} (hs : 0 < re s) :
     ((ae_restrict_iff' measurableSet_Ioi).mpr (ae_of_all _ f_tends))
     (hasBochnerIntegral_integral (GammaIntegral_convergent hs).bochnerIntegralExists)
 
-/-- Euler's limit formula for the complex Gamma function. -/
+private theorem tendsto_GammaSeq_ratio {s : ℂ} (hs : ∀ n : ℕ, (n : ℂ) + s ≠ 0) :
+    Tendsto (fun n : {n : ℕ // n ≠ 0} ↦
+      Checked.div (n.val : ℂ) (n.val + s) (hs n.val).isUnit)
+      (comap Subtype.val atTop) (𝓝 1) := by
+  let f : {n : ℕ // n ≠ 0} → {n : ℕ // (n : ℂ) + s ≠ 0} := fun n ↦ ⟨n, hs n⟩
+  have hf : Tendsto f (comap Subtype.val atTop) (comap Subtype.val atTop) := by
+    rw [tendsto_comap_iff]
+    exact tendsto_comap
+  simpa only [f, Function.comp_def] using (tendsto_natCast_div_add_atTop s).comp hf
+
+/-- Euler's limit formula for the complex Gamma function along positive indices. -/
 theorem GammaSeq_tendsto_Gamma (s : ℂ) (hregular : ∀ j : ℕ, s ≠ -j) :
-    Tendsto (fun n ↦ GammaSeq s n (fun j _ ↦ hregular j)) atTop (𝓝 <| Gamma s) := by
+    Tendsto (fun n : {n : ℕ // n ≠ 0} ↦ GammaSeq s n (.inl n.2) (fun j _ ↦ hregular j))
+      (comap Subtype.val atTop) (𝓝 <| Gamma s hregular) := by
   suffices ∀ m : ℕ, ⌊1 - s.re⌋₊ = m →
-      Tendsto (fun n ↦ GammaSeq s n (fun j _ ↦ hregular j)) atTop (𝓝 <| Gamma s) by tauto
+      Tendsto (fun n : {n : ℕ // n ≠ 0} ↦ GammaSeq s n (.inl n.2) (fun j _ ↦ hregular j))
+        (comap Subtype.val atTop) (𝓝 <| Gamma s hregular) by tauto
   intro m
   induction m generalizing s with intro hs
   | zero => -- Base case: `0 < re s`, so Gamma is given by the integral formula
     rw [Nat.floor_eq_zero, sub_lt_self_iff] at hs
-    have hrange : Set.range (Subtype.val : {n : ℕ // n ≠ 0} → ℕ) ∈ (atTop : Filter ℕ) := by
-      filter_upwards [eventually_ne_atTop (0 : ℕ)] with n hn
-      exact ⟨⟨n, hn⟩, rfl⟩
-    apply (tendsto_comap'_iff hrange).mp
     exact (approx_Gamma_integral_tendsto_Gamma_integral hs).congr fun n ↦
       (GammaSeq_eq_approx_Gamma_integral hs n.2).symm
   | succ m IH => -- Induction step: use recurrence formulae in `s` for Gamma and GammaSeq
     have hsne : s ≠ 0 := by simpa using hregular 0
-    have hregular' : ∀ j : ℕ, s + 1 ≠ -j := by
-      intro j hj
-      apply hregular (j + 1)
-      push_cast
-      linear_combination hj
-    specialize IH (s + 1) hregular' ?_
+    specialize IH (s + 1) (Gamma_regular_add_one hregular) ?_
     · rw [Nat.floor_eq_iff' (by lia)] at hs
       have : s.re ≤ -m := by grind
       rw [Nat.floor_eq_iff <| by simpa using (show s.re ≤ 0 by grind)]
       grind [add_re, one_re]
-    rw [Gamma_add_one _ hsne] at IH
+    rw [Gamma_add_one _ hregular] at IH
     have hden (n : ℕ) : (n : ℂ) + (1 + s) ≠ 0 := by
       have h := hregular (n + 1)
       contrapose! h
       push_cast
       linear_combination h
-    have hratio := (tendsto_natCast_div_add_atTop (1 + s)).comp
-      (show Tendsto (fun n : ℕ ↦ (⟨n, hden n⟩ : {n : ℕ // (n : ℂ) + (1 + s) ≠ 0}))
-        atTop (comap Subtype.val atTop) from tendsto_comap_iff.mpr tendsto_id)
     have := (IH.div_const₀ s (hy := hsne.isUnit)).congr' <| by
-      filter_upwards [eventually_ne_atTop 0] with n hn
-      simpa only [add_assoc] using GammaSeq_add_one_left s hn (fun j _ ↦ hregular j)
-    simp only [mul_comm _ (GammaSeq s _ _)] at this
-    rwa [mul_div_cancel_left₀, ← mul_one (Gamma s),
+      filter_upwards with n
+      simpa only [add_assoc] using GammaSeq_add_one_left s n.2 (fun j _ ↦ hregular j)
+    simp only [mul_comm _ (GammaSeq s _ _ _)] at this
+    rwa [mul_div_cancel_left₀, ← mul_one (Gamma s hregular),
       tendsto_mul_iff_of_ne_zero _ (one_ne_zero' ℂ)] at this
-    exact hratio
+    exact tendsto_GammaSeq_ratio hden
 
 end Complex
 
@@ -506,12 +515,34 @@ section GammaReflection
 
 /-! ## The reflection formula -/
 
+private theorem gamma_regular_pair_iff {K : Type*} [CommRing K] {s : K} :
+    (∀ n : ℕ, s ≠ -n) ∧ (∀ n : ℕ, 1 - s ≠ -n) ↔ ∀ k : ℤ, s ≠ k := by
+  constructor
+  · rintro ⟨h, h'⟩ k hk
+    cases k with
+    | ofNat n =>
+      cases n with
+      | zero => exact h 0 (by simpa using hk)
+      | succ n =>
+        apply h' n
+        rw [hk]
+        simp
+    | negSucc n => exact h (n + 1) (by simpa using hk)
+  · intro h
+    constructor
+    · intro n
+      simpa using h (-(n : ℤ))
+    · intro n hn
+      apply h ((n : ℤ) + 1)
+      push_cast
+      linear_combination -hn
+
 
 namespace Complex
 
 theorem GammaSeq_mul (z : ℂ) {n : ℕ} (hn : n ≠ 0)
     (hz : ∀ j ≤ n, z ≠ -j) (hz' : ∀ j ≤ n, 1 - z ≠ -j) :
-    GammaSeq z n hz * GammaSeq (1 - z) n hz' *
+    GammaSeq z n (.inl hn) hz * GammaSeq (1 - z) n (.inl hn) hz' *
       (z * ∏ j ∈ Finset.range n, (1 - z ^ 2 / ((j : ℂ) + 1) ^ 2)) * ((n : ℂ) + 1 - z) = n := by
   unfold GammaSeq
   rw [div_mul_div_comm₀, div_mul_eq_mul_div₀, div_mul_eq_mul_div₀, div_eq_iff]
@@ -535,117 +566,172 @@ theorem GammaSeq_mul (z : ℂ) {n : ℕ} (hn : n ≠ 0)
     mul_mul_mul_comm (∏ j ∈ Finset.range n, (z + ((j + 1 : ℕ) : ℂ))) z, hprod]
   ring
 
-/-- Euler's reflection formula for the complex Gamma function. -/
-theorem Gamma_mul_Gamma_one_sub (z : ℂ) (hs : sin (π * z) ≠ 0) :
-    Gamma z * Gamma (1 - z) = (π : ℂ) / sin (π * z) := by
+/-- Both arguments of Euler's reflection formula are regular exactly off the integers. -/
+theorem Gamma_regular_and_one_sub_iff_not_int {z : ℂ} :
+    (∀ n : ℕ, z ≠ -n) ∧ (∀ n : ℕ, 1 - z ≠ -n) ↔ ∀ k : ℤ, z ≠ k :=
+  gamma_regular_pair_iff
+
+theorem Gamma_regular_of_not_int {z : ℂ} (hz : ∀ k : ℤ, z ≠ k) : ∀ n : ℕ, z ≠ -n :=
+  (Gamma_regular_and_one_sub_iff_not_int.mpr hz).1
+
+theorem Gamma_regular_one_sub_of_not_int {z : ℂ} (hz : ∀ k : ℤ, z ≠ k) :
+    ∀ n : ℕ, 1 - z ≠ -n :=
+  (Gamma_regular_and_one_sub_iff_not_int.mpr hz).2
+
+theorem sin_pi_mul_ne_zero_iff_not_int {z : ℂ} :
+    sin (π * z) ≠ 0 ↔ ∀ k : ℤ, z ≠ k := by
+  rw [sin_ne_zero_iff]
+  constructor
+  · intro h k hk
+    exact h k (by rw [hk, mul_comm])
+  · intro h k hk
+    apply h k
+    apply mul_left_cancel₀ (ofReal_ne_zero.mpr Real.pi_ne_zero)
+    simpa only [mul_comm (k : ℂ)] using hk
+
+/-- Nonintegrality supplies the denominator witness in Euler's reflection formula. -/
+@[simp] theorem sin_pi_mul_ne_zero_of_not_int {z : ℂ} (hz : ∀ k : ℤ, z ≠ k) :
+    sin (π * z) ≠ 0 :=
+  sin_pi_mul_ne_zero_iff_not_int.mpr hz
+
+/-- Euler's reflection formula for complex Gamma, [DLMF (5.5.3)](https://dlmf.nist.gov/5.5.E3).
+The noninteger hypothesis is the joint domain of the two Gamma factors and the quotient. -/
+theorem Gamma_mul_Gamma_one_sub (z : ℂ) (hz : ∀ k : ℤ, z ≠ k) :
+    Gamma z (Gamma_regular_of_not_int hz) * Gamma (1 - z) (Gamma_regular_one_sub_of_not_int hz) =
+      have hsin := (sin_pi_mul_ne_zero_of_not_int hz).isUnit
+      Checked.div (π : ℂ) (sin (π * z)) hsin := by
   have pi_ne : (π : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr pi_ne_zero
-  have hz : ∀ j : ℕ, z ≠ -j := by
-    intro j hj
-    apply hs
-    apply sin_eq_zero_iff.mpr
-    exact ⟨-(j : ℤ), by push_cast; rw [hj]; ring⟩
-  have hz' : ∀ j : ℕ, 1 - z ≠ -j := by
-    intro j hj
-    apply hs
-    apply sin_eq_zero_iff.mpr
-    refine ⟨1 + (j : ℤ), ?_⟩
-    push_cast
-    linear_combination -π * hj
+  have hs := sin_pi_mul_ne_zero_of_not_int hz
+  obtain ⟨h₀, h₁⟩ := Gamma_regular_and_one_sub_iff_not_int.mpr hz
   have hden (n : ℕ) : (n : ℂ) + (1 - z) ≠ 0 :=
-    fun h ↦ hz' n (by linear_combination h)
-  have hratio := (tendsto_natCast_div_add_atTop (1 - z)).comp
-    (show Tendsto (fun n : ℕ ↦ (⟨n, hden n⟩ : {n : ℕ // (n : ℂ) + (1 - z) ≠ 0}))
-      atTop (comap Subtype.val atTop) from tendsto_comap_iff.mpr tendsto_id)
-  have hprod := ((GammaSeq_tendsto_Gamma z hz).mul (GammaSeq_tendsto_Gamma (1 - z) hz')).mul
-    ((tendsto_euler_sin_prod z).div_const₀ (π : ℂ) (hy := pi_ne.isUnit))
-  have heq : Gamma z * Gamma (1 - z) * (sin (π * z) / (π : ℂ)) = 1 := by
+    fun h ↦ h₁ n (by linear_combination h)
+  have hindex : Tendsto (Subtype.val : {n : ℕ // n ≠ 0} → ℕ) (comap Subtype.val atTop) atTop :=
+    tendsto_comap
+  have hprod := ((GammaSeq_tendsto_Gamma z h₀).mul (GammaSeq_tendsto_Gamma (1 - z) h₁)).mul
+    (((tendsto_euler_sin_prod z).comp hindex).div_const₀ (π : ℂ) (hy := pi_ne.isUnit))
+  have heq : Gamma z h₀ * Gamma (1 - z) h₁ * (sin (π * z) / (π : ℂ)) = 1 := by
+    have : NeBot (comap (Subtype.val : {n : ℕ // n ≠ 0} → ℕ) atTop) := by
+      refine NeBot.comap_of_range_mem inferInstance ?_
+      filter_upwards [eventually_ne_atTop (0 : ℕ)] with n hn
+      exact ⟨⟨n, hn⟩, rfl⟩
     apply tendsto_nhds_unique hprod
-    apply hratio.congr'
-    filter_upwards [eventually_ne_atTop 0] with n hn
-    have h := GammaSeq_mul z hn (fun j _ ↦ hz j) (fun j _ ↦ hz' j)
+    apply (tendsto_GammaSeq_ratio hden).congr
+    intro n
+    have h := GammaSeq_mul z n.2 (fun j _ ↦ h₀ j) (fun j _ ↦ h₁ j)
     simp only [Function.comp_apply]
-    apply (div_eq_iff (hb := (hden n).isUnit)).mpr
+    apply (div_eq_iff (hb := (hden n.val).isUnit)).mpr
     have hpi (w : ℂ) : π * z * w / (π : ℂ) = z * w := by field_simp
     simpa only [add_sub_assoc, hpi] using h.symm
   apply (eq_div_iff (hb := hs.isUnit)).mpr
   have := congrArg (fun x : ℂ ↦ x * π) heq
   simpa only [mul_assoc, div_mul_cancel₀, one_mul] using this
 
-/-- The Gamma function does not vanish on `ℂ` (except at non-positive integers, where the function
-is mathematically undefined and we set it to `0` by convention). -/
-theorem Gamma_ne_zero {s : ℂ} (hs : ∀ m : ℕ, s ≠ -m) : Gamma s ≠ 0 := by
-  by_cases h_im : s.im = 0
-  · have : s = ↑s.re := by
-      conv_lhs => rw [← Complex.re_add_im s]
-      rw [h_im, ofReal_zero, zero_mul, add_zero]
-    rw [this, Gamma_ofReal, ofReal_ne_zero]
-    refine Real.Gamma_ne_zero fun n => ?_
-    specialize hs n
-    contrapose hs
-    rwa [this, ← ofReal_natCast, ← ofReal_neg, ofReal_inj]
-  · have : sin (↑π * s) ≠ 0 := by
-      rw [Complex.sin_ne_zero_iff]
-      intro k
-      apply_fun im
-      rw [im_ofReal_mul, ← ofReal_intCast, ← ofReal_mul, ofReal_im]
-      exact mul_ne_zero Real.pi_pos.ne' h_im
-    have A := div_ne_zero (b := sin (π * s)) (hb := this.isUnit)
+/-- The Gamma function has no zeros on its regular domain. -/
+theorem Gamma_ne_zero {s : ℂ} (hs : ∀ m : ℕ, s ≠ -m) : Gamma s hs ≠ 0 := by
+  by_cases h : ∀ k : ℤ, s ≠ k
+  · have hsin := sin_pi_mul_ne_zero_of_not_int h
+    have A := div_ne_zero (b := sin (π * s)) (hb := hsin.isUnit)
       (ofReal_ne_zero.mpr Real.pi_pos.ne')
-    rw [← Complex.Gamma_mul_Gamma_one_sub s this, mul_ne_zero_iff] at A
-    exact A.1
-
-@[grind =]
-theorem Gamma_eq_zero_iff (s : ℂ) : Gamma s = 0 ↔ ∃ m : ℕ, s = -m := by
-  constructor
-  · contrapose!; exact Gamma_ne_zero
-  · rintro ⟨m, rfl⟩; exact Gamma_neg_nat_eq_zero m
+    exact (mul_ne_zero_iff.mp ((Gamma_mul_Gamma_one_sub s h).trans_ne A)).1
+  · have h' : ¬ ∀ n : ℕ, 1 - s ≠ -n :=
+      fun h' ↦ h (Gamma_regular_and_one_sub_iff_not_int.mp ⟨hs, h'⟩)
+    push Not at h'
+    obtain ⟨n, hn⟩ := h'
+    have he : s = (n : ℂ) + 1 := by linear_combination -hn
+    have heval : Gamma s hs = n ! := (Gamma_congr he).trans (Gamma_nat_eq_factorial n)
+    rw [heval]
+    exact Nat.cast_ne_zero.mpr n.factorial_ne_zero
 
 /-- A weaker, but easier-to-apply, version of `Complex.Gamma_ne_zero`. -/
-theorem Gamma_ne_zero_of_re_pos {s : ℂ} (hs : 0 < re s) : Gamma s ≠ 0 :=
+theorem Gamma_ne_zero_of_re_pos {s : ℂ} (hs : 0 < re s) :
+    Gamma s (Gamma_regular_of_re_pos hs) ≠ 0 :=
   Gamma_ne_zero (Gamma_regular_of_re_pos hs)
 
 /-- The ascending Pochhammer symbol is given by the ratio of `Γ` functions. -/
 theorem Gamma_add_nat_div_Gamma_eq {n : ℕ} (z : ℂ) (hz : ∀ k : ℕ, z ≠ -k) :
-    Checked.div (Gamma (z + n)) (Gamma z) (Gamma_ne_zero hz).isUnit =
+    Checked.div (Gamma (z + n) (Gamma_regular_add_nat hz n)) (Gamma z hz)
+      (Gamma_ne_zero hz).isUnit =
       (ascPochhammer ℂ n).eval z := by
   induction n generalizing z with
-  | zero => simp
+  | zero =>
+    rw [Gamma_congr (s := z + ((0 : ℕ) : ℂ)) (ht := hz) (by simp), div_self]
+    simp
   | succ n ih =>
-    suffices h : Gamma (z + n + 1) = Gamma (z + n) * (z + n) by
-      simp [ascPochhammer_succ_right, ← ih z hz, div_mul_eq_mul_div₀, h, ← add_assoc]
-    have hz₀ : z + (n : ℂ) ≠ 0 := fun h ↦ hz n (by linear_combination h)
-    exact (Gamma_add_one _ hz₀).trans (mul_comm _ _)
+    have h := Gamma_regular_add_nat hz n
+    rw [Gamma_congr (s := z + ((n + 1 : ℕ) : ℂ)) (ht := Gamma_regular_add_one h)
+      (by rw [Nat.cast_succ, add_assoc]),
+      Gamma_add_one _ h, mul_comm (z + n)]
+    simp only [ascPochhammer_succ_right, Polynomial.eval_mul, ← ih z hz,
+      div_mul_eq_mul_div₀, Polynomial.eval_add, Polynomial.eval_X, Polynomial.eval_natCast]
 
 end Complex
 
 namespace Real
 
-/-- The sequence with `n`-th term `n ^ s * n! / (s * (s + 1) * ... * (s + n))`, for real `s`. We
-will show that this tends to `Γ(s)` as `n → ∞`. -/
-noncomputable def GammaSeq (s : ℝ) (n : ℕ) (hs : ∀ j ≤ n, s ≠ -j) : ℝ :=
+/-- Euler's real approximant `n ^ s * n! / (s * (s + 1) * ... * (s + n))` requires
+nonzero denominator factors and, at index zero only, a positive exponent. -/
+noncomputable def GammaSeq (s : ℝ) (n : ℕ) (_hn : n ≠ 0 ∨ 0 < s)
+    (hs : ∀ j ≤ n, s ≠ -j) : ℝ :=
   Checked.div ((n : ℝ) ^ s * n !) (∏ j ∈ Finset.range (n + 1), (s + j))
     (Finset.prod_ne_zero_iff.mpr fun j hj h ↦
       hs j (Nat.le_of_lt_succ (Finset.mem_range.mp hj)) (by linear_combination h)).isUnit
 
-/-- Euler's limit formula for the real Gamma function. -/
+@[simp] theorem GammaSeq_zero {s : ℝ} (hs : 0 < s) :
+    GammaSeq s 0 (.inr hs) (fun j _ ↦ Gamma_regular_of_pos hs j) = 0 := by
+  rw [GammaSeq, Nat.cast_zero, zero_rpow hs.ne', zero_mul, zero_div]
+
+/-- Euler's limit formula for the real Gamma function along positive indices. -/
 theorem GammaSeq_tendsto_Gamma (s : ℝ) (hs : ∀ j : ℕ, s ≠ -j) :
-    Tendsto (fun n ↦ GammaSeq s n (fun j _ ↦ hs j)) atTop (𝓝 <| Gamma s) := by
-  suffices Tendsto (fun n ↦ (GammaSeq s n (fun j _ ↦ hs j) : ℂ)) atTop
-      (𝓝 <| Complex.Gamma s) by
-    exact (Complex.continuous_re.tendsto (Complex.Gamma ↑s)).comp this
-  have hregular (j : ℕ) : (s : ℂ) ≠ -j := fun h ↦ hs j (by exact_mod_cast h)
-  refine (Complex.GammaSeq_tendsto_Gamma s hregular).congr fun n ↦ ?_
+    Tendsto (fun n : {n : ℕ // n ≠ 0} ↦ GammaSeq s n (.inl n.2) (fun j _ ↦ hs j))
+      (comap Subtype.val atTop) (𝓝 <| Gamma s hs) := by
+  suffices Tendsto (fun n : {n : ℕ // n ≠ 0} ↦ (GammaSeq s n (.inl n.2) (fun j _ ↦ hs j) : ℂ))
+      (comap Subtype.val atTop) (𝓝 <| Complex.Gamma s (Complex.Gamma_regular_ofReal hs)) by
+    exact (Complex.continuous_re.tendsto _).comp this
+  refine (Complex.GammaSeq_tendsto_Gamma s (Complex.Gamma_regular_ofReal hs)).congr fun n ↦ ?_
   dsimp only [GammaSeq, Function.comp_apply, Complex.GammaSeq]
   push_cast
-  rw [Complex.ofReal_cpow n.cast_nonneg, Complex.ofReal_natCast]
+  rw [Complex.ofReal_cpow n.val.cast_nonneg, Complex.ofReal_natCast]
 
-/-- Euler's reflection formula for the real Gamma function. -/
-theorem Gamma_mul_Gamma_one_sub (s : ℝ) (hs : sin (π * s) ≠ 0) :
-    Gamma s * Gamma (1 - s) = π / sin (π * s) := by
-  simp_rw [← Complex.ofReal_inj, Complex.ofReal_div, Complex.ofReal_sin, Complex.ofReal_mul, ←
-    Complex.Gamma_ofReal, Complex.ofReal_sub, Complex.ofReal_one]
-  exact Complex.Gamma_mul_Gamma_one_sub s (by
-    simpa only [← Complex.ofReal_mul, ← Complex.ofReal_sin, Complex.ofReal_ne_zero] using hs)
+/-- Both arguments of Euler's reflection formula are regular exactly off the integers. -/
+theorem Gamma_regular_and_one_sub_iff_not_int {s : ℝ} :
+    (∀ n : ℕ, s ≠ -n) ∧ (∀ n : ℕ, 1 - s ≠ -n) ↔ ∀ k : ℤ, s ≠ k :=
+  gamma_regular_pair_iff
+
+theorem Gamma_regular_of_not_int {s : ℝ} (hs : ∀ k : ℤ, s ≠ k) : ∀ n : ℕ, s ≠ -n :=
+  (Gamma_regular_and_one_sub_iff_not_int.mpr hs).1
+
+theorem Gamma_regular_one_sub_of_not_int {s : ℝ} (hs : ∀ k : ℤ, s ≠ k) :
+    ∀ n : ℕ, 1 - s ≠ -n :=
+  (Gamma_regular_and_one_sub_iff_not_int.mpr hs).2
+
+theorem sin_pi_mul_ne_zero_iff_not_int {s : ℝ} :
+    sin (π * s) ≠ 0 ↔ ∀ k : ℤ, s ≠ k := by
+  rw [sin_ne_zero_iff]
+  constructor
+  · intro h k hk
+    exact h k (by rw [hk, mul_comm])
+  · intro h k hk
+    apply h k
+    exact mul_right_cancel₀ pi_ne_zero ((mul_comm _ _).trans hk.symm)
+
+/-- Nonintegrality supplies the denominator witness in Euler's reflection formula. -/
+@[simp] theorem sin_pi_mul_ne_zero_of_not_int {s : ℝ} (hs : ∀ k : ℤ, s ≠ k) :
+    sin (π * s) ≠ 0 :=
+  sin_pi_mul_ne_zero_iff_not_int.mpr hs
+
+/-- Euler's reflection formula for real Gamma at noninteger arguments. -/
+theorem Gamma_mul_Gamma_one_sub (s : ℝ) (hs : ∀ k : ℤ, s ≠ k) :
+    Gamma s (Gamma_regular_of_not_int hs) * Gamma (1 - s) (Gamma_regular_one_sub_of_not_int hs) =
+      have hsin := (sin_pi_mul_ne_zero_of_not_int hs).isUnit
+      Checked.div π (sin (π * s)) hsin := by
+  have hc : ∀ k : ℤ, (s : ℂ) ≠ k := fun k h ↦ hs k (by exact_mod_cast h)
+  have hsub : ((1 - s : ℝ) : ℂ) = 1 - (s : ℂ) := by push_cast; rfl
+  apply eq_div_iff.mpr
+  apply Complex.ofReal_injective
+  rw [Complex.ofReal_mul, Complex.ofReal_mul, ← Complex.Gamma_ofReal, ← Complex.Gamma_ofReal,
+    Complex.Gamma_congr (ht := Complex.Gamma_regular_one_sub_of_not_int hc) hsub,
+    Complex.ofReal_sin, Complex.ofReal_mul]
+  exact eq_div_iff.mp (Complex.Gamma_mul_Gamma_one_sub s hc)
 
 end Real
 
@@ -666,23 +752,22 @@ nonpositive integers and vanishing at those integers. This is the convention of
 inverse at a pole. We prove the recurrence, entire differentiability, and the derivatives at
 its zeros directly; the Weierstrass product itself is not proved here. -/
 
-/-- The entire reciprocal Gamma function. Its values at the nonpositive integers are specified
-as zero independently of the convention for the values of `Gamma` at its poles. -/
+/-- The entire reciprocal Gamma function, with a simple zero at each nonpositive integer. -/
 noncomputable def reciprocalGamma (s : ℂ) : ℂ := by
   classical
   exact if hs : ∀ n : ℕ, s ≠ -n then
-    Checked.inv (Gamma s) (isUnit_iff_ne_zero.mpr (Gamma_ne_zero hs))
+    Checked.inv (Gamma s hs) (isUnit_iff_ne_zero.mpr (Gamma_ne_zero hs))
   else 0
 
 theorem reciprocalGamma_eq_inv {s : ℂ} (hs : ∀ n : ℕ, s ≠ -n) :
-    reciprocalGamma s = Checked.inv (Gamma s) (isUnit_iff_ne_zero.mpr (Gamma_ne_zero hs)) := by
+    reciprocalGamma s = Checked.inv (Gamma s hs) (isUnit_iff_ne_zero.mpr (Gamma_ne_zero hs)) := by
   simp only [reciprocalGamma, dite_eq_left hs]
 
 open scoped Classical in
-/-- Replacing Gamma's values at its poles has no effect on the reciprocal Gamma function.
-Only the values at regular arguments are used in the defining inverse. -/
+/-- Every extension of regular Gamma yields the same reciprocal function when inverted on
+the regular domain and assigned the specified zeros outside it. -/
 theorem reciprocalGamma_eq_of_eq_on_regular (g : ℂ → ℂ)
-    (hg : ∀ s : ℂ, (∀ n : ℕ, s ≠ -n) → g s = Gamma s) (s : ℂ) :
+    (hg : ∀ s hs, g s = Gamma s hs) (s : ℂ) :
     reciprocalGamma s = if hs : ∀ n : ℕ, s ≠ -n then
       Checked.inv (g s) (isUnit_iff_ne_zero.mpr (by rw [hg s hs]; exact Gamma_ne_zero hs))
     else 0 := by
@@ -722,11 +807,11 @@ theorem reciprocalGamma_ne_zero {s : ℂ} (hs : ∀ n : ℕ, s ≠ -n) :
   exact inv_ne_zero
 
 theorem reciprocalGamma_mul_Gamma {s : ℂ} (hs : ∀ n : ℕ, s ≠ -n) :
-    reciprocalGamma s * Gamma s = 1 := by
+    reciprocalGamma s * Gamma s hs = 1 := by
   rw [reciprocalGamma_eq_inv hs, inv_mul_cancel₀]
 
 theorem Gamma_mul_reciprocalGamma {s : ℂ} (hs : ∀ n : ℕ, s ≠ -n) :
-    Gamma s * reciprocalGamma s = 1 := by
+    Gamma s hs * reciprocalGamma s = 1 := by
   rw [mul_comm, reciprocalGamma_mul_Gamma hs]
 
 /-- Euler's reflection formula for the entire reciprocal Gamma function. -/
@@ -734,50 +819,31 @@ theorem reciprocalGamma_mul_reciprocalGamma_one_sub (s : ℂ) :
     reciprocalGamma s * reciprocalGamma (1 - s) = sin (π * s) / (π : ℂ) := by
   have hp : (π : ℂ) ≠ 0 := ofReal_ne_zero.mpr pi_ne_zero
   by_cases hsin : sin (π * s) = 0
-  · rw [hsin, zero_div]
-    have hz : sin (-(π * s)) = 0 := by rw [sin_neg, hsin, neg_zero]
-    obtain ⟨k, hk⟩ := sin_eq_zero_iff.mp hz
-    have hneg : -s = (k : ℂ) := mul_left_cancel₀ hp (by
-      simpa only [mul_neg, mul_comm (k : ℂ)] using hk)
-    have hs : s = -(k : ℂ) := by linear_combination -hneg
-    rw [hs]
-    cases k with
-    | ofNat n =>
-      rw [show -((Int.ofNat n : ℤ) : ℂ) = -(n : ℂ) by simp, reciprocalGamma_neg_nat, zero_mul]
-    | negSucc n =>
-      rw [show (1 : ℂ) - -((Int.negSucc n : ℤ) : ℂ) = -(n : ℂ) by
-        simp only [Int.cast_negSucc, neg_neg, Nat.cast_add, Nat.cast_one]; ring,
-        reciprocalGamma_neg_nat, mul_zero]
-  · have hg : Gamma s * Gamma (1 - s) ≠ 0 := by
-      rw [Gamma_mul_Gamma_one_sub s hsin]
-      exact div_ne_zero hp
-    have hregular {z : ℂ} (hz : Gamma z ≠ 0) : ∀ n : ℕ, z ≠ -n := by
-      intro n he
-      exact hz ((Gamma_eq_zero_iff z).2 ⟨n, he⟩)
-    apply mul_right_cancel₀ hg
+  · rw [hsin, zero_div, mul_eq_zero, reciprocalGamma_eq_zero_iff, reciprocalGamma_eq_zero_iff]
+    have h : ¬ (∀ k : ℤ, s ≠ k) := fun h ↦ sin_pi_mul_ne_zero_iff_not_int.mpr h hsin
+    have hg := not_and_or.mp (mt Gamma_regular_and_one_sub_iff_not_int.mp h)
+    push Not at hg
+    exact hg
+  · have h := sin_pi_mul_ne_zero_iff_not_int.mp hsin
+    obtain ⟨hs, hs'⟩ := Gamma_regular_and_one_sub_iff_not_int.mpr h
+    apply mul_right_cancel₀ (mul_ne_zero (Gamma_ne_zero hs) (Gamma_ne_zero hs'))
     calc
-      reciprocalGamma s * reciprocalGamma (1 - s) * (Gamma s * Gamma (1 - s)) = 1 := by
-        rw [mul_mul_mul_comm, reciprocalGamma_mul_Gamma (hregular (mul_ne_zero_iff.mp hg).1),
-          reciprocalGamma_mul_Gamma (hregular (mul_ne_zero_iff.mp hg).2), one_mul]
-      _ = sin (π * s) / (π : ℂ) * (Gamma s * Gamma (1 - s)) := by
-        rw [Gamma_mul_Gamma_one_sub s hsin]
+      reciprocalGamma s * reciprocalGamma (1 - s) * (Gamma s hs * Gamma (1 - s) hs') = 1 := by
+        rw [mul_mul_mul_comm, reciprocalGamma_mul_Gamma hs, reciprocalGamma_mul_Gamma hs', one_mul]
+      _ = sin (π * s) / (π : ℂ) * (Gamma s hs * Gamma (1 - s) hs') := by
+        rw [Gamma_mul_Gamma_one_sub s h]
         field_simp
 
 /-- The reciprocal Gamma recurrence holds everywhere, including at its zeros. -/
 theorem reciprocalGamma_eq_self_mul_reciprocalGamma_add_one (s : ℂ) :
     reciprocalGamma s = s * reciprocalGamma (s + 1) := by
   by_cases hs : ∀ n : ℕ, s ≠ -n
-  · have hs0 : s ≠ 0 := by simpa using hs 0
-    have hs1 : ∀ n : ℕ, s + 1 ≠ -n := by
-      intro n hn
-      apply hs (n + 1)
-      push_cast
-      linear_combination hn
+  · have hs1 := Gamma_regular_add_one hs
     apply mul_right_cancel₀ (Gamma_ne_zero hs)
     calc
-      reciprocalGamma s * Gamma s = 1 := reciprocalGamma_mul_Gamma hs
-      _ = reciprocalGamma (s + 1) * Gamma (s + 1) := (reciprocalGamma_mul_Gamma hs1).symm
-      _ = _ := by rw [Gamma_add_one s hs0]; ring
+      reciprocalGamma s * Gamma s hs = 1 := reciprocalGamma_mul_Gamma hs
+      _ = reciprocalGamma (s + 1) * Gamma (s + 1) hs1 := (reciprocalGamma_mul_Gamma hs1).symm
+      _ = _ := by rw [Gamma_add_one s hs]; ring
   · push Not at hs
     obtain ⟨n, rfl⟩ := hs
     cases n with
@@ -796,26 +862,31 @@ theorem reciprocalGamma_add_one {s : ℂ} (hs : s ≠ 0) :
 reciprocal. The proof transports the derivative from its actual domain and uses no pole values. -/
 theorem differentiableAt_reciprocalGamma_of_re_pos {s : ℂ} (hs : 0 < s.re) :
     DifferentiableAt ℂ reciprocalGamma s := by
-  have hGamma := differentiableAt_Gamma s (Gamma_regular_of_re_pos hs)
-  have hu : IsUnit (Gamma s) := isUnit_iff_ne_zero.mpr (Gamma_ne_zero_of_re_pos hs)
+  obtain ⟨g, hg⟩ := exists_Gamma_extension
+  have hGamma := differentiableAt_Gamma_extension hg (Gamma_regular_of_re_pos hs)
+  have hu : IsUnit (g s) := by
+    rw [hg s (Gamma_regular_of_re_pos hs)]
+    exact (Gamma_ne_zero_of_re_pos hs).isUnit
+  have hinv (z : ℂ) (hz : 0 < z.re) (hu : IsUnit (g z)) :
+      reciprocalGamma z = Checked.inv (g z) hu := by
+    rw [reciprocalGamma_eq_of_eq_on_regular g hg, dite_eq_left (Gamma_regular_of_re_pos hz)]
   obtain ⟨d, hd⟩ := hGamma.inv hu
-  have hdom : {z : ℂ | IsUnit (Gamma z)} ∈ 𝓝 s :=
+  have hdom : {z : ℂ | IsUnit (g z)} ∈ 𝓝 s :=
     hGamma.continuousAt.eventually (Units.isOpen.mem_nhds hu)
-  have heq : ∀ᶠ z : {z : ℂ | IsUnit (Gamma z)} in 𝓝 ⟨s, hu⟩,
+  have heq : ∀ᶠ z : {z : ℂ | IsUnit (g z)} in 𝓝 ⟨s, hu⟩,
       reciprocalGamma z = (↑z.property.unit⁻¹ : ℂ) := by
     filter_upwards [((continuous_re.comp continuous_subtype_val).tendsto ⟨s, hu⟩).eventually
       (eventually_gt_nhds hs)] with z hz
-    exact reciprocalGamma_eq_inv (Gamma_regular_of_re_pos hz)
-  have hcenter : reciprocalGamma s = (↑hu.unit⁻¹ : ℂ) :=
-    reciprocalGamma_eq_inv (Gamma_regular_of_re_pos hs)
+    exact hinv z hz z.property
+  have hcenter : reciprocalGamma s = (↑hu.unit⁻¹ : ℂ) := hinv s hs hu
   have hrec : DifferentiableAt ℂ
-      (fun z : {z : ℂ | IsUnit (Gamma z)} ↦ reciprocalGamma z) ⟨s, hu⟩
+      (fun z : {z : ℂ | IsUnit (g z)} ↦ reciprocalGamma z) ⟨s, hu⟩
       (fun z ↦ (z : ℂ)) := by
     refine ⟨d, HasFDerivAt.of_isLittleOTVS ?_⟩
     apply hd.isLittleOTVS.congr' ?_ Filter.EventuallyEq.rfl
     filter_upwards [heq] with z hz
     simp only [hz, hcenter]
-  exact DifferentiableAt.of_restrict (f := reciprocalGamma) (s := {z : ℂ | IsUnit (Gamma z)})
+  exact DifferentiableAt.of_restrict (f := reciprocalGamma) (s := {z : ℂ | IsUnit (g z)})
     (x := ⟨s, hu⟩) (coord := id) hrec hdom
 
 /-- The reciprocal Gamma function is differentiable everywhere, including at the poles of Gamma. -/
@@ -871,7 +942,9 @@ theorem deriv_reciprocalGamma_neg_nat_ne_zero (n : ℕ) :
     (Nat.cast_ne_zero.mpr n.factorial_ne_zero)
 
 lemma betaIntegral_eq_Gamma_mul_div (u v : ℂ) (hu : 0 < u.re) (hv : 0 < v.re) :
-    betaIntegral u v hu hv = Checked.div (Gamma u * Gamma v) (Gamma (u + v))
+    betaIntegral u v hu hv = Checked.div
+      (Gamma u (Gamma_regular_of_re_pos hu) * Gamma v (Gamma_regular_of_re_pos hv))
+      (Gamma (u + v) (Gamma_regular_of_re_pos (by rw [add_re]; exact add_pos hu hv)))
       (Gamma_ne_zero_of_re_pos (by simpa only [add_re] using add_pos hu hv)).isUnit := by
   rw [Gamma_mul_Gamma_eq_betaIntegral hu hv,
       mul_div_cancel_left₀]
@@ -885,13 +958,44 @@ section Doubling
 /-!
 ## The doubling formula for Gamma
 
-We prove the doubling formula for arbitrary real or complex arguments, by analytic continuation from
-the positive real case. (Knowing that `Γ⁻¹` is analytic everywhere makes this much simpler, since we
-do not have to do any special-case handling for the poles of `Γ`.)
+The reciprocal identity holds everywhere by analytic continuation from the positive
+real axis. The scalar identity holds where `2s` is regular, as in
+[DLMF (5.5.5)](https://dlmf.nist.gov/5.5.E5).
 -/
 
 
+namespace Real
+
+theorem Gamma_regular_of_two_mul {s : ℝ} (hs : ∀ n : ℕ, 2 * s ≠ -n) (n : ℕ) :
+    s ≠ -n := fun h ↦ hs (2 * n) (by push_cast; linear_combination 2 * h)
+
+theorem Gamma_regular_add_half_of_two_mul {s : ℝ} (hs : ∀ n : ℕ, 2 * s ≠ -n) (n : ℕ) :
+    s + 1 / 2 ≠ -n := fun h ↦ hs (2 * n + 1) (by push_cast; linear_combination 2 * h)
+
+end Real
+
 namespace Complex
+
+theorem Gamma_regular_of_two_mul {s : ℂ} (hs : ∀ n : ℕ, 2 * s ≠ -n) (n : ℕ) :
+    s ≠ -n := fun h ↦ hs (2 * n) (by push_cast; linear_combination 2 * h)
+
+theorem Gamma_regular_add_half_of_two_mul {s : ℂ} (hs : ∀ n : ℕ, 2 * s ≠ -n) (n : ℕ) :
+    s + 1 / 2 ≠ -n := fun h ↦ hs (2 * n + 1) (by push_cast; linear_combination 2 * h)
+
+private theorem Gamma_duplication_ofReal_iff {s : ℝ} (hs : ∀ n : ℕ, 2 * s ≠ -n)
+    (hc : ∀ n : ℕ, 2 * (s : ℂ) ≠ -n) :
+    Real.Gamma s (Real.Gamma_regular_of_two_mul hs) *
+        Real.Gamma (s + 1 / 2) (Real.Gamma_regular_add_half_of_two_mul hs) =
+      Real.Gamma (2 * s) hs * (2 : ℝ) ^ (1 - 2 * s) * √π ↔
+    Gamma s (Gamma_regular_of_two_mul hc) *
+        Gamma ((s : ℂ) + 1 / 2) (Gamma_regular_add_half_of_two_mul hc) =
+      Gamma (2 * (s : ℂ)) hc * (2 : ℂ) ^ (1 - 2 * (s : ℂ)) * ↑(√π) := by
+  have hhalf : ((s + 1 / 2 : ℝ) : ℂ) = (s : ℂ) + 1 / 2 := by push_cast; rfl
+  have htwo : ((2 * s : ℝ) : ℂ) = 2 * (s : ℂ) := by push_cast; rfl
+  rw [← ofReal_inj, ofReal_mul, ofReal_mul, ofReal_mul, ← Gamma_ofReal, ← Gamma_ofReal,
+    ← Gamma_ofReal, Gamma_congr (ht := Gamma_regular_add_half_of_two_mul hc) hhalf,
+    Gamma_congr (ht := hc) htwo, ofReal_cpow zero_le_two, ofReal_sub, ofReal_one,
+    htwo, ofReal_ofNat]
 
 /-- Legendre's duplication formula for the entire reciprocal Gamma function. -/
 theorem reciprocalGamma_mul_reciprocalGamma_add_half (s : ℂ) :
@@ -921,26 +1025,12 @@ theorem reciprocalGamma_mul_reciprocalGamma_add_half (s : ℂ) :
   refine AnalyticOnNhd.eq_of_frequently_eq h1 h2 (h3.frequently ?_)
   refine ((Eventually.filter_mono nhdsWithin_le_nhds) ?_).frequently
   refine (eventually_gt_nhds zero_lt_one).mp (Eventually.of_forall fun t ht => ?_)
-  have ht' : ∀ n : ℕ, (t : ℂ) ≠ -n := by
-    intro n hn
-    have := congr_arg re hn
-    simp only [ofReal_re, neg_re, natCast_re] at this
-    linarith [Nat.cast_nonneg (α := ℝ) n]
-  have hthalf : ∀ n : ℕ, (t : ℂ) + 1 / 2 ≠ -n := by
-    intro n hn
-    have := congr_arg re hn
-    norm_num at this
-    linarith [Nat.cast_nonneg (α := ℝ) n]
-  have httwo : ∀ n : ℕ, 2 * (t : ℂ) ≠ -n := by
-    intro n hn
-    have := congr_arg re hn
-    norm_num at this
-    linarith [Nat.cast_nonneg (α := ℝ) n]
-  have hgamma : Gamma (t : ℂ) * Gamma ((t : ℂ) + 1 / 2) =
-      Gamma (2 * (t : ℂ)) * (2 : ℂ) ^ (1 - 2 * (t : ℂ)) * ↑(√π) := by
-    simpa only [ofReal_mul, ofReal_add, ofReal_div, ofReal_one, ofReal_ofNat, ofReal_sub,
-      ← Gamma_ofReal, ofReal_cpow zero_le_two] using
-      congrArg (fun x : ℝ ↦ (x : ℂ)) (Real.Gamma_mul_Gamma_add_half_of_pos ht)
+  have hreal := Real.Gamma_regular_of_pos (mul_pos two_pos ht)
+  have httwo : ∀ n : ℕ, 2 * (t : ℂ) ≠ -n := fun n h ↦ hreal n (by exact_mod_cast h)
+  have ht' := Gamma_regular_of_two_mul httwo
+  have hthalf := Gamma_regular_add_half_of_two_mul httwo
+  have hgamma := (Gamma_duplication_ofReal_iff hreal httwo).mp
+    (Real.Gamma_mul_Gamma_add_half_of_pos ht)
   have hp : (2 : ℂ) ^ (2 * (t : ℂ) - 1) * (2 : ℂ) ^ (1 - 2 * (t : ℂ)) = 1 := by
     rw [← cpow_add _ _ two_ne_zero, show 2 * (t : ℂ) - 1 + (1 - 2 * t) = 0 by ring, cpow_zero]
   have hsqrt : (↑(√π) : ℂ) ≠ 0 := ofReal_ne_zero.mpr (Real.sqrt_ne_zero'.mpr pi_pos)
@@ -948,50 +1038,40 @@ theorem reciprocalGamma_mul_reciprocalGamma_add_half (s : ℂ) :
   rw [mul_mul_mul_comm, reciprocalGamma_mul_Gamma ht', reciprocalGamma_mul_Gamma hthalf,
     one_mul, hgamma]
   calc
-    1 = (reciprocalGamma (2 * (t : ℂ)) * Gamma (2 * (t : ℂ))) *
+    1 = (reciprocalGamma (2 * (t : ℂ)) * Gamma (2 * (t : ℂ)) httwo) *
         ((2 : ℂ) ^ (2 * (t : ℂ) - 1) * (2 : ℂ) ^ (1 - 2 * (t : ℂ))) := by
       rw [reciprocalGamma_mul_Gamma httwo, hp, one_mul]
     _ = _ := by field_simp
 
-theorem Gamma_mul_Gamma_add_half (s : ℂ) :
-    Gamma s * Gamma (s + 1 / 2) = Gamma (2 * s) * (2 : ℂ) ^ (1 - 2 * s) * ↑(√π) := by
+/-- Legendre's duplication formula on the regular domain of the doubled argument. -/
+theorem Gamma_mul_Gamma_add_half (s : ℂ) (hs : ∀ n : ℕ, 2 * s ≠ -n) :
+    Gamma s (Gamma_regular_of_two_mul hs) *
+      Gamma (s + 1 / 2) (Gamma_regular_add_half_of_two_mul hs) =
+        Gamma (2 * s) hs * (2 : ℂ) ^ (1 - 2 * s) * ↑(√π) := by
   let p : ℂ := (2 : ℂ) ^ (2 * s - 1)
   let q : ℂ := (2 : ℂ) ^ (1 - 2 * s)
   let r : ℂ := ↑(√π)
   have hr : r ≠ 0 := ofReal_ne_zero.mpr (Real.sqrt_ne_zero'.mpr pi_pos)
-  have hp : p ≠ 0 := cpow_ne_zero_iff.mpr (Or.inl two_ne_zero)
   have hpq : p * q = 1 := by
     dsimp only [p, q]
     rw [← cpow_add _ _ two_ne_zero, show 2 * s - 1 + (1 - 2 * s) = 0 by ring, cpow_zero]
   have hrec := reciprocalGamma_mul_reciprocalGamma_add_half s
   change reciprocalGamma s * reciprocalGamma (s + 1 / 2) = reciprocalGamma (2 * s) * p / r at hrec
-  have hzero (z : ℂ) : reciprocalGamma z = 0 ↔ Gamma z = 0 := by
-    rw [reciprocalGamma_eq_zero_iff, Gamma_eq_zero_iff]
-  have hzeros : Gamma s * Gamma (s + 1 / 2) = 0 ↔ Gamma (2 * s) = 0 := by
-    calc
-      _ ↔ reciprocalGamma s * reciprocalGamma (s + 1 / 2) = 0 := by
-        simp only [mul_eq_zero, hzero]
-      _ ↔ _ := by rw [hrec, div_eq_zero_iff, mul_eq_zero, or_iff_left hp, hzero]
-  by_cases h2 : Gamma (2 * s) = 0
-  · rw [hzeros.mpr h2, h2, zero_mul, zero_mul]
-  have hg := mul_ne_zero_iff.mp (mt hzeros.mp h2)
-  have hR : reciprocalGamma s * reciprocalGamma (s + 1 / 2) ≠ 0 := by
-    simpa only [ne_eq, mul_eq_zero, hzero] using (mul_ne_zero hg.1 hg.2)
-  have hmul {z : ℂ} (hz : Gamma z ≠ 0) : reciprocalGamma z * Gamma z = 1 :=
-    reciprocalGamma_mul_Gamma (fun n hn ↦ hz ((Gamma_eq_zero_iff z).2 ⟨n, hn⟩))
-  change Gamma s * Gamma (s + 1 / 2) = Gamma (2 * s) * q * r
-  apply mul_left_cancel₀ hR
+  have h₀ := Gamma_regular_of_two_mul hs
+  have h₁ := Gamma_regular_add_half_of_two_mul hs
+  apply mul_left_cancel₀ (mul_ne_zero (reciprocalGamma_ne_zero h₀) (reciprocalGamma_ne_zero h₁))
   calc
-    reciprocalGamma s * reciprocalGamma (s + 1 / 2) * (Gamma s * Gamma (s + 1 / 2)) = 1 := by
-      rw [mul_mul_mul_comm, hmul hg.1, hmul hg.2, one_mul]
-    _ = (reciprocalGamma (2 * s) * Gamma (2 * s)) * (p * q) := by
-      rw [hmul h2, hpq, one_mul]
-    _ = (reciprocalGamma s * reciprocalGamma (s + 1 / 2)) * (Gamma (2 * s) * q * r) := by
+    reciprocalGamma s * reciprocalGamma (s + 1 / 2) * (Gamma s h₀ * Gamma (s + 1 / 2) h₁) = 1 := by
+      rw [mul_mul_mul_comm, reciprocalGamma_mul_Gamma h₀, reciprocalGamma_mul_Gamma h₁, one_mul]
+    _ = (reciprocalGamma (2 * s) * Gamma (2 * s) hs) * (p * q) := by
+      rw [reciprocalGamma_mul_Gamma hs, hpq, one_mul]
+    _ = (reciprocalGamma s * reciprocalGamma (s + 1 / 2)) * (Gamma (2 * s) hs * q * r) := by
       rw [hrec]
       symm
       calc
-        _ = (reciprocalGamma (2 * s) * p / r * (Gamma (2 * s) * q)) * r := (mul_assoc _ _ _).symm
-        _ = (reciprocalGamma (2 * s) * p * (Gamma (2 * s) * q) / r) * r := by
+        _ = (reciprocalGamma (2 * s) * p / r * (Gamma (2 * s) hs * q)) * r :=
+          (mul_assoc _ _ _).symm
+        _ = (reciprocalGamma (2 * s) * p * (Gamma (2 * s) hs * q) / r) * r := by
           rw [div_mul_eq_mul_div₀]
         _ = _ := by rw [div_mul_cancel₀]; ring
 
@@ -1001,11 +1081,13 @@ namespace Real
 
 open Complex
 
-theorem Gamma_mul_Gamma_add_half (s : ℝ) :
-    Gamma s * Gamma (s + 1 / 2) = Gamma (2 * s) * (2 : ℝ) ^ (1 - 2 * s) * √π := by
-  rw [← ofReal_inj]
-  simpa only [← Gamma_ofReal, ofReal_cpow zero_le_two, ofReal_mul, ofReal_add, ofReal_div,
-    ofReal_sub] using! Complex.Gamma_mul_Gamma_add_half ↑s
+/-- Legendre's duplication formula on the regular domain of the doubled argument. -/
+theorem Gamma_mul_Gamma_add_half (s : ℝ) (hs : ∀ n : ℕ, 2 * s ≠ -n) :
+    Gamma s (Gamma_regular_of_two_mul hs) *
+      Gamma (s + 1 / 2) (Gamma_regular_add_half_of_two_mul hs) =
+        Gamma (2 * s) hs * (2 : ℝ) ^ (1 - 2 * s) * √π := by
+  have hc : ∀ n : ℕ, 2 * (s : ℂ) ≠ -n := fun n h ↦ hs n (by exact_mod_cast h)
+  exact (Complex.Gamma_duplication_ofReal_iff hs hc).mpr (Complex.Gamma_mul_Gamma_add_half s hc)
 
 end Real
 

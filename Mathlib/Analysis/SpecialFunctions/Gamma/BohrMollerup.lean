@@ -11,10 +11,11 @@ public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 
 /-! # Convexity properties of the Gamma function
 
-In this file, we prove that `Gamma` and `log ∘ Gamma` are convex functions on the positive real
-line. We then prove the Bohr-Mollerup theorem, which characterises `Gamma` as the *unique*
-positive-real-valued, log-convex function on the positive reals satisfying `f (x + 1) = x f x` and
-`f 1 = 1`.
+We prove convexity of the Gamma function and its logarithm on the positive real line.
+The ambient convexity statements apply to every function agreeing with Gamma there. All
+values outside the positive half-line are immaterial. The Bohr-Mollerup theorem characterises
+Gamma as the *unique* positive, log-convex function on the positive reals satisfying
+`f (x + 1) = x f x` and `f 1 = 1`.
 
 The proof of the Bohr-Mollerup theorem is bound up with the proof of (a weak form of) the Euler
 limit formula, `Real.BohrMollerup.tendsto_logGammaSeq`, stating that for positive
@@ -26,13 +27,12 @@ such function; then we show that `Γ` satisfies these conditions.
 Since most of the auxiliary lemmas for the Bohr-Mollerup theorem are of no relevance outside the
 context of this proof, we place them in a separate namespace `Real.BohrMollerup` to avoid clutter.
 (This includes the logarithmic form of the Euler limit formula, since later we will prove a more
-general form of the Euler limit formula valid for any real or complex `x`; see
+general form of the Euler limit formula valid at regular real or complex `x`. See
 `Real.Gamma_seq_tendsto_Gamma` and `Complex.Gamma_seq_tendsto_Gamma` in the file
 `Mathlib/Analysis/SpecialFunctions/Gamma/Beta.lean`.)
 
 As an application of the Bohr-Mollerup theorem we prove the Legendre doubling formula for the
-Gamma function for real positive `s` (which will be upgraded to a proof for all complex `s` in a
-later file).
+Gamma function for real positive `s` (extended to the complex regular domain in a later file).
 
 TODO: This argument can be extended to prove the general `k`-multiplication formula (at least up
 to a constant, and it should be possible to deduce the value of this constant using Stirling's
@@ -50,15 +50,14 @@ open scoped Nat ENNReal Topology Real
 
 namespace Real
 
-local notation "Γ" => Gamma
-
 section Convexity
 
 /-- Log-convexity of the Gamma function on the positive reals (stated in multiplicative form),
 proved using the Hölder inequality applied to Euler's integral. -/
 theorem Gamma_mul_add_mul_le_rpow_Gamma_mul_rpow_Gamma {s t a b : ℝ} (hs : 0 < s) (ht : 0 < t)
     (ha : 0 < a) (hb : 0 < b) (hab : a + b = 1) :
-    Gamma (a * s + b * t) ≤ Gamma s ^ a * Gamma t ^ b := by
+    Gamma (a * s + b * t) (Gamma_regular_of_pos (by positivity)) ≤
+      Gamma s (Gamma_regular_of_pos hs) ^ a * Gamma t (Gamma_regular_of_pos ht) ^ b := by
   -- We will apply Hölder's inequality, for the conjugate exponents `p = 1 / a`
   -- and `q = 1 / b`, to the functions `f a s` and `f b t`, where `f` is as follows:
   let f : ℝ → ℝ → ℝ → ℝ := fun c u x => exp (-c * x) * x ^ (c * (u - 1))
@@ -116,26 +115,35 @@ theorem Gamma_mul_add_mul_le_rpow_Gamma_mul_rpow_Gamma {s t a b : ℝ} (hs : 0 <
       (GammaIntegral_convergent ht).bochnerIntegralExists
     rw [es, et]
 
-theorem convexOn_log_Gamma : ConvexOn ℝ (Ioi 0) (log ∘ Gamma) := by
+/-- Every ambient function agreeing with Gamma on the positive axis is log-convex there. -/
+theorem convexOn_log_Gamma {g : ℝ → ℝ}
+    (hg : ∀ x (hx : 0 < x), g x = Gamma x (Gamma_regular_of_pos hx)) :
+    ConvexOn ℝ (Ioi 0) (log ∘ g) := by
   refine convexOn_iff_forall_pos.mpr ⟨convex_Ioi _, fun x hx y hy a b ha hb hab => ?_⟩
   have : b = 1 - a := by linarith
   subst this
   simp_rw [Function.comp_apply, smul_eq_mul]
   push _ ∈ _ at hx hy
-  rw [← log_rpow, ← log_rpow, ← log_mul]
+  rw [hg (a * x + (1 - a) * y) (by positivity), hg x hx, hg y hy, ← log_rpow,
+    ← log_rpow, ← log_mul]
   · gcongr
     exact Gamma_mul_add_mul_le_rpow_Gamma_mul_rpow_Gamma hx hy ha hb hab
   all_goals positivity
 
-theorem convexOn_Gamma : ConvexOn ℝ (Ioi 0) Gamma := by
+/-- Convexity on the positive real axis is independent of the values outside it. -/
+theorem convexOn_Gamma {g : ℝ → ℝ}
+    (hg : ∀ x (hx : 0 < x), g x = Gamma x (Gamma_regular_of_pos hx)) :
+    ConvexOn ℝ (Ioi 0) g := by
+  have hpos (x : ℝ) (hx : x ∈ Ioi (0 : ℝ)) : 0 < g x := by
+    rw [hg x hx]
+    exact Gamma_pos_of_pos hx
   refine
-    ((convexOn_exp.subset (subset_univ _) ?_).comp convexOn_log_Gamma
+    ((convexOn_exp.subset (subset_univ _) ?_).comp (convexOn_log_Gamma hg)
           (exp_monotone.monotoneOn _)).congr
-      fun x hx => exp_log (Gamma_pos_of_pos hx)
+      fun x hx => exp_log (hpos x hx)
   rw [convex_iff_isPreconnected]
-  refine isPreconnected_Ioi.image _ fun x hx => ContinuousAt.continuousWithinAt ?_
-  refine (differentiableAt_Gamma fun m => ?_).continuousAt.log (Gamma_pos_of_pos hx).ne'
-  exact (neg_lt_iff_pos_add.mpr (add_pos_of_pos_of_nonneg (mem_Ioi.mp hx) (Nat.cast_nonneg m))).ne'
+  exact isPreconnected_Ioi.image _ <|
+    (differentiableOn_Gamma_Ioi hg).continuousOn.log fun x hx ↦ (hpos x hx).ne'
 
 end Convexity
 
@@ -303,14 +311,21 @@ theorem tendsto_logGammaSeq (hf_conv : ConvexOn ℝ (Ioi 0) f)
       rw [this]
       ring
 
+private theorem log_Gamma_add_one_of_eqOn {g : ℝ → ℝ} (hg : ∀ z hz, g z = Gamma z hz)
+    {y : ℝ} (hy : 0 < y) : (log ∘ g) (y + 1) = (log ∘ g) y + log y := by
+  rw [Function.comp_apply, Function.comp_apply, hg (y + 1) (Gamma_regular_of_pos (by positivity)),
+    hg y (Gamma_regular_of_pos hy), Gamma_add_one (Gamma_regular_of_pos hy),
+    log_mul hy.ne' (Gamma_pos_of_pos hy).ne', add_comm]
+
 theorem tendsto_log_gamma {x : ℝ} (hx : 0 < x) :
-    Tendsto (logGammaSeq x) atTop (𝓝 <| log (Gamma x)) := by
-  have : log (Gamma x) = (log ∘ Gamma) x - (log ∘ Gamma) 1 := by
-    simp_rw [Function.comp_apply, Gamma_one, log_one, sub_zero]
-  rw [this]
-  refine BohrMollerup.tendsto_logGammaSeq convexOn_log_Gamma (fun {y} hy => ?_) hx
-  rw [Function.comp_apply, Gamma_add_one hy.ne', log_mul hy.ne' (Gamma_pos_of_pos hy).ne', add_comm,
-    Function.comp_apply]
+    Tendsto (logGammaSeq x) atTop (𝓝 <| log (Gamma x (Gamma_regular_of_pos hx))) := by
+  obtain ⟨g, hg⟩ := exists_Gamma_extension
+  have hc := convexOn_log_Gamma (g := g) (fun y hy ↦ hg y (Gamma_regular_of_pos hy))
+  have he : log (Gamma x (Gamma_regular_of_pos hx)) = (log ∘ g) x - (log ∘ g) 1 := by
+    rw [Function.comp_apply, Function.comp_apply, hg x (Gamma_regular_of_pos hx),
+      hg 1 (Gamma_regular_of_pos one_pos), Gamma_one, log_one, sub_zero]
+  rw [he]
+  exact BohrMollerup.tendsto_logGammaSeq hc (log_Gamma_add_one_of_eqOn hg) hx
 
 end BohrMollerup
 
@@ -319,10 +334,8 @@ end BohrMollerup
 function on the positive reals which satisfies `f 1 = 1` and `f (x + 1) = x * f x` for all `x`. -/
 theorem eq_Gamma_of_log_convex {f : ℝ → ℝ} (hf_conv : ConvexOn ℝ (Ioi 0) (log ∘ f))
     (hf_feq : ∀ {y : ℝ}, 0 < y → f (y + 1) = y * f y) (hf_pos : ∀ {y : ℝ}, 0 < y → 0 < f y)
-    (hf_one : f 1 = 1) : EqOn f Gamma (Ioi (0 : ℝ)) := by
-  suffices EqOn (log ∘ f) (log ∘ Gamma) (Ioi (0 : ℝ)) from
-    fun x hx ↦ log_injOn_pos (hf_pos hx) (Gamma_pos_of_pos hx) (this hx)
-  intro x hx
+    (hf_one : f 1 = 1) {x : ℝ} (hx : 0 < x) : f x = Gamma x (Gamma_regular_of_pos hx) := by
+  apply log_injOn_pos (hf_pos hx) (Gamma_pos_of_pos hx)
   have e1 := BohrMollerup.tendsto_logGammaSeq hf_conv ?_ hx
   · rw [Function.comp_apply (f := log) (g := f) (x := 1), hf_one, log_one, sub_zero] at e1
     exact tendsto_nhds_unique e1 (BohrMollerup.tendsto_log_gamma hx)
@@ -335,21 +348,22 @@ end BohrMollerup
 -- (section)
 section StrictMono
 
-theorem Gamma_two : Gamma 2 = 1 := by simp [Nat.factorial_one]
+theorem Gamma_two : Gamma 2 (Gamma_regular_of_pos two_pos) = 1 := by simp [Nat.factorial_one]
 
-theorem Gamma_three_div_two_lt_one : Gamma (3 / 2) < 1 := by
+theorem Gamma_three_div_two_lt_one : Gamma (3 / 2) (Gamma_regular_of_pos (by norm_num)) < 1 := by
   -- This can also be proved using the closed-form evaluation of `Gamma (1 / 2)` in
   -- `Mathlib/Analysis/SpecialFunctions/Gaussian/GaussianIntegral.lean`, but we give a
   -- self-contained proof using log-convexity to avoid unnecessary imports.
   have A : (0 : ℝ) < 3 / 2 := by simp
+  obtain ⟨g, hg⟩ := exists_Gamma_extension
+  have hc := convexOn_log_Gamma (g := g) (fun y hy ↦ hg y (Gamma_regular_of_pos hy))
   have :=
-    BohrMollerup.f_add_nat_le convexOn_log_Gamma (fun {y} hy => ?_) two_ne_zero one_half_pos
-      (by norm_num : 1 / 2 ≤ (1 : ℝ))
-  swap
-  · rw [Function.comp_apply, Gamma_add_one hy.ne', log_mul hy.ne' (Gamma_pos_of_pos hy).ne',
-      add_comm, Function.comp_apply]
-  rw [Function.comp_apply, Function.comp_apply, Nat.cast_two, Gamma_two, log_one, zero_add,
-    (by norm_num : (2 : ℝ) + 1 / 2 = 3 / 2 + 1), Gamma_add_one A.ne',
+    BohrMollerup.f_add_nat_le hc (BohrMollerup.log_Gamma_add_one_of_eqOn hg) two_ne_zero
+      one_half_pos (by norm_num : 1 / 2 ≤ (1 : ℝ))
+  rw [Function.comp_apply, Function.comp_apply, Nat.cast_two,
+    hg 2 (Gamma_regular_of_pos two_pos), Gamma_two, log_one, zero_add,
+    (by norm_num : (2 : ℝ) + 1 / 2 = 3 / 2 + 1),
+    hg _ (Gamma_regular_add_one (Gamma_regular_of_pos A)), Gamma_add_one (Gamma_regular_of_pos A),
     log_mul A.ne' (Gamma_pos_of_pos A).ne', ← le_sub_iff_add_le',
     log_le_iff_le_exp (Gamma_pos_of_pos A)] at this
   refine this.trans_lt (exp_lt_one_iff.mpr ?_)
@@ -359,29 +373,45 @@ theorem Gamma_three_div_two_lt_one : Gamma (3 / 2) < 1 := by
   have h : log (2 : ℝ) < log ((3 / 2 : ℝ) ^ (2 : ℕ)) := log_lt_log two_pos (by norm_num)
   simpa only [log_pow, Nat.cast_ofNat] using h
 
-theorem Gamma_strictAntiOn_Ioc : StrictAntiOn Gamma (Ioc 0 1) :=
-  convexOn_Gamma.strictAntiOn (by simp) (by norm_num) <|
-    Gamma_one.symm ▸ Gamma_three_div_two_lt_one
+theorem Gamma_strictAntiOn_Ioc {g : ℝ → ℝ}
+    (hg : ∀ x (hx : 0 < x), g x = Gamma x (Gamma_regular_of_pos hx)) :
+    StrictAntiOn g (Ioc 0 1) := by
+  apply (convexOn_Gamma hg).strictAntiOn (by simp : (0 : ℝ) < 3 / 2)
+    (by norm_num : (1 : ℝ) < 3 / 2)
+  rw [hg (3 / 2) (by norm_num), hg 1 one_pos, Gamma_one]
+  exact Gamma_three_div_two_lt_one
 
-theorem Gamma_strictMonoOn_Ici : StrictMonoOn Gamma (Ici 2) := by
-  convert!
-    convexOn_Gamma.strictMonoOn (by simp : (0 : ℝ) < 3 / 2) (by norm_num : (3 / 2 : ℝ) < 2)
-      (Gamma_two.symm ▸ Gamma_three_div_two_lt_one)
+theorem Gamma_strictMonoOn_Ici {g : ℝ → ℝ}
+    (hg : ∀ x (hx : 0 < x), g x = Gamma x (Gamma_regular_of_pos hx)) :
+    StrictMonoOn g (Ici 2) := by
+  have hlt : g (3 / 2) < g 2 := by
+    rw [hg (3 / 2) (by norm_num), hg 2 two_pos, Gamma_two]
+    exact Gamma_three_div_two_lt_one
+  convert! (convexOn_Gamma hg).strictMonoOn (by simp : (0 : ℝ) < 3 / 2)
+    (by norm_num : (3 / 2 : ℝ) < 2) hlt
   symm
   rw [inter_eq_right]
   exact fun x hx => two_pos.trans_le <| mem_Ici.mp hx
 
 -- TODO: prove uniqueness once the necessary material to do so makes its way into Mathlib
-theorem exists_isMinOn_Gamma_Ioi : ∃ x ∈ Ioo 1 2, IsMinOn Gamma (Ioi 0) x := by
+theorem exists_isMinOn_Gamma_Ioi {g : ℝ → ℝ}
+    (hg : ∀ x (hx : 0 < x), g x = Gamma x (Gamma_regular_of_pos hx)) :
+    ∃ x ∈ Ioo 1 2, IsMinOn g (Ioi 0) x := by
   have ⟨x, hx, hmin⟩ := isCompact_Icc.exists_isMinOn (nonempty_Icc.mpr one_le_two) <|
-    differentiableOn_Gamma_Ioi.continuousOn.mono <| by grind
-  have ⟨h1, h2, h3half⟩ : Γ (3 / 2) < Γ 1 ∧ Γ (3 / 2) < Γ 2 ∧ Γ x ≤ Γ (3 / 2) := by
-    simpa [Gamma_three_div_two_lt_one] using hmin <| by norm_num
+    (differentiableOn_Gamma_Ioi hg).continuousOn.mono <| by grind
+  have h1 : g (3 / 2) < g 1 := by
+    rw [hg (3 / 2) (by norm_num), hg 1 one_pos, Gamma_one]
+    exact Gamma_three_div_two_lt_one
+  have h2 : g (3 / 2) < g 2 := by
+    rw [hg (3 / 2) (by norm_num), hg 2 two_pos, Gamma_two]
+    exact Gamma_three_div_two_lt_one
+  have h3half : g x ≤ g (3 / 2) := hmin <| by norm_num
   refine ⟨x, by grind, fun y _ ↦ ?_⟩
   obtain hy | hy | hy : y ∈ Ioc 0 1 ∨ y ∈ Icc 1 2 ∨ y ∈ Ici 2 := by grind
-  · exact h3half.trans h1.le |>.trans <| Gamma_strictAntiOn_Ioc.antitoneOn hy (by simp) hy.right
+  · exact (h3half.trans h1.le).trans <|
+      (Gamma_strictAntiOn_Ioc hg).antitoneOn hy (by simp) hy.right
   · exact hmin hy
-  · exact h3half.trans h2.le |>.trans <| Gamma_strictMonoOn_Ici.monotoneOn (by simp) hy hy
+  · exact (h3half.trans h2.le).trans <| (Gamma_strictMonoOn_Ici hg).monotoneOn (by simp) hy hy
 
 end StrictMono
 
@@ -396,39 +426,49 @@ log-convex and satisfies the Gamma functional equation, so it must actually be a
 multiple of `Gamma`, and we can compute the constant by specialising at `s = 1`. -/
 
 
-/-- Auxiliary definition for the doubling formula (we'll show this is equal to `Gamma s`) -/
-def doublingGamma (s : ℝ) : ℝ :=
-  Gamma (s / 2) * Gamma (s / 2 + 1 / 2) * 2 ^ (s - 1) / √π
+/-- The doubling transform of a candidate solution to the Gamma functional equation.
+On positive inputs it only uses positive arguments of the supplied function. -/
+def doublingGamma (g : ℝ → ℝ) (s : ℝ) : ℝ :=
+  g (s / 2) * g (s / 2 + 1 / 2) * 2 ^ (s - 1) / √π
 
-theorem doublingGamma_add_one (s : ℝ) (hs : s ≠ 0) :
-    doublingGamma (s + 1) = s * doublingGamma s := by
+variable {g : ℝ → ℝ}
+
+theorem doublingGamma_add_one (s : ℝ) (hs : g (s / 2 + 1) = s / 2 * g (s / 2)) :
+    doublingGamma g (s + 1) = s * doublingGamma g s := by
   rw [doublingGamma, doublingGamma, (by abel : s + 1 - 1 = s - 1 + 1), add_div, add_assoc,
-    add_halves (1 : ℝ), Gamma_add_one (div_ne_zero hs), rpow_add two_pos, rpow_one]
+    add_halves (1 : ℝ), hs, rpow_add two_pos, rpow_one]
   ring
 
-theorem doublingGamma_one : doublingGamma 1 = 1 := by
-  simp_rw [doublingGamma, Gamma_one_half_eq, add_halves (1 : ℝ), sub_self, Gamma_one, mul_one,
-    rpow_zero, mul_one, div_self]
+variable (hg : ∀ x (hx : 0 < x), g x = Gamma x (Gamma_regular_of_pos hx))
+
+include hg
+
+theorem doublingGamma_one : doublingGamma g 1 = 1 := by
+  rw [doublingGamma, add_halves, hg _ one_half_pos, hg 1 one_pos, Gamma_one_half_eq,
+    sub_self, Gamma_one, mul_one, rpow_zero, mul_one, div_self]
 
 theorem log_doublingGamma_eq :
-    EqOn (log ∘ doublingGamma)
-      (fun s => log (Gamma (s / 2)) + log (Gamma (s / 2 + 1 / 2)) + s * log 2 - log (2 * √π))
+    EqOn (log ∘ doublingGamma g)
+      (fun s => log (g (s / 2)) + log (g (s / 2 + 1 / 2)) + s * log 2 - log (2 * √π))
       (Ioi 0) := by
   intro s hs
   have h1 : √π ≠ 0 := sqrt_ne_zero'.mpr pi_pos
-  have h2 : Gamma (s / 2) ≠ 0 := (Gamma_pos_of_pos <| div_pos hs two_pos).ne'
-  have h3 : Gamma (s / 2 + 1 / 2) ≠ 0 :=
-    (Gamma_pos_of_pos <| add_pos (div_pos hs two_pos) one_half_pos).ne'
+  have h2 : g (s / 2) ≠ 0 := by
+    rw [hg _ (div_pos hs two_pos)]
+    exact (Gamma_pos_of_pos (div_pos hs two_pos)).ne'
+  have h3 : g (s / 2 + 1 / 2) ≠ 0 := by
+    rw [hg _ (add_pos (div_pos hs two_pos) one_half_pos)]
+    exact (Gamma_pos_of_pos (add_pos (div_pos hs two_pos) one_half_pos)).ne'
   have h4 : (2 : ℝ) ^ (s - 1) ≠ 0 := (rpow_pos_of_pos two_pos _).ne'
   rw [Function.comp_apply, doublingGamma, log_div (mul_ne_zero (mul_ne_zero h2 h3) h4)
       (hy := h1.isUnit),
     log_mul (mul_ne_zero h2 h3) h4, log_mul h2 h3, log_rpow two_pos, log_mul two_ne_zero h1]
   ring_nf
 
-theorem doublingGamma_log_convex_Ioi : ConvexOn ℝ (Ioi (0 : ℝ)) (log ∘ doublingGamma) := by
-  refine (((ConvexOn.add ?_ ?_).add ?_).add_const _).congr log_doublingGamma_eq.symm
+theorem doublingGamma_log_convex_Ioi : ConvexOn ℝ (Ioi (0 : ℝ)) (log ∘ doublingGamma g) := by
+  refine (((ConvexOn.add ?_ ?_).add ?_).add_const _).congr (log_doublingGamma_eq hg).symm
   · convert!
-      convexOn_log_Gamma.comp_affineMap (DistribSMul.toLinearMap ℝ ℝ (1 / 2 : ℝ)).toAffineMap
+      (convexOn_log_Gamma hg).comp_affineMap (DistribSMul.toLinearMap ℝ ℝ (1 / 2 : ℝ)).toAffineMap
       using 1
     · simpa only [zero_div] using! (preimage_const_mul_Ioi₀ (0 : ℝ) one_half_pos).symm
     · ext1 x
@@ -436,33 +476,40 @@ theorem doublingGamma_log_convex_Ioi : ConvexOn ℝ (Ioi (0 : ℝ)) (log ∘ dou
       rw [smul_eq_mul, mul_comm, mul_one_div₀]
   · refine ConvexOn.subset ?_ (Ioi_subset_Ioi <| neg_one_lt_zero.le) (convex_Ioi _)
     convert!
-      convexOn_log_Gamma.comp_affineMap
+      (convexOn_log_Gamma hg).comp_affineMap
         ((DistribSMul.toLinearMap ℝ ℝ (1 / 2 : ℝ)).toAffineMap +
           AffineMap.const ℝ ℝ (1 / 2 : ℝ)) using 1
     · change Ioi (-1 : ℝ) = ((fun x : ℝ => x + 1 / 2) ∘ fun x : ℝ => (1 / 2 : ℝ) * x) ⁻¹' Ioi 0
       rw [preimage_comp, preimage_add_const_Ioi, zero_sub,
         preimage_const_mul_Ioi₀ (_ : ℝ) one_half_pos, neg_div₀, div_self]
     · ext1 x
-      change log (Gamma (x / 2 + 1 / 2)) = log (Gamma ((1 / 2 : ℝ) • x + 1 / 2))
+      change log (g (x / 2 + 1 / 2)) = log (g ((1 / 2 : ℝ) • x + 1 / 2))
       rw [smul_eq_mul, mul_comm, mul_one_div₀]
   · simpa only [mul_comm _ (log _)] using!
       (convexOn_id (convex_Ioi (0 : ℝ))).smul (log_pos one_lt_two).le
 
-theorem doublingGamma_eq_Gamma {s : ℝ} (hs : 0 < s) : doublingGamma s = Gamma s := by
-  refine
-    eq_Gamma_of_log_convex doublingGamma_log_convex_Ioi
-      (fun {y} hy => doublingGamma_add_one y hy.ne') (fun {y} hy => ?_) doublingGamma_one hs
-  apply_rules [mul_pos, Gamma_pos_of_pos, add_pos, inv_pos_of_pos, rpow_pos_of_pos, two_pos,
-    one_pos, sqrt_pos_of_pos pi_pos]
+theorem doublingGamma_eq_Gamma {s : ℝ} (hs : 0 < s) :
+    doublingGamma g s = Gamma s (Gamma_regular_of_pos hs) := by
+  refine eq_Gamma_of_log_convex (doublingGamma_log_convex_Ioi hg)
+    (fun {y} hy => doublingGamma_add_one y ?_) (fun {y} hy => ?_) (doublingGamma_one hg) hs
+  · rw [hg (y / 2 + 1) (by positivity), hg _ (div_pos hy two_pos)]
+    exact Gamma_add_one (Gamma_regular_of_pos (div_pos hy two_pos))
+  · rw [doublingGamma, hg _ (div_pos hy two_pos), hg (y / 2 + 1 / 2) (by positivity)]
+    positivity
 
-/-- Legendre's doubling formula for the Gamma function, for positive real arguments. Note that
-we shall later prove this for all `s` as `Real.Gamma_mul_Gamma_add_half` (superseding this result)
-but this result is needed as an intermediate step. -/
+omit hg in
+/-- Legendre's doubling formula for the Gamma function on the positive real axis.
+See `Real.Gamma_mul_Gamma_add_half` for the full domain. -/
 theorem Gamma_mul_Gamma_add_half_of_pos {s : ℝ} (hs : 0 < s) :
-    Gamma s * Gamma (s + 1 / 2) = Gamma (2 * s) * 2 ^ (1 - 2 * s) * √π := by
+    Gamma s (Gamma_regular_of_pos hs) *
+      Gamma (s + 1 / 2) (Gamma_regular_of_pos (by positivity)) =
+        Gamma (2 * s) (Gamma_regular_of_pos (by positivity)) * 2 ^ (1 - 2 * s) * √π := by
+  obtain ⟨f, hf⟩ := exists_Gamma_extension
+  have he := doublingGamma_eq_Gamma (g := f)
+    (fun x hx ↦ hf x (Gamma_regular_of_pos hx)) (mul_pos two_pos hs)
   have hpow : IsUnit ((2 : ℝ) ^ (2 * s - 1)) := (rpow_pos_of_pos two_pos _).ne'.isUnit
-  rw [← doublingGamma_eq_Gamma (mul_pos two_pos hs), doublingGamma,
-    mul_div_cancel_left₀, (by abel : 1 - 2 * s = -(2 * s - 1)),
+  rw [← he, doublingGamma, mul_div_cancel_left₀, hf s (Gamma_regular_of_pos hs),
+    hf (s + 1 / 2) (Gamma_regular_of_pos (by positivity)), (by abel : 1 - 2 * s = -(2 * s - 1)),
     rpow_neg zero_le_two _ (hxy := hpow)]
   field_simp
 

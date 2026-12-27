@@ -25,15 +25,12 @@ relating `ζ'/ζ (s)` and `ζ'/ζ (1 - s)`, involving the digamma function `ψ` 
 open scoped Real
 open Complex Filter Set Topology
 
-private theorem regular_of_not_int {s : ℂ} (hs : ∀ n : ℤ, s ≠ n) (n : ℕ) : s ≠ -n := by
-  exact_mod_cast hs (-(n : ℤ))
-
 private theorem ne_one_of_not_int {s : ℂ} (hs : ∀ n : ℤ, s ≠ n) : s ≠ 1 := by
   simpa only [Int.cast_one] using hs 1
 
 private theorem one_sub_ne_one_of_not_int {s : ℂ} (hs : ∀ n : ℤ, s ≠ n) : 1 - s ≠ 1 := by
   intro h
-  apply regular_of_not_int hs 0
+  apply Gamma_regular_of_not_int hs 0
   norm_num
   linear_combination -h
 
@@ -51,10 +48,10 @@ private theorem cos_pi_mul_div_two_ne_zero_of_not_int {s : ℂ} (hs : ∀ n : �
 private theorem riemannZeta_one_sub_isUnit {s : ℂ} (hs : ∀ n : ℤ, s ≠ n)
     (hz : IsUnit (riemannZeta s (ne_one_of_not_int hs))) :
     IsUnit (riemannZeta (1 - s) (one_sub_ne_one_of_not_int hs)) := by
-  rw [riemannZeta_one_sub (regular_of_not_int hs) (ne_one_of_not_int hs)]
+  rw [riemannZeta_one_sub (Gamma_regular_of_not_int hs) (ne_one_of_not_int hs)]
   have hp : (2 * (π : ℂ)) ≠ 0 := mul_ne_zero two_ne_zero (ofReal_ne_zero.mpr Real.pi_ne_zero)
   exact (((two_ne_zero.isUnit.mul (cpow_ne_zero_iff.mpr (.inl hp)).isUnit).mul
-    (Gamma_ne_zero (regular_of_not_int hs)).isUnit).mul
+    (Gamma_ne_zero (Gamma_regular_of_not_int hs)).isUnit).mul
     (cos_pi_mul_div_two_ne_zero_of_not_int hs).isUnit).mul hz
 
 local notation "D" => {z : ℂ // z ≠ 1}
@@ -76,19 +73,22 @@ theorem logDeriv_riemannZeta_one_sub {s : ℂ} (hs : ∀ n : ℤ, s ≠ n)
       -logDeriv ζ ⟨1 - s, by exact one_sub_ne_one_of_not_int hs⟩ coord
         (by exact existsUnique_hasDerivAt_riemannZeta _)
         (by exact riemannZeta_one_sub_isUnit hs hz.isUnit) +
-        log (2 * π) - digamma s (by exact regular_of_not_int hs) +
+        log (2 * π) - digamma s (by exact Gamma_regular_of_not_int hs) +
           (π : ℂ) / 2 * tan (π * s / 2) (by exact cos_pi_mul_div_two_ne_zero_of_not_int hs) := by
   have h0 : s ≠ 0 := by simpa using hs 0
   have h1 := ne_one_of_not_int hs
   have h1' := one_sub_ne_one_of_not_int hs
-  have hΓ := Gamma_ne_zero (regular_of_not_int hs)
+  obtain ⟨G, hG⟩ := exists_Gamma_extension
+  have hΓ : G s ≠ 0 := by
+    rw [hG s (Gamma_regular_of_not_int hs)]
+    exact Gamma_ne_zero (Gamma_regular_of_not_int hs)
   have hcos := cos_pi_mul_div_two_ne_zero_of_not_int hs
   have hζ := isUnit_riemannZeta₁ h1 (hζ := hz.isUnit)
   have hζ' := isUnit_riemannZeta₁ h1' (hζ := riemannZeta_one_sub_isUnit hs hz.isUnit)
   have h2π : 2 * (π : ℂ) ≠ 0 := mul_ne_zero two_ne_zero (ofReal_ne_zero.mpr Real.pi_ne_zero)
   let P (z : ℂ) := (2 * (π : ℂ)) ^ (-z)
   let C (z : ℂ) := cos (π * z / 2)
-  let F (z : ℂ) := 2 * P z * Gamma z * C z
+  let F (z : ℂ) := 2 * P z * G z * C z
   have hP : P s ≠ 0 := cpow_ne_zero_iff.mpr (.inl h2π)
   have hC : C s ≠ 0 := hcos
   have hF : F s ≠ 0 := mul_ne_zero (mul_ne_zero (mul_ne_zero two_ne_zero hP) hΓ) hC
@@ -99,8 +99,9 @@ theorem logDeriv_riemannZeta_one_sub {s : ℂ} (hs : ∀ n : ℤ, s ≠ n)
     filter_upwards [isClosed_range_intCast.isOpen_compl.mem_nhds (by grind)] with z hz'
     have hint : ∀ n : ℤ, z ≠ n := by simpa [Set.mem_range, eq_comm] using hz'
     rw [hR (ne_one_of_not_int hint), hR (one_sub_ne_one_of_not_int hint),
-      riemannZeta_one_sub (regular_of_not_int hint) (ne_one_of_not_int hint)]
+      riemannZeta_one_sub (Gamma_regular_of_not_int hint) (ne_one_of_not_int hint)]
     dsimp only [F, P, C]
+    rw [hG _ (Gamma_regular_of_not_int hint)]
     ring
   have dP : HasDerivAt P (-(log (2 * π)) * P s) s := by
     have hh := (hasDerivAt_neg' s).const_cpow (c := 2 * π) (Or.inl h2π)
@@ -115,9 +116,9 @@ theorem logDeriv_riemannZeta_one_sub {s : ℂ} (hs : ∀ n : ℤ, s ≠ n)
     change HasDerivAt C (-sin (π * s / 2) * ((π : ℂ) * 1 / 2)) s at hd
     convert hd using 1
     ring
-  let dF := (2 * (-(log (2 * π)) * P s) * Gamma s + 2 * P s * deriv Gamma s) * C s +
-    2 * P s * Gamma s * (-((π : ℂ) / 2) * sin (π * s / 2))
-  have hdΓ := (differentiableAt_Gamma s (regular_of_not_int hs)).hasDerivAt
+  let dF := (2 * (-(log (2 * π)) * P s) * G s + 2 * P s * deriv G s) * C s +
+    2 * P s * G s * (-((π : ℂ) / 2) * sin (π * s / 2))
+  have hdΓ := (differentiableAt_Gamma_extension hG (Gamma_regular_of_not_int hs)).hasDerivAt
   have hdF : HasDerivAt F dF s :=
     ((dP.const_mul 2).fun_mul hdΓ).fun_mul dC
   have dL := (HasDerivAt.comp (h := fun z : ℂ ↦ 1 - z) (coord' := id) s
@@ -129,7 +130,7 @@ theorem logDeriv_riemannZeta_one_sub {s : ℂ} (hs : ∀ n : ℤ, s ≠ n)
   simp only [Function.comp_apply, mul_one] at hD
   have hlogarithmic :
       -(deriv riemannZeta₁ (1 - s) / riemannZeta₁ (1 - s)) + (s - 1)⁻¹ =
-        s⁻¹ - log (2 * π) + deriv Gamma s / Gamma s -
+        s⁻¹ - log (2 * π) + deriv G s / G s -
           (π : ℂ) / 2 * (sin (π * s / 2) / cos (π * s / 2)) +
           deriv riemannZeta₁ s / riemannZeta₁ s := by
     calc
@@ -142,7 +143,7 @@ theorem logDeriv_riemannZeta_one_sub {s : ℂ} (hs : ∀ n : ℤ, s ≠ n)
         dsimp only [F, dF, C]
         field
   rw [logDeriv_apply, logDeriv_apply, log_deriv_riemannZeta_eq_neg_inv_sub_add_at h1,
-    log_deriv_riemannZeta_eq_neg_inv_sub_add_at h1', digamma_def, logDeriv_apply,
-    tan_eq_sin_div_cos]
+    log_deriv_riemannZeta_eq_neg_inv_sub_add_at h1',
+    digamma_eq_div_of_extension hG (Gamma_regular_of_not_int hs), tan_eq_sin_div_cos]
   simp only [sub_sub_cancel_left, inv_neg₀, neg_neg]
   linear_combination -hlogarithmic

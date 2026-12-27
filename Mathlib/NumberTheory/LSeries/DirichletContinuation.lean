@@ -27,8 +27,8 @@ All definitions and theorems are in the `DirichletCharacter` namespace.
 ## Main definitions
 
 * `LFunction χ s`: the L-function, defined as a linear combination of Hurwitz zeta functions.
-* `completedLFunction χ s`: the completed L-function, which for *almost* all `s` is equal to
-  `LFunction χ s * gammaFactor χ s` where `gammaFactor χ s` is the archimedean Gamma-factor.
+* `completedLFunction χ s`: the completed L-function. On the common domain it is the product
+  of `LFunction χ s` with the archimedean factor `gammaFactor χ s hs`.
 * `rootNumber χ hχ`: the global root number of the L-series of `χ`, where `hχ` proves that `χ` is
   primitive.
 
@@ -366,16 +366,33 @@ section gammaFactor
 omit [NeZero N] -- not required for these declarations
 
 open scoped Classical in
-/-- The Archimedean Gamma factor: `Gammaℝ s` if `χ` is even, and `Gammaℝ (s + 1)` otherwise. -/
-noncomputable def gammaFactor (χ : DirichletCharacter ℂ N) (s : ℂ) :=
-  if χ.Even then Gammaℝ s else Gammaℝ (s + 1)
+/-- An even character excludes the nonpositive even integers, an odd character the
+negative odd integers. These are the poles of the factor alone. -/
+abbrev gammaFactorDomain (χ : DirichletCharacter ℂ N) : Set ℂ :=
+  {s | (if χ.Even then s else s + 1) ∈ GammaℝDomain}
 
-lemma Even.gammaFactor_def {χ : DirichletCharacter ℂ N} (hχ : χ.Even) (s : ℂ) :
-    gammaFactor χ s = Gammaℝ s := by
+open scoped Classical in
+/-- The Archimedean Gamma factor of a Dirichlet character on its regular domain. -/
+@[pp_nodot] noncomputable def gammaFactor (χ : DirichletCharacter ℂ N) (s : ℂ)
+    (hs : s ∈ gammaFactorDomain χ) : ℂ :=
+  Gammaℝ (if χ.Even then s else s + 1) hs
+
+lemma Even.mem_gammaFactorDomain_iff {χ : DirichletCharacter ℂ N} (hχ : χ.Even) {s : ℂ} :
+    s ∈ gammaFactorDomain χ ↔ s ∈ GammaℝDomain := by
+  simp only [gammaFactorDomain, Set.mem_ofPred_eq, ite_eq_left hχ]
+
+lemma Odd.mem_gammaFactorDomain_iff {χ : DirichletCharacter ℂ N} (hχ : χ.Odd) {s : ℂ} :
+    s ∈ gammaFactorDomain χ ↔ s + 1 ∈ GammaℝDomain := by
+  simp only [gammaFactorDomain, Set.mem_ofPred_eq, ite_eq_right hχ.not_even]
+
+lemma Even.gammaFactor_def {χ : DirichletCharacter ℂ N} (hχ : χ.Even) (s : ℂ)
+    (hs : ∀ n : ℕ, s ≠ -(2 * n)) :
+    gammaFactor χ s (hχ.mem_gammaFactorDomain_iff.mpr hs) = Gammaℝ s hs := by
   simp [gammaFactor, hχ]
 
-lemma Odd.gammaFactor_def {χ : DirichletCharacter ℂ N} (hχ : χ.Odd) (s : ℂ) :
-    gammaFactor χ s = Gammaℝ (s + 1) := by
+lemma Odd.gammaFactor_def {χ : DirichletCharacter ℂ N} (hχ : χ.Odd) (s : ℂ)
+    (hs : ∀ n : ℕ, s + 1 ≠ -(2 * n)) :
+    gammaFactor χ s (hχ.mem_gammaFactorDomain_iff.mpr hs) = Gammaℝ (s + 1) hs := by
   simp [gammaFactor, hχ.not_even]
 
 end gammaFactor
@@ -434,6 +451,25 @@ open scoped Classical in
 /-- The entire reciprocal of the archimedean Gamma factor of a Dirichlet character. -/
 noncomputable def reciprocalGammaFactor (χ : DirichletCharacter ℂ N) (s : ℂ) : ℂ :=
   if χ.Even then reciprocalGammaℝ s else reciprocalGammaℝ (s + 1)
+
+omit [NeZero N] in
+/-- The zeros of the entire reciprocal are exactly the poles selected by parity. -/
+lemma reciprocalGammaFactor_eq_zero_iff (χ : DirichletCharacter ℂ N) (s : ℂ) :
+    reciprocalGammaFactor χ s = 0 ↔ s ∉ gammaFactorDomain χ := by
+  rcases χ.even_or_odd with hχ | hχ
+  · simp [reciprocalGammaFactor, gammaFactorDomain, GammaℝDomain, hχ]
+  · simp [reciprocalGammaFactor, gammaFactorDomain, GammaℝDomain, hχ.not_even]
+
+omit [NeZero N] in
+/-- The entire reciprocal cancels the archimedean factor wherever the latter is regular. -/
+lemma reciprocalGammaFactor_mul_gammaFactor (χ : DirichletCharacter ℂ N) {s : ℂ}
+    (hs : s ∈ gammaFactorDomain χ) :
+    reciprocalGammaFactor χ s * gammaFactor χ s hs = 1 := by
+  rcases χ.even_or_odd with hχ | hχ
+  · rw [hχ.gammaFactor_def s (hχ.mem_gammaFactorDomain_iff.mp hs),
+      reciprocalGammaFactor, ite_eq_left hχ, reciprocalGammaℝ_mul_Gammaℝ]
+  · rw [hχ.gammaFactor_def s (hχ.mem_gammaFactorDomain_iff.mp hs),
+      reciprocalGammaFactor, ite_eq_right hχ.not_even, reciprocalGammaℝ_mul_Gammaℝ]
 
 /-- On the regular domain of the completion, the Dirichlet L-function is its product with the
 entire reciprocal Gamma factor. -/

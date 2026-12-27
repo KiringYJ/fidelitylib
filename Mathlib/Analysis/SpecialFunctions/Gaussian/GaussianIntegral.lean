@@ -323,7 +323,8 @@ theorem integral_gaussian_Ioi (b : ℝ) (hb : 0 < b) :
   exact hh.integral_eq.symm
 
 /-- The special-value formula `Γ(1/2) = √π`, which is equivalent to the Gaussian integral. -/
-theorem Real.Gamma_one_half_eq : Real.Gamma (1 / 2) = √π := by
+theorem Real.Gamma_one_half_eq :
+    Real.Gamma (1 / 2) (Real.Gamma_regular_of_pos one_half_pos) = √π := by
   have hi := (GammaIntegral_convergent one_half_pos).bochnerIntegralExists
   have hg :=
     ((integrable_exp_neg_mul_sq zero_lt_one).integrableOn (s := Ioi (0 : ℝ))).bochnerIntegralExists
@@ -342,22 +343,34 @@ theorem Real.Gamma_one_half_eq : Real.Gamma (1 / 2) = √π := by
   · rw [div_one₀, mul_div_cancel₀]
 
 /-- The special-value formula `Γ(1/2) = √π`, which is equivalent to the Gaussian integral. -/
-theorem Complex.Gamma_one_half_eq : Complex.Gamma (1 / 2) = (π : ℂ) ^ (1 / 2 : ℂ) := by
+theorem Complex.Gamma_one_half_eq :
+    Complex.Gamma (1 / 2) (Gamma_regular_of_re_pos (by norm_num)) = (π : ℂ) ^ (1 / 2 : ℂ) := by
   have hhalf : (↑(1 / (2 : ℝ)) : ℂ) = (1 / 2 : ℂ) := by
     simpa only [ofReal_one, ofReal_ofNat] using ofReal_div (1 : ℝ) 2
+  refine (Complex.Gamma_congr (ht := Gamma_regular_ofReal
+    (Real.Gamma_regular_of_pos one_half_pos)) hhalf.symm).trans ?_
   rw [← hhalf]
   simpa only [Real.Gamma_one_half_eq, sqrt_eq_rpow,
-    ofReal_cpow pi_pos.le] using Gamma_ofReal (1 / 2 : ℝ)
+    ofReal_cpow pi_pos.le] using Gamma_ofReal (1 / 2 : ℝ) (Real.Gamma_regular_of_pos one_half_pos)
 
 open scoped Nat in
 /-- The special-value formula `Γ(k + 1 + 1/2) = (2 * k + 1)‼ * √π / (2 ^ (k + 1))` for half-integer
 values of the gamma function in terms of `Nat.doubleFactorial`. -/
 lemma Real.Gamma_nat_add_one_add_half (k : ℕ) :
-    Gamma (k + 1 + 1 / 2) = (2 * k + 1 : ℕ)‼ * √π / (2 ^ (k + 1)) := by
+    Real.Gamma (k + 1 + 1 / 2) (Real.Gamma_regular_of_pos (by positivity)) =
+      (2 * k + 1 : ℕ)‼ * √π / (2 ^ (k + 1)) := by
   induction k with
-  | zero => simp [-one_div₀, add_comm (1 : ℝ), Gamma_add_one, Gamma_one_half_eq]; ring
+  | zero =>
+    refine (Real.Gamma_congr (ht := Real.Gamma_regular_add_one
+      (Real.Gamma_regular_of_pos one_half_pos)) (by norm_num)).trans ?_
+    rw [Real.Gamma_add_one (Real.Gamma_regular_of_pos one_half_pos), Gamma_one_half_eq]
+    simp
+    ring
   | succ k ih =>
-    rw [add_right_comm, Gamma_add_one (by positivity), Nat.cast_add, Nat.cast_one, ih, Nat.mul_add]
+    have h := Real.Gamma_regular_of_pos (by positivity : (0 : ℝ) < k + 1 + 1 / 2)
+    refine (Real.Gamma_congr (ht := Real.Gamma_regular_add_one h)
+      (by rw [Nat.cast_succ, add_right_comm])).trans ?_
+    rw [Real.Gamma_add_one h, ih, Nat.mul_add]
     simp
     ring
 
@@ -365,7 +378,8 @@ open scoped Nat in
 /-- The special-value formula `Γ(k + 1/2) = (2 * k - 1)‼ * √π / (2 ^ k))` for half-integer
 values of the gamma function in terms of `Nat.doubleFactorial`. -/
 lemma Real.Gamma_nat_add_half (k : ℕ) :
-    Gamma (k + 1 / 2) = (2 * k ∸ 1 : ℕ)‼ * √π / (2 ^ k) := by
+    Real.Gamma (k + 1 / 2) (Real.Gamma_regular_of_pos (by positivity)) =
+      (2 * k ∸ 1 : ℕ)‼ * √π / (2 ^ k) := by
   cases k with
   | zero => simp [-one_div₀, Gamma_one_half_eq]
   | succ k => simpa [-one_div₀, mul_add] using Gamma_nat_add_one_add_half k

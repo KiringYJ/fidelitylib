@@ -205,39 +205,47 @@ example (hf : MeromorphicOn f U) (hn : ∀ x ∈ U, ∀ᶠ y in nhdsWithin x {x}
       logDeriv f z.val id z.property.1.existsUnique_hasDerivAt z.property.2) U Subtype.val := by
   fun_prop (disch := assumption)
 
-private abbrev GammaRegular := {z : ℂ // ∀ n : ℕ, z ≠ -n}
-
 -- Evaluate the two sections on their common regular domain before forming the checked quotient.
 example
-    (hc : ∀ x ∈ U, range (fun z : {z : GammaRegular //
+    (hc : ∀ x ∈ U, range (fun z : {z : Complex.GammaDomain //
       IsUnit (Complex.digamma z.val z.property)} ↦ z.val.val) ∈ 𝓝[≠] x) :
-    MeromorphicOn (fun z : {z : GammaRegular // IsUnit (Complex.digamma z.val z.property)} ↦
-      Checked.div (Complex.Gamma z.val.val) (Complex.digamma z.val.val z.val.property)
-        z.property) U ((Subtype.val : GammaRegular → ℂ) ∘ Subtype.val) := by
-  have hreg (x : ℂ) (hx : x ∈ U) : range (Subtype.val : GammaRegular → ℂ) ∈ 𝓝[≠] x :=
+    MeromorphicOn (fun z : {z : Complex.GammaDomain // IsUnit (Complex.digamma z.val z.property)} ↦
+      Checked.div (Complex.GammaOn z.val) (Complex.digamma z.val.val z.val.property) z.property)
+        U ((Subtype.val : Complex.GammaDomain → ℂ) ∘ Subtype.val) := by
+  have hreg (x : ℂ) (hx : x ∈ U) : range (Subtype.val : Complex.GammaDomain → ℂ) ∈ 𝓝[≠] x :=
     mem_of_superset (hc x hx) (range_comp_subset_range Subtype.val Subtype.val)
-  have hG : MeromorphicOn (fun z : GammaRegular ↦ Complex.Gamma z.val) U Subtype.val := by
+  have hG : MeromorphicOn Complex.GammaOn U Subtype.val := by
     intro x hx
-    let lift (z : GammaRegular) : Complex.meromorphicGamma.regularLocus :=
+    let lift (z : Complex.GammaDomain) : Complex.meromorphicGamma.regularLocus :=
       ⟨⟨z.val, mem_univ _⟩, (Complex.mem_regularLocus_meromorphicGamma_iff _).2 z.property⟩
-    exact ((MeromorphicSection.meromorphicOn_eval Complex.meromorphicGamma x (mem_univ _)).comp_domain
-      lift (hreg x hx)).congr_domain (.of_forall fun z ↦ Complex.eval_meromorphicGamma z.property)
-  have hD : MeromorphicOn (fun z : GammaRegular ↦ Complex.digamma z.val z.property)
+    have hm := MeromorphicSection.meromorphicOn_eval Complex.meromorphicGamma x (mem_univ _)
+    exact (hm.comp_domain lift (hreg x hx)).congr_domain
+      (.of_forall fun z ↦ Complex.eval_meromorphicGamma z.property)
+  have hD : MeromorphicOn (fun z : Complex.GammaDomain ↦ Complex.digamma z.val z.property)
       U Subtype.val := by
     intro x hx
-    let lift (z : GammaRegular) : Complex.meromorphicDigamma.regularLocus :=
+    let lift (z : Complex.GammaDomain) : Complex.meromorphicDigamma.regularLocus :=
       ⟨⟨z.val, mem_univ _⟩, Complex.mem_regularLocus_meromorphicDigamma z.property⟩
-    exact ((MeromorphicSection.meromorphicOn_eval Complex.meromorphicDigamma x (mem_univ _)).comp_domain
-      lift (hreg x hx)).congr_domain (.of_forall fun z ↦ Complex.eval_meromorphicDigamma z.property)
+    have hm := MeromorphicSection.meromorphicOn_eval Complex.meromorphicDigamma x (mem_univ _)
+    exact (hm.comp_domain lift (hreg x hx)).congr_domain
+      (.of_forall fun z ↦ Complex.eval_meromorphicDigamma z.property)
   exact hG.div hD hc
 
 example (h : ∀ z ∈ U, ∀ n : ℕ, z ^ 2 + 1 ≠ -n) :
-    MeromorphicOn (fun z ↦ Complex.Gamma (z ^ 2 + 1)) U := by
+    MeromorphicOn (fun z : {w : ℂ // w ^ 2 + 1 ∈ Complex.GammaDomain} ↦
+      Complex.Gamma (z.val ^ 2 + 1) z.property) U Subtype.val := by
   intro z hz
-  apply AnalyticAt.meromorphicAt
+  obtain ⟨g, hg⟩ := Complex.exists_Gamma_extension
   have hinner : AnalyticAt ℂ (fun w : ℂ ↦ w ^ 2 + 1) z := by fun_prop
-  exact (Complex.analyticAt_Gamma (h z hz)).comp
+  have ha := (Complex.analyticAt_Gamma_extension hg (h z hz)).comp
     (f := fun w : ℂ ↦ w ^ 2 + 1) (x := z) hinner
+  have hU : {w : ℂ | w ^ 2 + 1 ∈ Complex.GammaDomain} ∈ 𝓝[≠] z :=
+    mem_nhdsWithin_of_mem_nhds (hinner.continuousAt.tendsto
+      (Complex.isOpen_GammaDomain.mem_nhds (h z hz)))
+  refine (ha.meromorphicAt.comp_domain
+    (Subtype.val : {w : ℂ // w ^ 2 + 1 ∈ Complex.GammaDomain} → ℂ) ?_).congr_domain
+      (.of_forall fun w ↦ hg _ w.property)
+  exact mem_of_superset hU fun w hw ↦ ⟨⟨w, hw⟩, rfl⟩
 
 end MeromorphicOn
 

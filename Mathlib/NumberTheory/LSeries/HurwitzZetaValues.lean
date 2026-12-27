@@ -125,7 +125,7 @@ private theorem factorial_prefactor_eq_reciprocalGammaℂ_div {n : ℕ} (hn : n 
     exact Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn)
   have hregular := Gamma_regular_of_re_pos hpos
   have hgamma := Gamma_ne_zero hregular
-  have hfact : (n ! : ℂ) = n * Complex.Gamma n := by
+  have hfact : (n ! : ℂ) = n * Complex.Gamma n hregular := by
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn
     simp only [Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ, Complex.Gamma_nat_eq_factorial]
   rw [reciprocalGammaℂ, reciprocalGamma_eq_inv hregular, cpow_natCast]
@@ -173,11 +173,11 @@ theorem hurwitzZetaEven_one_sub_two_mul_nat (hk : k ≠ 0) (hx : x ∈ Icc (0 : 
   have hcos : cos ((π : ℂ) * (2 * k) / 2) = (-1) ^ k := by
     rw [harg, ← ofReal_cos, ← sub_zero ((k : ℝ) * π), cos_nat_mul_pi_sub,
       Real.cos_zero, mul_one, ofReal_pow, ofReal_neg, ofReal_one]
-  rw [hurwitzZetaEven_one_sub _ hregular (Or.inr (two_mul_nat_ne_one k)), ← Gammaℂ,
+  rw [hurwitzZetaEven_one_sub _ hregular (Or.inr (two_mul_nat_ne_one k)), ← Gammaℂ_def,
     cosZeta_two_mul_nat' hk hx, hcos]
   let B := ((Polynomial.bernoulli (2 * k)).map (algebraMap ℚ ℂ)).eval (x : ℂ)
   calc
-    _ = (reciprocalGammaℂ (2 * k) * Gammaℂ (2 * k)) *
+    _ = (reciprocalGammaℂ (2 * k) * Gammaℂ (2 * k) hregular) *
         (((-1 : ℂ) ^ k * (-1) ^ (k + 1)) / (2 * (k : ℂ))) * B := by
       field_simp
       rfl
@@ -196,11 +196,11 @@ theorem hurwitzZetaOdd_neg_two_mul_nat (hk : k ≠ 0) (hx : x ∈ Icc (0 : ℝ) 
     rw [harg, ← ofReal_sin, Real.sin_add_pi_div_two, ← sub_zero ((k : ℝ) * π), cos_nat_mul_pi_sub,
       Real.cos_zero, mul_one, ofReal_pow, ofReal_neg, ofReal_one]
   rw [(by ring : -(2 * k : ℂ) = 1 - (2 * (k : ℂ) + 1)),
-    hurwitzZetaOdd_one_sub _ hregular, ← Gammaℂ,
+    hurwitzZetaOdd_one_sub _ hregular, ← Gammaℂ_def,
     sinZeta_two_mul_nat_add_one' hk hx, hsin]
   let B := ((Polynomial.bernoulli (2 * k + 1)).map (algebraMap ℚ ℂ)).eval (x : ℂ)
   calc
-    _ = (reciprocalGammaℂ (2 * k + 1) * Gammaℂ (2 * k + 1)) *
+    _ = (reciprocalGammaℂ (2 * k + 1) * Gammaℂ (2 * k + 1) hregular) *
         Checked.div ((-1 : ℂ) ^ k * (-1) ^ (k + 1)) (2 * k + 1)
           (two_mul_nat_add_one_ne_zero k).isUnit * B := by
       field_simp

@@ -31,9 +31,11 @@ Of course, we cannot *define* these functions by the above formulae (since exist
 meromorphic continuation is not at all obvious); we in fact construct them as Mellin transforms of
 various versions of the Jacobi theta function.
 
-We also define completed versions of these functions with nicer functional equations (satisfying
-`completedHurwitzZetaEven a s = Gammaℝ s * hurwitzZetaEven a s`, and similarly for `cosZeta`); and
-modified versions with a subscript `0`, which are entire functions differing from the above by
+We also define completed versions with simpler functional equations. On the common
+regular domain, `completedHurwitzZetaEven a s = Gammaℝ s hs * hurwitzZetaEven a s`,
+and likewise for `cosZeta`. The entire reciprocal factor recovers the ordinary
+zeta values even at poles of `Gammaℝ` where the completion is regular. The
+modified versions with a subscript `0` are entire and differ from the completions by
 multiples of `1 / s` and `1 / (1 - s)`.
 
 ## Main definitions and theorems
@@ -682,7 +684,8 @@ end FEPair
 /-- The completed cosine zeta series, indexed by the nonzero integers. -/
 lemma hasSum_int_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     HasSum (fun n : {n : ℤ // n ≠ 0} ↦
-      Checked.div (Gammaℝ s * cexp (2 * π * I * a * (n : ℤ))) ((↑|(n : ℤ)| : ℂ) ^ s)
+      Checked.div (Gammaℝ s (Gammaℝ_regular_of_re_pos (zero_lt_one.trans hs)) *
+        cexp (2 * π * I * a * (n : ℤ))) ((↑|(n : ℤ)| : ℂ) ^ s)
         (cpow_ne_zero_iff.mpr (Or.inl (Int.cast_ne_zero.mpr (abs_ne_zero.mpr n.2)))).isUnit / 2)
       (completedCosZeta a s (hs := ⟨ne_zero_of_one_lt_re hs,
         Or.inl (by rintro rfl; simp at hs)⟩)) := by
@@ -737,7 +740,8 @@ lemma hasSum_int_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
 /-- The completed cosine zeta series, indexed by the positive integers. -/
 lemma hasSum_nat_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     HasSum (fun n : ℕ+ ↦
-      Checked.div (Gammaℝ s * Real.cos (2 * π * a * (n : ℕ))) (((n : ℕ) : ℂ) ^ s)
+      Checked.div (Gammaℝ s (Gammaℝ_regular_of_re_pos (zero_lt_one.trans hs)) *
+        Real.cos (2 * π * a * (n : ℕ))) (((n : ℕ) : ℂ) ^ s)
         (cpow_ne_zero_iff.mpr (Or.inl (Nat.cast_ne_zero.mpr (ne_of_gt n.pos)))).isUnit)
       (completedCosZeta a s (hs := ⟨ne_zero_of_one_lt_re hs,
         Or.inl (by rintro rfl; simp at hs)⟩)) := by
@@ -751,7 +755,8 @@ lemma hasSum_nat_completedCosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
 /-- The completed even Hurwitz zeta series, omitting its zero frequencies. -/
 lemma hasSum_int_completedHurwitzZetaEven (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     HasSum (fun n : {n : ℤ // (n : ℝ) + a ≠ 0} ↦
-      Checked.div (Gammaℝ s) ((↑|(n : ℝ) + a| : ℂ) ^ s)
+      Checked.div (Gammaℝ s (Gammaℝ_regular_of_re_pos (zero_lt_one.trans hs)))
+        ((↑|(n : ℝ) + a| : ℂ) ^ s)
         (cpow_ne_zero_iff.mpr (Or.inl (ofReal_ne_zero.mpr (abs_ne_zero.mpr n.2)))).isUnit / 2)
       (completedHurwitzZetaEven a s (hs := ⟨by rintro rfl; simp at hs,
         Or.inl (ne_zero_of_one_lt_re hs)⟩)) := by
@@ -978,12 +983,8 @@ lemma hasSum_int_hurwitzZetaEven (a : ℝ) {s : ℂ} (hs : 1 < re s) :
         (cpow_ne_zero_iff.mpr (Or.inl (ofReal_ne_zero.mpr (abs_ne_zero.mpr n.2)))).isUnit / 2)
       (hurwitzZetaEven a s (hs := by rintro rfl; simp at hs)) := by
   rw [hurwitzZetaEven_def_of_ne_or_ne (Or.inr (ne_zero_of_one_lt_re hs))]
-  have hreg : ∀ n : ℕ, s ≠ -(2 * n) := by
-    intro n hn
-    have hr := congrArg re hn
-    norm_num at hr
-    linarith [Nat.cast_nonneg (α := ℝ) n]
-  have hG : IsUnit (Gammaℝ s) := (Gammaℝ_ne_zero_of_re_pos (zero_lt_one.trans hs)).isUnit
+  have hreg := Gammaℝ_regular_of_re_pos (zero_lt_one.trans hs)
+  have hG := (Gammaℝ_ne_zero hreg).isUnit
   apply ((hasSum_int_completedHurwitzZetaEven a hs).mul_right (reciprocalGammaℝ s)).congr_fun
   intro n
   rw [reciprocalGammaℝ_eq_inv hreg]
@@ -1146,12 +1147,8 @@ lemma hasSum_int_cosZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
         (cpow_ne_zero_iff.mpr (Or.inl (Int.cast_ne_zero.mpr (abs_ne_zero.mpr n.2)))).isUnit / 2)
       (cosZeta a s (hs := Or.inl (by rintro rfl; simp at hs))) := by
   rw [cosZeta_def (ne_zero_of_one_lt_re hs)]
-  have hreg : ∀ n : ℕ, s ≠ -(2 * n) := by
-    intro n hn
-    have hr := congrArg re hn
-    norm_num at hr
-    linarith [Nat.cast_nonneg (α := ℝ) n]
-  have hG : IsUnit (Gammaℝ s) := (Gammaℝ_ne_zero_of_re_pos (zero_lt_one.trans hs)).isUnit
+  have hreg := Gammaℝ_regular_of_re_pos (zero_lt_one.trans hs)
+  have hG := (Gammaℝ_ne_zero hreg).isUnit
   apply ((hasSum_int_completedCosZeta a hs).mul_right (reciprocalGammaℝ s)).congr_fun
   intro n
   rw [reciprocalGammaℝ_eq_inv hreg]
@@ -1186,14 +1183,14 @@ lemma hurwitzZetaEven_one_sub (a : UnitAddCircle) {s : ℂ}
       intro h
       apply hs 0
       linear_combination -h) =
-      2 * (2 * π) ^ (-s) * Gamma s * cos (π * s / 2) *
+      2 * (2 * π) ^ (-s) * Gamma s hs * cos (π * s / 2) *
         cosZeta a s (hs := hs'.symm) := by
   have hs0 : s ≠ 0 := by simpa using hs 0
   have hsL : 1 - s ≠ 1 := by intro h; apply hs0; linear_combination -h
   rw [hurwitzZetaEven_def_of_ne_or_ne (hs := hsL)
       (hs'.imp_right (fun h ↦ sub_ne_zero.mpr h.symm)),
     completedHurwitzZetaEven_one_sub (hs := ⟨hs0, hs'.symm⟩),
-    reciprocalGammaℝ_one_sub hs, cosZeta_def hs0, ← Gammaℂ]
+    reciprocalGammaℝ_one_sub hs, cosZeta_def hs0, ← Gammaℂ_def]
   ring
 
 /-- The cosine functional equation, excluding the nonpositive integers of the Gamma factor
@@ -1203,14 +1200,14 @@ lemma cosZeta_one_sub (a : UnitAddCircle) {s : ℂ} (hs : ∀ n : ℕ, s ≠ 1 -
       intro h
       apply hs 1
       linear_combination -h)) =
-      2 * (2 * π) ^ (-s) * Gamma s * cos (π * s / 2) *
+      2 * (2 * π) ^ (-s) * Gamma s (fun n ↦ by simpa using hs (n + 1)) * cos (π * s / 2) *
         hurwitzZetaEven a s (hs := by simpa using hs 0) := by
   have hs1 : s ≠ 1 := by simpa using hs 0
   have hs0 : s ≠ 0 := by simpa using hs 1
   have hreg : ∀ n : ℕ, s ≠ -n := fun n ↦ by simpa using hs (n + 1)
   rw [cosZeta_def (sub_ne_zero.mpr hs1.symm),
     completedCosZeta_one_sub (hs := ⟨hs1, Or.inl hs0⟩), reciprocalGammaℝ_one_sub hreg,
-    hurwitzZetaEven_def_of_ne_or_ne (Or.inr hs0), ← Gammaℂ]
+    hurwitzZetaEven_def_of_ne_or_ne (Or.inr hs0), ← Gammaℂ_def]
   ring
 
 end HurwitzZeta

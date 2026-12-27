@@ -389,8 +389,10 @@ theorem hasBochnerIntegral_exp_neg_convexBodySumFun :
     simpa only [Real.norm_eq_abs, Real.rpow_one, div_one₀, one_add_one_eq_two, Gamma_two]
       using! (hasBochnerIntegral_exp_neg_rpow zero_lt_one).comp_abs
   have hC : HasBochnerIntegral (fun x : ℂ ↦ exp (-2 * ‖x‖)) (π / 2) volume := by
-    have h : (2 : ℝ) ^ (-2 : ℝ) * Gamma (2 + 1) = (2 : ℝ)⁻¹ := by
-      rw [Gamma_add_one two_ne_zero, Gamma_two, mul_one, ← Real.rpow_add_one two_ne_zero]
+    have h : (2 : ℝ) ^ (-2 : ℝ) * Gamma (2 + 1) (Gamma_regular_of_pos (by positivity)) =
+        (2 : ℝ)⁻¹ := by
+      rw [Gamma_add_one (Gamma_regular_of_pos two_pos), Gamma_two, mul_one,
+        ← Real.rpow_add_one two_ne_zero]
       norm_num [Real.rpow_neg_one]
     rw [div_eq_mul_inv₀]
     simpa only [Real.rpow_one, div_one₀, mul_assoc π, h] using!

@@ -16,6 +16,13 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Gamma and reflection.** Both `Complex.Gamma s hs` and `Real.Gamma s hs` require
+  `hs : ∀ n : ℕ, s ≠ -n`. Use `GammaOn` for calculus on the regular domain. The complex
+  meromorphic section has residue `(-1)^n / n!` at each `-n`, where the entire reciprocal
+  has a simple zero. Euler's reflection formula takes a noninteger argument. Deligne
+  factors and Dirichlet characters check their respective shifts.
+  See [#80](https://github.com/KiringYJ/fidelitylib/issues/80) and
+  [#280](https://github.com/KiringYJ/fidelitylib/issues/280).
 - **Induced subgraphs.** `G.induce` takes a subset of the vertices of `G` and returns
   the greatest subgraph on those vertices. Use `G.addIsolated` to add new labels explicitly.
   Vertex deletion and edge cuts still accept arbitrary sets of labels.

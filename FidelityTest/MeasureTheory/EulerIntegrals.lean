@@ -41,7 +41,7 @@ example (s : ℂ) : Complex.partialGamma s 0 (by interval_integral_exists) = 0 :
   intervalIntegral.integral_same
 
 example (s : ℂ) (hs : 0 < s.re) :
-    Complex.GammaIntegral s hs = Complex.Gamma s :=
+    Complex.GammaIntegral s hs = Complex.Gamma s (Complex.Gamma_regular_of_re_pos hs) :=
   (Complex.Gamma_eq_integral hs).symm
 
 example (s : ℂ) :
@@ -82,7 +82,7 @@ example : integral volume (fun x : ℝ ↦ exp (-(1 : ℝ) * x ^ 2))
 
 -- The radial substitution also applies to positive exponents smaller than one.
 example : HasBochnerIntegral (fun z : ℂ ↦ exp (-‖z‖ ^ (1 / 2 : ℝ)))
-    (π * Gamma (2 / (1 / 2 : ℝ) + 1)) volume :=
+    (π * Gamma (2 / (1 / 2 : ℝ) + 1) (Gamma_regular_of_pos (by positivity))) volume :=
   Complex.hasBochnerIntegral_exp_neg_rpow one_half_pos
 
 example (x₀ : ℝ) {γ : ℝ≥0} (hγ : γ ≠ 0) :

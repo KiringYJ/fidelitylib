@@ -19,8 +19,8 @@ The hypergeometric function is a function with parameters `a : Fin p → ℂ` an
 Note that in this file, we use the *regularized* version of the hypergeometric function: its
 coefficients use the entire reciprocal Gamma function, giving in the case of the Gaussian
 hypergeometric function the series representation
-$$\sum_j \frac{(a)^n (b)^n}{\Gamma(c + n) n!} z^ n,$$
-where `(a)^n` denotes the rising Pochhammer symbol.
+$$\sum_{n \ge 0} \frac{(a)^n (b)^n}{n!} R(c + n) z^n,$$
+where `(a)^n` denotes the rising Pochhammer symbol and `R` is `Complex.reciprocalGamma`.
 
 These coefficients are defined for all lower parameters, as in the scaled generalized
 hypergeometric series [DLMF (16.2.5)](https://dlmf.nist.gov/16.2.E5). In the Gaussian case this is
@@ -451,14 +451,10 @@ theorem reciprocalGamma_mul_ordinaryHypergeometricSeries_eq (hc : ∀ k : ℕ, c
       (fun n ↦ Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n))
       (ordinaryHypergeometricSeries_pochhammer_ne_zero hc)).coeff n =
       (a.regularizedGaussHGFunSeries b c).coeff n := by
-  have hcn : ∀ k : ℕ, c + n ≠ -k := by
-    intro k hk
-    apply hc (k + n)
-    push_cast
-    linear_combination hk
-  have hG : Gamma c ≠ 0 := Gamma_ne_zero hc
-  have hGn : Gamma (c + n) ≠ 0 := Gamma_ne_zero hcn
-  have hGamma : (ascPochhammer ℂ n).eval c * Gamma c = Gamma (c + n) :=
+  have hcn := Gamma_regular_add_nat hc n
+  have hG := Gamma_ne_zero hc
+  have hGn := Gamma_ne_zero hcn
+  have hGamma : (ascPochhammer ℂ n).eval c * Gamma c hc = Gamma (c + n) hcn :=
     (div_eq_iff.mp (Gamma_add_nat_div_Gamma_eq c hc)).symm
   rw [coeff_regularizedGaussHGFunSeries, ordinaryHypergeometricSeries,
     FormalMultilinearSeries.coeff_ofScalars, ordinaryHypergeometricCoefficient,
@@ -494,7 +490,7 @@ theorem ordinaryHypergeometric_div_Gamma_eq (hc : ∀ k : ℕ, c ≠ -k)
     Checked.div (ordinaryHypergeometric a b c
       (fun n ↦ Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n))
       (ordinaryHypergeometricSeries_pochhammer_ne_zero hc) z hz)
-      (Gamma c) (Gamma_ne_zero hc).isUnit = regularizedGaussHGFun a b c z
+      (Gamma c hc) (Gamma_ne_zero hc).isUnit = regularizedGaussHGFun a b c z
         (summable_regularizedGaussHGFunSeries_of_ordinary hc hz) := by
   rw [← (ordinaryHypergeometric_hasSum a b c _ _ z hz).tsum_eq]
   unfold regularizedGaussHGFun regularizedHGFun

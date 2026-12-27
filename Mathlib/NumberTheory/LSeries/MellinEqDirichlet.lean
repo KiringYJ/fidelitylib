@@ -38,8 +38,9 @@ lemma hasSum_mellin {a : ι → ℂ} {p : ι → ℝ} {F : Ioi (0 : ℝ) → ℂ
     (h_sum : Summable fun i : {i // 0 < p i} ↦
       Checked.div ‖a i‖ (p i ^ s.re) (by exact isUnit_rpow_of_pos i.2 s.re)) :
     ∃ v, HasMellin F s v ∧
-      HasSum (fun i : {i // 0 < p i} ↦ Checked.div (Gamma s * a i) ((p i : ℂ) ^ s)
-        (by exact isUnit_cpow_ofReal_of_pos i.2 s)) v := by
+      HasSum (fun i : {i // 0 < p i} ↦
+        Checked.div (Gamma s (Gamma_regular_of_re_pos hs) * a i) ((p i : ℂ) ^ s)
+          (by exact isUnit_cpow_ofReal_of_pos i.2 s)) v := by
   have hF' (t : Ioi (0 : ℝ)) :
       HasSum (fun i : {i // 0 < p i} ↦ a i * rexp (-p i * t.val)) (F t) := by
     apply (hasSum_subtype_iff_of_support_subset ?_).mpr (hF t)
@@ -52,7 +53,8 @@ lemma hasSum_mellin {a : ι → ℂ} {p : ι → ℝ} {F : Ioi (0 : ℝ) → ℂ
     (hF' t).mul_left _
   have hk (i : {i // 0 < p i}) : HasBochnerIntegral
       (fun t : Ioi (0 : ℝ) ↦ kernel i t.val)
-      (Checked.div (Gamma s * a i) ((p i : ℂ) ^ s) (isUnit_cpow_ofReal_of_pos i.2 s))
+      (Checked.div (Gamma s (Gamma_regular_of_re_pos hs) * a i) ((p i : ℂ) ^ s)
+        (isUnit_cpow_ofReal_of_pos i.2 s))
       (volume.comap Subtype.val) := by
     rw [hasBochnerIntegral_subtype_comap_iff (f := kernel i) measurableSet_Ioi]
     have hpi := i.property
@@ -69,7 +71,8 @@ lemma hasSum_mellin {a : ι → ℂ} {p : ι → ℝ} {F : Ioi (0 : ℝ) → ℂ
       ac_rfl
   have hn (i : {i // 0 < p i}) : HasBochnerIntegral
       (fun t : Ioi (0 : ℝ) ↦ ‖kernel i t.val‖)
-      (Real.Gamma s.re * Checked.div ‖a i‖ (p i ^ s.re) (isUnit_rpow_of_pos i.2 s.re))
+      (Real.Gamma s.re (Real.Gamma_regular_of_pos hs) *
+        Checked.div ‖a i‖ (p i ^ s.re) (isUnit_rpow_of_pos i.2 s.re))
       (volume.comap Subtype.val) := by
     rw [hasBochnerIntegral_subtype_comap_iff (f := fun t ↦ ‖kernel i t‖) measurableSet_Ioi]
     have hpi := i.property
@@ -82,10 +85,11 @@ lemma hasSum_mellin {a : ι → ℂ} {p : ι → ℝ} {F : Ioi (0 : ℝ) → ℂ
       simp only [kernel, norm_mul, norm_real, Real.norm_eq_abs, Real.abs_exp,
         norm_cpow_eq_rpow_re_of_pos ht, sub_re, one_re, neg_mul]
       ring
-  have hsumm := h_sum.mul_left (Real.Gamma s.re)
+  have hsumm := h_sum.mul_left (Real.Gamma s.re (Real.Gamma_regular_of_pos hs))
   have hnorm (i : {i // 0 < p i}) :
       (∫⁻ t : Ioi (0 : ℝ), ‖kernel i t.val‖ₑ ∂(volume.comap Subtype.val)) =
-        ‖Real.Gamma s.re * Checked.div ‖a i‖ (p i ^ s.re) (isUnit_rpow_of_pos i.2 s.re)‖ₑ := by
+        ‖Real.Gamma s.re (Real.Gamma_regular_of_pos hs) *
+          Checked.div ‖a i‖ (p i ^ s.re) (isUnit_rpow_of_pos i.2 s.re)‖ₑ := by
     rw [← (hn i).integral_eq]
     dsimp [enorm]
     rw [lintegral_coe_eq_integral _ (hk i).integrable.norm, ENNReal.coe_nnreal_eq, coe_nnnorm,
@@ -108,7 +112,7 @@ lemma hasSum_mellin_pi_mul {a : ι → ℂ} {q : ι → ℝ} {F : Ioi (0 : ℝ) 
       Checked.div ‖a i‖ (q i ^ s.re) (by exact isUnit_rpow_of_pos i.2 s.re)) :
     ∃ v, HasMellin F s v ∧
       HasSum (fun i : {i // 0 < q i} ↦
-        Checked.div (π ^ (-s) * Gamma s * a i) ((q i : ℂ) ^ s)
+        Checked.div (π ^ (-s) * Gamma s (Gamma_regular_of_re_pos hs) * a i) ((q i : ℂ) ^ s)
           (by exact isUnit_cpow_ofReal_of_pos i.2 s)) v := by
   have hp i : a i = 0 ∨ 0 < π * q i := (hq i).imp_right (mul_pos pi_pos)
   let e : {i // 0 < π * q i} ≃ {i // 0 < q i} :=
@@ -132,8 +136,8 @@ lemma hasSum_mellin_pi_mul {a : ι → ℂ} {q : ι → ℝ} {F : Ioi (0 : ℝ) 
   have hqpower := isUnit_cpow_ofReal_of_pos i.2 s
   have hpiqpower := isUnit_cpow_ofReal_of_pos (mul_pos pi_pos i.2) s
   have hπ := isUnit_cpow_ofReal_of_pos pi_pos s
-  change π ^ (-s) * Gamma s * a i / (q i : ℂ) ^ s =
-    Gamma s * a i / ((π * q i : ℝ) : ℂ) ^ s
+  change π ^ (-s) * Gamma s (Gamma_regular_of_re_pos hs) * a i / (q i : ℂ) ^ s =
+    Gamma s (Gamma_regular_of_re_pos hs) * a i / ((π * q i : ℝ) : ℂ) ^ s
   simp only [ofReal_mul, mul_cpow_ofReal_nonneg pi_pos.le i.property.le]
   rw [cpow_neg _ _ (hxy := hπ)]
   field
@@ -147,7 +151,7 @@ lemma hasSum_mellin_pi_mul₀ {a : ι → ℂ} {p : ι → ℝ} {F : Ioi (0 : �
       Checked.div ‖a i‖ (p i ^ s.re) (by exact isUnit_rpow_of_pos i.2 s.re)) :
     ∃ v, HasMellin F s v ∧
       HasSum (fun i : {i // 0 < p i} ↦
-        Checked.div (π ^ (-s) * Gamma s * a i) ((p i : ℂ) ^ s)
+        Checked.div (π ^ (-s) * Gamma s (Gamma_regular_of_re_pos hs) * a i) ((p i : ℂ) ^ s)
           (by exact isUnit_cpow_ofReal_of_pos i.2 s)) v := by
   classical
   let a' i := if p i = 0 then 0 else a i
@@ -174,8 +178,9 @@ lemma hasSum_mellin_pi_mul_sq {a : ι → ℂ} {r : ι → ℝ} {F : Ioi (0 : �
     (h_sum : Summable fun i : {i // r i ≠ 0} ↦
       Checked.div ‖a i‖ (|r i| ^ s.re) (by exact isUnit_rpow_of_pos (abs_pos.mpr i.2) s.re)) :
     ∃ v, HasMellin F (s / 2) v ∧
-      HasSum (fun i : {i // r i ≠ 0} ↦ Checked.div (Gammaℝ s * a i) (((|r i| : ℝ) : ℂ) ^ s)
-        (by exact isUnit_cpow_ofReal_of_pos (abs_pos.mpr i.2) s)) v := by
+      HasSum (fun i : {i // r i ≠ 0} ↦
+        Checked.div (Gammaℝ s (Gammaℝ_regular_of_re_pos hs) * a i) (((|r i| : ℝ) : ℂ) ^ s)
+          (by exact isUnit_cpow_ofReal_of_pos (abs_pos.mpr i.2) s)) v := by
   have hs' : 0 < (s / 2).re := by rw [div_ofNat_re]; positivity
   let e : {i // 0 < r i ^ 2} ≃ {i // r i ≠ 0} :=
     Equiv.subtypeEquivRight (fun _ ↦ sq_pos_iff)
@@ -196,8 +201,9 @@ lemma hasSum_mellin_pi_mul_sq {a : ι → ℂ} {r : ι → ℝ} {F : Ioi (0 : �
   intro i
   have hrpower := isUnit_cpow_ofReal_of_pos (abs_pos.mpr i.2) s
   have hsquarepower := isUnit_cpow_ofReal_of_pos (sq_pos_iff.mpr i.2) (s / 2)
-  change Gammaℝ s * a i / ((↑|r i| : ℂ) ^ s) =
-    π ^ (-(s / 2)) * Gamma (s / 2) * a i / (((r i ^ 2 : ℝ) : ℂ) ^ (s / 2))
+  change Gammaℝ s (Gammaℝ_regular_of_re_pos hs) * a i / ((↑|r i| : ℂ) ^ s) =
+    π ^ (-(s / 2)) * Gamma (s / 2) (Gamma_regular_of_re_pos hs') * a i /
+      (((r i ^ 2 : ℝ) : ℂ) ^ (s / 2))
   have hpow : ((r i ^ 2 : ℝ) : ℂ) ^ (s / 2) = (↑|r i| : ℂ) ^ s := by
     rw [← sq_abs (r i), ofReal_pow, ← cpow_nat_mul']
     · congr 1
@@ -214,7 +220,9 @@ lemma hasSum_mellin_pi_mul_sq' {a : ι → ℂ} {r : ι → ℝ} {F : Ioi (0 : �
       Checked.div ‖a i‖ (|r i| ^ s.re) (by exact isUnit_rpow_of_pos (abs_pos.mpr i.2) s.re)) :
     ∃ v, HasMellin F ((s + 1) / 2) v ∧
       HasSum (fun i : {i // r i ≠ 0} ↦
-        Checked.div (Gammaℝ (s + 1) * a i * SignType.sign (r i)) (((|r i| : ℝ) : ℂ) ^ s)
+        Checked.div (Gammaℝ (s + 1)
+          (Gammaℝ_regular_of_re_pos (by rw [add_re, one_re]; positivity)) * a i *
+          SignType.sign (r i)) (((|r i| : ℝ) : ℂ) ^ s)
           (by exact isUnit_cpow_ofReal_of_pos (abs_pos.mpr i.2) s)) v := by
   have hs₂ : 0 < (s + 1).re := by rw [add_re, one_re]; positivity
   have hF' (t : Ioi (0 : ℝ)) : HasSum (fun i ↦ if r i = 0 then 0

@@ -349,7 +349,7 @@ lemma LSeriesHasSum_exp (a : ℝ) {s : ℂ} (hs : 1 < re s) :
 lemma hurwitzZeta_one_sub (a : UnitAddCircle) {s : ℂ}
     (hs : ∀ (n : ℕ), s ≠ -n) (hs' : a ≠ 0 ∨ s ≠ 1) :
     hurwitzZeta a (1 - s) (hs := by intro h; apply hs 0; push_cast; linear_combination -h) =
-      (2 * π) ^ (-s) * Gamma s *
+      (2 * π) ^ (-s) * Gamma s hs *
         (exp (-π * I * s / 2) * expZeta a s hs'.symm +
           exp (π * I * s / 2) *
             expZeta (-a) s (hs'.symm.imp_right (fun h ↦ by simpa only [neg_ne_zero] using h))) := by
@@ -367,7 +367,7 @@ lemma hurwitzZeta_one_sub (a : UnitAddCircle) {s : ℂ}
 /-- Functional equation for the exponential zeta function. -/
 lemma expZeta_one_sub (a : UnitAddCircle) {s : ℂ} (hs : ∀ (n : ℕ), s ≠ 1 - (n : _root_.Complex)) :
     expZeta a (1 - s) (Or.inl (by intro h; apply hs 1; norm_num; linear_combination -h)) =
-      (2 * π) ^ (-s) * Gamma s *
+      (2 * π) ^ (-s) * Gamma s (fun n ↦ by simpa using hs (n + 1)) *
         (exp (π * I * s / 2) * hurwitzZeta a s (by simpa using hs 0) +
           exp (-π * I * s / 2) * hurwitzZeta (-a) s (by simpa using hs 0)) := by
   have hs' (n : ℕ) : s ≠ -↑n := by

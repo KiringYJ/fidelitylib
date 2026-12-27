@@ -361,7 +361,7 @@ theorem riemannZeta_neg_two_mul_nat_add_one (n : ℕ) :
 of the two zeta evaluations and the Gamma factor. -/
 theorem riemannZeta_one_sub {s : ℂ} (hs : ∀ n : ℕ, s ≠ -n) (hs' : s ≠ 1) :
     riemannZeta (1 - s) (hs := by simpa using hs 0) =
-      2 * (2 * π) ^ (-s) * Gamma s * cos (π * s / 2) * riemannZeta s := by
+      2 * (2 * π) ^ (-s) * Gamma s hs * cos (π * s / 2) * riemannZeta s := by
   rw [riemannZeta, hurwitzZetaEven_one_sub 0 hs (Or.inr hs'), cosZeta_zero _ (hs := hs')]
 
 /-- The **Riemann hypothesis**. Every zero of `ζ` other than the negative even integers
@@ -383,7 +383,8 @@ theorem riemannHypothesis :
 theorem completedZeta_eq_tsum_of_one_lt_re {s : ℂ} (hs : 1 < re s) :
     completedRiemannZeta s (hs0 := Complex.ne_zero_of_one_lt_re hs)
       (hs1 := by rintro rfl; simp at hs) =
-      (π : ℂ) ^ (-s / 2) * Gamma (s / 2) *
+      (π : ℂ) ^ (-s / 2) * Gamma (s / 2) (Gamma_regular_of_re_pos (by
+        rw [div_ofNat_re]; exact div_pos (zero_lt_one.trans hs) two_pos)) *
         tsum (fun n : ℕ+ ↦ 1 / ((n : ℕ) : ℂ) ^ s) (.unconditional ℕ+)
         (hasSum_riemannZetaOn ⟨s, hs⟩).hasUniqueSum := by
   have hs1 : s ≠ 1 := by rintro rfl; simp at hs

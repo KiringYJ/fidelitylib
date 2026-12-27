@@ -514,7 +514,7 @@ private lemma one_sub_ne_one {s : ℂ} (hs : s ≠ 0) : 1 - s ≠ 1 := by
 theorem LFunction_one_sub (Φ : ZMod N → ℂ) {s : ℂ}
     (hs : ∀ (n : ℕ), s ≠ -n) (hs' : Φ 0 = 0 ∨ s ≠ 1) :
     LFunction Φ (1 - s) (by exact Or.inl (one_sub_ne_one (by simpa using hs 0))) =
-      N ^ (s - 1) * (2 * π) ^ (-s) * Gamma s *
+      N ^ (s - 1) * (2 * π) ^ (-s) * Gamma s hs *
         (cexp (π * I * s / 2) * LFunction (𝓕 Φ) s (LFunctionDomain_dft Φ hs') +
         cexp (-π * I * s / 2) * LFunction (𝓕 fun x ↦ Φ (-x)) s
           (LFunctionDomain_dft _ (hs'.imp_left (by simp)))) := by
@@ -846,9 +846,8 @@ private lemma completedLFunction_one_sub_of_one_lt_even (hΦ : Φ.Even) {s : ℂ
       (hs := ⟨hs₀, Or.inl hs₁⟩)) = completedLFunction (𝓕 Φ) s (hs := hdom) by
     simp only [completedLFunction_def_even hΦ (1 - s) hleft₀ hleft₁, neg_sub,
       completedHurwitzZetaEven_one_sub (hs := ⟨hs₀, Or.inl hs₁⟩), h]
-  have hΓ := Gammaℝ_ne_zero_of_re_pos (zero_lt_one.trans hs)
   have hR : reciprocalGammaℝ s ≠ 0 := by
-    rw [reciprocalGammaℝ_eq_inv (fun n hn ↦ hΓ (Gammaℝ_eq_zero_iff.mpr ⟨n, hn⟩))]
+    rw [reciprocalGammaℝ_eq_inv (Gammaℝ_regular_of_re_pos (zero_lt_one.trans hs))]
     exact inv_ne_zero
   apply mul_right_cancel₀ hR
   rw [← LFunction_eq_completed_mul_reciprocalGammaℝ_even (dft_even_iff.mpr hΦ) s hdom,
@@ -876,9 +875,8 @@ private lemma completedLFunction_one_sub_of_one_lt_odd (hΦ : Φ.Odd) {s : ℂ} 
     simp only [completedLFunction_def_odd hΦ, neg_sub, completedHurwitzZetaOdd_one_sub,
       h, mul_assoc]
   have hs' : 0 < re (s + 1) := by simp only [add_re, one_re]; linarith
-  have hΓ := Gammaℝ_ne_zero_of_re_pos hs'
   have hR : reciprocalGammaℝ (s + 1) ≠ 0 := by
-    rw [reciprocalGammaℝ_eq_inv (fun n hn ↦ hΓ (Gammaℝ_eq_zero_iff.mpr ⟨n, hn⟩))]
+    rw [reciprocalGammaℝ_eq_inv (Gammaℝ_regular_of_re_pos hs')]
     exact inv_ne_zero
   apply mul_right_cancel₀ hR
   rw [mul_assoc, ← LFunction_eq_completed_mul_reciprocalGammaℝ_odd hF s, sum_mul]

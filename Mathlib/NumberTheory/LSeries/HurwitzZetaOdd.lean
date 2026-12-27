@@ -506,10 +506,15 @@ lemma completedSinZeta_one_sub (a : UnitAddCircle) (s : ℂ) :
 ## Relation to the Dirichlet series for `1 < re s`
 -/
 
+private lemma gamma_regular_shift {s : ℂ} (hs : 1 < s.re) (n : ℕ) :
+    s + 1 ≠ -(2 * n) :=
+  Gammaℝ_regular_of_re_pos (by rw [add_re, one_re]; linarith) n
+
 /-- The completed sine zeta series on the nonzero integers. -/
 lemma hasSum_int_completedSinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     HasSum (fun n : {n : ℤ // n ≠ 0} ↦
-      Checked.div (Gammaℝ (s + 1) * (-I) * Int.sign (n : ℤ) *
+      Checked.div (Gammaℝ (s + 1) (by exact gamma_regular_shift hs) *
+        (-I) * Int.sign (n : ℤ) *
         cexp (2 * π * I * a * (n : ℤ))) ((↑|(n : ℤ)| : ℂ) ^ s)
         (cpow_ne_zero_iff.mpr (Or.inl (Int.cast_ne_zero.mpr (abs_ne_zero.mpr n.2)))).isUnit / 2)
       (completedSinZeta a s) := by
@@ -547,7 +552,8 @@ lemma hasSum_int_completedSinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
 /-- The completed sine zeta series on the positive integers. -/
 lemma hasSum_nat_completedSinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     HasSum (fun n : ℕ+ ↦
-      Checked.div (Gammaℝ (s + 1) * Real.sin (2 * π * a * (n : ℕ))) (((n : ℕ) : ℂ) ^ s)
+      Checked.div (Gammaℝ (s + 1) (by exact gamma_regular_shift hs) *
+        Real.sin (2 * π * a * (n : ℕ))) (((n : ℕ) : ℂ) ^ s)
         (cpow_ne_zero_iff.mpr (Or.inl (Nat.cast_ne_zero.mpr (ne_of_gt n.pos)))).isUnit)
       (completedSinZeta a s) := by
   refine (hasSum_int_completedSinZeta a hs).int_pos_add_neg.congr_fun fun n ↦ ?_
@@ -561,7 +567,8 @@ lemma hasSum_nat_completedSinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
 /-- The completed odd Hurwitz zeta series with zero frequencies omitted. -/
 lemma hasSum_int_completedHurwitzZetaOdd (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     HasSum (fun n : {n : ℤ // (n : ℝ) + a ≠ 0} ↦
-      Checked.div (Gammaℝ (s + 1) * SignType.sign ((n : ℝ) + a))
+      Checked.div (Gammaℝ (s + 1) (by exact gamma_regular_shift hs) *
+        SignType.sign ((n : ℝ) + a))
         ((↑|(n : ℝ) + a| : ℂ) ^ s)
         (cpow_ne_zero_iff.mpr (Or.inl (ofReal_ne_zero.mpr (abs_ne_zero.mpr n.2)))).isUnit / 2)
       (completedHurwitzZetaOdd a s) := by
@@ -628,13 +635,8 @@ theorem hasSum_int_hurwitzZetaOdd (a : ℝ) {s : ℂ} (hs : 1 < re s) :
         (cpow_ne_zero_iff.mpr (Or.inl (ofReal_ne_zero.mpr (abs_ne_zero.mpr n.2)))).isUnit / 2)
       (hurwitzZetaOdd a s) := by
   rw [hurwitzZetaOdd]
-  have hpos : 0 < (s + 1).re := by rw [add_re, one_re]; linarith
-  have hreg : ∀ n : ℕ, s + 1 ≠ -(2 * n) := by
-    intro n hn
-    have hr := congrArg re hn
-    norm_num at hr
-    linarith [Nat.cast_nonneg (α := ℝ) n]
-  have hG : IsUnit (Gammaℝ (s + 1)) := (Gammaℝ_ne_zero_of_re_pos hpos).isUnit
+  have hreg := gamma_regular_shift hs
+  have hG := (Gammaℝ_ne_zero hreg).isUnit
   apply ((hasSum_int_completedHurwitzZetaOdd a hs).mul_right
     (reciprocalGammaℝ (s + 1))).congr_fun
   intro n
@@ -709,13 +711,8 @@ theorem hasSum_int_sinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
         (cpow_ne_zero_iff.mpr (Or.inl (Int.cast_ne_zero.mpr (abs_ne_zero.mpr n.2)))).isUnit / 2)
       (sinZeta a s) := by
   rw [sinZeta]
-  have hpos : 0 < (s + 1).re := by rw [add_re, one_re]; linarith
-  have hreg : ∀ n : ℕ, s + 1 ≠ -(2 * n) := by
-    intro n hn
-    have hr := congrArg re hn
-    norm_num at hr
-    linarith [Nat.cast_nonneg (α := ℝ) n]
-  have hG : IsUnit (Gammaℝ (s + 1)) := (Gammaℝ_ne_zero_of_re_pos hpos).isUnit
+  have hreg := gamma_regular_shift hs
+  have hG := (Gammaℝ_ne_zero hreg).isUnit
   apply ((hasSum_int_completedSinZeta a hs).mul_right
     (reciprocalGammaℝ (s + 1))).congr_fun
   intro n
@@ -755,16 +752,16 @@ theorem sinZeta_neg_two_mul_nat_sub_one (a : UnitAddCircle) (n : ℕ) :
 /-- If `s` is not in `-ℕ`, then `hurwitzZetaOdd a (1 - s)` is an explicit multiple of
 `sinZeta s`. -/
 lemma hurwitzZetaOdd_one_sub (a : UnitAddCircle) {s : ℂ} (hs : ∀ (n : ℕ), s ≠ -n) :
-    hurwitzZetaOdd a (1 - s) = 2 * (2 * π) ^ (-s) * Gamma s * sin (π * s / 2) * sinZeta a s := by
-  rw [← Gammaℂ, hurwitzZetaOdd, (by ring : 1 - s + 1 = 2 - s),
+    hurwitzZetaOdd a (1 - s) = 2 * (2 * π) ^ (-s) * Gamma s hs * sin (π * s / 2) * sinZeta a s := by
+  rw [← Gammaℂ_def, hurwitzZetaOdd, (by ring : 1 - s + 1 = 2 - s),
     reciprocalGammaℝ_two_sub hs, completedHurwitzZetaOdd_one_sub, sinZeta]
   ring
 
 /-- If `s` is not in `-ℕ`, then `sinZeta a (1 - s)` is an explicit multiple of
 `hurwitzZetaOdd s`. -/
 lemma sinZeta_one_sub (a : UnitAddCircle) {s : ℂ} (hs : ∀ (n : ℕ), s ≠ -n) :
-    sinZeta a (1 - s) = 2 * (2 * π) ^ (-s) * Gamma s * sin (π * s / 2) * hurwitzZetaOdd a s := by
-  rw [← Gammaℂ, sinZeta, (by ring : 1 - s + 1 = 2 - s), reciprocalGammaℝ_two_sub hs,
+    sinZeta a (1 - s) = 2 * (2 * π) ^ (-s) * Gamma s hs * sin (π * s / 2) * hurwitzZetaOdd a s := by
+  rw [← Gammaℂ_def, sinZeta, (by ring : 1 - s + 1 = 2 - s), reciprocalGammaℝ_two_sub hs,
     completedSinZeta_one_sub, hurwitzZetaOdd]
   ring
 

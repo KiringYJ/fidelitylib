@@ -164,7 +164,8 @@ private lemma hasSum_Λ_of_qExpansion_isBigO {r : ℝ}
     (hcoeff : (fun n ↦ (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
       =O[atTop] fun n ↦ (n : ℝ) ^ r) :
     HasSum (fun n : ℕ+ ↦ Checked.div
-      (π ^ (-s) * Gamma s * (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
+      (π ^ (-s) * Gamma s (Gamma_regular_of_re_pos hpos) *
+        (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
       ((mellinFrequency Γ n : ℂ) ^ s) (mellinFrequency_cpow_isUnit Γ n s))
       (Λ hk f ⟨s, hsΛ⟩) := by
   have hh := Γ.strictWidthInfty_pos
@@ -235,7 +236,9 @@ private lemma hasSum_Λ_of_qExpansion_isBigO {r : ℝ}
 
 lemma hasSum_Λ (hs : k + 1 < s.re) :
     HasSum (fun n : ℕ+ ↦ Checked.div
-      (π ^ (-s) * Gamma s * (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
+      (π ^ (-s) * Gamma s
+        (Gamma_regular_of_re_pos (by linarith [show (0 : ℝ) < k from mod_cast hk])) *
+        (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
       ((mellinFrequency Γ n : ℂ) ^ s) (mellinFrequency_cpow_isUnit Γ n s))
       (Λ hk f ⟨s, regular_of_weight_lt_re hk f (by linarith)⟩) := by
   refine hasSum_Λ_of_qExpansion_isBigO hk f (r := k)
@@ -273,20 +276,17 @@ private lemma hasSum_L_of_hasSum_Λ (hs : 0 < s.re)
     (hsΛ : (s ≠ 0 ∨ (weakFEPair hk f).f₀ = 0) ∧
       (s ≠ ((weakFEPair hk f).k : ℂ) ∨ (weakFEPair hk f).ε • (weakFEPair hk f).g₀ = 0))
     (hΛ : HasSum (fun n : ℕ+ ↦ Checked.div
-      (π ^ (-s) * Gamma s * (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
+      (π ^ (-s) * Gamma s (Gamma_regular_of_re_pos hs) *
+        (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
       ((mellinFrequency Γ n : ℂ) ^ s) (mellinFrequency_cpow_isUnit Γ n s))
       (Λ hk f ⟨s, hsΛ⟩)) :
     HasSum (fun n : ℕ+ ↦ Checked.div
       ((qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n) (((n : ℕ) : ℂ) ^ s)
       (isUnit_pnat_cpow n s)) ((cuspWidth Γ : ℂ) ^ (-s) * L hk f ⟨s, hsΛ.2⟩) := by
   have hs₀ : s ≠ 0 := ne_of_apply_ne Complex.re (by simpa using hs.ne')
-  have hreg (n : ℕ) : s ≠ -n := by
-    intro he
-    have hre := congrArg Complex.re he
-    simp at hre
-    linarith [Nat.cast_nonneg (α := ℝ) n]
-  have hγ : Gamma s * (2 * reciprocalGammaℂ s) = (2 * π : ℂ) ^ s := by
-    rw [reciprocalGammaℂ, mul_div_cancel₀, mul_left_comm, mul_comm (Gamma s),
+  have hreg := Gamma_regular_of_re_pos hs
+  have hγ : Gamma s hreg * (2 * reciprocalGammaℂ s) = (2 * π : ℂ) ^ s := by
+    rw [reciprocalGammaℂ, mul_div_cancel₀, mul_left_comm, mul_comm (Gamma s hreg),
       reciprocalGamma_mul_Gamma hreg, mul_one]
   have hπ : IsUnit ((π : ℂ) ^ s) :=
     (cpow_ne_zero_iff.mpr (.inl (ofReal_ne_zero.mpr Real.pi_ne_zero))).isUnit
@@ -315,7 +315,7 @@ private lemma hasSum_L_of_hasSum_Λ (hs : 0 < s.re)
   let c := (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n
   symm
   calc
-    _ = (((π : ℂ) ^ (-s) * (Gamma s * (2 * reciprocalGammaℂ s))) *
+    _ = (((π : ℂ) ^ (-s) * (Gamma s hreg * (2 * reciprocalGammaℂ s))) *
         (cuspWidth Γ : ℂ) ^ (-s) * c) / ((mellinFrequency Γ n : ℂ) ^ s) := by
       rw [div_mul_eq_mul_div₀]
       ring
@@ -360,7 +360,9 @@ lemma hasMellin (s : ℂ) :
 
 lemma hasSum_Λ (hk : 0 < k) (hs : (k : ℝ) / 2 + 1 < s.re) :
     HasSum (fun n : ℕ+ ↦ Checked.div
-      (π ^ (-s) * Gamma s * (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
+      (π ^ (-s) * Gamma s
+        (Gamma_regular_of_re_pos (by linarith [show (0 : ℝ) < k from mod_cast hk])) *
+        (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
       ((mellinFrequency Γ n : ℂ) ^ s) (mellinFrequency_cpow_isUnit Γ n s))
       (Λ hk f ⟨s, regular hk f s⟩) := by
   refine hasSum_Λ_of_qExpansion_isBigO hk f (r := (k : ℝ) / 2)

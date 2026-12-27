@@ -13,9 +13,9 @@ public import Mathlib.NumberTheory.Harmonic.EulerMascheroni
 /-!
 # Derivative of Γ at positive integers
 
-We prove the formula for the derivative of `Real.Gamma` at a positive integer:
-
-`deriv Real.Gamma (n + 1) = Nat.factorial n * (-Real.eulerMascheroniConstant + harmonic n)`
+The Gamma function has a derivative on its open regular domain, in the coordinate given by
+inclusion. At a positive integer, the derivative is `n ! * (-γ + harmonic n)`.
+We obtain this formula from log-convexity on the positive half-line and transfer it to ℂ.
 
 -/
 
@@ -27,27 +27,30 @@ local notation "γ" => Real.eulerMascheroniConstant
 
 namespace Real
 
-/-- Explicit formula for the derivative of the Gamma function at positive integers, in terms of
-harmonic numbers and the Euler-Mascheroni constant `γ`. -/
-lemma deriv_Gamma_nat (n : ℕ) :
-    deriv Gamma (n + 1) = n ! * (-γ + harmonic n) := by
+private lemma deriv_Gamma_extension_nat {G : ℝ → ℝ} (hG : ∀ x hx, G x = Gamma x hx)
+    (n : ℕ) : deriv G (n + 1) = n ! * (-γ + harmonic n) := by
   /- This follows from two properties of the function `f n = log (Gamma n)`:
   firstly, the elementary computation that `deriv f (n + 1) = deriv f n + 1 / n`, so that
   `deriv f n = deriv f 1 + harmonic n`; secondly, the convexity of `f` (the Bohr-Mollerup theorem),
   which shows that `deriv f n` is `log n + o(1)` as `n → ∞`. -/
-  let f := log ∘ Gamma
-  -- First reduce to computing derivative of `log ∘ Gamma`.
-  suffices deriv (log ∘ Gamma) (n + 1) = -γ + harmonic n by
-    rwa [Function.comp_def, deriv.log (differentiableAt_Gamma (fun m ↦ by linarith))
-      (hx := (Gamma_pos_of_pos (by positivity : (0 : ℝ) < n + 1)).ne'),
-      div_eq_iff_mul_eq, Gamma_nat_eq_factorial,
-      mul_comm, Eq.comm] at this
-  have hc : ConvexOn ℝ (Ioi 0) f := convexOn_log_Gamma
-  have h_rec (x : ℝ) (hx : 0 < x) : f (x + 1) = f x + log x := by simp only [f, Function.comp_apply,
-      Gamma_add_one hx.ne', log_mul hx.ne' (Gamma_pos_of_pos hx).ne', add_comm]
-  have hder {x : ℝ} (hx : 0 < x) : DifferentiableAt ℝ f x := by
-    refine ((differentiableAt_Gamma ?_).log (Gamma_ne_zero ?_)) <;>
-    exact fun m ↦ ne_of_gt (by linarith)
+  have hg {x : ℝ} (hx : 0 < x) : 0 < G x := by
+    rw [hG x (Gamma_regular_of_pos hx)]
+    exact Gamma_pos_of_pos hx
+  have hd {x : ℝ} (hx : 0 < x) : DifferentiableAt ℝ G x :=
+    differentiableAt_Gamma_extension hG (Gamma_regular_of_pos hx)
+  let f := log ∘ G
+  suffices deriv (log ∘ G) (n + 1) = -γ + harmonic n by
+    have hn : (0 : ℝ) < n + 1 := by positivity
+    rwa [Function.comp_def, deriv.log (hd hn) (hx := (hg hn).ne'), div_eq_iff_mul_eq,
+      hG _ (Gamma_regular_of_pos hn), Gamma_nat_eq_factorial, mul_comm, Eq.comm] at this
+  have hc : ConvexOn ℝ (Ioi 0) f :=
+    convexOn_log_Gamma fun x hx ↦ hG x (Gamma_regular_of_pos hx)
+  have h_rec (x : ℝ) (hx : 0 < x) : f (x + 1) = f x + log x := by
+    dsimp only [f, Function.comp_apply]
+    rw [hG (x + 1) (Gamma_regular_of_pos (by positivity)), hG _ (Gamma_regular_of_pos hx),
+      Gamma_add_one (Gamma_regular_of_pos hx), log_mul hx.ne' (Gamma_pos_of_pos hx).ne', add_comm]
+  have hder {x : ℝ} (hx : 0 < x) : DifferentiableAt ℝ f x :=
+    (hd hx).log (hg hx).ne'
   -- Express derivative at general `n` in terms of value at `1` using recurrence relation
   have hder_rec (x : ℝ) (hx : 0 < x) : deriv f (x + 1) = deriv f x + 1 / x := by
     rw [← deriv_comp_add_const, one_div₀, ← deriv_log (hx := hx.ne'.isUnit),
@@ -88,56 +91,78 @@ lemma deriv_Gamma_nat (n : ℕ) :
     rw [sub_le_iff_le_add', ← sub_eq_add_neg, le_sub_iff_add_le', ← hder_nat]
     exact derivUB n
 
+/-- Explicit formula for the derivative of the Gamma function at positive integers, in terms of
+harmonic numbers and the Euler-Mascheroni constant `γ`. -/
+lemma deriv_Gamma_nat (n : ℕ) :
+    deriv GammaOn ⟨n + 1, Gamma_regular_of_pos (by positivity)⟩ Subtype.val =
+      n ! * (-γ + harmonic n) := by
+  obtain ⟨G, hG⟩ := exists_Gamma_extension
+  rw [← deriv_Gamma_extension hG, deriv_Gamma_extension_nat hG]
 
 lemma hasDerivAt_Gamma_nat (n : ℕ) :
-    HasDerivAt Gamma (n ! * (-γ + harmonic n)) (n + 1) :=
-  (deriv_Gamma_nat n).symm ▸
-    (differentiableAt_Gamma fun m ↦ (by linarith : (n : ℝ) + 1 ≠ -m)).hasDerivAt
+    HasDerivAt GammaOn (n ! * (-γ + harmonic n)) ⟨n + 1, Gamma_regular_of_pos (by positivity)⟩
+      Subtype.val := by
+  obtain ⟨G, hG⟩ := exists_Gamma_extension
+  rw [hasDerivAt_GammaOn_iff hG, ← deriv_Gamma_extension_nat hG n]
+  exact (differentiableAt_Gamma_extension hG (Gamma_regular_of_pos (by positivity))).hasDerivAt
 
-lemma eulerMascheroniConstant_eq_neg_deriv : γ = -deriv Gamma 1 := by
-  rw [show (1 : ℝ) = ↑(0 : ℕ) + 1 by simp, deriv_Gamma_nat 0]
-  simp
-
-lemma hasDerivAt_Gamma_one : HasDerivAt Gamma (-γ) 1 := by
+lemma hasDerivAt_Gamma_one :
+    HasDerivAt GammaOn (-γ) ⟨1, Gamma_regular_of_pos one_pos⟩ Subtype.val := by
   simpa only [factorial_zero, cast_one, harmonic_zero, Rat.cast_zero, add_zero, mul_neg, one_mul,
     cast_zero, zero_add] using hasDerivAt_Gamma_nat 0
 
-lemma hasDerivAt_Gamma_one_half : HasDerivAt Gamma (-√π * (γ + 2 * log 2)) (1 / 2) := by
-  have h_diff {s : ℝ} (hs : 0 < s) : DifferentiableAt ℝ Gamma s :=
-    differentiableAt_Gamma fun m ↦ ((neg_nonpos.mpr m.cast_nonneg).trans_lt hs).ne'
-  have h_diff' {s : ℝ} (hs : 0 < s) : DifferentiableAt ℝ (fun s ↦ Gamma (2 * s)) s :=
-    .comp (g := Gamma) _ (h_diff <| mul_pos two_pos hs) (differentiableAt_id.const_mul _)
+lemma eulerMascheroniConstant_eq_neg_deriv :
+    γ = -deriv GammaOn ⟨1, Gamma_regular_of_pos one_pos⟩ Subtype.val := by
+  rw [hasDerivAt_Gamma_one.deriv isOpen_GammaDomain.isOpenEmbedding_subtypeVal, neg_neg]
+
+lemma hasDerivAt_Gamma_one_half :
+    HasDerivAt GammaOn (-√π * (γ + 2 * log 2))
+      ⟨1 / 2, Gamma_regular_of_pos one_half_pos⟩ Subtype.val := by
+  obtain ⟨G, hG⟩ := exists_Gamma_extension
+  rw [hasDerivAt_GammaOn_iff hG]
+  have h1 : HasDerivAt G (-γ) 1 :=
+    (hasDerivAt_GammaOn_iff hG _).mp hasDerivAt_Gamma_one
+  have hg1 : G 1 = 1 := (hG _ (Gamma_regular_of_pos one_pos)).trans Gamma_one
+  have hghalf : G (1 / 2) = √π :=
+    (hG _ (Gamma_regular_of_pos one_half_pos)).trans Gamma_one_half_eq
+  have h_diff {s : ℝ} (hs : 0 < s) : DifferentiableAt ℝ G s :=
+    differentiableAt_Gamma_extension hG (Gamma_regular_of_pos hs)
+  have h_diff' {s : ℝ} (hs : 0 < s) : DifferentiableAt ℝ (fun s ↦ G (2 * s)) s :=
+    .comp (g := G) _ (h_diff <| mul_pos two_pos hs) (differentiableAt_id.const_mul _)
   refine (h_diff one_half_pos).hasDerivAt.congr_deriv ?_
-  -- We calculate the deriv of Gamma at 1/2 using the doubling formula, since we already know
-  -- the derivative of Gamma at 1.
-  calc deriv Gamma (1 / 2)
-  _ = (deriv (fun s ↦ Gamma s * Gamma (s + 1 / 2)) (1 / 2)) + √π * γ := by
-    rw [deriv_fun_mul, Gamma_one_half_eq,
-      add_assoc, ← mul_add, deriv_comp_add_const,
-      (by norm_num : 1 / 2 + 1 / 2 = (1 : ℝ)), Gamma_one, mul_one,
-      eulerMascheroniConstant_eq_neg_deriv, add_neg_cancel, mul_zero, add_zero]
-    · apply h_diff; simp -- s = 1
-    · exact ((h_diff (by simp)).hasDerivAt.comp_add_const).differentiableAt -- s = 1
-  _ = (deriv (fun s ↦ Gamma (2 * s) * 2 ^ (1 - 2 * s) * √π) (1 / 2)) + √π * γ := by
-    rw [funext Gamma_mul_Gamma_add_half]
-  _ = √π * (deriv (fun s ↦ Gamma (2 * s) * 2 ^ (1 - 2 * s)) (1 / 2) + γ) := by
+  have hdup : (fun s ↦ G s * G (s + 1 / 2)) =ᶠ[𝓝 (1 / 2 : ℝ)]
+      fun s ↦ G (2 * s) * 2 ^ (1 - 2 * s) * √π := by
+    filter_upwards [eventually_gt_nhds one_half_pos] with s hs
+    have h2 := Gamma_regular_of_pos (mul_pos two_pos hs)
+    rw [hG _ (Gamma_regular_of_pos hs), hG (s + 1 / 2) (Gamma_regular_of_pos (by positivity)),
+      hG _ h2, Gamma_mul_Gamma_add_half_of_pos hs]
+  calc deriv G (1 / 2)
+  _ = (deriv (fun s ↦ G s * G (s + 1 / 2)) (1 / 2)) + √π * γ := by
+    rw [deriv_fun_mul, hghalf, add_assoc, ← mul_add, deriv_comp_add_const,
+      (by norm_num : 1 / 2 + 1 / 2 = (1 : ℝ)), hg1, mul_one,
+      h1.deriv, neg_add_cancel, mul_zero, add_zero]
+    · apply h_diff; simp
+    · exact ((h_diff (by simp)).hasDerivAt.comp_add_const).differentiableAt
+  _ = (deriv (fun s ↦ G (2 * s) * 2 ^ (1 - 2 * s) * √π) (1 / 2)) + √π * γ := by
+    rw [hdup.deriv_eq]
+  _ = √π * (deriv (fun s ↦ G (2 * s) * 2 ^ (1 - 2 * s)) (1 / 2) + γ) := by
     rw [mul_comm √π, mul_comm √π, deriv_mul_const, add_mul]
     apply DifferentiableAt.mul
-    · exact .comp (g := Gamma) _ (by apply h_diff; simp) -- s = 1
+    · exact .comp (g := G) _ (by apply h_diff; simp) -- s = 1
         (differentiableAt_id.const_mul _)
     · exact (differentiableAt_const _).rpow (by fun_prop) two_ne_zero
     · exact continuousAt_id
-  _ = √π * (deriv (fun s ↦ Gamma (2 * s)) (1 / 2) +
+  _ = √π * (deriv (fun s ↦ G (2 * s)) (1 / 2) +
               deriv (fun s : ℝ ↦ 2 ^ (1 - 2 * s)) (1 / 2) + γ) := by
     rw [deriv_fun_mul]
-    · simp
+    · simp [hg1]
     · exact h_diff' one_half_pos
     · exact DifferentiableAt.rpow (by fun_prop) (by fun_prop) two_ne_zero
   _ = √π * (-2 * γ + deriv (fun s : ℝ ↦ 2 ^ (1 - 2 * s)) (1 / 2) + γ) := by
     congr 3
-    change deriv (Gamma ∘ fun s ↦ 2 * s) _ = _
+    change deriv (G ∘ fun s ↦ 2 * s) _ = _
     rw [deriv_comp, deriv_const_mul_id, mul_one_div₀, div_self]
-    · rw [mul_comm, hasDerivAt_Gamma_one.deriv, mul_neg, neg_mul]
+    · rw [mul_comm, h1.deriv, mul_neg, neg_mul]
     · apply h_diff; simp -- s = 1
     · fun_prop
   _ = √π * (-2 * γ + -(2 * log 2) + γ) := by
@@ -157,46 +182,63 @@ namespace Complex
 
 open scoped Real
 
-private lemma HasDerivAt.complex_of_real {f : ℂ → ℂ} {g : ℝ → ℝ} {g' s : ℝ}
-    (hf : DifferentiableAt ℂ f s) (hg : HasDerivAt g g' s) (hfg : ∀ s : ℝ, f ↑s = ↑(g s)) :
-    HasDerivAt f ↑g' s := by
-  refine HasDerivAt.congr_deriv hf.hasDerivAt ?_
-  rw [← (funext hfg ▸ hf.hasDerivAt.comp_ofReal.deriv :)]
-  exact hg.ofReal_comp.deriv
+/-- Derivatives of real and complex Gamma agree on regular real arguments. -/
+lemma hasDerivAt_Gamma_ofReal {x d : ℝ} {hx : ∀ m : ℕ, x ≠ -m}
+    (hd : HasDerivAt Real.GammaOn d ⟨x, hx⟩ Subtype.val) :
+    HasDerivAt GammaOn (d : ℂ) ⟨x, Gamma_regular_ofReal hx⟩ Subtype.val := by
+  obtain ⟨G, hG⟩ := exists_Gamma_extension
+  obtain ⟨g, hg⟩ := Real.exists_Gamma_extension
+  rw [hasDerivAt_GammaOn_iff hG]
+  have hC := (differentiableAt_Gamma_extension hG (Gamma_regular_ofReal hx)).hasDerivAt
+  have hR := (Real.hasDerivAt_GammaOn_iff hg hx).mp hd
+  refine hC.congr_deriv (hC.comp_ofReal.unique (hR.ofReal_comp.congr_of_eventuallyEq ?_))
+  filter_upwards [Real.isOpen_GammaDomain.mem_nhds (show x ∈ Real.GammaDomain from hx)] with y hy
+  rw [hG y (Gamma_regular_ofReal hy), Gamma_ofReal y hy, hg y hy]
 
 lemma differentiableAt_Gamma_nat_add_one (n : ℕ) :
-    DifferentiableAt ℂ Gamma (n + 1) := by
-  refine differentiableAt_Gamma _ (fun m ↦ ?_)
-  simp only [Ne, ← ofReal_natCast, ← ofReal_one, ← ofReal_add, ← ofReal_neg, ofReal_inj,
-    eq_neg_iff_add_eq_zero]
-  positivity
+    DifferentiableAt ℂ GammaOn
+      ⟨n + 1, Gamma_regular_of_re_pos (by rw [add_re, one_re, natCast_re]; positivity)⟩
+      Subtype.val :=
+  differentiableAt_Gamma _ _
 
 lemma hasDerivAt_Gamma_nat (n : ℕ) :
-    HasDerivAt Gamma (n ! * (-γ + harmonic n)) (n + 1) := by
-  exact_mod_cast HasDerivAt.complex_of_real
-    (by exact_mod_cast differentiableAt_Gamma_nat_add_one n)
-    (Real.hasDerivAt_Gamma_nat n) Gamma_ofReal
+    HasDerivAt GammaOn (n ! * (-γ + harmonic n))
+      ⟨n + 1, Gamma_regular_of_re_pos (by rw [add_re, one_re, natCast_re]; positivity)⟩
+      Subtype.val := by
+  simpa only [ofReal_add, ofReal_one, ofReal_mul, ofReal_neg, ofReal_natCast, ofReal_ratCast]
+    using hasDerivAt_Gamma_ofReal (Real.hasDerivAt_Gamma_nat n)
 
 /-- Explicit formula for the derivative of the complex Gamma function at positive integers, in
 terms of harmonic numbers and the Euler-Mascheroni constant `γ`. -/
 lemma deriv_Gamma_nat (n : ℕ) :
-    deriv Gamma (n + 1) = n ! * (-γ + harmonic n) :=
-  (hasDerivAt_Gamma_nat n).deriv
+    deriv GammaOn
+      ⟨n + 1, Gamma_regular_of_re_pos (by rw [add_re, one_re, natCast_re]; positivity)⟩
+      Subtype.val = n ! * (-γ + harmonic n) :=
+  (hasDerivAt_Gamma_nat n).deriv isOpen_GammaDomain.isOpenEmbedding_subtypeVal
 
-lemma hasDerivAt_Gamma_one : HasDerivAt Gamma (-γ) 1 := by
-  simpa only [factorial_zero, cast_one, harmonic_zero, Rat.cast_zero, add_zero, mul_neg, one_mul,
-    cast_zero, zero_add] using hasDerivAt_Gamma_nat 0
+lemma hasDerivAt_Gamma_one :
+    HasDerivAt GammaOn (-γ) ⟨1, Gamma_regular_of_re_pos (by simp)⟩ Subtype.val := by
+  simpa only [ofReal_neg, ofReal_one] using hasDerivAt_Gamma_ofReal Real.hasDerivAt_Gamma_one
 
-lemma hasDerivAt_Gamma_one_half : HasDerivAt Gamma (-√π * (γ + 2 * log 2)) (1 / 2) := by
-  have := HasDerivAt.complex_of_real
-    (differentiableAt_Gamma _ ?_) Real.hasDerivAt_Gamma_one_half Gamma_ofReal
-  · simpa only [neg_mul, one_div₀, ofReal_neg, ofReal_mul, ofReal_add, ofReal_ofNat, ofNat_log,
-      ofReal_inv] using this
-  · intro m
-    rw [← ofReal_natCast, ← ofReal_neg, ne_eq, ofReal_inj]
-    exact ((neg_nonpos.mpr m.cast_nonneg).trans_lt one_half_pos).ne'
+lemma hasDerivAt_Gamma_one_half :
+    HasDerivAt GammaOn (-√π * (γ + 2 * log 2))
+      ⟨1 / 2, Gamma_regular_of_re_pos (by rw [div_ofNat_re, one_re]; positivity)⟩
+      Subtype.val := by
+  simpa only [neg_mul, one_div₀, ofReal_neg, ofReal_mul, ofReal_add, ofReal_ofNat, ofNat_log,
+    ofReal_inv] using hasDerivAt_Gamma_ofReal Real.hasDerivAt_Gamma_one_half
 
-lemma hasDerivAt_Gammaℂ_one : HasDerivAt Gammaℂ (-(γ + log (2 * π)) / (π : ℂ)) 1 := by
+private lemma hasDerivAt_on_domain {U : Set ℂ} {z : U} {F : U → ℂ} {g : ℂ → ℂ} {d : ℂ}
+    (hg : HasDerivAt g d z.val) (he : ∀ x : U, F x = g x) :
+    HasDerivAt F d z Subtype.val := by
+  rw [show F = fun x ↦ g x.val from funext he]
+  exact hasDerivAt_iff_hasFDerivAt.mpr <|
+    hg.hasFDerivAt.comp_tendsto Subtype.val
+      ((continuous_subtype_val.tendsto z).prodMap (tendsto_pure_pure Subtype.val z))
+
+lemma hasDerivAt_Gammaℂ_one :
+    HasDerivAt GammaℂOn (-(γ + log (2 * π)) / (π : ℂ))
+      ⟨1, Gamma_regular_of_re_pos (by simp)⟩ Subtype.val := by
+  obtain ⟨G, hG⟩ := exists_Gamma_extension
   have hp : IsUnit (2 * π : ℂ) :=
     (mul_ne_zero two_ne_zero (ofReal_ne_zero.mpr Real.pi_ne_zero)).isUnit
   have hf : HasDerivAt (fun s : ℂ ↦ 2 * (2 * π : ℂ) ^ (-s)) (-log (2 * π) / (π : ℂ)) 1 := by
@@ -207,13 +249,19 @@ lemma hasDerivAt_Gammaℂ_one : HasDerivAt Gammaℂ (-(γ + log (2 * π)) / (π 
       mul_div_mul_left _ _, neg_div₀]
   have hfactor : (2 : ℂ) * (2 * π : ℂ) ^ (-1 : ℂ) = 1 / (π : ℂ) := by
     simpa only [Gammaℂ_def, Gamma_one, mul_one] using Gammaℂ_one
-  refine (hf.mul hasDerivAt_Gamma_one).congr_deriv ?_
-  simp only [Gamma_one, mul_one, hfactor, div_eq_mul_inv₀]
-  ring
+  have h1 := (hasDerivAt_GammaOn_iff hG _).mp hasDerivAt_Gamma_one
+  refine hasDerivAt_on_domain ((hf.mul h1).congr_deriv ?_) ?_
+  · rw [hG 1 (Gamma_regular_of_re_pos (by simp))]
+    simp only [Gamma_one, mul_one, hfactor, div_eq_mul_inv₀]
+    ring
+  · intro x
+    change Gammaℂ x x.2 = 2 * (2 * π : ℂ) ^ (-x.val) * G x
+    rw [hG _ x.2, Gammaℂ_def]
 
-lemma hasDerivAt_Gammaℝ_one : HasDerivAt Gammaℝ (-(γ + log (4 * π)) / 2) 1 := by
+private lemma hasDerivAt_Gammaℝ_extension_one {G : ℂ → ℂ} (hG : ∀ z hz, G z = Gamma z hz) :
+    HasDerivAt (fun s : ℂ ↦ π ^ (-s / 2) * G (s / 2)) (-(γ + log (4 * π)) / 2) 1 := by
   let f (s : ℂ) : ℂ := π ^ (-s / 2)
-  let g (s : ℂ) : ℂ := Gamma (s / 2)
+  let g (s : ℂ) : ℂ := G (s / 2)
   have aux : (π : ℂ) ^ (1 / 2 : ℂ) = ↑√π := by
     have hhalf : (↑(1 / 2 : ℝ) : ℂ) = 1 / 2 := by
       apply (eq_div_iff).mpr
@@ -237,11 +285,13 @@ lemma hasDerivAt_Gammaℝ_one : HasDerivAt Gammaℝ (-(γ + log (4 * π)) / 2) 1
   have hg : HasDerivAt g (-√π * (γ + 2 * log 2) / 2) 1 := by
     have hhalf : HasDerivAt (fun s : ℂ ↦ s / 2) (1 / 2) (1 : ℂ) :=
       (hasDerivAt_id (1 : ℂ)).div_const 2
+    have hd := (hasDerivAt_GammaOn_iff hG _).mp hasDerivAt_Gamma_one_half
     simpa only [g, Function.comp_def, mul_one_div₀] using
-      hasDerivAt_Gamma_one_half.comp (h := fun z : ℂ ↦ z / 2) (coord' := id) (1 : ℂ) hhalf
-  refine HasDerivAt.congr_deriv (hf.mul hg) ?_
-  change -log π / 2 / (√π : ℂ) * Gamma (1 / 2) + f 1 * _ = _
-  rw [Gamma_one_half_eq, aux, div_mul_cancel₀, hrec]
+      hd.comp (h := fun z : ℂ ↦ z / 2) (coord' := id) (1 : ℂ) hhalf
+  refine HasDerivAt.congr_deriv (hf.fun_mul hg) ?_
+  change -log π / 2 / (√π : ℂ) * G (1 / 2) + f 1 * _ = _
+  rw [hG (1 / 2) (Gamma_regular_of_re_pos (by rw [div_ofNat_re, one_re]; positivity)),
+    Gamma_one_half_eq, aux, div_mul_cancel₀, hrec]
   have hterm : Checked.inv (↑√π : ℂ) aux2.isUnit * (-↑√π * (γ + 2 * log 2) / 2) =
       -(γ + 2 * log 2) / 2 := by
     rw [← mul_div_assoc₀, ← mul_assoc, mul_neg, inv_mul_cancel₀, neg_one_mul]
@@ -256,22 +306,30 @@ lemma hasDerivAt_Gammaℝ_one : HasDerivAt Gammaℝ (-(γ + log (4 * π)) / 2) 1
   rw [hterm, hlog]
   ring
 
+lemma hasDerivAt_Gammaℝ_one :
+    HasDerivAt GammaℝOn (-(γ + log (4 * π)) / 2)
+      ⟨1, Gammaℝ_regular_of_re_pos (by simp)⟩ Subtype.val := by
+  obtain ⟨G, hG⟩ := exists_Gamma_extension
+  refine hasDerivAt_on_domain (hasDerivAt_Gammaℝ_extension_one hG) ?_
+  intro x
+  change Gammaℝ x x.2 = π ^ (-x.val / 2) * G (x.val / 2)
+  rw [hG _ (Gamma_regular_half x.2), Gammaℝ_def]
+
 /-- The derivative of the entire reciprocal Gamma function at one. -/
 lemma hasDerivAt_reciprocalGamma_one : HasDerivAt reciprocalGamma γ 1 := by
   have hR := (differentiable_reciprocalGamma 1).hasDerivAt
   refine hR.congr_deriv ?_
   have hpos : ∀ᶠ z : ℂ in 𝓝 1, 0 < z.re :=
     (continuous_re.tendsto 1).eventually (eventually_gt_nhds (by norm_num))
-  have heq : (fun z : ℂ ↦ reciprocalGamma z * Gamma z) =ᶠ[𝓝 1] fun _ ↦ 1 := by
+  obtain ⟨G, hG⟩ := exists_Gamma_extension
+  have heq : (fun z : ℂ ↦ reciprocalGamma z * G z) =ᶠ[𝓝 1] fun _ ↦ 1 := by
     filter_upwards [hpos] with z hz
-    apply reciprocalGamma_mul_Gamma
-    intro n hn
-    have hr := congrArg re hn
-    norm_num at hr
-    linarith [Nat.cast_nonneg (α := ℝ) n]
-  have hd := ((hR.mul hasDerivAt_Gamma_one).congr_of_eventuallyEq heq.symm).unique
+    rw [hG _ (Gamma_regular_of_re_pos hz), reciprocalGamma_mul_Gamma]
+  have h1 := (hasDerivAt_GammaOn_iff hG _).mp hasDerivAt_Gamma_one
+  have hd := ((hR.fun_mul h1).congr_of_eventuallyEq heq.symm).unique
     (hasDerivAt_const (1 : ℂ) (1 : ℂ))
-  simp only [Gamma_one, reciprocalGamma_one, mul_one, one_mul] at hd
+  rw [hG 1 (Gamma_regular_of_re_pos (by simp)), Gamma_one, reciprocalGamma_one, mul_one,
+    one_mul] at hd
   linear_combination hd
 
 /-- The derivative of the entire reciprocal real-place Gamma factor at one. -/
@@ -281,16 +339,17 @@ lemma hasDerivAt_reciprocalGammaℝ_one :
   refine hR.congr_deriv ?_
   have hpos : ∀ᶠ z : ℂ in 𝓝 1, 0 < z.re :=
     (continuous_re.tendsto 1).eventually (eventually_gt_nhds (by norm_num))
-  have heq : (fun z : ℂ ↦ reciprocalGammaℝ z * Gammaℝ z) =ᶠ[𝓝 1] fun _ ↦ 1 := by
+  obtain ⟨G, hG⟩ := exists_Gamma_extension
+  let F (s : ℂ) := π ^ (-s / 2) * G (s / 2)
+  have he {z : ℂ} (hz : 0 < z.re) : F z = Gammaℝ z (Gammaℝ_regular_of_re_pos hz) := by
+    rw [Gammaℝ_def, ← hG]
+  have heq : (fun z : ℂ ↦ reciprocalGammaℝ z * F z) =ᶠ[𝓝 1] fun _ ↦ 1 := by
     filter_upwards [hpos] with z hz
-    apply reciprocalGammaℝ_mul_Gammaℝ
-    intro n hn
-    have hr := congrArg re hn
-    norm_num at hr
-    linarith [Nat.cast_nonneg (α := ℝ) n]
-  have hd := ((hR.mul hasDerivAt_Gammaℝ_one).congr_of_eventuallyEq heq.symm).unique
+    rw [he hz, reciprocalGammaℝ_mul_Gammaℝ]
+  have h1 : HasDerivAt F (-(γ + log (4 * π)) / 2) 1 := hasDerivAt_Gammaℝ_extension_one hG
+  have hd := ((hR.fun_mul h1).congr_of_eventuallyEq heq.symm).unique
     (hasDerivAt_const (1 : ℂ) (1 : ℂ))
-  simp only [Gammaℝ_one, reciprocalGammaℝ_one, mul_one, one_mul] at hd
+  rw [he (z := 1) (by simp), Gammaℝ_one, reciprocalGammaℝ_one, mul_one, one_mul] at hd
   linear_combination hd
 
 end Complex
