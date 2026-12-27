@@ -16,6 +16,10 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Induced subgraphs.** `G.induce` takes a subset of the vertices of `G` and returns
+  the greatest subgraph on those vertices. Use `G.addIsolated` to add new labels explicitly.
+  Vertex deletion and edge cuts still accept arbitrary sets of labels.
+  See [#298](https://github.com/KiringYJ/fidelitylib/issues/298).
 - **Adjoined roots.** Use `h.map g = x` to say that `g` represents `x`. The inverse
   of the first isomorphism now recovers the unique kernel class, and `IsAdjoinRoot.lift`
   evaluates through the quotient. Over a nontrivial commutative ring, every class has

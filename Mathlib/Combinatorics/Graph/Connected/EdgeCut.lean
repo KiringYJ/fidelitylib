@@ -46,17 +46,31 @@ lemma IsLink.mem_edgeCut_iff (h : G.IsLink e u v) :
 lemma edgeCut_subset_edgeSet : G.edgeCut S ⊆ E(G) :=
   fun _ ⟨_, _, huv, _, _⟩ ↦ huv.edge_mem
 
-lemma edgeCut_eq_empty_iff (hS : S ⊆ V(G)) : G.edgeCut S = ∅ ↔ G.induce S ≤c G := by
-  refine ⟨fun h ↦ IsClosedSubgraph.mk' (induce_le hS) fun e x ⟨y, hxy⟩ hxS ↦ ?_,
-    fun h ↦ by grind [h.mem_iff_of_isLink]⟩
-  rw [edgeSet_induce]
-  use x, y, hxy, hxS
-  contrapose! h
-  exact ⟨e, x, y, hxy, hxS, h⟩
+@[simp]
+lemma edgeCut_inter_vertexSet (G : Graph α β) (S : Set α) :
+    G.edgeCut (S ∩ V(G)) = G.edgeCut S := by
+  ext e
+  exact ⟨fun ⟨x, y, h, hx, hy⟩ ↦ ⟨x, y, h, hx.1, fun h' ↦ hy ⟨h', h.right_mem⟩⟩,
+    fun ⟨x, y, h, hx, hy⟩ ↦ ⟨x, y, h, ⟨hx, h.left_mem⟩, fun h' ↦ hy h'.1⟩⟩
+
+/-- The cut of any set of ambient labels is empty exactly when the vertices it
+contains induce a closed subgraph. -/
+lemma edgeCut_eq_empty_iff (G : Graph α β) (S : Set α) :
+    G.edgeCut S = ∅ ↔ (G.induce ⟨S ∩ V(G), inter_subset_right⟩).val ≤c G := by
+  rw [← edgeCut_inter_vertexSet G S, ← not_iff_not,
+    (G.induce_isInducedSubgraph _).not_isClosedSubgraph_iff_exists_isLink]
+  exact (Set.nonempty_iff_ne_empty (s := G.edgeCut (S ∩ V(G)))).symm
+
+lemma edgeCut_eq_empty_of_disjoint (h : Disjoint V(G) S) : G.edgeCut S = ∅ :=
+  eq_empty_iff_forall_notMem.mpr fun _ ⟨_, _, hxy, hx, _⟩ ↦ disjoint_left.mp h hxy.left_mem hx
 
 @[simp]
 lemma edgeCut_vertexSet_diff : G.edgeCut (V(G) \ S) = G.edgeCut S := by
   grind [IsLink.left_mem, IsLink.right_mem, isLink_comm]
+
+@[simp]
+lemma edgeCut_compl (G : Graph α β) (S : Set α) : G.edgeCut Sᶜ = G.edgeCut S := by
+  rw [← edgeCut_inter_vertexSet G Sᶜ, ← sdiff_eq_compl_inter, edgeCut_vertexSet_diff]
 
 lemma IsSubgraph.edgeCut_eq_inter (hHG : H ≤ G) : H.edgeCut S = E(H) ∩ G.edgeCut S := by
   grind [hHG.isLink_iff']
@@ -83,7 +97,7 @@ def IsEdgeCut (G : Graph α β) (F : Set β) : Prop := ∃ S : Set α, G.edgeCut
 
 lemma IsEdgeCut.exists_edgeCut (hF : G.IsEdgeCut F) : ∃ S ⊆ V(G), G.edgeCut S = F := by
   obtain ⟨S, rfl⟩ := hF
-  exact ⟨V(G) ∩ S, inter_subset_left .., by grind [edgeCut]⟩
+  exact ⟨S ∩ V(G), inter_subset_right, G.edgeCut_inter_vertexSet S⟩
 
 lemma IsEdgeCut.exists_of_isLink (he : G.IsLink e u v) (heF : e ∈ F) (hF : G.IsEdgeCut F) :
     ∃ S ⊆ V(G), G.edgeCut S = F ∧ u ∈ S ∧ v ∉ S := by

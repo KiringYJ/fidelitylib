@@ -6,6 +6,7 @@ Authors: Peter Nelson, Jun Kwon
 module
 
 public import Mathlib.Combinatorics.Graph.Subgraph
+public import Mathlib.Order.LatticeIntervals
 
 /-!
 # Deletion of edges and vertices
@@ -17,8 +18,16 @@ This file defines the deletion of edges and vertices from a graph.
 - `restrict`: the subgraph of `G` restricted to the edges in `F` without
   removing vertices
 - `deleteEdges`: the subgraph of `G` with the edges in `F` deleted
-- `induce`: the subgraph of `G` induced by the set `X` of vertices
-- `deleteVerts` : the graph obtained from `G` by deleting the set `X` of vertices
+- `Graph.induce`: the greatest subgraph on a subset of the vertices of `G`
+- `addIsolated`: enlarge the vertex set without changing the links
+- `deleteVerts`: the graph obtained from `G` by deleting the set `X` of vertices
+
+For `X : Set.Iic V(G)`, the subgraph `G.induce X : Set.Iic G` retains the original
+vertex and edge labels. Its value is a graph on the same ambient types as `G`, and
+its property gives the subgraph relation. A set of ambient labels can also specify
+vertices to delete or new isolated vertices to add. The edge cut of such a set
+depends only on its intersection with `V(G)`, as shown in
+`Mathlib.Combinatorics.Graph.Connected.EdgeCut`.
 
 ## Tags
 
@@ -146,34 +155,126 @@ lemma deleteEdges_deleteEdges (G : Graph α β) (F₁ F₂ : Set β) :
   rw [← inter_comm, inter_comm F₁ᶜ, inter_assoc, inter_assoc, inter_self, inter_comm,
     inter_assoc, inter_comm, restrict_inter_edgeSet, inter_comm]
 
-/-- The subgraph of `G` induced by a set `X` of vertices.
-The edges are the edges of `G` with both ends in `X`.
-(`X` is not required to be a subset of `V(G)` for this definition to work,
-even though this is the standard use case) -/
-@[expose, simps! (attr := grind =) vertexSet isLink]
-protected def induce (G : Graph α β) (X : Set α) : Graph α β where
-  vertexSet := X
-  IsLink e x y := G.IsLink e x y ∧ x ∈ X ∧ y ∈ X
-  isLink_symm := by simp +contextual [symm_def, G.isLink_comm]
-  eq_or_eq_of_isLink_of_isLink _ _ _ _ _ h h' := h.1.left_eq_or_eq h'.1
+/-! ### Induced subgraphs -/
 
-lemma induce_le (hX : X ⊆ V(G)) : G.induce X ≤ G := ⟨hX, fun _ _ _ h ↦ h.1⟩
-
-@[simp, grind =]
-lemma induce_le_iff : G.induce X ≤ G ↔ X ⊆ V(G) := ⟨(·.vertexSet_mono), induce_le⟩
-
-lemma edgeSet_induce (G : Graph α β) (X : Set α) :
-    E(G.induce X) = {e | ∃ x y, G.IsLink e x y ∧ x ∈ X ∧ y ∈ X} := rfl
+/-- Induce on a subset of the vertices of `G`. Every edge with both ends in that
+subset survives, including loops and each of a family of parallel edges. -/
+@[expose]
+protected def induce (G : Graph α β) (X : Iic V(G)) : Iic G :=
+  ⟨{ vertexSet := X.val
+     IsLink e x y := G.IsLink e x y ∧ x ∈ X.val ∧ y ∈ X.val
+     isLink_symm _ _ := ⟨fun _ _ h ↦ ⟨h.1.symm, h.2.2, h.2.1⟩⟩
+     eq_or_eq_of_isLink_of_isLink _ _ _ _ _ h h' := h.1.left_eq_or_eq h'.1
+     left_mem_of_isLink _ _ _ h := h.2.1 },
+   ⟨X.property, fun _ _ _ h ↦ h.1⟩⟩
 
 @[simp, grind =]
-lemma induce_vertexSet (G : Graph α β) : G.induce V(G) = G := by
-  refine (Compatible.of_le_le (G := G) (by simp) (by simp)).ext rfl <| Set.ext fun e ↦
-    ⟨fun ⟨_, _, h⟩ ↦ h.1.edge_mem, fun h ↦ ?_⟩
-  obtain ⟨x, y, h⟩ := exists_isLink_of_mem_edgeSet h
-  exact ⟨x, y, h, h.left_mem, h.right_mem⟩
+lemma vertexSet_induce (G : Graph α β) (X : Iic V(G)) : V((G.induce X).val) = X.val := rfl
+
+@[simp, grind =]
+lemma induce_isLink (G : Graph α β) (X : Iic V(G)) :
+    (G.induce X).val.IsLink e x y ↔ G.IsLink e x y ∧ x ∈ X.val ∧ y ∈ X.val := Iff.rfl
+
+@[simp, grind =]
+lemma induce_isLoopAt (G : Graph α β) (X : Iic V(G)) :
+    (G.induce X).val.IsLoopAt e x ↔ G.IsLoopAt e x ∧ x ∈ X.val := by
+  simp only [← isLink_self_iff, induce_isLink, and_self]
+
+lemma edgeSet_induce (G : Graph α β) (X : Iic V(G)) :
+    E((G.induce X).val) = {e | ∃ x y, G.IsLink e x y ∧ x ∈ X.val ∧ y ∈ X.val} := rfl
+
+@[simp]
+lemma induce_isInducedSubgraph (G : Graph α β) (X : Iic V(G)) : (G.induce X).val ≤i G :=
+  ⟨(G.induce X).property, fun _ _ _ h hx hy ↦ ⟨h, hx, hy⟩⟩
+
+/-- Induction gives the greatest subgraph of `G` with all vertices in `X`. -/
+lemma le_induce_iff (hHG : H ≤ G) (X : Iic V(G)) :
+    H ≤ (G.induce X).val ↔ V(H) ⊆ X.val :=
+  ⟨(·.vertexSet_mono), fun h ↦ (G.induce_isInducedSubgraph X).le_of_le_subset hHG h⟩
+
+lemma induce_mono (G : Graph α β) : Monotone G.induce :=
+  fun X Y h ↦ (le_induce_iff (G.induce X).property Y).mpr h
+
+@[simp, grind =]
+lemma induce_top (G : Graph α β) : G.induce ⊤ = ⊤ :=
+  Subtype.ext ((G.induce_isInducedSubgraph ⊤).ext_of_vertexSet rfl)
+
+@[simp, grind =]
+lemma induce_bot (G : Graph α β) : G.induce ⊥ = ⊥ :=
+  Subtype.ext (vertexSet_eq_empty_iff.mp rfl)
+
+@[simp]
+lemma induce_induce (G : Graph α β) (X : Iic V(G)) (Y : Iic V((G.induce X).val)) :
+    ((G.induce X).val.induce Y).val =
+      (G.induce ⟨Y.val, fun _ hy ↦ X.property (Y.property hy)⟩).val := by
+  have h := ((G.induce X).val.induce_isInducedSubgraph Y).trans (G.induce_isInducedSubgraph X)
+  exact le_antisymm ((le_induce_iff h.le _).mpr subset_rfl)
+    (h.le_of_le_subset (G.induce _).property subset_rfl)
+
+lemma induce_inf_isLink (G : Graph α β) (X Y : Iic V(G)) :
+    (G.induce (X ⊓ Y)).val.IsLink e x y ↔
+      (G.induce X).val.IsLink e x y ∧ (G.induce Y).val.IsLink e x y := by
+  simp only [induce_isLink, Iic.coe_inf, Set.inf_eq_inter, mem_inter_iff]
+  tauto
+
+/-- Inducing on a union gives the union of the two link relations exactly when
+there is no link between the two differences. -/
+lemma induce_sup_isLink_iff (G : Graph α β) (X Y : Iic V(G)) :
+    (∀ e x y, (G.induce (X ⊔ Y)).val.IsLink e x y ↔
+      (G.induce X).val.IsLink e x y ∨ (G.induce Y).val.IsLink e x y) ↔
+      ¬ ∃ e x y, G.IsLink e x y ∧ x ∈ X.val \ Y.val ∧ y ∈ Y.val \ X.val := by
+  simp only [induce_isLink, Iic.coe_sup, Set.sup_eq_union, mem_union, mem_sdiff]
+  constructor
+  · rintro h ⟨e, x, y, hxy, ⟨hx, hx'⟩, hy, hy'⟩
+    exact ((h e x y).mp ⟨hxy, .inl hx, .inr hy⟩).elim (fun h ↦ hy' h.2.2) (fun h ↦ hx' h.2.1)
+  · intro h e x y
+    constructor
+    · rintro ⟨hxy, hx, hy⟩
+      have hyx := hxy.symm
+      grind
+    · tauto
+
+/-! ### Isolated extensions and vertex deletion -/
+
+/-- Add the vertices of `Y` missing from `G` as isolated vertices. The links at any
+vertices already present in `G` stay unchanged. -/
+@[expose, simps (attr := grind =)]
+def addIsolated (G : Graph α β) (Y : Set α) : Graph α β :=
+  { G with
+    vertexSet := V(G) ∪ Y
+    left_mem_of_isLink := fun _ _ _ h ↦ Or.inl h.left_mem }
+
+@[simp, grind =]
+lemma addIsolated_inc (G : Graph α β) (Y : Set α) :
+    (G.addIsolated Y).Inc e x ↔ G.Inc e x := Iff.rfl
+
+@[simp, grind =]
+lemma addIsolated_isLoopAt (G : Graph α β) (Y : Set α) :
+    (G.addIsolated Y).IsLoopAt e x ↔ G.IsLoopAt e x := Iff.rfl
+
+@[simp]
+lemma addIsolated_eq_self_iff (G : Graph α β) (Y : Set α) :
+    G.addIsolated Y = G ↔ Y ⊆ V(G) :=
+  ⟨fun h ↦ subset_union_right.trans h.le.vertexSet_mono,
+    fun h ↦ Graph.ext (union_eq_self_of_subset_right h) fun _ _ _ ↦ Iff.rfl⟩
+
+@[simp]
+lemma addIsolated_empty (G : Graph α β) : G.addIsolated ∅ = G := by
+  simp
+
+lemma vertexSet_addIsolated_induce (G : Graph α β) (S : Set α) :
+    V((G.induce ⟨S ∩ V(G), inter_subset_right⟩).val.addIsolated (S \ V(G))) = S :=
+  inter_union_sdiff _ _
+
+lemma addIsolated_induce_isLink (G : Graph α β) (S : Set α) :
+    ((G.induce ⟨S ∩ V(G), inter_subset_right⟩).val.addIsolated (S \ V(G))).IsLink e x y ↔
+      G.IsLink e x y ∧ x ∈ S ∧ y ∈ S := by
+  simp only [addIsolated_isLink, induce_isLink, mem_inter_iff, and_congr_right_iff]
+  exact fun h ↦ by simp [h.left_mem, h.right_mem]
 
 /-- The graph obtained from `G` by deleting a set of vertices. -/
-def deleteVerts (G : Graph α β) (X : Set α) : Graph α β := G.induce (V(G) \ X)
+def deleteVerts (G : Graph α β) (X : Set α) : Graph α β :=
+  (G.induce ⟨V(G) \ X, sdiff_subset⟩).val
 
 @[simp, grind =]
 lemma vertexSet_deleteVerts (G : Graph α β) (X : Set α) : V(G.deleteVerts X) = V(G) \ X := by
@@ -191,10 +292,17 @@ lemma edgeSet_deleteVerts (G : Graph α β) (X : Set α) :
     E(G.deleteVerts X) = {e | ∃ x y, G.IsLink e x y ∧ x ∉ X ∧ y ∉ X} := by
   simp [edgeSet_eq_setOfPred_exists_isLink]
 
-@[simp, grind =]
-lemma deleteVerts_empty (G : Graph α β) : G.deleteVerts (∅ : Set α) = G := by
-  simp [deleteVerts]
+@[simp]
+lemma deleteVerts_eq_self_iff (G : Graph α β) (X : Set α) :
+    G.deleteVerts X = G ↔ Disjoint V(G) X := by
+  rw [← sdiff_eq_left]
+  exact ⟨fun h ↦ congrArg vertexSet h,
+    (G.induce_isInducedSubgraph ⟨V(G) \ X, sdiff_subset⟩).ext_of_vertexSet⟩
 
-@[simp] lemma deleteVerts_le : G.deleteVerts X ≤ G := G.induce_le sdiff_subset
+@[simp, grind =]
+lemma deleteVerts_empty (G : Graph α β) : G.deleteVerts (∅ : Set α) = G := by simp
+
+@[simp] lemma deleteVerts_le : G.deleteVerts X ≤ G :=
+  (G.induce ⟨V(G) \ X, sdiff_subset⟩).property
 
 end Graph
