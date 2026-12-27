@@ -16,6 +16,10 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Complete multipartite graphs.** `h.iso` decomposes the vertices into fibers of the
+  nonadjacency quotient. A graph homomorphism acts on parts exactly when it reflects
+  adjacency. Embeddings and isomorphisms can be reconstructed from maps on parts and
+  their fibers. See [#258](https://github.com/KiringYJ/fidelitylib/issues/258).
 - **Gamma and reflection.** Both `Complex.Gamma s hs` and `Real.Gamma s hs` require
   `hs : ∀ n : ℕ, s ≠ -n`. Use `GammaOn` for calculus on the regular domain. The complex
   meromorphic section has residue `(-1)^n / n!` at each `-n`, where the entire reciprocal

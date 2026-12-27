@@ -23,8 +23,10 @@ A graph is complete multipartite iff non-adjacency is transitive.
 
 * `SimpleGraph.IsCompleteMultipartite.setoid`: the `Setoid` given by non-adjacency.
 
-* `SimpleGraph.IsCompleteMultipartite.iso`: the graph isomorphism from a graph that
-  `IsCompleteMultipartite` to the corresponding `completeMultipartiteGraph`.
+* `SimpleGraph.IsCompleteMultipartite.partOf` sends a vertex to its nonadjacency class.
+  The fiber `h.part c` consists of the vertices with class `c`.
+* `SimpleGraph.IsCompleteMultipartite.iso` decomposes the vertex type into these fibers.
+  A graph homomorphism acts on parts exactly when it reflects adjacency.
 
 * `SimpleGraph.IsPathGraph3Compl`: predicate for three vertices to witness the
   non-complete-multipartiteness of a graph `G`. (The name refers to the fact that the three
@@ -91,23 +93,173 @@ lemma completeMultipartiteGraph.isCompleteMultipartite {ι : Type*} (V : ι → 
     (completeMultipartiteGraph V).IsCompleteMultipartite :=
   ⟨by simp_all⟩
 
-/-- The graph isomorphism from a graph `G` that `IsCompleteMultipartite` to the corresponding
-`completeMultipartiteGraph` (see also `isCompleteMultipartite_iff`) -/
-def IsCompleteMultipartite.iso (h : G.IsCompleteMultipartite) :
-    G ≃g completeMultipartiteGraph (fun (c : Quotient h.setoid) ↦ {x // h.setoid.r c.out x}) where
-  toFun := fun x ↦ ⟨_, ⟨_, Quotient.mk_out x⟩⟩
-  invFun := fun ⟨_, x⟩ ↦ x.1
-  right_inv := fun ⟨_, x⟩ ↦ Sigma.subtype_ext (Quotient.mk_eq_iff_out.2 <| h.setoid.symm x.2) rfl
+namespace IsCompleteMultipartite
+
+variable (h : G.IsCompleteMultipartite)
+
+/-- The part containing a vertex, indexed by its nonadjacency class. -/
+def partOf (x : α) : Quotient h.setoid := Quotient.mk h.setoid x
+
+/-- The vertices in a part form a fiber of the quotient map. -/
+abbrev part (c : Quotient h.setoid) := {x : α // h.partOf x = c}
+
+lemma partOf_eq_iff {x y : α} : h.partOf x = h.partOf y ↔ ¬ G.Adj x y :=
+  Quotient.eq
+
+lemma adj_iff {x y : α} : G.Adj x y ↔ h.partOf x ≠ h.partOf y := by
+  rw [Ne, h.partOf_eq_iff, not_not]
+
+lemma partOf_eq_iff_of_mem {c : Quotient h.setoid} (x : h.part c) {y : α} :
+    h.partOf y = c ↔ ¬ G.Adj x.val y := by
+  rw [← h.partOf_eq_iff, x.property, eq_comm]
+
+lemma part_nonempty (c : Quotient h.setoid) : Nonempty (h.part c) :=
+  Quotient.inductionOn c fun x ↦ ⟨x, rfl⟩
+
+/-- Decompose the graph into the fibers of its nonadjacency quotient.
+The inverse forgets the part index and keeps the original vertex. -/
+def iso : G ≃g completeMultipartiteGraph h.part where
+  toEquiv := (Equiv.sigmaFiberEquiv h.partOf).symm
+  map_rel_iff' := h.adj_iff.symm
+
+@[simp] lemma iso_apply (x : α) : h.iso x = ⟨h.partOf x, x, rfl⟩ := rfl
+
+@[simp] lemma iso_symm_apply (x : Σ c, h.part c) : h.iso.symm x = x.2.val := rfl
+
+variable {β γ : Type*} {H : SimpleGraph β} {K : SimpleGraph γ}
+  (h' : H.IsCompleteMultipartite) (h'' : K.IsCompleteMultipartite)
+
+/-- A homomorphism reflecting adjacency takes distinct parts to distinct parts. -/
+def partMap (f : G →g H) (hf : ∀ ⦃x y⦄, H.Adj (f x) (f y) → G.Adj x y) :
+    Quotient h.setoid ↪ Quotient h'.setoid where
+  toFun := Quotient.lift (fun x ↦ h'.partOf (f x)) fun _ _ hxy ↦
+    h'.partOf_eq_iff.mpr (fun he ↦ hxy (hf he))
+  inj' := by
+    refine Quotient.ind₂ ?_
+    intro x y he
+    exact h.partOf_eq_iff.mpr (fun ha ↦ h'.partOf_eq_iff.mp he (f.map_adj ha))
+
+@[simp] lemma partMap_apply (f : G →g H) (hf : ∀ ⦃x y⦄, H.Adj (f x) (f y) → G.Adj x y)
+    (x : α) : h.partMap h' f hf (h.partOf x) = h'.partOf (f x) := rfl
+
+/-- A vertex homomorphism descends to the parts exactly when it reflects adjacency. -/
+theorem exists_partMap_iff (f : G →g H) :
+    (∃ p : Quotient h.setoid → Quotient h'.setoid, ∀ x, p (h.partOf x) = h'.partOf (f x)) ↔
+      ∀ ⦃x y⦄, H.Adj (f x) (f y) → G.Adj x y := by
+  constructor
+  · rintro ⟨p, hp⟩ x y he
+    exact h.adj_iff.mpr fun hxy ↦ h'.adj_iff.mp he <| by rw [← hp, ← hp, hxy]
+  · exact fun hf ↦ ⟨h.partMap h' f hf, fun _ ↦ rfl⟩
+
+/-- The injection on part indices induced by a graph embedding. -/
+abbrev partEmbedding (f : G ↪g H) : Quotient h.setoid ↪ Quotient h'.setoid :=
+  h.partMap h' f.toHom fun _ _ ↦ f.map_adj_iff.mp
+
+@[simp] theorem partEmbedding_apply (f : G ↪g H) (x : α) :
+    h.partEmbedding h' f (h.partOf x) = h'.partOf (f x) := rfl
+
+@[simp] theorem partEmbedding_refl (c : Quotient h.setoid) :
+    h.partEmbedding h .refl c = c := by
+  induction c using Quotient.inductionOn with | _ x => rfl
+
+theorem partEmbedding_comp (f : G ↪g H) (g : H ↪g K) (c : Quotient h.setoid) :
+    h.partEmbedding h'' (g.comp f) c = h'.partEmbedding h'' g (h.partEmbedding h' f c) := by
+  induction c using Quotient.inductionOn with | _ x => rfl
+
+/-- Restrict an embedding to a single part. -/
+def fiberEmbedding (f : G ↪g H) (c : Quotient h.setoid) :
+    h.part c ↪ h'.part (h.partEmbedding h' f c) where
+  toFun x := ⟨f x, congrArg (h.partEmbedding h' f) x.property⟩
+  inj' _ _ he := Subtype.ext (f.injective (congrArg Subtype.val he))
+
+@[simp] lemma fiberEmbedding_val (f : G ↪g H) (c : Quotient h.setoid) (x : h.part c) :
+    (h.fiberEmbedding h' f c x).val = f x := rfl
+
+/-- Decomposing an embedded vertex agrees with embedding its index and its fiber point. -/
+theorem iso_naturality (f : G ↪g H) (x : α) :
+    h'.iso (f x) =
+      Function.Embedding.sigmaMap (h.partEmbedding h' f) (h.fiberEmbedding h' f) (h.iso x) := rfl
+
+/-- Assemble an induced graph embedding from injections on parts and within each part. -/
+def embeddingOfParts (p : Quotient h.setoid ↪ Quotient h'.setoid)
+    (e : ∀ c, h.part c ↪ h'.part (p c)) : G ↪g H where
+  toEmbedding := (h.iso.toEquiv.toEmbedding.trans (Function.Embedding.sigmaMap p e)).trans
+    h'.iso.symm.toEquiv.toEmbedding
   map_rel_iff' := by
-    simp_rw [Equiv.coe_fn_mk, comap_adj, top_adj, ne_eq, Quotient.eq]
-    intros
-    change ¬¬ G.Adj _ _ ↔ _
-    rw [not_not]
+    intro x y
+    change H.Adj (e _ ⟨x, rfl⟩).val (e _ ⟨y, rfl⟩).val ↔ _
+    rw [h'.adj_iff, (e _ ⟨x, rfl⟩).property, (e _ ⟨y, rfl⟩).property, p.injective.ne_iff,
+      h.adj_iff]
+
+theorem embeddingOfParts_apply (p : Quotient h.setoid ↪ Quotient h'.setoid)
+    (e : ∀ c, h.part c ↪ h'.part (p c)) (c : Quotient h.setoid) (x : h.part c) :
+    h.embeddingOfParts h' p e x = (e c x).val := by
+  obtain ⟨x, rfl⟩ := x
+  rfl
+
+@[simp] theorem embeddingOfParts_fiberEmbedding (f : G ↪g H) :
+    h.embeddingOfParts h' (h.partEmbedding h' f) (h.fiberEmbedding h' f) = f := by
+  ext x
+  rfl
+
+@[simp] theorem partEmbedding_embeddingOfParts (p : Quotient h.setoid ↪ Quotient h'.setoid)
+    (e : ∀ c, h.part c ↪ h'.part (p c)) :
+    h.partEmbedding h' (h.embeddingOfParts h' p e) = p := by
+  ext c
+  induction c using Quotient.inductionOn with
+  | _ x => exact (e (h.partOf x) ⟨x, rfl⟩).property
+
+/-- A graph isomorphism identifies the two sets of parts. -/
+def partEquiv (f : G ≃g H) : Quotient h.setoid ≃ Quotient h'.setoid where
+  toFun := h.partEmbedding h' f.toEmbedding
+  invFun := h'.partEmbedding h f.symm.toEmbedding
+  left_inv := by
+    intro c
+    induction c using Quotient.inductionOn with
+    | _ x => exact congrArg h.partOf (f.toEquiv.symm_apply_apply x)
+  right_inv := by
+    intro c
+    induction c using Quotient.inductionOn with
+    | _ x => exact congrArg h'.partOf (f.toEquiv.apply_symm_apply x)
+
+@[simp] lemma partEquiv_apply (f : G ≃g H) (x : α) :
+    h.partEquiv h' f (h.partOf x) = h'.partOf (f x) := rfl
+
+/-- A graph isomorphism restricts to a bijection on each corresponding pair of parts. -/
+def fiberEquiv (f : G ≃g H) (c : Quotient h.setoid) :
+    h.part c ≃ h'.part (h.partEquiv h' f c) where
+  toFun := h.fiberEmbedding h' f.toEmbedding c
+  invFun y := ⟨f.symm y, (h.partEquiv h' f).injective (by
+    rw [partEquiv_apply, show f (f.symm y) = y.val from f.toEquiv.apply_symm_apply _, y.property])⟩
+  left_inv x := Subtype.ext (f.toEquiv.symm_apply_apply x.val)
+  right_inv y := Subtype.ext (f.toEquiv.apply_symm_apply y.val)
+
+@[simp] lemma fiberEquiv_val (f : G ≃g H) (c : Quotient h.setoid) (x : h.part c) :
+    (h.fiberEquiv h' f c x).val = f x := rfl
+
+/-- Bijections of indices and corresponding fibers assemble into a graph isomorphism. -/
+def isoOfParts (p : Quotient h.setoid ≃ Quotient h'.setoid)
+    (e : ∀ c, h.part c ≃ h'.part (p c)) : G ≃g H where
+  toEquiv := (h.iso.toEquiv.trans (Equiv.sigmaCongr p e)).trans h'.iso.symm.toEquiv
+  map_rel_iff' :=
+    (h.embeddingOfParts h' p.toEmbedding fun c ↦ (e c).toEmbedding).map_rel_iff
+
+lemma isoOfParts_apply (p : Quotient h.setoid ≃ Quotient h'.setoid)
+    (e : ∀ c, h.part c ≃ h'.part (p c)) (c : Quotient h.setoid) (x : h.part c) :
+    h.isoOfParts h' p e x = (e c x).val :=
+  h.embeddingOfParts_apply h' p.toEmbedding (fun i ↦ (e i).toEmbedding) c x
+
+@[simp] theorem isoOfParts_fiberEquiv (f : G ≃g H) :
+    h.isoOfParts h' (h.partEquiv h' f) (h.fiberEquiv h' f) = f := by
+  ext x
+  rfl
+
+end IsCompleteMultipartite
 
 lemma isCompleteMultipartite_iff : G.IsCompleteMultipartite ↔ ∃ (ι : Type u) (V : ι → Type u)
     (_ : ∀ i, Nonempty (V i)), Nonempty (G ≃g completeMultipartiteGraph V) := by
   constructor <;> intro h
-  · exact ⟨_, _, fun _ ↦ ⟨_, h.setoid.refl _⟩, ⟨h.iso⟩⟩
+  · exact ⟨_, _, h.part_nonempty, ⟨h.iso⟩⟩
   · obtain ⟨_, _, _, ⟨e⟩⟩ := h
     refine ⟨fun _ _ _ h1 h2 ↦ ?_⟩
     rw [← e.map_rel_iff] at *
@@ -115,8 +267,8 @@ lemma isCompleteMultipartite_iff : G.IsCompleteMultipartite ↔ ∃ (ι : Type u
 
 lemma IsCompleteMultipartite.colorable_of_cliqueFree {n : ℕ} (h : G.IsCompleteMultipartite)
     (hc : G.CliqueFree n) : G.Colorable (n ∸ 1) :=
-  (completeMultipartiteGraph.colorable_of_cliqueFree _ (fun _ ↦ ⟨_, h.setoid.refl _⟩) <|
-    hc.comap h.iso.symm.isContained).of_hom h.iso
+  (completeMultipartiteGraph.colorable_of_cliqueFree h.part
+    (fun c ↦ Classical.choice (h.part_nonempty c)) (hc.comap h.iso.symm.isContained)).of_hom h.iso
 
 variable (G) in
 /--
