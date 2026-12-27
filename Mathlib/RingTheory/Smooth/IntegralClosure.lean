@@ -224,7 +224,8 @@ lemma exists_derivative_mul_eq_and_isIntegral_coeff
   have hmc : m.card = f.natDegree := by
     simpa [hf.natDegree_map, natDegree_multiset_prod_of_monic] using congr(($hm).natDegree).symm
   -- The key identity is `y * f' ≡ ∑ᵢ y(aᵢ) * ∏_{j ≠ i} X - aⱼ (mod f)`.
-  have H : (f.derivative * y %ₘ f).map (algebraMap S S') =
+  let d : MonicPolynomial S := ⟨f, hf⟩
+  have H : (f.derivative * y %ₘ d).map (algebraMap S S') =
         (m.map fun x ↦ ((m.erase x).map (X - C ·)).prod * C (aeval x y)).sum := by
     have ⟨g, hg⟩ : f.map (algebraMap _ _) ∣ (f.derivative * y).map (algebraMap S S') -
         (m.map fun x ↦ ((m.erase x).map (X - C ·)).prod * C (aeval x y)).sum := by
@@ -238,10 +239,12 @@ lemma exists_derivative_mul_eq_and_isIntegral_coeff
       rw [Multiset.map_cons, Multiset.prod_cons, mul_comm]
       refine mul_dvd_mul_left _ ?_
       simp [Polynomial.dvd_iff_isRoot]
-    rw [map_modByMonic _ hf]
-    refine (div_modByMonic_unique g _ (hf.map _) ⟨(sub_eq_iff_eq_add'.mp hg).symm, ?_⟩).2
+    rw [map_modByMonic _ d]
+    refine (div_modByMonic_unique g _ (d.map (algebraMap S S'))
+      ⟨(sub_eq_iff_eq_add'.mp hg).symm, ?_⟩).2
     refine degree_lt_degree ?_
-    rw [hf.natDegree_map, ← Nat.le_monus_one_iff_lt (Nat.pos_of_ne_zero hfd)]
+    rw [MonicPolynomial.coe_map, hf.natDegree_map,
+      ← Nat.le_monus_one_iff_lt (Nat.pos_of_ne_zero hfd)]
     refine (natDegree_multiset_sum_le _).trans (Multiset.max_le_of_forall_le _ _ ?_)
     simp only [Multiset.map_map, Function.comp_apply, Multiset.mem_map, forall_exists_index,
       and_imp, forall_apply_eq_imp_iff₂]
@@ -257,7 +260,7 @@ lemma exists_derivative_mul_eq_and_isIntegral_coeff
     simpa [ψ] using hy.map ψ
   -- So `y * f' mod f` is integral over `R[X]` (i.e. its coefficients are `R`-integral)
   -- as a sum of products of integral elements.
-  have H'' : IsIntegral R[X] (f.derivative * y %ₘ f) := by
+  have H'' : IsIntegral R[X] (f.derivative * y %ₘ d) := by
     refine .tower_bot (B := S'[X]) (map_injective _ (FaithfulSMul.algebraMap_injective S S')) ?_
     simp only [algebraMap_def, coe_mapRingHom, H]
     refine .multiset_sum ?_

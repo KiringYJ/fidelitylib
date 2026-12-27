@@ -31,7 +31,8 @@ variable (R K) {L S} [CommRing R] [Field K] [Field L] [CommRing S] [Algebra R S]
 variable (x : S)
 
 /-- `minpolyDiv R x : S[X]` for `x : S` is the polynomial `minpoly R x / (X - C x)`. -/
-noncomputable def minpolyDiv : S[X] := (minpoly R x).map (algebraMap R S) /ₘ (X - C x)
+noncomputable def minpolyDiv : S[X] :=
+  (minpoly R x).map (algebraMap R S) /ₘ ⟨X - C x, monic_X_sub_C x⟩
 
 lemma minpolyDiv_spec :
     minpolyDiv R x * (X - C x) = (minpoly R x).map (algebraMap R S) := by

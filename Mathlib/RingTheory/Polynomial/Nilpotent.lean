@@ -169,10 +169,10 @@ theorem isUnit_iff_coeff_isUnit_isNilpotent :
     ← Polynomial.isNilpotent_iff]
 
 lemma isUnit_iff' :
-    IsUnit P ↔ IsUnit (eval 0 P) ∧ IsNilpotent (P /ₘ X) := by
-  suffices P = C (eval 0 P) + X * (P /ₘ X) by
+    IsUnit P ↔ IsUnit (eval 0 P) ∧ IsNilpotent (P /ₘ MonicPolynomial.mk X) := by
+  suffices P = C (eval 0 P) + X * (P /ₘ MonicPolynomial.mk X) by
     conv_lhs => rw [this]; simp
-  conv_lhs => rw [← modByMonic_add_div P monic_X]
+  conv_lhs => rw [← modByMonic_add_div P (MonicPolynomial.mk X)]
   simp [modByMonic_X]
 
 theorem not_isUnit_of_natDegree_pos_of_isReduced [IsReduced R] (p : R[X])

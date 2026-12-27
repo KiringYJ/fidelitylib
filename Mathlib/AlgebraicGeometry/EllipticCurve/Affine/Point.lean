@@ -116,11 +116,13 @@ variable (W') in
 /-- The power basis `{1, Y}` for `R[W]` over `R[X]`. -/
 protected noncomputable def basis : Basis (Fin 2) R[X] W'.CoordinateRing :=
   (subsingleton_or_nontrivial R).by_cases (fun _ => default) fun _ =>
-    (AdjoinRoot.powerBasis' monic_polynomial).basis.reindex <| finCongr natDegree_polynomial
+    (AdjoinRoot.powerBasis' ⟨W'.polynomial, monic_polynomial⟩).basis.reindex <|
+      finCongr natDegree_polynomial
 
 set_option backward.isDefEq.respectTransparency.types false in
 lemma basis_apply (n : Fin 2) :
-    CoordinateRing.basis W' n = (AdjoinRoot.powerBasis' monic_polynomial).gen ^ (n : ℕ) := by
+    CoordinateRing.basis W' n =
+      (AdjoinRoot.powerBasis' ⟨W'.polynomial, monic_polynomial⟩).gen ^ (n : ℕ) := by
   classical
   nontriviality R
   rw [CoordinateRing.basis, Or.by_cases, dite_eq_right <| not_subsingleton R, Basis.reindex_apply,

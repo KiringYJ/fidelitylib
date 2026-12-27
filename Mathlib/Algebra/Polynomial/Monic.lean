@@ -5,6 +5,7 @@ Authors: Chris Hughes, Johannes Hölzl, Kim Morrison, Jens Wagemaker
 -/
 module
 
+public import Mathlib.Algebra.Group.Submonoid.BigOperators
 public import Mathlib.Algebra.Polynomial.Reverse
 public import Mathlib.Algebra.Regular.SMul
 
@@ -13,6 +14,10 @@ public import Mathlib.Algebra.Regular.SMul
 
 We give several tools for proving that polynomials are monic, e.g.
 `Monic.mul`, `Monic.map`, `Monic.pow`.
+
+Use `MonicPolynomial R` when monicity is part of the data, as in division by a
+monic polynomial in `Mathlib.Algebra.Polynomial.Div`. Multiplication, powers and
+coefficient maps preserve this type. Use `MonicDegreeEq R n` to retain a specified degree.
 -/
 
 @[expose] public section
@@ -226,6 +231,70 @@ theorem eq_of_monic_of_associated (hp : p.Monic) (hq : q.Monic) (hpq : Associate
   obtain ⟨u, rfl⟩ := hpq
   rw [(hp.of_mul_monic_left hq).eq_one_of_isUnit u.isUnit, mul_one]
 
+variable (R) in
+/-- The multiplicative submonoid of monic polynomials. -/
+def monicSubmonoid : Submonoid R[X] where
+  carrier := {p | p.Monic}
+  one_mem' := monic_one
+  mul_mem' := fun hp hq => Monic.mul hp hq
+
+@[simp]
+theorem mem_monicSubmonoid : p ∈ monicSubmonoid R ↔ p.Monic := Iff.rfl
+
+variable (R) in
+/-- Monic polynomials over a semiring, with multiplication inherited from polynomials. -/
+abbrev MonicPolynomial := ↥(monicSubmonoid R)
+
+namespace MonicPolynomial
+
+variable (g : MonicPolynomial R)
+
+@[simp]
+theorem monic : (g : R[X]).Monic := g.property
+
+@[ext]
+theorem ext {g h : MonicPolynomial R} (H : ∀ n, (g : R[X]).coeff n = (h : R[X]).coeff n) :
+    g = h :=
+  Subtype.ext (Polynomial.ext H)
+
+variable [Semiring S]
+
+/-- Change the coefficients of a monic polynomial along a semiring homomorphism. -/
+def map (f : R →+* S) : MonicPolynomial S :=
+  ⟨(g : R[X]).map f, g.monic.map f⟩
+
+@[simp, norm_cast]
+theorem coe_map (f : R →+* S) : (g.map f : S[X]) = (g : R[X]).map f := rfl
+
+@[simp]
+theorem map_id : g.map (RingHom.id R) = g := by
+  ext n
+  simp
+
+theorem map_map {T : Type*} [Semiring T] (f : R →+* S) (k : S →+* T) :
+    (g.map f).map k = g.map (k.comp f) := by
+  ext n
+  simp [coeff_map]
+
+@[simp]
+theorem map_one (f : R →+* S) : (1 : MonicPolynomial R).map f = 1 := by
+  apply Subtype.ext
+  simp
+
+@[simp]
+theorem map_mul (g h : MonicPolynomial R) (f : R →+* S) :
+    (g * h).map f = g.map f * h.map f := by
+  apply Subtype.ext
+  simp
+
+@[simp]
+theorem map_pow (n : ℕ) (f : R →+* S) :
+    (g ^ n).map f = g.map f ^ n := by
+  apply Subtype.ext
+  simp
+
+end MonicPolynomial
+
 section MonicDegreeEq
 
 variable [Semiring S]
@@ -254,6 +323,14 @@ lemma MonicDegreeEq.monic (p : MonicDegreeEq R n) :
   nontriviality R
   rw [Monic, leadingCoeff, p.natDegree, p.2.1]
 
+/-- Forget the specified degree, even when the coefficient ring is trivial. -/
+def MonicDegreeEq.toMonicPolynomial (p : MonicDegreeEq R n) : MonicPolynomial R :=
+  ⟨p.1, p.monic⟩
+
+@[simp]
+theorem MonicDegreeEq.coe_toMonicPolynomial (p : MonicDegreeEq R n) :
+    (p.toMonicPolynomial : R[X]) = p.1 := rfl
+
 lemma MonicDegreeEq.coeff_of_ge (p : MonicDegreeEq R n) (i : ℕ) (hi : n ≤ i) :
     p.1.coeff i = if i = n then 1 else 0 := by
   split_ifs <;> simp_all [p.2.1, p.2.2 _ (hi.lt_of_ne (.symm _))]
@@ -277,6 +354,13 @@ end Semiring
 section CommSemiring
 
 variable [CommSemiring R] {p : R[X]}
+
+@[simp]
+theorem MonicPolynomial.map_prod [CommSemiring S] (g : ι → MonicPolynomial R)
+    (s : Finset ι) (f : R →+* S) :
+    (∏ i ∈ s, g i).map f = ∏ i ∈ s, (g i).map f := by
+  apply Subtype.ext
+  simp [Polynomial.map_prod]
 
 theorem monic_multiset_prod_of_monic (t : Multiset ι) (f : ι → R[X]) (ht : ∀ i ∈ t, Monic (f i)) :
     Monic (t.map f).prod := by

@@ -386,10 +386,10 @@ theorem resultant_C_left (r : R) :
   obtain hg | hg := g.natDegree.eq_zero_or_pos
   · obtain ⟨s, rfl⟩ := natDegree_eq_zero.mp hg
     simp
-  conv_lhs => rw [← g.modByMonic_add_div (monic_X_sub_C r)]
+  conv_lhs => rw [← g.modByMonic_add_div (MonicPolynomial.mk (X - C r))]
   rw [resultant_add_mul_right _ _ _ _ _ _ (natDegree_X_sub_C_le _), modByMonic_X_sub_C_eq_C_eval]
   · simp
-  · rw [natDegree_divByMonic g (monic_X_sub_C r), natDegree_sub_C, natDegree_X]
+  · rw [natDegree_divByMonic g (MonicPolynomial.mk (X - C r)), natDegree_sub_C, natDegree_X]
     lia
 
 /-- `Res(X + r, g) = g(-r)` -/
@@ -440,11 +440,14 @@ lemma resultant_eq_prod_roots_sub
         rw [IsRoot.def, eval_mul, ((mem_roots hg.ne_zero).mp hx).eq_zero, zero_mul]
     · rw [natDegree_mul hg.ne_zero (by simpa [hg.ne_zero] using hf.ne_zero),
         natDegree_neg, add_comm]
-  have hr₀ : f %ₘ g ≠ 0 := by simpa [modByMonic_eq_zero_iff_dvd, hg]
+  let d : MonicPolynomial K := ⟨g, hg⟩
+  have hr₀ : f %ₘ d ≠ 0 := mt (modByMonic_eq_zero_iff_dvd d).mp hr
   let : Semiring K := (inferInstance : Field K).toDivisionRing.toSemiring
-  let r : K[X] := C (f %ₘ g).leadingCoeff⁻¹ * (f %ₘ g)
+  let r : K[X] := C (f %ₘ d).leadingCoeff⁻¹ * (f %ₘ d)
   have hrd : r.natDegree < g.natDegree := by
-    simp [r, natDegree_C_mul, natDegree_modByMonic_lt _ hg (show g ≠ 1 by aesop)]
+    simpa [r, natDegree_C_mul] using
+      (show (f %ₘ d).natDegree < g.natDegree from
+        natDegree_modByMonic_lt f d (show g ≠ 1 by aesop))
   have hr : r.Monic := by
     dsimp only [r]
     rw [Monic, leadingCoeff, natDegree_C_mul (by simp), coeff_C_mul, coeff_natDegree,
@@ -456,7 +459,7 @@ lemma resultant_eq_prod_roots_sub
   rw [resultant_map_map, natDegree_map, natDegree_map, resultant_C_mul_right,
     map_mul, inv_pow₀, map_inv₀, inv_mul_eq_iff_eq_mul₀] at this
   generalize hRHS : ((f.roots ×ˢ g.roots).map fun ij ↦ ij.1 - ij.2).prod = RHS
-  rw [← f.modByMonic_add_div hg, resultant_add_mul_left, f.modByMonic_add_div hg,
+  rw [← f.modByMonic_add_div d, resultant_add_mul_left, f.modByMonic_add_div d,
     ← Nat.monus_add_cancel_of_le (hrd.le.trans hfg), add_comm, resultant_add_left_deg,
     resultant_comm]
   · subst hRHS
@@ -465,15 +468,16 @@ lemma resultant_eq_prod_roots_sub
       map_sub_sprod_roots_eq_prod_map_eval _ _ (hr.map _) (SplittingField.splits _), map_mul,
       hg'.roots_map hg.ne_zero]
     have : (g.roots.map (eval · f)).prod =
-        (f %ₘ g).leadingCoeff ^ g.natDegree * (g.roots.map (eval · r)).prod := by
-      trans (g.roots.map ((f %ₘ g).leadingCoeff * eval · r)).prod
+        (f %ₘ d).leadingCoeff ^ g.natDegree * (g.roots.map (eval · r)).prod := by
+      trans (g.roots.map ((f %ₘ d).leadingCoeff * eval · r)).prod
       · congr 1
         refine Multiset.map_congr rfl ?_
         simp only [mem_roots hg.ne_zero, IsRoot.def, eval_mul, eval_C, mul_inv_cancel_left₀, r]
         intro x hxg
-        conv_lhs => rw [← f.modByMonic_add_div hg, eval_add, eval_mul, hxg, zero_mul, add_zero]
+        conv_lhs => rw [← f.modByMonic_add_div d, eval_add, eval_mul, hxg, zero_mul, add_zero]
       · simp [hg'.natDegree_eq_card_roots hg.ne_zero]
-    simp only [coeff_natDegree, hg.leadingCoeff, one_pow, map_one, map_multiset_prod,
+    simp only [show d.val = g from rfl, coeff_natDegree, hg.leadingCoeff, one_pow, map_one,
+      map_multiset_prod,
       ← hf'.natDegree_eq_card_roots hf.ne_zero, ← hg'.natDegree_eq_card_roots hg.ne_zero, this,
       map_mul, Multiset.map_map, map_pow, map_neg, mul_one, eval_map_algebraMap,
       Function.comp_apply]
@@ -482,8 +486,8 @@ lemma resultant_eq_prod_roots_sub
     congr 3 with x
     exact aeval_algebraMap_apply _ _ _
   · simp [r, natDegree_C_mul]
-  · rw [f.modByMonic_add_div hg, natDegree_divByMonic _ hg, Nat.monus_add_cancel_of_le hfg]
-  · simp
+  · rw [f.modByMonic_add_div d, natDegree_divByMonic _ d, Nat.monus_add_cancel_of_le hfg]
+  · exact le_rfl
 
 set_option backward.isDefEq.respectTransparency.types false in
 /-- If `f` splits with leading coeff `a` and degree `n`,

@@ -74,11 +74,13 @@ theorem dvd {p : A[X]} (hp : Polynomial.aeval x p = 0) : minpoly A x ∣ p := by
   by_cases hp0 : p = 0
   · simp only [hp0, dvd_zero]
   have hx : IsIntegral A x := IsAlgebraic.isIntegral ⟨p, hp0, hp⟩
-  rw [← modByMonic_eq_zero_iff_dvd (monic hx)]
+  let q : MonicPolynomial A := ⟨minpoly A x, monic hx⟩
+  change (q : A[X]) ∣ p
+  rw [← modByMonic_eq_zero_iff_dvd q]
   by_contra hnz
   apply degree_le_of_ne_zero A x hnz
-    ((aeval_modByMonic_eq_self_of_root (aeval _ _)).trans hp) |>.not_gt
-  exact degree_modByMonic_lt _ (monic hx)
+    ((aeval_modByMonic_eq_self_of_root (q := q) (aeval A x)).trans hp) |>.not_gt
+  exact degree_modByMonic_lt _ q
 
 variable {A x} in
 lemma dvd_iff {p : A[X]} : minpoly A x ∣ p ↔ Polynomial.aeval x p = 0 :=

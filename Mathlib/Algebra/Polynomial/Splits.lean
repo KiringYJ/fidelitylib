@@ -712,8 +712,8 @@ theorem Splits.mem_subfield_of_isRoot (F : Subfield R) {f : F[X]} (hf : Splits f
 /-- A polynomial of degree `2` with a root splits. -/
 theorem Splits.of_natDegree_eq_two {x : R} (h₁ : f.natDegree = 2) (h₂ : f.eval x = 0) :
     Splits f := by
-  have h : (f /ₘ (X - C x)).natDegree = 1 := by
-    rw [natDegree_divByMonic f (monic_X_sub_C x), h₁, natDegree_X_sub_C]
+  have h : (f /ₘ MonicPolynomial.mk (X - C x)).natDegree = 1 := by
+    rw [natDegree_divByMonic f (MonicPolynomial.mk (X - C x)), h₁, natDegree_X_sub_C]
     rfl
   rw [← mul_divByMonic_eq_iff_isRoot.mpr h₂, splits_mul (X_sub_C_ne_zero x) (by aesop)]
   exact ⟨Splits.X_sub_C x, Splits.of_natDegree_eq_one h⟩

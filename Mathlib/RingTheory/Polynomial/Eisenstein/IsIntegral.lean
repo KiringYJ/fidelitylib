@@ -243,8 +243,9 @@ theorem mem_adjoin_of_smul_prime_smul_of_minpoly_isEisensteinAt {B : PowerBasis 
   -- `Q.degree < P.degree` and `Q ≠ 0`.
   rw [adjoin_singleton_eq_range_aeval] at hz
   obtain ⟨Q₁, hQ⟩ := hz
-  set Q := Q₁ %ₘ P with hQ₁
-  replace hQ : aeval B.gen Q = p • z := by simpa [hQ₁, hP] using hQ
+  set Q := Q₁ %ₘ ⟨P, minpoly.monic hBint⟩ with hQ₁
+  replace hQ : aeval B.gen Q = p • z :=
+    (minpoly.aeval_modByMonic_minpoly Q₁ B.gen (hq := minpoly.monic hBint)).trans hQ
   by_cases hQzero : Q = 0
   · simp only [hQzero, Algebra.smul_def, zero_eq_mul, aeval_zero] at hQ
     rcases hQ with H | H₁
@@ -266,8 +267,7 @@ theorem mem_adjoin_of_smul_prime_smul_of_minpoly_isEisensteinAt {B : PowerBasis 
     intro hj
     convert! hp.dvd_of_pow_dvd_pow_mul_pow_of_square_not_dvd (n := n) _ hndiv
     -- Two technical results we will need about `P.natDegree` and `Q.natDegree`.
-    have H := degree_modByMonic_lt Q₁ (minpoly.monic hBint)
-    rw [← hQ₁, ← hP] at H
+    have H : Q.degree < P.degree := degree_modByMonic_lt Q₁ ⟨P, minpoly.monic hBint⟩
     replace H := Nat.lt_iff_add_one_le.1
       (lt_of_lt_of_le
         (lt_of_le_of_lt (Nat.lt_iff_add_one_le.1 (Nat.lt_of_succ_lt_succ (mem_range.1 hj)))

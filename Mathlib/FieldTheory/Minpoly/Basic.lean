@@ -147,10 +147,12 @@ theorem unique' {p : A[X]} (hm : p.Monic) (hp : Polynomial.aeval x p = 0)
     p = minpoly A x := by
   nontriviality A
   have hx : IsIntegral A x := ⟨p, hm, hp⟩
-  obtain h | h := hl _ ((minpoly A x).degree_modByMonic_lt hm)
+  let q : MonicPolynomial A := ⟨p, hm⟩
+  obtain h | h := hl _ ((minpoly A x).degree_modByMonic_lt q)
   swap
-  · exact (h <| (aeval_modByMonic_eq_self_of_root hp).trans <| aeval A x).elim
-  obtain ⟨r, hr⟩ := (modByMonic_eq_zero_iff_dvd hm).1 h
+  · exact (h <| (aeval_modByMonic_eq_self_of_root (q := q) hp).trans <| aeval A x).elim
+  obtain ⟨r, hr⟩ := (modByMonic_eq_zero_iff_dvd q).1 h
+  change minpoly A x = p * r at hr
   rw [hr]
   have hlead := congr_arg leadingCoeff hr
   rw [mul_comm, leadingCoeff_mul_monic hm, (monic hx).leadingCoeff] at hlead
@@ -208,8 +210,8 @@ theorem degree_pos [Nontrivial B] (hx : IsIntegral A x) : 0 < degree (minpoly A 
 
 @[simp]
 theorem aeval_modByMonic_minpoly (p : A[X]) (x : B) {hq : (minpoly A x).Monic} :
-    (p %ₘ minpoly A x).aeval x = p.aeval x :=
-  aeval_modByMonic_eq_self_of_root (minpoly.aeval ..)
+    (p %ₘ ⟨minpoly A x, hq⟩).aeval x = p.aeval x :=
+  aeval_modByMonic_eq_self_of_root (q := ⟨minpoly A x, hq⟩) (minpoly.aeval ..)
 
 section
 variable [Nontrivial B]

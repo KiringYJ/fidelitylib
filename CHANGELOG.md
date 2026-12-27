@@ -16,6 +16,9 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Monic division.** Both `p /ₘ q` and `p %ₘ q` take a `Polynomial.MonicPolynomial R` as divisor.
+  Bundle a polynomial once with `MonicPolynomial.mk`. Products, powers and coefficient maps
+  preserve monicity. Reconstruction uses the divisor on the left, even over a noncommutative ring.
 - **Walk positions.** `p.getVert` takes a position in `Fin (p.length + 1)`. Use `Fin.last _`
   for the endpoint. The second and penultimate vertices require a nonempty walk. Prefix and
   suffix lengths still accept arbitrary counts and stop at the end of the walk.

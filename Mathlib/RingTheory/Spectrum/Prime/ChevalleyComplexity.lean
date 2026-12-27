@@ -188,7 +188,7 @@ private lemma induction_structure (n : ℕ)
       (e.1 i).Monic → (∀ j ≠ i, e.1 j = 0) → P R e)
     (hP₃ : ∀ (R) [CommRing R] (e : InductionObj R n) (i j : Fin n) (hi : (e.1 i).Monic),
       (e.1 i).degree ≤ (e.1 j).degree → i ≠ j →
-      P R ⟨update e.1 j (e.1 j %ₘ e.1 i)⟩ → P R e)
+      P R ⟨update e.1 j (e.1 j %ₘ ⟨e.1 i, hi⟩)⟩ → P R e)
     (hP₄ : ∀ (R) [CommRing R] (c : R) (i : Fin n) (e : InductionObj R n), c = (e.1 i).leadingCoeff →
       c ≠ 0 →
       P (Away c) ⟨Polynomial.C (IsLocalization.Away.invSelf (S := Away c) c) •
@@ -215,21 +215,20 @@ private lemma induction_structure (n : ℕ)
       -- Case I.i : There is another `e j ≠ 0`
       · obtain ⟨j, hj, hj'⟩ := H'
         replace i_min := i_min j hj'
-        -- then we can replace `e j` with `e j %ₘ (C h.unit⁻¹ * e i) `
-        -- with `h : IsUnit (e i).leadingCoeff`.
+        -- Replace `e j` by its remainder modulo the monic entry at `i`.
         apply hP₃ R e i j hi i_min (hj.symm) (H_IH _ ?_ _ rfl)
         refine .left _ _ (lt_of_le_of_ne (b := (ofLex v).1) ?_ ?_)
         · intro k
           simp only [comp_apply, update_apply, hv]
           split_ifs with hjk
           · rw [hjk]
-            exact (degree_modByMonic_le _ hi).trans i_min
+            exact (degree_modByMonic_le _ ⟨e.1 i, hi⟩).trans i_min
           · exact le_rfl
         · simp only [hv, ne_eq, not_forall, funext_iff,
             comp_apply]
           use j
           simp only [update_self]
-          refine ((degree_modByMonic_lt _ hi).trans_le i_min).ne
+          refine ((degree_modByMonic_lt _ ⟨e.1 i, hi⟩).trans_le i_min).ne
     -- Case II : The `e i ≠ 0` with minimal degree has non-invertible leading coefficient
     obtain ⟨i, hi, i_min⟩ : ∃ i, e.1 i ≠ 0 ∧ ∀ j, e.1 j ≠ 0 → (e.1 i).degree ≤ (e.1 j).degree := by
       have : ∃ n : ℕ, ∃ i, (e.1 i).degree = n ∧ (e.1 i) ≠ 0 := by
@@ -451,8 +450,8 @@ private lemma statement : ∀ S : InductionObj R n, Statement R₀ R n S := by
     · simp
   · intro R _ g i hi hi_min _ R₀ _ f
     let M := R[X] ⧸ Ideal.span {g.1 i}
-    have : Module.Free R M := .of_basis (AdjoinRoot.powerBasis' hi).basis
-    have : Module.Finite R M := .of_basis (AdjoinRoot.powerBasis' hi).basis
+    have : Module.Free R M := hi.free_quotient
+    have : Module.Finite R M := hi.finite_quotient
     refine ⟨(Finset.range (Module.finrank R M)).image
       fun j ↦ ⟨(Algebra.lmul R M (Ideal.Quotient.mk _ f)).charpoly.coeff j, 0, 0⟩, ?_, ?_⟩
     · ext x
@@ -475,13 +474,14 @@ private lemma statement : ∀ S : InductionObj R n, Statement R₀ R n S := by
     · rw [← zeroLocus_span (Set.range _), ← zeroLocus_span (Set.range _),
         idealSpan_range_update_divByMonic hne _ hi]
     · intro C hC
-      let c' : InductionObj _ _ := ⟨update c.val j (c.val j %ₘ c.val i)⟩
+      let q : MonicPolynomial R := ⟨c.val i, hi⟩
+      let c' : InductionObj _ _ := ⟨update c.val j (c.val j %ₘ q)⟩
       have deg_bound₁ : c'.degBound ≤ c.degBound := by
         dsimp [InductionObj.degBound, c']
         gcongr with k
         · rw [update_apply]
           split_ifs with hkj
-          · subst hkj; exact (degree_modByMonic_le _ hi).trans hle
+          · subst hkj; exact (degree_modByMonic_le _ q).trans hle
           · rfl
       refine ⟨(hS' C hC).1.trans deg_bound₁, fun k ↦ SetLike.le_def.mp ?_ ((hS' C hC).2 k)⟩
       change c'.coeffSubmodule R₀ ^ c'.powBound ≤ _
@@ -493,7 +493,8 @@ private lemma statement : ∀ S : InductionObj R n, Statement R₀ R n S := by
           · refine Submodule.span_le.mpr (Set.union_subset ?_ ?_)
             · exact Set.subset_union_left.trans Submodule.subset_span
             · refine Set.iUnion_subset fun k ↦ ?_
-              simp only [update_apply, hi', modByMonic_one, c']
+              have hq : q = 1 := Subtype.ext hi'
+              simp only [update_apply, hq, modByMonic_one, c']
               split_ifs
               · rintro _ ⟨_, rfl⟩
                 exact zero_mem _
@@ -510,9 +511,9 @@ private lemma statement : ∀ S : InductionObj R n, Statement R₀ R n S := by
           · intro k _
             rw [update_apply]
             split_ifs with hkj
-            · subst hkj; gcongr; exact (degree_modByMonic_le _ hi).trans hle
+            · subst hkj; gcongr; exact (degree_modByMonic_le _ q).trans hle
             · rfl
-          · gcongr; simpa using (degree_modByMonic_lt _ hi).trans_le hle
+          · gcongr; simpa using (degree_modByMonic_lt _ q).trans_le hle
         calc (c.val j).degree.succ * c'.degBound ^ c'.degBound
           _ ≤ c.degBound * c.degBound ^ c'.degBound := by
             gcongr
@@ -532,7 +533,7 @@ private lemma statement : ∀ S : InductionObj R n, Statement R₀ R n S := by
         rw [update_apply]
         split_ifs with hlj
         · convert!
-          coeff_modByMonic_mem_pow_natDegree_mul _ _ hi _ (fun _ ↦ coeff_mem_coeffSubmodule)
+          coeff_modByMonic_mem_pow_natDegree_mul _ q _ (fun _ ↦ coeff_mem_coeffSubmodule)
             one_mem_coeffSubmodule _ (fun _ ↦ coeff_mem_coeffSubmodule) one_mem_coeffSubmodule _
           rw [← pow_succ, Polynomial.degree_eq_natDegree, WithBot.succ_natCast, Nat.cast_id]
           intro e

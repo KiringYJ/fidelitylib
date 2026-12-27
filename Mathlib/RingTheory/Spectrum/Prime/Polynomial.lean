@@ -172,9 +172,9 @@ lemma comap_C_surjective : Function.Surjective (comap (R := R) C) := by
 
 lemma exists_image_comap_of_monic (f g : R[X]) (hg : g.Monic) :
     ∃ t : Finset R, comap C '' (zeroLocus {g} \ zeroLocus {f}) = (zeroLocus t)ᶜ := by
-  apply +allowSynthFailures exists_image_comap_of_finite_of_free
-  · exact .of_basis (AdjoinRoot.powerBasis' hg).basis
-  · exact .of_basis (AdjoinRoot.powerBasis' hg).basis
+  have := hg.finite_quotient
+  have := hg.free_quotient
+  exact exists_image_comap_of_finite_of_free (R := R) f {g}
 
 lemma isCompact_image_comap_of_monic (f g : R[X]) (hg : g.Monic) :
     IsCompact (comap C '' (zeroLocus {g} \ zeroLocus {f})) := by

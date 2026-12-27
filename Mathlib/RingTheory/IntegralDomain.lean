@@ -168,15 +168,15 @@ namespace Polynomial
 
 variable (K : Type*) [Field K] [Algebra R[X] K] [IsFractionRing R[X] K]
 
-theorem div_eq_quo_add_rem_div (f : R[X]) {g : R[X]} (hg : g.Monic) :
+theorem div_eq_quo_add_rem_div (f : R[X]) (g : MonicPolynomial R) :
     haveI : algebraMap R[X] K g ≠ 0 :=
-      (map_ne_zero_iff _ (IsFractionRing.injective R[X] K)).mpr hg.ne_zero
-    ∃ q r : R[X], r.degree < g.degree ∧
+      (map_ne_zero_iff _ (IsFractionRing.injective R[X] K)).mpr g.monic.ne_zero
+    ∃ q r : R[X], r.degree < (g : R[X]).degree ∧
       (algebraMap R[X] K f) / (algebraMap R[X] K g) =
         algebraMap R[X] K q + (algebraMap R[X] K r) / (algebraMap R[X] K g) := by
   refine ⟨f /ₘ g, f %ₘ g, ?_, ?_⟩
-  · exact degree_modByMonic_lt _ hg
-  · conv_lhs => rw [← modByMonic_add_div f hg]
+  · exact degree_modByMonic_lt _ g
+  · conv_lhs => rw [← modByMonic_add_div f g]
     rw [map_add, map_mul, add_div, mul_div_cancel_left₀, add_comm]
 
 end Polynomial

@@ -128,25 +128,26 @@ lemma addLinearEquiv_symm_apply' (PQ) :
   rw [X_pow_mul, addLinearEquiv_symm_apply]
 
 lemma addLinearEquiv_apply' {R : Type*} [Ring R] (f) :
-    ((addLinearEquiv R m n f).1 : R[X]) = f %ₘ (X ^ m) ∧
-      ((addLinearEquiv R m n f).2 : R[X]) = f /ₘ (X ^ m) := by
+    ((addLinearEquiv R m n f).1 : R[X]) = f %ₘ MonicPolynomial.mk (X ^ m) ∧
+      ((addLinearEquiv R m n f).2 : R[X]) = f /ₘ MonicPolynomial.mk (X ^ m) := by
   rw [and_comm, eq_comm, eq_comm (b := _ %ₘ _)]
-  nontriviality R; refine div_modByMonic_unique _ _ (monic_X_pow _) ⟨?_, ?_⟩
+  nontriviality R
+  refine div_modByMonic_unique _ _ (MonicPolynomial.mk ((X : R[X]) ^ m)) ⟨?_, ?_⟩
   · rw [← addLinearEquiv_symm_apply', LinearEquiv.symm_apply_apply]
   · rw [degree_X_pow, ← mem_degreeLT]; exact Subtype.prop _
 
 lemma addLinearEquiv_apply_fst {R : Type*} [Ring R] (f) :
-    ((addLinearEquiv R m n f).1 : R[X]) = f %ₘ (X ^ m) :=
+    ((addLinearEquiv R m n f).1 : R[X]) = f %ₘ MonicPolynomial.mk (X ^ m) :=
   (addLinearEquiv_apply' f).1
 
 lemma addLinearEquiv_apply_snd {R : Type*} [Ring R] (f) :
-    ((addLinearEquiv R m n f).2 : R[X]) = f /ₘ (X ^ m) :=
+    ((addLinearEquiv R m n f).2 : R[X]) = f /ₘ MonicPolynomial.mk (X ^ m) :=
   (addLinearEquiv_apply' f).2
 
 lemma addLinearEquiv_apply {R : Type*} [Ring R] (f) :
     addLinearEquiv R m n f =
-      (⟨f %ₘ (X ^ m), addLinearEquiv_apply_fst f ▸ Subtype.prop _⟩,
-      ⟨f /ₘ (X ^ m), addLinearEquiv_apply_snd f ▸ Subtype.prop _⟩) :=
+      (⟨f %ₘ MonicPolynomial.mk (X ^ m), addLinearEquiv_apply_fst f ▸ Subtype.prop _⟩,
+      ⟨f /ₘ MonicPolynomial.mk (X ^ m), addLinearEquiv_apply_snd f ▸ Subtype.prop _⟩) :=
   Prod.ext (Subtype.ext <| addLinearEquiv_apply_fst f) (Subtype.ext <| addLinearEquiv_apply_snd f)
 
 end degreeLT

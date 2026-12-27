@@ -251,17 +251,19 @@ theorem matPolyEquiv_eq_X_pow_sub_C {K : Type*} (k : ℕ) [CommRing K] (M : Matr
 
 namespace Matrix
 
-/-- Any matrix polynomial `p` is equivalent under evaluation to `p %ₘ M.charpoly`; that is, `p`
-is equivalent to a polynomial with degree less than the dimension of the matrix. -/
+/-- Evaluating a polynomial at a matrix gives the same result as evaluating its remainder
+modulo the monic characteristic polynomial. -/
 theorem aeval_eq_aeval_mod_charpoly (M : Matrix n n R) (p : R[X]) :
-    aeval M p = aeval M (p %ₘ M.charpoly) :=
-  (aeval_modByMonic_eq_self_of_root M.aeval_self_charpoly).symm
+    aeval M p = aeval M (p %ₘ ⟨M.charpoly, M.charpoly_monic⟩) :=
+  (aeval_modByMonic_eq_self_of_root (q := ⟨M.charpoly, M.charpoly_monic⟩)
+    M.aeval_self_charpoly).symm
 
 /-- Any matrix power can be computed as the sum of matrix powers less than `Fintype.card n`.
 
 TODO: add the statement for negative powers phrased with `zpow`. -/
 theorem pow_eq_aeval_mod_charpoly (M : Matrix n n R) (k : ℕ) :
-    M ^ k = aeval M (X ^ k %ₘ M.charpoly) := by rw [← aeval_eq_aeval_mod_charpoly, map_pow, aeval_X]
+    M ^ k = aeval M (X ^ k %ₘ ⟨M.charpoly, M.charpoly_monic⟩) := by
+  rw [← aeval_eq_aeval_mod_charpoly, map_pow, aeval_X]
 
 section Ideal
 
@@ -367,10 +369,10 @@ lemma isNilpotent_charpoly_sub_pow_of_isNilpotent (hM : IsNilpotent M) :
     IsNilpotent (M.charpoly - X ^ (Fintype.card n)) := by
   nontriviality R
   let p : R[X] := M.charpolyRev
-  have hp : p - 1 = X * (p /ₘ X) := by
-    conv_lhs => rw [← modByMonic_add_div p monic_X]
+  have hp : p - 1 = X * (p /ₘ ⟨X, monic_X⟩) := by
+    conv_lhs => rw [← modByMonic_add_div p ⟨X, monic_X⟩]
     simp [p, modByMonic_X]
-  have : IsNilpotent (p /ₘ X) :=
+  have : IsNilpotent (p /ₘ ⟨X, monic_X⟩) :=
     (Polynomial.isUnit_iff'.mp (isUnit_charpolyRev_of_isNilpotent hM)).2
   have aux : (M.charpoly - X ^ (Fintype.card n)).natDegree ≤ M.charpoly.natDegree :=
     le_trans (natDegree_sub_le _ _) (by simp)

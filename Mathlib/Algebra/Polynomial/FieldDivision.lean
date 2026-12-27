@@ -87,8 +87,9 @@ theorem isRoot_iterate_derivative_of_lt_rootMultiplicity {p : R[X]} {t : R} {n :
 open Finset in
 theorem eval_iterate_derivative_rootMultiplicity {p : R[X]} {t : R} {hp : p ≠ 0} :
     (derivative^[p.rootMultiplicity t] p).eval t =
-      (p.rootMultiplicity t).factorial • (p /ₘ (X - C t) ^ p.rootMultiplicity t).eval t := by
-  obtain ⟨g, hg⟩ : ∃ g, g = p /ₘ (X - C t) ^ p.rootMultiplicity t := ⟨_, rfl⟩
+      (p.rootMultiplicity t).factorial •
+        (p /ₘ MonicPolynomial.mk (X - C t) ^ p.rootMultiplicity t).eval t := by
+  obtain ⟨g, hg⟩ : ∃ g, g = p /ₘ MonicPolynomial.mk (X - C t) ^ p.rootMultiplicity t := ⟨_, rfl⟩
   have key : p = (X - C t) ^ p.rootMultiplicity t * g :=
     hg ▸ (p.pow_mul_divByMonic_rootMultiplicity_eq t hp).symm
   rw [← hg]
@@ -337,62 +338,79 @@ macro_rules
 macro_rules
   | `(tactic| checked_nonzero) => `(tactic| (change (_ : _[X]) ≠ 0; nonzero_tac))
 
+/-- The monic associate of a nonzero polynomial over a field. -/
+def monicAssociate (q : R[X]) (hq : q ≠ 0) : MonicPolynomial R :=
+  ⟨q * C (leadingCoeff q)⁻¹, monic_mul_leadingCoeff_inv hq⟩
+
+@[simp]
+theorem coe_monicAssociate (hq : q ≠ 0) :
+    (q.monicAssociate hq : R[X]) = q * C (leadingCoeff q)⁻¹ := rfl
+
+@[simp]
+theorem MonicPolynomial.monicAssociate_coe (q : MonicPolynomial R) :
+    (q : R[X]).monicAssociate q.monic.ne_zero = q := by
+  apply Subtype.ext
+  simp only [coe_monicAssociate, q.monic.leadingCoeff, inv_one₀, C_1, mul_one]
+
+@[simp]
+theorem map_monicAssociate [Field k] (f : R →+* k) (hq : q ≠ 0) :
+    (q.monicAssociate hq).map f = (q.map f).monicAssociate (map_ne_zero hq) := by
+  apply Subtype.ext
+  simp only [MonicPolynomial.coe_map, coe_monicAssociate, Polynomial.map_mul, map_C,
+    leadingCoeff_map, map_inv₀]
+
 open scoped Classical in
 /-- The remainder of polynomial division by a nonzero polynomial is the remainder by its
 monic associate. The remainder modulo zero is the dividend. -/
 def mod (p q : R[X]) : R[X] :=
-  if hq : q = 0 then p else p %ₘ (q * C (leadingCoeff q)⁻¹)
+  if hq : q = 0 then p else p %ₘ q.monicAssociate hq
 
 instance instEuclideanDomain : EuclideanDomain R[X] :=
   { Polynomial.commRing,
     Polynomial.nontrivial with
-    quotient p q hq := C (leadingCoeff q)⁻¹ * (p /ₘ (q * C (leadingCoeff q)⁻¹))
+    quotient p q hq := C (leadingCoeff q)⁻¹ * (p /ₘ q.monicAssociate hq)
     remainder := mod
     remainder_zero := fun _ => dite_eq_left rfl
     r := _
     r_wellFounded := degree_lt_wf
     quotient_mul_add_remainder_eq p q hq := by
-      conv_rhs => rw [← modByMonic_add_div p (monic_mul_leadingCoeff_inv hq)]
-      rw [mod, dite_eq_right hq, add_comm, mul_assoc]
+      conv_rhs => rw [← modByMonic_add_div p (q.monicAssociate hq)]
+      rw [mod, dite_eq_right hq, add_comm, coe_monicAssociate, mul_assoc]
     remainder_lt p q hq := by
       rw [mod, dite_eq_right hq, ← degree_mul_leadingCoeff_inv q hq]
-      exact degree_modByMonic_lt p (monic_mul_leadingCoeff_inv hq)
+      exact degree_modByMonic_lt p (q.monicAssociate hq)
     mul_left_not_lt := fun _ _ hq => not_lt_of_ge (degree_le_mul_left _ hq) }
 
 /-- Divide by the monic associate of the divisor and scale by its inverse leading coefficient. -/
 theorem div_def (hq : q ≠ 0) :
-    EuclideanDomain.quotient p q hq = C (leadingCoeff q)⁻¹ * (p /ₘ (q * C (leadingCoeff q)⁻¹)) :=
+    EuclideanDomain.quotient p q hq = C (leadingCoeff q)⁻¹ * (p /ₘ q.monicAssociate hq) :=
   rfl
 
-theorem mod_def (hq : q ≠ 0) : p % q = p %ₘ (q * C (leadingCoeff q)⁻¹) :=
+theorem mod_def (hq : q ≠ 0) : p % q = p %ₘ q.monicAssociate hq :=
   dite_eq_right hq
 
-theorem modByMonic_eq_mod (p : R[X]) (hq : Monic q) : p %ₘ q = p % q := by
-  rw [mod_def hq.ne_zero]
-  simp only [Monic.def.1 hq, inv_one₀, mul_one, C_1]
+theorem modByMonic_eq_mod (p : R[X]) (q : MonicPolynomial R) : p %ₘ q = p % (q : R[X]) := by
+  rw [mod_def q.monic.ne_zero, q.monicAssociate_coe]
 
-theorem divByMonic_eq_div (p : R[X]) (hq : Monic q) :
-    p /ₘ q = EuclideanDomain.quotient p q hq.ne_zero := by
-  rw [div_def hq.ne_zero]
-  simp only [Monic.def.1 hq, inv_one₀, C_1, one_mul, mul_one]
+theorem divByMonic_eq_div (p : R[X]) (q : MonicPolynomial R) :
+    p /ₘ q = EuclideanDomain.quotient p (q : R[X]) q.monic.ne_zero := by
+  rw [div_def q.monic.ne_zero, q.monicAssociate_coe]
+  simp only [q.monic.leadingCoeff, inv_one₀, C_1, one_mul]
 
 theorem mod_X_sub_C_eq_C_eval (p : R[X]) (a : R) : p % (X - C a) = C (p.eval a) :=
-  modByMonic_eq_mod p (monic_X_sub_C a) ▸ modByMonic_X_sub_C_eq_C_eval _ _
+  modByMonic_eq_mod p (MonicPolynomial.mk (X - C a)) ▸ modByMonic_X_sub_C_eq_C_eval _ _
 
 theorem mul_div_eq_iff_isRoot :
     (X - C a) * EuclideanDomain.quotient p (X - C a) (monic_X_sub_C a).ne_zero = p ↔ IsRoot p a :=
-  divByMonic_eq_div p (monic_X_sub_C a) ▸ mul_divByMonic_eq_iff_isRoot
+  divByMonic_eq_div p (MonicPolynomial.mk (X - C a)) ▸ mul_divByMonic_eq_iff_isRoot
 
 alias ⟨_, IsRoot.mul_div_eq⟩ := mul_div_eq_iff_isRoot
 
 theorem mod_eq_self_iff (hq0 : q ≠ 0) : p % q = p ↔ degree p < degree q :=
   ⟨fun h => h ▸ EuclideanDomain.mod_lt _ hq0, fun h => by
-    have : ¬degree (q * C (leadingCoeff q)⁻¹) ≤ degree p :=
-      not_le_of_gt <| by rwa [degree_mul_leadingCoeff_inv q hq0]
-    rw [mod_def hq0, modByMonic]
-    unfold divModByMonicAux
-    dsimp
-    simp only [this, false_and, ite_false]⟩
+    rw [mod_def hq0, modByMonic_eq_self_iff, coe_monicAssociate,
+      degree_mul_leadingCoeff_inv q hq0]
+    exact h⟩
 
 protected theorem div_eq_zero_iff (hq0 : q ≠ 0) :
     EuclideanDomain.quotient p q hq0 = 0 ↔ degree p < degree q :=
@@ -402,8 +420,7 @@ protected theorem div_eq_zero_iff (hq0 : q ≠ 0) :
   fun h => by
     have hlt : degree p < degree (q * C (leadingCoeff q)⁻¹) := by
       rwa [degree_mul_leadingCoeff_inv q hq0]
-    have hm : Monic (q * C (leadingCoeff q)⁻¹) := monic_mul_leadingCoeff_inv hq0
-    rw [div_def hq0, (divByMonic_eq_zero_iff hm).2 hlt, mul_zero]⟩
+    rw [div_def hq0, (divByMonic_eq_zero_iff (q.monicAssociate hq0)).2 hlt, mul_zero]⟩
 
 theorem degree_add_div (hq0 : q ≠ 0) (hpq : degree q ≤ degree p) :
     degree q + degree (EuclideanDomain.quotient p q hq0) = degree p := by
@@ -417,14 +434,14 @@ theorem degree_add_div (hq0 : q ≠ 0) (hpq : degree q ≤ degree p) :
 theorem degree_div_le (p q : R[X]) (hq : q ≠ 0) :
     degree (EuclideanDomain.quotient p q hq) ≤ degree p := by
   rw [div_def hq, mul_comm, degree_mul_leadingCoeff_inv _ hq]
-  exact degree_divByMonic_le _ (monic_mul_leadingCoeff_inv hq)
+  exact degree_divByMonic_le _ (q.monicAssociate hq)
 
 theorem degree_div_lt (hp : p ≠ 0) (hq : 0 < degree q) :
     degree (EuclideanDomain.quotient p q (ne_zero_of_degree_gt hq)) < degree p := by
   have hq0 := ne_zero_of_degree_gt hq
   rw [div_def hq0, mul_comm, degree_mul_leadingCoeff_inv _ hq0]
-  exact degree_divByMonic_lt _ (monic_mul_leadingCoeff_inv hq0) hp
-    (by rw [degree_mul_leadingCoeff_inv _ hq0]; exact hq)
+  exact degree_divByMonic_lt _ (q.monicAssociate hq0) hp
+    (by rw [coe_monicAssociate, degree_mul_leadingCoeff_inv _ hq0]; exact hq)
 
 theorem isUnit_map [Field k] (f : R →+* k) : IsUnit (p.map f) ↔ IsUnit p := by
   simp_rw [isUnit_iff_degree_eq_zero, degree_map]
@@ -433,29 +450,30 @@ theorem map_div [Field k] (f : R →+* k) (hq : q ≠ 0) :
     (EuclideanDomain.quotient p q hq).map f =
       EuclideanDomain.quotient (p.map f) (q.map f) (map_ne_zero hq) := by
   rw [div_def hq, div_def (map_ne_zero hq), Polynomial.map_mul,
-    map_divByMonic f (monic_mul_leadingCoeff_inv hq)]
-  simp only [Polynomial.map_mul, map_C, leadingCoeff_map, map_inv₀]
+    map_divByMonic f (q.monicAssociate hq)]
+  simp only [map_monicAssociate, map_C, leadingCoeff_map, map_inv₀]
 
 theorem map_mod [Field k] (f : R →+* k) : (p % q).map f = p.map f % q.map f := by
   by_cases hq0 : q = 0
   · simp [hq0]
-  · rw [mod_def hq0, mod_def (map_ne_zero hq0), map_modByMonic f (monic_mul_leadingCoeff_inv hq0)]
-    simp only [Polynomial.map_mul, map_C, leadingCoeff_map, map_inv₀]
+  · rw [mod_def hq0, mod_def (map_ne_zero hq0), map_modByMonic f (q.monicAssociate hq0)]
+    rw [map_monicAssociate]
 
 lemma natDegree_mod_lt [Field k] (p : k[X]) {q : k[X]} (hq : q.natDegree ≠ 0) :
     (p % q).natDegree < q.natDegree := by
   have hq0 : q ≠ 0 := by rintro rfl; simp at hq
   have hq' : q.leadingCoeff ≠ 0 := leadingCoeff_ne_zero.2 hq0
   rw [mod_def hq0]
-  refine (natDegree_modByMonic_lt p (monic_mul_leadingCoeff_inv hq0) ?_).trans_le
+  refine (natDegree_modByMonic_lt p (q.monicAssociate hq0) ?_).trans_le
     (natDegree_mul_C_le q q.leadingCoeff⁻¹)
+  rw [coe_monicAssociate]
   contrapose hq
   rw [← natDegree_mul_C_eq_of_mul_eq_one (a := q.leadingCoeff⁻¹) inv_mul_cancel₀]
   simp [hq]
 
 theorem degree_mod_lt (p : R[X]) {q : R[X]} (hq : q ≠ 0) : (p % q).degree < q.degree := by
   rw [Polynomial.mod_def hq, ← degree_mul_leadingCoeff_inv q hq]
-  exact degree_modByMonic_lt p (monic_mul_leadingCoeff_inv hq)
+  exact degree_modByMonic_lt p (q.monicAssociate hq)
 
 theorem add_mod (p₁ p₂ q : R[X]) : (p₁ + p₂) % q = p₁ % q + p₂ % q := by
   rcases eq_or_ne q 0 with rfl | hq
@@ -599,9 +617,9 @@ theorem leadingCoeff_div {hq : IsUnit q.leadingCoeff} (hpq : q.degree ≤ p.degr
       p.leadingCoeff / q.leadingCoeff := by
   have hq0 : q ≠ 0 := leadingCoeff_ne_zero.mp hq.ne_zero
   rw [div_def hq0, leadingCoeff_mul, leadingCoeff_C,
-    leadingCoeff_divByMonic_of_monic (monic_mul_leadingCoeff_inv hq0) _, mul_comm,
+    leadingCoeff_divByMonic_of_monic (q.monicAssociate hq0) _, mul_comm,
     div_eq_mul_inv₀]
-  rwa [degree_mul_leadingCoeff_inv q hq0]
+  rwa [coe_monicAssociate, degree_mul_leadingCoeff_inv q hq0]
 
 /-- Dividing by a scalar multiple `C a * q` with `a` invertible. -/
 theorem div_C_mul {ha : IsUnit a} (hq : q ≠ 0) :
@@ -611,6 +629,8 @@ theorem div_C_mul {ha : IsUnit a} (hq : q ≠ 0) :
   rw [div_def haq, div_def hq]
   simp only [leadingCoeff_mul, mul_inv₀, leadingCoeff_C, C.map_mul, mul_assoc]
   congr 3
+  apply Subtype.ext
+  simp only [coe_monicAssociate, leadingCoeff_mul, mul_inv₀, leadingCoeff_C, C.map_mul, mul_assoc]
   rw [mul_left_comm q, ← mul_assoc, ← C.map_mul, mul_inv_cancel₀, C.map_one, one_mul]
 
 lemma div_C {ha : IsUnit a} :
@@ -679,18 +699,20 @@ theorem degree_pos_of_irreducible (hp : Irreducible p) : 0 < p.degree :=
     not_irreducible_C (p.coeff 0) <| this ▸ hp
 
 theorem X_sub_C_mul_divByMonic_eq_sub_modByMonic {K : Type*} [Ring K] (f : K[X]) (a : K) :
-    (X - C a) * (f /ₘ (X - C a)) = f - f %ₘ (X - C a) := by
-  rw [eq_sub_iff_add_eq, ← eq_sub_iff_add_eq', modByMonic_eq_sub_mul_div _ (monic_X_sub_C a)]
+    (X - C a) * (f /ₘ MonicPolynomial.mk (X - C a)) = f - f %ₘ MonicPolynomial.mk (X - C a) := by
+  rw [eq_sub_iff_add_eq, ← eq_sub_iff_add_eq',
+    modByMonic_eq_sub_mul_div _ (MonicPolynomial.mk (X - C a))]
 
 theorem divByMonic_add_X_sub_C_mul_derivative_divByMonic_eq_derivative
     {K : Type*} [CommRing K] (f : K[X]) (a : K) :
-    f /ₘ (X - C a) + (X - C a) * derivative (f /ₘ (X - C a)) = derivative f := by
+    f /ₘ MonicPolynomial.mk (X - C a) +
+      (X - C a) * derivative (f /ₘ MonicPolynomial.mk (X - C a)) = derivative f := by
   have key := by apply congrArg derivative <| X_sub_C_mul_divByMonic_eq_sub_modByMonic f a
   simpa only [derivative_mul, derivative_sub, derivative_X, derivative_C, sub_zero, one_mul,
     modByMonic_X_sub_C_eq_C_eval] using key
 
 theorem X_sub_C_dvd_derivative_of_X_sub_C_dvd_divByMonic {K : Type*} [Field K] (f : K[X]) {a : K}
-    (hf : (X - C a) ∣ f /ₘ (X - C a)) : X - C a ∣ derivative f := by
+    (hf : (X - C a) ∣ f /ₘ MonicPolynomial.mk (X - C a)) : X - C a ∣ derivative f := by
   have key := divByMonic_add_X_sub_C_mul_derivative_divByMonic_eq_derivative f a
   have ⟨u,hu⟩ := hf
   rw [← key, hu, ← mul_add (X - C a) u _]
@@ -700,13 +722,15 @@ theorem X_sub_C_dvd_derivative_of_X_sub_C_dvd_divByMonic {K : Type*} [Field K] (
 then `f / (X - a)` is coprime with `X - a`.
 Note that we do not assume `f a = 0`, because `f / (X - a) = (f - f a) / (X - a)`. -/
 theorem isCoprime_of_is_root_of_eval_derivative_ne_zero {K : Type*} [Field K] (f : K[X]) (a : K)
-    (hf' : f.derivative.eval a ≠ 0) : IsCoprime (X - C a : K[X]) (f /ₘ (X - C a)) := by
+    (hf' : f.derivative.eval a ≠ 0) :
+    IsCoprime (X - C a : K[X]) (f /ₘ MonicPolynomial.mk (X - C a)) := by
   refine Or.resolve_left
-      (EuclideanDomain.dvd_or_coprime (X - C a) (f /ₘ (X - C a))
+      (EuclideanDomain.dvd_or_coprime (X - C a) (f /ₘ MonicPolynomial.mk (X - C a))
         (irreducible_of_degree_eq_one (Polynomial.degree_X_sub_C a))) ?_
   contrapose hf' with h
   have : X - C a ∣ derivative f := X_sub_C_dvd_derivative_of_X_sub_C_dvd_divByMonic f h
-  rw [← modByMonic_eq_zero_iff_dvd (monic_X_sub_C _), modByMonic_X_sub_C_eq_C_eval] at this
+  rw [← modByMonic_eq_zero_iff_dvd (MonicPolynomial.mk (X - C a)),
+    modByMonic_X_sub_C_eq_C_eval] at this
   rwa [← C_inj, C_0]
 
 /-- To check a polynomial over a field is irreducible, it suffices to check only for
@@ -776,8 +800,8 @@ theorem mod_eq_of_dvd_sub {p₁ p₂ q : R[X]} (h : q ∣ p₁ - p₂) : p₁ % 
   obtain rfl | hq := eq_or_ne q 0
   · simpa [sub_eq_zero] using h
   simp_rw [Polynomial.mod_def hq]
-  apply Polynomial.modByMonic_eq_of_dvd_sub (by simp [Polynomial.Monic.def])
-  rw [mul_comm]
+  apply Polynomial.modByMonic_eq_of_dvd_sub (q.monicAssociate hq)
+  rw [coe_monicAssociate, mul_comm]
   exact (Polynomial.C_mul_dvd (by simp)).mpr h
 
 end Field

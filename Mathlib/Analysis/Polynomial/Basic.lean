@@ -421,10 +421,12 @@ lemma finite_abs_eval_le_of_degree_lt {P Q : ℤ[X]} (h : Q.degree < P.degree) :
 /-- If `Q(x) ∣ P(x)` at infinitely many integers `x` and `Q` is monic, `Q ∣ P`. -/
 theorem dvd_of_infinite_eval_dvd_eval
     {P Q : ℤ[X]} (mQ : Q.Monic) (h : {a | Q.eval a ∣ P.eval a}.Infinite) : Q ∣ P := by
-  have eqR := modByMonic_add_div P mQ
-  have degR := degree_modByMonic_lt P mQ
-  rw [← modByMonic_eq_zero_iff_dvd mQ]
-  set R := P %ₘ Q
+  let q : MonicPolynomial ℤ := ⟨Q, mQ⟩
+  have eqR := modByMonic_add_div P q
+  have degR := degree_modByMonic_lt P q
+  change (q : ℤ[X]) ∣ P
+  rw [← modByMonic_eq_zero_iff_dvd q]
+  set R := P %ₘ q
   apply eq_zero_of_infinite_isRoot
   refine (h.sdiff (finite_abs_eval_le_of_degree_lt degR)).mono fun x mx ↦ ?_
   simp only [Set.mem_sdiff, Set.mem_ofPred_eq, not_le] at mx

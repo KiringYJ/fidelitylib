@@ -175,22 +175,15 @@ theorem prod_divisors_attach_cyclotomic' (K : Type*) [CommRing K] [IsDomain K] (
   rw [hg, hg, ← Nat.cons_self_properDivisors (NeZero.ne n), Finset.prod_cons]
   simp [g, NeZero.ne n]
 
-/-- If there is a primitive `n`-th root of unity in `K`, then
-`cyclotomic' n K = (X ^ k - 1) /ₘ (∏ i ∈ k.properDivisors.attach, cyclotomic' i K)`. -/
+/-- For a primitive `n`-th root of unity in `K`, divide `X ^ n - 1` by the monic product of
+the cyclotomic factors indexed by proper divisors of `n` to obtain `cyclotomic' n K`. -/
 theorem cyclotomic'_eq_X_pow_sub_one_div {K : Type*} [CommRing K] [IsDomain K] {ζ : K} {n : ℕ}
     [NeZero n] (h : IsPrimitiveRoot ζ n) :
-    cyclotomic' n K = (X ^ n - 1) /ₘ ∏ i ∈ n.properDivisors.attach, cyclotomic' i K := by
+    cyclotomic' n K = (X ^ n - 1) /ₘ
+      MonicPolynomial.mk (∏ i ∈ n.properDivisors.attach, cyclotomic' i K) := by
   rw [← prod_cyclotomic'_eq_X_pow_sub_one h, prod_divisors_attach_cyclotomic']
-  have prod_monic : (∏ i ∈ n.properDivisors.attach, cyclotomic' i K).Monic := by
-    apply monic_prod_of_monic
-    intro i _
-    exact cyclotomic'.monic i K
-  rw [(div_modByMonic_unique (cyclotomic' n K) 0 prod_monic _).1]
-  simp only [degree_zero, zero_add]
-  refine ⟨by rw [mul_comm], ?_⟩
-  rw [bot_lt_iff_ne_bot]
-  intro h
-  exact Monic.ne_zero prod_monic (degree_eq_bot.1 h)
+  refine ((div_modByMonic_eq_iff _ _ _ 0).mpr ⟨?_, Or.inl rfl⟩).1.symm
+  rw [zero_add, mul_comm]
 
 /-- If there is a primitive `n`-th root of unity in `K`, then `cyclotomic' n K` comes from a
 monic polynomial with integer coefficients. -/
@@ -213,18 +206,16 @@ theorem int_coeff_of_cyclotomic' {K : Type*} [CommRing K] [IsDomain K] {ζ : K} 
     exact ihk x xsmall (h.pow (NeZero.pos k) hd)
   replace Bint := lifts_and_degree_eq_and_monic Bint Bmo
   obtain ⟨B₁, hB₁, _, hB₁mo⟩ := Bint
-  let Q₁ : ℤ[X] := (X ^ k - 1) /ₘ B₁
-  have huniq : 0 + B * cyclotomic' k K = X ^ k - 1 ∧ (0 : K[X]).degree < B.degree := by
-    constructor
-    · rw [zero_add, mul_comm, ← prod_cyclotomic'_eq_X_pow_sub_one h,
-        prod_divisors_attach_cyclotomic']
-    · simpa only [degree_zero, bot_lt_iff_ne_bot, Ne, degree_eq_bot] using Bmo.ne_zero
-  replace huniq := div_modByMonic_unique (cyclotomic' k K) (0 : K[X]) Bmo huniq
+  let Q₁ : ℤ[X] := (X ^ k - 1) /ₘ ⟨B₁, hB₁mo⟩
+  have huniq : (X ^ k - 1) /ₘ ⟨B, Bmo⟩ = cyclotomic' k K := by
+    refine ((div_modByMonic_eq_iff _ _ _ 0).mpr ⟨?_, Or.inl rfl⟩).1
+    rw [zero_add, mul_comm, ← prod_cyclotomic'_eq_X_pow_sub_one h,
+      prod_divisors_attach_cyclotomic']
   simp only [lifts, RingHom.mem_rangeS]
   use Q₁
-  rw [coe_mapRingHom, map_divByMonic (Int.castRingHom K) hB₁mo]
-  simp only [hB₁]
-  rw [← huniq.1]
+  have hmap : (MonicPolynomial.mk B₁ hB₁mo).map (Int.castRingHom K) = ⟨B, Bmo⟩ :=
+    Subtype.ext hB₁
+  rw [coe_mapRingHom, map_divByMonic (Int.castRingHom K), hmap, ← huniq]
   simp
 
 /-- If `K` is of characteristic `0` and there is a primitive `n`-th root of unity in `K`,
@@ -470,24 +461,15 @@ theorem cyclotomic_eq_prod_X_pow_sub_one_pow_moebius {n : ℕ} (R : Type*) [Comm
 
 end ArithmeticFunction
 
-/-- We have
-`cyclotomic n R = (X ^ k - 1) /ₘ (∏ i ∈ Nat.properDivisors k, cyclotomic i K)`. -/
+/-- Dividing `X ^ n - 1` by the monic product over the proper divisors of `n` gives
+`cyclotomic n R`. -/
 theorem cyclotomic_eq_X_pow_sub_one_div {R : Type*} [CommRing R] {n : ℕ} (hpos : 0 < n) :
-    cyclotomic n R = (X ^ n - 1) /ₘ ∏ i ∈ Nat.properDivisors n, cyclotomic i R := by
-  nontriviality R
+    cyclotomic n R = (X ^ n - 1) /ₘ
+      MonicPolynomial.mk (∏ i ∈ Nat.properDivisors n, cyclotomic i R) := by
   rw [← prod_cyclotomic_eq_X_pow_sub_one hpos, ← Nat.cons_self_properDivisors hpos.ne',
     Finset.prod_cons]
-  have prod_monic : (∏ i ∈ Nat.properDivisors n, cyclotomic i R).Monic := by
-    apply monic_prod_of_monic
-    intro i _
-    exact cyclotomic.monic i R
-  rw [(div_modByMonic_unique (cyclotomic n R) 0 prod_monic _).1]
-  simp only [degree_zero, zero_add]
-  constructor
-  · rw [mul_comm]
-  rw [bot_lt_iff_ne_bot]
-  intro h
-  exact Monic.ne_zero prod_monic (degree_eq_bot.1 h)
+  refine ((div_modByMonic_eq_iff _ _ _ 0).mpr ⟨?_, Or.inl rfl⟩).1.symm
+  rw [zero_add, mul_comm]
 
 /-- If `m` is a proper divisor of `n`, then `X ^ m - 1` divides
 `∏ i ∈ Nat.properDivisors n, cyclotomic i R`. -/
@@ -518,24 +500,18 @@ theorem cyclotomic_eq_prod_X_sub_primitiveRoots {K : Type*} [CommRing K] [IsDoma
     rw [← Finset.prod_attach k.properDivisors fun i ↦ cyclotomic i K]
     exact Finset.prod_congr rfl fun i _ ↦ h i
   rw [@cyclotomic_eq_X_pow_sub_one_div _ _ _ (NeZero.pos k), cyclotomic'_eq_X_pow_sub_one_div hz]
-  simp only [hprod]
+  exact congrArg (divByMonic (X ^ k - 1)) (Subtype.ext hprod)
 
 theorem eq_cyclotomic_iff {R : Type*} [CommRing R] {n : ℕ} (hpos : 0 < n) (P : R[X]) :
     P = cyclotomic n R ↔
     (P * ∏ i ∈ Nat.properDivisors n, Polynomial.cyclotomic i R) = X ^ n - 1 := by
-  nontriviality R
   refine ⟨fun hcycl => ?_, fun hP => ?_⟩
   · rw [hcycl, ← prod_cyclotomic_eq_X_pow_sub_one hpos R, ← Nat.cons_self_properDivisors hpos.ne',
       Finset.prod_cons]
-  · have prod_monic : (∏ i ∈ Nat.properDivisors n, cyclotomic i R).Monic := by
-      apply monic_prod_of_monic
-      intro i _
-      exact cyclotomic.monic i R
-    rw [@cyclotomic_eq_X_pow_sub_one_div R _ _ hpos, (div_modByMonic_unique P 0 prod_monic _).1]
-    refine ⟨by rwa [zero_add, mul_comm], ?_⟩
-    rw [degree_zero, bot_lt_iff_ne_bot]
-    intro h
-    exact Monic.ne_zero prod_monic (degree_eq_bot.1 h)
+  · rw [@cyclotomic_eq_X_pow_sub_one_div R _ _ hpos]
+    refine ((div_modByMonic_eq_iff _ _ P 0).mpr ⟨?_, Or.inl rfl⟩).1.symm
+    rw [zero_add, mul_comm]
+    exact hP.symm
 
 /-- If `p ^ k` is a prime power, then
 `cyclotomic (p ^ (n + 1)) R = ∑ i ∈ range p, (X ^ (p ^ n)) ^ i`. -/

@@ -14,7 +14,7 @@ public import Mathlib.RingTheory.Ideal.Quotient.Operations
 - `Polynomial.generalizedEisenstein` :
   Let `R` be an integral domain
   and let `K` an `R`-algebra which is a field
-  Let `q : R[X]` be a monic polynomial which is prime in `K[X]`.
+  Let `q : MonicPolynomial R` have irreducible image in `K[X]`.
   Let `f : R[X]` be a polynomial of strictly positive degree
   satisfying the following properties:
   * the image of `f` in `K[X]` is a power of `q`.
@@ -63,15 +63,14 @@ open Ideal.Quotient Ideal RingHom
 variable {R : Type*} [CommRing R] [IsDomain R]
   {K : Type*} [Field K] [Algebra R K]
 
-private lemma generalizedEisenstein_aux {q f g : R[X]} {p : ℕ}
-    (hq_irr : Irreducible (q.map (algebraMap R K)))
-    (hq_monic : q.Monic)
+private lemma generalizedEisenstein_aux {q : MonicPolynomial R} {f g : R[X]} {p : ℕ}
+    (hq_irr : Irreducible ((q : R[X]).map (algebraMap R K)))
     (hf_lC : algebraMap R K f.leadingCoeff ≠ 0)
     (hf_prim : f.IsPrimitive)
     (hfmodP : f.map (algebraMap R K) =
-      C (algebraMap R K f.leadingCoeff) * q.map (algebraMap R K) ^ p)
+      C (algebraMap R K f.leadingCoeff) * (q : R[X]).map (algebraMap R K) ^ p)
     (hg_div : g ∣ f) :
-    ∃ m r, g = C g.leadingCoeff * q ^ m + r ∧
+    ∃ m r, g = C g.leadingCoeff * (q : R[X]) ^ m + r ∧
           r.map (algebraMap R K) = 0 ∧ (m = 0 → IsUnit g) := by
   set P := ker (algebraMap R K)
   have hP : P.IsPrime := ker_isPrime (algebraMap R K)
@@ -81,13 +80,13 @@ private lemma generalizedEisenstein_aux {q f g : R[X]} {p : ℕ}
     simp only [leadingCoeff_mul, map_mul, ne_eq, mul_eq_zero, not_or] at hf_lC
     exact hf_lC.1
   have map_dvd_pow_q :
-      g.map (algebraMap R K) ∣ q.map (algebraMap R K) ^ p := by
+      g.map (algebraMap R K) ∣ (q : R[X]).map (algebraMap R K) ^ p := by
     rw [← IsUnit.dvd_mul_left _, ← hfmodP]
     · exact Polynomial.map_dvd _ hg_div
     · simp_all
   obtain ⟨m, hm, hf⟩ := (dvd_prime_pow hq_irr.prime _).mp map_dvd_pow_q
-  set r := g - C g.leadingCoeff * q ^ m
-  have hg : g = C g.leadingCoeff * q ^ m + r := by ring
+  set r := g - C g.leadingCoeff * (q : R[X]) ^ m
+  have hg : g = C g.leadingCoeff * (q : R[X]) ^ m + r := by ring
   have hr : r.map (algebraMap R K) = 0 := by
     obtain ⟨u, hu⟩ := hf.symm
     obtain ⟨a, ha, ha'⟩ := Polynomial.isUnit_iff.mp u.isUnit
@@ -95,7 +94,7 @@ private lemma generalizedEisenstein_aux {q f g : R[X]} {p : ℕ}
       simp [r, ← this, Polynomial.map_sub, ← hu, Polynomial.map_mul, map_C,
         Polynomial.map_pow, mul_comm]
     rw [← leadingCoeff_map_of_leadingCoeff_ne_zero _ hgP, ← hu, ← ha',
-      leadingCoeff_mul, leadingCoeff_C, (hq_monic.map _).pow m, one_mul]
+      leadingCoeff_mul, leadingCoeff_C, (q.monic.map _).pow m, one_mul]
   use m, r, hg, hr
   intro hm
   rw [isPrimitive_iff_isUnit_of_C_dvd] at hf_prim
@@ -113,20 +112,20 @@ private lemma generalizedEisenstein_aux {q f g : R[X]} {p : ℕ}
 /-- A generalized Eisenstein criterion
 
 Let `R` be an integral domain and `K` an `R`-algebra which is a domain.
-Let `q : R[X]` be a monic polynomial which is prime in `K[X]`.
+Let `q : MonicPolynomial R` have irreducible image in `K[X]`.
 Let `f : R[X]` be a primitive polynomial of strictly positive degree
 whose leading coefficient is not zero in `K`
 and such that the image `f` in `K[X]` is a power of `q`.
 Assume moreover that `f.modByMonic q` is not zero in `(R ⧸ (P ^ 2))[X]`,
 where `P` is the kernel of `algebraMap R K`.
 Then `f` is irreducible. -/
-theorem generalizedEisenstein {q f : R[X]} {p : ℕ}
-    (hq_irr : Irreducible (q.map (algebraMap R K))) (hq_monic : q.Monic)
+theorem generalizedEisenstein {q : MonicPolynomial R} {f : R[X]} {p : ℕ}
+    (hq_irr : Irreducible ((q : R[X]).map (algebraMap R K)))
     (hf_prim : f.IsPrimitive)
     (hfd0 : 0 < natDegree f)
     (hfP : algebraMap R K f.leadingCoeff ≠ 0)
     (hfmodP : f.map (algebraMap R K) =
-      C (algebraMap R K f.leadingCoeff) * q.map (algebraMap R K) ^ p)
+      C (algebraMap R K f.leadingCoeff) * (q : R[X]).map (algebraMap R K) ^ p)
     (hfmodP2 : (f.modByMonic q).map (mk ((ker (algebraMap R K)) ^ 2)) ≠ 0) :
     Irreducible f where
   not_isUnit := mt degree_eq_zero_of_isUnit fun h => by
@@ -135,9 +134,9 @@ theorem generalizedEisenstein {q f : R[X]} {p : ℕ}
     -- We have to show that factorizations `f = g * h` are trivial
     set P : Ideal R := ker (algebraMap R K)
     obtain ⟨m, r, hg, hr, hm0⟩ :=
-      generalizedEisenstein_aux hq_irr hq_monic hfP hf_prim hfmodP (h_eq ▸ dvd_mul_right g h)
+      generalizedEisenstein_aux (q := q) hq_irr hfP hf_prim hfmodP (h_eq ▸ dvd_mul_right g h)
     obtain ⟨n, s, hh, hs, hn0⟩ :=
-      generalizedEisenstein_aux hq_irr hq_monic hfP hf_prim hfmodP (h_eq ▸ dvd_mul_left h g)
+      generalizedEisenstein_aux (q := q) hq_irr hfP hf_prim hfmodP (h_eq ▸ dvd_mul_left h g)
     by_cases hm : m = 0
     -- If `m = 0`, `generalizedEisenstein_aux` shows that `g` is a unit.
     · left; exact hm0 hm
@@ -162,12 +161,12 @@ theorem generalizedEisenstein {q f : R[X]} {p : ℕ}
     rw [h_eq, hg, hh]
     simp only [add_mul, mul_add, map_add, ← modByMonicHom_apply]
     simp only [← add_assoc, modByMonicHom_apply]
-    iterate 3 rw [(modByMonic_eq_zero_iff_dvd hq_monic).mpr]
+    iterate 3 rw [(modByMonic_eq_zero_iff_dvd q).mpr]
     · simp
-    · exact ((dvd_pow_self q hm).mul_left _).mul_right _
+    · exact ((dvd_pow_self (q : R[X]) hm).mul_left _).mul_right _
     · simp only [← mul_assoc]
-      exact (dvd_pow_self q hn).mul_left _
-    · exact ((dvd_pow_self q hn).mul_left _).mul_left _
+      exact (dvd_pow_self (q : R[X]) hn).mul_left _
+    · exact ((dvd_pow_self (q : R[X]) hn).mul_left _).mul_left _
 
 /-- If `f` is a nonconstant polynomial with coefficients in `R`, and `P` is a prime ideal in `R`,
 then if every coefficient in `R` except the leading coefficient is in `P`, and
@@ -177,8 +176,8 @@ theorem irreducible_of_eisenstein_criterion {f : R[X]} {P : Ideal R} (hP : P.IsP
     (hfl : f.leadingCoeff ∉ P)
     (hfP : ∀ n : ℕ, ↑n < degree f → f.coeff n ∈ P) (hfd0 : 0 < degree f)
     (h0 : f.coeff 0 ∉ P ^ 2) (hu : f.IsPrimitive) : Irreducible f := by
-  apply generalizedEisenstein (K := FractionRing (R ⧸ P)) (q := X) (p := f.natDegree)
-    (by simp [map_X, irreducible_X]) monic_X hu
+  apply generalizedEisenstein (K := FractionRing (R ⧸ P)) (q := MonicPolynomial.mk (X : R[X]))
+    (p := f.natDegree) (by simp [map_X, irreducible_X]) hu
     (natDegree_pos_iff_degree_pos.mpr hfd0)
   · simp only [IsScalarTower.algebraMap_eq R (R ⧸ P) (FractionRing (R ⧸ P)),
       Quotient.algebraMap_eq, coe_comp, Function.comp_apply, ne_eq,

@@ -71,17 +71,18 @@ theorem isIntegrallyClosed_dvd {s : S} (hs : IsIntegral R s) {p : R[X]}
   let K := FractionRing R
   let L := FractionRing S
   let _ : Algebra K L := FractionRing.liftAlgebra R L
-  have : minpoly K (algebraMap S L s) ∣ map (algebraMap R K) (p %ₘ minpoly R s) := by
-    rw [map_modByMonic _ (minpoly.monic hs), modByMonic_eq_sub_mul_div]
+  let q : MonicPolynomial R := ⟨minpoly R s, minpoly.monic hs⟩
+  have : minpoly K (algebraMap S L s) ∣ map (algebraMap R K) (p %ₘ q) := by
+    rw [map_modByMonic _ q, modByMonic_eq_sub_mul_div]
     refine dvd_sub (minpoly.dvd K (algebraMap S L s) ?_) ?_
     · rw [← map_aeval_eq_aeval_map, hp, map_zero]
       rw [← IsScalarTower.algebraMap_eq, ← IsScalarTower.algebraMap_eq]
     apply dvd_mul_of_dvd_left
-    rw [isIntegrallyClosed_eq_field_fractions K L hs]
+    rw [isIntegrallyClosed_eq_field_fractions K L hs, MonicPolynomial.coe_map]
   rw [isIntegrallyClosed_eq_field_fractions _ _ hs,
     map_dvd_map (algebraMap R K) (IsFractionRing.injective R K) (minpoly.monic hs)] at this
-  rw [← modByMonic_eq_zero_iff_dvd (minpoly.monic hs)]
-  exact Polynomial.eq_zero_of_dvd_of_degree_lt this (degree_modByMonic_lt p <| minpoly.monic hs)
+  rw [← modByMonic_eq_zero_iff_dvd q]
+  exact Polynomial.eq_zero_of_dvd_of_degree_lt this (degree_modByMonic_lt p q)
 
 theorem isIntegrallyClosed_dvd_iff {s : S} (hs : IsIntegral R s) (p : R[X]) :
     Polynomial.aeval s p = 0 ↔ minpoly R s ∣ p :=
@@ -222,7 +223,7 @@ theorem coe_equivAdjoin (hx : IsIntegral R x) : ⇑(equivAdjoin hx) = Minpoly.to
 over a field. -/
 def _root_.Algebra.adjoin.powerBasis' (hx : IsIntegral R x) :
     PowerBasis R (Algebra.adjoin R ({x} : Set S)) :=
-  PowerBasis.map (AdjoinRoot.powerBasis' (minpoly.monic hx)) (minpoly.equivAdjoin hx)
+  PowerBasis.map (AdjoinRoot.powerBasis' ⟨minpoly R x, minpoly.monic hx⟩) (minpoly.equivAdjoin hx)
 
 @[simp]
 theorem _root_.Algebra.adjoin.powerBasis'_dim (hx : IsIntegral R x) :

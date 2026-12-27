@@ -49,58 +49,61 @@ theorem degree_pos_of_aeval_root [Algebra R S] {p : R[X]} (hp : p ≠ 0) {z : S}
 
 end
 
-private theorem smul_divByMonic_modByMonic (hq : q.Monic) (c : R) (p : R[X]) :
+private theorem smul_divByMonic_modByMonic (q : MonicPolynomial R) (c : R) (p : R[X]) :
     c • p /ₘ q = c • (p /ₘ q) ∧ c • p %ₘ q = c • (p %ₘ q) := by
   rcases subsingleton_or_nontrivial R with hR | hR
   · simp [eq_iff_true_of_subsingleton]
-  · exact div_modByMonic_unique (c • (p /ₘ q)) (c • (p %ₘ q)) hq
-      ⟨by rw [mul_smul_comm, ← smul_add, modByMonic_add_div _ hq],
-       (degree_smul_le _ _).trans_lt (degree_modByMonic_lt _ hq)⟩
+  · exact div_modByMonic_unique (c • (p /ₘ q)) (c • (p %ₘ q)) q
+      ⟨by rw [mul_smul_comm, ← smul_add, modByMonic_add_div _ q],
+       (degree_smul_le _ _).trans_lt (degree_modByMonic_lt _ q)⟩
 
-theorem smul_divByMonic {hq : q.Monic} (c : R) (p : R[X]) : c • p /ₘ q = c • (p /ₘ q) :=
-  (smul_divByMonic_modByMonic hq c p).1
+theorem smul_divByMonic {q : MonicPolynomial R} (c : R) (p : R[X]) :
+    c • p /ₘ q = c • (p /ₘ q) :=
+  (smul_divByMonic_modByMonic q c p).1
 
-theorem smul_modByMonic {hq : q.Monic} (c : R) (p : R[X]) : c • p %ₘ q = c • (p %ₘ q) :=
-  (smul_divByMonic_modByMonic hq c p).2
+theorem smul_modByMonic {q : MonicPolynomial R} (c : R) (p : R[X]) :
+    c • p %ₘ q = c • (p %ₘ q) :=
+  (smul_divByMonic_modByMonic q c p).2
 
 /-- `_ /ₘ q` as an `R`-linear map. -/
-def divByMonicHom (q : R[X]) (hq : q.Monic := by monic_tac) : R[X] →ₗ[R] R[X] where
+def divByMonicHom (q : MonicPolynomial R) : R[X] →ₗ[R] R[X] where
   toFun p := p /ₘ q
   map_add' := add_divByMonic
   map_smul' := smul_divByMonic
 
 @[simp]
-theorem divByMonicHom_apply (q : R[X]) {hq : q.Monic} (p : R[X]) :
-    divByMonicHom q hq p = p /ₘ q :=
+theorem divByMonicHom_apply (q : MonicPolynomial R) (p : R[X]) :
+    divByMonicHom q p = p /ₘ q :=
   rfl
 
-theorem mem_ker_divByMonic [Nontrivial R] (hq : q.Monic) {p : R[X]} :
-    p ∈ LinearMap.ker (divByMonicHom q) ↔ degree p < degree q :=
-  LinearMap.mem_ker.trans (divByMonic_eq_zero_iff hq)
+theorem mem_ker_divByMonic [Nontrivial R] (q : MonicPolynomial R) {p : R[X]} :
+    p ∈ LinearMap.ker (divByMonicHom q) ↔ degree p < degree q.val :=
+  LinearMap.mem_ker.trans (divByMonic_eq_zero_iff q)
 
 /-- `_ %ₘ q` as an `R`-linear map. -/
-def modByMonicHom (q : R[X]) (hq : q.Monic := by monic_tac) : R[X] →ₗ[R] R[X] where
+def modByMonicHom (q : MonicPolynomial R) : R[X] →ₗ[R] R[X] where
   toFun p := p %ₘ q
   map_add' := add_modByMonic
   map_smul' := smul_modByMonic
 
 @[simp]
-theorem modByMonicHom_apply (q : R[X]) {hq : q.Monic} (p : R[X]) :
-    modByMonicHom q hq p = p %ₘ q :=
+theorem modByMonicHom_apply (q : MonicPolynomial R) (p : R[X]) :
+    modByMonicHom q p = p %ₘ q :=
   rfl
 
-theorem mem_ker_modByMonic (hq : q.Monic) {p : R[X]} :
-    p ∈ LinearMap.ker (modByMonicHom q) ↔ q ∣ p :=
-  LinearMap.mem_ker.trans (modByMonic_eq_zero_iff_dvd hq)
+theorem mem_ker_modByMonic (q : MonicPolynomial R) {p : R[X]} :
+    p ∈ LinearMap.ker (modByMonicHom q) ↔ (q : R[X]) ∣ p :=
+  LinearMap.mem_ker.trans (modByMonic_eq_zero_iff_dvd q)
 
 section
 
 variable [Ring S]
 
-theorem aeval_modByMonic_eq_self_of_root [Algebra R S] {p q : R[X]} {hq : q.Monic} {x : S}
-    (hx : aeval x q = 0) : aeval x (p %ₘ q) = aeval x p := by
+theorem aeval_modByMonic_eq_self_of_root [Algebra R S] {p : R[X]}
+    {q : MonicPolynomial R} {x : S}
+    (hx : aeval x (q : R[X]) = 0) : aeval x (p %ₘ q) = aeval x p := by
   --`eval₂_modByMonic_eq_self_of_root` doesn't work here as it needs commutativity
-  simp [modByMonic_eq_sub_mul_div _ hq, hx]
+  simp [modByMonic_eq_sub_mul_div _ q, hx]
 
 end
 
@@ -234,8 +237,8 @@ theorem rootMultiplicity_comp_C_mul_X_add_C (p : R[X]) (a b c : R) (ha : IsUnit 
   simpa [comp_assoc, mul_add, ← mul_assoc, ← map_mul] using this
 
 theorem rootMultiplicity_mul' {p q : R[X]} {x : R} (hp : p ≠ 0) (hq : q ≠ 0)
-    (hpq : (p /ₘ (X - C x) ^ p.rootMultiplicity x).eval x *
-      (q /ₘ (X - C x) ^ q.rootMultiplicity x).eval x ≠ 0) {hpq₀ : p * q ≠ 0} :
+    (hpq : (p /ₘ MonicPolynomial.mk (X - C x) ^ p.rootMultiplicity x).eval x *
+      (q /ₘ MonicPolynomial.mk (X - C x) ^ q.rootMultiplicity x).eval x ≠ 0) {hpq₀ : p * q ≠ 0} :
     rootMultiplicity x (p * q) = rootMultiplicity x p + rootMultiplicity x q := by
   rw [eval_divByMonic_eq_trailingCoeff_comp hp, eval_divByMonic_eq_trailingCoeff_comp hq] at hpq
   rw [rootMultiplicity_eq_natTrailingDegree hpq₀, rootMultiplicity_eq_natTrailingDegree hp,
@@ -345,28 +348,30 @@ theorem exists_multiset_roots [DecidableEq R] :
     if h : ∃ x, IsRoot p x then
       let ⟨x, hx⟩ := h
       have hpd : 0 < degree p := degree_pos_of_root hp hx
-      have hd0 : p /ₘ (X - C x) ≠ 0 := fun h => by
+      let d := MonicPolynomial.mk (X - C x)
+      have hd0 : p /ₘ d ≠ 0 := fun h => by
         rw [← mul_divByMonic_eq_iff_isRoot.2 hx, h, mul_zero] at hp; exact hp rfl
-      have wf : degree (p /ₘ (X - C x)) < degree p :=
-        degree_divByMonic_lt _ (monic_X_sub_C x) hp ((degree_X_sub_C x).symm ▸ by decide)
-      let ⟨t, htd, htr⟩ := @exists_multiset_roots _ (p /ₘ (X - C x)) hd0
+      have wf : degree (p /ₘ d) < degree p :=
+        degree_divByMonic_lt _ d hp ((degree_X_sub_C x).symm ▸ by decide)
+      let ⟨t, htd, htr⟩ := @exists_multiset_roots _ (p /ₘ d) hd0
       have hdeg : degree (X - C x) ≤ degree p := by
         simpa using Nat.WithBot.one_le_iff_zero_lt.mpr hpd
-      have hdiv0 : p /ₘ (X - C x) ≠ 0 :=
-        mt (divByMonic_eq_zero_iff (monic_X_sub_C x)).1 <| not_lt.2 hdeg
+      have hdiv0 : p /ₘ d ≠ 0 :=
+        mt (divByMonic_eq_zero_iff d).1 <| not_lt.2 hdeg
       ⟨x ::ₘ t,
         calc
           (card (x ::ₘ t) : WithBot ℕ) = Multiset.card t + 1 := by
             congr
             exact mod_cast Multiset.card_cons _ _
           _ ≤ degree p := by
-            rw [← degree_add_divByMonic (monic_X_sub_C x) hdeg, degree_X_sub_C, add_comm]
+            rw [← degree_add_divByMonic d hdeg]
+            rw [show degree (d : R[X]) = 1 from degree_X_sub_C x, add_comm]
             exact add_le_add (le_refl (1 : WithBot ℕ)) htd,
         by
           intro a
-          have hq : (X - C x) * (p /ₘ (X - C x)) ≠ 0 := mul_ne_zero (X_sub_C_ne_zero x) hdiv0
-          have key : rootMultiplicity a p = rootMultiplicity a ((X - C x) * (p /ₘ (X - C x))) := by
-            simp only [mul_divByMonic_eq_iff_isRoot.mpr hx]
+          have hq : (X - C x) * (p /ₘ d) ≠ 0 := mul_ne_zero (X_sub_C_ne_zero x) hdiv0
+          have key : rootMultiplicity a p = rootMultiplicity a ((X - C x) * (p /ₘ d)) := by
+            simp only [d, mul_divByMonic_eq_iff_isRoot.mpr hx]
           rw [key, rootMultiplicity_mul hq, rootMultiplicity_X_sub_C, ← htr a]
           split_ifs with ha
           · rw [ha, count_cons_self, add_comm]

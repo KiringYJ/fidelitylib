@@ -85,9 +85,9 @@ structure IsAdjoinRoot {R : Type u} (S : Type v) [CommSemiring R] [Semiring S] [
 /-- `IsAdjoinRootMonic S f` states that the ring `S` can be constructed by adjoining a specified
 root of the monic polynomial `f : R[X]` to `R`.
 
-As long as `f` is monic, there is a well-defined representation of elements of `S` as polynomials
-in `R[X]` of degree lower than `deg f` (see `modByMonicHom` and `coeff`). In particular,
-we have `IsAdjoinRootMonic.powerBasis`.
+Over rings, `modByMonicHom` gives each element of `S` a unique reduced representative.
+Its degree is strictly below that of `f` when `R` is nontrivial. See `modByMonicHom_eq_iff`
+for the characterization over all commutative rings and `powerBasis` for the resulting basis.
 
 Bundling `Monic` into this structure is very useful when working with explicit `f`s such as
 `X^2 - C a * X - C b` since it saves you carrying around the proofs of monicity.
@@ -95,6 +95,11 @@ Bundling `Monic` into this structure is very useful when working with explicit `
 structure IsAdjoinRootMonic {R : Type u} (S : Type v) [CommSemiring R] [Semiring S] [Algebra R S]
     (f : R[X]) extends IsAdjoinRoot S f where
   monic : Monic f
+
+/-- The defining polynomial with the monicity supplied by the presentation. -/
+abbrev IsAdjoinRootMonic.monicPolynomial {R : Type u} {S : Type v} [CommSemiring R] [Semiring S]
+    [Algebra R S] {f : R[X]} (h : IsAdjoinRootMonic S f) : MonicPolynomial R :=
+  ⟨f, h.monic⟩
 
 macro_rules
   | `(tactic| monic_core) => `(tactic|
@@ -350,15 +355,15 @@ protected def isAdjoinRoot : IsAdjoinRoot (AdjoinRoot f) f where
   map_surjective := Ideal.Quotient.mkₐ_surjective _ _
   ker_map := by ext; simp [Ideal.mem_span_singleton]
 
-/-- `AdjoinRoot f` is indeed given by adjoining a root of `f`. If `f` is monic this is more
-powerful than `AdjoinRoot.isAdjoinRoot`. -/
-protected def isAdjoinRootMonic (hf : Monic f) : IsAdjoinRootMonic (AdjoinRoot f) f where
-  __ := AdjoinRoot.isAdjoinRoot f
-  monic := hf
+/-- The canonical presentation of the quotient by a monic polynomial. -/
+protected def isAdjoinRootMonic (q : MonicPolynomial R) :
+    IsAdjoinRootMonic (AdjoinRoot q.val) q.val where
+  __ := AdjoinRoot.isAdjoinRoot q.val
+  monic := q.monic
 
 @[simp]
-theorem isAdjoinRootMonic_toAdjoinRoot (hf : Monic f) :
-    (AdjoinRoot.isAdjoinRootMonic f hf).toIsAdjoinRoot = AdjoinRoot.isAdjoinRoot f := rfl
+theorem isAdjoinRootMonic_toAdjoinRoot (q : MonicPolynomial R) :
+    (AdjoinRoot.isAdjoinRootMonic q).toIsAdjoinRoot = AdjoinRoot.isAdjoinRoot q.val := rfl
 
 theorem isAdjoinRoot_map_eq_mkₐ : (AdjoinRoot.isAdjoinRoot f).map = AdjoinRoot.mkₐ f := rfl
 
@@ -378,37 +383,62 @@ variable (h : IsAdjoinRootMonic S f)
 
 open IsAdjoinRoot
 
-theorem map_modByMonic (g : R[X]) : h.map (g %ₘ f) = h.map g := by
+theorem map_modByMonic (g : R[X]) : h.map (g %ₘ h.monicPolynomial) = h.map g := by
   rw [← RingHom.sub_mem_ker_iff, mem_ker_map, modByMonic_eq_sub_mul_div, sub_right_comm,
     sub_self, zero_sub, dvd_neg]
   exact ⟨_, rfl⟩
 
-theorem modByMonic_repr_map (g : R[X]) : h.repr (h.map g) %ₘ f = g %ₘ f :=
-  modByMonic_eq_of_dvd_sub h.monic <| by rw [← h.mem_ker_map, RingHom.sub_mem_ker_iff, map_repr]
+theorem modByMonic_repr_map (g : R[X]) :
+    h.repr (h.map g) %ₘ h.monicPolynomial = g %ₘ h.monicPolynomial :=
+  modByMonic_eq_of_dvd_sub h.monicPolynomial <| by
+    rw [← h.mem_ker_map, RingHom.sub_mem_ker_iff, map_repr]
 
-/-- `IsAdjoinRoot.modByMonicHom` sends the equivalence class of `f` mod `g` to `f %ₘ g`. -/
-def modByMonicHom : S →ₗ[R] R[X] where
-  toFun x := h.repr x %ₘ f
-  map_add' x y := by
-    conv_lhs =>
-      rw [← h.map_repr x, ← h.map_repr y, ← map_add, h.modByMonic_repr_map, add_modByMonic]
-  map_smul' c x := by
-    rw [RingHom.id_apply, ← h.map_repr x, Algebra.smul_def, h.algebraMap_apply, ← map_mul,
-        h.modByMonic_repr_map, ← smul_eq_C_mul, smul_modByMonic, h.map_repr]
+/-- Transport the linear remainder section along the algebra equivalence supplied by `h`.
+Its value on `h.map g` is the remainder of `g`, independently of the representative. -/
+def modByMonicHom : S →ₗ[R] R[X] :=
+  (AdjoinRoot.modByMonicHom h.monicPolynomial).comp h.adjoinRootAlgEquiv.symm.toLinearMap
 
 @[simp]
-theorem modByMonicHom_map (g : R[X]) : h.modByMonicHom (h.map g) = g %ₘ f :=
-  h.modByMonic_repr_map g
+theorem modByMonicHom_map (g : R[X]) :
+    h.modByMonicHom (h.map g) = g %ₘ h.monicPolynomial := by
+  change AdjoinRoot.modByMonicHom h.monicPolynomial (h.adjoinRootAlgEquiv.symm (h.map g)) = _
+  rw [← h.adjoinRootAlgEquiv_apply_mk, AlgEquiv.symm_apply_apply]
+  rfl
 
 @[simp]
 theorem map_modByMonicHom (x : S) : h.map (h.modByMonicHom x) = x := by
-  simp [modByMonicHom, map_modByMonic, map_repr]
+  obtain ⟨g, rfl⟩ := h.map_surjective x
+  rw [modByMonicHom_map, map_modByMonic]
+
+theorem degree_modByMonicHom_lt [Nontrivial R] (x : S) :
+    (h.modByMonicHom x).degree < f.degree := by
+  obtain ⟨g, rfl⟩ := h.map_surjective x
+  rw [modByMonicHom_map]
+  exact degree_modByMonic_lt _ h.monicPolynomial
+
+/-- A reduced representative is characterized by its image and its degree.
+The zero alternative also covers the subsingleton coefficient ring. -/
+theorem modByMonicHom_eq_iff (x : S) (g : R[X]) :
+    h.modByMonicHom x = g ↔ h.map g = x ∧ (g = 0 ∨ g.degree < f.degree) := by
+  constructor
+  · rintro rfl
+    refine ⟨h.map_modByMonicHom _, ?_⟩
+    cases subsingleton_or_nontrivial R
+    · exact .inl (Subsingleton.elim ..)
+    · exact .inr (h.degree_modByMonicHom_lt x)
+  · rintro ⟨rfl, hg⟩
+    rcases hg with rfl | hg
+    · simp
+    nontriviality R
+    rw [h.modByMonicHom_map]
+    exact (Polynomial.modByMonic_eq_self_iff h.monicPolynomial).mpr hg
 
 @[simp]
 theorem modByMonicHom_root_pow {n : ℕ} (hdeg : n < natDegree f) :
     h.modByMonicHom (h.root ^ n) = X ^ n := by
   nontriviality R
-  rw [← h.map_X, ← map_pow, modByMonicHom_map, modByMonic_eq_self_iff h.monic, degree_X_pow]
+  rw [← h.map_X, ← map_pow, modByMonicHom_map, modByMonic_eq_self_iff h.monicPolynomial,
+    degree_X_pow]
   contrapose! hdeg
   simpa [natDegree_le_iff_degree_le] using hdeg
 
@@ -431,15 +461,14 @@ def basis : Basis (Fin (natDegree f)) R S where
     refine Set.mem_range.mpr ⟨⟨i, ?_⟩, rfl⟩
     contrapose! hi
     simp only [Polynomial.toFinsupp_apply, Classical.not_not, Finsupp.mem_support_iff, Ne,
-      modByMonicHom, LinearMap.coe_mk, Finset.mem_coe]
-    obtain rfl | hf := eq_or_ne f 1
-    · simp
-    · exact coeff_eq_zero_of_natDegree_lt <| (natDegree_modByMonic_lt _ h.monic hf).trans_le hi
+      Finset.mem_coe]
+    exact coeff_eq_zero_of_degree_lt
+      ((h.degree_modByMonicHom_lt x).trans_le (Polynomial.degree_le_of_natDegree_le hi))
   repr.right_inv g := by
     nontriviality R
     ext i
     simp only [h.modByMonicHom_map, Finsupp.comapDomain_apply, Polynomial.toFinsupp_apply]
-    rw [(Polynomial.modByMonic_eq_self_iff h.monic).mpr, Polynomial.coeff]
+    rw [(Polynomial.modByMonic_eq_self_iff h.monicPolynomial).mpr, Polynomial.coeff]
     · rw [Finsupp.mapDomain_apply_of_injective Fin.val_injective]
     rw [degree_eq_natDegree h.monic.ne_zero, degree_lt_iff_coeff_zero]
     intro m hm
@@ -491,7 +520,7 @@ See `finrank_quotient_span_eq_natDegree` for a more general version over a field
 -/
 theorem _root_.finrank_quotient_span_eq_natDegree' [StrongRankCondition R] (hf : f.Monic) :
     Module.finrank R (R[X] ⧸ Ideal.span {f}) = f.natDegree :=
-  (AdjoinRoot.isAdjoinRootMonic _ hf).finrank
+  (AdjoinRoot.isAdjoinRootMonic ⟨f, hf⟩).finrank
 
 /-- `IsAdjoinRootMonic.liftPolyₗ` lifts a linear map on polynomials to a linear map on `S`. -/
 @[simps!]
@@ -514,11 +543,9 @@ theorem coeff_apply_coe (z : S) (i : Fin (natDegree f)) : h.coeff z i = h.basis.
   h.coeff_apply_lt z i i.prop
 
 theorem coeff_apply_le (z : S) (i : ℕ) (hi : natDegree f ≤ i) : h.coeff z i = 0 := by
-  simp only [coeff, liftPolyₗ_apply, LinearMap.coe_mk, AddHom.coe_mk]
   nontriviality R
-  exact
-    Polynomial.coeff_eq_zero_of_degree_lt
-      ((degree_modByMonic_lt _ h.monic).trans_le (Polynomial.degree_le_of_natDegree_le hi))
+  exact Polynomial.coeff_eq_zero_of_degree_lt
+    ((h.degree_modByMonicHom_lt z).trans_le (Polynomial.degree_le_of_natDegree_le hi))
 
 theorem coeff_apply (z : S) (i : ℕ) :
     h.coeff z i = if hi : i < natDegree f then h.basis.repr z ⟨i, hi⟩ else 0 := by
@@ -692,10 +719,11 @@ theorem Algebra.adjoin.powerBasis'_minpoly_gen [IsDomain R] [IsDomain S] [IsTors
   have :=
     isTorsionFree_of_prime_of_degree_ne_zero (prime_of_isIntegrallyClosed hx')
       (degree_pos hx').ne'
+  let q : MonicPolynomial R := ⟨minpoly R x, monic hx'⟩
   rw [← minpolyGen_eq, adjoin.powerBasis', minpolyGen_map, minpolyGen_eq,
     AdjoinRoot.powerBasis'_gen, ← isAdjoinRoot_root_eq_root _,
-    ← isAdjoinRootMonic_toAdjoinRoot _ (monic hx'),
-    minpoly_eq (AdjoinRoot.isAdjoinRootMonic _ (monic hx')) (irreducible hx')]
+    ← isAdjoinRootMonic_toAdjoinRoot q,
+    minpoly_eq (AdjoinRoot.isAdjoinRootMonic q) (irreducible hx')]
 
 end Algebra
 

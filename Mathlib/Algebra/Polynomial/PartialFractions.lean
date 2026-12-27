@@ -95,13 +95,13 @@ section Mul
 
 section OneDenominator
 
-/-- Let `R` be a commutative ring and `f g : R[X]`. Let `n` be a natural number.
+/-- Let `R` be a commutative ring, `f : R[X]`, `g : MonicPolynomial R` and `n` a natural number.
 Then `f` can be written in the form `g ^ n * (q + ∑ i : Fin n, r i / g ^ (i + 1))`, where
 `degree (r i) < degree g` and the denominator cancels formally.
 See `quo_mul_pow_add_sum_rem_mul_pow_unique` for the uniqueness of this representation. -/
-theorem eq_quo_mul_pow_add_sum_rem_mul_pow [Nontrivial R] (f : R[X]) {g : R[X]} (hg : g.Monic)
-    (n : ℕ) : ∃ (q : R[X]) (r : Fin n → R[X]), (∀ i, (r i).degree < g.degree) ∧
-      f = q * g ^ n + ∑ i, r i * g ^ i.1 := by
+theorem eq_quo_mul_pow_add_sum_rem_mul_pow [Nontrivial R] (f : R[X]) (g : MonicPolynomial R)
+    (n : ℕ) : ∃ (q : R[X]) (r : Fin n → R[X]), (∀ i, (r i).degree < (g : R[X]).degree) ∧
+      f = q * (g : R[X]) ^ n + ∑ i, r i * (g : R[X]) ^ i.1 := by
   induction n with
   | zero => simp
   | succ n ih =>
@@ -109,20 +109,21 @@ theorem eq_quo_mul_pow_add_sum_rem_mul_pow [Nontrivial R] (f : R[X]) {g : R[X]} 
     refine ⟨q /ₘ g, Fin.snoc r (q %ₘ g), fun i => ?_, hf.trans ?_⟩
     · cases i using Fin.lastCases with
       | cast i => simpa using hr i
-      | last => simpa using degree_modByMonic_lt q hg
+      | last => simpa using degree_modByMonic_lt q g
     · rw [Fin.sum_univ_castSucc, ← add_rotate', Fin.snoc_last, Fin.val_last,
-        ← add_assoc, pow_succ', ← mul_assoc, ← add_mul, mul_comm (q /ₘ g) g,
+        ← add_assoc, pow_succ', ← mul_assoc, ← add_mul, mul_comm (q /ₘ g) (g : R[X]),
         modByMonic_add_div q]
       simp
 
-/-- Let `R` be a commutative ring and `f g : R[X]`. Let `n` be a natural number.
+/-- Let `R` be a commutative ring, `f : R[X]`, `g : MonicPolynomial R` and `n` a natural number.
 Then `f` can be written in the form `g ^ n * (q + ∑ i : Fin n, r i / g ^ (i + 1))`
 in at most one way, where `degree (r i) < degree g` and the denominator cancels formally.
 See `eq_quo_mul_pow_add_sum_rem_mul_pow` for the existence of such a representation. -/
-theorem quo_mul_pow_add_sum_rem_mul_pow_unique {g : R[X]} (hg : g.Monic) {n : ℕ}
+theorem quo_mul_pow_add_sum_rem_mul_pow_unique (g : MonicPolynomial R) {n : ℕ}
     {q₁ q₂ : R[X]} {r₁ r₂ : Fin n → R[X]}
-    (hr₁ : ∀ i, (r₁ i).degree < g.degree) (hr₂ : ∀ i, (r₂ i).degree < g.degree)
-    (hf : q₁ * g ^ n + ∑ i, r₁ i * g ^ i.1 = q₂ * g ^ n + ∑ i, r₂ i * g ^ i.1) :
+    (hr₁ : ∀ i, (r₁ i).degree < (g : R[X]).degree) (hr₂ : ∀ i, (r₂ i).degree < (g : R[X]).degree)
+    (hf : q₁ * (g : R[X]) ^ n + ∑ i, r₁ i * (g : R[X]) ^ i.1 =
+      q₂ * (g : R[X]) ^ n + ∑ i, r₂ i * (g : R[X]) ^ i.1) :
     q₁ = q₂ ∧ r₁ = r₂ := by
   induction n generalizing q₁ q₂ with
   | zero => exact ⟨by simpa using hf, funext Fin.rec0⟩
@@ -131,13 +132,14 @@ theorem quo_mul_pow_add_sum_rem_mul_pow_unique {g : R[X]} (hg : g.Monic) {n : �
     cases r₂ using Fin.snocCases with | snoc rs₂ r₂
     simp only [Fin.sum_univ_castSucc, Fin.snoc_castSucc,
       Fin.val_castSucc, Fin.snoc_last, Fin.val_last] at hf
-    rw [← add_rotate' (r₁ * g ^ n), ← add_rotate' (r₂ * g ^ n), pow_succ', ← mul_assoc, ← mul_assoc,
-      ← add_assoc, ← add_assoc, ← add_mul, ← add_mul, ← mul_comm g, ← mul_comm g] at hf
+    rw [← add_rotate' (r₁ * (g : R[X]) ^ n), ← add_rotate' (r₂ * (g : R[X]) ^ n),
+      pow_succ', ← mul_assoc, ← mul_assoc, ← add_assoc, ← add_assoc, ← add_mul, ← add_mul,
+      ← mul_comm (g : R[X]), ← mul_comm (g : R[X])] at hf
     obtain ⟨hqr, hrs⟩ := ih
       (fun i => by simpa using hr₁ i.castSucc)
       (fun i => by simpa using hr₂ i.castSucc) hf
-    obtain ⟨hq₁, hrr₁⟩ := div_modByMonic_unique q₁ r₁ hg ⟨rfl, by simpa using hr₁ (Fin.last n)⟩
-    obtain ⟨hq₂, hrr₂⟩ := div_modByMonic_unique q₂ r₂ hg ⟨rfl, by simpa using hr₂ (Fin.last n)⟩
+    obtain ⟨hq₁, hrr₁⟩ := div_modByMonic_unique q₁ r₁ g ⟨rfl, by simpa using hr₁ (Fin.last n)⟩
+    obtain ⟨hq₂, hrr₂⟩ := div_modByMonic_unique q₂ r₂ g ⟨rfl, by simpa using hr₂ (Fin.last n)⟩
     exact ⟨hq₁.symm.trans (hqr ▸ hq₂), congrArg₂ Fin.snoc hrs (hrr₁.symm.trans (hqr ▸ hrr₂))⟩
 
 end OneDenominator
@@ -168,33 +170,33 @@ theorem eq_quo_mul_prod_add_sum_rem_mul_prod [Nontrivial R] {ι : Type*} [Decida
       else
         ⟨0, 0, fun hj => (h ⟨hj, hjs hj⟩).elim⟩
     choose a b hab using hc
-    have hgi : (g i).Monic := hg.1
-    refine ⟨(q + ∑ j ∈ s, r j * b j %ₘ g i) /ₘ g i + ∑ j ∈ s,
-        (r j * b j /ₘ g i + if hj : j ∈ s then divByMonic (r j * a j) (g j) (hg.2 j hj) else 0),
+    let gi : MonicPolynomial R := ⟨g i, hg.1⟩
+    refine ⟨(q + ∑ j ∈ s, r j * b j %ₘ gi) /ₘ gi + ∑ j ∈ s,
+        (r j * b j /ₘ gi + if hj : j ∈ s then r j * a j /ₘ ⟨g j, hg.2 j hj⟩ else 0),
       Function.update
-        (fun j => if hj : j ∈ s then modByMonic (r j * a j) (g j) (hg.2 j hj) else 0) i
-        ((q + ∑ j ∈ s, r j * b j %ₘ g i) %ₘ g i),
+        (fun j => if hj : j ∈ s then r j * a j %ₘ ⟨g j, hg.2 j hj⟩ else 0) i
+        ((q + ∑ j ∈ s, r j * b j %ₘ gi) %ₘ gi),
       ?_, hf.trans ?_⟩
     · rw [Finset.forall_mem_cons, Function.update_self]
-      refine ⟨degree_modByMonic_lt _ hg.1, fun j hj => ?_⟩
+      refine ⟨degree_modByMonic_lt _ gi, fun j hj => ?_⟩
       rw [Function.update_of_ne (hjs hj).symm]
       simp only [hj, ↓reduceDIte]
-      exact degree_modByMonic_lt _ (hg.2 j hj)
+      exact degree_modByMonic_lt _ ⟨g j, hg.2 j hj⟩
     · rw [Finset.prod_cons, Finset.sum_cons, Function.update_self, Finset.erase_cons, add_mul,
         add_add_add_comm, ← mul_assoc, ← add_mul, add_comm (_ * g i), ← mul_comm (g i),
-        modByMonic_add_div, add_mul, add_assoc, add_right_inj, Finset.sum_mul,
+        modByMonic_add_div _ gi, add_mul, add_assoc, add_right_inj, Finset.sum_mul,
         Finset.sum_mul, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
       refine Finset.sum_congr rfl fun j hj => ?_
-      have hgj : (g j).Monic := hg.2 j hj
+      let gj : MonicPolynomial R := ⟨g j, hg.2 j hj⟩
       rw [Function.update_of_ne (hjs hj).symm, Finset.erase_cons_of_ne _ (hjs hj),
         Finset.prod_cons, ← Finset.mul_prod_erase s g hj]
       simp only [hj, ↓reduceDIte]
       simp_rw [← mul_assoc, ← add_mul]
       refine congrArg (· * _) ?_
       rw [add_mul, add_mul, ← add_assoc, ← add_assoc, ← add_mul, ← mul_comm (g i),
-        modByMonic_add_div, add_assoc, mul_right_comm (_ /ₘ g j),
-        ← add_mul, add_comm (_ * g j) (_ %ₘ g j), mul_comm (_ /ₘ g j),
-        modByMonic_add_div, mul_assoc, mul_assoc, ← mul_add,
+        modByMonic_add_div _ gi, add_assoc, mul_right_comm (_ /ₘ gj),
+        ← add_mul, add_comm (_ * g j) (_ %ₘ gj), mul_comm (_ /ₘ gj),
+        modByMonic_add_div _ gj, mul_assoc, mul_assoc, ← mul_add,
         add_comm, hab j hj, mul_one]
 
 /-- Let `R` be a commutative ring and `f : R[X]`. Let `s` be a finite index set.
@@ -283,7 +285,7 @@ theorem eq_quo_mul_prod_pow_add_sum_rem_mul_prod_pow [Nontrivial R] {ι : Type*}
       (∀ j, (r' j).degree < (g i).degree) ∧
       r i = q' * g i ^ (n i) + ∑ j, r' j * g i ^ j.1 :=
     if hi : i ∈ s then
-      (eq_quo_mul_pow_add_sum_rem_mul_pow (r i) (hg i hi) (n i)).elim
+      (eq_quo_mul_pow_add_sum_rem_mul_pow (r i) ⟨g i, hg i hi⟩ (n i)).elim
         fun q' h => h.elim fun r' h => ⟨q', r', fun _ => h⟩
     else
       ⟨0, fun _ => 0, hi.elim⟩
@@ -327,7 +329,7 @@ theorem quo_mul_prod_pow_add_sum_rem_mul_prod_pow_unique {ι : Type*} [Decidable
   obtain ⟨hq, hr⟩ := quo_mul_prod_add_sum_rem_mul_prod_unique
     (fun i hi => (hg i hi).pow (n i)) (hgg.imp fun i j hij => hij.pow) (hrd hr₁) (hrd hr₂) hf
   refine ⟨hq, fun i hi => ?_⟩
-  exact (quo_mul_pow_add_sum_rem_mul_pow_unique (hg i hi) (hr₁ i hi) (hr₂ i hi)
+  exact (quo_mul_pow_add_sum_rem_mul_pow_unique ⟨g i, hg i hi⟩ (hr₁ i hi) (hr₂ i hi)
     (congrArg (0 * g i ^ n i + ·) (hr i hi))).2
 
 end ManyDenominators
