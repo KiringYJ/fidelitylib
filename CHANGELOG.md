@@ -16,6 +16,9 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Graph numberings.** For a numbering `e : V ≃ Fin n`, use `G.comap e.symm` and the
+  isomorphism `(Iso.comap e.symm G).symm`. The Turán density bound remains independent
+  of the numbering. See [#257](https://github.com/KiringYJ/fidelitylib/issues/257).
 - **Complete multipartite graphs.** `h.iso` decomposes the vertices into fibers of the
   nonadjacency quotient. A graph homomorphism acts on parts exactly when it reflects
   adjacency. Embeddings and isomorphisms can be reconstructed from maps on parts and

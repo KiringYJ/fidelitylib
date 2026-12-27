@@ -189,7 +189,8 @@ theorem isContained_of_card_edgeFinset (H : SimpleGraph W) {ε : ℝ} (hε_pos :
     (G : SimpleGraph V) [DecidableRel G.Adj] :
     #G.edgeFinset ≥ (turanDensity H + ε) * (card V).choose 2 → H ⊑ G := by
   classical
-  rw [(G.overFinIso rfl).card_edgeFinset_eq, isContained_congr Iso.refl (G.overFinIso rfl)]
+  let e := (Iso.comap (Fintype.equivFin V).symm G).symm
+  rw [e.card_edgeFinset_eq, isContained_congr_right e]
   exact Nat.find_spec (eventually_atTop.mp (eventually_isContained_of_card_edgeFinset H hε_pos))
     (card V) h_verts
 

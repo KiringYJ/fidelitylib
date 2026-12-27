@@ -697,8 +697,10 @@ theorem card_eq [Fintype V] [Fintype W] : Fintype.card V = Fintype.card W := by
   rw [← Fintype.ofEquiv_card f.toEquiv]
   convert! rfl
 
-/-- Given a bijection, there is an embedding from the comapped graph into the original
-graph. -/
+/-- A bijection identifies the pulled-back graph with the original graph.
+For a numbering `e : V ≃ Fin n`, the labeled graph is `G.comap e.symm`.
+The isomorphism `(Iso.comap e.symm G).symm` sends each vertex `v` to its label `e v`.
+Changing the numbering transports adjacency by the corresponding permutation. -/
 -- Porting note: `@[simps]` does not work here anymore since `f` is not a constructor application.
 -- `@[simps toEmbedding]` could work, but Floris suggested writing `comap_apply` for now.
 protected def comap (f : V ≃ W) (G : SimpleGraph W) : G.comap f ≃g G where
@@ -813,20 +815,5 @@ def completeBipartiteGraphCongr {V₁ V₂ W₁ W₂ : Type*} (hV : V₁ ≃ V�
     completeBipartiteGraph V₁ W₁ ≃g completeBipartiteGraph V₂ W₂ where
   __ := hV.sumCongr hW
   map_rel_iff' := by simp
-
-section Finite
-
-variable [Fintype V] {n : ℕ}
-
-/-- Given a graph over a finite vertex type `V` and a proof `hc` that `Fintype.card V = n`,
-`G.overFin n` is an isomorphic (as shown in `overFinIso`) graph over `Fin n`. -/
-noncomputable def overFin (hc : Fintype.card V = n) : SimpleGraph (Fin n) :=
-  G.comap (Fintype.equivFinOfCardEq hc).symm
-
-/-- The isomorphism between `G` and `G.overFin hc`. -/
-noncomputable def overFinIso (hc : Fintype.card V = n) : G ≃g G.overFin hc :=
-  .symm <| .comap ..
-
-end Finite
 
 end SimpleGraph
