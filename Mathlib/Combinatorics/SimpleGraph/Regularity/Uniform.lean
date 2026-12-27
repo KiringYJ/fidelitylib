@@ -15,17 +15,16 @@ public import Mathlib.SetTheory.Cardinal.Order
 /-!
 # Graph uniformity and uniform partitions
 
-In this file we define uniformity of a pair of vertices in a graph and uniformity of a partition of
-vertices of a graph. Both are also known as ε-regularity.
+This file defines uniformity for two sets of vertices and for a partition of a graph.
+Both properties are also called ε-regularity.
 
-Nonempty finsets of vertices `s` and `t` are `ε`-uniform in a graph `G` if their edge density is at
-most `ε`-far from the density of any big enough nonempty `s'` and `t'` where `s' ⊆ s`, `t' ⊆ t`.
-The definition is pretty technical, but it amounts to the edges between `s` and `t` being "random"
-The literature contains several definitions which are equivalent up to scaling `ε` by some constant
-when the partition is equitable.
+Nonempty vertex sets `s` and `t` are `ε`-uniform in a graph `G` if their edge density is less
+than `ε` away from the density of any big enough nonempty `s'` and `t'` with `s' ⊆ s`, `t' ⊆ t`.
+Each subset must contain at least an `ε` fraction of its original set. A discrepancy
+of exactly `ε` already witnesses failure of uniformity.
 
-A partition `P` of the vertices is `ε`-uniform if the proportion of `ε`-uniform pairs of parts is
-greater than `(1 - ε)`.
+A partition `P` of the vertices is `ε`-uniform if at most an `ε` proportion of its ordered
+pairs of distinct parts are nonuniform.
 
 Edge densities exist only between nonempty finsets. Uniformity of a pair therefore takes the
 nonemptiness of both finsets, and the parts of a partition supply it by their membership.
@@ -33,12 +32,12 @@ nonemptiness of both finsets, and the parts of a partition supply it by their me
 ## Main declarations
 
 * `SimpleGraph.IsUniform`: Graph uniformity of a pair of nonempty finsets of vertices.
-* `SimpleGraph.nonuniformWitness`: `G.nonuniformWitness ε s t` and `G.nonuniformWitness ε t s`
-  together witness the non-uniformity of `s` and `t`.
+* `SimpleGraph.IsNonuniformWitness`: the two subsets that jointly certify nonuniformity.
 * `Finpartition.nonUniforms`: Nonuniform pairs of parts of a partition.
 * `Finpartition.IsUniform`: Uniformity of a partition.
-* `Finpartition.nonuniformWitnesses`: For each non-uniform pair of parts of a partition, pick
-  witnesses of non-uniformity and dump them all together.
+* `Finpartition.NonuniformCuts`: a coherent choice of the two subsets for each nonuniform
+  pair of distinct parts. `SzemerediRegularity.Refinement` in the `Chunk` module uses the
+  same cuts for atomization and the energy estimates.
 
 ## References
 
@@ -119,113 +118,38 @@ lemma IsUniform.pos (hG : G.IsUniform ε s t) : 0 < ε :=
 theorem not_isUniform_zero : ¬G.IsUniform (0 : 𝕜) s t := fun h =>
   (abs_nonneg _).not_gt <| h subset_rfl subset_rfl (by simp) (by simp) hs ht
 
+/-- A pair of nonempty subsets witnessing failure of uniformity. The discrepancy
+may equal `ε`, since the uniformity condition is strict. -/
+structure IsNonuniformWitness (G : SimpleGraph α) [DecidableRel G.Adj] (ε : 𝕜)
+    (s t A B : Finset α) : Prop where
+  left_subset : A ⊆ s
+  right_subset : B ⊆ t
+  left_nonempty : A.Nonempty
+  right_nonempty : B.Nonempty
+  left_card : #s * ε ≤ #A
+  right_card : #t * ε ≤ #B
+  discrepancy : ε ≤ |G.edgeDensity A B left_nonempty right_nonempty -
+    G.edgeDensity s t (left_nonempty.mono left_subset) (right_nonempty.mono right_subset)|
+
+theorem IsNonuniformWitness.symm {A B : Finset α} (h : G.IsNonuniformWitness ε s t A B) :
+    G.IsNonuniformWitness ε t s B A := by
+  refine ⟨h.right_subset, h.left_subset, h.right_nonempty, h.left_nonempty, h.right_card,
+    h.left_card, ?_⟩
+  rw [edgeDensity_comm _ B, edgeDensity_comm _ t]
+  exact h.discrepancy
+
 theorem not_isUniform_iff :
-    ¬G.IsUniform ε s t ↔ ∃ s', s' ⊆ s ∧ ∃ t', t' ⊆ t ∧ #s * ε ≤ #s' ∧ #t * ε ≤ #t' ∧
-      ∃ (hs' : s'.Nonempty) (ht' : t'.Nonempty), ε ≤ |G.edgeDensity s' t' - G.edgeDensity s t| := by
+    ¬G.IsUniform ε s t ↔ ∃ A B, G.IsNonuniformWitness ε s t A B := by
   unfold IsUniform
-  simp only [not_forall, not_lt, exists_prop, Rat.cast_abs, Rat.cast_sub]
-
-variable (G)
-
-/-- An arbitrary pair of subsets witnessing the non-uniformity of `(s, t)`. If `(s, t)` is uniform,
-returns `(s, t)`. Witnesses for `(s, t)` and `(t, s)` don't necessarily match. See
-`SimpleGraph.nonuniformWitness`. -/
-noncomputable def nonuniformWitnesses (ε : 𝕜) (s t : Finset α)
-    (hs : s.Nonempty := by first | assumption | fail "uniformity needs a nonempty left set")
-    (ht : t.Nonempty := by first | assumption | fail "uniformity needs a nonempty right set") :
-    Finset α × Finset α :=
-  if h : ¬G.IsUniform ε s t then
-    ((not_isUniform_iff.1 h).choose, (not_isUniform_iff.1 h).choose_spec.2.choose)
-  else (s, t)
-
-/-- The witnesses of the non-uniformity of `(s, t)` satisfy all the defining conditions. -/
-private theorem nonuniformWitnesses_mem (h : ¬G.IsUniform ε s t) :
-    (G.nonuniformWitnesses ε s t).1 ⊆ s ∧ (G.nonuniformWitnesses ε s t).2 ⊆ t ∧
-      #s * ε ≤ #(G.nonuniformWitnesses ε s t).1 ∧ #t * ε ≤ #(G.nonuniformWitnesses ε s t).2 ∧
-      ∃ (hs' : (G.nonuniformWitnesses ε s t).1.Nonempty)
-        (ht' : (G.nonuniformWitnesses ε s t).2.Nonempty),
-        ε ≤ |G.edgeDensity (G.nonuniformWitnesses ε s t).1 (G.nonuniformWitnesses ε s t).2 -
-          G.edgeDensity s t| := by
-  rw [nonuniformWitnesses, dite_eq_left h]
-  obtain ⟨h₁, h₂⟩ := (not_isUniform_iff.1 h).choose_spec
-  obtain ⟨h₃, h₄⟩ := h₂.choose_spec
-  exact ⟨h₁, h₃, h₄⟩
-
-theorem left_nonuniformWitnesses_subset (h : ¬G.IsUniform ε s t) :
-    (G.nonuniformWitnesses ε s t).1 ⊆ s :=
-  (G.nonuniformWitnesses_mem h).1
-
-theorem left_nonuniformWitnesses_card (h : ¬G.IsUniform ε s t) :
-    #s * ε ≤ #(G.nonuniformWitnesses ε s t).1 :=
-  (G.nonuniformWitnesses_mem h).2.2.1
-
-theorem left_nonuniformWitnesses_nonempty (h : ¬G.IsUniform ε s t) :
-    (G.nonuniformWitnesses ε s t).1.Nonempty :=
-  (G.nonuniformWitnesses_mem h).2.2.2.2.fst
-
-theorem right_nonuniformWitnesses_subset (h : ¬G.IsUniform ε s t) :
-    (G.nonuniformWitnesses ε s t).2 ⊆ t :=
-  (G.nonuniformWitnesses_mem h).2.1
-
-theorem right_nonuniformWitnesses_card (h : ¬G.IsUniform ε s t) :
-    #t * ε ≤ #(G.nonuniformWitnesses ε s t).2 :=
-  (G.nonuniformWitnesses_mem h).2.2.2.1
-
-theorem right_nonuniformWitnesses_nonempty (h : ¬G.IsUniform ε s t) :
-    (G.nonuniformWitnesses ε s t).2.Nonempty :=
-  (G.nonuniformWitnesses_mem h).2.2.2.2.snd.fst
-
-theorem nonuniformWitnesses_spec (h : ¬G.IsUniform ε s t) :
-    ε ≤ |G.edgeDensity (G.nonuniformWitnesses ε s t).1 (G.nonuniformWitnesses ε s t).2
-          (G.left_nonuniformWitnesses_nonempty h) (G.right_nonuniformWitnesses_nonempty h) -
-        G.edgeDensity s t| :=
-  (G.nonuniformWitnesses_mem h).2.2.2.2.snd.snd
-
-open scoped Classical in
-/-- Arbitrary witness of non-uniformity. `G.nonuniformWitness ε s t` and
-`G.nonuniformWitness ε t s` form a pair of subsets witnessing the non-uniformity of `(s, t)`. If
-`(s, t)` is uniform, returns `s`. -/
-noncomputable def nonuniformWitness (ε : 𝕜) (s t : Finset α)
-    (hs : s.Nonempty := by first | assumption | fail "uniformity needs a nonempty left set")
-    (ht : t.Nonempty := by first | assumption | fail "uniformity needs a nonempty right set") :
-    Finset α :=
-  if WellOrderingRel s t then (G.nonuniformWitnesses ε s t).1 else (G.nonuniformWitnesses ε t s).2
-
-theorem nonuniformWitness_subset (h : ¬G.IsUniform ε s t) : G.nonuniformWitness ε s t ⊆ s := by
-  unfold nonuniformWitness
-  split_ifs
-  · exact G.left_nonuniformWitnesses_subset h
-  · exact G.right_nonuniformWitnesses_subset fun i => h i.symm
-
-theorem le_card_nonuniformWitness (h : ¬G.IsUniform ε s t) :
-    #s * ε ≤ #(G.nonuniformWitness ε s t) := by
-  unfold nonuniformWitness
-  split_ifs
-  · exact G.left_nonuniformWitnesses_card h
-  · exact G.right_nonuniformWitnesses_card fun i => h i.symm
-
-theorem nonuniformWitness_nonempty (h : ¬G.IsUniform ε s t) :
-    (G.nonuniformWitness ε s t).Nonempty := by
-  unfold nonuniformWitness
-  split_ifs
-  · exact G.left_nonuniformWitnesses_nonempty h
-  · exact G.right_nonuniformWitnesses_nonempty fun i => h i.symm
-
-theorem nonuniformWitness_spec (h₁ : s ≠ t) (h₂ : ¬G.IsUniform ε s t) : ε ≤ |G.edgeDensity
-    (G.nonuniformWitness ε s t) (G.nonuniformWitness ε t s) (G.nonuniformWitness_nonempty h₂)
-    (G.nonuniformWitness_nonempty fun i => h₂ i.symm) - G.edgeDensity s t| := by
-  suffices ∀ (hst : (G.nonuniformWitness ε s t).Nonempty)
-      (hts : (G.nonuniformWitness ε t s).Nonempty), ε ≤ |G.edgeDensity (G.nonuniformWitness ε s t)
-        (G.nonuniformWitness ε t s) hst hts - G.edgeDensity s t| from this _ _
-  unfold nonuniformWitness
-  rcases trichotomous_of WellOrderingRel s t with (lt | rfl | gt)
-  · rw [ite_eq_left lt, ite_eq_right (asymm lt)]
-    exact fun _ _ ↦ G.nonuniformWitnesses_spec h₂
-  · cases h₁ rfl
-  · rw [ite_eq_right (asymm gt), ite_eq_left gt]
-    intro _ _
-    rw [edgeDensity_comm, edgeDensity_comm _ s]
-    apply G.nonuniformWitnesses_spec fun i => h₂ i.symm
+  simp only [not_forall, not_lt, exists_prop]
+  constructor
+  · rintro ⟨A, hA, B, hB, hc, hd, ha, hb, he⟩
+    refine ⟨A, B, hA, hB, ha, hb, hc, hd, ?_⟩
+    rwa [Rat.cast_abs, Rat.cast_sub]
+  · rintro ⟨A, B, h⟩
+    refine ⟨A, h.left_subset, B, h.right_subset, h.left_card, h.right_card,
+      h.left_nonempty, h.right_nonempty, ?_⟩
+    simpa only [Rat.cast_abs, Rat.cast_sub] using h.discrepancy
 
 end SimpleGraph
 
@@ -308,26 +232,65 @@ theorem isUniformOfEmpty (hP : P.parts = ∅) : P.IsUniform G ε := by
 theorem nonempty_of_not_uniform (h : ¬P.IsUniform G ε) : P.parts.Nonempty :=
   nonempty_of_ne_empty fun h₁ => h <| isUniformOfEmpty h₁
 
-variable (P G ε) (s : Finset α)
+lemma left_mem_of_mem_nonUniforms (h : (u, v) ∈ P.nonUniforms G ε) : u ∈ P.parts := by
+  obtain ⟨hu, -⟩ := (P.mk_mem_nonUniforms G).mp h
+  exact hu
 
-/-- A choice of witnesses of non-uniformity among the parts of a finpartition. -/
-noncomputable def nonuniformWitnesses
-    (hs : s.Nonempty := by first | assumption | fail "uniformity needs a nonempty left set") :
-    Finset (Finset α) :=
-  {t ∈ P.parts.attach | s ≠ t.1 ∧ ¬G.IsUniform ε s t.1 hs (P.nonempty_of_mem_parts t.2)}.image
-    fun t ↦ G.nonuniformWitness ε s t.1 hs (P.nonempty_of_mem_parts t.2)
+lemma swap_mem_nonUniforms (h : (u, v) ∈ P.nonUniforms G ε) : (v, u) ∈ P.nonUniforms G ε := by
+  obtain ⟨hu, hv, hne, hnot⟩ := (P.mk_mem_nonUniforms G).mp h
+  exact (P.mk_mem_nonUniforms G).mpr ⟨hv, hu, hne.symm, fun h ↦ hnot h.symm⟩
 
-variable {P G ε s} {hs : s.Nonempty} {t : Finset α}
+/-- For each ordered nonuniform pair of distinct parts, a cut of the first part.
+The cuts for the two orientations must form a single witness. Uniform pairs and
+diagonal pairs need no data. -/
+structure NonuniformCuts (P : Finpartition A) (G : SimpleGraph α) [DecidableRel G.Adj]
+    (ε : 𝕜) where
+  /-- The subset of the first block used for this ordered pair. -/
+  cut : ∀ {u v}, (u, v) ∈ P.nonUniforms G ε → Finset α
+  isWitness : ∀ {u v} (h : (u, v) ∈ P.nonUniforms G ε),
+    G.IsNonuniformWitness ε u v (cut h) (cut (swap_mem_nonUniforms h))
 
-lemma card_nonuniformWitnesses_le :
-    #(P.nonuniformWitnesses G ε s hs) ≤
-      #{t ∈ P.parts.attach | s ≠ t.1 ∧ ¬G.IsUniform ε s t.1 hs (P.nonempty_of_mem_parts t.2)} :=
-  card_image_le
+/-- Coherent cuts exist. The order used to orient each pair is local to this proof. -/
+theorem nonempty_nonuniformCuts (P : Finpartition A) (G : SimpleGraph α) [DecidableRel G.Adj]
+    (ε : 𝕜) : Nonempty (P.NonuniformCuts G ε) := by
+  classical
+  have hex : ∀ u v, (u, v) ∈ P.nonUniforms G ε → ∃ B C,
+      G.IsNonuniformWitness ε u v B C := by
+    intro u v h
+    obtain ⟨hu, hv, _, hn⟩ := (P.mk_mem_nonUniforms G).mp h
+    exact SimpleGraph.not_isUniform_iff.mp hn
+  choose left right hw using hex
+  refine ⟨⟨fun {u v} h ↦ if WellOrderingRel u v then left u v h
+    else right v u (swap_mem_nonUniforms h), ?_⟩⟩
+  intro u v h
+  obtain ⟨_, _, hne, _⟩ := (P.mk_mem_nonUniforms G).mp h
+  rcases trichotomous_of WellOrderingRel u v with huv | rfl | hvu
+  · rw [ite_eq_left huv, ite_eq_right (asymm huv)]
+    exact hw u v h
+  · exact (hne rfl).elim
+  · rw [ite_eq_right (asymm hvu), ite_eq_left hvu]
+    exact (hw v u (swap_mem_nonUniforms h)).symm
 
-theorem nonuniformWitness_mem_nonuniformWitnesses {ht' : t.Nonempty} (h : ¬G.IsUniform ε s t)
-    (ht : t ∈ P.parts) (hst : s ≠ t) :
-    G.nonuniformWitness ε s t ∈ P.nonuniformWitnesses G ε s :=
-  mem_image.2 ⟨⟨t, ht⟩, mem_filter.2 ⟨mem_attach _ _, hst, h⟩, rfl⟩
+namespace NonuniformCuts
+
+variable (W : P.NonuniformCuts G ε)
+
+/-- The cuts of `u` used to form its atoms. Repeated cuts contribute only once. -/
+noncomputable def cuts (u : Finset α) : Finset (Finset α) :=
+  {v ∈ P.parts | (u, v) ∈ P.nonUniforms G ε}.attach.image fun v ↦
+    W.cut ((mem_filter (p := fun w ↦ (u, w) ∈ P.nonUniforms G ε)).mp v.2).2
+
+theorem card_cuts_le (u : Finset α) : #(W.cuts u) ≤ #P.parts := by
+  unfold cuts
+  grw [card_image_le, card_attach, card_filter_le]
+
+theorem cut_mem_cuts (h : (u, v) ∈ P.nonUniforms G ε) : W.cut h ∈ W.cuts u := by
+  have hv := left_mem_of_mem_nonUniforms (swap_mem_nonUniforms h)
+  have hv' : v ∈ {w ∈ P.parts | (u, w) ∈ P.nonUniforms G ε} := mem_filter.mpr ⟨hv, h⟩
+  unfold cuts
+  exact mem_image.mpr ⟨⟨v, hv'⟩, mem_attach _ _, rfl⟩
+
+end NonuniformCuts
 
 /-! ### Equipartitions -/
 

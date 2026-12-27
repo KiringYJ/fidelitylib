@@ -22,16 +22,12 @@ This statement is very robust to tweaking and many different versions exist. Her
 version where the resulting partition is equitable (aka an *equipartition*), namely all parts have
 the same size up to a difference of `1`.
 
-The proof we formalise goes as follows:
-1. Define an auxiliary measure of edge density, the *energy* of a partition.
-2. Start with an arbitrary equipartition of size `l`.
-3. Repeatedly break up the parts of the current equipartition in a big but controlled number of
-  parts. The key point is to break along the witnesses of non-uniformity, so that a lesser portion
-  of the pairs of parts are non-`ε`-uniform.
-4. Check that this results in an equipartition with an energy greater than the energy of the current
-  partition, plus some constant.
-5. Since the energy is between zero and one, we can't run this process forever. Check that when the
-  process stops we have an `ε`-uniform equipartition.
+When the graph has at most `bound ε l` vertices, use the partition into singletons.
+Otherwise start with an equipartition of size `initialBound ε l`. If it is not uniform,
+choose paired witnesses of nonuniformity and cut each block into atoms. Approximate
+these atoms by certified chunks and combine the chunks into the next equipartition.
+Each such step increases the energy by at least `ε ^ 5 / 4`. Since the energy is at most
+one, this process reaches a uniform equipartition after a bounded number of steps.
 
 This file only contains the final result. The supporting material is spread across the
 `Combinatorics/SimpleGraph/Regularity` folder:
@@ -41,11 +37,11 @@ This file only contains the final result. The supporting material is spread acro
   partition.
 * `Combinatorics/SimpleGraph/Regularity/Uniform`: Definition of uniformity of a simple graph along
   a pair of parts and along a partition.
-* `Combinatorics/SimpleGraph/Regularity/Equitabilise`: Construction of an equipartition with
+* `Combinatorics/SimpleGraph/Regularity/Equitabilise`: Existence of an equipartition with
   a prescribed number of parts of each size and almost refining a given partition.
-* `Combinatorics/SimpleGraph/Regularity/Chunk`: Break up one part of the current equipartition.
-  Check that density between non-uniform parts increases, and that density between uniform parts
-  doesn't decrease too much.
+* `Combinatorics/SimpleGraph/Regularity/Chunk`: Fix coherent cuts and certified chunks.
+  Bound the average squared edge density between pairs of new parts and prove a gain
+  for nonuniform pairs of original blocks.
 * `Combinatorics/SimpleGraph/Regularity/Increment`: Gather all those broken up parts into the new
   equipartition (aka *increment partition*). Check that energy increases by at least a fixed amount.
 * `Combinatorics/SimpleGraph/Regularity/Lemma`: Wrap everything up into an induction on the energy.
@@ -147,11 +143,13 @@ theorem szemeredi_regularity (hε : 0 < ε) (hl : l ≤ card α) :
   have hPα : #P.parts * 16 ^ #P.parts ≤ card α :=
     (Nat.mul_le_mul hsize (Nat.pow_le_pow_right (by simp) hsize)).trans hα
   -- We return the increment equipartition of `P`, which has energy `≥ ε ^ 5 / 4 * (i + 1)`.
-  refine ⟨increment hP₁ G ε, increment_isEquipartition hP₁ G ε, ?_, ?_, Or.inr <| le_trans ?_ <|
-    energy_increment hP₁ ((seven_le_initialBound ε l).trans hP₂) hεl' hPα huniform hε.le hε₁⟩
-  · rw [card_increment hPα huniform]
+  obtain ⟨W⟩ := P.nonempty_nonuniformCuts G ε
+  obtain ⟨R, -⟩ := exists_refinement hP₁ W
+  refine ⟨R.increment, R.increment_isEquipartition, ?_, ?_, Or.inr <| le_trans ?_ <|
+    R.energy_increment ((seven_le_initialBound ε l).trans hP₂) hεl' hPα huniform hε.le hε₁⟩
+  · rw [R.card_increment hPα huniform]
     exact hP₂.trans (le_stepBound _)
-  · rw [card_increment hPα huniform, iterate_succ_apply']
+  · rw [R.card_increment hPα huniform, iterate_succ_apply']
     exact stepBound_mono hP₃
   · rw [Nat.cast_succ, mul_add, mul_one]
     gcongr

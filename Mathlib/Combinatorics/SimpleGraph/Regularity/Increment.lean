@@ -19,11 +19,9 @@ This entire file is internal to the proof of Szemerédi Regularity Lemma.
 
 ## Main declarations
 
-* `SzemerediRegularity.increment`: The increment partition.
-* `SzemerediRegularity.card_increment`: The increment partition is much bigger than the original,
-  but by a controlled amount.
-* `SzemerediRegularity.energy_increment`: The increment partition has energy greater than the
-  original by a known (small) fixed amount.
+* `SzemerediRegularity.Refinement.increment`: glue the supplied chunks together.
+* `SzemerediRegularity.Refinement.card_increment`: the exact size under the size hypothesis.
+* `SzemerediRegularity.Refinement.energy_increment`: the uniform lower bound for the energy gain.
 
 ## Implementation notes
 
@@ -49,26 +47,22 @@ open Finset Fintype SimpleGraph SzemerediRegularity
 open scoped SzemerediRegularity.Positivity
 
 variable {α : Type*} [Fintype α] [DecidableEq α] {P : Finpartition (univ : Finset α)}
-  (hP : P.IsEquipartition) (G : SimpleGraph α) [DecidableRel G.Adj] (ε : ℝ)
+  {G : SimpleGraph α} [DecidableRel G.Adj] {ε : ℝ}
 
-namespace SzemerediRegularity
+namespace SzemerediRegularity.Refinement
 
-/-- The **increment partition** in Szemerédi's Regularity Lemma.
+variable (R : Refinement P G ε)
 
-If an equipartition is *not* uniform, then the increment partition is a (much bigger) equipartition
-with a slightly higher energy. This is helpful since the energy is bounded by a constant (see
-`Finpartition.energy_le_one`), so this process eventually terminates and yields a
-not-too-big uniform equipartition. -/
-noncomputable def increment : Finpartition (univ : Finset α) :=
-  P.bind fun _ => chunk hP G ε
+/-- The increment partition in Szemerédi's regularity lemma, obtained by combining
+the chunks of `R`. Different refinements may produce different partitions. -/
+def increment : Finpartition (univ : Finset α) :=
+  P.bind fun _ hU ↦ R.chunk hU
 
-open Finpartition Finpartition.IsEquipartition
-
-variable {hP G ε}
+open Finpartition
 
 /-- The increment partition has a prescribed (very big) size in terms of the original partition. -/
 theorem card_increment (hPα : #P.parts * 16 ^ #P.parts ≤ card α) (hPG : ¬P.IsUniform G ε) :
-    #(increment hP G ε).parts = stepBound #P.parts := by
+    #R.increment.parts = stepBound #P.parts := by
   have hPα' : stepBound #P.parts ≤ card α := by grw [← hPα, stepBound]; gcongr; simp
   have hparts := nonempty_of_not_uniform hPG
   have hm : chunkSize P hparts ≠ 0 :=
@@ -76,9 +70,7 @@ theorem card_increment (hPα : #P.parts * 16 ^ #P.parts ≤ card α) (hPG : ¬P.
   rw [increment, card_bind]
   simp [card_chunk hm, stepBound]
 
-variable (hP G ε)
-
-theorem increment_isEquipartition : (increment hP G ε).IsEquipartition := by
+theorem increment_isEquipartition : R.increment.IsEquipartition := by
   intro A B hA hB
   rw [mem_coe, increment, mem_bind] at hA hB
   obtain ⟨U, hU, hA⟩ := hA
@@ -86,22 +78,20 @@ theorem increment_isEquipartition : (increment hP G ε).IsEquipartition := by
   exact (card_le_m_add_one_of_mem_chunk_parts hA).trans
     (Nat.succ_le_succ (m_le_card_of_mem_chunk_parts hB))
 
-set_option backward.privateInPublic true in
-/-- The contribution to `Finpartition.energy` of a pair of distinct parts of a `Finpartition`. -/
-private noncomputable def distinctPairs (x : {x // x ∈ P.parts.offDiag}) :
-    Finset (Finset α × Finset α) :=
-  (chunk hP G ε (mem_offDiag.1 x.2).1).parts ×ˢ (chunk hP G ε (mem_offDiag.1 x.2).2.1).parts
+/-- The pairs of new parts lying in the two specified distinct parts of `P`. -/
+def distinctPairs (x : {x // x ∈ P.parts.offDiag}) : Finset (Finset α × Finset α) :=
+  (R.chunk (mem_offDiag.1 x.2).1).parts ×ˢ (R.chunk (mem_offDiag.1 x.2).2.1).parts
 
-variable {hP G ε}
+variable {R}
 
 /-- The two finsets of a pair in `distinctPairs` are parts of chunks, hence nonempty. -/
 private theorem nonempty_of_mem_distinctPairs {x : {x // x ∈ P.parts.offDiag}}
-    {i : Finset α × Finset α} (hi : i ∈ distinctPairs hP G ε x) : i.1.Nonempty ∧ i.2.Nonempty := by
+    {i : Finset α × Finset α} (hi : i ∈ R.distinctPairs x) : i.1.Nonempty ∧ i.2.Nonempty := by
   rw [distinctPairs, mem_product] at hi
   exact ⟨Finpartition.nonempty_of_mem_parts _ hi.1, Finpartition.nonempty_of_mem_parts _ hi.2⟩
 
 private theorem distinctPairs_increment :
-    P.parts.offDiag.attach.biUnion (distinctPairs hP G ε) ⊆ (increment hP G ε).parts.offDiag := by
+    P.parts.offDiag.attach.biUnion R.distinctPairs ⊆ R.increment.parts.offDiag := by
   rintro ⟨Ui, Vj⟩
   simp only [distinctPairs, increment, mem_offDiag, bind_parts, mem_biUnion, Prod.exists,
     mem_product, mem_attach, true_and, Subtype.exists, and_imp,
@@ -114,7 +104,7 @@ private theorem distinctPairs_increment :
 
 private lemma pairwiseDisjoint_distinctPairs :
     (P.parts.offDiag.attach : Set {x // x ∈ P.parts.offDiag}).PairwiseDisjoint
-      (distinctPairs hP G ε) := by
+      R.distinctPairs := by
   simp +unfoldPartialApp only [distinctPairs, Set.PairwiseDisjoint,
     Function.onFun, Finset.disjoint_left, mem_product]
   rintro ⟨⟨s₁, s₂⟩, hs⟩ _ ⟨⟨t₁, t₂⟩, ht⟩ _ hst ⟨u, v⟩ huv₁ huv₂
@@ -129,44 +119,44 @@ private lemma pairwiseDisjoint_distinctPairs :
 
 variable [Nonempty α]
 
-set_option backward.privateInPublic true in
-set_option backward.privateInPublic.warn false in
+variable (R)
+
 lemma le_sum_distinctPairs_edgeDensity_sq (x : {i // i ∈ P.parts.offDiag}) (hε₁ : ε ≤ 1)
     (hPα : #P.parts * 16 ^ #P.parts ≤ card α) (hPε : ↑100 ≤ ↑4 ^ #P.parts * ε ^ 5) :
     (G.edgeDensity x.1.1 x.1.2 (P.nonempty_of_mem_parts (mem_offDiag.1 x.2).1)
         (P.nonempty_of_mem_parts (mem_offDiag.1 x.2).2.1) : ℝ) ^ 2 +
       ((if G.IsUniform ε x.1.1 x.1.2 (P.nonempty_of_mem_parts (mem_offDiag.1 x.2).1)
           (P.nonempty_of_mem_parts (mem_offDiag.1 x.2).2.1) then 0 else ε ^ 4 / 3) - ε ^ 5 / 25) ≤
-    (∑ i : ↥(distinctPairs hP G ε x), (G.edgeDensity i.1.1 i.1.2
+    (∑ i : ↥(R.distinctPairs x), (G.edgeDensity i.1.1 i.1.2
       (Finpartition.nonempty_of_mem_parts _ (mem_product.1 i.2).1)
       (Finpartition.nonempty_of_mem_parts _ (mem_product.1 i.2).2) : ℝ) ^ 2) /
         (16 : ℝ) ^ #P.parts := by
   rw [← add_sub_assoc, add_sub_right_comm]
   split_ifs with h
   · rw [add_zero]
-    exact edgeDensity_chunk_uniform hPα hPε _ _
-  · exact edgeDensity_chunk_not_uniform hPα hPε hε₁ (mem_offDiag.1 x.2).2.2 h
+    exact R.edgeDensity_chunk_uniform hPα hPε _ _
+  · exact R.edgeDensity_chunk_not_uniform hPα hPε hε₁ (mem_offDiag.1 x.2).2.2 h
 
 /-- The increment partition has energy greater than the original one by a known fixed amount. -/
-theorem energy_increment (hP : P.IsEquipartition) (hP₇ : 7 ≤ #P.parts)
+theorem energy_increment (hP₇ : 7 ≤ #P.parts)
     (hPε : 100 ≤ 4 ^ #P.parts * ε ^ 5) (hPα : #P.parts * 16 ^ #P.parts ≤ card α)
     (hPG : ¬P.IsUniform G ε) (hε₀ : 0 ≤ ε) (hε₁ : ε ≤ 1) :
-    ↑(P.energy G) + ε ^ 5 / 4 ≤ (increment hP G ε).energy G := by
+    ↑(P.energy G) + ε ^ 5 / 4 ≤ R.increment.energy G := by
   have hPne : P.parts.Nonempty := P.parts_nonempty univ_nonempty.ne_empty
-  have hIne : (increment hP G ε).parts.Nonempty :=
-    (increment hP G ε).parts_nonempty univ_nonempty.ne_empty
-  have hcard := card_increment (hP := hP) hPα hPG
+  have hIne : R.increment.parts.Nonempty :=
+    R.increment.parts_nonempty univ_nonempty.ne_empty
+  have hcard := R.card_increment hPα hPG
   have hk : (0 : ℝ) < #P.parts := by positivity
   have hk2 : IsUnit ((#P.parts : ℝ) ^ 2) := (pow_pos hk 2).ne'.isUnit
   have hm2 : IsUnit (((#P.parts : ℝ) * 4 ^ #P.parts) ^ 2) :=
     (pow_pos (mul_pos hk (by positivity)) 2).ne'.isUnit
   -- The pairs of parts of the chunks of distinct parts of `P` are distinct parts of the increment.
-  have hinj : ∑ x : P.parts.offDiag, ∑ i : ↥(distinctPairs hP G ε x), (G.edgeDensity i.1.1 i.1.2
+  have hinj : ∑ x : P.parts.offDiag, ∑ i : ↥(R.distinctPairs x), (G.edgeDensity i.1.1 i.1.2
       (nonempty_of_mem_distinctPairs i.2).1 (nonempty_of_mem_distinctPairs i.2).2 : ℝ) ^ 2 ≤
-      ∑ y : (increment hP G ε).parts.offDiag, (G.edgeDensity y.1.1 y.1.2
-        ((increment hP G ε).nonempty_of_mem_parts (mem_offDiag.1 y.2).1)
-        ((increment hP G ε).nonempty_of_mem_parts (mem_offDiag.1 y.2).2.1) : ℝ) ^ 2 := by
-    rw [← Fintype.sum_sigma' fun (x : P.parts.offDiag) (i : ↥(distinctPairs hP G ε x)) ↦
+      ∑ y : R.increment.parts.offDiag, (G.edgeDensity y.1.1 y.1.2
+        (R.increment.nonempty_of_mem_parts (mem_offDiag.1 y.2).1)
+        (R.increment.nonempty_of_mem_parts (mem_offDiag.1 y.2).2.1) : ℝ) ^ 2 := by
+    rw [← Fintype.sum_sigma' fun (x : P.parts.offDiag) (i : ↥(R.distinctPairs x)) ↦
       (G.edgeDensity i.1.1 i.1.2 (nonempty_of_mem_distinctPairs i.2).1
         (nonempty_of_mem_distinctPairs i.2).2 : ℝ) ^ 2]
     refine sum_le_sum_of_injOn
@@ -176,7 +166,7 @@ theorem energy_increment (hP : P.IsEquipartition) (hP₇ : 7 ≤ #P.parts)
     have hii' : i.1 = i'.1 := congrArg Subtype.val h
     obtain rfl : x = x' := by
       by_contra hxx'
-      have := pairwiseDisjoint_distinctPairs (G := G) (ε := ε) (hP := hP) (mem_attach _ x)
+      have := pairwiseDisjoint_distinctPairs (R := R) (mem_attach _ x)
         (mem_attach _ x') hxx'
       exact Finset.disjoint_left.1 this i.2 (hii' ▸ i'.2)
     obtain rfl : i = i' := Subtype.ext hii'
@@ -196,7 +186,7 @@ theorem energy_increment (hP : P.IsEquipartition) (hP₇ : 7 ≤ #P.parts)
   have hsum : ∑ x : P.parts.offDiag, (G.edgeDensity x.1.1 x.1.2
         (P.nonempty_of_mem_parts (mem_offDiag.1 x.2).1)
         (P.nonempty_of_mem_parts (mem_offDiag.1 x.2).2.1) : ℝ) ^ 2 + #P.parts ^ 2 * (ε ^ 5 / 4) ≤
-      ∑ x : P.parts.offDiag, (∑ i : ↥(distinctPairs hP G ε x), (G.edgeDensity i.1.1 i.1.2
+      ∑ x : P.parts.offDiag, (∑ i : ↥(R.distinctPairs x), (G.edgeDensity i.1.1 i.1.2
         (nonempty_of_mem_distinctPairs i.2).1 (nonempty_of_mem_distinctPairs i.2).2 : ℝ) ^ 2) /
           (16 : ℝ) ^ #P.parts := by
     calc
@@ -226,28 +216,28 @@ theorem energy_increment (hP : P.IsEquipartition) (hP₇ : 7 ≤ #P.parts)
               ε ^ 5 / 25)) := by
         rw [sum_add_distrib, sum_sub_distrib, sum_const, nsmul_eq_mul, sum_ite, sum_const_zero,
           zero_add, sum_const, nsmul_eq_mul, hnon, card_univ, Fintype.card_coe]
-      _ ≤ _ := sum_le_sum fun i _ ↦ le_sum_distinctPairs_edgeDensity_sq i hε₁ hPα hPε
-  rw [P.coe_energy G hPne, (increment hP G ε).coe_energy G hIne]
+      _ ≤ _ := sum_le_sum fun i _ ↦ R.le_sum_distinctPairs_edgeDensity_sq i hε₁ hPα hPε
+  rw [P.coe_energy G hPne, R.increment.coe_energy G hIne]
   calc
     _ = (∑ x : P.parts.offDiag, (G.edgeDensity x.1.1 x.1.2
           (P.nonempty_of_mem_parts (mem_offDiag.1 x.2).1)
           (P.nonempty_of_mem_parts (mem_offDiag.1 x.2).2.1) : ℝ) ^ 2 +
             #P.parts ^ 2 * (ε ^ 5 / 4)) / (#P.parts : ℝ) ^ 2 := by
       rw [add_div, mul_div_cancel_left₀]
-    _ ≤ (∑ x : P.parts.offDiag, (∑ i : ↥(distinctPairs hP G ε x), (G.edgeDensity i.1.1 i.1.2
+    _ ≤ (∑ x : P.parts.offDiag, (∑ i : ↥(R.distinctPairs x), (G.edgeDensity i.1.1 i.1.2
           (nonempty_of_mem_distinctPairs i.2).1 (nonempty_of_mem_distinctPairs i.2).2 : ℝ) ^ 2) /
             (16 : ℝ) ^ #P.parts) / (#P.parts : ℝ) ^ 2 := by gcongr
-    _ = (∑ x : P.parts.offDiag, ∑ i : ↥(distinctPairs hP G ε x), (G.edgeDensity i.1.1 i.1.2
+    _ = (∑ x : P.parts.offDiag, ∑ i : ↥(R.distinctPairs x), (G.edgeDensity i.1.1 i.1.2
           (nonempty_of_mem_distinctPairs i.2).1 (nonempty_of_mem_distinctPairs i.2).2 : ℝ) ^ 2) /
             ((#P.parts : ℝ) * 4 ^ #P.parts) ^ 2 := by
       have h4 : ((#P.parts : ℝ) * 4 ^ #P.parts) ^ 2 = #P.parts ^ 2 * 16 ^ #P.parts := by
         rw [mul_pow, ← pow_mul, show (16 : ℝ) = 4 ^ 2 by norm_num, ← pow_mul]
         ring
       simp only [h4, div_eq_mul_inv₀, sum_mul, mul_inv_rev₀, mul_assoc]
-    _ ≤ (∑ y : (increment hP G ε).parts.offDiag, (G.edgeDensity y.1.1 y.1.2
-          ((increment hP G ε).nonempty_of_mem_parts (mem_offDiag.1 y.2).1)
-          ((increment hP G ε).nonempty_of_mem_parts (mem_offDiag.1 y.2).2.1) : ℝ) ^ 2) /
+    _ ≤ (∑ y : R.increment.parts.offDiag, (G.edgeDensity y.1.1 y.1.2
+          (R.increment.nonempty_of_mem_parts (mem_offDiag.1 y.2).1)
+          (R.increment.nonempty_of_mem_parts (mem_offDiag.1 y.2).2.1) : ℝ) ^ 2) /
             ((#P.parts : ℝ) * 4 ^ #P.parts) ^ 2 := by gcongr
     _ = _ := by simp only [hcard, coe_stepBound]
 
-end SzemerediRegularity
+end SzemerediRegularity.Refinement

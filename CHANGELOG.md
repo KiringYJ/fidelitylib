@@ -16,6 +16,10 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Graph regularity.** `Finpartition.NonuniformCuts` certifies the cuts for both
+  orientations of each nonuniform pair together. A `SzemerediRegularity.Refinement`
+  carries these cuts and the partitions used throughout the energy increment proof.
+  See [#259](https://github.com/KiringYJ/fidelitylib/issues/259).
 - **Graph numberings.** For a numbering `e : V ≃ Fin n`, use `G.comap e.symm` and the
   isomorphism `(Iso.comap e.symm G).symm`. The Turán density bound remains independent
   of the numbering. See [#257](https://github.com/KiringYJ/fidelitylib/issues/257).
