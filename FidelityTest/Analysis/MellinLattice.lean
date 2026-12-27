@@ -207,14 +207,14 @@ section Compact
 
 variable {E : Type*} [NormedAddCommGroup E] {g : ℝ → E}
 
-private lemma top_decay (hz : ∀ x, x ∉ Icc (1 : ℝ) 4 → g x = 0) (b : ℝ) :
+lemma top_decay (hz : ∀ x, x ∉ Icc (1 : ℝ) 4 → g x = 0) (b : ℝ) :
     g =O[atTop] (· ^ (-b)) := by
   apply IsBigO.of_bound'
   filter_upwards [eventually_gt_atTop (4 : ℝ)] with x hx
   rw [hz x (fun h ↦ hx.not_ge h.2), norm_zero]
   exact norm_nonneg _
 
-private lemma bottom_decay (hz : ∀ x, x ∉ Icc (1 : ℝ) 4 → g x = 0) (b : ℝ) :
+lemma bottom_decay (hz : ∀ x, x ∉ Icc (1 : ℝ) 4 → g x = 0) (b : ℝ) :
     g =O[𝓝[>] 0] (· ^ (-b)) := by
   apply IsBigO.of_bound'
   have he : ∀ᶠ x : ℝ in 𝓝[>] 0, x < 1 := (gt_mem_nhds zero_lt_one).filter_mono nhdsWithin_le_nhds
@@ -683,31 +683,36 @@ lemma compact_support_g : HasCompactSupport g :=
   compact_on_ray (lo := 1 / 4) (hi := 1) (by norm_num) fun _ hx ↦ reflected_zero hx
 
 def pair : WeakFEPair c00 where
-  f := kernel
-  g := reflected
+  f := f
+  g := g
   k := 1
   ε := 1
   f₀ := 0
   g₀ := 0
-  hf_int := kernel_integrable.locallyIntegrable.locallyIntegrableOn _
-  hg_int := reflected_integrable.locallyIntegrable.locallyIntegrableOn _
+  hf_int := (locallyIntegrable_comap (f := kernel) measurableSet_Ioi).mpr
+    (kernel_integrable.locallyIntegrable.locallyIntegrableOn _)
+  hg_int := (locallyIntegrable_comap (f := reflected) measurableSet_Ioi).mpr
+    (reflected_integrable.locallyIntegrable.locallyIntegrableOn _)
   hk := zero_lt_one
   hε := one_ne_zero
   h_feq := by
-    intro x hx
-    rw [one_div₀, one_mul, Real.rpow_one, Complex.coe_smul, reflected_pos hx]
-    exact (smul_inv_smul₀ (a := x) (ha := hx.ne'.isUnit) (kernel x⁻¹)).symm
+    intro x
+    rw [f, g, one_mul, Real.rpow_one, Complex.coe_smul, reflected_pos x.property]
+    exact (smul_inv_smul₀ (a := x.val) (ha := x.property.ne'.isUnit)
+      (kernel (Checked.inv x.val x.property.ne'.isUnit))).symm
   hf_top := by
     intro r
     apply IsBigO.of_bound'
-    filter_upwards [eventually_gt_atTop (4 : ℝ)] with x hx
-    rw [kernel_zero (fun h ↦ hx.not_ge h.2), sub_zero, norm_zero]
+    filter_upwards [eventually_gt_atTop (⟨4, by norm_num⟩ : Ioi (0 : ℝ))] with x hx
+    change 4 < x.val at hx
+    rw [f, kernel_zero (fun h ↦ hx.not_ge h.2), sub_zero, norm_zero]
     exact norm_nonneg _
   hg_top := by
     intro r
     apply IsBigO.of_bound'
-    filter_upwards [eventually_gt_atTop (1 : ℝ)] with x hx
-    rw [reflected_zero (fun h ↦ hx.not_ge h.2), sub_zero, norm_zero]
+    filter_upwards [eventually_gt_atTop (⟨1, mem_Ioi.mpr zero_lt_one⟩ : Ioi (0 : ℝ))] with x hx
+    change 1 < x.val at hx
+    rw [g, reflected_zero (fun h ↦ hx.not_ge h.2), sub_zero, norm_zero]
     exact norm_nonneg _
 
 lemma strong : IsStrongFEPair pair := ⟨rfl, rfl⟩
@@ -733,6 +738,12 @@ lemma reflected_domain (s : ℂ) : MellinExists g s ↔ 1 - s ∈ lattice := by
     have h' := pair.symm.symm_hasMellinValue ((strong.symm.symm.hasMellinValue_iff _).mpr H)
     rw [show (pair.symm.k : ℂ) = 1 from Complex.ofReal_one, sub_sub_cancel] at h'
     exact (strong.symm.hasMellinValue_iff _).mp h'
+
+-- The reflected strong pair is norm integrable at one but has no target-valued integral there.
+example : MellinConvergent pair.symm.f 1 ∧ ¬ pair.symm.HasMellinValue 1 := by
+  refine ⟨strong.symm.mellinConvergent 1, fun h ↦ ?_⟩
+  have hz := lattice_re ((reflected_domain 1).mp ((strong.symm.hasMellinValue_iff 1).mp h))
+  norm_num at hz
 
 /-- The logarithmically weighted integral giving the ambient derivative fails
 to descend even when the original integral descends. -/

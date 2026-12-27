@@ -114,54 +114,56 @@ lemma jacobiTheta₂'_functional_equation' (z τ : ℂ) (hτ : 0 < τ.im) :
 Hurwitz zeta function). See `oddKernel_def` for the defining formula, and `hasSum_int_oddKernel`
 for an expression as a sum over `ℤ`.
 -/
-@[irreducible] def oddKernel (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) : ℝ :=
-  (show Function.Periodic (fun a : ℝ ↦ re (jacobiTheta₂'' a (I * x) (by simpa using hx))) 1 by
+@[irreducible] def oddKernel (a : UnitAddCircle) (x : Ioi (0 : ℝ)) : ℝ :=
+  (show Function.Periodic (fun a : ℝ ↦ re (jacobiTheta₂'' a (I * x.val)
+    (by rw [I_mul_im, ofReal_re]; exact x.2))) 1 by
     simp [jacobiTheta₂''_add_left]).lift a
 
-lemma oddKernel_def (a x : ℝ) (hx : 0 < x) :
-    ↑(oddKernel a x hx) = jacobiTheta₂'' a (I * x) (by simpa using hx) := by
+lemma oddKernel_def (a : ℝ) (x : Ioi (0 : ℝ)) :
+    ↑(oddKernel a x) = jacobiTheta₂'' a (I * x.val) (by rw [I_mul_im, ofReal_re]; exact x.2) := by
   simp [oddKernel, ← conj_eq_iff_re, jacobiTheta₂''_conj]
 
-lemma oddKernel_def' (a x : ℝ) (hx : 0 < x) :
-    ↑(oddKernel ↑a x hx) = cexp (-π * a ^ 2 * x) *
-    (jacobiTheta₂' (a * I * x) (I * x) (by simpa using hx) / (2 * π * I) +
-      a * jacobiTheta₂ (a * I * x) (I * x) (by simpa using hx)) := by
-  rw [oddKernel_def, jacobiTheta₂'', ← mul_assoc ↑a I x,
-    (by ring : ↑π * I * ↑a ^ 2 * (I * ↑x) = I ^ 2 * ↑π * ↑a ^ 2 * x), I_sq, neg_one_mul]
+lemma oddKernel_def' (a : ℝ) (x : Ioi (0 : ℝ)) :
+    ↑(oddKernel ↑a x) = cexp (-π * a ^ 2 * x.val) *
+    (jacobiTheta₂' (a * I * x.val) (I * x.val)
+      (by rw [I_mul_im, ofReal_re]; exact x.2) / (2 * π * I) +
+      a * jacobiTheta₂ (a * I * x.val) (I * x.val) (by rw [I_mul_im, ofReal_re]; exact x.2)) := by
+  rw [oddKernel_def, jacobiTheta₂'', ← mul_assoc ↑a I x.val,
+    (by ring : ↑π * I * ↑a ^ 2 * (I * ↑x.val) = I ^ 2 * ↑π * ↑a ^ 2 * x.val), I_sq, neg_one_mul]
 
 /-- Auxiliary function appearing in the functional equation for the odd Hurwitz zeta kernel, equal
 to `∑ (n : ℕ), 2 * n * sin (2 * π * n * a) * exp (-π * n ^ 2 * x)`. See `hasSum_nat_sinKernel`
 for the defining sum. -/
-@[irreducible] def sinKernel (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) : ℝ :=
+@[irreducible] def sinKernel (a : UnitAddCircle) (x : Ioi (0 : ℝ)) : ℝ :=
   (show Function.Periodic (fun ξ : ℝ ↦
-    re (jacobiTheta₂' ξ (I * x) (by simpa using hx) / (-2 * (π : ℂ)))) 1 by
+    re (jacobiTheta₂' ξ (I * x.val) (by rw [I_mul_im, ofReal_re]; exact x.2) / (-2 * (π : ℂ)))) 1 by
     simp [jacobiTheta₂'_add_left]).lift a
 
-lemma sinKernel_def (a x : ℝ) (hx : 0 < x) :
-    ↑(sinKernel ↑a x hx) = jacobiTheta₂' a (I * x) (by simpa using hx) / (-2 * (π : ℂ)) := by
+lemma sinKernel_def (a : ℝ) (x : Ioi (0 : ℝ)) :
+    ↑(sinKernel ↑a x) = jacobiTheta₂' a (I * x.val)
+      (by rw [I_mul_im, ofReal_re]; exact x.2) / (-2 * (π : ℂ)) := by
   simp [sinKernel, re_eq_add_conj, jacobiTheta₂'_conj, map_ofNat]
 
-lemma oddKernel_neg (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) :
-    oddKernel (-a) x hx = -oddKernel a x hx := by
+lemma oddKernel_neg (a : UnitAddCircle) (x : Ioi (0 : ℝ)) :
+    oddKernel (-a) x = -oddKernel a x := by
   induction a using QuotientAddGroup.induction_on with
   | H a => simp [← ofReal_inj, ← QuotientAddGroup.mk_neg, oddKernel_def, jacobiTheta₂''_neg_left]
 
-@[simp] lemma oddKernel_zero (x : ℝ) (hx : 0 < x) :
-    oddKernel 0 x hx = 0 := by
-  simpa using oddKernel_neg 0 x hx
+@[simp] lemma oddKernel_zero (x : Ioi (0 : ℝ)) :
+    oddKernel 0 x = 0 := by
+  simpa using oddKernel_neg 0 x
 
-lemma sinKernel_neg (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) :
-    sinKernel (-a) x hx = -sinKernel a x hx := by
+lemma sinKernel_neg (a : UnitAddCircle) (x : Ioi (0 : ℝ)) :
+    sinKernel (-a) x = -sinKernel a x := by
   induction a using QuotientAddGroup.induction_on with
   | H a => simp [← ofReal_inj, ← QuotientAddGroup.mk_neg, sinKernel_def, jacobiTheta₂'_neg_left,
       neg_div₀]
 
-@[simp] lemma sinKernel_zero (x : ℝ) (hx : 0 < x) : sinKernel 0 x hx = 0 := by
-  simpa using sinKernel_neg 0 x hx
+@[simp] lemma sinKernel_zero (x : Ioi (0 : ℝ)) : sinKernel 0 x = 0 := by
+  simpa using sinKernel_neg 0 x
 
 /-- The odd kernel is continuous on `Ioi 0`. -/
-lemma continuousOn_oddKernel (a : UnitAddCircle) {F : ℝ → ℝ}
-    (hF : ∀ x, ∀ hx : 0 < x, F x = oddKernel a x hx) : ContinuousOn F (Ioi 0) := by
+lemma continuous_oddKernel (a : UnitAddCircle) : Continuous (oddKernel a) := by
   induction a using QuotientAddGroup.induction_on with | H a =>
   obtain ⟨G, hG⟩ := exists_jacobiTheta₂_representative
   obtain ⟨H, hH⟩ := exists_jacobiTheta₂'_representative
@@ -175,28 +177,32 @@ lemma continuousOn_oddKernel (a : UnitAddCircle) {F : ℝ → ℝ}
     · exact continuousAt_const.mul <| (continuousAt_jacobiTheta₂ (a * I * x)
         (τ := I * x) (by simpa using hx) hG).comp
           (f := fun u : ℝ ↦ (a * I * u, I * u)) hf.continuousAt
-  refine (continuous_re.comp_continuousOn h).congr fun x hx ↦ ?_
-  rw [hF x hx]
+  convert continuous_re.comp (continuousOn_iff_continuous_domRestrict.mp h) using 1
+  funext ⟨x, hx⟩
+  simp only [Function.comp_apply, domRestrict_apply]
   have hx' : 0 < (I * (x : ℂ)).im := by simpa using hx
-  rw [Function.comp_apply, hG (a * I * x, I * x) hx', hH (a * I * x, I * x) hx']
-  exact congrArg Complex.re (oddKernel_def' a x hx)
+  rw [hG (a * I * x, I * x) hx', hH (a * I * x, I * x) hx']
+  exact congrArg Complex.re (oddKernel_def' a ⟨x, hx⟩)
 
-lemma continuousOn_sinKernel (a : UnitAddCircle) {F : ℝ → ℝ}
-    (hF : ∀ x, ∀ hx : 0 < x, F x = sinKernel a x hx) : ContinuousOn F (Ioi 0) := by
+lemma continuous_sinKernel (a : UnitAddCircle) : Continuous (sinKernel a) := by
   induction a using QuotientAddGroup.induction_on with | H a =>
   obtain ⟨G, hG⟩ := exists_jacobiTheta₂'_representative
   have h : ContinuousOn (fun x : ℝ ↦ G (a, I * x) / (-2 * (π : ℂ))) (Ioi 0) := by
     refine continuousOn_of_forall_continuousAt fun x hx ↦ ?_
     exact ((continuousAt_jacobiTheta₂' a (τ := I * x) (by simpa using hx) hG).comp
       (f := fun u : ℝ ↦ ((a : ℂ), I * u)) (by fun_prop)).div_const₀ _
-  refine (continuous_re.comp_continuousOn h).congr fun x hx ↦ ?_
-  rw [hF x hx]
-  rw [Function.comp_apply, hG (a, I * x) (by simpa using hx)]
-  exact congrArg Complex.re (sinKernel_def a x hx)
+  convert continuous_re.comp (continuousOn_iff_continuous_domRestrict.mp h) using 1
+  funext ⟨x, hx⟩
+  simp only [Function.comp_apply, domRestrict_apply]
+  rw [hG (a, I * x) (by simpa using hx)]
+  exact congrArg Complex.re (sinKernel_def a ⟨x, hx⟩)
 
-lemma oddKernel_functional_equation (a : UnitAddCircle) (x : ℝ) (hx : 0 < x) :
-    oddKernel a x hx = Checked.div 1 (x ^ (3 / 2 : ℝ))
-      (Real.rpow_ne_zero_of_pos hx _).isUnit * sinKernel a (1 / x) (one_div_pos.mpr hx) := by
+lemma oddKernel_functional_equation (a : UnitAddCircle) (x : Ioi (0 : ℝ)) :
+    oddKernel a x = Checked.div 1 (x.val ^ (3 / 2 : ℝ))
+      (Real.rpow_ne_zero_of_pos x.property _).isUnit *
+        sinKernel a ⟨Checked.div 1 x.val x.property.ne'.isUnit, one_div_pos.mpr x.property⟩ := by
+  obtain ⟨x, hx⟩ := x
+  change 0 < x at hx
   induction a using QuotientAddGroup.induction_on with | H a =>
   have hxi : IsUnit (↑(1 / x : ℝ) : ℂ) :=
     (ofReal_ne_zero.mpr (one_div_pos.mpr hx).ne').isUnit
@@ -239,31 +245,31 @@ section sum_formulas
 ## Formulae for the kernels as sums
 -/
 
-lemma hasSum_int_oddKernel (a : ℝ) {x : ℝ} (hx : 0 < x) :
-    HasSum (fun n : ℤ ↦ (n + a) * rexp (-π * (n + a) ^ 2 * x)) (oddKernel ↑a x hx) := by
+lemma hasSum_int_oddKernel (a : ℝ) (x : Ioi (0 : ℝ)) :
+    HasSum (fun n : ℤ ↦ (n + a) * rexp (-π * (n + a) ^ 2 * x.val)) (oddKernel ↑a x) := by
   rw [← hasSum_ofReal, oddKernel_def' a x]
-  have h1 := hasSum_jacobiTheta₂_term (a * I * x) (by rwa [I_mul_im, ofReal_re])
-  have h2 := hasSum_jacobiTheta₂'_term (a * I * x) (by rwa [I_mul_im, ofReal_re])
+  have h1 := hasSum_jacobiTheta₂_term (a * I * x.val) (by rw [I_mul_im, ofReal_re]; exact x.2)
+  have h2 := hasSum_jacobiTheta₂'_term (a * I * x.val) (by rw [I_mul_im, ofReal_re]; exact x.2)
   refine (((h2.div_const (2 * π * I)).add (h1.mul_left ↑a)).mul_left
-    (cexp (-π * a ^ 2 * x))).congr_fun (fun n ↦ ?_)
+    (cexp (-π * a ^ 2 * x.val))).congr_fun (fun n ↦ ?_)
   rw [jacobiTheta₂'_term, mul_assoc (2 * π * I),
     mul_div_cancel_left₀ _ (ha := two_pi_I_ne_zero.isUnit), ← add_mul, mul_left_comm,
     jacobiTheta₂_term, ← Complex.exp_add]
   push_cast
   simp only [← mul_assoc, ← add_mul]
-  congrm _ * cexp (?_ * x)
+  congrm _ * cexp (?_ * x.val)
   simp only [mul_right_comm _ I, add_mul, mul_assoc _ I, I_mul_I]
   ring_nf
 
-lemma hasSum_int_sinKernel (a : ℝ) {t : ℝ} (ht : 0 < t) : HasSum
-    (fun n : ℤ ↦ -I * n * cexp (2 * π * I * a * n) * rexp (-π * n ^ 2 * t))
-      ↑(sinKernel a t ht) := by
+lemma hasSum_int_sinKernel (a : ℝ) (t : Ioi (0 : ℝ)) : HasSum
+    (fun n : ℤ ↦ -I * n * cexp (2 * π * I * a * n) * rexp (-π * n ^ 2 * t.val))
+      ↑(sinKernel a t) := by
   have h : -2 * (π : ℂ) ≠ (0 : ℂ) := by
     simp only [neg_mul, ne_eq, neg_eq_zero, mul_eq_zero,
       OfNat.ofNat_ne_zero, ofReal_eq_zero, pi_ne_zero, or_self, not_false_eq_true]
   rw [sinKernel_def]
   refine ((hasSum_jacobiTheta₂'_term a
-    (by rwa [I_mul_im, ofReal_re])).div_const _).congr_fun fun n ↦ ?_
+    (by rw [I_mul_im, ofReal_re]; exact t.2)).div_const _).congr_fun fun n ↦ ?_
   rw [jacobiTheta₂'_term, jacobiTheta₂_term, ofReal_exp, mul_assoc (-I * n), ← Complex.exp_add,
     eq_div_iff (hb := h.isUnit), ofReal_mul, ofReal_mul, ofReal_pow, ofReal_neg, ofReal_intCast,
     mul_comm _ (-2 * π : ℂ), ← mul_assoc]
@@ -272,11 +278,11 @@ lemma hasSum_int_sinKernel (a : ℝ) {t : ℝ} (ht : 0 < t) : HasSum
   · exact mul_right_comm (2 * π * I) a n
   · simp [← mul_assoc, mul_comm _ I]
 
-lemma hasSum_nat_sinKernel (a : ℝ) {t : ℝ} (ht : 0 < t) :
-    HasSum (fun n : ℕ ↦ 2 * n * Real.sin (2 * π * a * n) * rexp (-π * n ^ 2 * t))
-    (sinKernel ↑a t ht) := by
+lemma hasSum_nat_sinKernel (a : ℝ) (t : Ioi (0 : ℝ)) :
+    HasSum (fun n : ℕ ↦ 2 * n * Real.sin (2 * π * a * n) * rexp (-π * n ^ 2 * t.val))
+    (sinKernel ↑a t) := by
   rw [← hasSum_ofReal]
-  have := (hasSum_int_sinKernel a ht).nat_add_neg
+  have := (hasSum_int_sinKernel a t).nat_add_neg
   simp only [Int.cast_zero, zero_mul, mul_zero, add_zero] at this
   refine this.congr_fun fun n ↦ ?_
   simp_rw [Int.cast_neg, neg_sq, mul_neg, ofReal_mul, Int.cast_natCast, ofReal_natCast,
@@ -288,6 +294,52 @@ lemma hasSum_nat_sinKernel (a : ℝ) {t : ℝ} (ht : 0 < t) :
     ← mul_assoc, mul_comm _ I, neg_mul, ← sub_eq_neg_add, mul_sub]
   congr 3 <;> ring
 
+/-- Pairing the positive and negative frequencies enlarges the convergence domain. At a
+half-integral shift every paired term vanishes, even outside the positive domain of the
+bilateral theta derivative defining `sinKernel`. -/
+theorem summable_nat_sinKernel_iff (a t : ℝ) :
+    Summable (fun n : ℕ ↦ 2 * n * Real.sin (2 * π * a * n) * rexp (-π * n ^ 2 * t)) ↔
+      0 < t ∨ ∃ k : ℤ, 2 * a = k := by
+  constructor
+  · intro h
+    by_cases ht : 0 < t
+    · exact Or.inl ht
+    right
+    have hs : Tendsto (fun n : ℕ ↦ Real.sin (2 * π * a * n)) atTop (𝓝 0) := by
+      refine squeeze_zero_norm' ?_ (tendsto_zero_iff_norm_tendsto_zero.mp h.tendsto_atTop_zero)
+      filter_upwards [eventually_ge_atTop 1] with n hn
+      have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
+      have hexp : 1 ≤ rexp (-π * n ^ 2 * t) := by
+        rw [Real.one_le_exp_iff]
+        exact mul_nonneg_of_nonpos_of_nonpos
+          (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr pi_pos.le) (sq_nonneg _))
+          (le_of_not_gt ht)
+      simp only [Real.norm_eq_abs, abs_mul, abs_of_pos (exp_pos _), Nat.abs_cast,
+        abs_of_pos (two_pos : (0 : ℝ) < 2)]
+      exact (le_mul_of_one_le_left (abs_nonneg _) (one_le_mul_of_one_le_of_one_le
+        (by norm_num) hn')).trans (le_mul_of_one_le_right (by positivity) hexp)
+    have hc (g : ℕ → ℝ) : IsBoundedUnder (· ≤ ·) atTop (norm ∘ fun n ↦ Real.cos (g n)) :=
+      isBoundedUnder_of_eventually_le (a := 1) <| Eventually.of_forall fun _ ↦ Real.abs_cos_le_one _
+    have hl := ((hs.comp (tendsto_add_atTop_nat 1)).zero_mul_isBoundedUnder_le
+      (hc (fun n ↦ 2 * π * a * n))).sub
+        (isBoundedUnder_le_mul_tendsto_zero (hc (fun n ↦ 2 * π * a * ↑(n + 1))) hs)
+    have he : Real.sin (2 * π * a) = 0 := by
+      refine tendsto_nhds_unique (f := fun _ : ℕ ↦ Real.sin (2 * π * a))
+        tendsto_const_nhds (l := atTop) ?_
+      rw [sub_zero] at hl
+      refine hl.congr' (Eventually.of_forall fun n ↦ ?_)
+      simp only [Function.comp_apply, ← Real.sin_sub]
+      congr 1
+      push_cast
+      ring
+    obtain ⟨k, hk⟩ := Real.sin_eq_zero_iff.mp he
+    exact ⟨k, mul_right_cancel₀ pi_ne_zero (by rw [hk]; ring)⟩
+  · rintro (ht | ⟨k, hk⟩)
+    · exact (hasSum_nat_sinKernel a ⟨t, ht⟩).summable
+    · refine (hasSum_zero (α := ℝ) (β := ℕ)).summable.congr fun n ↦ ?_
+      rw [show 2 * π * a * n = ((k * (n : ℤ) : ℤ) : ℝ) * π by
+        push_cast; rw [← hk]; ring, Real.sin_int_mul_pi, mul_zero, zero_mul]
+
 end sum_formulas
 
 section asymp
@@ -296,33 +348,36 @@ section asymp
 -/
 
 /-- The function `oddKernel a` has exponential decay at `+∞`, for any `a`. -/
-lemma isBigO_atTop_oddKernel (a : UnitAddCircle) {F : ℝ → ℝ}
-    (hF : ∀ t, ∀ ht : 0 < t, F t = oddKernel a t ht) :
-    ∃ p, 0 < p ∧ IsBigO atTop F (fun x ↦ Real.exp (-p * x)) := by
+lemma isBigO_atTop_oddKernel (a : UnitAddCircle) :
+    ∃ p, 0 < p ∧ IsBigO atTop (oddKernel a) (fun x ↦ Real.exp (-p * x.val)) := by
   induction a using QuotientAddGroup.induction_on with | H b =>
   obtain ⟨G, hG⟩ := HurwitzKernelBounds.exists_F_int 1 b
   obtain ⟨p, hp, hp'⟩ := HurwitzKernelBounds.isBigO_atTop_F_int_one b hG
-  refine ⟨p, hp, (Eventually.isBigO ?_).trans hp'⟩
-  filter_upwards [eventually_gt_atTop 0] with t ht
-  rw [hF t ht, hG t ht]
-  simpa [← (hasSum_int_oddKernel b ht).tsum_eq, HurwitzKernelBounds.F_int,
+  have ht : Tendsto (Subtype.val : Ioi (0 : ℝ) → ℝ) atTop atTop := (map_val_Ioi_atTop _).le
+  have hb := hp'.comp_tendsto ht
+  refine ⟨p, hp, (Eventually.isBigO ?_).trans hb⟩
+  filter_upwards with t
+  simp only [Function.comp_apply, hG t t.property]
+  simpa [← (hasSum_int_oddKernel b t).tsum_eq, HurwitzKernelBounds.F_int,
     HurwitzKernelBounds.f_int, abs_of_nonneg (exp_pos _).le] using
-    norm_tsum_le_tsum_norm (hasSum_int_oddKernel b ht).summable.norm
-      (hs := (hasSum_int_oddKernel b ht).hasUniqueSum)
+    norm_tsum_le_tsum_norm (hasSum_int_oddKernel b t).summable.norm
+      (hs := (hasSum_int_oddKernel b t).hasUniqueSum)
 
 /-- The function `sinKernel a` has exponential decay at `+∞`, for any `a`. -/
-lemma isBigO_atTop_sinKernel (a : UnitAddCircle) {F : ℝ → ℝ}
-    (hF : ∀ t, ∀ ht : 0 < t, F t = sinKernel a t ht) :
-    ∃ p, 0 < p ∧ IsBigO atTop F (fun x ↦ Real.exp (-p * x)) := by
+lemma isBigO_atTop_sinKernel (a : UnitAddCircle) :
+    ∃ p, 0 < p ∧ IsBigO atTop (sinKernel a) (fun x ↦ Real.exp (-p * x.val)) := by
   induction a using QuotientAddGroup.induction_on with | H a =>
   obtain ⟨G, hG⟩ := HurwitzKernelBounds.exists_F_nat 1 0
   obtain ⟨p, hp, hp'⟩ := HurwitzKernelBounds.isBigO_atTop_F_nat_one (le_refl 0) hG
-  refine ⟨p, hp, (Eventually.isBigO ?_).trans (hp'.const_mul_left 2)⟩
-  filter_upwards [eventually_gt_atTop 0] with t ht
-  rw [hF t ht, hG t ht, HurwitzKernelBounds.F_nat, ← (hasSum_nat_sinKernel a ht).tsum_eq]
-  apply tsum_of_norm_bounded (g := fun n ↦ 2 * HurwitzKernelBounds.f_nat 1 0 t n)
-    (hf := (hasSum_nat_sinKernel a ht).hasUniqueSum)
-  · exact (HurwitzKernelBounds.summable_f_nat 1 0 ht).hasSum.mul_left _
+  have ht : Tendsto (Subtype.val : Ioi (0 : ℝ) → ℝ) atTop atTop := (map_val_Ioi_atTop _).le
+  have hb := hp'.comp_tendsto ht
+  refine ⟨p, hp, (Eventually.isBigO ?_).trans (hb.const_mul_left 2)⟩
+  filter_upwards with t
+  simp only [Function.comp_apply, hG t t.property, HurwitzKernelBounds.F_nat,
+    ← (hasSum_nat_sinKernel a t).tsum_eq]
+  apply tsum_of_norm_bounded (g := fun n ↦ 2 * HurwitzKernelBounds.f_nat 1 0 t.val n)
+    (hf := (hasSum_nat_sinKernel a t).hasUniqueSum)
+  · exact (HurwitzKernelBounds.summable_f_nat 1 0 t.property).hasSum.mul_left _
   · intro n
     rw [norm_mul, norm_mul, norm_mul, norm_two, mul_assoc, mul_assoc,
       mul_le_mul_iff_of_pos_left two_pos, HurwitzKernelBounds.f_nat, pow_one, add_zero,
@@ -337,20 +392,13 @@ section FEPair
 ## Construction of an FE-pair
 -/
 
-/-- The functional equation and Mellin transforms use only positive arguments. The
-ambient functions are extended by zero solely for the `WeakFEPair` fields on `ℝ`.
-See `WeakFEPair.withFunctions` and `WeakFEPair.withFunctions_Λ` for independence of these
-extensions. -/
+/-- The odd Hurwitz pair, with both kernels defined on the positive ray. -/
 @[simps]
 def hurwitzOddFEPair (a : UnitAddCircle) : WeakFEPair ℂ where
-  f := ofReal ∘ (fun t : ℝ ↦ if ht : 0 < t then oddKernel a t ht else 0)
-  g := ofReal ∘ (fun t : ℝ ↦ if ht : 0 < t then sinKernel a t ht else 0)
-  hf_int := (continuous_ofReal.comp_continuousOn (continuousOn_oddKernel a
-    (fun _ ht ↦ dite_eq_left ht))).locallyIntegrableOn
-    measurableSet_Ioi
-  hg_int := (continuous_ofReal.comp_continuousOn (continuousOn_sinKernel a
-    (fun _ ht ↦ dite_eq_left ht))).locallyIntegrableOn
-    measurableSet_Ioi
+  f := ofReal ∘ oddKernel a
+  g := ofReal ∘ sinKernel a
+  hf_int := (continuous_ofReal.comp (continuous_oddKernel a)).locallyIntegrable_Ioi
+  hg_int := (continuous_ofReal.comp (continuous_sinKernel a)).locallyIntegrable_Ioi
   k := 3 / 2
   hk := by norm_num
   ε := 1
@@ -359,35 +407,21 @@ def hurwitzOddFEPair (a : UnitAddCircle) : WeakFEPair ℂ where
   g₀ := 0
   hf_top r := by
     let ⟨v, hv, hv'⟩ := isBigO_atTop_oddKernel a
-      (F := (fun t : ℝ ↦ if ht : 0 < t then oddKernel a t ht else 0)) (fun _ ht ↦ dite_eq_left ht)
+    have ht : Tendsto (Subtype.val : Ioi (0 : ℝ) → ℝ) atTop atTop := (map_val_Ioi_atTop _).le
     rw [← isBigO_norm_left] at hv' ⊢
-    simpa using hv'.trans (isLittleO_exp_neg_mul_rpow_atTop hv _).isBigO
+    simpa [Function.comp_def] using
+      hv'.trans ((isLittleO_exp_neg_mul_rpow_atTop hv r).isBigO.comp_tendsto ht)
   hg_top r := by
     let ⟨v, hv, hv'⟩ := isBigO_atTop_sinKernel a
-      (F := (fun t : ℝ ↦ if ht : 0 < t then sinKernel a t ht else 0)) (fun _ ht ↦ dite_eq_left ht)
+    have ht : Tendsto (Subtype.val : Ioi (0 : ℝ) → ℝ) atTop atTop := (map_val_Ioi_atTop _).le
     rw [← isBigO_norm_left] at hv' ⊢
-    simpa using hv'.trans (isLittleO_exp_neg_mul_rpow_atTop hv _).isBigO
-  h_feq x hx := by
-    have heq := oddKernel_functional_equation a (1 / x) (one_div_pos.mpr hx)
-    simpa only [Function.comp_apply, dite_eq_left hx, dite_eq_left (inv_pos_of_pos hx),
-      one_div₀, inv_inv₀, inv_rpow hx.le, ofReal_mul,
-      ofReal_one, smul_eq_mul, one_mul] using congrArg ofReal heq
-
-lemma hurwitzOddFEPair_f_of_nonpos (a : UnitAddCircle) {x : ℝ} (hx : x ≤ 0) :
-    (hurwitzOddFEPair a).f x = 0 := by
-  simp [hurwitzOddFEPair, not_lt.mpr hx]
-
-lemma hurwitzOddFEPair_f_pos (a : UnitAddCircle) (t : Ioi (0 : ℝ)) :
-    (hurwitzOddFEPair a).f t = (oddKernel a t t.2 : ℂ) := by
-  simp only [hurwitzOddFEPair, Function.comp_apply, dite_eq_left (show 0 < t.val from t.2)]
-
-lemma hurwitzOddFEPair_g_of_nonpos (a : UnitAddCircle) {x : ℝ} (hx : x ≤ 0) :
-    (hurwitzOddFEPair a).g x = 0 := by
-  simp [hurwitzOddFEPair, not_lt.mpr hx]
-
-lemma hurwitzOddFEPair_g_pos (a : UnitAddCircle) (t : Ioi (0 : ℝ)) :
-    (hurwitzOddFEPair a).g t = (sinKernel a t t.2 : ℂ) := by
-  simp only [hurwitzOddFEPair, Function.comp_apply, dite_eq_left (show 0 < t.val from t.2)]
+    simpa [Function.comp_def] using
+      hv'.trans ((isLittleO_exp_neg_mul_rpow_atTop hv r).isBigO.comp_tendsto ht)
+  h_feq x := by
+    have hx : 0 < x.val := x.property
+    have heq := oddKernel_functional_equation a ⟨Checked.inv x.val hx.ne'.isUnit, inv_pos.mpr hx⟩
+    simpa only [Function.comp_apply, one_div₀, inv_inv₀, inv_rpow hx.le, ofReal_mul,
+      smul_eq_mul, one_mul] using congrArg ofReal heq
 
 lemma isStrong_hurwitzOddFEPair (a : UnitAddCircle) : IsStrongFEPair (hurwitzOddFEPair a) where
   hf₀ := rfl
@@ -424,16 +458,16 @@ lemma differentiable_completedSinZeta (a : UnitAddCircle) :
     ((differentiable_id.add_const 1).div_const 2)).div_const 2
 
 private lemma hasMellin_oddKernel (a : UnitAddCircle) (s : ℂ) :
-    HasMellin (fun t : Ioi (0 : ℝ) ↦ (oddKernel a t t.2 : ℂ) / 2) ((s + 1) / 2)
+    HasMellin (fun t : Ioi (0 : ℝ) ↦ (oddKernel a t : ℂ) / 2) ((s + 1) / 2)
       (completedHurwitzZetaOdd a s) := by
-  simpa only [hurwitzOddFEPair_f_pos] using!
+  simpa only [hurwitzOddFEPair_f] using!
     ((isStrong_hurwitzOddFEPair a).hasMellin_Λ₀ ((s + 1) / 2)).div_const 2
       (ha := two_ne_zero.isUnit)
 
 private lemma hasMellin_sinKernel (a : UnitAddCircle) (s : ℂ) :
-    HasMellin (fun t : Ioi (0 : ℝ) ↦ (sinKernel a t t.2 : ℂ) / 2) ((s + 1) / 2)
+    HasMellin (fun t : Ioi (0 : ℝ) ↦ (sinKernel a t : ℂ) / 2) ((s + 1) / 2)
       (completedSinZeta a s) := by
-  simpa only [WeakFEPair.symm, hurwitzOddFEPair_g_pos] using!
+  simpa only [WeakFEPair.symm, hurwitzOddFEPair_g] using!
     ((isStrong_hurwitzOddFEPair a).symm.hasMellin_Λ₀ ((s + 1) / 2)).div_const 2
       (ha := two_ne_zero.isUnit)
 
@@ -444,12 +478,12 @@ private lemma hasMellin_sinKernel (a : UnitAddCircle) (s : ℂ) :
 lemma completedHurwitzZetaOdd_neg (a : UnitAddCircle) (s : ℂ) :
     completedHurwitzZetaOdd (-a) s = -completedHurwitzZetaOdd a s := by
   refine (hasMellin_oddKernel (-a) s).unique ((hasMellin_oddKernel a s).neg.congr ?_)
-  exact .of_forall fun t ↦ by simp only [oddKernel_neg a t t.2, ofReal_neg, neg_div₀]
+  exact .of_forall fun t ↦ by simp only [oddKernel_neg a t, ofReal_neg, neg_div₀]
 
 lemma completedSinZeta_neg (a : UnitAddCircle) (s : ℂ) :
     completedSinZeta (-a) s = -completedSinZeta a s := by
   refine (hasMellin_sinKernel (-a) s).unique ((hasMellin_sinKernel a s).neg.congr ?_)
-  exact .of_forall fun t ↦ by simp only [sinKernel_neg a t t.2, ofReal_neg, neg_div₀]
+  exact .of_forall fun t ↦ by simp only [sinKernel_neg a t, ofReal_neg, neg_div₀]
 
 /-- Functional equation for the odd Hurwitz zeta function. -/
 theorem completedHurwitzZetaOdd_one_sub (a : UnitAddCircle) (s : ℂ) :
@@ -483,9 +517,9 @@ lemma hasSum_int_completedSinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
   have hc (n : ℤ) : ‖c n‖ = 1 / 2 := by
     simp only [c, (by push_cast; ring : 2 * π * I * a * n = ↑(2 * π * a * n) * I),
       norm_div, Complex.norm_two, norm_mul, norm_neg, norm_I, one_mul, norm_exp_ofReal_mul_I]
-  have hF t (ht : 0 < t) : HasSum (fun n : ℤ ↦ c n * n * rexp (-π * n ^ 2 * t))
-      ((sinKernel a t ht : ℂ) / 2) := by
-    refine ((hasSum_int_sinKernel a ht).div_const 2).congr_fun fun n ↦ ?_
+  have hF (t : Ioi (0 : ℝ)) : HasSum (fun n : ℤ ↦ c n * n * rexp (-π * n ^ 2 * t.val))
+      ((sinKernel a t : ℂ) / 2) := by
+    refine ((hasSum_int_sinKernel a t).div_const 2).congr_fun fun n ↦ ?_
     rw [div_mul_eq_mul_div₀, div_mul_eq_mul_div₀, mul_right_comm (-I)]
   have hseries : Summable (fun n : {n : ℤ // (n : ℝ) ≠ 0} ↦
       Checked.div ‖c n‖ (|(n : ℝ)| ^ s.re)
@@ -500,7 +534,7 @@ lemma hasSum_int_completedSinZeta (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     simp only [add_zero, hc]
     exact div_right_comm₀
   obtain ⟨v, hv, hbase⟩ := hasSum_mellin_pi_mul_sq' (zero_lt_one.trans hs)
-    (fun t ↦ by simpa only [ofReal_intCast] using hF t.val t.property) hseries
+    (fun t ↦ by simpa only [ofReal_intCast] using hF t) hseries
   rw [(hasMellin_sinKernel a s).unique hv]
   let e : {n : ℤ // n ≠ 0} ≃ {n : ℤ // (n : ℝ) ≠ 0} :=
     Equiv.subtypeEquivRight (fun n ↦ by simp only [Int.cast_ne_zero])
@@ -533,9 +567,9 @@ lemma hasSum_int_completedHurwitzZetaOdd (a : ℝ) {s : ℂ} (hs : 1 < re s) :
       (completedHurwitzZetaOdd a s) := by
   let r (n : ℤ) : ℝ := n + a
   let c (n : ℤ) : ℂ := 1 / 2
-  have hF t (ht : 0 < t) : HasSum (fun n : ℤ ↦ c n * r n * rexp (-π * (r n) ^ 2 * t))
-      ((oddKernel a t ht : ℂ) / 2) := by
-    refine ((hasSum_ofReal.mpr (hasSum_int_oddKernel a ht)).div_const 2).congr_fun fun n ↦ ?_
+  have hF (t : Ioi (0 : ℝ)) : HasSum (fun n : ℤ ↦ c n * r n * rexp (-π * (r n) ^ 2 * t.val))
+      ((oddKernel a t : ℂ) / 2) := by
+    refine ((hasSum_ofReal.mpr (hasSum_int_oddKernel a t)).div_const 2).congr_fun fun n ↦ ?_
     simp only [r, c, ofReal_mul, ofReal_add, ofReal_intCast, div_eq_mul_inv₀, one_mul]
     ring
   have hseries : Summable (fun n : {n : ℤ // r n ≠ 0} ↦
@@ -547,7 +581,7 @@ lemma hasSum_int_completedHurwitzZetaOdd (a : ℝ) {s : ℂ} (hs : 1 < re s) :
     simp only [r, c, norm_div, norm_one, Complex.norm_two]
     exact div_right_comm₀
   obtain ⟨v, hv, hbase⟩ := hasSum_mellin_pi_mul_sq' (zero_lt_one.trans hs)
-    (fun t ↦ hF t.val t.property) hseries
+    hF hseries
   rw [(hasMellin_oddKernel a s).unique hv]
   apply hbase.congr_fun
   intro n

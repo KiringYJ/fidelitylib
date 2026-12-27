@@ -34,16 +34,15 @@ example (v : E) (hv : v ≠ 0) :
   fun h ↦ hv ((hasMellin_interval v).unique h)
 
 example {P : WeakFEPair E} (hP : IsStrongFEPair P) (v : E)
-    (hf : ∀ t : Ioi (0 : ℝ), P.f t.val = (Icc (1 : ℝ) 2).indicator (fun _ ↦ v) t.val) :
+    (hf : ∀ t, P.f t = (Icc (1 : ℝ) 2).indicator (fun _ ↦ v) t.val) :
     ∃ h : P.HasMellinValue 1, P.Λ₀ 1 h = v := by
-  have hv := (hasMellin_interval v).congr
-    (g := fun t : Ioi (0 : ℝ) ↦ P.f t.val) (.of_forall fun t ↦ (hf t).symm)
+  have hv := (hasMellin_interval v).congr (g := P.f) (.of_forall fun t ↦ (hf t).symm)
   have h := (hP.hasMellinValue_iff 1).mpr ⟨v, hv⟩
   exact ⟨h, ((P.hasMellin_Λ₀ 1 h).congr hP.f_modif_ae_eq).unique hv⟩
 
 example {P : WeakFEPair E} (hP : IsStrongFEPair P) (s : ℂ)
-    (h : ¬∃ v, HasMellin (fun t : Ioi (0 : ℝ) ↦ P.f t.val) s v) :
-    MellinConvergent (fun t : Ioi (0 : ℝ) ↦ P.f t.val) s ∧ ¬ P.HasMellinValue s :=
+    (h : ¬∃ v, HasMellin P.f s v) :
+    MellinConvergent P.f s ∧ ¬ P.HasMellinValue s :=
   ⟨hP.mellinConvergent s, mt (hP.hasMellinValue_iff s).mp h⟩
 
 /--
@@ -51,6 +50,23 @@ error: the modified Mellin integral needs a target-valued witness at this expone
 -/
 #guard_msgs (substring := true) in
 noncomputable example (P : WeakFEPair E) (s : ℂ) : E := P.Λ₀ s
+
+-- Pointwise witnesses give values at every exponent, even in an incomplete target.
+example (P : WeakFEPair E) (h : ∀ s, P.HasMellinValue s) :
+    ∀ s, HasMellin P.f_modif s (P.Λ₀ s (h s)) :=
+  fun s ↦ P.hasMellin_Λ₀ s (h s)
+
+/--
+error: failed to synthesize instance of type class
+  CompleteSpace E
+
+Hint: Type class instance resolution failures can be inspected with the
+`set_option trace.Meta.synthInstance true` command.
+-/
+#guard_msgs in
+example (P : WeakFEPair E) (h : ∀ s, P.HasMellinValue s) :
+    DifferentiableAt ℂ (fun s ↦ P.Λ₀ s (h s)) 1 :=
+  P.differentiable_Λ₀ 1
 
 example (P : WeakFEPair E) (s : ℂ) (h : P.symm.HasMellinValue s) :
     P.Λ₀ (P.k - s) (P.symm_hasMellinValue h) = P.ε • P.symm.Λ₀ s :=
@@ -101,57 +117,98 @@ example {F : ℂ → E} {σ : ℝ} {x : Ioi (0 : ℝ)} {v : E} (h : HasMellinInv
 
 open Filter Asymptotics
 
--- The factor on the reciprocal interval is continuous there. Extending it by a bounded
--- function on the left avoids evaluating a reciprocal at zero.
+/--
+error: Application type mismatch: The argument
+  0
+has type
+  ℝ
+but is expected to have type
+  ↑(Ioi 0)
+in the application
+  P.f 0
+-/
+#guard_msgs in
+example (P : WeakFEPair E) : E := P.f (0 : ℝ)
+
+/--
+error: Application type mismatch: The argument
+  -1
+has type
+  ℝ
+but is expected to have type
+  ↑(Ioi 0)
+in the application
+  P.g (-1)
+-/
+#guard_msgs in
+example (P : WeakFEPair E) : E := P.g (-1 : ℝ)
+
+example (P : WeakFEPair E) :
+    P.f_modif ⟨1, mem_Ioi.mpr zero_lt_one⟩ = 0 ∧ P.g_modif ⟨1, mem_Ioi.mpr zero_lt_one⟩ = 0 :=
+  ⟨P.f_modif_one, P.g_modif_one⟩
+
+example (P : WeakFEPair E) (s : ℂ) (h : P.HasMellinValue s) (w : E) :
+    HasMellin (fun t ↦ if t.val = 1 then w else P.f_modif t) s (P.Λ₀ s h) :=
+  WeakFEPair.hasMellin_of_eq_on_compl_one (fun _ ht ↦ (ite_eq_right ht).symm)
+    (P.hasMellin_Λ₀ s h)
+
+-- The reciprocal factor is continuous on the positive ray.
 private noncomputable def compactPair (v : E) : WeakFEPair E where
-  f := (Icc 1 2).indicator (fun _ ↦ v)
-  g := (Icc (1 / 2) 1).indicator
-    (fun x : ℝ ↦ Checked.inv (max (1 / 2 : ℝ) x)
-      (show 0 < max (1 / 2 : ℝ) x by positivity).ne'.isUnit • v)
+  f := fun t ↦ (Icc (1 : ℝ) 2).indicator (fun _ ↦ v) t.val
+  g := (Subtype.val ⁻¹' Icc (1 / 2 : ℝ) 1).indicator
+    (fun x ↦ Checked.inv x.val x.property.ne'.isUnit • v)
   k := 1
   ε := 1
   f₀ := 0
   g₀ := 0
   hf_int := by
+    refine (locallyIntegrable_comap (f := (Icc (1 : ℝ) 2).indicator (fun _ ↦ v))
+      measurableSet_Ioi).mpr ?_
     apply LocallyIntegrable.locallyIntegrableOn
     apply Integrable.locallyIntegrable
     rw [integrable_indicator_iff measurableSet_Icc]
     exact continuous_const.continuousOn.integrableOn_compact isCompact_Icc
   hg_int := by
-    have hpos (x : ℝ) : 0 < max (1 / 2 : ℝ) x := by positivity
-    have hc : Continuous (fun x : ℝ ↦ Checked.inv (max (1 / 2 : ℝ) x) (hpos x).ne'.isUnit • v) :=
-      ((continuous_const.max continuous_id').fun_inv₀
-        (h0 := fun x ↦ (hpos x).ne'.isUnit)).smul continuous_const
-    apply LocallyIntegrable.locallyIntegrableOn
-    apply Integrable.locallyIntegrable
-    rw [integrable_indicator_iff measurableSet_Icc]
-    exact hc.continuousOn.integrableOn_compact isCompact_Icc
+    have hc : Continuous (fun x : Ioi (0 : ℝ) ↦ Checked.inv x.val x.property.ne'.isUnit • v) :=
+      (continuous_subtype_val.fun_inv₀ (h0 := fun x ↦ x.property.ne'.isUnit)).smul continuous_const
+    exact hc.locallyIntegrable_Ioi.indicator (measurableSet_Icc.preimage measurable_subtype_coe)
   hk := zero_lt_one
   hε := one_ne_zero
-  h_feq x hx := by
+  h_feq t := by
+    obtain ⟨x, hx⟩ := t
+    change 0 < x at hx
     have hmem : 1 / x ∈ Icc (1 : ℝ) 2 ↔ x ∈ Icc (1 / 2 : ℝ) 1 := by
       rw [mem_Icc, mem_Icc, le_div_iff₀ hx, div_le_iff₀ hx, div_le_iff₀ (by norm_num : (0 : ℝ) < 2)]
       constructor <;> rintro ⟨h, k⟩ <;> constructor <;> linarith
-    by_cases h : x ∈ Icc (1 / 2 : ℝ) 1
+    rw [one_div₀] at hmem
+    by_cases h : (⟨x, hx⟩ : Ioi (0 : ℝ)) ∈ Subtype.val ⁻¹' Icc (1 / 2 : ℝ) 1
     · rw [indicator_of_mem (hmem.mpr h), indicator_of_mem h]
-      simp only [Real.rpow_one, one_mul, Complex.coe_smul, max_eq_right h.1]
+      simp only [Real.rpow_one, one_mul, Complex.coe_smul]
       exact (smul_inv_smul₀ (ha := hx.ne'.isUnit) v).symm
     · rw [indicator_of_notMem (mt hmem.mp h), indicator_of_notMem h, smul_zero]
   hf_top r := by
     rw [isBigO_iff]
     refine ⟨0, ?_⟩
-    filter_upwards [eventually_gt_atTop (2 : ℝ)] with x hx
-    simp [indicator_of_notMem (show x ∉ Icc (1 : ℝ) 2 from fun h ↦ hx.not_ge h.2)]
+    filter_upwards [eventually_gt_atTop (⟨2, by norm_num⟩ : Ioi (0 : ℝ))] with x hx
+    change 2 < x.val at hx
+    simp [hx.not_ge]
   hg_top r := by
     rw [isBigO_iff]
     refine ⟨0, ?_⟩
-    filter_upwards [eventually_gt_atTop (1 : ℝ)] with x hx
+    filter_upwards [eventually_gt_atTop (⟨1, mem_Ioi.mpr zero_lt_one⟩ : Ioi (0 : ℝ))] with x hx
+    change 1 < x.val at hx
     simp [hx.not_ge]
+
+example (v : E) (hv : v ≠ 0) :
+    (compactPair v).f ⟨1, mem_Ioi.mpr zero_lt_one⟩ ≠
+      (compactPair v).f_modif ⟨1, mem_Ioi.mpr zero_lt_one⟩ := by
+  rw [WeakFEPair.f_modif_one]
+  simpa [compactPair] using hv
 
 example (v : E) (hv : v ≠ 0) :
     ∃ P : WeakFEPair E, IsStrongFEPair P ∧ ∃ h : P.HasMellinValue 1, P.Λ₀ 1 h ≠ 0 := by
   let P := compactPair v
   have hP : IsStrongFEPair P := ⟨rfl, rfl⟩
-  have hm : HasMellin (fun t : Ioi (0 : ℝ) ↦ P.f t.val) 1 v := hasMellin_interval v
+  have hm : HasMellin P.f 1 v := hasMellin_interval v
   have h := (hP.hasMellinValue_iff 1).mpr ⟨v, hm⟩
   exact ⟨P, hP, h, (((P.hasMellin_Λ₀ 1 h).congr hP.f_modif_ae_eq).unique hm).trans_ne hv⟩

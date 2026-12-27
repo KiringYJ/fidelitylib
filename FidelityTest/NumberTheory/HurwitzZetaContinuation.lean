@@ -18,16 +18,115 @@ example (z a : ℂ) : ¬ HasSum (fun n : ℤ ↦ jacobiTheta₂_term n z 0) a :=
   intro h
   simpa using (summable_jacobiTheta₂_term_iff z 0).mp h.summable
 
--- The ambient FE pair agrees with the positive kernel and is insensitive to other values.
-example (a : UnitAddCircle) (x : Ioi (0 : ℝ)) :
-    (hurwitzEvenFEPair a).f x = (evenKernel a x x.2 : ℂ) :=
-  hurwitzEvenFEPair_f_pos a x
+-- The ray is part of the kernel type, even for shifts at which the positive kernel vanishes.
+/--
+error: Application type mismatch: The argument
+  0
+has type
+  ℝ
+but is expected to have type
+  ↑(Ioi 0)
+in the application
+  evenKernel a 0
+-/
+#guard_msgs in
+example (a : UnitAddCircle) : ℝ := evenKernel a (0 : ℝ)
 
-example (a : UnitAddCircle) (F G : ℝ → ℂ)
-    (hf : EqOn (hurwitzOddFEPair a).f F (Ioi 0))
-    (hg : EqOn (hurwitzOddFEPair a).g G (Ioi 0)) :
-    ((hurwitzOddFEPair a).withFunctions hf hg).Λ₀ = (hurwitzOddFEPair a).Λ₀ :=
-  funext ((hurwitzOddFEPair a).withFunctions_Λ₀ hf hg)
+/--
+error: Application type mismatch: The argument
+  -1
+has type
+  ℝ
+but is expected to have type
+  ↑(Ioi 0)
+in the application
+  cosKernel a (-1)
+-/
+#guard_msgs in
+example (a : UnitAddCircle) : ℝ := cosKernel a (-1 : ℝ)
+
+/--
+error: Application type mismatch: The argument
+  -1
+has type
+  ℝ
+but is expected to have type
+  ↑(Ioi 0)
+in the application
+  oddKernel a (-1)
+-/
+#guard_msgs in
+example (a : UnitAddCircle) : ℝ := oddKernel a (-1 : ℝ)
+
+/--
+error: Application type mismatch: The argument
+  0
+has type
+  ℝ
+but is expected to have type
+  ↑(Ioi 0)
+in the application
+  sinKernel a 0
+-/
+#guard_msgs in
+example (a : UnitAddCircle) : ℝ := sinKernel a (0 : ℝ)
+
+example (a : UnitAddCircle) (x : Ioi (0 : ℝ)) :
+    (hurwitzEvenFEPair a).f x = (evenKernel a x : ℂ) ∧
+    (hurwitzEvenFEPair a).g x = (cosKernel a x : ℂ) ∧
+    (hurwitzOddFEPair a).f x = (oddKernel a x : ℂ) ∧
+    (hurwitzOddFEPair a).g x = (sinKernel a x : ℂ) :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+example (x : Ioi (0 : ℝ)) : oddKernel 0 x = 0 ∧ sinKernel 0 x = 0 :=
+  ⟨oddKernel_zero x, sinKernel_zero x⟩
+
+-- At zero scale pairing can make every term vanish. The bilateral series still diverges.
+private def paired (a t : ℝ) (n : ℕ) :=
+  2 * n * Real.sin (2 * Real.pi * a * n) * Real.exp (-Real.pi * n ^ 2 * t)
+
+example : Summable (paired 0 0) ∧ ¬ Summable (jacobiTheta₂'_term · 0 0) := by
+  exact ⟨(summable_nat_sinKernel_iff 0 0).mpr (.inr ⟨0, by norm_num⟩),
+    by simp [summable_jacobiTheta₂'_term_iff]⟩
+
+example : ¬ Summable (paired (1 / 4) 0) ∧ ¬ Summable (jacobiTheta₂'_term · (1 / 4) 0) := by
+  refine ⟨fun h ↦ ?_, by simp [summable_jacobiTheta₂'_term_iff]⟩
+  obtain h | ⟨k, hk⟩ := (summable_nat_sinKernel_iff (1 / 4) 0).mp h
+  · exact lt_irrefl _ h
+  have hk₀ : (0 : ℝ) < k := by rw [← hk]; norm_num
+  have hk₁ : (k : ℝ) < 1 := by rw [← hk]; norm_num
+  norm_cast at hk₀ hk₁
+  omega
+
+open Filter
+open scoped Topology
+
+private abbrev regular (P : WeakFEPair ℂ) :=
+  {s : ℂ // (s ≠ 0 ∨ P.f₀ = 0) ∧ (s ≠ P.k ∨ P.ε • P.g₀ = 0)}
+
+-- The unshifted even pair has two genuine poles of opposite residue.
+private abbrev evenPair := hurwitzEvenFEPair 0
+
+example (s : regular evenPair) : s.val ≠ 0 ∧ s.val ≠ evenPair.k :=
+  ⟨s.property.1.resolve_right (by simp [evenPair, hurwitzEvenFEPair]),
+    s.property.2.resolve_right (by simp [evenPair, hurwitzEvenFEPair])⟩
+
+example : Tendsto (fun s : regular evenPair ↦ s.val • evenPair.Λ s)
+    (comap Subtype.val (𝓝[≠] (0 : ℂ))) (𝓝 (-1)) := by
+  simpa only [show evenPair.f₀ = 1 by simp [evenPair, hurwitzEvenFEPair]] using
+    evenPair.Λ_residue_zero
+
+example : Tendsto (fun s : regular evenPair ↦ (s.val - evenPair.k) • evenPair.Λ s)
+    (comap Subtype.val (𝓝[≠] (evenPair.k : ℂ))) (𝓝 1) := by
+  simpa only [show evenPair.ε • evenPair.g₀ = 1 by simp [evenPair, hurwitzEvenFEPair]] using
+    evenPair.Λ_residue_k
+
+-- The strong odd pair admits both special exponents.
+example (a : UnitAddCircle) :
+    ∃ s t : regular (hurwitzOddFEPair a), s.val = 0 ∧ t.val = (hurwitzOddFEPair a).k := by
+  have h := isStrong_hurwitzOddFEPair a
+  exact ⟨⟨0, by simp only [h.hf₀, h.hg₀, smul_zero, or_true, and_self]⟩,
+    ⟨(hurwitzOddFEPair a).k, by simp only [h.hf₀, h.hg₀, smul_zero, or_true, and_self]⟩, rfl, rfl⟩
 
 private abbrev H := riemannZetaSeriesDomain
 private abbrev plane : Opens ℂ := ⊤

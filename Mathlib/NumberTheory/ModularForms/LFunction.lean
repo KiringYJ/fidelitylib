@@ -39,37 +39,50 @@ variable [ModularFormClass F Γ k]
 
 section asymptotics -- private lemmas about aymptotics along `I * ℝ`
 
+private lemma tendsto_pos_val_atTop :
+    Tendsto (fun t : Set.Ioi (0 : ℝ) ↦ t.val) atTop atTop :=
+  (map_val_Ioi_atTop (0 : ℝ)).le
+
 private lemma tendsto_ofComplex_I_mul_atTop_atImInfty :
-    Tendsto (fun t : ℝ ↦ ofComplex (I * t)) atTop atImInfty := by
+    Tendsto (fun t : Set.Ioi (0 : ℝ) ↦ ofComplex (I * t.val)) atTop atImInfty := by
   rw [atImInfty, tendsto_comap_iff]
-  refine tendsto_id.congr' ?_
-  filter_upwards [eventually_gt_atTop 0] with t ht
+  refine tendsto_pos_val_atTop.congr' (.of_forall fun t ↦ ?_)
+  have ht : 0 < t.val := t.property
   simp [ofComplex_apply_of_im_pos, ht, ← coe_im]
 
-include F k Γ in -- conclusion doesn't explicitly refer these
+include F k Γ in
 private lemma isBigO_comp_ofComplex_I_mul_sub_valueAtInfty (r : ℝ) :
-    (fun t : ℝ ↦ f (ofComplex (I * t)) - valueAtInfty f) =O[atTop] (fun t ↦ t ^ r) := by
+    (fun t : Set.Ioi (0 : ℝ) ↦ f (ofComplex (I * t.val)) - valueAtInfty f)
+      =O[atTop] (fun t ↦ t.val ^ r) := by
   obtain ⟨C, hCpos, hCO⟩ := ModularFormClass.exp_decay_sub_atImInfty' f
   refine (hCO.comp_tendsto tendsto_ofComplex_I_mul_atTop_atImInfty).trans ?_
-  refine (EventuallyEq.isBigO ?_).trans (isLittleO_exp_neg_mul_rpow_atTop hCpos r).isBigO
-  filter_upwards [eventually_gt_atTop 0] with t ht
+  refine (EventuallyEq.isBigO ?_).trans
+    ((isLittleO_exp_neg_mul_rpow_atTop hCpos r).isBigO.comp_tendsto tendsto_pos_val_atTop)
+  refine .of_forall fun t ↦ ?_
+  have ht : 0 < t.val := t.property
   simp [ht, ofComplex_apply_of_im_pos, ← coe_im]
 
 end asymptotics
 
 /-- A `WeakFEPair` structure associated to a modular form. -/
 @[simps] noncomputable def weakFEPair : WeakFEPair ℂ where
-  f t := f (ofComplex (I * t))
-  g t := translate f ModularGroup.S (ofComplex (I * t))
+  f t := f (ofComplex (I * t.val))
+  g t := translate f ModularGroup.S (ofComplex (I * t.val))
   k := k
   hk := mod_cast hk
   ε := I ^ k
   hε := zpow_ne_zero _ I_ne_zero
   f₀ := valueAtInfty f
   g₀ := valueAtInfty (translate f ModularGroup.S)
-  hf_int := ContinuousOn.locallyIntegrableOn (by fun_prop) measurableSet_Ioi
-  hg_int := ContinuousOn.locallyIntegrableOn (by fun_prop) measurableSet_Ioi
-  h_feq t (ht : 0 < t) := by
+  hf_int := (MeasureTheory.locallyIntegrable_comap
+    (f := fun t : ℝ ↦ f (ofComplex (I * t))) measurableSet_Ioi).mpr
+    (ContinuousOn.locallyIntegrableOn (by fun_prop) measurableSet_Ioi)
+  hg_int := (MeasureTheory.locallyIntegrable_comap
+    (f := fun t : ℝ ↦ translate f ModularGroup.S (ofComplex (I * t))) measurableSet_Ioi).mpr
+    (ContinuousOn.locallyIntegrableOn (by fun_prop) measurableSet_Ioi)
+  h_feq x := by
+    obtain ⟨t, ht⟩ := x
+    change 0 < t at ht
     let τ := ofComplex (I * (t : ℂ))
     have hτ : (τ : ℂ) = I * (t : ℂ) := by simp [τ, ofComplex_apply_of_im_pos, ht, coe_mk]
     have ht' : 0 < (1 : ℝ) / t := one_div_pos.mpr ht
@@ -85,9 +98,9 @@ end asymptotics
     have hden : (τ : ℂ) ^ k * Checked.zpow (denom ModularGroup.S τ) (-k)
         (fun _ ↦ isUnit_denom (ModularGroup.S : GL (Fin 2) ℝ) τ) = 1 := by
       simp only [ModularGroup.denom_S, zpow_neg₀ τ.ne_zero, mul_inv_cancel₀]
-    change f (ofComplex (I * ((1 / t : ℝ) : ℂ))) =
+    change f (ofComplex (I * ((Checked.inv t ht.ne'.isUnit : ℝ) : ℂ))) =
       (I ^ k * ((t ^ (k : ℝ) : ℝ) : ℂ)) • (translate f ModularGroup.S) τ
-    rw [coe_translate, ← ModularForm.SL_slash (f : ℍ → ℂ) ModularGroup.S,
+    rw [← one_div₀, coe_translate, ← ModularForm.SL_slash (f : ℍ → ℂ) ModularGroup.S,
       ModularForm.SL_slash_apply,
       smul_eq_mul, hweight, ← mul_assoc, mul_right_comm, hden, one_mul, hS]
   hf_top r := by -- `by exact` to hide use of private lemma in @[expose]'d declaration
@@ -147,7 +160,7 @@ private lemma hasSum_Λ_of_qExpansion_isBigO {r : ℝ}
     (hsΛ : (s ≠ 0 ∨ (weakFEPair hk f).f₀ = 0) ∧
       (s ≠ ((weakFEPair hk f).k : ℂ) ∨ (weakFEPair hk f).ε • (weakFEPair hk f).g₀ = 0))
     (hΛ : HasMellin (fun t : Set.Ioi (0 : ℝ) ↦
-      (weakFEPair hk f).f t.val - (weakFEPair hk f).f₀) s (Λ hk f ⟨s, hsΛ⟩))
+      (weakFEPair hk f).f t - (weakFEPair hk f).f₀) s (Λ hk f ⟨s, hsΛ⟩))
     (hcoeff : (fun n ↦ (qExpansion (cuspWidth Γ) f Γ.strictWidthInfty_pos.ne').coeff n)
       =O[atTop] fun n ↦ (n : ℝ) ^ r) :
     HasSum (fun n : ℕ+ ↦ Checked.div
@@ -166,7 +179,7 @@ private lemma hasSum_Λ_of_qExpansion_isBigO {r : ℝ}
   -- The `q`-expansion converges to `f` on the positive imaginary axis.
   have hseries : ∀ t : Set.Ioi (0 : ℝ),
       HasSum (fun n ↦ if p n = 0 then 0 else c n * rexp (-π * p n * t.val))
-        ((weakFEPair hk f).f t.val - (weakFEPair hk f).f₀) := by
+        ((weakFEPair hk f).f t - (weakFEPair hk f).f₀) := by
     rintro ⟨t, ht⟩
     change 0 < t at ht
     have ht' : 0 < (I * (t : ℂ)).im := by simpa only [I_mul_im, ofReal_re] using ht
