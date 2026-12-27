@@ -62,7 +62,7 @@ theorem kerLift_injective : Function.Injective (kerLift f) :=
 
 variable {f}
 
-/-- The **first isomorphism theorem for commutative rings**, computable version. -/
+/-- The first isomorphism theorem for rings, computed with a supplied section. -/
 def quotientKerEquivOfRightInverse {g : S → R} (hf : Function.RightInverse g f) :
     R ⧸ ker f ≃+* S :=
   { kerLift f with
@@ -85,9 +85,18 @@ theorem quotientKerEquivOfRightInverse.Symm.apply {g : S → R} (hf : Function.R
     (x : S) : (quotientKerEquivOfRightInverse hf).symm x = Ideal.Quotient.mk (ker f) (g x) :=
   rfl
 
-/-- The **first isomorphism theorem** for commutative rings, surjective case. -/
+/-- The first isomorphism theorem for a surjective ring homomorphism.
+The inverse recovers the unique class under the induced bijection on the quotient.
+No choice of a representative in the source ring is needed. -/
 noncomputable def quotientKerEquivOfSurjective (hf : Function.Surjective f) : R ⧸ (ker f) ≃+* S :=
-  quotientKerEquivOfRightInverse (Classical.choose_spec hf.hasRightInverse)
+  RingEquiv.ofBijective (kerLift f) ⟨kerLift_injective f, fun y ↦ by
+    obtain ⟨x, rfl⟩ := hf y
+    exact ⟨Ideal.Quotient.mk _ x, rfl⟩⟩
+
+theorem quotientKerEquivOfRightInverse_eq {g : S → R} (hg : Function.RightInverse g f)
+    (hf : Function.Surjective f) :
+    quotientKerEquivOfRightInverse hg = quotientKerEquivOfSurjective hf :=
+  RingEquiv.ext fun _ ↦ rfl
 
 @[simp]
 lemma quotientKerEquivOfSurjective_apply_mk {f : R →+* S} (hf : Function.Surjective f) (x : R) :
@@ -535,11 +544,17 @@ def quotientKerAlgEquivOfRightInverse {f : A →ₐ[R₁] B} {g : B → A}
   { RingHom.quotientKerEquivOfRightInverse hf,
     kerLiftAlg f with }
 
-/-- The **first isomorphism theorem** for algebras. -/
+/-- The first isomorphism theorem for a surjective algebra homomorphism.
+The inverse is the same map to kernel classes as for the underlying ring homomorphism. -/
 @[simps! -isSimp apply]
 noncomputable def quotientKerAlgEquivOfSurjective {f : A →ₐ[R₁] B} (hf : Function.Surjective f) :
     (A ⧸ (RingHom.ker f)) ≃ₐ[R₁] B :=
-  quotientKerAlgEquivOfRightInverse (Classical.choose_spec hf.hasRightInverse)
+  { RingHom.quotientKerEquivOfSurjective (f := f.toRingHom) hf, kerLiftAlg f with }
+
+theorem quotientKerAlgEquivOfRightInverse_eq {f : A →ₐ[R₁] B} {g : B → A}
+    (hg : Function.RightInverse g f) (hf : Function.Surjective f) :
+    quotientKerAlgEquivOfRightInverse hg = quotientKerAlgEquivOfSurjective hf :=
+  AlgEquiv.ext fun _ ↦ rfl
 
 @[simp]
 lemma quotientKerAlgEquivOfSurjective_mk {f : A →ₐ[R₁] B} (hf : Function.Surjective f)
