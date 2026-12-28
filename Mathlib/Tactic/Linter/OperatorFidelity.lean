@@ -11,6 +11,7 @@ public meta import Lean.Compiler.ImplementedByAttr
 public meta import Lean.Elab.App
 public meta import Lean.Elab.SyntheticMVars
 public meta import Lean.Server.CodeActions.Basic
+public meta import Mathlib.Tactic.Linter.AuxLemma
 public meta import Mathlib.Tactic.Linter.Lint
 public meta import Mathlib.Data.Nat.Monus.Defs
 
@@ -21,11 +22,10 @@ This file provides a declaration-aware audit for dependencies on retired operato
 normalizes aliases and projection-selected instance operations, but does not reject an imported
 constant merely because its implementation graph contains a forbidden operator.
 
-Statement and non-proof data dependencies are actionable.  Proof dependencies are collected
-separately, together with the ownership of the declaration containing the proof, so a migration can
-distinguish removable project proofs from unavoidable official-toolchain internals.  A theorem that
-Lean generates to abstract a nested proof states a proof obligation, so its signature is a proof
-dependency as well.
+Statement and non-proof data dependencies are actionable. Proof dependencies are reported
+separately with their source for inspection. A theorem that Lean generates to abstract a nested
+proof states a proof obligation, so its signature is a proof dependency as well. The
+`AuxLemma` linter reserves these names at elaboration time.
 -/
 
 public meta section
@@ -1222,12 +1222,7 @@ proof dependency, also when a command such as `#grind_lint` leaves the theorem w
 Lemmas of other kinds, such as `_simp`, and unsafe helpers, which `mkAuxLemma` declares as
 definitions, are audited as ordinary declarations. -/
 private def isGeneratedProofHelper (env : Environment) (declName : Name) : Bool :=
-  isTheorem env declName && match declName.eraseMacroScopes with
-    | .str _ s => match s.splitOn "_" with
-      | "" :: "proof" :: indices@(_ :: _) =>
-        indices.all fun index => !index.isEmpty && index.all Char.isDigit
-      | _ => false
-    | _ => false
+  isTheorem env declName && AuxLemma.isProofHelperName declName
 
 /-- Recognize declarations with a proposition as their codomain using their kernel types.
 An unknown codomain still requires type inference at the use site. -/
@@ -2905,7 +2900,7 @@ public def operatorFidelity : Batteries.Tactic.Lint.Linter where
 @[env_linter disabled]
 public def operatorFidelityProof : Batteries.Tactic.Lint.Linter where
   noErrorsFound := "No proof dependencies on retired operators were found."
-  errorsFound := "PROOF DEPENDENCIES ON RETIRED OPERATORS REQUIRE OWNERSHIP REVIEW:"
+  errorsFound := "PROOF DEPENDENCIES ON RETIRED OPERATORS:"
   test declName := do
     let result ← auditDeclaration declName
     if result.incomplete then

@@ -173,6 +173,17 @@ audit. To record the declarations and ownership of proof uses, run
 `.lake/operator-fidelity-packages/Mathlib.log` against the
 [official Lean boundary](../FORK_DESIGN.md#official-lean-and-operator-fidelity).
 
+Operator fidelity permits proof-only uses regardless of their
+source or the availability of a replacement. [Proof admission](#proof-admission)
+still follows their dependencies.
+
+The [`AuxLemma` linter](../Mathlib/Tactic/Linter/AuxLemma.lean) rejects constant
+binders with [reserved proof-helper names](CONTRIBUTING.md#mathematical-and-api-requirements)
+after macro expansion. Disabling `linter.auxLemma` suppresses only reference
+warnings. The operator audit uses the same name pattern for extracted theorems
+and checks each caller independently. Review custom generators that insert
+declarations directly without emitting binder information.
+
 For natural monus, the audit checks the primitive implementation of `Nat.monus`.
 Lean's `Nat.sub_le_iff_le_add'` proves its order law. `Nat.sub_eq_zero_of_le` and
 `Nat.add_sub_cancel'` establish the two linear arithmetic cases, and `Int.ofNat_sub`
