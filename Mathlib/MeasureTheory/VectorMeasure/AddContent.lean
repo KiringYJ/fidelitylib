@@ -18,7 +18,7 @@ public import Mathlib.MeasureTheory.VectorMeasure.Integral
 Consider a content defined on a semiring of sets. We investigate in this file
 whether it is possible to extend it to a (countably additive) vector measure on the whole
 sigma-algebra. We show that this is possible when the content is dominated by a finite
-measure, see `exists_extension_of_isSetSemiring_of_le_measure`.
+measure, see `exists_extension_of_semiringOfSets_of_le_measure`.
 -/
 
 @[expose] public section
@@ -88,11 +88,11 @@ open scoped ENNReal
 set_option backward.isDefEq.respectTransparency.types false in
 /-- Consider an additive content on a dense ring of sets. Assume that it is dominated by a finite
 positive measure. Then it extends to a countably additive vector measure. -/
-lemma exists_extension_of_isSetRing_of_le_measure_of_dense [IsFiniteMeasure μ]
-    {C : Set (Set α)} {m : AddContent E C} (hC : IsSetRing C)
-    (hCmeas : ∀ s ∈ C, MeasurableSet s) (hm : ∀ s ∈ C, ‖m s‖ₑ ≤ μ s)
-    (h'C : ∀ t ε, MeasurableSet t → 0 < ε → ∃ s ∈ C, μ (s ∆ t) < ε) :
-    ∃ m' : VectorMeasure α E, (∀ s ∈ C, m' s = m s) ∧ ∀ s, ‖m' s‖ₑ ≤ μ s := by
+lemma exists_extension_of_ringOfSets_of_le_measure_of_dense [IsFiniteMeasure μ]
+    (C : GeneralizedBooleanSubalgebra (Set α)) {m : AddContent E C}
+    (hCmeas : ∀ s : C, MeasurableSet s.val) (hm : ∀ s : C, ‖m s.val‖ₑ ≤ μ s.val)
+    (h'C : ∀ t ε, MeasurableSet t → 0 < ε → ∃ s : C, μ (s.val ∆ t) < ε) :
+    ∃ m' : VectorMeasure α E, (∀ s : C, m' s.val = m s.val) ∧ ∀ s, ‖m' s‖ₑ ≤ μ s := by
   /- We will extend by continuity the function `m` from the class `C` to all measurable sets,
   thanks to the fact that `C` is dense. To implement this properly, we work in the space
   `MeasuredSets μ` with the distance `edist s t = μ (s ∆ t)`. The assumptions guarantee that
@@ -103,14 +103,13 @@ lemma exists_extension_of_isSetRing_of_le_measure_of_dense [IsFiniteMeasure μ]
   Lemma `VectorMeasure.of_additive_of_le_measure`. -/
   classical
   -- Express things inside `MeasuredSets μ`.
-  let C' : Set (MeasuredSets μ) := {s | ∃ c ∈ C, s = c}
-  have C'C (s : MeasuredSets μ) (hs : s ∈ C') : (s : Set α) ∈ C := by
-    rcases hs with ⟨t, ht, rfl⟩; exact ht
+  let C' : Set (MeasuredSets μ) := {s | (s : Set α) ∈ C}
+  let member (s : C') : C := ⟨s.val, s.property⟩
   have C'_dense : Dense C' := by
     simp only [Dense, EMetric.mem_closure_iff, gt_iff_lt]
     intro x ε εpos
-    rcases h'C x ε x.2 εpos with ⟨s, sC, hs⟩
-    refine ⟨⟨s, hCmeas s sC⟩, ⟨s, sC, rfl⟩, ?_⟩
+    rcases h'C x ε x.2 εpos with ⟨s, hs⟩
+    refine ⟨⟨s.val, hCmeas s⟩, s.property, ?_⟩
     rw [edist_comm]
     exact hs
   /- Let `m₀` be the function `m` expressed on the subtype of `MeasuredSets μ` made of
@@ -122,23 +121,21 @@ lemma exists_extension_of_isSetRing_of_le_measure_of_dense [IsFiniteMeasure μ]
     have : edist s t = edist (s : MeasuredSets μ) t := rfl
     simp only [ENNReal.coe_one, one_mul, this, MeasuredSets.edist_def, m₀, edist_eq_enorm_sub]
     rw [measure_symmDiff_eq (by exact s.1.2.nullMeasurableSet) (by exact t.1.2.nullMeasurableSet)]
-    have Is : ((s : Set α) ∩ t) ∪ (s \ t) = (s : Set α) := Set.inter_union_sdiff _ _
-    have It : ((t : Set α) ∩ s) ∪ (t \ s) = (t : Set α) := Set.inter_union_sdiff _ _
-    nth_rewrite 1 [← Is]
-    nth_rewrite 3 [← It]
-    rw [addContent_union hC (hC.inter_mem (C'C _ t.2) (C'C _ s.2))
-        (hC.sdiff_mem (C'C _ t.2) (C'C _ s.2)) Set.disjoint_sdiff_inter.symm,
-      addContent_union hC (hC.inter_mem (C'C _ s.2) (C'C _ t.2))
-        (hC.sdiff_mem (C'C _ s.2) (C'C _ t.2)) Set.disjoint_sdiff_inter.symm, Set.inter_comm]
-    simp only [add_sub_add_left_eq_sub, ge_iff_le]
+    have split (a b : C) : m a.val = m (a.val ∩ b.val) + m (a.val \ b.val) := by
+      refine (congrArg m (Set.inter_union_sdiff a.val b.val).symm).trans ?_
+      exact addContent_union' (a ⊓ b).property (a \ b).property ((a ⊓ b) ⊔ (a \ b)).property
+        Set.disjoint_sdiff_inter.symm
+    change ‖m (member s).val - m (member t).val‖ₑ ≤ _
+    rw [split (member s) (member t), split (member t) (member s), Set.inter_comm,
+      add_sub_add_left_eq_sub]
     apply enorm_sub_le.trans
-    gcongr
-    · exact hm _ (hC.sdiff_mem (C'C _ s.2) (C'C _ t.2))
-    · exact hm _ (hC.sdiff_mem (C'C _ t.2) (C'C _ s.2))
+    exact add_le_add (hm (member s \ member t)) (hm (member t \ member s))
   -- Let `m₁` be the extension of `m₀` to all elements of `MeasuredSets μ` by continuity
   let m₁ : MeasuredSets μ → E := C'_dense.extend m₀
   -- It is again Lipschitz continuous and bounded by `μ`
   have m₁_lip : LipschitzWith 1 m₁ := C'_dense.lipschitzWith_extend lip
+  have agrees (s : C) : m₁ ⟨s.val, hCmeas s⟩ = m s.val :=
+    C'_dense.extend_eq lip.continuous ⟨⟨s.val, hCmeas s⟩, s.property⟩
   have hBound : ∀ s, ‖m₁ s‖ₑ ≤ μ s := by
     have : IsClosed {s | ‖m₁ s‖ₑ ≤ μ s} :=
       isClosed_le m₁_lip.continuous.enorm MeasuredSets.continuous_measure
@@ -146,8 +143,7 @@ lemma exists_extension_of_isSetRing_of_le_measure_of_dense [IsFiniteMeasure μ]
       apply C'_dense.mono
       intro s hs
       simp only [Set.mem_ofPred_eq]
-      convert! hm s (C'C s hs)
-      exact C'_dense.extend_eq lip.continuous ⟨s, hs⟩
+      exact (congrArg (‖·‖ₑ) (agrees ⟨s, hs⟩)).trans_le (hm ⟨s, hs⟩)
     simpa only [Dense, IsClosed.closure_eq, Set.mem_ofPred_eq] using! this
   /- Most involved technical step: show that the extension `m₁` of `m₀` is still finitely
   additive. -/
@@ -161,12 +157,14 @@ lemma exists_extension_of_isSetRing_of_le_measure_of_dense [IsFiniteMeasure μ]
       exact ⟨ε / 8, ENNReal.div_pos εpos.ne' (by simp) ENNReal.ofNat_ne_top,
         ENNReal.mul_div_cancel (by simp) ENNReal.ofNat_ne_top⟩
     -- approximate `s` and `t` up to `δ` by sets `s'` and `t'` in `C`.
-    obtain ⟨s', s'C, hs'⟩ : ∃ s' ∈ C, μ (s' ∆ s) < δ := h'C _ _ s.2 δpos
-    obtain ⟨t', t'C, ht'⟩ : ∃ t' ∈ C, μ (t' ∆ t) < δ := h'C _ _ t.2 δpos
+    obtain ⟨S, hs'⟩ := h'C _ _ s.2 δpos
+    obtain ⟨T, ht'⟩ := h'C _ _ t.2 δpos
+    let s' := S.val
+    let t' := T.val
+    change μ (s' ∆ s) < δ at hs'
+    change μ (t' ∆ t) < δ at ht'
     have It : ‖m t' - m₁ t‖ₑ < δ := by
-      have : m₁ ⟨t', hCmeas _ t'C⟩ = m t' :=
-        C'_dense.extend_eq lip.continuous ⟨⟨t', hCmeas _ t'C⟩, ⟨t', t'C, rfl⟩⟩
-      rw [← this, ← edist_eq_enorm_sub]
+      rw [← agrees T, ← edist_eq_enorm_sub]
       apply (m₁_lip _ _).trans_lt
       simp only [ENNReal.coe_one, MeasuredSets.edist_def, one_mul]
       exact ht'
@@ -181,25 +179,21 @@ lemma exists_extension_of_isSetRing_of_le_measure_of_dense [IsFiniteMeasure μ]
     -- Therefore, the set `s'' := s' \ t'` still approximates well the original set `s`, it belongs
     -- to `C`, and moreover `s''` and `t'` are disjoint.
     let s'' := s' \ t'
-    have s''C : s'' ∈ C := hC.sdiff_mem s'C t'C
     have hs'' : μ (s'' ∆ s) < 3 * δ := calc
       μ (s'' ∆ s)
       _ ≤ μ (s'' ∆ s') + μ (s' ∆ s) := measure_symmDiff_le _ _ _
       _ < 2 * δ + δ := by gcongr; simp [s'', symmDiff, hμ']
       _ = 3 * δ := by ring
     have Is : ‖m s'' - m₁ s‖ₑ < 3 * δ := by
-      have : m₁ ⟨s'', hCmeas _ s''C⟩ = m s'' :=
-        C'_dense.extend_eq lip.continuous ⟨⟨s'', hCmeas _ s''C⟩, ⟨s'', s''C, rfl⟩⟩
-      rw [← this, ← edist_eq_enorm_sub]
+      change ‖m (S \ T).val - m₁ s‖ₑ < 3 * δ
+      rw [← agrees (S \ T), ← edist_eq_enorm_sub]
       apply (m₁_lip _ _).trans_lt
       simp only [ENNReal.coe_one, MeasuredSets.edist_def, one_mul]
       exact hs''
     -- `s'' ∪ t'` also approximates well `s ∪ t`.
     have Ist : ‖m (s'' ∪ t') - m₁ ⟨s ∪ t, s.2.union t.2⟩‖ₑ < 4 * δ := by
-      have s''t'C : s'' ∪ t' ∈ C := hC.union_mem s''C t'C
-      have : m₁ ⟨s'' ∪ t', hCmeas _ s''t'C⟩ = m (s'' ∪ t') :=
-        C'_dense.extend_eq lip.continuous ⟨⟨s'' ∪ t', hCmeas _ s''t'C⟩, ⟨s'' ∪ t', s''t'C, rfl⟩⟩
-      rw [← this, ← edist_eq_enorm_sub]
+      change ‖m ((S \ T) ⊔ T).val - m₁ ⟨s ∪ t, s.2.union t.2⟩‖ₑ < 4 * δ
+      rw [← agrees ((S \ T) ⊔ T), ← edist_eq_enorm_sub]
       apply (m₁_lip _ _).trans_lt
       simp only [ENNReal.coe_one, MeasuredSets.edist_def, one_mul]
       change μ ((s'' ∪ t') ∆ (s ∪ t)) < 4 * δ
@@ -217,7 +211,8 @@ lemma exists_extension_of_isSetRing_of_le_measure_of_dense [IsFiniteMeasure μ]
     _ ≤ ‖m (s'' ∪ t') - m s'' - m t'‖ₑ + ‖m₁ ⟨s ∪ t, s.2.union t.2⟩ - m (s'' ∪ t')‖ₑ
           + ‖m s'' - m₁ s‖ₑ + ‖m t' - m₁ t‖ₑ := enorm_add₄_le
     _ = ‖m₁ ⟨s ∪ t, s.2.union t.2⟩ - m (s'' ∪ t')‖ₑ + ‖m s'' - m₁ s‖ₑ + ‖m t' - m₁ t‖ₑ := by
-      rw [addContent_union hC s''C t'C Set.disjoint_sdiff_left]
+      rw [addContent_union' (s := s'') (t := t') (S \ T).property T.property
+        ((S \ T) ⊔ T).property Set.disjoint_sdiff_left]
       simp
     _ < 4 * δ + 3 * δ + δ := by
       gcongr
@@ -238,10 +233,10 @@ lemma exists_extension_of_isSetRing_of_le_measure_of_dense [IsFiniteMeasure μ]
       exact hAddit ⟨s, hs⟩ ⟨t, ht⟩ hst
     · intro s hs
       simp [m', hs]
-  refine ⟨m'', fun s hs ↦ ?_, fun s ↦ ?_⟩
-  · change m' s = m s
-    simp only [hCmeas s hs, ↓reduceDIte, m']
-    exact C'_dense.extend_eq lip.continuous ⟨⟨s, hCmeas _ hs⟩, ⟨s, hs, rfl⟩⟩
+  refine ⟨m'', fun s ↦ ?_, fun s ↦ ?_⟩
+  · change m' s.val = m s.val
+    simp only [hCmeas s, ↓reduceDIte, m']
+    exact agrees s
   · change ‖m' s‖ₑ ≤ μ s
     by_cases hs : MeasurableSet s
     · simp only [hs, ↓reduceDIte, m']
@@ -251,90 +246,89 @@ lemma exists_extension_of_isSetRing_of_le_measure_of_dense [IsFiniteMeasure μ]
 /-- Consider an additive content on a semi-ring of sets whose finite unions are dense. Assume that
 it is dominated by a finite positive measure. Then it extends to a countably additive
 vector measure. -/
-lemma exists_extension_of_isSetSemiring_of_le_measure_of_dense [IsFiniteMeasure μ]
-    {C : Set (Set α)} {m : AddContent E C} (hC : IsSetSemiring C)
-    (hCmeas : ∀ s ∈ C, MeasurableSet s) (hm : ∀ s ∈ C, ‖m s‖ₑ ≤ μ s)
-    (h'C : ∀ t ε, MeasurableSet t → 0 < ε → ∃ s ∈ supClosure C, μ (s ∆ t) < ε) :
-    ∃ m' : VectorMeasure α E, (∀ s ∈ C, m' s = m s) ∧ ∀ s, ‖m' s‖ₑ ≤ μ s := by
-  set m₀ : AddContent E (supClosure C) := m.supClosure hC with hm₀
-  have A (s) (hs : s ∈ supClosure C) : ‖m₀ s‖ₑ ≤ μ s := by
-    rw [hC.mem_supClosure_iff] at hs
-    rcases hs with ⟨P, PC⟩
-    nth_rewrite 2 [← P.sup_parts]
-    rw [hm₀, AddContent.supClosure_apply_finpartition hC _ PC, Finset.sup_set_eq_biUnion,
-      measure_biUnion_finset P.disjoint (fun b hb ↦ hCmeas _ (PC hb))]
+lemma exists_extension_of_semiringOfSets_of_le_measure_of_dense [IsFiniteMeasure μ]
+    (C : SemiringOfSets α) {m : AddContent E C.carrier}
+    (hCmeas : ∀ s : C, MeasurableSet s.val) (hm : ∀ s : C, ‖m s.val‖ₑ ≤ μ s.val)
+    (h'C : ∀ t ε, MeasurableSet t → 0 < ε → ∃ s : C.generatedRing, μ (s.val ∆ t) < ε) :
+    ∃ m' : VectorMeasure α E, (∀ s : C, m' s.val = m s.val) ∧ ∀ s, ‖m' s‖ₑ ≤ μ s := by
+  obtain ⟨m₀, hm₀⟩ := AddContent.exists_extension_generatedRing C m
+  have A (s : C.generatedRing) : ‖m₀ s.val‖ₑ ≤ μ s.val := by
+    obtain ⟨P, PC⟩ := C.mem_generatedRing_iff.mp s.property
+    rw [hm₀, m.onGeneratedRing_eq_sum C s P PC]
+    conv_rhs =>
+      rw [← P.sup_parts, Finset.sup_set_eq_biUnion,
+        measure_biUnion_finset P.disjoint (fun b hb ↦ hCmeas ⟨b, PC hb⟩)]
     apply (enorm_sum_le _ _).trans
     gcongr with t ht
-    exact hm _ (PC ht)
-  have B (s) (hs : s ∈ supClosure C) : MeasurableSet s := by
-    rw [hC.mem_supClosure_iff] at hs
-    rcases hs with ⟨P, PC⟩
+    exact hm ⟨t, PC ht⟩
+  have B (s : C.generatedRing) : MeasurableSet s.val := by
+    obtain ⟨P, PC⟩ := C.mem_generatedRing_iff.mp s.property
     rw [← P.sup_parts, Finset.sup_set_eq_biUnion]
-    exact Finset.measurableSet_biUnion _ (fun b hb ↦ hCmeas _ (PC hb))
-  rcases VectorMeasure.exists_extension_of_isSetRing_of_le_measure_of_dense
-    hC.isSetRing_supClosure B A h'C with ⟨m', hm', m'bound⟩
-  refine ⟨m', fun s hs ↦ ?_, m'bound⟩
-  rw [hm' _ (subset_supClosure hs)]
-  exact AddContent.supClosure_apply_of_mem _ _ hs
+    exact Finset.measurableSet_biUnion _ (fun b hb ↦ hCmeas ⟨b, PC hb⟩)
+  obtain ⟨m', hm', m'bound⟩ := exists_extension_of_ringOfSets_of_le_measure_of_dense
+    C.generatedRing (m := m₀) B A h'C
+  exact ⟨m', fun s ↦ (hm' (C.inclusion s)).trans
+    ((hm₀ _).trans (m.onGeneratedRing_inclusion C s)), m'bound⟩
 
 /-- Consider an additive content `m ` on a semi-ring of sets `C`, which is dominated by a finite
 measure `μ`. Assume that `C` generates the sigma-algebra and covers the space up to measure zero.
 Then `m` extends to a countably additive vector measure which is dominated by `μ`. -/
-private lemma exists_extension_of_isSetSemiring_of_le_measure_of_generateFrom_of_cover
-    [IsFiniteMeasure μ] {C : Set (Set α)} {m : AddContent E C} (hC : IsSetSemiring C)
-    (hm : ∀ s ∈ C, ‖m s‖ₑ ≤ μ s)
+private lemma exists_extension_of_semiringOfSets_of_le_measure_of_generateFrom_of_cover
+    [IsFiniteMeasure μ] (C : SemiringOfSets α) {m : AddContent E C.carrier}
+    (hm : ∀ s : C, ‖m s.val‖ₑ ≤ μ s.val)
     (h'C : hα = generateFrom C) (h''C : ∃ D : Set (Set α), D.Countable ∧ D ⊆ C ∧ μ (⋃₀ D)ᶜ = 0) :
-    ∃ m' : VectorMeasure α E, (∀ s ∈ C, m' s = m s) ∧ ∀ s, ‖m' s‖ₑ ≤ μ s := by
-  apply VectorMeasure.exists_extension_of_isSetSemiring_of_le_measure_of_dense hC ?_ hm ?_
-  · intro s hs
+    ∃ m' : VectorMeasure α E, (∀ s : C, m' s.val = m s.val) ∧ ∀ s, ‖m' s‖ₑ ≤ μ s := by
+  apply VectorMeasure.exists_extension_of_semiringOfSets_of_le_measure_of_dense C ?_ hm ?_
+  · intro s
     rw [h'C]
-    exact SigmaAlgebra.mem_generateFrom hs
+    exact SigmaAlgebra.mem_generateFrom s.property
   · intro t ε ht εpos
-    exact exists_measure_symmDiff_lt_of_generateFrom_isSetSemiring hC h''C h'C ht εpos
+    exact exists_measure_symmDiff_lt_of_generateFrom_semiringOfSets C h''C h'C ht εpos
 
 /-- Consider an additive content `m ` on a semi-ring of sets `C`, which is dominated by a finite
 measure `μ`. Assume that `C` generates the sigma-algebra.
 Then `m` extends to a countably additive vector measure which is dominated by `μ`. -/
-theorem exists_extension_of_isSetSemiring_of_le_measure_of_generateFrom
-    [IsFiniteMeasure μ] {C : Set (Set α)} {m : AddContent E C} (hC : IsSetSemiring C)
-    (hm : ∀ s ∈ C, ‖m s‖ₑ ≤ μ s) (h'C : hα = generateFrom C) :
-    ∃ m' : VectorMeasure α E, (∀ s ∈ C, m' s = m s) ∧ ∀ s, ‖m' s‖ₑ ≤ μ s := by
+theorem exists_extension_of_semiringOfSets_of_le_measure_of_generateFrom
+    [IsFiniteMeasure μ] (C : SemiringOfSets α) {m : AddContent E C.carrier}
+    (hm : ∀ s : C, ‖m s.val‖ₑ ≤ μ s.val) (h'C : hα = generateFrom C) :
+    ∃ m' : VectorMeasure α E, (∀ s : C, m' s.val = m s.val) ∧ ∀ s, ‖m' s‖ₑ ≤ μ s := by
   have M (s) (hs : s ∈ C) : MeasurableSet s := by
     rw [h'C]; exact SigmaAlgebra.mem_generateFrom hs
   rcases Measure.exists_ae_subset_biUnion_countable μ M with ⟨D, DC, D_count, hD⟩
   have MD : MeasurableSet (⋃₀ D) := MeasurableSet.sUnion D_count (fun t ht ↦ M _ (DC ht))
   let μ' := μ.restrict (⋃₀ D)
-  obtain ⟨m', h, h'⟩ : ∃ m' : VectorMeasure α E, (∀ s ∈ C, m' s = m s) ∧ ∀ s, ‖m' s‖ₑ ≤ μ' s := by
-    apply exists_extension_of_isSetSemiring_of_le_measure_of_generateFrom_of_cover hC
-      (fun s hs ↦ ?_) h'C ?_
+  obtain ⟨m', h, h'⟩ :
+      ∃ m' : VectorMeasure α E, (∀ s : C, m' s.val = m s.val) ∧ ∀ s, ‖m' s‖ₑ ≤ μ' s := by
+    apply exists_extension_of_semiringOfSets_of_le_measure_of_generateFrom_of_cover C
+      (fun s ↦ ?_) h'C ?_
     · exact ⟨D, D_count, DC, by simp [μ', Measure.restrict_apply' MD]⟩
-    · apply (hm s hs).trans
+    · apply (hm s).trans
       simp only [Measure.restrict_apply' MD, μ']
       apply measure_mono_ae
-      nth_rewrite 1 [← Set.inter_self s]
-      exact ae_le_set_inter Filter.EventuallyLE.rfl (hD s hs)
+      nth_rewrite 1 [← Set.inter_self s.val]
+      exact ae_le_set_inter Filter.EventuallyLE.rfl (hD s.val s.property)
   exact ⟨m', h, fun s ↦ (h' s).trans (Measure.restrict_apply_le (⋃₀ D) s)⟩
 
 /-- Consider an additive content `m` on a semi-ring of measurable sets `C`, which is dominated
 by a finite measure `μ`.
 Then `m` extends to a countably additive vector measure which is dominated by `μ`. -/
-theorem exists_extension_of_isSetSemiring_of_le_measure [NormedSpace ℝ E]
-    [IsFiniteMeasure μ] {C : Set (Set α)} {m : AddContent E C} (hC : IsSetSemiring C)
-    (hm : ∀ s ∈ C, ‖m s‖ₑ ≤ μ s) (h'C : ∀ s ∈ C, MeasurableSet s) :
-    ∃ m' : VectorMeasure α E, (∀ s ∈ C, m' s = m s) ∧ ∀ s, ‖m' s‖ₑ ≤ μ s := by
+theorem exists_extension_of_semiringOfSets_of_le_measure [NormedSpace ℝ E]
+    [IsFiniteMeasure μ] (C : SemiringOfSets α) {m : AddContent E C.carrier}
+    (hm : ∀ s : C, ‖m s.val‖ₑ ≤ μ s.val) (h'C : ∀ s : C, MeasurableSet s.val) :
+    ∃ m' : VectorMeasure α E, (∀ s : C, m' s.val = m s.val) ∧ ∀ s, ‖m' s‖ₑ ≤ μ s := by
   /- On the sigma-algebra `M` generated by `C`, the desired vector measure is provided by
-  `exists_extension_of_isSetSemiring_of_le_measure_of_generateFrom`. We extend it to the whole
+  `exists_extension_of_semiringOfSets_of_le_measure_of_generateFrom`. We extend it to the whole
   sigma-algebra of measurable sets by integrating `M`-measurable conditional probabilities given
   `M`. This extension satisfies all the desired properties. -/
   classical
   let M : SigmaAlgebra α := generateFrom C
-  have Mle : M ≤ hα := generateFrom_le h'C
+  have Mle : M ≤ hα := generateFrom_le fun s hs ↦ h'C ⟨s, hs⟩
   set μ' := μ.trim Mle with hμ'
   obtain ⟨m', m'C, hm'⟩ :
-      ∃ m' : @VectorMeasure α M E _ _, (∀ s ∈ C, m' s = m s) ∧ ∀ s, ‖m' s‖ₑ ≤ μ' s := by
-    apply exists_extension_of_isSetSemiring_of_le_measure_of_generateFrom hC (fun s hs ↦ ?_) rfl
-    apply (hm s hs).trans_eq
-    exact (MeasureTheory.trim_measurableSet_eq Mle (SigmaAlgebra.mem_generateFrom hs)).symm
+      ∃ m' : @VectorMeasure α M E _ _, (∀ s : C, m' s.val = m s.val) ∧ ∀ s, ‖m' s‖ₑ ≤ μ' s := by
+    apply exists_extension_of_semiringOfSets_of_le_measure_of_generateFrom C (fun s ↦ ?_) rfl
+    apply (hm s).trans_eq
+    exact (MeasureTheory.trim_measurableSet_eq Mle (SigmaAlgebra.mem_generateFrom s.property)).symm
   have m'_le : m'.variation ≤ μ' := by
     exact variation_le_of_forall_enorm_le (fun s hs ↦ hm' _)
   -- next line is to make sure that the default instance is picked below when defininig `m''`.
@@ -377,14 +371,14 @@ theorem exists_extension_of_isSetSemiring_of_le_measure [NormedSpace ℝ E]
     exact (hF (hs.union ht) ((g_meas s hs).add (g_meas t ht)) H).unique
       ((hF hs (g_meas s hs) (hg s hs)).add (hF ht (g_meas t ht) (hg t ht)))
   refine ⟨of_additive_of_le_measure F hbound hadd (fun s hs ↦ by simp [F, hs]), ?_, hbound⟩
-  intro s hs
-  have hsm := SigmaAlgebra.mem_generateFrom hs
-  have hs_ind : StronglyMeasurable[M] (s.indicator (1 : α → ℝ)) :=
+  intro s
+  have hsm : s.val ∈ M := SigmaAlgebra.mem_generateFrom s.property
+  have hs_ind : StronglyMeasurable[M] (s.val.indicator (1 : α → ℝ)) :=
     stronglyMeasurable_const.indicator hsm
   have : IsFiniteMeasure m'.variation := isFiniteMeasure_of_le _ m'_le
-  have H := hF (h'C s hs) hs_ind (isCondExp_self hs_ind.aestronglyMeasurable)
-  change F s = m s
-  refine (H.unique (HasIntegral.indicator_const s hsm (measure_ne_top _ _) (1 : ℝ))).trans ?_
-  simp [B, m'C s hs]
+  have H := hF (h'C s) hs_ind (isCondExp_self hs_ind.aestronglyMeasurable)
+  change F s.val = m s.val
+  refine (H.unique (HasIntegral.indicator_const s.val hsm (measure_ne_top _ _) (1 : ℝ))).trans ?_
+  simp [B, m'C s]
 
 end MeasureTheory.VectorMeasure

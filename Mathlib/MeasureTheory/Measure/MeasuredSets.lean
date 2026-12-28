@@ -17,7 +17,7 @@ of measurable sets, by `edist s t := μ (s ∆ t)`. In this file, we introduce t
 on the type synonym `MeasuredSets μ`, and we prove that `μ` is a continuous function on this space.
 
 We also give a density criterion for this distance,
-in `exists_measure_symmDiff_lt_of_generateFrom_isSetRing`: given a ring of sets `C` covering the
+in `exists_measure_symmDiff_lt_of_generateFrom_ringOfSets`: given a ring of sets `C` covering the
 space modulo `0` and generating the measurable space structure, then any measurable set can be
 approximated by elements of `C`.
 Note that the covering condition is necessary: for a counterexample otherwise, take `{0, 1}` with
@@ -82,36 +82,37 @@ lemma MeasuredSets.lipschitzWith_measureReal [IsFiniteMeasure μ] :
 
 /-- Given a ring of sets `C` covering the space modulo `0` and generating the measurable space
 structure, any measurable set can be approximated by elements of `C`. -/
-lemma exists_measure_symmDiff_lt_of_generateFrom_isSetRing [IsFiniteMeasure μ]
-    {C : Set (Set α)} (hC : IsSetRing C)
+lemma exists_measure_symmDiff_lt_of_generateFrom_ringOfSets [IsFiniteMeasure μ]
+    (C : GeneralizedBooleanSubalgebra (Set α))
     (h'C : ∃ D : Set (Set α), D.Countable ∧ D ⊆ C ∧ μ (⋃₀ D)ᶜ = 0) (h : mα = generateFrom C)
     {s : Set α} (hs : MeasurableSet s) {ε : ℝ≥0∞} (hε : 0 < ε) :
-    ∃ t ∈ C, μ (t ∆ s) < ε := by
+    ∃ t : C, μ (t.val ∆ s) < ε := by
   /- We check that the set of sets satisfying the conclusion of the lemma for all positive
   `ε` contains `C` and is stable under complement and disjoint union. It follows that it is
   all the sigma-algebra, as desired. -/
   apply SigmaAlgebra.induction_on_inter (C := fun s hs ↦ ∀ (ε : ℝ≥0∞) (hε : 0 < ε),
-    ∃ t ∈ C, μ (t ∆ s) < ε) h hC.isSetSemiring.isPiSystem ?_ ?_ ?_ ?_ s hs ε hε
+    ∃ t : C, μ (t.val ∆ s) < ε) h C.isSetRing.isSetSemiring.isPiSystem ?_ ?_ ?_ ?_ s hs ε hε
   · intro ε εpos
-    exact ⟨∅, hC.empty_mem, by simp [εpos]⟩
+    exact ⟨⊥, by change μ ((∅ : Set α) ∆ ∅) < ε; simp [εpos]⟩
   · intro s hs ε εpos
-    exact ⟨s, hs, by simp [εpos]⟩
+    exact ⟨⟨s, hs⟩, by simp [εpos]⟩
   · /- To check the stability under complement, we use the condition `h'C` which guarantees
     that the space is almost an element of `C`. If `t` approximates `s`, then `univ \ t`
     approximates well `sᶜ`, and therefore `t' \ t` approximates well `sᶜ` when `t'` is a good
     enough approximation to `univ`. As `t' \ t` belongs to `C` when `t` and `t'` do, this
     concludes this step. -/
     intro s hs h's ε εpos
-    obtain ⟨t, tC, ht⟩ : ∃ t ∈ C, μ (t ∆ s) < (ε / 2) := h's _ (ENNReal.half_pos εpos.ne')
-    obtain ⟨t', t'C, ht'⟩ : ∃ t' ∈ C, μ (t'ᶜ) < (ε / 2) := by
+    obtain ⟨t, ht⟩ := h's _ (ENNReal.half_pos εpos.ne')
+    obtain ⟨t', ht'⟩ : ∃ t' : C, μ t'.valᶜ < (ε / 2) := by
       obtain ⟨D, D_count, DC, hD, Dne⟩ :
           ∃ D : Set (Set α), D.Countable ∧ D ⊆ C ∧ μ (⋃₀ D)ᶜ = 0 ∧ D.Nonempty := by
         rcases h'C with ⟨D, D_count, DC, hD⟩
         refine ⟨D ∪ {∅}, D_count.union (by simp), ?_⟩
-        simp only [union_subset_iff, DC, singleton_subset_iff, true_and, and_true, hC.empty_mem]
+        simp only [union_subset_iff, DC, singleton_subset_iff, true_and, and_true,
+          C.isSetRing.empty_mem]
         simp only [union_singleton, sUnion_insert, empty_union, insert_nonempty, and_true, hD]
       obtain ⟨f, hf⟩ : ∃ f : ℕ → Set α, D = Set.range f := Set.Countable.exists_eq_range D_count Dne
-      have fC n : Set.accumulate f n ∈ C := hC.accumulate_mem (fun n ↦ DC (by simp [hf])) n
+      have fC n : Set.accumulate f n ∈ C := C.isSetRing.accumulate_mem (fun n ↦ DC (by simp [hf])) n
       have : Tendsto (fun n ↦ μ (Set.accumulate f n)ᶜ) atTop (𝓝 0) := by
         have : ⋃₀ D = ⋃ n, Set.accumulate f n := by simp [hf, iUnion_accumulate]
         rw [show (⋃₀ D)ᶜ = ⋂ n, (Set.accumulate f n)ᶜ by simp [this, accumulate]] at hD
@@ -123,11 +124,11 @@ lemma exists_measure_symmDiff_lt_of_generateFrom_isSetRing [IsFiniteMeasure μ]
         exact (SigmaAlgebra.mem_generateFrom (fC i)).compl
       obtain ⟨n, hn⟩ : ∃ n, μ (accumulate f n)ᶜ < (ε / 2) :=
         ((tendsto_order.1 this).2 _ (ENNReal.half_pos εpos.ne')).exists
-      exact ⟨accumulate f n, fC n, hn⟩
-    refine ⟨t' \ t, hC.sdiff_mem t'C tC, ?_⟩
-    calc μ ((t' \ t) ∆ sᶜ)
-      _ ≤ μ (t ∆ s ∪ t'ᶜ) := by gcongr; grind
-      _ ≤ μ (t ∆ s) + μ (t'ᶜ) := measure_union_le _ _
+      exact ⟨⟨accumulate f n, fC n⟩, hn⟩
+    refine ⟨t' \ t, ?_⟩
+    calc μ ((t'.val \ t.val) ∆ sᶜ)
+      _ ≤ μ (t.val ∆ s ∪ t'.valᶜ) := by gcongr; grind
+      _ ≤ μ (t.val ∆ s) + μ t'.valᶜ := measure_union_le _ _
       _ < (ε / 2) + (ε / 2) := by gcongr
       _ = ε := ENNReal.add_halves ε
   · /- To check the stability under disjoint union, approximate `f n` by a set `t n ∈ C`. Then
@@ -135,22 +136,22 @@ lemma exists_measure_symmDiff_lt_of_generateFrom_isSetRing [IsFiniteMeasure μ]
     well approximated by `⋃ i < n, t i`. As this set belongs to `C`, this concludes this step. -/
     intro f f_disj f_meas hf ε εpos
     rcases ENNReal.exists_pos_sum_of_countable' (ENNReal.half_pos εpos.ne').ne' ℕ with ⟨δ, δpos, hδ⟩
-    have A i : ∃ t ∈ C, μ (t ∆ (f i)) < δ i := hf i _ (δpos i)
-    choose! t tC ht using A
+    choose t ht using fun i ↦ hf i _ (δpos i)
     have : Tendsto (fun n ↦ μ (⋃ i ∈ Ici n, f i)) atTop (𝓝 0) :=
       tendsto_measure_biUnion_Ici_zero_of_pairwise_disjoint
         (fun i ↦ MeasurableSet.nullMeasurableSet (f_meas i)) f_disj
     obtain ⟨n, hn⟩ : ∃ n, μ (⋃ i ∈ Ici n, f i) < (ε / 2) :=
       ((tendsto_order.1 this).2 _ (ENNReal.half_pos εpos.ne')).exists
-    refine ⟨⋃ i ∈ Finset.range n, t i, hC.biUnion_mem _ (fun i hi ↦ tC _), ?_⟩
-    calc μ ((⋃ i ∈ Finset.range n, t i) ∆ (⋃ i, f i))
-    _ ≤ μ ((⋃ i ∈ Finset.range n, (t i) ∆ (f i)) ∪ ⋃ i ∈ Ici n, f i) := by
+    refine ⟨(Finset.range n).sup t, ?_⟩
+    rw [C.val_finsetSup]
+    calc μ ((⋃ i ∈ Finset.range n, (t i).val) ∆ (⋃ i, f i))
+    _ ≤ μ ((⋃ i ∈ Finset.range n, (t i).val ∆ (f i)) ∪ ⋃ i ∈ Ici n, f i) := by
       gcongr
       intro x hx
       simp only [Finset.mem_range, mem_symmDiff, mem_iUnion, exists_prop, not_exists, not_and,
         mem_Ici, mem_union] at hx ⊢
       grind
-    _ ≤ ∑ i ∈ Finset.range n, μ (t i ∆ f i) + μ (⋃ i ∈ Ici n, f i) := by
+    _ ≤ ∑ i ∈ Finset.range n, μ ((t i).val ∆ f i) + μ (⋃ i ∈ Ici n, f i) := by
       apply (measure_union_le _ _).trans
       gcongr
       apply measure_biUnion_finset_le
@@ -163,12 +164,12 @@ lemma exists_measure_symmDiff_lt_of_generateFrom_isSetRing [IsFiniteMeasure μ]
 
 /-- Given a semiring of sets `C` covering the space modulo `0` and generating the measurable space
 structure, any measurable set can be approximated by finite unions of elements of `C`. -/
-lemma exists_measure_symmDiff_lt_of_generateFrom_isSetSemiring [IsFiniteMeasure μ]
-    {C : Set (Set α)} (hC : IsSetSemiring C)
+lemma exists_measure_symmDiff_lt_of_generateFrom_semiringOfSets [IsFiniteMeasure μ]
+    (C : SemiringOfSets α)
     (h'C : ∃ D : Set (Set α), D.Countable ∧ D ⊆ C ∧ μ (⋃₀ D)ᶜ = 0) (h : mα = generateFrom C)
     {s : Set α} (hs : MeasurableSet s) {ε : ℝ≥0∞} (hε : 0 < ε) :
-    ∃ t ∈ supClosure C, μ (t ∆ s) < ε := by
-  apply exists_measure_symmDiff_lt_of_generateFrom_isSetRing hC.isSetRing_supClosure ?_ ?_ hs hε
+    ∃ t : C.generatedRing, μ (t.val ∆ s) < ε := by
+  apply exists_measure_symmDiff_lt_of_generateFrom_ringOfSets C.generatedRing ?_ ?_ hs hε
   · rcases h'C with ⟨D, D_count, DC, hD⟩
     exact ⟨D, D_count, DC.trans subset_supClosure, hD⟩
   · rw [h]
@@ -178,29 +179,29 @@ lemma exists_measure_symmDiff_lt_of_generateFrom_isSetSemiring [IsFiniteMeasure 
 
 /-- A ring of sets covering the space modulo `0` and generating the measurable space
 structure is dense among measurable sets. -/
-lemma dense_of_generateFrom_isSetRing [IsFiniteMeasure μ]
-    {C : Set (Set α)} (hC : IsSetRing C)
+lemma dense_of_generateFrom_ringOfSets [IsFiniteMeasure μ]
+    (C : GeneralizedBooleanSubalgebra (Set α))
     (h'C : ∃ D : Set (Set α), D.Countable ∧ D ⊆ C ∧ μ (⋃₀ D)ᶜ = 0) (h : mα = generateFrom C) :
     Dense ((SetLike.coe : MeasuredSets μ → Set α) ⁻¹' C) := by
   rw [EMetric.dense_iff]
   rintro s ε εpos
-  rcases exists_measure_symmDiff_lt_of_generateFrom_isSetRing hC h'C h s.2 εpos with ⟨t, tC, ht⟩
-  have t_meas : MeasurableSet t := by rw [h]; exact SigmaAlgebra.mem_generateFrom tC
-  refine ⟨⟨t, t_meas⟩, ?_, tC⟩
+  rcases exists_measure_symmDiff_lt_of_generateFrom_ringOfSets C h'C h s.2 εpos with ⟨t, ht⟩
+  have t_meas : MeasurableSet t.val := by rw [h]; exact SigmaAlgebra.mem_generateFrom t.property
+  refine ⟨⟨t.val, t_meas⟩, ?_, t.property⟩
   simpa [MeasuredSets.edist_def] using! ht
 
 /-- Given a semiring of sets `C` covering the space modulo `0` and generating the measurable space
 structure, finite unions of elements of `C` are dense among measurable sets. -/
-lemma dense_of_generateFrom_isSetSemiring [IsFiniteMeasure μ]
-    {C : Set (Set α)} (hC : IsSetSemiring C)
+lemma dense_of_generateFrom_semiringOfSets [IsFiniteMeasure μ]
+    (C : SemiringOfSets α)
     (h'C : ∃ D : Set (Set α), D.Countable ∧ D ⊆ C ∧ μ (⋃₀ D)ᶜ = 0) (h : mα = generateFrom C) :
-    Dense ((SetLike.coe : MeasuredSets μ → Set α) ⁻¹' (supClosure C)) := by
+    Dense ((SetLike.coe : MeasuredSets μ → Set α) ⁻¹' C.generatedRing) := by
   rw [EMetric.dense_iff]
   rintro s ε εpos
-  rcases exists_measure_symmDiff_lt_of_generateFrom_isSetSemiring hC h'C h s.2 εpos
-    with ⟨t, tC, ht⟩
-  refine ⟨⟨t, ?_⟩, by simpa [MeasuredSets.edist_def] using! ht, tC⟩
+  rcases exists_measure_symmDiff_lt_of_generateFrom_semiringOfSets C h'C h s.2 εpos
+    with ⟨t, ht⟩
+  refine ⟨⟨t.val, ?_⟩, by simpa [MeasuredSets.edist_def] using! ht, t.property⟩
   rw [h]
-  exact mem_generateFrom_of_mem_supClosure tC
+  exact mem_generateFrom_of_mem_supClosure t.property
 
 end MeasureTheory

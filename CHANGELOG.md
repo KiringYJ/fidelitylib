@@ -16,6 +16,10 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Rings and semirings of sets.** Use `SemiringOfSets` and its `generatedRing` for
+  member operations. Differences admit finite partitions, and `AddContent.onGeneratedRing`
+  gives their common sum. Density and vector measure extension use members of these families.
+  See [#294](https://github.com/KiringYJ/fidelitylib/issues/294).
 - **Dynkin systems.** For `A B : d`, use `d.union A B hd` for disjoint members and
   `d.sdiff A B h` for nested ones. The ambient system `d.restrictOn A` tests membership
   after intersection with `A.val`. See [#293](https://github.com/KiringYJ/fidelitylib/issues/293).

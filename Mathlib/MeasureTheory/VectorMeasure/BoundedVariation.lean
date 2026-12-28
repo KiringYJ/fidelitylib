@@ -82,13 +82,14 @@ private lemma exists_vectorMeasure_le_measureAux (hf : BoundedVariationOn f univ
     ∃ m : VectorMeasure α E, (∀ u v, u ≤ v → m (Set.Ioc u v) = f.rightLim v - f.rightLim u) ∧
       m botSet = 0 ∧ ∀ s, ‖m s‖ₑ ≤ hf.measureAux s := by
   /- We will apply the general extension theorem
-  `VectorMeasure.exists_extension_of_isSetSemiring_of_le_measure_of_generateFrom`. For this, we
+  `VectorMeasure.exists_extension_of_semiringOfSets_of_le_measure_of_generateFrom`. For this, we
   need to check that the additive content is bounded by the measure `measureAux`. -/
   rcases isEmpty_or_nonempty α with h'α | h'α
   · exact ⟨0, by simp⟩
   let m := AddContent.onIoc f.rightLim
-  have A : ∀ s ∈ {s | ∃ u v, u ≤ v ∧ s = Ioc u v}, ‖m s‖ₑ ≤ hf.measureAux s := by
-    rintro s ⟨u, v, huv, rfl⟩
+  let C : SemiringOfSets α := ⟨_, IsSetSemiring.Ioc⟩
+  have A : ∀ s : C, ‖m s.val‖ₑ ≤ hf.measureAux s.val := by
+    rintro ⟨s, u, v, huv, rfl⟩
     rw [AddContent.onIoc_apply huv]
     simp only [BoundedVariationOn.measureAux, h'α, ↓reduceDIte, StieltjesFunction.measure_Ioc,
       BoundedVariationOn.stieltjesFunctionRightLim_apply]
@@ -103,12 +104,10 @@ private lemma exists_vectorMeasure_le_measureAux (hf : BoundedVariationOn f univ
     borelize α
     convert! borel_eq_generateFrom_Ioc_le α using 2
     grind only
-  rcases VectorMeasure.exists_extension_of_isSetSemiring_of_le_measure_of_generateFrom
-    IsSetSemiring.Ioc A B with ⟨m', hm', h'm'⟩
+  rcases VectorMeasure.exists_extension_of_semiringOfSets_of_le_measure_of_generateFrom
+    C (m := m) A B with ⟨m', hm', h'm'⟩
   refine ⟨m', fun u v huv ↦ ?_, ?_, h'm'⟩
-  · rw [hm']
-    · exact AddContent.onIoc_apply huv
-    · exact ⟨u, v, huv, rfl⟩
+  · exact (hm' ⟨Ioc u v, u, v, huv, rfl⟩).trans (AddContent.onIoc_apply huv)
   · apply enorm_eq_zero.1
     apply le_bot_iff.1
     exact (h'm' _).trans (by simp [measureAux, h'α])

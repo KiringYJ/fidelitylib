@@ -89,10 +89,13 @@ theorem isCaratheodory_ofFunction_of_mem (hC : IsSetSemiring C) (m : AddContent 
   intro t
   conv_rhs => rw [OuterMeasure.ofFunction_eq_iInf_mem _ _ m_top]
   refine le_iInf fun f ↦ le_iInf fun hf ↦ le_iInf fun hf_subset ↦ ?_
-  let A : ℕ → Finset (Set α) := fun i ↦ hC.disjointOfDiff (hf i) (hC.inter_mem _ (hf i) _ hs)
-  have h_diff_eq_sUnion i : f i \ s = ⋃₀ A i := by simp [A, IsSetSemiring.sUnion_disjointOfDiff]
+  choose P hP using fun i ↦ hC.exists_finpartition_sdiff (hf i) (hC.inter_mem _ (hf i) _ hs)
+  let A : ℕ → Finset (Set α) := fun i ↦ (P i).parts
+  have h_diff_eq_sUnion i : f i \ s = ⋃₀ A i := by
+    rw [← Finset.sup_id_set_eq_sUnion, show A i = (P i).parts from rfl, (P i).sup_parts]
+    simp
   have h_m_eq i : m (f i) = m (f i ∩ s) + ∑ u ∈ A i, m u :=
-    eq_add_disjointOfDiff_of_subset hC (hC.inter_mem (f i) (hf i) s hs) (hf i) inter_subset_left
+    addContent_eq_add_sum_sdiff (hC.inter_mem _ (hf i) _ hs) (hf i) inter_subset_left (P i) (hP i)
   simp_rw [h_m_eq]
   rw [ENNReal.tsum_add]
   refine add_le_add ?_ ?_
