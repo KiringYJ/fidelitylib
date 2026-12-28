@@ -331,7 +331,7 @@ theorem isAlgebraic_adjoin_iff_of_matroid_isBasis [NoZeroDivisors A] {s t : Set 
     (·.adjoin_of_forall_isAlgebraic fun x hx ↦ (matroid_isBasis_iff.mp h).2.2 _ hx.1)⟩
 
 theorem matroid_closure_eq [IsDomain A] {s : Set A} :
-    (matroid R A).closure s = algebraicClosure (adjoin R s) A := by
+    ((matroid R A).closure ⟨s, subset_univ s⟩).val = algebraicClosure (adjoin R s) A := by
   have ⟨B, hB⟩ := (matroid R A).exists_isBasis s
   simp_rw [← hB.closure_eq_closure, hB.1.1.1.closure_eq_setOfPred_isBasis_insert, Set.ext_iff,
     mem_ofPred, matroid_isBasis_iff, ← matroid_indep_iff, hB.1.1.1, subset_insert, true_and,
@@ -342,18 +342,22 @@ theorem matroid_closure_eq [IsDomain A] {s : Set A} :
 set_option backward.isDefEq.respectTransparency false in
 theorem matroid_isFlat_iff [IsDomain A] {s : Set A} :
     (matroid R A).IsFlat s ↔ ∃ S : Subalgebra R A, S = s ∧ ∀ a : A, IsAlgebraic S a → a ∈ s := by
-  rw [Matroid.isFlat_iff_closure_eq, matroid_closure_eq]
+  rw [Matroid.isFlat_iff_closure_eq (M := matroid R A) (X := ⟨s, subset_univ s⟩),
+    ← Subtype.coe_inj, matroid_closure_eq]
   set S := algebraicClosure (adjoin R s) A
   refine ⟨fun eq ↦ ⟨S.restrictScalars R, eq, fun a (h : IsAlgebraic S _) ↦ ?_⟩, ?_⟩
-  · rw [← eq]; exact h.restrictScalars (adjoin R s)
+  · change (S : Set A) = s at eq
+    rw [← eq]
+    exact h.restrictScalars (adjoin R s)
   rintro ⟨s, rfl, hs⟩
   refine Set.ext fun a ↦ ⟨(hs _ <| adjoin_eq s ▸ ·), fun h ↦ ?_⟩
   exact isAlgebraic_algebraMap (A := A) (by exact (⟨a, subset_adjoin h⟩ : adjoin R s))
 
 theorem matroid_spanning_iff [IsDomain A] {s : Set A} :
     (matroid R A).Spanning s ↔ Algebra.IsAlgebraic (adjoin R s) A := by
-  simp_rw [Matroid.spanning_iff, matroid_e, subset_univ, and_true, eq_univ_iff_forall,
-    matroid_closure_eq, SetLike.mem_coe, mem_algebraicClosure, Algebra.isAlgebraic_def]
+  simp_rw [Matroid.spanning_iff_closure_eq (M := matroid R A) (subset_univ s),
+    matroid_closure_eq, matroid_e,
+    eq_univ_iff_forall, SetLike.mem_coe, mem_algebraicClosure, Algebra.isAlgebraic_def]
 
 open Subsingleton -- brings the Subsingleton.to_noZeroDivisors instance into scope
 
@@ -363,13 +367,13 @@ theorem matroid_isFlat_of_subsingleton [Subsingleton A] (s : Set A) : (matroid R
   exact fun I X hIs hIX ↦ (hIX.symm.trans hIs).subset
 
 theorem matroid_closure_of_subsingleton [Subsingleton A] (s : Set A) :
-    (matroid R A).closure s = s := by
-  simp_rw [Matroid.closure, matroid_isFlat_of_subsingleton, true_and, matroid_e, inter_univ]
-  exact subset_antisymm (sInter_subset_of_mem <| subset_refl s) (subset_sInter fun _ ↦ id)
+    ((matroid R A).closure ⟨s, subset_univ s⟩).val = s := by
+  exact (matroid_isFlat_of_subsingleton (R := R) s).closure
 
 theorem matroid_spanning_iff_of_subsingleton [Subsingleton A] {s : Set A} :
     (matroid R A).Spanning s ↔ s = univ := by
-  simp_rw [Matroid.spanning_iff, matroid_closure_of_subsingleton, matroid_e, subset_univ, and_true]
+  rw [Matroid.spanning_iff_closure_eq (M := matroid R A) (subset_univ s),
+    matroid_closure_of_subsingleton, matroid_e]
 
 end AlgebraicIndependent
 
@@ -570,8 +574,10 @@ lemma of_isAlgebraic_adjoin_insert_sdiff (hj : j ∈ insert i s)
   · cases hj.resolve_right hj'; rwa [insert_sdiff_self_of_notMem hj']
   have Hj := H'.indep.notMem_closure_sdiff_of_mem ⟨j, hj, rfl⟩
   have hi : i ∉ s := fun hi ↦ Hj <| by
-    rw [← image_singleton, ← inj.image_sdiff_subset (singleton_subset_iff.mpr hj)]
-    rwa [insert_eq_of_mem hi] at H₂
+    have eq : v '' (insert i s \ {j}) = v '' s \ {v j} := by
+      rw [insert_eq_of_mem hi, inj.image_sdiff_subset (singleton_subset_iff.mpr hj),
+        image_singleton]
+    rwa [eq] at H₂
   obtain eq | ne := eq_or_ne (v i) (v j)
   · classical
     convert!
@@ -583,7 +589,7 @@ lemma of_isAlgebraic_adjoin_insert_sdiff (hj : j ∈ insert i s)
     · simp [eq]
     · simp [Equiv.swap_apply_of_ne_of_ne hxj (ne_of_mem_of_not_mem hxi hi)]
   have hi' : v i ∉ v '' s := fun his ↦ Hj <| by
-    refine Matroid.closure_subset_closure _ ?_ H₂
+    refine Matroid.closure_subset_closure _ (X := ⟨v '' (insert i s \ {j}), subset_univ _⟩) ?_ H₂
     rintro x ⟨k, ⟨rfl | hks, hkj⟩, rfl⟩
     · exact ⟨his, ne⟩
     · exact ⟨⟨k, hks, rfl⟩, inj.ne hks hj hkj⟩
@@ -593,7 +599,7 @@ lemma of_isAlgebraic_adjoin_insert_sdiff (hj : j ∈ insert i s)
     ← matroid_isBase_iff, ← image_eq_range]
   rw [this.image_sdiff_subset (singleton_subset_iff.mpr (.inr hj)), image_singleton,
     image_insert_eq] at H₂ ⊢
-  exact H'.isBase_insert_sdiff_of_mem_closure H₂ (.inr ⟨j, hj, rfl⟩)
+  exact H'.isBase_insert_sdiff_of_mem_closure (mem_univ _) H₂ (.inr ⟨j, hj, rfl⟩)
 
 @[deprecated (since := "2026-06-03")]
 alias of_isAlgebraic_adjoin_insert_diff := of_isAlgebraic_adjoin_insert_sdiff

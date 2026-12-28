@@ -181,7 +181,7 @@ lemma IsBasis.contract_eq_contract_delete (hI : M.IsBasis I X) : M ／ X = M ／
     rw [← dual_contract, dual_coloops, ← IsLoop, ← singleton_dep, hI.indep.contract_dep_iff,
       singleton_union, and_iff_right (by simpa using he.2), hI.indep.insert_dep_iff,
       hI.closure_eq_closure]
-    exact sdiff_subset_sdiff_left (M.subset_closure X) he
+    exact sdiff_subset_sdiff_left (M.subset_closure ⟨X, hI.subset_ground⟩) he
   rw [((coloops_indep _).subset hss).contract_indep_iff, delete_indep_iff,
     union_indep_iff_indep_of_subset_coloops hss, and_comm]
 
@@ -298,10 +298,16 @@ lemma IsBasis.contract_isBasis_of_isBasis' (h : M.IsBasis I X) (hJC : M.IsBasis'
   rw [hJC.contract_eq_contract_delete, delete_isBasis_iff]
   refine ⟨contract_isBasis_union_union (h_ind.isBasis_of_subset_of_subset_closure ?_ ?_) ?_ ?_, ?_⟩
   rotate_left
-  · rw [closure_union_congr_right hJC.closure_eq_closure, sdiff_union_self,
-      closure_union_congr_left h.closure_eq_closure]
-    exact subset_closure_of_subset' _ (by tauto_set)
-      (union_subset (sdiff_subset.trans h.subset_ground) hJC.indep.subset_ground)
+  · let U : Iic M.E := ⟨I \ C ∪ J, h_ind.subset_ground⟩
+    have hJU : J ⊆ (M.closure U).val := subset_union_right.trans (M.subset_closure U)
+    have hCU := hJC.isBasis_inter_ground.subset_closure.trans
+      (M.closure_subset_closure_of_subset_closure (X := ⟨J, hJC.indep.subset_ground⟩) hJU)
+    have hIU : I ⊆ (M.closure U).val := by
+      have hIE := h.indep.subset_ground
+      have hleft : I \ C ⊆ (M.closure U).val := subset_union_left.trans (M.subset_closure U)
+      tauto_set
+    exact union_subset (sdiff_subset.trans (h.subset_closure.trans
+      (M.closure_subset_closure_of_subset_closure (X := ⟨I, h.indep.subset_ground⟩) hIU))) hJU
   all_goals tauto_set
 
 lemma IsBasis'.contract_isBasis' (h : M.IsBasis' I X) (hJC : M.IsBasis' J C)
@@ -371,7 +377,8 @@ lemma contract_eq_delete_of_subset_coloops (hX : X ⊆ M.coloops) : M ／ X = M 
   rw [← dual_inj, dual_delete, contract_eq_delete_of_subset_loops hX, dual_contract]
 
 @[simp]
-lemma contract_isLoop_iff_mem_closure : (M ／ C).IsLoop e ↔ e ∈ M.closure C ∧ e ∉ C := by
+lemma contract_isLoop_iff_mem_closure :
+    (M ／ C).IsLoop e ↔ e ∈ (M.closure ⟨C ∩ M.E, inter_subset_right⟩).val ∧ e ∉ C := by
   obtain ⟨I, hI⟩ := M.exists_isBasis' C
   rw [hI.contract_eq_contract_delete, delete_isLoop_iff, ← singleton_dep,
     hI.indep.contract_dep_iff, singleton_union, hI.indep.insert_dep_iff, hI.closure_eq_closure]
@@ -380,7 +387,8 @@ lemma contract_isLoop_iff_mem_closure : (M ／ C).IsLoop e ↔ e ∈ M.closure C
   simp [heI, and_comm]
 
 @[simp]
-lemma contract_loops_eq (M : Matroid α) (C : Set α) : (M ／ C).loops = M.closure C \ C := by
+lemma contract_loops_eq (M : Matroid α) (C : Set α) :
+    (M ／ C).loops = (M.closure ⟨C ∩ M.E, inter_subset_right⟩).val \ C := by
   simp [Set.ext_iff, ← isLoop_iff, contract_isLoop_iff_mem_closure]
 
 @[simp]
@@ -396,17 +404,18 @@ lemma IsNonloop.of_contract (h : (M ／ C).IsNonloop e) : M.IsNonloop e := by
   exact h.of_contract
 
 @[simp]
-lemma contract_isNonloop_iff : (M ／ C).IsNonloop e ↔ e ∈ M.E \ M.closure C := by
+lemma contract_isNonloop_iff :
+    (M ／ C).IsNonloop e ↔ e ∈ M.E \ (M.closure ⟨C ∩ M.E, inter_subset_right⟩).val := by
   rw [isNonloop_iff_mem_compl_loops, contract_ground, contract_loops_eq]
   refine ⟨fun ⟨he,heC⟩ ↦ ⟨he.1, fun h ↦ heC ⟨h, he.2⟩⟩,
     fun h ↦ ⟨⟨h.1, fun heC ↦ h.2 ?_⟩, fun h' ↦ h.2 h'.1⟩⟩
-  rw [← closure_inter_ground]
-  exact (M.subset_closure (C ∩ M.E)) ⟨heC, h.1⟩
+  exact (M.subset_closure ⟨C ∩ M.E, inter_subset_right⟩) ⟨heC, h.1⟩
 
 lemma IsBasis.sdiff_subset_loops_contract (hIX : M.IsBasis I X) : X \ I ⊆ (M ／ I).loops := by
-  rw [sdiff_subset_iff, contract_loops_eq, union_sdiff_self,
-    union_eq_self_of_subset_left (M.subset_closure I)]
-  exact hIX.subset_closure
+  have h : (⟨I ∩ M.E, inter_subset_right⟩ : Iic M.E) = ⟨I, hIX.indep.subset_ground⟩ :=
+    Subtype.ext (inter_eq_self_of_subset_left hIX.indep.subset_ground)
+  rw [contract_loops_eq, h]
+  exact sdiff_subset_sdiff_left hIX.subset_closure
 
 @[deprecated (since := "2026-06-03")]
 alias IsBasis.diff_subset_loops_contract := IsBasis.sdiff_subset_loops_contract
@@ -415,34 +424,71 @@ alias IsBasis.diff_subset_loops_contract := IsBasis.sdiff_subset_loops_contract
 
 /-- Contracting the closure of a set is the same as contracting the set,
 and then deleting the rest of its elements. -/
-lemma contract_closure_eq_contract_delete (M : Matroid α) (C : Set α) :
-    M ／ M.closure C = M ／ C ＼ (M.closure C \ C) := by
-  wlog hCE : C ⊆ M.E with aux
-  · rw [← M.contract_inter_ground_eq C, ← closure_inter_ground, aux _ _ inter_subset_right,
-      sdiff_inter, sdiff_eq_empty.2 (M.closure_subset_ground _), union_empty]
-  obtain ⟨I, hI⟩ := M.exists_isBasis C
+lemma contract_closure_eq_contract_delete (M : Matroid α) (C : Iic M.E) :
+    M ／ (M.closure C).val = M ／ C.val ＼ ((M.closure C).val \ C.val) := by
+  obtain ⟨I, hI⟩ := M.exists_isBasis C.val C.property
   rw [hI.isBasis_closure_right.contract_eq_contract_delete, hI.contract_eq_contract_delete,
     delete_delete, union_comm, sdiff_union_sdiff_cancel (M.subset_closure C) hI.subset]
 
-@[simp]
-lemma contract_closure_eq (M : Matroid α) (C X : Set α) :
-    (M ／ C).closure X = M.closure (X ∪ C) \ C := by
-  rw [← sdiff_union_inter (M.closure (X ∪ C) \ C) X, sdiff_sdiff, union_comm C, ← contract_loops_eq,
-    union_comm X, ← contract_contract, contract_loops_eq, subset_antisymm_iff, union_subset_iff,
-    and_iff_right sdiff_subset, ← sdiff_subset_iff]
-  simp only [sdiff_sdiff_right_self, subset_inter_iff, inter_subset_right, and_true]
-  refine ⟨fun e ⟨he, he'⟩ ↦ ⟨mem_closure_of_mem' _ (.inr he') (mem_ground_of_mem_closure he).1,
-    (closure_subset_ground _ _ he).2⟩, fun e ⟨⟨he, heC⟩, he'⟩ ↦
-    mem_closure_of_mem' _ he' ⟨M.closure_subset_ground _ he, heC⟩⟩
+/-- Closure in the contraction uses the part of the contracted set in the parent ground. -/
+@[simp↓]
+lemma contract_closure_eq (M : Matroid α) (C : Set α) (X : Iic (M ／ C).E) :
+    ((M ／ C).closure X).val = (M.closure ⟨X.val ∪ (C ∩ M.E),
+      union_subset (Subset.trans X.property sdiff_subset) inter_subset_right⟩).val \ C := by
+  let U : Iic M.E :=
+    ⟨X.val ∪ (C ∩ M.E), union_subset (Subset.trans X.property sdiff_subset) inter_subset_right⟩
+  have hX : X.val ⊆ M.E \ C := X.property
+  have h₁ : (⟨X.val ∩ (M ／ C).E, inter_subset_right⟩ : Iic (M ／ C).E) = X :=
+    Subtype.ext (inter_eq_self_of_subset_left X.property)
+  have h₂ : (⟨(C ∪ X.val) ∩ M.E, inter_subset_right⟩ : Iic M.E) = U := by
+    apply Subtype.ext
+    change (C ∪ X.val) ∩ M.E = X.val ∪ (C ∩ M.E)
+    tauto_set
+  have h := congrArg loops (M.contract_contract C X.val)
+  rw [contract_loops_eq, contract_loops_eq, h₁, h₂] at h
+  have hmin := (M ／ C).subset_closure X
+  have hparent : X.val ⊆ (M.closure U).val := subset_union_left.trans (M.subset_closure U)
+  change ((M ／ C).closure X).val = (M.closure U).val \ C
+  tauto_set
+
+/-- For a grounded contraction, close the union in the parent and remove the contracted set
+to obtain a subset of the contracted ground. -/
+lemma contract_closure_eq_of_subset_ground (M : Matroid α) (C : Iic M.E)
+    (X : Iic (M ／ C.val).E) :
+    (M ／ C.val).closure X =
+      ⟨(M.closure ⟨X.val ∪ C.val,
+        union_subset (Subset.trans X.property sdiff_subset) C.property⟩).val \ C.val,
+        sdiff_subset_sdiff_left (M.closure _).property⟩ := by
+  have h : (⟨X.val ∪ (C.val ∩ M.E),
+      union_subset (Subset.trans X.property sdiff_subset) inter_subset_right⟩ : Iic M.E) =
+      ⟨X.val ∪ C.val, union_subset (Subset.trans X.property sdiff_subset) C.property⟩ :=
+    Subtype.ext (congrArg (X.val ∪ ·) (inter_eq_self_of_subset_left C.property))
+  apply Subtype.ext
+  rw [contract_closure_eq, h]
+
+/-- The flats of a contraction lift to the parent flats containing the contracted set. -/
+lemma contract_isFlat_iff (M : Matroid α) (C : Iic M.E) (X : Iic (M ／ C.val).E) :
+    (M ／ C.val).IsFlat X.val ↔ M.IsFlat (X.val ∪ C.val) := by
+  let U : Iic M.E := ⟨X.val ∪ C.val, union_subset (Subset.trans X.property sdiff_subset) C.property⟩
+  rw [isFlat_iff_closure_eq (X := X), contract_closure_eq_of_subset_ground,
+    isFlat_iff_closure_eq (X := U), Subtype.ext_iff, Subtype.ext_iff]
+  change (M.closure U).val \ C.val = X.val ↔ (M.closure U).val = X.val ∪ C.val
+  have hX : X.val ⊆ M.E \ C.val := X.property
+  have hC : C.val ⊆ (M.closure U).val := subset_union_right.trans (M.subset_closure U)
+  constructor <;> intro h <;> tauto_set
 
 lemma contract_spanning_iff (hC : C ⊆ M.E := by aesop_mat) :
     (M ／ C).Spanning X ↔ M.Spanning (X ∪ C) ∧ Disjoint X C := by
-  rw [spanning_iff, contract_closure_eq, contract_ground, spanning_iff, union_subset_iff,
-    subset_sdiff, ← and_assoc, and_congr_left_iff, and_comm (a := X ⊆ _), ← and_assoc,
-    and_congr_left_iff]
-  refine fun hdj hX ↦ ⟨fun h ↦ ⟨?_, hC⟩, fun h ↦ by simp [h]⟩
-  rwa [← union_sdiff_cancel (M.subset_closure_of_subset' subset_union_right hC), h,
-    union_sdiff_cancel]
+  by_cases hX : X ⊆ M.E \ C
+  · have hU := union_subset (hX.trans sdiff_subset) hC
+    rw [spanning_iff_closure_eq hX, M.contract_closure_eq_of_subset_ground ⟨C, hC⟩ ⟨X, hX⟩,
+      spanning_iff_closure_eq hU, and_iff_left (subset_sdiff.mp hX).2]
+    change (M.closure ⟨X ∪ C, hU⟩).val \ C = M.E \ C ↔ _
+    have hsub : C ⊆ (M.closure ⟨X ∪ C, hU⟩).val :=
+      subset_union_right.trans (M.subset_closure ⟨X ∪ C, hU⟩)
+    constructor <;> intro h <;> tauto_set
+  exact iff_of_false (fun h ↦ hX h.subset_ground) fun h ↦
+    hX (subset_sdiff.mpr ⟨subset_union_left.trans h.1.subset_ground, h.2⟩)
 
 /-- A version of `Matroid.contract_spanning_iff` without the ground-set hypothesis. -/
 lemma contract_spanning_iff' : (M ／ C).Spanning X ↔ M.Spanning (X ∪ (C ∩ M.E)) ∧ Disjoint X C := by
@@ -457,8 +503,10 @@ lemma Spanning.contract (hX : M.Spanning X) (C : Set α) : (M ／ C).Spanning (X
   exact hX.superset (by tauto_set) (by tauto_set)
 
 lemma Spanning.contract_eq_loopyOn (hX : M.Spanning X) : M ／ X = loopyOn (M.E \ X) := by
-  rw [eq_loopyOn_iff_loops_eq]
-  simp [hX.closure_eq]
+  have h : (⟨X ∩ M.E, inter_subset_right⟩ : Iic M.E) = ⟨X, hX.subset_ground⟩ :=
+    Subtype.ext (inter_eq_self_of_subset_left hX.subset_ground)
+  rw [eq_loopyOn_iff_loops_eq, contract_loops_eq, h, hX.closure_eq]
+  exact ⟨rfl, rfl⟩
 
 /-! ### Circuits -/
 

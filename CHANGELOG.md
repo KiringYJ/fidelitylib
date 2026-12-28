@@ -16,6 +16,10 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Matroid closure.** `M.closure` is a closure operator on `Set.Iic M.E`.
+  Use `M.closure ⟨X, hX⟩` for a subset of the ground and project with `.val`
+  for ambient set operations. The closure in a minor uses that minor's ground.
+  See [#39](https://github.com/KiringYJ/fidelitylib/issues/39).
 - **Matroid restrictions.** For `R : Set.Iic M.E`, `M ↾ R` carries a proof that its
   underlying matroid is a restriction of `M`. Use `M.extendByLoops` for a specified
   larger ground. Rank and deletion still accept ambient sets.

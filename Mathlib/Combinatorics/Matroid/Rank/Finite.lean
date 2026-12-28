@@ -153,23 +153,25 @@ lemma Indep.finite_of_subset_isRkFinite (hI : M.Indep I) (hIX : I ⊆ X) (hX : M
     I.Finite :=
   hX.finite_of_indep_subset hI hIX
 
-lemma IsRkFinite.closure (h : M.IsRkFinite X) : M.IsRkFinite (M.closure X) :=
-  let ⟨_, hI⟩ := M.exists_isBasis' X
+lemma IsRkFinite.closure {X : Iic M.E} (h : M.IsRkFinite X.val) :
+    M.IsRkFinite (M.closure X).val :=
+  let ⟨_, hI⟩ := M.exists_isBasis X.val X.property
   hI.isBasis_closure_right.isRkFinite_of_finite <| hI.finite_of_isRkFinite h
 
 @[simp]
-lemma isRkFinite_closure_iff : M.IsRkFinite (M.closure X) ↔ M.IsRkFinite X := by
-  rw [← isRkFinite_inter_ground_iff (X := X)]
-  exact ⟨fun h ↦ h.subset <| M.inter_ground_subset_closure X, fun h ↦ by simpa using h.closure⟩
+lemma isRkFinite_closure_iff {X : Iic M.E} :
+    M.IsRkFinite (M.closure X).val ↔ M.IsRkFinite X.val :=
+  ⟨fun h ↦ h.subset (M.subset_closure X), fun h ↦ h.closure⟩
 
 lemma IsRkFinite.union (hX : M.IsRkFinite X) (hY : M.IsRkFinite Y) : M.IsRkFinite (X ∪ Y) := by
   obtain ⟨I, hI, hIfin⟩ := hX.exists_finite_isBasis'
   obtain ⟨J, hJ, hJfin⟩ := hY.exists_finite_isBasis'
-  rw [← isRkFinite_inter_ground_iff]
-  refine (M.isRkFinite_of_finite (hIfin.union hJfin)).closure.subset ?_
-  rw [closure_union_congr_left hI.closure_eq_closure,
-    closure_union_congr_right hJ.closure_eq_closure]
-  exact inter_ground_subset_closure M (X ∪ Y)
+  let U : Iic M.E := ⟨I ∪ J, union_subset hI.indep.subset_ground hJ.indep.subset_ground⟩
+  rw [← isRkFinite_inter_ground_iff, union_inter_distrib_right]
+  refine ((M.isRkFinite_of_finite (hIfin.union hJfin)).closure (X := U)).subset ?_
+  exact union_subset
+    (hI.isBasis_inter_ground.subset_closure.trans (M.closure_subset_closure subset_union_left))
+    (hJ.isBasis_inter_ground.subset_closure.trans (M.closure_subset_closure subset_union_right))
 
 lemma IsRkFinite.isRkFinite_union_iff (hX : M.IsRkFinite X) :
     M.IsRkFinite (X ∪ Y) ↔ M.IsRkFinite Y :=
@@ -215,9 +217,10 @@ lemma IsRkFinite.iUnion {ι : Type*} [Finite ι] {Xs : ι → Set α} (h : ∀ i
     M.IsRkFinite (⋃ i, Xs i) := by
   choose Is hIs using fun i ↦ M.exists_isBasis' (Xs i)
   have hfin : (⋃ i, Is i).Finite := finite_iUnion <| fun i ↦ (h i).finite_of_isBasis' (hIs i)
-  refine isRkFinite_inter_ground_iff.1 <| (M.isRkFinite_of_finite hfin).closure.subset ?_
+  let U : Iic M.E := ⟨⋃ i, Is i, iUnion_subset fun i ↦ (hIs i).indep.subset_ground⟩
+  refine isRkFinite_inter_ground_iff.1 <| ((M.isRkFinite_of_finite hfin).closure (X := U)).subset ?_
   rw [iUnion_inter, iUnion_subset_iff]
   exact fun i ↦ (hIs i).isBasis_inter_ground.subset_closure.trans <| M.closure_subset_closure <|
-    subset_iUnion ..
+    subset_iUnion Is i
 
 end Matroid

@@ -240,25 +240,21 @@ lemma circuit_iff_delete_of_disjoint {C : Set α} (hCD : Disjoint C D) :
     M.IsCircuit C ↔ (M ＼ D).IsCircuit C :=
   ⟨fun h ↦ delete_isCircuit_iff.2 ⟨h, hCD⟩, fun h ↦ h.of_delete⟩
 
-@[simp]
-lemma delete_closure_eq (M : Matroid α) (D X : Set α) :
-    (M ＼ D).closure X = M.closure (X \ D) \ D := by
-  rw [← restrict_compl, restrict_closure_eq']
-  dsimp only
-  rw [sdiff_eq, inter_comm M.E, ← inter_assoc X, ← sdiff_eq, closure_inter_ground,
-    ← inter_assoc, ← sdiff_eq, inter_eq_left]
-  exact sdiff_subset.trans (M.closure_subset_ground _)
-
-lemma delete_closure_eq_of_disjoint (M : Matroid α) {D X : Set α} (hXD : Disjoint X D) :
-    (M ＼ D).closure X = M.closure X \ D := by
-  rw [delete_closure_eq, hXD.sdiff_eq_left]
+@[simp↓]
+lemma delete_closure_eq (M : Matroid α) (D : Set α) (X : Set.Iic (M ＼ D).E) :
+    ((M ＼ D).closure X).val =
+      (M.closure ⟨X.val, Subset.trans X.property sdiff_subset⟩).val \ D := by
+  refine (M.restrict_closure_eq (R := ⟨M.E \ D, sdiff_subset⟩) X).trans ?_
+  exact Set.ext fun _ ↦ ⟨fun h ↦ ⟨h.1, h.2.2⟩, fun h ↦ ⟨h.1, (M.closure
+    ⟨X.val, Subset.trans X.property sdiff_subset⟩).property h.1, h.2⟩⟩
 
 @[simp]
 lemma delete_loops_eq (M : Matroid α) (D : Set α) : (M ＼ D).loops = M.loops \ D := by
-  simp [loops]
+  exact M.delete_closure_eq D ⊥
 
 lemma delete_isColoop_iff (M : Matroid α) (D : Set α) :
-    (M ＼ D).IsColoop e ↔ e ∉ M.closure ((M.E \ D) \ {e}) ∧ e ∈ M.E ∧ e ∉ D := by
+    (M ＼ D).IsColoop e ↔
+      e ∉ (M.closure ⟨(M.E \ D) \ {e}, sdiff_subset.trans sdiff_subset⟩).val ∧ e ∈ M.E ∧ e ∉ D := by
   rw [delete_eq_restrict, restrict_isColoop_iff, mem_sdiff]
 
 /-! ### Finiteness -/

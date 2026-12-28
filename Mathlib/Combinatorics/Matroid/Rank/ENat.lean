@@ -167,23 +167,42 @@ lemma eRk_empty (M : Matroid α) : M.eRk ∅ = 0 := by
   rw [← M.empty_indep.isBasis_self.encard_eq_eRk, encard_empty]
 
 @[simp]
-lemma eRk_closure_eq (M : Matroid α) (X : Set α) : M.eRk (M.closure X) = M.eRk X := by
-  obtain ⟨I, hI⟩ := M.exists_isBasis' X
-  rw [← hI.closure_eq_closure, ← hI.indep.isBasis_closure.encard_eq_eRk, hI.encard_eq_eRk]
+lemma eRk_closure_eq (M : Matroid α) (X : Iic M.E) :
+    M.eRk (M.closure X).val = M.eRk X.val := by
+  obtain ⟨I, hI⟩ := M.exists_isBasis X.val X.property
+  exact hI.isBasis_closure_right.encard_eq_eRk.symm.trans hI.encard_eq_eRk
+
+/-- Extending a basis of `X` inside `I ∪ Y` gives a common basis for both ambient unions. -/
+lemma IsBasis'.exists_common_isBasis'_union (hIX : M.IsBasis' I X) (Y : Set α) :
+    ∃ J, M.IsBasis' J (I ∪ Y) ∧ M.IsBasis' J (X ∪ Y) := by
+  obtain ⟨J, hJ, hIJ⟩ := hIX.indep.subset_isBasis'_of_subset (show I ⊆ I ∪ Y from subset_union_left)
+  refine ⟨J, hJ, isBasis'_iff_isBasis_inter_ground.mpr ?_⟩
+  have h := hIX.isBasis_inter_ground.isBasis_union_of_subset hJ.indep hIJ
+  convert! hJ.isBasis_inter_ground.isBasis_union h using 1
+  have hss := hJ.isBasis_inter_ground.subset
+  have hIX' := hIX.subset
+  tauto_set
+
+lemma IsBasis'.eRk_eq_eRk_union (hIX : M.IsBasis' I X) (Y : Set α) :
+    M.eRk (I ∪ Y) = M.eRk (X ∪ Y) := by
+  obtain ⟨_, hI, hX⟩ := hIX.exists_common_isBasis'_union Y
+  exact hI.encard_eq_eRk.symm.trans hX.encard_eq_eRk
 
 @[simp]
-lemma eRk_union_closure_right_eq (M : Matroid α) (X Y : Set α) :
-    M.eRk (X ∪ M.closure Y) = M.eRk (X ∪ Y) := by
-  rw [← eRk_closure_eq, closure_union_closure_right_eq, eRk_closure_eq]
+lemma eRk_union_closure_left_eq (M : Matroid α) (X : Iic M.E) (Y : Set α) :
+    M.eRk ((M.closure X).val ∪ Y) = M.eRk (X.val ∪ Y) := by
+  obtain ⟨I, hI⟩ := M.exists_isBasis X.val X.property
+  exact (hI.isBasis_closure_right.isBasis'.eRk_eq_eRk_union Y).symm.trans
+    (hI.isBasis'.eRk_eq_eRk_union Y)
 
 @[simp]
-lemma eRk_union_closure_left_eq (M : Matroid α) (X Y : Set α) :
-    M.eRk (M.closure X ∪ Y) = M.eRk (X ∪ Y) := by
-  rw [← eRk_closure_eq, closure_union_closure_left_eq, eRk_closure_eq]
+lemma eRk_union_closure_right_eq (M : Matroid α) (X : Set α) (Y : Iic M.E) :
+    M.eRk (X ∪ (M.closure Y).val) = M.eRk (X ∪ Y.val) := by
+  rw [union_comm, eRk_union_closure_left_eq, union_comm]
 
 @[simp]
-lemma eRk_insert_closure_eq (M : Matroid α) (e : α) (X : Set α) :
-    M.eRk (insert e (M.closure X)) = M.eRk (insert e X) := by
+lemma eRk_insert_closure_eq (M : Matroid α) (e : α) (X : Iic M.E) :
+    M.eRk (insert e (M.closure X).val) = M.eRk (insert e X.val) := by
   rw [← union_singleton, eRk_union_closure_left_eq, union_singleton]
 
 /-- In a restriction, the independent subsets of `X` are exactly the independent subsets
@@ -207,10 +226,6 @@ lemma extendByLoops_eRk_eq (M : Matroid α) (E : Set.Ici M.E) (X : Set α) :
 @[simp]
 lemma eRank_extendByLoops (M : Matroid α) (E : Set.Ici M.E) :
     (M.extendByLoops E).eRank = M.eRank := rfl
-
-lemma IsBasis'.eRk_eq_eRk_union (hIX : M.IsBasis' I X) (Y : Set α) :
-    M.eRk (I ∪ Y) = M.eRk (X ∪ Y) := by
-  rw [← eRk_union_closure_left_eq, hIX.closure_eq_closure, eRk_union_closure_left_eq]
 
 lemma IsBasis'.eRk_eq_eRk_insert (hIX : M.IsBasis' I X) (e : α) :
     M.eRk (insert e I) = M.eRk (insert e X) := by
@@ -396,26 +411,26 @@ lemma IsRkFinite.eRk_lt_top (h : M.IsRkFinite X) : M.eRk X < ⊤ :=
 /-- If `X` is a finite-rank set, and `I` is a subset of `X` of cardinality
 no larger than the rank of `X` that spans `X`, then `I` is a basis for `X`. -/
 lemma IsRkFinite.isBasis_of_subset_closure_of_subset_of_encard_le (hX : M.IsRkFinite X)
-    (hXI : X ⊆ M.closure I) (hIX : I ⊆ X) (hI : I.encard ≤ M.eRk X) : M.IsBasis I X := by
-  obtain ⟨J, hJ⟩ := M.exists_isBasis (I ∩ M.E)
-  have hIJ := hJ.subset.trans inter_subset_left
-  rw [← closure_inter_ground] at hXI
-  replace hXI := hXI.trans <| M.closure_subset_closure_of_subset_closure hJ.subset_closure
+    {I : Iic M.E} (hXI : X ⊆ (M.closure I).val) (hIX : I.val ⊆ X)
+    (hI : I.val.encard ≤ M.eRk X) : M.IsBasis I.val X := by
+  obtain ⟨J, hJ⟩ := M.exists_isBasis I.val I.property
+  rw [← hJ.closure_eq_closure] at hXI
+  have hIJ := hJ.subset
   have hJX := hJ.indep.isBasis_of_subset_of_subset_closure (hIJ.trans hIX) hXI
   rw [← hJX.encard_eq_eRk] at hI
   rwa [← Finite.eq_of_subset_of_encard_le (hX.finite_of_isBasis hJX) hIJ hI]
 
 /-- If `X` is a finite-rank set, and `Y` is a superset of `X` of rank no larger than that of `X`,
-then `X` and `Y` have the same closure. -/
+then their intersections with the ground have the same closure. -/
 lemma IsRkFinite.closure_eq_closure_of_subset_of_eRk_ge_eRk (hX : M.IsRkFinite X) (hXY : X ⊆ Y)
-    (hr : M.eRk Y ≤ M.eRk X) : M.closure X = M.closure Y := by
+    (hr : M.eRk Y ≤ M.eRk X) :
+    M.closure ⟨X ∩ M.E, inter_subset_right⟩ = M.closure ⟨Y ∩ M.E, inter_subset_right⟩ := by
   obtain ⟨I, hI⟩ := M.exists_isBasis' X
   obtain ⟨J, hJ, hIJ⟩ := hI.indep.subset_isBasis'_of_subset (hI.subset.trans hXY)
   rw [hI.eRk_eq_encard, hJ.eRk_eq_encard] at hr
-  rw [← closure_inter_ground, ← M.closure_inter_ground Y,
-    ← hI.isBasis_inter_ground.closure_eq_closure,
-    ← hJ.isBasis_inter_ground.closure_eq_closure, Finite.eq_of_subset_of_encard_le
-      (hI.indep.finite_of_subset_isRkFinite hI.subset hX) hIJ hr]
+  obtain rfl := Finite.eq_of_subset_of_encard_le
+    (hI.indep.finite_of_subset_isRkFinite hI.subset hX) hIJ hr
+  exact Subtype.ext (hI.closure_eq_closure.symm.trans hJ.closure_eq_closure)
 
 /-! ### Insertion -/
 
@@ -424,22 +439,26 @@ lemma eRk_insert_le_add_one (M : Matroid α) (e : α) (X : Set α) :
   union_singleton ▸ (M.eRk_union_le_eRk_add_eRk _ _).trans <| by
     gcongr; simpa using M.eRk_le_encard {e}
 
-lemma eRk_insert_eq_add_one (he : e ∈ M.E \ M.closure X) : M.eRk (insert e X) = M.eRk X + 1 := by
+lemma eRk_insert_eq_add_one (he : e ∈ M.E \ (M.closure ⟨X ∩ M.E, inter_subset_right⟩).val) :
+    M.eRk (insert e X) = M.eRk X + 1 := by
   obtain ⟨I, hI⟩ := M.exists_isBasis' X
   rw [← hI.closure_eq_closure, mem_sdiff, hI.indep.mem_closure_iff', not_and] at he
-  rw [← eRk_closure_eq, ← closure_insert_congr_right hI.closure_eq_closure, hI.eRk_eq_encard,
-    eRk_closure_eq, Indep.eRk_eq_encard (by tauto), encard_insert_of_notMem (by tauto)]
+  rw [← hI.eRk_eq_eRk_insert, hI.eRk_eq_encard, Indep.eRk_eq_encard (by tauto),
+    encard_insert_of_notMem (by tauto)]
 
 lemma exists_eRk_insert_eq_add_one_of_lt (h : M.eRk X < M.eRk Y) :
     ∃ y ∈ Y \ X, M.eRk (insert y X) = M.eRk X + 1 := by
-  have hz : ¬ Y ∩ M.E ⊆ M.closure X := by
+  let S : Iic M.E := ⟨X ∩ M.E, inter_subset_right⟩
+  have hz : ¬ Y ∩ M.E ⊆ (M.closure S).val := by
     contrapose! h
-    simpa using M.eRk_mono h
+    simpa [S] using M.eRk_mono h
   obtain ⟨e, ⟨heZ, heE⟩, heX⟩ := not_subset.1 hz
-  refine ⟨e, ⟨heZ, fun heX' ↦ heX (mem_closure_of_mem' _ heX')⟩, eRk_insert_eq_add_one ⟨heE, heX⟩⟩
+  exact ⟨e, ⟨heZ, fun heX' ↦ heX (M.subset_closure S ⟨heX', heE⟩)⟩,
+    eRk_insert_eq_add_one ⟨heE, heX⟩⟩
 
 lemma IsRkFinite.closure_eq_closure_of_subset_of_forall_insert (hX : M.IsRkFinite X) (hXY : X ⊆ Y)
-    (hY : ∀ e ∈ Y \ X, M.eRk (Insert.insert e X) ≤ M.eRk X) : M.closure X = M.closure Y := by
+    (hY : ∀ e ∈ Y \ X, M.eRk (Insert.insert e X) ≤ M.eRk X) :
+    M.closure ⟨X ∩ M.E, inter_subset_right⟩ = M.closure ⟨Y ∩ M.E, inter_subset_right⟩ := by
   refine hX.closure_eq_closure_of_subset_of_eRk_ge_eRk hXY <| not_lt.1 fun hlt ↦ ?_
   obtain ⟨z, hz, hr⟩ := exists_eRk_insert_eq_add_one_of_lt hlt
   simpa [hr, ENat.add_one_le_iff hX.eRk_lt_top.ne] using hY z hz
@@ -447,7 +466,9 @@ lemma IsRkFinite.closure_eq_closure_of_subset_of_forall_insert (hX : M.IsRkFinit
 lemma eRk_eq_of_eRk_insert_le_forall (hXY : X ⊆ Y)
     (hY : ∀ e ∈ Y \ X, M.eRk (insert e X) ≤ M.eRk X) : M.eRk X = M.eRk Y := by
   by_cases hX : M.IsRkFinite X
-  · rw [← eRk_closure_eq, hX.closure_eq_closure_of_subset_of_forall_insert hXY hY, eRk_closure_eq]
+  · have h := congrArg (fun S : Iic M.E ↦ M.eRk S.val)
+      (hX.closure_eq_closure_of_subset_of_forall_insert hXY hY)
+    simpa using h
   rw [eRk_eq_top_iff.2 hX, eRk_eq_top_iff.2 (mt (fun h ↦ h.subset hXY) hX)]
 
 /-! ### Independence -/
@@ -530,7 +551,9 @@ lemma IsCircuit.eRk_add_one_eq {C : Set α} (hC : M.IsCircuit C) : M.eRk C + 1 =
 /-! ### Singletons -/
 
 lemma IsLoop.eRk_eq (he : M.IsLoop e) : M.eRk {e} = 0 := by
-  rw [← eRk_closure_eq, he.closure, loops, eRk_closure_eq, eRk_empty]
+  rw [← M.eRk_closure_eq ⟨{e}, singleton_subset_iff.mpr he.mem_ground⟩, he.closure, loops,
+    eRk_closure_eq]
+  exact M.eRk_empty
 
 lemma IsNonloop.eRk_eq (he : M.IsNonloop e) : M.eRk {e} = 1 := by
   rw [← he.indep.isBasis_self.encard_eq_eRk, encard_singleton]
@@ -549,7 +572,8 @@ lemma eRk_singleton_eq_one_iff {e : α} : M.eRk {e} = 1 ↔ M.IsNonloop e := by
   rwa [← indep_singleton, indep_iff_eRk_eq_encard_of_finite (by simp), encard_singleton]
 
 lemma eRk_eq_one_iff (hX : X ⊆ M.E := by aesop_mat) :
-    M.eRk X = 1 ↔ ∃ e ∈ X, M.IsNonloop e ∧ X ⊆ M.closure {e} := by
+    M.eRk X = 1 ↔ ∃ e ∈ X, ∃ he : M.IsNonloop e,
+      X ⊆ (M.closure ⟨{e}, singleton_subset_iff.mpr he.mem_ground⟩).val := by
   refine ⟨?_, fun ⟨e, heX, he, hXe⟩ ↦ ?_⟩
   · obtain ⟨I, hI⟩ := M.exists_isBasis X
     rw [hI.eRk_eq_encard, encard_eq_one]
@@ -560,7 +584,8 @@ lemma eRk_eq_one_iff (hX : X ⊆ M.E := by aesop_mat) :
     (M.eRk_mono (singleton_subset_iff.2 heX))
 
 lemma eRk_le_one_iff [M.Nonempty] (hX : X ⊆ M.E := by aesop_mat) :
-    M.eRk X ≤ 1 ↔ ∃ e ∈ M.E, X ⊆ M.closure {e} := by
+    M.eRk X ≤ 1 ↔ ∃ e, ∃ he : e ∈ M.E,
+      X ⊆ (M.closure ⟨{e}, singleton_subset_iff.mpr he⟩).val := by
   refine ⟨fun h ↦ ?_, fun ⟨e, _, he⟩ ↦ ?_⟩
   · obtain ⟨I, hI⟩ := M.exists_isBasis X
     rw [hI.eRk_eq_encard, encard_le_one_iff_eq] at h
@@ -627,7 +652,8 @@ lemma eRank_eq_zero_iff : M.eRank = 0 ↔ M = loopyOn M.E := by
   refine ⟨fun h ↦ closure_empty_eq_ground_iff.1 ?_, fun h ↦ by rw [h, eRank_loopyOn]⟩
   obtain ⟨B, hB⟩ := M.exists_isBase
   rw [← hB.encard_eq_eRank, encard_eq_zero] at h
-  rw [← h, hB.closure_eq]
+  subst B
+  exact hB.closure_eq
 
 lemma exists_of_eRank_eq_zero (h : M.eRank = 0) : ∃ X, M = loopyOn X :=
   ⟨M.E, by simpa [eRank_eq_zero_iff] using h⟩

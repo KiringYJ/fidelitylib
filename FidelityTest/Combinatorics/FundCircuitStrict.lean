@@ -58,7 +58,8 @@ example (M : Matroid α) (e : α) (I : Set α) : Set α := M.fundCircuit e I
 example (he : e ∈ I) : ¬M.FundCircuitExists e I := fun h ↦ h.notMem he
 
 /-- An element outside the closure of `I` has none either; its former value was `insert e I`. -/
-example (he : e ∉ M.closure I) : ¬M.FundCircuitExists e I := fun h ↦ he h.mem_closure
+example (hI : I ⊆ M.E) (he : e ∉ (M.closure ⟨I, hI⟩).val) : ¬M.FundCircuitExists e I :=
+  fun h ↦ he h.mem_closure
 
 /-! Fundamental circuits and cocircuits of a base. -/
 

@@ -13,7 +13,7 @@ public import Mathlib.Tactic.TFAE
 
 ## Loops
 A 'loop' of a matroid `M` is an element `e` satisfying one of the following equivalent conditions:
-* `e ∈ M.closure ∅`;
+* `e ∈ (M.closure ⊥).val`;
 * `{e}` is dependent in `M`;
 * `{e}` is a circuit of `M`;
 * no base of `M` contains `e`.
@@ -38,12 +38,12 @@ a coloop is an element of `M.E` if any of the following equivalent conditions ho
 * `{e}` is a cocircuit of `M`;
 * `e` is in no circuit of `M`;
 * `e` is in every base of `M`;
-* for all `X ⊆ M.E`, `e ∈ X ↔ e ∈ M.closure X`,
+* for all `X : Set.Iic M.E`, `e ∈ X.val ↔ e ∈ (M.closure X).val`,
 * `M.E \ {e}` is nonspanning.
 
 ## Main Declarations
 For `M` : Matroid `α`:
-* `M.loops` is the set `M.closure ∅`.
+* `M.loops` is the set `(M.closure ⊥).val`.
 * `M.IsLoop e` means that `e : α` is a loop of `M`, defined as the statement `e ∈ M.loops`.
 * `M.isLoop_tfae` gives a number of properties that are equivalent to `IsLoop`.
 * `M.IsNonloop e` means that `e ∈ M.E`, but `e` is not a loop of `M`.
@@ -63,33 +63,35 @@ open Set
 namespace Matroid
 
 /-- `Matroid.loops M` is the closure of the empty set. -/
-def loops (M : Matroid α) := M.closure ∅
+def loops (M : Matroid α) : Set α := (M.closure ⊥).val
 
 @[aesop unsafe 20% (rule_sets := [Matroid])]
 lemma loops_subset_ground (M : Matroid α) : M.loops ⊆ M.E :=
-  M.closure_subset_ground ∅
+  (M.closure ⊥).property
 
 /-- A 'loop' is a member of the closure of the empty set -/
 def IsLoop (M : Matroid α) (e : α) : Prop := e ∈ M.loops
 
 lemma isLoop_iff : M.IsLoop e ↔ e ∈ M.loops := Iff.rfl
 
-lemma closure_empty (M : Matroid α) : M.closure ∅ = M.loops := rfl
+lemma closure_empty (M : Matroid α) : (M.closure ⊥).val = M.loops := rfl
 
 @[aesop unsafe 20% (rule_sets := [Matroid])]
 lemma IsLoop.mem_ground (he : M.IsLoop e) : e ∈ M.E :=
-  closure_subset_ground M ∅ he
+  M.loops_subset_ground he
 
 lemma isLoop_tfae (M : Matroid α) (e : α) : List.TFAE [
     M.IsLoop e,
-    e ∈ M.closure ∅,
+    e ∈ (M.closure ⊥).val,
     M.IsCircuit {e},
     M.Dep {e},
     ∀ ⦃B⦄, M.IsBase B → e ∈ M.E \ B] := by
   tfae_have 1 ↔ 2 := Iff.rfl
-  tfae_have 2 ↔ 3 := by simp [M.empty_indep.mem_closure_iff_of_notMem (notMem_empty e),
-    isCircuit_def, minimal_iff_forall_ssubset, ssubset_singleton_iff]
-  tfae_have 2 ↔ 4 := by simp [M.empty_indep.mem_closure_iff_of_notMem (notMem_empty e)]
+  tfae_have 2 ↔ 4 := by
+    have h := M.empty_indep.mem_closure_iff_of_notMem (notMem_empty e)
+    rw [insert_empty_eq] at h
+    exact h
+  tfae_have 3 ↔ 4 := by simp [isCircuit_def, minimal_iff_forall_ssubset, ssubset_singleton_iff]
   tfae_have 4 ↔ 5 := by
     simp only [dep_iff, singleton_subset_iff, mem_sdiff, forall_and]
     refine ⟨fun h ↦ ⟨fun _ _ ↦ h.2, fun B hB heB ↦ h.1 (hB.indep.subset (by simpa))⟩,
@@ -120,11 +122,11 @@ lemma isLoop_iff_forall_notMem_isBase (he : e ∈ M.E := by aesop_mat) :
     M.IsLoop e ↔ ∀ B, M.IsBase B → e ∉ B := by
   simp_rw [isLoop_iff_forall_mem_compl_isBase, mem_sdiff, and_iff_right he]
 
-lemma IsLoop.mem_closure (he : M.IsLoop e) (X : Set α) : e ∈ M.closure X :=
-  M.closure_mono (empty_subset _) he
+lemma IsLoop.mem_closure (he : M.IsLoop e) (X : Iic M.E) : e ∈ (M.closure X).val :=
+  M.closure_subset_closure (X := ⊥) (Y := X) (empty_subset _) he
 
 lemma IsLoop.mem_of_isFlat (he : M.IsLoop e) {F : Set α} (hF : M.IsFlat F) : e ∈ F :=
-  hF.closure ▸ he.mem_closure F
+  hF.closure ▸ he.mem_closure ⟨F, hF.subset_ground⟩
 
 lemma IsFlat.loops_subset (hF : M.IsFlat F) : M.loops ⊆ F :=
   fun _ he ↦ IsLoop.mem_of_isFlat he hF
@@ -154,53 +156,63 @@ lemma isBasis_loops_iff : M.IsBasis I M.loops ↔ I = ∅ :=
   ⟨fun h ↦ h.indep.eq_empty_of_subset_loops h.subset,
     by simp +contextual [closure_empty]⟩
 
-lemma closure_eq_loops_of_subset (h : X ⊆ M.loops) : M.closure X = M.loops :=
-  (closure_subset_closure_of_subset_closure h).antisymm (M.closure_mono (empty_subset _))
+lemma closure_eq_loops_of_subset (h : X ⊆ M.loops) :
+    (M.closure ⟨X, h.trans M.loops_subset_ground⟩).val = M.loops :=
+  (closure_subset_closure_of_subset_closure (Y := ⊥) h).antisymm
+    fun _ he ↦ IsLoop.mem_closure he _
 
 lemma isBasis_iff_empty_of_subset_loops (hX : X ⊆ M.loops) : M.IsBasis I X ↔ I = ∅ := by
-  refine ⟨fun h ↦ ?_, by rintro rfl; simpa⟩
-  have := (closure_eq_loops_of_subset hX) ▸ h.isBasis_closure_right
-  simpa using this
+  refine ⟨fun h ↦ h.indep.eq_empty_of_subset_loops (h.subset.trans hX), ?_⟩
+  rintro rfl
+  exact empty_isBasis_iff.mpr hX
 
-lemma IsLoop.closure (he : M.IsLoop e) : M.closure {e} = M.loops :=
+lemma IsLoop.closure (he : M.IsLoop e) :
+    (M.closure ⟨{e}, singleton_subset_iff.mpr he.mem_ground⟩).val = M.loops :=
   closure_eq_loops_of_subset (singleton_subset_iff.mpr he)
 
-lemma isLoop_iff_closure_eq_loops_and_mem_ground :
-    M.IsLoop e ↔ M.closure {e} = M.loops ∧ e ∈ M.E where
-  mp h := ⟨h.closure, h.mem_ground⟩
-  mpr h := by
-    rw [isLoop_iff, ← closure_empty, ← singleton_subset_iff,
-      ← closure_subset_closure_iff_subset_closure, h.1, loops]
-
 lemma isLoop_iff_closure_eq_loops (he : e ∈ M.E := by aesop_mat) :
-    M.IsLoop e ↔ M.closure {e} = M.loops := by
-  rw [isLoop_iff_closure_eq_loops_and_mem_ground, and_iff_left he]
+    M.IsLoop e ↔ (M.closure ⟨{e}, singleton_subset_iff.mpr he⟩).val = M.loops := by
+  refine ⟨IsLoop.closure, fun h ↦ ?_⟩
+  rw [isLoop_iff, ← h]
+  exact M.subset_closure _ rfl
+
+lemma isLoop_iff_exists_closure_eq_loops :
+    M.IsLoop e ↔ ∃ he : e ∈ M.E, (M.closure ⟨{e}, singleton_subset_iff.mpr he⟩).val = M.loops :=
+  ⟨fun h ↦ ⟨h.mem_ground, h.closure⟩, fun ⟨he, h⟩ ↦ (isLoop_iff_closure_eq_loops he).mpr h⟩
 
 @[simp]
-lemma closure_loops (M : Matroid α) : M.closure M.loops = M.loops :=
-  M.closure_closure ∅
+lemma closure_loops (M : Matroid α) :
+    (M.closure ⟨M.loops, M.loops_subset_ground⟩).val = M.loops :=
+  M.closure_closure ⊥
 
 @[simp]
-lemma closure_union_loops_eq (M : Matroid α) (X : Set α) :
-    M.closure (X ∪ M.loops) = M.closure X := by
-  rw [← closure_empty, closure_union_closure_right_eq, union_empty]
+lemma closure_union_loops_eq (M : Matroid α) (X : Iic M.E) :
+    (M.closure ⟨X.val ∪ M.loops, union_subset X.property M.loops_subset_ground⟩).val =
+      (M.closure X).val :=
+  (M.closure_subset_closure_of_subset_closure
+    (union_subset (M.subset_closure X) fun _ he ↦ IsLoop.mem_closure he X)).antisymm
+    (M.closure_subset_closure subset_union_left)
 
 @[simp]
-lemma closure_loops_union_eq (M : Matroid α) (X : Set α) :
-    M.closure (M.loops ∪ X) = M.closure X := by
-  simp [union_comm]
+lemma closure_loops_union_eq (M : Matroid α) (X : Iic M.E) :
+    (M.closure ⟨M.loops ∪ X.val, union_subset M.loops_subset_ground X.property⟩).val =
+      (M.closure X).val :=
+  (M.closure_subset_closure_of_subset_closure
+    (union_subset (fun _ he ↦ IsLoop.mem_closure he X) (M.subset_closure X))).antisymm
+    (M.closure_subset_closure subset_union_right)
 
-@[simp] lemma closure_sdiff_loops_eq (M : Matroid α) (X : Set α) :
-    M.closure (X \ M.loops) = M.closure X := by
-  rw [← M.closure_union_loops_eq (X \ M.loops), sdiff_union_self, ← closure_empty,
-    closure_union_closure_right_eq, union_empty]
-
-@[deprecated (since := "2026-06-03")] alias closure_diff_loops_eq := closure_sdiff_loops_eq
+@[simp] lemma closure_sdiff_loops_eq (M : Matroid α) (X : Iic M.E) :
+    (M.closure ⟨X.val \ M.loops, sdiff_subset.trans X.property⟩).val = (M.closure X).val := by
+  refine (M.closure_subset_closure sdiff_subset).antisymm
+    (M.closure_subset_closure_of_subset_closure fun e he ↦ ?_)
+  by_cases h : e ∈ M.loops
+  · exact IsLoop.mem_closure h _
+  exact M.subset_closure _ ⟨he, h⟩
 
 @[simp]
 lemma restrict_loops_eq (M : Matroid α) (R : Set.Iic M.E) :
-    (M ↾ R).val.loops = M.loops ∩ R.val := by
-  rw [← closure_empty, ← closure_empty, restrict_closure_eq', empty_inter]
+    (M ↾ R).val.loops = M.loops ∩ R.val :=
+  M.restrict_closure_eq (R := R) ⊥
 
 @[simp]
 lemma restrict_isLoop_iff {R : Set.Iic M.E} :
@@ -211,7 +223,9 @@ lemma restrict_isLoop_iff {R : Set.Iic M.E} :
 @[simp]
 lemma extendByLoops_loops_eq (M : Matroid α) (E : Set.Ici M.E) :
     (M.extendByLoops E).loops = M.loops ∪ (E.val \ M.E) := by
-  rw [← closure_empty, ← closure_empty, extendByLoops_closure_eq]
+  rw [loops, extendByLoops_closure_eq, loops]
+  congr 3
+  exact Subtype.ext (empty_inter _)
 
 @[simp]
 lemma extendByLoops_isLoop_iff {E : Set.Ici M.E} :
@@ -230,7 +244,9 @@ lemma IsLoop.isLoop_isRestriction (he : M.IsLoop e) (hNM : N ≤r M) (heN : e �
 
 @[simp]
 lemma map_loops {f : α → β} {hf : InjOn f M.E} : (M.map f hf).loops = f '' M.loops := by
-  simp [loops]
+  rw [loops, map_closure_eq, loops]
+  congr 3
+  exact Subtype.ext (by change f ⁻¹' (∅ : Set β) ∩ M.E = ∅; simp)
 
 @[simp]
 lemma map_isLoop_iff {f : α → β} {hf : InjOn f M.E} (he : e ∈ M.E := by aesop_mat) :
@@ -239,11 +255,13 @@ lemma map_isLoop_iff {f : α → β} {hf : InjOn f M.E} (he : e ∈ M.E := by ae
 
 @[simp]
 lemma mapEmbedding_isLoop_iff {f : α ↪ β} : (M.mapEmbedding f).IsLoop (f e) ↔ M.IsLoop e := by
-  simp [mapEmbedding, isLoop_iff, isLoop_iff, map_closure_eq, preimage_empty, ← closure_empty]
+  simp [mapEmbedding, isLoop_iff]
 
 @[simp]
 lemma comap_loops {M : Matroid β} {f : α → β} : (M.comap f).loops = f ⁻¹' M.loops := by
-  rw [loops, comap_closure_eq, image_empty, loops]
+  rw [loops, comap_closure_eq, loops]
+  congr 3
+  exact Subtype.ext (image_empty _)
 
 @[simp]
 lemma comap_isLoop_iff {M : Matroid β} {f : α → β} : (M.comap f).IsLoop e ↔ M.IsLoop (f e) := by
@@ -251,10 +269,10 @@ lemma comap_isLoop_iff {M : Matroid β} {f : α → β} : (M.comap f).IsLoop e �
 
 @[simp]
 lemma loopyOn_isLoop_iff {E : Set α} : (loopyOn E).IsLoop e ↔ e ∈ E := by
-  simp [isLoop_iff, loops]
+  rw [isLoop_iff, loops, loopyOn_closure_eq]
 
 lemma eq_loopyOn_iff_loops {E : Set α} : M = loopyOn E ↔ M.loops = E ∧ M.E = E where
-  mp h := by rw [h, loops]; simp
+  mp h := by rw [h, loops, loopyOn_closure_eq, loopyOn_ground]; exact ⟨rfl, rfl⟩
   mpr | ⟨h, h'⟩ => by rw [← h', ← closure_empty_eq_ground_iff, ← loops, h, h']
 
 lemma restrict_subset_loops_eq (hX : X ⊆ M.loops) :
@@ -264,15 +282,17 @@ lemma restrict_subset_loops_eq (hX : X ⊆ M.loops) :
 
 @[simp]
 lemma freeOn_not_isLoop (E : Set α) (e : α) : ¬ (freeOn E).IsLoop e := by
-  simp [isLoop_iff, loops]
+  rw [isLoop_iff, loops, freeOn_closure_eq]
+  exact notMem_empty _
 
 @[simp]
 lemma uniqueBaseOn_isLoop_iff {I E : Set α} : (uniqueBaseOn I E).IsLoop e ↔ e ∈ E \ I := by
-  simp [isLoop_iff, loops]
+  rw [isLoop_iff, loops, uniqueBaseOn_closure_eq]
+  change e ∈ ∅ ∩ I ∩ E ∪ (E \ I) ↔ _
+  simp
 
 lemma eq_loopyOn_iff_loops_eq {E : Set α} : M = loopyOn E ↔ M.loops = E ∧ M.E = E :=
-  ⟨fun h ↦ by simp [h, loops],
-  fun ⟨h, h'⟩ ↦ by rw [← h', ← closure_empty_eq_ground_iff, ← loops, h, h']⟩
+  eq_loopyOn_iff_loops
 
 section IsNonloop
 
@@ -314,11 +334,9 @@ lemma setOfPred_isNonloop_eq (M : Matroid α) : {e | M.IsNonloop e} = M.E \ M.lo
 @[deprecated (since := "2026-07-09")]
 alias setOf_isNonloop_eq := setOfPred_isNonloop_eq
 
-lemma not_isNonloop_iff_closure : ¬ M.IsNonloop e ↔ M.closure {e} = M.loops := by
-  by_cases he : e ∈ M.E
-  · simp [isLoop_iff_closure_eq_loops_and_mem_ground, he]
-  simp [← closure_inter_ground, singleton_inter_eq_empty.2 he, loops,
-    (show ¬ M.IsNonloop e from fun h ↦ he h.mem_ground)]
+lemma not_isNonloop_iff_closure (he : e ∈ M.E := by aesop_mat) :
+    ¬ M.IsNonloop e ↔ (M.closure ⟨{e}, singleton_subset_iff.mpr he⟩).val = M.loops :=
+  (not_isNonloop_iff he).trans (isLoop_iff_closure_eq_loops he)
 
 lemma isLoop_or_isNonloop (M : Matroid α) (e : α) (he : e ∈ M.E := by aesop_mat) :
     M.IsLoop e ∨ M.IsNonloop e := by
@@ -355,59 +373,68 @@ lemma IsCircuit.isNonloop_of_mem_of_one_lt_card (hC : M.IsCircuit C) (h : 1 < C.
   rw [hlp.eq_of_isCircuit_mem hC he, encard_singleton] at h
   exact h.ne rfl
 
-lemma isNonloop_of_notMem_closure (h : e ∉ M.closure X) (he : e ∈ M.E := by aesop_mat) :
-    M.IsNonloop e :=
+lemma isNonloop_of_notMem_closure {X : Iic M.E} (h : e ∉ (M.closure X).val)
+    (he : e ∈ M.E := by aesop_mat) : M.IsNonloop e :=
   isNonloop_of_not_isLoop he (fun hel ↦ h (hel.mem_closure X))
 
 lemma isNonloop_iff_notMem_loops (he : e ∈ M.E := by aesop_mat) :
     M.IsNonloop e ↔ e ∉ M.loops := by
   rw [isNonloop_iff, isLoop_iff, and_iff_left he]
 
-lemma IsNonloop.mem_closure_singleton (he : M.IsNonloop e) (hef : e ∈ M.closure {f}) :
-    f ∈ M.closure {e} := by
-  rw [← union_empty {_}, singleton_union] at *
-  exact (M.closure_exchange (X := ∅)
-    ⟨hef, (isNonloop_iff_notMem_loops he.mem_ground).1 he⟩).1
+lemma IsNonloop.mem_closure_singleton (he : M.IsNonloop e) {hf : f ∈ M.E}
+    (hef : e ∈ (M.closure ⟨{f}, singleton_subset_iff.mpr hf⟩).val) :
+    f ∈ (M.closure ⟨{e}, singleton_subset_iff.mpr he.mem_ground⟩).val := by
+  have h (x : α) (hx : x ∈ M.E) :
+      (⟨insert x (⊥ : Iic M.E).val, insert_subset hx (⊥ : Iic M.E).property⟩ : Iic M.E) =
+        ⟨{x}, singleton_subset_iff.mpr hx⟩ :=
+    Subtype.ext (insert_empty_eq _)
+  rw [← h e he.mem_ground]
+  rw [← h f hf] at hef
+  exact (M.closure_exchange (X := ⊥) (e := e) hf ⟨hef, he.not_isLoop⟩).1
 
 lemma IsNonloop.mem_closure_comm (he : M.IsNonloop e) (hf : M.IsNonloop f) :
-    f ∈ M.closure {e} ↔ e ∈ M.closure {f} :=
-  ⟨hf.mem_closure_singleton, he.mem_closure_singleton⟩
+    f ∈ (M.closure ⟨{e}, singleton_subset_iff.mpr he.mem_ground⟩).val ↔
+      e ∈ (M.closure ⟨{f}, singleton_subset_iff.mpr hf.mem_ground⟩).val :=
+  ⟨hf.mem_closure_singleton (hf := he.mem_ground), he.mem_closure_singleton (hf := hf.mem_ground)⟩
 
-lemma IsNonloop.isNonloop_of_mem_closure (he : M.IsNonloop e) (hef : e ∈ M.closure {f}) :
-    M.IsNonloop f := by
-  rw [isNonloop_iff, and_comm]
-  by_contra! h; apply he.not_isLoop
-  rw [isLoop_iff] at *; convert! hef using 1
-  obtain (hf | hf) := em (f ∈ M.E)
-  · rw [← closure_loops, ← insert_eq_of_mem (h hf), closure_insert_congr_right M.closure_loops,
-      insert_empty_eq]
-  rw [eq_comm, ← closure_inter_ground, inter_comm, inter_singleton_eq_empty.mpr hf, loops]
+lemma IsNonloop.isNonloop_of_mem_closure (he : M.IsNonloop e) {hf : f ∈ M.E}
+    (hef : e ∈ (M.closure ⟨{f}, singleton_subset_iff.mpr hf⟩).val) : M.IsNonloop f := by
+  refine ⟨fun h ↦ he.not_isLoop ?_, hf⟩
+  rwa [h.closure] at hef
 
-lemma IsNonloop.closure_eq_of_mem_closure (he : M.IsNonloop e) (hef : e ∈ M.closure {f}) :
-    M.closure {e} = M.closure {f} := by
-  rw [← closure_closure _ {f}, ← insert_eq_of_mem hef, closure_insert_closure_eq_closure_insert,
-    ← closure_closure _ {e}, ← insert_eq_of_mem (he.mem_closure_singleton hef),
-    closure_insert_closure_eq_closure_insert, pair_comm]
+lemma IsNonloop.closure_eq_of_mem_closure (he : M.IsNonloop e) {hf : f ∈ M.E}
+    (hef : e ∈ (M.closure ⟨{f}, singleton_subset_iff.mpr hf⟩).val) :
+    (M.closure ⟨{e}, singleton_subset_iff.mpr he.mem_ground⟩).val =
+      (M.closure ⟨{f}, singleton_subset_iff.mpr hf⟩).val := by
+  apply Subset.antisymm <;> apply M.closure_subset_closure_of_subset_closure
+  · exact singleton_subset_iff.mpr hef
+  exact singleton_subset_iff.mpr (he.mem_closure_singleton (hf := hf) hef)
 
 /-- Two distinct nonloops with the same closure form a circuit. -/
-lemma IsNonloop.closure_eq_closure_iff_isCircuit_of_ne (he : M.IsNonloop e) (hef : e ≠ f) :
-    M.closure {e} = M.closure {f} ↔ M.IsCircuit {e, f} := by
+lemma IsNonloop.closure_eq_closure_iff_isCircuit_of_ne (he : M.IsNonloop e) (hef : e ≠ f)
+    (hf : f ∈ M.E := by aesop_mat) :
+    (M.closure ⟨{e}, singleton_subset_iff.mpr he.mem_ground⟩).val =
+      (M.closure ⟨{f}, singleton_subset_iff.mpr hf⟩).val ↔ M.IsCircuit {e, f} := by
   refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
-  · have hf := he.isNonloop_of_mem_closure (by rw [← h]; exact M.mem_closure_self e)
+  · have hem : e ∈ (M.closure ⟨{f}, singleton_subset_iff.mpr hf⟩).val := by
+      rw [← h]
+      exact M.subset_closure _ rfl
+    have hfl := he.isNonloop_of_mem_closure (hf := hf) hem
     rw [isCircuit_iff_dep_forall_sdiff_singleton_indep, dep_iff, insert_subset_iff,
-      and_iff_right he.mem_ground, singleton_subset_iff, and_iff_left hf.mem_ground]
-    suffices ¬ M.Indep {e, f} by simpa [pair_sdiff_left hef, hf, pair_sdiff_right hef, he]
-    rw [Indep.insert_indep_iff_of_notMem (by simpa) (by simpa)]
-    simp [← h, mem_closure_self _ _ he.mem_ground]
-  have hclosure := (h.closure_sdiff_singleton_eq e).trans
-    (h.closure_sdiff_singleton_eq f).symm
-  rwa [pair_sdiff_left hef, pair_sdiff_right hef, eq_comm] at hclosure
+      and_iff_right he.mem_ground, singleton_subset_iff, and_iff_left hf]
+    suffices ¬ M.Indep {e, f} by simpa [pair_sdiff_left hef, hfl, pair_sdiff_right hef, he]
+    exact fun hi ↦ ((hfl.indep.insert_indep_iff_of_notMem (by simpa using hef)).1 hi).2 hem
+  apply he.closure_eq_of_mem_closure (hf := hf)
+  exact (mem_closure_iff_exists_isCircuit (X := ⟨{f}, singleton_subset_iff.mpr hf⟩)
+    (by simpa using hef)).mpr ⟨_, Subset.rfl, h, .inl rfl⟩
 
 lemma IsNonloop.closure_eq_closure_iff_eq_or_dep (he : M.IsNonloop e) (hf : M.IsNonloop f) :
-    M.closure {e} = M.closure {f} ↔ e = f ∨ ¬M.Indep {e, f} := by
+    (M.closure ⟨{e}, singleton_subset_iff.mpr he.mem_ground⟩).val =
+      (M.closure ⟨{f}, singleton_subset_iff.mpr hf.mem_ground⟩).val ↔
+        e = f ∨ ¬M.Indep {e, f} := by
   obtain (rfl | hne) := eq_or_ne e f
   · exact iff_of_true rfl (Or.inl rfl)
-  simp_rw [he.closure_eq_closure_iff_isCircuit_of_ne hne, or_iff_right hne,
+  simp_rw [he.closure_eq_closure_iff_isCircuit_of_ne hne hf.mem_ground, or_iff_right hne,
     isCircuit_iff_dep_forall_sdiff_singleton_indep, dep_iff, insert_subset_iff,
     singleton_subset_iff, and_iff_left hf.mem_ground, and_iff_left he.mem_ground,
     and_iff_left_iff_imp]
@@ -464,12 +491,14 @@ lemma IsNonloop.exists_mem_isCocircuit (he : M.IsNonloop e) : ∃ K, M.IsCocircu
     mem_fundCocircuit (hB.fundCocircuitExists heB)⟩
 
 @[simp]
-lemma closure_inter_setOfPred_isNonloop_eq (M : Matroid α) (X : Set α) :
-    M.closure (X ∩ {e | M.IsNonloop e}) = M.closure X := by
-  rw [setOfPred_isNonloop_eq, ← inter_sdiff_assoc, closure_sdiff_loops_eq, closure_inter_ground]
-
-@[deprecated (since := "2026-07-09")]
-alias closure_inter_setOf_isNonloop_eq := closure_inter_setOfPred_isNonloop_eq
+lemma closure_inter_setOfPred_isNonloop_eq (M : Matroid α) (X : Iic M.E) :
+    (M.closure ⟨X.val ∩ {e | M.IsNonloop e}, inter_subset_left.trans X.property⟩).val =
+      (M.closure X).val := by
+  refine Eq.trans ?_ (M.closure_sdiff_loops_eq X)
+  apply congrArg (fun Y ↦ (M.closure Y).val)
+  exact Subtype.ext (by
+    simp only [setOfPred_isNonloop_eq, ← inter_sdiff_assoc,
+      inter_eq_self_of_subset_left X.property])
 
 end IsNonloop
 
@@ -526,7 +555,7 @@ lemma isColoop_tfae (M : Matroid α) (e : α) : List.TFAE [
     M.IsCocircuit {e},
     ∀ ⦃B⦄, M.IsBase B → e ∈ B,
     (∀ ⦃C⦄, M.IsCircuit C → e ∉ C) ∧ e ∈ M.E,
-    ∀ X, e ∈ M.closure X ↔ e ∈ X,
+    e ∈ M.E ∧ ∀ X : Iic M.E, e ∈ (M.closure X).val ↔ e ∈ X.val,
     ¬ M.Spanning (M.E \ {e}) ] := by
   tfae_have 1 ↔ 2 := Iff.rfl
   tfae_have 1 ↔ 3 := singleton_isCocircuit.symm
@@ -540,14 +569,17 @@ lemma isColoop_tfae (M : Matroid α) (e : α) : List.TFAE [
   tfae_have 5 → 4 := by
     refine fun ⟨h, heE⟩ B hB ↦ by_contra fun heB ↦ ?_
     rw [← hB.closure_eq] at heE
-    obtain ⟨C, -, hC, heC⟩ := (mem_closure_iff_exists_isCircuit heB).1 heE
+    obtain ⟨C, -, hC, heC⟩ :=
+      (mem_closure_iff_exists_isCircuit (X := ⟨B, hB.subset_ground⟩) heB).1 heE
     exact h hC heC
   tfae_have 5 ↔ 6 := by
-    refine ⟨fun h X ↦ ⟨fun heX ↦ by_contra fun heX' ↦ ?_, fun heX ↦ M.mem_closure_of_mem' heX h.2⟩,
-      fun h ↦ ⟨fun C hC heC ↦ ?_, M.closure_subset_ground _ <| (h {e}).2 rfl⟩⟩
-    · obtain ⟨C, -, hC, heC⟩ := (mem_closure_iff_exists_isCircuit heX').1 heX
+    refine ⟨fun h ↦ ⟨h.2, fun X ↦ ⟨fun heX ↦ by_contra fun heX' ↦ ?_,
+      fun heX ↦ M.subset_closure X heX⟩⟩,
+      fun h ↦ ⟨fun C hC heC ↦ ?_, h.1⟩⟩
+    · obtain ⟨C, -, hC, heC⟩ := (mem_closure_iff_exists_isCircuit (X := X) heX').1 heX
       exact h.1 hC heC
-    · simpa [hC.mem_closure_sdiff_singleton_of_mem heC] using h (C \ {e})
+    · exact ((h.2 ⟨C \ {e}, sdiff_subset.trans hC.subset_ground⟩).mp
+        (hC.mem_closure_sdiff_singleton_of_mem heC)).2 rfl
   tfae_have 1 ↔ 7 := by
     wlog he : e ∈ M.E
     · exact iff_of_false (fun h ↦ he h.mem_ground) <| by simp [he, M.ground_spanning]
@@ -595,21 +627,17 @@ lemma isColoop_iff_forall_mem_compl_isCircuit [RankPos M✶] :
 lemma IsCircuit.not_isColoop_of_mem (hC : M.IsCircuit C) (heC : e ∈ C) : ¬ M.IsColoop e :=
   fun h ↦ h.notMem_isCircuit hC heC
 
-lemma isColoop_iff_forall_mem_closure_iff_mem : M.IsColoop e ↔ (∀ X, e ∈ M.closure X ↔ e ∈ X) :=
+/-- Ground membership is essential since the equivalence alone holds off the ground. -/
+lemma isColoop_iff_forall_mem_closure_iff_mem :
+    M.IsColoop e ↔ e ∈ M.E ∧ ∀ X : Iic M.E, e ∈ (M.closure X).val ↔ e ∈ X.val :=
   (M.isColoop_tfae e).out 1 6
 
-/-- A version of `Matroid.isColoop_iff_forall_mem_closure_iff_mem` where we only quantify
-over subsets of the ground set. -/
-lemma isColoop_iff_forall_mem_closure_iff_mem' :
-    M.IsColoop e ↔ (∀ X, X ⊆ M.E → (e ∈ M.closure X ↔ e ∈ X)) ∧ e ∈ M.E := by
-  refine ⟨fun h ↦ ⟨fun X _ ↦ isColoop_iff_forall_mem_closure_iff_mem.1 h X, h.mem_ground⟩,
-    fun ⟨h, he⟩ ↦ isColoop_iff_forall_mem_closure_iff_mem.2 fun X ↦ ?_⟩
-  rw [← closure_inter_ground, h _ inter_subset_right, mem_inter_iff, and_iff_left he]
+lemma IsColoop.mem_closure_iff_mem (he : M.IsColoop e) {X : Iic M.E} :
+    e ∈ (M.closure X).val ↔ e ∈ X.val :=
+  (isColoop_iff_forall_mem_closure_iff_mem.1 he).2 X
 
-lemma IsColoop.mem_closure_iff_mem (he : M.IsColoop e) : e ∈ M.closure X ↔ e ∈ X :=
-  (isColoop_iff_forall_mem_closure_iff_mem.1 he) X
-
-lemma IsColoop.mem_of_mem_closure (he : M.IsColoop e) (heX : e ∈ M.closure X) : e ∈ X :=
+lemma IsColoop.mem_of_mem_closure (he : M.IsColoop e) {X : Iic M.E}
+    (heX : e ∈ (M.closure X).val) : e ∈ X.val :=
   he.mem_closure_iff_mem.1 heX
 
 lemma isColoop_iff_sdiff_not_spanning : M.IsColoop e ↔ ¬ M.Spanning (M.E \ {e}) :=
@@ -620,41 +648,42 @@ alias isColoop_iff_diff_not_spanning := isColoop_iff_sdiff_not_spanning
 
 alias ⟨IsColoop.sdiff_not_spanning, _⟩ := isColoop_iff_sdiff_not_spanning
 
-lemma isColoop_iff_sdiff_closure : M.IsColoop e ↔ M.closure (M.E \ {e}) ≠ M.E := by
+lemma isColoop_iff_sdiff_closure :
+    M.IsColoop e ↔ (M.closure ⟨M.E \ {e}, sdiff_subset⟩).val ≠ M.E := by
   rw [isColoop_iff_sdiff_not_spanning, spanning_iff_closure_eq]
 
-@[deprecated (since := "2026-06-03")] alias isColoop_iff_diff_closure := isColoop_iff_sdiff_closure
-
 lemma isColoop_iff_notMem_closure_compl (he : e ∈ M.E := by aesop_mat) :
-    M.IsColoop e ↔ e ∉ M.closure (M.E \ {e}) := by
+    M.IsColoop e ↔ e ∉ (M.closure ⟨M.E \ {e}, sdiff_subset⟩).val := by
   rw [isColoop_iff_sdiff_closure, not_iff_not]
   refine ⟨fun h ↦ by rwa [h], fun h ↦ (M.closure_subset_ground _).antisymm fun x hx ↦ ?_⟩
   obtain (rfl | hne) := eq_or_ne x e
   · assumption
-  exact M.subset_closure (M.E \ {e}) sdiff_subset (show x ∈ M.E \ {e} from ⟨hx, hne⟩)
+  exact M.subset_closure ⟨M.E \ {e}, sdiff_subset⟩ ⟨hx, hne⟩
 
 lemma IsBase.isColoop_iff_forall_notMem_fundCircuit (hB : M.IsBase B) (he : e ∈ B) :
     M.IsColoop e ↔
       ∀ x (hx : x ∈ M.E \ B), e ∉ M.fundCircuit x B (hB.fundCircuitExists hx.1 hx.2) := by
   refine ⟨fun h x hx heC ↦ (h.notMem_isCircuit <| fundCircuit_isCircuit _) heC,
     fun h ↦ ?_⟩
-  have h' : M.E \ {e} ⊆ M.closure (B \ {e}) := by
+  have h' : M.E \ {e} ⊆ (M.closure ⟨B \ {e}, sdiff_subset.trans hB.subset_ground⟩).val := by
     rintro x ⟨hxE, hne : x ≠ e⟩
     obtain (hx | hx) := em (x ∈ B)
-    · exact M.subset_closure (B \ {e}) (sdiff_subset.trans hB.subset_ground) ⟨hx, hne⟩
+    · exact M.subset_closure _ ⟨hx, hne⟩
     have h_cct := (fundCircuit_isCircuit (hB.fundCircuitExists hxE hx)
       ).mem_closure_sdiff_singleton_of_mem (mem_fundCircuit (hB.fundCircuitExists hxE hx))
-    refine (M.closure_subset_closure (subset_sdiff_singleton ?_ ?_)) h_cct
+    refine (M.closure_subset_closure (Y := ⟨B \ {e}, sdiff_subset.trans hB.subset_ground⟩)
+      (subset_sdiff_singleton ?_ ?_)) h_cct
     · simpa using fundCircuit_subset_insert (hB.fundCircuitExists hxE hx)
     simp [hne.symm, h x ⟨hxE, hx⟩]
   rw [isColoop_iff_notMem_closure_compl (hB.subset_ground he)]
-  exact notMem_subset (M.closure_subset_closure_of_subset_closure h') <|
+  exact notMem_subset (M.closure_subset_closure_of_subset_closure
+    (X := ⟨M.E \ {e}, sdiff_subset⟩) h') <|
     hB.indep.notMem_closure_sdiff_of_mem he
 
 lemma IsBasis'.inter_coloops_subset (hIX : M.IsBasis' I X) : X ∩ M.coloops ⊆ I := by
   intro e ⟨heX, (heI : M.IsColoop e)⟩
-  rwa [← heI.mem_closure_iff_mem, hIX.isBasis_closure_right.closure_eq_right,
-    heI.mem_closure_iff_mem]
+  exact heI.mem_of_mem_closure (X := ⟨I, hIX.indep.subset_ground⟩)
+    (hIX.isBasis_inter_ground.subset_closure ⟨heX, heI.mem_ground⟩)
 
 lemma IsBasis.inter_coloops_subset (hIX : M.IsBasis I X) : X ∩ M.coloops ⊆ I :=
   hIX.isBasis'.inter_coloops_subset
@@ -667,70 +696,86 @@ lemma exists_mem_isCircuit_of_not_isColoop (heE : e ∈ M.E) (he : ¬ M.IsColoop
     fundCircuit_isCircuit (hB.fundCircuitExists heE heB), .inl rfl⟩
 
 @[simp]
-lemma closure_inter_coloops_eq (M : Matroid α) (X : Set α) :
-    M.closure X ∩ M.coloops = X ∩ M.coloops := by
+lemma closure_inter_coloops_eq (M : Matroid α) (X : Iic M.E) :
+    (M.closure X).val ∩ M.coloops = X.val ∩ M.coloops := by
   simp_rw [Set.ext_iff, mem_inter_iff, ← isColoop_iff_mem_coloops, and_congr_left_iff]
   intro e he
   rw [he.mem_closure_iff_mem]
 
-lemma closure_inter_eq_of_subset_coloops (X : Set α) (hK : K ⊆ M.coloops) :
-     M.closure X ∩ K = X ∩ K := by
+lemma closure_inter_eq_of_subset_coloops (X : Iic M.E) (hK : K ⊆ M.coloops) :
+    (M.closure X).val ∩ K = X.val ∩ K := by
   nth_rw 1 [← inter_eq_self_of_subset_right hK]
   rw [← inter_assoc, closure_inter_coloops_eq, inter_assoc, inter_eq_self_of_subset_right hK]
 
-lemma closure_union_eq_of_subset_coloops (X : Set α) (hK : K ⊆ M.coloops) :
-    M.closure (X ∪ K) = M.closure X ∪ K := by
-  rw [← closure_union_closure_left_eq, subset_antisymm_iff, and_iff_left (M.subset_closure _),
-    ← sdiff_eq_empty, eq_empty_iff_forall_notMem]
-  refine fun e ⟨hecl, he⟩ ↦ he (.inl ?_)
-  obtain ⟨C, hCss, hC, heC⟩ := (mem_closure_iff_exists_isCircuit he).1 hecl
-  rw [← singleton_union, ← union_assoc, union_comm, ← sdiff_subset_iff,
-    (hC.disjoint_coloops.mono_right hK).sdiff_eq_left, singleton_union] at hCss
-  exact M.closure_subset_closure_of_subset_closure (by simpa) <|
-    hC.mem_closure_sdiff_singleton_of_mem heC
+lemma closure_union_eq_of_subset_coloops (X : Iic M.E) (hK : K ⊆ M.coloops) :
+    (M.closure ⟨X.val ∪ K, union_subset X.property (hK.trans M.coloops_subset_ground)⟩).val =
+      (M.closure X).val ∪ K := by
+  let Y : Iic M.E := ⟨X.val ∪ K, union_subset X.property (hK.trans M.coloops_subset_ground)⟩
+  refine Subset.antisymm ?_ (union_subset
+    (M.closure_subset_closure subset_union_left) (subset_union_right.trans (M.subset_closure Y)))
+  intro e he
+  by_cases h : e ∈ Y.val
+  · exact union_subset_union (M.subset_closure X) Subset.rfl h
+  obtain ⟨C, hCss, hC, heC⟩ := (mem_closure_iff_exists_isCircuit (X := Y) h).mp he
+  refine Or.inl ((mem_closure_iff_exists_isCircuit (X := X)
+    (fun heX ↦ h (.inl heX))).mpr ⟨C, ?_, hC, heC⟩)
+  intro f hf
+  rcases hCss hf with hfe | hfX | hfK
+  · exact .inl hfe
+  · exact .inr hfX
+  exact (hC.not_isColoop_of_mem hf (hK hfK)).elim
 
-lemma closure_insert_isColoop_eq (X : Set α) (he : M.IsColoop e) :
-    M.closure (insert e X) = insert e (M.closure X) := by
-  rw [← union_singleton, closure_union_eq_of_subset_coloops _ (by simpa), union_singleton]
+lemma closure_insert_isColoop_eq (X : Iic M.E) (he : M.IsColoop e) :
+    (M.closure ⟨insert e X.val, insert_subset he.mem_ground X.property⟩).val =
+      insert e (M.closure X).val := by
+  refine Eq.trans ?_ ((closure_union_eq_of_subset_coloops X
+    (singleton_subset_iff.mpr (show e ∈ M.coloops from he))).trans union_singleton)
+  apply congrArg (fun Y ↦ (M.closure Y).val)
+  exact Subtype.ext union_singleton.symm
 
-lemma closure_eq_of_subset_coloops (hK : K ⊆ M.coloops) : M.closure K = K ∪ M.loops := by
-  rw [← empty_union K, closure_union_eq_of_subset_coloops _ hK, empty_union, union_comm,
-    closure_empty]
+lemma closure_eq_of_subset_coloops (hK : K ⊆ M.coloops) :
+    (M.closure ⟨K, hK.trans M.coloops_subset_ground⟩).val = K ∪ M.loops := by
+  rw [union_comm, ← closure_empty]
+  refine Eq.trans ?_ (closure_union_eq_of_subset_coloops ⊥ hK)
+  apply congrArg (fun Y ↦ (M.closure Y).val)
+  exact Subtype.ext (empty_union _).symm
 
-lemma closure_sdiff_eq_of_subset_coloops (X : Set α) (hK : K ⊆ M.coloops) :
-    M.closure (X \ K) = M.closure X \ K := by
-  nth_rw 2 [← inter_union_sdiff X K]
-  rw [union_comm, closure_union_eq_of_subset_coloops _ (inter_subset_right.trans hK),
-    union_sdiff_distrib, sdiff_eq_empty.mpr inter_subset_right, union_empty, eq_comm,
-    sdiff_eq_self_iff_disjoint, disjoint_iff_forall_ne]
-  rintro e heK _ heX rfl
-  rw [IsColoop.mem_closure_iff_mem (hK heK)] at heX
-  exact heX.2 heK
+lemma closure_sdiff_eq_of_subset_coloops (X : Iic M.E) (hK : K ⊆ M.coloops) :
+    (M.closure ⟨X.val \ K, sdiff_subset.trans X.property⟩).val = (M.closure X).val \ K := by
+  let Y : Iic M.E := ⟨X.val \ K, sdiff_subset.trans X.property⟩
+  refine Subset.antisymm (fun e he ↦ ⟨M.closure_subset_closure (X := Y) (Y := X)
+    sdiff_subset he, fun heK ↦ (IsColoop.mem_of_mem_closure (X := Y) (hK heK) he).2 heK⟩) ?_
+  have h : (M.closure X).val ⊆ (M.closure Y).val ∪ K := by
+    rw [← closure_union_eq_of_subset_coloops Y hK]
+    apply M.closure_subset_closure
+    change X.val ⊆ X.val \ K ∪ K
+    rw [sdiff_union_self]
+    exact subset_union_left
+  exact fun _ he ↦ (h he.1).resolve_right he.2
 
-@[deprecated (since := "2026-06-03")]
-alias closure_diff_eq_of_subset_coloops := closure_sdiff_eq_of_subset_coloops
-
-lemma closure_disjoint_of_disjoint_of_subset_coloops (hXK : Disjoint X K) (hK : K ⊆ M.coloops) :
-    Disjoint (M.closure X) K := by
+lemma closure_disjoint_of_disjoint_of_subset_coloops {X : Iic M.E}
+    (hXK : Disjoint X.val K) (hK : K ⊆ M.coloops) : Disjoint (M.closure X).val K := by
   rwa [disjoint_iff_inter_eq_empty, closure_inter_eq_of_subset_coloops X hK,
     ← disjoint_iff_inter_eq_empty]
 
-lemma closure_disjoint_coloops_of_disjoint_coloops (hX : Disjoint X (M.coloops)) :
-    Disjoint (M.closure X) M.coloops :=
-  closure_disjoint_of_disjoint_of_subset_coloops hX Subset.rfl
+lemma closure_disjoint_coloops_of_disjoint_coloops {X : Iic M.E}
+    (hX : Disjoint X.val M.coloops) : Disjoint (M.closure X).val M.coloops :=
+  closure_disjoint_of_disjoint_of_subset_coloops (X := X) hX Subset.rfl
 
-lemma closure_union_coloops_eq (M : Matroid α) (X : Set α) :
-    M.closure (X ∪ M.coloops) = M.closure X ∪ M.coloops :=
-  closure_union_eq_of_subset_coloops _ Subset.rfl
+lemma closure_union_coloops_eq (M : Matroid α) (X : Iic M.E) :
+    (M.closure ⟨X.val ∪ M.coloops, union_subset X.property M.coloops_subset_ground⟩).val =
+      (M.closure X).val ∪ M.coloops :=
+  closure_union_eq_of_subset_coloops X Subset.rfl
 
-lemma IsColoop.notMem_closure_of_notMem (he : M.IsColoop e) (hX : e ∉ X) : e ∉ M.closure X :=
+lemma IsColoop.notMem_closure_of_notMem (he : M.IsColoop e) {X : Iic M.E}
+    (hX : e ∉ X.val) : e ∉ (M.closure X).val :=
   mt he.mem_closure_iff_mem.mp hX
 
 lemma IsColoop.insert_indep_of_indep (he : M.IsColoop e) (hI : M.Indep I) :
     M.Indep (insert e I) := by
   refine (em (e ∈ I)).elim (fun h ↦ by rwa [insert_eq_of_mem h]) fun h ↦ ?_
   rw [← hI.notMem_closure_iff_of_notMem h]
-  exact he.notMem_closure_of_notMem h
+  exact he.notMem_closure_of_notMem (X := ⟨I, hI.subset_ground⟩) h
 
 lemma union_indep_iff_indep_of_subset_coloops (hK : K ⊆ M.coloops) :
     M.Indep (I ∪ K) ↔ M.Indep I := by
@@ -761,7 +806,8 @@ lemma coloops_indep (M : Matroid α) : M.Indep M.coloops := by
   exact M.empty_indep
 
 lemma restrict_isColoop_iff {R : Set.Iic M.E} :
-    (M ↾ R).val.IsColoop e ↔ e ∉ M.closure (R.val \ {e}) ∧ e ∈ R.val := by
+    (M ↾ R).val.IsColoop e ↔
+      e ∉ (M.closure ⟨R.val \ {e}, sdiff_subset.trans R.property⟩).val ∧ e ∈ R.val := by
   by_cases heR : e ∈ R.val
   · rw [isColoop_iff_forall_notMem_isCircuit (M := (M ↾ R).val) heR,
       mem_closure_iff_exists_isCircuit (by simp)]

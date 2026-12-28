@@ -16,6 +16,57 @@ section
 
 variable {α : Type*} (M : Matroid α) (R S : Iic M.E)
 
+example : ClosureOperator (Iic M.E) := M.closure
+
+example : M.closure (M.closure R) = M.closure R := M.closure.idempotent R
+
+example : M.IsFlat R.val ↔ M.closure R = R := isFlat_iff_closure_eq
+
+example : (M.closure ⊤).val = M.E := M.closure_ground
+
+example : ((emptyOn α).closure ⊥).val = ∅ := emptyOn_closure_eq _
+
+example (X : Set α) (hX : X ⊆ M.E) : Iic M.E := M.closure ⟨X, hX⟩
+
+/--
+error: Application type mismatch: The argument
+  X
+has type
+  Set α
+but is expected to have type
+  ↑(Iic M.E)
+in the application
+  M.closure X
+-/
+#guard_msgs in
+example (X : Set α) (_hX : X ⊆ M.E) : Iic M.E := M.closure X
+
+/--
+error: Application type mismatch: The argument
+  {e}
+has type
+  Set α
+but is expected to have type
+  ↑(Iic M.E)
+in the application
+  M.closure {e}
+-/
+#guard_msgs in
+example (e : α) (_he : e ∉ M.E) : Iic M.E := M.closure ({e} : Set α)
+
+/--
+error: Application type mismatch: The argument
+  X
+has type
+  ↑(Iic M.E)
+but is expected to have type
+  ↑(Iic (↑(M ↾ R)).E)
+in the application
+  (↑(M ↾ R)).closure X
+-/
+#guard_msgs in
+example (X : Iic M.E) (_h : ¬ X.val ⊆ R.val) : Iic (M ↾ R).val.E := (M ↾ R).val.closure X
+
 example : Iic M.E → {N : Matroid α // N ≤r M} := M.restrict
 
 example (N : Matroid α) :
@@ -156,13 +207,20 @@ private lemma ground : sample.E = {0, 1, 2} := by
   ext i
   by_cases hi : i = 1 <;> simp [sample, collapse, hi]
 
-private lemma span : sample.closure {0} = sample.E := by
-  ext i
-  by_cases hi : i = 1 <;> simp [sample, collapse, hi, or_comm]
+private lemma grounded : ({0} : Set ℕ) ⊆ sample.E := by rw [ground]; simp
 
-private lemma loops : sample.closure ∅ = {2} := by
+private lemma span : (sample.closure ⟨{0}, grounded⟩).val = sample.E := by
+  unfold sample
+  rw [comap_closure_eq, uniqueBaseOn_closure_eq]
   ext i
-  by_cases hi : i = 1 <;> simp [sample, collapse, hi]
+  by_cases hi : i = 1 <;> simp [collapse, hi, or_comm]
+
+private lemma loops : (sample.closure ⊥).val = {2} := by
+  change (sample.closure ⟨∅, empty_subset _⟩).val = {2}
+  unfold sample
+  rw [comap_closure_eq, uniqueBaseOn_closure_eq]
+  ext i
+  by_cases hi : i = 1 <;> simp [collapse, hi]
 
 private def kept : Iic sample.E := ⟨{0, 2}, by
   change ({0, 2} : Set ℕ) ⊆ sample.E
@@ -189,7 +247,7 @@ example : minor <m sample := by
 example : sample ＼ {3} = sample := deleteElem_eq_self (by rw [ground]; simp)
 
 example : minor.IsLoop 2 ∧ minor.IsCircuit {2} ∧ ¬ minor.IsLoop 1 := by
-  have h : sample.IsLoop 2 := by change 2 ∈ sample.closure ∅; rw [loops]; simp
+  have h : sample.IsLoop 2 := by change 2 ∈ (sample.closure ⊥).val; rw [loops]; simp
   have h' : minor.IsLoop 2 := restrict_isLoop_iff.mpr ⟨by simp [kept], h⟩
   exact ⟨h', h'.isCircuit, fun h₁ ↦ (by simp : (1 : ℕ) ∉ ({0, 2} : Set ℕ)) h₁.mem_ground⟩
 
@@ -216,14 +274,26 @@ example : minor.IsRkFinite univ := by
   rw [minor, isRkFinite_restrict_iff, univ_inter]
   exact sample.isRkFinite_of_finite (by simp [kept])
 
-example : minor.closure {0} = {0, 2} := by
-  have h : ({0} : Set ℕ) ⊆ kept.val := by simp [kept]
-  rw [minor, restrict_closure_eq', inter_eq_self_of_subset_left h, span,
-    inter_eq_self_of_subset_right kept.property]
+example : (minor.closure ⟨{0}, by change ({0} : Set ℕ) ⊆ {0, 2}; simp⟩).val = {0, 2} := by
+  unfold minor
+  rw [restrict_closure_eq, span, inter_eq_self_of_subset_right kept.property]
   rfl
 
-example : minor.closure {1} = {2} := by
-  rw [minor, restrict_closure_eq', outside, loops]
+example : ¬ sample.IsFlat {0} := by
+  intro h
+  have hEq := h.closure
+  rw [span, ground] at hEq
+  exact (by simp : (1 : ℕ) ∉ ({0} : Set ℕ)) (hEq ▸ (by simp : (1 : ℕ) ∈ ({0, 1, 2} : Set ℕ)))
+
+example : sample.IsFlat {2} := loops ▸ isFlat_closure (M := sample) ⊥
+
+example : (minor.closure ⟨{1} ∩ minor.E, inter_subset_right⟩).val = {2} := by
+  have h : (⟨{1} ∩ minor.E, inter_subset_right⟩ : Iic minor.E) = ⊥ := Subtype.ext outside
+  rw [h]
+  unfold minor
+  rw [restrict_closure_eq]
+  change (sample.closure ⊥).val ∩ kept.val = _
+  rw [loops]
   exact inter_eq_self_of_subset_left (by simp [kept])
 
 -- Contracting 0 turns its parallel partner into a loop. The ambient label 3 is irrelevant.
@@ -231,7 +301,8 @@ example : (sample ／ {0, 3}) ≤m sample ∧ ¬ (sample ／ {0, 3}) ≤r sample
   refine ⟨⟨{0, 3}, ∅, by rw [delete_empty]⟩, fun hr ↦ ?_⟩
   have h : (sample ／ {0, 3}).IsLoop 1 := by
     rw [isLoop_iff, contract_loops_eq]
-    exact ⟨sample.closure_mono (show ({0} : Set ℕ) ⊆ {0, 3} by simp)
+    exact ⟨sample.closure_subset_closure (X := ⟨{0}, grounded⟩)
+      (Y := ⟨{0, 3} ∩ sample.E, inter_subset_right⟩) (subset_inter (by simp) grounded)
       (by rw [span, ground]; simp), by simp⟩
   exact (show sample.IsNonloop 1 by simp [sample, collapse]).not_isLoop (hr.isLoop_iff.mp h).2
 
@@ -277,10 +348,12 @@ example : ¬ ({0, 3} : Set ℕ) ⊆ parallelPair.val ∧
 -- Equality of infinite extended ranks cannot detect closure.
 example (X : Set ℕ) (hX : X.Infinite) (e : ℕ) (he : e ∉ X) :
     let N := (freeOn (univ : Set ℕ) ↾ ⟨insert e X, subset_univ _⟩).val
-    N.eRk X = N.eRk (insert e X) ∧ e ∉ N.closure X := by
+    N.eRk X = N.eRk (insert e X) ∧ e ∉ (N.closure ⟨X, subset_insert e X⟩).val := by
   dsimp only
-  rw [freeOn_restrict]
-  exact ⟨by rw [eRk_freeOn (subset_insert e X), eRk_freeOn Subset.rfl, hX.encard_eq,
-    (hX.mono (subset_insert e X)).encard_eq], by simp [he]⟩
+  constructor
+  · rw [freeOn_restrict, eRk_freeOn (subset_insert e X), eRk_freeOn Subset.rfl, hX.encard_eq,
+      (hX.mono (subset_insert e X)).encard_eq]
+  · rw [restrict_closure_eq, freeOn_closure_eq]
+    exact fun h ↦ he h.1
 
 end MatroidRestriction

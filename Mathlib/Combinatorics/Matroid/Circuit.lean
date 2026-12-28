@@ -18,11 +18,6 @@ In matroids arising from graphs, circuits correspond to graphical cycles.
 ## Main Declarations
 
 * `Matroid.IsCircuit M C` means that `C` is minimally dependent in `M`.
-* For an `Indep`endent set `I` whose closure contains an element `e ∉ I`,
-  `Matroid.fundCircuit M e I` is the unique circuit contained in `insert e I`.
-* `Matroid.Indep.fundCircuit_isCircuit` states that `Matroid.fundCircuit M e I` is indeed a circuit.
-* `Matroid.IsCircuit.eq_fundCircuit_of_subset` states that `Matroid.fundCircuit M e I` is the
-  unique circuit contained in `insert e I`.
 * `Matroid.dep_iff_superset_isCircuit` states that the dependent subsets of the ground set
   are precisely those that contain a circuit.
 * `Matroid.ext_isCircuit` : a matroid is determined by its collection of circuits.
@@ -34,7 +29,7 @@ In matroids arising from graphs, circuits correspond to graphical cycles.
 * `Matroid.IsCocircuit M C` means that `C` is minimally dependent in `M✶`,
   or equivalently that `M.E \ C` is a hyperplane of `M`.
 * `Matroid.fundCircuit M e I h` is the unique circuit contained in `insert e I`, for an independent
-  set `I` and `e ∈ M.closure I \ I`, which `h : M.FundCircuitExists e I` states.
+  set `I` and an element `e` in its closure but outside `I`, as certified by `h`.
 * `Matroid.fundCocircuit M e B h` is the unique cocircuit that intersects the spanning set `B`
   precisely in the element `e`, for `e ∈ B` such that `B \ {e}` is not spanning, which
   `h : M.FundCocircuitExists e B` states; for a base `B` this holds for every `e ∈ B`.
@@ -44,8 +39,8 @@ In matroids arising from graphs, circuits correspond to graphical cycles.
 ## Implementation Details
 
 `Matroid.fundCircuit M e I h` is defined exactly when `I` is independent and
-`e ∈ M.closure I \ I`: then `insert e I` is dependent and contains a unique circuit. Otherwise
-`insert e I` contains no circuit through `e`, or several, so the operation takes this evidence.
+`e` belongs to the closure of `I` but lies outside `I`. Independence grounds `I` and all its
+subsets. The intersection defining the circuit ranges over subsets of `I` that span `e`.
 -/
 
 @[expose] public section
@@ -141,8 +136,10 @@ alias isCircuit_iff_dep_forall_diff_singleton_indep :=
 
 /-! ### Independence and bases -/
 
-lemma Indep.insert_isCircuit_of_forall (hI : M.Indep I) (heI : e ∉ I) (he : e ∈ M.closure I)
-    (h : ∀ f ∈ I, e ∉ M.closure (I \ {f})) : M.IsCircuit (insert e I) := by
+lemma Indep.insert_isCircuit_of_forall (hI : M.Indep I) (heI : e ∉ I)
+    (he : e ∈ (M.closure ⟨I, hI.subset_ground⟩).val)
+    (h : ∀ f ∈ I, e ∉ (M.closure ⟨I \ {f}, sdiff_subset.trans hI.subset_ground⟩).val) :
+    M.IsCircuit (insert e I) := by
   rw [isCircuit_iff_dep_forall_sdiff_singleton_indep, hI.insert_dep_iff, and_iff_right ⟨he, heI⟩]
   rintro f (rfl | hfI)
   · simpa [heI]
@@ -151,10 +148,13 @@ lemma Indep.insert_isCircuit_of_forall (hI : M.Indep I) (heI : e ∉ I) (he : e 
   exact ⟨mem_ground_of_mem_closure he, h f hfI⟩
 
 lemma Indep.insert_isCircuit_of_forall_of_nontrivial (hI : M.Indep I) (hInt : I.Nontrivial)
-    (he : e ∈ M.closure I) (h : ∀ f ∈ I, e ∉ M.closure (I \ {f})) : M.IsCircuit (insert e I) := by
+    (he : e ∈ (M.closure ⟨I, hI.subset_ground⟩).val)
+    (h : ∀ f ∈ I, e ∉ (M.closure ⟨I \ {f}, sdiff_subset.trans hI.subset_ground⟩).val) :
+    M.IsCircuit (insert e I) := by
   refine hI.insert_isCircuit_of_forall (fun heI ↦ ?_) he h
   obtain ⟨f, hf, hne⟩ := hInt.exists_ne e
-  exact h f hf (mem_closure_of_mem' _ (by simp [heI, hne.symm]))
+  exact h f hf (M.subset_closure ⟨I \ {f}, sdiff_subset.trans hI.subset_ground⟩
+    (by simp [heI, hne.symm]))
 
 lemma IsCircuit.sdiff_singleton_isBasis (hC : M.IsCircuit C) (he : e ∈ C) :
     M.IsBasis (C \ {e}) C := by
@@ -210,12 +210,12 @@ structure FundCircuitExists (M : Matroid α) (e : α) (I : Set α) : Prop where
   /-- The set is independent. -/
   indep : M.Indep I
   /-- The element is in the closure of the set. -/
-  mem_closure : e ∈ M.closure I
+  mem_closure : e ∈ (M.closure ⟨I, indep.subset_ground⟩).val
   /-- The element is not in the set. -/
   notMem : e ∉ I
 
 lemma Indep.fundCircuitExists_iff (hI : M.Indep I) :
-    M.FundCircuitExists e I ↔ e ∈ M.closure I ∧ e ∉ I :=
+    M.FundCircuitExists e I ↔ e ∈ (M.closure ⟨I, hI.subset_ground⟩).val ∧ e ∉ I :=
   ⟨fun h ↦ ⟨h.mem_closure, h.notMem⟩, fun h ↦ ⟨hI, h.1, h.2⟩⟩
 
 lemma IsBase.fundCircuitExists {B : Set α} (hB : M.IsBase B) (heE : e ∈ M.E) (heB : e ∉ B) :
@@ -225,16 +225,16 @@ lemma IsBase.fundCircuitExists {B : Set α} (hB : M.IsBase B) (heE : e ∈ M.E) 
 lemma FundCircuitExists.mem_ground (h : M.FundCircuitExists e I) : e ∈ M.E :=
   mem_ground_of_mem_closure h.mem_closure
 
-/-- For an independent set `I` and some `e ∈ M.closure I \ I`, which `h` states,
+/-- For an independent set `I` and an element `e` in its closure but outside `I`,
 `M.fundCircuit e I h` is the unique circuit contained in `insert e I`.
 For the fact that this is a circuit, see `Matroid.fundCircuit_isCircuit`,
 and the fact that it is unique, see `Matroid.IsCircuit.eq_fundCircuit_of_subset`. -/
-@[nolint unusedArguments]
-def fundCircuit (M : Matroid α) (e : α) (I : Set α) (_h : M.FundCircuitExists e I) : Set α :=
-  insert e (⋂₀ {J | J ⊆ I ∧ e ∈ M.closure J})
+def fundCircuit (M : Matroid α) (e : α) (I : Set α) (h : M.FundCircuitExists e I) : Set α :=
+  insert e (⋂₀ {J | ∃ hJ : J ⊆ I, e ∈ (M.closure ⟨J, hJ.trans h.indep.subset_ground⟩).val})
 
 lemma fundCircuit_eq_sInter (h : M.FundCircuitExists e I) :
-    M.fundCircuit e I h = insert e (⋂₀ {J | J ⊆ I ∧ e ∈ M.closure J}) :=
+    M.fundCircuit e I h =
+      insert e (⋂₀ {J | ∃ hJ : J ⊆ I, e ∈ (M.closure ⟨J, hJ.trans h.indep.subset_ground⟩).val}) :=
   rfl
 
 lemma fundCircuit_subset_insert (h : M.FundCircuitExists e I) :
@@ -256,26 +256,29 @@ lemma fundCircuit_sdiff_eq_inter (h : M.FundCircuitExists e I) :
 
 lemma fundCircuit_isCircuit (h : M.FundCircuitExists e I) :
     M.IsCircuit (M.fundCircuit e I h) := by
-  have aux : ⋂₀ {J | J ⊆ I ∧ e ∈ M.closure J} ⊆ I :=
-    sInter_subset_of_mem ⟨Subset.rfl, h.mem_closure⟩
-  rw [fundCircuit_eq_sInter h]
-  refine (h.indep.subset aux).insert_isCircuit_of_forall ?_ ?_ ?_
-  · simp [show ∃ x ⊆ I, e ∈ M.closure x ∧ e ∉ x from ⟨I, by simp [h.mem_closure, h.notMem]⟩]
-  · rw [h.indep.closure_sInter_eq_biInter_closure_of_forall_subset ⟨I, by simp [h.mem_closure]⟩
-      (by simp +contextual)]
-    simp
-  simp only [mem_sInter, mem_ofPred_eq, and_imp]
-  exact fun f hf hecl ↦ (hf _ (sdiff_subset.trans aux) hecl).2 rfl
+  let S : Set (Set α) := {J | ∃ hJ : J ⊆ I, e ∈ (M.closure ⟨J, hJ.trans h.indep.subset_ground⟩).val}
+  have hI : I ∈ S := ⟨Subset.rfl, h.mem_closure⟩
+  have aux : ⋂₀ S ⊆ I := sInter_subset_of_mem hI
+  refine (h.indep.subset aux).insert_isCircuit_of_forall (notMem_subset aux h.notMem) ?_ ?_
+  · rw [h.indep.closure_sInter_eq_biInter_closure_of_forall_subset
+      (Js := S) ⟨I, hI⟩ (fun _ hJ ↦ Exists.elim hJ fun hJ _ ↦ hJ)]
+    exact mem_iInter₂.mpr fun _ hJ ↦ Exists.elim hJ fun _ he ↦ he
+  exact fun f hf hecl ↦ (hf _ ⟨sdiff_subset.trans aux, hecl⟩).2 rfl
 
 lemma mem_fundCircuit_iff (h : M.FundCircuitExists e I) :
     x ∈ M.fundCircuit e I h ↔ M.Indep (insert e I \ {x}) := by
   obtain rfl | hne := eq_or_ne x e
   · simp [h.indep.sdiff, mem_fundCircuit]
-  suffices (∀ t ⊆ I, e ∈ M.closure t → x ∈ t) ↔ e ∉ M.closure (I \ {x}) by
-    simpa [fundCircuit_eq_sInter h, hne, ← insert_sdiff_singleton_comm hne.symm,
-      (h.indep.sdiff _).insert_indep_iff, h.mem_ground, h.notMem]
-  refine ⟨fun h hecl ↦ (h _ sdiff_subset hecl).2 rfl, fun h J hJ heJ ↦ by_contra fun hxJ ↦ h ?_⟩
-  exact M.closure_subset_closure (subset_sdiff_singleton hJ hxJ) heJ
+  rw [← insert_sdiff_singleton_comm hne.symm,
+    (h.indep.sdiff _).insert_indep_iff_of_notMem (by simp [h.notMem]),
+    mem_sdiff, and_iff_right h.mem_ground, fundCircuit_eq_sInter, mem_insert_iff,
+    or_iff_right hne, mem_sInter]
+  refine ⟨fun h' hecl ↦ (h' _ ⟨sdiff_subset, hecl⟩).2 rfl, ?_⟩
+  rintro hx J ⟨hJ, heJ⟩
+  exact by_contra fun hxJ ↦ hx (M.closure_subset_closure
+    (X := ⟨J, hJ.trans h.indep.subset_ground⟩)
+    (Y := ⟨I \ {x}, sdiff_subset.trans h.indep.subset_ground⟩)
+    (subset_sdiff_singleton hJ hxJ) heJ)
 
 /-- A circuit contained in `insert e I` for an independent set `I` contains `e`, and `e` is then
 in the closure of `I` but not in `I`. -/
@@ -283,7 +286,9 @@ lemma IsCircuit.fundCircuitExists_of_subset (hC : M.IsCircuit C) (hI : M.Indep I
     (hCs : C ⊆ insert e I) : M.FundCircuitExists e I := by
   obtain hCI | ⟨heC, hCeI⟩ := subset_insert_iff.1 hCs
   · exact (hC.not_indep (hI.subset hCI)).elim
-  refine ⟨hI, M.closure_subset_closure hCeI ((hC.sdiff_singleton_isBasis heC).subset_closure heC),
+  refine ⟨hI, M.closure_subset_closure
+    (X := ⟨C \ {e}, sdiff_subset.trans hC.subset_ground⟩) (Y := ⟨I, hI.subset_ground⟩)
+    hCeI ((hC.sdiff_singleton_isBasis heC).subset_closure heC),
     fun heI ↦ hC.not_indep (hI.subset (hCs.trans (by simp [heI])))⟩
 
 /-- For `I` independent, `M.fundCircuit e I` is the only circuit contained in `insert e I`. -/
@@ -302,19 +307,14 @@ lemma IsCircuit.eq_fundCircuit_of_subset (hC : M.IsCircuit C) (hI : M.Indep I)
 lemma FundCircuitExists.restrict {R : Set.Iic M.E} (h : M.FundCircuitExists e I)
     (hIR : I ⊆ R.val) (heR : e ∈ R.val) : (M ↾ R).val.FundCircuitExists e I := by
   refine ⟨restrict_indep_iff.2 ⟨h.indep, hIR⟩, ?_, h.notMem⟩
-  rw [restrict_closure_eq M (R := R) hIR]
+  rw [restrict_closure_eq M (R := R)]
   exact ⟨h.mem_closure, heR⟩
 
 lemma fundCircuit_restrict {R : Set.Iic M.E} (h : M.FundCircuitExists e I)
     (hIR : I ⊆ R.val) (heR : e ∈ R.val) :
     (M ↾ R).val.fundCircuit e I (h.restrict hIR heR) = M.fundCircuit e I h := by
-  simp_rw [fundCircuit_eq_sInter]
-  congr 2
-  ext J
-  simp only [mem_ofPred_eq, and_congr_right_iff]
-  intro hJI
-  rw [restrict_closure_eq M (R := R) (hJI.trans hIR)]
-  simp [heR]
+  have hc := restrict_isCircuit_iff.mp (fundCircuit_isCircuit (h.restrict hIR heR))
+  exact hc.1.eq_fundCircuit_of_subset h.indep (fundCircuit_subset_insert (h.restrict hIR heR))
 
 /-! ### Dependence -/
 
@@ -350,41 +350,45 @@ lemma indep_iff_forall_subset_not_isCircuit (hI : I ⊆ M.E := by aesop_mat) :
 /-! ### Closure -/
 
 lemma IsCircuit.closure_sdiff_singleton_eq (hC : M.IsCircuit C) (e : α) :
-    M.closure (C \ {e}) = M.closure C :=
+    (M.closure ⟨C \ {e}, sdiff_subset.trans hC.subset_ground⟩).val =
+      (M.closure ⟨C, hC.subset_ground⟩).val :=
   (em (e ∈ C)).elim
     (fun he ↦ by rw [(hC.sdiff_singleton_isBasis he).closure_eq_closure])
-    (fun he ↦ by rw [sdiff_singleton_eq_self he])
+    (fun he ↦ congrArg (fun X : Iic M.E ↦ (M.closure X).val)
+      (Subtype.ext (sdiff_singleton_eq_self he)))
 
 @[deprecated (since := "2026-06-03")]
 alias IsCircuit.closure_diff_singleton_eq := IsCircuit.closure_sdiff_singleton_eq
 
 lemma IsCircuit.subset_closure_sdiff_singleton (hC : M.IsCircuit C) (e : α) :
-    C ⊆ M.closure (C \ {e}) := by
+    C ⊆ (M.closure ⟨C \ {e}, sdiff_subset.trans hC.subset_ground⟩).val := by
   rw [hC.closure_sdiff_singleton_eq]
-  exact M.subset_closure _ hC.subset_ground
+  exact M.subset_closure ⟨C, hC.subset_ground⟩
 
 @[deprecated (since := "2026-06-03")]
 alias IsCircuit.subset_closure_diff_singleton := IsCircuit.subset_closure_sdiff_singleton
 
 lemma IsCircuit.mem_closure_sdiff_singleton_of_mem (hC : M.IsCircuit C) (heC : e ∈ C) :
-    e ∈ M.closure (C \ {e}) :=
+    e ∈ (M.closure ⟨C \ {e}, sdiff_subset.trans hC.subset_ground⟩).val :=
   hC.subset_closure_sdiff_singleton e heC
 
 @[deprecated (since := "2026-06-03")]
 alias IsCircuit.mem_closure_diff_singleton_of_mem := IsCircuit.mem_closure_sdiff_singleton_of_mem
 
-lemma exists_isCircuit_of_mem_closure (he : e ∈ M.closure X) (heX : e ∉ X) :
-    ∃ C ⊆ insert e X, M.IsCircuit C ∧ e ∈ C :=
-  let ⟨I, hI⟩ := M.exists_isBasis' X
+lemma exists_isCircuit_of_mem_closure {X : Iic M.E} (he : e ∈ (M.closure X).val)
+    (heX : e ∉ X.val) : ∃ C ⊆ insert e X.val, M.IsCircuit C ∧ e ∈ C :=
+  let ⟨I, hI⟩ := M.exists_isBasis X.val X.property
   have h : M.FundCircuitExists e I :=
     ⟨hI.indep, by rwa [hI.closure_eq_closure], notMem_subset hI.subset heX⟩
   ⟨_, (fundCircuit_subset_insert h).trans (insert_subset_insert hI.subset),
     fundCircuit_isCircuit h, mem_fundCircuit h⟩
 
-lemma mem_closure_iff_exists_isCircuit (he : e ∉ X) :
-    e ∈ M.closure X ↔ ∃ C ⊆ insert e X, M.IsCircuit C ∧ e ∈ C :=
-  ⟨fun h ↦ exists_isCircuit_of_mem_closure h he, fun ⟨C, hCX, hC, heC⟩ ↦ mem_of_mem_of_subset
-    (hC.mem_closure_sdiff_singleton_of_mem heC) (M.closure_subset_closure (by simpa))⟩
+lemma mem_closure_iff_exists_isCircuit {X : Iic M.E} (he : e ∉ X.val) :
+    e ∈ (M.closure X).val ↔ ∃ C ⊆ insert e X.val, M.IsCircuit C ∧ e ∈ C := by
+  refine ⟨fun h ↦ exists_isCircuit_of_mem_closure h he, ?_⟩
+  rintro ⟨C, hCX, hC, heC⟩
+  exact M.closure_subset_closure (X := ⟨C \ {e}, sdiff_subset.trans hC.subset_ground⟩)
+    (Y := X) (sdiff_singleton_subset_iff.mpr hCX) (hC.mem_closure_sdiff_singleton_of_mem heC)
 
 /-! ### Extensionality -/
 
@@ -420,27 +424,29 @@ variable {ι : Type*} {J C₀ C₁ C₂ : Set α}
 
 /-- A version of `Matroid.IsCircuit.strong_multi_elimination` that is phrased using insertion. -/
 lemma IsCircuit.strong_multi_elimination_insert (x : ι → α) (I : ι → Set α) (z : α)
-    (hxI : ∀ i, x i ∉ I i) (hC : ∀ i, M.IsCircuit (insert (x i) (I i)))
+    (hC : ∀ i, M.IsCircuit (insert (x i) (I i)))
     (hJx : M.IsCircuit (J ∪ range x)) (hzJ : z ∈ J) (hzI : ∀ i, z ∉ I i) :
     ∃ C' ⊆ J ∪ ⋃ i, I i, M.IsCircuit C' ∧ z ∈ C' := by
-  -- we may assume that `ι` is nonempty, and it suffices to show that
-  -- `z` is spanned by the union of the `I` and `J \ {z}`.
-  obtain hι | hι := isEmpty_or_nonempty ι
-  · exact ⟨J, by simp, by simpa [range_eq_empty] using hJx, hzJ⟩
-  suffices hcl : z ∈ M.closure ((⋃ i, I i) ∪ (J \ {z})) by
-    rw [mem_closure_iff_exists_isCircuit (by simp [hzI])] at hcl
-    obtain ⟨C', hC'ss, hC', hzC'⟩ := hcl
-    refine ⟨C', ?_, hC', hzC'⟩
-    rwa [union_comm, ← insert_union, insert_sdiff_singleton, insert_eq_of_mem hzJ] at hC'ss
-  have hC' (i) : M.closure (I i) = M.closure (insert (x i) (I i)) := by
-    simpa [sdiff_singleton_eq_self (hxI _)] using (hC i).closure_sdiff_singleton_eq (x i)
-  -- This is true because each `I i` spans `x i` and `(range x) ∪ (J \ {z})` spans `z`.
-  rw [closure_union_congr_left <| closure_iUnion_congr _ _ hC',
-    iUnion_insert_eq_range_union_iUnion, union_right_comm]
-  refine mem_of_mem_of_subset (hJx.mem_closure_sdiff_singleton_of_mem (.inl hzJ))
-    (M.closure_subset_closure (subset_trans ?_ subset_union_left))
-  rw [union_sdiff_distrib, union_comm]
-  exact union_subset_union_left _ sdiff_subset
+  let T : Iic M.E := ⟨(⋃ i, I i) ∪ (J \ {z}), union_subset
+    (iUnion_subset fun i ↦ (subset_insert _ _).trans (hC i).subset_ground)
+    (sdiff_subset.trans <| subset_union_left.trans hJx.subset_ground)⟩
+  have hx (i) : x i ∈ (M.closure T).val := by
+    have h := (hC i).mem_closure_sdiff_singleton_of_mem (mem_insert _ _)
+    refine M.closure_subset_closure (Y := T)
+      (X := ⟨insert (x i) (I i) \ {x i}, sdiff_subset.trans (hC i).subset_ground⟩) ?_ h
+    exact (sdiff_singleton_subset_iff.mpr (Subset.rfl : insert (x i) (I i) ⊆ _)).trans
+      ((subset_iUnion I i).trans subset_union_left)
+  have hz : z ∈ (M.closure T).val := by
+    have h := hJx.mem_closure_sdiff_singleton_of_mem (.inl hzJ)
+    refine M.closure_subset_closure_of_subset_closure (Y := T)
+      (X := ⟨(J ∪ range x) \ {z}, sdiff_subset.trans hJx.subset_ground⟩) ?_ h
+    rintro a ⟨ha | ⟨i, rfl⟩, hne⟩
+    · exact M.subset_closure T (.inr ⟨ha, hne⟩)
+    exact hx i
+  obtain ⟨C', hC'ss, hC', hzC'⟩ := exists_isCircuit_of_mem_closure hz (by simp [T, hzI])
+  refine ⟨C', ?_, hC', hzC'⟩
+  exact hC'ss.trans (insert_subset (.inl hzJ) (union_subset subset_union_right
+    (sdiff_subset.trans subset_union_left)))
 
 /-- A generalization of the strong circuit elimination axiom `Matroid.IsCircuit.strong_elimination`
 to an infinite collection of circuits.
@@ -457,7 +463,7 @@ lemma IsCircuit.strong_multi_elimination (hC₀ : M.IsCircuit C₀) (x : ι → 
     (h_unique : ∀ ⦃i i'⦄, x i ∈ C i' → i = i') (hzC₀ : z ∈ C₀) (hzC : ∀ i, z ∉ C i) :
     ∃ C' ⊆ (C₀ ∪ ⋃ i, C i) \ range x, M.IsCircuit C' ∧ z ∈ C' := by
   have hwin := IsCircuit.strong_multi_elimination_insert (M := M) x (fun i ↦ (C i \ {x i}))
-    (J := C₀ \ range x) (z := z) (by simp) (fun i ↦ ?_) ?_ ⟨hzC₀, ?_⟩ ?_
+    (J := C₀ \ range x) (z := z) (fun i ↦ ?_) ?_ ⟨hzC₀, ?_⟩ ?_
   · obtain ⟨C', hC'ss, hC', hzC'⟩ := hwin
     refine ⟨C', hC'ss.trans ?_, hC', hzC'⟩
     refine union_subset (sdiff_subset_sdiff_left subset_union_left)
@@ -541,28 +547,33 @@ lemma finitary_iff_forall_isCircuit_finite : M.Finitary ↔ ∀ C, M.IsCircuit C
 
 /-- In a finitary matroid, every element spanned by a set `X` is in fact
 spanned by a finite independent subset of `X`. -/
-lemma exists_mem_finite_closure_of_mem_closure [M.Finitary] (he : e ∈ M.closure X) :
-    ∃ I ⊆ X, I.Finite ∧ M.Indep I ∧ e ∈ M.closure I := by
-  by_cases heY : e ∈ X
-  · obtain ⟨J, hJ⟩ := M.exists_isBasis {e}
-    exact ⟨J, hJ.subset.trans (by simpa), (finite_singleton e).subset hJ.subset, hJ.indep,
-      by simpa using hJ.subset_closure⟩
+lemma exists_mem_finite_closure_of_mem_closure [M.Finitary] {X : Iic M.E}
+    (he : e ∈ (M.closure X).val) :
+    ∃ I ⊆ X.val, I.Finite ∧ ∃ hI : M.Indep I, e ∈ (M.closure ⟨I, hI.subset_ground⟩).val := by
+  by_cases heY : e ∈ X.val
+  · obtain ⟨J, hJ⟩ := M.exists_isBasis {e} (singleton_subset_iff.mpr (X.property heY))
+    exact ⟨J, hJ.subset.trans (singleton_subset_iff.mpr heY), (finite_singleton e).subset hJ.subset,
+      hJ.indep, hJ.subset_closure rfl⟩
   obtain ⟨C, hCs, hC, heC⟩ := exists_isCircuit_of_mem_closure he heY
-  exact ⟨C \ {e}, by simpa, hC.finite.sdiff, hC.sdiff_singleton_indep heC,
-    hC.mem_closure_sdiff_singleton_of_mem heC⟩
+  exact ⟨C \ {e}, sdiff_singleton_subset_iff.mpr hCs, hC.finite.sdiff,
+    hC.sdiff_singleton_indep heC, hC.mem_closure_sdiff_singleton_of_mem heC⟩
 
 /-- In a finitary matroid, each finite set `X` spanned by a set `Y` is in fact
 spanned by a finite independent subset of `Y`. -/
-lemma exists_subset_finite_closure_of_subset_closure [M.Finitary] (hX : X.Finite)
-    (hXY : X ⊆ M.closure Y) : ∃ I ⊆ Y, I.Finite ∧ M.Indep I ∧ X ⊆ M.closure I := by
-  suffices aux : ∃ T ⊆ Y, T.Finite ∧ X ⊆ M.closure T by
+lemma exists_subset_finite_closure_of_subset_closure [M.Finitary] {Y : Iic M.E} (hX : X.Finite)
+    (hXY : X ⊆ (M.closure Y).val) :
+    ∃ I ⊆ Y.val, I.Finite ∧ ∃ hI : M.Indep I, X ⊆ (M.closure ⟨I, hI.subset_ground⟩).val := by
+  suffices aux : ∃ T : Iic M.E, T.val ⊆ Y.val ∧ T.val.Finite ∧ X ⊆ (M.closure T).val by
     obtain ⟨T, hT, hTfin, hXT⟩ := aux
-    obtain ⟨I, hI⟩ := M.exists_isBasis' T
+    obtain ⟨I, hI⟩ := M.exists_isBasis T.val T.property
     exact ⟨_, hI.subset.trans hT, hTfin.subset hI.subset, hI.indep, by rwa [hI.closure_eq_closure]⟩
-  refine Finite.induction_on_subset X hX ⟨∅, by simp⟩ (fun {e Z} heX _ heZ ⟨T, hTY, hTfin, hT⟩ ↦ ?_)
-  obtain ⟨S, hSY, hSfin, -, heS⟩ := exists_mem_finite_closure_of_mem_closure (hXY heX)
-  exact ⟨S ∪ T, union_subset hSY hTY, hSfin.union hTfin, insert_subset
-    (M.closure_mono subset_union_left heS) (hT.trans (M.closure_mono subset_union_right))⟩
+  refine Finite.induction_on_subset X hX ⟨⊥, empty_subset _, finite_empty, empty_subset _⟩
+    (fun {e Z} heX _ _ ⟨T, hTY, hTfin, hT⟩ ↦ ?_)
+  obtain ⟨S, hSY, hSfin, hS, heS⟩ := exists_mem_finite_closure_of_mem_closure (hXY heX)
+  let U : Iic M.E := ⟨S ∪ T.val, union_subset hS.subset_ground T.property⟩
+  exact ⟨U, union_subset hSY hTY, hSfin.union hTfin, insert_subset
+    (M.closure_subset_closure (X := ⟨S, hS.subset_ground⟩) (Y := U) subset_union_left heS)
+    (hT.trans (M.closure_subset_closure (X := T) (Y := U) subset_union_right))⟩
 
 end Finitary
 
@@ -618,10 +629,10 @@ lemma isCocircuit_iff_minimal_compl_nonspanning :
 
 /-- For an element `e` of a base `B`, the complement of the closure of `B \ {e}` is a cocircuit. -/
 lemma IsBase.compl_closure_sdiff_singleton_isCocircuit (hB : M.IsBase B) (he : e ∈ B) :
-    M.IsCocircuit (M.E \ M.closure (B \ {e})) := by
+    M.IsCocircuit (M.E \ (M.closure ⟨B \ {e}, sdiff_subset.trans hB.subset_ground⟩).val) := by
   rw [isCocircuit_iff_minimal_compl_nonspanning, minimal_subset_iff,
     sdiff_sdiff_cancel_left (M.closure_subset_ground _),
-    closure_spanning_iff (sdiff_subset.trans hB.subset_ground)]
+    closure_spanning_iff]
   have hB' := (isBase_iff_minimal_spanning.1 hB)
   refine ⟨fun hsp ↦ hB'.notMem_of_prop_sdiff_singleton hsp he, fun X hX hXss ↦ hXss.antisymm' ?_⟩
   rw [sdiff_subset_comm]
@@ -629,7 +640,7 @@ lemma IsBase.compl_closure_sdiff_singleton_isCocircuit (hB : M.IsBase B) (he : e
   rw [subset_sdiff] at hXss
   suffices hsp : M.IsBase (insert f (B \ {e})) by
     refine hsp.spanning.superset <| insert_subset hf <|
-      (M.subset_closure _ (sdiff_subset.trans hB.subset_ground)).trans ?_
+      (M.subset_closure ⟨B \ {e}, sdiff_subset.trans hB.subset_ground⟩).trans ?_
     rw [subset_sdiff, and_iff_left hXss.2.symm]
     apply closure_subset_ground
   exact hB.exchange_base_of_notMem_closure he fcl
@@ -655,15 +666,19 @@ lemma IsCircuit.inter_isCocircuit_ne_singleton (hC : M.IsCircuit C) (hK : M.IsCo
   simp_rw [isCocircuit_iff_minimal_compl_nonspanning, minimal_iff_forall_ssubset, not_not] at hK
   have' hKe := hK.2 (t := K \ {e}) (sdiff_singleton_ssubset.2 (he.symm.subset rfl).2)
   apply hK.1
-  rw [spanning_iff_ground_subset_closure]
-  nth_rw 1 [← hKe.closure_eq, sdiff_sdiff_eq_sdiff_union]
-  · refine (M.closure_subset_closure (subset_union_left (t := C))).trans ?_
-    rw [union_assoc, singleton_union, insert_eq_of_mem heC, ← closure_union_congr_right
-      (hC.closure_sdiff_singleton_eq e), union_eq_self_of_subset_right]
+  let T : Iic M.E := ⟨M.E \ K, sdiff_subset⟩
+  have hsub : C \ {e} ⊆ T.val := by
     rw [← he, sdiff_self_inter]
     exact sdiff_subset_sdiff_left hC.subset_ground
-  rw [← he]
-  exact inter_subset_left.trans hC.subset_ground
+  have heT : e ∈ (M.closure T).val :=
+    M.closure_subset_closure (X := ⟨C \ {e}, sdiff_subset.trans hC.subset_ground⟩)
+      (Y := T) hsub (hC.mem_closure_sdiff_singleton_of_mem heC)
+  apply (closure_spanning_iff (S := T)).mp
+  refine hKe.superset ?_ (M.closure T).property
+  rintro x ⟨hx, hxK⟩
+  by_cases hxe : x = e
+  · exact hxe.symm ▸ heT
+  exact M.subset_closure T ⟨hx, fun h ↦ hxK ⟨h, hxe⟩⟩
 
 lemma IsCircuit.isCocircuit_inter_nontrivial (hC : M.IsCircuit C) (hK : M.IsCocircuit K)
     (hCK : (C ∩ K).Nonempty) : (C ∩ K).Nontrivial := by
@@ -716,7 +731,8 @@ lemma FundCocircuitExists.dual {B : Set α} (h : M.FundCocircuitExists e B) :
     exact h.spanning
   have hsub : insert e (M.E \ B) ⊆ M.E := insert_subset heE sdiff_subset
   refine ⟨by simpa using hcoind, ?_, by simp [h.mem]⟩
-  rw [dual_ground, hcoind.mem_closure_iff_of_notMem (by simp [h.mem])]
+  change e ∈ (M✶.closure ⟨M.E \ B, hcoind.subset_ground⟩).val
+  rw [hcoind.mem_closure_iff_of_notMem (by simp [h.mem])]
   refine ⟨fun hi ↦ h.not_spanning_sdiff ?_, hsub⟩
   rw [← coindep_def, coindep_iff_compl_spanning hsub] at hi
   have hset : M.E \ insert e (M.E \ B) = B \ {e} := by

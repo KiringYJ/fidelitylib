@@ -297,13 +297,19 @@ theorem IsBasis'.cardinalMk_eq_cRk (hIX : M.IsBasis' I X) : #I = M.cRk X :=
 theorem IsBasis.cardinalMk_eq_cRk (hIX : M.IsBasis I X) : #I = M.cRk X :=
   hIX.isBasis'.cardinalMk_eq_cRk
 
-@[simp] theorem cRk_closure (M : Matroid α) [InvariantCardinalRank M] (X : Set α) :
-    M.cRk (M.closure X) = M.cRk X := by
-  obtain ⟨I, hI⟩ := M.exists_isBasis' X
-  rw [← hI.isBasis_closure_right.cardinalMk_eq_cRk, ← hI.cardinalMk_eq_cRk]
+@[simp] theorem cRk_closure (M : Matroid α) [InvariantCardinalRank M] (X : Iic M.E) :
+    M.cRk (M.closure X).val = M.cRk X.val := by
+  obtain ⟨I, hI⟩ := M.exists_isBasis X.val X.property
+  exact hI.isBasis_closure_right.cardinalMk_eq_cRk.symm.trans hI.cardinalMk_eq_cRk
 
-theorem cRk_closure_congr (hXY : M.closure X = M.closure Y) : M.cRk X = M.cRk Y := by
-  rw [← cRk_closure, hXY, cRk_closure]
+theorem cRk_closure_congr {X Y : Iic M.E} (hXY : M.closure X = M.closure Y) :
+    M.cRk X.val = M.cRk Y.val := by
+  rw [← M.cRk_closure X, hXY, cRk_closure]
+
+theorem IsBasis'.cRk_eq_cRk_union (hIX : M.IsBasis' I X) (Y : Set α) :
+    M.cRk (I ∪ Y) = M.cRk (X ∪ Y) := by
+  obtain ⟨_, hI, hX⟩ := hIX.exists_common_isBasis'_union Y
+  exact hI.cardinalMk_eq_cRk.symm.trans hX.cardinalMk_eq_cRk
 
 theorem Spanning.cRank_le_cardinalMk (h : M.Spanning X) : M.cRank ≤ #X :=
   have ⟨_B, hB, hBX⟩ := h.exists_isBase_subset
@@ -311,16 +317,22 @@ theorem Spanning.cRank_le_cardinalMk (h : M.Spanning X) : M.cRank ≤ #X :=
 
 variable (M : Matroid α) [InvariantCardinalRank M] (e : α) (X Y : Set α)
 
-@[simp] theorem cRk_union_closure_right_eq : M.cRk (X ∪ M.closure Y) = M.cRk (X ∪ Y) :=
-  M.cRk_closure_congr (M.closure_union_closure_right_eq _ _)
+@[simp] theorem cRk_union_closure_left_eq (X : Iic M.E) (Y : Set α) :
+    M.cRk ((M.closure X).val ∪ Y) = M.cRk (X.val ∪ Y) := by
+  obtain ⟨I, hI⟩ := M.exists_isBasis X.val X.property
+  exact (hI.isBasis_closure_right.isBasis'.cRk_eq_cRk_union Y).symm.trans
+    (hI.isBasis'.cRk_eq_cRk_union Y)
 
-@[simp] theorem cRk_union_closure_left_eq : M.cRk (M.closure X ∪ Y) = M.cRk (X ∪ Y) :=
-  M.cRk_closure_congr (M.closure_union_closure_left_eq _ _)
+@[simp] theorem cRk_union_closure_right_eq (X : Set α) (Y : Iic M.E) :
+    M.cRk (X ∪ (M.closure Y).val) = M.cRk (X ∪ Y.val) := by
+  rw [union_comm, cRk_union_closure_left_eq, union_comm]
 
-@[simp] theorem cRk_insert_closure_eq : M.cRk (insert e (M.closure X)) = M.cRk (insert e X) := by
+@[simp] theorem cRk_insert_closure_eq (X : Iic M.E) :
+    M.cRk (insert e (M.closure X).val) = M.cRk (insert e X.val) := by
   rw [← union_singleton, cRk_union_closure_left_eq, union_singleton]
 
-theorem cRk_union_closure_eq : M.cRk (M.closure X ∪ M.closure Y) = M.cRk (X ∪ Y) := by
+theorem cRk_union_closure_eq (X Y : Iic M.E) :
+    M.cRk ((M.closure X).val ∪ (M.closure Y).val) = M.cRk (X.val ∪ Y.val) := by
   simp
 
 /-- The `Cardinal` rank function is submodular. -/
@@ -330,8 +342,8 @@ theorem cRk_inter_add_cRk_union_le : M.cRk (X ∩ Y) + M.cRk (X ∪ Y) ≤ M.cRk
     hIi.indep.subset_isBasis'_of_subset (hIi.subset.trans inter_subset_left)
   obtain ⟨IY, hIY, hIY'⟩ :=
     hIi.indep.subset_isBasis'_of_subset (hIi.subset.trans inter_subset_right)
-  rw [← cRk_union_closure_eq, ← hIX.closure_eq_closure, ← hIY.closure_eq_closure,
-    cRk_union_closure_eq, ← hIi.cardinalMk_eq_cRk, ← hIX.cardinalMk_eq_cRk,
+  rw [← hIX.cRk_eq_cRk_union Y, union_comm IX, ← hIY.cRk_eq_cRk_union IX, union_comm IY,
+    ← hIi.cardinalMk_eq_cRk, ← hIX.cardinalMk_eq_cRk,
     ← hIY.cardinalMk_eq_cRk, ← mk_union_add_mk_inter, add_comm]
   exact add_le_add (M.cRk_le_cardinalMk _) (mk_le_mk_of_subset (subset_inter hIX' hIY'))
 
