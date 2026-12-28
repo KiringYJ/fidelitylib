@@ -231,22 +231,29 @@ Use the official toolchain selected by `lean-toolchain`, including its
 compiler, kernel, standard libraries, and metaprogramming infrastructure.
 Keep legitimate core types and faithful operations on them.
 
-For a selected operator migration, exclude the retired semantics from
-mathematical statements and definition bodies, including predicates and
-structure data. Audit elaborated dependencies through aliases, private and
-inherited declarations, generated mathematical declarations, instances,
-coercions, and notation. Check whether a body supplies mathematical data or
-a proof even when both use the same tactic syntax. Source searches guide
-the audit. The evidence comes from the elaborated declarations and their
-dependencies.
+For a selected operator migration, exclude retired operators from mathematical
+statements and data, including predicate bodies, structure laws, and data
+fields. Follow all transitive dependencies that determine a proposition,
+value, domain, or choice of structure. Even on the valid domain, a definition
+must not implement the operation with the retired operator.
 
-Remove replaceable uses from fork-controlled proofs and proof-producing
-automation. The narrow exception is a proof dependency owned by the
-official toolchain whose removal would require changing that toolchain.
-Record the actual declaration and explain why the proof establishes the
-faithful statement without supplying excluded mathematical data. Determine
-the ownership of generated proof helpers and apply the same boundary.
-Proof admission and axiom review still inspect proof dependencies.
+Judge each independent mathematical declaration by its elaborated content.
+Follow aliases, instances, coercions, and notation. Apply the same rule to
+inherited and generated declarations. Check private helpers on the same
+terms as public declarations, even when only proofs use them.
+
+Proofs and proof-producing automation may use retired operators, including
+their off-domain behavior, regardless of ownership or whether another proof
+is available. The statement and any mathematical data must be independent
+of these uses. The permission extends to local claims and witnesses confined
+to a proof and to pure proof arguments and proof fields within statements
+or definitions. Ordinary notation and instance inference retain their domain
+obligations even in proofs.
+
+When Lean extracts a local proof into a helper, treat both its signature
+and its body as part of that proof. A name alone grants no exemption. Check
+each caller's mathematical content independently. [Proof admission and trust
+review](#conjectures-and-proof-status) still follow all actual proof dependencies.
 
 ## Choosing an Implementation Design
 
@@ -273,10 +280,10 @@ coexist with proved mathematical conversions.
 
 Preserve useful theorem coverage on the correct domains. Validate the
 complete final state, exercise accepted and rejected inputs, and verify
-the removal of retired semantics. Experiments and focused checks inform
-the final design during development. Completion requires every in-scope
-proof, consumer migration, and removal. Follow the
-[verification workflow](AGENTS.md#complete-migration-workflow).
+the removal of retired semantics from statements and mathematical data.
+Experiments and focused checks inform the final design during development.
+Completion requires every in-scope proof, consumer migration, and removal.
+Follow the [verification workflow](AGENTS.md#complete-migration-workflow).
 
 ### Independent foundational dependencies
 

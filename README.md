@@ -25,9 +25,9 @@ it is not the design authority for this fork.
   [Priority-independent mathematical semantics](FORK_DESIGN.md#priority-independent-mathematical-semantics)
 - Represent genuinely partial mathematical operations with explicit domains or
   explicit partiality rather than silent fallback values.
-- Retain official Lean and legitimate core types such as `Rat`. Exclude
-  unfaithful operators from mathematical definitions and statements, remove
-  replaceable proof uses, and document unavoidable toolchain proof dependencies.
+- Retain official Lean and legitimate core types such as `Rat`. Keep retired
+  operators out of mathematical statements and data. Proofs may use them
+  under the [operator fidelity policy](FORK_DESIGN.md#official-lean-and-operator-fidelity).
 - Prefer established mathematical vocabulary and discoverable public APIs over
   representation-driven interfaces.
 - Treat natural formal proofs and real downstream formalizations as tests of

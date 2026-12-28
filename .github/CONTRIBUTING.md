@@ -136,12 +136,12 @@ workflow or secret access as ordinary integration authority.
   statement. The same fidelity and proof standards apply to both `Mathlib/`
   and `Archive/`.
 - Follow the [official-Lean and operator-fidelity boundary](../FORK_DESIGN.md#official-lean-and-operator-fidelity).
-  Exclude unfaithful operators from mathematical definitions and statements,
-  including uses hidden by private helpers or aliases. Retain legitimate core
-  types such as `Rat`. Remove replaceable uses from proofs and automation;
-  record unavoidable official-toolchain proof dependencies and their faithful
-  boundary. Keep official Lean unchanged and audit semantics rather than
-  banning imports or every proof dependency.
+  Keep official Lean and legitimate core types such as `Rat`. Exclude retired
+  operators from mathematical statements and data, including dependencies
+  hidden by aliases or private helpers. Proofs and proof-producing automation
+  may use them under the same proof admission and trust requirements.
+  Reserve declaration names whose final component matches
+  `^_proof_[0-9]+(_[0-9]+)*$` for Lean's generated proof helpers.
 - Apply the [mathematical terminology policy](#mathematical-terminology).
 - Follow the [regression coverage policy](#regression-coverage).
 - State unresolved mathematical, implementation, or verification gaps

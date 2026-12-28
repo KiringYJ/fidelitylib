@@ -204,10 +204,11 @@ to the selected operations and all affected packages. Validate an official
 Lean version upgrade as a separate compatibility task.
 
 Use the [operator-fidelity audit](.github/CI.md#operator-fidelity) and inspect
-its proof dependency report. Test hidden semantic dependencies, retained
-faithful operations, and the narrow toolchain exception when extending the
-audit. Record each unavoidable official proof dependency and the evidence
-for its boundary. For conjecture, axiom, and evaluation trust, follow the
+its proof dependency report. Classify each use by its role in the elaborated
+declaration. Use ownership only to locate the dependency. When extending the audit,
+test hidden semantic dependencies, retained faithful operations, embedded
+proofs, and the distinction between independent declarations and generated
+proof helpers. For conjecture, axiom, and evaluation trust, follow the
 separate [proof-status design](FORK_DESIGN.md#conjectures-and-proof-status).
 For a source proof-status audit, combine status markers with an inventory of declarations whose
 result types are propositional, including types inferred by Lean. Check the findings against
@@ -374,8 +375,8 @@ For an explicitly authorized public-API canonicalization:
 7. Add repository-wide negative scans for every removed surface, obsolete
    theorem name, compatibility shim, legacy representation, and newly added
    `sorry` or `admit`. Apply the operator-fidelity boundary when classifying
-   hits: retained carriers and unavoidable toolchain proof dependencies are
-   distinct from forbidden mathematical semantics and removable proof uses.
+   hits. Distinguish retained carriers and proof-only uses from retired
+   operators in mathematical statements or data.
    Textual absence alone does not establish the boundary. A later core edit or
    byte-level normalization invalidates affected evidence and requires the
    relevant checks to be rerun.
