@@ -32,7 +32,9 @@ public import Mathlib.Order.SetDissipate
 
 * The proof of Dynkin's π-λ theorem also requires the notion of `DynkinSystem`, i.e., a collection
   of sets which contains the empty set, is closed under complementation and under countable union
-  of pairwise disjoint sets. The disjointness condition is the only difference with `σ`-algebras.
+  of pairwise disjoint sets. Write `A : d` for a member of a Dynkin system `d` and `T ∈ d`
+  for an ambient membership question. Use `d.union` and `d.iUnion` with disjointness,
+  `d.sdiff` with containment, and `d.restrictOn A` to test intersections with `A`.
 
 * `generatePiSystem g` gives the minimal π-system containing `g`.
   This can be considered a Galois insertion into both measurable spaces and sets.
@@ -598,6 +600,58 @@ instance : PartialOrder (DynkinSystem α) :=
     le_trans := fun _ _ _ hab hbc => le_def.mpr (le_trans hab hbc)
     le_antisymm := fun _ _ h₁ h₂ => ext fun _ => ⟨fun hs ↦ h₁ hs, fun hs ↦ h₂ hs⟩ }
 
+/-- The empty member. -/
+def empty : d := ⟨∅, d.empty_mem⟩
+
+/-- The whole space as a member. -/
+def whole : d := ⟨univ, d.univ_mem⟩
+
+/-- Complement in the ambient space. -/
+def compl (A : d) : d := ⟨A.valᶜ, d.compl_mem A.property⟩
+
+/-- Countable disjoint union, including the empty family. -/
+def iUnion {ι : Type*} [Countable ι] (A : ι → d)
+    (hd : Pairwise (Disjoint on fun i ↦ (A i).val)) : d :=
+  ⟨⋃ i, (A i).val, d.iUnion_mem hd fun i ↦ (A i).property⟩
+
+/-- Union of two disjoint members. -/
+def union (A B : d) (hd : Disjoint A.val B.val) : d :=
+  ⟨A.val ∪ B.val, d.union_mem A.property B.property hd⟩
+
+/-- Difference of nested members. -/
+def sdiff (A B : d) (h : B.val ⊆ A.val) : d :=
+  ⟨A.val \ B.val, d.sdiff_mem A.property B.property h⟩
+
+@[simp] theorem val_empty : d.empty.val = ∅ := rfl
+
+@[simp] theorem val_whole : d.whole.val = univ := rfl
+
+@[simp] theorem val_compl (A : d) : (d.compl A).val = A.valᶜ := rfl
+
+@[simp] theorem val_iUnion {ι : Type*} [Countable ι] (A : ι → d) (hd) :
+    (d.iUnion A hd).val = ⋃ i, (A i).val := rfl
+
+@[simp] theorem val_union (A B : d) (hd) : (d.union A B hd).val = A.val ∪ B.val := rfl
+
+@[simp] theorem val_sdiff (A B : d) (h) : (d.sdiff A B h).val = A.val \ B.val := rfl
+
+theorem member_ext {A B : d} (h : ∀ x, x ∈ A.val ↔ x ∈ B.val) : A = B :=
+  Subtype.ext (Set.ext h)
+
+variable {d} {d' d'' : DynkinSystem α}
+
+/-- Inclusion of members along an inclusion of Dynkin systems. -/
+def inclusion (h : d ≤ d') (A : d) : d' := ⟨A.val, h A.property⟩
+
+@[simp] theorem val_inclusion (h : d ≤ d') (A : d) : (inclusion h A).val = A.val := rfl
+
+@[simp] theorem inclusion_refl (A : d) : inclusion le_rfl A = A := rfl
+
+@[simp] theorem inclusion_trans (h : d ≤ d') (h' : d' ≤ d'') (A : d) :
+    inclusion h' (inclusion h A) = inclusion (h.trans h') A := rfl
+
+variable (d)
+
 /-- Every measurable space (σ-algebra) forms a Dynkin system -/
 def ofSigmaAlgebra (m : SigmaAlgebra α) : DynkinSystem α where
   carrier := m.carrier
@@ -639,7 +693,7 @@ instance : Inhabited (DynkinSystem α) :=
 
 /-- If a Dynkin system is closed under binary intersection, then it forms a `σ`-algebra. -/
 @[instance_reducible]
-def toSigmaAlgebra (h_inter : ∀ s₁ s₂, s₁ ∈ d → s₂ ∈ d → s₁ ∩ s₂ ∈ d) :
+def toSigmaAlgebra (h_inter : ∀ A B : d, A.val ∩ B.val ∈ d) :
     SigmaAlgebra α where
   carrier := d.carrier
   isSigmaAlgebra :=
@@ -649,34 +703,88 @@ def toSigmaAlgebra (h_inter : ∀ s₁ s₂, s₁ ∈ d → s₂ ∈ d → s₁ 
         rw [← iUnion_disjointed]
         exact
           d.iUnion_mem (disjoint_disjointed _) fun n =>
-            disjointedRec (fun (t : Set α) i h => h_inter _ _ h <| d.compl_mem <| hf i) (hf n) }
+            disjointedRec (fun t i h ↦ h_inter ⟨t, h⟩ (d.compl ⟨f i, hf i⟩)) (hf n) }
 
 theorem ofSigmaAlgebra_toSigmaAlgebra
-    (h_inter : ∀ s₁ s₂, s₁ ∈ d → s₂ ∈ d → s₁ ∩ s₂ ∈ d) :
+    (h_inter : ∀ A B : d, A.val ∩ B.val ∈ d) :
     ofSigmaAlgebra (d.toSigmaAlgebra h_inter) = d := by
   apply ext
   intro s
   change s ∈ d.carrier ↔ s ∈ d.carrier
   rfl
 
-/-- If `s` is in a Dynkin system `d`, we can form the new Dynkin system `{s ∩ t | t ∈ d}`. -/
-def restrictOn {s : Set α} (h : s ∈ d) : DynkinSystem α where
-  carrier := {t | t ∩ s ∈ d.carrier}
+theorem toSigmaAlgebra_ofSigmaAlgebra (m : SigmaAlgebra α) :
+    (ofSigmaAlgebra m).toSigmaAlgebra (fun A B ↦ m.inter_mem A.property B.property) = m := rfl
+
+section
+
+variable (m : SigmaAlgebra α)
+
+theorem ofSigmaAlgebra_empty : (ofSigmaAlgebra m).empty = (∅ : m) := rfl
+
+theorem ofSigmaAlgebra_whole : (ofSigmaAlgebra m).whole = (⊤ : m) := rfl
+
+theorem ofSigmaAlgebra_compl (A : m) : (ofSigmaAlgebra m).compl A = Aᶜ := rfl
+
+theorem ofSigmaAlgebra_union (A B : m) (hd : Disjoint A.val B.val) :
+    (ofSigmaAlgebra m).union A B hd = A ∪ B := rfl
+
+theorem ofSigmaAlgebra_sdiff (A B : m) (h : B.val ⊆ A.val) :
+    (ofSigmaAlgebra m).sdiff A B h = A \ B := rfl
+
+theorem ofSigmaAlgebra_iUnion {ι : Type*} [Countable ι] (A : ι → m)
+    (hd : Pairwise (Disjoint on fun i ↦ (A i).val)) :
+    (ofSigmaAlgebra m).iUnion A hd = m.countableUnion A := rfl
+
+end
+
+/-- Ambient restriction tests the cut by `A`. The part outside `A` is unconstrained. -/
+def restrictOn (A : d) : DynkinSystem α where
+  carrier := {t | t ∩ A.val ∈ d.carrier}
   empty_mem := by simpa using d.empty_mem
   compl_mem := by
     intro t hts
-    change tᶜ ∩ s ∈ d.carrier
-    have : tᶜ ∩ s = (t ∩ s)ᶜ \ sᶜ := Set.ext fun x => by by_cases h : x ∈ s <;> simp [h]
-    rw [this]
-    exact
-      d.sdiff_mem (d.compl_mem hts) (d.compl_mem (show s ∈ d.carrier from h))
-        (compl_subset_compl.mpr inter_subset_right)
+    change tᶜ ∩ A.val ∈ d.carrier
+    have heq : tᶜ ∩ A.val = A.val \ (t ∩ A.val) := by ext x; simp; tauto
+    rw [heq]
+    exact (d.sdiff A ⟨t ∩ A.val, hts⟩ inter_subset_right).property
   iUnion_mem_nat := by
     intro f hd hf
-    change (⋃ i, f i) ∩ s ∈ d.carrier
+    change (⋃ i, f i) ∩ A.val ∈ d.carrier
     rw [iUnion_inter]
     refine d.iUnion_mem_nat ?_ hf
     exact hd.mono fun i j => Disjoint.mono inter_subset_left inter_subset_left
+
+@[simp] theorem mem_restrictOn (A : d) {T : Set α} :
+    T ∈ d.restrictOn A ↔ T ∩ A.val ∈ d := Iff.rfl
+
+@[simp] theorem restrictOn_empty : (d.restrictOn d.empty).carrier = univ := by
+  change {t | t ∩ d.empty.val ∈ d.carrier} = univ
+  simp [d.empty_mem]
+
+@[simp] theorem restrictOn_whole : d.restrictOn d.whole = d := by
+  ext T
+  simp
+
+theorem restrictOn_mono {d d' : DynkinSystem α} (h : d ≤ d') (A : d) :
+    d.restrictOn A ≤ d'.restrictOn (inclusion h A) :=
+  fun _ ht ↦ h ht
+
+/-- Test the second cut in the first restricted system. -/
+theorem restrictOn_restrictOn (A : d) (B : d.restrictOn A) :
+    (d.restrictOn A).restrictOn B = d.restrictOn ⟨B.val ∩ A.val, B.property⟩ := by
+  ext T
+  simp only [mem_restrictOn, inter_assoc]
+
+theorem mem_restrictOn_and_compl (A : d) (T : Set α) :
+    T ∈ d.restrictOn A ∧ T ∈ d.restrictOn (d.compl A) ↔ T ∈ d ∧ T ∩ A.val ∈ d := by
+  simp only [mem_restrictOn, val_compl]
+  refine ⟨fun ⟨h, h'⟩ ↦ ⟨?_, h⟩, fun ⟨h, h'⟩ ↦ ⟨h', ?_⟩⟩
+  · have hu := d.union_mem h h' (disjoint_compl_right.mono inter_subset_right inter_subset_right)
+    rwa [← inter_union_distrib_left, union_compl_self, inter_univ] at hu
+  · have heq : T ∩ A.valᶜ = T \ (T ∩ A.val) := by ext x; simp
+    rw [heq]
+    exact d.sdiff_mem h h' inter_subset_left
 
 theorem generate_le {s : Set (Set α)} (h : s ⊆ (d : Set (Set α))) : generate s ≤ d := by
   intro t ht
@@ -687,19 +795,28 @@ theorem generate_le_ofSigmaAlgebra_generateFrom {C : Set (Set α)} :
     generate C ≤ ofSigmaAlgebra (generateFrom C) :=
   generate_le _ fun _ hs => mem_generateFrom hs
 
-theorem generate_inter {s : Set (Set α)} (hs : IsPiSystem s) {t₁ t₂ : Set α}
-    (ht₁ : t₁ ∈ generate s) (ht₂ : t₂ ∈ generate s) : t₁ ∩ t₂ ∈ generate s :=
-  have : generate s ≤ (generate s).restrictOn ht₂ :=
-    generate_le _ fun s₁ hs₁ =>
-      have : s₁ ∈ generate s := GenerateHas.basic s₁ hs₁
-      have : generate s ≤ (generate s).restrictOn this :=
-        generate_le _ fun s₂ hs₂ =>
-          show s₂ ∩ s₁ ∈ generate s from
-            (s₂ ∩ s₁).eq_empty_or_nonempty.elim (fun h => h.symm ▸ GenerateHas.empty) fun h =>
-              GenerateHas.basic _ <| hs _ hs₂ _ hs₁ h
-      have : t₂ ∩ s₁ ∈ generate s := this ht₂
-      show s₁ ∩ t₂ ∈ generate s by rwa [inter_comm]
-  this ht₁
+theorem generate_inter {s : Set (Set α)} (hs : IsPiSystem s) (A B : generate s) :
+    A.val ∩ B.val ∈ generate s := by
+  suffices generate s ≤ (generate s).restrictOn B from this A.property
+  refine generate_le _ fun t ht ↦ ?_
+  let T : generate s := ⟨t, GenerateHas.basic t ht⟩
+  have h : generate s ≤ (generate s).restrictOn T := by
+    refine generate_le _ fun u hu ↦ ?_
+    change u ∩ t ∈ generate s
+    rcases (u ∩ t).eq_empty_or_nonempty with he | he
+    · rw [he]
+      exact (generate s).empty_mem
+    · exact GenerateHas.basic _ (hs _ hu _ ht he)
+  change t ∩ B.val ∈ generate s
+  rw [inter_comm]
+  exact h B.property
+
+/-- Intersection of two members generated by a π-system. -/
+def generateInter {s : Set (Set α)} (hs : IsPiSystem s) (A B : generate s) : generate s :=
+  ⟨A.val ∩ B.val, generate_inter hs A B⟩
+
+@[simp] theorem val_generateInter {s : Set (Set α)} (hs : IsPiSystem s) (A B : generate s) :
+    (generateInter hs A B).val = A.val ∩ B.val := rfl
 
 /-- **Dynkin's π-λ theorem**:
   Given a collection of sets closed under binary intersections, then the Dynkin system it
@@ -709,7 +826,7 @@ theorem generate_inter {s : Set (Set α)} (hs : IsPiSystem s) {t₁ t₂ : Set �
   additionally that it is non-empty, but we drop this condition in the formalization).
 -/
 theorem generateFrom_eq {s : Set (Set α)} (hs : IsPiSystem s) :
-    generateFrom s = (generate s).toSigmaAlgebra fun _ _ => generate_inter hs :=
+    generateFrom s = (generate s).toSigmaAlgebra (generate_inter hs) :=
   le_antisymm (generateFrom_le fun t ht => by
       change t ∈ (generate s).carrier
       exact GenerateHas.basic t ht)
@@ -722,9 +839,18 @@ theorem generateFrom_eq {s : Set (Set α)} (hs : IsPiSystem s) :
 theorem pi_lambda {s : Set (Set α)} (hs : IsPiSystem s) (h : s ⊆ d) {t : Set α}
     (ht : t ∈ generateFrom s) : t ∈ d := by
   apply (generate_le d fun u hu => h hu)
-  have ht' : t ∈ (generate s).toSigmaAlgebra fun _ _ => generate_inter hs := by
+  have ht' : t ∈ (generate s).toSigmaAlgebra (generate_inter hs) := by
     rwa [← generateFrom_eq hs]
   exact (show t ∈ (generate s).carrier from ht')
+
+theorem mem_generate_empty_iff {T : Set α} :
+    T ∈ generate ∅ ↔ T = ∅ ∨ T = univ := by
+  refine ⟨fun h ↦ ?_, ?_⟩
+  · have ht : T ∈ generateFrom ∅ := generate_le_ofSigmaAlgebra_generateFrom h
+    rwa [generateFrom_empty, mem_bot_iff] at ht
+  · rintro (rfl | rfl)
+    · exact (generate ∅).empty_mem
+    · exact (generate ∅).univ_mem
 
 end DynkinSystem
 
@@ -750,8 +876,8 @@ theorem induction_on_inter {m : SigmaAlgebra α} {C : ∀ s : Set α, s ∈ m �
   intro t ht
   have eq (t : Set α) : t ∈ m ↔ DynkinSystem.GenerateHas s t := by
     rw [h_eq, DynkinSystem.generateFrom_eq h_inter]
-    change t ∈ ((DynkinSystem.generate s).toSigmaAlgebra fun _ _ =>
-      DynkinSystem.generate_inter h_inter).carrier ↔ DynkinSystem.GenerateHas s t
+    change t ∈ ((DynkinSystem.generate s).toSigmaAlgebra
+      (DynkinSystem.generate_inter h_inter)).carrier ↔ DynkinSystem.GenerateHas s t
     rfl
   have hs' : DynkinSystem.GenerateHas s t := (eq t).mp ht
   induction hs' with

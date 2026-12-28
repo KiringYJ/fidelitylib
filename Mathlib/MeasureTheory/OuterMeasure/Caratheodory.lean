@@ -175,8 +175,7 @@ def caratheodoryDynkin : SigmaAlgebra.DynkinSystem α where
 @[instance_reducible]
 protected def caratheodory : SigmaAlgebra α := by
   apply (caratheodoryDynkin m).toSigmaAlgebra
-  intro s₁ s₂
-  apply isCaratheodory_inter
+  exact fun A B ↦ isCaratheodory_inter m A.property B.property
 
 theorem isCaratheodory_iff {s : Set α} :
     s ∈ OuterMeasure.caratheodory m ↔ ∀ t, m t = m (t ∩ s) + m (t \ s) :=

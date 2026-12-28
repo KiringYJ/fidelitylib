@@ -16,6 +16,9 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Dynkin systems.** For `A B : d`, use `d.union A B hd` for disjoint members and
+  `d.sdiff A B h` for nested ones. The ambient system `d.restrictOn A` tests membership
+  after intersection with `A.val`. See [#293](https://github.com/KiringYJ/fidelitylib/issues/293).
 - **Matroid closure.** `M.closure` is a closure operator on `Set.Iic M.E`.
   Use `M.closure ⟨X, hX⟩` for a subset of the ground and project with `.val`
   for ambient set operations. The closure in a minor uses that minor's ground.
